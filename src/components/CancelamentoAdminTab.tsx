@@ -141,28 +141,28 @@ export const DEFAULT_CONFERENCE_BLOCKS: AdminClientBlockItem[] = [
     label: 'Código 11 — Clientes inelegíveis',
     description: 'Bloqueio cadastral que impede o cliente de firmar novas negociações ou cessões.',
     checked: false,
-    status: 'pendente',
+    status: 'nao_verificado',
   },
   {
     code: '05',
     label: 'Código 05 — Bloqueio de inclusão no SPE',
     description: 'Conferir no sistema o bloqueio de inclusão na SPE; não presumir a existência do bloqueio.',
     checked: false,
-    status: 'pendente',
+    status: 'nao_verificado',
   },
   {
     code: '06',
     label: 'Código 06 — Bloqueio de carta de cobrança',
     description: 'Suspensão de envio de cartas automáticas de cobrança e avisos postais de mora.',
     checked: false,
-    status: 'pendente',
+    status: 'nao_verificado',
   },
   {
     code: '12',
     label: 'Código 12 — Inelegíveis destinados à ADM (confirmar a descrição exata no sistema)',
     description: 'Classificação mandatória para lote em cancelamento unilateral/bilateral administrativo em processamento.',
     checked: false,
-    status: 'pendente',
+    status: 'nao_verificado',
   },
 ];
 
@@ -1873,7 +1873,6 @@ export const CancelamentoAdminTab: React.FC<CancelamentoAdminTabProps> = ({
                   value={calculationDate}
                   onChange={(e) => {
                     setCalculationDate(e.target.value);
-                    setCalcMode('datas');
                   }}
                   className="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg font-semibold bg-indigo-50/40 text-indigo-900 border-indigo-200"
                 />
@@ -2302,3 +2301,4 @@ export const CancelamentoAdminTab: React.FC<CancelamentoAdminTabProps> = ({
     </div>
   );
 };
+
