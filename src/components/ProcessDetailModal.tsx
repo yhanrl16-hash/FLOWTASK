@@ -945,9 +945,9 @@ export const ProcessDetailModal: React.FC<ProcessDetailModalProps> = ({
               ? [
                   {
                     id: 'admin',
-                    label: 'Cancelamento Admin (Vistoria)',
+                    label: task.category === 'Distrato Bilateral' ? 'Cancelamento Admin' : 'Cancelamento Admin (Vistoria)',
                     icon: Camera,
-                    hasAlert: task.adminCancellationData?.inspectionStatus === 'vencida',
+                    hasAlert: task.category !== 'Distrato Bilateral' && task.adminCancellationData?.inspectionStatus === 'vencida',
                   },
                 ]
               : []),
@@ -2353,3 +2353,4 @@ export const ProcessDetailModal: React.FC<ProcessDetailModalProps> = ({
     </div>
   );
 };
+
