@@ -1,0 +1,13 @@
+import type { ProcessTask, RefundDeduction } from '../types';
+
+export function calculateRefundBalance(base: number, deductions: RefundDeduction[]) {
+  const baseCents = Math.round(base * 100);
+  const deductionCents = deductions.reduce((sum, item) => sum + Math.round(item.amount * 100), 0);
+  return { deductionsTotal: deductionCents / 100, finalAmount: (baseCents - deductionCents) / 100 };
+}
+
+export function getAdministrativeRefund(task: ProcessTask) {
+  const admin = task.adminCancellationData;
+  const base = admin?.refundBaseAmount ?? task.distratoData?.totalToReceive ?? Math.max(0, (admin?.provisionedAmount || 0) - (admin?.retainedAmount || 0));
+  return { base, ...calculateRefundBalance(base, admin?.refundDeductions || []) };
+}
