@@ -1,6 +1,7 @@
 import React, { useRef, useState } from 'react';
 import { CalculationRule, DEFAULT_ADVANCED_SETTINGS, EditableSettings, loadAdvancedSettings, PROCESS_KINDS, SETTINGS_KEY, VARIABLES } from '../services/advancedSettings';
 import { ProcessTask } from '../types';
+import { DEFAULT_OFFICIAL_FORMULAS, FormulaOperator, FormulaStep, loadOfficialFormulas, OFFICIAL_FIELDS, OFFICIAL_FORMULAS_KEY, validOfficialFormula } from '../services/officialFormulaSettings';
 
 
 // Catálogo fiel às funções existentes em src/utils/processCalculations.ts.
@@ -24,6 +25,8 @@ const empty = () => JSON.parse(JSON.stringify(DEFAULT_ADVANCED_SETTINGS)) as Edi
 
 export const AdvancedSettingsView: React.FC<{ tasks: ProcessTask[]; isAdmin: boolean }> = ({ tasks, isAdmin }) => {
   const [settings, setSettings] = useState<EditableSettings>(loadAdvancedSettings);
+  const [official, setOfficial] = useState(loadOfficialFormulas);
+  const [officialNotice, setOfficialNotice] = useState('');
   const [category, setCategory] = useState<ProcessTask['category']>('Distrato Unilateral');
   const [kind, setKind] = useState<'process' | 'payment'>('process');
   const [notice, setNotice] = useState('');
@@ -60,6 +63,15 @@ export const AdvancedSettingsView: React.FC<{ tasks: ProcessTask[]; isAdmin: boo
     try { localStorage.setItem(SETTINGS_KEY, JSON.stringify(settings)); setNotice('Configurações salvas neste navegador.'); }
     catch { setNotice('Falha ao salvar. Verifique o espaço do navegador.'); }
   };
+  const updateOfficialSteps = (id: string, steps: FormulaStep[]) => setOfficial(prev => prev.map(f => f.id === id ? { ...f, steps } : f));
+  const saveOfficial = () => {
+    if (!isAdmin) return;
+    if (!official.every(validOfficialFormula)) { setOfficialNotice('Há uma operação inválida. Revise os campos.'); return; }
+    try {
+      localStorage.setItem(OFFICIAL_FORMULAS_KEY, JSON.stringify(official));
+      setOfficialNotice('Operações oficiais salvas neste navegador. Reabra o processo para recalcular os valores.');
+    } catch { setOfficialNotice('Não foi possível salvar as operações.'); }
+  };
   const options = (selected: string) => <><option value="const:0">Constante (0)</option>{NUMERIC.map(v => <option key={v.key} value={v.key}>{v.label}</option>)}{selected.startsWith('const:') && selected !== 'const:0' && <option value={selected}>Constante personalizada</option>}</>;
   const selectedTasks = tasks.filter(t => t.category === category);
   const preview = sample ? template.replace(/\[([^\[\]\n]+)\]/g, (whole, key: string) => {
@@ -85,16 +97,41 @@ export const AdvancedSettingsView: React.FC<{ tasks: ProcessTask[]; isAdmin: boo
     <div><h1 className="text-2xl font-bold">Configurações de Cálculos e Textos</h1><p className="text-sm text-slate-600">Defina operações entre dados do sistema e modelos de comentários por tipo de processo.</p></div>
     <div className="p-3 bg-amber-50 border border-amber-200 rounded-lg text-sm text-amber-900">As regras configuradas calculam valores para uso nos textos, mas não substituem os cálculos financeiros oficiais nem alteram valores gravados nos processos. Configurações armazenadas somente neste navegador. A permissão administrativa exibida depende do perfil da interface, não de autenticação segura.</div>
     <section className="bg-white border rounded-xl p-4 space-y-4">
-      <div><h2 className="font-bold text-lg">1. Cálculos já existentes no sistema</h2><p className="text-sm text-slate-600">Fórmulas oficiais utilizadas pelo aplicativo, exibidas para consulta. Estas regras não são modificadas pelos cálculos personalizados abaixo.</p></div>
-      {['Distrato', 'Acordo jurídico', 'Pagamento', 'IPTU'].map(group => <div key={group} className="space-y-2">
-        <h3 className="font-semibold text-indigo-800 border-b pb-1">{group}</h3>
-        {EXISTING_CALCULATIONS.filter(item => item.group === group).map(item => <div key={item.title} className="border rounded-lg p-3 bg-slate-50 space-y-1">
-          <div className="flex justify-between gap-2"><strong className="text-sm text-slate-900">{item.title}</strong><span className="text-[11px] text-slate-500">Fórmula do sistema · somente leitura</span></div>
-          <p className="text-sm font-mono text-indigo-900 whitespace-normal">{item.formula}</p>
-          <p className="text-xs text-slate-600">{item.details}</p>
-          {item.fields.length > 0 && <div className="flex flex-wrap gap-1 pt-1">{item.fields.map(field => <code key={field} className="text-[10px] bg-white border rounded px-1.5 py-1">{field}</code>)}</div>}
+      <div><h2 className="font-bold text-lg">1. Operações oficiais editáveis</h2>
+        <p className="text-sm text-slate-600">Selecione os campos e os sinais de cada etapa. As operações são executadas na ordem exibida, de cima para baixo, sem precedência matemática automática. Ex.: Principal + Juros + Correção − Descontos.</p>
+        <p className="text-xs text-amber-800 bg-amber-50 border border-amber-200 rounded p-2 mt-2">A alteração muda os resultados dos cálculos oficiais neste navegador. Revise os valores antes de salvar. Divisão por zero ou operação inválida produz resultado indisponível (0 no cálculo do processo). O IPTU permanece proporcional aos dias desde 01/01; altere apenas a sequência financeira, não a contagem de dias.</p>
+      </div>
+      {official.map(formula => <div key={formula.id} className="border rounded-xl p-3 space-y-3">
+        <div className="flex flex-wrap justify-between items-center gap-2">
+          <h3 className="font-semibold">{OFFICIAL_FIELDS[formula.id].label}</h3>
+          <button type="button" disabled={!isAdmin} className="text-xs text-indigo-700 underline disabled:opacity-50" onClick={() => {
+            const original = DEFAULT_OFFICIAL_FORMULAS.find(f => f.id === formula.id);
+            if (original) updateOfficialSteps(formula.id, original.steps.map(st => ({ ...st })));
+          }}>Restaurar esta fórmula</button>
+        </div>
+        {formula.steps.map((st, index) => <div key={index} className="flex flex-wrap gap-2 items-center">
+          <span className="w-5 text-xs text-slate-500">{index + 1}.</span>
+          {index === 0 ? <span className="w-14 text-xs text-slate-500">Início</span> :
+            <select aria-label={`Operação ${index + 1} de ${formula.title}`} disabled={!isAdmin} value={st.operator} className="border rounded p-2 w-14 text-sm" onChange={e => updateOfficialSteps(formula.id, formula.steps.map((x, i) => i === index ? { ...x, operator: e.target.value as FormulaOperator } : x))}>
+              {OPERATIONS.map(op => <option key={op} value={op}>{op}</option>)}
+            </select>}
+          <select aria-label={`Campo ${index + 1} de ${formula.title}`} disabled={!isAdmin} value={st.field} className="border rounded p-2 text-sm flex-1 min-w-40" onChange={e => updateOfficialSteps(formula.id, formula.steps.map((x, i) => i === index ? { ...x, field: e.target.value } : x))}>
+            {OFFICIAL_FIELDS[formula.id].fields.map(field => <option key={field.id} value={field.id}>{field.label}</option>)}
+          </select>
+          <button type="button" disabled={!isAdmin || formula.steps.length <= 1} className="text-xs border rounded px-2 py-2 disabled:opacity-30" onClick={() => updateOfficialSteps(formula.id, formula.steps.filter((_, i) => i !== index).map((x, i) => i === 0 ? { ...x, operator: '+' } : x))}>Remover</button>
+          <button type="button" disabled={!isAdmin || index === 0} className="text-xs border rounded px-2 py-2 disabled:opacity-30" onClick={() => {
+            const next = [...formula.steps]; [next[index - 1], next[index]] = [next[index], next[index - 1]];
+            next[0] = { ...next[0], operator: '+' }; updateOfficialSteps(formula.id, next);
+          }}>↑</button>
         </div>)}
+        <button type="button" disabled={!isAdmin || formula.steps.length >= 30} className="text-xs border border-indigo-400 text-indigo-700 rounded px-3 py-2 disabled:opacity-50" onClick={() => updateOfficialSteps(formula.id, [...formula.steps, { field: OFFICIAL_FIELDS[formula.id].fields[0].id, operator: '+' }])}>+ Adicionar operação</button>
+        <div className="text-xs text-slate-600">Sequência: {formula.steps.map((st, i) => (i ? st.operator + ' ' : '') + (OFFICIAL_FIELDS[formula.id].fields.find(f => f.id === st.field)?.label || st.field)).join(' ')}</div>
       </div>)}
+      <div className="flex flex-wrap items-center gap-2">
+        <button type="button" disabled={!isAdmin} onClick={saveOfficial} className="bg-indigo-700 text-white rounded px-4 py-2 text-sm font-semibold disabled:opacity-50">Salvar operações oficiais</button>
+        <button type="button" disabled={!isAdmin} onClick={() => { if (window.confirm('Restaurar todas as fórmulas oficiais?')) setOfficial(DEFAULT_OFFICIAL_FORMULAS.map(f => ({ ...f, steps: f.steps.map(x => ({ ...x })) }))); }} className="border rounded px-3 py-2 text-sm disabled:opacity-50">Restaurar todas</button>
+        {officialNotice && <span role="status" className="text-xs">{officialNotice}</span>}
+      </div>
     </section>
     <section className="bg-white border rounded-xl p-4 space-y-3">
       <h2 className="font-bold">2. Regras de operações personalizadas</h2>
