@@ -266,14 +266,14 @@ export function exportProcessFullPDF(task: ProcessTask, stages: Stage[] = []) {
     doc.setFont('helvetica', 'bold');
     doc.setTextColor(146, 64, 14); // amber-800
     doc.text(
-      '4. Cancelamento Administrativo • Vistoria, Cartório & IPTU',
+      task.category === 'Distrato Bilateral' ? '4. Cancelamento Administrativo • Cartório & IPTU' : '4. Cancelamento Administrativo • Vistoria, Cartório & IPTU',
       14,
       currentY
     );
 
     currentY += 4;
     const adminRows = [
-      [
+      ...(task.category === 'Distrato Bilateral' ? [] : [[
         'Data da Foto da Vistoria:', adm.inspectionPhotoDate || 'Não informada',
         'Status da Vistoria (30 dias):',
         inspValidation.isExpired
@@ -283,7 +283,8 @@ export function exportProcessFullPDF(task: ProcessTask, stages: Stage[] = []) {
       [
         'Custo de Vistoria (R$):', formatBRL(adm.inspectionCost),
         'Imóvel Possui Construção?', adm.hasConstruction ? 'SIM' : 'NÃO',
-      ],
+      ]]),
+      ...(task.category === 'Distrato Bilateral' ? [['Imóvel Possui Construção?', adm.hasConstruction ? 'SIM' : 'NÃO', '', '']] : []),
       [
         'Notificação via Cartório?', adm.hadCartorioNotification ? 'SIM' : 'NÃO',
         'Nº Notificação / Prenotação:', adm.cartorioNotificationNumber || 'N/A',
@@ -668,3 +669,4 @@ export function exportArchiveRemittancePDF(tasks: ProcessTask[], singleProcessNu
 
   doc.save(`Guia_Remessa_Arquivo_Financeiro_${new Date().toISOString().slice(0, 10)}.pdf`);
 }
+
