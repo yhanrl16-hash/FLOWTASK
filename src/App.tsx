@@ -549,10 +549,11 @@ export function App() {
         linkedSpreadsheetId={linkedSpreadsheetId}
       />
 
-      <div className="flex-1 flex max-w-7xl w-full mx-auto">
+      <div className="flex-1 flex w-full pl-16 lg:pl-56">
         <Sidebar
           currentView={currentView}
           onSelectView={(view) => {
+            setSelectedTask(null);
             if (view === 'stage_config') {
               setShowStageManagerModal(true);
             } else {
@@ -820,3 +821,4 @@ export function App() {
 }
 
 export default App;
+
