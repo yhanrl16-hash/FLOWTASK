@@ -335,7 +335,18 @@ export interface AdminConferenceData {
   statusGeral?: 'pendente' | 'em_conferencia' | 'conforme' | 'com_ressalvas';
 }
 
+export interface RefundDeduction {
+  id: string;
+  installment: string;
+  dueDate: string;
+  amount: number;
+}
+
 export interface AdministrativeCancellationData {
+  refundBaseAmount?: number;
+  refundDeductions?: RefundDeduction[];
+  refundFinalDueDate?: string;
+
   // Para cancelamentos administrativos (Distrato Unilateral / Bilateral)
   inspectionCost: number; // Cálculo de vistoria
   inspectionPhotoDate: string; // Data que foi tirada a foto da vistoria (YYYY-MM-DD)
