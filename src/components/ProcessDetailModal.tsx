@@ -1,3 +1,4 @@
+import { AdministrativeCancellationOverview } from './AdministrativeCancellationOverview';
 import React, { useState } from 'react';
 import {
   X,
@@ -95,6 +96,7 @@ export const ProcessDetailModal: React.FC<ProcessDetailModalProps> = ({
 }) => {
   const [activeTab, setActiveTab] = useState<
     | 'resumo'
+    | 'cliente'
     | 'distrato'
     | 'acordo'
     | 'admin'
@@ -106,7 +108,7 @@ export const ProcessDetailModal: React.FC<ProcessDetailModalProps> = ({
     | 'aprovacao'
     | 'pagamento'
     | 'historico'
-  >('resumo');
+  >(task.category === 'Acordo Jurídico' ? 'acordo' : 'admin');
 
   const [commentText, setCommentText] = useState('');
   const [commentMention, setCommentMention] = useState('');
@@ -730,58 +732,17 @@ export const ProcessDetailModal: React.FC<ProcessDetailModalProps> = ({
   };
 
   return (
-    <div className="fixed inset-0 z-50 bg-slate-900/80 backdrop-blur-xs flex items-center justify-center p-2 sm:p-4 overflow-y-auto">
-      <div className="bg-white rounded-2xl shadow-2xl border border-slate-200 w-full max-w-6xl max-h-[92vh] flex flex-col overflow-hidden my-auto">
-        <div className="p-4 sm:p-5 border-b border-slate-200 flex items-center justify-between bg-slate-900 text-white shrink-0">
-          <div className="flex items-center gap-3">
-            <span className="font-mono text-sm sm:text-base font-black px-2.5 py-1 rounded-md bg-indigo-600 text-white shadow-xs">
-              {task.processNumber}
-            </span>
-            <div>
-              <h2 className="text-base sm:text-lg font-black tracking-tight leading-tight line-clamp-1">
-                {task.taskName}
-              </h2>
-              <div className="flex items-center gap-2 text-xs text-slate-300 mt-0.5">
-                <span>{task.processType}</span>
-                <span>•</span>
-                <span>{task.enterprise} ({task.quadra}/{task.lote})</span>
-                <span>•</span>
-                <span>{task.clientName}</span>
-              </div>
-            </div>
+    <div className="fixed bottom-0 left-16 right-0 top-16 z-20 flex bg-[#f5f7fb] lg:left-56">
+      <div className="flex h-full min-w-0 w-full flex-col overflow-y-auto bg-[#f5f7fb]">
+        <header className="shrink-0 px-4 pt-5 sm:px-6">
+          <div className="mb-3 flex items-center gap-2 text-xs text-slate-500"><button onClick={onClose} className="hover:text-blue-700">Processos</button><ChevronRight className="h-3 w-3" /><span className="font-semibold">Detalhes do processo</span></div>
+          <div className="flex flex-wrap items-start justify-between gap-4">
+            <div><h2 className="text-2xl font-extrabold tracking-tight text-[#0c2447]">{task.category === 'Acordo Jurídico' ? 'Acordo Jurídico' : 'Cancelamento Administrativo'}</h2><div className="mt-2 flex flex-wrap items-center gap-3"><strong className="text-sm text-[#17365e]">{task.processNumber}</strong><span className="rounded-lg bg-blue-50 px-3 py-1 text-xs font-semibold text-blue-700">{task.category}</span><span className="rounded-lg bg-amber-50 px-3 py-1 text-xs font-semibold text-amber-700">{currentStage?.name || 'Etapa não informada'}</span></div></div>
+            <div className="flex flex-wrap items-center gap-6 text-xs"><div className="flex items-center gap-2"><User className="h-6 w-6 text-[#17365e]" /><div><span className="text-slate-500">Responsável</span><p className="font-bold text-slate-900">{task.currentAssignee || 'Não informado'}</p><span className="text-slate-500">{task.department}</span></div></div><div className="flex items-center gap-2"><Clock className="h-6 w-6 text-[#17365e]" /><div><span className="text-slate-500">Prazo do processo</span><p className="font-bold text-slate-900">{task.expectedEndAt ? formatDateTime(task.expectedEndAt) : 'Não informado'}</p></div></div><div className="rounded-xl border border-slate-200 bg-white px-4 py-3"><span className="text-slate-500">Situação atual</span><p className="font-bold text-slate-900">{currentStage?.name || 'Não informada'}</p></div><button onClick={handleExportFullPDF} disabled={isExportingPdf} aria-label="Exportar relatório completo" className="rounded-lg p-2 text-blue-700 hover:bg-blue-50"><FileDown className="h-5 w-5" /></button><button onClick={() => setShowArchiveModal(true)} aria-label="Gerenciar arquivamento" className="rounded-lg p-2 text-slate-500 hover:bg-slate-200"><Archive className="h-5 w-5" /></button><button onClick={onClose} aria-label="Fechar detalhes do processo" className="rounded-lg p-2 text-slate-500 hover:bg-slate-200"><X className="h-5 w-5" /></button></div>
           </div>
+        </header>
 
-          <div className="flex items-center gap-2">
-            <button
-              onClick={handleExportFullPDF}
-              disabled={isExportingPdf}
-              className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-bold bg-indigo-600 hover:bg-indigo-700 text-white shadow-xs transition active:scale-95 cursor-pointer"
-              title="Exportar relatório completo de todos os dados do processo inclusive cálculos em PDF"
-            >
-              <FileDown className="w-3.5 h-3.5" />
-              {isExportingPdf ? 'Gerando PDF...' : 'Exportar Relatório PDF'}
-            </button>
-            <button
-              onClick={() => setShowArchiveModal(true)}
-              className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-bold border transition cursor-pointer ${
-                task.isArchived
-                  ? 'bg-purple-700 border-purple-500 text-white'
-                  : 'bg-slate-800 border-slate-700 text-slate-300 hover:text-white hover:bg-slate-700'
-              }`}
-              title="Gerenciar arquivamento e emissão de guias para Arquivo e Financeiro"
-            >
-              <Archive className="w-3.5 h-3.5" />
-              {task.isArchived ? 'Arquivado' : 'Arquivar'}
-            </button>
-            <button
-              onClick={onClose}
-              className="p-1.5 rounded-lg text-slate-400 hover:text-white hover:bg-slate-800 transition cursor-pointer"
-            >
-              <X className="w-5 h-5" />
-            </button>
-          </div>
-        </div>
-
+        <details className="mx-4 mt-4 shrink-0 rounded-xl border border-slate-200 bg-white sm:mx-6"><summary className="cursor-pointer px-4 py-2 text-xs font-semibold text-slate-600">Etapa, SLA e ações do processo</summary>
         <div className="bg-gradient-to-r from-slate-50 via-indigo-50/50 to-slate-50 border-b border-indigo-100 p-4 sm:p-5 shrink-0">
           <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-4 items-center">
             <div>
@@ -932,10 +893,13 @@ export const ProcessDetailModal: React.FC<ProcessDetailModalProps> = ({
           </div>
         </div>
 
-        <div className="border-b border-slate-200 bg-white px-4 flex space-x-1 overflow-x-auto shrink-0">
+        </details>
+
+        <div className="mt-4 mx-4 border-b border-slate-200 bg-transparent flex space-x-1 overflow-x-auto shrink-0 sm:mx-6">
           {[
-            { id: 'resumo', label: 'Resumo & Revisão', icon: FileText },
-            { id: 'distrato', label: 'Tela de Distrato', icon: Calculator, isHighlight: true },
+            { id: 'resumo', label: 'Resumo', icon: FileText },
+            { id: 'cliente', label: 'Dados do cliente', icon: User },
+            { id: 'distrato', label: 'Distrato', icon: Calculator, isHighlight: true },
             ...(task.category === 'Acordo Jurídico' || task.agreementData
               ? [{ id: 'acordo', label: 'Acordo Jurídico', icon: Gavel }]
               : []),
@@ -945,7 +909,7 @@ export const ProcessDetailModal: React.FC<ProcessDetailModalProps> = ({
               ? [
                   {
                     id: 'admin',
-                    label: task.category === 'Distrato Bilateral' ? 'Cancelamento Admin' : 'Cancelamento Admin (Vistoria)',
+                    label: 'Cancelamento ADM',
                     icon: Camera,
                     hasAlert: task.category !== 'Distrato Bilateral' && task.adminCancellationData?.inspectionStatus === 'vencida',
                   },
@@ -988,7 +952,7 @@ export const ProcessDetailModal: React.FC<ProcessDetailModalProps> = ({
               label: 'Histórico & Auditoria',
               icon: History,
             },
-          ].map((tab: any) => {
+          ].sort((a, b) => { const order = ['resumo', 'cliente', 'distrato', 'admin', 'documentos', 'historico']; return (order.includes(a.id) ? order.indexOf(a.id) : 99) - (order.includes(b.id) ? order.indexOf(b.id) : 99); }).map((tab: any) => {
             const Icon = tab.icon;
             const isActive = activeTab === tab.id;
             return (
@@ -997,17 +961,12 @@ export const ProcessDetailModal: React.FC<ProcessDetailModalProps> = ({
                 onClick={() => setActiveTab(tab.id as any)}
                 className={`flex items-center gap-1.5 py-3 px-3 text-xs font-bold border-b-2 transition whitespace-nowrap cursor-pointer ${
                   isActive
-                    ? 'border-indigo-600 text-indigo-700 bg-indigo-50/30'
+                    ? 'border-blue-600 text-blue-700 bg-transparent'
                     : 'border-transparent text-slate-500 hover:text-slate-900 hover:border-slate-300'
                 }`}
               >
                 <Icon className={`w-3.5 h-3.5 ${isActive ? 'text-indigo-600' : 'text-slate-400'}`} />
                 <span>{tab.label}</span>
-                {tab.isHighlight && (
-                  <span className="text-[9px] px-1 py-0.2 rounded bg-indigo-100 text-indigo-700 font-extrabold uppercase">
-                    Cálculo
-                  </span>
-                )}
                 {tab.hasAlert && (
                   <span className="w-2 h-2 rounded-full bg-red-500 animate-ping" title="Atenção: Vistoria Vencida!" />
                 )}
@@ -1016,8 +975,8 @@ export const ProcessDetailModal: React.FC<ProcessDetailModalProps> = ({
           })}
         </div>
 
-        <div className="flex-1 overflow-y-auto p-4 sm:p-6 bg-slate-50/50">
-          {activeTab === 'resumo' && (
+        <div className="flex-1 overflow-y-auto p-4 sm:px-6 sm:py-4 bg-transparent">
+          {(activeTab === 'resumo' || activeTab === 'cliente') && (
             <div className="space-y-6">
               {/* PAINEL OBRIGATÓRIO DE REVISÃO DO PROCESSO */}
               <div className="bg-gradient-to-r from-slate-900 via-indigo-950 to-slate-900 rounded-xl p-4 sm:p-5 text-white border border-slate-800 shadow-md">
@@ -1324,13 +1283,10 @@ export const ProcessDetailModal: React.FC<ProcessDetailModalProps> = ({
           )}
 
           {activeTab === 'admin' && (
-            <CancelamentoAdminTab
-              task={task}
-              now={now}
-              onUpdateAdminCancellation={handleUpdateAdminCancellation}
-              onInsertCommentIntoTask={handleInsertStandardComment}
-              canEdit={true}
-            />
+            <div className="space-y-5">
+              <AdministrativeCancellationOverview key={`${task.id}:${JSON.stringify(task.adminCancellationData)}:${task.distratoData?.totalToReceive}`} task={task} onSave={handleUpdateAdminCancellation} onExport={data => exportProcessFullPDF({ ...task, adminCancellationData: data }, stages)} />
+              <details className="rounded-xl border border-slate-200 bg-white"><summary className="cursor-pointer px-4 py-3 text-sm font-semibold text-slate-600">Conferência detalhada e cálculos administrativos</summary><div className="p-4"><CancelamentoAdminTab key={`${task.id}:${JSON.stringify(task.adminCancellationData)}`} task={task} now={now} onUpdateAdminCancellation={handleUpdateAdminCancellation} onInsertCommentIntoTask={handleInsertStandardComment} canEdit={true} /></div></details>
+            </div>
           )}
 
           {activeTab === 'comentario-padrao' && (
