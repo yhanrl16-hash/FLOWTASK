@@ -1,3 +1,4 @@
+import { evaluateOfficialFormula } from '../services/officialFormulaSettings';
 import {
   InstallmentSimulation,
   DistratoScreenData,
@@ -152,12 +153,12 @@ export function calculateDistratoTotals(
   const cession = Number(data.assignmentOfRightsAmount) || 0;
   const retentionPct = Math.max(0, Math.min(100, Number(data.retentionPercentage) || 0));
 
-  const totalPaid = Math.max(0, principal + interest + correction + addition - discount + cession);
-  const retentionVal = Number(((totalPaid * retentionPct) / 100).toFixed(2));
+  const totalPaid = Math.max(0, evaluateOfficialFormula('totalPaid', { principal, interest, correction, addition, discount, cession }) ?? 0);
+  const retentionVal = evaluateOfficialFormula('retention', { totalPaid, retentionFraction: retentionPct / 100 }) ?? 0;
   const iptu = Math.max(0, Number(data.outstandingIptuAmount) || 0);
   const saleCosts = Math.max(0, Number(data.outstandingSaleCostsAmount) || 0);
-  const outstandingDebtAmount = Number((iptu + saleCosts).toFixed(2));
-  const balance = Number((totalPaid - retentionVal - outstandingDebtAmount).toFixed(2));
+  const outstandingDebtAmount = evaluateOfficialFormula('debt', { iptu, saleCosts }) ?? 0;
+  const balance = evaluateOfficialFormula('balance', { totalPaid, retention: retentionVal, debt: outstandingDebtAmount }) ?? 0;
   const toReceive = Math.max(0, balance);
   const balanceDueAmount = Math.max(0, -balance);
 
@@ -215,11 +216,8 @@ export function calculateCompensationAmount(
   compensationAmount: number;
 } {
   const agreement = Math.max(0, Number(agreementAmount) || 0);
-  const distratoPlusAdd = Math.max(
-    0,
-    (Number(distratoTotalToReceive) || 0) + (Number(addendumAmount) || 0)
-  );
-  const diff = agreement - distratoPlusAdd;
+  const distratoPlusAdd = Math.max(0, evaluateOfficialFormula('compensationBase', { refund: Number(distratoTotalToReceive) || 0, addendum: Number(addendumAmount) || 0 }) ?? 0);
+  const diff = evaluateOfficialFormula('compensation', { agreement, base: distratoPlusAdd }) ?? 0;
   const isCompensationTriggered = diff > 0.01;
   const compensationAmount = isCompensationTriggered ? Number(diff.toFixed(2)) : 0;
 
@@ -286,9 +284,9 @@ export function calculateProportionalFromDates(
   const base = Math.max(0, Number(annualBaseValue) || 0);
   const rate = Math.max(0, Number(adminRatePct) || 0);
 
-  const propAmount = Number(((base / totalDaysInYear) * daysElapsed).toFixed(2));
-  const adminFee = Number(((propAmount * rate) / 100).toFixed(2));
-  const total = Number((propAmount + adminFee).toFixed(2));
+  const propAmount = Math.max(0, evaluateOfficialFormula('iptuProportional', { annualBase: base, yearDays: totalDaysInYear, elapsedDays: daysElapsed }) ?? 0);
+  const adminFee = Math.max(0, evaluateOfficialFormula('iptuFee', { proportional: propAmount, rateFraction: rate / 100 }) ?? 0);
+  const total = Math.max(0, evaluateOfficialFormula('iptuTotal', { proportional: propAmount, fee: adminFee }) ?? 0);
 
   const pad = (n: number) => String(n).padStart(2, '0');
   const startOfYearFormatted = `01/01/${year}`;
