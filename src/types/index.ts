@@ -425,7 +425,6 @@ export interface ProcessTask {
   currentStageId: string;
   currentStageStartedAt: string; // ISO - marks the 48h timer start!
   currentStageDeadlineAt: string; // ISO - exact 48h mark!
-  customFields?: Record<string, string>;
   isOverdueEver: boolean;
   hasPayment?: boolean;
 
@@ -451,3 +450,4 @@ export interface ProcessTask {
   history: StageHistoryEntry[];
   auditLogs: AuditLogEntry[];
 }
+
