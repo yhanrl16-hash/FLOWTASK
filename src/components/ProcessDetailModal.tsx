@@ -1,0 +1,2355 @@
+import React, { useState } from 'react';
+import {
+  X,
+  Clock,
+  User,
+  Building,
+  CheckCircle2,
+  FileText,
+  MessageSquare,
+  ListTodo,
+  Paperclip,
+  CheckSquare,
+  CreditCard,
+  History,
+  ShieldCheck,
+  ChevronRight,
+  ArrowRightLeft,
+  Send,
+  Upload,
+  CornerDownRight,
+  Download,
+  Plus,
+  ThumbsUp,
+  ThumbsDown,
+  RotateCcw,
+  AtSign,
+  AlertCircle,
+  Pencil,
+  Trash2,
+  AlertTriangle,
+  Gavel,
+  Calculator,
+  Camera,
+  AlertOctagon,
+  Archive,
+  FileDown,
+  Printer,
+  Sparkles,
+  Copy,
+  Check,
+} from 'lucide-react';
+import {
+  ProcessTask,
+  Stage,
+  User as UserType,
+  CommentItem,
+  PendingItem,
+  DocumentItem,
+  PendingStatus,
+  ApprovalDecision,
+  DistratoScreenData,
+  SettlementAgreementData,
+  AdministrativeCancellationData,
+} from '../types';
+import {
+  calculateSLA,
+  formatDateTime,
+  formatDuration,
+  formatCurrency,
+  isTaskClosed,
+} from '../utils/sla';
+import { DistratoScreenTab } from './DistratoScreenTab';
+import { AcordoJuridicoTab } from './AcordoJuridicoTab';
+import { CancelamentoAdminTab } from './CancelamentoAdminTab';
+import { validateInspectionPhotoDate, formatBRL } from '../utils/processCalculations';
+import { exportProcessFullPDF, exportArchiveRemittancePDF } from '../utils/processPdfExport';
+import { ProcessStandardCommentCard } from './ProcessStandardCommentCard';
+
+interface ProcessDetailModalProps {
+  task: ProcessTask;
+  stages: Stage[];
+  users: UserType[];
+  currentUser: UserType;
+  now: Date;
+  onClose: () => void;
+  onOpenStageChange: (task: ProcessTask) => void;
+  onOpenTransfer: (task: ProcessTask) => void;
+  onUpdateTask: (updatedTask: ProcessTask) => void;
+  onOpenEdit?: (task: ProcessTask) => void;
+  onDeleteTask?: (taskId: string) => void;
+}
+
+export const ProcessDetailModal: React.FC<ProcessDetailModalProps> = ({
+  task,
+  stages,
+  users,
+  currentUser,
+  now,
+  onClose,
+  onOpenStageChange,
+  onOpenTransfer,
+  onUpdateTask,
+  onOpenEdit,
+  onDeleteTask,
+}) => {
+  const [activeTab, setActiveTab] = useState<
+    | 'resumo'
+    | 'distrato'
+    | 'acordo'
+    | 'admin'
+    | 'comentario-padrao'
+    | 'etapas'
+    | 'comentarios'
+    | 'pendencias'
+    | 'documentos'
+    | 'aprovacao'
+    | 'pagamento'
+    | 'historico'
+  >('resumo');
+
+  const [commentText, setCommentText] = useState('');
+  const [commentMention, setCommentMention] = useState('');
+  const [createAsPending, setCreateAsPending] = useState(false);
+  const [replyingToCommentId, setReplyingToCommentId] = useState<string | null>(null);
+  const [replyText, setReplyText] = useState('');
+
+  const [showAddPendingModal, setShowAddPendingModal] = useState(false);
+  const [newPendingDesc, setNewPendingDesc] = useState('');
+  const [newPendingAssignee, setNewPendingAssignee] = useState(currentUser.name);
+  const [newPendingDeadline, setNewPendingDeadline] = useState(
+    new Date(Date.now() + 24 * 3600 * 1000).toISOString().split('T')[0]
+  );
+  const [newPendingNotes, setNewPendingNotes] = useState('');
+
+  const [showAddDocModal, setShowAddDocModal] = useState(false);
+  const [newDocName, setNewDocName] = useState('');
+  const [newDocNotes, setNewDocNotes] = useState('');
+  const [selectedDocForVersion, setSelectedDocForVersion] = useState<DocumentItem | null>(null);
+  const [versionNotes, setVersionNotes] = useState('');
+
+  const [approvalDecision, setApprovalDecision] = useState<ApprovalDecision>('aprovado');
+  const [approvalJustification, setApprovalJustification] = useState('');
+  const [approvalError, setApprovalError] = useState('');
+
+  const [paymentReceiptName, setPaymentReceiptName] = useState('');
+  const [showDeleteModal, setShowDeleteModal] = useState(false);
+
+  const currentStage = stages.find((s) => s.id === task.currentStageId);
+  const isCompletedStage = isTaskClosed(task.currentStageId, stages);
+  const sla = calculateSLA(task.currentStageStartedAt, now, isCompletedStage);
+
+  const recordAudit = (action: string, previousValue?: string, newValue?: string, details?: string) => {
+    return {
+      id: `aud-${Date.now()}-${Math.random().toString(36).substr(2, 4)}`,
+      taskId: task.id,
+      processNumber: task.processNumber,
+      timestamp: new Date().toISOString(),
+      user: currentUser.name,
+      action,
+      previousValue,
+      newValue,
+      details,
+    };
+  };
+
+  const handleAddComment = (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!commentText.trim()) return;
+
+    const mentionsList: string[] = [];
+    if (commentMention) mentionsList.push(commentMention);
+
+    const newComment: CommentItem = {
+      id: `comm-${Date.now()}`,
+      authorName: currentUser.name,
+      authorRole: currentUser.role,
+      content: commentText.trim(),
+      createdAt: new Date().toISOString(),
+      isResolved: false,
+      mentions: mentionsList.length > 0 ? mentionsList : undefined,
+    };
+
+    let updatedPendings = [...task.pendings];
+    if (createAsPending) {
+      updatedPendings.push({
+        id: `pend-${Date.now()}`,
+        description: `[Gerado por comentário] ${commentText.trim()}`,
+        assignee: commentMention || task.currentAssignee,
+        createdAt: new Date().toISOString(),
+        deadline: new Date(Date.now() + 48 * 3600 * 1000).toISOString(),
+        status: 'pendente',
+        stageId: task.currentStageId,
+        stageName: currentStage?.name,
+      });
+    }
+
+    const updatedTask: ProcessTask = {
+      ...task,
+      comments: [newComment, ...task.comments],
+      pendings: updatedPendings,
+      auditLogs: [
+        recordAudit('Comentário Adicionado', undefined, commentText.substring(0, 60)),
+        ...task.auditLogs,
+      ],
+    };
+
+    onUpdateTask(updatedTask);
+    setCommentText('');
+    setCommentMention('');
+    setCreateAsPending(false);
+  };
+
+  const handleAddReply = (parentId: string) => {
+    if (!replyText.trim()) return;
+
+    const replyItem: CommentItem = {
+      id: `rep-${Date.now()}`,
+      authorName: currentUser.name,
+      authorRole: currentUser.role,
+      content: replyText.trim(),
+      createdAt: new Date().toISOString(),
+      isResolved: false,
+      parentId,
+    };
+
+    const updatedComments = task.comments.map((c) => {
+      if (c.id === parentId) {
+        return {
+          ...c,
+          replies: [...(c.replies || []), replyItem],
+        };
+      }
+      return c;
+    });
+
+    const updatedTask: ProcessTask = {
+      ...task,
+      comments: updatedComments,
+      auditLogs: [
+        recordAudit('Resposta a Comentário', undefined, replyText.substring(0, 60)),
+        ...task.auditLogs,
+      ],
+    };
+
+    onUpdateTask(updatedTask);
+    setReplyingToCommentId(null);
+    setReplyText('');
+  };
+
+  const handleToggleCommentResolved = (commentId: string) => {
+    const updatedComments = task.comments.map((c) => {
+      if (c.id === commentId) {
+        const nextState = !c.isResolved;
+        return {
+          ...c,
+          isResolved: nextState,
+          resolvedAt: nextState ? new Date().toISOString() : undefined,
+          resolvedBy: nextState ? currentUser.name : undefined,
+        };
+      }
+      return c;
+    });
+
+    const updatedTask: ProcessTask = {
+      ...task,
+      comments: updatedComments,
+    };
+    onUpdateTask(updatedTask);
+  };
+
+  const handleCreatePending = (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!newPendingDesc.trim()) return;
+
+    const newPending: PendingItem = {
+      id: `pend-${Date.now()}`,
+      description: newPendingDesc.trim(),
+      assignee: newPendingAssignee,
+      createdAt: new Date().toISOString(),
+      deadline: new Date(newPendingDeadline).toISOString(),
+      status: 'pendente',
+      notes: newPendingNotes.trim() || undefined,
+      stageId: task.currentStageId,
+      stageName: currentStage?.name,
+    };
+
+    const updatedTask: ProcessTask = {
+      ...task,
+      pendings: [...task.pendings, newPending],
+      auditLogs: [
+        recordAudit('Pendência Criada', undefined, newPendingDesc.trim()),
+        ...task.auditLogs,
+      ],
+    };
+
+    onUpdateTask(updatedTask);
+    setShowAddPendingModal(false);
+    setNewPendingDesc('');
+    setNewPendingNotes('');
+  };
+
+  const handleUpdatePendingStatus = (pendingId: string, status: PendingStatus) => {
+    const updatedPendings = task.pendings.map((p) => {
+      if (p.id === pendingId) {
+        return {
+          ...p,
+          status,
+          completedAt: status === 'concluida' ? new Date().toISOString() : undefined,
+        };
+      }
+      return p;
+    });
+
+    const updatedTask: ProcessTask = {
+      ...task,
+      pendings: updatedPendings,
+      auditLogs: [
+        recordAudit('Atualização de Pendência', undefined, `Status alterado para ${status}`),
+        ...task.auditLogs,
+      ],
+    };
+    onUpdateTask(updatedTask);
+  };
+
+  const handleAddDocument = (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!newDocName.trim()) return;
+
+    const newDoc: DocumentItem = {
+      id: `doc-${Date.now()}`,
+      name: newDocName.trim().endsWith('.pdf') ? newDocName.trim() : `${newDocName.trim()}.pdf`,
+      fileType: 'pdf',
+      size: '1.4 MB',
+      uploadedAt: new Date().toISOString(),
+      uploadedBy: currentUser.name,
+      stageName: currentStage?.name || 'Geral',
+      version: 1,
+      notes: newDocNotes.trim() || undefined,
+      versionHistory: [
+        {
+          version: 1,
+          uploadedAt: new Date().toISOString(),
+          uploadedBy: currentUser.name,
+          stageName: currentStage?.name || 'Geral',
+          notes: newDocNotes.trim() || 'Versão inicial',
+          size: '1.4 MB',
+        },
+      ],
+    };
+
+    const updatedTask: ProcessTask = {
+      ...task,
+      documents: [...task.documents, newDoc],
+      auditLogs: [
+        recordAudit('Documento Anexado', undefined, newDoc.name),
+        ...task.auditLogs,
+      ],
+    };
+
+    onUpdateTask(updatedTask);
+    setShowAddDocModal(false);
+    setNewDocName('');
+    setNewDocNotes('');
+  };
+
+  const handleAddDocumentVersion = (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!selectedDocForVersion) return;
+
+    const nextVersionNumber = selectedDocForVersion.version + 1;
+    const newVersionRecord = {
+      version: nextVersionNumber,
+      uploadedAt: new Date().toISOString(),
+      uploadedBy: currentUser.name,
+      stageName: currentStage?.name || 'Geral',
+      notes: versionNotes.trim() || `Revisão versão ${nextVersionNumber}`,
+      size: '1.5 MB',
+    };
+
+    const updatedDocs = task.documents.map((d) => {
+      if (d.id === selectedDocForVersion.id) {
+        return {
+          ...d,
+          version: nextVersionNumber,
+          uploadedAt: new Date().toISOString(),
+          uploadedBy: currentUser.name,
+          stageName: currentStage?.name || 'Geral',
+          notes: versionNotes.trim() || d.notes,
+          versionHistory: [newVersionRecord, ...d.versionHistory],
+        };
+      }
+      return d;
+    });
+
+    const updatedTask: ProcessTask = {
+      ...task,
+      documents: updatedDocs,
+      auditLogs: [
+        recordAudit(
+          'Nova Versão de Documento',
+          `v${selectedDocForVersion.version}`,
+          `v${nextVersionNumber} para ${selectedDocForVersion.name}`
+        ),
+        ...task.auditLogs,
+      ],
+    };
+
+    onUpdateTask(updatedTask);
+    setSelectedDocForVersion(null);
+    setVersionNotes('');
+  };
+
+  const handleSubmitApproval = (e: React.FormEvent) => {
+    e.preventDefault();
+    setApprovalError('');
+
+    if (approvalDecision !== 'aprovado' && !approvalJustification.trim()) {
+      setApprovalError('A justificativa é obrigatória para Reprovação ou Solicitação de Correção.');
+      return;
+    }
+
+    const newApprovalAction = {
+      id: `appr-${Date.now()}`,
+      deciderName: currentUser.name,
+      decision: approvalDecision,
+      justification: approvalJustification.trim() || 'Aprovação padrão sem ressalvas.',
+      decidedAt: new Date().toISOString(),
+      stageName: currentStage?.name || 'Aprovação',
+    };
+
+    let targetStageId = task.currentStageId;
+    let targetStageName = currentStage?.name || '';
+
+    if (approvalDecision === 'aprovado') {
+      const nextStage = stages.find((s) => s.order > (currentStage?.order || 0)) || stages.find((s) => s.id === 'stage-7') || stages.find((s) => s.id === 'stage-8');
+      if (nextStage) {
+        targetStageId = nextStage.id;
+        targetStageName = nextStage.name;
+      }
+    } else if (approvalDecision === 'correcao_solicitada') {
+      const corrStage = stages.find((s) => s.name.toLowerCase().includes('correção')) || stages.find((s) => s.id === 'stage-3');
+      if (corrStage) {
+        targetStageId = corrStage.id;
+        targetStageName = corrStage.name;
+      }
+    } else if (approvalDecision === 'reprovado') {
+      const cancelStage = stages.find((s) => s.isCanceled || s.name.toLowerCase().includes('cancelado')) || stages.find((s) => s.id === 'stage-12');
+      if (cancelStage) {
+        targetStageId = cancelStage.id;
+        targetStageName = cancelStage.name;
+      }
+    }
+
+    const timerStartedAt = new Date().toISOString();
+    const timerDeadlineAt = new Date(Date.now() + 48 * 3600 * 1000).toISOString();
+
+    const prevTimerElapsed = Date.now() - new Date(task.currentStageStartedAt).getTime();
+    const prevTimerOverdue = prevTimerElapsed > 48 * 3600 * 1000;
+
+    const updatedTimers = task.timers.map((t) => {
+      if (t.status === 'em_andamento') {
+        return {
+          ...t,
+          status: prevTimerOverdue ? ('concluido_com_atraso' as const) : ('concluido_no_prazo' as const),
+          endedAt: timerStartedAt,
+          endedBy: currentUser.name,
+          elapsedMs: prevTimerElapsed,
+          reason: `Decisão de Aprovação: ${approvalDecision.toUpperCase()}`,
+        };
+      }
+      return t;
+    });
+
+    updatedTimers.push({
+      id: `timer-${Date.now()}`,
+      stageId: targetStageId,
+      stageName: targetStageName,
+      startedAt: timerStartedAt,
+      deadlineAt: timerDeadlineAt,
+      status: 'em_andamento',
+      elapsedMs: 0,
+      previousStageName: currentStage?.name,
+    });
+
+    const updatedTask: ProcessTask = {
+      ...task,
+      currentStageId: targetStageId,
+      currentStageStartedAt: timerStartedAt,
+      currentStageDeadlineAt: timerDeadlineAt,
+      approvals: [newApprovalAction, ...task.approvals],
+      timers: updatedTimers,
+      history: [
+        {
+          id: `hist-${Date.now()}`,
+          timestamp: timerStartedAt,
+          user: currentUser.name,
+          previousStageName: currentStage?.name || '',
+          newStageName: targetStageName,
+          reason: `Decisão de Aprovação: ${approvalDecision.toUpperCase()} - ${approvalJustification}`,
+          previousTimerDurationMs: prevTimerElapsed,
+          completedOnTime: !prevTimerOverdue,
+          newDeadline: timerDeadlineAt,
+        },
+        ...task.history,
+      ],
+      auditLogs: [
+        recordAudit(
+          `Decisão de Aprovação: ${approvalDecision.toUpperCase()}`,
+          currentStage?.name,
+          targetStageName,
+          approvalJustification
+        ),
+        ...task.auditLogs,
+      ],
+    };
+
+    onUpdateTask(updatedTask);
+    setApprovalJustification('');
+  };
+
+  const handleConfirmPayment = () => {
+    if (!task.payment) return;
+
+    const receiptName = paymentReceiptName.trim() || 'Comprovante_Bancario_Liquidacao.pdf';
+    const nowIso = new Date().toISOString();
+
+    const paidStage = stages.find((s) => s.name.toLowerCase().includes('pagamento realizado') || s.id === 'stage-10');
+    const targetStageId = paidStage?.id || 'stage-10';
+    const targetStageName = paidStage?.name || 'Pagamento Realizado';
+    const timerDeadlineAt = new Date(Date.now() + 48 * 3600 * 1000).toISOString();
+
+    const prevTimerElapsed = Date.now() - new Date(task.currentStageStartedAt).getTime();
+    const prevTimerOverdue = prevTimerElapsed > 48 * 3600 * 1000;
+
+    const updatedTimers = task.timers.map((t) => {
+      if (t.status === 'em_andamento') {
+        return {
+          ...t,
+          status: prevTimerOverdue ? ('concluido_com_atraso' as const) : ('concluido_no_prazo' as const),
+          endedAt: nowIso,
+          endedBy: currentUser.name,
+          elapsedMs: prevTimerElapsed,
+          reason: 'Comprovante anexado e pagamento liquidado.',
+        };
+      }
+      return t;
+    });
+
+    updatedTimers.push({
+      id: `timer-${Date.now()}`,
+      stageId: targetStageId,
+      stageName: targetStageName,
+      startedAt: nowIso,
+      deadlineAt: timerDeadlineAt,
+      status: 'em_andamento',
+      elapsedMs: 0,
+      previousStageName: currentStage?.name,
+    });
+
+    const updatedDoc: DocumentItem = {
+      id: `doc-${Date.now()}`,
+      name: receiptName,
+      fileType: 'pdf',
+      size: '520 KB',
+      uploadedAt: nowIso,
+      uploadedBy: currentUser.name,
+      stageName: 'Pagamento Realizado',
+      version: 1,
+      notes: 'Comprovante de pagamento bancário autenticado',
+      versionHistory: [
+        {
+          version: 1,
+          uploadedAt: nowIso,
+          uploadedBy: currentUser.name,
+          stageName: 'Pagamento Realizado',
+          size: '520 KB',
+        },
+      ],
+    };
+
+    const updatedTask: ProcessTask = {
+      ...task,
+      currentStageId: targetStageId,
+      currentStageStartedAt: nowIso,
+      currentStageDeadlineAt: timerDeadlineAt,
+      payment: {
+        ...task.payment,
+        status: 'pago',
+        paidAt: nowIso,
+        receiptAttachment: {
+          name: receiptName,
+          uploadedAt: nowIso,
+          size: '520 KB',
+        },
+      },
+      documents: [...task.documents, updatedDoc],
+      timers: updatedTimers,
+      history: [
+        {
+          id: `hist-${Date.now()}`,
+          timestamp: nowIso,
+          user: currentUser.name,
+          previousStageName: currentStage?.name || '',
+          newStageName: targetStageName,
+          reason: 'Comprovante de pagamento anexado com sucesso.',
+          previousTimerDurationMs: prevTimerElapsed,
+          completedOnTime: !prevTimerOverdue,
+          newDeadline: timerDeadlineAt,
+        },
+        ...task.history,
+      ],
+      auditLogs: [
+        recordAudit('Pagamento Liquidado', currentStage?.name, targetStageName, `Comprovante: ${receiptName}`),
+        ...task.auditLogs,
+      ],
+    };
+
+    onUpdateTask(updatedTask);
+  };
+
+  const handleUpdateDistrato = (distratoData: DistratoScreenData) => {
+    const updatedTask: ProcessTask = {
+      ...task,
+      distratoData,
+      auditLogs: [
+        recordAudit(
+          'Tela de Distrato Atualizada',
+          undefined,
+          `Total pago: ${distratoData.totalPaidAmount}, Retenção: ${distratoData.retentionPercentage}%`
+        ),
+        ...task.auditLogs,
+      ],
+    };
+    onUpdateTask(updatedTask);
+  };
+
+  const handleUpdateAgreement = (
+    agreementData: SettlementAgreementData,
+    updatedTaskPartial?: Partial<ProcessTask>
+  ) => {
+    const updatedTask: ProcessTask = {
+      ...task,
+      ...updatedTaskPartial,
+      agreementData,
+      auditLogs: [
+        recordAudit(
+          'Acordo Jurídico Atualizado',
+          undefined,
+          `Valor: ${agreementData.agreementAmount}, Parcelas: ${agreementData.installmentsCount}`
+        ),
+        ...task.auditLogs,
+      ],
+    };
+    onUpdateTask(updatedTask);
+  };
+
+  const handleUpdateAdminCancellation = (
+    adminCancellationData: AdministrativeCancellationData,
+    updatedTaskPartial?: Partial<ProcessTask>
+  ) => {
+    const updatedTask: ProcessTask = {
+      ...task,
+      ...updatedTaskPartial,
+      adminCancellationData,
+      auditLogs: [
+        recordAudit(
+          'Dados Administrativos Atualizados',
+          undefined,
+          `Data da foto: ${adminCancellationData.inspectionPhotoDate}`
+        ),
+        ...task.auditLogs,
+      ],
+    };
+    onUpdateTask(updatedTask);
+  };
+
+  const handleInsertStandardComment = (commentContent: string) => {
+    const newComment: CommentItem = {
+      id: `comm-std-${Date.now()}`,
+      authorName: currentUser.name,
+      authorRole: currentUser.role,
+      content: commentContent,
+      createdAt: new Date().toISOString(),
+      isResolved: false,
+    };
+    const updatedTask: ProcessTask = {
+      ...task,
+      comments: [newComment, ...task.comments],
+      auditLogs: [
+        recordAudit('Comentário Oficial Inserido', undefined, commentContent.substring(0, 60)),
+        ...task.auditLogs,
+      ],
+    };
+    onUpdateTask(updatedTask);
+  };
+
+  // Funções de Exportação PDF e Arquivamento
+  const [showArchiveModal, setShowArchiveModal] = useState(false);
+  const [archiveDestination, setArchiveDestination] = useState<
+    'Arquivo Geral' | 'Depto Financeiro' | 'Arquivo & Financeiro'
+  >(task.archiveDestination || 'Arquivo & Financeiro');
+  const [archiveNotes, setArchiveNotes] = useState(task.archiveNotes || '');
+  const [isExportingPdf, setIsExportingPdf] = useState(false);
+
+  const handleExportFullPDF = () => {
+    try {
+      setIsExportingPdf(true);
+      exportProcessFullPDF(task, stages);
+      setTimeout(() => setIsExportingPdf(false), 800);
+    } catch (e) {
+      console.error(e);
+      setIsExportingPdf(false);
+    }
+  };
+
+  const handleToggleArchive = (shouldArchive: boolean) => {
+    const updatedTask: ProcessTask = {
+      ...task,
+      isArchived: shouldArchive,
+      archivedAt: shouldArchive ? new Date().toISOString() : undefined,
+      archivedBy: shouldArchive ? currentUser.name : undefined,
+      archiveDestination: shouldArchive ? archiveDestination : undefined,
+      archiveNotes: shouldArchive ? archiveNotes : undefined,
+      auditLogs: [
+        recordAudit(
+          shouldArchive ? 'Processo Arquivado' : 'Processo Desarquivado',
+          task.isArchived ? 'Arquivado' : 'Ativo',
+          shouldArchive ? `Destino: ${archiveDestination}` : 'Ativo',
+          archiveNotes
+        ),
+        ...task.auditLogs,
+      ],
+    };
+    onUpdateTask(updatedTask);
+    setShowArchiveModal(false);
+  };
+
+  const handleDownloadRemittanceGuide = () => {
+    exportArchiveRemittancePDF([task], task.processNumber);
+  };
+
+  return (
+    <div className="fixed inset-0 z-50 bg-slate-900/80 backdrop-blur-xs flex items-center justify-center p-2 sm:p-4 overflow-y-auto">
+      <div className="bg-white rounded-2xl shadow-2xl border border-slate-200 w-full max-w-6xl max-h-[92vh] flex flex-col overflow-hidden my-auto">
+        <div className="p-4 sm:p-5 border-b border-slate-200 flex items-center justify-between bg-slate-900 text-white shrink-0">
+          <div className="flex items-center gap-3">
+            <span className="font-mono text-sm sm:text-base font-black px-2.5 py-1 rounded-md bg-indigo-600 text-white shadow-xs">
+              {task.processNumber}
+            </span>
+            <div>
+              <h2 className="text-base sm:text-lg font-black tracking-tight leading-tight line-clamp-1">
+                {task.taskName}
+              </h2>
+              <div className="flex items-center gap-2 text-xs text-slate-300 mt-0.5">
+                <span>{task.processType}</span>
+                <span>•</span>
+                <span>{task.enterprise} ({task.quadra}/{task.lote})</span>
+                <span>•</span>
+                <span>{task.clientName}</span>
+              </div>
+            </div>
+          </div>
+
+          <div className="flex items-center gap-2">
+            <button
+              onClick={handleExportFullPDF}
+              disabled={isExportingPdf}
+              className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-bold bg-indigo-600 hover:bg-indigo-700 text-white shadow-xs transition active:scale-95 cursor-pointer"
+              title="Exportar relatório completo de todos os dados do processo inclusive cálculos em PDF"
+            >
+              <FileDown className="w-3.5 h-3.5" />
+              {isExportingPdf ? 'Gerando PDF...' : 'Exportar Relatório PDF'}
+            </button>
+            <button
+              onClick={() => setShowArchiveModal(true)}
+              className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-bold border transition cursor-pointer ${
+                task.isArchived
+                  ? 'bg-purple-700 border-purple-500 text-white'
+                  : 'bg-slate-800 border-slate-700 text-slate-300 hover:text-white hover:bg-slate-700'
+              }`}
+              title="Gerenciar arquivamento e emissão de guias para Arquivo e Financeiro"
+            >
+              <Archive className="w-3.5 h-3.5" />
+              {task.isArchived ? 'Arquivado' : 'Arquivar'}
+            </button>
+            <button
+              onClick={onClose}
+              className="p-1.5 rounded-lg text-slate-400 hover:text-white hover:bg-slate-800 transition cursor-pointer"
+            >
+              <X className="w-5 h-5" />
+            </button>
+          </div>
+        </div>
+
+        <div className="bg-gradient-to-r from-slate-50 via-indigo-50/50 to-slate-50 border-b border-indigo-100 p-4 sm:p-5 shrink-0">
+          <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-4 items-center">
+            <div>
+              <div className="text-[11px] font-bold text-slate-500 uppercase tracking-wider">
+                ETAPA ATUAL
+              </div>
+              <div className="mt-1">
+                <span
+                  className={`inline-block px-2.5 py-1 rounded-md text-xs font-bold border ${
+                    currentStage?.badgeBg || 'bg-slate-200 text-slate-800'
+                  }`}
+                >
+                  {currentStage?.name || 'Indefinida'}
+                </span>
+              </div>
+            </div>
+
+            <div>
+              <div className="text-[11px] font-bold text-slate-500 uppercase tracking-wider">
+                RESPONSÁVEL
+              </div>
+              <div className="mt-1 text-xs font-bold text-slate-900 flex items-center gap-1.5">
+                <User className="w-3.5 h-3.5 text-indigo-600" />
+                <span className="truncate">{task.currentAssignee}</span>
+              </div>
+              <div className="text-[10px] text-slate-500 truncate">{task.department}</div>
+            </div>
+
+            <div>
+              <div className="text-[11px] font-bold text-slate-500 uppercase tracking-wider">
+                INÍCIO DA ETAPA
+              </div>
+              <div className="mt-1 text-xs font-mono font-semibold text-slate-800">
+                {formatDateTime(task.currentStageStartedAt)}
+              </div>
+            </div>
+
+            <div>
+              <div className="text-[11px] font-bold text-slate-500 uppercase tracking-wider">
+                PRAZO FINAL (48H)
+              </div>
+              <div className="mt-1 text-xs font-mono font-semibold text-slate-800">
+                {formatDateTime(task.currentStageDeadlineAt)}
+              </div>
+            </div>
+
+            <div className="col-span-2 sm:col-span-1">
+              <div className="text-[11px] font-bold text-slate-500 uppercase tracking-wider flex items-center gap-1">
+                <Clock className="w-3.5 h-3.5 text-indigo-600" />
+                TEMPO RESTANTE
+              </div>
+              <div className="mt-1">
+                {isCompletedStage ? (
+                  <span className="text-xs font-bold text-slate-600">Etapa Concluída</span>
+                ) : (
+                  <span
+                    className={`font-mono text-sm sm:text-base font-black px-2 py-0.5 rounded-md inline-block ${
+                      sla.isOverdue
+                        ? 'bg-rose-600 text-white animate-pulse shadow-xs'
+                        : sla.remainingMs < 4 * 3600 * 1000
+                        ? 'bg-orange-500 text-white'
+                        : sla.remainingMs < 12 * 3600 * 1000
+                        ? 'bg-amber-100 text-amber-900 border border-amber-300'
+                        : 'bg-indigo-100 text-indigo-900 border border-indigo-200'
+                    }`}
+                  >
+                    {sla.formattedRemaining}
+                  </span>
+                )}
+              </div>
+            </div>
+
+            <div>
+              <div className="text-[11px] font-bold text-slate-500 uppercase tracking-wider">
+                STATUS DO SLA
+              </div>
+              <div className="mt-1">
+                <span className={`inline-block px-2 py-0.5 rounded text-[11px] border font-bold ${sla.badgeClass}`}>
+                  {sla.statusLabel}
+                </span>
+                {sla.isOverdue && !isCompletedStage && (
+                  <div className="text-[10px] text-rose-700 font-bold mt-0.5">
+                    Atraso: {sla.formattedDelay}
+                  </div>
+                )}
+              </div>
+            </div>
+          </div>
+
+          <div className="mt-4 pt-3 border-t border-indigo-100/80 flex flex-wrap items-center justify-between gap-2">
+            <div className="flex flex-wrap items-center gap-2">
+              <button
+                onClick={() => onOpenStageChange(task)}
+                className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-bold bg-indigo-600 hover:bg-indigo-700 text-white shadow-xs transition active:scale-95 cursor-pointer"
+              >
+                <ChevronRight className="w-3.5 h-3.5" />
+                Mudar / Avançar Etapa (Novo Timer 48h)
+              </button>
+              <button
+                onClick={() => onOpenTransfer(task)}
+                className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold bg-white hover:bg-slate-100 text-slate-700 border border-slate-300 shadow-2xs transition cursor-pointer"
+              >
+                <ArrowRightLeft className="w-3.5 h-3.5" />
+                Transferir Responsável
+              </button>
+              {onOpenEdit && (
+                <button
+                  onClick={() => onOpenEdit(task)}
+                  className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-bold bg-amber-500 hover:bg-amber-600 text-white shadow-2xs transition active:scale-95 cursor-pointer"
+                  title="Editar dados e informações do processo"
+                >
+                  <Pencil className="w-3.5 h-3.5" />
+                  Editar Informações
+                </button>
+              )}
+              {onDeleteTask && (
+                <button
+                  onClick={() => setShowDeleteModal(true)}
+                  className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-bold text-rose-600 hover:text-rose-800 hover:bg-rose-50 border border-rose-200 transition cursor-pointer"
+                  title="Excluir este processo"
+                >
+                  <Trash2 className="w-3.5 h-3.5" />
+                  Excluir
+                </button>
+              )}
+            </div>
+
+            <div className="flex items-center gap-2">
+              {['stage-5', 'stage-6'].includes(task.currentStageId) && (
+                <button
+                  onClick={() => setActiveTab('aprovacao')}
+                  className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-bold bg-purple-600 hover:bg-purple-700 text-white shadow-xs transition cursor-pointer"
+                >
+                  <CheckSquare className="w-3.5 h-3.5" />
+                  Avaliar Aprovação
+                </button>
+              )}
+              {['stage-8', 'stage-9'].includes(task.currentStageId) && (
+                <button
+                  onClick={() => setActiveTab('pagamento')}
+                  className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-bold bg-sky-600 hover:bg-sky-700 text-white shadow-xs transition cursor-pointer"
+                >
+                  <CreditCard className="w-3.5 h-3.5" />
+                  Painel de Pagamento
+                </button>
+              )}
+            </div>
+          </div>
+        </div>
+
+        <div className="border-b border-slate-200 bg-white px-4 flex space-x-1 overflow-x-auto shrink-0">
+          {[
+            { id: 'resumo', label: 'Resumo & Revisão', icon: FileText },
+            { id: 'distrato', label: 'Tela de Distrato', icon: Calculator, isHighlight: true },
+            ...(task.category === 'Acordo Jurídico' || task.agreementData
+              ? [{ id: 'acordo', label: 'Acordo Jurídico', icon: Gavel }]
+              : []),
+            ...(task.category === 'Distrato Unilateral' ||
+            task.category === 'Distrato Bilateral' ||
+            task.adminCancellationData
+              ? [
+                  {
+                    id: 'admin',
+                    label: 'Cancelamento Admin (Vistoria)',
+                    icon: Camera,
+                    hasAlert: task.adminCancellationData?.inspectionStatus === 'vencida',
+                  },
+                ]
+              : []),
+            {
+              id: 'comentario-padrao',
+              label: 'Comentário Oficial',
+              icon: Sparkles,
+              isHighlight: true,
+            },
+            { id: 'etapas', label: 'Etapas & Timers', icon: Clock },
+            {
+              id: 'comentarios',
+              label: `Comentários (${task.comments.length})`,
+              icon: MessageSquare,
+            },
+            {
+              id: 'pendencias',
+              label: `Pendências (${task.pendings.filter((p) => p.status !== 'concluida').length})`,
+              icon: ListTodo,
+            },
+            {
+              id: 'documentos',
+              label: `Documentos (${task.documents.length})`,
+              icon: Paperclip,
+            },
+            {
+              id: 'aprovacao',
+              label: 'Aprovação',
+              icon: CheckSquare,
+            },
+            {
+              id: 'pagamento',
+              label: 'Pagamento',
+              icon: CreditCard,
+            },
+            {
+              id: 'historico',
+              label: 'Histórico & Auditoria',
+              icon: History,
+            },
+          ].map((tab: any) => {
+            const Icon = tab.icon;
+            const isActive = activeTab === tab.id;
+            return (
+              <button
+                key={tab.id}
+                onClick={() => setActiveTab(tab.id as any)}
+                className={`flex items-center gap-1.5 py-3 px-3 text-xs font-bold border-b-2 transition whitespace-nowrap cursor-pointer ${
+                  isActive
+                    ? 'border-indigo-600 text-indigo-700 bg-indigo-50/30'
+                    : 'border-transparent text-slate-500 hover:text-slate-900 hover:border-slate-300'
+                }`}
+              >
+                <Icon className={`w-3.5 h-3.5 ${isActive ? 'text-indigo-600' : 'text-slate-400'}`} />
+                <span>{tab.label}</span>
+                {tab.isHighlight && (
+                  <span className="text-[9px] px-1 py-0.2 rounded bg-indigo-100 text-indigo-700 font-extrabold uppercase">
+                    Cálculo
+                  </span>
+                )}
+                {tab.hasAlert && (
+                  <span className="w-2 h-2 rounded-full bg-red-500 animate-ping" title="Atenção: Vistoria Vencida!" />
+                )}
+              </button>
+            );
+          })}
+        </div>
+
+        <div className="flex-1 overflow-y-auto p-4 sm:p-6 bg-slate-50/50">
+          {activeTab === 'resumo' && (
+            <div className="space-y-6">
+              {/* PAINEL OBRIGATÓRIO DE REVISÃO DO PROCESSO */}
+              <div className="bg-gradient-to-r from-slate-900 via-indigo-950 to-slate-900 rounded-xl p-4 sm:p-5 text-white border border-slate-800 shadow-md">
+                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-slate-800 pb-3 mb-4">
+                  <div>
+                    <span className="text-[11px] font-bold uppercase tracking-wider text-indigo-400">
+                      Dados Obrigatórios para Revisão do Processo
+                    </span>
+                    <h3 className="text-base font-bold text-white flex items-center gap-2 mt-0.5">
+                      <span>{task.processNumber}</span>
+                      <span className="text-xs px-2.5 py-0.5 rounded-full font-semibold bg-indigo-500/20 text-indigo-300 border border-indigo-400/30">
+                        {task.category || 'Distrato'}
+                      </span>
+                    </h3>
+                  </div>
+
+                  {/* Atalhos Rápidos para as Abas Especializadas */}
+                  <div className="flex flex-wrap items-center gap-2">
+                    <button
+                      onClick={() => setActiveTab('distrato')}
+                      className="px-3 py-1.5 rounded-lg text-xs font-bold bg-indigo-600 hover:bg-indigo-700 text-white shadow-xs transition cursor-pointer flex items-center gap-1.5"
+                    >
+                      <Calculator className="w-3.5 h-3.5" />
+                      Tela de Distrato
+                    </button>
+                    {(task.category === 'Acordo Jurídico' || task.agreementData) && (
+                      <button
+                        onClick={() => setActiveTab('acordo')}
+                        className="px-3 py-1.5 rounded-lg text-xs font-bold bg-blue-600 hover:bg-blue-700 text-white shadow-xs transition cursor-pointer flex items-center gap-1.5"
+                      >
+                        <Gavel className="w-3.5 h-3.5" />
+                        Acordo Jurídico
+                      </button>
+                    )}
+                    {(task.category === 'Distrato Unilateral' ||
+                      task.category === 'Distrato Bilateral' ||
+                      task.adminCancellationData) && (
+                      <button
+                        onClick={() => setActiveTab('admin')}
+                        className="px-3 py-1.5 rounded-lg text-xs font-bold bg-amber-600 hover:bg-amber-700 text-white shadow-xs transition cursor-pointer flex items-center gap-1.5"
+                      >
+                        <Camera className="w-3.5 h-3.5" />
+                        Vistoria & Cartório
+                      </button>
+                    )}
+                    <button
+                      onClick={() => setActiveTab('comentario-padrao')}
+                      className="px-3 py-1.5 rounded-lg text-xs font-bold bg-purple-600 hover:bg-purple-700 text-white shadow-xs transition cursor-pointer flex items-center gap-1.5"
+                      title="Visualizar e copiar comentários padronizados deste processo"
+                    >
+                      <Sparkles className="w-3.5 h-3.5" />
+                      Comentário Oficial
+                    </button>
+                    <button
+                      type="button"
+                      onClick={handleExportFullPDF}
+                      disabled={isExportingPdf}
+                      className="px-3 py-1.5 rounded-lg text-xs font-bold bg-rose-600 hover:bg-rose-700 text-white shadow-xs transition cursor-pointer flex items-center gap-1.5"
+                      title="Baixar Relatório Oficial Completo deste Processo em PDF"
+                    >
+                      <FileDown className="w-3.5 h-3.5" />
+                      {isExportingPdf ? 'Gerando...' : 'Baixar Relatório PDF'}
+                    </button>
+                  </div>
+                </div>
+
+                {/* Grid com os 6 campos obrigatórios de revisão */}
+                <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3 text-xs">
+                  <div className="p-2.5 rounded-lg bg-slate-800/80 border border-slate-700/60">
+                    <span className="text-[10px] uppercase font-bold text-slate-400 block">ID do Cliente</span>
+                    <strong className="text-white text-xs font-mono">{task.clientId || 'CLI-0000'}</strong>
+                  </div>
+                  <div className="p-2.5 rounded-lg bg-slate-800/80 border border-slate-700/60">
+                    <span className="text-[10px] uppercase font-bold text-slate-400 block">Nome do Titular</span>
+                    <strong className="text-white text-xs truncate block" title={task.clientName}>{task.clientName}</strong>
+                  </div>
+                  <div className="p-2.5 rounded-lg bg-slate-800/80 border border-slate-700/60">
+                    <span className="text-[10px] uppercase font-bold text-slate-400 block">CPF do Titular</span>
+                    <strong className="text-white text-xs font-mono">{task.clientDoc}</strong>
+                  </div>
+                  <div className="p-2.5 rounded-lg bg-slate-800/80 border border-slate-700/60">
+                    <span className="text-[10px] uppercase font-bold text-slate-400 block">Identificador</span>
+                    <strong className="text-indigo-300 text-xs font-mono">{task.processNumber}</strong>
+                  </div>
+                  <div className="p-2.5 rounded-lg bg-slate-800/80 border border-slate-700/60">
+                    <span className="text-[10px] uppercase font-bold text-slate-400 block">Obra / Empreendimento</span>
+                    <strong className="text-white text-xs truncate block" title={task.enterprise}>{task.enterprise}</strong>
+                  </div>
+                  <div className="p-2.5 rounded-lg bg-slate-800/80 border border-slate-700/60">
+                    <span className="text-[10px] uppercase font-bold text-slate-400 block">Loteamento</span>
+                    <strong className="text-emerald-300 text-xs truncate block" title={task.loteamento || `${task.enterprise} - ${task.quadra}/${task.lote}`}>
+                      {task.loteamento || task.enterprise} ({task.quadra}/{task.lote})
+                    </strong>
+                  </div>
+                </div>
+
+                {/* Alerta de Validação da Vistoria se Cancelamento Administrativo */}
+                {task.adminCancellationData && (
+                  <div className="mt-3 pt-3 border-t border-slate-800 flex items-center justify-between text-xs">
+                    {(() => {
+                      const v = validateInspectionPhotoDate(task.adminCancellationData.inspectionPhotoDate, now);
+                      return v.isExpired ? (
+                        <div className="flex items-center gap-2 text-rose-300 bg-rose-500/20 px-3 py-1.5 rounded-md border border-rose-500/30 w-full justify-between">
+                          <span className="flex items-center gap-1.5 font-bold">
+                            <AlertOctagon className="w-4 h-4 text-rose-400" />
+                            ALERTA CRÍTICO: VISTORIA VENCIDA ({v.daysSincePhoto} dias desde a foto). Exige nova vistoria in loco!
+                          </span>
+                          <button
+                            onClick={() => setActiveTab('admin')}
+                            className="underline text-[11px] font-bold text-white hover:text-rose-200 cursor-pointer"
+                          >
+                            Ver Laudo de Vistoria
+                          </button>
+                        </div>
+                      ) : (
+                        <div className="flex items-center gap-2 text-emerald-300 bg-emerald-500/20 px-3 py-1.5 rounded-md border border-emerald-500/30 w-full justify-between">
+                          <span className="flex items-center gap-1.5 font-medium">
+                            <CheckCircle2 className="w-4 h-4 text-emerald-400" />
+                            Vistoria Válida ({v.daysSincePhoto} dias desde a foto, restam {v.daysRemaining} dias).
+                          </span>
+                          <button
+                            onClick={() => setActiveTab('admin')}
+                            className="underline text-[11px] font-bold text-white hover:text-emerald-200 cursor-pointer"
+                          >
+                            Ver Detalhes
+                          </button>
+                        </div>
+                      );
+                    })()}
+                  </div>
+                )}
+              </div>
+
+              {onOpenEdit && (
+                <div className="bg-gradient-to-r from-amber-50 to-orange-50 border border-amber-200/80 rounded-xl p-3.5 flex flex-wrap items-center justify-between gap-3 shadow-2xs">
+                  <div className="flex items-center gap-2.5">
+                    <div className="p-2 bg-amber-500 text-white rounded-lg shadow-xs">
+                      <Pencil className="w-4 h-4" />
+                    </div>
+                    <div>
+                      <div className="text-xs font-bold text-amber-950">
+                        Edição Completa do Processo
+                      </div>
+                      <div className="text-[11px] text-amber-800">
+                        Atualize nome da tarefa, dados do imóvel, cliente, responsável, prazos e dados de pagamento.
+                      </div>
+                    </div>
+                  </div>
+                  <button
+                    onClick={() => onOpenEdit(task)}
+                    className="flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg text-xs font-bold bg-amber-600 hover:bg-amber-700 text-white shadow-xs transition active:scale-95 cursor-pointer"
+                  >
+                    <Pencil className="w-3.5 h-3.5" />
+                    Editar Todas as Informações
+                  </button>
+                </div>
+              )}
+
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                <div className="bg-white p-4 rounded-xl border border-slate-200 shadow-2xs space-y-3">
+                  <h3 className="text-xs font-bold text-slate-500 uppercase tracking-wider flex items-center gap-1.5">
+                    <Building className="w-4 h-4 text-indigo-600" />
+                    Dados do Empreendimento & Unidade
+                  </h3>
+                  <div className="grid grid-cols-2 gap-3 text-xs">
+                    <div>
+                      <span className="text-slate-500">Empreendimento:</span>
+                      <div className="font-bold text-slate-900 mt-0.5">{task.enterprise}</div>
+                    </div>
+                    <div>
+                      <span className="text-slate-500">SPE / Incorporadora:</span>
+                      <div className="font-bold text-slate-900 mt-0.5">{task.companySpe}</div>
+                    </div>
+                    <div>
+                      <span className="text-slate-500">Quadra:</span>
+                      <div className="font-bold text-indigo-700 text-sm mt-0.5">{task.quadra}</div>
+                    </div>
+                    <div>
+                      <span className="text-slate-500">Lote:</span>
+                      <div className="font-bold text-indigo-700 text-sm mt-0.5">{task.lote}</div>
+                    </div>
+                  </div>
+                </div>
+
+                <div className="bg-white p-4 rounded-xl border border-slate-200 shadow-2xs space-y-3">
+                  <h3 className="text-xs font-bold text-slate-500 uppercase tracking-wider flex items-center gap-1.5">
+                    <User className="w-4 h-4 text-indigo-600" />
+                    Cliente / Titular do Processo
+                  </h3>
+                  <div className="grid grid-cols-2 gap-3 text-xs">
+                    <div className="col-span-2">
+                      <span className="text-slate-500">Nome Completo:</span>
+                      <div className="font-bold text-slate-900 text-sm mt-0.5">{task.clientName}</div>
+                    </div>
+                    <div>
+                      <span className="text-slate-500">CPF / CNPJ:</span>
+                      <div className="font-mono font-bold text-slate-800 mt-0.5">{task.clientDoc}</div>
+                    </div>
+                    <div>
+                      <span className="text-slate-500">Prioridade da Demanda:</span>
+                      <div className="mt-0.5">
+                        <span
+                          className={`inline-block px-2 py-0.5 rounded text-[10px] font-bold uppercase ${
+                            task.priority === 'urgente'
+                              ? 'bg-rose-100 text-rose-800'
+                              : task.priority === 'alta'
+                              ? 'bg-orange-100 text-orange-800'
+                              : 'bg-blue-100 text-blue-800'
+                          }`}
+                        >
+                          {task.priority}
+                        </span>
+                      </div>
+                    </div>
+                  </div>
+                </div>
+              </div>
+
+              <div className="bg-white p-4 rounded-xl border border-slate-200 shadow-2xs">
+                <h3 className="text-xs font-bold text-slate-500 uppercase tracking-wider mb-3">
+                  Prazos Gerais & Alocação
+                </h3>
+                <div className="grid grid-cols-2 sm:grid-cols-4 gap-4 text-xs">
+                  <div>
+                    <span className="text-slate-500">Data de Abertura:</span>
+                    <div className="font-mono font-bold text-slate-900 mt-0.5">{formatDateTime(task.openedAt)}</div>
+                  </div>
+                  <div>
+                    <span className="text-slate-500">Previsão de Conclusão:</span>
+                    <div className="font-mono font-bold text-slate-900 mt-0.5">{formatDateTime(task.expectedEndAt)}</div>
+                  </div>
+                  <div>
+                    <span className="text-slate-500">Responsável Atual:</span>
+                    <div className="font-bold text-indigo-700 mt-0.5">{task.currentAssignee}</div>
+                    <div className="text-[10px] text-slate-400">{task.department}</div>
+                  </div>
+                  <div>
+                    <span className="text-slate-500">Responsável Anterior:</span>
+                    <div className="font-medium text-slate-600 mt-0.5">{task.previousAssignee || 'Nenhum'}</div>
+                  </div>
+                </div>
+              </div>
+
+              <div className="bg-white p-4 rounded-xl border border-slate-200 shadow-2xs space-y-3">
+                <h3 className="text-xs font-bold text-slate-500 uppercase tracking-wider">
+                  Descrição & Instruções da Tarefa
+                </h3>
+                <p className="text-xs text-slate-800 leading-relaxed bg-slate-50 p-3 rounded-lg border border-slate-100">
+                  {task.description || 'Sem descrição informada.'}
+                </p>
+                {task.notes && (
+                  <div>
+                    <span className="text-xs font-semibold text-slate-600">Observações Adicionais:</span>
+                    <p className="text-xs text-slate-700 mt-1 italic bg-amber-50/60 p-2.5 rounded-lg border border-amber-200/60">
+                      {task.notes}
+                    </p>
+                  </div>
+                )}
+              </div>
+
+              {task.customFields && Object.keys(task.customFields).length > 0 && (
+                <div className="bg-white p-4 rounded-xl border border-slate-200 shadow-2xs space-y-3">
+                  <h3 className="text-xs font-bold text-slate-500 uppercase tracking-wider">
+                    Informações Específicas do Tipo de Processo ({task.processType})
+                  </h3>
+                  <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 text-xs">
+                    {Object.entries(task.customFields).map(([key, val]) => (
+                      <div key={key} className="bg-slate-50 p-2.5 rounded-lg border border-slate-100">
+                        <span className="text-slate-500 font-medium">{key}:</span>
+                        <div className="font-bold text-slate-900 mt-0.5">{val}</div>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              )}
+
+              {/* Card de Comentário Oficial do Processo no Resumo */}
+              <div className="pt-2">
+                <ProcessStandardCommentCard
+                  task={task}
+                  currentUser={currentUser}
+                  onInsertCommentIntoTask={handleInsertStandardComment}
+                  onSaveCustomComment={onUpdateTask}
+                />
+              </div>
+            </div>
+          )}
+
+          {activeTab === 'distrato' && (
+            <DistratoScreenTab
+              task={task}
+              onUpdateDistrato={handleUpdateDistrato}
+              canEdit={true}
+            />
+          )}
+
+          {activeTab === 'acordo' && (
+            <AcordoJuridicoTab
+              task={task}
+              onUpdateAgreement={handleUpdateAgreement}
+              onInsertCommentIntoTask={handleInsertStandardComment}
+              canEdit={true}
+            />
+          )}
+
+          {activeTab === 'admin' && (
+            <CancelamentoAdminTab
+              task={task}
+              now={now}
+              onUpdateAdminCancellation={handleUpdateAdminCancellation}
+              onInsertCommentIntoTask={handleInsertStandardComment}
+              canEdit={true}
+            />
+          )}
+
+          {activeTab === 'comentario-padrao' && (
+            <div className="space-y-4">
+              <ProcessStandardCommentCard
+                task={task}
+                currentUser={currentUser}
+                onInsertCommentIntoTask={handleInsertStandardComment}
+                onSaveCustomComment={onUpdateTask}
+              />
+            </div>
+          )}
+
+          {activeTab === 'etapas' && (
+            <div className="space-y-6">
+              <div className="bg-white p-4 rounded-xl border border-slate-200 shadow-2xs">
+                <h3 className="text-xs font-bold text-slate-500 uppercase tracking-wider mb-4">
+                  Fluxo Geral de Etapas
+                </h3>
+                <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-2">
+                  {stages.map((stage) => {
+                    const isCurrent = stage.id === task.currentStageId;
+                    const isPassed = stage.order < (currentStage?.order || 1);
+                    return (
+                      <div
+                        key={stage.id}
+                        className={`p-2.5 rounded-lg border text-xs transition ${
+                          isCurrent
+                            ? 'bg-indigo-50/90 border-indigo-400 font-bold text-indigo-900 shadow-2xs ring-1 ring-indigo-400'
+                            : isPassed
+                            ? 'bg-slate-50 border-slate-200 text-slate-500'
+                            : 'bg-white border-slate-100 text-slate-400'
+                        }`}
+                      >
+                        <div className="flex items-center justify-between">
+                          <span className="text-[10px] font-mono">#{stage.order}</span>
+                          {isCurrent && (
+                            <span className="text-[9px] uppercase px-1.5 py-0.5 rounded bg-indigo-600 text-white font-bold">
+                              Atual
+                            </span>
+                          )}
+                          {isPassed && (
+                            <CheckCircle2 className="w-3.5 h-3.5 text-emerald-500" />
+                          )}
+                        </div>
+                        <div className="mt-1 font-semibold truncate">{stage.name}</div>
+                      </div>
+                    );
+                  })}
+                </div>
+              </div>
+
+              <div className="bg-white p-4 rounded-xl border border-slate-200 shadow-2xs space-y-3">
+                <h3 className="text-xs font-bold text-slate-800 uppercase tracking-wider flex items-center gap-1.5">
+                  <Clock className="w-4 h-4 text-indigo-600" />
+                  Histórico Permanente de Timers de 48 Horas
+                </h3>
+
+                <div className="overflow-x-auto">
+                  <table className="w-full text-left text-xs border-collapse">
+                    <thead>
+                      <tr className="bg-slate-50 border-b border-slate-200 text-slate-600 font-bold uppercase tracking-wider text-[11px]">
+                        <th className="py-2.5 px-3">Etapa</th>
+                        <th className="py-2.5 px-3">Início</th>
+                        <th className="py-2.5 px-3">Prazo (48h)</th>
+                        <th className="py-2.5 px-3">Encerramento</th>
+                        <th className="py-2.5 px-3">Tempo Utilizado</th>
+                        <th className="py-2.5 px-3 text-center">Status do Prazo</th>
+                        <th className="py-2.5 px-3">Responsável</th>
+                        <th className="py-2.5 px-3">Motivo / Observação</th>
+                      </tr>
+                    </thead>
+                    <tbody className="divide-y divide-slate-100">
+                      {task.timers.map((timer, index) => {
+                        const isCurrentActiveTimer = timer.status === 'em_andamento';
+                        return (
+                          <tr
+                            key={timer.id || index}
+                            className={`hover:bg-slate-50/80 transition ${
+                              isCurrentActiveTimer ? 'bg-indigo-50/40 font-semibold' : ''
+                            }`}
+                          >
+                            <td className="py-3 px-3">
+                              <span className="font-bold text-slate-900">{timer.stageName}</span>
+                              {isCurrentActiveTimer && (
+                                <span className="ml-2 text-[10px] font-bold bg-indigo-600 text-white px-1.5 py-0.5 rounded">
+                                  Ativo
+                                </span>
+                              )}
+                            </td>
+                            <td className="py-3 px-3 font-mono text-[11px] text-slate-600">
+                              {formatDateTime(timer.startedAt)}
+                            </td>
+                            <td className="py-3 px-3 font-mono text-[11px] text-slate-600">
+                              {formatDateTime(timer.deadlineAt)}
+                            </td>
+                            <td className="py-3 px-3 font-mono text-[11px] text-slate-600">
+                              {timer.endedAt ? formatDateTime(timer.endedAt) : '-'}
+                            </td>
+                            <td className="py-3 px-3 font-mono text-[11px] text-indigo-700">
+                              {isCurrentActiveTimer
+                                ? formatDuration(Date.now() - new Date(timer.startedAt).getTime())
+                                : formatDuration(timer.elapsedMs)}
+                            </td>
+                            <td className="py-3 px-3 text-center">
+                              {isCurrentActiveTimer ? (
+                                <span className={`inline-block px-2 py-0.5 rounded text-[10px] border ${sla.badgeClass}`}>
+                                  {sla.statusLabel}
+                                </span>
+                              ) : timer.status === 'concluido_com_atraso' ? (
+                                <span className="inline-block px-2 py-0.5 rounded text-[10px] font-bold bg-rose-100 text-rose-800 border border-rose-300">
+                                  Concluído com Atraso
+                                </span>
+                              ) : (
+                                <span className="inline-block px-2 py-0.5 rounded text-[10px] font-medium bg-emerald-50 text-emerald-700 border border-emerald-200">
+                                  No Prazo
+                                </span>
+                              )}
+                            </td>
+                            <td className="py-3 px-3 text-slate-700">
+                              {timer.endedBy || task.currentAssignee}
+                            </td>
+                            <td className="py-3 px-3 text-slate-600 italic text-[11px] max-w-[200px] truncate" title={timer.reason}>
+                              {timer.reason || '-'}
+                            </td>
+                          </tr>
+                        );
+                      })}
+                    </tbody>
+                  </table>
+                </div>
+              </div>
+            </div>
+          )}
+
+          {activeTab === 'comentarios' && (
+            <div className="space-y-4">
+              <form onSubmit={handleAddComment} className="bg-white p-4 rounded-xl border border-slate-200 shadow-2xs space-y-3">
+                <span className="text-xs font-bold text-slate-700 flex items-center gap-1.5">
+                  <MessageSquare className="w-4 h-4 text-indigo-600" />
+                  Adicionar Comentário ou Apontamento
+                </span>
+
+                <textarea
+                  value={commentText}
+                  onChange={(e) => setCommentText(e.target.value)}
+                  placeholder="Escreva seu comentário, parecer ou instrução técnica..."
+                  rows={3}
+                  className="w-full p-3 text-xs bg-slate-50 border border-slate-200 rounded-lg text-slate-900 focus:bg-white focus:outline-none focus:ring-2 focus:ring-indigo-500"
+                />
+
+                <div className="flex flex-wrap items-center justify-between gap-3 pt-1">
+                  <div className="flex flex-wrap items-center gap-3">
+                    <div className="flex items-center gap-1 text-xs">
+                      <AtSign className="w-3.5 h-3.5 text-slate-400" />
+                      <select
+                        value={commentMention}
+                        onChange={(e) => setCommentMention(e.target.value)}
+                        className="py-1 px-2 text-[11px] bg-slate-100 border border-slate-200 rounded-md text-slate-700"
+                      >
+                        <option value="">Mencionar usuário (@)</option>
+                        {users.map((u) => (
+                          <option key={u.id} value={u.name}>
+                            @{u.name}
+                          </option>
+                        ))}
+                      </select>
+                    </div>
+
+                    <label className="flex items-center gap-1.5 text-xs text-slate-700 cursor-pointer">
+                      <input
+                        type="checkbox"
+                        checked={createAsPending}
+                        onChange={(e) => setCreateAsPending(e.target.checked)}
+                        className="rounded text-indigo-600 focus:ring-indigo-500"
+                      />
+                      <span>Criar também como Pendência</span>
+                    </label>
+                  </div>
+
+                  <button
+                    type="submit"
+                    disabled={!commentText.trim()}
+                    className="flex items-center gap-1.5 px-4 py-2 text-xs font-bold bg-indigo-600 hover:bg-indigo-700 disabled:opacity-50 text-white rounded-lg shadow-2xs transition cursor-pointer"
+                  >
+                    <Send className="w-3.5 h-3.5" />
+                    Publicar Comentário
+                  </button>
+                </div>
+              </form>
+
+              <div className="space-y-3">
+                {task.comments.length === 0 ? (
+                  <div className="p-8 text-center bg-white rounded-xl border border-slate-200 text-xs text-slate-400">
+                    Nenhum comentário registrado ainda neste processo.
+                  </div>
+                ) : (
+                  task.comments.map((comment) => (
+                    <div
+                      key={comment.id}
+                      className={`p-4 rounded-xl border bg-white transition space-y-2.5 ${
+                        comment.isResolved
+                          ? 'border-emerald-200 bg-emerald-50/10'
+                          : 'border-slate-200'
+                      }`}
+                    >
+                      <div className="flex items-start justify-between">
+                        <div className="flex items-center gap-2.5">
+                          <div className="w-7 h-7 rounded-full bg-indigo-600 text-white font-bold text-xs flex items-center justify-center">
+                            {comment.authorName.charAt(0)}
+                          </div>
+                          <div>
+                            <div className="flex items-center gap-2">
+                              <span className="text-xs font-bold text-slate-900">{comment.authorName}</span>
+                              <span className="text-[10px] text-slate-400 bg-slate-100 px-1.5 py-0.5 rounded">
+                                {comment.authorRole}
+                              </span>
+                            </div>
+                            <span className="text-[10px] text-slate-400 font-mono">
+                              {formatDateTime(comment.createdAt)}
+                            </span>
+                          </div>
+                        </div>
+
+                        <button
+                          onClick={() => handleToggleCommentResolved(comment.id)}
+                          className={`text-[11px] font-semibold px-2 py-0.5 rounded transition cursor-pointer ${
+                            comment.isResolved
+                              ? 'bg-emerald-100 text-emerald-800'
+                              : 'bg-slate-100 text-slate-600 hover:bg-slate-200'
+                          }`}
+                        >
+                          {comment.isResolved ? '✓ Resolvido' : 'Marcar como Resolvido'}
+                        </button>
+                      </div>
+
+                      <p className="text-xs text-slate-800 leading-relaxed whitespace-pre-line pl-9">
+                        {comment.content}
+                      </p>
+
+                      {comment.replies && comment.replies.length > 0 && (
+                        <div className="pl-9 pt-2 space-y-2 border-t border-slate-100">
+                          {comment.replies.map((reply) => (
+                            <div key={reply.id} className="bg-slate-50 p-2.5 rounded-lg border border-slate-200/80">
+                              <div className="flex items-center justify-between text-[11px] mb-1">
+                                <span className="font-bold text-slate-900">{reply.authorName}</span>
+                                <span className="text-slate-400 font-mono text-[10px]">
+                                  {formatDateTime(reply.createdAt)}
+                                </span>
+                              </div>
+                              <p className="text-xs text-slate-700 leading-relaxed">{reply.content}</p>
+                            </div>
+                          ))}
+                        </div>
+                      )}
+
+                      <div className="pl-9 pt-1">
+                        {replyingToCommentId === comment.id ? (
+                          <div className="space-y-2 bg-slate-50 p-3 rounded-lg border border-slate-200">
+                            <input
+                              type="text"
+                              value={replyText}
+                              onChange={(e) => setReplyText(e.target.value)}
+                              placeholder="Escreva uma resposta..."
+                              className="w-full text-xs p-2 bg-white border border-slate-300 rounded-md focus:outline-none focus:ring-1 focus:ring-indigo-500"
+                            />
+                            <div className="flex items-center justify-end gap-2">
+                              <button
+                                onClick={() => setReplyingToCommentId(null)}
+                                className="px-2.5 py-1 text-xs text-slate-600 hover:text-slate-900 cursor-pointer"
+                              >
+                                Cancelar
+                              </button>
+                              <button
+                                onClick={() => handleAddReply(comment.id)}
+                                className="px-3 py-1 text-xs font-bold bg-indigo-600 text-white rounded-md cursor-pointer"
+                              >
+                                Responder
+                              </button>
+                            </div>
+                          </div>
+                        ) : (
+                          <button
+                            onClick={() => setReplyingToCommentId(comment.id)}
+                            className="text-[11px] font-semibold text-indigo-600 hover:text-indigo-800 flex items-center gap-1 cursor-pointer"
+                          >
+                            <CornerDownRight className="w-3 h-3" />
+                            Responder
+                          </button>
+                        )}
+                      </div>
+                    </div>
+                  ))
+                )}
+              </div>
+            </div>
+          )}
+
+          {activeTab === 'pendencias' && (
+            <div className="space-y-4">
+              <div className="flex items-center justify-between bg-white p-4 rounded-xl border border-slate-200 shadow-2xs">
+                <div>
+                  <h3 className="text-xs font-bold text-slate-800 uppercase tracking-wider flex items-center gap-1.5">
+                    <ListTodo className="w-4 h-4 text-indigo-600" />
+                    Lista de Pendências do Processo
+                  </h3>
+                </div>
+
+                <button
+                  onClick={() => setShowAddPendingModal(true)}
+                  className="flex items-center gap-1.5 px-3 py-1.5 text-xs font-bold bg-indigo-600 text-white rounded-lg hover:bg-indigo-700 shadow-2xs cursor-pointer"
+                >
+                  <Plus className="w-3.5 h-3.5" />
+                  Nova Pendência
+                </button>
+              </div>
+
+              {showAddPendingModal && (
+                <div className="bg-white p-4 rounded-xl border border-indigo-200 shadow-md space-y-3">
+                  <div className="flex items-center justify-between pb-2 border-b border-slate-100">
+                    <span className="text-xs font-bold text-slate-800">Cadastrar Nova Pendência</span>
+                    <button
+                      onClick={() => setShowAddPendingModal(false)}
+                      className="text-slate-400 hover:text-slate-700 cursor-pointer"
+                    >
+                      <X className="w-4 h-4" />
+                    </button>
+                  </div>
+                  <form onSubmit={handleCreatePending} className="space-y-3">
+                    <div>
+                      <label className="block text-[11px] font-bold text-slate-600 mb-1">
+                        Descrição da Pendência *
+                      </label>
+                      <input
+                        type="text"
+                        value={newPendingDesc}
+                        onChange={(e) => setNewPendingDesc(e.target.value)}
+                        placeholder="Ex: Obter Certidão Negativa de Débitos..."
+                        className="w-full text-xs p-2 bg-slate-50 border border-slate-300 rounded-lg focus:bg-white"
+                        required
+                      />
+                    </div>
+
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                      <div>
+                        <label className="block text-[11px] font-bold text-slate-600 mb-1">
+                          Responsável
+                        </label>
+                        <select
+                          value={newPendingAssignee}
+                          onChange={(e) => setNewPendingAssignee(e.target.value)}
+                          className="w-full text-xs p-2 bg-slate-50 border border-slate-300 rounded-lg"
+                        >
+                          {users.map((u) => (
+                            <option key={u.id} value={u.name}>
+                              {u.name} ({u.department})
+                            </option>
+                          ))}
+                        </select>
+                      </div>
+
+                      <div>
+                        <label className="block text-[11px] font-bold text-slate-600 mb-1">
+                          Prazo Limite
+                        </label>
+                        <input
+                          type="date"
+                          value={newPendingDeadline}
+                          onChange={(e) => setNewPendingDeadline(e.target.value)}
+                          className="w-full text-xs p-2 bg-slate-50 border border-slate-300 rounded-lg"
+                        />
+                      </div>
+                    </div>
+
+                    <div className="flex justify-end gap-2 pt-2">
+                      <button
+                        type="button"
+                        onClick={() => setShowAddPendingModal(false)}
+                        className="px-3 py-1.5 text-xs text-slate-600 hover:text-slate-900 cursor-pointer"
+                      >
+                        Cancelar
+                      </button>
+                      <button
+                        type="submit"
+                        className="px-4 py-1.5 text-xs font-bold bg-indigo-600 text-white rounded-lg hover:bg-indigo-700 cursor-pointer"
+                      >
+                        Salvar Pendência
+                      </button>
+                    </div>
+                  </form>
+                </div>
+              )}
+
+              <div className="space-y-2.5">
+                {task.pendings.length === 0 ? (
+                  <div className="p-8 text-center bg-white rounded-xl border border-slate-200 text-xs text-slate-400">
+                    Nenhuma pendência cadastrada neste processo.
+                  </div>
+                ) : (
+                  task.pendings.map((p) => (
+                    <div
+                      key={p.id}
+                      className={`p-3.5 rounded-xl border bg-white shadow-2xs flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 ${
+                        p.status === 'concluida' ? 'border-emerald-200 bg-emerald-50/20 opacity-80' : 'border-slate-200'
+                      }`}
+                    >
+                      <div className="space-y-1">
+                        <div className="flex items-center gap-2">
+                          <span
+                            className={`px-2 py-0.5 rounded text-[10px] font-bold uppercase ${
+                              p.status === 'concluida'
+                                ? 'bg-emerald-100 text-emerald-800'
+                                : p.status === 'em_andamento'
+                                ? 'bg-blue-100 text-blue-800'
+                                : 'bg-amber-100 text-amber-800'
+                            }`}
+                          >
+                            {p.status}
+                          </span>
+                          <span className={`text-xs font-bold text-slate-900 ${p.status === 'concluida' ? 'line-through text-slate-500' : ''}`}>
+                            {p.description}
+                          </span>
+                        </div>
+                        <div className="text-[11px] text-slate-500 flex flex-wrap items-center gap-x-3 gap-y-1">
+                          <span><strong>Responsável:</strong> {p.assignee}</span>
+                          <span><strong>Prazo:</strong> {formatDateTime(p.deadline)}</span>
+                        </div>
+                      </div>
+
+                      <div className="flex items-center gap-1.5 shrink-0 self-end sm:self-center">
+                        {p.status !== 'concluida' && (
+                          <button
+                            onClick={() => handleUpdatePendingStatus(p.id, 'concluida')}
+                            className="px-2.5 py-1 text-xs font-bold bg-emerald-600 hover:bg-emerald-700 text-white rounded-lg shadow-2xs transition cursor-pointer"
+                          >
+                            Concluir
+                          </button>
+                        )}
+                      </div>
+                    </div>
+                  ))
+                )}
+              </div>
+            </div>
+          )}
+
+          {activeTab === 'documentos' && (
+            <div className="space-y-4">
+              <div className="flex items-center justify-between bg-white p-4 rounded-xl border border-slate-200 shadow-2xs">
+                <div>
+                  <h3 className="text-xs font-bold text-slate-800 uppercase tracking-wider flex items-center gap-1.5">
+                    <Paperclip className="w-4 h-4 text-indigo-600" />
+                    Controle de Documentos & Versionamento
+                  </h3>
+                </div>
+
+                <button
+                  onClick={() => setShowAddDocModal(true)}
+                  className="flex items-center gap-1.5 px-3 py-1.5 text-xs font-bold bg-indigo-600 text-white rounded-lg hover:bg-indigo-700 shadow-2xs cursor-pointer"
+                >
+                  <Upload className="w-3.5 h-3.5" />
+                  Anexar Novo Documento
+                </button>
+              </div>
+
+              {showAddDocModal && (
+                <form onSubmit={handleAddDocument} className="bg-white p-4 rounded-xl border border-indigo-200 shadow-md space-y-3">
+                  <div className="flex items-center justify-between pb-2 border-b border-slate-100">
+                    <span className="text-xs font-bold text-slate-800">Anexar Novo Arquivo</span>
+                    <button
+                      type="button"
+                      onClick={() => setShowAddDocModal(false)}
+                      className="text-slate-400 hover:text-slate-700 cursor-pointer"
+                    >
+                      <X className="w-4 h-4" />
+                    </button>
+                  </div>
+                  <div>
+                    <label className="block text-[11px] font-bold text-slate-600 mb-1">
+                      Nome do Arquivo *
+                    </label>
+                    <input
+                      type="text"
+                      value={newDocName}
+                      onChange={(e) => setNewDocName(e.target.value)}
+                      placeholder="Ex: Certidao_Atualizada.pdf"
+                      className="w-full text-xs p-2 bg-slate-50 border border-slate-300 rounded-lg focus:bg-white"
+                      required
+                    />
+                  </div>
+                  <div className="flex justify-end gap-2 pt-2">
+                    <button
+                      type="button"
+                      onClick={() => setShowAddDocModal(false)}
+                      className="px-3 py-1.5 text-xs text-slate-600 hover:text-slate-900 cursor-pointer"
+                    >
+                      Cancelar
+                    </button>
+                    <button
+                      type="submit"
+                      className="px-4 py-1.5 text-xs font-bold bg-indigo-600 text-white rounded-lg hover:bg-indigo-700 cursor-pointer"
+                    >
+                      Enviar Documento
+                    </button>
+                  </div>
+                </form>
+              )}
+
+              {selectedDocForVersion && (
+                <form onSubmit={handleAddDocumentVersion} className="bg-white p-4 rounded-xl border border-indigo-300 shadow-md space-y-3">
+                  <div className="flex items-center justify-between pb-2 border-b border-slate-100">
+                    <span className="text-xs font-bold text-slate-800">
+                      Subir Nova Versão para "{selectedDocForVersion.name}" (v{selectedDocForVersion.version + 1})
+                    </span>
+                    <button
+                      type="button"
+                      onClick={() => setSelectedDocForVersion(null)}
+                      className="text-slate-400 hover:text-slate-700 cursor-pointer"
+                    >
+                      <X className="w-4 h-4" />
+                    </button>
+                  </div>
+                  <div>
+                    <label className="block text-[11px] font-bold text-slate-600 mb-1">
+                      Justificativa da Nova Versão *
+                    </label>
+                    <input
+                      type="text"
+                      value={versionNotes}
+                      onChange={(e) => setVersionNotes(e.target.value)}
+                      placeholder="Ex: Correção de minuta..."
+                      className="w-full text-xs p-2 bg-slate-50 border border-slate-300 rounded-lg focus:bg-white"
+                      required
+                    />
+                  </div>
+                  <div className="flex justify-end gap-2 pt-2">
+                    <button
+                      type="button"
+                      onClick={() => setSelectedDocForVersion(null)}
+                      className="px-3 py-1.5 text-xs text-slate-600 hover:text-slate-900 cursor-pointer"
+                    >
+                      Cancelar
+                    </button>
+                    <button
+                      type="submit"
+                      className="px-4 py-1.5 text-xs font-bold bg-indigo-600 text-white rounded-lg hover:bg-indigo-700 cursor-pointer"
+                    >
+                      Salvar Versão v{selectedDocForVersion.version + 1}
+                    </button>
+                  </div>
+                </form>
+              )}
+
+              <div className="space-y-3">
+                {task.documents.length === 0 ? (
+                  <div className="p-8 text-center bg-white rounded-xl border border-slate-200 text-xs text-slate-400">
+                    Nenhum documento anexado ainda.
+                  </div>
+                ) : (
+                  task.documents.map((doc) => (
+                    <div
+                      key={doc.id}
+                      className="p-4 rounded-xl border border-slate-200 bg-white shadow-2xs space-y-3"
+                    >
+                      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+                        <div className="flex items-center gap-3">
+                          <div className="w-9 h-9 rounded-lg bg-indigo-50 border border-indigo-100 flex items-center justify-center text-indigo-600 shrink-0">
+                            <FileText className="w-5 h-5" />
+                          </div>
+                          <div>
+                            <div className="flex items-center gap-2">
+                              <span className="text-xs font-bold text-slate-900">{doc.name}</span>
+                              <span className="text-[10px] font-mono font-bold bg-indigo-100 text-indigo-800 px-2 py-0.5 rounded-full border border-indigo-200">
+                                v{doc.version}
+                              </span>
+                            </div>
+                            <div className="text-[11px] text-slate-500 mt-0.5 flex flex-wrap items-center gap-x-2">
+                              <span>Por: <strong>{doc.uploadedBy}</strong></span>
+                              <span>•</span>
+                              <span>Etapa: {doc.stageName}</span>
+                              <span>•</span>
+                              <span>{formatDateTime(doc.uploadedAt)}</span>
+                            </div>
+                          </div>
+                        </div>
+
+                        <div className="flex items-center gap-2 self-end sm:self-center">
+                          <button
+                            onClick={() => setSelectedDocForVersion(doc)}
+                            className="px-2.5 py-1 text-xs font-bold bg-slate-100 hover:bg-slate-200 text-slate-700 rounded-lg border border-slate-200 transition cursor-pointer"
+                          >
+                            + Nova Versão
+                          </button>
+                        </div>
+                      </div>
+                    </div>
+                  ))
+                )}
+              </div>
+            </div>
+          )}
+
+          {activeTab === 'aprovacao' && (
+            <div className="space-y-6">
+              <div className="bg-white p-5 rounded-xl border border-slate-200 shadow-2xs space-y-4">
+                <div className="flex items-center justify-between">
+                  <h3 className="text-sm font-bold text-slate-900 flex items-center gap-2">
+                    <CheckSquare className="w-4 h-4 text-purple-600" />
+                    Painel de Análise e Decisão do Aprovador
+                  </h3>
+                  <span className="text-xs font-semibold px-2.5 py-1 rounded-full bg-purple-100 text-purple-800">
+                    Etapa Atual: {currentStage?.name}
+                  </span>
+                </div>
+
+                <form onSubmit={handleSubmitApproval} className="pt-4 border-t border-slate-200 space-y-4">
+                  <div>
+                    <label className="block text-xs font-bold text-slate-800 mb-2">
+                      Decisão Administrativa:
+                    </label>
+                    <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                      <label
+                        className={`flex items-center gap-2 p-3 rounded-xl border cursor-pointer transition ${
+                          approvalDecision === 'aprovado'
+                            ? 'bg-emerald-50 border-emerald-400 ring-2 ring-emerald-300 font-bold text-emerald-900'
+                            : 'bg-white border-slate-200 hover:bg-slate-50 text-slate-700'
+                        }`}
+                      >
+                        <input
+                          type="radio"
+                          name="decision"
+                          value="aprovado"
+                          checked={approvalDecision === 'aprovado'}
+                          onChange={() => setApprovalDecision('aprovado')}
+                          className="sr-only"
+                        />
+                        <ThumbsUp className="w-4 h-4 text-emerald-600" />
+                        <div>
+                          <div className="text-xs font-bold">Aprovar Processo</div>
+                          <div className="text-[10px] text-slate-500">Avança etapa</div>
+                        </div>
+                      </label>
+
+                      <label
+                        className={`flex items-center gap-2 p-3 rounded-xl border cursor-pointer transition ${
+                          approvalDecision === 'correcao_solicitada'
+                            ? 'bg-amber-50 border-amber-400 ring-2 ring-amber-300 font-bold text-amber-900'
+                            : 'bg-white border-slate-200 hover:bg-slate-50 text-slate-700'
+                        }`}
+                      >
+                        <input
+                          type="radio"
+                          name="decision"
+                          value="correcao_solicitada"
+                          checked={approvalDecision === 'correcao_solicitada'}
+                          onChange={() => setApprovalDecision('correcao_solicitada')}
+                          className="sr-only"
+                        />
+                        <RotateCcw className="w-4 h-4 text-amber-600" />
+                        <div>
+                          <div className="text-xs font-bold">Solicitar Correção</div>
+                          <div className="text-[10px] text-slate-500">Retorna etapa</div>
+                        </div>
+                      </label>
+
+                      <label
+                        className={`flex items-center gap-2 p-3 rounded-xl border cursor-pointer transition ${
+                          approvalDecision === 'reprovado'
+                            ? 'bg-rose-50 border-rose-400 ring-2 ring-rose-300 font-bold text-rose-900'
+                            : 'bg-white border-slate-200 hover:bg-slate-50 text-slate-700'
+                        }`}
+                      >
+                        <input
+                          type="radio"
+                          name="decision"
+                          value="reprovado"
+                          checked={approvalDecision === 'reprovado'}
+                          onChange={() => setApprovalDecision('reprovado')}
+                          className="sr-only"
+                        />
+                        <ThumbsDown className="w-4 h-4 text-rose-600" />
+                        <div>
+                          <div className="text-xs font-bold">Reprovar Demanda</div>
+                          <div className="text-[10px] text-slate-500">Cancela processo</div>
+                        </div>
+                      </label>
+                    </div>
+                  </div>
+
+                  <div>
+                    <label className="block text-xs font-bold text-slate-700 mb-1">
+                      Justificativa Técnica {approvalDecision !== 'aprovado' && <span className="text-rose-600">* (Obrigatória)</span>}
+                    </label>
+                    <textarea
+                      value={approvalJustification}
+                      onChange={(e) => setApprovalJustification(e.target.value)}
+                      placeholder="Descreva o parecer..."
+                      rows={3}
+                      className="w-full text-xs p-3 bg-slate-50 border border-slate-300 rounded-lg focus:bg-white focus:outline-none focus:ring-2 focus:ring-purple-500"
+                    />
+                    {approvalError && (
+                      <p className="text-xs font-bold text-rose-600 mt-1 flex items-center gap-1">
+                        <AlertCircle className="w-3.5 h-3.5" />
+                        {approvalError}
+                      </p>
+                    )}
+                  </div>
+
+                  <div className="flex justify-end pt-2">
+                    <button
+                      type="submit"
+                      className="px-5 py-2.5 text-xs font-bold bg-purple-700 hover:bg-purple-800 text-white rounded-lg shadow-md transition active:scale-95 cursor-pointer"
+                    >
+                      Confirmar Decisão & Registrar SLA
+                    </button>
+                  </div>
+                </form>
+              </div>
+            </div>
+          )}
+
+          {activeTab === 'pagamento' && (
+            <div className="space-y-6">
+              {task.payment ? (
+                <div className="bg-white p-5 rounded-xl border border-slate-200 shadow-2xs space-y-5">
+                  <div className="flex items-center justify-between border-b border-slate-100 pb-3">
+                    <h3 className="text-sm font-bold text-slate-900 flex items-center gap-2">
+                      <CreditCard className="w-4 h-4 text-sky-600" />
+                      Dados Financeiros para Liquidação
+                    </h3>
+
+                    <span
+                      className={`px-3 py-1 rounded-full text-xs font-bold uppercase ${
+                        task.payment.status === 'pago'
+                          ? 'bg-emerald-100 text-emerald-800'
+                          : 'bg-sky-100 text-sky-800'
+                      }`}
+                    >
+                      {task.payment.status === 'pago' ? '✓ Pagamento Realizado' : 'Aguardando Pagamento'}
+                    </span>
+                  </div>
+
+                  <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4 text-xs">
+                    <div className="bg-sky-50/60 p-3 rounded-xl border border-sky-200/80">
+                      <span className="text-sky-800 font-bold uppercase text-[10px]">Valor a Pagar:</span>
+                      <div className="text-xl font-black text-sky-950 mt-1">
+                        {formatCurrency(task.payment.amount)}
+                      </div>
+                    </div>
+
+                    <div className="bg-slate-50 p-3 rounded-xl border border-slate-200">
+                      <span className="text-slate-500 uppercase text-[10px] font-bold">Beneficiário:</span>
+                      <div className="text-xs font-bold text-slate-900 mt-1">{task.payment.beneficiary}</div>
+                    </div>
+
+                    <div className="bg-slate-50 p-3 rounded-xl border border-slate-200">
+                      <span className="text-slate-500 uppercase text-[10px] font-bold">Tipo & Vencimento:</span>
+                      <div className="text-xs font-bold text-slate-900 mt-1">
+                        {task.payment.paymentType} • Vence em: {task.payment.dueDate}
+                      </div>
+                    </div>
+                  </div>
+
+                  <div className="pt-4 border-t border-slate-200 space-y-3">
+                    <h4 className="text-xs font-bold text-slate-800 uppercase tracking-wider">
+                      Comprovante de Pagamento
+                    </h4>
+
+                    {task.payment.receiptAttachment ? (
+                      <div className="flex items-center justify-between p-3 bg-emerald-50 border border-emerald-200 rounded-xl">
+                        <div className="flex items-center gap-3">
+                          <CheckCircle2 className="w-5 h-5 text-emerald-600 shrink-0" />
+                          <div className="text-xs font-bold text-emerald-950">
+                            {task.payment.receiptAttachment.name}
+                          </div>
+                        </div>
+                        <span className="text-xs font-bold text-emerald-700">Comprovante Autenticado</span>
+                      </div>
+                    ) : (
+                      <div className="bg-slate-50 p-4 rounded-xl border border-dashed border-slate-300 space-y-3">
+                        <div className="flex flex-col sm:flex-row items-center gap-3">
+                          <input
+                            type="text"
+                            value={paymentReceiptName}
+                            onChange={(e) => setPaymentReceiptName(e.target.value)}
+                            placeholder="Nome do comprovante (ex: TED_Bradesco.pdf)"
+                            className="w-full sm:flex-1 text-xs p-2 bg-white border border-slate-300 rounded-lg"
+                          />
+                          <button
+                            onClick={handleConfirmPayment}
+                            className="w-full sm:w-auto px-4 py-2 text-xs font-bold bg-sky-600 hover:bg-sky-700 text-white rounded-lg shadow-2xs transition active:scale-95 cursor-pointer"
+                          >
+                            Anexar e Mudar para "Pagamento Realizado"
+                          </button>
+                        </div>
+                      </div>
+                    )}
+                  </div>
+                </div>
+              ) : (
+                <div className="bg-white p-8 rounded-xl border border-slate-200 text-center">
+                  <p className="text-sm font-semibold text-slate-700">
+                    Este processo não possui registro financeiro de pagamento.
+                  </p>
+                </div>
+              )}
+            </div>
+          )}
+
+          {activeTab === 'historico' && (
+            <div className="space-y-6">
+              <div className="bg-white p-4 rounded-xl border border-slate-200 shadow-2xs space-y-3">
+                <h3 className="text-xs font-bold text-slate-800 uppercase tracking-wider flex items-center gap-1.5">
+                  <History className="w-4 h-4 text-indigo-600" />
+                  Linha do Tempo de Movimentações (Não Editável)
+                </h3>
+
+                <div className="relative pl-6 space-y-6 before:absolute before:left-2 before:top-2 before:bottom-2 before:w-0.5 before:bg-slate-200 pt-2">
+                  {task.history.map((entry) => (
+                    <div key={entry.id} className="relative group">
+                      <div className="absolute -left-6 top-0 w-4 h-4 rounded-full bg-indigo-600 border-2 border-white shadow-2xs" />
+                      <div className="bg-slate-50 p-3 rounded-xl border border-slate-200/80 space-y-1">
+                        <div className="flex flex-col sm:flex-row sm:items-center justify-between text-xs gap-1">
+                          <span className="font-bold text-slate-900">
+                            {entry.user}: <span className="text-slate-500">{entry.previousStageName}</span> →{' '}
+                            <span className="text-indigo-700 font-bold">{entry.newStageName}</span>
+                          </span>
+                          <span className="font-mono text-[10px] text-slate-500">
+                            {formatDateTime(entry.timestamp)}
+                          </span>
+                        </div>
+                        {entry.reason && (
+                          <p className="text-xs text-slate-600 italic">
+                            Motivo: "{entry.reason}"
+                          </p>
+                        )}
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            </div>
+          )}
+        </div>
+      </div>
+
+      {showDeleteModal && (
+        <div className="fixed inset-0 z-60 bg-slate-900/80 backdrop-blur-xs flex items-center justify-center p-3">
+          <div className="bg-white rounded-2xl max-w-md w-full p-6 shadow-2xl border border-slate-200 space-y-4">
+            <div className="flex items-center gap-3 text-rose-600">
+              <div className="w-10 h-10 rounded-full bg-rose-100 flex items-center justify-center">
+                <AlertTriangle className="w-5 h-5" />
+              </div>
+              <div>
+                <h3 className="font-bold text-slate-900 text-base">Excluir Processo</h3>
+                <p className="text-xs text-slate-500">Confirmação de exclusão permanente</p>
+              </div>
+            </div>
+
+            <p className="text-xs text-slate-600 leading-relaxed">
+              Tem certeza que deseja excluir o processo{' '}
+              <strong className="font-mono text-indigo-700 font-bold">{task.processNumber}</strong>{' '}
+              ("{task.taskName}")? Esta ação é definitiva e removerá todos os dados do processo.
+            </p>
+
+            <div className="flex items-center justify-end gap-2 pt-2">
+              <button
+                type="button"
+                onClick={() => setShowDeleteModal(false)}
+                className="px-3.5 py-2 text-xs font-semibold text-slate-600 hover:text-slate-900 cursor-pointer"
+              >
+                Cancelar
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  if (onDeleteTask) {
+                    onDeleteTask(task.id);
+                  }
+                  setShowDeleteModal(false);
+                  onClose();
+                }}
+                className="px-4 py-2 text-xs font-bold bg-rose-600 hover:bg-rose-700 text-white rounded-lg shadow-md cursor-pointer"
+              >
+                Sim, Excluir Processo
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* MODAL DE ARQUIVAMENTO E EMISSÃO DE RELATÓRIO PARA ARQUIVO & FINANCEIRO */}
+      {showArchiveModal && (
+        <div className="fixed inset-0 z-60 bg-slate-900/80 backdrop-blur-xs flex items-center justify-center p-4">
+          <div className="bg-white rounded-2xl shadow-2xl border border-slate-200 max-w-lg w-full p-6 space-y-5">
+            <div className="flex items-center justify-between border-b border-slate-100 pb-3">
+              <div className="flex items-center gap-2">
+                <div className="w-8 h-8 rounded-lg bg-purple-100 text-purple-700 flex items-center justify-center">
+                  <Archive className="w-4 h-4" />
+                </div>
+                <div>
+                  <h3 className="text-sm font-bold text-slate-900">
+                    Controle de Arquivamento & Remessa
+                  </h3>
+                  <p className="text-[11px] text-slate-500">
+                    Processo: <strong className="text-slate-800">{task.processNumber}</strong> ({task.clientName})
+                  </p>
+                </div>
+              </div>
+              <button
+                type="button"
+                onClick={() => setShowArchiveModal(false)}
+                className="p-1 rounded-lg text-slate-400 hover:text-slate-600 cursor-pointer"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+
+            {task.isArchived ? (
+              <div className="p-3.5 bg-purple-50 rounded-xl border border-purple-200 space-y-2 text-xs">
+                <div className="flex items-center justify-between">
+                  <span className="font-bold text-purple-900 flex items-center gap-1.5">
+                    <CheckCircle2 className="w-4 h-4 text-purple-600" />
+                    Processo Arquivado
+                  </span>
+                  <span className="text-[10px] font-mono font-bold px-2 py-0.5 rounded bg-purple-200 text-purple-900">
+                    {task.archiveDestination || 'Arquivo & Financeiro'}
+                  </span>
+                </div>
+                <p className="text-slate-600 text-[11px]">
+                  Arquivado em <strong>{task.archivedAt ? formatDateTime(task.archivedAt) : 'Sim'}</strong> por{' '}
+                  <strong>{task.archivedBy || 'Usuário'}</strong>.
+                </p>
+                {task.archiveNotes && (
+                  <p className="text-slate-600 italic text-[11px] bg-white p-2 rounded border border-purple-100">
+                    "{task.archiveNotes}"
+                  </p>
+                )}
+              </div>
+            ) : (
+              <div className="p-3 bg-amber-50 rounded-xl border border-amber-200 text-xs text-amber-900">
+                Ao marcar a opção de arquivado, você poderá gerar e baixar a <strong>Guia Oficial de Remessa</strong> para envio tanto ao <strong>Arquivo Geral</strong> quanto ao <strong>Departamento Financeiro</strong>.
+              </div>
+            )}
+
+            <div className="space-y-3">
+              <div>
+                <label className="block text-xs font-bold text-slate-700 mb-1">
+                  Destino da Remessa / Arquivamento
+                </label>
+                <select
+                  value={archiveDestination}
+                  onChange={(e) => setArchiveDestination(e.target.value as any)}
+                  className="w-full px-3 py-2 text-xs border border-slate-300 rounded-lg bg-white font-medium"
+                >
+                  <option value="Arquivo & Financeiro">
+                    Arquivo Geral & Depto Financeiro (Ambos)
+                  </option>
+                  <option value="Arquivo Geral">Apenas Arquivo Geral (Custódia)</option>
+                  <option value="Depto Financeiro">Apenas Depto Financeiro (Liquidação)</option>
+                </select>
+              </div>
+
+              <div>
+                <label className="block text-xs font-bold text-slate-700 mb-1">
+                  Observações / Protocolo de Envio
+                </label>
+                <textarea
+                  rows={2}
+                  value={archiveNotes}
+                  onChange={(e) => setArchiveNotes(e.target.value)}
+                  placeholder="Ex: Distrato assinado e homologado, comprovante de liquidação anexado e conferido."
+                  className="w-full px-3 py-2 text-xs border border-slate-300 rounded-lg resize-none"
+                />
+              </div>
+            </div>
+
+            <div className="pt-2 border-t border-slate-100 flex flex-col sm:flex-row items-center justify-between gap-2">
+              <button
+                type="button"
+                onClick={handleDownloadRemittanceGuide}
+                className="w-full sm:w-auto px-3 py-2 rounded-lg text-xs font-bold bg-indigo-50 text-indigo-700 hover:bg-indigo-100 border border-indigo-200 transition flex items-center justify-center gap-1.5 cursor-pointer"
+                title="Baixar guia oficial de remessa para Arquivo e Financeiro em PDF"
+              >
+                <FileDown className="w-3.5 h-3.5" />
+                Baixar Guia de Remessa (PDF)
+              </button>
+
+              <div className="flex items-center gap-2 w-full sm:w-auto justify-end">
+                {task.isArchived ? (
+                  <button
+                    type="button"
+                    onClick={() => handleToggleArchive(false)}
+                    className="px-3 py-2 rounded-lg text-xs font-semibold text-rose-600 hover:bg-rose-50 border border-rose-200 transition cursor-pointer"
+                  >
+                    Desarquivar
+                  </button>
+                ) : (
+                  <button
+                    type="button"
+                    onClick={() => handleToggleArchive(true)}
+                    className="px-4 py-2 rounded-lg text-xs font-bold bg-purple-700 hover:bg-purple-800 text-white shadow-xs transition cursor-pointer flex items-center gap-1.5"
+                  >
+                    <Archive className="w-3.5 h-3.5" />
+                    Marcar como Arquivado
+                  </button>
+                )}
+                <button
+                  type="button"
+                  onClick={() => setShowArchiveModal(false)}
+                  className="px-3 py-2 rounded-lg text-xs font-semibold text-slate-600 hover:bg-slate-100 transition cursor-pointer"
+                >
+                  Fechar
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+};

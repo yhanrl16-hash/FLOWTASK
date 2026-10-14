@@ -1,0 +1,6 @@
+{
+  "name": "GestãoFluxo - Controle de Tarefas e Processos",
+  "description": "Sistema completo de registro, acompanhamento e controle de tarefas e processos administrativos com controle automático de prazos de 48h, aprovações, pagamentos e auditoria.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

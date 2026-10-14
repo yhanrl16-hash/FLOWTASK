@@ -1,0 +1,317 @@
+import React, { useState } from 'react';
+import {
+  Copy,
+  Check,
+  MessageSquareText,
+  FileCheck2,
+  DollarSign,
+  Send,
+  Edit3,
+  RotateCcw,
+  Sparkles,
+  ShieldCheck,
+  Building2,
+  Coins,
+} from 'lucide-react';
+import { ProcessTask, User } from '../types';
+import { configuredComment } from '../services/advancedSettings';
+import {
+  generateAdminCancellationComment,
+  generatePaymentComment,
+  getGeneratedCommentsForTask,
+} from '../utils/processCommentGenerator';
+
+interface ProcessStandardCommentCardProps {
+  task: ProcessTask;
+  currentUser?: User;
+  onInsertCommentIntoTask?: (commentText: string) => void;
+  onSaveCustomComment?: (updatedTask: ProcessTask) => void;
+}
+
+export const ProcessStandardCommentCard: React.FC<ProcessStandardCommentCardProps> = ({
+  task,
+  onInsertCommentIntoTask,
+  onSaveCustomComment,
+}) => {
+  const [activeCommentType, setActiveCommentType] = useState<'process' | 'payment'>('process');
+  const [copied, setCopied] = useState(false);
+  const [insertedSuccess, setInsertedSuccess] = useState(false);
+  const [isEditing, setIsEditing] = useState(false);
+
+  // Gera os comentários padronizados frescos com base nos dados do task
+  const defaultProcessComment = configuredComment(task, 'process',
+    task.category === 'Acordo Jurídico'
+      ? generatePaymentComment(task)
+      : generateAdminCancellationComment(task));
+
+  const defaultPaymentComment = configuredComment(task, 'payment', generatePaymentComment(task));
+
+  // Permite override se salvo no task
+  const [customProcessComment, setCustomProcessComment] = useState(
+    task.generatedProcessComment || defaultProcessComment
+  );
+  const [customPaymentComment, setCustomPaymentComment] = useState(
+    task.generatedPaymentComment || defaultPaymentComment
+  );
+
+  React.useEffect(() => {
+    if (!isEditing) {
+      setCustomProcessComment(task.generatedProcessComment || defaultProcessComment);
+      setCustomPaymentComment(task.generatedPaymentComment || defaultPaymentComment);
+    }
+  }, [task, isEditing, defaultProcessComment, defaultPaymentComment]);
+
+  const currentDisplayComment =
+    activeCommentType === 'process'
+      ? customProcessComment || defaultProcessComment
+      : customPaymentComment || defaultPaymentComment;
+
+  const handleCopy = async () => {
+    try {
+      await navigator.clipboard.writeText(currentDisplayComment);
+      setCopied(true);
+      setTimeout(() => setCopied(false), 2500);
+    } catch {
+      // Fallback
+      const textArea = document.createElement('textarea');
+      textArea.value = currentDisplayComment;
+      document.body.appendChild(textArea);
+      textArea.select();
+      document.execCommand('copy');
+      document.body.removeChild(textArea);
+      setCopied(true);
+      setTimeout(() => setCopied(false), 2500);
+    }
+  };
+
+  const handleInsertIntoComments = () => {
+    if (onInsertCommentIntoTask) {
+      onInsertCommentIntoTask(currentDisplayComment);
+      setInsertedSuccess(true);
+      setTimeout(() => setInsertedSuccess(false), 3000);
+    }
+  };
+
+  const handleResetToDefault = () => {
+    if (activeCommentType === 'process') {
+      const generated = defaultProcessComment;
+      setCustomProcessComment(generated);
+      if (onSaveCustomComment) {
+        onSaveCustomComment({
+          ...task,
+          generatedProcessComment: generated,
+        });
+      }
+    } else {
+      const generated = defaultPaymentComment;
+      setCustomPaymentComment(generated);
+      if (onSaveCustomComment) {
+        onSaveCustomComment({
+          ...task,
+          generatedPaymentComment: generated,
+        });
+      }
+    }
+    setIsEditing(false);
+  };
+
+  const handleSaveCustom = () => {
+    if (onSaveCustomComment) {
+      onSaveCustomComment({
+        ...task,
+        generatedProcessComment: customProcessComment,
+        generatedPaymentComment: customPaymentComment,
+      });
+    }
+    setIsEditing(false);
+  };
+
+  return (
+    <div className="bg-white rounded-xl border border-slate-200 shadow-sm overflow-hidden transition">
+      {/* Header com Abas de Seleção do Tipo de Comentário */}
+      <div className="bg-gradient-to-r from-slate-900 via-indigo-950 to-slate-900 text-white px-5 py-4">
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+          <div className="flex items-center gap-2.5">
+            <div className="w-8 h-8 rounded-lg bg-indigo-500/20 border border-indigo-400/30 flex items-center justify-center text-indigo-300">
+              <Sparkles className="w-4 h-4 text-amber-400 animate-pulse" />
+            </div>
+            <div>
+              <h3 className="text-sm font-bold tracking-tight text-white flex items-center gap-2">
+                Comentário Padronizado do Processo
+                <span className="text-[10px] font-semibold uppercase tracking-wider bg-indigo-500/30 text-indigo-200 border border-indigo-400/30 px-2 py-0.5 rounded-full">
+                  Automático
+                </span>
+              </h3>
+              <p className="text-[11px] text-slate-300">
+                Texto oficial gerado em conformidade com as diretrizes de Distrato e Pagamento
+              </p>
+            </div>
+          </div>
+
+          {/* Abas */}
+          <div className="inline-flex rounded-lg bg-slate-800/80 p-0.5 border border-slate-700/60">
+            <button
+              type="button"
+              onClick={() => {
+                setActiveCommentType('process');
+                setIsEditing(false);
+              }}
+              className={`px-3 py-1.5 rounded-md text-xs font-semibold flex items-center gap-1.5 transition ${
+                activeCommentType === 'process'
+                  ? 'bg-indigo-600 text-white shadow-xs'
+                  : 'text-slate-300 hover:text-white hover:bg-slate-700/40'
+              }`}
+            >
+              <FileCheck2 className="w-3.5 h-3.5" />
+              {task.category === 'Acordo Jurídico' ? 'Cancelamento Judicial' : 'Cancelamento Administrativo'}
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                setActiveCommentType('payment');
+                setIsEditing(false);
+              }}
+              className={`px-3 py-1.5 rounded-md text-xs font-semibold flex items-center gap-1.5 transition ${
+                activeCommentType === 'payment'
+                  ? 'bg-emerald-600 text-white shadow-xs'
+                  : 'text-slate-300 hover:text-white hover:bg-slate-700/40'
+              }`}
+            >
+              <Coins className="w-3.5 h-3.5" />
+              Proc. Pagamento (Tesouraria)
+            </button>
+          </div>
+        </div>
+      </div>
+
+      {/* Barra de Status e Ações Rápidas */}
+      <div className="px-5 py-2.5 bg-slate-50 border-b border-slate-200 flex flex-wrap items-center justify-between gap-3 text-xs">
+        <div className="flex items-center gap-3 text-slate-600">
+          <span className="flex items-center gap-1 font-medium text-[11px]">
+            <Building2 className="w-3.5 h-3.5 text-slate-400" />
+            {task.clientId ? `ID: ${task.clientId}` : 'Cliente'} • Qd {task.quadra || '-'} Lt {task.lote || '-'}
+            {task.sublote ? ` (${task.sublote})` : ''}
+          </span>
+          <span className="text-slate-300">|</span>
+          <span className="flex items-center gap-1 font-medium text-[11px] text-slate-600">
+            <ShieldCheck className="w-3.5 h-3.5 text-emerald-600" />
+            Pronto para conferência & aprovação
+          </span>
+        </div>
+
+        <div className="flex items-center gap-2">
+          {!isEditing ? (
+            <button
+              type="button"
+              onClick={() => setIsEditing(true)}
+              className="inline-flex items-center gap-1 px-2.5 py-1 text-slate-700 bg-white border border-slate-300 rounded-lg text-xs font-medium hover:bg-slate-50 hover:border-slate-400 transition"
+              title="Personalizar texto"
+            >
+              <Edit3 className="w-3.5 h-3.5 text-slate-500" />
+              Editar Texto
+            </button>
+          ) : (
+            <>
+              <button
+                type="button"
+                onClick={handleSaveCustom}
+                className="inline-flex items-center gap-1 px-2.5 py-1 bg-indigo-600 text-white rounded-lg text-xs font-medium hover:bg-indigo-700 transition"
+              >
+                <Check className="w-3.5 h-3.5" />
+                Salvar Alterações
+              </button>
+              <button
+                type="button"
+                onClick={handleResetToDefault}
+                className="inline-flex items-center gap-1 px-2.5 py-1 text-slate-600 bg-white border border-slate-300 rounded-lg text-xs font-medium hover:bg-slate-50 transition"
+                title="Restaurar padrão original"
+              >
+                <RotateCcw className="w-3.5 h-3.5" />
+                Restaurar Padrão
+              </button>
+            </>
+          )}
+
+          <button
+            type="button"
+            onClick={handleCopy}
+            className={`inline-flex items-center gap-1.5 px-3 py-1 rounded-lg text-xs font-semibold transition ${
+              copied
+                ? 'bg-emerald-600 text-white'
+                : 'bg-white text-slate-700 border border-slate-300 hover:bg-slate-50'
+            }`}
+          >
+            {copied ? (
+              <>
+                <Check className="w-3.5 h-3.5" />
+                Copiado!
+              </>
+            ) : (
+              <>
+                <Copy className="w-3.5 h-3.5 text-slate-500" />
+                Copiar
+              </>
+            )}
+          </button>
+
+          {onInsertCommentIntoTask && (
+            <button
+              type="button"
+              onClick={handleInsertIntoComments}
+              className={`inline-flex items-center gap-1.5 px-3 py-1 rounded-lg text-xs font-semibold transition ${
+                insertedSuccess
+                  ? 'bg-emerald-600 text-white'
+                  : 'bg-indigo-600 text-white hover:bg-indigo-700'
+              }`}
+            >
+              {insertedSuccess ? (
+                <>
+                  <Check className="w-3.5 h-3.5" />
+                  Inserido no Histórico!
+                </>
+              ) : (
+                <>
+                  <Send className="w-3.5 h-3.5" />
+                  Inserir no Histórico
+                </>
+              )}
+            </button>
+          )}
+        </div>
+      </div>
+
+      {/* Caixa de Texto do Comentário Padronizado */}
+      <div className="p-4 sm:p-5">
+        {isEditing ? (
+          <div>
+            <label className="block text-xs font-bold text-slate-700 mb-1.5">
+              Edição Manual do Comentário:
+            </label>
+            <textarea
+              value={
+                activeCommentType === 'process'
+                  ? customProcessComment
+                  : customPaymentComment
+              }
+              onChange={(e) => {
+                if (activeCommentType === 'process') {
+                  setCustomProcessComment(e.target.value);
+                } else {
+                  setCustomPaymentComment(e.target.value);
+                }
+              }}
+              rows={12}
+              className="w-full font-mono text-xs p-3.5 bg-slate-50 border border-slate-300 rounded-lg text-slate-800 focus:outline-hidden focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500 leading-relaxed select-all"
+            />
+          </div>
+        ) : (
+          <div className="relative group">
+            <pre className="font-mono text-[12px] bg-slate-900 text-emerald-300 p-4 rounded-xl overflow-x-auto whitespace-pre-wrap leading-relaxed shadow-inner border border-slate-800">
+              {currentDisplayComment}
+            </pre>
+          </div>
+        )}
+      </div>
+    </div>
+  );
+};

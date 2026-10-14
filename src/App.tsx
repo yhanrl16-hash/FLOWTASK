@@ -1,0 +1,822 @@
+import React, { useState, useEffect } from 'react';
+import {
+  ProcessTask,
+  Stage,
+  User,
+  NotificationItem,
+} from './types';
+import {
+  INITIAL_STAGES,
+  MOCK_USERS,
+  INITIAL_TASKS,
+  INITIAL_NOTIFICATIONS,
+} from './data/mockData';
+import { calculateSLA, SLA_MS, isTaskClosed, isTaskCompletedOrFinal } from './utils/sla';
+import { Navbar } from './components/Navbar';
+import { Sidebar, NavView } from './components/Sidebar';
+import { DashboardView } from './components/DashboardView';
+import { ProcessListView } from './components/ProcessListView';
+import { ProcessDetailModal } from './components/ProcessDetailModal';
+import { NewProcessModal } from './components/NewProcessModal';
+import { StageChangeModal } from './components/StageChangeModal';
+import { TransferModal } from './components/TransferModal';
+import { StageManagerModal } from './components/StageManagerModal';
+import { ReportsView } from './components/ReportsView';
+import { AuditLogView } from './components/AuditLogView';
+import { FeedbackView } from './components/FeedbackView';
+import { AdvancedSettingsView } from './components/AdvancedSettingsView';
+import { EditProcessModal } from './components/EditProcessModal';
+import { RulesAndCalcConfigView } from './components/RulesAndCalcConfigView';
+import { User as FirebaseUser } from 'firebase/auth';
+import { auth, initAuth, googleSignIn, logout } from './services/googleAuth';
+import { syncAllTasksToSpreadsheet } from './services/googleSheets';
+import { GoogleSheetsModal } from './components/GoogleSheetsModal';
+import { synchronizeSafely } from './services/safeSheetSync';
+
+export function App() {
+  const [tasks, setTasks] = useState<ProcessTask[]>(() => {
+    const saved = localStorage.getItem('gestaofluxo_tasks');
+    if (saved !== null) {
+      try {
+        const parsed: ProcessTask[] = JSON.parse(saved);
+        return Array.isArray(parsed) ? parsed : [];
+      } catch (e) {
+        return [];
+      }
+    }
+    return [];
+  });
+  const [stages, setStages] = useState<Stage[]>(() => {
+    const saved = localStorage.getItem('gestaofluxo_stages');
+    if (saved !== null) {
+      try {
+        return JSON.parse(saved);
+      } catch (e) {
+        return INITIAL_STAGES;
+      }
+    }
+    return INITIAL_STAGES;
+  });
+  const [users] = useState<User[]>(MOCK_USERS);
+  const [currentUser, setCurrentUser] = useState<User>(MOCK_USERS[0]);
+  const [notifications, setNotifications] = useState<NotificationItem[]>([]);
+  const [currentView, setCurrentView] = useState<NavView>('dashboard');
+
+  // Google Sheets & Authentication States
+  const [firebaseUser, setFirebaseUser] = useState<FirebaseUser | null>(null);
+  const [accessToken, setAccessToken] = useState<string | null>(null);
+  const [linkedSpreadsheetId, setLinkedSpreadsheetId] = useState<string | null>(() => {
+    return localStorage.getItem('gestaofluxo_sheets_id') || null;
+  });
+  const [linkedSpreadsheetTitle, setLinkedSpreadsheetTitle] = useState<string | null>(() => {
+    return localStorage.getItem('gestaofluxo_sheets_title') || null;
+  });
+  const [autoSync, setAutoSync] = useState<boolean>(() => {
+    return localStorage.getItem('gestaofluxo_sheets_autosync') === 'true';
+  });
+  const [showGoogleSheetsModal, setShowGoogleSheetsModal] = useState(false);
+
+  // Persist tasks & stages in localStorage
+  useEffect(() => {
+    localStorage.setItem('gestaofluxo_tasks', JSON.stringify(tasks));
+  }, [tasks]);
+
+  useEffect(() => {
+    localStorage.setItem('gestaofluxo_stages', JSON.stringify(stages));
+  }, [stages]);
+
+  // Auth state listener
+  useEffect(() => {
+    const unsubscribe = initAuth(
+      (user, token) => {
+        setFirebaseUser(user);
+        setAccessToken(token);
+      },
+      () => {
+        // Firebase may still be signed in after a reload; only Sheets authorization is missing.
+        setFirebaseUser(auth.currentUser);
+        setAccessToken(null);
+      }
+    );
+    return () => {
+      if (unsubscribe) unsubscribe();
+    };
+  }, []);
+
+  const [now, setNow] = useState<Date>(new Date());
+  useEffect(() => {
+    const timer = setInterval(() => {
+      setNow(new Date());
+    }, 1000);
+    return () => clearInterval(timer);
+  }, []);
+
+  const [searchQuery, setSearchQuery] = useState('');
+
+  const [selectedTask, setSelectedTask] = useState<ProcessTask | null>(null);
+  const [taskForStageChange, setTaskForStageChange] = useState<ProcessTask | null>(null);
+  const [taskForTransfer, setTaskForTransfer] = useState<ProcessTask | null>(null);
+  const [taskForEdit, setTaskForEdit] = useState<ProcessTask | null>(null);
+  const [showNewTaskModal, setShowNewTaskModal] = useState(false);
+  const [showStageManagerModal, setShowStageManagerModal] = useState(false);
+
+  const [customFilter, setCustomFilter] = useState<{ key: string; value: string } | undefined>(undefined);
+
+  const handleSafeSync = async (): Promise<number> => {
+    if (!linkedSpreadsheetId || !accessToken) throw new Error('Conecte a conta Google e vincule uma planilha.');
+    const result = await synchronizeSafely(accessToken, linkedSpreadsheetId, tasks, stages, currentUser.name);
+    setTasks(result.tasks);
+    return result.tasks.length;
+  };
+
+  // Auto-sync helper
+  const triggerAutoSyncIfEnabled = (currentTasks: ProcessTask[]) => {
+    if (autoSync && linkedSpreadsheetId && accessToken) {
+      synchronizeSafely(accessToken, linkedSpreadsheetId, currentTasks, stages, currentUser.name).catch((err) => {
+        console.warn('Erro ao sincronizar automaticamente com Google Sheets:', err);
+      });
+    }
+  };
+
+  const handleGoogleSignIn = async () => {
+    try {
+      const res = await googleSignIn();
+      if (res) {
+        setFirebaseUser(res.user);
+        setAccessToken(res.accessToken);
+        const newNotif: NotificationItem = {
+          id: `notif-auth-${Date.now()}`,
+          taskId: '',
+          processNumber: 'GOOGLE',
+          type: 'assignment',
+          title: 'Google Conectado com Sucesso',
+          message: `Conectado como ${res.user.displayName || res.user.email}. Permissão do Google Sheets ativada!`,
+          createdAt: new Date().toISOString(),
+          read: false,
+          severity: 'success',
+        };
+        setNotifications((prev) => [newNotif, ...prev]);
+      }
+    } catch (err: any) {
+      const message = err?.message || 'Não foi possível concluir a autenticação com o Google.';
+      const newNotif: NotificationItem = {
+        id: `notif-auth-err-${Date.now()}`,
+        taskId: '',
+        processNumber: 'GOOGLE',
+        type: 'assignment',
+        title: 'Aviso de Autenticação Google',
+        message,
+        createdAt: new Date().toISOString(),
+        read: false,
+        severity: 'error',
+      };
+      setNotifications((prev) => [newNotif, ...prev]);
+      throw err;
+    }
+  };
+
+  const handleGoogleSignOut = async () => {
+    await logout();
+    setFirebaseUser(null);
+    setAccessToken(null);
+  };
+
+  const handleSetLinkedSpreadsheet = (id: string | null, title?: string | null) => {
+    setLinkedSpreadsheetId(id);
+    setLinkedSpreadsheetTitle(title || null);
+    if (id) {
+      localStorage.setItem('gestaofluxo_sheets_id', id);
+      if (title) localStorage.setItem('gestaofluxo_sheets_title', title);
+      const newNotif: NotificationItem = {
+        id: `notif-sheet-${Date.now()}`,
+        taskId: '',
+        processNumber: 'SHEETS',
+        type: 'assignment',
+        title: 'Planilha Google Sheets Vinculada',
+        message: `Planilha vinculada com sucesso ao sistema GestãoFluxo.`,
+        createdAt: new Date().toISOString(),
+        read: false,
+        severity: 'success',
+      };
+      setNotifications((prev) => [newNotif, ...prev]);
+    } else {
+      localStorage.removeItem('gestaofluxo_sheets_id');
+      localStorage.removeItem('gestaofluxo_sheets_title');
+    }
+  };
+
+  const handleSetAutoSync = (enabled: boolean) => {
+    setAutoSync(enabled);
+    localStorage.setItem('gestaofluxo_sheets_autosync', String(enabled));
+  };
+
+  const handleClearAllTasks = () => {
+    setTasks([]);
+    setSelectedTask(null);
+    localStorage.setItem('gestaofluxo_tasks', JSON.stringify([]));
+    const newNotif: NotificationItem = {
+      id: `notif-clear-${Date.now()}`,
+      taskId: '',
+      processNumber: 'BASE DO ZERO',
+      type: 'assignment',
+      title: 'Base de Tarefas Iniciada do Zero',
+      message: 'Todos os processos de teste foram limpos. Você pode começar a cadastrar suas informações do zero.',
+      createdAt: new Date().toISOString(),
+      read: false,
+      severity: 'info',
+    };
+    setNotifications((prev) => [newNotif, ...prev]);
+  };
+
+  const handleRestoreMockTasks = () => {
+    setTasks(INITIAL_TASKS);
+    setStages(INITIAL_STAGES);
+    localStorage.setItem('gestaofluxo_tasks', JSON.stringify(INITIAL_TASKS));
+    localStorage.setItem('gestaofluxo_stages', JSON.stringify(INITIAL_STAGES));
+  };
+
+  const handleDeleteTask = (taskId: string) => {
+    const updated = tasks.filter((t) => t.id !== taskId);
+    setTasks(updated);
+    if (selectedTask?.id === taskId) setSelectedTask(null);
+    if (taskForEdit?.id === taskId) setTaskForEdit(null);
+    if (taskForStageChange?.id === taskId) setTaskForStageChange(null);
+    if (taskForTransfer?.id === taskId) setTaskForTransfer(null);
+    triggerAutoSyncIfEnabled(updated);
+
+    const newNotif: NotificationItem = {
+      id: `notif-del-${Date.now()}`,
+      taskId: '',
+      processNumber: 'EXCLUSÃO',
+      type: 'assignment',
+      title: 'Processo Excluído',
+      message: 'O processo foi removido do sistema com sucesso.',
+      createdAt: new Date().toISOString(),
+      read: false,
+      severity: 'info',
+    };
+    setNotifications((prev) => [newNotif, ...prev]);
+  };
+
+  const handleUpdateStages = (updatedStages: Stage[]) => {
+    setStages(updatedStages);
+    const validIds = new Set(updatedStages.map((s) => s.id));
+    const fallbackStageId = updatedStages[0]?.id || 'stage-1';
+    let needsTaskUpdate = false;
+    const remapped = tasks.map((t) => {
+      if (!validIds.has(t.currentStageId)) {
+        needsTaskUpdate = true;
+        return {
+          ...t,
+          currentStageId: fallbackStageId,
+          currentStageStartedAt: new Date().toISOString(),
+          currentStageDeadlineAt: new Date(Date.now() + SLA_MS).toISOString(),
+        };
+      }
+      return t;
+    });
+    if (needsTaskUpdate) {
+      setTasks(remapped);
+      triggerAutoSyncIfEnabled(remapped);
+    }
+  };
+
+  const handleImportTasks = (importedTasks: ProcessTask[]) => {
+    setTasks(importedTasks);
+    localStorage.setItem('gestaofluxo_tasks', JSON.stringify(importedTasks));
+    setSelectedTask(null);
+  };
+
+  useEffect(() => {
+    if (selectedTask) {
+      const refreshed = tasks.find((t) => t.id === selectedTask.id);
+      if (refreshed) {
+        setSelectedTask(refreshed);
+      }
+    }
+  }, [tasks]);
+
+  const handleConfirmStageChange = (
+    newStageId: string,
+    reason: string,
+    comment: string,
+    newAssigneeName?: string
+  ) => {
+    if (!taskForStageChange) return;
+
+    const task = taskForStageChange;
+    const currentStage = stages.find((s) => s.id === task.currentStageId);
+    const newStage = stages.find((s) => s.id === newStageId);
+
+    const nowIso = new Date().toISOString();
+    const newDeadlineIso = new Date(Date.now() + SLA_MS).toISOString();
+
+    const prevStarted = new Date(task.currentStageStartedAt).getTime();
+    const elapsedMs = Math.max(0, Date.now() - prevStarted);
+    const wasOverdue = elapsedMs > SLA_MS;
+
+    const updatedTimers = task.timers.map((timer) => {
+      if (timer.status === 'em_andamento') {
+        return {
+          ...timer,
+          status: wasOverdue ? ('concluido_com_atraso' as const) : ('concluido_no_prazo' as const),
+          endedAt: nowIso,
+          endedBy: currentUser.name,
+          elapsedMs,
+          reason,
+        };
+      }
+      return timer;
+    });
+
+    updatedTimers.push({
+      id: `timer-${Date.now()}`,
+      stageId: newStageId,
+      stageName: newStage?.name || 'Nova Etapa',
+      startedAt: nowIso,
+      deadlineAt: newDeadlineIso,
+      status: 'em_andamento',
+      elapsedMs: 0,
+      previousStageName: currentStage?.name,
+    });
+
+    const newHistoryEntry = {
+      id: `hist-${Date.now()}`,
+      timestamp: nowIso,
+      user: currentUser.name,
+      previousStageName: currentStage?.name || '',
+      newStageName: newStage?.name || '',
+      reason,
+      comment: comment || undefined,
+      previousTimerDurationMs: elapsedMs,
+      completedOnTime: !wasOverdue,
+      previousDeadline: task.currentStageDeadlineAt,
+      newDeadline: newDeadlineIso,
+    };
+
+    const newAuditLog = {
+      id: `aud-${Date.now()}`,
+      taskId: task.id,
+      processNumber: task.processNumber,
+      timestamp: nowIso,
+      user: currentUser.name,
+      action: 'Mudança de Etapa',
+      previousValue: `${currentStage?.name} (Encerrado ${wasOverdue ? 'COM ATRASO' : 'NO PRAZO'})`,
+      newValue: `${newStage?.name} (Novo Timer 48h iniciado)`,
+      details: reason,
+    };
+
+    const newComments = [...task.comments];
+    if (comment.trim()) {
+      newComments.unshift({
+        id: `comm-trans-${Date.now()}`,
+        authorName: currentUser.name,
+        authorRole: currentUser.role,
+        content: `[Movimentação para ${newStage?.name}]: ${comment.trim()}`,
+        createdAt: nowIso,
+        isResolved: false,
+      });
+    }
+
+    const assignee = newAssigneeName || task.currentAssignee;
+    const assigneeDept = newAssigneeName
+      ? users.find((u) => u.name === newAssigneeName)?.department || task.department
+      : task.department;
+
+    const updatedTask: ProcessTask = {
+      ...task,
+      currentStageId: newStageId,
+      currentStageStartedAt: nowIso,
+      currentStageDeadlineAt: newDeadlineIso,
+      currentAssignee: assignee,
+      previousAssignee: newAssigneeName ? task.currentAssignee : task.previousAssignee,
+      department: assigneeDept,
+      isOverdueEver: task.isOverdueEver || wasOverdue,
+      timers: updatedTimers,
+      history: [newHistoryEntry, ...task.history],
+      auditLogs: [newAuditLog, ...task.auditLogs],
+      comments: newComments,
+    };
+
+    const updatedTaskList = tasks.map((t) => (t.id === task.id ? updatedTask : t));
+    setTasks(updatedTaskList);
+    triggerAutoSyncIfEnabled(updatedTaskList);
+
+    const newNotif: NotificationItem = {
+      id: `notif-${Date.now()}`,
+      taskId: task.id,
+      processNumber: task.processNumber,
+      type: 'stage_change',
+      title: 'Etapa Alterada (Novo Timer 48h)',
+      message: `Processo ${task.processNumber} avançou para "${newStage?.name}". Responsável: ${assignee}.`,
+      createdAt: nowIso,
+      read: false,
+      severity: 'info',
+    };
+    setNotifications((prev) => [newNotif, ...prev]);
+
+    setTaskForStageChange(null);
+  };
+
+  const handleConfirmTransfer = (newAssigneeName: string, reason: string) => {
+    if (!taskForTransfer) return;
+
+    const task = taskForTransfer;
+    const nowIso = new Date().toISOString();
+    const targetUser = users.find((u) => u.name === newAssigneeName);
+
+    const updatedTask: ProcessTask = {
+      ...task,
+      previousAssignee: task.currentAssignee,
+      currentAssignee: newAssigneeName,
+      department: targetUser?.department || task.department,
+      assignedAt: nowIso,
+      history: [
+        {
+          id: `hist-transf-${Date.now()}`,
+          timestamp: nowIso,
+          user: currentUser.name,
+          previousStageName: stages.find((s) => s.id === task.currentStageId)?.name || '',
+          newStageName: stages.find((s) => s.id === task.currentStageId)?.name || '',
+          reason: `Transferência de Responsável: ${task.currentAssignee} → ${newAssigneeName}. Justificativa: ${reason}`,
+        },
+        ...task.history,
+      ],
+      auditLogs: [
+        {
+          id: `aud-transf-${Date.now()}`,
+          taskId: task.id,
+          processNumber: task.processNumber,
+          timestamp: nowIso,
+          user: currentUser.name,
+          action: 'Transferência de Responsável',
+          previousValue: task.currentAssignee,
+          newValue: newAssigneeName,
+          details: reason,
+        },
+        ...task.auditLogs,
+      ],
+    };
+
+    const updatedTaskList = tasks.map((t) => (t.id === task.id ? updatedTask : t));
+    setTasks(updatedTaskList);
+    triggerAutoSyncIfEnabled(updatedTaskList);
+
+    const newNotif: NotificationItem = {
+      id: `notif-transf-${Date.now()}`,
+      taskId: task.id,
+      processNumber: task.processNumber,
+      type: 'transfer',
+      title: 'Transferência de Tarefa',
+      message: `Processo ${task.processNumber} transferido para ${newAssigneeName} por ${currentUser.name}.`,
+      createdAt: nowIso,
+      read: false,
+      severity: 'info',
+    };
+    setNotifications((prev) => [newNotif, ...prev]);
+
+    setTaskForTransfer(null);
+  };
+
+  const handleCreateTask = (newTask: ProcessTask) => {
+    const updated = [newTask, ...tasks];
+    setTasks(updated);
+    setSelectedTask(newTask);
+    triggerAutoSyncIfEnabled(updated);
+
+    const newNotif: NotificationItem = {
+      id: `notif-new-${Date.now()}`,
+      taskId: newTask.id,
+      processNumber: newTask.processNumber,
+      type: 'assignment',
+      title: 'Novo Processo Criado',
+      message: `Processo ${newTask.processNumber} registrado com sucesso na etapa "${stages.find((s) => s.id === newTask.currentStageId)?.name}".`,
+      createdAt: new Date().toISOString(),
+      read: false,
+      severity: 'success',
+    };
+    setNotifications((prev) => [newNotif, ...prev]);
+  };
+
+  const handleUpdateTask = (updatedTask: ProcessTask) => {
+    const updated = tasks.map((t) => (t.id === updatedTask.id ? updatedTask : t));
+    setTasks(updated);
+    setSelectedTask(updatedTask);
+    triggerAutoSyncIfEnabled(updated);
+  };
+
+  const handleMarkNotificationAsRead = (id: string) => {
+    setNotifications(
+      notifications.map((n) => (n.id === id ? { ...n, read: true } : n))
+    );
+  };
+
+  const handleClearAllNotifications = () => {
+    setNotifications(notifications.map((n) => ({ ...n, read: true })));
+  };
+
+  const handleNavigateToFilter = (filterType: string, value: string) => {
+    if (filterType === 'stage') {
+      setCustomFilter({ key: 'stage', value });
+      setCurrentView('all_tasks');
+    } else if (filterType === 'sla') {
+      setCustomFilter({ key: 'sla', value });
+      setCurrentView('all_tasks');
+    } else if (filterType === 'category') {
+      setCustomFilter({ key: 'category', value });
+      setCurrentView('all_tasks');
+    } else {
+      setCustomFilter(undefined);
+      setCurrentView('all_tasks');
+    }
+  };
+
+  return (
+    <div className="min-h-screen bg-slate-100 flex flex-col text-slate-900 font-sans antialiased selection:bg-indigo-500 selection:text-white">
+      <Navbar
+        currentUser={currentUser}
+        users={users}
+        onSelectUser={setCurrentUser}
+        notifications={notifications}
+        onMarkNotificationAsRead={handleMarkNotificationAsRead}
+        onClearAllNotifications={handleClearAllNotifications}
+        onOpenNewTask={() => setShowNewTaskModal(true)}
+        searchQuery={searchQuery}
+        onSearchChange={setSearchQuery}
+        tasks={tasks}
+        onOpenTask={(task) => setSelectedTask(task)}
+        onOpenGoogleSheets={() => setShowGoogleSheetsModal(true)}
+        linkedSpreadsheetId={linkedSpreadsheetId}
+      />
+
+      <div className="flex-1 flex max-w-7xl w-full mx-auto">
+        <Sidebar
+          currentView={currentView}
+          onSelectView={(view) => {
+            if (view === 'stage_config') {
+              setShowStageManagerModal(true);
+            } else {
+              setCustomFilter(undefined);
+              setCurrentView(view);
+            }
+          }}
+          currentUser={currentUser}
+          tasks={tasks}
+          stages={stages}
+          now={now}
+          onOpenGoogleSheets={() => setShowGoogleSheetsModal(true)}
+          linkedSpreadsheetId={linkedSpreadsheetId}
+        />
+
+        <main className="flex-1 p-4 sm:p-6 lg:p-8 overflow-y-auto min-w-0">
+          {currentView === 'dashboard' && (
+            <DashboardView
+              tasks={tasks}
+              stages={stages}
+              users={users}
+              now={now}
+              onOpenTask={(task) => setSelectedTask(task)}
+              onNavigateToFilter={handleNavigateToFilter}
+              onOpenNewTask={() => setShowNewTaskModal(true)}
+              onOpenGoogleSheets={() => setShowGoogleSheetsModal(true)}
+              onRestoreMockTasks={handleRestoreMockTasks}
+            />
+          )}
+
+          {currentView === 'all_tasks' && (
+            <ProcessListView
+              tasks={tasks}
+              stages={stages}
+              users={users}
+              now={now}
+              onOpenTask={(task) => setSelectedTask(task)}
+              onOpenStageChange={(task) => setTaskForStageChange(task)}
+              onOpenTransfer={(task) => setTaskForTransfer(task)}
+              onOpenEdit={(task) => setTaskForEdit(task)}
+              onDeleteTask={handleDeleteTask}
+              onOpenNewTask={() => setShowNewTaskModal(true)}
+              onOpenGoogleSheets={() => setShowGoogleSheetsModal(true)}
+              onRestoreMockTasks={handleRestoreMockTasks}
+              title="Todos os Processos e Tarefas"
+              defaultFilter={customFilter}
+            />
+          )}
+
+          {currentView === 'my_tasks' && (
+            <ProcessListView
+              tasks={tasks.filter(
+                (t) => t.currentAssignee.toLowerCase() === currentUser.name.toLowerCase()
+              )}
+              stages={stages}
+              users={users}
+              now={now}
+              onOpenTask={(task) => setSelectedTask(task)}
+              onOpenStageChange={(task) => setTaskForStageChange(task)}
+              onOpenTransfer={(task) => setTaskForTransfer(task)}
+              onOpenEdit={(task) => setTaskForEdit(task)}
+              onDeleteTask={handleDeleteTask}
+              title={`Minhas Tarefas (${currentUser.name})`}
+            />
+          )}
+
+          {currentView === 'overdue' && (
+            <ProcessListView
+              tasks={tasks.filter((t) => {
+                if (isTaskClosed(t.currentStageId, stages)) return false;
+                const sla = calculateSLA(t.currentStageStartedAt, now);
+                return sla.isOverdue;
+              })}
+              stages={stages}
+              users={users}
+              now={now}
+              onOpenTask={(task) => setSelectedTask(task)}
+              onOpenStageChange={(task) => setTaskForStageChange(task)}
+              onOpenTransfer={(task) => setTaskForTransfer(task)}
+              onOpenEdit={(task) => setTaskForEdit(task)}
+              onDeleteTask={handleDeleteTask}
+              title="Processos com Prazo de 48h Vencido"
+            />
+          )}
+
+          {currentView === 'approvals' && (
+            <ProcessListView
+              tasks={tasks.filter((t) => {
+                const st = stages.find((s) => s.id === t.currentStageId);
+                return Boolean(st?.isApprovalStage || ['stage-5', 'stage-6'].includes(t.currentStageId));
+              })}
+              stages={stages}
+              users={users}
+              now={now}
+              onOpenTask={(task) => setSelectedTask(task)}
+              onOpenStageChange={(task) => setTaskForStageChange(task)}
+              onOpenTransfer={(task) => setTaskForTransfer(task)}
+              onOpenEdit={(task) => setTaskForEdit(task)}
+              onDeleteTask={handleDeleteTask}
+              title="Processos Aguardando Aprovação"
+            />
+          )}
+
+          {currentView === 'payments' && (
+            <ProcessListView
+              tasks={tasks.filter((t) => {
+                const st = stages.find((s) => s.id === t.currentStageId);
+                return Boolean(st?.isPaymentStage || ['stage-8', 'stage-9', 'stage-10'].includes(t.currentStageId) || t.hasPayment);
+              })}
+              stages={stages}
+              users={users}
+              now={now}
+              onOpenTask={(task) => setSelectedTask(task)}
+              onOpenStageChange={(task) => setTaskForStageChange(task)}
+              onOpenTransfer={(task) => setTaskForTransfer(task)}
+              onOpenEdit={(task) => setTaskForEdit(task)}
+              onDeleteTask={handleDeleteTask}
+              title="Controle de Pagamento & Liquidação"
+            />
+          )}
+
+          {currentView === 'completed' && (
+            <ProcessListView
+              tasks={tasks.filter((t) => isTaskCompletedOrFinal(t.currentStageId, stages))}
+              stages={stages}
+              users={users}
+              now={now}
+              onOpenTask={(task) => setSelectedTask(task)}
+              onOpenStageChange={(task) => setTaskForStageChange(task)}
+              onOpenTransfer={(task) => setTaskForTransfer(task)}
+              onOpenEdit={(task) => setTaskForEdit(task)}
+              onDeleteTask={handleDeleteTask}
+              title="Processos Finalizados com Sucesso"
+            />
+          )}
+
+          {currentView === 'reports' && (
+            <ReportsView
+              tasks={tasks}
+              stages={stages}
+              users={users}
+              now={now}
+            />
+          )}
+
+          {currentView === 'rules_config' && (
+            <RulesAndCalcConfigView />
+          )}
+
+          {currentView === 'advanced_settings' && (
+            <AdvancedSettingsView tasks={tasks} isAdmin={currentUser.role === 'Administrador'} />
+          )}
+
+          {currentView === 'feedback' && (
+            <FeedbackView currentUser={currentUser} />
+          )}
+
+          {currentView === 'audit' && (
+            <AuditLogView tasks={tasks} />
+          )}
+        </main>
+      </div>
+
+      {selectedTask && (
+        <ProcessDetailModal
+          task={selectedTask}
+          stages={stages}
+          users={users}
+          currentUser={currentUser}
+          now={now}
+          onClose={() => setSelectedTask(null)}
+          onOpenStageChange={(t) => setTaskForStageChange(t)}
+          onOpenTransfer={(t) => setTaskForTransfer(t)}
+          onUpdateTask={handleUpdateTask}
+          onOpenEdit={(t) => setTaskForEdit(t)}
+          onDeleteTask={handleDeleteTask}
+        />
+      )}
+
+      {showNewTaskModal && (
+        <NewProcessModal
+          stages={stages}
+          users={users}
+          currentUser={currentUser}
+          existingCount={tasks.length}
+          spreadsheetId={linkedSpreadsheetId}
+          accessToken={accessToken}
+          onClose={() => setShowNewTaskModal(false)}
+          onCreateTask={handleCreateTask}
+        />
+      )}
+
+      {taskForEdit && (
+        <EditProcessModal
+          task={taskForEdit}
+          stages={stages}
+          users={users}
+          currentUser={currentUser}
+          onClose={() => setTaskForEdit(null)}
+          onSaveTask={(updatedTask) => {
+            handleUpdateTask(updatedTask);
+            setTaskForEdit(null);
+            if (selectedTask?.id === updatedTask.id) {
+              setSelectedTask(updatedTask);
+            }
+          }}
+          onDeleteTask={handleDeleteTask}
+        />
+      )}
+
+      {taskForStageChange && (
+        <StageChangeModal
+          task={taskForStageChange}
+          stages={stages}
+          users={users}
+          currentUser={currentUser}
+          now={now}
+          onClose={() => setTaskForStageChange(null)}
+          onConfirmStageChange={handleConfirmStageChange}
+        />
+      )}
+
+      {taskForTransfer && (
+        <TransferModal
+          task={taskForTransfer}
+          users={users}
+          currentUser={currentUser}
+          onClose={() => setTaskForTransfer(null)}
+          onConfirmTransfer={handleConfirmTransfer}
+        />
+      )}
+
+      {showStageManagerModal && (
+        <StageManagerModal
+          stages={stages}
+          currentUser={currentUser}
+          onClose={() => setShowStageManagerModal(false)}
+          onUpdateStages={handleUpdateStages}
+        />
+      )}
+
+      {showGoogleSheetsModal && (
+        <GoogleSheetsModal
+          currentUser={currentUser}
+          firebaseUser={firebaseUser}
+          accessToken={accessToken}
+          linkedSpreadsheetId={linkedSpreadsheetId}
+          linkedSpreadsheetTitle={linkedSpreadsheetTitle}
+          autoSync={autoSync}
+          tasks={tasks}
+          stages={stages}
+          onClose={() => setShowGoogleSheetsModal(false)}
+          onGoogleSignIn={handleGoogleSignIn}
+          onGoogleSignOut={handleGoogleSignOut}
+          onSetLinkedSpreadsheet={handleSetLinkedSpreadsheet}
+          onSetAutoSync={handleSetAutoSync}
+          onImportTasks={handleImportTasks}
+          onSafeSync={handleSafeSync}
+          onClearAllTasks={handleClearAllTasks}
+          onRestoreMockTasks={handleRestoreMockTasks}
+        />
+      )}
+    </div>
+  );
+}
+
+export default App;

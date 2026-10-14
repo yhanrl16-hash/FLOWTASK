@@ -1,0 +1,256 @@
+import React, { useState } from 'react';
+import {
+  X,
+  Plus,
+  Trash2,
+  Edit2,
+  ArrowUp,
+  ArrowDown,
+  Check,
+  Sliders,
+  AlertTriangle,
+} from 'lucide-react';
+import { Stage, User as UserType } from '../types';
+
+interface StageManagerModalProps {
+  stages: Stage[];
+  currentUser: UserType;
+  onClose: () => void;
+  onUpdateStages: (newStages: Stage[]) => void;
+}
+
+export const StageManagerModal: React.FC<StageManagerModalProps> = ({
+  stages,
+  currentUser,
+  onClose,
+  onUpdateStages,
+}) => {
+  const [localStages, setLocalStages] = useState<Stage[]>([...stages]);
+  const [newStageName, setNewStageName] = useState('');
+  const [editingStageId, setEditingStageId] = useState<string | null>(null);
+  const [editingStageName, setEditingStageName] = useState('');
+  const [errorMessage, setErrorMessage] = useState<string | null>(null);
+
+  const isAdmin = currentUser.role === 'Administrador';
+
+  const handleMoveUp = (index: number) => {
+    if (index === 0) return;
+    const items = [...localStages];
+    const temp = items[index - 1];
+    items[index - 1] = items[index];
+    items[index] = temp;
+    const reordered = items.map((item, idx) => ({ ...item, order: idx + 1 }));
+    setLocalStages(reordered);
+    onUpdateStages(reordered);
+  };
+
+  const handleMoveDown = (index: number) => {
+    if (index === localStages.length - 1) return;
+    const items = [...localStages];
+    const temp = items[index + 1];
+    items[index + 1] = items[index];
+    items[index] = temp;
+    const reordered = items.map((item, idx) => ({ ...item, order: idx + 1 }));
+    setLocalStages(reordered);
+    onUpdateStages(reordered);
+  };
+
+  const handleDelete = (id: string) => {
+    if (localStages.length <= 2) {
+      setErrorMessage('O sistema precisa de pelo menos 2 etapas no fluxo de trabalho.');
+      return;
+    }
+    setErrorMessage(null);
+    const filtered = localStages.filter((s) => s.id !== id);
+    const reordered = filtered.map((item, idx) => ({ ...item, order: idx + 1 }));
+    setLocalStages(reordered);
+    onUpdateStages(reordered);
+  };
+
+  const handleAddStage = (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!newStageName.trim()) return;
+
+    const newStage: Stage = {
+      id: `stage-${Date.now()}`,
+      name: newStageName.trim(),
+      order: localStages.length + 1,
+      color: '#6366f1',
+      badgeBg: 'bg-indigo-50 border-indigo-200 text-indigo-700',
+      badgeText: 'text-indigo-700',
+    };
+
+    const updated = [...localStages, newStage];
+    setLocalStages(updated);
+    onUpdateStages(updated);
+    setNewStageName('');
+  };
+
+  const handleSaveEdit = (id: string) => {
+    if (!editingStageName.trim()) return;
+    const updated = localStages.map((s) => {
+      if (s.id === id) {
+        return { ...s, name: editingStageName.trim() };
+      }
+      return s;
+    });
+    setLocalStages(updated);
+    onUpdateStages(updated);
+    setEditingStageId(null);
+  };
+
+  return (
+    <div className="fixed inset-0 z-50 bg-slate-900/80 backdrop-blur-xs flex items-center justify-center p-3 sm:p-4 overflow-y-auto">
+      <div className="bg-white rounded-2xl shadow-2xl border border-slate-200 w-full max-w-2xl max-h-[90vh] flex flex-col overflow-hidden my-auto">
+        <div className="p-4 sm:p-5 border-b border-slate-200 bg-slate-900 text-white flex items-center justify-between">
+          <div className="flex items-center gap-2.5">
+            <div className="w-8 h-8 rounded-lg bg-indigo-600 flex items-center justify-center">
+              <Sliders className="w-4 h-4 text-white" />
+            </div>
+            <div>
+              <h3 className="text-base font-black tracking-tight">
+                Configuração de Etapas do Processo
+              </h3>
+              <p className="text-xs text-slate-300">
+                Criar, editar, excluir ou reorganizar a esteira de etapas (SLA 48h).
+              </p>
+            </div>
+          </div>
+          <button
+            onClick={onClose}
+            className="p-1.5 rounded-lg text-slate-400 hover:text-white hover:bg-slate-800 transition cursor-pointer"
+          >
+            <X className="w-5 h-5" />
+          </button>
+        </div>
+
+        <div className="p-5 flex-1 overflow-y-auto space-y-4">
+          {errorMessage && (
+            <div className="p-3 bg-rose-50 border border-rose-200 rounded-xl text-xs text-rose-900 flex items-center justify-between gap-2">
+              <div className="flex items-center gap-2">
+                <AlertTriangle className="w-4 h-4 text-rose-600 shrink-0" />
+                <span>{errorMessage}</span>
+              </div>
+              <button
+                type="button"
+                onClick={() => setErrorMessage(null)}
+                className="text-xs text-rose-500 hover:text-rose-700 font-bold cursor-pointer"
+              >
+                ✕
+              </button>
+            </div>
+          )}
+
+          {!isAdmin && (
+            <div className="p-3 bg-amber-50 border border-amber-200 rounded-xl text-xs text-amber-900 flex items-center gap-2">
+              <AlertTriangle className="w-4 h-4 text-amber-600 shrink-0" />
+              <span>
+                Apenas usuários com perfil <strong>Administrador</strong> podem persistir alterações na esteira de etapas. Troque de perfil no cabeçalho para testar.
+              </span>
+            </div>
+          )}
+
+          {isAdmin && (
+            <form onSubmit={handleAddStage} className="flex gap-2">
+              <input
+                type="text"
+                value={newStageName}
+                onChange={(e) => setNewStageName(e.target.value)}
+                placeholder="Nome da nova etapa..."
+                className="flex-1 text-xs p-2.5 bg-slate-50 border border-slate-300 rounded-lg focus:bg-white"
+              />
+              <button
+                type="submit"
+                disabled={!newStageName.trim()}
+                className="flex items-center gap-1 px-4 py-2 text-xs font-bold bg-indigo-600 hover:bg-indigo-700 disabled:opacity-50 text-white rounded-lg shadow-2xs transition cursor-pointer"
+              >
+                <Plus className="w-4 h-4" />
+                Criar Etapa
+              </button>
+            </form>
+          )}
+
+          <div className="divide-y divide-slate-100 border border-slate-200 rounded-xl overflow-hidden bg-white">
+            {localStages.map((stage, idx) => (
+              <div
+                key={stage.id}
+                className="p-3 flex items-center justify-between gap-3 hover:bg-slate-50 transition"
+              >
+                <div className="flex items-center gap-3 flex-1">
+                  <span className="font-mono text-xs font-bold text-slate-400 w-6">
+                    #{stage.order}
+                  </span>
+
+                  {editingStageId === stage.id ? (
+                    <div className="flex items-center gap-2 flex-1">
+                      <input
+                        type="text"
+                        value={editingStageName}
+                        onChange={(e) => setEditingStageName(e.target.value)}
+                        className="text-xs p-1.5 border border-indigo-400 rounded-md bg-white flex-1"
+                        autoFocus
+                      />
+                      <button
+                        onClick={() => handleSaveEdit(stage.id)}
+                        className="p-1.5 text-emerald-600 hover:bg-emerald-50 rounded"
+                      >
+                        <Check className="w-4 h-4" />
+                      </button>
+                    </div>
+                  ) : (
+                    <div>
+                      <span className="text-xs font-bold text-slate-900">{stage.name}</span>
+                    </div>
+                  )}
+                </div>
+
+                {isAdmin && (
+                  <div className="flex items-center gap-1 shrink-0">
+                    <button
+                      onClick={() => handleMoveUp(idx)}
+                      disabled={idx === 0}
+                      className="p-1 text-slate-400 hover:text-slate-800 disabled:opacity-30 cursor-pointer"
+                    >
+                      <ArrowUp className="w-3.5 h-3.5" />
+                    </button>
+                    <button
+                      onClick={() => handleMoveDown(idx)}
+                      disabled={idx === localStages.length - 1}
+                      className="p-1 text-slate-400 hover:text-slate-800 disabled:opacity-30 cursor-pointer"
+                    >
+                      <ArrowDown className="w-3.5 h-3.5" />
+                    </button>
+                    <button
+                      onClick={() => {
+                        setEditingStageId(stage.id);
+                        setEditingStageName(stage.name);
+                      }}
+                      className="p-1 text-slate-400 hover:text-indigo-600 cursor-pointer"
+                    >
+                      <Edit2 className="w-3.5 h-3.5" />
+                    </button>
+                    <button
+                      onClick={() => handleDelete(stage.id)}
+                      className="p-1 text-slate-400 hover:text-rose-600 cursor-pointer"
+                    >
+                      <Trash2 className="w-3.5 h-3.5" />
+                    </button>
+                  </div>
+                )}
+              </div>
+            ))}
+          </div>
+        </div>
+
+        <div className="p-4 border-t border-slate-200 bg-slate-50 flex justify-end">
+          <button
+            onClick={onClose}
+            className="px-4 py-2 text-xs font-bold bg-slate-800 text-white rounded-lg hover:bg-slate-900 cursor-pointer"
+          >
+            Fechar Configuração
+          </button>
+        </div>
+      </div>
+    </div>
+  );
+};

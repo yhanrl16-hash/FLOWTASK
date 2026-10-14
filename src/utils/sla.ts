@@ -1,0 +1,185 @@
+import { SLAStatus, Stage } from '../types';
+
+export const SLA_HOURS = 48;
+export const SLA_MS = SLA_HOURS * 60 * 60 * 1000; // 172,800,000 ms
+
+export interface SLACalculation {
+  status: SLAStatus;
+  statusLabel: string;
+  remainingMs: number;
+  elapsedMs: number;
+  delayMs: number;
+  isOverdue: boolean;
+  formattedRemaining: string;
+  formattedElapsed: string;
+  formattedDelay?: string;
+  badgeClass: string;
+  progressPercent: number;
+}
+
+export function isTaskCompletedOrFinal(stageId: string, stages: Stage[] = []): boolean {
+  const stage = stages.find((s) => s.id === stageId);
+  return Boolean(stage?.isFinal || stageId === 'stage-10' || stageId === 'stage-11');
+}
+
+export function isTaskCanceled(stageId: string, stages: Stage[] = []): boolean {
+  const stage = stages.find((s) => s.id === stageId);
+  return Boolean(stage?.isCanceled || stageId === 'stage-12');
+}
+
+export function isTaskClosed(stageId: string, stages: Stage[] = []): boolean {
+  return isTaskCompletedOrFinal(stageId, stages) || isTaskCanceled(stageId, stages);
+}
+
+export function calculateSLA(
+  startedAtISO: string,
+  now: Date = new Date(),
+  isCompletedStage: boolean = false
+): SLACalculation {
+  const rawStarted = startedAtISO ? new Date(startedAtISO).getTime() : Date.now();
+  const startedAt = isNaN(rawStarted) ? Date.now() : rawStarted;
+  const deadlineAt = startedAt + SLA_MS;
+  const currentNow = now instanceof Date && !isNaN(now.getTime()) ? now.getTime() : Date.now();
+
+  const elapsedMs = Math.max(0, currentNow - startedAt);
+
+  if (isCompletedStage) {
+    return {
+      status: 'dentro_do_prazo',
+      statusLabel: 'Concluído',
+      remainingMs: 0,
+      elapsedMs,
+      delayMs: 0,
+      isOverdue: false,
+      formattedRemaining: 'Concluído',
+      formattedElapsed: formatDuration(elapsedMs),
+      formattedDelay: undefined,
+      badgeClass: 'bg-slate-100 text-slate-700 border-slate-300 font-semibold',
+      progressPercent: 100,
+    };
+  }
+
+  const remainingMs = deadlineAt - currentNow;
+  const isOverdue = remainingMs <= 0;
+  const delayMs = isOverdue ? Math.abs(remainingMs) : 0;
+
+  let status: SLAStatus = 'dentro_do_prazo';
+  let statusLabel = 'Dentro do prazo';
+  let badgeClass = 'bg-emerald-50 text-emerald-700 border-emerald-200';
+
+  if (isOverdue) {
+    status = 'prazo_vencido';
+    statusLabel = 'PRAZO VENCIDO';
+    badgeClass = 'bg-rose-100 text-rose-800 border-rose-300 font-bold animate-pulse';
+  } else if (remainingMs < 4 * 60 * 60 * 1000) {
+    status = 'vencendo';
+    statusLabel = 'Vencendo (< 4h)';
+    badgeClass = 'bg-amber-100 text-amber-800 border-amber-300 font-semibold';
+  } else if (remainingMs < 12 * 60 * 60 * 1000) {
+    status = 'proximo_do_vencimento';
+    statusLabel = 'Próximo do vencimento';
+    badgeClass = 'bg-yellow-50 text-yellow-800 border-yellow-200';
+  }
+
+  const progressPercent = Math.min(100, Math.round((elapsedMs / SLA_MS) * 100));
+
+  return {
+    status,
+    statusLabel,
+    remainingMs,
+    elapsedMs,
+    delayMs,
+    isOverdue,
+    formattedRemaining: formatTimeCountdown(remainingMs),
+    formattedElapsed: formatDuration(elapsedMs),
+    formattedDelay: isOverdue ? formatDuration(delayMs) : undefined,
+    badgeClass,
+    progressPercent,
+  };
+}
+
+export function formatTimeCountdown(remainingMs: number): string {
+  if (isNaN(remainingMs)) return '0h 00min 00s';
+  const isNegative = remainingMs < 0;
+  const totalSeconds = Math.floor(Math.abs(remainingMs) / 1000);
+
+  const hours = Math.floor(totalSeconds / 3600);
+  const minutes = Math.floor((totalSeconds % 3600) / 60);
+  const seconds = totalSeconds % 60;
+
+  const prefix = isNegative ? 'Atrasado: -' : '';
+  return `${prefix}${hours}h ${String(minutes).padStart(2, '0')}min ${String(seconds).padStart(2, '0')}s`;
+}
+
+export function formatShortTimer(remainingMs: number): { text: string; isOverdue: boolean } {
+  if (isNaN(remainingMs)) {
+    return {
+      text: '0h 0m',
+      isOverdue: false,
+    };
+  }
+  if (remainingMs <= 0) {
+    const overdueMs = Math.abs(remainingMs);
+    const totalHours = Math.floor(overdueMs / (1000 * 60 * 60));
+    const totalMins = Math.floor((overdueMs % (1000 * 60 * 60)) / (1000 * 60));
+    return {
+      text: `-${totalHours}h ${totalMins}m`,
+      isOverdue: true,
+    };
+  }
+
+  const hours = Math.floor(remainingMs / (1000 * 60 * 60));
+  const minutes = Math.floor((remainingMs % (1000 * 60 * 60)) / (1000 * 60));
+  return {
+    text: `${hours}h ${minutes}m`,
+    isOverdue: false,
+  };
+}
+
+export function formatDuration(durationMs: number): string {
+  const totalSeconds = Math.floor(durationMs / 1000);
+  const hours = Math.floor(totalSeconds / 3600);
+  const minutes = Math.floor((totalSeconds % 3600) / 60);
+  if (hours === 0 && minutes === 0) return `${totalSeconds}s`;
+  if (hours === 0) return `${minutes}min`;
+  return `${hours}h ${minutes}min`;
+}
+
+export function formatDateTime(isoString?: string): string {
+  if (!isoString) return '-';
+  try {
+    const date = new Date(isoString);
+    if (isNaN(date.getTime())) return '-';
+    const day = String(date.getDate()).padStart(2, '0');
+    const month = String(date.getMonth() + 1).padStart(2, '0');
+    const year = date.getFullYear();
+    const hours = String(date.getHours()).padStart(2, '0');
+    const minutes = String(date.getMinutes()).padStart(2, '0');
+    return `${day}/${month}/${year} às ${hours}:${minutes}`;
+  } catch {
+    return '-';
+  }
+}
+
+export function formatShortDateTime(isoString?: string): string {
+  if (!isoString) return '-';
+  try {
+    const date = new Date(isoString);
+    if (isNaN(date.getTime())) return '-';
+    const day = String(date.getDate()).padStart(2, '0');
+    const month = String(date.getMonth() + 1).padStart(2, '0');
+    const hours = String(date.getHours()).padStart(2, '0');
+    const minutes = String(date.getMinutes()).padStart(2, '0');
+    return `${day}/${month} ${hours}:${minutes}`;
+  } catch {
+    return '-';
+  }
+}
+
+export function formatCurrency(value?: number): string {
+  if (value === undefined || isNaN(value)) return 'R$ 0,00';
+  return new Intl.NumberFormat('pt-BR', {
+    style: 'currency',
+    currency: 'BRL',
+  }).format(value);
+}

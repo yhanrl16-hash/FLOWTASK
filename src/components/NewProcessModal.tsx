@@ -1,0 +1,1327 @@
+import React, { useState } from 'react';
+import {
+  X,
+  Plus,
+  Trash2,
+  Paperclip,
+  Building,
+  User,
+  Calendar,
+  AlertTriangle,
+  Calculator,
+  Gavel,
+  Camera,
+  Percent,
+  DollarSign,
+  AlertOctagon,
+  CheckCircle2,
+  FileText,
+  Briefcase,
+} from 'lucide-react';
+import {
+  ProcessTask,
+  Stage,
+  User as UserType,
+  Priority,
+  ProcessCategory,
+  DistratoScreenData,
+  SettlementAgreementData,
+  AdministrativeCancellationData,
+} from '../types';
+import {
+  calculateDistratoTotals,
+  calculateInstallmentsSchedule,
+  validateInspectionPhotoDate,
+  calculateAdministrativeIptu,
+  formatBRL,
+} from '../utils/processCalculations';
+import { getGeneratedCommentsForTask } from '../utils/processCommentGenerator';
+import { findCadastroVenda, CadastroVenda } from '../services/cadastroSheets';
+
+interface NewProcessModalProps {
+  stages: Stage[];
+  users: UserType[];
+  currentUser: UserType;
+  existingCount: number;
+  spreadsheetId: string | null;
+  accessToken: string | null;
+  onClose: () => void;
+  onCreateTask: (newTask: ProcessTask) => void;
+}
+
+export const NewProcessModal: React.FC<NewProcessModalProps> = ({
+  stages,
+  users,
+  currentUser,
+  existingCount,
+  spreadsheetId,
+  accessToken,
+  onClose,
+  onCreateTask,
+}) => {
+  const nextNum = String(existingCount + 1).padStart(4, '0');
+  const [processNumber, setProcessNumber] = useState(`PROC-2026-${nextNum}`);
+  const [clientId, setClientId] = useState(`CLI-${nextNum}`);
+  const [formError, setFormError] = useState<string | null>(null);
+  const [saleNumber, setSaleNumber] = useState('');
+  const [lookupWork, setLookupWork] = useState('');
+  const [registry, setRegistry] = useState<CadastroVenda | null>(null);
+  const [lookupLoading, setLookupLoading] = useState(false);
+
+  // 3 Categorias Obrigatórias
+  const [category, setCategory] = useState<ProcessCategory>('Distrato Bilateral');
+
+  // Dados Obrigatórios para Revisão do Processo
+  const [taskName, setTaskName] = useState('');
+  const [clientName, setClientName] = useState('');
+  const [clientDoc, setClientDoc] = useState('');
+  const [enterprise, setEnterprise] = useState('');
+  const [loteamento, setLoteamento] = useState('');
+  const [quadra, setQuadra] = useState('');
+  const [lote, setLote] = useState('');
+  const [sublote, setSublote] = useState('');
+  const [companySpe, setCompanySpe] = useState('');
+
+  const [currentAssignee, setCurrentAssignee] = useState(currentUser.name);
+  const [department, setDepartment] = useState(currentUser.department);
+  const [priority, setPriority] = useState<Priority>('normal');
+  const [openedAt, setOpenedAt] = useState(new Date().toISOString().slice(0, 16));
+  const [expectedEndAt, setExpectedEndAt] = useState(
+    new Date(Date.now() + 5 * 24 * 3600 * 1000).toISOString().slice(0, 16)
+  );
+  const [currentStageId, setCurrentStageId] = useState(stages[0]?.id || 'stage-1');
+  const [description, setDescription] = useState('');
+  const [notes, setNotes] = useState('');
+  const [attachmentName, setAttachmentName] = useState('');
+
+  // ==========================================
+  // ESTADOS DA TELA DE DISTRATO (Comum a todos)
+  // ==========================================
+  const [principal, setPrincipal] = useState<number>(0);
+  const [interest, setInterest] = useState<number>(0);
+  const [correction, setCorrection] = useState<number>(0);
+  const [addition, setAddition] = useState<number>(0);
+  const [discount, setDiscount] = useState<number>(0);
+  const [cession, setCession] = useState<number>(0);
+  const [retentionPct, setRetentionPct] = useState<number>(0);
+  const [distratoNotes, setDistratoNotes] = useState<string>('');
+
+  const distratoTotals = calculateDistratoTotals({
+    paidPrincipalAmount: principal,
+    contractInterestAmount: interest,
+    monetaryCorrectionAmount: correction,
+    additionAmount: addition,
+    discountAmount: discount,
+    assignmentOfRightsAmount: cession,
+    retentionPercentage: retentionPct,
+  });
+
+  // ==========================================
+  // ESTADOS DO ACORDO JURÍDICO
+  // ==========================================
+  const [agreementAmount, setAgreementAmount] = useState<number>(0);
+  const [iptuWithheldAmount, setIptuWithheldAmount] = useState<number>(0);
+  const [iptuPeriod, setIptuPeriod] = useState<string>('');
+  const [hasConstruction, setHasConstruction] = useState<boolean>(false);
+  const [hasIptuPayment, setHasIptuPayment] = useState<boolean>(true);
+  const [iptuPaymentAmount, setIptuPaymentAmount] = useState<number>(0);
+  const [iptuPaymentPeriod, setIptuPaymentPeriod] = useState<string>('');
+  const [terminationReason, setTerminationReason] = useState<string>(
+    'Cancelamento sob Acordo Judicial'
+  );
+  const [installmentsCount, setInstallmentsCount] = useState<number>(6);
+  const [firstDueDate, setFirstDueDate] = useState<string>(
+    new Date(Date.now() + 15 * 24 * 3600 * 1000).toISOString().split('T')[0]
+  );
+
+  // Advogado
+  const [hasLawyerFees, setHasLawyerFees] = useState<boolean>(true);
+  const [lawyerFeesAmount, setLawyerFeesAmount] = useState<number>(0);
+  const [lawyerInstallmentsCount, setLawyerInstallmentsCount] = useState<number>(4);
+  const [lawyerFirstDueDate, setLawyerFirstDueDate] = useState<string>(
+    new Date(Date.now() + 15 * 24 * 3600 * 1000).toISOString().split('T')[0]
+  );
+
+  // Aditivo e Indenização
+  const [hasAddendum, setHasAddendum] = useState<boolean>(false);
+  const [addendumNumber, setAddendumNumber] = useState<string>('');
+  const [addendumDate, setAddendumDate] = useState<string>('');
+  const [addendumNotes, setAddendumNotes] = useState<string>('');
+
+  const [hasCompensation, setHasCompensation] = useState<boolean>(false);
+  const [compensationAmount, setCompensationAmount] = useState<number>(0);
+  const [compensationNotes, setCompensationNotes] = useState<string>('');
+
+  // Cálculos do Acordo
+  const netAgreementToReceive = Math.max(0, agreementAmount - iptuWithheldAmount);
+  const applicantSchedule = calculateInstallmentsSchedule(
+    netAgreementToReceive,
+    installmentsCount,
+    firstDueDate,
+    'Requerente'
+  );
+  const lawyerSchedule = calculateInstallmentsSchedule(
+    hasLawyerFees ? lawyerFeesAmount : 0,
+    lawyerInstallmentsCount,
+    lawyerFirstDueDate,
+    'Advogado'
+  );
+
+  // ==========================================
+  // ESTADOS DO CANCELAMENTO ADMINISTRATIVO (Vistoria / Cartório)
+  // ==========================================
+  const [inspectionCost, setInspectionCost] = useState<number>(0);
+  const [photoDate, setPhotoDate] = useState<string>(
+    new Date().toISOString().split('T')[0]
+  );
+  const [inspectionNotes, setInspectionNotes] = useState<string>('');
+  const [hadCartorio, setHadCartorio] = useState<boolean>(true);
+  const [cartorioName, setCartorioName] = useState<string>('');
+  const [cartorioNumber, setCartorioNumber] = useState<string>(`NOT-${nextNum}`);
+  const [cartorioSentDate, setCartorioSentDate] = useState<string>(
+    new Date().toISOString().split('T')[0]
+  );
+  const [cartorioReturnDate, setCartorioReturnDate] = useState<string>('');
+  const [cartorioStatus, setCartorioStatus] = useState<string>('');
+  const [cartorioCosts, setCartorioCosts] = useState<number>(0);
+
+  // IPTU proporcional
+  const [iptuCosts, setIptuCosts] = useState<number>(0);
+  const [iptuBase, setIptuBase] = useState<number>(0);
+  const [iptuRate, setIptuRate] = useState<number>(0);
+  const [iptuMonths, setIptuMonths] = useState<number>(6);
+
+  // Validação em tempo real da vistoria (>= 30 dias considerada VENCIDA)
+  const inspectionValidation = validateInspectionPhotoDate(photoDate);
+  const iptuAdminCalc = calculateAdministrativeIptu(iptuBase, iptuRate, iptuMonths);
+
+  const handleLookup = async () => {
+    setLookupLoading(true);
+    setFormError(null);
+    setRegistry(null);
+    try {
+      const data = await findCadastroVenda(accessToken || '', spreadsheetId || '', saleNumber, lookupWork);
+      const value = (name: string) => Object.entries(data).find(([key]) => key.trim().normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase() === name.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase())?.[1] || '';
+      setClientId(value('Cód. cliente'));
+      setClientName(value('Nome do cliente'));
+      setClientDoc(value('CPF/CNPJ do cliente'));
+      setEnterprise(value('Obra'));
+      setLoteamento(value('Obra'));
+      setCompanySpe(value('Empresa'));
+      setQuadra(value('Logradouro'));
+      setLote(value('Identificador'));
+      setRegistry(data);
+    } catch (error) {
+      setFormError(error instanceof Error ? error.message : 'Não foi possível consultar o cadastro.');
+    } finally {
+      setLookupLoading(false);
+    }
+  };
+
+  const handleAssigneeChange = (userName: string) => {
+    setCurrentAssignee(userName);
+    const selected = users.find((u) => u.name === userName);
+    if (selected) {
+      setDepartment(selected.department);
+    }
+  };
+
+  const handleSubmit = (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!saleNumber.trim() || !lookupWork.trim() || !registry) {
+      setFormError('Informe primeiro a obra e o número da venda e clique em Buscar e preencher para validar o cadastro.');
+      return;
+    }
+    if (!taskName.trim() || !clientName.trim() || !clientDoc.trim() || !clientId.trim()) {
+      setFormError(
+        'Por favor, preencha os campos obrigatórios assinalados com (*): Nome da Tarefa, ID do Cliente, Nome do Titular e CPF.'
+      );
+      return;
+    }
+    setFormError(null);
+
+    const nowIso = new Date().toISOString();
+    const deadline48hIso = new Date(Date.now() + 48 * 3600 * 1000).toISOString();
+    const stageObj = stages.find((s) => s.id === currentStageId);
+
+    // Monta Dados da Tela de Distrato
+    const distratoData: DistratoScreenData = {
+      paidPrincipalAmount: principal,
+      contractInterestAmount: interest,
+      monetaryCorrectionAmount: correction,
+      additionAmount: addition,
+      discountAmount: discount,
+      assignmentOfRightsAmount: cession,
+      totalPaidAmount: distratoTotals.totalPaidAmount,
+      retentionPercentage: retentionPct,
+      calculatedRetentionAmount: distratoTotals.calculatedRetentionAmount,
+      totalToReceive: distratoTotals.totalToReceive,
+      distratoNotes,
+    };
+
+    // Monta Dados de Acordo Jurídico se aplicável
+    let agreementDataObj: SettlementAgreementData | undefined = undefined;
+    if (category === 'Acordo Jurídico') {
+      agreementDataObj = {
+        agreementAmount,
+        iptuWithheldAmount,
+        iptuPeriod,
+        netAmountToReceive: netAgreementToReceive,
+        installmentsCount,
+        installmentAmount: applicantSchedule.baseInstallmentAmount,
+        lastInstallmentAmount: applicantSchedule.lastInstallmentAmount,
+        firstDueDate,
+        applicantInstallments: applicantSchedule.schedule,
+        hasLawyerFeesOutsideAgreement: hasLawyerFees,
+        lawyerFeesAmount: hasLawyerFees ? lawyerFeesAmount : 0,
+        lawyerInstallmentsCount: hasLawyerFees ? lawyerInstallmentsCount : 0,
+        lawyerInstallmentAmount: lawyerSchedule.baseInstallmentAmount,
+        lawyerLastInstallmentAmount: lawyerSchedule.lastInstallmentAmount,
+        lawyerFirstDueDate: hasLawyerFees ? lawyerFirstDueDate : undefined,
+        lawyerInstallments: lawyerSchedule.schedule,
+        hasConstruction,
+        hasIptuPayment,
+        iptuPaymentAmount: hasIptuPayment ? iptuPaymentAmount : 0,
+        iptuPaymentPeriod: hasIptuPayment ? iptuPaymentPeriod : '',
+        terminationReason,
+        hasAddendum,
+        addendumNumber,
+        addendumDate,
+        addendumNotes,
+        hasCompensation,
+        compensationAmount: hasCompensation ? compensationAmount : 0,
+        compensationNotes,
+      };
+    }
+
+    // Monta Dados de Cancelamento Administrativo se aplicável
+    let adminCancellationDataObj: AdministrativeCancellationData | undefined = undefined;
+    if (category === 'Distrato Unilateral' || category === 'Distrato Bilateral') {
+      adminCancellationDataObj = {
+        inspectionCost,
+        inspectionPhotoDate: photoDate,
+        inspectionStatus: inspectionValidation.status,
+        daysSincePhoto: inspectionValidation.daysSincePhoto,
+        inspectionNotes,
+        hasConstruction,
+        hadCartorioNotification: hadCartorio,
+        cartorioName,
+        cartorioNotificationNumber: cartorioNumber,
+        cartorioSentDate,
+        cartorioReturnDate,
+        cartorioStatus,
+        cartorioCostsAmount: cartorioCosts,
+        iptuCostsAmount: iptuCosts,
+        iptuBaseValue: iptuBase,
+        iptuAdminRate: iptuRate,
+        iptuProportionalMonths: iptuMonths,
+        iptuPendingAmount: iptuAdminCalc.totalPendingAmount,
+        hasInspectionPhoto: true,
+        hasImprovements: false,
+        defaultingSinceDate: '',
+        iptuYearsDescription: '',
+        wasteFeeYearsDescription: '',
+        iptuAndWasteTotalAmount: Number((iptuCosts + iptuAdminCalc.totalPendingAmount).toFixed(2)),
+        provisionedAmount: distratoTotals.calculatedRetentionAmount,
+        forwardingStatusText: 'PROCESSO ENCAMINHADO PARA CONFERENCIA E APROVACAO',
+      };
+    }
+
+    if (agreementDataObj) {
+      agreementDataObj.sublote = sublote.trim();
+    }
+
+    const newTaskBase: ProcessTask = {
+      id: typeof crypto !== 'undefined' && 'randomUUID' in crypto ? crypto.randomUUID() : `task-${Date.now()}`,
+      processNumber: processNumber.trim(),
+      customFields: registry ? { ...registry, 'Venda': saleNumber, 'Obra': registry['Obra'] || lookupWork } : undefined,
+      taskName: taskName.trim(),
+      category,
+      clientId: clientId.trim(),
+      clientName: clientName.trim(),
+      clientDoc: clientDoc.trim(),
+      processType: category,
+      enterprise: enterprise.trim(),
+      loteamento: loteamento.trim(),
+      quadra: quadra.trim(),
+      lote: lote.trim(),
+      sublote: sublote.trim(),
+      companySpe: companySpe.trim(),
+      currentAssignee,
+      assignedAt: nowIso,
+      department,
+      priority,
+      openedAt:
+        openedAt && !isNaN(new Date(openedAt).getTime())
+          ? new Date(openedAt).toISOString()
+          : nowIso,
+      expectedEndAt:
+        expectedEndAt && !isNaN(new Date(expectedEndAt).getTime())
+          ? new Date(expectedEndAt).toISOString()
+          : new Date(Date.now() + 5 * 24 * 3600 * 1000).toISOString(),
+      description: description.trim(),
+      notes: notes.trim() || undefined,
+      currentStageId,
+      currentStageStartedAt: nowIso,
+      currentStageDeadlineAt: deadline48hIso,
+      isOverdueEver: false,
+      distratoData,
+      agreementData: agreementDataObj,
+      adminCancellationData: adminCancellationDataObj,
+      timers: [
+        {
+          id: `timer-${Date.now()}`,
+          stageId: currentStageId,
+          stageName: stageObj?.name || 'Início',
+          startedAt: nowIso,
+          deadlineAt: deadline48hIso,
+          status: 'em_andamento',
+          elapsedMs: 0,
+        },
+      ],
+      comments: [],
+      pendings: [],
+      documents: [],
+      approvals: [],
+      history: [],
+      auditLogs: [],
+    };
+
+    // Gera comentários padronizados iniciais
+    const genComments = getGeneratedCommentsForTask(newTaskBase);
+    const initialComments = [
+      {
+        id: `comm-official-${Date.now()}`,
+        authorName: currentUser.name,
+        authorRole: currentUser.role,
+        content: genComments.processComment,
+        createdAt: nowIso,
+        isResolved: false,
+      },
+      {
+        id: `comm-init-${Date.now()}`,
+        authorName: currentUser.name,
+        authorRole: currentUser.role,
+        content: `Processo cadastrado na categoria "${category}" por ${currentUser.name}. Timer de 48h iniciado.`,
+        createdAt: nowIso,
+        isResolved: true,
+      },
+    ];
+
+    const newTask: ProcessTask = {
+      ...newTaskBase,
+      generatedProcessComment: genComments.processComment,
+      generatedPaymentComment: genComments.paymentComment,
+      comments: initialComments,
+      pendings: [],
+      documents: attachmentName.trim()
+        ? [
+            {
+              id: `doc-init-${Date.now()}`,
+              name: attachmentName.trim().endsWith('.pdf')
+                ? attachmentName.trim()
+                : `${attachmentName.trim()}.pdf`,
+              fileType: 'pdf',
+              size: '1.8 MB',
+              uploadedAt: nowIso,
+              uploadedBy: currentUser.name,
+              stageName: stageObj?.name || 'Abertura',
+              version: 1,
+              versionHistory: [
+                {
+                  version: 1,
+                  uploadedAt: nowIso,
+                  uploadedBy: currentUser.name,
+                  stageName: stageObj?.name || 'Abertura',
+                  size: '1.8 MB',
+                },
+              ],
+            },
+          ]
+        : [],
+      approvals: [],
+      history: [
+        {
+          id: `hist-${Date.now()}`,
+          timestamp: nowIso,
+          user: currentUser.name,
+          previousStageName: 'Criação',
+          newStageName: stageObj?.name || 'Aguardando Conferência',
+          reason: `Abertura de processo: ${category}.`,
+          newDeadline: deadline48hIso,
+        },
+      ],
+      auditLogs: [
+        {
+          id: `aud-${Date.now()}`,
+          timestamp: nowIso,
+          user: currentUser.name,
+          action: 'Criação de Processo',
+          newValue: `Processo ${processNumber} (${category}) criado com sucesso para o cliente ${clientName}.`,
+        },
+      ],
+    };
+
+    onCreateTask(newTask);
+    onClose();
+  };
+
+  return (
+    <div className="fixed inset-0 z-50 bg-slate-900/80 backdrop-blur-xs flex items-center justify-center p-3 sm:p-5 overflow-y-auto">
+      <div className="bg-white rounded-2xl shadow-2xl border border-slate-200 w-full max-w-5xl max-h-[92vh] flex flex-col overflow-hidden my-auto">
+        {/* Top Header */}
+        <div className="p-4 sm:p-5 border-b border-slate-200 bg-slate-900 text-white flex items-center justify-between shrink-0">
+          <div>
+            <h2 className="text-base sm:text-lg font-black tracking-tight flex items-center gap-2">
+              <span>Cadastrar Novo Processo</span>
+              <span className="text-xs px-2.5 py-0.5 rounded-full font-bold bg-indigo-500/20 text-indigo-300 border border-indigo-400/30">
+                {category}
+              </span>
+            </h2>
+            <p className="text-xs text-slate-300 mt-0.5">
+              Defina a categoria do processo, dados obrigatórios para revisão e parâmetros financeiros.
+            </p>
+          </div>
+          <button
+            onClick={onClose}
+            className="p-1.5 rounded-lg text-slate-400 hover:text-white hover:bg-slate-800 transition cursor-pointer"
+          >
+            <X className="w-5 h-5" />
+          </button>
+        </div>
+
+        <form onSubmit={handleSubmit} className="flex-1 overflow-y-auto p-4 sm:p-6 space-y-6">
+          {formError && (
+            <div className="p-3.5 bg-rose-50 border border-rose-200 rounded-xl flex items-center gap-2.5 text-xs text-rose-800 font-semibold">
+              <AlertTriangle className="w-4 h-4 text-rose-600 shrink-0" />
+              <span>{formError}</span>
+            </div>
+          )}
+
+          <div className="bg-indigo-50 border border-indigo-200 rounded-xl p-4 space-y-3">
+            <h3 className="text-sm font-bold text-indigo-900">1. Identificação inicial: Obra e Venda *</h3>
+            <p className="text-xs text-indigo-700">Informe primeiro a obra e o número da venda. A consulta localiza o cadastro antes de continuar com os demais dados do processo.</p>
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
+              <input aria-label="Número da venda" placeholder="Número da venda *" required value={saleNumber} onChange={e => {setSaleNumber(e.target.value); setRegistry(null);}} className="p-2 rounded border border-indigo-200 text-sm" />
+              <input aria-label="Obra" placeholder="Nome ou código da obra *" required value={lookupWork} onChange={e => {setLookupWork(e.target.value); setRegistry(null);}} className="p-2 rounded border border-indigo-200 text-sm" />
+              <button type="button" disabled={lookupLoading || !accessToken || !spreadsheetId || !saleNumber.trim() || !lookupWork.trim()} onClick={handleLookup} className="bg-indigo-700 disabled:opacity-50 text-white rounded p-2 text-sm font-bold">{lookupLoading ? 'Consultando...' : 'Buscar e preencher'}</button>
+            </div>
+            {registry && <p className="text-xs text-emerald-800 font-semibold">Cadastro encontrado: {clientName} — {enterprise}. Os demais campos da linha serão preservados no processo.</p>}
+            {!accessToken && <p className="text-xs text-amber-800">Conecte o Google Sheets para habilitar a consulta.</p>}
+          </div>
+
+          {/* 1. SELEÇÃO DA CATEGORIA OBRIGATÓRIA (3 TIPOS) */}
+          <div className="bg-slate-50 border border-slate-200 rounded-xl p-4">
+            <label className="block text-xs font-bold text-slate-800 uppercase tracking-wider mb-2">
+              Selecione a Categoria Obrigatória do Processo *
+            </label>
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+              {(
+                [
+                  {
+                    id: 'Distrato Unilateral',
+                    label: 'Distrato Unilateral',
+                    desc: 'Cancelamento Administrativo por mora ou notificação',
+                    icon: AlertTriangle,
+                    color: 'hover:border-amber-400',
+                    activeColor: 'bg-amber-500 text-white border-amber-600 shadow-sm',
+                  },
+                  {
+                    id: 'Distrato Bilateral',
+                    label: 'Distrato Bilateral',
+                    desc: 'Cancelamento Administrativo consensual entre partes',
+                    icon: Building,
+                    color: 'hover:border-emerald-400',
+                    activeColor: 'bg-emerald-600 text-white border-emerald-700 shadow-sm',
+                  },
+                  {
+                    id: 'Acordo Jurídico',
+                    label: 'Acordo Jurídico',
+                    desc: 'Cancelamento sob Acordo Judicial homologado',
+                    icon: Gavel,
+                    color: 'hover:border-blue-400',
+                    activeColor: 'bg-blue-600 text-white border-blue-700 shadow-sm',
+                  },
+                ] as const
+              ).map((cat) => {
+                const Icon = cat.icon;
+                const isSelected = category === cat.id;
+                return (
+                  <button
+                    key={cat.id}
+                    type="button"
+                    onClick={() => {
+                      setCategory(cat.id);
+                      if (cat.id === 'Acordo Jurídico') {
+                        setTerminationReason('Cancelamento sob Acordo Judicial');
+                      } else {
+                        setTerminationReason(`Rescisão Administrativa (${cat.id})`);
+                      }
+                    }}
+                    className={`p-3.5 rounded-xl border text-left transition cursor-pointer flex flex-col justify-between ${
+                      isSelected
+                        ? cat.activeColor
+                        : `bg-white border-slate-200 text-slate-800 ${cat.color}`
+                    }`}
+                  >
+                    <div>
+                      <div className="flex items-center justify-between mb-1.5">
+                        <span className="text-xs font-bold">{cat.label}</span>
+                        <Icon className={`w-4 h-4 ${isSelected ? 'text-white' : 'text-slate-400'}`} />
+                      </div>
+                      <p
+                        className={`text-[11px] leading-tight ${
+                          isSelected ? 'text-white/90' : 'text-slate-500'
+                        }`}
+                      >
+                        {cat.desc}
+                      </p>
+                    </div>
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+
+          {/* 2. DADOS OBRIGATÓRIOS PARA REVISÃO DO PROCESSO */}
+          <div className="bg-white border border-slate-200 rounded-xl p-4 sm:p-5 space-y-4">
+            <h3 className="text-xs font-bold text-slate-800 uppercase tracking-wider flex items-center gap-1.5 border-b border-slate-100 pb-2">
+              <User className="w-4 h-4 text-indigo-600" />
+              Dados Obrigatórios para Revisão do Processo
+            </h3>
+
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+              <div>
+                <label className="block text-[11px] font-bold text-slate-700 mb-1">
+                  ID do Cliente *
+                </label>
+                <input
+                  type="text"
+                  value={clientId}
+                  onChange={(e) => setClientId(e.target.value)}
+                  placeholder="Ex: CLI-1049"
+                  className="w-full text-xs p-2.5 bg-slate-50 border border-slate-300 rounded-lg font-mono font-bold text-slate-800 focus:bg-white"
+                  required
+                />
+              </div>
+
+              <div className="sm:col-span-2">
+                <label className="block text-[11px] font-bold text-slate-700 mb-1">
+                  Nome do Titular *
+                </label>
+                <input
+                  type="text"
+                  value={clientName}
+                  onChange={(e) => setClientName(e.target.value)}
+                  placeholder="Ex: Carlos Eduardo de Oliveira"
+                  className="w-full text-xs p-2.5 bg-slate-50 border border-slate-300 rounded-lg focus:bg-white"
+                  required
+                />
+              </div>
+
+              <div>
+                <label className="block text-[11px] font-bold text-slate-700 mb-1">
+                  CPF do Titular *
+                </label>
+                <input
+                  type="text"
+                  value={clientDoc}
+                  onChange={(e) => setClientDoc(e.target.value)}
+                  placeholder="Ex: 000.000.000-00"
+                  className="w-full text-xs p-2.5 bg-slate-50 border border-slate-300 rounded-lg font-mono focus:bg-white"
+                  required
+                />
+              </div>
+
+              <div>
+                <label className="block text-[11px] font-bold text-slate-700 mb-1">
+                  Identificador / Nº do Processo *
+                </label>
+                <input
+                  type="text"
+                  value={processNumber}
+                  onChange={(e) => setProcessNumber(e.target.value)}
+                  className="w-full text-xs p-2.5 bg-slate-50 font-mono font-bold text-indigo-700 border border-slate-300 rounded-lg focus:bg-white"
+                  required
+                />
+              </div>
+
+              <div>
+                <label className="block text-[11px] font-bold text-slate-700 mb-1">
+                  Obra / Empreendimento *
+                </label>
+                <input
+                  type="text"
+                  value={enterprise}
+                  onChange={(e) => setEnterprise(e.target.value)}
+                  className="w-full text-xs p-2.5 bg-slate-50 border border-slate-300 rounded-lg focus:bg-white"
+                  required
+                />
+              </div>
+
+              <div className="sm:col-span-2">
+                <label className="block text-[11px] font-bold text-slate-700 mb-1">
+                  Loteamento *
+                </label>
+                <input
+                  type="text"
+                  value={loteamento}
+                  onChange={(e) => setLoteamento(e.target.value)}
+                  placeholder="Ex: Loteamento Residencial Ipês Premium"
+                  className="w-full text-xs p-2.5 bg-slate-50 border border-slate-300 rounded-lg focus:bg-white"
+                  required
+                />
+              </div>
+
+              <div className="grid grid-cols-2 gap-2">
+                <div>
+                  <label className="block text-[11px] font-bold text-slate-700 mb-1">
+                    Quadra *
+                  </label>
+                  <input
+                    type="text"
+                    value={quadra}
+                    onChange={(e) => setQuadra(e.target.value)}
+                    className="w-full text-xs p-2.5 bg-slate-50 border border-slate-300 rounded-lg font-bold text-indigo-700"
+                    required
+                  />
+                </div>
+                <div>
+                  <label className="block text-[11px] font-bold text-slate-700 mb-1">
+                    Lote *
+                  </label>
+                  <input
+                    type="text"
+                    value={lote}
+                    onChange={(e) => setLote(e.target.value)}
+                    className="w-full text-xs p-2.5 bg-slate-50 border border-slate-300 rounded-lg font-bold text-indigo-700"
+                    required
+                  />
+                </div>
+                <div>
+                  <label className="block text-[11px] font-bold text-slate-700 mb-1">
+                    Sublote / Etapa
+                  </label>
+                  <input
+                    type="text"
+                    value={sublote}
+                    onChange={(e) => setSublote(e.target.value)}
+                    placeholder="Ex: A5, L6"
+                    className="w-full text-xs p-2.5 bg-slate-50 border border-slate-300 rounded-lg font-bold uppercase text-purple-700"
+                  />
+                </div>
+              </div>
+
+              <div className="sm:col-span-3">
+                <label className="block text-[11px] font-bold text-slate-700 mb-1">
+                  Nome da Tarefa / Processo *
+                </label>
+                <input
+                  type="text"
+                  value={taskName}
+                  onChange={(e) => setTaskName(e.target.value)}
+                  placeholder={`Ex: Processo de ${category} - Lote ${quadra}/${lote}`}
+                  className="w-full text-xs p-2.5 bg-slate-50 border border-slate-300 rounded-lg font-medium focus:bg-white"
+                  required
+                />
+              </div>
+            </div>
+          </div>
+
+          {/* 3. TELA DE DISTRATO (OBRIGATÓRIA PARA TODOS OS TIPOS) */}
+          <div className="bg-white border border-slate-200 rounded-xl p-4 sm:p-5 space-y-4">
+            <div className="flex items-center justify-between border-b border-slate-100 pb-2">
+              <h3 className="text-xs font-bold text-slate-800 uppercase tracking-wider flex items-center gap-1.5">
+                <Calculator className="w-4 h-4 text-indigo-600" />
+                Tela de Distrato: Valores Pagos e Retenção Contratual
+              </h3>
+              <span className="text-[11px] text-indigo-600 font-bold bg-indigo-50 px-2 py-0.5 rounded">
+                Obrigatório para Todos
+              </span>
+            </div>
+
+            <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3">
+              <div>
+                <label className="block text-[10px] font-bold text-slate-700 mb-1">
+                  Valor Principal (R$) *
+                </label>
+                <input
+                  type="number"
+                  step="0.01"
+                  min="0"
+                  value={principal}
+                  onChange={(e) => setPrincipal(parseFloat(e.target.value) || 0)}
+                  className="w-full text-xs p-2 bg-slate-50 border border-slate-300 rounded-lg"
+                />
+              </div>
+              <div>
+                <label className="block text-[10px] font-bold text-slate-700 mb-1">
+                  Juros Contratual (R$)
+                </label>
+                <input
+                  type="number"
+                  step="0.01"
+                  min="0"
+                  value={interest}
+                  onChange={(e) => setInterest(parseFloat(e.target.value) || 0)}
+                  className="w-full text-xs p-2 bg-slate-50 border border-slate-300 rounded-lg"
+                />
+              </div>
+              <div>
+                <label className="block text-[10px] font-bold text-slate-700 mb-1">
+                  Correção (R$)
+                </label>
+                <input
+                  type="number"
+                  step="0.01"
+                  min="0"
+                  value={correction}
+                  onChange={(e) => setCorrection(parseFloat(e.target.value) || 0)}
+                  className="w-full text-xs p-2 bg-slate-50 border border-slate-300 rounded-lg"
+                />
+              </div>
+              <div>
+                <label className="block text-[10px] font-bold text-slate-700 mb-1">
+                  Acréscimo (R$)
+                </label>
+                <input
+                  type="number"
+                  step="0.01"
+                  min="0"
+                  value={addition}
+                  onChange={(e) => setAddition(parseFloat(e.target.value) || 0)}
+                  className="w-full text-xs p-2 bg-slate-50 border border-slate-300 rounded-lg"
+                />
+              </div>
+              <div>
+                <label className="block text-[10px] font-bold text-slate-700 mb-1">
+                  Desconto (R$)
+                </label>
+                <input
+                  type="number"
+                  step="0.01"
+                  min="0"
+                  value={discount}
+                  onChange={(e) => setDiscount(parseFloat(e.target.value) || 0)}
+                  className="w-full text-xs p-2 bg-slate-50 border border-slate-300 rounded-lg"
+                />
+              </div>
+              <div>
+                <label className="block text-[10px] font-bold text-slate-700 mb-1">
+                  Cessão de Direito (R$)
+                </label>
+                <input
+                  type="number"
+                  step="0.01"
+                  min="0"
+                  value={cession}
+                  onChange={(e) => setCession(parseFloat(e.target.value) || 0)}
+                  className="w-full text-xs p-2 bg-slate-50 border border-slate-300 rounded-lg"
+                />
+              </div>
+            </div>
+
+            {/* Slider de Retenção */}
+            <div className="bg-slate-50 p-3 rounded-lg border border-slate-200">
+              <div className="flex items-center justify-between mb-1">
+                <span className="text-xs font-bold text-slate-700">
+                  Retenção de X% do Valor Pago:
+                </span>
+                <span className="text-xs font-bold text-indigo-700 bg-indigo-50 px-2 py-0.5 rounded border border-indigo-200">
+                  {retentionPct}%
+                </span>
+              </div>
+              <input
+                type="range"
+                min="0"
+                max="50"
+                value={retentionPct}
+                onChange={(e) => setRetentionPct(parseFloat(e.target.value) || 0)}
+                className="w-full h-2 bg-slate-200 rounded-lg appearance-none cursor-pointer accent-indigo-600"
+              />
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-2 mt-3 pt-2 border-t border-slate-200 text-xs">
+                <div>
+                  <span className="text-slate-500">Total Pago:</span>
+                  <div className="font-bold text-slate-900">{formatBRL(distratoTotals.totalPaidAmount)}</div>
+                </div>
+                <div>
+                  <span className="text-amber-800">Retenção ({retentionPct}%):</span>
+                  <div className="font-bold text-amber-700">- {formatBRL(distratoTotals.calculatedRetentionAmount)}</div>
+                </div>
+                <div>
+                  <span className="text-emerald-800 font-bold">Total a Restituir:</span>
+                  <div className="font-bold text-emerald-700 text-sm">{formatBRL(distratoTotals.totalToReceive)}</div>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          {/* 4. ESPECÍFICO: SE ACORDO JURÍDICO (Cancelamento sob Acordo Judicial) */}
+          {category === 'Acordo Jurídico' && (
+            <div className="bg-white border-2 border-blue-200 rounded-xl p-4 sm:p-5 space-y-4">
+              <div className="flex items-center justify-between border-b border-blue-100 pb-2">
+                <h3 className="text-xs font-bold text-blue-900 uppercase tracking-wider flex items-center gap-1.5">
+                  <Gavel className="w-4 h-4 text-blue-600" />
+                  Cancelamento sob Acordo Judicial: Valores e Simulação
+                </h3>
+                <span className="text-[11px] font-bold text-blue-700 bg-blue-50 px-2 py-0.5 rounded">
+                  Acordo Judicial
+                </span>
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                <div>
+                  <label className="block text-[11px] font-bold text-slate-700 mb-1">
+                    Valor do Acordo (R$) *
+                  </label>
+                  <input
+                    type="number"
+                    step="0.01"
+                    min="0"
+                    value={agreementAmount}
+                    onChange={(e) => setAgreementAmount(parseFloat(e.target.value) || 0)}
+                    className="w-full text-xs p-2 bg-slate-50 border border-slate-300 rounded-lg font-bold"
+                  />
+                </div>
+
+                <div>
+                  <label className="block text-[11px] font-bold text-slate-700 mb-1">
+                    Valor Retido de IPTU (R$)
+                  </label>
+                  <input
+                    type="number"
+                    step="0.01"
+                    min="0"
+                    value={iptuWithheldAmount}
+                    onChange={(e) => setIptuWithheldAmount(parseFloat(e.target.value) || 0)}
+                    className="w-full text-xs p-2 bg-slate-50 border border-slate-300 rounded-lg font-medium"
+                  />
+                </div>
+
+                <div>
+                  <label className="block text-[11px] font-bold text-slate-700 mb-1">
+                    Período do IPTU Retido
+                  </label>
+                  <input
+                    type="text"
+                    value={iptuPeriod}
+                    onChange={(e) => setIptuPeriod(e.target.value)}
+                    placeholder="Ex: 2023 - 2024"
+                    className="w-full text-xs p-2 bg-slate-50 border border-slate-300 rounded-lg"
+                  />
+                </div>
+
+                <div>
+                  <label className="block text-[11px] font-bold text-slate-700 mb-1">
+                    Qtd Parcelas Requerente *
+                  </label>
+                  <input
+                    type="number"
+                    min="1"
+                    max="120"
+                    value={installmentsCount}
+                    onChange={(e) => setInstallmentsCount(parseInt(e.target.value) || 1)}
+                    className="w-full text-xs p-2 bg-slate-50 border border-slate-300 rounded-lg font-bold text-emerald-700"
+                  />
+                </div>
+
+                <div>
+                  <label className="block text-[11px] font-bold text-slate-700 mb-1">
+                    1º Vencimento Requerente *
+                  </label>
+                  <input
+                    type="date"
+                    value={firstDueDate}
+                    onChange={(e) => setFirstDueDate(e.target.value)}
+                    className="w-full text-xs p-2 bg-slate-50 border border-slate-300 rounded-lg"
+                  />
+                </div>
+
+                <div className="bg-emerald-50/70 p-2.5 rounded-lg border border-emerald-200 text-xs">
+                  <span className="text-emerald-800 font-bold block">Valor Líquido Calculado:</span>
+                  <span className="text-base font-black text-emerald-700">{formatBRL(netAgreementToReceive)}</span>
+                  <div className="text-[10px] text-emerald-800 mt-0.5">
+                    {installmentsCount}x de {formatBRL(applicantSchedule.baseInstallmentAmount)} (Última: {formatBRL(applicantSchedule.lastInstallmentAmount)})
+                  </div>
+                </div>
+              </div>
+
+              {/* Seção Advogado */}
+              <div className="p-3 bg-slate-50 rounded-lg border border-slate-200 space-y-3">
+                <div className="flex items-center justify-between">
+                  <span className="text-xs font-bold text-slate-800 flex items-center gap-1.5">
+                    <Briefcase className="w-3.5 h-3.5 text-indigo-600" />
+                    Honorários Advocatícios
+                  </span>
+                  <div className="flex items-center gap-1.5">
+                    <input
+                      type="checkbox"
+                      id="hasLawyerCheck"
+                      checked={hasLawyerFees}
+                      onChange={(e) => setHasLawyerFees(e.target.checked)}
+                      className="rounded text-indigo-600 focus:ring-indigo-500 h-4 w-4"
+                    />
+                    <label htmlFor="hasLawyerCheck" className="text-xs font-semibold text-slate-700">
+                      Há honorários fora do acordo
+                    </label>
+                  </div>
+                </div>
+
+                {hasLawyerFees && (
+                  <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                    <div>
+                      <label className="block text-[10px] font-bold text-slate-700 mb-1">
+                        Valor dos Honorários (R$)
+                      </label>
+                      <input
+                        type="number"
+                        step="0.01"
+                        min="0"
+                        value={lawyerFeesAmount}
+                        onChange={(e) => setLawyerFeesAmount(parseFloat(e.target.value) || 0)}
+                        className="w-full text-xs p-2 bg-white border border-slate-300 rounded-lg font-bold"
+                      />
+                    </div>
+                    <div>
+                      <label className="block text-[10px] font-bold text-slate-700 mb-1">
+                        Qtd Parcelas Advogado
+                      </label>
+                      <input
+                        type="number"
+                        min="1"
+                        max="60"
+                        value={lawyerInstallmentsCount}
+                        onChange={(e) => setLawyerInstallmentsCount(parseInt(e.target.value) || 1)}
+                        className="w-full text-xs p-2 bg-white border border-slate-300 rounded-lg font-bold"
+                      />
+                    </div>
+                    <div>
+                      <label className="block text-[10px] font-bold text-slate-700 mb-1">
+                        1º Vencimento Advogado
+                      </label>
+                      <input
+                        type="date"
+                        value={lawyerFirstDueDate}
+                        onChange={(e) => setLawyerFirstDueDate(e.target.value)}
+                        className="w-full text-xs p-2 bg-white border border-slate-300 rounded-lg"
+                      />
+                    </div>
+                  </div>
+                )}
+              </div>
+
+              {/* Características do Imóvel & Processo */}
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                <div className="flex items-center gap-2 p-2.5 rounded-lg border border-slate-200 bg-slate-50">
+                  <div className="flex-1 text-xs">
+                    <span className="font-bold text-slate-800 block">Possui Construção?</span>
+                  </div>
+                  <select
+                    value={hasConstruction ? 'sim' : 'nao'}
+                    onChange={(e) => setHasConstruction(e.target.value === 'sim')}
+                    className="text-xs p-1 rounded border border-slate-300 bg-white"
+                  >
+                    <option value="nao">Não</option>
+                    <option value="sim">Sim</option>
+                  </select>
+                </div>
+
+                <div className="flex items-center gap-2 p-2.5 rounded-lg border border-slate-200 bg-slate-50">
+                  <div className="flex-1 text-xs">
+                    <span className="font-bold text-slate-800 block">Pagamento de IPTU?</span>
+                  </div>
+                  <select
+                    value={hasIptuPayment ? 'sim' : 'nao'}
+                    onChange={(e) => setHasIptuPayment(e.target.value === 'sim')}
+                    className="text-xs p-1 rounded border border-slate-300 bg-white"
+                  >
+                    <option value="sim">Sim</option>
+                    <option value="nao">Não</option>
+                  </select>
+                </div>
+
+                <div>
+                  <label className="block text-[10px] font-bold text-slate-700 mb-1">
+                    Motivo do Distrato
+                  </label>
+                  <input
+                    type="text"
+                    value={terminationReason}
+                    onChange={(e) => setTerminationReason(e.target.value)}
+                    className="w-full text-xs p-2 bg-slate-50 border border-slate-300 rounded-lg"
+                  />
+                </div>
+              </div>
+            </div>
+          )}
+
+          {/* 5. ESPECÍFICO: SE CANCELAMENTO ADMINISTRATIVO (Unilateral ou Bilateral) */}
+          {(category === 'Distrato Unilateral' || category === 'Distrato Bilateral') && (
+            <div className="bg-white border-2 border-amber-200 rounded-xl p-4 sm:p-5 space-y-4">
+              <div className="flex items-center justify-between border-b border-amber-100 pb-2">
+                <h3 className="text-xs font-bold text-amber-900 uppercase tracking-wider flex items-center gap-1.5">
+                  <Camera className="w-4 h-4 text-amber-600" />
+                  Cancelamento Administrativo: Vistoria, Cartório e IPTU Proporcional
+                </h3>
+                <span className="text-[11px] font-bold text-amber-800 bg-amber-50 px-2 py-0.5 rounded">
+                  {category}
+                </span>
+              </div>
+
+              {/* ALERTA DE VALIDAÇÃO DE VISTORIA (≥ 30 DIAS = VENCIDA) */}
+              {inspectionValidation.isExpired ? (
+                <div className="p-3.5 bg-red-50 border-2 border-red-500 rounded-xl text-xs text-red-900 flex items-start gap-2.5">
+                  <AlertOctagon className="w-5 h-5 text-red-600 shrink-0 mt-0.5" />
+                  <div>
+                    <strong className="block font-black text-red-800 uppercase">
+                      ⚠️ ATENÇÃO: VISTORIA CONSIDERADA VENCIDA (≥ 30 DIAS)
+                    </strong>
+                    <span>
+                      A data da foto informada tem {inspectionValidation.daysSincePhoto} dias. Vistorias com 30 dias ou mais são consideradas vencidas e exigem nova vistoria in loco.
+                    </span>
+                  </div>
+                </div>
+              ) : (
+                <div className="p-3 bg-emerald-50 border border-emerald-300 rounded-xl text-xs text-emerald-800 flex items-center gap-2">
+                  <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0" />
+                  <span>
+                    Vistoria Válida! Foto tirada há {inspectionValidation.daysSincePhoto} dias (restam {inspectionValidation.daysRemaining} dias de validade).
+                  </span>
+                </div>
+              )}
+
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                <div>
+                  <label className="block text-[10px] font-bold text-slate-700 mb-1">
+                    Data em que foi Tirada a Foto *
+                  </label>
+                  <input
+                    type="date"
+                    value={photoDate}
+                    onChange={(e) => setPhotoDate(e.target.value)}
+                    className="w-full text-xs p-2 bg-slate-50 border border-slate-300 rounded-lg font-bold"
+                    required
+                  />
+                </div>
+
+                <div>
+                  <label className="block text-[10px] font-bold text-slate-700 mb-1">
+                    Custo da Vistoria (R$) *
+                  </label>
+                  <input
+                    type="number"
+                    step="0.01"
+                    min="0"
+                    value={inspectionCost}
+                    onChange={(e) => setInspectionCost(parseFloat(e.target.value) || 0)}
+                    className="w-full text-xs p-2 bg-slate-50 border border-slate-300 rounded-lg"
+                  />
+                </div>
+
+                <div className="flex items-center gap-2 p-2 rounded-lg border border-slate-200 bg-slate-50">
+                  <div className="flex-1 text-xs">
+                    <span className="font-bold text-slate-800 block">Possui Construção?</span>
+                  </div>
+                  <select
+                    value={hasConstruction ? 'sim' : 'nao'}
+                    onChange={(e) => setHasConstruction(e.target.value === 'sim')}
+                    className="text-xs p-1 rounded border border-slate-300 bg-white"
+                  >
+                    <option value="nao">Não</option>
+                    <option value="sim">Sim</option>
+                  </select>
+                </div>
+              </div>
+
+              {/* Notificação via Cartório */}
+              <div className="p-3 bg-slate-50 rounded-lg border border-slate-200 space-y-2">
+                <div className="flex items-center justify-between">
+                  <span className="text-xs font-bold text-slate-800">Notificação via Cartório</span>
+                  <div className="flex items-center gap-1.5">
+                    <input
+                      type="checkbox"
+                      id="hadCartorioNewCheck"
+                      checked={hadCartorio}
+                      onChange={(e) => setHadCartorio(e.target.checked)}
+                      className="rounded text-indigo-600 focus:ring-indigo-500 h-4 w-4"
+                    />
+                    <label htmlFor="hadCartorioNewCheck" className="text-xs font-semibold text-slate-700">
+                      Houve Notificação Cartorária
+                    </label>
+                  </div>
+                </div>
+
+                {hadCartorio && (
+                  <div className="grid grid-cols-1 sm:grid-cols-3 gap-2 text-xs">
+                    <div>
+                      <span className="text-slate-500 text-[10px] block">Cartório / Comarca:</span>
+                      <input
+                        type="text"
+                        value={cartorioName}
+                        onChange={(e) => setCartorioName(e.target.value)}
+                        className="w-full p-1.5 border border-slate-300 rounded bg-white text-xs"
+                      />
+                    </div>
+                    <div>
+                      <span className="text-slate-500 text-[10px] block">Nº Notificação:</span>
+                      <input
+                        type="text"
+                        value={cartorioNumber}
+                        onChange={(e) => setCartorioNumber(e.target.value)}
+                        className="w-full p-1.5 border border-slate-300 rounded bg-white text-xs"
+                      />
+                    </div>
+                    <div>
+                      <span className="text-slate-500 text-[10px] block">Custas de Cartório (R$):</span>
+                      <input
+                        type="number"
+                        step="0.01"
+                        value={cartorioCosts}
+                        onChange={(e) => setCartorioCosts(parseFloat(e.target.value) || 0)}
+                        className="w-full p-1.5 border border-slate-300 rounded bg-white text-xs font-bold"
+                      />
+                    </div>
+                  </div>
+                )}
+              </div>
+
+              {/* IPTU Proporcional com Taxa Administrativa */}
+              <div className="p-3 bg-emerald-50/50 rounded-lg border border-emerald-200 space-y-2">
+                <span className="text-xs font-bold text-emerald-900 block">
+                  IPTU em Aberto (Cálculo sob Taxa Administrativa e Período Proporcional)
+                </span>
+                <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 text-xs">
+                  <div>
+                    <span className="text-slate-500 text-[10px] block">Valor Base Anual:</span>
+                    <input
+                      type="number"
+                      step="0.01"
+                      value={iptuBase}
+                      onChange={(e) => setIptuBase(parseFloat(e.target.value) || 0)}
+                      className="w-full p-1.5 border border-slate-300 rounded bg-white text-xs"
+                    />
+                  </div>
+                  <div>
+                    <span className="text-slate-500 text-[10px] block">Meses em Aberto:</span>
+                    <input
+                      type="number"
+                      value={iptuMonths}
+                      onChange={(e) => setIptuMonths(parseInt(e.target.value) || 0)}
+                      className="w-full p-1.5 border border-slate-300 rounded bg-white text-xs font-bold"
+                    />
+                  </div>
+                  <div>
+                    <span className="text-slate-500 text-[10px] block">Taxa Administrativa (%):</span>
+                    <input
+                      type="number"
+                      value={iptuRate}
+                      onChange={(e) => setIptuRate(parseFloat(e.target.value) || 0)}
+                      className="w-full p-1.5 border border-slate-300 rounded bg-white text-xs font-bold"
+                    />
+                  </div>
+                  <div>
+                    <span className="text-emerald-800 text-[10px] font-bold block">IPTU Calculado:</span>
+                    <div className="font-black text-emerald-700 text-sm mt-1">
+                      {formatBRL(iptuAdminCalc.totalPendingAmount)}
+                    </div>
+                  </div>
+                </div>
+              </div>
+            </div>
+          )}
+
+          {/* 6. RESPONSÁVEL, ETAPA INICIAL & PRAZOS */}
+          <div className="bg-white border border-slate-200 rounded-xl p-4 sm:p-5 space-y-4">
+            <h3 className="text-xs font-bold text-slate-800 uppercase tracking-wider flex items-center gap-1.5 border-b border-slate-100 pb-2">
+              <Calendar className="w-4 h-4 text-indigo-600" />
+              Responsável, Etapa Inicial & Prazos SLA
+            </h3>
+
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+              <div>
+                <label className="block text-[11px] font-bold text-slate-700 mb-1">
+                  Responsável Inicial *
+                </label>
+                <select
+                  value={currentAssignee}
+                  onChange={(e) => handleAssigneeChange(e.target.value)}
+                  className="w-full text-xs p-2.5 bg-slate-50 border border-slate-300 rounded-lg focus:bg-white font-semibold"
+                >
+                  {users.map((u) => (
+                    <option key={u.id} value={u.name}>
+                      {u.name} ({u.role})
+                    </option>
+                  ))}
+                </select>
+              </div>
+
+              <div>
+                <label className="block text-[11px] font-bold text-slate-700 mb-1">
+                  Etapa de Entrada *
+                </label>
+                <select
+                  value={currentStageId}
+                  onChange={(e) => setCurrentStageId(e.target.value)}
+                  className="w-full text-xs p-2.5 bg-slate-50 border border-slate-300 rounded-lg focus:bg-white font-semibold"
+                >
+                  {stages.map((st) => (
+                    <option key={st.id} value={st.id}>
+                      {st.name} (Ordem #{st.order})
+                    </option>
+                  ))}
+                </select>
+              </div>
+
+              <div>
+                <label className="block text-[11px] font-bold text-slate-700 mb-1">
+                  Prioridade *
+                </label>
+                <select
+                  value={priority}
+                  onChange={(e) => setPriority(e.target.value as Priority)}
+                  className="w-full text-xs p-2.5 bg-slate-50 border border-slate-300 rounded-lg focus:bg-white font-bold"
+                >
+                  <option value="baixa">Baixa</option>
+                  <option value="normal">Normal</option>
+                  <option value="alta">Alta</option>
+                  <option value="urgente">Urgente</option>
+                </select>
+              </div>
+            </div>
+
+            <div>
+              <label className="block text-[11px] font-bold text-slate-700 mb-1">
+                Descrição Detalhada do Processo
+              </label>
+              <textarea
+                rows={2}
+                value={description}
+                onChange={(e) => setDescription(e.target.value)}
+                placeholder="Descreva o contexto do processo, loteamento, motivo do distrato ou minuta..."
+                className="w-full text-xs p-2.5 bg-slate-50 border border-slate-300 rounded-lg focus:bg-white"
+              />
+            </div>
+          </div>
+
+          {/* Footer Buttons */}
+          <div className="flex items-center justify-end gap-3 pt-4 border-t border-slate-200">
+            <button
+              type="button"
+              onClick={onClose}
+              className="px-4 py-2 text-xs font-semibold text-slate-600 hover:text-slate-800 hover:bg-slate-100 rounded-lg transition"
+            >
+              Cancelar
+            </button>
+            <button
+              type="submit"
+              className="px-5 py-2.5 text-xs font-bold text-white bg-indigo-600 hover:bg-indigo-700 rounded-lg shadow-md transition active:scale-95 cursor-pointer flex items-center gap-1.5"
+            >
+              <Plus className="w-4 h-4" />
+              Cadastrar Processo ({category})
+            </button>
+          </div>
+        </form>
+      </div>
+    </div>
+  );
+};

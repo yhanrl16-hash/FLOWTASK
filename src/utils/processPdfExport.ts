@@ -1,0 +1,670 @@
+import { addReportLogoToPdf } from './reportBranding';
+import jsPDF from 'jspdf';
+import autoTable from 'jspdf-autotable';
+import { ProcessTask, Stage } from '../types';
+import { formatBRL, validateInspectionPhotoDate, calculateCompensationAmount } from './processCalculations';
+import { formatDateTime, calculateSLA } from './sla';
+import { getGeneratedCommentsForTask } from './processCommentGenerator';
+
+/**
+ * Gera e baixa o Relatório Oficial em PDF Completo do Processo
+ * com todos os dados cadastrais, financeiros, telas de distrato, acordos,
+ * cancelamentos administrativos, vistorias, cartório, bloqueios Sistema S e histórico.
+ */
+export function exportProcessFullPDF(task: ProcessTask, stages: Stage[] = []) {
+  const doc = new jsPDF({
+    orientation: 'portrait',
+    unit: 'mm',
+    format: 'a4',
+  });
+
+  const pageWidth = doc.internal.pageSize.getWidth();
+  const pageHeight = doc.internal.pageSize.getHeight();
+  const emitedAt = new Date().toLocaleString('pt-BR');
+
+  // Cabeçalho Corporativo
+  doc.setFillColor(15, 23, 42); // slate-900
+  doc.rect(0, 0, pageWidth, 28, 'F');
+
+  doc.setTextColor(255, 255, 255);
+  doc.setFontSize(14);
+  doc.setFont('helvetica', 'bold');
+  doc.text('DISTRATOFLOW • RELATÓRIO COMPLETO DO PROCESSO', 38, 12);
+  addReportLogoToPdf(doc, 10, 5, 23, 17);
+
+  doc.setFontSize(8);
+  doc.setFont('helvetica', 'normal');
+  doc.setTextColor(203, 213, 225);
+  doc.text(
+    `Processo: ${task.processNumber} | Categoria: ${task.category} | Emissão: ${emitedAt}`,
+    14,
+    19
+  );
+  doc.text(
+    `Titular: ${task.clientName} (CPF: ${task.clientDoc}) | Empreendimento: ${task.enterprise}`,
+    14,
+    24
+  );
+
+  let currentY = 35;
+
+  // 1. DADOS OBRIGATÓRIOS DO CLIENTE E IDENTIFICAÇÃO DO PROCESSO
+  doc.setTextColor(15, 23, 42);
+  doc.setFontSize(10.5);
+  doc.setFont('helvetica', 'bold');
+  doc.text('1. Identificação Obrigatória do Processo & Imóvel', 14, currentY);
+
+  currentY += 4;
+  const identificationRows = [
+    [
+      'ID do Cliente:', task.clientId || 'CLI-0000',
+      'Nome do Titular:', task.clientName,
+    ],
+    [
+      'CPF do Titular:', task.clientDoc,
+      'Identificador (Processo):', task.processNumber,
+    ],
+    [
+      'Obra / Empreendimento:', task.enterprise,
+      'Loteamento:', task.loteamento || `${task.enterprise} (${task.quadra}/${task.lote})`,
+    ],
+    [
+      'Quadra / Lote:', `${task.quadra} / ${task.lote}`,
+      'SPE / Construtora:', task.companySpe,
+    ],
+    [
+      'Categoria do Processo:', task.category,
+      'Tipo de Processo:', task.processType,
+    ],
+    [
+      'Responsável Atual:', task.currentAssignee,
+      'Departamento:', task.department,
+    ],
+  ];
+
+  autoTable(doc, {
+    startY: currentY,
+    body: identificationRows,
+    theme: 'grid',
+    styles: { fontSize: 7.5, cellPadding: 2 },
+    columnStyles: {
+      0: { fontStyle: 'bold', fillColor: [241, 245, 249], cellWidth: 38 },
+      1: { cellWidth: 55 },
+      2: { fontStyle: 'bold', fillColor: [241, 245, 249], cellWidth: 42 },
+      3: { cellWidth: 47 },
+    },
+    margin: { left: 14, right: 14 },
+  });
+
+  currentY = (doc as any).lastAutoTable.finalY + 8;
+
+  // 2. TELA DE DISTRATO E MEMÓRIA DE CÁLCULO FINANCEIRO
+  if (task.distratoData) {
+    const d = task.distratoData;
+    doc.setFontSize(10.5);
+    doc.setFont('helvetica', 'bold');
+    doc.setTextColor(15, 23, 42);
+    doc.text('2. Memória de Cálculo • Tela de Distrato', 14, currentY);
+
+    currentY += 4;
+    const distratoRows = [
+      [
+        'Valor Principal (R$):', formatBRL(d.paidPrincipalAmount),
+        'Juros Contratual (R$):', formatBRL(d.contractInterestAmount),
+      ],
+      [
+        'Correção Monetária (R$):', formatBRL(d.monetaryCorrectionAmount),
+        'Acréscimo (R$):', formatBRL(d.additionAmount),
+      ],
+      [
+        'Desconto Deduzido (R$):', `- ${formatBRL(d.discountAmount)}`,
+        'Cessão de Direito (R$):', formatBRL(d.assignmentOfRightsAmount),
+      ],
+      [
+        'Total Pago pelo Cliente:', formatBRL(d.totalPaidAmount),
+        'Percentual de Retenção:', `${d.retentionPercentage}%`,
+      ],
+      [
+        'Valor da Retenção (R$):', formatBRL(d.calculatedRetentionAmount),
+        'TOTAL A RESTITUIR / RECEBER:', formatBRL(d.totalToReceive),
+      ],
+    ];
+
+    autoTable(doc, {
+      startY: currentY,
+      body: distratoRows,
+      theme: 'grid',
+      styles: { fontSize: 7.5, cellPadding: 2 },
+      columnStyles: {
+        0: { fontStyle: 'bold', fillColor: [238, 242, 255], cellWidth: 45 },
+        1: { cellWidth: 48, fontStyle: 'bold' },
+        2: { fontStyle: 'bold', fillColor: [238, 242, 255], cellWidth: 45 },
+        3: { cellWidth: 44, fontStyle: 'bold' },
+      },
+      margin: { left: 14, right: 14 },
+    });
+
+    currentY = (doc as any).lastAutoTable.finalY + 8;
+  }
+
+  // 3. CANCELAMENTO SOB ACORDO JUDICIAL (SE ACORDO JURÍDICO)
+  if (task.category === 'Acordo Jurídico' || task.agreementData) {
+    const a = task.agreementData || {
+      agreementAmount: 0,
+      iptuWithheldAmount: 0,
+      netAmountToReceive: 0,
+      installmentsCount: 1,
+      installmentAmount: 0,
+      lastInstallmentAmount: 0,
+      firstDueDate: '',
+      hasLawyerFeesOutsideAgreement: false,
+      hasConstruction: false,
+      hasIptuPayment: false,
+      terminationReason: 'Acordo Judicial',
+    };
+
+    if (currentY > pageHeight - 65) {
+      doc.addPage();
+      currentY = 20;
+    }
+
+    doc.setFontSize(10.5);
+    doc.setFont('helvetica', 'bold');
+    doc.setTextColor(30, 58, 138); // blue-900
+    doc.text('3. Parâmetros do Acordo Judicial & Simulação de Parcelas', 14, currentY);
+
+    currentY += 4;
+
+    // Cálculo da Indenização: se tela distrato + aditivo < valor acordo
+    const distratoVal = task.distratoData?.totalToReceive || 0;
+    const compensationCalc = calculateCompensationAmount(
+      a.agreementAmount,
+      distratoVal,
+      a.compensationAmount || 0
+    );
+
+    const acordoRows = [
+      [
+        'Valor Total do Acordo:', formatBRL(a.agreementAmount),
+        'Valor Retido de IPTU:', formatBRL(a.iptuWithheldAmount),
+      ],
+      [
+        'Período do IPTU Retido:', a.iptuPeriod || 'Não informado',
+        'VALOR LÍQUIDO A RECEBER:', formatBRL(a.netAmountToReceive),
+      ],
+      [
+        'Qtd Parcelas Requerente:', `${a.installmentsCount} parcelas`,
+        'Valor Parcela Requerente:', formatBRL(a.installmentAmount),
+      ],
+      [
+        'Última Parcela (Ajuste):', formatBRL(a.lastInstallmentAmount),
+        'Vencimento 1ª Parcela:', a.firstDueDate || 'Não informado',
+      ],
+      [
+        'Honorários fora do Acordo?', a.hasLawyerFeesOutsideAgreement ? `SIM (${formatBRL(a.lawyerFeesAmount || 0)})` : 'NÃO',
+        'Imóvel Possui Construção?', a.hasConstruction ? 'SIM' : 'NÃO',
+      ],
+      [
+        'Existe Pagamento de IPTU?', a.hasIptuPayment ? `SIM (${formatBRL(a.iptuPaymentAmount || 0)} - ${a.iptuPaymentPeriod || ''})` : 'NÃO',
+        'Motivo do Distrato:', a.terminationReason || 'Acordo Judicial',
+      ],
+      [
+        'Regra de Indenização:',
+        compensationCalc.isCompensationTriggered
+          ? `INDENIZAÇÃO APLICADA: ${formatBRL(compensationCalc.compensationAmount)} (Distrato+Aditivo < Acordo)`
+          : 'SEM INDENIZAÇÃO COMPLEMENTAR (Distrato cobre acordo)',
+        'Aditivo Contratual:', a.hasAddendum ? `Aditivo nº ${a.addendumNumber || 'S/N'}` : 'Sem Aditivo',
+      ],
+    ];
+
+    autoTable(doc, {
+      startY: currentY,
+      body: acordoRows,
+      theme: 'grid',
+      styles: { fontSize: 7.5, cellPadding: 2 },
+      columnStyles: {
+        0: { fontStyle: 'bold', fillColor: [239, 246, 255], cellWidth: 44 },
+        1: { cellWidth: 48 },
+        2: { fontStyle: 'bold', fillColor: [239, 246, 255], cellWidth: 44 },
+        3: { cellWidth: 46 },
+      },
+      margin: { left: 14, right: 14 },
+    });
+
+    currentY = (doc as any).lastAutoTable.finalY + 8;
+  }
+
+  // 4. CANCELAMENTO ADMINISTRATIVO (VISTORIA, CARTÓRIO, IPTU E BLOQUEIOS SISTEMA S)
+  if (
+    task.category === 'Distrato Unilateral' ||
+    task.category === 'Distrato Bilateral' ||
+    task.adminCancellationData
+  ) {
+    if (currentY > pageHeight - 65) {
+      doc.addPage();
+      currentY = 20;
+    }
+
+    const adm = task.adminCancellationData || {
+      inspectionCost: 0,
+      inspectionPhotoDate: '',
+      inspectionStatus: 'valida' as const,
+      daysSincePhoto: 0,
+      hasConstruction: false,
+      hadCartorioNotification: false,
+      cartorioCostsAmount: 0,
+      iptuCostsAmount: 0,
+      iptuBaseValue: 0,
+      iptuAdminRate: 10,
+      iptuProportionalMonths: 0,
+      iptuPendingAmount: 0,
+    };
+
+    const inspValidation = validateInspectionPhotoDate(adm.inspectionPhotoDate);
+
+    doc.setFontSize(10.5);
+    doc.setFont('helvetica', 'bold');
+    doc.setTextColor(146, 64, 14); // amber-800
+    doc.text(
+      '4. Cancelamento Administrativo • Vistoria, Cartório & IPTU',
+      14,
+      currentY
+    );
+
+    currentY += 4;
+    const adminRows = [
+      [
+        'Data da Foto da Vistoria:', adm.inspectionPhotoDate || 'Não informada',
+        'Status da Vistoria (30 dias):',
+        inspValidation.isExpired
+          ? `VENCIDA (${inspValidation.daysSincePhoto} dias desde a foto)`
+          : `VÁLIDA (${inspValidation.daysSincePhoto} dias)`,
+      ],
+      [
+        'Custo de Vistoria (R$):', formatBRL(adm.inspectionCost),
+        'Imóvel Possui Construção?', adm.hasConstruction ? 'SIM' : 'NÃO',
+      ],
+      [
+        'Notificação via Cartório?', adm.hadCartorioNotification ? 'SIM' : 'NÃO',
+        'Nº Notificação / Prenotação:', adm.cartorioNotificationNumber || 'N/A',
+      ],
+      [
+        'Custas de Cartório (R$):', formatBRL(adm.cartorioCostsAmount),
+        'Status Notificação Cartório:', adm.cartorioStatus || 'Não informado',
+      ],
+      [
+        'IPTU em Aberto Proporcional:', formatBRL(adm.iptuPendingAmount),
+        'Taxa Administrativa de IPTU:', `${adm.iptuAdminRate}% (${adm.iptuProportionalMonths} meses)`,
+      ],
+    ];
+
+    autoTable(doc, {
+      startY: currentY,
+      body: adminRows,
+      theme: 'grid',
+      styles: { fontSize: 7.5, cellPadding: 2 },
+      columnStyles: {
+        0: { fontStyle: 'bold', fillColor: [254, 243, 199], cellWidth: 44 },
+        1: { cellWidth: 48, fontStyle: 'bold' },
+        2: { fontStyle: 'bold', fillColor: [254, 243, 199], cellWidth: 44 },
+        3: { cellWidth: 46 },
+      },
+      margin: { left: 14, right: 14 },
+    });
+
+    currentY = (doc as any).lastAutoTable.finalY + 6;
+
+    // Conferência Obrigatória das 4 Categorias de Bloqueio no Sistema S
+    doc.setFontSize(9.5);
+    doc.setFont('helvetica', 'bold');
+    doc.setTextColor(88, 28, 135); // purple-900
+    doc.text('Conferência Obrigatória de Bloqueios no Sistema S:', 14, currentY);
+
+    currentY += 3;
+    const blocks = adm.sistemaSBlocks || [
+      { code: '11', label: '11 - CLIENTES INELEGÍVEIS', isActive: true },
+      { code: '5', label: '5 - BLOQUEIO INCLUSÃO NO SPC', isActive: true },
+      { code: '6', label: '6 - BLOQUEIO CARTA COBRANÇA E INCLUSÃO NO SPC', isActive: true },
+      { code: '12', label: '12 - INELEGÍVEIS DISTRATAR ADM', isActive: true },
+    ];
+
+    const blockRows = blocks.map((b) => [
+      b.code,
+      b.label,
+      b.isActive ? 'BLOQUEADO NO SISTEMA S (CONFORME)' : 'PENDENTE DE BLOQUEIO',
+      b.appliedDate || emitedAt.split(' ')[0],
+    ]);
+
+    autoTable(doc, {
+      startY: currentY,
+      head: [['Código', 'Categoria de Bloqueio Sistema S', 'Situação Cadastral', 'Data Registro']],
+      body: blockRows,
+      theme: 'striped',
+      headStyles: {
+        fillColor: [126, 34, 206],
+        textColor: 255,
+        fontSize: 7.5,
+        fontStyle: 'bold',
+      },
+      styles: { fontSize: 7.5, cellPadding: 2 },
+      columnStyles: {
+        0: { fontStyle: 'bold', cellWidth: 20 },
+        2: { fontStyle: 'bold' },
+      },
+      margin: { left: 14, right: 14 },
+    });
+
+    currentY = (doc as any).lastAutoTable.finalY + 8;
+  }
+
+  // 5. STATUS ATUAL, SLA DE 48H E HISTÓRICO
+  if (currentY > pageHeight - 50) {
+    doc.addPage();
+    currentY = 20;
+  }
+
+  const currentStage = stages.find((s) => s.id === task.currentStageId);
+  const sla = calculateSLA(task.currentStageStartedAt, new Date());
+
+  doc.setFontSize(10.5);
+  doc.setFont('helvetica', 'bold');
+  doc.setTextColor(15, 23, 42);
+  doc.text('5. Controle Operacional de Prazos (SLA 48h) & Auditoria', 14, currentY);
+
+  currentY += 4;
+  const operationalRows = [
+    [
+      'Etapa Atual:', currentStage?.name || 'Não definida',
+      'Início da Etapa:', formatDateTime(task.currentStageStartedAt),
+    ],
+    [
+      'Prazo Limite (48h):', formatDateTime(task.currentStageDeadlineAt),
+      'Situação do SLA:', sla.statusLabel,
+    ],
+    [
+      'Tempo Restante / Atraso:', sla.formattedRemaining,
+      'Histórico de Violação de Prazo:', task.isOverdueEver ? 'REGISTRO DE ATRASO ANTERIOR' : 'NO PRAZO',
+    ],
+    [
+      'Status de Arquivamento:',
+      task.isArchived
+        ? `ARQUIVADO (${task.archiveDestination || 'Arquivo Geral'} em ${task.archivedAt ? formatDateTime(task.archivedAt) : 'Sim'})`
+        : 'EM TRAMITAÇÃO ATIVA',
+      'Observações do Arquivo:', task.archiveNotes || 'Nenhuma restrição',
+    ],
+  ];
+
+  autoTable(doc, {
+    startY: currentY,
+    body: operationalRows,
+    theme: 'grid',
+    styles: { fontSize: 7.5, cellPadding: 2 },
+    columnStyles: {
+      0: { fontStyle: 'bold', fillColor: [248, 250, 252], cellWidth: 44 },
+      1: { cellWidth: 48 },
+      2: { fontStyle: 'bold', fillColor: [248, 250, 252], cellWidth: 44 },
+      3: { cellWidth: 46, fontStyle: 'bold' },
+    },
+    margin: { left: 14, right: 14 },
+  });
+
+  currentY = (doc as any).lastAutoTable.finalY + 8;
+
+  // 6. COMENTÁRIO OFICIAL PADRONIZADO DO PROCESSO
+  const commentsGenerated = getGeneratedCommentsForTask(task);
+  const processCommentText = task.generatedProcessComment || commentsGenerated.processComment;
+  const paymentCommentText = task.generatedPaymentComment || commentsGenerated.paymentComment;
+
+  if (currentY > pageHeight - 65) {
+    doc.addPage();
+    currentY = 20;
+  }
+
+  doc.setFontSize(10.5);
+  doc.setFont('helvetica', 'bold');
+  doc.setTextColor(15, 23, 42);
+  doc.text('6. Comentário Padronizado Oficial do Processo', 14, currentY);
+
+  currentY += 4;
+  autoTable(doc, {
+    startY: currentY,
+    body: [[processCommentText]],
+    theme: 'grid',
+    styles: {
+      fontSize: 7.2,
+      cellPadding: 3,
+      font: 'courier',
+      fillColor: [248, 250, 252],
+      textColor: [30, 41, 59],
+    },
+    margin: { left: 14, right: 14 },
+  });
+
+  currentY = (doc as any).lastAutoTable.finalY + 6;
+
+  if (paymentCommentText) {
+    if (currentY > pageHeight - 55) {
+      doc.addPage();
+      currentY = 20;
+    }
+
+    doc.setFontSize(9.5);
+    doc.setFont('helvetica', 'bold');
+    doc.setTextColor(30, 58, 138); // blue-900
+    doc.text('Comentário para Processo de Pagamento / Tesouraria:', 14, currentY);
+
+    currentY += 4;
+    autoTable(doc, {
+      startY: currentY,
+      body: [[paymentCommentText]],
+      theme: 'grid',
+      styles: {
+        fontSize: 7.2,
+        cellPadding: 3,
+        font: 'courier',
+        fillColor: [239, 246, 255],
+        textColor: [30, 41, 59],
+      },
+      margin: { left: 14, right: 14 },
+    });
+
+    currentY = (doc as any).lastAutoTable.finalY + 8;
+  }
+
+  // Campo de Assinaturas e Autenticação
+  if (currentY > pageHeight - 40) {
+    doc.addPage();
+    currentY = 20;
+  }
+
+  doc.setFontSize(8);
+  doc.setTextColor(100, 116, 139);
+  doc.text('DECLARAÇÃO DE CONFERÊNCIA E HOMOLOGAÇÃO:', 14, currentY);
+  currentY += 12;
+
+  const colWidth = (pageWidth - 42) / 3;
+  doc.setDrawColor(148, 163, 184);
+  doc.line(14, currentY, 14 + colWidth, currentY);
+  doc.line(28 + colWidth, currentY, 28 + colWidth * 2, currentY);
+  doc.line(42 + colWidth * 2, currentY, 42 + colWidth * 3, currentY);
+
+  currentY += 4;
+  doc.setFontSize(7);
+  doc.text('Responsável pelo Processo', 14 + colWidth / 2, currentY, { align: 'center' });
+  doc.text('Conferência Jurídica / Distratos', 28 + colWidth * 1.5, currentY, { align: 'center' });
+  doc.text('Depto Financeiro / Liquidação', 42 + colWidth * 2.5, currentY, { align: 'center' });
+
+  // Rodapé das páginas
+  const totalPages = doc.getNumberOfPages();
+  for (let i = 1; i <= totalPages; i++) {
+    doc.setPage(i);
+    doc.setFontSize(7);
+    doc.setTextColor(148, 163, 184);
+    doc.text(
+      `DistratoFlow • Relatório Oficial de Processo • Página ${i} de ${totalPages} • Emissão Eletrônica`,
+      pageWidth / 2,
+      pageHeight - 6,
+      { align: 'center' }
+    );
+  }
+
+  doc.save(`Relatorio_Processo_${task.processNumber}_${new Date().toISOString().slice(0, 10)}.pdf`);
+}
+
+/**
+ * Gera e baixa a Guia Oficial de Remessa e Arquivamento
+ * para envio tanto para o Arquivo Geral quanto para o Depto Financeiro.
+ */
+export function exportArchiveRemittancePDF(tasks: ProcessTask[], singleProcessNumber?: string) {
+  const doc = new jsPDF({
+    orientation: 'portrait',
+    unit: 'mm',
+    format: 'a4',
+  });
+
+  const pageWidth = doc.internal.pageSize.getWidth();
+  const pageHeight = doc.internal.pageSize.getHeight();
+  const emitedAt = new Date().toLocaleString('pt-BR');
+
+  // Filtrar se for um processo específico ou todos os arquivados
+  const targetTasks = singleProcessNumber
+    ? tasks.filter((t) => t.processNumber === singleProcessNumber)
+    : tasks.filter((t) => t.isArchived);
+
+  // Cabeçalho Oficial de Remessa
+  doc.setFillColor(30, 41, 59); // slate-800
+  doc.rect(0, 0, pageWidth, 28, 'F');
+
+  doc.setTextColor(255, 255, 255);
+  doc.setFontSize(13);
+  doc.setFont('helvetica', 'bold');
+  doc.text('GUIA DE REMESSA DE PROCESSOS ARQUIVADOS & FINALIZADOS', 38, 12);
+  addReportLogoToPdf(doc, 10, 5, 23, 17);
+
+  doc.setFontSize(8);
+  doc.setFont('helvetica', 'normal');
+  doc.setTextColor(203, 213, 225);
+  doc.text(
+    `Destinação: ARQUIVO GERAL & DEPARTAMENTO FINANCEIRO | Emissão: ${emitedAt}`,
+    14,
+    19
+  );
+  doc.text(
+    `Total de Processos na Remessa: ${targetTasks.length} processos homologados e liquidados`,
+    14,
+    24
+  );
+
+  let currentY = 36;
+
+  doc.setTextColor(15, 23, 42);
+  doc.setFontSize(9.5);
+  doc.setFont('helvetica', 'bold');
+  doc.text('Relação Oficial de Dossiês para Custódia & Registro Contábil', 14, currentY);
+
+  currentY += 4;
+
+  const tableRows = targetTasks.map((t, idx) => {
+    const liquidAmount = t.distratoData?.totalToReceive || t.agreementData?.netAmountToReceive || 0;
+    const dest = t.archiveDestination || 'Arquivo & Financeiro';
+    return [
+      (idx + 1).toString(),
+      t.processNumber,
+      t.clientId || 'CLI-0000',
+      t.clientName,
+      t.clientDoc,
+      t.category,
+      `${t.enterprise} (${t.quadra}/${t.lote})`,
+      formatBRL(liquidAmount),
+      dest,
+    ];
+  });
+
+  autoTable(doc, {
+    startY: currentY,
+    head: [[
+      'Item',
+      'Processo',
+      'ID Cliente',
+      'Titular',
+      'CPF',
+      'Categoria',
+      'Empreendimento',
+      'Valor Líquido',
+      'Destino',
+    ]],
+    body: tableRows,
+    theme: 'grid',
+    headStyles: {
+      fillColor: [79, 70, 229],
+      textColor: 255,
+      fontSize: 7,
+      fontStyle: 'bold',
+      halign: 'center',
+    },
+    styles: { fontSize: 6.5, cellPadding: 2 },
+    columnStyles: {
+      0: { halign: 'center', cellWidth: 8 },
+      1: { fontStyle: 'bold', cellWidth: 22 },
+      2: { fontStyle: 'bold', cellWidth: 16 },
+      3: { cellWidth: 32 },
+      4: { cellWidth: 20 },
+      5: { cellWidth: 22 },
+      6: { cellWidth: 26 },
+      7: { fontStyle: 'bold', halign: 'right', cellWidth: 20 },
+      8: { fontStyle: 'bold', cellWidth: 20 },
+    },
+    margin: { left: 14, right: 14 },
+  });
+
+  currentY = (doc as any).lastAutoTable.finalY + 14;
+
+  if (currentY > pageHeight - 60) {
+    doc.addPage();
+    currentY = 25;
+  }
+
+  // Seção de Protocolo de Recebimento
+  doc.setFontSize(9);
+  doc.setFont('helvetica', 'bold');
+  doc.setTextColor(30, 41, 59);
+  doc.text('TERMO DE PROTOCOLO E RECEBIMENTO DE DOSSIÊS:', 14, currentY);
+
+  currentY += 15;
+  const colWidth = (pageWidth - 42) / 3;
+
+  doc.setDrawColor(148, 163, 184);
+  doc.line(14, currentY, 14 + colWidth, currentY);
+  doc.line(28 + colWidth, currentY, 28 + colWidth * 2, currentY);
+  doc.line(42 + colWidth * 2, currentY, 42 + colWidth * 3, currentY);
+
+  currentY += 4;
+  doc.setFontSize(7.5);
+  doc.setTextColor(51, 65, 85);
+  doc.text('Entregue por: Distratos & Atendimento', 14 + colWidth / 2, currentY, { align: 'center' });
+  doc.text('Recebido por: Arquivo Central / Guarda', 28 + colWidth * 1.5, currentY, { align: 'center' });
+  doc.text('Recebido por: Depto Financeiro / Contas', 42 + colWidth * 2.5, currentY, { align: 'center' });
+
+  currentY += 6;
+  doc.setFontSize(6.5);
+  doc.setTextColor(148, 163, 184);
+  doc.text('Data: ____/____/2026   Carimbo / Matrícula', 14 + colWidth / 2, currentY, { align: 'center' });
+  doc.text('Data: ____/____/2026   Carimbo / Matrícula', 28 + colWidth * 1.5, currentY, { align: 'center' });
+  doc.text('Data: ____/____/2026   Carimbo / Matrícula', 42 + colWidth * 2.5, currentY, { align: 'center' });
+
+  // Rodapé
+  const totalPages = doc.getNumberOfPages();
+  for (let i = 1; i <= totalPages; i++) {
+    doc.setPage(i);
+    doc.setFontSize(7);
+    doc.setTextColor(148, 163, 184);
+    doc.text(
+      `DistratoFlow • Guia de Remessa para Arquivo & Financeiro • Página ${i} de ${totalPages}`,
+      pageWidth / 2,
+      pageHeight - 6,
+      { align: 'center' }
+    );
+  }
+
+  doc.save(`Guia_Remessa_Arquivo_Financeiro_${new Date().toISOString().slice(0, 10)}.pdf`);
+}

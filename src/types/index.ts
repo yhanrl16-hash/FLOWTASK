@@ -1,0 +1,453 @@
+export type Priority = 'baixa' | 'normal' | 'alta' | 'urgente';
+
+export type UserRole = 'Administrador' | 'Gestor' | 'Responsável' | 'Aprovador' | 'Visualização';
+
+export interface User {
+  id: string;
+  name: string;
+  role: UserRole;
+  department: string;
+  email: string;
+  avatar: string;
+  tasksCount?: number;
+}
+
+export interface Stage {
+  id: string;
+  name: string;
+  order: number;
+  color: string;
+  badgeBg: string;
+  badgeText: string;
+  isInitial?: boolean;
+  isApprovalStage?: boolean;
+  isPaymentStage?: boolean;
+  isFinal?: boolean;
+  isCanceled?: boolean;
+}
+
+export type SLAStatus = 'dentro_do_prazo' | 'proximo_do_vencimento' | 'vencendo' | 'prazo_vencido';
+
+export interface StageTimerRecord {
+  id: string;
+  stageId: string;
+  stageName: string;
+  startedAt: string; // ISO
+  deadlineAt: string; // ISO (48h from startedAt)
+  endedAt?: string; // ISO when stage changed
+  endedBy?: string;
+  status: 'em_andamento' | 'concluido_no_prazo' | 'concluido_com_atraso' | 'cancelado';
+  elapsedMs: number;
+  reason?: string;
+  previousStageName?: string;
+  delayMs?: number; // ms past deadline if overdue
+}
+
+export interface AttachmentItem {
+  id: string;
+  name: string;
+  fileType: string;
+  size: string;
+  url?: string;
+}
+
+export interface CommentItem {
+  id: string;
+  authorName: string;
+  authorRole: string;
+  content: string;
+  createdAt: string;
+  attachments?: AttachmentItem[];
+  mentions?: string[];
+  isResolved: boolean;
+  resolvedAt?: string;
+  resolvedBy?: string;
+  parentId?: string;
+  replies?: CommentItem[];
+}
+
+export type PendingStatus = 'pendente' | 'em_andamento' | 'concluida' | 'cancelada';
+
+export interface PendingItem {
+  id: string;
+  description: string;
+  assignee: string;
+  createdAt: string;
+  deadline: string;
+  status: PendingStatus;
+  completedAt?: string;
+  notes?: string;
+  stageId?: string;
+  stageName?: string;
+}
+
+export interface DocumentVersionItem {
+  version: number;
+  uploadedAt: string;
+  uploadedBy: string;
+  stageName: string;
+  notes?: string;
+  size: string;
+  url?: string;
+}
+
+export interface DocumentItem {
+  id: string;
+  name: string;
+  fileType: string;
+  size: string;
+  uploadedAt: string;
+  uploadedBy: string;
+  stageName: string;
+  version: number;
+  notes?: string;
+  url?: string;
+  versionHistory: DocumentVersionItem[];
+}
+
+export type PaymentMethod = 'Boleto' | 'PIX' | 'TED' | 'DOC';
+export type PaymentStatus = 'solicitado' | 'em_aprovacao' | 'aprovado' | 'pago' | 'rejeitado';
+
+export interface PaymentDetails {
+  amount: number;
+  beneficiary: string;
+  bank: string;
+  agency: string;
+  account: string;
+  pixKey?: string;
+  dueDate: string;
+  paymentType: PaymentMethod;
+  barcode?: string;
+  requestedAt: string;
+  approvedAt?: string;
+  paidAt?: string;
+  receiptAttachment?: {
+    name: string;
+    uploadedAt: string;
+    url?: string;
+    size?: string;
+  };
+  responsiblePayer: string;
+  status: PaymentStatus;
+  notes?: string;
+}
+
+export type ApprovalDecision = 'aprovado' | 'reprovado' | 'correcao_solicitada';
+
+export interface ApprovalAction {
+  id: string;
+  deciderName: string;
+  decision: ApprovalDecision;
+  justification: string;
+  decidedAt: string;
+  stageName: string;
+}
+
+export interface StageHistoryEntry {
+  id: string;
+  timestamp: string;
+  user: string;
+  previousStageName: string;
+  newStageName: string;
+  reason?: string;
+  comment?: string;
+  previousTimerDurationMs?: number;
+  completedOnTime?: boolean;
+  previousDeadline?: string;
+  newDeadline?: string;
+}
+
+export interface AuditLogEntry {
+  id: string;
+  taskId?: string;
+  processNumber?: string;
+  timestamp: string;
+  user: string;
+  action: string;
+  previousValue?: string;
+  newValue?: string;
+  details?: string;
+}
+
+export type NotificationType =
+  | 'sla_24h'
+  | 'sla_12h'
+  | 'sla_4h'
+  | 'sla_breach'
+  | 'assignment'
+  | 'transfer'
+  | 'comment'
+  | 'mention'
+  | 'pending'
+  | 'stage_change';
+
+export interface NotificationItem {
+  id: string;
+  taskId?: string;
+  processNumber?: string;
+  type: NotificationType;
+  title: string;
+  message: string;
+  createdAt: string;
+  read: boolean;
+  severity: 'info' | 'warning' | 'error' | 'success';
+}
+
+// ==========================================
+// NOVOS TIPOS ESPECÍFICOS - GESTÃO DE DISTRATOS E ACORDOS
+// ==========================================
+
+export type ProcessCategory = 'Distrato Unilateral' | 'Distrato Bilateral' | 'Acordo Jurídico';
+
+export interface InstallmentSimulation {
+  number: number;
+  dueDate: string; // YYYY-MM-DD
+  amount: number;
+  status?: 'Pendente' | 'Pago' | 'Atrasado';
+  beneficiaryType?: 'Requerente' | 'Advogado';
+}
+
+export interface SettlementAgreementData {
+  // Acordo Jurídico (Cancelamento sob Acordo Judicial)
+  agreementAmount: number; // Valor do Acordo
+  iptuWithheldAmount: number; // Valor retido de IPTU caso haja
+  iptuPeriod?: string; // Período do IPTU (ex: Jan/2023 - Dez/2024)
+  netAmountToReceive: number; // Valor Líquido a Receber do Processo (Acordo - IPTU retido)
+  installmentsCount: number; // Quantidade de parcelas do requerente
+  installmentAmount: number; // Valor da parcela do requerente (calculado do valor líquido)
+  lastInstallmentAmount: number; // Valor da última parcela caso não dê exato
+  firstDueDate: string; // Vencimento da 1ª parcela
+  applicantInstallments?: InstallmentSimulation[]; // Simulação para as parcelas subsequentes
+
+  // Advogado
+  hasLawyerFeesOutsideAgreement: boolean; // Se há honorários fora do acordo
+  lawyerFeesAmount?: number; // Valor dos honorários do advogado
+  lawyerInstallmentsCount?: number; // Quantidade de parcelas do advogado
+  lawyerInstallmentAmount?: number; // Valor da parcela do advogado
+  lawyerLastInstallmentAmount?: number; // Valor da última parcela do advogado
+  lawyerFirstDueDate?: string; // Vencimento da 1ª parcela do advogado
+  lawyerInstallments?: InstallmentSimulation[]; // Simulação para parcelas subsequentes do advogado
+
+  // Características do processo
+  hasConstruction: boolean; // Se o imóvel possui construção
+  hasIptuPayment: boolean; // Se para o processo existe pagamento de IPTU
+  iptuPaymentAmount?: number; // Se sim: valor do IPTU
+  iptuPaymentPeriod?: string; // Se sim: período do IPTU
+  terminationReason: string; // Motivo do Distrato (Inadimplência, Desistência, Atraso de Obra, Acordo Judicial, etc.)
+
+  // Telas / Sub-registros
+  hasAddendum?: boolean; // Aditivo
+  addendumNumber?: string;
+  addendumDate?: string;
+  addendumNotes?: string;
+  hasCompensation?: boolean; // Indenização
+  compensationAmount?: number;
+  compensationNotes?: string;
+
+  // Sublote / Etapa e Dados Bancários para Processo de Pagamento
+  sublote?: string; // ex: 'L6'
+  agreementReferenceType?: string; // ex: 'ACORDO JUDICIAL' | 'ACORDO EXTRAJUDICIAL' | 'DISTRATO'
+  hasSecondBeneficiary?: boolean;
+  clientBankDetails?: BankAccountDetails;
+  lawyerBankDetails?: BankAccountDetails;
+  secondBeneficiaryBankDetails?: BankAccountDetails;
+}
+
+export interface BankAccountDetails {
+  beneficiaryName: string;
+  cpfCnpj: string;
+  bankName: string;
+  bankCode?: string;
+  agency: string;
+  accountNumber: string;
+  pixKey?: string;
+  paymentMethodType?: string; // 'TRANSFERÊNCIA BANCÁRIA' | 'PIX'
+  installmentsSummary?: string; // Detalhamento de parcelas (ex: "PARC. 1: 15/10/2026 DE 1.924,79...")
+}
+
+export interface DistratoScreenData {
+  // Tela de Distrato: Valor pago pelo cliente de onde deverá calcular
+  paidPrincipalAmount: number; // Valor Principal
+  contractInterestAmount: number; // Juros Contratual
+  monetaryCorrectionAmount: number; // Correção
+  additionAmount: number; // Acréscimo
+  discountAmount: number; // Desconto
+  assignmentOfRightsAmount: number; // Cessão de Direito
+  totalPaidAmount: number; // Total Pago pelo cliente (calculado)
+  retentionPercentage: number; // Retenção de X% do valor pago
+  calculatedRetentionAmount: number; // Valor da retenção calculado
+  totalToReceive: number; // Total a receber / restituir após retenção
+  outstandingIptuAmount?: number;
+  outstandingSaleCostsAmount?: number;
+  outstandingDebtAmount?: number;
+  balanceDueAmount?: number;
+  distratoNotes?: string;
+}
+
+export interface SistemaSBlockCategory {
+  code: string; // ex: '11', '5', '6', '12'
+  label: string;
+  isActive: boolean;
+  appliedDate?: string;
+  notes?: string;
+}
+
+export interface AdminConferenceDocumentItem {
+  id: string;
+  name: string;
+  checked: boolean;
+  notApplicable?: boolean;
+  applicableCondition?: string;
+  notes?: string;
+}
+
+export interface AdminConferenceRuleItem {
+  id: string;
+  title: string;
+  description: string;
+  checked: boolean;
+  isPriority?: boolean; // ex: tela de distrato gravada no sistema (início prioritário)
+  isAraguainaSpecific?: boolean;
+  ruleCategory?: 'vendas_extratos' | 'vistoria' | 'inadimplencia' | 'iptu' | 'tela_distrato' | 'spe_comissao';
+  notes?: string;
+}
+
+export interface AdminClientBlockItem {
+  code: string; // '11', '05', '06', '12'
+  label: string;
+  description: string;
+  checked: boolean;
+  status: 'bloqueado' | 'liberado' | 'nao_verificado';
+  notes?: string;
+}
+
+export interface AdminConferenceData {
+  documents: AdminConferenceDocumentItem[];
+  rules: AdminConferenceRuleItem[];
+  clientBlocks: AdminClientBlockItem[];
+  hasClientBlockChecked: boolean;
+  consultationResult: string; // 'Sem bloqueios impeditivos' | 'Bloqueio identificado e encaminhado'
+  blockForwardedToArea?: string; // Área responsável para a qual o bloqueio foi encaminhado
+  blockProtocol?: string;
+  blockForwardedNotes?: string;
+  conferidoPor?: string;
+  conferidoEm?: string;
+  statusGeral?: 'pendente' | 'em_conferencia' | 'conforme' | 'com_ressalvas';
+}
+
+export interface AdministrativeCancellationData {
+  // Para cancelamentos administrativos (Distrato Unilateral / Bilateral)
+  inspectionCost: number; // Cálculo de vistoria
+  inspectionPhotoDate: string; // Data que foi tirada a foto da vistoria (YYYY-MM-DD)
+  // Validação: (Data de hoje - Data que foi tirada a foto) >= 30 dias considerada VENCIDA!
+  inspectionStatus: 'valida' | 'vencida';
+  daysSincePhoto: number;
+  inspectionNotes?: string;
+  hasConstruction: boolean; // Se o imóvel possui construção
+
+  // Roteiro Oficial de Conferência do Cancelamento Administrativo
+  conferenceData?: AdminConferenceData;
+
+  // Conferência Obrigatória de Bloqueios no Sistema S
+  sistemaSBlocks?: SistemaSBlockCategory[];
+
+  // Notificação via Cartório
+  hadCartorioNotification: boolean; // Notificação via cartório?
+  cartorioName?: string; // Cartório / Comarca
+  cartorioNotificationNumber?: string; // Número da Notificação / Prenotação
+  cartorioSentDate?: string; // Data de envio ao cartório
+  cartorioReturnDate?: string; // Data de retorno / recebimento
+  cartorioStatus?: string; // Status da notificação (Entregue, Notificado, Devolvido, etc.)
+  cartorioCostsAmount: number; // Custas de Cartório (R$)
+
+  // Custas de IPTU e IPTU em Aberto
+  iptuCostsAmount: number; // Custa de IPTU
+  iptuBaseValue: number; // Valor base do IPTU
+  iptuAdminRate: number; // Taxa administrativa (%) ex: 10%
+  iptuProportionalMonths: number; // Período proporcional (meses em aberto)
+  iptuPendingAmount: number; // IPTU em aberto calculado sobre taxa administrativa e período proporcional
+  wasteFeeAnnualAmount?: number; // Valor anual da taxa de lixo (R$)
+  wasteFeeProportionalAmount?: number; // Taxa de lixo proporcional à data do cancelamento (R$)
+
+  // Campos para Comentário Padronizado Administrativo
+  hasInspectionPhoto?: boolean; // POSSUI VISTORIA COM FOTO - SIM / NÃO
+  hasImprovements?: boolean; // POSSUI BENFEITORIA - SIM / NÃO
+  defaultingSinceDate?: string; // CLIENTE INADIMPLENTE DESDE: ex: 2025-10-10
+  iptuYearsDescription?: string; // ex: "2025 e 2026"
+  wasteFeeYearsDescription?: string; // TAXA DE LIXO DE ex: "2022, 2025 e 2026"
+  iptuAndWasteTotalAmount?: number; // R$ Custas totais (IPTU, Lixo, Cartório)
+  provisionedAmount?: number; // R$ PROVISIONADO a restituir
+  retainedAmount?: number; // R$ RETIDO do montante
+  refundInstallmentsCount?: number; // Quantidade de parcelas de restituição
+  refundInstallmentAmount?: number; // Valor de cada parcela de restituição
+  refundFirstDueDate?: string; // Vencimento da 1ª parcela de restituição
+  hasIptuPayment?: boolean; // Se haverá pagamento de IPTU
+  iptuPaymentAmount?: number; // Valor de IPTU a ser pago se houver
+  terminationReason?: string; // Motivo do cancelamento relatado pelo cliente
+  calculationDate?: string; // Data de cálculo fornecida (para o cálculo proporcional do dia inicial do ano vigente)
+  sublote?: string; // ex: "A5", "L6"
+  forwardingStatusText?: string; // ex: "PROCESSO ENCAMINHADO PARA CONFERENCIA E APROVACAO"
+}
+
+export interface ProcessTask {
+  /** Colunas originais da aba Dados Cadastrais do Google Sheets. */
+  customFields?: Record<string, string>;
+  id: string;
+  taskName: string;
+  processNumber: string; // Identificador do processo
+  processType: string;
+  
+  // Categorias Obrigatórias
+  category: ProcessCategory; // 'Distrato Unilateral' | 'Distrato Bilateral' | 'Acordo Jurídico'
+  
+  // Dados Obrigatórios para Revisão do Processo
+  clientId: string; // ID do Cliente
+  clientName: string; // Nome do Titular
+  clientDoc: string; // CPF
+  enterprise: string; // Obra / Empreendimento
+  loteamento: string; // Loteamento
+  quadra: string; // Quadra
+  lote: string; // Lote
+  sublote?: string; // Sublote / Etapa complementar (ex: 'A5', 'L6')
+  
+  companySpe: string; // SPE/Empresa responsável
+  currentAssignee: string; // Responsável atual
+  previousAssignee?: string;
+  assignedAt: string;
+  department: string;
+  priority: Priority;
+  openedAt: string;
+  expectedEndAt: string;
+  description: string;
+  notes?: string;
+  generatedProcessComment?: string; // Comentário padronizado do processo
+  generatedPaymentComment?: string; // Comentário padronizado de pagamento (tesouraria)
+  currentStageId: string;
+  currentStageStartedAt: string; // ISO - marks the 48h timer start!
+  currentStageDeadlineAt: string; // ISO - exact 48h mark!
+  customFields?: Record<string, string>;
+  isOverdueEver: boolean;
+  hasPayment?: boolean;
+
+  // Telas e Módulos Financeiros & Administrativos
+  agreementData?: SettlementAgreementData; // Para Acordo Jurídico / Cancelamento sob Acordo Judicial
+  distratoData?: DistratoScreenData; // Tela de Distrato (Obrigatória para todos)
+  adminCancellationData?: AdministrativeCancellationData; // Para Distrato Unilateral / Bilateral
+  
+  // Status de Arquivamento
+  isArchived?: boolean;
+  archivedAt?: string;
+  archivedBy?: string;
+  archiveDestination?: 'Arquivo Geral' | 'Depto Financeiro' | 'Arquivo & Financeiro';
+  archiveNotes?: string;
+
+  // Sub-entities
+  timers: StageTimerRecord[];
+  comments: CommentItem[];
+  pendings: PendingItem[];
+  documents: DocumentItem[];
+  payment?: PaymentDetails;
+  approvals: ApprovalAction[];
+  history: StageHistoryEntry[];
+  auditLogs: AuditLogEntry[];
+}

@@ -1,0 +1,713 @@
+import { addReportLogoToPdf } from '../utils/reportBranding';
+import React, { useState } from 'react';
+import {
+  BarChart3,
+  Download,
+  Printer,
+  FileSpreadsheet,
+  Clock,
+  AlertTriangle,
+  Building,
+  FileText,
+  CheckCircle,
+  Archive,
+} from 'lucide-react';
+import jsPDF from 'jspdf';
+import autoTable from 'jspdf-autotable';
+import { ProcessTask, Stage, User } from '../types';
+import { calculateSLA, formatDateTime, formatDuration, isTaskClosed, isTaskCompletedOrFinal } from '../utils/sla';
+import { exportArchiveRemittancePDF } from '../utils/processPdfExport';
+
+interface ReportsViewProps {
+  tasks: ProcessTask[];
+  stages: Stage[];
+  users: User[];
+  now: Date;
+}
+
+export const ReportsView: React.FC<ReportsViewProps> = ({
+  tasks,
+  stages,
+  users,
+  now,
+}) => {
+  const [isGeneratingPdf, setIsGeneratingPdf] = useState(false);
+  const [downloadSuccess, setDownloadSuccess] = useState(false);
+  const [pdfError, setPdfError] = useState<string | null>(null);
+
+  const completedTasks = tasks.filter((t) => isTaskCompletedOrFinal(t.currentStageId, stages));
+  const activeTasks = tasks.filter((t) => !isTaskClosed(t.currentStageId, stages));
+  const overdueTasks = tasks.filter((t) => {
+    if (isTaskClosed(t.currentStageId, stages)) return false;
+    const sla = calculateSLA(t.currentStageStartedAt, now);
+    return sla.isOverdue;
+  });
+  const tasksBreachedAnytime = tasks.filter((t) => t.isOverdueEver);
+
+  const departmentCounts: Record<string, number> = {};
+  tasks.forEach((t) => {
+    departmentCounts[t.department] = (departmentCounts[t.department] || 0) + 1;
+  });
+
+  const typeCounts: Record<string, number> = {};
+  tasks.forEach((t) => {
+    typeCounts[t.processType] = (typeCounts[t.processType] || 0) + 1;
+  });
+
+  const stageAverages = stages.map((stage) => {
+    let totalMs = 0;
+    let count = 0;
+
+    tasks.forEach((t) => {
+      t.timers.forEach((timer) => {
+        if (timer.stageId === stage.id && timer.elapsedMs > 0) {
+          totalMs += timer.elapsedMs;
+          count++;
+        }
+      });
+    });
+
+    const avgMs = count > 0 ? totalMs / count : 0;
+    return {
+      stage,
+      count,
+      avgFormatted: avgMs > 0 ? formatDuration(avgMs) : '0h (sem registros)',
+      avgMs,
+    };
+  });
+
+  // Client-side PDF Generation with jsPDF & jspdf-autotable
+  const handleDownloadPDF = () => {
+    try {
+      setIsGeneratingPdf(true);
+      const doc = new jsPDF({
+        orientation: 'portrait',
+        unit: 'mm',
+        format: 'a4',
+      });
+
+      const pageWidth = doc.internal.pageSize.getWidth();
+      const emitedAt = new Date().toLocaleString('pt-BR');
+
+      // Top Header Banner
+      doc.setFillColor(30, 41, 59); // slate-800
+      doc.rect(0, 0, pageWidth, 26, 'F');
+
+      doc.setTextColor(255, 255, 255);
+      doc.setFontSize(14);
+      doc.setFont('helvetica', 'bold');
+      doc.text('GestãoFluxo - Relatório Gerencial de Processos & SLA 48h', 38, 11);
+      addReportLogoToPdf(doc, 10, 4, 23, 17);
+
+      doc.setFontSize(8);
+      doc.setFont('helvetica', 'normal');
+      doc.setTextColor(203, 213, 225); // slate-300
+      doc.text(`Emissão oficial: ${emitedAt} | Sistema de Controle de Prazos e Tarefas Administrativas`, 14, 18);
+
+      let currentY = 34;
+
+      // Section: Resumo de Indicadores
+      doc.setTextColor(30, 41, 59);
+      doc.setFontSize(11);
+      doc.setFont('helvetica', 'bold');
+      doc.text('1. Resumo Executivo e Indicadores de Conformidade', 14, currentY);
+
+      currentY += 5;
+      autoTable(doc, {
+        startY: currentY,
+        head: [['Total Processos', 'Concluídos', 'Em Andamento', 'SLA Vencido Atualmente', 'Histórico com Atraso']],
+        body: [[
+          tasks.length.toString(),
+          completedTasks.length.toString(),
+          activeTasks.length.toString(),
+          overdueTasks.length.toString(),
+          tasksBreachedAnytime.length.toString(),
+        ]],
+        theme: 'grid',
+        headStyles: {
+          fillColor: [79, 70, 229], // indigo-600
+          textColor: 255,
+          fontStyle: 'bold',
+          fontSize: 8,
+          halign: 'center',
+        },
+        bodyStyles: {
+          fontSize: 9,
+          halign: 'center',
+          fontStyle: 'bold',
+        },
+        margin: { left: 14, right: 14 },
+      });
+
+      currentY = (doc as any).lastAutoTable.finalY + 10;
+
+      // Section: Processos Críticos / Vencidos
+      doc.setFontSize(11);
+      doc.setFont('helvetica', 'bold');
+      doc.setTextColor(190, 18, 60); // rose-700
+      doc.text('2. Processos com Violação de SLA de 48 Horas (Críticos / Atrasados)', 14, currentY);
+
+      currentY += 4;
+      const overdueTableRows = tasks
+        .filter((t) => {
+          const sla = calculateSLA(t.currentStageStartedAt, now);
+          return sla.isOverdue || t.isOverdueEver;
+        })
+        .map((t) => {
+          const sla = calculateSLA(t.currentStageStartedAt, now);
+          const stageName = stages.find((s) => s.id === t.currentStageId)?.name || '';
+          const delayText = sla.isOverdue ? `+${sla.formattedDelay}` : 'Histórico gravado';
+          return [
+            t.processNumber,
+            t.taskName,
+            t.clientName,
+            stageName,
+            t.currentAssignee,
+            formatDateTime(t.currentStageStartedAt),
+            delayText,
+          ];
+        });
+
+      if (overdueTableRows.length > 0) {
+        autoTable(doc, {
+          startY: currentY,
+          head: [['Processo', 'Tarefa', 'Cliente', 'Etapa', 'Responsável', 'Início Etapa', 'Atraso SLA']],
+          body: overdueTableRows,
+          theme: 'striped',
+          headStyles: {
+            fillColor: [225, 29, 72], // rose-600
+            textColor: 255,
+            fontStyle: 'bold',
+            fontSize: 7.5,
+          },
+          bodyStyles: {
+            fontSize: 7.5,
+            textColor: 50,
+          },
+          alternateRowStyles: {
+            fillColor: [255, 241, 242], // rose-50
+          },
+          columnStyles: {
+            0: { fontStyle: 'bold', cellWidth: 26 },
+            6: { fontStyle: 'bold', textColor: [190, 18, 60] },
+          },
+          margin: { left: 14, right: 14 },
+        });
+        currentY = (doc as any).lastAutoTable.finalY + 10;
+      } else {
+        doc.setFontSize(8.5);
+        doc.setFont('helvetica', 'italic');
+        doc.setTextColor(100);
+        doc.text('Nenhum processo com atraso ou violação de SLA registrado.', 14, currentY + 4);
+        currentY += 10;
+      }
+
+      // Check for page break if needed
+      if (currentY > 220) {
+        doc.addPage();
+        currentY = 20;
+      }
+
+      // Section: Produtividade por Responsável
+      doc.setFontSize(11);
+      doc.setFont('helvetica', 'bold');
+      doc.setTextColor(30, 41, 59);
+      doc.text('3. Desempenho e Produtividade por Responsável', 14, currentY);
+
+      currentY += 4;
+      const responsibleRows = users.map((user) => {
+        const userTasks = tasks.filter(
+          (t) => t.currentAssignee.toLowerCase() === user.name.toLowerCase()
+        );
+
+        let emAndamento = 0;
+        let vencidas = 0;
+        let finalizadas = 0;
+
+        userTasks.forEach((t) => {
+          const isCompleted = isTaskCompletedOrFinal(t.currentStageId, stages);
+          const sla = calculateSLA(t.currentStageStartedAt, now);
+          if (isCompleted) {
+            finalizadas++;
+          } else {
+            emAndamento++;
+            if (sla.isOverdue) vencidas++;
+          }
+        });
+
+        return [
+          user.name,
+          user.department,
+          userTasks.length.toString(),
+          emAndamento.toString(),
+          vencidas.toString(),
+          finalizadas.toString(),
+        ];
+      });
+
+      autoTable(doc, {
+        startY: currentY,
+        head: [['Responsável', 'Departamento', 'Total Atribuído', 'Em Andamento', 'Vencidas', 'Finalizadas']],
+        body: responsibleRows,
+        theme: 'grid',
+        headStyles: {
+          fillColor: [51, 65, 85], // slate-700
+          textColor: 255,
+          fontStyle: 'bold',
+          fontSize: 7.5,
+        },
+        bodyStyles: {
+          fontSize: 7.5,
+        },
+        columnStyles: {
+          0: { fontStyle: 'bold' },
+          4: { fontStyle: 'bold', textColor: [190, 18, 60] },
+          5: { fontStyle: 'bold', textColor: [16, 185, 129] },
+        },
+        margin: { left: 14, right: 14 },
+      });
+
+      currentY = (doc as any).lastAutoTable.finalY + 10;
+
+      // Check for page break
+      if (currentY > 220) {
+        doc.addPage();
+        currentY = 20;
+      }
+
+      // Section: Lista Completa de Processos Ativos
+      doc.setFontSize(11);
+      doc.setFont('helvetica', 'bold');
+      doc.setTextColor(30, 41, 59);
+      doc.text('4. Relação Completa de Todos os Processos Cadastrados', 14, currentY);
+
+      currentY += 4;
+      const allTaskRows = tasks.map((t) => {
+        const isCompleted = isTaskClosed(t.currentStageId, stages);
+        const sla = calculateSLA(t.currentStageStartedAt, now, isCompleted);
+        const stageName = stages.find((s) => s.id === t.currentStageId)?.name || '';
+        return [
+          t.processNumber,
+          t.taskName,
+          t.clientName,
+          `${t.quadra}/${t.lote}`,
+          stageName,
+          t.currentAssignee,
+          sla.statusLabel,
+          t.priority.toUpperCase(),
+        ];
+      });
+
+      autoTable(doc, {
+        startY: currentY,
+        head: [['Processo', 'Tarefa', 'Cliente', 'Qd/Lt', 'Etapa', 'Responsável', 'Status SLA', 'Prioridade']],
+        body: allTaskRows,
+        theme: 'striped',
+        headStyles: {
+          fillColor: [79, 70, 229],
+          textColor: 255,
+          fontStyle: 'bold',
+          fontSize: 7,
+        },
+        bodyStyles: {
+          fontSize: 7,
+        },
+        columnStyles: {
+          0: { fontStyle: 'bold' },
+        },
+        margin: { left: 14, right: 14 },
+      });
+
+      // Footer Page numbers
+      const totalPages = doc.getNumberOfPages();
+      for (let i = 1; i <= totalPages; i++) {
+        doc.setPage(i);
+        doc.setFontSize(7.5);
+        doc.setTextColor(148, 163, 184); // slate-400
+        doc.text(
+          `GestãoFluxo • Relatório de SLA 48h • Página ${i} de ${totalPages}`,
+          pageWidth / 2,
+          doc.internal.pageSize.getHeight() - 8,
+          { align: 'center' }
+        );
+      }
+
+      // Save PDF
+      const fileName = `Relatorio_GestaoFluxo_SLA48h_${new Date().toISOString().slice(0, 10)}.pdf`;
+      doc.save(fileName);
+
+      setIsGeneratingPdf(false);
+      setPdfError(null);
+      setDownloadSuccess(true);
+      setTimeout(() => setDownloadSuccess(false), 4000);
+    } catch (err: any) {
+      console.warn('Aviso gerando PDF:', err?.message || err);
+      setIsGeneratingPdf(false);
+      setPdfError('Não foi possível gerar o arquivo PDF. Tente novamente ou use a opção de Exportar CSV.');
+    }
+  };
+
+  // Export to CSV
+  const handleExportCSV = () => {
+    const headers = [
+      'Processo',
+      'Tarefa',
+      'Tipo',
+      'Cliente',
+      'CPF_CNPJ',
+      'Empreendimento',
+      'Quadra',
+      'Lote',
+      'SPE',
+      'Etapa_Atual',
+      'Responsavel',
+      'Departamento',
+      'Prioridade',
+      'Data_Abertura',
+      'Prazo_Etapa',
+      'Status_SLA',
+      'Atraso_Horas',
+    ];
+
+    const rows = tasks.map((t) => {
+      const isCompleted = isTaskClosed(t.currentStageId, stages);
+      const sla = calculateSLA(t.currentStageStartedAt, now, isCompleted);
+      const stageName = stages.find((s) => s.id === t.currentStageId)?.name || '';
+      const delayHours = sla.isOverdue ? Math.round(sla.delayMs / (1000 * 3600)) : 0;
+
+      return [
+        `"${t.processNumber}"`,
+        `"${t.taskName.replace(/"/g, '""')}"`,
+        `"${t.processType}"`,
+        `"${t.clientName.replace(/"/g, '""')}"`,
+        `"${t.clientDoc}"`,
+        `"${t.enterprise}"`,
+        `"${t.quadra}"`,
+        `"${t.lote}"`,
+        `"${t.companySpe}"`,
+        `"${stageName}"`,
+        `"${t.currentAssignee}"`,
+        `"${t.department}"`,
+        `"${t.priority}"`,
+        `"${formatDateTime(t.openedAt)}"`,
+        `"${formatDateTime(t.currentStageDeadlineAt)}"`,
+        `"${sla.statusLabel}"`,
+        delayHours,
+      ].join(';');
+    });
+
+    const csvContent = '\uFEFF' + [headers.join(';'), ...rows].join('\n');
+    const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement('a');
+    link.setAttribute('href', url);
+    link.setAttribute('download', `Relatorio_Processos_SLA48h_${new Date().toISOString().slice(0, 10)}.csv`);
+    document.body.appendChild(link);
+    link.click();
+    document.body.removeChild(link);
+  };
+
+  return (
+    <div className="space-y-6 pb-12 print:p-0">
+      <div className="bg-white p-5 rounded-2xl border border-slate-200 shadow-xs flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+        <div>
+          <h1 className="text-xl font-black text-slate-900 tracking-tight flex items-center gap-2">
+            <BarChart3 className="w-5 h-5 text-indigo-600" />
+            Relatórios Gerenciais & Métricas de SLA
+          </h1>
+          <p className="text-xs text-slate-500 mt-0.5">
+            Estatísticas de conformidade com prazo de 48h, tempos médios por etapa e responsáveis.
+          </p>
+        </div>
+
+        <div className="flex flex-wrap items-center gap-2">
+          {/* Download PDF Button with jsPDF */}
+          <button
+            onClick={handleDownloadPDF}
+            disabled={isGeneratingPdf}
+            className="flex items-center gap-1.5 px-3.5 py-2 rounded-lg text-xs font-bold bg-indigo-600 hover:bg-indigo-700 disabled:opacity-50 text-white shadow-2xs transition active:scale-95 cursor-pointer"
+            title="Baixar Relatório em PDF formatado"
+          >
+            <Download className="w-4 h-4" />
+            {isGeneratingPdf ? 'Gerando PDF...' : 'Baixar Relatório PDF'}
+          </button>
+
+          <button
+            onClick={handleExportCSV}
+            className="flex items-center gap-1.5 px-3.5 py-2 rounded-lg text-xs font-bold bg-emerald-600 hover:bg-emerald-700 text-white shadow-2xs transition active:scale-95 cursor-pointer"
+          >
+            <FileSpreadsheet className="w-4 h-4" />
+            Exportar Excel / CSV
+          </button>
+
+          <button
+            onClick={() => exportArchiveRemittancePDF(tasks)}
+            className="flex items-center gap-1.5 px-3.5 py-2 rounded-lg text-xs font-bold bg-purple-700 hover:bg-purple-800 text-white shadow-2xs transition active:scale-95 cursor-pointer"
+            title="Gerar Guia de Remessa dos Processos Arquivados para o Arquivo e Financeiro"
+          >
+            <Archive className="w-4 h-4" />
+            Guia de Remessa (Arquivo & Financeiro)
+          </button>
+
+          <button
+            onClick={() => window.print()}
+            className="flex items-center gap-1.5 px-3 py-2 rounded-lg text-xs font-semibold bg-slate-100 hover:bg-slate-200 text-slate-800 border border-slate-300 transition cursor-pointer"
+          >
+            <Printer className="w-4 h-4" />
+            Imprimir
+          </button>
+        </div>
+      </div>
+
+      {downloadSuccess && (
+        <div className="p-3 bg-emerald-50 border border-emerald-200 rounded-xl text-xs text-emerald-800 flex items-center gap-2 font-semibold">
+          <CheckCircle className="w-4 h-4 text-emerald-600" />
+          <span>Relatório em PDF gerado e baixado com sucesso!</span>
+        </div>
+      )}
+
+      {pdfError && (
+        <div className="p-3 bg-rose-50 border border-rose-200 rounded-xl text-xs text-rose-800 flex items-center justify-between gap-2 font-semibold">
+          <div className="flex items-center gap-2">
+            <AlertTriangle className="w-4 h-4 text-rose-600" />
+            <span>{pdfError}</span>
+          </div>
+          <button
+            type="button"
+            onClick={() => setPdfError(null)}
+            className="text-xs text-rose-500 hover:text-rose-700 font-bold cursor-pointer"
+          >
+            ✕
+          </button>
+        </div>
+      )}
+
+      <div className="grid grid-cols-2 sm:grid-cols-4 gap-4">
+        <div className="bg-white p-4 rounded-xl border border-slate-200 shadow-xs">
+          <div className="text-xs font-bold text-slate-500 uppercase tracking-wider">
+            Total Concluídos
+          </div>
+          <div className="text-2xl font-black text-emerald-700 mt-1">{completedTasks.length}</div>
+          <div className="text-[11px] text-slate-400 mt-0.5">Finalizados com sucesso</div>
+        </div>
+
+        <div className="bg-white p-4 rounded-xl border border-slate-200 shadow-xs">
+          <div className="text-xs font-bold text-slate-500 uppercase tracking-wider">
+            Processos Pendentes
+          </div>
+          <div className="text-2xl font-black text-indigo-700 mt-1">{activeTasks.length}</div>
+          <div className="text-[11px] text-slate-400 mt-0.5">Em trâmite na esteira</div>
+        </div>
+
+        <div className="bg-white p-4 rounded-xl border border-rose-200 bg-rose-50/20 shadow-xs">
+          <div className="text-xs font-bold text-rose-800 uppercase tracking-wider">
+            Atualmente Vencidos
+          </div>
+          <div className="text-2xl font-black text-rose-700 mt-1">{overdueTasks.length}</div>
+          <div className="text-[11px] text-rose-600 font-medium mt-0.5">SLA 48h violado</div>
+        </div>
+
+        <div className="bg-white p-4 rounded-xl border border-amber-200 bg-amber-50/20 shadow-xs">
+          <div className="text-xs font-bold text-amber-800 uppercase tracking-wider">
+            Passaram do Prazo (Histórico)
+          </div>
+          <div className="text-2xl font-black text-amber-900 mt-1">
+            {tasksBreachedAnytime.length}
+          </div>
+          <div className="text-[11px] text-amber-700 font-medium mt-0.5">Registros com atraso</div>
+        </div>
+      </div>
+
+      <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+        <div className="bg-white p-5 rounded-xl border border-slate-200 shadow-xs space-y-4">
+          <h3 className="text-sm font-bold text-slate-900 flex items-center gap-2">
+            <Clock className="w-4 h-4 text-indigo-600" />
+            Tempo Médio por Etapa
+          </h3>
+          <div className="divide-y divide-slate-100 max-h-96 overflow-y-auto">
+            {stageAverages.map(({ stage, count, avgFormatted }) => (
+              <div key={stage.id} className="py-2.5 flex items-center justify-between text-xs">
+                <div>
+                  <span className="font-semibold text-slate-800">{stage.order}. {stage.name}</span>
+                  <span className="text-[10px] text-slate-400 ml-2">({count} passagens registradas)</span>
+                </div>
+                <span className="font-mono font-bold text-indigo-700 bg-indigo-50 px-2 py-0.5 rounded border border-indigo-200">
+                  {avgFormatted}
+                </span>
+              </div>
+            ))}
+          </div>
+        </div>
+
+        <div className="bg-white p-5 rounded-xl border border-slate-200 shadow-xs space-y-5">
+          <div>
+            <h3 className="text-sm font-bold text-slate-900 flex items-center gap-2 mb-3">
+              <Building className="w-4 h-4 text-indigo-600" />
+              Volume por Departamento / Setor
+            </h3>
+            <div className="space-y-2">
+              {Object.entries(departmentCounts).map(([dept, count]) => (
+                <div key={dept} className="flex items-center justify-between text-xs bg-slate-50 p-2.5 rounded-lg">
+                  <span className="font-medium text-slate-800">{dept}</span>
+                  <span className="font-bold text-slate-900 font-mono">{count} processo(s)</span>
+                </div>
+              ))}
+            </div>
+          </div>
+
+          <div className="pt-3 border-t border-slate-100">
+            <h3 className="text-sm font-bold text-slate-900 flex items-center gap-2 mb-3">
+              <BarChart3 className="w-4 h-4 text-indigo-600" />
+              Volume por Tipo de Processo
+            </h3>
+            <div className="space-y-2">
+              {Object.entries(typeCounts).map(([type, count]) => (
+                <div key={type} className="flex items-center justify-between text-xs bg-slate-50 p-2.5 rounded-lg">
+                  <span className="font-medium text-slate-800">{type}</span>
+                  <span className="font-bold text-indigo-700 font-mono">{count}</span>
+                </div>
+              ))}
+            </div>
+          </div>
+        </div>
+      </div>
+
+      {/* SEÇÃO DE PROCESSOS ARQUIVADOS & REMESSA PARA ARQUIVO GERAL E FINANCEIRO */}
+      <div className="bg-white p-5 rounded-xl border border-slate-200 shadow-xs space-y-4">
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-slate-100 pb-3">
+          <div>
+            <h3 className="text-sm font-bold text-slate-900 flex items-center gap-2">
+              <Archive className="w-4 h-4 text-purple-600" />
+              Processos Arquivados & Guia de Remessa (Arquivo Geral & Depto Financeiro)
+            </h3>
+            <p className="text-xs text-slate-500 mt-0.5">
+              Relação de dossiês finalizados com opção de arquivado para remessa física ou liquidação contábil.
+            </p>
+          </div>
+
+          <button
+            onClick={() => exportArchiveRemittancePDF(tasks)}
+            className="px-3.5 py-1.5 rounded-lg text-xs font-bold bg-purple-700 hover:bg-purple-800 text-white shadow-xs transition flex items-center gap-1.5 cursor-pointer self-start sm:self-auto"
+          >
+            <Download className="w-3.5 h-3.5" />
+            Gerar Guia de Remessa em PDF
+          </button>
+        </div>
+
+        {tasks.filter((t) => t.isArchived).length > 0 ? (
+          <div className="overflow-x-auto">
+            <table className="w-full text-left text-xs border-collapse">
+              <thead>
+                <tr className="bg-purple-50/50 border-b border-purple-100 text-purple-900 font-bold uppercase text-[10px]">
+                  <th className="py-2.5 px-3">Processo</th>
+                  <th className="py-2.5 px-3">ID Cliente</th>
+                  <th className="py-2.5 px-3">Titular</th>
+                  <th className="py-2.5 px-3">Categoria</th>
+                  <th className="py-2.5 px-3">Loteamento / Quadra / Lote</th>
+                  <th className="py-2.5 px-3">Destino da Remessa</th>
+                  <th className="py-2.5 px-3">Data Arquivado</th>
+                  <th className="py-2.5 px-3 text-right">Ação</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-slate-100">
+                {tasks
+                  .filter((t) => t.isArchived)
+                  .map((t) => (
+                    <tr key={t.id} className="hover:bg-slate-50">
+                      <td className="py-2 px-3 font-mono font-bold text-purple-800">{t.processNumber}</td>
+                      <td className="py-2 px-3 font-mono text-slate-600">{t.clientId || 'CLI-0000'}</td>
+                      <td className="py-2 px-3 font-semibold text-slate-900">{t.clientName}</td>
+                      <td className="py-2 px-3 text-slate-700">{t.category}</td>
+                      <td className="py-2 px-3 text-slate-600">{t.enterprise} ({t.quadra}/{t.lote})</td>
+                      <td className="py-2 px-3">
+                        <span className="px-2 py-0.5 rounded text-[10px] font-bold bg-purple-100 text-purple-800 border border-purple-200">
+                          {t.archiveDestination || 'Arquivo & Financeiro'}
+                        </span>
+                      </td>
+                      <td className="py-2 px-3 text-[11px] text-slate-500 font-mono">
+                        {t.archivedAt ? formatDateTime(t.archivedAt) : 'Registrado'}
+                      </td>
+                      <td className="py-2 px-3 text-right">
+                        <button
+                          onClick={() => exportArchiveRemittancePDF([t], t.processNumber)}
+                          className="text-[11px] font-bold text-indigo-600 hover:text-indigo-800 underline cursor-pointer"
+                        >
+                          Guia Individual
+                        </button>
+                      </td>
+                    </tr>
+                  ))}
+              </tbody>
+            </table>
+          </div>
+        ) : (
+          <div className="p-4 bg-slate-50 rounded-xl border border-slate-200 text-center text-xs text-slate-500">
+            Nenhum processo marcado com a opção "Arquivado" no momento. Ao abrir os detalhes de um processo, clique em <strong>"Arquivar"</strong> para incluir nesta remessa oficial.
+          </div>
+        )}
+      </div>
+
+      <div className="bg-white p-5 rounded-xl border border-slate-200 shadow-xs space-y-4">
+        <div>
+          <h3 className="text-sm font-bold text-slate-900 flex items-center gap-2">
+            <AlertTriangle className="w-4 h-4 text-rose-600" />
+            Processos que Ultrapassaram o SLA de 48 Horas
+          </h3>
+          <p className="text-xs text-slate-500 mt-0.5">
+            Conforme a Seção 4 e 23, o sistema mantém o histórico de atraso gravado permanentemente.
+          </p>
+        </div>
+
+        <div className="overflow-x-auto">
+          <table className="w-full text-left text-xs border-collapse">
+            <thead>
+              <tr className="bg-slate-50 border-b border-slate-200 text-slate-700 font-bold uppercase text-[11px]">
+                <th className="py-2.5 px-3">Processo</th>
+                <th className="py-2.5 px-3">Tarefa</th>
+                <th className="py-2.5 px-3">Cliente</th>
+                <th className="py-2.5 px-3">Etapa do Atraso</th>
+                <th className="py-2.5 px-3">Responsável</th>
+                <th className="py-2.5 px-3">Início</th>
+                <th className="py-2.5 px-3">Vencimento</th>
+                <th className="py-2.5 px-3 text-right">Tempo de Atraso</th>
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-slate-100">
+              {tasks
+                .filter((t) => {
+                  const sla = calculateSLA(t.currentStageStartedAt, now);
+                  return sla.isOverdue || t.isOverdueEver;
+                })
+                .map((t) => {
+                  const sla = calculateSLA(t.currentStageStartedAt, now);
+                  const stage = stages.find((s) => s.id === t.currentStageId);
+                  return (
+                    <tr key={t.id} className="hover:bg-slate-50">
+                      <td className="py-2.5 px-3 font-mono font-bold text-indigo-700">
+                        {t.processNumber}
+                      </td>
+                      <td className="py-2.5 px-3 font-semibold text-slate-900">{t.taskName}</td>
+                      <td className="py-2.5 px-3 text-slate-700">{t.clientName}</td>
+                      <td className="py-2.5 px-3 font-medium text-slate-800">{stage?.name}</td>
+                      <td className="py-2.5 px-3 text-slate-700">{t.currentAssignee}</td>
+                      <td className="py-2.5 px-3 font-mono text-[11px] text-slate-500">
+                        {formatDateTime(t.currentStageStartedAt)}
+                      </td>
+                      <td className="py-2.5 px-3 font-mono text-[11px] text-rose-700 font-semibold">
+                        {formatDateTime(t.currentStageDeadlineAt)}
+                      </td>
+                      <td className="py-2.5 px-3 text-right">
+                        <span className="font-mono text-xs font-bold text-rose-700 bg-rose-50 px-2 py-0.5 rounded border border-rose-200">
+                          {sla.isOverdue ? `+${sla.formattedDelay}` : 'Histórico gravado'}
+                        </span>
+                      </td>
+                    </tr>
+                  );
+                })}
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+  );
+};

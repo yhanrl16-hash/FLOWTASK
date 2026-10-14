@@ -1,0 +1,913 @@
+import React, { useState, useEffect } from 'react';
+import {
+  Search,
+  Filter,
+  Layers,
+  Kanban,
+  Table as TableIcon,
+  ChevronRight,
+  ArrowRightLeft,
+  Eye,
+  RotateCcw,
+  Pencil,
+  Plus,
+  FileSpreadsheet,
+  Trash2,
+  AlertTriangle,
+  Gavel,
+  Camera,
+  AlertOctagon,
+  CheckCircle2,
+  Building,
+  FileDown,
+} from 'lucide-react';
+import { ProcessTask, Stage, User, ProcessCategory } from '../types';
+import { calculateSLA, formatShortDateTime, formatShortTimer, isTaskClosed } from '../utils/sla';
+import { validateInspectionPhotoDate, formatBRL } from '../utils/processCalculations';
+import { exportProcessFullPDF } from '../utils/processPdfExport';
+
+interface ProcessListViewProps {
+  tasks: ProcessTask[];
+  stages: Stage[];
+  users: User[];
+  now: Date;
+  onOpenTask: (task: ProcessTask) => void;
+  onOpenStageChange: (task: ProcessTask) => void;
+  onOpenTransfer: (task: ProcessTask) => void;
+  onOpenEdit?: (task: ProcessTask) => void;
+  onDeleteTask?: (taskId: string) => void;
+  onOpenNewTask?: () => void;
+  onOpenGoogleSheets?: () => void;
+  onRestoreMockTasks?: () => void;
+  title?: string;
+  defaultFilter?: { key: string; value: string };
+}
+
+export const ProcessListView: React.FC<ProcessListViewProps> = ({
+  tasks,
+  stages,
+  users,
+  now,
+  onOpenTask,
+  onOpenStageChange,
+  onOpenTransfer,
+  onOpenEdit,
+  onDeleteTask,
+  onOpenNewTask,
+  onOpenGoogleSheets,
+  onRestoreMockTasks,
+  title = 'Todos os Processos e Tarefas',
+  defaultFilter,
+}) => {
+  const [viewMode, setViewMode] = useState<'table' | 'kanban'>('table');
+  const [showAdvancedFilters, setShowAdvancedFilters] = useState(false);
+  const [taskToDelete, setTaskToDelete] = useState<ProcessTask | null>(null);
+
+  const [searchQuery, setSearchQuery] = useState('');
+  const [filterCategory, setFilterCategory] = useState<string>(
+    defaultFilter?.key === 'category' ? defaultFilter.value : ''
+  );
+  const [filterStage, setFilterStage] = useState<string>(
+    defaultFilter?.key === 'stage' ? defaultFilter.value : ''
+  );
+  const [filterAssignee, setFilterAssignee] = useState<string>(
+    defaultFilter?.key === 'assignee' ? defaultFilter.value : ''
+  );
+  const [filterDepartment, setFilterDepartment] = useState<string>('');
+  const [filterPriority, setFilterPriority] = useState<string>('');
+  const [filterSLA, setFilterSLA] = useState<string>(
+    defaultFilter?.key === 'sla' ? defaultFilter.value : ''
+  );
+  const [filterEnterprise, setFilterEnterprise] = useState<string>('');
+  const [filterQuadra, setFilterQuadra] = useState<string>('');
+  const [filterLote, setFilterLote] = useState<string>('');
+  const [filterSpe, setFilterSpe] = useState<string>('');
+
+  useEffect(() => {
+    if (defaultFilter) {
+      if (defaultFilter.key === 'stage') {
+        setFilterStage(defaultFilter.value);
+        setFilterSLA('');
+        setFilterAssignee('');
+        setFilterCategory('');
+      } else if (defaultFilter.key === 'sla') {
+        setFilterSLA(defaultFilter.value);
+        setFilterStage('');
+        setFilterAssignee('');
+        setFilterCategory('');
+      } else if (defaultFilter.key === 'assignee') {
+        setFilterAssignee(defaultFilter.value);
+        setFilterStage('');
+        setFilterSLA('');
+        setFilterCategory('');
+      } else if (defaultFilter.key === 'category') {
+        setFilterCategory(defaultFilter.value);
+        setFilterStage('');
+        setFilterSLA('');
+        setFilterAssignee('');
+      }
+    }
+  }, [defaultFilter]);
+
+  const enterprises = Array.from(new Set(tasks.map((t) => t.enterprise))).filter(Boolean);
+  const departments = Array.from(new Set(tasks.map((t) => t.department))).filter(Boolean);
+  const spes = Array.from(new Set(tasks.map((t) => t.companySpe))).filter(Boolean);
+
+  const resetFilters = () => {
+    setSearchQuery('');
+    setFilterCategory('');
+    setFilterStage('');
+    setFilterAssignee('');
+    setFilterDepartment('');
+    setFilterPriority('');
+    setFilterSLA('');
+    setFilterEnterprise('');
+    setFilterQuadra('');
+    setFilterLote('');
+    setFilterSpe('');
+  };
+
+  const hasActiveFilters = Boolean(
+    searchQuery ||
+    filterCategory ||
+    filterStage ||
+    filterAssignee ||
+    filterDepartment ||
+    filterPriority ||
+    filterSLA ||
+    filterEnterprise ||
+    filterQuadra ||
+    filterLote ||
+    filterSpe
+  );
+
+  const filteredTasks = tasks.filter((task) => {
+    if (searchQuery.trim()) {
+      const q = searchQuery.toLowerCase();
+      const match =
+        task.processNumber.toLowerCase().includes(q) ||
+        (task.clientId && task.clientId.toLowerCase().includes(q)) ||
+        (task.category && task.category.toLowerCase().includes(q)) ||
+        task.taskName.toLowerCase().includes(q) ||
+        task.clientName.toLowerCase().includes(q) ||
+        task.clientDoc.toLowerCase().includes(q) ||
+        task.enterprise.toLowerCase().includes(q) ||
+        (task.loteamento && task.loteamento.toLowerCase().includes(q)) ||
+        task.quadra.toLowerCase().includes(q) ||
+        task.lote.toLowerCase().includes(q) ||
+        task.companySpe.toLowerCase().includes(q);
+      if (!match) return false;
+    }
+
+    if (filterCategory && task.category !== filterCategory) return false;
+    if (filterStage && task.currentStageId !== filterStage) return false;
+    if (filterAssignee && task.currentAssignee.toLowerCase() !== filterAssignee.toLowerCase()) return false;
+    if (filterDepartment && task.department.toLowerCase() !== filterDepartment.toLowerCase()) return false;
+    if (filterPriority && task.priority !== filterPriority) return false;
+    if (filterEnterprise && task.enterprise !== filterEnterprise) return false;
+    if (filterQuadra && !task.quadra.toLowerCase().includes(filterQuadra.toLowerCase())) return false;
+    if (filterLote && !task.lote.toLowerCase().includes(filterLote.toLowerCase())) return false;
+    if (filterSpe && task.companySpe !== filterSpe) return false;
+
+    if (filterSLA) {
+      const isCompleted = isTaskClosed(task.currentStageId, stages);
+      const sla = calculateSLA(task.currentStageStartedAt, now, isCompleted);
+
+      if (filterSLA === 'dentro_do_prazo' && (sla.isOverdue || sla.remainingMs < 12 * 3600 * 1000)) return false;
+      if (filterSLA === 'proximo_do_vencimento' && (sla.isOverdue || sla.remainingMs >= 12 * 3600 * 1000 || sla.remainingMs < 4 * 3600 * 1000)) return false;
+      if (filterSLA === 'vencendo' && (sla.isOverdue || sla.remainingMs >= 4 * 3600 * 1000)) return false;
+      if (filterSLA === 'prazo_vencido' && !sla.isOverdue) return false;
+      if (filterSLA === 'vencidos_24h' && (!sla.isOverdue || sla.delayMs < 24 * 3600 * 1000)) return false;
+      if (filterSLA === 'vencidos_48h' && (!sla.isOverdue || sla.delayMs < 48 * 3600 * 1000)) return false;
+    }
+
+    return true;
+  });
+
+  const getPriorityBadge = (priority: string) => {
+    switch (priority) {
+      case 'urgente':
+        return <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded text-[10px] font-bold bg-rose-100 text-rose-800 border border-rose-300">🔴 Urgente</span>;
+      case 'alta':
+        return <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded text-[10px] font-bold bg-orange-100 text-orange-800 border border-orange-300">🟠 Alta</span>;
+      case 'normal':
+        return <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded text-[10px] font-medium bg-amber-50 text-amber-800 border border-amber-200">🟡 Normal</span>;
+      default:
+        return <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded text-[10px] font-medium bg-blue-50 text-blue-700 border border-blue-200">🔵 Baixa</span>;
+    }
+  };
+
+  return (
+    <div className="space-y-4 pb-12">
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 bg-white p-4 rounded-xl border border-slate-200 shadow-xs">
+        <div>
+          <h1 className="text-xl font-black text-slate-900 tracking-tight flex items-center gap-2">
+            <Layers className="w-5 h-5 text-indigo-600" />
+            {title}
+          </h1>
+          <p className="text-xs text-slate-500 mt-0.5">
+            Exibindo {filteredTasks.length} de {tasks.length} processo(s) cadastrado(s)
+          </p>
+        </div>
+
+        <div className="flex items-center gap-2 self-end sm:self-auto">
+          <div className="bg-slate-100 p-0.5 rounded-lg flex items-center border border-slate-200">
+            <button
+              onClick={() => setViewMode('table')}
+              className={`flex items-center gap-1.5 px-3 py-1.5 rounded-md text-xs font-bold transition cursor-pointer ${
+                viewMode === 'table' ? 'bg-white text-indigo-700 shadow-xs' : 'text-slate-600 hover:text-slate-900'
+              }`}
+            >
+              <TableIcon className="w-3.5 h-3.5" />
+              Tabela
+            </button>
+            <button
+              onClick={() => setViewMode('kanban')}
+              className={`flex items-center gap-1.5 px-3 py-1.5 rounded-md text-xs font-bold transition cursor-pointer ${
+                viewMode === 'kanban' ? 'bg-white text-indigo-700 shadow-xs' : 'text-slate-600 hover:text-slate-900'
+              }`}
+            >
+              <Kanban className="w-3.5 h-3.5" />
+              Kanban
+            </button>
+          </div>
+        </div>
+      </div>
+
+      <div className="bg-white p-4 rounded-xl border border-slate-200 shadow-xs space-y-3">
+        {/* Category Filter Pills */}
+        <div className="flex flex-wrap items-center gap-2 pt-1 border-b border-slate-100 pb-3">
+          <span className="text-[11px] font-bold text-slate-500 uppercase tracking-wider mr-1">
+            Categoria:
+          </span>
+          <button
+            type="button"
+            onClick={() => setFilterCategory('')}
+            className={`px-3 py-1.5 rounded-lg text-xs font-bold transition cursor-pointer ${
+              !filterCategory
+                ? 'bg-slate-900 text-white shadow-xs'
+                : 'bg-slate-100 text-slate-600 hover:bg-slate-200'
+            }`}
+          >
+            Todas ({tasks.length})
+          </button>
+          <button
+            type="button"
+            onClick={() => setFilterCategory('Distrato Unilateral')}
+            className={`px-3 py-1.5 rounded-lg text-xs font-bold transition cursor-pointer flex items-center gap-1.5 ${
+              filterCategory === 'Distrato Unilateral'
+                ? 'bg-amber-500 text-white shadow-xs'
+                : 'bg-amber-50 text-amber-800 border border-amber-200 hover:bg-amber-100'
+            }`}
+          >
+            <AlertTriangle className="w-3.5 h-3.5" />
+            Distrato Unilateral ({tasks.filter((t) => t.category === 'Distrato Unilateral').length})
+          </button>
+          <button
+            type="button"
+            onClick={() => setFilterCategory('Distrato Bilateral')}
+            className={`px-3 py-1.5 rounded-lg text-xs font-bold transition cursor-pointer flex items-center gap-1.5 ${
+              filterCategory === 'Distrato Bilateral'
+                ? 'bg-emerald-600 text-white shadow-xs'
+                : 'bg-emerald-50 text-emerald-800 border border-emerald-200 hover:bg-emerald-100'
+            }`}
+          >
+            <Building className="w-3.5 h-3.5" />
+            Distrato Bilateral ({tasks.filter((t) => t.category === 'Distrato Bilateral').length})
+          </button>
+          <button
+            type="button"
+            onClick={() => setFilterCategory('Acordo Jurídico')}
+            className={`px-3 py-1.5 rounded-lg text-xs font-bold transition cursor-pointer flex items-center gap-1.5 ${
+              filterCategory === 'Acordo Jurídico'
+                ? 'bg-blue-600 text-white shadow-xs'
+                : 'bg-blue-50 text-blue-800 border border-blue-200 hover:bg-blue-100'
+            }`}
+          >
+            <Gavel className="w-3.5 h-3.5" />
+            Acordo Jurídico ({tasks.filter((t) => t.category === 'Acordo Jurídico').length})
+          </button>
+        </div>
+
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
+          <div className="relative">
+            <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400" />
+            <input
+              type="text"
+              value={searchQuery}
+              onChange={(e) => setSearchQuery(e.target.value)}
+              placeholder="Buscar processo, cliente, CPF..."
+              className="w-full pl-9 pr-3 py-2 text-xs bg-slate-50 border border-slate-300 rounded-lg text-slate-900 focus:bg-white focus:outline-none focus:ring-2 focus:ring-indigo-500"
+            />
+          </div>
+
+          <div>
+            <select
+              value={filterStage}
+              onChange={(e) => setFilterStage(e.target.value)}
+              className="w-full py-2 px-3 text-xs bg-slate-50 border border-slate-300 rounded-lg text-slate-900 focus:bg-white focus:outline-none focus:ring-2 focus:ring-indigo-500"
+            >
+              <option value="">Todas as Etapas</option>
+              {stages.map((s) => (
+                <option key={s.id} value={s.id}>
+                  {s.order}. {s.name}
+                </option>
+              ))}
+            </select>
+          </div>
+
+          <div>
+            <select
+              value={filterAssignee}
+              onChange={(e) => setFilterAssignee(e.target.value)}
+              className="w-full py-2 px-3 text-xs bg-slate-50 border border-slate-300 rounded-lg text-slate-900 focus:bg-white focus:outline-none focus:ring-2 focus:ring-indigo-500"
+            >
+              <option value="">Todos os Responsáveis</option>
+              {users.map((u) => (
+                <option key={u.id} value={u.name}>
+                  {u.name} ({u.department})
+                </option>
+              ))}
+            </select>
+          </div>
+
+          <div>
+            <select
+              value={filterSLA}
+              onChange={(e) => setFilterSLA(e.target.value)}
+              className="w-full py-2 px-3 text-xs bg-slate-50 border border-slate-300 rounded-lg text-slate-900 focus:bg-white focus:outline-none focus:ring-2 focus:ring-indigo-500 font-semibold"
+            >
+              <option value="">Status SLA (Todos)</option>
+              <option value="dentro_do_prazo">🟢 No Prazo (&gt; 12h)</option>
+              <option value="proximo_do_vencimento">🟡 Próximo do Vencimento (&lt; 12h)</option>
+              <option value="vencendo">🟠 Vencendo (&lt; 4h)</option>
+              <option value="prazo_vencido">🔴 PRAZO VENCIDO (Total)</option>
+              <option value="vencidos_24h">⛔ Vencidos há mais de 24h</option>
+              <option value="vencidos_48h">🔥 Vencidos há mais de 48h</option>
+            </select>
+          </div>
+        </div>
+
+        <div className="flex items-center justify-between pt-1">
+          <button
+            onClick={() => setShowAdvancedFilters(!showAdvancedFilters)}
+            className="text-xs font-semibold text-indigo-600 hover:text-indigo-800 flex items-center gap-1 cursor-pointer"
+          >
+            <Filter className="w-3.5 h-3.5" />
+            {showAdvancedFilters ? 'Ocultar Filtros Adicionais' : 'Mais Filtros (Empreendimento, Quadra, Lote, SPE, Prioridade)'}
+          </button>
+
+          {hasActiveFilters && (
+            <button
+              onClick={resetFilters}
+              className="text-xs font-semibold text-rose-600 hover:text-rose-800 flex items-center gap-1 cursor-pointer"
+            >
+              <RotateCcw className="w-3.5 h-3.5" />
+              Limpar Todos os Filtros
+            </button>
+          )}
+        </div>
+
+        {showAdvancedFilters && (
+          <div className="pt-3 border-t border-slate-200 grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3">
+            <div>
+              <label className="block text-[11px] font-bold text-slate-600 mb-1">Empreendimento</label>
+              <select
+                value={filterEnterprise}
+                onChange={(e) => setFilterEnterprise(e.target.value)}
+                className="w-full py-1.5 px-2 text-xs bg-slate-50 border border-slate-300 rounded-lg text-slate-900"
+              >
+                <option value="">Todos</option>
+                {enterprises.map((e) => (
+                  <option key={e} value={e}>
+                    {e}
+                  </option>
+                ))}
+              </select>
+            </div>
+
+            <div>
+              <label className="block text-[11px] font-bold text-slate-600 mb-1">Quadra</label>
+              <input
+                type="text"
+                value={filterQuadra}
+                onChange={(e) => setFilterQuadra(e.target.value)}
+                placeholder="Ex: Qd 14"
+                className="w-full py-1.5 px-2 text-xs bg-slate-50 border border-slate-300 rounded-lg text-slate-900"
+              />
+            </div>
+
+            <div>
+              <label className="block text-[11px] font-bold text-slate-600 mb-1">Lote</label>
+              <input
+                type="text"
+                value={filterLote}
+                onChange={(e) => setFilterLote(e.target.value)}
+                placeholder="Ex: Lt 08"
+                className="w-full py-1.5 px-2 text-xs bg-slate-50 border border-slate-300 rounded-lg text-slate-900"
+              />
+            </div>
+
+            <div>
+              <label className="block text-[11px] font-bold text-slate-600 mb-1">Prioridade</label>
+              <select
+                value={filterPriority}
+                onChange={(e) => setFilterPriority(e.target.value)}
+                className="w-full py-1.5 px-2 text-xs bg-slate-50 border border-slate-300 rounded-lg text-slate-900"
+              >
+                <option value="">Todas</option>
+                <option value="baixa">Baixa</option>
+                <option value="normal">Normal</option>
+                <option value="alta">Alta</option>
+                <option value="urgente">Urgente</option>
+              </select>
+            </div>
+
+            <div>
+              <label className="block text-[11px] font-bold text-slate-600 mb-1">Departamento</label>
+              <select
+                value={filterDepartment}
+                onChange={(e) => setFilterDepartment(e.target.value)}
+                className="w-full py-1.5 px-2 text-xs bg-slate-50 border border-slate-300 rounded-lg text-slate-900"
+              >
+                <option value="">Todos</option>
+                {departments.map((d) => (
+                  <option key={d} value={d}>
+                    {d}
+                  </option>
+                ))}
+              </select>
+            </div>
+
+            <div>
+              <label className="block text-[11px] font-bold text-slate-600 mb-1">SPE / Construtora</label>
+              <select
+                value={filterSpe}
+                onChange={(e) => setFilterSpe(e.target.value)}
+                className="w-full py-1.5 px-2 text-xs bg-slate-50 border border-slate-300 rounded-lg text-slate-900"
+              >
+                <option value="">Todas</option>
+                {spes.map((s) => (
+                  <option key={s} value={s}>
+                    {s}
+                  </option>
+                ))}
+              </select>
+            </div>
+          </div>
+        )}
+      </div>
+
+      {viewMode === 'table' ? (
+        <div className="bg-white rounded-xl border border-slate-200 shadow-xs overflow-hidden">
+          <div className="overflow-x-auto">
+            <table className="w-full text-left text-xs border-collapse">
+              <thead>
+                <tr className="bg-slate-100/80 border-b border-slate-200 text-slate-700 font-bold uppercase tracking-wider text-[11px]">
+                  <th className="py-3 px-3.5">Processo</th>
+                  <th className="py-3 px-3.5">Tarefa</th>
+                  <th className="py-3 px-3.5">Cliente</th>
+                  <th className="py-3 px-3.5">Unidade / Empreendimento</th>
+                  <th className="py-3 px-3.5">Etapa</th>
+                  <th className="py-3 px-3.5">Responsável</th>
+                  <th className="py-3 px-3.5">Início Etapa</th>
+                  <th className="py-3 px-3.5">Prazo SLA</th>
+                  <th className="py-3 px-3.5 text-center">Timer 48h</th>
+                  <th className="py-3 px-3.5 text-center">Status</th>
+                  <th className="py-3 px-3.5 text-center">Prioridade</th>
+                  <th className="py-3 px-3.5 text-right">Ações</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-slate-100">
+                {filteredTasks.length === 0 ? (
+                  <tr>
+                    <td colSpan={12} className="py-12 px-4 text-center">
+                      {tasks.length === 0 ? (
+                        <div className="max-w-md mx-auto space-y-3">
+                          <div className="w-12 h-12 bg-emerald-100 text-emerald-700 rounded-full flex items-center justify-center mx-auto">
+                            <FileSpreadsheet className="w-6 h-6" />
+                          </div>
+                          <h4 className="text-sm font-bold text-slate-800">
+                            Sua base está limpa (0 processos)
+                          </h4>
+                          <p className="text-xs text-slate-500">
+                            Cadastre seu primeiro processo do zero ou vincule uma planilha do Google Sheets para sincronizar seus dados.
+                          </p>
+                          <div className="pt-2 flex flex-wrap items-center justify-center gap-2">
+                            {onOpenNewTask && (
+                              <button
+                                type="button"
+                                onClick={onOpenNewTask}
+                                className="px-3.5 py-1.5 text-xs font-bold bg-indigo-600 hover:bg-indigo-700 text-white rounded-lg shadow-xs transition cursor-pointer"
+                              >
+                                + Nova Tarefa
+                              </button>
+                            )}
+                            {onOpenGoogleSheets && (
+                              <button
+                                type="button"
+                                onClick={onOpenGoogleSheets}
+                                className="px-3.5 py-1.5 text-xs font-bold bg-emerald-600 hover:bg-emerald-700 text-white rounded-lg shadow-xs transition cursor-pointer"
+                              >
+                                Vincular Google Sheets
+                              </button>
+                            )}
+                            {onRestoreMockTasks && (
+                              <button
+                                type="button"
+                                onClick={onRestoreMockTasks}
+                                className="px-3 py-1.5 text-xs font-semibold bg-slate-100 hover:bg-slate-200 text-slate-700 rounded-lg transition cursor-pointer"
+                              >
+                                Restaurar Demonstração
+                              </button>
+                            )}
+                          </div>
+                        </div>
+                      ) : (
+                        <span className="text-slate-500 text-xs">
+                          Nenhum processo encontrado com os filtros aplicados.
+                        </span>
+                      )}
+                    </td>
+                  </tr>
+                ) : (
+                  filteredTasks.map((task) => {
+                    const currentStage = stages.find((s) => s.id === task.currentStageId);
+                    const isCompleted = isTaskClosed(task.currentStageId, stages);
+                    const sla = calculateSLA(task.currentStageStartedAt, now, isCompleted);
+                    const shortTimer = formatShortTimer(sla.remainingMs);
+
+                    return (
+                      <tr
+                        key={task.id}
+                        className={`hover:bg-slate-50/90 transition group ${
+                          sla.isOverdue && !isCompleted ? 'bg-rose-50/20' : ''
+                        }`}
+                      >
+                        <td className="py-3 px-3.5 whitespace-nowrap">
+                          <div className="flex items-center gap-1.5">
+                            <button
+                              onClick={() => onOpenTask(task)}
+                              className="font-mono font-black text-indigo-600 hover:text-indigo-900 hover:underline cursor-pointer block"
+                            >
+                              {task.processNumber}
+                            </button>
+                            <button
+                              type="button"
+                              onClick={(e) => {
+                                e.stopPropagation();
+                                exportProcessFullPDF(task, stages);
+                              }}
+                              className="p-1 text-slate-400 hover:text-rose-600 hover:bg-rose-50 rounded transition cursor-pointer"
+                              title="Exportar Relatório PDF deste Processo"
+                            >
+                              <FileDown className="w-3.5 h-3.5" />
+                            </button>
+                          </div>
+                          <div className="flex items-center gap-1 mt-0.5">
+                            <span
+                              className={`text-[9px] font-bold px-1.5 py-0.5 rounded border ${
+                                task.category === 'Acordo Jurídico'
+                                  ? 'bg-blue-50 text-blue-700 border-blue-200'
+                                  : task.category === 'Distrato Unilateral'
+                                  ? 'bg-amber-50 text-amber-800 border-amber-200'
+                                  : 'bg-emerald-50 text-emerald-700 border-emerald-200'
+                              }`}
+                            >
+                              {task.category || 'Distrato'}
+                            </span>
+                          </div>
+                        </td>
+
+                        <td className="py-3 px-3.5 max-w-[200px]">
+                          <div className="font-bold text-slate-900 truncate" title={task.taskName}>
+                            {task.taskName}
+                          </div>
+                          {/* Verificação e Alerta de Vistoria */}
+                          {task.adminCancellationData && (() => {
+                            const v = validateInspectionPhotoDate(
+                              task.adminCancellationData.inspectionPhotoDate,
+                              now
+                            );
+                            if (v.isExpired) {
+                              return (
+                                <span className="inline-flex items-center gap-1 text-[10px] font-extrabold text-red-700 bg-red-100 border border-red-300 px-1.5 py-0.2 rounded mt-0.5 shadow-2xs">
+                                  <AlertOctagon className="w-3 h-3 text-red-600" />
+                                  Vistoria Vencida ({v.daysSincePhoto}d)
+                                </span>
+                              );
+                            }
+                            return (
+                              <span className="inline-flex items-center gap-1 text-[10px] font-medium text-emerald-700 bg-emerald-50 px-1.5 py-0.2 rounded mt-0.5">
+                                <CheckCircle2 className="w-3 h-3 text-emerald-600" />
+                                Vistoria OK ({v.daysRemaining}d)
+                              </span>
+                            );
+                          })()}
+                        </td>
+
+                        <td className="py-3 px-3.5 max-w-[170px]">
+                          <div className="font-medium text-slate-800 truncate" title={task.clientName}>
+                            {task.clientName}
+                          </div>
+                          <div className="text-[10px] text-slate-400 font-mono">
+                            {task.clientDoc} • <strong className="text-slate-600">{task.clientId || 'CLI'}</strong>
+                          </div>
+                        </td>
+
+                        <td className="py-3 px-3.5 max-w-[180px]">
+                          <div className="font-semibold text-slate-700 truncate" title={task.enterprise}>
+                            {task.enterprise}
+                          </div>
+                          <div className="text-[10px] text-indigo-700 font-medium truncate" title={task.loteamento}>
+                            {task.loteamento || task.enterprise} ({task.quadra} • {task.lote})
+                          </div>
+                        </td>
+
+                        <td className="py-3 px-3.5 whitespace-nowrap">
+                          <span
+                            className={`inline-block px-2.5 py-1 rounded-md text-[11px] font-semibold border ${
+                              currentStage?.badgeBg || 'bg-slate-100 text-slate-700 border-slate-200'
+                            }`}
+                          >
+                            {currentStage?.name || 'Etapa Indefinida'}
+                          </span>
+                        </td>
+
+                        <td className="py-3 px-3.5 whitespace-nowrap">
+                          <div className="font-medium text-slate-900">{task.currentAssignee}</div>
+                          <div className="text-[10px] text-slate-400">{task.department}</div>
+                        </td>
+
+                        <td className="py-3 px-3.5 whitespace-nowrap font-mono text-[11px] text-slate-600">
+                          {formatShortDateTime(task.currentStageStartedAt)}
+                        </td>
+
+                        <td className="py-3 px-3.5 whitespace-nowrap font-mono text-[11px] text-slate-600">
+                          {formatShortDateTime(task.currentStageDeadlineAt)}
+                        </td>
+
+                        <td className="py-3 px-3.5 whitespace-nowrap text-center">
+                          {isCompleted ? (
+                            <span className="font-mono text-[11px] text-slate-400 font-medium">Finalizado</span>
+                          ) : (
+                            <span
+                              className={`font-mono text-xs font-black px-2 py-0.5 rounded ${
+                                sla.isOverdue
+                                  ? 'bg-rose-100 text-rose-700 border border-rose-300 animate-pulse'
+                                  : sla.remainingMs < 4 * 3600 * 1000
+                                  ? 'bg-orange-100 text-orange-800 border border-orange-300'
+                                  : sla.remainingMs < 12 * 3600 * 1000
+                                  ? 'bg-amber-50 text-amber-800'
+                                  : 'text-indigo-700'
+                              }`}
+                            >
+                              {shortTimer.text}
+                            </span>
+                          )}
+                        </td>
+
+                        <td className="py-3 px-3.5 whitespace-nowrap text-center">
+                          <span className={`inline-block px-2 py-0.5 rounded text-[10px] border ${sla.badgeClass}`}>
+                            {sla.statusLabel}
+                          </span>
+                        </td>
+
+                        <td className="py-3 px-3.5 whitespace-nowrap text-center">
+                          {getPriorityBadge(task.priority)}
+                        </td>
+
+                        <td className="py-3 px-3.5 whitespace-nowrap text-right">
+                          <div className="flex items-center justify-end gap-1">
+                            {onOpenEdit && (
+                              <button
+                                onClick={() => onOpenEdit(task)}
+                                className="p-1.5 text-amber-600 hover:text-amber-900 hover:bg-amber-50 rounded-md transition cursor-pointer"
+                                title="Editar Informações do Processo"
+                              >
+                                <Pencil className="w-4 h-4" />
+                              </button>
+                            )}
+                            <button
+                              type="button"
+                              onClick={(e) => {
+                                e.stopPropagation();
+                                exportProcessFullPDF(task, stages);
+                              }}
+                              className="p-1.5 text-rose-600 hover:text-rose-900 hover:bg-rose-50 rounded-md transition cursor-pointer"
+                              title="Exportar Relatório PDF deste Processo"
+                            >
+                              <FileDown className="w-4 h-4" />
+                            </button>
+                            <button
+                              onClick={() => onOpenTask(task)}
+                              className="p-1.5 text-indigo-600 hover:text-indigo-900 hover:bg-indigo-50 rounded-md transition cursor-pointer"
+                              title="Ver Detalhes do Processo"
+                            >
+                              <Eye className="w-4 h-4" />
+                            </button>
+                            <button
+                              onClick={() => onOpenStageChange(task)}
+                              className="p-1.5 text-blue-600 hover:text-blue-900 hover:bg-blue-50 rounded-md transition cursor-pointer"
+                              title="Avançar / Mudar Etapa"
+                            >
+                              <ChevronRight className="w-4 h-4" />
+                            </button>
+                            <button
+                              onClick={() => onOpenTransfer(task)}
+                              className="p-1.5 text-slate-500 hover:text-slate-800 hover:bg-slate-100 rounded-md transition cursor-pointer"
+                              title="Transferir Responsável"
+                            >
+                              <ArrowRightLeft className="w-4 h-4" />
+                            </button>
+                            {onDeleteTask && (
+                              <button
+                                onClick={() => setTaskToDelete(task)}
+                                className="p-1.5 text-rose-500 hover:text-rose-700 hover:bg-rose-50 rounded-md transition cursor-pointer"
+                                title="Excluir Processo"
+                              >
+                                <Trash2 className="w-4 h-4" />
+                              </button>
+                            )}
+                          </div>
+                        </td>
+                      </tr>
+                    );
+                  })
+                )}
+              </tbody>
+            </table>
+          </div>
+        </div>
+      ) : (
+        <div className="overflow-x-auto pb-4">
+          <div className="flex gap-4 min-w-[1200px]">
+            {stages.map((stage) => {
+              const stageTasks = filteredTasks.filter((t) => t.currentStageId === stage.id);
+              return (
+                <div
+                  key={stage.id}
+                  className="w-80 shrink-0 bg-slate-100/80 rounded-xl p-3 border border-slate-200 flex flex-col max-h-[750px]"
+                >
+                  <div className="flex items-center justify-between pb-2 mb-2 border-b border-slate-200">
+                    <div className="flex items-center gap-1.5 truncate">
+                      <span
+                        className="w-2.5 h-2.5 rounded-full shrink-0"
+                        style={{ backgroundColor: stage.color }}
+                      />
+                      <span className="text-xs font-bold text-slate-800 truncate" title={stage.name}>
+                        {stage.name}
+                      </span>
+                    </div>
+                    <span className="text-xs font-bold font-mono px-2 py-0.5 rounded-full bg-white text-slate-700 shadow-2xs">
+                      {stageTasks.length}
+                    </span>
+                  </div>
+
+                  <div className="flex-1 overflow-y-auto space-y-2.5 pr-1">
+                    {stageTasks.length === 0 ? (
+                      <div className="py-8 text-center text-xs text-slate-400 italic">
+                        Nenhuma tarefa nesta etapa
+                      </div>
+                    ) : (
+                      stageTasks.map((t) => {
+                        const isCompleted = isTaskClosed(t.currentStageId, stages);
+                        const sla = calculateSLA(t.currentStageStartedAt, now, isCompleted);
+                        return (
+                          <div
+                            key={t.id}
+                            onClick={() => onOpenTask(t)}
+                            className="bg-white p-3 rounded-lg border border-slate-200 shadow-2xs hover:shadow-md hover:border-indigo-400 transition cursor-pointer space-y-2"
+                          >
+                            <div className="flex items-center justify-between gap-1">
+                              <div className="flex items-center gap-1.5">
+                                <span className="font-mono text-xs font-black text-indigo-600">
+                                  {t.processNumber}
+                                </span>
+                                <span
+                                  className={`text-[9px] font-bold px-1.5 py-0.2 rounded border ${
+                                    t.category === 'Acordo Jurídico'
+                                      ? 'bg-blue-50 text-blue-700 border-blue-200'
+                                      : t.category === 'Distrato Unilateral'
+                                      ? 'bg-amber-50 text-amber-800 border-amber-200'
+                                      : 'bg-emerald-50 text-emerald-700 border-emerald-200'
+                                  }`}
+                                >
+                                  {t.category || 'Distrato'}
+                                </span>
+                              </div>
+                              <div className="flex items-center gap-1">
+                                {getPriorityBadge(t.priority)}
+                                <button
+                                  type="button"
+                                  onClick={(e) => {
+                                    e.stopPropagation();
+                                    exportProcessFullPDF(t, stages);
+                                  }}
+                                  className="p-1 text-slate-400 hover:text-rose-600 hover:bg-rose-50 rounded transition cursor-pointer"
+                                  title="Exportar Relatório PDF deste Processo"
+                                >
+                                  <FileDown className="w-3.5 h-3.5" />
+                                </button>
+                                {onOpenEdit && (
+                                  <button
+                                    onClick={(e) => {
+                                      e.stopPropagation();
+                                      onOpenEdit(t);
+                                    }}
+                                    className="p-1 text-slate-400 hover:text-amber-600 hover:bg-amber-50 rounded transition cursor-pointer"
+                                    title="Editar Informações"
+                                  >
+                                    <Pencil className="w-3.5 h-3.5" />
+                                  </button>
+                                )}
+                              </div>
+                            </div>
+
+                            <div>
+                              <h4 className="text-xs font-bold text-slate-900 line-clamp-1">{t.taskName}</h4>
+                              <p className="text-[11px] text-slate-500 mt-0.5 line-clamp-1">
+                                {t.clientName} ({t.clientId || 'CLI'}) • {t.enterprise} ({t.quadra}/{t.lote})
+                              </p>
+                              {t.adminCancellationData && (() => {
+                                const v = validateInspectionPhotoDate(t.adminCancellationData.inspectionPhotoDate, now);
+                                if (v.isExpired) {
+                                  return (
+                                    <span className="inline-flex items-center gap-1 text-[10px] font-extrabold text-red-700 bg-red-100 border border-red-300 px-1.5 py-0.2 rounded mt-1">
+                                      <AlertOctagon className="w-3 h-3 text-red-600" />
+                                      Vistoria Vencida ({v.daysSincePhoto}d)
+                                    </span>
+                                  );
+                                }
+                                return null;
+                              })()}
+                            </div>
+
+                            <div className="pt-1 flex items-center justify-between border-t border-slate-100 text-[11px]">
+                              <span className="text-slate-500 font-medium truncate max-w-[120px]">
+                                {t.currentAssignee}
+                              </span>
+                              <span
+                                className={`font-mono text-[10px] font-bold px-1.5 py-0.5 rounded border ${sla.badgeClass}`}
+                              >
+                                {sla.isOverdue ? `Atraso ${sla.formattedDelay}` : sla.formattedRemaining.split(' ')[0]}
+                              </span>
+                            </div>
+                          </div>
+                        );
+                      })
+                    )}
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+        </div>
+      )}
+
+      {taskToDelete && (
+        <div className="fixed inset-0 z-50 bg-slate-900/80 backdrop-blur-xs flex items-center justify-center p-3">
+          <div className="bg-white rounded-2xl max-w-md w-full p-6 shadow-2xl border border-slate-200 space-y-4">
+            <div className="flex items-center gap-3 text-rose-600">
+              <div className="w-10 h-10 rounded-full bg-rose-100 flex items-center justify-center">
+                <AlertTriangle className="w-5 h-5" />
+              </div>
+              <div>
+                <h3 className="font-bold text-slate-900 text-base">Excluir Processo</h3>
+                <p className="text-xs text-slate-500">Confirmação de exclusão permanente</p>
+              </div>
+            </div>
+
+            <p className="text-xs text-slate-600 leading-relaxed">
+              Tem certeza que deseja excluir o processo{' '}
+              <strong className="font-mono text-indigo-700 font-bold">{taskToDelete.processNumber}</strong>{' '}
+              ("{taskToDelete.taskName}")? Esta ação não pode ser desfeita.
+            </p>
+
+            <div className="flex items-center justify-end gap-2 pt-2">
+              <button
+                type="button"
+                onClick={() => setTaskToDelete(null)}
+                className="px-3.5 py-2 text-xs font-semibold text-slate-600 hover:text-slate-900 cursor-pointer"
+              >
+                Cancelar
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  if (onDeleteTask && taskToDelete) {
+                    onDeleteTask(taskToDelete.id);
+                  }
+                  setTaskToDelete(null);
+                }}
+                className="px-4 py-2 text-xs font-bold bg-rose-600 hover:bg-rose-700 text-white rounded-lg shadow-md cursor-pointer"
+              >
+                Sim, Excluir Processo
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+};
