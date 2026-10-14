@@ -61,7 +61,7 @@ export const NewProcessModal: React.FC<NewProcessModalProps> = ({
 }) => {
   const nextNum = String(existingCount + 1).padStart(4, '0');
   const [processNumber, setProcessNumber] = useState(`PROC-2026-${nextNum}`);
-  const [clientId, setClientId] = useState(`CLI-${nextNum}`);
+  const [clientId, setClientId] = useState('');
   const [formError, setFormError] = useState<string | null>(null);
   const [saleNumber, setSaleNumber] = useState('');
   const [lookupWork, setLookupWork] = useState('');
@@ -71,7 +71,7 @@ export const NewProcessModal: React.FC<NewProcessModalProps> = ({
   // 3 Categorias Obrigatórias
   const [category, setCategory] = useState<ProcessCategory>('Distrato Bilateral');
 
-  // Dados Obrigatórios para Revisão do Processo
+  // Dados Cadastrais (Preenchimento Opcional)
   const [taskName, setTaskName] = useState('');
   const [clientName, setClientName] = useState('');
   const [clientDoc, setClientDoc] = useState('');
@@ -212,7 +212,7 @@ export const NewProcessModal: React.FC<NewProcessModalProps> = ({
       setLote(value('Identificador'));
       setRegistry(data);
     } catch (error) {
-      setFormError(error instanceof Error ? error.message : 'Não foi possível consultar o cadastro.');
+      setFormError(`${error instanceof Error ? error.message : 'Não foi possível consultar o cadastro.'} Você pode preencher os dados manualmente ou salvar sem eles.`);
     } finally {
       setLookupLoading(false);
     }
@@ -228,14 +228,8 @@ export const NewProcessModal: React.FC<NewProcessModalProps> = ({
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
-    if (!saleNumber.trim() || !lookupWork.trim() || !registry) {
-      setFormError('Informe primeiro a obra e o número da venda e clique em Buscar e preencher para validar o cadastro.');
-      return;
-    }
-    if (!taskName.trim() || !clientName.trim() || !clientDoc.trim() || !clientId.trim()) {
-      setFormError(
-        'Por favor, preencha os campos obrigatórios assinalados com (*): Nome da Tarefa, ID do Cliente, Nome do Titular e CPF.'
-      );
+    if (!taskName.trim() || !processNumber.trim()) {
+      setFormError('Preencha o nome da tarefa e o número do processo. Os dados cadastrais são opcionais.');
       return;
     }
     setFormError(null);
@@ -298,11 +292,11 @@ export const NewProcessModal: React.FC<NewProcessModalProps> = ({
     let adminCancellationDataObj: AdministrativeCancellationData | undefined = undefined;
     if (category === 'Distrato Unilateral' || category === 'Distrato Bilateral') {
       adminCancellationDataObj = {
-        inspectionCost,
-        inspectionPhotoDate: photoDate,
+        inspectionCost: category !== 'Distrato Bilateral' ? inspectionCost : 0,
+        inspectionPhotoDate: category !== 'Distrato Bilateral' ? photoDate : '',
         inspectionStatus: inspectionValidation.status,
-        daysSincePhoto: inspectionValidation.daysSincePhoto,
-        inspectionNotes,
+        daysSincePhoto: category !== 'Distrato Bilateral' ? inspectionValidation.daysSincePhoto : 0,
+        inspectionNotes: category !== 'Distrato Bilateral' ? inspectionNotes : '',
         hasConstruction,
         hadCartorioNotification: hadCartorio,
         cartorioName,
@@ -334,7 +328,7 @@ export const NewProcessModal: React.FC<NewProcessModalProps> = ({
     const newTaskBase: ProcessTask = {
       id: typeof crypto !== 'undefined' && 'randomUUID' in crypto ? crypto.randomUUID() : `task-${Date.now()}`,
       processNumber: processNumber.trim(),
-      customFields: registry ? { ...registry, 'Venda': saleNumber, 'Obra': registry['Obra'] || lookupWork } : undefined,
+      customFields: { ...(registry || {}), 'Venda': saleNumber, 'Obra': registry?.['Obra'] || lookupWork },
       taskName: taskName.trim(),
       category,
       clientId: clientId.trim(),
@@ -479,7 +473,7 @@ export const NewProcessModal: React.FC<NewProcessModalProps> = ({
               </span>
             </h2>
             <p className="text-xs text-slate-300 mt-0.5">
-              Defina a categoria do processo, dados obrigatórios para revisão e parâmetros financeiros.
+              Defina a categoria do processo, os dados disponíveis e os parâmetros financeiros.
             </p>
           </div>
           <button
@@ -502,8 +496,8 @@ export const NewProcessModal: React.FC<NewProcessModalProps> = ({
             <h3 className="text-sm font-bold text-indigo-900">1. Identificação inicial: Obra e Venda *</h3>
             <p className="text-xs text-indigo-700">Informe primeiro a obra e o número da venda. A consulta localiza o cadastro antes de continuar com os demais dados do processo.</p>
             <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
-              <input aria-label="Número da venda" placeholder="Número da venda *" required value={saleNumber} onChange={e => {setSaleNumber(e.target.value); setRegistry(null);}} className="p-2 rounded border border-indigo-200 text-sm" />
-              <input aria-label="Obra" placeholder="Nome ou código da obra *" required value={lookupWork} onChange={e => {setLookupWork(e.target.value); setRegistry(null);}} className="p-2 rounded border border-indigo-200 text-sm" />
+              <input aria-label="Número da venda" placeholder="Número da venda (opcional)" value={saleNumber} onChange={e => {setSaleNumber(e.target.value); setRegistry(null);}} className="p-2 rounded border border-indigo-200 text-sm" />
+              <input aria-label="Obra" placeholder="Nome ou código da obra (opcional)" value={lookupWork} onChange={e => {setLookupWork(e.target.value); setRegistry(null);}} className="p-2 rounded border border-indigo-200 text-sm" />
               <button type="button" disabled={lookupLoading || !accessToken || !spreadsheetId || !saleNumber.trim() || !lookupWork.trim()} onClick={handleLookup} className="bg-indigo-700 disabled:opacity-50 text-white rounded p-2 text-sm font-bold">{lookupLoading ? 'Consultando...' : 'Buscar e preencher'}</button>
             </div>
             {registry && <p className="text-xs text-emerald-800 font-semibold">Cadastro encontrado: {clientName} — {enterprise}. Os demais campos da linha serão preservados no processo.</p>}
@@ -587,13 +581,13 @@ export const NewProcessModal: React.FC<NewProcessModalProps> = ({
           <div className="bg-white border border-slate-200 rounded-xl p-4 sm:p-5 space-y-4">
             <h3 className="text-xs font-bold text-slate-800 uppercase tracking-wider flex items-center gap-1.5 border-b border-slate-100 pb-2">
               <User className="w-4 h-4 text-indigo-600" />
-              Dados Obrigatórios para Revisão do Processo
+              Dados Cadastrais (Preenchimento Opcional)
             </h3>
 
             <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
               <div>
                 <label className="block text-[11px] font-bold text-slate-700 mb-1">
-                  ID do Cliente *
+                  ID do Cliente
                 </label>
                 <input
                   type="text"
@@ -601,13 +595,12 @@ export const NewProcessModal: React.FC<NewProcessModalProps> = ({
                   onChange={(e) => setClientId(e.target.value)}
                   placeholder="Ex: CLI-1049"
                   className="w-full text-xs p-2.5 bg-slate-50 border border-slate-300 rounded-lg font-mono font-bold text-slate-800 focus:bg-white"
-                  required
                 />
               </div>
 
               <div className="sm:col-span-2">
                 <label className="block text-[11px] font-bold text-slate-700 mb-1">
-                  Nome do Titular *
+                  Nome do Titular
                 </label>
                 <input
                   type="text"
@@ -615,13 +608,12 @@ export const NewProcessModal: React.FC<NewProcessModalProps> = ({
                   onChange={(e) => setClientName(e.target.value)}
                   placeholder="Ex: Carlos Eduardo de Oliveira"
                   className="w-full text-xs p-2.5 bg-slate-50 border border-slate-300 rounded-lg focus:bg-white"
-                  required
                 />
               </div>
 
               <div>
                 <label className="block text-[11px] font-bold text-slate-700 mb-1">
-                  CPF do Titular *
+                  CPF do Titular
                 </label>
                 <input
                   type="text"
@@ -629,7 +621,6 @@ export const NewProcessModal: React.FC<NewProcessModalProps> = ({
                   onChange={(e) => setClientDoc(e.target.value)}
                   placeholder="Ex: 000.000.000-00"
                   className="w-full text-xs p-2.5 bg-slate-50 border border-slate-300 rounded-lg font-mono focus:bg-white"
-                  required
                 />
               </div>
 
@@ -648,20 +639,19 @@ export const NewProcessModal: React.FC<NewProcessModalProps> = ({
 
               <div>
                 <label className="block text-[11px] font-bold text-slate-700 mb-1">
-                  Obra / Empreendimento *
+                  Obra / Empreendimento
                 </label>
                 <input
                   type="text"
                   value={enterprise}
                   onChange={(e) => setEnterprise(e.target.value)}
                   className="w-full text-xs p-2.5 bg-slate-50 border border-slate-300 rounded-lg focus:bg-white"
-                  required
                 />
               </div>
 
               <div className="sm:col-span-2">
                 <label className="block text-[11px] font-bold text-slate-700 mb-1">
-                  Loteamento *
+                  Loteamento
                 </label>
                 <input
                   type="text"
@@ -669,33 +659,30 @@ export const NewProcessModal: React.FC<NewProcessModalProps> = ({
                   onChange={(e) => setLoteamento(e.target.value)}
                   placeholder="Ex: Loteamento Residencial Ipês Premium"
                   className="w-full text-xs p-2.5 bg-slate-50 border border-slate-300 rounded-lg focus:bg-white"
-                  required
                 />
               </div>
 
               <div className="grid grid-cols-2 gap-2">
                 <div>
                   <label className="block text-[11px] font-bold text-slate-700 mb-1">
-                    Quadra *
+                    Quadra
                   </label>
                   <input
                     type="text"
                     value={quadra}
                     onChange={(e) => setQuadra(e.target.value)}
                     className="w-full text-xs p-2.5 bg-slate-50 border border-slate-300 rounded-lg font-bold text-indigo-700"
-                    required
                   />
                 </div>
                 <div>
                   <label className="block text-[11px] font-bold text-slate-700 mb-1">
-                    Lote *
+                    Lote
                   </label>
                   <input
                     type="text"
                     value={lote}
                     onChange={(e) => setLote(e.target.value)}
                     className="w-full text-xs p-2.5 bg-slate-50 border border-slate-300 rounded-lg font-bold text-indigo-700"
-                    required
                   />
                 </div>
                 <div>
@@ -1061,7 +1048,7 @@ export const NewProcessModal: React.FC<NewProcessModalProps> = ({
               <div className="flex items-center justify-between border-b border-amber-100 pb-2">
                 <h3 className="text-xs font-bold text-amber-900 uppercase tracking-wider flex items-center gap-1.5">
                   <Camera className="w-4 h-4 text-amber-600" />
-                  Cancelamento Administrativo: Vistoria, Cartório e IPTU Proporcional
+                  Cancelamento Administrativo: Cartório e IPTU Proporcional
                 </h3>
                 <span className="text-[11px] font-bold text-amber-800 bg-amber-50 px-2 py-0.5 rounded">
                   {category}
@@ -1069,7 +1056,7 @@ export const NewProcessModal: React.FC<NewProcessModalProps> = ({
               </div>
 
               {/* ALERTA DE VALIDAÇÃO DE VISTORIA (≥ 30 DIAS = VENCIDA) */}
-              {inspectionValidation.isExpired ? (
+              {category !== 'Distrato Bilateral' && (inspectionValidation.isExpired ? (
                 <div className="p-3.5 bg-red-50 border-2 border-red-500 rounded-xl text-xs text-red-900 flex items-start gap-2.5">
                   <AlertOctagon className="w-5 h-5 text-red-600 shrink-0 mt-0.5" />
                   <div>
@@ -1088,10 +1075,10 @@ export const NewProcessModal: React.FC<NewProcessModalProps> = ({
                     Vistoria Válida! Foto tirada há {inspectionValidation.daysSincePhoto} dias (restam {inspectionValidation.daysRemaining} dias de validade).
                   </span>
                 </div>
-              )}
+              ))}
 
               <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-                <div>
+                {category !== 'Distrato Bilateral' && (<div>
                   <label className="block text-[10px] font-bold text-slate-700 mb-1">
                     Data em que foi Tirada a Foto *
                   </label>
@@ -1102,9 +1089,9 @@ export const NewProcessModal: React.FC<NewProcessModalProps> = ({
                     className="w-full text-xs p-2 bg-slate-50 border border-slate-300 rounded-lg font-bold"
                     required
                   />
-                </div>
+                </div>)}
 
-                <div>
+                {category !== 'Distrato Bilateral' && (<div>
                   <label className="block text-[10px] font-bold text-slate-700 mb-1">
                     Custo da Vistoria (R$) *
                   </label>
@@ -1116,7 +1103,7 @@ export const NewProcessModal: React.FC<NewProcessModalProps> = ({
                     onChange={(e) => setInspectionCost(parseFloat(e.target.value) || 0)}
                     className="w-full text-xs p-2 bg-slate-50 border border-slate-300 rounded-lg"
                   />
-                </div>
+                </div>)}
 
                 <div className="flex items-center gap-2 p-2 rounded-lg border border-slate-200 bg-slate-50">
                   <div className="flex-1 text-xs">
