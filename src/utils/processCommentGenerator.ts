@@ -1,3 +1,4 @@
+import { getAdministrativeRefund } from './refundDeductions';
 import { ProcessTask } from '../types';
 
 /**
@@ -187,9 +188,8 @@ export function generateAdminCancellationComment(task: ProcessTask): string {
     ? admin.retainedAmount
     : (distrato?.calculatedRetentionAmount || agreement?.compensationAmount || 0);
 
-  const toReceive = distrato?.totalToReceive !== undefined
-    ? distrato.totalToReceive
-    : Math.max(0, provisionedVal - retainedVal);
+  const refund = getAdministrativeRefund(task);
+  const toReceive = refund.finalAmount;
 
   const hasRestituicao = toReceive > 0 || (provisionedVal > 0 && provisionedVal > retainedVal);
 
@@ -269,6 +269,12 @@ export function generateAdminCancellationComment(task: ProcessTask): string {
     }
   } else {
     lines.push('NÃO HÁ VALORES PROVISIONADOS A SEREM RESTITUIDOS.');
+  }
+
+  if (admin?.refundBaseAmount !== undefined || admin?.refundDeductions?.length) {
+    lines.push(`VALOR A RESTITUIR ANTES DAS PARCELAS: ${formatBRLCurrency(refund.base)}`);
+    for (const item of admin?.refundDeductions || []) lines.push(`PARCELA ${item.installment || 'NÃO INFORMADA'} | VENCIMENTO ${item.dueDate ? formatDateBR(item.dueDate) : 'NÃO INFORMADO'} | DESCONTO ${formatBRLCurrency(item.amount)}`);
+    lines.push(`VALOR FINAL A RESTITUIR: ${formatBRLCurrency(refund.finalAmount)}${admin?.refundFinalDueDate ? ` | VENCIMENTO ${formatDateBR(admin.refundFinalDueDate)}` : ''}`);
   }
 
   lines.push(hasConstrucao ? 'LOTE COM CONSTRUÇÃO.' : 'LOTE SEM CONSTRUÇÃO.');
@@ -418,3 +424,4 @@ export function getGeneratedCommentsForTask(task: ProcessTask): {
     paymentComment,
   };
 }
+
