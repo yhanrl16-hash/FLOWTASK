@@ -333,12 +333,14 @@ export const CancelamentoAdminTab: React.FC<CancelamentoAdminTabProps> = ({
     return DEFAULT_CONFERENCE_DOCUMENTS;
   });
 
-  const [conferenceRules, setConferenceRules] = useState<AdminConferenceRuleItem[]>(() => {
+  const [allConferenceRules, setConferenceRules] = useState<AdminConferenceRuleItem[]>(() => {
     if (initial.conferenceData?.rules && initial.conferenceData.rules.length > 0) {
       return initial.conferenceData.rules;
     }
     return DEFAULT_CONFERENCE_RULES;
   });
+
+  const conferenceRules = allConferenceRules.filter(rule => task.category !== 'Distrato Bilateral' || rule.ruleCategory !== 'vistoria');
 
   const [clientBlocks, setClientBlocks] = useState<AdminClientBlockItem[]>(() => {
     if (initial.conferenceData?.clientBlocks && initial.conferenceData.clientBlocks.length > 0) {
@@ -384,7 +386,7 @@ export const CancelamentoAdminTab: React.FC<CancelamentoAdminTabProps> = ({
 
   // Contadores de Conferência
   const docsCheckedCount = conferenceDocs.filter((d) => d.checked || d.notApplicable).length;
-  const rulesCheckedCount = conferenceRules.filter((r) => r.checked).length;
+  const rulesCheckedCount = conferenceRules.filter((r) => (task.category !== 'Distrato Bilateral' || r.ruleCategory !== 'vistoria') && r.checked).length;
   const blocksCheckedCount = clientBlocks.filter((b) => b.checked).length;
   const totalConferenceItems = conferenceDocs.length + conferenceRules.length + clientBlocks.length + 1;
   const totalCompletedItems =
@@ -510,7 +512,7 @@ export const CancelamentoAdminTab: React.FC<CancelamentoAdminTabProps> = ({
 
     const conferenceData: AdminConferenceData = {
       documents: conferenceDocs,
-      rules: conferenceRules,
+      rules: conferenceRules.filter(rule => task.category !== 'Distrato Bilateral' || rule.ruleCategory !== 'vistoria'),
       clientBlocks,
       hasClientBlockChecked,
       consultationResult,
@@ -523,11 +525,11 @@ export const CancelamentoAdminTab: React.FC<CancelamentoAdminTabProps> = ({
     };
 
     const data: AdministrativeCancellationData = {
-      inspectionCost,
-      inspectionPhotoDate: photoDate,
+      inspectionCost: task.category !== 'Distrato Bilateral' ? inspectionCost : 0,
+      inspectionPhotoDate: task.category !== 'Distrato Bilateral' ? photoDate : '',
       inspectionStatus: validation.status,
-      daysSincePhoto: validation.daysSincePhoto,
-      inspectionNotes,
+      daysSincePhoto: task.category !== 'Distrato Bilateral' ? validation.daysSincePhoto : 0,
+      inspectionNotes: task.category !== 'Distrato Bilateral' ? inspectionNotes : '',
       hasConstruction,
       conferenceData,
       sistemaSBlocks: blocks,
@@ -545,7 +547,7 @@ export const CancelamentoAdminTab: React.FC<CancelamentoAdminTabProps> = ({
       iptuPendingAmount: iptuCalc.totalPendingAmount,
        wasteFeeAnnualAmount: wasteFeeAnnual,
        wasteFeeProportionalAmount: wasteFeeCalc.proportionalAmount,
-      hasInspectionPhoto,
+      hasInspectionPhoto: task.category !== 'Distrato Bilateral' && hasInspectionPhoto,
       hasImprovements,
       defaultingSinceDate,
       iptuYearsDescription,
@@ -586,7 +588,7 @@ export const CancelamentoAdminTab: React.FC<CancelamentoAdminTabProps> = ({
             </div>
             <h3 className="text-lg font-bold text-white flex items-center gap-2">
               <Camera className="w-5 h-5 text-amber-400" />
-              Vistoria, Notificação via Cartório e Custas Administrativas
+              Notificação via Cartório e Custas Administrativas
             </h3>
             <p className="text-xs text-slate-300 mt-1 max-w-2xl">
               Controle rigoroso do prazo limite de 30 dias para foto de vistoria, certidão cartorária de notificação e cálculo proporcional de IPTU com taxa administrativa.
@@ -649,7 +651,7 @@ export const CancelamentoAdminTab: React.FC<CancelamentoAdminTabProps> = ({
             }`}
           >
             <Camera className="w-4 h-4" />
-            <span>Vistoria & Cartório</span>
+            <span>{task.category === 'Distrato Bilateral' ? 'Cartório' : 'Vistoria & Cartório'}</span>
             {validation.isExpired ? (
               <span className="text-[10px] px-1.5 py-0.5 rounded-full font-bold bg-rose-500 text-white">
                 Vencida ({validation.daysSincePhoto}d)
@@ -1053,7 +1055,7 @@ export const CancelamentoAdminTab: React.FC<CancelamentoAdminTabProps> = ({
 
                 {/* Lista Completa das 10 Conferências */}
                 <div className="space-y-3">
-                  {conferenceRules.map((rule, idx) => {
+                  {conferenceRules.filter(rule => task.category !== 'Distrato Bilateral' || rule.ruleCategory !== 'vistoria').map((rule, idx) => {
                     const isChecked = rule.checked;
                     const isPriority = rule.isPriority;
 
@@ -1458,6 +1460,7 @@ export const CancelamentoAdminTab: React.FC<CancelamentoAdminTabProps> = ({
       {/* ======================================================== */}
       {(activeSubTab === 'vistoria_cartorio' || activeSubTab === 'todos') && (
         <div className="space-y-6">
+          {task.category !== 'Distrato Bilateral' && (<>
           {/* ALERTA CRÍTICO: VALIDAÇÃO DA DATA DE VISTORIA */}
           {validation.isExpired ? (
             <div className="p-4 rounded-xl border-2 border-red-500 bg-red-50 text-red-900 shadow-sm animate-pulse-once">
@@ -1591,6 +1594,7 @@ export const CancelamentoAdminTab: React.FC<CancelamentoAdminTabProps> = ({
             </div>
           </div>
 
+          </>)}
           {/* Seção 2: Notificação via Cartório */}
           <div className="bg-white rounded-xl border border-slate-200 p-5 shadow-xs space-y-4">
             <div className="flex items-center justify-between border-b border-slate-100 pb-2">
@@ -1978,7 +1982,7 @@ export const CancelamentoAdminTab: React.FC<CancelamentoAdminTabProps> = ({
             </div>
 
             <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
-              <div>
+{task.category !== 'Distrato Bilateral' && (              <div>
                 <label className="block text-xs font-semibold text-slate-700 mb-1">
                   Possui Vistoria com Foto? *
                 </label>
@@ -2004,7 +2008,7 @@ export const CancelamentoAdminTab: React.FC<CancelamentoAdminTabProps> = ({
                     NÃO
                   </label>
                 </div>
-              </div>
+              </div>)}
 
               <div>
                 <label className="block text-xs font-semibold text-slate-700 mb-1">
@@ -2239,15 +2243,15 @@ export const CancelamentoAdminTab: React.FC<CancelamentoAdminTabProps> = ({
               sublote,
               adminCancellationData: {
                 ...task.adminCancellationData,
-                inspectionCost,
-                inspectionPhotoDate: photoDate,
+                inspectionCost: task.category !== 'Distrato Bilateral' ? inspectionCost : 0,
+                inspectionPhotoDate: task.category !== 'Distrato Bilateral' ? photoDate : '',
                 inspectionStatus: validation.status,
-                daysSincePhoto: validation.daysSincePhoto,
-                inspectionNotes,
+                daysSincePhoto: task.category !== 'Distrato Bilateral' ? validation.daysSincePhoto : 0,
+                inspectionNotes: task.category !== 'Distrato Bilateral' ? inspectionNotes : '',
                 hasConstruction,
                 conferenceData: {
                   documents: conferenceDocs,
-                  rules: conferenceRules,
+                  rules: conferenceRules.filter(rule => task.category !== 'Distrato Bilateral' || rule.ruleCategory !== 'vistoria'),
                   clientBlocks,
                   hasClientBlockChecked,
                   consultationResult,
@@ -2273,7 +2277,7 @@ export const CancelamentoAdminTab: React.FC<CancelamentoAdminTabProps> = ({
                 iptuPendingAmount: iptuCalc.totalPendingAmount,
        wasteFeeAnnualAmount: wasteFeeAnnual,
        wasteFeeProportionalAmount: wasteFeeCalc.proportionalAmount,
-                hasInspectionPhoto,
+                hasInspectionPhoto: task.category !== 'Distrato Bilateral' && hasInspectionPhoto,
                 hasImprovements,
                 defaultingSinceDate,
                 iptuYearsDescription,
