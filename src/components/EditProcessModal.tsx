@@ -326,14 +326,8 @@ export const EditProcessModal: React.FC<EditProcessModalProps> = ({
     e.preventDefault();
     setError('');
 
-    if (
-      !taskName.trim() ||
-      !clientName.trim() ||
-      !clientDoc.trim() ||
-      !processNumber.trim() ||
-      !clientId.trim()
-    ) {
-      setError('Por favor, preencha os campos obrigatórios (*).');
+    if (!taskName.trim() || !processNumber.trim()) {
+      setError('Preencha o nome da tarefa e o número do processo. Os dados cadastrais são opcionais.');
       return;
     }
 
@@ -457,11 +451,11 @@ export const EditProcessModal: React.FC<EditProcessModalProps> = ({
     let adminCancellationDataObj: AdministrativeCancellationData | undefined = undefined;
     if (category === 'Distrato Unilateral' || category === 'Distrato Bilateral') {
       adminCancellationDataObj = {
-        inspectionCost,
-        inspectionPhotoDate: photoDate,
+        inspectionCost: category !== 'Distrato Bilateral' ? inspectionCost : 0,
+        inspectionPhotoDate: category !== 'Distrato Bilateral' ? photoDate : '',
         inspectionStatus: inspectionValidation.status,
-        daysSincePhoto: inspectionValidation.daysSincePhoto,
-        inspectionNotes,
+        daysSincePhoto: category !== 'Distrato Bilateral' ? inspectionValidation.daysSincePhoto : 0,
+        inspectionNotes: category !== 'Distrato Bilateral' ? inspectionNotes : '',
         hasConstruction,
         hadCartorioNotification: hadCartorio,
         cartorioName,
@@ -583,7 +577,7 @@ export const EditProcessModal: React.FC<EditProcessModalProps> = ({
         <div className="border-b border-slate-200 bg-slate-50 px-4 flex space-x-1 overflow-x-auto shrink-0">
           {[
             { id: 'geral', label: '1. Categoria & Geral', icon: Calendar },
-            { id: 'revisao', label: '2. Dados de Revisão Obrigatórios', icon: User },
+            { id: 'revisao', label: '2. Dados Cadastrais', icon: User },
             { id: 'distrato', label: '3. Tela de Distrato', icon: Calculator },
             {
               id: 'especifico',
@@ -753,46 +747,43 @@ export const EditProcessModal: React.FC<EditProcessModalProps> = ({
           {activeTab === 'revisao' && (
             <div className="space-y-4">
               <div className="p-3 bg-indigo-50 border border-indigo-200 rounded-xl text-xs text-indigo-900 font-medium">
-                Os 6 campos abaixo são obrigatórios para a revisão do processo em qualquer uma das 3 categorias.
+                Os dados cadastrais são opcionais. Preencha o que estiver disponível; campos vazios não impedem o salvamento.
               </div>
 
               <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
                 <div>
                   <label className="block text-[11px] font-bold text-slate-700 mb-1">
-                    ID do Cliente *
+                    ID do Cliente
                   </label>
                   <input
                     type="text"
                     value={clientId}
                     onChange={(e) => setClientId(e.target.value)}
                     className="w-full text-xs p-2.5 bg-slate-50 border border-slate-300 rounded-lg font-mono font-bold"
-                    required
                   />
                 </div>
 
                 <div className="sm:col-span-2">
                   <label className="block text-[11px] font-bold text-slate-700 mb-1">
-                    Nome do Titular *
+                    Nome do Titular
                   </label>
                   <input
                     type="text"
                     value={clientName}
                     onChange={(e) => setClientName(e.target.value)}
                     className="w-full text-xs p-2.5 bg-slate-50 border border-slate-300 rounded-lg font-bold"
-                    required
                   />
                 </div>
 
                 <div>
                   <label className="block text-[11px] font-bold text-slate-700 mb-1">
-                    CPF do Titular *
+                    CPF do Titular
                   </label>
                   <input
                     type="text"
                     value={clientDoc}
                     onChange={(e) => setClientDoc(e.target.value)}
                     className="w-full text-xs p-2.5 bg-slate-50 border border-slate-300 rounded-lg font-mono"
-                    required
                   />
                 </div>
 
@@ -811,27 +802,25 @@ export const EditProcessModal: React.FC<EditProcessModalProps> = ({
 
                 <div>
                   <label className="block text-[11px] font-bold text-slate-700 mb-1">
-                    Obra / Empreendimento *
+                    Obra / Empreendimento
                   </label>
                   <input
                     type="text"
                     value={enterprise}
                     onChange={(e) => setEnterprise(e.target.value)}
                     className="w-full text-xs p-2.5 bg-slate-50 border border-slate-300 rounded-lg"
-                    required
                   />
                 </div>
 
                 <div className="sm:col-span-2">
                   <label className="block text-[11px] font-bold text-slate-700 mb-1">
-                    Loteamento *
+                    Loteamento
                   </label>
                   <input
                     type="text"
                     value={loteamento}
                     onChange={(e) => setLoteamento(e.target.value)}
                     className="w-full text-xs p-2.5 bg-slate-50 border border-slate-300 rounded-lg font-medium"
-                    required
                   />
                 </div>
 
@@ -1122,7 +1111,7 @@ export const EditProcessModal: React.FC<EditProcessModalProps> = ({
               ) : (
                 /* Formulário de Cancelamento Administrativo */
                 <div className="space-y-4">
-                  {inspectionValidation.isExpired ? (
+                  {category !== 'Distrato Bilateral' && (inspectionValidation.isExpired ? (
                     <div className="p-3 bg-red-50 border-2 border-red-500 rounded-xl text-xs text-red-900 flex items-center gap-2">
                       <AlertOctagon className="w-5 h-5 text-red-600 shrink-0" />
                       <span>
@@ -1136,10 +1125,10 @@ export const EditProcessModal: React.FC<EditProcessModalProps> = ({
                         Vistoria Válida! Tirada há {inspectionValidation.daysSincePhoto} dias.
                       </span>
                     </div>
-                  )}
+                  ))}
 
                   <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-                    <div>
+                    {category !== 'Distrato Bilateral' && (<div>
                       <label className="block text-[11px] font-bold text-slate-700 mb-1">
                         Data que foi Tirada a Foto *
                       </label>
@@ -1149,8 +1138,8 @@ export const EditProcessModal: React.FC<EditProcessModalProps> = ({
                         onChange={(e) => setPhotoDate(e.target.value)}
                         className="w-full text-xs p-2 bg-slate-50 border border-slate-300 rounded-lg font-bold"
                       />
-                    </div>
-                    <div>
+                    </div>)}
+                    {category !== 'Distrato Bilateral' && (<div>
                       <label className="block text-[11px] font-bold text-slate-700 mb-1">
                         Custo da Vistoria (R$)
                       </label>
@@ -1161,7 +1150,7 @@ export const EditProcessModal: React.FC<EditProcessModalProps> = ({
                         onChange={(e) => setInspectionCost(parseFloat(e.target.value) || 0)}
                         className="w-full text-xs p-2 bg-slate-50 border border-slate-300 rounded-lg"
                       />
-                    </div>
+                    </div>)}
                     <div className="flex items-center gap-2 p-2 rounded-lg border border-slate-200 bg-slate-50">
                       <div className="flex-1 text-xs">
                         <span className="font-bold text-slate-800 block">Possui Construção?</span>
