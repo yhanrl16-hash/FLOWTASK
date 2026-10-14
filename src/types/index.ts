@@ -343,6 +343,10 @@ export interface RefundDeduction {
 }
 
 export interface AdministrativeCancellationData {
+  administrativeNotes?: string;
+  requestDate?: string;
+  formalizationDate?: string;
+  analystName?: string;
   refundBaseAmount?: number;
   refundDeductions?: RefundDeduction[];
   refundFinalDueDate?: string;
