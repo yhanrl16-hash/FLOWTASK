@@ -534,6 +534,7 @@ export const CancelamentoAdminTab: React.FC<CancelamentoAdminTabProps> = ({
     };
 
     const data: AdministrativeCancellationData = {
+      ...initial,
       inspectionCost: task.category !== 'Distrato Bilateral' ? inspectionCost : 0,
       inspectionPhotoDate: task.category !== 'Distrato Bilateral' ? photoDate : '',
       inspectionStatus: validation.status,
@@ -2278,6 +2279,7 @@ export const CancelamentoAdminTab: React.FC<CancelamentoAdminTabProps> = ({
               ...task,
               sublote,
               adminCancellationData: {
+                ...initial,
                 ...task.adminCancellationData,
                 inspectionCost: task.category !== 'Distrato Bilateral' ? inspectionCost : 0,
                 inspectionPhotoDate: task.category !== 'Distrato Bilateral' ? photoDate : '',
