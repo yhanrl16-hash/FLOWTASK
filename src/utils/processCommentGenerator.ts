@@ -169,9 +169,9 @@ export function generateAdminCancellationComment(task: ProcessTask): string {
   const agreement = task.agreementData;
 
   // Vistoria com foto
-  const hasPhoto = admin?.hasInspectionPhoto !== undefined
+  const hasPhoto = task.category !== 'Distrato Bilateral' && (admin?.hasInspectionPhoto !== undefined
     ? admin.hasInspectionPhoto
-    : (admin?.inspectionStatus === 'valida' || Boolean(admin?.inspectionPhotoDate));
+    : (admin?.inspectionStatus === 'valida' || Boolean(admin?.inspectionPhotoDate)));
 
   // Benfeitorias
   const hasImprovements = admin?.hasImprovements !== undefined
