@@ -334,6 +334,21 @@ export function exportProcessFullPDF(task: ProcessTask, stages: Stage[] = []) {
       currentY = (doc as any).lastAutoTable.finalY + 6;
     }
 
+    if (adm.administrativeNotes || adm.requestDate || adm.formalizationDate || adm.analystName) {
+      autoTable(doc, {
+        startY: currentY,
+        body: [
+          ['Observações do cancelamento', adm.administrativeNotes || 'Não informado'],
+          ['Data da solicitação', adm.requestDate ? adm.requestDate.split('-').reverse().join('/') : 'Não informada'],
+          ['Data da formalização', adm.formalizationDate ? adm.formalizationDate.split('-').reverse().join('/') : 'Não informada'],
+          ['Responsável pela análise', adm.analystName || 'Não informado'],
+          ['Motivo do cancelamento', adm.terminationReason || 'Não informado'],
+        ],
+        theme: 'grid', styles: { fontSize: 8, cellPadding: 2 }, margin: { left: 14, right: 14 },
+      });
+      currentY = (doc as any).lastAutoTable.finalY + 6;
+    }
+
     // Conferência Obrigatória das 4 Categorias de Bloqueio no Sistema S
     doc.setFontSize(9.5);
     doc.setFont('helvetica', 'bold');
