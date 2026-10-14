@@ -1,3 +1,4 @@
+import { getAdministrativeRefund } from './refundDeductions';
 import { addReportLogoToPdf } from './reportBranding';
 import jsPDF from 'jspdf';
 import autoTable from 'jspdf-autotable';
@@ -314,6 +315,24 @@ export function exportProcessFullPDF(task: ProcessTask, stages: Stage[] = []) {
     });
 
     currentY = (doc as any).lastAutoTable.finalY + 6;
+
+    if (adm.refundBaseAmount !== undefined || adm.refundDeductions?.length) {
+      const refund = getAdministrativeRefund(task);
+      autoTable(doc, {
+        startY: currentY,
+        head: [['Parcela / Restituição', 'Dt. de vencimento', 'Valor (R$)']],
+        body: [
+          ['Valor antes das parcelas', '', formatBRL(refund.base)],
+          ...(adm.refundDeductions || []).map(item => [item.installment || 'Não informada', item.dueDate ? item.dueDate.split('-').reverse().join('/') : 'Não informado', formatBRL(item.amount)]),
+          ['Total a descontar', '', formatBRL(refund.deductionsTotal)],
+          ['VALOR FINAL A RESTITUIR', adm.refundFinalDueDate ? adm.refundFinalDueDate.split('-').reverse().join('/') : '', formatBRL(refund.finalAmount)],
+        ],
+        theme: 'grid',
+        styles: { fontSize: 8, cellPadding: 2 },
+        margin: { left: 14, right: 14 },
+      });
+      currentY = (doc as any).lastAutoTable.finalY + 6;
+    }
 
     // Conferência Obrigatória das 4 Categorias de Bloqueio no Sistema S
     doc.setFontSize(9.5);
