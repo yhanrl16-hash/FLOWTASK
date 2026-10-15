@@ -118,7 +118,7 @@ export const EditProcessModal: React.FC<EditProcessModalProps> = ({
   const [addition, setAddition] = useState<number>(initDistrato.additionAmount || 0);
   const [discount, setDiscount] = useState<number>(initDistrato.discountAmount || 0);
   const [cession, setCession] = useState<number>(initDistrato.assignmentOfRightsAmount || 0);
-  const [retentionPct, setRetentionPct] = useState<number>(initDistrato.retentionPercentage || 20);
+  const [retentionPct, setRetentionPct] = useState<number>(initDistrato.retentionPercentage ?? 20);
   const [distratoNotes, setDistratoNotes] = useState<string>(initDistrato.distratoNotes || '');
 
   const distratoTotals = calculateDistratoTotals({
@@ -962,7 +962,7 @@ export const EditProcessModal: React.FC<EditProcessModalProps> = ({
                 <input
                   type="range"
                   min="0"
-                  max="50"
+                  max="100"
                   value={retentionPct}
                   onChange={(e) => setRetentionPct(parseFloat(e.target.value) || 0)}
                   className="w-full h-2 bg-slate-200 rounded-lg appearance-none cursor-pointer accent-indigo-600"
