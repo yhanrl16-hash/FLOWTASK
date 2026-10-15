@@ -1,6 +1,8 @@
+import { appendProcessChecklist } from './processChecklist';
+import { optionalIptuPeriod } from './administrativeCharges';
 import { getAdministrativeRefund } from './refundDeductions';
-import { addReportLogoToPdf } from './reportBranding';
-import jsPDF from 'jspdf';
+import { drawReportHeader } from './reportBranding';
+import { jsPDF } from 'jspdf';
 import autoTable from 'jspdf-autotable';
 import { ProcessTask, Stage } from '../types';
 import { formatBRL, validateInspectionPhotoDate, calculateCompensationAmount } from './processCalculations';
@@ -23,31 +25,10 @@ export function exportProcessFullPDF(task: ProcessTask, stages: Stage[] = []) {
   const pageHeight = doc.internal.pageSize.getHeight();
   const emitedAt = new Date().toLocaleString('pt-BR');
 
-  // Cabeçalho Corporativo
-  doc.setFillColor(15, 23, 42); // slate-900
-  doc.rect(0, 0, pageWidth, 28, 'F');
-
-  doc.setTextColor(255, 255, 255);
-  doc.setFontSize(14);
-  doc.setFont('helvetica', 'bold');
-  doc.text('DISTRATOFLOW • RELATÓRIO COMPLETO DO PROCESSO', 38, 12);
-  addReportLogoToPdf(doc, 10, 5, 23, 17);
-
-  doc.setFontSize(8);
-  doc.setFont('helvetica', 'normal');
-  doc.setTextColor(203, 213, 225);
-  doc.text(
+  let currentY = drawReportHeader(doc, 'FLOWTASK - RELATÓRIO COMPLETO DO PROCESSO', [
     `Processo: ${task.processNumber} | Categoria: ${task.category} | Emissão: ${emitedAt}`,
-    14,
-    19
-  );
-  doc.text(
-    `Titular: ${task.clientName} (CPF: ${task.clientDoc}) | Empreendimento: ${task.enterprise}`,
-    14,
-    24
-  );
-
-  let currentY = 35;
+    `Titular: ${task.clientName} (CPF/CNPJ: ${task.clientDoc}) | Empreendimento: ${task.enterprise}`,
+  ]);
 
   // 1. DADOS OBRIGATÓRIOS DO CLIENTE E IDENTIFICAÇÃO DO PROCESSO
   doc.setTextColor(15, 23, 42);
@@ -295,8 +276,8 @@ export function exportProcessFullPDF(task: ProcessTask, stages: Stage[] = []) {
         'Status Notificação Cartório:', adm.cartorioStatus || 'Não informado',
       ],
       [
-        'IPTU em Aberto Proporcional:', formatBRL(adm.iptuPendingAmount),
-        'Taxa Administrativa de IPTU:', `${adm.iptuAdminRate}% (${adm.iptuProportionalMonths} meses)`,
+        'IPTU em Aberto Proporcional:', formatBRL(adm.calculationDate ? optionalIptuPeriod(adm.calculationDate, adm.iptuBaseValue, adm.iptuAdminRate).totalPendingAmount : adm.iptuPendingAmount),
+        'Taxa Administrativa de IPTU:', `${adm.iptuAdminRate}% (${adm.calculationDate ? optionalIptuPeriod(adm.calculationDate).daysElapsed + ' dias' : adm.iptuProportionalMonths + ' meses'})`,
       ],
     ];
 
@@ -316,7 +297,7 @@ export function exportProcessFullPDF(task: ProcessTask, stages: Stage[] = []) {
 
     currentY = (doc as any).lastAutoTable.finalY + 6;
 
-    if (adm.refundBaseAmount !== undefined || adm.refundDeductions?.length) {
+    if (adm.refundBaseAmount !== undefined || adm.refundDeductions?.length || adm.additionalRevenues?.length) {
       const refund = getAdministrativeRefund(task);
       autoTable(doc, {
         startY: currentY,
@@ -349,6 +330,20 @@ export function exportProcessFullPDF(task: ProcessTask, stages: Stage[] = []) {
       currentY = (doc as any).lastAutoTable.finalY + 6;
     }
 
+    if (adm.calculationDate || adm.additionalRevenues?.length) {
+      const period = optionalIptuPeriod(adm.calculationDate || '', adm.iptuBaseValue, adm.iptuAdminRate);
+      autoTable(doc, {
+        startY: currentY,
+        head: [['Receita / Encargo', 'Período', 'Valor', 'Tratamento']],
+        body: [
+          ...(adm.calculationDate ? [['IPTU proporcional com taxa', `${period.startOfYearFormatted} a ${period.calcDateFormatted} (${period.daysElapsed} dias)`, formatBRL(period.totalPendingAmount), 'Encargo administrativo']] : []),
+          ...(adm.additionalRevenues || []).map(item => [item.description || 'Receita sem descrição', item.period || 'Não informado', formatBRL(item.amount), item.discountFromRefund ? 'Descontar da restituição' : 'Somente registro']),
+        ], theme: 'grid', styles: { fontSize: 8, cellPadding: 2 }, margin: { left: 14, right: 14, bottom: 18 },
+      });
+      currentY = (doc as any).lastAutoTable.finalY + 6;
+    }
+
+    if (currentY > pageHeight - 65) { doc.addPage(); currentY = 20; }
     // Conferência Obrigatória das 4 Categorias de Bloqueio no Sistema S
     doc.setFontSize(9.5);
     doc.setFont('helvetica', 'bold');
@@ -512,22 +507,24 @@ export function exportProcessFullPDF(task: ProcessTask, stages: Stage[] = []) {
     currentY = 20;
   }
 
+  currentY = appendProcessChecklist(doc, task, currentY);
+  if (currentY > pageHeight - 55) { doc.addPage(); currentY = 20; }
   doc.setFontSize(8);
   doc.setTextColor(100, 116, 139);
   doc.text('DECLARAÇÃO DE CONFERÊNCIA E HOMOLOGAÇÃO:', 14, currentY);
   currentY += 12;
 
-  const colWidth = (pageWidth - 42) / 3;
+  const colWidth = (pageWidth - 44) / 3;
   doc.setDrawColor(148, 163, 184);
   doc.line(14, currentY, 14 + colWidth, currentY);
-  doc.line(28 + colWidth, currentY, 28 + colWidth * 2, currentY);
-  doc.line(42 + colWidth * 2, currentY, 42 + colWidth * 3, currentY);
+  doc.line(22 + colWidth, currentY, 22 + colWidth * 2, currentY);
+  doc.line(30 + colWidth * 2, currentY, 30 + colWidth * 3, currentY);
 
   currentY += 4;
   doc.setFontSize(7);
   doc.text('Responsável pelo Processo', 14 + colWidth / 2, currentY, { align: 'center' });
-  doc.text('Conferência Jurídica / Distratos', 28 + colWidth * 1.5, currentY, { align: 'center' });
-  doc.text('Depto Financeiro / Liquidação', 42 + colWidth * 2.5, currentY, { align: 'center' });
+  doc.text('Conferência Jurídica / Distratos', 22 + colWidth * 1.5, currentY, { align: 'center' });
+  doc.text('Depto Financeiro / Liquidação', 30 + colWidth * 2.5, currentY, { align: 'center' });
 
   // Rodapé das páginas
   const totalPages = doc.getNumberOfPages();
@@ -567,30 +564,10 @@ export function exportArchiveRemittancePDF(tasks: ProcessTask[], singleProcessNu
     : tasks.filter((t) => t.isArchived);
 
   // Cabeçalho Oficial de Remessa
-  doc.setFillColor(30, 41, 59); // slate-800
-  doc.rect(0, 0, pageWidth, 28, 'F');
-
-  doc.setTextColor(255, 255, 255);
-  doc.setFontSize(13);
-  doc.setFont('helvetica', 'bold');
-  doc.text('GUIA DE REMESSA DE PROCESSOS ARQUIVADOS & FINALIZADOS', 38, 12);
-  addReportLogoToPdf(doc, 10, 5, 23, 17);
-
-  doc.setFontSize(8);
-  doc.setFont('helvetica', 'normal');
-  doc.setTextColor(203, 213, 225);
-  doc.text(
-    `Destinação: ARQUIVO GERAL & DEPARTAMENTO FINANCEIRO | Emissão: ${emitedAt}`,
-    14,
-    19
-  );
-  doc.text(
-    `Total de Processos na Remessa: ${targetTasks.length} processos homologados e liquidados`,
-    14,
-    24
-  );
-
-  let currentY = 36;
+  let currentY = drawReportHeader(doc, 'FLOWTASK - GUIA DE REMESSA DE PROCESSOS', [
+    `Destinação: ARQUIVO GERAL E DEPARTAMENTO FINANCEIRO | Emissão: ${emitedAt}`,
+    `Total de processos na remessa: ${targetTasks.length}`,
+  ]);
 
   doc.setTextColor(15, 23, 42);
   doc.setFontSize(9.5);
@@ -659,6 +636,9 @@ export function exportArchiveRemittancePDF(tasks: ProcessTask[], singleProcessNu
     currentY = 25;
   }
 
+  for (const task of targetTasks) currentY = appendProcessChecklist(doc, task, currentY);
+  if (currentY > pageHeight - 60) { doc.addPage(); currentY = 20; }
+
   // Seção de Protocolo de Recebimento
   doc.setFontSize(9);
   doc.setFont('helvetica', 'bold');
@@ -666,26 +646,26 @@ export function exportArchiveRemittancePDF(tasks: ProcessTask[], singleProcessNu
   doc.text('TERMO DE PROTOCOLO E RECEBIMENTO DE DOSSIÊS:', 14, currentY);
 
   currentY += 15;
-  const colWidth = (pageWidth - 42) / 3;
+  const colWidth = (pageWidth - 44) / 3;
 
   doc.setDrawColor(148, 163, 184);
   doc.line(14, currentY, 14 + colWidth, currentY);
-  doc.line(28 + colWidth, currentY, 28 + colWidth * 2, currentY);
-  doc.line(42 + colWidth * 2, currentY, 42 + colWidth * 3, currentY);
+  doc.line(22 + colWidth, currentY, 22 + colWidth * 2, currentY);
+  doc.line(30 + colWidth * 2, currentY, 30 + colWidth * 3, currentY);
 
   currentY += 4;
   doc.setFontSize(7.5);
   doc.setTextColor(51, 65, 85);
   doc.text('Entregue por: Distratos & Atendimento', 14 + colWidth / 2, currentY, { align: 'center' });
-  doc.text('Recebido por: Arquivo Central / Guarda', 28 + colWidth * 1.5, currentY, { align: 'center' });
-  doc.text('Recebido por: Depto Financeiro / Contas', 42 + colWidth * 2.5, currentY, { align: 'center' });
+  doc.text('Recebido por: Arquivo Central / Guarda', 22 + colWidth * 1.5, currentY, { align: 'center' });
+  doc.text('Recebido por: Depto Financeiro / Contas', 30 + colWidth * 2.5, currentY, { align: 'center' });
 
   currentY += 6;
   doc.setFontSize(6.5);
   doc.setTextColor(148, 163, 184);
   doc.text('Data: ____/____/2026   Carimbo / Matrícula', 14 + colWidth / 2, currentY, { align: 'center' });
-  doc.text('Data: ____/____/2026   Carimbo / Matrícula', 28 + colWidth * 1.5, currentY, { align: 'center' });
-  doc.text('Data: ____/____/2026   Carimbo / Matrícula', 42 + colWidth * 2.5, currentY, { align: 'center' });
+  doc.text('Data: ____/____/2026   Carimbo / Matrícula', 22 + colWidth * 1.5, currentY, { align: 'center' });
+  doc.text('Data: ____/____/2026   Carimbo / Matrícula', 30 + colWidth * 2.5, currentY, { align: 'center' });
 
   // Rodapé
   const totalPages = doc.getNumberOfPages();
