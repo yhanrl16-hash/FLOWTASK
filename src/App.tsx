@@ -1,3 +1,4 @@
+import { NewFeaturesProvider } from './components/NewBadge';
 import React, { useState, useEffect } from 'react';
 import {
   ProcessTask,
@@ -532,6 +533,7 @@ export function App() {
   };
 
   return (
+    <NewFeaturesProvider key={currentUser.id} userId={currentUser.id}>
     <div className="min-h-screen bg-slate-100 flex flex-col text-slate-900 font-sans antialiased selection:bg-indigo-500 selection:text-white">
       <Navbar
         currentUser={currentUser}
@@ -817,6 +819,7 @@ export function App() {
         />
       )}
     </div>
+    </NewFeaturesProvider>
   );
 }
 
