@@ -1,3 +1,6 @@
+import { IptuPeriodFields, AdditionalRevenueFields } from './AdministrativeChargeFields';
+import { optionalIptuPeriod } from '../utils/administrativeCharges';
+import type { AdditionalRevenue } from '../types';
 import { NewBadge } from './NewBadge';
 import React, { useState } from 'react';
 import {
@@ -34,7 +37,6 @@ import {
   calculateDistratoTotals,
   calculateInstallmentsSchedule,
   validateInspectionPhotoDate,
-  calculateAdministrativeIptu,
   formatBRL,
 } from '../utils/processCalculations';
 
@@ -268,11 +270,12 @@ export const EditProcessModal: React.FC<EditProcessModalProps> = ({
 
   const [iptuCosts, setIptuCosts] = useState<number>(initAdmin.iptuCostsAmount || 0);
   const [iptuBase, setIptuBase] = useState<number>(initAdmin.iptuBaseValue || 0);
-  const [iptuRate, setIptuRate] = useState<number>(initAdmin.iptuAdminRate || 10);
-  const [iptuMonths, setIptuMonths] = useState<number>(initAdmin.iptuProportionalMonths || 0);
+  const [iptuRate, setIptuRate] = useState<number>(initAdmin.iptuAdminRate ?? 10);
+  const [calculationDate, setCalculationDate] = useState<string>(initAdmin.calculationDate || '');
+  const [additionalRevenues, setAdditionalRevenues] = useState<AdditionalRevenue[]>(initAdmin.additionalRevenues || []);
 
   const inspectionValidation = validateInspectionPhotoDate(photoDate);
-  const iptuAdminCalc = calculateAdministrativeIptu(iptuBase, iptuRate, iptuMonths);
+  const iptuAdminCalc = optionalIptuPeriod(calculationDate, iptuBase, iptuRate);
 
   // Sub-abas de Edição
   const [activeTab, setActiveTab] = useState<
@@ -452,6 +455,7 @@ export const EditProcessModal: React.FC<EditProcessModalProps> = ({
     let adminCancellationDataObj: AdministrativeCancellationData | undefined = undefined;
     if (category === 'Distrato Unilateral' || category === 'Distrato Bilateral') {
       adminCancellationDataObj = {
+        ...initAdmin,
         inspectionCost: category !== 'Distrato Bilateral' ? inspectionCost : 0,
         inspectionPhotoDate: category !== 'Distrato Bilateral' ? photoDate : '',
         inspectionStatus: inspectionValidation.status,
@@ -468,7 +472,9 @@ export const EditProcessModal: React.FC<EditProcessModalProps> = ({
         iptuCostsAmount: iptuCosts,
         iptuBaseValue: iptuBase,
         iptuAdminRate: iptuRate,
-        iptuProportionalMonths: iptuMonths,
+        iptuProportionalMonths: iptuAdminCalc.proportionalMonths,
+        calculationDate,
+        additionalRevenues,
         iptuPendingAmount: iptuAdminCalc.totalPendingAmount,
       };
     }
@@ -1167,48 +1173,9 @@ export const EditProcessModal: React.FC<EditProcessModalProps> = ({
                     </div>
                   </div>
 
-                  {/* IPTU Proporcional */}
-                  <div className="p-3 bg-emerald-50/50 rounded-lg border border-emerald-200 space-y-2">
-                    <span className="text-xs font-bold text-emerald-900 block">
-                      IPTU em Aberto (Cálculo sob Taxa Administrativa e Período Proporcional)
-                    </span>
-                    <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 text-xs">
-                      <div>
-                        <span className="text-slate-500 text-[10px] block">Valor Base Anual:</span>
-                        <input
-                          type="number"
-                          step="0.01"
-                          value={iptuBase}
-                          onChange={(e) => setIptuBase(parseFloat(e.target.value) || 0)}
-                          className="w-full p-1.5 border border-slate-300 rounded bg-white text-xs"
-                        />
-                      </div>
-                      <div>
-                        <span className="text-slate-500 text-[10px] block">Meses em Aberto:</span>
-                        <input
-                          type="number"
-                          value={iptuMonths}
-                          onChange={(e) => setIptuMonths(parseInt(e.target.value) || 0)}
-                          className="w-full p-1.5 border border-slate-300 rounded bg-white text-xs font-bold"
-                        />
-                      </div>
-                      <div>
-                        <span className="text-slate-500 text-[10px] block">Taxa Admin (%):</span>
-                        <input
-                          type="number"
-                          value={iptuRate}
-                          onChange={(e) => setIptuRate(parseFloat(e.target.value) || 0)}
-                          className="w-full p-1.5 border border-slate-300 rounded bg-white text-xs font-bold"
-                        />
-                      </div>
-                      <div>
-                        <span className="text-emerald-800 text-[10px] font-bold block">IPTU Calculado:</span>
-                        <strong className="text-emerald-700 text-sm mt-1 block">
-                          {formatBRL(iptuAdminCalc.totalPendingAmount)}
-                        </strong>
-                      </div>
-                    </div>
-                  </div>
+              <IptuPeriodFields date={calculationDate} annualBase={iptuBase} rate={iptuRate} onDate={setCalculationDate} onBase={setIptuBase} onRate={setIptuRate} />
+              <AdditionalRevenueFields items={additionalRevenues} onChange={setAdditionalRevenues} />
+
                 </div>
               )}
             </div>
