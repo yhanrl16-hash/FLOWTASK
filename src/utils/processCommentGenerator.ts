@@ -191,7 +191,7 @@ export function generateAdminCancellationComment(task: ProcessTask): string {
   const refund = getAdministrativeRefund(task);
   const toReceive = refund.finalAmount;
 
-  const hasRestituicao = toReceive > 0 || (provisionedVal > 0 && provisionedVal > retainedVal);
+  const hasRestituicao = toReceive > 0;
 
   // Inadimplência
   const rawDefaulting = admin?.defaultingSinceDate || task.openedAt;
@@ -271,9 +271,10 @@ export function generateAdminCancellationComment(task: ProcessTask): string {
     lines.push('NÃO HÁ VALORES PROVISIONADOS A SEREM RESTITUIDOS.');
   }
 
-  if (admin?.refundBaseAmount !== undefined || admin?.refundDeductions?.length) {
+  if (admin?.refundBaseAmount !== undefined || admin?.refundDeductions?.length || admin?.additionalRevenues?.length) {
     lines.push(`VALOR A RESTITUIR ANTES DAS PARCELAS: ${formatBRLCurrency(refund.base)}`);
     for (const item of admin?.refundDeductions || []) lines.push(`PARCELA ${item.installment || 'NÃO INFORMADA'} | VENCIMENTO ${item.dueDate ? formatDateBR(item.dueDate) : 'NÃO INFORMADO'} | DESCONTO ${formatBRLCurrency(item.amount)}`);
+    for (const item of admin?.additionalRevenues || []) lines.push(`OUTRA RECEITA: ${item.description || 'NÃO INFORMADA'} | PERÍODO ${item.period || 'NÃO INFORMADO'} | ${formatBRLCurrency(item.amount)} | ${item.discountFromRefund ? 'DESCONTAR DA RESTITUIÇÃO' : 'SOMENTE REGISTRO'}`);
     lines.push(`VALOR FINAL A RESTITUIR: ${formatBRLCurrency(refund.finalAmount)}${admin?.refundFinalDueDate ? ` | VENCIMENTO ${formatDateBR(admin.refundFinalDueDate)}` : ''}`);
   }
 
