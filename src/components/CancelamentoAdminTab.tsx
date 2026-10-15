@@ -1,3 +1,4 @@
+import { NewBadge } from './NewBadge';
 import { calculateRefundBalance } from '../utils/refundDeductions';
 import type { RefundDeduction } from '../types';
 import React, { useState } from 'react';
@@ -2146,7 +2147,7 @@ export const CancelamentoAdminTab: React.FC<CancelamentoAdminTabProps> = ({
               </div>
 
               <section className="sm:col-span-2 lg:col-span-3 space-y-3 rounded-xl border border-emerald-200 bg-emerald-50/40 p-4">
-                <h4 className="text-sm font-bold text-slate-800">Parcelas a descontar da restituição</h4>
+                <h4 className="text-sm font-bold text-slate-800">Parcelas a descontar da restituição<NewBadge feature="refund-deductions-v1" label="Parcelas a descontar" /></h4>
                 <label className="block text-xs font-semibold">Valor a restituir antes das parcelas (R$)
                   <input aria-label="Valor a restituir antes das parcelas" type="number" min="0" step="0.01" value={refundBaseAmount} disabled={!canEdit} onChange={e => setRefundBaseAmount(Math.max(0, Number(e.target.value) || 0))} className="mt-1 block w-full rounded border p-2" />
                 </label>
@@ -2165,7 +2166,7 @@ export const CancelamentoAdminTab: React.FC<CancelamentoAdminTabProps> = ({
                 </div>
                 <button type="button" disabled={!canEdit} onClick={() => setRefundDeductions(items => [...items, { id: crypto.randomUUID(), installment: String(items.length + 1), dueDate: '', amount: 0 }])} className="rounded bg-indigo-600 px-3 py-2 text-xs font-bold text-white disabled:opacity-50">Adicionar parcela</button>
                 <p className="text-xs">Total das parcelas a descontar: <strong>{formatBRL(refundBalance.deductionsTotal)}</strong></p>
-                <p className="text-sm font-bold text-emerald-900">Valor que será de fato restituído: {formatBRL(refundBalance.finalAmount)}</p>
+                <p className="text-sm font-bold text-emerald-900">Valor que será de fato restituído: {formatBRL(refundBalance.finalAmount)}<NewBadge feature="refund-balance-v1" label="Saldo final de restituição" /></p>
                 {invalidRefund && <p role="alert" className="text-xs font-bold text-rose-700">As parcelas excedem o valor a restituir. Ajuste os valores antes de salvar.</p>}
               </section>
 
