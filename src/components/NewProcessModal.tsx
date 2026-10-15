@@ -826,7 +826,7 @@ export const NewProcessModal: React.FC<NewProcessModalProps> = ({
               <input
                 type="range"
                 min="0"
-                max="50"
+                max="100"
                 value={retentionPct}
                 onChange={(e) => setRetentionPct(parseFloat(e.target.value) || 0)}
                 className="w-full h-2 bg-slate-200 rounded-lg appearance-none cursor-pointer accent-indigo-600"
