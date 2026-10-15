@@ -342,7 +342,16 @@ export interface RefundDeduction {
   amount: number;
 }
 
+export interface AdditionalRevenue {
+  id: string;
+  description: string;
+  period: string;
+  amount: number;
+  discountFromRefund: boolean;
+}
+
 export interface AdministrativeCancellationData {
+  additionalRevenues?: AdditionalRevenue[];
   administrativeNotes?: string;
   requestDate?: string;
   formalizationDate?: string;
