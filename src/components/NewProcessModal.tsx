@@ -1,3 +1,4 @@
+import { NewBadge } from './NewBadge';
 import React, { useState } from 'react';
 import {
   X,
@@ -581,7 +582,7 @@ export const NewProcessModal: React.FC<NewProcessModalProps> = ({
           <div className="bg-white border border-slate-200 rounded-xl p-4 sm:p-5 space-y-4">
             <h3 className="text-xs font-bold text-slate-800 uppercase tracking-wider flex items-center gap-1.5 border-b border-slate-100 pb-2">
               <User className="w-4 h-4 text-indigo-600" />
-              Dados Cadastrais (Preenchimento Opcional)
+              Dados Cadastrais (Preenchimento Opcional)<NewBadge feature="optional-customer-data-v1" label="Dados cadastrais opcionais" />
             </h3>
 
             <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
@@ -1312,3 +1313,4 @@ export const NewProcessModal: React.FC<NewProcessModalProps> = ({
     </div>
   );
 };
+
