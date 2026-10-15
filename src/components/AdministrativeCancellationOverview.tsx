@@ -1,3 +1,6 @@
+import { IptuPeriodFields, AdditionalRevenueFields } from './AdministrativeChargeFields';
+import { optionalIptuPeriod } from '../utils/administrativeCharges';
+import type { AdditionalRevenue } from '../types';
 import { NewBadge } from './NewBadge';
 import React, { useState } from 'react';
 import { UserRound, Building2, FileText, Coins, ClipboardList, Plus, Trash2, Save, FileDown, Check, Info } from 'lucide-react';
@@ -11,10 +14,10 @@ type Props = {
   onExport: (data: AdministrativeCancellationData) => void;
 };
 const inputClass = 'w-full rounded-md border border-slate-200 bg-white px-3 py-1.5 text-sm text-slate-800 outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-100';
-function MoneyInput({ value, onChange, label, className = '' }: { value: number; onChange: (value: number) => void; label: string; className?: string }) {
+function MoneyInput({ value, onChange, label, className = '', readOnly = false }: { value: number; onChange: (value: number) => void; label: string; className?: string; readOnly?: boolean }) {
   const [focused, setFocused] = useState(false);
   const [draft, setDraft] = useState('');
-  return <input aria-label={label} type="text" inputMode="decimal" value={focused ? draft : value.toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })} onFocus={() => { setDraft(String(value).replace('.', ',')); setFocused(true); }} onChange={e => { const text = e.target.value; setDraft(text); const number = Number(text.includes(',') ? text.replace(/\./g, '').replace(',', '.') : text); if (Number.isFinite(number)) onChange(Math.max(0, number)); }} onBlur={() => setFocused(false)} className={className} />;
+  return <input aria-label={label} readOnly={readOnly} type="text" inputMode="decimal" value={focused ? draft : value.toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })} onFocus={() => { setDraft(String(value).replace('.', ',')); setFocused(true); }} onChange={e => { const text = e.target.value; setDraft(text); const number = Number(text.includes(',') ? text.replace(/\./g, '').replace(',', '.') : text); if (Number.isFinite(number)) onChange(Math.max(0, number)); }} onBlur={() => setFocused(false)} className={className} />;
 }
 function Detail({ label, value }: { label: string; value?: string }) {
   return <div><dt className="mb-0.5 text-[11px] text-slate-500">{label}</dt><dd className="break-words text-xs font-medium text-slate-800">{value || 'Não informado'}</dd></div>;
@@ -30,6 +33,13 @@ export function AdministrativeCancellationOverview({ task, onSave, onExport }: P
   const [cartorio, setCartorio] = useState(initial?.cartorioCostsAmount || 0);
   const [iptu, setIptu] = useState(initial?.iptuPendingAmount || 0);
   const [waste, setWaste] = useState(initial?.wasteFeeProportionalAmount || 0);
+  const [periodTouched, setPeriodTouched] = useState(false);
+  const [calculationDate, setCalculationDate] = useState(initial?.calculationDate || '');
+  const [annualBase, setAnnualBase] = useState(initial?.iptuBaseValue || 0);
+  const [adminRate, setAdminRate] = useState(initial?.iptuAdminRate ?? 10);
+  const [additionalRevenues, setAdditionalRevenues] = useState<AdditionalRevenue[]>(initial?.additionalRevenues || []);
+  const iptuPeriod = optionalIptuPeriod(calculationDate, annualBase, adminRate);
+  const effectiveIptu = calculationDate || periodTouched ? iptuPeriod.totalPendingAmount : iptu;
   const [notes, setNotes] = useState(initial?.administrativeNotes || '');
   const [requestDate, setRequestDate] = useState(initial?.requestDate || '');
   const [formalizationDate, setFormalizationDate] = useState(initial?.formalizationDate || '');
@@ -37,16 +47,17 @@ export function AdministrativeCancellationOverview({ task, onSave, onExport }: P
   const [analyst, setAnalyst] = useState(initial?.analystName ?? task.currentAssignee);
   const [saved, setSaved] = useState(false);
   const [error, setError] = useState('');
-  const balance = calculateRefundBalance(base, deductions);
+  const balance = calculateRefundBalance(base, deductions, additionalRevenues);
   const field = (name: string) => task.customFields?.[name]?.trim() || '';
   const address = [field('Endereço') || field('Logradouro'), field('Número'), field('Complemento'), field('Bairro'), [field('Cidade'), field('UF')].filter(Boolean).join(' - '), field('CEP') && `CEP ${field('CEP')}`].filter(Boolean).join(', ');
   const update = (id: string, patch: Partial<RefundDeduction>) => { setSaved(false); setDeductions(items => items.map(item => item.id === id ? { ...item, ...patch } : item)); };
   const data = (): AdministrativeCancellationData => ({
     inspectionCost: 0, inspectionPhotoDate: '', inspectionStatus: 'valida', daysSincePhoto: 0,
-    hasConstruction: false, hadCartorioNotification: false, iptuCostsAmount: 0, iptuBaseValue: 0, iptuAdminRate: 0, iptuProportionalMonths: 0,
+    hasConstruction: false, hadCartorioNotification: false, iptuCostsAmount: 0,
     ...initial,
     ...(task.category === 'Distrato Bilateral' ? { inspectionCost: 0, inspectionPhotoDate: '', inspectionNotes: '', hasInspectionPhoto: false, daysSincePhoto: 0, conferenceData: initial?.conferenceData ? { ...initial.conferenceData, rules: initial.conferenceData.rules.filter(rule => rule.ruleCategory !== 'vistoria') } : undefined } : {}),
-    cartorioCostsAmount: cartorio, iptuPendingAmount: iptu, wasteFeeProportionalAmount: waste,
+    cartorioCostsAmount: cartorio, iptuPendingAmount: effectiveIptu, wasteFeeProportionalAmount: waste,
+    calculationDate, iptuBaseValue: annualBase, iptuAdminRate: adminRate, iptuProportionalMonths: iptuPeriod.proportionalMonths, additionalRevenues,
     refundBaseAmount: base, refundDeductions: deductions, refundFinalDueDate: finalDueDate,
     administrativeNotes: notes, requestDate, formalizationDate, terminationReason: reason, analystName: analyst,
   });
@@ -60,7 +71,7 @@ export function AdministrativeCancellationOverview({ task, onSave, onExport }: P
       <Card feature="customer-summary-v1" title="Cliente" icon={UserRound}><dl className="grid grid-cols-2 gap-x-3 gap-y-3"><div className="col-span-2"><Detail label="Nome completo" value={task.clientName} /></div><div className="col-span-2"><Detail label="CPF/CNPJ" value={task.clientDoc} /></div><Detail label="E-mail" value={field('E-mail')} /><Detail label="Telefone" value={field('Telefone')} /></dl></Card>
       <Card feature="property-address-v1" title="Imóvel / Empreendimento" icon={Building2}><dl className="grid grid-cols-2 gap-3"><div className="col-span-2"><Detail label="Empreendimento" value={task.enterprise || task.loteamento} /></div><Detail label="Quadra" value={task.quadra} /><Detail label="Lote" value={task.lote} /><div className="col-span-2"><Detail label="Endereço" value={address} /></div></dl></Card>
       <Card feature="sale-summary-v1" title="Venda / Contrato" icon={FileText}><dl className="grid grid-cols-2 gap-3"><Detail label="Código da venda" value={field('Venda')} /><Detail label="Data da venda" value={field('Data da venda')} /><Detail label="Valor de tabela" value={field('Valor de tabela')} /><Detail label="Forma de pagamento" value={field('Forma de pagamento')} /><div className="col-span-2"><Detail label="Status da unidade" value={field('Status da unidade')} /></div></dl></Card>
-      <Card feature="expense-card-v1" title="Custas e encargos" icon={Coins}><div className="space-y-3">{[{ label: 'Custas de cartório', value: cartorio, change: setCartorio }, { label: 'IPTU proporcional', value: iptu, change: setIptu }, { label: 'Taxa de lixo', value: waste, change: setWaste }].map(item => <label key={item.label} className="flex items-center justify-between gap-2 text-xs text-slate-600"><span>{item.label}</span><div className="relative w-28 shrink-0"><span className="absolute left-2 top-2 text-xs">R$</span><MoneyInput label={item.label} value={item.value} onChange={value => { setSaved(false); item.change(value); }} className={`${inputClass} pl-8 text-right text-xs`} /></div></label>)}</div></Card>
+      <Card feature="expense-card-v1" title="Custas e encargos" icon={Coins}><div className="space-y-3">{[{ label: 'Custas de cartório', value: cartorio, change: setCartorio }, { label: 'IPTU proporcional', value: effectiveIptu, change: setIptu }, { label: 'Taxa de lixo', value: waste, change: setWaste }].map(item => <label key={item.label} className="flex items-center justify-between gap-2 text-xs text-slate-600"><span>{item.label}</span><div className="relative w-28 shrink-0"><span className="absolute left-2 top-2 text-xs">R$</span><MoneyInput label={item.label} readOnly={item.label === 'IPTU proporcional' && Boolean(calculationDate || periodTouched)} value={item.value} onChange={value => { setSaved(false); item.change(value); }} className={`${inputClass} pl-8 text-right text-xs`} /></div></label>)}</div></Card>
     </div>
     <div className="grid grid-cols-1 items-start gap-4 xl:grid-cols-[1.25fr_1fr]">
       <Card feature="refund-deductions-v1" title="Parcelas a descontar da restituição" icon={Coins}>
@@ -77,6 +88,8 @@ export function AdministrativeCancellationOverview({ task, onSave, onExport }: P
         {balance.finalAmount < 0 && <p role="alert" className="mt-2 text-sm text-rose-700">As parcelas excedem o valor disponível. Ajuste antes de salvar.</p>}
       </Card>
       <div className="space-y-4">
+        <IptuPeriodFields date={calculationDate} annualBase={annualBase} rate={adminRate} onDate={value => { setSaved(false); setPeriodTouched(true); setCalculationDate(value); }} onBase={value => { setSaved(false); setPeriodTouched(true); setAnnualBase(value); }} onRate={value => { setSaved(false); setPeriodTouched(true); setAdminRate(value); }} />
+        <AdditionalRevenueFields items={additionalRevenues} onChange={items => { setSaved(false); setAdditionalRevenues(items); }} />
         <Card feature="admin-notes-v1" title="Observações do cancelamento" icon={FileText}><label className="text-xs text-slate-600">Observações internas<textarea aria-label="Observações internas" rows={3} maxLength={500} value={notes} onChange={e => { setSaved(false); setNotes(e.target.value); }} className={`${inputClass} mt-1 resize-y`} /></label><p className="mt-1 text-right text-[11px] text-slate-400">{notes.length}/500</p></Card>
         <Card feature="admin-details-v1" title="Dados complementares" icon={ClipboardList}><div className="grid grid-cols-1 gap-3 sm:grid-cols-2"><label className="text-xs text-slate-600">Data da solicitação<input aria-label="Data da solicitação" type="date" value={requestDate} onChange={e => { setSaved(false); setRequestDate(e.target.value); }} className={`${inputClass} mt-1`} /></label><label className="text-xs text-slate-600">Data da formalização<input aria-label="Data da formalização" type="date" value={formalizationDate} onChange={e => { setSaved(false); setFormalizationDate(e.target.value); }} className={`${inputClass} mt-1`} /></label><label className="text-xs text-slate-600">Motivo do cancelamento<input aria-label="Motivo do cancelamento" value={reason} placeholder="Informe o motivo" onChange={e => { setSaved(false); setReason(e.target.value); }} className={`${inputClass} mt-1`} /></label><label className="text-xs text-slate-600">Responsável pela análise<input aria-label="Responsável pela análise" value={analyst} onChange={e => { setSaved(false); setAnalyst(e.target.value); }} className={`${inputClass} mt-1`} /></label></div></Card>
         <div className="flex flex-wrap justify-end gap-3"><button type="button" disabled={balance.finalAmount < 0} onClick={() => action(false)} className="inline-flex items-center gap-2 rounded-lg border border-blue-600 bg-white px-4 py-2.5 text-xs font-bold text-blue-700 hover:bg-blue-50 disabled:opacity-50"><Save className="h-4 w-4" />Salvar dados administrativos</button><button type="button" disabled={balance.finalAmount < 0} onClick={() => action(true)} className="inline-flex items-center gap-2 rounded-lg bg-blue-700 px-4 py-2.5 text-xs font-bold text-white hover:bg-blue-800 disabled:opacity-50"><FileDown className="h-4 w-4" />Exportar PDF</button><NewBadge feature="refund-pdf-v1" label="PDF com parcelas e dados administrativos" /></div>
