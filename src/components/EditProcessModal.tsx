@@ -1,3 +1,4 @@
+import { NewBadge } from './NewBadge';
 import React, { useState } from 'react';
 import {
   X,
@@ -747,7 +748,7 @@ export const EditProcessModal: React.FC<EditProcessModalProps> = ({
           {activeTab === 'revisao' && (
             <div className="space-y-4">
               <div className="p-3 bg-indigo-50 border border-indigo-200 rounded-xl text-xs text-indigo-900 font-medium">
-                Os dados cadastrais são opcionais. Preencha o que estiver disponível; campos vazios não impedem o salvamento.
+                Os dados cadastrais são opcionais. Preencha o que estiver disponível; campos vazios não impedem o salvamento.<NewBadge feature="optional-customer-data-v1" label="Dados cadastrais opcionais" />
               </div>
 
               <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
@@ -1335,3 +1336,4 @@ export const EditProcessModal: React.FC<EditProcessModalProps> = ({
     </div>
   );
 };
+
