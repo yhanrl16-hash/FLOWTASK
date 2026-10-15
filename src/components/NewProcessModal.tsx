@@ -1,3 +1,6 @@
+import { IptuPeriodFields, AdditionalRevenueFields } from './AdministrativeChargeFields';
+import { optionalIptuPeriod } from '../utils/administrativeCharges';
+import type { AdditionalRevenue } from '../types';
 import { NewBadge } from './NewBadge';
 import React, { useState } from 'react';
 import {
@@ -33,7 +36,6 @@ import {
   calculateDistratoTotals,
   calculateInstallmentsSchedule,
   validateInspectionPhotoDate,
-  calculateAdministrativeIptu,
   formatBRL,
 } from '../utils/processCalculations';
 import { getGeneratedCommentsForTask } from '../utils/processCommentGenerator';
@@ -171,7 +173,6 @@ export const NewProcessModal: React.FC<NewProcessModalProps> = ({
   // ==========================================
   // ESTADOS DO CANCELAMENTO ADMINISTRATIVO (Vistoria / Cartório)
   // ==========================================
-  const [inspectionCost, setInspectionCost] = useState<number>(0);
   const [photoDate, setPhotoDate] = useState<string>(
     new Date().toISOString().split('T')[0]
   );
@@ -190,11 +191,12 @@ export const NewProcessModal: React.FC<NewProcessModalProps> = ({
   const [iptuCosts, setIptuCosts] = useState<number>(0);
   const [iptuBase, setIptuBase] = useState<number>(0);
   const [iptuRate, setIptuRate] = useState<number>(0);
-  const [iptuMonths, setIptuMonths] = useState<number>(6);
+  const [calculationDate, setCalculationDate] = useState<string>('');
+  const [additionalRevenues, setAdditionalRevenues] = useState<AdditionalRevenue[]>([]);
 
   // Validação em tempo real da vistoria (>= 30 dias considerada VENCIDA)
   const inspectionValidation = validateInspectionPhotoDate(photoDate);
-  const iptuAdminCalc = calculateAdministrativeIptu(iptuBase, iptuRate, iptuMonths);
+  const iptuAdminCalc = optionalIptuPeriod(calculationDate, iptuBase, iptuRate);
 
   const handleLookup = async () => {
     setLookupLoading(true);
@@ -293,7 +295,7 @@ export const NewProcessModal: React.FC<NewProcessModalProps> = ({
     let adminCancellationDataObj: AdministrativeCancellationData | undefined = undefined;
     if (category === 'Distrato Unilateral' || category === 'Distrato Bilateral') {
       adminCancellationDataObj = {
-        inspectionCost: category !== 'Distrato Bilateral' ? inspectionCost : 0,
+        inspectionCost: 0,
         inspectionPhotoDate: category !== 'Distrato Bilateral' ? photoDate : '',
         inspectionStatus: inspectionValidation.status,
         daysSincePhoto: category !== 'Distrato Bilateral' ? inspectionValidation.daysSincePhoto : 0,
@@ -309,7 +311,9 @@ export const NewProcessModal: React.FC<NewProcessModalProps> = ({
         iptuCostsAmount: iptuCosts,
         iptuBaseValue: iptuBase,
         iptuAdminRate: iptuRate,
-        iptuProportionalMonths: iptuMonths,
+        iptuProportionalMonths: iptuAdminCalc.proportionalMonths,
+        calculationDate,
+        additionalRevenues,
         iptuPendingAmount: iptuAdminCalc.totalPendingAmount,
         hasInspectionPhoto: true,
         hasImprovements: false,
@@ -1092,19 +1096,7 @@ export const NewProcessModal: React.FC<NewProcessModalProps> = ({
                   />
                 </div>)}
 
-                {category !== 'Distrato Bilateral' && (<div>
-                  <label className="block text-[10px] font-bold text-slate-700 mb-1">
-                    Custo da Vistoria (R$) *
-                  </label>
-                  <input
-                    type="number"
-                    step="0.01"
-                    min="0"
-                    value={inspectionCost}
-                    onChange={(e) => setInspectionCost(parseFloat(e.target.value) || 0)}
-                    className="w-full text-xs p-2 bg-slate-50 border border-slate-300 rounded-lg"
-                  />
-                </div>)}
+                
 
                 <div className="flex items-center gap-2 p-2 rounded-lg border border-slate-200 bg-slate-50">
                   <div className="flex-1 text-xs">
@@ -1173,48 +1165,9 @@ export const NewProcessModal: React.FC<NewProcessModalProps> = ({
                 )}
               </div>
 
-              {/* IPTU Proporcional com Taxa Administrativa */}
-              <div className="p-3 bg-emerald-50/50 rounded-lg border border-emerald-200 space-y-2">
-                <span className="text-xs font-bold text-emerald-900 block">
-                  IPTU em Aberto (Cálculo sob Taxa Administrativa e Período Proporcional)
-                </span>
-                <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 text-xs">
-                  <div>
-                    <span className="text-slate-500 text-[10px] block">Valor Base Anual:</span>
-                    <input
-                      type="number"
-                      step="0.01"
-                      value={iptuBase}
-                      onChange={(e) => setIptuBase(parseFloat(e.target.value) || 0)}
-                      className="w-full p-1.5 border border-slate-300 rounded bg-white text-xs"
-                    />
-                  </div>
-                  <div>
-                    <span className="text-slate-500 text-[10px] block">Meses em Aberto:</span>
-                    <input
-                      type="number"
-                      value={iptuMonths}
-                      onChange={(e) => setIptuMonths(parseInt(e.target.value) || 0)}
-                      className="w-full p-1.5 border border-slate-300 rounded bg-white text-xs font-bold"
-                    />
-                  </div>
-                  <div>
-                    <span className="text-slate-500 text-[10px] block">Taxa Administrativa (%):</span>
-                    <input
-                      type="number"
-                      value={iptuRate}
-                      onChange={(e) => setIptuRate(parseFloat(e.target.value) || 0)}
-                      className="w-full p-1.5 border border-slate-300 rounded bg-white text-xs font-bold"
-                    />
-                  </div>
-                  <div>
-                    <span className="text-emerald-800 text-[10px] font-bold block">IPTU Calculado:</span>
-                    <div className="font-black text-emerald-700 text-sm mt-1">
-                      {formatBRL(iptuAdminCalc.totalPendingAmount)}
-                    </div>
-                  </div>
-                </div>
-              </div>
+              <IptuPeriodFields date={calculationDate} annualBase={iptuBase} rate={iptuRate} onDate={setCalculationDate} onBase={setIptuBase} onRate={setIptuRate} />
+              <AdditionalRevenueFields items={additionalRevenues} onChange={setAdditionalRevenues} />
+
             </div>
           )}
 
