@@ -1,3 +1,4 @@
+import { NewBadge, useNewFeatures } from './NewBadge';
 import { AdministrativeCancellationOverview } from './AdministrativeCancellationOverview';
 import React, { useState } from 'react';
 import {
@@ -94,6 +95,7 @@ export const ProcessDetailModal: React.FC<ProcessDetailModalProps> = ({
   onOpenEdit,
   onDeleteTask,
 }) => {
+  const newFeatures = useNewFeatures();
   const [activeTab, setActiveTab] = useState<
     | 'resumo'
     | 'cliente'
@@ -958,7 +960,7 @@ export const ProcessDetailModal: React.FC<ProcessDetailModalProps> = ({
             return (
               <button
                 key={tab.id}
-                onClick={() => setActiveTab(tab.id as any)}
+                onClick={() => { if (tab.id === 'admin') newFeatures?.dismiss('admin-layout-v1'); setActiveTab(tab.id as any); }}
                 className={`flex items-center gap-1.5 py-3 px-3 text-xs font-bold border-b-2 transition whitespace-nowrap cursor-pointer ${
                   isActive
                     ? 'border-blue-600 text-blue-700 bg-transparent'
@@ -966,7 +968,7 @@ export const ProcessDetailModal: React.FC<ProcessDetailModalProps> = ({
                 }`}
               >
                 <Icon className={`w-3.5 h-3.5 ${isActive ? 'text-indigo-600' : 'text-slate-400'}`} />
-                <span>{tab.label}</span>
+                <span>{tab.label}</span>{tab.id === 'admin' && <NewBadge inline feature="admin-layout-v1" label="Novo painel de cancelamento administrativo" />}
                 {tab.hasAlert && (
                   <span className="w-2 h-2 rounded-full bg-red-500 animate-ping" title="Atenção: Vistoria Vencida!" />
                 )}
