@@ -1,6 +1,6 @@
 import { IptuPeriodFields, AdditionalRevenueFields } from './AdministrativeChargeFields';
-import { optionalIptuPeriod } from '../utils/administrativeCharges';
-import type { AdditionalRevenue } from '../types';
+import { optionalIptuPeriod, additionalRevenueTotal } from '../utils/administrativeCharges';
+import type { AdditionalRevenue, AnnualRevenue } from '../types';
 import { NewBadge } from './NewBadge';
 import React, { useState } from 'react';
 import { UserRound, Building2, FileText, Coins, ClipboardList, Plus, Trash2, Save, FileDown, Check, Info } from 'lucide-react';
@@ -37,8 +37,11 @@ export function AdministrativeCancellationOverview({ task, onSave, onExport }: P
   const [calculationDate, setCalculationDate] = useState(initial?.calculationDate || '');
   const [annualBase, setAnnualBase] = useState(initial?.iptuBaseValue || 0);
   const [adminRate, setAdminRate] = useState(initial?.iptuAdminRate ?? 10);
+  const [iptuStartDate, setIptuStartDate] = useState<string>(initial?.iptuStartDate || '');
+  const [iptuRevenueItems, setIptuRevenueItems] = useState<AnnualRevenue[]>(initial?.iptuRevenueItems || []);
+  const [costRevenueItems, setCostRevenueItems] = useState<AdditionalRevenue[]>(initial?.costRevenueItems || []);
   const [additionalRevenues, setAdditionalRevenues] = useState<AdditionalRevenue[]>(initial?.additionalRevenues || []);
-  const iptuPeriod = optionalIptuPeriod(calculationDate, annualBase, adminRate);
+  const iptuPeriod = optionalIptuPeriod(calculationDate, annualBase, adminRate, iptuStartDate, iptuRevenueItems);
   const effectiveIptu = calculationDate || periodTouched ? iptuPeriod.totalPendingAmount : iptu;
   const [notes, setNotes] = useState(initial?.administrativeNotes || '');
   const [requestDate, setRequestDate] = useState(initial?.requestDate || '');
@@ -57,7 +60,7 @@ export function AdministrativeCancellationOverview({ task, onSave, onExport }: P
     ...initial,
     ...(task.category === 'Distrato Bilateral' ? { inspectionCost: 0, inspectionPhotoDate: '', inspectionNotes: '', hasInspectionPhoto: false, daysSincePhoto: 0, conferenceData: initial?.conferenceData ? { ...initial.conferenceData, rules: initial.conferenceData.rules.filter(rule => rule.ruleCategory !== 'vistoria') } : undefined } : {}),
     cartorioCostsAmount: cartorio, iptuPendingAmount: effectiveIptu, wasteFeeProportionalAmount: waste,
-    calculationDate, iptuBaseValue: annualBase, iptuAdminRate: adminRate, iptuProportionalMonths: iptuPeriod.proportionalMonths, additionalRevenues,
+    calculationDate, iptuBaseValue: annualBase, iptuAdminRate: adminRate, iptuProportionalMonths: iptuPeriod.proportionalMonths, additionalRevenues, iptuStartDate, iptuRevenueItems, costRevenueItems,
     refundBaseAmount: base, refundDeductions: deductions, refundFinalDueDate: finalDueDate,
     administrativeNotes: notes, requestDate, formalizationDate, terminationReason: reason, analystName: analyst,
   });
@@ -88,8 +91,10 @@ export function AdministrativeCancellationOverview({ task, onSave, onExport }: P
         {balance.finalAmount < 0 && <p role="alert" className="mt-2 text-sm text-rose-700">As parcelas excedem o valor disponível. Ajuste antes de salvar.</p>}
       </Card>
       <div className="space-y-4">
-        <IptuPeriodFields date={calculationDate} annualBase={annualBase} rate={adminRate} onDate={value => { setSaved(false); setPeriodTouched(true); setCalculationDate(value); }} onBase={value => { setSaved(false); setPeriodTouched(true); setAnnualBase(value); }} onRate={value => { setSaved(false); setPeriodTouched(true); setAdminRate(value); }} />
+        <IptuPeriodFields startDate={iptuStartDate} items={iptuRevenueItems} onStartDate={v => { setSaved(false); setPeriodTouched(true); setIptuStartDate(v); }} onItems={v => { setSaved(false); setPeriodTouched(true); setIptuRevenueItems(v); }} date={calculationDate} annualBase={annualBase} rate={adminRate} onDate={value => { setSaved(false); setPeriodTouched(true); setCalculationDate(value); }} onBase={value => { setSaved(false); setPeriodTouched(true); setAnnualBase(value); }} onRate={value => { setSaved(false); setPeriodTouched(true); setAdminRate(value); }} />
+        <AdditionalRevenueFields title="Notificação via cartório e demais custas (exceto IPTU)" costsOnly base={cartorio} items={costRevenueItems} onChange={items => { setSaved(false); setCostRevenueItems(items); }} />
         <AdditionalRevenueFields items={additionalRevenues} onChange={items => { setSaved(false); setAdditionalRevenues(items); }} />
+        <p className="rounded bg-blue-50 p-3 text-sm font-bold">Total geral das receitas e custas: {formatBRL(effectiveIptu + cartorio + waste + (initial?.iptuCostsAmount || 0) + additionalRevenueTotal(costRevenueItems) + additionalRevenueTotal(additionalRevenues))}</p>
         <Card feature="admin-notes-v1" title="Observações do cancelamento" icon={FileText}><label className="text-xs text-slate-600">Observações internas<textarea aria-label="Observações internas" rows={3} maxLength={500} value={notes} onChange={e => { setSaved(false); setNotes(e.target.value); }} className={`${inputClass} mt-1 resize-y`} /></label><p className="mt-1 text-right text-[11px] text-slate-400">{notes.length}/500</p></Card>
         <Card feature="admin-details-v1" title="Dados complementares" icon={ClipboardList}><div className="grid grid-cols-1 gap-3 sm:grid-cols-2"><label className="text-xs text-slate-600">Data da solicitação<input aria-label="Data da solicitação" type="date" value={requestDate} onChange={e => { setSaved(false); setRequestDate(e.target.value); }} className={`${inputClass} mt-1`} /></label><label className="text-xs text-slate-600">Data da formalização<input aria-label="Data da formalização" type="date" value={formalizationDate} onChange={e => { setSaved(false); setFormalizationDate(e.target.value); }} className={`${inputClass} mt-1`} /></label><label className="text-xs text-slate-600">Motivo do cancelamento<input aria-label="Motivo do cancelamento" value={reason} placeholder="Informe o motivo" onChange={e => { setSaved(false); setReason(e.target.value); }} className={`${inputClass} mt-1`} /></label><label className="text-xs text-slate-600">Responsável pela análise<input aria-label="Responsável pela análise" value={analyst} onChange={e => { setSaved(false); setAnalyst(e.target.value); }} className={`${inputClass} mt-1`} /></label></div></Card>
         <div className="flex flex-wrap justify-end gap-3"><button type="button" disabled={balance.finalAmount < 0} onClick={() => action(false)} className="inline-flex items-center gap-2 rounded-lg border border-blue-600 bg-white px-4 py-2.5 text-xs font-bold text-blue-700 hover:bg-blue-50 disabled:opacity-50"><Save className="h-4 w-4" />Salvar dados administrativos</button><button type="button" disabled={balance.finalAmount < 0} onClick={() => action(true)} className="inline-flex items-center gap-2 rounded-lg bg-blue-700 px-4 py-2.5 text-xs font-bold text-white hover:bg-blue-800 disabled:opacity-50"><FileDown className="h-4 w-4" />Exportar PDF</button><NewBadge feature="refund-pdf-v1" label="PDF com parcelas e dados administrativos" /></div>

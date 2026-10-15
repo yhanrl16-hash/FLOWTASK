@@ -1,5 +1,5 @@
 import { appendProcessChecklist } from './processChecklist';
-import { optionalIptuPeriod } from './administrativeCharges';
+import { optionalIptuPeriod, administrativeChargeSummary } from './administrativeCharges';
 import { getAdministrativeRefund } from './refundDeductions';
 import { drawReportHeader } from './reportBranding';
 import { jsPDF } from 'jspdf';
@@ -272,12 +272,12 @@ export function exportProcessFullPDF(task: ProcessTask, stages: Stage[] = []) {
         'Nº Notificação / Prenotação:', adm.cartorioNotificationNumber || 'N/A',
       ],
       [
-        'Custas de Cartório (R$):', formatBRL(adm.cartorioCostsAmount),
+        'Custas de Cartório (R$):', formatBRL(administrativeChargeSummary(adm).costsAmount),
         'Status Notificação Cartório:', adm.cartorioStatus || 'Não informado',
       ],
       [
-        'IPTU em Aberto Proporcional:', formatBRL(adm.calculationDate ? optionalIptuPeriod(adm.calculationDate, adm.iptuBaseValue, adm.iptuAdminRate).totalPendingAmount : adm.iptuPendingAmount),
-        'Taxa Administrativa de IPTU:', `${adm.iptuAdminRate}% (${adm.calculationDate ? optionalIptuPeriod(adm.calculationDate).daysElapsed + ' dias' : adm.iptuProportionalMonths + ' meses'})`,
+        'IPTU em Aberto Proporcional:', formatBRL(adm.calculationDate ? optionalIptuPeriod(adm.calculationDate, adm.iptuBaseValue, adm.iptuAdminRate, adm.iptuStartDate, adm.iptuRevenueItems).totalPendingAmount : adm.iptuPendingAmount),
+        'Taxa Administrativa de IPTU:', `${adm.iptuAdminRate}% (${adm.calculationDate ? optionalIptuPeriod(adm.calculationDate, 0, 0, adm.iptuStartDate).daysElapsed + ' dias' : adm.iptuProportionalMonths + ' meses'})`,
       ],
     ];
 
@@ -330,13 +330,18 @@ export function exportProcessFullPDF(task: ProcessTask, stages: Stage[] = []) {
       currentY = (doc as any).lastAutoTable.finalY + 6;
     }
 
-    if (adm.calculationDate || adm.additionalRevenues?.length) {
-      const period = optionalIptuPeriod(adm.calculationDate || '', adm.iptuBaseValue, adm.iptuAdminRate);
+    if (adm.calculationDate || adm.additionalRevenues?.length || adm.iptuRevenueItems?.length || adm.costRevenueItems?.length) {
+      const period = optionalIptuPeriod(adm.calculationDate || '', adm.iptuBaseValue, adm.iptuAdminRate, adm.iptuStartDate, adm.iptuRevenueItems);
       autoTable(doc, {
         startY: currentY,
         head: [['Receita / Encargo', 'Período', 'Valor', 'Tratamento']],
         body: [
           ...(adm.calculationDate ? [['IPTU proporcional com taxa', `${period.startOfYearFormatted} a ${period.calcDateFormatted} (${period.daysElapsed} dias)`, formatBRL(period.totalPendingAmount), 'Encargo administrativo']] : []),
+          ...period.itemResults.map(item => [item.description || 'IPTU / receita', `${item.period || ''} · ${item.year}`, formatBRL(item.calculatedAmount), item.future ? 'Exercício futuro: não somado' : item.isProportional ? `Anual ${formatBRL(item.amount)} × ${period.daysInLastYear}/${period.totalDaysInYear}` : `Integral: ${formatBRL(item.amount)}`]),
+          ['Custas de cartório — base', 'Não informado', formatBRL(adm.cartorioCostsAmount), 'Valor integral'],
+          ...(adm.costRevenueItems || []).map(item => [item.description || 'Custa sem descrição', item.period || 'Não informado', formatBRL(item.amount), 'Custa exceto IPTU — integral']),
+          ['Subtotal de custas', '', formatBRL(administrativeChargeSummary(adm).costsAmount), 'Base + receitas de custas'],
+          ['Total geral das receitas e custas', '', formatBRL(administrativeChargeSummary(adm).total), 'Soma dos grupos; não é desconto automático'],
           ...(adm.additionalRevenues || []).map(item => [item.description || 'Receita sem descrição', item.period || 'Não informado', formatBRL(item.amount), item.discountFromRefund ? 'Descontar da restituição' : 'Somente registro']),
         ], theme: 'grid', styles: { fontSize: 8, cellPadding: 2 }, margin: { left: 14, right: 14, bottom: 18 },
       });

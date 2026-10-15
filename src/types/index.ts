@@ -342,6 +342,14 @@ export interface RefundDeduction {
   amount: number;
 }
 
+export interface AnnualRevenue {
+  id: string;
+  description: string;
+  period: string;
+  year?: number;
+  amount: number;
+}
+
 export interface AdditionalRevenue {
   id: string;
   description: string;
@@ -351,6 +359,9 @@ export interface AdditionalRevenue {
 }
 
 export interface AdministrativeCancellationData {
+  iptuStartDate?: string;
+  iptuRevenueItems?: AnnualRevenue[];
+  costRevenueItems?: AdditionalRevenue[];
   additionalRevenues?: AdditionalRevenue[];
   administrativeNotes?: string;
   requestDate?: string;

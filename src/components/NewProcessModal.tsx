@@ -1,6 +1,6 @@
 import { IptuPeriodFields, AdditionalRevenueFields } from './AdministrativeChargeFields';
-import { optionalIptuPeriod } from '../utils/administrativeCharges';
-import type { AdditionalRevenue } from '../types';
+import { optionalIptuPeriod, additionalRevenueTotal } from '../utils/administrativeCharges';
+import type { AdditionalRevenue, AnnualRevenue } from '../types';
 import { NewBadge } from './NewBadge';
 import React, { useState } from 'react';
 import {
@@ -192,11 +192,14 @@ export const NewProcessModal: React.FC<NewProcessModalProps> = ({
   const [iptuBase, setIptuBase] = useState<number>(0);
   const [iptuRate, setIptuRate] = useState<number>(0);
   const [calculationDate, setCalculationDate] = useState<string>('');
+  const [iptuStartDate, setIptuStartDate] = useState<string>('');
+  const [iptuRevenueItems, setIptuRevenueItems] = useState<AnnualRevenue[]>([]);
+  const [costRevenueItems, setCostRevenueItems] = useState<AdditionalRevenue[]>([]);
   const [additionalRevenues, setAdditionalRevenues] = useState<AdditionalRevenue[]>([]);
 
   // Validação em tempo real da vistoria (>= 30 dias considerada VENCIDA)
   const inspectionValidation = validateInspectionPhotoDate(photoDate);
-  const iptuAdminCalc = optionalIptuPeriod(calculationDate, iptuBase, iptuRate);
+  const iptuAdminCalc = optionalIptuPeriod(calculationDate, iptuBase, iptuRate, iptuStartDate, iptuRevenueItems);
 
   const handleLookup = async () => {
     setLookupLoading(true);
@@ -313,7 +316,7 @@ export const NewProcessModal: React.FC<NewProcessModalProps> = ({
         iptuAdminRate: iptuRate,
         iptuProportionalMonths: iptuAdminCalc.proportionalMonths,
         calculationDate,
-        additionalRevenues,
+        additionalRevenues, iptuStartDate, iptuRevenueItems, costRevenueItems,
         iptuPendingAmount: iptuAdminCalc.totalPendingAmount,
         hasInspectionPhoto: true,
         hasImprovements: false,
@@ -1165,8 +1168,9 @@ export const NewProcessModal: React.FC<NewProcessModalProps> = ({
                 )}
               </div>
 
-              <IptuPeriodFields date={calculationDate} annualBase={iptuBase} rate={iptuRate} onDate={setCalculationDate} onBase={setIptuBase} onRate={setIptuRate} />
-              <AdditionalRevenueFields items={additionalRevenues} onChange={setAdditionalRevenues} />
+              <IptuPeriodFields startDate={iptuStartDate} items={iptuRevenueItems} onStartDate={setIptuStartDate} onItems={setIptuRevenueItems} date={calculationDate} annualBase={iptuBase} rate={iptuRate} onDate={setCalculationDate} onBase={setIptuBase} onRate={setIptuRate} />
+              <AdditionalRevenueFields title="Notificação via cartório e demais custas (exceto IPTU)" costsOnly base={cartorioCosts} items={costRevenueItems} onChange={setCostRevenueItems} />
+        <AdditionalRevenueFields items={additionalRevenues} onChange={setAdditionalRevenues} /><p className="rounded bg-blue-50 p-3 text-sm font-bold">Total geral das receitas e custas: {formatBRL(iptuAdminCalc.totalPendingAmount + cartorioCosts + iptuCosts + 0 + additionalRevenueTotal(costRevenueItems) + additionalRevenueTotal(additionalRevenues))}</p>
 
             </div>
           )}

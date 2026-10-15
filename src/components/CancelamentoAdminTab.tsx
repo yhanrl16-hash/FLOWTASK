@@ -1,6 +1,6 @@
-import { AdditionalRevenueFields } from './AdministrativeChargeFields';
-import { optionalIptuPeriod } from '../utils/administrativeCharges';
-import type { AdditionalRevenue } from '../types';
+import { IptuPeriodFields, AdditionalRevenueFields } from './AdministrativeChargeFields';
+import { optionalIptuPeriod, additionalRevenueTotal } from '../utils/administrativeCharges';
+import type { AdditionalRevenue, AnnualRevenue } from '../types';
 import { NewBadge } from './NewBadge';
 import { calculateRefundBalance } from '../utils/refundDeductions';
 import type { RefundDeduction } from '../types';
@@ -308,6 +308,9 @@ export const CancelamentoAdminTab: React.FC<CancelamentoAdminTabProps> = ({
   const [retainedAmount, setRetainedAmount] = useState<number>(
     initial.retainedAmount !== undefined ? initial.retainedAmount : (task.distratoData?.calculatedRetentionAmount || 0)
   );
+  const [iptuStartDate, setIptuStartDate] = useState<string>(initial.iptuStartDate || '');
+  const [iptuRevenueItems, setIptuRevenueItems] = useState<AnnualRevenue[]>(initial.iptuRevenueItems || []);
+  const [costRevenueItems, setCostRevenueItems] = useState<AdditionalRevenue[]>(initial.costRevenueItems || []);
   const [additionalRevenues, setAdditionalRevenues] = useState<AdditionalRevenue[]>(initial.additionalRevenues || []);
   const [refundBaseAmount, setRefundBaseAmount] = useState(initial.refundBaseAmount ?? task.distratoData?.totalToReceive ?? Math.max(0, provisionedAmount - retainedAmount));
   const [refundDeductions, setRefundDeductions] = useState<RefundDeduction[]>(initial.refundDeductions || []);
@@ -408,8 +411,8 @@ export const CancelamentoAdminTab: React.FC<CancelamentoAdminTabProps> = ({
   const isConferenceFullyCompleted = totalCompletedItems === totalConferenceItems;
 
   // Cálculo proporcional do IPTU (Considerando 01/01 do ano vigente e data de cálculo fornecida)
-  const datePropCalc = optionalIptuPeriod(calculationDate, iptuBase, iptuRate);
-  const wasteFeeCalc = optionalIptuPeriod(calculationDate, wasteFeeAnnual, 0);
+  const datePropCalc = optionalIptuPeriod(calculationDate, iptuBase, iptuRate, iptuStartDate, iptuRevenueItems);
+  const wasteFeeCalc = optionalIptuPeriod(calculationDate, wasteFeeAnnual, 0, iptuStartDate);
 
   const iptuCalc = {
     proportionalIptu: datePropCalc.proportionalAmount,
@@ -570,7 +573,7 @@ export const CancelamentoAdminTab: React.FC<CancelamentoAdminTabProps> = ({
       iptuAndWasteTotalAmount: iptuAndWasteTotal,
       provisionedAmount,
       retainedAmount,
-      additionalRevenues,
+      additionalRevenues, iptuStartDate, iptuRevenueItems, costRevenueItems,
       refundBaseAmount,
       refundDeductions,
       refundFinalDueDate,
@@ -1841,6 +1844,7 @@ export const CancelamentoAdminTab: React.FC<CancelamentoAdminTabProps> = ({
             </div>
           </div>
 
+          <AdditionalRevenueFields title="Notificação via cartório e demais custas (exceto IPTU)" costsOnly base={cartorioCosts} items={costRevenueItems} onChange={setCostRevenueItems} disabled={!canEdit} />
           {/* Seção 3: Custas de IPTU & IPTU em Aberto com Taxa Administrativa e Período Proporcional */}
           <div className="bg-white rounded-xl border border-slate-200 p-5 shadow-xs space-y-4">
             <div className="flex items-center justify-between border-b border-slate-100 pb-2">
@@ -1869,116 +1873,17 @@ export const CancelamentoAdminTab: React.FC<CancelamentoAdminTabProps> = ({
                 <span className="text-[10px] text-slate-400">Taxas de emissão/certidão</span>
               </div>
 
-              <div>
-                <label className="block text-xs font-semibold text-slate-700 mb-1">
-                  Valor Base Anual do IPTU (R$) *
-                </label>
-                <input
-                  type="number"
-                  step="0.01"
-                  min="0"
-                  value={iptuBase}
-                  onChange={(e) => setIptuBase(parseFloat(e.target.value) || 0)}
-                  className="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg"
-                />
-                <span className="text-[10px] text-slate-400">Lançamento fiscal anual</span>
-              </div>
-
-              <div>
-                <label className="block text-xs font-semibold text-slate-700 mb-1">
-                  Data do Processo de Cancelamento *
-                </label>
-                <input
-                  type="date"
-                  value={calculationDate}
-                  onChange={(e) => {
-                    setCalculationDate(e.target.value);
-                  }}
-                  className="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg font-semibold bg-indigo-50/40 text-indigo-900 border-indigo-200"
-                />
-                <span className="text-[10px] text-indigo-700 font-medium">
-                  Considera de {datePropCalc.startOfYearFormatted} até {datePropCalc.calcDateFormatted}
-                </span>
-              </div>
-
-              <div>
-                <label className="block text-xs font-semibold text-slate-700 mb-1">
-                  Taxa Administrativa (%) *
-                </label>
-                <input
-                  type="number"
-                  min="0"
-                  max="50"
-                  value={iptuRate}
-                  onChange={(e) => setIptuRate(parseFloat(e.target.value) || 0)}
-                  className="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg font-semibold"
-                />
-                <span className="text-[10px] text-slate-400">Encargo administrativo</span>
-              </div>
             </div>
-
+            <IptuPeriodFields startDate={iptuStartDate} items={iptuRevenueItems} onStartDate={setIptuStartDate} onItems={setIptuRevenueItems} date={calculationDate} annualBase={iptuBase} rate={iptuRate} onDate={setCalculationDate} onBase={setIptuBase} onRate={setIptuRate} disabled={!canEdit} />
             <div className="p-3 border border-indigo-200 rounded-lg bg-indigo-50/40 space-y-2">
                <label className="block text-xs font-semibold text-slate-700">Valor Anual da Taxa de Lixo (R$)</label>
                <input type="number" min="0" step="0.01" value={wasteFeeAnnual}
                  onChange={(e) => setWasteFeeAnnual(Math.max(0, Number(e.target.value) || 0))}
                  className="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg" />
-               <p className="text-xs text-indigo-900">Taxa de lixo proporcional (01/01 até a data do cancelamento): <strong>{formatBRL(wasteFeeCalc.proportionalAmount)}</strong></p>
+               <p className="text-xs text-indigo-900">Taxa de lixo proporcional ao período informado: <strong>{formatBRL(wasteFeeCalc.proportionalAmount)}</strong></p>
                <p className="text-xs text-indigo-900">IPTU proporcional + taxa de lixo proporcional: <strong>{formatBRL(datePropCalc.proportionalAmount + wasteFeeCalc.proportionalAmount)}</strong> (sem taxa administrativa)</p>
              </div>
 
-             {/* Memória de Cálculo do IPTU em Aberto */}
-            <div className="p-4 bg-emerald-50/50 rounded-lg border border-emerald-200 space-y-2">
-              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 border-b border-emerald-200/60 pb-2">
-                <div>
-                  <span className="text-xs font-bold text-emerald-900 uppercase tracking-wide block">
-                    Memória de Cálculo do IPTU em Aberto (Regra Proporcional)
-                  </span>
-                  <span className="text-[11px] text-emerald-700">
-                    {`Período: ${datePropCalc.startOfYearFormatted} a ${datePropCalc.calcDateFormatted} (${datePropCalc.daysElapsed} dias proporcionais / ${datePropCalc.totalDaysInYear} dias no ano)`}
-                  </span>
-                </div>
-                <div className="text-right">
-                  <span className="text-xs text-emerald-800 font-medium mr-2">
-                    Total IPTU em Aberto:
-                  </span>
-                  <span className="text-lg font-bold text-emerald-800">
-                    {formatBRL(iptuCalc.totalPendingAmount)}
-                  </span>
-                </div>
-              </div>
-
-              <div className="grid grid-cols-1 sm:grid-cols-3 gap-2 text-xs text-emerald-900">
-                <div>
-                  <span className="text-emerald-700">
-                    {`IPTU Proporcional (${datePropCalc.daysElapsed} dias / ${datePropCalc.totalDaysInYear} dias):`}
-                  </span>
-                  <strong className="block text-emerald-950 font-bold">
-                    {formatBRL(iptuCalc.proportionalIptu)}
-                  </strong>
-                  <span className="text-[10px] text-emerald-600">
-                    {`(${formatBRL(iptuBase)} / ${datePropCalc.totalDaysInYear}) × ${datePropCalc.daysElapsed} dias`}
-                  </span>
-                </div>
-                <div>
-                  <span className="text-emerald-700">Taxa Administrativa ({iptuRate}%):</span>
-                  <strong className="block text-emerald-950 font-bold">
-                    + {formatBRL(iptuCalc.adminFeeAmount)}
-                  </strong>
-                  <span className="text-[10px] text-emerald-600">
-                    {formatBRL(iptuCalc.proportionalIptu)} × {iptuRate}%
-                  </span>
-                </div>
-                <div>
-                  <span className="text-emerald-700">Total a Deduzir / Cobrar:</span>
-                  <strong className="block text-emerald-950 font-bold text-sm">
-                    {formatBRL(iptuCalc.totalPendingAmount)}
-                  </strong>
-                  <span className="text-[10px] text-emerald-600">
-                    Proporcional + Taxa Administrativa
-                  </span>
-                </div>
-              </div>
-            </div>
           </div>
         </div>
       )}
@@ -2151,7 +2056,8 @@ export const CancelamentoAdminTab: React.FC<CancelamentoAdminTabProps> = ({
                 />
               </div>
 
-              <div className="sm:col-span-2 lg:col-span-3"><AdditionalRevenueFields items={additionalRevenues} onChange={setAdditionalRevenues} disabled={!canEdit} /></div>
+              <div className="sm:col-span-2 lg:col-span-3">
+        <AdditionalRevenueFields items={additionalRevenues} onChange={setAdditionalRevenues} disabled={!canEdit} /><p className="rounded bg-blue-50 p-3 text-sm font-bold">Total geral das receitas e custas: {formatBRL(iptuCalc.totalPendingAmount + cartorioCosts + iptuCosts + wasteFeeCalc.proportionalAmount + additionalRevenueTotal(costRevenueItems) + additionalRevenueTotal(additionalRevenues))}</p></div>
               <section className="sm:col-span-2 lg:col-span-3 space-y-3 rounded-xl border border-emerald-200 bg-emerald-50/40 p-4">
                 <h4 className="text-sm font-bold text-slate-800">Parcelas a descontar da restituição<NewBadge feature="refund-deductions-v1" label="Parcelas a descontar" /></h4>
                 <label className="block text-xs font-semibold">Valor a restituir antes das parcelas (R$)
@@ -2330,7 +2236,7 @@ export const CancelamentoAdminTab: React.FC<CancelamentoAdminTabProps> = ({
                 iptuAndWasteTotalAmount: iptuAndWasteTotal,
                 provisionedAmount,
                 retainedAmount,
-                additionalRevenues,
+                additionalRevenues, iptuStartDate, iptuRevenueItems, costRevenueItems,
       refundBaseAmount,
                 refundDeductions,
                 refundFinalDueDate,

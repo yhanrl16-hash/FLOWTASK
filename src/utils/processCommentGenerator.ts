@@ -1,3 +1,4 @@
+import { administrativeChargeSummary } from './administrativeCharges';
 import { getAdministrativeRefund } from './refundDeductions';
 import { ProcessTask } from '../types';
 
@@ -276,6 +277,16 @@ export function generateAdminCancellationComment(task: ProcessTask): string {
     for (const item of admin?.refundDeductions || []) lines.push(`PARCELA ${item.installment || 'NÃO INFORMADA'} | VENCIMENTO ${item.dueDate ? formatDateBR(item.dueDate) : 'NÃO INFORMADO'} | DESCONTO ${formatBRLCurrency(item.amount)}`);
     for (const item of admin?.additionalRevenues || []) lines.push(`OUTRA RECEITA: ${item.description || 'NÃO INFORMADA'} | PERÍODO ${item.period || 'NÃO INFORMADO'} | ${formatBRLCurrency(item.amount)} | ${item.discountFromRefund ? 'DESCONTAR DA RESTITUIÇÃO' : 'SOMENTE REGISTRO'}`);
     lines.push(`VALOR FINAL A RESTITUIR: ${formatBRLCurrency(refund.finalAmount)}${admin?.refundFinalDueDate ? ` | VENCIMENTO ${formatDateBR(admin.refundFinalDueDate)}` : ''}`);
+  }
+
+  if (admin && (admin.iptuRevenueItems?.length || admin.costRevenueItems?.length || admin.iptuStartDate)) {
+    const charges = administrativeChargeSummary(admin);
+    lines.push(`PERÍODO DO CÁLCULO: ${charges.iptu.startOfYearFormatted} A ${charges.iptu.calcDateFormatted} | DIFERENÇA + 1: ${charges.iptu.daysElapsed} DIAS`);
+    for (const item of charges.iptu.itemResults) lines.push(`IPTU / RECEITA: ${item.description || 'NÃO INFORMADA'} | ${item.period || 'PERÍODO NÃO INFORMADO'} | EXERCÍCIO ${item.year} | VALOR ANUAL ${formatBRLCurrency(item.amount)} | ${item.future ? 'FUTURO NÃO SOMADO' : item.isProportional ? 'PROPORCIONAL' : 'INTEGRAL'} ${formatBRLCurrency(item.calculatedAmount)}`);
+    lines.push(`TOTAL IPTU COM TAXA: ${formatBRLCurrency(charges.iptuAmount)}`);
+    for (const item of admin.costRevenueItems || []) lines.push(`CUSTA EXCETO IPTU: ${item.description || 'NÃO INFORMADA'} | PERÍODO ${item.period || 'NÃO INFORMADO'} | ${formatBRLCurrency(item.amount)}`);
+    lines.push(`TOTAL CARTÓRIO E DEMAIS CUSTAS: ${formatBRLCurrency(charges.costsAmount)}`);
+    lines.push(`TOTAL GERAL DAS RECEITAS E CUSTAS: ${formatBRLCurrency(charges.total)}`);
   }
 
   lines.push(hasConstrucao ? 'LOTE COM CONSTRUÇÃO.' : 'LOTE SEM CONSTRUÇÃO.');
