@@ -1,3 +1,6 @@
+import { AdditionalRevenueFields } from './AdministrativeChargeFields';
+import { optionalIptuPeriod } from '../utils/administrativeCharges';
+import type { AdditionalRevenue } from '../types';
 import { NewBadge } from './NewBadge';
 import { calculateRefundBalance } from '../utils/refundDeductions';
 import type { RefundDeduction } from '../types';
@@ -272,7 +275,7 @@ export const CancelamentoAdminTab: React.FC<CancelamentoAdminTabProps> = ({
   // IPTU
   const [iptuCosts, setIptuCosts] = useState<number>(initial.iptuCostsAmount || 0);
   const [iptuBase, setIptuBase] = useState<number>(initial.iptuBaseValue || 0);
-  const [iptuRate, setIptuRate] = useState<number>(initial.iptuAdminRate || 10);
+  const [iptuRate, setIptuRate] = useState<number>(initial.iptuAdminRate ?? 10);
   const [wasteFeeAnnual, setWasteFeeAnnual] = useState<number>(initial.wasteFeeAnnualAmount ?? 0);
   const [calculationDate, setCalculationDate] = useState<string>(
     initial.calculationDate || ''
@@ -305,10 +308,11 @@ export const CancelamentoAdminTab: React.FC<CancelamentoAdminTabProps> = ({
   const [retainedAmount, setRetainedAmount] = useState<number>(
     initial.retainedAmount !== undefined ? initial.retainedAmount : (task.distratoData?.calculatedRetentionAmount || 0)
   );
+  const [additionalRevenues, setAdditionalRevenues] = useState<AdditionalRevenue[]>(initial.additionalRevenues || []);
   const [refundBaseAmount, setRefundBaseAmount] = useState(initial.refundBaseAmount ?? task.distratoData?.totalToReceive ?? Math.max(0, provisionedAmount - retainedAmount));
   const [refundDeductions, setRefundDeductions] = useState<RefundDeduction[]>(initial.refundDeductions || []);
   const [refundFinalDueDate, setRefundFinalDueDate] = useState(initial.refundFinalDueDate || '');
-  const refundBalance = calculateRefundBalance(refundBaseAmount, refundDeductions);
+  const refundBalance = calculateRefundBalance(refundBaseAmount, refundDeductions, additionalRevenues);
   const invalidRefund = refundBalance.finalAmount < 0;
   const updateRefundDeduction = (id: string, changes: Partial<RefundDeduction>) => setRefundDeductions(items => items.map(item => item.id === id ? { ...item, ...changes } : item));
 
@@ -404,8 +408,8 @@ export const CancelamentoAdminTab: React.FC<CancelamentoAdminTabProps> = ({
   const isConferenceFullyCompleted = totalCompletedItems === totalConferenceItems;
 
   // Cálculo proporcional do IPTU (Considerando 01/01 do ano vigente e data de cálculo fornecida)
-  const datePropCalc = calculateProportionalFromDates(calculationDate, iptuBase, iptuRate);
-  const wasteFeeCalc = calculateProportionalFromDates(calculationDate, wasteFeeAnnual, 0);
+  const datePropCalc = optionalIptuPeriod(calculationDate, iptuBase, iptuRate);
+  const wasteFeeCalc = optionalIptuPeriod(calculationDate, wasteFeeAnnual, 0);
 
   const iptuCalc = {
     proportionalIptu: datePropCalc.proportionalAmount,
@@ -566,6 +570,7 @@ export const CancelamentoAdminTab: React.FC<CancelamentoAdminTabProps> = ({
       iptuAndWasteTotalAmount: iptuAndWasteTotal,
       provisionedAmount,
       retainedAmount,
+      additionalRevenues,
       refundBaseAmount,
       refundDeductions,
       refundFinalDueDate,
@@ -2146,6 +2151,7 @@ export const CancelamentoAdminTab: React.FC<CancelamentoAdminTabProps> = ({
                 />
               </div>
 
+              <div className="sm:col-span-2 lg:col-span-3"><AdditionalRevenueFields items={additionalRevenues} onChange={setAdditionalRevenues} disabled={!canEdit} /></div>
               <section className="sm:col-span-2 lg:col-span-3 space-y-3 rounded-xl border border-emerald-200 bg-emerald-50/40 p-4">
                 <h4 className="text-sm font-bold text-slate-800">Parcelas a descontar da restituição<NewBadge feature="refund-deductions-v1" label="Parcelas a descontar" /></h4>
                 <label className="block text-xs font-semibold">Valor a restituir antes das parcelas (R$)
@@ -2324,7 +2330,8 @@ export const CancelamentoAdminTab: React.FC<CancelamentoAdminTabProps> = ({
                 iptuAndWasteTotalAmount: iptuAndWasteTotal,
                 provisionedAmount,
                 retainedAmount,
-                refundBaseAmount,
+                additionalRevenues,
+      refundBaseAmount,
                 refundDeductions,
                 refundFinalDueDate,
                 refundInstallmentsCount,
