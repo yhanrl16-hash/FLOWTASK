@@ -1,4 +1,6 @@
-import { addReportLogoToPdf } from '../utils/reportBranding';
+import { NewBadge } from './NewBadge';
+import { drawReportHeader } from '../utils/reportBranding';
+import { appendProcessChecklist } from '../utils/processChecklist';
 import React, { useState } from 'react';
 import {
   BarChart3,
@@ -12,7 +14,7 @@ import {
   CheckCircle,
   Archive,
 } from 'lucide-react';
-import jsPDF from 'jspdf';
+import { jsPDF } from 'jspdf';
 import autoTable from 'jspdf-autotable';
 import { ProcessTask, Stage, User } from '../types';
 import { calculateSLA, formatDateTime, formatDuration, isTaskClosed, isTaskCompletedOrFinal } from '../utils/sla';
@@ -89,22 +91,9 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
       const pageWidth = doc.internal.pageSize.getWidth();
       const emitedAt = new Date().toLocaleString('pt-BR');
 
-      // Top Header Banner
-      doc.setFillColor(30, 41, 59); // slate-800
-      doc.rect(0, 0, pageWidth, 26, 'F');
-
-      doc.setTextColor(255, 255, 255);
-      doc.setFontSize(14);
-      doc.setFont('helvetica', 'bold');
-      doc.text('GestãoFluxo - Relatório Gerencial de Processos & SLA 48h', 38, 11);
-      addReportLogoToPdf(doc, 10, 4, 23, 17);
-
-      doc.setFontSize(8);
-      doc.setFont('helvetica', 'normal');
-      doc.setTextColor(203, 213, 225); // slate-300
-      doc.text(`Emissão oficial: ${emitedAt} | Sistema de Controle de Prazos e Tarefas Administrativas`, 14, 18);
-
-      let currentY = 34;
+      let currentY = drawReportHeader(doc, 'FLOWTASK - RELATÓRIO GERENCIAL DE PROCESSOS E SLA', [
+        `Emissão: ${emitedAt} | Controle de prazos e tarefas administrativas`,
+      ]);
 
       // Section: Resumo de Indicadores
       doc.setTextColor(30, 41, 59);
@@ -318,6 +307,9 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
         margin: { left: 14, right: 14 },
       });
 
+      currentY = (doc as any).lastAutoTable.finalY + 10;
+      for (const task of tasks) currentY = appendProcessChecklist(doc, task, currentY);
+
       // Footer Page numbers
       const totalPages = doc.getNumberOfPages();
       for (let i = 1; i <= totalPages; i++) {
@@ -413,7 +405,7 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
         <div>
           <h1 className="text-xl font-black text-slate-900 tracking-tight flex items-center gap-2">
             <BarChart3 className="w-5 h-5 text-indigo-600" />
-            Relatórios Gerenciais & Métricas de SLA
+            Relatórios Gerenciais & Métricas de SLA<NewBadge feature="report-category-checklists-v1" label="Checklists por tipo de processo e cabeçalho revisado" />
           </h1>
           <p className="text-xs text-slate-500 mt-0.5">
             Estatísticas de conformidade com prazo de 48h, tempos médios por etapa e responsáveis.
@@ -711,3 +703,4 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
     </div>
   );
 };
+
