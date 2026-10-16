@@ -84,7 +84,7 @@ export const Navbar: React.FC<NavbarProps> = ({
   };
 
   return (
-    <header className="sticky top-0 z-30 ml-16 lg:ml-56 bg-white/95 border-b border-slate-200 text-slate-800 shadow-sm">
+    <header className="flowtask-topbar sticky top-0 z-30 ml-16 lg:ml-56 bg-white/95 border-b border-slate-200 text-slate-800 shadow-sm">
       <div className="w-full px-4 sm:px-6">
         <div className="flex items-center justify-between h-16 gap-4">
           <div className="relative flex-1 max-w-xl hidden md:block">
@@ -115,8 +115,8 @@ export const Navbar: React.FC<NavbarProps> = ({
             </div>
 
             {showSearchDropdown && searchQuery.trim() && (
-              <div className="absolute top-full left-0 right-0 mt-1 bg-slate-800 border border-slate-700 rounded-lg shadow-2xl z-50 overflow-hidden">
-                <div className="px-3 py-2 text-xs font-semibold text-slate-400 border-b border-slate-700 bg-slate-800/80 flex justify-between items-center">
+              <div className="absolute top-full left-0 right-0 mt-1 bg-white border border-slate-200 rounded-lg shadow-xl z-50 overflow-hidden">
+                <div className="px-3 py-2 text-xs font-semibold text-slate-400 border-b border-slate-200 bg-slate-50 flex justify-between items-center">
                   <span>Resultados instantâneos ({filteredQuickTasks.length})</span>
                   <button
                     onClick={() => setShowSearchDropdown(false)}
@@ -138,7 +138,7 @@ export const Navbar: React.FC<NavbarProps> = ({
                           onOpenTask(t);
                           setShowSearchDropdown(false);
                         }}
-                        className="w-full text-left p-3 hover:bg-slate-700/70 transition flex items-start justify-between gap-3 text-slate-200"
+                        className="w-full text-left p-3 hover:bg-blue-50 transition flex items-start justify-between gap-3 text-slate-800"
                       >
                         <div>
                           <div className="flex items-center gap-2">
@@ -187,7 +187,7 @@ export const Navbar: React.FC<NavbarProps> = ({
             <div className="relative">
               <button
                 onClick={() => setShowNotifications(!showNotifications)}
-                className="relative p-2 rounded-lg text-slate-300 hover:text-white hover:bg-slate-800 transition cursor-pointer"
+                className="relative p-2 rounded-lg text-slate-600 hover:text-blue-700 hover:bg-blue-50 transition cursor-pointer"
                 title="Notificações e Alertas"
               >
                 <Bell className="w-5 h-5" />

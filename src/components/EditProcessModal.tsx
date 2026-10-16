@@ -569,10 +569,10 @@ export const EditProcessModal: React.FC<EditProcessModalProps> = ({
   };
 
   return (
-    <div className="fixed inset-0 z-50 bg-slate-900/80 backdrop-blur-xs flex items-center justify-center p-3 sm:p-5 overflow-y-auto">
+    <div className="flowtask-form-overlay fixed inset-0 z-50 bg-slate-900/35 backdrop-blur-xs flex items-center justify-center p-3 sm:p-5 overflow-y-auto">
       <div className="bg-white rounded-2xl shadow-2xl border border-slate-200 w-full max-w-5xl max-h-[92vh] flex flex-col overflow-hidden my-auto">
         {/* Header */}
-        <div className="p-4 sm:p-5 border-b border-slate-200 bg-slate-900 text-white flex items-center justify-between shrink-0">
+        <div className="p-4 sm:p-5 border-b border-slate-200 bg-white text-slate-900 flex items-center justify-between shrink-0">
           <div className="flex items-center gap-3">
             <span className="font-mono text-sm sm:text-base font-black px-2.5 py-1 rounded-md bg-indigo-600 text-white shadow-xs">
               {task.processNumber}
@@ -581,15 +581,15 @@ export const EditProcessModal: React.FC<EditProcessModalProps> = ({
               <h2 className="text-base sm:text-lg font-black tracking-tight">
                 Editar Processo / Tarefa
               </h2>
-              <p className="text-xs text-slate-300 mt-0.5">
-                Categoria: <strong className="text-white">{category}</strong> • ID Cliente:{' '}
-                <strong className="text-white">{clientId}</strong>
+              <p className="text-xs text-slate-500 mt-0.5">
+                Categoria: <strong className="text-slate-800">{category}</strong> • ID Cliente:{' '}
+                <strong className="text-slate-800">{clientId}</strong>
               </p>
             </div>
           </div>
           <button
             onClick={onClose}
-            className="p-1.5 rounded-lg text-slate-400 hover:text-white hover:bg-slate-800 transition cursor-pointer"
+            className="p-1.5 rounded-lg text-slate-500 hover:text-blue-700 hover:bg-blue-50 transition cursor-pointer"
           >
             <X className="w-5 h-5" />
           </button>
