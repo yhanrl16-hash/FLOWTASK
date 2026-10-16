@@ -11,7 +11,7 @@ export function IptuPeriodFields({ date, startDate = '', items = [], annualBase,
   return <section className="space-y-3 rounded-lg border border-emerald-200 bg-emerald-50/50 p-3">
     <h4 className="text-xs font-bold text-emerald-900">IPTU e demais receitas por exercício<NewBadge feature="iptu-revenue-years-v2" label="Datas e receitas por exercício" /></h4>
     <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-      <label className="text-xs text-slate-600">Data inicial<input aria-label="Data inicial do IPTU" type="date" value={startDate || result.effectiveStart} disabled={disabled} onChange={e => onStartDate?.(e.target.value)} className={input} /></label>
+      <label className="text-xs text-slate-600">Data inicial do ano<input aria-label="Data inicial do IPTU" type="date" value={result.effectiveStart} readOnly className={input} /></label>
       <label className="text-xs text-slate-600">Data de cálculo<input aria-label="Data do processo para IPTU" type="date" value={date} disabled={disabled} onChange={e => onDate(e.target.value)} className={input} /></label>
       {!items.length && <label className="text-xs text-slate-600">Valor base anual (R$)<input aria-label="Valor base anual do IPTU" type="number" min="0" step="0.01" value={annualBase} disabled={disabled} onChange={e => onBase(Math.max(0, Number(e.target.value) || 0))} className={input} /></label>}
       <label className="text-xs text-slate-600">Taxa administrativa (%)<input aria-label="Taxa administrativa do IPTU" type="number" min="0" step="0.01" value={rate} disabled={disabled} onChange={e => onRate(Math.max(0, Number(e.target.value) || 0))} className={input} /></label>
