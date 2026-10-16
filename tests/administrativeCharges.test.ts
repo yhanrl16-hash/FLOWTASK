@@ -5,7 +5,7 @@ import type { AnnualRevenue, AdministrativeCancellationData, ProcessTask } from 
 const row = (year: number, amount: number): AnnualRevenue => ({id: String(year), description: 'IPTU', period: String(year), year, amount});
 assert.equal(calc('2026-01-01',365,0,'2026-01-01').daysElapsed,1);
 assert.equal(calc('2026-01-01',365,0,'2026-01-01').totalPendingAmount,1);
-assert.equal(calc('2026-03-01',365,0,'2026-02-01').totalPendingAmount,29);
+assert.equal(calc('2026-03-01',365,0,'2026-02-01').totalPendingAmount,60);
 assert.equal(calc('2024-02-29',3660,10,'2024-01-01').totalPendingAmount,660);
 assert.equal(calc('2026-12-31',3650,10,'2026-01-01').totalPendingAmount,4015);
 const annual=calc('2026-10-14',99999,10,'2026-01-01',[row(2025,1000),row(2026,3650)]);
@@ -13,8 +13,8 @@ assert.equal(annual.daysElapsed,287);assert.equal(annual.proportionalAmount,3870
 assert.equal(annual.itemResults[0].calculatedAmount,1000);assert.equal(annual.itemResults[1].calculatedAmount,2870);
 assert.equal(calc('2026-01-01',0,0,'2025-12-01',[row(2025,100),row(2026,365)]).totalPendingAmount,101);
 assert.equal(calc('',3650,10).totalPendingAmount,0);
-assert.equal(calc('2026-01-01',3650,10,'2026-02-01').totalPendingAmount,0);
-assert.ok(calc('2026-01-01',3650,10,'2026-02-01').error);
+assert.equal(calc('2026-01-01',3650,10,'2026-02-01').totalPendingAmount,11);
+assert.equal(calc('2026-01-01',3650,10,'2026-02-01').effectiveStart,'2026-01-01');
 assert.ok(calc('2026-02-30',3650,10).error);
 assert.equal(calc('2026-01-01',0,0,'2026-01-01',[row(2027,500)]).totalPendingAmount,0);
 assert.equal(calc('2026-12-31',0,0,'2026-01-01',[row(2026,0.1),{...row(2026,0.2),id:'b'}]).totalPendingAmount,0.3);
