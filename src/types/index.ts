@@ -343,6 +343,8 @@ export interface RefundDeduction {
 }
 
 export interface AnnualRevenue {
+  costTypeId?: string;
+  calculationMode?: 'annual_proportional' | 'integral';
   id: string;
   description: string;
   period: string;
@@ -351,6 +353,7 @@ export interface AnnualRevenue {
 }
 
 export interface AdditionalRevenue {
+  costTypeId?: string;
   id: string;
   description: string;
   period: string;
@@ -425,6 +428,7 @@ export interface AdministrativeCancellationData {
 }
 
 export interface ProcessTask {
+  customFieldLabels?: Record<string, string>;
   /** Colunas originais da aba Dados Cadastrais do Google Sheets. */
   customFields?: Record<string, string>;
   id: string;

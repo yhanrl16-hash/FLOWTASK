@@ -1,3 +1,4 @@
+import {FormCatalogSettings} from './FormCatalogSettings';
 import React, { useRef, useState } from 'react';
 import { CalculationRule, DEFAULT_ADVANCED_SETTINGS, EditableSettings, loadAdvancedSettings, PROCESS_KINDS, SETTINGS_KEY, VARIABLES } from '../services/advancedSettings';
 import { ProcessTask } from '../types';
@@ -96,6 +97,7 @@ export const AdvancedSettingsView: React.FC<{ tasks: ProcessTask[]; isAdmin: boo
   return <div className="max-w-5xl space-y-6 pb-12">
     <div><h1 className="text-2xl font-bold">Configurações de Cálculos e Textos</h1><p className="text-sm text-slate-600">Defina operações entre dados do sistema e modelos de comentários por tipo de processo.</p></div>
     <div className="p-3 bg-amber-50 border border-amber-200 rounded-lg text-sm text-amber-900">As regras configuradas calculam valores para uso nos textos, mas não substituem os cálculos financeiros oficiais nem alteram valores gravados nos processos. Configurações armazenadas somente neste navegador. A permissão administrativa exibida depende do perfil da interface, não de autenticação segura.</div>
+    <FormCatalogSettings isAdmin={isAdmin}/>
     <section className="bg-white border rounded-xl p-4 space-y-4">
       <div><h2 className="font-bold text-lg">1. Operações oficiais editáveis</h2>
         <p className="text-sm text-slate-600">Selecione os campos e os sinais de cada etapa. As operações são executadas na ordem exibida, de cima para baixo, sem precedência matemática automática. Ex.: Principal + Juros + Correção − Descontos.</p>
@@ -161,3 +163,4 @@ export const AdvancedSettingsView: React.FC<{ tasks: ProcessTask[]; isAdmin: boo
     <div className="flex flex-wrap gap-2 items-center"><button disabled={!isAdmin} onClick={save} className="bg-indigo-700 text-white rounded px-5 py-2 font-semibold disabled:opacity-50">Salvar configurações</button><button disabled={!isAdmin} onClick={() => { if (window.confirm('Restaurar regras e modelos vazios?')) setSettings(empty()); }} className="border rounded px-4 py-2 disabled:opacity-50">Restaurar padrões</button>{notice && <span role="status" className="text-sm">{notice}</span>}</div>
   </div>;
 };
+

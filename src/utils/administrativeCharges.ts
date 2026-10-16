@@ -21,9 +21,10 @@ export function optionalIptuPeriod(date: string, annualBase = 0, rate = 0, _lega
   const fractionOfYear = daysInLastYear / totalDaysInYear;
   const itemResults = items.map(item => {
     const itemYear = item.year ?? year;
-    const isProportional = itemYear === year;
-    const future = itemYear > year;
-    const amount = valid && !future ? money(positive(item.amount) * (isProportional ? fractionOfYear : 1)) : 0;
+    const integral = item.calculationMode === 'integral';
+    const isProportional = !integral && itemYear === year;
+    const future = !integral && itemYear > year;
+    const amount = integral ? money(positive(item.amount)) : valid && !future ? money(positive(item.amount) * (isProportional ? fractionOfYear : 1)) : 0;
     return { ...item, year: itemYear, isProportional, future, calculatedAmount: amount };
   });
   const proportionalAmount = items.length ? money(itemResults.reduce((sum, item) => sum + item.calculatedAmount, 0)) : money(positive(annualBase) * fractionOfYear);

@@ -289,6 +289,8 @@ export function generateAdminCancellationComment(task: ProcessTask): string {
     lines.push(`TOTAL GERAL DAS RECEITAS E CUSTAS: ${formatBRLCurrency(charges.total)}`);
   }
 
+  for(const [key,value] of Object.entries(task.customFields || {}))if(key.startsWith('extra:') && value)lines.push(`${task.customFieldLabels?.[key] || key}: ${value}`);
+
   lines.push(hasConstrucao ? 'LOTE COM CONSTRUÇÃO.' : 'LOTE SEM CONSTRUÇÃO.');
 
   if (hasIptu) {

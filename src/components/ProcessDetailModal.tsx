@@ -1247,7 +1247,7 @@ export const ProcessDetailModal: React.FC<ProcessDetailModalProps> = ({
                   <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 text-xs">
                     {Object.entries(task.customFields).map(([key, val]) => (
                       <div key={key} className="bg-slate-50 p-2.5 rounded-lg border border-slate-100">
-                        <span className="text-slate-500 font-medium">{key}:</span>
+                        <span className="text-slate-500 font-medium">{task.customFieldLabels?.[key] || key}:</span>
                         <div className="font-bold text-slate-900 mt-0.5">{val}</div>
                       </div>
                     ))}

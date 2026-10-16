@@ -80,6 +80,9 @@ export function exportProcessFullPDF(task: ProcessTask, stages: Stage[] = []) {
 
   currentY = (doc as any).lastAutoTable.finalY + 8;
 
+  const extraRows=Object.entries(task.customFields || {}).filter(([key])=>key.startsWith('extra:')).map(([key,value])=>[task.customFieldLabels?.[key] || key,value || 'Não informado']);
+  if(extraRows.length){autoTable(doc,{startY:currentY,head:[['Campo adicional','Valor']],body:extraRows,theme:'grid',styles:{fontSize:8,cellPadding:2},margin:{left:14,right:14,bottom:18}});currentY=(doc as any).lastAutoTable.finalY+8;}
+
   // 2. TELA DE DISTRATO E MEMÓRIA DE CÁLCULO FINANCEIRO
   if (task.distratoData) {
     const d = task.distratoData;
