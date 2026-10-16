@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { optionalIptuPeriod as calc, cartorioRevenueTotal, administrativeChargeSummary } from '../src/utils/administrativeCharges';
 import { getAdministrativeRefund } from '../src/utils/refundDeductions';
 import type { AnnualRevenue, AdministrativeCancellationData, ProcessTask } from '../src/types';
-const row = (year: number, amount: number): AnnualRevenue => ({id: String(year), description: 'IPTU', period: String(year), year, amount});
+const row = (year: number, amount: number): AnnualRevenue => ({useCalculationDate:true,id: String(year), description: 'IPTU', period: String(year), year, amount});
 assert.equal(calc('2026-01-01',365,0,'2026-01-01').daysElapsed,1);
 assert.equal(calc('2026-01-01',365,0,'2026-01-01').totalPendingAmount,1);
 assert.equal(calc('2026-03-01',365,0,'2026-02-01').totalPendingAmount,60);
@@ -26,3 +26,16 @@ const total=administrativeChargeSummary(loaded);assert.equal(total.total,4707);a
 assert.equal(getAdministrativeRefund({adminCancellationData:loaded} as ProcessTask).finalAmount,10000);
 assert.equal(administrativeChargeSummary({...admin,iptuRevenueItems:[],iptuBaseValue:3650}).iptuAmount,3157);
 console.log('20 verificações: datas inclusivas, ano bissexto, ano completo, último ano proporcional, taxa, receitas, arredondamento, período inválido, serialização e ausência de desconto duplicado.');
+const markedOnly=calc('2026-01-01',0,10,'',[
+ {id:'selected',description:'IPTU proporcional',period:'2026',year:2026,amount:365,useCalculationDate:true},
+ {id:'other',description:'Outra receita',period:'2026',year:2026,amount:365,useCalculationDate:false},
+ {id:'legacy',description:'Receita sem marcação',period:'2026',year:2026,amount:100},
+]);
+assert.equal(markedOnly.itemResults[0].calculatedAmount,1);
+assert.equal(markedOnly.itemResults[1].calculatedAmount,365);
+assert.equal(markedOnly.itemResults[2].calculatedAmount,100);
+assert.equal(markedOnly.adminFeeAmount,46.6);assert.equal(markedOnly.totalPendingAmount,512.6);
+assert.equal(calc('',0,10,'',[{id:'x',description:'Integral sem data',period:'',amount:100}]).totalPendingAmount,110);
+assert.equal(calc('2026-01-01',0,0,'',[{id:'x',description:'Futuro não marcado',period:'2027',year:2027,amount:100}]).totalPendingAmount,100);
+const reloaded=JSON.parse(JSON.stringify(markedOnly.itemResults));assert.equal(reloaded[0].useCalculationDate,true);assert.equal(reloaded[1].useCalculationDate,false);
+console.log('Proporcional explícito por linha: demais receitas integrais, taxa sobre todas, sem data e persistência: OK.');

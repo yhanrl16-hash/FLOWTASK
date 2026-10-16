@@ -343,6 +343,8 @@ export interface RefundDeduction {
 }
 
 export interface AnnualRevenue {
+  /** Somente linhas marcadas usam o período da data de cálculo. */
+  useCalculationDate?: boolean;
   costTypeId?: string;
   calculationMode?: 'annual_proportional' | 'integral';
   id: string;

@@ -18,7 +18,7 @@ assert.equal(grouped.recordedTotal,500.3);assert.equal(grouped.discountedRevenue
 assert.equal(buildFinancialSummary({...source,adminCancellationData:{refundBaseAmount:0}}).provisioned,0);
 assert.equal(buildFinancialSummary({category:'Acordo Jurídico',agreementData:{netAmountToReceive:123}}).provisioned,123);
 assert.equal(buildFinancialSummary({category:'Distrato Bilateral',adminCancellationData:{provisionedAmount:100,retainedAmount:50}}).provisioned,50);
-const fiscal=buildFinancialSummary({...source,adminCancellationData:{refundBaseAmount:1000,calculationDate:'2026-01-01',iptuAdminRate:10,iptuRevenueItems:[{id:'y1',description:'IPTU',period:'2025',year:2025,amount:100},{id:'y2',description:'IPTU',period:'2026',year:2026,amount:365}]}});
+const fiscal=buildFinancialSummary({...source,adminCancellationData:{refundBaseAmount:1000,calculationDate:'2026-01-01',iptuAdminRate:10,iptuRevenueItems:[{id:'y1',description:'IPTU',period:'2025',year:2025,amount:100},{useCalculationDate:true,id:'y2',description:'IPTU',period:'2026',year:2026,amount:365}]}});
 assert.equal(fiscal.recordedTotal,111.1);assert.equal(fiscal.provisioned,1000);
 const negative=buildFinancialSummary({...source,adminCancellationData:{refundBaseAmount:0,additionalRevenues:additional}});assert.equal(negative.provisioned,-0.3);
 const html=renderToStaticMarkup(<FinancialSummary source={source}/>);assert.match(html,/9\.453,96/);assert.match(html,/PROVISIONADO/);assert.equal(FINANCIAL_SUMMARY_RULES.length,12);
