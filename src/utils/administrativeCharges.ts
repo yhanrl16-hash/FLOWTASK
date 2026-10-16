@@ -6,10 +6,11 @@ function utcDate(value: string): number | null {
   const ms = Date.parse(value + 'T00:00:00Z');
   return Number.isFinite(ms) && new Date(ms).toISOString().slice(0, 10) === value ? ms : null;
 }
-export function optionalIptuPeriod(date: string, annualBase = 0, rate = 0, startDate = '', items: AnnualRevenue[] = []) {
+export function optionalIptuPeriod(date: string, annualBase = 0, rate = 0, _legacyStartDate = '', items: AnnualRevenue[] = []) {
   const end = utcDate(date);
   const year = end === null ? new Date().getFullYear() : new Date(end).getUTCFullYear();
-  const effectiveStart = startDate || `${year}-01-01`;
+  // O período proporcional começa sempre em 01/01 do ano da data de cálculo.
+  const effectiveStart = `${year}-01-01`;
   const start = utcDate(effectiveStart);
   const yearStart = Date.UTC(year, 0, 1), yearEnd = Date.UTC(year + 1, 0, 1);
   const totalDaysInYear = (yearEnd - yearStart) / 86400000;
