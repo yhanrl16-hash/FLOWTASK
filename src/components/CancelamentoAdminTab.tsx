@@ -1,3 +1,5 @@
+import {FinancialSummary} from './FinancialSummary';
+import type {FinancialSummarySource} from '../utils/financialSummary';
 import {allowedCostItems} from '../services/formCatalog';
 import { IptuPeriodFields, AdditionalRevenueFields } from './AdministrativeChargeFields';
 import { optionalIptuPeriod, additionalRevenueTotal } from '../utils/administrativeCharges';
@@ -421,6 +423,8 @@ export const CancelamentoAdminTab: React.FC<CancelamentoAdminTabProps> = ({
     totalPendingAmount: datePropCalc.totalPendingAmount,
   };
 
+  const financialSummarySource:FinancialSummarySource={...task,adminCancellationData:{...initial,calculationDate,iptuBaseValue:iptuBase,iptuAdminRate:iptuRate,iptuStartDate,iptuRevenueItems:allowedCostItems(iptuRevenueItems,task.category),costRevenueItems:allowedCostItems(costRevenueItems,task.category),additionalRevenues,cartorioCostsAmount:cartorioCosts,iptuCostsAmount:iptuCosts,iptuPendingAmount:iptuCalc.totalPendingAmount,wasteFeeProportionalAmount:wasteFeeCalc.proportionalAmount,refundBaseAmount,refundDeductions,refundFinalDueDate}};
+
   const handleToggleBlock = (code: string) => {
     setBlocks((prev) =>
       prev.map((b) => (b.code === code ? { ...b, isActive: !b.isActive } : b))
@@ -564,6 +568,7 @@ export const CancelamentoAdminTab: React.FC<CancelamentoAdminTabProps> = ({
       iptuAdminRate: iptuRate,
       iptuProportionalMonths: datePropCalc.proportionalMonths,
       iptuPendingAmount: iptuCalc.totalPendingAmount,
+      provisionedRefundAmount: refundBalance.finalAmount,
        wasteFeeAnnualAmount: wasteFeeAnnual,
        wasteFeeProportionalAmount: wasteFeeCalc.proportionalAmount,
       hasInspectionPhoto: task.category !== 'Distrato Bilateral' && hasInspectionPhoto,
@@ -2031,7 +2036,7 @@ export const CancelamentoAdminTab: React.FC<CancelamentoAdminTabProps> = ({
 
               <div>
                 <label className="block text-xs font-semibold text-slate-700 mb-1">
-                  Valor Provisionado (R$)
+                  Montante bruto histórico (R$)
                 </label>
                 <input
                   type="number"
@@ -2074,12 +2079,12 @@ export const CancelamentoAdminTab: React.FC<CancelamentoAdminTabProps> = ({
                       <td className="p-1"><input aria-label={`Valor da parcela ${index + 1}`} type="number" min="0" step="0.01" value={item.amount} disabled={!canEdit} onChange={e => updateRefundDeduction(item.id, { amount: Math.max(0, Number(e.target.value) || 0) })} className="w-full rounded border p-2" /></td>
                       <td className="p-1"><button type="button" disabled={!canEdit} onClick={() => setRefundDeductions(items => items.filter(row => row.id !== item.id))} className="text-rose-700">Remover</button></td>
                     </tr>)}</tbody>
-                    <tfoot><tr className="font-bold text-emerald-900"><td className="p-2">Saldo final</td><td className="p-1"><input aria-label="Vencimento do saldo final" type="date" value={refundFinalDueDate} disabled={!canEdit} onChange={e => setRefundFinalDueDate(e.target.value)} className="w-full rounded border p-2" /></td><td className="p-2" colSpan={2}>{formatBRL(refundBalance.finalAmount)}</td></tr></tfoot>
+                    <tfoot><tr className="font-bold text-emerald-900"><td className="p-2">Provisionado</td><td className="p-1"><input aria-label="Vencimento do saldo final" type="date" value={refundFinalDueDate} disabled={!canEdit} onChange={e => setRefundFinalDueDate(e.target.value)} className="w-full rounded border p-2" /></td><td className="p-2" colSpan={2}>{formatBRL(refundBalance.finalAmount)}</td></tr></tfoot>
                   </table>
                 </div>
                 <button type="button" disabled={!canEdit} onClick={() => setRefundDeductions(items => [...items, { id: crypto.randomUUID(), installment: String(items.length + 1), dueDate: '', amount: 0 }])} className="rounded bg-indigo-600 px-3 py-2 text-xs font-bold text-white disabled:opacity-50">Adicionar parcela</button>
                 <p className="text-xs">Total das parcelas a descontar: <strong>{formatBRL(refundBalance.deductionsTotal)}</strong></p>
-                <p className="text-sm font-bold text-emerald-900">Valor que será de fato restituído: {formatBRL(refundBalance.finalAmount)}<NewBadge feature="refund-balance-v1" label="Saldo final de restituição" /></p>
+                <p className="text-sm font-bold text-emerald-900">Provisionado — valor a devolver ao cliente: {formatBRL(refundBalance.finalAmount)}<NewBadge feature="refund-balance-v1" label="Saldo final de restituição" /></p>
                 {invalidRefund && <p role="alert" className="text-xs font-bold text-rose-700">As parcelas excedem o valor a restituir. Ajuste os valores antes de salvar.</p>}
               </section>
 
@@ -2227,6 +2232,7 @@ export const CancelamentoAdminTab: React.FC<CancelamentoAdminTabProps> = ({
                 iptuAdminRate: iptuRate,
                 iptuProportionalMonths: datePropCalc.proportionalMonths,
                 iptuPendingAmount: iptuCalc.totalPendingAmount,
+      provisionedRefundAmount: refundBalance.finalAmount,
        wasteFeeAnnualAmount: wasteFeeAnnual,
        wasteFeeProportionalAmount: wasteFeeCalc.proportionalAmount,
                 hasInspectionPhoto: task.category !== 'Distrato Bilateral' && hasInspectionPhoto,
@@ -2255,6 +2261,7 @@ export const CancelamentoAdminTab: React.FC<CancelamentoAdminTabProps> = ({
           />
         </div>
       )}
+      <FinancialSummary source={financialSummarySource}/>
     </div>
   );
 };

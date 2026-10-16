@@ -34,7 +34,7 @@ export function optionalIptuPeriod(date: string, annualBase = 0, rate = 0, _lega
 }
 export const additionalRevenueTotal = (items: AdditionalRevenue[] = [], onlyDiscounts = false) => items.reduce((sum, item) => sum + (onlyDiscounts && !item.discountFromRefund ? 0 : Math.round(positive(item.amount) * 100)), 0) / 100;
 export const cartorioRevenueTotal = (base = 0, items: AdditionalRevenue[] = []) => money(positive(base) + additionalRevenueTotal(items));
-export function administrativeChargeSummary(admin: AdministrativeCancellationData) {
+export function administrativeChargeSummary(admin: Partial<AdministrativeCancellationData>) {
   const iptu = optionalIptuPeriod(admin.calculationDate || '', admin.iptuBaseValue, admin.iptuAdminRate, admin.iptuStartDate, admin.iptuRevenueItems);
   const iptuAmount = admin.calculationDate || admin.iptuRevenueItems?.length ? iptu.totalPendingAmount : admin.iptuPendingAmount || 0;
   const costsAmount = cartorioRevenueTotal(admin.cartorioCostsAmount, admin.costRevenueItems);

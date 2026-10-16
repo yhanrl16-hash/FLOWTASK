@@ -362,6 +362,8 @@ export interface AdditionalRevenue {
 }
 
 export interface AdministrativeCancellationData {
+  /** Resultado final calculado para devolução; distinto do campo bruto legado provisionedAmount. */
+  provisionedRefundAmount?: number;
   iptuStartDate?: string;
   iptuRevenueItems?: AnnualRevenue[];
   costRevenueItems?: AdditionalRevenue[];

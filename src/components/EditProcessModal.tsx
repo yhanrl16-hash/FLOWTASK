@@ -1,3 +1,5 @@
+import {FinancialSummary} from './FinancialSummary';
+import {buildFinancialSummary,FinancialSummarySource} from '../utils/financialSummary';
 import {ConfiguredDataLists,ConfiguredProcessFields} from './ConfiguredProcessFields';
 import {catalogListId,snapshotFieldLabels,allowedCostItems} from '../services/formCatalog';
 import { IptuPeriodFields, AdditionalRevenueFields } from './AdministrativeChargeFields';
@@ -282,6 +284,8 @@ export const EditProcessModal: React.FC<EditProcessModalProps> = ({
 
   const inspectionValidation = validateInspectionPhotoDate(photoDate);
   const iptuAdminCalc = optionalIptuPeriod(calculationDate, iptuBase, iptuRate, iptuStartDate, allowedCostItems(iptuRevenueItems,category));
+  const financialSummarySource:FinancialSummarySource={category,distratoData:{paidPrincipalAmount:principal,contractInterestAmount:interest,monetaryCorrectionAmount:correction,additionAmount:addition,discountAmount:discount,assignmentOfRightsAmount:cession,retentionPercentage:retentionPct,...distratoTotals},agreementData:{agreementAmount,iptuWithheldAmount,netAmountToReceive:netAgreementToReceive},adminCancellationData:category==='Acordo Jurídico'?undefined:{...initAdmin,calculationDate,iptuBaseValue:iptuBase,iptuAdminRate:iptuRate,iptuStartDate,iptuRevenueItems:allowedCostItems(iptuRevenueItems,category),costRevenueItems:allowedCostItems(costRevenueItems,category),additionalRevenues,cartorioCostsAmount:cartorioCosts,iptuCostsAmount:iptuCosts,iptuPendingAmount:iptuAdminCalc.totalPendingAmount}};
+  const finalSummary=buildFinancialSummary(financialSummarySource);
 
   // Sub-abas de Edição
   const [activeTab, setActiveTab] = useState<
@@ -482,6 +486,7 @@ export const EditProcessModal: React.FC<EditProcessModalProps> = ({
         calculationDate,
         additionalRevenues, iptuStartDate, iptuRevenueItems: allowedCostItems(iptuRevenueItems,category), costRevenueItems: allowedCostItems(costRevenueItems,category),
         iptuPendingAmount: iptuAdminCalc.totalPendingAmount,
+        provisionedRefundAmount: finalSummary.provisioned,
       };
     }
 
@@ -520,6 +525,8 @@ export const EditProcessModal: React.FC<EditProcessModalProps> = ({
       newValue: changedFields.length > 0 ? changedFields.join('; ') : 'Informações salvas',
       details: `Edição efetuada por ${currentUser.name}`,
     };
+
+    if(finalSummary.provisioned<0){setError('Os abatimentos excedem a base do distrato. Revise o Provisionado antes de salvar.');return;}
 
     const updatedTask: ProcessTask = {
       ...task,
@@ -1249,6 +1256,8 @@ export const EditProcessModal: React.FC<EditProcessModalProps> = ({
               )}
             </div>
           )}
+
+          <FinancialSummary source={financialSummarySource}/>
 
           {/* Footer Actions */}
           <div className="flex items-center justify-between pt-4 border-t border-slate-200">

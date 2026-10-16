@@ -1,4 +1,5 @@
 import { appendProcessChecklist } from './processChecklist';
+import {appendFinancialSummary} from './appendFinancialSummary';
 import { optionalIptuPeriod, administrativeChargeSummary } from './administrativeCharges';
 import { getAdministrativeRefund } from './refundDeductions';
 import { drawReportHeader } from './reportBranding';
@@ -309,7 +310,7 @@ export function exportProcessFullPDF(task: ProcessTask, stages: Stage[] = []) {
           ['Valor antes das parcelas', '', formatBRL(refund.base)],
           ...(adm.refundDeductions || []).map(item => [item.installment || 'Não informada', item.dueDate ? item.dueDate.split('-').reverse().join('/') : 'Não informado', formatBRL(item.amount)]),
           ['Total a descontar', '', formatBRL(refund.deductionsTotal)],
-          ['VALOR FINAL A RESTITUIR', adm.refundFinalDueDate ? adm.refundFinalDueDate.split('-').reverse().join('/') : '', formatBRL(refund.finalAmount)],
+          ['PROVISIONADO — VALOR A DEVOLVER', adm.refundFinalDueDate ? adm.refundFinalDueDate.split('-').reverse().join('/') : '', formatBRL(refund.finalAmount)],
         ],
         theme: 'grid',
         styles: { fontSize: 8, cellPadding: 2 },
@@ -516,6 +517,7 @@ export function exportProcessFullPDF(task: ProcessTask, stages: Stage[] = []) {
   }
 
   currentY = appendProcessChecklist(doc, task, currentY);
+  currentY = appendFinancialSummary(doc, task, currentY);
   if (currentY > pageHeight - 55) { doc.addPage(); currentY = 20; }
   doc.setFontSize(8);
   doc.setTextColor(100, 116, 139);

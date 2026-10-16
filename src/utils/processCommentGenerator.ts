@@ -1,3 +1,4 @@
+import {buildFinancialSummary} from './financialSummary';
 import { administrativeChargeSummary } from './administrativeCharges';
 import { getAdministrativeRefund } from './refundDeductions';
 import { ProcessTask } from '../types';
@@ -260,16 +261,16 @@ export function generateAdminCancellationComment(task: ProcessTask): string {
   if (provisionedVal > 0) {
     if (parcelasCount > 0 && retainedVal > 0) {
       lines.push(
-        `PROVISIONADO: ${formatBRLCurrency(provisionedVal)} A SEREM RESTITUIDOS. DESSE MONTANTE, FOI RETIDO O VALOR DE ${formatBRLCurrency(retainedVal)}, A SER PAGO EM ${parcelasCountFormatted} PARCELAS, SENDO:`,
+        `MONTANTE BRUTO HISTÓRICO: ${formatBRLCurrency(provisionedVal)}. RETENÇÃO INFORMADA: ${formatBRLCurrency(retainedVal)}, A SER PAGO EM ${parcelasCountFormatted} PARCELAS, SENDO:`,
         `${parcelasCount} PARCELAS DE ${formatBRLCurrency(parcelaValor)}${vencimentoPrimeira ? ` COM VENCIMENTO EM ${vencimentoPrimeira}.` : '.'}`
       );
     } else {
       lines.push(
-        `PROVISIONADO: ${formatBRLCurrency(provisionedVal)} A SEREM RESTITUIDOS. DESSE MONTANTE, FOI RETIDO O VALOR DE ${formatBRLCurrency(retainedVal)}.`
+        `MONTANTE BRUTO HISTÓRICO: ${formatBRLCurrency(provisionedVal)}. RETENÇÃO INFORMADA: ${formatBRLCurrency(retainedVal)}.`
       );
     }
   } else {
-    lines.push('NÃO HÁ VALORES PROVISIONADOS A SEREM RESTITUIDOS.');
+    lines.push('NÃO HÁ MONTANTE BRUTO HISTÓRICO INFORMADO.');
   }
 
   if (admin?.refundBaseAmount !== undefined || admin?.refundDeductions?.length || admin?.additionalRevenues?.length) {
@@ -305,6 +306,14 @@ export function generateAdminCancellationComment(task: ProcessTask): string {
   const clientNameUpper = (task.clientName || 'CLIENTE').trim().toUpperCase();
   const subLotePart = sublote ? ` - ${sublote.trim()}` : '';
   lines.push(`ID DO CLIENTE: ${clientId} - ${clientNameUpper} - QUADRA ${quadraStr} LOTE ${loteStr}${subLotePart} - LOTEAMENTO ${loteamentoNorm}.`);
+
+  const finalSummary=buildFinancialSummary(task);
+  lines.push('RESUMO POR RECEITA');
+  for(const group of finalSummary.revenueGroups)lines.push(`${group.label.toUpperCase()}: ${formatBRLCurrency(group.amount)} | A DESCONTAR: ${formatBRLCurrency(group.deducted)}`);
+  lines.push(`TOTAL DE RECEITAS REGISTRADAS: ${formatBRLCurrency(finalSummary.recordedTotal)}`);
+  lines.push(`ABATIMENTOS EFETIVOS: ${formatBRLCurrency(finalSummary.deductionsTotal)}`);
+  lines.push(`PROVISIONADO — VALOR A DEVOLVER AO CLIENTE: ${formatBRLCurrency(finalSummary.provisioned)}`);
+
 
   return lines.join('\n');
 }

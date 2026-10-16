@@ -1,3 +1,4 @@
+import {FinancialSummary} from './FinancialSummary';
 import {allowedCostItems} from '../services/formCatalog';
 import { IptuPeriodFields, AdditionalRevenueFields } from './AdministrativeChargeFields';
 import { optionalIptuPeriod, additionalRevenueTotal } from '../utils/administrativeCharges';
@@ -62,7 +63,7 @@ export function AdministrativeCancellationOverview({ task, onSave, onExport }: P
     ...(task.category === 'Distrato Bilateral' ? { inspectionCost: 0, inspectionPhotoDate: '', inspectionNotes: '', hasInspectionPhoto: false, daysSincePhoto: 0, conferenceData: initial?.conferenceData ? { ...initial.conferenceData, rules: initial.conferenceData.rules.filter(rule => rule.ruleCategory !== 'vistoria') } : undefined } : {}),
     cartorioCostsAmount: cartorio, iptuPendingAmount: effectiveIptu, wasteFeeProportionalAmount: waste,
     calculationDate, iptuBaseValue: annualBase, iptuAdminRate: adminRate, iptuProportionalMonths: iptuPeriod.proportionalMonths, additionalRevenues, iptuStartDate, iptuRevenueItems: allowedCostItems(iptuRevenueItems,task.category), costRevenueItems: allowedCostItems(costRevenueItems,task.category),
-    refundBaseAmount: base, refundDeductions: deductions, refundFinalDueDate: finalDueDate,
+    provisionedRefundAmount: balance.finalAmount, refundBaseAmount: base, refundDeductions: deductions, refundFinalDueDate: finalDueDate,
     administrativeNotes: notes, requestDate, formalizationDate, terminationReason: reason, analystName: analyst,
   });
   const action = (exportPdf: boolean) => {
@@ -87,8 +88,8 @@ export function AdministrativeCancellationOverview({ task, onSave, onExport }: P
           {deductions.map((item, index) => <tr key={item.id} className="border-t border-slate-100"><td className="p-2"><input aria-label={`Parcela ${index + 1}`} value={item.installment} onChange={e => update(item.id, { installment: e.target.value })} className={`${inputClass} w-24 text-xs`} /></td><td className="p-2"><input aria-label={`Vencimento da parcela ${index + 1}`} type="date" value={item.dueDate} onChange={e => update(item.id, { dueDate: e.target.value })} className={`${inputClass} text-xs`} /></td><td className="p-2"><MoneyInput label={`Valor da parcela ${index + 1}`} value={item.amount} onChange={value => update(item.id, { amount: value })} className={`${inputClass} w-28 text-xs`} /></td><td className="p-2 text-center"><button type="button" aria-label={`Remover parcela ${index + 1}`} onClick={() => { setSaved(false); setDeductions(items => items.filter(row => row.id !== item.id)); }} className="rounded p-2 text-rose-500 hover:bg-rose-50"><Trash2 className="h-4 w-4" /></button></td></tr>)}
           <tr className="border-t border-slate-100"><td colSpan={4} className="p-2"><button type="button" onClick={() => { setSaved(false); setDeductions(items => [...items, { id: crypto.randomUUID(), installment: `Parcela ${items.length + 1}`, dueDate: '', amount: 0 }]); }} className="inline-flex items-center gap-2 rounded-md border border-blue-300 px-3 py-1.5 font-semibold text-blue-700 hover:bg-blue-50"><Plus className="h-4 w-4" />Adicionar parcela</button></td></tr>
           <tr className="border-t border-slate-100"><td colSpan={4} className="p-2 text-right font-semibold">Total a descontar: <span className="ml-2">{formatBRL(balance.deductionsTotal)}</span></td></tr>
-        </tbody><tfoot className="border-t border-emerald-200 bg-emerald-50 font-bold text-emerald-900"><tr><td className="p-2">Saldo final</td><td className="p-2"><input aria-label="Vencimento do saldo final" type="date" value={finalDueDate} onChange={e => { setSaved(false); setFinalDueDate(e.target.value); }} className={`${inputClass} bg-emerald-50 text-xs`} /></td><td className="p-2">{formatBRL(balance.finalAmount)}</td><td className="p-2 text-center">—</td></tr></tfoot></table></div>
-        <div className="mt-3 flex items-center gap-4 rounded-lg bg-emerald-100 p-4 text-emerald-950"><span className="rounded-full bg-emerald-700 p-2 text-white"><Check className="h-6 w-6" /></span><div><p className="text-sm font-bold">Valor que será de fato restituído:<NewBadge feature="refund-balance-v1" label="Saldo final de restituição" /></p><output aria-label="Valor final a restituir" className="text-2xl font-extrabold">{formatBRL(balance.finalAmount)}</output></div></div>
+        </tbody><tfoot className="border-t border-emerald-200 bg-emerald-50 font-bold text-emerald-900"><tr><td className="p-2">Provisionado</td><td className="p-2"><input aria-label="Vencimento do saldo final" type="date" value={finalDueDate} onChange={e => { setSaved(false); setFinalDueDate(e.target.value); }} className={`${inputClass} bg-emerald-50 text-xs`} /></td><td className="p-2">{formatBRL(balance.finalAmount)}</td><td className="p-2 text-center">—</td></tr></tfoot></table></div>
+        <div className="mt-3 flex items-center gap-4 rounded-lg bg-emerald-100 p-4 text-emerald-950"><span className="rounded-full bg-emerald-700 p-2 text-white"><Check className="h-6 w-6" /></span><div><p className="text-sm font-bold">Provisionado — valor a devolver ao cliente:<NewBadge feature="refund-balance-v1" label="Saldo final de restituição" /></p><output aria-label="Valor final a restituir" className="text-2xl font-extrabold">{formatBRL(balance.finalAmount)}</output></div></div>
         {balance.finalAmount < 0 && <p role="alert" className="mt-2 text-sm text-rose-700">As parcelas excedem o valor disponível. Ajuste antes de salvar.</p>}
       </Card>
       <div className="space-y-4">
@@ -102,5 +103,6 @@ export function AdministrativeCancellationOverview({ task, onSave, onExport }: P
         {saved && <p role="status" className="text-right text-xs text-emerald-700">Dados administrativos salvos.</p>}{error && <p role="alert" className="text-sm text-rose-700">{error}</p>}
       </div>
     </div>
+    <FinancialSummary source={{...task,adminCancellationData:data()}}/>
   </div>;
 }

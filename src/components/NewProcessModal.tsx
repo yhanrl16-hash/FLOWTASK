@@ -1,3 +1,5 @@
+import {FinancialSummary} from './FinancialSummary';
+import {buildFinancialSummary,FinancialSummarySource} from '../utils/financialSummary';
 import {ConfiguredDataLists,ConfiguredProcessFields} from './ConfiguredProcessFields';
 import {catalogListId,snapshotFieldLabels,allowedCostItems} from '../services/formCatalog';
 import { IptuPeriodFields, AdditionalRevenueFields } from './AdministrativeChargeFields';
@@ -203,6 +205,8 @@ export const NewProcessModal: React.FC<NewProcessModalProps> = ({
   // Validação em tempo real da vistoria (>= 30 dias considerada VENCIDA)
   const inspectionValidation = validateInspectionPhotoDate(photoDate);
   const iptuAdminCalc = optionalIptuPeriod(calculationDate, iptuBase, iptuRate, iptuStartDate, allowedCostItems(iptuRevenueItems,category));
+  const financialSummarySource:FinancialSummarySource={category,distratoData:{paidPrincipalAmount:principal,contractInterestAmount:interest,monetaryCorrectionAmount:correction,additionAmount:addition,discountAmount:discount,assignmentOfRightsAmount:cession,retentionPercentage:retentionPct,...distratoTotals},agreementData:{agreementAmount,iptuWithheldAmount,netAmountToReceive:netAgreementToReceive},adminCancellationData:category==='Acordo Jurídico'?undefined:{calculationDate,iptuBaseValue:iptuBase,iptuAdminRate:iptuRate,iptuStartDate,iptuRevenueItems:allowedCostItems(iptuRevenueItems,category),costRevenueItems:allowedCostItems(costRevenueItems,category),additionalRevenues,cartorioCostsAmount:cartorioCosts,iptuCostsAmount:iptuCosts,iptuPendingAmount:iptuAdminCalc.totalPendingAmount}};
+  const finalSummary=buildFinancialSummary(financialSummarySource);
 
   const handleLookup = async () => {
     setLookupLoading(true);
@@ -321,13 +325,15 @@ export const NewProcessModal: React.FC<NewProcessModalProps> = ({
         calculationDate,
         additionalRevenues, iptuStartDate, iptuRevenueItems: allowedCostItems(iptuRevenueItems,category), costRevenueItems: allowedCostItems(costRevenueItems,category),
         iptuPendingAmount: iptuAdminCalc.totalPendingAmount,
+        provisionedRefundAmount: finalSummary.provisioned,
         hasInspectionPhoto: true,
         hasImprovements: false,
         defaultingSinceDate: '',
         iptuYearsDescription: '',
         wasteFeeYearsDescription: '',
         iptuAndWasteTotalAmount: Number((iptuCosts + iptuAdminCalc.totalPendingAmount).toFixed(2)),
-        provisionedAmount: distratoTotals.calculatedRetentionAmount,
+        provisionedAmount: distratoTotals.totalPaidAmount,
+        retainedAmount: distratoTotals.calculatedRetentionAmount,
         forwardingStatusText: 'PROCESSO ENCAMINHADO PARA CONFERENCIA E APROVACAO',
       };
     }
@@ -335,6 +341,8 @@ export const NewProcessModal: React.FC<NewProcessModalProps> = ({
     if (agreementDataObj) {
       agreementDataObj.sublote = sublote.trim();
     }
+
+    if(finalSummary.provisioned<0){setFormError('Os abatimentos excedem a base do distrato. Revise o Provisionado antes de salvar.');return;}
 
     const newTaskBase: ProcessTask = {
       id: typeof crypto !== 'undefined' && 'randomUUID' in crypto ? crypto.randomUUID() : `task-${Date.now()}`,
@@ -1256,6 +1264,8 @@ export const NewProcessModal: React.FC<NewProcessModalProps> = ({
               />
             </div>
           </div>
+
+          <FinancialSummary source={financialSummarySource}/>
 
           {/* Footer Buttons */}
           <div className="flex items-center justify-end gap-3 pt-4 border-t border-slate-200">
