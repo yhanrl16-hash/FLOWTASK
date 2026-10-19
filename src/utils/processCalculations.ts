@@ -255,7 +255,7 @@ export function calculateProportionalFromDates(
   calcDateFormatted: string; // "DD/MM/AAAA"
   year: number;
   daysElapsed: number; // Dias corridos entre 01/01 e a data fornecida
-  totalDaysInYear: number; // 365 ou 366
+  totalDaysInYear: number; // Base comercial fixa: 360
   proportionalMonths: number; // Equivalente em meses (daysElapsed / totalDaysInYear * 12)
   fractionOfYear: number; // daysElapsed / totalDaysInYear
   proportionalAmount: number; // (annualBaseValue / totalDaysInYear) * daysElapsed
@@ -274,7 +274,7 @@ export function calculateProportionalFromDates(
   if (dateUtc.getUTCFullYear() !== year || dateUtc.getUTCMonth() !== month - 1 || dateUtc.getUTCDate() !== day) {
     throw new Error('Data de cancelamento inválida.');
   }
-  const totalDaysInYear = ((year % 4 === 0 && year % 100 !== 0) || year % 400 === 0) ? 366 : 365;
+  const totalDaysInYear = 360;
   const daysElapsed = Math.floor((dateUtc.getTime() - Date.UTC(year, 0, 1)) / 86400000) + 1;
   const validCalcDate = dateUtc;
 
@@ -305,4 +305,5 @@ export function calculateProportionalFromDates(
     totalPendingAmount: total,
   };
 }
+
 

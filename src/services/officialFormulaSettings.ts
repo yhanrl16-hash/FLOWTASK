@@ -28,7 +28,7 @@ export const OFFICIAL_FIELDS: Record<string, { label: string; fields: { id: stri
     { id: 'agreement', label: 'Valor do acordo' }, { id: 'base', label: 'Base de indenização' },
   ] },
   iptuProportional: { label: 'IPTU proporcional (por dias)', fields: [
-    { id: 'annualBase', label: 'IPTU anual' }, { id: 'yearDays', label: 'Dias no ano (365/366)' }, { id: 'elapsedDays', label: 'Dias proporcionais desde 01/01' },
+    { id: 'annualBase', label: 'IPTU anual' }, { id: 'yearDays', label: 'Base do ano comercial (360)' }, { id: 'elapsedDays', label: 'Dias proporcionais desde 01/01' },
   ] },
   iptuFee: { label: 'Taxa administrativa de IPTU', fields: [
     { id: 'proportional', label: 'IPTU proporcional' }, { id: 'rateFraction', label: 'Taxa administrativa ÷ 100' },
@@ -85,3 +85,4 @@ export function evaluateOfficialFormula(id: string, values: Record<string, numbe
   }
   return Number(result.toFixed(2));
 }
+

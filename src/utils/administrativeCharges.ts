@@ -18,7 +18,8 @@ export function optionalIptuPeriod(date: string, annualBase = 0, rate = 0, _lega
   const valid = end !== null && start !== null && !error;
   const daysElapsed = valid ? (end - start) / 86400000 + 1 : 0;
   const daysInLastYear = valid ? Math.max(0, (end - Math.max(start, yearStart)) / 86400000 + 1) : 0;
-  const fractionOfYear = daysInLastYear / totalDaysInYear;
+  const calculationYearDays = 360;
+  const fractionOfYear = daysInLastYear / calculationYearDays;
   const itemResults = items.map(item => {
     const itemYear = item.year ?? year;
     const integral = item.useCalculationDate !== true || item.calculationMode === 'integral';
@@ -30,7 +31,7 @@ export function optionalIptuPeriod(date: string, annualBase = 0, rate = 0, _lega
   const proportionalAmount = items.length ? money(itemResults.reduce((sum, item) => sum + item.calculatedAmount, 0)) : money(positive(annualBase) * fractionOfYear);
   const adminFeeAmount = money(proportionalAmount * positive(rate) / 100);
   const br = (v: string) => v.split('-').reverse().join('/');
-  return { error, effectiveStart, startOfYearFormatted: br(effectiveStart), calcDateFormatted: end === null ? 'Não informada' : br(date), year, daysElapsed, daysInLastYear, totalDaysInYear, fractionOfYear, proportionalMonths: fractionOfYear * 12, proportionalAmount, adminFeeAmount, totalPendingAmount: money(proportionalAmount + adminFeeAmount), itemResults };
+  return { error, effectiveStart, startOfYearFormatted: br(effectiveStart), calcDateFormatted: end === null ? 'Não informada' : br(date), year, daysElapsed, daysInLastYear, totalDaysInYear, calculationYearDays, fractionOfYear, proportionalMonths: fractionOfYear * 12, proportionalAmount, adminFeeAmount, totalPendingAmount: money(proportionalAmount + adminFeeAmount), itemResults };
 }
 export const additionalRevenueTotal = (items: AdditionalRevenue[] = [], onlyDiscounts = false) => items.reduce((sum, item) => sum + (onlyDiscounts && !item.discountFromRefund ? 0 : Math.round(positive(item.amount) * 100)), 0) / 100;
 export const cartorioRevenueTotal = (base = 0, items: AdditionalRevenue[] = []) => money(positive(base) + additionalRevenueTotal(items));

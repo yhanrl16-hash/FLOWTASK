@@ -341,7 +341,7 @@ export function exportProcessFullPDF(task: ProcessTask, stages: Stage[] = []) {
         head: [['Receita / Encargo', 'Período', 'Valor', 'Tratamento']],
         body: [
           ...(adm.calculationDate ? [['IPTU proporcional com taxa', `${period.startOfYearFormatted} a ${period.calcDateFormatted} (${period.daysElapsed} dias)`, formatBRL(period.totalPendingAmount), 'Encargo administrativo']] : []),
-          ...period.itemResults.map(item => [item.description || 'IPTU / receita', `${item.period || ''} · ${item.year}`, formatBRL(item.calculatedAmount), item.future ? 'Exercício futuro: não somado' : item.isProportional ? `Anual ${formatBRL(item.amount)} × ${period.daysInLastYear}/${period.totalDaysInYear}` : `Integral: ${formatBRL(item.amount)}`]),
+          ...period.itemResults.map(item => [item.description || 'IPTU / receita', `${item.period || ''} · ${item.year}`, formatBRL(item.calculatedAmount), item.future ? 'Exercício futuro: não somado' : item.isProportional ? `Anual ${formatBRL(item.amount)} × ${period.daysInLastYear}/${period.calculationYearDays}` : `Integral: ${formatBRL(item.amount)}`]),
           ['Custas de cartório — base', 'Não informado', formatBRL(adm.cartorioCostsAmount), 'Valor integral'],
           ...(adm.costRevenueItems || []).map(item => [item.description || 'Custa sem descrição', item.period || 'Não informado', formatBRL(item.amount), 'Custa exceto IPTU — integral']),
           ['Subtotal de custas', '', formatBRL(administrativeChargeSummary(adm).costsAmount), 'Base + receitas de custas'],
