@@ -1,3 +1,4 @@
+import {ExportDownloadNotice} from './components/ExportDownloadNotice';
 import {InstallmentMaintenanceView} from './components/InstallmentMaintenanceView';
 import { NewFeaturesProvider } from './components/NewBadge';
 import React, { useState, useEffect } from 'react';
@@ -552,6 +553,7 @@ export function App() {
         linkedSpreadsheetId={linkedSpreadsheetId}
       />
 
+      <ExportDownloadNotice/>
       <div className="flex-1 flex w-full pl-16 lg:pl-56">
         <Sidebar
           currentView={currentView}

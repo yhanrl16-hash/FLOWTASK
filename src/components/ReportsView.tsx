@@ -1,3 +1,4 @@
+import {downloadPdf,downloadExport} from '../utils/exportDownload';
 import { NewBadge } from './NewBadge';
 import { drawReportHeader } from '../utils/reportBranding';
 import { appendProcessChecklist } from '../utils/processChecklist';
@@ -61,7 +62,7 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
     let count = 0;
 
     tasks.forEach((t) => {
-      t.timers.forEach((timer) => {
+      (t.timers||[]).forEach((timer) => {
         if (timer.stageId === stage.id && timer.elapsedMs > 0) {
           totalMs += timer.elapsedMs;
           count++;
@@ -206,7 +207,7 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
       currentY += 4;
       const responsibleRows = users.map((user) => {
         const userTasks = tasks.filter(
-          (t) => t.currentAssignee.toLowerCase() === user.name.toLowerCase()
+          (t) => (t.currentAssignee||'').toLowerCase() === user.name.toLowerCase()
         );
 
         let emAndamento = 0;
@@ -326,7 +327,7 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
 
       // Save PDF
       const fileName = `Relatorio_GestaoFluxo_SLA48h_${new Date().toISOString().slice(0, 10)}.pdf`;
-      doc.save(fileName);
+      downloadPdf(doc,fileName);
 
       setIsGeneratingPdf(false);
       setPdfError(null);
@@ -369,9 +370,9 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
 
       return [
         `"${t.processNumber}"`,
-        `"${t.taskName.replace(/"/g, '""')}"`,
+        `"${(t.taskName||'').replace(/"/g, '""')}"`,
         `"${t.processType}"`,
-        `"${t.clientName.replace(/"/g, '""')}"`,
+        `"${(t.clientName||'').replace(/"/g, '""')}"`,
         `"${t.clientDoc}"`,
         `"${t.enterprise}"`,
         `"${t.quadra}"`,
@@ -390,13 +391,8 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
 
     const csvContent = '\uFEFF' + [headers.join(';'), ...rows].join('\n');
     const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
-    const url = URL.createObjectURL(blob);
-    const link = document.createElement('a');
-    link.setAttribute('href', url);
-    link.setAttribute('download', `Relatorio_Processos_SLA48h_${new Date().toISOString().slice(0, 10)}.csv`);
-    document.body.appendChild(link);
-    link.click();
-    document.body.removeChild(link);
+    downloadExport(blob,`Relatorio_Processos_SLA48h_${new Date().toISOString().slice(0, 10)}.csv`);
+
   };
 
   return (
@@ -454,7 +450,7 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
       {downloadSuccess && (
         <div className="p-3 bg-emerald-50 border border-emerald-200 rounded-xl text-xs text-emerald-800 flex items-center gap-2 font-semibold">
           <CheckCircle className="w-4 h-4 text-emerald-600" />
-          <span>Relatório em PDF gerado e baixado com sucesso!</span>
+          <span>Relatório preparado. Use o link de download se ele não iniciou automaticamente.</span>
         </div>
       )}
 

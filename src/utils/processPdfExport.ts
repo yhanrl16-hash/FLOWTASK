@@ -1,3 +1,4 @@
+import {downloadPdf} from './exportDownload';
 import { appendProcessChecklist } from './processChecklist';
 import {appendFinancialSummary} from './appendFinancialSummary';
 import { optionalIptuPeriod, administrativeChargeSummary } from './administrativeCharges';
@@ -550,7 +551,7 @@ export function exportProcessFullPDF(task: ProcessTask, stages: Stage[] = []) {
     );
   }
 
-  doc.save(`Relatorio_Processo_${task.processNumber}_${new Date().toISOString().slice(0, 10)}.pdf`);
+  downloadPdf(doc, `Relatorio_Processo_${task.processNumber}_${new Date().toISOString().slice(0, 10)}.pdf`);
 }
 
 /**
@@ -691,6 +692,6 @@ export function exportArchiveRemittancePDF(tasks: ProcessTask[], singleProcessNu
     );
   }
 
-  doc.save(`Guia_Remessa_Arquivo_Financeiro_${new Date().toISOString().slice(0, 10)}.pdf`);
+  downloadPdf(doc, `Guia_Remessa_Arquivo_Financeiro_${new Date().toISOString().slice(0, 10)}.pdf`);
 }
 
