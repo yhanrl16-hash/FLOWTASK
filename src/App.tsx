@@ -1,3 +1,4 @@
+import {InstallmentMaintenanceView} from './components/InstallmentMaintenanceView';
 import { NewFeaturesProvider } from './components/NewBadge';
 import React, { useState, useEffect } from 'react';
 import {
@@ -700,6 +701,8 @@ export function App() {
               now={now}
             />
           )}
+
+          {currentView === 'installment_maintenance' && <InstallmentMaintenanceView/>}
 
           {currentView === 'rules_config' && (
             <RulesAndCalcConfigView />

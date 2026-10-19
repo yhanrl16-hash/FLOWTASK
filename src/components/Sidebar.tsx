@@ -1,3 +1,4 @@
+import {NewBadge} from './NewBadge';
 import React from 'react';
 import {
   LayoutDashboard,
@@ -28,6 +29,7 @@ export type NavView =
   | 'payments'
   | 'completed'
   | 'reports'
+  | 'installment_maintenance'
   | 'rules_config'
   | 'stage_config'
   | 'audit'
@@ -139,6 +141,11 @@ export const Sidebar: React.FC<SidebarProps> = ({
       icon: BarChart3,
     },
     {
+      id: 'installment_maintenance',
+      label: 'Manutenção de parcelas',
+      icon: Calculator,
+    },
+    {
       id: 'rules_config',
       label: 'Regras & Cálculos',
       icon: Calculator,
@@ -186,13 +193,13 @@ export const Sidebar: React.FC<SidebarProps> = ({
         <div className="hidden lg:block text-[10px] font-bold text-slate-400 uppercase tracking-wider px-3 py-1">
           Navegação
         </div>
-        {navItems.sort((a, b) => { const order = ['dashboard', 'all_tasks', 'reports', 'audit', 'advanced_settings']; return (order.includes(a.id) ? order.indexOf(a.id) : 99) - (order.includes(b.id) ? order.indexOf(b.id) : 99); }).map((item) => {
+        {navItems.sort((a, b) => { const order = ['dashboard', 'all_tasks', 'reports', 'installment_maintenance', 'audit', 'advanced_settings']; return (order.includes(a.id) ? order.indexOf(a.id) : 99) - (order.includes(b.id) ? order.indexOf(b.id) : 99); }).map((item) => {
           const isActive = currentView === item.id;
           const Icon = item.icon;
           return (
             <button
               key={item.id}
-              title={item.label}
+              title={item.id === 'installment_maintenance' ? 'Simulação de manutenção de parcelas' : item.label}
               aria-label={item.label}
               onClick={() => onSelectView(item.id)}
               className={`w-full flex items-center justify-between px-2 lg:px-3 py-3 rounded-lg text-sm font-semibold transition cursor-pointer ${
@@ -203,7 +210,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
             >
               <div className="flex items-center gap-2.5 truncate">
                 <Icon className={`w-4 h-4 shrink-0 ${isActive ? 'text-white' : 'text-slate-400'}`} />
-                <span className="hidden truncate lg:inline">{item.label}</span>
+                <span className="hidden truncate lg:inline">{item.label}</span>{item.id==='installment_maintenance'&&<NewBadge inline feature="installment-maintenance-v1" label="Simulação de manutenção de parcelas"/>}
               </div>
               {item.badge !== undefined && item.badge > 0 && (
                 <span
