@@ -21,6 +21,7 @@ import { User, ProcessTask, Stage } from '../types';
 import { calculateSLA, isTaskClosed, isTaskCompletedOrFinal } from '../utils/sla';
 
 export type NavView =
+  | 'accounts'
   | 'dashboard'
   | 'all_tasks'
   | 'my_tasks'
@@ -144,6 +145,12 @@ export const Sidebar: React.FC<SidebarProps> = ({
       id: 'installment_maintenance',
       label: 'Manutenção de parcelas',
       icon: Calculator,
+    },
+    {
+      id: 'accounts',
+      label: 'Usuários e departamentos',
+      icon: UserCheck,
+      requiresAdmin:true,
     },
     {
       id: 'rules_config',

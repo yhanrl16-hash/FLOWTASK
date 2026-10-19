@@ -1,0 +1,44 @@
+import {getFirestore,doc,runTransaction,collection,onSnapshot,query,where,setDoc,updateDoc} from 'firebase/firestore';
+import {GoogleAuthProvider,signInWithPopup,signInWithEmailAndPassword,createUserWithEmailAndPassword,sendEmailVerification,sendPasswordResetEmail,signOut} from 'firebase/auth';
+import {auth} from './googleAuth';
+import {INITIAL_ADMIN_EMAIL,INITIAL_DEPARTMENTS,normalizeEmail,validateAccount} from './accessPolicy';
+import type {AccountProfile,Department,AccessInvitation} from './accessPolicy';
+export const accessDb=getFirestore(auth.app);
+export const loginGoogle=()=>signInWithPopup(auth,new GoogleAuthProvider());
+export const loginPassword=(email:string,password:string)=>signInWithEmailAndPassword(auth,normalizeEmail(email),password);
+export async function activatePassword(email:string,password:string){const result=await createUserWithEmailAndPassword(auth,normalizeEmail(email),password);await sendEmailVerification(result.user);return result;}
+export const resetPassword=(email:string)=>sendPasswordResetEmail(auth,normalizeEmail(email));
+export const exitAccount=()=>signOut(auth);
+export async function claimAccount(){
+ const user=auth.currentUser;if(!user?.email||!user.emailVerified)throw Error('Confirme seu e-mail antes de acessar.');
+ const email=normalizeEmail(user.email);const ref=doc(accessDb,'flowtaskAccounts',user.uid);
+ await runTransaction(accessDb,async tx=>{
+  if((await tx.get(ref)).exists())return;
+  const now=new Date().toISOString();
+  if(email===INITIAL_ADMIN_EMAIL){
+   tx.set(ref,{id:user.uid,name:user.displayName||'Administrador inicial',email,role:'Administrador',department:INITIAL_DEPARTMENTS[0],departmentId:'initial-0',active:true,avatar:'',createdAt:now,updatedAt:now});
+   INITIAL_DEPARTMENTS.forEach((name,i)=>tx.set(doc(accessDb,'flowtaskDepartments',`initial-${i}`),{id:`initial-${i}`,name,active:true}));
+   return;
+  }
+  const inviteRef=doc(accessDb,'flowtaskInvitations',email);const invitation=await tx.get(inviteRef);
+  const data=invitation.data() as AccessInvitation|undefined;
+  if(!data?.active||data.claimedUid&&data.claimedUid!==user.uid)throw Error('Acesso não autorizado. Solicite seu cadastro ao administrador.');
+  tx.set(ref,{id:user.uid,name:data.name,email,role:data.role,department:data.department,departmentId:data.departmentId,active:true,avatar:'',createdAt:now,updatedAt:now});
+  tx.update(inviteRef,{claimedUid:user.uid});
+ });
+}
+export const watchProfile=(uid:string,next:(p:AccountProfile|null)=>void,error:(e:Error)=>void)=>onSnapshot(doc(accessDb,'flowtaskAccounts',uid),s=>next(s.exists()?s.data() as AccountProfile:null),error);
+export const watchDepartments=(next:(d:Department[])=>void,error:(e:Error)=>void)=>onSnapshot(collection(accessDb,'flowtaskDepartments'),s=>next(s.docs.map(d=>d.data() as Department)),error);
+export const watchDirectory=(admin:boolean,department:string,next:(users:AccountProfile[])=>void,error:(e:Error)=>void)=>onSnapshot(admin?collection(accessDb,'flowtaskAccounts'):query(collection(accessDb,'flowtaskAccounts'),where('department','==',department),where('active','==',true)),s=>next(s.docs.map(d=>d.data() as AccountProfile)),error);
+export const watchInvitations=(next:(items:AccessInvitation[])=>void,error:(e:Error)=>void)=>onSnapshot(collection(accessDb,'flowtaskInvitations'),s=>next(s.docs.map(d=>d.data() as AccessInvitation)),error);
+export async function authorizeAccount(data:Omit<AccessInvitation,'claimedUid'|'updatedAt'|'departmentId'>,departments:Department[]){
+ validateAccount(data,departments);const email=normalizeEmail(data.email);
+ await runTransaction(accessDb,async tx=>{const ref=doc(accessDb,'flowtaskInvitations',email);const existing=await tx.get(ref);if(existing.exists())throw Error('Este e-mail já foi cadastrado. Edite o cadastro existente.');tx.set(ref,{...data,departmentId:departments.find(d=>d.name===data.department&&d.active)!.id,name:data.name.trim(),email,claimedUid:null,updatedAt:new Date().toISOString()});});
+}
+export async function updateAccount(profile:AccountProfile,changes:Partial<Pick<AccountProfile,'name'|'role'|'department'|'active'>>,departments:Department[]){
+ const next={...profile,...changes};validateAccount(next,departments);const departmentId=departments.find(d=>d.name===next.department&&d.active)!.id;
+ await runTransaction(accessDb,async tx=>{const inviteRef=doc(accessDb,'flowtaskInvitations',profile.email);const invite=await tx.get(inviteRef);tx.update(doc(accessDb,'flowtaskAccounts',profile.id),{...changes,departmentId,updatedAt:new Date().toISOString()});if(invite.exists())tx.update(inviteRef,{name:next.name,role:next.role,department:next.department,departmentId,active:next.active,updatedAt:new Date().toISOString()});});
+}
+export const setInvitationActive=(email:string,active:boolean)=>updateDoc(doc(accessDb,'flowtaskInvitations',email),{active,updatedAt:new Date().toISOString()});
+export async function addDepartment(name:string){if(!name.trim())throw Error('Informe o departamento.');const id=crypto.randomUUID();await setDoc(doc(accessDb,'flowtaskDepartments',id),{id,name:name.trim(),active:true});}
+export const setDepartmentActive=(department:Department,active:boolean)=>updateDoc(doc(accessDb,'flowtaskDepartments',department.id),{active});
