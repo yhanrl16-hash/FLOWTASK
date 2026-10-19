@@ -1,3 +1,11 @@
+import {FinancialSummary} from './FinancialSummary';
+import {buildFinancialSummary,FinancialSummarySource} from '../utils/financialSummary';
+import {ConfiguredDataLists,ConfiguredProcessFields} from './ConfiguredProcessFields';
+import {catalogListId,snapshotFieldLabels,allowedCostItems} from '../services/formCatalog';
+import { IptuPeriodFields, AdditionalRevenueFields } from './AdministrativeChargeFields';
+import { optionalIptuPeriod, additionalRevenueTotal } from '../utils/administrativeCharges';
+import type { AdditionalRevenue, AnnualRevenue } from '../types';
+import { NewBadge } from './NewBadge';
 import React, { useState } from 'react';
 import {
   X,
@@ -32,7 +40,6 @@ import {
   calculateDistratoTotals,
   calculateInstallmentsSchedule,
   validateInspectionPhotoDate,
-  calculateAdministrativeIptu,
   formatBRL,
 } from '../utils/processCalculations';
 import { getGeneratedCommentsForTask } from '../utils/processCommentGenerator';
@@ -61,6 +68,7 @@ export const NewProcessModal: React.FC<NewProcessModalProps> = ({
 }) => {
   const nextNum = String(existingCount + 1).padStart(4, '0');
   const [processNumber, setProcessNumber] = useState(`PROC-2026-${nextNum}`);
+  const [customValues,setCustomValues]=useState<Record<string,string>>({});
   const [clientId, setClientId] = useState('');
   const [formError, setFormError] = useState<string | null>(null);
   const [saleNumber, setSaleNumber] = useState('');
@@ -170,7 +178,6 @@ export const NewProcessModal: React.FC<NewProcessModalProps> = ({
   // ==========================================
   // ESTADOS DO CANCELAMENTO ADMINISTRATIVO (Vistoria / Cartório)
   // ==========================================
-  const [inspectionCost, setInspectionCost] = useState<number>(0);
   const [photoDate, setPhotoDate] = useState<string>(
     new Date().toISOString().split('T')[0]
   );
@@ -189,11 +196,17 @@ export const NewProcessModal: React.FC<NewProcessModalProps> = ({
   const [iptuCosts, setIptuCosts] = useState<number>(0);
   const [iptuBase, setIptuBase] = useState<number>(0);
   const [iptuRate, setIptuRate] = useState<number>(0);
-  const [iptuMonths, setIptuMonths] = useState<number>(6);
+  const [calculationDate, setCalculationDate] = useState<string>('');
+  const [iptuStartDate, setIptuStartDate] = useState<string>('');
+  const [iptuRevenueItems, setIptuRevenueItems] = useState<AnnualRevenue[]>([]);
+  const [costRevenueItems, setCostRevenueItems] = useState<AdditionalRevenue[]>([]);
+  const [additionalRevenues, setAdditionalRevenues] = useState<AdditionalRevenue[]>([]);
 
   // Validação em tempo real da vistoria (>= 30 dias considerada VENCIDA)
   const inspectionValidation = validateInspectionPhotoDate(photoDate);
-  const iptuAdminCalc = calculateAdministrativeIptu(iptuBase, iptuRate, iptuMonths);
+  const iptuAdminCalc = optionalIptuPeriod(calculationDate, iptuBase, iptuRate, iptuStartDate, allowedCostItems(iptuRevenueItems,category));
+  const financialSummarySource:FinancialSummarySource={category,distratoData:{paidPrincipalAmount:principal,contractInterestAmount:interest,monetaryCorrectionAmount:correction,additionAmount:addition,discountAmount:discount,assignmentOfRightsAmount:cession,retentionPercentage:retentionPct,...distratoTotals},agreementData:{agreementAmount,iptuWithheldAmount,netAmountToReceive:netAgreementToReceive},adminCancellationData:category==='Acordo Jurídico'?undefined:{calculationDate,iptuBaseValue:iptuBase,iptuAdminRate:iptuRate,iptuStartDate,iptuRevenueItems:allowedCostItems(iptuRevenueItems,category),costRevenueItems:allowedCostItems(costRevenueItems,category),additionalRevenues,cartorioCostsAmount:cartorioCosts,iptuCostsAmount:iptuCosts,iptuPendingAmount:iptuAdminCalc.totalPendingAmount}};
+  const finalSummary=buildFinancialSummary(financialSummarySource);
 
   const handleLookup = async () => {
     setLookupLoading(true);
@@ -292,7 +305,7 @@ export const NewProcessModal: React.FC<NewProcessModalProps> = ({
     let adminCancellationDataObj: AdministrativeCancellationData | undefined = undefined;
     if (category === 'Distrato Unilateral' || category === 'Distrato Bilateral') {
       adminCancellationDataObj = {
-        inspectionCost: category !== 'Distrato Bilateral' ? inspectionCost : 0,
+        inspectionCost: 0,
         inspectionPhotoDate: category !== 'Distrato Bilateral' ? photoDate : '',
         inspectionStatus: inspectionValidation.status,
         daysSincePhoto: category !== 'Distrato Bilateral' ? inspectionValidation.daysSincePhoto : 0,
@@ -308,15 +321,19 @@ export const NewProcessModal: React.FC<NewProcessModalProps> = ({
         iptuCostsAmount: iptuCosts,
         iptuBaseValue: iptuBase,
         iptuAdminRate: iptuRate,
-        iptuProportionalMonths: iptuMonths,
+        iptuProportionalMonths: iptuAdminCalc.proportionalMonths,
+        calculationDate,
+        additionalRevenues, iptuStartDate, iptuRevenueItems: allowedCostItems(iptuRevenueItems,category), costRevenueItems: allowedCostItems(costRevenueItems,category),
         iptuPendingAmount: iptuAdminCalc.totalPendingAmount,
+        provisionedRefundAmount: finalSummary.provisioned,
         hasInspectionPhoto: true,
         hasImprovements: false,
         defaultingSinceDate: '',
         iptuYearsDescription: '',
         wasteFeeYearsDescription: '',
         iptuAndWasteTotalAmount: Number((iptuCosts + iptuAdminCalc.totalPendingAmount).toFixed(2)),
-        provisionedAmount: distratoTotals.calculatedRetentionAmount,
+        provisionedAmount: distratoTotals.totalPaidAmount,
+        retainedAmount: distratoTotals.calculatedRetentionAmount,
         forwardingStatusText: 'PROCESSO ENCAMINHADO PARA CONFERENCIA E APROVACAO',
       };
     }
@@ -325,10 +342,13 @@ export const NewProcessModal: React.FC<NewProcessModalProps> = ({
       agreementDataObj.sublote = sublote.trim();
     }
 
+    if(finalSummary.provisioned<0){setFormError('Os abatimentos excedem a base do distrato. Revise o Provisionado antes de salvar.');return;}
+
     const newTaskBase: ProcessTask = {
       id: typeof crypto !== 'undefined' && 'randomUUID' in crypto ? crypto.randomUUID() : `task-${Date.now()}`,
       processNumber: processNumber.trim(),
-      customFields: { ...(registry || {}), 'Venda': saleNumber, 'Obra': registry?.['Obra'] || lookupWork },
+      customFields: { ...(registry || {}), ...customValues, 'Venda': saleNumber, 'Obra': registry?.['Obra'] || lookupWork },
+      customFieldLabels: snapshotFieldLabels(),
       taskName: taskName.trim(),
       category,
       clientId: clientId.trim(),
@@ -461,30 +481,34 @@ export const NewProcessModal: React.FC<NewProcessModalProps> = ({
   };
 
   return (
-    <div className="fixed inset-0 z-50 bg-slate-900/80 backdrop-blur-xs flex items-center justify-center p-3 sm:p-5 overflow-y-auto">
+    <div className="flowtask-form-overlay fixed inset-0 z-50 bg-slate-900/35 backdrop-blur-xs flex items-center justify-center p-3 sm:p-5 overflow-y-auto">
       <div className="bg-white rounded-2xl shadow-2xl border border-slate-200 w-full max-w-5xl max-h-[92vh] flex flex-col overflow-hidden my-auto">
         {/* Top Header */}
-        <div className="p-4 sm:p-5 border-b border-slate-200 bg-slate-900 text-white flex items-center justify-between shrink-0">
+        <div className="p-4 sm:p-5 border-b border-slate-200 bg-white text-slate-900 flex items-center justify-between shrink-0">
           <div>
             <h2 className="text-base sm:text-lg font-black tracking-tight flex items-center gap-2">
               <span>Cadastrar Novo Processo</span>
-              <span className="text-xs px-2.5 py-0.5 rounded-full font-bold bg-indigo-500/20 text-indigo-300 border border-indigo-400/30">
+              <span className="text-xs px-2.5 py-0.5 rounded-full font-bold bg-blue-50 text-blue-700 border border-blue-100">
                 {category}
               </span>
             </h2>
-            <p className="text-xs text-slate-300 mt-0.5">
+            <p className="text-xs text-slate-500 mt-0.5">
               Defina a categoria do processo, os dados disponíveis e os parâmetros financeiros.
             </p>
           </div>
           <button
             onClick={onClose}
-            className="p-1.5 rounded-lg text-slate-400 hover:text-white hover:bg-slate-800 transition cursor-pointer"
+            className="p-1.5 rounded-lg text-slate-500 hover:text-blue-700 hover:bg-blue-50 transition cursor-pointer"
           >
             <X className="w-5 h-5" />
           </button>
         </div>
 
-        <form onSubmit={handleSubmit} className="flex-1 overflow-y-auto p-4 sm:p-6 space-y-6">
+        <form onSubmit={handleSubmit} className="flex-1 overflow-y-auto bg-[#f5f7fb] p-4 sm:p-6 space-y-6">
+          <ConfiguredDataLists/>
+          <label className="block text-xs font-semibold text-slate-700">Empresa / SPE<input list={catalogListId("companySpe")} aria-label="Empresa / SPE" value={companySpe} onChange={e=>setCompanySpe(e.target.value)} className="mt-1 w-full rounded border border-slate-300 p-2 text-sm"/></label>
+          <label className="block text-xs font-semibold text-slate-700">Departamento<input list={catalogListId("department")} aria-label="Departamento" value={department} onChange={e=>setDepartment(e.target.value)} className="mt-1 w-full rounded border border-slate-300 p-2 text-sm"/></label>
+          <ConfiguredProcessFields category={category} values={customValues} onChange={setCustomValues}/>
           {formError && (
             <div className="p-3.5 bg-rose-50 border border-rose-200 rounded-xl flex items-center gap-2.5 text-xs text-rose-800 font-semibold">
               <AlertTriangle className="w-4 h-4 text-rose-600 shrink-0" />
@@ -496,8 +520,8 @@ export const NewProcessModal: React.FC<NewProcessModalProps> = ({
             <h3 className="text-sm font-bold text-indigo-900">1. Identificação inicial: Obra e Venda *</h3>
             <p className="text-xs text-indigo-700">Informe primeiro a obra e o número da venda. A consulta localiza o cadastro antes de continuar com os demais dados do processo.</p>
             <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
-              <input aria-label="Número da venda" placeholder="Número da venda (opcional)" value={saleNumber} onChange={e => {setSaleNumber(e.target.value); setRegistry(null);}} className="p-2 rounded border border-indigo-200 text-sm" />
-              <input aria-label="Obra" placeholder="Nome ou código da obra (opcional)" value={lookupWork} onChange={e => {setLookupWork(e.target.value); setRegistry(null);}} className="p-2 rounded border border-indigo-200 text-sm" />
+              <input list={catalogListId("saleNumber")} aria-label="Número da venda" placeholder="Número da venda (opcional)" value={saleNumber} onChange={e => {setSaleNumber(e.target.value); setRegistry(null);}} className="p-2 rounded border border-indigo-200 text-sm" />
+              <input list={catalogListId("lookupWork")} aria-label="Obra" placeholder="Nome ou código da obra (opcional)" value={lookupWork} onChange={e => {setLookupWork(e.target.value); setRegistry(null);}} className="p-2 rounded border border-indigo-200 text-sm" />
               <button type="button" disabled={lookupLoading || !accessToken || !spreadsheetId || !saleNumber.trim() || !lookupWork.trim()} onClick={handleLookup} className="bg-indigo-700 disabled:opacity-50 text-white rounded p-2 text-sm font-bold">{lookupLoading ? 'Consultando...' : 'Buscar e preencher'}</button>
             </div>
             {registry && <p className="text-xs text-emerald-800 font-semibold">Cadastro encontrado: {clientName} — {enterprise}. Os demais campos da linha serão preservados no processo.</p>}
@@ -581,7 +605,7 @@ export const NewProcessModal: React.FC<NewProcessModalProps> = ({
           <div className="bg-white border border-slate-200 rounded-xl p-4 sm:p-5 space-y-4">
             <h3 className="text-xs font-bold text-slate-800 uppercase tracking-wider flex items-center gap-1.5 border-b border-slate-100 pb-2">
               <User className="w-4 h-4 text-indigo-600" />
-              Dados Cadastrais (Preenchimento Opcional)
+              Dados Cadastrais (Preenchimento Opcional)<NewBadge feature="optional-customer-data-v1" label="Dados cadastrais opcionais" />
             </h3>
 
             <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
@@ -589,7 +613,7 @@ export const NewProcessModal: React.FC<NewProcessModalProps> = ({
                 <label className="block text-[11px] font-bold text-slate-700 mb-1">
                   ID do Cliente
                 </label>
-                <input
+                <input list={catalogListId("clientId")}
                   type="text"
                   value={clientId}
                   onChange={(e) => setClientId(e.target.value)}
@@ -602,7 +626,7 @@ export const NewProcessModal: React.FC<NewProcessModalProps> = ({
                 <label className="block text-[11px] font-bold text-slate-700 mb-1">
                   Nome do Titular
                 </label>
-                <input
+                <input list={catalogListId("clientName")}
                   type="text"
                   value={clientName}
                   onChange={(e) => setClientName(e.target.value)}
@@ -615,7 +639,7 @@ export const NewProcessModal: React.FC<NewProcessModalProps> = ({
                 <label className="block text-[11px] font-bold text-slate-700 mb-1">
                   CPF do Titular
                 </label>
-                <input
+                <input list={catalogListId("clientDoc")}
                   type="text"
                   value={clientDoc}
                   onChange={(e) => setClientDoc(e.target.value)}
@@ -628,7 +652,7 @@ export const NewProcessModal: React.FC<NewProcessModalProps> = ({
                 <label className="block text-[11px] font-bold text-slate-700 mb-1">
                   Identificador / Nº do Processo *
                 </label>
-                <input
+                <input list={catalogListId("processNumber")}
                   type="text"
                   value={processNumber}
                   onChange={(e) => setProcessNumber(e.target.value)}
@@ -641,7 +665,7 @@ export const NewProcessModal: React.FC<NewProcessModalProps> = ({
                 <label className="block text-[11px] font-bold text-slate-700 mb-1">
                   Obra / Empreendimento
                 </label>
-                <input
+                <input list={catalogListId("enterprise")}
                   type="text"
                   value={enterprise}
                   onChange={(e) => setEnterprise(e.target.value)}
@@ -653,7 +677,7 @@ export const NewProcessModal: React.FC<NewProcessModalProps> = ({
                 <label className="block text-[11px] font-bold text-slate-700 mb-1">
                   Loteamento
                 </label>
-                <input
+                <input list={catalogListId("loteamento")}
                   type="text"
                   value={loteamento}
                   onChange={(e) => setLoteamento(e.target.value)}
@@ -667,7 +691,7 @@ export const NewProcessModal: React.FC<NewProcessModalProps> = ({
                   <label className="block text-[11px] font-bold text-slate-700 mb-1">
                     Quadra
                   </label>
-                  <input
+                  <input list={catalogListId("quadra")}
                     type="text"
                     value={quadra}
                     onChange={(e) => setQuadra(e.target.value)}
@@ -678,7 +702,7 @@ export const NewProcessModal: React.FC<NewProcessModalProps> = ({
                   <label className="block text-[11px] font-bold text-slate-700 mb-1">
                     Lote
                   </label>
-                  <input
+                  <input list={catalogListId("lote")}
                     type="text"
                     value={lote}
                     onChange={(e) => setLote(e.target.value)}
@@ -689,7 +713,7 @@ export const NewProcessModal: React.FC<NewProcessModalProps> = ({
                   <label className="block text-[11px] font-bold text-slate-700 mb-1">
                     Sublote / Etapa
                   </label>
-                  <input
+                  <input list={catalogListId("sublote")}
                     type="text"
                     value={sublote}
                     onChange={(e) => setSublote(e.target.value)}
@@ -703,7 +727,7 @@ export const NewProcessModal: React.FC<NewProcessModalProps> = ({
                 <label className="block text-[11px] font-bold text-slate-700 mb-1">
                   Nome da Tarefa / Processo *
                 </label>
-                <input
+                <input list={catalogListId("taskName")}
                   type="text"
                   value={taskName}
                   onChange={(e) => setTaskName(e.target.value)}
@@ -821,7 +845,7 @@ export const NewProcessModal: React.FC<NewProcessModalProps> = ({
               <input
                 type="range"
                 min="0"
-                max="50"
+                max="100"
                 value={retentionPct}
                 onChange={(e) => setRetentionPct(parseFloat(e.target.value) || 0)}
                 className="w-full h-2 bg-slate-200 rounded-lg appearance-none cursor-pointer accent-indigo-600"
@@ -889,7 +913,7 @@ export const NewProcessModal: React.FC<NewProcessModalProps> = ({
                   <label className="block text-[11px] font-bold text-slate-700 mb-1">
                     Período do IPTU Retido
                   </label>
-                  <input
+                  <input list={catalogListId("iptuPeriod")}
                     type="text"
                     value={iptuPeriod}
                     onChange={(e) => setIptuPeriod(e.target.value)}
@@ -1031,7 +1055,7 @@ export const NewProcessModal: React.FC<NewProcessModalProps> = ({
                   <label className="block text-[10px] font-bold text-slate-700 mb-1">
                     Motivo do Distrato
                   </label>
-                  <input
+                  <input list={catalogListId("terminationReason")}
                     type="text"
                     value={terminationReason}
                     onChange={(e) => setTerminationReason(e.target.value)}
@@ -1091,19 +1115,7 @@ export const NewProcessModal: React.FC<NewProcessModalProps> = ({
                   />
                 </div>)}
 
-                {category !== 'Distrato Bilateral' && (<div>
-                  <label className="block text-[10px] font-bold text-slate-700 mb-1">
-                    Custo da Vistoria (R$) *
-                  </label>
-                  <input
-                    type="number"
-                    step="0.01"
-                    min="0"
-                    value={inspectionCost}
-                    onChange={(e) => setInspectionCost(parseFloat(e.target.value) || 0)}
-                    className="w-full text-xs p-2 bg-slate-50 border border-slate-300 rounded-lg"
-                  />
-                </div>)}
+                
 
                 <div className="flex items-center gap-2 p-2 rounded-lg border border-slate-200 bg-slate-50">
                   <div className="flex-1 text-xs">
@@ -1142,7 +1154,7 @@ export const NewProcessModal: React.FC<NewProcessModalProps> = ({
                   <div className="grid grid-cols-1 sm:grid-cols-3 gap-2 text-xs">
                     <div>
                       <span className="text-slate-500 text-[10px] block">Cartório / Comarca:</span>
-                      <input
+                      <input list={catalogListId("cartorioName")}
                         type="text"
                         value={cartorioName}
                         onChange={(e) => setCartorioName(e.target.value)}
@@ -1151,7 +1163,7 @@ export const NewProcessModal: React.FC<NewProcessModalProps> = ({
                     </div>
                     <div>
                       <span className="text-slate-500 text-[10px] block">Nº Notificação:</span>
-                      <input
+                      <input list={catalogListId("cartorioNumber")}
                         type="text"
                         value={cartorioNumber}
                         onChange={(e) => setCartorioNumber(e.target.value)}
@@ -1172,48 +1184,11 @@ export const NewProcessModal: React.FC<NewProcessModalProps> = ({
                 )}
               </div>
 
-              {/* IPTU Proporcional com Taxa Administrativa */}
-              <div className="p-3 bg-emerald-50/50 rounded-lg border border-emerald-200 space-y-2">
-                <span className="text-xs font-bold text-emerald-900 block">
-                  IPTU em Aberto (Cálculo sob Taxa Administrativa e Período Proporcional)
-                </span>
-                <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 text-xs">
-                  <div>
-                    <span className="text-slate-500 text-[10px] block">Valor Base Anual:</span>
-                    <input
-                      type="number"
-                      step="0.01"
-                      value={iptuBase}
-                      onChange={(e) => setIptuBase(parseFloat(e.target.value) || 0)}
-                      className="w-full p-1.5 border border-slate-300 rounded bg-white text-xs"
-                    />
-                  </div>
-                  <div>
-                    <span className="text-slate-500 text-[10px] block">Meses em Aberto:</span>
-                    <input
-                      type="number"
-                      value={iptuMonths}
-                      onChange={(e) => setIptuMonths(parseInt(e.target.value) || 0)}
-                      className="w-full p-1.5 border border-slate-300 rounded bg-white text-xs font-bold"
-                    />
-                  </div>
-                  <div>
-                    <span className="text-slate-500 text-[10px] block">Taxa Administrativa (%):</span>
-                    <input
-                      type="number"
-                      value={iptuRate}
-                      onChange={(e) => setIptuRate(parseFloat(e.target.value) || 0)}
-                      className="w-full p-1.5 border border-slate-300 rounded bg-white text-xs font-bold"
-                    />
-                  </div>
-                  <div>
-                    <span className="text-emerald-800 text-[10px] font-bold block">IPTU Calculado:</span>
-                    <div className="font-black text-emerald-700 text-sm mt-1">
-                      {formatBRL(iptuAdminCalc.totalPendingAmount)}
-                    </div>
-                  </div>
-                </div>
-              </div>
+              <label className="block text-xs font-semibold text-slate-700">Situação da notificação<input list={catalogListId("cartorioStatus")} value={cartorioStatus} onChange={e=>setCartorioStatus(e.target.value)} className="mt-1 w-full rounded border border-slate-300 p-2 text-sm"/></label>
+              <IptuPeriodFields category={category} startDate={iptuStartDate} items={iptuRevenueItems} onStartDate={setIptuStartDate} onItems={setIptuRevenueItems} date={calculationDate} annualBase={iptuBase} rate={iptuRate} onDate={setCalculationDate} onBase={setIptuBase} onRate={setIptuRate} />
+              <AdditionalRevenueFields title="Notificação via cartório e demais custas (exceto IPTU)" costsOnly category={category} base={cartorioCosts} items={costRevenueItems} onChange={setCostRevenueItems} />
+        <AdditionalRevenueFields items={additionalRevenues} onChange={setAdditionalRevenues} /><p className="rounded bg-blue-50 p-3 text-sm font-bold">Total geral das receitas e custas: {formatBRL(iptuAdminCalc.totalPendingAmount + cartorioCosts + iptuCosts + 0 + additionalRevenueTotal(allowedCostItems(costRevenueItems,category)) + additionalRevenueTotal(additionalRevenues))}</p>
+
             </div>
           )}
 
@@ -1290,6 +1265,8 @@ export const NewProcessModal: React.FC<NewProcessModalProps> = ({
             </div>
           </div>
 
+          <FinancialSummary source={financialSummarySource}/>
+
           {/* Footer Buttons */}
           <div className="flex items-center justify-end gap-3 pt-4 border-t border-slate-200">
             <button
@@ -1312,3 +1289,4 @@ export const NewProcessModal: React.FC<NewProcessModalProps> = ({
     </div>
   );
 };
+

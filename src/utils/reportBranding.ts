@@ -21,10 +21,33 @@ export const addReportLogoToPdf = (doc: jsPDF, x = 10, y = 4, width = 22, height
   if (!logo) return false;
   try {
     const format = logo.startsWith('data:image/png') ? 'PNG' : 'JPEG';
-    doc.addImage(logo, format, x, y, width, height, undefined, 'FAST');
+    const properties = doc.getImageProperties(logo);
+    const scale = Math.min(width / properties.width, height / properties.height);
+    const fittedWidth = properties.width * scale;
+    const fittedHeight = properties.height * scale;
+    doc.addImage(logo, format, x + (width - fittedWidth) / 2, y + (height - fittedHeight) / 2, fittedWidth, fittedHeight, undefined, 'FAST');
     return true;
   } catch (error) {
     console.warn('Não foi possível incluir a logomarca no PDF', error);
     return false;
   }
 };
+
+
+export function drawReportHeader(doc: jsPDF, title: string, subtitles: string[]) {
+  const pageWidth = doc.internal.pageSize.getWidth();
+  const textX = 42;
+  const textWidth = pageWidth - textX - 14;
+  doc.setFont('helvetica', 'bold'); doc.setFontSize(11);
+  const titleLines: string[] = doc.splitTextToSize(title, textWidth);
+  doc.setFont('helvetica', 'normal'); doc.setFontSize(8);
+  const lines: string[] = subtitles.flatMap(line => doc.splitTextToSize(line, textWidth));
+  const height = Math.max(30, 13 + titleLines.length * 5 + lines.length * 3.5);
+  doc.setFillColor(15, 23, 42); doc.rect(0, 0, pageWidth, height, 'F');
+  addReportLogoToPdf(doc, 14, 5, 23, 20);
+  doc.setTextColor(255, 255, 255); doc.setFont('helvetica', 'bold'); doc.setFontSize(11);
+  doc.text(titleLines, textX, 10, { lineHeightFactor: 1.2 });
+  doc.setTextColor(203, 213, 225); doc.setFont('helvetica', 'normal'); doc.setFontSize(8);
+  doc.text(lines, textX, 11 + titleLines.length * 5, { lineHeightFactor: 1.25 });
+  return height + 8;
+}

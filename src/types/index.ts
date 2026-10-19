@@ -335,7 +335,49 @@ export interface AdminConferenceData {
   statusGeral?: 'pendente' | 'em_conferencia' | 'conforme' | 'com_ressalvas';
 }
 
+export interface RefundDeduction {
+  id: string;
+  installment: string;
+  dueDate: string;
+  amount: number;
+}
+
+export interface AnnualRevenue {
+  /** Somente linhas marcadas usam o período da data de cálculo. */
+  useCalculationDate?: boolean;
+  costTypeId?: string;
+  calculationMode?: 'annual_proportional' | 'integral';
+  id: string;
+  description: string;
+  period: string;
+  year?: number;
+  amount: number;
+}
+
+export interface AdditionalRevenue {
+  costTypeId?: string;
+  id: string;
+  description: string;
+  period: string;
+  amount: number;
+  discountFromRefund: boolean;
+}
+
 export interface AdministrativeCancellationData {
+  /** Resultado final calculado para devolução; distinto do campo bruto legado provisionedAmount. */
+  provisionedRefundAmount?: number;
+  iptuStartDate?: string;
+  iptuRevenueItems?: AnnualRevenue[];
+  costRevenueItems?: AdditionalRevenue[];
+  additionalRevenues?: AdditionalRevenue[];
+  administrativeNotes?: string;
+  requestDate?: string;
+  formalizationDate?: string;
+  analystName?: string;
+  refundBaseAmount?: number;
+  refundDeductions?: RefundDeduction[];
+  refundFinalDueDate?: string;
+
   // Para cancelamentos administrativos (Distrato Unilateral / Bilateral)
   inspectionCost: number; // Cálculo de vistoria
   inspectionPhotoDate: string; // Data que foi tirada a foto da vistoria (YYYY-MM-DD)
@@ -390,6 +432,7 @@ export interface AdministrativeCancellationData {
 }
 
 export interface ProcessTask {
+  customFieldLabels?: Record<string, string>;
   /** Colunas originais da aba Dados Cadastrais do Google Sheets. */
   customFields?: Record<string, string>;
   id: string;

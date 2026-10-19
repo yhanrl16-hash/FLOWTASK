@@ -1,1 +1,25 @@
 @import "tailwindcss";
+
+@theme {
+  --font-sans: "Inter", "Segoe UI", Arial, sans-serif;
+}
+:root { color-scheme: light; background: #f5f7fb; color: #142b4c; }
+body { margin: 0; }
+.flowtask-app { background: #f5f7fb; }
+.flowtask-sidebar { background: linear-gradient(165deg, #0d2242, #112e52); border-right-color: #203959; }
+.flowtask-sidebar nav > button { font-weight: 500; border-radius: 8px; }
+.flowtask-sidebar nav > button.bg-blue-700 { background: linear-gradient(110deg, #1262c4, #174eaa); box-shadow: 0 3px 10px #061a3440; }
+.flowtask-sidebar nav > button svg { width: 19px; height: 19px; }
+.flowtask-topbar { background: #f8faff; box-shadow: 0 1px 0 #e9edf4; }
+.flowtask-process { background: #f5f7fb; }
+.flowtask-admin section { box-shadow: 0 2px 9px #18365605; }
+.flowtask-admin input, .flowtask-admin textarea, .flowtask-admin select { min-height: 34px; }
+.flowtask-app :is(input, select, textarea):focus-visible { outline: 2px solid #2563eb; outline-offset: 2px; }
+.flowtask-app button:focus-visible, .flowtask-app summary:focus-visible { outline: 2px solid #3b82f6; outline-offset: 3px; }
+.flowtask-form-overlay { color-scheme: light; }
+.flowtask-form-overlay form > :is(section, fieldset) { border-radius: 12px; }
+@media (max-width: 639px) {
+  .flowtask-form-overlay { padding: 8px; }
+  .flowtask-process > div > header h2 { font-size: 22px; }
+  .flowtask-admin section { padding: 12px; }
+}

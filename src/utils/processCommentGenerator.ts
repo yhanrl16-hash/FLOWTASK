@@ -1,3 +1,6 @@
+import {buildFinancialSummary} from './financialSummary';
+import { administrativeChargeSummary } from './administrativeCharges';
+import { getAdministrativeRefund } from './refundDeductions';
 import { ProcessTask } from '../types';
 
 /**
@@ -187,11 +190,10 @@ export function generateAdminCancellationComment(task: ProcessTask): string {
     ? admin.retainedAmount
     : (distrato?.calculatedRetentionAmount || agreement?.compensationAmount || 0);
 
-  const toReceive = distrato?.totalToReceive !== undefined
-    ? distrato.totalToReceive
-    : Math.max(0, provisionedVal - retainedVal);
+  const refund = getAdministrativeRefund(task);
+  const toReceive = refund.finalAmount;
 
-  const hasRestituicao = toReceive > 0 || (provisionedVal > 0 && provisionedVal > retainedVal);
+  const hasRestituicao = toReceive > 0;
 
   // Inadimplência
   const rawDefaulting = admin?.defaultingSinceDate || task.openedAt;
@@ -259,17 +261,36 @@ export function generateAdminCancellationComment(task: ProcessTask): string {
   if (provisionedVal > 0) {
     if (parcelasCount > 0 && retainedVal > 0) {
       lines.push(
-        `PROVISIONADO: ${formatBRLCurrency(provisionedVal)} A SEREM RESTITUIDOS. DESSE MONTANTE, FOI RETIDO O VALOR DE ${formatBRLCurrency(retainedVal)}, A SER PAGO EM ${parcelasCountFormatted} PARCELAS, SENDO:`,
+        `MONTANTE BRUTO HISTÓRICO: ${formatBRLCurrency(provisionedVal)}. RETENÇÃO INFORMADA: ${formatBRLCurrency(retainedVal)}, A SER PAGO EM ${parcelasCountFormatted} PARCELAS, SENDO:`,
         `${parcelasCount} PARCELAS DE ${formatBRLCurrency(parcelaValor)}${vencimentoPrimeira ? ` COM VENCIMENTO EM ${vencimentoPrimeira}.` : '.'}`
       );
     } else {
       lines.push(
-        `PROVISIONADO: ${formatBRLCurrency(provisionedVal)} A SEREM RESTITUIDOS. DESSE MONTANTE, FOI RETIDO O VALOR DE ${formatBRLCurrency(retainedVal)}.`
+        `MONTANTE BRUTO HISTÓRICO: ${formatBRLCurrency(provisionedVal)}. RETENÇÃO INFORMADA: ${formatBRLCurrency(retainedVal)}.`
       );
     }
   } else {
-    lines.push('NÃO HÁ VALORES PROVISIONADOS A SEREM RESTITUIDOS.');
+    lines.push('NÃO HÁ MONTANTE BRUTO HISTÓRICO INFORMADO.');
   }
+
+  if (admin?.refundBaseAmount !== undefined || admin?.refundDeductions?.length || admin?.additionalRevenues?.length) {
+    lines.push(`VALOR A RESTITUIR ANTES DAS PARCELAS: ${formatBRLCurrency(refund.base)}`);
+    for (const item of admin?.refundDeductions || []) lines.push(`PARCELA ${item.installment || 'NÃO INFORMADA'} | VENCIMENTO ${item.dueDate ? formatDateBR(item.dueDate) : 'NÃO INFORMADO'} | DESCONTO ${formatBRLCurrency(item.amount)}`);
+    for (const item of admin?.additionalRevenues || []) lines.push(`OUTRA RECEITA: ${item.description || 'NÃO INFORMADA'} | PERÍODO ${item.period || 'NÃO INFORMADO'} | ${formatBRLCurrency(item.amount)} | ${item.discountFromRefund ? 'DESCONTAR DA RESTITUIÇÃO' : 'SOMENTE REGISTRO'}`);
+    lines.push(`VALOR FINAL A RESTITUIR: ${formatBRLCurrency(refund.finalAmount)}${admin?.refundFinalDueDate ? ` | VENCIMENTO ${formatDateBR(admin.refundFinalDueDate)}` : ''}`);
+  }
+
+  if (admin && (admin.iptuRevenueItems?.length || admin.costRevenueItems?.length || admin.iptuStartDate)) {
+    const charges = administrativeChargeSummary(admin);
+    lines.push(`PERÍODO DO CÁLCULO: ${charges.iptu.startOfYearFormatted} A ${charges.iptu.calcDateFormatted} | DIFERENÇA + 1: ${charges.iptu.daysElapsed} DIAS`);
+    for (const item of charges.iptu.itemResults) lines.push(`IPTU / RECEITA: ${item.description || 'NÃO INFORMADA'} | ${item.period || 'PERÍODO NÃO INFORMADO'} | EXERCÍCIO ${item.year} | VALOR ANUAL ${formatBRLCurrency(item.amount)} | ${item.future ? 'FUTURO NÃO SOMADO' : item.isProportional ? 'PROPORCIONAL' : 'INTEGRAL'} ${formatBRLCurrency(item.calculatedAmount)}`);
+    lines.push(`TOTAL IPTU COM TAXA: ${formatBRLCurrency(charges.iptuAmount)}`);
+    for (const item of admin.costRevenueItems || []) lines.push(`CUSTA EXCETO IPTU: ${item.description || 'NÃO INFORMADA'} | PERÍODO ${item.period || 'NÃO INFORMADO'} | ${formatBRLCurrency(item.amount)}`);
+    lines.push(`TOTAL CARTÓRIO E DEMAIS CUSTAS: ${formatBRLCurrency(charges.costsAmount)}`);
+    lines.push(`TOTAL GERAL DAS RECEITAS E CUSTAS: ${formatBRLCurrency(charges.total)}`);
+  }
+
+  for(const [key,value] of Object.entries(task.customFields || {}))if(key.startsWith('extra:') && value)lines.push(`${task.customFieldLabels?.[key] || key}: ${value}`);
 
   lines.push(hasConstrucao ? 'LOTE COM CONSTRUÇÃO.' : 'LOTE SEM CONSTRUÇÃO.');
 
@@ -285,6 +306,14 @@ export function generateAdminCancellationComment(task: ProcessTask): string {
   const clientNameUpper = (task.clientName || 'CLIENTE').trim().toUpperCase();
   const subLotePart = sublote ? ` - ${sublote.trim()}` : '';
   lines.push(`ID DO CLIENTE: ${clientId} - ${clientNameUpper} - QUADRA ${quadraStr} LOTE ${loteStr}${subLotePart} - LOTEAMENTO ${loteamentoNorm}.`);
+
+  const finalSummary=buildFinancialSummary(task);
+  lines.push('RESUMO POR RECEITA');
+  for(const group of finalSummary.revenueGroups)lines.push(`${group.label.toUpperCase()}: ${formatBRLCurrency(group.amount)} | A DESCONTAR: ${formatBRLCurrency(group.deducted)}`);
+  lines.push(`TOTAL DE RECEITAS REGISTRADAS: ${formatBRLCurrency(finalSummary.recordedTotal)}`);
+  lines.push(`ABATIMENTOS EFETIVOS: ${formatBRLCurrency(finalSummary.deductionsTotal)}`);
+  lines.push(`PROVISIONADO — VALOR A DEVOLVER AO CLIENTE: ${formatBRLCurrency(finalSummary.provisioned)}`);
+
 
   return lines.join('\n');
 }
@@ -418,3 +447,4 @@ export function getGeneratedCommentsForTask(task: ProcessTask): {
     paymentComment,
   };
 }
+

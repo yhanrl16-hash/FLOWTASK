@@ -1,3 +1,4 @@
+import {NewBadge} from './NewBadge';
 import React from 'react';
 import {
   LayoutDashboard,
@@ -28,6 +29,7 @@ export type NavView =
   | 'payments'
   | 'completed'
   | 'reports'
+  | 'installment_maintenance'
   | 'rules_config'
   | 'stage_config'
   | 'audit'
@@ -88,12 +90,12 @@ export const Sidebar: React.FC<SidebarProps> = ({
   }[] = [
     {
       id: 'dashboard',
-      label: 'Dashboard Geral',
+      label: 'Dashboard',
       icon: LayoutDashboard,
     },
     {
       id: 'all_tasks',
-      label: 'Todos os Processos',
+      label: 'Processos',
       icon: Layers,
       badge: allCount,
       badgeVariant: 'gray',
@@ -135,8 +137,13 @@ export const Sidebar: React.FC<SidebarProps> = ({
     },
     {
       id: 'reports',
-      label: 'Relatórios & Métricas',
+      label: 'Relatórios',
       icon: BarChart3,
+    },
+    {
+      id: 'installment_maintenance',
+      label: 'Manutenção de parcelas',
+      icon: Calculator,
     },
     {
       id: 'rules_config',
@@ -151,7 +158,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
     },
     {
       id: 'advanced_settings',
-      label: 'Configurar Cálculos e Textos',
+      label: 'Configurações',
       icon: Settings2,
     },
     {
@@ -161,7 +168,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
     },
     {
       id: 'audit',
-      label: 'Auditoria do Sistema',
+      label: 'Auditoria',
       icon: ShieldAlert,
     },
   ];
@@ -180,46 +187,34 @@ export const Sidebar: React.FC<SidebarProps> = ({
   };
 
   return (
-    <aside className="w-64 bg-slate-900 border-r border-slate-800 flex flex-col shrink-0 min-h-[calc(100vh-4rem)]">
-      <div className="p-4 mx-3 my-3 bg-slate-800/80 rounded-xl border border-slate-700/60">
-        <div className="flex items-center gap-3">
-          <img
-            src={currentUser.avatar}
-            alt={currentUser.name}
-            className="w-9 h-9 rounded-full object-cover ring-2 ring-indigo-500/50"
-          />
-          <div className="overflow-hidden">
-            <div className="text-xs font-bold text-white truncate">{currentUser.name}</div>
-            <div className="text-[11px] text-indigo-400 font-medium truncate">{currentUser.role}</div>
-            <div className="text-[10px] text-slate-400 truncate">{currentUser.department}</div>
-          </div>
-        </div>
-      </div>
-
+    <aside className="flowtask-sidebar fixed inset-y-0 left-0 z-40 w-16 lg:w-56 bg-[#102747] border-r border-blue-950 flex flex-col shrink-0 overflow-y-auto">
+      <div className="flex h-16 shrink-0 items-center justify-center gap-2 px-3 lg:justify-start lg:px-5"><div className="grid grid-cols-2 gap-1" aria-hidden="true">{[0,1,2,3,4,5].map(i => <span key={i} className="h-2.5 w-2.5 -skew-x-12 rounded-sm bg-blue-500" />)}</div><span className="hidden text-xl font-bold tracking-wide text-white lg:inline">FLOWTASK</span></div>
       <nav className="flex-1 px-3 space-y-1 overflow-y-auto">
-        <div className="text-[10px] font-bold text-slate-400 uppercase tracking-wider px-3 py-1">
-          Navegação Principal
+        <div className="hidden lg:block text-[10px] font-bold text-slate-400 uppercase tracking-wider px-3 py-1">
+          Navegação
         </div>
-        {navItems.map((item) => {
+        {navItems.sort((a, b) => { const order = ['dashboard', 'all_tasks', 'reports', 'installment_maintenance', 'audit', 'advanced_settings']; return (order.includes(a.id) ? order.indexOf(a.id) : 99) - (order.includes(b.id) ? order.indexOf(b.id) : 99); }).map((item) => {
           const isActive = currentView === item.id;
           const Icon = item.icon;
           return (
             <button
               key={item.id}
+              title={item.id === 'installment_maintenance' ? 'Simulação de manutenção de parcelas' : item.label}
+              aria-label={item.label}
               onClick={() => onSelectView(item.id)}
-              className={`w-full flex items-center justify-between px-3 py-2.5 rounded-lg text-xs font-semibold transition cursor-pointer ${
+              className={`w-full flex items-center justify-between px-2 lg:px-3 py-3 rounded-lg text-sm font-semibold transition cursor-pointer ${
                 isActive
-                  ? 'bg-indigo-600 text-white shadow-sm'
+                  ? 'bg-blue-700 text-white shadow-sm'
                   : 'text-slate-300 hover:bg-slate-800 hover:text-white'
               }`}
             >
               <div className="flex items-center gap-2.5 truncate">
                 <Icon className={`w-4 h-4 shrink-0 ${isActive ? 'text-white' : 'text-slate-400'}`} />
-                <span className="truncate">{item.label}</span>
+                <span className="hidden truncate lg:inline">{item.label}</span>{item.id==='installment_maintenance'&&<NewBadge inline feature="installment-maintenance-v1" label="Simulação de manutenção de parcelas"/>}
               </div>
               {item.badge !== undefined && item.badge > 0 && (
                 <span
-                  className={`text-[11px] px-2 py-0.5 rounded-full shrink-0 ${
+                  className={`hidden lg:inline text-[11px] px-2 py-0.5 rounded-full shrink-0 ${
                     isActive ? 'bg-white/20 text-white' : getBadgeStyle(item.badgeVariant)
                   }`}
                 >
@@ -234,12 +229,14 @@ export const Sidebar: React.FC<SidebarProps> = ({
           <div className="pt-2">
             <button
               type="button"
+              aria-label="Google Sheets"
+              title="Google Sheets"
               onClick={onOpenGoogleSheets}
-              className="w-full flex items-center justify-between px-3 py-2.5 rounded-lg text-xs font-bold bg-emerald-950/60 hover:bg-emerald-900/80 text-emerald-300 border border-emerald-800/60 transition cursor-pointer"
+              className="w-full flex items-center justify-between px-2 lg:px-3 py-3 rounded-lg text-sm font-bold bg-emerald-950/60 hover:bg-emerald-900/80 text-emerald-300 border border-emerald-800/60 transition cursor-pointer"
             >
               <div className="flex items-center gap-2.5 truncate">
                 <FileSpreadsheet className="w-4 h-4 text-emerald-400 shrink-0" />
-                <span className="truncate">Google Sheets</span>
+                <span className="hidden truncate lg:inline">Google Sheets</span>
               </div>
               <span className={`text-[10px] px-1.5 py-0.5 rounded-full ${linkedSpreadsheetId ? 'bg-emerald-500/20 text-emerald-300 font-bold' : 'bg-slate-800 text-slate-400'}`}>
                 {linkedSpreadsheetId ? 'Vinculado' : 'Conectar'}
@@ -249,7 +246,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
         )}
       </nav>
 
-      <div className="p-4 m-3 bg-indigo-950/50 border border-indigo-900/60 rounded-xl text-xs text-indigo-200">
+      <div className="hidden lg:block p-4 m-3 bg-indigo-950/50 border border-indigo-900/60 rounded-xl text-xs text-indigo-200">
         <div className="flex items-center gap-2 font-bold text-white mb-1">
           <Clock className="w-4 h-4 text-cyan-400 animate-spin" style={{ animationDuration: '6s' }} />
           <span>SLA Automático 48h</span>
@@ -261,3 +258,4 @@ export const Sidebar: React.FC<SidebarProps> = ({
     </aside>
   );
 };
+

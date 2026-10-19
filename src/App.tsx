@@ -1,3 +1,5 @@
+import {InstallmentMaintenanceView} from './components/InstallmentMaintenanceView';
+import { NewFeaturesProvider } from './components/NewBadge';
 import React, { useState, useEffect } from 'react';
 import {
   ProcessTask,
@@ -532,7 +534,8 @@ export function App() {
   };
 
   return (
-    <div className="min-h-screen bg-slate-100 flex flex-col text-slate-900 font-sans antialiased selection:bg-indigo-500 selection:text-white">
+    <NewFeaturesProvider key={currentUser.id} userId={currentUser.id}>
+    <div className="flowtask-app min-h-screen bg-slate-100 flex flex-col text-slate-900 font-sans antialiased selection:bg-indigo-500 selection:text-white">
       <Navbar
         currentUser={currentUser}
         users={users}
@@ -549,10 +552,11 @@ export function App() {
         linkedSpreadsheetId={linkedSpreadsheetId}
       />
 
-      <div className="flex-1 flex max-w-7xl w-full mx-auto">
+      <div className="flex-1 flex w-full pl-16 lg:pl-56">
         <Sidebar
           currentView={currentView}
           onSelectView={(view) => {
+            setSelectedTask(null);
             if (view === 'stage_config') {
               setShowStageManagerModal(true);
             } else {
@@ -698,6 +702,8 @@ export function App() {
             />
           )}
 
+          {currentView === 'installment_maintenance' && <InstallmentMaintenanceView/>}
+
           {currentView === 'rules_config' && (
             <RulesAndCalcConfigView />
           )}
@@ -816,7 +822,9 @@ export function App() {
         />
       )}
     </div>
+    </NewFeaturesProvider>
   );
 }
 
 export default App;
+

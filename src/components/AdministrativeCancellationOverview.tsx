@@ -1,0 +1,109 @@
+import {FinancialSummary} from './FinancialSummary';
+import {allowedCostItems} from '../services/formCatalog';
+import { IptuPeriodFields, AdditionalRevenueFields } from './AdministrativeChargeFields';
+import { optionalIptuPeriod, additionalRevenueTotal } from '../utils/administrativeCharges';
+import type { AdditionalRevenue, AnnualRevenue } from '../types';
+import { NewBadge } from './NewBadge';
+import React, { useState } from 'react';
+import { UserRound, Building2, FileText, Coins, ClipboardList, Plus, Trash2, Save, FileDown, Check, Info } from 'lucide-react';
+import type { AdministrativeCancellationData, ProcessTask, RefundDeduction } from '../types';
+import { calculateRefundBalance, getAdministrativeRefund } from '../utils/refundDeductions';
+import { formatBRL } from '../utils/processCalculations';
+
+type Props = {
+  task: ProcessTask;
+  onSave: (data: AdministrativeCancellationData) => void;
+  onExport: (data: AdministrativeCancellationData) => void;
+};
+const inputClass = 'w-full rounded-md border border-slate-200 bg-white px-3 py-1.5 text-sm text-slate-800 outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-100';
+function MoneyInput({ value, onChange, label, className = '', readOnly = false }: { value: number; onChange: (value: number) => void; label: string; className?: string; readOnly?: boolean }) {
+  const [focused, setFocused] = useState(false);
+  const [draft, setDraft] = useState('');
+  return <input aria-label={label} readOnly={readOnly} type="text" inputMode="decimal" value={focused ? draft : value.toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })} onFocus={() => { setDraft(String(value).replace('.', ',')); setFocused(true); }} onChange={e => { const text = e.target.value; setDraft(text); const number = Number(text.includes(',') ? text.replace(/\./g, '').replace(',', '.') : text); if (Number.isFinite(number)) onChange(Math.max(0, number)); }} onBlur={() => setFocused(false)} className={className} />;
+}
+function Detail({ label, value }: { label: string; value?: string }) {
+  return <div><dt className="mb-0.5 text-[11px] text-slate-500">{label}</dt><dd className="break-words text-xs font-medium text-slate-800">{value || 'Não informado'}</dd></div>;
+}
+function Card({ title, icon: Icon, children, className = '', feature }: { title: string; icon: React.ElementType; children: React.ReactNode; className?: string; feature?: string }) {
+  return <section className={`rounded-xl border border-slate-200/80 bg-white p-4 shadow-sm ${className}`}><h3 className="mb-3 flex items-center gap-2 text-sm font-bold text-[#15355f]"><Icon className="h-5 w-5 text-blue-700" />{title}{feature && <NewBadge feature={feature} label={title} />}</h3>{children}</section>;
+}
+export function AdministrativeCancellationOverview({ task, onSave, onExport }: Props) {
+  const initial = task.adminCancellationData;
+  const [base, setBase] = useState(getAdministrativeRefund(task).base);
+  const [deductions, setDeductions] = useState<RefundDeduction[]>(initial?.refundDeductions || []);
+  const [finalDueDate, setFinalDueDate] = useState(initial?.refundFinalDueDate || '');
+  const [cartorio, setCartorio] = useState(initial?.cartorioCostsAmount || 0);
+  const [iptu, setIptu] = useState(initial?.iptuPendingAmount || 0);
+  const [waste, setWaste] = useState(initial?.wasteFeeProportionalAmount || 0);
+  const [periodTouched, setPeriodTouched] = useState(false);
+  const [calculationDate, setCalculationDate] = useState(initial?.calculationDate || '');
+  const [annualBase, setAnnualBase] = useState(initial?.iptuBaseValue || 0);
+  const [adminRate, setAdminRate] = useState(initial?.iptuAdminRate ?? 10);
+  const [iptuStartDate, setIptuStartDate] = useState<string>(initial?.iptuStartDate || '');
+  const [iptuRevenueItems, setIptuRevenueItems] = useState<AnnualRevenue[]>(initial?.iptuRevenueItems || []);
+  const [costRevenueItems, setCostRevenueItems] = useState<AdditionalRevenue[]>(initial?.costRevenueItems || []);
+  const [additionalRevenues, setAdditionalRevenues] = useState<AdditionalRevenue[]>(initial?.additionalRevenues || []);
+  const iptuPeriod = optionalIptuPeriod(calculationDate, annualBase, adminRate, iptuStartDate, allowedCostItems(iptuRevenueItems,task.category));
+  const effectiveIptu = calculationDate || periodTouched ? iptuPeriod.totalPendingAmount : iptu;
+  const [notes, setNotes] = useState(initial?.administrativeNotes || '');
+  const [requestDate, setRequestDate] = useState(initial?.requestDate || '');
+  const [formalizationDate, setFormalizationDate] = useState(initial?.formalizationDate || '');
+  const [reason, setReason] = useState(initial?.terminationReason || '');
+  const [analyst, setAnalyst] = useState(initial?.analystName ?? task.currentAssignee);
+  const [saved, setSaved] = useState(false);
+  const [error, setError] = useState('');
+  const balance = calculateRefundBalance(base, deductions, additionalRevenues);
+  const field = (name: string) => task.customFields?.[name]?.trim() || '';
+  const address = [field('Endereço') || field('Logradouro'), field('Número'), field('Complemento'), field('Bairro'), [field('Cidade'), field('UF')].filter(Boolean).join(' - '), field('CEP') && `CEP ${field('CEP')}`].filter(Boolean).join(', ');
+  const update = (id: string, patch: Partial<RefundDeduction>) => { setSaved(false); setDeductions(items => items.map(item => item.id === id ? { ...item, ...patch } : item)); };
+  const data = (): AdministrativeCancellationData => ({
+    inspectionCost: 0, inspectionPhotoDate: '', inspectionStatus: 'valida', daysSincePhoto: 0,
+    hasConstruction: false, hadCartorioNotification: false, iptuCostsAmount: 0,
+    ...initial,
+    ...(task.category === 'Distrato Bilateral' ? { inspectionCost: 0, inspectionPhotoDate: '', inspectionNotes: '', hasInspectionPhoto: false, daysSincePhoto: 0, conferenceData: initial?.conferenceData ? { ...initial.conferenceData, rules: initial.conferenceData.rules.filter(rule => rule.ruleCategory !== 'vistoria') } : undefined } : {}),
+    cartorioCostsAmount: cartorio, iptuPendingAmount: effectiveIptu, wasteFeeProportionalAmount: waste,
+    calculationDate, iptuBaseValue: annualBase, iptuAdminRate: adminRate, iptuProportionalMonths: iptuPeriod.proportionalMonths, additionalRevenues, iptuStartDate, iptuRevenueItems: allowedCostItems(iptuRevenueItems,task.category), costRevenueItems: allowedCostItems(costRevenueItems,task.category),
+    provisionedRefundAmount: balance.finalAmount, refundBaseAmount: base, refundDeductions: deductions, refundFinalDueDate: finalDueDate,
+    administrativeNotes: notes, requestDate, formalizationDate, terminationReason: reason, analystName: analyst,
+  });
+  const action = (exportPdf: boolean) => {
+    if (balance.finalAmount < 0) { setError('As parcelas excedem o valor a restituir. Ajuste os valores.'); return; }
+    try { if (exportPdf) onExport(data()); else { onSave(data()); setSaved(true); } setError(''); }
+    catch { setError('Não foi possível concluir a operação. Tente novamente.'); }
+  };
+  return <div className="flowtask-admin space-y-5">
+    <div className="grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-4">
+      <Card feature="customer-summary-v1" title="Cliente" icon={UserRound}><dl className="grid grid-cols-2 gap-x-3 gap-y-3"><div className="col-span-2"><Detail label="Nome completo" value={task.clientName} /></div><div className="col-span-2"><Detail label="CPF/CNPJ" value={task.clientDoc} /></div><Detail label="E-mail" value={field('E-mail')} /><Detail label="Telefone" value={field('Telefone')} /></dl></Card>
+      <Card feature="property-address-v1" title="Imóvel / Empreendimento" icon={Building2}><dl className="grid grid-cols-2 gap-3"><div className="col-span-2"><Detail label="Empreendimento" value={task.enterprise || task.loteamento} /></div><Detail label="Quadra" value={task.quadra} /><Detail label="Lote" value={task.lote} /><div className="col-span-2"><Detail label="Endereço" value={address} /></div></dl></Card>
+      <Card feature="sale-summary-v1" title="Venda / Contrato" icon={FileText}><dl className="grid grid-cols-2 gap-3"><Detail label="Código da venda" value={field('Venda')} /><Detail label="Data da venda" value={field('Data da venda')} /><Detail label="Valor de tabela" value={field('Valor de tabela')} /><Detail label="Forma de pagamento" value={field('Forma de pagamento')} /><div className="col-span-2"><Detail label="Status da unidade" value={field('Status da unidade')} /></div></dl></Card>
+      <Card feature="expense-card-v1" title="Custas e encargos" icon={Coins}><div className="space-y-3">{[{ label: 'Custas de cartório', value: cartorio, change: setCartorio }, { label: 'IPTU proporcional', value: effectiveIptu, change: setIptu }, { label: 'Taxa de lixo', value: waste, change: setWaste }].map(item => <label key={item.label} className="flex items-center justify-between gap-2 text-xs text-slate-600"><span>{item.label}</span><div className="relative w-28 shrink-0"><span className="absolute left-2 top-2 text-xs">R$</span><MoneyInput label={item.label} readOnly={item.label === 'IPTU proporcional' && Boolean(calculationDate || periodTouched)} value={item.value} onChange={value => { setSaved(false); item.change(value); }} className={`${inputClass} pl-8 text-right text-xs`} /></div></label>)}</div></Card>
+    </div>
+    <div className="grid grid-cols-1 items-start gap-4 xl:grid-cols-[1.25fr_1fr]">
+      <Card feature="refund-deductions-v1" title="Parcelas a descontar da restituição" icon={Coins}>
+        <div className="mb-3 flex flex-wrap items-center justify-between gap-3 rounded-lg bg-blue-50 p-3">
+          <label className="text-xs font-semibold text-blue-900">Valor a restituir antes das parcelas<div className="mt-1 flex items-center gap-1 text-xl font-bold"><span>R$</span><MoneyInput label="Valor a restituir antes das parcelas" value={base} onChange={value => { setSaved(false); setBase(value); }} className="w-40 rounded border border-transparent bg-transparent outline-none focus:border-blue-300" /></div></label>
+          <p className="flex max-w-56 items-center gap-2 text-[11px] leading-4 text-blue-800"><Info className="h-5 w-5 shrink-0" />Preencha os dados disponíveis. Parcela e vencimento são opcionais.</p>
+        </div>
+        <div className="overflow-x-auto rounded-lg border border-slate-200"><table className="w-full min-w-[450px] text-xs"><thead className="bg-slate-50 text-left text-slate-600"><tr><th className="p-2">Parcela</th><th className="p-2">Dt. de vencimento</th><th className="p-2">Valor</th><th className="p-2 text-center">Ações</th></tr></thead><tbody>
+          {deductions.map((item, index) => <tr key={item.id} className="border-t border-slate-100"><td className="p-2"><input aria-label={`Parcela ${index + 1}`} value={item.installment} onChange={e => update(item.id, { installment: e.target.value })} className={`${inputClass} w-24 text-xs`} /></td><td className="p-2"><input aria-label={`Vencimento da parcela ${index + 1}`} type="date" value={item.dueDate} onChange={e => update(item.id, { dueDate: e.target.value })} className={`${inputClass} text-xs`} /></td><td className="p-2"><MoneyInput label={`Valor da parcela ${index + 1}`} value={item.amount} onChange={value => update(item.id, { amount: value })} className={`${inputClass} w-28 text-xs`} /></td><td className="p-2 text-center"><button type="button" aria-label={`Remover parcela ${index + 1}`} onClick={() => { setSaved(false); setDeductions(items => items.filter(row => row.id !== item.id)); }} className="rounded p-2 text-rose-500 hover:bg-rose-50"><Trash2 className="h-4 w-4" /></button></td></tr>)}
+          <tr className="border-t border-slate-100"><td colSpan={4} className="p-2"><button type="button" onClick={() => { setSaved(false); setDeductions(items => [...items, { id: crypto.randomUUID(), installment: `Parcela ${items.length + 1}`, dueDate: '', amount: 0 }]); }} className="inline-flex items-center gap-2 rounded-md border border-blue-300 px-3 py-1.5 font-semibold text-blue-700 hover:bg-blue-50"><Plus className="h-4 w-4" />Adicionar parcela</button></td></tr>
+          <tr className="border-t border-slate-100"><td colSpan={4} className="p-2 text-right font-semibold">Total a descontar: <span className="ml-2">{formatBRL(balance.deductionsTotal)}</span></td></tr>
+        </tbody><tfoot className="border-t border-emerald-200 bg-emerald-50 font-bold text-emerald-900"><tr><td className="p-2">Provisionado</td><td className="p-2"><input aria-label="Vencimento do saldo final" type="date" value={finalDueDate} onChange={e => { setSaved(false); setFinalDueDate(e.target.value); }} className={`${inputClass} bg-emerald-50 text-xs`} /></td><td className="p-2">{formatBRL(balance.finalAmount)}</td><td className="p-2 text-center">—</td></tr></tfoot></table></div>
+        <div className="mt-3 flex items-center gap-4 rounded-lg bg-emerald-100 p-4 text-emerald-950"><span className="rounded-full bg-emerald-700 p-2 text-white"><Check className="h-6 w-6" /></span><div><p className="text-sm font-bold">Provisionado — valor a devolver ao cliente:<NewBadge feature="refund-balance-v1" label="Saldo final de restituição" /></p><output aria-label="Valor final a restituir" className="text-2xl font-extrabold">{formatBRL(balance.finalAmount)}</output></div></div>
+        {balance.finalAmount < 0 && <p role="alert" className="mt-2 text-sm text-rose-700">As parcelas excedem o valor disponível. Ajuste antes de salvar.</p>}
+      </Card>
+      <div className="space-y-4">
+        <Card feature="admin-notes-v1" title="Observações do cancelamento" icon={FileText}><label className="text-xs text-slate-600">Observações internas<textarea aria-label="Observações internas" rows={3} maxLength={500} value={notes} onChange={e => { setSaved(false); setNotes(e.target.value); }} className={`${inputClass} mt-1 resize-y`} /></label><p className="mt-1 text-right text-[11px] text-slate-400">{notes.length}/500</p></Card>
+        <Card feature="admin-details-v1" title="Dados complementares" icon={ClipboardList}><div className="grid grid-cols-1 gap-3 sm:grid-cols-2"><label className="text-xs text-slate-600">Data da solicitação<input aria-label="Data da solicitação" type="date" value={requestDate} onChange={e => { setSaved(false); setRequestDate(e.target.value); }} className={`${inputClass} mt-1`} /></label><label className="text-xs text-slate-600">Data da formalização<input aria-label="Data da formalização" type="date" value={formalizationDate} onChange={e => { setSaved(false); setFormalizationDate(e.target.value); }} className={`${inputClass} mt-1`} /></label><label className="text-xs text-slate-600">Motivo do cancelamento<input aria-label="Motivo do cancelamento" value={reason} placeholder="Informe o motivo" onChange={e => { setSaved(false); setReason(e.target.value); }} className={`${inputClass} mt-1`} /></label><label className="text-xs text-slate-600">Responsável pela análise<input aria-label="Responsável pela análise" value={analyst} onChange={e => { setSaved(false); setAnalyst(e.target.value); }} className={`${inputClass} mt-1`} /></label></div></Card>
+        <div className="flex flex-wrap justify-end gap-3"><button type="button" disabled={balance.finalAmount < 0} onClick={() => action(false)} className="inline-flex items-center gap-2 rounded-lg border border-blue-600 bg-white px-4 py-2.5 text-xs font-bold text-blue-700 hover:bg-blue-50 disabled:opacity-50"><Save className="h-4 w-4" />Salvar dados administrativos</button><button type="button" disabled={balance.finalAmount < 0} onClick={() => action(true)} className="inline-flex items-center gap-2 rounded-lg bg-blue-700 px-4 py-2.5 text-xs font-bold text-white hover:bg-blue-800 disabled:opacity-50"><FileDown className="h-4 w-4" />Exportar PDF</button><NewBadge feature="refund-pdf-v1" label="PDF com parcelas e dados administrativos" /></div>
+        {saved && <p role="status" className="text-right text-xs text-emerald-700">Dados administrativos salvos.</p>}{error && <p role="alert" className="text-sm text-rose-700">{error}</p>}
+      </div>
+    </div>
+    <details className="rounded-xl border border-slate-200 bg-white p-4 shadow-sm"><summary className="cursor-pointer text-sm font-bold text-[#15355f]">Receitas, IPTU e custas detalhadas<NewBadge feature="reference-layout-details-v1" label="Organização do painel"/></summary><div className="mt-4 grid grid-cols-1 gap-4 xl:grid-cols-2"><div className="space-y-4">        <IptuPeriodFields category={task.category} startDate={iptuStartDate} items={iptuRevenueItems} onStartDate={v => { setSaved(false); setPeriodTouched(true); setIptuStartDate(v); }} onItems={v => { setSaved(false); setPeriodTouched(true); setIptuRevenueItems(v); }} date={calculationDate} annualBase={annualBase} rate={adminRate} onDate={value => { setSaved(false); setPeriodTouched(true); setCalculationDate(value); }} onBase={value => { setSaved(false); setPeriodTouched(true); setAnnualBase(value); }} onRate={value => { setSaved(false); setPeriodTouched(true); setAdminRate(value); }} />
+        <AdditionalRevenueFields title="Notificação via cartório e demais custas (exceto IPTU)" costsOnly category={task.category} base={cartorio} items={costRevenueItems} onChange={items => { setSaved(false); setCostRevenueItems(items); }} />
+        <AdditionalRevenueFields items={additionalRevenues} onChange={items => { setSaved(false); setAdditionalRevenues(items); }} />
+        <p className="rounded bg-blue-50 p-3 text-sm font-bold">Total geral das receitas e custas: {formatBRL(effectiveIptu + cartorio + waste + (initial?.iptuCostsAmount || 0) + additionalRevenueTotal(allowedCostItems(costRevenueItems,task.category)) + additionalRevenueTotal(additionalRevenues))}</p>
+</div><p className="self-start rounded-lg bg-blue-50 p-4 text-xs leading-relaxed text-blue-900">Confira os lançamentos antes de salvar. O resumo final abaixo discrimina cada receita e mostra o Provisionado, valor que será devolvido ao cliente.</p></div></details>
+    <FinancialSummary source={{...task,adminCancellationData:data()}}/>
+  </div>;
+}

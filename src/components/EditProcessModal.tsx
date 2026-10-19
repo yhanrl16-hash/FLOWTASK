@@ -1,3 +1,11 @@
+import {FinancialSummary} from './FinancialSummary';
+import {buildFinancialSummary,FinancialSummarySource} from '../utils/financialSummary';
+import {ConfiguredDataLists,ConfiguredProcessFields} from './ConfiguredProcessFields';
+import {catalogListId,snapshotFieldLabels,allowedCostItems} from '../services/formCatalog';
+import { IptuPeriodFields, AdditionalRevenueFields } from './AdministrativeChargeFields';
+import { optionalIptuPeriod, additionalRevenueTotal } from '../utils/administrativeCharges';
+import type { AdditionalRevenue, AnnualRevenue } from '../types';
+import { NewBadge } from './NewBadge';
 import React, { useState } from 'react';
 import {
   X,
@@ -33,7 +41,6 @@ import {
   calculateDistratoTotals,
   calculateInstallmentsSchedule,
   validateInspectionPhotoDate,
-  calculateAdministrativeIptu,
   formatBRL,
 } from '../utils/processCalculations';
 
@@ -72,6 +79,7 @@ export const EditProcessModal: React.FC<EditProcessModalProps> = ({
   const [category, setCategory] = useState<ProcessCategory>(
     task.category || 'Distrato Bilateral'
   );
+  const [customValues,setCustomValues]=useState<Record<string,string>>(task.customFields || {});
   const [clientId, setClientId] = useState(task.clientId || 'CLI-0001');
   const [clientName, setClientName] = useState(task.clientName);
   const [clientDoc, setClientDoc] = useState(task.clientDoc);
@@ -115,7 +123,7 @@ export const EditProcessModal: React.FC<EditProcessModalProps> = ({
   const [addition, setAddition] = useState<number>(initDistrato.additionAmount || 0);
   const [discount, setDiscount] = useState<number>(initDistrato.discountAmount || 0);
   const [cession, setCession] = useState<number>(initDistrato.assignmentOfRightsAmount || 0);
-  const [retentionPct, setRetentionPct] = useState<number>(initDistrato.retentionPercentage || 20);
+  const [retentionPct, setRetentionPct] = useState<number>(initDistrato.retentionPercentage ?? 20);
   const [distratoNotes, setDistratoNotes] = useState<string>(initDistrato.distratoNotes || '');
 
   const distratoTotals = calculateDistratoTotals({
@@ -267,11 +275,17 @@ export const EditProcessModal: React.FC<EditProcessModalProps> = ({
 
   const [iptuCosts, setIptuCosts] = useState<number>(initAdmin.iptuCostsAmount || 0);
   const [iptuBase, setIptuBase] = useState<number>(initAdmin.iptuBaseValue || 0);
-  const [iptuRate, setIptuRate] = useState<number>(initAdmin.iptuAdminRate || 10);
-  const [iptuMonths, setIptuMonths] = useState<number>(initAdmin.iptuProportionalMonths || 0);
+  const [iptuRate, setIptuRate] = useState<number>(initAdmin.iptuAdminRate ?? 10);
+  const [calculationDate, setCalculationDate] = useState<string>(initAdmin.calculationDate || '');
+  const [iptuStartDate, setIptuStartDate] = useState<string>(initAdmin.iptuStartDate || '');
+  const [iptuRevenueItems, setIptuRevenueItems] = useState<AnnualRevenue[]>(initAdmin.iptuRevenueItems || []);
+  const [costRevenueItems, setCostRevenueItems] = useState<AdditionalRevenue[]>(initAdmin.costRevenueItems || []);
+  const [additionalRevenues, setAdditionalRevenues] = useState<AdditionalRevenue[]>(initAdmin.additionalRevenues || []);
 
   const inspectionValidation = validateInspectionPhotoDate(photoDate);
-  const iptuAdminCalc = calculateAdministrativeIptu(iptuBase, iptuRate, iptuMonths);
+  const iptuAdminCalc = optionalIptuPeriod(calculationDate, iptuBase, iptuRate, iptuStartDate, allowedCostItems(iptuRevenueItems,category));
+  const financialSummarySource:FinancialSummarySource={category,distratoData:{paidPrincipalAmount:principal,contractInterestAmount:interest,monetaryCorrectionAmount:correction,additionAmount:addition,discountAmount:discount,assignmentOfRightsAmount:cession,retentionPercentage:retentionPct,...distratoTotals},agreementData:{agreementAmount,iptuWithheldAmount,netAmountToReceive:netAgreementToReceive},adminCancellationData:category==='Acordo Jurídico'?undefined:{...initAdmin,calculationDate,iptuBaseValue:iptuBase,iptuAdminRate:iptuRate,iptuStartDate,iptuRevenueItems:allowedCostItems(iptuRevenueItems,category),costRevenueItems:allowedCostItems(costRevenueItems,category),additionalRevenues,cartorioCostsAmount:cartorioCosts,iptuCostsAmount:iptuCosts,iptuPendingAmount:iptuAdminCalc.totalPendingAmount}};
+  const finalSummary=buildFinancialSummary(financialSummarySource);
 
   // Sub-abas de Edição
   const [activeTab, setActiveTab] = useState<
@@ -451,6 +465,7 @@ export const EditProcessModal: React.FC<EditProcessModalProps> = ({
     let adminCancellationDataObj: AdministrativeCancellationData | undefined = undefined;
     if (category === 'Distrato Unilateral' || category === 'Distrato Bilateral') {
       adminCancellationDataObj = {
+        ...initAdmin,
         inspectionCost: category !== 'Distrato Bilateral' ? inspectionCost : 0,
         inspectionPhotoDate: category !== 'Distrato Bilateral' ? photoDate : '',
         inspectionStatus: inspectionValidation.status,
@@ -467,8 +482,11 @@ export const EditProcessModal: React.FC<EditProcessModalProps> = ({
         iptuCostsAmount: iptuCosts,
         iptuBaseValue: iptuBase,
         iptuAdminRate: iptuRate,
-        iptuProportionalMonths: iptuMonths,
+        iptuProportionalMonths: iptuAdminCalc.proportionalMonths,
+        calculationDate,
+        additionalRevenues, iptuStartDate, iptuRevenueItems: allowedCostItems(iptuRevenueItems,category), costRevenueItems: allowedCostItems(costRevenueItems,category),
         iptuPendingAmount: iptuAdminCalc.totalPendingAmount,
+        provisionedRefundAmount: finalSummary.provisioned,
       };
     }
 
@@ -508,8 +526,12 @@ export const EditProcessModal: React.FC<EditProcessModalProps> = ({
       details: `Edição efetuada por ${currentUser.name}`,
     };
 
+    if(finalSummary.provisioned<0){setError('Os abatimentos excedem a base do distrato. Revise o Provisionado antes de salvar.');return;}
+
     const updatedTask: ProcessTask = {
       ...task,
+      customFields: {...task.customFields,...customValues},
+      customFieldLabels: {...snapshotFieldLabels(),...task.customFieldLabels},
       taskName: taskName.trim(),
       category,
       clientId: clientId.trim(),
@@ -547,10 +569,10 @@ export const EditProcessModal: React.FC<EditProcessModalProps> = ({
   };
 
   return (
-    <div className="fixed inset-0 z-50 bg-slate-900/80 backdrop-blur-xs flex items-center justify-center p-3 sm:p-5 overflow-y-auto">
+    <div className="flowtask-form-overlay fixed inset-0 z-50 bg-slate-900/35 backdrop-blur-xs flex items-center justify-center p-3 sm:p-5 overflow-y-auto">
       <div className="bg-white rounded-2xl shadow-2xl border border-slate-200 w-full max-w-5xl max-h-[92vh] flex flex-col overflow-hidden my-auto">
         {/* Header */}
-        <div className="p-4 sm:p-5 border-b border-slate-200 bg-slate-900 text-white flex items-center justify-between shrink-0">
+        <div className="p-4 sm:p-5 border-b border-slate-200 bg-white text-slate-900 flex items-center justify-between shrink-0">
           <div className="flex items-center gap-3">
             <span className="font-mono text-sm sm:text-base font-black px-2.5 py-1 rounded-md bg-indigo-600 text-white shadow-xs">
               {task.processNumber}
@@ -559,15 +581,15 @@ export const EditProcessModal: React.FC<EditProcessModalProps> = ({
               <h2 className="text-base sm:text-lg font-black tracking-tight">
                 Editar Processo / Tarefa
               </h2>
-              <p className="text-xs text-slate-300 mt-0.5">
-                Categoria: <strong className="text-white">{category}</strong> • ID Cliente:{' '}
-                <strong className="text-white">{clientId}</strong>
+              <p className="text-xs text-slate-500 mt-0.5">
+                Categoria: <strong className="text-slate-800">{category}</strong> • ID Cliente:{' '}
+                <strong className="text-slate-800">{clientId}</strong>
               </p>
             </div>
           </div>
           <button
             onClick={onClose}
-            className="p-1.5 rounded-lg text-slate-400 hover:text-white hover:bg-slate-800 transition cursor-pointer"
+            className="p-1.5 rounded-lg text-slate-500 hover:text-blue-700 hover:bg-blue-50 transition cursor-pointer"
           >
             <X className="w-5 h-5" />
           </button>
@@ -611,6 +633,9 @@ export const EditProcessModal: React.FC<EditProcessModalProps> = ({
 
         {/* Form Body */}
         <form onSubmit={handleSubmit} className="flex-1 overflow-y-auto p-4 sm:p-6 space-y-4">
+          <ConfiguredDataLists/>
+          <label className="block text-xs font-semibold text-slate-700">Departamento<input list={catalogListId("department")} aria-label="Departamento" value={department} onChange={e=>setDepartment(e.target.value)} className="mt-1 w-full rounded border border-slate-300 p-2 text-sm"/></label>
+          <ConfiguredProcessFields category={category} values={customValues} onChange={setCustomValues}/>
           {error && (
             <div className="p-3 bg-rose-50 border border-rose-200 rounded-xl text-xs text-rose-800 flex items-center gap-2 font-bold">
               <AlertTriangle className="w-4 h-4 text-rose-600 shrink-0" />
@@ -656,7 +681,7 @@ export const EditProcessModal: React.FC<EditProcessModalProps> = ({
                   <label className="block text-[11px] font-bold text-slate-700 mb-1">
                     Nome da Tarefa *
                   </label>
-                  <input
+                  <input list={catalogListId("taskName")}
                     type="text"
                     value={taskName}
                     onChange={(e) => setTaskName(e.target.value)}
@@ -669,7 +694,7 @@ export const EditProcessModal: React.FC<EditProcessModalProps> = ({
                   <label className="block text-[11px] font-bold text-slate-700 mb-1">
                     Identificador do Processo *
                   </label>
-                  <input
+                  <input list={catalogListId("processNumber")}
                     type="text"
                     value={processNumber}
                     onChange={(e) => setProcessNumber(e.target.value)}
@@ -747,7 +772,7 @@ export const EditProcessModal: React.FC<EditProcessModalProps> = ({
           {activeTab === 'revisao' && (
             <div className="space-y-4">
               <div className="p-3 bg-indigo-50 border border-indigo-200 rounded-xl text-xs text-indigo-900 font-medium">
-                Os dados cadastrais são opcionais. Preencha o que estiver disponível; campos vazios não impedem o salvamento.
+                Os dados cadastrais são opcionais. Preencha o que estiver disponível; campos vazios não impedem o salvamento.<NewBadge feature="optional-customer-data-v1" label="Dados cadastrais opcionais" />
               </div>
 
               <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
@@ -755,7 +780,7 @@ export const EditProcessModal: React.FC<EditProcessModalProps> = ({
                   <label className="block text-[11px] font-bold text-slate-700 mb-1">
                     ID do Cliente
                   </label>
-                  <input
+                  <input list={catalogListId("clientId")}
                     type="text"
                     value={clientId}
                     onChange={(e) => setClientId(e.target.value)}
@@ -767,7 +792,7 @@ export const EditProcessModal: React.FC<EditProcessModalProps> = ({
                   <label className="block text-[11px] font-bold text-slate-700 mb-1">
                     Nome do Titular
                   </label>
-                  <input
+                  <input list={catalogListId("clientName")}
                     type="text"
                     value={clientName}
                     onChange={(e) => setClientName(e.target.value)}
@@ -779,7 +804,7 @@ export const EditProcessModal: React.FC<EditProcessModalProps> = ({
                   <label className="block text-[11px] font-bold text-slate-700 mb-1">
                     CPF do Titular
                   </label>
-                  <input
+                  <input list={catalogListId("clientDoc")}
                     type="text"
                     value={clientDoc}
                     onChange={(e) => setClientDoc(e.target.value)}
@@ -791,7 +816,7 @@ export const EditProcessModal: React.FC<EditProcessModalProps> = ({
                   <label className="block text-[11px] font-bold text-slate-700 mb-1">
                     Identificador *
                   </label>
-                  <input
+                  <input list={catalogListId("processNumber")}
                     type="text"
                     value={processNumber}
                     onChange={(e) => setProcessNumber(e.target.value)}
@@ -804,7 +829,7 @@ export const EditProcessModal: React.FC<EditProcessModalProps> = ({
                   <label className="block text-[11px] font-bold text-slate-700 mb-1">
                     Obra / Empreendimento
                   </label>
-                  <input
+                  <input list={catalogListId("enterprise")}
                     type="text"
                     value={enterprise}
                     onChange={(e) => setEnterprise(e.target.value)}
@@ -816,7 +841,7 @@ export const EditProcessModal: React.FC<EditProcessModalProps> = ({
                   <label className="block text-[11px] font-bold text-slate-700 mb-1">
                     Loteamento
                   </label>
-                  <input
+                  <input list={catalogListId("loteamento")}
                     type="text"
                     value={loteamento}
                     onChange={(e) => setLoteamento(e.target.value)}
@@ -827,7 +852,7 @@ export const EditProcessModal: React.FC<EditProcessModalProps> = ({
                 <div className="grid grid-cols-3 gap-2">
                   <div>
                     <label className="block text-[11px] font-bold text-slate-700 mb-1">Quadra</label>
-                    <input
+                    <input list={catalogListId("quadra")}
                       type="text"
                       value={quadra}
                       onChange={(e) => setQuadra(e.target.value)}
@@ -836,7 +861,7 @@ export const EditProcessModal: React.FC<EditProcessModalProps> = ({
                   </div>
                   <div>
                     <label className="block text-[11px] font-bold text-slate-700 mb-1">Lote</label>
-                    <input
+                    <input list={catalogListId("lote")}
                       type="text"
                       value={lote}
                       onChange={(e) => setLote(e.target.value)}
@@ -845,7 +870,7 @@ export const EditProcessModal: React.FC<EditProcessModalProps> = ({
                   </div>
                   <div>
                     <label className="block text-[11px] font-bold text-slate-700 mb-1">Sublote / Etapa</label>
-                    <input
+                    <input list={catalogListId("sublote")}
                       type="text"
                       value={sublote}
                       onChange={(e) => setSublote(e.target.value)}
@@ -859,7 +884,7 @@ export const EditProcessModal: React.FC<EditProcessModalProps> = ({
                   <label className="block text-[11px] font-bold text-slate-700 mb-1">
                     SPE / Incorporadora Responsável
                   </label>
-                  <input
+                  <input list={catalogListId("companySpe")}
                     type="text"
                     value={companySpe}
                     onChange={(e) => setCompanySpe(e.target.value)}
@@ -955,7 +980,7 @@ export const EditProcessModal: React.FC<EditProcessModalProps> = ({
                 <input
                   type="range"
                   min="0"
-                  max="50"
+                  max="100"
                   value={retentionPct}
                   onChange={(e) => setRetentionPct(parseFloat(e.target.value) || 0)}
                   className="w-full h-2 bg-slate-200 rounded-lg appearance-none cursor-pointer accent-indigo-600"
@@ -1015,7 +1040,7 @@ export const EditProcessModal: React.FC<EditProcessModalProps> = ({
                       <label className="block text-[11px] font-bold text-slate-700 mb-1">
                         Período do IPTU Retido
                       </label>
-                      <input
+                      <input list={catalogListId("iptuPeriod")}
                         type="text"
                         value={iptuPeriod}
                         onChange={(e) => setIptuPeriod(e.target.value)}
@@ -1166,48 +1191,11 @@ export const EditProcessModal: React.FC<EditProcessModalProps> = ({
                     </div>
                   </div>
 
-                  {/* IPTU Proporcional */}
-                  <div className="p-3 bg-emerald-50/50 rounded-lg border border-emerald-200 space-y-2">
-                    <span className="text-xs font-bold text-emerald-900 block">
-                      IPTU em Aberto (Cálculo sob Taxa Administrativa e Período Proporcional)
-                    </span>
-                    <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 text-xs">
-                      <div>
-                        <span className="text-slate-500 text-[10px] block">Valor Base Anual:</span>
-                        <input
-                          type="number"
-                          step="0.01"
-                          value={iptuBase}
-                          onChange={(e) => setIptuBase(parseFloat(e.target.value) || 0)}
-                          className="w-full p-1.5 border border-slate-300 rounded bg-white text-xs"
-                        />
-                      </div>
-                      <div>
-                        <span className="text-slate-500 text-[10px] block">Meses em Aberto:</span>
-                        <input
-                          type="number"
-                          value={iptuMonths}
-                          onChange={(e) => setIptuMonths(parseInt(e.target.value) || 0)}
-                          className="w-full p-1.5 border border-slate-300 rounded bg-white text-xs font-bold"
-                        />
-                      </div>
-                      <div>
-                        <span className="text-slate-500 text-[10px] block">Taxa Admin (%):</span>
-                        <input
-                          type="number"
-                          value={iptuRate}
-                          onChange={(e) => setIptuRate(parseFloat(e.target.value) || 0)}
-                          className="w-full p-1.5 border border-slate-300 rounded bg-white text-xs font-bold"
-                        />
-                      </div>
-                      <div>
-                        <span className="text-emerald-800 text-[10px] font-bold block">IPTU Calculado:</span>
-                        <strong className="text-emerald-700 text-sm mt-1 block">
-                          {formatBRL(iptuAdminCalc.totalPendingAmount)}
-                        </strong>
-                      </div>
-                    </div>
-                  </div>
+              <label className="block text-xs font-semibold text-slate-700">Situação da notificação<input list={catalogListId("cartorioStatus")} value={cartorioStatus} onChange={e=>setCartorioStatus(e.target.value)} className="mt-1 w-full rounded border border-slate-300 p-2 text-sm"/></label>
+              <IptuPeriodFields category={category} startDate={iptuStartDate} items={iptuRevenueItems} onStartDate={setIptuStartDate} onItems={setIptuRevenueItems} date={calculationDate} annualBase={iptuBase} rate={iptuRate} onDate={setCalculationDate} onBase={setIptuBase} onRate={setIptuRate} />
+              <AdditionalRevenueFields title="Notificação via cartório e demais custas (exceto IPTU)" costsOnly category={category} base={cartorioCosts} items={costRevenueItems} onChange={setCostRevenueItems} />
+        <AdditionalRevenueFields items={additionalRevenues} onChange={setAdditionalRevenues} /><p className="rounded bg-blue-50 p-3 text-sm font-bold">Total geral das receitas e custas: {formatBRL(iptuAdminCalc.totalPendingAmount + cartorioCosts + iptuCosts + 0 + additionalRevenueTotal(allowedCostItems(costRevenueItems,category)) + additionalRevenueTotal(additionalRevenues))}</p>
+
                 </div>
               )}
             </div>
@@ -1268,6 +1256,8 @@ export const EditProcessModal: React.FC<EditProcessModalProps> = ({
               )}
             </div>
           )}
+
+          <FinancialSummary source={financialSummarySource}/>
 
           {/* Footer Actions */}
           <div className="flex items-center justify-between pt-4 border-t border-slate-200">
@@ -1335,3 +1325,4 @@ export const EditProcessModal: React.FC<EditProcessModalProps> = ({
     </div>
   );
 };
+
