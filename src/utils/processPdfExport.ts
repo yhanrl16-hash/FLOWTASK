@@ -280,7 +280,7 @@ export function exportProcessFullPDF(task: ProcessTask, stages: Stage[] = []) {
         'Status Notificação Cartório:', adm.cartorioStatus || 'Não informado',
       ],
       [
-        'IPTU em Aberto Proporcional:', formatBRL(adm.calculationDate ? optionalIptuPeriod(adm.calculationDate, adm.iptuBaseValue, adm.iptuAdminRate, adm.iptuStartDate, adm.iptuRevenueItems).totalPendingAmount : adm.iptuPendingAmount),
+        'IPTU em Aberto Proporcional:', formatBRL(adm.calculationDate ? optionalIptuPeriod(adm.calculationDate, adm.iptuBaseValue, adm.iptuAdminRate, adm.iptuStartDate, adm.iptuRevenueItems,adm.iptuYearDivisor).totalPendingAmount : adm.iptuPendingAmount),
         'Taxa Administrativa de IPTU:', `${adm.iptuAdminRate}% (${adm.calculationDate ? optionalIptuPeriod(adm.calculationDate, 0, 0, adm.iptuStartDate).daysElapsed + ' dias' : adm.iptuProportionalMonths + ' meses'})`,
       ],
     ];
@@ -335,7 +335,7 @@ export function exportProcessFullPDF(task: ProcessTask, stages: Stage[] = []) {
     }
 
     if (adm.calculationDate || adm.additionalRevenues?.length || adm.iptuRevenueItems?.length || adm.costRevenueItems?.length) {
-      const period = optionalIptuPeriod(adm.calculationDate || '', adm.iptuBaseValue, adm.iptuAdminRate, adm.iptuStartDate, adm.iptuRevenueItems);
+      const period = optionalIptuPeriod(adm.calculationDate || '', adm.iptuBaseValue, adm.iptuAdminRate, adm.iptuStartDate, adm.iptuRevenueItems,adm.iptuYearDivisor);
       autoTable(doc, {
         startY: currentY,
         head: [['Receita / Encargo', 'Período', 'Valor', 'Tratamento']],

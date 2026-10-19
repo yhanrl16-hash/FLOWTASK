@@ -44,3 +44,9 @@ const commercial=calc('2026-10-07',691.92,10,'',[row(2026,691.92),row(2025,732.9
 assert.equal(commercial.daysElapsed,280);assert.equal(commercial.calculationYearDays,360);assert.equal(commercial.itemResults[0].calculatedAmount,538.16);assert.equal(commercial.proportionalAmount,2079.76);assert.equal(commercial.adminFeeAmount,207.98);assert.equal(commercial.totalPendingAmount,2287.74);
 assert.equal(calc('2024-12-31',360,0).totalPendingAmount,366);
 console.log('Base comercial 360 com dias corridos inclusivos: exemplo impresso R$ 2.287,74 validado.');
+assert.equal(calc('2026-10-07',691.92,0,'',[],365).proportionalAmount,530.79);
+assert.equal(calc('2026-10-07',691.92,0,'',[],360).proportionalAmount,538.16);
+assert.equal(calc('2024-02-29',366,0,'',[],366).proportionalAmount,60);
+assert.ok(calc('2026-10-07',691.92,0,'',[],0).error);assert.ok(calc('2026-10-07',691.92,0,'',[],-1).error);
+assert.equal(administrativeChargeSummary({...admin,iptuRevenueItems:[],calculationDate:'2026-10-07',iptuBaseValue:691.92,iptuAdminRate:0,iptuYearDivisor:365}).iptuAmount,530.79);
+console.log('Divisor 360/365/366, inválidos e divisor persistido por processo: OK.');

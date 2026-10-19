@@ -38,12 +38,13 @@ export function AdministrativeCancellationOverview({ task, onSave, onExport }: P
   const [periodTouched, setPeriodTouched] = useState(false);
   const [calculationDate, setCalculationDate] = useState(initial?.calculationDate || '');
   const [annualBase, setAnnualBase] = useState(initial?.iptuBaseValue || 0);
+  const [iptuDivisor,setIptuDivisor]=useState(initial?.iptuYearDivisor??360);
   const [adminRate, setAdminRate] = useState(initial?.iptuAdminRate ?? 10);
   const [iptuStartDate, setIptuStartDate] = useState<string>(initial?.iptuStartDate || '');
   const [iptuRevenueItems, setIptuRevenueItems] = useState<AnnualRevenue[]>(initial?.iptuRevenueItems || []);
   const [costRevenueItems, setCostRevenueItems] = useState<AdditionalRevenue[]>(initial?.costRevenueItems || []);
   const [additionalRevenues, setAdditionalRevenues] = useState<AdditionalRevenue[]>(initial?.additionalRevenues || []);
-  const iptuPeriod = optionalIptuPeriod(calculationDate, annualBase, adminRate, iptuStartDate, allowedCostItems(iptuRevenueItems,task.category));
+  const iptuPeriod = optionalIptuPeriod(calculationDate, annualBase, adminRate, iptuStartDate, allowedCostItems(iptuRevenueItems,task.category),iptuDivisor);
   const effectiveIptu = calculationDate || periodTouched ? iptuPeriod.totalPendingAmount : iptu;
   const [notes, setNotes] = useState(initial?.administrativeNotes || '');
   const [requestDate, setRequestDate] = useState(initial?.requestDate || '');
@@ -62,7 +63,7 @@ export function AdministrativeCancellationOverview({ task, onSave, onExport }: P
     ...initial,
     ...(task.category === 'Distrato Bilateral' ? { inspectionCost: 0, inspectionPhotoDate: '', inspectionNotes: '', hasInspectionPhoto: false, daysSincePhoto: 0, conferenceData: initial?.conferenceData ? { ...initial.conferenceData, rules: initial.conferenceData.rules.filter(rule => rule.ruleCategory !== 'vistoria') } : undefined } : {}),
     cartorioCostsAmount: cartorio, iptuPendingAmount: effectiveIptu, wasteFeeProportionalAmount: waste,
-    calculationDate, iptuBaseValue: annualBase, iptuAdminRate: adminRate, iptuProportionalMonths: iptuPeriod.proportionalMonths, additionalRevenues, iptuStartDate, iptuRevenueItems: allowedCostItems(iptuRevenueItems,task.category), costRevenueItems: allowedCostItems(costRevenueItems,task.category),
+    calculationDate, iptuBaseValue: annualBase, iptuAdminRate: adminRate, iptuYearDivisor:iptuDivisor, iptuProportionalMonths: iptuPeriod.proportionalMonths, additionalRevenues, iptuStartDate, iptuRevenueItems: allowedCostItems(iptuRevenueItems,task.category), costRevenueItems: allowedCostItems(costRevenueItems,task.category),
     provisionedRefundAmount: balance.finalAmount, refundBaseAmount: base, refundDeductions: deductions, refundFinalDueDate: finalDueDate,
     administrativeNotes: notes, requestDate, formalizationDate, terminationReason: reason, analystName: analyst,
   });
@@ -99,7 +100,7 @@ export function AdministrativeCancellationOverview({ task, onSave, onExport }: P
         {saved && <p role="status" className="text-right text-xs text-emerald-700">Dados administrativos salvos.</p>}{error && <p role="alert" className="text-sm text-rose-700">{error}</p>}
       </div>
     </div>
-    <details className="rounded-xl border border-slate-200 bg-white p-4 shadow-sm"><summary className="cursor-pointer text-sm font-bold text-[#15355f]">Receitas, IPTU e custas detalhadas<NewBadge feature="reference-layout-details-v1" label="Organização do painel"/></summary><div className="mt-4 grid grid-cols-1 gap-4 xl:grid-cols-2"><div className="space-y-4">        <IptuPeriodFields clientName={task.clientName} enterprise={task.enterprise||task.loteamento} sale={field('Venda')} category={task.category} startDate={iptuStartDate} items={iptuRevenueItems} onStartDate={v => { setSaved(false); setPeriodTouched(true); setIptuStartDate(v); }} onItems={v => { setSaved(false); setPeriodTouched(true); setIptuRevenueItems(v); }} date={calculationDate} annualBase={annualBase} rate={adminRate} onDate={value => { setSaved(false); setPeriodTouched(true); setCalculationDate(value); }} onBase={value => { setSaved(false); setPeriodTouched(true); setAnnualBase(value); }} onRate={value => { setSaved(false); setPeriodTouched(true); setAdminRate(value); }} />
+    <details className="rounded-xl border border-slate-200 bg-white p-4 shadow-sm"><summary className="cursor-pointer text-sm font-bold text-[#15355f]">Receitas, IPTU e custas detalhadas<NewBadge feature="reference-layout-details-v1" label="Organização do painel"/></summary><div className="mt-4 grid grid-cols-1 gap-4 xl:grid-cols-2"><div className="space-y-4">        <IptuPeriodFields divisor={iptuDivisor} onDivisor={v=>{setSaved(false);setPeriodTouched(true);setIptuDivisor(v);}} clientName={task.clientName} enterprise={task.enterprise||task.loteamento} sale={field('Venda')} category={task.category} startDate={iptuStartDate} items={iptuRevenueItems} onStartDate={v => { setSaved(false); setPeriodTouched(true); setIptuStartDate(v); }} onItems={v => { setSaved(false); setPeriodTouched(true); setIptuRevenueItems(v); }} date={calculationDate} annualBase={annualBase} rate={adminRate} onDate={value => { setSaved(false); setPeriodTouched(true); setCalculationDate(value); }} onBase={value => { setSaved(false); setPeriodTouched(true); setAnnualBase(value); }} onRate={value => { setSaved(false); setPeriodTouched(true); setAdminRate(value); }} />
         <AdditionalRevenueFields title="Notificação via cartório e demais custas (exceto IPTU)" costsOnly category={task.category} base={cartorio} items={costRevenueItems} onChange={items => { setSaved(false); setCostRevenueItems(items); }} />
         <AdditionalRevenueFields items={additionalRevenues} onChange={items => { setSaved(false); setAdditionalRevenues(items); }} />
         <p className="rounded bg-blue-50 p-3 text-sm font-bold">Total geral das receitas e custas: {formatBRL(effectiveIptu + cartorio + waste + (initial?.iptuCostsAmount || 0) + additionalRevenueTotal(allowedCostItems(costRevenueItems,task.category)) + additionalRevenueTotal(additionalRevenues))}</p>

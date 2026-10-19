@@ -15,8 +15,8 @@ const EXISTING_CALCULATIONS = [
   { group: 'Acordo jurídico', title: 'Base da indenização', formula: 'Total a receber no distrato + Valor do aditivo', details: 'A base é limitada a zero.', fields: ['distratoData.totalToReceive'] },
   { group: 'Acordo jurídico', title: 'Indenização', formula: 'Valor do acordo − (Total a receber no distrato + Aditivo)', details: 'A indenização só é acionada quando a diferença é superior a R$ 0,01.', fields: ['agreementData.agreementAmount', 'distratoData.totalToReceive'] },
   { group: 'Pagamento', title: 'Parcelamento', formula: 'Total do acordo ÷ Quantidade de parcelas', details: 'As parcelas-base são truncadas em centavos; a última absorve o resíduo.', fields: ['agreementData.agreementAmount'] },
-  { group: 'IPTU', title: 'Dias proporcionais', formula: 'Data informada − 01/01 do ano da data informada + 1 dia', details: 'Contagem de dias corridos inclusivos; divisor financeiro fixo em 360 dias, inclusive no ano bissexto.', fields: ['adminCancellationData.calculationDate'] },
-  { group: 'IPTU', title: 'IPTU proporcional', formula: '(IPTU anual ÷ 360) × Dias proporcionais', details: 'Arredondamento para 2 casas decimais.', fields: ['adminCancellationData.iptuBaseValue'] },
+  { group: 'IPTU', title: 'Dias proporcionais', formula: 'Data informada − 01/01 do ano da data informada + 1 dia', details: 'Contagem de dias corridos inclusivos; divisor editável por processo, com padrão 360 dias.', fields: ['adminCancellationData.calculationDate'] },
+  { group: 'IPTU', title: 'IPTU proporcional', formula: '(IPTU anual ÷ divisor informado) × Dias proporcionais', details: 'Arredondamento para 2 casas decimais.', fields: ['adminCancellationData.iptuBaseValue'] },
   { group: 'IPTU', title: 'Taxa administrativa e total', formula: 'Taxa = IPTU proporcional × (Percentual administrativo ÷ 100); Total = IPTU proporcional + Taxa', details: 'O percentual não é presumido: utiliza o informado no processo.', fields: ['adminCancellationData.iptuAdminRate'] },
 ] as const;
 

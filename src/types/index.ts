@@ -364,6 +364,7 @@ export interface AdditionalRevenue {
 }
 
 export interface AdministrativeCancellationData {
+  iptuYearDivisor?: number; // Divisor configurado no processo; padrão 360.
   /** Resultado final calculado para devolução; distinto do campo bruto legado provisionedAmount. */
   provisionedRefundAmount?: number;
   iptuStartDate?: string;
