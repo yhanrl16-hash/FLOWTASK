@@ -1,3 +1,4 @@
+import {RefundAllocation} from './RefundAllocation';
 import {FinancialSummary} from './FinancialSummary';
 import type {FinancialSummarySource} from '../utils/financialSummary';
 import {allowedCostItems} from '../services/formCatalog';
@@ -2263,7 +2264,8 @@ export const CancelamentoAdminTab: React.FC<CancelamentoAdminTabProps> = ({
           />
         </div>
       )}
-      <FinancialSummary source={financialSummarySource}/>
+      <RefundAllocation source={financialSummarySource}/>
+    <FinancialSummary source={financialSummarySource}/>
     </div>
   );
 };

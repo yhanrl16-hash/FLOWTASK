@@ -22,5 +22,9 @@ export function getAdministrativeRefund(task: {category?:ProcessCategory;agreeme
   const grossIptu=cents(fiscal.iptuAmount);const grossCosts=grossCents-grossIptu;
   const alreadyIncludedCents=Math.min(grossIptu,includedIptu)+Math.min(grossCosts,includedCosts);
   const automaticCharges=(grossCents-alreadyIncludedCents)/100;
-  return { base,chargeItems,chargesGross:grossCents/100,chargesAlreadyIncluded:alreadyIncludedCents/100,automaticCharges,...calculateRefundBalance(base,admin.refundDeductions||[],admin.additionalRevenues||[],automaticCharges) };
+  // As duas primeiras linhas antigas com os valores exatos representam as alocações de IPTU e custas.
+  const effectiveDeductions=(admin.refundDeductions||[]).map((item,index)=>({...item,includedInCharges:item.includedInCharges||((index===0&&grossIptu>0&&cents(item.amount)===grossIptu)||(index===1&&grossCosts>0&&cents(item.amount)===grossCosts))}));
+  const balance=calculateRefundBalance(base,effectiveDeductions,admin.additionalRevenues||[],automaticCharges);
+  const allocationRows=[{number:1,label:'IPTU com taxa administrativa',amount:grossIptu/100},{number:2,label:'Soma das custas',amount:grossCosts/100},{number:3,label:'Provisionado do cliente',amount:balance.finalAmount}];
+  return { base,chargeItems,effectiveDeductions,allocationRows,allocationBase:(cents(base)+alreadyIncludedCents)/100,chargesGross:grossCents/100,chargesAlreadyIncluded:alreadyIncludedCents/100,automaticCharges,...balance };
 }
