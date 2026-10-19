@@ -431,7 +431,16 @@ export interface AdministrativeCancellationData {
   forwardingStatusText?: string; // ex: "PROCESSO ENCAMINHADO PARA CONFERENCIA E APROVACAO"
 }
 
+export interface InstallmentMaintenanceData {
+  totalAmount: number;
+  count: number;
+  fixedCents: Record<number, number>;
+  rows: {number: number; amountCents: number; isFixed: boolean}[];
+  updatedAt: string;
+}
+
 export interface ProcessTask {
+  installmentMaintenance?: InstallmentMaintenanceData;
   customFieldLabels?: Record<string, string>;
   /** Colunas originais da aba Dados Cadastrais do Google Sheets. */
   customFields?: Record<string, string>;

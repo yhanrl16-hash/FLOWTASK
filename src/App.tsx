@@ -702,7 +702,7 @@ export function App() {
             />
           )}
 
-          {currentView === 'installment_maintenance' && <InstallmentMaintenanceView/>}
+          {currentView === 'installment_maintenance' && <InstallmentMaintenanceView tasks={tasks} onSave={(id,data)=>{const updated=tasks.map(t=>t.id===id?{...t,installmentMaintenance:data}:t);setTasks(updated);triggerAutoSyncIfEnabled(updated);}}/>}
 
           {currentView === 'rules_config' && (
             <RulesAndCalcConfigView />

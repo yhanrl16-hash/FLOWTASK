@@ -1,3 +1,4 @@
+import {InstallmentMaintenanceView} from './InstallmentMaintenanceView';
 import { NewBadge, useNewFeatures } from './NewBadge';
 import { AdministrativeCancellationOverview } from './AdministrativeCancellationOverview';
 import React, { useState } from 'react';
@@ -97,6 +98,7 @@ export const ProcessDetailModal: React.FC<ProcessDetailModalProps> = ({
 }) => {
   const newFeatures = useNewFeatures();
   const [activeTab, setActiveTab] = useState<
+    | 'maintenance'
     | 'resumo'
     | 'cliente'
     | 'distrato'
@@ -899,6 +901,7 @@ export const ProcessDetailModal: React.FC<ProcessDetailModalProps> = ({
 
         <div className="mt-4 mx-4 border-b border-slate-200 bg-transparent flex space-x-1 overflow-x-auto shrink-0 sm:mx-6">
           {[
+            { id: 'maintenance', label: 'Manutenção de parcelas', icon: Calculator },
             { id: 'resumo', label: 'Resumo', icon: FileText },
             { id: 'cliente', label: 'Dados do cliente', icon: User },
             { id: 'distrato', label: 'Distrato', icon: Calculator, isHighlight: true },
@@ -1266,6 +1269,8 @@ export const ProcessDetailModal: React.FC<ProcessDetailModalProps> = ({
               </div>
             </div>
           )}
+
+          {activeTab === 'maintenance' && <InstallmentMaintenanceView key={task.id} tasks={[task]} initialProcessId={task.id} onSave={(id,data)=>onUpdateTask({...task,installmentMaintenance:data})}/>}
 
           {activeTab === 'distrato' && (
             <DistratoScreenTab
