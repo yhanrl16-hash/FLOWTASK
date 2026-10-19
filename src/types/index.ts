@@ -336,6 +336,7 @@ export interface AdminConferenceData {
 }
 
 export interface RefundDeduction {
+  includedInCharges?: boolean; // Apenas discriminação de IPTU/custas já abatidos automaticamente.
   id: string;
   installment: string;
   dueDate: string;

@@ -23,7 +23,7 @@ assert.equal(cartorioRevenueTotal(300,costs),450);
 const admin={iptuStartDate:'2026-01-01',calculationDate:'2026-10-14',iptuBaseValue:0,iptuAdminRate:10,iptuRevenueItems:[row(2025,1000),row(2026,3600)],cartorioCostsAmount:300,costRevenueItems:costs,refundBaseAmount:10000} as AdministrativeCancellationData;
 const loaded=JSON.parse(JSON.stringify(admin));
 const total=administrativeChargeSummary(loaded);assert.equal(total.total,4707);assert.equal(total.costsAmount,450);
-assert.equal(getAdministrativeRefund({adminCancellationData:loaded} as ProcessTask).finalAmount,10000);
+assert.equal(getAdministrativeRefund({adminCancellationData:loaded} as ProcessTask).finalAmount,5293);
 assert.equal(administrativeChargeSummary({...admin,iptuRevenueItems:[],iptuBaseValue:3600}).iptuAmount,3157);
 console.log('20 verificações: datas inclusivas, ano bissexto, ano completo, último ano proporcional, taxa, receitas, arredondamento, período inválido, serialização e ausência de desconto duplicado.');
 const markedOnly=calc('2026-01-01',0,10,'',[

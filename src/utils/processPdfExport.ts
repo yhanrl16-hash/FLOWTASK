@@ -345,7 +345,7 @@ export function exportProcessFullPDF(task: ProcessTask, stages: Stage[] = []) {
           ['Custas de cartório — base', 'Não informado', formatBRL(adm.cartorioCostsAmount), 'Valor integral'],
           ...(adm.costRevenueItems || []).map(item => [item.description || 'Custa sem descrição', item.period || 'Não informado', formatBRL(item.amount), 'Custa exceto IPTU — integral']),
           ['Subtotal de custas', '', formatBRL(administrativeChargeSummary(adm).costsAmount), 'Base + receitas de custas'],
-          ['Total geral das receitas e custas', '', formatBRL(administrativeChargeSummary(adm).total), 'Soma dos grupos; não é desconto automático'],
+          ['Total geral das receitas e custas', '', formatBRL(administrativeChargeSummary(adm).total), 'IPTU e custas abatem; receitas avulsas conforme marcação'],
           ...(adm.additionalRevenues || []).map(item => [item.description || 'Receita sem descrição', item.period || 'Não informado', formatBRL(item.amount), item.discountFromRefund ? 'Descontar da restituição' : 'Somente registro']),
         ], theme: 'grid', styles: { fontSize: 8, cellPadding: 2 }, margin: { left: 14, right: 14, bottom: 18 },
       });

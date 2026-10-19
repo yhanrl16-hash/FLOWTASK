@@ -5,7 +5,7 @@ import { IptuPeriodFields, AdditionalRevenueFields } from './AdministrativeCharg
 import { optionalIptuPeriod, additionalRevenueTotal } from '../utils/administrativeCharges';
 import type { AdditionalRevenue, AnnualRevenue } from '../types';
 import { NewBadge } from './NewBadge';
-import { calculateRefundBalance } from '../utils/refundDeductions';
+import { getAdministrativeRefund } from '../utils/refundDeductions';
 import type { RefundDeduction } from '../types';
 import React, { useState } from 'react';
 import {
@@ -319,8 +319,6 @@ export const CancelamentoAdminTab: React.FC<CancelamentoAdminTabProps> = ({
   const [refundBaseAmount, setRefundBaseAmount] = useState(initial.refundBaseAmount ?? task.distratoData?.totalToReceive ?? Math.max(0, provisionedAmount - retainedAmount));
   const [refundDeductions, setRefundDeductions] = useState<RefundDeduction[]>(initial.refundDeductions || []);
   const [refundFinalDueDate, setRefundFinalDueDate] = useState(initial.refundFinalDueDate || '');
-  const refundBalance = calculateRefundBalance(refundBaseAmount, refundDeductions, additionalRevenues);
-  const invalidRefund = refundBalance.finalAmount < 0;
   const updateRefundDeduction = (id: string, changes: Partial<RefundDeduction>) => setRefundDeductions(items => items.map(item => item.id === id ? { ...item, ...changes } : item));
 
   const [refundInstallmentsCount, setRefundInstallmentsCount] = useState<number>(
@@ -424,7 +422,10 @@ export const CancelamentoAdminTab: React.FC<CancelamentoAdminTabProps> = ({
     totalPendingAmount: datePropCalc.totalPendingAmount,
   };
 
-  const financialSummarySource:FinancialSummarySource={...task,adminCancellationData:{...initial,calculationDate,iptuBaseValue:iptuBase,iptuAdminRate:iptuRate,iptuYearDivisor:iptuDivisor,iptuStartDate,iptuRevenueItems:allowedCostItems(iptuRevenueItems,task.category),costRevenueItems:allowedCostItems(costRevenueItems,task.category),additionalRevenues,cartorioCostsAmount:cartorioCosts,iptuCostsAmount:iptuCosts,iptuPendingAmount:iptuCalc.totalPendingAmount,wasteFeeProportionalAmount:wasteFeeCalc.proportionalAmount,refundBaseAmount,refundDeductions,refundFinalDueDate}};
+  const financialSummarySource:FinancialSummarySource={...task,adminCancellationData:{...initial,calculationDate,iptuBaseValue:iptuBase,iptuAdminRate:iptuRate,iptuYearDivisor:iptuDivisor,iptuStartDate,iptuRevenueItems:allowedCostItems(iptuRevenueItems,task.category),costRevenueItems:allowedCostItems(costRevenueItems,task.category),additionalRevenues,cartorioCostsAmount:cartorioCosts,iptuCostsAmount:iptuCosts,iptuPendingAmount:iptuCalc.totalPendingAmount,inspectionCost:task.category==='Distrato Bilateral'?0:inspectionCost,wasteFeeProportionalAmount:wasteFeeCalc.proportionalAmount,refundBaseAmount,refundDeductions,refundFinalDueDate}};
+
+  const refundBalance=getAdministrativeRefund(financialSummarySource);
+  const invalidRefund=refundBalance.finalAmount<0;
 
   const handleToggleBlock = (code: string) => {
     setBlocks((prev) =>
@@ -2070,12 +2071,12 @@ export const CancelamentoAdminTab: React.FC<CancelamentoAdminTabProps> = ({
                 <label className="block text-xs font-semibold">Valor a restituir antes das parcelas (R$)
                   <input aria-label="Valor a restituir antes das parcelas" type="number" min="0" step="0.01" value={refundBaseAmount} disabled={!canEdit} onChange={e => setRefundBaseAmount(Math.max(0, Number(e.target.value) || 0))} className="mt-1 block w-full rounded border p-2" />
                 </label>
-                <p className="text-xs text-slate-600">Informe somente as parcelas a descontar. O saldo final é calculado automaticamente. Parcela e vencimento são opcionais.</p>
+                <p className="text-xs text-slate-600">IPTU e custas são abatidos automaticamente; marque Já incluída no IPTU/custas quando a parcela apenas discrimina esses valores. O saldo final é calculado automaticamente. Parcela e vencimento são opcionais.</p>
                 <div className="overflow-x-auto">
                   <table className="w-full text-xs">
                     <thead><tr><th className="p-2 text-left">Parcela</th><th className="p-2 text-left">Dt. de vencimento</th><th className="p-2 text-left">Valor (R$)</th><th className="p-2">Ações</th></tr></thead>
                     <tbody>{refundDeductions.map((item, index) => <tr key={item.id}>
-                      <td className="p-1"><input aria-label={`Parcela ${index + 1}`} value={item.installment} disabled={!canEdit} onChange={e => updateRefundDeduction(item.id, { installment: e.target.value })} className="w-full rounded border p-2" /></td>
+                      <td className="p-1"><input aria-label={`Parcela ${index + 1}`} value={item.installment} disabled={!canEdit} onChange={e => updateRefundDeduction(item.id, { installment: e.target.value })} className="w-full rounded border p-2" /><label className="mt-1 flex items-center gap-1 text-[10px]"><input type="checkbox" disabled={!canEdit} checked={Boolean(item.includedInCharges)} onChange={e=>updateRefundDeduction(item.id,{includedInCharges:e.target.checked})}/>Já incluída no IPTU/custas</label></td>
                       <td className="p-1"><input aria-label={`Vencimento da parcela ${index + 1}`} type="date" value={item.dueDate} disabled={!canEdit} onChange={e => updateRefundDeduction(item.id, { dueDate: e.target.value })} className="w-full rounded border p-2" /></td>
                       <td className="p-1"><input aria-label={`Valor da parcela ${index + 1}`} type="number" min="0" step="0.01" value={item.amount} disabled={!canEdit} onChange={e => updateRefundDeduction(item.id, { amount: Math.max(0, Number(e.target.value) || 0) })} className="w-full rounded border p-2" /></td>
                       <td className="p-1"><button type="button" disabled={!canEdit} onClick={() => setRefundDeductions(items => items.filter(row => row.id !== item.id))} className="text-rose-700">Remover</button></td>
