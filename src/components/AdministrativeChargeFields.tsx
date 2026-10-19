@@ -3,7 +3,7 @@ import {useFormCatalog} from './ConfiguredProcessFields';
 import type {ProcessCategory} from '../types';
 import React from 'react';
 import type { AdditionalRevenue, AnnualRevenue } from '../types';
-import { optionalIptuPeriod, additionalRevenueTotal } from '../utils/administrativeCharges';
+import { optionalIptuPeriod, calculationDateFromDays, additionalRevenueTotal } from '../utils/administrativeCharges';
 import { formatBRL } from '../utils/processCalculations';
 import { NewBadge } from './NewBadge';
 const input = 'mt-1 w-full rounded-md border border-slate-300 bg-white p-2 text-xs text-slate-800';
@@ -15,16 +15,22 @@ export function IptuPeriodFields({ category, date, startDate = '', items = [], a
   const newType=options.find(t=>t.id===selectedType)||options[0];
   const visibleAnnualItems=category?allowedCostItems(items,category):items;
   const result = optionalIptuPeriod(date, annualBase, rate, startDate, visibleAnnualItems);
+  const [daysDraft,setDaysDraft]=React.useState(date?String(result.daysElapsed):'');
+  const [daysError,setDaysError]=React.useState('');
+  React.useEffect(()=>{setDaysDraft(date&&!result.error?String(result.daysElapsed):'');setDaysError('');},[date,result.daysElapsed,result.error]);
+  const changeDays=(value:string)=>{setDaysDraft(value);if(!value.trim()){setDaysError('');onDate('');return;}try{const next=calculationDateFromDays(result.year,Number(value));setDaysError('');onDate(next);}catch(e){setDaysError(e instanceof Error?e.message:'Quantidade de dias inválida.');}};
   const update = (id: string, patch: Partial<AnnualRevenue>) => onItems?.(items.map(item => item.id === id ? { ...item, ...patch } : item));
   return <section className="space-y-3 rounded-lg border border-emerald-200 bg-emerald-50/50 p-3">
     <h4 className="text-xs font-bold text-emerald-900">IPTU e demais receitas por exercício<NewBadge feature="iptu-revenue-years-v2" label="Datas e receitas por exercício" /></h4>
     <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
       <label className="text-xs text-slate-600">Data inicial do ano<input aria-label="Data inicial do IPTU" type="date" value={result.effectiveStart} readOnly className={input} /></label>
       <label className="text-xs text-slate-600">Data de cálculo<input aria-label="Data do processo para IPTU" type="date" value={date} disabled={disabled} onChange={e => onDate(e.target.value)} className={input} /></label>
+      <label className="text-xs text-slate-600">Quantidade de dias (inclui o primeiro)<NewBadge feature="editable-calculation-days-v1" label="Dias e data de cálculo sincronizados"/><input aria-label="Quantidade de dias do cálculo IPTU" type="number" min="1" max={result.totalDaysInYear} step="1" value={daysDraft} disabled={disabled} onChange={e=>changeDays(e.target.value)} aria-invalid={Boolean(daysError)} className={input}/><span className="mt-1 block text-[11px]">Data = 01/01/{result.year} + (dias − 1). Limite: {result.totalDaysInYear} dias.</span></label>
       {!items.length && <label className="text-xs text-slate-600">Valor base anual (R$)<input aria-label="Valor base anual do IPTU" type="number" min="0" step="0.01" value={annualBase} disabled={disabled} onChange={e => onBase(Math.max(0, Number(e.target.value) || 0))} className={input} /></label>}
       <label className="text-xs text-slate-600">Taxa administrativa (%)<input aria-label="Taxa administrativa do IPTU" type="number" min="0" step="0.01" value={rate} disabled={disabled} onChange={e => onRate(Math.max(0, Number(e.target.value) || 0))} className={input} /></label>
     </div>
     <p className="text-xs font-semibold">Diferença entre as datas + 1: <output aria-label="Dias inclusivos do IPTU">{result.daysElapsed} dias</output></p>
+    {daysError && <p role="alert" className="text-xs text-rose-700">{daysError} A data anterior foi mantida.</p>}
     {result.error && <p role="alert" className="text-xs text-rose-700">{result.error}</p>}
     <p className="text-xs text-slate-600">Somente receitas marcadas com “Usar data de cálculo” recebem proporcional no ano de cálculo. As demais entram integralmente, mesmo sem data de cálculo. A taxa administrativa incide sobre a soma de todas as receitas de IPTU calculadas. Campos opcionais.</p>
     {result.itemResults.map((item, i) => <div key={item.id} className="grid grid-cols-1 gap-2 rounded-lg border bg-white p-3 sm:grid-cols-2">

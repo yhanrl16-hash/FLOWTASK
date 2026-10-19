@@ -41,3 +41,10 @@ export function administrativeChargeSummary(admin: Partial<AdministrativeCancell
   const total = money(iptuAmount + costsAmount + positive(admin.iptuCostsAmount || 0) + positive(admin.wasteFeeProportionalAmount || 0) + additionalRevenueTotal(admin.additionalRevenues));
   return { iptu, iptuAmount, costsAmount, total };
 }
+/** Converte a contagem inclusiva desde 01/01 em uma data no mesmo exercício. */
+export function calculationDateFromDays(year:number,days:number):string {
+ if(!Number.isInteger(year)||year<1900||year>9999)throw new Error('Ano de cálculo inválido.');
+ const start=Date.UTC(year,0,1),limit=(Date.UTC(year+1,0,1)-start)/86400000;
+ if(!Number.isInteger(days)||days<1||days>limit)throw new Error(`Informe uma quantidade inteira de 1 a ${limit} dias para ${year}.`);
+ return new Date(start+(days-1)*86400000).toISOString().slice(0,10);
+}
