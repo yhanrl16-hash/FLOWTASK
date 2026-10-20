@@ -33,8 +33,7 @@ exports.generateSecureInvitation = onCall(async request => {
   if (!dep.exists || !dep.data().active) fail("invalid-argument", "Departamento inválido.");
   const token = randomBytes(32).toString("base64url");
   const inviteRef = db.collection("flowtaskSecureInvitations").doc(sha(token));
-  const baseUrl = process.env.FLOWTASK_PUBLIC_URL;
-  if (!baseUrl || !/^https:\/\//.test(baseUrl)) fail("failed-precondition", "Configure FLOWTASK_PUBLIC_URL (HTTPS).");
+  const baseUrl = "https://flowtask.yhanrl16.workers.dev/";
   const link = new URL(baseUrl);
   link.searchParams.set("invite", token);
   const now = Date.now();
