@@ -248,6 +248,10 @@ export const NewProcessModal: React.FC<NewProcessModalProps> = ({
       setFormError('Preencha o nome da tarefa e o número do processo. Os dados cadastrais são opcionais.');
       return;
     }
+    if (processNumberExists(existingTasks, processNumber)) {
+      setFormError('Número de processo já existente. Feche e reabra o cadastro para gerar o próximo número.');
+      return;
+    }
     setFormError(null);
 
     const nowIso = new Date().toISOString();
@@ -658,7 +662,8 @@ export const NewProcessModal: React.FC<NewProcessModalProps> = ({
                 <input list={catalogListId("processNumber")}
                   type="text"
                   value={processNumber}
-                  onChange={(e) => setProcessNumber(e.target.value)}
+                  readOnly
+                  title="Número gerado automaticamente e não editável"
                   className="w-full text-xs p-2.5 bg-slate-50 font-mono font-bold text-indigo-700 border border-slate-300 rounded-lg focus:bg-white"
                   required
                 />
