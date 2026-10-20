@@ -30,7 +30,7 @@ import { TransferModal } from './components/TransferModal';
 import { StageManagerModal } from './components/StageManagerModal';
 import { ReportsView } from './components/ReportsView';
 import { AuditLogView } from './components/AuditLogView';
-import { FeedbackView } from './components/FeedbackView';
+import { AboutAppView } from './components/AboutAppView';
 import { AdvancedSettingsView } from './components/AdvancedSettingsView';
 import { EditProcessModal } from './components/EditProcessModal';
 import { RulesAndCalcConfigView } from './components/RulesAndCalcConfigView';
@@ -757,8 +757,8 @@ export function App() {
             </section>
           )}
 
-          {currentView === 'feedback' && (
-            <FeedbackView currentUser={currentUser} />
+          {currentView === 'about' && (
+            <AboutAppView />
           )}
 
           {currentView === 'audit' && (
