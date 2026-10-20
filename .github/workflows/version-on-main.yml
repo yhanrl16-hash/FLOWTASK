@@ -1,0 +1,37 @@
+name: Atualizar versão automaticamente
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+    inputs:
+      nivel:
+        description: 'Tipo de atualização'
+        required: true
+        default: patch
+        type: choice
+        options: [patch, minor, major]
+permissions:
+  contents: write
+jobs:
+  versionar:
+    if: github.actor != 'github-actions[bot]' && !contains(github.event.head_commit.message, '[skip version]')
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Atualizar versão e histórico
+        env:
+          RELEASE_DESCRIPTION: ${{ github.event.head_commit.message || 'Atualização manual do aplicativo' }}
+        run: node scripts/bump-version.mjs "${{ inputs.nivel || 'patch' }}"
+      - name: Publicar versão no repositório
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add package.json src/services/releaseNotes.ts
+          git commit -m "chore: atualizar versão [skip version]"
+          git pull --rebase origin main
+          git push origin HEAD:main
