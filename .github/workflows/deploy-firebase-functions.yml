@@ -16,21 +16,25 @@ jobs:
         uses: actions/setup-node@v4
         with:
           node-version: '22'
-      - name: Validar credenciais
+      - name: Validar presença da credencial
         env:
           FIREBASE_SERVICE_ACCOUNT: ${{ secrets.FIREBASE_SERVICE_ACCOUNT_FLOWTASK }}
         run: |
           if [ -z "$FIREBASE_SERVICE_ACCOUNT" ]; then
-            echo "::error::Configure o segredo FIREBASE_SERVICE_ACCOUNT_FLOWTASK no GitHub Actions."
+            echo "::error::Segredo FIREBASE_SERVICE_ACCOUNT_FLOWTASK ausente. Cadastre o JSON completo da conta de serviço em Settings > Secrets and variables > Actions."
             exit 1
           fi
-          printf '%s' "$FIREBASE_SERVICE_ACCOUNT" > "$RUNNER_TEMP/firebase-service-account.json"
-          chmod 600 "$RUNNER_TEMP/firebase-service-account.json"
+          printf '%s' "$FIREBASE_SERVICE_ACCOUNT" | node -e "let s='';process.stdin.on('data',c=>s+=c);process.stdin.on('end',()=>{try{const j=JSON.parse(s);if(j.type!=='service_account'||j.project_id!=='flowtask-81d5f'||!j.private_key||!j.client_email)throw Error('campos obrigatórios ausentes ou projeto incorreto');console.log('Formato da credencial validado.')}catch(e){console.error('::error::O segredo precisa conter o JSON completo de uma conta de serviço do projeto flowtask-81d5f.');process.exit(1)}})"
+      - name: Autenticar no Google Cloud
+        uses: google-github-actions/auth@v2
+        with:
+          credentials_json: ${{ secrets.FIREBASE_SERVICE_ACCOUNT_FLOWTASK }}
+          project_id: flowtask-81d5f
+          create_credentials_file: true
+          export_environment_variables: true
       - name: Instalar dependências das funções
         run: npm install --prefix functions --no-audit --no-fund
       - name: Verificar sintaxe
         run: node --check functions/index.js
       - name: Publicar Cloud Functions
-        env:
-          GOOGLE_APPLICATION_CREDENTIALS: ${{ runner.temp }}/firebase-service-account.json
         run: npx --yes firebase-tools@latest deploy --only functions --project flowtask-81d5f --non-interactive
