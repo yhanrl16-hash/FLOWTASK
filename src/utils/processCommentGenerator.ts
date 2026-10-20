@@ -315,7 +315,7 @@ export function generateAdminCancellationComment(task: ProcessTask): string {
   lines.push(`PROVISIONADO — VALOR A DEVOLVER AO CLIENTE: ${formatBRLCurrency(finalSummary.provisioned)}`);
 
 
-  return lines.join('\n') + generateProcessVariablesAppendix(task);
+  return lines.join('\n');
 }
 
 /**
@@ -423,7 +423,23 @@ export function generatePaymentComment(task: ProcessTask): string {
   const comment = `COMENTÁRIO PROC DE PAGAMENTO
 PGTO DE ${clientName}, INSCRITO NO CPF/MF SOB O Nº ${clientCpf} - REF ${refType} QUADRA ${quadraStr} LOTE ${loteStr} LOTEAMENTO ${loteamentoNorm} (PARA ESSE ACORDO HAVERA IDENIZACAO DE R$ ${formatDecimalBRL(indemnizacaoVal)} (${extensoIndenizacao}) EM ${clientParcWord} PARCELA(S) COM O VENCIMENTO. ${scheduleText}${lawyerBlock}${secondBlock}`;
 
-  return comment + generateProcessVariablesAppendix(task);
+  const alerts: string[] = [];
+  const installments = agreement?.applicantInstallments || [];
+  if (installments.length) {
+    const totalCents = installments.reduce((sum, item) => sum + Math.round((item.amount || 0) * 100), 0);
+    const expectedCents = Math.round(indemnizacaoVal * 100);
+    if (totalCents !== expectedCents) {
+      alerts.push(`DIVERGÊNCIA: SOMA DAS PARCELAS ${formatBRLCurrency(totalCents / 100)} DIFERE DO VALOR INFORMADO ${formatBRLCurrency(indemnizacaoVal)}. CONFERIR ANTES DO PAGAMENTO.`);
+    }
+    if (clientParcCount !== installments.length) {
+      alerts.push(`DIVERGÊNCIA: QUANTIDADE INFORMADA (${clientParcCount}) DIFERE DAS ${installments.length} PARCELAS CADASTRADAS.`);
+    }
+    const dueDates = installments.map(item => item.dueDate).filter(Boolean);
+    if (dueDates.length > 1 && new Set(dueDates).size === 1) {
+      alerts.push('ATENÇÃO: TODAS AS PARCELAS POSSUEM O MESMO VENCIMENTO. CONFIRMAR CRONOGRAMA.');
+    }
+  }
+  return comment + (alerts.length ? '\\n\\nPENDÊNCIAS DE CONFERÊNCIA\\n' + alerts.join('\\n') : '');
 }
 
 
