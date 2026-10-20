@@ -1,5 +1,5 @@
 import { processNumberExists } from './utils/processNumber';
-import { canEditProcess, hasProcessPermission } from './services/accessPolicy';
+import { canEditProcess, authorizeProcessAction } from './services/accessPolicy';
 import {AccessGate,useAccess} from './components/AccessGate';
 import {AccountManagementView} from './components/AccountManagementView';
 import {ExportDownloadNotice} from './components/ExportDownloadNotice';
@@ -30,7 +30,7 @@ import { TransferModal } from './components/TransferModal';
 import { StageManagerModal } from './components/StageManagerModal';
 import { ReportsView } from './components/ReportsView';
 import { AuditLogView } from './components/AuditLogView';
-import { FeedbackView } from './components/FeedbackView';
+import { AboutAppView } from './components/AboutAppView';
 import { AdvancedSettingsView } from './components/AdvancedSettingsView';
 import { EditProcessModal } from './components/EditProcessModal';
 import { RulesAndCalcConfigView } from './components/RulesAndCalcConfigView';
@@ -245,7 +245,7 @@ export function App() {
   };
 
   const handleDeleteTask = (taskId: string) => {
-    if (!hasProcessPermission(currentUser, 'delete')) { window.alert('Você não possui permissão para esta operação. Solicite autorização ao administrador.'); return; }
+    if (!authorizeProcessAction(currentUser, 'delete')) { window.alert('Você não possui permissão para esta operação. Solicite autorização ao administrador.'); return; }
     const updated = tasks.filter((t) => t.id !== taskId);
     setTasks(updated);
     if (selectedTask?.id === taskId) setSelectedTask(null);
@@ -313,7 +313,7 @@ export function App() {
     newAssigneeName?: string
   ) => {
     if (!taskForStageChange) return;
-    if (!hasProcessPermission(currentUser, 'approve')) { window.alert('Você não possui permissão para esta operação. Solicite autorização ao administrador.'); return; }
+    if (!authorizeProcessAction(currentUser, 'approve')) { window.alert('Você não possui permissão para esta operação. Solicite autorização ao administrador.'); return; }
 
     const task = taskForStageChange;
     const currentStage = stages.find((s) => s.id === task.currentStageId);
@@ -431,7 +431,7 @@ export function App() {
 
   const handleConfirmTransfer = (newAssigneeName: string, reason: string) => {
     if (!taskForTransfer) return;
-    if (!hasProcessPermission(currentUser, 'transfer')) { window.alert('Você não possui permissão para esta operação. Solicite autorização ao administrador.'); return; }
+    if (!authorizeProcessAction(currentUser, 'transfer')) { window.alert('Você não possui permissão para esta operação. Solicite autorização ao administrador.'); return; }
 
     const task = taskForTransfer;
     const nowIso = new Date().toISOString();
@@ -491,7 +491,7 @@ export function App() {
   };
 
   const handleCreateTask = (newTask: ProcessTask) => {
-    if (!hasProcessPermission(currentUser, 'create')) { window.alert('Você não possui permissão para esta operação. Solicite autorização ao administrador.'); return; }
+    if (!authorizeProcessAction(currentUser, 'create')) { window.alert('Você não possui permissão para esta operação. Solicite autorização ao administrador.'); return; }
     if (processNumberExists(tasks, newTask.processNumber)) {
       window.alert('O número deste processo já existe. Reabra o cadastro para gerar um novo identificador.');
       return;
@@ -562,7 +562,7 @@ export function App() {
         notifications={notifications}
         onMarkNotificationAsRead={handleMarkNotificationAsRead}
         onClearAllNotifications={handleClearAllNotifications}
-        onOpenNewTask={() => { if (hasProcessPermission(currentUser, 'create')) setShowNewTaskModal(true); else window.alert('Sem permissão para criar processos.'); }}
+        onOpenNewTask={() => { if (authorizeProcessAction(currentUser, 'create')) setShowNewTaskModal(true); else window.alert('Sem permissão para criar processos.'); }}
         searchQuery={searchQuery}
         onSearchChange={setSearchQuery}
         tasks={tasks}
@@ -613,8 +613,8 @@ export function App() {
               users={users}
               now={now}
               onOpenTask={(task) => setSelectedTask(task)}
-              onOpenStageChange={(task) => { if (hasProcessPermission(currentUser, 'approve')) setTaskForStageChange(task); else window.alert('Sem permissão para alterar etapas.'); }}
-              onOpenTransfer={(task) => { if (hasProcessPermission(currentUser, 'transfer')) setTaskForTransfer(task); else window.alert('Sem permissão para transferir processos.'); }}
+              onOpenStageChange={(task) => { if (authorizeProcessAction(currentUser, 'approve')) setTaskForStageChange(task); else window.alert('Sem permissão para alterar etapas.'); }}
+              onOpenTransfer={(task) => { if (authorizeProcessAction(currentUser, 'transfer')) setTaskForTransfer(task); else window.alert('Sem permissão para transferir processos.'); }}
               onOpenEdit={(task) => setTaskForEdit(task)}
               onDeleteTask={handleDeleteTask}
               onOpenNewTask={() => setShowNewTaskModal(true)}
@@ -634,8 +634,8 @@ export function App() {
               users={users}
               now={now}
               onOpenTask={(task) => setSelectedTask(task)}
-              onOpenStageChange={(task) => { if (hasProcessPermission(currentUser, 'approve')) setTaskForStageChange(task); else window.alert('Sem permissão para alterar etapas.'); }}
-              onOpenTransfer={(task) => { if (hasProcessPermission(currentUser, 'transfer')) setTaskForTransfer(task); else window.alert('Sem permissão para transferir processos.'); }}
+              onOpenStageChange={(task) => { if (authorizeProcessAction(currentUser, 'approve')) setTaskForStageChange(task); else window.alert('Sem permissão para alterar etapas.'); }}
+              onOpenTransfer={(task) => { if (authorizeProcessAction(currentUser, 'transfer')) setTaskForTransfer(task); else window.alert('Sem permissão para transferir processos.'); }}
               onOpenEdit={(task) => setTaskForEdit(task)}
               onDeleteTask={handleDeleteTask}
               title={`Minhas Tarefas (${currentUser.name})`}
@@ -653,8 +653,8 @@ export function App() {
               users={users}
               now={now}
               onOpenTask={(task) => setSelectedTask(task)}
-              onOpenStageChange={(task) => { if (hasProcessPermission(currentUser, 'approve')) setTaskForStageChange(task); else window.alert('Sem permissão para alterar etapas.'); }}
-              onOpenTransfer={(task) => { if (hasProcessPermission(currentUser, 'transfer')) setTaskForTransfer(task); else window.alert('Sem permissão para transferir processos.'); }}
+              onOpenStageChange={(task) => { if (authorizeProcessAction(currentUser, 'approve')) setTaskForStageChange(task); else window.alert('Sem permissão para alterar etapas.'); }}
+              onOpenTransfer={(task) => { if (authorizeProcessAction(currentUser, 'transfer')) setTaskForTransfer(task); else window.alert('Sem permissão para transferir processos.'); }}
               onOpenEdit={(task) => setTaskForEdit(task)}
               onDeleteTask={handleDeleteTask}
               title="Processos com Prazo de 48h Vencido"
@@ -671,8 +671,8 @@ export function App() {
               users={users}
               now={now}
               onOpenTask={(task) => setSelectedTask(task)}
-              onOpenStageChange={(task) => { if (hasProcessPermission(currentUser, 'approve')) setTaskForStageChange(task); else window.alert('Sem permissão para alterar etapas.'); }}
-              onOpenTransfer={(task) => { if (hasProcessPermission(currentUser, 'transfer')) setTaskForTransfer(task); else window.alert('Sem permissão para transferir processos.'); }}
+              onOpenStageChange={(task) => { if (authorizeProcessAction(currentUser, 'approve')) setTaskForStageChange(task); else window.alert('Sem permissão para alterar etapas.'); }}
+              onOpenTransfer={(task) => { if (authorizeProcessAction(currentUser, 'transfer')) setTaskForTransfer(task); else window.alert('Sem permissão para transferir processos.'); }}
               onOpenEdit={(task) => setTaskForEdit(task)}
               onDeleteTask={handleDeleteTask}
               title="Processos Aguardando Aprovação"
@@ -689,8 +689,8 @@ export function App() {
               users={users}
               now={now}
               onOpenTask={(task) => setSelectedTask(task)}
-              onOpenStageChange={(task) => { if (hasProcessPermission(currentUser, 'approve')) setTaskForStageChange(task); else window.alert('Sem permissão para alterar etapas.'); }}
-              onOpenTransfer={(task) => { if (hasProcessPermission(currentUser, 'transfer')) setTaskForTransfer(task); else window.alert('Sem permissão para transferir processos.'); }}
+              onOpenStageChange={(task) => { if (authorizeProcessAction(currentUser, 'approve')) setTaskForStageChange(task); else window.alert('Sem permissão para alterar etapas.'); }}
+              onOpenTransfer={(task) => { if (authorizeProcessAction(currentUser, 'transfer')) setTaskForTransfer(task); else window.alert('Sem permissão para transferir processos.'); }}
               onOpenEdit={(task) => setTaskForEdit(task)}
               onDeleteTask={handleDeleteTask}
               title="Controle de Pagamento & Liquidação"
@@ -704,8 +704,8 @@ export function App() {
               users={users}
               now={now}
               onOpenTask={(task) => setSelectedTask(task)}
-              onOpenStageChange={(task) => { if (hasProcessPermission(currentUser, 'approve')) setTaskForStageChange(task); else window.alert('Sem permissão para alterar etapas.'); }}
-              onOpenTransfer={(task) => { if (hasProcessPermission(currentUser, 'transfer')) setTaskForTransfer(task); else window.alert('Sem permissão para transferir processos.'); }}
+              onOpenStageChange={(task) => { if (authorizeProcessAction(currentUser, 'approve')) setTaskForStageChange(task); else window.alert('Sem permissão para alterar etapas.'); }}
+              onOpenTransfer={(task) => { if (authorizeProcessAction(currentUser, 'transfer')) setTaskForTransfer(task); else window.alert('Sem permissão para transferir processos.'); }}
               onOpenEdit={(task) => setTaskForEdit(task)}
               onDeleteTask={handleDeleteTask}
               title="Processos Finalizados com Sucesso"
@@ -757,8 +757,8 @@ export function App() {
             </section>
           )}
 
-          {currentView === 'feedback' && (
-            <FeedbackView currentUser={currentUser} />
+          {currentView === 'about' && (
+            <AboutAppView />
           )}
 
           {currentView === 'audit' && (
@@ -775,15 +775,15 @@ export function App() {
           currentUser={currentUser}
           now={now}
           onClose={() => setSelectedTask(null)}
-          onOpenStageChange={(task) => { if (hasProcessPermission(currentUser, 'approve')) setTaskForStageChange(task); else window.alert('Sem permissão para alterar etapas.'); }}
-          onOpenTransfer={(task) => { if (hasProcessPermission(currentUser, 'transfer')) setTaskForTransfer(task); else window.alert('Sem permissão para transferir processos.'); }}
+          onOpenStageChange={(task) => { if (authorizeProcessAction(currentUser, 'approve')) setTaskForStageChange(task); else window.alert('Sem permissão para alterar etapas.'); }}
+          onOpenTransfer={(task) => { if (authorizeProcessAction(currentUser, 'transfer')) setTaskForTransfer(task); else window.alert('Sem permissão para transferir processos.'); }}
           onUpdateTask={handleUpdateTask}
           onOpenEdit={(t) => { if (canEditProcess(currentUser)) setTaskForEdit(t); else window.alert('Edição restrita. Solicite permissão ao administrador.'); }}
           onDeleteTask={handleDeleteTask}
         />
       )}
 
-      {showNewTaskModal && hasProcessPermission(currentUser, 'create') && (
+      {showNewTaskModal && authorizeProcessAction(currentUser, 'create') && (
         <NewProcessModal
           stages={stages}
           users={users}

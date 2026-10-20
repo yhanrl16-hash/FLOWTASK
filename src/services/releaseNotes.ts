@@ -1,11 +1,16 @@
 /** Atualize esta lista e APP_VERSION ao publicar uma nova versão do FLOWTASK. */
-export const APP_VERSION = '0.1.0';
+export const APP_VERSION = '0.2.0';
 export const RELEASE_NOTES = [
+  { version: '0.2.0', date: '20/10/2026', changes: [
+    'Nova área Sobre o FLOWTASK com informações e histórico de versões.',
+    'Versão exibida ao lado do nome do aplicativo.',
+    'Diretrizes de autorização e integração de funcionalidades documentadas.'
+  ] },
   {
     version: '0.1.0',
     date: '20/10/2026',
     changes: [
-      'Exibição do número da versão e do histórico de atualizações na aba Feedback.',
+      'Exibição do número da versão e do histórico de atualizações na área de informações do aplicativo.',
       'Canal de contato por e-mail para sugestões, dúvidas e comunicação de erros.',
       'Relatórios gerenciais com indicadores de processos, produtividade e prazos.',
       'Acompanhamento e edição de processos administrativos e jurídicos.'

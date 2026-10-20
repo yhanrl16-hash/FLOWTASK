@@ -1,3 +1,4 @@
+import { APP_VERSION } from '../services/releaseNotes';
 import {NewBadge} from './NewBadge';
 import React from 'react';
 import {
@@ -34,7 +35,7 @@ export type NavView =
   | 'rules_config'
   | 'stage_config'
   | 'audit'
-  | 'feedback'
+  | 'about'
   | 'advanced_settings';
 
 interface SidebarProps {
@@ -152,8 +153,8 @@ export const Sidebar: React.FC<SidebarProps> = ({
       icon: Settings2,
     },
     {
-      id: 'feedback',
-      label: 'Feedback',
+      id: 'about',
+      label: 'Sobre o FLOWTASK',
       icon: MessageSquare,
     },
     {
@@ -178,7 +179,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
 
   return (
     <aside className="flowtask-sidebar fixed inset-y-0 left-0 z-40 w-16 lg:w-56 bg-[#102747] border-r border-blue-950 flex flex-col shrink-0 overflow-y-auto">
-      <div className="flex h-16 shrink-0 items-center justify-center gap-2 px-3 lg:justify-start lg:px-5"><div className="grid grid-cols-2 gap-1" aria-hidden="true">{[0,1,2,3,4,5].map(i => <span key={i} className="h-2.5 w-2.5 -skew-x-12 rounded-sm bg-blue-500" />)}</div><span className="hidden text-xl font-bold tracking-wide text-white lg:inline">FLOWTASK</span></div>
+      <div className="flex h-16 shrink-0 items-center justify-center gap-2 px-3 lg:justify-start lg:px-5"><div className="grid grid-cols-2 gap-1" aria-hidden="true">{[0,1,2,3,4,5].map(i => <span key={i} className="h-2.5 w-2.5 -skew-x-12 rounded-sm bg-blue-500" />)}</div><span className="hidden text-xl font-bold tracking-wide text-white lg:inline">FLOWTASK <span className="ml-1 align-middle text-[10px] font-semibold text-blue-200">v{APP_VERSION}</span></span></div>
       <nav className="flex-1 px-3 space-y-1 overflow-y-auto">
         <div className="hidden lg:block text-[10px] font-bold text-slate-400 uppercase tracking-wider px-3 py-1">
           Navegação
