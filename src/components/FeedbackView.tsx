@@ -1,78 +1,45 @@
-import React, { useState } from 'react';
-import type { User } from '../types';
+import React from 'react';
+import { Mail, Info, ShieldCheck, AlertTriangle } from 'lucide-react';
 import { INITIAL_ADMIN_EMAIL } from '../services/accessPolicy';
 
-/**
- * Feedback por e-mail: não depende de permissões ou gravações no Firestore.
- * O navegador abre o cliente de e-mail configurado; o usuário confirma o envio.
- */
-export const FeedbackView: React.FC<{ currentUser: User }> = ({ currentUser }) => {
-  const [recipient, setRecipient] = useState(INITIAL_ADMIN_EMAIL);
-  const [subject, setSubject] = useState('');
-  const [message, setMessage] = useState('');
-  const [error, setError] = useState('');
-
-  const send = (event: React.FormEvent<HTMLFormElement>) => {
-    event.preventDefault();
-    const destination = recipient.trim();
-    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(destination)) {
-      setError('Informe um e-mail de destino válido.');
-      return;
-    }
-    if (!subject.trim() || !message.trim()) {
-      setError('Preencha o assunto e a mensagem.');
-      return;
-    }
-    setError('');
-    const body = [
-      message.trim(),
-      '',
-      '---',
-      'Enviado pelo FLOWTASK',
-      `Usuário: ${currentUser.name}`,
-      `E-mail: ${currentUser.email || 'Não informado'}`
-    ].join('\n');
-    window.location.href = `mailto:${destination}?subject=${encodeURIComponent(subject.trim())}&body=${encodeURIComponent(body)}`;
-  };
-
-  return (
-    <div className="max-w-2xl space-y-5">
-      <div>
-        <h1 className="text-2xl font-bold text-slate-900">Feedback e Correções</h1>
-        <p className="mt-1 text-sm text-slate-600">
-          Informe para qual e-mail deseja encaminhar sua mensagem. Ao continuar,
-          seu aplicativo de e-mail será aberto com o texto preenchido.
-        </p>
-      </div>
-      <form onSubmit={send} className="bg-white rounded-xl border p-5 space-y-4">
-        <label className="block text-sm font-semibold">
-          E-mail de destino
-          <input type="email" required className="block w-full border rounded p-2 mt-1"
-            placeholder="administrador@empresa.com.br" value={recipient}
-            onChange={e => setRecipient(e.target.value)} />
-        </label>
-        <label className="block text-sm font-semibold">
-          Assunto
-          <input required maxLength={150} className="block w-full border rounded p-2 mt-1"
-            placeholder="Assunto do feedback" value={subject}
-            onChange={e => setSubject(e.target.value)} />
-        </label>
-        <label className="block text-sm font-semibold">
-          Mensagem
-          <textarea required rows={6} maxLength={5000}
-            className="block w-full border rounded p-2 mt-1"
-            placeholder="Descreva sua sugestão ou problema" value={message}
-            onChange={e => setMessage(e.target.value)} />
-        </label>
-        {error && <p role="alert" className="text-sm text-red-700">{error}</p>}
-        <button type="submit" className="bg-indigo-700 text-white rounded px-4 py-2 font-semibold">
-          Abrir e-mail
-        </button>
-        <p className="text-xs text-slate-500">
-          A mensagem não é enviada automaticamente nem armazenada no Firebase.
-          Confira os dados e clique em Enviar no aplicativo de e-mail.
-        </p>
-      </form>
+/** Informações e suporte — sem formulário, gravação ou envio automático. */
+export const FeedbackView: React.FC = () => (
+  <div className="max-w-3xl space-y-6">
+    <div>
+      <h1 className="text-2xl font-bold text-slate-900">Sobre o FLOWTASK</h1>
+      <p className="mt-1 text-sm text-slate-600">Informações sobre o sistema e canais de suporte.</p>
     </div>
-  );
-};
+    <section className="rounded-xl border border-slate-200 bg-white p-6 space-y-4">
+      <div className="flex items-center gap-3">
+        <Info className="w-6 h-6 text-indigo-700" />
+        <h2 className="text-lg font-bold text-slate-900">FLOWTASK</h2>
+      </div>
+      <p className="text-sm text-slate-700">
+        Sistema de gestão de processos, acompanhamento de atividades e organização de fluxos de trabalho.
+      </p>
+      <p className="text-sm text-slate-700"><strong>Responsável pelo suporte:</strong> Administração do FLOWTASK.</p>
+    </section>
+    <section className="rounded-xl border border-slate-200 bg-white p-6 space-y-4">
+      <div className="flex items-center gap-3">
+        <AlertTriangle className="w-6 h-6 text-amber-600" />
+        <h2 className="text-lg font-bold text-slate-900">Erros, dúvidas e sugestões</h2>
+      </div>
+      <p className="text-sm text-slate-700">
+        Em caso de erro, dificuldade de acesso, falha no funcionamento ou sugestão de melhoria,
+        entre em contato com o administrador do sistema.
+      </p>
+      <div className="flex items-center gap-2 text-sm text-slate-700">
+        <Mail className="w-4 h-4 text-indigo-700" />
+        <span><strong>E-mail do administrador:</strong> <a className="text-indigo-700 hover:underline break-all" href={`mailto:${INITIAL_ADMIN_EMAIL}`}>{INITIAL_ADMIN_EMAIL}</a></span>
+      </div>
+      <p className="text-xs text-slate-500">
+        Ao relatar um problema, informe a tela em que ocorreu, o horário aproximado e uma descrição do erro.
+        Não compartilhe senhas ou informações sigilosas por e-mail.
+      </p>
+    </section>
+    <div className="flex items-center gap-2 text-xs text-slate-500">
+      <ShieldCheck className="w-4 h-4" />
+      <span>O suporte é realizado pelos administradores autorizados do FLOWTASK.</span>
+    </div>
+  </div>
+);
