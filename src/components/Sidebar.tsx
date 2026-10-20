@@ -170,7 +170,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
     },
     {
       id: 'feedback',
-      label: 'Feedback',
+      label: 'Sobre e Suporte',
       icon: MessageSquare,
     },
     {
@@ -200,7 +200,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
         <div className="hidden lg:block text-[10px] font-bold text-slate-400 uppercase tracking-wider px-3 py-1">
           Navegação
         </div>
-        {navItems.sort((a, b) => { const order = ['dashboard', 'all_tasks', 'reports', 'installment_maintenance', 'audit', 'advanced_settings']; return (order.includes(a.id) ? order.indexOf(a.id) : 99) - (order.includes(b.id) ? order.indexOf(b.id) : 99); }).map((item) => {
+        {navItems.sort((a, b) => { const order = ['dashboard', 'all_tasks', 'reports', 'installment_maintenance', 'audit', 'advanced_settings', 'feedback']; return (order.includes(a.id) ? order.indexOf(a.id) : 99) - (order.includes(b.id) ? order.indexOf(b.id) : 99); }).map((item) => {
           const isActive = currentView === item.id;
           const Icon = item.icon;
           return (
