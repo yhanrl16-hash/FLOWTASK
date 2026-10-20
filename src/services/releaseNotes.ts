@@ -1,6 +1,9 @@
 /** Atualize esta lista e APP_VERSION ao publicar uma nova versão do FLOWTASK. */
-export const APP_VERSION = '0.2.15';
+export const APP_VERSION = '0.2.16';
 export const RELEASE_NOTES = [
+  { version: '0.2.16', date: '20/10/2026', changes: ['Merge pull request #26 from yhanlopes23-arch/fix/free-admin-invitations-20261020
+
+Convites gratuitos exclusivos para administradores (Firebase Spark)'] },
   { version: '0.2.15', date: '20/10/2026', changes: ['chore: versão 0.2.13 comentários financeiros'] },
   { version: '0.2.13', date: '20/10/2026', changes: ['11 modelos financeiros e históricos contábeis selecionáveis com preenchimento automático, campos pendentes editáveis e valor por extenso.'] },
   { version: '0.2.14', date: '20/10/2026', changes: ['feat: adicionar 11 modelos financeiros com preenchimento por processo e valor por extenso'] },
