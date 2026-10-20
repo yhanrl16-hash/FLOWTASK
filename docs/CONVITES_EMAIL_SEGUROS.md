@@ -9,7 +9,7 @@ O administrador pode solicitar à Cloud Function `generateSecureInvitation` um t
 
 ## Antes de disponibilizar em produção
 
-1. Configurar e publicar Firebase Cloud Functions, instalar dependências em `functions/` e configurar `FLOWTASK_PUBLIC_URL` com a URL pública HTTPS do aplicativo.
+1. Configurar e publicar Firebase Cloud Functions, instalar dependências em `functions/` e confirmar que a URL pública configurada no backend (`https://flowtask.yhanrl16.workers.dev/`) continua correta.
 2. **Implementar a tela de ativação**: ler o parâmetro `invite` da URL, permitir login/cadastro por e-mail e senha, aguardar verificação de e-mail e chamar `redeemSecureInvitation`. Atualmente o link ainda não ativa a conta pela interface.
 3. Adaptar o fluxo legado de `claimAccount` e as regras `firestore.rules` para impedir caminhos alternativos de cadastro, e proteger a coleção `flowtaskSecureInvitations` contra acesso direto.
 4. Adicionar limites de frequência, App Check, revogação/reemissão e testes de autorização e concorrência.
