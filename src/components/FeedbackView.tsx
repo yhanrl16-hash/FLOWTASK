@@ -43,37 +43,35 @@ export const FeedbackView: React.FC<{ currentUser: User }> = ({ currentUser }) =
     const user = auth.currentUser;
     if (!user || !title.trim() || !description.trim() || !expected.trim()) return;
     setBusy(true); setError(''); setNotice('');
+    const subject = `[FLOWTASK] ${category} — ${title.trim()}`;
+    const body = [
+      'Novo feedback do FLOWTASK',
+      '',
+      `Solicitante: ${currentUser.name}`,
+      `E-mail do solicitante: ${user.email || 'Não informado'}`,
+      `Categoria: ${category}`,
+      `Título: ${title.trim()}`,
+      '',
+      'Descrição:',
+      description.trim(),
+      '',
+      'Resultado esperado:',
+      expected.trim()
+    ].join('\\n');
+    const mailto = `mailto:${INITIAL_ADMIN_EMAIL}?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(body)}`;
+    // Open the user's mail handler immediately, independent of Firestore permissions.
+    window.location.href = mailto;
     try {
-      const saved = await addDoc(feedbackCollection, {
+      await addDoc(feedbackCollection, {
         authorId: user.uid, author: currentUser.name, title: title.trim(),
         description: description.trim(), expected: expected.trim(), category,
         status: 'pendente', adminResponse: '', createdAt: serverTimestamp()
       });
-      const subject = `[FLOWTASK] ${category} — ${title.trim()}`;
-      const body = [
-        'Novo feedback do FLOWTASK',
-        '',
-        `Protocolo: ${saved.id}`,
-        `Solicitante: ${currentUser.name}`,
-        `E-mail do solicitante: ${user.email || 'Não informado'}`,
-        `Categoria: ${category}`,
-        `Título: ${title.trim()}`,
-        '',
-        'Descrição:',
-        description.trim(),
-        '',
-        'Resultado esperado:',
-        expected.trim(),
-        '',
-        'Este feedback também foi registrado na Central de Feedbacks do FLOWTASK.'
-      ].join('\\n');
-      const mailto = `mailto:${encodeURIComponent(INITIAL_ADMIN_EMAIL)}?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(body)}`;
       setTitle(''); setDescription(''); setExpected('');
-      setNotice('Feedback salvo no Firebase. Seu aplicativo de e-mail será aberto; confira a mensagem e clique em Enviar.');
-      window.location.href = mailto;
+      setNotice('E-mail preparado para o administrador e feedback salvo no Firebase. Confirme o envio no aplicativo de e-mail.');
     } catch (err) {
-      setError('Falha ao enviar: ' + (err instanceof Error ? err.message : String(err)));
-    } finally { setBusy(false); }
+      setError('O e-mail foi preparado, mas não foi possível salvar o feedback no Firebase. Verifique as regras do Firestore. Detalhes: ' + (err instanceof Error ? err.message : String(err)));
+    }    } finally { setBusy(false); }
   };
 
   const update = async (entry: FeedbackEntry, status: Status, response: string) => {
