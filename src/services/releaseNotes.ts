@@ -1,6 +1,7 @@
 /** Atualize esta lista e APP_VERSION ao publicar uma nova versão do FLOWTASK. */
-export const APP_VERSION = '0.2.19';
+export const APP_VERSION = '0.2.20';
 export const RELEASE_NOTES = [
+  { version: '0.2.20', date: '20/10/2026', changes: ['feat: admin-confirmed removal of user profile and invitation'] },
   { version: '0.2.19', date: '20/10/2026', changes: ['feat: atomic removal of FLOWTASK access and invitation by owner'] },
   { version: '0.2.18', date: '20/10/2026', changes: ['feat: Gmail API invitation sender with fresh admin authorization and scoped OAuth'] },
   { version: '0.2.17', date: '20/10/2026', changes: ['fix: escape multiline release note to restore production build'] },
