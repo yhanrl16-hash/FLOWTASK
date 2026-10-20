@@ -651,6 +651,13 @@ export const EditProcessModal: React.FC<EditProcessModalProps> = ({
           {/* TAB 1: GERAL & CATEGORIA */}
           {activeTab === 'geral' && (
             <div className="space-y-4">
+              <div className="rounded-xl border border-violet-200 bg-violet-50/50 p-3 space-y-2 ">
+                <h3 className="text-xs font-bold text-violet-800">Conferência de bloqueios no Sistema S</h3>
+                <p className="text-xs text-slate-600">Marque todos os bloqueios existentes para o titular.</p>
+                <div className="grid gap-2 sm:grid-cols-2">
+                  {availableClientBlocks.map(block => <label key={block} className="flex items-start gap-2 text-xs text-slate-800"><input type="checkbox" checked={selectedClientBlocks.includes(block)} onChange={e => setSelectedClientBlocks(prev => e.target.checked ? [...prev,block] : prev.filter(x => x !== block))}/><span>{block}</span></label>)}
+                </div>
+              </div>
               {/* Seletor das 3 Categorias */}
               <div className="p-3.5 bg-slate-50 border border-slate-200 rounded-xl">
                 <label className="block text-xs font-bold text-slate-800 uppercase tracking-wider mb-2">

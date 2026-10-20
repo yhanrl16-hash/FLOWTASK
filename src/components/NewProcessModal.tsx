@@ -1,3 +1,4 @@
+import { loadClientBlockCatalog } from '../services/clientBlocks';
 import { nextProcessNumber, processNumberExists } from '../utils/processNumber';
 import {FinancialSummary} from './FinancialSummary';
 import {buildFinancialSummary,FinancialSummarySource} from '../utils/financialSummary';
@@ -70,6 +71,8 @@ export const NewProcessModal: React.FC<NewProcessModalProps> = ({
   onCreateTask,
 }) => {
   const [processNumber] = useState(() => nextProcessNumber(existingTasks));
+  const [selectedClientBlocks, setSelectedClientBlocks] = useState<string[]>([]);
+  const availableClientBlocks = loadClientBlockCatalog();
   const [customValues,setCustomValues]=useState<Record<string,string>>({});
   const [clientId, setClientId] = useState('');
   const [formError, setFormError] = useState<string | null>(null);
@@ -655,6 +658,13 @@ export const NewProcessModal: React.FC<NewProcessModalProps> = ({
                 />
               </div>
 
+              <div className="rounded-xl border border-violet-200 bg-violet-50/50 p-3 space-y-2 sm:col-span-3">
+                <h3 className="text-xs font-bold text-violet-800">Conferência de bloqueios no Sistema S</h3>
+                <p className="text-xs text-slate-600">Marque todos os bloqueios existentes para o titular.</p>
+                <div className="grid gap-2 sm:grid-cols-2">
+                  {availableClientBlocks.map(block => <label key={block} className="flex items-start gap-2 text-xs text-slate-800"><input type="checkbox" checked={selectedClientBlocks.includes(block)} onChange={e => setSelectedClientBlocks(prev => e.target.checked ? [...prev,block] : prev.filter(x => x !== block))}/><span>{block}</span></label>)}
+                </div>
+              </div>
               <div>
                 <label className="block text-[11px] font-bold text-slate-700 mb-1">
                   Identificador / Nº do Processo *
