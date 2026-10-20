@@ -1,12 +1,8 @@
 /** Atualize esta lista e APP_VERSION ao publicar uma nova versão do FLOWTASK. */
 export const APP_VERSION = '0.2.7';
 export const RELEASE_NOTES = [
-  { version: '0.2.7', date: '20/10/2026', changes: ['Merge pull request #25 from yhanlopes23-arch/feature/secure-email-invitations-20261020
-
-feat: convites seguros por token e link no FLOWTASK'] },
-  { version: '0.2.6', date: '20/10/2026', changes: ['Merge pull request #24 from yhanlopes23-arch/feature/secure-email-invitations-20261020
-
-feat: base de convites por e-mail com token seguro e ativação verificada'] },
+  { version: '0.2.7', date: '20/10/2026', changes: ['PR #25: convites seguros por token e link no FLOWTASK.'] },
+  { version: '0.2.6', date: '20/10/2026', changes: ['PR #24: base de convites com token seguro e ativação verificada.'] },
   { version: '0.2.5', date: '20/10/2026', changes: ['fix: corrigir string inválida nas notas da versão 0.2.4'] },
   { version: '0.2.4', date: '20/10/2026', changes: ['PR #23: separação das custas cartorárias e restrição do vínculo do Sheets ao administrador.'] },
   { version: '0.2.3', date: '20/10/2026', changes: ['Login Google e acesso ao Sheets unificados na mesma conta.', 'Renovação de autorização sem trocar usuário e desconexão do Sheets sem encerrar a sessão.'] },
