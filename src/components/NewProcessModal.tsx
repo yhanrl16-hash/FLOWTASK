@@ -1,3 +1,4 @@
+import { nextProcessNumber, processNumberExists } from '../utils/processNumber';
 import {FinancialSummary} from './FinancialSummary';
 import {buildFinancialSummary,FinancialSummarySource} from '../utils/financialSummary';
 import {ConfiguredDataLists,ConfiguredProcessFields} from './ConfiguredProcessFields';
@@ -50,6 +51,7 @@ interface NewProcessModalProps {
   users: UserType[];
   currentUser: UserType;
   existingCount: number;
+  existingTasks: ProcessTask[];
   spreadsheetId: string | null;
   accessToken: string | null;
   onClose: () => void;
@@ -61,13 +63,13 @@ export const NewProcessModal: React.FC<NewProcessModalProps> = ({
   users,
   currentUser,
   existingCount,
+  existingTasks,
   spreadsheetId,
   accessToken,
   onClose,
   onCreateTask,
 }) => {
-  const nextNum = String(existingCount + 1).padStart(4, '0');
-  const [processNumber, setProcessNumber] = useState(`PROC-2026-${nextNum}`);
+  const [processNumber] = useState(() => nextProcessNumber(existingTasks));
   const [customValues,setCustomValues]=useState<Record<string,string>>({});
   const [clientId, setClientId] = useState('');
   const [formError, setFormError] = useState<string | null>(null);
