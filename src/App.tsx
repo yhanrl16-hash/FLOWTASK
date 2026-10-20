@@ -1,3 +1,4 @@
+import { canEditProcess } from './services/accessPolicy';
 import {AccessGate,useAccess} from './components/AccessGate';
 import {AccountManagementView} from './components/AccountManagementView';
 import {ExportDownloadNotice} from './components/ExportDownloadNotice';
@@ -505,6 +506,7 @@ export function App() {
   };
 
   const handleUpdateTask = (updatedTask: ProcessTask) => {
+    if (!canEditProcess(currentUser)) { window.alert('Você não possui permissão para alterar dados dos processos. Solicite autorização ao administrador.'); return; }
     const updated = tasks.map((t) => (t.id === updatedTask.id ? updatedTask : t));
     setTasks(updated);
     setSelectedTask(updatedTask);
@@ -739,7 +741,7 @@ export function App() {
           onOpenStageChange={(t) => setTaskForStageChange(t)}
           onOpenTransfer={(t) => setTaskForTransfer(t)}
           onUpdateTask={handleUpdateTask}
-          onOpenEdit={(t) => setTaskForEdit(t)}
+          onOpenEdit={(t) => { if (canEditProcess(currentUser)) setTaskForEdit(t); else window.alert('Edição restrita. Solicite permissão ao administrador.'); }}
           onDeleteTask={handleDeleteTask}
         />
       )}
@@ -757,7 +759,7 @@ export function App() {
         />
       )}
 
-      {taskForEdit && (
+      {taskForEdit && canEditProcess(currentUser) && (
         <EditProcessModal
           task={taskForEdit}
           stages={stages}
