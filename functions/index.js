@@ -1,11 +1,8 @@
 const { onCall, HttpsError } = require("firebase-functions/v2/https");
-const { defineSecret } = require("firebase-functions/params");
 const admin = require("firebase-admin");
 const { randomBytes, createHash, timingSafeEqual } = require("node:crypto");
 admin.initializeApp();
 const db = admin.firestore();
-const resendKey = defineSecret("RESEND_API_KEY");
-const sender = defineSecret("INVITE_FROM_EMAIL");
 const sha = value => createHash("sha256").update(value).digest("hex");
 const cleanEmail = value => String(value || "").trim().toLowerCase();
 const permissions = ["create", "edit", "delete", "approve", "transfer", "view_financial"];
@@ -24,7 +21,7 @@ async function requireAdmin(request) {
   return profile;
 }
 
-exports.sendSecureInvitation = onCall({ secrets: [resendKey, sender], enforceAppCheck: false }, async request => {
+exports.generateSecureInvitation = onCall(async request => {
   const administrator = await requireAdmin(request);
   const { name, email, role, departmentId, processPermissions = [] } = request.data || {};
   const targetEmail = cleanEmail(email);
@@ -48,19 +45,9 @@ exports.sendSecureInvitation = onCall({ secrets: [resendKey, sender], enforceApp
     expiresAt: admin.firestore.Timestamp.fromMillis(now + expiresInMs),
     status: "pending"
   });
-  const response = await fetch("https://api.resend.com/emails", {
-    method: "POST",
-    headers: { Authorization: `Bearer ${resendKey.value()}`, "Content-Type": "application/json" },
-    body: JSON.stringify({
-      from: sender.value(), to: [targetEmail], subject: "Convite para acessar o FLOWTASK",
-      text: `Você foi convidado para acessar o FLOWTASK. Abra o link em até 48 horas: ${link.toString()}\n\nSe não solicitou acesso, ignore esta mensagem.`
-    })
-  });
-  if (!response.ok) {
-    await inviteRef.delete();
-    fail("unavailable", "Não foi possível enviar o e-mail. Verifique a configuração do serviço de envio.");
-  }
-  return { sent: true, expiresInHours: 48 };
+  const message = `Olá, ${name.trim()}!\n\nVocê recebeu um convite para acessar o FLOWTASK.\n\nPerfil: ${role}\nDepartamento: ${dep.data().name}\n\nAcesse o link abaixo em até 48 horas:\n${link.toString()}\n\nEntre com o e-mail ${targetEmail} e confirme o endereço para ativar sua conta.\n\nSe não esperava este convite, ignore a mensagem.`;
+  return { link: link.toString(), message, expiresInHours: 48 };
+
 });
 
 exports.redeemSecureInvitation = onCall(async request => {
