@@ -442,6 +442,8 @@ export interface InstallmentMaintenanceData {
 }
 
 export interface ProcessTask {
+  /** Bloqueios identificados para o titular; opções administradas nas configurações. */
+  clientBlocks?: string[];
   installmentMaintenance?: InstallmentMaintenanceData;
   customFieldLabels?: Record<string, string>;
   /** Colunas originais da aba Dados Cadastrais do Google Sheets. */
