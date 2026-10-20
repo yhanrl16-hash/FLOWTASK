@@ -1,6 +1,7 @@
 /** Atualize esta lista e APP_VERSION ao publicar uma nova versão do FLOWTASK. */
-export const APP_VERSION = '0.2.7';
+export const APP_VERSION = '0.2.8';
 export const RELEASE_NOTES = [
+  { version: '0.2.8', date: '20/10/2026', changes: ['fix: reparar strings multilinha inválidas nas notas 0.2.6 e 0.2.7'] },
   { version: '0.2.7', date: '20/10/2026', changes: ['PR #25: convites seguros por token e link no FLOWTASK.'] },
   { version: '0.2.6', date: '20/10/2026', changes: ['PR #24: base de convites com token seguro e ativação verificada.'] },
   { version: '0.2.5', date: '20/10/2026', changes: ['fix: corrigir string inválida nas notas da versão 0.2.4'] },
