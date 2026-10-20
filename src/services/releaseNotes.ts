@@ -1,6 +1,7 @@
 /** Atualize esta lista e APP_VERSION ao publicar uma nova versão do FLOWTASK. */
-export const APP_VERSION = '0.2.17';
+export const APP_VERSION = '0.2.18';
 export const RELEASE_NOTES = [
+  { version: '0.2.18', date: '20/10/2026', changes: ['feat: Gmail API invitation sender with fresh admin authorization and scoped OAuth'] },
   { version: '0.2.17', date: '20/10/2026', changes: ['fix: escape multiline release note to restore production build'] },
   { version: '0.2.16', date: '20/10/2026', changes: ['Merge pull request #26 from yhanlopes23-arch/fix/free-admin-invitations-20261020\n\nConvites gratuitos exclusivos para administradores (Firebase Spark)'] },
   { version: '0.2.15', date: '20/10/2026', changes: ['chore: versão 0.2.13 comentários financeiros'] },
