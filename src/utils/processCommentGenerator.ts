@@ -315,7 +315,7 @@ export function generateAdminCancellationComment(task: ProcessTask): string {
   lines.push(`PROVISIONADO — VALOR A DEVOLVER AO CLIENTE: ${formatBRLCurrency(finalSummary.provisioned)}`);
 
 
-  return lines.join('\n');
+  return lines.join('\n') + generateProcessVariablesAppendix(task);
 }
 
 /**
@@ -423,7 +423,71 @@ export function generatePaymentComment(task: ProcessTask): string {
   const comment = `COMENTÁRIO PROC DE PAGAMENTO
 PGTO DE ${clientName}, INSCRITO NO CPF/MF SOB O Nº ${clientCpf} - REF ${refType} QUADRA ${quadraStr} LOTE ${loteStr} LOTEAMENTO ${loteamentoNorm} (PARA ESSE ACORDO HAVERA IDENIZACAO DE R$ ${formatDecimalBRL(indemnizacaoVal)} (${extensoIndenizacao}) EM ${clientParcWord} PARCELA(S) COM O VENCIMENTO. ${scheduleText}${lawyerBlock}${secondBlock}`;
 
-  return comment;
+  return comment + generateProcessVariablesAppendix(task);
+}
+
+
+/**
+ * Complemento automático: incorpora os campos preenchidos do processo sem
+ * expor metadados internos, trilhas de auditoria ou comentários anteriores.
+ * Limita a profundidade e quantidade para evitar ciclos e textos excessivos.
+ */
+export function generateProcessVariablesAppendix(task: ProcessTask): string {
+  const sections: string[] = [];
+  const topLevel: Array<[string, unknown]> = [
+    ['Número do processo', task.processNumber], ['Tipo do processo', task.processType],
+    ['Categoria', task.category], ['Nome da tarefa', task.taskName],
+    ['ID do cliente', task.clientId], ['Titular', task.clientName],
+    ['CPF/CNPJ do titular', task.clientDoc], ['Empreendimento', task.enterprise],
+    ['Loteamento', task.loteamento], ['Quadra', task.quadra], ['Lote', task.lote],
+    ['Sublote', task.sublote], ['Empresa/SPE', task.companySpe],
+    ['Responsável atual', task.currentAssignee], ['Responsável anterior', task.previousAssignee],
+    ['Departamento', task.department], ['Prioridade', task.priority],
+    ['Abertura', task.openedAt], ['Prazo', task.expectedEndAt],
+    ['Atribuição', task.assignedAt], ['Etapa atual', task.currentStageId],
+    ['Início da etapa', task.currentStageStartedAt],
+    ['Prazo da etapa', task.currentStageDeadlineAt],
+    ['Descrição', task.description], ['Observações', task.notes],
+    ['Possui pagamento', task.hasPayment], ['Arquivado', task.isArchived],
+    ['Data de arquivamento', task.archivedAt], ['Destino do arquivo', task.archiveDestination],
+    ['Observações de arquivamento', task.archiveNotes]
+  ];
+  const formatValue = (value: unknown): string => {
+    if (typeof value === 'boolean') return value ? 'SIM' : 'NÃO';
+    if (typeof value === 'number') return String(value);
+    if (typeof value === 'string') return /^\d{4}-\d{2}-\d{2}(?:T|$)/.test(value) ? formatDateBR(value) : value.trim();
+    return '';
+  };
+  const add = (label: string, value: unknown) => {
+    const formatted = formatValue(value);
+    if (formatted) sections.push(`${label}: ${formatted}`);
+  };
+  topLevel.forEach(([label, value]) => add(label, value));
+  if (task.clientBlocks?.length) sections.push(`BLOQUEIOS DO TITULAR (SISTEMA S): ${task.clientBlocks.join(' | ')}`);
+
+  const walk = (prefix: string, value: unknown, depth: number): void => {
+    if (depth > 4 || sections.length >= 200 || value === null || value === undefined) return;
+    if (Array.isArray(value)) {
+      value.slice(0, 30).forEach((item, index) => walk(`${prefix} / Item ${index + 1}`, item, depth + 1));
+      return;
+    }
+    if (typeof value === 'object') {
+      Object.entries(value as Record<string, unknown>).forEach(([key, nested]) => {
+        if (sections.length < 200 && !['password', 'token', 'secret', 'accessToken'].includes(key))
+          walk(`${prefix} / ${key}`, nested, depth + 1);
+      });
+      return;
+    }
+    add(prefix, value);
+  };
+  walk('Dados cadastrais', task.customFields, 0);
+  walk('Distrato', task.distratoData, 0);
+  walk('Cancelamento administrativo', task.adminCancellationData, 0);
+  walk('Acordo jurídico', task.agreementData, 0);
+  walk('Pagamento', task.payment, 0);
+  walk('Manutenção de parcelas', task.installmentMaintenance, 0);
+  if (!sections.length) return '';
+  return '\n\nDADOS COMPLEMENTARES DO PROCESSO\n' + sections.join('\n');
 }
 
 /**
