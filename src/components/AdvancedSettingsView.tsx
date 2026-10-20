@@ -1,3 +1,4 @@
+import { loadClientBlockCatalog, saveClientBlockCatalog } from '../services/clientBlocks';
 import {FormCatalogSettings} from './FormCatalogSettings';
 import React, { useRef, useState } from 'react';
 import { CalculationRule, DEFAULT_ADVANCED_SETTINGS, EditableSettings, loadAdvancedSettings, PROCESS_KINDS, SETTINGS_KEY, VARIABLES } from '../services/advancedSettings';
@@ -26,6 +27,9 @@ const empty = () => JSON.parse(JSON.stringify(DEFAULT_ADVANCED_SETTINGS)) as Edi
 
 export const AdvancedSettingsView: React.FC<{ tasks: ProcessTask[]; isAdmin: boolean }> = ({ tasks, isAdmin }) => {
   const [settings, setSettings] = useState<EditableSettings>(loadAdvancedSettings);
+  const [blockOptions, setBlockOptions] = useState<string[]>(loadClientBlockCatalog);
+  const [newBlockOption, setNewBlockOption] = useState('');
+  const [blockNotice, setBlockNotice] = useState('');
   const [official, setOfficial] = useState(loadOfficialFormulas);
   const [officialNotice, setOfficialNotice] = useState('');
   const [category, setCategory] = useState<ProcessTask['category']>('Distrato Unilateral');
@@ -97,6 +101,22 @@ export const AdvancedSettingsView: React.FC<{ tasks: ProcessTask[]; isAdmin: boo
   return <div className="max-w-5xl space-y-6 pb-12">
     <div><h1 className="text-2xl font-bold">Configurações de Cálculos e Textos</h1><p className="text-sm text-slate-600">Defina operações entre dados do sistema e modelos de comentários por tipo de processo.</p></div>
     <div className="p-3 bg-amber-50 border border-amber-200 rounded-lg text-sm text-amber-900">As regras configuradas calculam valores para uso nos textos, mas não substituem os cálculos financeiros oficiais nem alteram valores gravados nos processos. Configurações armazenadas somente neste navegador. A permissão administrativa exibida depende do perfil da interface, não de autenticação segura.</div>
+    <section className="bg-white border rounded-xl p-4 space-y-3">
+      <h2 className="font-bold text-lg">Bloqueios do titular</h2>
+      <p className="text-sm text-slate-600">Configure as opções disponíveis para marcação na edição dos processos. A remoção de uma opção não apaga bloqueios já registrados.</p>
+      <div className="flex flex-wrap gap-2">
+        {blockOptions.map(block => <span key={block} className="inline-flex items-center gap-2 rounded-lg bg-slate-100 px-3 py-2 text-xs">
+          {block}
+          <button type="button" disabled={!isAdmin} aria-label={`Remover ${block}`} className="text-rose-700 disabled:opacity-40" onClick={() => setBlockOptions(prev => prev.filter(x => x !== block))}>×</button>
+        </span>)}
+      </div>
+      <div className="flex gap-2">
+        <input aria-label="Novo tipo de bloqueio" disabled={!isAdmin} value={newBlockOption} onChange={e => setNewBlockOption(e.target.value)} className="flex-1 rounded border p-2 text-sm" placeholder="Novo tipo de bloqueio" maxLength={120}/>
+        <button type="button" disabled={!isAdmin || !newBlockOption.trim()} className="rounded bg-indigo-700 px-3 py-2 text-xs font-semibold text-white disabled:opacity-50" onClick={() => {setBlockOptions(prev => [...new Set([...prev,newBlockOption.trim()])]);setNewBlockOption('');}}>Adicionar</button>
+      </div>
+      <button type="button" disabled={!isAdmin} className="rounded border border-indigo-700 px-3 py-2 text-xs font-semibold text-indigo-700 disabled:opacity-50" onClick={() => {try {saveClientBlockCatalog(blockOptions);setBlockNotice('Bloqueios salvos neste navegador.');} catch {setBlockNotice('Não foi possível salvar os bloqueios.');}}}>Salvar opções de bloqueio</button>
+      {blockNotice && <p role="status" className="text-xs text-slate-600">{blockNotice}</p>}
+    </section>
     <FormCatalogSettings isAdmin={isAdmin}/>
     <section className="bg-white border rounded-xl p-4 space-y-4">
       <div><h2 className="font-bold text-lg">1. Operações oficiais editáveis</h2>
