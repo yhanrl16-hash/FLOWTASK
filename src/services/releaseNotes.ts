@@ -1,6 +1,9 @@
 /** Atualize esta lista e APP_VERSION ao publicar uma nova versão do FLOWTASK. */
-export const APP_VERSION = '0.2.6';
+export const APP_VERSION = '0.2.7';
 export const RELEASE_NOTES = [
+  { version: '0.2.7', date: '20/10/2026', changes: ['Merge pull request #25 from yhanlopes23-arch/feature/secure-email-invitations-20261020
+
+feat: convites seguros por token e link no FLOWTASK'] },
   { version: '0.2.6', date: '20/10/2026', changes: ['Merge pull request #24 from yhanlopes23-arch/feature/secure-email-invitations-20261020
 
 feat: base de convites por e-mail com token seguro e ativação verificada'] },
