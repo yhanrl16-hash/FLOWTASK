@@ -16,14 +16,14 @@ export async function claimAccount(){
   if((await tx.get(ref)).exists())return;
   const now=new Date().toISOString();
   if(email===INITIAL_ADMIN_EMAIL){
-   tx.set(ref,{id:user.uid,name:user.displayName||'Administrador inicial',email,role:'Administrador',canEditProcesses:true,department:INITIAL_DEPARTMENTS[0],departmentId:'initial-0',active:true,avatar:'',createdAt:now,updatedAt:now});
+   tx.set(ref,{id:user.uid,name:user.displayName||'Administrador inicial',email,role:'Administrador',canEditProcesses:true,processPermissions:['create','edit','delete','approve','transfer','view_financial'],department:INITIAL_DEPARTMENTS[0],departmentId:'initial-0',active:true,avatar:'',createdAt:now,updatedAt:now});
    INITIAL_DEPARTMENTS.forEach((name,i)=>tx.set(doc(accessDb,'flowtaskDepartments',`initial-${i}`),{id:`initial-${i}`,name,active:true}));
    return;
   }
   const inviteRef=doc(accessDb,'flowtaskInvitations',email);const invitation=await tx.get(inviteRef);
   const data=invitation.data() as AccessInvitation|undefined;
   if(!data?.active||data.claimedUid&&data.claimedUid!==user.uid)throw Error('Acesso não autorizado. Solicite seu cadastro ao administrador.');
-  tx.set(ref,{id:user.uid,name:data.name,email,role:data.role,canEditProcesses:data.canEditProcesses===true,department:data.department,departmentId:data.departmentId,active:true,avatar:'',createdAt:now,updatedAt:now});
+  tx.set(ref,{id:user.uid,name:data.name,email,role:data.role,canEditProcesses:data.canEditProcesses===true,processPermissions:data.processPermissions||[],department:data.department,departmentId:data.departmentId,active:true,avatar:'',createdAt:now,updatedAt:now});
   tx.update(inviteRef,{claimedUid:user.uid});
  });
 }
@@ -35,9 +35,9 @@ export async function authorizeAccount(data:Omit<AccessInvitation,'claimedUid'|'
  validateAccount(data,departments);const email=normalizeEmail(data.email);
  await runTransaction(accessDb,async tx=>{const ref=doc(accessDb,'flowtaskInvitations',email);const existing=await tx.get(ref);if(existing.exists())throw Error('Este e-mail já foi cadastrado. Edite o cadastro existente.');tx.set(ref,{...data,departmentId:departments.find(d=>d.name===data.department&&d.active)!.id,name:data.name.trim(),email,claimedUid:null,updatedAt:new Date().toISOString()});});
 }
-export async function updateAccount(profile:AccountProfile,changes:Partial<Pick<AccountProfile,'name'|'role'|'department'|'active'|'canEditProcesses'>>,departments:Department[]){
+export async function updateAccount(profile:AccountProfile,changes:Partial<Pick<AccountProfile,'name'|'role'|'department'|'active'|'canEditProcesses'|'processPermissions'>>,departments:Department[]){
  const next={...profile,...changes};validateAccount(next,departments);const departmentId=departments.find(d=>d.name===next.department&&d.active)!.id;
- await runTransaction(accessDb,async tx=>{const inviteRef=doc(accessDb,'flowtaskInvitations',profile.email);const invite=await tx.get(inviteRef);tx.update(doc(accessDb,'flowtaskAccounts',profile.id),{...changes,departmentId,updatedAt:new Date().toISOString()});if(invite.exists())tx.update(inviteRef,{name:next.name,role:next.role,canEditProcesses:next.canEditProcesses===true,department:next.department,departmentId,active:next.active,updatedAt:new Date().toISOString()});});
+ await runTransaction(accessDb,async tx=>{const inviteRef=doc(accessDb,'flowtaskInvitations',profile.email);const invite=await tx.get(inviteRef);tx.update(doc(accessDb,'flowtaskAccounts',profile.id),{...changes,departmentId,updatedAt:new Date().toISOString()});if(invite.exists())tx.update(inviteRef,{name:next.name,role:next.role,canEditProcesses:next.canEditProcesses===true,processPermissions:next.processPermissions||[],department:next.department,departmentId,active:next.active,updatedAt:new Date().toISOString()});});
 }
 export const setInvitationActive=(email:string,active:boolean)=>updateDoc(doc(accessDb,'flowtaskInvitations',email),{active,updatedAt:new Date().toISOString()});
 export async function addDepartment(name:string){if(!name.trim())throw Error('Informe o departamento.');const id=crypto.randomUUID();await setDoc(doc(accessDb,'flowtaskDepartments',id),{id,name:name.trim(),active:true});}

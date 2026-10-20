@@ -2,9 +2,9 @@ import type {User,UserRole} from '../types';
 export const INITIAL_ADMIN_EMAIL='yhanrl16@gmail.com';
 export const ACCESS_ROLES:UserRole[]=['Administrador','Gestor','Responsável','Aprovador','Visualização'];
 export const INITIAL_DEPARTMENTS=['Gestão Geral','Conferência & Escrituração','Diretoria & Controladoria','Financeiro & Contas a Pagar','Operações Administrativas','Auditoria Interna','Jurídico','Atendimento & Contratos'];
-export type AccountProfile=User&{canEditProcesses?:boolean;departmentId:string;active:boolean;createdAt:string;updatedAt:string};
+export type AccountProfile=User&{processPermissions?:ProcessPermission[];canEditProcesses?:boolean;departmentId:string;active:boolean;createdAt:string;updatedAt:string};
 export type Department={id:string;name:string;active:boolean};
-export type AccessInvitation={email:string;name:string;role:UserRole;department:string;departmentId:string;active:boolean;canEditProcesses?:boolean;claimedUid:string|null;updatedAt:string};
+export type AccessInvitation={email:string;name:string;role:UserRole;department:string;departmentId:string;active:boolean;processPermissions?:ProcessPermission[];canEditProcesses?:boolean;claimedUid:string|null;updatedAt:string};
 export const normalizeEmail=(value:string)=>value.trim().toLowerCase();
 export function validateAccount(value:{name:string;email:string;role:UserRole;department:string},departments:Department[]){
  if(!value.name.trim()||!/^\S+@\S+\.\S+$/.test(normalizeEmail(value.email)))throw Error('Informe nome e e-mail válidos.');
@@ -15,5 +15,21 @@ export function canAccess(profile:AccountProfile|null,verified:boolean,departmen
 
 /** Somente administradores ou usuários expressamente autorizados podem editar processos. */
 export function canEditProcess(profile: AccountProfile | null): boolean {
-  return Boolean(profile?.active && (profile.role === 'Administrador' || profile.canEditProcesses === true));
+  return hasProcessPermission(profile, 'edit');
+}
+
+export const PROCESS_PERMISSIONS = [
+  { id: 'create', label: 'Criar processos' },
+  { id: 'edit', label: 'Editar dados dos processos' },
+  { id: 'delete', label: 'Excluir processos' },
+  { id: 'approve', label: 'Aprovar e alterar etapas' },
+  { id: 'transfer', label: 'Transferir processos' },
+  { id: 'view_financial', label: 'Visualizar valores financeiros' }
+] as const;
+export type ProcessPermission = typeof PROCESS_PERMISSIONS[number]['id'];
+export function hasProcessPermission(profile: AccountProfile | null, permission: ProcessPermission): boolean {
+  if (!profile?.active) return false;
+  if (profile.role === 'Administrador') return true;
+  if (profile.processPermissions) return profile.processPermissions.includes(permission);
+  return permission === 'edit' && profile.canEditProcesses === true;
 }
