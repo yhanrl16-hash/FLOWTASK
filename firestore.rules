@@ -21,14 +21,14 @@ service cloud.firestore {
     (!root() && get(/databases/$(database)/documents/flowtaskInvitations/$(email())).data.active==true && getAfter(/databases/$(database)/documents/flowtaskInvitations/$(email())).data.claimedUid==uid && request.resource.data.name==get(/databases/$(database)/documents/flowtaskInvitations/$(email())).data.name && request.resource.data.role==get(/databases/$(database)/documents/flowtaskInvitations/$(email())).data.role && request.resource.data.canEditProcesses==get(/databases/$(database)/documents/flowtaskInvitations/$(email())).data.canEditProcesses && request.resource.data.processPermissions==get(/databases/$(database)/documents/flowtaskInvitations/$(email())).data.processPermissions && request.resource.data.department==get(/databases/$(database)/documents/flowtaskInvitations/$(email())).data.department && request.resource.data.departmentId==get(/databases/$(database)/documents/flowtaskInvitations/$(email())).data.departmentId && request.resource.data.active==true)
    );
    allow update: if admin() && resource.data.email!='yhanrl16@gmail.com' && validProfile(request.resource.data,uid) && request.resource.data.id==resource.data.id && request.resource.data.email==resource.data.email && request.resource.data.createdAt==resource.data.createdAt;
-   allow delete: if false;
+   allow delete: if admin() && root() && uid!=request.auth.uid && resource.data.email!='yhanrl16@gmail.com' && (!exists(/databases/$(database)/documents/flowtaskInvitations/$(resource.data.email)) || !existsAfter(/databases/$(database)/documents/flowtaskInvitations/$(resource.data.email)));
   }
   match /flowtaskInvitations/{key} {
    allow get: if verified() && (email()==key || admin());
    allow list: if admin();
    allow create: if admin() && key!='yhanrl16@gmail.com' && validInvite(request.resource.data,key) && request.resource.data.claimedUid==null;
    allow update: if (admin() && validInvite(request.resource.data,key) && request.resource.data.claimedUid==resource.data.claimedUid) || (verified() && email()==key && resource.data.active==true && resource.data.claimedUid==null && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['claimedUid']) && request.resource.data.claimedUid==request.auth.uid && getAfter(memberPath()).data.email==key);
-   allow delete: if false;
+   allow delete: if admin() && root() && key!='yhanrl16@gmail.com' && (resource.data.claimedUid==null || !existsAfter(/databases/$(database)/documents/flowtaskAccounts/$(resource.data.claimedUid)));
   }
   match /flowtaskDepartments/{id} {
    allow read: if (verified() && exists(memberPath())) || bootstrap();
