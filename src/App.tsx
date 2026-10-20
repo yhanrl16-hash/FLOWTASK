@@ -68,6 +68,7 @@ export function App() {
   const currentUser=access.profile;
   const [notifications, setNotifications] = useState<NotificationItem[]>([]);
   const [currentView, setCurrentView] = useState<NavView>('dashboard');
+  const [settingsTab, setSettingsTab] = useState<'general' | 'accounts' | 'rules' | 'stages'>('general');
 
   // Google Sheets & Authentication States
   const [firebaseUser, setFirebaseUser] = useState<FirebaseUser | null>(null);
@@ -563,12 +564,11 @@ export function App() {
           currentView={currentView}
           onSelectView={(view) => {
             setSelectedTask(null);
-            if (view === 'stage_config') {
-              setShowStageManagerModal(true);
-            } else {
-              setCustomFilter(undefined);
-              setCurrentView(view);
-            }
+            if (view === 'accounts') setSettingsTab('accounts');
+            else if (view === 'rules_config') setSettingsTab('rules');
+            else if (view === 'stage_config') setSettingsTab('stages');
+            setCustomFilter(undefined);
+            setCurrentView(['accounts', 'rules_config', 'stage_config'].includes(view) ? 'advanced_settings' : view);
           }}
           currentUser={currentUser}
           tasks={tasks}
@@ -710,14 +710,38 @@ export function App() {
 
           {currentView === 'installment_maintenance' && <InstallmentMaintenanceView tasks={tasks} onSave={(id,data)=>{const updated=tasks.map(t=>t.id===id?{...t,installmentMaintenance:data}:t);setTasks(updated);triggerAutoSyncIfEnabled(updated);}}/>}
 
-          {currentView === 'rules_config' && (
-            <RulesAndCalcConfigView />
-          )}
-
-          {currentView === 'accounts' && <AccountManagementView/>}
-
-          {currentView === 'advanced_settings' && (
-            <AdvancedSettingsView tasks={tasks} isAdmin={currentUser.role === 'Administrador'} />
+          {(['advanced_settings', 'rules_config', 'accounts', 'stage_config'] as NavView[]).includes(currentView) && (
+            <section className="space-y-5">
+              <header>
+                <h1 className="text-2xl font-bold text-slate-900">Central de Configurações</h1>
+                <p className="mt-1 text-sm text-slate-600">Gerencie todas as configurações do FLOWTASK em um só lugar.</p>
+              </header>
+              <nav className="flex flex-wrap gap-2 border-b border-slate-200 pb-3" aria-label="Seções das configurações">
+                {([
+                  ['general', 'Configurações gerais'],
+                  ['accounts', 'Usuários e departamentos'],
+                  ['rules', 'Regras e cálculos'],
+                  ['stages', 'Etapas dos processos']
+                ] as const).filter(([tab]) => tab !== 'accounts' && tab !== 'stages' || currentUser.role === 'Administrador').map(([tab, label]) => (
+                  <button key={tab} type="button" onClick={() => setSettingsTab(tab)}
+                    aria-current={settingsTab === tab ? 'page' : undefined}
+                    className={`rounded-lg px-4 py-2 text-sm font-semibold ${settingsTab === tab ? 'bg-indigo-700 text-white' : 'border border-slate-200 bg-white text-slate-700 hover:bg-slate-50'}`}>
+                    {label}
+                  </button>
+                ))}
+              </nav>
+              {settingsTab === 'general' && <AdvancedSettingsView tasks={tasks} isAdmin={currentUser.role === 'Administrador'} />}
+              {settingsTab === 'accounts' && currentUser.role === 'Administrador' && <AccountManagementView />}
+              {settingsTab === 'rules' && <RulesAndCalcConfigView />}
+              {settingsTab === 'stages' && currentUser.role === 'Administrador' && (
+                <div className="rounded-xl border bg-white p-5 space-y-3">
+                  <h2 className="text-lg font-semibold">Etapas dos processos</h2>
+                  <p className="text-sm text-slate-600">Cadastre e organize as etapas e os fluxos dos processos.</p>
+                  <button type="button" onClick={() => setShowStageManagerModal(true)}
+                    className="rounded-lg bg-indigo-700 px-4 py-2 text-sm font-semibold text-white">Abrir gerenciador de etapas</button>
+                </div>
+              )}
+            </section>
           )}
 
           {currentView === 'feedback' && (
