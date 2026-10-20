@@ -25,10 +25,12 @@ exports.generateSecureInvitation = onCall(async request => {
   const administrator = await requireAdmin(request);
   const { name, email, role, departmentId, processPermissions = [] } = request.data || {};
   const targetEmail = cleanEmail(email);
+  if (role === "Administrador") fail("permission-denied", "Convites administrativos exigem provisionamento supervisionado.");
   if (!/^\S+@\S+\.\S+$/.test(targetEmail) || typeof name !== "string" || !name.trim() || name.length > 120)
     fail("invalid-argument", "Nome ou e-mail inválido.");
   if (!roles.includes(role) || !Array.isArray(processPermissions) || processPermissions.some(p => !permissions.includes(p)))
     fail("invalid-argument", "Perfil ou permissões inválidos.");
+  if (processPermissions.length !== new Set(processPermissions).size) fail("invalid-argument", "Permissões duplicadas.");
   const dep = await db.collection("flowtaskDepartments").doc(String(departmentId || "")).get();
   if (!dep.exists || !dep.data().active) fail("invalid-argument", "Departamento inválido.");
   const token = randomBytes(32).toString("base64url");
@@ -81,4 +83,33 @@ exports.redeemSecureInvitation = onCall(async request => {
     tx.update(ref, { status: "redeemed", redeemedAt: admin.firestore.FieldValue.serverTimestamp(), redeemedBy: user.uid });
   });
   return { activated: true };
+});
+
+exports.listSecureInvitations = onCall(async request => {
+  await requireAdmin(request);
+  const snapshot = await db.collection("flowtaskSecureInvitations").orderBy("createdAt", "desc").limit(100).get();
+  return { invitations: snapshot.docs.map(doc => {
+    const data = doc.data();
+    return {
+      id: doc.id, name: data.name, email: data.email, role: data.role,
+      department: data.department, status: data.status === "pending" && data.expiresAt.toMillis() <= Date.now() ? "expired" : data.status,
+      createdByName: data.createdByName || "", createdAt: data.createdAt.toDate().toISOString(),
+      expiresAt: data.expiresAt.toDate().toISOString()
+    };
+  }) };
+});
+
+exports.revokeSecureInvitation = onCall(async request => {
+  await requireAdmin(request);
+  const id = request.data?.id;
+  if (typeof id !== "string" || !/^[a-f0-9]{64}$/.test(id))
+    fail("invalid-argument", "Identificador de convite inválido.");
+  const ref = db.collection("flowtaskSecureInvitations").doc(id);
+  await db.runTransaction(async tx => {
+    const doc = await tx.get(ref);
+    if (!doc.exists) fail("not-found", "Convite não encontrado.");
+    if (doc.data().status !== "pending") fail("failed-precondition", "Convite não está pendente.");
+    tx.update(ref, { status: "revoked", revokedAt: admin.firestore.FieldValue.serverTimestamp(), revokedBy: request.auth.uid });
+  });
+  return { revoked: true };
 });
