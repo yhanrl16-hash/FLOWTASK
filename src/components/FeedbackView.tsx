@@ -3,6 +3,7 @@ import { collection, addDoc, doc, onSnapshot, query, where, updateDoc, serverTim
 import { auth } from '../services/googleAuth';
 import { accessDb } from '../services/accountAccess';
 import { User } from '../types';
+import { INITIAL_ADMIN_EMAIL } from '../services/accessPolicy';
 
 type Status = 'pendente' | 'em_analise' | 'resolvido';
 type FeedbackEntry = {
@@ -43,13 +44,33 @@ export const FeedbackView: React.FC<{ currentUser: User }> = ({ currentUser }) =
     if (!user || !title.trim() || !description.trim() || !expected.trim()) return;
     setBusy(true); setError(''); setNotice('');
     try {
-      await addDoc(feedbackCollection, {
+      const saved = await addDoc(feedbackCollection, {
         authorId: user.uid, author: currentUser.name, title: title.trim(),
         description: description.trim(), expected: expected.trim(), category,
         status: 'pendente', adminResponse: '', createdAt: serverTimestamp()
       });
+      const subject = `[FLOWTASK] ${category} — ${title.trim()}`;
+      const body = [
+        'Novo feedback do FLOWTASK',
+        '',
+        `Protocolo: ${saved.id}`,
+        `Solicitante: ${currentUser.name}`,
+        `E-mail do solicitante: ${user.email || 'Não informado'}`,
+        `Categoria: ${category}`,
+        `Título: ${title.trim()}`,
+        '',
+        'Descrição:',
+        description.trim(),
+        '',
+        'Resultado esperado:',
+        expected.trim(),
+        '',
+        'Este feedback também foi registrado na Central de Feedbacks do FLOWTASK.'
+      ].join('\\n');
+      const mailto = `mailto:${encodeURIComponent(INITIAL_ADMIN_EMAIL)}?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(body)}`;
       setTitle(''); setDescription(''); setExpected('');
-      setNotice('Feedback enviado ao administrador com sucesso.');
+      setNotice('Feedback salvo no Firebase. Seu aplicativo de e-mail será aberto; confira a mensagem e clique em Enviar.');
+      window.location.href = mailto;
     } catch (err) {
       setError('Falha ao enviar: ' + (err instanceof Error ? err.message : String(err)));
     } finally { setBusy(false); }
@@ -69,7 +90,7 @@ export const FeedbackView: React.FC<{ currentUser: User }> = ({ currentUser }) =
   const pendingCount = entries.filter(entry => entry.status === 'pendente').length;
   return <div className="space-y-5 max-w-4xl">
     <div><h1 className="text-2xl font-bold text-slate-900">{isAdmin ? 'Central de Feedbacks' : 'Feedback e Correções'}</h1>
-      <p className="text-sm text-slate-600">{isAdmin ? `Recebidos em tempo real · ${pendingCount} pendente(s)` : 'Envie sugestões e problemas diretamente ao administrador e acompanhe as respostas.'}</p></div>
+      <p className="text-sm text-slate-600">{isAdmin ? `Recebidos em tempo real · ${pendingCount} pendente(s)` : 'Registre sugestões no Firebase e abra seu e-mail com a mensagem endereçada ao administrador. O envio do e-mail precisa ser confirmado por você.'}</p></div>
     {error && <div role="alert" className="rounded-lg bg-red-50 border border-red-200 p-3 text-sm text-red-800">{error}</div>}
     {notice && <div role="status" className="rounded-lg bg-green-50 border border-green-200 p-3 text-sm text-green-800">{notice}</div>}
     <form onSubmit={submit} className="bg-white rounded-xl border p-4 space-y-3">
