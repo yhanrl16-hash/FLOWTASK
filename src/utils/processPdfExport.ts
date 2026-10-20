@@ -1,3 +1,4 @@
+import {downloadPdf} from './exportDownload';
 import { appendProcessChecklist } from './processChecklist';
 import {appendFinancialSummary} from './appendFinancialSummary';
 import { optionalIptuPeriod, administrativeChargeSummary } from './administrativeCharges';
@@ -280,7 +281,7 @@ export function exportProcessFullPDF(task: ProcessTask, stages: Stage[] = []) {
         'Status Notificação Cartório:', adm.cartorioStatus || 'Não informado',
       ],
       [
-        'IPTU em Aberto Proporcional:', formatBRL(adm.calculationDate ? optionalIptuPeriod(adm.calculationDate, adm.iptuBaseValue, adm.iptuAdminRate, adm.iptuStartDate, adm.iptuRevenueItems).totalPendingAmount : adm.iptuPendingAmount),
+        'IPTU em Aberto Proporcional:', formatBRL(adm.calculationDate ? optionalIptuPeriod(adm.calculationDate, adm.iptuBaseValue, adm.iptuAdminRate, adm.iptuStartDate, adm.iptuRevenueItems,adm.iptuYearDivisor).totalPendingAmount : adm.iptuPendingAmount),
         'Taxa Administrativa de IPTU:', `${adm.iptuAdminRate}% (${adm.calculationDate ? optionalIptuPeriod(adm.calculationDate, 0, 0, adm.iptuStartDate).daysElapsed + ' dias' : adm.iptuProportionalMonths + ' meses'})`,
       ],
     ];
@@ -335,17 +336,17 @@ export function exportProcessFullPDF(task: ProcessTask, stages: Stage[] = []) {
     }
 
     if (adm.calculationDate || adm.additionalRevenues?.length || adm.iptuRevenueItems?.length || adm.costRevenueItems?.length) {
-      const period = optionalIptuPeriod(adm.calculationDate || '', adm.iptuBaseValue, adm.iptuAdminRate, adm.iptuStartDate, adm.iptuRevenueItems);
+      const period = optionalIptuPeriod(adm.calculationDate || '', adm.iptuBaseValue, adm.iptuAdminRate, adm.iptuStartDate, adm.iptuRevenueItems,adm.iptuYearDivisor);
       autoTable(doc, {
         startY: currentY,
         head: [['Receita / Encargo', 'Período', 'Valor', 'Tratamento']],
         body: [
           ...(adm.calculationDate ? [['IPTU proporcional com taxa', `${period.startOfYearFormatted} a ${period.calcDateFormatted} (${period.daysElapsed} dias)`, formatBRL(period.totalPendingAmount), 'Encargo administrativo']] : []),
-          ...period.itemResults.map(item => [item.description || 'IPTU / receita', `${item.period || ''} · ${item.year}`, formatBRL(item.calculatedAmount), item.future ? 'Exercício futuro: não somado' : item.isProportional ? `Anual ${formatBRL(item.amount)} × ${period.daysInLastYear}/${period.totalDaysInYear}` : `Integral: ${formatBRL(item.amount)}`]),
+          ...period.itemResults.map(item => [item.description || 'IPTU / receita', `${item.period || ''} · ${item.year}`, formatBRL(item.calculatedAmount), item.future ? 'Exercício futuro: não somado' : item.isProportional ? `Anual ${formatBRL(item.amount)} × ${period.daysInLastYear}/${period.calculationYearDays}` : `Integral: ${formatBRL(item.amount)}`]),
           ['Custas de cartório — base', 'Não informado', formatBRL(adm.cartorioCostsAmount), 'Valor integral'],
           ...(adm.costRevenueItems || []).map(item => [item.description || 'Custa sem descrição', item.period || 'Não informado', formatBRL(item.amount), 'Custa exceto IPTU — integral']),
           ['Subtotal de custas', '', formatBRL(administrativeChargeSummary(adm).costsAmount), 'Base + receitas de custas'],
-          ['Total geral das receitas e custas', '', formatBRL(administrativeChargeSummary(adm).total), 'Soma dos grupos; não é desconto automático'],
+          ['Total geral das receitas e custas', '', formatBRL(administrativeChargeSummary(adm).total), 'IPTU e custas abatem; receitas avulsas conforme marcação'],
           ...(adm.additionalRevenues || []).map(item => [item.description || 'Receita sem descrição', item.period || 'Não informado', formatBRL(item.amount), item.discountFromRefund ? 'Descontar da restituição' : 'Somente registro']),
         ], theme: 'grid', styles: { fontSize: 8, cellPadding: 2 }, margin: { left: 14, right: 14, bottom: 18 },
       });
@@ -550,7 +551,7 @@ export function exportProcessFullPDF(task: ProcessTask, stages: Stage[] = []) {
     );
   }
 
-  doc.save(`Relatorio_Processo_${task.processNumber}_${new Date().toISOString().slice(0, 10)}.pdf`);
+  downloadPdf(doc, `Relatorio_Processo_${task.processNumber}_${new Date().toISOString().slice(0, 10)}.pdf`);
 }
 
 /**
@@ -691,6 +692,6 @@ export function exportArchiveRemittancePDF(tasks: ProcessTask[], singleProcessNu
     );
   }
 
-  doc.save(`Guia_Remessa_Arquivo_Financeiro_${new Date().toISOString().slice(0, 10)}.pdf`);
+  downloadPdf(doc, `Guia_Remessa_Arquivo_Financeiro_${new Date().toISOString().slice(0, 10)}.pdf`);
 }
 

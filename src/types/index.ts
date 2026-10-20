@@ -336,6 +336,7 @@ export interface AdminConferenceData {
 }
 
 export interface RefundDeduction {
+  includedInCharges?: boolean; // Apenas discriminação de IPTU/custas já abatidos automaticamente.
   id: string;
   installment: string;
   dueDate: string;
@@ -364,6 +365,7 @@ export interface AdditionalRevenue {
 }
 
 export interface AdministrativeCancellationData {
+  iptuYearDivisor?: number; // Divisor configurado no processo; padrão 360.
   /** Resultado final calculado para devolução; distinto do campo bruto legado provisionedAmount. */
   provisionedRefundAmount?: number;
   iptuStartDate?: string;
@@ -431,7 +433,16 @@ export interface AdministrativeCancellationData {
   forwardingStatusText?: string; // ex: "PROCESSO ENCAMINHADO PARA CONFERENCIA E APROVACAO"
 }
 
+export interface InstallmentMaintenanceData {
+  totalAmount: number;
+  count: number;
+  fixedCents: Record<number, number>;
+  rows: {number: number; amountCents: number; isFixed: boolean}[];
+  updatedAt: string;
+}
+
 export interface ProcessTask {
+  installmentMaintenance?: InstallmentMaintenanceData;
   customFieldLabels?: Record<string, string>;
   /** Colunas originais da aba Dados Cadastrais do Google Sheets. */
   customFields?: Record<string, string>;

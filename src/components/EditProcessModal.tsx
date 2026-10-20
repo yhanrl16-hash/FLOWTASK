@@ -275,6 +275,7 @@ export const EditProcessModal: React.FC<EditProcessModalProps> = ({
 
   const [iptuCosts, setIptuCosts] = useState<number>(initAdmin.iptuCostsAmount || 0);
   const [iptuBase, setIptuBase] = useState<number>(initAdmin.iptuBaseValue || 0);
+  const [iptuDivisor,setIptuDivisor]=useState<number>(initAdmin.iptuYearDivisor ?? 360);
   const [iptuRate, setIptuRate] = useState<number>(initAdmin.iptuAdminRate ?? 10);
   const [calculationDate, setCalculationDate] = useState<string>(initAdmin.calculationDate || '');
   const [iptuStartDate, setIptuStartDate] = useState<string>(initAdmin.iptuStartDate || '');
@@ -283,8 +284,8 @@ export const EditProcessModal: React.FC<EditProcessModalProps> = ({
   const [additionalRevenues, setAdditionalRevenues] = useState<AdditionalRevenue[]>(initAdmin.additionalRevenues || []);
 
   const inspectionValidation = validateInspectionPhotoDate(photoDate);
-  const iptuAdminCalc = optionalIptuPeriod(calculationDate, iptuBase, iptuRate, iptuStartDate, allowedCostItems(iptuRevenueItems,category));
-  const financialSummarySource:FinancialSummarySource={category,distratoData:{paidPrincipalAmount:principal,contractInterestAmount:interest,monetaryCorrectionAmount:correction,additionAmount:addition,discountAmount:discount,assignmentOfRightsAmount:cession,retentionPercentage:retentionPct,...distratoTotals},agreementData:{agreementAmount,iptuWithheldAmount,netAmountToReceive:netAgreementToReceive},adminCancellationData:category==='Acordo Jurídico'?undefined:{...initAdmin,calculationDate,iptuBaseValue:iptuBase,iptuAdminRate:iptuRate,iptuStartDate,iptuRevenueItems:allowedCostItems(iptuRevenueItems,category),costRevenueItems:allowedCostItems(costRevenueItems,category),additionalRevenues,cartorioCostsAmount:cartorioCosts,iptuCostsAmount:iptuCosts,iptuPendingAmount:iptuAdminCalc.totalPendingAmount}};
+  const iptuAdminCalc = optionalIptuPeriod(calculationDate, iptuBase, iptuRate, iptuStartDate, allowedCostItems(iptuRevenueItems,category),iptuDivisor);
+  const financialSummarySource:FinancialSummarySource={category,distratoData:{paidPrincipalAmount:principal,contractInterestAmount:interest,monetaryCorrectionAmount:correction,additionAmount:addition,discountAmount:discount,assignmentOfRightsAmount:cession,retentionPercentage:retentionPct,...distratoTotals},agreementData:{agreementAmount,iptuWithheldAmount,netAmountToReceive:netAgreementToReceive},adminCancellationData:category==='Acordo Jurídico'?undefined:{...initAdmin,calculationDate,iptuBaseValue:iptuBase,iptuAdminRate:iptuRate,iptuYearDivisor:iptuDivisor,iptuStartDate,iptuRevenueItems:allowedCostItems(iptuRevenueItems,category),costRevenueItems:allowedCostItems(costRevenueItems,category),additionalRevenues,cartorioCostsAmount:cartorioCosts,iptuCostsAmount:iptuCosts,iptuPendingAmount:iptuAdminCalc.totalPendingAmount}};
   const finalSummary=buildFinancialSummary(financialSummarySource);
 
   // Sub-abas de Edição
@@ -481,7 +482,7 @@ export const EditProcessModal: React.FC<EditProcessModalProps> = ({
         cartorioCostsAmount: cartorioCosts,
         iptuCostsAmount: iptuCosts,
         iptuBaseValue: iptuBase,
-        iptuAdminRate: iptuRate,
+        iptuAdminRate: iptuRate, iptuYearDivisor:iptuDivisor,
         iptuProportionalMonths: iptuAdminCalc.proportionalMonths,
         calculationDate,
         additionalRevenues, iptuStartDate, iptuRevenueItems: allowedCostItems(iptuRevenueItems,category), costRevenueItems: allowedCostItems(costRevenueItems,category),
@@ -1192,7 +1193,7 @@ export const EditProcessModal: React.FC<EditProcessModalProps> = ({
                   </div>
 
               <label className="block text-xs font-semibold text-slate-700">Situação da notificação<input list={catalogListId("cartorioStatus")} value={cartorioStatus} onChange={e=>setCartorioStatus(e.target.value)} className="mt-1 w-full rounded border border-slate-300 p-2 text-sm"/></label>
-              <IptuPeriodFields category={category} startDate={iptuStartDate} items={iptuRevenueItems} onStartDate={setIptuStartDate} onItems={setIptuRevenueItems} date={calculationDate} annualBase={iptuBase} rate={iptuRate} onDate={setCalculationDate} onBase={setIptuBase} onRate={setIptuRate} />
+              <IptuPeriodFields divisor={iptuDivisor} onDivisor={setIptuDivisor} category={category} startDate={iptuStartDate} items={iptuRevenueItems} onStartDate={setIptuStartDate} onItems={setIptuRevenueItems} date={calculationDate} annualBase={iptuBase} rate={iptuRate} onDate={setCalculationDate} onBase={setIptuBase} onRate={setIptuRate} />
               <AdditionalRevenueFields title="Notificação via cartório e demais custas (exceto IPTU)" costsOnly category={category} base={cartorioCosts} items={costRevenueItems} onChange={setCostRevenueItems} />
         <AdditionalRevenueFields items={additionalRevenues} onChange={setAdditionalRevenues} /><p className="rounded bg-blue-50 p-3 text-sm font-bold">Total geral das receitas e custas: {formatBRL(iptuAdminCalc.totalPendingAmount + cartorioCosts + iptuCosts + 0 + additionalRevenueTotal(allowedCostItems(costRevenueItems,category)) + additionalRevenueTotal(additionalRevenues))}</p>
 

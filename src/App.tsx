@@ -1,3 +1,6 @@
+import {AccessGate,useAccess} from './components/AccessGate';
+import {AccountManagementView} from './components/AccountManagementView';
+import {ExportDownloadNotice} from './components/ExportDownloadNotice';
 import {InstallmentMaintenanceView} from './components/InstallmentMaintenanceView';
 import { NewFeaturesProvider } from './components/NewBadge';
 import React, { useState, useEffect } from 'react';
@@ -36,6 +39,7 @@ import { GoogleSheetsModal } from './components/GoogleSheetsModal';
 import { synchronizeSafely } from './services/safeSheetSync';
 
 export function App() {
+  const access=useAccess();
   const [tasks, setTasks] = useState<ProcessTask[]>(() => {
     const saved = localStorage.getItem('gestaofluxo_tasks');
     if (saved !== null) {
@@ -59,8 +63,8 @@ export function App() {
     }
     return INITIAL_STAGES;
   });
-  const [users] = useState<User[]>(MOCK_USERS);
-  const [currentUser, setCurrentUser] = useState<User>(MOCK_USERS[0]);
+  const users=access.users;
+  const currentUser=access.profile;
   const [notifications, setNotifications] = useState<NotificationItem[]>([]);
   const [currentView, setCurrentView] = useState<NavView>('dashboard');
 
@@ -539,7 +543,6 @@ export function App() {
       <Navbar
         currentUser={currentUser}
         users={users}
-        onSelectUser={setCurrentUser}
         notifications={notifications}
         onMarkNotificationAsRead={handleMarkNotificationAsRead}
         onClearAllNotifications={handleClearAllNotifications}
@@ -552,6 +555,7 @@ export function App() {
         linkedSpreadsheetId={linkedSpreadsheetId}
       />
 
+      <ExportDownloadNotice/>
       <div className="flex-1 flex w-full pl-16 lg:pl-56">
         <Sidebar
           currentView={currentView}
@@ -702,11 +706,13 @@ export function App() {
             />
           )}
 
-          {currentView === 'installment_maintenance' && <InstallmentMaintenanceView/>}
+          {currentView === 'installment_maintenance' && <InstallmentMaintenanceView tasks={tasks} onSave={(id,data)=>{const updated=tasks.map(t=>t.id===id?{...t,installmentMaintenance:data}:t);setTasks(updated);triggerAutoSyncIfEnabled(updated);}}/>}
 
           {currentView === 'rules_config' && (
             <RulesAndCalcConfigView />
           )}
+
+          {currentView === 'accounts' && <AccountManagementView/>}
 
           {currentView === 'advanced_settings' && (
             <AdvancedSettingsView tasks={tasks} isAdmin={currentUser.role === 'Administrador'} />
@@ -826,5 +832,5 @@ export function App() {
   );
 }
 
-export default App;
+export default function AuthenticatedApp(){return <AccessGate><App key="authenticated-workspace"/></AccessGate>;}
 

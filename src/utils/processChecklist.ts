@@ -8,7 +8,7 @@ export function getProcessChecklist(task: ProcessTask) {
   const add = (item: string, present: unknown) => rows.push({ item, status: present ? 'Informado' : 'Não informado' });
   add('Identificação do cliente (nome e CPF/CNPJ)', task.clientName && task.clientDoc);
   add('Identificação do imóvel (obra, quadra e lote)', task.enterprise && task.quadra && task.lote);
-  add('Documentos anexados ao processo', task.documents.length);
+  add('Documentos anexados ao processo', task.documents?.length);
   add('Tela de distrato e valores de restituição', task.distratoData);
   if (task.category === 'Acordo Jurídico') {
     add('Dados do acordo jurídico', agreement);
@@ -16,7 +16,7 @@ export function getProcessChecklist(task: ProcessTask) {
     add('Quantidade de parcelas e primeiro vencimento', agreement?.installmentsCount && agreement.firstDueDate);
     add('Dados bancários do beneficiário', agreement?.clientBankDetails?.accountNumber || agreement?.clientBankDetails?.pixKey);
     if (agreement?.hasLawyerFeesOutsideAgreement) add('Honorários e vencimento do advogado', agreement.lawyerFeesAmount && agreement.lawyerFirstDueDate);
-    add('Decisão de aprovação registrada', task.approvals.length);
+    add('Decisão de aprovação registrada', task.approvals?.length);
   } else {
     add('Data do processo para IPTU proporcional', admin?.calculationDate);
     add('Custas e encargos administrativos', admin);

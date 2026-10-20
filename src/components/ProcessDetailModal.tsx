@@ -1,3 +1,4 @@
+import {InstallmentMaintenanceView} from './InstallmentMaintenanceView';
 import { NewBadge, useNewFeatures } from './NewBadge';
 import { AdministrativeCancellationOverview } from './AdministrativeCancellationOverview';
 import React, { useState } from 'react';
@@ -97,6 +98,7 @@ export const ProcessDetailModal: React.FC<ProcessDetailModalProps> = ({
 }) => {
   const newFeatures = useNewFeatures();
   const [activeTab, setActiveTab] = useState<
+    | 'maintenance'
     | 'resumo'
     | 'cliente'
     | 'distrato'
@@ -695,14 +697,17 @@ export const ProcessDetailModal: React.FC<ProcessDetailModalProps> = ({
   >(task.archiveDestination || 'Arquivo & Financeiro');
   const [archiveNotes, setArchiveNotes] = useState(task.archiveNotes || '');
   const [isExportingPdf, setIsExportingPdf] = useState(false);
+  const [pdfExportError,setPdfExportError]=useState('');
 
   const handleExportFullPDF = () => {
     try {
       setIsExportingPdf(true);
+      setPdfExportError('');
       exportProcessFullPDF(task, stages);
       setTimeout(() => setIsExportingPdf(false), 800);
     } catch (e) {
       console.error(e);
+      setPdfExportError('Não foi possível gerar o relatório. Confira os dados do processo e tente novamente.');
       setIsExportingPdf(false);
     }
   };
@@ -744,6 +749,7 @@ export const ProcessDetailModal: React.FC<ProcessDetailModalProps> = ({
           </div>
         </header>
 
+        {pdfExportError&&<p role="alert" className="mx-4 mt-3 rounded-lg bg-rose-50 p-3 text-sm text-rose-700">{pdfExportError}</p>}
         <details className="mx-4 mt-4 shrink-0 rounded-xl border border-slate-200 bg-white sm:mx-6"><summary className="cursor-pointer px-4 py-2 text-xs font-semibold text-slate-600">Etapa, SLA e ações do processo</summary>
         <div className="bg-gradient-to-r from-slate-50 via-indigo-50/50 to-slate-50 border-b border-indigo-100 p-4 sm:p-5 shrink-0">
           <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-4 items-center">
@@ -899,6 +905,7 @@ export const ProcessDetailModal: React.FC<ProcessDetailModalProps> = ({
 
         <div className="mt-4 mx-4 border-b border-slate-200 bg-transparent flex space-x-1 overflow-x-auto shrink-0 sm:mx-6">
           {[
+            { id: 'maintenance', label: 'Manutenção de parcelas', icon: Calculator },
             { id: 'resumo', label: 'Resumo', icon: FileText },
             { id: 'cliente', label: 'Dados do cliente', icon: User },
             { id: 'distrato', label: 'Distrato', icon: Calculator, isHighlight: true },
@@ -1266,6 +1273,8 @@ export const ProcessDetailModal: React.FC<ProcessDetailModalProps> = ({
               </div>
             </div>
           )}
+
+          {activeTab === 'maintenance' && <InstallmentMaintenanceView key={task.id} tasks={[task]} initialProcessId={task.id} onSave={(id,data)=>onUpdateTask({...task,installmentMaintenance:data})}/>}
 
           {activeTab === 'distrato' && (
             <DistratoScreenTab

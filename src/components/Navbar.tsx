@@ -1,3 +1,4 @@
+import {exitAccount} from '../services/accountAccess';
 import React, { useState } from 'react';
 import {
   Clock,
@@ -19,7 +20,6 @@ import { User, NotificationItem, ProcessTask } from '../types';
 interface NavbarProps {
   currentUser: User;
   users: User[];
-  onSelectUser: (user: User) => void;
   notifications: NotificationItem[];
   onMarkNotificationAsRead: (id: string) => void;
   onClearAllNotifications: () => void;
@@ -35,7 +35,6 @@ interface NavbarProps {
 export const Navbar: React.FC<NavbarProps> = ({
   currentUser,
   users,
-  onSelectUser,
   notifications,
   onMarkNotificationAsRead,
   onClearAllNotifications,
@@ -282,7 +281,7 @@ export const Navbar: React.FC<NavbarProps> = ({
                 className="flex items-center gap-2 p-1.5 rounded-lg hover:bg-slate-100 transition text-left cursor-pointer border border-transparent hover:border-slate-700"
               >
                 <img
-                  src={currentUser.avatar}
+                  src={currentUser.avatar||'data:image/svg+xml,%3Csvg xmlns="http://www.w3.org/2000/svg" width="48" height="48"%3E%3Crect width="48" height="48" rx="24" fill="%2315355f"/%3E%3Ctext x="24" y="30" text-anchor="middle" fill="white" font-size="18"%3EU%3C/text%3E%3C/svg%3E'}
                   alt={currentUser.name}
                   className="w-8 h-8 rounded-full object-cover ring-2 ring-indigo-500/50"
                 />
@@ -301,18 +300,18 @@ export const Navbar: React.FC<NavbarProps> = ({
                 <div className="absolute right-0 mt-2 w-72 bg-white text-slate-900 border border-slate-200 rounded-xl shadow-2xl z-50 p-2">
                   <div className="px-3 py-2 border-b border-slate-100">
                     <div className="text-xs font-semibold text-slate-500 uppercase tracking-wider">
-                      Simular Papel / Usuário
+                      Minha conta
                     </div>
                     <p className="text-[11px] text-slate-400 mt-0.5">
-                      Troque de perfil para testar permissões e visões:
+                      Sessão autenticada. O perfil é definido pelo administrador.
                     </p>
                   </div>
                   <div className="py-1">
-                    {users.map((user) => (
+                    {[currentUser].map((user) => (
                       <button
                         key={user.id}
                         onClick={() => {
-                          onSelectUser(user);
+
                           setShowUserMenu(false);
                         }}
                         className={`w-full flex items-center justify-between p-2 rounded-lg text-left text-xs transition cursor-pointer ${
@@ -323,7 +322,7 @@ export const Navbar: React.FC<NavbarProps> = ({
                       >
                         <div className="flex items-center gap-2.5">
                           <img
-                            src={user.avatar}
+                            src={user.avatar||'data:image/svg+xml,%3Csvg xmlns="http://www.w3.org/2000/svg" width="32" height="32"%3E%3Crect width="32" height="32" fill="%2315355f"/%3E%3C/svg%3E'}
                             alt={user.name}
                             className="w-7 h-7 rounded-full object-cover"
                           />
@@ -342,6 +341,7 @@ export const Navbar: React.FC<NavbarProps> = ({
                       </button>
                     ))}
                   </div>
+                  <button onClick={()=>exitAccount()} className="w-full rounded-lg p-2 text-left text-sm font-bold text-rose-700 hover:bg-rose-50">Sair da conta</button>
                 </div>
               )}
             </div>
