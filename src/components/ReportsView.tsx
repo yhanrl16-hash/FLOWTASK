@@ -79,6 +79,13 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
     };
   });
 
+  const blockCounts: Record<string, number> = {};
+  tasks.forEach(t => (t.clientBlocks || []).forEach(block => {
+    blockCounts[block] = (blockCounts[block] || 0) + 1;
+  }));
+  const subtotalRows = (counts: Record<string, number>) =>
+    Object.entries(counts).sort((a,b) => a[0].localeCompare(b[0], 'pt-BR'));
+
   // Client-side PDF Generation with jsPDF & jspdf-autotable
   const handleDownloadPDF = () => {
     try {
@@ -130,6 +137,29 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
       });
 
       currentY = (doc as any).lastAutoTable.finalY + 10;
+
+      // Subtotais independentes por categoria, departamento e bloqueio.
+      const subtotalSections = [
+        { title: 'Subtotais por tipo de processo', rows: subtotalRows(typeCounts) },
+        { title: 'Subtotais por departamento', rows: subtotalRows(departmentCounts) },
+        { title: 'Subtotais por bloqueio do titular', rows: subtotalRows(blockCounts) },
+      ];
+      for (const section of subtotalSections) {
+        if (currentY > 245) { doc.addPage(); currentY = 20; }
+        doc.setFontSize(10);
+        doc.setFont('helvetica', 'bold');
+        doc.setTextColor(30, 41, 59);
+        doc.text(section.title, 14, currentY);
+        autoTable(doc, {
+          startY: currentY + 3,
+          head: [['Classificação', 'Subtotal de processos']],
+          body: [...(section.rows.length ? section.rows.map(([name, count]) => [name, String(count)]) : [['Sem registros', '0']]), ['TOTAL DAS OCORRÊNCIAS', String(section.rows.reduce((sum, row) => sum + row[1], 0))]],
+          theme: 'grid',
+          headStyles: { fillColor: [79,70,229], textColor: 255 },
+          margin: { left: 14, right: 14 },
+        });
+        currentY = (doc as any).lastAutoTable.finalY + 9;
+      }
 
       // Section: Processos Críticos / Vencidos
       doc.setFontSize(11);
@@ -360,6 +390,7 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
       'Prazo_Etapa',
       'Status_SLA',
       'Atraso_Horas',
+      'Bloqueios_Titular',
     ];
 
     const rows = tasks.map((t) => {
@@ -386,6 +417,7 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
         `"${formatDateTime(t.currentStageDeadlineAt)}"`,
         `"${sla.statusLabel}"`,
         delayHours,
+        `"${(t.clientBlocks || []).join(' | ').replace(/"/g, '""')}"`,
       ].join(';');
     });
 
@@ -506,6 +538,21 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
         </div>
       </div>
 
+      <section className="grid grid-cols-1 lg:grid-cols-3 gap-4">
+        {[
+          { title: 'Subtotal por tipo de processo', rows: subtotalRows(typeCounts) },
+          { title: 'Subtotal por departamento', rows: subtotalRows(departmentCounts) },
+          { title: 'Subtotal por bloqueio do titular', rows: subtotalRows(blockCounts) }
+        ].map(section => (
+          <div key={section.title} className="bg-white border border-slate-200 rounded-xl p-4">
+            <h3 className="text-sm font-bold text-slate-900 mb-3">{section.title}</h3>
+            {section.rows.map(([name,count]) => <div key={name} className="flex justify-between gap-2 border-b border-slate-100 py-2 text-xs"><span>{name}</span><strong>{count}</strong></div>)}
+            {!section.rows.length && <p className="text-xs text-slate-500">Sem registros.</p>}
+            <div className="flex justify-between pt-3 text-sm font-bold"><span>Total de ocorrências</span><span>{section.rows.reduce((sum,row) => sum + row[1],0)}</span></div>
+            {section.title.includes('bloqueio') && <p className="text-[11px] text-slate-500 mt-2">Um processo pode ter mais de um bloqueio.</p>}
+          </div>
+        ))}
+      </section>
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
         <div className="bg-white p-5 rounded-xl border border-slate-200 shadow-xs space-y-4">
           <h3 className="text-sm font-bold text-slate-900 flex items-center gap-2">
