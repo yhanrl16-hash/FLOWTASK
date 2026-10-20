@@ -1,6 +1,7 @@
 /** Atualize esta lista e APP_VERSION ao publicar uma nova versão do FLOWTASK. */
-export const APP_VERSION = '0.2.10';
+export const APP_VERSION = '0.2.11';
 export const RELEASE_NOTES = [
+  { version: '0.2.11', date: '20/10/2026', changes: ['fix: autenticar Firebase deploy com google-github-actions/auth e validar JSON'] },
   { version: '0.2.10', date: '20/10/2026', changes: ['ci: permitir deploy manual das funções de convite via GitHub Actions'] },
   { version: '0.2.9', date: '20/10/2026', changes: ['fix: diagnóstico de geração de convites no app publicado'] },
   { version: '0.2.8', date: '20/10/2026', changes: ['fix: reparar strings multilinha inválidas nas notas 0.2.6 e 0.2.7'] },
