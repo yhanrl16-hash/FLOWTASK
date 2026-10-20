@@ -455,7 +455,7 @@ export function generateProcessVariablesAppendix(task: ProcessTask): string {
   const formatValue = (value: unknown): string => {
     if (typeof value === 'boolean') return value ? 'SIM' : 'NÃO';
     if (typeof value === 'number') return String(value);
-    if (typeof value === 'string') return /^\\d{4}-\\d{2}-\\d{2}(?:T|$)/.test(value) ? formatDateBR(value) : value.trim();
+    if (typeof value === 'string') return /^\d{4}-\d{2}-\d{2}(?:T|$)/.test(value) ? formatDateBR(value) : value.trim();
     return '';
   };
   const add = (label: string, value: unknown) => {
@@ -487,7 +487,7 @@ export function generateProcessVariablesAppendix(task: ProcessTask): string {
   walk('Pagamento', task.payment, 0);
   walk('Manutenção de parcelas', task.installmentMaintenance, 0);
   if (!sections.length) return '';
-  return '\\n\\nDADOS COMPLEMENTARES DO PROCESSO\\n' + sections.join('\\n');
+  return '\n\nDADOS COMPLEMENTARES DO PROCESSO\n' + sections.join('\n');
 }
 
 /**
