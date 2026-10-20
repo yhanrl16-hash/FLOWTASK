@@ -147,23 +147,6 @@ export const Sidebar: React.FC<SidebarProps> = ({
       icon: Calculator,
     },
     {
-      id: 'accounts',
-      label: 'Usuários e departamentos',
-      icon: UserCheck,
-      requiresAdmin:true,
-    },
-    {
-      id: 'rules_config',
-      label: 'Regras & Cálculos',
-      icon: Calculator,
-    },
-    {
-      id: 'stage_config',
-      label: 'Configurar Etapas',
-      icon: Sliders,
-      requiresAdmin: true,
-    },
-    {
       id: 'advanced_settings',
       label: 'Configurações',
       icon: Settings2,
