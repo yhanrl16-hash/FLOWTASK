@@ -1,3 +1,4 @@
+import { nextProcessNumber, processNumberExists } from '../utils/processNumber';
 import {FinancialSummary} from './FinancialSummary';
 import {buildFinancialSummary,FinancialSummarySource} from '../utils/financialSummary';
 import {ConfiguredDataLists,ConfiguredProcessFields} from './ConfiguredProcessFields';
@@ -50,6 +51,7 @@ interface NewProcessModalProps {
   users: UserType[];
   currentUser: UserType;
   existingCount: number;
+  existingTasks: ProcessTask[];
   spreadsheetId: string | null;
   accessToken: string | null;
   onClose: () => void;
@@ -61,13 +63,13 @@ export const NewProcessModal: React.FC<NewProcessModalProps> = ({
   users,
   currentUser,
   existingCount,
+  existingTasks,
   spreadsheetId,
   accessToken,
   onClose,
   onCreateTask,
 }) => {
-  const nextNum = String(existingCount + 1).padStart(4, '0');
-  const [processNumber, setProcessNumber] = useState(`PROC-2026-${nextNum}`);
+  const [processNumber] = useState(() => nextProcessNumber(existingTasks));
   const [customValues,setCustomValues]=useState<Record<string,string>>({});
   const [clientId, setClientId] = useState('');
   const [formError, setFormError] = useState<string | null>(null);
@@ -244,6 +246,10 @@ export const NewProcessModal: React.FC<NewProcessModalProps> = ({
     e.preventDefault();
     if (!taskName.trim() || !processNumber.trim()) {
       setFormError('Preencha o nome da tarefa e o número do processo. Os dados cadastrais são opcionais.');
+      return;
+    }
+    if (processNumberExists(existingTasks, processNumber)) {
+      setFormError('Número de processo já existente. Feche e reabra o cadastro para gerar o próximo número.');
       return;
     }
     setFormError(null);
@@ -656,7 +662,8 @@ export const NewProcessModal: React.FC<NewProcessModalProps> = ({
                 <input list={catalogListId("processNumber")}
                   type="text"
                   value={processNumber}
-                  onChange={(e) => setProcessNumber(e.target.value)}
+                  readOnly
+                  title="Número gerado automaticamente e não editável"
                   className="w-full text-xs p-2.5 bg-slate-50 font-mono font-bold text-indigo-700 border border-slate-300 rounded-lg focus:bg-white"
                   required
                 />
