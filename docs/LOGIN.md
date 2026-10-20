@@ -1,6 +1,6 @@
 # Ativação do gerenciamento de login FLOWTASK
 
-O código usa o projeto Firebase já configurado em `firebase-applet-config.json`. Não armazena senhas no aplicativo. O diretório de acessos e departamentos fica nas coleções Firestore `flowtaskAccounts`, `flowtaskInvitations` e `flowtaskDepartments`.
+O código usa o projeto gratuito `flowtask-81d5f`, no plano Spark, configurado em `firebase-applet-config.json`. Não armazena senhas no aplicativo. O diretório de acessos e departamentos fica nas coleções Firestore `flowtaskAccounts`, `flowtaskInvitations` e `flowtaskDepartments`.
 
 ## Configuração necessária pelo proprietário do Firebase
 
@@ -8,7 +8,7 @@ O código usa o projeto Firebase já configurado em `firebase-applet-config.json
 2. Em Authentication > Settings > Authorized domains, adicione o domínio de publicação e o da prévia. Mantenha os já autorizados.
 3. Crie o Cloud Firestore no banco `(default)`, escolhendo a região e conferindo o plano/cotas. Nunca use regras de teste abertas.
 4. Publique `firestore.rules`: copie o conteúdo para Firestore > Rules > Publish. Se o projeto já serve outras aplicações, revise e integre as regras de cada aplicação antes da publicação: este arquivo nega as coleções não declaradas. Uma regra genérica permissiva já existente precisa ser removida, pois permissões do Firestore são cumulativas.
-5. Alternativamente, com Firebase CLI autenticada no computador do proprietário, execute `firebase deploy --only firestore:rules --project eighth-keyword-437218-j3` neste repositório.
+5. Alternativamente, com Firebase CLI autenticada no computador do proprietário, execute `firebase deploy --only firestore:rules --project flowtask-81d5f` neste repositório.
 6. Abra o aplicativo com `yhanrl16@gmail.com`, a conta indicada como administrador inicial. É obrigatório comprovar esse e-mail via Google ou senha com verificação. A criação inicial é uma transação protegida por essa identidade; não é concedido administrador ao primeiro visitante anônimo. Se o e-mail inicial precisar mudar, altere a constante `INITIAL_ADMIN_EMAIL` e todas as referências correspondentes em `firestore.rules` antes de publicar ambos.
 7. O primeiro acesso cria o perfil do administrador e os departamentos já fornecidos pelo aplicativo. Acesse **Usuários e departamentos**. Cadastre nome, e-mail, perfil e departamento para cada usuário.
 8. O cadastro autoriza o acesso, mas não envia convites automaticamente. Informe o endereço do aplicativo ao usuário. Ele entra com Google ou ativa sua própria senha; neste último caso, recebe a verificação do Firebase. Recuperação de senha é solicitada pelo próprio usuário.

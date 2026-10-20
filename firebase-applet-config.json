@@ -1,11 +1,8 @@
 {
-  "projectId": "eighth-keyword-437218-j3",
-  "appId": "1:160942891506:web:c87b2b6f243bf8373c4b6b",
-  "apiKey": "AIzaSyDvzMZnUVLDSR1jYEOQtw3Dtef9_Nd4kQg",
-  "authDomain": "eighth-keyword-437218-j3.firebaseapp.com",
-  "storageBucket": "eighth-keyword-437218-j3.firebasestorage.app",
-  "messagingSenderId": "160942891506",
-  "measurementId": "",
-  "oAuthClientId": "160942891506-jqs5itu0blf3kfrbi75kmpdnkcji0ash.apps.googleusercontent.com",
-  "recaptchaSiteKey": ""
+  "apiKey": "AIzaSyD8vkhWs-GcAmmF64lmhKL3nyGTQV4q3ZM",
+  "authDomain": "flowtask-81d5f.firebaseapp.com",
+  "projectId": "flowtask-81d5f",
+  "storageBucket": "flowtask-81d5f.firebasestorage.app",
+  "messagingSenderId": "741070640601",
+  "appId": "1:741070640601:web:03e9c7a872d70afd2fb5c8"
 }
