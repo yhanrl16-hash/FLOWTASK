@@ -1,3 +1,4 @@
+import { FINANCIAL_COMMENT_TEMPLATES, financialCommentValues, renderFinancialComment } from '../utils/financialCommentTemplates';
 import React, { useState } from 'react';
 import {
   Copy,
@@ -33,7 +34,13 @@ export const ProcessStandardCommentCard: React.FC<ProcessStandardCommentCardProp
   onInsertCommentIntoTask,
   onSaveCustomComment,
 }) => {
-  const [activeCommentType, setActiveCommentType] = useState<'process' | 'payment'>('process');
+  const [activeCommentType, setActiveCommentType] = useState<'process' | 'payment' | 'financial'>('process');
+  const [templateId,setTemplateId]=useState('1');
+  const [overrides,setOverrides]=useState<Record<string,string>>({});
+  const [customFinancial,setCustomFinancial]=useState<string|null>(null);
+  const template=FINANCIAL_COMMENT_TEMPLATES.find(t=>t.id===templateId)!;
+  const rendered=renderFinancialComment(template.template,{...financialCommentValues(task),...overrides});
+  const financialText=customFinancial??rendered.text;
   const [copied, setCopied] = useState(false);
   const [insertedSuccess, setInsertedSuccess] = useState(false);
   const [isEditing, setIsEditing] = useState(false);
@@ -62,7 +69,7 @@ export const ProcessStandardCommentCard: React.FC<ProcessStandardCommentCardProp
   }, [task, isEditing, defaultProcessComment, defaultPaymentComment]);
 
   const currentDisplayComment =
-    activeCommentType === 'process'
+    activeCommentType === 'financial' ? financialText : activeCommentType === 'process'
       ? customProcessComment || defaultProcessComment
       : customPaymentComment || defaultPaymentComment;
 
@@ -93,6 +100,7 @@ export const ProcessStandardCommentCard: React.FC<ProcessStandardCommentCardProp
   };
 
   const handleResetToDefault = () => {
+    if(activeCommentType==='financial'){setCustomFinancial(null);setIsEditing(false);return;}
     if (activeCommentType === 'process') {
       const generated = defaultProcessComment;
       setCustomProcessComment(generated);
@@ -116,6 +124,7 @@ export const ProcessStandardCommentCard: React.FC<ProcessStandardCommentCardProp
   };
 
   const handleSaveCustom = () => {
+    if(activeCommentType==='financial'){setIsEditing(false);return;}
     if (onSaveCustomComment) {
       onSaveCustomComment({
         ...task,
@@ -180,6 +189,7 @@ export const ProcessStandardCommentCard: React.FC<ProcessStandardCommentCardProp
               <Coins className="w-3.5 h-3.5" />
               Proc. Pagamento (Tesouraria)
             </button>
+            <button type="button" onClick={()=>{setActiveCommentType('financial');setIsEditing(false);}} className={`px-3 py-1.5 rounded-md text-xs font-semibold ${activeCommentType==='financial'?'bg-indigo-600 text-white':'text-slate-300 hover:text-white'}`}>Financeiro / Contábil</button>
           </div>
         </div>
       </div>
@@ -280,6 +290,15 @@ export const ProcessStandardCommentCard: React.FC<ProcessStandardCommentCardProp
         </div>
       </div>
 
+      {activeCommentType==='financial'&&<div className="space-y-3 border-b bg-indigo-50 p-4">
+        <label className="block text-xs font-semibold">Tipo de comentário financeiro ou histórico contábil
+          <select className="mt-1 w-full rounded border bg-white p-2 text-sm" value={templateId} onChange={e=>{setTemplateId(e.target.value);setCustomFinancial(null);setOverrides({});setIsEditing(false);}}>
+            {FINANCIAL_COMMENT_TEMPLATES.map(t=><option key={t.id} value={t.id}>{t.id}. {t.title}</option>)}
+          </select>
+        </label>
+        <p className="text-xs text-slate-600">Os dados disponíveis no processo são preenchidos automaticamente. Confira as informações antes de utilizar o texto.</p>
+        {rendered.missing.length>0&&<div className="rounded border border-amber-300 bg-amber-50 p-3"><p className="mb-2 text-xs font-semibold text-amber-900">Informações pendentes ({rendered.missing.length})</p><div className="grid gap-2 sm:grid-cols-2">{rendered.missing.map(key=><label key={key} className="text-xs">{key}<input className="mt-1 w-full rounded border bg-white p-2" value={overrides[key]||''} onChange={e=>{setOverrides(prev=>({...prev,[key]:e.target.value}));setCustomFinancial(null);}} /></label>)}</div></div>}
+      </div>}
       {/* Caixa de Texto do Comentário Padronizado */}
       <div className="p-4 sm:p-5">
         {isEditing ? (
@@ -289,12 +308,12 @@ export const ProcessStandardCommentCard: React.FC<ProcessStandardCommentCardProp
             </label>
             <textarea
               value={
-                activeCommentType === 'process'
+                activeCommentType === 'financial' ? financialText : activeCommentType === 'process'
                   ? customProcessComment
                   : customPaymentComment
               }
               onChange={(e) => {
-                if (activeCommentType === 'process') {
+                if (activeCommentType === 'financial') {setCustomFinancial(e.target.value);} else if (activeCommentType === 'process') {
                   setCustomProcessComment(e.target.value);
                 } else {
                   setCustomPaymentComment(e.target.value);
