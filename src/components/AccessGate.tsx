@@ -28,9 +28,25 @@ export function AccessGate({children}:{children:React.ReactNode}){
   </section>
 </main>;
  if(canAccess(profile,Boolean(auth.currentUser?.emailVerified&&auth.currentUser?.email?.toLowerCase()===profile?.email),departments)&&!error)return <Context.Provider value={{profile:profile!,users,departments}}>{children}</Context.Provider>;
- return <main className="flex min-h-screen items-center justify-center bg-[#102747] p-5">
+ return <main className="relative flex min-h-screen items-center justify-center overflow-hidden bg-[#102747] p-5 lg:justify-end lg:pr-[8%]">
+ <style>{`@keyframes ftOrbit { to { transform:rotate(360deg) } } @keyframes ftIconPop { 0%,100% { opacity:.5; transform:translateY(0) scale(.94) } 50% { opacity:1; transform:translateY(-6px) scale(1.08) } } @keyframes ftScan { from { transform:translateX(-110%) } to { transform:translateX(240%) } } @media (prefers-reduced-motion:reduce) { .ft-orbit,.ft-icon-pop,.ft-scan { animation:none!important } }`}</style>
+ <div className="pointer-events-none absolute inset-0 hidden overflow-hidden lg:block" aria-hidden="true">
+  <div className="absolute inset-0 bg-gradient-to-r from-[#0c203c] via-[#173a60] to-[#102747]" />
+  <div className="absolute left-[8%] top-1/2 -translate-y-1/2">
+   <div className="relative flex h-[340px] w-[340px] items-center justify-center rounded-full border border-sky-300/20 bg-sky-400/5 shadow-[0_0_90px_rgba(56,189,248,.12)]">
+    <div className="ft-orbit absolute inset-4 rounded-full border border-dashed border-sky-300/40" style={{animation:'ftOrbit 28s linear infinite'}} />
+    <div className="ft-orbit absolute inset-10 rounded-full border border-sky-300/25" style={{animation:'ftOrbit 20s linear infinite reverse'}} />
+    <svg className="ft-orbit h-[220px] w-[220px] text-sky-200/80" viewBox="0 0 220 220" fill="none" stroke="currentColor" strokeWidth="1.7" style={{animation:'ftOrbit 35s linear infinite'}}><circle cx="110" cy="110" r="94"/><ellipse cx="110" cy="110" rx="38" ry="94"/><ellipse cx="110" cy="110" rx="75" ry="94"/><path d="M16 110h188M30 65h160M30 155h160M110 16v188"/></svg>
+    <div className="absolute h-2 w-2 rounded-full bg-sky-300 shadow-[0_0_15px_#7dd3fc]" />
+   </div>
+   <p className="mt-6 text-center text-sm font-medium tracking-[.2em] text-sky-100/80">CONEXÃO • GESTÃO • INOVAÇÃO</p>
+  </div>
+  <div className="absolute left-[40%] top-[20%] grid grid-cols-3 gap-3 opacity-80">
+   {['⚙','⌕','▣','♙','▥','✉','◈','☷','↗'].map((symbol,i)=><div key={i} className="ft-icon-pop flex h-16 w-16 items-center justify-center rounded-xl border border-white/20 bg-white/10 text-3xl text-sky-100 backdrop-blur-sm" style={{animation:`ftIconPop 2.4s ease-in-out ${i*.23}s infinite`}}>{symbol}</div>)}
+  </div>
+ </div>
  <style>{`@keyframes ftLoginEntrance { from { opacity:0; transform:translateY(22px) scale(.97) } to { opacity:1; transform:translateY(0) scale(1) } } @keyframes ftLoginDot { 0%,100% { opacity:.4; transform:skewX(-12deg) scale(.85) } 45% { opacity:1; transform:skewX(-12deg) scale(1.12) } } @keyframes ftLoginLogoFloat { 0%,100% { transform:translateY(0) } 50% { transform:translateY(-4px) } } @media (prefers-reduced-motion: reduce) { .ft-login-panel,.ft-login-logo,.ft-login-dot { animation:none!important } }`}</style>
- <section className="ft-login-panel w-full max-w-md space-y-4 rounded-2xl bg-white p-7 shadow-xl" style={{animation:'ftLoginEntrance .65s ease-out both'}}>
+ <section className="ft-login-panel relative z-10 w-full max-w-md space-y-4 rounded-2xl bg-white p-7 shadow-xl" style={{animation:'ftLoginEntrance .65s ease-out both'}}>
  <div className="ft-login-logo flex items-center gap-2.5" style={{animation:'ftLoginLogoFloat 2.4s ease-in-out infinite'}}>
  <div className="grid grid-cols-2 gap-1" aria-hidden="true">{Array.from({length:6},(_,i)=><span key={i} className="ft-login-dot block h-3 w-3 -skew-x-12 rounded-[4px] bg-[#3487ff]" style={{animation:`ftLoginDot 1.8s ease-in-out ${i*.18}s infinite`}} />)}</div>
  <h1 className="text-2xl font-extrabold text-blue-950">FLOWTASK</h1>
