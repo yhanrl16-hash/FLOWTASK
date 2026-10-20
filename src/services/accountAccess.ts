@@ -42,3 +42,22 @@ export async function updateAccount(profile:AccountProfile,changes:Partial<Pick<
 export const setInvitationActive=(email:string,active:boolean)=>updateDoc(doc(accessDb,'flowtaskInvitations',email),{active,updatedAt:new Date().toISOString()});
 export async function addDepartment(name:string){if(!name.trim())throw Error('Informe o departamento.');const id=crypto.randomUUID();await setDoc(doc(accessDb,'flowtaskDepartments',id),{id,name:name.trim(),active:true});}
 export const setDepartmentActive=(department:Department,active:boolean)=>updateDoc(doc(accessDb,'flowtaskDepartments',department.id),{active});
+
+/** Removes FLOWTASK authorization and invitation atomically. Firebase Auth identity requires privileged server-side deletion. */
+export async function removeFlowtaskUser(profile:AccountProfile){
+ const actor=auth.currentUser;
+ if(!actor||!actor.emailVerified||normalizeEmail(actor.email)!==INITIAL_ADMIN_EMAIL)throw Error('Somente o administrador principal pode remover usuários.');
+ if(normalizeEmail(profile.email)===INITIAL_ADMIN_EMAIL||actor.uid===profile.id)throw Error('O administrador principal não pode ser removido.');
+ await runTransaction(accessDb,async tx=>{
+  const actorRef=doc(accessDb,'flowtaskAccounts',actor.uid);
+  const actorSnap=await tx.get(actorRef);
+  if(!actorSnap.exists()||actorSnap.data().active!==true||actorSnap.data().role!=='Administrador')throw Error('Administrador sem autorização.');
+  const accountRef=doc(accessDb,'flowtaskAccounts',profile.id);
+  const inviteRef=doc(accessDb,'flowtaskInvitations',normalizeEmail(profile.email));
+  const accountSnap=await tx.get(accountRef);
+  const inviteSnap=await tx.get(inviteRef);
+  if(!accountSnap.exists()||normalizeEmail(accountSnap.data().email)!==normalizeEmail(profile.email))throw Error('Cadastro não encontrado ou alterado.');
+  tx.delete(accountRef);
+  if(inviteSnap.exists())tx.delete(inviteRef);
+ });
+}
