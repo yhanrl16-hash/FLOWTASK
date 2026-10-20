@@ -108,6 +108,10 @@ export const GoogleSheetsModal: React.FC<GoogleSheetsModalProps> = ({
 
   // Criar nova planilha no Google Drive
   const handleCreateNewSheet = async () => {
+    if (currentUser.role !== 'Administrador') {
+      setFeedback({ type: 'error', message: 'Somente administradores podem criar e vincular planilhas.' });
+      return;
+    }
     if (!accessToken) {
       setFeedback({
         type: 'error',
@@ -139,6 +143,10 @@ export const GoogleSheetsModal: React.FC<GoogleSheetsModalProps> = ({
 
   // Vincular planilha existente por URL ou ID
   const handleLinkExisting = async () => {
+    if (currentUser.role !== 'Administrador') {
+      setFeedback({ type: 'error', message: 'Somente administradores podem vincular planilhas.' });
+      return;
+    }
     const raw = existingInput.trim();
     if (!raw) {
       setFeedback({ type: 'error', message: 'Cole o link ou o ID da planilha do Google Sheets.' });
@@ -438,6 +446,7 @@ export const GoogleSheetsModal: React.FC<GoogleSheetsModalProps> = ({
                     <button
                       type="button"
                       onClick={() => onSetLinkedSpreadsheet(null, null)}
+                      disabled={currentUser.role !== 'Administrador'}
                       className="p-1.5 text-slate-400 hover:text-rose-600 rounded transition cursor-pointer"
                       title="Desvincular Planilha"
                     >
@@ -536,7 +545,7 @@ export const GoogleSheetsModal: React.FC<GoogleSheetsModalProps> = ({
                   <button
                     type="button"
                     onClick={handleCreateNewSheet}
-                    disabled={loading || !accessToken}
+                      disabled={currentUser.role !== 'Administrador' || (loading || !accessToken)}
                     className="p-4 bg-white hover:bg-emerald-50/50 border border-emerald-300 hover:border-emerald-500 rounded-xl flex flex-col items-center justify-center text-center gap-2 shadow-2xs transition active:scale-95 disabled:opacity-50 cursor-pointer"
                   >
                     <div className="p-2.5 bg-emerald-100 text-emerald-700 rounded-full">
@@ -568,7 +577,7 @@ export const GoogleSheetsModal: React.FC<GoogleSheetsModalProps> = ({
                     <button
                       type="button"
                       onClick={handleLinkExisting}
-                      disabled={loading || !existingInput.trim()}
+                      disabled={currentUser.role !== 'Administrador' || loading || !existingInput.trim()}
                       className="w-full py-2 px-3 text-xs font-bold bg-indigo-600 hover:bg-indigo-700 text-white rounded-lg shadow-xs transition active:scale-95 disabled:opacity-50 cursor-pointer"
                     >
                       {loading ? 'Verificando...' : 'Vincular Planilha Existente'}
