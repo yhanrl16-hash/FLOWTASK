@@ -1,3 +1,4 @@
+import { loadClientBlockCatalog } from '../services/clientBlocks';
 import {FinancialSummary} from './FinancialSummary';
 import {buildFinancialSummary,FinancialSummarySource} from '../utils/financialSummary';
 import {ConfiguredDataLists,ConfiguredProcessFields} from './ConfiguredProcessFields';
@@ -80,6 +81,8 @@ export const EditProcessModal: React.FC<EditProcessModalProps> = ({
     task.category || 'Distrato Bilateral'
   );
   const [customValues,setCustomValues]=useState<Record<string,string>>(task.customFields || {});
+  const [selectedClientBlocks, setSelectedClientBlocks] = useState<string[]>(task.clientBlocks || []);
+  const availableClientBlocks = [...new Set([...loadClientBlockCatalog(), ...selectedClientBlocks])];
   const [clientId, setClientId] = useState(task.clientId || 'CLI-0001');
   const [clientName, setClientName] = useState(task.clientName);
   const [clientDoc, setClientDoc] = useState(task.clientDoc);
@@ -532,6 +535,7 @@ export const EditProcessModal: React.FC<EditProcessModalProps> = ({
     const updatedTask: ProcessTask = {
       ...task,
       customFields: {...task.customFields,...customValues},
+      clientBlocks: selectedClientBlocks,
       customFieldLabels: {...snapshotFieldLabels(),...task.customFieldLabels},
       taskName: taskName.trim(),
       category,
