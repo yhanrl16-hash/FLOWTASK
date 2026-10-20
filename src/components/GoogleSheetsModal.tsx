@@ -99,7 +99,7 @@ export const GoogleSheetsModal: React.FC<GoogleSheetsModalProps> = ({
         type: 'error',
         message: msg,
         details:
-          'Se a janela de contas do Google não abriu, verifique se o seu navegador bloqueou o pop-up (ícone de aviso na barra de navegação/URL). Você também pode sincronizar colando o link da planilha compartilhada abaixo.',
+          'Use a conta exibida acima. Se necessário, permita pop-ups neste site e tente novamente.',
       });
     } finally {
       setLoading(false);
@@ -358,83 +358,25 @@ export const GoogleSheetsModal: React.FC<GoogleSheetsModalProps> = ({
             </div>
           )}
 
-          {/* Section 1: Google Account Connection */}
           <div className="bg-slate-50 border border-slate-200 rounded-xl p-4 space-y-3">
-            <div className="flex items-center justify-between">
-              <h3 className="text-xs font-bold text-slate-700 uppercase tracking-wider">
-                1. Conexão com Conta Google
-              </h3>
-              {firebaseUser ? (
-                <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-800 border border-emerald-200">
-                  Conectado
-                </span>
-              ) : (
-                <span className="text-[10px] font-medium px-2 py-0.5 rounded-full bg-slate-200 text-slate-600">
-                  Não Conectado
-                </span>
-              )}
-            </div>
-
-            {!firebaseUser ? (
-              <div className="space-y-3">
-                <p className="text-xs text-slate-600">
-                  Conecte sua conta do Google para permitir criar e sincronizar planilhas diretamente no seu Google Drive.
-                </p>
-                <div className="flex flex-wrap items-center gap-3">
-                  <button
-                    type="button"
-                    onClick={handleGoogleSignInClick}
-                    disabled={loading}
-                    className="flex items-center justify-center gap-2.5 px-4 py-2.5 bg-white hover:bg-slate-100 border border-slate-300 rounded-lg shadow-2xs text-xs font-bold text-slate-700 transition active:scale-95 cursor-pointer disabled:opacity-50"
-                  >
-                    <svg className="w-4 h-4" viewBox="0 0 48 48">
-                      <path fill="#EA4335" d="M24 9.5c3.54 0 6.71 1.22 9.21 3.6l6.85-6.85C35.9 2.38 30.47 0 24 0 14.62 0 6.51 5.38 2.56 13.22l7.98 6.19C12.43 13.72 17.74 9.5 24 9.5z" />
-                      <path fill="#4285F4" d="M46.98 24.55c0-1.57-.15-3.09-.38-4.55H24v9.02h12.94c-.58 2.96-2.26 5.48-4.78 7.18l7.73 6c4.51-4.18 7.09-10.36 7.09-17.65z" />
-                      <path fill="#FBBC05" d="M10.53 28.59c-.48-1.45-.76-2.99-.76-4.59s.27-3.14.76-4.59l-7.98-6.19C.92 16.46 0 20.12 0 24c0 3.88.92 7.54 2.56 10.78l7.97-6.19z" />
-                      <path fill="#34A853" d="M24 48c6.48 0 11.93-2.13 15.89-5.81l-7.73-6c-2.15 1.45-4.92 2.3-8.16 2.3-6.26 0-11.57-4.22-13.47-9.91l-7.98 6.19C6.51 42.62 14.62 48 24 48z" />
-                    </svg>
-                    <span>Conectar / Selecionar Conta Google</span>
-                  </button>
-
-                  <span className="text-[11px] text-slate-500">
-                    (Se o navegador bloquear o pop-up, utilize o link direto da planilha no item 2)
-                  </span>
-                </div>
-              </div>
+            <h3 className="text-xs font-bold text-slate-700 uppercase tracking-wider">1. Conta do login no FLOWTASK</h3>
+            <p className="text-sm font-semibold text-slate-900">{firebaseUser?.displayName || 'Usuário conectado'}</p>
+            <p className="text-xs text-slate-600 break-all">{firebaseUser?.email}</p>
+            <p role="status" className="text-xs text-slate-600">
+              {accessToken ? 'Sheets autorizado com a mesma conta do login.' : 'Autorize o acesso às planilhas com a mesma conta usada no FLOWTASK.'}
+            </p>
+            {accessToken ? (
+              <button type="button" disabled={loading} onClick={onGoogleSignOut}
+                className="px-3 py-2 rounded-lg border border-rose-200 text-xs font-semibold text-rose-700 disabled:opacity-50">
+                Desconectar Sheets
+              </button>
             ) : (
-              <div className="flex flex-wrap items-center justify-between gap-3 pt-1">
-                <div className="flex items-center gap-3">
-                  {firebaseUser.photoURL ? (
-                    <img
-                      src={firebaseUser.photoURL}
-                      alt={firebaseUser.displayName || 'Google User'}
-                      className="w-9 h-9 rounded-full border border-slate-300"
-                    />
-                  ) : (
-                    <div className="w-9 h-9 rounded-full bg-emerald-700 text-white font-bold flex items-center justify-center text-xs">
-                      {firebaseUser.displayName?.[0] || 'G'}
-                    </div>
-                  )}
-                  <div>
-                    <div className="text-xs font-bold text-slate-900">
-                      {firebaseUser.displayName || 'Usuário Google Conectado'}
-                    </div>
-                    <div className="text-[11px] text-slate-500 font-mono">
-                      {firebaseUser.email}
-                    </div>
-                  </div>
-                </div>
-
-                <button
-                  type="button"
-                  onClick={onGoogleSignOut}
-                  className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold text-rose-700 hover:bg-rose-50 border border-rose-200 transition cursor-pointer"
-                >
-                  <LogOut className="w-3.5 h-3.5" />
-                  Desconectar
-                </button>
-              </div>
+              <button type="button" disabled={loading} onClick={handleGoogleSignInClick}
+                className="px-3 py-2 rounded-lg bg-emerald-700 text-xs font-bold text-white disabled:opacity-50">
+                {loading ? 'Autorizando...' : 'Autorizar Sheets com minha conta'}
+              </button>
             )}
+            <p className="text-[11px] text-slate-500">A autorização pode ser solicitada novamente após recarregar a página ou expirar. Desconectar o Sheets mantém seu acesso ao FLOWTASK.</p>
           </div>
 
           {/* Section 2: Google Spreadsheet Linking & Synchronization */}
@@ -462,8 +404,8 @@ export const GoogleSheetsModal: React.FC<GoogleSheetsModalProps> = ({
                 <ol className="list-decimal list-inside space-y-1 text-[11px] text-indigo-800 pl-1">
                   <li>Abra sua planilha no Google Sheets (docs.google.com/spreadsheets).</li>
                   <li>Clique no botão <strong>Compartilhar</strong> (canto superior direito).</li>
-                  <li>Em "Acesso geral", selecione <strong>Qualquer pessoa com o link</strong> (como Leitor ou Editor).</li>
-                  <li>Copie o link da barra do navegador e cole no campo abaixo. Pronto! Você poderá importar diretamente sem login.</li>
+                  <li>Mantenha o acesso <strong>Restrito</strong> e compartilhe com o e-mail usado no login do FLOWTASK. Para sincronizar alterações, conceda permissão de Editor.</li>
+                  <li>Copie o link da barra do navegador, cole no campo abaixo e autorize o Sheets com sua conta.</li>
                 </ol>
               </div>
             )}
@@ -594,7 +536,7 @@ export const GoogleSheetsModal: React.FC<GoogleSheetsModalProps> = ({
                   <button
                     type="button"
                     onClick={handleCreateNewSheet}
-                    disabled={loading || !firebaseUser}
+                    disabled={loading || !accessToken}
                     className="p-4 bg-white hover:bg-emerald-50/50 border border-emerald-300 hover:border-emerald-500 rounded-xl flex flex-col items-center justify-center text-center gap-2 shadow-2xs transition active:scale-95 disabled:opacity-50 cursor-pointer"
                   >
                     <div className="p-2.5 bg-emerald-100 text-emerald-700 rounded-full">

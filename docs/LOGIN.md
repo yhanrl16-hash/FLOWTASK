@@ -30,3 +30,13 @@ Esta mudança centraliza **identidades e autorização de acesso**, não migra o
 ## Validação antes do uso real
 
 Teste em dois navegadores: administrador, usuário autorizado, usuário sem convite, conta desativada, departamento desativado, tentativa de autopromoção e troca de e-mail. Valide regras no emulador Firebase antes de produção. A geração e a compilação deste código não publicam as regras automaticamente e não equivalem a teste integrado com o Firebase real.
+
+
+## Conta Google compartilhada com o Sheets (v0.2.3)
+
+- Entrar com Google solicita também as permissões de planilhas e arquivos criados pelo aplicativo. A credencial OAuth é reaproveitada pelo painel do Sheets; não há um segundo seletor de conta enquanto ela estiver válida.
+- Ative a Google Sheets API no mesmo projeto Google Cloud e configure a tela de consentimento OAuth com os escopos `spreadsheets` e `drive.file`. Em modo de teste, inclua os usuários autorizados como usuários de teste.
+- Depois de recarregar a página ou expirar a credencial, clique em **Autorizar Sheets com minha conta**. A reautenticação exige a identidade do usuário já conectado; outra conta não substitui o login do FLOWTASK. Para contas criadas com senha, o Google precisa corresponder à mesma identidade do Firebase; se necessário, entre novamente pelo botão Google na tela de login.
+- **Desconectar Sheets** remove a credencial em memória e mantém a sessão no aplicativo. Sair do FLOWTASK também invalida a credencial. Tokens OAuth nunca são gravados no armazenamento do navegador.
+- A planilha pode continuar com acesso Restrito, compartilhada com o e-mail do login. A escrita exige permissão de Editor. O cadastro no FLOWTASK não concede automaticamente acesso a arquivos do Drive.
+- Verificação local: `node tests/googleAuth.test.mjs`. Os testes simulam o Firebase e não substituem a validação real do consentimento e das permissões da planilha.

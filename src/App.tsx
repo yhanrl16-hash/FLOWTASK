@@ -35,7 +35,7 @@ import { AdvancedSettingsView } from './components/AdvancedSettingsView';
 import { EditProcessModal } from './components/EditProcessModal';
 import { RulesAndCalcConfigView } from './components/RulesAndCalcConfigView';
 import { User as FirebaseUser } from 'firebase/auth';
-import { auth, initAuth, googleSignIn, logout } from './services/googleAuth';
+import { auth, initAuth, googleSignIn, disconnectSheets } from './services/googleAuth';
 import { syncAllTasksToSpreadsheet } from './services/googleSheets';
 import { GoogleSheetsModal } from './components/GoogleSheetsModal';
 import { synchronizeSafely } from './services/safeSheetSync';
@@ -185,8 +185,8 @@ export function App() {
   };
 
   const handleGoogleSignOut = async () => {
-    await logout();
-    setFirebaseUser(null);
+    disconnectSheets();
+    setFirebaseUser(auth.currentUser);
     setAccessToken(null);
   };
 

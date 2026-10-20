@@ -189,7 +189,7 @@ export const NewProcessModal: React.FC<NewProcessModalProps> = ({
   const [inspectionNotes, setInspectionNotes] = useState<string>('');
   const [hadCartorio, setHadCartorio] = useState<boolean>(true);
   const [cartorioName, setCartorioName] = useState<string>('');
-  const [cartorioNumber, setCartorioNumber] = useState<string>(`NOT-${nextNum}`);
+  const [cartorioNumber, setCartorioNumber] = useState<string>(`NOT-${processNumber}`);
   const [cartorioSentDate, setCartorioSentDate] = useState<string>(
     new Date().toISOString().split('T')[0]
   );
@@ -1307,4 +1307,5 @@ export const NewProcessModal: React.FC<NewProcessModalProps> = ({
     </div>
   );
 };
+
 

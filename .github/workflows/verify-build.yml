@@ -18,5 +18,8 @@ jobs:
         run: npm install --no-audit --no-fund
       - name: Verificar TypeScript
         run: npm run lint
+      - name: Verificar integração de autenticação Sheets
+        run: node tests/googleAuth.test.mjs
       - name: Compilar aplicação
         run: npm run build
+

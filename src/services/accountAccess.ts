@@ -1,10 +1,10 @@
 import {getFirestore,doc,runTransaction,collection,onSnapshot,query,where,setDoc,updateDoc} from 'firebase/firestore';
-import {GoogleAuthProvider,signInWithPopup,signInWithEmailAndPassword,createUserWithEmailAndPassword,sendEmailVerification,sendPasswordResetEmail,signOut} from 'firebase/auth';
-import {auth} from './googleAuth';
+import {signInWithEmailAndPassword,createUserWithEmailAndPassword,sendEmailVerification,sendPasswordResetEmail,signOut} from 'firebase/auth';
+import {auth,signInGoogleAccount} from './googleAuth';
 import {INITIAL_ADMIN_EMAIL,INITIAL_DEPARTMENTS,normalizeEmail,validateAccount} from './accessPolicy';
 import type {AccountProfile,Department,AccessInvitation} from './accessPolicy';
 export const accessDb=getFirestore(auth.app);
-export const loginGoogle=()=>signInWithPopup(auth,new GoogleAuthProvider());
+export const loginGoogle=signInGoogleAccount;
 export const loginPassword=(email:string,password:string)=>signInWithEmailAndPassword(auth,normalizeEmail(email),password);
 export async function activatePassword(email:string,password:string){const result=await createUserWithEmailAndPassword(auth,normalizeEmail(email),password);await sendEmailVerification(result.user);return result;}
 export const resetPassword=(email:string)=>sendPasswordResetEmail(auth,normalizeEmail(email));
