@@ -33,3 +33,14 @@ export function hasProcessPermission(profile: AccountProfile | null, permission:
   if (profile.processPermissions) return profile.processPermissions.includes(permission);
   return permission === 'edit' && profile.canEditProcesses === true;
 }
+
+/**
+ * Política central de autorização.
+ * Toda nova operação mutável deve ser registrada como ProcessPermission
+ * e validada também na camada persistente (Firestore/serviço/API).
+ * A ausência de uma permissão registrada nunca autoriza uma operação.
+ */
+export function authorizeProcessAction(profile: AccountProfile | null, action: string): boolean {
+  const registered = PROCESS_PERMISSIONS.some(permission => permission.id === action);
+  return registered && hasProcessPermission(profile, action as ProcessPermission);
+}
