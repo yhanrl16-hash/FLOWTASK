@@ -545,8 +545,7 @@ export const GoogleSheetsModal: React.FC<GoogleSheetsModalProps> = ({
                   <button
                     type="button"
                     onClick={handleCreateNewSheet}
-                      disabled={currentUser.role !== 'Administrador'}
-                    disabled={loading || !accessToken}
+                      disabled={currentUser.role !== 'Administrador' || (loading || !accessToken)}
                     className="p-4 bg-white hover:bg-emerald-50/50 border border-emerald-300 hover:border-emerald-500 rounded-xl flex flex-col items-center justify-center text-center gap-2 shadow-2xs transition active:scale-95 disabled:opacity-50 cursor-pointer"
                   >
                     <div className="p-2.5 bg-emerald-100 text-emerald-700 rounded-full">
