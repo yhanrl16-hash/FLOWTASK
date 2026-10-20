@@ -1203,9 +1203,11 @@ export const EditProcessModal: React.FC<EditProcessModalProps> = ({
                     </div>
                   </div>
 
-              <label className="block text-xs font-semibold text-slate-700">Situação da notificação<input list={catalogListId("cartorioStatus")} value={cartorioStatus} onChange={e=>setCartorioStatus(e.target.value)} className="mt-1 w-full rounded border border-slate-300 p-2 text-sm"/></label>
+              <label className="block text-xs font-semibold text-slate-700">Custas de Cartório (R$)
+                <input aria-label="Custas de Cartório" type="number" min="0" step="0.01" value={cartorioCosts} onChange={e => setCartorioCosts(Math.max(0, Number(e.target.value) || 0))} className="mt-1 w-full rounded border border-slate-300 p-2 text-sm" />
+              </label>
               <IptuPeriodFields divisor={iptuDivisor} onDivisor={setIptuDivisor} category={category} startDate={iptuStartDate} items={iptuRevenueItems} onStartDate={setIptuStartDate} onItems={setIptuRevenueItems} date={calculationDate} annualBase={iptuBase} rate={iptuRate} onDate={setCalculationDate} onBase={setIptuBase} onRate={setIptuRate} />
-              <AdditionalRevenueFields title="Notificação via cartório e demais custas (exceto IPTU)" costsOnly category={category} base={cartorioCosts} items={costRevenueItems} onChange={setCostRevenueItems} />
+              <AdditionalRevenueFields title="Demais custas (exceto IPTU e custas de cartório)" costsOnly category={category} base={cartorioCosts} items={costRevenueItems} onChange={setCostRevenueItems} />
         <AdditionalRevenueFields items={additionalRevenues} onChange={setAdditionalRevenues} /><p className="rounded bg-blue-50 p-3 text-sm font-bold">Total geral das receitas e custas: {formatBRL(iptuAdminCalc.totalPendingAmount + cartorioCosts + iptuCosts + 0 + additionalRevenueTotal(allowedCostItems(costRevenueItems,category)) + additionalRevenueTotal(additionalRevenues))}</p>
 
                 </div>
