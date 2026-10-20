@@ -191,6 +191,10 @@ export function App() {
   };
 
   const handleSetLinkedSpreadsheet = (id: string | null, title?: string | null) => {
+    if (currentUser.role !== 'Administrador') {
+      window.alert('Somente administradores podem vincular ou desvincular planilhas.');
+      return;
+    }
     setLinkedSpreadsheetId(id);
     setLinkedSpreadsheetTitle(title || null);
     if (id) {
