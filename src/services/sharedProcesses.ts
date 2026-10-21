@@ -1,4 +1,4 @@
-import {collection,deleteDoc,doc,getDocs,onSnapshot,setDoc,writeBatch} from 'firebase/firestore';
+import {collection,deleteDoc,doc,getDocs,getDocsFromServer,onSnapshot,setDoc,writeBatch} from 'firebase/firestore';
 import {accessDb} from './accountAccess';
 import type {ProcessTask} from '../types';
 
@@ -32,11 +32,18 @@ export async function migrateLocalProcesses(tasks:ProcessTask[]){
 /** Deletes the shared process collection in batches. A failed batch leaves the
  * remaining records intact and throws so the UI never reports false success. */
 export async function clearSharedProcesses(){
- const snapshot=await getDocs(processes);
+ let removed=0;
+ for(let pass=0;pass<5;pass++){
+ const snapshot=await getDocsFromServer(processes);
+ if(snapshot.empty)return removed;
  for(let i=0;i<snapshot.docs.length;i+=300){
   const batch=writeBatch(accessDb);
   for(const entry of snapshot.docs.slice(i,i+300))batch.delete(entry.ref);
   await batch.commit();
+  removed+=Math.min(300,snapshot.docs.length-i);
  }
- return snapshot.size;
+ }
+ const remaining=await getDocsFromServer(processes);
+ if(!remaining.empty)throw new Error(`A limpeza não foi concluída: ${remaining.size} documentos ainda existem no Firestore.`);
+ return removed;
 }
