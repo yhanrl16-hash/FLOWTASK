@@ -15,3 +15,6 @@ export function watchAuditEvents(next:(events:AuditEvent[])=>void,fail:(e:Error)
 export async function recordAuditEvent(event:Omit<AuditEvent,'id'>){
  await addDoc(collection(accessDb,'flowtaskAuditEvents'),{...event,createdAt:serverTimestamp()});
 }
+
+export type ArchivedProcess={id:string;task:import('../types').ProcessTask;deletedBy:string;deletedAt:string};
+export function watchArchivedProcesses(next:(items:ArchivedProcess[])=>void,fail:(e:Error)=>void){return onSnapshot(collection(accessDb,'flowtaskDeletedProcesses'),snap=>next(snap.docs.map(d=>({...(d.data() as Omit<ArchivedProcess,'id'>),id:d.id}))),fail);}
