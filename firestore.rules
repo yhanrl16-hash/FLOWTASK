@@ -62,8 +62,23 @@ service cloud.firestore {
   }
   // Shared process data. Only active verified accounts can read; writes require explicit process privileges.
   function processWriter(action){
-   return admin() || (active() && member().canEditProcesses==true &&
-    ('processPermissions' in member()) && action in member().processPermissions);
+   return admin() || (active() && (
+    (('processPermissions' in member()) && action in member().processPermissions) ||
+    (action=='edit' && member().canEditProcesses==true)
+   ));
+  }
+  // A transfer-only account may update assignment and its associated audit trail,
+  // but cannot change financial, customer, or unrelated process fields.
+  function transferOnlyChange(){
+   return request.resource.data.task.diff(resource.data.task).affectedKeys()
+    .hasOnly(['previousAssignee','currentAssignee','department','assignedAt','history','auditLogs']) &&
+    request.resource.data.task.currentAssignee is string &&
+    request.resource.data.task.currentAssignee.size()>0 &&
+    request.resource.data.task.currentAssignee!=resource.data.task.currentAssignee &&
+    request.resource.data.task.history is list &&
+    request.resource.data.task.auditLogs is list &&
+    request.resource.data.task.history.size()==resource.data.task.history.size()+1 &&
+    request.resource.data.task.auditLogs.size()==resource.data.task.auditLogs.size()+1;
   }
   function validProcess(d,id){
    return d.keys().hasOnly(['task','updatedAt']) &&
@@ -75,8 +90,9 @@ service cloud.firestore {
   match /flowtaskProcesses/{processId} {
    allow get,list: if active();
    allow create: if processWriter('create') && validProcess(request.resource.data,processId);
-   allow update: if processWriter('edit') && validProcess(request.resource.data,processId) &&
-    request.resource.data.task.id==resource.data.task.id;
+   allow update: if validProcess(request.resource.data,processId) &&
+    request.resource.data.task.id==resource.data.task.id &&
+    (processWriter('edit') || (processWriter('transfer') && transferOnlyChange()));
    allow delete: if processWriter('delete');
   }
   match /{document=**} {allow read,write: if false;}
