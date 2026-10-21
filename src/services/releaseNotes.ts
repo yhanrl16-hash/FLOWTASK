@@ -1,6 +1,7 @@
 /** Atualize esta lista e APP_VERSION ao publicar uma nova versão do FLOWTASK. */
-export const APP_VERSION = '0.2.22';
+export const APP_VERSION = '0.2.23';
 export const RELEASE_NOTES = [
+  { version: '0.2.23', date: '20/10/2026', changes: ['feat: configurable Zoho Sheet column mapping and CSV export'] },
   { version: '0.2.22', date: '20/10/2026', changes: ['feat: replace simulated document upload with real Google Drive attachment'] },
   { version: '0.2.21', date: '20/10/2026', changes: ['fix: inline confirmation and visible errors for user removal'] },
   { version: '0.2.20', date: '20/10/2026', changes: ['feat: admin-confirmed removal of user profile and invitation'] },
