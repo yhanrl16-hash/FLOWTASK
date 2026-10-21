@@ -30,6 +30,8 @@ import { StageChangeModal } from './components/StageChangeModal';
 import { TransferModal } from './components/TransferModal';
 import { StageManagerModal } from './components/StageManagerModal';
 import { ReportsView } from './components/ReportsView';
+import {watchAuditEnabled,setAuditEnabled,watchAuditEvents,recordAuditEvent} from './services/sharedAudit';
+import type {AuditEvent} from './services/sharedAudit';
 import { AuditLogView } from './components/AuditLogView';
 import { AboutAppView } from './components/AboutAppView';
 import { AdvancedSettingsView } from './components/AdvancedSettingsView';
@@ -68,9 +70,21 @@ export function App() {
   });
   const users=access.users;
   const currentUser=access.profile;
+  const [auditEnabled,setAuditEnabledState]=useState(false);
+  const [auditEvents,setAuditEvents]=useState<AuditEvent[]>([]);
+  const [auditError,setAuditError]=useState('');
+  useEffect(()=>{
+    const stopSettings=watchAuditEnabled(setAuditEnabledState,e=>setAuditError(e.message));
+    const stopEvents=watchAuditEvents(setAuditEvents,e=>setAuditError(e.message));
+    return ()=>{stopSettings();stopEvents();};
+  },[]);
+  const recordProcessAudit=(task:ProcessTask,action:string,previousValue:string,newValue:string,details='')=>{
+    if(!auditEnabled)return;
+    recordAuditEvent({taskId:task.id,processNumber:task.processNumber,user:currentUser.name,action,previousValue,newValue,timestamp:new Date().toISOString(),details}).catch(e=>{setAuditError(e.message);window.alert('Falha ao registrar auditoria: '+e.message);});
+  };
   const [notifications, setNotifications] = useState<NotificationItem[]>([]);
   const [currentView, setCurrentView] = useState<NavView>('dashboard');
-  const [settingsTab, setSettingsTab] = useState<'general' | 'accounts' | 'rules' | 'stages'>('general');
+  const [settingsTab, setSettingsTab] = useState<'general' | 'accounts' | 'rules' | 'stages' | 'audit'>('general');
 
   // Google Sheets & Authentication States
   const [firebaseUser, setFirebaseUser] = useState<FirebaseUser | null>(null);
@@ -335,7 +349,7 @@ export function App() {
     const updated = tasks.filter((t) => t.id !== taskId);
     setTasks(updated);
     deletedIds.current.add(taskId);
-    deleteSharedProcess(taskId).catch(err=>{
+    deleteSharedProcess(taskId).then(()=>{const original=tasks.find(t=>t.id===taskId);if(original)recordProcessAudit(original,'Exclusão de Processo',original.currentAssignee||'-','Excluído','Exclusão confirmada no Firestore');}).catch(err=>{
       deletedIds.current.delete(taskId);
       setSharedError('Falha ao excluir no Firestore: '+err.message);
       window.alert('O Firebase não confirmou a exclusão. Atualize a página e tente novamente.');
@@ -504,6 +518,7 @@ export function App() {
 
     const updatedTaskList = tasks.map((t) => (t.id === task.id ? updatedTask : t));
     setTasks(updatedTaskList);
+    recordProcessAudit(task,'Transferência de Responsável',task.currentAssignee,newAssigneeName,reason);
     triggerAutoSyncIfEnabled(updatedTaskList);
 
     const newNotif: NotificationItem = {
@@ -593,7 +608,7 @@ export function App() {
     creatingIds.current.add(newTask.id);
     const updated = [newTask, ...tasks];
     setTasks(updated);
-    saveSharedProcess(newTask,false).catch(err=>setSharedError('Falha ao criar processo no Firestore: '+err.message)).finally(()=>creatingIds.current.delete(newTask.id));
+    saveSharedProcess(newTask,false).then(()=>recordProcessAudit(newTask,'Criação de Processo','',newTask.processNumber)).catch(err=>setSharedError('Falha ao criar processo no Firestore: '+err.message)).finally(()=>creatingIds.current.delete(newTask.id));
     setSelectedTask(newTask);
     triggerAutoSyncIfEnabled(updated);
 
@@ -833,7 +848,8 @@ export function App() {
                   ['general', 'Configurações gerais'],
                   ['accounts', 'Usuários e departamentos'],
                   ['rules', 'Regras e cálculos'],
-                  ['stages', 'Etapas dos processos']
+                  ['stages', 'Etapas dos processos'],
+                  ['audit', 'Auditoria']
                 ] as const).filter(([tab]) => tab !== 'accounts' && tab !== 'stages' || currentUser.role === 'Administrador').map(([tab, label]) => (
                   <button key={tab} type="button" onClick={() => setSettingsTab(tab)}
                     aria-current={settingsTab === tab ? 'page' : undefined}
@@ -842,6 +858,7 @@ export function App() {
                   </button>
                 ))}
               </nav>
+              {settingsTab === 'audit' && <div className="rounded-xl border bg-white p-5 space-y-4"><h2 className="text-lg font-semibold">Auditoria de processos</h2><p className="text-sm text-slate-600">Quando ativada, registra movimentações e exclusões em uma coleção separada no Firestore, preservando os registros após excluir processos.</p><label className="flex items-center gap-3"><input type="checkbox" checked={auditEnabled} disabled={currentUser.role!=='Administrador'} onChange={async e=>{try{await setAuditEnabled(e.target.checked);}catch(err){setAuditError(String(err));}}}/><span className="font-semibold">Ativar auditoria compartilhada</span></label>{auditError&&<p className="text-sm text-red-600">{auditError}</p>}</div>}
               {settingsTab === 'general' && <AdvancedSettingsView tasks={tasks} isAdmin={currentUser.role === 'Administrador'} accessToken={accessToken} />}
               {settingsTab === 'accounts' && currentUser.role === 'Administrador' && <AccountManagementView />}
               {settingsTab === 'rules' && <RulesAndCalcConfigView />}
@@ -861,7 +878,7 @@ export function App() {
           )}
 
           {currentView === 'audit' && (
-            <AuditLogView tasks={tasks} />
+            <AuditLogView tasks={tasks} sharedEvents={auditEvents} />
           )}
         </main>
       </div>
