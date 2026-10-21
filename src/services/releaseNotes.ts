@@ -1,6 +1,7 @@
 /** Atualize esta lista e APP_VERSION ao publicar uma nova versão do FLOWTASK. */
-export const APP_VERSION = '0.2.34';
+export const APP_VERSION = '0.2.35';
 export const RELEASE_NOTES = [
+  { version: '0.2.35', date: '21/10/2026', changes: ['fix: remove extra closing parenthesis from installment comment map JSX'] },
   { version: '0.2.34', date: '21/10/2026', changes: ['fix: close JSX fragment in installment maintenance process details'] },
   { version: '0.2.33', date: '21/10/2026', changes: ['feat: show linked process details and official comments in installment maintenance'] },
   { version: '0.2.32', date: '21/10/2026', changes: ['fix: preserve comment edit permissions from parent handler'] },
