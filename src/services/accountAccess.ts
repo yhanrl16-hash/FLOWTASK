@@ -28,13 +28,26 @@ export async function claimAccount(){
   }
   const inviteRef=doc(accessDb,'flowtaskInvitations',email);const invitation=await tx.get(inviteRef);
   const data=invitation.data() as AccessInvitation|undefined;
-  if(!data)throw Error('Não existe convite de acesso para este e-mail. Confirme o endereço cadastrado com o administrador.');
+  if(!data){
+   const requestRef=doc(accessDb,'flowtaskAccessRequests',user.uid);
+   const pending=await tx.get(requestRef);
+   if(!pending.exists())tx.set(requestRef,{uid:user.uid,email,name:(user.displayName||email.split('@')[0]).slice(0,120),status:'pending',createdAt:now,updatedAt:now});
+   return 'pending' as const;
+  }
   if(!data.active)throw Error('Seu convite está desativado. Solicite a reativação ao administrador.');
   if(data.claimedUid&&data.claimedUid!==user.uid)throw Error('Este convite já foi vinculado a outra identidade. O administrador deve revisar o vínculo da conta.');
   tx.set(ref,{id:user.uid,name:data.name,email,role:data.role,canEditProcesses:data.canEditProcesses===true,processPermissions:data.processPermissions||[],department:data.department,departmentId:data.departmentId,active:true,avatar:'',createdAt:now,updatedAt:now});
   tx.update(inviteRef,{claimedUid:user.uid});
  });
 }
+export type AccessRequest={uid:string;email:string;name:string;status:'pending'|'approved'|'rejected';createdAt:string;updatedAt:string};
+export const watchAccessRequests=(next:(items:AccessRequest[])=>void,error:(e:Error)=>void)=>onSnapshot(collection(accessDb,'flowtaskAccessRequests'),snapshot=>next(snapshot.docs.map(d=>d.data() as AccessRequest)),error);
+export async function approveAccessRequest(request:AccessRequest,role:AccountProfile['role'],department:Department,permissions:AccountProfile['processPermissions']=[]){
+ if(request.status!=='pending')throw Error('Solicitação não está pendente.');
+ await authorizeAccount({name:request.name,email:request.email,role,department:department.name,active:true,canEditProcesses:permissions.includes('edit'),processPermissions:permissions},[department]);
+ await updateDoc(doc(accessDb,'flowtaskAccessRequests',request.uid),{status:'approved',updatedAt:new Date().toISOString()});
+}
+export const rejectAccessRequest=(request:AccessRequest)=>updateDoc(doc(accessDb,'flowtaskAccessRequests',request.uid),{status:'rejected',updatedAt:new Date().toISOString()});
 export const watchProfile=(uid:string,next:(p:AccountProfile|null)=>void,error:(e:Error)=>void)=>onSnapshot(doc(accessDb,'flowtaskAccounts',uid),s=>next(s.exists()?s.data() as AccountProfile:null),error);
 export const watchDepartments=(next:(d:Department[])=>void,error:(e:Error)=>void)=>onSnapshot(collection(accessDb,'flowtaskDepartments'),s=>next(s.docs.map(d=>d.data() as Department)),error);
 export const watchDirectory=(admin:boolean,department:string,next:(users:AccountProfile[])=>void,error:(e:Error)=>void,canTransfer=false)=>onSnapshot(admin?collection(accessDb,'flowtaskAccounts'):canTransfer?query(collection(accessDb,'flowtaskAccounts'),where('active','==',true)):query(collection(accessDb,'flowtaskAccounts'),where('department','==',department),where('active','==',true)),s=>next(s.docs.map(d=>d.data() as AccountProfile)),error);
