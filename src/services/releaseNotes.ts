@@ -1,6 +1,7 @@
 /** Atualize esta lista e APP_VERSION ao publicar uma nova versão do FLOWTASK. */
-export const APP_VERSION = '0.2.28';
+export const APP_VERSION = '0.2.29';
 export const RELEASE_NOTES = [
+  { version: '0.2.29', date: '20/10/2026', changes: ['use admin-configured Google Sheets source for fresh process cadastro lookup'] },
   { version: '0.2.28', date: '20/10/2026', changes: ['feat: admin-only Google cadastral source setup and live connection test'] },
   { version: '0.2.27', date: '20/10/2026', changes: ['security: restrict spreadsheet mapping configuration actions to admins'] },
   { version: '0.2.26', date: '20/10/2026', changes: ['configure Google Sheets as lookup source and Zoho Sheet as mapped export destination'] },
