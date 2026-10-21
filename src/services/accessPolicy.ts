@@ -29,10 +29,9 @@ export const PROCESS_PERMISSIONS = [
 ] as const;
 export type ProcessPermission = typeof PROCESS_PERMISSIONS[number]['id'];
 export function hasProcessPermission(profile: AccountProfile | null, permission: ProcessPermission): boolean {
-  if (!profile?.active) return false;
-  if (profile.role === 'Administrador') return true;
-  if (profile.processPermissions) return profile.processPermissions.includes(permission);
-  return permission === 'edit' && profile.canEditProcesses === true;
+  // Every active account may operate on processes. Account and configuration
+  // management remains restricted to administrators elsewhere in the app.
+  return Boolean(profile?.active && PROCESS_PERMISSIONS.some(p=>p.id===permission));
 }
 
 /**
