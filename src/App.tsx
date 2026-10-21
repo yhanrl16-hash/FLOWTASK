@@ -93,6 +93,7 @@ export function App() {
   const remoteBaseline=useRef<Map<string,string>>(new Map());
   const skipRemoteWrite=useRef(true);
   const clearingShared=useRef(false);
+  const syncGeneration=useRef(0);
   const initialLocal=useRef<ProcessTask[]>(tasks);
   const [legacyCount]=useState(()=>initialLocal.current.length);
   useEffect(()=>{
@@ -121,6 +122,7 @@ export function App() {
   },[tasks,sharedReady]);
   const importLegacy=async()=>{
     if(currentUser.role!=='Administrador')return;
+    if(localStorage.getItem('flowtask_shared_clear_completed_at')){window.alert('Importação de processos antigos bloqueada após a limpeza compartilhada. Para recuperar dados, utilize um procedimento de restauração deliberado.');return;}
     const backup=localStorage.getItem('gestaofluxo_tasks_pre_firestore_backup');
     const legacy:ProcessTask[]=backup?JSON.parse(backup):[];
     if(!legacy.length){window.alert('Não há processos locais para importar neste navegador.');return;}
@@ -180,14 +182,17 @@ export function App() {
 
   const handleSafeSync = async (): Promise<number> => {
     if (!linkedSpreadsheetId || !accessToken) throw new Error('Conecte a conta Google e vincule uma planilha.');
+    if(currentUser.role!=='Administrador'||clearingShared.current)throw new Error('Sincronização indisponível durante a limpeza ou sem acesso de administrador.');
+    const generation=syncGeneration.current;
     const result = await synchronizeSafely(accessToken, linkedSpreadsheetId, tasks, stages, currentUser.name);
+    if(generation!==syncGeneration.current||clearingShared.current)throw new Error('Sincronização descartada: a base foi limpa durante a operação.');
     setTasks(result.tasks);
     return result.tasks.length;
   };
 
   // Auto-sync helper
   const triggerAutoSyncIfEnabled = (currentTasks: ProcessTask[]) => {
-    if (autoSync && linkedSpreadsheetId && accessToken) {
+    if (currentUser.role==='Administrador' && !clearingShared.current && autoSync && linkedSpreadsheetId && accessToken) {
       synchronizeSafely(accessToken, linkedSpreadsheetId, currentTasks, stages, currentUser.name).catch((err) => {
         console.warn('Erro ao sincronizar automaticamente com Google Sheets:', err);
       });
@@ -275,6 +280,9 @@ export function App() {
     if (!sharedReady || sharedError) { window.alert('Não foi possível confirmar a conexão com o Firestore. Nenhum processo foi excluído.'); return; }
     if (!window.confirm('ATENÇÃO: esta ação excluirá TODOS os processos da base compartilhada do Firestore para TODOS os usuários. Deseja continuar?')) return;
     clearingShared.current=true;
+    syncGeneration.current+=1;
+    setAutoSync(false);
+    localStorage.setItem('gestaofluxo_sheets_autosync','false');
     try {
       // The existing local backup is deliberately not deleted.
       const removed=await clearSharedProcesses();
@@ -284,11 +292,12 @@ export function App() {
       setSelectedTask(null);
       setMigrationDone(true);
       localStorage.setItem('gestaofluxo_tasks',JSON.stringify([]));
+      localStorage.setItem('flowtask_shared_clear_completed_at',new Date().toISOString());
       setNotifications(prev=>[{id:`notif-clear-${Date.now()}`,taskId:'',processNumber:'BASE DO ZERO',type:'assignment',title:'Base compartilhada limpa',message:`${removed} processos excluídos do Firestore pelo administrador.`,createdAt:new Date().toISOString(),read:false,severity:'info'},...prev]);
-      window.alert(`Limpeza concluída: ${removed} processos removidos da base compartilhada. Os demais usuários verão a alteração automaticamente.`);
+      window.alert(`Limpeza confirmada no Firestore: ${removed} documentos removidos. A sincronização automática do Google Sheets foi desativada neste navegador para evitar reimportação.`);
     } catch(err) {
       setSharedError('Falha na limpeza da base compartilhada: '+(err instanceof Error?err.message:String(err)));
-      window.alert('Falha ao limpar a base compartilhada. Alguns processos podem permanecer. Atualize a página e verifique antes de tentar novamente.');
+      window.alert('Não foi possível confirmar a limpeza total no Firestore. Alguns processos podem permanecer. Detalhes: '+(err instanceof Error?err.message:String(err)));
     } finally {
       // Let the Firestore snapshot become the authoritative state again.
       skipRemoteWrite.current=true;
@@ -636,7 +645,7 @@ export function App() {
       <ExportDownloadNotice/>
       {sharedError&&<div role="alert" className="m-3 rounded border border-red-300 bg-red-50 p-3 text-sm text-red-800">{sharedError}</div>}
       {!sharedReady&&!sharedError&&<div className="m-3 rounded bg-blue-50 p-3 text-sm">Conectando à base compartilhada de processos…</div>}
-      {sharedReady&&currentUser.role==='Administrador'&&legacyCount>0&&!migrationDone&&<div className="m-3 flex flex-wrap items-center gap-3 rounded border border-amber-300 bg-amber-50 p-3 text-sm"><span>Há {legacyCount} processos antigos neste navegador. Importe uma única vez para disponibilizá-los a todos.</span><button type="button" onClick={importLegacy} className="rounded bg-indigo-700 px-3 py-2 font-semibold text-white">Importar processos locais para o Firestore</button></div>}
+      {sharedReady&&currentUser.role==='Administrador'&&legacyCount>0&&!migrationDone&&!localStorage.getItem('flowtask_shared_clear_completed_at')&&<div className="m-3 flex flex-wrap items-center gap-3 rounded border border-amber-300 bg-amber-50 p-3 text-sm"><span>Há {legacyCount} processos antigos neste navegador. Importe uma única vez para disponibilizá-los a todos.</span><button type="button" onClick={importLegacy} className="rounded bg-indigo-700 px-3 py-2 font-semibold text-white">Importar processos locais para o Firestore</button></div>}
       <div className="flex-1 flex w-full pl-16 lg:pl-56">
         <Sidebar
           currentView={currentView}
