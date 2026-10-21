@@ -532,9 +532,9 @@ export const NewProcessModal: React.FC<NewProcessModalProps> = ({
             <h3 className="text-sm font-bold text-indigo-900">1. Identificação inicial: Obra e Venda *</h3>
             <p className="text-xs text-indigo-700">Informe primeiro a obra e o número da venda. A consulta localiza o cadastro antes de continuar com os demais dados do processo.</p>
             <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
-              <input list={catalogListId("saleNumber")} aria-label="Número da venda" placeholder="Número da venda (opcional)" value={saleNumber} onChange={e => {setSaleNumber(e.target.value); setRegistry(null);}} className="p-2 rounded border border-indigo-200 text-sm" />
+              <input list={catalogListId("saleNumber")} aria-label="Número da venda" placeholder="Chave ou número da venda" value={saleNumber} onChange={e => {setSaleNumber(e.target.value); setRegistry(null);}} className="p-2 rounded border border-indigo-200 text-sm" />
               <input list={catalogListId("lookupWork")} aria-label="Obra" placeholder="Nome ou código da obra (opcional)" value={lookupWork} onChange={e => {setLookupWork(e.target.value); setRegistry(null);}} className="p-2 rounded border border-indigo-200 text-sm" />
-              <button type="button" disabled={lookupLoading || !accessToken || !spreadsheetId || !saleNumber.trim() || !lookupWork.trim()} onClick={handleLookup} className="bg-indigo-700 disabled:opacity-50 text-white rounded p-2 text-sm font-bold">{lookupLoading ? 'Consultando...' : 'Buscar e preencher'}</button>
+              <button type="button" disabled={lookupLoading || !accessToken || !(getCadastroSourceConfig()?.spreadsheetId || spreadsheetId) || !saleNumber.trim()} onClick={handleLookup} className="bg-indigo-700 disabled:opacity-50 text-white rounded p-2 text-sm font-bold">{lookupLoading ? 'Consultando...' : 'Buscar e preencher'}</button>
             </div>
             {registry && <p className="text-xs text-emerald-800 font-semibold">Cadastro encontrado: {clientName} — {enterprise}. Os demais campos da linha serão preservados no processo.</p>}
             {!accessToken && <p className="text-xs text-amber-800">Conecte o Google Sheets para habilitar a consulta.</p>}
