@@ -5,7 +5,8 @@ import {AccountManagementView} from './components/AccountManagementView';
 import {ExportDownloadNotice} from './components/ExportDownloadNotice';
 import {InstallmentMaintenanceView} from './components/InstallmentMaintenanceView';
 import { NewFeaturesProvider } from './components/NewBadge';
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
+import {watchSharedProcesses,saveSharedProcess,deleteSharedProcess,migrateLocalProcesses} from './services/sharedProcesses';
 import {
   ProcessTask,
   Stage,
@@ -85,10 +86,54 @@ export function App() {
   });
   const [showGoogleSheetsModal, setShowGoogleSheetsModal] = useState(false);
 
+  // The Firestore listener is authoritative. Local data is retained separately until an admin imports it.
+  const [sharedReady,setSharedReady]=useState(false);
+  const [sharedError,setSharedError]=useState('');
+  const [migrationDone,setMigrationDone]=useState(false);
+  const remoteBaseline=useRef<Map<string,string>>(new Map());
+  const skipRemoteWrite=useRef(true);
+  const initialLocal=useRef<ProcessTask[]>(tasks);
+  const [legacyCount]=useState(()=>initialLocal.current.length);
+  useEffect(()=>{
+    if(!localStorage.getItem('gestaofluxo_tasks_pre_firestore_backup')){
+      localStorage.setItem('gestaofluxo_tasks_pre_firestore_backup',JSON.stringify(initialLocal.current));
+    }
+    const unsubscribe=watchSharedProcesses(remote=>{
+      remoteBaseline.current=new Map(remote.map(t=>[t.id,JSON.stringify(t)]));
+      skipRemoteWrite.current=true;
+      setTasks(remote);
+      setSharedReady(true);
+      setSharedError('');
+    },err=>{setSharedError('Erro ao acessar processos compartilhados: '+err.message);setSharedReady(false);});
+    return unsubscribe;
+  },[]);
+  useEffect(()=>{
+    if(!sharedReady||skipRemoteWrite.current){skipRemoteWrite.current=false;return;}
+    const changed=tasks.filter(t=>remoteBaseline.current.get(t.id)!==JSON.stringify(t));
+    if(!changed.length)return;
+    for(const task of changed)remoteBaseline.current.set(task.id,JSON.stringify(task));
+    Promise.all(changed.map(saveSharedProcess)).catch(err=>{
+      setSharedError('Falha ao salvar no Firestore: '+err.message);
+      // A listener refresh will reconcile the local view with the server.
+    });
+  },[tasks,sharedReady]);
+  const importLegacy=async()=>{
+    if(currentUser.role!=='Administrador')return;
+    const backup=localStorage.getItem('gestaofluxo_tasks_pre_firestore_backup');
+    const legacy:ProcessTask[]=backup?JSON.parse(backup):[];
+    if(!legacy.length){window.alert('Não há processos locais para importar neste navegador.');return;}
+    if(!window.confirm('Importar '+legacy.length+' processos deste navegador para o Firestore? Os registros compartilhados existentes não serão substituídos.'))return;
+    try{
+      const result=await migrateLocalProcesses(legacy);
+      setMigrationDone(true);
+      window.alert('Importação concluída: '+result.added+' incluídos; '+result.skipped+' já existentes. Backup local preservado.');
+    }catch(err){window.alert('Falha na importação. Backup preservado. '+(err instanceof Error?err.message:String(err)));}
+  };
+
   // Persist tasks & stages in localStorage
   useEffect(() => {
-    localStorage.setItem('gestaofluxo_tasks', JSON.stringify(tasks));
-  }, [tasks]);
+    if(sharedReady)localStorage.setItem('gestaofluxo_tasks', JSON.stringify(tasks));
+  }, [tasks,sharedReady]);
 
   useEffect(() => {
     localStorage.setItem('gestaofluxo_stages', JSON.stringify(stages));
@@ -252,6 +297,7 @@ export function App() {
     if (!authorizeProcessAction(currentUser, 'delete')) { window.alert('Você não possui permissão para esta operação. Solicite autorização ao administrador.'); return; }
     const updated = tasks.filter((t) => t.id !== taskId);
     setTasks(updated);
+    if(sharedReady)deleteSharedProcess(taskId).catch(err=>setSharedError('Falha ao excluir no Firestore: '+err.message));
     if (selectedTask?.id === taskId) setSelectedTask(null);
     if (taskForEdit?.id === taskId) setTaskForEdit(null);
     if (taskForStageChange?.id === taskId) setTaskForStageChange(null);
@@ -576,6 +622,9 @@ export function App() {
       />
 
       <ExportDownloadNotice/>
+      {sharedError&&<div role="alert" className="m-3 rounded border border-red-300 bg-red-50 p-3 text-sm text-red-800">{sharedError}</div>}
+      {!sharedReady&&!sharedError&&<div className="m-3 rounded bg-blue-50 p-3 text-sm">Conectando à base compartilhada de processos…</div>}
+      {sharedReady&&currentUser.role==='Administrador'&&legacyCount>0&&!migrationDone&&<div className="m-3 flex flex-wrap items-center gap-3 rounded border border-amber-300 bg-amber-50 p-3 text-sm"><span>Há {legacyCount} processos antigos neste navegador. Importe uma única vez para disponibilizá-los a todos.</span><button type="button" onClick={importLegacy} className="rounded bg-indigo-700 px-3 py-2 font-semibold text-white">Importar processos locais para o Firestore</button></div>}
       <div className="flex-1 flex w-full pl-16 lg:pl-56">
         <Sidebar
           currentView={currentView}
