@@ -82,6 +82,11 @@ service cloud.firestore {
     d.task.processNumber is string && d.task.processNumber.size()>0 &&
     d.updatedAt is string;
   }
+  match /flowtaskSettings/spreadsheets {
+   allow read: if active();
+   allow create,update: if admin() && request.resource.data.keys().hasOnly(['policies','updatedAt']) && request.resource.data.policies is list && request.resource.data.policies.size()<=100 && request.resource.data.updatedAt is string;
+   allow delete: if false;
+  }
   match /flowtaskSettings/audit {
    allow read: if active();
    allow create,update: if admin() && request.resource.data.keys().hasOnly(['enabled','updatedAt']) && request.resource.data.enabled is bool && request.resource.data.updatedAt is string;
