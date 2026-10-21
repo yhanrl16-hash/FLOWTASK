@@ -1,5 +1,12 @@
 import { readFileSync, writeFileSync } from 'node:fs';
 
+// Compilações e testes não são lançamentos oficiais.
+// Só incremente a versão quando houver aprovação explícita de release.
+if (process.env.FLOWTASK_RELEASE_APPROVED !== 'true') {
+  console.log('Versão oficial mantida: execução de teste/CI sem aprovação de lançamento.');
+  process.exit(0);
+}
+
 const bump = process.argv[2] || 'patch';
 if (!['patch', 'minor', 'major'].includes(bump)) throw new Error('Use patch, minor ou major');
 const file = 'src/services/releaseNotes.ts';
