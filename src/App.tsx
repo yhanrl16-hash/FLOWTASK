@@ -1,3 +1,4 @@
+import {watchPublicDemo,savePublicDemo} from './services/publicDemoAccess';
 import { processNumberExists } from './utils/processNumber';
 import { canEditProcess, authorizeProcessAction } from './services/accessPolicy';
 import {AccessGate,useAccess} from './components/AccessGate';
@@ -72,6 +73,9 @@ export function App() {
   });
   const users=access.users;
   const currentUser=access.profile;
+  const [publicDemoEnabled,setPublicDemoEnabled]=useState(false);
+  const [publicDemoError,setPublicDemoError]=useState('');
+  useEffect(()=>watchPublicDemo(setPublicDemoEnabled,e=>setPublicDemoError(e.message)),[]);
   const [auditEnabled,setAuditEnabledState]=useState(false);
   const [auditEvents,setAuditEvents]=useState<AuditEvent[]>([]);
   const [auditError,setAuditError]=useState('');
@@ -86,7 +90,7 @@ export function App() {
   };
   const [notifications, setNotifications] = useState<NotificationItem[]>([]);
   const [currentView, setCurrentView] = useState<NavView>('dashboard');
-  const [settingsTab, setSettingsTab] = useState<'general' | 'accounts' | 'rules' | 'stages' | 'audit' | 'imports'>('general');
+  const [settingsTab, setSettingsTab] = useState<'general' | 'accounts' | 'rules' | 'stages' | 'audit' | 'imports' | 'login'>('general');
 
   // Google Sheets & Authentication States
   const [firebaseUser, setFirebaseUser] = useState<FirebaseUser | null>(null);
@@ -868,6 +872,7 @@ export function App() {
               <nav className="flex flex-wrap gap-2 border-b border-slate-200 pb-3" aria-label="Seções das configurações">
                 {([
                   ['general', 'Configurações gerais'],
+                  ['login', 'Controle de login'],
                   ['accounts', 'Usuários e departamentos'],
                   ['rules', 'Regras e cálculos'],
                   ['stages', 'Etapas dos processos'],
