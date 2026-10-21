@@ -32,6 +32,8 @@ import { StageManagerModal } from './components/StageManagerModal';
 import { ReportsView } from './components/ReportsView';
 import {watchAuditEnabled,setAuditEnabled,watchAuditEvents,recordAuditEvent} from './services/sharedAudit';
 import type {AuditEvent} from './services/sharedAudit';
+import {watchSpreadsheetPolicies,saveSpreadsheetPolicies,canSheetRead,canSheetWrite} from './services/spreadsheetPolicies';
+import type {SheetPolicy,SheetMode,SheetPurpose} from './services/spreadsheetPolicies';
 import { AuditLogView } from './components/AuditLogView';
 import { AboutAppView } from './components/AboutAppView';
 import { AdvancedSettingsView } from './components/AdvancedSettingsView';
@@ -84,7 +86,7 @@ export function App() {
   };
   const [notifications, setNotifications] = useState<NotificationItem[]>([]);
   const [currentView, setCurrentView] = useState<NavView>('dashboard');
-  const [settingsTab, setSettingsTab] = useState<'general' | 'accounts' | 'rules' | 'stages' | 'audit'>('general');
+  const [settingsTab, setSettingsTab] = useState<'general' | 'accounts' | 'rules' | 'stages' | 'audit' | 'imports'>('general');
 
   // Google Sheets & Authentication States
   const [firebaseUser, setFirebaseUser] = useState<FirebaseUser | null>(null);
@@ -99,6 +101,24 @@ export function App() {
     return localStorage.getItem('gestaofluxo_sheets_autosync') === 'true';
   });
   const [showGoogleSheetsModal, setShowGoogleSheetsModal] = useState(false);
+  const [sheetPolicies,setSheetPolicies]=useState<SheetPolicy[]>([]);
+  const [sheetPoliciesReady,setSheetPoliciesReady]=useState(false);
+  const [sheetPoliciesError,setSheetPoliciesError]=useState('');
+  const [sheetDraftId,setSheetDraftId]=useState('');
+  const [sheetDraftName,setSheetDraftName]=useState('');
+  const [sheetDraftPurpose,setSheetDraftPurpose]=useState<SheetPurpose>('clients');
+  const [sheetDraftMode,setSheetDraftMode]=useState<SheetMode>('read');
+  useEffect(()=>watchSpreadsheetPolicies(p=>{setSheetPolicies(p);setSheetPoliciesReady(true);setSheetPoliciesError('');},e=>{setSheetPoliciesError(e.message);setSheetPoliciesReady(false);}),[]);
+  const activeSheetPolicy=sheetPolicies.find(p=>p.id===linkedSpreadsheetId);
+  const sheetReadAllowed=sheetPoliciesReady&&canSheetRead(activeSheetPolicy);
+  const sheetWriteAllowed=sheetPoliciesReady&&canSheetWrite(activeSheetPolicy);
+  const saveSheetPolicy=async()=>{
+    if(currentUser.role!=='Administrador'||!sheetPoliciesReady)return;
+    const id=sheetDraftId.trim().match(/\/spreadsheets\/d\/([\w-]+)/)?.[1]||sheetDraftId.trim();
+    if(!id||!sheetDraftName.trim()){window.alert('Informe o ID ou link da planilha e sua identificação.');return;}
+    const next=[...sheetPolicies.filter(p=>p.id!==id),{id,name:sheetDraftName.trim(),purpose:sheetDraftPurpose,mode:sheetDraftMode}];
+    try{await saveSpreadsheetPolicies(next);setSheetDraftId('');setSheetDraftName('');}catch(e){window.alert('Falha ao salvar permissões: '+String(e));}
+  };
 
   // The Firestore listener is authoritative. Local data is retained separately until an admin imports it.
   const [sharedReady,setSharedReady]=useState(false);
@@ -201,6 +221,7 @@ export function App() {
 
   const handleSafeSync = async (): Promise<number> => {
     if (!linkedSpreadsheetId || !accessToken) throw new Error('Conecte a conta Google e vincule uma planilha.');
+    if(!sheetReadAllowed||!sheetWriteAllowed)throw new Error('A sincronização bidirecional exige permissão Consulta e edição para esta planilha.');
     if(currentUser.role!=='Administrador'||clearingShared.current)throw new Error('Sincronização indisponível durante a limpeza ou sem acesso de administrador.');
     const generation=syncGeneration.current;
     const result = await synchronizeSafely(accessToken, linkedSpreadsheetId, tasks, stages, currentUser.name);
@@ -211,7 +232,7 @@ export function App() {
 
   // Auto-sync helper
   const triggerAutoSyncIfEnabled = (currentTasks: ProcessTask[]) => {
-    if (currentUser.role==='Administrador' && !clearingShared.current && autoSync && linkedSpreadsheetId && accessToken) {
+    if (currentUser.role==='Administrador' && !clearingShared.current && autoSync && linkedSpreadsheetId && accessToken && sheetReadAllowed && sheetWriteAllowed) {
       synchronizeSafely(accessToken, linkedSpreadsheetId, currentTasks, stages, currentUser.name).catch((err) => {
         console.warn('Erro ao sincronizar automaticamente com Google Sheets:', err);
       });
@@ -679,14 +700,14 @@ export function App() {
         onSearchChange={setSearchQuery}
         tasks={tasks}
         onOpenTask={(task) => setSelectedTask(task)}
-        onOpenGoogleSheets={currentUser.role === 'Administrador' ? () => setShowGoogleSheetsModal(true) : undefined}
+        onOpenGoogleSheets={currentUser.role === 'Administrador' ? () => {setCurrentView('advanced_settings');setSettingsTab('imports');} : undefined}
         linkedSpreadsheetId={linkedSpreadsheetId}
       />
 
       <ExportDownloadNotice/>
       {sharedError&&<div role="alert" className="m-3 rounded border border-red-300 bg-red-50 p-3 text-sm text-red-800">{sharedError}</div>}
       {!sharedReady&&!sharedError&&<div className="m-3 rounded bg-blue-50 p-3 text-sm">Conectando à base compartilhada de processos…</div>}
-      {sharedReady&&currentUser.role==='Administrador'&&legacyCount>0&&!migrationDone&&!localStorage.getItem('flowtask_shared_clear_completed_at')&&<div className="m-3 flex flex-wrap items-center gap-3 rounded border border-amber-300 bg-amber-50 p-3 text-sm"><span>Há {legacyCount} processos antigos neste navegador. Importe uma única vez para disponibilizá-los a todos.</span><button type="button" onClick={importLegacy} className="rounded bg-indigo-700 px-3 py-2 font-semibold text-white">Importar processos locais para o Firestore</button></div>}
+      
       <div className="flex-1 flex w-full pl-16 lg:pl-56">
         <Sidebar
           currentView={currentView}
@@ -850,7 +871,8 @@ export function App() {
                   ['accounts', 'Usuários e departamentos'],
                   ['rules', 'Regras e cálculos'],
                   ['stages', 'Etapas dos processos'],
-                  ['audit', 'Auditoria']
+                  ['audit', 'Auditoria'],
+                  ['imports', 'Importação de dados']
                 ] as const).filter(([tab]) => tab !== 'accounts' && tab !== 'stages' || currentUser.role === 'Administrador').map(([tab, label]) => (
                   <button key={tab} type="button" onClick={() => setSettingsTab(tab)}
                     aria-current={settingsTab === tab ? 'page' : undefined}
@@ -859,6 +881,25 @@ export function App() {
                   </button>
                 ))}
               </nav>
+              {settingsTab === 'imports' && currentUser.role==='Administrador' && <div className="rounded-xl border bg-white p-5 space-y-4">
+                <h2 className="text-lg font-semibold">Importação de dados e permissões de planilhas</h2>
+                <p className="text-sm text-slate-600">Cadastre a finalidade e as operações autorizadas para cada planilha. A sincronização automática bidirecional exige Consulta e edição. As permissões do Google Drive também devem ser concedidas ao usuário.</p>
+                {sheetPoliciesError&&<p className="text-sm text-red-700">{sheetPoliciesError}</p>}
+                {!sheetPoliciesReady&&<p className="text-sm text-amber-700">Aguardando configurações compartilhadas do Firestore.</p>}
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+                  <input className="border rounded p-2" placeholder="ID ou link da planilha Google" value={sheetDraftId} onChange={e=>setSheetDraftId(e.target.value)}/>
+                  <input className="border rounded p-2" placeholder="Nome da planilha" value={sheetDraftName} onChange={e=>setSheetDraftName(e.target.value)}/>
+                  <select className="border rounded p-2" value={sheetDraftPurpose} onChange={e=>setSheetDraftPurpose(e.target.value as SheetPurpose)}><option value="clients">Clientes (consulta cadastral)</option><option value="processes">Processos (importação e sincronização)</option><option value="reference">Referência / apoio</option><option value="reports">Relatórios</option></select>
+                  <select className="border rounded p-2" value={sheetDraftMode} onChange={e=>setSheetDraftMode(e.target.value as SheetMode)}><option value="read">Somente consulta</option><option value="read_write">Consulta e edição</option><option value="write">Somente edição</option><option value="disabled">Desativada</option></select>
+                </div>
+                <button type="button" disabled={!sheetPoliciesReady} onClick={saveSheetPolicy} className="rounded bg-indigo-700 text-white px-4 py-2 disabled:opacity-50">Salvar finalidade e permissão</button>
+                <div className="space-y-2">{sheetPolicies.map(p=><div key={p.id} className="flex flex-wrap items-center justify-between gap-2 border rounded p-3 text-sm"><div><strong>{p.name}</strong><div className="text-slate-500 break-all">{p.id} · {({clients:'Clientes',processes:'Processos',reference:'Referência',reports:'Relatórios'} as const)[p.purpose]} · {({read:'Somente consulta',read_write:'Consulta e edição',write:'Somente edição',disabled:'Desativada'} as const)[p.mode]}</div></div><button type="button" className="text-indigo-700 font-semibold" onClick={()=>{setSheetDraftId(p.id);setSheetDraftName(p.name);setSheetDraftPurpose(p.purpose);setSheetDraftMode(p.mode);}}>Editar</button></div>)}</div>
+                <div className="border-t pt-4 space-y-3"><h3 className="font-semibold">Ferramentas de importação (administrador)</h3>
+                  <button type="button" onClick={()=>setShowGoogleSheetsModal(true)} className="rounded bg-indigo-700 px-4 py-2 text-white">Abrir importação e Google Sheets</button>
+                  {sharedReady&&legacyCount>0&&!migrationDone&&!localStorage.getItem('flowtask_shared_clear_completed_at')&&<button type="button" onClick={importLegacy} className="ml-2 rounded border px-4 py-2">Importar processos locais antigos</button>}
+                  <p className="text-xs text-slate-500">Para operações do Google Sheets, cadastre a planilha e selecione o modo de acesso antes de usar os comandos. Acesso ao Firestore continua protegido pelas regras de segurança.</p>
+                </div>
+              </div>}
               {settingsTab === 'audit' && <div className="rounded-xl border bg-white p-5 space-y-4"><h2 className="text-lg font-semibold">Auditoria de processos</h2><p className="text-sm text-slate-600">Quando ativada, registra movimentações e exclusões em uma coleção separada no Firestore, preservando os registros após excluir processos.</p><label className="flex items-center gap-3"><input type="checkbox" checked={auditEnabled} disabled={currentUser.role!=='Administrador'} onChange={async e=>{try{await setAuditEnabled(e.target.checked);}catch(err){setAuditError(String(err));}}}/><span className="font-semibold">Ativar auditoria compartilhada</span></label>{auditError&&<p className="text-sm text-red-600">{auditError}</p>}</div>}
               {settingsTab === 'general' && <AdvancedSettingsView tasks={tasks} isAdmin={currentUser.role === 'Administrador'} accessToken={accessToken} />}
               {settingsTab === 'accounts' && currentUser.role === 'Administrador' && <AccountManagementView />}
