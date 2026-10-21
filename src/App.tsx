@@ -747,7 +747,7 @@ export function App() {
                   </button>
                 ))}
               </nav>
-              {settingsTab === 'general' && <AdvancedSettingsView tasks={tasks} isAdmin={currentUser.role === 'Administrador'} />}
+              {settingsTab === 'general' && <AdvancedSettingsView tasks={tasks} isAdmin={currentUser.role === 'Administrador'} accessToken={accessToken} />}
               {settingsTab === 'accounts' && currentUser.role === 'Administrador' && <AccountManagementView />}
               {settingsTab === 'rules' && <RulesAndCalcConfigView />}
               {settingsTab === 'stages' && currentUser.role === 'Administrador' && (
