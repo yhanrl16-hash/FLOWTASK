@@ -38,9 +38,21 @@ export const ProcessStandardCommentCard: React.FC<ProcessStandardCommentCardProp
   const [selectedComment,setSelectedComment]=useState('process');
   const [templateId,setTemplateId]=useState('1');
   const [overrides,setOverrides]=useState<Record<string,string>>({});
+  const [draftOverrides,setDraftOverrides]=useState<Record<string,string>>({});
+  const [confirmedFields,setConfirmedFields]=useState<Record<string,boolean>>({});
   const [customFinancial,setCustomFinancial]=useState<string|null>(null);
   const template=FINANCIAL_COMMENT_TEMPLATES.find(t=>t.id===templateId)!;
   const rendered=renderFinancialComment(template.template,{...financialCommentValues(task),...overrides});
+  const pendingFields=renderFinancialComment(template.template,{...financialCommentValues(task),...overrides}).missing;
+  const isQuantity=(key:string)=>key==='QUANTIDADE';
+  const isMoney=(key:string)=>/^(VALOR|TOTAL|MONTANTE)/.test(key)&&!key.includes('EXTENSO');
+  const formatConfirmed=(key:string,value:string)=>{
+    const trimmed=value.trim();
+    if(isQuantity(key)){const n=Number(trimmed);return Number.isInteger(n)&&n>=0?String(n).padStart(2,'0'):trimmed;}
+    if(isMoney(key)){const n=Number(trimmed.replace(/\\./g,'').replace(',','.').replace(/R\\$/gi,'').trim());return Number.isFinite(n)&&n>=0?'R$ '+n.toLocaleString('pt-BR',{minimumFractionDigits:2,maximumFractionDigits:2}):trimmed;}
+    return trimmed;
+  };
+  const confirmField=(key:string)=>{const value=draftOverrides[key]?.trim();if(!value)return;setOverrides(prev=>({...prev,[key]:formatConfirmed(key,value)}));setConfirmedFields(prev=>({...prev,[key]:true}));setCustomFinancial(null);};
   const financialText=customFinancial??rendered.text;
   const [copied, setCopied] = useState(false);
   const [insertedSuccess, setInsertedSuccess] = useState(false);
@@ -111,7 +123,7 @@ export const ProcessStandardCommentCard: React.FC<ProcessStandardCommentCardProp
   };
 
   const handleResetToDefault = () => {
-    if(activeCommentType==='financial'){setCustomFinancial(null);setOverrides({});setIsEditing(false);return;}
+    if(activeCommentType==='financial'){setCustomFinancial(null);setOverrides({});setDraftOverrides({});setConfirmedFields({});setIsEditing(false);return;}
     if (activeCommentType === 'process') {
       const generated = defaultProcessComment;
       setCustomProcessComment(generated);
@@ -322,12 +334,12 @@ export const ProcessStandardCommentCard: React.FC<ProcessStandardCommentCardProp
 
       {activeCommentType==='financial'&&<div className="space-y-3 border-b bg-indigo-50 p-4">
         <label className="block text-xs font-semibold">Tipo de comentário financeiro ou histórico contábil
-          <select className="mt-1 w-full rounded border bg-white p-2 text-sm" value={templateId} onChange={e=>{setTemplateId(e.target.value);setSelectedComment('financial:'+e.target.value);setCustomFinancial(null);setOverrides({});setIsEditing(false);}}>
+          <select className="mt-1 w-full rounded border bg-white p-2 text-sm" value={templateId} onChange={e=>{setTemplateId(e.target.value);setSelectedComment('financial:'+e.target.value);setCustomFinancial(null);setOverrides({});setDraftOverrides({});setConfirmedFields({});setIsEditing(false);}}>
             {FINANCIAL_COMMENT_TEMPLATES.map(t=><option key={t.id} value={t.id}>{t.id}. {t.title}</option>)}
           </select>
         </label>
-        <p className="text-xs text-slate-600">Os dados disponíveis no processo são preenchidos automaticamente. Confira as informações antes de utilizar o texto.</p>
-        {rendered.missing.length>0&&<div className="rounded border border-amber-300 bg-amber-50 p-3"><p className="mb-2 text-xs font-semibold text-amber-900">Informações pendentes ({rendered.missing.length})</p><div className="grid gap-2 sm:grid-cols-2">{rendered.missing.map(key=><label key={key} className="text-xs">{key}<input className="mt-1 w-full rounded border bg-white p-2" value={overrides[key]||''} onChange={e=>{setOverrides(prev=>({...prev,[key]:e.target.value}));setCustomFinancial(null);}} /></label>)}</div></div>}
+        <p className="text-xs text-slate-600">Digite e clique em Confirmar para aplicar cada informação ao comentário. Campos não confirmados não alteram o texto.</p><p className="text-xs text-slate-600">Os dados disponíveis no processo são preenchidos automaticamente. Confira as informações antes de utilizar o texto.</p>
+        {rendered.missing.length>0&&<div className="rounded border border-amber-300 bg-amber-50 p-3"><p className="mb-2 text-xs font-semibold text-amber-900">Informações pendentes ({rendered.missing.length})</p><div className="grid gap-2 sm:grid-cols-2">{pendingFields.map(key=><div key={key} className="min-w-0"><label className="block text-xs font-semibold" htmlFor={'field-'+key}>{key}</label><div className="mt-1 flex gap-1"><input id={'field-'+key} className="min-w-0 flex-1 rounded border bg-white px-2 py-1.5 text-sm" inputMode={isQuantity(key)?'numeric':isMoney(key)?'decimal':undefined} placeholder={isQuantity(key)?'05':isMoney(key)?'R$ 00.000,00':'Preencher'} value={draftOverrides[key]||''} onChange={e=>{setDraftOverrides(prev=>({...prev,[key]:e.target.value}));setConfirmedFields(prev=>({...prev,[key]:false}));}}/><button type="button" disabled={!draftOverrides[key]?.trim()} onClick={()=>confirmField(key)} className="rounded bg-indigo-600 px-2 py-1 text-xs font-semibold text-white disabled:opacity-40">Confirmar</button></div></div>)}</div></div>}
       </div>}
       {saveMessage&&<p role="status" className="px-5 py-2 text-xs font-semibold text-emerald-700">{saveMessage}</p>}
       {/* Caixa de Texto do Comentário Padronizado */}
