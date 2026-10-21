@@ -18,7 +18,7 @@ export const TransferModal: React.FC<TransferModalProps> = ({
   onConfirmTransfer,
 }) => {
   const [selectedUser, setSelectedUser] = useState(
-    users.find((u) => u.name !== task.currentAssignee)?.name || users[0].name
+    users.find((u) => u.active !== false && u.name !== task.currentAssignee)?.name || ''
   );
   const [reason, setReason] = useState('');
   const [error, setError] = useState('');
@@ -27,6 +27,7 @@ export const TransferModal: React.FC<TransferModalProps> = ({
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
+    if (!selectedUser || selectedUser === task.currentAssignee || !users.some(u => u.name === selectedUser && u.active !== false)) { setError('Selecione outro usuário ativo para receber o processo.'); return; }
     if (!reason.trim()) {
       setError('A justificativa da transferência é obrigatória para fins de auditoria.');
       return;
@@ -75,7 +76,8 @@ export const TransferModal: React.FC<TransferModalProps> = ({
               onChange={(e) => setSelectedUser(e.target.value)}
               className="w-full text-xs p-2.5 bg-slate-50 border border-slate-300 rounded-lg focus:bg-white focus:ring-2 focus:ring-indigo-500 font-semibold"
             >
-              {users.map((u) => (
+              <option value="" disabled>Selecione um responsável</option>
+              {users.filter(u => u.active !== false).map((u) => (
                 <option key={u.id} value={u.name} disabled={u.name === task.currentAssignee}>
                   {u.name} — {u.department} ({u.role}) {u.name === task.currentAssignee ? '(Atual)' : ''}
                 </option>
@@ -122,6 +124,7 @@ export const TransferModal: React.FC<TransferModalProps> = ({
             </button>
             <button
               type="submit"
+              disabled={!selectedUser || selectedUser === task.currentAssignee}
               className="px-5 py-2 text-xs font-bold bg-indigo-600 hover:bg-indigo-700 text-white rounded-lg shadow-md transition active:scale-95 cursor-pointer"
             >
               Confirmar Transferência
