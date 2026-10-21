@@ -92,6 +92,7 @@ export function App() {
   const [migrationDone,setMigrationDone]=useState(false);
   const remoteBaseline=useRef<Map<string,string>>(new Map());
   const skipRemoteWrite=useRef(true);
+  const clearingShared=useRef(false);
   const initialLocal=useRef<ProcessTask[]>(tasks);
   const [legacyCount]=useState(()=>initialLocal.current.length);
   useEffect(()=>{
@@ -108,6 +109,7 @@ export function App() {
     return unsubscribe;
   },[]);
   useEffect(()=>{
+    if(clearingShared.current)return;
     if(!sharedReady||skipRemoteWrite.current){skipRemoteWrite.current=false;return;}
     const changed=tasks.filter(t=>remoteBaseline.current.get(t.id)!==JSON.stringify(t));
     if(!changed.length)return;
@@ -272,17 +274,25 @@ export function App() {
     if (currentUser.role !== 'Administrador') { window.alert('Somente administradores podem limpar dados.'); return; }
     if (!sharedReady || sharedError) { window.alert('Não foi possível confirmar a conexão com o Firestore. Nenhum processo foi excluído.'); return; }
     if (!window.confirm('ATENÇÃO: esta ação excluirá TODOS os processos da base compartilhada do Firestore para TODOS os usuários. Deseja continuar?')) return;
+    clearingShared.current=true;
     try {
       // The existing local backup is deliberately not deleted.
       const removed=await clearSharedProcesses();
+      remoteBaseline.current.clear();
+      skipRemoteWrite.current=true;
       setTasks([]);
       setSelectedTask(null);
+      setMigrationDone(true);
       localStorage.setItem('gestaofluxo_tasks',JSON.stringify([]));
       setNotifications(prev=>[{id:`notif-clear-${Date.now()}`,taskId:'',processNumber:'BASE DO ZERO',type:'assignment',title:'Base compartilhada limpa',message:`${removed} processos excluídos do Firestore pelo administrador.`,createdAt:new Date().toISOString(),read:false,severity:'info'},...prev]);
       window.alert(`Limpeza concluída: ${removed} processos removidos da base compartilhada. Os demais usuários verão a alteração automaticamente.`);
     } catch(err) {
       setSharedError('Falha na limpeza da base compartilhada: '+(err instanceof Error?err.message:String(err)));
       window.alert('Falha ao limpar a base compartilhada. Alguns processos podem permanecer. Atualize a página e verifique antes de tentar novamente.');
+    } finally {
+      // Let the Firestore snapshot become the authoritative state again.
+      skipRemoteWrite.current=true;
+      clearingShared.current=false;
     }
   };
 
