@@ -1,6 +1,7 @@
 /** Atualize esta lista e APP_VERSION ao publicar uma nova versão do FLOWTASK. */
-export const APP_VERSION = '0.2.39';
+export const APP_VERSION = '0.2.40';
 export const RELEASE_NOTES = [
+  { version: '0.2.40', date: '21/10/2026', changes: ['feat: support verified second administrator bootstrap securely'] },
   { version: '0.2.39', date: '21/10/2026', changes: ['feat: confirm financial comment fields before applying and compact numeric inputs'] },
   { version: '0.2.38', date: '21/10/2026', changes: ['feat: allow choosing any available process payment or financial comment template'] },
   { version: '0.2.37', date: '21/10/2026', changes: ['fix: close nested JSX conditions in installment maintenance process comments'] },
