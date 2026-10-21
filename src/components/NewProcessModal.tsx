@@ -45,7 +45,7 @@ import {
   formatBRL,
 } from '../utils/processCalculations';
 import { getGeneratedCommentsForTask } from '../utils/processCommentGenerator';
-import { findCadastroVenda, CadastroVenda } from '../services/cadastroSheets';
+import { findCadastroVenda, CadastroVenda, getCadastroSourceConfig } from '../services/cadastroSheets';
 
 interface NewProcessModalProps {
   stages: Stage[];
@@ -219,8 +219,10 @@ export const NewProcessModal: React.FC<NewProcessModalProps> = ({
     setFormError(null);
     setRegistry(null);
     try {
-      const data = await findCadastroVenda(accessToken || '', spreadsheetId || '', saleNumber, lookupWork);
+      const source = getCadastroSourceConfig();
+      const data = await findCadastroVenda(accessToken || '', source?.spreadsheetId || spreadsheetId || '', saleNumber, lookupWork, source?.sheetName || 'Dados Cadastrais');
       const value = (name: string) => Object.entries(data).find(([key]) => key.trim().normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase() === name.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase())?.[1] || '';
+      setCustomValues(prev=>({...data,...prev}));
       setClientId(value('Cód. cliente'));
       setClientName(value('Nome do cliente'));
       setClientDoc(value('CPF/CNPJ do cliente'));
