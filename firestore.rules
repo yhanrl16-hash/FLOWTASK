@@ -82,12 +82,6 @@ service cloud.firestore {
     d.task.processNumber is string && d.task.processNumber.size()>0 &&
     d.updatedAt is string;
   }
-  // Public visitors can read only the boolean access flag, never process records.
-  match /flowtaskPublicConfig/access {
-   allow get: if true;
-   allow list,delete: if false;
-   allow create,update: if admin() && request.resource.data.keys().hasOnly(['demoEnabled','updatedAt']) && request.resource.data.demoEnabled is bool && request.resource.data.updatedAt is string;
-  }
   match /flowtaskSettings/spreadsheets {
    allow read: if active();
    allow create,update: if admin() && request.resource.data.keys().hasOnly(['policies','updatedAt']) && request.resource.data.policies is list && request.resource.data.policies.size()<=100 && request.resource.data.updatedAt is string;
