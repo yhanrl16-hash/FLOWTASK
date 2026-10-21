@@ -1,5 +1,3 @@
-import {watchPublicDemo} from '../services/publicDemoAccess';
-import {GuestWorkspaceView} from './GuestWorkspaceView';
 import { HoloGlobe } from './holograms/HoloGlobe';
 import { HoloProcesses } from './holograms/HoloProcesses';
 import { HoloReports } from './holograms/HoloReports';
@@ -23,10 +21,6 @@ const Context=createContext<{profile:AccountProfile;users:AccountProfile[];depar
 export const useAccess=()=>{const context=useContext(Context);if(!context)throw Error('Sessão autenticada necessária.');return context;};
 const field='w-full rounded-lg border border-slate-300 bg-white p-3 text-sm text-slate-900';
 export function AccessGate({children}:{children:React.ReactNode}){
- const [publicDemoEnabled,setPublicDemoEnabled]=useState(false);
- const [publicReady,setPublicReady]=useState(false);
- useEffect(()=>watchPublicDemo(enabled=>{setPublicDemoEnabled(enabled);setPublicReady(true);},()=>{setPublicDemoEnabled(false);setPublicReady(true);}),[]);
- const [guestLogin,setGuestLogin]=useState(false);
  const [profile,setProfile]=useState<AccountProfile|null>(null);const [departments,setDepartments]=useState<Department[]>([]);const [users,setUsers]=useState<AccountProfile[]>([]);const [waiting,setWaiting]=useState(true);const [error,setError]=useState('');const [message,setMessage]=useState('');const [email,setEmail]=useState('');const [password,setPassword]=useState('');const [mode,setMode]=useState<'login'|'activate'>('login');const [version,setVersion]=useState(0);const [busy,setBusy]=useState(false);
  useEffect(()=>{let unsubscribeProfile=()=>{};let unsubscribeDepartments=()=>{};let cancelled=false;let generation=0;
  const stop=onAuthStateChanged(auth,async user=>{const current=++generation;unsubscribeProfile();unsubscribeDepartments();setProfile(null);setDepartments([]);setUsers([]);setWaiting(true);setError('');if(!user){setWaiting(false);return;}
@@ -34,8 +28,6 @@ export function AccessGate({children}:{children:React.ReactNode}){
  return()=>{cancelled=true;++generation;stop();unsubscribeProfile();unsubscribeDepartments();};},[version]);
  useEffect(()=>{if(!profile?.active)return;return watchDirectory(profile.role==='Administrador',profile.department,setUsers,e=>setError(e.message),true);},[profile?.id,profile?.active,profile?.role,profile?.department,profile?.processPermissions]);
  const action=async(fn:()=>Promise<unknown>)=>{setBusy(true);setError('');setMessage('');try{await fn();}catch(e){setError(e instanceof Error?e.message:'Não foi possível concluir.');}finally{setBusy(false);}};
- if(!publicReady)return <main className="min-h-screen flex items-center justify-center bg-slate-950 text-white">Verificando política de acesso...</main>;
- if(publicDemoEnabled && !guestLogin && !auth.currentUser && !waiting)return <GuestWorkspaceView onLogin={()=>setGuestLogin(true)}/>;
  if(waiting)return <main role="status" aria-live="polite" aria-label="Validando acesso ao FLOWTASK" className="flex min-h-screen items-center justify-center overflow-hidden bg-[#102747] px-5 text-white">
   <style>{`@keyframes ftEntrance { from { opacity:0; transform:translateY(18px) scale(.96) } to { opacity:1; transform:translateY(0) scale(1) } } @keyframes ftProgress { from { transform:translateX(-100%) } to { transform:translateX(0) } } @keyframes ftDotReveal { 0%,100% { opacity:.45; transform:scale(.82) } 45% { opacity:1; transform:scale(1.12) } } @keyframes ftLogoFloat { 0%,100% { transform:translateY(0) scale(1) } 50% { transform:translateY(-7px) scale(1.06) } } @keyframes ftLogoGlow { 0%,100% { box-shadow:0 0 0 0 rgba(129,140,248,.12) } 50% { box-shadow:0 0 24px 7px rgba(129,140,248,.35) } } @keyframes ftPulse { 0%,100% { opacity:.45 } 50% { opacity:1 } } @media (prefers-reduced-motion:reduce) { .ft-entrance,.ft-progress,.ft-pulse,.ft-logo,.ft-brand-dot { animation:none!important } }`}</style>
   <section className="ft-entrance w-full max-w-sm rounded-3xl border border-white/15 bg-white/10 px-8 py-10 text-center shadow-2xl backdrop-blur-sm" style={{animation:'ftEntrance .65s ease-out both'}}>
