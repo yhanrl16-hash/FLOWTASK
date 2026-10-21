@@ -1,6 +1,7 @@
 /** Atualize esta lista e APP_VERSION ao publicar uma nova versão do FLOWTASK. */
-export const APP_VERSION = '0.2.31';
+export const APP_VERSION = '0.2.32';
 export const RELEASE_NOTES = [
+  { version: '0.2.32', date: '21/10/2026', changes: ['fix: preserve comment edit permissions from parent handler'] },
   { version: '0.2.31', date: '21/10/2026', changes: ['fix: rebuild standard comment actions with cancel, regenerate and safe history insertion'] },
   { version: '0.2.30', date: '21/10/2026', changes: ['feat: calculate installment maintenance from unit installment value or total amount'] },
   { version: '0.2.29', date: '20/10/2026', changes: ['use admin-configured Google Sheets source for fresh process cadastro lookup'] },
