@@ -48,7 +48,7 @@ export function AccessGate({children}:{children:React.ReactNode}){
   </section>
 </main>;
  if(canAccess(profile,Boolean(auth.currentUser?.emailVerified&&auth.currentUser?.email?.toLowerCase()===profile?.email),departments)&&!error)return <Context.Provider value={{profile:profile!,users,departments}}>{children}</Context.Provider>;
- return <main className="relative flex min-h-screen items-center justify-center overflow-hidden bg-[#102747] p-5 lg:justify-end lg:pr-[8%]">
+ return <main className="relative flex min-h-screen flex-col items-center justify-center gap-6 overflow-x-hidden bg-[#102747] px-5 py-8 lg:items-end lg:pr-[8%]">
  <style>{`@keyframes ftOrbit { to { transform:rotate(360deg) } } @keyframes ftIconPop { 0%,100% { opacity:.5; transform:translateY(0) scale(.94) } 50% { opacity:1; transform:translateY(-6px) scale(1.08) } } @keyframes ftScan { from { transform:translateX(-110%) } to { transform:translateX(240%) } } @media (prefers-reduced-motion:reduce) { .ft-orbit,.ft-icon-pop,.ft-scan { animation:none!important } }`}</style>
  <div className="pointer-events-none absolute inset-0 hidden overflow-hidden lg:block" aria-hidden="true">
  <div className="absolute inset-0 bg-gradient-to-r from-[#07182d] via-[#133e60] to-[#102747]" />
@@ -77,7 +77,7 @@ export function AccessGate({children}:{children:React.ReactNode}){
  {auth.currentUser&&<div className="space-y-2"><p className="break-all text-xs text-slate-600">{auth.currentUser.email}</p><button className="w-full rounded-lg bg-blue-700 p-3 text-sm font-bold text-white" onClick={()=>action(async()=>{await auth.currentUser?.reload();setVersion(v=>v+1);})}>Já confirmei / verificar acesso novamente</button>{!auth.currentUser.emailVerified&&<button className="text-xs text-blue-700" onClick={()=>action(async()=>{await sendEmailVerification(auth.currentUser!);setMessage('Verificação reenviada.');})}>Reenviar verificação</button>}<button className="block text-sm text-slate-600" onClick={()=>action(exitAccount)}>Sair / trocar conta</button></div>}
  {profile&&departments.some(d=>d.id===profile.departmentId&&!d.active)&&<p role="alert" className="text-sm text-rose-700">Seu departamento está desativado. Contate o administrador.</p>}{profile&&!profile.active&&<p role="alert" className="text-sm text-rose-700">Usuário desativado. Contate o administrador.</p>}{error&&<p role="alert" className="break-words rounded bg-rose-50 p-3 text-xs text-rose-800">{error.includes('permission')||error.includes('Missing')?'Acesso indisponível. O administrador deve ativar o Firestore e publicar as regras de acesso do FLOWTASK. Nenhum acesso foi liberado.':error}</p>}{message&&<p role="status" className="text-xs text-emerald-700">{message}</p>}<p className="border-t pt-3 text-[11px] text-slate-500">Administrador inicial: {INITIAL_ADMIN_EMAIL}. O proprietário precisa ativar o Firestore e publicar as regras de acesso para concluir a configuração.</p>
  </section>
- <footer className="absolute bottom-3 left-0 right-0 z-10 px-4 text-center text-[11px] leading-relaxed text-slate-200" aria-label="Autoria do FLOWTASK">
+ <footer className="relative z-10 w-full shrink-0 px-4 text-center text-[11px] leading-relaxed text-slate-200" aria-label="Autoria do FLOWTASK">
   <p className="font-semibold">FLOWTASK — Inteligência, inovação e eficiência na gestão de processos.</p>
   <p>© 2026 Yhan Lopes. Todos os direitos reservados sobre os elementos de sua titularidade.</p>
  </footer>
