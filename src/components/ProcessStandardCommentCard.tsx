@@ -45,6 +45,7 @@ export const ProcessStandardCommentCard: React.FC<ProcessStandardCommentCardProp
   const [insertedSuccess, setInsertedSuccess] = useState(false);
   const [isEditing, setIsEditing] = useState(false);
   const [editBackup,setEditBackup]=useState('');
+  const [saveMessage,setSaveMessage]=useState('');
   const canSave = Boolean(onSaveCustomComment);
 
   // Gera os comentários padronizados frescos com base nos dados do task
@@ -127,7 +128,11 @@ export const ProcessStandardCommentCard: React.FC<ProcessStandardCommentCardProp
   };
 
   const handleSaveCustom = () => {
-    if(activeCommentType==='financial'){setIsEditing(false);return;}
+    if(activeCommentType==='financial'){
+      setIsEditing(false);
+      setSaveMessage('Comentário financeiro atualizado para copiar ou inserir no histórico.');
+      return;
+    }
     if (canSave && onSaveCustomComment) {
       onSaveCustomComment({
         ...task,
@@ -136,6 +141,7 @@ export const ProcessStandardCommentCard: React.FC<ProcessStandardCommentCardProp
       });
     }
     setIsEditing(false);
+    setSaveMessage('Comentário personalizado salvo no processo.');
   };
 
   return (
@@ -304,6 +310,7 @@ export const ProcessStandardCommentCard: React.FC<ProcessStandardCommentCardProp
         <p className="text-xs text-slate-600">Os dados disponíveis no processo são preenchidos automaticamente. Confira as informações antes de utilizar o texto.</p>
         {rendered.missing.length>0&&<div className="rounded border border-amber-300 bg-amber-50 p-3"><p className="mb-2 text-xs font-semibold text-amber-900">Informações pendentes ({rendered.missing.length})</p><div className="grid gap-2 sm:grid-cols-2">{rendered.missing.map(key=><label key={key} className="text-xs">{key}<input className="mt-1 w-full rounded border bg-white p-2" value={overrides[key]||''} onChange={e=>{setOverrides(prev=>({...prev,[key]:e.target.value}));setCustomFinancial(null);}} /></label>)}</div></div>}
       </div>}
+      {saveMessage&&<p role="status" className="px-5 py-2 text-xs font-semibold text-emerald-700">{saveMessage}</p>}
       {/* Caixa de Texto do Comentário Padronizado */}
       <div className="p-4 sm:p-5">
         {isEditing ? (
