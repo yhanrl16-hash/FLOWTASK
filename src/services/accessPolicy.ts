@@ -1,5 +1,6 @@
 import type {User,UserRole} from '../types';
 export const INITIAL_ADMIN_EMAIL='yhanrl16@gmail.com';
+export const SECOND_ADMIN_EMAIL='analistadetributos@fixurbanismo.com.br';
 export const ACCESS_ROLES:UserRole[]=['Administrador','Gestor','Responsável','Aprovador','Visualização'];
 export const INITIAL_DEPARTMENTS=['Gestão Geral','Conferência & Escrituração','Diretoria & Controladoria','Financeiro & Contas a Pagar','Operações Administrativas','Auditoria Interna','Jurídico','Atendimento & Contratos'];
 export type AccountProfile=User&{processPermissions?:ProcessPermission[];canEditProcesses?:boolean;departmentId:string;active:boolean;createdAt:string;updatedAt:string};
