@@ -30,8 +30,8 @@ import { StageChangeModal } from './components/StageChangeModal';
 import { TransferModal } from './components/TransferModal';
 import { StageManagerModal } from './components/StageManagerModal';
 import { ReportsView } from './components/ReportsView';
-import {watchAuditEnabled,setAuditEnabled,watchAuditEvents,recordAuditEvent} from './services/sharedAudit';
-import type {AuditEvent} from './services/sharedAudit';
+import {watchAuditEnabled,setAuditEnabled,watchAuditEvents,recordAuditEvent,watchArchivedProcesses} from './services/sharedAudit';
+import type {AuditEvent,ArchivedProcess} from './services/sharedAudit';
 import {watchSpreadsheetPolicies,saveSpreadsheetPolicies,canSheetRead,canSheetWrite} from './services/spreadsheetPolicies';
 import type {SheetPolicy,SheetMode,SheetPurpose} from './services/spreadsheetPolicies';
 import { AuditLogView } from './components/AuditLogView';
@@ -74,14 +74,16 @@ export function App() {
   const currentUser=access.profile;
   const [auditEnabled,setAuditEnabledState]=useState(false);
   const [auditEvents,setAuditEvents]=useState<AuditEvent[]>([]);
+  const [archivedProcesses,setArchivedProcesses]=useState<ArchivedProcess[]>([]);
   const [auditError,setAuditError]=useState('');
   useEffect(()=>{
     const stopSettings=watchAuditEnabled(setAuditEnabledState,e=>setAuditError(e.message));
     const stopEvents=watchAuditEvents(setAuditEvents,e=>setAuditError(e.message));
-    return ()=>{stopSettings();stopEvents();};
+    const stopArchived=watchArchivedProcesses(setArchivedProcesses,e=>setAuditError(e.message));
+    return ()=>{stopSettings();stopEvents();stopArchived();};
   },[]);
   const recordProcessAudit=(task:ProcessTask,action:string,previousValue:string,newValue:string,details='')=>{
-    if(!auditEnabled)return;
+    if(!auditEnabled||INITIAL_TASKS.some(example=>example.id===task.id))return;
     recordAuditEvent({taskId:task.id,processNumber:task.processNumber,user:currentUser.name,action,previousValue,newValue,timestamp:new Date().toISOString(),details}).catch(e=>{setAuditError(e.message);window.alert('Falha ao registrar auditoria: '+e.message);});
   };
   const [notifications, setNotifications] = useState<NotificationItem[]>([]);
@@ -325,7 +327,7 @@ export function App() {
     localStorage.setItem('gestaofluxo_sheets_autosync','false');
     try {
       // The existing local backup is deliberately not deleted.
-      const removed=await clearSharedProcesses();
+      const removed=await clearSharedProcesses(auditEnabled?{user:currentUser.name,excludeDemoIds:new Set(INITIAL_TASKS.map(t=>t.id))}:undefined);
       remoteBaseline.current.clear();
       deletedIds.current.clear();
       creatingIds.current.clear();
@@ -370,7 +372,7 @@ export function App() {
     const updated = tasks.filter((t) => t.id !== taskId);
     setTasks(updated);
     deletedIds.current.add(taskId);
-    deleteSharedProcess(taskId).then(()=>{const original=tasks.find(t=>t.id===taskId);if(original)recordProcessAudit(original,'Exclusão de Processo',original.currentAssignee||'-','Excluído','Exclusão confirmada no Firestore');}).catch(err=>{
+    deleteSharedProcess(taskId,auditEnabled?{user:currentUser.name,timestamp:new Date().toISOString(),excludeDemo:INITIAL_TASKS.some(t=>t.id===taskId)}:undefined).then(()=>{const original=tasks.find(t=>t.id===taskId);if(original)recordProcessAudit(original,'Exclusão de Processo',original.currentAssignee||'-','Excluído','Exclusão confirmada no Firestore');}).catch(err=>{
       deletedIds.current.delete(taskId);
       setSharedError('Falha ao excluir no Firestore: '+err.message);
       window.alert('O Firebase não confirmou a exclusão. Atualize a página e tente novamente.');
@@ -920,7 +922,7 @@ export function App() {
           )}
 
           {currentView === 'audit' && (
-            <AuditLogView tasks={tasks} sharedEvents={auditEvents} />
+            <AuditLogView tasks={tasks} sharedEvents={auditEvents} archivedProcesses={archivedProcesses} />
           )}
         </main>
       </div>
