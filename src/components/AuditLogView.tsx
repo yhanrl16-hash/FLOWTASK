@@ -1,17 +1,20 @@
 import React, { useState } from 'react';
 import { ShieldCheck, Search } from 'lucide-react';
-import type {AuditEvent} from '../services/sharedAudit';
+import type {AuditEvent,ArchivedProcess} from '../services/sharedAudit';
 import { ProcessTask, AuditLogEntry } from '../types';
 import { formatDateTime } from '../utils/sla';
 
 interface AuditLogViewProps {
   tasks: ProcessTask[];
   sharedEvents?: AuditEvent[];
+  archivedProcesses?: ArchivedProcess[];
 }
 
-export const AuditLogView: React.FC<AuditLogViewProps> = ({ tasks, sharedEvents=[] }) => {
+export const AuditLogView: React.FC<AuditLogViewProps> = ({ tasks, sharedEvents=[], archivedProcesses=[] }) => {
   const [searchQuery, setSearchQuery] = useState('');
   const [filterAction, setFilterAction] = useState('');
+  const [tab,setTab]=useState<'events'|'deleted'>('events');
+  const [opened,setOpened]=useState<string|null>(null);
 
   const allLogs: (AuditLogEntry & { processNumber?: string; taskName?: string })[] = [];
   tasks.forEach((t) => {
@@ -46,6 +49,8 @@ export const AuditLogView: React.FC<AuditLogViewProps> = ({ tasks, sharedEvents=
 
   return (
     <div className="space-y-4 pb-12">
+      <div className="flex flex-wrap gap-2"><button onClick={()=>setTab('events')} className={`rounded-lg px-4 py-2 text-sm font-bold ${tab==='events'?'bg-indigo-700 text-white':'bg-white border'}`}>Histórico de auditoria</button><button onClick={()=>setTab('deleted')} className={`rounded-lg px-4 py-2 text-sm font-bold ${tab==='deleted'?'bg-indigo-700 text-white':'bg-white border'}`}>Processos excluídos ({archivedProcesses.length})</button></div>
+      {tab==='deleted' ? <div className="space-y-3"><p className="text-sm text-slate-600">Registros preservados após a exclusão da base oficial. Exemplos de demonstração não são arquivados.</p>{archivedProcesses.length===0&&<div className="rounded-xl border bg-white p-6 text-sm text-slate-500">Nenhum processo excluído arquivado. Somente exclusões feitas com a auditoria ativada são preservadas.</div>}{[...archivedProcesses].sort((a,b)=>b.deletedAt.localeCompare(a.deletedAt)).map(item=><article key={item.id} className="rounded-xl border bg-white p-5 shadow-sm"><div className="flex flex-wrap items-center justify-between gap-3"><div><p className="font-bold text-indigo-700">{item.task.processNumber}</p><p className="text-sm">{item.task.taskName} · {item.task.clientName||'Cliente não informado'}</p><p className="mt-1 text-xs text-slate-500">Excluído por {item.deletedBy} em {formatDateTime(item.deletedAt)}</p></div><button onClick={()=>setOpened(opened===item.id?null:item.id)} className="rounded-lg border border-indigo-200 px-4 py-2 text-sm font-semibold text-indigo-700">{opened===item.id?'Ocultar':'Visualizar registro'}</button></div>{opened===item.id&&<div className="mt-4 grid gap-3 border-t pt-4 text-sm sm:grid-cols-2"><p><strong>Cliente:</strong> {item.task.clientName||'-'}</p><p><strong>CPF/CNPJ:</strong> {item.task.clientDoc||'-'}</p><p><strong>ID do cliente:</strong> {item.task.clientId||'-'}</p><p><strong>Tipo:</strong> {item.task.processType||'-'}</p><p><strong>Quadra/Lote:</strong> {item.task.quadra||'-'} / {item.task.lote||'-'}</p><p><strong>Loteamento:</strong> {item.task.loteamento||'-'}</p><p><strong>Responsável:</strong> {item.task.currentAssignee||'-'}</p><p><strong>Etapa:</strong> {item.task.currentStageId||'-'}</p><p className="sm:col-span-2"><strong>Descrição:</strong> {item.task.description||'-'}</p><p className="sm:col-span-2"><strong>Observações:</strong> {item.task.notes||'-'}</p><p className="sm:col-span-2 text-xs text-slate-500">Registro somente para consulta. Nenhum dado é restaurado ou alterado.</p></div>}</article>)}</div> : <>
       <div className="bg-white p-5 rounded-2xl border border-slate-200 shadow-xs">
         <div className="flex items-center gap-2">
           <ShieldCheck className="w-5 h-5 text-indigo-600" />
@@ -140,6 +145,7 @@ export const AuditLogView: React.FC<AuditLogViewProps> = ({ tasks, sharedEvents=
           </table>
         </div>
       </div>
+      </>
     </div>
   );
 };
