@@ -1,3 +1,4 @@
+import {ZohoColumnMappingSettings} from './ZohoColumnMappingSettings';
 import { loadClientBlockCatalog, saveClientBlockCatalog } from '../services/clientBlocks';
 import {FormCatalogSettings} from './FormCatalogSettings';
 import React, { useRef, useState } from 'react';
@@ -101,6 +102,7 @@ export const AdvancedSettingsView: React.FC<{ tasks: ProcessTask[]; isAdmin: boo
   return <div className="max-w-5xl space-y-6 pb-12">
     <div><h1 className="text-2xl font-bold">Configurações de Cálculos e Textos</h1><p className="text-sm text-slate-600">Defina operações entre dados do sistema e modelos de comentários por tipo de processo.</p></div>
     <div className="p-3 bg-amber-50 border border-amber-200 rounded-lg text-sm text-amber-900">As regras configuradas calculam valores para uso nos textos, mas não substituem os cálculos financeiros oficiais nem alteram valores gravados nos processos. Configurações armazenadas somente neste navegador. A permissão administrativa exibida depende do perfil da interface, não de autenticação segura.</div>
+    <ZohoColumnMappingSettings tasks={tasks} isAdmin={isAdmin}/>
     <section className="bg-white border rounded-xl p-4 space-y-3">
       <h2 className="font-bold text-lg">Bloqueios do titular</h2>
       <p className="text-sm text-slate-600">Configure as opções disponíveis para marcação na edição dos processos. A remoção de uma opção não apaga bloqueios já registrados.</p>
