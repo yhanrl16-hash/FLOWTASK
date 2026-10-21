@@ -1,6 +1,7 @@
 /** Atualize esta lista e APP_VERSION ao publicar uma nova versão do FLOWTASK. */
-export const APP_VERSION = '0.2.24';
+export const APP_VERSION = '0.2.25';
 export const RELEASE_NOTES = [
+  { version: '0.2.25', date: '20/10/2026', changes: ['clarify Zoho and Google mapping is read-only cadastral lookup, not process storage'] },
   { version: '0.2.24', date: '20/10/2026', changes: ['feat: use same configurable headers for Zoho Sheet and Google Sheets'] },
   { version: '0.2.23', date: '20/10/2026', changes: ['feat: configurable Zoho Sheet column mapping and CSV export'] },
   { version: '0.2.22', date: '20/10/2026', changes: ['feat: replace simulated document upload with real Google Drive attachment'] },
