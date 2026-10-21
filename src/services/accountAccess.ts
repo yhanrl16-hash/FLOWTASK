@@ -31,6 +31,7 @@ export async function claimAccount(){
   if(!data){
    const requestRef=doc(accessDb,'flowtaskAccessRequests',user.uid);
    const pending=await tx.get(requestRef);
+   if(pending.exists()&&pending.data().status==='rejected')throw Error('Sua solicitação de acesso foi recusada. Entre em contato com o administrador.');
    if(!pending.exists())tx.set(requestRef,{uid:user.uid,email,name:(user.displayName||email.split('@')[0]).slice(0,120),status:'pending',createdAt:now,updatedAt:now});
    return 'pending' as const;
   }
