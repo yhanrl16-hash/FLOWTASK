@@ -620,7 +620,7 @@ export function App() {
         onSearchChange={setSearchQuery}
         tasks={tasks}
         onOpenTask={(task) => setSelectedTask(task)}
-        onOpenGoogleSheets={() => setShowGoogleSheetsModal(true)}
+        onOpenGoogleSheets={currentUser.role === 'Administrador' ? () => setShowGoogleSheetsModal(true) : undefined}
         linkedSpreadsheetId={linkedSpreadsheetId}
       />
 
@@ -643,7 +643,7 @@ export function App() {
           tasks={tasks}
           stages={stages}
           now={now}
-          onOpenGoogleSheets={() => setShowGoogleSheetsModal(true)}
+          onOpenGoogleSheets={currentUser.role === 'Administrador' ? () => setShowGoogleSheetsModal(true) : undefined}
           linkedSpreadsheetId={linkedSpreadsheetId}
         />
 
@@ -657,7 +657,7 @@ export function App() {
               onOpenTask={(task) => setSelectedTask(task)}
               onNavigateToFilter={handleNavigateToFilter}
               onOpenNewTask={() => setShowNewTaskModal(true)}
-              onOpenGoogleSheets={() => setShowGoogleSheetsModal(true)}
+              onOpenGoogleSheets={currentUser.role === 'Administrador' ? () => setShowGoogleSheetsModal(true) : undefined}
               onRestoreMockTasks={handleRestoreMockTasks}
             />
           )}
@@ -674,7 +674,7 @@ export function App() {
               onOpenEdit={(task) => setTaskForEdit(task)}
               onDeleteTask={handleDeleteTask}
               onOpenNewTask={() => setShowNewTaskModal(true)}
-              onOpenGoogleSheets={() => setShowGoogleSheetsModal(true)}
+              onOpenGoogleSheets={currentUser.role === 'Administrador' ? () => setShowGoogleSheetsModal(true) : undefined}
               onRestoreMockTasks={handleRestoreMockTasks}
               title="Todos os Processos e Tarefas"
               defaultFilter={customFilter}
@@ -902,7 +902,7 @@ export function App() {
         />
       )}
 
-      {showGoogleSheetsModal && (
+      {showGoogleSheetsModal && currentUser.role === 'Administrador' && (
         <GoogleSheetsModal
           currentUser={currentUser}
           firebaseUser={firebaseUser}
