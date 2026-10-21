@@ -1,3 +1,4 @@
+import {uploadProcessAttachment} from '../services/driveAttachments';
 import {InstallmentMaintenanceView} from './InstallmentMaintenanceView';
 import { NewBadge, useNewFeatures } from './NewBadge';
 import { AdministrativeCancellationOverview } from './AdministrativeCancellationOverview';
@@ -131,6 +132,9 @@ export const ProcessDetailModal: React.FC<ProcessDetailModalProps> = ({
 
   const [showAddDocModal, setShowAddDocModal] = useState(false);
   const [newDocName, setNewDocName] = useState('');
+  const [selectedDriveFile,setSelectedDriveFile]=useState<File|null>(null);
+  const [driveUploading,setDriveUploading]=useState(false);
+  const [driveError,setDriveError]=useState('');
   const [newDocNotes, setNewDocNotes] = useState('');
   const [selectedDocForVersion, setSelectedDocForVersion] = useState<DocumentItem | null>(null);
   const [versionNotes, setVersionNotes] = useState('');
@@ -319,45 +323,26 @@ export const ProcessDetailModal: React.FC<ProcessDetailModalProps> = ({
     onUpdateTask(updatedTask);
   };
 
-  const handleAddDocument = (e: React.FormEvent) => {
+  const handleAddDocument = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!newDocName.trim()) return;
-
-    const newDoc: DocumentItem = {
-      id: `doc-${Date.now()}`,
-      name: newDocName.trim().endsWith('.pdf') ? newDocName.trim() : `${newDocName.trim()}.pdf`,
-      fileType: 'pdf',
-      size: '1.4 MB',
-      uploadedAt: new Date().toISOString(),
-      uploadedBy: currentUser.name,
-      stageName: currentStage?.name || 'Geral',
-      version: 1,
-      notes: newDocNotes.trim() || undefined,
-      versionHistory: [
-        {
-          version: 1,
-          uploadedAt: new Date().toISOString(),
-          uploadedBy: currentUser.name,
-          stageName: currentStage?.name || 'Geral',
-          notes: newDocNotes.trim() || 'Versão inicial',
-          size: '1.4 MB',
-        },
-      ],
-    };
-
-    const updatedTask: ProcessTask = {
-      ...task,
-      documents: [...task.documents, newDoc],
-      auditLogs: [
-        recordAudit('Documento Anexado', undefined, newDoc.name),
-        ...task.auditLogs,
-      ],
-    };
-
-    onUpdateTask(updatedTask);
-    setShowAddDocModal(false);
-    setNewDocName('');
-    setNewDocNotes('');
+    if(!selectedDriveFile || driveUploading)return;
+    setDriveUploading(true);setDriveError('');
+    try{
+      const result=await uploadProcessAttachment(selectedDriveFile,task.processNumber);
+      const now=new Date().toISOString();
+      const newDoc: DocumentItem & {driveFileId:string;driveUrl:string}={
+        id:'drive-'+result.id,name:selectedDriveFile.name,
+        fileType:selectedDriveFile.type==='application/pdf'?'pdf':'outro',
+        size:(selectedDriveFile.size/1048576).toFixed(2)+' MB',
+        uploadedAt:now,uploadedBy:currentUser.name,stageName:currentStage?.name||'Geral',
+        version:1,notes:newDocNotes.trim()||undefined,
+        versionHistory:[{version:1,uploadedAt:now,uploadedBy:currentUser.name,stageName:currentStage?.name||'Geral',notes:newDocNotes.trim()||'Arquivo enviado ao Google Drive',size:(selectedDriveFile.size/1048576).toFixed(2)+' MB'}],
+        driveFileId:result.id,driveUrl:result.url
+      };
+      onUpdateTask({...task,documents:[...task.documents,newDoc],auditLogs:[recordAudit('Documento enviado ao Google Drive',undefined,newDoc.name),...task.auditLogs]});
+      setShowAddDocModal(false);setNewDocName('');setNewDocNotes('');setSelectedDriveFile(null);
+    }catch(e){setDriveError(e instanceof Error?e.message:'Falha ao enviar ao Google Drive.');}
+    finally{setDriveUploading(false);}
   };
 
   const handleAddDocumentVersion = (e: React.FormEvent) => {
@@ -1778,7 +1763,7 @@ export const ProcessDetailModal: React.FC<ProcessDetailModalProps> = ({
               </div>
 
               {showAddDocModal && (
-                <form onSubmit={handleAddDocument} className="bg-white p-4 rounded-xl border border-indigo-200 shadow-md space-y-3">
+                <form onSubmit={handleAddDocument} className="bg-white p-4 rounded-xl border border-indigo-200 shadow-md space-y-3"><label className="block text-xs font-semibold">Selecionar arquivo real (PDF, JPG, PNG, DOCX ou XLSX; até 20 MB)<input type="file" accept=".pdf,.jpg,.jpeg,.png,.docx,.xlsx" required className="mt-2 block w-full text-xs" onChange={e=>{setSelectedDriveFile(e.target.files?.[0]||null);setDriveError('');setNewDocName(e.target.files?.[0]?.name||'');}} /></label>{driveError&&<p role="alert" className="rounded bg-rose-50 p-2 text-xs text-rose-800">{driveError}</p>}
                   <div className="flex items-center justify-between pb-2 border-b border-slate-100">
                     <span className="text-xs font-bold text-slate-800">Anexar Novo Arquivo</span>
                     <button
@@ -1796,7 +1781,7 @@ export const ProcessDetailModal: React.FC<ProcessDetailModalProps> = ({
                     <input
                       type="text"
                       value={newDocName}
-                      onChange={(e) => setNewDocName(e.target.value)}
+                      onChange={(e) => setNewDocName(e.target.value)} readOnly
                       placeholder="Ex: Certidao_Atualizada.pdf"
                       className="w-full text-xs p-2 bg-slate-50 border border-slate-300 rounded-lg focus:bg-white"
                       required
@@ -1876,6 +1861,7 @@ export const ProcessDetailModal: React.FC<ProcessDetailModalProps> = ({
                       key={doc.id}
                       className="p-4 rounded-xl border border-slate-200 bg-white shadow-2xs space-y-3"
                     >
+                      {('driveUrl' in doc)&&typeof doc.driveUrl==='string'&&<a href={doc.driveUrl} target="_blank" rel="noopener noreferrer" className="inline-block text-xs font-semibold text-indigo-700 underline">Abrir arquivo no Google Drive</a>}
                       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
                         <div className="flex items-center gap-3">
                           <div className="w-9 h-9 rounded-lg bg-indigo-50 border border-indigo-100 flex items-center justify-center text-indigo-600 shrink-0">
