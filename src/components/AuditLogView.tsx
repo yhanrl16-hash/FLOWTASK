@@ -1,13 +1,15 @@
 import React, { useState } from 'react';
 import { ShieldCheck, Search } from 'lucide-react';
+import type {AuditEvent} from '../services/sharedAudit';
 import { ProcessTask, AuditLogEntry } from '../types';
 import { formatDateTime } from '../utils/sla';
 
 interface AuditLogViewProps {
   tasks: ProcessTask[];
+  sharedEvents?: AuditEvent[];
 }
 
-export const AuditLogView: React.FC<AuditLogViewProps> = ({ tasks }) => {
+export const AuditLogView: React.FC<AuditLogViewProps> = ({ tasks, sharedEvents=[] }) => {
   const [searchQuery, setSearchQuery] = useState('');
   const [filterAction, setFilterAction] = useState('');
 
@@ -22,6 +24,7 @@ export const AuditLogView: React.FC<AuditLogViewProps> = ({ tasks }) => {
     });
   });
 
+  sharedEvents.forEach(event=>allLogs.push({...event,taskName:''}));
   allLogs.sort((a, b) => new Date(b.timestamp).getTime() - new Date(a.timestamp).getTime());
 
   const filteredLogs = allLogs.filter((log) => {
@@ -73,6 +76,7 @@ export const AuditLogView: React.FC<AuditLogViewProps> = ({ tasks }) => {
               className="w-full py-2 px-3 text-xs bg-slate-50 border border-slate-300 rounded-lg text-slate-800"
             >
               <option value="">Todas as Ações</option>
+              <option value="Exclusão">Exclusão de Processo</option>
               <option value="Criação">Criação de Processo</option>
               <option value="Mudança de Etapa">Mudança de Etapa</option>
               <option value="Transferência">Transferência de Responsável</option>
