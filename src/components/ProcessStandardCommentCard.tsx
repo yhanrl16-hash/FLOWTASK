@@ -35,6 +35,7 @@ export const ProcessStandardCommentCard: React.FC<ProcessStandardCommentCardProp
   onSaveCustomComment,
 }) => {
   const [activeCommentType, setActiveCommentType] = useState<'process' | 'payment' | 'financial'>('process');
+  const [selectedComment,setSelectedComment]=useState('process');
   const [templateId,setTemplateId]=useState('1');
   const [overrides,setOverrides]=useState<Record<string,string>>({});
   const [customFinancial,setCustomFinancial]=useState<string|null>(null);
@@ -172,6 +173,7 @@ export const ProcessStandardCommentCard: React.FC<ProcessStandardCommentCardProp
               type="button"
               onClick={() => {
                 setActiveCommentType('process');
+                setSelectedComment('process');
                 setIsEditing(false);
               }}
               className={`px-3 py-1.5 rounded-md text-xs font-semibold flex items-center gap-1.5 transition ${
@@ -187,6 +189,7 @@ export const ProcessStandardCommentCard: React.FC<ProcessStandardCommentCardProp
               type="button"
               onClick={() => {
                 setActiveCommentType('payment');
+                setSelectedComment('payment');
                 setIsEditing(false);
               }}
               className={`px-3 py-1.5 rounded-md text-xs font-semibold flex items-center gap-1.5 transition ${
@@ -198,11 +201,27 @@ export const ProcessStandardCommentCard: React.FC<ProcessStandardCommentCardProp
               <Coins className="w-3.5 h-3.5" />
               Proc. Pagamento (Tesouraria)
             </button>
-            <button type="button" onClick={()=>{setActiveCommentType('financial');setIsEditing(false);}} className={`px-3 py-1.5 rounded-md text-xs font-semibold ${activeCommentType==='financial'?'bg-indigo-600 text-white':'text-slate-300 hover:text-white'}`}>Financeiro / Contábil</button>
+            <button type="button" onClick={()=>{setActiveCommentType('financial');setSelectedComment('financial:'+templateId);setIsEditing(false);}} className={`px-3 py-1.5 rounded-md text-xs font-semibold ${activeCommentType==='financial'?'bg-indigo-600 text-white':'text-slate-300 hover:text-white'}`}>Financeiro / Contábil</button>
           </div>
         </div>
       </div>
 
+      <div className="border-b border-slate-200 bg-white px-5 py-3">
+        <label htmlFor="comment-model-select" className="block text-xs font-bold text-slate-700">Selecionar comentário</label>
+        <select id="comment-model-select" className="mt-2 w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm" value={selectedComment} onChange={e=>{
+          const value=e.target.value;
+          setSelectedComment(value);
+          setIsEditing(false);
+          setSaveMessage('');
+          if(value==='process'||value==='payment'){setActiveCommentType(value);}
+          else {setActiveCommentType('financial');setTemplateId(value.slice('financial:'.length));setCustomFinancial(null);setOverrides({});}
+        }}>
+          <option value="process">Comentário oficial do processo</option>
+          <option value="payment">Comentário de pagamento / tesouraria</option>
+          {FINANCIAL_COMMENT_TEMPLATES.map(t=><option key={t.id} value={`financial:${t.id}`}>{t.title}</option>)}
+        </select>
+        <p className="mt-1 text-xs text-slate-500">Escolha o modelo para visualizar, editar, copiar ou inserir no histórico.</p>
+      </div>
       {/* Barra de Status e Ações Rápidas */}
       <div className="px-5 py-2.5 bg-slate-50 border-b border-slate-200 flex flex-wrap items-center justify-between gap-3 text-xs">
         <div className="flex items-center gap-3 text-slate-600">
@@ -303,7 +322,7 @@ export const ProcessStandardCommentCard: React.FC<ProcessStandardCommentCardProp
 
       {activeCommentType==='financial'&&<div className="space-y-3 border-b bg-indigo-50 p-4">
         <label className="block text-xs font-semibold">Tipo de comentário financeiro ou histórico contábil
-          <select className="mt-1 w-full rounded border bg-white p-2 text-sm" value={templateId} onChange={e=>{setTemplateId(e.target.value);setCustomFinancial(null);setOverrides({});setIsEditing(false);}}>
+          <select className="mt-1 w-full rounded border bg-white p-2 text-sm" value={templateId} onChange={e=>{setTemplateId(e.target.value);setSelectedComment('financial:'+e.target.value);setCustomFinancial(null);setOverrides({});setIsEditing(false);}}>
             {FINANCIAL_COMMENT_TEMPLATES.map(t=><option key={t.id} value={t.id}>{t.id}. {t.title}</option>)}
           </select>
         </label>
