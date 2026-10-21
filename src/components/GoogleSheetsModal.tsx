@@ -225,6 +225,7 @@ export const GoogleSheetsModal: React.FC<GoogleSheetsModalProps> = ({
   };
 
   const handleExecuteImportFromSheet = async () => {
+    if (!requireAdmin()) return;
     setActionConfirm(null);
     await handleSafeSync();
   };
@@ -253,8 +254,11 @@ export const GoogleSheetsModal: React.FC<GoogleSheetsModalProps> = ({
     }
   };
 
+  const requireAdmin = () => { if (currentUser.role === 'Administrador') return true; setFeedback({type:'error',message:'Somente administradores podem importar, limpar ou restaurar dados.'}); return false; };
+
   // Importar arquivo CSV do computador
   const handleFileUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
+    if (!requireAdmin()) { e.target.value = ''; return; }
     const file = e.target.files?.[0];
     if (!file) return;
 
@@ -296,6 +300,7 @@ export const GoogleSheetsModal: React.FC<GoogleSheetsModalProps> = ({
 
   // Limpar base de dados para começar do zero
   const handleConfirmClearZero = () => {
+    if (!requireAdmin()) return;
     onClearAllTasks();
     setShowClearConfirm(false);
     setFeedback({
@@ -469,7 +474,7 @@ export const GoogleSheetsModal: React.FC<GoogleSheetsModalProps> = ({
                   <div className="flex flex-wrap items-center gap-2">
                     <button
                       type="button"
-                      onClick={() => setActionConfirm('import')}
+                      onClick={() => {if(requireAdmin())setActionConfirm('import');}}
                       disabled={loading || Boolean(actionConfirm)}
                       className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-bold bg-indigo-600 hover:bg-indigo-700 text-white shadow-2xs transition cursor-pointer disabled:opacity-50"
                     >
@@ -520,6 +525,7 @@ export const GoogleSheetsModal: React.FC<GoogleSheetsModalProps> = ({
                         <button
                           type="button"
                           onClick={handleExecuteImportFromSheet}
+                          disabled={currentUser.role !== 'Administrador'}
                           disabled={loading}
                           className="px-3 py-1.5 bg-indigo-600 hover:bg-indigo-700 text-white rounded-lg text-xs font-bold transition cursor-pointer"
                         >
@@ -615,7 +621,7 @@ export const GoogleSheetsModal: React.FC<GoogleSheetsModalProps> = ({
 
                 <label className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold bg-white hover:bg-slate-100 text-slate-700 border border-slate-300 shadow-2xs transition cursor-pointer">
                   <FileUp className="w-3.5 h-3.5 text-blue-600" />
-                  <span>Importar Arquivo CSV Local</span>
+                  <span>Importar Arquivo CSV Local {currentUser.role !== 'Administrador' ? '(somente administrador)' : ''}</span>
                   <input
                     ref={fileInputRef}
                     type="file"
@@ -646,7 +652,8 @@ export const GoogleSheetsModal: React.FC<GoogleSheetsModalProps> = ({
               <div className="pt-2 flex flex-wrap items-center gap-2">
                 <button
                   type="button"
-                  onClick={() => setShowClearConfirm(true)}
+                  disabled={currentUser.role !== 'Administrador'}
+                  onClick={() => {if(requireAdmin())setShowClearConfirm(true);}}
                   className="flex items-center gap-1.5 px-3.5 py-2 rounded-lg text-xs font-bold bg-amber-600 hover:bg-amber-700 text-white shadow-xs transition active:scale-95 cursor-pointer"
                 >
                   <Trash2 className="w-3.5 h-3.5" />
@@ -656,7 +663,8 @@ export const GoogleSheetsModal: React.FC<GoogleSheetsModalProps> = ({
                 {tasks.length === 0 && (
                   <button
                     type="button"
-                    onClick={onRestoreMockTasks}
+                    disabled={currentUser.role !== 'Administrador'}
+                     onClick={() => {if(requireAdmin())onRestoreMockTasks();}}
                     className="flex items-center gap-1.5 px-3.5 py-2 rounded-lg text-xs font-semibold bg-white hover:bg-slate-100 text-slate-700 border border-slate-300 shadow-2xs transition cursor-pointer"
                   >
                     <RotateCcw className="w-3.5 h-3.5" />
@@ -677,6 +685,7 @@ export const GoogleSheetsModal: React.FC<GoogleSheetsModalProps> = ({
                   <button
                     type="button"
                     onClick={handleConfirmClearZero}
+                    disabled={currentUser.role !== 'Administrador'}
                     className="px-3.5 py-1.5 bg-rose-600 hover:bg-rose-700 text-white rounded-md text-xs font-bold transition cursor-pointer"
                   >
                     Sim, Limpar Tudo e Começar do Zero
