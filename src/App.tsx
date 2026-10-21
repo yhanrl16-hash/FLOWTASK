@@ -1,4 +1,3 @@
-import {watchPublicDemo,savePublicDemo} from './services/publicDemoAccess';
 import { processNumberExists } from './utils/processNumber';
 import { canEditProcess, authorizeProcessAction } from './services/accessPolicy';
 import {AccessGate,useAccess} from './components/AccessGate';
@@ -73,9 +72,6 @@ export function App() {
   });
   const users=access.users;
   const currentUser=access.profile;
-  const [publicDemoEnabled,setPublicDemoEnabled]=useState(false);
-  const [publicDemoError,setPublicDemoError]=useState('');
-  useEffect(()=>watchPublicDemo(setPublicDemoEnabled,e=>setPublicDemoError(e.message)),[]);
   const [auditEnabled,setAuditEnabledState]=useState(false);
   const [auditEvents,setAuditEvents]=useState<AuditEvent[]>([]);
   const [auditError,setAuditError]=useState('');
@@ -90,7 +86,7 @@ export function App() {
   };
   const [notifications, setNotifications] = useState<NotificationItem[]>([]);
   const [currentView, setCurrentView] = useState<NavView>('dashboard');
-  const [settingsTab, setSettingsTab] = useState<'general' | 'accounts' | 'rules' | 'stages' | 'audit' | 'imports' | 'login'>('general');
+  const [settingsTab, setSettingsTab] = useState<'general' | 'accounts' | 'rules' | 'stages' | 'audit' | 'imports'>('general');
 
   // Google Sheets & Authentication States
   const [firebaseUser, setFirebaseUser] = useState<FirebaseUser | null>(null);
@@ -872,7 +868,6 @@ export function App() {
               <nav className="flex flex-wrap gap-2 border-b border-slate-200 pb-3" aria-label="Seções das configurações">
                 {([
                   ['general', 'Configurações gerais'],
-                  ['login', 'Controle de login'],
                   ['accounts', 'Usuários e departamentos'],
                   ['rules', 'Regras e cálculos'],
                   ['stages', 'Etapas dos processos'],
@@ -904,17 +899,6 @@ export function App() {
                   {sharedReady&&legacyCount>0&&!migrationDone&&!localStorage.getItem('flowtask_shared_clear_completed_at')&&<button type="button" onClick={importLegacy} className="ml-2 rounded border px-4 py-2">Importar processos locais antigos</button>}
                   <p className="text-xs text-slate-500">Para operações do Google Sheets, cadastre a planilha e selecione o modo de acesso antes de usar os comandos. Acesso ao Firestore continua protegido pelas regras de segurança.</p>
                 </div>
-              </div>}
-              {settingsTab === 'login' && <div className="rounded-xl border bg-white p-6 space-y-5 shadow-sm">
-                <div><h2 className="text-xl font-bold text-slate-900">Controle de login</h2><p className="mt-2 text-sm text-slate-600">Quando o login estiver OFF, visitantes entram diretamente na área de convidados com ferramentas interativas e dados isolados. Os dados oficiais sempre exigem login autorizado.</p></div>
-                <div className="grid gap-3 md:grid-cols-2">
-                  <div className={`rounded-xl border p-4 ${!publicDemoEnabled?'border-emerald-300 bg-emerald-50':'border-slate-200 bg-slate-50'}`}><strong>Acesso restrito (ON)</strong><p className="mt-2 text-sm">Somente usuários autenticados e autorizados acessam os processos reais.</p></div>
-                  <div className={`rounded-xl border p-4 ${publicDemoEnabled?'border-indigo-300 bg-indigo-50':'border-slate-200 bg-slate-50'}`}><strong>Acesso livre (OFF)</strong><p className="mt-2 text-sm">Qualquer visitante com o link abre a área de convidados sem login, com processos próprios temporários, separados dos oficiais.</p></div>
-                </div>
-                <label className="flex items-center gap-3 rounded-lg border p-4"><input type="checkbox" checked={!publicDemoEnabled} disabled={currentUser.role!=='Administrador'} onChange={async e=>{try{setPublicDemoError('');await savePublicDemo(!e.target.checked);}catch(err){setPublicDemoError(err instanceof Error?err.message:String(err));}}}/><span className="font-semibold">Exigir autorização para entrar: {!publicDemoEnabled?'ON — Restrito':'OFF — Acesso livre para convidados'}</span></label>
-                <p className="text-sm text-amber-800">A área de convidados não carrega dados oficiais. Criações, alterações e exclusões feitas por visitantes ficam isoladas no navegador; importação e sincronização com a base oficial não são permitidas.</p>
-                {currentUser.role!=='Administrador'&&<p className="text-sm text-slate-500">Somente administradores podem alterar esta opção.</p>}
-                {publicDemoError&&<p role="alert" className="text-sm text-red-700">Não foi possível acessar a configuração no Firebase: {publicDemoError}. Publique as regras atualizadas do Firestore.</p>}
               </div>}
               {settingsTab === 'audit' && <div className="rounded-xl border bg-white p-5 space-y-4"><h2 className="text-lg font-semibold">Auditoria de processos</h2><p className="text-sm text-slate-600">Quando ativada, registra movimentações e exclusões em uma coleção separada no Firestore, preservando os registros após excluir processos.</p><label className="flex items-center gap-3"><input type="checkbox" checked={auditEnabled} disabled={currentUser.role!=='Administrador'} onChange={async e=>{try{await setAuditEnabled(e.target.checked);}catch(err){setAuditError(String(err));}}}/><span className="font-semibold">Ativar auditoria compartilhada</span></label>{auditError&&<p className="text-sm text-red-600">{auditError}</p>}</div>}
               {settingsTab === 'general' && <AdvancedSettingsView tasks={tasks} isAdmin={currentUser.role === 'Administrador'} accessToken={accessToken} />}
