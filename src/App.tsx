@@ -314,12 +314,19 @@ export function App() {
     }
   };
 
-  const handleRestoreMockTasks = () => {
+  const handleRestoreMockTasks = async () => {
     if (currentUser.role !== 'Administrador') { window.alert('Somente administradores podem restaurar dados de demonstração.'); return; }
-    setTasks(INITIAL_TASKS);
-    setStages(INITIAL_STAGES);
-    localStorage.setItem('gestaofluxo_tasks', JSON.stringify(INITIAL_TASKS));
-    localStorage.setItem('gestaofluxo_stages', JSON.stringify(INITIAL_STAGES));
+    if (!sharedReady || clearingShared.current || sharedError) { window.alert('Aguarde a conexão com o Firestore antes de restaurar os processos.'); return; }
+    if (!window.confirm('Adicionar os processos de demonstração ausentes ao Firestore? Os processos existentes não serão substituídos.')) return;
+    try {
+      const result = await migrateLocalProcesses(INITIAL_TASKS);
+      setStages(INITIAL_STAGES);
+      localStorage.setItem('gestaofluxo_stages', JSON.stringify(INITIAL_STAGES));
+      window.alert('Restauração confirmada no Firestore: '+result.added+' processos incluídos e '+result.skipped+' já existentes.');
+    } catch (err) {
+      setSharedError('Falha ao restaurar processos de demonstração: '+(err instanceof Error?err.message:String(err)));
+      window.alert('Os processos de demonstração não foram totalmente restaurados no Firestore: '+(err instanceof Error?err.message:String(err)));
+    }
   };
 
   const handleDeleteTask = (taskId: string) => {
