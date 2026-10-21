@@ -269,6 +269,7 @@ export function App() {
   };
 
   const handleClearAllTasks = () => {
+    if (currentUser.role !== 'Administrador') { window.alert('Somente administradores podem limpar dados.'); return; }
     setTasks([]);
     setSelectedTask(null);
     localStorage.setItem('gestaofluxo_tasks', JSON.stringify([]));
@@ -287,6 +288,7 @@ export function App() {
   };
 
   const handleRestoreMockTasks = () => {
+    if (currentUser.role !== 'Administrador') { window.alert('Somente administradores podem restaurar dados de demonstração.'); return; }
     setTasks(INITIAL_TASKS);
     setStages(INITIAL_STAGES);
     localStorage.setItem('gestaofluxo_tasks', JSON.stringify(INITIAL_TASKS));
@@ -342,6 +344,7 @@ export function App() {
   };
 
   const handleImportTasks = (importedTasks: ProcessTask[]) => {
+    if (currentUser.role !== 'Administrador') { window.alert('Somente administradores podem importar dados.'); return; }
     setTasks(importedTasks);
     localStorage.setItem('gestaofluxo_tasks', JSON.stringify(importedTasks));
     setSelectedTask(null);
