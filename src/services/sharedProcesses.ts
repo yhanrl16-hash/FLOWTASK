@@ -28,3 +28,15 @@ export async function migrateLocalProcesses(tasks:ProcessTask[]){
  }
  return {added:missing.length,skipped:unique.length-missing.length};
 }
+
+/** Deletes the shared process collection in batches. A failed batch leaves the
+ * remaining records intact and throws so the UI never reports false success. */
+export async function clearSharedProcesses(){
+ const snapshot=await getDocs(processes);
+ for(let i=0;i<snapshot.docs.length;i+=300){
+  const batch=writeBatch(accessDb);
+  for(const entry of snapshot.docs.slice(i,i+300))batch.delete(entry.ref);
+  await batch.commit();
+ }
+ return snapshot.size;
+}
