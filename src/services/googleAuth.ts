@@ -54,11 +54,12 @@ function rememberCredential(result: UserCredential) {
   return { user: result.user, accessToken: credential.accessToken };
 }
 
-// The app login obtains the same Google credential used by Sheets.
+// Login does not request sensitive Google Sheets or Drive permissions.
 export async function signInGoogleAccount() {
-  const result = await signInWithPopup(auth, sheetsProvider());
-  rememberCredential(result);
-  return result;
+  // Login requests only basic identity scopes; Sheets access is optional and separate.
+  const provider = new GoogleAuthProvider();
+  provider.setCustomParameters({prompt:'select_account'});
+  return signInWithPopup(auth, provider);
 }
 
 // Reauthorizing Sheets cannot switch the authenticated FLOWTASK account.
