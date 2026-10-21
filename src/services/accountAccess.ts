@@ -13,7 +13,13 @@ export async function claimAccount(){
  const user=auth.currentUser;if(!user?.email||!user.emailVerified)throw Error('Confirme seu e-mail antes de acessar.');
  const email=normalizeEmail(user.email);const ref=doc(accessDb,'flowtaskAccounts',user.uid);
  await runTransaction(accessDb,async tx=>{
-  if((await tx.get(ref)).exists())return;
+  const existingProfile=await tx.get(ref);
+  if(existingProfile.exists()){
+   const saved=existingProfile.data() as AccountProfile;
+   if(normalizeEmail(saved.email)!==email)throw Error('A conta autenticada não corresponde ao e-mail do cadastro. Contate o administrador.');
+   if(!saved.active)throw Error('Seu cadastro está desativado. Solicite a reativação ao administrador.');
+   return;
+  }
   const now=new Date().toISOString();
   if(email===INITIAL_ADMIN_EMAIL||email===SECOND_ADMIN_EMAIL){
    tx.set(ref,{id:user.uid,name:user.displayName||'Administrador inicial',email,role:'Administrador',canEditProcesses:true,processPermissions:['create','edit','delete','approve','transfer','view_financial'],department:INITIAL_DEPARTMENTS[0],departmentId:'initial-0',active:true,avatar:'',createdAt:now,updatedAt:now});
@@ -22,7 +28,9 @@ export async function claimAccount(){
   }
   const inviteRef=doc(accessDb,'flowtaskInvitations',email);const invitation=await tx.get(inviteRef);
   const data=invitation.data() as AccessInvitation|undefined;
-  if(!data?.active||data.claimedUid&&data.claimedUid!==user.uid)throw Error('Acesso não autorizado. Solicite seu cadastro ao administrador.');
+  if(!data)throw Error('Não existe convite de acesso para este e-mail. Confirme o endereço cadastrado com o administrador.');
+  if(!data.active)throw Error('Seu convite está desativado. Solicite a reativação ao administrador.');
+  if(data.claimedUid&&data.claimedUid!==user.uid)throw Error('Este convite já foi vinculado a outra identidade. O administrador deve revisar o vínculo da conta.');
   tx.set(ref,{id:user.uid,name:data.name,email,role:data.role,canEditProcesses:data.canEditProcesses===true,processPermissions:data.processPermissions||[],department:data.department,departmentId:data.departmentId,active:true,avatar:'',createdAt:now,updatedAt:now});
   tx.update(inviteRef,{claimedUid:user.uid});
  });
