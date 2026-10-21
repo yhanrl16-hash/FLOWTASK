@@ -60,6 +60,25 @@ service cloud.firestore {
     && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status','adminResponse']);
    allow delete: if false;
   }
+  // Shared process data. Only active verified accounts can read; writes require explicit process privileges.
+  function processWriter(action){
+   return admin() || (active() && member().canEditProcesses==true &&
+    ('processPermissions' in member()) && action in member().processPermissions);
+  }
+  function validProcess(d,id){
+   return d.keys().hasOnly(['task','updatedAt']) &&
+    d.keys().hasAll(['task','updatedAt']) &&
+    d.task is map && d.task.id==id &&
+    d.task.processNumber is string && d.task.processNumber.size()>0 &&
+    d.updatedAt is string;
+  }
+  match /flowtaskProcesses/{processId} {
+   allow get,list: if active();
+   allow create: if processWriter('create') && validProcess(request.resource.data,processId);
+   allow update: if processWriter('edit') && validProcess(request.resource.data,processId) &&
+    request.resource.data.task.id==resource.data.task.id;
+   allow delete: if processWriter('delete');
+  }
   match /{document=**} {allow read,write: if false;}
  }
 }
