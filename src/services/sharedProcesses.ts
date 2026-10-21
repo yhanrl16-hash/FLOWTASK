@@ -1,4 +1,4 @@
-import {collection,deleteDoc,doc,getDocs,getDocsFromServer,onSnapshot,setDoc,writeBatch} from 'firebase/firestore';
+import {collection,deleteDoc,doc,getDocs,getDocsFromServer,onSnapshot,setDoc,updateDoc,writeBatch} from 'firebase/firestore';
 import {accessDb} from './accountAccess';
 import type {ProcessTask} from '../types';
 
@@ -12,8 +12,14 @@ export function watchSharedProcesses(next:(tasks:ProcessTask[])=>void,fail:(erro
   }));
  },fail);
 }
-export async function saveSharedProcess(task:ProcessTask){
- await setDoc(doc(processes,task.id),{task:clean(task),updatedAt:new Date().toISOString()});
+export async function saveSharedProcess(task:ProcessTask, existing=false){
+ const payload={task:clean(task),updatedAt:new Date().toISOString()};
+ if(existing){
+  // Never recreate a document that was deleted in another session.
+  await updateDoc(doc(processes,task.id),payload);
+ }else{
+  await setDoc(doc(processes,task.id),payload);
+ }
 }
 export async function deleteSharedProcess(id:string){await deleteDoc(doc(processes,id));}
 export async function migrateLocalProcesses(tasks:ProcessTask[]){
