@@ -46,7 +46,7 @@ interface GoogleSheetsModalProps {
   onSetAutoSync: (enabled: boolean) => void;
   onImportTasks: (importedTasks: ProcessTask[]) => void;
   onSafeSync: () => Promise<number>;
-  onClearAllTasks: () => void;
+  onClearAllTasks: () => Promise<boolean>;
   onRestoreMockTasks: () => void;
 }
 
@@ -299,14 +299,20 @@ export const GoogleSheetsModal: React.FC<GoogleSheetsModalProps> = ({
   };
 
   // Limpar base de dados para começar do zero
-  const handleConfirmClearZero = () => {
-    if (!requireAdmin()) return;
-    onClearAllTasks();
-    setShowClearConfirm(false);
-    setFeedback({
-      type: 'success',
-      message: 'Base limpa com sucesso! Agora você possui 0 processos para cadastrar ou importar.',
-    });
+  const handleConfirmClearZero = async () => {
+    if (!requireAdmin() || loading) return;
+    setLoading(true);
+    try {
+      const success = await onClearAllTasks();
+      if (!success) {
+        setFeedback({type:'error',message:'A limpeza não foi confirmada no Firestore. Os processos podem permanecer na base.'});
+        return;
+      }
+      setShowClearConfirm(false);
+      setFeedback({type:'success',message:'Limpeza confirmada pelo Firestore. A coleção de processos foi verificada no servidor.'});
+    } catch (error) {
+      setFeedback({type:'error',message:'Falha ao limpar o Firestore: '+(error instanceof Error?error.message:String(error))});
+    } finally {setLoading(false);}
   };
 
   const spreadsheetUrl = linkedSpreadsheetId
@@ -685,7 +691,7 @@ export const GoogleSheetsModal: React.FC<GoogleSheetsModalProps> = ({
                   <button
                     type="button"
                     onClick={handleConfirmClearZero}
-                    disabled={currentUser.role !== 'Administrador'}
+                    disabled={loading || currentUser.role !== 'Administrador'}
                     className="px-3.5 py-1.5 bg-rose-600 hover:bg-rose-700 text-white rounded-md text-xs font-bold transition cursor-pointer"
                   >
                     Sim, Limpar Tudo e Começar do Zero
