@@ -280,10 +280,10 @@ export function App() {
     localStorage.setItem('gestaofluxo_sheets_autosync', String(enabled));
   };
 
-  const handleClearAllTasks = async () => {
-    if (currentUser.role !== 'Administrador') { window.alert('Somente administradores podem limpar dados.'); return; }
-    if (!sharedReady || sharedError) { window.alert('Não foi possível confirmar a conexão com o Firestore. Nenhum processo foi excluído.'); return; }
-    if (!window.confirm('ATENÇÃO: esta ação excluirá TODOS os processos da base compartilhada do Firestore para TODOS os usuários. Deseja continuar?')) return;
+  const handleClearAllTasks = async (): Promise<boolean> => {
+    if (currentUser.role !== 'Administrador') { window.alert('Somente administradores podem limpar dados.'); return false; }
+    if (!sharedReady || sharedError) { window.alert('Não foi possível confirmar a conexão com o Firestore. Nenhum processo foi excluído.'); return false; }
+    if (!window.confirm('ATENÇÃO: esta ação excluirá TODOS os processos da base compartilhada do Firestore para TODOS os usuários. Deseja continuar?')) return false;
     clearingShared.current=true;
     syncGeneration.current+=1;
     setAutoSync(false);
@@ -302,9 +302,11 @@ export function App() {
       localStorage.setItem('flowtask_shared_clear_completed_at',new Date().toISOString());
       setNotifications(prev=>[{id:`notif-clear-${Date.now()}`,taskId:'',processNumber:'BASE DO ZERO',type:'assignment',title:'Base compartilhada limpa',message:`${removed} processos excluídos do Firestore pelo administrador.`,createdAt:new Date().toISOString(),read:false,severity:'info'},...prev]);
       window.alert(`Limpeza confirmada no Firestore: ${removed} documentos removidos. A sincronização automática do Google Sheets foi desativada neste navegador para evitar reimportação.`);
+      return true;
     } catch(err) {
       setSharedError('Falha na limpeza da base compartilhada: '+(err instanceof Error?err.message:String(err)));
       window.alert('Não foi possível confirmar a limpeza total no Firestore. Alguns processos podem permanecer. Detalhes: '+(err instanceof Error?err.message:String(err)));
+      return false;
     } finally {
       // Let the Firestore snapshot become the authoritative state again.
       skipRemoteWrite.current=true;
