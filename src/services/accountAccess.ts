@@ -37,7 +37,7 @@ export async function claimAccount(){
 }
 export const watchProfile=(uid:string,next:(p:AccountProfile|null)=>void,error:(e:Error)=>void)=>onSnapshot(doc(accessDb,'flowtaskAccounts',uid),s=>next(s.exists()?s.data() as AccountProfile:null),error);
 export const watchDepartments=(next:(d:Department[])=>void,error:(e:Error)=>void)=>onSnapshot(collection(accessDb,'flowtaskDepartments'),s=>next(s.docs.map(d=>d.data() as Department)),error);
-export const watchDirectory=(admin:boolean,department:string,next:(users:AccountProfile[])=>void,error:(e:Error)=>void)=>onSnapshot(admin?collection(accessDb,'flowtaskAccounts'):query(collection(accessDb,'flowtaskAccounts'),where('department','==',department),where('active','==',true)),s=>next(s.docs.map(d=>d.data() as AccountProfile)),error);
+export const watchDirectory=(admin:boolean,department:string,next:(users:AccountProfile[])=>void,error:(e:Error)=>void,canTransfer=false)=>onSnapshot(admin?collection(accessDb,'flowtaskAccounts'):canTransfer?query(collection(accessDb,'flowtaskAccounts'),where('active','==',true)):query(collection(accessDb,'flowtaskAccounts'),where('department','==',department),where('active','==',true)),s=>next(s.docs.map(d=>d.data() as AccountProfile)),error);
 export const watchInvitations=(next:(items:AccessInvitation[])=>void,error:(e:Error)=>void)=>onSnapshot(collection(accessDb,'flowtaskInvitations'),s=>next(s.docs.map(d=>d.data() as AccessInvitation)),error);
 export async function authorizeAccount(data:Omit<AccessInvitation,'claimedUid'|'updatedAt'|'departmentId'>,departments:Department[]){
  validateAccount(data,departments);const email=normalizeEmail(data.email);
