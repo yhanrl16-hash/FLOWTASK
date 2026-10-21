@@ -1,6 +1,7 @@
 /** Atualize esta lista e APP_VERSION ao publicar uma nova versão do FLOWTASK. */
-export const APP_VERSION = '0.2.21';
+export const APP_VERSION = '0.2.22';
 export const RELEASE_NOTES = [
+  { version: '0.2.22', date: '20/10/2026', changes: ['feat: replace simulated document upload with real Google Drive attachment'] },
   { version: '0.2.21', date: '20/10/2026', changes: ['fix: inline confirmation and visible errors for user removal'] },
   { version: '0.2.20', date: '20/10/2026', changes: ['feat: admin-confirmed removal of user profile and invitation'] },
   { version: '0.2.19', date: '20/10/2026', changes: ['feat: atomic removal of FLOWTASK access and invitation by owner'] },
