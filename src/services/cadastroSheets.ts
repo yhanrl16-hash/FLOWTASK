@@ -2,23 +2,40 @@ export const CADASTRO_HEADERS = ['Cód. empresa','Chave','Empresa','Cód. obra',
 export type CadastroVenda = Record<string, string>;
 const normalize = (value: string) => value.normalize('NFD').replace(/[\u0300-\u036f]/g, '').trim().toLocaleLowerCase('pt-BR').replace(/\s+/g, ' ');
 
-export async function findCadastroVenda(token: string, spreadsheetId: string, venda: string, obra: string): Promise<CadastroVenda> {
-  if (!token) throw new Error('Conecte sua conta Google antes de consultar os cadastros.');
-  if (!spreadsheetId) throw new Error('Vincule a planilha de dados cadastrais antes de consultar.');
-  if (!venda.trim() || !obra.trim()) throw new Error('Informe o número da venda e a obra.');
-  const range = encodeURIComponent("'Dados Cadastrais'!A1:AK");
-  const response = await fetch(`https://sheets.googleapis.com/v4/spreadsheets/${encodeURIComponent(spreadsheetId)}/values/${range}`, {headers: {Authorization: `Bearer ${token}`}});
-  if (!response.ok) throw new Error(response.status === 404 ? 'A aba Dados Cadastrais não foi encontrada na planilha vinculada.' : `Falha ao consultar dados cadastrais (HTTP ${response.status}).`);
-  const data = await response.json();
-  const rows: string[][] = data.values || [];
-  if (!rows.length) throw new Error('A aba Dados Cadastrais está vazia.');
-  const headers = rows[0].map(normalize);
-  const saleIndex = headers.indexOf(normalize('Venda'));
-  const workIndex = headers.indexOf(normalize('Obra'));
-  const workCodeIndex = headers.indexOf(normalize('Cód. obra'));
-  if (saleIndex < 0 || workIndex < 0) throw new Error('Cabeçalhos Venda e Obra não encontrados na primeira linha da aba Dados Cadastrais.');
-  const matches = rows.slice(1).filter(row => normalize(String(row[saleIndex] || '')) === normalize(venda) && (normalize(String(row[workIndex] || '')) === normalize(obra) || (workCodeIndex >= 0 && normalize(String(row[workCodeIndex] || '')) === normalize(obra))));
-  if (!matches.length) throw new Error('Nenhum cadastro encontrado para esta venda e obra.');
-  if (matches.length > 1) throw new Error('Foram encontrados cadastros duplicados para esta venda e obra. Corrija a planilha antes de continuar.');
-  return Object.fromEntries(rows[0].map((header, index) => [header.trim(), String(matches[0][index] || '')]));
+export const CADASTRO_SOURCE_KEY = 'flowtask_google_cadastro_source_v1';
+export type CadastroSourceConfig = {spreadsheetId:string;sheetName:string};
+export function getCadastroSourceConfig():CadastroSourceConfig|null {
+ try {const config=JSON.parse(localStorage.getItem(CADASTRO_SOURCE_KEY)||'null');
+  return config&&typeof config.spreadsheetId==='string'&&typeof config.sheetName==='string'?config:null;
+ } catch {return null;}
+}
+export function extractCadastroSpreadsheetId(raw:string):string {
+ const match=raw.match(/\/spreadsheets\/d\/([a-zA-Z0-9_-]+)/);
+ return match?match[1]:raw.trim();
+}
+function escapeSheetName(name:string){return "'"+name.replace(/'/g,"''")+"'";}
+export async function fetchCadastroRows(token:string,spreadsheetId:string,sheetName='Dados Cadastrais'):Promise<CadastroVenda[]> {
+ if(!token)throw new Error('Conecte sua conta Google para consultar o cadastro em tempo real.');
+ if(!spreadsheetId)throw new Error('O administrador precisa vincular uma planilha cadastral.');
+ const range=encodeURIComponent(escapeSheetName(sheetName)+'!A1:ZZ');
+ const response=await fetch('https://sheets.googleapis.com/v4/spreadsheets/'+encodeURIComponent(spreadsheetId)+'/values/'+range+'?valueRenderOption=FORMATTED_VALUE',{headers:{Authorization:'Bearer '+token},cache:'no-store'});
+ if(!response.ok)throw new Error('Não foi possível consultar a planilha cadastral (HTTP '+response.status+'). Confira o acesso e a aba configurada.');
+ const data=await response.json() as {values?:string[][]};
+ const rows=data.values||[];
+ if(!rows.length)throw new Error('A planilha cadastral está vazia.');
+ const headers=rows[0].map(h=>String(h||'').trim());
+ if(new Set(headers.map(normalize)).size!==headers.length)throw new Error('A planilha possui cabeçalhos duplicados. Corrija antes de consultar.');
+ return rows.slice(1).filter(row=>row.some(Boolean)).map(row=>Object.fromEntries(headers.filter(Boolean).map((h,i)=>[h,String(row[i]??'')])));
+}
+export async function findCadastroVenda(token:string,spreadsheetId:string,venda:string,obra:string,sheetName='Dados Cadastrais'):Promise<CadastroVenda>{
+ if(!venda.trim())throw new Error('Informe a Chave ou o número da venda.');
+ const rows=await fetchCadastroRows(token,spreadsheetId,sheetName);
+ const get=(row:CadastroVenda,name:string)=>Object.entries(row).find(([h])=>normalize(h)===normalize(name))?.[1]||'';
+ const matches=rows.filter(row=>{
+  const key=get(row,'Chave'),sale=get(row,'Venda'),work=get(row,'Obra'),code=get(row,'Cód. obra');
+  return normalize(key)===normalize(venda)||normalize(sale)===normalize(venda)&&(!obra.trim()||normalize(work)===normalize(obra)||normalize(code)===normalize(obra));
+ });
+ if(!matches.length)throw new Error('Nenhum cadastro encontrado para a Chave/Venda informada.');
+ if(matches.length>1)throw new Error('Há registros duplicados. Informe uma Chave única ou confira os dados da planilha.');
+ return matches[0];
 }
