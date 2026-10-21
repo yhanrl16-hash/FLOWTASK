@@ -31,6 +31,7 @@ interface ProcessStandardCommentCardProps {
 
 export const ProcessStandardCommentCard: React.FC<ProcessStandardCommentCardProps> = ({
   task,
+  currentUser,
   onInsertCommentIntoTask,
   onSaveCustomComment,
 }) => {
@@ -44,6 +45,8 @@ export const ProcessStandardCommentCard: React.FC<ProcessStandardCommentCardProp
   const [copied, setCopied] = useState(false);
   const [insertedSuccess, setInsertedSuccess] = useState(false);
   const [isEditing, setIsEditing] = useState(false);
+  const [editBackup,setEditBackup]=useState('');
+  const canSave = Boolean(onSaveCustomComment && currentUser && (currentUser.role === 'Administrador' || currentUser.role !== 'Visualizador'));
 
   // Gera os comentários padronizados frescos com base nos dados do task
   const defaultProcessComment = configuredComment(task, 'process',
@@ -92,32 +95,33 @@ export const ProcessStandardCommentCard: React.FC<ProcessStandardCommentCardProp
   };
 
   const handleInsertIntoComments = () => {
-    if (onInsertCommentIntoTask) {
+    if (onInsertCommentIntoTask && currentDisplayComment.trim() && !isEditing) {
       onInsertCommentIntoTask(currentDisplayComment);
       setInsertedSuccess(true);
       setTimeout(() => setInsertedSuccess(false), 3000);
     }
   };
 
+  const handleCancelEdit = () => {
+    if(activeCommentType==='financial')setCustomFinancial(editBackup);
+    else if(activeCommentType==='process')setCustomProcessComment(editBackup);
+    else setCustomPaymentComment(editBackup);
+    setIsEditing(false);
+  };
+
   const handleResetToDefault = () => {
-    if(activeCommentType==='financial'){setCustomFinancial(null);setIsEditing(false);return;}
+    if(activeCommentType==='financial'){setCustomFinancial(null);setOverrides({});setIsEditing(false);return;}
     if (activeCommentType === 'process') {
       const generated = defaultProcessComment;
       setCustomProcessComment(generated);
-      if (onSaveCustomComment) {
-        onSaveCustomComment({
-          ...task,
-          generatedProcessComment: generated,
-        });
+      if (canSave && onSaveCustomComment) {
+        onSaveCustomComment({ ...task, generatedProcessComment: undefined });
       }
     } else {
       const generated = defaultPaymentComment;
       setCustomPaymentComment(generated);
-      if (onSaveCustomComment) {
-        onSaveCustomComment({
-          ...task,
-          generatedPaymentComment: generated,
-        });
+      if (canSave && onSaveCustomComment) {
+        onSaveCustomComment({ ...task, generatedPaymentComment: undefined });
       }
     }
     setIsEditing(false);
@@ -125,7 +129,7 @@ export const ProcessStandardCommentCard: React.FC<ProcessStandardCommentCardProp
 
   const handleSaveCustom = () => {
     if(activeCommentType==='financial'){setIsEditing(false);return;}
-    if (onSaveCustomComment) {
+    if (canSave && onSaveCustomComment) {
       onSaveCustomComment({
         ...task,
         generatedProcessComment: customProcessComment,
@@ -213,7 +217,7 @@ export const ProcessStandardCommentCard: React.FC<ProcessStandardCommentCardProp
           {!isEditing ? (
             <button
               type="button"
-              onClick={() => setIsEditing(true)}
+              onClick={() => {setEditBackup(currentDisplayComment);setIsEditing(true);}}
               className="inline-flex items-center gap-1 px-2.5 py-1 text-slate-700 bg-white border border-slate-300 rounded-lg text-xs font-medium hover:bg-slate-50 hover:border-slate-400 transition"
               title="Personalizar texto"
             >
@@ -230,6 +234,7 @@ export const ProcessStandardCommentCard: React.FC<ProcessStandardCommentCardProp
                 <Check className="w-3.5 h-3.5" />
                 Salvar Alterações
               </button>
+              <button type="button" onClick={handleCancelEdit} className="inline-flex items-center gap-1 px-2.5 py-1 border rounded-lg text-xs font-medium">Cancelar edição</button>
               <button
                 type="button"
                 onClick={handleResetToDefault}
@@ -268,6 +273,7 @@ export const ProcessStandardCommentCard: React.FC<ProcessStandardCommentCardProp
             <button
               type="button"
               onClick={handleInsertIntoComments}
+              disabled={isEditing || !currentDisplayComment.trim()}
               className={`inline-flex items-center gap-1.5 px-3 py-1 rounded-lg text-xs font-semibold transition ${
                 insertedSuccess
                   ? 'bg-emerald-600 text-white'
