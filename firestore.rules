@@ -82,6 +82,16 @@ service cloud.firestore {
     d.task.processNumber is string && d.task.processNumber.size()>0 &&
     d.updatedAt is string;
   }
+  match /flowtaskSettings/audit {
+   allow read: if active();
+   allow create,update: if admin() && request.resource.data.keys().hasOnly(['enabled','updatedAt']) && request.resource.data.enabled is bool && request.resource.data.updatedAt is string;
+   allow delete: if false;
+  }
+  match /flowtaskAuditEvents/{eventId} {
+   allow read: if active();
+   allow create: if active() && request.resource.data.keys().hasAll(['taskId','processNumber','user','action','previousValue','newValue','timestamp','details','createdAt']) && request.resource.data.keys().hasOnly(['taskId','processNumber','user','action','previousValue','newValue','timestamp','details','createdAt']) && request.resource.data.taskId is string && request.resource.data.processNumber is string && request.resource.data.user==member().name && request.resource.data.action in ['Criação de Processo','Exclusão de Processo','Mudança de Etapa','Transferência de Responsável'] && request.resource.data.previousValue is string && request.resource.data.newValue is string && request.resource.data.timestamp is string && request.resource.data.details is string && request.resource.data.createdAt==request.time && get(/databases/$(database)/documents/flowtaskSettings/audit).data.enabled==true;
+   allow update,delete: if false;
+  }
   match /flowtaskProcesses/{processId} {
    allow get,list: if active();
    allow create: if processWriter('create') && validProcess(request.resource.data,processId);
