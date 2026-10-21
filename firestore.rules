@@ -97,6 +97,23 @@ service cloud.firestore {
    allow create: if active() && request.resource.data.keys().hasAll(['taskId','processNumber','user','action','previousValue','newValue','timestamp','details','createdAt']) && request.resource.data.keys().hasOnly(['taskId','processNumber','user','action','previousValue','newValue','timestamp','details','createdAt']) && request.resource.data.taskId is string && request.resource.data.processNumber is string && request.resource.data.user==member().name && request.resource.data.action in ['Criação de Processo','Exclusão de Processo','Mudança de Etapa','Transferência de Responsável'] && request.resource.data.previousValue is string && request.resource.data.newValue is string && request.resource.data.timestamp is string && request.resource.data.details is string && request.resource.data.createdAt==request.time && get(/databases/$(database)/documents/flowtaskSettings/audit).data.enabled==true;
    allow update,delete: if false;
   }
+  // Deleted process snapshots are private, append-only and retained independently.
+  match /flowtaskDeletedProcesses/{archiveId} {
+   allow read: if active();
+   allow create: if active()
+    && request.resource.data.keys().hasOnly(['task','deletedBy','deletedAt'])
+    && request.resource.data.keys().hasAll(['task','deletedBy','deletedAt'])
+    && request.resource.data.task is map
+    && request.resource.data.task.id is string
+    && request.resource.data.task.processNumber is string
+    && request.resource.data.deletedBy==member().name
+    && request.resource.data.deletedAt is string
+    && get(/databases/$(database)/documents/flowtaskSettings/audit).data.enabled==true
+    && exists(/databases/$(database)/documents/flowtaskProcesses/$(request.resource.data.task.id))
+    && get(/databases/$(database)/documents/flowtaskProcesses/$(request.resource.data.task.id)).data.task==request.resource.data.task
+    && !existsAfter(/databases/$(database)/documents/flowtaskProcesses/$(request.resource.data.task.id));
+   allow update,delete: if false;
+  }
   match /flowtaskProcesses/{processId} {
    allow get,list: if active();
    allow create: if processWriter('create') && validProcess(request.resource.data,processId);
