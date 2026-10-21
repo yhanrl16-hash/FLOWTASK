@@ -94,6 +94,8 @@ export function App() {
   const skipRemoteWrite=useRef(true);
   const clearingShared=useRef(false);
   const syncGeneration=useRef(0);
+  const deletedIds=useRef<Set<string>>(new Set());
+  const creatingIds=useRef<Set<string>>(new Set());
   const initialLocal=useRef<ProcessTask[]>(tasks);
   const [legacyCount]=useState(()=>initialLocal.current.length);
   useEffect(()=>{
@@ -102,6 +104,8 @@ export function App() {
     }
     const unsubscribe=watchSharedProcesses(remote=>{
       remoteBaseline.current=new Map(remote.map(t=>[t.id,JSON.stringify(t)]));
+      // A remote deletion must never be interpreted as a new local process.
+      for(const id of deletedIds.current)if(!remoteBaseline.current.has(id))deletedIds.current.delete(id);
       skipRemoteWrite.current=true;
       setTasks(remote);
       setSharedReady(true);
@@ -112,7 +116,7 @@ export function App() {
   useEffect(()=>{
     if(clearingShared.current)return;
     if(!sharedReady||skipRemoteWrite.current){skipRemoteWrite.current=false;return;}
-    const changed=tasks.filter(t=>remoteBaseline.current.get(t.id)!==JSON.stringify(t));
+    const changed=tasks.filter(t=>!deletedIds.current.has(t.id)&&!creatingIds.current.has(t.id)&&remoteBaseline.current.get(t.id)!==JSON.stringify(t));
     if(!changed.length)return;
     const writes=changed.map(task=>({task,existing:remoteBaseline.current.has(task.id)}));
     for(const task of changed)remoteBaseline.current.set(task.id,JSON.stringify(task));
@@ -288,6 +292,8 @@ export function App() {
       // The existing local backup is deliberately not deleted.
       const removed=await clearSharedProcesses();
       remoteBaseline.current.clear();
+      deletedIds.current.clear();
+      creatingIds.current.clear();
       skipRemoteWrite.current=true;
       setTasks([]);
       setSelectedTask(null);
@@ -318,6 +324,7 @@ export function App() {
     if (!authorizeProcessAction(currentUser, 'delete')) { window.alert('Você não possui permissão para esta operação. Solicite autorização ao administrador.'); return; }
     const updated = tasks.filter((t) => t.id !== taskId);
     setTasks(updated);
+    deletedIds.current.add(taskId);
     if(sharedReady)deleteSharedProcess(taskId).catch(err=>setSharedError('Falha ao excluir no Firestore: '+err.message));
     if (selectedTask?.id === taskId) setSelectedTask(null);
     if (taskForEdit?.id === taskId) setTaskForEdit(null);
@@ -568,8 +575,11 @@ export function App() {
       window.alert('O número deste processo já existe. Reabra o cadastro para gerar um novo identificador.');
       return;
     }
+    if(!sharedReady||clearingShared.current){window.alert('Aguarde a conexão com o Firestore antes de cadastrar.');return;}
+    creatingIds.current.add(newTask.id);
     const updated = [newTask, ...tasks];
     setTasks(updated);
+    saveSharedProcess(newTask,false).catch(err=>setSharedError('Falha ao criar processo no Firestore: '+err.message)).finally(()=>creatingIds.current.delete(newTask.id));
     setSelectedTask(newTask);
     triggerAutoSyncIfEnabled(updated);
 
