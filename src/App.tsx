@@ -322,10 +322,15 @@ export function App() {
 
   const handleDeleteTask = (taskId: string) => {
     if (!authorizeProcessAction(currentUser, 'delete')) { window.alert('Você não possui permissão para esta operação. Solicite autorização ao administrador.'); return; }
+    if(!sharedReady||clearingShared.current){window.alert('Aguarde a conexão com o Firestore antes de excluir.');return;}
     const updated = tasks.filter((t) => t.id !== taskId);
     setTasks(updated);
     deletedIds.current.add(taskId);
-    if(sharedReady)deleteSharedProcess(taskId).catch(err=>setSharedError('Falha ao excluir no Firestore: '+err.message));
+    deleteSharedProcess(taskId).catch(err=>{
+      deletedIds.current.delete(taskId);
+      setSharedError('Falha ao excluir no Firestore: '+err.message);
+      window.alert('O Firebase não confirmou a exclusão. Atualize a página e tente novamente.');
+    });
     if (selectedTask?.id === taskId) setSelectedTask(null);
     if (taskForEdit?.id === taskId) setTaskForEdit(null);
     if (taskForStageChange?.id === taskId) setTaskForStageChange(null);
