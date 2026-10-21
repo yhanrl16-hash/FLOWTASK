@@ -48,6 +48,8 @@ interface GoogleSheetsModalProps {
   onSafeSync: () => Promise<number>;
   onClearAllTasks: () => Promise<boolean>;
   onRestoreMockTasks: () => void;
+  sheetReadAllowed: boolean;
+  sheetWriteAllowed: boolean;
 }
 
 export const GoogleSheetsModal: React.FC<GoogleSheetsModalProps> = ({
@@ -68,6 +70,8 @@ export const GoogleSheetsModal: React.FC<GoogleSheetsModalProps> = ({
   onSafeSync,
   onClearAllTasks,
   onRestoreMockTasks,
+  sheetReadAllowed,
+  sheetWriteAllowed,
 }) => {
   const [existingInput, setExistingInput] = useState('');
   const [loading, setLoading] = useState(false);
