@@ -31,7 +31,6 @@ interface ProcessStandardCommentCardProps {
 
 export const ProcessStandardCommentCard: React.FC<ProcessStandardCommentCardProps> = ({
   task,
-  currentUser,
   onInsertCommentIntoTask,
   onSaveCustomComment,
 }) => {
@@ -46,7 +45,7 @@ export const ProcessStandardCommentCard: React.FC<ProcessStandardCommentCardProp
   const [insertedSuccess, setInsertedSuccess] = useState(false);
   const [isEditing, setIsEditing] = useState(false);
   const [editBackup,setEditBackup]=useState('');
-  const canSave = Boolean(onSaveCustomComment && currentUser && (currentUser.role === 'Administrador' || currentUser.role !== 'Visualizador'));
+  const canSave = Boolean(onSaveCustomComment);
 
   // Gera os comentários padronizados frescos com base nos dados do task
   const defaultProcessComment = configuredComment(task, 'process',
