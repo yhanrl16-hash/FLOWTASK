@@ -24,6 +24,22 @@ service cloud.firestore {
    allow update: if admin() && resource.data.email!='yhanrl16@gmail.com' && validProfile(request.resource.data,uid) && request.resource.data.id==resource.data.id && request.resource.data.email==resource.data.email && request.resource.data.createdAt==resource.data.createdAt;
    allow delete: if admin() && uid!=request.auth.uid && resource.data.email!='yhanrl16@gmail.com' && (!exists(/databases/$(database)/documents/flowtaskInvitations/$(resource.data.email)) || !existsAfter(/databases/$(database)/documents/flowtaskInvitations/$(resource.data.email)));
   }
+  // First-access requests: verified applicants can submit only their own pending request.
+  match /flowtaskAccessRequests/{uid} {
+   allow get: if admin() || (verified() && request.auth.uid==uid);
+   allow list: if admin();
+   allow create: if verified() && request.auth.uid==uid
+    && request.resource.data.keys().hasOnly(['uid','email','name','status','createdAt','updatedAt'])
+    && request.resource.data.keys().hasAll(['uid','email','name','status','createdAt','updatedAt'])
+    && request.resource.data.uid==uid && request.resource.data.email==email()
+    && request.resource.data.name is string && request.resource.data.name.size()>0 && request.resource.data.name.size()<=120
+    && request.resource.data.status=='pending'
+    && request.resource.data.createdAt is string && request.resource.data.updatedAt is string;
+   allow update: if admin() && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status','updatedAt'])
+    && resource.data.status=='pending' && request.resource.data.status in ['approved','rejected']
+    && request.resource.data.updatedAt is string;
+   allow delete: if false;
+  }
   match /flowtaskInvitations/{key} {
    allow get: if verified() && (email()==key || admin());
    allow list: if admin();
