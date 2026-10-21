@@ -1,0 +1,36 @@
+import React,{useState} from 'react';
+import type {ProcessTask} from '../types';
+import {VARIABLES} from '../services/advancedSettings';
+export const ZOHO_HEADERS=["Cód. empresa","Chave","Empresa","Cód. obra","Obra","Identificador","CCI","Logradouro","Venda","Status da unidade","Tipologia de produção","Valor de tabela","Cód. cliente","Nome do cliente","CPF/CNPJ do cliente","Data da venda","Distrato por cessão","Data do distrato","Data de cessão","Categoria de distrato","Status da inad.","Nº de parcelas inadimplentes","Valor pago s/ encargos","Sin. de neg. s/ encargos","Obs","E-mail","Telefone","Endereço","Número","Complemento","Bairro","CEP","Cidade","UF","Area","Titular (IPTU)","RESPONSABILIDADE"] as string[];
+type Column={header:string;field:string};
+const KEY='flowtask_zoho_column_mapping_v1';
+const defaults:Column[]=ZOHO_HEADERS.map(header=>({header,field:({"Chave":"cadastro.Chave","Empresa":"companySpe","Obra":"enterprise","Cód. cliente":"clientId","Nome do cliente":"clientName","CPF/CNPJ do cliente":"clientDoc","Categoria de distrato":"category","Valor pago s/ encargos":"distratoData.paidPrincipalAmount","RESPONSABILIDADE":"currentAssignee"} as Record<string,string>)[header]||'cadastro.'+header}));
+function load():Column[]{try{const value=JSON.parse(localStorage.getItem(KEY)||'null');return Array.isArray(value)?value.filter(x=>typeof x?.header==='string'&&typeof x?.field==='string'):defaults;}catch{return defaults;}}
+function csvCell(value:unknown){const s=String(value??'');return '"'+s.replace(/"/g,'""')+'"';}
+function valueFor(task:ProcessTask,field:string){if(!field)return '';if(field.startsWith('cadastro.'))return task.customFields?.[field.slice(9)]??'';return field.split('.').reduce<any>((v,k)=>v&&typeof v==='object'?v[k]:undefined,task)??'';}
+export function ZohoColumnMappingSettings({tasks,isAdmin}:{tasks:ProcessTask[];isAdmin:boolean}){
+ const [columns,setColumns]=useState<Column[]>(load);
+ const [notice,setNotice]=useState('');
+ const [newHeader,setNewHeader]=useState('');
+ const [filter,setFilter]=useState('');
+ const [sampleId,setSampleId]=useState('');
+ const sample=tasks.find(t=>t.id===sampleId)||tasks[0];
+ const options=[...VARIABLES.map(v=>({key:v.key,label:v.label})),...ZOHO_HEADERS.map(h=>({key:'cadastro.'+h,label:'Planilha: '+h}))];
+ const patch=(i:number,changes:Partial<Column>)=>setColumns(prev=>prev.map((c,j)=>i===j?{...c,...changes}:c));
+ const download=()=>{
+  const rows=[columns.map(c=>c.header),...tasks.map(t=>columns.map(c=>valueFor(t,c.field)))];
+  const csv='\uFEFF'+rows.map(row=>row.map(csvCell).join(';')).join('\r\n');
+  const url=URL.createObjectURL(new Blob([csv],{type:'text/csv;charset=utf-8'}));
+  const a=document.createElement('a');a.href=url;a.download='flowtask-zoho-mapeamento.csv';a.click();URL.revokeObjectURL(url);
+ };
+ return <section className="rounded-xl border bg-white p-4 space-y-3">
+  <h2 className="text-lg font-bold text-blue-950">Base de dados Zoho — cabeçalhos e variáveis</h2>
+  <p className="text-sm text-slate-600">Escolha apenas as colunas existentes na planilha, reorganize sua sequência e associe cada cabeçalho a uma variável do FLOWTASK. Os dados ausentes ficam vazios, sem sobrescrever os processos.</p>
+  <p className="text-xs text-amber-800">Esta etapa configura o mapeamento e exporta CSV compatível com Zoho Sheet. A conexão automática com Zoho WorkDrive/Zoho Sheet exige autorização OAuth própria e ainda não está ativa.</p>
+  <div className="flex flex-wrap gap-2"><input aria-label="Filtrar cabeçalhos" className="border rounded p-2 text-sm" placeholder="Pesquisar cabeçalho" value={filter} onChange={e=>setFilter(e.target.value)}/><button type="button" disabled={!isAdmin} className="border rounded px-3 py-2 text-sm" onClick={()=>setColumns(defaults)}>Restaurar 38 cabeçalhos</button></div>
+  <div className="max-h-96 overflow-auto"><table className="w-full text-xs text-left"><thead><tr><th className="p-2">Ordem</th><th className="p-2">Cabeçalho Zoho</th><th className="p-2">Variável FLOWTASK</th><th className="p-2">Ações</th></tr></thead><tbody>{columns.map((c,i)=>({c,i})).filter(({c})=>c.header.toLowerCase().includes(filter.toLowerCase())).map(({c,i})=><tr key={i} className="border-t"><td className="p-2">{i+1}</td><td className="p-2"><input disabled={!isAdmin} aria-label={'Cabeçalho '+(i+1)} className="w-full min-w-36 border rounded p-1" value={c.header} onChange={e=>patch(i,{header:e.target.value})}/></td><td className="p-2"><select disabled={!isAdmin} className="w-full min-w-40 border rounded p-1" value={c.field} onChange={e=>patch(i,{field:e.target.value})}><option value="">Sem correspondência</option>{c.field&&!options.some(o=>o.key===c.field)&&<option value={c.field}>{c.field}</option>}{options.map(o=><option key={o.key} value={o.key}>{o.label}</option>)}</select></td><td className="p-2 whitespace-nowrap"><button type="button" disabled={!isAdmin||i===0} onClick={()=>setColumns(p=>{const n=[...p];[n[i-1],n[i]]=[n[i],n[i-1]];return n;})}>↑</button> <button type="button" disabled={!isAdmin||i===columns.length-1} onClick={()=>setColumns(p=>{const n=[...p];[n[i+1],n[i]]=[n[i],n[i+1]];return n;})}>↓</button> <button type="button" disabled={!isAdmin} className="text-rose-700" onClick={()=>setColumns(p=>p.filter((_,j)=>j!==i))}>Remover</button></td></tr>)}</tbody></table></div>
+  <div className="flex gap-2"><input aria-label="Novo cabeçalho" className="border rounded p-2 text-sm" value={newHeader} onChange={e=>setNewHeader(e.target.value)} placeholder="Novo cabeçalho"/><button type="button" disabled={!isAdmin||!newHeader.trim()} className="border rounded px-3" onClick={()=>{if(columns.some(c=>c.header.toLowerCase()===newHeader.trim().toLowerCase())){setNotice('Cabeçalho já cadastrado.');return;}setColumns(p=>[...p,{header:newHeader.trim(),field:'cadastro.'+newHeader.trim()}]);setNewHeader('');}}>Adicionar coluna</button></div>
+  {sample&&<div className="space-y-2"><label className="text-xs">Prévia do processo<select className="ml-2 border rounded p-1" value={sample.id} onChange={e=>setSampleId(e.target.value)}>{tasks.map(t=><option key={t.id} value={t.id}>{t.processNumber}</option>)}</select></label><div className="overflow-x-auto"><table className="text-xs border"><thead><tr>{columns.map((c,i)=><th className="border p-2 whitespace-nowrap" key={i}>{c.header}</th>)}</tr></thead><tbody><tr>{columns.map((c,i)=><td className="border p-2 whitespace-nowrap" key={i}>{String(valueFor(sample,c.field))}</td>)}</tr></tbody></table></div></div>}
+  <div className="flex flex-wrap gap-2"><button type="button" disabled={!isAdmin||!columns.length} className="bg-indigo-700 text-white rounded px-4 py-2 text-sm" onClick={()=>{if(columns.some(c=>!c.header.trim())||new Set(columns.map(c=>c.header.trim().toLowerCase())).size!==columns.length){setNotice('Corrija cabeçalhos vazios ou repetidos.');return;}localStorage.setItem(KEY,JSON.stringify(columns));setNotice('Mapeamento salvo neste navegador.');}}>Salvar mapeamento</button><button type="button" disabled={!columns.length} className="border rounded px-4 py-2 text-sm" onClick={download}>Exportar CSV para Zoho Sheet</button></div>{notice&&<p role="status" className="text-sm">{notice}</p>}
+ </section>;
+}
