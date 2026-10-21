@@ -6,7 +6,7 @@ import {ExportDownloadNotice} from './components/ExportDownloadNotice';
 import {InstallmentMaintenanceView} from './components/InstallmentMaintenanceView';
 import { NewFeaturesProvider } from './components/NewBadge';
 import React, { useState, useEffect, useRef } from 'react';
-import {watchSharedProcesses,saveSharedProcess,deleteSharedProcess,migrateLocalProcesses} from './services/sharedProcesses';
+import {watchSharedProcesses,saveSharedProcess,deleteSharedProcess,migrateLocalProcesses,clearSharedProcesses} from './services/sharedProcesses';
 import {
   ProcessTask,
   Stage,
@@ -268,23 +268,22 @@ export function App() {
     localStorage.setItem('gestaofluxo_sheets_autosync', String(enabled));
   };
 
-  const handleClearAllTasks = () => {
+  const handleClearAllTasks = async () => {
     if (currentUser.role !== 'Administrador') { window.alert('Somente administradores podem limpar dados.'); return; }
-    setTasks([]);
-    setSelectedTask(null);
-    localStorage.setItem('gestaofluxo_tasks', JSON.stringify([]));
-    const newNotif: NotificationItem = {
-      id: `notif-clear-${Date.now()}`,
-      taskId: '',
-      processNumber: 'BASE DO ZERO',
-      type: 'assignment',
-      title: 'Base de Tarefas Iniciada do Zero',
-      message: 'Todos os processos de teste foram limpos. Você pode começar a cadastrar suas informações do zero.',
-      createdAt: new Date().toISOString(),
-      read: false,
-      severity: 'info',
-    };
-    setNotifications((prev) => [newNotif, ...prev]);
+    if (!sharedReady || sharedError) { window.alert('Não foi possível confirmar a conexão com o Firestore. Nenhum processo foi excluído.'); return; }
+    if (!window.confirm('ATENÇÃO: esta ação excluirá TODOS os processos da base compartilhada do Firestore para TODOS os usuários. Deseja continuar?')) return;
+    try {
+      // The existing local backup is deliberately not deleted.
+      const removed=await clearSharedProcesses();
+      setTasks([]);
+      setSelectedTask(null);
+      localStorage.setItem('gestaofluxo_tasks',JSON.stringify([]));
+      setNotifications(prev=>[{id:`notif-clear-${Date.now()}`,taskId:'',processNumber:'BASE DO ZERO',type:'assignment',title:'Base compartilhada limpa',message:`${removed} processos excluídos do Firestore pelo administrador.`,createdAt:new Date().toISOString(),read:false,severity:'info'},...prev]);
+      window.alert(`Limpeza concluída: ${removed} processos removidos da base compartilhada. Os demais usuários verão a alteração automaticamente.`);
+    } catch(err) {
+      setSharedError('Falha na limpeza da base compartilhada: '+(err instanceof Error?err.message:String(err)));
+      window.alert('Falha ao limpar a base compartilhada. Alguns processos podem permanecer. Atualize a página e verifique antes de tentar novamente.');
+    }
   };
 
   const handleRestoreMockTasks = () => {
