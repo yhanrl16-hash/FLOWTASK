@@ -114,8 +114,9 @@ export function App() {
     if(!sharedReady||skipRemoteWrite.current){skipRemoteWrite.current=false;return;}
     const changed=tasks.filter(t=>remoteBaseline.current.get(t.id)!==JSON.stringify(t));
     if(!changed.length)return;
+    const writes=changed.map(task=>({task,existing:remoteBaseline.current.has(task.id)}));
     for(const task of changed)remoteBaseline.current.set(task.id,JSON.stringify(task));
-    Promise.all(changed.map(saveSharedProcess)).catch(err=>{
+    Promise.all(writes.map(({task,existing})=>saveSharedProcess(task,existing))).catch(err=>{
       setSharedError('Falha ao salvar no Firestore: '+err.message);
       // A listener refresh will reconcile the local view with the server.
     });
@@ -322,7 +323,7 @@ export function App() {
     if (taskForEdit?.id === taskId) setTaskForEdit(null);
     if (taskForStageChange?.id === taskId) setTaskForStageChange(null);
     if (taskForTransfer?.id === taskId) setTaskForTransfer(null);
-    triggerAutoSyncIfEnabled(updated);
+    // Deletion must not trigger a Sheets merge that can restore the removed record.
 
     const newNotif: NotificationItem = {
       id: `notif-del-${Date.now()}`,
