@@ -518,7 +518,7 @@ export function App() {
 
     const updatedTaskList = tasks.map((t) => (t.id === task.id ? updatedTask : t));
     setTasks(updatedTaskList);
-    recordProcessAudit(task,'Transferência de Responsável',task.currentAssignee,newAssigneeName,reason);
+    recordProcessAudit(task,'Mudança de Etapa',currentStage?.name||'',newStage?.name||'',reason);
     triggerAutoSyncIfEnabled(updatedTaskList);
 
     const newNotif: NotificationItem = {
@@ -580,6 +580,7 @@ export function App() {
 
     const updatedTaskList = tasks.map((t) => (t.id === task.id ? updatedTask : t));
     setTasks(updatedTaskList);
+    recordProcessAudit(task,'Transferência de Responsável',task.currentAssignee,newAssigneeName,reason);
     triggerAutoSyncIfEnabled(updatedTaskList);
 
     const newNotif: NotificationItem = {
