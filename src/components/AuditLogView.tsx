@@ -145,7 +145,7 @@ export const AuditLogView: React.FC<AuditLogViewProps> = ({ tasks, sharedEvents=
           </table>
         </div>
       </div>
-      </>
+      </>}
     </div>
   );
 };
