@@ -529,8 +529,6 @@ export const NewProcessModal: React.FC<NewProcessModalProps> = ({
 
         <form onSubmit={handleSubmit} className="flex-1 overflow-y-auto bg-[#f5f7fb] p-4 sm:p-6 space-y-6">
           <ConfiguredDataLists/>
-          <label className="block text-xs font-semibold text-slate-700">Empresa / SPE<input list={catalogListId("companySpe")} aria-label="Empresa / SPE" value={companySpe} onChange={e=>setCompanySpe(e.target.value)} className="mt-1 w-full rounded border border-slate-300 p-2 text-sm"/></label>
-          <label className="block text-xs font-semibold text-slate-700">Departamento<input list={catalogListId("department")} aria-label="Departamento" value={department} onChange={e=>setDepartment(e.target.value)} className="mt-1 w-full rounded border border-slate-300 p-2 text-sm"/></label>
           <ConfiguredProcessFields category={category} values={customValues} onChange={setCustomValues}/>
           {formError && (
             <div className="p-3.5 bg-rose-50 border border-rose-200 rounded-xl flex items-center gap-2.5 text-xs text-rose-800 font-semibold">
