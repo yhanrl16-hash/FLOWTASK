@@ -103,6 +103,34 @@ service cloud.firestore {
    allow create,update: if admin() && request.resource.data.keys().hasOnly(['policies','updatedAt']) && request.resource.data.policies is list && request.resource.data.policies.size()<=100 && request.resource.data.updatedAt is string;
    allow delete: if false;
   }
+  // Administrative preferences are shared, but cannot grant access or override Firestore permissions.
+  match /flowtaskSettings/preferences {
+   allow read: if active();
+   allow create,update: if admin()
+    && request.resource.data.keys().hasOnly(['options','updatedAt'])
+    && request.resource.data.keys().hasAll(['options','updatedAt'])
+    && request.resource.data.updatedAt is string
+    && request.resource.data.options is map
+    && request.resource.data.options.keys().hasOnly(['theme','notifications','slaHours','defaultDivisor','defaultRetention','administrativeRate','requireChecklist','requireApproval','allowCustomRevenues','notifyOverdue','auditReviewDays','auditExportEnabled','reportsIncludeSubtotals','reportsIncludeProvisioned','sheetsConflictPolicy','backupReminderDays'])
+    && request.resource.data.options.keys().hasAll(['theme','notifications','slaHours','defaultDivisor','defaultRetention','administrativeRate','requireChecklist','requireApproval','allowCustomRevenues','notifyOverdue','auditReviewDays','auditExportEnabled','reportsIncludeSubtotals','reportsIncludeProvisioned','sheetsConflictPolicy','backupReminderDays'])
+    && request.resource.data.options.theme in ['light','dark']
+    && request.resource.data.options.notifications is bool
+    && request.resource.data.options.slaHours is number && request.resource.data.options.slaHours>=1 && request.resource.data.options.slaHours<=720
+    && request.resource.data.options.defaultDivisor in [360,365]
+    && request.resource.data.options.defaultRetention is number && request.resource.data.options.defaultRetention>=0 && request.resource.data.options.defaultRetention<=100
+    && request.resource.data.options.administrativeRate is number && request.resource.data.options.administrativeRate>=0 && request.resource.data.options.administrativeRate<=100
+    && request.resource.data.options.requireChecklist is bool
+    && request.resource.data.options.requireApproval is bool
+    && request.resource.data.options.allowCustomRevenues is bool
+    && request.resource.data.options.notifyOverdue is bool
+    && request.resource.data.options.auditReviewDays is number && request.resource.data.options.auditReviewDays>=1 && request.resource.data.options.auditReviewDays<=365
+    && request.resource.data.options.auditExportEnabled is bool
+    && request.resource.data.options.reportsIncludeSubtotals is bool
+    && request.resource.data.options.reportsIncludeProvisioned is bool
+    && request.resource.data.options.sheetsConflictPolicy in ['manual','firestore']
+    && request.resource.data.options.backupReminderDays is number && request.resource.data.options.backupReminderDays>=1 && request.resource.data.options.backupReminderDays<=365;
+   allow delete: if false;
+  }
   match /flowtaskSettings/audit {
    allow read: if active();
    allow create,update: if admin() && request.resource.data.keys().hasOnly(['enabled','updatedAt']) && request.resource.data.enabled is bool && request.resource.data.updatedAt is string;
