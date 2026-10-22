@@ -12,7 +12,7 @@ export const exitAccount=()=>signOut(auth);
 export async function claimAccount(){
  const user=auth.currentUser;if(!user?.email||!user.emailVerified)throw Error('Confirme seu e-mail antes de acessar.');
  const email=normalizeEmail(user.email);const ref=doc(accessDb,'flowtaskAccounts',user.uid);
- await runTransaction(accessDb,async tx=>{
+ return await runTransaction(accessDb,async tx=>{
   const existingProfile=await tx.get(ref);
   if(existingProfile.exists()){
    const saved=existingProfile.data() as AccountProfile;
@@ -68,7 +68,7 @@ export const setDepartmentActive=(department:Department,active:boolean)=>updateD
 /** Removes FLOWTASK authorization and invitation atomically. Firebase Auth identity requires privileged server-side deletion. */
 export async function removeFlowtaskUser(profile:AccountProfile){
  const actor=auth.currentUser;
- if(!actor||!actor.emailVerified)throw Error('Entre com uma conta de administrador verificada.');
+ if(!actor||!actor.emailVerified||!actor.email)throw Error('Entre com uma conta de administrador verificada.');
  if(normalizeEmail(profile.email)===INITIAL_ADMIN_EMAIL||actor.uid===profile.id)throw Error('O administrador principal e a própria conta não podem ser removidos.');
  await runTransaction(accessDb,async tx=>{
   const actorRef=doc(accessDb,'flowtaskAccounts',actor.uid);
