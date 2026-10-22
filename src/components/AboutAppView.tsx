@@ -1,67 +1,116 @@
 import React from 'react';
+import { ChevronDown, FileText, ShieldCheck, LockKeyhole, Scale, Users, AlertTriangle, ExternalLink } from 'lucide-react';
+import { FLOWTASK_POLICIES, POLICY_UPDATED_AT } from '../content/flowtaskPolicies';
 
-const sections = [
-  {
-    title: '1. Segurança da informação e acesso',
-    paragraphs: [
-      'O FLOWTASK destina-se ao gerenciamento de processos e informações operacionais. O acesso aos dados e às funcionalidades restritas deve ocorrer exclusivamente por usuários autorizados, observando os perfis de permissão definidos pela administração.',
-      'É vedado compartilhar credenciais, tentar contornar controles de acesso, utilizar sessões de terceiros ou explorar vulnerabilidades. Suspeitas de incidentes devem ser comunicadas ao administrador responsável.',
-    ],
-  },
-  {
-    title: '2. Proteção de dados pessoais e confidencialidade',
-    paragraphs: [
-      'Dados cadastrais, financeiros, contratuais e documentos de clientes devem ser utilizados somente para finalidades profissionais legítimas, observando a Lei Geral de Proteção de Dados Pessoais (Lei nº 13.709/2018) e as orientações da organização responsável pelo tratamento.',
-      'Não é permitido extrair, compartilhar, divulgar ou reutilizar dados de clientes fora das finalidades autorizadas. Exportações, relatórios e cópias devem ser armazenados e transmitidos por meios aprovados.',
-    ],
-  },
-  {
-    title: '3. Reprodução, replicação e propriedade intelectual',
-    paragraphs: [
-      'A identidade visual, os textos, os elementos originais, a documentação e o código do FLOWTASK estão sujeitos aos direitos dos respectivos titulares e às licenças aplicáveis. A reprodução, clonagem, redistribuição, comercialização ou publicação de versões derivadas exige o cumprimento dessas licenças e, quando aplicável, autorização do titular.',
-      'A disponibilização da interface na internet não constitui autorização automática para copiar o sistema, acessar integrações privadas ou utilizar dados protegidos. As licenças de bibliotecas e componentes de terceiros permanecem válidas.',
-    ],
-  },
-  {
-    title: '4. Criptografia, integridade e responsabilidade',
-    paragraphs: [
-      'O projeto dispõe de um utilitário de criptografia autenticada AES-256-GCM para uso específico mediante integração. O tráfego publicado deve utilizar HTTPS/TLS; segredos e verificações de autorização devem permanecer protegidos no servidor.',
-      'A presença deste termo ou do arquivo de criptografia não significa que todos os dados já estejam criptografados, nem impede tecnicamente a cópia dos arquivos públicos da interface. Os controles de segurança precisam ser configurados e testados em cada serviço utilizado.',
-    ],
-  },
-];
-
+/**
+ * Tela institucional: política integral por seções expansíveis.
+ * A apresentação do termo NÃO equivale a registro de aceite.
+ */
 export const AboutAppView: React.FC = () => (
-  <main className="mx-auto max-w-4xl space-y-5">
-    <header className="rounded-xl border bg-white p-6">
-      <h1 className="text-2xl font-extrabold text-blue-950">Sobre o FLOWTASK</h1>
-      <p className="mt-3 text-sm text-slate-600">Sistema de gestão de processos de distrato imobiliário, cancelamentos administrativos, acordos jurídicos, conferências e acompanhamento operacional.</p>
-    </header>
-    <section className="rounded-xl border bg-white p-6 space-y-3">
-      <h2 className="text-lg font-bold text-blue-950">Autoria e créditos</h2>
-      <p className="text-sm text-slate-700"><strong>FLOWTASK | Sistema Inteligente de Gestão de Processos</strong></p>
-      <p className="text-sm text-slate-700">O FLOWTASK é um sistema idealizado e desenvolvido por <strong>Yhan Lopes</strong>, com apoio de ferramentas de Inteligência Artificial (IA) no planejamento, desenvolvimento, aprimoramento e implementação de funcionalidades.</p>
-      <p className="text-sm text-slate-700"><strong>Idealização, concepção funcional e regras de negócio:</strong> Yhan Lopes.</p>
-      <p className="text-sm text-slate-700"><strong>Desenvolvimento e implementação:</strong> Yhan Lopes, com assistência de Inteligência Artificial. <strong>Apoio tecnológico:</strong> ChatGPT, da OpenAI.</p>
-      <p className="text-sm text-slate-700">A utilização de Inteligência Artificial como ferramenta de apoio não implica, por si só, transferência da autoria humana do projeto para a tecnologia utilizada.</p>
-      <p className="text-xs text-slate-500">© 2026 Yhan Lopes. Direitos reservados sobre os elementos de sua titularidade, respeitadas as licenças aplicáveis.</p>
-    </section>
-    <section className="rounded-xl border border-indigo-200 bg-white p-6 space-y-4">
-      <div>
-        <h2 className="text-lg font-bold text-blue-950">Termo de Política de Segurança, Proteção de Dados e Reprodução</h2>
-        <p className="mt-2 text-sm text-slate-600">Diretrizes de uso responsável do FLOWTASK publicado online. Este texto não substitui a política interna aprovada, uma licença de software ou orientação jurídica especializada.</p>
-      </div>
-      {sections.map(section => (
-        <article key={section.title} className="border-t border-slate-200 pt-4 space-y-2">
-          <h3 className="text-sm font-bold text-indigo-900">{section.title}</h3>
-          {section.paragraphs.map(paragraph => <p key={paragraph} className="text-sm leading-6 text-slate-700">{paragraph}</p>)}
-        </article>
-      ))}
-      <div className="border-t border-slate-200 pt-4">
-        <h3 className="text-sm font-bold text-indigo-900">5. Ciência e disposições gerais</h3>
-        <p className="mt-2 text-sm leading-6 text-slate-700">O uso do sistema deve observar as normas internas, as permissões concedidas e a legislação vigente. Esta política pode ser atualizada pelo responsável pelo projeto, mediante comunicação apropriada aos usuários.</p>
-        <p className="mt-2 text-xs text-slate-500">Documento de referência: SECURITY_POLICY.md, disponível no repositório do projeto. A inclusão deste termo não equivale a um mecanismo de aceite eletrônico.</p>
-      </div>
-    </section>
+  <main className="mx-auto w-full max-w-5xl pb-8">
+    <div className="rounded-2xl border border-neutral-800 bg-neutral-950 p-4 text-neutral-100 shadow-lg sm:p-7">
+      <header className="flex items-start justify-between gap-4">
+        <div>
+          <h1 className="text-xl font-bold tracking-tight text-white sm:text-2xl">Sobre o FLOWTASK</h1>
+          <p className="mt-1 text-sm text-neutral-400">Informações institucionais e políticas do sistema</p>
+        </div>
+        <ShieldCheck className="mt-1 h-6 w-6 shrink-0 text-indigo-300" aria-hidden="true" />
+      </header>
+
+      <section aria-labelledby="authorship-heading" className="mt-7 rounded-xl border border-neutral-800 bg-neutral-900/50 p-4 sm:p-5">
+        <h2 id="authorship-heading" className="text-base font-semibold text-white">Autoria e informações institucionais</h2>
+        <p className="mt-2 text-sm leading-6 text-neutral-300">
+          O <strong className="text-white">FLOWTASK</strong> é uma plataforma de gestão de distratos, cancelamentos administrativos,
+          acordos jurídicos e demais processos operacionais.
+        </p>
+        <p className="mt-2 text-sm leading-6 text-neutral-300">
+          Idealização e concepção funcional: <strong className="text-white">Yhan Lopes</strong>.
+          Desenvolvimento e aprimoramento com auxílio de ferramentas de inteligência artificial, incluindo o ChatGPT, da OpenAI.
+        </p>
+        <p className="mt-2 text-xs leading-5 text-neutral-400">
+          © 2026 Yhan Lopes, quanto aos elementos de sua titularidade, respeitados contratos, licenças de terceiros e direitos aplicáveis.
+        </p>
+      </section>
+
+      <section className="mt-6" aria-labelledby="policies-heading">
+        <div className="mb-3 flex items-center gap-2">
+          <LockKeyhole className="h-4 w-4 text-indigo-300" aria-hidden="true" />
+          <h2 id="policies-heading" className="text-base font-semibold text-white">Políticas, privacidade e proteção</h2>
+        </div>
+        <p className="mb-4 text-sm leading-6 text-neutral-400">
+          Consulte cada tópico para conhecer as diretrizes de segurança, proteção de dados, reprodução e uso responsável do FLOWTASK.
+        </p>
+
+        <div className="space-y-3">
+          {FLOWTASK_POLICIES.map(section => (
+            <details key={section.id} className="group overflow-hidden rounded-xl border border-neutral-800 bg-black/30 open:border-indigo-500/60">
+              <summary className="flex cursor-pointer list-none items-center justify-between gap-3 px-4 py-4 text-left transition-colors hover:bg-neutral-900 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-indigo-400 [&::-webkit-details-marker]:hidden">
+                <span className="flex min-w-0 items-center gap-3">
+                  <FileText className="h-4 w-4 shrink-0 text-neutral-300" aria-hidden="true" />
+                  <span className="min-w-0">
+                    <span className="block text-sm font-semibold text-white sm:text-base">{section.title}</span>
+                    <span className="mt-1 block text-xs text-neutral-400">{section.description}</span>
+                  </span>
+                </span>
+                <ChevronDown className="h-5 w-5 shrink-0 text-neutral-300 transition-transform duration-200 group-open:rotate-180" aria-hidden="true" />
+              </summary>
+              <div className="space-y-5 border-t border-neutral-800 px-4 py-5 sm:px-6">
+                {section.topics.map(topic => (
+                  <article key={topic.heading} className="space-y-2">
+                    <h3 className="text-sm font-semibold text-indigo-200">{topic.heading}</h3>
+                    {topic.paragraphs.map((paragraph, index) => (
+                      <p key={index} className="text-sm leading-7 text-neutral-300">{paragraph}</p>
+                    ))}
+                    {topic.bullets && (
+                      <ul className="list-disc space-y-1.5 pl-5 text-sm leading-6 text-neutral-300">
+                        {topic.bullets.map(bullet => <li key={bullet}>{bullet}</li>)}
+                      </ul>
+                    )}
+                  </article>
+                ))}
+              </div>
+            </details>
+          ))}
+        </div>
+      </section>
+
+      <section aria-labelledby="review-heading" className="mt-5 rounded-xl border border-amber-700/30 bg-amber-950/20 p-4">
+        <div className="flex items-start gap-3">
+          <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-amber-300" aria-hidden="true" />
+          <div>
+            <h2 id="review-heading" className="text-sm font-semibold text-amber-100">Informações institucionais a confirmar</h2>
+            <p className="mt-1 text-xs leading-6 text-neutral-300">
+              Esta política é uma minuta informativa. Para sua adoção oficial, a organização responsável deve informar o
+              controlador dos dados, o canal de atendimento aos titulares, os prazos de retenção e as integrações efetivamente utilizadas.
+              Os controles citados como recomendação dependem de implementação técnica específica.
+            </p>
+          </div>
+        </div>
+      </section>
+
+      <footer className="mt-5 space-y-2 border-t border-neutral-800 pt-4 text-xs leading-5 text-neutral-400">
+        <p>Documento atualizado em {POLICY_UPDATED_AT}. A simples visualização não constitui aceite eletrônico ou consentimento para tratamento de dados.</p>
+        <div className="flex flex-wrap gap-x-5 gap-y-2">
+          <a
+            href="https://www.planalto.gov.br/ccivil_03/_ato2015-2018/2018/lei/l13709.htm"
+            target="_blank"
+            rel="noopener noreferrer"
+            className="inline-flex items-center gap-1 text-indigo-300 underline-offset-4 hover:underline"
+          >
+            <Scale className="h-3.5 w-3.5" aria-hidden="true" /> Lei Geral de Proteção de Dados
+            <ExternalLink className="h-3 w-3" aria-hidden="true" />
+          </a>
+          <a
+            href="https://www.gov.br/anpd/pt-br/assuntos/titular-de-dados-1/direito-dos-titulares"
+            target="_blank"
+            rel="noopener noreferrer"
+            className="inline-flex items-center gap-1 text-indigo-300 underline-offset-4 hover:underline"
+          >
+            <Users className="h-3.5 w-3.5" aria-hidden="true" /> Direitos dos titulares — ANPD
+            <ExternalLink className="h-3 w-3" aria-hidden="true" />
+          </a>
+        </div>
+      </footer>
+    </div>
   </main>
 );
