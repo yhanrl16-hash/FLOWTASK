@@ -1,0 +1,40 @@
+import { doc, getDocFromServer, serverTimestamp, setDoc } from 'firebase/firestore';
+import { auth } from './googleAuth';
+import { accessDb } from './accountAccess';
+import { POLICY_ACCEPTANCE_VERSION } from '../content/flowtaskPolicies';
+
+/**
+ * Immutable acceptance record, indexed by authenticated UID and policy version.
+ * These writes MUST also be validated by published firestore.rules.
+ */
+function consentRef(uid: string) {
+  return doc(accessDb, 'flowtaskPolicyAcceptances', `${uid}_${POLICY_ACCEPTANCE_VERSION}`);
+}
+
+export async function hasAcceptedCurrentPolicy(uid: string): Promise<boolean> {
+  if (!auth.currentUser || auth.currentUser.uid !== uid) {
+    throw new Error('Sessão alterada. Entre novamente no FLOWTASK.');
+  }
+  // Always confirm with Firestore server, not local cache or localStorage.
+  const snapshot = await getDocFromServer(consentRef(uid));
+  return snapshot.exists() &&
+    snapshot.data().uid === uid &&
+    snapshot.data().policyVersion === POLICY_ACCEPTANCE_VERSION;
+}
+
+export async function registerPolicyAcceptance(uid: string): Promise<void> {
+  const user = auth.currentUser;
+  if (!user?.emailVerified || !user.email || user.uid !== uid) {
+    throw new Error('É necessário entrar com uma conta verificada.');
+  }
+  if (await hasAcceptedCurrentPolicy(uid)) return;
+  await setDoc(consentRef(uid), {
+    uid,
+    email: user.email.trim().toLowerCase(),
+    policyVersion: POLICY_ACCEPTANCE_VERSION,
+    acceptedAt: serverTimestamp(),
+  });
+  if (!(await hasAcceptedCurrentPolicy(uid))) {
+    throw new Error('Não foi possível confirmar o registro de aceite. Tente novamente.');
+  }
+}
