@@ -16,6 +16,9 @@ export interface PolicySection {
 }
 
 export const POLICY_UPDATED_AT = '22/10/2026';
+// Aumentar este identificador quando os termos exigirem nova ciência do usuário.
+// Sincronizar o mesmo identificador nas regras do Firestore antes do deploy.
+export const POLICY_ACCEPTANCE_VERSION = '2026-10-22-01';
 
 export const FLOWTASK_POLICIES: PolicySection[] = [
   {
