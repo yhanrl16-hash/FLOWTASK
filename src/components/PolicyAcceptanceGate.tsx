@@ -89,7 +89,7 @@ export function PolicyAcceptanceGate({ email, busy, error, onAccept, onDecline, 
           {error && <div role="alert" className="rounded-lg border border-red-400/40 bg-red-950/40 p-3 text-sm text-red-100">
             <p>{error}</p>
             <button type="button" disabled={busy} onClick={onRetry} className="mt-2 text-xs font-bold text-sky-200 underline disabled:opacity-50">Verificar novamente</button>
-          </div>
+          </div>}
           <div className="flex flex-col gap-3 sm:flex-row">
             <button
               type="submit"
