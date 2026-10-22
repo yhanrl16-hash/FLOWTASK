@@ -247,10 +247,15 @@ export const NewProcessModal: React.FC<NewProcessModalProps> = ({
   };
 
   // Nome padronizado e atualizado automaticamente conforme os dados do cadastro.
+  const identifier = (registry?.['Identificador'] || customValues['Identificador'] || [quadra && `QD ${quadra.trim()}`, lote && `LT ${lote.trim()}`].filter(Boolean).join(' ')).trim();
+  const workName = (registry?.['Obra'] || enterprise || lookupWork).trim();
+  const saleId = (registry?.['Venda'] || saleNumber).trim();
   const taskName = [
+    clientId.trim() ? `ID: ${clientId.trim()}` : '',
     clientName.trim(),
-    clientId.trim() ? `ID ${clientId.trim()}` : '',
-    (registry?.['Venda'] || saleNumber).trim() ? `VENDA ${(registry?.['Venda'] || saleNumber).trim()}` : '',
+    identifier,
+    workName,
+    saleId ? `VENDA N° ${saleId}` : '',
   ].filter(Boolean).join(' - ');
 
   const handleSubmit = (e: React.FormEvent) => {
@@ -757,11 +762,11 @@ export const NewProcessModal: React.FC<NewProcessModalProps> = ({
                   type="text"
                   value={taskName}
                   readOnly
-                  placeholder="NOME - ID - VENDA"
+                  placeholder="ID: 68881 - NOME - QD 115 LT 13 - OBRA - VENDA N° 3401"
                   title="Gerado automaticamente a partir dos dados cadastrais"
                   className="w-full text-xs p-2.5 bg-slate-100 border border-slate-300 rounded-lg font-medium text-slate-800"
                 />
-                <p className="mt-1 text-[11px] text-slate-500">Preenchimento automático: Nome do cliente - ID - Venda.</p>
+                <p className="mt-1 text-[11px] text-slate-500">Preenchimento automático: ID - Nome - Identificador - Obra - Venda N°.</p>
               </div>
             </div>
           </div>
