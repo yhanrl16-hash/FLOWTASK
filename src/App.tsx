@@ -1044,6 +1044,8 @@ export function App() {
           accessToken={accessToken}
           linkedSpreadsheetId={linkedSpreadsheetId}
           linkedSpreadsheetTitle={linkedSpreadsheetTitle}
+          sheetReadAllowed={sheetReadAllowed}
+          sheetWriteAllowed={sheetWriteAllowed}
           autoSync={autoSync}
           tasks={tasks}
           stages={stages}
