@@ -58,3 +58,50 @@ navegador; não registrar IP ou dados excessivos sem finalidade e aviso adequado
   e validação próprias caso exponham dados sensíveis.
 - A implantação do código não equivale a uma análise jurídica nem à homologação da
   política institucional.
+
+
+## Diagnóstico do erro "Missing or insufficient permissions" (22/10/2026)
+
+O fluxo de publicação `.github/workflows/deploy-firestore-rules.yml` foi executado, mas
+**não conseguiu publicar as regras**. O log do GitHub Actions identificou:
+
+```text
+HTTP 403 Permission denied to get service [firestore.googleapis.com]
+serviceusage.googleapis.com/v1/projects/flowtask-81d5f/services/firestore.googleapis.com
+```
+
+A credencial secreta `FIREBASE_SERVICE_ACCOUNT_FLOWTASK` foi encontrada e autenticada,
+mas sua conta de serviço **não dispõe da permissão `serviceusage.services.get`**
+exigida na verificação prévia do Firebase CLI.
+
+### Correção na conta de serviço (uma vez)
+
+1. No Google Cloud Console, abra o projeto **flowtask-81d5f** e vá a
+   **IAM e administrador → IAM**.
+2. Localize a conta de serviço cujo e-mail é o `client_email` da credencial
+   já configurada em GitHub Actions. **Não divulgue o JSON nem a chave privada.**
+3. Conceda o papel **Service Usage Viewer** (`roles/serviceusage.serviceUsageViewer`)
+   para permitir a consulta de serviços.
+4. Confira a autorização **Firebase Rules Admin** (`roles/firebaserules.admin`)
+   para criar e publicar as regras, caso ainda não exista.
+5. No GitHub, abra **Actions → Publicar regras Firestore FLOWTASK → Run workflow**
+   ou **Re-run failed jobs** na execução que falhou.
+6. Confirme uma execução com status **Success**; somente então teste novamente
+   o aceite com uma conta autorizada.
+
+Não habilite `allow read, write: if true`, nem remova a exigência de aceite como
+alternativa à publicação das regras. Uma mudança temporária nesse sentido exporia
+registros privados.
+
+### Se a publicação via GitHub não estiver disponível
+
+O responsável pelo Firebase pode publicar o arquivo `firestore.rules` atualizado
+pelo Firebase Console em **Firestore Database → Rules → Publish**, conferindo
+antes que nenhuma regra particular de produção seja sobrescrita sem revisão.
+O deploy pelo Firebase CLI ou Console **substitui** as regras vigentes no escopo publicado.
+
+### Diagnóstico do frontend
+
+O mesmo dia apresentou falhas de compilação TypeScript no GitHub Actions.
+Elas precisam ser corrigidas antes de assumir que a versão publicada pelo
+Cloudflare contém a tela de aceite atualizada.
