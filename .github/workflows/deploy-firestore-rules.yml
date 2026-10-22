@@ -1,0 +1,57 @@
+name: Publicar regras Firestore FLOWTASK
+
+on:
+  workflow_dispatch:
+  push:
+    branches:
+      - main
+    paths:
+      - 'firestore.rules'
+      - 'firebase.json'
+      - '.github/workflows/deploy-firestore-rules.yml'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: firestore-rules-flowtask-production
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    name: Validar e publicar regras de seguranca
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Configurar Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+
+      - name: Conferir credencial do projeto Firebase
+        env:
+          FIREBASE_SERVICE_ACCOUNT: ${{ secrets.FIREBASE_SERVICE_ACCOUNT_FLOWTASK }}
+        run: |
+          if [ -z "$FIREBASE_SERVICE_ACCOUNT" ]; then
+            echo "::error::O segredo FIREBASE_SERVICE_ACCOUNT_FLOWTASK nao existe. Cadastre-o nas configuracoes do repositorio antes de publicar as regras."
+            exit 1
+          fi
+          printf '%s' "$FIREBASE_SERVICE_ACCOUNT" | node -e "let t='';process.stdin.on('data',c=>t+=c);process.stdin.on('end',()=>{try{const o=JSON.parse(t);if(o.type!=='service_account'||o.project_id!=='flowtask-81d5f'||!o.private_key||!o.client_email)throw Error('invalid');console.log('Credencial do projeto validada.')}catch{console.error('::error::O segredo deve conter o JSON completo da conta de servico do Firebase flowtask-81d5f.');process.exit(1)}})"
+
+      - name: Autenticar no Google Cloud
+        uses: google-github-actions/auth@v2
+        with:
+          credentials_json: ${{ secrets.FIREBASE_SERVICE_ACCOUNT_FLOWTASK }}
+          project_id: flowtask-81d5f
+          create_credentials_file: true
+          export_environment_variables: true
+
+      - name: Verificar configuracao e regras
+        run: |
+          node -e "const fs=require('fs');const c=JSON.parse(fs.readFileSync('firebase.json','utf8'));if(c.firestore?.rules!=='firestore.rules')throw Error('firebase.json nao aponta para firestore.rules');const rules=fs.readFileSync('firestore.rules','utf8');for(const token of ['flowtaskPolicyAcceptances','acceptedPolicy()','2026-10-22-01'])if(!rules.includes(token))throw Error('Configuracao de aceite ausente: '+token);console.log('Arquivos conferidos.')"
+
+      - name: Publicar somente regras do Firestore
+        run: npx --yes firebase-tools@latest deploy --only firestore:rules --project flowtask-81d5f --non-interactive
