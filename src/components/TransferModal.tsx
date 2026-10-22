@@ -1,11 +1,12 @@
 import React, { useState } from 'react';
 import { X, ArrowRightLeft, AlertTriangle } from 'lucide-react';
-import { ProcessTask, User as UserType } from '../types';
+import { ProcessTask } from '../types';
+import type { AccountProfile } from '../services/accessPolicy';
 
 interface TransferModalProps {
   task: ProcessTask;
-  users: UserType[];
-  currentUser: UserType;
+  users: AccountProfile[];
+  currentUser: AccountProfile;
   onClose: () => void;
   onConfirmTransfer: (newAssigneeName: string, reason: string) => void;
 }
