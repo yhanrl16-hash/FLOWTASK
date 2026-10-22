@@ -1,5 +1,6 @@
 import React,{useMemo,useState} from 'react';
 import type {ProcessTask} from '../types';
+import {integerExtenso,moneyExtenso,parseBRL,describeInstallments} from '../utils/commentInstallments';
 import {VARIABLES,loadAdvancedSettings,renderConfiguredTemplate} from '../services/advancedSettings';
 
 export const CommentGeneratorView:React.FC<{tasks:ProcessTask[]}>=({tasks})=>{
@@ -14,6 +15,10 @@ export const CommentGeneratorView:React.FC<{tasks:ProcessTask[]}>=({tasks})=>{
  const [manualMode,setManualMode]=useState(false);
  const [drafts,setDrafts]=useState<Record<string,string>>({});
  const [confirmed,setConfirmed]=useState<Record<string,string>>({});
+ const [installmentCount,setInstallmentCount]=useState(0);
+ const [installments,setInstallments]=useState<{amount:string;due:string}[]>([]);
+ const updateInstallment=(index:number,key:'amount'|'due',value:string)=>setInstallments(prev=>prev.map((row,i)=>i===index?{...row,[key]:value}:row));
+ const setCount=(value:number)=>{const count=Math.min(120,Math.max(0,value));setInstallmentCount(count);setInstallments(prev=>Array.from({length:count},(_,i)=>prev[i]||{amount:'',due:''}));};
  const updateManual=(key:string,value:string)=>setManual(prev=>({...prev,[key]:value}));
  const selected=tasks.find(t=>t.id===taskId);
  const settings=useMemo(()=>loadAdvancedSettings(),[taskId,kind]);
@@ -28,8 +33,16 @@ export const CommentGeneratorView:React.FC<{tasks:ProcessTask[]}>=({tasks})=>{
  const rawOutput=generated||fallback;
  const missingKeys=Array.from(new Set([...rawOutput.matchAll(/\[([^\[\]\n]+)\]/g)].map(match=>match[1]).filter(key=>key!=='preencher'&&key!=='não informado')));
  const pendingFields=model==='unilateral_with'?['QUANTIDADE','QUANTIDADE POR EXTENSO','DESCRIÇÃO DAS PARCELAS','ANO/PERÍODO','PARCELAS DESTINADAS AO IPTU/TAXAS','PARCELAS DESTINADAS AO TITULAR']:[];
- const requiredFields=Array.from(new Set([...pendingFields,...missingKeys]));
- const output=rawOutput.replace(/\[([^\[\]\n]+)\]/g,(whole,key:string)=>confirmed[key]||manual[key]?.trim()||whole).replace(/\\\\n/g,'\n');
+ const requiredFields=Array.from(new Set([...pendingFields,...missingKeys])).filter(key=>!['QUANTIDADE','QUANTIDADE POR EXTENSO','DESCRIÇÃO DAS PARCELAS','VALOR POR EXTENSO'].includes(key));
+ const totalAmount=installments.length>0&&installments.every(r=>parseBRL(r.amount)!==null)?installments.reduce((sum,r)=>sum+(parseBRL(r.amount)||0),0):null;
+ const numberValue=installmentCount>0?String(installmentCount):confirmed['QUANTIDADE']||manual['QUANTIDADE']||'';
+ const autoFields:Record<string,string>={};
+ if(numberValue&&/^\\d+$/.test(numberValue))autoFields['QUANTIDADE POR EXTENSO']=integerExtenso(Number(numberValue)).toUpperCase();
+ if(installmentCount>0){autoFields['QUANTIDADE']=String(installmentCount);autoFields['DESCRIÇÃO DAS PARCELAS']=describeInstallments(installments);}
+ const amountSource=manual['distratoData.paidPrincipalAmount']||confirmed['distratoData.paidPrincipalAmount']||String(selected?.distratoData?.paidPrincipalAmount||'');
+ const amount=totalAmount??parseBRL(amountSource);
+ if(amount!==null){autoFields['VALOR POR EXTENSO']=moneyExtenso(amount).toUpperCase();if(totalAmount!==null)autoFields['distratoData.paidPrincipalAmount']=totalAmount.toLocaleString('pt-BR',{minimumFractionDigits:2,maximumFractionDigits:2});}
+ const output=rawOutput.replace(/\[([^\[\]\\n]+)\]/g,(whole,key:string)=>autoFields[key]||confirmed[key]||manual[key]?.trim()||whole).replace(/\\\\n/g,'\n');
  const confirmField=(key:string)=>{if(drafts[key]?.trim())setConfirmed(prev=>({...prev,[key]:drafts[key].trim()}));};
  const editableFields=[...VARIABLES,{key:'notes',label:'Observações adicionais'}];
  const insert=(key:string)=>setCustom(old=>old+`[${key}]`);
@@ -48,6 +61,7 @@ export const CommentGeneratorView:React.FC<{tasks:ProcessTask[]}>=({tasks})=>{
     <textarea className="min-h-36 w-full rounded-lg border p-3 font-mono text-sm" value={custom} onChange={e=>setCustom(e.target.value)} placeholder="Ex.: Processo [processNumber] referente ao cliente [clientName]"/>
     <div className="flex flex-wrap gap-2">{VARIABLES.map(v=><button key={v.key} type="button" onClick={()=>insert(v.key)} className="rounded-full border border-indigo-200 bg-indigo-50 px-2 py-1 text-xs text-indigo-700">+ {v.label}</button>)}</div>
    </div>}
+   <section className="rounded-xl border border-indigo-200 bg-indigo-50 p-4 space-y-3"><h2 className="font-bold text-indigo-900">Parcelas e vencimentos</h2><p className="text-xs text-slate-600">Informe a quantidade. O sistema cria uma linha para cada parcela e gera a descrição e os números por extenso automaticamente.</p><label className="block text-sm font-semibold">Quantidade de parcelas<input type="number" min={0} max={120} className="mt-1 block w-40 rounded border p-2" value={installmentCount||''} onChange={e=>setCount(Number(e.target.value)||0)} placeholder="Ex.: 4"/></label><div className="grid gap-2">{installments.map((row,i)=><div key={i} className="grid grid-cols-1 gap-2 rounded border bg-white p-3 sm:grid-cols-[90px_1fr_1fr] sm:items-end"><strong className="text-sm">PARC. {i+1}</strong><label className="text-xs font-semibold">Valor (R$)<input className="mt-1 block w-full rounded border p-2 text-sm" inputMode="decimal" value={row.amount} onChange={e=>updateInstallment(i,'amount',e.target.value)} placeholder="769,91"/></label><label className="text-xs font-semibold">Vencimento<input className="mt-1 block w-full rounded border p-2 text-sm" type="date" value={row.due} onChange={e=>updateInstallment(i,'due',e.target.value)}/></label></div>)}</div>{installmentCount>0&&<p className="text-xs text-indigo-900">{installmentCount} ({integerExtenso(installmentCount).toUpperCase()}) parcela(s). {totalAmount!==null?'Total: '+totalAmount.toLocaleString('pt-BR',{style:'currency',currency:'BRL'})+' ('+moneyExtenso(totalAmount).toUpperCase()+')':'Informe os valores para calcular o total por extenso.'}</p>}</section>
    <div className="rounded-xl border border-amber-300 bg-amber-50 p-4 space-y-3"><h3 className="font-semibold text-sm text-amber-900">Informações pendentes ({requiredFields.filter(key=>!confirmed[key]&&!manual[key]?.trim()).length})</h3><p className="text-xs text-slate-700">Digite e clique em Confirmar para aplicar cada informação ao comentário. Campos não confirmados não alteram o texto.</p><div className="grid gap-3 md:grid-cols-2">{requiredFields.map(key=><label key={key} className="text-xs font-semibold text-slate-800">{VARIABLES.find(v=>v.key===key)?.label||key}<span className="mt-1 flex gap-1"><input className="min-w-0 flex-1 rounded border border-slate-300 bg-white p-2 text-sm" value={drafts[key]||''} onChange={e=>setDrafts(prev=>({...prev,[key]:e.target.value}))} placeholder={confirmed[key]||'Preencher'}/><button type="button" disabled={!drafts[key]?.trim()} onClick={()=>confirmField(key)} className="rounded bg-indigo-600 px-3 py-2 text-xs font-bold text-white disabled:opacity-40">{confirmed[key]?'Atualizar':'Confirmar'}</button></span></label>)}</div></div>
    <div><h2 className="mb-2 font-semibold">Prévia do comentário</h2><pre className="min-h-32 whitespace-pre-wrap break-words rounded-xl bg-slate-900 p-5 font-mono text-xs leading-6 text-emerald-300">{output||'Selecione um processo ou digite os dados manualmente.'}</pre></div>
    <div className="flex flex-wrap gap-2"><button type="button" disabled={!output.trim()} onClick={async()=>{try{await navigator.clipboard.writeText(output);setMessage('Comentário copiado.');}catch{setMessage('Não foi possível copiar automaticamente. Selecione o texto da prévia.');}}} className="rounded-lg bg-indigo-700 px-4 py-2 text-sm font-semibold text-white disabled:opacity-50">Copiar comentário</button><button type="button" onClick={()=>{setCustom('');setTemplateMode(false);setMessage('');}} className="rounded-lg border px-4 py-2 text-sm">Restaurar modelo</button></div>
