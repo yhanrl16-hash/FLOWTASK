@@ -31,7 +31,7 @@ export const CommentGeneratorView:React.FC<{tasks:ProcessTask[]}>=({tasks})=>{
  // Apply manually confirmed values BEFORE process interpolation so they can override stored data.
  const overrides:Record<string,string>={...manual,...confirmed};
  const protectedKeys=new Map<string,string>();
- const withOverrides=activeTemplate.replace(/\\[([^\\[\\]\\n]+)\\]/g,(token,key:string)=>{
+ const withOverrides=activeTemplate.replace(/\[([^\]\r\n]+)\]/g,(token,key:string)=>{
   const override=overrides[key.trim()]?.trim();
   if(!override)return token;
   const marker=`__FLOWTASK_MANUAL_${protectedKeys.size}__`;
@@ -40,7 +40,7 @@ export const CommentGeneratorView:React.FC<{tasks:ProcessTask[]}>=({tasks})=>{
  });
  const populated=selected?renderConfiguredTemplate(withOverrides,selected,settings):withOverrides;
  const rawOutput=(populated||fallback).replace(/\\\\n/g,'\\n');
- const missingKeys=Array.from(new Set([...rawOutput.matchAll(/\\[([^\\[\\]\\n]+)\\]/g)].map(match=>match[1]).filter(key=>key!=='preencher'&&key!=='não informado')));
+ const missingKeys=Array.from(new Set([...rawOutput.matchAll(/\[([^\]\r\n]+)\]/g)].map(match=>match[1]).filter(key=>key!=='preencher'&&key!=='não informado')));
  const pendingFields=model==='unilateral_with'?['QUANTIDADE','QUANTIDADE POR EXTENSO','DESCRIÇÃO DAS PARCELAS','ANO/PERÍODO','PARCELAS DESTINADAS AO IPTU/TAXAS','PARCELAS DESTINADAS AO TITULAR']:[];
  const requiredFields=Array.from(new Set([...pendingFields,...missingKeys])).filter(key=>!['QUANTIDADE','QUANTIDADE POR EXTENSO','DESCRIÇÃO DAS PARCELAS','VALOR POR EXTENSO'].includes(key));
  const totalAmount=installments.length>0&&installments.every(r=>parseBRL(r.amount)!==null)?installments.reduce((sum,r)=>sum+(parseBRL(r.amount)||0),0):null;
@@ -51,7 +51,7 @@ export const CommentGeneratorView:React.FC<{tasks:ProcessTask[]}>=({tasks})=>{
  const amountSource=manual['distratoData.paidPrincipalAmount']||confirmed['distratoData.paidPrincipalAmount']||String(selected?.distratoData?.paidPrincipalAmount||'');
  const amount=totalAmount??parseBRL(amountSource);
  if(amount!==null){autoFields['VALOR POR EXTENSO']=moneyExtenso(amount).toUpperCase();if(totalAmount!==null)autoFields['distratoData.paidPrincipalAmount']=totalAmount.toLocaleString('pt-BR',{minimumFractionDigits:2,maximumFractionDigits:2});}
- const output=Array.from(protectedKeys.entries()).reduce((text,[marker,value])=>text.replaceAll(marker,value),rawOutput.replace(/\\[([^\\[\\]\\n]+)\\]/g,(whole,key:string)=>autoFields[key]||confirmed[key]||manual[key]?.trim()||whole));
+ const output=Array.from(protectedKeys.entries()).reduce((text,[marker,value])=>text.replaceAll(marker,value),rawOutput.replace(/\[([^\]\r\n]+)\]/g,(whole,key:string)=>autoFields[key]||confirmed[key]||manual[key]?.trim()||whole));
  const confirmField=(key:string)=>{if(drafts[key]?.trim())setConfirmed(prev=>({...prev,[key]:drafts[key].trim()}));};
  const editableFields=[...VARIABLES,{key:'notes',label:'Observações adicionais'}];
  const insert=(key:string)=>setCustom(old=>old+`[${key}]`);
