@@ -1,3 +1,4 @@
+import { FirebaseError } from 'firebase/app';
 import { doc, getDocFromServer, serverTimestamp, setDoc } from 'firebase/firestore';
 import { auth } from './googleAuth';
 import { accessDb } from './accountAccess';
@@ -16,10 +17,19 @@ export async function hasAcceptedCurrentPolicy(uid: string): Promise<boolean> {
     throw new Error('Sessão alterada. Entre novamente no FLOWTASK.');
   }
   // Always confirm with Firestore server, not local cache or localStorage.
-  const snapshot = await getDocFromServer(consentRef(uid));
-  return snapshot.exists() &&
-    snapshot.data().uid === uid &&
-    snapshot.data().policyVersion === POLICY_ACCEPTANCE_VERSION;
+  try {
+    const snapshot = await getDocFromServer(consentRef(uid));
+    return snapshot.exists() &&
+      snapshot.data().uid === uid &&
+      snapshot.data().policyVersion === POLICY_ACCEPTANCE_VERSION;
+  } catch (error) {
+    if (error instanceof FirebaseError && error.code === 'permission-denied') {
+      throw new Error(
+        'O Firebase recusou a consulta ao termo de privacidade. O administrador deve publicar as regras atualizadas de firestore.rules no projeto FLOWTASK (flowtask-81d5f). O acesso permanece protegido até a correção.'
+      );
+    }
+    throw error;
+  }
 }
 
 export async function registerPolicyAcceptance(uid: string): Promise<void> {
@@ -28,12 +38,21 @@ export async function registerPolicyAcceptance(uid: string): Promise<void> {
     throw new Error('É necessário entrar com uma conta verificada.');
   }
   if (await hasAcceptedCurrentPolicy(uid)) return;
-  await setDoc(consentRef(uid), {
-    uid,
-    email: user.email.trim().toLowerCase(),
-    policyVersion: POLICY_ACCEPTANCE_VERSION,
-    acceptedAt: serverTimestamp(),
-  });
+  try {
+    await setDoc(consentRef(uid), {
+      uid,
+      email: user.email.trim().toLowerCase(),
+      policyVersion: POLICY_ACCEPTANCE_VERSION,
+      acceptedAt: serverTimestamp(),
+    });
+  } catch (error) {
+    if (error instanceof FirebaseError && error.code === 'permission-denied') {
+      throw new Error(
+        'Não foi possível registrar o aceite. As regras de segurança do Firestore precisam autorizar flowtaskPolicyAcceptances para esta conta. Verifique a publicação das regras Firebase e tente novamente.'
+      );
+    }
+    throw error;
+  }
   if (!(await hasAcceptedCurrentPolicy(uid))) {
     throw new Error('Não foi possível confirmar o registro de aceite. Tente novamente.');
   }
