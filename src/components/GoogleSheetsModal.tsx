@@ -535,8 +535,7 @@ export const GoogleSheetsModal: React.FC<GoogleSheetsModalProps> = ({
                         <button
                           type="button"
                           onClick={handleExecuteImportFromSheet}
-                          disabled={currentUser.role !== 'Administrador'}
-                          disabled={loading}
+                          disabled={loading || currentUser.role !== 'Administrador'}
                           className="px-3 py-1.5 bg-indigo-600 hover:bg-indigo-700 text-white rounded-lg text-xs font-bold transition cursor-pointer"
                         >
                           {loading ? 'Importando...' : 'Confirmar Importação'}
