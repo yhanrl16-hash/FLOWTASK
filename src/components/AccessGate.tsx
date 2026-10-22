@@ -79,6 +79,7 @@ export function AccessGate({children}:{children:React.ReactNode}){
    ? <Context.Provider value={{profile:profile!,users,departments}}>{children}</Context.Provider>
    : <PolicyAcceptanceGate key={profile!.id} email={profile!.email} busy={policyBusy} onAccept={handlePolicyAcceptance}
        onDecline={()=>{setPolicyActionError('');exitAccount().catch(e=>setPolicyActionError(String(e)));}}
+       onRetry={()=>{setPolicyActionError('');setPolicyRetry(v=>v+1);}}
        error={policyActionError || (policyStatus==='error'?policyCheck.error:'')} />;
  }
  return <main className="relative flex min-h-screen flex-col items-center justify-center gap-4 overflow-x-hidden bg-[#102747] px-5 py-5 lg:h-screen lg:min-h-0 lg:overflow-hidden lg:justify-center lg:items-end lg:pr-[8%]">
