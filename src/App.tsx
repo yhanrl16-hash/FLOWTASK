@@ -132,6 +132,9 @@ export function App() {
   const skipRemoteWrite=useRef(true);
   const clearingShared=useRef(false);
   const syncGeneration=useRef(0);
+  const syncBusy=useRef(false);
+  const [sheetSyncStatus,setSheetSyncStatus]=useState('');
+  const [sheetHydrated,setSheetHydrated]=useState(false);
   const deletedIds=useRef<Set<string>>(new Set());
   const creatingIds=useRef<Set<string>>(new Set());
   const initialLocal=useRef<ProcessTask[]>(tasks);
@@ -223,23 +226,41 @@ export function App() {
 
   const [customFilter, setCustomFilter] = useState<{ key: string; value: string } | undefined>(undefined);
 
-  const handleSafeSync = async (): Promise<number> => {
+  const syncSheet = async (currentTasks: ProcessTask[], automatic=false): Promise<number> => {
     if (!linkedSpreadsheetId || !accessToken) throw new Error('Conecte a conta Google e vincule uma planilha.');
-    if(!sheetReadAllowed||!sheetWriteAllowed)throw new Error('A sincronização bidirecional exige permissão Consulta e edição para esta planilha.');
-    if(currentUser.role!=='Administrador'||clearingShared.current)throw new Error('Sincronização indisponível durante a limpeza ou sem acesso de administrador.');
+    if (!sheetReadAllowed || !sheetWriteAllowed) throw new Error('A planilha exige permissão Consulta e edição.');
+    if (currentUser.role !== 'Administrador' || clearingShared.current) throw new Error('Somente administradores podem sincronizar a base.');
+    if (syncBusy.current) throw new Error('Outra sincronização está em andamento. Aguarde a conclusão.');
+    syncBusy.current=true;
     const generation=syncGeneration.current;
-    const result = await synchronizeSafely(accessToken, linkedSpreadsheetId, tasks, stages, currentUser.name);
-    if(generation!==syncGeneration.current||clearingShared.current)throw new Error('Sincronização descartada: a base foi limpa durante a operação.');
-    setTasks(result.tasks);
-    return result.tasks.length;
+    setSheetSyncStatus('Sincronizando processos com Google Sheets...');
+    try {
+      const result=await synchronizeSafely(accessToken,linkedSpreadsheetId,currentTasks,stages,currentUser.name);
+      if(generation!==syncGeneration.current||clearingShared.current)throw new Error('Sincronização cancelada: a base foi alterada.');
+      setTasks(result.tasks);
+      setSheetHydrated(true);
+      setSheetSyncStatus('Google Sheets sincronizado: '+result.tasks.length+' processos.');
+      return result.tasks.length;
+    } catch(err) {
+      const msg=err instanceof Error?err.message:String(err);
+      setSheetSyncStatus('Atenção: sincronização interrompida. '+msg);
+      if(!automatic)throw err;
+      return 0;
+    } finally {syncBusy.current=false;}
   };
+  const handleSafeSync=()=>syncSheet(tasks);
 
-  // Auto-sync helper
+  // On opening an authorized session, reconcile the remote spreadsheet before enabling auto writes.
+  useEffect(()=>{
+    setSheetHydrated(false);
+    if(!sharedReady||!autoSync||!linkedSpreadsheetId||!accessToken||!sheetReadAllowed||!sheetWriteAllowed||currentUser.role!=='Administrador')return;
+    void syncSheet(tasks,true);
+  },[sharedReady,autoSync,linkedSpreadsheetId,accessToken,sheetReadAllowed,sheetWriteAllowed,currentUser.role]);
+
+  // Serialize automatic synchronization, never silently overwrite concurrent changes.
   const triggerAutoSyncIfEnabled = (currentTasks: ProcessTask[]) => {
-    if (currentUser.role==='Administrador' && !clearingShared.current && autoSync && linkedSpreadsheetId && accessToken && sheetReadAllowed && sheetWriteAllowed) {
-      synchronizeSafely(accessToken, linkedSpreadsheetId, currentTasks, stages, currentUser.name).catch((err) => {
-        console.warn('Erro ao sincronizar automaticamente com Google Sheets:', err);
-      });
+    if (autoSync && sheetHydrated && !syncBusy.current && linkedSpreadsheetId && accessToken && sheetReadAllowed && sheetWriteAllowed && currentUser.role==='Administrador' && !clearingShared.current) {
+      void syncSheet(currentTasks,true);
     }
   };
 
@@ -287,6 +308,8 @@ export function App() {
   };
 
   const handleSetLinkedSpreadsheet = (id: string | null, title?: string | null) => {
+    syncGeneration.current++;
+    setSheetHydrated(false);
     if (currentUser.role !== 'Administrador') {
       window.alert('Somente administradores podem vincular ou desvincular planilhas.');
       return;
@@ -315,6 +338,7 @@ export function App() {
   };
 
   const handleSetAutoSync = (enabled: boolean) => {
+    setSheetHydrated(false);
     setAutoSync(enabled);
     localStorage.setItem('gestaofluxo_sheets_autosync', String(enabled));
   };
