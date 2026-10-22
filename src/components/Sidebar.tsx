@@ -32,6 +32,7 @@ export type NavView =
   | 'completed'
   | 'reports'
   | 'installment_maintenance'
+  | 'comment_generator'
   | 'rules_config'
   | 'stage_config'
   | 'audit'
@@ -148,6 +149,11 @@ export const Sidebar: React.FC<SidebarProps> = ({
       icon: Calculator,
     },
     {
+      id: 'comment_generator',
+      label: 'Gerador de Comentários',
+      icon: MessageSquare,
+    },
+    {
       id: 'advanced_settings',
       label: 'Configurações',
       icon: Settings2,
@@ -184,7 +190,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
         <div className="hidden lg:block text-[10px] font-bold text-slate-400 uppercase tracking-wider px-3 py-1">
           Navegação
         </div>
-        {navItems.sort((a, b) => { const order = ['dashboard', 'all_tasks', 'reports', 'installment_maintenance', 'audit', 'advanced_settings']; return (order.includes(a.id) ? order.indexOf(a.id) : 99) - (order.includes(b.id) ? order.indexOf(b.id) : 99); }).map((item) => {
+        {navItems.sort((a, b) => { const order = ['dashboard', 'all_tasks', 'reports', 'installment_maintenance', 'comment_generator', 'audit', 'advanced_settings']; return (order.includes(a.id) ? order.indexOf(a.id) : 99) - (order.includes(b.id) ? order.indexOf(b.id) : 99); }).map((item) => {
           const isActive = currentView === item.id;
           const Icon = item.icon;
           return (
