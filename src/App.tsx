@@ -38,6 +38,7 @@ import { AuditLogView } from './components/AuditLogView';
 import { SystemPreferencesView } from './components/SystemPreferencesView';
 import { AboutAppView } from './components/AboutAppView';
 import { AdvancedSettingsView } from './components/AdvancedSettingsView';
+import { CommentGeneratorView } from './components/CommentGeneratorView';
 import { EditProcessModal } from './components/EditProcessModal';
 import { RulesAndCalcConfigView } from './components/RulesAndCalcConfigView';
 import { User as FirebaseUser } from 'firebase/auth';
@@ -859,6 +860,8 @@ export function App() {
               now={now}
             />
           )}
+
+          {currentView === 'comment_generator' && <CommentGeneratorView tasks={tasks} />}
 
           {currentView === 'installment_maintenance' && <InstallmentMaintenanceView tasks={tasks} onSave={(id,data)=>{const updated=tasks.map(t=>t.id===id?{...t,installmentMaintenance:data}:t);setTasks(updated);triggerAutoSyncIfEnabled(updated);}}/>}
 
