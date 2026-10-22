@@ -56,12 +56,12 @@ export async function decryptText(envelope: SecureEnvelope, passphrase: string):
       !Number.isInteger(envelope.iterations) || envelope.iterations < 100_000 || envelope.iterations > 2_000_000) {
     throw new Error('Formato criptográfico não suportado.');
   }
-  const salt = fromBase64(envelope.salt);
-  const iv = fromBase64(envelope.iv);
+  const salt = new Uint8Array(fromBase64(envelope.salt));
+  const iv = new Uint8Array(fromBase64(envelope.iv));
   if (salt.length !== 16 || iv.length !== 12) throw new Error('Envelope criptográfico inválido.');
   const key = await deriveKey(passphrase, salt, envelope.iterations);
   const plaintext = await crypto.subtle.decrypt(
-    { name: 'AES-GCM', iv }, key, fromBase64(envelope.ciphertext),
+    { name: 'AES-GCM', iv }, key, new Uint8Array(fromBase64(envelope.ciphertext)),
   );
   return decoder.decode(plaintext);
 }
