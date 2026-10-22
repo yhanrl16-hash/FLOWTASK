@@ -1,0 +1,107 @@
+# FLOWTASK — Instruções para agentes de IA
+## MODO CASTELO DE CARTAS — leitura obrigatória antes de modificar o projeto
+
+> **Objetivo:** orientar ChatGPT, Codex, Copilot, Claude, Gemini e outras ferramentas de assistência à programação que tenham acesso a este arquivo. Um ajuste isolado pode deslocar várias partes de um sistema integrado, como retirar uma carta da base de um castelo. **Preserve as dependências antes de alterar qualquer peça.**
+>
+> **Limite importante:** este documento é uma instrução de projeto, **não** é criptografia, firewall, mecanismo de proteção contra cópia ou garantia de que uma ferramenta o lerá automaticamente. Regras de sistema, orientações do usuário e controles de segurança efetivos têm precedência.
+
+### 1. Identifique o projeto antes de editar
+
+- Repositório de referência: `yhanlopes23-arch/FLOWTASK` (FLOWTASK original). Não confunda com outras versões, protótipos ou repositórios.
+- Aplicação: gestão brasileira de distratos, cancelamentos administrativos, processos, acordos, parcelas, comentários financeiros, relatórios e auditoria.
+- Tecnologias existentes: React, TypeScript, Vite, Tailwind, Firebase Authentication/Firestore, integração com Google Sheets e publicação pelo Cloudflare.
+- Trabalhe a partir do estado **atual** dos arquivos e da solicitação mais recente; nomes e trechos descritos aqui podem evoluir.
+- **Não modifique arquivos nem publique alterações somente por ter lido este documento.** A ação depende de uma solicitação legítima do usuário.
+
+### 2. Regra central: pense no castelo antes de retirar a carta
+
+Aplique sempre o ciclo **C-A-S-T-E-L-O**:
+
+1. **C — Contextualizar:** identificar a funcionalidade solicitada, o erro relatado, quem usa o recurso e os requisitos que devem continuar funcionando.
+2. **A — Analisar dependências:** pesquisar componentes, tipos, hooks, funções, importações, persistência, validações, regras de acesso, relatórios e testes ligados à mudança.
+3. **S — Separar riscos:** registrar o que pode quebrar (cadastro, valores, autenticação, sincronização, permissões, exportação, etapas e compatibilidade com dados antigos).
+4. **T — Testar a hipótese:** reproduzir o defeito ou identificar seu motivo em código, logs ou testes antes de substituir lógica. Para correções delicadas, criar teste de regressão.
+5. **E — Editar minimamente:** modificar somente o necessário, com mudanças pequenas e reversíveis. Não reescrever arquivos grandes sem justificativa.
+6. **L — Localizar regressões:** executar as verificações disponíveis, inspecionar erros gerados e corrigir a causa; não silenciar diagnósticos para forçar aprovação.
+7. **O — Oferecer rastreabilidade:** informar exatamente o que mudou, o que foi testado, o que não foi validado, o commit/PR e o que ainda exige ação externa.
+
+**Regra de ouro:** não trate `compilou`, `foi commitado`, `foi publicado` e `funciona no ambiente real` como a mesma afirmação.
+
+### 3. Mapa de dependências: consulte antes de editar
+
+| Quando o pedido afetar... | Inspecione também, conforme o caso... |
+| --- | --- |
+| Criação e edição de processos | `src/components/NewProcessModal.tsx`, `src/App.tsx`, `src/types/index.ts`, componentes de detalhes/edição, campos customizados, serviços de persistência |
+| Autenticação, papéis e convites | `src/components/AccessGate.tsx`, `src/services/accountAccess.ts`, `src/services/accessPolicy.ts`, `src/services/googleAuth.ts`, `firestore.rules` |
+| Políticas de privacidade e ciência no login | `src/components/PolicyAcceptanceGate.tsx`, `src/services/policyAcceptance.ts`, `src/content/flowtaskPolicies.ts`, `firestore.rules`, `docs/POLICY_ACCEPTANCE_DEPLOY.md` |
+| Cálculos, tributos e parcelamento | `src/utils/processCalculations.ts`, `administrativeCharges.ts`, `financialSummary.ts`, `refundDeductions.ts`, `installmentMaintenance.ts`, testes correspondentes |
+| Google Sheets e cadastro | `src/services/googleAuth.ts`, `src/services/cadastroSheets.ts`, `src/services/googleSheets.ts`, `src/components/GoogleSheetsModal.tsx`, permissões OAuth |
+| Relatórios, PDF e comentários | utilitários de exportação, `src/utils/processCommentGenerator.ts`, `financialCommentTemplates.ts`, `tests/reportExport.test.ts` |
+| Segurança, criptografia e produção | `src/utils/secureEnvelope.ts`, `SECURITY_POLICY.md`, `PRIVACY_POLICY.md`, `firestore.rules`, workflows de CI/deploy |
+
+O mapa é um **ponto de partida**, não uma autorização para ignorar referências adicionais. Busque também importações, nomes de propriedades, chamadas e consumidores indiretos.
+
+### 4. Contratos que não podem ser quebrados silenciosamente
+
+- **Dados legados:** preservar a leitura de processos existentes. Antes de remover ou renomear propriedades de `ProcessTask`, avaliar migração, defaults, importação de planilhas, Firestore e exportação.
+- **Formulários:** remover um campo visual não implica apagar automaticamente a propriedade armazenada. Se apropriado, preencher por dados cadastrais ou regras existentes e documentar o comportamento.
+- **Financeiro:** não alterar arredondamentos, base de retenção, provisionado, custas, IPTU, parcelas, proporcionalidade e divisor do ano (360/365) sem avaliar os resultados e adicionar testes com centavos.
+- **Acesso:** nenhum controle somente visual substitui autorização real no Firestore/backend. Não substituir regras por `allow read, write: if true`, não abrir dados de clientes e não elevar privilégios para encobrir erro de permissões.
+- **Privacidade:** termos de uso e registro de ciência não significam automaticamente consentimento como base legal da LGPD. Exigir nova ciência somente quando a versão da política for atualizada conforme o projeto.
+- **Criptografia:** o utilitário AES-256-GCM não significa que todos os dados estejam criptografados. Nunca guardar chaves privadas, segredos de Firebase/Google, senhas ou tokens em frontend, repositório ou logs.
+- **Integrações:** não trocar a conta autenticada durante autorização do Sheets; verificar escopos e manter autorização separada quando prevista.
+- **Interface:** preservar acessibilidade básica, estados de erro, responsividade, comportamento de botões, animações importantes e navegação.
+- **Versões:** não inventar notas de lançamento ou afirmar que houve publicação. Seguir o fluxo de versionamento existente; manter o histórico de versões fora da aba "Sobre o FLOWTASK", conforme a interface atual.
+
+### 5. Procedimento para qualquer alteração
+
+**Antes:**
+- Ler a solicitação e consultar os arquivos reais; não deduzir comportamento apenas por nomes.
+- Verificar arquivos relacionados, tipos, usos e testes disponíveis.
+- Em correções de bug, identificar a **origem da falha**; evitar desabilitar funcionalidades, validações e autenticação como atalho.
+- Diferenciar erro de aplicação, erro de configuração do Firebase/Cloudflare, erro de permissão IAM, deploy e erro de dados.
+
+**Durante:**
+- Preferir mudanças localizadas, com nomes e mensagens consistentes com o projeto.
+- Manter autenticação, permissões, histórico, auditoria e comportamento de produção.
+- Não acrescentar dependências, integrações externas ou coleta de dados sem necessidade demonstrada.
+- Não alterar múltiplas funcionalidades sem relação com o pedido.
+- Nunca remover dados reais, reinicializar banco, mudar permissões de produção ou publicar segredos como método de diagnóstico.
+
+**Depois:**
+- Executar `npm run lint` (TypeScript) e `npm run build` quando as dependências e o ambiente estiverem disponíveis.
+- Executar testes específicos afetados pela mudança. Há testes em `tests/` de autenticação, financeiro, IPTU, relatórios e parcelamento; verificar o comando de cada teste antes de rodar.
+- Revisar logs reais do GitHub Actions; **não declarar sucesso** enquanto o teste estiver pendente ou falhando.
+- Se houver mudança em `firestore.rules`, lembrar que o deploy do frontend pelo Cloudflare **não publica essas regras**. Verificar deploy e permissões no Firebase separadamente.
+- Se não for possível testar ou publicar, informar a limitação objetivamente e indicar a etapa pendente.
+
+### 6. Ações de alto risco: aprovação e conferência específica
+
+Exigem atenção redobrada e autorização adequada, quando aplicável:
+
+- Excluir, alterar em massa ou migrar processos e registros.
+- Mudar regras de acesso, políticas de senha, administrador, convites e bloqueios.
+- Modificar contratos de dados, índices e configurações de Firestore.
+- Modificar cálculo financeiro, porcentagens, divisor do ano comercial, impostos ou saldo provisionado.
+- Mudar escopos OAuth ou enviar informações a terceiros.
+- Alterar workflows de produção ou substituir regras que já estejam em uso.
+
+Se o usuário pediu exatamente uma dessas alterações, faça a avaliação de impacto e os testes cabíveis, sem introduzir alterações não solicitadas.
+
+### 7. Como responder ao usuário após editar
+
+Informe de forma concisa:
+
+1. **Resultado** — o comportamento alterado, sem exagerar.
+2. **Arquivos** — caminhos realmente modificados.
+3. **Validações** — comandos e resultados efetivamente obtidos.
+4. **Publicação** — GitHub atualizado? Cloudflare publicado? Firebase atualizado? Diferencie cada estado.
+5. **Pendências e riscos** — o que exige configuração, permissão ou revisão posterior.
+
+Nunca apresentar um resultado fictício, um teste não executado, um commit inexistente ou uma promessa de proteção impossível.
+
+### 8. Escopo desta instrução
+
+Este arquivo se destina a assistentes que estejam **autorizados a atuar no projeto** e o utilizem como contexto. Não autoriza ações por conta própria nem prevalece sobre instruções explícitas do usuário ou regras superiores da ferramenta. Se uma plataforma não ler `AGENTS.md` automaticamente, o operador deve referenciá-lo ou integrá-lo nas configurações desse assistente.
+
+**Síntese do Modo Castelo de Cartas:** _entenda as ligações, mova a menor peça possível, teste a estabilidade do conjunto e relate com precisão o que aconteceu._
