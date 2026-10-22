@@ -12,9 +12,10 @@ interface Props {
   error?: string;
   onAccept: () => void;
   onDecline: () => void;
+  onRetry: () => void;
 }
 
-export function PolicyAcceptanceGate({ email, busy, error, onAccept, onDecline }: Props) {
+export function PolicyAcceptanceGate({ email, busy, error, onAccept, onDecline, onRetry }: Props) {
   const [acknowledged, setAcknowledged] = useState(false);
   return (
     <main className="min-h-screen bg-[#081a30] px-4 py-6 text-white sm:py-10">
@@ -85,7 +86,10 @@ export function PolicyAcceptanceGate({ email, busy, error, onAccept, onDecline }
             gerada pelo servidor. O aceite dos termos de uso não substitui as bases legais exigidas pela LGPD.
             Atualização do documento: {POLICY_UPDATED_AT}.
           </p>
-          {error && <p role="alert" className="rounded-lg border border-red-400/40 bg-red-950/40 p-3 text-sm text-red-100">{error}</p>}
+          {error && <div role="alert" className="rounded-lg border border-red-400/40 bg-red-950/40 p-3 text-sm text-red-100">
+            <p>{error}</p>
+            <button type="button" disabled={busy} onClick={onRetry} className="mt-2 text-xs font-bold text-sky-200 underline disabled:opacity-50">Verificar novamente</button>
+          </div>
           <div className="flex flex-col gap-3 sm:flex-row">
             <button
               type="submit"
