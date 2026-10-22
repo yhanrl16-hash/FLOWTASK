@@ -11,6 +11,8 @@ import { HoloAgreements } from './holograms/HoloAgreements';
 import { HoloFinancial } from './holograms/HoloFinancial';
 import { HoloAudit } from './holograms/HoloAudit';
 import { APP_VERSION } from '../services/releaseNotes';
+import { PolicyAcceptanceGate } from './PolicyAcceptanceGate';
+import { hasAcceptedCurrentPolicy, registerPolicyAcceptance } from '../services/policyAcceptance';
 import React,{createContext,useContext,useEffect,useState} from 'react';
 import {onAuthStateChanged,sendEmailVerification} from 'firebase/auth';
 import {auth} from '../services/googleAuth';
@@ -22,11 +24,42 @@ export const useAccess=()=>{const context=useContext(Context);if(!context)throw 
 const field='w-full rounded-lg border border-slate-300 bg-white p-3 text-sm text-slate-900';
 export function AccessGate({children}:{children:React.ReactNode}){
  const [profile,setProfile]=useState<AccountProfile|null>(null);const [departments,setDepartments]=useState<Department[]>([]);const [users,setUsers]=useState<AccountProfile[]>([]);const [waiting,setWaiting]=useState(true);const [error,setError]=useState('');const [message,setMessage]=useState('');const [email,setEmail]=useState('');const [password,setPassword]=useState('');const [confirmPassword,setConfirmPassword]=useState('');const [mode,setMode]=useState<'login'|'activate'>('login');const [version,setVersion]=useState(0);const [busy,setBusy]=useState(false);
+ const [policyCheck,setPolicyCheck]=useState<{uid:string;status:'loading'|'accepted'|'pending'|'error';error?:string}>({uid:'',status:'loading'});
+ const [policyBusy,setPolicyBusy]=useState(false);
+ const [policyActionError,setPolicyActionError]=useState('');
+ const [policyRetry,setPolicyRetry]=useState(0);
  useEffect(()=>{let unsubscribeProfile=()=>{};let unsubscribeDepartments=()=>{};let cancelled=false;let generation=0;
  const stop=onAuthStateChanged(auth,async user=>{const current=++generation;unsubscribeProfile();unsubscribeDepartments();setProfile(null);setDepartments([]);setUsers([]);setWaiting(true);setError('');if(!user){setWaiting(false);return;}
  try{await user.getIdToken(true);if(!user.emailVerified)throw Error('Confirme seu e-mail para continuar.');const claimStatus=await claimAccount();if(claimStatus==='pending')throw Error('Solicitação de acesso enviada ao administrador. Aguarde a aprovação e clique em “Já confirmei / verificar acesso novamente”.');if(cancelled||current!==generation)return;unsubscribeProfile=watchProfile(user.uid,p=>{setProfile(p);setWaiting(false);},e=>{setError(e.message);setWaiting(false);});unsubscribeDepartments=watchDepartments(setDepartments,e=>{setError(e.message);setProfile(null);setWaiting(false);});}catch(e){if(!cancelled&&current===generation){setError(e instanceof Error?e.message:'Falha ao validar acesso.');setWaiting(false);}}});
  return()=>{cancelled=true;++generation;stop();unsubscribeProfile();unsubscribeDepartments();};},[version]);
- useEffect(()=>{if(!profile?.active)return;return watchDirectory(profile.role==='Administrador',profile.department,setUsers,e=>setError(e.message),true);},[profile?.id,profile?.active,profile?.role,profile?.department,profile?.processPermissions]);
+ useEffect(()=>{
+  const uid=profile?.id;
+  if(!uid || uid!==auth.currentUser?.uid){setPolicyCheck({uid:'',status:'loading'});return;}
+  let cancelled=false;
+  setPolicyCheck({uid,status:'loading'});
+  hasAcceptedCurrentPolicy(uid).then(accepted=>{
+   if(!cancelled)setPolicyCheck({uid,status:accepted?'accepted':'pending'});
+  }).catch(e=>{
+   if(!cancelled)setPolicyCheck({uid,status:'error',error:e instanceof Error?e.message:'Falha ao consultar o aceite das políticas.'});
+  });
+  return()=>{cancelled=true;};
+ },[profile?.id,policyRetry]);
+ useEffect(()=>{
+  if(!profile?.active || policyCheck.uid!==profile.id || policyCheck.status!=='accepted')return;
+  return watchDirectory(profile.role==='Administrador',profile.department,setUsers,e=>setError(e.message),true);
+ },[profile?.id,profile?.active,profile?.role,profile?.department,profile?.processPermissions,policyCheck.uid,policyCheck.status]);
+ const handlePolicyAcceptance=async()=>{
+  const uid=profile?.id;
+  if(!uid || uid!==auth.currentUser?.uid){setPolicyActionError('Sessão alterada. Entre novamente.');return;}
+  setPolicyBusy(true);
+  setPolicyActionError('');
+  try{
+   await registerPolicyAcceptance(uid);
+   if(auth.currentUser?.uid===uid)setPolicyCheck({uid,status:'accepted'});
+  }catch(e){
+   setPolicyActionError(e instanceof Error?e.message:'Não foi possível registrar o aceite no Firebase. Solicite a publicação das regras do Firestore ao administrador.');
+  }finally{setPolicyBusy(false);}
+ };
  const action=async(fn:()=>Promise<unknown>)=>{setBusy(true);setError('');setMessage('');try{await fn();}catch(e){setError(e instanceof Error?e.message:'Não foi possível concluir.');}finally{setBusy(false);}};
  if(waiting)return <main role="status" aria-live="polite" aria-label="Validando acesso ao FLOWTASK" className="flex min-h-screen items-center justify-center overflow-hidden bg-[#102747] px-5 text-white">
   <style>{`@keyframes ftEntrance { from { opacity:0; transform:translateY(18px) scale(.96) } to { opacity:1; transform:translateY(0) scale(1) } } @keyframes ftProgress { from { transform:translateX(-100%) } to { transform:translateX(0) } } @keyframes ftDotReveal { 0%,100% { opacity:.45; transform:scale(.82) } 45% { opacity:1; transform:scale(1.12) } } @keyframes ftLogoFloat { 0%,100% { transform:translateY(0) scale(1) } 50% { transform:translateY(-7px) scale(1.06) } } @keyframes ftLogoGlow { 0%,100% { box-shadow:0 0 0 0 rgba(129,140,248,.12) } 50% { box-shadow:0 0 24px 7px rgba(129,140,248,.35) } } @keyframes ftPulse { 0%,100% { opacity:.45 } 50% { opacity:1 } } @media (prefers-reduced-motion:reduce) { .ft-entrance,.ft-progress,.ft-pulse,.ft-logo,.ft-brand-dot { animation:none!important } }`}</style>
@@ -39,7 +72,15 @@ export function AccessGate({children}:{children:React.ReactNode}){
     <div className="ft-pulse mt-4 text-xs text-slate-300" style={{animation:'ftPulse 1.5s ease-in-out infinite'}}>Aguarde um instante</div>
   </section>
 </main>;
- if(canAccess(profile,Boolean(auth.currentUser?.emailVerified&&auth.currentUser?.email?.toLowerCase()===profile?.email),departments)&&!error)return <Context.Provider value={{profile:profile!,users,departments}}>{children}</Context.Provider>;
+ if(canAccess(profile,Boolean(auth.currentUser?.emailVerified&&auth.currentUser?.email?.toLowerCase()===profile?.email),departments)&&!error){
+  const policyStatus=policyCheck.uid===profile!.id?policyCheck.status:'loading';
+  if(policyStatus==='loading')return <main role="status" aria-live="polite" className="flex min-h-screen items-center justify-center bg-[#102747] p-6 text-center text-white"><p className="text-sm font-semibold">Verificando a ciência das políticas de privacidade e segurança...</p></main>;
+  return policyStatus==='accepted'
+   ? <Context.Provider value={{profile:profile!,users,departments}}>{children}</Context.Provider>
+   : <PolicyAcceptanceGate key={profile!.id} email={profile!.email} busy={policyBusy} onAccept={handlePolicyAcceptance}
+       onDecline={()=>{setPolicyActionError('');exitAccount().catch(e=>setPolicyActionError(String(e)));}}
+       error={policyActionError || (policyStatus==='error'?policyCheck.error:'')} />;
+ }
  return <main className="relative flex min-h-screen flex-col items-center justify-center gap-4 overflow-x-hidden bg-[#102747] px-5 py-5 lg:h-screen lg:min-h-0 lg:overflow-hidden lg:justify-center lg:items-end lg:pr-[8%]">
  <style>{`@keyframes ftOrbit { to { transform:rotate(360deg) } } @keyframes ftIconPop { 0%,100% { opacity:.5; transform:translateY(0) scale(.94) } 50% { opacity:1; transform:translateY(-6px) scale(1.08) } } @keyframes ftScan { from { transform:translateX(-110%) } to { transform:translateX(240%) } } @media (prefers-reduced-motion:reduce) { .ft-orbit,.ft-icon-pop,.ft-scan { animation:none!important } }`}</style>
  <div className="pointer-events-none absolute inset-0 hidden overflow-hidden lg:block" aria-hidden="true">
