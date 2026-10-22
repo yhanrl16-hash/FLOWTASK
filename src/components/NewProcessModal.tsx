@@ -85,7 +85,6 @@ export const NewProcessModal: React.FC<NewProcessModalProps> = ({
   const [category, setCategory] = useState<ProcessCategory>('Distrato Bilateral');
 
   // Dados Cadastrais (Preenchimento Opcional)
-  const [taskName, setTaskName] = useState('');
   const [clientName, setClientName] = useState('');
   const [clientDoc, setClientDoc] = useState('');
   const [enterprise, setEnterprise] = useState('');
@@ -247,10 +246,19 @@ export const NewProcessModal: React.FC<NewProcessModalProps> = ({
     }
   };
 
+  // Nome padronizado e atualizado automaticamente conforme os dados do cadastro.
+  const taskName = [
+    clientId.trim(),
+    clientName.trim(),
+    (registry?.['Identificador'] || customValues['Identificador'] || lote).trim(),
+    (registry?.['Obra'] || enterprise || lookupWork).trim(),
+    (registry?.['Venda'] || saleNumber).trim(),
+  ].filter(Boolean).join(' - ');
+
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
     if (!taskName.trim() || !processNumber.trim()) {
-      setFormError('Preencha o nome da tarefa e o número do processo. Os dados cadastrais são opcionais.');
+      setFormError('Informe pelo menos um dado cadastral para gerar o nome da tarefa. O número do processo é obrigatório.');
       return;
     }
     if (processNumberExists(existingTasks, processNumber)) {
@@ -747,14 +755,15 @@ export const NewProcessModal: React.FC<NewProcessModalProps> = ({
                 <label className="block text-[11px] font-bold text-slate-700 mb-1">
                   Nome da Tarefa / Processo *
                 </label>
-                <input list={catalogListId("taskName")}
+                <input
                   type="text"
                   value={taskName}
-                  onChange={(e) => setTaskName(e.target.value)}
-                  placeholder={`Ex: Processo de ${category} - Lote ${quadra}/${lote}`}
-                  className="w-full text-xs p-2.5 bg-slate-50 border border-slate-300 rounded-lg font-medium focus:bg-white"
-                  required
+                  readOnly
+                  placeholder="ID - NOME - IDENTIFICADOR - OBRA - VENDA"
+                  title="Gerado automaticamente a partir dos dados cadastrais"
+                  className="w-full text-xs p-2.5 bg-slate-100 border border-slate-300 rounded-lg font-medium text-slate-800"
                 />
+                <p className="mt-1 text-[11px] text-slate-500">Preenchimento automático: ID do cliente - Nome - Identificador - Obra - Venda.</p>
               </div>
             </div>
           </div>
