@@ -3,6 +3,7 @@ import {InstallmentMaintenanceView} from './InstallmentMaintenanceView';
 import { NewBadge, useNewFeatures } from './NewBadge';
 import { AdministrativeCancellationOverview } from './AdministrativeCancellationOverview';
 import React, { useState } from 'react';
+import {useSessionDraftState} from '../hooks/useSessionDraftState';
 import {
   X,
   Clock,
@@ -98,7 +99,8 @@ export const ProcessDetailModal: React.FC<ProcessDetailModalProps> = ({
   onDeleteTask,
 }) => {
   const newFeatures = useNewFeatures();
-  const [activeTab, setActiveTab] = useState<
+  const draftScope=`process-detail:${task.id}`;
+  const [activeTab, setActiveTab] = useSessionDraftState<
     | 'maintenance'
     | 'resumo'
     | 'cliente'
@@ -113,37 +115,37 @@ export const ProcessDetailModal: React.FC<ProcessDetailModalProps> = ({
     | 'aprovacao'
     | 'pagamento'
     | 'historico'
-  >(task.category === 'Acordo Jurídico' ? 'acordo' : 'admin');
+  >(currentUser.id,draftScope,'activeTab',task.category === 'Acordo Jurídico' ? 'acordo' : 'admin');
 
-  const [isProcessHeaderExpanded, setIsProcessHeaderExpanded] = useState(false);
-  const [commentText, setCommentText] = useState('');
-  const [commentMention, setCommentMention] = useState('');
-  const [createAsPending, setCreateAsPending] = useState(false);
-  const [replyingToCommentId, setReplyingToCommentId] = useState<string | null>(null);
-  const [replyText, setReplyText] = useState('');
+  const [isProcessHeaderExpanded, setIsProcessHeaderExpanded] = useSessionDraftState(currentUser.id,draftScope,'isProcessHeaderExpanded',false);
+  const [commentText, setCommentText] = useSessionDraftState(currentUser.id,draftScope,'commentText','');
+  const [commentMention, setCommentMention] = useSessionDraftState(currentUser.id,draftScope,'commentMention','');
+  const [createAsPending, setCreateAsPending] = useSessionDraftState(currentUser.id,draftScope,'createAsPending',false);
+  const [replyingToCommentId, setReplyingToCommentId] = useSessionDraftState<string | null>(currentUser.id,draftScope,'replyingToCommentId',null);
+  const [replyText, setReplyText] = useSessionDraftState(currentUser.id,draftScope,'replyText','');
 
-  const [showAddPendingModal, setShowAddPendingModal] = useState(false);
-  const [newPendingDesc, setNewPendingDesc] = useState('');
-  const [newPendingAssignee, setNewPendingAssignee] = useState(currentUser.name);
-  const [newPendingDeadline, setNewPendingDeadline] = useState(
+  const [showAddPendingModal, setShowAddPendingModal] = useSessionDraftState(currentUser.id,draftScope,'showAddPendingModal',false);
+  const [newPendingDesc, setNewPendingDesc] = useSessionDraftState(currentUser.id,draftScope,'newPendingDesc','');
+  const [newPendingAssignee, setNewPendingAssignee] = useSessionDraftState(currentUser.id,draftScope,'newPendingAssignee',currentUser.name);
+  const [newPendingDeadline, setNewPendingDeadline] = useSessionDraftState(currentUser.id,draftScope,'newPendingDeadline',
     new Date(Date.now() + 24 * 3600 * 1000).toISOString().split('T')[0]
   );
-  const [newPendingNotes, setNewPendingNotes] = useState('');
+  const [newPendingNotes, setNewPendingNotes] = useSessionDraftState(currentUser.id,draftScope,'newPendingNotes','');
 
-  const [showAddDocModal, setShowAddDocModal] = useState(false);
-  const [newDocName, setNewDocName] = useState('');
+  const [showAddDocModal, setShowAddDocModal] = useSessionDraftState(currentUser.id,draftScope,'showAddDocModal',false);
+  const [newDocName, setNewDocName] = useSessionDraftState(currentUser.id,draftScope,'newDocName','');
   const [selectedDriveFile,setSelectedDriveFile]=useState<File|null>(null);
   const [driveUploading,setDriveUploading]=useState(false);
   const [driveError,setDriveError]=useState('');
-  const [newDocNotes, setNewDocNotes] = useState('');
+  const [newDocNotes, setNewDocNotes] = useSessionDraftState(currentUser.id,draftScope,'newDocNotes','');
   const [selectedDocForVersion, setSelectedDocForVersion] = useState<DocumentItem | null>(null);
-  const [versionNotes, setVersionNotes] = useState('');
+  const [versionNotes, setVersionNotes] = useSessionDraftState(currentUser.id,draftScope,'versionNotes','');
 
-  const [approvalDecision, setApprovalDecision] = useState<ApprovalDecision>('aprovado');
-  const [approvalJustification, setApprovalJustification] = useState('');
+  const [approvalDecision, setApprovalDecision] = useSessionDraftState<ApprovalDecision>(currentUser.id,draftScope,'approvalDecision','aprovado');
+  const [approvalJustification, setApprovalJustification] = useSessionDraftState(currentUser.id,draftScope,'approvalJustification','');
   const [approvalError, setApprovalError] = useState('');
 
-  const [paymentReceiptName, setPaymentReceiptName] = useState('');
+  const [paymentReceiptName, setPaymentReceiptName] = useSessionDraftState(currentUser.id,draftScope,'paymentReceiptName','');
   const [showDeleteModal, setShowDeleteModal] = useState(false);
 
   const currentStage = stages.find((s) => s.id === task.currentStageId);
@@ -678,10 +680,10 @@ export const ProcessDetailModal: React.FC<ProcessDetailModalProps> = ({
 
   // Funções de Exportação PDF e Arquivamento
   const [showArchiveModal, setShowArchiveModal] = useState(false);
-  const [archiveDestination, setArchiveDestination] = useState<
+  const [archiveDestination, setArchiveDestination] = useSessionDraftState<
     'Arquivo Geral' | 'Depto Financeiro' | 'Arquivo & Financeiro'
-  >(task.archiveDestination || 'Arquivo & Financeiro');
-  const [archiveNotes, setArchiveNotes] = useState(task.archiveNotes || '');
+  >(currentUser.id,draftScope,'archiveDestination',task.archiveDestination || 'Arquivo & Financeiro');
+  const [archiveNotes, setArchiveNotes] = useSessionDraftState(currentUser.id,draftScope,'archiveNotes',task.archiveNotes || '');
   const [isExportingPdf, setIsExportingPdf] = useState(false);
   const [pdfExportError,setPdfExportError]=useState('');
 
@@ -1294,8 +1296,8 @@ export const ProcessDetailModal: React.FC<ProcessDetailModalProps> = ({
 
           {activeTab === 'admin' && (
             <div className="space-y-5">
-              <AdministrativeCancellationOverview key={`${task.id}:${JSON.stringify(task.adminCancellationData)}:${task.distratoData?.totalToReceive}`} task={task} onSave={handleUpdateAdminCancellation} onExport={(data,updatedTaskPartial) => exportProcessFullPDF({ ...task, ...updatedTaskPartial, adminCancellationData: data }, stages)} />
-              <details className="rounded-xl border border-slate-200 bg-white"><summary className="cursor-pointer px-4 py-3 text-sm font-semibold text-slate-600">Conferência detalhada e cálculos administrativos</summary><div className="p-4"><CancelamentoAdminTab key={`${task.id}:${JSON.stringify(task.adminCancellationData)}`} task={task} now={now} onUpdateAdminCancellation={handleUpdateAdminCancellation} onInsertCommentIntoTask={handleInsertStandardComment} canEdit={true} /></div></details>
+              <AdministrativeCancellationOverview key={`${task.id}:${JSON.stringify(task.adminCancellationData)}:${task.distratoData?.totalToReceive}`} task={task} userId={currentUser.id} onSave={handleUpdateAdminCancellation} onExport={(data,updatedTaskPartial) => exportProcessFullPDF({ ...task, ...updatedTaskPartial, adminCancellationData: data }, stages)} />
+              <details className="rounded-xl border border-slate-200 bg-white"><summary className="cursor-pointer px-4 py-3 text-sm font-semibold text-slate-600">Conferência detalhada e cálculos administrativos</summary><div className="p-4"><CancelamentoAdminTab key={`${task.id}:${JSON.stringify(task.adminCancellationData)}`} task={task} userId={currentUser.id} now={now} onUpdateAdminCancellation={handleUpdateAdminCancellation} onInsertCommentIntoTask={handleInsertStandardComment} canEdit={true} /></div></details>
             </div>
           )}
 
