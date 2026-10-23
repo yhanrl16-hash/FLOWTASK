@@ -8,6 +8,8 @@ export interface EditableSettings { rules: CalculationRule[]; templates: Record<
 export const SETTINGS_KEY = 'flowtask_advanced_settings_v1';
 export const PROCESS_KINDS: ProcessKind[] = ['Distrato Unilateral', 'Distrato Bilateral', 'Acordo Jurídico'];
 export const VARIABLES: { key: string; label: string; numeric?: boolean }[] = [
+  { key: 'PGTO_NUMNF', label: 'Número da nota fiscal (pagamento)' },
+  { key: 'PGTO_NOMEFORNECEDOR', label: 'Nome do fornecedor (pagamento)' },
   { key: 'processNumber', label: 'Número do processo' }, { key: 'taskName', label: 'Nome do processo' },
   { key: 'category', label: 'Tipo do processo' }, { key: 'clientId', label: 'ID do cliente' },
   { key: 'clientName', label: 'Nome do cliente' }, { key: 'clientDoc', label: 'CPF/CNPJ' },
@@ -44,6 +46,13 @@ export function loadAdvancedSettings(): EditableSettings {
   } catch { return structuredClone(DEFAULT_ADVANCED_SETTINGS); }
 }
 export function getVariable(task: ProcessTask, key: string): string | number {
+  // Os identificadores PGTO_ são colunas do cadastro importado, não campos do processo.
+  // Aceita variações de maiúsculas e espaços sem alterar os dados armazenados.
+  if (key === 'PGTO_NUMNF' || key === 'PGTO_NOMEFORNECEDOR') {
+    const wanted = key.toUpperCase();
+    const entry = Object.entries(task.customFields || {}).find(([field]) => field.trim().toUpperCase() === wanted);
+    return entry?.[1]?.trim() || '';
+  }
   if (key.startsWith('cadastro.')) return task.customFields?.[key.slice(9)] || '';
   if (!VARIABLES.some(v => v.key === key)) return '';
   const value = key.split('.').reduce<unknown>((obj, part) => obj && typeof obj === 'object' ? (obj as Record<string, unknown>)[part] : undefined, task);
