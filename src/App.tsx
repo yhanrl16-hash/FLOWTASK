@@ -45,7 +45,7 @@ import { CommentGeneratorView } from './components/CommentGeneratorView';
 import { EditProcessModal } from './components/EditProcessModal';
 import { RulesAndCalcConfigView } from './components/RulesAndCalcConfigView';
 import { User as FirebaseUser } from 'firebase/auth';
-import { useSessionDraftState } from './hooks/useSessionDraftState';
+import { readSessionDraft, useSessionDraftState, writeSessionDraft } from './hooks/useSessionDraftState';
 import { auth, initAuth, googleSignIn, disconnectSheets } from './services/googleAuth';
 import { syncAllTasksToSpreadsheet } from './services/googleSheets';
 import { GoogleSheetsModal } from './components/GoogleSheetsModal';
@@ -94,7 +94,15 @@ export function App() {
   };
   const [notifications, setNotifications] = useState<NotificationItem[]>([]);
   const [currentView, setCurrentView] = useSessionDraftState<NavView>(currentUser.id,'app-navigation','currentView','dashboard');
-  const [aboutTermsConfirmed,setAboutTermsConfirmed]=useState(false);
+  // One confirmation per authenticated browser session, resilient to screen remounts.
+  const [aboutTermsConfirmed,setAboutTermsConfirmed]=useState(
+    ()=>readSessionDraft(currentUser.id,'about-flowtask','terms-confirmed',false),
+  );
+  const confirmAboutTerms=()=>{
+    // Persist synchronously so an auth/profile refresh cannot reopen the dialog.
+    writeSessionDraft(currentUser.id,'about-flowtask','terms-confirmed',true);
+    setAboutTermsConfirmed(true);
+  };
   const [settingsTab, setSettingsTab] = useSessionDraftState<'general' | 'accounts' | 'rules' | 'stages' | 'audit' | 'imports' | 'preferences' | 'report_templates'>(currentUser.id,'app-navigation','settingsTab','general');
 
   // Google Sheets & Authentication States
@@ -976,7 +984,7 @@ export function App() {
           )}
 
           {currentView === 'about' && (
-            <AboutAppView onDecline={exitAccount} confirmed={aboutTermsConfirmed} onConfirm={()=>setAboutTermsConfirmed(true)} />
+            <AboutAppView onDecline={exitAccount} confirmed={aboutTermsConfirmed} onConfirm={confirmAboutTerms} />
           )}
 
           {currentView === 'audit' && (
