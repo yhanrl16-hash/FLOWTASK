@@ -6,6 +6,7 @@ import type {PaymentAllocations} from '../utils/paymentAllocations';
 import {buildFinancialSummary,FinancialSummarySource} from '../utils/financialSummary';
 import {ConfiguredDataLists,ConfiguredProcessFields} from './ConfiguredProcessFields';
 import {catalogListId,snapshotFieldLabels,allowedCostItems} from '../services/formCatalog';
+import {LoteamentoSelect} from './LoteamentoSelect';
 import { IptuPeriodFields, AdditionalRevenueFields } from './AdministrativeChargeFields';
 import { optionalIptuPeriod, additionalRevenueTotal } from '../utils/administrativeCharges';
 import type { AdditionalRevenue, AnnualRevenue } from '../types';
@@ -711,11 +712,9 @@ export const NewProcessModal: React.FC<NewProcessModalProps> = ({
                 <label className="block text-[11px] font-bold text-slate-700 mb-1">
                   Loteamento
                 </label>
-                <input list={catalogListId("loteamento")}
-                  type="text"
+                <LoteamentoSelect
                   value={loteamento}
-                  onChange={(e) => setLoteamento(e.target.value)}
-                  placeholder="Ex: Loteamento Residencial Ipês Premium"
+                  onChange={setLoteamento}
                   className="w-full text-xs p-2.5 bg-slate-50 border border-slate-300 rounded-lg focus:bg-white"
                 />
               </div>
