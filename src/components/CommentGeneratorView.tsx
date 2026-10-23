@@ -1,4 +1,5 @@
 import React,{useMemo,useState} from 'react';
+import {MunicipalTitleFeeGenerator} from './MunicipalTitleFeeGenerator';
 import type {ProcessTask} from '../types';
 import {integerExtenso,moneyExtenso,parseBRL,describeInstallments} from '../utils/commentInstallments';
 import {VARIABLES,loadAdvancedSettings,renderConfiguredTemplate} from '../services/advancedSettings';
@@ -6,7 +7,7 @@ import {VARIABLES,loadAdvancedSettings,renderConfiguredTemplate} from '../servic
 export const CommentGeneratorView:React.FC<{tasks:ProcessTask[]}>=({tasks})=>{
  const [taskId,setTaskId]=useState('');
  const [model,setModel]=useState('official');
- const models=[['official','Comentário oficial do processo'],['payment','Comentário de pagamento / tesouraria'],['taxes','IPTU/TAXAS – EMPRESA'],['taxes_history','HISTÓRICO CONTÁBIL – IPTU/TAXAS – EMPRESA'],['all_history','HISTÓRICO CONTÁBIL – TODOS OS DISTRATOS'],['unilateral_with','RESTITUIÇÃO UNILATERAL COM IPTU/TAXAS'],['unilateral_without','RESTITUIÇÃO UNILATERAL SEM IPTU/TAXAS'],['refund_without','RESTITUIÇÃO SEM IPTU'],['refund_with','RESTITUIÇÃO COM IPTU'],['amort_without','AMORTIZAÇÃO SEM IPTU'],['amort_with','AMORTIZAÇÃO COM IPTU'],['sentence_payment','SENTENÇA – PAGAMENTO JUDICIAL'],['sentence_history','SENTENÇA – HISTÓRICO CONTÁBIL']] as const;
+ const models=[['official','Comentário oficial do processo'],['payment','Comentário de pagamento / tesouraria'],['taxes','IPTU/TAXAS – EMPRESA'],['taxes_history','HISTÓRICO CONTÁBIL – IPTU/TAXAS – EMPRESA'],['all_history','HISTÓRICO CONTÁBIL – TODOS OS DISTRATOS'],['unilateral_with','RESTITUIÇÃO UNILATERAL COM IPTU/TAXAS'],['unilateral_without','RESTITUIÇÃO UNILATERAL SEM IPTU/TAXAS'],['refund_without','RESTITUIÇÃO SEM IPTU'],['refund_with','RESTITUIÇÃO COM IPTU'],['amort_without','AMORTIZAÇÃO SEM IPTU'],['amort_with','AMORTIZAÇÃO COM IPTU'],['sentence_payment','SENTENÇA – PAGAMENTO JUDICIAL'],['sentence_history','SENTENÇA – HISTÓRICO CONTÁBIL'],['municipal_title_fee','TAXA DE TROCA DE TITULARIDADE — COMENTÁRIO, HISTÓRICO E ARQUIVO']] as const;
  const kind=model==='payment'?'payment':'process';
  const [custom,setCustom]=useState('');
  const [message,setMessage]=useState('');
@@ -66,6 +67,7 @@ export const CommentGeneratorView:React.FC<{tasks:ProcessTask[]}>=({tasks})=>{
     <label className="text-sm font-semibold">Processo<select className="mt-1 block w-full rounded-lg border p-2" value={taskId} onChange={e=>{setTaskId(e.target.value);setCustom('');setTemplateMode(false);setDrafts({});setConfirmed({});}}><option value="">Selecione um processo</option>{tasks.map(t=><option key={t.id} value={t.id}>{t.processNumber} — {t.clientName}</option>)}</select></label>
     <label className="text-sm font-semibold">Modelo de comentário<select className="mt-1 block w-full rounded-lg border p-2" value={model} onChange={e=>{setModel(e.target.value);setCustom('');setTemplateMode(false);setDrafts({});setConfirmed({});}}>{models.map(([id,label])=><option key={id} value={id}>{label}</option>)}</select></label>
    </div>
+   {model==='municipal_title_fee'?<MunicipalTitleFeeGenerator key={taskId} task={selected}/>:<>
    <label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={manualMode} onChange={e=>setManualMode(e.target.checked)}/>Digitar dados manualmente (inclusive sem selecionar processo)</label>
    {manualMode&&<div className="rounded-xl border border-indigo-100 bg-indigo-50/40 p-4 space-y-3"><h3 className="font-semibold text-sm">Preenchimento manual</h3><p className="text-xs text-slate-600">Preencha somente os campos necessários ao modelo escolhido. Os valores digitados substituem os dados automáticos na prévia.</p><div className="grid gap-3 sm:grid-cols-2">{editableFields.map(field=><label key={field.key} className="text-xs font-medium">{field.label}<input className="mt-1 block w-full rounded border bg-white p-2 text-sm" value={manual[field.key]||''} onChange={e=>updateManual(field.key,e.target.value)} placeholder={field.numeric?'Ex.: 1.250,00':'Digite aqui'}/></label>)}</div><button type="button" className="rounded border px-3 py-2 text-xs" onClick={()=>setManual({})}>Limpar dados digitados</button></div>}
    {selected&&<div className="rounded-lg bg-indigo-50 p-3 text-sm"><strong>{selected.category}</strong><p>{selected.clientName} · {selected.enterprise||selected.loteamento||'Empreendimento não informado'}</p></div>}
@@ -81,6 +83,7 @@ export const CommentGeneratorView:React.FC<{tasks:ProcessTask[]}>=({tasks})=>{
    <div className="flex flex-wrap gap-2"><button type="button" disabled={!output.trim()||pendingCount>0} onClick={async()=>{try{await navigator.clipboard.writeText(output);setMessage('Comentário copiado.');}catch{setMessage('Não foi possível copiar automaticamente. Selecione o texto da prévia.');}}} className="rounded-lg bg-indigo-700 px-4 py-2 text-sm font-semibold text-white disabled:opacity-50">Copiar comentário</button><button type="button" onClick={()=>{setCustom('');setTemplateMode(false);setMessage('');}} className="rounded-lg border px-4 py-2 text-sm">Restaurar modelo</button></div>
    {message&&<p role="status" className="text-sm text-slate-600">{message}</p>}
    <p className="text-xs text-slate-500">Os modelos de processo e pagamento são configurados em Configurações gerais. Os demais são rascunhos editáveis e devem ser conferidos antes de uso. Esta ferramenta respeita os dados existentes e não altera cálculos, permissões ou registros.</p>
+   </>}
   </section>
  </div>;
 };
