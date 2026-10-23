@@ -1,10 +1,11 @@
 import type {AdministrativeCancellationData,DistratoScreenData,SettlementAgreementData,ProcessCategory} from '../types';
+import type { PaymentAllocations } from './paymentAllocations';
 import {administrativeChargeSummary} from './administrativeCharges';
 import {calculateDistratoTotals} from './processCalculations';
 import {getAdministrativeRefund} from './refundDeductions';
 import {allowedCostItems} from '../services/formCatalog';
 
-export type FinancialSummarySource={category:ProcessCategory;distratoData?:Partial<DistratoScreenData>;agreementData?:Partial<SettlementAgreementData>;adminCancellationData?:Partial<AdministrativeCancellationData>;paymentDate?:string;paymentProcessNumber?:string;};
+export type FinancialSummarySource={category:ProcessCategory;distratoData?:Partial<DistratoScreenData>;agreementData?:Partial<SettlementAgreementData>;adminCancellationData?:Partial<AdministrativeCancellationData>;paymentDate?:string;paymentProcessNumber?:string;paymentAllocations?:PaymentAllocations;};
 export const FINANCIAL_SUMMARY_RULES=[
  {id:'paid',title:'Total pago',formula:'Principal + juros + correção + acréscimos − descontos concedidos + cessão de direitos.',detail:'O resumo utiliza os totais gravados no processo. As operações oficiais personalizadas continuam disponíveis em Configurar Cálculos e Textos.'},
  {id:'retention',title:'Retenção de 0% a 100%',formula:'Retenção = total pago × percentual ÷ 100.',detail:'Arredondamento em centavos; 100% de retenção deixa zero nessa base de restituição, antes dos demais lançamentos.'},
