@@ -5,6 +5,49 @@ export type ExtraField = { id: string; label: string; kind: 'text' | 'number' | 
 export type FormCatalog = { costTypes: CostType[]; options: Record<string, string[]>; fields: ExtraField[] };
 export const FORM_CATALOG_KEY = 'flowtask_form_catalog_v1';
 export const CATEGORIES: ProcessCategory[] = ['Distrato Unilateral', 'Distrato Bilateral', 'Acordo Jurídico'];
+export const DEFAULT_LOTEAMENTOS = [
+  'CAMPO BELLO (ICONE)',
+  'CAMPO BELLO LUZ (CBLUZ)',
+  'COND. PRIVILLEGE (CONP)',
+  'FLOR DO CERRADO (RCJI)',
+  'JARDIM BOULEVARD (FFR)',
+  'JARDIM DOS IPES (B1)',
+  'JARDIM DOS IPES (G6)',
+  'JARDIM DOS IPES I (A3)',
+  'JARDIM DOS IPES II (A4)',
+  'JARDIM DOS IPES III (A5)',
+  'JARDIM EUROPA (P4)',
+  'LAGUNA I (LAGUN)',
+  'LAGUNA II (ITAGY)',
+  'LAGUNA III (L6)',
+] as const;
+
+/** Igualdade sem diferenças de espaços, acentuação ou caixa. */
+export const loteamentoKey = (value:string):string =>
+  value.trim().replace(/\s+/g,' ').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLocaleUpperCase('pt-BR');
+
+/** Lista padrão + opções cadastradas, sem duplicatas nem eliminação de dados anteriores. */
+export function getLoteamentoOptions(catalog:Pick<FormCatalog,'options'> = loadFormCatalog()):string[] {
+  const names=[...DEFAULT_LOTEAMENTOS,...(catalog.options.loteamento||[])];
+  const seen=new Set<string>();
+  return names.map(n=>n.trim().replace(/\s+/g,' ')).filter(n=>{
+    if(!n)return false;
+    const key=loteamentoKey(n);
+    if(seen.has(key))return false;
+    seen.add(key);
+    return true;
+  });
+}
+
+export function resolveLoteamentoOption(value:string, catalog:Pick<FormCatalog,'options'> = loadFormCatalog()):string {
+  const key=loteamentoKey(value);
+  return getLoteamentoOptions(catalog).find(candidate=>loteamentoKey(candidate)===key)||value.trim();
+}
+
+export function isConfiguredLoteamento(value:string,catalog:Pick<FormCatalog,'options'> = loadFormCatalog()):boolean {
+  return !value.trim() || getLoteamentoOptions(catalog).some(candidate=>loteamentoKey(candidate)===loteamentoKey(value));
+}
+
 export const FORM_OPTION_FIELDS: Record<string, string> = {
   enterprise: 'Obra / empreendimento', lookupWork: 'Código / nome da obra para consulta', loteamento: 'Loteamento', companySpe: 'Empresa / SPE', department: 'Departamento', terminationReason: 'Motivo do cancelamento', taskName: 'Nome da tarefa / processo', quadra: 'Quadra', lote: 'Lote', sublote: 'Sublote / etapa', cartorioName: 'Cartório',cartorioNumber:'Número da notificação', cartorioStatus: 'Situação da notificação', clientId: 'Código do cliente', clientName: 'Nome do cliente', clientDoc: 'CPF / CNPJ', saleNumber: 'Número da venda', processNumber: 'Número do processo', iptuPeriod: 'Período do IPTU no acordo'
 };
