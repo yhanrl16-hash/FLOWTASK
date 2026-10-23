@@ -442,6 +442,8 @@ export interface InstallmentMaintenanceData {
 }
 
 export interface ProcessTask {
+  /** Dados de pagamento independentes para IPTU, custas e saldo provisionado. */
+  paymentAllocations?: import('../utils/paymentAllocations').PaymentAllocations;
   /** Data prevista/registrada do pagamento do saldo, não altera cálculos financeiros. */
   paymentDate?: string; // YYYY-MM-DD
   /** Referência ao processo administrativo de pagamento do provisionado. */
