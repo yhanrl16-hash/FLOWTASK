@@ -23,8 +23,10 @@ A exclusão da identidade ocorre após retirar os registros de autorização; se
 ## Publicação e verificação
 
 1. Verificar GitHub Actions: `Verificar compilação FLOWTASK`, incluindo `node --check functions/index.js` e `tests/accessRemovalIntegrity.test.mjs`.
-2. Publicar as **Cloud Functions** por `Actions > Publicar convites Firebase > Run workflow`, após confirmar que `FIREBASE_SERVICE_ACCOUNT_FLOWTASK` tem as permissões necessárias. Essa publicação não acontece com o build do Cloudflare.
-3. Confirmar publicação de `firestore.rules` em `Actions > Publicar regras Firestore FLOWTASK`. O frontend não publica regras.
+2. **Publicar primeiro `firestore.rules`** em `Actions > Publicar regras Firestore FLOWTASK`, confirmando sucesso. As regras novas impedem que um administrador secundário excluído se recadastre automaticamente.
+3. Publicar as **Cloud Functions** por `Actions > Publicar convites Firebase > Run workflow`, após confirmar que `FIREBASE_SERVICE_ACCOUNT_FLOWTASK` tem as permissões necessárias. Essa publicação não acontece com o build do Cloudflare.
 4. Publicar o frontend no Cloudflare e verificar o comportamento com contas de teste, sem excluir dados reais na validação.
 
 Cloud Functions, Firestore Rules e Cloudflare são implantações independentes. Não considerar uma alteração ativa em produção apenas por existir commit em `main`.
+
+**Atenção:** se a publicação das regras falhar, não habilite a exclusão de administradores secundários em produção, pois a versão antiga das regras pode permitir que se cadastrem novamente. Verifique também permissões da API Firebase Rules no IAM.
