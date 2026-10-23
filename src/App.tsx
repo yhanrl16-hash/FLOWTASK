@@ -38,6 +38,7 @@ import { AuditLogView } from './components/AuditLogView';
 import { SystemPreferencesView } from './components/SystemPreferencesView';
 import { AboutAppView } from './components/AboutAppView';
 import { AdvancedSettingsView } from './components/AdvancedSettingsView';
+import { BlankReportTemplateSettings } from './components/BlankReportTemplateSettings';
 import { CommentGeneratorView } from './components/CommentGeneratorView';
 import { EditProcessModal } from './components/EditProcessModal';
 import { RulesAndCalcConfigView } from './components/RulesAndCalcConfigView';
@@ -91,7 +92,7 @@ export function App() {
   };
   const [notifications, setNotifications] = useState<NotificationItem[]>([]);
   const [currentView, setCurrentView] = useSessionDraftState<NavView>(currentUser.id,'app-navigation','currentView','dashboard');
-  const [settingsTab, setSettingsTab] = useSessionDraftState<'general' | 'accounts' | 'rules' | 'stages' | 'audit' | 'imports' | 'preferences'>(currentUser.id,'app-navigation','settingsTab','general');
+  const [settingsTab, setSettingsTab] = useSessionDraftState<'general' | 'accounts' | 'rules' | 'stages' | 'audit' | 'imports' | 'preferences' | 'report_templates'>(currentUser.id,'app-navigation','settingsTab','general');
 
   // Google Sheets & Authentication States
   const [firebaseUser, setFirebaseUser] = useState<FirebaseUser | null>(null);
@@ -911,6 +912,7 @@ export function App() {
                 {([
                   ['general', 'Configurações gerais'],
                   ['preferences', 'Preferências administrativas'],
+                  ['report_templates', 'Modelos de relatórios'],
                   ['accounts', 'Usuários e departamentos'],
                   ['rules', 'Regras e cálculos'],
                   ['stages', 'Etapas dos processos'],
@@ -945,6 +947,7 @@ export function App() {
               </div>}
               {settingsTab === 'audit' && <div className="rounded-xl border bg-white p-5 space-y-4"><h2 className="text-lg font-semibold">Auditoria de processos</h2><p className="text-sm text-slate-600">Quando ativada, registra movimentações e exclusões em uma coleção separada no Firestore, preservando os registros após excluir processos.</p><label className="flex items-center gap-3"><input type="checkbox" checked={auditEnabled} disabled={currentUser.role!=='Administrador'} onChange={async e=>{try{await setAuditEnabled(e.target.checked);}catch(err){setAuditError(String(err));}}}/><span className="font-semibold">Ativar auditoria compartilhada</span></label>{auditError&&<p className="text-sm text-red-600">{auditError}</p>}</div>}
               {settingsTab === 'preferences' && <SystemPreferencesView isAdmin={currentUser.role === 'Administrador'} />}
+              {settingsTab === 'report_templates' && <BlankReportTemplateSettings />}
               {settingsTab === 'general' && <AdvancedSettingsView tasks={tasks} isAdmin={currentUser.role === 'Administrador'} accessToken={accessToken} />}
               {settingsTab === 'accounts' && currentUser.role === 'Administrador' && <AccountManagementView />}
               {settingsTab === 'rules' && <RulesAndCalcConfigView />}
