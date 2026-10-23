@@ -1,4 +1,5 @@
 import {exitAccount} from '../services/accountAccess';
+import { OnlineUsersPanel } from './OnlineUsersPanel';
 import React, { useState } from 'react';
 import {
   Clock,
@@ -182,6 +183,8 @@ export const Navbar: React.FC<NavbarProps> = ({
               <Plus className="w-4 h-4" />
               <span className="hidden sm:inline">Nova Tarefa</span>
             </button>
+
+            <OnlineUsersPanel currentUser={currentUser} />
 
             <div className="relative">
               <button
