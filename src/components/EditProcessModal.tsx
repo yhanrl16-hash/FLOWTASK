@@ -76,6 +76,8 @@ export const EditProcessModal: React.FC<EditProcessModalProps> = ({
   onDeleteTask,
 }) => {
   const [taskName, setTaskName] = useState(task.taskName);
+  const [paymentDate, setPaymentDate] = useState(task.paymentDate || '');
+  const [paymentProcessNumber, setPaymentProcessNumber] = useState(task.paymentProcessNumber || '');
   const [processNumber, setProcessNumber] = useState(task.processNumber);
   const [category, setCategory] = useState<ProcessCategory>(
     task.category || 'Distrato Bilateral'
@@ -522,6 +524,8 @@ export const EditProcessModal: React.FC<EditProcessModalProps> = ({
       id: `aud-edit-${Date.now()}`,
       taskId: task.id,
       processNumber: processNumber.trim(),
+      paymentDate: paymentDate || undefined,
+      paymentProcessNumber: paymentProcessNumber.trim() || undefined,
       timestamp: nowIso,
       user: currentUser.name,
       action: 'Edição Completa do Processo',
@@ -1271,7 +1275,7 @@ export const EditProcessModal: React.FC<EditProcessModalProps> = ({
             </div>
           )}
 
-          <FinancialSummary source={financialSummarySource}/>
+          <FinancialSummary source={financialSummarySource} paymentDetails={{date:paymentDate,process:paymentProcessNumber}} onPaymentDetailsChange={details=>{setPaymentDate(details.date);setPaymentProcessNumber(details.process);}}/>
 
           {/* Footer Actions */}
           <div className="flex items-center justify-between pt-4 border-t border-slate-200">
