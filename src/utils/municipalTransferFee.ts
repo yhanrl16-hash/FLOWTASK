@@ -19,6 +19,16 @@ export type MunicipalFeeOutput = {
  missing:MunicipalFeeField[];
 };
 
+export const MUNICIPAL_PREFEITURAS = [
+ {cidade:'PORTO NACIONAL',uf:'TO',codigo:'19371'},
+ {cidade:'SORRISO',uf:'MT',codigo:'22499'},
+ {cidade:'PALMAS',uf:'TO',codigo:'8702'},
+ {cidade:'GURUPI',uf:'TO',codigo:'20036'},
+ {cidade:'PORANGATU',uf:'GO',codigo:'22810'},
+ {cidade:'ARAPORÃ',uf:'MG',codigo:'37576'},
+ {cidade:'ARAGUAÍNA',uf:'TO',codigo:'19464'},
+].map(item=>({...item,nome:`PREFEITURA MUNICIPAL DE ${item.cidade}`})) as Array<{cidade:string;uf:string;codigo:string;nome:string}>;
+
 export const DESCRICAO_INSUMO_OPTIONS = ['CLIENTE À REEMBOLSAR', 'DESPESAS DE LOTE EM ESTOQUE', 'NÃO RECUPERÁVEL'] as const;
 
 export const MUNICIPAL_FEE_FIELDS:{
@@ -28,7 +38,7 @@ export const MUNICIPAL_FEE_FIELDS:{
  type?:'date';
  help?:string;
 }[]=[
- {key:'fornecedor',label:'Fornecedor / cheque nominal',placeholder:'Ex.: PREFEITURA MUNICIPAL DE GURUPI'},
+ {key:'fornecedor',label:'Fornecedor / cheque nominal',placeholder:'Selecione a prefeitura municipal'},
  {key:'uf',label:'UF do município',placeholder:'Ex.: TO'},
  {key:'descricaoTaxa',label:'Natureza da taxa',placeholder:'Ex.: TAXA DE TROCA DE TITULARIDADE'},
  {key:'ano',label:'Ano de referência',placeholder:'Ex.: 2026'},
@@ -94,6 +104,9 @@ export function buildMunicipalFeeOutputs(values:MunicipalFeeValues):MunicipalFee
  if(!money)invalid.add('valor');
  if(!validYear)invalid.add('ano');
  if(!validUf)invalid.add('uf');
+ const prefeitura=MUNICIPAL_PREFEITURAS.find(item=>item.nome===fields.fornecedor);
+ if(!prefeitura)invalid.add('fornecedor');
+ if(prefeitura && prefeitura.uf!==fields.uf)invalid.add('uf');
  if(!validDate)invalid.add('dataPagamento');
  if(!DESCRICAO_INSUMO_OPTIONS.includes(fields.descricaoInsumo as typeof DESCRICAO_INSUMO_OPTIONS[number]))invalid.add('descricaoInsumo');
  const text=(key:MunicipalFeeField,alias?:string)=>{
