@@ -1,5 +1,5 @@
 import React from 'react';
-import { ChevronDown, FileText, ShieldCheck, LockKeyhole, Scale, Users, AlertTriangle, ExternalLink } from 'lucide-react';
+import { ChevronDown, FileText, ShieldCheck, LockKeyhole, Scale, Users, ExternalLink } from 'lucide-react';
 import { FLOWTASK_POLICIES, POLICY_UPDATED_AT } from '../content/flowtaskPolicies';
 
 /**
@@ -74,22 +74,8 @@ export const AboutAppView: React.FC = () => (
         </div>
       </section>
 
-      <section aria-labelledby="review-heading" className="mt-5 rounded-xl border border-amber-700/30 bg-amber-950/20 p-4">
-        <div className="flex items-start gap-3">
-          <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-amber-300" aria-hidden="true" />
-          <div>
-            <h2 id="review-heading" className="text-sm font-semibold text-amber-100">Informações institucionais a confirmar</h2>
-            <p className="mt-1 text-xs leading-6 text-neutral-300">
-              Esta política é uma minuta informativa. Para sua adoção oficial, a organização responsável deve informar o
-              controlador dos dados, o canal de atendimento aos titulares, os prazos de retenção e as integrações efetivamente utilizadas.
-              Os controles citados como recomendação dependem de implementação técnica específica.
-            </p>
-          </div>
-        </div>
-      </section>
-
       <footer className="mt-5 space-y-2 border-t border-neutral-800 pt-4 text-xs leading-5 text-neutral-400">
-        <p>Documento atualizado em {POLICY_UPDATED_AT}. A simples visualização não constitui aceite eletrônico ou consentimento para tratamento de dados.</p>
+        <p>Documento atualizado em {POLICY_UPDATED_AT}. Para entrar no FLOWTASK, o usuário deve ter confirmado, na etapa obrigatória de acesso, sua ciência e concordância com as Políticas de Privacidade, Segurança e os Termos de Uso. Esse aceite não substitui as bases legais exigidas pela LGPD para o tratamento de dados.</p>
         <div className="flex flex-wrap gap-x-5 gap-y-2">
           <a
             href="https://www.planalto.gov.br/ccivil_03/_ato2015-2018/2018/lei/l13709.htm"
