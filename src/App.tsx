@@ -94,6 +94,7 @@ export function App() {
   };
   const [notifications, setNotifications] = useState<NotificationItem[]>([]);
   const [currentView, setCurrentView] = useSessionDraftState<NavView>(currentUser.id,'app-navigation','currentView','dashboard');
+  const [aboutTermsConfirmed,setAboutTermsConfirmed]=useState(false);
   const [settingsTab, setSettingsTab] = useSessionDraftState<'general' | 'accounts' | 'rules' | 'stages' | 'audit' | 'imports' | 'preferences' | 'report_templates'>(currentUser.id,'app-navigation','settingsTab','general');
 
   // Google Sheets & Authentication States
@@ -975,7 +976,7 @@ export function App() {
           )}
 
           {currentView === 'about' && (
-            <AboutAppView onDecline={exitAccount} />
+            <AboutAppView onDecline={exitAccount} confirmed={aboutTermsConfirmed} onConfirm={()=>setAboutTermsConfirmed(true)} />
           )}
 
           {currentView === 'audit' && (
