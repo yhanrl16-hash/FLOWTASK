@@ -77,6 +77,8 @@ export const NewProcessModal: React.FC<NewProcessModalProps> = ({
   const [clientId, setClientId] = useState('');
   const [formError, setFormError] = useState<string | null>(null);
   const [saleNumber, setSaleNumber] = useState('');
+  const [paymentDate, setPaymentDate] = useState('');
+  const [paymentProcessNumber, setPaymentProcessNumber] = useState('');
   const [lookupWork, setLookupWork] = useState('');
   const [registry, setRegistry] = useState<CadastroVenda | null>(null);
   const [lookupLoading, setLookupLoading] = useState(false);
@@ -370,6 +372,8 @@ export const NewProcessModal: React.FC<NewProcessModalProps> = ({
     const newTaskBase: ProcessTask = {
       id: typeof crypto !== 'undefined' && 'randomUUID' in crypto ? crypto.randomUUID() : `task-${Date.now()}`,
       processNumber: processNumber.trim(),
+      paymentDate: paymentDate || undefined,
+      paymentProcessNumber: paymentProcessNumber.trim() || undefined,
       customFields: { ...(registry || {}), ...customValues, 'Venda': saleNumber, 'Obra': registry?.['Obra'] || lookupWork },
       customFieldLabels: snapshotFieldLabels(),
       taskName: taskName.trim(),
@@ -1245,7 +1249,7 @@ export const NewProcessModal: React.FC<NewProcessModalProps> = ({
             </div>
           </div>
 
-          <FinancialSummary source={financialSummarySource}/>
+          <FinancialSummary source={financialSummarySource} paymentDetails={{date:paymentDate,process:paymentProcessNumber}} onPaymentDetailsChange={details=>{setPaymentDate(details.date);setPaymentProcessNumber(details.process);}}/>
 
           {/* Footer Buttons */}
           <div className="flex items-center justify-end gap-3 pt-4 border-t border-slate-200">
