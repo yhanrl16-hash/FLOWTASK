@@ -113,3 +113,98 @@ exports.revokeSecureInvitation = onCall(async request => {
   });
   return { revoked: true };
 });
+
+
+/**
+ * Remove a managed FLOWTASK identity, pending request or invitation.
+ * Firebase Authentication deletion is privileged and never performed in the browser.
+ * Process records, audit history and policy-acceptance records are intentionally retained.
+ */
+exports.removeManagedAccess = onCall(async request => {
+  await requireAdmin(request);
+  const kind = request.data?.kind;
+  const uid = String(request.data?.uid || "").trim();
+  const suppliedEmail = cleanEmail(request.data?.email);
+  if (!["account", "request", "invitation"].includes(kind))
+    fail("invalid-argument", "Tipo de exclusão inválido.");
+  if ((kind === "account" || kind === "request") && (!uid || uid.length > 128 || uid.includes("/")))
+    fail("invalid-argument", "Identificador de usuário inválido.");
+  if (kind === "invitation" && !/^\S+@\S+\.\S+$/.test(suppliedEmail))
+    fail("invalid-argument", "E-mail do convite inválido.");
+
+  const accountRef = uid ? db.collection("flowtaskAccounts").doc(uid) : null;
+  const requestRef = uid ? db.collection("flowtaskAccessRequests").doc(uid) : null;
+  const [accountDoc, requestDoc] = await Promise.all([
+    accountRef ? accountRef.get() : Promise.resolve(null),
+    requestRef ? requestRef.get() : Promise.resolve(null)
+  ]);
+
+  if (kind === "account" && !accountDoc?.exists)
+    fail("not-found", "O usuário não existe no cadastro FLOWTASK.");
+  if (kind === "request" && (!requestDoc?.exists || requestDoc.data().status !== "pending"))
+    fail("not-found", "Solicitação pendente não encontrada.");
+
+  const email = kind === "account" ? cleanEmail(accountDoc.data().email)
+    : kind === "request" ? cleanEmail(requestDoc.data().email)
+    : suppliedEmail;
+  if (!/^\S+@\S+\.\S+$/.test(email))
+    fail("failed-precondition", "E-mail do registro inválido.");
+  if (suppliedEmail && email !== suppliedEmail)
+    fail("failed-precondition", "O registro mudou; atualize a lista.");
+  if (email === "yhanrl16@gmail.com" || uid === request.auth.uid ||
+      email === cleanEmail(request.auth.token.email))
+    fail("permission-denied", "O administrador principal e a própria conta não podem ser excluídos.");
+
+  const inviteRef = db.collection("flowtaskInvitations").doc(email);
+  const inviteDoc = await inviteRef.get();
+  const [matchingAccounts, matchingRequests, matchingSecureInvites] = await Promise.all([
+    db.collection("flowtaskAccounts").where("email", "==", email).limit(50).get(),
+    db.collection("flowtaskAccessRequests").where("email", "==", email).limit(100).get(),
+    db.collection("flowtaskSecureInvitations").where("email", "==", email).limit(100).get()
+  ]);
+  if (matchingAccounts.size === 50 || matchingRequests.size === 100 || matchingSecureInvites.size === 100)
+    fail("resource-exhausted", "Muitos registros relacionados. Solicite revisão administrativa.");
+
+  // A mere invitation must never remove an existing account as a side effect.
+  if (kind !== "account" && !matchingAccounts.empty)
+    fail("failed-precondition", "Já existe um usuário com este e-mail. Exclua-o na lista de usuários.");
+  if (kind === "invitation" && !inviteDoc.exists && matchingSecureInvites.empty)
+    fail("not-found", "Convite não encontrado.");
+  if (matchingAccounts.docs.some(d => d.id === request.auth.uid || cleanEmail(d.data().email) === "yhanrl16@gmail.com"))
+    fail("permission-denied", "Conta protegida.");
+
+  const batch = db.batch();
+  if (kind === "account") matchingAccounts.docs.forEach(d => batch.delete(d.ref));
+  if (kind === "account" && accountDoc && !matchingAccounts.docs.some(d => d.id === accountDoc.id)) batch.delete(accountDoc.ref);
+  if (inviteDoc.exists) batch.delete(inviteRef);
+  // Removing a member also clears their old access applications; removing a request
+  // does not silently remove any previously approved or rejected historical request.
+  if (kind === "account" || kind === "request")
+    matchingRequests.docs.filter(d => kind === "account" || d.id === uid).forEach(d => batch.delete(d.ref));
+  matchingSecureInvites.docs.forEach(d => batch.delete(d.ref));
+  batch.set(db.collection("flowtaskAccessRemovalAudit").doc(), {
+    actorUid: request.auth.uid, targetUid: uid || null, targetEmail: email,
+    kind, accountCount: kind === "account" ? matchingAccounts.size : 0,
+    requestCount: kind === "account" ? matchingRequests.size : kind === "request" ? 1 : 0,
+    invitationCount: (inviteDoc.exists ? 1 : 0) + matchingSecureInvites.size,
+    createdAt: admin.firestore.FieldValue.serverTimestamp()
+  });
+  await batch.commit();
+
+  // A pending invitation has no Firebase Authentication identity to delete.
+  // Existing identity deletion is only attempted for explicit account/request removal.
+  if (kind === "account" || kind === "request") {
+    const identityUids = kind === "account"
+      ? [...new Set([uid, ...matchingAccounts.docs.map(d => d.id)])]
+      : [uid];
+    for (const identityUid of identityUids) {
+      try {
+        await admin.auth().deleteUser(identityUid);
+      } catch (error) {
+        if (error?.code !== "auth/user-not-found")
+          fail("internal", "O acesso FLOWTASK foi removido, mas a identidade Firebase Authentication não foi excluída. Verifique o Authentication no console Firebase.");
+      }
+    }
+  }
+  return { deleted: true, kind, email, firebaseIdentityRemoved: kind !== "invitation" };
+});
