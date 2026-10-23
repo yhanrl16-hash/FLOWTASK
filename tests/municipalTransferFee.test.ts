@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import type {ProcessTask} from '../src/types';
 import {
- buildMunicipalFeeOutputs,defaultMunicipalFeeValues,
+ buildMunicipalFeeOutputs,defaultMunicipalFeeValues,MUNICIPAL_PREFEITURAS,
 } from '../src/utils/municipalTransferFee';
 
 const task={
@@ -54,6 +54,15 @@ assert.ok(incomplete[3].missing.includes('dataPagamento'),'arquivo exige data de
 assert.ok(incomplete[3].missing.includes('valor'),'arquivo exige valor');
 const invalidDate=buildMunicipalFeeOutputs({...values,dataPagamento:'2026-02-30'});
 assert.ok(invalidDate[3].missing.includes('dataPagamento'),'data impossível não pode ser renomeação pronta');
-const safeFilename=buildMunicipalFeeOutputs({...values,fornecedor:'PREFEITURA DE GURUPI / SETOR: TRIBUTÁRIO'})[3].text;
-assert.equal(safeFilename,'10-08-2026 PREFEITURA DE GURUPI - SETOR- TRIBUTÁRIO PROC 6412 R$ 46,10 - PGTO');
+assert.equal(MUNICIPAL_PREFEITURAS.length,7);
+for(const prefeitura of MUNICIPAL_PREFEITURAS){
+ const municipalityOutputs=buildMunicipalFeeOutputs({...values,fornecedor:prefeitura.nome,uf:prefeitura.uf});
+ assert.deepEqual(municipalityOutputs[0].missing,[],prefeitura.nome);
+ for(const output of municipalityOutputs){
+  assert.ok(!output.text.includes(prefeitura.codigo),`Código ${prefeitura.codigo} não deve aparecer no comentário ou arquivo`);
+ }
+ assert.ok(municipalityOutputs[0].text.includes(prefeitura.nome));
+}
+assert.ok(buildMunicipalFeeOutputs({...values,fornecedor:'FORNECEDOR LIVRE'} )[0].missing.includes('fornecedor'));
+assert.ok(buildMunicipalFeeOutputs({...values,uf:'MT'})[0].missing.includes('uf'));
 console.log('Taxa municipal: variável de cadastro, comentário público, contabilidade 36/24, arquivo, dados pendentes, valor inválido e data real: OK.');
