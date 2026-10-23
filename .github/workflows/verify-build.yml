@@ -24,6 +24,8 @@ jobs:
         run: npx tsx tests/financialSummary.test.tsx
       - name: Testar sessões online e expiração de presença
         run: npx tsx tests/presenceStatus.test.ts
+      - name: Testar comentário de taxa de titularidade e renomeação de arquivo
+        run: npx tsx tests/municipalTransferFee.test.ts
       - name: Compilar aplicação
         run: npm run build
 
