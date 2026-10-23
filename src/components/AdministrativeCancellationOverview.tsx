@@ -13,7 +13,7 @@ import { formatBRL } from '../utils/processCalculations';
 
 type Props = {
   task: ProcessTask;
-  onSave: (data: AdministrativeCancellationData) => void;
+  onSave: (data: AdministrativeCancellationData, updatedTaskPartial?: Partial<ProcessTask>) => void;
   onExport: (data: AdministrativeCancellationData) => void;
 };
 const inputClass = 'w-full rounded-md border border-slate-200 bg-white px-3 py-1.5 text-sm text-slate-800 outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-100';
@@ -33,6 +33,8 @@ export function AdministrativeCancellationOverview({ task, onSave, onExport }: P
   const [base, setBase] = useState(getAdministrativeRefund(task).base);
   const [deductions, setDeductions] = useState<RefundDeduction[]>(initial?.refundDeductions || []);
   const [finalDueDate, setFinalDueDate] = useState(initial?.refundFinalDueDate || '');
+  const [paymentDate, setPaymentDate] = useState(task.paymentDate || '');
+  const [paymentProcessNumber, setPaymentProcessNumber] = useState(task.paymentProcessNumber || '');
   const [cartorio, setCartorio] = useState(initial?.cartorioCostsAmount || 0);
   const [iptu, setIptu] = useState(initial?.iptuPendingAmount || 0);
   const [waste, setWaste] = useState(initial?.wasteFeeProportionalAmount || 0);
@@ -70,7 +72,7 @@ export function AdministrativeCancellationOverview({ task, onSave, onExport }: P
   });
   const action = (exportPdf: boolean) => {
     if (balance.finalAmount < 0) { setError('IPTU, custas e demais abatimentos excedem o valor a restituir. Ajuste os valores.'); return; }
-    try { if (exportPdf) onExport(data()); else { onSave(data()); setSaved(true); } setError(''); }
+    try { if (exportPdf) onExport(data()); else { onSave(data(), {paymentDate:paymentDate||undefined,paymentProcessNumber:paymentProcessNumber.trim()||undefined}); setSaved(true); } setError(''); }
     catch { setError('Não foi possível concluir a operação. Tente novamente.'); }
   };
   return <div className="flowtask-admin space-y-5">
@@ -108,6 +110,8 @@ export function AdministrativeCancellationOverview({ task, onSave, onExport }: P
         <AdditionalRevenueFields items={additionalRevenues} onChange={items => { setSaved(false); setAdditionalRevenues(items); }} />
         <p className="rounded bg-blue-50 p-3 text-sm font-bold">Total geral das receitas e custas: {formatBRL(effectiveIptu + cartorio + waste + (initial?.iptuCostsAmount || 0) + additionalRevenueTotal(allowedCostItems(costRevenueItems,task.category)) + additionalRevenueTotal(additionalRevenues))}</p>
 </div><p className="self-start rounded-lg bg-blue-50 p-4 text-xs leading-relaxed text-blue-900">Confira os lançamentos antes de salvar. O resumo final abaixo discrimina cada receita e mostra o Provisionado, valor que será devolvido ao cliente.</p></div></details>
-    <FinancialSummary source={{...task,adminCancellationData:data()}}/>
+    <FinancialSummary source={{...task,adminCancellationData:data()}}
+      paymentDetails={{date:paymentDate,process:paymentProcessNumber}}
+      onPaymentDetailsChange={details=>{setSaved(false);setPaymentDate(details.date);setPaymentProcessNumber(details.process);}}/>
   </div>;
 }
