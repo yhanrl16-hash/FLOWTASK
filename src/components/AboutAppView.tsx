@@ -6,8 +6,7 @@ import { FLOWTASK_POLICIES, POLICY_UPDATED_AT } from '../content/flowtaskPolicie
  * Tela institucional: política integral por seções expansíveis.
  * A apresentação do termo NÃO equivale a registro de aceite.
  */
-export const AboutAppView: React.FC<{onDecline:()=>Promise<void>}> = ({onDecline}) => {
-  const [confirmed,setConfirmed]=useState(false);
+export const AboutAppView: React.FC<{onDecline:()=>Promise<void>;confirmed:boolean;onConfirm:()=>void}> = ({onDecline,confirmed,onConfirm}) => {
   const [busy,setBusy]=useState(false);
   const [error,setError]=useState('');
   const decline=async()=>{
@@ -24,7 +23,7 @@ export const AboutAppView: React.FC<{onDecline:()=>Promise<void>}> = ({onDecline
         <p className="mt-3 text-sm leading-6 text-slate-200">Para continuar no FLOWTASK, confirme novamente que leu e concorda com as Políticas de Privacidade, Segurança e os Termos de Uso. Se não concordar, sua sessão será encerrada.</p>
         {error && <p role="alert" className="mt-3 text-sm text-red-200">{error}</p>}
         <div className="mt-5 flex flex-col gap-3 sm:flex-row">
-          <button type="button" onClick={()=>setConfirmed(true)} disabled={busy} className="flex-1 rounded-lg bg-indigo-500 px-4 py-3 text-sm font-bold text-white hover:bg-indigo-400 disabled:opacity-50">Aceito os termos</button>
+          <button type="button" onClick={onConfirm} disabled={busy} className="flex-1 rounded-lg bg-indigo-500 px-4 py-3 text-sm font-bold text-white hover:bg-indigo-400 disabled:opacity-50">Aceito os termos</button>
           <button type="button" onClick={()=>void decline()} disabled={busy} className="flex-1 rounded-lg border border-white/30 px-4 py-3 text-sm font-bold text-white hover:bg-white/10 disabled:opacity-50">{busy?'Encerrando sessão...':'Não aceito / sair'}</button>
         </div>
       </section>
