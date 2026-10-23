@@ -121,7 +121,7 @@ export function buildMunicipalFeeOutputs(values:MunicipalFeeValues):MunicipalFee
  const loteamento=text('loteamento','LOTEAMENTO');
  const cash=money||'[VALOR]';
  const output=(id:MunicipalFeeOutputId,label:string,textValue:string,required:MunicipalFeeField[]):MunicipalFeeOutput=>({
-  id,label,text:textValue,
+  id,label,text:textValue.toLocaleUpperCase('pt-BR'),
   missing:required.filter(key=>invalid.has(key)),
  });
  const common:MunicipalFeeField[]=['fornecedor','descricaoTaxa','ano','quadra','lote','loteamento'];
