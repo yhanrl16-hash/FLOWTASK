@@ -42,6 +42,7 @@ import { CommentGeneratorView } from './components/CommentGeneratorView';
 import { EditProcessModal } from './components/EditProcessModal';
 import { RulesAndCalcConfigView } from './components/RulesAndCalcConfigView';
 import { User as FirebaseUser } from 'firebase/auth';
+import { useSessionDraftState } from './hooks/useSessionDraftState';
 import { auth, initAuth, googleSignIn, disconnectSheets } from './services/googleAuth';
 import { syncAllTasksToSpreadsheet } from './services/googleSheets';
 import { GoogleSheetsModal } from './components/GoogleSheetsModal';
@@ -89,8 +90,8 @@ export function App() {
     recordAuditEvent({taskId:task.id,processNumber:task.processNumber,user:currentUser.name,action,previousValue,newValue,timestamp:new Date().toISOString(),details}).catch(e=>{setAuditError(e.message);window.alert('Falha ao registrar auditoria: '+e.message);});
   };
   const [notifications, setNotifications] = useState<NotificationItem[]>([]);
-  const [currentView, setCurrentView] = useState<NavView>('dashboard');
-  const [settingsTab, setSettingsTab] = useState<'general' | 'accounts' | 'rules' | 'stages' | 'audit' | 'imports' | 'preferences'>('general');
+  const [currentView, setCurrentView] = useSessionDraftState<NavView>(currentUser.id,'app-navigation','currentView','dashboard');
+  const [settingsTab, setSettingsTab] = useSessionDraftState<'general' | 'accounts' | 'rules' | 'stages' | 'audit' | 'imports' | 'preferences'>(currentUser.id,'app-navigation','settingsTab','general');
 
   // Google Sheets & Authentication States
   const [firebaseUser, setFirebaseUser] = useState<FirebaseUser | null>(null);
