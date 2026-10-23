@@ -8,7 +8,7 @@ const task={
  clientName:'Cliente Exemplo',quadra:'QD 16',lote:'LT 04',
  loteamento:'LOTEAMENTO CAMPO BELLO (ICONE)',
  customFields:{Venda:'3810'},
-} as ProcessTask;
+} as unknown as ProcessTask;
 const defaults=defaultMunicipalFeeValues(task);
 assert.equal(defaults.cliente,'Cliente Exemplo');
 assert.equal(defaults.venda,'3810');
