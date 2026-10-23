@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useState } from 'react';
 import { ChevronDown, FileText, ShieldCheck, LockKeyhole, Scale, Users, ExternalLink } from 'lucide-react';
 import { FLOWTASK_POLICIES, POLICY_UPDATED_AT } from '../content/flowtaskPolicies';
 
@@ -6,8 +6,29 @@ import { FLOWTASK_POLICIES, POLICY_UPDATED_AT } from '../content/flowtaskPolicie
  * Tela institucional: política integral por seções expansíveis.
  * A apresentação do termo NÃO equivale a registro de aceite.
  */
-export const AboutAppView: React.FC = () => (
+export const AboutAppView: React.FC<{onDecline:()=>Promise<void>}> = ({onDecline}) => {
+  const [confirmed,setConfirmed]=useState(false);
+  const [busy,setBusy]=useState(false);
+  const [error,setError]=useState('');
+  const decline=async()=>{
+    if(busy)return;
+    setBusy(true);setError('');
+    try{await onDecline();}
+    catch(e){setError(e instanceof Error?e.message:'Não foi possível encerrar a sessão.');setBusy(false);}
+  };
+  return (
   <main className="mx-auto w-full max-w-5xl pb-8">
+    {!confirmed && <div className="fixed inset-0 z-[100] flex items-center justify-center bg-black/80 px-4" role="dialog" aria-modal="true" aria-labelledby="policy-reconfirm-title">
+      <section className="w-full max-w-lg rounded-2xl border border-indigo-400/40 bg-[#102747] p-6 text-white shadow-2xl">
+        <h2 id="policy-reconfirm-title" className="text-lg font-bold">Confirmação dos termos de uso e privacidade</h2>
+        <p className="mt-3 text-sm leading-6 text-slate-200">Para continuar no FLOWTASK, confirme novamente que leu e concorda com as Políticas de Privacidade, Segurança e os Termos de Uso. Se não concordar, sua sessão será encerrada.</p>
+        {error && <p role="alert" className="mt-3 text-sm text-red-200">{error}</p>}
+        <div className="mt-5 flex flex-col gap-3 sm:flex-row">
+          <button type="button" onClick={()=>setConfirmed(true)} disabled={busy} className="flex-1 rounded-lg bg-indigo-500 px-4 py-3 text-sm font-bold text-white hover:bg-indigo-400 disabled:opacity-50">Aceito os termos</button>
+          <button type="button" onClick={()=>void decline()} disabled={busy} className="flex-1 rounded-lg border border-white/30 px-4 py-3 text-sm font-bold text-white hover:bg-white/10 disabled:opacity-50">{busy?'Encerrando sessão...':'Não aceito / sair'}</button>
+        </div>
+      </section>
+    </div>}
     <div className="rounded-2xl border border-neutral-800 bg-neutral-950 p-4 text-neutral-100 shadow-lg sm:p-7">
       <header className="flex items-start justify-between gap-4">
         <div>
@@ -99,4 +120,5 @@ export const AboutAppView: React.FC = () => (
       </footer>
     </div>
   </main>
-);
+  );
+};
