@@ -1,11 +1,13 @@
 import React, { useState } from 'react';
-import { Clock3, UsersRound, X } from 'lucide-react';
+import { Clock3, MapPin, UsersRound, X } from 'lucide-react';
 import type { User } from '../types';
 import { useOnlinePresence } from '../services/onlinePresence';
+import { presenceLocationLabel } from '../utils/presenceLocation';
+import type { PresenceLocation } from '../utils/presenceLocation';
 
-export function OnlineUsersPanel({ currentUser }: { currentUser: User }) {
+export function OnlineUsersPanel({ currentUser, location }: { currentUser: User; location: PresenceLocation }) {
   const [open, setOpen] = useState(false);
-  const { users, ready, error } = useOnlinePresence(currentUser);
+  const { users, ready, error } = useOnlinePresence(currentUser, location);
 
   return (
     <div className="relative">
@@ -56,6 +58,10 @@ export function OnlineUsersPanel({ currentUser }: { currentUser: User }) {
                       <div className="min-w-0 flex-1">
                         <p className="truncate text-xs font-semibold">{user.name}{user.uid === currentUser.id && <span className="ml-1 font-normal text-slate-500">(você)</span>}</p>
                         <p className="truncate text-[11px] text-slate-500">{user.department} · {user.role}</p>
+                        <p className="mt-1 flex items-start gap-1 text-[11px] font-medium leading-4 text-indigo-700">
+                          <MapPin className="mt-0.5 h-3 w-3 shrink-0" aria-hidden="true" />
+                          <span>{presenceLocationLabel(user.location)}{user.location && !user.isVisible && <span className="font-normal text-slate-500"> · em segundo plano</span>}</span>
+                        </p>
                       </div>
                       <span className="flex shrink-0 items-center gap-1 text-[11px] font-semibold text-emerald-700">
                         <span className="h-1.5 w-1.5 rounded-full bg-emerald-500" aria-hidden="true" /> Online
@@ -66,10 +72,11 @@ export function OnlineUsersPanel({ currentUser }: { currentUser: User }) {
           </div>
           <p className="flex items-center gap-1.5 border-t border-slate-100 px-4 py-2 text-[10px] leading-4 text-slate-500">
             <Clock3 className="h-3 w-3 shrink-0" aria-hidden="true" />
-            Presença estimada por atividade nos últimos 90 segundos. A queda de conexão pode levar até esse intervalo para aparecer.
+            A seção é compartilhada ao navegar. Presença estimada nos últimos 90 segundos; com várias abas, priorizamos a visível. Não indica alterações salvas.
           </p>
         </section>
       )}
     </div>
   );
 }
+

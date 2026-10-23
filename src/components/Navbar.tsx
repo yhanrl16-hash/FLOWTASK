@@ -1,5 +1,6 @@
 import {exitAccount} from '../services/accountAccess';
 import { OnlineUsersPanel } from './OnlineUsersPanel';
+import type { PresenceLocation } from '../utils/presenceLocation';
 import React, { useState } from 'react';
 import {
   Clock,
@@ -20,6 +21,7 @@ import { User, NotificationItem, ProcessTask } from '../types';
 
 interface NavbarProps {
   currentUser: User;
+  presenceLocation: PresenceLocation;
   users: User[];
   notifications: NotificationItem[];
   onMarkNotificationAsRead: (id: string) => void;
@@ -35,6 +37,7 @@ interface NavbarProps {
 
 export const Navbar: React.FC<NavbarProps> = ({
   currentUser,
+  presenceLocation,
   users,
   notifications,
   onMarkNotificationAsRead,
@@ -184,7 +187,7 @@ export const Navbar: React.FC<NavbarProps> = ({
               <span className="hidden sm:inline">Nova Tarefa</span>
             </button>
 
-            <OnlineUsersPanel currentUser={currentUser} />
+            <OnlineUsersPanel currentUser={currentUser} location={presenceLocation} />
 
             <div className="relative">
               <button
@@ -354,4 +357,5 @@ export const Navbar: React.FC<NavbarProps> = ({
     </header>
   );
 };
+
 
