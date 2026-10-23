@@ -12,6 +12,7 @@ import { HoloFinancial } from './holograms/HoloFinancial';
 import { HoloAudit } from './holograms/HoloAudit';
 import { APP_VERSION } from '../services/releaseNotes';
 import { PolicyAcceptanceGate } from './PolicyAcceptanceGate';
+import { FLOWTASK_POLICIES } from '../content/flowtaskPolicies';
 import { hasAcceptedCurrentPolicy, registerPolicyAcceptance } from '../services/policyAcceptance';
 import React,{createContext,useContext,useEffect,useState} from 'react';
 import {onAuthStateChanged,sendEmailVerification} from 'firebase/auth';
@@ -26,6 +27,7 @@ export function AccessGate({children}:{children:React.ReactNode}){
  const [profile,setProfile]=useState<AccountProfile|null>(null);const [departments,setDepartments]=useState<Department[]>([]);const [users,setUsers]=useState<AccountProfile[]>([]);const [waiting,setWaiting]=useState(true);const [error,setError]=useState('');const [message,setMessage]=useState('');const [email,setEmail]=useState('');const [password,setPassword]=useState('');const [confirmPassword,setConfirmPassword]=useState('');const [mode,setMode]=useState<'login'|'activate'>('login');const [version,setVersion]=useState(0);const [busy,setBusy]=useState(false);
  const [policyCheck,setPolicyCheck]=useState<{uid:string;status:'loading'|'accepted'|'pending'|'error';error?:string}>({uid:'',status:'loading'});
  const [policyBusy,setPolicyBusy]=useState(false);
+ const [showLoginPolicies,setShowLoginPolicies]=useState(false);
  const [policyActionError,setPolicyActionError]=useState('');
  const [policyRetry,setPolicyRetry]=useState(0);
  useEffect(()=>{let unsubscribeProfile=()=>{};let unsubscribeDepartments=()=>{};let cancelled=false;let generation=0;
@@ -109,6 +111,28 @@ export function AccessGate({children}:{children:React.ReactNode}){
 
  {!auth.currentUser&&<><button disabled={busy} onClick={()=>action(loginGoogle)} className="w-full rounded-lg border border-slate-300 bg-white p-3 text-sm font-bold text-slate-800 transition-colors hover:bg-slate-50 disabled:opacity-60">Entrar com Google</button><form className="space-y-3" onSubmit={e=>{e.preventDefault();action(async()=>{if(mode==='activate'){if(password!==confirmPassword)throw Error('As senhas não coincidem.');await activatePassword(email,password);setMessage('Confirme o e-mail enviado pelo Firebase e clique em Já confirmei.');}else await loginPassword(email,password);});}}><label className="block text-xs">E-mail<input type="email" autoComplete="username" required value={email} onChange={e=>setEmail(e.target.value)} className={field}/></label><label className="block text-xs">Senha<input type="password" autoComplete={mode==='activate'?'new-password':'current-password'} minLength={8} required value={password} onChange={e=>setPassword(e.target.value)} className={field}/></label>{mode==='activate'&&<label className="block text-xs">Confirmar senha<input type="password" autoComplete="new-password" minLength={8} required value={confirmPassword} onChange={e=>setConfirmPassword(e.target.value)} className={field}/></label>}{mode==='activate'&&<p className="rounded-lg bg-indigo-50 p-3 text-xs text-indigo-900">Após criar sua senha, confirme seu e-mail. Se ainda não houver autorização, uma solicitação será enviada ao administrador para aprovação. Você só acessará os processos depois de autorizado.</p>}<button disabled={busy} className="w-full rounded-lg bg-blue-950 p-3 text-sm font-bold text-white transition-colors hover:bg-blue-900 disabled:opacity-60">{mode==='activate'?'Criar minha conta':'Entrar'}</button></form><div className="flex flex-wrap justify-between gap-2 text-xs text-blue-700"><button onClick={()=>setMode(mode==='login'?'activate':'login')}>{mode==='login'?'Primeiro acesso? Criar minha conta':'Já tenho acesso'}</button><button onClick={()=>action(async()=>{if(!email.trim())throw Error('Informe seu e-mail.');await resetPassword(email);setMessage('Se houver uma conta para este e-mail, você receberá as instruções.');})}>Esqueci minha senha</button></div></>}
  {auth.currentUser&&<div className="space-y-2"><p className="break-all text-xs text-slate-600">{auth.currentUser.email}</p><button className="w-full rounded-lg bg-blue-700 p-3 text-sm font-bold text-white" onClick={()=>action(async()=>{await auth.currentUser?.reload();setVersion(v=>v+1);})}>Já confirmei / verificar acesso novamente</button>{!auth.currentUser.emailVerified&&<button className="text-xs text-blue-700" onClick={()=>action(async()=>{await sendEmailVerification(auth.currentUser!);setMessage('Verificação reenviada.');})}>Reenviar verificação</button>}<button className="block text-sm text-slate-600" onClick={()=>action(exitAccount)}>Sair / trocar conta</button></div>}
+ <button type="button" onClick={()=>setShowLoginPolicies(true)} className="w-full rounded-lg border border-blue-200 px-3 py-2 text-sm font-semibold text-blue-800 hover:bg-blue-50">Ler Termos de Uso, Privacidade e Segurança</button>
+ {showLoginPolicies&&<div className="fixed inset-0 z-[200] flex items-center justify-center bg-slate-950/85 p-3 sm:p-6" role="dialog" aria-modal="true" aria-labelledby="login-policy-title">
+  <section className="flex max-h-[90vh] w-full max-w-3xl flex-col overflow-hidden rounded-xl bg-white text-slate-900 shadow-2xl">
+   <header className="flex items-center justify-between gap-4 border-b p-4">
+    <h2 id="login-policy-title" className="text-lg font-bold">Termos de Uso, Privacidade e Segurança</h2>
+    <button type="button" onClick={()=>setShowLoginPolicies(false)} aria-label="Fechar políticas" className="rounded border px-3 py-2 text-sm hover:bg-slate-100">Fechar</button>
+   </header>
+   <div className="space-y-4 overflow-y-auto p-4 sm:p-6">
+    <p className="text-sm text-slate-600">Leia as políticas antes de entrar. A leitura nesta tela não registra aceite; a confirmação obrigatória acontece após a autenticação.</p>
+    {FLOWTASK_POLICIES.map(section=><details key={section.id} className="rounded-lg border p-3">
+     <summary className="cursor-pointer font-semibold">{section.title}</summary>
+     <p className="mt-2 text-sm text-slate-500">{section.description}</p>
+     {section.topics.map(topic=><article key={topic.heading} className="mt-4 space-y-2">
+      <h3 className="text-sm font-bold">{topic.heading}</h3>
+      {topic.paragraphs.map((paragraph,i)=><p key={i} className="text-sm leading-6">{paragraph}</p>)}
+      {topic.bullets&&<ul className="list-disc space-y-1 pl-5 text-sm">{topic.bullets.map(bullet=><li key={bullet}>{bullet}</li>)}</ul>}
+     </article>)}
+    </details>)}
+   </div>
+   <footer className="border-t p-4 text-right"><button type="button" onClick={()=>setShowLoginPolicies(false)} className="rounded-lg bg-blue-900 px-5 py-2 text-sm font-bold text-white">Voltar ao login</button></footer>
+  </section>
+ </div>}
  {profile&&departments.some(d=>d.id===profile.departmentId&&!d.active)&&<p role="alert" className="text-sm text-rose-700">Seu departamento está desativado. Contate o administrador.</p>}{profile&&!profile.active&&<p role="alert" className="text-sm text-rose-700">Usuário desativado. Contate o administrador.</p>}{error&&<p role="alert" className="break-words rounded bg-rose-50 p-3 text-xs text-rose-800">{error.includes('permission')||error.includes('Missing')?'Acesso indisponível. O administrador deve ativar o Firestore e publicar as regras de acesso do FLOWTASK. Nenhum acesso foi liberado.':error}</p>}{message&&<p role="status" className="text-xs text-emerald-700">{message}</p>}<p className="border-t pt-3 text-[11px] text-slate-500">Administrador inicial: {INITIAL_ADMIN_EMAIL}. O proprietário precisa ativar o Firestore e publicar as regras de acesso para concluir a configuração.</p>
  </section>
  <footer className="relative z-10 w-full shrink-0 px-4 text-center text-[11px] leading-relaxed text-slate-200 lg:absolute lg:bottom-5 lg:left-[3%] lg:w-[44%] lg:px-0 lg:text-left" aria-label="Autoria do FLOWTASK">
