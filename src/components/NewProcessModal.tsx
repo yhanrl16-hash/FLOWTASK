@@ -1,6 +1,8 @@
 import { loadClientBlockCatalog } from '../services/clientBlocks';
 import { nextProcessNumber, processNumberExists } from '../utils/processNumber';
 import {FinancialSummary} from './FinancialSummary';
+import {legacyProvisionedPayment} from '../utils/paymentAllocations';
+import type {PaymentAllocations} from '../utils/paymentAllocations';
 import {buildFinancialSummary,FinancialSummarySource} from '../utils/financialSummary';
 import {ConfiguredDataLists,ConfiguredProcessFields} from './ConfiguredProcessFields';
 import {catalogListId,snapshotFieldLabels,allowedCostItems} from '../services/formCatalog';
@@ -77,8 +79,7 @@ export const NewProcessModal: React.FC<NewProcessModalProps> = ({
   const [clientId, setClientId] = useState('');
   const [formError, setFormError] = useState<string | null>(null);
   const [saleNumber, setSaleNumber] = useState('');
-  const [paymentDate, setPaymentDate] = useState('');
-  const [paymentProcessNumber, setPaymentProcessNumber] = useState('');
+  const [paymentAllocations, setPaymentAllocations] = useState<PaymentAllocations>({});
   const [lookupWork, setLookupWork] = useState('');
   const [registry, setRegistry] = useState<CadastroVenda | null>(null);
   const [lookupLoading, setLookupLoading] = useState(false);
@@ -372,8 +373,8 @@ export const NewProcessModal: React.FC<NewProcessModalProps> = ({
     const newTaskBase: ProcessTask = {
       id: typeof crypto !== 'undefined' && 'randomUUID' in crypto ? crypto.randomUUID() : `task-${Date.now()}`,
       processNumber: processNumber.trim(),
-      paymentDate: paymentDate || undefined,
-      paymentProcessNumber: paymentProcessNumber.trim() || undefined,
+      paymentAllocations,
+      ...legacyProvisionedPayment(paymentAllocations),
       customFields: { ...(registry || {}), ...customValues, 'Venda': saleNumber, 'Obra': registry?.['Obra'] || lookupWork },
       customFieldLabels: snapshotFieldLabels(),
       taskName: taskName.trim(),
@@ -1249,7 +1250,7 @@ export const NewProcessModal: React.FC<NewProcessModalProps> = ({
             </div>
           </div>
 
-          <FinancialSummary source={financialSummarySource} paymentDetails={{date:paymentDate,process:paymentProcessNumber}} onPaymentDetailsChange={details=>{setPaymentDate(details.date);setPaymentProcessNumber(details.process);}}/>
+          <FinancialSummary source={financialSummarySource} paymentAllocations={paymentAllocations} onPaymentAllocationsChange={setPaymentAllocations}/>
 
           {/* Footer Buttons */}
           <div className="flex items-center justify-end gap-3 pt-4 border-t border-slate-200">
