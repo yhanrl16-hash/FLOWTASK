@@ -1,4 +1,5 @@
 import React,{useMemo,useState} from 'react';
+import { useSessionDraftState } from '../hooks/useSessionDraftState';
 import {LoteamentoSelect} from './LoteamentoSelect';
 import type {ProcessTask} from '../types';
 import {
@@ -10,8 +11,8 @@ import type {MunicipalFeeField} from '../utils/municipalTransferFee';
  * The municipal transfer-fee model provides four independent outputs with
  * shared, editable variables. Does not persist or execute actual payments.
  */
-export function MunicipalTitleFeeGenerator({task}:{task?:ProcessTask}){
- const [values,setValues]=useState(()=>defaultMunicipalFeeValues(task));
+export function MunicipalTitleFeeGenerator({task,userId}:{task?:ProcessTask;userId:string}){
+ const [values,setValues]=useSessionDraftState(userId,`municipal-fee:${task?.id||'manual'}`,'values',()=>defaultMunicipalFeeValues(task));
  const [feedback,setFeedback]=useState('');
  const outputs=useMemo(()=>buildMunicipalFeeOutputs(values),[values]);
  const change=(key:MunicipalFeeField,value:string)=>{
