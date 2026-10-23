@@ -971,6 +971,7 @@ export function App() {
 
       {selectedTask && (
         <ProcessDetailModal
+          key={selectedTask.id}
           task={selectedTask}
           stages={stages}
           users={users}
@@ -1001,6 +1002,7 @@ export function App() {
 
       {taskForEdit && canEditProcess(currentUser) && (
         <EditProcessModal
+          key={taskForEdit.id}
           task={taskForEdit}
           stages={stages}
           users={users}
