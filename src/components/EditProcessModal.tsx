@@ -1,5 +1,7 @@
 import { loadClientBlockCatalog } from '../services/clientBlocks';
 import {FinancialSummary} from './FinancialSummary';
+import {legacyProvisionedPayment,resolvePaymentAllocations} from '../utils/paymentAllocations';
+import type {PaymentAllocations} from '../utils/paymentAllocations';
 import {buildFinancialSummary,FinancialSummarySource} from '../utils/financialSummary';
 import {ConfiguredDataLists,ConfiguredProcessFields} from './ConfiguredProcessFields';
 import {catalogListId,snapshotFieldLabels,allowedCostItems} from '../services/formCatalog';
@@ -76,8 +78,7 @@ export const EditProcessModal: React.FC<EditProcessModalProps> = ({
   onDeleteTask,
 }) => {
   const [taskName, setTaskName] = useState(task.taskName);
-  const [paymentDate, setPaymentDate] = useState(task.paymentDate || '');
-  const [paymentProcessNumber, setPaymentProcessNumber] = useState(task.paymentProcessNumber || '');
+  const [paymentAllocations, setPaymentAllocations] = useState<PaymentAllocations>(()=>resolvePaymentAllocations(task));
   const [processNumber, setProcessNumber] = useState(task.processNumber);
   const [category, setCategory] = useState<ProcessCategory>(
     task.category || 'Distrato Bilateral'
@@ -524,8 +525,8 @@ export const EditProcessModal: React.FC<EditProcessModalProps> = ({
       id: `aud-edit-${Date.now()}`,
       taskId: task.id,
       processNumber: processNumber.trim(),
-      paymentDate: paymentDate || undefined,
-      paymentProcessNumber: paymentProcessNumber.trim() || undefined,
+      paymentAllocations,
+      ...legacyProvisionedPayment(paymentAllocations),
       timestamp: nowIso,
       user: currentUser.name,
       action: 'Edição Completa do Processo',
@@ -1275,7 +1276,7 @@ export const EditProcessModal: React.FC<EditProcessModalProps> = ({
             </div>
           )}
 
-          <FinancialSummary source={financialSummarySource} paymentDetails={{date:paymentDate,process:paymentProcessNumber}} onPaymentDetailsChange={details=>{setPaymentDate(details.date);setPaymentProcessNumber(details.process);}}/>
+          <FinancialSummary source={financialSummarySource} paymentAllocations={paymentAllocations} onPaymentAllocationsChange={setPaymentAllocations}/>
 
           {/* Footer Actions */}
           <div className="flex items-center justify-between pt-4 border-t border-slate-200">
