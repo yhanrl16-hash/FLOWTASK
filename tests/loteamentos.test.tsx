@@ -6,6 +6,7 @@ import {
   resolveLoteamentoOption, isConfiguredLoteamento,
 } from '../src/services/formCatalog';
 import {LoteamentoSelect} from '../src/components/LoteamentoSelect';
+import {ConfiguredDataLists} from '../src/components/ConfiguredProcessFields';
 
 const storedEmpty={options:{}};
 const base=getLoteamentoOptions(storedEmpty);
@@ -41,4 +42,10 @@ const legacyHtml=renderToStaticMarkup(<LoteamentoSelect value="LOTEAMENTO NÃO P
 assert.match(legacyHtml,/LOTEAMENTO NÃO PADRONIZADO \(ANT\)/);
 assert.match(legacyHtml,/valor do cadastro/);
 assert.match(legacyHtml,/Valor existente ou importado/);
+const datalists=renderToStaticMarkup(<ConfiguredDataLists/>);
+assert.match(datalists,/id="flowtask-option-loteamento"/);
+for(const nome of DEFAULT_LOTEAMENTOS) {
+  assert.ok(datalists.includes(`value="${nome}"`), `Datalist deve conter: ${nome}`);
+}
+
 console.log('Loteamentos: 14 defaults, adição, deduplicação, acentos, dropdown e registro legado.');
