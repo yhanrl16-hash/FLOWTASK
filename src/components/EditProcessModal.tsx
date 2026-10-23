@@ -4,7 +4,7 @@ import {legacyProvisionedPayment,resolvePaymentAllocations} from '../utils/payme
 import type {PaymentAllocations} from '../utils/paymentAllocations';
 import {buildFinancialSummary,FinancialSummarySource} from '../utils/financialSummary';
 import {ConfiguredDataLists,ConfiguredProcessFields} from './ConfiguredProcessFields';
-import {catalogListId,snapshotFieldLabels,allowedCostItems} from '../services/formCatalog';
+import {catalogListId,snapshotFieldLabels,allowedCostItems,isConfiguredLoteamento,resolveLoteamentoOption,loteamentoKey} from '../services/formCatalog';
 import {LoteamentoSelect} from './LoteamentoSelect';
 import { IptuPeriodFields, AdditionalRevenueFields } from './AdministrativeChargeFields';
 import { optionalIptuPeriod, additionalRevenueTotal } from '../utils/administrativeCharges';
@@ -353,6 +353,14 @@ export const EditProcessModal: React.FC<EditProcessModalProps> = ({
       return;
     }
 
+    // Um processo antigo pode ter loteamento importado fora do catálogo:
+    // preservá-lo não bloqueia a edição dos demais campos; alterações precisam
+    // selecionar um loteamento padronizado ou previamente cadastrado.
+    if (loteamentoKey(loteamento) !== loteamentoKey(task.loteamento || '') && !isConfiguredLoteamento(loteamento)) {
+      setError('Loteamento fora da lista. Escolha uma opção ou cadastre um novo nome em Configurações gerais → Cadastro e opções.');
+      return;
+    }
+
     const changedFields: string[] = [];
     if (taskName !== task.taskName) changedFields.push(`Nome: "${task.taskName}" → "${taskName}"`);
     if (category !== task.category) changedFields.push(`Categoria: "${task.category}" → "${category}"`);
@@ -526,8 +534,6 @@ export const EditProcessModal: React.FC<EditProcessModalProps> = ({
       id: `aud-edit-${Date.now()}`,
       taskId: task.id,
       processNumber: processNumber.trim(),
-      paymentAllocations,
-      ...legacyProvisionedPayment(paymentAllocations),
       timestamp: nowIso,
       user: currentUser.name,
       action: 'Edição Completa do Processo',
@@ -540,6 +546,8 @@ export const EditProcessModal: React.FC<EditProcessModalProps> = ({
 
     const updatedTask: ProcessTask = {
       ...task,
+      paymentAllocations,
+      ...legacyProvisionedPayment(paymentAllocations),
       customFields: {...task.customFields,...customValues},
       clientBlocks: selectedClientBlocks,
       customFieldLabels: {...snapshotFieldLabels(),...task.customFieldLabels},
@@ -550,7 +558,9 @@ export const EditProcessModal: React.FC<EditProcessModalProps> = ({
       clientDoc: clientDoc.trim(),
       processNumber: processNumber.trim(),
       enterprise: enterprise.trim(),
-      loteamento: loteamento.trim(),
+      loteamento: isConfiguredLoteamento(loteamento)
+        ? resolveLoteamentoOption(loteamento)
+        : loteamento.trim(),
       quadra: quadra.trim(),
       lote: lote.trim(),
       sublote: sublote.trim(),
