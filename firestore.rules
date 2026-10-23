@@ -22,9 +22,22 @@ service cloud.firestore {
   // Short-lived presence sessions. Distinct browser tabs use distinct IDs.
   // Only active authorized users can see presence; a member can update/delete only
   // their own session. Records should be removed by Firestore TTL on expiresAt.
+  // Fixed UI codes only: never accept arbitrary URLs, process numbers or form data.
+  function validPresenceLocation(location) {
+   return location in [
+    'dashboard','all_tasks','my_tasks','overdue','approvals','payments','completed',
+    'reports','installment_maintenance','comment_generator','audit','about',
+    'settings_general','settings_preferences','settings_report_templates','settings_accounts',
+    'settings_rules','settings_stages','settings_audit','settings_imports',
+    'task_view','task_edit','task_create','task_stage','task_transfer','stage_manager','google_sheets'
+   ];
+  }
   function validPresence(d) {
-   return d.keys().hasOnly(['uid','name','department','role','lastSeen','expiresAt'])
+   return d.keys().hasOnly(['uid','name','department','role','lastSeen','expiresAt','location','isVisible'])
     && d.keys().hasAll(['uid','name','department','role','lastSeen','expiresAt'])
+    // Optional for compatibility with tabs still running the previous frontend.
+    && (!('location' in d) || validPresenceLocation(d.location))
+    && (!('isVisible' in d) || d.isVisible is bool)
     && d.uid==request.auth.uid
     && d.name==member().name
     && d.department==member().department
@@ -43,7 +56,7 @@ service cloud.firestore {
    allow update: if active()
     && resource.data.uid==request.auth.uid
     && sessionId.matches('^'+request.auth.uid+'_[A-Za-z0-9-]{36}$')
-    && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['lastSeen','expiresAt'])
+    && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['lastSeen','expiresAt','location','isVisible'])
     && validPresence(request.resource.data);
    allow delete: if active() && resource.data.uid==request.auth.uid;
   }
@@ -219,3 +232,4 @@ service cloud.firestore {
   match /{document=**} {allow read,write: if false;}
  }
 }
+

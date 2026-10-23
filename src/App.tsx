@@ -22,6 +22,7 @@ import {
 import { calculateSLA, SLA_MS, isTaskClosed, isTaskCompletedOrFinal } from './utils/sla';
 import { Navbar } from './components/Navbar';
 import { Sidebar, NavView } from './components/Sidebar';
+import { resolvePresenceLocation } from './utils/presenceLocation';
 import { DashboardView } from './components/DashboardView';
 import { ProcessListView } from './components/ProcessListView';
 import { ProcessDetailModal } from './components/ProcessDetailModal';
@@ -731,6 +732,16 @@ export function App() {
     <div className="flowtask-app min-h-screen bg-slate-100 flex flex-col text-slate-900 font-sans antialiased selection:bg-indigo-500 selection:text-white">
       <Navbar
         currentUser={currentUser}
+        presenceLocation={resolvePresenceLocation({
+          currentView, settingsTab,
+          showGoogleSheetsModal: showGoogleSheetsModal && currentUser.role === 'Administrador',
+          showStageManagerModal,
+          showNewTaskModal: showNewTaskModal && authorizeProcessAction(currentUser, 'create'),
+          editingTask: Boolean(taskForEdit) && canEditProcess(currentUser),
+          transferringTask: Boolean(taskForTransfer),
+          changingStage: Boolean(taskForStageChange),
+          viewingTask: Boolean(selectedTask),
+        })}
         users={users}
         notifications={notifications}
         onMarkNotificationAsRead={handleMarkNotificationAsRead}
@@ -1083,4 +1094,5 @@ export function App() {
 }
 
 export default function AuthenticatedApp(){return <AccessGate><App key="authenticated-workspace"/></AccessGate>;}
+
 

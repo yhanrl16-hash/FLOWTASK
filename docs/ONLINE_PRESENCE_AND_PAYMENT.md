@@ -56,10 +56,21 @@ um novo banco Realtime Database. O Firebase publica um registro por sessão
 - ao encerrar a aba normalmente, o frontend tenta excluir o registro;
 - em quedas de energia/rede, o indicador cai para offline depois de
   aproximadamente 90 segundos sem atualização;
-- o painel no cabeçalho exibe nome, departamento e perfil de usuários
-  cuja presença esteja vigente;
-- os registros não incluem IP, token, e-mail, dados de processos ou
-  páginas acessadas;
+- o painel no cabeçalho exibe nome, departamento, perfil e seção/ação atual
+  de usuários cuja presença esteja vigente (por exemplo, Relatórios,
+  Configurações · Regras e cálculos ou Editando processo);
+- mudanças de tela, subseção, abertura/fechamento dos modais de processo e
+  visibilidade da aba disparam atualização imediatamente, sem aguardar os
+  25 segundos do heartbeat. A entrega depende da rede e do Firestore;
+- os campos opcionais `location` (código de seção/ação de uma lista fixa) e
+  `isVisible` (booleano) identificam a tela e se a aba está visível;
+- com várias abas, o painel prioriza a sessão visível vigente e, em caso de
+  empate, a mais recente. Abas em segundo plano são identificadas;
+- clientes antigos continuam funcionando e aparecem com localização não
+  informada até que o frontend seja atualizado;
+- os registros não incluem IP, token, e-mail, número/ID de processo, dados
+  de clientes, URL nem conteúdo digitado. Apenas a localização atual é
+  sobrescrita; não se cria um histórico de navegação;
 - sem permissão do Firestore, o painel mostra **Presença indisponível**
   em vez de declarar falsamente zero usuários online.
 
@@ -69,11 +80,13 @@ horário de trabalho, auditoria de presença ou monitoramento disciplinar.
 
 ### Implantação necessária
 
-1. Publicar o frontend atualizado no Cloudflare Pages, verificando antes
-   os testes e o build.
-2. Publicar **também** `firestore.rules` no projeto Firebase correto,
+1. Publicar primeiro `firestore.rules` no projeto Firebase correto,
    mantendo as regras de acesso ao cadastro, processos, aceites e demais
-   coleções. As novas regras incluem `flowtaskPresenceSessions`.
+   coleções. As regras de `flowtaskPresenceSessions` devem aceitar os campos
+   opcionais `location` e `isVisible`, validando lista fixa/tipo e mantendo
+   a escrita restrita à própria sessão. Regras antigas recusam esses campos.
+2. Publicar o frontend atualizado no Cloudflare Pages, verificando antes
+   os testes e o build. Ambas as publicações são necessárias.
 3. Confirmar com dois usuários autenticados e autorizados, incluindo duas
    abas do mesmo usuário, saída e perda de conexão.
 4. Para eliminar documentos antigos fisicamente, configurar no Firebase
@@ -98,6 +111,9 @@ Google Cloud, corrija IAM e publique normalmente. Consulte
 npm run lint
 npx tsx tests/financialSummary.test.tsx
 npx tsx tests/presenceStatus.test.ts
+npx tsx tests/presenceLocation.test.ts
+node tests/onlinePresence.test.mjs
+node tests/firestoreRulesIntegrity.test.mjs
 npm run build
 ```
 
@@ -105,3 +121,11 @@ Os testes cobrem renderização da data/referência sem alterar o Provisionado,
 deduplicação de abas, expiração de sessão, entradas inválidas e limite
 de inatividade. O teste real de permissões requer um Firebase emulado ou
 um ambiente autorizado de homologação.
+
+Para validar ao vivo: entrar com dois usuários autorizados; um navega entre
+Dashboard, Relatórios e Configurações e abre/fecha a edição de um processo;
+o outro mantém o painel Online aberto e confirma as mudanças. Repetir com
+duas abas (incluindo uma oculta), logout e perda de conexão. A indicação de
+edição significa apenas que o formulário está aberto, não que houve
+gravação, bloqueio do processo ou alteração no banco.
+
