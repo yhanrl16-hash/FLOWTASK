@@ -8,7 +8,7 @@ import {parseBRL} from './commentInstallments';
  */
 export type MunicipalFeeField =
  | 'fornecedor' | 'uf' | 'descricaoTaxa' | 'ano' | 'valor'
- | 'cliente' | 'venda' | 'quadra' | 'lote' | 'loteamento'
+ | 'descricaoInsumo' | 'venda' | 'quadra' | 'lote' | 'loteamento'
  | 'numeroDocumento' | 'dataPagamento' | 'numeroProcessoPagamento';
 export type MunicipalFeeValues = Record<MunicipalFeeField,string>;
 export type MunicipalFeeOutputId = 'publico' | 'aPagar' | 'pago' | 'arquivo';
@@ -18,6 +18,8 @@ export type MunicipalFeeOutput = {
  text:string;
  missing:MunicipalFeeField[];
 };
+
+export const DESCRICAO_INSUMO_OPTIONS = ['CLIENTE À REEMBOLSAR', 'DESPESAS DE LOTE EM ESTOQUE', 'NÃO RECUPERÁVEL'] as const;
 
 export const MUNICIPAL_FEE_FIELDS:{
  key:MunicipalFeeField;
@@ -31,7 +33,7 @@ export const MUNICIPAL_FEE_FIELDS:{
  {key:'descricaoTaxa',label:'Natureza da taxa',placeholder:'Ex.: TAXA DE TROCA DE TITULARIDADE'},
  {key:'ano',label:'Ano de referência',placeholder:'Ex.: 2026'},
  {key:'valor',label:'Valor da taxa (R$)',placeholder:'Ex.: 46,10'},
- {key:'cliente',label:'Cliente a reembolsar',placeholder:'Nome completo'},
+ {key:'descricaoInsumo',label:'Descrição Insumo',placeholder:'Selecione uma categoria'},
  {key:'venda',label:'Número da venda',placeholder:'Ex.: 3810'},
  {key:'quadra',label:'Quadra',placeholder:'Ex.: 16'},
  {key:'lote',label:'Lote',placeholder:'Ex.: 04'},
@@ -52,7 +54,7 @@ export function defaultMunicipalFeeValues(task?:ProcessTask):MunicipalFeeValues 
   descricaoTaxa:'TAXA DE TROCA DE TITULARIDADE',
   ano:String(new Date().getFullYear()),
   valor:'',
-  cliente:task?.clientName||'',
+  descricaoInsumo:'',
   venda:fields['Venda']||fields['Nº Venda']||fields['Nº da venda']||'',
   quadra:removePrefix(task?.quadra||'',/^(?:QD\.?|QUADRA)\s*/),
   lote:removePrefix(task?.lote||'',/^(?:LT\.?|LOTE)\s*/),
@@ -93,6 +95,7 @@ export function buildMunicipalFeeOutputs(values:MunicipalFeeValues):MunicipalFee
  if(!validYear)invalid.add('ano');
  if(!validUf)invalid.add('uf');
  if(!validDate)invalid.add('dataPagamento');
+ if(!DESCRICAO_INSUMO_OPTIONS.includes(fields.descricaoInsumo as typeof DESCRICAO_INSUMO_OPTIONS[number]))invalid.add('descricaoInsumo');
  const text=(key:MunicipalFeeField,alias?:string)=>{
   if(invalid.has(key))return `[${alias||key.toUpperCase()}]`;
   return fields[key];
@@ -109,7 +112,7 @@ export function buildMunicipalFeeOutputs(values:MunicipalFeeValues):MunicipalFee
   missing:required.filter(key=>invalid.has(key)),
  });
  const common:MunicipalFeeField[]=['fornecedor','descricaoTaxa','ano','quadra','lote','loteamento'];
- const publico=`PGTO DE ${supplier} - ${text('uf','UF')} REF. - ${nature} ${year} NO VALOR DE R$ ${cash} - CLIENTE A REEMBOLSAR (${text('cliente','NOME DO CLIENTE')} - VENDA Nº ${text('venda','VENDA')}) - QUADRA ${quadra} LOTE ${lote} - LOTEAMENTO ${loteamento}.`;
+ const publico=`PGTO DE ${supplier} - ${text('uf','UF')} REF. - ${nature} ${year} NO VALOR DE R$ ${cash} - DESCRIÇÃO INSUMO: ${text('descricaoInsumo','DESCRIÇÃO INSUMO')} - VENDA Nº ${text('venda','VENDA')} - QUADRA ${quadra} LOTE ${lote} - LOTEAMENTO ${loteamento}.`;
  const hist=`${nature} ${year} - QD ${quadra} LT ${lote} - LOT. ${loteamento}`;
  // Placeholders are literal accounting-system tokens, not form fields to interpolate.
  const payable=`VALOR DOC. [PGTO_NUMNF] - [PGTO_NOMEFORNECEDOR] REF. ${hist}`;
@@ -119,7 +122,7 @@ export function buildMunicipalFeeOutputs(values:MunicipalFeeValues):MunicipalFee
  const fileProcess=invalid.has('numeroProcessoPagamento')?'[PROCESSO DE PAGAMENTO]':asFileText(values.numeroProcessoPagamento);
  const fileName=`${fileDate} ${fileSupplier} PROC ${fileProcess} R$ ${cash} - PGTO`;
  return [
-  output('publico','Comentário público',publico,[...common,'uf','valor','cliente','venda']),
+  output('publico','Comentário público',publico,[...common,'uf','valor','descricaoInsumo','venda']),
   output('aPagar','Histórico contábil — A pagar (36)',payable,['descricaoTaxa','ano','quadra','lote','loteamento']),
   output('pago','Histórico contábil — Pago (24)',paid,['descricaoTaxa','ano','quadra','lote','loteamento']),
   output('arquivo','Modelo de renomeação do arquivo',fileName,['dataPagamento','fornecedor','numeroProcessoPagamento','valor']),
