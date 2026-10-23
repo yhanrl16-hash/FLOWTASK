@@ -1,5 +1,7 @@
 import {RefundAllocation} from './RefundAllocation';
 import {FinancialSummary} from './FinancialSummary';
+import {legacyProvisionedPayment,resolvePaymentAllocations} from '../utils/paymentAllocations';
+import type {PaymentAllocations} from '../utils/paymentAllocations';
 import type {FinancialSummarySource} from '../utils/financialSummary';
 import {allowedCostItems} from '../services/formCatalog';
 import { IptuPeriodFields, AdditionalRevenueFields } from './AdministrativeChargeFields';
@@ -320,8 +322,7 @@ export const CancelamentoAdminTab: React.FC<CancelamentoAdminTabProps> = ({
   const [refundBaseAmount, setRefundBaseAmount] = useState(initial.refundBaseAmount ?? task.distratoData?.totalToReceive ?? Math.max(0, provisionedAmount - retainedAmount));
   const [refundDeductions, setRefundDeductions] = useState<RefundDeduction[]>(initial.refundDeductions || []);
   const [refundFinalDueDate, setRefundFinalDueDate] = useState(initial.refundFinalDueDate || '');
-  const [paymentDate, setPaymentDate] = useState(task.paymentDate || '');
-  const [paymentProcessNumber, setPaymentProcessNumber] = useState(task.paymentProcessNumber || '');
+  const [paymentAllocations, setPaymentAllocations] = useState<PaymentAllocations>(()=>resolvePaymentAllocations(task));
   const updateRefundDeduction = (id: string, changes: Partial<RefundDeduction>) => setRefundDeductions(items => items.map(item => item.id === id ? { ...item, ...changes } : item));
 
   const [refundInstallmentsCount, setRefundInstallmentsCount] = useState<number>(
@@ -597,7 +598,7 @@ export const CancelamentoAdminTab: React.FC<CancelamentoAdminTabProps> = ({
       calculationDate,
       forwardingStatusText,
     };
-    onUpdateAdminCancellation(data, { sublote, paymentDate:paymentDate||undefined, paymentProcessNumber:paymentProcessNumber.trim()||undefined });
+    onUpdateAdminCancellation(data, { sublote, paymentAllocations, ...legacyProvisionedPayment(paymentAllocations) });
     setSavedSuccess(true);
     setTimeout(() => setSavedSuccess(false), 3000);
   };
@@ -2268,8 +2269,8 @@ export const CancelamentoAdminTab: React.FC<CancelamentoAdminTabProps> = ({
       )}
       <RefundAllocation source={financialSummarySource}/>
     <FinancialSummary source={financialSummarySource}
-      paymentDetails={{date:paymentDate,process:paymentProcessNumber}}
-      onPaymentDetailsChange={canEdit?details=>{setPaymentDate(details.date);setPaymentProcessNumber(details.process);}:undefined}/>
+      paymentAllocations={paymentAllocations}
+      onPaymentAllocationsChange={canEdit?setPaymentAllocations:undefined}/>
     </div>
   );
 };
