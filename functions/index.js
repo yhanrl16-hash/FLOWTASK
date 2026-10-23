@@ -141,8 +141,8 @@ exports.removeManagedAccess = onCall(async request => {
 
   if (kind === "account" && !accountDoc?.exists)
     fail("not-found", "O usuário não existe no cadastro FLOWTASK.");
-  if (kind === "request" && (!requestDoc?.exists || requestDoc.data().status !== "pending"))
-    fail("not-found", "Solicitação pendente não encontrada.");
+  if (kind === "request" && !requestDoc?.exists)
+    fail("not-found", "Solicitação de acesso não encontrada.");
 
   const email = kind === "account" ? cleanEmail(accountDoc.data().email)
     : kind === "request" ? cleanEmail(requestDoc.data().email)
