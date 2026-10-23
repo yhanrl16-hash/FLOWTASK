@@ -34,6 +34,8 @@ jobs:
         run: npx tsx tests/loteamentos.test.tsx
       - name: Verificar rascunhos por sessão e isolamento de usuários
         run: npx tsx tests/sessionDraft.test.ts
+      - name: Testar confirmação dos termos na página Sobre
+        run: npx tsx tests/aboutTermsSession.test.tsx
       - name: Verificar estrutura de regras do Firestore
         run: node tests/firestoreRulesIntegrity.test.mjs
       - name: Verificar exportação de modelos PDF vazios
