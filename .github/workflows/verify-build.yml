@@ -32,6 +32,8 @@ jobs:
         run: npx tsx tests/sessionDraft.test.ts
       - name: Verificar estrutura de regras do Firestore
         run: node tests/firestoreRulesIntegrity.test.mjs
+      - name: Verificar exportação de modelos PDF vazios
+        run: npx tsx tests/blankReportTemplate.test.ts
       - name: Compilar aplicação
         run: npm run build
 
