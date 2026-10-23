@@ -28,6 +28,10 @@ jobs:
         run: npx tsx tests/municipalTransferFee.test.ts
       - name: Testar catálogo e validação de loteamentos
         run: npx tsx tests/loteamentos.test.tsx
+      - name: Verificar rascunhos por sessão e isolamento de usuários
+        run: npx tsx tests/sessionDraft.test.ts
+      - name: Verificar estrutura de regras do Firestore
+        run: node tests/firestoreRulesIntegrity.test.mjs
       - name: Compilar aplicação
         run: npm run build
 
