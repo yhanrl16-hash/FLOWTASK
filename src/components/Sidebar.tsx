@@ -60,6 +60,9 @@ export const Sidebar: React.FC<SidebarProps> = ({
   onOpenGoogleSheets,
   linkedSpreadsheetId,
 }) => {
+  const activeView = ['accounts', 'rules_config', 'stage_config'].includes(currentView)
+    ? 'advanced_settings'
+    : currentView;
   const allCount = tasks.length;
   const myTasksCount = tasks.filter(
     (t) => t.currentAssignee.toLowerCase() === currentUser.name.toLowerCase()
@@ -186,29 +189,40 @@ export const Sidebar: React.FC<SidebarProps> = ({
   return (
     <aside className="flowtask-sidebar fixed inset-y-0 left-0 z-40 w-16 lg:w-56 bg-[#102747] border-r border-blue-950 flex flex-col shrink-0 overflow-y-auto">
       <div className="flex h-16 shrink-0 items-center justify-center gap-2 px-3 lg:justify-start lg:px-5"><div className="grid grid-cols-2 gap-1" aria-hidden="true">{[0,1,2,3,4,5].map(i => <span key={i} className="h-2.5 w-2.5 -skew-x-12 rounded-sm bg-blue-500" />)}</div><span className="hidden text-xl font-bold tracking-wide text-white lg:inline">FLOWTASK <span className="ml-1 align-middle text-[10px] font-semibold text-blue-200">v{APP_VERSION}</span></span></div>
-      <nav className="flex-1 px-3 space-y-1 overflow-y-auto">
+      <nav aria-label="Navegação principal" className="flex-1 px-3 space-y-1 overflow-y-auto">
         <div className="hidden lg:block text-[10px] font-bold text-slate-400 uppercase tracking-wider px-3 py-1">
           Navegação
         </div>
         {navItems.sort((a, b) => { const order = ['dashboard', 'all_tasks', 'reports', 'installment_maintenance', 'comment_generator', 'audit', 'advanced_settings']; return (order.includes(a.id) ? order.indexOf(a.id) : 99) - (order.includes(b.id) ? order.indexOf(b.id) : 99); }).map((item) => {
-          const isActive = currentView === item.id;
+          const isActive = activeView === item.id;
           const Icon = item.icon;
           return (
             <button
               key={item.id}
               title={item.id === 'installment_maintenance' ? 'Simulação de manutenção de parcelas' : item.label}
+              type="button"
               aria-label={item.label}
+              aria-current={isActive ? 'page' : undefined}
               onClick={() => onSelectView(item.id)}
-              className={`w-full flex items-center justify-between px-2 lg:px-3 py-3 rounded-lg text-sm font-semibold transition cursor-pointer ${
+              className={`relative w-full flex items-center justify-between px-2 lg:px-3 py-3 rounded-lg text-sm font-semibold transition cursor-pointer ${
                 isActive
                   ? 'bg-blue-700 text-white shadow-sm'
                   : 'text-slate-300 hover:bg-slate-800 hover:text-white'
               }`}
             >
+              {isActive && (
+                <span aria-hidden="true" className="absolute inset-y-2 left-0 w-1 rounded-full bg-cyan-300" />
+              )}
               <div className="flex items-center gap-2.5 truncate">
                 <Icon className={`w-4 h-4 shrink-0 ${isActive ? 'text-white' : 'text-slate-400'}`} />
                 <span className="hidden truncate lg:inline">{item.label}</span>{item.id==='installment_maintenance'&&<NewBadge inline feature="installment-maintenance-v1" label="Simulação de manutenção de parcelas"/>}
               </div>
+              {isActive && (
+                <span aria-hidden="true" title="Seção atual" className="ml-1 h-2 w-2 shrink-0 rounded-full bg-cyan-200 ring-2 ring-blue-900 lg:hidden" />
+              )}
+              {isActive && (
+                <span className="sr-only">Seção atual</span>
+              )}
               {item.badge !== undefined && item.badge > 0 && (
                 <span
                   className={`hidden lg:inline text-[11px] px-2 py-0.5 rounded-full shrink-0 ${

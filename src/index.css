@@ -8,7 +8,12 @@ body { margin: 0; }
 .flowtask-app { background: #f5f7fb; }
 .flowtask-sidebar { background: linear-gradient(165deg, #0d2242, #112e52); border-right-color: #203959; }
 .flowtask-sidebar nav > button { font-weight: 500; border-radius: 8px; }
-.flowtask-sidebar nav > button.bg-blue-700 { background: linear-gradient(110deg, #1262c4, #174eaa); box-shadow: 0 3px 10px #061a3440; }
+.flowtask-sidebar nav > button[aria-current="page"] {
+  background: linear-gradient(110deg, #1262c4, #174eaa);
+  color: #fff;
+  font-weight: 700;
+  box-shadow: inset 0 0 0 1px #7dd3fc80, 0 3px 10px #061a3440;
+}
 .flowtask-sidebar nav > button svg { width: 19px; height: 19px; }
 .flowtask-topbar { background: #f8faff; box-shadow: 0 1px 0 #e9edf4; }
 .flowtask-process { background: #f5f7fb; }
