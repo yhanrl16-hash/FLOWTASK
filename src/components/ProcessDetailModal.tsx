@@ -1294,7 +1294,7 @@ export const ProcessDetailModal: React.FC<ProcessDetailModalProps> = ({
 
           {activeTab === 'admin' && (
             <div className="space-y-5">
-              <AdministrativeCancellationOverview key={`${task.id}:${JSON.stringify(task.adminCancellationData)}:${task.distratoData?.totalToReceive}`} task={task} onSave={handleUpdateAdminCancellation} onExport={data => exportProcessFullPDF({ ...task, adminCancellationData: data }, stages)} />
+              <AdministrativeCancellationOverview key={`${task.id}:${JSON.stringify(task.adminCancellationData)}:${task.distratoData?.totalToReceive}`} task={task} onSave={handleUpdateAdminCancellation} onExport={(data,updatedTaskPartial) => exportProcessFullPDF({ ...task, ...updatedTaskPartial, adminCancellationData: data }, stages)} />
               <details className="rounded-xl border border-slate-200 bg-white"><summary className="cursor-pointer px-4 py-3 text-sm font-semibold text-slate-600">Conferência detalhada e cálculos administrativos</summary><div className="p-4"><CancelamentoAdminTab key={`${task.id}:${JSON.stringify(task.adminCancellationData)}`} task={task} now={now} onUpdateAdminCancellation={handleUpdateAdminCancellation} onInsertCommentIntoTask={handleInsertStandardComment} canEdit={true} /></div></details>
             </div>
           )}
