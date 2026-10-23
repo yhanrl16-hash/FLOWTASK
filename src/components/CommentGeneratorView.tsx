@@ -4,21 +4,23 @@ import {LoteamentoSelect} from './LoteamentoSelect';
 import type {ProcessTask} from '../types';
 import {integerExtenso,moneyExtenso,parseBRL,describeInstallments} from '../utils/commentInstallments';
 import {VARIABLES,loadAdvancedSettings,renderConfiguredTemplate} from '../services/advancedSettings';
+import { useSessionDraftState } from '../hooks/useSessionDraftState';
 
-export const CommentGeneratorView:React.FC<{tasks:ProcessTask[]}>=({tasks})=>{
- const [taskId,setTaskId]=useState('');
- const [model,setModel]=useState('official');
+export const CommentGeneratorView:React.FC<{tasks:ProcessTask[];userId:string}>=({tasks,userId})=>{
+ const draftScope='comment-generator';
+ const [taskId,setTaskId]=useSessionDraftState(userId,draftScope,'taskId','');
+ const [model,setModel]=useSessionDraftState(userId,draftScope,'model','official');
  const models=[['official','Comentário oficial do processo'],['payment','Comentário de pagamento / tesouraria'],['taxes','IPTU/TAXAS – EMPRESA'],['taxes_history','HISTÓRICO CONTÁBIL – IPTU/TAXAS – EMPRESA'],['all_history','HISTÓRICO CONTÁBIL – TODOS OS DISTRATOS'],['unilateral_with','RESTITUIÇÃO UNILATERAL COM IPTU/TAXAS'],['unilateral_without','RESTITUIÇÃO UNILATERAL SEM IPTU/TAXAS'],['refund_without','RESTITUIÇÃO SEM IPTU'],['refund_with','RESTITUIÇÃO COM IPTU'],['amort_without','AMORTIZAÇÃO SEM IPTU'],['amort_with','AMORTIZAÇÃO COM IPTU'],['sentence_payment','SENTENÇA – PAGAMENTO JUDICIAL'],['sentence_history','SENTENÇA – HISTÓRICO CONTÁBIL'],['municipal_title_fee','TAXA DE TROCA DE TITULARIDADE — COMENTÁRIO, HISTÓRICO E ARQUIVO']] as const;
  const kind=model==='payment'?'payment':'process';
- const [custom,setCustom]=useState('');
+ const [custom,setCustom]=useSessionDraftState(userId,draftScope,'custom','');
  const [message,setMessage]=useState('');
- const [templateMode,setTemplateMode]=useState(false);
- const [manual,setManual]=useState<Record<string,string>>({});
- const [manualMode,setManualMode]=useState(false);
- const [drafts,setDrafts]=useState<Record<string,string>>({});
- const [confirmed,setConfirmed]=useState<Record<string,string>>({});
- const [installmentCount,setInstallmentCount]=useState(0);
- const [installments,setInstallments]=useState<{amount:string;due:string}[]>([]);
+ const [templateMode,setTemplateMode]=useSessionDraftState(userId,draftScope,'templateMode',false);
+ const [manual,setManual]=useSessionDraftState<Record<string,string>>(userId,draftScope,'manual',{});
+ const [manualMode,setManualMode]=useSessionDraftState(userId,draftScope,'manualMode',false);
+ const [drafts,setDrafts]=useSessionDraftState<Record<string,string>>(userId,draftScope,'drafts',{});
+ const [confirmed,setConfirmed]=useSessionDraftState<Record<string,string>>(userId,draftScope,'confirmed',{});
+ const [installmentCount,setInstallmentCount]=useSessionDraftState(userId,draftScope,'installmentCount',0);
+ const [installments,setInstallments]=useSessionDraftState<{amount:string;due:string}[]>(userId,draftScope,'installments',[]);
  const updateInstallment=(index:number,key:'amount'|'due',value:string)=>setInstallments(prev=>prev.map((row,i)=>i===index?{...row,[key]:value}:row));
  const setCount=(value:number)=>{const count=Math.min(120,Math.max(0,value));setInstallmentCount(count);setInstallments(prev=>Array.from({length:count},(_,i)=>prev[i]||{amount:'',due:''}));};
  const updateManual=(key:string,value:string)=>setManual(prev=>({...prev,[key]:value}));
@@ -68,7 +70,7 @@ export const CommentGeneratorView:React.FC<{tasks:ProcessTask[]}>=({tasks})=>{
     <label className="text-sm font-semibold">Processo<select className="mt-1 block w-full rounded-lg border p-2" value={taskId} onChange={e=>{setTaskId(e.target.value);setCustom('');setTemplateMode(false);setDrafts({});setConfirmed({});}}><option value="">Selecione um processo</option>{tasks.map(t=><option key={t.id} value={t.id}>{t.processNumber} — {t.clientName}</option>)}</select></label>
     <label className="text-sm font-semibold">Modelo de comentário<select className="mt-1 block w-full rounded-lg border p-2" value={model} onChange={e=>{setModel(e.target.value);setCustom('');setTemplateMode(false);setDrafts({});setConfirmed({});}}>{models.map(([id,label])=><option key={id} value={id}>{label}</option>)}</select></label>
    </div>
-   {model==='municipal_title_fee'?<MunicipalTitleFeeGenerator key={taskId} task={selected}/>:<>
+   {model==='municipal_title_fee'?<MunicipalTitleFeeGenerator key={taskId} task={selected} userId={userId}/>:<>
    <label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={manualMode} onChange={e=>setManualMode(e.target.checked)}/>Digitar dados manualmente (inclusive sem selecionar processo)</label>
    {manualMode&&<div className="rounded-xl border border-indigo-100 bg-indigo-50/40 p-4 space-y-3"><h3 className="font-semibold text-sm">Preenchimento manual</h3><p className="text-xs text-slate-600">Preencha somente os campos necessários ao modelo escolhido. Os valores digitados substituem os dados automáticos na prévia.</p><div className="grid gap-3 sm:grid-cols-2">{editableFields.map(field=>field.key==='loteamento'
   ? <div key={field.key} className="min-w-0 text-xs font-medium">
