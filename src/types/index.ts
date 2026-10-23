@@ -442,6 +442,10 @@ export interface InstallmentMaintenanceData {
 }
 
 export interface ProcessTask {
+  /** Data prevista/registrada do pagamento do saldo, não altera cálculos financeiros. */
+  paymentDate?: string; // YYYY-MM-DD
+  /** Referência ao processo administrativo de pagamento do provisionado. */
+  paymentProcessNumber?: string;
   /** Bloqueios identificados para o titular; opções administradas nas configurações. */
   clientBlocks?: string[];
   installmentMaintenance?: InstallmentMaintenanceData;
