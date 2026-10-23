@@ -686,16 +686,17 @@ export function App() {
     return true;
   };
 
-  const handleUpdateTask = (updatedTask: ProcessTask) => {
+  const handleUpdateTask = (updatedTask: ProcessTask):boolean => {
     if (processNumberExists(tasks, updatedTask.processNumber, updatedTask.id)) {
       window.alert('Não é permitido repetir o número de um processo existente.');
-      return;
+      return false;
     }
-    if (!canEditProcess(currentUser)) { window.alert('Você não possui permissão para alterar dados dos processos. Solicite autorização ao administrador.'); return; }
+    if (!canEditProcess(currentUser)) { window.alert('Você não possui permissão para alterar dados dos processos. Solicite autorização ao administrador.'); return false; }
     const updated = tasks.map((t) => (t.id === updatedTask.id ? updatedTask : t));
     setTasks(updated);
     setSelectedTask(updatedTask);
     triggerAutoSyncIfEnabled(updated);
+    return true;
   };
 
   const handleMarkNotificationAsRead = (id: string) => {
@@ -1006,11 +1007,12 @@ export function App() {
           currentUser={currentUser}
           onClose={() => setTaskForEdit(null)}
           onSaveTask={(updatedTask) => {
-            handleUpdateTask(updatedTask);
+            if(!handleUpdateTask(updatedTask))return false;
             setTaskForEdit(null);
             if (selectedTask?.id === updatedTask.id) {
               setSelectedTask(updatedTask);
             }
+            return true;
           }}
           onDeleteTask={handleDeleteTask}
         />
