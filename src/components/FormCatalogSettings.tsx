@@ -8,7 +8,7 @@ export function FormCatalogSettings({isAdmin}:{isAdmin:boolean}){
  const [loteamentoDraft,setLoteamentoDraft]=useState('');
  const customLoteamentos=(catalog.options.loteamento||[]).filter(name=>!DEFAULT_LOTEAMENTOS.some(defaultName=>loteamentoKey(defaultName)===loteamentoKey(name)));
  const addLoteamento=()=>{
-   const value=loteamentoDraft.trim().replace(/\\s+/g,' ').toLocaleUpperCase('pt-BR');
+   const value=loteamentoDraft.trim().replace(/\s+/g,' ').toLocaleUpperCase('pt-BR');
    if(!value||value.length>100){setNotice('Informe um loteamento com até 100 caracteres.');return;}
    if(getLoteamentoOptions(catalog).some(existing=>loteamentoKey(existing)===loteamentoKey(value))){
      setNotice('Esse loteamento já existe no catálogo.');return;
