@@ -1,6 +1,7 @@
 import {getFirestore,doc,runTransaction,collection,onSnapshot,query,where,setDoc,updateDoc} from 'firebase/firestore';
 import {signInWithEmailAndPassword,createUserWithEmailAndPassword,sendEmailVerification,sendPasswordResetEmail,signOut} from 'firebase/auth';
 import {auth,signInGoogleAccount} from './googleAuth';
+import { clearSessionDraftsForUser } from '../hooks/useSessionDraftState';
 import {INITIAL_ADMIN_EMAIL,SECOND_ADMIN_EMAIL,INITIAL_DEPARTMENTS,normalizeEmail,validateAccount} from './accessPolicy';
 import type {AccountProfile,Department,AccessInvitation} from './accessPolicy';
 export const accessDb=getFirestore(auth.app);
@@ -8,7 +9,11 @@ export const loginGoogle=signInGoogleAccount;
 export const loginPassword=(email:string,password:string)=>signInWithEmailAndPassword(auth,normalizeEmail(email),password);
 export async function activatePassword(email:string,password:string){const result=await createUserWithEmailAndPassword(auth,normalizeEmail(email),password);await sendEmailVerification(result.user);return result;}
 export const resetPassword=(email:string)=>sendPasswordResetEmail(auth,normalizeEmail(email));
-export const exitAccount=()=>signOut(auth);
+export async function exitAccount():Promise<void>{
+ const uid=auth.currentUser?.uid;
+ await signOut(auth);
+ if(uid)clearSessionDraftsForUser(uid);
+}
 export async function claimAccount(){
  const user=auth.currentUser;if(!user?.email||!user.emailVerified)throw Error('Confirme seu e-mail antes de acessar.');
  const email=normalizeEmail(user.email);const ref=doc(accessDb,'flowtaskAccounts',user.uid);
