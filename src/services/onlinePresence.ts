@@ -6,6 +6,8 @@ import {
 import { accessDb } from './accountAccess';
 import { auth } from './googleAuth';
 import type { User } from '../types';
+import { activePresence } from '../utils/presenceStatus';
+import type { RawPresence } from '../utils/presenceStatus';
 
 /**
  * Firestore heartbeat presence: "online" means active within the last 90s,
@@ -15,45 +17,8 @@ import type { User } from '../types';
  * Requires firestore.rules for flowtaskPresenceSessions, deployed separately
  * from Cloudflare Pages. A Firestore TTL policy for expiresAt is recommended.
  */
-export const ONLINE_WINDOW_MS = 90_000;
 const HEARTBEAT_INTERVAL_MS = 25_000;
 const EXPIRY_WINDOW_MS = 180_000;
-
-export type PresenceEntry = {
-  uid: string;
-  name: string;
-  department: string;
-  role: string;
-  lastSeen: number;
-};
-
-type RawPresence = {
-  uid?: unknown;
-  name?: unknown;
-  department?: unknown;
-  role?: unknown;
-  lastSeen?: { toMillis?: () => number };
-  expiresAt?: { toMillis?: () => number };
-};
-
-/** Pure deduplication for independently open tabs; no duplicate users. */
-export function activePresence(entries: RawPresence[], atMs: number): PresenceEntry[] {
-  const deduped = new Map<string, PresenceEntry>();
-  for (const entry of entries) {
-    if (typeof entry.uid !== 'string' || typeof entry.name !== 'string' ||
-        typeof entry.department !== 'string' || typeof entry.role !== 'string') continue;
-    const lastSeen = entry.lastSeen?.toMillis?.();
-    const expiresAt = entry.expiresAt?.toMillis?.();
-    if (typeof lastSeen !== 'number' || !Number.isFinite(lastSeen) ||
-        typeof expiresAt !== 'number' || !Number.isFinite(expiresAt) ||
-        lastSeen > atMs + 30_000 || atMs - lastSeen > ONLINE_WINDOW_MS || expiresAt <= atMs) continue;
-    const previous = deduped.get(entry.uid);
-    if (!previous || lastSeen > previous.lastSeen) {
-      deduped.set(entry.uid, {uid: entry.uid, name: entry.name, department: entry.department, role: entry.role, lastSeen});
-    }
-  }
-  return [...deduped.values()].sort((a, b) => b.lastSeen - a.lastSeen || a.name.localeCompare(b.name, 'pt-BR'));
-}
 
 export function useOnlinePresence(currentUser: User) {
   const [records, setRecords] = useState<RawPresence[]>([]);
