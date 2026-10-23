@@ -1,6 +1,7 @@
 import {getFirestore,doc,runTransaction,collection,onSnapshot,query,where,setDoc,updateDoc} from 'firebase/firestore';
 import {signInWithEmailAndPassword,createUserWithEmailAndPassword,sendEmailVerification,sendPasswordResetEmail,signOut} from 'firebase/auth';
 import {auth,signInGoogleAccount} from './googleAuth';
+import {getFunctions,httpsCallable} from 'firebase/functions';
 import { clearSessionDraftsForUser } from '../hooks/useSessionDraftState';
 import {INITIAL_ADMIN_EMAIL,SECOND_ADMIN_EMAIL,INITIAL_DEPARTMENTS,normalizeEmail,validateAccount} from './accessPolicy';
 import type {AccountProfile,Department,AccessInvitation} from './accessPolicy';
@@ -88,4 +89,15 @@ export async function removeFlowtaskUser(profile:AccountProfile){
   tx.delete(accountRef);
   if(inviteSnap.exists())tx.delete(inviteRef);
  });
+}
+
+/** All destructive account operations are performed by Firebase Admin on the server. */
+export type ManagedAccessTarget={
+ kind:'account'|'invitation'|'request';
+ email:string;
+ uid?:string;
+};
+export async function removeManagedAccess(target:ManagedAccessTarget):Promise<void>{
+ const callable=httpsCallable<ManagedAccessTarget,{deleted:boolean}>(getFunctions(auth.app),'removeManagedAccess');
+ await callable(target);
 }
