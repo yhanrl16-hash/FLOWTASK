@@ -1,9 +1,9 @@
 import React, {useEffect,useState} from 'react';
-import {catalogListId,loadFormCatalog,FORM_OPTION_FIELDS} from '../services/formCatalog';
+import {catalogListId,loadFormCatalog,FORM_OPTION_FIELDS,getLoteamentoOptions} from '../services/formCatalog';
 import type {ProcessCategory} from '../types';
 import {NewBadge} from './NewBadge';
 export function useFormCatalog(){const [catalog,setCatalog]=useState(loadFormCatalog);useEffect(()=>{const refresh=()=>setCatalog(loadFormCatalog());window.addEventListener('flowtask-catalog-changed',refresh);window.addEventListener('storage',refresh);return()=>{window.removeEventListener('flowtask-catalog-changed',refresh);window.removeEventListener('storage',refresh);};},[]);return catalog;}
-export function ConfiguredDataLists(){const catalog=useFormCatalog();return <>{Object.keys(FORM_OPTION_FIELDS).map(key=><datalist id={catalogListId(key)} key={key}>{(catalog.options[key]||[]).map(option=><option key={option} value={option}/>)}</datalist>)}</>;}
+export function ConfiguredDataLists(){const catalog=useFormCatalog();return <>{Object.keys(FORM_OPTION_FIELDS).map(key=><datalist id={catalogListId(key)} key={key}>{(key==='loteamento'?getLoteamentoOptions(catalog):catalog.options[key]||[]).map(option=><option key={option} value={option}/>)}</datalist>)}</>;}
 export function ConfiguredProcessFields({category,values,onChange}:{category:ProcessCategory;values:Record<string,string>;onChange:(v:Record<string,string>)=>void}){
   const catalog=useFormCatalog();const fields=catalog.fields.filter(f=>f.active&&(!f.categories.length||f.categories.includes(category)));
   if(!fields.length)return null;
