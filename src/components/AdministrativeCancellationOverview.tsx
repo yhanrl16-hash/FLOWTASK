@@ -8,6 +8,7 @@ import { optionalIptuPeriod, additionalRevenueTotal } from '../utils/administrat
 import type { AdditionalRevenue, AnnualRevenue } from '../types';
 import { NewBadge } from './NewBadge';
 import React, { useState } from 'react';
+import {useSessionDraftState,clearSessionDraftScope} from '../hooks/useSessionDraftState';
 import { UserRound, Building2, FileText, Coins, ClipboardList, Plus, Trash2, Save, FileDown, Check, Info } from 'lucide-react';
 import type { AdministrativeCancellationData, ProcessTask, RefundDeduction } from '../types';
 import { calculateRefundBalance, getAdministrativeRefund } from '../utils/refundDeductions';
@@ -15,6 +16,7 @@ import { formatBRL } from '../utils/processCalculations';
 
 type Props = {
   task: ProcessTask;
+  userId: string;
   onSave: (data: AdministrativeCancellationData, updatedTaskPartial?: Partial<ProcessTask>) => void;
   onExport: (data: AdministrativeCancellationData, updatedTaskPartial?: Partial<ProcessTask>) => void;
 };
@@ -30,31 +32,32 @@ function Detail({ label, value }: { label: string; value?: string }) {
 function Card({ title, icon: Icon, children, className = '', feature }: { title: string; icon: React.ElementType; children: React.ReactNode; className?: string; feature?: string }) {
   return <section className={`rounded-xl border border-slate-200/80 bg-white p-4 shadow-sm ${className}`}><h3 className="mb-3 flex items-center gap-2 text-sm font-bold text-[#15355f]"><Icon className="h-5 w-5 text-blue-700" />{title}{feature && <NewBadge feature={feature} label={title} />}</h3>{children}</section>;
 }
-export function AdministrativeCancellationOverview({ task, onSave, onExport }: Props) {
+export function AdministrativeCancellationOverview({ task, userId, onSave, onExport }: Props) {
+  const draftScope=`admin-overview:${task.id}`;
   const initial = task.adminCancellationData;
-  const [base, setBase] = useState(getAdministrativeRefund(task).base);
-  const [deductions, setDeductions] = useState<RefundDeduction[]>(initial?.refundDeductions || []);
-  const [finalDueDate, setFinalDueDate] = useState(initial?.refundFinalDueDate || '');
-  const [paymentAllocations, setPaymentAllocations] = useState<PaymentAllocations>(()=>resolvePaymentAllocations(task));
-  const [cartorio, setCartorio] = useState(initial?.cartorioCostsAmount || 0);
-  const [iptu, setIptu] = useState(initial?.iptuPendingAmount || 0);
-  const [waste, setWaste] = useState(initial?.wasteFeeProportionalAmount || 0);
-  const [periodTouched, setPeriodTouched] = useState(false);
-  const [calculationDate, setCalculationDate] = useState(initial?.calculationDate || '');
-  const [annualBase, setAnnualBase] = useState(initial?.iptuBaseValue || 0);
-  const [iptuDivisor,setIptuDivisor]=useState(initial?.iptuYearDivisor??360);
-  const [adminRate, setAdminRate] = useState(initial?.iptuAdminRate ?? 10);
-  const [iptuStartDate, setIptuStartDate] = useState<string>(initial?.iptuStartDate || '');
-  const [iptuRevenueItems, setIptuRevenueItems] = useState<AnnualRevenue[]>(initial?.iptuRevenueItems || []);
-  const [costRevenueItems, setCostRevenueItems] = useState<AdditionalRevenue[]>(initial?.costRevenueItems || []);
-  const [additionalRevenues, setAdditionalRevenues] = useState<AdditionalRevenue[]>(initial?.additionalRevenues || []);
+  const [base, setBase] = useSessionDraftState(userId,draftScope,'base',getAdministrativeRefund(task).base);
+  const [deductions, setDeductions] = useSessionDraftState<RefundDeduction[]>(userId,draftScope,'deductions',initial?.refundDeductions || []);
+  const [finalDueDate, setFinalDueDate] = useSessionDraftState(userId,draftScope,'finalDueDate',initial?.refundFinalDueDate || '');
+  const [paymentAllocations, setPaymentAllocations] = useSessionDraftState<PaymentAllocations>(userId,draftScope,'paymentAllocations',()=>resolvePaymentAllocations(task));
+  const [cartorio, setCartorio] = useSessionDraftState(userId,draftScope,'cartorio',initial?.cartorioCostsAmount || 0);
+  const [iptu, setIptu] = useSessionDraftState(userId,draftScope,'iptu',initial?.iptuPendingAmount || 0);
+  const [waste, setWaste] = useSessionDraftState(userId,draftScope,'waste',initial?.wasteFeeProportionalAmount || 0);
+  const [periodTouched, setPeriodTouched] = useSessionDraftState(userId,draftScope,'periodTouched',false);
+  const [calculationDate, setCalculationDate] = useSessionDraftState(userId,draftScope,'calculationDate',initial?.calculationDate || '');
+  const [annualBase, setAnnualBase] = useSessionDraftState(userId,draftScope,'annualBase',initial?.iptuBaseValue || 0);
+  const [iptuDivisor,setIptuDivisor]=useSessionDraftState(userId,draftScope,'iptuDivisor',initial?.iptuYearDivisor??360);
+  const [adminRate, setAdminRate] = useSessionDraftState(userId,draftScope,'adminRate',initial?.iptuAdminRate ?? 10);
+  const [iptuStartDate, setIptuStartDate] = useSessionDraftState<string>(userId,draftScope,'iptuStartDate',initial?.iptuStartDate || '');
+  const [iptuRevenueItems, setIptuRevenueItems] = useSessionDraftState<AnnualRevenue[]>(userId,draftScope,'iptuRevenueItems',initial?.iptuRevenueItems || []);
+  const [costRevenueItems, setCostRevenueItems] = useSessionDraftState<AdditionalRevenue[]>(userId,draftScope,'costRevenueItems',initial?.costRevenueItems || []);
+  const [additionalRevenues, setAdditionalRevenues] = useSessionDraftState<AdditionalRevenue[]>(userId,draftScope,'additionalRevenues',initial?.additionalRevenues || []);
   const iptuPeriod = optionalIptuPeriod(calculationDate, annualBase, adminRate, iptuStartDate, allowedCostItems(iptuRevenueItems,task.category),iptuDivisor);
   const effectiveIptu = calculationDate || periodTouched || iptuRevenueItems.length ? iptuPeriod.totalPendingAmount : iptu;
-  const [notes, setNotes] = useState(initial?.administrativeNotes || '');
-  const [requestDate, setRequestDate] = useState(initial?.requestDate || '');
-  const [formalizationDate, setFormalizationDate] = useState(initial?.formalizationDate || '');
-  const [reason, setReason] = useState(initial?.terminationReason || '');
-  const [analyst, setAnalyst] = useState(initial?.analystName ?? task.currentAssignee);
+  const [notes, setNotes] = useSessionDraftState(userId,draftScope,'notes',initial?.administrativeNotes || '');
+  const [requestDate, setRequestDate] = useSessionDraftState(userId,draftScope,'requestDate',initial?.requestDate || '');
+  const [formalizationDate, setFormalizationDate] = useSessionDraftState(userId,draftScope,'formalizationDate',initial?.formalizationDate || '');
+  const [reason, setReason] = useSessionDraftState(userId,draftScope,'reason',initial?.terminationReason || '');
+  const [analyst, setAnalyst] = useSessionDraftState(userId,draftScope,'analyst',initial?.analystName ?? task.currentAssignee);
   const [saved, setSaved] = useState(false);
   const [error, setError] = useState('');
   const balance = getAdministrativeRefund({...task,adminCancellationData:{...initial,refundBaseAmount:base,refundDeductions:deductions,additionalRevenues,cartorioCostsAmount:cartorio,iptuPendingAmount:effectiveIptu,wasteFeeProportionalAmount:waste,calculationDate,iptuBaseValue:annualBase,iptuAdminRate:adminRate,iptuYearDivisor:iptuDivisor,iptuStartDate,iptuRevenueItems,costRevenueItems}});
@@ -73,7 +76,7 @@ export function AdministrativeCancellationOverview({ task, onSave, onExport }: P
   });
   const action = (exportPdf: boolean) => {
     if (balance.finalAmount < 0) { setError('IPTU, custas e demais abatimentos excedem o valor a restituir. Ajuste os valores.'); return; }
-    try { const update={paymentAllocations,...legacyProvisionedPayment(paymentAllocations)}; if (exportPdf) onExport(data(), update); else { onSave(data(), update); setSaved(true); } setError(''); }
+    try { const update={paymentAllocations,...legacyProvisionedPayment(paymentAllocations)}; if (exportPdf) onExport(data(), update); else { onSave(data(), update); clearSessionDraftScope(userId,draftScope); setSaved(true); } setError(''); }
     catch { setError('Não foi possível concluir a operação. Tente novamente.'); }
   };
   return <div className="flowtask-admin space-y-5">
