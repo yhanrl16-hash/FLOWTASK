@@ -3,7 +3,7 @@ import {signInWithEmailAndPassword,createUserWithEmailAndPassword,sendEmailVerif
 import {auth,signInGoogleAccount} from './googleAuth';
 import {getFunctions,httpsCallable} from 'firebase/functions';
 import { clearSessionDraftsForUser } from '../hooks/useSessionDraftState';
-import {INITIAL_ADMIN_EMAIL,SECOND_ADMIN_EMAIL,INITIAL_DEPARTMENTS,normalizeEmail,validateAccount} from './accessPolicy';
+import {INITIAL_ADMIN_EMAIL,INITIAL_DEPARTMENTS,normalizeEmail,validateAccount} from './accessPolicy';
 import type {AccountProfile,Department,AccessInvitation} from './accessPolicy';
 export const accessDb=getFirestore(auth.app);
 export const loginGoogle=signInGoogleAccount;
@@ -27,7 +27,7 @@ export async function claimAccount(){
    return;
   }
   const now=new Date().toISOString();
-  if(email===INITIAL_ADMIN_EMAIL||email===SECOND_ADMIN_EMAIL){
+  if(email===INITIAL_ADMIN_EMAIL){
    tx.set(ref,{id:user.uid,name:user.displayName||'Administrador inicial',email,role:'Administrador',canEditProcesses:true,processPermissions:['create','edit','delete','approve','transfer','view_financial'],department:INITIAL_DEPARTMENTS[0],departmentId:'initial-0',active:true,avatar:'',createdAt:now,updatedAt:now});
    if(email===INITIAL_ADMIN_EMAIL)INITIAL_DEPARTMENTS.forEach((name,i)=>tx.set(doc(accessDb,'flowtaskDepartments',`initial-${i}`),{id:`initial-${i}`,name,active:true}));
    return;
