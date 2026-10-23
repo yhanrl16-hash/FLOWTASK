@@ -1,0 +1,81 @@
+import React,{useMemo,useState} from 'react';
+import type {ProcessTask} from '../types';
+import {
+ buildMunicipalFeeOutputs, defaultMunicipalFeeValues, MUNICIPAL_FEE_FIELDS,
+} from '../utils/municipalTransferFee';
+import type {MunicipalFeeField} from '../utils/municipalTransferFee';
+
+/**
+ * The municipal transfer-fee model provides four independent outputs with
+ * shared, editable variables. Does not persist or execute actual payments.
+ */
+export function MunicipalTitleFeeGenerator({task}:{task?:ProcessTask}){
+ const [values,setValues]=useState(()=>defaultMunicipalFeeValues(task));
+ const [feedback,setFeedback]=useState('');
+ const outputs=useMemo(()=>buildMunicipalFeeOutputs(values),[values]);
+ const change=(key:MunicipalFeeField,value:string)=>{
+  setValues(prev=>({...prev,[key]:value}));
+  setFeedback('');
+ };
+ const copy=async(label:string,text:string)=>{
+  try{
+   await navigator.clipboard.writeText(text);
+   setFeedback(`${label} copiado.`);
+  }catch{
+   setFeedback('Não foi possível copiar automaticamente. Selecione o texto na prévia para copiar.');
+  }
+ };
+ return <div className="space-y-5">
+  <section className="rounded-xl border border-indigo-200 bg-indigo-50 p-4 sm:p-5">
+   <h2 className="text-base font-bold text-indigo-950">Taxa municipal — troca de titularidade e reembolso</h2>
+   <p className="mt-1 text-xs leading-5 text-indigo-800">Preencha os dados abaixo uma única vez para gerar o comentário público, os dois históricos contábeis e o padrão de renomeação do arquivo. Campos existentes no processo selecionado são preenchidos automaticamente, mas podem ser corrigidos.</p>
+   <p className="mt-2 text-xs text-indigo-900">Fornecedor = cheque nominal e variável <code>[PGTO_NOMEFORNECEDOR]</code>. Documento/NF = <code>[PGTO_NUMNF]</code>. Nenhum texto é salvo automaticamente no processo.</p>
+  </section>
+  <section className="space-y-3 rounded-xl border border-slate-200 bg-white p-4 sm:p-5">
+   <h3 className="text-sm font-bold text-slate-800">Dados variáveis para os quatro modelos</h3>
+   <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
+    {MUNICIPAL_FEE_FIELDS.map(field=><label key={field.key} className="min-w-0 text-xs font-semibold text-slate-700">
+      {field.label}
+      <input
+       aria-label={field.label}
+       type={field.type||'text'}
+       inputMode={field.key==='valor'?'decimal':undefined}
+       value={values[field.key]}
+       onChange={event=>change(field.key,event.target.value)}
+       placeholder={field.placeholder}
+       maxLength={field.key==='numeroDocumento'||field.key==='numeroProcessoPagamento'?80:160}
+       className="mt-1 block w-full min-w-0 rounded-lg border border-slate-300 bg-white p-2 text-sm font-normal text-slate-900 focus:border-indigo-500 focus:outline-none focus:ring-1 focus:ring-indigo-500"
+      />
+     </label>)}
+   </div>
+   <div className="flex flex-wrap items-center justify-between gap-2 border-t border-slate-100 pt-3">
+    <p className="text-xs text-slate-600">Valor em reais (ex.: 46,10). Data para o arquivo: DD-MM-AAAA. Campos não informados continuam identificados na prévia.</p>
+    <button type="button" onClick={()=>{setValues(defaultMunicipalFeeValues(task));setFeedback('Campos restaurados com os dados disponíveis do processo.');}} className="rounded-md border border-slate-300 px-3 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50">Restaurar dados</button>
+   </div>
+  </section>
+  <div className="grid gap-4 lg:grid-cols-2">
+   {outputs.map(item=><section key={item.id} className="min-w-0 space-y-3 rounded-xl border border-slate-200 bg-white p-4 shadow-sm">
+     <div className="flex flex-wrap items-start justify-between gap-2">
+      <h3 className="text-sm font-bold text-slate-800">{item.label}</h3>
+      <button
+       type="button"
+       disabled={item.missing.length>0}
+       onClick={()=>void copy(item.label,item.text)}
+       title={item.missing.length?'Preencha os dados pendentes antes de copiar':`Copiar ${item.label.toLowerCase()}`}
+       className="rounded-lg bg-indigo-700 px-3 py-2 text-xs font-bold text-white hover:bg-indigo-600 disabled:cursor-not-allowed disabled:opacity-40">
+       {item.id==='arquivo'?'Copiar nome do arquivo':'Copiar texto'}
+      </button>
+     </div>
+     <pre className="min-h-24 whitespace-pre-wrap break-words rounded-lg bg-slate-950 p-3 font-mono text-xs leading-6 text-emerald-200">{item.text}</pre>
+     {item.missing.length>0
+      ? <p className="text-xs leading-5 text-amber-800">Para concluir: {item.missing.map(key=>MUNICIPAL_FEE_FIELDS.find(f=>f.key===key)?.label||key).join(' · ')}.</p>
+      : <p className="text-xs font-semibold text-emerald-700">Texto pronto para conferência e cópia.</p>}
+    </section>)}
+  </div>
+  <p className="text-xs leading-5 text-slate-500">
+   O nome gerado é apenas o texto para renomeação: mantenha a extensão original do arquivo (por exemplo, .pdf).
+   Verifique os dados, a conferência financeira e a documentação antes de efetuar pagamentos; gerar um comentário não registra quitação.
+  </p>
+  {feedback&&<p role="status" className="rounded-lg bg-blue-50 p-3 text-sm text-blue-900">{feedback}</p>}
+ </div>;
+}
