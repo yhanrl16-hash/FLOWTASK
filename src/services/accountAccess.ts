@@ -99,5 +99,13 @@ export type ManagedAccessTarget={
 };
 export async function removeManagedAccess(target:ManagedAccessTarget):Promise<void>{
  const callable=httpsCallable<ManagedAccessTarget,{deleted:boolean}>(getFunctions(auth.app),'removeManagedAccess');
- await callable(target);
+ try{
+  await callable(target);
+ }catch(error){
+  const code=(error as {code?:string})?.code;
+  if(code==='functions/not-found'||code==='functions/unavailable'||code==='functions/internal'&&String((error as Error)?.message).includes('NOT_FOUND')){
+   throw Error('O serviço de exclusão ainda não está disponível. Publique a Cloud Function removeManagedAccess no Firebase e tente novamente.');
+  }
+  throw error;
+ }
 }
