@@ -55,7 +55,7 @@ interface EditProcessModalProps {
   users: UserType[];
   currentUser: UserType;
   onClose: () => void;
-  onSaveTask: (updatedTask: ProcessTask) => void;
+  onSaveTask: (updatedTask: ProcessTask) => boolean;
   onDeleteTask?: (taskId: string) => void;
 }
 
@@ -587,7 +587,10 @@ export const EditProcessModal: React.FC<EditProcessModalProps> = ({
       auditLogs: [auditEntry, ...task.auditLogs],
     };
 
-    onSaveTask(updatedTask);
+    if(!onSaveTask(updatedTask)){
+      setError('Não foi possível salvar as alterações. O rascunho foi mantido nesta aba.');
+      return;
+    }
     clearSessionDraftScope(currentUser.id,draftScope);
     onClose();
   };
@@ -1303,7 +1306,9 @@ export const EditProcessModal: React.FC<EditProcessModalProps> = ({
               </button>
             )}
 
-            <div className="flex items-center gap-3 ml-auto">
+            <div className="flex flex-wrap items-center gap-3 ml-auto">
+              <span className="text-[11px] text-slate-500">Rascunho desta aba válido por até 8h.</span>
+              <button type="button" onClick={()=>{clearSessionDraftScope(currentUser.id,draftScope);onClose();}} className="rounded px-3 py-2 text-xs font-semibold text-rose-600 hover:bg-rose-50">Descartar rascunho</button>
               <button
                 type="button"
                 onClick={onClose}
