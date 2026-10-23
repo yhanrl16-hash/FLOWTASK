@@ -11,6 +11,7 @@ import { NewBadge } from './NewBadge';
 import { getAdministrativeRefund } from '../utils/refundDeductions';
 import type { RefundDeduction } from '../types';
 import React, { useState } from 'react';
+import {useSessionDraftState,clearSessionDraftScope} from '../hooks/useSessionDraftState';
 import {
   Camera,
   AlertTriangle,
@@ -211,6 +212,7 @@ const DEFAULT_SISTEMA_S_BLOCKS: SistemaSBlockCategory[] = [
 
 interface CancelamentoAdminTabProps {
   task: ProcessTask;
+  userId: string;
   now?: Date;
   onUpdateAdminCancellation?: (
     data: AdministrativeCancellationData,
@@ -222,11 +224,13 @@ interface CancelamentoAdminTabProps {
 
 export const CancelamentoAdminTab: React.FC<CancelamentoAdminTabProps> = ({
   task,
+  userId,
   now = new Date(),
   onUpdateAdminCancellation,
   canEdit = true,
   onInsertCommentIntoTask,
 }) => {
+  const draftScope=`admin-cancellation:${task.id}`;
   const initial = task.adminCancellationData || {
     inspectionCost: 450,
     inspectionPhotoDate: new Date(Date.now() - 35 * 24 * 3600 * 1000).toISOString().split('T')[0], // Exemplo vencida (35 dias)
@@ -248,15 +252,15 @@ export const CancelamentoAdminTab: React.FC<CancelamentoAdminTabProps> = ({
     iptuPendingAmount: 2640.00,
   };
 
-  const [inspectionCost, setInspectionCost] = useState<number>(initial.inspectionCost || 0);
-  const [photoDate, setPhotoDate] = useState<string>(
+  const [inspectionCost, setInspectionCost] = useSessionDraftState<number>(userId,draftScope,'inspectionCost',initial.inspectionCost || 0);
+  const [photoDate, setPhotoDate] = useSessionDraftState<string>(userId,draftScope,'photoDate',
     initial.inspectionPhotoDate || new Date().toISOString().split('T')[0]
   );
-  const [inspectionNotes, setInspectionNotes] = useState<string>(initial.inspectionNotes || '');
-  const [hasConstruction, setHasConstruction] = useState<boolean>(Boolean(initial.hasConstruction));
+  const [inspectionNotes, setInspectionNotes] = useSessionDraftState<string>(userId,draftScope,'inspectionNotes',initial.inspectionNotes || '');
+  const [hasConstruction, setHasConstruction] = useSessionDraftState<boolean>(userId,draftScope,'hasConstruction',Boolean(initial.hasConstruction));
 
   // Bloqueios Obrigatórios no Sistema S
-  const [blocks, setBlocks] = useState<SistemaSBlockCategory[]>(() => {
+  const [blocks, setBlocks] = useSessionDraftState<SistemaSBlockCategory[]>(userId,draftScope,'blocks',() => {
     if (initial.sistemaSBlocks && initial.sistemaSBlocks.length > 0) {
       return initial.sistemaSBlocks;
     }
@@ -264,99 +268,99 @@ export const CancelamentoAdminTab: React.FC<CancelamentoAdminTabProps> = ({
   });
 
   // Cartório
-  const [hadCartorio, setHadCartorio] = useState<boolean>(Boolean(initial.hadCartorioNotification));
-  const [cartorioName, setCartorioName] = useState<string>(initial.cartorioName || '');
-  const [cartorioNumber, setCartorioNumber] = useState<string>(
+  const [hadCartorio, setHadCartorio] = useSessionDraftState<boolean>(userId,draftScope,'hadCartorio',Boolean(initial.hadCartorioNotification));
+  const [cartorioName, setCartorioName] = useSessionDraftState<string>(userId,draftScope,'cartorioName',initial.cartorioName || '');
+  const [cartorioNumber, setCartorioNumber] = useSessionDraftState<string>(userId,draftScope,'cartorioNumber',
     initial.cartorioNotificationNumber || ''
   );
-  const [cartorioSentDate, setCartorioSentDate] = useState<string>(initial.cartorioSentDate || '');
-  const [cartorioReturnDate, setCartorioReturnDate] = useState<string>(
+  const [cartorioSentDate, setCartorioSentDate] = useSessionDraftState<string>(userId,draftScope,'cartorioSentDate',initial.cartorioSentDate || '');
+  const [cartorioReturnDate, setCartorioReturnDate] = useSessionDraftState<string>(userId,draftScope,'cartorioReturnDate',
     initial.cartorioReturnDate || ''
   );
-  const [cartorioStatus, setCartorioStatus] = useState<string>(
+  const [cartorioStatus, setCartorioStatus] = useSessionDraftState<string>(userId,draftScope,'cartorioStatus',
     initial.cartorioStatus || 'Notificado com Sucesso'
   );
-  const [cartorioCosts, setCartorioCosts] = useState<number>(initial.cartorioCostsAmount || 0);
+  const [cartorioCosts, setCartorioCosts] = useSessionDraftState<number>(userId,draftScope,'cartorioCosts',initial.cartorioCostsAmount || 0);
 
   // IPTU
-  const [iptuCosts, setIptuCosts] = useState<number>(initial.iptuCostsAmount || 0);
-  const [iptuBase, setIptuBase] = useState<number>(initial.iptuBaseValue || 0);
-  const [iptuDivisor,setIptuDivisor]=useState<number>(initial.iptuYearDivisor ?? 360);
-  const [iptuRate, setIptuRate] = useState<number>(initial.iptuAdminRate ?? 10);
-  const [wasteFeeAnnual, setWasteFeeAnnual] = useState<number>(initial.wasteFeeAnnualAmount ?? 0);
-  const [calculationDate, setCalculationDate] = useState<string>(
+  const [iptuCosts, setIptuCosts] = useSessionDraftState<number>(userId,draftScope,'iptuCosts',initial.iptuCostsAmount || 0);
+  const [iptuBase, setIptuBase] = useSessionDraftState<number>(userId,draftScope,'iptuBase',initial.iptuBaseValue || 0);
+  const [iptuDivisor,setIptuDivisor]=useSessionDraftState<number>(userId,draftScope,'iptuDivisor',initial.iptuYearDivisor ?? 360);
+  const [iptuRate, setIptuRate] = useSessionDraftState<number>(userId,draftScope,'iptuRate',initial.iptuAdminRate ?? 10);
+  const [wasteFeeAnnual, setWasteFeeAnnual] = useSessionDraftState<number>(userId,draftScope,'wasteFeeAnnual',initial.wasteFeeAnnualAmount ?? 0);
+  const [calculationDate, setCalculationDate] = useSessionDraftState<string>(userId,draftScope,'calculationDate',
     initial.calculationDate || ''
   );
 
   // Estados para Comentário Oficial de Cancelamento (Inadimplência)
-  const [hasInspectionPhoto, setHasInspectionPhoto] = useState<boolean>(
+  const [hasInspectionPhoto, setHasInspectionPhoto] = useSessionDraftState<boolean>(userId,draftScope,'hasInspectionPhoto',
     initial.hasInspectionPhoto !== undefined
       ? initial.hasInspectionPhoto
       : Boolean(initial.inspectionPhotoDate)
   );
-  const [hasImprovements, setHasImprovements] = useState<boolean>(
+  const [hasImprovements, setHasImprovements] = useSessionDraftState<boolean>(userId,draftScope,'hasImprovements',
     initial.hasImprovements !== undefined ? initial.hasImprovements : Boolean(initial.hasConstruction)
   );
-  const [defaultingSinceDate, setDefaultingSinceDate] = useState<string>(
+  const [defaultingSinceDate, setDefaultingSinceDate] = useSessionDraftState<string>(userId,draftScope,'defaultingSinceDate',
     initial.defaultingSinceDate || (task.openedAt ? task.openedAt.slice(0, 10) : '')
   );
-  const [iptuYearsDescription, setIptuYearsDescription] = useState<string>(
+  const [iptuYearsDescription, setIptuYearsDescription] = useSessionDraftState<string>(userId,draftScope,'iptuYearsDescription',
     initial.iptuYearsDescription || ''
   );
-  const [wasteFeeYearsDescription, setWasteFeeYearsDescription] = useState<string>(
+  const [wasteFeeYearsDescription, setWasteFeeYearsDescription] = useSessionDraftState<string>(userId,draftScope,'wasteFeeYearsDescription',
     initial.wasteFeeYearsDescription || ''
   );
-  const [iptuAndWasteTotal, setIptuAndWasteTotal] = useState<number>(
+  const [iptuAndWasteTotal, setIptuAndWasteTotal] = useSessionDraftState<number>(userId,draftScope,'iptuAndWasteTotal',
     initial.iptuAndWasteTotalAmount !== undefined ? initial.iptuAndWasteTotalAmount : (initial.iptuCostsAmount || 0) + (initial.cartorioCostsAmount || 0)
   );
-  const [provisionedAmount, setProvisionedAmount] = useState<number>(
+  const [provisionedAmount, setProvisionedAmount] = useSessionDraftState<number>(userId,draftScope,'provisionedAmount',
     initial.provisionedAmount !== undefined ? initial.provisionedAmount : (task.distratoData?.totalPaidAmount || 0)
   );
-  const [retainedAmount, setRetainedAmount] = useState<number>(
+  const [retainedAmount, setRetainedAmount] = useSessionDraftState<number>(userId,draftScope,'retainedAmount',
     initial.retainedAmount !== undefined ? initial.retainedAmount : (task.distratoData?.calculatedRetentionAmount || 0)
   );
-  const [iptuStartDate, setIptuStartDate] = useState<string>(initial.iptuStartDate || '');
-  const [iptuRevenueItems, setIptuRevenueItems] = useState<AnnualRevenue[]>(initial.iptuRevenueItems || []);
-  const [costRevenueItems, setCostRevenueItems] = useState<AdditionalRevenue[]>(initial.costRevenueItems || []);
-  const [additionalRevenues, setAdditionalRevenues] = useState<AdditionalRevenue[]>(initial.additionalRevenues || []);
-  const [refundBaseAmount, setRefundBaseAmount] = useState(initial.refundBaseAmount ?? task.distratoData?.totalToReceive ?? Math.max(0, provisionedAmount - retainedAmount));
-  const [refundDeductions, setRefundDeductions] = useState<RefundDeduction[]>(initial.refundDeductions || []);
-  const [refundFinalDueDate, setRefundFinalDueDate] = useState(initial.refundFinalDueDate || '');
-  const [paymentAllocations, setPaymentAllocations] = useState<PaymentAllocations>(()=>resolvePaymentAllocations(task));
+  const [iptuStartDate, setIptuStartDate] = useSessionDraftState<string>(userId,draftScope,'iptuStartDate',initial.iptuStartDate || '');
+  const [iptuRevenueItems, setIptuRevenueItems] = useSessionDraftState<AnnualRevenue[]>(userId,draftScope,'iptuRevenueItems',initial.iptuRevenueItems || []);
+  const [costRevenueItems, setCostRevenueItems] = useSessionDraftState<AdditionalRevenue[]>(userId,draftScope,'costRevenueItems',initial.costRevenueItems || []);
+  const [additionalRevenues, setAdditionalRevenues] = useSessionDraftState<AdditionalRevenue[]>(userId,draftScope,'additionalRevenues',initial.additionalRevenues || []);
+  const [refundBaseAmount, setRefundBaseAmount] = useSessionDraftState(userId,draftScope,'refundBaseAmount',initial.refundBaseAmount ?? task.distratoData?.totalToReceive ?? Math.max(0, provisionedAmount - retainedAmount));
+  const [refundDeductions, setRefundDeductions] = useSessionDraftState<RefundDeduction[]>(userId,draftScope,'refundDeductions',initial.refundDeductions || []);
+  const [refundFinalDueDate, setRefundFinalDueDate] = useSessionDraftState(userId,draftScope,'refundFinalDueDate',initial.refundFinalDueDate || '');
+  const [paymentAllocations, setPaymentAllocations] = useSessionDraftState<PaymentAllocations>(userId,draftScope,'paymentAllocations',()=>resolvePaymentAllocations(task));
   const updateRefundDeduction = (id: string, changes: Partial<RefundDeduction>) => setRefundDeductions(items => items.map(item => item.id === id ? { ...item, ...changes } : item));
 
-  const [refundInstallmentsCount, setRefundInstallmentsCount] = useState<number>(
+  const [refundInstallmentsCount, setRefundInstallmentsCount] = useSessionDraftState<number>(userId,draftScope,'refundInstallmentsCount',
     initial.refundInstallmentsCount || (task.agreementData?.installmentsCount || 1)
   );
-  const [refundInstallmentAmount, setRefundInstallmentAmount] = useState<number>(
+  const [refundInstallmentAmount, setRefundInstallmentAmount] = useSessionDraftState<number>(userId,draftScope,'refundInstallmentAmount',
     initial.refundInstallmentAmount || 0
   );
-  const [refundFirstDueDate, setRefundFirstDueDate] = useState<string>(
+  const [refundFirstDueDate, setRefundFirstDueDate] = useSessionDraftState<string>(userId,draftScope,'refundFirstDueDate',
     initial.refundFirstDueDate || (task.agreementData?.firstDueDate || '')
   );
-  const [hasIptuPayment, setHasIptuPayment] = useState<boolean>(
+  const [hasIptuPayment, setHasIptuPayment] = useSessionDraftState<boolean>(userId,draftScope,'hasIptuPayment',
     initial.hasIptuPayment ?? (task.agreementData?.hasIptuPayment || false)
   );
-  const [iptuPaymentAmount, setIptuPaymentAmount] = useState<number>(
+  const [iptuPaymentAmount, setIptuPaymentAmount] = useSessionDraftState<number>(userId,draftScope,'iptuPaymentAmount',
     initial.iptuPaymentAmount ?? (task.agreementData?.iptuPaymentAmount || 0)
   );
-  const [terminationReason, setTerminationReason] = useState<string>(
+  const [terminationReason, setTerminationReason] = useSessionDraftState<string>(userId,draftScope,'terminationReason',
     initial.terminationReason || task.agreementData?.terminationReason || task.description || ''
   );
-  const [sublote, setSublote] = useState<string>(task.sublote || initial.sublote || '');
-  const [forwardingStatusText, setForwardingStatusText] = useState<string>(
+  const [sublote, setSublote] = useSessionDraftState<string>(userId,draftScope,'sublote',task.sublote || initial.sublote || '');
+  const [forwardingStatusText, setForwardingStatusText] = useSessionDraftState<string>(userId,draftScope,'forwardingStatusText',
     initial.forwardingStatusText || 'PROCESSO ENCAMINHADO PARA CONFERENCIA E APROVACAO'
   );
 
   // Conferência do Processo de Cancelamento Administrativo
-  const [conferenceDocs, setConferenceDocs] = useState<AdminConferenceDocumentItem[]>(() => {
+  const [conferenceDocs, setConferenceDocs] = useSessionDraftState<AdminConferenceDocumentItem[]>(userId,draftScope,'conferenceDocs',() => {
     if (initial.conferenceData?.documents && initial.conferenceData.documents.length > 0) {
       return initial.conferenceData.documents;
     }
     return DEFAULT_CONFERENCE_DOCUMENTS;
   });
 
-  const [allConferenceRules, setConferenceRules] = useState<AdminConferenceRuleItem[]>(() => {
+  const [allConferenceRules, setConferenceRules] = useSessionDraftState<AdminConferenceRuleItem[]>(userId,draftScope,'allConferenceRules',() => {
     if (initial.conferenceData?.rules && initial.conferenceData.rules.length > 0) {
       return initial.conferenceData.rules;
     }
@@ -365,34 +369,34 @@ export const CancelamentoAdminTab: React.FC<CancelamentoAdminTabProps> = ({
 
   const conferenceRules = allConferenceRules.filter(rule => task.category !== 'Distrato Bilateral' || rule.ruleCategory !== 'vistoria');
 
-  const [clientBlocks, setClientBlocks] = useState<AdminClientBlockItem[]>(() => {
+  const [clientBlocks, setClientBlocks] = useSessionDraftState<AdminClientBlockItem[]>(userId,draftScope,'clientBlocks',() => {
     if (initial.conferenceData?.clientBlocks && initial.conferenceData.clientBlocks.length > 0) {
       return initial.conferenceData.clientBlocks;
     }
     return DEFAULT_CONFERENCE_BLOCKS;
   });
 
-  const [hasClientBlockChecked, setHasClientBlockChecked] = useState<boolean>(
+  const [hasClientBlockChecked, setHasClientBlockChecked] = useSessionDraftState<boolean>(userId,draftScope,'hasClientBlockChecked',
     initial.conferenceData?.hasClientBlockChecked ?? false
   );
-  const [consultationResult, setConsultationResult] = useState<string>(
+  const [consultationResult, setConsultationResult] = useSessionDraftState<string>(userId,draftScope,'consultationResult',
     initial.conferenceData?.consultationResult || ''
   );
-  const [blockForwardedToArea, setBlockForwardedToArea] = useState<string>(
+  const [blockForwardedToArea, setBlockForwardedToArea] = useSessionDraftState<string>(userId,draftScope,'blockForwardedToArea',
     initial.conferenceData?.blockForwardedToArea || ''
   );
-  const [blockProtocol, setBlockProtocol] = useState<string>(
+  const [blockProtocol, setBlockProtocol] = useSessionDraftState<string>(userId,draftScope,'blockProtocol',
     initial.conferenceData?.blockProtocol || ''
   );
-  const [blockForwardedNotes, setBlockForwardedNotes] = useState<string>(
+  const [blockForwardedNotes, setBlockForwardedNotes] = useSessionDraftState<string>(userId,draftScope,'blockForwardedNotes',
     initial.conferenceData?.blockForwardedNotes || ''
   );
 
-  const [activeSubTab, setActiveSubTab] = useState<'conferencia' | 'vistoria_cartorio' | 'iptu_calculos' | 'comentario' | 'todos'>('conferencia');
+  const [activeSubTab, setActiveSubTab] = useSessionDraftState<'conferencia' | 'vistoria_cartorio' | 'iptu_calculos' | 'comentario' | 'todos'>(userId,draftScope,'activeSubTab','conferencia');
   const [copiedConferenceSummary, setCopiedConferenceSummary] = useState(false);
-  const [openDocsSection, setOpenDocsSection] = useState(true);
-  const [openRulesSection, setOpenRulesSection] = useState(true);
-  const [openBlocksSection, setOpenBlocksSection] = useState(true);
+  const [openDocsSection, setOpenDocsSection] = useSessionDraftState(userId,draftScope,'openDocsSection',true);
+  const [openRulesSection, setOpenRulesSection] = useSessionDraftState(userId,draftScope,'openRulesSection',true);
+  const [openBlocksSection, setOpenBlocksSection] = useSessionDraftState(userId,draftScope,'openBlocksSection',true);
 
   const [savedSuccess, setSavedSuccess] = useState(false);
 
@@ -599,6 +603,7 @@ export const CancelamentoAdminTab: React.FC<CancelamentoAdminTabProps> = ({
       forwardingStatusText,
     };
     onUpdateAdminCancellation(data, { sublote, paymentAllocations, ...legacyProvisionedPayment(paymentAllocations) });
+    clearSessionDraftScope(userId,draftScope);
     setSavedSuccess(true);
     setTimeout(() => setSavedSuccess(false), 3000);
   };
