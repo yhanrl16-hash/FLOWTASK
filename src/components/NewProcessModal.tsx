@@ -5,7 +5,7 @@ import {legacyProvisionedPayment} from '../utils/paymentAllocations';
 import type {PaymentAllocations} from '../utils/paymentAllocations';
 import {buildFinancialSummary,FinancialSummarySource} from '../utils/financialSummary';
 import {ConfiguredDataLists,ConfiguredProcessFields} from './ConfiguredProcessFields';
-import {catalogListId,snapshotFieldLabels,allowedCostItems} from '../services/formCatalog';
+import {catalogListId,snapshotFieldLabels,allowedCostItems,isConfiguredLoteamento,resolveLoteamentoOption} from '../services/formCatalog';
 import {LoteamentoSelect} from './LoteamentoSelect';
 import { IptuPeriodFields, AdditionalRevenueFields } from './AdministrativeChargeFields';
 import { optionalIptuPeriod, additionalRevenueTotal } from '../utils/administrativeCharges';
@@ -272,6 +272,10 @@ export const NewProcessModal: React.FC<NewProcessModalProps> = ({
       setFormError('Número de processo já existente. Feche e reabra o cadastro para gerar o próximo número.');
       return;
     }
+    if (!isConfiguredLoteamento(loteamento)) {
+      setFormError('Loteamento fora da lista. Selecione uma opção válida ou cadastre o novo loteamento em Configurações gerais → Cadastro e opções.');
+      return;
+    }
     setFormError(null);
 
     const nowIso = new Date().toISOString();
@@ -385,7 +389,7 @@ export const NewProcessModal: React.FC<NewProcessModalProps> = ({
       clientDoc: clientDoc.trim(),
       processType: category,
       enterprise: enterprise.trim(),
-      loteamento: loteamento.trim(),
+      loteamento: resolveLoteamentoOption(loteamento),
       quadra: quadra.trim(),
       lote: lote.trim(),
       sublote: sublote.trim(),
