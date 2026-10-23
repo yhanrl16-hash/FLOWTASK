@@ -1,29 +1,47 @@
 # FLOWTASK — Data e processo de pagamento + usuários online
 
-## 1. Dados de pagamento do Provisionado
+## 1. Dados de pagamento independentes por parcela
 
-O formulário **Resumo final de receitas e restituição**, localizado nos cadastros novos,
-nas edições e na área administrativa de cancelamentos, possui dois campos compactos
-**lado a lado**:
+A tabela de **Abatimentos efetivos**, dentro do **Resumo final de receitas
+e restituição**, possui agora quatro colunas compactas:
 
-- **Data de pagamento:** data no formato `AAAA-MM-DD` (campo opcional).
-- **Processo de pagamento:** referência livre de até 80 caracteres (campo opcional).
+| Parcela | Data de pagamento | Processo de pagamento | Valor |
+| --- | --- | --- | --- |
+| 1ª — IPTU com taxa administrativa | Editável | Editável | Calculado |
+| 2ª — Soma das custas | Editável | Editável | Calculado |
+| Última — Provisionado do cliente | Editável | Editável | Calculado |
 
-Os dados são armazenados como `ProcessTask.paymentDate` e
-`ProcessTask.paymentProcessNumber` e acompanham o processo quando ele é
-persistido no Firestore (ou sincronizado por mecanismos existentes).
+Cada parcela tem um **campo de data próprio** e uma **referência administrativa
+de pagamento própria**, lado a lado dentro da linha, em vez de um par
+de campos compartilhado abaixo da tabela.
 
-Os campos **não** alteram vencimento, IPTU, custas, montante das parcelas,
-retenções, total a descontar nem o valor final do Provisionado. A data
-informada não marca o pagamento como efetivamente concluído: é uma
-referência operacional. Confirmar pagamento efetivo exige rotina própria.
+Os metadados são armazenados em `ProcessTask.paymentAllocations`:
+`iptu`, `costs` e `provisioned`, cada qual contendo `paymentDate`
+(`YYYY-MM-DD`) e `paymentProcessNumber` (até 80 caracteres).
 
-Locais:
-- `src/components/FinancialSummary.tsx` — visualização e dois inputs.
-- `NewProcessModal.tsx` e `EditProcessModal.tsx` — edição e salvamento.
-- `AdministrativeCancellationOverview.tsx` e `CancelamentoAdminTab.tsx` —
-  edição administrativa e salvamento dos metadados.
-- `src/types/index.ts` — campos opcionais, compatíveis com dados legados.
+Os campos antigos `paymentDate` e `paymentProcessNumber` continuam
+compatíveis com o saldo do cliente (última parcela). Processos antigos
+preenchidos antes desta alteração exibem sua informação apenas na
+última linha, sem replicar a mesma data para IPTU e custas.
+
+**Regras preservadas:**
+- Campos opcionais: não exigem data e não modificam cálculo.
+- Datas de pagamento são referências informadas pelo operador,
+  **não confirmação de quitação**, comprovante bancário ou vencimento.
+- O vencimento do Provisionado e as datas dos lançamentos adicionais
+  permanecem independentes.
+- IPTU, custas, retenção, parcelas adicionais e Provisionado são
+  calculados pelas rotinas financeiras existentes, sem alterações.
+- As referências acompanham processos novos, editados e salvos
+  administrativamente, assim como os relatórios PDF do resumo.
+
+Arquivos:
+- `src/utils/paymentAllocations.ts` — tipagem, compatibilidade e edição isolada.
+- `src/components/FinancialSummary.tsx` — campos por parcela.
+- `NewProcessModal.tsx`, `EditProcessModal.tsx`,
+  `AdministrativeCancellationOverview.tsx` e `CancelamentoAdminTab.tsx`
+  — edição e persistência.
+- `src/utils/appendFinancialSummary.ts` — relatório PDF.
 
 ## 2. Presença de usuários online
 
