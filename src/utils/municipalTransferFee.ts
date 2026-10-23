@@ -103,7 +103,6 @@ export function buildMunicipalFeeOutputs(values:MunicipalFeeValues):MunicipalFee
  const quadra=text('quadra','QUADRA');
  const lote=text('lote','LOTE');
  const loteamento=text('loteamento','LOTEAMENTO');
- const nf=text('numeroDocumento','PGTO_NUMNF');
  const cash=money||'[VALOR]';
  const output=(id:MunicipalFeeOutputId,label:string,textValue:string,required:MunicipalFeeField[]):MunicipalFeeOutput=>({
   id,label,text:textValue,
@@ -112,16 +111,17 @@ export function buildMunicipalFeeOutputs(values:MunicipalFeeValues):MunicipalFee
  const common:MunicipalFeeField[]=['fornecedor','descricaoTaxa','ano','quadra','lote','loteamento'];
  const publico=`PGTO DE ${supplier} - ${text('uf','UF')} REF. - ${nature} ${year} NO VALOR DE R$ ${cash} - CLIENTE A REEMBOLSAR (${text('cliente','NOME DO CLIENTE')} - VENDA Nº ${text('venda','VENDA')}) - QUADRA ${quadra} LOTE ${lote} - LOTEAMENTO ${loteamento}.`;
  const hist=`${nature} ${year} - QD ${quadra} LT ${lote} - LOT. ${loteamento}`;
- const payable=`VALOR DOC. ${nf} - ${supplier} REF. ${hist}`;
- const paid=`PGTO DOC. ${nf} - ${supplier} REF. ${hist}`;
+ // Placeholders are literal accounting-system tokens, not form fields to interpolate.
+ const payable=`VALOR DOC. [PGTO_NUMNF] - [PGTO_NOMEFORNECEDOR] REF. ${hist}`;
+ const paid=`PGTO DOC. [PGTO_NUMNF] - [PGTO_NOMEFORNECEDOR] REF. ${hist}`;
  const fileDate=validDate?values.dataPagamento.split('-').reverse().join('-'):'[DATA DE PAGAMENTO]';
  const fileSupplier=invalid.has('fornecedor')?'[PGTO_NOMEFORNECEDOR]':asFileText(values.fornecedor);
  const fileProcess=invalid.has('numeroProcessoPagamento')?'[PROCESSO DE PAGAMENTO]':asFileText(values.numeroProcessoPagamento);
  const fileName=`${fileDate} ${fileSupplier} PROC ${fileProcess} R$ ${cash} - PGTO`;
  return [
   output('publico','Comentário público',publico,[...common,'uf','valor','cliente','venda']),
-  output('aPagar','Histórico contábil — A pagar (36)',payable,[...common,'numeroDocumento']),
-  output('pago','Histórico contábil — Pago (24)',paid,[...common,'numeroDocumento']),
+  output('aPagar','Histórico contábil — A pagar (36)',payable,['descricaoTaxa','ano','quadra','lote','loteamento']),
+  output('pago','Histórico contábil — Pago (24)',paid,['descricaoTaxa','ano','quadra','lote','loteamento']),
   output('arquivo','Modelo de renomeação do arquivo',fileName,['dataPagamento','fornecedor','numeroProcessoPagamento','valor']),
  ];
 }
