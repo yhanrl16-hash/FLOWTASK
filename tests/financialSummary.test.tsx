@@ -22,6 +22,13 @@ const fiscal=buildFinancialSummary({...source,adminCancellationData:{refundBaseA
 assert.equal(fiscal.recordedTotal,111.1);assert.equal(fiscal.provisioned,888.9);
 const negative=buildFinancialSummary({...source,adminCancellationData:{refundBaseAmount:0,additionalRevenues:additional}});assert.equal(negative.provisioned,-0.3);
 const html=renderToStaticMarkup(<FinancialSummary source={source}/>);assert.match(html,/9\.453,96/);assert.match(html,/PROVISIONADO/);assert.equal(FINANCIAL_SUMMARY_RULES.length,12);
+const paymentSummary={...source,paymentDate:'2026-11-23',paymentProcessNumber:'PGTO-2026-0042'};
+const paymentHtml=renderToStaticMarkup(<FinancialSummary source={paymentSummary}/>);
+assert.match(paymentHtml,/Data de pagamento/);
+assert.match(paymentHtml,/23\/11\/2026/);
+assert.match(paymentHtml,/Processo de pagamento/);
+assert.match(paymentHtml,/PGTO-2026-0042/);
+assert.equal(buildFinancialSummary(paymentSummary).provisioned,s.provisioned,'metadados de pagamento não alteram valores');
 const negativeHtml=renderToStaticMarkup(<FinancialSummary source={{...source,adminCancellationData:{refundBaseAmount:0,additionalRevenues:additional}}}/>);assert.match(negativeHtml,/role="alert"/);
 const pdf=new jsPDF();appendFinancialSummary(pdf,source,20);mkdirSync('/tmp/flowtask-summary-tests',{recursive:true});writeFileSync('/tmp/flowtask-summary-tests/provisionado-summary.pdf',Buffer.from(pdf.output('arraybuffer')));
 console.log('Resumo validado: composição, retenção, parcelas, centavos, subtotais, registro sem desconto, base zero, legado, acordo, IPTU inclusivo, alerta negativo, renderização e PDF.');
