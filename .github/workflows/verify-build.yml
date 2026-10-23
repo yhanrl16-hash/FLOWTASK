@@ -26,6 +26,8 @@ jobs:
         run: npx tsx tests/presenceStatus.test.ts
       - name: Testar comentário de taxa de titularidade e renomeação de arquivo
         run: npx tsx tests/municipalTransferFee.test.ts
+      - name: Testar catálogo e validação de loteamentos
+        run: npx tsx tests/loteamentos.test.tsx
       - name: Compilar aplicação
         run: npm run build
 
