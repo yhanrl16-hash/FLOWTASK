@@ -38,6 +38,7 @@ import type {SheetPolicy,SheetMode,SheetPurpose} from './services/spreadsheetPol
 import { AuditLogView } from './components/AuditLogView';
 import { SystemPreferencesView } from './components/SystemPreferencesView';
 import { AboutAppView } from './components/AboutAppView';
+import { exitAccount } from './services/accountAccess';
 import { AdvancedSettingsView } from './components/AdvancedSettingsView';
 import { BlankReportTemplateSettings } from './components/BlankReportTemplateSettings';
 import { CommentGeneratorView } from './components/CommentGeneratorView';
@@ -974,7 +975,7 @@ export function App() {
           )}
 
           {currentView === 'about' && (
-            <AboutAppView />
+            <AboutAppView onDecline={exitAccount} />
           )}
 
           {currentView === 'audit' && (
