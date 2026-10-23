@@ -1,4 +1,5 @@
 import React,{useMemo,useState} from 'react';
+import {LoteamentoSelect} from './LoteamentoSelect';
 import type {ProcessTask} from '../types';
 import {
  buildMunicipalFeeOutputs, defaultMunicipalFeeValues, MUNICIPAL_FEE_FIELDS,
@@ -34,19 +35,31 @@ export function MunicipalTitleFeeGenerator({task}:{task?:ProcessTask}){
   <section className="space-y-3 rounded-xl border border-slate-200 bg-white p-4 sm:p-5">
    <h3 className="text-sm font-bold text-slate-800">Dados variáveis para os quatro modelos</h3>
    <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
-    {MUNICIPAL_FEE_FIELDS.map(field=><label key={field.key} className="min-w-0 text-xs font-semibold text-slate-700">
-      {field.label}
-      <input
-       aria-label={field.label}
-       type={field.type||'text'}
-       inputMode={field.key==='valor'?'decimal':undefined}
-       value={values[field.key]}
-       onChange={event=>change(field.key,event.target.value)}
-       placeholder={field.placeholder}
-       maxLength={field.key==='numeroDocumento'||field.key==='numeroProcessoPagamento'?80:160}
-       className="mt-1 block w-full min-w-0 rounded-lg border border-slate-300 bg-white p-2 text-sm font-normal text-slate-900 focus:border-indigo-500 focus:outline-none focus:ring-1 focus:ring-indigo-500"
-      />
-     </label>)}
+    {MUNICIPAL_FEE_FIELDS.map(field=>
+      field.key==='loteamento'
+      ? <div key={field.key} className="min-w-0 text-xs font-semibold text-slate-700">
+          <span>{field.label}</span>
+          <LoteamentoSelect
+            value={values.loteamento}
+            onChange={value=>change('loteamento',value)}
+            ariaLabel={field.label}
+            className="mt-1 block w-full min-w-0 rounded-lg border border-slate-300 bg-white p-2 text-sm font-normal text-slate-900 focus:border-indigo-500 focus:outline-none focus:ring-1 focus:ring-indigo-500"
+          />
+        </div>
+      : <label key={field.key} className="min-w-0 text-xs font-semibold text-slate-700">
+          {field.label}
+          <input
+           aria-label={field.label}
+           type={field.type||'text'}
+           inputMode={field.key==='valor'?'decimal':undefined}
+           value={values[field.key]}
+           onChange={event=>change(field.key,event.target.value)}
+           placeholder={field.placeholder}
+           maxLength={field.key==='numeroDocumento'||field.key==='numeroProcessoPagamento'?80:160}
+           className="mt-1 block w-full min-w-0 rounded-lg border border-slate-300 bg-white p-2 text-sm font-normal text-slate-900 focus:border-indigo-500 focus:outline-none focus:ring-1 focus:ring-indigo-500"
+          />
+        </label>
+     )}
    </div>
    <div className="flex flex-wrap items-center justify-between gap-2 border-t border-slate-100 pt-3">
     <p className="text-xs text-slate-600">Valor em reais (ex.: 46,10). Data para o arquivo: DD-MM-AAAA. Campos não informados continuam identificados na prévia.</p>
