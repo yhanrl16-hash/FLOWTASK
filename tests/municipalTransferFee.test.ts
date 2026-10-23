@@ -10,7 +10,7 @@ const task={
  customFields:{Venda:'3810'},
 } as unknown as ProcessTask;
 const defaults=defaultMunicipalFeeValues(task);
-assert.equal(defaults.cliente,'Cliente Exemplo');
+assert.equal(defaults.descricaoInsumo,'');
 assert.equal(defaults.venda,'3810');
 assert.equal(defaults.quadra,'16');
 assert.equal(defaults.lote,'04');
@@ -22,6 +22,7 @@ assert.equal(defaults.numeroProcessoPagamento,'');
 const values={
  ...defaults,
  fornecedor:'Prefeitura Municipal de Gurupi',
+ descricaoInsumo:'DESPESAS DE LOTE EM ESTOQUE',
  uf:'TO',
  ano:'2026',
  valor:'R$ 46,10',
@@ -32,12 +33,16 @@ const values={
 const results=buildMunicipalFeeOutputs(values);
 assert.equal(results.length,4);
 for(const result of results)assert.deepEqual(result.missing,[],`${result.id}: campos preenchidos`);
-assert.equal(results[0].text,'PGTO DE PREFEITURA MUNICIPAL DE GURUPI - TO REF. - TAXA DE TROCA DE TITULARIDADE 2026 NO VALOR DE R$ 46,10 - CLIENTE A REEMBOLSAR (CLIENTE EXEMPLO - VENDA Nº 3810) - QUADRA 16 LOTE 04 - LOTEAMENTO CAMPO BELLO (ICONE).');
+assert.equal(results[0].text,'PGTO DE PREFEITURA MUNICIPAL DE GURUPI - TO REF. - TAXA DE TROCA DE TITULARIDADE 2026 NO VALOR DE R$ 46,10 - DESCRIÇÃO INSUMO: DESPESAS DE LOTE EM ESTOQUE - VENDA Nº 3810 - QUADRA 16 LOTE 04 - LOTEAMENTO CAMPO BELLO (ICONE).');
 assert.equal(results[1].text,'VALOR DOC. [PGTO_NUMNF] - [PGTO_NOMEFORNECEDOR] REF. TAXA DE TROCA DE TITULARIDADE 2026 - QD 16 LT 04 - LOT. CAMPO BELLO (ICONE)');
 assert.equal(results[2].text,'PGTO DOC. [PGTO_NUMNF] - [PGTO_NOMEFORNECEDOR] REF. TAXA DE TROCA DE TITULARIDADE 2026 - QD 16 LT 04 - LOT. CAMPO BELLO (ICONE)');
 assert.equal(results[3].text,'10-08-2026 PREFEITURA MUNICIPAL DE GURUPI PROC 6412 R$ 46,10 - PGTO');
 assert.ok(!results[3].text.includes('/'),'nome de arquivo deve ser válido no Windows');
 
+const invalidCategory=buildMunicipalFeeOutputs({...values,descricaoInsumo:'CATEGORIA NÃO CADASTRADA'});
+assert.ok(invalidCategory[0].missing.includes('descricaoInsumo'));
+assert.ok(!invalidCategory[1].missing.includes('descricaoInsumo'));
+assert.ok(!invalidCategory[2].missing.includes('descricaoInsumo'));
 const incomplete=buildMunicipalFeeOutputs({...values,numeroDocumento:'',dataPagamento:'',valor:'abc'});
 assert.ok(incomplete[0].missing.includes('valor'),'sem valor real deve bloquear público');
 assert.ok(!incomplete[0].missing.includes('numeroDocumento'),'público não exige NF');
