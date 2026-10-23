@@ -3,7 +3,7 @@ import { useSessionDraftState } from '../hooks/useSessionDraftState';
 import {LoteamentoSelect} from './LoteamentoSelect';
 import type {ProcessTask} from '../types';
 import {
- buildMunicipalFeeOutputs, defaultMunicipalFeeValues, MUNICIPAL_FEE_FIELDS,
+ buildMunicipalFeeOutputs, defaultMunicipalFeeValues, MUNICIPAL_FEE_FIELDS, DESCRICAO_INSUMO_OPTIONS,
 } from '../utils/municipalTransferFee';
 import type {MunicipalFeeField} from '../utils/municipalTransferFee';
 
@@ -37,7 +37,15 @@ export function MunicipalTitleFeeGenerator({task,userId}:{task?:ProcessTask;user
    <h3 className="text-sm font-bold text-slate-800">Dados variáveis para os quatro modelos</h3>
    <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
     {MUNICIPAL_FEE_FIELDS.map(field=>
-      field.key==='loteamento'
+      field.key==='descricaoInsumo'
+      ? <label key={field.key} className="min-w-0 text-xs font-semibold text-slate-700">
+          {field.label}
+          <select aria-label={field.label} required value={values.descricaoInsumo||''} onChange={event=>change('descricaoInsumo',event.target.value)} className="mt-1 block w-full min-w-0 rounded-lg border border-slate-300 bg-white p-2 text-sm font-normal text-slate-900 focus:border-indigo-500 focus:outline-none focus:ring-1 focus:ring-indigo-500">
+            <option value="">Selecione uma categoria</option>
+            {DESCRICAO_INSUMO_OPTIONS.map(option=><option key={option} value={option}>{option}</option>)}
+          </select>
+        </label>
+      : field.key==='loteamento'
       ? <div key={field.key} className="min-w-0 text-xs font-semibold text-slate-700">
           <span>{field.label}</span>
           <LoteamentoSelect
