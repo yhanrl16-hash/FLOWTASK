@@ -648,17 +648,25 @@ export function App() {
     setTaskForTransfer(null);
   };
 
-  const handleCreateTask = (newTask: ProcessTask) => {
-    if (!authorizeProcessAction(currentUser, 'create')) { window.alert('Você não possui permissão para esta operação. Solicite autorização ao administrador.'); return; }
+  const handleCreateTask = async (newTask: ProcessTask):Promise<boolean> => {
+    if (!authorizeProcessAction(currentUser, 'create')) { window.alert('Você não possui permissão para esta operação. Solicite autorização ao administrador.'); return false; }
     if (processNumberExists(tasks, newTask.processNumber)) {
       window.alert('O número deste processo já existe. Reabra o cadastro para gerar um novo identificador.');
-      return;
+      return false;
     }
-    if(!sharedReady||clearingShared.current){window.alert('Aguarde a conexão com o Firestore antes de cadastrar.');return;}
+    if(!sharedReady||clearingShared.current){window.alert('Aguarde a conexão com o Firestore antes de cadastrar.');return false;}
     creatingIds.current.add(newTask.id);
+    try {
+      await saveSharedProcess(newTask,false);
+    } catch(err) {
+      setSharedError('Falha ao criar processo no Firestore: '+(err instanceof Error?err.message:String(err)));
+      return false;
+    } finally {
+      creatingIds.current.delete(newTask.id);
+    }
+    recordProcessAudit(newTask,'Criação de Processo','',newTask.processNumber);
     const updated = [newTask, ...tasks];
-    setTasks(updated);
-    saveSharedProcess(newTask,false).then(()=>recordProcessAudit(newTask,'Criação de Processo','',newTask.processNumber)).catch(err=>setSharedError('Falha ao criar processo no Firestore: '+err.message)).finally(()=>creatingIds.current.delete(newTask.id));
+    setTasks(prev=>[newTask,...prev.filter(t=>t.id!==newTask.id)]);
     setSelectedTask(newTask);
     triggerAutoSyncIfEnabled(updated);
 
@@ -674,6 +682,7 @@ export function App() {
       severity: 'success',
     };
     setNotifications((prev) => [newNotif, ...prev]);
+    return true;
   };
 
   const handleUpdateTask = (updatedTask: ProcessTask) => {
