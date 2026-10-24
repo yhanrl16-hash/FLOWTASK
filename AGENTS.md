@@ -32,6 +32,8 @@ Aplique sempre o ciclo **C-A-S-T-E-L-O**:
 | Quando o pedido afetar... | Inspecione também, conforme o caso... |
 | --- | --- |
 | Criação e edição de processos | `src/components/NewProcessModal.tsx`, `src/App.tsx`, `src/types/index.ts`, componentes de detalhes/edição, campos customizados, serviços de persistência |
+| Login por usuário e senha sem e-mail | `src/utils/usernameCredentials.ts`, `src/components/UsernamePasswordChangeGate.tsx`, `src/components/accounts/UsernameAccountSection.tsx`, `src/services/accountAccess.ts`, `functions/index.js`, `firestore.rules`, `docs/LOGIN_POR_USUARIO.md` |
+| Alerta entre restituição e custas | `src/utils/refundCostAlert.ts`, `src/utils/refundDeductions.ts`, `src/components/FinancialSummary.tsx`, `src/components/NewProcessModal.tsx` |
 | Autenticação, papéis e convites | `src/components/AccessGate.tsx`, `src/components/AccountManagementView.tsx`, `src/components/accounts/`, `src/services/accountAccess.ts`, `src/services/accessPolicy.ts`, `src/services/googleAuth.ts`, `functions/index.js`, `firestore.rules` |
 | Políticas de privacidade e ciência no login | `src/components/PolicyAcceptanceGate.tsx`, `src/services/policyAcceptance.ts`, `src/content/flowtaskPolicies.ts`, `firestore.rules`, `docs/POLICY_ACCEPTANCE_DEPLOY.md` |
 | Cálculos, tributos e parcelamento | `src/utils/processCalculations.ts`, `administrativeCharges.ts`, `financialSummary.ts`, `refundDeductions.ts`, `installmentMaintenance.ts`, testes correspondentes |
