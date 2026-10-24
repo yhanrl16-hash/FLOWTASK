@@ -208,3 +208,98 @@ exports.removeManagedAccess = onCall(async request => {
   }
   return { deleted: true, kind, email, firebaseIdentityRemoved: kind !== "invitation" };
 });
+
+
+// Username-only sign-in is provisioned exclusively by a verified administrator.
+// Passwords are stored and checked by Firebase Authentication, never Firestore.
+const usernamePattern = /^[a-z][a-z0-9_-]{3,31}$/;
+const loginEmail = username => `ftu-${username}@login.flowtask.invalid`;
+const validUsernamePassword = password => typeof password === "string"
+  && password.length >= 12 && password.length <= 128
+  && /[a-z]/.test(password) && /[A-Z]/.test(password)
+  && /[0-9]/.test(password) && /[^A-Za-z0-9]/.test(password);
+const newTemporaryPassword = () => randomBytes(30).toString("base64url") + "A9!z";
+
+exports.createUsernameAccount = onCall(async request => {
+  const creator = await requireAdmin(request);
+  const username = String(request.data?.username || "").trim().toLowerCase();
+  const name = String(request.data?.name || "").trim();
+  const role = request.data?.role;
+  const departmentId = String(request.data?.departmentId || "");
+  const processPermissions = request.data?.processPermissions ?? [];
+  if (!usernamePattern.test(username)) fail("invalid-argument", "Usuário: 4 a 32 caracteres (a-z, 0-9, _ ou -), começando por letra.");
+  if (!name || name.length > 120) fail("invalid-argument", "Informe um nome válido.");
+  if (role === "Administrador" || !roles.includes(role)) fail("permission-denied", "O cadastro com usuário e senha não provisiona administradores.");
+  if (!Array.isArray(processPermissions) || processPermissions.some(p => !permissions.includes(p)) || new Set(processPermissions).size !== processPermissions.length)
+    fail("invalid-argument", "Permissões inválidas ou duplicadas.");
+  const department=await db.collection("flowtaskDepartments").doc(departmentId).get();
+  if (!department.exists || department.data().active !== true) fail("invalid-argument", "Departamento inválido ou inativo.");
+  const internalEmail=loginEmail(username);
+  const temporaryPassword=newTemporaryPassword();
+  let created;
+  try {
+    created=await admin.auth().createUser({email:internalEmail,password:temporaryPassword,emailVerified:true,displayName:name});
+  } catch (e) {
+    if (e.code === "auth/email-already-exists") fail("already-exists", "Nome de usuário já utilizado.");
+    fail("internal", "Não foi possível provisionar a identidade no Firebase Authentication.");
+  }
+  try {
+    await admin.auth().setCustomUserClaims(created.uid,{ft_username:username,ft_password_change_required:true});
+    const now=new Date().toISOString();
+    await db.collection("flowtaskAccounts").doc(created.uid).create({
+      id:created.uid,name,email:internalEmail,role,department:department.data().name,departmentId,
+      active:true,avatar:"",createdAt:now,updatedAt:now,
+      canEditProcesses:processPermissions.includes("edit"),processPermissions
+    });
+    await db.collection("flowtaskCredentialAudit").add({
+      event:"username_created",actorUid:request.auth.uid,targetUid:created.uid,
+      username,createdAt:admin.firestore.FieldValue.serverTimestamp()
+    });
+  }catch(error){
+    // Roll back Authentication if Firestore cannot authorize the new user.
+    await db.collection("flowtaskAccounts").doc(created.uid).delete().catch(()=>{});
+    await admin.auth().deleteUser(created.uid).catch(()=>{});
+    fail("internal", "Cadastro não concluído; verifique permissões do Firebase.");
+  }
+  // Returned exactly once to the requesting administrator; never persist or log it.
+  return {username,temporaryPassword};
+});
+
+exports.resetUsernamePassword = onCall(async request => {
+  await requireAdmin(request);
+  const uid=String(request.data?.uid || "");
+  if (!uid || uid.includes("/") || uid === request.auth.uid) fail("invalid-argument", "Conta inválida.");
+  const ref=db.collection("flowtaskAccounts").doc(uid);
+  const profile=await ref.get();
+  if (!profile.exists || profile.data().role === "Administrador") fail("failed-precondition", "Conta não elegível.");
+  const identity=await admin.auth().getUser(uid);
+  const username=identity.customClaims?.ft_username;
+  if (!username || identity.email !== loginEmail(username) || profile.data().email !== identity.email)
+    fail("failed-precondition", "Esta conta utiliza um método diferente de autenticação.");
+  const temporaryPassword=newTemporaryPassword();
+  await admin.auth().updateUser(uid,{password:temporaryPassword});
+  await admin.auth().setCustomUserClaims(uid,{...(identity.customClaims || {}),ft_password_change_required:true});
+  await admin.auth().revokeRefreshTokens(uid);
+  await db.collection("flowtaskCredentialAudit").add({
+    event:"username_reset",actorUid:request.auth.uid,targetUid:uid,
+    username,createdAt:admin.firestore.FieldValue.serverTimestamp()
+  });
+  return {username,temporaryPassword};
+});
+
+exports.completeUsernamePasswordChange = onCall(async request => {
+  if (!request.auth?.uid) fail("unauthenticated", "Autenticação obrigatória.");
+  const uid=request.auth.uid;
+  const newPassword=request.data?.newPassword;
+  if (!validUsernamePassword(newPassword)) fail("invalid-argument", "Senha deve ter 12 a 128 caracteres com maiúscula, minúscula, número e símbolo.");
+  const identity=await admin.auth().getUser(uid);
+  const username=identity.customClaims?.ft_username;
+  if (!username || identity.email !== loginEmail(username) || identity.customClaims?.ft_password_change_required !== true)
+    fail("failed-precondition", "Alteração inicial não necessária ou conta inválida.");
+  if (Date.now()/1000 - Number(request.auth.token.auth_time||0) > 600)
+    fail("unauthenticated", "Entre novamente com a senha temporária antes de alterá-la.");
+  await admin.auth().updateUser(uid,{password:newPassword});
+  await admin.auth().setCustomUserClaims(uid,{...(identity.customClaims || {}),ft_password_change_required:false});
+  await admin.auth().revokeRefreshTokens(uid);
+  return {changed:true};
+});
