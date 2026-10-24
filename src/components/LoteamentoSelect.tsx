@@ -21,6 +21,7 @@ export function LoteamentoSelect({
  const unknown=value.trim().length>0 && !options.includes(normalized);
  return <div className="min-w-0">
   <select
+   data-collab-field="loteamento"
    id={id}
    aria-label={ariaLabel}
    value={normalized}
@@ -35,3 +36,4 @@ export function LoteamentoSelect({
   {unknown&&<p className="mt-1 text-[11px] text-amber-800">Valor existente ou importado, fora da lista atual. Para padronizar, selecione um loteamento ou cadastre a opção em Configurações gerais.</p>}
  </div>;
 }
+
