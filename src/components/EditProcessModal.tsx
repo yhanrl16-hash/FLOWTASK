@@ -1,3 +1,4 @@
+import { CpfCnpjInput } from './CpfCnpjInput';
 import { loadClientBlockCatalog } from '../services/clientBlocks';
 import {FinancialSummary} from './FinancialSummary';
 import {legacyProvisionedPayment,resolvePaymentAllocations} from '../utils/paymentAllocations';
@@ -847,12 +848,12 @@ export const EditProcessModal: React.FC<EditProcessModalProps> = ({
 
                 <div>
                   <label className="block text-[11px] font-bold text-slate-700 mb-1">
-                    CPF do Titular
+                    CPF / CNPJ do Titular
                   </label>
-                  <input list={catalogListId("clientDoc")}
+                  <CpfCnpjInput list={catalogListId("clientDoc")}
                     type="text"
                     value={clientDoc}
-                    onChange={(e) => setClientDoc(e.target.value)}
+                    onValueChange={setClientDoc}
                     className="w-full text-xs p-2.5 bg-slate-50 border border-slate-300 rounded-lg font-mono"
                   />
                 </div>
