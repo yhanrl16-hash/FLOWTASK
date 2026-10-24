@@ -64,6 +64,10 @@ Leituras recomendadas:
 - [Políticas e aceite](docs/POLICY_ACCEPTANCE_DEPLOY.md)
 - [Política de segurança](SECURITY_POLICY.md) e [Privacidade](PRIVACY_POLICY.md)
 
+## Parcelas, calculadora e IPTU por exercício
+
+O cadastro e a edição de cancelamentos administrativos permitem conferir **parcelas em atraso** contra **parcelas da notificação administrativa**, exigindo ao menos uma coincidência de número e valor. Campos monetários oferecem calculadora por ícone (Enter insere a soma no campo escolhido). O IPTU possui tabela por exercício com colunas **IPTU, LIXO e CIP**; relatórios não repetem linhas vazias nem lançamentos detalhados no resumo final. Veja [guia de parcelas, calculadora, IPTU e relatórios](docs/PARCELAS_CALCULADORA_IPTU_RELATORIOS.md).
+
 ## Testes e integração contínua
 
 O workflow [Verificar compilação FLOWTASK](.github/workflows/verify-build.yml) executa verificações em `push` e `pull_request` para `main`. Os testes de regressão são detectados automaticamente pelo script `scripts/run-tests.mjs`; adicionar um arquivo `tests/novoRecurso.test.ts` inclui-o na suíte sem editar dezenas de comandos.
