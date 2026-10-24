@@ -1,0 +1,31 @@
+import type {AnnualRevenue} from '../types';
+export type MunicipalRevenueKind='iptu'|'lixo'|'cip';
+export const MUNICIPAL_REVENUE_COLUMNS:ReadonlyArray<{kind:MunicipalRevenueKind;label:string}>=[
+ {kind:'iptu',label:'IPTU'}, {kind:'lixo',label:'LIXO'}, {kind:'cip',label:'CIP'}
+];
+export function classifyMunicipalRevenue(item:AnnualRevenue):MunicipalRevenueKind|null{
+ const key=(item.costTypeId||'').toLocaleLowerCase('pt-BR');
+ if(key==='iptu'||key==='iptu-base')return 'iptu';
+ if(['lixo','taxa-lixo','waste','waste-fee'].includes(key))return 'lixo';
+ if(['cip','iluminacao-publica','contribuicao-iluminacao'].includes(key))return 'cip';
+ const desc=(item.description||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLocaleUpperCase('pt-BR');
+ if(/\bCIP\b|ILUMINACAO PUBLICA/.test(desc))return 'cip';
+ if(/\bLIXO\b|RESIDUOS SOLIDOS/.test(desc))return 'lixo';
+ if(/\bIPTU\b|\bITU\b/.test(desc))return 'iptu';
+ return null;
+}
+export function updateMunicipalRevenue(
+ items:AnnualRevenue[],year:number,kind:MunicipalRevenueKind,amount:number,currentYear:number,annualBase=0,id?:string
+):AnnualRevenue[]{
+ if(!Number.isInteger(year)||year<1900||year>9999||!Number.isFinite(amount)||amount<0||!Number.isFinite(currentYear))throw Error('Valor ou exercício inválido.');
+ const rounded=Math.round(amount*100)/100;
+ if(id){
+  if(!items.some(i=>i.id===id&&i.year===year&&classifyMunicipalRevenue(i)===kind))throw Error('Receita não encontrada neste exercício.');
+  return items.map(i=>i.id===id?{...i,amount:rounded}:i);
+ }
+ const next=[...items];
+ if(!next.length&&annualBase>0&&!(year===currentYear&&kind==='iptu'))
+  next.push({id:crypto.randomUUID(),costTypeId:'iptu',description:'IPTU',period:String(currentYear),year:currentYear,amount:annualBase,calculationMode:'annual_proportional',useCalculationDate:true});
+ next.push({id:crypto.randomUUID(),costTypeId:kind,description:kind==='lixo'?'Taxa de lixo':kind==='cip'?'CIP':'IPTU',period:String(year),year,amount:rounded,calculationMode:year===currentYear?'annual_proportional':'integral',useCalculationDate:year===currentYear});
+ return next;
+}
