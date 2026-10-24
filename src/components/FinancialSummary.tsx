@@ -2,6 +2,7 @@ import React from 'react';
 import {buildFinancialSummary,FinancialSummarySource,FINANCIAL_SUMMARY_RULES} from '../utils/financialSummary';
 import {formatBRL} from '../utils/processCalculations';
 import {NewBadge} from './NewBadge';
+import {refundCostAlert} from '../utils/refundCostAlert';
 import {resolvePaymentAllocations, updatePaymentAllocation} from '../utils/paymentAllocations';
 import type {PaymentAllocationKey,PaymentAllocationDetails,PaymentAllocations} from '../utils/paymentAllocations';
 type Props = {
@@ -36,8 +37,14 @@ function PaymentCells({id,label,allocations,onChange}:PaymentCellProps){
 }
 export function FinancialSummary({source,paymentAllocations,onPaymentAllocationsChange}:Props){
  const summary=buildFinancialSummary(source);
+ const costAlert=refundCostAlert(summary);
  const allocations=resolvePaymentAllocations({...source,paymentAllocations:paymentAllocations??source.paymentAllocations});
  return <section className="space-y-4 rounded-xl border border-blue-200 bg-white p-4 shadow-sm" aria-label="Resumo final de receitas e provisionado"><h3 className="text-base font-bold text-blue-950">Resumo final de receitas e restituição<NewBadge feature="revenue-provisioned-summary-v1" label="Resumo por receita e provisionado"/></h3>
+ {costAlert.show&&<div role="alert" aria-live="polite" className="rounded-lg border-2 border-amber-400 bg-amber-50 p-3 text-sm text-amber-950">
+  <strong>Atenção: valor total a restituir inferior às custas lançadas.</strong>
+  <p className="mt-1">Restituição antes dos abatimentos: {formatBRL(costAlert.refund)}. Custas lançadas: {formatBRL(costAlert.costs)}. Diferença: {formatBRL(costAlert.difference)}.</p>
+  <p className="mt-1 text-xs">Confira os lançamentos antes de salvar. Este aviso não modifica os cálculos e não bloqueia o cadastro.</p>
+ </div>}
  <div className="overflow-x-auto"><table className="w-full text-xs"><thead className="bg-slate-100 text-left"><tr><th className="p-2">Composição do valor pago</th><th className="p-2 text-right">Valor</th></tr></thead><tbody>{summary.payments.map(p=><tr key={p.label} className="border-b border-slate-100"><td className="p-2">{p.label}</td><td className="p-2 text-right tabular-nums">{formatBRL(p.amount)}</td></tr>)}<tr className="bg-blue-50 font-bold"><td className="p-2">Total pago</td><td className="p-2 text-right">{formatBRL(summary.totalPaid)}</td></tr><tr><td className="p-2">Retenção ({summary.retentionPercentage}%)</td><td className="p-2 text-right">{formatBRL(summary.retained)}</td></tr><tr className="font-bold"><td className="p-2">Base do distrato antes dos abatimentos</td><td className="p-2 text-right">{formatBRL(summary.base)}</td></tr></tbody></table></div>
  <div className="overflow-x-auto"><table className="w-full min-w-[420px] text-xs"><thead className="bg-slate-100 text-left"><tr><th className="p-2">Receita / custa</th><th className="p-2">Período / tratamento</th><th className="p-2 text-right">Valor</th></tr></thead><tbody>{summary.revenueGroups.map(g=><React.Fragment key={g.key}>{g.items.map((item,i)=><tr key={i} className="border-b border-slate-100"><td className="p-2">{item.label}</td><td className="p-2">{item.period}<span className="block text-slate-500">{item.deduct?'Abate a restituição (descontos detalhados abaixo)':'Somente registro'}</span></td><td className="p-2 text-right">{formatBRL(item.amount)}</td></tr>)}<tr className="bg-blue-50 font-semibold"><td className="p-2" colSpan={2}>Subtotal: {g.label}</td><td className="p-2 text-right">{formatBRL(g.amount)}</td></tr></React.Fragment>)}{!summary.revenueGroups.length&&<tr><td colSpan={3} className="p-2 text-slate-500">Nenhuma receita adicional registrada.</td></tr>}<tr className="bg-slate-100 font-bold"><td colSpan={2} className="p-2">Total de receitas e custas registradas</td><td className="p-2 text-right">{formatBRL(summary.recordedTotal)}</td></tr></tbody></table></div>
  <div className="overflow-x-auto">
