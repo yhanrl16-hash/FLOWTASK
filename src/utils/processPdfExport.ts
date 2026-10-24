@@ -30,7 +30,6 @@ export function exportProcessFullPDF(task: ProcessTask, stages: Stage[] = []) {
 
   let currentY = drawReportHeader(doc, 'FLOWTASK - RELATÓRIO COMPLETO DO PROCESSO', [
     `Processo: ${task.processNumber} | Emissão: ${emitedAt}`,
-    '',
   ]);
 
   // 1. DADOS OBRIGATÓRIOS DO CLIENTE E IDENTIFICAÇÃO DO PROCESSO
@@ -314,7 +313,7 @@ export function exportProcessFullPDF(task: ProcessTask, stages: Stage[] = []) {
       currentY=(doc as any).lastAutoTable.finalY+6;
     }
 
-    if (adm.refundBaseAmount !== undefined || adm.refundDeductions?.length || adm.additionalRevenues?.length) {
+    if (hasPostedAmount(adm.refundBaseAmount) || adm.refundDeductions?.some(item=>hasPostedAmount(item.amount)) || adm.additionalRevenues?.some(item=>hasPostedAmount(item.amount)) || adm.refundFinalDueDate) {
       const refund = getAdministrativeRefund(task);
       autoTable(doc, {
         startY: currentY,
@@ -353,12 +352,12 @@ export function exportProcessFullPDF(task: ProcessTask, stages: Stage[] = []) {
         startY: currentY,
         head: [['Receita / Encargo', 'Período', 'Valor', 'Tratamento']],
         body: [
-          ...(adm.calculationDate ? [['IPTU proporcional com taxa', `${period.startOfYearFormatted} a ${period.calcDateFormatted} (${period.daysElapsed} dias)`, formatBRL(period.totalPendingAmount), 'Encargo administrativo']] : []),
+          ...(adm.calculationDate && hasPostedAmount(period.totalPendingAmount) ? [['IPTU proporcional com taxa', `${period.startOfYearFormatted} a ${period.calcDateFormatted} (${period.daysElapsed} dias)`, formatBRL(period.totalPendingAmount), 'Encargo administrativo']] : []),
           ...period.itemResults.filter(item=>hasPostedAmount(item.amount)).map(item => [item.description || 'IPTU / receita', `${item.period || ''} · ${item.year}`, formatBRL(item.calculatedAmount), item.future ? 'Exercício futuro: não somado' : item.isProportional ? `Anual ${formatBRL(item.amount)} × ${period.daysInLastYear}/${period.calculationYearDays}` : `Integral: ${formatBRL(item.amount)}`]),
           ...(hasPostedAmount(adm.cartorioCostsAmount)?[['Custas de cartório — base', '', formatBRL(adm.cartorioCostsAmount), 'Valor integral']]:[]),
           ...(adm.costRevenueItems || []).filter(item=>hasPostedAmount(item.amount)).map(item => [item.description || 'Custa', item.period || '', formatBRL(item.amount), 'Custa exceto IPTU — integral']),
           ...(hasPostedAmount(administrativeChargeSummary(adm).costsAmount)?[['Subtotal de custas', '', formatBRL(administrativeChargeSummary(adm).costsAmount), 'Base + receitas de custas']]:[]),
-          ['Total geral das receitas e custas', '', formatBRL(administrativeChargeSummary(adm).total), 'IPTU e custas abatem; receitas avulsas conforme marcação'],
+
           ...(adm.additionalRevenues || []).filter(item=>hasPostedAmount(item.amount)).map(item => [item.description || 'Receita', item.period || '', formatBRL(item.amount), item.discountFromRefund ? 'Descontar da restituição' : 'Somente registro']),
         ], theme: 'grid', styles: { fontSize: 8, cellPadding: 2 }, margin: { left: 14, right: 14, bottom: 18 },
       });
