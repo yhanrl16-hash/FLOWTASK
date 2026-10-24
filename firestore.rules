@@ -1,7 +1,7 @@
 rules_version = '2';
 service cloud.firestore {
  match /databases/{database}/documents {
-  function verified(){return request.auth!=null && request.auth.token.email_verified==true;}
+  function verified(){return request.auth!=null && request.auth.token.email_verified==true && request.auth.token.get('ft_password_change_required',false)!=true;}
   function email(){return request.auth.token.email.lower();}
   function memberPath(){return /databases/$(database)/documents/flowtaskAccounts/$(request.auth.uid);}
   function root(){return verified() && email()=='yhanrl16@gmail.com';}
