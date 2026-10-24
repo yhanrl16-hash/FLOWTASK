@@ -31,7 +31,7 @@ export function IptuRevenueMatrix({items,currentYear,annualBase,onChange,disable
     <tbody>{years.map(year=><tr key={year} className={year===currentYear?'bg-blue-50':''}>
      <th scope="row" className="border p-2 text-left">{year}{year===currentYear&&<span className="block text-[10px] text-blue-800">Ano de cálculo</span>}</th>
      {MUNICIPAL_REVENUE_COLUMNS.map(({kind,label})=>{
-      const rows=items.filter(i=>i.year===year&&classifyMunicipalRevenue(i)===kind);
+      const rows=items.filter(i=>(i.year??currentYear)===year&&classifyMunicipalRevenue(i)===kind);
       const showLegacy=kind==='iptu'&&year===currentYear&&!items.length&&annualBase>0;
       return <td key={kind} className="border p-1 align-top">
        {(rows.length?rows:[null]).map((item,i)=><div key={item?.id||kind+year+i} className="mb-1">
