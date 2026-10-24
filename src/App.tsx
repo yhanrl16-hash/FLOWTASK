@@ -22,6 +22,7 @@ import {
 import { calculateSLA, SLA_MS, isTaskClosed, isTaskCompletedOrFinal } from './utils/sla';
 import { Navbar } from './components/Navbar';
 import { Sidebar, NavView } from './components/Sidebar';
+import {FlowtaskBrandSettings} from './components/FlowtaskBrandSettings';
 import { resolvePresenceLocation } from './utils/presenceLocation';
 import { DashboardView } from './components/DashboardView';
 import { ProcessListView } from './components/ProcessListView';
@@ -103,6 +104,7 @@ export function App() {
     writeSessionDraft(currentUser.id,'about-flowtask','terms-confirmed',true);
     setAboutTermsConfirmed(true);
   };
+  const [showBrandSettings,setShowBrandSettings]=useState(false);
   const [settingsTab, setSettingsTab] = useSessionDraftState<'general' | 'accounts' | 'rules' | 'stages' | 'audit' | 'imports' | 'preferences' | 'report_templates'>(currentUser.id,'app-navigation','settingsTab','general');
 
   // Google Sheets & Authentication States
@@ -786,6 +788,7 @@ export function App() {
           now={now}
           onOpenGoogleSheets={currentUser.role === 'Administrador' ? () => setShowGoogleSheetsModal(true) : undefined}
           linkedSpreadsheetId={linkedSpreadsheetId}
+          onEditBrandImage={()=>setShowBrandSettings(true)}
         />
 
         <main className="flex-1 p-4 sm:p-6 lg:p-8 overflow-y-auto min-w-0">
@@ -1074,6 +1077,8 @@ export function App() {
           onUpdateStages={handleUpdateStages}
         />
       )}
+
+      {showBrandSettings&&<FlowtaskBrandSettings onClose={()=>setShowBrandSettings(false)}/>}
 
       {showGoogleSheetsModal && currentUser.role === 'Administrador' && (
         <GoogleSheetsModal
