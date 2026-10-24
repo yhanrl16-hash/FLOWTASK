@@ -1,5 +1,6 @@
 import { APP_VERSION } from '../services/releaseNotes';
 import {NewBadge} from './NewBadge';
+import {FlowtaskBrandMark} from './FlowtaskBrandMark';
 import React from 'react';
 import {
   LayoutDashboard,
@@ -48,6 +49,7 @@ interface SidebarProps {
   stages?: Stage[];
   onOpenGoogleSheets?: () => void;
   linkedSpreadsheetId?: string | null;
+  onEditBrandImage?: () => void;
 }
 
 export const Sidebar: React.FC<SidebarProps> = ({
@@ -59,6 +61,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
   stages = [],
   onOpenGoogleSheets,
   linkedSpreadsheetId,
+  onEditBrandImage,
 }) => {
   const activeView = ['accounts', 'rules_config', 'stage_config'].includes(currentView)
     ? 'advanced_settings'
@@ -188,7 +191,14 @@ export const Sidebar: React.FC<SidebarProps> = ({
 
   return (
     <aside className="flowtask-sidebar fixed inset-y-0 left-0 z-40 w-16 lg:w-56 bg-[#102747] border-r border-blue-950 flex flex-col shrink-0 overflow-y-auto">
-      <div className="flex h-16 shrink-0 items-center justify-center gap-2 px-3 lg:justify-start lg:px-5"><div className="grid grid-cols-2 gap-1" aria-hidden="true">{[0,1,2,3,4,5].map(i => <span key={i} className="h-2.5 w-2.5 -skew-x-12 rounded-sm bg-blue-500" />)}</div><span className="hidden text-xl font-bold tracking-wide text-white lg:inline">FLOWTASK <span className="ml-1 align-middle text-[10px] font-semibold text-blue-200">v{APP_VERSION}</span></span></div>
+      <div className="flex h-16 shrink-0 items-center justify-center gap-1 lg:justify-start lg:gap-2 lg:px-3">
+       <button type="button" onClick={onEditBrandImage} disabled={!onEditBrandImage} title="Personalizar ícone do FLOWTASK com imagem do computador"
+        aria-label="Alterar ícone do FLOWTASK: carregar imagem do computador"
+        className="flex h-12 w-12 shrink-0 items-center justify-center rounded-lg transition-colors hover:bg-white/10 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-sky-300 disabled:cursor-default">
+        <FlowtaskBrandMark size="sm"/>
+       </button>
+       <span className="hidden min-w-0 text-lg font-bold tracking-wide text-white lg:inline">FLOWTASK <span className="ml-1 align-middle text-[10px] font-semibold text-blue-200">v{APP_VERSION}</span></span>
+      </div>
       <nav aria-label="Navegação principal" className="flex-1 px-3 space-y-1 overflow-y-auto">
         <div className="hidden lg:block text-[10px] font-bold text-slate-400 uppercase tracking-wider px-3 py-1">
           Navegação
