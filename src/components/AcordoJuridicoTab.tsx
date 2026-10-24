@@ -1,3 +1,4 @@
+import {CpfCnpjInput} from './CpfCnpjInput';
 import React, { useState } from 'react';
 import {
   Gavel,
@@ -995,10 +996,9 @@ export const AcordoJuridicoTab: React.FC<AcordoJuridicoTabProps> = ({
             </div>
             <div>
               <label className="block text-slate-600 mb-1 font-semibold">CPF / CNPJ *</label>
-              <input
-                type="text"
+              <CpfCnpjInput aria-label="CPF ou CNPJ do beneficiário"
                 value={clientCpf}
-                onChange={(e) => setClientCpf(e.target.value)}
+                onValueChange={setClientCpf}
                 placeholder="000.000.000-00"
                 className="w-full px-2.5 py-1.5 border border-slate-300 rounded-md bg-white font-mono"
               />
