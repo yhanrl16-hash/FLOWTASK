@@ -1,3 +1,4 @@
+import {formatCpfCnpj} from './cpfCnpj';
 import {downloadPdf} from './exportDownload';
 import { appendProcessChecklist } from './processChecklist';
 import {appendFinancialSummary} from './appendFinancialSummary';
@@ -45,7 +46,7 @@ export function exportProcessFullPDF(task: ProcessTask, stages: Stage[] = []) {
       'Nome do Titular:', task.clientName,
     ],
     [
-      'CPF do Titular:', task.clientDoc,
+      'CPF / CNPJ do Titular:', formatCpfCnpj(task.clientDoc),
       'Identificador (Processo):', task.processNumber,
     ],
     [
