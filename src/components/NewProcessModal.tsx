@@ -1,3 +1,5 @@
+import {formatCpfCnpj} from '../utils/cpfCnpj';
+import { CpfCnpjInput } from './CpfCnpjInput';
 import { loadClientBlockCatalog } from '../services/clientBlocks';
 import { nextProcessNumber, processNumberExists } from '../utils/processNumber';
 import {FinancialSummary} from './FinancialSummary';
@@ -239,7 +241,7 @@ export const NewProcessModal: React.FC<NewProcessModalProps> = ({
       setCustomValues(prev=>({...data,...prev}));
       setClientId(value('Cód. cliente'));
       setClientName(value('Nome do cliente'));
-      setClientDoc(value('CPF/CNPJ do cliente'));
+      setClientDoc(formatCpfCnpj(value('CPF/CNPJ do cliente')));
       setEnterprise(value('Obra'));
       setLoteamento(value('Obra'));
       setCompanySpe(value('Empresa'));
@@ -692,12 +694,12 @@ export const NewProcessModal: React.FC<NewProcessModalProps> = ({
 
               <div>
                 <label className="block text-[11px] font-bold text-slate-700 mb-1">
-                  CPF do Titular
+                  CPF / CNPJ do Titular
                 </label>
-                <input list={catalogListId("clientDoc")}
+                <CpfCnpjInput list={catalogListId("clientDoc")}
                   type="text"
                   value={clientDoc}
-                  onChange={(e) => setClientDoc(e.target.value)}
+                  onValueChange={setClientDoc}
                   placeholder="Ex: 000.000.000-00"
                   className="w-full text-xs p-2.5 bg-slate-50 border border-slate-300 rounded-lg font-mono focus:bg-white"
                 />
