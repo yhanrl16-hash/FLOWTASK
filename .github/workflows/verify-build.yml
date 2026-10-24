@@ -18,32 +18,10 @@ jobs:
         run: npm install --no-audit --no-fund
       - name: Verificar TypeScript
         run: npm run lint
-      - name: Verificar integração de autenticação Sheets
-        run: node tests/googleAuth.test.mjs
-      - name: Testar provisionado e informações de pagamento
-        run: npx tsx tests/financialSummary.test.tsx
-      - name: Testar sessões online e expiração de presença
-        run: npx tsx tests/presenceStatus.test.ts
-      - name: Testar localização e atualização imediata da presença
-        run: |
-          npx tsx tests/presenceLocation.test.ts
-          node tests/onlinePresence.test.mjs
-      - name: Testar comentário de taxa de titularidade e renomeação de arquivo
-        run: npx tsx tests/municipalTransferFee.test.ts
-      - name: Testar catálogo e validação de loteamentos
-        run: npx tsx tests/loteamentos.test.tsx
-      - name: Verificar rascunhos por sessão e isolamento de usuários
-        run: npx tsx tests/sessionDraft.test.ts
-      - name: Testar confirmação dos termos na página Sobre
-        run: npx tsx tests/aboutTermsSession.test.tsx
-      - name: Verificar sintaxe das Cloud Functions e exclusão administrativa
-        run: |
-          node --check functions/index.js
-          node tests/accessRemovalIntegrity.test.mjs
-      - name: Verificar estrutura de regras do Firestore
-        run: node tests/firestoreRulesIntegrity.test.mjs
-      - name: Verificar exportação de modelos PDF vazios
-        run: npx tsx tests/blankReportTemplate.test.ts
+      - name: Verificar sintaxe do backend Firebase
+        run: node --check functions/index.js
+      - name: Executar suíte completa de testes automatizados
+        run: npm test
       - name: Compilar aplicação
         run: npm run build
 
