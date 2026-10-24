@@ -59,7 +59,7 @@ export function IptuPeriodFields({ divisor=360,onDivisor, clientName,enterprise,
       [`Taxa administrativa (${rate}%)`,result.adminFeeAmount],
       ['Valor devido pelo cliente com a taxa administrativa',result.totalPendingAmount],
     ].map(([label,value],i)=><tr key={String(label)} className={i===3?'border-y-2 border-slate-800 bg-white font-bold text-slate-950':'border-b border-slate-300 bg-white/70 text-slate-700'}><th className="p-2 text-left font-medium">{label}</th><td className="p-2 text-right font-semibold tabular-nums">{formatBRL(Number(value))}</td></tr>)}</tbody></table>
-    <div className="ml-auto flex max-w-md justify-between gap-3 border-2 border-slate-700 bg-white p-3 text-base font-extrabold text-slate-950"><span>VALOR DEVIDO — IPTU</span><span>{formatBRL(result.totalPendingAmount)}</span></div>
+    
     <p className="text-[11px] text-slate-500">Divisor do proporcional: {divisor} dias. Valores calculados dos lançamentos informados. IPTU com taxa e custas do quadro próprio abatem o Provisionado automaticamente.</p>
   </section>;
 }
