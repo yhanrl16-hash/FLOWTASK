@@ -48,6 +48,10 @@ Se falhar uma validação, consulte o erro real. **Não** ignore a falha removen
 
 Leia o [mapa de arquitetura e dependências](docs/ARQUITETURA_E_MODULOS.md), que identifica os pontos de entrada de cada funcionalidade.
 
+## Login com usuário e senha (sem e-mail pessoal)
+
+Além do login com Google ou e-mail, administradores podem criar identidades por **nome de usuário** em **Usuários e departamentos → Criar acesso com usuário e senha**. A senha provisória é gerada exclusivamente pelo backend Firebase e deve ser trocada no primeiro login; a recuperação ocorre por redefinição administrativa, não por e-mail. Consulte [fluxo seguro de login por usuário](docs/LOGIN_POR_USUARIO.md) para requisitos, riscos e **ordem obrigatória de publicação das regras do Firestore, Cloud Functions e frontend**.
+
 ## Usuários e segurança
 
 O administrador pode criar um convite **antes de existir conta Firebase Authentication**. O convidado cria/usa sua identidade Google ou e-mail/senha e confirma o e-mail. O FLOWTASK somente concede acesso após vínculo de autorização, perfil/departamento ativos e ciência da política exigida. A autenticação não substitui a autorização do servidor.
