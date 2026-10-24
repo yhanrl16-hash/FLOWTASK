@@ -1,0 +1,98 @@
+import assert from 'node:assert/strict';
+import React from 'react';
+import {renderToStaticMarkup} from 'react-dom/server';
+import type {ProcessTask,AdministrativeCancellationData,SettlementAgreementData} from '../src/types';
+import {generateOfficialProcessComment,generateOfficialAdministrativeComment,generateOfficialBilateralComment,generateOfficialJudicialComment} from '../src/utils/officialProcessComment';
+import {generatePaymentComment,getGeneratedCommentsForTask} from '../src/utils/processCommentGenerator';
+import {ProcessStandardCommentCard} from '../src/components/ProcessStandardCommentCard';
+
+const base={
+ id:'test-1',taskName:'Cancelar contrato',processNumber:'ADM-1',clientId:'12345',clientName:'CLIENTE TESTE',
+ clientDoc:'00000000000',quadra:'48',lote:'01',sublote:'A4',loteamento:'JARDIM TESTE II',enterprise:'',
+} as ProcessTask;
+const admin={
+ ...base,category:'Distrato Unilateral' as const,
+ adminCancellationData:{
+  hasInspectionPhoto:true,hasImprovements:false,defaultingSinceDate:'2025-10-10',
+  iptuYearsDescription:'2024 a 2026',wasteFeeYearsDescription:'2023 a 2026',
+  cartorioCostsAmount:154.29,iptuAndWasteTotalAmount:2287.74,provisionedRefundAmount:9453.96
+ } as AdministrativeCancellationData
+};
+const administrative=generateOfficialProcessComment(admin);
+assert.ok(administrative.startsWith('CONTRATO CANCELADO ADMINISTRATIVAMENTE (INADIMPLENCIA)'));
+for(const expected of [
+ 'POSSUI VISTORIA COM FOTO - SIM','POSSUI BENFEITORIA - NAO',
+ 'CLIENTE TEM VALOR A SER RESTITUIDO: SIM',
+ 'CLIENTE INADIMPLENTE DESDE: 10/10/2025',
+ 'TAXA DE IPTU REF. 2024 A 2026 E LIXO REF. 2023 A 2026',
+ 'ID CLIENTE: 12345 QUADRA 48 LOTE 01',
+ 'LOTEAMENTO JARDIM TESTE II (A4)',
+ 'PROCESSO ENCAMINHADO PARA CONFERENCIA E APROVACAO',
+ 'VALORES','CUSTAS: R$ 154,29','R$ 2.287,74','PROVISIONADO: R$ 9.453,96'
+ ])assert.ok(administrative.includes(expected),expected);
+assert.ok(!administrative.includes('MONTANTE BRUTO HISTÓRICO'));
+assert.ok(!administrative.includes('RESUMO POR RECEITA'));
+assert.equal(administrative.match(/PROVISIONADO:/g)?.length,1);
+assert.equal(generateOfficialAdministrativeComment(admin),administrative);
+
+const agreement={
+ ...base,category:'Acordo Jurídico' as const,
+ agreementData:{
+  agreementAmount:10762.19,iptuWithheldAmount:3063.04,iptuPeriod:'2012 a 2022',
+  netAmountToReceive:7699.15,installmentsCount:4,installmentAmount:1924.79,
+  firstDueDate:'2026-10-15',
+  applicantInstallments:[
+   {number:1,amount:1924.79,dueDate:'2026-10-15'},
+   {number:2,amount:1924.79,dueDate:'2026-11-15'},
+   {number:3,amount:1924.79,dueDate:'2026-12-15'},
+   {number:4,amount:1924.78,dueDate:'2027-01-15'}
+  ],
+  lawyerFeesAmount:769.91,hasLawyerFeesOutsideAgreement:true,
+  lawyerInstallmentsCount:1,lawyerFirstDueDate:'2026-10-15',
+  hasConstruction:false,hasIptuPayment:false,terminationReason:'69 - JR - DESISTENCIA DO LOTE'
+ } as SettlementAgreementData
+};
+const judicial=generateOfficialProcessComment(agreement);
+for(const expected of [
+ 'AUTORIZADO CANCELAMENTO DESTE CONTRATO - CONFORME ACORDO JUDICIAL.',
+ 'R$ 10.762,19','R$ 3.063,04','IPTU DE 2012 A 2022','R$ 7.699,15',
+ 'O PAGAMENTO SERA REALIZADO EM 4 PARCELAS','PARCELA 4 DE R$ 1.924,78 COM VENCIMENTO EM 15/01/2027',
+ 'HONORARIOS ADVOCATICIOS','R$ 769,91','LOTE SEM CONSTRUÇÃO.',
+ 'PARA ESSE DISTRATO NAO HAVERA PAGAMENTO DE IPTU.',
+ 'MOTIVO DO CANCELAMENTO RELATADO PELO CLIENTE: 69 - JR - DESISTENCIA DO LOTE.',
+ 'ID DO CLIENTE: 12345'
+ ])assert.ok(judicial.includes(expected),expected);
+assert.ok(!judicial.includes('COMENTÁRIO PROC DE PAGAMENTO'),'The official judicial narrative cannot be a treasury comment');
+assert.notEqual(judicial,generatePaymentComment(agreement));
+assert.equal(getGeneratedCommentsForTask(agreement).processComment,judicial);
+assert.equal(generateOfficialJudicialComment(agreement),judicial);
+assert.equal(judicial.match(/PROVISIONADO:/g),null);
+const rendered=renderToStaticMarkup(<ProcessStandardCommentCard task={agreement}/>);
+assert.ok(rendered.includes('Cancelamento Judicial'));
+assert.ok(rendered.includes('AUTORIZADO CANCELAMENTO DESTE CONTRATO'));
+
+const bilateral={
+ ...base,category:'Distrato Bilateral' as const,
+ distratoData:{totalToReceive:0},
+ agreementData:{hasConstruction:false,hasIptuPayment:false,terminationReason:'80 - ADM - INCAPACIDADE FINANCEIRA'}
+} as ProcessTask;
+const bilateralText=generateOfficialProcessComment(bilateral);
+for(const expected of [
+ 'AUTORIZADO CANCELAMENTO DESTE CONTRATO.',
+ 'LOTE SEM CONSTRUÇÃO.','NAO HA VALORES PARA SEREM RESTITUIDOS.',
+ 'PARA ESSE DISTRATO NAO HAVERA PAGAMENTO DE IPTU.',
+ 'MOTIVO DO CANCELAMENTO RELATADO PELO CLIENTE: 80 - ADM - INCAPACIDADE FINANCEIRA.',
+ 'ID DO CLIENTE: 12345'
+])assert.ok(bilateralText.includes(expected),expected);
+assert.equal(generateOfficialBilateralComment(bilateral),bilateralText);
+assert.ok(!bilateralText.includes('POSSUI VISTORIA'),'Bilateral cannot require inspection');
+
+// Unknown optional fields remain absent; never invent defaults or amounts.
+const empty={...base,category:'Distrato Unilateral' as const};
+const absent=generateOfficialProcessComment(empty);
+assert.ok(!absent.includes('NÃO INFORMAD'));
+assert.ok(!absent.includes('CLIENTE INADIMPLENTE DESDE'));
+assert.ok(!absent.includes('PROVISIONADO'));
+assert.ok(!absent.includes('TAXA DE IPTU REF.'));
+
+console.log('Comentários oficiais administrativo, judicial e bilateral: conteúdo, valores, centavos, distinção da tesouraria e omissões OK.');
