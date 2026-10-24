@@ -1,8 +1,8 @@
 import {getFirestore,doc,runTransaction,collection,onSnapshot,query,where,setDoc,updateDoc} from 'firebase/firestore';
-import {signInWithEmailAndPassword,createUserWithEmailAndPassword,sendEmailVerification,sendPasswordResetEmail,signOut} from 'firebase/auth';
+import {signInWithEmailAndPassword,createUserWithEmailAndPassword,sendEmailVerification,sendPasswordResetEmail,signOut,EmailAuthProvider,reauthenticateWithCredential,updatePassword} from 'firebase/auth';
 import {auth,signInGoogleAccount} from './googleAuth';
 import {getFunctions,httpsCallable} from 'firebase/functions';
-import {usernameAuthEmail,normalizeUsername} from '../utils/usernameCredentials';
+import {usernameAuthEmail,normalizeUsername,strongUsernamePassword,usernameFromAuthEmail} from '../utils/usernameCredentials';
 import { clearSessionDraftsForUser } from '../hooks/useSessionDraftState';
 import {INITIAL_ADMIN_EMAIL,INITIAL_DEPARTMENTS,normalizeEmail,validateAccount} from './accessPolicy';
 import type {AccountProfile,Department,AccessInvitation} from './accessPolicy';
@@ -132,4 +132,14 @@ export async function removeManagedAccess(target:ManagedAccessTarget):Promise<vo
   }
   throw error;
  }
+}
+
+/** Auth SDK validates the old password directly; no passwords are stored in Firestore. */
+export async function changeOwnUsernamePassword(currentPassword:string,newPassword:string):Promise<void>{
+ const user=auth.currentUser;
+ if(!user?.email||!usernameFromAuthEmail(user.email))throw Error('Disponível apenas para contas com nome de usuário.');
+ if(!strongUsernamePassword(newPassword))throw Error('Nova senha deve ter 12 a 128 caracteres com maiúscula, minúscula, número e símbolo.');
+ if(currentPassword===newPassword)throw Error('Escolha uma senha diferente da atual.');
+ await reauthenticateWithCredential(user,EmailAuthProvider.credential(user.email,currentPassword));
+ await updatePassword(user,newPassword);
 }
