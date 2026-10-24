@@ -39,6 +39,7 @@ Aplique sempre o ciclo **C-A-S-T-E-L-O**:
 | Autenticação, papéis e convites | `src/components/AccessGate.tsx`, `src/components/AccountManagementView.tsx`, `src/components/accounts/`, `src/services/accountAccess.ts`, `src/services/accessPolicy.ts`, `src/services/googleAuth.ts`, `functions/index.js`, `firestore.rules` |
 | Políticas de privacidade e ciência no login | `src/components/PolicyAcceptanceGate.tsx`, `src/services/policyAcceptance.ts`, `src/content/flowtaskPolicies.ts`, `firestore.rules`, `docs/POLICY_ACCEPTANCE_DEPLOY.md` |
 | Cálculos, tributos e parcelamento | `src/utils/processCalculations.ts`, `administrativeCharges.ts`, `financialSummary.ts`, `refundDeductions.ts`, `installmentMaintenance.ts`, testes correspondentes |
+| Zoho Sheet OAuth (somente leitura) | `src/components/ZohoSheetPanel.tsx`, `src/services/zohoSheet.ts`, `functions/zohoSheet.js`, `docs/ZOHO_SHEET_OAUTH.md` — nunca expor tokens no navegador ou abrir regras Firestore |
 | Google Sheets e cadastro | `src/services/googleAuth.ts`, `src/services/cadastroSheets.ts`, `src/services/googleSheets.ts`, `src/components/GoogleSheetsModal.tsx`, permissões OAuth |
 | Relatórios, PDF e comentários | utilitários de exportação, `src/utils/processCommentGenerator.ts`, `financialCommentTemplates.ts`, `tests/reportExport.test.ts` |
 | Segurança, criptografia e produção | `src/utils/secureEnvelope.ts`, `SECURITY_POLICY.md`, `PRIVACY_POLICY.md`, `firestore.rules`, workflows de CI/deploy |
