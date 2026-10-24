@@ -13,6 +13,9 @@ import type {RemovalTarget} from './accounts/AccountRemovalDialog';
 import {AccessRequestsSection} from './accounts/AccessRequestsSection';
 import {EditAccountForm} from './accounts/EditAccountForm';
 import {InviteUserForm} from './accounts/InviteUserForm';
+import {UsernameAccountSection} from './accounts/UsernameAccountSection';
+import {createUsernameAccount,resetUsernamePassword} from '../services/accountAccess';
+import type {UsernameCredentials} from '../services/accountAccess';
 export function AccountManagementView(){
  const {profile,users,departments}=useAccess();
  const [invites,setInvites]=useState<AccessInvitation[]>([]);
@@ -30,6 +33,7 @@ export function AccountManagementView(){
  const [removing,setRemoving]=useState<RemovalTarget|null>(null);
  const [confirmation,setConfirmation]=useState('');
  const [generatedInvite,setGeneratedInvite]=useState<{link:string;message:string}|null>(null);
+ const [usernameCredentials,setUsernameCredentials]=useState<UsernameCredentials|null>(null);
  const [requestRoles,setRequestRoles]=useState<Record<string,AccountProfile['role']>>({});
  const [requestDepartments,setRequestDepartments]=useState<Record<string,string>>({});
 
@@ -75,8 +79,17 @@ export function AccountManagementView(){
   onCopy={()=>{if(generatedInvite)navigator.clipboard.writeText(generatedInvite.message).catch(()=>setError('Não foi possível copiar. Selecione o texto manualmente.'));}}
   onSend={()=>{if(generatedInvite)void action(()=>sendGmailInvitation(new URL(generatedInvite.link).searchParams.get('email')||'','Convite de acesso ao FLOWTASK',generatedInvite.message),'Convite enviado pelo Gmail. Confira também a pasta Enviados.');}}
  />
+ <UsernameAccountSection departments={departments} busy={busy} credentials={usernameCredentials}
+  onCreate={input=>{setUsernameCredentials(null);void action(async()=>{setUsernameCredentials(await createUsernameAccount(input));},'Usuário provisionado. Entregue a senha temporária por canal seguro.');}}
+  onDismiss={()=>setUsernameCredentials(null)}
+ />
  <AccountUsersTable users={users} currentUid={profile.id} busy={busy}
    onEdit={user=>setEditing({...user})}
+   onResetUsername={user=>{
+    if(!window.confirm('Redefinir a senha de '+user.name+'? A senha anterior deixará de funcionar e a nova deverá ser trocada no próximo login.'))return;
+    setUsernameCredentials(null);
+    void action(async()=>{setUsernameCredentials(await resetUsernamePassword(user.id));},'Senha temporária gerada. Entregue-a por canal seguro.');
+   }}
    onRemove={user=>{setError('');setMessage('');setConfirmation('');setRemoving({kind:'account',name:user.name,email:user.email,uid:user.id});}}
  />
  {removing&&<AccountRemovalDialog
