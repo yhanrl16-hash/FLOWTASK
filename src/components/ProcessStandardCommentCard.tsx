@@ -17,10 +17,9 @@ import {
 import { ProcessTask, User } from '../types';
 import { configuredComment } from '../services/advancedSettings';
 import {
-  generateAdminCancellationComment,
   generatePaymentComment,
-  getGeneratedCommentsForTask,
 } from '../utils/processCommentGenerator';
+import {generateOfficialProcessComment} from '../utils/officialProcessComment';
 
 interface ProcessStandardCommentCardProps {
   task: ProcessTask;
@@ -62,10 +61,7 @@ export const ProcessStandardCommentCard: React.FC<ProcessStandardCommentCardProp
   const canSave = Boolean(onSaveCustomComment);
 
   // Gera os comentários padronizados frescos com base nos dados do task
-  const defaultProcessComment = configuredComment(task, 'process',
-    task.category === 'Acordo Jurídico'
-      ? generatePaymentComment(task)
-      : generateAdminCancellationComment(task));
+  const defaultProcessComment = configuredComment(task, 'process', generateOfficialProcessComment(task));
 
   const defaultPaymentComment = configuredComment(task, 'payment', generatePaymentComment(task));
 
@@ -195,7 +191,7 @@ export const ProcessStandardCommentCard: React.FC<ProcessStandardCommentCardProp
               }`}
             >
               <FileCheck2 className="w-3.5 h-3.5" />
-              {task.category === 'Acordo Jurídico' ? 'Cancelamento Judicial' : 'Cancelamento Administrativo'}
+              {task.category === 'Acordo Jurídico' ? 'Cancelamento Judicial' : task.category === 'Distrato Bilateral' ? 'Distrato Bilateral' : 'Cancelamento Administrativo'}
             </button>
             <button
               type="button"
