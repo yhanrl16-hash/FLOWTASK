@@ -1,6 +1,5 @@
-import React,{useState,useEffect} from 'react';
+import React, {useState, useEffect} from 'react';
 import {useAccess} from './AccessGate';
-
 import type {AccessInvitation,AccountProfile} from '../services/accessPolicy';
 import {authorizeAccount,updateAccount,addDepartment,setDepartmentActive,watchInvitations,setInvitationActive,removeManagedAccess,watchAccessRequests,approveAccessRequest,rejectAccessRequest} from '../services/accountAccess';
 import type {AccessRequest} from '../services/accountAccess';
@@ -15,13 +14,40 @@ import {AccessRequestsSection} from './accounts/AccessRequestsSection';
 import {EditAccountForm} from './accounts/EditAccountForm';
 import {InviteUserForm} from './accounts/InviteUserForm';
 export function AccountManagementView(){
- const {profile,users,departments}=useAccess();const [invites,setInvites]=useState<AccessInvitation[]>([]);const [name,setName]=useState('');const [email,setEmail]=useState('');const [role,setRole]=useState<AccountProfile['role']>('Responsável');const [department,setDepartment]=useState('');const [newPermissions,setNewPermissions]=useState<string[]>([]);const [newDepartment,setNewDepartment]=useState('');const [error,setError]=useState('');const [message,setMessage]=useState('');const [busy,setBusy]=useState(false);const [editing,setEditing]=useState<AccountProfile|null>(null);const [removing,setRemoving]=useState<RemovalTarget|null>(null);const [confirmation,setConfirmation]=useState('');const [generatedInvite,setGeneratedInvite]=useState<{link:string;message:string}|null>(null);
- useEffect(()=>{if(profile.role!=='Administrador')return;return watchInvitations(setInvites,e=>setError(e.message));},[profile.role]);
+ const {profile,users,departments}=useAccess();
+ const [invites,setInvites]=useState<AccessInvitation[]>([]);
  const [requests,setRequests]=useState<AccessRequest[]>([]);
+ const [name,setName]=useState('');
+ const [email,setEmail]=useState('');
+ const [role,setRole]=useState<AccountProfile['role']>('Responsável');
+ const [department,setDepartment]=useState('');
+ const [newPermissions,setNewPermissions]=useState<string[]>([]);
+ const [newDepartment,setNewDepartment]=useState('');
+ const [error,setError]=useState('');
+ const [message,setMessage]=useState('');
+ const [busy,setBusy]=useState(false);
+ const [editing,setEditing]=useState<AccountProfile|null>(null);
+ const [removing,setRemoving]=useState<RemovalTarget|null>(null);
+ const [confirmation,setConfirmation]=useState('');
+ const [generatedInvite,setGeneratedInvite]=useState<{link:string;message:string}|null>(null);
  const [requestRoles,setRequestRoles]=useState<Record<string,AccountProfile['role']>>({});
  const [requestDepartments,setRequestDepartments]=useState<Record<string,string>>({});
+
+ useEffect(()=>{if(profile.role!=='Administrador')return;return watchInvitations(setInvites,e=>setError(e.message));},[profile.role]);
  useEffect(()=>{if(profile.role!=='Administrador')return;return watchAccessRequests(setRequests,e=>setError(e.message));},[profile.role]);
- const action=async(fn:()=>Promise<unknown>,success:string)=>{setBusy(true);setError('');setMessage('');try{await fn();setMessage(success);}catch(e){setError(e instanceof Error?e.message:'Não foi possível salvar.');}finally{setBusy(false);}};
+ const action=async(fn:()=>Promise<unknown>,success:string)=>{
+  setBusy(true);
+  setError('');
+  setMessage('');
+  try{
+   await fn();
+   setMessage(success);
+  }catch(e){
+   setError(e instanceof Error?e.message:'Não foi possível salvar.');
+  }finally{
+   setBusy(false);
+  }
+ };
  if(profile.role!=='Administrador')return <p role="alert">Somente o administrador pode gerenciar acessos.</p>;
  return <div className="mx-auto max-w-6xl space-y-5"><header><h1 className="text-2xl font-extrabold text-blue-950">Usuários e departamentos<NewBadge feature="account-management-v1" label="Gerenciamento de login"/></h1><p className="mt-2 text-sm text-slate-500">Você pode autorizar um e-mail antes de a pessoa existir no Firebase. No primeiro acesso, o convidado entra com Google ou cria sua autenticação e confirma o e-mail. Para excluir também a identidade Firebase, publique a função administrativa de exclusão.</p></header>{error&&<p role="alert" className="rounded bg-rose-50 p-3 text-sm text-rose-800">{error}</p>}{message&&<p role="status" className="rounded bg-emerald-50 p-3 text-sm text-emerald-800">{message}</p>}
  <AccessRequestsSection requests={requests} departments={departments} roles={requestRoles}
