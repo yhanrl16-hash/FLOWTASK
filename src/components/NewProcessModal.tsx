@@ -1,6 +1,7 @@
 import { loadClientBlockCatalog } from '../services/clientBlocks';
 import { nextProcessNumber, processNumberExists } from '../utils/processNumber';
 import {FinancialSummary} from './FinancialSummary';
+import {refundCostAlert} from '../utils/refundCostAlert';
 import {legacyProvisionedPayment} from '../utils/paymentAllocations';
 import type {PaymentAllocations} from '../utils/paymentAllocations';
 import {buildFinancialSummary,FinancialSummarySource} from '../utils/financialSummary';
@@ -219,6 +220,7 @@ export const NewProcessModal: React.FC<NewProcessModalProps> = ({
   const iptuAdminCalc = optionalIptuPeriod(calculationDate, iptuBase, iptuRate, iptuStartDate, allowedCostItems(iptuRevenueItems,category),iptuDivisor);
   const financialSummarySource:FinancialSummarySource={category,distratoData:{paidPrincipalAmount:principal,contractInterestAmount:interest,monetaryCorrectionAmount:correction,additionAmount:addition,discountAmount:discount,assignmentOfRightsAmount:cession,retentionPercentage:retentionPct,...distratoTotals},agreementData:{agreementAmount,iptuWithheldAmount,netAmountToReceive:netAgreementToReceive},adminCancellationData:category==='Acordo Jurídico'?undefined:{calculationDate,iptuBaseValue:iptuBase,iptuAdminRate:iptuRate,iptuYearDivisor:iptuDivisor,iptuStartDate,iptuRevenueItems:allowedCostItems(iptuRevenueItems,category),costRevenueItems:allowedCostItems(costRevenueItems,category),additionalRevenues,cartorioCostsAmount:cartorioCosts,iptuCostsAmount:iptuCosts,iptuPendingAmount:iptuAdminCalc.totalPendingAmount}};
   const finalSummary=buildFinancialSummary(financialSummarySource);
+  const costAlert=refundCostAlert(finalSummary);
 
   const handleLookup = async () => {
     setLookupLoading(true);
@@ -910,7 +912,7 @@ export const NewProcessModal: React.FC<NewProcessModalProps> = ({
                 </div>
                 <div>
                   <span className="text-emerald-800 font-bold">Total a Restituir:</span>
-                  <div className="font-bold text-emerald-700 text-sm">{formatBRL(distratoTotals.totalToReceive)}</div>
+                  <div className="font-bold text-emerald-700 text-sm">{formatBRL(distratoTotals.totalToReceive)}</div>{costAlert.show&&<p role="alert" className="mt-2 text-xs font-bold text-amber-800">Atenção: custas lançadas ({formatBRL(costAlert.costs)}) superam o valor a restituir ({formatBRL(costAlert.refund)}).</p>}
                 </div>
               </div>
             </div>
