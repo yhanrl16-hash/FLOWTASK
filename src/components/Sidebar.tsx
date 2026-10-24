@@ -197,7 +197,10 @@ export const Sidebar: React.FC<SidebarProps> = ({
         className="flex h-12 w-12 shrink-0 items-center justify-center rounded-lg transition-colors hover:bg-white/10 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-sky-300 disabled:cursor-default">
         <FlowtaskBrandMark size="sm"/>
        </button>
-       <span className="hidden min-w-0 text-lg font-bold tracking-wide text-white lg:inline">FLOWTASK <span className="ml-1 align-middle text-[10px] font-semibold text-blue-200">v{APP_VERSION}</span></span>
+       <span className="hidden h-10 min-w-0 flex-col justify-center text-white lg:flex" aria-label={`FLOWTASK, versão ${APP_VERSION}`}>
+        <span className="whitespace-nowrap text-[25px] leading-[26px] font-black tracking-[-0.06em]">FLOWTASK</span>
+        <span className="text-[10px] leading-[12px] font-semibold text-blue-200">v{APP_VERSION}</span>
+       </span>
       </div>
       <nav aria-label="Navegação principal" className="flex-1 px-3 space-y-1 overflow-y-auto">
         <div className="hidden lg:block text-[10px] font-bold text-slate-400 uppercase tracking-wider px-3 py-1">
