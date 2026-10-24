@@ -47,7 +47,7 @@ export function exportProcessFullPDF(task: ProcessTask, stages: Stage[] = []) {
     ],
     [
       'CPF / CNPJ do Titular:', formatCpfCnpj(task.clientDoc),
-      'Identificador (Processo):', task.processNumber,
+      'Nome da tarefa:', task.taskName?.trim() || '',
     ],
     [
       'Obra / Empreendimento:', task.enterprise,
