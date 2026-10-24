@@ -10,7 +10,7 @@ Arquivos: `AdministrativeInstallmentFields.tsx`, `administrativeInstallmentValid
 
 ## Calculadora ao lado do campo
 
-Campos monetários de lançamento usam o ícone de calculadora. Digite valores separados por `+`, `;` ou quebra de linha, como `100,50 + 20,35 + 5`, e pressione **Enter** ou clique em **Inserir**. A soma será aplicada **ao campo ao qual o ícone pertence**, não à última linha editada ou a outra coluna. Usa centavos inteiros, bloqueia expressões executáveis e valores negativos, e não salva antes do fluxo de confirmação próprio do formulário.
+Campos monetários de lançamento usam o ícone de calculadora. Digite valores separados por `+` ou `;`, como `100,50 + 20,35 + 5`, e pressione **Enter** ou clique em **Inserir**. A soma será aplicada **ao campo ao qual o ícone pertence**, não à última linha editada ou a outra coluna. Usa centavos inteiros, bloqueia expressões executáveis e valores negativos, e não salva antes do fluxo de confirmação próprio do formulário.
 
 Arquivos: `QuickSumInput.tsx`, `sumEnteredValues.ts`.
 
