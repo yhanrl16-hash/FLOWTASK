@@ -696,8 +696,7 @@ export const NewProcessModal: React.FC<NewProcessModalProps> = ({
                 <label className="block text-[11px] font-bold text-slate-700 mb-1">
                   CPF / CNPJ do Titular
                 </label>
-                <CpfCnpjInput list={catalogListId("clientDoc")}
-                  type="text"
+                <CpfCnpjInput aria-label="CPF ou CNPJ do titular" list={catalogListId("clientDoc")}
                   value={clientDoc}
                   onValueChange={setClientDoc}
                   placeholder="Ex: 000.000.000-00"
