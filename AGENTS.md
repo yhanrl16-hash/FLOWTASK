@@ -32,7 +32,11 @@ Aplique sempre o ciclo **C-A-S-T-E-L-O**:
 | Quando o pedido afetar... | Inspecione também, conforme o caso... |
 | --- | --- |
 | Criação e edição de processos | `src/components/NewProcessModal.tsx`, `src/App.tsx`, `src/types/index.ts`, componentes de detalhes/edição, campos customizados, serviços de persistência |
-| Autenticação, papéis e convites | `src/components/AccessGate.tsx`, `src/services/accountAccess.ts`, `src/services/accessPolicy.ts`, `src/services/googleAuth.ts`, `firestore.rules` |
+| Login por usuário e senha sem e-mail | `src/utils/usernameCredentials.ts`, `src/components/UsernamePasswordChangeGate.tsx`, `src/components/accounts/UsernameAccountSection.tsx`, `src/services/accountAccess.ts`, `functions/index.js`, `firestore.rules`, `docs/LOGIN_POR_USUARIO.md` |
+| Parcelas administrativas, IPTU/LIXO/CIP e relatório sem repetições | `src/components/AdministrativeInstallmentFields.tsx`, `src/components/IptuRevenueMatrix.tsx`, `src/components/QuickSumInput.tsx`, `src/utils/administrativeInstallmentValidation.ts`, `src/utils/iptuRevenueMatrix.ts`, `src/utils/sumEnteredValues.ts`, `src/utils/reportRows.ts`, `src/utils/processPdfExport.ts`, `docs/PARCELAS_CALCULADORA_IPTU_RELATORIOS.md` |
+| Alerta entre restituição e custas | `src/utils/refundCostAlert.ts`, `src/utils/refundDeductions.ts`, `src/components/FinancialSummary.tsx`, `src/components/NewProcessModal.tsx` |
+| Formatação de CPF e CNPJ | `src/components/CpfCnpjInput.tsx`, `src/utils/cpfCnpj.ts`, `src/components/NewProcessModal.tsx`, `src/components/EditProcessModal.tsx`, `src/components/AcordoJuridicoTab.tsx`, `tests/cpfCnpjInput.test.tsx`, `docs/CPF_CNPJ_FORMATACAO.md` |
+| Autenticação, papéis e convites | `src/components/AccessGate.tsx`, `src/components/AccountManagementView.tsx`, `src/components/accounts/`, `src/services/accountAccess.ts`, `src/services/accessPolicy.ts`, `src/services/googleAuth.ts`, `functions/index.js`, `firestore.rules` |
 | Políticas de privacidade e ciência no login | `src/components/PolicyAcceptanceGate.tsx`, `src/services/policyAcceptance.ts`, `src/content/flowtaskPolicies.ts`, `firestore.rules`, `docs/POLICY_ACCEPTANCE_DEPLOY.md` |
 | Cálculos, tributos e parcelamento | `src/utils/processCalculations.ts`, `administrativeCharges.ts`, `financialSummary.ts`, `refundDeductions.ts`, `installmentMaintenance.ts`, testes correspondentes |
 | Google Sheets e cadastro | `src/services/googleAuth.ts`, `src/services/cadastroSheets.ts`, `src/services/googleSheets.ts`, `src/components/GoogleSheetsModal.tsx`, permissões OAuth |
@@ -50,7 +54,7 @@ O mapa é um **ponto de partida**, não uma autorização para ignorar referênc
 - **Privacidade:** termos de uso e registro de ciência não significam automaticamente consentimento como base legal da LGPD. Exigir nova ciência somente quando a versão da política for atualizada conforme o projeto.
 - **Criptografia:** o utilitário AES-256-GCM não significa que todos os dados estejam criptografados. Nunca guardar chaves privadas, segredos de Firebase/Google, senhas ou tokens em frontend, repositório ou logs.
 - **Integrações:** não trocar a conta autenticada durante autorização do Sheets; verificar escopos e manter autorização separada quando prevista.
-- **Interface:** preservar acessibilidade básica, estados de erro, responsividade, comportamento de botões, animações importantes e navegação.
+- **Interface:** preservar acessibilidade básica, estados de erro, responsividade, comportamento de botões, animações importantes e navegação. Ao extrair componentes, conservar props e callbacks e atualizar testes que procuravam marcações nos arquivos antigos.
 - **Versões:** não inventar notas de lançamento ou afirmar que houve publicação. Seguir o fluxo de versionamento existente; manter o histórico de versões fora da aba "Sobre o FLOWTASK", conforme a interface atual.
 
 ### 5. Procedimento para qualquer alteração
@@ -69,7 +73,7 @@ O mapa é um **ponto de partida**, não uma autorização para ignorar referênc
 - Nunca remover dados reais, reinicializar banco, mudar permissões de produção ou publicar segredos como método de diagnóstico.
 
 **Depois:**
-- Executar `npm run lint` (TypeScript) e `npm run build` quando as dependências e o ambiente estiverem disponíveis.
+- Executar `npm run check` (TypeScript + todos os testes autodetectados + build) quando as dependências e o ambiente estiverem disponíveis; em diagnóstico isolado, usar `npm run lint`, `npm test` ou `npm run build`.
 - Executar testes específicos afetados pela mudança. Há testes em `tests/` de autenticação, financeiro, IPTU, relatórios e parcelamento; verificar o comando de cada teste antes de rodar.
 - Revisar logs reais do GitHub Actions; **não declarar sucesso** enquanto o teste estiver pendente ou falhando.
 - Se houver mudança em `firestore.rules`, lembrar que o deploy do frontend pelo Cloudflare **não publica essas regras**. Verificar deploy e permissões no Firebase separadamente.
@@ -100,7 +104,16 @@ Informe de forma concisa:
 
 Nunca apresentar um resultado fictício, um teste não executado, um commit inexistente ou uma promessa de proteção impossível.
 
-### 8. Escopo desta instrução
+### 8. Navegação do código e testes para agentes
+
+- [Mapa de arquitetura e módulos](docs/ARQUITETURA_E_MODULOS.md): localize entradas, serviços, integração e testes por funcionalidade.
+- [Guia de colaboração para ferramentas de IA](docs/GUIA_PARA_FERRAMENTAS_DE_IA.md): prompt de entrada, roteiro de alteração e relatório de entrega.
+- [README](README.md): como instalar, executar, validar e compreender as publicações independentes.
+- Para gerenciamento de contas, modifique primeiro o subcomponente em `src/components/accounts/` e deixe `AccountManagementView.tsx` responsável pela coordenação do estado.
+- Ao adicionar `tests/nome.test.ts`, `.tsx` ou `.mjs`, ele será automaticamente incluído em `npm test` e no workflow de CI. Use testes de renderização para botões, campos e regras que mudam de componente; não dependa apenas da busca textual no arquivo principal.
+- Não alterar os nomes dos comandos documentados sem revisar README, workflow de CI, guias de agentes e testes.
+
+### 9. Escopo desta instrução
 
 Este arquivo se destina a assistentes que estejam **autorizados a atuar no projeto** e o utilizem como contexto. Não autoriza ações por conta própria nem prevalece sobre instruções explícitas do usuário ou regras superiores da ferramenta. Se uma plataforma não ler `AGENTS.md` automaticamente, o operador deve referenciá-lo ou integrá-lo nas configurações desse assistente.
 

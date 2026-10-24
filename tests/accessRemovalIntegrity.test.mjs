@@ -3,7 +3,7 @@ import {readFileSync} from 'node:fs';
 const fn=readFileSync('functions/index.js','utf8');
 const rules=readFileSync('firestore.rules','utf8');
 const access=readFileSync('src/services/accountAccess.ts','utf8');
-const ui=readFileSync('src/components/AccountManagementView.tsx','utf8');
+const ui=['src/components/AccountManagementView.tsx','src/components/accounts/AccountUsersTable.tsx','src/components/accounts/AccountInvitationsSection.tsx','src/components/accounts/AccessRequestsSection.tsx','src/components/accounts/AccountRemovalDialog.tsx'].map(path=>readFileSync(path,'utf8')).join('\n');
 assert.ok(fn.includes('exports.removeManagedAccess = onCall('),'Deletion only in authenticated Firebase Cloud Function');
 const method=fn.slice(fn.indexOf('exports.removeManagedAccess = onCall('));
 assert.ok(method.includes('await requireAdmin(request)'), 'Server validates administrator');

@@ -1,25 +1,109 @@
-Publicação pelo Cloudflare.
+# FLOWTASK — Gestão de processos administrativos
 
-## Assistentes de IA — Modo Castelo de Cartas
+Aplicação web de gestão de processos de distratos, cancelamentos administrativos, acordos jurídicos, rotinas financeiras, relatórios, convites e acompanhamento operacional. O código utiliza **React, TypeScript, Vite, Tailwind CSS e Firebase**. O frontend é configurado para distribuição pelo **Cloudflare Workers (assets estáticos)**.
 
-Antes de solicitar alterações no código por ChatGPT, Codex, Copilot, Claude,
-Gemini ou outra ferramenta, consulte **[AGENTS.md](AGENTS.md)**.
+> **Escopo:** `yhanlopes23-arch/FLOWTASK`. Não confunda com `FLOWTASK-V2` e outros protótipos. A aplicação depende de configuração própria de Firebase/Google e permissões administrativas; um checkout do código não disponibiliza dados reais nem garante um ambiente de produção funcional.
 
-O documento central orienta a análise de dependências, a preservação
-das regras de negócio e o teste de alterações para evitar falhas em cadeia.
+## Começar a desenvolver
 
-Há referências curtas compatíveis com algumas ferramentas:
-- [GitHub Copilot](.github/copilot-instructions.md)
-- [Claude](CLAUDE.md)
-- [Gemini](GEMINI.md)
+Requisitos recomendados: **Node.js 24** (versão usada no workflow de build), npm e acesso a uma configuração Firebase apropriada **sem credenciais administrativas no frontend**.
 
-**Prompt sugerido para uso manual:**
+```bash
+git clone https://github.com/yhanlopes23-arch/FLOWTASK.git
+cd FLOWTASK
+npm install --no-audit --no-fund
+npm run dev
+```
 
-> Leia o arquivo AGENTS.md deste repositório e ative o Modo Castelo de Cartas.
-> Antes de modificar qualquer arquivo, identifique todas as dependências e
-> riscos da mudança solicitada. Faça alterações mínimas e verificáveis,
-> preserve dados, cálculos, permissões e integrações, execute os testes
-> disponíveis e relate o que foi realmente validado.
+Abra **http://localhost:3000**. O servidor de desenvolvimento não publica dados e não equivale a um login operacional: para autenticação, configure os domínios autorizados e o projeto Firebase apropriado.
 
-Esses arquivos orientam ferramentas que os leem; não executam criptografia,
-não impedem cópias e não garantem que todos os assistentes os carreguem automaticamente.
+A inicialização Firebase do navegador está em `src/services/googleAuth.ts` e lê `firebase-applet-config.json`. Use valores de configuração web de um projeto autorizado, não um JSON de conta de serviço. O arquivo `.env.example` contém um exemplo mínimo de variável; ele **não** provisiona todo o projeto. Jamais envie credenciais de serviço, tokens de acesso ou dados pessoais ao repositório. Consulte [docs/LOGIN.md](docs/LOGIN.md) para o fluxo de acesso.
+
+## Comandos
+
+| Comando | Finalidade |
+| --- | --- |
+| `npm run dev` | Interface local (Vite, porta 3000) |
+| `npm run lint` | Verificação de tipos TypeScript (nome histórico do script, não um ESLint completo) |
+| `npm test` | Executa **todos** os arquivos `tests/*.test.{ts,tsx,mjs}` em processos isolados |
+| `npm run build` | Gera `dist/` |
+| `npm run preview` | Inspeciona localmente o build Vite |
+| `npm run check` | Tipos + testes + build em sequência |
+| `node scripts/run-tests.mjs accounts` | Exemplo de filtro pelo nome de teste (substitua por um termo existente) |
+
+Se falhar uma validação, consulte o erro real. **Não** ignore a falha removendo o teste ou desativando uma regra de acesso.
+
+## Arquitetura e manutenção
+
+- **`src/App.tsx`**: composição principal, navegação e estado de operações;
+- **`src/components/`**: telas e formulários; **`src/components/accounts/`**: partes independentes do gerenciamento de acesso;
+- **`src/services/`**: Firebase, login, Firestore, Google Sheets, preferências e estado compartilhado;
+- **`src/utils/`**: cálculos, comentários, relatórios e funções puras;
+- **`src/content/`**: políticas e textos institucionais;
+- **`src/types/`**: tipos compartilhados;
+- **`functions/index.js`**: operações privilegiadas executadas pelo Firebase Admin SDK, nunca pelo navegador;
+- **`firestore.rules`**: regras de acesso do banco;
+- **`tests/`**: regressão funcional e verificações estruturais;
+- **`.github/workflows/`**: CI e publicações Firebase.
+
+Leia o [mapa de arquitetura e dependências](docs/ARQUITETURA_E_MODULOS.md), que identifica os pontos de entrada de cada funcionalidade.
+
+## Login com usuário e senha (sem e-mail pessoal)
+
+Além do login com Google ou e-mail, administradores podem criar identidades por **nome de usuário** em **Usuários e departamentos → Criar acesso com usuário e senha**. A senha provisória é gerada exclusivamente pelo backend Firebase e deve ser trocada no primeiro login; a recuperação ocorre por redefinição administrativa, não por e-mail. Consulte [fluxo seguro de login por usuário](docs/LOGIN_POR_USUARIO.md) para requisitos, riscos e **ordem obrigatória de publicação das regras do Firestore, Cloud Functions e frontend**.
+
+## Usuários e segurança
+
+O administrador pode criar um convite **antes de existir conta Firebase Authentication**. O convidado cria/usa sua identidade Google ou e-mail/senha e confirma o e-mail. O FLOWTASK somente concede acesso após vínculo de autorização, perfil/departamento ativos e ciência da política exigida. A autenticação não substitui a autorização do servidor.
+
+Operações administrativas como exclusão de identidades dependem de Firebase Cloud Functions publicadas e respectivas permissões de serviço. Regras Firestore também precisam estar publicadas em produção. Não abra coleções com regras globais permissivas.
+
+Leituras recomendadas:
+- [Login e autorização](docs/LOGIN.md)
+- [Gerenciamento e exclusões](docs/GERENCIAMENTO_ACESSOS_E_EXCLUSAO.md)
+- [Políticas e aceite](docs/POLICY_ACCEPTANCE_DEPLOY.md)
+- [Política de segurança](SECURITY_POLICY.md) e [Privacidade](PRIVACY_POLICY.md)
+
+## Logotipo animado e imagem selecionada do computador
+
+Clique no ícone do FLOWTASK no topo do menu lateral, mesmo no celular, para **selecionar uma imagem do PC** (PNG, JPG ou WebP), visualizar a prévia ou restaurar o original. A mesma marca animada é utilizada no login e na área autenticada e respeita a preferência por movimento reduzido. A imagem é guardada **somente no navegador atual** — não é enviada ao Firebase e não altera os relatórios PDF. Veja [manual do logotipo animado](docs/LOGO_ANIMADO_E_IMAGEM_LOCAL.md).
+
+## Parcelas, calculadora e IPTU por exercício
+
+O cadastro e a edição de cancelamentos administrativos permitem conferir **parcelas em atraso** contra **parcelas da notificação administrativa**, exigindo ao menos uma coincidência de número e valor. Campos monetários oferecem calculadora por ícone (Enter insere a soma no campo escolhido). O IPTU possui tabela por exercício com colunas **IPTU, LIXO e CIP**; relatórios não repetem linhas vazias nem lançamentos detalhados no resumo final. Veja [guia de parcelas, calculadora, IPTU e relatórios](docs/PARCELAS_CALCULADORA_IPTU_RELATORIOS.md).
+
+## CPF e CNPJ formatados durante a digitação
+
+Os campos de documento do titular e do beneficiário em acordos exibem a máscara automaticamente: **CPF** `000.000.000-00` e **CNPJ** `00.000.000/0000-00`. O sistema também aceita **CNPJ alfanumérico** em novos cadastros (ex.: `00.000.000/E08G-12`). Os documentos preexistentes são formatados apenas para exibição, sem migração do Firestore. Consulte [documentação de CPF/CNPJ](docs/CPF_CNPJ_FORMATACAO.md).
+
+## Testes e integração contínua
+
+O workflow [Verificar compilação FLOWTASK](.github/workflows/verify-build.yml) executa verificações em `push` e `pull_request` para `main`. Os testes de regressão são detectados automaticamente pelo script `scripts/run-tests.mjs`; adicionar um arquivo `tests/novoRecurso.test.ts` inclui-o na suíte sem editar dezenas de comandos.
+
+Os testes unitários e de renderização não substituem testes de ponta a ponta no navegador, verificações no emulador Firebase e avaliação manual do Cloudflare. Verifique fluxos de permissões e cálculos financeiros com casos reais controlados, nunca com dados privados de produção.
+
+## Publicação
+
+**Frontend (Cloudflare):** `npm run build` gera `dist/`. O arquivo `wrangler.jsonc` configura o Worker `flowtask` para servir `./dist` e fallback de SPA. Configure a integração do projeto Cloudflare à branch desejada ou publique explicitamente via ferramenta autorizada (por exemplo, Wrangler configurado pelo responsável). **O workflow de compilação não publica automaticamente o site.**
+
+**Firestore Rules:** execute o workflow manual/por alteração [Publicar regras Firestore FLOWTASK](.github/workflows/deploy-firestore-rules.yml) ou publique com `firebase deploy --only firestore:rules --project <PROJETO_AUTORIZADO>` mediante credenciais adequadas. Erros IAM 403 não se resolvem alterando regras para permitir tudo.
+
+**Cloud Functions:** execute [Publicar convites Firebase](.github/workflows/deploy-firebase-functions.yml) (workflow manual) ou publicação supervisionada. São necessárias permissões e ativação das APIs e eventuais requisitos de faturamento do projeto. Uma alteração em `functions/index.js` não entra em vigor só por ser enviada ao GitHub.
+
+**Sempre confira individualmente:** commit na branch, testes GitHub Actions, versão efetivamente implantada no Cloudflare, publicação das regras e funções no Firebase. Não equipare build aprovado a deploy concluído.
+
+## Contribuição por desenvolvedores e ferramentas de IA
+
+**[AGENTS.md](AGENTS.md) é o guia principal**, com o *Modo Castelo de Cartas* (análise de dependências, mínimo impacto, testes e rastreabilidade). Para trabalhar em qualquer assistente:
+
+1. Leia [AGENTS.md](AGENTS.md) e [docs/GUIA_PARA_FERRAMENTAS_DE_IA.md](docs/GUIA_PARA_FERRAMENTAS_DE_IA.md).
+2. Localize a funcionalidade no [mapa de arquitetura](docs/ARQUITETURA_E_MODULOS.md).
+3. Reproduza o problema ou escreva um teste, preserve contratos e faça mudança pequena.
+4. Execute `npm run check`, reporte erros e separe o estado dos ambientes.
+5. Se mexer em autenticação, financeiro ou produção, trate as dependências e autorizações como parte da tarefa.
+
+Arquivos com ponteiros por ferramenta: [GitHub Copilot](.github/copilot-instructions.md), [Claude](CLAUDE.md), [Gemini](GEMINI.md). **Essas instruções não são criptografia, não garantem execução/leitura automática por todos os agentes e não substituem segurança de backend.**
+
+## Licenças, privacidade e responsabilidade
+
+Respeite os direitos sobre código e componentes de terceiros. Antes de redistribuir o repositório, confira o licenciamento efetivamente concedido pelo titular e as dependências. Não use dados de clientes em issues, commits, prints ou fixtures. O FLOWTASK não deve ser considerado validado para uso em produção apenas porque uma compilação passou.

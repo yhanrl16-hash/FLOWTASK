@@ -1,4 +1,7 @@
 import {exitAccount} from '../services/accountAccess';
+import {auth} from '../services/googleAuth';
+import {usernameFromAuthEmail} from '../utils/usernameCredentials';
+import {UsernamePasswordModal} from './UsernamePasswordModal';
 import { OnlineUsersPanel } from './OnlineUsersPanel';
 import type { PresenceLocation } from '../utils/presenceLocation';
 import React, { useState } from 'react';
@@ -51,6 +54,7 @@ export const Navbar: React.FC<NavbarProps> = ({
   linkedSpreadsheetId,
 }) => {
   const [showUserMenu, setShowUserMenu] = useState(false);
+  const [showPasswordChange,setShowPasswordChange]=useState(false);
   const [showNotifications, setShowNotifications] = useState(false);
   const [showSearchDropdown, setShowSearchDropdown] = useState(false);
 
@@ -347,13 +351,15 @@ export const Navbar: React.FC<NavbarProps> = ({
                       </button>
                     ))}
                   </div>
-                  <button onClick={()=>exitAccount()} className="w-full rounded-lg p-2 text-left text-sm font-bold text-rose-700 hover:bg-rose-50">Sair da conta</button>
+                  {usernameFromAuthEmail(auth.currentUser?.email)&&<button type="button" onClick={()=>{setShowUserMenu(false);setShowPasswordChange(true);}} className="w-full rounded-lg p-2 text-left text-sm font-semibold text-blue-700 hover:bg-blue-50">Alterar minha senha</button>}
+                  <button onClick={()=>void exitAccount()} className="w-full rounded-lg p-2 text-left text-sm font-bold text-rose-700 hover:bg-rose-50">Sair da conta</button>
                 </div>
               )}
             </div>
           </div>
         </div>
       </div>
+      {showPasswordChange&&<UsernamePasswordModal onClose={()=>setShowPasswordChange(false)}/>}
     </header>
   );
 };

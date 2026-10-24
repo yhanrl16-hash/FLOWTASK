@@ -1,6 +1,9 @@
+import {formatCpfCnpj} from '../utils/cpfCnpj';
+import { CpfCnpjInput } from './CpfCnpjInput';
 import { loadClientBlockCatalog } from '../services/clientBlocks';
 import { nextProcessNumber, processNumberExists } from '../utils/processNumber';
 import {FinancialSummary} from './FinancialSummary';
+import {refundCostAlert} from '../utils/refundCostAlert';
 import {legacyProvisionedPayment} from '../utils/paymentAllocations';
 import type {PaymentAllocations} from '../utils/paymentAllocations';
 import {buildFinancialSummary,FinancialSummarySource} from '../utils/financialSummary';
@@ -8,6 +11,10 @@ import {ConfiguredDataLists,ConfiguredProcessFields} from './ConfiguredProcessFi
 import {catalogListId,snapshotFieldLabels,allowedCostItems,isConfiguredLoteamento,resolveLoteamentoOption} from '../services/formCatalog';
 import {LoteamentoSelect} from './LoteamentoSelect';
 import { IptuPeriodFields, AdditionalRevenueFields } from './AdministrativeChargeFields';
+import {AdministrativeInstallmentFields} from './AdministrativeInstallmentFields';
+import {QuickSumInput} from './QuickSumInput';
+import {validateAdministrativeInstallments} from '../utils/administrativeInstallmentValidation';
+import type {AdministrativeInstallment} from '../utils/administrativeInstallmentValidation';
 import { optionalIptuPeriod, additionalRevenueTotal } from '../utils/administrativeCharges';
 import type { AdditionalRevenue, AnnualRevenue } from '../types';
 import { NewBadge } from './NewBadge';
@@ -204,6 +211,8 @@ export const NewProcessModal: React.FC<NewProcessModalProps> = ({
   const [cartorioCosts, setCartorioCosts] = useSessionDraftState<number>(currentUser.id,draftScope,'cartorioCosts',0);
 
   // IPTU proporcional
+  const [overdueInstallments,setOverdueInstallments]=useSessionDraftState<AdministrativeInstallment[]>(currentUser.id,draftScope,'overdueInstallments',[]);
+  const [notificationInstallments,setNotificationInstallments]=useSessionDraftState<AdministrativeInstallment[]>(currentUser.id,draftScope,'notificationInstallments',[]);
   const [iptuCosts, setIptuCosts] = useSessionDraftState<number>(currentUser.id,draftScope,'iptuCosts',0);
   const [iptuBase, setIptuBase] = useSessionDraftState<number>(currentUser.id,draftScope,'iptuBase',0);
   const [iptuDivisor,setIptuDivisor]=useSessionDraftState<number>(currentUser.id,draftScope,'iptuDivisor',360);
@@ -219,6 +228,7 @@ export const NewProcessModal: React.FC<NewProcessModalProps> = ({
   const iptuAdminCalc = optionalIptuPeriod(calculationDate, iptuBase, iptuRate, iptuStartDate, allowedCostItems(iptuRevenueItems,category),iptuDivisor);
   const financialSummarySource:FinancialSummarySource={category,distratoData:{paidPrincipalAmount:principal,contractInterestAmount:interest,monetaryCorrectionAmount:correction,additionAmount:addition,discountAmount:discount,assignmentOfRightsAmount:cession,retentionPercentage:retentionPct,...distratoTotals},agreementData:{agreementAmount,iptuWithheldAmount,netAmountToReceive:netAgreementToReceive},adminCancellationData:category==='Acordo Jurídico'?undefined:{calculationDate,iptuBaseValue:iptuBase,iptuAdminRate:iptuRate,iptuYearDivisor:iptuDivisor,iptuStartDate,iptuRevenueItems:allowedCostItems(iptuRevenueItems,category),costRevenueItems:allowedCostItems(costRevenueItems,category),additionalRevenues,cartorioCostsAmount:cartorioCosts,iptuCostsAmount:iptuCosts,iptuPendingAmount:iptuAdminCalc.totalPendingAmount}};
   const finalSummary=buildFinancialSummary(financialSummarySource);
+  const costAlert=refundCostAlert(finalSummary);
 
   const handleLookup = async () => {
     setLookupLoading(true);
@@ -231,7 +241,7 @@ export const NewProcessModal: React.FC<NewProcessModalProps> = ({
       setCustomValues(prev=>({...data,...prev}));
       setClientId(value('Cód. cliente'));
       setClientName(value('Nome do cliente'));
-      setClientDoc(value('CPF/CNPJ do cliente'));
+      setClientDoc(formatCpfCnpj(value('CPF/CNPJ do cliente')));
       setEnterprise(value('Obra'));
       setLoteamento(value('Obra'));
       setCompanySpe(value('Empresa'));
@@ -279,6 +289,10 @@ export const NewProcessModal: React.FC<NewProcessModalProps> = ({
     if (!isConfiguredLoteamento(loteamento)) {
       setFormError('Loteamento fora da lista. Selecione uma opção válida ou cadastre o novo loteamento em Configurações gerais → Cadastro e opções.');
       return;
+    }
+    if(category==='Distrato Unilateral'||category==='Distrato Bilateral'){
+      const result=validateAdministrativeInstallments(overdueInstallments,notificationInstallments,{requireBoth:true});
+      if(!result.valid){setFormError(result.error);return;}
     }
     setFormError(null);
 
@@ -352,6 +366,7 @@ export const NewProcessModal: React.FC<NewProcessModalProps> = ({
         cartorioSentDate,
         cartorioReturnDate,
         cartorioStatus,
+        overdueInstallments, notificationInstallments,
         cartorioCostsAmount: cartorioCosts,
         iptuCostsAmount: iptuCosts,
         iptuBaseValue: iptuBase,
@@ -679,12 +694,11 @@ export const NewProcessModal: React.FC<NewProcessModalProps> = ({
 
               <div>
                 <label className="block text-[11px] font-bold text-slate-700 mb-1">
-                  CPF do Titular
+                  CPF / CNPJ do Titular
                 </label>
-                <input list={catalogListId("clientDoc")}
-                  type="text"
+                <CpfCnpjInput aria-label="CPF ou CNPJ do titular" list={catalogListId("clientDoc")}
                   value={clientDoc}
-                  onChange={(e) => setClientDoc(e.target.value)}
+                  onValueChange={setClientDoc}
                   placeholder="Ex: 000.000.000-00"
                   className="w-full text-xs p-2.5 bg-slate-50 border border-slate-300 rounded-lg font-mono focus:bg-white"
                 />
@@ -805,79 +819,79 @@ export const NewProcessModal: React.FC<NewProcessModalProps> = ({
                 <label className="block text-[10px] font-bold text-slate-700 mb-1">
                   Valor Principal (R$) *
                 </label>
-                <input
+                <QuickSumInput><input
                   type="number"
                   step="0.01"
                   min="0"
                   value={principal}
                   onChange={(e) => setPrincipal(parseFloat(e.target.value) || 0)}
                   className="w-full text-xs p-2 bg-slate-50 border border-slate-300 rounded-lg"
-                />
+                /></QuickSumInput>
               </div>
               <div>
                 <label className="block text-[10px] font-bold text-slate-700 mb-1">
                   Juros Contratual (R$)
                 </label>
-                <input
+                <QuickSumInput><input
                   type="number"
                   step="0.01"
                   min="0"
                   value={interest}
                   onChange={(e) => setInterest(parseFloat(e.target.value) || 0)}
                   className="w-full text-xs p-2 bg-slate-50 border border-slate-300 rounded-lg"
-                />
+                /></QuickSumInput>
               </div>
               <div>
                 <label className="block text-[10px] font-bold text-slate-700 mb-1">
                   Correção (R$)
                 </label>
-                <input
+                <QuickSumInput><input
                   type="number"
                   step="0.01"
                   min="0"
                   value={correction}
                   onChange={(e) => setCorrection(parseFloat(e.target.value) || 0)}
                   className="w-full text-xs p-2 bg-slate-50 border border-slate-300 rounded-lg"
-                />
+                /></QuickSumInput>
               </div>
               <div>
                 <label className="block text-[10px] font-bold text-slate-700 mb-1">
                   Acréscimo (R$)
                 </label>
-                <input
+                <QuickSumInput><input
                   type="number"
                   step="0.01"
                   min="0"
                   value={addition}
                   onChange={(e) => setAddition(parseFloat(e.target.value) || 0)}
                   className="w-full text-xs p-2 bg-slate-50 border border-slate-300 rounded-lg"
-                />
+                /></QuickSumInput>
               </div>
               <div>
                 <label className="block text-[10px] font-bold text-slate-700 mb-1">
                   Desconto (R$)
                 </label>
-                <input
+                <QuickSumInput><input
                   type="number"
                   step="0.01"
                   min="0"
                   value={discount}
                   onChange={(e) => setDiscount(parseFloat(e.target.value) || 0)}
                   className="w-full text-xs p-2 bg-slate-50 border border-slate-300 rounded-lg"
-                />
+                /></QuickSumInput>
               </div>
               <div>
                 <label className="block text-[10px] font-bold text-slate-700 mb-1">
                   Cessão de Direito (R$)
                 </label>
-                <input
+                <QuickSumInput><input
                   type="number"
                   step="0.01"
                   min="0"
                   value={cession}
                   onChange={(e) => setCession(parseFloat(e.target.value) || 0)}
                   className="w-full text-xs p-2 bg-slate-50 border border-slate-300 rounded-lg"
-                />
+                /></QuickSumInput>
               </div>
             </div>
 
@@ -910,7 +924,7 @@ export const NewProcessModal: React.FC<NewProcessModalProps> = ({
                 </div>
                 <div>
                   <span className="text-emerald-800 font-bold">Total a Restituir:</span>
-                  <div className="font-bold text-emerald-700 text-sm">{formatBRL(distratoTotals.totalToReceive)}</div>
+                  <div className="font-bold text-emerald-700 text-sm">{formatBRL(distratoTotals.totalToReceive)}</div>{costAlert.show&&<p role="alert" className="mt-2 text-xs font-bold text-amber-800">Atenção: custas lançadas ({formatBRL(costAlert.costs)}) superam o valor a restituir ({formatBRL(costAlert.refund)}).</p>}
                 </div>
               </div>
             </div>
@@ -934,28 +948,28 @@ export const NewProcessModal: React.FC<NewProcessModalProps> = ({
                   <label className="block text-[11px] font-bold text-slate-700 mb-1">
                     Valor do Acordo (R$) *
                   </label>
-                  <input
+                  <QuickSumInput><input
                     type="number"
                     step="0.01"
                     min="0"
                     value={agreementAmount}
                     onChange={(e) => setAgreementAmount(parseFloat(e.target.value) || 0)}
                     className="w-full text-xs p-2 bg-slate-50 border border-slate-300 rounded-lg font-bold"
-                  />
+                  /></QuickSumInput>
                 </div>
 
                 <div>
                   <label className="block text-[11px] font-bold text-slate-700 mb-1">
                     Valor Retido de IPTU (R$)
                   </label>
-                  <input
+                  <QuickSumInput><input
                     type="number"
                     step="0.01"
                     min="0"
                     value={iptuWithheldAmount}
                     onChange={(e) => setIptuWithheldAmount(parseFloat(e.target.value) || 0)}
                     className="w-full text-xs p-2 bg-slate-50 border border-slate-300 rounded-lg font-medium"
-                  />
+                  /></QuickSumInput>
                 </div>
 
                 <div>
@@ -1033,14 +1047,14 @@ export const NewProcessModal: React.FC<NewProcessModalProps> = ({
                       <label className="block text-[10px] font-bold text-slate-700 mb-1">
                         Valor dos Honorários (R$)
                       </label>
-                      <input
+                      <QuickSumInput><input
                         type="number"
                         step="0.01"
                         min="0"
                         value={lawyerFeesAmount}
                         onChange={(e) => setLawyerFeesAmount(parseFloat(e.target.value) || 0)}
                         className="w-full text-xs p-2 bg-white border border-slate-300 rounded-lg font-bold"
-                      />
+                      /></QuickSumInput>
                     </div>
                     <div>
                       <label className="block text-[10px] font-bold text-slate-700 mb-1">
@@ -1182,11 +1196,12 @@ export const NewProcessModal: React.FC<NewProcessModalProps> = ({
               </div>
 
               <label className="block text-xs font-semibold text-slate-700">Custas de Cartório (R$)
-                <input aria-label="Custas de Cartório" type="number" min="0" step="0.01" value={cartorioCosts} onChange={e => setCartorioCosts(Math.max(0, Number(e.target.value) || 0))} className="mt-1 w-full rounded border border-slate-300 p-2 text-sm" />
+                <QuickSumInput><input aria-label="Custas de Cartório" type="number" min="0" step="0.01" value={cartorioCosts} onChange={e => setCartorioCosts(Math.max(0, Number(e.target.value) || 0))} className="mt-1 w-full rounded border border-slate-300 p-2 text-sm" /></QuickSumInput>
               </label>
+              <AdministrativeInstallmentFields overdue={overdueInstallments} notice={notificationInstallments} onOverdue={setOverdueInstallments} onNotice={setNotificationInstallments} requireBoth={true} />
               <IptuPeriodFields divisor={iptuDivisor} onDivisor={setIptuDivisor} category={category} startDate={iptuStartDate} items={iptuRevenueItems} onStartDate={setIptuStartDate} onItems={setIptuRevenueItems} date={calculationDate} annualBase={iptuBase} rate={iptuRate} onDate={setCalculationDate} onBase={setIptuBase} onRate={setIptuRate} />
               <AdditionalRevenueFields title="Demais custas (exceto IPTU e custas de cartório)" costsOnly category={category} base={cartorioCosts} items={costRevenueItems} onChange={setCostRevenueItems} />
-        <AdditionalRevenueFields items={additionalRevenues} onChange={setAdditionalRevenues} /><p className="rounded bg-blue-50 p-3 text-sm font-bold">Total geral das receitas e custas: {formatBRL(iptuAdminCalc.totalPendingAmount + cartorioCosts + iptuCosts + 0 + additionalRevenueTotal(allowedCostItems(costRevenueItems,category)) + additionalRevenueTotal(additionalRevenues))}</p>
+        <AdditionalRevenueFields items={additionalRevenues} onChange={setAdditionalRevenues} />
 
             </div>
           )}

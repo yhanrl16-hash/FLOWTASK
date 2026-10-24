@@ -1,0 +1,28 @@
+import assert from 'node:assert/strict';
+import {readFileSync} from 'node:fs';
+
+const detail=readFileSync('src/components/ProcessDetailModal.tsx','utf8');
+const report=readFileSync('src/utils/processPdfExport.ts','utf8');
+const list=readFileSync('src/components/ProcessListView.tsx','utf8');
+const sidebar=readFileSync('src/components/Sidebar.tsx','utf8');
+const login=readFileSync('src/components/AccessGate.tsx','utf8');
+const app=readFileSync('src/App.tsx','utf8');
+const mark=readFileSync('src/components/FlowtaskBrandMark.tsx','utf8');
+
+assert.ok(detail.includes('Nome da tarefa: ${task.taskName') && detail.includes('task.taskName?.trim()'),
+ 'The task name must remain visible in the collapsed process panel');
+assert.ok(report.includes("...(taskName ? [`Nome da tarefa: ${taskName}`] : [])"),
+ 'The task name must appear in the PDF heading only when informed');
+assert.ok(report.includes("const taskName = task.taskName?.trim()"),
+ 'The task name must be trimmed before printing');
+assert.ok(!report.includes("'Nome da tarefa:', task.taskName?.trim() || ''"),
+ 'Do not duplicate the task name in the identification table');
+assert.ok(!report.includes("'Identificador (Processo):', task.processNumber"),
+ 'Do not print the process number twice in the report header and ID table');
+assert.ok(list.includes('{task.taskName}'), 'Keep the task name in the process list');
+assert.ok(sidebar.includes('FlowtaskBrandMark') && login.includes('FlowtaskBrandMark'),
+ 'Login and authenticated sidebar must share the brand mark');
+assert.ok(mark.includes('flowtask-brand-animated'), 'Custom and default marks share animations');
+assert.ok(app.includes('onEditBrandImage={()=>setShowBrandSettings(true)}'),
+ 'Clicking the sidebar icon must open the local file picker');
+console.log('Nome da tarefa no cabeçalho do PDF/painel, identificação sem duplicação e ícone editável/animado OK.');
