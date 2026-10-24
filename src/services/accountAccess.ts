@@ -2,6 +2,7 @@ import {getFirestore,doc,runTransaction,collection,onSnapshot,query,where,setDoc
 import {signInWithEmailAndPassword,createUserWithEmailAndPassword,sendEmailVerification,sendPasswordResetEmail,signOut} from 'firebase/auth';
 import {auth,signInGoogleAccount} from './googleAuth';
 import {getFunctions,httpsCallable} from 'firebase/functions';
+import {usernameAuthEmail,normalizeUsername} from '../utils/usernameCredentials';
 import { clearSessionDraftsForUser } from '../hooks/useSessionDraftState';
 import {INITIAL_ADMIN_EMAIL,INITIAL_DEPARTMENTS,normalizeEmail,validateAccount} from './accessPolicy';
 import type {AccountProfile,Department,AccessInvitation} from './accessPolicy';
@@ -10,6 +11,29 @@ export const loginGoogle=signInGoogleAccount;
 export const loginPassword=(email:string,password:string)=>signInWithEmailAndPassword(auth,normalizeEmail(email),password);
 export async function activatePassword(email:string,password:string){const result=await createUserWithEmailAndPassword(auth,normalizeEmail(email),password);await sendEmailVerification(result.user);return result;}
 export const resetPassword=(email:string)=>sendPasswordResetEmail(auth,normalizeEmail(email));
+/** Username is not an email address entered by the user. Firebase Auth still validates passwords. */
+export const loginUsername=(username:string,password:string)=>signInWithEmailAndPassword(auth,usernameAuthEmail(username),password);
+export const loginWithIdentifier=(identifier:string,password:string)=>
+ identifier.includes('@')?loginPassword(identifier,password):loginUsername(identifier,password);
+export type UsernameCredentials={username:string;temporaryPassword:string};
+export type UsernameAccountInput={
+ username:string;name:string;role:AccountProfile['role'];departmentId:string;
+ processPermissions:AccountProfile['processPermissions'];
+};
+export async function createUsernameAccount(data:UsernameAccountInput):Promise<UsernameCredentials>{
+ const call=httpsCallable<UsernameAccountInput,UsernameCredentials>(getFunctions(auth.app),'createUsernameAccount');
+ const result=await call({...data,username:normalizeUsername(data.username)});
+ return result.data;
+}
+export async function resetUsernamePassword(uid:string):Promise<UsernameCredentials>{
+ const call=httpsCallable<{uid:string},UsernameCredentials>(getFunctions(auth.app),'resetUsernamePassword');
+ return (await call({uid})).data;
+}
+export async function completeUsernamePasswordChange(newPassword:string):Promise<void>{
+ const call=httpsCallable<{newPassword:string},{changed:boolean}>(getFunctions(auth.app),'completeUsernamePasswordChange');
+ await call({newPassword});
+}
+
 export async function exitAccount():Promise<void>{
  const uid=auth.currentUser?.uid;
  await signOut(auth);
