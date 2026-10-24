@@ -36,6 +36,7 @@ O código de interface não substitui políticas de acesso no Firestore nem vali
 | Processos | `NewProcessModal.tsx`, `ProcessDetailModal.tsx` | `App.tsx`, `types/index.ts`, `sharedProcesses.ts` | testes do processo e `npm run check` |
 | Financeiro, parcelamento | `FinancialSummary.tsx` | `utils/financialSummary.ts`, `installmentMaintenance.ts`, `processCalculations.ts` | testes correspondentes, comparar valores centavo a centavo |
 | Comentários e taxa municipal | `MunicipalTitleFeeGenerator.tsx` | `utils/municipalTransferFee.ts`, `services/advancedSettings.ts` | `tests/municipalTransferFee.test.ts`, `tests/paymentTemplateVariables.test.ts` |
+| Zoho Sheet (OAuth 2.0, leitura) | `ZohoSheetPanel.tsx`, `src/services/zohoSheet.ts` | `functions/zohoSheet.js`, `functions/index.js`, Firebase Secret Manager | `tests/zohoSheetOAuth.test.mjs`, `tests/zohoSheetClient.test.tsx` |
 | Google Sheets | `GoogleSheetsModal.tsx` | `googleAuth.ts`, `googleSheets.ts`, `cadastroSheets.ts`, `safeSheetSync.ts` | `tests/googleAuth.test.mjs` |
 | Presença em tempo real | `OnlineUsersPanel.tsx` | `onlinePresence.ts`, `presenceLocation.ts`, `firestore.rules` | testes de presença |
 | Relatórios | `ReportsView.tsx` | `utils/processPdfExport.ts`, `blankReportTemplate.ts` | `tests/reportExport.test.ts`, `tests/blankReportTemplate.test.ts` |
