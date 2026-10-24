@@ -29,8 +29,8 @@ export function exportProcessFullPDF(task: ProcessTask, stages: Stage[] = []) {
   const emitedAt = new Date().toLocaleString('pt-BR');
 
   let currentY = drawReportHeader(doc, 'FLOWTASK - RELATÓRIO COMPLETO DO PROCESSO', [
-    `Processo: ${task.processNumber} | Categoria: ${task.category} | Emissão: ${emitedAt}`,
-    `Titular: ${task.clientName} (CPF/CNPJ: ${task.clientDoc}) | Empreendimento: ${task.enterprise}`,
+    `Processo: ${task.processNumber} | Emissão: ${emitedAt}`,
+    '',
   ]);
 
   // 1. DADOS OBRIGATÓRIOS DO CLIENTE E IDENTIFICAÇÃO DO PROCESSO
@@ -98,22 +98,22 @@ export function exportProcessFullPDF(task: ProcessTask, stages: Stage[] = []) {
     const distratoRows = [
       [
         'Valor Principal (R$):', formatBRL(d.paidPrincipalAmount),
-        'Juros Contratual (R$):', formatBRL(d.contractInterestAmount),
+        'Juros Contratual (R$):', hasPostedAmount(d.contractInterestAmount)?formatBRL(d.contractInterestAmount):'',
       ],
       [
-        'Correção Monetária (R$):', formatBRL(d.monetaryCorrectionAmount),
-        'Acréscimo (R$):', formatBRL(d.additionAmount),
+        'Correção Monetária (R$):', hasPostedAmount(d.monetaryCorrectionAmount)?formatBRL(d.monetaryCorrectionAmount):'',
+        'Acréscimo (R$):', hasPostedAmount(d.additionAmount)?formatBRL(d.additionAmount):'',
       ],
       [
-        'Desconto Deduzido (R$):', `- ${formatBRL(d.discountAmount)}`,
-        'Cessão de Direito (R$):', formatBRL(d.assignmentOfRightsAmount),
+        'Desconto Deduzido (R$):', hasPostedAmount(d.discountAmount)?`- ${formatBRL(d.discountAmount)}`:'',
+        'Cessão de Direito (R$):', hasPostedAmount(d.assignmentOfRightsAmount)?formatBRL(d.assignmentOfRightsAmount):'',
       ],
       [
         'Total Pago pelo Cliente:', formatBRL(d.totalPaidAmount),
-        'Percentual de Retenção:', `${d.retentionPercentage}%`,
+        'Percentual de Retenção:', hasPostedAmount(d.retentionPercentage)?`${d.retentionPercentage}%`:'',
       ],
       [
-        'Valor da Retenção (R$):', formatBRL(d.calculatedRetentionAmount),
+        'Valor da Retenção (R$):', hasPostedAmount(d.calculatedRetentionAmount)?formatBRL(d.calculatedRetentionAmount):'',
         'TOTAL A RESTITUIR / RECEBER:', formatBRL(d.totalToReceive),
       ],
     ];
@@ -174,7 +174,7 @@ export function exportProcessFullPDF(task: ProcessTask, stages: Stage[] = []) {
     const acordoRows = [
       [
         'Valor Total do Acordo:', formatBRL(a.agreementAmount),
-        'Valor Retido de IPTU:', formatBRL(a.iptuWithheldAmount),
+        'Valor Retido de IPTU:', hasPostedAmount(a.iptuWithheldAmount)?formatBRL(a.iptuWithheldAmount):'',
       ],
       [
         'Período do IPTU Retido:', a.iptuPeriod || 'Não informado',
@@ -282,7 +282,7 @@ export function exportProcessFullPDF(task: ProcessTask, stages: Stage[] = []) {
         'Status Notificação Cartório:', adm.cartorioStatus || 'Não informado',
       ],
       [
-        'IPTU em Aberto Proporcional:', (adm.calculationDate||adm.iptuRevenueItems?.length)?formatBRL(adm.calculationDate ? optionalIptuPeriod(adm.calculationDate, adm.iptuBaseValue, adm.iptuAdminRate, adm.iptuStartDate, adm.iptuRevenueItems,adm.iptuYearDivisor).totalPendingAmount : adm.iptuPendingAmount):'',
+        'IPTU em Aberto Proporcional:', (!adm.iptuRevenueItems?.length&&adm.calculationDate)?'':(adm.calculationDate||adm.iptuRevenueItems?.length)?formatBRL(adm.calculationDate ? optionalIptuPeriod(adm.calculationDate, adm.iptuBaseValue, adm.iptuAdminRate, adm.iptuStartDate, adm.iptuRevenueItems,adm.iptuYearDivisor).totalPendingAmount : adm.iptuPendingAmount):'',
         'Taxa Administrativa de IPTU:', adm.calculationDate&&hasPostedAmount(adm.iptuAdminRate)?`${adm.iptuAdminRate}% (${optionalIptuPeriod(adm.calculationDate, 0, 0, adm.iptuStartDate).daysElapsed} dias)`:'' ,
       ],
     ];
