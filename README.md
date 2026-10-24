@@ -52,6 +52,10 @@ Leia o [mapa de arquitetura e dependências](docs/ARQUITETURA_E_MODULOS.md), que
 
 Além do login com Google ou e-mail, administradores podem criar identidades por **nome de usuário** em **Usuários e departamentos → Criar acesso com usuário e senha**. A senha provisória é gerada exclusivamente pelo backend Firebase e deve ser trocada no primeiro login; a recuperação ocorre por redefinição administrativa, não por e-mail. Consulte [fluxo seguro de login por usuário](docs/LOGIN_POR_USUARIO.md) para requisitos, riscos e **ordem obrigatória de publicação das regras do Firestore, Cloud Functions e frontend**.
 
+## Zoho Sheet — OAuth 2.0 (somente leitura)
+
+Em **Configurações → Importação de dados**, administradores podem conectar uma conta Zoho Sheet com autorização OAuth 2.0, verificar a conexão, consultar uma aba por link/ID e desconectar. A primeira versão exibe uma prévia de até 100 registros e **não sincroniza nem grava dados** no Firestore ou na Zoho. A troca de tokens ocorre exclusivamente no backend Firebase, usando secrets e credenciais criptografadas. Antes de usar é necessário configurar o cliente OAuth e publicar as Cloud Functions e o frontend. Veja o [guia de configuração Zoho Sheet](docs/ZOHO_SHEET_OAUTH.md).
+
 ## Usuários e segurança
 
 O administrador pode criar um convite **antes de existir conta Firebase Authentication**. O convidado cria/usa sua identidade Google ou e-mail/senha e confirma o e-mail. O FLOWTASK somente concede acesso após vínculo de autorização, perfil/departamento ativos e ciência da política exigida. A autenticação não substitui a autorização do servidor.
