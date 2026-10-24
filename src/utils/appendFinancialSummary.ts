@@ -20,6 +20,14 @@ export function appendFinancialSummary(doc:jsPDF,source:FinancialSummarySource,y
   allocations.provisioned?.paymentDate ? 'Pagamento: '+allocations.provisioned.paymentDate.split('-').reverse().join('/') : '',
   allocations.provisioned?.paymentProcessNumber?.trim() ? 'Processo: '+allocations.provisioned.paymentProcessNumber.trim() : ''
  ].filter(Boolean).join(' | ');
+ for(const entry of [{id:'iptu' as const,label:'IPTU'},{id:'costs' as const,label:'Custas'}]){
+  const record=allocations[entry.id];
+  const fields=[
+   record?.paymentDate?'Data: '+record.paymentDate.split('-').reverse().join('/'): '',
+   record?.paymentProcessNumber?.trim()?'Processo: '+record.paymentProcessNumber.trim(): ''
+  ].filter(Boolean);
+  if(fields.length)rows.push(['Pagamento de '+entry.label,fields.join(' | '),'']);
+ }
  if(y>doc.internal.pageSize.getHeight()-65){doc.addPage();y=20;}
  doc.setFont('helvetica','bold');doc.setFontSize(11);doc.setTextColor(21,53,95);
  doc.text('Resumo final — conciliação e Provisionado',14,y);y+=5;
