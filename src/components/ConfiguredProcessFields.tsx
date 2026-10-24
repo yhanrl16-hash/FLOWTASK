@@ -7,7 +7,7 @@ export function useFormCatalog(){const [catalog,setCatalog]=useState(loadFormCat
 export function ConfiguredDataLists(){const catalog=useFormCatalog();return <>{Object.keys(FORM_OPTION_FIELDS).map(key=><datalist id={catalogListId(key)} key={key}>{(key==='loteamento'?getLoteamentoOptions(catalog):catalog.options[key]||[]).map(option=><option key={option} value={option}/>)}</datalist>)}</>;}
 /** Avoid applying document masks to PIX and OAB fields that accept other formats. */
 export function isCpfCnpjCatalogField(label:string):boolean{
- return /\\b(?:CPF|CNPJ)\\b/i.test(label)&&!/\\b(?:PIX|OAB|CHAVE)\\b/i.test(label);
+ return /\b(?:CPF|CNPJ)\b/i.test(label)&&!/\b(?:PIX|OAB|CHAVE)\b/i.test(label);
 }
 export function ConfiguredProcessFields({category,values,onChange}:{category:ProcessCategory;values:Record<string,string>;onChange:(v:Record<string,string>)=>void}){
   const catalog=useFormCatalog();const fields=catalog.fields.filter(f=>f.active&&(!f.categories.length||f.categories.includes(category)));
