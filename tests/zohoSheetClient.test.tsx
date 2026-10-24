@@ -1,0 +1,21 @@
+import assert from 'node:assert/strict';
+import React from 'react';
+import {renderToStaticMarkup} from 'react-dom/server';
+import {extractZohoResourceId} from '../src/services/zohoSheet';
+import {ZohoSheetPanel} from '../src/components/ZohoSheetPanel';
+
+const id='abc123def456ghi789';
+assert.equal(extractZohoResourceId(id),id);
+assert.equal(extractZohoResourceId('https://sheet.zoho.com/sheet/open/'+id+'/sheets/Sheet1'),id);
+assert.equal(extractZohoResourceId('https://sheet.zoho.eu/sheet/open/'+id),id);
+for(const value of ['https://evil.example/sheet/open/'+id,'https://sheet.zoho.com.evil.example/sheet/open/'+id,
+ 'http://sheet.zoho.com/sheet/open/'+id,'/sheet/open/'+id,'1','https://sheet.zoho.com/sheet/open/aaa%2Fbbb']){
+ assert.throws(()=>extractZohoResourceId(value),value);
+}
+const html=renderToStaticMarkup(<ZohoSheetPanel/>);
+assert.ok(html.includes('Zoho Sheet — OAuth 2.0'));
+assert.ok(html.includes('somente leitura'));
+assert.ok(html.includes('Verificando'));
+assert.ok(!html.includes('Client Secret'));
+assert.ok(!html.includes('access_token'));
+console.log('Zoho Sheet: domain-safe link parser and initial UI rendering OK.');
