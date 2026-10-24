@@ -106,6 +106,6 @@ export function ZohoSheetPanel(){
     </table>
    </div>}
   </div>}
-  <p className="text-xs text-amber-800">Se aparecer “serviço indisponível”, publique as Cloud Functions e configure as credenciais OAuth na Zoho e no Firebase. Não informe Client Secret ou refresh token aqui.</p>
+  <p className="text-xs text-amber-800">A conexão Zoho utiliza Cloudflare Workers Free, não Firebase Cloud Functions. Publique o código OAuth do Worker, execute o esquema D1 e configure os Secrets. Não informe Client Secret ou refresh token aqui.</p>
  </section>;
 }
