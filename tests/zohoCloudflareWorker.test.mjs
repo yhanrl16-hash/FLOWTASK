@@ -1,0 +1,48 @@
+import assert from 'node:assert/strict';
+import {readFileSync} from 'node:fs';
+import {pathToFileURL} from 'node:url';
+
+const source=readFileSync('cloudflare/zoho-worker/src/index.js','utf8');
+for(const fragment of [
+ "const PROJECT = 'flowtask-81d5f'",
+ "const ORIGIN = 'https://flowtask.yhanrl16.workers.dev'",
+ "const BASE = 'https://flowtask-zoho-api.yhanrl16.workers.dev'",
+ "scope:'ZohoSheet.dataAPI.READ'",
+ "return callback(request,env)",
+ "p.aud!==PROJECT",
+ "p.iss!==",
+ "crypto.subtle.verify('RSASSA-PKCS1-v1_5'",
+ "field(profile,'role')!=='Administrador'",
+ "getFirestore('flowtaskPolicyAcceptances/'",
+ "additionalData:encoder.encode(uid)",
+ "DELETE FROM zoho_oauth_states WHERE state_hash=? AND expires_at>? RETURNING uid",
+ "ON CONFLICT(uid) DO UPDATE",
+ "method:'worksheet.records.fetch'",
+ "records.slice(0,100)",
+ ".slice(0,20)",
+ "ZOHO_DB",
+ "ZOHO_TOKEN_ENCRYPTION_KEY"
+])assert.ok(source.includes(fragment),'Worker missing required security feature: '+fragment);
+assert.ok(!source.includes("Access-Control-Allow-Origin':'*'"),'Wildcard CORS is not allowed');
+assert.ok(!source.includes("ZohoSheet.dataAPI.UPDATE"),'Zoho write permission is not allowed');
+const {default:worker}=await import(pathToFileURL(process.cwd()+'/cloudflare/zoho-worker/src/index.js').href);
+const health=await worker.fetch(new Request('https://flowtask-zoho-api.yhanrl16.workers.dev/health'),{});
+assert.equal(health.status,200);
+assert.deepEqual(await health.json(),{ok:true,service:'flowtask-zoho-api'});
+const missing=await worker.fetch(new Request('https://flowtask-zoho-api.yhanrl16.workers.dev/no-such-route'),{});
+assert.equal(missing.status,404);
+const maliciousPreflight=await worker.fetch(new Request('https://flowtask-zoho-api.yhanrl16.workers.dev/api/status',{
+ method:'OPTIONS',headers:{Origin:'https://malicious.example'}
+}),{});
+assert.equal(maliciousPreflight.status,403);
+assert.equal(maliciousPreflight.headers.get('Access-Control-Allow-Origin'),null);
+const approvedPreflight=await worker.fetch(new Request('https://flowtask-zoho-api.yhanrl16.workers.dev/api/status',{
+ method:'OPTIONS',headers:{Origin:'https://flowtask.yhanrl16.workers.dev'}
+}),{});
+assert.equal(approvedPreflight.status,204);
+assert.equal(approvedPreflight.headers.get('Access-Control-Allow-Origin'),'https://flowtask.yhanrl16.workers.dev');
+const wrongMethod=await worker.fetch(new Request('https://flowtask-zoho-api.yhanrl16.workers.dev/api/status',{
+ method:'GET',headers:{Origin:'https://flowtask.yhanrl16.workers.dev'}
+}),{});
+assert.equal(wrongMethod.status,405);
+console.log('Worker Zoho: rotas, CORS, verificação JWT, política de acesso, AES-GCM, state one-time e leitura limitada OK.');
