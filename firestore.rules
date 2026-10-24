@@ -1,7 +1,7 @@
 rules_version = '2';
 service cloud.firestore {
  match /databases/{database}/documents {
-  function verified(){return request.auth!=null && request.auth.token.email_verified==true;}
+  function verified(){return request.auth!=null && request.auth.token.email_verified==true && request.auth.token.get('ft_password_change_required',false)!=true;}
   function email(){return request.auth.token.email.lower();}
   function memberPath(){return /databases/$(database)/documents/flowtaskAccounts/$(request.auth.uid);}
   function root(){return verified() && email()=='yhanrl16@gmail.com';}
@@ -227,7 +227,18 @@ service cloud.firestore {
      return d.keys().hasOnly(['uid','name','field','lastSeen','expiresAt'])
       && d.keys().hasAll(['uid','name','field','lastSeen','expiresAt'])
       && d.uid==request.auth.uid && d.name==member().name
-      && d.field is string && d.field.matches('^[A-Za-z0-9_.:-]{1,512}$')
+      && d.field is string && d.field.matches('^[A-Za-z0-9_.:-]{1,512}   allow get,list: if active();
+   allow create: if processWriter('create') && validProcess(request.resource.data,processId);
+   allow update: if validProcess(request.resource.data,processId) &&
+    request.resource.data.task.id==resource.data.task.id &&
+    (processWriter('edit') || (processWriter('transfer') && transferOnlyChange()));
+   allow delete: if processWriter('delete');
+  }
+  match /{document=**} {allow read,write: if false;}
+ }
+}
+
+)
       && d.lastSeen is timestamp && d.lastSeen==request.time
       && d.expiresAt is timestamp && d.expiresAt>request.time
       && d.expiresAt<request.time+duration.value(3,'m');
@@ -235,7 +246,18 @@ service cloud.firestore {
     allow read: if active() && exists(/databases/$(database)/documents/flowtaskProcesses/$(processId));
     allow create,update: if active()
      && exists(/databases/$(database)/documents/flowtaskProcesses/$(processId))
-     && sessionId.matches('^'+request.auth.uid+'_[A-Za-z0-9-]{36}$')
+     && sessionId.matches('^'+request.auth.uid+'_[A-Za-z0-9-]{36}   allow get,list: if active();
+   allow create: if processWriter('create') && validProcess(request.resource.data,processId);
+   allow update: if validProcess(request.resource.data,processId) &&
+    request.resource.data.task.id==resource.data.task.id &&
+    (processWriter('edit') || (processWriter('transfer') && transferOnlyChange()));
+   allow delete: if processWriter('delete');
+  }
+  match /{document=**} {allow read,write: if false;}
+ }
+}
+
+)
      && validFieldPresence(request.resource.data);
     allow delete: if active() && resource.data.uid==request.auth.uid;
    }
@@ -249,5 +271,4 @@ service cloud.firestore {
   match /{document=**} {allow read,write: if false;}
  }
 }
-
 
