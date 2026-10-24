@@ -64,6 +64,10 @@ Leituras recomendadas:
 - [Políticas e aceite](docs/POLICY_ACCEPTANCE_DEPLOY.md)
 - [Política de segurança](SECURITY_POLICY.md) e [Privacidade](PRIVACY_POLICY.md)
 
+## Logotipo animado e imagem selecionada do computador
+
+Clique no ícone do FLOWTASK no topo do menu lateral, mesmo no celular, para **selecionar uma imagem do PC** (PNG, JPG ou WebP), visualizar a prévia ou restaurar o original. A mesma marca animada é utilizada no login e na área autenticada e respeita a preferência por movimento reduzido. A imagem é guardada **somente no navegador atual** — não é enviada ao Firebase e não altera os relatórios PDF. Veja [manual do logotipo animado](docs/LOGO_ANIMADO_E_IMAGEM_LOCAL.md).
+
 ## Parcelas, calculadora e IPTU por exercício
 
 O cadastro e a edição de cancelamentos administrativos permitem conferir **parcelas em atraso** contra **parcelas da notificação administrativa**, exigindo ao menos uma coincidência de número e valor. Campos monetários oferecem calculadora por ícone (Enter insere a soma no campo escolhido). O IPTU possui tabela por exercício com colunas **IPTU, LIXO e CIP**; relatórios não repetem linhas vazias nem lançamentos detalhados no resumo final. Veja [guia de parcelas, calculadora, IPTU e relatórios](docs/PARCELAS_CALCULADORA_IPTU_RELATORIOS.md).
