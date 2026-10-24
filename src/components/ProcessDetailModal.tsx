@@ -1472,7 +1472,7 @@ export const ProcessDetailModal: React.FC<ProcessDetailModalProps> = ({
                     </div>
 
                     <label className="flex items-center gap-1.5 text-xs text-slate-700 cursor-pointer">
-                      <input data-collab-field="pending.new.description" data-collab-field="comments.new.pending"
+                      <input data-collab-field="comments.new.pending"
                         type="checkbox"
                         checked={createAsPending}
                         onChange={(e) => setCreateAsPending(e.target.checked)}
@@ -1561,7 +1561,7 @@ export const ProcessDetailModal: React.FC<ProcessDetailModalProps> = ({
                       <div className="pl-9 pt-1">
                         {replyingToCommentId === comment.id ? (
                           <div className="space-y-2 bg-slate-50 p-3 rounded-lg border border-slate-200">
-                            <input data-collab-field="pending.new.deadline"
+                            <input
                               type="text"
                               value={replyText}
                               onChange={(e) => setReplyText(e.target.value)}
@@ -1635,7 +1635,7 @@ export const ProcessDetailModal: React.FC<ProcessDetailModalProps> = ({
                       <label className="block text-[11px] font-bold text-slate-600 mb-1">
                         Descrição da Pendência *
                       </label>
-                      <input
+                      <input data-collab-field="pending.new.description"
                         type="text"
                         value={newPendingDesc}
                         onChange={(e) => setNewPendingDesc(e.target.value)}
@@ -1667,7 +1667,7 @@ export const ProcessDetailModal: React.FC<ProcessDetailModalProps> = ({
                         <label className="block text-[11px] font-bold text-slate-600 mb-1">
                           Prazo Limite
                         </label>
-                        <input
+                        <input data-collab-field="pending.new.deadline"
                           type="date"
                           value={newPendingDeadline}
                           onChange={(e) => setNewPendingDeadline(e.target.value)}
