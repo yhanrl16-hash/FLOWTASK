@@ -59,7 +59,7 @@ export function FinancialSummary({source,paymentAllocations,onPaymentAllocations
     </tr>
    </thead>
    <tbody>
-    {summary.allocationRows.slice(0,2).filter(item=>Math.round(item.amount*100)!==0).map(item=>{
+    {summary.allocationRows.slice(0,2).filter(item=>{const id=item.number===1?'iptu':'costs';return Math.round(item.amount*100)!==0||Boolean(allocations[id]?.paymentDate||allocations[id]?.paymentProcessNumber)||Boolean(onPaymentAllocationsChange);}).map(item=>{
      const id:PaymentAllocationKey=item.number===1?'iptu':'costs';
      const label=item.number===1?'1ª parcela — IPTU':'2ª parcela — Custas';
      return <tr key={item.number} className="border-b border-slate-100">
