@@ -68,6 +68,10 @@ Leituras recomendadas:
 
 O cadastro e a edição de cancelamentos administrativos permitem conferir **parcelas em atraso** contra **parcelas da notificação administrativa**, exigindo ao menos uma coincidência de número e valor. Campos monetários oferecem calculadora por ícone (Enter insere a soma no campo escolhido). O IPTU possui tabela por exercício com colunas **IPTU, LIXO e CIP**; relatórios não repetem linhas vazias nem lançamentos detalhados no resumo final. Veja [guia de parcelas, calculadora, IPTU e relatórios](docs/PARCELAS_CALCULADORA_IPTU_RELATORIOS.md).
 
+## CPF e CNPJ formatados durante a digitação
+
+Os campos de documento do titular e do beneficiário em acordos exibem a máscara automaticamente: **CPF** `000.000.000-00` e **CNPJ** `00.000.000/0000-00`. O sistema também aceita **CNPJ alfanumérico** em novos cadastros (ex.: `00.000.000/E08G-12`). Os documentos preexistentes são formatados apenas para exibição, sem migração do Firestore. Consulte [documentação de CPF/CNPJ](docs/CPF_CNPJ_FORMATACAO.md).
+
 ## Testes e integração contínua
 
 O workflow [Verificar compilação FLOWTASK](.github/workflows/verify-build.yml) executa verificações em `push` e `pull_request` para `main`. Os testes de regressão são detectados automaticamente pelo script `scripts/run-tests.mjs`; adicionar um arquivo `tests/novoRecurso.test.ts` inclui-o na suíte sem editar dezenas de comandos.
