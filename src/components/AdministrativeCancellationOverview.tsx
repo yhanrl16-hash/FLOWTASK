@@ -4,6 +4,10 @@ import {legacyProvisionedPayment,resolvePaymentAllocations} from '../utils/payme
 import type {PaymentAllocations} from '../utils/paymentAllocations';
 import {allowedCostItems} from '../services/formCatalog';
 import { IptuPeriodFields, AdditionalRevenueFields } from './AdministrativeChargeFields';
+import {AdministrativeInstallmentFields} from './AdministrativeInstallmentFields';
+import {QuickSumInput} from './QuickSumInput';
+import {validateAdministrativeInstallments} from '../utils/administrativeInstallmentValidation';
+import type {AdministrativeInstallment} from '../utils/administrativeInstallmentValidation';
 import { optionalIptuPeriod, additionalRevenueTotal } from '../utils/administrativeCharges';
 import type { AdditionalRevenue, AnnualRevenue } from '../types';
 import { NewBadge } from './NewBadge';
@@ -51,6 +55,9 @@ export function AdministrativeCancellationOverview({ task, userId, onSave, onExp
   const [iptuRevenueItems, setIptuRevenueItems] = useSessionDraftState<AnnualRevenue[]>(userId,draftScope,'iptuRevenueItems',initial?.iptuRevenueItems || []);
   const [costRevenueItems, setCostRevenueItems] = useSessionDraftState<AdditionalRevenue[]>(userId,draftScope,'costRevenueItems',initial?.costRevenueItems || []);
   const [additionalRevenues, setAdditionalRevenues] = useSessionDraftState<AdditionalRevenue[]>(userId,draftScope,'additionalRevenues',initial?.additionalRevenues || []);
+  const [overdueInstallments,setOverdueInstallments]=useSessionDraftState<AdministrativeInstallment[]>(userId,draftScope,'overdueInstallments',initial?.overdueInstallments || []);
+  const [notificationInstallments,setNotificationInstallments]=useSessionDraftState<AdministrativeInstallment[]>(userId,draftScope,'notificationInstallments',initial?.notificationInstallments || []);
+
   const iptuPeriod = optionalIptuPeriod(calculationDate, annualBase, adminRate, iptuStartDate, allowedCostItems(iptuRevenueItems,task.category),iptuDivisor);
   const effectiveIptu = calculationDate || periodTouched || iptuRevenueItems.length ? iptuPeriod.totalPendingAmount : iptu;
   const [notes, setNotes] = useSessionDraftState(userId,draftScope,'notes',initial?.administrativeNotes || '');
@@ -69,12 +76,15 @@ export function AdministrativeCancellationOverview({ task, userId, onSave, onExp
     hasConstruction: false, hadCartorioNotification: false, iptuCostsAmount: 0,
     ...initial,
     ...(task.category === 'Distrato Bilateral' ? { inspectionCost: 0, inspectionPhotoDate: '', inspectionNotes: '', hasInspectionPhoto: false, daysSincePhoto: 0, conferenceData: initial?.conferenceData ? { ...initial.conferenceData, rules: initial.conferenceData.rules.filter(rule => rule.ruleCategory !== 'vistoria') } : undefined } : {}),
+    overdueInstallments,notificationInstallments,
     cartorioCostsAmount: cartorio, iptuPendingAmount: effectiveIptu, wasteFeeProportionalAmount: waste,
     calculationDate, iptuBaseValue: annualBase, iptuAdminRate: adminRate, iptuYearDivisor:iptuDivisor, iptuProportionalMonths: iptuPeriod.proportionalMonths, additionalRevenues, iptuStartDate, iptuRevenueItems: allowedCostItems(iptuRevenueItems,task.category), costRevenueItems: allowedCostItems(costRevenueItems,task.category),
     provisionedRefundAmount: balance.finalAmount, refundBaseAmount: base, refundDeductions: deductions, refundFinalDueDate: finalDueDate,
     administrativeNotes: notes, requestDate, formalizationDate, terminationReason: reason, analystName: analyst,
   });
   const action = (exportPdf: boolean) => {
+    const invoiceCheck=validateAdministrativeInstallments(overdueInstallments,notificationInstallments,{requireBoth:overdueInstallments.length>0||notificationInstallments.length>0});
+    if(!invoiceCheck.valid){setError(invoiceCheck.error);return;}
     if (balance.finalAmount < 0) { setError('IPTU, custas e demais abatimentos excedem o valor a restituir. Ajuste os valores.'); return; }
     try { const update={paymentAllocations,...legacyProvisionedPayment(paymentAllocations)}; if (exportPdf) onExport(data(), update); else { onSave(data(), update); clearSessionDraftScope(userId,draftScope); setSaved(true); } setError(''); }
     catch { setError('Não foi possível concluir a operação. Tente novamente.'); }
@@ -109,6 +119,10 @@ export function AdministrativeCancellationOverview({ task, userId, onSave, onExp
         {saved && <p role="status" className="text-right text-xs text-emerald-700">Dados administrativos salvos.</p>}{error && <p role="alert" className="text-sm text-rose-700">{error}</p>}
       </div>
     </div>
+    <AdministrativeInstallmentFields overdue={overdueInstallments} notice={notificationInstallments}
+      onOverdue={items=>{setSaved(false);setOverdueInstallments(items);}}
+      onNotice={items=>{setSaved(false);setNotificationInstallments(items);}}
+    />
     <details className="rounded-xl border border-slate-200 bg-white p-4 shadow-sm"><summary className="cursor-pointer text-sm font-bold text-[#15355f]">Receitas, IPTU e custas detalhadas<NewBadge feature="reference-layout-details-v1" label="Organização do painel"/></summary><div className="mt-4 grid grid-cols-1 gap-4 xl:grid-cols-2"><div className="space-y-4">        <IptuPeriodFields divisor={iptuDivisor} onDivisor={v=>{setSaved(false);setPeriodTouched(true);setIptuDivisor(v);}} clientName={task.clientName} enterprise={task.enterprise||task.loteamento} sale={field('Venda')} category={task.category} startDate={iptuStartDate} items={iptuRevenueItems} onStartDate={v => { setSaved(false); setPeriodTouched(true); setIptuStartDate(v); }} onItems={v => { setSaved(false); setPeriodTouched(true); setIptuRevenueItems(v); }} date={calculationDate} annualBase={annualBase} rate={adminRate} onDate={value => { setSaved(false); setPeriodTouched(true); setCalculationDate(value); }} onBase={value => { setSaved(false); setPeriodTouched(true); setAnnualBase(value); }} onRate={value => { setSaved(false); setPeriodTouched(true); setAdminRate(value); }} />
         <AdditionalRevenueFields title="Notificação via cartório e demais custas (exceto IPTU)" costsOnly category={task.category} base={cartorio} items={costRevenueItems} onChange={items => { setSaved(false); setCostRevenueItems(items); }} />
         <AdditionalRevenueFields items={additionalRevenues} onChange={items => { setSaved(false); setAdditionalRevenues(items); }} />
