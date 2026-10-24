@@ -50,6 +50,7 @@ import { readSessionDraft, useSessionDraftState, writeSessionDraft } from './hoo
 import { auth, initAuth, googleSignIn, disconnectSheets } from './services/googleAuth';
 import { syncAllTasksToSpreadsheet } from './services/googleSheets';
 import { GoogleSheetsModal } from './components/GoogleSheetsModal';
+import {ZohoSheetPanel} from './components/ZohoSheetPanel';
 import { synchronizeSafely } from './services/safeSheetSync';
 
 export function App() {
@@ -950,6 +951,7 @@ export function App() {
                   </button>
                 ))}
               </nav>
+              {settingsTab === 'imports' && currentUser.role==='Administrador' && <ZohoSheetPanel/>}
               {settingsTab === 'imports' && currentUser.role==='Administrador' && <div className="rounded-xl border bg-white p-5 space-y-4">
                 <h2 className="text-lg font-semibold">Importação de dados e permissões de planilhas</h2>
                 <p className="text-sm text-slate-600">Cadastre a finalidade e as operações autorizadas para cada planilha. A sincronização automática bidirecional exige Consulta e edição. As permissões do Google Drive também devem ser concedidas ao usuário.</p>
