@@ -24,6 +24,9 @@ O código de interface não substitui políticas de acesso no Firestore nem vali
 | Área | Entrada | Arquivos a considerar em conjunto | Verificações |
 | --- | --- | --- | --- |
 | Nome de usuário sem e-mail | `AccessGate.tsx`, `UsernamePasswordChangeGate.tsx`, `Navbar.tsx` | `usernameCredentials.ts`, `accountAccess.ts`, `components/accounts/UsernameAccountSection.tsx`, `functions/index.js`, `firestore.rules` | `tests/usernameCredentials.test.ts`, `tests/usernameProvisioningIntegrity.test.mjs`, `tests/usernameLoginPanels.test.tsx` |
+| Parcelas atrasadas e notificação administrativa | `AdministrativeInstallmentFields.tsx`, `NewProcessModal.tsx`, `EditProcessModal.tsx`, `AdministrativeCancellationOverview.tsx` | `utils/administrativeInstallmentValidation.ts`, `types/index.ts` | `tests/administrativeInstallmentValidation.test.ts` |
+| Calculadora por campo, IPTU / lixo / CIP | `QuickSumInput.tsx`, `IptuRevenueMatrix.tsx`, `AdministrativeChargeFields.tsx` | `utils/sumEnteredValues.ts`, `utils/iptuRevenueMatrix.ts`, `utils/administrativeCharges.ts` | `tests/quickSumAndMatrix.test.tsx` |
+| Relatório final sem campos não informados | `processPdfExport.ts`, `appendFinancialSummary.ts`, `FinancialSummary.tsx` | `utils/reportRows.ts`, `utils/financialSummary.ts` | `tests/reportRows.test.ts`, `tests/financialSummary.test.tsx` |
 | Alerta de custas versus restituição | `NewProcessModal.tsx`, `FinancialSummary.tsx` | `utils/refundCostAlert.ts`, `utils/refundDeductions.ts`, `utils/financialSummary.ts` | `tests/refundCostAlert.test.tsx`, `tests/financialSummary.test.tsx` |
 | Login, autorização | `AccessGate.tsx` | `accountAccess.ts`, `accessPolicy.ts`, `googleAuth.ts`, `firestore.rules` | `tests/accessPolicy.test.ts`, `tests/googleAuth.test.mjs` |
 | Políticas e aceite | `PolicyAcceptanceGate.tsx` | `flowtaskPolicies.ts`, `policyAcceptance.ts`, `AboutAppView.tsx`, `firestore.rules` | `tests/aboutTermsSession.test.tsx`, `tests/firestoreRulesIntegrity.test.mjs` |
