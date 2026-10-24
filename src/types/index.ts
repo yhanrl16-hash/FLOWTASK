@@ -372,6 +372,9 @@ export interface AdministrativeCancellationData {
   iptuRevenueItems?: AnnualRevenue[];
   costRevenueItems?: AdditionalRevenue[];
   additionalRevenues?: AdditionalRevenue[];
+  /** Parcelas em atraso e notificadas; opcionais para processos legados já existentes. */
+  overdueInstallments?: import('../utils/administrativeInstallmentValidation').AdministrativeInstallment[];
+  notificationInstallments?: import('../utils/administrativeInstallmentValidation').AdministrativeInstallment[];
   administrativeNotes?: string;
   requestDate?: string;
   formalizationDate?: string;
