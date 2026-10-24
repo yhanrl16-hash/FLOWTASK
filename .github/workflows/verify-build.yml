@@ -18,8 +18,10 @@ jobs:
         run: npm install --no-audit --no-fund
       - name: Verificar TypeScript
         run: npm run lint
-      - name: Verificar sintaxe do backend Firebase
-        run: node --check functions/index.js
+      - name: Verificar sintaxe do backend Firebase e integração Zoho
+        run: |
+          node --check functions/index.js
+          node --check functions/zohoSheet.js
       - name: Executar suíte completa de testes automatizados
         run: npm test
       - name: Compilar aplicação
