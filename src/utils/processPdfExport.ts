@@ -29,7 +29,9 @@ export function exportProcessFullPDF(task: ProcessTask, stages: Stage[] = []) {
   const pageHeight = doc.internal.pageSize.getHeight();
   const emitedAt = new Date().toLocaleString('pt-BR');
 
+  const taskName = task.taskName?.trim();
   let currentY = drawReportHeader(doc, 'FLOWTASK - RELATÓRIO COMPLETO DO PROCESSO', [
+    ...(taskName ? [`Nome da tarefa: ${taskName}`] : []),
     `Processo: ${task.processNumber} | Emissão: ${emitedAt}`,
   ]);
 
@@ -47,7 +49,6 @@ export function exportProcessFullPDF(task: ProcessTask, stages: Stage[] = []) {
     ],
     [
       'CPF / CNPJ do Titular:', formatCpfCnpj(task.clientDoc),
-      'Nome da tarefa:', task.taskName?.trim() || '',
     ],
     [
       'Obra / Empreendimento:', task.enterprise,
