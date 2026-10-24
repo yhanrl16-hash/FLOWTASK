@@ -19,7 +19,7 @@ const profile=(id:string,email:string):AccountProfile=>({
 const departments:Department[]=[{id:'operations',name:'Operações',active:true},{id:'blocked',name:'Inativo',active:false}];
 const member=profile('member-1','member@example.com');
 const root=profile('root-1','yhanrl16@gmail.com');
-const html=renderToStaticMarkup(<AccountUsersTable users={[member,root]} currentUid={root.id} busy={false} onEdit={noop} onRemove={noop}/>);
+const html=renderToStaticMarkup(<AccountUsersTable users={[member,root]} currentUid={root.id} busy={false} onEdit={noop} onRemove={noop} onResetUsername={noop}/>);
 assert.equal(html.split('Excluir usuário').length-1,1,'apenas usuário não protegido pode ser excluído');
 assert.ok(html.includes('Administrador inicial protegido'));
 
