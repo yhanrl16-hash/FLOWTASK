@@ -1,10 +1,30 @@
-import {getFunctions, httpsCallable} from 'firebase/functions';
 import {auth} from './googleAuth';
 
 export type ZohoRecord = Record<string,string|number|boolean>;
 export type ZohoRecords = {records:ZohoRecord[];truncated:boolean;resourceId:string;worksheet:string};
-const call=<Input,Output>(name:string,data:Input):Promise<Output> =>
- httpsCallable<Input,Output>(getFunctions(auth.app),name)(data).then(r=>r.data);
+const ZOHO_WORKER='https://flowtask-zoho-api.yhanrl16.workers.dev';
+async function call<Input,Output>(path:string,data:Input):Promise<Output>{
+ const user=auth.currentUser;
+ if(!user)throw new Error('Entre no FLOWTASK para acessar a Zoho.');
+ const token=await user.getIdToken();
+ let response:Response;
+ try{
+  response=await fetch(ZOHO_WORKER+path,{
+   method:'POST',mode:'cors',redirect:'error',
+   headers:{'Authorization':'Bearer '+token,'Content-Type':'application/json'},
+   body:JSON.stringify(data)
+  });
+ }catch{throw new Error('Worker Zoho indisponível. Verifique a publicação e a configuração CORS no Cloudflare.');}
+ let payload:unknown;
+ try{payload=await response.json();}
+ catch{throw new Error('O Worker Zoho retornou uma resposta inválida.');}
+ if(!response.ok){
+  const message=(payload && typeof payload==='object' && 'message' in payload && typeof payload.message==='string')
+   ? payload.message:'O Worker Zoho não concluiu esta solicitação.';
+  throw new Error(message);
+ }
+ return payload as Output;
+}
 
 export function extractZohoResourceId(value:string):string{
  const text=value.trim();
@@ -18,8 +38,8 @@ export function extractZohoResourceId(value:string):string{
  }catch{/* Invalid URL */}
  throw new Error('Cole o ID da planilha ou um link seguro do Zoho Sheet.');
 }
-export const startZohoSheet=()=>call<Record<string,never>,{url:string}>('zohoSheetStart',{});
-export const zohoSheetStatus=()=>call<Record<string,never>,{connected:boolean;connectedAt:string|null}>('zohoSheetStatus',{});
-export const disconnectZohoSheet=()=>call<Record<string,never>,{connected:boolean}>('zohoSheetDisconnect',{});
+export const startZohoSheet=()=>call<Record<string,never>,{url:string}>('/api/connect',{});
+export const zohoSheetStatus=()=>call<Record<string,never>,{connected:boolean;connectedAt:string|null}>('/api/status',{});
+export const disconnectZohoSheet=()=>call<Record<string,never>,{connected:boolean}>('/api/disconnect',{});
 export const readZohoSheet=(resourceId:string,worksheet:string)=>
- call<{resourceId:string;worksheet:string},ZohoRecords>('zohoSheetReadRecords',{resourceId:extractZohoResourceId(resourceId),worksheet:worksheet.trim()});
+ call<{resourceId:string;worksheet:string},ZohoRecords>('/api/records',{resourceId:extractZohoResourceId(resourceId),worksheet:worksheet.trim()});
