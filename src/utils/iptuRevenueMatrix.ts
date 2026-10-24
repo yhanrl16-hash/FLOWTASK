@@ -20,7 +20,7 @@ export function updateMunicipalRevenue(
  if(!Number.isInteger(year)||year<1900||year>9999||!Number.isFinite(amount)||amount<0||!Number.isFinite(currentYear))throw Error('Valor ou exercício inválido.');
  const rounded=Math.round(amount*100)/100;
  if(id){
-  if(!items.some(i=>i.id===id&&i.year===year&&classifyMunicipalRevenue(i)===kind))throw Error('Receita não encontrada neste exercício.');
+  if(!items.some(i=>i.id===id&&(i.year??currentYear)===year&&classifyMunicipalRevenue(i)===kind))throw Error('Receita não encontrada neste exercício.');
   return items.map(i=>i.id===id?{...i,amount:rounded}:i);
  }
  const next=[...items];
