@@ -9,6 +9,9 @@ import {ConfiguredDataLists,ConfiguredProcessFields} from './ConfiguredProcessFi
 import {catalogListId,snapshotFieldLabels,allowedCostItems,isConfiguredLoteamento,resolveLoteamentoOption} from '../services/formCatalog';
 import {LoteamentoSelect} from './LoteamentoSelect';
 import { IptuPeriodFields, AdditionalRevenueFields } from './AdministrativeChargeFields';
+import {AdministrativeInstallmentFields} from './AdministrativeInstallmentFields';
+import {validateAdministrativeInstallments} from '../utils/administrativeInstallmentValidation';
+import type {AdministrativeInstallment} from '../utils/administrativeInstallmentValidation';
 import { optionalIptuPeriod, additionalRevenueTotal } from '../utils/administrativeCharges';
 import type { AdditionalRevenue, AnnualRevenue } from '../types';
 import { NewBadge } from './NewBadge';
@@ -205,6 +208,8 @@ export const NewProcessModal: React.FC<NewProcessModalProps> = ({
   const [cartorioCosts, setCartorioCosts] = useSessionDraftState<number>(currentUser.id,draftScope,'cartorioCosts',0);
 
   // IPTU proporcional
+  const [overdueInstallments,setOverdueInstallments]=useSessionDraftState<AdministrativeInstallment[]>(currentUser.id,draftScope,'overdueInstallments',[]);
+  const [notificationInstallments,setNotificationInstallments]=useSessionDraftState<AdministrativeInstallment[]>(currentUser.id,draftScope,'notificationInstallments',[]);
   const [iptuCosts, setIptuCosts] = useSessionDraftState<number>(currentUser.id,draftScope,'iptuCosts',0);
   const [iptuBase, setIptuBase] = useSessionDraftState<number>(currentUser.id,draftScope,'iptuBase',0);
   const [iptuDivisor,setIptuDivisor]=useSessionDraftState<number>(currentUser.id,draftScope,'iptuDivisor',360);
@@ -282,6 +287,10 @@ export const NewProcessModal: React.FC<NewProcessModalProps> = ({
       setFormError('Loteamento fora da lista. Selecione uma opção válida ou cadastre o novo loteamento em Configurações gerais → Cadastro e opções.');
       return;
     }
+    if(category==='Distrato Unilateral'||category==='Distrato Bilateral'){
+      const result=validateAdministrativeInstallments(overdueInstallments,notificationInstallments,{requireBoth:true});
+      if(!result.valid){setFormError(result.error);return;}
+    }
     setFormError(null);
 
     const nowIso = new Date().toISOString();
@@ -354,6 +363,7 @@ export const NewProcessModal: React.FC<NewProcessModalProps> = ({
         cartorioSentDate,
         cartorioReturnDate,
         cartorioStatus,
+        overdueInstallments, notificationInstallments,
         cartorioCostsAmount: cartorioCosts,
         iptuCostsAmount: iptuCosts,
         iptuBaseValue: iptuBase,
@@ -1186,6 +1196,7 @@ export const NewProcessModal: React.FC<NewProcessModalProps> = ({
               <label className="block text-xs font-semibold text-slate-700">Custas de Cartório (R$)
                 <input aria-label="Custas de Cartório" type="number" min="0" step="0.01" value={cartorioCosts} onChange={e => setCartorioCosts(Math.max(0, Number(e.target.value) || 0))} className="mt-1 w-full rounded border border-slate-300 p-2 text-sm" />
               </label>
+              <AdministrativeInstallmentFields overdue={overdueInstallments} notice={notificationInstallments} onOverdue={setOverdueInstallments} onNotice={setNotificationInstallments} requireBoth={true} />
               <IptuPeriodFields divisor={iptuDivisor} onDivisor={setIptuDivisor} category={category} startDate={iptuStartDate} items={iptuRevenueItems} onStartDate={setIptuStartDate} onItems={setIptuRevenueItems} date={calculationDate} annualBase={iptuBase} rate={iptuRate} onDate={setCalculationDate} onBase={setIptuBase} onRate={setIptuRate} />
               <AdditionalRevenueFields title="Demais custas (exceto IPTU e custas de cartório)" costsOnly category={category} base={cartorioCosts} items={costRevenueItems} onChange={setCostRevenueItems} />
         <AdditionalRevenueFields items={additionalRevenues} onChange={setAdditionalRevenues} /><p className="rounded bg-blue-50 p-3 text-sm font-bold">Total geral das receitas e custas: {formatBRL(iptuAdminCalc.totalPendingAmount + cartorioCosts + iptuCosts + 0 + additionalRevenueTotal(allowedCostItems(costRevenueItems,category)) + additionalRevenueTotal(additionalRevenues))}</p>
