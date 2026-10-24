@@ -1,10 +1,15 @@
 import {rowField} from '../utils/fieldPresence';
+import {formatCpfCnpj} from '../utils/cpfCnpj';
 import {RefundAllocation} from './RefundAllocation';
 import {FinancialSummary} from './FinancialSummary';
 import {legacyProvisionedPayment,resolvePaymentAllocations} from '../utils/paymentAllocations';
 import type {PaymentAllocations} from '../utils/paymentAllocations';
 import {allowedCostItems} from '../services/formCatalog';
 import { IptuPeriodFields, AdditionalRevenueFields } from './AdministrativeChargeFields';
+import {AdministrativeInstallmentFields} from './AdministrativeInstallmentFields';
+import {QuickSumInput} from './QuickSumInput';
+import {validateAdministrativeInstallments} from '../utils/administrativeInstallmentValidation';
+import type {AdministrativeInstallment} from '../utils/administrativeInstallmentValidation';
 import { optionalIptuPeriod, additionalRevenueTotal } from '../utils/administrativeCharges';
 import type { AdditionalRevenue, AnnualRevenue } from '../types';
 import { NewBadge } from './NewBadge';
@@ -25,7 +30,7 @@ const inputClass = 'w-full rounded-md border border-slate-200 bg-white px-3 py-1
 function MoneyInput({ value, onChange, label, fieldKey, className = '', readOnly = false }: { value: number; onChange: (value: number) => void; label: string; fieldKey?: string; className?: string; readOnly?: boolean }) {
   const [focused, setFocused] = useState(false);
   const [draft, setDraft] = useState('');
-  return <input data-collab-field={fieldKey} aria-label={label} readOnly={readOnly} type="text" inputMode="decimal" value={focused ? draft : value.toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })} onFocus={() => { setDraft(String(value).replace('.', ',')); setFocused(true); }} onChange={e => { const text = e.target.value; setDraft(text); const number = Number(text.includes(',') ? text.replace(/\./g, '').replace(',', '.') : text); if (Number.isFinite(number)) onChange(Math.max(0, number)); }} onBlur={() => setFocused(false)} className={className} />;
+  return <QuickSumInput><input data-collab-field={fieldKey} aria-label={label} readOnly={readOnly} type="text" inputMode="decimal" value={focused ? draft : value.toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })} onFocus={() => { setDraft(String(value).replace('.', ',')); setFocused(true); }} onChange={e => { const text = e.target.value; setDraft(text); const number = Number(text.includes(',') ? text.replace(/\./g, '').replace(',', '.') : text); if (Number.isFinite(number)) onChange(Math.max(0, number)); }} onBlur={() => setFocused(false)} className={className} /></QuickSumInput>;
 }
 function Detail({ label, value }: { label: string; value?: string }) {
   return <div><dt className="mb-0.5 text-[11px] text-slate-500">{label}</dt><dd className="break-words text-xs font-medium text-slate-800">{value || 'Não informado'}</dd></div>;
@@ -52,6 +57,9 @@ export function AdministrativeCancellationOverview({ task, userId, onSave, onExp
   const [iptuRevenueItems, setIptuRevenueItems] = useSessionDraftState<AnnualRevenue[]>(userId,draftScope,'iptuRevenueItems',initial?.iptuRevenueItems || []);
   const [costRevenueItems, setCostRevenueItems] = useSessionDraftState<AdditionalRevenue[]>(userId,draftScope,'costRevenueItems',initial?.costRevenueItems || []);
   const [additionalRevenues, setAdditionalRevenues] = useSessionDraftState<AdditionalRevenue[]>(userId,draftScope,'additionalRevenues',initial?.additionalRevenues || []);
+  const [overdueInstallments,setOverdueInstallments]=useSessionDraftState<AdministrativeInstallment[]>(userId,draftScope,'overdueInstallments',initial?.overdueInstallments || []);
+  const [notificationInstallments,setNotificationInstallments]=useSessionDraftState<AdministrativeInstallment[]>(userId,draftScope,'notificationInstallments',initial?.notificationInstallments || []);
+
   const iptuPeriod = optionalIptuPeriod(calculationDate, annualBase, adminRate, iptuStartDate, allowedCostItems(iptuRevenueItems,task.category),iptuDivisor);
   const effectiveIptu = calculationDate || periodTouched || iptuRevenueItems.length ? iptuPeriod.totalPendingAmount : iptu;
   const [notes, setNotes] = useSessionDraftState(userId,draftScope,'notes',initial?.administrativeNotes || '');
@@ -70,19 +78,22 @@ export function AdministrativeCancellationOverview({ task, userId, onSave, onExp
     hasConstruction: false, hadCartorioNotification: false, iptuCostsAmount: 0,
     ...initial,
     ...(task.category === 'Distrato Bilateral' ? { inspectionCost: 0, inspectionPhotoDate: '', inspectionNotes: '', hasInspectionPhoto: false, daysSincePhoto: 0, conferenceData: initial?.conferenceData ? { ...initial.conferenceData, rules: initial.conferenceData.rules.filter(rule => rule.ruleCategory !== 'vistoria') } : undefined } : {}),
+    overdueInstallments,notificationInstallments,
     cartorioCostsAmount: cartorio, iptuPendingAmount: effectiveIptu, wasteFeeProportionalAmount: waste,
     calculationDate, iptuBaseValue: annualBase, iptuAdminRate: adminRate, iptuYearDivisor:iptuDivisor, iptuProportionalMonths: iptuPeriod.proportionalMonths, additionalRevenues, iptuStartDate, iptuRevenueItems: allowedCostItems(iptuRevenueItems,task.category), costRevenueItems: allowedCostItems(costRevenueItems,task.category),
     provisionedRefundAmount: balance.finalAmount, refundBaseAmount: base, refundDeductions: deductions, refundFinalDueDate: finalDueDate,
     administrativeNotes: notes, requestDate, formalizationDate, terminationReason: reason, analystName: analyst,
   });
   const action = (exportPdf: boolean) => {
+    const invoiceCheck=validateAdministrativeInstallments(overdueInstallments,notificationInstallments,{requireBoth:overdueInstallments.length>0||notificationInstallments.length>0});
+    if(!invoiceCheck.valid){setError(invoiceCheck.error);return;}
     if (balance.finalAmount < 0) { setError('IPTU, custas e demais abatimentos excedem o valor a restituir. Ajuste os valores.'); return; }
     try { const update={paymentAllocations,...legacyProvisionedPayment(paymentAllocations)}; if (exportPdf) onExport(data(), update); else { onSave(data(), update); clearSessionDraftScope(userId,draftScope); setSaved(true); } setError(''); }
     catch { setError('Não foi possível concluir a operação. Tente novamente.'); }
   };
   return <div className="flowtask-admin space-y-5">
     <div className="grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-4">
-      <Card feature="customer-summary-v1" title="Cliente" icon={UserRound}><dl className="grid grid-cols-2 gap-x-3 gap-y-3"><div className="col-span-2"><Detail label="Nome completo" value={task.clientName} /></div><div className="col-span-2"><Detail label="CPF/CNPJ" value={task.clientDoc} /></div><Detail label="E-mail" value={field('E-mail')} /><Detail label="Telefone" value={field('Telefone')} /></dl></Card>
+      <Card feature="customer-summary-v1" title="Cliente" icon={UserRound}><dl className="grid grid-cols-2 gap-x-3 gap-y-3"><div className="col-span-2"><Detail label="Nome completo" value={task.clientName} /></div><div className="col-span-2"><Detail label="CPF/CNPJ" value={formatCpfCnpj(task.clientDoc)} /></div><Detail label="E-mail" value={field('E-mail')} /><Detail label="Telefone" value={field('Telefone')} /></dl></Card>
       <Card feature="property-address-v1" title="Imóvel / Empreendimento" icon={Building2}><dl className="grid grid-cols-2 gap-3"><div className="col-span-2"><Detail label="Empreendimento" value={task.enterprise || task.loteamento} /></div><Detail label="Quadra" value={task.quadra} /><Detail label="Lote" value={task.lote} /><div className="col-span-2"><Detail label="Endereço" value={address} /></div></dl></Card>
       <Card feature="sale-summary-v1" title="Venda / Contrato" icon={FileText}><dl className="grid grid-cols-2 gap-3"><Detail label="Código da venda" value={field('Venda')} /><Detail label="Data da venda" value={field('Data da venda')} /><Detail label="Valor de tabela" value={field('Valor de tabela')} /><Detail label="Forma de pagamento" value={field('Forma de pagamento')} /><div className="col-span-2"><Detail label="Status da unidade" value={field('Status da unidade')} /></div></dl></Card>
       <Card feature="expense-card-v1" title="Custas e encargos" icon={Coins}><div className="space-y-3">{[{ key:'admin.cartorioCosts', label: 'Custas de cartório', value: cartorio, change: setCartorio }, { key:'admin.iptuAmount', label: 'IPTU proporcional', value: effectiveIptu, change: setIptu }, { key:'admin.wasteAmount', label: 'Taxa de lixo', value: waste, change: setWaste }].map(item => <label key={item.label} className="flex items-center justify-between gap-2 text-xs text-slate-600"><span>{item.label}</span><div className="relative w-28 shrink-0"><span className="absolute left-2 top-2 text-xs">R$</span><MoneyInput fieldKey={item.key} label={item.label} readOnly={item.label === 'IPTU proporcional' && Boolean(calculationDate || periodTouched)} value={item.value} onChange={value => { setSaved(false); item.change(value); }} className={`${inputClass} pl-8 text-right text-xs`} /></div></label>)}</div></Card>
@@ -110,14 +121,17 @@ export function AdministrativeCancellationOverview({ task, userId, onSave, onExp
         {saved && <p role="status" className="text-right text-xs text-emerald-700">Dados administrativos salvos.</p>}{error && <p role="alert" className="text-sm text-rose-700">{error}</p>}
       </div>
     </div>
+    <AdministrativeInstallmentFields overdue={overdueInstallments} notice={notificationInstallments}
+      onOverdue={items=>{setSaved(false);setOverdueInstallments(items);}}
+      onNotice={items=>{setSaved(false);setNotificationInstallments(items);}}
+    />
     <details className="rounded-xl border border-slate-200 bg-white p-4 shadow-sm"><summary className="cursor-pointer text-sm font-bold text-[#15355f]">Receitas, IPTU e custas detalhadas<NewBadge feature="reference-layout-details-v1" label="Organização do painel"/></summary><div className="mt-4 grid grid-cols-1 gap-4 xl:grid-cols-2"><div className="space-y-4">        <IptuPeriodFields divisor={iptuDivisor} onDivisor={v=>{setSaved(false);setPeriodTouched(true);setIptuDivisor(v);}} clientName={task.clientName} enterprise={task.enterprise||task.loteamento} sale={field('Venda')} category={task.category} startDate={iptuStartDate} items={iptuRevenueItems} onStartDate={v => { setSaved(false); setPeriodTouched(true); setIptuStartDate(v); }} onItems={v => { setSaved(false); setPeriodTouched(true); setIptuRevenueItems(v); }} date={calculationDate} annualBase={annualBase} rate={adminRate} onDate={value => { setSaved(false); setPeriodTouched(true); setCalculationDate(value); }} onBase={value => { setSaved(false); setPeriodTouched(true); setAnnualBase(value); }} onRate={value => { setSaved(false); setPeriodTouched(true); setAdminRate(value); }} />
         <AdditionalRevenueFields title="Notificação via cartório e demais custas (exceto IPTU)" costsOnly category={task.category} base={cartorio} items={costRevenueItems} onChange={items => { setSaved(false); setCostRevenueItems(items); }} />
         <AdditionalRevenueFields items={additionalRevenues} onChange={items => { setSaved(false); setAdditionalRevenues(items); }} />
-        <p className="rounded bg-blue-50 p-3 text-sm font-bold">Total geral das receitas e custas: {formatBRL(effectiveIptu + cartorio + waste + (initial?.iptuCostsAmount || 0) + additionalRevenueTotal(allowedCostItems(costRevenueItems,task.category)) + additionalRevenueTotal(additionalRevenues))}</p>
+        
 </div><p className="self-start rounded-lg bg-blue-50 p-4 text-xs leading-relaxed text-blue-900">Confira os lançamentos antes de salvar. O resumo final abaixo discrimina cada receita e mostra o Provisionado, valor que será devolvido ao cliente.</p></div></details>
     <FinancialSummary source={{...task,adminCancellationData:data()}}
       paymentAllocations={paymentAllocations}
       onPaymentAllocationsChange={allocations=>{setSaved(false);setPaymentAllocations(allocations);}}/>
   </div>;
 }
-
