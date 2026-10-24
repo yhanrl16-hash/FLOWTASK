@@ -1,3 +1,4 @@
+import {formatCpfCnpj} from '../utils/cpfCnpj';
 import {uploadProcessAttachment} from '../services/driveAttachments';
 import {CollaborativeProcessScope} from './CollaborativeProcessScope';
 import {InstallmentMaintenanceView} from './InstallmentMaintenanceView';
@@ -734,8 +735,8 @@ export const ProcessDetailModal: React.FC<ProcessDetailModalProps> = ({
         <header className="shrink-0 px-4 pt-3 sm:px-6">
           <div className="mb-2 flex flex-wrap items-center justify-between gap-2 rounded-xl border border-slate-200 bg-white px-3 py-2">
             <div className="flex min-w-0 items-center gap-2 text-sm">
-              <span className="font-extrabold text-[#0c2447]">{task.category === 'Acordo Jurídico' ? 'Acordo Jurídico' : 'Cancelamento Administrativo'}</span>
-              <span className="font-mono text-xs font-semibold text-indigo-700">{task.processNumber}</span>
+              <h1 className="min-w-0 max-w-[65vw] truncate font-extrabold text-[#0c2447] sm:max-w-md lg:max-w-2xl" title={task.taskName} aria-label={`Nome da tarefa: ${task.taskName || 'Não informado'}`}>{task.taskName?.trim() || 'Tarefa sem nome'}</h1>
+              <span className="shrink-0 font-mono text-xs font-semibold text-indigo-700">{task.processNumber}</span>
               <span className="hidden text-xs text-slate-500 sm:inline">• {currentStage?.name || 'Etapa não informada'}</span>
             </div>
             <div className="flex items-center gap-2">
@@ -1066,8 +1067,8 @@ export const ProcessDetailModal: React.FC<ProcessDetailModalProps> = ({
                     <strong className="text-white text-xs truncate block" title={task.clientName}>{task.clientName}</strong>
                   </div>
                   <div className="p-2.5 rounded-lg bg-slate-800/80 border border-slate-700/60">
-                    <span className="text-[10px] uppercase font-bold text-slate-400 block">CPF do Titular</span>
-                    <strong className="text-white text-xs font-mono">{task.clientDoc}</strong>
+                    <span className="text-[10px] uppercase font-bold text-slate-400 block">CPF / CNPJ do Titular</span>
+                    <strong className="text-white text-xs font-mono">{formatCpfCnpj(task.clientDoc)}</strong>
                   </div>
                   <div className="p-2.5 rounded-lg bg-slate-800/80 border border-slate-700/60">
                     <span className="text-[10px] uppercase font-bold text-slate-400 block">Identificador</span>
@@ -1185,7 +1186,7 @@ export const ProcessDetailModal: React.FC<ProcessDetailModalProps> = ({
                     </div>
                     <div>
                       <span className="text-slate-500">CPF / CNPJ:</span>
-                      <div className="font-mono font-bold text-slate-800 mt-0.5">{task.clientDoc}</div>
+                      <div className="font-mono font-bold text-slate-800 mt-0.5">{formatCpfCnpj(task.clientDoc)}</div>
                     </div>
                     <div>
                       <span className="text-slate-500">Prioridade da Demanda:</span>
@@ -1471,7 +1472,7 @@ export const ProcessDetailModal: React.FC<ProcessDetailModalProps> = ({
                     </div>
 
                     <label className="flex items-center gap-1.5 text-xs text-slate-700 cursor-pointer">
-                      <input data-collab-field="comments.new.pending"
+                      <input data-collab-field="pending.new.description" data-collab-field="comments.new.pending"
                         type="checkbox"
                         checked={createAsPending}
                         onChange={(e) => setCreateAsPending(e.target.checked)}
@@ -1560,7 +1561,7 @@ export const ProcessDetailModal: React.FC<ProcessDetailModalProps> = ({
                       <div className="pl-9 pt-1">
                         {replyingToCommentId === comment.id ? (
                           <div className="space-y-2 bg-slate-50 p-3 rounded-lg border border-slate-200">
-                            <input
+                            <input data-collab-field="pending.new.deadline"
                               type="text"
                               value={replyText}
                               onChange={(e) => setReplyText(e.target.value)}
@@ -1634,7 +1635,7 @@ export const ProcessDetailModal: React.FC<ProcessDetailModalProps> = ({
                       <label className="block text-[11px] font-bold text-slate-600 mb-1">
                         Descrição da Pendência *
                       </label>
-                      <input data-collab-field="pending.new.description"
+                      <input
                         type="text"
                         value={newPendingDesc}
                         onChange={(e) => setNewPendingDesc(e.target.value)}
@@ -1666,7 +1667,7 @@ export const ProcessDetailModal: React.FC<ProcessDetailModalProps> = ({
                         <label className="block text-[11px] font-bold text-slate-600 mb-1">
                           Prazo Limite
                         </label>
-                        <input data-collab-field="pending.new.deadline"
+                        <input
                           type="date"
                           value={newPendingDeadline}
                           onChange={(e) => setNewPendingDeadline(e.target.value)}
@@ -2325,5 +2326,4 @@ export const ProcessDetailModal: React.FC<ProcessDetailModalProps> = ({
     </div>
   );
 };
-
 
