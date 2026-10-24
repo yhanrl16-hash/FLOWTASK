@@ -11,6 +11,7 @@ import { HoloAgreements } from './holograms/HoloAgreements';
 import { HoloFinancial } from './holograms/HoloFinancial';
 import { HoloAudit } from './holograms/HoloAudit';
 import { APP_VERSION } from '../services/releaseNotes';
+import {FlowtaskBrandMark} from './FlowtaskBrandMark';
 import { PolicyAcceptanceGate } from './PolicyAcceptanceGate';
 import { FLOWTASK_POLICIES } from '../content/flowtaskPolicies';
 import { hasAcceptedCurrentPolicy, registerPolicyAcceptance } from '../services/policyAcceptance';
@@ -113,8 +114,8 @@ export function AccessGate({children}:{children:React.ReactNode}){
  </div></div>
  <style>{`@keyframes ftLoginEntrance { from { opacity:0; transform:translateY(22px) scale(.97) } to { opacity:1; transform:translateY(0) scale(1) } } @keyframes ftLoginDot { 0%,100% { opacity:.4; transform:skewX(-12deg) scale(.85) } 45% { opacity:1; transform:skewX(-12deg) scale(1.12) } } @keyframes ftLoginLogoFloat { 0%,100% { transform:translateY(0) } 50% { transform:translateY(-4px) } } @media (prefers-reduced-motion: reduce) { .ft-login-panel,.ft-login-logo,.ft-login-dot { animation:none!important } }`}</style>
  <section className="ft-login-panel relative z-10 w-full max-w-md space-y-4 rounded-2xl bg-white p-7 shadow-xl" style={{animation:'ftLoginEntrance .65s ease-out both'}}>
- <div className="ft-login-logo flex items-center gap-2.5" style={{animation:'ftLoginLogoFloat 2.4s ease-in-out infinite'}}>
- <div className="grid grid-cols-2 gap-1" aria-hidden="true">{Array.from({length:6},(_,i)=><span key={i} className="ft-login-dot block h-3 w-3 -skew-x-12 rounded-[4px] bg-[#3487ff]" style={{animation:`ftLoginDot 1.8s ease-in-out ${i*.18}s infinite`}} />)}</div>
+ <div className="flex items-center gap-2.5">
+ <FlowtaskBrandMark size="lg"/>
  <h1 className="text-2xl font-extrabold text-blue-950">FLOWTASK</h1>
  </div><p className="text-xs font-medium text-slate-500">Gestão inteligente de processos <span className="ml-1 text-indigo-500">v{APP_VERSION}</span></p><h2 className="text-lg font-bold text-slate-800">{auth.currentUser?'Validação de acesso':mode==='activate'?'Criar acesso pela primeira vez':'Entrar no sistema'}</h2><p className="text-xs text-slate-500">{mode==='activate'?'Cadastre seu e-mail e senha, confirme o endereço e aguarde a autorização do administrador para acessar os processos.':'Entre com seu nome de usuário e senha ou utilize o acesso por e-mail/Google, conforme seu cadastro.'}</p>
 
