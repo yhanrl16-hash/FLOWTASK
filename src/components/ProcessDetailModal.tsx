@@ -1,3 +1,4 @@
+import {formatCpfCnpj} from '../utils/cpfCnpj';
 import {uploadProcessAttachment} from '../services/driveAttachments';
 import {InstallmentMaintenanceView} from './InstallmentMaintenanceView';
 import { NewBadge, useNewFeatures } from './NewBadge';
@@ -1064,8 +1065,8 @@ export const ProcessDetailModal: React.FC<ProcessDetailModalProps> = ({
                     <strong className="text-white text-xs truncate block" title={task.clientName}>{task.clientName}</strong>
                   </div>
                   <div className="p-2.5 rounded-lg bg-slate-800/80 border border-slate-700/60">
-                    <span className="text-[10px] uppercase font-bold text-slate-400 block">CPF do Titular</span>
-                    <strong className="text-white text-xs font-mono">{task.clientDoc}</strong>
+                    <span className="text-[10px] uppercase font-bold text-slate-400 block">CPF / CNPJ do Titular</span>
+                    <strong className="text-white text-xs font-mono">{formatCpfCnpj(task.clientDoc)}</strong>
                   </div>
                   <div className="p-2.5 rounded-lg bg-slate-800/80 border border-slate-700/60">
                     <span className="text-[10px] uppercase font-bold text-slate-400 block">Identificador</span>
@@ -1183,7 +1184,7 @@ export const ProcessDetailModal: React.FC<ProcessDetailModalProps> = ({
                     </div>
                     <div>
                       <span className="text-slate-500">CPF / CNPJ:</span>
-                      <div className="font-mono font-bold text-slate-800 mt-0.5">{task.clientDoc}</div>
+                      <div className="font-mono font-bold text-slate-800 mt-0.5">{formatCpfCnpj(task.clientDoc)}</div>
                     </div>
                     <div>
                       <span className="text-slate-500">Prioridade da Demanda:</span>
