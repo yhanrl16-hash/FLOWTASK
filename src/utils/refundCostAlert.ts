@@ -1,7 +1,7 @@
-import type {FinancialSummary} from './financialSummary';
+import type {buildFinancialSummary} from './financialSummary';
 
 /** Pure informational comparison; does not recalculate or block any refund. */
-export function refundCostAlert(summary:Pick<FinancialSummary,'base'|'chargeItems'>){
+export function refundCostAlert(summary:Pick<ReturnType<typeof buildFinancialSummary>,'base'|'chargeItems'>){
  const cents=(amount:number)=>Math.round((Number.isFinite(amount)?amount:0)*100);
  const refundCents=cents(summary.base);
  const costsCents=summary.chargeItems
