@@ -23,6 +23,8 @@ O código de interface não substitui políticas de acesso no Firestore nem vali
 
 | Área | Entrada | Arquivos a considerar em conjunto | Verificações |
 | --- | --- | --- | --- |
+| Nome de usuário sem e-mail | `AccessGate.tsx`, `UsernamePasswordChangeGate.tsx`, `Navbar.tsx` | `usernameCredentials.ts`, `accountAccess.ts`, `components/accounts/UsernameAccountSection.tsx`, `functions/index.js`, `firestore.rules` | `tests/usernameCredentials.test.ts`, `tests/usernameProvisioningIntegrity.test.mjs`, `tests/usernameLoginPanels.test.tsx` |
+| Alerta de custas versus restituição | `NewProcessModal.tsx`, `FinancialSummary.tsx` | `utils/refundCostAlert.ts`, `utils/refundDeductions.ts`, `utils/financialSummary.ts` | `tests/refundCostAlert.test.tsx`, `tests/financialSummary.test.tsx` |
 | Login, autorização | `AccessGate.tsx` | `accountAccess.ts`, `accessPolicy.ts`, `googleAuth.ts`, `firestore.rules` | `tests/accessPolicy.test.ts`, `tests/googleAuth.test.mjs` |
 | Políticas e aceite | `PolicyAcceptanceGate.tsx` | `flowtaskPolicies.ts`, `policyAcceptance.ts`, `AboutAppView.tsx`, `firestore.rules` | `tests/aboutTermsSession.test.tsx`, `tests/firestoreRulesIntegrity.test.mjs` |
 | Usuários, convites, departamentos | `AccountManagementView.tsx` | `components/accounts/*`, `accountAccess.ts`, `functions/index.js`, `firestore.rules` | `tests/accountManagementPanels.test.tsx`, `tests/accessRemovalIntegrity.test.mjs` |
