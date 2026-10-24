@@ -972,7 +972,14 @@ export function App() {
               {settingsTab === 'audit' && <div className="rounded-xl border bg-white p-5 space-y-4"><h2 className="text-lg font-semibold">Auditoria de processos</h2><p className="text-sm text-slate-600">Quando ativada, registra movimentações e exclusões em uma coleção separada no Firestore, preservando os registros após excluir processos.</p><label className="flex items-center gap-3"><input type="checkbox" checked={auditEnabled} disabled={currentUser.role!=='Administrador'} onChange={async e=>{try{await setAuditEnabled(e.target.checked);}catch(err){setAuditError(String(err));}}}/><span className="font-semibold">Ativar auditoria compartilhada</span></label>{auditError&&<p className="text-sm text-red-600">{auditError}</p>}</div>}
               {settingsTab === 'preferences' && <SystemPreferencesView isAdmin={currentUser.role === 'Administrador'} />}
               {settingsTab === 'report_templates' && <BlankReportTemplateSettings />}
-              {settingsTab === 'general' && <AdvancedSettingsView tasks={tasks} isAdmin={currentUser.role === 'Administrador'} accessToken={accessToken} />}
+              {settingsTab === 'general' && <>
+                <section className="space-y-3 rounded-xl border border-slate-200 bg-white p-5">
+                  <h2 className="text-lg font-bold text-blue-950">Ícone e aparência do FLOWTASK</h2>
+                  <p className="text-sm text-slate-600">Escolha uma imagem do computador para substituir os seis blocos do ícone animado. Ela ficará disponível na tela de login e no menu lateral deste navegador, sem alterar a marca dos relatórios.</p>
+                  <button type="button" onClick={()=>setShowBrandSettings(true)} className="rounded-lg bg-indigo-700 px-4 py-2 text-sm font-semibold text-white hover:bg-indigo-800">Selecionar imagem do PC ou restaurar ícone</button>
+                </section>
+                <AdvancedSettingsView tasks={tasks} isAdmin={currentUser.role === 'Administrador'} accessToken={accessToken}/>
+              </>}
               {settingsTab === 'accounts' && currentUser.role === 'Administrador' && <AccountManagementView />}
               {settingsTab === 'rules' && <RulesAndCalcConfigView />}
               {settingsTab === 'stages' && currentUser.role === 'Administrador' && (
