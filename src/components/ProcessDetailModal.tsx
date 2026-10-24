@@ -733,8 +733,8 @@ export const ProcessDetailModal: React.FC<ProcessDetailModalProps> = ({
         <header className="shrink-0 px-4 pt-3 sm:px-6">
           <div className="mb-2 flex flex-wrap items-center justify-between gap-2 rounded-xl border border-slate-200 bg-white px-3 py-2">
             <div className="flex min-w-0 items-center gap-2 text-sm">
-              <span className="font-extrabold text-[#0c2447]">{task.category === 'Acordo Jurídico' ? 'Acordo Jurídico' : 'Cancelamento Administrativo'}</span>
-              <span className="font-mono text-xs font-semibold text-indigo-700">{task.processNumber}</span>
+              <h1 className="min-w-0 max-w-[65vw] truncate font-extrabold text-[#0c2447] sm:max-w-md lg:max-w-2xl" title={task.taskName} aria-label={`Nome da tarefa: ${task.taskName || 'Não informado'}`}>{task.taskName?.trim() || 'Tarefa sem nome'}</h1>
+              <span className="shrink-0 font-mono text-xs font-semibold text-indigo-700">{task.processNumber}</span>
               <span className="hidden text-xs text-slate-500 sm:inline">• {currentStage?.name || 'Etapa não informada'}</span>
             </div>
             <div className="flex items-center gap-2">
