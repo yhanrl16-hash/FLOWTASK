@@ -28,7 +28,7 @@ const inputClass = 'w-full rounded-md border border-slate-200 bg-white px-3 py-1
 function MoneyInput({ value, onChange, label, className = '', readOnly = false }: { value: number; onChange: (value: number) => void; label: string; className?: string; readOnly?: boolean }) {
   const [focused, setFocused] = useState(false);
   const [draft, setDraft] = useState('');
-  return <input aria-label={label} readOnly={readOnly} type="text" inputMode="decimal" value={focused ? draft : value.toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })} onFocus={() => { setDraft(String(value).replace('.', ',')); setFocused(true); }} onChange={e => { const text = e.target.value; setDraft(text); const number = Number(text.includes(',') ? text.replace(/\./g, '').replace(',', '.') : text); if (Number.isFinite(number)) onChange(Math.max(0, number)); }} onBlur={() => setFocused(false)} className={className} />;
+  return <QuickSumInput><input aria-label={label} readOnly={readOnly} type="text" inputMode="decimal" value={focused ? draft : value.toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })} onFocus={() => { setDraft(String(value).replace('.', ',')); setFocused(true); }} onChange={e => { const text = e.target.value; setDraft(text); const number = Number(text.includes(',') ? text.replace(/\./g, '').replace(',', '.') : text); if (Number.isFinite(number)) onChange(Math.max(0, number)); }} onBlur={() => setFocused(false)} className={className} /></QuickSumInput>;
 }
 function Detail({ label, value }: { label: string; value?: string }) {
   return <div><dt className="mb-0.5 text-[11px] text-slate-500">{label}</dt><dd className="break-words text-xs font-medium text-slate-800">{value || 'Não informado'}</dd></div>;
