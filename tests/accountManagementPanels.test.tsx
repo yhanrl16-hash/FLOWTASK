@@ -1,0 +1,53 @@
+import assert from 'node:assert/strict';
+import React from 'react';
+import {renderToStaticMarkup} from 'react-dom/server';
+import type {AccountProfile,Department,AccessInvitation} from '../src/services/accessPolicy';
+import type {AccessRequest} from '../src/services/accountAccess';
+import {AccountUsersTable} from '../src/components/accounts/AccountUsersTable';
+import {AccountInvitationsSection} from '../src/components/accounts/AccountInvitationsSection';
+import {AccountDepartmentsSection} from '../src/components/accounts/AccountDepartmentsSection';
+import {AccountRemovalDialog} from '../src/components/accounts/AccountRemovalDialog';
+import {AccessRequestsSection} from '../src/components/accounts/AccessRequestsSection';
+import {EditAccountForm} from '../src/components/accounts/EditAccountForm';
+import {InviteUserForm} from '../src/components/accounts/InviteUserForm';
+
+const noop=()=>{};
+const profile=(id:string,email:string):AccountProfile=>({
+ id,name:'Pessoa de teste',email,role:'Responsável',department:'Operações',
+ departmentId:'operations',active:true,avatar:'',createdAt:'2026-01-01',updatedAt:'2026-01-01',
+});
+const departments:Department[]=[{id:'operations',name:'Operações',active:true},{id:'blocked',name:'Inativo',active:false}];
+const member=profile('member-1','member@example.com');
+const root=profile('root-1','yhanrl16@gmail.com');
+const html=renderToStaticMarkup(<AccountUsersTable users={[member,root]} currentUid={root.id} busy={false} onEdit={noop} onRemove={noop}/>);
+assert.equal(html.split('Excluir usuário').length-1,1,'apenas usuário não protegido pode ser excluído');
+assert.ok(html.includes('Administrador inicial protegido'));
+
+const invite:AccessInvitation={email:'new@example.com',name:'Convidada',role:'Responsável',department:'Operações',departmentId:'operations',active:true,claimedUid:null,updatedAt:'2026-01-01'};
+const inviteHtml=renderToStaticMarkup(<AccountInvitationsSection invites={[invite,{...invite,email:'used@example.com',claimedUid:'used-uid'}]} busy={false} onToggle={noop} onRemove={noop}/>);
+assert.ok(inviteHtml.includes('new@example.com'));
+assert.ok(!inviteHtml.includes('used@example.com'),'convites vinculados não são listados como pendentes');
+assert.ok(inviteHtml.includes('Excluir convite'));
+
+const departmentsHtml=renderToStaticMarkup(<AccountDepartmentsSection departments={departments} name="" busy={false} onNameChange={noop} onCreate={noop} onToggle={noop}/>);
+assert.ok(departmentsHtml.includes('Novo departamento'));
+assert.ok(!departmentsHtml.includes('>Desativar</button>')===false,'departamentos não protegidos admitem desativação');
+const pending:AccessRequest={uid:'req-1',name:'Solicitante',email:'req@example.com',status:'pending',createdAt:'2026-01-01',updatedAt:'2026-01-01'};
+const approved:AccessRequest={...pending,uid:'req-2',status:'approved'};
+const requestsHtml=renderToStaticMarkup(<AccessRequestsSection requests={[pending,approved]} departments={departments} roles={{}} departmentIds={{'req-1':'operations'}} currentUid={root.id} busy={false} onRoleChange={noop} onDepartmentChange={noop} onApprove={noop} onReject={noop} onRemove={noop}/>);
+assert.ok(requestsHtml.includes('Solicitações de primeiro acesso (1)'));
+assert.ok(requestsHtml.includes('Solicitações anteriores'));
+assert.ok(requestsHtml.includes('Excluir solicitação'));
+
+const denied=renderToStaticMarkup(<AccountRemovalDialog target={{kind:'account',name:member.name,email:member.email,uid:member.id}} confirmation="" busy={false} error="" onConfirmationChange={noop} onRemove={noop} onCancel={noop}/>);
+assert.ok(denied.includes('role="dialog"'));
+assert.match(denied,/disabled=""[^>]*>Confirmar remoção</);
+const ready=renderToStaticMarkup(<AccountRemovalDialog target={{kind:'invitation',name:invite.name,email:invite.email}} confirmation="EXCLUIR" busy={false} error="" onConfirmationChange={noop} onRemove={noop} onCancel={noop}/>);
+assert.ok(!/disabled=""[^>]*>Confirmar remoção</.test(ready),'exclusão só habilitada com confirmação');
+
+const editHtml=renderToStaticMarkup(<EditAccountForm editing={member} departments={departments} busy={false} onChange={noop} onSave={noop} onCancel={noop}/>);
+assert.ok(editHtml.includes('Permissões individuais do processo'));
+const newHtml=renderToStaticMarkup(<InviteUserForm name="" email="" role="Responsável" department="" departments={departments} permissions={[]} busy={false} generatedInvite={null} onNameChange={noop} onEmailChange={noop} onRoleChange={noop} onDepartmentChange={noop} onPermissionsChange={noop} onAuthorize={noop} onCopy={noop} onSend={noop}/>);
+assert.ok(newHtml.includes('Autorizar e gerar convite'));
+assert.ok(newHtml.includes('E-mail de login'));
+console.log('Componentes de gestão de contas: visualização, convites, solicitações, proteção e confirmação OK.');
