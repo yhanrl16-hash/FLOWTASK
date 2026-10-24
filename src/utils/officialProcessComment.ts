@@ -1,0 +1,166 @@
+import type {ProcessTask,InstallmentSimulation} from '../types';
+import {administrativeChargeSummary} from './administrativeCharges';
+import {buildFinancialSummary} from './financialSummary';
+
+/** Official standardized narratives only; this module does not alter accounting calculations. */
+const money=(value:number)=>new Intl.NumberFormat('pt-BR',{style:'currency',currency:'BRL'}).format(value);
+const amount=(v:unknown):v is number=>typeof v==='number'&&Number.isFinite(v);
+const positive=(v:unknown):v is number=>amount(v)&&Math.round(v*100)>0;
+const upper=(v:string|undefined)=>v?.trim().toLocaleUpperCase('pt-BR')||'';
+const dateBR=(value:string|undefined)=>{
+ if(!value)return '';
+ const match=/^(\d{4})-(\d{2})-(\d{2})/.exec(value.trim());
+ return match?`${match[3]}/${match[2]}/${match[1]}`:value.trim();
+};
+const cleanPart=(value:string|undefined,prefix:string)=>upper(value).replace(new RegExp(`^(?:${prefix})\\s*`,'i'),'').trim();
+const property=(task:ProcessTask)=>{
+ const quadra=cleanPart(task.quadra,'QUADRA|QD\\.?');
+ const lote=cleanPart(task.lote,'LOTE|LT\\.?');
+ const subdivision=upper(task.sublote||task.adminCancellationData?.sublote||task.agreementData?.sublote);
+ const lot=upper(task.loteamento||task.enterprise).replace(/^LOTEAMENTO\s+/,'');
+ const parts=[
+  upper(task.clientId)&&`ID DO CLIENTE: ${upper(task.clientId)}`,
+  upper(task.clientName),quadra&&`QUADRA ${quadra}`,lote&&`LOTE ${lote}`,
+  subdivision,lot&&`LOTEAMENTO ${lot}`
+ ].filter(Boolean);
+ return parts.length?parts.join(' - ')+'.':'';
+};
+const propertyShort=(task:ProcessTask)=>{
+ const quadra=cleanPart(task.quadra,'QUADRA|QD\\.?');
+ const lote=cleanPart(task.lote,'LOTE|LT\\.?');
+ return [upper(task.clientId)&&`ID CLIENTE: ${upper(task.clientId)}`,quadra&&`QUADRA ${quadra}`,lote&&`LOTE ${lote}`].filter(Boolean).join(' ');
+};
+/** Preserve explicitly-entered text, otherwise infer only years actually present in entered rows. */
+function years(value:string|undefined,entries:Array<{year?:number;amount:number;description?:string}>){
+ const input=upper(value);
+ if(input){
+  const match=[...input.matchAll(/\b(?:19|20)\d{2}\b/g)].map(x=>Number(x[0]));
+  if(match.length>=2)return `${Math.min(...match)} A ${Math.max(...match)}`;
+  return input.replace(/^(?:REF\.?\s*|DE\s*)+/,'');
+ }
+ const actual=[...new Set(entries.filter(x=>positive(x.amount)&&Number.isInteger(x.year)).map(x=>x.year!))].sort((a,b)=>a-b);
+ return actual.length>1?`${actual[0]} A ${actual.at(-1)}`:actual.length?String(actual[0]):'';
+}
+function taxPeriods(task:ProcessTask){
+ const a=task.adminCancellationData;
+ if(!a)return '';
+ const rows=a.iptuRevenueItems||[];
+ const lixo=rows.filter(x=>/\bLIXO\b|RESIDUOS|RESÍDUOS/i.test(x.description||'')||/lixo|waste/i.test(x.costTypeId||''));
+ const iptu=rows.filter(x=>!lixo.includes(x)&&!/\bCIP\b|ILUMINACAO|ILUMINAÇÃO/i.test(x.description||''));
+ const iptuYears=years(a.iptuYearsDescription,iptu);
+ const lixoYears=years(a.wasteFeeYearsDescription,lixo);
+ return [iptuYears&&`TAXA DE IPTU REF. ${iptuYears}`,lixoYears&&`LIXO REF. ${lixoYears}`].filter(Boolean).join(' E ');
+}
+const hasFinancialInput=(task:ProcessTask)=>{
+ const a=task.adminCancellationData,d=task.distratoData;
+ return a?.refundBaseAmount!==undefined||a?.provisionedRefundAmount!==undefined||
+ a?.provisionedAmount!==undefined||a?.refundDeductions?.length||
+ d?.totalToReceive!==undefined||d?.paidPrincipalAmount!==undefined;
+};
+const refundable=(task:ProcessTask)=>{
+ const a=task.adminCancellationData;
+ // Use the same provisioned value as the financial summary, not historical gross/retained values.
+ if(hasFinancialInput(task))return buildFinancialSummary(task).provisioned;
+ return amount(a?.provisionedRefundAmount)?a.provisionedRefundAmount:undefined;
+};
+function construction(task:ProcessTask){
+ const value=task.agreementData?.hasConstruction??task.adminCancellationData?.hasConstruction;
+ return typeof value==='boolean'?(value?'LOTE COM CONSTRUÇÃO.':'LOTE SEM CONSTRUÇÃO.'):'';
+}
+function iptuPayment(task:ProcessTask){
+ const a=task.agreementData||task.adminCancellationData;
+ if(typeof a?.hasIptuPayment!=='boolean')return '';
+ if(a.hasIptuPayment){
+  const value=a.iptuPaymentAmount;
+  return positive(value)?`PARA ESSE DISTRATO HAVERA PAGAMENTO DE IPTU NO VALOR DE ${money(value)}.`:
+   'PARA ESSE DISTRATO HAVERA PAGAMENTO DE IPTU.';
+ }
+ return 'PARA ESSE DISTRATO NAO HAVERA PAGAMENTO DE IPTU.';
+}
+const reason=(task:ProcessTask)=>upper(task.agreementData?.terminationReason||task.adminCancellationData?.terminationReason);
+const addReason=(task:ProcessTask)=>reason(task)?`MOTIVO DO CANCELAMENTO RELATADO PELO CLIENTE: ${reason(task).replace(/\.+$/,'')}.`:'';
+const validRows=(rows:InstallmentSimulation[]|undefined)=>rows?.filter(r=>positive(r.amount)&&r.number>0)||[];
+function rowsText(rows:InstallmentSimulation[],count:number,regular:number|undefined,due:string|undefined){
+ if(rows.length){
+  const parts=rows.map(r=>`PARCELA ${r.number} DE ${money(r.amount)}${r.dueDate?` COM VENCIMENTO EM ${dateBR(r.dueDate)}`:''}`);
+  return parts.join('; ')+'.';
+ }
+ if(count>0&&positive(regular)){
+  return `${count} ${count===1?'PARCELA':'PARCELAS'} DE ${money(regular)}${due?` COM VENCIMENTO INICIAL EM ${dateBR(due)}`:''}.`;
+ }
+ if(count>0&&due)return `${count} PARCELAS COM PRIMEIRO VENCIMENTO EM ${dateBR(due)}.`;
+ return '';
+}
+export function generateOfficialAdministrativeComment(task:ProcessTask):string {
+ const a=task.adminCancellationData,parts:string[]=['CONTRATO CANCELADO ADMINISTRATIVAMENTE (INADIMPLENCIA)'];
+ if(a?.hasInspectionPhoto!==undefined||a?.inspectionPhotoDate){
+  parts.push(`POSSUI VISTORIA COM FOTO - ${a?.hasInspectionPhoto??Boolean(a?.inspectionPhotoDate)?'SIM':'NAO'}`);
+ }
+ if(typeof a?.hasImprovements==='boolean'||typeof a?.hasConstruction==='boolean')
+  parts.push(`POSSUI BENFEITORIA - ${(a?.hasImprovements??a?.hasConstruction)?'SIM':'NAO'}`);
+ const refund=refundable(task);
+ if(amount(refund))parts.push(`CLIENTE TEM VALOR A SER RESTITUIDO: ${Math.round(refund*100)>0?'SIM':'NAO'}`);
+ if(a?.defaultingSinceDate)parts.push(`CLIENTE INADIMPLENTE DESDE: ${dateBR(a.defaultingSinceDate)}`);
+ const period=taxPeriods(task);
+ if(period)parts.push(period);
+ const short=propertyShort(task);
+ if(short)parts.push(short);
+ const subdivision=upper(task.sublote||a?.sublote),lot=upper(task.loteamento||task.enterprise).replace(/^LOTEAMENTO\s+/,'');
+ if(lot)parts.push(`LOTEAMENTO ${lot}${subdivision?` (${subdivision})`:''}`);
+ parts.push(upper(a?.forwardingStatusText)||'PROCESSO ENCAMINHADO PARA CONFERENCIA E APROVACAO');
+ const charges=a?administrativeChargeSummary(a):undefined;
+ const costs=charges?.costsAmount;
+ const taxes=positive(a?.iptuAndWasteTotalAmount)?a!.iptuAndWasteTotalAmount:
+    (charges?.iptuAmount||0)+(a?.wasteFeeProportionalAmount||0);
+ const valueLines=[
+  positive(costs)?`CUSTAS: ${money(costs)}`:'',
+  positive(taxes)?`${period||'IPTU E LIXO'}: ${money(taxes)}`:'',
+  amount(refund)?`PROVISIONADO: ${money(refund)}`:''
+ ].filter(Boolean);
+ if(valueLines.length)parts.push('VALORES',...valueLines);
+ return parts.join('\n');
+}
+export function generateOfficialJudicialComment(task:ProcessTask):string {
+ const a=task.agreementData;
+ const lines=['AUTORIZADO CANCELAMENTO DESTE CONTRATO - CONFORME ACORDO JUDICIAL.'];
+ if(!a)return lines.join('\n');
+ const gross=positive(a.agreementAmount)?a.agreementAmount:undefined;
+ const withheld=positive(a.iptuWithheldAmount)?a.iptuWithheldAmount:undefined;
+ const net=amount(a.netAmountToReceive)?a.netAmountToReceive:
+  amount(gross)?Math.max(0,Math.round((gross-(withheld||0))*100)/100):undefined;
+ if(amount(gross))lines.push(`O CLIENTE POSSUI ${money(gross)} A SEREM RESTITUIDOS.`);
+ if(withheld)lines.push(`DESSE MONTANTE, FOI RETIDO O VALOR DE ${money(withheld)}${a.iptuPeriod?`, REFERENTE AO IPTU DE ${upper(a.iptuPeriod)}`:''}, JA QUITADO PELA EMPRESA.`);
+ if(amount(net))lines.push(`DESSA FORMA, O VALOR LIQUIDO A SER DEVOLVIDO AO CLIENTE E DE ${money(net)}.`);
+ const applicant=validRows(a.applicantInstallments);
+ const count=a.installmentsCount||applicant.length;
+ const installment=rowsText(applicant,count,a.installmentAmount,a.firstDueDate);
+ if(installment&&amount(net)&&net>0)lines.push(`O PAGAMENTO SERA REALIZADO EM ${count} ${count===1?'PARCELA':'PARCELAS'}, SENDO:\n${installment}`);
+ const legalFees=positive(a.lawyerFeesAmount)?a.lawyerFeesAmount:undefined;
+ if(legalFees){
+  lines.push('PARA ESSE DISTRATO HAVERA PAGAMENTO DE HONORARIOS ADVOCATICIOS, SENDO:');
+  const lawyer=validRows(a.lawyerInstallments);
+  const lawyerCount=a.lawyerInstallmentsCount||lawyer.length||1;
+  const feeText=rowsText(lawyer,lawyerCount,a.lawyerInstallmentAmount||
+    (lawyerCount===1?legalFees:undefined),a.lawyerFirstDueDate);
+  if(feeText)lines.push(feeText);
+  else lines.push(`HONORARIOS: ${money(legalFees)}.`);
+ }
+ for(const item of [construction(task),iptuPayment(task),addReason(task),property(task)])if(item)lines.push(item);
+ return lines.join('\n');
+}
+export function generateOfficialBilateralComment(task:ProcessTask):string {
+ const refund=refundable(task),lines=['AUTORIZADO CANCELAMENTO DESTE CONTRATO.'];
+ const structure=construction(task);
+ if(structure)lines.push(structure);
+ if(amount(refund)){
+  lines.push(refund<=0?'NAO HA VALORES PARA SEREM RESTITUIDOS.':
+   `CLIENTE TEM ${money(refund)} A SER RESTITUIDO.`);
+ }
+ for(const line of [iptuPayment(task),addReason(task),property(task)])if(line)lines.push(line);
+ return lines.join('\n');
+}
+export function generateOfficialProcessComment(task:ProcessTask):string {
+ if(task.category==='Acordo Jurídico')return generateOfficialJudicialComment(task);
+ if(task.category==='Distrato Bilateral')return generateOfficialBilateralComment(task);
+ return generateOfficialAdministrativeComment(task);
+}
