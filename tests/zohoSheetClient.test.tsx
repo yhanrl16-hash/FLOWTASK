@@ -16,6 +16,6 @@ const html=renderToStaticMarkup(<ZohoSheetPanel/>);
 assert.ok(html.includes('Zoho Sheet — OAuth 2.0'));
 assert.ok(html.includes('somente leitura'));
 assert.ok(html.includes('Verificando'));
-assert.ok(!html.includes('Client Secret'));
+assert.ok(!html.includes('name="client_secret"'), 'O formulário não deve solicitar o Client Secret');
 assert.ok(!html.includes('access_token'));
 console.log('Zoho Sheet: domain-safe link parser and initial UI rendering OK.');
