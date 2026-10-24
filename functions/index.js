@@ -219,9 +219,16 @@ const validUsernamePassword = password => typeof password === "string"
   && /[a-z]/.test(password) && /[A-Z]/.test(password)
   && /[0-9]/.test(password) && /[^A-Za-z0-9]/.test(password);
 const newTemporaryPassword = () => randomBytes(30).toString("base64url") + "A9!z";
+async function requireCurrentPolicy(request) {
+  const acceptance=await db.collection("flowtaskPolicyAcceptances")
+    .doc(request.auth.uid + "_2026-10-22-01").get();
+  if (!acceptance.exists) fail("permission-denied", "Confirme as políticas de privacidade antes de administrar contas.");
+}
+
 
 exports.createUsernameAccount = onCall(async request => {
-  const creator = await requireAdmin(request);
+  await requireAdmin(request);
+  await requireCurrentPolicy(request);
   const username = String(request.data?.username || "").trim().toLowerCase();
   const name = String(request.data?.name || "").trim();
   const role = request.data?.role;
@@ -267,6 +274,7 @@ exports.createUsernameAccount = onCall(async request => {
 
 exports.resetUsernamePassword = onCall(async request => {
   await requireAdmin(request);
+  await requireCurrentPolicy(request);
   const uid=String(request.data?.uid || "");
   if (!uid || uid.includes("/") || uid === request.auth.uid) fail("invalid-argument", "Conta inválida.");
   const ref=db.collection("flowtaskAccounts").doc(uid);
