@@ -1,5 +1,6 @@
 import { CpfCnpjInput } from './CpfCnpjInput';
 import { loadClientBlockCatalog } from '../services/clientBlocks';
+import {CollaborativeProcessScope} from './CollaborativeProcessScope';
 import {FinancialSummary} from './FinancialSummary';
 import {legacyProvisionedPayment,resolvePaymentAllocations} from '../utils/paymentAllocations';
 import type {PaymentAllocations} from '../utils/paymentAllocations';
@@ -610,6 +611,7 @@ export const EditProcessModal: React.FC<EditProcessModalProps> = ({
   return (
     <div className="flowtask-form-overlay fixed inset-0 z-50 bg-slate-900/35 backdrop-blur-xs flex items-center justify-center p-3 sm:p-5 overflow-y-auto">
       <div className="bg-white rounded-2xl shadow-2xl border border-slate-200 w-full max-w-5xl max-h-[92vh] flex flex-col overflow-hidden my-auto">
+        <CollaborativeProcessScope user={currentUser} processId={task.id}>
         {/* Header */}
         <div className="p-4 sm:p-5 border-b border-slate-200 bg-white text-slate-900 flex items-center justify-between shrink-0">
           <div className="flex items-center gap-3">
@@ -673,7 +675,7 @@ export const EditProcessModal: React.FC<EditProcessModalProps> = ({
         {/* Form Body */}
         <form onSubmit={handleSubmit} className="flex-1 overflow-y-auto p-4 sm:p-6 space-y-4">
           <ConfiguredDataLists/>
-          <label className="block text-xs font-semibold text-slate-700">Departamento<input list={catalogListId("department")} aria-label="Departamento" value={department} onChange={e=>setDepartment(e.target.value)} className="mt-1 w-full rounded border border-slate-300 p-2 text-sm"/></label>
+          <label className="block text-xs font-semibold text-slate-700">Departamento<input data-collab-field="department" list={catalogListId("department")} aria-label="Departamento" value={department} onChange={e=>setDepartment(e.target.value)} className="mt-1 w-full rounded border border-slate-300 p-2 text-sm"/></label>
           <ConfiguredProcessFields category={category} values={customValues} onChange={setCustomValues}/>
           {error && (
             <div className="p-3 bg-rose-50 border border-rose-200 rounded-xl text-xs text-rose-800 flex items-center gap-2 font-bold">
@@ -727,7 +729,7 @@ export const EditProcessModal: React.FC<EditProcessModalProps> = ({
                   <label className="block text-[11px] font-bold text-slate-700 mb-1">
                     Nome da Tarefa *
                   </label>
-                  <input list={catalogListId("taskName")}
+                  <input data-collab-field="taskName" list={catalogListId("taskName")}
                     type="text"
                     value={taskName}
                     onChange={(e) => setTaskName(e.target.value)}
@@ -740,7 +742,7 @@ export const EditProcessModal: React.FC<EditProcessModalProps> = ({
                   <label className="block text-[11px] font-bold text-slate-700 mb-1">
                     Identificador do Processo *
                   </label>
-                  <input list={catalogListId("processNumber")}
+                  <input data-collab-field="processNumber" list={catalogListId("processNumber")}
                     type="text"
                     value={processNumber}
                     onChange={(e) => setProcessNumber(e.target.value)}
@@ -753,7 +755,7 @@ export const EditProcessModal: React.FC<EditProcessModalProps> = ({
                   <label className="block text-[11px] font-bold text-slate-700 mb-1">
                     Etapa Atual
                   </label>
-                  <select
+                  <select data-collab-field="currentStageId"
                     value={currentStageId}
                     onChange={(e) => setCurrentStageId(e.target.value)}
                     className="w-full text-xs p-2.5 bg-slate-50 border border-slate-300 rounded-lg font-semibold"
@@ -770,7 +772,7 @@ export const EditProcessModal: React.FC<EditProcessModalProps> = ({
                   <label className="block text-[11px] font-bold text-slate-700 mb-1">
                     Prioridade
                   </label>
-                  <select
+                  <select data-collab-field="priority"
                     value={priority}
                     onChange={(e) => setPriority(e.target.value as Priority)}
                     className="w-full text-xs p-2.5 bg-slate-50 border border-slate-300 rounded-lg font-bold"
@@ -786,7 +788,7 @@ export const EditProcessModal: React.FC<EditProcessModalProps> = ({
                   <label className="block text-[11px] font-bold text-slate-700 mb-1">
                     Responsável Atual
                   </label>
-                  <select
+                  <select data-collab-field="currentAssignee"
                     value={currentAssignee}
                     onChange={(e) => handleAssigneeChange(e.target.value)}
                     className="w-full text-xs p-2.5 bg-slate-50 border border-slate-300 rounded-lg font-semibold"
@@ -804,7 +806,7 @@ export const EditProcessModal: React.FC<EditProcessModalProps> = ({
                 <label className="block text-[11px] font-bold text-slate-700 mb-1">
                   Descrição
                 </label>
-                <textarea
+                <textarea data-collab-field="description"
                   rows={2}
                   value={description}
                   onChange={(e) => setDescription(e.target.value)}
@@ -826,7 +828,7 @@ export const EditProcessModal: React.FC<EditProcessModalProps> = ({
                   <label className="block text-[11px] font-bold text-slate-700 mb-1">
                     ID do Cliente
                   </label>
-                  <input list={catalogListId("clientId")}
+                  <input data-collab-field="clientId" list={catalogListId("clientId")}
                     type="text"
                     value={clientId}
                     onChange={(e) => setClientId(e.target.value)}
@@ -838,7 +840,7 @@ export const EditProcessModal: React.FC<EditProcessModalProps> = ({
                   <label className="block text-[11px] font-bold text-slate-700 mb-1">
                     Nome do Titular
                   </label>
-                  <input list={catalogListId("clientName")}
+                  <input data-collab-field="clientName" list={catalogListId("clientName")}
                     type="text"
                     value={clientName}
                     onChange={(e) => setClientName(e.target.value)}
@@ -850,7 +852,7 @@ export const EditProcessModal: React.FC<EditProcessModalProps> = ({
                   <label className="block text-[11px] font-bold text-slate-700 mb-1">
                     CPF / CNPJ do Titular
                   </label>
-                  <CpfCnpjInput aria-label="CPF ou CNPJ do titular" list={catalogListId("clientDoc")}
+                  <CpfCnpjInput data-collab-field="clientDoc" aria-label="CPF ou CNPJ do titular" list={catalogListId("clientDoc")}
                     value={clientDoc}
                     onValueChange={setClientDoc}
                     className="w-full text-xs p-2.5 bg-slate-50 border border-slate-300 rounded-lg font-mono"
@@ -861,7 +863,7 @@ export const EditProcessModal: React.FC<EditProcessModalProps> = ({
                   <label className="block text-[11px] font-bold text-slate-700 mb-1">
                     Identificador *
                   </label>
-                  <input list={catalogListId("processNumber")}
+                  <input data-collab-field="processNumber" list={catalogListId("processNumber")}
                     type="text"
                     value={processNumber}
                     onChange={(e) => setProcessNumber(e.target.value)}
@@ -874,7 +876,7 @@ export const EditProcessModal: React.FC<EditProcessModalProps> = ({
                   <label className="block text-[11px] font-bold text-slate-700 mb-1">
                     Obra / Empreendimento
                   </label>
-                  <input list={catalogListId("enterprise")}
+                  <input data-collab-field="enterprise" list={catalogListId("enterprise")}
                     type="text"
                     value={enterprise}
                     onChange={(e) => setEnterprise(e.target.value)}
@@ -896,7 +898,7 @@ export const EditProcessModal: React.FC<EditProcessModalProps> = ({
                 <div className="grid grid-cols-3 gap-2">
                   <div>
                     <label className="block text-[11px] font-bold text-slate-700 mb-1">Quadra</label>
-                    <input list={catalogListId("quadra")}
+                    <input data-collab-field="quadra" list={catalogListId("quadra")}
                       type="text"
                       value={quadra}
                       onChange={(e) => setQuadra(e.target.value)}
@@ -905,7 +907,7 @@ export const EditProcessModal: React.FC<EditProcessModalProps> = ({
                   </div>
                   <div>
                     <label className="block text-[11px] font-bold text-slate-700 mb-1">Lote</label>
-                    <input list={catalogListId("lote")}
+                    <input data-collab-field="lote" list={catalogListId("lote")}
                       type="text"
                       value={lote}
                       onChange={(e) => setLote(e.target.value)}
@@ -914,7 +916,7 @@ export const EditProcessModal: React.FC<EditProcessModalProps> = ({
                   </div>
                   <div>
                     <label className="block text-[11px] font-bold text-slate-700 mb-1">Sublote / Etapa</label>
-                    <input list={catalogListId("sublote")}
+                    <input data-collab-field="sublote" list={catalogListId("sublote")}
                       type="text"
                       value={sublote}
                       onChange={(e) => setSublote(e.target.value)}
@@ -928,7 +930,7 @@ export const EditProcessModal: React.FC<EditProcessModalProps> = ({
                   <label className="block text-[11px] font-bold text-slate-700 mb-1">
                     SPE / Incorporadora Responsável
                   </label>
-                  <input list={catalogListId("companySpe")}
+                  <input data-collab-field="companySpe" list={catalogListId("companySpe")}
                     type="text"
                     value={companySpe}
                     onChange={(e) => setCompanySpe(e.target.value)}
@@ -945,7 +947,7 @@ export const EditProcessModal: React.FC<EditProcessModalProps> = ({
               <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3">
                 <div>
                   <label className="block text-[10px] font-bold text-slate-700 mb-1">Principal (R$)</label>
-                  <QuickSumInput><input
+                  <QuickSumInput><input data-collab-field="distrato.paidPrincipalAmount"
                     type="number"
                     step="0.01"
                     min="0"
@@ -956,7 +958,7 @@ export const EditProcessModal: React.FC<EditProcessModalProps> = ({
                 </div>
                 <div>
                   <label className="block text-[10px] font-bold text-slate-700 mb-1">Juros (R$)</label>
-                  <QuickSumInput><input
+                  <QuickSumInput><input data-collab-field="distrato.contractInterestAmount"
                     type="number"
                     step="0.01"
                     min="0"
@@ -967,7 +969,7 @@ export const EditProcessModal: React.FC<EditProcessModalProps> = ({
                 </div>
                 <div>
                   <label className="block text-[10px] font-bold text-slate-700 mb-1">Correção (R$)</label>
-                  <QuickSumInput><input
+                  <QuickSumInput><input data-collab-field="distrato.monetaryCorrectionAmount"
                     type="number"
                     step="0.01"
                     min="0"
@@ -978,7 +980,7 @@ export const EditProcessModal: React.FC<EditProcessModalProps> = ({
                 </div>
                 <div>
                   <label className="block text-[10px] font-bold text-slate-700 mb-1">Acréscimo (R$)</label>
-                  <QuickSumInput><input
+                  <QuickSumInput><input data-collab-field="distrato.additionAmount"
                     type="number"
                     step="0.01"
                     min="0"
@@ -989,7 +991,7 @@ export const EditProcessModal: React.FC<EditProcessModalProps> = ({
                 </div>
                 <div>
                   <label className="block text-[10px] font-bold text-slate-700 mb-1">Desconto (R$)</label>
-                  <QuickSumInput><input
+                  <QuickSumInput><input data-collab-field="distrato.discountAmount"
                     type="number"
                     step="0.01"
                     min="0"
@@ -1000,7 +1002,7 @@ export const EditProcessModal: React.FC<EditProcessModalProps> = ({
                 </div>
                 <div>
                   <label className="block text-[10px] font-bold text-slate-700 mb-1">Cessão (R$)</label>
-                  <QuickSumInput><input
+                  <QuickSumInput><input data-collab-field="distrato.assignmentOfRightsAmount"
                     type="number"
                     step="0.01"
                     min="0"
@@ -1021,7 +1023,7 @@ export const EditProcessModal: React.FC<EditProcessModalProps> = ({
                     {retentionPct}%
                   </span>
                 </div>
-                <input
+                <input data-collab-field="distrato.retentionPercentage"
                   type="range"
                   min="0"
                   max="100"
@@ -1058,7 +1060,7 @@ export const EditProcessModal: React.FC<EditProcessModalProps> = ({
                       <label className="block text-[11px] font-bold text-slate-700 mb-1">
                         Valor do Acordo (R$)
                       </label>
-                      <QuickSumInput><input
+                      <QuickSumInput><input data-collab-field="agreement.agreementAmount"
                         type="number"
                         step="0.01"
                         min="0"
@@ -1071,7 +1073,7 @@ export const EditProcessModal: React.FC<EditProcessModalProps> = ({
                       <label className="block text-[11px] font-bold text-slate-700 mb-1">
                         Valor Retido de IPTU (R$)
                       </label>
-                      <QuickSumInput><input
+                      <QuickSumInput><input data-collab-field="agreement.iptuWithheldAmount"
                         type="number"
                         step="0.01"
                         min="0"
@@ -1084,7 +1086,7 @@ export const EditProcessModal: React.FC<EditProcessModalProps> = ({
                       <label className="block text-[11px] font-bold text-slate-700 mb-1">
                         Período do IPTU Retido
                       </label>
-                      <input list={catalogListId("iptuPeriod")}
+                      <input data-collab-field="agreement.iptuPeriod" list={catalogListId("iptuPeriod")}
                         type="text"
                         value={iptuPeriod}
                         onChange={(e) => setIptuPeriod(e.target.value)}
@@ -1096,7 +1098,7 @@ export const EditProcessModal: React.FC<EditProcessModalProps> = ({
                       <label className="block text-[11px] font-bold text-slate-700 mb-1">
                         Qtd Parcelas Requerente
                       </label>
-                      <input
+                      <input data-collab-field="agreement.installmentsCount"
                         type="number"
                         min="1"
                         value={installmentsCount}
@@ -1108,7 +1110,7 @@ export const EditProcessModal: React.FC<EditProcessModalProps> = ({
                       <label className="block text-[11px] font-bold text-slate-700 mb-1">
                         1º Vencimento Requerente
                       </label>
-                      <input
+                      <input data-collab-field="agreement.firstDueDate"
                         type="date"
                         value={firstDueDate}
                         onChange={(e) => setFirstDueDate(e.target.value)}
@@ -1129,7 +1131,7 @@ export const EditProcessModal: React.FC<EditProcessModalProps> = ({
                     <div className="flex items-center justify-between">
                       <span className="text-xs font-bold text-slate-800">Honorários do Advogado</span>
                       <div className="flex items-center gap-1.5">
-                        <input
+                        <input data-collab-field="agreement.hasLawyerFeesOutsideAgreement"
                           type="checkbox"
                           id="editLawyerCheck"
                           checked={hasLawyerFees}
@@ -1146,7 +1148,7 @@ export const EditProcessModal: React.FC<EditProcessModalProps> = ({
                       <div className="grid grid-cols-1 sm:grid-cols-3 gap-2 text-xs">
                         <div>
                           <span className="text-slate-500 text-[10px] block">Valor dos Honorários:</span>
-                          <QuickSumInput><input
+                          <QuickSumInput><input data-collab-field="agreement.lawyerFeesAmount"
                             type="number"
                             step="0.01"
                             value={lawyerFeesAmount}
@@ -1156,7 +1158,7 @@ export const EditProcessModal: React.FC<EditProcessModalProps> = ({
                         </div>
                         <div>
                           <span className="text-slate-500 text-[10px] block">Parcelas Advogado:</span>
-                          <input
+                          <input data-collab-field="agreement.lawyerInstallmentsCount"
                             type="number"
                             min="1"
                             value={lawyerInstallmentsCount}
@@ -1166,7 +1168,7 @@ export const EditProcessModal: React.FC<EditProcessModalProps> = ({
                         </div>
                         <div>
                           <span className="text-slate-500 text-[10px] block">1º Vencimento:</span>
-                          <input
+                          <input data-collab-field="agreement.lawyerFirstDueDate"
                             type="date"
                             value={lawyerFirstDueDate}
                             onChange={(e) => setLawyerFirstDueDate(e.target.value)}
@@ -1201,7 +1203,7 @@ export const EditProcessModal: React.FC<EditProcessModalProps> = ({
                       <label className="block text-[11px] font-bold text-slate-700 mb-1">
                         Data que foi Tirada a Foto *
                       </label>
-                      <input
+                      <input data-collab-field="admin.inspectionPhotoDate"
                         type="date"
                         value={photoDate}
                         onChange={(e) => setPhotoDate(e.target.value)}
@@ -1212,7 +1214,7 @@ export const EditProcessModal: React.FC<EditProcessModalProps> = ({
                       <label className="block text-[11px] font-bold text-slate-700 mb-1">
                         Custo da Vistoria (R$)
                       </label>
-                      <QuickSumInput><input
+                      <QuickSumInput><input data-collab-field="admin.inspectionCost"
                         type="number"
                         step="0.01"
                         value={inspectionCost}
@@ -1236,7 +1238,7 @@ export const EditProcessModal: React.FC<EditProcessModalProps> = ({
                   </div>
 
               <label className="block text-xs font-semibold text-slate-700">Custas de Cartório (R$)
-                <QuickSumInput><input aria-label="Custas de Cartório" type="number" min="0" step="0.01" value={cartorioCosts} onChange={e => setCartorioCosts(Math.max(0, Number(e.target.value) || 0))} className="mt-1 w-full rounded border border-slate-300 p-2 text-sm" /></QuickSumInput>
+                <QuickSumInput><input data-collab-field="admin.cartorioCosts" aria-label="Custas de Cartório" type="number" min="0" step="0.01" value={cartorioCosts} onChange={e => setCartorioCosts(Math.max(0, Number(e.target.value) || 0))} className="mt-1 w-full rounded border border-slate-300 p-2 text-sm" /></QuickSumInput>
               </label>
               <AdministrativeInstallmentFields overdue={overdueInstallments} notice={notificationInstallments} onOverdue={setOverdueInstallments} onNotice={setNotificationInstallments} requireBoth={overdueInstallments.length>0||notificationInstallments.length>0} />
               <IptuPeriodFields divisor={iptuDivisor} onDivisor={setIptuDivisor} category={category} startDate={iptuStartDate} items={iptuRevenueItems} onStartDate={setIptuStartDate} onItems={setIptuRevenueItems} date={calculationDate} annualBase={iptuBase} rate={iptuRate} onDate={setCalculationDate} onBase={setIptuBase} onRate={setIptuRate} />
@@ -1256,7 +1258,7 @@ export const EditProcessModal: React.FC<EditProcessModalProps> = ({
                   <span className="text-xs font-bold text-sky-950 block">Módulo de Pagamento Bancário</span>
                   <span className="text-[11px] text-sky-700">Habilite dados para ordem de pagamento</span>
                 </div>
-                <input
+                <input data-collab-field="hasPayment"
                   type="checkbox"
                   id="hasPaymentCheck"
                   checked={hasPayment}
@@ -1269,7 +1271,7 @@ export const EditProcessModal: React.FC<EditProcessModalProps> = ({
                 <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 text-xs">
                   <div>
                     <label className="block text-[11px] font-bold text-slate-700 mb-1">Valor (R$)</label>
-                    <QuickSumInput><input
+                    <QuickSumInput><input data-collab-field="paymentAmount"
                       type="number"
                       step="0.01"
                       value={paymentAmount}
@@ -1279,7 +1281,7 @@ export const EditProcessModal: React.FC<EditProcessModalProps> = ({
                   </div>
                   <div>
                     <label className="block text-[11px] font-bold text-slate-700 mb-1">Forma</label>
-                    <select
+                    <select data-collab-field="paymentType"
                       value={paymentType}
                       onChange={(e) => setPaymentType(e.target.value as PaymentMethod)}
                       className="w-full p-2 bg-slate-50 border border-slate-300 rounded-lg"
@@ -1292,7 +1294,7 @@ export const EditProcessModal: React.FC<EditProcessModalProps> = ({
                   </div>
                   <div>
                     <label className="block text-[11px] font-bold text-slate-700 mb-1">Vencimento</label>
-                    <input
+                    <input data-collab-field="paymentDueDate"
                       type="date"
                       value={paymentDueDate}
                       onChange={(e) => setPaymentDueDate(e.target.value)}
@@ -1370,6 +1372,7 @@ export const EditProcessModal: React.FC<EditProcessModalProps> = ({
             </div>
           </div>
         )}
+        </CollaborativeProcessScope>
       </div>
     </div>
   );

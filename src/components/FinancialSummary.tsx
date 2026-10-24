@@ -25,13 +25,13 @@ function PaymentCells({id,label,allocations,onChange}:PaymentCellProps){
  return <>
   <td className="w-36 min-w-32 p-1.5">
    {onChange
-    ? <input aria-label={dateLabel} type="date" value={details.paymentDate} onChange={e=>update({paymentDate:e.target.value})} className={inputClass}/>
-    : <span aria-label={dateLabel} className="whitespace-nowrap text-xs">{details.paymentDate?details.paymentDate.split('-').reverse().join('/'):''}</span>}
+    ? <input data-collab-field={`paymentAllocations.${id}.paymentDate`} aria-label={dateLabel} type="date" value={details.paymentDate} onChange={e=>update({paymentDate:e.target.value})} className={inputClass}/>
+    : <span data-collab-field={`paymentAllocations.${id}.paymentDate`} aria-label={dateLabel} className="whitespace-nowrap text-xs">{details.paymentDate?details.paymentDate.split('-').reverse().join('/'):''}</span>}
   </td>
   <td className="w-44 min-w-36 p-1.5">
    {onChange
-    ? <input aria-label={processLabel} type="text" maxLength={80} value={details.paymentProcessNumber} placeholder="Nº do processo" onChange={e=>update({paymentProcessNumber:e.target.value})} className={inputClass}/>
-    : <span aria-label={processLabel} className="break-words text-xs">{details.paymentProcessNumber||''}</span>}
+    ? <input data-collab-field={`paymentAllocations.${id}.paymentProcessNumber`} aria-label={processLabel} type="text" maxLength={80} value={details.paymentProcessNumber} placeholder="Nº do processo" onChange={e=>update({paymentProcessNumber:e.target.value})} className={inputClass}/>
+    : <span data-collab-field={`paymentAllocations.${id}.paymentProcessNumber`} aria-label={processLabel} className="break-words text-xs">{details.paymentProcessNumber||''}</span>}
   </td>
  </>;
 }
