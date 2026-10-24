@@ -1,6 +1,4 @@
-import {buildFinancialSummary} from './financialSummary';
-import { administrativeChargeSummary } from './administrativeCharges';
-import { getAdministrativeRefund } from './refundDeductions';
+import {generateOfficialAdministrativeComment,generateOfficialProcessComment} from './officialProcessComment';
 import { ProcessTask } from '../types';
 
 /**
@@ -167,155 +165,7 @@ export function cleanLoteamento(name: string): string {
  * ID DO CLIENTE: ... - NOME - QUADRA ... LOTE ... - SUBLOTE - LOTEAMENTO ...
  */
 export function generateAdminCancellationComment(task: ProcessTask): string {
-  const admin = task.adminCancellationData;
-  const distrato = task.distratoData;
-  const agreement = task.agreementData;
-
-  // Vistoria com foto
-  const hasPhoto = task.category !== 'Distrato Bilateral' && (admin?.hasInspectionPhoto !== undefined
-    ? admin.hasInspectionPhoto
-    : (admin?.inspectionStatus === 'valida' || Boolean(admin?.inspectionPhotoDate)));
-
-  // Benfeitorias
-  const hasImprovements = admin?.hasImprovements !== undefined
-    ? admin.hasImprovements
-    : Boolean(admin?.hasConstruction);
-
-  // Valores Provisionados e Retenção
-  const provisionedVal = admin?.provisionedAmount !== undefined
-    ? admin.provisionedAmount
-    : (distrato?.totalPaidAmount || 0);
-
-  const retainedVal = admin?.retainedAmount !== undefined
-    ? admin.retainedAmount
-    : (distrato?.calculatedRetentionAmount || agreement?.compensationAmount || 0);
-
-  const refund = getAdministrativeRefund(task);
-  const toReceive = refund.finalAmount;
-
-  const hasRestituicao = toReceive > 0;
-
-  // Inadimplência
-  const rawDefaulting = admin?.defaultingSinceDate || task.openedAt;
-  const defaultingSince = rawDefaulting ? formatDateBR(rawDefaulting) : 'NÃO INFORMADA';
-
-  // Taxas de IPTU e Lixo
-  const iptuYears = admin?.iptuYearsDescription?.trim();
-  const wasteYears = admin?.wasteFeeYearsDescription?.trim();
-
-  let taxasLine = '';
-  if (iptuYears && wasteYears) {
-    taxasLine = `TAXA DE IPTU DE ${iptuYears.toUpperCase()} E TAXA DE LIXO DE ${wasteYears.toUpperCase()}`;
-  } else if (iptuYears) {
-    taxasLine = `TAXA DE IPTU DE ${iptuYears.toUpperCase()}`;
-  } else if (wasteYears) {
-    taxasLine = `TAXA DE LIXO DE ${wasteYears.toUpperCase()}`;
-  } else {
-    taxasLine = 'TAXAS DE IPTU E LIXO: REGULARES';
-  }
-
-  // Identificação do lote
-  const clientId = task.clientId || 'S/N';
-  const quadraStr = task.quadra ? task.quadra.replace(/^(QD|QUADRA)\s*/i, '').trim() : 'S/N';
-  const loteStr = task.lote ? task.lote.replace(/^(LT|LOTE)\s*/i, '').trim() : 'S/N';
-  const sublote = task.sublote || agreement?.sublote;
-  const subloteSuffix = sublote ? ` (${sublote.trim()})` : '';
-  const loteamentoNorm = cleanLoteamento(task.loteamento || task.enterprise || 'LOTEAMENTO');
-
-  // Encaminhamento
-  const forwardingStatus = admin?.forwardingStatusText || 'PROCESSO ENCAMINHADO PARA CONFERENCIA E APROVACAO';
-
-  // Custas
-  const custasVal = admin?.iptuAndWasteTotalAmount !== undefined
-    ? admin.iptuAndWasteTotalAmount
-    : ((admin?.cartorioCostsAmount || 0) + (admin?.iptuCostsAmount || 0));
-
-  // Parcelamento da restituição
-  const parcelasCount = admin?.refundInstallmentsCount || agreement?.installmentsCount || (retainedVal > 0 ? 1 : 0);
-  const parcelasCountFormatted = String(parcelasCount).padStart(2, '0');
-  const parcelaValor = admin?.refundInstallmentAmount || (parcelasCount > 0 ? retainedVal / parcelasCount : 0);
-  const vencimentoPrimeira = formatDateBR(admin?.refundFirstDueDate || agreement?.firstDueDate);
-
-  // Construção e IPTU
-  const hasConstrucao = admin?.hasConstruction ?? agreement?.hasConstruction ?? false;
-  const hasIptu = admin?.hasIptuPayment ?? agreement?.hasIptuPayment ?? false;
-  const iptuVal = admin?.iptuPaymentAmount ?? agreement?.iptuPaymentAmount ?? 0;
-
-  // Motivo relatado pelo cliente
-  const motivoRelatado = admin?.terminationReason || agreement?.terminationReason || task.description || 'DESISTÊNCIA DO LOTE';
-
-  const lines: string[] = [
-    'CONTRATO CANCELADO ADMINISTRATIVAMENTE (INADIMPLENCIA)',
-    `POSSUI VISTORIA COM FOTO - ${hasPhoto ? 'SIM' : 'NAO'}`,
-    `POSSUI BENFEITORIA - ${hasImprovements ? 'SIM' : 'NAO'}`,
-    `CLIENTE TEM VALOR A SER RESTITUIDO: ${hasRestituicao ? 'SIM' : 'NAO'}`,
-    `CLIENTE INADIMPLENTE DESDE: ${defaultingSince}`,
-    taxasLine,
-    `ID CLIENTE: ${clientId} QUADRA ${quadraStr} LOTE ${loteStr}`,
-    `LOTEAMENTO ${loteamentoNorm}${subloteSuffix}`,
-    forwardingStatus,
-    'VALORES',
-    `CUSTAS: ${formatBRLCurrency(custasVal)}`,
-  ];
-
-  if (provisionedVal > 0) {
-    if (parcelasCount > 0 && retainedVal > 0) {
-      lines.push(
-        `MONTANTE BRUTO HISTÓRICO: ${formatBRLCurrency(provisionedVal)}. RETENÇÃO INFORMADA: ${formatBRLCurrency(retainedVal)}, A SER PAGO EM ${parcelasCountFormatted} PARCELAS, SENDO:`,
-        `${parcelasCount} PARCELAS DE ${formatBRLCurrency(parcelaValor)}${vencimentoPrimeira ? ` COM VENCIMENTO EM ${vencimentoPrimeira}.` : '.'}`
-      );
-    } else {
-      lines.push(
-        `MONTANTE BRUTO HISTÓRICO: ${formatBRLCurrency(provisionedVal)}. RETENÇÃO INFORMADA: ${formatBRLCurrency(retainedVal)}.`
-      );
-    }
-  } else {
-    lines.push('NÃO HÁ MONTANTE BRUTO HISTÓRICO INFORMADO.');
-  }
-
-  if (admin?.refundBaseAmount !== undefined || admin?.refundDeductions?.length || admin?.additionalRevenues?.length) {
-    lines.push(`VALOR A RESTITUIR ANTES DAS PARCELAS: ${formatBRLCurrency(refund.base)}`);
-    for (const item of admin?.refundDeductions || []) lines.push(`PARCELA ${item.installment || 'NÃO INFORMADA'} | VENCIMENTO ${item.dueDate ? formatDateBR(item.dueDate) : 'NÃO INFORMADO'} | DESCONTO ${formatBRLCurrency(item.amount)}`);
-    for (const item of admin?.additionalRevenues || []) lines.push(`OUTRA RECEITA: ${item.description || 'NÃO INFORMADA'} | PERÍODO ${item.period || 'NÃO INFORMADO'} | ${formatBRLCurrency(item.amount)} | ${item.discountFromRefund ? 'DESCONTAR DA RESTITUIÇÃO' : 'SOMENTE REGISTRO'}`);
-    lines.push(`VALOR FINAL A RESTITUIR: ${formatBRLCurrency(refund.finalAmount)}${admin?.refundFinalDueDate ? ` | VENCIMENTO ${formatDateBR(admin.refundFinalDueDate)}` : ''}`);
-  }
-
-  if (admin && (admin.iptuRevenueItems?.length || admin.costRevenueItems?.length || admin.iptuStartDate)) {
-    const charges = administrativeChargeSummary(admin);
-    lines.push(`PERÍODO DO CÁLCULO: ${charges.iptu.startOfYearFormatted} A ${charges.iptu.calcDateFormatted} | DIFERENÇA + 1: ${charges.iptu.daysElapsed} DIAS`);
-    for (const item of charges.iptu.itemResults) lines.push(`IPTU / RECEITA: ${item.description || 'NÃO INFORMADA'} | ${item.period || 'PERÍODO NÃO INFORMADO'} | EXERCÍCIO ${item.year} | VALOR ANUAL ${formatBRLCurrency(item.amount)} | ${item.future ? 'FUTURO NÃO SOMADO' : item.isProportional ? 'PROPORCIONAL' : 'INTEGRAL'} ${formatBRLCurrency(item.calculatedAmount)}`);
-    lines.push(`TOTAL IPTU COM TAXA: ${formatBRLCurrency(charges.iptuAmount)}`);
-    for (const item of admin.costRevenueItems || []) lines.push(`CUSTA EXCETO IPTU: ${item.description || 'NÃO INFORMADA'} | PERÍODO ${item.period || 'NÃO INFORMADO'} | ${formatBRLCurrency(item.amount)}`);
-    lines.push(`TOTAL CARTÓRIO E DEMAIS CUSTAS: ${formatBRLCurrency(charges.costsAmount)}`);
-    lines.push(`TOTAL GERAL DAS RECEITAS E CUSTAS: ${formatBRLCurrency(charges.total)}`);
-  }
-
-  for(const [key,value] of Object.entries(task.customFields || {}))if(key.startsWith('extra:') && value)lines.push(`${task.customFieldLabels?.[key] || key}: ${value}`);
-
-  lines.push(hasConstrucao ? 'LOTE COM CONSTRUÇÃO.' : 'LOTE SEM CONSTRUÇÃO.');
-
-  if (hasIptu) {
-    lines.push(`HAVERA PAGAMENTO DE IPTU NO VALOR DE ${formatBRLCurrency(iptuVal)}.`);
-  } else {
-    lines.push('PARA ESSE DISTRATO NAO HAVERA PAGAMENTO DE IPTU.');
-  }
-
-  lines.push(`MOTIVO DO CANCELAMENTO RELATADO PELO CLIENTE: ${motivoRelatado}.`);
-
-  // Identificação do cliente completa no fechamento
-  const clientNameUpper = (task.clientName || 'CLIENTE').trim().toUpperCase();
-  const subLotePart = sublote ? ` - ${sublote.trim()}` : '';
-  lines.push(`ID DO CLIENTE: ${clientId} - ${clientNameUpper} - QUADRA ${quadraStr} LOTE ${loteStr}${subLotePart} - LOTEAMENTO ${loteamentoNorm}.`);
-
-  const finalSummary=buildFinancialSummary(task);
-  lines.push('RESUMO POR RECEITA');
-  for(const group of finalSummary.revenueGroups)lines.push(`${group.label.toUpperCase()}: ${formatBRLCurrency(group.amount)} | A DESCONTAR: ${formatBRLCurrency(group.deducted)}`);
-  lines.push(`TOTAL DE RECEITAS REGISTRADAS: ${formatBRLCurrency(finalSummary.recordedTotal)}`);
-  lines.push(`ABATIMENTOS EFETIVOS: ${formatBRLCurrency(finalSummary.deductionsTotal)}`);
-  lines.push(`PROVISIONADO — VALOR A DEVOLVER AO CLIENTE: ${formatBRLCurrency(finalSummary.provisioned)}`);
-
-
-  return lines.join('\n');
+  return generateOfficialAdministrativeComment(task);
 }
 
 /**
@@ -513,12 +363,7 @@ export function getGeneratedCommentsForTask(task: ProcessTask): {
   processComment: string;
   paymentComment: string;
 } {
-  let processComment = '';
-  if (task.category === 'Acordo Jurídico') {
-    processComment = generatePaymentComment(task);
-  } else {
-    processComment = generateAdminCancellationComment(task);
-  }
+  const processComment = generateOfficialProcessComment(task);
 
   const paymentComment = generatePaymentComment(task);
 
