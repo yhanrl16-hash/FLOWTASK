@@ -1,6 +1,7 @@
 import {downloadPdf} from './exportDownload';
 import { appendProcessChecklist } from './processChecklist';
 import {appendFinancialSummary} from './appendFinancialSummary';
+import {compactReportPairs,compactReportDetails,hasReportValue,hasPostedAmount} from './reportRows';
 import { optionalIptuPeriod, administrativeChargeSummary } from './administrativeCharges';
 import { getAdministrativeRefund } from './refundDeductions';
 import { drawReportHeader } from './reportBranding';
@@ -68,7 +69,7 @@ export function exportProcessFullPDF(task: ProcessTask, stages: Stage[] = []) {
 
   autoTable(doc, {
     startY: currentY,
-    body: identificationRows,
+    body: compactReportPairs(identificationRows),
     theme: 'grid',
     styles: { fontSize: 7.5, cellPadding: 2 },
     columnStyles: {
@@ -82,7 +83,7 @@ export function exportProcessFullPDF(task: ProcessTask, stages: Stage[] = []) {
 
   currentY = (doc as any).lastAutoTable.finalY + 8;
 
-  const extraRows=Object.entries(task.customFields || {}).filter(([key])=>key.startsWith('extra:')).map(([key,value])=>[task.customFieldLabels?.[key] || key,value || 'Não informado']);
+  const extraRows=compactReportDetails(Object.entries(task.customFields || {}).filter(([key,value])=>key.startsWith('extra:')&&hasReportValue(value)).map(([key,value])=>[task.customFieldLabels?.[key] || key,value]));
   if(extraRows.length){autoTable(doc,{startY:currentY,head:[['Campo adicional','Valor']],body:extraRows,theme:'grid',styles:{fontSize:8,cellPadding:2},margin:{left:14,right:14,bottom:18}});currentY=(doc as any).lastAutoTable.finalY+8;}
 
   // 2. TELA DE DISTRATO E MEMÓRIA DE CÁLCULO FINANCEIRO
@@ -119,7 +120,7 @@ export function exportProcessFullPDF(task: ProcessTask, stages: Stage[] = []) {
 
     autoTable(doc, {
       startY: currentY,
-      body: distratoRows,
+      body: compactReportPairs(distratoRows),
       theme: 'grid',
       styles: { fontSize: 7.5, cellPadding: 2 },
       columnStyles: {
@@ -206,7 +207,7 @@ export function exportProcessFullPDF(task: ProcessTask, stages: Stage[] = []) {
 
     autoTable(doc, {
       startY: currentY,
-      body: acordoRows,
+      body: compactReportPairs(acordoRows),
       theme: 'grid',
       styles: { fontSize: 7.5, cellPadding: 2 },
       columnStyles: {
@@ -261,7 +262,7 @@ export function exportProcessFullPDF(task: ProcessTask, stages: Stage[] = []) {
     currentY += 4;
     const adminRows = [
       ...(task.category === 'Distrato Bilateral' ? [] : [[
-        'Data da Foto da Vistoria:', adm.inspectionPhotoDate || 'Não informada',
+        'Data da Foto da Vistoria:', adm.inspectionPhotoDate || '',
         'Status da Vistoria (30 dias):',
         inspValidation.isExpired
           ? `VENCIDA (${inspValidation.daysSincePhoto} dias desde a foto)`
@@ -277,18 +278,18 @@ export function exportProcessFullPDF(task: ProcessTask, stages: Stage[] = []) {
         'Nº Notificação / Prenotação:', adm.cartorioNotificationNumber || 'N/A',
       ],
       [
-        'Custas de Cartório (R$):', formatBRL(administrativeChargeSummary(adm).costsAmount),
+        'Custas de Cartório (R$):', hasPostedAmount(administrativeChargeSummary(adm).costsAmount)?formatBRL(administrativeChargeSummary(adm).costsAmount):'',
         'Status Notificação Cartório:', adm.cartorioStatus || 'Não informado',
       ],
       [
-        'IPTU em Aberto Proporcional:', formatBRL(adm.calculationDate ? optionalIptuPeriod(adm.calculationDate, adm.iptuBaseValue, adm.iptuAdminRate, adm.iptuStartDate, adm.iptuRevenueItems,adm.iptuYearDivisor).totalPendingAmount : adm.iptuPendingAmount),
-        'Taxa Administrativa de IPTU:', `${adm.iptuAdminRate}% (${adm.calculationDate ? optionalIptuPeriod(adm.calculationDate, 0, 0, adm.iptuStartDate).daysElapsed + ' dias' : adm.iptuProportionalMonths + ' meses'})`,
+        'IPTU em Aberto Proporcional:', (adm.calculationDate||adm.iptuRevenueItems?.length)?formatBRL(adm.calculationDate ? optionalIptuPeriod(adm.calculationDate, adm.iptuBaseValue, adm.iptuAdminRate, adm.iptuStartDate, adm.iptuRevenueItems,adm.iptuYearDivisor).totalPendingAmount : adm.iptuPendingAmount):'',
+        'Taxa Administrativa de IPTU:', adm.calculationDate&&hasPostedAmount(adm.iptuAdminRate)?`${adm.iptuAdminRate}% (${optionalIptuPeriod(adm.calculationDate, 0, 0, adm.iptuStartDate).daysElapsed} dias)`:'' ,
       ],
     ];
 
     autoTable(doc, {
       startY: currentY,
-      body: adminRows,
+      body: compactReportPairs(adminRows),
       theme: 'grid',
       styles: { fontSize: 7.5, cellPadding: 2 },
       columnStyles: {
@@ -302,15 +303,26 @@ export function exportProcessFullPDF(task: ProcessTask, stages: Stage[] = []) {
 
     currentY = (doc as any).lastAutoTable.finalY + 6;
 
+    // Only supplied overdue/notification installments are printed. Do not repeat them in the final financial summary.
+    const declaredInstallments=[
+      ...(adm.overdueInstallments||[]).filter(i=>i.number.trim()&&hasPostedAmount(i.amount)).map(i=>['Em atraso',i.number,i.dueDate?i.dueDate.split('-').reverse().join('/'): '',formatBRL(i.amount)]),
+      ...(adm.notificationInstallments||[]).filter(i=>i.number.trim()&&hasPostedAmount(i.amount)).map(i=>['Notificação administrativa',i.number,i.dueDate?i.dueDate.split('-').reverse().join('/'): '',formatBRL(i.amount)]),
+    ];
+    if(declaredInstallments.length){
+      autoTable(doc,{startY:currentY,head:[['Origem','Parcela','Vencimento','Valor']],body:declaredInstallments,
+        theme:'grid',styles:{fontSize:8,cellPadding:2},margin:{left:14,right:14,bottom:18}});
+      currentY=(doc as any).lastAutoTable.finalY+6;
+    }
+
     if (adm.refundBaseAmount !== undefined || adm.refundDeductions?.length || adm.additionalRevenues?.length) {
       const refund = getAdministrativeRefund(task);
       autoTable(doc, {
         startY: currentY,
         head: [['Parcela / Restituição', 'Dt. de vencimento', 'Valor (R$)']],
         body: [
-          ['Valor antes das parcelas', '', formatBRL(refund.base)],
-          ...(adm.refundDeductions || []).map(item => [item.installment || 'Não informada', item.dueDate ? item.dueDate.split('-').reverse().join('/') : 'Não informado', formatBRL(item.amount)]),
-          ['Total a descontar', '', formatBRL(refund.deductionsTotal)],
+          ...(hasPostedAmount(adm.refundBaseAmount)?[['Valor antes das parcelas', '', formatBRL(refund.base)]]:[]),
+          ...(adm.refundDeductions || []).filter(item=>hasPostedAmount(item.amount)).map(item => [item.installment || 'Parcela', item.dueDate ? item.dueDate.split('-').reverse().join('/') : '', formatBRL(item.amount)]),
+          ...(hasPostedAmount(refund.deductionsTotal)?[['Total a descontar', '', formatBRL(refund.deductionsTotal)]]:[]),
           ['PROVISIONADO — VALOR A DEVOLVER', adm.refundFinalDueDate ? adm.refundFinalDueDate.split('-').reverse().join('/') : '', formatBRL(refund.finalAmount)],
         ],
         theme: 'grid',
@@ -324,11 +336,11 @@ export function exportProcessFullPDF(task: ProcessTask, stages: Stage[] = []) {
       autoTable(doc, {
         startY: currentY,
         body: [
-          ['Observações do cancelamento', adm.administrativeNotes || 'Não informado'],
-          ['Data da solicitação', adm.requestDate ? adm.requestDate.split('-').reverse().join('/') : 'Não informada'],
-          ['Data da formalização', adm.formalizationDate ? adm.formalizationDate.split('-').reverse().join('/') : 'Não informada'],
-          ['Responsável pela análise', adm.analystName || 'Não informado'],
-          ['Motivo do cancelamento', adm.terminationReason || 'Não informado'],
+          ...(hasReportValue(adm.administrativeNotes)?[['Observações do cancelamento', adm.administrativeNotes!]]:[]),
+          ...(adm.requestDate?[['Data da solicitação', adm.requestDate.split('-').reverse().join('/')]]:[]),
+          ...(adm.formalizationDate?[['Data da formalização', adm.formalizationDate.split('-').reverse().join('/')]]:[]),
+          ...(hasReportValue(adm.analystName)?[['Responsável pela análise', adm.analystName!]]:[]),
+          ...(hasReportValue(adm.terminationReason)?[['Motivo do cancelamento', adm.terminationReason!]]:[]),
         ],
         theme: 'grid', styles: { fontSize: 8, cellPadding: 2 }, margin: { left: 14, right: 14 },
       });
@@ -342,12 +354,12 @@ export function exportProcessFullPDF(task: ProcessTask, stages: Stage[] = []) {
         head: [['Receita / Encargo', 'Período', 'Valor', 'Tratamento']],
         body: [
           ...(adm.calculationDate ? [['IPTU proporcional com taxa', `${period.startOfYearFormatted} a ${period.calcDateFormatted} (${period.daysElapsed} dias)`, formatBRL(period.totalPendingAmount), 'Encargo administrativo']] : []),
-          ...period.itemResults.map(item => [item.description || 'IPTU / receita', `${item.period || ''} · ${item.year}`, formatBRL(item.calculatedAmount), item.future ? 'Exercício futuro: não somado' : item.isProportional ? `Anual ${formatBRL(item.amount)} × ${period.daysInLastYear}/${period.calculationYearDays}` : `Integral: ${formatBRL(item.amount)}`]),
-          ['Custas de cartório — base', 'Não informado', formatBRL(adm.cartorioCostsAmount), 'Valor integral'],
-          ...(adm.costRevenueItems || []).map(item => [item.description || 'Custa sem descrição', item.period || 'Não informado', formatBRL(item.amount), 'Custa exceto IPTU — integral']),
-          ['Subtotal de custas', '', formatBRL(administrativeChargeSummary(adm).costsAmount), 'Base + receitas de custas'],
+          ...period.itemResults.filter(item=>hasPostedAmount(item.amount)).map(item => [item.description || 'IPTU / receita', `${item.period || ''} · ${item.year}`, formatBRL(item.calculatedAmount), item.future ? 'Exercício futuro: não somado' : item.isProportional ? `Anual ${formatBRL(item.amount)} × ${period.daysInLastYear}/${period.calculationYearDays}` : `Integral: ${formatBRL(item.amount)}`]),
+          ...(hasPostedAmount(adm.cartorioCostsAmount)?[['Custas de cartório — base', '', formatBRL(adm.cartorioCostsAmount), 'Valor integral']]:[]),
+          ...(adm.costRevenueItems || []).filter(item=>hasPostedAmount(item.amount)).map(item => [item.description || 'Custa', item.period || '', formatBRL(item.amount), 'Custa exceto IPTU — integral']),
+          ...(hasPostedAmount(administrativeChargeSummary(adm).costsAmount)?[['Subtotal de custas', '', formatBRL(administrativeChargeSummary(adm).costsAmount), 'Base + receitas de custas']]:[]),
           ['Total geral das receitas e custas', '', formatBRL(administrativeChargeSummary(adm).total), 'IPTU e custas abatem; receitas avulsas conforme marcação'],
-          ...(adm.additionalRevenues || []).map(item => [item.description || 'Receita sem descrição', item.period || 'Não informado', formatBRL(item.amount), item.discountFromRefund ? 'Descontar da restituição' : 'Somente registro']),
+          ...(adm.additionalRevenues || []).filter(item=>hasPostedAmount(item.amount)).map(item => [item.description || 'Receita', item.period || '', formatBRL(item.amount), item.discountFromRefund ? 'Descontar da restituição' : 'Somente registro']),
         ], theme: 'grid', styles: { fontSize: 8, cellPadding: 2 }, margin: { left: 14, right: 14, bottom: 18 },
       });
       currentY = (doc as any).lastAutoTable.finalY + 6;
