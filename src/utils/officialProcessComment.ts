@@ -51,17 +51,18 @@ function taxPeriods(task:ProcessTask){
  const lixoYears=years(a.wasteFeeYearsDescription,lixo);
  return [iptuYears&&`TAXA DE IPTU REF. ${iptuYears}`,lixoYears&&`LIXO REF. ${lixoYears}`].filter(Boolean).join(' E ');
 }
-const hasFinancialInput=(task:ProcessTask)=>{
+const hasFinancialInput=(task:ProcessTask):boolean=>{
  const a=task.adminCancellationData,d=task.distratoData;
- return a?.refundBaseAmount!==undefined||a?.provisionedRefundAmount!==undefined||
- a?.provisionedAmount!==undefined||a?.refundDeductions?.length||
- d?.totalToReceive!==undefined||d?.paidPrincipalAmount!==undefined;
+ return a?.refundBaseAmount!==undefined||a?.provisionedAmount!==undefined||
+ Boolean(a?.refundDeductions?.length)||d?.totalToReceive!==undefined||
+ d?.paidPrincipalAmount!==undefined;
 };
-const refundable=(task:ProcessTask)=>{
+const refundable=(task:ProcessTask):number|undefined=>{
  const a=task.adminCancellationData;
- // Use the same provisioned value as the financial summary, not historical gross/retained values.
+ // This field is the ALREADY CALCULATED final refund. Never subtract taxes/costs again.
+ if(amount(a?.provisionedRefundAmount))return a.provisionedRefundAmount;
  if(hasFinancialInput(task))return buildFinancialSummary(task).provisioned;
- return amount(a?.provisionedRefundAmount)?a.provisionedRefundAmount:undefined;
+ return undefined;
 };
 function construction(task:ProcessTask){
  const value=task.agreementData?.hasConstruction??task.adminCancellationData?.hasConstruction;
