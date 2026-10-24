@@ -8,6 +8,7 @@ import {catalogListId,snapshotFieldLabels,allowedCostItems,isConfiguredLoteament
 import {LoteamentoSelect} from './LoteamentoSelect';
 import { IptuPeriodFields, AdditionalRevenueFields } from './AdministrativeChargeFields';
 import {AdministrativeInstallmentFields} from './AdministrativeInstallmentFields';
+import {QuickSumInput} from './QuickSumInput';
 import {validateAdministrativeInstallments} from '../utils/administrativeInstallmentValidation';
 import type {AdministrativeInstallment} from '../utils/administrativeInstallmentValidation';
 import { optionalIptuPeriod, additionalRevenueTotal } from '../utils/administrativeCharges';
@@ -944,69 +945,69 @@ export const EditProcessModal: React.FC<EditProcessModalProps> = ({
               <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3">
                 <div>
                   <label className="block text-[10px] font-bold text-slate-700 mb-1">Principal (R$)</label>
-                  <input
+                  <QuickSumInput><input
                     type="number"
                     step="0.01"
                     min="0"
                     value={principal}
                     onChange={(e) => setPrincipal(parseFloat(e.target.value) || 0)}
                     className="w-full text-xs p-2 bg-slate-50 border border-slate-300 rounded-lg"
-                  />
+                  /></QuickSumInput>
                 </div>
                 <div>
                   <label className="block text-[10px] font-bold text-slate-700 mb-1">Juros (R$)</label>
-                  <input
+                  <QuickSumInput><input
                     type="number"
                     step="0.01"
                     min="0"
                     value={interest}
                     onChange={(e) => setInterest(parseFloat(e.target.value) || 0)}
                     className="w-full text-xs p-2 bg-slate-50 border border-slate-300 rounded-lg"
-                  />
+                  /></QuickSumInput>
                 </div>
                 <div>
                   <label className="block text-[10px] font-bold text-slate-700 mb-1">Correção (R$)</label>
-                  <input
+                  <QuickSumInput><input
                     type="number"
                     step="0.01"
                     min="0"
                     value={correction}
                     onChange={(e) => setCorrection(parseFloat(e.target.value) || 0)}
                     className="w-full text-xs p-2 bg-slate-50 border border-slate-300 rounded-lg"
-                  />
+                  /></QuickSumInput>
                 </div>
                 <div>
                   <label className="block text-[10px] font-bold text-slate-700 mb-1">Acréscimo (R$)</label>
-                  <input
+                  <QuickSumInput><input
                     type="number"
                     step="0.01"
                     min="0"
                     value={addition}
                     onChange={(e) => setAddition(parseFloat(e.target.value) || 0)}
                     className="w-full text-xs p-2 bg-slate-50 border border-slate-300 rounded-lg"
-                  />
+                  /></QuickSumInput>
                 </div>
                 <div>
                   <label className="block text-[10px] font-bold text-slate-700 mb-1">Desconto (R$)</label>
-                  <input
+                  <QuickSumInput><input
                     type="number"
                     step="0.01"
                     min="0"
                     value={discount}
                     onChange={(e) => setDiscount(parseFloat(e.target.value) || 0)}
                     className="w-full text-xs p-2 bg-slate-50 border border-slate-300 rounded-lg"
-                  />
+                  /></QuickSumInput>
                 </div>
                 <div>
                   <label className="block text-[10px] font-bold text-slate-700 mb-1">Cessão (R$)</label>
-                  <input
+                  <QuickSumInput><input
                     type="number"
                     step="0.01"
                     min="0"
                     value={cession}
                     onChange={(e) => setCession(parseFloat(e.target.value) || 0)}
                     className="w-full text-xs p-2 bg-slate-50 border border-slate-300 rounded-lg"
-                  />
+                  /></QuickSumInput>
                 </div>
               </div>
 
@@ -1057,27 +1058,27 @@ export const EditProcessModal: React.FC<EditProcessModalProps> = ({
                       <label className="block text-[11px] font-bold text-slate-700 mb-1">
                         Valor do Acordo (R$)
                       </label>
-                      <input
+                      <QuickSumInput><input
                         type="number"
                         step="0.01"
                         min="0"
                         value={agreementAmount}
                         onChange={(e) => setAgreementAmount(parseFloat(e.target.value) || 0)}
                         className="w-full text-xs p-2 bg-slate-50 border border-slate-300 rounded-lg font-bold"
-                      />
+                      /></QuickSumInput>
                     </div>
                     <div>
                       <label className="block text-[11px] font-bold text-slate-700 mb-1">
                         Valor Retido de IPTU (R$)
                       </label>
-                      <input
+                      <QuickSumInput><input
                         type="number"
                         step="0.01"
                         min="0"
                         value={iptuWithheldAmount}
                         onChange={(e) => setIptuWithheldAmount(parseFloat(e.target.value) || 0)}
                         className="w-full text-xs p-2 bg-slate-50 border border-slate-300 rounded-lg"
-                      />
+                      /></QuickSumInput>
                     </div>
                     <div>
                       <label className="block text-[11px] font-bold text-slate-700 mb-1">
@@ -1145,13 +1146,13 @@ export const EditProcessModal: React.FC<EditProcessModalProps> = ({
                       <div className="grid grid-cols-1 sm:grid-cols-3 gap-2 text-xs">
                         <div>
                           <span className="text-slate-500 text-[10px] block">Valor dos Honorários:</span>
-                          <input
+                          <QuickSumInput><input
                             type="number"
                             step="0.01"
                             value={lawyerFeesAmount}
                             onChange={(e) => setLawyerFeesAmount(parseFloat(e.target.value) || 0)}
                             className="w-full p-1.5 border border-slate-300 rounded bg-white font-bold"
-                          />
+                          /></QuickSumInput>
                         </div>
                         <div>
                           <span className="text-slate-500 text-[10px] block">Parcelas Advogado:</span>
@@ -1211,13 +1212,13 @@ export const EditProcessModal: React.FC<EditProcessModalProps> = ({
                       <label className="block text-[11px] font-bold text-slate-700 mb-1">
                         Custo da Vistoria (R$)
                       </label>
-                      <input
+                      <QuickSumInput><input
                         type="number"
                         step="0.01"
                         value={inspectionCost}
                         onChange={(e) => setInspectionCost(parseFloat(e.target.value) || 0)}
                         className="w-full text-xs p-2 bg-slate-50 border border-slate-300 rounded-lg"
-                      />
+                      /></QuickSumInput>
                     </div>)}
                     <div className="flex items-center gap-2 p-2 rounded-lg border border-slate-200 bg-slate-50">
                       <div className="flex-1 text-xs">
@@ -1235,7 +1236,7 @@ export const EditProcessModal: React.FC<EditProcessModalProps> = ({
                   </div>
 
               <label className="block text-xs font-semibold text-slate-700">Custas de Cartório (R$)
-                <input aria-label="Custas de Cartório" type="number" min="0" step="0.01" value={cartorioCosts} onChange={e => setCartorioCosts(Math.max(0, Number(e.target.value) || 0))} className="mt-1 w-full rounded border border-slate-300 p-2 text-sm" />
+                <QuickSumInput><input aria-label="Custas de Cartório" type="number" min="0" step="0.01" value={cartorioCosts} onChange={e => setCartorioCosts(Math.max(0, Number(e.target.value) || 0))} className="mt-1 w-full rounded border border-slate-300 p-2 text-sm" /></QuickSumInput>
               </label>
               <AdministrativeInstallmentFields overdue={overdueInstallments} notice={notificationInstallments} onOverdue={setOverdueInstallments} onNotice={setNotificationInstallments} requireBoth={overdueInstallments.length>0||notificationInstallments.length>0} />
               <IptuPeriodFields divisor={iptuDivisor} onDivisor={setIptuDivisor} category={category} startDate={iptuStartDate} items={iptuRevenueItems} onStartDate={setIptuStartDate} onItems={setIptuRevenueItems} date={calculationDate} annualBase={iptuBase} rate={iptuRate} onDate={setCalculationDate} onBase={setIptuBase} onRate={setIptuRate} />
@@ -1268,13 +1269,13 @@ export const EditProcessModal: React.FC<EditProcessModalProps> = ({
                 <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 text-xs">
                   <div>
                     <label className="block text-[11px] font-bold text-slate-700 mb-1">Valor (R$)</label>
-                    <input
+                    <QuickSumInput><input
                       type="number"
                       step="0.01"
                       value={paymentAmount}
                       onChange={(e) => setPaymentAmount(parseFloat(e.target.value) || 0)}
                       className="w-full p-2 bg-slate-50 border border-slate-300 rounded-lg font-bold"
-                    />
+                    /></QuickSumInput>
                   </div>
                   <div>
                     <label className="block text-[11px] font-bold text-slate-700 mb-1">Forma</label>
