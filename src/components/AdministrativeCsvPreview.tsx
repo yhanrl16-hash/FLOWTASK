@@ -1,6 +1,6 @@
 import React,{useState} from 'react';
 import type {ProcessTask,Stage,User} from '../types';
-import {associatedCsvTask,csvDuplicateKeys,csvNumericValue,csvHeaderKey,type AdministrativeCsvPreview as Preview,type CsvAmountMeaning} from '../utils/administrativeCsv';
+import {withAdministrativeCsvProvenance,associatedCsvTask,csvDuplicateKeys,csvNumericValue,csvHeaderKey,type AdministrativeCsvPreview as Preview,type CsvAmountMeaning} from '../utils/administrativeCsv';
 import {getAdministrativeRefund} from '../utils/refundDeductions';
 const brl=(n:number)=>n.toLocaleString('pt-BR',{style:'currency',currency:'BRL'});
 type Props={preview:Preview;stages:Stage[];actor:User;existing:ProcessTask[];onImport:(tasks:ProcessTask[])=>Promise<number>;onCancel:()=>void};
@@ -16,8 +16,7 @@ export function AdministrativeCsvPreview({preview,stages,actor,existing,onImport
  const selected=preview.rows.filter(row=>!row.errors.length&&!imported.includes(row.line)&&((groups.get(csvHeaderKey(row.key))?.length||0)===1||choices[csvHeaderKey(row.key)]===row.line));
  const conversionErrors:string[]=[];
  const tasks=stage?selected.flatMap(row=>{
-  try{const task=associatedCsvTask(row,preview.headers,stage,actor,meaning);task.csvImport!.preamble=preview.preamble;
-   task.csvImport!.otherOccurrences=(groups.get(csvHeaderKey(row.key))||[]).filter(r=>r.line!==row.line).map(r=>({line:r.line,row:r.raw}));return [task];
+  try{return [withAdministrativeCsvProvenance(associatedCsvTask(row,preview.headers,stage,actor,meaning),preview,row)];
   }catch(e){conversionErrors.push((e as Error).message);return [];}
  }):[];
  const duplicates=new Set(csvDuplicateKeys(tasks,existing));
