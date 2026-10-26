@@ -1,4 +1,8 @@
-import {collection,deleteDoc,doc,getDocs,getDocsFromServer,onSnapshot,setDoc,updateDoc,writeBatch,runTransaction} from 'firebase/firestore';
+import {appendProcessRemittance,validateRemittance} from '../utils/processRemittance';
+import {canEditProcess} from './accessPolicy';
+import type {AccountProfile} from './accessPolicy';
+import type {ProcessRemittance,RemittanceDestination} from '../types';
+import {collection,deleteDoc,doc,getDocs,getDocsFromServer,onSnapshot,setDoc,writeBatch,runTransaction} from 'firebase/firestore';
 import {accessDb} from './accountAccess';
 import type {ProcessTask} from '../types';
 
@@ -15,8 +19,16 @@ export function watchSharedProcesses(next:(tasks:ProcessTask[])=>void,fail:(erro
 export async function saveSharedProcess(task:ProcessTask, existing=false){
  const payload={task:clean(task),updatedAt:new Date().toISOString()};
  if(existing){
-  // Never recreate a document that was deleted in another session.
-  await updateDoc(doc(processes,task.id),payload);
+  // A stale editor cannot erase a remittance committed by another session.
+  await runTransaction(accessDb,async tx=>{
+   const ref=doc(processes,task.id),snapshot=await tx.get(ref);
+   if(!snapshot.exists())throw new Error('O processo foi excluído em outra sessão.');
+   const current=snapshot.data().task as ProcessTask;
+   const serverRemittances=current.remittances||[];
+   const routingIds=new Set(serverRemittances.map(row=>row.id));
+   const auditLogs=[...(current.auditLogs||[]).filter(row=>routingIds.has(row.id)),...(payload.task.auditLogs||[]).filter(row=>!routingIds.has(row.id))];
+   tx.update(ref,{...payload,task:clean({...payload.task,...(serverRemittances.length?{remittances:serverRemittances}:{}),auditLogs})});
+  });
  }else{
   await setDoc(doc(processes,task.id),payload);
  }
@@ -67,4 +79,23 @@ export async function clearSharedProcesses(archive?:{user:string;excludeDemoIds:
  const remaining=await getDocsFromServer(processes);
  if(!remaining.empty)throw new Error(`A limpeza não foi concluída: ${remaining.size} documentos ainda existem no Firestore.`);
  return removed;
+}
+
+/** Releitura transacional: não sobrescreve edição concorrente nem recria processo excluído. */
+export async function forwardSharedProcesses(ids:string[],destination:RemittanceDestination,notes:string,actor:AccountProfile,batchId:string):Promise<ProcessTask[]>{
+ validateRemittance(ids,destination,notes);
+ if(!canEditProcess(actor))throw Error('Sem permissão para encaminhar processos.');
+ if(!batchId)throw Error('Identificador de remessa inválido.');
+ const sentAt=new Date().toISOString();
+ return runTransaction(accessDb,async tx=>{
+  const snapshots=await Promise.all(ids.map(id=>tx.get(doc(processes,id))));
+  const updated=snapshots.map(snap=>{
+   if(!snap.exists()||!snap.data().task)throw Error('Um dos processos foi excluído. Atualize a lista antes de encaminhar.');
+   const task=snap.data().task as ProcessTask;
+   const entry:ProcessRemittance={id:batchId+'-'+task.id,batchId,destination,notes:notes.trim(),sentAt,sentById:actor.id,sentBy:actor.name};
+   return appendProcessRemittance(task,entry);
+  });
+  for(let i=0;i<updated.length;i++)tx.update(snapshots[i].ref,{task:clean(updated[i]),updatedAt:sentAt});
+  return updated;
+ });
 }

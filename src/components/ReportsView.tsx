@@ -613,10 +613,10 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
           <div>
             <h3 className="text-sm font-bold text-slate-900 flex items-center gap-2">
               <Archive className="w-4 h-4 text-purple-600" />
-              Processos Arquivados & Guia de Remessa (Arquivo Geral & Depto Financeiro)
+              Processos Encaminhados / Arquivados & Guia de Remessa (Arquivo Geral & Depto Financeiro)
             </h3>
             <p className="text-xs text-slate-500 mt-0.5">
-              Relação de dossiês finalizados com opção de arquivado para remessa física ou liquidação contábil.
+              Relação de processos encaminhados para Arquivo/Financeiro e dossiês arquivados. Encaminhar uma demanda não finaliza o processo.
             </p>
           </div>
 
@@ -629,7 +629,7 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
           </button>
         </div>
 
-        {tasks.filter((t) => t.isArchived).length > 0 ? (
+        {tasks.filter((t) => t.isArchived || Boolean(t.remittances?.length)).length > 0 ? (
           <div className="overflow-x-auto">
             <table className="w-full text-left text-xs border-collapse">
               <thead>
@@ -640,13 +640,13 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
                   <th className="py-2.5 px-3">Categoria</th>
                   <th className="py-2.5 px-3">Loteamento / Quadra / Lote</th>
                   <th className="py-2.5 px-3">Destino da Remessa</th>
-                  <th className="py-2.5 px-3">Data Arquivado</th>
+                  <th className="py-2.5 px-3">Data do Encaminhamento</th>
                   <th className="py-2.5 px-3 text-right">Ação</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-100">
                 {tasks
-                  .filter((t) => t.isArchived)
+                  .filter((t) => t.isArchived || Boolean(t.remittances?.length))
                   .map((t) => (
                     <tr key={t.id} className="hover:bg-slate-50">
                       <td className="py-2 px-3 font-mono font-bold text-purple-800">{t.processNumber}</td>
@@ -656,11 +656,11 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
                       <td className="py-2 px-3 text-slate-600">{t.enterprise} ({t.quadra}/{t.lote})</td>
                       <td className="py-2 px-3">
                         <span className="px-2 py-0.5 rounded text-[10px] font-bold bg-purple-100 text-purple-800 border border-purple-200">
-                          {t.archiveDestination || 'Arquivo & Financeiro'}
+                          {t.remittances?.[0]?.destination || t.archiveDestination || 'Arquivo & Financeiro'}
                         </span>
                       </td>
                       <td className="py-2 px-3 text-[11px] text-slate-500 font-mono">
-                        {t.archivedAt ? formatDateTime(t.archivedAt) : 'Registrado'}
+                        {(t.remittances?.[0]?.sentAt||t.archivedAt) ? formatDateTime(t.remittances?.[0]?.sentAt||t.archivedAt!) : 'Registrado'}
                       </td>
                       <td className="py-2 px-3 text-right">
                         <button
@@ -677,7 +677,7 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
           </div>
         ) : (
           <div className="p-4 bg-slate-50 rounded-xl border border-slate-200 text-center text-xs text-slate-500">
-            Nenhum processo marcado com a opção "Arquivado" no momento. Ao abrir os detalhes de um processo, clique em <strong>"Arquivar"</strong> para incluir nesta remessa oficial.
+            Nenhum processo encaminhado ou arquivado no momento. Ao abrir os detalhes de um processo, clique em <strong>"Arquivar"</strong> para incluir nesta remessa oficial.
           </div>
         )}
       </div>

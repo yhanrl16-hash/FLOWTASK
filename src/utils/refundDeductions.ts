@@ -2,9 +2,9 @@ import { additionalRevenueTotal,administrativeChargeSummary } from './administra
 import {allowedCostItems} from '../services/formCatalog';
 import type { RefundDeduction, AdditionalRevenue, AdministrativeCancellationData, DistratoScreenData, SettlementAgreementData, ProcessCategory } from '../types';
 const cents=(value=0)=>Math.round(Math.max(0,Number.isFinite(value)?value:0)*100);
-export function calculateRefundBalance(base: number, deductions: RefundDeduction[], additionalRevenues: AdditionalRevenue[] = [],automaticCharges=0) {
+export function calculateRefundBalance(base: number, deductions: RefundDeduction[], additionalRevenues: AdditionalRevenue[] = [],automaticCharges=0,saleDate='') {
   const baseCents = Math.round(base * 100);
-  const deductionCents = deductions.filter(item=>!item.includedInCharges).reduce((sum, item) => sum + cents(item.amount), 0) + Math.round(additionalRevenueTotal(additionalRevenues, true) * 100)+cents(automaticCharges);
+  const deductionCents = deductions.filter(item=>!item.includedInCharges).reduce((sum, item) => sum + cents(item.amount), 0) + Math.round(additionalRevenueTotal(additionalRevenues, true,saleDate) * 100)+cents(automaticCharges);
   return { deductionsTotal: deductionCents / 100, finalAmount: (baseCents - deductionCents) / 100 };
 }
 export function getAdministrativeRefund(task: {category?:ProcessCategory;agreementData?:Partial<SettlementAgreementData>;distratoData?:Partial<DistratoScreenData>;adminCancellationData?:Partial<AdministrativeCancellationData>}) {
@@ -24,7 +24,7 @@ export function getAdministrativeRefund(task: {category?:ProcessCategory;agreeme
   const automaticCharges=(grossCents-alreadyIncludedCents)/100;
   // As duas primeiras linhas antigas com os valores exatos representam as alocações de IPTU e custas.
   const effectiveDeductions=(admin.refundDeductions||[]).map((item,index)=>({...item,includedInCharges:item.includedInCharges||((index===0&&grossIptu>0&&cents(item.amount)===grossIptu)||(index===1&&grossCosts>0&&cents(item.amount)===grossCosts))}));
-  const balance=calculateRefundBalance(base,effectiveDeductions,admin.additionalRevenues||[],automaticCharges);
+  const balance=calculateRefundBalance(base,effectiveDeductions,admin.additionalRevenues||[],automaticCharges,admin.saleDate);
   const allocationRows=[{number:1,label:'IPTU com taxa administrativa',amount:grossIptu/100},{number:2,label:'Soma das custas',amount:grossCosts/100},{number:3,label:'Provisionado do cliente',amount:balance.finalAmount}];
   return { base,chargeItems,effectiveDeductions,allocationRows,allocationBase:(cents(base)+alreadyIncludedCents)/100,chargesGross:grossCents/100,chargesAlreadyIncluded:alreadyIncludedCents/100,automaticCharges,...balance };
 }

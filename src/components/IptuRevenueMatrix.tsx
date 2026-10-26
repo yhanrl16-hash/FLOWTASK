@@ -1,9 +1,11 @@
+import {isOutsideClientResponsibility} from '../utils/revenueResponsibility';
 import React from 'react';
 import type {AnnualRevenue} from '../types';
 import {classifyMunicipalRevenue,MUNICIPAL_REVENUE_COLUMNS,updateMunicipalRevenue} from '../utils/iptuRevenueMatrix';
 import {QuickSumInput} from './QuickSumInput';
 
 interface Props{
+ saleDate?:string;
  items:AnnualRevenue[];
  currentYear:number;
  annualBase:number;
@@ -11,14 +13,14 @@ interface Props{
  disabled?:boolean;
 }
 /** One row per fiscal year. Saved/custom revenues remain editable in the detail section. */
-export function IptuRevenueMatrix({items,currentYear,annualBase,onChange,disabled=false}:Props){
+export function IptuRevenueMatrix({saleDate='',items,currentYear,annualBase,onChange,disabled=false}:Props){
  const [extraYears,setExtraYears]=React.useState<number[]>([]);
  const [yearDraft,setYearDraft]=React.useState('');
  const historic=items.map(i=>i.year).filter((y):y is number=>Number.isInteger(y)&&y!==undefined&&y<currentYear);
  const years=[...new Set([currentYear,...Array.from({length:5},(_,i)=>currentYear-i-1),...historic,...extraYears])].filter(y=>y>=1900).sort((a,b)=>b-a);
  return <section aria-label="Tabela de receitas municipais por exercício" className="space-y-2">
   <h5 className="font-bold text-slate-800">Receitas por exercício — IPTU, lixo e CIP</h5>
-  <p className="text-xs text-slate-600">O exercício atual permite proporcional por dias; exercícios anteriores entram integralmente. Valores adicionais e legados continuam disponíveis no detalhamento abaixo.</p>
+  <p className="text-xs text-slate-600">O exercício atual permite proporcional por dias; exercícios anteriores entram integralmente, exceto os anos até o da venda, quando informada. Valores adicionais e legados continuam disponíveis no detalhamento abaixo.</p>
   <div className="flex flex-wrap items-end gap-2">
    <label className="text-xs text-slate-700">Outro exercício (se necessário)
     <input type="number" aria-label="Adicionar exercício à tabela de receitas" min="1900" max={currentYear-1} step="1" value={yearDraft} onChange={e=>setYearDraft(e.target.value)} className="ml-2 w-24 rounded border p-1.5 text-xs"/>
@@ -29,7 +31,7 @@ export function IptuRevenueMatrix({items,currentYear,annualBase,onChange,disable
    <table className="w-full min-w-[560px] border-collapse bg-white text-xs">
     <thead className="sticky top-0 bg-slate-200"><tr><th scope="col" className="border p-2 text-left">Ano / exercício</th>{MUNICIPAL_REVENUE_COLUMNS.map(c=><th scope="col" key={c.kind} className="border p-2 text-center">{c.label} (R$)</th>)}</tr></thead>
     <tbody>{years.map(year=><tr key={year} className={year===currentYear?'bg-blue-50':''}>
-     <th scope="row" className="border p-2 text-left">{year}{year===currentYear&&<span className="block text-[10px] text-blue-800">Ano de cálculo</span>}</th>
+     <th scope="row" className="border p-2 text-left">{year}{isOutsideClientResponsibility({year},saleDate)&&<span className="block text-[10px] text-amber-800">Fora da responsabilidade do cliente</span>}{year===currentYear&&<span className="block text-[10px] text-blue-800">Ano de cálculo</span>}</th>
      {MUNICIPAL_REVENUE_COLUMNS.map(({kind,label})=>{
       const rows=items.filter(i=>(i.year??currentYear)===year&&classifyMunicipalRevenue(i)===kind);
       const showLegacy=kind==='iptu'&&year===currentYear&&!items.length&&annualBase>0;

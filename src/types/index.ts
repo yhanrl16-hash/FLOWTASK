@@ -356,6 +356,7 @@ export interface AnnualRevenue {
 }
 
 export interface AdditionalRevenue {
+  year?: number; // Exercício explícito para responsabilidade por ano da venda.
   costTypeId?: string;
   id: string;
   description: string;
@@ -365,6 +366,8 @@ export interface AdditionalRevenue {
 }
 
 export interface AdministrativeCancellationData {
+  /** Data da venda; exercícios até este ano não são débitos do cliente. */
+  saleDate?: string;
   iptuYearDivisor?: number; // Divisor configurado no processo; padrão 360.
   /** Resultado final calculado para devolução; distinto do campo bruto legado provisionedAmount. */
   provisionedRefundAmount?: number;
@@ -444,7 +447,10 @@ export interface InstallmentMaintenanceData {
   updatedAt: string;
 }
 
+export type RemittanceDestination='Arquivo Geral'|'Depto Financeiro'|'Arquivo & Financeiro';
+export interface ProcessRemittance {id:string;batchId:string;destination:RemittanceDestination;notes:string;sentAt:string;sentById:string;sentBy:string;}
 export interface ProcessTask {
+  remittances?: ProcessRemittance[];
   /** Dados de pagamento independentes para IPTU, custas e saldo provisionado. */
   paymentAllocations?: import('../utils/paymentAllocations').PaymentAllocations;
   /** Data prevista/registrada do pagamento do saldo, não altera cálculos financeiros. */

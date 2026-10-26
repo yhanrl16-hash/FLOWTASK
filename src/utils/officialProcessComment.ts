@@ -115,7 +115,7 @@ export function generateOfficialAdministrativeComment(task:ProcessTask):string {
  parts.push(upper(a?.forwardingStatusText)||'PROCESSO ENCAMINHADO PARA CONFERENCIA E APROVACAO');
  const charges=a?administrativeChargeSummary(a):undefined;
  const costs=charges?.costsAmount;
- const taxes=positive(a?.iptuAndWasteTotalAmount)?a!.iptuAndWasteTotalAmount:
+ const taxes=(!a?.saleDate||!a.iptuRevenueItems?.length)&&positive(a?.iptuAndWasteTotalAmount)?a!.iptuAndWasteTotalAmount:
     (charges?.iptuAmount||0)+(a?.wasteFeeProportionalAmount||0);
  const valueLines=[
   positive(costs)?`CUSTAS: ${money(costs)}`:'',

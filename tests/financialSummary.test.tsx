@@ -22,7 +22,7 @@ assert.equal(buildFinancialSummary({category:'Distrato Bilateral',adminCancellat
 const fiscal=buildFinancialSummary({...source,adminCancellationData:{refundBaseAmount:1000,calculationDate:'2026-01-01',iptuAdminRate:10,iptuRevenueItems:[{id:'y1',description:'IPTU',period:'2025',year:2025,amount:100},{useCalculationDate:true,id:'y2',description:'IPTU',period:'2026',year:2026,amount:360}]}});
 assert.equal(fiscal.recordedTotal,111.1);assert.equal(fiscal.provisioned,888.9);
 const negative=buildFinancialSummary({...source,adminCancellationData:{refundBaseAmount:0,additionalRevenues:additional}});assert.equal(negative.provisioned,-0.3);
-const html=renderToStaticMarkup(<FinancialSummary source={source}/>);assert.match(html,/9\.453,96/);assert.match(html,/PROVISIONADO/);assert.equal(FINANCIAL_SUMMARY_RULES.length,12);
+const html=renderToStaticMarkup(<FinancialSummary source={source}/>);assert.match(html,/9\.453,96/);assert.match(html,/PROVISIONADO/);assert.equal(FINANCIAL_SUMMARY_RULES.length,13);assert.ok(FINANCIAL_SUMMARY_RULES.some(rule=>rule.id==='sale-year'));
 const legacySource={...source,paymentDate:'2026-11-23',paymentProcessNumber:'PGTO-2026-0042'};
 const legacy=resolvePaymentAllocations(legacySource);
 assert.equal(legacy.provisioned?.paymentDate,'2026-11-23');

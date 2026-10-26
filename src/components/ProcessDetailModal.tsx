@@ -754,6 +754,7 @@ export const ProcessDetailModal: React.FC<ProcessDetailModalProps> = ({
           </div>}
         </header>
 
+        {task.remittances?.length?<details className="mx-4 mt-3 rounded-lg border border-purple-200 bg-purple-50 p-3 text-xs"><summary className="cursor-pointer font-bold text-purple-950">Demandas encaminhadas ({task.remittances.length})</summary><ul className="mt-2 space-y-2">{task.remittances.map(row=><li key={row.id} className="rounded border bg-white p-2"><strong>{row.destination}</strong> · {formatDateTime(row.sentAt)} · {row.sentBy}<p className="mt-1 whitespace-pre-wrap">{row.notes||'Sem observações adicionais.'}</p></li>)}</ul></details>:null}
         {pdfExportError&&<p role="alert" className="mx-4 mt-3 rounded-lg bg-rose-50 p-3 text-sm text-rose-700">{pdfExportError}</p>}
         <details className="mx-4 mt-4 shrink-0 rounded-xl border border-slate-200 bg-white sm:mx-6"><summary className="cursor-pointer px-4 py-2 text-xs font-semibold text-slate-600">Etapa, SLA e ações do processo</summary>
         <div className="bg-gradient-to-r from-slate-50 via-indigo-50/50 to-slate-50 border-b border-indigo-100 p-4 sm:p-5 shrink-0">

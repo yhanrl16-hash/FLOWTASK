@@ -19,7 +19,9 @@ const admin={
  } as AdministrativeCancellationData
 };
 const administrative=generateOfficialProcessComment(admin);
-assert.ok(administrative.startsWith('CONTRATO CANCELADO ADMINISTRATIVAMENTE (INADIMPLENCIA)'));
+assert.ok(administrative.startsWith('ID DO CLIENTE: 12345 - CLIENTE TESTE'));
+assert.ok(administrative.includes('CONTRATO CANCELADO ADMINISTRATIVAMENTE (INADIMPLENCIA)'));
+assert.ok(administrative.indexOf('ID DO CLIENTE:')<administrative.indexOf('CONTRATO CANCELADO ADMINISTRATIVAMENTE'));
 for(const expected of [
  'POSSUI VISTORIA COM FOTO - SIM','POSSUI BENFEITORIA - NAO',
  'CLIENTE TEM VALOR A SER RESTITUIDO: SIM',
@@ -104,7 +106,7 @@ assert.ok(!bilateralText.includes('POSSUI VISTORIA'),'Bilateral cannot require i
 const empty={...base,category:'Distrato Unilateral' as const};
 const absent=generateOfficialProcessComment(empty);
 assert.ok(absent.includes('CLIENTE INADIMPLENTE DESDE: NÃO INFORMADA'));
-assert.ok(!absent.includes('CLIENTE INADIMPLENTE DESDE'));
+assert.ok(!absent.includes('CLIENTE INADIMPLENTE DESDE: 10/10/2025'),'Não deve inventar data para cadastro sem informação');
 assert.ok(!absent.includes('PROVISIONADO'));
 assert.ok(!absent.includes('TAXA DE IPTU REF.'));
 

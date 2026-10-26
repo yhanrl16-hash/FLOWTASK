@@ -1,3 +1,5 @@
+import {getRemittanceTasks} from './processRemittance';
+import {isOutsideClientResponsibility} from './revenueResponsibility';
 import {withAdministrativeDefaultingDate} from './officialProcessComment';
 import {formatCpfCnpj} from './cpfCnpj';
 import {downloadPdf} from './exportDownload';
@@ -284,7 +286,7 @@ export function exportProcessFullPDF(task: ProcessTask, stages: Stage[] = []) {
         'Status Notificação Cartório:', adm.cartorioStatus || 'Não informado',
       ],
       [
-        'IPTU em Aberto Proporcional:', (!adm.iptuRevenueItems?.length&&adm.calculationDate)?'':(adm.calculationDate||adm.iptuRevenueItems?.length)?formatBRL(adm.calculationDate ? optionalIptuPeriod(adm.calculationDate, adm.iptuBaseValue, adm.iptuAdminRate, adm.iptuStartDate, adm.iptuRevenueItems,adm.iptuYearDivisor).totalPendingAmount : adm.iptuPendingAmount):'',
+        'IPTU em Aberto Proporcional:', (!adm.iptuRevenueItems?.length&&adm.calculationDate)?'':(adm.calculationDate||adm.iptuRevenueItems?.length)?formatBRL(adm.calculationDate ? optionalIptuPeriod(adm.calculationDate, adm.iptuBaseValue, adm.iptuAdminRate, adm.iptuStartDate, adm.iptuRevenueItems,adm.iptuYearDivisor,adm.saleDate).totalPendingAmount : adm.iptuPendingAmount):'',
         'Taxa Administrativa de IPTU:', adm.calculationDate&&hasPostedAmount(adm.iptuAdminRate)?`${adm.iptuAdminRate}% (${optionalIptuPeriod(adm.calculationDate, 0, 0, adm.iptuStartDate).daysElapsed} dias)`:'' ,
       ],
     ];
@@ -350,18 +352,19 @@ export function exportProcessFullPDF(task: ProcessTask, stages: Stage[] = []) {
     }
 
     if (adm.calculationDate || adm.additionalRevenues?.length || adm.iptuRevenueItems?.length || adm.costRevenueItems?.length) {
-      const period = optionalIptuPeriod(adm.calculationDate || '', adm.iptuBaseValue, adm.iptuAdminRate, adm.iptuStartDate, adm.iptuRevenueItems,adm.iptuYearDivisor);
+      const period = optionalIptuPeriod(adm.calculationDate || '', adm.iptuBaseValue, adm.iptuAdminRate, adm.iptuStartDate, adm.iptuRevenueItems,adm.iptuYearDivisor,adm.saleDate);
       autoTable(doc, {
         startY: currentY,
         head: [['Receita / Encargo', 'Período', 'Valor', 'Tratamento']],
         body: [
+          ...(adm.saleDate ? [['Data da venda', adm.saleDate.split('-').reverse().join('/'), '', 'Exercícios até o ano da venda não são do cliente']] : []),
           ...(adm.calculationDate && hasPostedAmount(period.totalPendingAmount) ? [['IPTU proporcional com taxa', `${period.startOfYearFormatted} a ${period.calcDateFormatted} (${period.daysElapsed} dias)`, formatBRL(period.totalPendingAmount), 'Encargo administrativo']] : []),
-          ...period.itemResults.filter(item=>hasPostedAmount(item.amount)).map(item => [item.description || 'IPTU / receita', `${item.period || ''} · ${item.year}`, formatBRL(item.calculatedAmount), item.future ? 'Exercício futuro: não somado' : item.isProportional ? `Anual ${formatBRL(item.amount)} × ${period.daysInLastYear}/${period.calculationYearDays}` : `Integral: ${formatBRL(item.amount)}`]),
+          ...period.itemResults.filter(item=>hasPostedAmount(item.amount)).map(item => [item.description || 'IPTU / receita', `${item.period || ''} · ${item.year}`, formatBRL(item.calculatedAmount), item.outsideClientResponsibility ? `Não é responsabilidade do cliente (valor registrado: ${formatBRL(item.amount)})` : item.future ? 'Exercício futuro: não somado' : item.isProportional ? `Anual ${formatBRL(item.amount)} × ${period.daysInLastYear}/${period.calculationYearDays}` : `Integral: ${formatBRL(item.amount)}`]),
           ...(hasPostedAmount(adm.cartorioCostsAmount)?[['Custas de cartório — base', '', formatBRL(adm.cartorioCostsAmount), 'Valor integral']]:[]),
-          ...(adm.costRevenueItems || []).filter(item=>hasPostedAmount(item.amount)).map(item => [item.description || 'Custa', item.period || '', formatBRL(item.amount), 'Custa exceto IPTU — integral']),
+          ...(adm.costRevenueItems || []).filter(item=>hasPostedAmount(item.amount)).map(item => [item.description || 'Custa', item.period || '', formatBRL(item.amount), isOutsideClientResponsibility(item,adm.saleDate)?'Não é responsabilidade do cliente — não descontada':'Custa exceto IPTU — integral']),
           ...(hasPostedAmount(administrativeChargeSummary(adm).costsAmount)?[['Subtotal de custas', '', formatBRL(administrativeChargeSummary(adm).costsAmount), 'Base + receitas de custas']]:[]),
 
-          ...(adm.additionalRevenues || []).filter(item=>hasPostedAmount(item.amount)).map(item => [item.description || 'Receita', item.period || '', formatBRL(item.amount), item.discountFromRefund ? 'Descontar da restituição' : 'Somente registro']),
+          ...(adm.additionalRevenues || []).filter(item=>hasPostedAmount(item.amount)).map(item => [item.description || 'Receita', item.period || '', formatBRL(item.amount), isOutsideClientResponsibility(item,adm.saleDate)?'Não é responsabilidade do cliente — não descontada':item.discountFromRefund ? 'Descontar da restituição' : 'Somente registro']),
         ], theme: 'grid', styles: { fontSize: 8, cellPadding: 2 }, margin: { left: 14, right: 14, bottom: 18 },
       });
       currentY = (doc as any).lastAutoTable.finalY + 6;
@@ -574,7 +577,7 @@ export function exportProcessFullPDF(task: ProcessTask, stages: Stage[] = []) {
  * Gera e baixa a Guia Oficial de Remessa e Arquivamento
  * para envio tanto para o Arquivo Geral quanto para o Depto Financeiro.
  */
-export function exportArchiveRemittancePDF(tasks: ProcessTask[], singleProcessNumber?: string) {
+export function exportArchiveRemittancePDF(tasks: ProcessTask[], singleProcessNumber?: string, options?:{explicitSelection?:boolean;batchId?:string}) {
   const doc = new jsPDF({
     orientation: 'portrait',
     unit: 'mm',
@@ -586,13 +589,11 @@ export function exportArchiveRemittancePDF(tasks: ProcessTask[], singleProcessNu
   const emitedAt = new Date().toLocaleString('pt-BR');
 
   // Filtrar se for um processo específico ou todos os arquivados
-  const targetTasks = singleProcessNumber
-    ? tasks.filter((t) => t.processNumber === singleProcessNumber)
-    : tasks.filter((t) => t.isArchived);
+  const targetTasks = getRemittanceTasks(tasks,singleProcessNumber,options?.explicitSelection);
 
   // Cabeçalho Oficial de Remessa
   let currentY = drawReportHeader(doc, 'FLOWTASK - GUIA DE REMESSA DE PROCESSOS', [
-    `Destinação: ARQUIVO GERAL E DEPARTAMENTO FINANCEIRO | Emissão: ${emitedAt}`,
+    `Destinação: ${[...new Set(targetTasks.map(t=>(options?.batchId?t.remittances?.find(row=>row.batchId===options.batchId):t.remittances?.[0])?.destination||t.archiveDestination||'Arquivo & Financeiro'))].join(' / ')} | Emissão: ${emitedAt}`,
     `Total de processos na remessa: ${targetTasks.length}`,
   ]);
 
@@ -604,8 +605,9 @@ export function exportArchiveRemittancePDF(tasks: ProcessTask[], singleProcessNu
   currentY += 4;
 
   const tableRows = targetTasks.map((t, idx) => {
-    const liquidAmount = t.distratoData?.totalToReceive || t.agreementData?.netAmountToReceive || 0;
-    const dest = t.archiveDestination || 'Arquivo & Financeiro';
+    const liquidAmount = getAdministrativeRefund(t).finalAmount;
+    const entry=options?.batchId?t.remittances?.find(row=>row.batchId===options.batchId):t.remittances?.[0];
+    const dest=entry?.destination||t.archiveDestination||'Arquivo & Financeiro';
     return [
       (idx + 1).toString(),
       t.processNumber,
@@ -615,7 +617,7 @@ export function exportArchiveRemittancePDF(tasks: ProcessTask[], singleProcessNu
       t.category,
       `${t.enterprise} (${t.quadra}/${t.lote})`,
       formatBRL(liquidAmount),
-      dest,
+      [dest,entry?.notes].filter(Boolean).join(" — "),
     ];
   });
 
@@ -648,7 +650,7 @@ export function exportArchiveRemittancePDF(tasks: ProcessTask[], singleProcessNu
       2: { fontStyle: 'bold', cellWidth: 16 },
       3: { cellWidth: 32 },
       4: { cellWidth: 20 },
-      5: { cellWidth: 22 },
+      5: { cellWidth: 18 },
       6: { cellWidth: 26 },
       7: { fontStyle: 'bold', halign: 'right', cellWidth: 20 },
       8: { fontStyle: 'bold', cellWidth: 20 },

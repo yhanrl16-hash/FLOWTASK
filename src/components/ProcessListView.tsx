@@ -1,3 +1,6 @@
+import {BatchRemittancePanel} from './BatchRemittancePanel';
+import type {ForwardProcesses} from './BatchRemittancePanel';
+import {selectedVisibleProcesses} from '../utils/processRemittance';
 import React, { useState, useEffect } from 'react';
 import {
   Search,
@@ -27,6 +30,7 @@ import { validateInspectionPhotoDate, formatBRL } from '../utils/processCalculat
 import { exportProcessFullPDF } from '../utils/processPdfExport';
 
 interface ProcessListViewProps {
+  onForwardProcesses?:ForwardProcesses;
   tasks: ProcessTask[];
   stages: Stage[];
   users: User[];
@@ -45,6 +49,7 @@ interface ProcessListViewProps {
 
 export const ProcessListView: React.FC<ProcessListViewProps> = ({
   tasks,
+  onForwardProcesses,
   stages,
   users,
   now,
@@ -59,6 +64,9 @@ export const ProcessListView: React.FC<ProcessListViewProps> = ({
   title = 'Todos os Processos e Tarefas',
   defaultFilter,
 }) => {
+  const [selectedIds,setSelectedIds]=useState<string[]>([]);
+  const [remittanceFilter,setRemittanceFilter]=useState('');
+  const toggleSelected=(id:string)=>setSelectedIds(old=>old.includes(id)?old.filter(x=>x!==id):[...old,id]);
   const [viewMode, setViewMode] = useState<'table' | 'kanban'>('table');
   const [showAdvancedFilters, setShowAdvancedFilters] = useState(false);
   const [taskToDelete, setTaskToDelete] = useState<ProcessTask | null>(null);
@@ -142,6 +150,7 @@ export const ProcessListView: React.FC<ProcessListViewProps> = ({
   );
 
   const filteredTasks = tasks.filter((task) => {
+    if(remittanceFilter&&!task.remittances?.some(row=>row.destination===remittanceFilter||row.destination==='Arquivo & Financeiro'))return false;
     if (searchQuery.trim()) {
       const q = searchQuery.toLowerCase();
       const match =
@@ -197,8 +206,12 @@ export const ProcessListView: React.FC<ProcessListViewProps> = ({
     }
   };
 
+  const visibleSelection=selectedVisibleProcesses(filteredTasks,selectedIds);
+  const visibleIdsKey=JSON.stringify(filteredTasks.map(t=>t.id));
+  useEffect(()=>{const visible=new Set<string>(JSON.parse(visibleIdsKey));setSelectedIds(old=>old.filter(id=>visible.has(id)));},[visibleIdsKey]);
   return (
     <div className="space-y-4 pb-12">
+      {onForwardProcesses&&<><BatchRemittancePanel tasks={visibleSelection} onForward={onForwardProcesses} onClear={ids=>setSelectedIds(old=>ids?old.filter(id=>!ids.includes(id)):[])}/><label className="block text-xs">Demandas encaminhadas<select aria-label="Filtrar demandas por destino" value={remittanceFilter} onChange={e=>setRemittanceFilter(e.target.value)} className="ml-2 rounded border p-2"><option value="">Todos os processos</option><option>Arquivo Geral</option><option>Depto Financeiro</option></select></label></>}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 bg-white p-4 rounded-xl border border-slate-200 shadow-xs">
         <div>
           <h1 className="text-xl font-black text-slate-900 tracking-tight flex items-center gap-2">
@@ -464,7 +477,7 @@ export const ProcessListView: React.FC<ProcessListViewProps> = ({
             <table className="w-full text-left text-xs border-collapse">
               <thead>
                 <tr className="bg-slate-100/80 border-b border-slate-200 text-slate-700 font-bold uppercase tracking-wider text-[11px]">
-                  <th className="py-3 px-3.5">Processo</th>
+                  {onForwardProcesses&&<th className="p-3"><input aria-label="Selecionar todos os processos visíveis" type="checkbox" checked={filteredTasks.length>0&&visibleSelection.length===filteredTasks.length} onChange={e=>setSelectedIds(e.target.checked?filteredTasks.map(t=>t.id):[])}/></th>}<th className="py-3 px-3.5">Processo</th>
                   <th className="py-3 px-3.5">Tarefa</th>
                   <th className="py-3 px-3.5">Cliente</th>
                   <th className="py-3 px-3.5">Unidade / Empreendimento</th>
@@ -481,7 +494,7 @@ export const ProcessListView: React.FC<ProcessListViewProps> = ({
               <tbody className="divide-y divide-slate-100">
                 {filteredTasks.length === 0 ? (
                   <tr>
-                    <td colSpan={12} className="py-12 px-4 text-center">
+                    <td colSpan={onForwardProcesses?13:12} className="py-12 px-4 text-center">
                       {tasks.length === 0 ? (
                         <div className="max-w-md mx-auto space-y-3">
                           <div className="w-12 h-12 bg-emerald-100 text-emerald-700 rounded-full flex items-center justify-center mx-auto">
@@ -544,14 +557,14 @@ export const ProcessListView: React.FC<ProcessListViewProps> = ({
                           sla.isOverdue && !isCompleted ? 'bg-rose-50/20' : ''
                         }`}
                       >
-                        <td className="py-3 px-3.5 whitespace-nowrap">
+                        {onForwardProcesses&&<td className="p-3"><input aria-label={`Selecionar processo ${task.processNumber}`} type="checkbox" checked={selectedIds.includes(task.id)} onChange={()=>toggleSelected(task.id)}/></td>}<td className="py-3 px-3.5 whitespace-nowrap">
                           <div className="flex items-center gap-1.5">
                             <button
                               onClick={() => onOpenTask(task)}
                               className="font-mono font-black text-indigo-600 hover:text-indigo-900 hover:underline cursor-pointer block"
                             >
                               {task.processNumber}
-                            </button>
+                            </button>{task.remittances?.[0]&&<span className="block text-[10px] text-purple-800">Enviado: {task.remittances[0].destination}</span>}
                             <button
                               type="button"
                               onClick={(e) => {
@@ -782,7 +795,7 @@ export const ProcessListView: React.FC<ProcessListViewProps> = ({
                             <div className="flex items-center justify-between gap-1">
                               <div className="flex items-center gap-1.5">
                                 <span className="font-mono text-xs font-black text-indigo-600">
-                                  {t.processNumber}
+                                  {onForwardProcesses&&<input aria-label={`Selecionar processo ${t.processNumber}`} type="checkbox" checked={selectedIds.includes(t.id)} onClick={e=>e.stopPropagation()} onChange={()=>toggleSelected(t.id)} className="mr-2"/>}{t.processNumber}
                                 </span>
                                 <span
                                   className={`text-[9px] font-bold px-1.5 py-0.2 rounded border ${
