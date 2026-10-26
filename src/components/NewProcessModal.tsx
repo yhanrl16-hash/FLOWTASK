@@ -711,6 +711,28 @@ export const NewProcessModal: React.FC<NewProcessModalProps> = ({
                   {availableClientBlocks.map(block => <label key={block} className="flex items-start gap-2 text-xs text-slate-800"><input type="checkbox" checked={selectedClientBlocks.includes(block)} onChange={e => setSelectedClientBlocks(prev => e.target.checked ? [...prev,block] : prev.filter(x => x !== block))}/><span>{block}</span></label>)}
                 </div>
               </div>
+              <div className="rounded-xl border border-sky-200 bg-sky-50/50 p-3 space-y-3">
+                <h3 className="text-xs font-bold text-sky-900">Verificação de inscrição no SPC — comissão em aberto</h3>
+                <p className="text-xs text-slate-600">Após a conferência de bloqueios no Sistema S, informe se há comissão em aberto. Se houver, registre o resultado da consulta sobre inscrição do cliente no SPC. A pendência de comissão não comprova, por si só, uma inscrição.</p>
+                <label className="block text-xs font-semibold text-slate-800">
+                  Existe comissão em aberto?
+                  <select value={customValues['Comissão em aberto'] || ''} onChange={e => setCustomValues(prev => ({...prev, 'Comissão em aberto': e.target.value, 'Inscrição no SPC — comissão em aberto': e.target.value === 'Sim' ? (prev['Inscrição no SPC — comissão em aberto'] || '') : ''}))} className="mt-1 w-full rounded border border-slate-300 bg-white p-2 text-xs">
+                    <option value="">Não informado</option>
+                    <option value="Sim">Sim</option>
+                    <option value="Não">Não</option>
+                  </select>
+                </label>
+                {customValues['Comissão em aberto'] === 'Sim' && (
+                  <label className="block text-xs font-semibold text-slate-800">
+                    O cliente possui inscrição no SPC?
+                    <select value={customValues['Inscrição no SPC — comissão em aberto'] || ''} onChange={e => setCustomValues(prev => ({...prev, 'Inscrição no SPC — comissão em aberto': e.target.value}))} className="mt-1 w-full rounded border border-slate-300 bg-white p-2 text-xs">
+                      <option value="">Consulta pendente</option>
+                      <option value="Sim">Sim, inscrição confirmada</option>
+                      <option value="Não">Não, sem inscrição identificada</option>
+                    </select>
+                  </label>
+                )}
+              </div>
               <div>
                 <label className="block text-[11px] font-bold text-slate-700 mb-1">
                   Identificador / Nº do Processo *
