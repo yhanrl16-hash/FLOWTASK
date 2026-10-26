@@ -1,4 +1,6 @@
 import React, { useState, useRef } from 'react';
+import {AdministrativeCsvPreview} from './AdministrativeCsvPreview';
+import {decodeCsvBytes,readAdministrativeCsv,inspectAdministrativeCsv,csvHeaderKey,type AdministrativeCsvPreview as CsvPreview} from '../utils/administrativeCsv';
 import {
   X,
   FileSpreadsheet,
@@ -26,7 +28,7 @@ import {
   downloadTasksCSV,
   copyTasksToClipboardTSV,
   parseCSV,
-  rowToTask,
+  importProcessCsv,
 } from '../services/googleSheets';
 import { ProcessTask, Stage, User } from '../types';
 
@@ -45,6 +47,7 @@ interface GoogleSheetsModalProps {
   onSetLinkedSpreadsheet: (id: string | null, title?: string | null) => void;
   onSetAutoSync: (enabled: boolean) => void;
   onImportTasks: (importedTasks: ProcessTask[]) => void;
+  onImportAssociatedTasks: (tasks:ProcessTask[]) => Promise<number>;
   onSafeSync: () => Promise<number>;
   onClearAllTasks: () => Promise<boolean>;
   onRestoreMockTasks: () => void;
@@ -67,12 +70,14 @@ export const GoogleSheetsModal: React.FC<GoogleSheetsModalProps> = ({
   onSetLinkedSpreadsheet,
   onSetAutoSync,
   onImportTasks,
+  onImportAssociatedTasks,
   onSafeSync,
   onClearAllTasks,
   onRestoreMockTasks,
   sheetReadAllowed,
   sheetWriteAllowed,
 }) => {
+  const [csvPreview,setCsvPreview]=useState<CsvPreview|null>(null);
   const [existingInput, setExistingInput] = useState('');
   const [loading, setLoading] = useState(false);
   const [copiedTsv, setCopiedTsv] = useState(false);
@@ -265,21 +270,23 @@ export const GoogleSheetsModal: React.FC<GoogleSheetsModalProps> = ({
     if (!requireAdmin()) { e.target.value = ''; return; }
     const file = e.target.files?.[0];
     if (!file) return;
+    setCsvPreview(null);
 
     const reader = new FileReader();
     reader.onload = (event) => {
       try {
-        const text = event.target?.result as string;
+        const text = decodeCsvBytes(event.target?.result as ArrayBuffer);
         if (!text) throw new Error('Arquivo vazio');
+        const headers=readAdministrativeCsv(text)[0]||[];
+        if(headers.some(h=>csvHeaderKey(h)==='CODOBRA')&&headers.some(h=>csvHeaderKey(h)==='CHAVE')){
+          setCsvPreview(inspectAdministrativeCsv(text));setFeedback(null);return;
+        }
         const rows = parseCSV(text);
         if (rows.length <= 1) {
           throw new Error('O arquivo CSV não possui linhas de registros suficientes.');
         }
 
-        const importedTasks = rows
-          .slice(1)
-          .filter((r) => r.length > 0 && Boolean(r[0] || r[1] || r[6]))
-          .map((r, i) => rowToTask(r, stages, currentUser.name, i));
+        const importedTasks = importProcessCsv(text, stages, currentUser.name);
 
         if (importedTasks.length === 0) {
           throw new Error('Nenhum processo válido encontrado no arquivo.');
@@ -299,7 +306,8 @@ export const GoogleSheetsModal: React.FC<GoogleSheetsModalProps> = ({
         if (fileInputRef.current) fileInputRef.current.value = '';
       }
     };
-    reader.readAsText(file);
+    reader.onerror=()=>setFeedback({type:'error',message:'Não foi possível ler o arquivo CSV.'});
+    reader.readAsArrayBuffer(file);
   };
 
   // Limpar base de dados para começar do zero
@@ -642,6 +650,8 @@ export const GoogleSheetsModal: React.FC<GoogleSheetsModalProps> = ({
               </div>
             </div>
           </div>
+
+          {csvPreview&&<AdministrativeCsvPreview preview={csvPreview} stages={stages} actor={currentUser} existing={tasks} onImport={onImportAssociatedTasks} onCancel={()=>setCsvPreview(null)}/>}
 
           {/* Section 3: Iniciar Base do Zero */}
           <div className="bg-amber-50/70 border border-amber-200 rounded-xl p-4 space-y-3">

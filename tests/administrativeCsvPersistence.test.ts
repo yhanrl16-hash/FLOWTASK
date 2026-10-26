@@ -1,0 +1,30 @@
+import assert from 'node:assert/strict';
+import {readFileSync} from 'node:fs';
+import {transformSync} from 'esbuild';
+import {csvDuplicateKeys} from '../src/utils/administrativeCsv';
+import type {ProcessTask} from '../src/types';
+let rows=new Map<string,ProcessTask>(),reads=0,committed=0,fail=false,race:ProcessTask|undefined;
+const fire={collection:()=>({}),doc:(_collection:unknown,id:string)=>({id}),getDocsFromServer:async()=>({docs:[...rows.values()].map(task=>({data:()=>({task})}))}),runTransaction:async(_db:unknown,callback:Function)=>{
+ if(race){rows.set(race.id,race);race=undefined;}
+ const writes:{id:string;task:ProcessTask}[]=[];
+ await callback({get:async(ref:{id:string})=>{reads++;return {exists:()=>rows.has(ref.id),data:()=>({task:rows.get(ref.id)})};},set:(ref:{id:string},value:{task:ProcessTask})=>{assert.equal(reads,2,'Lê todo o lote antes de escrever');writes.push({id:ref.id,task:value.task});}});
+ if(fail)throw Error('Permissão negada');
+ for(const row of writes)rows.set(row.id,row.task);committed+=writes.length;
+}};
+const mod={exports:{} as {importAssociatedCsvProcesses:(tasks:ProcessTask[],actor:{role:string})=>Promise<number>}};
+const require=(id:string)=>id==='firebase/firestore'?fire:id==='./accountAccess'?{accessDb:{}}:id==='../utils/administrativeCsv'?{csvDuplicateKeys}:(()=>{throw Error(id)})();
+new Function('module','exports','require',transformSync(readFileSync('src/services/administrativeCsvImport.ts','utf8'),{loader:'ts',format:'cjs'}).code)(mod,mod.exports,require);
+const actor={role:'Administrador'},task=(key:string)=>({id:'csv-adm-'+key,processNumber:key,csvImport:{source:'administrative-csv',key}} as ProcessTask);
+const batch=[task('A51'),task('A52')];
+assert.equal(await mod.exports.importAssociatedCsvProcesses(batch,actor),2);assert.equal(committed,2);
+await assert.rejects(()=>mod.exports.importAssociatedCsvProcesses(batch,actor),/já existentes/);assert.equal(committed,2);
+rows=new Map([['other',{...task('different'),id:'other',customFields:{Chave:'A51'}}]]);reads=0;committed=0;
+await assert.rejects(()=>mod.exports.importAssociatedCsvProcesses(batch,actor),/já existentes/);assert.equal(committed,0);
+rows=new Map();reads=0;fail=true;
+await assert.rejects(()=>mod.exports.importAssociatedCsvProcesses(batch,actor),/Permissão negada/);assert.equal(rows.size,0,'Falha não grava lote parcial');
+fail=false;reads=0;race={...task('A51'),clientName:'Registro de outra sessão'};
+await assert.rejects(()=>mod.exports.importAssociatedCsvProcesses(batch,actor),/outra sessão/);assert.equal(rows.get('csv-adm-A51')?.clientName,'Registro de outra sessão');assert.equal(committed,0);
+await assert.rejects(()=>mod.exports.importAssociatedCsvProcesses(batch,{role:'Visualização'}),/administradores/);
+await assert.rejects(()=>mod.exports.importAssociatedCsvProcesses([task('A51'),task('A51')],actor),/duplicadas/);
+await assert.rejects(()=>mod.exports.importAssociatedCsvProcesses([],actor),/inválido/);
+console.log('CSV compartilhado: inclusão atômica, duplicados por chave/ID, concorrência, falha sem gravação parcial e papel administrador OK.');

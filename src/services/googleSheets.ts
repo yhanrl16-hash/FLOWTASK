@@ -77,7 +77,7 @@ const FULL_DATA_HEADER = 'Dados completos JSON (parte 1)';
 function completeTaskCells(task: ProcessTask): string[] {
   const json = JSON.stringify(task);
   if (!json) throw new Error('Processo inválido para exportação.');
-  const parts = json.match(/[\\s\\S]{1,30000}/g) || [];
+  const parts = json.match(/[\s\S]{1,30000}/g) || [];
   if (parts.length > MAX_JSON_PARTS) throw new Error(`Processo ${task.processNumber} excede o limite de dados do Google Sheets.`);
   return parts;
 }
@@ -111,6 +111,13 @@ function importRows(rows: string[][], stages: Stage[], defaultAssignee: string):
     numbers.add(numberKey);
     return task;
   });
+}
+
+/** CSV de backup do próprio FLOWTASK; preserva as partes JSON completas. */
+export function importProcessCsv(text:string,stages:Stage[],assignee:string):ProcessTask[]{
+ const [header,...rows]=parseCSV(text.replace(/^\uFEFF/,''));
+ if(!header||SHEETS_COLUMNS.some((name,i)=>header[i]?.trim()!==name))throw Error('Formato CSV não reconhecido. Use o modelo administrativo com cabeçalhos ou o CSV exportado pelo FLOWTASK.');
+ return importRows(rows,stages,assignee);
 }
 
 export function extractSpreadsheetId(input: string): string {

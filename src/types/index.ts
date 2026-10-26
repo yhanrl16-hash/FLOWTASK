@@ -453,6 +453,8 @@ export interface InstallmentMaintenanceData {
 export type RemittanceDestination='Arquivo Geral'|'Depto Financeiro'|'Arquivo & Financeiro';
 export interface ProcessRemittance {id:string;batchId:string;destination:RemittanceDestination;notes:string;sentAt:string;sentById:string;sentBy:string;}
 export interface ProcessTask {
+  /** Proveniência do CSV: valores externos não substituem auditoria/decisões internas. */
+  csvImport?: {source: 'administrative-csv'; key:string; importedAt:string; importedBy:string; amountMeaning:'beforeCharges'|'finalRefund'; headers:string[]; row:string[]};
   remittances?: ProcessRemittance[];
   /** Dados de pagamento independentes para IPTU, custas e saldo provisionado. */
   paymentAllocations?: import('../utils/paymentAllocations').PaymentAllocations;
