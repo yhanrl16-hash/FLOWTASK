@@ -1,17 +1,15 @@
-# Valor de competência no cálculo de IPTU
+# Valor correspondente à empresa no IPTU
 
-O quadro de IPTU/ITU passa a ter um campo editável **Valor original do período na data de hoje (R$)** e uma caixa de resultado **Valor de competência**.
+A caixa **Valor correspondente à empresa** usa:
 
-Fórmula informada pela administração:
+`IPTU integral atualizado hoje − competência do cliente no ano do distrato, calculada na data histórica e sem taxa administrativa`.
 
-`Valor de competência = valor original informado − valor de competência do cliente com taxa administrativa`.
+Exemplo: em 20/07/2026, base anual histórica de R$ 600,67, 201 dias inclusivos e divisor 360 resultam em R$ 335,37 para o cliente. Informando o IPTU integral atualizado de R$ 625,49, a empresa fica com **R$ 290,12**. Não substituir a base histórica pelo valor atualizado: são campos separados. Atualizar o valor de hoje não modifica a competência do cliente nem a data de cálculo.
 
-Exemplo: original de R$ 1.200,00 e cliente com taxa de R$ 660,00 resultam em R$ 540,00. O valor do cliente é o resultado já calculado pelo quadro de IPTU, respeitando receitas por exercício, data da venda, integral/proporcional, divisor e taxa administrativa. Não há uma segunda aplicação da taxa.
+A competência subtraída é exatamente a linha **Valor competente ao ano do distrato**. Outros exercícios e taxa administrativa continuam nos cálculos financeiros existentes, mas não entram nesta comparação do exercício. A data da venda continua excluindo os exercícios sem responsabilidade do cliente.
 
-O valor original deve ser informado conforme o extrato atualizado, para o mesmo período do cálculo; ele não é presumido como o valor anual e não é atualizado por consulta externa. Ao informar/editar, registra-se a data de referência do dia em America/Sao_Paulo. Original e referência são salvos em `adminCancellationData.iptuOriginalPeriodAmount` e `iptuOriginalPeriodAsOf`, com rascunhos por sessão/usuário. Ficam disponíveis no cadastro, edição, cancelamento, visão administrativa e cenário do simulador. Na simulação, os dados permanecem apenas no cenário.
+O campo de valor atualizado registra a referência do dia em America/Sao_Paulo. Valor e referência permanecem em `adminCancellationData.iptuOriginalPeriodAmount` e `iptuOriginalPeriodAsOf`, preservando registros anteriores. Cadastro, edição, cancelamento, visão administrativa e simulador usam o mesmo componente. Na simulação, os valores ficam apenas no cenário.
 
-O resultado é derivado em centavos e somente informativo: não vira receita, custa, parcela ou outro desconto. Diferenças negativas são exibidas, sem limitação artificial a zero. Sem original informado ou sem data de cálculo válida, a caixa solicita os dados em vez de inventar um resultado. Registros anteriores sem os campos continuam funcionando.
+O resultado é informativo, calculado em centavos, sem outro desconto na restituição. Diferenças negativas reais continuam visíveis. Não há consulta externa para atualizar o IPTU. Sem valor informado ou data de cálculo válida, a caixa solicita os dados.
 
-Validação: `npm run check`, com 50/50 testes. O teste `iptuCompetence.test.tsx` verifica a fórmula, taxa já incluída, arredondamento em centavos, zero, negativos, ausência de valores, dia brasileiro de referência, ano da venda e preservação da restituição sem desconto duplicado.
-
-A entrega inclui a aba Simulação do PR #36 para que o novo campo também esteja disponível no simulador extraído.
+Regressões em `tests/iptuCompetence.test.tsx`: exemplo real de 20/07/2026, atualização apenas do integral atual, outros exercícios e taxa separados da comparação, centavos, zero, negativos, data brasileira, exclusão pelo ano da venda e preservação da restituição.
