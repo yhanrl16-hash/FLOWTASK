@@ -2,85 +2,94 @@ import {isOutsideClientResponsibility} from './revenueResponsibility';
 import {jsPDF} from 'jspdf';
 import type {ProcessTask} from '../types';
 import {downloadPdf} from './exportDownload';
-
-/** Reproduz os blocos e a ordem do formulário de baixa de custas fornecido. */
-export function collectFormCharges(task:ProcessTask) {
- const a=task.adminCancellationData;
- if(!a)return [] as {side:'admin'|'obras';label:string;value:number}[];
- const rows:{side:'admin'|'obras';label:string;value:number}[]=[];
- const add=(side:'admin'|'obras',label:string,value:number|undefined)=>{
-  if(typeof value==='number' && Number.isFinite(value) && value>0)rows.push({side,label,value});
- };
- add('obras','Vistoria',a.inspectionCost);
- add('obras','Notificação Cartório',a.cartorioCostsAmount);
- add('obras','IPTU (custas)',a.iptuCostsAmount);
- for(const item of [...(a.costRevenueItems||[]),...(a.additionalRevenues||[])]) {
+import {addReportLogoToPdf} from './reportBranding';
+import {allowedCostItems} from '../services/formCatalog';
+import {classifyMunicipalRevenue} from './iptuRevenueMatrix';
+export type FormCharge={side:'admin'|'obras';label:string;value:number};
+const key=(text:string)=>text.normalize('NFD').replace(/[\u0300-\u036f]/g,'').toUpperCase();
+/** Somente custas: IPTU/lixo/CIP em aberto são débitos e não entram na baixa. */
+export function collectFormCharges(task:ProcessTask):FormCharge[]{
+ const a=task.adminCancellationData;if(!a)return [];
+ const rows:FormCharge[]=[];
+ const add=(label:string,value:number|undefined,side:FormCharge['side']='obras')=>{if(typeof value==='number'&&Number.isFinite(value)&&value>0)rows.push({side,label,value});};
+ if(task.category!=='Distrato Bilateral')add('Vistoria',a.inspectionCost);
+ add('Notificação Cartório',a.cartorioCostsAmount);add('IPTU (custas)',a.iptuCostsAmount);
+ const annualCosts=(a.iptuRevenueItems||[]).filter(item=>item.costTypeId==='iptu-cost'||/CUSTA/.test(key(item.description)));
+ for(const item of allowedCostItems([...(a.costRevenueItems||[]),...(a.additionalRevenues||[]),...annualCosts],task.category)){
   if(isOutsideClientResponsibility(item,a.saleDate))continue;
-  if(/IPTU\\s+EM\\s+ABERTO|IPTU\\s+PENDENTE|IPTU\\s+PROPORCIONAL/i.test(item.description))continue;
-  const label=item.description || 'Outras custas';
-  const side=/carta de cobran|administradora/i.test(label)?'admin':'obras';
-  add(side,label,item.amount);
+  const label=item.description||'Outras custas',normalized=key(label);
+  if(/IPTU\s+EM\s+ABERTO|IPTU\s+PENDENTE|IPTU\s+PROPORCIONAL/.test(normalized))continue;
+  if(classifyMunicipalRevenue(item)&&item.costTypeId!=='iptu-cost'&&!/CUSTA/.test(normalized))continue;
+  add(label,item.amount,/CARTA.*COBRAN|ADMINISTRADORA/.test(normalized)?'admin':'obras');
  }
  return rows;
 }
-export function exportAdministrativeCostsFormPDF(task:ProcessTask,requester='') {
- const charges=collectFormCharges(task);
- if(!charges.length)return false;
+/** Blocos e posições do formulário fornecido, com continuação integral das custas. */
+export function buildAdministrativeCostsFormPDF(task:ProcessTask,requester='',emittedAt=new Date()):jsPDF|null{
+ const charges=collectFormCharges(task);if(!charges.length)return null;
  const doc=new jsPDF({unit:'mm',format:'a4',orientation:'portrait'});
- const border=()=>{doc.setDrawColor(40,40,40);doc.setLineWidth(.22);};
- const rect=(x:number,y:number,w:number,h:number)=>{border();doc.rect(x,y,w,h);};
- const line=(x:number,y:number,xx:number,yy:number)=>{border();doc.line(x,y,xx,yy);};
- const t=(str:string,x:number,y:number,size=8,bold=false,max=90,align:'left'|'center'|'right'='left')=>{
-  doc.setFont('helvetica',bold?'bold':'normal');doc.setFontSize(size);
-  const txt=doc.splitTextToSize(str||'',max).slice(0,2);
-  doc.text(txt,x,y,{align});
- };
- const brl=(n:number)=>new Intl.NumberFormat('pt-BR',{style:'currency',currency:'BRL'}).format(n);
+ const money=(n:number)=>new Intl.NumberFormat('pt-BR',{style:'currency',currency:'BRL'}).format(n);
  const text=(v:unknown)=>String(v??'').trim();
+ const rect=(x:number,y:number,w:number,h:number)=>{doc.setDrawColor(40);doc.setLineWidth(.22);doc.rect(x,y,w,h);};
+ const line=(x:number,y:number,xx:number,yy:number)=>{doc.setDrawColor(40);doc.setLineWidth(.22);doc.line(x,y,xx,yy);};
+ const t=(str:string,x:number,y:number,size=8,bold=false,max=90,align:'left'|'center'|'right'='left')=>{
+  doc.setFont('helvetica',bold?'bold':'normal');doc.setFontSize(size);doc.setTextColor(0);
+  doc.text(doc.splitTextToSize(str,max),x,y,{align});
+ };
+ const cell=(str:string,x:number,y:number,width:number,height:number,bold=false)=>{
+  let size=8;doc.setFont('helvetica',bold?'bold':'normal');doc.setFontSize(size);
+  while(size>4&&doc.splitTextToSize(str,width).length*size*.41>height){size-=.25;doc.setFontSize(size);}
+  t(str,x,y,size,bold,width,'center');
+ };
+ type Row={label:string;value:number};
+ const wrap=(side:FormCharge['side']):Row[]=>charges.filter(row=>row.side===side).flatMap(row=>{
+  doc.setFont('helvetica','normal');doc.setFontSize(7.5);
+  const lines=doc.splitTextToSize(row.label,side==='admin'?51:54) as string[];
+  const result:Row[]=[];for(let i=0;i<lines.length;i+=2)result.push({label:lines.slice(i,i+2).join('\n'),value:i===0?row.value:0});
+  return result;
+ });
+ const left=wrap('admin'),right=wrap('obras');const perPage=7;
+ const pages=Math.max(1,Math.ceil(Math.max(left.length,right.length)/perPage));
+ const total=charges.reduce((sum,row)=>sum+Math.round(row.value*100),0)/100;
  const custom=task.customFields||{};
  const sale=text(custom['Venda']||custom['Nº Venda']||custom['Número da Venda']||custom['Numero da venda']);
- const day=new Intl.DateTimeFormat('pt-BR',{day:'2-digit',month:'long',year:'numeric',timeZone:'America/Sao_Paulo'}).format(new Date());
- // Topo e identidade: logos institucionais não são reproduzidos sem arquivo original.
- t('FIXA  |  PARATYH',14,22,17,true,82);
- t('FORMULÁRIO - BAIXA DE CUSTAS',119,22,13,true,82);
- line(119,24,199,24);
- rect(10,35,190,13);line(48,35,48,48);
- t('LOCAL / DATA DE',11,40,7.5,true,36);t('SOLICITAÇÃO',11,44,7.5,true,36);
- t(day.toUpperCase()+' - PALMAS-TO',123,43,8,true,140,'center');
- rect(10,55,190,27);line(48,55,48,82);line(166,55,166,82);
- line(10,62.5,166,62.5);line(10,69.5,166,69.5);
- t('EMPRESA',11,60,8,true,34);t(text(task.companySpe),107,60,8,false,114,'center');
- t('CLIENTE',11,67,8,true,34);t(text(task.clientName).toUpperCase(),107,67,8,false,110,'center');
- t('MOTIVO DA BAIXA',11,77,8,true,35);t('VENDA CANCELADA',107,77,8,false,114,'center');
- t('VENDA',183,63,9,true,33,'center');t(sale||'NÃO INFORMADA',183,75,9,true,33,'center');
- // Tabela rigorosamente em duas metades e colunas de tipo/valor.
- rect(10,89,190,68);line(10,96,200,96);line(10,103,200,103);
- line(105,96,105,157);line(65,103,65,157);line(166,103,166,157);
- t('Descrição da(s) Custa(s)',105,94,9,true,170,'center');
- t('CUSTA - ADMINISTRADORA',57,101,8,true,89,'center');
- t('CUSTA - OBRAS',152,101,8,true,90,'center');
- t('TIPO',38,108,8,true,45,'center');t('VALOR',85,108,8,true,35,'center');
- t('TIPO',136,108,8,true,55,'center');t('VALOR',184,108,8,true,32,'center');
- line(10,110,200,110);
- const left=charges.filter(r=>r.side==='admin'),right=charges.filter(r=>r.side==='obras');
- const render=(items:typeof charges,x:number,v:number,w:number)=>{
-  items.slice(0,8).forEach((r,i)=>{
-   const y=115+i*5.1;
-   t(r.label,x,y,7.5,false,w);
-   t(brl(r.value),v,y,7.5,false,31,'right');
+ const day=new Intl.DateTimeFormat('pt-BR',{day:'2-digit',month:'long',weekday:'long',timeZone:'America/Sao_Paulo'}).format(emittedAt);
+ for(let page=0;page<pages;page++){
+  if(page)doc.addPage();
+  addReportLogoToPdf(doc,15,15,72,19);
+  t('FORMULÁRIO - BAIXA DE CUSTAS',107,27,12,true,90);line(107,28.5,196,28.5);
+  rect(13,38.6,183.5,13.2);line(49.6,38.6,49.6,51.8);
+  t('LOCAL / DATA DE',14,43.2,8,true,34);t('SOLICITAÇÃO',14,47,8,true,34);
+  cell(day.toUpperCase()+' - PALMAS-TO',123,46,142,10,true);
+  rect(13,59,183.5,27.4);line(49.6,59,49.6,86.4);line(163.3,59,163.3,86.4);line(13,66.1,163.3,66.1);line(13,73.2,163.3,73.2);
+  t('EMPRESA',14,64.1,8,true,34);cell(text(task.companySpe),106.4,62.2,110,6);
+  t('CLIENTE',14,71.2,8,true,34);cell(text(task.clientName).toUpperCase(),106.4,69.3,110,6);
+  t('MOTIVO DA BAIXA',14,83,8,true,34);t('VENDA CANCELADA',106.4,83,8,false,110,'center');
+  t('VENDA',179.9,67,9,true,31,'center');cell(sale||'NÃO INFORMADA',179.9,80,30,9,true);
+  rect(13,93.5,183.5,70.5);line(13,100.5,196.5,100.5);
+  doc.setFillColor(190,190,190);doc.rect(98.5,100.5,7.6,63.5,'F');
+  rect(13,100.5,85.5,63.5);rect(106.1,100.5,90.4,63.5);
+  line(13,107.6,98.5,107.6);line(106.1,107.6,196.5,107.6);line(13,114.8,98.5,114.8);line(106.1,114.8,196.5,114.8);
+  line(67.9,107.6,67.9,164);line(163.3,107.6,163.3,164);
+  t('Descrição da(s) Custa(s)',104.7,98.5,9,true,180,'center');
+  t('CUSTA - ADMINISTRADORA',55.7,105.5,8,true,83,'center');t('CUSTA - OBRAS',151.3,105.5,8,true,88,'center');
+  t('TIPO',40.4,112.7,8,true,53,'center');t('VALOR',83.2,112.7,8,true,29,'center');t('TIPO',134.7,112.7,8,true,55,'center');t('VALOR',179.9,112.7,8,true,31,'center');
+  const render=(rows:Row[],x:number,valueX:number,width:number)=>rows.slice(page*perPage,(page+1)*perPage).forEach((row,i)=>{
+   const y=119+i*6.2;t(row.label,x,y,7.5,false,width);if(row.value)t(money(row.value),valueX,y,7.5,false,29,'right');
   });
- };
- render(left,11,103,53);render(right,106,198,58);
- const total=charges.reduce((sum,r)=>sum+Math.round(r.value*100),0)/100;
- t('TOTAL',160,163,9,true,25,'right');t(brl(total),198,163,9,true,36,'right');
- rect(10,171,190,26);line(10,178,200,178);line(67,171,67,197);line(105,171,105,197);
- t('Assinatura do Solicitante',38,176,7.5,true,55,'center');
- t('Ass. Autorização',86,176,7.5,true,37,'center');
- t('Assinatura Responsável pela baixa (financeiro)',153,176,7.5,true,94,'center');
- if(requester.trim())t(requester.toUpperCase(),38,191,8,false,54,'center');
- rect(10,204,190,18);line(48,204,48,222);line(10,213,200,213);
- t('DATA BAIXA',11,210,8,true,35);t('CONTA DE CONTROLE',11,219,8,true,36);
- if(charges.length>16)t('Verifique custas adicionais no processo original.',10,231,8,false,185);
- downloadPdf(doc,`baixa-custas-${task.processNumber||task.id}.pdf`);
- return true;
+  render(left,14,97.4,51);render(right,107.1,195.4,54);
+  const pageSum=[...left.slice(page*perPage,(page+1)*perPage),...right.slice(page*perPage,(page+1)*perPage)].reduce((sum,row)=>sum+Math.round(row.value*100),0)/100;
+  t(page===pages-1?(pages>1?'TOTAL GERAL':'TOTAL'):'TOTAL NESTA FOLHA',157,169,9,true,48,'right');t(money(page===pages-1?total:pageSum),195.4,169,9,true,36,'right');
+  rect(13,178.3,183.5,26.3);line(13,185.5,196.5,185.5);line(67.9,178.3,67.9,204.6);line(106.1,178.3,106.1,204.6);
+  t('Assinatura do Solicitante',40.4,183.3,7.5,true,53,'center');t('Ass. Autorização',87,183.3,7.5,true,36,'center');
+  t('Assinatura Responsável pela baixa (financeiro)',151.3,183.3,7.5,true,88,'center');cell(requester.toUpperCase(),40.4,200.5,52,13);
+  rect(13,211.6,183.5,18.7);line(49.6,211.6,49.6,230.3);line(13,218.6,196.5,218.6);
+  t('DATA BAIXA',14,216.6,8,true,34);t('CONTA DE CONTROLE',14,228,7.5,true,34);
+  if(pages>1)t(`Continuação de custas - folha ${page+1} de ${pages} - Processo ${task.processNumber}`,13,237,7,false,183);
+ }
+ return doc;
+}
+export function exportAdministrativeCostsFormPDF(task:ProcessTask,requester=''){
+ const doc=buildAdministrativeCostsFormPDF(task,requester);if(!doc)return false;
+ downloadPdf(doc,`baixa-custas-${task.processNumber||task.id}.pdf`);return true;
 }

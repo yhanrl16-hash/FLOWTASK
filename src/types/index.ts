@@ -447,7 +447,10 @@ export interface InstallmentMaintenanceData {
   updatedAt: string;
 }
 
+export type RemittanceDestination='Arquivo Geral'|'Depto Financeiro'|'Arquivo & Financeiro';
+export interface ProcessRemittance {id:string;batchId:string;destination:RemittanceDestination;notes:string;sentAt:string;sentById:string;sentBy:string;}
 export interface ProcessTask {
+  remittances?: ProcessRemittance[];
   /** Dados de pagamento independentes para IPTU, custas e saldo provisionado. */
   paymentAllocations?: import('../utils/paymentAllocations').PaymentAllocations;
   /** Data prevista/registrada do pagamento do saldo, não altera cálculos financeiros. */

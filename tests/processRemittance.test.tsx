@@ -1,0 +1,41 @@
+import assert from 'node:assert/strict';
+import React from 'react';
+import {renderToStaticMarkup} from 'react-dom/server';
+import {appendProcessRemittance,validateRemittance,selectedVisibleProcesses,getRemittanceTasks} from '../src/utils/processRemittance';
+import {ProcessListView} from '../src/components/ProcessListView';
+import {BatchRemittancePanel} from '../src/components/BatchRemittancePanel';
+import type {ProcessTask,ProcessRemittance} from '../src/types';
+const task={id:'p1',processNumber:'ADM-001',taskName:'Teste',category:'Distrato Unilateral',currentStageId:'s1',currentStageStartedAt:'2026-10-26T12:00:00Z',currentAssignee:'Responsável',department:'Origem',clientName:'Teste',clientDoc:'',enterprise:'A3',quadra:'1',lote:'2',companySpe:'A3',auditLogs:[],history:[],timers:[],distratoData:{totalToReceive:123.45}} as unknown as ProcessTask;
+const entry:ProcessRemittance={id:'r1',batchId:'batch',destination:'Depto Financeiro',notes:'Conferir pagamento',sentAt:'2026-10-26T12:00:00Z',sentBy:'Operador',sentById:'uid'};
+const updated=appendProcessRemittance(task,entry);
+assert.deepEqual(getRemittanceTasks([task,updated]),[updated]);
+assert.deepEqual(getRemittanceTasks([task],undefined,true),[task],'Guia explícita aceita selecionados ativos');
+assert.equal(updated.remittances?.length,1);assert.equal(updated.auditLogs.length,1);
+assert.equal(updated.currentStageId,task.currentStageId);assert.equal(updated.currentAssignee,task.currentAssignee);assert.equal(updated.department,task.department);assert.equal(updated.isArchived,undefined);assert.equal(updated.distratoData,task.distratoData);
+assert.equal(task.remittances,undefined,'Não altera o processo original');
+assert.equal(appendProcessRemittance(updated,entry),updated,'Repetir a mesma remessa é idempotente');
+assert.throws(()=>validateRemittance([],'Arquivo Geral',''));
+assert.throws(()=>validateRemittance(['p1','p1'],'Arquivo Geral',''));
+assert.throws(()=>validateRemittance(Array.from({length:51},(_,i)=>String(i)),'Arquivo Geral',''));
+assert.throws(()=>validateRemittance(['p1'],'Inválido' as any,''));
+assert.deepEqual(selectedVisibleProcesses([task],['p1','oculto']).map(t=>t.id),['p1']);
+const html=renderToStaticMarkup(<ProcessListView tasks={[task]} stages={[{id:'s1',name:'Etapa'} as any]} users={[]} now={new Date('2026-10-26T12:00:00Z')} onOpenTask={()=>{}} onOpenStageChange={()=>{}} onOpenTransfer={()=>{}} onForwardProcesses={async()=>[]}/>);
+assert.match(html,/Selecionar processo ADM-001/);assert.match(html,/Selecionar todos os processos visíveis/);assert.match(html,/Destino das demandas/);assert.match(html,/Filtrar demandas por destino/);
+const readonly=renderToStaticMarkup(<ProcessListView tasks={[task]} stages={[]} users={[]} now={new Date()} onOpenTask={()=>{}} onOpenStageChange={()=>{}} onOpenTransfer={()=>{}}/>);
+assert.ok(!readonly.includes('Selecionar processo'));
+const panel=renderToStaticMarkup(<BatchRemittancePanel tasks={[task]} onForward={async()=>[]} onClear={()=>{}}/>);
+assert.match(panel,/1 processo/);assert.match(panel,/ADM-001/);assert.match(panel,/Arquivo Geral/);assert.match(panel,/Depto Financeiro/);
+console.log('Remessas: destinos, seleção visível, histórico, idempotência, limites e preservação de etapa/financeiro OK.');
+// A guia aceita processos ativos explicitamente selecionados e usa o saldo final.
+const {exportArchiveRemittancePDF}=await import('../src/utils/processPdfExport');
+let generated:Blob|undefined;
+const originalCreate=URL.createObjectURL;
+URL.createObjectURL=blob=>{generated=blob as Blob;return 'blob:remittance-test';};
+(globalThis as any).document={createElement:()=>({click(){},remove(){}}),body:{appendChild(){}}};
+try{
+ exportArchiveRemittancePDF([{...updated,clientDoc:'00000000000',documents:[],adminCancellationData:{refundBaseAmount:123.45,cartorioCostsAmount:10} as any}],undefined,{explicitSelection:true,batchId:'batch'});
+ assert.ok(generated);
+ const pdf=Buffer.from(await generated!.arrayBuffer()).toString('latin1');
+ assert.ok(pdf.includes('ADM-001'));assert.ok(pdf.includes('Conferir')&&pdf.includes('pagamento'),'A demanda pode quebrar em linhas na coluna de destino');
+ assert.ok(pdf.includes('113,45'),'A guia usa o saldo final após custas');
+}finally{URL.createObjectURL=originalCreate;delete (globalThis as any).document;}

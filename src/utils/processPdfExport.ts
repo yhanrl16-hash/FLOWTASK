@@ -1,3 +1,4 @@
+import {getRemittanceTasks} from './processRemittance';
 import {isOutsideClientResponsibility} from './revenueResponsibility';
 import {withAdministrativeDefaultingDate} from './officialProcessComment';
 import {formatCpfCnpj} from './cpfCnpj';
@@ -576,7 +577,7 @@ export function exportProcessFullPDF(task: ProcessTask, stages: Stage[] = []) {
  * Gera e baixa a Guia Oficial de Remessa e Arquivamento
  * para envio tanto para o Arquivo Geral quanto para o Depto Financeiro.
  */
-export function exportArchiveRemittancePDF(tasks: ProcessTask[], singleProcessNumber?: string) {
+export function exportArchiveRemittancePDF(tasks: ProcessTask[], singleProcessNumber?: string, options?:{explicitSelection?:boolean;batchId?:string}) {
   const doc = new jsPDF({
     orientation: 'portrait',
     unit: 'mm',
@@ -588,13 +589,11 @@ export function exportArchiveRemittancePDF(tasks: ProcessTask[], singleProcessNu
   const emitedAt = new Date().toLocaleString('pt-BR');
 
   // Filtrar se for um processo específico ou todos os arquivados
-  const targetTasks = singleProcessNumber
-    ? tasks.filter((t) => t.processNumber === singleProcessNumber)
-    : tasks.filter((t) => t.isArchived);
+  const targetTasks = getRemittanceTasks(tasks,singleProcessNumber,options?.explicitSelection);
 
   // Cabeçalho Oficial de Remessa
   let currentY = drawReportHeader(doc, 'FLOWTASK - GUIA DE REMESSA DE PROCESSOS', [
-    `Destinação: ARQUIVO GERAL E DEPARTAMENTO FINANCEIRO | Emissão: ${emitedAt}`,
+    `Destinação: ${[...new Set(targetTasks.map(t=>(options?.batchId?t.remittances?.find(row=>row.batchId===options.batchId):t.remittances?.[0])?.destination||t.archiveDestination||'Arquivo & Financeiro'))].join(' / ')} | Emissão: ${emitedAt}`,
     `Total de processos na remessa: ${targetTasks.length}`,
   ]);
 
@@ -606,8 +605,9 @@ export function exportArchiveRemittancePDF(tasks: ProcessTask[], singleProcessNu
   currentY += 4;
 
   const tableRows = targetTasks.map((t, idx) => {
-    const liquidAmount = t.distratoData?.totalToReceive || t.agreementData?.netAmountToReceive || 0;
-    const dest = t.archiveDestination || 'Arquivo & Financeiro';
+    const liquidAmount = getAdministrativeRefund(t).finalAmount;
+    const entry=options?.batchId?t.remittances?.find(row=>row.batchId===options.batchId):t.remittances?.[0];
+    const dest=entry?.destination||t.archiveDestination||'Arquivo & Financeiro';
     return [
       (idx + 1).toString(),
       t.processNumber,
@@ -617,7 +617,7 @@ export function exportArchiveRemittancePDF(tasks: ProcessTask[], singleProcessNu
       t.category,
       `${t.enterprise} (${t.quadra}/${t.lote})`,
       formatBRL(liquidAmount),
-      dest,
+      [dest,entry?.notes].filter(Boolean).join(" — "),
     ];
   });
 
@@ -650,7 +650,7 @@ export function exportArchiveRemittancePDF(tasks: ProcessTask[], singleProcessNu
       2: { fontStyle: 'bold', cellWidth: 16 },
       3: { cellWidth: 32 },
       4: { cellWidth: 20 },
-      5: { cellWidth: 22 },
+      5: { cellWidth: 18 },
       6: { cellWidth: 26 },
       7: { fontStyle: 'bold', halign: 'right', cellWidth: 20 },
       8: { fontStyle: 'bold', cellWidth: 20 },

@@ -6,7 +6,7 @@ import {ExportDownloadNotice} from './components/ExportDownloadNotice';
 import {InstallmentMaintenanceView} from './components/InstallmentMaintenanceView';
 import { NewFeaturesProvider } from './components/NewBadge';
 import React, { useState, useEffect, useRef } from 'react';
-import {watchSharedProcesses,saveSharedProcess,deleteSharedProcess,migrateLocalProcesses,clearSharedProcesses} from './services/sharedProcesses';
+import {watchSharedProcesses,forwardSharedProcesses,saveSharedProcess,deleteSharedProcess,migrateLocalProcesses,clearSharedProcesses} from './services/sharedProcesses';
 import {
   ProcessTask,
   Stage,
@@ -701,6 +701,14 @@ export function App() {
     return true;
   };
 
+  const handleForwardProcesses:import('./components/BatchRemittancePanel').ForwardProcesses=async(ids,destination,notes,batchId)=>{
+    if(!sharedReady)throw Error('Aguarde a conexão com a base compartilhada.');
+    if(!canEditProcess(currentUser))throw Error('Você não possui permissão para encaminhar demandas.');
+    const updated=await forwardSharedProcesses(ids,destination,notes,currentUser,batchId);
+    triggerAutoSyncIfEnabled(tasks.map(task=>updated.find(row=>row.id===task.id)||task));
+    return updated;
+  };
+
   const handleUpdateTask = (updatedTask: ProcessTask):boolean => {
     if (processNumberExists(tasks, updatedTask.processNumber, updatedTask.id)) {
       window.alert('Não é permitido repetir o número de um processo existente.');
@@ -810,6 +818,7 @@ export function App() {
 
           {currentView === 'all_tasks' && (
             <ProcessListView
+              onForwardProcesses={canEditProcess(currentUser)?handleForwardProcesses:undefined}
               tasks={tasks}
               stages={stages}
               users={users}
@@ -829,6 +838,7 @@ export function App() {
 
           {currentView === 'my_tasks' && (
             <ProcessListView
+              onForwardProcesses={canEditProcess(currentUser)?handleForwardProcesses:undefined}
               tasks={tasks.filter(
                 (t) => t.currentAssignee.toLowerCase() === currentUser.name.toLowerCase()
               )}
@@ -846,6 +856,7 @@ export function App() {
 
           {currentView === 'overdue' && (
             <ProcessListView
+              onForwardProcesses={canEditProcess(currentUser)?handleForwardProcesses:undefined}
               tasks={tasks.filter((t) => {
                 if (isTaskClosed(t.currentStageId, stages)) return false;
                 const sla = calculateSLA(t.currentStageStartedAt, now);
@@ -865,6 +876,7 @@ export function App() {
 
           {currentView === 'approvals' && (
             <ProcessListView
+              onForwardProcesses={canEditProcess(currentUser)?handleForwardProcesses:undefined}
               tasks={tasks.filter((t) => {
                 const st = stages.find((s) => s.id === t.currentStageId);
                 return Boolean(st?.isApprovalStage || ['stage-5', 'stage-6'].includes(t.currentStageId));
@@ -883,6 +895,7 @@ export function App() {
 
           {currentView === 'payments' && (
             <ProcessListView
+              onForwardProcesses={canEditProcess(currentUser)?handleForwardProcesses:undefined}
               tasks={tasks.filter((t) => {
                 const st = stages.find((s) => s.id === t.currentStageId);
                 return Boolean(st?.isPaymentStage || ['stage-8', 'stage-9', 'stage-10'].includes(t.currentStageId) || t.hasPayment);
@@ -901,6 +914,7 @@ export function App() {
 
           {currentView === 'completed' && (
             <ProcessListView
+              onForwardProcesses={canEditProcess(currentUser)?handleForwardProcesses:undefined}
               tasks={tasks.filter((t) => isTaskCompletedOrFinal(t.currentStageId, stages))}
               stages={stages}
               users={users}
