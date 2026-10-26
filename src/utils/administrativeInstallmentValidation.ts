@@ -10,16 +10,17 @@ export function validateAdministrativeInstallments(
 ):{valid:boolean;matching:string[];error:string}{
  if(!overdue.length&&!notice.length&&!options.requireBoth)return {valid:true,matching:[],error:''};
  if(!overdue.length||!notice.length)return {valid:false,matching:[],error:'Informe parcelas em atraso e parcelas da notificação administrativa.'};
- const rows=[...overdue,...notice];
- if(rows.some(item=>!item.number.trim()||!Number.isFinite(item.amount)||moneyCents(item.amount)<=0))
-  return {valid:false,matching:[],error:'Informe número e valor positivo para cada parcela das duas listas.'};
+ if(overdue.some(item=>!item.number.trim()||!Number.isFinite(item.amount)||moneyCents(item.amount)<=0))
+  return {valid:false,matching:[],error:'Informe número e valor positivo para cada parcela em atraso.'};
+ if(notice.some(item=>!item.number.trim()||!Number.isFinite(item.amount)||moneyCents(item.amount)<0))
+  return {valid:false,matching:[],error:'Informe o número de cada parcela da notificação; o valor é opcional.'};
  const duplicates=(items:AdministrativeInstallment[])=>{
   const keys=items.map(i=>normalizeInstallmentNumber(i.number));
   return new Set(keys).size!==keys.length;
  };
  if(duplicates(overdue)||duplicates(notice))return {valid:false,matching:[],error:'Não repita números de parcelas na mesma lista.'};
- const noticeAmounts=new Map(notice.map(i=>[normalizeInstallmentNumber(i.number),moneyCents(i.amount)]));
- const matching=overdue.filter(i=>noticeAmounts.get(normalizeInstallmentNumber(i.number))===moneyCents(i.amount)).map(i=>normalizeInstallmentNumber(i.number));
- if(!matching.length)return {valid:false,matching:[],error:'Nenhuma parcela corresponde: pelo menos um número de parcela e seu valor devem ser iguais nas duas listas.'};
+ const noticeNumbers=new Set(notice.map(i=>normalizeInstallmentNumber(i.number)));
+ const matching=overdue.filter(i=>noticeNumbers.has(normalizeInstallmentNumber(i.number))).map(i=>normalizeInstallmentNumber(i.number));
+ if(!matching.length)return {valid:false,matching:[],error:'Nenhuma parcela corresponde: pelo menos um número deve constar tanto nas parcelas em atraso quanto na notificação.'};
  return {valid:true,matching,error:''};
 }
