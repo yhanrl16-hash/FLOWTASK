@@ -199,6 +199,7 @@ export const NewProcessModal: React.FC<NewProcessModalProps> = ({
   const [photoDate, setPhotoDate] = useSessionDraftState<string>(currentUser.id,draftScope,'photoDate',
     new Date().toISOString().split('T')[0]
   );
+  const [defaultingSinceDate, setDefaultingSinceDate] = useSessionDraftState<string>(currentUser.id,draftScope,'defaultingSinceDate','');
   const [inspectionNotes, setInspectionNotes] = useSessionDraftState<string>(currentUser.id,draftScope,'inspectionNotes','');
   const [hadCartorio, setHadCartorio] = useSessionDraftState<boolean>(currentUser.id,draftScope,'hadCartorio',true);
   const [cartorioName, setCartorioName] = useSessionDraftState<string>(currentUser.id,draftScope,'cartorioName','');
@@ -382,7 +383,7 @@ export const NewProcessModal: React.FC<NewProcessModalProps> = ({
         provisionedRefundAmount: finalSummary.provisioned,
         hasInspectionPhoto: true,
         hasImprovements: false,
-        defaultingSinceDate: '',
+        defaultingSinceDate,
         iptuYearsDescription: '',
         wasteFeeYearsDescription: '',
         iptuAndWasteTotalAmount: Number((iptuCosts + iptuAdminCalc.totalPendingAmount).toFixed(2)),
@@ -1203,6 +1204,12 @@ export const NewProcessModal: React.FC<NewProcessModalProps> = ({
                     required
                   />
                 </div>)}
+                    {category !== 'Distrato Bilateral' && (
+                      <label className="block text-[11px] font-bold text-slate-700">
+                        Cliente inadimplente desde
+                        <input data-collab-field="admin.defaultingSinceDate" type="date" value={defaultingSinceDate} onChange={e => setDefaultingSinceDate(e.target.value)} className="mt-1 w-full text-xs p-2 bg-slate-50 border border-slate-300 rounded-lg" />
+                      </label>
+                    )}
                 {category !== 'Distrato Bilateral' && (
                   <label className="block text-[11px] font-bold text-slate-700">
                     Possui foto da vistoria no sistema?
