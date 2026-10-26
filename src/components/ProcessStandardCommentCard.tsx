@@ -19,7 +19,7 @@ import { configuredComment } from '../services/advancedSettings';
 import {
   generatePaymentComment,
 } from '../utils/processCommentGenerator';
-import {generateOfficialProcessComment} from '../utils/officialProcessComment';
+import {generateOfficialProcessComment,withAdministrativeDefaultingDate} from '../utils/officialProcessComment';
 
 interface ProcessStandardCommentCardProps {
   task: ProcessTask;
@@ -67,7 +67,7 @@ export const ProcessStandardCommentCard: React.FC<ProcessStandardCommentCardProp
 
   // Permite override se salvo no task
   const [customProcessComment, setCustomProcessComment] = useState(
-    task.generatedProcessComment || defaultProcessComment
+    withAdministrativeDefaultingDate(task,task.generatedProcessComment || defaultProcessComment)
   );
   const [customPaymentComment, setCustomPaymentComment] = useState(
     task.generatedPaymentComment || defaultPaymentComment
@@ -75,7 +75,7 @@ export const ProcessStandardCommentCard: React.FC<ProcessStandardCommentCardProp
 
   React.useEffect(() => {
     if (!isEditing) {
-      setCustomProcessComment(task.generatedProcessComment || defaultProcessComment);
+      setCustomProcessComment(withAdministrativeDefaultingDate(task,task.generatedProcessComment || defaultProcessComment));
       setCustomPaymentComment(task.generatedPaymentComment || defaultPaymentComment);
     }
   }, [task, isEditing, defaultProcessComment, defaultPaymentComment]);
