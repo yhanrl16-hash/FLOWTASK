@@ -282,6 +282,10 @@ export const NewProcessModal: React.FC<NewProcessModalProps> = ({
       setFormError('Informe pelo menos um dado cadastral para gerar o nome da tarefa. O número do processo é obrigatório.');
       return;
     }
+    if (category === 'Distrato Unilateral' && !photoDate.trim()) {
+      setFormError('Informe a data da foto da vistoria antes de cadastrar o processo.');
+      return;
+    }
     if (processNumberExists(existingTasks, processNumber)) {
       setFormError('Número de processo já existente. Feche e reabra o cadastro para gerar o próximo número.');
       return;
@@ -563,11 +567,11 @@ export const NewProcessModal: React.FC<NewProcessModalProps> = ({
           </button>
         </div>
 
-        <form onSubmit={handleSubmit} className="flex-1 overflow-y-auto bg-[#f5f7fb] p-4 sm:p-6 space-y-6">
+        <form noValidate onSubmit={handleSubmit} className="flex-1 overflow-y-auto bg-[#f5f7fb] p-4 sm:p-6 space-y-6">
           <ConfiguredDataLists/>
           <ConfiguredProcessFields category={category} values={customValues} onChange={setCustomValues}/>
           {formError && (
-            <div className="p-3.5 bg-rose-50 border border-rose-200 rounded-xl flex items-center gap-2.5 text-xs text-rose-800 font-semibold">
+            <div role="alert" className="p-3.5 bg-rose-50 border border-rose-200 rounded-xl flex items-center gap-2.5 text-xs text-rose-800 font-semibold">
               <AlertTriangle className="w-4 h-4 text-rose-600 shrink-0" />
               <span>{formError}</span>
             </div>
@@ -1331,6 +1335,7 @@ export const NewProcessModal: React.FC<NewProcessModalProps> = ({
             >
               Cancelar
             </button>
+            {formError && <span role="alert" className="max-w-xs text-xs font-semibold text-rose-700">{formError}</span>}
             <button
               type="submit"
               disabled={saving}
