@@ -103,7 +103,7 @@ assert.ok(!bilateralText.includes('POSSUI VISTORIA'),'Bilateral cannot require i
 // Unknown optional fields remain absent; never invent defaults or amounts.
 const empty={...base,category:'Distrato Unilateral' as const};
 const absent=generateOfficialProcessComment(empty);
-assert.ok(!absent.includes('NÃO INFORMAD'));
+assert.ok(absent.includes('CLIENTE INADIMPLENTE DESDE: NÃO INFORMADA'));
 assert.ok(!absent.includes('CLIENTE INADIMPLENTE DESDE'));
 assert.ok(!absent.includes('PROVISIONADO'));
 assert.ok(!absent.includes('TAXA DE IPTU REF.'));
