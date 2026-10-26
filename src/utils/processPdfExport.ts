@@ -1,3 +1,4 @@
+import {withAdministrativeDefaultingDate} from './officialProcessComment';
 import {formatCpfCnpj} from './cpfCnpj';
 import {downloadPdf} from './exportDownload';
 import { appendProcessChecklist } from './processChecklist';
@@ -467,13 +468,7 @@ export function exportProcessFullPDF(task: ProcessTask, stages: Stage[] = []) {
   const commentsGenerated = getGeneratedCommentsForTask(task);
   // Atualiza somente a linha factual ausente, preservando comentários personalizados.
   const savedProcessComment = task.generatedProcessComment || commentsGenerated.processComment;
-  const lateSince = task.adminCancellationData?.defaultingSinceDate;
-  const defaultingLine = lateSince && /^\\d{4}-\\d{2}-\\d{2}/.test(lateSince)
-    ? `CLIENTE INADIMPLENTE DESDE: ${lateSince.slice(8,10)}/${lateSince.slice(5,7)}/${lateSince.slice(0,4)}`
-    : '';
-  const processCommentText = task.category === 'Distrato Unilateral' && defaultingLine && !savedProcessComment.includes('CLIENTE INADIMPLENTE DESDE:')
-    ? savedProcessComment.replace(/(CLIENTE TEM VALOR A SER RESTITUIDO:[^\\n]*\\n?)/, `$1${defaultingLine}\\n`)
-    : savedProcessComment;
+  const processCommentText = withAdministrativeDefaultingDate(task,savedProcessComment);
   const paymentCommentText = task.generatedPaymentComment || commentsGenerated.paymentComment;
 
   if (currentY > pageHeight - 65) {
