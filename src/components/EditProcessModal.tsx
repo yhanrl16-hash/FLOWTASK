@@ -273,6 +273,7 @@ export const EditProcessModal: React.FC<EditProcessModalProps> = ({
   const [photoDate, setPhotoDate] = useSessionDraftState<string>(currentUser.id,draftScope,'photoDate',
     initAdmin.inspectionPhotoDate || new Date().toISOString().split('T')[0]
   );
+  const [defaultingSinceDate, setDefaultingSinceDate] = useSessionDraftState<string>(currentUser.id,draftScope,'defaultingSinceDate',initAdmin.defaultingSinceDate || '');
   const [inspectionNotes, setInspectionNotes] = useSessionDraftState<string>(currentUser.id,draftScope,'inspectionNotes',initAdmin.inspectionNotes || '');
   const [hadCartorio, setHadCartorio] = useSessionDraftState<boolean>(currentUser.id,draftScope,'hadCartorio',Boolean(initAdmin.hadCartorioNotification));
   const [cartorioName, setCartorioName] = useSessionDraftState<string>(currentUser.id,draftScope,'cartorioName',initAdmin.cartorioName || '');
@@ -496,6 +497,7 @@ export const EditProcessModal: React.FC<EditProcessModalProps> = ({
     if (category === 'Distrato Unilateral' || category === 'Distrato Bilateral') {
       adminCancellationDataObj = {
         ...initAdmin,
+        defaultingSinceDate,
         inspectionCost: category !== 'Distrato Bilateral' ? inspectionCost : 0,
         inspectionPhotoDate: category !== 'Distrato Bilateral' ? photoDate : '',
         inspectionStatus: inspectionValidation.status,
@@ -1232,6 +1234,12 @@ export const EditProcessModal: React.FC<EditProcessModalProps> = ({
                         className="w-full text-xs p-2 bg-slate-50 border border-slate-300 rounded-lg font-bold"
                       />
                     </div>)}
+                    {category !== 'Distrato Bilateral' && (
+                      <label className="block text-[11px] font-bold text-slate-700">
+                        Cliente inadimplente desde
+                        <input data-collab-field="admin.defaultingSinceDate" type="date" value={defaultingSinceDate} onChange={e => setDefaultingSinceDate(e.target.value)} className="mt-1 w-full text-xs p-2 bg-slate-50 border border-slate-300 rounded-lg" />
+                      </label>
+                    )}
                 {category !== 'Distrato Bilateral' && (
                   <label className="block text-[11px] font-bold text-slate-700">
                     Possui foto da vistoria no sistema?
