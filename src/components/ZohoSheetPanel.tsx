@@ -1,3 +1,4 @@
+import {exportAllProcessesBackup} from '../services/processBackup';
 import React,{useEffect,useMemo,useState} from 'react';
 import {disconnectZohoSheet,extractZohoResourceId,readZohoSheet,startZohoSheet,zohoSheetStatus} from '../services/zohoSheet';
 import type {ZohoRecords} from '../services/zohoSheet';
@@ -31,6 +32,12 @@ export function ZohoSheetPanel(){
    .catch(e=>{if(alive){setStatus('error');setError(e instanceof Error?e.message:'Falha na consulta da conexão.');}});
   return ()=>{alive=false;};
  },[]);
+ const backup=async()=>{
+  setBusy(true);setError('');setMessage('');
+  try{const count=await exportAllProcessesBackup();setMessage(`Backup CSV preparado com ${count} processos. Confirme o arquivo na pasta de downloads e mantenha uma cópia segura.`);}
+  catch(e){setError(e instanceof Error?e.message:'Falha ao gerar backup.');}
+  finally{setBusy(false);}
+ };
  const connect=async()=>{
   setError('');setMessage('');setBusy(true);
   try{
@@ -68,6 +75,12 @@ export function ZohoSheetPanel(){
    <span role="status" className="rounded-full border px-3 py-1 text-xs font-semibold text-slate-700">
     {status==='checking'?'Verificando…':status==='connected'?'Conectado':status==='disconnected'?'Não conectado':'Verificação indisponível'}
    </span>
+  </div>
+  <div className="rounded-lg border border-amber-200 bg-amber-50 p-4 space-y-2">
+    <h3 className="text-sm font-bold text-amber-950">Backup de todos os processos</h3>
+    <p className="text-xs text-amber-900">Exporte os processos do Firestore para um arquivo CSV compatível com planilhas. A última coluna contém o JSON completo de cada processo, incluindo comentários, anexos referenciados, histórico e informações financeiras. Os arquivos físicos de anexos não são incluídos.</p>
+    <button type="button" disabled={busy} onClick={()=>void backup()} className="rounded-lg bg-amber-700 px-4 py-2 text-xs font-bold text-white disabled:opacity-50">Exportar backup completo (CSV)</button>
+    <p className="text-xs text-amber-900">Esse download exige acesso ao banco e não envia dados automaticamente ao Zoho. Guarde o arquivo em local restrito devido aos dados pessoais.</p>
   </div>
   <p className="text-sm text-slate-700">Autorize o FLOWTASK a consultar planilhas na sua conta Zoho. Seus tokens ficam protegidos no servidor. O banco principal continua sendo o Firebase Firestore.</p>
   <div className="flex flex-wrap gap-2">
