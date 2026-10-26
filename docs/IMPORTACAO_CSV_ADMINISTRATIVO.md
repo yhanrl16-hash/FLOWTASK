@@ -1,6 +1,6 @@
 # Importação do CSV administrativo de distratos
 
-Acesso: Configurações → Abrir importação e Google Sheets → Importar Arquivo CSV Local. Disponível para administrador, sem exigir conexão Google para ler arquivo local.
+Acesso: Configurações → Abrir importação e Google Sheets → Importar CSV ou backup JSON. Disponível para administrador, sem exigir conexão Google para ler arquivo local.
 
 O importador reconhece o modelo com CÓD. OBRA, CHAVE, VENDA, NOME DO CLIENTE e TIPO DO DISTRATO. A associação usa nomes de cabeçalhos, sem depender da ordem, tolerando caixa, acentos e pontuação. Aceita vírgula ou ponto e vírgula, aspas escapadas, quebras de linha em células, BOM UTF-8 e arquivos Windows-1252. Repara casos reconhecíveis de acentuação corrompida sem substituir textos que não possam ser decodificados com segurança. Aspas abertas, colunas desalinhadas, cabeçalhos duplicados, valores monetários inválidos e chaves duplicadas bloqueiam o lote.
 
@@ -65,3 +65,8 @@ Somente novos processos são incluídos: chaves/IDs já existentes bloqueiam o l
 O CSV nativo do FLOWTASK continua disponível: a leitura local preserva as partes JSON completas. A divisão do JSON na exportação foi corrigida para capturar todos os caracteres. Arquivos antigos com JSON já corrompido são recusados, sem tentativa de reconstrução silenciosa.
 
 Validação: testes de associação pelo exemplo de 36 colunas, cabeçalhos reordenados, codificação, moeda, aspas, divergências, financeiro com saldo bruto/líquido, IPTU agregado preservado, compatibilidade exportação/importação nativa e persistência transacional simulada. Os testes não gravam dados reais e não substituem uma importação revisada no ambiente autenticado.
+
+
+## Formatos adicionais e correção de caracteres
+
+Ver [Backup, importação e codificação](BACKUP_FORMATOS_E_CODIFICACAO.md). A correção reconhece sequências corrompidas mesmo dentro de uma célula que também contém palavras corretamente acentuadas. O texto original continua disponível em csvImport. Informações específicas de processos já existentes recebem a correção somente na exibição, sem migração em massa.

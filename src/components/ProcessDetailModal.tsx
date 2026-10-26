@@ -1,3 +1,4 @@
+import {ProcessCustomFields} from './ProcessCustomFields';
 import {formatCpfCnpj} from '../utils/cpfCnpj';
 import {uploadProcessAttachment} from '../services/driveAttachments';
 import {CollaborativeProcessScope} from './CollaborativeProcessScope';
@@ -1261,21 +1262,7 @@ export const ProcessDetailModal: React.FC<ProcessDetailModalProps> = ({
                 )}
               </div>
 
-              {task.customFields && Object.keys(task.customFields).length > 0 && (
-                <div className="bg-white p-4 rounded-xl border border-slate-200 shadow-2xs space-y-3">
-                  <h3 className="text-xs font-bold text-slate-500 uppercase tracking-wider">
-                    Informações Específicas do Tipo de Processo ({task.processType})
-                  </h3>
-                  <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 text-xs">
-                    {Object.entries(task.customFields).map(([key, val]) => (
-                      <div key={key} className="bg-slate-50 p-2.5 rounded-lg border border-slate-100">
-                        <span className="text-slate-500 font-medium">{task.customFieldLabels?.[key] || key}:</span>
-                        <div className="font-bold text-slate-900 mt-0.5">{val}</div>
-                      </div>
-                    ))}
-                  </div>
-                </div>
-              )}
+              <ProcessCustomFields fields={task.customFields} labels={task.customFieldLabels} processType={task.processType}/>
 
               {/* Card de Comentário Oficial do Processo no Resumo */}
               <div className="pt-2">

@@ -1,6 +1,7 @@
+import {repairTextEncoding} from '../utils/textEncoding';
 export const CADASTRO_HEADERS = ['Cód. empresa','Chave','Empresa','Cód. obra','Obra','Identificador','CCI','Logradouro','Venda','Status da unidade','Tipologia de produção','Valor de tabela','Cód. cliente','Nome do cliente','CPF/CNPJ do cliente','Data da venda','Distrato por cessão','Data do distrato','Data de cessão','Categoria de distrato','Status da inad.','Nº de parcelas inadimplentes','Valor pago s/ encargos','Sin. de neg. s/ encargos','Obs','E-mail','Telefone','Endereço','Número','Complemento','Bairro','CEP','Cidade','UF','Area','Titular (IPTU)','RESPONSABILIDADE'];
 export type CadastroVenda = Record<string, string>;
-const normalize = (value: string) => value.normalize('NFD').replace(/[\u0300-\u036f]/g, '').trim().toLocaleLowerCase('pt-BR').replace(/\s+/g, ' ');
+const normalize = (value: string) => repairTextEncoding(value).normalize('NFD').replace(/[\u0300-\u036f]/g, '').trim().toLocaleLowerCase('pt-BR').replace(/\s+/g, ' ');
 
 export const CADASTRO_SOURCE_KEY = 'flowtask_google_cadastro_source_v1';
 export type CadastroSourceConfig = {spreadsheetId:string;sheetName:string};
@@ -23,9 +24,9 @@ export async function fetchCadastroRows(token:string,spreadsheetId:string,sheetN
  const data=await response.json() as {values?:string[][]};
  const rows=data.values||[];
  if(!rows.length)throw new Error('A planilha cadastral está vazia.');
- const headers=rows[0].map(h=>String(h||'').trim());
+ const headers=rows[0].map(h=>repairTextEncoding(String(h||'')).trim());
  if(new Set(headers.map(normalize)).size!==headers.length)throw new Error('A planilha possui cabeçalhos duplicados. Corrija antes de consultar.');
- return rows.slice(1).filter(row=>row.some(Boolean)).map(row=>Object.fromEntries(headers.filter(Boolean).map((h,i)=>[h,String(row[i]??'')])));
+ return rows.slice(1).filter(row=>row.some(Boolean)).map(row=>Object.fromEntries(headers.filter(Boolean).map((h,i)=>[h,repairTextEncoding(String(row[i]??''))])));
 }
 export async function findCadastroVenda(token:string,spreadsheetId:string,venda:string,obra:string,sheetName='Dados Cadastrais'):Promise<CadastroVenda>{
  if(!venda.trim())throw new Error('Informe a Chave ou o número da venda.');

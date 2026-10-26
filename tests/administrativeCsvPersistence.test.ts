@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import {transformSync} from 'esbuild';
+import {validateImportedProcesses} from '../src/utils/backupFormats';
 import {csvDuplicateKeys} from '../src/utils/administrativeCsv';
 import type {ProcessTask} from '../src/types';
 let rows=new Map<string,ProcessTask>(),reads=0,committed=0,fail=false,race:ProcessTask|undefined;
@@ -12,7 +13,7 @@ const fire={collection:()=>({}),doc:(_collection:unknown,id:string)=>({id}),getD
  for(const row of writes)rows.set(row.id,row.task);committed+=writes.length;
 }};
 const mod={exports:{} as {importAssociatedCsvProcesses:(tasks:ProcessTask[],actor:{role:string})=>Promise<number>}};
-const require=(id:string)=>id==='firebase/firestore'?fire:id==='./accountAccess'?{accessDb:{}}:id==='../utils/administrativeCsv'?{csvDuplicateKeys}:(()=>{throw Error(id)})();
+const require=(id:string)=>id==='firebase/firestore'?fire:id==='./accountAccess'?{accessDb:{}}:id==='../utils/administrativeCsv'?{csvDuplicateKeys}:id==='../utils/backupFormats'?{validateImportedProcesses}:(()=>{throw Error(id)})();
 new Function('module','exports','require',transformSync(readFileSync('src/services/administrativeCsvImport.ts','utf8'),{loader:'ts',format:'cjs'}).code)(mod,mod.exports,require);
 const actor={role:'Administrador'},task=(key:string)=>({id:'csv-adm-'+key,processNumber:key,csvImport:{source:'administrative-csv',key}} as ProcessTask);
 const batch=[task('A51'),task('A52')];

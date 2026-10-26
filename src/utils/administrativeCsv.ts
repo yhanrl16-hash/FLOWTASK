@@ -1,29 +1,20 @@
+import {repairTextEncoding} from './textEncoding';
 import type {AdministrativeCancellationData,ProcessTask,Stage,User} from '../types';
 import {findCompanyWork,companyWorkMetadata} from '../services/companyWorks';
 import {getAdministrativeRefund} from './refundDeductions';
 import {SLA_MS} from './sla';
 
-// Windows-1252 is also how UTF-8 accents are commonly corrupted on export.
-const cp1252 = new Map<number,number>();
-for(let byte=0;byte<256;byte++)cp1252.set(new TextDecoder('windows-1252').decode(new Uint8Array([byte])).charCodeAt(0),byte);
-export function repairCsvText(value:string):string {
- let text=value.replace(/^\uFEFF/,'').trim();
- for(let pass=0;pass<2&&/[ÃÂâ]/.test(text);pass++){
-  const bytes=Array.from(text,char=>cp1252.get(char.charCodeAt(0))??(char.charCodeAt(0)<=255?char.charCodeAt(0):-1));
-  if(bytes.includes(-1))break;
-  try{const next=new TextDecoder('utf-8',{fatal:true}).decode(new Uint8Array(bytes));if(next===text)break;text=next;}catch{break;}
- }
- return text;
-}
+export const repairCsvText=(value:string):string=>repairTextEncoding(value.replace(/^\uFEFF/,'')).trim();
 export const csvHeaderKey=(value:string)=>repairCsvText(value).normalize('NFD').replace(/[\u0300-\u036f]/g,'').toUpperCase().replace(/[^A-Z0-9]/g,'').replace('PARAAPOVACAO','PARAAPROVACAO');
-export function decodeCsvBytes(bytes:ArrayBuffer):string {
+export function decodeCsvBytes(bytes:ArrayBuffer,encoding:'auto'|'utf-8'|'windows-1252'='auto'):string {
+ if(encoding!=='auto')return new TextDecoder(encoding,{fatal:encoding==='utf-8'}).decode(bytes);
  try{return new TextDecoder('utf-8',{fatal:true}).decode(bytes);}catch{return new TextDecoder('windows-1252').decode(bytes);}
 }
 /** Strict quoted CSV, including delimiters/newlines inside quoted fields. */
-export function readAdministrativeCsv(text:string):string[][] {
+export function readAdministrativeCsv(text:string,separator:'auto'|','|';'='auto'):string[][] {
  text=text.replace(/^\uFEFF/,'');
  const first=text.split(/\r?\n/)[0];
- const delimiter=(first.match(/;/g)||[]).length>(first.match(/,/g)||[]).length?';':',';
+ const delimiter=separator==='auto'?((first.match(/;/g)||[]).length>(first.match(/,/g)||[]).length?';':','):separator;
  const rows:string[][]=[];let row:string[]=[],value='',quoted=false,closed=false;
  const push=()=>{row.push(value);value='';closed=false;};
  for(let i=0;i<text.length;i++){
@@ -81,8 +72,8 @@ function csvDate(raw:string):string|undefined {
 }
 export type AdministrativeCsvRow={line:number;values:Record<string,string>;raw:string[];warnings:string[];key:string;category:ProcessTask['category'];};
 export type AdministrativeCsvPreview={headers:string[];associations:{header:string;destination:string}[];rows:AdministrativeCsvRow[];};
-export function inspectAdministrativeCsv(text:string):AdministrativeCsvPreview {
- const [headers,...data]=readAdministrativeCsv(text);
+export function inspectAdministrativeCsv(text:string,separator:'auto'|','|';'='auto'):AdministrativeCsvPreview {
+ const [headers,...data]=readAdministrativeCsv(text,separator);
  if(!headers||!isAdministrativeCsv(headers))throw Error('Cabeçalhos do modelo administrativo não encontrados.');
  const keys=headers.map(csvHeaderKey);
  if(keys.some((key,i)=>!key||keys.indexOf(key)!==i))throw Error('Há cabeçalhos vazios ou duplicados no CSV.');
