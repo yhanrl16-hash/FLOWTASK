@@ -77,3 +77,5 @@ Cabeçalhos e valores brutos permanecem em csvImport.headers/row, com linha, ope
 A inclusão compartilhada continua transacional e administrativa, com releitura dos IDs e sucesso somente após commit. A importação CSV não altera regras financeiras de registros anteriores. O cadastro de participantes sem login é separado: consulte PARTICIPANTES_SEM_LOGIN.md. Backups e codificação: BACKUP_FORMATOS_E_CODIFICACAO.md.
 
 Testes cobrem o padrão representativo fornecido, incluindo instruções, rodapés, ausências, traços, datas inválidas, chaves repetidas, QD/LT, G6, preservação do provisionado, mudança financeira explícita e restauração do backup. Nenhum teste importa dados na base real.
+
+A faixa anterior ao cabeçalho é gravada em `csvImport.preamble` como uma lista de objetos `{row: string[]}`. Essa estrutura preserva cada célula e é compatível com o Firestore, que não aceita listas diretamente dentro de listas.

@@ -459,7 +459,7 @@ export interface ProcessRemittance {id:string;batchId:string;destination:Remitta
 export interface ProcessTask {
   workflowParticipants?: import('../utils/workflowParticipants').ParticipantSelection;
   /** Proveniência do CSV: valores externos não substituem auditoria/decisões internas. */
-  csvImport?: {source: 'administrative-csv'; key:string; importedAt:string; importedBy:string; amountMeaning:'beforeCharges'|'finalRefund'|'sourceValues'; headers:string[]; row:string[]; line?:number; missingFields?:string[]; issues?:string[]; preamble?:string[][]; otherOccurrences?:{line:number;row:string[]}[]};
+  csvImport?: {source: 'administrative-csv'; key:string; importedAt:string; importedBy:string; amountMeaning:'beforeCharges'|'finalRefund'|'sourceValues'; headers:string[]; row:string[]; line?:number; missingFields?:string[]; issues?:string[]; preamble?:{row:string[]}[]; otherOccurrences?:{line:number;row:string[]}[]};
   remittances?: ProcessRemittance[];
   /** Dados de pagamento independentes para IPTU, custas e saldo provisionado. */
   paymentAllocations?: import('../utils/paymentAllocations').PaymentAllocations;

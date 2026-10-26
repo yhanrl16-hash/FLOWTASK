@@ -171,3 +171,12 @@ export function csvDuplicateKeys(incoming:ProcessTask[],existing:ProcessTask[]):
 export function preserveImportedIptu(task:Pick<ProcessTask,'csvImport'>,pending:number,calculated:number,date:string,items:{id:string}[]):number{
  return task.csvImport?.source==='administrative-csv'&&!date&&!items.length?pending:calculated;
 }
+
+/** Firestore permits arrays inside maps, but rejects arrays directly inside arrays. */
+export function withAdministrativeCsvProvenance(task:ProcessTask,preview:AdministrativeCsvPreview,row:AdministrativeCsvRow):ProcessTask{
+ if(!task.csvImport)return task;
+ return {...task,csvImport:{...task.csvImport,
+  preamble:preview.preamble.map(cells=>({row:[...cells]})),
+  otherOccurrences:preview.rows.filter(other=>other.line!==row.line&&csvHeaderKey(other.key)===csvHeaderKey(row.key)).map(other=>({line:other.line,row:[...other.raw]})),
+ }};
+}
