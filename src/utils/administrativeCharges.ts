@@ -1,3 +1,4 @@
+import {isOutsideClientResponsibility,revenueYear,normalizeSaleDate} from './revenueResponsibility';
 import type { AdditionalRevenue, AnnualRevenue, AdministrativeCancellationData } from '../types';
 const money = (n: number) => Math.round((n + Number.EPSILON) * 100) / 100;
 const positive = (n: number) => Number.isFinite(n) ? Math.max(0, n) : 0;
@@ -6,7 +7,7 @@ function utcDate(value: string): number | null {
   const ms = Date.parse(value + 'T00:00:00Z');
   return Number.isFinite(ms) && new Date(ms).toISOString().slice(0, 10) === value ? ms : null;
 }
-export function optionalIptuPeriod(date: string, annualBase = 0, rate = 0, _legacyStartDate = '', items: AnnualRevenue[] = [], divisor = 360) {
+export function optionalIptuPeriod(date: string, annualBase = 0, rate = 0, _legacyStartDate = '', items: AnnualRevenue[] = [], divisor = 360, saleDate = '') {
   const end = utcDate(date);
   const year = end === null ? new Date().getFullYear() : new Date(end).getUTCFullYear();
   // O período proporcional começa sempre em 01/01 do ano da data de cálculo.
@@ -21,25 +22,26 @@ export function optionalIptuPeriod(date: string, annualBase = 0, rate = 0, _lega
   const calculationYearDays = divisor;
   const fractionOfYear = valid ? daysInLastYear / calculationYearDays : 0;
   const itemResults = items.map(item => {
-    const itemYear = item.year ?? year;
+    const itemYear = item.year ?? (normalizeSaleDate(saleDate)?revenueYear(item):undefined) ?? year;
     const integral = item.useCalculationDate !== true || item.calculationMode === 'integral';
     const isProportional = !integral && itemYear === year;
     const future = !integral && itemYear > year;
-    const amount = integral ? money(positive(item.amount)) : valid && !future ? money(positive(item.amount) * (isProportional ? fractionOfYear : 1)) : 0;
-    return { ...item, year: itemYear, isProportional, future, calculatedAmount: amount };
+    const outsideClientResponsibility = isOutsideClientResponsibility({...item,year:itemYear},saleDate);
+    const amount = outsideClientResponsibility ? 0 : integral ? money(positive(item.amount)) : valid && !future ? money(positive(item.amount) * (isProportional ? fractionOfYear : 1)) : 0;
+    return { ...item, year: itemYear, isProportional, future, outsideClientResponsibility, calculatedAmount: amount };
   });
-  const proportionalAmount = items.length ? money(itemResults.reduce((sum, item) => sum + item.calculatedAmount, 0)) : money(positive(annualBase) * fractionOfYear);
+  const proportionalAmount = items.length ? money(itemResults.reduce((sum, item) => sum + item.calculatedAmount, 0)) : (isOutsideClientResponsibility({year},saleDate)?0:money(positive(annualBase) * fractionOfYear));
   const adminFeeAmount = money(proportionalAmount * positive(rate) / 100);
   const br = (v: string) => v.split('-').reverse().join('/');
   return { error, effectiveStart, startOfYearFormatted: br(effectiveStart), calcDateFormatted: end === null ? 'Não informada' : br(date), year, daysElapsed, daysInLastYear, totalDaysInYear, calculationYearDays, fractionOfYear, proportionalMonths: fractionOfYear * 12, proportionalAmount, adminFeeAmount, totalPendingAmount: money(proportionalAmount + adminFeeAmount), itemResults };
 }
-export const additionalRevenueTotal = (items: AdditionalRevenue[] = [], onlyDiscounts = false) => items.reduce((sum, item) => sum + (onlyDiscounts && !item.discountFromRefund ? 0 : Math.round(positive(item.amount) * 100)), 0) / 100;
-export const cartorioRevenueTotal = (base = 0, items: AdditionalRevenue[] = []) => money(positive(base) + additionalRevenueTotal(items));
+export const additionalRevenueTotal = (items: AdditionalRevenue[] = [], onlyDiscounts = false, saleDate = '') => items.reduce((sum, item) => sum + (isOutsideClientResponsibility(item,saleDate) || (onlyDiscounts && !item.discountFromRefund) ? 0 : Math.round(positive(item.amount) * 100)), 0) / 100;
+export const cartorioRevenueTotal = (base = 0, items: AdditionalRevenue[] = [], saleDate = '') => money(positive(base) + additionalRevenueTotal(items,false,saleDate));
 export function administrativeChargeSummary(admin: Partial<AdministrativeCancellationData>) {
-  const iptu = optionalIptuPeriod(admin.calculationDate || '', admin.iptuBaseValue, admin.iptuAdminRate, admin.iptuStartDate, admin.iptuRevenueItems, admin.iptuYearDivisor);
+  const iptu = optionalIptuPeriod(admin.calculationDate || '', admin.iptuBaseValue, admin.iptuAdminRate, admin.iptuStartDate, admin.iptuRevenueItems, admin.iptuYearDivisor,admin.saleDate);
   const iptuAmount = admin.calculationDate || admin.iptuRevenueItems?.length ? iptu.totalPendingAmount : admin.iptuPendingAmount || 0;
-  const costsAmount = cartorioRevenueTotal(admin.cartorioCostsAmount, admin.costRevenueItems);
-  const total = money(iptuAmount + costsAmount + positive(admin.iptuCostsAmount || 0) + positive(admin.wasteFeeProportionalAmount || 0) + additionalRevenueTotal(admin.additionalRevenues));
+  const costsAmount = cartorioRevenueTotal(admin.cartorioCostsAmount, admin.costRevenueItems,admin.saleDate);
+  const total = money(iptuAmount + costsAmount + positive(admin.iptuCostsAmount || 0) + positive(admin.wasteFeeProportionalAmount || 0) + additionalRevenueTotal(admin.additionalRevenues,false,admin.saleDate));
   return { iptu, iptuAmount, costsAmount, total };
 }
 /** Converte a contagem inclusiva desde 01/01 em uma data no mesmo exercício. */

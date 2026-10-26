@@ -1,3 +1,4 @@
+import {isOutsideClientResponsibility} from './revenueResponsibility';
 import {jsPDF} from 'jspdf';
 import type {ProcessTask} from '../types';
 import {downloadPdf} from './exportDownload';
@@ -14,6 +15,7 @@ export function collectFormCharges(task:ProcessTask) {
  add('obras','Notificação Cartório',a.cartorioCostsAmount);
  add('obras','IPTU (custas)',a.iptuCostsAmount);
  for(const item of [...(a.costRevenueItems||[]),...(a.additionalRevenues||[])]) {
+  if(isOutsideClientResponsibility(item,a.saleDate))continue;
   if(/IPTU\\s+EM\\s+ABERTO|IPTU\\s+PENDENTE|IPTU\\s+PROPORCIONAL/i.test(item.description))continue;
   const label=item.description || 'Outras custas';
   const side=/carta de cobran|administradora/i.test(label)?'admin':'obras';
