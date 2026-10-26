@@ -10,3 +10,11 @@ export function activeImportedFinancials(admin:Partial<AdministrativeCancellatio
  const source=admin.importedFinancials;
  return source&&source.basis===importedFinancialBasis(admin)?source:undefined;
 }
+/** Unknown source amounts remain unknown when forms persist their computed cache. */
+export function importedProvisionedValue(calculated:number,source:AdministrativeCancellationData['importedFinancials']):number|undefined{
+ return source?source.provisioned:calculated;
+}
+export function importedProvisionedText(calculated:number,source:AdministrativeCancellationData['importedFinancials'],format:(value:number)=>string):string{
+ const value=importedProvisionedValue(calculated,source);
+ return value===undefined?(source?.provisionedStatus||'Não informado'):format(value);
+}
