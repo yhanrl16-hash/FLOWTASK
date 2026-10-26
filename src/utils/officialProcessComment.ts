@@ -105,7 +105,7 @@ export function generateOfficialAdministrativeComment(task:ProcessTask):string {
   parts.push(`POSSUI BENFEITORIA - ${(a?.hasImprovements??a?.hasConstruction)?'SIM':'NAO'}`);
  const refund=refundable(task);
  if(amount(refund))parts.push(`CLIENTE TEM VALOR A SER RESTITUIDO: ${Math.round(refund*100)>0?'SIM':'NAO'}`);
- if(a?.defaultingSinceDate)parts.push(`CLIENTE INADIMPLENTE DESDE: ${dateBR(a.defaultingSinceDate)}`);
+ parts.push(`CLIENTE INADIMPLENTE DESDE: ${a?.defaultingSinceDate?dateBR(a.defaultingSinceDate):'NÃO INFORMADA — PREENCHA A DATA NO CADASTRO'}`);
  const period=taxPeriods(task);
  if(period)parts.push(period);
  const short=propertyShort(task);
@@ -164,6 +164,18 @@ export function generateOfficialBilateralComment(task:ProcessTask):string {
  for(const line of [iptuPayment(task),addReason(task),property(task)])if(line)lines.push(line);
  return lines.join('\n');
 }
+/** Mantém o campo de inadimplência visível inclusive em comentários salvos anteriormente. */
+export function withAdministrativeDefaultingDate(task:ProcessTask, text:string):string {
+ if(task.category!=='Distrato Unilateral')return text;
+ const raw=task.adminCancellationData?.defaultingSinceDate?.trim();
+ const line=`CLIENTE INADIMPLENTE DESDE: ${raw?dateBR(raw):'NÃO INFORMADA — PREENCHA A DATA NO CADASTRO'}`;
+ const existing=/^CLIENTE INADIMPLENTE DESDE:[^\r\n]*/m;
+ if(existing.test(text))return text.replace(existing,line);
+ const marker=/^(CLIENTE TEM VALOR A SER RESTITUIDO:[^\r\n]*)(\r?\n)/m;
+ if(marker.test(text))return text.replace(marker,(_full:string,first:string,nl:string)=>first+nl+line+nl);
+ return text.trimEnd()+'\n'+line;
+}
+
 export function generateOfficialProcessComment(task:ProcessTask):string {
  if(task.category==='Acordo Jurídico')return generateOfficialJudicialComment(task);
  if(task.category==='Distrato Bilateral')return generateOfficialBilateralComment(task);
