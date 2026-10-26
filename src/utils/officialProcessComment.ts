@@ -119,7 +119,7 @@ export function generateOfficialAdministrativeComment(task:ProcessTask):string {
     (charges?.iptuAmount||0)+(a?.wasteFeeProportionalAmount||0);
  const valueLines=[
   positive(costs)?`CUSTAS: ${money(costs)}`:'',
-  positive(taxes)?`IPTU E LIXO${period?` REF. ${period.replace(/^TAXA DE IPTU REF\\.\\s*/, '').replace(/ E LIXO REF\\.\s*/, ' E LIXO ')}`:''}: ${money(taxes)}`:'',
+  positive(taxes)?`IPTU E LIXO${a?.iptuYearsDescription?` REF ${years(a.iptuYearsDescription, a.iptuRevenueItems||[])}`:''}: ${money(taxes)}`:'',
   amount(refund)?`PROVISIONADO: ${money(refund)}`:''
  ].filter(Boolean);
  if(valueLines.length)parts.push('VALORES',...valueLines);
