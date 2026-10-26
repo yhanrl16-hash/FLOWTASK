@@ -1,0 +1,36 @@
+import assert from 'node:assert/strict';
+import React from 'react';
+import {renderToStaticMarkup} from 'react-dom/server';
+import {COMPANY_WORKS,findCompanyWork,companyWorkMetadata} from '../src/services/companyWorks';
+import {CompanyWorkFields,CompanyWorkSelect} from '../src/components/CompanyWorkFields';
+assert.equal(COMPANY_WORKS.length,16);
+assert.equal(new Set(COMPANY_WORKS.map(row=>row.workCode)).size,16);
+assert.equal(new Set(COMPANY_WORKS.map(row=>row.companyCode)).size,16);
+for(const row of COMPANY_WORKS){
+ assert.match(row.cnpj,/^\d{14}$/);
+ assert.equal(findCompanyWork(row.workCode,'workCode'),row);
+ const fields=companyWorkMetadata(row);
+ assert.equal(fields['Cód. empresa'],row.companyCode);
+ assert.equal(fields['CNPJ da empresa'],row.cnpj);
+ assert.equal(fields['Cód. obra'],row.workCode);
+}
+assert.equal(findCompanyWork(' conp ','workCode')?.cnpj,'04193768000180');
+assert.equal(findCompanyWork('lagun','workCode')?.cnpj,'09523089000145');
+assert.equal(findCompanyWork('  PG2 EMPREENDIMENTOS  IMOBILIARIOS LTDA ','company')?.workCode,'PG2');
+assert.equal(findCompanyWork('OBRA ANTIGA','workCode'),undefined);
+for(const kind of ['company','workCode'] as const){
+ const html=renderToStaticMarkup(<CompanyWorkSelect kind={kind} value="VALOR LEGADO" onChange={()=>{}}/>);
+ assert.match(html,/<select/);
+ assert.match(html,/VALOR LEGADO \(valor existente\/importado\)/);
+ for(const row of COMPANY_WORKS)assert.ok(html.includes(row[kind]));
+}
+let selected='';let company='';let work='';
+const element=CompanyWorkFields({company:'',work:'',onCompanyChange:value=>company=value,onWorkChange:value=>work=value,onSelect:row=>selected=row.workCode});
+const children=React.Children.toArray(element.props.children) as React.ReactElement<any>[];
+children[0].props.children[1].props.onChange('CBLUZ');
+assert.equal(selected,'CBLUZ','Selecionar obra resolve a empresa U2');
+children[1].props.children[1].props.onChange(COMPANY_WORKS[0].company);
+assert.equal(selected,'A3','Selecionar empresa resolve a obra');
+children[0].props.children[1].props.onChange('OBRA LEGADA');assert.equal(work,'OBRA LEGADA');
+children[1].props.children[1].props.onChange('EMPRESA LEGADA');assert.equal(company,'EMPRESA LEGADA');
+console.log('16 empresas/obras, metadados, zeros de CNPJ, seletores vinculados e valores legados: OK');

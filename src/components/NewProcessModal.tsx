@@ -1,3 +1,6 @@
+import {RetentionPercentageInput,formatRetentionPercentage} from './RetentionPercentageInput';
+import {CompanyWorkFields,CompanyWorkSelect} from './CompanyWorkFields';
+import {companyWorkMetadata,findCompanyWork} from '../services/companyWorks';
 import {formatCpfCnpj} from '../utils/cpfCnpj';
 import { CpfCnpjInput } from './CpfCnpjInput';
 import { loadClientBlockCatalog } from '../services/clientBlocks';
@@ -404,7 +407,7 @@ export const NewProcessModal: React.FC<NewProcessModalProps> = ({
       processNumber: processNumber.trim(),
       paymentAllocations,
       ...legacyProvisionedPayment(paymentAllocations),
-      customFields: { ...(registry || {}), ...customValues, 'Venda': saleNumber, 'Obra': registry?.['Obra'] || lookupWork },
+      customFields: { ...(registry || {}), ...customValues, 'Venda': saleNumber, 'Obra': customValues['Obra'] || registry?.['Obra'] || lookupWork || enterprise },
       customFieldLabels: snapshotFieldLabels(),
       taskName: taskName.trim(),
       category,
@@ -583,7 +586,7 @@ export const NewProcessModal: React.FC<NewProcessModalProps> = ({
             <p className="text-xs text-indigo-700">Informe primeiro a obra e o número da venda. A consulta localiza o cadastro antes de continuar com os demais dados do processo.</p>
             <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
               <input list={catalogListId("saleNumber")} aria-label="Número da venda" placeholder="Chave ou número da venda" value={saleNumber} onChange={e => {setSaleNumber(e.target.value); setRegistry(null);}} className="p-2 rounded border border-indigo-200 text-sm" />
-              <input list={catalogListId("lookupWork")} aria-label="Obra" placeholder="Nome ou código da obra (opcional)" value={lookupWork} onChange={e => {setLookupWork(e.target.value); setRegistry(null);}} className="p-2 rounded border border-indigo-200 text-sm" />
+              <CompanyWorkSelect kind="workCode" ariaLabel="Obra" value={lookupWork} onChange={value=>{setLookupWork(value);setRegistry(null);const row=findCompanyWork(value,"workCode");if(row){setCompanySpe(row.company);setEnterprise(row.workCode);setCustomValues(prev=>({...prev,...companyWorkMetadata(row)}));}}} className="p-2 rounded border border-indigo-200 text-sm" />
               <button type="button" disabled={lookupLoading || !accessToken || !(getCadastroSourceConfig()?.spreadsheetId || spreadsheetId) || !saleNumber.trim()} onClick={handleLookup} className="bg-indigo-700 disabled:opacity-50 text-white rounded p-2 text-sm font-bold">{lookupLoading ? 'Consultando...' : 'Buscar e preencher'}</button>
             </div>
             {registry && <p className="text-xs text-emerald-800 font-semibold">Cadastro encontrado: {clientName} — {enterprise}. Os demais campos da linha serão preservados no processo.</p>}
@@ -752,17 +755,9 @@ export const NewProcessModal: React.FC<NewProcessModalProps> = ({
                 />
               </div>
 
-              <div>
-                <label className="block text-[11px] font-bold text-slate-700 mb-1">
-                  Obra / Empreendimento
-                </label>
-                <input list={catalogListId("enterprise")}
-                  type="text"
-                  value={enterprise}
-                  onChange={(e) => setEnterprise(e.target.value)}
-                  className="w-full text-xs p-2.5 bg-slate-50 border border-slate-300 rounded-lg focus:bg-white"
-                />
-              </div>
+              <CompanyWorkFields company={companySpe} work={enterprise}
+                  onCompanyChange={setCompanySpe} onWorkChange={setEnterprise}
+                  onSelect={row=>{setCompanySpe(row.company);setEnterprise(row.workCode);setCustomValues(prev=>({...prev,...companyWorkMetadata(row)}));}} />
 
               <div className="sm:col-span-2">
                 <label className="block text-[11px] font-bold text-slate-700 mb-1">
@@ -928,14 +923,14 @@ export const NewProcessModal: React.FC<NewProcessModalProps> = ({
                 <span className="text-xs font-bold text-slate-700">
                   Retenção de X% do Valor Pago:
                 </span>
-                <span className="text-xs font-bold text-indigo-700 bg-indigo-50 px-2 py-0.5 rounded border border-indigo-200">
-                  {retentionPct}%
-                </span>
+                <RetentionPercentageInput value={retentionPct} onChange={setRetentionPct}/>
               </div>
               <input
                 type="range"
                 min="0"
                 max="100"
+                  step="0.01"
+                  aria-label="Ajustar porcentagem de retenção"
                 value={retentionPct}
                 onChange={(e) => setRetentionPct(parseFloat(e.target.value) || 0)}
                 className="w-full h-2 bg-slate-200 rounded-lg appearance-none cursor-pointer accent-indigo-600"
@@ -946,7 +941,7 @@ export const NewProcessModal: React.FC<NewProcessModalProps> = ({
                   <div className="font-bold text-slate-900">{formatBRL(distratoTotals.totalPaidAmount)}</div>
                 </div>
                 <div>
-                  <span className="text-amber-800">Retenção ({retentionPct}%):</span>
+                  <span className="text-amber-800">Retenção ({formatRetentionPercentage(retentionPct)}%):</span>
                   <div className="font-bold text-amber-700">- {formatBRL(distratoTotals.calculatedRetentionAmount)}</div>
                 </div>
                 <div>

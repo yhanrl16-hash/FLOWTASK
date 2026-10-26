@@ -1,3 +1,6 @@
+import {RetentionPercentageInput,formatRetentionPercentage} from './RetentionPercentageInput';
+import {CompanyWorkFields} from './CompanyWorkFields';
+import {companyWorkMetadata} from '../services/companyWorks';
 import { CpfCnpjInput } from './CpfCnpjInput';
 import { loadClientBlockCatalog } from '../services/clientBlocks';
 import {CollaborativeProcessScope} from './CollaborativeProcessScope';
@@ -896,17 +899,9 @@ export const EditProcessModal: React.FC<EditProcessModalProps> = ({
                   />
                 </div>
 
-                <div>
-                  <label className="block text-[11px] font-bold text-slate-700 mb-1">
-                    Obra / Empreendimento
-                  </label>
-                  <input data-collab-field="enterprise" list={catalogListId("enterprise")}
-                    type="text"
-                    value={enterprise}
-                    onChange={(e) => setEnterprise(e.target.value)}
-                    className="w-full text-xs p-2.5 bg-slate-50 border border-slate-300 rounded-lg"
-                  />
-                </div>
+                <CompanyWorkFields company={companySpe} work={enterprise}
+                  onCompanyChange={setCompanySpe} onWorkChange={setEnterprise}
+                  onSelect={row=>{setCompanySpe(row.company);setEnterprise(row.workCode);setCustomValues(prev=>({...prev,...companyWorkMetadata(row)}));}} />
 
                 <div className="sm:col-span-2">
                   <label className="block text-[11px] font-bold text-slate-700 mb-1">
@@ -950,17 +945,7 @@ export const EditProcessModal: React.FC<EditProcessModalProps> = ({
                   </div>
                 </div>
 
-                <div className="sm:col-span-3">
-                  <label className="block text-[11px] font-bold text-slate-700 mb-1">
-                    SPE / Incorporadora Responsável
-                  </label>
-                  <input data-collab-field="companySpe" list={catalogListId("companySpe")}
-                    type="text"
-                    value={companySpe}
-                    onChange={(e) => setCompanySpe(e.target.value)}
-                    className="w-full text-xs p-2.5 bg-slate-50 border border-slate-300 rounded-lg"
-                  />
-                </div>
+
               </div>
             </div>
           )}
@@ -1043,14 +1028,14 @@ export const EditProcessModal: React.FC<EditProcessModalProps> = ({
                   <span className="text-xs font-bold text-slate-800">
                     Retenção de X% do Valor Pago:
                   </span>
-                  <span className="text-xs font-bold text-indigo-700 bg-indigo-50 px-2 py-0.5 rounded border border-indigo-200">
-                    {retentionPct}%
-                  </span>
+                  <RetentionPercentageInput value={retentionPct} onChange={setRetentionPct}/>
                 </div>
                 <input data-collab-field="distrato.retentionPercentage"
                   type="range"
                   min="0"
                   max="100"
+                  step="0.01"
+                  aria-label="Ajustar porcentagem de retenção"
                   value={retentionPct}
                   onChange={(e) => setRetentionPct(parseFloat(e.target.value) || 0)}
                   className="w-full h-2 bg-slate-200 rounded-lg appearance-none cursor-pointer accent-indigo-600"
