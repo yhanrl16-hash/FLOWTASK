@@ -164,13 +164,13 @@ export const ProcessStandardCommentCard: React.FC<ProcessStandardCommentCardProp
             </div>
             <div>
               <h3 className="text-sm font-bold tracking-tight text-white flex items-center gap-2">
-                Comentário Padronizado do Processo
+                {activeCommentType === 'process' && task.category === 'Distrato Unilateral' ? 'Comentário para Registro no CAPYS' : 'Comentário Padronizado do Processo'}
                 <span className="text-[10px] font-semibold uppercase tracking-wider bg-indigo-500/30 text-indigo-200 border border-indigo-400/30 px-2 py-0.5 rounded-full">
                   Automático
                 </span>
               </h3>
               <p className="text-[11px] text-slate-300">
-                Texto oficial gerado em conformidade com as diretrizes de Distrato e Pagamento
+                {activeCommentType === 'process' && task.category === 'Distrato Unilateral' ? 'Categoria: REC-08.1.1 CANCELAMENTO ADMINISTRATIVO (PALMAS)' : 'Texto padronizado para conferência de distrato e pagamento'}
               </p>
             </div>
           </div>
@@ -224,7 +224,7 @@ export const ProcessStandardCommentCard: React.FC<ProcessStandardCommentCardProp
           if(value==='process'||value==='payment'){setActiveCommentType(value);}
           else {setActiveCommentType('financial');setTemplateId(value.slice('financial:'.length));setCustomFinancial(null);setOverrides({});}
         }}>
-          <option value="process">Comentário oficial do processo</option>
+          <option value="process">{task.category === 'Distrato Unilateral' ? 'CAPYS — REC-08.1.1 Cancelamento Administrativo (Palmas)' : 'Comentário oficial do processo'}</option>
           <option value="payment">Comentário de pagamento / tesouraria</option>
           {FINANCIAL_COMMENT_TEMPLATES.map(t=><option key={t.id} value={`financial:${t.id}`}>{t.title}</option>)}
         </select>
