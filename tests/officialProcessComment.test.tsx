@@ -35,6 +35,19 @@ assert.ok(!administrative.includes('RESUMO POR RECEITA'));
 assert.equal(administrative.match(/PROVISIONADO:/g)?.length,1);
 assert.equal(generateOfficialAdministrativeComment(admin),administrative);
 
+// Cadastro novo: a presença de data não significa que a foto está anexada ao sistema.
+const photoMissing=generateOfficialAdministrativeComment({
+ ...admin,
+ customFields:{'Foto da vistoria no sistema':'Não'},
+ adminCancellationData:{...admin.adminCancellationData,inspectionPhotoDate:'2026-10-10'}
+} as ProcessTask);
+assert.ok(photoMissing.includes('POSSUI VISTORIA COM FOTO - NAO'));
+assert.ok(photoMissing.startsWith('ID DO CLIENTE: 12345 - CLIENTE TESTE'));
+const photoPresent=generateOfficialAdministrativeComment({
+ ...admin,customFields:{'Foto da vistoria no sistema':'Sim'}
+} as ProcessTask);
+assert.ok(photoPresent.includes('POSSUI VISTORIA COM FOTO - SIM'));
+
 const agreement={
  ...base,category:'Acordo Jurídico' as const,
  agreementData:{
