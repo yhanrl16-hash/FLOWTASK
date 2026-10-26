@@ -1232,6 +1232,22 @@ export const EditProcessModal: React.FC<EditProcessModalProps> = ({
                         className="w-full text-xs p-2 bg-slate-50 border border-slate-300 rounded-lg font-bold"
                       />
                     </div>)}
+                {category !== 'Distrato Bilateral' && (
+                  <label className="block text-[11px] font-bold text-slate-700">
+                    Possui foto da vistoria no sistema?
+                    <select
+                      data-collab-field="customFields.Foto da vistoria no sistema"
+                      value={customValues['Foto da vistoria no sistema'] || ''}
+                      onChange={(e) => setCustomValues(prev => ({ ...prev, 'Foto da vistoria no sistema': e.target.value }))}
+                      className="mt-1 w-full text-xs p-2 bg-slate-50 border border-slate-300 rounded-lg"
+                    >
+                      <option value="">Não informado</option>
+                      <option value="Sim">Sim</option>
+                      <option value="Não">Não</option>
+                    </select>
+                  </label>
+                )}
+
                     {category !== 'Distrato Bilateral' && (<div>
                       <label className="block text-[11px] font-bold text-slate-700 mb-1">
                         Custo da Vistoria (R$)
