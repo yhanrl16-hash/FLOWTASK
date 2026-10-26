@@ -32,6 +32,8 @@ export function RealTimeSimulatorView(){
   // Vistoria e IPTU
   const [simPhotoDaysAgo, setSimPhotoDaysAgo] = useState<number>(32);
   const [simIptuBase, setSimIptuBase] = useState<number>(2400);
+  const [simOriginalPeriodAmount,setSimOriginalPeriodAmount]=useState<number|undefined>(undefined);
+  const [simOriginalPeriodAsOf,setSimOriginalPeriodAsOf]=useState('');
   const [simSaleDate,setSimSaleDate]=useState('');
   const [simIptuDate,setSimIptuDate]=useState('');
   const [simIptuItems,setSimIptuItems]=useState<AnnualRevenue[]>([]);
@@ -296,7 +298,7 @@ export function RealTimeSimulatorView(){
             </div>
 
             <section className="space-y-3 border-t pt-4"><h3 className="text-sm font-bold">Exemplo de Provisionado — base R$ 11.895,99</h3><div className="grid gap-3 sm:grid-cols-2"><label className="text-xs">Parcela 1 a descontar<input aria-label="Simular primeiro desconto" type="number" min="0" step="0.01" value={simDiscountOne} onChange={e=>setSimDiscountOne(Math.max(0,Number(e.target.value)||0))} className="mt-1 w-full rounded border p-2"/></label><label className="text-xs">Parcela 2 a descontar<input aria-label="Simular segundo desconto" type="number" min="0" step="0.01" value={simDiscountTwo} onChange={e=>setSimDiscountTwo(Math.max(0,Number(e.target.value)||0))} className="mt-1 w-full rounded border p-2"/></label></div><FinancialSummary source={{category:'Distrato Bilateral',distratoData:{paidPrincipalAmount:17751.4,contractInterestAmount:4251.78,monetaryCorrectionAmount:2504.72,additionAmount:1.13,discountAmount:717.04,assignmentOfRightsAmount:0,totalPaidAmount:23791.99,retentionPercentage:50,calculatedRetentionAmount:11896,totalToReceive:11895.99},adminCancellationData:{refundBaseAmount:11895.99,refundDeductions:[{id:'one',installment:'Parcela 1',dueDate:'2026-11-25',amount:simDiscountOne},{id:'two',installment:'Parcela 2',dueDate:'2026-12-25',amount:simDiscountTwo}],refundFinalDueDate:'2028-12-29'}}}/></section>
-            <IptuPeriodFields saleDate={simSaleDate} onSaleDate={setSimSaleDate} divisor={simIptuDivisor} onDivisor={setSimIptuDivisor} items={simIptuItems} onItems={setSimIptuItems} category="Distrato Bilateral" date={simIptuDate} annualBase={simIptuBase} rate={simIptuRate} onDate={setSimIptuDate} onBase={setSimIptuBase} onRate={setSimIptuRate}/>
+            <IptuPeriodFields originalPeriodAmount={simOriginalPeriodAmount} originalPeriodAsOf={simOriginalPeriodAsOf} onOriginalPeriod={(amount,asOf)=>{setSimOriginalPeriodAmount(amount);setSimOriginalPeriodAsOf(asOf);}} saleDate={simSaleDate} onSaleDate={setSimSaleDate} divisor={simIptuDivisor} onDivisor={setSimIptuDivisor} items={simIptuItems} onItems={setSimIptuItems} category="Distrato Bilateral" date={simIptuDate} annualBase={simIptuBase} rate={simIptuRate} onDate={setSimIptuDate} onBase={setSimIptuBase} onRate={setSimIptuRate}/>
             {/* Simulação 3: Vistoria (30 dias) */}
             <div className="space-y-3 pt-4 border-t border-slate-100">
               <h3 className="text-xs font-bold text-slate-800 uppercase tracking-wider flex items-center gap-1.5">

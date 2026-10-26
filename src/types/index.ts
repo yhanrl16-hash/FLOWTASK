@@ -366,6 +366,9 @@ export interface AdditionalRevenue {
 }
 
 export interface AdministrativeCancellationData {
+  /** Valor original do extrato para o mesmo período: comparação informativa. */
+  iptuOriginalPeriodAmount?: number;
+  iptuOriginalPeriodAsOf?: string;
   /** Data da venda; exercícios até este ano não são débitos do cliente. */
   saleDate?: string;
   iptuYearDivisor?: number; // Divisor configurado no processo; padrão 360.

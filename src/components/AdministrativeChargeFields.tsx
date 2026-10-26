@@ -1,3 +1,4 @@
+import {calculateIptuCompetence,iptuReferenceToday} from '../utils/iptuCompetence';
 import {isOutsideClientResponsibility,revenueYear} from '../utils/revenueResponsibility';
 import {rowField} from '../utils/fieldPresence';
 import {IptuRevenueMatrix} from './IptuRevenueMatrix';
@@ -11,14 +12,15 @@ import { optionalIptuPeriod, calculationDateFromDays, additionalRevenueTotal } f
 import { formatBRL } from '../utils/processCalculations';
 import { NewBadge } from './NewBadge';
 const input = 'mt-1 w-full rounded-md border border-slate-300 bg-white p-2 text-xs text-slate-800';
-type IptuProps = { saleDate?:string; onSaleDate?:(value:string)=>void; divisor?:number; onDivisor?:(value:number)=>void; clientName?:string; enterprise?:string; sale?:string; category?: ProcessCategory; date: string; startDate?: string; items?: AnnualRevenue[]; annualBase: number; rate: number; onDate: (v: string) => void; onStartDate?: (v: string) => void; onItems?: (v: AnnualRevenue[]) => void; onBase: (v: number) => void; onRate: (v: number) => void; disabled?: boolean };
-export function IptuPeriodFields({ saleDate='',onSaleDate, divisor=360,onDivisor, clientName,enterprise,sale, category, date, startDate = '', items = [], annualBase, rate, onDate, onStartDate, onItems, onBase, onRate, disabled = false }: IptuProps) {
+type IptuProps = { originalPeriodAmount?:number; originalPeriodAsOf?:string; onOriginalPeriod?:(amount:number|undefined,asOf:string)=>void; saleDate?:string; onSaleDate?:(value:string)=>void; divisor?:number; onDivisor?:(value:number)=>void; clientName?:string; enterprise?:string; sale?:string; category?: ProcessCategory; date: string; startDate?: string; items?: AnnualRevenue[]; annualBase: number; rate: number; onDate: (v: string) => void; onStartDate?: (v: string) => void; onItems?: (v: AnnualRevenue[]) => void; onBase: (v: number) => void; onRate: (v: number) => void; disabled?: boolean };
+export function IptuPeriodFields({ originalPeriodAmount,originalPeriodAsOf='',onOriginalPeriod, saleDate='',onSaleDate, divisor=360,onDivisor, clientName,enterprise,sale, category, date, startDate = '', items = [], annualBase, rate, onDate, onStartDate, onItems, onBase, onRate, disabled = false }: IptuProps) {
   const catalog=useFormCatalog();
   const options=allowedCostTypes('iptu',category,catalog);
   const [selectedType,setSelectedType]=React.useState('iptu');
   const newType=options.find(t=>t.id===selectedType)||options[0];
   const visibleAnnualItems=category?allowedCostItems(items,category):items;
   const result = optionalIptuPeriod(date, annualBase, rate, startDate, visibleAnnualItems,divisor,saleDate);
+  const competence=result.error||!date?null:calculateIptuCompetence(originalPeriodAmount,result.totalPendingAmount);
   const [daysDraft,setDaysDraft]=React.useState(date?String(result.daysElapsed):'');
   const [daysError,setDaysError]=React.useState('');
   React.useEffect(()=>{setDaysDraft(date&&!result.error?String(result.daysElapsed):'');setDaysError('');},[date,result.daysElapsed,result.error]);
@@ -64,6 +66,14 @@ export function IptuPeriodFields({ saleDate='',onSaleDate, divisor=360,onDivisor
       ['Valor devido pelo cliente com a taxa administrativa',result.totalPendingAmount],
     ].map(([label,value],i)=><tr key={String(label)} className={i===3?'border-y-2 border-slate-800 bg-white font-bold text-slate-950':'border-b border-slate-300 bg-white/70 text-slate-700'}><th className="p-2 text-left font-medium">{label}</th><td className="p-2 text-right font-semibold tabular-nums">{formatBRL(Number(value))}</td></tr>)}</tbody></table>
     
+    <div aria-label="Comparação do valor de competência" className="space-y-3 rounded-lg border border-indigo-200 bg-indigo-50 p-3">
+      <label className="block text-xs font-bold text-indigo-950">Valor original do período na data de hoje (R$)<QuickSumInput><input data-collab-field="admin.iptuOriginalPeriodAmount" aria-label="Valor original do período na data de hoje" type="number" inputMode="decimal" min="0" step="0.01" value={originalPeriodAmount??''} disabled={disabled||!onOriginalPeriod} placeholder="Informe o valor do extrato atualizado" onChange={event=>{const raw=event.target.value;onOriginalPeriod?.(raw===''?undefined:Math.max(0,Number(raw)||0),raw===''?'':iptuReferenceToday());}} className={input}/></QuickSumInput></label>
+      <p className="text-[11px] text-slate-600">Informe o valor original do extrato atualizado para o mesmo período do cálculo.{originalPeriodAsOf&&` Referência do valor informado: ${originalPeriodAsOf.split('-').reverse().join('/')}.`}</p>
+      <label className="block text-sm font-bold text-indigo-950">Valor de competência<input aria-label="Valor de competência do IPTU" type="text" readOnly value={competence?formatBRL(competence.competence):''} placeholder={originalPeriodAmount===undefined?'Informe o valor original':!date?'Informe a data de cálculo':'Confira os dados do cálculo'} className="mt-1 w-full rounded-lg border border-indigo-300 bg-white p-3 text-lg font-extrabold tabular-nums text-indigo-950"/></label>
+      <p className="text-xs text-indigo-950">Valor original do período − valor de competência do cliente com taxa administrativa.{competence&&` ${formatBRL(competence.original)} − ${formatBRL(competence.clientWithFee)} = ${formatBRL(competence.competence)}.`}</p>
+      <p className="text-[11px] text-slate-600">Comparação informativa; este resultado não gera outro desconto na restituição.</p>
+      {competence&&competence.competence<0&&<p role="status" className="text-xs text-amber-900">A competência do cliente com taxa é maior que o valor original informado; a diferença é negativa.</p>}
+    </div>
     <p className="text-[11px] text-slate-500">Divisor do proporcional: {divisor} dias. Valores calculados dos lançamentos informados. IPTU com taxa e custas do quadro próprio abatem o Provisionado automaticamente.</p>
   </section>;
 }
