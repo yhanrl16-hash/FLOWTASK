@@ -1,9 +1,12 @@
+import {SimulationView} from './components/SimulationView';
+import {resolveSimulationTab} from './utils/simulationNavigation';
+import type {SimulationTab} from './utils/simulationNavigation';
 import { processNumberExists } from './utils/processNumber';
 import { canEditProcess, authorizeProcessAction } from './services/accessPolicy';
 import {AccessGate,useAccess} from './components/AccessGate';
 import {AccountManagementView} from './components/AccountManagementView';
 import {ExportDownloadNotice} from './components/ExportDownloadNotice';
-import {InstallmentMaintenanceView} from './components/InstallmentMaintenanceView';
+
 import { NewFeaturesProvider } from './components/NewBadge';
 import React, { useState, useEffect, useRef } from 'react';
 import {watchSharedProcesses,forwardSharedProcesses,saveSharedProcess,deleteSharedProcess,migrateLocalProcesses,clearSharedProcesses} from './services/sharedProcesses';
@@ -96,6 +99,13 @@ export function App() {
   };
   const [notifications, setNotifications] = useState<NotificationItem[]>([]);
   const [currentView, setCurrentView] = useSessionDraftState<NavView>(currentUser.id,'app-navigation','currentView','dashboard');
+  const [simulationTab,setSimulationTab]=useSessionDraftState<SimulationTab>(currentUser.id,'app-navigation','simulationTab','comments');
+  useEffect(()=>{
+    if(currentView==='comment_generator'||currentView==='installment_maintenance'){
+      setSimulationTab(resolveSimulationTab(currentView,simulationTab));
+      setCurrentView('simulation');
+    }
+  },[currentView]);
   // One confirmation per authenticated browser session, resilient to screen remounts.
   const [aboutTermsConfirmed,setAboutTermsConfirmed]=useState(
     ()=>readSessionDraft(currentUser.id,'about-flowtask','terms-confirmed',false),
@@ -754,7 +764,7 @@ export function App() {
       <Navbar
         currentUser={currentUser}
         presenceLocation={resolvePresenceLocation({
-          currentView, settingsTab,
+          currentView, settingsTab, simulationTab:resolveSimulationTab(currentView,simulationTab),
           showGoogleSheetsModal: showGoogleSheetsModal && currentUser.role === 'Administrador',
           showStageManagerModal,
           showNewTaskModal: showNewTaskModal && authorizeProcessAction(currentUser, 'create'),
@@ -937,9 +947,7 @@ export function App() {
             />
           )}
 
-          {currentView === 'comment_generator' && <CommentGeneratorView tasks={tasks} userId={currentUser.id} />}
-
-          {currentView === 'installment_maintenance' && <InstallmentMaintenanceView tasks={tasks} onSave={(id,data)=>{const updated=tasks.map(t=>t.id===id?{...t,installmentMaintenance:data}:t);setTasks(updated);triggerAutoSyncIfEnabled(updated);}}/>}
+          {(['simulation','comment_generator','installment_maintenance'] as NavView[]).includes(currentView)&&<SimulationView tasks={tasks} userId={currentUser.id} tab={resolveSimulationTab(currentView,simulationTab)} onTabChange={tab=>{setSimulationTab(tab);setCurrentView('simulation');}} onSaveInstallments={(id,data)=>{const updated=tasks.map(t=>t.id===id?{...t,installmentMaintenance:data}:t);setTasks(updated);triggerAutoSyncIfEnabled(updated);}}/>}
 
           {(['advanced_settings', 'rules_config', 'accounts', 'stage_config'] as NavView[]).includes(currentView) && (
             <section className="space-y-5">
