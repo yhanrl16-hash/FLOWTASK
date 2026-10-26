@@ -38,8 +38,8 @@ assert.equal(associatedCsvTask(reversed.rows[0],reversed.headers,stage,actor,'be
 assert.deepEqual(readAdministrativeCsv('a,b\r\n"linha\nsegunda","aspas ""ok"""'),[['a','b'],['linha\nsegunda','aspas "ok"']]);
 assert.equal(decodeCsvBytes(new Uint8Array([0x43,0xf3,0x64]).buffer),'Cód');
 assert.throws(()=>readAdministrativeCsv('a,b\n"incompleto'),/aspas abertas/);
-assert.throws(()=>inspectAdministrativeCsv(encode([headers,[...values,'extra']])),/37 valores/);
-assert.throws(()=>inspectAdministrativeCsv(encode([headers,values,values])),/duplicada/);
+assert.match(inspectAdministrativeCsv(encode([headers,[...values,'extra']])).rows[0].errors.join(' '),/37 valores/);
+assert.ok(inspectAdministrativeCsv(encode([headers,values,values])).rows.every(row=>row.warnings.some(w=>w.includes('Chave repetida'))));
 assert.throws(()=>inspectAdministrativeCsv(encode([[...headers.slice(0,-1),headers[0]],values])),/duplicados/);
 assert.throws(()=>csvMoney('R$ texto','Teste'),/inválido/);assert.equal(csvMoney('','Teste'),undefined);assert.equal(csvMoney('R$ 0,00','Teste'),0);
 const changed=[...values];changed[13]='R$ 10,00';changed[14]='R$ 20,00';changed[15]='R$ 30,00';changed[16]='R$ 40,00';changed[17]='R$ 50,00';changed[19]='R$ 60,00';changed[22]='R$ 210,00';
@@ -48,7 +48,7 @@ assert.equal(getAdministrativeRefund(detailedTask).chargesGross,1444.65,'Custas 
 changed[21]='BILATERAL';const bilateral=inspectAdministrativeCsv(encode([headers,changed]));assert.equal(associatedCsvTask(bilateral.rows[0],headers,stage,actor,'beforeCharges',now).adminCancellationData?.inspectionCost,0);
 assert.deepEqual(csvDuplicateKeys([task],[{...task,id:'other',processNumber:'different',customFields:{Chave:'a53754'}}]),['A53754']);
 const html=renderToStaticMarkup(<AdministrativeCsvPreview preview={preview} stages={[stage]} actor={actor} existing={[]} onImport={async()=>1} onCancel={()=>{}}/>);
-assert.match(html,/Associação do CSV administrativo/);assert.match(html,/Significado do valor do distrato/);assert.match(html,/Etapa de entrada da importação/);assert.match(html,/disabled=""[^>]*>Confirmar associação e importar/);
+assert.match(html,/Associação do CSV administrativo/);assert.match(html,/Significado do valor do distrato/);assert.match(html,/Etapa de entrada da importação/);assert.match(html,/Preservar os valores do arquivo, sem recalcular/);assert.match(html,/Confirmar associação e importar \(1\)/);
 const native=encode([[...SHEETS_COLUMNS,'Dados completos JSON (parte 1)'],[task.processNumber,...Array.from({length:24},()=>''),JSON.stringify(task)]]);
 assert.deepEqual(importProcessCsv(native,[stage],actor.name),[task],'CSV nativo conserva objeto completo');
 assert.throws(()=>importProcessCsv(csv,[stage],actor.name),/não reconhecido/,'CSV administrativo não cai no importador posicional');

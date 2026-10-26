@@ -1,47 +1,64 @@
 import React,{useState} from 'react';
 import type {ProcessTask,Stage,User} from '../types';
-import {associatedCsvTask,csvDuplicateKeys,csvMoney,csvHeaderKey,type AdministrativeCsvPreview as Preview,type CsvAmountMeaning} from '../utils/administrativeCsv';
+import {associatedCsvTask,csvDuplicateKeys,csvNumericValue,csvHeaderKey,type AdministrativeCsvPreview as Preview,type CsvAmountMeaning} from '../utils/administrativeCsv';
 import {getAdministrativeRefund} from '../utils/refundDeductions';
 const brl=(n:number)=>n.toLocaleString('pt-BR',{style:'currency',currency:'BRL'});
 type Props={preview:Preview;stages:Stage[];actor:User;existing:ProcessTask[];onImport:(tasks:ProcessTask[])=>Promise<number>;onCancel:()=>void};
 export function AdministrativeCsvPreview({preview,stages,actor,existing,onImport,onCancel}:Props){
- const [meaning,setMeaning]=useState<CsvAmountMeaning|''>('');
- const [stageId,setStageId]=useState('');
- const [busy,setBusy]=useState(false),[error,setError]=useState(''),[done,setDone]=useState<number|null>(null);
- const stage=stages.find(s=>s.id===stageId&&!s.isFinal&&!s.isCanceled&&!s.isPaymentStage&&!s.isApprovalStage);
- const tasks=meaning&&stage?preview.rows.map(row=>associatedCsvTask(row,preview.headers,stage,actor,meaning)):[];
- const duplicates=csvDuplicateKeys(tasks,existing);
- const negative=tasks.filter(task=>getAdministrativeRefund(task).finalAmount<0);
+ const [meaning,setMeaning]=useState<CsvAmountMeaning>('sourceValues');
+ const operational=stages.filter(s=>!s.isFinal&&!s.isCanceled&&!s.isPaymentStage&&!s.isApprovalStage);
+ const [stageId,setStageId]=useState(operational.find(s=>s.isInitial)?.id||operational[0]?.id||'');
+ const [choices,setChoices]=useState<Record<string,number>>({});
+ const [busy,setBusy]=useState(false),[error,setError]=useState(''),[imported,setImported]=useState<number[]>([]);
+ const stage=operational.find(s=>s.id===stageId);
+ const groups=new Map<string,typeof preview.rows>();
+ for(const row of preview.rows){const key=csvHeaderKey(row.key);groups.set(key,[...(groups.get(key)||[]),row]);}
+ const selected=preview.rows.filter(row=>!row.errors.length&&!imported.includes(row.line)&&((groups.get(csvHeaderKey(row.key))?.length||0)===1||choices[csvHeaderKey(row.key)]===row.line));
+ const conversionErrors:string[]=[];
+ const tasks=stage?selected.flatMap(row=>{
+  try{const task=associatedCsvTask(row,preview.headers,stage,actor,meaning);task.csvImport!.preamble=preview.preamble;
+   task.csvImport!.otherOccurrences=(groups.get(csvHeaderKey(row.key))||[]).filter(r=>r.line!==row.line).map(r=>({line:r.line,row:r.raw}));return [task];
+  }catch(e){conversionErrors.push((e as Error).message);return [];}
+ }):[];
+ const duplicates=new Set(csvDuplicateKeys(tasks,existing));
+ const ready=tasks.filter(task=>!duplicates.has(task.processNumber));
+ const negative=meaning==='sourceValues'?[]:ready.filter(task=>getAdministrativeRefund(task).finalAmount<0);
+ const batch=ready.slice(0,100);
  const submit=async()=>{
-  if(busy||done!==null||!stage||!meaning||!tasks.length||duplicates.length||negative.length)return;
+  if(busy||!stage||!batch.length||negative.length)return;
   setBusy(true);setError('');
-  try{setDone(await onImport(tasks));}catch(e){setError(e instanceof Error?e.message:String(e));}finally{setBusy(false);}
+  try{await onImport(batch);setImported(previous=>[...previous,...batch.map(t=>t.csvImport!.line!)]);}catch(e){setError(e instanceof Error?e.message:String(e));}finally{setBusy(false);}
+ };
+ const downloadReview=()=>{
+  const rows=[['Linha','Pendências',...preview.headers],...preview.rows.filter(r=>!imported.includes(r.line)).map(r=>[String(r.line),[...r.errors,...r.warnings].join(' | '),...r.raw])];
+  const csv=rows.map(r=>r.map(v=>'"'+v.replace(/"/g,'""')+'"').join(';')).join('\r\n');
+  const url=URL.createObjectURL(new Blob(['\uFEFF'+csv],{type:'text/csv;charset=utf-8'})),a=document.createElement('a');a.href=url;a.download='flowtask-revisao-importacao.csv';a.click();URL.revokeObjectURL(url);
  };
  return <section aria-label="Prévia de associação do CSV administrativo" className="space-y-3 rounded-xl border border-blue-200 bg-white p-4">
   <h3 className="font-bold text-blue-950">Associação do CSV administrativo</h3>
-  <p className="text-sm text-slate-700">{preview.rows.length} registro(s). Confira as associações antes de adicionar novos processos.</p>
-  <p className="text-xs text-slate-600">Datas, usuários, status e insumos externos ficam nos dados originais em Dados do cliente. A importação não registra aprovações nem pagamentos. O histórico do FLOWTASK começa na importação.</p>
-  <label className="block text-sm font-semibold">O que representa “VALOR DO DISTRATO”?<select aria-label="Significado do valor do distrato" disabled={busy||done!==null} value={meaning} onChange={e=>setMeaning(e.target.value as CsvAmountMeaning|'')} className="mt-1 block w-full rounded border p-2"><option value="">Selecione para conferir o financeiro</option><option value="beforeCharges">Base a restituir antes de IPTU e custas</option><option value="finalRefund">Saldo final do cliente, já descontados IPTU e custas</option></select></label>
-  <label className="block text-sm font-semibold">Etapa de entrada no FLOWTASK<select aria-label="Etapa de entrada da importação" disabled={busy||done!==null} value={stageId} onChange={e=>setStageId(e.target.value)} className="mt-1 block w-full rounded border p-2"><option value="">Selecione a etapa para estes registros</option>{stages.filter(s=>!s.isFinal&&!s.isCanceled&&!s.isPaymentStage&&!s.isApprovalStage).map(s=><option key={s.id} value={s.id}>{s.name}</option>)}</select></label>
+  <p className="text-sm">Cabeçalho identificado na linha {preview.headerLine}. {preview.rows.length} registro(s), {preview.skippedLines.length} linha(s) de modelo vazias ignoradas. {ready.length} pronto(s) para inclusão.</p>
+  {!!preview.preamble.length&&<p className="text-xs text-slate-600">As instruções anteriores ao cabeçalho são preservadas como referência, sem criar processos nem alterar prazos ou responsáveis.</p>}
+  <p className="text-xs text-slate-600">Somente dados disponíveis são aproveitados. Dados ausentes ou inválidos ficam pendentes. Não são criados pagamentos, aprovações, parcelas ou datas externas que não constem do arquivo.</p>
+  <label className="block text-sm font-semibold">Tratamento dos valores<select aria-label="Significado do valor do distrato" disabled={busy} value={meaning} onChange={e=>setMeaning(e.target.value as CsvAmountMeaning)} className="mt-1 block w-full rounded border p-2"><option value="sourceValues">Preservar os valores do arquivo, sem recalcular</option><option value="beforeCharges">Recalcular: valor do distrato é base antes de IPTU/custas</option><option value="finalRefund">Recalcular: valor do distrato é saldo final</option></select></label>
+  <label className="block text-sm font-semibold">Etapa de entrada no FLOWTASK<select aria-label="Etapa de entrada da importação" disabled={busy} value={stageId} onChange={e=>setStageId(e.target.value)} className="mt-1 block w-full rounded border p-2"><option value="">Selecione a etapa</option>{operational.map(s=><option key={s.id} value={s.id}>{s.name}</option>)}</select></label>
+  {[...groups].filter(([,rows])=>rows.length>1).map(([key,rows])=><label key={key} className="block rounded border border-amber-200 bg-amber-50 p-2 text-xs">Chave repetida {rows[0].key}: escolha uma ocorrência (as outras ficam preservadas como referência)<select aria-label={`Ocorrência da chave ${rows[0].key}`} value={choices[key]||''} disabled={busy} onChange={e=>setChoices(previous=>({...previous,[key]:Number(e.target.value)}))} className="mt-1 block w-full rounded border p-2"><option value="">Não importar este grupo por enquanto</option>{rows.map(row=><option key={row.line} value={row.line} disabled={!!row.errors.length}>Linha {row.line} — {row.values[csvHeaderKey('NOME DO CLIENTE')]||'Cliente não informado'} — Provisionado: {row.values[csvHeaderKey('VALOR A SER PROVISIONADO')]||'não informado'}{row.errors.length?' — pendente':''}</option>)}</select></label>)}
   <details><summary className="cursor-pointer text-sm font-semibold text-blue-800">Ver associação de todas as colunas ({preview.associations.length})</summary><div className="max-h-64 overflow-auto"><table className="w-full text-left text-xs"><thead><tr><th className="p-2">Coluna do CSV</th><th className="p-2">Campo no FLOWTASK</th></tr></thead><tbody>{preview.associations.map((item,i)=><tr key={i} className="border-t"><td className="p-2">{item.header}</td><td className="p-2">{item.destination}</td></tr>)}</tbody></table></div></details>
-  <div className="max-h-96 space-y-2 overflow-auto">{preview.rows.map((row,index)=>{
-   const get=(name:string)=>row.values[csvHeaderKey(name)]||'',task=tasks[index];
-   const reported=csvMoney(get('VALOR A SER PROVISIONADO'),'Provisionado'),refund=task?getAdministrativeRefund(task):null;
-   const reportedCosts=csvMoney(get('VALOR DAS CUSTAS'),'Custas');
-   const costs=refund?Math.round((refund.chargesGross-(task.adminCancellationData?.iptuPendingAmount||0))*100)/100:null;
-   return <article key={row.key} className="rounded border border-slate-200 p-3 text-xs">
-    <p className="font-bold">Linha {row.line}: {row.key} · {get('NOME DO CLIENTE')} · Venda {get('VENDA')}</p>
-    <p>{row.category} · {get('LOTEAMENTO')} · {get('IDENTIFICADOR')}</p>
-    <p>Valor do distrato: {get('VALOR DO DISTRATO')} · IPTU: {get('IPTU EM ABERTO (CLIENTE)')||'não informado'} · Exercícios: {get('ANO REF. IPTU')||'não informado'}</p>
-    {refund&&<p className="mt-1 font-semibold">Base: {brl(refund.base)} · IPTU/custas: {brl(refund.chargesGross)} · Provisionado calculado: {brl(refund.finalAmount)}</p>}
-    {reported!==undefined&&refund&&Math.round(reported*100)!==Math.round(refund.finalAmount*100)&&<p className="mt-1 text-amber-900">Conferir: provisionado original {brl(reported)} difere do calculado {brl(refund.finalAmount)}. O original será preservado; o financeiro usará o calculado.</p>}
-    {reportedCosts!==undefined&&costs!==null&&Math.round(reportedCosts*100)!==Math.round(costs*100)&&<p className="text-amber-900">Conferir: custas totais originais {brl(reportedCosts)} diferem das custas detalhadas {brl(costs)}. O total original não será somado novamente.</p>}
-    <ul className="mt-1 list-disc pl-4 text-amber-900">{row.warnings.map((warning,i)=><li key={i}>{warning}</li>)}</ul>
+  <div className="max-h-96 space-y-2 overflow-auto">{preview.rows.map(row=>{
+   const get=(name:string)=>row.values[csvHeaderKey(name)]||'',task=tasks.find(t=>t.csvImport?.line===row.line),refund=task?getAdministrativeRefund(task):null;
+   return <article key={row.line} className="rounded border p-3 text-xs"><p className="font-bold">Linha {row.line}: {row.key||'Sem chave'} · {get('NOME DO CLIENTE')||'Cliente não informado'} · Venda {get('VENDA')||'não informada'}</p><p>{get('TIPO DO DISTRATO')||'Tipo não informado'} · {get('LOTEAMENTO')} · {get('IDENTIFICADOR')}</p>
+    <p>Distrato: {get('VALOR DO DISTRATO')||'não informado'} · IPTU: {get('IPTU EM ABERTO (CLIENTE)')||'não informado'} · Custas: {get('VALOR DAS CUSTAS')||'não informado'} · Provisionado: {get('VALOR A SER PROVISIONADO')||'não informado'}</p>
+    {refund&&meaning!=='sourceValues'&&<p>Provisionado recalculado: {brl(refund.finalAmount)}</p>}
+    {imported.includes(row.line)&&<p className="font-bold text-emerald-800">Importado.</p>}
+    {!!row.errors.length&&<ul className="list-disc pl-4 text-red-800">{row.errors.map((message,i)=><li key={i}>{message}</li>)}</ul>}
+    <ul className="list-disc pl-4 text-amber-900">{row.warnings.map((warning,i)=><li key={i}>{warning}</li>)}</ul>
    </article>;
   })}</div>
-  {!!duplicates.length&&<p role="alert" className="text-sm text-red-700">Chaves já existentes: {duplicates.join(', ')}. Nenhum processo será substituído. Remova essas linhas do CSV.</p>}
-  {!!negative.length&&<p role="alert" className="text-sm text-red-700">Há saldo negativo. Confira o significado do valor do distrato e os valores antes de importar.</p>}
+  {!!duplicates.size&&<p role="status" className="text-xs text-amber-900">Já existentes, preservados: {[...duplicates].join(', ')}. As demais chaves podem ser importadas.</p>}
+  {!!conversionErrors.length&&<p role="alert" className="text-xs text-red-700">{conversionErrors.join(' ')}</p>}
+  {!!negative.length&&<p role="alert" className="text-xs text-red-700">Há saldo recalculado negativo. Use preservar valores do arquivo ou confira os lançamentos.</p>}
+  {!!imported.length&&<p role="status" className="font-semibold text-emerald-800">{imported.length} processo(s) adicionados à base compartilhada.</p>}
   {error&&<p role="alert" className="text-sm text-red-700">{error}</p>}
-  {done!==null?<p role="status" className="font-semibold text-emerald-800">{done} processo(s) adicionados à base compartilhada.</p>:<div className="flex gap-2"><button type="button" onClick={submit} disabled={busy||!meaning||!stage||!!duplicates.length||!!negative.length} className="rounded bg-blue-700 px-4 py-2 text-sm font-semibold text-white disabled:opacity-40">{busy?'Importando…':'Confirmar associação e importar'}</button><button type="button" onClick={onCancel} disabled={busy} className="rounded border px-3 py-2 text-sm">Cancelar prévia</button></div>}
+  {ready.length>100&&<p className="text-xs">Até 100 por confirmação. Os demais continuam na prévia para o próximo lote.</p>}
+  <div className="flex flex-wrap gap-2"><button type="button" onClick={submit} disabled={busy||!stage||!batch.length||!!negative.length} className="rounded bg-blue-700 px-4 py-2 text-sm font-semibold text-white disabled:opacity-40">{busy?'Importando…':`Confirmar associação e importar (${batch.length})`}</button><button type="button" onClick={downloadReview} disabled={busy} className="rounded border px-3 py-2 text-sm">Baixar pendências CSV</button><button type="button" onClick={onCancel} disabled={busy} className="rounded border px-3 py-2 text-sm">Fechar prévia</button></div>
  </section>;
 }

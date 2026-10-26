@@ -7,6 +7,13 @@ import {resolvePaymentAllocations} from './paymentAllocations';
 /** Concise final totals: itemized entries already belong to the detailed financial tables. */
 export function appendFinancialSummary(doc:jsPDF,source:FinancialSummarySource,y:number):number{
  const s=buildFinancialSummary(source);
+ if(s.importedFinancials){
+  const original=s.importedFinancials;
+  if(y>doc.internal.pageSize.getHeight()-60){doc.addPage();y=20;}
+  doc.setFontSize(11);doc.text('Valores informados no CSV — sem recálculo',14,y);
+  autoTable(doc,{startY:y+5,head:[['Campo','Valor informado']],body:[['Valor do distrato',original.distrato===undefined?'Não informado':formatBRL(original.distrato)],['Total das custas',original.costs===undefined?'Não informado':formatBRL(original.costs)],['Provisionado',original.provisioned===undefined?(original.provisionedStatus||'Não informado'):formatBRL(original.provisioned)]],theme:'grid',styles:{fontSize:8},margin:{left:14,right:14}});
+  return (doc as any).lastAutoTable.finalY+8;
+ }
  const allocations=resolvePaymentAllocations(source);
  const rows:string[][]=[];
  const push=(label:string,amount:number,detail='')=>rows.push([label,detail,formatBRL(amount)]);

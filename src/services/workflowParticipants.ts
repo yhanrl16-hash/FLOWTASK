@@ -1,0 +1,36 @@
+import {collection,doc,onSnapshot,runTransaction} from 'firebase/firestore';
+import {accessDb} from './accountAccess';
+import {canEditProcess,type AccountProfile} from './accessPolicy';
+import {validateWorkflowParticipant,selectWorkflowParticipants,withWorkflowParticipants,type WorkflowParticipant,type WorkflowFunction} from '../utils/workflowParticipants';
+import type {ProcessTask} from '../types';
+const participants=collection(accessDb,'flowtaskParticipants');
+export const watchWorkflowParticipants=(next:(items:WorkflowParticipant[])=>void,error:(error:Error)=>void)=>onSnapshot(participants,snapshot=>next(snapshot.docs.map(d=>d.data() as WorkflowParticipant)),error);
+export async function saveWorkflowParticipant(input:Pick<WorkflowParticipant,'id'|'name'|'department'|'functions'|'active'|'linkedUserId'>,actor:AccountProfile){
+ if(!actor.active||actor.role!=='Administrador')throw Error('Somente administradores podem cadastrar ou vincular participantes.');
+ const now=new Date().toISOString();
+ await runTransaction(accessDb,async tx=>{
+  const ref=doc(participants,input.id),current=await tx.get(ref);
+  if(input.linkedUserId){
+   const account=await tx.get(doc(accessDb,'flowtaskAccounts',input.linkedUserId));
+   if(!account.exists()||account.data().active!==true)throw Error('Selecione uma conta real e ativa para o vínculo.');
+  }
+  const prior=current.exists()?current.data() as WorkflowParticipant:undefined;
+  const value:WorkflowParticipant={id:input.id,active:input.active,linkedUserId:input.linkedUserId,name:input.name.trim(),department:input.department.trim(),functions:[...input.functions],createdAt:prior?.createdAt||now,createdBy:prior?.createdBy||actor.id,updatedAt:now};
+  validateWorkflowParticipant(value);
+  tx.set(ref,value);
+ });
+}
+export async function assignWorkflowParticipants(processId:string,ids:Partial<Record<WorkflowFunction,string>>,actor:AccountProfile){
+ if(!canEditProcess(actor))throw Error('Sem permissão para editar responsáveis do processo.');
+ return runTransaction(accessDb,async tx=>{
+  const ref=doc(accessDb,'flowtaskProcesses',processId),snapshot=await tx.get(ref);
+  if(!snapshot.exists())throw Error('O processo foi excluído em outra sessão.');
+  const chosen=[...new Set(Object.values(ids).filter(Boolean))];
+  const records=await Promise.all(chosen.map(id=>tx.get(doc(participants,id!))));
+  const directory=records.flatMap(r=>r.exists()?[r.data() as WorkflowParticipant]:[]);
+  const selection=selectWorkflowParticipants(ids,directory,(snapshot.data().task as ProcessTask).workflowParticipants);
+  const updated=withWorkflowParticipants(snapshot.data().task as ProcessTask,selection,actor,new Date().toISOString());
+  tx.update(ref,{task:JSON.parse(JSON.stringify(updated)),updatedAt:new Date().toISOString()});
+  return updated;
+ });
+}

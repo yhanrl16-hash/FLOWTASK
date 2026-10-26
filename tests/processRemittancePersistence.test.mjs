@@ -31,8 +31,12 @@ await assert.rejects(()=>mod.exports.forwardSharedProcesses(['1','2'],'Arquivo G
 assert.equal(rows.get('1').remittances.length,1,'Falha na persistência não registra sucesso parcial');
 await assert.rejects(()=>mod.exports.forwardSharedProcesses(['1'],'Arquivo Geral','',{...actor,active:false},'another'),/permissão/);
 failWrites=false;reads=0;rows=new Map([['1',rows.get('1')]]);
+rows.get('1').workflowParticipants={aprovacao:{participantId:'janayna',name:'Janayna',department:'Diretoria & Controladoria'}};
+rows.get('1').auditLogs.push({id:'participants-concurrent',action:'Responsáveis por função',user:'Operador real'});
 await mod.exports.saveSharedProcess({...base('1'),clientName:'Edição posterior'},true);
 assert.equal(rows.get('1').clientName,'Edição posterior');
+assert.equal(rows.get('1').workflowParticipants.aprovacao.name,'Janayna','Editor antigo não apaga indicação concorrente');
+assert.ok(rows.get('1').auditLogs.some(row=>row.id==='participants-concurrent'),'Auditoria da indicação é preservada');
 assert.equal(rows.get('1').remittances.length,1,'Editor antigo não apaga remessa concorrente');
 assert.ok(rows.get('1').auditLogs.some(row=>row.action==='Demanda encaminhada'));
 reads=0;rows=new Map();writes=[];

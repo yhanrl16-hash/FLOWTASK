@@ -37,6 +37,13 @@ function PaymentCells({id,label,allocations,onChange}:PaymentCellProps){
 }
 export function FinancialSummary({source,paymentAllocations,onPaymentAllocationsChange}:Props){
  const summary=buildFinancialSummary(source);
+ const imported=summary.importedFinancials;
+ if(imported)return <section aria-label="Valores financeiros informados no CSV" className="space-y-3 rounded-xl border border-blue-200 bg-white p-4">
+  <h3 className="font-bold text-blue-950">Valores informados no CSV</h3>
+  <p className="text-xs text-slate-600">Importação sem recálculo. Campos ausentes não representam zero. Ao alterar os campos financeiros, o resumo passa a usar as regras do sistema.</p>
+  <table className="w-full text-sm"><tbody>{[['Valor do distrato',imported.distrato],['Total das custas informado',imported.costs],['Provisionado informado',imported.provisioned]].map(([label,value])=><tr key={String(label)} className="border-b"><th className="p-2 text-left">{label}</th><td className="p-2 text-right">{typeof value==='number'?formatBRL(value):label==='Provisionado informado'?(imported.provisionedStatus||'Não informado'):'Não informado'}</td></tr>)}</tbody></table>
+  <p className="text-xs text-slate-600">IPTU e custas detalhadas permanecem registrados nos campos próprios, sem novo desconto sobre o provisionado importado. Não são presumidos total pago, retenção ou parcelamento.</p>
+ </section>;
  const costAlert=refundCostAlert(summary);
  const allocations=resolvePaymentAllocations({...source,paymentAllocations:paymentAllocations??source.paymentAllocations});
  const visibleRevenueGroups=summary.revenueGroups.filter(g=>Math.round(g.amount*100)!==0);
