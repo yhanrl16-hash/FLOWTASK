@@ -1,4 +1,8 @@
+import {BackupImportPreview} from './BackupImportPreview';
+import {generateProcessBackup,readProcessBackup,validateImportedProcesses} from '../utils/backupFormats';
 import React, { useState, useRef } from 'react';
+import {AdministrativeCsvPreview} from './AdministrativeCsvPreview';
+import {decodeCsvBytes,readAdministrativeCsv,inspectAdministrativeCsv,csvHeaderKey,type AdministrativeCsvPreview as CsvPreview} from '../utils/administrativeCsv';
 import {
   X,
   FileSpreadsheet,
@@ -26,7 +30,7 @@ import {
   downloadTasksCSV,
   copyTasksToClipboardTSV,
   parseCSV,
-  rowToTask,
+  importProcessCsv,
 } from '../services/googleSheets';
 import { ProcessTask, Stage, User } from '../types';
 
@@ -45,6 +49,8 @@ interface GoogleSheetsModalProps {
   onSetLinkedSpreadsheet: (id: string | null, title?: string | null) => void;
   onSetAutoSync: (enabled: boolean) => void;
   onImportTasks: (importedTasks: ProcessTask[]) => void;
+  onImportAssociatedTasks: (tasks:ProcessTask[]) => Promise<number>;
+  onImportBackupTasks: (tasks:ProcessTask[]) => Promise<number>;
   onSafeSync: () => Promise<number>;
   onClearAllTasks: () => Promise<boolean>;
   onRestoreMockTasks: () => void;
@@ -67,12 +73,19 @@ export const GoogleSheetsModal: React.FC<GoogleSheetsModalProps> = ({
   onSetLinkedSpreadsheet,
   onSetAutoSync,
   onImportTasks,
+  onImportAssociatedTasks,
+  onImportBackupTasks,
   onSafeSync,
   onClearAllTasks,
   onRestoreMockTasks,
   sheetReadAllowed,
   sheetWriteAllowed,
 }) => {
+  const [backupPreview,setBackupPreview]=useState<{tasks:ProcessTask[];format:string}|null>(null);
+  const [backupFormat,setBackupFormat]=useState<'json'|'comma'|'semicolon'>('json');
+  const [csvSeparator,setCsvSeparator]=useState<'auto'|','|';'>('auto');
+  const [csvEncoding,setCsvEncoding]=useState<'auto'|'utf-8'|'windows-1252'>('auto');
+  const [csvPreview,setCsvPreview]=useState<CsvPreview|null>(null);
   const [existingInput, setExistingInput] = useState('');
   const [loading, setLoading] = useState(false);
   const [copiedTsv, setCopiedTsv] = useState(false);
@@ -234,16 +247,16 @@ export const GoogleSheetsModal: React.FC<GoogleSheetsModalProps> = ({
     await handleSafeSync();
   };
 
-  // Download do arquivo CSV formatado
-  const handleDownloadCsv = () => {
-    downloadTasksCSV(tasks, stages);
-    setFeedback({
-      type: 'success',
-      message: 'Arquivo "processos-gestaofluxo.csv" baixado! Compatível com Google Sheets e Excel.',
-    });
+  const handleDownloadBackup = () => {
+    if(backupFormat==='json'){
+      const blob=new Blob([generateProcessBackup(tasks,stages)],{type:'application/json;charset=utf-8'});
+      const url=URL.createObjectURL(blob),anchor=document.createElement('a');
+      anchor.href=url;anchor.download='flowtask-backup-'+new Date().toISOString().slice(0,10)+'.json';
+      document.body.appendChild(anchor);anchor.click();anchor.remove();URL.revokeObjectURL(url);
+    }else downloadTasksCSV(tasks,stages,'flowtask-backup-'+backupFormat+'.csv',backupFormat==='semicolon'?';':',');
+    setFeedback({type:'success',message:'Backup exportado com '+tasks.length+' processo(s). Guarde o arquivo em local seguro.'});
   };
 
-  // Copiar dados TSV para colar no Sheets (Ctrl+V)
   const handleCopyTsv = async () => {
     try {
       await copyTasksToClipboardTSV(tasks, stages);
@@ -265,31 +278,33 @@ export const GoogleSheetsModal: React.FC<GoogleSheetsModalProps> = ({
     if (!requireAdmin()) { e.target.value = ''; return; }
     const file = e.target.files?.[0];
     if (!file) return;
+    setCsvPreview(null);setBackupPreview(null);
 
     const reader = new FileReader();
     reader.onload = (event) => {
       try {
-        const text = event.target?.result as string;
+        const text = decodeCsvBytes(event.target?.result as ArrayBuffer,file.name.toLowerCase().endsWith('.json')?'utf-8':csvEncoding);
         if (!text) throw new Error('Arquivo vazio');
+        if(file.name.toLowerCase().endsWith('.json')){
+          const backup=readProcessBackup(text);setBackupPreview({tasks:backup.processes,format:'JSON completo'});setFeedback(null);return;
+        }
+        const headers=readAdministrativeCsv(text,csvSeparator)[0]||[];
+        if(headers.some(h=>csvHeaderKey(h)==='CODOBRA')&&headers.some(h=>csvHeaderKey(h)==='CHAVE')){
+          setCsvPreview(inspectAdministrativeCsv(text,csvSeparator));setFeedback(null);return;
+        }
         const rows = parseCSV(text);
         if (rows.length <= 1) {
           throw new Error('O arquivo CSV não possui linhas de registros suficientes.');
         }
 
-        const importedTasks = rows
-          .slice(1)
-          .filter((r) => r.length > 0 && Boolean(r[0] || r[1] || r[6]))
-          .map((r, i) => rowToTask(r, stages, currentUser.name, i));
+        const importedTasks = importProcessCsv(text, stages, currentUser.name,csvSeparator);
 
         if (importedTasks.length === 0) {
           throw new Error('Nenhum processo válido encontrado no arquivo.');
         }
 
-        onImportTasks(importedTasks);
-        setFeedback({
-          type: 'success',
-          message: `${importedTasks.length} processo(s) importados com sucesso a partir do arquivo CSV local!`,
-        });
+        validateImportedProcesses(importedTasks,10000);
+        setBackupPreview({tasks:importedTasks,format:headers.some(h=>h.includes('Dados completos JSON'))?'CSV FLOWTASK completo':'CSV cadastral sem dados completos'});setFeedback(null);
       } catch (err: any) {
         setFeedback({
           type: 'error',
@@ -299,7 +314,8 @@ export const GoogleSheetsModal: React.FC<GoogleSheetsModalProps> = ({
         if (fileInputRef.current) fileInputRef.current.value = '';
       }
     };
-    reader.readAsText(file);
+    reader.onerror=()=>setFeedback({type:'error',message:'Não foi possível ler o arquivo CSV.'});
+    reader.readAsArrayBuffer(file);
   };
 
   // Limpar base de dados para começar do zero
@@ -607,15 +623,18 @@ export const GoogleSheetsModal: React.FC<GoogleSheetsModalProps> = ({
               <span className="text-[11px] font-bold text-slate-600 uppercase tracking-wider block mb-2">
                 Ações Rápidas (Exportação e Importação de Arquivos):
               </span>
+              <p className="mb-2 text-xs text-slate-600">JSON e CSV FLOWTASK incluem os dados completos dos processos. A restauração inclui somente registros ausentes. Os arquivos guardam referências a anexos, sem baixar documentos externos.</p>
+              <label className="mb-3 block text-xs font-semibold">Formato do backup<select aria-label="Formato de exportação do backup" value={backupFormat} onChange={e=>setBackupFormat(e.target.value as typeof backupFormat)} className="ml-2 rounded border p-2"><option value="json">JSON completo</option><option value="comma">CSV FLOWTASK — vírgula</option><option value="semicolon">CSV FLOWTASK — ponto e vírgula (Excel)</option></select></label>
+              <div className="mb-3 flex flex-wrap gap-3 text-xs"><label>Separador na importação CSV<select aria-label="Separador na importação CSV" value={csvSeparator} onChange={e=>setCsvSeparator(e.target.value as typeof csvSeparator)} className="ml-2 rounded border p-2"><option value="auto">Automático</option><option value=",">Vírgula</option><option value=";">Ponto e vírgula</option></select></label><label>Codificação na importação CSV<select aria-label="Codificação na importação" value={csvEncoding} onChange={e=>setCsvEncoding(e.target.value as typeof csvEncoding)} className="ml-2 rounded border p-2"><option value="auto">Automática</option><option value="utf-8">UTF-8</option><option value="windows-1252">Windows-1252 (Excel antigo)</option></select></label></div>
               <div className="flex flex-wrap items-center gap-2">
                 <button
                   type="button"
-                  onClick={handleDownloadCsv}
+                  onClick={handleDownloadBackup}
                   className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold bg-white hover:bg-slate-100 text-slate-700 border border-slate-300 shadow-2xs transition cursor-pointer"
                   title="Baixa um arquivo .csv pronto para abrir no Excel ou Google Sheets"
                 >
                   <Download className="w-3.5 h-3.5 text-emerald-600" />
-                  Baixar Planilha CSV
+                  Exportar backup
                 </button>
 
                 <button
@@ -630,11 +649,11 @@ export const GoogleSheetsModal: React.FC<GoogleSheetsModalProps> = ({
 
                 <label className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold bg-white hover:bg-slate-100 text-slate-700 border border-slate-300 shadow-2xs transition cursor-pointer">
                   <FileUp className="w-3.5 h-3.5 text-blue-600" />
-                  <span>Importar Arquivo CSV Local {currentUser.role !== 'Administrador' ? '(somente administrador)' : ''}</span>
+                  <span>Importar CSV ou backup JSON {currentUser.role !== 'Administrador' ? '(somente administrador)' : ''}</span>
                   <input
                     ref={fileInputRef}
                     type="file"
-                    accept=".csv"
+                    accept=".csv,.json"
                     onChange={handleFileUpload}
                     className="hidden"
                   />
@@ -642,6 +661,9 @@ export const GoogleSheetsModal: React.FC<GoogleSheetsModalProps> = ({
               </div>
             </div>
           </div>
+
+          {backupPreview&&<BackupImportPreview incoming={backupPreview.tasks} format={backupPreview.format} existing={tasks} stages={stages} actor={currentUser} onImport={onImportBackupTasks} onCancel={()=>setBackupPreview(null)}/>}
+          {csvPreview&&<AdministrativeCsvPreview preview={csvPreview} stages={stages} actor={currentUser} existing={tasks} onImport={onImportAssociatedTasks} onCancel={()=>setCsvPreview(null)}/>}
 
           {/* Section 3: Iniciar Base do Zero */}
           <div className="bg-amber-50/70 border border-amber-200 rounded-xl p-4 space-y-3">

@@ -1,0 +1,43 @@
+import assert from 'node:assert/strict';
+import React from 'react';
+import {renderToStaticMarkup} from 'react-dom/server';
+import {repairTextEncoding} from '../src/utils/textEncoding';
+import {repairCsvText,inspectAdministrativeCsv,CSV_ASSOCIATIONS,associatedCsvTask} from '../src/utils/administrativeCsv';
+import {fetchCadastroRows,findCadastroVenda} from '../src/services/cadastroSheets';
+import {ProcessCustomFields} from '../src/components/ProcessCustomFields';
+import type {Stage} from '../src/types';
+const examples=[['CÃ“D.','CÓD.'],['CONFERÃŠNCIA','CONFERÊNCIA'],['INADIMPLÃŠNCIA','INADIMPLÊNCIA'],['DEVOLUÃ‡ÃƒO','DEVOLUÇÃO'],['PUBLICAÃ‡ÃƒO','PUBLICAÇÃO'],['PROVISÃƒO','PROVISÃO'],['NÂº','Nº'],['NÂ°','N°'],['IPÃŠS','IPÊS'],['JoÃ£o','João'],['R$Â 1.234,65','R$ 1.234,65'],['â€“','–'],['â€œSIMâ€','“SIM”']];
+for(const [input,expected] of examples){assert.equal(repairTextEncoding(input),expected,input);assert.equal(repairTextEncoding(expected),expected,'Idempotência: '+expected);}
+const corrupt=(text:string)=>new TextDecoder('windows-1252').decode(new TextEncoder().encode(text));
+const latinCorrupt=(text:string)=>Array.from(new TextEncoder().encode(text),byte=>String.fromCharCode(byte)).join('');
+const clean='CÓD. OBRA · CONFERÊNCIA · AÇÃO · INADIMPLÊNCIA · João · nº · “Sim” · € · ✅';
+for(const damaged of [corrupt(clean),corrupt(corrupt(clean)),latinCorrupt(clean),latinCorrupt(latinCorrupt(clean))])assert.equal(repairTextEncoding(damaged),clean);
+assert.equal(repairTextEncoding('São Paulo / CONFERÃŠNCIA / Ângela / CÃ“D. / AÇÃO'),'São Paulo / CONFERÊNCIA / Ângela / CÓD. / AÇÃO','Corrige trechos sem exigir que a célula inteira seja convertível');
+for(const intact of ['AÇÃO','Ângela','ROMÂNIA','São Paulo','João','R$ 6.099,92','00123','2025 E 2026','https://site.example/%C3%93?x=123','C�D.','CÃ','日本語 ✅','  linha\nsegunda  '])assert.equal(repairTextEncoding(intact),intact);
+assert.equal(repairCsvText(' \uFEFFCÃ“D. '),'CÓD.');
+const fields={'CÃ“D. OBRA':'A5','Status':'AÇÃO / CONFERÃŠNCIA','VALOR':'R$ 6.099,92','empty':''};
+const before=JSON.stringify(fields);
+const html=renderToStaticMarkup(<ProcessCustomFields fields={fields} labels={{Status:'Status da CONFERÃŠNCIA'}} processType="UNILATERAL COM PROVISÃƒO"/>);
+assert.match(html,/CÓD\. OBRA/);assert.match(html,/AÇÃO \/ CONFERÊNCIA/);assert.match(html,/Status da CONFERÊNCIA/);assert.match(html,/UNILATERAL COM PROVISÃO/);assert.match(html,/R\$ 6\.099,92/);
+assert.equal(JSON.stringify(fields),before,'Exibição não altera os dados armazenados');
+assert.equal(renderToStaticMarkup(<ProcessCustomFields processType="Geral"/>),'');
+const encode=(rows:string[][])=>rows.map(row=>row.map(v=>'"'+v.replace(/"/g,'""')+'"').join(',')).join('\n');
+const h=CSV_ASSOCIATIONS.map(([name])=>corrupt(name));
+const row=h.map(()=> '');row[0]='A5';row[1]='A500123';row[2]='São Paulo / JARDIM DOS IPÃŠS';row[3]='00123';row[4]='QUADRA 1 LOTE 2';row[6]='João / CONFERÃŠNCIA';row[8]='R$ 100,00';row[21]='UNILATERAL COM PROVISÃƒO';
+const csv=inspectAdministrativeCsv(encode([h,row]));
+const stage={id:'stage',name:'Conferência'} as Stage;
+const task=associatedCsvTask(csv.rows[0],csv.headers,stage,{id:'admin',name:'Operador'},'beforeCharges');
+assert.equal(task.clientName,'João / CONFERÊNCIA');assert.equal(task.loteamento,'São Paulo / JARDIM DOS IPÊS');assert.equal(task.customFields?.Venda,'00123');assert.deepEqual(task.csvImport?.headers,h);assert.deepEqual(task.csvImport?.row,row,'Proveniência conserva texto original');
+const originalFetch=globalThis.fetch;
+const source={values:[['CÃ“D. CLIENTE','Chave','Venda','CÃ“D. OBRA','NOME DO CLIENTE'],['001','A500123','00123','A5','João / CONFERÃŠNCIA']]};
+const snapshot=JSON.stringify(source);
+try{
+ globalThis.fetch=async()=>({ok:true,json:async()=>source}) as Response;
+ const result=await fetchCadastroRows('token','sheet');
+ assert.equal(result[0]['CÓD. CLIENTE'],'001');assert.equal(result[0]['NOME DO CLIENTE'],'João / CONFERÊNCIA');
+ const found=await findCadastroVenda('token','sheet','00123','A5');assert.equal(found.Chave,'A500123');
+ assert.equal(JSON.stringify(source),snapshot,'Consulta não altera a resposta original');
+ globalThis.fetch=async()=>({ok:true,json:async()=>({values:[['CÓD. OBRA','CÃ“D. OBRA'],['A5','A5']]})}) as Response;
+ await assert.rejects(()=>fetchCadastroRows('token','sheet'),/duplicados/,'Cabeçalhos que colidem após reparo são recusados');
+}finally{globalThis.fetch=originalFetch;}
+console.log('Codificação: CÓD./CONFERÊNCIA/afins, texto misto, dupla conversão, UTF-8/Windows-1252/Latin-1, números e originais preservados, cadastro e exibição OK.');

@@ -1,3 +1,5 @@
+import {readAdministrativeCsv} from '../utils/administrativeCsv';
+import {repairTextEncoding} from '../utils/textEncoding';
 import { ProcessTask, Stage, Priority, PaymentMethod } from '../types';
 import { calculateSLA, SLA_MS, isTaskClosed } from '../utils/sla';
 
@@ -77,7 +79,13 @@ const FULL_DATA_HEADER = 'Dados completos JSON (parte 1)';
 function completeTaskCells(task: ProcessTask): string[] {
   const json = JSON.stringify(task);
   if (!json) throw new Error('Processo inválido para exportação.');
-  const parts = json.match(/[\\s\\S]{1,30000}/g) || [];
+  const parts:string[]=[];
+  for(let offset=0;offset<json.length;){
+    let end=Math.min(offset+JSON_CHUNK_SIZE,json.length);
+    // Never split a Unicode surrogate pair across CSV cells (UTF-8 would replace it).
+    if(end<json.length&&/[\uD800-\uDBFF]/.test(json[end-1])&&/[\uDC00-\uDFFF]/.test(json[end]))end--;
+    parts.push(json.slice(offset,end));offset=end;
+  }
   if (parts.length > MAX_JSON_PARTS) throw new Error(`Processo ${task.processNumber} excede o limite de dados do Google Sheets.`);
   return parts;
 }
@@ -111,6 +119,13 @@ function importRows(rows: string[][], stages: Stage[], defaultAssignee: string):
     numbers.add(numberKey);
     return task;
   });
+}
+
+/** CSV de backup do próprio FLOWTASK; preserva as partes JSON completas. */
+export function importProcessCsv(text:string,stages:Stage[],assignee:string,separator:'auto'|','|';'='auto'):ProcessTask[]{
+ const [header,...rows]=readAdministrativeCsv(text,separator);
+ if(!header||SHEETS_COLUMNS.some((name,i)=>repairTextEncoding(header[i]||'').trim()!==name))throw Error('Formato CSV não reconhecido. Use o modelo administrativo com cabeçalhos ou o CSV exportado pelo FLOWTASK.');
+ return importRows(rows,stages,assignee);
 }
 
 export function extractSpreadsheetId(input: string): string {
@@ -624,7 +639,7 @@ export async function fetchTasksFromSpreadsheetOrLink(
 /**
  * Gera string CSV formatada de todos os processos
  */
-export function generateTasksCSV(tasks: ProcessTask[], stages: Stage[]): string {
+export function generateTasksCSV(tasks: ProcessTask[], stages: Stage[],separator:','|';'=','): string {
   const rows = exportRows(tasks, stages);
 
   return rows
@@ -634,7 +649,7 @@ export function generateTasksCSV(tasks: ProcessTask[], stages: Stage[]): string 
           const str = String(val ?? '').replace(/"/g, '""');
           return `"${str}"`;
         })
-        .join(',')
+        .join(separator)
     )
     .join('\n');
 }
@@ -645,9 +660,10 @@ export function generateTasksCSV(tasks: ProcessTask[], stages: Stage[]): string 
 export function downloadTasksCSV(
   tasks: ProcessTask[],
   stages: Stage[],
-  filename = 'processos-gestaofluxo.csv'
+  filename = 'processos-gestaofluxo.csv',
+  separator:','|';' = ','
 ): void {
-  const csv = generateTasksCSV(tasks, stages);
+  const csv = generateTasksCSV(tasks, stages,separator);
   // BOM UTF-8 (\uFEFF) para garantir acentuação correta no Excel e Google Sheets
   const blob = new Blob(['\uFEFF' + csv], { type: 'text/csv;charset=utf-8;' });
   const url = URL.createObjectURL(blob);

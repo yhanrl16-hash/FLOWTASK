@@ -1,3 +1,4 @@
+import {importAssociatedCsvProcesses,importNewBackupProcesses} from './services/administrativeCsvImport';
 import {SimulationView} from './components/SimulationView';
 import {resolveSimulationTab} from './utils/simulationNavigation';
 import type {SimulationTab} from './utils/simulationNavigation';
@@ -1128,6 +1129,14 @@ export function App() {
           onGoogleSignOut={handleGoogleSignOut}
           onSetLinkedSpreadsheet={handleSetLinkedSpreadsheet}
           onSetAutoSync={handleSetAutoSync}
+          onImportBackupTasks={async incoming=>{
+            if(currentUser.role!=='Administrador'||!sharedReady||sharedError)throw Error('Aguarde a conexão com a base compartilhada antes de importar.');
+            return importNewBackupProcesses(incoming,currentUser);
+          }}
+          onImportAssociatedTasks={async incoming=>{
+            if(currentUser.role!=='Administrador'||!sharedReady||sharedError)throw Error('Aguarde a conexão com a base compartilhada antes de importar.');
+            return importAssociatedCsvProcesses(incoming,currentUser);
+          }}
           onImportTasks={handleImportTasks}
           onSafeSync={handleSafeSync}
           onClearAllTasks={handleClearAllTasks}
