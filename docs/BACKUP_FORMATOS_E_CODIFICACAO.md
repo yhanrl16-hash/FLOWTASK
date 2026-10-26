@@ -19,7 +19,7 @@ A exportação CSV respeita o limite de partes de JSON por célula e não divide
 
 O seletor aceita .csv e .json. JSON exige o formato/versionamento do FLOWTASK e UTF-8. CSV permite separador automático, vírgula ou ponto e vírgula, e codificação automática, UTF-8 ou Windows-1252.
 
-- CSV administrativo: prévia das associações e confirmação do significado do valor do distrato/etapa, conforme IMPORTACAO_CSV_ADMINISTRATIVO.md. Até 100 novos registros por arquivo.
+- CSV administrativo: prévia das associações, etapa de entrada e preservação dos valores originais por padrão, conforme IMPORTACAO_CSV_ADMINISTRATIVO.md. Até 10.000 linhas por arquivo, com lotes de até 100 processos por confirmação.
 - CSV FLOWTASK completo: restaura os campos armazenados nas partes JSON.
 - CSV cadastral legado sem JSON completo: inclui somente os dados disponíveis, identificado como cadastral na prévia. Não recupera informações que não constem do arquivo.
 - JSON completo: restaura processos do envelope de backup.

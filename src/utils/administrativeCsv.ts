@@ -1,3 +1,4 @@
+import {importedFinancialBasis} from './importedFinancials';
 import {repairTextEncoding} from './textEncoding';
 import type {AdministrativeCancellationData,ProcessTask,Stage,User} from '../types';
 import {findCompanyWork,companyWorkMetadata} from '../services/companyWorks';
@@ -34,14 +35,14 @@ export const CSV_ASSOCIATIONS=[
  ['CÓD. OBRA','Obra / empreendimento e Empresa / SPE'],['CHAVE','Chave original e identificação da importação'],
  ['LOTEAMENTO','Loteamento'],['VENDA','Venda / Contrato'],['IDENTIFICADOR','Quadra e lote'],
  ['CÓD. CLIENTE','Código do cliente'],['NOME DO CLIENTE','Nome do cliente'],['CPF/CNPJ DO CLIENTE','CPF/CNPJ'],
- ['VALOR DO DISTRATO','Base ou saldo final, conforme escolha abaixo'],['IPTU EM ABERTO (CLIENTE)','IPTU total informado, sem novo cálculo ou taxa'],
+ ['VALOR DO DISTRATO','Valor original; recálculo somente se escolhido'],['IPTU EM ABERTO (CLIENTE)','IPTU total informado, sem novo cálculo ou taxa'],
  ['ANO REF. IPTU','Descrição dos exercícios de IPTU'],['INADIMPLÊNCIA DESDE','Cliente inadimplente desde'],
  ['Nº DE PARCELAS','Dado original; conferir se dívida ou restituição'],['VALOR NOTIF. CARTÓRIO','Demais custas: notificação via cartório'],
  ['PUBLICAÇÃO EDITAL','Demais custas: publicação de edital'],['TAXA CARTÓRIO','Custas de cartório'],['CARTA COBRANÇA','Demais custas: carta de cobrança ADM'],
  ['CUSTAS DE IPTU','Custas de IPTU'],['STATUS DA VISTORIA','Status original; validade depende da data da foto'],
  ['VALOR DA VISTORIA','Custo de vistoria (somente unilateral)'],['VISTORIA COM FOTO','Possui vistoria com foto'],
- ['TIPO DO DISTRATO','Categoria do processo + descrição original'],['VALOR DAS CUSTAS','Total original para conferência; não somado novamente'],
- ['VALOR A SER PROVISIONADO','Provisionado original para conferência'],['USR. CADASTRO','Usuário de cadastro original'],
+ ['TIPO DO DISTRATO','Categoria do processo + descrição original'],['VALOR DAS CUSTAS','Total informado, sem somar novamente os detalhes'],
+ ['VALOR A SER PROVISIONADO','Provisionado informado; situação em texto preservada'],['USR. CADASTRO','Usuário de cadastro original'],
  ['DATA E HORA QUE O ACORDO FOI FEITO','Data/hora externa do acordo'],
  ['DATA E HORA DA LIBERAÇÃO DO DISTRATO (PARA CONFERÊNCIA)','Data/hora externa da conferência'],
  ['STATUS DO PROCESSO DE DISTRATO','Encaminhamento / status original'],
@@ -56,7 +57,7 @@ const required=['CÓD. OBRA','CHAVE','VENDA','NOME DO CLIENTE','TIPO DO DISTRATO
 export function isAdministrativeCsv(headers:string[]):boolean{return required.every(h=>headers.some(v=>csvHeaderKey(v)===csvHeaderKey(h)));}
 export function csvMoney(raw:string,label:string):number|undefined {
  const text=repairCsvText(raw).replace(/R\$/gi,'').replace(/[\s\u00a0]/g,'');
- if(!text)return undefined;
+ if(!text||/^[-–—]+$/.test(text))return undefined;
  if(!/^(?:\d{1,3}(?:\.\d{3})+|\d+)(?:,\d{1,2})?$/.test(text))throw Error(`${label}: valor monetário inválido (${raw}).`);
  const value=Number(text.replace(/\./g,'').replace(',','.'));
  if(!Number.isFinite(value)||!Number.isSafeInteger(Math.round(value*100)))throw Error(`${label}: valor fora do limite.`);
@@ -70,50 +71,63 @@ function csvDate(raw:string):string|undefined {
  if(date.getUTCFullYear()!==year||date.getUTCMonth()!==month-1||date.getUTCDate()!==day||Number(m[4]||0)>23||Number(m[5]||0)>59||Number(m[6]||0)>59)return undefined;
  return `${year}-${String(month).padStart(2,'0')}-${String(day).padStart(2,'0')}`;
 }
-export type AdministrativeCsvRow={line:number;values:Record<string,string>;raw:string[];warnings:string[];key:string;category:ProcessTask['category'];};
-export type AdministrativeCsvPreview={headers:string[];associations:{header:string;destination:string}[];rows:AdministrativeCsvRow[];};
+export type AdministrativeCsvRow={line:number;values:Record<string,string>;raw:string[];warnings:string[];errors:string[];key:string;category:ProcessTask['category']|null;};
+export type AdministrativeCsvPreview={headers:string[];associations:{header:string;destination:string}[];rows:AdministrativeCsvRow[];headerLine:number;preamble:string[][];skippedLines:number[];};
+export function administrativeHeaderIndex(rows:string[][]):number{return rows.findIndex(row=>isAdministrativeCsv(row));}
+export const csvNumericValue=(raw:string,label='Valor'):number|undefined=>{try{return csvMoney(raw,label);}catch{return undefined;}};
+const moneyFields=['VALOR DO DISTRATO','IPTU EM ABERTO (CLIENTE)','VALOR NOTIF. CARTÓRIO','PUBLICAÇÃO EDITAL','TAXA CARTÓRIO','CARTA COBRANÇA','CUSTAS DE IPTU','VALOR DA VISTORIA','VALOR DAS CUSTAS','VALOR A SER PROVISIONADO'];
 export function inspectAdministrativeCsv(text:string,separator:'auto'|','|';'='auto'):AdministrativeCsvPreview {
- const [headers,...data]=readAdministrativeCsv(text,separator);
- if(!headers||!isAdministrativeCsv(headers))throw Error('Cabeçalhos do modelo administrativo não encontrados.');
- const keys=headers.map(csvHeaderKey);
+ const all=readAdministrativeCsv(text,separator),headerIndex=administrativeHeaderIndex(all);
+ if(headerIndex<0)throw Error('Cabeçalhos do modelo administrativo não encontrados.');
+ const headers=all[headerIndex],data=all.slice(headerIndex+1),keys=headers.map(csvHeaderKey);
  if(keys.some((key,i)=>!key||keys.indexOf(key)!==i))throw Error('Há cabeçalhos vazios ou duplicados no CSV.');
- if(!data.length||data.length>100)throw Error('Importe de 1 a 100 registros por arquivo.');
- const seen=new Set<string>();
- const rows=data.map((raw,index)=>{
-  const line=index+2;
-  if(raw.length!==headers.length)throw Error(`Linha ${line}: ${raw.length} valores para ${headers.length} colunas. Confira aspas e separadores.`);
-  const values=Object.fromEntries(keys.map((key,i)=>[key,repairCsvText(raw[i])])),get=(name:string)=>values[csvHeaderKey(name)]||'';
-  const key=get('CHAVE');
-  if(!key||!get('NOME DO CLIENTE')||!get('CÓD. OBRA')||!get('VENDA'))throw Error(`Linha ${line}: informe chave, cliente, obra e venda.`);
-  const normalized=csvHeaderKey(key);if(!normalized||key.length>200)throw Error(`Linha ${line}: chave inválida.`);if(seen.has(normalized))throw Error(`Linha ${line}: chave duplicada (${key}).`);seen.add(normalized);
+ if(!data.length||data.length>10000)throw Error('Importe de 1 a 10.000 linhas por arquivo.');
+ const rows:AdministrativeCsvRow[]=[],skippedLines:number[]=[];
+ for(let index=0;index<data.length;index++){
+  const raw=data[index],line=headerIndex+index+2;
+  const values=Object.fromEntries(keys.map((key,i)=>[key,repairCsvText(raw[i]||'')])),get=(name:string)=>values[csvHeaderKey(name)]||'';
+  const present=(name:string)=>Boolean(get(name)&&!/^[-–—]+$/.test(get(name)));
+  // Template footers contain placeholders and zero formulas, but no client/sale identity.
+  if(!['CÓD. OBRA','CHAVE','VENDA','CÓD. CLIENTE','NOME DO CLIENTE'].some(present)){skippedLines.push(line);continue;}
+  const warnings=['Campos vazios, traços e informações não reconhecidas permanecem no original, sem completar valores.'],errors:string[]=[];
+  if(raw.length!==headers.length)errors.push(`${raw.length} valores para ${headers.length} colunas; conferir os separadores desta linha.`);
+  let key=get('CHAVE');
+  if(!key&&present('CÓD. OBRA')&&present('VENDA')){key=get('CÓD. OBRA')+get('VENDA');warnings.push('Chave sugerida pela combinação obra + venda; conferir antes de importar.');}
+  if(!csvHeaderKey(key)||key.length>200)errors.push('Falta uma chave ou combinação de obra e venda válida.');
+  if(!present('NOME DO CLIENTE'))errors.push('Cliente não identificado: linha parcial mantida para revisão.');
   const type=csvHeaderKey(get('TIPO DO DISTRATO'));
-  const category:ProcessTask['category']=type.includes('UNILATERAL')?'Distrato Unilateral':type.includes('BILATERAL')?'Distrato Bilateral':(()=>{throw Error(`Linha ${line}: tipo de distrato não reconhecido.`);})();
-  const warnings=['Número de parcelas e datas externas serão preservados como dados originais.','Sem data da foto, a validade da vistoria não será presumida.'];
-  for(const name of ['VALOR DO DISTRATO','IPTU EM ABERTO (CLIENTE)','VALOR NOTIF. CARTÓRIO','PUBLICAÇÃO EDITAL','TAXA CARTÓRIO','CARTA COBRANÇA','CUSTAS DE IPTU','VALOR DA VISTORIA','VALOR DAS CUSTAS','VALOR A SER PROVISIONADO']){
-   try{csvMoney(get(name),name);}catch(error){throw Error(`Linha ${line}: ${(error as Error).message}`);}
+  const category:ProcessTask['category']|null=type.includes('UNILATERAL')?'Distrato Unilateral':type.includes('BILATERAL')?'Distrato Bilateral':null;
+  if(!category)errors.push('Tipo do distrato não informado ou não reconhecido.');
+  for(const name of moneyFields){
+   if(!present(name))continue;
+   try{csvMoney(get(name),name);}catch{warnings.push(`${name}: “${get(name)}” preservado como texto, sem converter em valor.`);}
   }
-  for(const name of ['INADIMPLÊNCIA DESDE',...CSV_ASSOCIATIONS.map(([h])=>h).filter(h=>h.startsWith('DATA E HORA'))])if(get(name)&&!csvDate(get(name)))warnings.push(`${name}: data inválida; mantida somente no original.`);
-  if(!get('VALOR DO DISTRATO'))throw Error(`Linha ${line}: valor do distrato não informado.`);
-  if(!/QUADRA\s+\S+\s+LOTE\s+\S+/i.test(get('IDENTIFICADOR')))warnings.push('Identificador sem quadra/lote reconhecíveis; conferir o original.');
+  for(const name of ['INADIMPLÊNCIA DESDE',...CSV_ASSOCIATIONS.map(([h])=>h).filter(h=>h.startsWith('DATA E HORA'))])if(present(name)&&!csvDate(get(name)))warnings.push(`${name}: data inválida/incompleta; mantida somente no original.`);
+  if(!parseCsvProperty(get('IDENTIFICADOR')))warnings.push('Identificador sem quadra/lote reconhecíveis; conferir o original.');
   if(/\d{4}.*\d{4}/.test(get('ANO REF. IPTU')))warnings.push('IPTU agregado de vários anos: não será dividido nem proporcionalizado.');
-  if(!findCompanyWork(get('CÓD. OBRA'),'workCode'))warnings.push('Obra fora do catálogo: empresa não preenchida automaticamente.');
-  if(category==='Distrato Bilateral'&&(csvMoney(get('VALOR DA VISTORIA'),'Vistoria')||0)>0)warnings.push('Vistoria do bilateral preservada no original, sem desconto financeiro.');
+  if(!csvCompanyWork(get('CÓD. OBRA')))warnings.push('Empresa não identificada pelo catálogo; dado não preenchido.');
+  if(category==='Distrato Bilateral'&&(csvNumericValue(get('VALOR DA VISTORIA'))||0)>0)warnings.push('Vistoria do bilateral preservada no original, sem desconto financeiro.');
   const conference=get('DATA E HORA DA LIBERAÇÃO DO DISTRATO (PARA CONFERÊNCIA)'),approval=get('DATA E HORA DA LIBERAÇÃO DO DISTRATO (PARA APOVAÇÃO).');
   if(conference&&approval&&csvDate(conference)&&csvDate(approval)){
    const timestamp=(v:string)=>csvDate(v)+'T'+(v.match(/\d{1,2}:\d{2}/)?.[0].padStart(5,'0')||'00:00');
    if(timestamp(approval)<timestamp(conference))warnings.push('Liberação para aprovação anterior à conferência; datas originais preservadas.');
   }
-  return {line,values,raw,warnings,key,category};
- });
- return {headers,rows,associations:headers.map(header=>({header:repairCsvText(header),destination:fields.get(csvHeaderKey(header))||'Coluna adicional preservada nos dados originais'}))};
+  rows.push({line,values,raw,warnings,errors,key,category});
+ }
+ const counts=new Map<string,number>();for(const row of rows)counts.set(csvHeaderKey(row.key),(counts.get(csvHeaderKey(row.key))||0)+1);
+ for(const row of rows)if((counts.get(csvHeaderKey(row.key))||0)>1)row.warnings.push('Chave repetida neste arquivo: escolha uma ocorrência na prévia.');
+ return {headers,rows,headerLine:headerIndex+1,preamble:all.slice(0,headerIndex),skippedLines,associations:headers.map(header=>({header:repairCsvText(header),destination:fields.get(csvHeaderKey(header))||'Coluna adicional preservada nos dados originais'}))};
 }
-export type CsvAmountMeaning='beforeCharges'|'finalRefund';
+export function parseCsvProperty(value:string){return value.match(/(?:QUADRA|QD\.?)\s*([A-Z0-9]+)\s*(?:[-–/]\s*)?(?:LOTE|LT\.?)\s*([A-Z0-9]+)/i);}
+const csvCompanyWork=(code:string)=>findCompanyWork(code,'workCode')||(csvHeaderKey(code)==='G6'?findCompanyWork('SPE G6','workCode'):undefined);
+export type CsvAmountMeaning='beforeCharges'|'finalRefund'|'sourceValues';
 export function associatedCsvTask(row:AdministrativeCsvRow,headers:string[],stage:Stage,actor:Pick<User,'id'|'name'>,meaning:CsvAmountMeaning,now=new Date().toISOString()):ProcessTask {
- const get=(name:string)=>row.values[csvHeaderKey(name)]||'',money=(name:string)=>csvMoney(get(name),name);
- const work=findCompanyWork(get('CÓD. OBRA'),'workCode');
- const property=get('IDENTIFICADOR').match(/QUADRA\s+(\S+)\s+LOTE\s+(\S+)/i);
+ if(row.errors.length||!row.category)throw Error('Linha pendente de revisão: '+row.line);
+ const get=(name:string)=>row.values[csvHeaderKey(name)]||'',money=(name:string)=>csvNumericValue(get(name),name);
+ const work=csvCompanyWork(get('CÓD. OBRA'));
+ const property=parseCsvProperty(get('IDENTIFICADOR'));
  const id='csv-adm-'+encodeURIComponent(csvHeaderKey(row.key));
- const admin:AdministrativeCancellationData={inspectionCost:row.category==='Distrato Unilateral'?(money('VALOR DA VISTORIA')||0):0,inspectionPhotoDate:'',inspectionStatus:'vencida',daysSincePhoto:0,hasConstruction:false,
+ const admin:AdministrativeCancellationData={inspectionCost:row.category==='Distrato Unilateral'?(money('VALOR DA VISTORIA')||0):0,inspectionPhotoDate:'',inspectionStatus:'vencida',daysSincePhoto:0,hasConstruction:csvHeaderKey(get('STATUS DA VISTORIA')).includes('COMCONSTRUCAO')&&!csvHeaderKey(get('STATUS DA VISTORIA')).includes('SEMCONSTRUCAO'),
   hadCartorioNotification:(money('VALOR NOTIF. CARTÓRIO')||0)>0,cartorioCostsAmount:money('TAXA CARTÓRIO')||0,
   iptuCostsAmount:money('CUSTAS DE IPTU')||0,iptuBaseValue:0,iptuAdminRate:0,iptuProportionalMonths:0,iptuPendingAmount:money('IPTU EM ABERTO (CLIENTE)')||0,
   iptuYearsDescription:get('ANO REF. IPTU'),forwardingStatusText:get('STATUS DO PROCESSO DE DISTRATO'),
@@ -123,16 +137,25 @@ export function associatedCsvTask(row:AdministrativeCsvRow,headers:string[],stag
    const amount=money(name);return amount===undefined?[]:[{id:`${id}-${costTypeId}`,costTypeId,description,period:'',amount,discountFromRefund:true}];
   }),administrativeNotes:'Importado de CSV. Conferir documentos e campos originais antes de concluir o processo.',
  };
- const base=money('VALOR DO DISTRATO')!;
- admin.refundBaseAmount=meaning==='beforeCharges'?base:Math.round((base+getAdministrativeRefund({category:row.category,adminCancellationData:admin}).chargesGross)*100)/100;
- admin.provisionedRefundAmount=getAdministrativeRefund({category:row.category,adminCancellationData:admin}).finalAmount;
- const customFields=Object.fromEntries(headers.map((header,i)=>[repairCsvText(header),repairCsvText(row.raw[i])]));
+ const base=money('VALOR DO DISTRATO');
+ if(meaning==='sourceValues'){
+  if(base!==undefined)admin.refundBaseAmount=base;
+  const provisioned=money('VALOR A SER PROVISIONADO'),costs=money('VALOR DAS CUSTAS');
+  admin.importedFinancials={basis:importedFinancialBasis(admin),...(base===undefined?{}:{distrato:base}),...(costs===undefined?{}:{costs}),...(provisioned===undefined?{...(get('VALOR A SER PROVISIONADO')?{provisionedStatus:get('VALOR A SER PROVISIONADO')}: {})}:{provisioned})};
+  if(provisioned!==undefined)admin.provisionedRefundAmount=provisioned;
+ }else{
+  if(base===undefined)throw Error('Valor do distrato não numérico na linha '+row.line+'. Use preservar valores do arquivo.');
+  admin.refundBaseAmount=meaning==='beforeCharges'?base:Math.round((base+getAdministrativeRefund({category:row.category,adminCancellationData:admin}).chargesGross)*100)/100;
+  admin.provisionedRefundAmount=getAdministrativeRefund({category:row.category,adminCancellationData:admin}).finalAmount;
+ }
+ const missingFields=headers.filter(header=>{const value=get(header);return !value||/^[-–—]+$/.test(value)||moneyFields.some(f=>csvHeaderKey(f)===csvHeaderKey(header))&&csvNumericValue(value)===undefined;});
+ const customFields=Object.fromEntries(headers.map((header,i)=>[repairCsvText(header),repairCsvText(row.raw[i]||'')]).filter(([,value])=>value&&!/^(?:R\$\s*)?[-–—]+$/.test(value)));
  const deadline=new Date(new Date(now).getTime()+SLA_MS).toISOString();
  return {id,processNumber:row.key,taskName:`${row.category} — ${get('NOME DO CLIENTE')} — Venda ${get('VENDA')}`,processType:get('TIPO DO DISTRATO'),category:row.category,
   clientId:get('CÓD. CLIENTE'),clientName:get('NOME DO CLIENTE'),clientDoc:get('CPF/CNPJ DO CLIENTE').replace(/\D/g,''),enterprise:get('CÓD. OBRA'),companySpe:work?.company||'',
   loteamento:get('LOTEAMENTO')||get('Coluna1'),quadra:property?.[1]||'',lote:property?.[2]||'',
-  customFields:{...(work?companyWorkMetadata(work):{}),...customFields,Venda:get('VENDA'),Chave:row.key},
-  csvImport:{source:'administrative-csv',key:row.key,importedAt:now,importedBy:actor.name,amountMeaning:meaning,headers:[...headers],row:[...row.raw]},
+  customFields:{...(work?companyWorkMetadata(work):{}),...customFields,...(get('VENDA')?{Venda:get('VENDA')}:{}),Chave:row.key},
+  csvImport:{source:'administrative-csv',key:row.key,importedAt:now,importedBy:actor.name,amountMeaning:meaning,headers:[...headers],row:[...row.raw],line:row.line,missingFields,issues:[...row.warnings]},
   adminCancellationData:admin,currentAssignee:actor.name,assignedAt:now,department:'Administrativo',priority:'normal',openedAt:now,expectedEndAt:deadline,
   description:'Importado do CSV administrativo; dados externos disponíveis em Dados do cliente.',currentStageId:stage.id,currentStageStartedAt:now,currentStageDeadlineAt:deadline,isOverdueEver:false,
   timers:[{id:`${id}-timer`,stageId:stage.id,stageName:stage.name,startedAt:now,deadlineAt:deadline,status:'em_andamento',elapsedMs:0}],

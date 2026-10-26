@@ -37,8 +37,16 @@ function PaymentCells({id,label,allocations,onChange}:PaymentCellProps){
 }
 export function FinancialSummary({source,paymentAllocations,onPaymentAllocationsChange}:Props){
  const summary=buildFinancialSummary(source);
- const costAlert=refundCostAlert(summary);
  const allocations=resolvePaymentAllocations({...source,paymentAllocations:paymentAllocations??source.paymentAllocations});
+ const imported=summary.importedFinancials;
+ if(imported)return <section aria-label="Valores financeiros informados no CSV" className="space-y-3 rounded-xl border border-blue-200 bg-white p-4">
+  <h3 className="font-bold text-blue-950">Valores informados no CSV</h3>
+  <p className="text-xs text-slate-600">Importação sem recálculo. Campos ausentes não representam zero. Ao alterar os campos financeiros, o resumo passa a usar as regras do sistema.</p>
+  <table className="w-full text-sm"><tbody>{[['Valor do distrato',imported.distrato],['Total das custas informado',imported.costs],['Provisionado informado',imported.provisioned]].map(([label,value])=><tr key={String(label)} className="border-b"><th className="p-2 text-left">{label}</th><td className="p-2 text-right">{typeof value==='number'?formatBRL(value):label==='Provisionado informado'?(imported.provisionedStatus||'Não informado'):'Não informado'}</td></tr>)}</tbody></table>
+  {(onPaymentAllocationsChange||Object.values(allocations).some(record=>record.paymentDate||record.paymentProcessNumber))&&<div className="overflow-x-auto"><table aria-label="Referências de pagamento dos valores importados" className="w-full min-w-[520px] text-xs"><thead><tr className="bg-slate-100 text-left"><th className="p-2">Pagamento de</th><th className="p-2">Data de pagamento</th><th className="p-2">Processo de pagamento</th></tr></thead><tbody>{[{id:'iptu' as const,label:'1ª parcela — IPTU'},{id:'costs' as const,label:'2ª parcela — Custas'},{id:'provisioned' as const,label:'Provisionado'}].map(entry=><tr key={entry.id} className="border-b"><td className="p-2">{entry.label}</td><PaymentCells id={entry.id} label={entry.label} allocations={allocations} onChange={onPaymentAllocationsChange}/></tr>)}</tbody></table></div>}
+  <p className="text-xs text-slate-600">IPTU e custas detalhadas permanecem registrados nos campos próprios, sem novo desconto sobre o provisionado importado. Não são presumidos total pago, retenção ou parcelamento.</p>
+ </section>;
+ const costAlert=refundCostAlert(summary);
  const visibleRevenueGroups=summary.revenueGroups.filter(g=>Math.round(g.amount*100)!==0);
  return <section className="space-y-4 rounded-xl border border-blue-200 bg-white p-4 shadow-sm" aria-label="Resumo final de receitas e provisionado"><h3 className="text-base font-bold text-blue-950">Resumo final de receitas e restituição<NewBadge feature="revenue-provisioned-summary-v1" label="Resumo por receita e provisionado"/></h3>
  {costAlert.show&&<div role="alert" aria-live="polite" className="rounded-lg border-2 border-amber-400 bg-amber-50 p-3 text-sm text-amber-950">

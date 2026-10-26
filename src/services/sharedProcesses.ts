@@ -25,9 +25,9 @@ export async function saveSharedProcess(task:ProcessTask, existing=false){
    if(!snapshot.exists())throw new Error('O processo foi excluído em outra sessão.');
    const current=snapshot.data().task as ProcessTask;
    const serverRemittances=current.remittances||[];
-   const routingIds=new Set(serverRemittances.map(row=>row.id));
+   const routingIds=new Set([...serverRemittances.map(row=>row.id),...(current.auditLogs||[]).filter(row=>row.action==='Responsáveis por função').map(row=>row.id)]);
    const auditLogs=[...(current.auditLogs||[]).filter(row=>routingIds.has(row.id)),...(payload.task.auditLogs||[]).filter(row=>!routingIds.has(row.id))];
-   tx.update(ref,{...payload,task:clean({...payload.task,...(serverRemittances.length?{remittances:serverRemittances}:{}),auditLogs})});
+   tx.update(ref,{...payload,task:clean({...payload.task,workflowParticipants:current.workflowParticipants,...(serverRemittances.length?{remittances:serverRemittances}:{}),auditLogs})});
   });
  }else{
   await setDoc(doc(processes,task.id),payload);

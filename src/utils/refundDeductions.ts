@@ -1,3 +1,4 @@
+import {activeImportedFinancials} from './importedFinancials';
 import { additionalRevenueTotal,administrativeChargeSummary } from './administrativeCharges';
 import {allowedCostItems} from '../services/formCatalog';
 import type { RefundDeduction, AdditionalRevenue, AdministrativeCancellationData, DistratoScreenData, SettlementAgreementData, ProcessCategory } from '../types';
@@ -26,5 +27,10 @@ export function getAdministrativeRefund(task: {category?:ProcessCategory;agreeme
   const effectiveDeductions=(admin.refundDeductions||[]).map((item,index)=>({...item,includedInCharges:item.includedInCharges||((index===0&&grossIptu>0&&cents(item.amount)===grossIptu)||(index===1&&grossCosts>0&&cents(item.amount)===grossCosts))}));
   const balance=calculateRefundBalance(base,effectiveDeductions,admin.additionalRevenues||[],automaticCharges,admin.saleDate);
   const allocationRows=[{number:1,label:'IPTU com taxa administrativa',amount:grossIptu/100},{number:2,label:'Soma das custas',amount:grossCosts/100},{number:3,label:'Provisionado do cliente',amount:balance.finalAmount}];
-  return { base,chargeItems,effectiveDeductions,allocationRows,allocationBase:(cents(base)+alreadyIncludedCents)/100,chargesGross:grossCents/100,chargesAlreadyIncluded:alreadyIncludedCents/100,automaticCharges,...balance };
+  const imported=activeImportedFinancials(admin);
+  if(imported){
+    const finalAmount=imported.provisioned??0;
+    return {base:imported.distrato??0,chargeItems,effectiveDeductions,allocationRows:[...allocationRows.slice(0,2),{number:3,label:imported.provisionedStatus||'Provisionado informado no CSV',amount:finalAmount}],allocationBase:imported.distrato??0,chargesGross:grossCents/100,chargesAlreadyIncluded:0,automaticCharges:0,deductionsTotal:0,finalAmount,importedFinancials:imported};
+  }
+  return { base,chargeItems,effectiveDeductions,allocationRows,allocationBase:(cents(base)+alreadyIncludedCents)/100,chargesGross:grossCents/100,chargesAlreadyIncluded:alreadyIncludedCents/100,automaticCharges,...balance,importedFinancials:undefined };
 }

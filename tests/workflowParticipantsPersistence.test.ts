@@ -1,0 +1,43 @@
+import assert from 'node:assert/strict';
+import {readFileSync} from 'node:fs';
+import {transformSync} from 'esbuild';
+import * as helpers from '../src/utils/workflowParticipants';
+import {canEditProcess} from '../src/services/accessPolicy';
+import type {AccountProfile} from '../src/services/accessPolicy';
+import type {ProcessTask} from '../src/types';
+let records=new Map<string,any>(),fail=false,committed:string[]=[],hook:(()=>void)|undefined;
+const firestore={collection:(_db:unknown,path:string)=>({path}),doc:(base:any,path:string,id?:string)=>({path:id?path+'/'+id:base.path+'/'+path}),runTransaction:async(_db:unknown,callback:Function)=>{
+ if(hook){hook();hook=undefined;}
+ const writes:{path:string;value:any;update:boolean}[]=[];
+ const result=await callback({get:async(ref:{path:string})=>{assert.equal(writes.length,0,'Leituras antes das escritas');return {exists:()=>records.has(ref.path),data:()=>records.get(ref.path)};},set:(ref:{path:string},value:any)=>writes.push({path:ref.path,value,update:false}),update:(ref:{path:string},value:any)=>writes.push({path:ref.path,value,update:true})});
+ if(fail)throw Error('Permissão negada');
+ for(const w of writes){records.set(w.path,w.update?{...records.get(w.path),...w.value}:w.value);committed.push(w.path);}
+ return result;
+}};
+const mod={exports:{} as typeof import('../src/services/workflowParticipants')};
+const require=(id:string)=>id==='firebase/firestore'?firestore:id==='./accountAccess'?{accessDb:{}}:id==='./accessPolicy'?{canEditProcess}:id==='../utils/workflowParticipants'?helpers:(()=>{throw Error('Importação não autorizada no teste: '+id)})();
+new Function('module','exports','require',transformSync(readFileSync('src/services/workflowParticipants.ts','utf8'),{loader:'ts',format:'cjs'}).code)(mod,mod.exports,require);
+const admin={id:'admin',name:'Administrador real',role:'Administrador',active:true} as AccountProfile;
+const input={...helpers.PARTICIPANT_EXAMPLES[0],active:true,linkedUserId:''};
+await mod.exports.saveWorkflowParticipant(input,admin);
+assert.ok(records.has('flowtaskParticipants/reference-janayna'));assert.ok(committed.every(path=>path.startsWith('flowtaskParticipants/')),'Cadastro não grava contas nem autenticação');
+const original=records.get('flowtaskParticipants/reference-janayna');assert.equal(original.createdBy,'admin');
+records.set('flowtaskAccounts/real-account',{id:'real-account',name:'Janayna real',active:true,role:'Visualização'});
+const accountBefore=JSON.stringify(records.get('flowtaskAccounts/real-account'));
+await mod.exports.saveWorkflowParticipant({...input,linkedUserId:'real-account'},admin);
+assert.equal(records.get('flowtaskParticipants/reference-janayna').linkedUserId,'real-account');assert.equal(JSON.stringify(records.get('flowtaskAccounts/real-account')),accountBefore,'Vincular não muda papel, departamento ou permissões da conta');
+assert.equal(records.get('flowtaskParticipants/reference-janayna').createdAt,original.createdAt);
+await assert.rejects(()=>mod.exports.saveWorkflowParticipant({...input,linkedUserId:'missing'},admin),/conta real e ativa/);
+await assert.rejects(()=>mod.exports.saveWorkflowParticipant(input,{...admin,role:'Responsável'}),/administradores/);
+const task={id:'task',processNumber:'A1',clientName:'Dados atuais do servidor',adminCancellationData:{refundBaseAmount:500},approvals:[],auditLogs:[],currentStageId:'review'} as unknown as ProcessTask;
+records.set('flowtaskProcesses/task',{task,updatedAt:'before'});
+const assigned=await mod.exports.assignWorkflowParticipants('task',{aprovacao:input.id},admin);
+assert.equal(assigned.workflowParticipants?.aprovacao?.name,'Janayna');assert.equal(assigned.clientName,task.clientName);assert.deepEqual(assigned.adminCancellationData,task.adminCancellationData);assert.deepEqual(assigned.approvals,[]);assert.equal(assigned.currentStageId,'review');assert.equal(assigned.auditLogs[0].user,'Administrador real');
+fail=true;const before=JSON.stringify(records.get('flowtaskProcesses/task'));
+await assert.rejects(()=>mod.exports.assignWorkflowParticipants('task',{},admin),/Permissão negada/);assert.equal(JSON.stringify(records.get('flowtaskProcesses/task')),before,'Falha sem sucesso parcial');fail=false;
+await assert.rejects(()=>mod.exports.assignWorkflowParticipants('missing',{aprovacao:input.id},admin),/excluído/);
+await assert.rejects(()=>mod.exports.assignWorkflowParticipants('task',{}, {...admin,active:false}),/Sem permissão/);
+const second={...input,id:'new-person',functions:['financeiro'] as helpers.WorkflowFunction[]};await mod.exports.saveWorkflowParticipant(second,admin);
+hook=()=>records.set('flowtaskParticipants/new-person',{...records.get('flowtaskParticipants/new-person'),active:false});
+await assert.rejects(()=>mod.exports.assignWorkflowParticipants('task',{financeiro:'new-person'},admin),/desativado/);
+console.log('Participantes compartilhados: sem Auth/contas novas, vínculo real sem elevar permissão, ator real na auditoria, releitura do processo, concorrência e falhas atômicas OK.');

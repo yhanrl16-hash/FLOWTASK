@@ -2,7 +2,7 @@ import {BackupImportPreview} from './BackupImportPreview';
 import {generateProcessBackup,readProcessBackup,validateImportedProcesses} from '../utils/backupFormats';
 import React, { useState, useRef } from 'react';
 import {AdministrativeCsvPreview} from './AdministrativeCsvPreview';
-import {decodeCsvBytes,readAdministrativeCsv,inspectAdministrativeCsv,csvHeaderKey,type AdministrativeCsvPreview as CsvPreview} from '../utils/administrativeCsv';
+import {decodeCsvBytes,readAdministrativeCsv,inspectAdministrativeCsv,csvHeaderKey,administrativeHeaderIndex,type AdministrativeCsvPreview as CsvPreview} from '../utils/administrativeCsv';
 import {
   X,
   FileSpreadsheet,
@@ -288,8 +288,8 @@ export const GoogleSheetsModal: React.FC<GoogleSheetsModalProps> = ({
         if(file.name.toLowerCase().endsWith('.json')){
           const backup=readProcessBackup(text);setBackupPreview({tasks:backup.processes,format:'JSON completo'});setFeedback(null);return;
         }
-        const headers=readAdministrativeCsv(text,csvSeparator)[0]||[];
-        if(headers.some(h=>csvHeaderKey(h)==='CODOBRA')&&headers.some(h=>csvHeaderKey(h)==='CHAVE')){
+        const parsedRows=readAdministrativeCsv(text,csvSeparator),headers=parsedRows[0]||[];
+        if(administrativeHeaderIndex(parsedRows)>=0){
           setCsvPreview(inspectAdministrativeCsv(text,csvSeparator));setFeedback(null);return;
         }
         const rows = parseCSV(text);
@@ -350,10 +350,10 @@ export const GoogleSheetsModal: React.FC<GoogleSheetsModalProps> = ({
             </div>
             <div>
               <h2 className="text-base sm:text-lg font-black tracking-tight">
-                Sincronização & Integração Google Sheets
+                Importação, backup e Google Sheets
               </h2>
               <p className="text-xs text-emerald-100 mt-0.5">
-                Vincule processos a uma planilha do Google por Conta ou Link Direto.
+                Envie CSV ou JSON do computador, ou conecte uma planilha do Google.
               </p>
             </div>
           </div>
@@ -396,6 +396,56 @@ export const GoogleSheetsModal: React.FC<GoogleSheetsModalProps> = ({
               )}
             </div>
           )}
+
+          <section className="space-y-3 rounded-xl border border-blue-200 bg-white p-4">
+            <h3 className="font-bold text-blue-950">Importação de arquivos locais</h3>
+            <p className="text-xs text-slate-600">Não precisa autorizar o Google Sheets para enviar CSV ou JSON do computador.</p>
+            {/* Alternativas de Exportação / Importação Rápida */}
+            <div className="pt-2 border-t border-slate-200">
+              <span className="text-[11px] font-bold text-slate-600 uppercase tracking-wider block mb-2">
+                Importar arquivos e exportar backups:
+              </span>
+              <p className="mb-2 text-xs text-slate-600">JSON e CSV FLOWTASK incluem os dados completos dos processos. A restauração inclui somente registros ausentes. Os arquivos guardam referências a anexos, sem baixar documentos externos.</p>
+              <label className="mb-3 block text-xs font-semibold">Formato do backup<select aria-label="Formato de exportação do backup" value={backupFormat} onChange={e=>setBackupFormat(e.target.value as typeof backupFormat)} className="ml-2 rounded border p-2"><option value="json">JSON completo</option><option value="comma">CSV FLOWTASK — vírgula</option><option value="semicolon">CSV FLOWTASK — ponto e vírgula (Excel)</option></select></label>
+              <div className="mb-3 flex flex-wrap gap-3 text-xs"><label>Separador na importação CSV<select aria-label="Separador na importação CSV" value={csvSeparator} onChange={e=>setCsvSeparator(e.target.value as typeof csvSeparator)} className="ml-2 rounded border p-2"><option value="auto">Automático</option><option value=",">Vírgula</option><option value=";">Ponto e vírgula</option></select></label><label>Codificação na importação CSV<select aria-label="Codificação na importação" value={csvEncoding} onChange={e=>setCsvEncoding(e.target.value as typeof csvEncoding)} className="ml-2 rounded border p-2"><option value="auto">Automática</option><option value="utf-8">UTF-8</option><option value="windows-1252">Windows-1252 (Excel antigo)</option></select></label></div>
+              <div className="flex flex-wrap items-center gap-2">
+                <button
+                  type="button"
+                  onClick={handleDownloadBackup}
+                  className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold bg-white hover:bg-slate-100 text-slate-700 border border-slate-300 shadow-2xs transition cursor-pointer"
+                  title="Baixa um arquivo .csv pronto para abrir no Excel ou Google Sheets"
+                >
+                  <Download className="w-3.5 h-3.5 text-emerald-600" />
+                  Exportar backup
+                </button>
+
+                <button
+                  type="button"
+                  onClick={handleCopyTsv}
+                  className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold bg-white hover:bg-slate-100 text-slate-700 border border-slate-300 shadow-2xs transition cursor-pointer"
+                  title="Copia os dados para colar direto no Google Sheets (Ctrl+V)"
+                >
+                  <Copy className="w-3.5 h-3.5 text-indigo-600" />
+                  {copiedTsv ? 'Copiado!' : 'Copiar Dados para Colar (Ctrl+V)'}
+                </button>
+
+                <label className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold bg-white hover:bg-slate-100 text-slate-700 border border-slate-300 shadow-2xs transition cursor-pointer">
+                  <FileUp className="w-3.5 h-3.5 text-blue-600" />
+                  <span>Importar CSV ou backup JSON {currentUser.role !== 'Administrador' ? '(somente administrador)' : ''}</span>
+                  <input
+                    ref={fileInputRef}
+                    type="file"
+                    accept=".csv,.json"
+                    onChange={handleFileUpload}
+                    className="hidden"
+                  />
+                </label>
+              </div>
+            </div>
+          </section>
+          {backupPreview&&<BackupImportPreview incoming={backupPreview.tasks} format={backupPreview.format} existing={tasks} stages={stages} actor={currentUser} onImport={onImportBackupTasks} onCancel={()=>setBackupPreview(null)}/>}
+          {csvPreview&&<AdministrativeCsvPreview preview={csvPreview} stages={stages} actor={currentUser} existing={tasks} onImport={onImportAssociatedTasks} onCancel={()=>setCsvPreview(null)}/>}
+
 
           <div className="bg-slate-50 border border-slate-200 rounded-xl p-4 space-y-3">
             <h3 className="text-xs font-bold text-slate-700 uppercase tracking-wider">1. Conta do login no FLOWTASK</h3>
@@ -618,52 +668,8 @@ export const GoogleSheetsModal: React.FC<GoogleSheetsModalProps> = ({
               </div>
             )}
 
-            {/* Alternativas de Exportação / Importação Rápida */}
-            <div className="pt-2 border-t border-slate-200">
-              <span className="text-[11px] font-bold text-slate-600 uppercase tracking-wider block mb-2">
-                Ações Rápidas (Exportação e Importação de Arquivos):
-              </span>
-              <p className="mb-2 text-xs text-slate-600">JSON e CSV FLOWTASK incluem os dados completos dos processos. A restauração inclui somente registros ausentes. Os arquivos guardam referências a anexos, sem baixar documentos externos.</p>
-              <label className="mb-3 block text-xs font-semibold">Formato do backup<select aria-label="Formato de exportação do backup" value={backupFormat} onChange={e=>setBackupFormat(e.target.value as typeof backupFormat)} className="ml-2 rounded border p-2"><option value="json">JSON completo</option><option value="comma">CSV FLOWTASK — vírgula</option><option value="semicolon">CSV FLOWTASK — ponto e vírgula (Excel)</option></select></label>
-              <div className="mb-3 flex flex-wrap gap-3 text-xs"><label>Separador na importação CSV<select aria-label="Separador na importação CSV" value={csvSeparator} onChange={e=>setCsvSeparator(e.target.value as typeof csvSeparator)} className="ml-2 rounded border p-2"><option value="auto">Automático</option><option value=",">Vírgula</option><option value=";">Ponto e vírgula</option></select></label><label>Codificação na importação CSV<select aria-label="Codificação na importação" value={csvEncoding} onChange={e=>setCsvEncoding(e.target.value as typeof csvEncoding)} className="ml-2 rounded border p-2"><option value="auto">Automática</option><option value="utf-8">UTF-8</option><option value="windows-1252">Windows-1252 (Excel antigo)</option></select></label></div>
-              <div className="flex flex-wrap items-center gap-2">
-                <button
-                  type="button"
-                  onClick={handleDownloadBackup}
-                  className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold bg-white hover:bg-slate-100 text-slate-700 border border-slate-300 shadow-2xs transition cursor-pointer"
-                  title="Baixa um arquivo .csv pronto para abrir no Excel ou Google Sheets"
-                >
-                  <Download className="w-3.5 h-3.5 text-emerald-600" />
-                  Exportar backup
-                </button>
 
-                <button
-                  type="button"
-                  onClick={handleCopyTsv}
-                  className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold bg-white hover:bg-slate-100 text-slate-700 border border-slate-300 shadow-2xs transition cursor-pointer"
-                  title="Copia os dados para colar direto no Google Sheets (Ctrl+V)"
-                >
-                  <Copy className="w-3.5 h-3.5 text-indigo-600" />
-                  {copiedTsv ? 'Copiado!' : 'Copiar Dados para Colar (Ctrl+V)'}
-                </button>
-
-                <label className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold bg-white hover:bg-slate-100 text-slate-700 border border-slate-300 shadow-2xs transition cursor-pointer">
-                  <FileUp className="w-3.5 h-3.5 text-blue-600" />
-                  <span>Importar CSV ou backup JSON {currentUser.role !== 'Administrador' ? '(somente administrador)' : ''}</span>
-                  <input
-                    ref={fileInputRef}
-                    type="file"
-                    accept=".csv,.json"
-                    onChange={handleFileUpload}
-                    className="hidden"
-                  />
-                </label>
-              </div>
-            </div>
           </div>
-
-          {backupPreview&&<BackupImportPreview incoming={backupPreview.tasks} format={backupPreview.format} existing={tasks} stages={stages} actor={currentUser} onImport={onImportBackupTasks} onCancel={()=>setBackupPreview(null)}/>}
-          {csvPreview&&<AdministrativeCsvPreview preview={csvPreview} stages={stages} actor={currentUser} existing={tasks} onImport={onImportAssociatedTasks} onCancel={()=>setCsvPreview(null)}/>}
 
           {/* Section 3: Iniciar Base do Zero */}
           <div className="bg-amber-50/70 border border-amber-200 rounded-xl p-4 space-y-3">

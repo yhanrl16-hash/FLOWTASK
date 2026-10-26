@@ -1,3 +1,4 @@
+import {activeImportedFinancials} from './importedFinancials';
 import type {ProcessTask,InstallmentSimulation} from '../types';
 import {administrativeChargeSummary} from './administrativeCharges';
 import {buildFinancialSummary} from './financialSummary';
@@ -59,6 +60,8 @@ const hasFinancialInput=(task:ProcessTask):boolean=>{
 };
 const refundable=(task:ProcessTask):number|undefined=>{
  const a=task.adminCancellationData;
+ const imported=activeImportedFinancials(a||{});
+ if(imported)return imported.provisioned;
  // This field is the ALREADY CALCULATED final refund. Never subtract taxes/costs again.
  if(amount(a?.provisionedRefundAmount))return a.provisionedRefundAmount;
  if(hasFinancialInput(task))return buildFinancialSummary(task).provisioned;
@@ -114,13 +117,14 @@ export function generateOfficialAdministrativeComment(task:ProcessTask):string {
  if(lot)parts.push(`LOTEAMENTO ${lot}${subdivision?` (${subdivision})`:''}`);
  parts.push(upper(a?.forwardingStatusText)||'PROCESSO ENCAMINHADO PARA CONFERENCIA E APROVACAO');
  const charges=a?administrativeChargeSummary(a):undefined;
- const costs=charges?.costsAmount;
+ const imported=activeImportedFinancials(a||{});
+ const costs=imported?imported.costs:charges?.costsAmount;
  const taxes=(!a?.saleDate||!a.iptuRevenueItems?.length)&&positive(a?.iptuAndWasteTotalAmount)?a!.iptuAndWasteTotalAmount:
     (charges?.iptuAmount||0)+(a?.wasteFeeProportionalAmount||0);
  const valueLines=[
   positive(costs)?`CUSTAS: ${money(costs)}`:'',
   positive(taxes)?`IPTU E LIXO${a?.iptuYearsDescription?` REF ${years(a.iptuYearsDescription, a.iptuRevenueItems||[])}`:''}: ${money(taxes)}`:'',
-  amount(refund)?`PROVISIONADO: ${money(refund)}`:''
+  amount(refund)?`PROVISIONADO: ${money(refund)}`:imported?.provisionedStatus?`PROVISIONADO: ${imported.provisionedStatus}`:''
  ].filter(Boolean);
  if(valueLines.length)parts.push('VALORES',...valueLines);
  return parts.join('\n');

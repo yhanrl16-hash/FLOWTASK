@@ -173,10 +173,10 @@ export const Navbar: React.FC<NavbarProps> = ({
                 type="button"
                 onClick={onOpenGoogleSheets}
                 className="flex items-center gap-1.5 px-3 py-2 text-xs font-bold rounded-lg bg-emerald-700/80 hover:bg-emerald-600 text-white border border-emerald-500/40 shadow-xs transition active:scale-95 cursor-pointer"
-                title="Google Sheets & Gerenciamento de Dados do Zero"
+                title="Importar CSV, restaurar backups e integrar Google Sheets" aria-label="Importar CSV e backups"
               >
                 <FileSpreadsheet className="w-4 h-4 text-emerald-300" />
-                <span className="hidden sm:inline">Google Sheets</span>
+                <span className="hidden sm:inline">Importar CSV / backup</span>
                 {linkedSpreadsheetId && (
                   <span className="w-2 h-2 rounded-full bg-emerald-400 animate-pulse" title="Planilha vinculada" />
                 )}

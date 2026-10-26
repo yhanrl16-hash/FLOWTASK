@@ -1,3 +1,4 @@
+import {importedProvisionedValue} from '../utils/importedFinancials';
 import {preserveImportedIptu} from '../utils/administrativeCsv';
 import {normalizeSaleDate} from '../utils/revenueResponsibility';
 import {RetentionPercentageInput,formatRetentionPercentage} from './RetentionPercentageInput';
@@ -528,7 +529,7 @@ export const EditProcessModal: React.FC<EditProcessModalProps> = ({
         iptuOriginalPeriodAmount,iptuOriginalPeriodAsOf,saleDate,calculationDate,
         additionalRevenues, iptuStartDate, iptuRevenueItems: allowedCostItems(iptuRevenueItems,category), costRevenueItems: allowedCostItems(costRevenueItems,category),
         iptuPendingAmount: effectiveIptuAmount,
-        provisionedRefundAmount: finalSummary.provisioned,
+        provisionedRefundAmount: importedProvisionedValue(finalSummary.provisioned,finalSummary.importedFinancials),
       };
     }
 

@@ -522,7 +522,7 @@ export const ProcessListView: React.FC<ProcessListViewProps> = ({
                                 onClick={onOpenGoogleSheets}
                                 className="px-3.5 py-1.5 text-xs font-bold bg-emerald-600 hover:bg-emerald-700 text-white rounded-lg shadow-xs transition cursor-pointer"
                               >
-                                Vincular Google Sheets
+                                Importar CSV / backup
                               </button>
                             )}
                             {onRestoreMockTasks && (

@@ -1,3 +1,4 @@
+import {WorkflowParticipantAssignments} from './WorkflowParticipantAssignments';
 import {ProcessCustomFields} from './ProcessCustomFields';
 import {formatCpfCnpj} from '../utils/cpfCnpj';
 import {uploadProcessAttachment} from '../services/driveAttachments';
@@ -994,6 +995,7 @@ export const ProcessDetailModal: React.FC<ProcessDetailModalProps> = ({
         <div className="flex-1 overflow-y-auto p-4 sm:px-6 sm:py-4 bg-transparent">
           {(activeTab === 'resumo' || activeTab === 'cliente') && (
             <div className="space-y-6">
+              <WorkflowParticipantAssignments task={task}/>
               {/* PAINEL OBRIGATÓRIO DE REVISÃO DO PROCESSO */}
               <div className="bg-gradient-to-r from-slate-900 via-indigo-950 to-slate-900 rounded-xl p-4 sm:p-5 text-white border border-slate-800 shadow-md">
                 <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-slate-800 pb-3 mb-4">

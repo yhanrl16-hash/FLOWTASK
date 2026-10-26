@@ -365,7 +365,11 @@ export interface AdditionalRevenue {
   discountFromRefund: boolean;
 }
 
+export interface ImportedFinancialSnapshot {distrato?:number;costs?:number;provisioned?:number;provisionedStatus?:string;basis:string;}
+
 export interface AdministrativeCancellationData {
+  /** Valores do CSV preservados até alteração explícita dos campos financeiros. */
+  importedFinancials?:ImportedFinancialSnapshot;
   /** Valor original do extrato para o mesmo período: comparação informativa. */
   iptuOriginalPeriodAmount?: number;
   iptuOriginalPeriodAsOf?: string;
@@ -453,8 +457,9 @@ export interface InstallmentMaintenanceData {
 export type RemittanceDestination='Arquivo Geral'|'Depto Financeiro'|'Arquivo & Financeiro';
 export interface ProcessRemittance {id:string;batchId:string;destination:RemittanceDestination;notes:string;sentAt:string;sentById:string;sentBy:string;}
 export interface ProcessTask {
+  workflowParticipants?: import('../utils/workflowParticipants').ParticipantSelection;
   /** Proveniência do CSV: valores externos não substituem auditoria/decisões internas. */
-  csvImport?: {source: 'administrative-csv'; key:string; importedAt:string; importedBy:string; amountMeaning:'beforeCharges'|'finalRefund'; headers:string[]; row:string[]};
+  csvImport?: {source: 'administrative-csv'; key:string; importedAt:string; importedBy:string; amountMeaning:'beforeCharges'|'finalRefund'|'sourceValues'; headers:string[]; row:string[]; line?:number; missingFields?:string[]; issues?:string[]; preamble?:string[][]; otherOccurrences?:{line:number;row:string[]}[]};
   remittances?: ProcessRemittance[];
   /** Dados de pagamento independentes para IPTU, custas e saldo provisionado. */
   paymentAllocations?: import('../utils/paymentAllocations').PaymentAllocations;

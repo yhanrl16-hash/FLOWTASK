@@ -43,4 +43,6 @@ assert.match(missing,/Etapa substituta para o backup/);assert.match(missing,/dis
 Object.assign(globalThis,{localStorage:{getItem:()=>null,setItem:()=>{}}});
 const modal=renderToStaticMarkup(<GoogleSheetsModal currentUser={actor} firebaseUser={null} accessToken={null} linkedSpreadsheetId={null} linkedSpreadsheetTitle={null} autoSync={false} tasks={[task]} stages={[stage]} onClose={()=>{}} onGoogleSignIn={async()=>{}} onGoogleSignOut={async()=>{}} onSetLinkedSpreadsheet={()=>{}} onSetAutoSync={()=>{}} onImportTasks={()=>{}} onImportAssociatedTasks={async()=>1} onImportBackupTasks={async()=>1} onSafeSync={async()=>0} onClearAllTasks={async()=>true} onRestoreMockTasks={()=>{}} sheetReadAllowed={false} sheetWriteAllowed={false}/>);
 assert.match(modal,/JSON completo/);assert.match(modal,/ponto e vírgula/);assert.match(modal,/Codificação na importação/);assert.match(modal,/accept="\.csv,\.json"/);
+assert.ok(modal.indexOf('Importação de arquivos locais')<modal.indexOf('Conta do login no FLOWTASK'),'Upload local vem antes da autorização Google');
+assert.match(modal,/Não precisa autorizar o Google Sheets/);
 console.log('Backups: JSON, CSV vírgula/ponto e vírgula, restauração completa com múltiplas partes, validação, inclusão de ausentes, etapa substituta e opções de interface OK.');

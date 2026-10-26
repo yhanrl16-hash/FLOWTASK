@@ -1,3 +1,4 @@
+import {importedProvisionedValue} from '../utils/importedFinancials';
 import {preserveImportedIptu} from '../utils/administrativeCsv';
 import {normalizeSaleDate} from '../utils/revenueResponsibility';
 import {RefundAllocation} from './RefundAllocation';
@@ -307,7 +308,7 @@ export const CancelamentoAdminTab: React.FC<CancelamentoAdminTabProps> = ({
     initial.hasImprovements !== undefined ? initial.hasImprovements : Boolean(initial.hasConstruction)
   );
   const [defaultingSinceDate, setDefaultingSinceDate] = useSessionDraftState<string>(userId,draftScope,'defaultingSinceDate',
-    initial.defaultingSinceDate || (task.openedAt ? task.openedAt.slice(0, 10) : '')
+    initial.defaultingSinceDate || (task.csvImport ? '' : task.openedAt ? task.openedAt.slice(0, 10) : '')
   );
   const [iptuYearsDescription, setIptuYearsDescription] = useSessionDraftState<string>(userId,draftScope,'iptuYearsDescription',
     initial.iptuYearsDescription || ''
@@ -335,7 +336,7 @@ export const CancelamentoAdminTab: React.FC<CancelamentoAdminTabProps> = ({
   const updateRefundDeduction = (id: string, changes: Partial<RefundDeduction>) => setRefundDeductions(items => items.map(item => item.id === id ? { ...item, ...changes } : item));
 
   const [refundInstallmentsCount, setRefundInstallmentsCount] = useSessionDraftState<number>(userId,draftScope,'refundInstallmentsCount',
-    initial.refundInstallmentsCount || (task.agreementData?.installmentsCount || 1)
+    initial.refundInstallmentsCount || (task.agreementData?.installmentsCount || (task.csvImport?0:1))
   );
   const [refundInstallmentAmount, setRefundInstallmentAmount] = useSessionDraftState<number>(userId,draftScope,'refundInstallmentAmount',
     initial.refundInstallmentAmount || 0
@@ -583,7 +584,7 @@ export const CancelamentoAdminTab: React.FC<CancelamentoAdminTabProps> = ({
       iptuAdminRate: iptuRate, iptuYearDivisor:iptuDivisor,
       iptuProportionalMonths: datePropCalc.proportionalMonths,
       iptuPendingAmount: iptuCalc.totalPendingAmount,
-      provisionedRefundAmount: refundBalance.finalAmount,
+      provisionedRefundAmount: importedProvisionedValue(refundBalance.finalAmount,refundBalance.importedFinancials),
        wasteFeeAnnualAmount: wasteFeeAnnual,
        wasteFeeProportionalAmount: wasteFeeCalc.proportionalAmount,
       hasInspectionPhoto: task.category !== 'Distrato Bilateral' && hasInspectionPhoto,
@@ -2249,7 +2250,7 @@ export const CancelamentoAdminTab: React.FC<CancelamentoAdminTabProps> = ({
                 iptuAdminRate: iptuRate, iptuYearDivisor:iptuDivisor,
                 iptuProportionalMonths: datePropCalc.proportionalMonths,
                 iptuPendingAmount: iptuCalc.totalPendingAmount,
-      provisionedRefundAmount: refundBalance.finalAmount,
+      provisionedRefundAmount: importedProvisionedValue(refundBalance.finalAmount,refundBalance.importedFinancials),
        wasteFeeAnnualAmount: wasteFeeAnnual,
        wasteFeeProportionalAmount: wasteFeeCalc.proportionalAmount,
                 hasInspectionPhoto: task.category !== 'Distrato Bilateral' && hasInspectionPhoto,
