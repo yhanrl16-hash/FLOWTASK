@@ -71,6 +71,7 @@ import { AcordoJuridicoTab } from './AcordoJuridicoTab';
 import { CancelamentoAdminTab } from './CancelamentoAdminTab';
 import { validateInspectionPhotoDate, formatBRL } from '../utils/processCalculations';
 import { exportProcessFullPDF, exportArchiveRemittancePDF } from '../utils/processPdfExport';
+import {collectFormCharges,exportAdministrativeCostsFormPDF} from '../utils/administrativeCostsFormPdf';
 import { ProcessStandardCommentCard } from './ProcessStandardCommentCard';
 
 interface ProcessDetailModalProps {
@@ -1043,6 +1044,15 @@ export const ProcessDetailModal: React.FC<ProcessDetailModalProps> = ({
                       <Sparkles className="w-3.5 h-3.5" />
                       Comentário Oficial
                     </button>
+                    {task.category === 'Distrato Unilateral' && collectFormCharges(task).length > 0 && (
+                      <button type="button" onClick={() => {
+                        try { setPdfExportError('');exportAdministrativeCostsFormPDF(task,currentUser.name); }
+                        catch (error) {console.error(error);setPdfExportError('Não foi possível gerar o formulário de baixa de custas.');}
+                      }} className="px-3 py-1.5 rounded-lg text-xs font-bold bg-teal-700 hover:bg-teal-800 text-white shadow-xs transition flex items-center gap-1.5" title="Gerar o formulário de baixa de custas, excluindo IPTU em aberto">
+                        <FileDown className="w-3.5 h-3.5" />
+                        Formulário Baixa de Custas
+                      </button>
+                    )}
                     <button
                       type="button"
                       onClick={handleExportFullPDF}
