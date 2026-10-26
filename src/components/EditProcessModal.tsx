@@ -1283,6 +1283,10 @@ export const EditProcessModal: React.FC<EditProcessModalProps> = ({
                     </div>
                   </div>
 
+              <div role="note" className="rounded-xl border-2 border-amber-300 bg-amber-50 p-3 space-y-1">
+                <h4 className="text-xs font-extrabold text-amber-950">ATENÇÃO — Conferência obrigatória antes de informar as custas</h4>
+                <p className="text-xs text-amber-900">Confira se os dados do extrato de pagamento correspondem exatamente aos do documento impresso, especialmente o número da venda, o nome do cliente e o identificador do lote. Em caso de divergência, revise os documentos antes de preencher os valores das custas.</p>
+              </div>
               <label className="block text-xs font-semibold text-slate-700">Custas de Cartório (R$)
                 <QuickSumInput><input data-collab-field="admin.cartorioCosts" aria-label="Custas de Cartório" type="number" min="0" step="0.01" value={cartorioCosts} onChange={e => setCartorioCosts(Math.max(0, Number(e.target.value) || 0))} className="mt-1 w-full rounded border border-slate-300 p-2 text-sm" /></QuickSumInput>
               </label>
