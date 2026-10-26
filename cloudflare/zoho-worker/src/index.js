@@ -1,0 +1,205 @@
+// Cloudflare Worker: Zoho Sheet OAuth (read-only) + Firebase Spark authentication.
+// Secrets: ZOHO_CLIENT_ID, ZOHO_CLIENT_SECRET, ZOHO_TOKEN_ENCRYPTION_KEY,
+// ZOHO_REDIRECT_URI, ZOHO_APP_RETURN_URL. D1 binding: ZOHO_DB.
+const PROJECT = 'flowtask-81d5f';
+const ORIGIN = 'https://flowtask.yhanrl16.workers.dev';
+const BASE = 'https://flowtask-zoho-api.yhanrl16.workers.dev';
+const REGIONS = {
+  'accounts.zoho.com':'sheet.zoho.com','accounts.zoho.eu':'sheet.zoho.eu',
+  'accounts.zoho.in':'sheet.zoho.in','accounts.zoho.com.au':'sheet.zoho.com.au',
+  'accounts.zoho.ca':'sheet.zoho.ca','accounts.zoho.com.cn':'sheet.zoho.com.cn',
+  'accounts.zoho.jp':'sheet.zoho.jp','accounts.zoho.sa':'sheet.zoho.sa'
+};
+const encoder = new TextEncoder();
+const decode = value => JSON.parse(new TextDecoder().decode(Uint8Array.from(atob(value.replace(/-/g,'+').replace(/_/g,'/')),c=>c.charCodeAt(0))));
+const hex = data => [...new Uint8Array(data)].map(x=>x.toString(16).padStart(2,'0')).join('');
+const digest = async value => hex(await crypto.subtle.digest('SHA-256',encoder.encode(value)));
+const random = (size=32) => {
+ const bytes=crypto.getRandomValues(new Uint8Array(size));
+ return btoa(String.fromCharCode(...bytes)).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,'');
+};
+const error = (status,message) => Object.assign(new Error(message),{status});
+const json = (body,status=200,headers={})=>new Response(JSON.stringify(body),{status,headers:{'Content-Type':'application/json; charset=utf-8','Cache-Control':'no-store',...headers}});
+const ALLOWED_CORS={'Access-Control-Allow-Origin':ORIGIN,'Access-Control-Allow-Headers':'Authorization, Content-Type','Access-Control-Allow-Methods':'POST, OPTIONS','Vary':'Origin'};
+const withCors = response => {const h=new Headers(response.headers);for(const [k,v] of Object.entries(ALLOWED_CORS))h.set(k,v);return new Response(response.body,{status:response.status,headers:h});};
+function config(env) {
+ if(!env.ZOHO_CLIENT_ID||!env.ZOHO_CLIENT_SECRET||!env.ZOHO_TOKEN_ENCRYPTION_KEY||!env.ZOHO_DB)throw error(503,'Configure as credenciais e o banco Zoho no Cloudflare.');
+ if(env.ZOHO_REDIRECT_URI!==BASE+'/callback'||env.ZOHO_APP_RETURN_URL!==ORIGIN+'/')throw error(503,'URLs OAuth do Cloudflare não conferem com a configuração esperada.');
+ const account=env.ZOHO_ACCOUNTS_HOST||'accounts.zoho.com';
+ if(!REGIONS[account])throw error(503,'Datacenter Zoho não permitido.');
+ return {account,sheet:REGIONS[account]};
+}
+async function encryptionKey(env) {
+ let bin;
+ try{bin=Uint8Array.from(atob(env.ZOHO_TOKEN_ENCRYPTION_KEY),c=>c.charCodeAt(0));}catch{throw error(503,'Chave de criptografia inválida.');}
+ if(bin.length!==32)throw error(503,'A chave deve conter exatamente 32 bytes em base64.');
+ return crypto.subtle.importKey('raw',bin,{name:'AES-GCM'},false,['encrypt','decrypt']);
+}
+async function seal(env,uid,text) {
+ const iv=crypto.getRandomValues(new Uint8Array(12));
+ const out=new Uint8Array(await crypto.subtle.encrypt({name:'AES-GCM',iv,additionalData:encoder.encode(uid)},await encryptionKey(env),encoder.encode(text)));
+ return btoa(String.fromCharCode(...iv,...out));
+}
+async function unseal(env,uid,text) {
+ const raw=Uint8Array.from(atob(text),c=>c.charCodeAt(0));
+ if(raw.length<29)throw error(401,'Credencial armazenada inválida.');
+ const output=await crypto.subtle.decrypt({name:'AES-GCM',iv:raw.slice(0,12),additionalData:encoder.encode(uid)},await encryptionKey(env),raw.slice(12));
+ return new TextDecoder().decode(output);
+}
+async function tables(db) {
+ await db.prepare('CREATE TABLE IF NOT EXISTS zoho_oauth_states (state_hash TEXT PRIMARY KEY, uid TEXT NOT NULL, expires_at INTEGER NOT NULL)').run();
+ await db.prepare('CREATE TABLE IF NOT EXISTS zoho_connections (uid TEXT PRIMARY KEY, accounts_host TEXT NOT NULL, refresh_cipher TEXT NOT NULL, access_cipher TEXT NOT NULL, expires_at INTEGER NOT NULL, created_at TEXT NOT NULL)').run();
+}
+async function verifiedToken(token) {
+ if(!token||token.length>10000||token.split('.').length!==3)throw error(401,'Entre novamente no FLOWTASK.');
+ const [header,payload,signature]=token.split('.');
+ let h,p;
+ try{h=decode(header);p=decode(payload);}catch{throw error(401,'Sessão inválida.');}
+ const now=Math.floor(Date.now()/1000);
+ if(h.alg!=='RS256'||typeof h.kid!=='string'||h.kid.length>200||
+    p.aud!==PROJECT||p.iss!==`https://securetoken.google.com/${PROJECT}`||
+    typeof p.sub!=='string'||p.sub.length<1||p.sub.length>128||
+    !Number.isFinite(p.exp)||p.exp<=now||!Number.isFinite(p.iat)||p.iat>now||
+    !Number.isFinite(p.auth_time)||p.auth_time>now||p.email_verified!==true||
+    p.ft_password_change_required===true)throw error(401,'Sessão Firebase inválida ou não verificada.');
+ const keysRes=await fetch('https://www.googleapis.com/service_accounts/v1/jwk/securetoken@system.gserviceaccount.com');
+ if(!keysRes.ok)throw error(503,'Não foi possível verificar a assinatura Firebase.');
+ const keys=await keysRes.json();const jwk=keys.keys?.find(x=>x.kid===h.kid&&x.kty==='RSA');
+ if(!jwk)throw error(401,'Assinatura Firebase desconhecida.');
+ const key=await crypto.subtle.importKey('jwk',jwk,{name:'RSASSA-PKCS1-v1_5',hash:'SHA-256'},false,['verify']);
+ const sig=Uint8Array.from(atob(signature.replace(/-/g,'+').replace(/_/g,'/')),c=>c.charCodeAt(0));
+ if(!await crypto.subtle.verify('RSASSA-PKCS1-v1_5',key,sig,encoder.encode(header+'.'+payload)))throw error(401,'Assinatura Firebase inválida.');
+ return p;
+}
+async function getFirestore(path,token) {
+ const r=await fetch(`https://firestore.googleapis.com/v1/projects/${PROJECT}/databases/(default)/documents/${path}`,{headers:{Authorization:'Bearer '+token}});
+ if(!r.ok)throw error(403,'O perfil ou as permissões de acesso não foram confirmados no Firebase.');
+ return r.json();
+}
+const field=(doc,key)=>doc.fields?.[key]?.stringValue||'';
+const bool=(doc,key)=>doc.fields?.[key]?.booleanValue===true;
+async function authorize(request) {
+ const match=/^Bearer (\S+)$/i.exec(request.headers.get('authorization')||'');
+ if(!match)throw error(401,'Autenticação do FLOWTASK necessária.');
+ const claims=await verifiedToken(match[1]);
+ const uid=claims.sub;
+ const profile=await getFirestore('flowtaskAccounts/'+encodeURIComponent(uid),match[1]);
+ if(field(profile,'role')!=='Administrador'||!bool(profile,'active')||
+    field(profile,'email').toLowerCase()!==String(claims.email||'').toLowerCase())throw error(403,'Somente administradores ativos podem consultar o Zoho Sheet.');
+ const departmentId=field(profile,'departmentId');
+ if(!departmentId||departmentId.includes('/'))throw error(403,'Departamento não autorizado.');
+ const [dept]=await Promise.all([
+   getFirestore('flowtaskDepartments/'+encodeURIComponent(departmentId),match[1]),
+   getFirestore('flowtaskPolicyAcceptances/'+encodeURIComponent(uid+'_2026-10-22-01'),match[1])
+ ]);
+ if(!bool(dept,'active'))throw error(403,'Departamento inativo.');
+ return uid;
+}
+async function tokenRequest(env,host,data) {
+ const r=await fetch('https://'+host+'/oauth/v2/token',{
+   method:'POST',headers:{'Content-Type':'application/x-www-form-urlencoded'},body:new URLSearchParams({...data,client_id:env.ZOHO_CLIENT_ID,client_secret:env.ZOHO_CLIENT_SECRET})
+ });
+ if(!r.ok)throw error(502,'A Zoho recusou a autorização ou renovação do token.');
+ const result=await r.json();
+ if(!result.access_token||result.error)throw error(502,'Zoho não retornou um token válido.');
+ return result;
+}
+async function accessToken(env,uid,conn) {
+ if(conn.expires_at>Date.now()+60000)return unseal(env,uid,conn.access_cipher);
+ const refresh=await unseal(env,uid,conn.refresh_cipher);
+ const next=await tokenRequest(env,conn.accounts_host,{grant_type:'refresh_token',refresh_token:refresh});
+ await env.ZOHO_DB.prepare('UPDATE zoho_connections SET access_cipher=?, expires_at=? WHERE uid=?')
+   .bind(await seal(env,uid,next.access_token),Date.now()+(Number(next.expires_in)||3600)*1000,uid).run();
+ return next.access_token;
+}
+async function api(request,env,path) {
+ if(request.method!=='POST')throw error(405,'Método não permitido.');
+ if(request.headers.get('origin')!==ORIGIN)throw error(403,'Origem não autorizada.');
+ config(env);const uid=await authorize(request);await tables(env.ZOHO_DB);
+ if(path==='/api/connect') {
+   const {account}=config(env),state=random(),hash=await digest(state);
+   await env.ZOHO_DB.prepare('INSERT INTO zoho_oauth_states (state_hash,uid,expires_at) VALUES (?,?,?)')
+    .bind(hash,uid,Date.now()+600000).run();
+   const url=new URL('https://'+account+'/oauth/v2/auth');
+   for(const [k,v] of Object.entries({response_type:'code',client_id:env.ZOHO_CLIENT_ID,redirect_uri:env.ZOHO_REDIRECT_URI,
+     scope:'ZohoSheet.dataAPI.READ',access_type:'offline',prompt:'consent',state}))url.searchParams.set(k,v);
+   return json({url:url.toString()});
+ }
+ if(path==='/api/status') {
+   const conn=await env.ZOHO_DB.prepare('SELECT created_at FROM zoho_connections WHERE uid=?').bind(uid).first();
+   return json({connected:!!conn,connectedAt:conn?.created_at||null});
+ }
+ if(path==='/api/disconnect') {
+   const conn=await env.ZOHO_DB.prepare('SELECT refresh_cipher,accounts_host FROM zoho_connections WHERE uid=?').bind(uid).first();
+   await env.ZOHO_DB.prepare('DELETE FROM zoho_connections WHERE uid=?').bind(uid).run();
+   if(conn)try {
+    const refresh=await unseal(env,uid,conn.refresh_cipher);
+    await fetch('https://'+conn.accounts_host+'/oauth/v2/revoke/token',{method:'POST',body:new URLSearchParams({token:refresh})});
+   }catch{/* Local credential removal remains authoritative. */}
+   return json({connected:false});
+ }
+ if(path==='/api/records') {
+   let input;
+   try{input=await request.json();}catch{throw error(400,'Informe o link da planilha e a aba.');}
+   const resourceId=String(input?.resourceId||'').trim(),worksheet=String(input?.worksheet||'').trim();
+   if(!/^[A-Za-z0-9_-]{8,128}$/.test(resourceId)||!worksheet||worksheet.length>100||/[\x00-\x1f]/.test(worksheet))
+    throw error(400,'Informe um ID de planilha e nome de aba válidos.');
+   const conn=await env.ZOHO_DB.prepare('SELECT * FROM zoho_connections WHERE uid=?').bind(uid).first();
+   if(!conn||!REGIONS[conn.accounts_host])throw error(400,'Conecte sua conta Zoho.');
+   const token=await accessToken(env,uid,conn);
+   const url='https://'+REGIONS[conn.accounts_host]+'/api/v2/'+encodeURIComponent(resourceId);
+   const response=await fetch(url,{method:'POST',headers:{Authorization:'Zoho-oauthtoken '+token,'Content-Type':'application/x-www-form-urlencoded'},
+     body:new URLSearchParams({method:'worksheet.records.fetch',worksheet_name:worksheet}),redirect:'error'});
+   if(!response.ok)throw error(502,'Falha ao consultar a planilha privada no Zoho.');
+   const text=await response.text();
+   if(text.length>1000000)throw error(413,'A planilha ultrapassa o limite de prévia.');
+   let result;
+   try{result=JSON.parse(text);}catch{throw error(502,'Resposta inválida da Zoho.');}
+   if(result.status!=='success'||!Array.isArray(result.records))throw error(502,'A Zoho não liberou os registros desta aba. Confira o acesso e o cabeçalho.');
+   const records=result.records.slice(0,100).map(row=>Object.fromEntries(
+    Object.entries(row).slice(0,20).map(([key,value])=>[key.slice(0,100),typeof value==='string'?value.slice(0,500):typeof value==='number'||typeof value==='boolean'?value:String(value??'').slice(0,500)])
+   ));
+   return json({resourceId,worksheet,records,truncated:result.records.length>100});
+ }
+ throw error(404,'Rota desconhecida.');
+}
+async function callback(request,env) {
+ const {account}=config(env);await tables(env.ZOHO_DB);
+ const url=new URL(request.url),state=url.searchParams.get('state')||'',code=url.searchParams.get('code')||'';
+ const home=new URL(env.ZOHO_APP_RETURN_URL);
+ try {
+  if(!/^[A-Za-z0-9_-]{43}$/.test(state)||!code||code.length>2048||url.searchParams.has('error'))throw error(400,'Autorização Zoho inválida.');
+  const hash=await digest(state);
+  const take=await env.ZOHO_DB.prepare('DELETE FROM zoho_oauth_states WHERE state_hash=? AND expires_at>? RETURNING uid')
+   .bind(hash,Date.now()).first();
+  if(!take?.uid)throw error(400,'Autorização expirada ou já utilizada.');
+  // Regional host cannot be supplied by the caller. A single Zoho DC is configured on the Worker.
+  const result=await tokenRequest(env,account,{grant_type:'authorization_code',code,redirect_uri:env.ZOHO_REDIRECT_URI});
+  if(!result.refresh_token)throw error(502,'Zoho não forneceu refresh token; autorize novamente.');
+  await env.ZOHO_DB.prepare('INSERT INTO zoho_connections (uid,accounts_host,refresh_cipher,access_cipher,expires_at,created_at) VALUES (?,?,?,?,?,?) ON CONFLICT(uid) DO UPDATE SET accounts_host=excluded.accounts_host,refresh_cipher=excluded.refresh_cipher,access_cipher=excluded.access_cipher,expires_at=excluded.expires_at,created_at=excluded.created_at')
+    .bind(take.uid,account,await seal(env,take.uid,result.refresh_token),await seal(env,take.uid,result.access_token),Date.now()+(Number(result.expires_in)||3600)*1000,new Date().toISOString()).run();
+  home.searchParams.set('zoho','connected');
+ }catch{home.searchParams.set('zoho','error');}
+ return Response.redirect(home.toString(),303);
+}
+export default {
+ async fetch(request,env) {
+  const url=new URL(request.url);
+  try{
+   if(url.pathname==='/health'&&request.method==='GET')return json({ok:true,service:'flowtask-zoho-api'});
+   if(url.pathname==='/callback'&&request.method==='GET')return callback(request,env);
+   if(url.pathname.startsWith('/api/')){
+    if(request.method==='OPTIONS'){
+     if(request.headers.get('origin')!==ORIGIN)return json({message:'Origem não permitida.'},403);
+     return new Response(null,{status:204,headers:ALLOWED_CORS});
+    }
+    return withCors(await api(request,env,url.pathname));
+   }
+   return json({message:'Rota não encontrada.'},404);
+  }catch(e){
+   const status=Number.isInteger(e?.status)?e.status:500;
+   const response=json({message:status===500?'Erro ao processar a integração Zoho.':e.message},status);
+   return url.pathname.startsWith('/api/')&&request.headers.get('origin')===ORIGIN?withCors(response):response;
+  }
+ }
+};
