@@ -1,3 +1,4 @@
+import type {SimulationTab} from './simulationNavigation';
 import type { NavView } from '../components/Sidebar';
 
 // Only fixed section/action codes are shared. Never include client data or form values.
@@ -18,7 +19,7 @@ export const PRESENCE_LOCATIONS = {
   settings_preferences: 'Configurações · Preferências administrativas',
   settings_report_templates: 'Configurações · Modelos de relatórios',
   settings_accounts: 'Configurações · Usuários e departamentos',
-  settings_rules: 'Configurações · Regras e cálculos',
+  settings_rules: 'Regras e cálculos / Simulador',
   settings_stages: 'Configurações · Etapas dos processos',
   settings_audit: 'Configurações · Auditoria',
   settings_imports: 'Configurações · Importação de dados',
@@ -45,6 +46,7 @@ export function presenceLocationLabel(value: unknown): string {
 export function resolvePresenceLocation(state: {
   currentView: NavView;
   settingsTab: PresenceSettingsTab;
+  simulationTab?:SimulationTab;
   showGoogleSheetsModal?: boolean;
   showStageManagerModal?: boolean;
   showNewTaskModal?: boolean;
@@ -61,6 +63,7 @@ export function resolvePresenceLocation(state: {
   if (state.editingTask) return 'task_edit';
   if (state.showNewTaskModal) return 'task_create';
   if (state.viewingTask) return 'task_view';
+  if(state.currentView==='simulation')return state.simulationTab==='installments'?'installment_maintenance':state.simulationTab==='realtime'?'settings_rules':'comment_generator';
   if (['advanced_settings', 'accounts', 'rules_config', 'stage_config'].includes(state.currentView)) {
     const location = `settings_${state.settingsTab}`;
     return isPresenceLocation(location) ? location : 'settings_general';

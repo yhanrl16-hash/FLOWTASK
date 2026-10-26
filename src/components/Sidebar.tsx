@@ -1,5 +1,4 @@
 import { APP_VERSION } from '../services/releaseNotes';
-import {NewBadge} from './NewBadge';
 import {FlowtaskBrandMark} from './FlowtaskBrandMark';
 import React from 'react';
 import {
@@ -34,6 +33,7 @@ export type NavView =
   | 'reports'
   | 'installment_maintenance'
   | 'comment_generator'
+  | 'simulation'
   | 'rules_config'
   | 'stage_config'
   | 'audit'
@@ -65,7 +65,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
 }) => {
   const activeView = ['accounts', 'rules_config', 'stage_config'].includes(currentView)
     ? 'advanced_settings'
-    : currentView;
+    : ['simulation','comment_generator','installment_maintenance'].includes(currentView)?'simulation':currentView;
   const allCount = tasks.length;
   const myTasksCount = tasks.filter(
     (t) => t.currentAssignee.toLowerCase() === currentUser.name.toLowerCase()
@@ -150,14 +150,9 @@ export const Sidebar: React.FC<SidebarProps> = ({
       icon: BarChart3,
     },
     {
-      id: 'installment_maintenance',
-      label: 'Manutenção de parcelas',
+      id: 'simulation',
+      label: 'Simulação',
       icon: Calculator,
-    },
-    {
-      id: 'comment_generator',
-      label: 'Gerador de Comentários',
-      icon: MessageSquare,
     },
     {
       id: 'advanced_settings',
@@ -206,13 +201,13 @@ export const Sidebar: React.FC<SidebarProps> = ({
         <div className="hidden lg:block text-[10px] font-bold text-slate-400 uppercase tracking-wider px-3 py-1">
           Navegação
         </div>
-        {navItems.sort((a, b) => { const order = ['dashboard', 'all_tasks', 'reports', 'installment_maintenance', 'comment_generator', 'audit', 'advanced_settings']; return (order.includes(a.id) ? order.indexOf(a.id) : 99) - (order.includes(b.id) ? order.indexOf(b.id) : 99); }).map((item) => {
+        {navItems.sort((a, b) => { const order = ['dashboard', 'all_tasks', 'reports', 'simulation', 'audit', 'advanced_settings']; return (order.includes(a.id) ? order.indexOf(a.id) : 99) - (order.includes(b.id) ? order.indexOf(b.id) : 99); }).map((item) => {
           const isActive = activeView === item.id;
           const Icon = item.icon;
           return (
             <button
               key={item.id}
-              title={item.id === 'installment_maintenance' ? 'Simulação de manutenção de parcelas' : item.label}
+              title={item.label}
               type="button"
               aria-label={item.label}
               aria-current={isActive ? 'page' : undefined}
@@ -228,7 +223,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
               )}
               <div className="flex items-center gap-2.5 truncate">
                 <Icon className={`w-4 h-4 shrink-0 ${isActive ? 'text-white' : 'text-slate-400'}`} />
-                <span className="hidden truncate lg:inline">{item.label}</span>{item.id==='installment_maintenance'&&<NewBadge inline feature="installment-maintenance-v1" label="Simulação de manutenção de parcelas"/>}
+                <span className="hidden truncate lg:inline">{item.label}</span>
               </div>
               {isActive && (
                 <span aria-hidden="true" title="Seção atual" className="ml-1 h-2 w-2 shrink-0 rounded-full bg-cyan-200 ring-2 ring-blue-900 lg:hidden" />
