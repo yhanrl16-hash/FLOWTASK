@@ -93,10 +93,14 @@ function rowsText(rows:InstallmentSimulation[],count:number,regular:number|undef
  return '';
 }
 export function generateOfficialAdministrativeComment(task:ProcessTask):string {
- const a=task.adminCancellationData,parts:string[]=['CONTRATO CANCELADO ADMINISTRATIVAMENTE (INADIMPLENCIA)'];
- if(a?.hasInspectionPhoto!==undefined||a?.inspectionPhotoDate){
-  parts.push(`POSSUI VISTORIA COM FOTO - ${a?.hasInspectionPhoto??Boolean(a?.inspectionPhotoDate)?'SIM':'NAO'}`);
- }
+ const a=task.adminCancellationData,parts:string[]=[];
+ const identification=property(task);
+ if(identification)parts.push(identification);
+ parts.push('CONTRATO CANCELADO ADMINISTRATIVAMENTE (INADIMPLENCIA)');
+ // A data da foto não confirma que o arquivo está no sistema.
+ const photoRecord=task.customFields?.['Foto da vistoria no sistema'];
+ const hasPhoto=photoRecord==='Sim'?true:photoRecord==='Não'?false:a?.hasInspectionPhoto;
+ if(typeof hasPhoto==='boolean')parts.push(`POSSUI VISTORIA COM FOTO - ${hasPhoto?'SIM':'NAO'}`);
  if(typeof a?.hasImprovements==='boolean'||typeof a?.hasConstruction==='boolean')
   parts.push(`POSSUI BENFEITORIA - ${(a?.hasImprovements??a?.hasConstruction)?'SIM':'NAO'}`);
  const refund=refundable(task);
@@ -115,7 +119,7 @@ export function generateOfficialAdministrativeComment(task:ProcessTask):string {
     (charges?.iptuAmount||0)+(a?.wasteFeeProportionalAmount||0);
  const valueLines=[
   positive(costs)?`CUSTAS: ${money(costs)}`:'',
-  positive(taxes)?`${period||'IPTU E LIXO'}: ${money(taxes)}`:'',
+  positive(taxes)?`IPTU E LIXO${period?` REF. ${period.replace(/^TAXA DE IPTU REF\\.\\s*/, '').replace(/ E LIXO REF\\.\s*/, ' E LIXO ')}`:''}: ${money(taxes)}`:'',
   amount(refund)?`PROVISIONADO: ${money(refund)}`:''
  ].filter(Boolean);
  if(valueLines.length)parts.push('VALORES',...valueLines);
