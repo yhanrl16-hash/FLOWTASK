@@ -1,6 +1,6 @@
 import { APP_VERSION } from '../services/releaseNotes';
 import {FlowtaskBrandMark} from './FlowtaskBrandMark';
-import React, {useState} from 'react';
+import React from 'react';
 import {
   LayoutDashboard,
   CalendarDays,
@@ -18,8 +18,6 @@ import {
   Calculator,
   MessageSquare,
   Settings2,
-  ChevronDown,
-  ChevronRight,
 } from 'lucide-react';
 import { User, ProcessTask, Stage } from '../types';
 import { calculateSLA, isTaskClosed, isTaskCompletedOrFinal } from '../utils/sla';
@@ -47,8 +45,6 @@ export type NavView =
 interface SidebarProps {
   currentView: NavView;
   onSelectView: (view: NavView) => void;
-  selectedMyTaskStageId?: string | null;
-  onSelectMyTaskStage?: (id: string | null) => void;
   currentUser: User;
   tasks: ProcessTask[];
   now: Date;
@@ -61,8 +57,6 @@ interface SidebarProps {
 export const Sidebar: React.FC<SidebarProps> = ({
   currentView,
   onSelectView,
-  selectedMyTaskStageId = null,
-  onSelectMyTaskStage,
   currentUser,
   tasks,
   now,
@@ -71,7 +65,6 @@ export const Sidebar: React.FC<SidebarProps> = ({
   linkedSpreadsheetId,
   onEditBrandImage,
 }) => {
-  const [myTasksExpanded,setMyTasksExpanded] = useState(false);
   const activeView = ['accounts', 'rules_config', 'stage_config'].includes(currentView)
     ? 'advanced_settings'
     : ['simulation','comment_generator','installment_maintenance'].includes(currentView)?'simulation':currentView;
@@ -221,13 +214,13 @@ export const Sidebar: React.FC<SidebarProps> = ({
           const isActive = activeView === item.id;
           const Icon = item.icon;
           return (
-            <React.Fragment key={item.id}>
             <button
+              key={item.id}
               title={item.label}
               type="button"
               aria-label={item.label}
               aria-current={isActive ? 'page' : undefined}
-              onClick={() => {if(item.id === 'my_tasks'){setMyTasksExpanded(open=>!open);onSelectMyTaskStage?.(null);onSelectView('my_tasks');}else{onSelectView(item.id);}}}
+              onClick={() => onSelectView(item.id)}
               className={`relative w-full flex items-center justify-between px-2 lg:px-3 py-3 rounded-lg text-sm font-semibold transition cursor-pointer ${
                 isActive
                   ? 'bg-blue-700 text-white shadow-sm'
@@ -247,7 +240,6 @@ export const Sidebar: React.FC<SidebarProps> = ({
               {isActive && (
                 <span className="sr-only">Seção atual</span>
               )}
-              {item.id==='my_tasks'&&<span className="hidden lg:inline">{myTasksExpanded?<ChevronDown className="h-4 w-4"/>:<ChevronRight className="h-4 w-4"/>}</span>}
               {item.badge !== undefined && item.badge > 0 && (
                 <span
                   className={`hidden lg:inline text-[11px] px-2 py-0.5 rounded-full shrink-0 ${
@@ -258,15 +250,6 @@ export const Sidebar: React.FC<SidebarProps> = ({
                 </span>
               )}
             </button>
-            {item.id==='my_tasks'&&myTasksExpanded&&<div className="ml-1 space-y-1 border-l border-slate-600 pl-2 lg:ml-4" aria-label="Etapas das minhas tarefas">
-              <button type="button" title="Todas as etapas" aria-current={currentView==='my_tasks'&&selectedMyTaskStageId===null?'page':undefined} onClick={()=>{onSelectMyTaskStage?.(null);onSelectView('my_tasks');}} className={`w-full rounded-md px-2 py-2 text-left text-xs font-semibold ${currentView==='my_tasks'&&selectedMyTaskStageId===null?'bg-blue-700 text-white':'text-slate-300 hover:bg-slate-700'}`}><span className="lg:hidden">Todas</span><span className="hidden lg:inline">Todas as etapas ({myTasksCount})</span></button>
-              {[...stages].sort((a,b)=>a.order-b.order).map(stage=>{
-                const count=tasks.filter(task=>task.currentAssignee.toLowerCase()===currentUser.name.toLowerCase()&&task.currentStageId===stage.id).length;
-                const active=currentView==='my_tasks'&&selectedMyTaskStageId===stage.id;
-                return <button key={stage.id} type="button" title={stage.name} aria-label={stage.name+', '+count+' tarefas'} aria-current={active?'page':undefined} onClick={()=>{onSelectMyTaskStage?.(stage.id);onSelectView('my_tasks');}} className={`w-full rounded-md px-2 py-2 text-left text-xs ${active?'bg-blue-700 font-semibold text-white':'text-slate-300 hover:bg-slate-700'}`}><span className="lg:hidden">{stage.order}</span><span className="hidden lg:block break-words">{stage.name} <span className="text-[10px] opacity-80">({count})</span></span></button>;
-              })}
-            </div>}
-            </React.Fragment>
           );
         })}
 
