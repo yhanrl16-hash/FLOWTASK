@@ -11,8 +11,8 @@ export function appendFinancialSummary(doc:jsPDF,source:FinancialSummarySource,y
   const original=s.importedFinancials;
   if(y>doc.internal.pageSize.getHeight()-60){doc.addPage();y=20;}
   doc.setFontSize(11);doc.text('Valores informados no CSV — sem recálculo',14,y);
-  autoTable(doc,{startY:y+5,head:[['Campo','Valor informado']],body:[['Valor do distrato',original.distrato===undefined?'Não informado':formatBRL(original.distrato)],['Total das custas',original.costs===undefined?'Não informado':formatBRL(original.costs)],['Provisionado',original.provisioned===undefined?(original.provisionedStatus||'Não informado'):formatBRL(original.provisioned)]],theme:'grid',styles:{fontSize:8},margin:{left:14,right:14}});
-  return (doc as any).lastAutoTable.finalY+8;
+  autoTable(doc,{startY:y+5,head:[['Campo','Valor informado']],body:[['Valor do distrato',original.distrato===undefined?'Não informado':formatBRL(original.distrato)],['Total das custas',original.costs===undefined?'Não informado':formatBRL(original.costs)],['Provisionado',original.provisioned===undefined?(original.provisionedStatus||'Não informado'):formatBRL(original.provisioned)]],theme:'grid',styles:{fontSize:8,cellPadding:0.9},margin:{left:14,right:14}});
+  return (doc as any).lastAutoTable.finalY+4;
  }
  const allocations=resolvePaymentAllocations(source);
  const rows:string[][]=[];
@@ -41,10 +41,10 @@ export function appendFinancialSummary(doc:jsPDF,source:FinancialSummarySource,y
  autoTable(doc,{
   startY:y,head:[['Composição','Tratamento','Valor']],body:rows,
   foot:[['PROVISIONADO — VALOR A DEVOLVER',details,formatBRL(s.provisioned)]],
-  showFoot:'lastPage',theme:'grid',styles:{fontSize:8,cellPadding:2},
+  showFoot:'lastPage',theme:'grid',styles:{fontSize:8,cellPadding:0.9},
   headStyles:{fillColor:[21,53,95]},
   footStyles:{fillColor:s.provisioned<0?[255,228,230]:[209,250,229],textColor:s.provisioned<0?[159,18,57]:[6,95,70],fontStyle:'bold'},
   margin:{left:14,right:14,bottom:18},columnStyles:{0:{cellWidth:68},1:{cellWidth:82},2:{halign:'right'}}
  });
- return (doc as any).lastAutoTable.finalY+8;
+ return (doc as any).lastAutoTable.finalY+4;
 }

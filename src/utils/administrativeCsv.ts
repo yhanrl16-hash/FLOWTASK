@@ -1,3 +1,4 @@
+import {standardTaskName} from './processIdentity';
 import {importedFinancialBasis} from './importedFinancials';
 import {repairTextEncoding} from './textEncoding';
 import type {AdministrativeCancellationData,ProcessTask,Stage,User} from '../types';
@@ -151,7 +152,7 @@ export function associatedCsvTask(row:AdministrativeCsvRow,headers:string[],stag
  const missingFields=headers.filter(header=>{const value=get(header);return !value||/^[-–—]+$/.test(value)||moneyFields.some(f=>csvHeaderKey(f)===csvHeaderKey(header))&&csvNumericValue(value)===undefined;});
  const customFields=Object.fromEntries(headers.map((header,i)=>[repairCsvText(header),repairCsvText(row.raw[i]||'')]).filter(([,value])=>value&&!/^(?:R\$\s*)?[-–—]+$/.test(value)));
  const deadline=new Date(new Date(now).getTime()+SLA_MS).toISOString();
- return {id,processNumber:row.key,taskName:`${row.category} — ${get('NOME DO CLIENTE')} — Venda ${get('VENDA')}`,processType:get('TIPO DO DISTRATO'),category:row.category,
+ return {id,processNumber:row.key,taskName:standardTaskName({clientId:get('CÓD. CLIENTE'),clientName:get('NOME DO CLIENTE'),quadra:property?.[1]||'',lote:property?.[2]||'',companySpe:work?.company||'',enterprise:get('CÓD. OBRA')}),processType:get('TIPO DO DISTRATO'),category:row.category,
   clientId:get('CÓD. CLIENTE'),clientName:get('NOME DO CLIENTE'),clientDoc:get('CPF/CNPJ DO CLIENTE').replace(/\D/g,''),enterprise:get('CÓD. OBRA'),companySpe:work?.company||'',
   loteamento:get('LOTEAMENTO')||get('Coluna1'),quadra:property?.[1]||'',lote:property?.[2]||'',
   customFields:{...(work?companyWorkMetadata(work):{}),...customFields,...(get('VENDA')?{Venda:get('VENDA')}:{}),Chave:row.key},
@@ -165,7 +166,7 @@ export function associatedCsvTask(row:AdministrativeCsvRow,headers:string[],stag
 export function csvDuplicateKeys(incoming:ProcessTask[],existing:ProcessTask[]):string[]{
  const keys=new Set(existing.flatMap(task=>[task.processNumber,task.csvImport?.key,task.customFields?.Chave,task.customFields?.CHAVE].filter((v):v is string=>Boolean(v)).map(csvHeaderKey)));
  const ids=new Set(existing.map(t=>t.id));
- return incoming.filter(t=>ids.has(t.id)||keys.has(csvHeaderKey(t.processNumber))).map(t=>t.processNumber);
+ return incoming.filter(t=>ids.has(t.id)||[t.processNumber,t.csvImport?.key,t.customFields?.Chave,t.customFields?.CHAVE].some(value=>Boolean(value)&&keys.has(csvHeaderKey(value!)))).map(t=>t.processNumber);
 }
 /** Totais agregados importados não viram zero ao abrir/salvar um formulário sem cálculo anual. */
 export function preserveImportedIptu(task:Pick<ProcessTask,'csvImport'>,pending:number,calculated:number,date:string,items:{id:string}[]):number{

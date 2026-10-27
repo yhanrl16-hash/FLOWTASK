@@ -50,6 +50,7 @@ interface GoogleSheetsModalProps {
   onSetAutoSync: (enabled: boolean) => void;
   onImportTasks: (importedTasks: ProcessTask[]) => void;
   onImportAssociatedTasks: (tasks:ProcessTask[]) => Promise<number>;
+  onStandardizeProcesses?: () => Promise<number>;
   onImportBackupTasks: (tasks:ProcessTask[]) => Promise<number>;
   onSafeSync: () => Promise<number>;
   onClearAllTasks: () => Promise<boolean>;
@@ -75,12 +76,15 @@ export const GoogleSheetsModal: React.FC<GoogleSheetsModalProps> = ({
   onImportTasks,
   onImportAssociatedTasks,
   onImportBackupTasks,
+  onStandardizeProcesses,
   onSafeSync,
   onClearAllTasks,
   onRestoreMockTasks,
   sheetReadAllowed,
   sheetWriteAllowed,
 }) => {
+  const [standardizing,setStandardizing]=useState(false);
+  const [identityResult,setIdentityResult]=useState('');
   const [backupPreview,setBackupPreview]=useState<{tasks:ProcessTask[];format:string}|null>(null);
   const [backupFormat,setBackupFormat]=useState<'json'|'comma'|'semicolon'>('json');
   const [csvSeparator,setCsvSeparator]=useState<'auto'|','|';'>('auto');
@@ -443,6 +447,11 @@ export const GoogleSheetsModal: React.FC<GoogleSheetsModalProps> = ({
               </div>
             </div>
           </section>
+          {currentUser.role==='Administrador'&&onStandardizeProcesses&&<section aria-label="Padronizar identificação dos processos" className="rounded-xl border p-4 space-y-2">
+            <p className="text-sm">Padronizar nomes e números dos {tasks.length} processos existentes. Identificadores PROC válidos são mantidos; os demais recebem a próxima sequência. Ordem: data de abertura e ID. A chave original e o histórico são preservados.</p>
+            <button type="button" disabled={standardizing} onClick={async()=>{setStandardizing(true);setIdentityResult('');try{const count=await onStandardizeProcesses();setIdentityResult(`${count} processo(s) padronizado(s).`);}catch(error){setIdentityResult('Falha na padronização: '+(error instanceof Error?error.message:String(error))+' Lotes anteriores podem ter sido concluídos. Você pode repetir sem renumerar os já padronizados.');}finally{setStandardizing(false);}}} className="rounded border px-3 py-2 text-sm disabled:opacity-50">{standardizing?'Padronizando…':'Aplicar padrão aos processos existentes'}</button>
+            {!!identityResult&&<p role="status" className="text-sm">{identityResult}</p>}
+          </section>}
           {backupPreview&&<BackupImportPreview incoming={backupPreview.tasks} format={backupPreview.format} existing={tasks} stages={stages} actor={currentUser} onImport={onImportBackupTasks} onCancel={()=>setBackupPreview(null)}/>}
           {csvPreview&&<AdministrativeCsvPreview preview={csvPreview} stages={stages} actor={currentUser} existing={tasks} onImport={onImportAssociatedTasks} onCancel={()=>setCsvPreview(null)}/>}
 

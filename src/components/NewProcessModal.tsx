@@ -1,3 +1,4 @@
+import {standardTaskName} from '../utils/processIdentity';
 import {normalizeSaleDate} from '../utils/revenueResponsibility';
 import {RetentionPercentageInput,formatRetentionPercentage} from './RetentionPercentageInput';
 import {CompanyWorkFields,CompanyWorkSelect} from './CompanyWorkFields';
@@ -5,7 +6,7 @@ import {companyWorkMetadata,findCompanyWork} from '../services/companyWorks';
 import {formatCpfCnpj} from '../utils/cpfCnpj';
 import { CpfCnpjInput } from './CpfCnpjInput';
 import { loadClientBlockCatalog } from '../services/clientBlocks';
-import { nextProcessNumber, processNumberExists } from '../utils/processNumber';
+import { nextProcessNumber } from '../utils/processNumber';
 import {FinancialSummary} from './FinancialSummary';
 import {refundCostAlert} from '../utils/refundCostAlert';
 import {legacyProvisionedPayment} from '../utils/paymentAllocations';
@@ -273,16 +274,7 @@ export const NewProcessModal: React.FC<NewProcessModalProps> = ({
   };
 
   // Nome padronizado e atualizado automaticamente conforme os dados do cadastro.
-  const identifier = (registry?.['Identificador'] || customValues['Identificador'] || [quadra && `QD ${quadra.trim()}`, lote && `LT ${lote.trim()}`].filter(Boolean).join(' ')).trim();
-  const workName = (registry?.['Obra'] || enterprise || lookupWork).trim();
-  const saleId = (registry?.['Venda'] || saleNumber).trim();
-  const taskName = [
-    clientId.trim() ? `ID: ${clientId.trim()}` : '',
-    clientName.trim(),
-    identifier,
-    workName,
-    saleId ? `VENDA N° ${saleId}` : '',
-  ].filter(Boolean).join(' - ');
+  const taskName = standardTaskName({clientId,clientName,quadra,lote,companySpe,enterprise});
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -293,10 +285,6 @@ export const NewProcessModal: React.FC<NewProcessModalProps> = ({
     }
     if (category === 'Distrato Unilateral' && !photoDate.trim()) {
       setFormError('Informe a data da foto da vistoria antes de cadastrar o processo.');
-      return;
-    }
-    if (processNumberExists(existingTasks, processNumber)) {
-      setFormError('Número de processo já existente. Feche e reabra o cadastro para gerar o próximo número.');
       return;
     }
     if (!isConfiguredLoteamento(loteamento)) {

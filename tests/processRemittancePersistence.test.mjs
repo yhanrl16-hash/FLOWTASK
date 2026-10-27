@@ -14,7 +14,7 @@ const fire={collection:()=>({}),doc:(_collection,id)=>({id}),runTransaction:asyn
  return result;
 }};
 const mod={exports:{}};
-const require=id=>id==='firebase/firestore'?fire:id==='./accountAccess'?{accessDb:{}}:id==='./accessPolicy'?{canEditProcess:actor=>actor.active}:id==='../utils/processRemittance'?helpers:(()=>{throw Error(id)})();
+const require=id=>id==='./processIdentity'?{}:id==='../utils/processIdentity'?{standardTaskName:t=>t.taskName}:id==='firebase/firestore'?fire:id==='./accountAccess'?{accessDb:{}}:id==='./accessPolicy'?{canEditProcess:actor=>actor.active}:id==='../utils/processRemittance'?helpers:(()=>{throw Error(id)})();
 new Function('module','exports','require',compile('src/services/sharedProcesses.ts'))(mod,mod.exports,require);
 const actor={id:'uid',name:'Operador',active:true};
 const base=id=>({id,processNumber:id,clientName:'Nome atualizado no servidor',auditLogs:[],currentStageId:'andamento',department:'Origem',distratoData:{totalToReceive:500}});
@@ -33,8 +33,12 @@ await assert.rejects(()=>mod.exports.forwardSharedProcesses(['1'],'Arquivo Geral
 failWrites=false;reads=0;rows=new Map([['1',rows.get('1')]]);
 rows.get('1').workflowParticipants={aprovacao:{participantId:'janayna',name:'Janayna',department:'Diretoria & Controladoria'}};
 rows.get('1').auditLogs.push({id:'participants-concurrent',action:'Responsáveis por função',user:'Operador real'});
+rows.get('1').processNumber='PROC-2026-0042';
+rows.get('1').auditLogs.push({id:'identity-concurrent',action:'Padronização de identificação',user:'Operador real'});
 await mod.exports.saveSharedProcess({...base('1'),clientName:'Edição posterior'},true);
 assert.equal(rows.get('1').clientName,'Edição posterior');
+assert.equal(rows.get('1').processNumber,'PROC-2026-0042','Editor antigo não desfaz identificação padronizada');
+assert.ok(rows.get('1').auditLogs.some(row=>row.id==='identity-concurrent'));
 assert.equal(rows.get('1').workflowParticipants.aprovacao.name,'Janayna','Editor antigo não apaga indicação concorrente');
 assert.ok(rows.get('1').auditLogs.some(row=>row.id==='participants-concurrent'),'Auditoria da indicação é preservada');
 assert.equal(rows.get('1').remittances.length,1,'Editor antigo não apaga remessa concorrente');

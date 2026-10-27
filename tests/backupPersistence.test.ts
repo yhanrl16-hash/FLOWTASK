@@ -1,3 +1,4 @@
+import {allocateProcessIdentities} from '../src/utils/processIdentity';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import {transformSync} from 'esbuild';
@@ -12,16 +13,19 @@ const second={...source,id:'other',processNumber:'A2'};
 const fire={collection:()=>({}),doc:(_collection:unknown,id:string)=>({id}),getDocsFromServer:async()=>({docs:[...stored.values()].map(task=>({data:()=>({task})}))}),runTransaction:async(_db:unknown,fn:Function)=>{
  if(race)stored.set(source.id,{...source,clientName:'Outra sessão'});
  const writes:{id:string;task:ProcessTask}[]=[];
- await fn({get:async(ref:{id:string})=>{reads++;return {exists:()=>stored.has(ref.id)};},set:(ref:{id:string},value:{task:ProcessTask})=>{assert.equal(reads,2);writes.push({id:ref.id,task:value.task});}});
+ await fn({get:async(ref:{id:string})=>{reads++;return {exists:()=>stored.has(ref.id),data:()=>({})};},set:(ref:{id:string},value:{task:ProcessTask})=>{assert.equal(reads,3);if(value.task)writes.push({id:ref.id,task:value.task});}});
  if(fail)throw Error('Permissão negada');
  writes.forEach(row=>stored.set(row.id,row.task));commits++;
 }};
 const mod={exports:{} as {importNewBackupProcesses:(tasks:ProcessTask[],actor:{role:string;name:string})=>Promise<number>}};
-const require=(id:string)=>id==='firebase/firestore'?fire:id==='./accountAccess'?{accessDb:{}}:id==='../utils/administrativeCsv'?{csvDuplicateKeys}:id==='../utils/backupFormats'?{validateImportedProcesses}:(()=>{throw Error(id)})();
+const identityMod={exports:{} as Record<string,unknown>};
+const identityRequire=(id:string)=>id==='firebase/firestore'?fire:id==='./accountAccess'?{accessDb:{}}:id==='../utils/processIdentity'?{allocateProcessIdentities}:(()=>{throw Error(id)})();
+new Function('module','exports','require',transformSync(readFileSync('src/services/processIdentity.ts','utf8'),{loader:'ts',format:'cjs'}).code)(identityMod,identityMod.exports,identityRequire);
+const require=(id:string)=>id==='./processIdentity'?identityMod.exports:id==='firebase/firestore'?fire:id==='./accountAccess'?{accessDb:{}}:id==='../utils/administrativeCsv'?{csvDuplicateKeys}:id==='../utils/backupFormats'?{validateImportedProcesses}:(()=>{throw Error(id)})();
 new Function('module','exports','require',transformSync(readFileSync('src/services/administrativeCsvImport.ts','utf8'),{loader:'ts',format:'cjs'}).code)(mod,mod.exports,require);
 const actor={role:'Administrador',name:'Operador'};
 assert.equal(await mod.exports.importNewBackupProcesses([source,second],actor),2);assert.equal(commits,1);
-assert.equal(stored.get(source.id)?.auditLogs.at(-1)?.action,'Importação de backup');assert.deepEqual(stored.get(source.id)?.history,source.history);assert.equal(source.auditLogs.at(-1)?.action,'Sincronização','Não altera objeto original');
+assert.equal(stored.get(source.id)?.auditLogs.find(row=>row.action==='Importação de backup')?.action,'Importação de backup');assert.deepEqual(stored.get(source.id)?.history,source.history);assert.equal(source.auditLogs.at(-1)?.action,'Sincronização','Não altera objeto original');
 await assert.rejects(()=>mod.exports.importNewBackupProcesses([source,second],actor),/já existentes/);assert.equal(commits,1);
 stored=new Map();reads=0;fail=true;
 await assert.rejects(()=>mod.exports.importNewBackupProcesses([source,second],actor),/Permissão negada/);assert.equal(stored.size,0);

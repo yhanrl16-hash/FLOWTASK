@@ -1,3 +1,4 @@
+import {standardTaskName} from '../utils/processIdentity';
 import {importedProvisionedValue} from '../utils/importedFinancials';
 import {preserveImportedIptu} from '../utils/administrativeCsv';
 import {normalizeSaleDate} from '../utils/revenueResponsibility';
@@ -92,16 +93,15 @@ export const EditProcessModal: React.FC<EditProcessModalProps> = ({
   onDeleteTask,
 }) => {
   const draftScope=`edit-process:${task.id}`;
-  const [taskName, setTaskName] = useSessionDraftState(currentUser.id,draftScope,'taskName',task.taskName);
   const [paymentAllocations, setPaymentAllocations] = useSessionDraftState<PaymentAllocations>(currentUser.id,draftScope,'paymentAllocations',()=>resolvePaymentAllocations(task));
-  const [processNumber, setProcessNumber] = useSessionDraftState(currentUser.id,draftScope,'processNumber',task.processNumber);
+  const processNumber=task.processNumber;
   const [category, setCategory] = useSessionDraftState<ProcessCategory>(currentUser.id,draftScope,'category',
     task.category || 'Distrato Bilateral'
   );
   const [customValues,setCustomValues]=useSessionDraftState<Record<string,string>>(currentUser.id,draftScope,'customValues',task.customFields || {});
   const [selectedClientBlocks, setSelectedClientBlocks] = useSessionDraftState<string[]>(currentUser.id,draftScope,'selectedClientBlocks',task.clientBlocks || []);
   const availableClientBlocks = [...new Set([...loadClientBlockCatalog(), ...selectedClientBlocks])];
-  const [clientId, setClientId] = useSessionDraftState(currentUser.id,draftScope,'clientId',task.clientId || 'CLI-0001');
+  const [clientId, setClientId] = useSessionDraftState(currentUser.id,draftScope,'clientId',task.clientId || '');
   const [clientName, setClientName] = useSessionDraftState(currentUser.id,draftScope,'clientName',task.clientName);
   const [clientDoc, setClientDoc] = useSessionDraftState(currentUser.id,draftScope,'clientDoc',task.clientDoc);
   const [enterprise, setEnterprise] = useSessionDraftState(currentUser.id,draftScope,'enterprise',task.enterprise);
@@ -364,6 +364,8 @@ export const EditProcessModal: React.FC<EditProcessModalProps> = ({
       setDepartment(selected.department);
     }
   };
+
+  const taskName=standardTaskName({clientId,clientName,quadra,lote,companySpe,enterprise})||task.taskName;
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
@@ -766,7 +768,7 @@ export const EditProcessModal: React.FC<EditProcessModalProps> = ({
                   <input data-collab-field="taskName" list={catalogListId("taskName")}
                     type="text"
                     value={taskName}
-                    onChange={(e) => setTaskName(e.target.value)}
+                    readOnly
                     className="w-full text-xs p-2.5 bg-slate-50 border border-slate-300 rounded-lg focus:bg-white font-semibold"
                     required
                   />
@@ -779,7 +781,7 @@ export const EditProcessModal: React.FC<EditProcessModalProps> = ({
                   <input data-collab-field="processNumber" list={catalogListId("processNumber")}
                     type="text"
                     value={processNumber}
-                    onChange={(e) => setProcessNumber(e.target.value)}
+                    readOnly
                     className="w-full text-xs p-2.5 bg-slate-50 font-mono font-bold text-indigo-700 border border-slate-300 rounded-lg"
                     required
                   />
@@ -900,7 +902,7 @@ export const EditProcessModal: React.FC<EditProcessModalProps> = ({
                   <input data-collab-field="processNumber" list={catalogListId("processNumber")}
                     type="text"
                     value={processNumber}
-                    onChange={(e) => setProcessNumber(e.target.value)}
+                    readOnly
                     className="w-full text-xs p-2.5 bg-slate-50 border border-slate-300 rounded-lg font-mono font-bold text-indigo-700"
                     required
                   />

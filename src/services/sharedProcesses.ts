@@ -1,8 +1,10 @@
+import {createProcessesWithIdentity} from './processIdentity';
+import {standardTaskName} from '../utils/processIdentity';
 import {appendProcessRemittance,validateRemittance} from '../utils/processRemittance';
 import {canEditProcess} from './accessPolicy';
 import type {AccountProfile} from './accessPolicy';
 import type {ProcessRemittance,RemittanceDestination} from '../types';
-import {collection,deleteDoc,doc,getDocs,getDocsFromServer,onSnapshot,setDoc,writeBatch,runTransaction} from 'firebase/firestore';
+import {collection,deleteDoc,doc,getDocs,getDocsFromServer,onSnapshot,writeBatch,runTransaction} from 'firebase/firestore';
 import {accessDb} from './accountAccess';
 import type {ProcessTask} from '../types';
 
@@ -16,8 +18,8 @@ export function watchSharedProcesses(next:(tasks:ProcessTask[])=>void,fail:(erro
   }));
  },fail);
 }
-export async function saveSharedProcess(task:ProcessTask, existing=false){
- const payload={task:clean(task),updatedAt:new Date().toISOString()};
+export async function saveSharedProcess(task:ProcessTask, existing=false, actor=task.currentAssignee||'Cadastro'){
+ const payload={task:clean({...task,taskName:standardTaskName(task)||task.taskName}),updatedAt:new Date().toISOString()};
  if(existing){
   // A stale editor cannot erase a remittance committed by another session.
   await runTransaction(accessDb,async tx=>{
@@ -25,12 +27,12 @@ export async function saveSharedProcess(task:ProcessTask, existing=false){
    if(!snapshot.exists())throw new Error('O processo foi excluído em outra sessão.');
    const current=snapshot.data().task as ProcessTask;
    const serverRemittances=current.remittances||[];
-   const routingIds=new Set([...serverRemittances.map(row=>row.id),...(current.auditLogs||[]).filter(row=>row.action==='Responsáveis por função').map(row=>row.id)]);
+   const routingIds=new Set([...serverRemittances.map(row=>row.id),...(current.auditLogs||[]).filter(row=>(row.action==='Responsáveis por função'||row.action==='Padronização de identificação')).map(row=>row.id)]);
    const auditLogs=[...(current.auditLogs||[]).filter(row=>routingIds.has(row.id)),...(payload.task.auditLogs||[]).filter(row=>!routingIds.has(row.id))];
-   tx.update(ref,{...payload,task:clean({...payload.task,workflowParticipants:current.workflowParticipants,...(serverRemittances.length?{remittances:serverRemittances}:{}),auditLogs})});
+   tx.update(ref,{...payload,task:clean({...payload.task,processNumber:current.processNumber,workflowParticipants:current.workflowParticipants,...(serverRemittances.length?{remittances:serverRemittances}:{}),auditLogs})});
   });
  }else{
-  await setDoc(doc(processes,task.id),payload);
+  return (await createProcessesWithIdentity([task],actor,true))[0];
  }
 }
 export async function deleteSharedProcess(id:string,archive?:{user:string;timestamp:string;excludeDemo:boolean}){
@@ -50,11 +52,7 @@ export async function migrateLocalProcesses(tasks:ProcessTask[]){
  const ids=new Set(snapshot.docs.map(d=>d.id));
  const unique=Array.from(new Map(tasks.filter(t=>t.id).map(t=>[t.id,t])).values());
  const missing=unique.filter(t=>!ids.has(t.id));
- for(let i=0;i<missing.length;i+=150){
-  const batch=writeBatch(accessDb);
-  for(const task of missing.slice(i,i+300))batch.set(doc(processes,task.id),{task:clean(task),updatedAt:new Date().toISOString()});
-  await batch.commit();
- }
+ for(let i=0;i<missing.length;i+=100)await createProcessesWithIdentity(missing.slice(i,i+100),'Importação de processos locais');
  return {added:missing.length,skipped:unique.length-missing.length};
 }
 

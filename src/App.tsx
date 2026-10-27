@@ -1,3 +1,4 @@
+import {standardizeExistingProcesses} from './services/processIdentity';
 import {importAssociatedCsvProcesses,importNewBackupProcesses} from './services/administrativeCsvImport';
 import {SimulationView} from './components/SimulationView';
 import {resolveSimulationTab} from './utils/simulationNavigation';
@@ -677,14 +678,10 @@ export function App() {
 
   const handleCreateTask = async (newTask: ProcessTask):Promise<boolean> => {
     if (!authorizeProcessAction(currentUser, 'create')) { window.alert('Você não possui permissão para esta operação. Solicite autorização ao administrador.'); return false; }
-    if (processNumberExists(tasks, newTask.processNumber)) {
-      window.alert('O número deste processo já existe. Reabra o cadastro para gerar um novo identificador.');
-      return false;
-    }
     if(!sharedReady||clearingShared.current){window.alert('Aguarde a conexão com o Firestore antes de cadastrar.');return false;}
     creatingIds.current.add(newTask.id);
     try {
-      await saveSharedProcess(newTask,false);
+      newTask=(await saveSharedProcess(newTask,false,currentUser.name))!;
     } catch(err) {
       setSharedError('Falha ao criar processo no Firestore: '+(err instanceof Error?err.message:String(err)));
       return false;
@@ -1129,6 +1126,7 @@ export function App() {
           onGoogleSignOut={handleGoogleSignOut}
           onSetLinkedSpreadsheet={handleSetLinkedSpreadsheet}
           onSetAutoSync={handleSetAutoSync}
+          onStandardizeProcesses={async()=>{if(currentUser.role!=='Administrador'||!sharedReady||sharedError)throw Error('Aguarde a conexão com a base compartilhada.');return standardizeExistingProcesses(currentUser);}}
           onImportBackupTasks={async incoming=>{
             if(currentUser.role!=='Administrador'||!sharedReady||sharedError)throw Error('Aguarde a conexão com a base compartilhada antes de importar.');
             return importNewBackupProcesses(incoming,currentUser);
