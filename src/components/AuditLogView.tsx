@@ -1,3 +1,4 @@
+import {SearchableSelect} from './SearchableSelect';
 import React, { useState } from 'react';
 import { ShieldCheck, Search } from 'lucide-react';
 import type {AuditEvent,ArchivedProcess} from '../services/sharedAudit';
@@ -75,7 +76,7 @@ export const AuditLogView: React.FC<AuditLogViewProps> = ({ tasks, sharedEvents=
           </div>
 
           <div>
-            <select
+            <SearchableSelect
               value={filterAction}
               onChange={(e) => setFilterAction(e.target.value)}
               className="w-full py-2 px-3 text-xs bg-slate-50 border border-slate-300 rounded-lg text-slate-800"
@@ -90,7 +91,7 @@ export const AuditLogView: React.FC<AuditLogViewProps> = ({ tasks, sharedEvents=
               <option value="Comentário">Comentários</option>
               <option value="Documento">Documentos & Versões</option>
               <option value="Pendência">Pendências</option>
-            </select>
+            </SearchableSelect>
           </div>
         </div>
       </div>

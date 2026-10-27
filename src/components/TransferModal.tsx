@@ -1,3 +1,4 @@
+import {SearchableSelect} from './SearchableSelect';
 import React, { useState } from 'react';
 import { X, ArrowRightLeft, AlertTriangle } from 'lucide-react';
 import { ProcessTask } from '../types';
@@ -72,7 +73,7 @@ export const TransferModal: React.FC<TransferModalProps> = ({
             <label className="block text-xs font-bold text-slate-700 mb-1">
               Novo Responsável *
             </label>
-            <select
+            <SearchableSelect
               value={selectedUser}
               onChange={(e) => setSelectedUser(e.target.value)}
               className="w-full text-xs p-2.5 bg-slate-50 border border-slate-300 rounded-lg focus:bg-white focus:ring-2 focus:ring-indigo-500 font-semibold"
@@ -83,7 +84,7 @@ export const TransferModal: React.FC<TransferModalProps> = ({
                   {u.name} — {u.department} ({u.role}) {u.name === task.currentAssignee ? '(Atual)' : ''}
                 </option>
               ))}
-            </select>
+            </SearchableSelect>
             {targetUserObj && (
               <p className="text-[11px] text-indigo-600 mt-1">
                 O departamento será sincronizado automaticamente para "{targetUserObj.department}".

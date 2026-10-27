@@ -1,3 +1,4 @@
+import {SearchableSelect} from '../SearchableSelect';
 import React,{useState} from 'react';
 import {ACCESS_ROLES,PROCESS_PERMISSIONS} from '../../services/accessPolicy';
 import type {AccountProfile,Department} from '../../services/accessPolicy';
@@ -31,8 +32,8 @@ export function UsernameAccountSection({departments,busy,credentials,onCreate,on
    <div className="grid gap-3 sm:grid-cols-2">
     <label className="text-sm">Nome completo<input required maxLength={120} value={name} onChange={e=>setName(e.target.value)} className="mt-1 w-full rounded border p-2"/></label>
     <label className="text-sm">Nome de usuário<input required minLength={4} maxLength={32} autoComplete="off" value={username} onChange={e=>setUsername(e.target.value)} placeholder="ex.: joao_silva" className="mt-1 w-full rounded border p-2"/><span className="text-xs text-slate-500">4 a 32 caracteres: letras sem acento, números, _ e -. Comece por uma letra.</span></label>
-    <label className="text-sm">Perfil<select value={role} onChange={e=>setRole(e.target.value as AccountProfile['role'])} className="mt-1 w-full rounded border p-2">{ACCESS_ROLES.filter(r=>r!=='Administrador').map(r=><option key={r}>{r}</option>)}</select></label>
-    <label className="text-sm">Departamento<select required value={departmentId} onChange={e=>setDepartmentId(e.target.value)} className="mt-1 w-full rounded border p-2"><option value="">Selecione</option>{departments.filter(d=>d.active).map(d=><option key={d.id} value={d.id}>{d.name}</option>)}</select></label>
+    <label className="text-sm">Perfil<SearchableSelect value={role} onChange={e=>setRole(e.target.value as AccountProfile['role'])} className="mt-1 w-full rounded border p-2">{ACCESS_ROLES.filter(r=>r!=='Administrador').map(r=><option key={r}>{r}</option>)}</SearchableSelect></label>
+    <label className="text-sm">Departamento<SearchableSelect required value={departmentId} onChange={e=>setDepartmentId(e.target.value)} className="mt-1 w-full rounded border p-2"><option value="">Selecione</option>{departments.filter(d=>d.active).map(d=><option key={d.id} value={d.id}>{d.name}</option>)}</SearchableSelect></label>
    </div>
    <fieldset className="rounded border p-3"><legend className="text-sm font-bold">Permissões individuais</legend><div className="grid gap-2 sm:grid-cols-2">{PROCESS_PERMISSIONS.map(p=><label key={p.id} className="flex gap-2 text-sm"><input type="checkbox" checked={processPermissions.includes(p.id)} onChange={e=>setProcessPermissions(old=>e.target.checked?[...old,p.id]:old.filter(id=>id!==p.id))}/>{p.label}</label>)}</div></fieldset>
    <button type="submit" disabled={busy||!validUsername(normalized)||!name.trim()||!departmentId} className="rounded bg-blue-800 px-4 py-3 text-sm font-bold text-white disabled:opacity-50">Criar usuário e gerar senha provisória</button>

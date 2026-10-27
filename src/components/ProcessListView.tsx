@@ -1,3 +1,4 @@
+import {SearchableSelect} from './SearchableSelect';
 import {BatchRemittancePanel} from './BatchRemittancePanel';
 import type {ForwardProcesses} from './BatchRemittancePanel';
 import {selectedVisibleProcesses} from '../utils/processRemittance';
@@ -211,7 +212,7 @@ export const ProcessListView: React.FC<ProcessListViewProps> = ({
   useEffect(()=>{const visible=new Set<string>(JSON.parse(visibleIdsKey));setSelectedIds(old=>old.filter(id=>visible.has(id)));},[visibleIdsKey]);
   return (
     <div className="space-y-4 pb-12">
-      {onForwardProcesses&&<><BatchRemittancePanel tasks={visibleSelection} onForward={onForwardProcesses} onClear={ids=>setSelectedIds(old=>ids?old.filter(id=>!ids.includes(id)):[])}/><label className="block text-xs">Demandas encaminhadas<select aria-label="Filtrar demandas por destino" value={remittanceFilter} onChange={e=>setRemittanceFilter(e.target.value)} className="ml-2 rounded border p-2"><option value="">Todos os processos</option><option>Arquivo Geral</option><option>Depto Financeiro</option></select></label></>}
+      {onForwardProcesses&&<><BatchRemittancePanel tasks={visibleSelection} onForward={onForwardProcesses} onClear={ids=>setSelectedIds(old=>ids?old.filter(id=>!ids.includes(id)):[])}/><label className="block text-xs">Demandas encaminhadas<SearchableSelect aria-label="Filtrar demandas por destino" value={remittanceFilter} onChange={e=>setRemittanceFilter(e.target.value)} className="ml-2 rounded border p-2"><option value="">Todos os processos</option><option>Arquivo Geral</option><option>Depto Financeiro</option></SearchableSelect></label></>}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 bg-white p-4 rounded-xl border border-slate-200 shadow-xs">
         <div>
           <h1 className="text-xl font-black text-slate-900 tracking-tight flex items-center gap-2">
@@ -315,7 +316,7 @@ export const ProcessListView: React.FC<ProcessListViewProps> = ({
           </div>
 
           <div>
-            <select
+            <SearchableSelect
               value={filterStage}
               onChange={(e) => setFilterStage(e.target.value)}
               className="w-full py-2 px-3 text-xs bg-slate-50 border border-slate-300 rounded-lg text-slate-900 focus:bg-white focus:outline-none focus:ring-2 focus:ring-indigo-500"
@@ -326,11 +327,11 @@ export const ProcessListView: React.FC<ProcessListViewProps> = ({
                   {s.order}. {s.name}
                 </option>
               ))}
-            </select>
+            </SearchableSelect>
           </div>
 
           <div>
-            <select
+            <SearchableSelect
               value={filterAssignee}
               onChange={(e) => setFilterAssignee(e.target.value)}
               className="w-full py-2 px-3 text-xs bg-slate-50 border border-slate-300 rounded-lg text-slate-900 focus:bg-white focus:outline-none focus:ring-2 focus:ring-indigo-500"
@@ -341,11 +342,11 @@ export const ProcessListView: React.FC<ProcessListViewProps> = ({
                   {u.name} ({u.department})
                 </option>
               ))}
-            </select>
+            </SearchableSelect>
           </div>
 
           <div>
-            <select
+            <SearchableSelect
               value={filterSLA}
               onChange={(e) => setFilterSLA(e.target.value)}
               className="w-full py-2 px-3 text-xs bg-slate-50 border border-slate-300 rounded-lg text-slate-900 focus:bg-white focus:outline-none focus:ring-2 focus:ring-indigo-500 font-semibold"
@@ -357,7 +358,7 @@ export const ProcessListView: React.FC<ProcessListViewProps> = ({
               <option value="prazo_vencido">🔴 PRAZO VENCIDO (Total)</option>
               <option value="vencidos_24h">⛔ Vencidos há mais de 24h</option>
               <option value="vencidos_48h">🔥 Vencidos há mais de 48h</option>
-            </select>
+            </SearchableSelect>
           </div>
         </div>
 
@@ -385,7 +386,7 @@ export const ProcessListView: React.FC<ProcessListViewProps> = ({
           <div className="pt-3 border-t border-slate-200 grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3">
             <div>
               <label className="block text-[11px] font-bold text-slate-600 mb-1">Empreendimento</label>
-              <select
+              <SearchableSelect
                 value={filterEnterprise}
                 onChange={(e) => setFilterEnterprise(e.target.value)}
                 className="w-full py-1.5 px-2 text-xs bg-slate-50 border border-slate-300 rounded-lg text-slate-900"
@@ -396,7 +397,7 @@ export const ProcessListView: React.FC<ProcessListViewProps> = ({
                     {e}
                   </option>
                 ))}
-              </select>
+              </SearchableSelect>
             </div>
 
             <div>
@@ -423,7 +424,7 @@ export const ProcessListView: React.FC<ProcessListViewProps> = ({
 
             <div>
               <label className="block text-[11px] font-bold text-slate-600 mb-1">Prioridade</label>
-              <select
+              <SearchableSelect
                 value={filterPriority}
                 onChange={(e) => setFilterPriority(e.target.value)}
                 className="w-full py-1.5 px-2 text-xs bg-slate-50 border border-slate-300 rounded-lg text-slate-900"
@@ -433,12 +434,12 @@ export const ProcessListView: React.FC<ProcessListViewProps> = ({
                 <option value="normal">Normal</option>
                 <option value="alta">Alta</option>
                 <option value="urgente">Urgente</option>
-              </select>
+              </SearchableSelect>
             </div>
 
             <div>
               <label className="block text-[11px] font-bold text-slate-600 mb-1">Departamento</label>
-              <select
+              <SearchableSelect
                 value={filterDepartment}
                 onChange={(e) => setFilterDepartment(e.target.value)}
                 className="w-full py-1.5 px-2 text-xs bg-slate-50 border border-slate-300 rounded-lg text-slate-900"
@@ -449,12 +450,12 @@ export const ProcessListView: React.FC<ProcessListViewProps> = ({
                     {d}
                   </option>
                 ))}
-              </select>
+              </SearchableSelect>
             </div>
 
             <div>
               <label className="block text-[11px] font-bold text-slate-600 mb-1">SPE / Construtora</label>
-              <select
+              <SearchableSelect
                 value={filterSpe}
                 onChange={(e) => setFilterSpe(e.target.value)}
                 className="w-full py-1.5 px-2 text-xs bg-slate-50 border border-slate-300 rounded-lg text-slate-900"
@@ -465,7 +466,7 @@ export const ProcessListView: React.FC<ProcessListViewProps> = ({
                     {s}
                   </option>
                 ))}
-              </select>
+              </SearchableSelect>
             </div>
           </div>
         )}

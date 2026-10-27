@@ -1,3 +1,4 @@
+import {SearchableSelect} from './SearchableSelect';
 import {CpfCnpjInput} from './CpfCnpjInput';
 import React, { useState } from 'react';
 import {
@@ -442,14 +443,14 @@ export const AcordoJuridicoTab: React.FC<AcordoJuridicoTabProps> = ({
                 Benfeitorias e laudo de vistoria
               </span>
             </div>
-            <select
+            <SearchableSelect
               value={hasConstruction ? 'sim' : 'nao'}
               onChange={(e) => setHasConstruction(e.target.value === 'sim')}
               className="text-xs font-semibold px-2 py-1 rounded border border-slate-300 bg-white"
             >
               <option value="nao">Não</option>
               <option value="sim">Sim</option>
-            </select>
+            </SearchableSelect>
           </div>
 
           {/* Pagamento de IPTU no processo */}
@@ -463,14 +464,14 @@ export const AcordoJuridicoTab: React.FC<AcordoJuridicoTabProps> = ({
                 Guia a ser paga pela empresa
               </span>
             </div>
-            <select
+            <SearchableSelect
               value={hasIptuPayment ? 'sim' : 'nao'}
               onChange={(e) => setHasIptuPayment(e.target.value === 'sim')}
               className="text-xs font-semibold px-2 py-1 rounded border border-slate-300 bg-white"
             >
               <option value="sim">Sim</option>
               <option value="nao">Não</option>
-            </select>
+            </SearchableSelect>
           </div>
 
           {/* Motivo do Distrato */}
@@ -949,7 +950,7 @@ export const AcordoJuridicoTab: React.FC<AcordoJuridicoTabProps> = ({
             <label className="block text-xs font-semibold text-slate-700 mb-1">
               Referência do Acordo (Texto)
             </label>
-            <select
+            <SearchableSelect
               value={agreementReferenceType}
               onChange={(e) => setAgreementReferenceType(e.target.value)}
               className="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg font-semibold"
@@ -958,7 +959,7 @@ export const AcordoJuridicoTab: React.FC<AcordoJuridicoTabProps> = ({
               <option value="ACORDO EXTRAJUDICIAL">REF ACORDO EXTRAJUDICIAL</option>
               <option value="DISTRATO">REF DISTRATO</option>
               <option value="DISTRATO JUDICIAL">REF DISTRATO JUDICIAL</option>
-            </select>
+            </SearchableSelect>
             <span className="text-[10px] text-slate-400">Classificação no comentário de pagamento</span>
           </div>
 
@@ -1163,7 +1164,7 @@ export const AcordoJuridicoTab: React.FC<AcordoJuridicoTabProps> = ({
               </div>
               <div>
                 <label className="block text-slate-600 mb-1">Modalidade</label>
-                <select
+                <SearchableSelect
                   value={secondPaymentMethod}
                   onChange={(e) => setSecondPaymentMethod(e.target.value)}
                   className="w-full px-2.5 py-1.5 border border-slate-300 rounded-md bg-white font-semibold"
@@ -1171,7 +1172,7 @@ export const AcordoJuridicoTab: React.FC<AcordoJuridicoTabProps> = ({
                   <option value="TRANSFERÊNCIA BANCÁRIA">TRANSFERÊNCIA BANCÁRIA</option>
                   <option value="PIX">PIX</option>
                   <option value="TED">TED</option>
-                </select>
+                </SearchableSelect>
               </div>
               <div>
                 <label className="block text-slate-600 mb-1">Banco</label>

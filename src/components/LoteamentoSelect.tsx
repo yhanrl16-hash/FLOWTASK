@@ -1,3 +1,4 @@
+import {SearchableSelect} from './SearchableSelect';
 import React from 'react';
 import {useFormCatalog} from './ConfiguredProcessFields';
 import {getLoteamentoOptions,resolveLoteamentoOption} from '../services/formCatalog';
@@ -20,7 +21,7 @@ export function LoteamentoSelect({
  const normalized=resolveLoteamentoOption(value,catalog);
  const unknown=value.trim().length>0 && !options.includes(normalized);
  return <div className="min-w-0">
-  <select
+  <SearchableSelect
    data-collab-field="loteamento"
    id={id}
    aria-label={ariaLabel}
@@ -32,7 +33,7 @@ export function LoteamentoSelect({
    <option value="">Selecione o loteamento (opcional)</option>
    {unknown&&<option value={normalized}>{normalized} (valor do cadastro — confira)</option>}
    {options.map(option=><option key={option} value={option}>{option}</option>)}
-  </select>
+  </SearchableSelect>
   {unknown&&<p className="mt-1 text-[11px] text-amber-800">Valor existente ou importado, fora da lista atual. Para padronizar, selecione um loteamento ou cadastre a opção em Configurações gerais.</p>}
  </div>;
 }

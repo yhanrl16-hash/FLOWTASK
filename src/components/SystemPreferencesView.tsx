@@ -1,3 +1,4 @@
+import {SearchableSelect} from './SearchableSelect';
 import React, {useEffect,useState} from 'react';
 import {doc,onSnapshot,setDoc} from 'firebase/firestore';
 import {accessDb} from '../services/accountAccess';
@@ -73,7 +74,7 @@ export const SystemPreferencesView:React.FC<{isAdmin:boolean}>=({isAdmin})=>{
     const options=key==='theme'?[['light','Claro'],['dark','Escuro']]:key==='defaultDivisor'?[[360,'360 dias'],[365,'365 dias']]:key==='sheetsConflictPolicy'?[['manual','Revisão manual'],['firestore','Priorizar Firestore']]:null;
     return <label key={key} className="block text-sm font-medium text-slate-700">{labels[key]}
      {typeof current==='boolean'?<input className="ml-3 h-4 w-4 align-middle" type="checkbox" checked={current} disabled={!isAdmin||!ready} onChange={e=>change(key,e.target.checked)}/>:
-      options?<select className="mt-1 block w-full rounded border bg-white p-2" value={String(current)} disabled={!isAdmin||!ready} onChange={e=>change(key,key==='defaultDivisor'?Number(e.target.value) as 360|365:e.target.value as Options[keyof Options])}>{options.map(([v,label])=><option key={v} value={v}>{label}</option>)}</select>:
+      options?<SearchableSelect className="mt-1 block w-full rounded border bg-white p-2" value={String(current)} disabled={!isAdmin||!ready} onChange={e=>change(key,key==='defaultDivisor'?Number(e.target.value) as 360|365:e.target.value as Options[keyof Options])}>{options.map(([v,label])=><option key={v} value={v}>{label}</option>)}</SearchableSelect>:
       <input className="mt-1 block w-full rounded border bg-white p-2" type="number" min={numeric[key]?.[0]} max={numeric[key]?.[1]} value={Number(current)} disabled={!isAdmin||!ready} onChange={e=>{const range=numeric[key];const n=Number(e.target.value);if(range&&Number.isFinite(n))change(key,Math.min(range[1],Math.max(range[0],n)));}}/>}
     </label>;
    })}

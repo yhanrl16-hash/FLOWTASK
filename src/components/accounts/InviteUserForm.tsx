@@ -1,3 +1,4 @@
+import {SearchableSelect} from '../SearchableSelect';
 import React from 'react';
 import type {AccountProfile,Department} from '../../services/accessPolicy';
 import {ACCESS_ROLES,PROCESS_PERMISSIONS} from '../../services/accessPolicy';
@@ -24,8 +25,8 @@ export function InviteUserForm(props:Props){
   <div className="grid gap-3 sm:grid-cols-2">
    <label className="text-xs">Nome<input value={name} onChange={e=>props.onNameChange(e.target.value)} required maxLength={120} className="mt-1 w-full rounded-lg border border-slate-300 bg-white p-2 text-sm"/></label>
    <label className="text-xs">E-mail de login<input type="email" value={email} onChange={e=>props.onEmailChange(e.target.value)} required className="mt-1 w-full rounded-lg border border-slate-300 bg-white p-2 text-sm"/></label>
-   <label className="text-xs">Perfil<select value={role} onChange={e=>props.onRoleChange(e.target.value as AccountProfile['role'])} className="mt-1 w-full rounded-lg border border-slate-300 bg-white p-2 text-sm">{ACCESS_ROLES.map(r=><option key={r}>{r}</option>)}</select></label>
-   <label className="text-xs">Departamento<select required value={department} onChange={e=>props.onDepartmentChange(e.target.value)} className="mt-1 w-full rounded-lg border border-slate-300 bg-white p-2 text-sm"><option value="">Selecione</option>{departments.filter(d=>d.active).map(d=><option key={d.id}>{d.name}</option>)}</select></label>
+   <label className="text-xs">Perfil<SearchableSelect value={role} onChange={e=>props.onRoleChange(e.target.value as AccountProfile['role'])} className="mt-1 w-full rounded-lg border border-slate-300 bg-white p-2 text-sm">{ACCESS_ROLES.map(r=><option key={r}>{r}</option>)}</SearchableSelect></label>
+   <label className="text-xs">Departamento<SearchableSelect required value={department} onChange={e=>props.onDepartmentChange(e.target.value)} className="mt-1 w-full rounded-lg border border-slate-300 bg-white p-2 text-sm"><option value="">Selecione</option>{departments.filter(d=>d.active).map(d=><option key={d.id}>{d.name}</option>)}</SearchableSelect></label>
   </div>
   <fieldset className="rounded-lg border p-3">
    <legend className="px-1 text-sm font-bold">Permissões individuais do processo</legend>

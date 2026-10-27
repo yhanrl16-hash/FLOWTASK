@@ -1,3 +1,4 @@
+import {SearchableSelect} from './SearchableSelect';
 import {CommentSupplierSelect} from './CommentSupplierSelect';
 import {addCommentSupplier,commentSupplierOptions,loadCommentSuppliers,saveCommentSuppliers} from '../utils/commentSuppliers';
 import React,{useMemo,useState} from 'react';
@@ -52,10 +53,10 @@ export function MunicipalTitleFeeGenerator({task,userId}:{task?:ProcessTask;user
       : field.key==='descricaoInsumo'
       ? <label key={field.key} className="min-w-0 text-xs font-semibold text-slate-700">
           {field.label}
-          <select aria-label={field.label} required value={values.descricaoInsumo||''} onChange={event=>change('descricaoInsumo',event.target.value)} className="mt-1 block w-full min-w-0 rounded-lg border border-slate-300 bg-white p-2 text-sm font-normal text-slate-900 focus:border-indigo-500 focus:outline-none focus:ring-1 focus:ring-indigo-500">
+          <SearchableSelect aria-label={field.label} required value={values.descricaoInsumo||''} onChange={event=>change('descricaoInsumo',event.target.value)} className="mt-1 block w-full min-w-0 rounded-lg border border-slate-300 bg-white p-2 text-sm font-normal text-slate-900 focus:border-indigo-500 focus:outline-none focus:ring-1 focus:ring-indigo-500">
             <option value="">Selecione uma categoria</option>
             {DESCRICAO_INSUMO_OPTIONS.map(option=><option key={option} value={option}>{option}</option>)}
-          </select>
+          </SearchableSelect>
         </label>
       : field.key==='loteamento'
       ? <div key={field.key} className="min-w-0 text-xs font-semibold text-slate-700">

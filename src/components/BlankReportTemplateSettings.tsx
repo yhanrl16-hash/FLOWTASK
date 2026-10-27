@@ -1,3 +1,4 @@
+import {SearchableSelect} from './SearchableSelect';
 import React,{useState} from 'react';
 import {FileDown,FileText,ShieldCheck} from 'lucide-react';
 import {
@@ -34,17 +35,17 @@ export function BlankReportTemplateSettings(){
   <div className="grid gap-4 rounded-xl border border-slate-200 bg-slate-50 p-4 sm:grid-cols-2">
    <label className="text-sm font-semibold text-slate-700">
     Modelo do relatório
-    <select aria-label="Modelo de relatório em branco" value={reportType} onChange={event=>{setReportType(event.target.value as BlankReportType);setNotice('');}}
+    <SearchableSelect aria-label="Modelo de relatório em branco" value={reportType} onChange={event=>{setReportType(event.target.value as BlankReportType);setNotice('');}}
       className="mt-2 block w-full rounded-lg border border-slate-300 bg-white px-3 py-2.5 text-sm font-normal focus:border-indigo-600 focus:outline-none">
      {BLANK_REPORT_TYPES.map(item=><option key={item.id} value={item.id}>{item.label}</option>)}
-    </select>
+    </SearchableSelect>
    </label>
    <label className="text-sm font-semibold text-slate-700">
     Tipo de processo
-    <select aria-label="Tipo de processo do modelo em branco" value={category} onChange={event=>{setCategory(event.target.value as BlankReportCategory);setNotice('');}}
+    <SearchableSelect aria-label="Tipo de processo do modelo em branco" value={category} onChange={event=>{setCategory(event.target.value as BlankReportCategory);setNotice('');}}
       className="mt-2 block w-full rounded-lg border border-slate-300 bg-white px-3 py-2.5 text-sm font-normal focus:border-indigo-600 focus:outline-none">
      {BLANK_REPORT_CATEGORIES.map(item=><option key={item.id} value={item.id}>{item.label}</option>)}
-    </select>
+    </SearchableSelect>
    </label>
   </div>
   <div className="space-y-3">
