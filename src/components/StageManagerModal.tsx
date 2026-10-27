@@ -32,6 +32,11 @@ export const StageManagerModal: React.FC<StageManagerModalProps> = ({
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
 
   const isAdmin = currentUser.role === 'Administrador';
+  const setGroup = (id: string, sidebarGroup: NonNullable<Stage['sidebarGroup']>) => {
+    const updated = localStages.map(stage => stage.id === id ? {...stage, sidebarGroup} : stage);
+    setLocalStages(updated);
+    onUpdateStages(updated);
+  };
 
   const handleMoveUp = (index: number) => {
     if (index === 0) return;
@@ -78,6 +83,7 @@ export const StageManagerModal: React.FC<StageManagerModalProps> = ({
       color: '#6366f1',
       badgeBg: 'bg-indigo-50 border-indigo-200 text-indigo-700',
       badgeText: 'text-indigo-700',
+      sidebarGroup: 'processes',
     };
 
     const updated = [...localStages, newStage];
@@ -112,7 +118,7 @@ export const StageManagerModal: React.FC<StageManagerModalProps> = ({
                 Configuração de Etapas do Processo
               </h3>
               <p className="text-xs text-slate-300">
-                Criar, editar, excluir ou reorganizar a esteira de etapas (SLA 48h).
+                Crie etapas e escolha em qual aba lateral serão exibidas. Isso não muda os prazos do fluxo.
               </p>
             </div>
           </div>
@@ -204,6 +210,11 @@ export const StageManagerModal: React.FC<StageManagerModalProps> = ({
                   )}
                 </div>
 
+                <label className="flex min-w-0 flex-col gap-1 text-[10px] font-semibold text-slate-600">Aba lateral
+                  <select aria-label={`Aba lateral da etapa ${stage.name}`} disabled={!isAdmin} value={stage.sidebarGroup ?? (stage.isPaymentStage ? 'payments' : stage.isApprovalStage ? 'approvals' : stage.isFinal ? 'completed' : 'processes')} onChange={e=>setGroup(stage.id,e.target.value as NonNullable<Stage['sidebarGroup']>)} className="max-w-40 rounded border border-slate-300 bg-white p-1.5 text-xs">
+                    <option value="processes">Processos</option><option value="payments">Controle de Pagamento &amp; Liquidação</option><option value="approvals">Aguardando Aprovação</option><option value="completed">Finalizados</option>
+                  </select>
+                </label>
                 {isAdmin && (
                   <div className="flex items-center gap-1 shrink-0">
                     <button
