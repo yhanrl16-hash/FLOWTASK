@@ -1,0 +1,76 @@
+import React, { useMemo, useState } from 'react';
+import { CalendarDays, ChevronLeft, ChevronRight, Search } from 'lucide-react';
+import type { ProcessTask } from '../types';
+
+type CalendarEvent = { id: string; task: ProcessTask; date: string; label: string; amount?: number; paid?: boolean; kind: 'parcela' | 'prazo' | 'pagamento' };
+const validDay = (raw?: string): string | null => {
+  if (!raw) return null;
+  const day = raw.slice(0, 10);
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(day)) return null;
+  const date = new Date(day + 'T12:00:00');
+  return !Number.isNaN(date.getTime()) && date.toISOString().slice(0, 10) === day ? day : null;
+};
+const money = (value?: number) => value === undefined ? '' : value.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
+const dateLabel = (day: string) => day.split('-').reverse().join('/');
+const localDay = (date: Date) => [date.getFullYear(), String(date.getMonth() + 1).padStart(2, '0'), String(date.getDate()).padStart(2, '0')].join('-');
+
+export function buildProcessCalendarEvents(tasks: ProcessTask[]): CalendarEvent[] {
+  const events: CalendarEvent[] = [];
+  for (const task of tasks) {
+    const add = (raw: string | undefined, label: string, kind: CalendarEvent['kind'], key: string, amount?: number, paid?: boolean) => {
+      const day = validDay(raw);
+      if (day) events.push({ id: task.id + ':' + key, task, date: day, label, kind, amount: Number.isFinite(amount) ? amount : undefined, paid });
+    };
+    const agreement = task.agreementData;
+    const admin = task.adminCancellationData;
+    const applicant = agreement?.applicantInstallments ?? [];
+    const lawyer = agreement?.lawyerInstallments ?? [];
+    for (const installment of applicant) add(installment.dueDate, 'Acordo · requerente · parcela ' + installment.number, 'parcela', 'applicant-' + installment.number, installment.amount, installment.status === 'Pago');
+    for (const installment of lawyer) add(installment.dueDate, 'Acordo · advogado · parcela ' + installment.number, 'parcela', 'lawyer-' + installment.number, installment.amount, installment.status === 'Pago');
+    if (!applicant.length) add(agreement?.firstDueDate, 'Acordo · 1ª parcela do requerente', 'parcela', 'applicant-first', agreement?.installmentAmount);
+    if (!lawyer.length) add(agreement?.lawyerFirstDueDate, 'Acordo · 1ª parcela do advogado', 'parcela', 'lawyer-first', agreement?.lawyerInstallmentAmount);
+    add(admin?.refundFirstDueDate, 'Restituição · 1ª parcela', 'parcela', 'refund-first', admin?.refundInstallmentAmount);
+    for (const [i, installment] of (admin?.overdueInstallments ?? []).entries()) add(installment.dueDate, 'Parcela inadimplente ' + installment.number, 'parcela', 'overdue-' + i, installment.amount);
+    for (const [i, installment] of (admin?.notificationInstallments ?? []).entries()) add(installment.dueDate, 'Notificação administrativa · parcela ' + installment.number, 'parcela', 'notice-' + i, installment.amount);
+    add(admin?.refundFinalDueDate, 'Prazo final de restituição', 'prazo', 'refund-final');
+    add(task.paymentDate, 'Pagamento · data prevista/registrada', 'pagamento', 'payment');
+    add(task.expectedEndAt, 'Prazo previsto do processo', 'prazo', 'process-deadline');
+  }
+  return events.sort((a, b) => a.date.localeCompare(b.date) || a.task.processNumber.localeCompare(b.task.processNumber));
+}
+
+export function CalendarView({ tasks, onOpenTask }: { tasks: ProcessTask[]; onOpenTask: (task: ProcessTask) => void }) {
+  const today = localDay(new Date());
+  const [month, setMonth] = useState(() => new Date().getMonth());
+  const [year, setYear] = useState(() => new Date().getFullYear());
+  const [selected, setSelected] = useState<string | null>(null);
+  const [search, setSearch] = useState('');
+  const [kind, setKind] = useState('todos');
+  const all = useMemo(() => buildProcessCalendarEvents(tasks), [tasks]);
+  const filtered = useMemo(() => all.filter(event => (kind === 'todos' || event.kind === kind) && [event.task.processNumber, event.task.clientName, event.task.taskName, event.label].some(value => value.toLocaleLowerCase('pt-BR').includes(search.toLocaleLowerCase('pt-BR')))), [all, kind, search]);
+  const changeMonth = (delta: number) => { const next = new Date(year, month + delta, 1); setYear(next.getFullYear()); setMonth(next.getMonth()); setSelected(null); };
+  const offset = (new Date(year, month, 1).getDay() + 6) % 7;
+  const lastDay = new Date(year, month + 1, 0).getDate();
+  const prefix = year + '-' + String(month + 1).padStart(2, '0') + '-';
+  const visible = filtered.filter(event => event.date.startsWith(prefix));
+  const shown = selected ? visible.filter(event => event.date === selected) : visible;
+  const outstanding = visible.filter(event => !event.paid && event.kind === 'parcela');
+  const overdue = outstanding.filter(event => event.date < today);
+  const displayMonth = new Date(year, month, 1).toLocaleDateString('pt-BR', { month: 'long', year: 'numeric' });
+  return <div className="mx-auto max-w-7xl space-y-5">
+    <header><h1 className="flex items-center gap-2 text-2xl font-bold text-slate-900"><CalendarDays aria-hidden="true" className="h-6 w-6 text-blue-700"/> Calendário de vencimentos</h1><p className="mt-1 text-sm text-slate-600">Parcelas, restituições, pagamentos e prazos vinculados aos processos. Datas não cadastradas não são estimadas.</p></header>
+    <div className="grid gap-3 sm:grid-cols-3">{[['Compromissos no mês', visible.length], ['Parcelas sem baixa confirmada', outstanding.length], ['Parcelas vencidas sem baixa', overdue.length]].map(([label, value]) => <div key={label} className="rounded-xl border border-slate-200 bg-white p-4"><p className="text-sm text-slate-600">{label}</p><strong className="text-2xl text-blue-950">{value}</strong></div>)}</div>
+    <div className="flex flex-wrap items-center gap-3 rounded-xl border border-slate-200 bg-white p-4">
+      <label className="relative min-w-48 flex-1"><span className="sr-only">Buscar processo ou cliente</span><Search aria-hidden="true" className="absolute left-3 top-2.5 h-4 w-4 text-slate-400"/><input value={search} onChange={e=>setSearch(e.target.value)} placeholder="Buscar processo, cliente ou evento" className="w-full rounded-lg border border-slate-300 py-2 pl-9 pr-3 text-sm"/></label>
+      <label className="text-sm text-slate-600">Tipo <select value={kind} onChange={e=>setKind(e.target.value)} className="ml-2 rounded-lg border border-slate-300 bg-white p-2"><option value="todos">Todos</option><option value="parcela">Parcelas</option><option value="pagamento">Pagamentos</option><option value="prazo">Prazos</option></select></label>
+      <button className="rounded-lg border border-slate-300 px-3 py-2 text-sm" onClick={()=>{const now = new Date();setMonth(now.getMonth());setYear(now.getFullYear());setSelected(null);}}>Hoje</button>
+    </div>
+    <section className="overflow-hidden rounded-xl border border-slate-200 bg-white" aria-label="Calendário mensal">
+      <div className="flex items-center justify-between border-b border-slate-200 p-4"><button aria-label="Mês anterior" className="rounded-lg p-2 hover:bg-slate-100" onClick={()=>changeMonth(-1)}><ChevronLeft/></button><h2 className="text-lg font-bold capitalize text-blue-950">{displayMonth}</h2><button aria-label="Próximo mês" className="rounded-lg p-2 hover:bg-slate-100" onClick={()=>changeMonth(1)}><ChevronRight/></button></div>
+      <div className="grid grid-cols-7 border-b bg-slate-50 text-center text-xs font-bold text-slate-600">{['Seg','Ter','Qua','Qui','Sex','Sáb','Dom'].map(day=><div key={day} className="p-2">{day}</div>)}</div>
+      <div className="grid grid-cols-7">{Array.from({length: Math.ceil((offset + lastDay)/7)*7}, (_,i) => {const day=i-offset+1;const date=prefix+String(day).padStart(2,'0');const events=visible.filter(event=>event.date===date);return day<1||day>lastDay?<div key={i} className="min-h-20 border-b border-r bg-slate-50/70"/>:<button key={date} type="button" aria-label={dateLabel(date)+', '+events.length+' compromissos'} aria-pressed={selected===date} onClick={()=>setSelected(selected===date?null:date)} className={'min-h-20 border-b border-r p-1.5 text-left align-top hover:bg-blue-50 focus-visible:outline focus-visible:outline-2 focus-visible:outline-blue-600 '+(selected===date?'bg-blue-100':'')}><span className={'inline-flex h-7 w-7 items-center justify-center rounded-full text-sm '+(date===today?'bg-blue-700 text-white':'text-slate-800')}>{day}</span>{events.length>0&&<span className="mt-1 block rounded bg-indigo-100 px-1 py-0.5 text-center text-xs font-semibold text-indigo-800">{events.length} evento(s)</span>}{events.some(e=>!e.paid&&e.kind==='parcela'&&e.date<today)&&<span className="mt-1 block text-center text-[10px] font-bold text-rose-700">Vencidas</span>}</button>;})}</div>
+    </section>
+    <section className="space-y-3"><div className="flex items-center justify-between"><h2 className="text-lg font-bold text-blue-950">{selected?'Eventos em '+dateLabel(selected):'Compromissos do mês'}</h2>{selected&&<button className="text-sm font-semibold text-blue-700 underline" onClick={()=>setSelected(null)}>Mostrar o mês inteiro</button>}</div>{shown.length===0?<p className="rounded-lg border border-dashed border-slate-300 p-6 text-sm text-slate-600">Nenhum compromisso com data cadastrada para este período e filtro.</p>:shown.map(event=><div key={event.id} className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-slate-200 bg-white p-4"><div><p className="text-xs font-semibold text-blue-700">{dateLabel(event.date)} · {event.kind==='parcela'?'Parcela':event.kind==='prazo'?'Prazo':'Pagamento'}</p><p className="font-semibold text-slate-900">{event.label}</p><p className="text-sm text-slate-600">{event.task.processNumber} · {event.task.clientName} · {event.task.taskName}</p>{event.amount!==undefined&&<p className="text-sm font-semibold text-slate-800">{money(event.amount)}</p>}{event.paid?<p className="text-xs font-semibold text-emerald-700">Marcada como paga</p>:event.kind==='parcela'&&event.date<today?<p className="text-xs font-semibold text-rose-700">Vencida · sem baixa confirmada</p>:null}</div><button className="rounded-lg bg-blue-700 px-4 py-2 text-sm font-semibold text-white hover:bg-blue-800" onClick={()=>onOpenTask(event.task)}>Abrir processo</button></div>)}</section>
+    <p className="text-xs text-slate-500">Atenção: simulações de parcelas e registros de inadimplência podem representar o mesmo compromisso; os eventos são identificados por origem. Uma data de pagamento registrada não comprova liquidação. Valores e baixas devem ser conferidos no processo.</p>
+  </div>;
+}
