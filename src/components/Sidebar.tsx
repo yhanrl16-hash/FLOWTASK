@@ -79,12 +79,13 @@ export const Sidebar: React.FC<SidebarProps> = ({
     return sla.isOverdue;
   }).length;
 
+  const belongsTo = (stage: Stage | undefined, group: NonNullable<Stage['sidebarGroup']>) => stage?.sidebarGroup ? stage.sidebarGroup === group : group === 'payments' ? Boolean(stage?.isPaymentStage || (stage && ['stage-8','stage-9','stage-10'].includes(stage.id))) : group === 'approvals' ? Boolean(stage?.isApprovalStage || (stage && ['stage-5','stage-6'].includes(stage.id))) : group === 'completed' ? Boolean(stage?.isFinal) : Boolean(!stage?.isPaymentStage && !stage?.isApprovalStage && !stage?.isFinal);
+
   const approvalsCount = tasks.filter((t) => {
     const st = stages.find((s) => s.id === t.currentStageId);
     return belongsTo(st, 'approvals');
   }).length;
 
-  const belongsTo = (stage: Stage | undefined, group: NonNullable<Stage['sidebarGroup']>) => stage?.sidebarGroup ? stage.sidebarGroup === group : group === 'payments' ? Boolean(stage?.isPaymentStage || (stage && ['stage-8','stage-9','stage-10'].includes(stage.id))) : group === 'approvals' ? Boolean(stage?.isApprovalStage || (stage && ['stage-5','stage-6'].includes(stage.id))) : group === 'completed' ? Boolean(stage?.isFinal) : Boolean(!stage?.isPaymentStage && !stage?.isApprovalStage && !stage?.isFinal);
   const paymentsCount = tasks.filter((t) => {
     const st = stages.find((s) => s.id === t.currentStageId);
     return belongsTo(st, 'payments');
