@@ -22,6 +22,8 @@ export interface Stage {
   isInitial?: boolean;
   isApprovalStage?: boolean;
   isPaymentStage?: boolean;
+  /** Aba do menu lateral que reúne esta etapa (apenas organização visual). */
+  sidebarGroup?: 'processes' | 'payments' | 'approvals' | 'completed';
   isFinal?: boolean;
   isCanceled?: boolean;
 }
