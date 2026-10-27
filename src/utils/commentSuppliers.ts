@@ -6,7 +6,7 @@ const storageKey=(userId:string)=>'flowtask:comment-suppliers:v1:'+encodeURIComp
 export function validateCommentSupplier(input:CommentSupplier):CommentSupplier{
  const supplier={nome:normalize(input.nome),uf:normalize(input.uf),codigo:normalize(input.codigo)};
  if(!supplier.nome||supplier.nome.length>160)throw Error('Informe o nome do fornecedor, com até 160 caracteres.');
- if(!['AC','AL','AP','AM','BA','CE','DF','ES','GO','MA','MT','MS','MG','PA','PB','PR','PE','PI','RJ','RN','RS','RO','RR','SC','SP','SE','TO'].includes(supplier.uf))throw Error('Informe uma UF brasileira válida.');
+ if(supplier.uf&&!['AC','AL','AP','AM','BA','CE','DF','ES','GO','MA','MT','MS','MG','PA','PB','PR','PE','PI','RJ','RN','RS','RO','RR','SC','SP','SE','TO'].includes(supplier.uf))throw Error('Informe uma UF brasileira válida.');
  if(supplier.codigo.length>40)throw Error('O código pode ter até 40 caracteres.');
  return supplier;
 }
