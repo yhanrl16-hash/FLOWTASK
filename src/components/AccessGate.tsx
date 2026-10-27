@@ -21,7 +21,7 @@ import {auth} from '../services/googleAuth';
 import {UsernamePasswordChangeGate} from './UsernamePasswordChangeGate';
 import {usernameFromAuthEmail} from '../utils/usernameCredentials';
 import {claimAccount,watchProfile,watchDepartments,watchDirectory,loginGoogle,loginWithIdentifier,activatePassword,resetPassword,exitAccount,completeUsernamePasswordChange} from '../services/accountAccess';
-import {canAccess,INITIAL_ADMIN_EMAIL} from '../services/accessPolicy';
+import {canAccess} from '../services/accessPolicy';
 import type {AccountProfile,Department} from '../services/accessPolicy';
 const Context=createContext<{profile:AccountProfile;users:AccountProfile[];departments:Department[]}|null>(null);
 export const useAccess=()=>{const context=useContext(Context);if(!context)throw Error('Sessão autenticada necessária.');return context;};
@@ -148,7 +148,7 @@ export function AccessGate({children}:{children:React.ReactNode}){
    <footer className="border-t p-4 text-right"><button type="button" onClick={()=>setShowLoginPolicies(false)} className="rounded-lg bg-blue-900 px-5 py-2 text-sm font-bold text-white">Voltar ao login</button></footer>
   </section>
  </div>}
- {profile&&departments.some(d=>d.id===profile.departmentId&&!d.active)&&<p role="alert" className="text-sm text-rose-700">Seu departamento está desativado. Contate o administrador.</p>}{profile&&!profile.active&&<p role="alert" className="text-sm text-rose-700">Usuário desativado. Contate o administrador.</p>}{error&&<p role="alert" className="break-words rounded bg-rose-50 p-3 text-xs text-rose-800">{error.includes('permission')||error.includes('Missing')?'Acesso indisponível. O administrador deve ativar o Firestore e publicar as regras de acesso do FLOWTASK. Nenhum acesso foi liberado.':error}</p>}{message&&<p role="status" className="text-xs text-emerald-700">{message}</p>}<p className="border-t pt-3 text-[11px] text-slate-500">Administrador inicial: {INITIAL_ADMIN_EMAIL}. O proprietário precisa ativar o Firestore e publicar as regras de acesso para concluir a configuração.</p>
+ {profile&&departments.some(d=>d.id===profile.departmentId&&!d.active)&&<p role="alert" className="text-sm text-rose-700">Seu departamento está desativado. Contate o administrador.</p>}{profile&&!profile.active&&<p role="alert" className="text-sm text-rose-700">Usuário desativado. Contate o administrador.</p>}{error&&<p role="alert" className="break-words rounded bg-rose-50 p-3 text-xs text-rose-800">{error.includes('permission')||error.includes('Missing')?'Acesso indisponível. O administrador deve ativar o Firestore e publicar as regras de acesso do FLOWTASK. Nenhum acesso foi liberado.':error}</p>}{message&&<p role="status" className="text-xs text-emerald-700">{message}</p>}
  </section>
  <footer className="relative z-10 w-full shrink-0 px-4 text-center text-[11px] leading-relaxed text-slate-200 lg:absolute lg:bottom-5 lg:left-[3%] lg:w-[44%] lg:px-0 lg:text-left" aria-label="Autoria do FLOWTASK">
   <p className="font-semibold">FLOWTASK — Inteligência, inovação e eficiência na gestão de processos.</p>
