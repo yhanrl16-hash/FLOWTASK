@@ -4,6 +4,7 @@ import type { NavView } from '../components/Sidebar';
 // Only fixed section/action codes are shared. Never include client data or form values.
 export const PRESENCE_LOCATIONS = {
   dashboard: 'Dashboard',
+  calendar: 'Calendário',
   all_tasks: 'Processos',
   my_tasks: 'Minhas tarefas',
   overdue: 'Processos vencidos',
@@ -16,6 +17,7 @@ export const PRESENCE_LOCATIONS = {
   audit: 'Auditoria',
   about: 'Sobre o FLOWTASK',
   settings_general: 'Configurações · Geral',
+  settings_appearance: 'Configurações · Aparência e cores',
   settings_preferences: 'Configurações · Preferências administrativas',
   settings_report_templates: 'Configurações · Modelos de relatórios',
   settings_accounts: 'Configurações · Usuários e departamentos',
@@ -33,7 +35,7 @@ export const PRESENCE_LOCATIONS = {
 } as const;
 
 export type PresenceLocation = keyof typeof PRESENCE_LOCATIONS;
-export type PresenceSettingsTab = 'general' | 'preferences' | 'report_templates' | 'accounts' | 'rules' | 'stages' | 'audit' | 'imports';
+export type PresenceSettingsTab = 'appearance' | 'general' | 'preferences' | 'report_templates' | 'accounts' | 'rules' | 'stages' | 'audit' | 'imports';
 
 export function isPresenceLocation(value: unknown): value is PresenceLocation {
   return typeof value === 'string' && Object.prototype.hasOwnProperty.call(PRESENCE_LOCATIONS, value);
