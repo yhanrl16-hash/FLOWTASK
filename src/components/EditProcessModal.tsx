@@ -898,7 +898,7 @@ export const EditProcessModal: React.FC<EditProcessModalProps> = ({
 
                 <div>
                   <label className="block text-[11px] font-bold text-slate-700 mb-1">
-                    CPF / CNPJ do Titular
+                    CPF / CNPJ (opcional, apenas quando necessário)
                   </label>
                   <CpfCnpjInput data-collab-field="clientDoc" aria-label="CPF ou CNPJ do titular" list={catalogListId("clientDoc")}
                     value={clientDoc}
