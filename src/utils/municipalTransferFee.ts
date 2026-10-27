@@ -2,7 +2,7 @@ import type {ProcessTask} from '../types';
 import {parseBRL} from './commentInstallments';
 
 /**
- * Modelo de taxa municipal de troca de titularidade.
+ * Modelo de comentários, históricos e arquivo de pagamento.
  * Gera textos para o comentário público, históricos contábeis 36/24 e
  * basename de arquivo. Somente transforma dados; não realiza pagamentos.
  */
@@ -40,7 +40,7 @@ export const MUNICIPAL_FEE_FIELDS:{
 }[]=[
  {key:'fornecedor',label:'Fornecedor / cheque nominal',placeholder:'Selecione um fornecedor'},
  {key:'uf',label:'UF (opcional)',placeholder:'Ex.: TO'},
- {key:'descricaoTaxa',label:'Natureza da taxa',placeholder:'Ex.: TAXA DE TROCA DE TITULARIDADE'},
+ {key:'descricaoTaxa',label:'Natureza do pagamento',placeholder:'Ex.: IPTU, CUSTAS OU REEMBOLSO'},
  {key:'ano',label:'Ano de referência',placeholder:'Ex.: 2026'},
  {key:'valor',label:'Valor da taxa (R$)',placeholder:'Ex.: 46,10'},
  {key:'descricaoInsumo',label:'Descrição Insumo',placeholder:'Selecione uma categoria'},
@@ -61,7 +61,7 @@ export function defaultMunicipalFeeValues(task?:ProcessTask):MunicipalFeeValues 
  return {
   fornecedor:'',
   uf:'',
-  descricaoTaxa:'TAXA DE TROCA DE TITULARIDADE',
+  descricaoTaxa:'',
   ano:String(new Date().getFullYear()),
   valor:'',
   descricaoInsumo:'',
