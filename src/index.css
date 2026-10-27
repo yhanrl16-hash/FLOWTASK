@@ -43,3 +43,14 @@ body { margin: 0; }
 @media (prefers-reduced-motion: reduce) {
   .flowtask-brand-animated, .flowtask-brand-animated .flowtask-brand-tile { animation:none !important; }
 }
+
+/* Personalização visual por usuário: mantém semântica dos estados de alerta. */
+.flowtask-app { background: var(--ft-background, #f5f7fb) !important; }
+.flowtask-app .flowtask-sidebar { background: var(--ft-sidebar, #102747) !important; }
+.flowtask-app .flowtask-sidebar nav > button[aria-current="page"] { background: var(--ft-primary, #2563eb) !important; }
+.flowtask-app .flowtask-process { background: var(--ft-background, #f5f7fb); }
+.flowtask-app main { background: var(--ft-background, #f5f7fb); }
+.flowtask-app main :is(section, article, .rounded-xl).bg-white { background-color: var(--ft-surface, #ffffff); }
+.flowtask-app main button.bg-blue-700, .flowtask-app main button.bg-indigo-700 { background-color: var(--ft-primary, #2563eb) !important; }
+.flowtask-app main :is(.text-blue-700, .text-indigo-700):not([role="alert"]) { color: var(--ft-accent, #0e7490); }
+.flowtask-app :is(input, select, textarea, button):focus-visible { outline-color: var(--ft-primary, #2563eb); }
