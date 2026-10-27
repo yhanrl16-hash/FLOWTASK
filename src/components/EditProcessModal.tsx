@@ -1,3 +1,6 @@
+import {inspectionDeadlineApplies} from '../utils/processCompletion';
+import {changeProcessIdentity} from '../services/processIdentity';
+import type {AccountProfile} from '../services/accessPolicy';
 import {SearchableSelect} from './SearchableSelect';
 import {standardTaskName} from '../utils/processIdentity';
 import {importedProvisionedValue} from '../utils/importedFinancials';
@@ -95,7 +98,10 @@ export const EditProcessModal: React.FC<EditProcessModalProps> = ({
 }) => {
   const draftScope=`edit-process:${task.id}`;
   const [paymentAllocations, setPaymentAllocations] = useSessionDraftState<PaymentAllocations>(currentUser.id,draftScope,'paymentAllocations',()=>resolvePaymentAllocations(task));
-  const processNumber=task.processNumber;
+  const [processNumber,setProcessNumber]=useSessionDraftState(currentUser.id,draftScope,'editableProcessNumber',task.processNumber);
+  const [taskName,setTaskName]=useSessionDraftState(currentUser.id,draftScope,'editableTaskName',task.taskName);
+  const [identityBusy,setIdentityBusy]=React.useState(false);
+  const identityBaseline=React.useRef({name:task.taskName,number:task.processNumber});
   const [category, setCategory] = useSessionDraftState<ProcessCategory>(currentUser.id,draftScope,'category',
     task.category || 'Distrato Bilateral'
   );
@@ -366,9 +372,8 @@ export const EditProcessModal: React.FC<EditProcessModalProps> = ({
     }
   };
 
-  const taskName=standardTaskName({clientId,clientName,quadra,lote,companySpe,enterprise})||task.taskName;
 
-  const handleSubmit = (e: React.FormEvent) => {
+  const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setError('');
 
@@ -513,8 +518,8 @@ export const EditProcessModal: React.FC<EditProcessModalProps> = ({
         defaultingSinceDate,
         inspectionCost: category !== 'Distrato Bilateral' ? inspectionCost : 0,
         inspectionPhotoDate: category !== 'Distrato Bilateral' ? photoDate : '',
-        inspectionStatus: inspectionValidation.status,
-        daysSincePhoto: category !== 'Distrato Bilateral' ? inspectionValidation.daysSincePhoto : 0,
+        inspectionStatus: inspectionDeadlineApplies({...task,category},stages)?inspectionValidation.status:(task.adminCancellationData?.inspectionStatus||inspectionValidation.status),
+        daysSincePhoto: category==='Distrato Bilateral'?0:inspectionDeadlineApplies({...task,category},stages)?inspectionValidation.daysSincePhoto:(task.adminCancellationData?.daysSincePhoto||0),
         inspectionNotes: category !== 'Distrato Bilateral' ? inspectionNotes : '',
         hasConstruction,
         hadCartorioNotification: hadCartorio,
@@ -615,6 +620,11 @@ export const EditProcessModal: React.FC<EditProcessModalProps> = ({
       auditLogs: [auditEntry, ...task.auditLogs],
     };
 
+    if(taskName.trim()!==identityBaseline.current.name||processNumber.trim().toUpperCase()!==identityBaseline.current.number){
+      if(identityBusy)return;setIdentityBusy(true);
+      try{const saved=await changeProcessIdentity(task.id,{taskName,processNumber,expectedName:identityBaseline.current.name,expectedNumber:identityBaseline.current.number},currentUser as AccountProfile);updatedTask.taskName=saved.taskName;updatedTask.processNumber=saved.processNumber;updatedTask.standardProcessNumber=saved.standardProcessNumber;}
+      catch(error){setError(error instanceof Error?error.message:String(error));return;}finally{setIdentityBusy(false);}
+    }
     if(!onSaveTask(updatedTask)){
       setError('Não foi possível salvar as alterações. O rascunho foi mantido nesta aba.');
       return;
@@ -765,11 +775,12 @@ export const EditProcessModal: React.FC<EditProcessModalProps> = ({
                 <div className="sm:col-span-2">
                   <label className="block text-[11px] font-bold text-slate-700 mb-1">
                     Nome da Tarefa *
+                    <button type="button" disabled={identityBusy} onClick={async()=>{setIdentityBusy(true);try{const saved=await changeProcessIdentity(task.id,{taskName,processNumber,expectedName:identityBaseline.current.name,expectedNumber:identityBaseline.current.number,reset:true},currentUser as AccountProfile);setTaskName(saved.taskName);setProcessNumber(saved.processNumber);identityBaseline.current={name:saved.taskName,number:saved.processNumber};}catch(error){setError(error instanceof Error?error.message:String(error));}finally{setIdentityBusy(false);}}} className="ml-2 rounded border px-2 py-1 text-[10px] text-indigo-700">Redefinir padrão</button>
                   </label>
                   <input data-collab-field="taskName" list={catalogListId("taskName")}
                     type="text"
                     value={taskName}
-                    readOnly
+                    onChange={e=>setTaskName(e.target.value)}
                     className="w-full text-xs p-2.5 bg-slate-50 border border-slate-300 rounded-lg focus:bg-white font-semibold"
                     required
                   />
@@ -782,7 +793,7 @@ export const EditProcessModal: React.FC<EditProcessModalProps> = ({
                   <input data-collab-field="processNumber" list={catalogListId("processNumber")}
                     type="text"
                     value={processNumber}
-                    readOnly
+                    onChange={e=>setProcessNumber(e.target.value)}
                     className="w-full text-xs p-2.5 bg-slate-50 font-mono font-bold text-indigo-700 border border-slate-300 rounded-lg"
                     required
                   />
@@ -903,7 +914,7 @@ export const EditProcessModal: React.FC<EditProcessModalProps> = ({
                   <input data-collab-field="processNumber" list={catalogListId("processNumber")}
                     type="text"
                     value={processNumber}
-                    readOnly
+                    onChange={e=>setProcessNumber(e.target.value)}
                     className="w-full text-xs p-2.5 bg-slate-50 border border-slate-300 rounded-lg font-mono font-bold text-indigo-700"
                     required
                   />
@@ -1201,7 +1212,7 @@ export const EditProcessModal: React.FC<EditProcessModalProps> = ({
               ) : (
                 /* Formulário de Cancelamento Administrativo */
                 <div className="space-y-4">
-                  {category !== 'Distrato Bilateral' && (inspectionValidation.isExpired ? (
+                  {inspectionDeadlineApplies({...task,category},stages) && (inspectionValidation.isExpired ? (
                     <div className="p-3 bg-red-50 border-2 border-red-500 rounded-xl text-xs text-red-900 flex items-center gap-2">
                       <AlertOctagon className="w-5 h-5 text-red-600 shrink-0" />
                       <span>

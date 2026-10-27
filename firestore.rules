@@ -239,6 +239,19 @@ service cloud.firestore {
    allow update,delete: if false;
   }
   // Transactional numbering shared by manual creation and every import path.
+  // Explicit identity edits reserve a number atomically; reservations cannot be reassigned.
+  match /flowtaskProcessNumbers/{numberId} {
+   allow read: if active();
+   allow create,update: if processWriter('edit')
+    && request.resource.data.keys().hasOnly(['processId','processNumber'])
+    && request.resource.data.keys().hasAll(['processId','processNumber'])
+    && request.resource.data.processNumber==numberId
+    && numberId.matches('^[A-Z0-9][A-Z0-9._-]{0,79}$')
+    && request.resource.data.processId is string
+    && getAfter(/databases/$(database)/documents/flowtaskProcesses/$(request.resource.data.processId)).data.task.processNumber==numberId
+    && (!exists(/databases/$(database)/documents/flowtaskProcessNumbers/$(numberId)) || resource.data.processId==request.resource.data.processId);
+   allow delete: if false;
+  }
   match /flowtaskProcessSequences/{yearId} {
    allow read: if active();
    allow create,update: if processWriter('create')

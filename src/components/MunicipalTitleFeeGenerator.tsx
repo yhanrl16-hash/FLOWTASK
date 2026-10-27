@@ -26,6 +26,7 @@ export function MunicipalTitleFeeGenerator({task,userId}:{task?:ProcessTask;user
   setFeedback('');
  };
  const copy=async(label:string,text:string)=>{
+  if(!text.trim()){setFeedback('Ainda não há texto para copiar. Preencha as informações que deseja incluir.');return;}
   try{
    await navigator.clipboard.writeText(text);
    setFeedback(`${label} copiado.`);
@@ -84,7 +85,7 @@ export function MunicipalTitleFeeGenerator({task,userId}:{task?:ProcessTask;user
      )}
    </div>
    <div className="flex flex-wrap items-center justify-between gap-2 border-t border-slate-100 pt-3">
-    <p className="text-xs text-slate-600">Valor em reais (ex.: 46,10). Data para o arquivo: DD-MM-AAAA. Campos não informados continuam identificados na prévia.</p>
+    <p className="text-xs text-slate-600">Valor em reais (ex.: 46,10). Data para o arquivo: DD-MM-AAAA. Campos não preenchidos são omitidos do texto final.</p>
     <button type="button" onClick={()=>{setValues(defaultMunicipalFeeValues(task));setFeedback('Campos restaurados com os dados disponíveis do processo.');}} className="rounded-md border border-slate-300 px-3 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50">Restaurar dados</button>
    </div>
   </section>
@@ -94,17 +95,16 @@ export function MunicipalTitleFeeGenerator({task,userId}:{task?:ProcessTask;user
       <h3 className="text-sm font-bold text-slate-800">{item.label}{prefeitura?.codigo?` — CÓD. ${prefeitura.codigo}`:''}{task?.clientName?.trim()?` — ${task.clientName.trim()}`:''}</h3>
       <button
        type="button"
-       disabled={item.missing.length>0}
        onClick={()=>void copy(item.label,item.text)}
-       title={item.missing.length?'Preencha os dados pendentes antes de copiar':`Copiar ${item.label.toLowerCase()}`}
+       title={`Copiar ${item.label.toLowerCase()} disponível na prévia`}
        className="rounded-lg bg-indigo-700 px-3 py-2 text-xs font-bold text-white hover:bg-indigo-600 disabled:cursor-not-allowed disabled:opacity-40">
        {item.id==='arquivo'?'Copiar nome do arquivo':'Copiar texto'}
       </button>
      </div>
      <pre className="min-h-24 whitespace-pre-wrap break-words rounded-lg bg-slate-950 p-3 font-mono text-xs leading-6 text-emerald-200">{item.text}</pre>
      {item.missing.length>0
-      ? <p className="text-xs leading-5 text-amber-800">Para concluir: {item.missing.map(key=>MUNICIPAL_FEE_FIELDS.find(f=>f.key===key)?.label||key).join(' · ')}.</p>
-      : <p className="text-xs font-semibold text-emerald-700">Texto pronto para conferência e cópia.</p>}
+      ? <p className="text-xs leading-5 text-amber-800">Confira os valores informados: {item.missing.map(key=>MUNICIPAL_FEE_FIELDS.find(f=>f.key===key)?.label||key).join(' · ')}.</p>
+      : <p className="text-xs font-semibold text-emerald-700">{item.text.trim()?'Texto pronto para conferência e cópia.':'Preencha os dados que deseja incluir no texto.'}</p>}
     </section>)}
   </div>
   <p className="text-xs leading-5 text-slate-500">

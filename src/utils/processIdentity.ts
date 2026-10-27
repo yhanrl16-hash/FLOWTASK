@@ -16,13 +16,13 @@ export function allocateProcessIdentities(incoming:ProcessTask[],existing:Proces
  const used=new Set(existing.filter(t=>!incoming.some(row=>row.id===t.id)).map(t=>t.processNumber.trim().toUpperCase()));
  if(!Number.isSafeInteger(next)||next<0)throw Error('Sequência de processos inválida.');
  const tasks=incoming.map(task=>{
-  const old=task.processNumber,normalized=old.trim().toUpperCase();
+  const old=task.processNumber,normalized=(task.standardProcessNumber||old).trim().toUpperCase();
   const processNumber=!forceNew&&officialProcessNumber(normalized)&&!used.has(normalized)?normalized:`PROC-${year}-${String(++next).padStart(4,'0')}`;
   if(!officialProcessNumber(processNumber))throw Error('Limite da sequência de processos excedido.');
   used.add(processNumber);
-  const taskName=standardTaskName(task)||task.taskName;
+  const taskName=forceNew?(task.taskName?.trim()||standardTaskName(task)):(standardTaskName(task)||task.taskName);
   const changed=old!==processNumber||task.taskName!==taskName;
-  return {...task,processNumber,taskName,auditLogs:[...(task.auditLogs||[]),...(changed?[{id:`identity-${task.id}-${processNumber}`,taskId:task.id,processNumber,timestamp:new Date().toISOString(),user:actor,action:'Padronização de identificação',previousValue:`${old} | ${task.taskName}`,newValue:`${processNumber} | ${taskName}`,details:'Nome e identificador padronizados; chave externa e histórico original preservados.'}]:[])]};
+  return {...task,processNumber,standardProcessNumber:processNumber,taskName,auditLogs:[...(task.auditLogs||[]),...(changed?[{id:`identity-${task.id}-${processNumber}`,taskId:task.id,processNumber,timestamp:new Date().toISOString(),user:actor,action:'Padronização de identificação',previousValue:`${old} | ${task.taskName}`,newValue:`${processNumber} | ${taskName}`,details:'Nome e identificador padronizados; chave externa e histórico original preservados.'}]:[])]};
  });
  return {tasks,lastNumber:next};
 }

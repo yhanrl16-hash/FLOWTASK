@@ -1,5 +1,4 @@
 import {createProcessesWithIdentity} from './processIdentity';
-import {standardTaskName} from '../utils/processIdentity';
 import {appendProcessRemittance,validateRemittance} from '../utils/processRemittance';
 import {canEditProcess} from './accessPolicy';
 import type {AccountProfile} from './accessPolicy';
@@ -19,7 +18,7 @@ export function watchSharedProcesses(next:(tasks:ProcessTask[])=>void,fail:(erro
  },fail);
 }
 export async function saveSharedProcess(task:ProcessTask, existing=false, actor=task.currentAssignee||'Cadastro'){
- const payload={task:clean({...task,taskName:standardTaskName(task)||task.taskName}),updatedAt:new Date().toISOString()};
+ const payload={task:clean(task),updatedAt:new Date().toISOString()};
  if(existing){
   // A stale editor cannot erase a remittance committed by another session.
   await runTransaction(accessDb,async tx=>{
@@ -27,9 +26,10 @@ export async function saveSharedProcess(task:ProcessTask, existing=false, actor=
    if(!snapshot.exists())throw new Error('O processo foi excluído em outra sessão.');
    const current=snapshot.data().task as ProcessTask;
    const serverRemittances=current.remittances||[];
-   const routingIds=new Set([...serverRemittances.map(row=>row.id),...(current.auditLogs||[]).filter(row=>(row.action==='Responsáveis por função'||row.action==='Padronização de identificação')).map(row=>row.id)]);
+   const routingIds=new Set([...serverRemittances.map(row=>row.id),...(current.auditLogs||[]).filter(row=>(row.action==='Responsáveis por função'||row.action==='Padronização de identificação'||row.action==='Edição de identificação'||row.action==='Conclusão registrada')).map(row=>row.id)]);
+   const preserveCompletion=current.completionRegistration&&payload.task.completionRegistration?.registeredAt!==current.completionRegistration.registeredAt?{completionRegistration:current.completionRegistration,currentStageId:current.currentStageId,currentStageStartedAt:current.currentStageStartedAt,currentStageDeadlineAt:current.currentStageDeadlineAt,timers:current.timers,history:current.history}:{};
    const auditLogs=[...(current.auditLogs||[]).filter(row=>routingIds.has(row.id)),...(payload.task.auditLogs||[]).filter(row=>!routingIds.has(row.id))];
-   tx.update(ref,{...payload,task:clean({...payload.task,processNumber:current.processNumber,workflowParticipants:current.workflowParticipants,...(serverRemittances.length?{remittances:serverRemittances}:{}),auditLogs})});
+   tx.update(ref,{...payload,task:clean({...payload.task,...preserveCompletion,taskName:current.taskName,processNumber:current.processNumber,standardProcessNumber:current.standardProcessNumber,workflowParticipants:current.workflowParticipants,...(serverRemittances.length?{remittances:serverRemittances}:{}),auditLogs})});
   });
  }else{
   return (await createProcessesWithIdentity([task],actor,true))[0];

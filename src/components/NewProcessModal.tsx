@@ -1,3 +1,4 @@
+import {completeProcessRecord} from '../utils/processCompletion';
 import {SearchableSelect} from './SearchableSelect';
 import {standardTaskName} from '../utils/processIdentity';
 import {normalizeSaleDate} from '../utils/revenueResponsibility';
@@ -88,6 +89,7 @@ export const NewProcessModal: React.FC<NewProcessModalProps> = ({
   onCreateTask,
 }) => {
   const draftScope='new-process';
+  const [registerCompleted,setRegisterCompleted]=useSessionDraftState(currentUser.id,draftScope,'registerCompleted',false);
   const [processNumber] = useState(() => nextProcessNumber(existingTasks));
   const [selectedClientBlocks, setSelectedClientBlocks] = useSessionDraftState<string[]>(currentUser.id,draftScope,'selectedClientBlocks',[]);
   const availableClientBlocks = loadClientBlockCatalog();
@@ -284,7 +286,7 @@ export const NewProcessModal: React.FC<NewProcessModalProps> = ({
       setFormError('Informe pelo menos um dado cadastral para gerar o nome da tarefa. O número do processo é obrigatório.');
       return;
     }
-    if (category === 'Distrato Unilateral' && !photoDate.trim()) {
+    if (!registerCompleted && category === 'Distrato Unilateral' && !photoDate.trim()) {
       setFormError('Informe a data da foto da vistoria antes de cadastrar o processo.');
       return;
     }
@@ -292,7 +294,7 @@ export const NewProcessModal: React.FC<NewProcessModalProps> = ({
       setFormError('Loteamento fora da lista. Selecione uma opção válida ou cadastre o novo loteamento em Configurações gerais → Cadastro e opções.');
       return;
     }
-    if(category==='Distrato Unilateral'||category==='Distrato Bilateral'){
+    if(!registerCompleted&&(category==='Distrato Unilateral'||category==='Distrato Bilateral')){
       const result=validateAdministrativeInstallments(overdueInstallments,notificationInstallments,{requireBoth:true});
       if(!result.valid){setFormError(result.error);return;}
     }
@@ -532,7 +534,7 @@ export const NewProcessModal: React.FC<NewProcessModalProps> = ({
 
     setSaving(true);
     try{
-      const accepted=await onCreateTask(newTask);
+      const accepted=await onCreateTask(registerCompleted?completeProcessRecord(newTask,stages,currentUser):newTask);
       if(!accepted){setFormError('Não foi possível salvar no banco. O rascunho foi mantido nesta aba.');return;}
       clearSessionDraftScope(currentUser.id,draftScope);
       onClose();
@@ -575,6 +577,7 @@ export const NewProcessModal: React.FC<NewProcessModalProps> = ({
             </div>
           )}
 
+          <label className="flex items-start gap-2 rounded-xl border border-emerald-200 bg-emerald-50 p-3 text-sm"><input type="checkbox" checked={registerCompleted} onChange={e=>setRegisterCompleted(e.target.checked)} className="mt-1"/><span><strong>Marcar como concluído</strong><span className="block text-xs">Para cadastrar processos já finalizados. Será usada a etapa final; o prazo de vistoria não será contado. Aprovações e pagamentos não serão criados automaticamente.</span></span></label>
           <div className="bg-indigo-50 border border-indigo-200 rounded-xl p-4 space-y-3">
             <h3 className="text-sm font-bold text-indigo-900">1. Identificação inicial: Obra e Venda *</h3>
             <p className="text-xs text-indigo-700">Informe primeiro a obra e o número da venda. A consulta localiza o cadastro antes de continuar com os demais dados do processo.</p>
@@ -1159,7 +1162,7 @@ export const NewProcessModal: React.FC<NewProcessModalProps> = ({
               </div>
 
               {/* ALERTA DE VALIDAÇÃO DE VISTORIA (≥ 30 DIAS = VENCIDA) */}
-              {category !== 'Distrato Bilateral' && (inspectionValidation.isExpired ? (
+              {!registerCompleted && category !== 'Distrato Bilateral' && (inspectionValidation.isExpired ? (
                 <div className="p-3.5 bg-red-50 border-2 border-red-500 rounded-xl text-xs text-red-900 flex items-start gap-2.5">
                   <AlertOctagon className="w-5 h-5 text-red-600 shrink-0 mt-0.5" />
                   <div>
@@ -1183,14 +1186,15 @@ export const NewProcessModal: React.FC<NewProcessModalProps> = ({
               <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
                 {category !== 'Distrato Bilateral' && (<div>
                   <label className="block text-[10px] font-bold text-slate-700 mb-1">
-                    Data em que foi Tirada a Foto *
+                    {registerCompleted?'Data da foto (opcional)':'Data em que foi Tirada a Foto *'}
                   </label>
                   <input
+                    aria-label="Data da foto da vistoria"
                     type="date"
                     value={photoDate}
                     onChange={(e) => setPhotoDate(e.target.value)}
                     className="w-full text-xs p-2 bg-slate-50 border border-slate-300 rounded-lg font-bold"
-                    required
+                    required={!registerCompleted}
                   />
                 </div>)}
                     {category !== 'Distrato Bilateral' && (

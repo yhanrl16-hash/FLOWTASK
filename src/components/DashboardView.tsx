@@ -1,3 +1,4 @@
+import {inspectionDeadlineApplies} from '../utils/processCompletion';
 import React from 'react';
 import {
   Clock,
@@ -107,9 +108,11 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
 
       if (isCompleted) {
         finalizadasCount++;
+        if(!t.completionRegistration){
         const dur = Math.max(0, new Date(t.currentStageStartedAt).getTime() - new Date(t.openedAt).getTime());
         totalCompletedDurationMs += dur;
         completedItemsCount++;
+        }
       } else if (isCanceled) {
         // canceled
       } else {
@@ -122,7 +125,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
     });
 
     const avgDuration =
-      completedItemsCount > 0 ? formatDuration(totalCompletedDurationMs / completedItemsCount) : '28h 15m';
+      completedItemsCount > 0 ? formatDuration(totalCompletedDurationMs / completedItemsCount) : 'Não aferido';
 
     return {
       user,
@@ -160,7 +163,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
 
   // Vistorias com mais de 30 dias (Vencidas)
   const expiredInspections = tasks.filter((t) => {
-    if (!t.adminCancellationData?.inspectionPhotoDate) return false;
+    if (!inspectionDeadlineApplies(t,stages)||!t.adminCancellationData?.inspectionPhotoDate) return false;
     const v = validateInspectionPhotoDate(t.adminCancellationData.inspectionPhotoDate, now);
     return v.isExpired;
   });

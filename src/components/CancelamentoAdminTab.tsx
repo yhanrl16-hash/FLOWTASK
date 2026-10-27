@@ -1,3 +1,5 @@
+import type {Stage} from '../types';
+import {inspectionDeadlineApplies} from '../utils/processCompletion';
 import {SearchableSelect} from './SearchableSelect';
 import {importedProvisionedValue} from '../utils/importedFinancials';
 import {preserveImportedIptu} from '../utils/administrativeCsv';
@@ -215,6 +217,7 @@ const DEFAULT_SISTEMA_S_BLOCKS: SistemaSBlockCategory[] = [
 ];
 
 interface CancelamentoAdminTabProps {
+  stages?:Stage[];
   task: ProcessTask;
   userId: string;
   now?: Date;
@@ -227,6 +230,7 @@ interface CancelamentoAdminTabProps {
 }
 
 export const CancelamentoAdminTab: React.FC<CancelamentoAdminTabProps> = ({
+  stages=[],
   task,
   userId,
   now = new Date(),
@@ -567,8 +571,8 @@ export const CancelamentoAdminTab: React.FC<CancelamentoAdminTabProps> = ({
       ...initial,
       inspectionCost: task.category !== 'Distrato Bilateral' ? inspectionCost : 0,
       inspectionPhotoDate: task.category !== 'Distrato Bilateral' ? photoDate : '',
-      inspectionStatus: validation.status,
-      daysSincePhoto: task.category !== 'Distrato Bilateral' ? validation.daysSincePhoto : 0,
+      inspectionStatus: inspectionDeadlineApplies(task,stages)?validation.status:(task.adminCancellationData?.inspectionStatus||validation.status),
+      daysSincePhoto: task.category==='Distrato Bilateral'?0:inspectionDeadlineApplies(task,stages)?validation.daysSincePhoto:(task.adminCancellationData?.daysSincePhoto||0),
       inspectionNotes: task.category !== 'Distrato Bilateral' ? inspectionNotes : '',
       hasConstruction,
       conferenceData,
@@ -699,7 +703,7 @@ export const CancelamentoAdminTab: React.FC<CancelamentoAdminTabProps> = ({
           >
             <Camera className="w-4 h-4" />
             <span>{task.category === 'Distrato Bilateral' ? 'Cartório' : 'Vistoria & Cartório'}</span>
-            {validation.isExpired ? (
+            {inspectionDeadlineApplies(task,stages)?(validation.isExpired ? (
               <span className="text-[10px] px-1.5 py-0.5 rounded-full font-bold bg-rose-500 text-white">
                 Vencida ({validation.daysSincePhoto}d)
               </span>
@@ -707,7 +711,7 @@ export const CancelamentoAdminTab: React.FC<CancelamentoAdminTabProps> = ({
               <span className="text-[10px] px-1.5 py-0.5 rounded-full font-bold bg-emerald-100 text-emerald-800">
                 OK (30d)
               </span>
-            )}
+            )):(<span className="text-xs text-slate-600">Sem contagem de prazo — processo concluído</span>)}
           </button>
 
           <button
@@ -1206,7 +1210,7 @@ export const CancelamentoAdminTab: React.FC<CancelamentoAdminTabProps> = ({
                             {rule.id === 'conf-3' && (
                               <div className="mt-2 flex flex-wrap items-center gap-2 text-xs">
                                 <span className="text-slate-500 font-medium">Status da Foto:</span>
-                                {validation.isExpired ? (
+                                {inspectionDeadlineApplies(task,stages)?(validation.isExpired ? (
                                   <span className="inline-flex items-center gap-1 font-bold text-red-700 bg-red-100 px-2 py-0.5 rounded border border-red-300">
                                     <AlertTriangle className="w-3.5 h-3.5" />
                                     Vistoria Vencida ({validation.daysSincePhoto} dias) — Exige nova foto in loco!
@@ -1216,7 +1220,7 @@ export const CancelamentoAdminTab: React.FC<CancelamentoAdminTabProps> = ({
                                     <CheckCircle2 className="w-3.5 h-3.5" />
                                     Vistoria Válida ({validation.daysSincePhoto} dias decorridos, restam {validation.daysRemaining} dias)
                                   </span>
-                                )}
+                                )):(<span className="text-xs text-slate-600">Sem contagem de prazo — processo concluído</span>)}
                               </div>
                             )}
 
@@ -1509,7 +1513,7 @@ export const CancelamentoAdminTab: React.FC<CancelamentoAdminTabProps> = ({
         <div className="space-y-6">
           {task.category !== 'Distrato Bilateral' && (<>
           {/* ALERTA CRÍTICO: VALIDAÇÃO DA DATA DE VISTORIA */}
-          {validation.isExpired ? (
+          {inspectionDeadlineApplies(task,stages)?(validation.isExpired ? (
             <div className="p-4 rounded-xl border-2 border-red-500 bg-red-50 text-red-900 shadow-sm animate-pulse-once">
               <div className="flex items-start gap-3">
                 <div className="w-10 h-10 rounded-full bg-red-600 text-white flex items-center justify-center shrink-0 shadow-md">
@@ -1558,7 +1562,7 @@ export const CancelamentoAdminTab: React.FC<CancelamentoAdminTabProps> = ({
                 </div>
               </div>
             </div>
-          )}
+          )):(<span className="text-xs text-slate-600">Sem contagem de prazo — processo concluído</span>)}
 
           {/* Seção 1: Cálculo e Dados da Vistoria */}
           <div className="bg-white rounded-xl border border-slate-200 p-5 shadow-xs space-y-4">
@@ -1577,17 +1581,17 @@ export const CancelamentoAdminTab: React.FC<CancelamentoAdminTabProps> = ({
                   value={photoDate}
                   onChange={(e) => setPhotoDate(e.target.value)}
                   className={`w-full px-3 py-2 text-sm border rounded-lg focus:outline-hidden font-semibold ${
-                    validation.isExpired
+                    (inspectionDeadlineApplies(task,stages)&&validation.isExpired)
                       ? 'border-red-400 bg-red-50 text-red-900 focus:ring-2 focus:ring-red-500'
                       : 'border-slate-300 focus:ring-2 focus:ring-amber-500'
                   }`}
                 />
                 <span
                   className={`text-[11px] font-medium mt-1 block ${
-                    validation.isExpired ? 'text-red-700' : 'text-slate-500'
+                    (inspectionDeadlineApplies(task,stages)&&validation.isExpired) ? 'text-red-700' : 'text-slate-500'
                   }`}
                 >
-                  {validation.message}
+                  {inspectionDeadlineApplies(task,stages)?validation.message:'Sem contagem de prazo — processo concluído'}
                 </span>
               </div>
 
@@ -2221,8 +2225,8 @@ export const CancelamentoAdminTab: React.FC<CancelamentoAdminTabProps> = ({
                 ...task.adminCancellationData,
                 inspectionCost: task.category !== 'Distrato Bilateral' ? inspectionCost : 0,
                 inspectionPhotoDate: task.category !== 'Distrato Bilateral' ? photoDate : '',
-                inspectionStatus: validation.status,
-                daysSincePhoto: task.category !== 'Distrato Bilateral' ? validation.daysSincePhoto : 0,
+                inspectionStatus: inspectionDeadlineApplies(task,stages)?validation.status:(task.adminCancellationData?.inspectionStatus||validation.status),
+                daysSincePhoto: task.category==='Distrato Bilateral'?0:inspectionDeadlineApplies(task,stages)?validation.daysSincePhoto:(task.adminCancellationData?.daysSincePhoto||0),
                 inspectionNotes: task.category !== 'Distrato Bilateral' ? inspectionNotes : '',
                 hasConstruction,
                 conferenceData: {

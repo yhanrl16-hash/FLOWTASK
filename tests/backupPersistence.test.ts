@@ -19,9 +19,9 @@ const fire={collection:()=>({}),doc:(_collection:unknown,id:string)=>({id}),getD
 }};
 const mod={exports:{} as {importNewBackupProcesses:(tasks:ProcessTask[],actor:{role:string;name:string})=>Promise<number>}};
 const identityMod={exports:{} as Record<string,unknown>};
-const identityRequire=(id:string)=>id==='firebase/firestore'?fire:id==='./accountAccess'?{accessDb:{}}:id==='../utils/processIdentity'?{allocateProcessIdentities}:(()=>{throw Error(id)})();
+const identityRequire=(id:string)=>id==='firebase/firestore'?fire:id==='./accessPolicy'?{canEditProcess:(actor:any)=>Boolean(actor?.active)}:id==='./accountAccess'?{accessDb:{}}:id==='../utils/processIdentity'?{allocateProcessIdentities}:(()=>{throw Error(id)})();
 new Function('module','exports','require',transformSync(readFileSync('src/services/processIdentity.ts','utf8'),{loader:'ts',format:'cjs'}).code)(identityMod,identityMod.exports,identityRequire);
-const require=(id:string)=>id==='./processIdentity'?identityMod.exports:id==='firebase/firestore'?fire:id==='./accountAccess'?{accessDb:{}}:id==='../utils/administrativeCsv'?{csvDuplicateKeys}:id==='../utils/backupFormats'?{validateImportedProcesses}:(()=>{throw Error(id)})();
+const require=(id:string)=>id==='./processIdentity'?identityMod.exports:id==='firebase/firestore'?fire:id==='./accessPolicy'?{canEditProcess:(actor:any)=>Boolean(actor?.active)}:id==='./accountAccess'?{accessDb:{}}:id==='../utils/administrativeCsv'?{csvDuplicateKeys}:id==='../utils/backupFormats'?{validateImportedProcesses}:(()=>{throw Error(id)})();
 new Function('module','exports','require',transformSync(readFileSync('src/services/administrativeCsvImport.ts','utf8'),{loader:'ts',format:'cjs'}).code)(mod,mod.exports,require);
 const actor={role:'Administrador',name:'Operador'};
 assert.equal(await mod.exports.importNewBackupProcesses([source,second],actor),2);assert.equal(commits,1);
