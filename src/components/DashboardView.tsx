@@ -180,7 +180,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
   );
 
   return (
-    <div className="space-y-6 pb-12">
+    <div className="flowtask-dashboard space-y-6 pb-12">
       <div className="bg-gradient-to-r from-slate-900 via-indigo-950 to-slate-900 border border-slate-800 rounded-2xl p-6 text-white shadow-xl flex flex-col md:flex-row justify-between items-start md:items-center gap-4">
         <div>
           <div className="flex items-center gap-2 mb-1">
@@ -192,10 +192,10 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
             </span>
           </div>
           <h1 className="text-2xl font-black tracking-tight text-white">
-            Acompanhamento de Processos & SLA de 48 Horas
+            Central de Gestão de Processos
           </h1>
           <p className="text-sm text-slate-300 mt-1 max-w-2xl">
-            Monitoramento contínuo de cada fase, controle rigoroso de prazos por etapa, pendências e aprovações financeiras.
+            Visão consolidada das etapas, prazos, aprovações e compromissos financeiros registrados no FLOWTASK.
           </p>
         </div>
 
@@ -304,7 +304,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
           <div>
             <h2 className="text-sm font-bold text-slate-800 uppercase tracking-wider flex items-center gap-2">
               <Building className="w-4 h-4 text-indigo-600" />
-              Categorias Obrigatórias de Processo & Indicadores Financeiros
+              Indicadores de processos e resultados financeiros
             </h2>
             <p className="text-xs text-slate-500 mt-0.5">
               Classificação por Distrato Unilateral, Bilateral ou Acordo Jurídico com cálculo consolidado.
