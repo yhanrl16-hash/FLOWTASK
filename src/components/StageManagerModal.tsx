@@ -14,6 +14,7 @@ import { Stage, User as UserType } from '../types';
 
 interface StageManagerModalProps {
   stages: Stage[];
+  usedStageIds?: string[];
   currentUser: UserType;
   onClose: () => void;
   onUpdateStages: (newStages: Stage[]) => void;
@@ -21,6 +22,7 @@ interface StageManagerModalProps {
 
 export const StageManagerModal: React.FC<StageManagerModalProps> = ({
   stages,
+  usedStageIds = [],
   currentUser,
   onClose,
   onUpdateStages,
@@ -61,6 +63,7 @@ export const StageManagerModal: React.FC<StageManagerModalProps> = ({
   };
 
   const handleDelete = (id: string) => {
+    if (usedStageIds.includes(id)) {setErrorMessage('Esta etapa contém processos e não pode ser excluída. Transfira os processos primeiro.');return;}
     if (localStages.length <= 2) {
       setErrorMessage('O sistema precisa de pelo menos 2 etapas no fluxo de trabalho.');
       return;
