@@ -1,3 +1,4 @@
+import {SearchableSelect} from './SearchableSelect';
 import React from 'react';
 import {COMPANY_WORKS,findCompanyWork} from '../services/companyWorks';
 import type {CompanyWork} from '../services/companyWorks';
@@ -12,10 +13,10 @@ export function CompanyWorkSelect({kind,value,onChange,className,ariaLabel}:Sele
  const values=new Set(rows.map(row=>row.value));
  for(const option of catalog.options[key]||[])if(option&&!values.has(option)){rows.push({value:option,label:option});values.add(option);}
  if(value&&!values.has(value))rows.unshift({value,label:`${value} (valor existente/importado)`});
- return <select data-collab-field={key} aria-label={ariaLabel||(kind==='company'?'Empresa / SPE':'Obra / Empreendimento')} value={value} onChange={e=>onChange(e.target.value)} className={className||'w-full rounded-lg border border-slate-300 bg-white p-2 text-xs'}>
+ return <SearchableSelect data-collab-field={key} aria-label={ariaLabel||(kind==='company'?'Empresa / SPE':'Obra / Empreendimento')} value={value} onChange={e=>onChange(e.target.value)} className={className||'w-full rounded-lg border border-slate-300 bg-white p-2 text-xs'}>
   <option value="">{kind==='company'?'Selecione a empresa (opcional)':'Selecione a obra (opcional)'}</option>
   {rows.map(row=><option key={row.value} value={row.value}>{row.label}</option>)}
- </select>;
+ </SearchableSelect>;
 }
 export function CompanyWorkFields({company,work,onCompanyChange,onWorkChange,onSelect}:{company:string;work:string;onCompanyChange:(value:string)=>void;onWorkChange:(value:string)=>void;onSelect:(row:CompanyWork)=>void}){
  const selected=findCompanyWork(company,'company');

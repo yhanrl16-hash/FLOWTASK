@@ -1,6 +1,7 @@
+import {SearchableSelect} from './SearchableSelect';
 import React,{useMemo,useState} from 'react';
 import {MunicipalTitleFeeGenerator} from './MunicipalTitleFeeGenerator';
-import {LoteamentoSelect} from './LoteamentoSelect';
+import {CommentManualFields} from './CommentManualFields';
 import type {ProcessTask} from '../types';
 import {integerExtenso,moneyExtenso,parseBRL,describeInstallments} from '../utils/commentInstallments';
 import {VARIABLES,loadAdvancedSettings,renderConfiguredTemplate} from '../services/advancedSettings';
@@ -67,22 +68,13 @@ export const CommentGeneratorView:React.FC<{tasks:ProcessTask[];userId:string}>=
   <header><h1 className="text-2xl font-bold text-slate-900">Gerador de Comentários</h1><p className="mt-1 text-sm text-slate-600">Crie comentários para processos e pagamentos usando os dados cadastrados. Nenhum comentário é gravado automaticamente no processo.</p></header>
   <section className="rounded-xl border bg-white p-5 space-y-4">
    <div className="grid gap-3 md:grid-cols-2">
-    <label className="text-sm font-semibold">Processo<select className="mt-1 block w-full rounded-lg border p-2" value={taskId} onChange={e=>{setTaskId(e.target.value);setCustom('');setTemplateMode(false);setDrafts({});setConfirmed({});}}><option value="">Selecione um processo</option>{tasks.map(t=><option key={t.id} value={t.id}>{t.processNumber} — {t.clientName}</option>)}</select></label>
-    <label className="text-sm font-semibold">Modelo de comentário<select className="mt-1 block w-full rounded-lg border p-2" value={model} onChange={e=>{setModel(e.target.value);setCustom('');setTemplateMode(false);setDrafts({});setConfirmed({});}}>{models.map(([id,label])=><option key={id} value={id}>{label}</option>)}</select></label>
+    <label className="text-sm font-semibold">Processo<SearchableSelect className="mt-1 block w-full rounded-lg border p-2" value={taskId} onChange={e=>{setTaskId(e.target.value);setCustom('');setTemplateMode(false);setDrafts({});setConfirmed({});}}><option value="">Selecione um processo</option>{tasks.map(t=><option key={t.id} value={t.id}>{t.processNumber} — {t.clientName}</option>)}</SearchableSelect></label>
+    <label className="text-sm font-semibold">Modelo de comentário<SearchableSelect className="mt-1 block w-full rounded-lg border p-2" value={model} onChange={e=>{setModel(e.target.value);setCustom('');setTemplateMode(false);setDrafts({});setConfirmed({});}}>{models.map(([id,label])=><option key={id} value={id}>{label}</option>)}</SearchableSelect></label>
    </div>
    {model==='municipal_title_fee'?<MunicipalTitleFeeGenerator key={taskId} task={selected} userId={userId}/>:<>
    <label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={manualMode} onChange={e=>setManualMode(e.target.checked)}/>Digitar dados manualmente (inclusive sem selecionar processo)</label>
-   {manualMode&&<div className="rounded-xl border border-indigo-100 bg-indigo-50/40 p-4 space-y-3"><h3 className="font-semibold text-sm">Preenchimento manual</h3><p className="text-xs text-slate-600">Preencha somente os campos necessários ao modelo escolhido. Os valores digitados substituem os dados automáticos na prévia.</p><div className="grid gap-3 sm:grid-cols-2">{editableFields.map(field=>field.key==='loteamento'
-  ? <div key={field.key} className="min-w-0 text-xs font-medium">
-      <span>{field.label}</span>
-      <LoteamentoSelect
-        value={manual[field.key]||selected?.loteamento||''}
-        onChange={value=>updateManual(field.key,value)}
-        ariaLabel="Loteamento do comentário"
-        className="mt-1 block w-full rounded border bg-white p-2 text-sm"
-      />
-    </div>
-  : <label key={field.key} className="text-xs font-medium">{field.label}<input className="mt-1 block w-full rounded border bg-white p-2 text-sm" value={manual[field.key]||''} onChange={e=>updateManual(field.key,e.target.value)} placeholder={field.numeric?'Ex.: 1.250,00':'Digite aqui'}/></label>)}</div><button type="button" className="rounded border px-3 py-2 text-xs" onClick={()=>setManual({})}>Limpar dados digitados</button></div>}
+   {manualMode&&<div className="rounded-xl border border-indigo-100 bg-indigo-50/40 p-4 space-y-3"><h3 className="font-semibold text-sm">Preenchimento manual</h3><p className="text-xs text-slate-600">Preencha somente os campos necessários ao modelo escolhido. Os valores digitados substituem os dados automáticos na prévia.</p><CommentManualFields fields={editableFields} values={manual} selectedLoteamento={selected?.loteamento} onChange={updateManual}/>
+<button type="button" className="rounded border px-3 py-2 text-xs" onClick={()=>setManual({})}>Limpar dados digitados</button></div>}
    {selected&&<div className="rounded-lg bg-indigo-50 p-3 text-sm"><strong>{selected.category}</strong><p>{selected.clientName} · {selected.enterprise||selected.loteamento||'Empreendimento não informado'}</p></div>}
    <label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={templateMode} onChange={e=>{setTemplateMode(e.target.checked);if(e.target.checked&&!custom)setCustom(baseTemplate);}}/>Personalizar texto e inserir variáveis</label>
    {templateMode&&<div className="space-y-3">

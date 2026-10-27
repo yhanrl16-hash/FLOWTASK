@@ -1,3 +1,4 @@
+import {SearchableSelect} from './SearchableSelect';
 import {importedProvisionedValue} from '../utils/importedFinancials';
 import {preserveImportedIptu} from '../utils/administrativeCsv';
 import {normalizeSaleDate} from '../utils/revenueResponsibility';
@@ -1434,7 +1435,7 @@ export const CancelamentoAdminTab: React.FC<CancelamentoAdminTabProps> = ({
                       <label className="block text-xs font-semibold text-slate-700 mb-1">
                         Resultado da Consulta Cadastral *
                       </label>
-                      <select
+                      <SearchableSelect
                         value={consultationResult}
                         disabled={!canEdit}
                         onChange={(e) => setConsultationResult(e.target.value)}
@@ -1449,7 +1450,7 @@ export const CancelamentoAdminTab: React.FC<CancelamentoAdminTabProps> = ({
                         <option value="Cliente com pendência cadastral em análise">
                           Cliente com pendência cadastral em análise
                         </option>
-                      </select>
+                      </SearchableSelect>
                     </div>
 
                     <div>
@@ -1615,14 +1616,14 @@ export const CancelamentoAdminTab: React.FC<CancelamentoAdminTabProps> = ({
                     Demanda laudo fotográfico específico
                   </span>
                 </div>
-                <select
+                <SearchableSelect
                   value={hasConstruction ? 'sim' : 'nao'}
                   onChange={(e) => setHasConstruction(e.target.value === 'sim')}
                   className="text-xs font-semibold px-2 py-1 rounded border border-slate-300 bg-white"
                 >
                   <option value="nao">Não</option>
                   <option value="sim">Sim</option>
-                </select>
+                </SearchableSelect>
               </div>
             </div>
 
@@ -1741,7 +1742,7 @@ export const CancelamentoAdminTab: React.FC<CancelamentoAdminTabProps> = ({
                   <label className="block text-xs font-semibold text-slate-700 mb-1">
                     Status da Notificação
                   </label>
-                  <select
+                  <SearchableSelect
                     value={cartorioStatus}
                     onChange={(e) => setCartorioStatus(e.target.value)}
                     className="w-full px-3 py-2 text-xs border border-slate-300 rounded-lg bg-white font-medium"
@@ -1757,7 +1758,7 @@ export const CancelamentoAdminTab: React.FC<CancelamentoAdminTabProps> = ({
                     <option value="Edital de Notificação Publicado">
                       Edital de Notificação Publicado
                     </option>
-                  </select>
+                  </SearchableSelect>
                 </div>
               </div>
             ) : (
@@ -2157,14 +2158,14 @@ export const CancelamentoAdminTab: React.FC<CancelamentoAdminTabProps> = ({
                 <label className="block text-xs font-semibold text-slate-700 mb-1">
                   Pagamento de IPTU no Distrato?
                 </label>
-                <select
+                <SearchableSelect
                   value={hasIptuPayment ? 'sim' : 'nao'}
                   onChange={(e) => setHasIptuPayment(e.target.value === 'sim')}
                   className="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg font-semibold"
                 >
                   <option value="nao">NÃO HAVERÁ PAGAMENTO DE IPTU</option>
                   <option value="sim">HAVERÁ PAGAMENTO DE IPTU</option>
-                </select>
+                </SearchableSelect>
               </div>
 
               {hasIptuPayment && (

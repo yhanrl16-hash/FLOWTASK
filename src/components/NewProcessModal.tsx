@@ -1,3 +1,4 @@
+import {SearchableSelect} from './SearchableSelect';
 import {standardTaskName} from '../utils/processIdentity';
 import {normalizeSaleDate} from '../utils/revenueResponsibility';
 import {RetentionPercentageInput,formatRetentionPercentage} from './RetentionPercentageInput';
@@ -717,20 +718,20 @@ export const NewProcessModal: React.FC<NewProcessModalProps> = ({
                 <p className="text-xs text-slate-600">Após a conferência de bloqueios no Sistema S, informe se há comissão em aberto. Se houver, registre o resultado da consulta sobre inscrição do cliente no SPC. A pendência de comissão não comprova, por si só, uma inscrição.</p>
                 <label className="block text-xs font-semibold text-slate-800">
                   Existe comissão em aberto?
-                  <select value={customValues['Comissão em aberto'] || ''} onChange={e => setCustomValues(prev => ({...prev, 'Comissão em aberto': e.target.value, 'Inscrição no SPC — comissão em aberto': e.target.value === 'Sim' ? (prev['Inscrição no SPC — comissão em aberto'] || '') : ''}))} className="mt-1 w-full rounded border border-slate-300 bg-white p-2 text-xs">
+                  <SearchableSelect value={customValues['Comissão em aberto'] || ''} onChange={e => setCustomValues(prev => ({...prev, 'Comissão em aberto': e.target.value, 'Inscrição no SPC — comissão em aberto': e.target.value === 'Sim' ? (prev['Inscrição no SPC — comissão em aberto'] || '') : ''}))} className="mt-1 w-full rounded border border-slate-300 bg-white p-2 text-xs">
                     <option value="">Não informado</option>
                     <option value="Sim">Sim</option>
                     <option value="Não">Não</option>
-                  </select>
+                  </SearchableSelect>
                 </label>
                 {customValues['Comissão em aberto'] === 'Sim' && (
                   <label className="block text-xs font-semibold text-slate-800">
                     O cliente possui inscrição no SPC?
-                    <select value={customValues['Inscrição no SPC — comissão em aberto'] || ''} onChange={e => setCustomValues(prev => ({...prev, 'Inscrição no SPC — comissão em aberto': e.target.value}))} className="mt-1 w-full rounded border border-slate-300 bg-white p-2 text-xs">
+                    <SearchableSelect value={customValues['Inscrição no SPC — comissão em aberto'] || ''} onChange={e => setCustomValues(prev => ({...prev, 'Inscrição no SPC — comissão em aberto': e.target.value}))} className="mt-1 w-full rounded border border-slate-300 bg-white p-2 text-xs">
                       <option value="">Consulta pendente</option>
                       <option value="Sim">Sim, inscrição confirmada</option>
                       <option value="Não">Não, sem inscrição identificada</option>
-                    </select>
+                    </SearchableSelect>
                   </label>
                 )}
               </div>
@@ -1105,28 +1106,28 @@ export const NewProcessModal: React.FC<NewProcessModalProps> = ({
                   <div className="flex-1 text-xs">
                     <span className="font-bold text-slate-800 block">Possui Construção?</span>
                   </div>
-                  <select
+                  <SearchableSelect
                     value={hasConstruction ? 'sim' : 'nao'}
                     onChange={(e) => setHasConstruction(e.target.value === 'sim')}
                     className="text-xs p-1 rounded border border-slate-300 bg-white"
                   >
                     <option value="nao">Não</option>
                     <option value="sim">Sim</option>
-                  </select>
+                  </SearchableSelect>
                 </div>
 
                 <div className="flex items-center gap-2 p-2.5 rounded-lg border border-slate-200 bg-slate-50">
                   <div className="flex-1 text-xs">
                     <span className="font-bold text-slate-800 block">Pagamento de IPTU?</span>
                   </div>
-                  <select
+                  <SearchableSelect
                     value={hasIptuPayment ? 'sim' : 'nao'}
                     onChange={(e) => setHasIptuPayment(e.target.value === 'sim')}
                     className="text-xs p-1 rounded border border-slate-300 bg-white"
                   >
                     <option value="sim">Sim</option>
                     <option value="nao">Não</option>
-                  </select>
+                  </SearchableSelect>
                 </div>
 
                 <div>
@@ -1201,7 +1202,7 @@ export const NewProcessModal: React.FC<NewProcessModalProps> = ({
                 {category !== 'Distrato Bilateral' && (
                   <label className="block text-[11px] font-bold text-slate-700">
                     Possui foto da vistoria no sistema?
-                    <select
+                    <SearchableSelect
                       data-collab-field="customFields.Foto da vistoria no sistema"
                       value={customValues['Foto da vistoria no sistema'] || ''}
                       onChange={(e) => setCustomValues(prev => ({ ...prev, 'Foto da vistoria no sistema': e.target.value }))}
@@ -1210,7 +1211,7 @@ export const NewProcessModal: React.FC<NewProcessModalProps> = ({
                       <option value="">Não informado</option>
                       <option value="Sim">Sim</option>
                       <option value="Não">Não</option>
-                    </select>
+                    </SearchableSelect>
                   </label>
                 )}
 
@@ -1221,14 +1222,14 @@ export const NewProcessModal: React.FC<NewProcessModalProps> = ({
                   <div className="flex-1 text-xs">
                     <span className="font-bold text-slate-800 block">Possui Construção?</span>
                   </div>
-                  <select
+                  <SearchableSelect
                     value={hasConstruction ? 'sim' : 'nao'}
                     onChange={(e) => setHasConstruction(e.target.value === 'sim')}
                     className="text-xs p-1 rounded border border-slate-300 bg-white"
                   >
                     <option value="nao">Não</option>
                     <option value="sim">Sim</option>
-                  </select>
+                  </SearchableSelect>
                 </div>
               </div>
 
@@ -1259,7 +1260,7 @@ export const NewProcessModal: React.FC<NewProcessModalProps> = ({
                 <label className="block text-[11px] font-bold text-slate-700 mb-1">
                   Responsável Inicial *
                 </label>
-                <select
+                <SearchableSelect
                   value={currentAssignee}
                   onChange={(e) => handleAssigneeChange(e.target.value)}
                   className="w-full text-xs p-2.5 bg-slate-50 border border-slate-300 rounded-lg focus:bg-white font-semibold"
@@ -1269,14 +1270,14 @@ export const NewProcessModal: React.FC<NewProcessModalProps> = ({
                       {u.name} ({u.role})
                     </option>
                   ))}
-                </select>
+                </SearchableSelect>
               </div>
 
               <div>
                 <label className="block text-[11px] font-bold text-slate-700 mb-1">
                   Etapa de Entrada *
                 </label>
-                <select
+                <SearchableSelect
                   value={currentStageId}
                   onChange={(e) => setCurrentStageId(e.target.value)}
                   className="w-full text-xs p-2.5 bg-slate-50 border border-slate-300 rounded-lg focus:bg-white font-semibold"
@@ -1286,14 +1287,14 @@ export const NewProcessModal: React.FC<NewProcessModalProps> = ({
                       {st.name} (Ordem #{st.order})
                     </option>
                   ))}
-                </select>
+                </SearchableSelect>
               </div>
 
               <div>
                 <label className="block text-[11px] font-bold text-slate-700 mb-1">
                   Prioridade *
                 </label>
-                <select
+                <SearchableSelect
                   value={priority}
                   onChange={(e) => setPriority(e.target.value as Priority)}
                   className="w-full text-xs p-2.5 bg-slate-50 border border-slate-300 rounded-lg focus:bg-white font-bold"
@@ -1302,7 +1303,7 @@ export const NewProcessModal: React.FC<NewProcessModalProps> = ({
                   <option value="normal">Normal</option>
                   <option value="alta">Alta</option>
                   <option value="urgente">Urgente</option>
-                </select>
+                </SearchableSelect>
               </div>
             </div>
 

@@ -1,3 +1,4 @@
+import {SearchableSelect} from './SearchableSelect';
 import React, { useState } from 'react';
 import {
   X,
@@ -113,7 +114,7 @@ export const StageChangeModal: React.FC<StageChangeModalProps> = ({
             <label className="block text-xs font-bold text-slate-700 mb-1">
               Selecione a Nova Etapa do Processo *
             </label>
-            <select
+            <SearchableSelect
               value={selectedStageId}
               onChange={(e) => setSelectedStageId(e.target.value)}
               className="w-full text-xs p-2.5 bg-slate-50 border border-slate-300 rounded-lg focus:bg-white focus:ring-2 focus:ring-indigo-500 font-bold text-indigo-700"
@@ -123,7 +124,7 @@ export const StageChangeModal: React.FC<StageChangeModalProps> = ({
                   {stage.order}. {stage.name} {stage.id === task.currentStageId ? '(Etapa Atual)' : ''}
                 </option>
               ))}
-            </select>
+            </SearchableSelect>
           </div>
 
           <div className="p-3 bg-indigo-50/80 border border-indigo-200 rounded-xl text-xs text-indigo-900 flex items-start gap-2.5">
@@ -179,7 +180,7 @@ export const StageChangeModal: React.FC<StageChangeModalProps> = ({
 
             {reassign && (
               <div className="pl-5 pt-1">
-                <select
+                <SearchableSelect
                   value={newAssignee}
                   onChange={(e) => setNewAssignee(e.target.value)}
                   className="w-full text-xs p-2 bg-slate-50 border border-slate-300 rounded-lg"
@@ -189,7 +190,7 @@ export const StageChangeModal: React.FC<StageChangeModalProps> = ({
                       {u.name} ({u.department})
                     </option>
                   ))}
-                </select>
+                </SearchableSelect>
               </div>
             )}
           </div>

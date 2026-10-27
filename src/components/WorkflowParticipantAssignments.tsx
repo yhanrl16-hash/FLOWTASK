@@ -1,3 +1,4 @@
+import {SearchableSelect} from './SearchableSelect';
 import React,{useEffect,useState} from 'react';
 import type {ProcessTask} from '../types';
 import {useAccess} from './AccessGate';
@@ -11,7 +12,7 @@ export function WorkflowParticipantAssignmentFields({task,directory,ids,disabled
   <p className="text-xs text-slate-600">Indique quem monta, confere, aprova e cuida do financeiro. Participantes sem login são referências; não executam ações nem recebem acesso ao sistema.</p>
   <div className="grid gap-3 sm:grid-cols-2">{WORKFLOW_FUNCTIONS.map(role=>{
    const current=task.workflowParticipants?.[role.id],options=directory.filter(p=>p.active&&(!p.functions.length||p.functions.includes(role.id)));
-   return <label key={role.id} className="text-xs font-semibold">{role.label}<select aria-label={`Participante: ${role.label}`} disabled={disabled} value={ids[role.id]||''} onChange={e=>onChange(role.id,e.target.value)} className="mt-1 block w-full rounded border p-2"><option value="">Não indicado</option>{current&&!options.some(p=>p.id===current.participantId)&&<option value={current.participantId}>{current.name} (referência anterior)</option>}{options.map(p=><option key={p.id} value={p.id}>{p.name} — {p.department||'Sem departamento'}{p.linkedUserId?' (vinculado)':' (sem login)'}</option>)}</select></label>;
+   return <label key={role.id} className="text-xs font-semibold">{role.label}<SearchableSelect aria-label={`Participante: ${role.label}`} disabled={disabled} value={ids[role.id]||''} onChange={e=>onChange(role.id,e.target.value)} className="mt-1 block w-full rounded border p-2"><option value="">Não indicado</option>{current&&!options.some(p=>p.id===current.participantId)&&<option value={current.participantId}>{current.name} (referência anterior)</option>}{options.map(p=><option key={p.id} value={p.id}>{p.name} — {p.department||'Sem departamento'}{p.linkedUserId?' (vinculado)':' (sem login)'}</option>)}</SearchableSelect></label>;
   })}</div>
   <button type="button" disabled={disabled} onClick={onSave} className="rounded bg-blue-700 px-3 py-2 text-sm text-white disabled:opacity-40">Salvar responsáveis por função</button>
  </section>;

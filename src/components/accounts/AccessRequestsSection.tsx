@@ -1,3 +1,4 @@
+import {SearchableSelect} from '../SearchableSelect';
 import React from 'react';
 import type {AccountProfile,Department} from '../../services/accessPolicy';
 import {ACCESS_ROLES} from '../../services/accessPolicy';
@@ -28,8 +29,8 @@ export function AccessRequestsSection({requests,departments,roles,departmentIds,
    {pending.map(req=><div key={req.uid} className="space-y-3 rounded-lg border bg-white p-4">
     <p className="text-sm font-semibold">{req.name} · {req.email}</p>
     <div className="grid gap-3 sm:grid-cols-2">
-     <label className="text-xs">Perfil<select className="mt-1 w-full rounded-lg border border-slate-300 bg-white p-2 text-sm" value={roles[req.uid]||'Visualização'} onChange={e=>onRoleChange(req.uid,e.target.value as AccountProfile['role'])}>{ACCESS_ROLES.map(role=><option key={role}>{role}</option>)}</select></label>
-     <label className="text-xs">Departamento<select className="mt-1 w-full rounded-lg border border-slate-300 bg-white p-2 text-sm" value={departmentIds[req.uid]||''} onChange={e=>onDepartmentChange(req.uid,e.target.value)}><option value="">Selecione</option>{departments.filter(d=>d.active).map(d=><option key={d.id} value={d.id}>{d.name}</option>)}</select></label>
+     <label className="text-xs">Perfil<SearchableSelect className="mt-1 w-full rounded-lg border border-slate-300 bg-white p-2 text-sm" value={roles[req.uid]||'Visualização'} onChange={e=>onRoleChange(req.uid,e.target.value as AccountProfile['role'])}>{ACCESS_ROLES.map(role=><option key={role}>{role}</option>)}</SearchableSelect></label>
+     <label className="text-xs">Departamento<SearchableSelect className="mt-1 w-full rounded-lg border border-slate-300 bg-white p-2 text-sm" value={departmentIds[req.uid]||''} onChange={e=>onDepartmentChange(req.uid,e.target.value)}><option value="">Selecione</option>{departments.filter(d=>d.active).map(d=><option key={d.id} value={d.id}>{d.name}</option>)}</SearchableSelect></label>
     </div>
     <div className="flex flex-wrap gap-3">
      <button type="button" disabled={busy||!departmentIds[req.uid]} className="rounded-lg bg-emerald-700 px-4 py-2 text-xs font-bold text-white disabled:opacity-50" onClick={()=>onApprove(req)}>Aprovar acesso</button>

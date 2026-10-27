@@ -1,3 +1,4 @@
+import {SearchableSelect} from './SearchableSelect';
 import React,{useState} from 'react';
 import type {CommentSupplier} from '../utils/commentSuppliers';
 type Props={value:string;options:CommentSupplier[];onChange:(name:string)=>void;onAdd:(supplier:CommentSupplier)=>void};
@@ -6,11 +7,11 @@ export function CommentSupplierSelect({value,options,onChange,onAdd}:Props){
  const inputClass='mt-1 block w-full rounded-lg border border-slate-300 bg-white p-2 text-sm font-normal text-slate-900';
  return <div className="min-w-0 space-y-2 text-xs font-semibold text-slate-700">
   <label className="block">Fornecedor / cheque nominal
-   <select aria-label="Fornecedor / cheque nominal" required value={value||''} onChange={event=>onChange(event.target.value)} className={inputClass}>
+   <SearchableSelect aria-label="Fornecedor / cheque nominal" required value={value||''} onChange={event=>onChange(event.target.value)} className={inputClass}>
     <option value="">Selecione um fornecedor</option>
     {value&&!options.some(item=>item.nome===value)&&<option value={value}>{value}</option>}
     {options.map(item=><option key={item.nome} value={item.nome}>{item.nome}{item.uf?` - ${item.uf}`:''}</option>)}
-   </select>
+   </SearchableSelect>
   </label>
   <button type="button" aria-expanded={adding} onClick={()=>{setAdding(!adding);setError('');}} className="rounded border border-indigo-300 px-3 py-1.5 text-indigo-800 hover:bg-indigo-50">{adding?'Fechar cadastro':'Adicionar fornecedor'}</button>
   {adding&&<fieldset className="space-y-2 rounded-lg border border-indigo-200 bg-indigo-50 p-3">
