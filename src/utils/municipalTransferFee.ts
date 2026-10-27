@@ -39,7 +39,7 @@ export const MUNICIPAL_FEE_FIELDS:{
  help?:string;
 }[]=[
  {key:'fornecedor',label:'Fornecedor / cheque nominal',placeholder:'Selecione um fornecedor'},
- {key:'uf',label:'UF do município',placeholder:'Ex.: TO'},
+ {key:'uf',label:'UF (opcional)',placeholder:'Ex.: TO'},
  {key:'descricaoTaxa',label:'Natureza da taxa',placeholder:'Ex.: TAXA DE TROCA DE TITULARIDADE'},
  {key:'ano',label:'Ano de referência',placeholder:'Ex.: 2026'},
  {key:'valor',label:'Valor da taxa (R$)',placeholder:'Ex.: 46,10'},
@@ -103,10 +103,11 @@ export function buildMunicipalFeeOutputs(values:MunicipalFeeValues,suppliers:rea
  }
  if(!money)invalid.add('valor');
  if(!validYear)invalid.add('ano');
- if(!validUf)invalid.add('uf');
  const prefeitura=suppliers.find(item=>normalize(item.nome)===fields.fornecedor);
  if(!prefeitura)invalid.add('fornecedor');
- if(prefeitura && prefeitura.uf!==fields.uf)invalid.add('uf');
+ const ufRequired=Boolean(prefeitura?.uf);
+ if(!fields.uf&&!ufRequired)invalid.delete('uf');
+ if((fields.uf&&!validUf)||(ufRequired&&prefeitura!.uf!==fields.uf))invalid.add('uf');
  if(!validDate)invalid.add('dataPagamento');
  if(!DESCRICAO_INSUMO_OPTIONS.includes(fields.descricaoInsumo as typeof DESCRICAO_INSUMO_OPTIONS[number]))invalid.add('descricaoInsumo');
  const text=(key:MunicipalFeeField,alias?:string)=>{
@@ -125,7 +126,7 @@ export function buildMunicipalFeeOutputs(values:MunicipalFeeValues,suppliers:rea
   missing:required.filter(key=>invalid.has(key)),
  });
  const common:MunicipalFeeField[]=['fornecedor','descricaoTaxa','ano','quadra','lote','loteamento'];
- const publico=`PGTO DE ${supplier} - ${text('uf','UF')} REF. - ${nature} ${year} NO VALOR DE R$ ${cash} - DESCRIÇÃO INSUMO: ${text('descricaoInsumo','DESCRIÇÃO INSUMO')} - VENDA Nº ${text('venda','VENDA')} - QUADRA ${quadra} LOTE ${lote} - LOTEAMENTO ${loteamento}.`;
+ const publico=`PGTO DE ${supplier}${fields.uf||ufRequired?` - ${text('uf','UF')}`:''} REF. - ${nature} ${year} NO VALOR DE R$ ${cash} - DESCRIÇÃO INSUMO: ${text('descricaoInsumo','DESCRIÇÃO INSUMO')} - VENDA Nº ${text('venda','VENDA')} - QUADRA ${quadra} LOTE ${lote} - LOTEAMENTO ${loteamento}.`;
  const hist=`${nature} ${year} - QD ${quadra} LT ${lote} - LOT. ${loteamento}`;
  // Placeholders are literal accounting-system tokens, not form fields to interpolate.
  const payable=`VALOR DOC. [PGTO_NUMNF] - [PGTO_NOMEFORNECEDOR] REF. ${hist}`;
