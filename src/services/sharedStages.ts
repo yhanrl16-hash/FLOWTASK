@@ -1,0 +1,24 @@
+import {doc, onSnapshot, setDoc} from 'firebase/firestore';
+import {accessDb} from './accountAccess';
+import type {Stage} from '../types';
+
+const stagesRef=doc(accessDb,'flowtaskSettings','stages');
+export function watchSharedStages(
+  onChange:(stages:Stage[]|null)=>void,
+  onError:(error:Error)=>void
+){
+ return onSnapshot(stagesRef,snapshot=>{
+  if(!snapshot.exists()){onChange(null);return;}
+  const value=snapshot.data().stages;
+  if(!Array.isArray(value)||!value.every(item=>item&&typeof item.id==='string'&&typeof item.name==='string'&&typeof item.order==='number')){
+   onError(new Error('O catálogo compartilhado de etapas possui formato inválido. Nenhum dado local foi substituído.'));
+   return;
+  }
+  onChange(value as Stage[]);
+ },onError);
+}
+export async function saveSharedStages(stages:Stage[],userId:string){
+ if(stages.length<2||stages.length>100)throw new Error('O catálogo deve conter entre 2 e 100 etapas.');
+ if(new Set(stages.map(stage=>stage.id)).size!==stages.length)throw new Error('Há identificadores de etapa repetidos.');
+ await setDoc(stagesRef,{stages,updatedAt:new Date().toISOString(),updatedBy:userId});
+}
