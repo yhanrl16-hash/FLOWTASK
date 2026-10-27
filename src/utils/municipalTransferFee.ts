@@ -38,7 +38,7 @@ export const MUNICIPAL_FEE_FIELDS:{
  type?:'date';
  help?:string;
 }[]=[
- {key:'fornecedor',label:'Fornecedor / cheque nominal',placeholder:'Selecione a prefeitura municipal'},
+ {key:'fornecedor',label:'Fornecedor / cheque nominal',placeholder:'Selecione um fornecedor'},
  {key:'uf',label:'UF do município',placeholder:'Ex.: TO'},
  {key:'descricaoTaxa',label:'Natureza da taxa',placeholder:'Ex.: TAXA DE TROCA DE TITULARIDADE'},
  {key:'ano',label:'Ano de referência',placeholder:'Ex.: 2026'},
@@ -89,7 +89,7 @@ const amounts=(values:MunicipalFeeValues)=>{
 };
 const asFileText=(v:string)=>normalize(v).replace(/[<>:"/\\|?*\u0000-\u001f]/g,'-').replace(/\s+/g,' ').replace(/\.+$/g,'').trim();
 
-export function buildMunicipalFeeOutputs(values:MunicipalFeeValues):MunicipalFeeOutput[]{
+export function buildMunicipalFeeOutputs(values:MunicipalFeeValues,suppliers:readonly {nome:string;uf:string}[]=MUNICIPAL_PREFEITURAS):MunicipalFeeOutput[]{
  const fields:Record<MunicipalFeeField,string>={
   ...Object.fromEntries(Object.entries(values).map(([key,value])=>[key,normalize(value)])) as MunicipalFeeValues,
  };
@@ -104,7 +104,7 @@ export function buildMunicipalFeeOutputs(values:MunicipalFeeValues):MunicipalFee
  if(!money)invalid.add('valor');
  if(!validYear)invalid.add('ano');
  if(!validUf)invalid.add('uf');
- const prefeitura=MUNICIPAL_PREFEITURAS.find(item=>item.nome===fields.fornecedor);
+ const prefeitura=suppliers.find(item=>normalize(item.nome)===fields.fornecedor);
  if(!prefeitura)invalid.add('fornecedor');
  if(prefeitura && prefeitura.uf!==fields.uf)invalid.add('uf');
  if(!validDate)invalid.add('dataPagamento');

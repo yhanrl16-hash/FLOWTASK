@@ -1,9 +1,11 @@
+import {CommentSupplierSelect} from './CommentSupplierSelect';
+import {addCommentSupplier,commentSupplierOptions,loadCommentSuppliers,saveCommentSuppliers} from '../utils/commentSuppliers';
 import React,{useMemo,useState} from 'react';
 import { useSessionDraftState } from '../hooks/useSessionDraftState';
 import {LoteamentoSelect} from './LoteamentoSelect';
 import type {ProcessTask} from '../types';
 import {
- buildMunicipalFeeOutputs, defaultMunicipalFeeValues, MUNICIPAL_FEE_FIELDS, DESCRICAO_INSUMO_OPTIONS, MUNICIPAL_PREFEITURAS,
+ buildMunicipalFeeOutputs, defaultMunicipalFeeValues, MUNICIPAL_FEE_FIELDS, DESCRICAO_INSUMO_OPTIONS,
 } from '../utils/municipalTransferFee';
 import type {MunicipalFeeField} from '../utils/municipalTransferFee';
 
@@ -14,10 +16,12 @@ import type {MunicipalFeeField} from '../utils/municipalTransferFee';
 export function MunicipalTitleFeeGenerator({task,userId}:{task?:ProcessTask;userId:string}){
  const [values,setValues]=useSessionDraftState(userId,`municipal-fee:${task?.id||'manual'}`,'values',()=>defaultMunicipalFeeValues(task));
  const [feedback,setFeedback]=useState('');
- const outputs=useMemo(()=>buildMunicipalFeeOutputs(values),[values]);
- const prefeitura=MUNICIPAL_PREFEITURAS.find(item=>item.nome===values.fornecedor);
+ const [customSuppliers,setCustomSuppliers]=useState(()=>loadCommentSuppliers(userId));
+ const suppliers=useMemo(()=>commentSupplierOptions(customSuppliers),[customSuppliers]);
+ const outputs=useMemo(()=>buildMunicipalFeeOutputs(values,suppliers),[values,suppliers]);
+ const prefeitura=suppliers.find(item=>item.nome===values.fornecedor);
  const change=(key:MunicipalFeeField,value:string)=>{
-  setValues(prev=>key==='fornecedor'?({...prev,fornecedor:value,uf:MUNICIPAL_PREFEITURAS.find(item=>item.nome===value)?.uf||''}):({...prev,[key]:value}));
+  setValues(prev=>key==='fornecedor'?({...prev,fornecedor:value,uf:suppliers.find(item=>item.nome===value)?.uf||''}):({...prev,[key]:value}));
   setFeedback('');
  };
  const copy=async(label:string,text:string)=>{
@@ -32,20 +36,19 @@ export function MunicipalTitleFeeGenerator({task,userId}:{task?:ProcessTask;user
   <section className="rounded-xl border border-indigo-200 bg-indigo-50 p-4 sm:p-5">
    <h2 className="text-base font-bold text-indigo-950">Taxa municipal — troca de titularidade e reembolso</h2>
    <p className="mt-1 text-xs leading-5 text-indigo-800">Preencha os dados abaixo uma única vez para gerar o comentário público, os dois históricos contábeis e o padrão de renomeação do arquivo. Campos existentes no processo selecionado são preenchidos automaticamente, mas podem ser corrigidos.</p>
-   <p className="mt-2 text-xs text-indigo-900">Fornecedor = prefeitura municipal selecionada; o código aparece somente no título, nunca no texto para copiar. Variável <code>[PGTO_NOMEFORNECEDOR]</code>. Documento/NF = <code>[PGTO_NUMNF]</code>. Nenhum texto é salvo automaticamente no processo.</p>
+   <p className="mt-2 text-xs text-indigo-900">Fornecedor = opção selecionada na lista; você pode cadastrar outra prefeitura, empresa ou prestador; o código aparece somente no título, nunca no texto para copiar. Variável <code>[PGTO_NOMEFORNECEDOR]</code>. Documento/NF = <code>[PGTO_NUMNF]</code>. Nenhum texto é salvo automaticamente no processo.</p>
   </section>
   <section className="space-y-3 rounded-xl border border-slate-200 bg-white p-4 sm:p-5">
    <h3 className="text-sm font-bold text-slate-800">Dados variáveis para os quatro modelos</h3>
    <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
     {MUNICIPAL_FEE_FIELDS.map(field=>
       field.key==='fornecedor'
-      ? <label key={field.key} className="min-w-0 text-xs font-semibold text-slate-700">
-          {field.label}
-          <select aria-label={field.label} required value={values.fornecedor||''} onChange={event=>change('fornecedor',event.target.value)} className="mt-1 block w-full min-w-0 rounded-lg border border-slate-300 bg-white p-2 text-sm font-normal text-slate-900 focus:border-indigo-500 focus:outline-none focus:ring-1 focus:ring-indigo-500">
-            <option value="">Selecione uma prefeitura</option>
-            {MUNICIPAL_PREFEITURAS.map(item=><option key={item.codigo} value={item.nome}>{item.nome} - {item.uf}</option>)}
-          </select>
-        </label>
+      ? <CommentSupplierSelect key={field.key} value={values.fornecedor} options={suppliers} onChange={value=>change('fornecedor',value)} onAdd={input=>{
+          const updated=addCommentSupplier(customSuppliers,input),supplier=updated[updated.length-1];
+          saveCommentSuppliers(userId,updated);setCustomSuppliers(updated);
+          setValues(prev=>({...prev,fornecedor:supplier.nome,uf:supplier.uf}));
+          setFeedback('Fornecedor salvo neste navegador e selecionado.');
+        }}/>
       : field.key==='descricaoInsumo'
       ? <label key={field.key} className="min-w-0 text-xs font-semibold text-slate-700">
           {field.label}
@@ -87,7 +90,7 @@ export function MunicipalTitleFeeGenerator({task,userId}:{task?:ProcessTask;user
   <div className="grid gap-4 lg:grid-cols-2">
    {outputs.map(item=><section key={item.id} className="min-w-0 space-y-3 rounded-xl border border-slate-200 bg-white p-4 shadow-sm">
      <div className="flex flex-wrap items-start justify-between gap-2">
-      <h3 className="text-sm font-bold text-slate-800">{item.label}{prefeitura?` — CÓD. ${prefeitura.codigo}`:''}{task?.clientName?.trim()?` — ${task.clientName.trim()}`:''}</h3>
+      <h3 className="text-sm font-bold text-slate-800">{item.label}{prefeitura?.codigo?` — CÓD. ${prefeitura.codigo}`:''}{task?.clientName?.trim()?` — ${task.clientName.trim()}`:''}</h3>
       <button
        type="button"
        disabled={item.missing.length>0}
