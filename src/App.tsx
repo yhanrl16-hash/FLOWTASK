@@ -31,6 +31,8 @@ import { Sidebar, NavView } from './components/Sidebar';
 import {FlowtaskBrandSettings} from './components/FlowtaskBrandSettings';
 import { resolvePresenceLocation } from './utils/presenceLocation';
 import { DashboardView } from './components/DashboardView';
+import {LayoutThemeSettings,loadLayoutColors,LAYOUT_COLORS_KEY} from './components/LayoutThemeSettings';
+import type {LayoutColors} from './components/LayoutThemeSettings';
 import { CalendarView } from './components/CalendarView';
 import { ProcessListView } from './components/ProcessListView';
 import { ProcessDetailModal } from './components/ProcessDetailModal';
@@ -61,6 +63,8 @@ import {ZohoSheetPanel} from './components/ZohoSheetPanel';
 import { synchronizeSafely } from './services/safeSheetSync';
 
 export function App() {
+  const [layoutColors,setLayoutColors] = useState<LayoutColors>(loadLayoutColors);
+  const updateLayoutColors = (colors: LayoutColors) => {setLayoutColors(colors);try{localStorage.setItem(LAYOUT_COLORS_KEY,JSON.stringify(colors));}catch{/* Mantém o tema nesta sessão. */}};
   const access=useAccess();
   const [tasks, setTasks] = useState<ProcessTask[]>(() => {
     const saved = localStorage.getItem('gestaofluxo_tasks');
@@ -120,7 +124,7 @@ export function App() {
     setAboutTermsConfirmed(true);
   };
   const [showBrandSettings,setShowBrandSettings]=useState(false);
-  const [settingsTab, setSettingsTab] = useSessionDraftState<'general' | 'accounts' | 'rules' | 'stages' | 'audit' | 'imports' | 'preferences' | 'report_templates'>(currentUser.id,'app-navigation','settingsTab','general');
+  const [settingsTab, setSettingsTab] = useSessionDraftState<'general' | 'appearance' | 'accounts' | 'rules' | 'stages' | 'audit' | 'imports' | 'preferences' | 'report_templates'>(currentUser.id,'app-navigation','settingsTab','general');
 
   // Google Sheets & Authentication States
   const [firebaseUser, setFirebaseUser] = useState<FirebaseUser | null>(null);
@@ -760,7 +764,7 @@ export function App() {
 
   return (
     <NewFeaturesProvider key={currentUser.id} userId={currentUser.id}>
-    <div className="flowtask-app min-h-screen bg-slate-100 flex flex-col text-slate-900 font-sans antialiased selection:bg-indigo-500 selection:text-white">
+    <div className="flowtask-app min-h-screen bg-slate-100 flex flex-col text-slate-900 font-sans antialiased selection:bg-indigo-500 selection:text-white" style={{'--ft-sidebar':layoutColors.sidebar,'--ft-background':layoutColors.background,'--ft-primary':layoutColors.primary,'--ft-accent':layoutColors.accent,'--ft-surface':layoutColors.surface} as React.CSSProperties}>
       <Navbar
         currentUser={currentUser}
         presenceLocation={resolvePresenceLocation({
@@ -960,6 +964,7 @@ export function App() {
               <nav className="flex flex-wrap gap-2 border-b border-slate-200 pb-3" aria-label="Seções das configurações">
                 {([
                   ['general', 'Configurações gerais'],
+                  ['appearance', 'Aparência e cores'],
                   ['preferences', 'Preferências administrativas'],
                   ['report_templates', 'Modelos de relatórios'],
                   ['accounts', 'Usuários e departamentos'],
@@ -996,7 +1001,8 @@ export function App() {
                 </div>
               </div>}
               {settingsTab === 'audit' && <div className="rounded-xl border bg-white p-5 space-y-4"><h2 className="text-lg font-semibold">Auditoria de processos</h2><p className="text-sm text-slate-600">Quando ativada, registra movimentações e exclusões em uma coleção separada no Firestore, preservando os registros após excluir processos.</p><label className="flex items-center gap-3"><input type="checkbox" checked={auditEnabled} disabled={currentUser.role!=='Administrador'} onChange={async e=>{try{await setAuditEnabled(e.target.checked);}catch(err){setAuditError(String(err));}}}/><span className="font-semibold">Ativar auditoria compartilhada</span></label>{auditError&&<p className="text-sm text-red-600">{auditError}</p>}</div>}
-              {settingsTab === 'preferences' && <SystemPreferencesView isAdmin={currentUser.role === 'Administrador'} />}
+              {settingsTab === 'appearance' && <LayoutThemeSettings value={layoutColors} onChange={updateLayoutColors} />}
+               {settingsTab === 'preferences' && <SystemPreferencesView isAdmin={currentUser.role === 'Administrador'} />}
               {settingsTab === 'report_templates' && <BlankReportTemplateSettings />}
               {settingsTab === 'general' && <>
                 <section className="space-y-3 rounded-xl border border-slate-200 bg-white p-5">
