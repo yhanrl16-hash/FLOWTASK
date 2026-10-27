@@ -61,6 +61,7 @@ import { syncAllTasksToSpreadsheet } from './services/googleSheets';
 import { GoogleSheetsModal } from './components/GoogleSheetsModal';
 import {ZohoSheetPanel} from './components/ZohoSheetPanel';
 import { synchronizeSafely } from './services/safeSheetSync';
+import {watchSharedStages,saveSharedStages} from './services/sharedStages';
 
 export function App() {
   const [layoutColors,setLayoutColors] = useState<LayoutColors>(loadLayoutColors);
@@ -89,6 +90,29 @@ export function App() {
     }
     return INITIAL_STAGES;
   });
+  const [sharedStagesReady,setSharedStagesReady]=useState(false);
+  const [sharedStagesExists,setSharedStagesExists]=useState(false);
+  const [sharedStagesError,setSharedStagesError]=useState('');
+  const stageSaveQueue=useRef<Promise<void>>(Promise.resolve());
+  useEffect(()=>{
+    return watchSharedStages(remote=>{
+      setSharedStagesReady(true);
+      setSharedStagesError('');
+      setSharedStagesExists(remote!==null);
+      if(remote){
+        setStages(previous=>{
+          if(JSON.stringify(previous)!==JSON.stringify(remote)){
+            try{
+              if(!localStorage.getItem('gestaofluxo_stages_pre_shared_backup')){
+                localStorage.setItem('gestaofluxo_stages_pre_shared_backup',JSON.stringify(previous));
+              }
+            }catch{ /* Local backup unavailable. */ }
+          }
+          return remote;
+        });
+      }
+    },error=>{setSharedStagesReady(false);setSharedStagesError('Falha ao carregar as etapas compartilhadas: '+error.message);});
+  },[]);
   const users=access.users;
   const currentUser=access.profile;
   const [auditEnabled,setAuditEnabledState]=useState(false);
@@ -458,26 +482,25 @@ export function App() {
   };
 
   const handleUpdateStages = (updatedStages: Stage[]) => {
+    if(currentUser.role!=='Administrador'||!sharedStagesReady){window.alert('Aguarde a sincronização das etapas.');return;}
+    const validIds=new Set(updatedStages.map(stage=>stage.id));
+    const inUse=tasks.find(task=>!validIds.has(task.currentStageId));
+    if(inUse){window.alert('Não exclua etapas utilizadas por processos: '+inUse.processNumber);return;}
+    const previousStages=stages;
     setStages(updatedStages);
-    const validIds = new Set(updatedStages.map((s) => s.id));
-    const fallbackStageId = updatedStages[0]?.id || 'stage-1';
-    let needsTaskUpdate = false;
-    const remapped = tasks.map((t) => {
-      if (!validIds.has(t.currentStageId)) {
-        needsTaskUpdate = true;
-        return {
-          ...t,
-          currentStageId: fallbackStageId,
-          currentStageStartedAt: new Date().toISOString(),
-          currentStageDeadlineAt: new Date(Date.now() + SLA_MS).toISOString(),
-        };
-      }
-      return t;
+    setSharedStagesError('');
+    stageSaveQueue.current=stageSaveQueue.current.catch(()=>undefined).then(async()=>{
+      try{await saveSharedStages(updatedStages,currentUser.id);setSharedStagesExists(true);}
+      catch(error){setStages(previousStages);setSharedStagesError('Falha ao sincronizar: '+String(error));}
     });
-    if (needsTaskUpdate) {
-      setTasks(remapped);
-      triggerAutoSyncIfEnabled(remapped);
-    }
+  };
+  const handlePublishStages = () => {
+    if(currentUser.role!=='Administrador'||!sharedStagesReady)return;
+    if(sharedStagesExists&&!window.confirm('Substituir a lista compartilhada pelas etapas exibidas neste dispositivo?'))return;
+    stageSaveQueue.current=stageSaveQueue.current.catch(()=>undefined).then(async()=>{
+      try{await saveSharedStages(stages,currentUser.id);setSharedStagesExists(true);setSharedStagesError('');}
+      catch(error){setSharedStagesError('Falha ao publicar etapas: '+String(error));}
+    });
   };
 
   const handleImportTasks = (importedTasks: ProcessTask[]) => {
@@ -1017,8 +1040,8 @@ export function App() {
               {settingsTab === 'stages' && currentUser.role === 'Administrador' && (
                 <div className="rounded-xl border bg-white p-5 space-y-3">
                   <h2 className="text-lg font-semibold">Etapas dos processos</h2>
-                  <p className="text-sm text-slate-600">Cadastre e organize as etapas e os fluxos dos processos.</p>
-                  <button type="button" onClick={() => setShowStageManagerModal(true)}
+                  <p className="text-sm text-slate-600">Cadastre e organize as etapas e os fluxos dos processos. As alterações serão sincronizadas via Firestore.</p>
+                  <button type="button" disabled={!sharedStagesReady} onClick={() => setShowStageManagerModal(true)}
                     className="rounded-lg bg-indigo-700 px-4 py-2 text-sm font-semibold text-white">Abrir gerenciador de etapas</button>
                 </div>
               )}
@@ -1111,6 +1134,7 @@ export function App() {
       {showStageManagerModal && (
         <StageManagerModal
           stages={stages}
+          usedStageIds={tasks.map(task=>task.currentStageId)}
           currentUser={currentUser}
           onClose={() => setShowStageManagerModal(false)}
           onUpdateStages={handleUpdateStages}
