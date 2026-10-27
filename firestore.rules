@@ -178,6 +178,19 @@ service cloud.firestore {
     && request.resource.data.createdBy==resource.data.createdBy && request.resource.data.createdAt==resource.data.createdAt;
    allow delete: if false;
   }
+  // Shared workflow catalog: read-only for active members; only admins can update.
+  match /flowtaskSettings/stages {
+   allow read: if active();
+   allow create,update: if admin()
+    && request.resource.data.keys().hasOnly(['stages','updatedAt','updatedBy'])
+    && request.resource.data.keys().hasAll(['stages','updatedAt','updatedBy'])
+    && request.resource.data.stages is list
+    && request.resource.data.stages.size()>=2
+    && request.resource.data.stages.size()<=100
+    && request.resource.data.updatedAt is string
+    && request.resource.data.updatedBy==request.auth.uid;
+   allow delete: if false;
+  }
   match /flowtaskSettings/spreadsheets {
    allow read: if active();
    allow create,update: if admin() && request.resource.data.keys().hasOnly(['policies','updatedAt']) && request.resource.data.policies is list && request.resource.data.policies.size()<=100 && request.resource.data.updatedAt is string;
