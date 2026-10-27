@@ -1,5 +1,5 @@
 import {inspectionDeadlineApplies} from '../utils/processCompletion';
-import React from 'react';
+import React, {useState} from 'react';
 import {
   Clock,
   AlertTriangle,
@@ -50,6 +50,21 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
   onOpenGoogleSheets,
   onRestoreMockTasks,
 }) => {
+  const [period,setPeriod] = useState<'week'|'month'|'year'>('month');
+  const chart = React.useMemo(()=>{
+    const count=period==='week'?7:period==='month'?8:12;
+    const stepDays=period==='week'?1:period==='month'?4:30;
+    const start=new Date(now.getFullYear(),now.getMonth(),now.getDate());
+    const values=Array.from({length:count},(_,i)=>{
+      const end=new Date(start.getFullYear(),start.getMonth(),start.getDate()-(count-1-i)*stepDays+1);
+      const begin=new Date(end.getFullYear(),end.getMonth(),end.getDate()-stepDays);
+      const total=tasks.filter(task=>{const dt=new Date(task.openedAt);return Number.isFinite(dt.getTime())&&dt>=begin&&dt<end;}).length;
+      return {label:period==='week'?begin.toLocaleDateString('pt-BR',{weekday:'short'}):period==='year'?begin.toLocaleDateString('pt-BR',{month:'short'}):begin.toLocaleDateString('pt-BR',{day:'2-digit',month:'2-digit'}),value:total};
+    });
+    return values;
+  },[tasks,now.getFullYear(),now.getMonth(),now.getDate(),period]);
+  const activeCount=tasks.filter(t=>!isTaskClosed(t.currentStageId,stages)).length;
+  const [selectedChartBar,setSelectedChartBar]=useState<number|null>(null);
   const totalTasks = tasks.length;
   const emConferenciaCount = tasks.filter((t) => t.currentStageId === 'stage-2').length;
   const emAprovacaoCount = tasks.filter((t) => {
@@ -180,54 +195,46 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
   );
 
   return (
-    <div className="ft-ember-dashboard space-y-6 pb-12">
-      <header className="ft-ember-hero">
-        <div className="ft-ember-intro">
-          <span className="ft-ember-kicker">FLOWTASK / PAINEL GERAL</span>
-          <h1>Visão geral dos processos</h1>
-          <p>Acompanhe tarefas, prazos, aprovações e resultados registrados no sistema.</p>
-          <div className="ft-ember-hero-actions">
-            {onOpenNewTask && <button type="button" onClick={onOpenNewTask} className="ft-ember-primary">Criar processo <ArrowRight className="h-4 w-4"/></button>}
-            <span>Atualização: {now.toLocaleTimeString('pt-BR',{hour:'2-digit',minute:'2-digit'})}</span>
-          </div>
-        </div>
-        <div className="ft-ember-header-stats">
-          <div><span>Total de processos</span><strong>{totalTasks}</strong><small>Cadastrados na base</small></div>
-          <div><span>Processos ativos</span><strong>{Math.max(0,totalTasks-finalizadosCount-canceladosCount)}</strong><small>Em andamento</small></div>
-          <div><span>Finalizados</span><strong>{finalizadosCount}</strong><small>Concluídos</small></div>
+    <div className="ft-glass-dashboard space-y-6 pb-12">
+      <header className="ft-glass-head">
+        <div><span className="ft-glass-kicker">FLOWTASK / VISÃO OPERACIONAL</span><h1>Bem-vindo ao seu painel</h1><p>Indicadores dos processos cadastrados · {now.toLocaleDateString('pt-BR')}</p></div>
+        <div className="ft-glass-actions">
+          <div className="ft-glass-period" role="group" aria-label="Período dos gráficos">{(['week','month','year'] as const).map(p=><button key={p} type="button" aria-pressed={period===p} onClick={()=>{setPeriod(p);setSelectedChartBar(null);}}>{p==='week'?'Semana':p==='month'?'Mês':'Ano'}</button>)}</div>
+          {onOpenNewTask&&<button type="button" onClick={onOpenNewTask} className="ft-glass-create"><Plus className="h-4 w-4"/> Novo processo</button>}
         </div>
       </header>
-      <div className="ft-ember-feature-grid">
-        <section className="ft-ember-gauge-card">
-          <div className="ft-ember-section-title"><span>Indicador de prazo (SLA)</span><Clock className="h-5 w-5"/></div>
-          <div className="ft-ember-gauge-wrap">
-            <svg viewBox="0 0 240 150" role="img" aria-label={`Processos ativos sem vencimento: ${Math.max(0, dentroDoPrazo + proximoVencimento + vencendo)} de ${Math.max(0,totalTasks-finalizadosCount-canceladosCount)}`}>
-              <path d="M 30 127 A 90 90 0 0 1 210 127" fill="none" stroke="#eff0f2" strokeWidth="29" strokeLinecap="round"/>
-              <path d="M 30 127 A 90 90 0 0 1 210 127" fill="none" stroke="#fb8246" strokeWidth="29" strokeLinecap="round" pathLength="100" strokeDasharray={`${Math.max(0,totalTasks-finalizadosCount-canceladosCount)>0?Math.round(100*(dentroDoPrazo+proximoVencimento+vencendo)/Math.max(1,totalTasks-finalizadosCount-canceladosCount)):0} 100`}/>
-              <text x="120" y="104" fill="#15151b" textAnchor="middle" fontSize="37" fontWeight="750">{Math.max(0,totalTasks-finalizadosCount-canceladosCount)>0?Math.round(100*(dentroDoPrazo+proximoVencimento+vencendo)/Math.max(1,totalTasks-finalizadosCount-canceladosCount)):0}%</text>
-              <text x="120" y="125" fill="#8e8991" textAnchor="middle" fontSize="12">dentro do SLA</text>
-            </svg>
+      <div className="ft-glass-kpis">
+        {([
+          {label:'Processos cadastrados',value:totalTasks,color:'#f2c46d',icon:Layers},
+          {label:'Em andamento',value:activeCount,color:'#50d6af',icon:Clock},
+          {label:'Concluídos',value:finalizadosCount,color:'#579bff',icon:CheckCircle2},
+          {label:'SLA vencido',value:vencidos,color:'#a78bfa',icon:AlertOctagon}
+        ]).map(card=><div className="ft-glass-kpi" key={card.label}><div className="ft-glass-kpi-label"><card.icon size={20} color={card.color}/><span>{card.label}</span></div><strong>{card.value.toLocaleString('pt-BR')}</strong><span className="ft-glass-kpi-foot">Dados atuais dos processos</span></div>)}
+      </div>
+      <div className="ft-glass-primary-grid">
+        <section className="ft-glass-card ft-glass-productivity" aria-label="Gráfico de processos cadastrados">
+          <div className="ft-glass-title"><div><h2>Novos processos</h2><p>Distribuição por período de cadastro</p></div><TrendingUp size={19}/></div>
+          <div className="ft-glass-bars" role="group" aria-label="Barras do gráfico de processos">
+            {chart.map((bar,i)=>{const height=chart.every(p=>p.value===0)?0:Math.round(100*bar.value/Math.max(...chart.map(p=>p.value),1));return <button type="button" className="ft-glass-bar-unit" key={i} aria-label={bar.label+': '+bar.value+' processos'} title={bar.label+': '+bar.value+' processos'} onClick={()=>setSelectedChartBar(i)}><span className="ft-glass-bar-track"><span className={i===(selectedChartBar??chart.length-1)?'ft-glass-bar ft-glass-bar-active':'ft-glass-bar'} style={{height:height+'%'}}/></span><span className="ft-glass-axis">{bar.label}</span></button>;})}
           </div>
-          <div className="ft-ember-gauge-details"><span><i className="ft-ember-dot-orange"/> {dentroDoPrazo} com mais de 12h</span><span>{vencidos} vencidos</span></div>
+          <p className="ft-glass-foot">{chart.length?chart[selectedChartBar??chart.length-1].label+': '+chart[selectedChartBar??chart.length-1].value+' processos':'Sem dados disponíveis'} · Selecione uma barra para consultar</p>
         </section>
-        <section className="ft-ember-accent-card">
-          <span>Controle de Pagamento &amp; Liquidação</span>
-          <strong>{aguardandoPagamentoCount+pagamentoEmAndamentoCount}</strong>
-          <p>Processos aguardando ou em pagamento</p>
-          <div className="ft-ember-accent-shape" aria-hidden="true">↗</div>
+        <section className="ft-glass-card ft-glass-today">
+          <div className="ft-glass-title"><div><h2>Prioridades de hoje</h2><p>SLA das tarefas ativas</p></div><Clock size={19}/></div>
+          {urgentTasks.length===0?<p className="ft-glass-empty">Nenhum processo urgente no momento.</p>:urgentTasks.slice(0,4).map(task=><button key={task.id} type="button" onClick={()=>onOpenTask(task)} className="ft-glass-activity"><span className="ft-glass-activity-indicator"/><span><strong>{task.taskName||task.processNumber}</strong><small>{task.processNumber} · {calculateSLA(task.currentStageStartedAt,now).isOverdue?'Vencido':'Prazo próximo'}</small></span><ArrowRight size={15}/></button>)}
         </section>
-        <section className="ft-ember-mini-card">
-          <div className="ft-ember-section-title">Aguardando aprovação <CheckCircle2 className="h-5 w-5"/></div>
-          <strong>{emAprovacaoCount}</strong>
-          <p>Processos nesta fase</p>
-          <div className="ft-ember-mini-art" aria-hidden="true"><span/><span/><span/></div>
+      </div>
+      <div className="ft-glass-secondary-grid">
+        <section className="ft-glass-card ft-glass-gauge" aria-label="Indicador semicircular de SLA">
+          <h2>Saúde dos prazos</h2>
+          <svg viewBox="0 0 240 145" role="img" aria-label={Math.round(100*(activeCount-vencidos)/Math.max(1,activeCount))+'% dos processos ativos dentro do SLA'}>
+            <path d="M30 125 A90 90 0 0 1 210 125" fill="none" stroke="#ffffff23" strokeWidth="22" strokeLinecap="round"/>
+            <path d="M30 125 A90 90 0 0 1 210 125" fill="none" stroke="#50d6af" strokeWidth="22" strokeLinecap="round" pathLength="100" strokeDasharray={Math.max(0,Math.min(100,Math.round(100*(activeCount-vencidos)/Math.max(1,activeCount))))+' 100'}/>
+            <text x="120" y="103" textAnchor="middle" fill="#f8fafc" fontSize="34" fontWeight="700">{activeCount>0?Math.round(100*(activeCount-vencidos)/activeCount):0}%</text>
+            <text x="120" y="124" textAnchor="middle" fill="#a7abb7" fontSize="12">no prazo</text>
+          </svg><p>{vencidos} processo(s) com SLA vencido</p>
         </section>
-        <section className="ft-ember-mini-card ft-ember-breakdown">
-          <div className="ft-ember-section-title">Situação do fluxo <Layers className="h-5 w-5"/></div>
-          <div><span>Em conferência</span><strong>{emConferenciaCount}</strong></div>
-          <div><span>Prazos vencidos</span><strong>{vencidos}</strong></div>
-          <div><span>Cancelados</span><strong>{canceladosCount}</strong></div>
-        </section>
+        <section className="ft-glass-card ft-glass-stages"><h2>Distribuição por etapa</h2><div className="ft-glass-stage-list">{stageStats.filter(s=>s.count>0).length===0?<p className="ft-glass-empty">Nenhum processo cadastrado.</p>:stageStats.filter(s=>s.count>0).sort((a,b)=>b.count-a.count).slice(0,5).map(({stage,count})=><button key={stage.id} type="button" onClick={()=>onNavigateToFilter('stage',stage.id)}><span>{stage.name}</span><span>{count}</span><span className="ft-glass-stage-bar"><i style={{width:(100*count/Math.max(1,totalTasks))+'%',backgroundColor:stage.color||'#579bff'}}/></span></button>)}</div></section>
       </div>
       {totalTasks === 0 && (
         <div className="bg-gradient-to-r from-emerald-50 via-teal-50 to-indigo-50 border-2 border-emerald-300/80 rounded-2xl p-6 sm:p-8 shadow-sm">
