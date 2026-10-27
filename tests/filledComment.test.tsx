@@ -20,7 +20,12 @@ for(const key of ['fornecedor','uf','descricaoTaxa','ano','valor','descricaoInsu
 for(const output of buildMunicipalFeeOutputs(defaultMunicipalFeeValues()))assert.equal(output.text,'','Auto-filled year alone must not create a payment/comment');
 assert.match(buildMunicipalFeeOutputs({...values,valor:'0'})[0].text,/R\$ 0,00/,'Explicit zero remains a known amount');
 assert.ok(buildMunicipalFeeOutputs({...values,valor:'abc'})[0].missing.includes('valor'));
-assert.ok(buildMunicipalFeeOutputs({...values,ano:'ano inválido'})[0].missing.includes('ano'));
+for(const period of ['2026','2024 A 2026','EXERCÍCIOS ANTERIORES','ATÉ OUTUBRO DE 2026','COMPETÊNCIAS 2024/2025 E 2026','PERÍODO A CONFERIR']){
+ const result=buildMunicipalFeeOutputs({...values,ano:period});
+ for(const index of [0,1,2]){assert.ok(result[index].text.includes(period),'Texto do período deve ir ao comentário sem interpretação numérica');assert.deepEqual(result[index].missing,[]);}
+}
+const textual=buildMunicipalFeeOutputs({...values,descricaoTaxa:'REEMBOLSO DE GUIAS',ano:'EXERCÍCIOS ANTERIORES',venda:'VENDA A-123',quadra:'12A',lote:'01-B',loteamento:'LOTEAMENTO DE TESTE'});
+assert.match(textual[0].text,/REEMBOLSO DE GUIAS EXERCÍCIOS ANTERIORES/);assert.match(textual[0].text,/VENDA Nº VENDA A-123/);assert.match(textual[0].text,/QUADRA 12A LOTE 01-B/);
 assert.equal(finalCommentText('CLIENTE: CLIENTE TESTE\nVENDA: [VENDA]\nQUADRA 12 LOTE [lote]\nVALOR: R$ 2.052,21'),'CLIENTE: CLIENTE TESTE\nQUADRA 12\nVALOR: R$ 2.052,21');
 assert.equal(finalCommentText('VENDA: [VENDA] - CLIENTE: MARIA - LOTE: [não informado]'),'CLIENTE: MARIA');
 assert.equal(finalCommentText('VALOR: 0\nPOSSUI BENFEITORIA - NAO'),'VALOR: 0\nPOSSUI BENFEITORIA - NAO');

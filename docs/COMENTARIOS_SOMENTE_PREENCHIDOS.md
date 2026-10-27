@@ -2,7 +2,7 @@
 
 O modelo de pagamentos monta cada trecho somente com o valor disponível: fornecedor, UF, natureza, período, valor, insumo, venda, quadra, lote e loteamento. A renomeação de arquivo omite data, fornecedor ou número do processo quando vazios, sem deixar rótulos, hífens soltos ou marcadores de preenchimento. Todos os campos vazios produzem texto vazio e o botão de copiar fica desativado.
 
-Campos vazios não bloqueiam a cópia de um comentário parcial. Valores digitados inválidos continuam sinalizados, por exemplo valor monetário inválido ou data impossível. Um zero explicitamente informado continua sendo valor conhecido. O período aceita ano isolado ou lista/faixa, como 2024 A 2026.
+Campos vazios não bloqueiam a cópia de um comentário parcial. Valores digitados inválidos continuam sinalizados, por exemplo valor monetário inválido ou data impossível. Um zero explicitamente informado continua sendo valor conhecido. O campo de período é texto livre: aceita ano, faixa como 2024 A 2026 ou expressões como EXERCÍCIOS ANTERIORES e ATÉ OUTUBRO DE 2026. Seu conteúdo preenchido vai ao comentário sem conversão ou validação como número. Natureza, venda e identificação do imóvel também preservam textos e códigos alfanuméricos.
 
 Os tokens [PGTO_NUMNF] e [PGTO_NOMEFORNECEDOR] dos históricos contábeis são instruções literais do sistema externo e continuam intactos, conforme o padrão solicitado. Não são placeholders de campos ausentes do formulário.
 

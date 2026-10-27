@@ -41,7 +41,7 @@ export const MUNICIPAL_FEE_FIELDS:{
  {key:'fornecedor',label:'Fornecedor / cheque nominal',placeholder:'Selecione um fornecedor'},
  {key:'uf',label:'UF (opcional)',placeholder:'Ex.: TO'},
  {key:'descricaoTaxa',label:'Natureza do pagamento',placeholder:'Ex.: IPTU, CUSTAS OU REEMBOLSO'},
- {key:'ano',label:'Ano / período de referência',placeholder:'Ex.: 2026 ou 2024 A 2026'},
+ {key:'ano',label:'Ano / período de referência (texto livre)',placeholder:'Ex.: 2024 A 2026 ou EXERCÍCIOS ANTERIORES'},
  {key:'valor',label:'Valor da taxa (R$)',placeholder:'Ex.: 46,10'},
  {key:'descricaoInsumo',label:'Descrição Insumo',placeholder:'Selecione uma categoria'},
  {key:'venda',label:'Número da venda',placeholder:'Ex.: 3810'},
@@ -94,7 +94,6 @@ export function buildMunicipalFeeOutputs(values:MunicipalFeeValues,suppliers:rea
   ...Object.fromEntries(Object.entries(values).map(([key,value])=>[key,normalize(value)])) as MunicipalFeeValues,
  };
  const money=amounts(values);
- const validYear=/^(?:19|20|21)\d{2}(?:\s*(?:A|E|,|\/|-)\s*(?:19|20|21)\d{2})*$/.test(fields.ano);
  const validUf=/^[A-Z]{2}$/.test(fields.uf);
  const validDate=validIsoDate(values.dataPagamento);
  const invalid=new Set<MunicipalFeeField>();
@@ -102,7 +101,6 @@ export function buildMunicipalFeeOutputs(values:MunicipalFeeValues,suppliers:rea
   if(!fields[f.key])invalid.add(f.key);
  }
  if(!money)invalid.add('valor');
- if(!validYear)invalid.add('ano');
  const prefeitura=suppliers.find(item=>normalize(item.nome)===fields.fornecedor);
  if(!prefeitura)invalid.add('fornecedor');
  const ufRequired=Boolean(prefeitura?.uf);
