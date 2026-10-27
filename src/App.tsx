@@ -106,7 +106,6 @@ export function App() {
     recordAuditEvent({taskId:task.id,processNumber:task.processNumber,user:currentUser.name,action,previousValue,newValue,timestamp:new Date().toISOString(),details}).catch(e=>{setAuditError(e.message);window.alert('Falha ao registrar auditoria: '+e.message);});
   };
   const [notifications, setNotifications] = useState<NotificationItem[]>([]);
-  const [selectedMyTaskStageId,setSelectedMyTaskStageId] = useState<string|null>(null);
   const [currentView, setCurrentView] = useSessionDraftState<NavView>(currentUser.id,'app-navigation','currentView','dashboard');
   const [simulationTab,setSimulationTab]=useSessionDraftState<SimulationTab>(currentUser.id,'app-navigation','simulationTab','comments');
   useEffect(()=>{
@@ -798,8 +797,6 @@ export function App() {
       <div className="flex-1 flex w-full pl-16 lg:pl-56">
         <Sidebar
           currentView={currentView}
-          selectedMyTaskStageId={selectedMyTaskStageId}
-          onSelectMyTaskStage={setSelectedMyTaskStageId}
           onSelectView={(view) => {
             setSelectedTask(null);
             if (view === 'accounts') setSettingsTab('accounts');
@@ -859,7 +856,7 @@ export function App() {
             <ProcessListView
               onForwardProcesses={canEditProcess(currentUser)?handleForwardProcesses:undefined}
               tasks={tasks.filter(
-                (t) => t.currentAssignee.toLowerCase() === currentUser.name.toLowerCase() && (!selectedMyTaskStageId || t.currentStageId===selectedMyTaskStageId)
+                (t) => t.currentAssignee.toLowerCase() === currentUser.name.toLowerCase()
               )}
               stages={stages}
               users={users}
@@ -869,7 +866,7 @@ export function App() {
               onOpenTransfer={(task) => { if (authorizeProcessAction(currentUser, 'transfer')) setTaskForTransfer(task); else window.alert('Sem permissão para transferir processos.'); }}
               onOpenEdit={(task) => setTaskForEdit(task)}
               onDeleteTask={handleDeleteTask}
-              title={selectedMyTaskStageId ? `Minhas Tarefas · ${stages.find(stage=>stage.id===selectedMyTaskStageId)?.name||'Etapa'}` : `Minhas Tarefas (${currentUser.name})`}
+              title={`Minhas Tarefas (${currentUser.name})`}
             />
           )}
 
