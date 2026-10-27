@@ -5,20 +5,19 @@ const emptyText=(s:unknown)=>s===null||s===undefined||String(s).trim()===''||/^(
 export const hasReportValue=(value:unknown):boolean=>!emptyText(value);
 export const hasPostedAmount=(amount:unknown):boolean=>typeof amount==='number'&&Number.isFinite(amount)&&Math.round(amount*100)!==0;
 export function compactReportPairs(rows:string[][]):string[][]{
- const seen=new Set<string>();
- const result:string[][]=[];
+ const seen=new Set<string>(),pairs:string[][]=[];
  for(const row of rows){
-  const output:string[]=[];
   for(let i=0;i<row.length;i+=2){
-   const label=(row[i]||'').trim(),value=(row[i+1]||'').trim();
-   const key=label.toLocaleLowerCase('pt-BR');
+   const label=(row[i]||'').trim(),value=(row[i+1]||'').trim(),key=label.toLocaleLowerCase('pt-BR');
    if(!label||emptyText(value)||seen.has(key))continue;
-   seen.add(key);output.push(label,value);
+   seen.add(key);pairs.push([label,value]);
   }
-  if(output.length)result.push([...output,...Array(Math.max(0,row.length-output.length)).fill('')]);
  }
+ const result:string[][]=[];
+ for(let i=0;i<pairs.length;i+=2)result.push([...pairs[i],...(pairs[i+1]||['',''])]);
  return result;
 }
+
 /** Compact 2-column and detail report lines without duplicate lines. */
 export function compactReportDetails(rows:string[][]):string[][]{
  const seen=new Set<string>();

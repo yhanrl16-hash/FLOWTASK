@@ -79,3 +79,5 @@ A inclusão compartilhada continua transacional e administrativa, com releitura 
 Testes cobrem o padrão representativo fornecido, incluindo instruções, rodapés, ausências, traços, datas inválidas, chaves repetidas, QD/LT, G6, preservação do provisionado, mudança financeira explícita e restauração do backup. Nenhum teste importa dados na base real.
 
 A faixa anterior ao cabeçalho é gravada em `csvImport.preamble` como uma lista de objetos `{row: string[]}`. Essa estrutura preserva cada célula e é compatível com o Firestore, que não aceita listas diretamente dentro de listas.
+
+Nome e número oficiais seguem [Identificação dos processos](IDENTIFICACAO_PROCESSOS.md): o CSV conserva a chave externa, mas a inclusão reserva a sequência PROC no Firestore. Publique a regra flowtaskProcessSequences antes de criar/importar pela nova versão.

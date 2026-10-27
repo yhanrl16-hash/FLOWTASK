@@ -238,6 +238,19 @@ service cloud.firestore {
     && !existsAfter(/databases/$(database)/documents/flowtaskProcesses/$(request.resource.data.task.id));
    allow update,delete: if false;
   }
+  // Transactional numbering shared by manual creation and every import path.
+  match /flowtaskProcessSequences/{yearId} {
+   allow read: if active();
+   allow create,update: if processWriter('create')
+    && request.resource.data.keys().hasOnly(['year','lastNumber','updatedAt'])
+    && request.resource.data.keys().hasAll(['year','lastNumber','updatedAt'])
+    && request.resource.data.year is int && yearId==string(request.resource.data.year)
+    && request.resource.data.year>=2000 && request.resource.data.year<=9999
+    && request.resource.data.lastNumber is int && request.resource.data.lastNumber>=0
+    && (!exists(/databases/$(database)/documents/flowtaskProcessSequences/$(yearId)) || request.resource.data.lastNumber>=resource.data.lastNumber)
+    && request.resource.data.updatedAt is string;
+   allow delete: if false;
+  }
   match /flowtaskProcesses/{processId} {
    // Ephemeral focus metadata only, scoped to an existing process.
    match /editingPresence/{sessionId} {

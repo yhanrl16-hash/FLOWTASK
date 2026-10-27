@@ -35,6 +35,7 @@ export function AdministrativeCsvPreview({preview,stages,actor,existing,onImport
  };
  return <section aria-label="Prévia de associação do CSV administrativo" className="space-y-3 rounded-xl border border-blue-200 bg-white p-4">
   <h3 className="font-bold text-blue-950">Associação do CSV administrativo</h3>
+  <p className="text-xs text-slate-600">O número PROC do ano e sua sequência serão reservados ao confirmar no Firestore. A chave do CSV permanece como referência externa.</p>
   <p className="text-sm">Cabeçalho identificado na linha {preview.headerLine}. {preview.rows.length} registro(s), {preview.skippedLines.length} linha(s) de modelo vazias ignoradas. {ready.length} pronto(s) para inclusão.</p>
   {!!preview.preamble.length&&<p className="text-xs text-slate-600">As instruções anteriores ao cabeçalho são preservadas como referência, sem criar processos nem alterar prazos ou responsáveis.</p>}
   <p className="text-xs text-slate-600">Somente dados disponíveis são aproveitados. Dados ausentes ou inválidos ficam pendentes. Não são criados pagamentos, aprovações, parcelas ou datas externas que não constem do arquivo.</p>

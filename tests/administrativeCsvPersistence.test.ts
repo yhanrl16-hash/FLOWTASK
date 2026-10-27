@@ -1,3 +1,4 @@
+import {allocateProcessIdentities} from '../src/utils/processIdentity';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import {transformSync} from 'esbuild';
@@ -8,12 +9,15 @@ let rows=new Map<string,ProcessTask>(),reads=0,committed=0,fail=false,race:Proce
 const fire={collection:()=>({}),doc:(_collection:unknown,id:string)=>({id}),getDocsFromServer:async()=>({docs:[...rows.values()].map(task=>({data:()=>({task})}))}),runTransaction:async(_db:unknown,callback:Function)=>{
  if(race){rows.set(race.id,race);race=undefined;}
  const writes:{id:string;task:ProcessTask}[]=[];
- await callback({get:async(ref:{id:string})=>{reads++;return {exists:()=>rows.has(ref.id),data:()=>({task:rows.get(ref.id)})};},set:(ref:{id:string},value:{task:ProcessTask})=>{assert.equal(reads,2,'Lê todo o lote antes de escrever');writes.push({id:ref.id,task:value.task});}});
+ await callback({get:async(ref:{id:string})=>{reads++;return {exists:()=>rows.has(ref.id),data:()=>({task:rows.get(ref.id)})};},set:(ref:{id:string},value:{task:ProcessTask})=>{assert.equal(reads,3,'Lê contador e todo o lote antes de escrever');if(value.task)writes.push({id:ref.id,task:value.task});}});
  if(fail)throw Error('Permissão negada');
  for(const row of writes)rows.set(row.id,row.task);committed+=writes.length;
 }};
 const mod={exports:{} as {importAssociatedCsvProcesses:(tasks:ProcessTask[],actor:{role:string})=>Promise<number>}};
-const require=(id:string)=>id==='firebase/firestore'?fire:id==='./accountAccess'?{accessDb:{}}:id==='../utils/administrativeCsv'?{csvDuplicateKeys}:id==='../utils/backupFormats'?{validateImportedProcesses}:(()=>{throw Error(id)})();
+const identityMod={exports:{} as Record<string,unknown>};
+const identityRequire=(id:string)=>id==='firebase/firestore'?fire:id==='./accountAccess'?{accessDb:{}}:id==='../utils/processIdentity'?{allocateProcessIdentities}:(()=>{throw Error(id)})();
+new Function('module','exports','require',transformSync(readFileSync('src/services/processIdentity.ts','utf8'),{loader:'ts',format:'cjs'}).code)(identityMod,identityMod.exports,identityRequire);
+const require=(id:string)=>id==='./processIdentity'?identityMod.exports:id==='firebase/firestore'?fire:id==='./accountAccess'?{accessDb:{}}:id==='../utils/administrativeCsv'?{csvDuplicateKeys}:id==='../utils/backupFormats'?{validateImportedProcesses}:(()=>{throw Error(id)})();
 new Function('module','exports','require',transformSync(readFileSync('src/services/administrativeCsvImport.ts','utf8'),{loader:'ts',format:'cjs'}).code)(mod,mod.exports,require);
 const actor={role:'Administrador'},task=(key:string)=>({id:'csv-adm-'+key,processNumber:key,csvImport:{source:'administrative-csv',key}} as ProcessTask);
 const batch=[task('A51'),task('A52')];

@@ -26,6 +26,7 @@ export function exportProcessFullPDF(task: ProcessTask, stages: Stage[] = []) {
     orientation: 'portrait',
     unit: 'mm',
     format: 'a4',
+    compress: true,
   });
 
   const pageWidth = doc.internal.pageSize.getWidth();
@@ -36,11 +37,11 @@ export function exportProcessFullPDF(task: ProcessTask, stages: Stage[] = []) {
   let currentY = drawReportHeader(doc, 'FLOWTASK - RELATÓRIO COMPLETO DO PROCESSO', [
     ...(taskName ? [`Nome da tarefa: ${taskName}`] : []),
     `Processo: ${task.processNumber} | Emissão: ${emitedAt}`,
-  ]);
+  ],true);
 
   // 1. DADOS OBRIGATÓRIOS DO CLIENTE E IDENTIFICAÇÃO DO PROCESSO
   doc.setTextColor(15, 23, 42);
-  doc.setFontSize(10.5);
+  doc.setFontSize(9);
   doc.setFont('helvetica', 'bold');
   doc.text('1. Identificação Obrigatória do Processo & Imóvel', 14, currentY);
 
@@ -75,7 +76,7 @@ export function exportProcessFullPDF(task: ProcessTask, stages: Stage[] = []) {
     startY: currentY,
     body: compactReportPairs(identificationRows),
     theme: 'grid',
-    styles: { fontSize: 7.5, cellPadding: 2 },
+    styles: { fontSize: 7.5, cellPadding: 0.9, overflow:'linebreak' },
     columnStyles: {
       0: { fontStyle: 'bold', fillColor: [241, 245, 249], cellWidth: 38 },
       1: { cellWidth: 55 },
@@ -85,15 +86,15 @@ export function exportProcessFullPDF(task: ProcessTask, stages: Stage[] = []) {
     margin: { left: 14, right: 14 },
   });
 
-  currentY = (doc as any).lastAutoTable.finalY + 8;
+  currentY = (doc as any).lastAutoTable.finalY + 4;
 
   const extraRows=compactReportDetails(Object.entries(task.customFields || {}).filter(([key,value])=>key.startsWith('extra:')&&hasReportValue(value)).map(([key,value])=>[task.customFieldLabels?.[key] || key,value]));
-  if(extraRows.length){autoTable(doc,{startY:currentY,head:[['Campo adicional','Valor']],body:extraRows,theme:'grid',styles:{fontSize:8,cellPadding:2},margin:{left:14,right:14,bottom:18}});currentY=(doc as any).lastAutoTable.finalY+8;}
+  if(extraRows.length){autoTable(doc,{startY:currentY,head:[['Campo adicional','Valor']],body:extraRows,theme:'grid',styles:{fontSize:8,cellPadding:0.9},margin:{left:14,right:14,bottom:18}});currentY=(doc as any).lastAutoTable.finalY+4;}
 
   // 2. TELA DE DISTRATO E MEMÓRIA DE CÁLCULO FINANCEIRO
   if (task.distratoData) {
     const d = task.distratoData;
-    doc.setFontSize(10.5);
+    doc.setFontSize(9);
     doc.setFont('helvetica', 'bold');
     doc.setTextColor(15, 23, 42);
     doc.text('2. Memória de Cálculo • Tela de Distrato', 14, currentY);
@@ -126,7 +127,7 @@ export function exportProcessFullPDF(task: ProcessTask, stages: Stage[] = []) {
       startY: currentY,
       body: compactReportPairs(distratoRows),
       theme: 'grid',
-      styles: { fontSize: 7.5, cellPadding: 2 },
+      styles: { fontSize: 7.5, cellPadding: 0.9, overflow:'linebreak' },
       columnStyles: {
         0: { fontStyle: 'bold', fillColor: [238, 242, 255], cellWidth: 45 },
         1: { cellWidth: 48, fontStyle: 'bold' },
@@ -136,7 +137,7 @@ export function exportProcessFullPDF(task: ProcessTask, stages: Stage[] = []) {
       margin: { left: 14, right: 14 },
     });
 
-    currentY = (doc as any).lastAutoTable.finalY + 8;
+    currentY = (doc as any).lastAutoTable.finalY + 4;
   }
 
   // 3. CANCELAMENTO SOB ACORDO JUDICIAL (SE ACORDO JURÍDICO)
@@ -160,7 +161,7 @@ export function exportProcessFullPDF(task: ProcessTask, stages: Stage[] = []) {
       currentY = 20;
     }
 
-    doc.setFontSize(10.5);
+    doc.setFontSize(9);
     doc.setFont('helvetica', 'bold');
     doc.setTextColor(30, 58, 138); // blue-900
     doc.text('3. Parâmetros do Acordo Judicial & Simulação de Parcelas', 14, currentY);
@@ -213,7 +214,7 @@ export function exportProcessFullPDF(task: ProcessTask, stages: Stage[] = []) {
       startY: currentY,
       body: compactReportPairs(acordoRows),
       theme: 'grid',
-      styles: { fontSize: 7.5, cellPadding: 2 },
+      styles: { fontSize: 7.5, cellPadding: 0.9, overflow:'linebreak' },
       columnStyles: {
         0: { fontStyle: 'bold', fillColor: [239, 246, 255], cellWidth: 44 },
         1: { cellWidth: 48 },
@@ -223,7 +224,7 @@ export function exportProcessFullPDF(task: ProcessTask, stages: Stage[] = []) {
       margin: { left: 14, right: 14 },
     });
 
-    currentY = (doc as any).lastAutoTable.finalY + 8;
+    currentY = (doc as any).lastAutoTable.finalY + 4;
   }
 
   // 4. CANCELAMENTO ADMINISTRATIVO (VISTORIA, CARTÓRIO, IPTU E BLOQUEIOS SISTEMA S)
@@ -254,7 +255,7 @@ export function exportProcessFullPDF(task: ProcessTask, stages: Stage[] = []) {
 
     const inspValidation = validateInspectionPhotoDate(adm.inspectionPhotoDate);
 
-    doc.setFontSize(10.5);
+    doc.setFontSize(9);
     doc.setFont('helvetica', 'bold');
     doc.setTextColor(146, 64, 14); // amber-800
     doc.text(
@@ -295,7 +296,7 @@ export function exportProcessFullPDF(task: ProcessTask, stages: Stage[] = []) {
       startY: currentY,
       body: compactReportPairs(adminRows),
       theme: 'grid',
-      styles: { fontSize: 7.5, cellPadding: 2 },
+      styles: { fontSize: 7.5, cellPadding: 0.9, overflow:'linebreak' },
       columnStyles: {
         0: { fontStyle: 'bold', fillColor: [254, 243, 199], cellWidth: 44 },
         1: { cellWidth: 48, fontStyle: 'bold' },
@@ -305,7 +306,7 @@ export function exportProcessFullPDF(task: ProcessTask, stages: Stage[] = []) {
       margin: { left: 14, right: 14 },
     });
 
-    currentY = (doc as any).lastAutoTable.finalY + 6;
+    currentY = (doc as any).lastAutoTable.finalY + 4;
 
     // Only supplied overdue/notification installments are printed. Do not repeat them in the final financial summary.
     const declaredInstallments=[
@@ -314,8 +315,8 @@ export function exportProcessFullPDF(task: ProcessTask, stages: Stage[] = []) {
     ];
     if(declaredInstallments.length){
       autoTable(doc,{startY:currentY,head:[['Origem','Parcela','Vencimento','Valor']],body:declaredInstallments,
-        theme:'grid',styles:{fontSize:8,cellPadding:2},margin:{left:14,right:14,bottom:18}});
-      currentY=(doc as any).lastAutoTable.finalY+6;
+        theme:'grid',styles:{fontSize:8,cellPadding:0.9},margin:{left:14,right:14,bottom:18}});
+      currentY=(doc as any).lastAutoTable.finalY+4;
     }
 
     if (hasPostedAmount(adm.refundBaseAmount) || adm.refundDeductions?.some(item=>hasPostedAmount(item.amount)) || adm.additionalRevenues?.some(item=>hasPostedAmount(item.amount)) || adm.refundFinalDueDate) {
@@ -330,10 +331,10 @@ export function exportProcessFullPDF(task: ProcessTask, stages: Stage[] = []) {
           ['PROVISIONADO — VALOR A DEVOLVER', adm.refundFinalDueDate ? adm.refundFinalDueDate.split('-').reverse().join('/') : '', formatBRL(refund.finalAmount)],
         ],
         theme: 'grid',
-        styles: { fontSize: 8, cellPadding: 2 },
+        styles: { fontSize: 8, cellPadding: 0.9 },
         margin: { left: 14, right: 14 },
       });
-      currentY = (doc as any).lastAutoTable.finalY + 6;
+      currentY = (doc as any).lastAutoTable.finalY + 4;
     }
 
     if (adm.administrativeNotes || adm.requestDate || adm.formalizationDate || adm.analystName) {
@@ -346,9 +347,9 @@ export function exportProcessFullPDF(task: ProcessTask, stages: Stage[] = []) {
           ...(hasReportValue(adm.analystName)?[['Responsável pela análise', adm.analystName!]]:[]),
           ...(hasReportValue(adm.terminationReason)?[['Motivo do cancelamento', adm.terminationReason!]]:[]),
         ],
-        theme: 'grid', styles: { fontSize: 8, cellPadding: 2 }, margin: { left: 14, right: 14 },
+        theme: 'grid', styles: { fontSize: 8, cellPadding: 0.9 }, margin: { left: 14, right: 14 },
       });
-      currentY = (doc as any).lastAutoTable.finalY + 6;
+      currentY = (doc as any).lastAutoTable.finalY + 4;
     }
 
     if (adm.calculationDate || adm.additionalRevenues?.length || adm.iptuRevenueItems?.length || adm.costRevenueItems?.length) {
@@ -365,9 +366,9 @@ export function exportProcessFullPDF(task: ProcessTask, stages: Stage[] = []) {
           ...(hasPostedAmount(administrativeChargeSummary(adm).costsAmount)?[['Subtotal de custas', '', formatBRL(administrativeChargeSummary(adm).costsAmount), 'Base + receitas de custas']]:[]),
 
           ...(adm.additionalRevenues || []).filter(item=>hasPostedAmount(item.amount)).map(item => [item.description || 'Receita', item.period || '', formatBRL(item.amount), isOutsideClientResponsibility(item,adm.saleDate)?'Não é responsabilidade do cliente — não descontada':item.discountFromRefund ? 'Descontar da restituição' : 'Somente registro']),
-        ], theme: 'grid', styles: { fontSize: 8, cellPadding: 2 }, margin: { left: 14, right: 14, bottom: 18 },
+        ], theme: 'grid', styles: { fontSize: 8, cellPadding: 0.9 }, margin: { left: 14, right: 14, bottom: 18 },
       });
-      currentY = (doc as any).lastAutoTable.finalY + 6;
+      currentY = (doc as any).lastAutoTable.finalY + 4;
     }
 
     if (currentY > pageHeight - 65) { doc.addPage(); currentY = 20; }
@@ -403,7 +404,7 @@ export function exportProcessFullPDF(task: ProcessTask, stages: Stage[] = []) {
         fontSize: 7.5,
         fontStyle: 'bold',
       },
-      styles: { fontSize: 7.5, cellPadding: 2 },
+      styles: { fontSize: 7.5, cellPadding: 0.9, overflow:'linebreak' },
       columnStyles: {
         0: { fontStyle: 'bold', cellWidth: 20 },
         2: { fontStyle: 'bold' },
@@ -411,7 +412,7 @@ export function exportProcessFullPDF(task: ProcessTask, stages: Stage[] = []) {
       margin: { left: 14, right: 14 },
     });
 
-    currentY = (doc as any).lastAutoTable.finalY + 8;
+    currentY = (doc as any).lastAutoTable.finalY + 4;
   }
 
   // 5. STATUS ATUAL, SLA DE 48H E HISTÓRICO
@@ -423,7 +424,7 @@ export function exportProcessFullPDF(task: ProcessTask, stages: Stage[] = []) {
   const currentStage = stages.find((s) => s.id === task.currentStageId);
   const sla = calculateSLA(task.currentStageStartedAt, new Date());
 
-  doc.setFontSize(10.5);
+  doc.setFontSize(9);
   doc.setFont('helvetica', 'bold');
   doc.setTextColor(15, 23, 42);
   doc.text('5. Controle Operacional de Prazos (SLA 48h) & Auditoria', 14, currentY);
@@ -455,7 +456,7 @@ export function exportProcessFullPDF(task: ProcessTask, stages: Stage[] = []) {
     startY: currentY,
     body: operationalRows,
     theme: 'grid',
-    styles: { fontSize: 7.5, cellPadding: 2 },
+    styles: { fontSize: 7.5, cellPadding: 0.9, overflow:'linebreak' },
     columnStyles: {
       0: { fontStyle: 'bold', fillColor: [248, 250, 252], cellWidth: 44 },
       1: { cellWidth: 48 },
@@ -465,7 +466,7 @@ export function exportProcessFullPDF(task: ProcessTask, stages: Stage[] = []) {
     margin: { left: 14, right: 14 },
   });
 
-  currentY = (doc as any).lastAutoTable.finalY + 8;
+  currentY = (doc as any).lastAutoTable.finalY + 4;
 
   // 6. COMENTÁRIO OFICIAL PADRONIZADO DO PROCESSO
   const commentsGenerated = getGeneratedCommentsForTask(task);
@@ -479,7 +480,7 @@ export function exportProcessFullPDF(task: ProcessTask, stages: Stage[] = []) {
     currentY = 20;
   }
 
-  doc.setFontSize(10.5);
+  doc.setFontSize(9);
   doc.setFont('helvetica', 'bold');
   doc.setTextColor(15, 23, 42);
   doc.text('6. Comentário Padronizado Oficial do Processo', 14, currentY);
@@ -491,7 +492,7 @@ export function exportProcessFullPDF(task: ProcessTask, stages: Stage[] = []) {
     theme: 'grid',
     styles: {
       fontSize: 7.2,
-      cellPadding: 3,
+      cellPadding: 1.2,
       font: 'courier',
       fillColor: [248, 250, 252],
       textColor: [30, 41, 59],
@@ -499,7 +500,7 @@ export function exportProcessFullPDF(task: ProcessTask, stages: Stage[] = []) {
     margin: { left: 14, right: 14 },
   });
 
-  currentY = (doc as any).lastAutoTable.finalY + 6;
+  currentY = (doc as any).lastAutoTable.finalY + 4;
 
   if (paymentCommentText) {
     if (currentY > pageHeight - 55) {
@@ -519,7 +520,7 @@ export function exportProcessFullPDF(task: ProcessTask, stages: Stage[] = []) {
       theme: 'grid',
       styles: {
         fontSize: 7.2,
-        cellPadding: 3,
+        cellPadding: 1.2,
         font: 'courier',
         fillColor: [239, 246, 255],
         textColor: [30, 41, 59],
@@ -527,7 +528,7 @@ export function exportProcessFullPDF(task: ProcessTask, stages: Stage[] = []) {
       margin: { left: 14, right: 14 },
     });
 
-    currentY = (doc as any).lastAutoTable.finalY + 8;
+    currentY = (doc as any).lastAutoTable.finalY + 4;
   }
 
   // Campo de Assinaturas e Autenticação
