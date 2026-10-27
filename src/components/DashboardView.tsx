@@ -180,39 +180,55 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
   );
 
   return (
-    <div className="space-y-6 pb-12">
-      <div className="bg-gradient-to-r from-slate-900 via-indigo-950 to-slate-900 border border-slate-800 rounded-2xl p-6 text-white shadow-xl flex flex-col md:flex-row justify-between items-start md:items-center gap-4">
-        <div>
-          <div className="flex items-center gap-2 mb-1">
-            <span className="px-2.5 py-0.5 rounded-full text-xs font-bold uppercase tracking-wider bg-indigo-500/30 text-indigo-300 border border-indigo-400/30">
-              Painel de Controle em Tempo Real
-            </span>
-            <span className="text-xs text-slate-400">
-              Horário do Sistema: {now.toLocaleTimeString('pt-BR')}
-            </span>
-          </div>
-          <h1 className="text-2xl font-black tracking-tight text-white">
-            Acompanhamento de Processos & SLA de 48 Horas
-          </h1>
-          <p className="text-sm text-slate-300 mt-1 max-w-2xl">
-            Monitoramento contínuo de cada fase, controle rigoroso de prazos por etapa, pendências e aprovações financeiras.
-          </p>
-        </div>
-
-        <div className="flex items-center gap-3">
-          <div className="bg-slate-800/80 border border-slate-700 rounded-xl px-4 py-2.5 text-center">
-            <div className="text-[11px] text-slate-400 uppercase font-semibold">Total Ativo</div>
-            <div className="text-2xl font-black text-indigo-400">{tasks.length - finalizadosCount - canceladosCount}</div>
-          </div>
-          <div className="bg-rose-950/60 border border-rose-800/80 rounded-xl px-4 py-2.5 text-center">
-            <div className="text-[11px] text-rose-300 uppercase font-bold flex items-center gap-1 justify-center">
-              <AlertTriangle className="w-3 h-3 text-rose-400" /> Vencidos
-            </div>
-            <div className="text-2xl font-black text-rose-400">{vencidos}</div>
+    <div className="ft-ember-dashboard space-y-6 pb-12">
+      <header className="ft-ember-hero">
+        <div className="ft-ember-intro">
+          <span className="ft-ember-kicker">FLOWTASK / PAINEL GERAL</span>
+          <h1>Visão geral dos processos</h1>
+          <p>Acompanhe tarefas, prazos, aprovações e resultados registrados no sistema.</p>
+          <div className="ft-ember-hero-actions">
+            {onOpenNewTask && <button type="button" onClick={onOpenNewTask} className="ft-ember-primary">Criar processo <ArrowRight className="h-4 w-4"/></button>}
+            <span>Atualização: {now.toLocaleTimeString('pt-BR',{hour:'2-digit',minute:'2-digit'})}</span>
           </div>
         </div>
+        <div className="ft-ember-header-stats">
+          <div><span>Total de processos</span><strong>{totalTasks}</strong><small>Cadastrados na base</small></div>
+          <div><span>Processos ativos</span><strong>{Math.max(0,totalTasks-finalizadosCount-canceladosCount)}</strong><small>Em andamento</small></div>
+          <div><span>Finalizados</span><strong>{finalizadosCount}</strong><small>Concluídos</small></div>
+        </div>
+      </header>
+      <div className="ft-ember-feature-grid">
+        <section className="ft-ember-gauge-card">
+          <div className="ft-ember-section-title"><span>Indicador de prazo (SLA)</span><Clock className="h-5 w-5"/></div>
+          <div className="ft-ember-gauge-wrap">
+            <svg viewBox="0 0 240 150" role="img" aria-label={`Processos ativos sem vencimento: ${Math.max(0, dentroDoPrazo + proximoVencimento + vencendo)} de ${Math.max(0,totalTasks-finalizadosCount-canceladosCount)}`}>
+              <path d="M 30 127 A 90 90 0 0 1 210 127" fill="none" stroke="#eff0f2" strokeWidth="29" strokeLinecap="round"/>
+              <path d="M 30 127 A 90 90 0 0 1 210 127" fill="none" stroke="#fb8246" strokeWidth="29" strokeLinecap="round" pathLength="100" strokeDasharray={`${Math.max(0,totalTasks-finalizadosCount-canceladosCount)>0?Math.round(100*(dentroDoPrazo+proximoVencimento+vencendo)/Math.max(1,totalTasks-finalizadosCount-canceladosCount)):0} 100`}/>
+              <text x="120" y="104" fill="#15151b" textAnchor="middle" fontSize="37" fontWeight="750">{Math.max(0,totalTasks-finalizadosCount-canceladosCount)>0?Math.round(100*(dentroDoPrazo+proximoVencimento+vencendo)/Math.max(1,totalTasks-finalizadosCount-canceladosCount)):0}%</text>
+              <text x="120" y="125" fill="#8e8991" textAnchor="middle" fontSize="12">dentro do SLA</text>
+            </svg>
+          </div>
+          <div className="ft-ember-gauge-details"><span><i className="ft-ember-dot-orange"/> {dentroDoPrazo} com mais de 12h</span><span>{vencidos} vencidos</span></div>
+        </section>
+        <section className="ft-ember-accent-card">
+          <span>Controle de Pagamento &amp; Liquidação</span>
+          <strong>{aguardandoPagamentoCount+pagamentoEmAndamentoCount}</strong>
+          <p>Processos aguardando ou em pagamento</p>
+          <div className="ft-ember-accent-shape" aria-hidden="true">↗</div>
+        </section>
+        <section className="ft-ember-mini-card">
+          <div className="ft-ember-section-title">Aguardando aprovação <CheckCircle2 className="h-5 w-5"/></div>
+          <strong>{emAprovacaoCount}</strong>
+          <p>Processos nesta fase</p>
+          <div className="ft-ember-mini-art" aria-hidden="true"><span/><span/><span/></div>
+        </section>
+        <section className="ft-ember-mini-card ft-ember-breakdown">
+          <div className="ft-ember-section-title">Situação do fluxo <Layers className="h-5 w-5"/></div>
+          <div><span>Em conferência</span><strong>{emConferenciaCount}</strong></div>
+          <div><span>Prazos vencidos</span><strong>{vencidos}</strong></div>
+          <div><span>Cancelados</span><strong>{canceladosCount}</strong></div>
+        </section>
       </div>
-
       {totalTasks === 0 && (
         <div className="bg-gradient-to-r from-emerald-50 via-teal-50 to-indigo-50 border-2 border-emerald-300/80 rounded-2xl p-6 sm:p-8 shadow-sm">
           <div className="max-w-3xl">
