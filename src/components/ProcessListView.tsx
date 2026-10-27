@@ -1,3 +1,4 @@
+import {orderProcesses,PROCESS_ORDER_OPTIONS,type ProcessOrder} from '../utils/processOrder';
 import {inspectionDeadlineApplies} from '../utils/processCompletion';
 import {SearchableSelect} from './SearchableSelect';
 import {BatchRemittancePanel} from './BatchRemittancePanel';
@@ -72,6 +73,7 @@ export const ProcessListView: React.FC<ProcessListViewProps> = ({
   const [selectedIds,setSelectedIds]=useState<string[]>([]);
   const [remittanceFilter,setRemittanceFilter]=useState('');
   const toggleSelected=(id:string)=>setSelectedIds(old=>old.includes(id)?old.filter(x=>x!==id):[...old,id]);
+  const [processOrder,setProcessOrder]=useState<ProcessOrder>('original');
   const [viewMode, setViewMode] = useState<'table' | 'kanban'>('table');
   const [showAdvancedFilters, setShowAdvancedFilters] = useState(false);
   const [taskToDelete, setTaskToDelete] = useState<ProcessTask | null>(null);
@@ -154,7 +156,7 @@ export const ProcessListView: React.FC<ProcessListViewProps> = ({
     filterSpe
   );
 
-  const filteredTasks = tasks.filter((task) => {
+  const filteredTasks = orderProcesses(tasks.filter((task) => {
     if(remittanceFilter&&!task.remittances?.some(row=>row.destination===remittanceFilter||row.destination==='Arquivo & Financeiro'))return false;
     if (searchQuery.trim()) {
       const q = searchQuery.toLowerCase();
@@ -196,7 +198,7 @@ export const ProcessListView: React.FC<ProcessListViewProps> = ({
     }
 
     return true;
-  });
+  }),processOrder);
 
   const getPriorityBadge = (priority: string) => {
     switch (priority) {
@@ -255,6 +257,12 @@ export const ProcessListView: React.FC<ProcessListViewProps> = ({
       </div>
 
       <div className="bg-white p-4 rounded-xl border border-slate-200 shadow-xs space-y-3">
+        <label className="flex flex-wrap items-center gap-2 text-xs font-bold text-slate-600">
+          Ordenar por
+          <SearchableSelect aria-label="Ordenar processos" value={processOrder} onChange={e=>setProcessOrder(e.target.value as ProcessOrder)} className="w-full sm:w-60 rounded-lg border border-slate-200 bg-white p-2 text-sm font-normal text-slate-900">
+            {PROCESS_ORDER_OPTIONS.map(([value,label])=><option key={value} value={value}>{label}</option>)}
+          </SearchableSelect>
+        </label>
         {/* Category Filter Pills */}
         <div className="flex flex-wrap items-center gap-2 pt-1 border-b border-slate-100 pb-3">
           <span className="text-[11px] font-bold text-slate-500 uppercase tracking-wider mr-1">
