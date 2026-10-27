@@ -34,7 +34,7 @@ export function MunicipalTitleFeeGenerator({task,userId}:{task?:ProcessTask;user
  };
  return <div className="space-y-5">
   <section className="rounded-xl border border-indigo-200 bg-indigo-50 p-4 sm:p-5">
-   <h2 className="text-base font-bold text-indigo-950">Taxa municipal — troca de titularidade e reembolso</h2>
+   <h2 className="text-base font-bold text-indigo-950">Pagamentos — comentário, histórico e arquivo</h2>
    <p className="mt-1 text-xs leading-5 text-indigo-800">Preencha os dados abaixo uma única vez para gerar o comentário público, os dois históricos contábeis e o padrão de renomeação do arquivo. Campos existentes no processo selecionado são preenchidos automaticamente, mas podem ser corrigidos.</p>
    <p className="mt-2 text-xs text-indigo-900">Fornecedor = opção selecionada na lista; você pode cadastrar outra prefeitura, empresa ou prestador; o código aparece somente no título, nunca no texto para copiar. Variável <code>[PGTO_NOMEFORNECEDOR]</code>. Documento/NF = <code>[PGTO_NUMNF]</code>. Nenhum texto é salvo automaticamente no processo.</p>
   </section>

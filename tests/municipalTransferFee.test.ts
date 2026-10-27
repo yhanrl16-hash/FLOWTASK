@@ -11,6 +11,7 @@ const task={
 } as unknown as ProcessTask;
 const defaults=defaultMunicipalFeeValues(task);
 assert.equal(defaults.descricaoInsumo,'');
+assert.equal(defaults.descricaoTaxa,'','Natureza não deve ser presumida');
 assert.equal(defaults.venda,'3810');
 assert.equal(defaults.quadra,'16');
 assert.equal(defaults.lote,'04');
@@ -22,6 +23,7 @@ assert.equal(defaults.numeroProcessoPagamento,'');
 const values={
  ...defaults,
  fornecedor:'Prefeitura Municipal de Gurupi',
+ descricaoTaxa:'TAXA MUNICIPAL',
  descricaoInsumo:'DESPESAS DE LOTE EM ESTOQUE',
  uf:'TO',
  ano:'2026',
@@ -33,15 +35,16 @@ const values={
 const results=buildMunicipalFeeOutputs(values);
 assert.equal(results.length,4);
 for(const result of results)assert.equal(result.text,result.text.toLocaleUpperCase('pt-BR'),`${result.id}: saída integralmente em caixa alta`);
-const mixedCase=buildMunicipalFeeOutputs({...values,descricaoTaxa:'Taxa de Troca de Titularidade',loteamento:'Campo Bello'});
+const mixedCase=buildMunicipalFeeOutputs({...values,descricaoTaxa:'Taxa Municipal',loteamento:'Campo Bello'});
 for(const result of mixedCase)assert.equal(result.text,result.text.toLocaleUpperCase('pt-BR'),`${result.id}: valores digitados devem ficar em caixa alta`);
 for(const result of results)assert.deepEqual(result.missing,[],`${result.id}: campos preenchidos`);
-assert.equal(results[0].text,'PGTO DE PREFEITURA MUNICIPAL DE GURUPI - TO REF. - TAXA DE TROCA DE TITULARIDADE 2026 NO VALOR DE R$ 46,10 - DESCRIÇÃO INSUMO: DESPESAS DE LOTE EM ESTOQUE - VENDA Nº 3810 - QUADRA 16 LOTE 04 - LOTEAMENTO CAMPO BELLO (ICONE).');
-assert.equal(results[1].text,'VALOR DOC. [PGTO_NUMNF] - [PGTO_NOMEFORNECEDOR] REF. TAXA DE TROCA DE TITULARIDADE 2026 - QD 16 LT 04 - LOT. CAMPO BELLO (ICONE)');
-assert.equal(results[2].text,'PGTO DOC. [PGTO_NUMNF] - [PGTO_NOMEFORNECEDOR] REF. TAXA DE TROCA DE TITULARIDADE 2026 - QD 16 LT 04 - LOT. CAMPO BELLO (ICONE)');
+assert.equal(results[0].text,'PGTO DE PREFEITURA MUNICIPAL DE GURUPI - TO REF. - TAXA MUNICIPAL 2026 NO VALOR DE R$ 46,10 - DESCRIÇÃO INSUMO: DESPESAS DE LOTE EM ESTOQUE - VENDA Nº 3810 - QUADRA 16 LOTE 04 - LOTEAMENTO CAMPO BELLO (ICONE).');
+assert.equal(results[1].text,'VALOR DOC. [PGTO_NUMNF] - [PGTO_NOMEFORNECEDOR] REF. TAXA MUNICIPAL 2026 - QD 16 LT 04 - LOT. CAMPO BELLO (ICONE)');
+assert.equal(results[2].text,'PGTO DOC. [PGTO_NUMNF] - [PGTO_NOMEFORNECEDOR] REF. TAXA MUNICIPAL 2026 - QD 16 LT 04 - LOT. CAMPO BELLO (ICONE)');
 assert.equal(results[3].text,'10-08-2026 PREFEITURA MUNICIPAL DE GURUPI PROC 6412 R$ 46,10 - PGTO');
 assert.ok(!results[3].text.includes('/'),'nome de arquivo deve ser válido no Windows');
 
+assert.ok(buildMunicipalFeeOutputs({...values,descricaoTaxa:''})[0].missing.includes('descricaoTaxa'),'Pagamento exige natureza informada pelo operador');
 const invalidCategory=buildMunicipalFeeOutputs({...values,descricaoInsumo:'CATEGORIA NÃO CADASTRADA'});
 assert.ok(invalidCategory[0].missing.includes('descricaoInsumo'));
 assert.ok(!invalidCategory[1].missing.includes('descricaoInsumo'));

@@ -5,6 +5,7 @@ import {addCommentSupplier,commentSupplierOptions,loadCommentSuppliers,saveComme
 import {buildMunicipalFeeOutputs,defaultMunicipalFeeValues,MUNICIPAL_PREFEITURAS} from '../src/utils/municipalTransferFee';
 import {CommentSupplierSelect} from '../src/components/CommentSupplierSelect';
 import {MunicipalTitleFeeGenerator} from '../src/components/MunicipalTitleFeeGenerator';
+import {CommentGeneratorView} from '../src/components/CommentGeneratorView';
 const supplier={nome:'  empresa  de serviços teste ',uf:'to',codigo:'987654321'};
 const custom=addCommentSupplier([],supplier),options=commentSupplierOptions(custom);
 assert.deepEqual(custom,[{nome:'EMPRESA DE SERVIÇOS TESTE',uf:'TO',codigo:'987654321'}]);
@@ -19,7 +20,7 @@ const storage=new Map<string,string>();
 saveCommentSuppliers('user-one',custom);
 assert.deepEqual(loadCommentSuppliers('user-one'),custom);
 assert.deepEqual(loadCommentSuppliers('user-two'),[],'Each account has a separate local list');
-const data={...defaultMunicipalFeeValues(),fornecedor:custom[0].nome,uf:'TO',descricaoInsumo:'DESPESAS DE LOTE EM ESTOQUE',valor:'46,10',ano:'2026',venda:'1234',quadra:'12',lote:'01',loteamento:'LOTEAMENTO TESTE',dataPagamento:'2026-10-27',numeroProcessoPagamento:'0042'};
+const data={...defaultMunicipalFeeValues(),descricaoTaxa:'TAXA MUNICIPAL',fornecedor:custom[0].nome,uf:'TO',descricaoInsumo:'DESPESAS DE LOTE EM ESTOQUE',valor:'46,10',ano:'2026',venda:'1234',quadra:'12',lote:'01',loteamento:'LOTEAMENTO TESTE',dataPagamento:'2026-10-27',numeroProcessoPagamento:'0042'};
 const withoutUf=addCommentSupplier([],{nome:'FORNECEDOR SEM UF',uf:'',codigo:''});
 assert.equal(withoutUf[0].uf,'');
 saveCommentSuppliers('user-no-uf',withoutUf);
@@ -43,6 +44,9 @@ assert.ok(buildMunicipalFeeOutputs({...data,uf:'MT'},options)[0].missing.include
 const select=renderToStaticMarkup(<CommentSupplierSelect value={custom[0].nome} options={options} onChange={()=>{}} onAdd={()=>{}}/>);
 assert.match(select,/Adicionar fornecedor/);assert.match(select,/EMPRESA DE SERVIÇOS TESTE - TO/);assert.match(select,/selected=""/);
 const generator=renderToStaticMarkup(<MunicipalTitleFeeGenerator userId="user-one"/>);
+assert.match(generator,/Pagamentos — comentário, histórico e arquivo/);
+assert.doesNotMatch(generator,/troca de titularidade/i);
+assert.match(renderToStaticMarkup(<CommentGeneratorView tasks={[]} userId="user-one"/>),/PAGAMENTOS — COMENTÁRIO, HISTÓRICO E ARQUIVO/);
 assert.match(generator,/EMPRESA DE SERVIÇOS TESTE - TO/);assert.match(generator,/Adicionar fornecedor/);
 (globalThis as any).localStorage={getItem:()=>'{invalid json',setItem:()=>{throw Error('Quota');}};
 assert.deepEqual(loadCommentSuppliers('user-one'),[]);
