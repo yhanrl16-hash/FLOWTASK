@@ -1041,7 +1041,10 @@ export function App() {
                 <div className="rounded-xl border bg-white p-5 space-y-3">
                   <h2 className="text-lg font-semibold">Etapas dos processos</h2>
                   <p className="text-sm text-slate-600">Cadastre e organize as etapas e os fluxos dos processos. As alterações serão sincronizadas via Firestore.</p>
-                  <button type="button" disabled={!sharedStagesReady} onClick={() => setShowStageManagerModal(true)}
+                  <p role="status" className="text-sm text-slate-600">{sharedStagesReady?(sharedStagesExists?'Etapas compartilhadas conectadas.':'Nenhum catálogo compartilhado. Publique as etapas já criadas neste dispositivo.'):'Conectando ao catálogo compartilhado...'}</p>
+                   {sharedStagesError&&<p role="alert" className="rounded-lg bg-rose-50 p-3 text-sm text-rose-800">{sharedStagesError} Confira se as regras atualizadas do Firestore foram publicadas.</p>}
+                   <button type="button" disabled={!sharedStagesReady} onClick={handlePublishStages} className="mr-2 rounded-lg border border-indigo-600 px-4 py-2 text-sm font-semibold text-indigo-700 disabled:opacity-40">Publicar etapas deste dispositivo</button>
+                   <button type="button" disabled={!sharedStagesReady} onClick={() => setShowStageManagerModal(true)}
                     className="rounded-lg bg-indigo-700 px-4 py-2 text-sm font-semibold text-white">Abrir gerenciador de etapas</button>
                 </div>
               )}
