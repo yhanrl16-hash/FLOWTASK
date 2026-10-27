@@ -927,7 +927,7 @@ export function App() {
           {currentView === 'completed' && (
             <ProcessListView
               onForwardProcesses={canEditProcess(currentUser)?handleForwardProcesses:undefined}
-              tasks={tasks.filter((t) => isTaskCompletedOrFinal(t.currentStageId, stages))}
+              tasks={tasks.filter((t) => { const stage=stages.find(s=>s.id===t.currentStageId);return stage?.sidebarGroup ? stage.sidebarGroup==='completed' : isTaskCompletedOrFinal(t.currentStageId, stages); })}
               stages={stages}
               users={users}
               now={now}
