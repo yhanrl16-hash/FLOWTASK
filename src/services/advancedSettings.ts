@@ -1,10 +1,11 @@
+import {DEFAULT_FILTER_PATTERNS,type AdvancedFilterPattern} from '../utils/advancedFilter';
 import { ProcessTask } from '../types';
 
 export type ProcessKind = ProcessTask['category'];
 export type CommentKind = 'process' | 'payment';
 export type MathOperation = '+' | '-' | '*' | '/';
 export interface CalculationRule { id: string; name: string; left: string; operation: MathOperation; right: string; }
-export interface EditableSettings { rules: CalculationRule[]; templates: Record<ProcessKind, Record<CommentKind, string>>; }
+export interface EditableSettings { queryPatterns?:AdvancedFilterPattern[]; rules: CalculationRule[]; templates: Record<ProcessKind, Record<CommentKind, string>>; }
 export const SETTINGS_KEY = 'flowtask_advanced_settings_v1';
 export const PROCESS_KINDS: ProcessKind[] = ['Distrato Unilateral', 'Distrato Bilateral', 'Acordo Jurídico'];
 export const VARIABLES: { key: string; label: string; numeric?: boolean }[] = [
@@ -26,6 +27,7 @@ export const VARIABLES: { key: string; label: string; numeric?: boolean }[] = [
 ];
 export const DEFAULT_ADVANCED_SETTINGS: EditableSettings = {
   rules: [],
+  queryPatterns: DEFAULT_FILTER_PATTERNS,
   templates: {
     'Distrato Unilateral': { process: '', payment: '' },
     'Distrato Bilateral': { process: '', payment: '' },
@@ -37,6 +39,7 @@ export function loadAdvancedSettings(): EditableSettings {
     const raw = JSON.parse(localStorage.getItem(SETTINGS_KEY) || 'null');
     if (!raw || !Array.isArray(raw.rules) || !raw.templates) return structuredClone(DEFAULT_ADVANCED_SETTINGS);
     return {
+      queryPatterns:Array.isArray(raw.queryPatterns)?raw.queryPatterns:structuredClone(DEFAULT_FILTER_PATTERNS),
       rules: raw.rules.filter((r: CalculationRule) => r && typeof r.id === 'string'),
       templates: Object.fromEntries(PROCESS_KINDS.map(kind => [kind, {
         process: String(raw.templates?.[kind]?.process || ''),

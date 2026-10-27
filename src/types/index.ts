@@ -36,7 +36,7 @@ export interface StageTimerRecord {
   deadlineAt: string; // ISO (48h from startedAt)
   endedAt?: string; // ISO when stage changed
   endedBy?: string;
-  status: 'em_andamento' | 'concluido_no_prazo' | 'concluido_com_atraso' | 'cancelado';
+  status: 'em_andamento' | 'concluido_no_prazo' | 'concluido_com_atraso' | 'concluido_sem_afericao' | 'cancelado';
   elapsedMs: number;
   reason?: string;
   previousStageName?: string;
@@ -457,6 +457,8 @@ export interface InstallmentMaintenanceData {
 export type RemittanceDestination='Arquivo Geral'|'Depto Financeiro'|'Arquivo & Financeiro';
 export interface ProcessRemittance {id:string;batchId:string;destination:RemittanceDestination;notes:string;sentAt:string;sentById:string;sentBy:string;}
 export interface ProcessTask {
+  completionRegistration?:{registeredAt:string;registeredBy:string;registeredById:string;stageId:string};
+  standardProcessNumber?: string;
   workflowParticipants?: import('../utils/workflowParticipants').ParticipantSelection;
   /** Proveniência do CSV: valores externos não substituem auditoria/decisões internas. */
   csvImport?: {source: 'administrative-csv'; key:string; importedAt:string; importedBy:string; amountMeaning:'beforeCharges'|'finalRefund'|'sourceValues'; headers:string[]; row:string[]; line?:number; missingFields?:string[]; issues?:string[]; preamble?:{row:string[]}[]; otherOccurrences?:{line:number;row:string[]}[]};

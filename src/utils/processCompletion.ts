@@ -1,0 +1,16 @@
+import type {ProcessTask,Stage} from '../types';
+import {isTaskClosed,isTaskCompletedOrFinal} from './sla';
+export function inspectionDeadlineApplies(task:Pick<ProcessTask,'category'|'currentStageId'|'completionRegistration'>,stages:Stage[]=[]):boolean{
+ return task.category!=='Distrato Bilateral'&&!isTaskClosed(task.currentStageId,stages)&&(!task.completionRegistration||task.completionRegistration.stageId!==task.currentStageId);
+}
+export function completeProcessRecord(task:ProcessTask,stages:Stage[],actor:{id:string;name:string},now=new Date().toISOString()):ProcessTask{
+ if(isTaskCompletedOrFinal(task.currentStageId,stages)&&!task.timers.some(timer=>timer.status==='em_andamento'))return task;
+ const finalStage=stages.find(stage=>stage.isFinal&&!stage.isCanceled&&!stage.isPaymentStage)||stages.find(stage=>stage.id==='stage-11');
+ if(!finalStage)throw Error('Configure uma etapa final antes de marcar o processo como concluído.');
+ return {...task,currentStageId:finalStage.id,currentStageStartedAt:now,currentStageDeadlineAt:now,
+  completionRegistration:{registeredAt:now,registeredBy:actor.name,registeredById:actor.id,stageId:finalStage.id},
+  timers:task.timers.map(timer=>timer.status==='em_andamento'?{...timer,status:'concluido_sem_afericao' as const,endedAt:now,endedBy:actor.name,reason:'Conclusão registrada manualmente; prazo anterior não aferido.'}:timer),
+  history:[...task.history,{id:'completion-'+crypto.randomUUID(),timestamp:now,user:actor.name,previousStageName:stages.find(s=>s.id===task.currentStageId)?.name||task.currentStageId,newStageName:finalStage.name,reason:'Registro manual de conclusão; sem criação de aprovação ou quitação.'}],
+  auditLogs:[...task.auditLogs,{id:'completion-'+crypto.randomUUID(),taskId:task.id,processNumber:task.processNumber,timestamp:now,user:actor.name,action:'Conclusão registrada',previousValue:task.currentStageId,newValue:finalStage.id,details:'Contagem operacional e de vistoria encerrada. Aprovações, valores e pagamentos preservados.'}],
+ };
+}

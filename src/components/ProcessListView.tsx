@@ -1,3 +1,4 @@
+import {inspectionDeadlineApplies} from '../utils/processCompletion';
 import {SearchableSelect} from './SearchableSelect';
 import {BatchRemittancePanel} from './BatchRemittancePanel';
 import type {ForwardProcesses} from './BatchRemittancePanel';
@@ -31,6 +32,7 @@ import { validateInspectionPhotoDate, formatBRL } from '../utils/processCalculat
 import { exportProcessFullPDF } from '../utils/processPdfExport';
 
 interface ProcessListViewProps {
+  onResetIdentityAll?:()=>Promise<number>;
   onForwardProcesses?:ForwardProcesses;
   tasks: ProcessTask[];
   stages: Stage[];
@@ -51,6 +53,7 @@ interface ProcessListViewProps {
 export const ProcessListView: React.FC<ProcessListViewProps> = ({
   tasks,
   onForwardProcesses,
+  onResetIdentityAll,
   stages,
   users,
   now,
@@ -65,6 +68,7 @@ export const ProcessListView: React.FC<ProcessListViewProps> = ({
   title = 'Todos os Processos e Tarefas',
   defaultFilter,
 }) => {
+  const [identityBusy,setIdentityBusy]=useState(false),[identityMessage,setIdentityMessage]=useState('');
   const [selectedIds,setSelectedIds]=useState<string[]>([]);
   const [remittanceFilter,setRemittanceFilter]=useState('');
   const toggleSelected=(id:string)=>setSelectedIds(old=>old.includes(id)?old.filter(x=>x!==id):[...old,id]);
@@ -225,6 +229,8 @@ export const ProcessListView: React.FC<ProcessListViewProps> = ({
         </div>
 
         <div className="flex items-center gap-2 self-end sm:self-auto">
+          {onResetIdentityAll&&<div><button type="button" disabled={identityBusy} onClick={async()=>{setIdentityBusy(true);setIdentityMessage('');try{const count=await onResetIdentityAll();setIdentityMessage(`${count} processo(s) redefinido(s).`);}catch(error){setIdentityMessage((error instanceof Error?error.message:String(error))+' Lotes anteriores podem ter sido concluídos; repetir é seguro.');}finally{setIdentityBusy(false);}}} className="rounded border border-indigo-300 px-3 py-2 text-xs font-bold text-indigo-700 disabled:opacity-40">{identityBusy?'Redefinindo…':'Redefinir padrão de todos'}</button>{identityMessage&&<p role="status" className="mt-1 max-w-sm text-xs">{identityMessage}</p>}</div>}
+
           <div className="bg-slate-100 p-0.5 rounded-lg flex items-center border border-slate-200">
             <button
               onClick={() => setViewMode('table')}
@@ -594,11 +600,11 @@ export const ProcessListView: React.FC<ProcessListViewProps> = ({
                         </td>
 
                         <td className="py-3 px-3.5 max-w-[200px]">
-                          <div className="font-bold text-slate-900 truncate" title={task.taskName}>
+                          <div className="font-bold text-slate-900 whitespace-normal break-words" title={task.taskName}>
                             {task.taskName}
                           </div>
                           {/* Verificação e Alerta de Vistoria */}
-                          {task.adminCancellationData && (() => {
+                          {task.adminCancellationData && inspectionDeadlineApplies(task,stages) && (() => {
                             const v = validateInspectionPhotoDate(
                               task.adminCancellationData.inspectionPhotoDate,
                               now
@@ -839,11 +845,11 @@ export const ProcessListView: React.FC<ProcessListViewProps> = ({
                             </div>
 
                             <div>
-                              <h4 className="text-xs font-bold text-slate-900 line-clamp-1">{t.taskName}</h4>
+                              <h4 className="text-xs font-bold text-slate-900 whitespace-normal break-words">{t.taskName}</h4>
                               <p className="text-[11px] text-slate-500 mt-0.5 line-clamp-1">
                                 {t.clientName} ({t.clientId || 'CLI'}) • {t.enterprise} ({t.quadra}/{t.lote})
                               </p>
-                              {t.adminCancellationData && (() => {
+                              {t.adminCancellationData && inspectionDeadlineApplies(t,stages) && (() => {
                                 const v = validateInspectionPhotoDate(t.adminCancellationData.inspectionPhotoDate, now);
                                 if (v.isExpired) {
                                   return (

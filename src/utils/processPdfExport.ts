@@ -1,3 +1,4 @@
+import {inspectionDeadlineApplies} from './processCompletion';
 import {finalCommentText} from './finalCommentText';
 import {getRemittanceTasks} from './processRemittance';
 import {isOutsideClientResponsibility} from './revenueResponsibility';
@@ -14,7 +15,7 @@ import { jsPDF } from 'jspdf';
 import autoTable from 'jspdf-autotable';
 import { ProcessTask, Stage } from '../types';
 import { formatBRL, validateInspectionPhotoDate, calculateCompensationAmount } from './processCalculations';
-import { formatDateTime, calculateSLA } from './sla';
+import { formatDateTime, calculateSLA, isTaskClosed } from './sla';
 import { getGeneratedCommentsForTask } from './processCommentGenerator';
 
 /**
@@ -270,7 +271,7 @@ export function exportProcessFullPDF(task: ProcessTask, stages: Stage[] = []) {
       ...(task.category === 'Distrato Bilateral' ? [] : [[
         'Data da Foto da Vistoria:', adm.inspectionPhotoDate || '',
         'Status da Vistoria (30 dias):',
-        inspValidation.isExpired
+        !inspectionDeadlineApplies(task,stages)?'SEM CONTAGEM — PROCESSO CONCLUÍDO':inspValidation.isExpired
           ? `VENCIDA (${inspValidation.daysSincePhoto} dias desde a foto)`
           : `VÁLIDA (${inspValidation.daysSincePhoto} dias)`,
       ],
@@ -423,7 +424,7 @@ export function exportProcessFullPDF(task: ProcessTask, stages: Stage[] = []) {
   }
 
   const currentStage = stages.find((s) => s.id === task.currentStageId);
-  const sla = calculateSLA(task.currentStageStartedAt, new Date());
+  const sla = calculateSLA(task.currentStageStartedAt, new Date(),isTaskClosed(task.currentStageId,stages));
 
   doc.setFontSize(9);
   doc.setFont('helvetica', 'bold');

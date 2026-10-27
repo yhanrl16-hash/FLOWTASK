@@ -26,6 +26,7 @@ export function MunicipalTitleFeeGenerator({task,userId}:{task?:ProcessTask;user
   setFeedback('');
  };
  const copy=async(label:string,text:string)=>{
+  if(!text.trim()){setFeedback('Ainda não há texto para copiar. Preencha as informações que deseja incluir.');return;}
   try{
    await navigator.clipboard.writeText(text);
    setFeedback(`${label} copiado.`);
@@ -94,9 +95,8 @@ export function MunicipalTitleFeeGenerator({task,userId}:{task?:ProcessTask;user
       <h3 className="text-sm font-bold text-slate-800">{item.label}{prefeitura?.codigo?` — CÓD. ${prefeitura.codigo}`:''}{task?.clientName?.trim()?` — ${task.clientName.trim()}`:''}</h3>
       <button
        type="button"
-       disabled={item.missing.length>0||!item.text.trim()}
        onClick={()=>void copy(item.label,item.text)}
-       title={item.missing.length?'Corrija os dados inválidos antes de copiar':`Copiar ${item.label.toLowerCase()}`}
+       title={`Copiar ${item.label.toLowerCase()} disponível na prévia`}
        className="rounded-lg bg-indigo-700 px-3 py-2 text-xs font-bold text-white hover:bg-indigo-600 disabled:cursor-not-allowed disabled:opacity-40">
        {item.id==='arquivo'?'Copiar nome do arquivo':'Copiar texto'}
       </button>

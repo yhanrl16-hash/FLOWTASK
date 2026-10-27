@@ -1,3 +1,6 @@
+import {ProcessCompletionButton} from './ProcessCompletionButton';
+import {inspectionDeadlineApplies} from '../utils/processCompletion';
+import {ProcessIdentityEditor} from './ProcessIdentityEditor';
 import {SearchableSelect} from './SearchableSelect';
 import {WorkflowParticipantAssignments} from './WorkflowParticipantAssignments';
 import {ProcessCustomFields} from './ProcessCustomFields';
@@ -739,7 +742,7 @@ export const ProcessDetailModal: React.FC<ProcessDetailModalProps> = ({
         <header className="shrink-0 px-4 pt-3 sm:px-6">
           <div className="mb-2 flex flex-wrap items-center justify-between gap-2 rounded-xl border border-slate-200 bg-white px-3 py-2">
             <div className="flex min-w-0 items-center gap-2 text-sm">
-              <h1 className="min-w-0 max-w-[65vw] truncate font-extrabold text-[#0c2447] sm:max-w-md lg:max-w-2xl" title={task.taskName} aria-label={`Nome da tarefa: ${task.taskName || 'Não informado'}`}>{task.taskName?.trim() || 'Tarefa sem nome'}</h1>
+              <h1 className="min-w-0 max-w-[65vw] whitespace-normal break-words font-extrabold text-[#0c2447] sm:max-w-md lg:max-w-2xl" title={task.taskName} aria-label={`Nome da tarefa: ${task.taskName || 'Não informado'}`}>{task.taskName?.trim() || 'Tarefa sem nome'}</h1>
               <span className="shrink-0 font-mono text-xs font-semibold text-indigo-700">{task.processNumber}</span>
               <span className="hidden text-xs text-slate-500 sm:inline">• {currentStage?.name || 'Etapa não informada'}</span>
             </div>
@@ -748,6 +751,8 @@ export const ProcessDetailModal: React.FC<ProcessDetailModalProps> = ({
               <button type="button" onClick={onClose} aria-label="Fechar detalhes do processo" className="rounded-lg p-1.5 text-slate-500 hover:bg-slate-100"><X className="h-4 w-4" /></button>
             </div>
           </div>
+          <ProcessIdentityEditor task={task}/>
+          <ProcessCompletionButton task={task} stages={stages}/>
           {isProcessHeaderExpanded && <div id="flowtask-process-header-details">
           <div className="mb-3 flex items-center gap-2 text-xs text-slate-500"><button onClick={onClose} className="hover:text-blue-700">Processos</button><ChevronRight className="h-3 w-3" /><span className="font-semibold">Detalhes do processo</span></div>
           <div className="flex flex-wrap items-start justify-between gap-4">
@@ -1102,7 +1107,7 @@ export const ProcessDetailModal: React.FC<ProcessDetailModalProps> = ({
                 </div>
 
                 {/* Alerta de Validação da Vistoria se Cancelamento Administrativo */}
-                {task.adminCancellationData && (
+                {task.adminCancellationData && inspectionDeadlineApplies(task,stages) && (
                   <div className="mt-3 pt-3 border-t border-slate-800 flex items-center justify-between text-xs">
                     {(() => {
                       const v = validateInspectionPhotoDate(task.adminCancellationData.inspectionPhotoDate, now);
@@ -1301,7 +1306,7 @@ export const ProcessDetailModal: React.FC<ProcessDetailModalProps> = ({
           {activeTab === 'admin' && (
             <div className="space-y-5">
               <AdministrativeCancellationOverview key={`${task.id}:${JSON.stringify(task.adminCancellationData)}:${task.distratoData?.totalToReceive}`} task={task} userId={currentUser.id} onSave={handleUpdateAdminCancellation} onExport={(data,updatedTaskPartial) => exportProcessFullPDF({ ...task, ...updatedTaskPartial, adminCancellationData: data }, stages)} />
-              <details className="rounded-xl border border-slate-200 bg-white"><summary className="cursor-pointer px-4 py-3 text-sm font-semibold text-slate-600">Conferência detalhada e cálculos administrativos</summary><div className="p-4"><CancelamentoAdminTab key={`${task.id}:${JSON.stringify(task.adminCancellationData)}`} task={task} userId={currentUser.id} now={now} onUpdateAdminCancellation={handleUpdateAdminCancellation} onInsertCommentIntoTask={handleInsertStandardComment} canEdit={true} /></div></details>
+              <details className="rounded-xl border border-slate-200 bg-white"><summary className="cursor-pointer px-4 py-3 text-sm font-semibold text-slate-600">Conferência detalhada e cálculos administrativos</summary><div className="p-4"><CancelamentoAdminTab stages={stages} key={`${task.id}:${JSON.stringify(task.adminCancellationData)}`} task={task} userId={currentUser.id} now={now} onUpdateAdminCancellation={handleUpdateAdminCancellation} onInsertCommentIntoTask={handleInsertStandardComment} canEdit={true} /></div></details>
             </div>
           )}
 
@@ -1403,7 +1408,7 @@ export const ProcessDetailModal: React.FC<ProcessDetailModalProps> = ({
                               {timer.endedAt ? formatDateTime(timer.endedAt) : '-'}
                             </td>
                             <td className="py-3 px-3 font-mono text-[11px] text-indigo-700">
-                              {isCurrentActiveTimer
+                              {timer.status==='concluido_sem_afericao'?'Não aferido':isCurrentActiveTimer
                                 ? formatDuration(Date.now() - new Date(timer.startedAt).getTime())
                                 : formatDuration(timer.elapsedMs)}
                             </td>
@@ -1412,7 +1417,7 @@ export const ProcessDetailModal: React.FC<ProcessDetailModalProps> = ({
                                 <span className={`inline-block px-2 py-0.5 rounded text-[10px] border ${sla.badgeClass}`}>
                                   {sla.statusLabel}
                                 </span>
-                              ) : timer.status === 'concluido_com_atraso' ? (
+                              ) : timer.status === 'concluido_sem_afericao' ? (<span className="text-xs text-slate-600">Encerrado sem aferição histórica</span>) : timer.status === 'concluido_com_atraso' ? (
                                 <span className="inline-block px-2 py-0.5 rounded text-[10px] font-bold bg-rose-100 text-rose-800 border border-rose-300">
                                   Concluído com Atraso
                                 </span>
