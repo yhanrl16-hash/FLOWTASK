@@ -891,7 +891,7 @@ export function App() {
               onForwardProcesses={canEditProcess(currentUser)?handleForwardProcesses:undefined}
               tasks={tasks.filter((t) => {
                 const st = stages.find((s) => s.id === t.currentStageId);
-                return Boolean(st?.isApprovalStage || ['stage-5', 'stage-6'].includes(t.currentStageId));
+                return st?.sidebarGroup ? st.sidebarGroup === 'approvals' : Boolean(st?.isApprovalStage || ['stage-5', 'stage-6'].includes(t.currentStageId));
               })}
               stages={stages}
               users={users}
@@ -910,7 +910,7 @@ export function App() {
               onForwardProcesses={canEditProcess(currentUser)?handleForwardProcesses:undefined}
               tasks={tasks.filter((t) => {
                 const st = stages.find((s) => s.id === t.currentStageId);
-                return Boolean(st?.isPaymentStage || ['stage-8', 'stage-9', 'stage-10'].includes(t.currentStageId) || t.hasPayment);
+                return st?.sidebarGroup ? st.sidebarGroup === 'payments' : Boolean(st?.isPaymentStage || ['stage-8', 'stage-9', 'stage-10'].includes(t.currentStageId) || t.hasPayment);
               })}
               stages={stages}
               users={users}
