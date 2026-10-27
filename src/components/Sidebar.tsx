@@ -3,6 +3,7 @@ import {FlowtaskBrandMark} from './FlowtaskBrandMark';
 import React from 'react';
 import {
   LayoutDashboard,
+  CalendarDays,
   Layers,
   UserCheck,
   AlertOctagon,
@@ -24,6 +25,7 @@ import { calculateSLA, isTaskClosed, isTaskCompletedOrFinal } from '../utils/sla
 export type NavView =
   | 'accounts'
   | 'dashboard'
+  | 'calendar'
   | 'all_tasks'
   | 'my_tasks'
   | 'overdue'
@@ -101,6 +103,11 @@ export const Sidebar: React.FC<SidebarProps> = ({
       id: 'dashboard',
       label: 'Dashboard',
       icon: LayoutDashboard,
+    },
+    {
+      id: 'calendar',
+      label: 'Calendário',
+      icon: CalendarDays,
     },
     {
       id: 'all_tasks',
@@ -201,7 +208,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
         <div className="hidden lg:block text-[10px] font-bold text-slate-400 uppercase tracking-wider px-3 py-1">
           Navegação
         </div>
-        {navItems.sort((a, b) => { const order = ['dashboard', 'all_tasks', 'reports', 'simulation', 'audit', 'advanced_settings']; return (order.includes(a.id) ? order.indexOf(a.id) : 99) - (order.includes(b.id) ? order.indexOf(b.id) : 99); }).map((item) => {
+        {navItems.sort((a, b) => { const order = ['dashboard', 'calendar', 'all_tasks', 'reports', 'simulation', 'audit', 'advanced_settings']; return (order.includes(a.id) ? order.indexOf(a.id) : 99) - (order.includes(b.id) ? order.indexOf(b.id) : 99); }).map((item) => {
           const isActive = activeView === item.id;
           const Icon = item.icon;
           return (
