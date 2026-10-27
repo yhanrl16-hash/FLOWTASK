@@ -1,3 +1,4 @@
+import {finalCommentText} from '../utils/finalCommentText';
 import {SearchableSelect} from './SearchableSelect';
 import { FINANCIAL_COMMENT_TEMPLATES, financialCommentValues, renderFinancialComment } from '../utils/financialCommentTemplates';
 import React, { useState } from 'react';
@@ -81,10 +82,12 @@ export const ProcessStandardCommentCard: React.FC<ProcessStandardCommentCardProp
     }
   }, [task, isEditing, defaultProcessComment, defaultPaymentComment]);
 
-  const currentDisplayComment =
+  const rawDisplayComment =
     activeCommentType === 'financial' ? financialText : activeCommentType === 'process'
       ? customProcessComment || defaultProcessComment
       : customPaymentComment || defaultPaymentComment;
+
+  const currentDisplayComment=finalCommentText(rawDisplayComment,true);
 
   const handleCopy = async () => {
     try {
@@ -250,7 +253,7 @@ export const ProcessStandardCommentCard: React.FC<ProcessStandardCommentCardProp
           {!isEditing ? (
             <button
               type="button"
-              onClick={() => {setEditBackup(currentDisplayComment);setIsEditing(true);}}
+              onClick={() => {setEditBackup(rawDisplayComment);setIsEditing(true);}}
               className="inline-flex items-center gap-1 px-2.5 py-1 text-slate-700 bg-white border border-slate-300 rounded-lg text-xs font-medium hover:bg-slate-50 hover:border-slate-400 transition"
               title="Personalizar texto"
             >

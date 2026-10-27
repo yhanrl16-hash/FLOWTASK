@@ -1,3 +1,4 @@
+import {finalCommentText} from './finalCommentText';
 import {generateOfficialAdministrativeComment,generateOfficialProcessComment} from './officialProcessComment';
 import { ProcessTask } from '../types';
 
@@ -181,16 +182,17 @@ export function generatePaymentComment(task: ProcessTask): string {
   const lawyerBank = agreement?.lawyerBankDetails;
   const secondBank = agreement?.secondBeneficiaryBankDetails;
 
-  const clientName = (clientBank?.beneficiaryName || task.clientName || 'CLIENTE NÃO INFORMADO').trim().toUpperCase();
-  const clientCpf = clientBank?.cpfCnpj || task.clientDoc || 'NÃO INFORMADO';
+  const clientName = (clientBank?.beneficiaryName || task.clientName || '').trim().toUpperCase();
+  const clientCpf = clientBank?.cpfCnpj || task.clientDoc || '';
 
-  const quadraStr = task.quadra ? task.quadra.replace(/^(QD|QUADRA)\s*/i, '').trim() : 'S/N';
-  const loteStr = task.lote ? task.lote.replace(/^(LT|LOTE)\s*/i, '').trim() : 'S/N';
-  const loteamentoNorm = cleanLoteamento(task.loteamento || task.enterprise || 'LOTEAMENTO');
+  const quadraStr = task.quadra ? task.quadra.replace(/^(QD|QUADRA)\s*/i, '').trim() : '';
+  const loteStr = task.lote ? task.lote.replace(/^(LT|LOTE)\s*/i, '').trim() : '';
+  const loteamentoNorm = cleanLoteamento(task.loteamento || task.enterprise || '');
 
   const refType = agreement?.agreementReferenceType || (task.category === 'Acordo Jurídico' ? 'ACORDO JUDICIAL' : 'DISTRATO');
 
   // Valor da Indenização e Parcelas
+  const knownCompensation = agreement?.compensationAmount ?? agreement?.netAmountToReceive ?? agreement?.agreementAmount ?? task.distratoData?.totalToReceive;
   const indemnizacaoVal = agreement?.compensationAmount || agreement?.netAmountToReceive || agreement?.agreementAmount || task.distratoData?.totalToReceive || 0;
   const extensoIndenizacao = currencyInWordsBRL(indemnizacaoVal);
   const clientParcCount = agreement?.installmentsCount || (agreement?.applicantInstallments?.length || 1);
@@ -209,7 +211,7 @@ export function generatePaymentComment(task: ProcessTask): string {
     const valParc = clientParcCount > 0 ? indemnizacaoVal / clientParcCount : indemnizacaoVal;
     scheduleText = `PARC. 1: ${formatDateBR(agreement.firstDueDate)} DE ${formatDecimalBRL(valParc)}`;
   } else {
-    scheduleText = 'A DEFINIR';
+    scheduleText = '';
   }
 
   // Bloco de Honorários / Advogado (SÓ SE O PROCESSO TIVER DADOS DE ADVOGADO CADASTRADOS)
@@ -248,7 +250,8 @@ export function generatePaymentComment(task: ProcessTask): string {
       lawyerScheduleText = `PARC. 1: ${formatDateBR(agreement.lawyerFirstDueDate)} DE ${formatDecimalBRL(valL)}`;
     }
 
-    lawyerBlock = ` • ${lawyerName}, ${bankLabel}, AGÊNCIA ${agency}, CONTA CORRENTE Nº ${account}, CPF/PIX Nº ${pixCpf}. EM ${lawyerWord} PARCELA(S) COM O VENCIMENTO ${lawyerScheduleText || 'CONFORME HOMOLOGAÇÃO'}`;
+    const knownLawyerCount=Boolean(agreement?.lawyerInstallmentsCount||agreement?.lawyerInstallments?.length);
+    lawyerBlock = ` • ${lawyerName}, ${bankLabel}, AGÊNCIA ${agency}, CONTA CORRENTE Nº ${account}, CPF/PIX Nº ${pixCpf}.${knownLawyerCount?` EM ${lawyerWord} PARCELA(S)`:''}${lawyerScheduleText?` COM O VENCIMENTO ${lawyerScheduleText}`:''}`;
   }
 
   // Bloco Segundo Favorecido / Transferência Direta (SÓ SE O PROCESSO TIVER 2º FAVORECIDO)
@@ -265,13 +268,17 @@ export function generatePaymentComment(task: ProcessTask): string {
     const secondAgency = secondBank.agency || 'S/AG';
     const secondAccount = secondBank.accountNumber || 'S/CC';
     const secondPix = secondBank.pixKey || secondBank.cpfCnpj || 'S/PIX';
-    const method = secondBank.paymentMethodType || 'TRANSFERÊNCIA BANCÁRIA';
+    const method = secondBank.paymentMethodType || '';
 
-    secondBlock = ` - ATRAVÉS DE ${method.toUpperCase()} PARA ${secondName}, ${secondBankName}, AGÊNCIA ${secondAgency}, CONTA CORRENTE Nº ${secondAccount}, CPF/PIX Nº ${secondPix}.`;
+    secondBlock = ` - ${method?`ATRAVÉS DE ${method.toUpperCase()} `:''}PARA ${secondName}, ${secondBankName}, AGÊNCIA ${secondAgency}, CONTA CORRENTE Nº ${secondAccount}, CPF/PIX Nº ${secondPix}.`;
   }
 
+  const propertyText=[quadraStr&&`QUADRA ${quadraStr}`,loteStr&&`LOTE ${loteStr}`,loteamentoNorm&&`LOTEAMENTO ${loteamentoNorm}`].filter(Boolean).join(' ');
+  const knownCount=Boolean(agreement?.installmentsCount||agreement?.applicantInstallments?.length);
+  const compensationText=knownCompensation!==undefined?` (PARA ESSE ACORDO HAVERA IDENIZACAO DE R$ ${formatDecimalBRL(indemnizacaoVal)} (${extensoIndenizacao})${knownCount?` EM ${clientParcWord} PARCELA(S)`:''}${scheduleText?` COM O VENCIMENTO. ${scheduleText}`:''}`:'';
   const comment = `COMENTÁRIO PROC DE PAGAMENTO
-PGTO DE ${clientName}, INSCRITO NO CPF/MF SOB O Nº ${clientCpf} - REF ${refType} QUADRA ${quadraStr} LOTE ${loteStr} LOTEAMENTO ${loteamentoNorm} (PARA ESSE ACORDO HAVERA IDENIZACAO DE R$ ${formatDecimalBRL(indemnizacaoVal)} (${extensoIndenizacao}) EM ${clientParcWord} PARCELA(S) COM O VENCIMENTO. ${scheduleText}${lawyerBlock}${secondBlock}`;
+${clientName?`PGTO DE ${clientName}`:'PGTO'}${clientCpf?`, INSCRITO NO CPF/MF SOB O Nº ${clientCpf}`:''} - REF ${refType}${propertyText?' '+propertyText:''}${compensationText}${lawyerBlock}${secondBlock}`;
+
 
   const alerts: string[] = [];
   const installments = agreement?.applicantInstallments || [];
@@ -289,7 +296,7 @@ PGTO DE ${clientName}, INSCRITO NO CPF/MF SOB O Nº ${clientCpf} - REF ${refType
       alerts.push('ATENÇÃO: TODAS AS PARCELAS POSSUEM O MESMO VENCIMENTO. CONFIRMAR CRONOGRAMA.');
     }
   }
-  return comment + (alerts.length ? '\\n\\nPENDÊNCIAS DE CONFERÊNCIA\\n' + alerts.join('\\n') : '');
+  return finalCommentText(comment,true) + (alerts.length ? '\\n\\nPENDÊNCIAS DE CONFERÊNCIA\\n' + alerts.join('\\n') : '');
 }
 
 

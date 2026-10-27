@@ -41,7 +41,7 @@ export const MUNICIPAL_FEE_FIELDS:{
  {key:'fornecedor',label:'Fornecedor / cheque nominal',placeholder:'Selecione um fornecedor'},
  {key:'uf',label:'UF (opcional)',placeholder:'Ex.: TO'},
  {key:'descricaoTaxa',label:'Natureza do pagamento',placeholder:'Ex.: IPTU, CUSTAS OU REEMBOLSO'},
- {key:'ano',label:'Ano de referência',placeholder:'Ex.: 2026'},
+ {key:'ano',label:'Ano / período de referência',placeholder:'Ex.: 2026 ou 2024 A 2026'},
  {key:'valor',label:'Valor da taxa (R$)',placeholder:'Ex.: 46,10'},
  {key:'descricaoInsumo',label:'Descrição Insumo',placeholder:'Selecione uma categoria'},
  {key:'venda',label:'Número da venda',placeholder:'Ex.: 3810'},
@@ -85,7 +85,7 @@ function validIsoDate(value:string):boolean{
 
 const amounts=(values:MunicipalFeeValues)=>{
  const parsed=parseBRL(values.valor);
- return parsed!==null && parsed>0 ? parsed.toLocaleString('pt-BR',{minimumFractionDigits:2,maximumFractionDigits:2}):'';
+ return parsed!==null && parsed>=0 ? parsed.toLocaleString('pt-BR',{minimumFractionDigits:2,maximumFractionDigits:2}):'';
 };
 const asFileText=(v:string)=>normalize(v).replace(/[<>:"/\\|?*\u0000-\u001f]/g,'-').replace(/\s+/g,' ').replace(/\.+$/g,'').trim();
 
@@ -94,7 +94,7 @@ export function buildMunicipalFeeOutputs(values:MunicipalFeeValues,suppliers:rea
   ...Object.fromEntries(Object.entries(values).map(([key,value])=>[key,normalize(value)])) as MunicipalFeeValues,
  };
  const money=amounts(values);
- const validYear=/^\d{4}$/.test(fields.ano);
+ const validYear=/^(?:19|20|21)\d{2}(?:\s*(?:A|E|,|\/|-)\s*(?:19|20|21)\d{2})*$/.test(fields.ano);
  const validUf=/^[A-Z]{2}$/.test(fields.uf);
  const validDate=validIsoDate(values.dataPagamento);
  const invalid=new Set<MunicipalFeeField>();
@@ -110,35 +110,27 @@ export function buildMunicipalFeeOutputs(values:MunicipalFeeValues,suppliers:rea
  if((fields.uf&&!validUf)||(ufRequired&&prefeitura!.uf!==fields.uf))invalid.add('uf');
  if(!validDate)invalid.add('dataPagamento');
  if(!DESCRICAO_INSUMO_OPTIONS.includes(fields.descricaoInsumo as typeof DESCRICAO_INSUMO_OPTIONS[number]))invalid.add('descricaoInsumo');
- const text=(key:MunicipalFeeField,alias?:string)=>{
-  if(invalid.has(key))return `[${alias||key.toUpperCase()}]`;
-  return fields[key];
- };
- const supplier=text('fornecedor','PGTO_NOMEFORNECEDOR');
- const nature=text('descricaoTaxa','NATUREZA DA TAXA');
- const year=text('ano','ANO');
- const quadra=text('quadra','QUADRA');
- const lote=text('lote','LOTE');
- const loteamento=text('loteamento','LOTEAMENTO');
- const cash=money||'[VALOR]';
- const output=(id:MunicipalFeeOutputId,label:string,textValue:string,required:MunicipalFeeField[]):MunicipalFeeOutput=>({
-  id,label,text:textValue.toLocaleUpperCase('pt-BR'),
-  missing:required.filter(key=>invalid.has(key)),
+ const text=(key:MunicipalFeeField)=>invalid.has(key)?'':fields[key];
+ const supplier=text('fornecedor'),nature=text('descricaoTaxa'),year=text('ano');
+ const property=[text('quadra')&&`QUADRA ${text('quadra')}`,text('lote')&&`LOTE ${text('lote')}`].filter(Boolean).join(' ');
+ const reference=[nature,year].filter(Boolean).join(' ');
+ const head=[supplier&&`PGTO DE ${supplier}${text('uf')?` - ${text('uf')}`:''}`,reference&&`REF. - ${reference}`,money&&`NO VALOR DE R$ ${money}`].filter(Boolean).join(' ');
+ const details=[text('descricaoInsumo')&&`DESCRIÇÃO INSUMO: ${text('descricaoInsumo')}`,text('venda')&&`VENDA Nº ${text('venda')}`,property,text('loteamento')&&`LOTEAMENTO ${text('loteamento')}`].filter(Boolean);
+ const hasData=MUNICIPAL_FEE_FIELDS.some(field=>!['ano','uf'].includes(field.key)&&Boolean(fields[field.key]));
+ const publico=[head,...details].filter(Boolean).join(' - ');
+ const hist=[reference,[text('quadra')&&`QD ${text('quadra')}`,text('lote')&&`LT ${text('lote')}`].filter(Boolean).join(' '),text('loteamento')&&`LOT. ${text('loteamento')}`].filter(Boolean).join(' - ');
+ // These are literal accounting-system tokens, not missing form values.
+ const payable=`VALOR DOC. [PGTO_NUMNF] - [PGTO_NOMEFORNECEDOR]${hist?` REF. ${hist}`:''}`;
+ const paid=`PGTO DOC. [PGTO_NUMNF] - [PGTO_NOMEFORNECEDOR]${hist?` REF. ${hist}`:''}`;
+ const fileParts=[validDate?values.dataPagamento.split('-').reverse().join('-'):'',supplier?asFileText(supplier):'',text('numeroProcessoPagamento')?`PROC ${asFileText(text('numeroProcessoPagamento'))}`:'',money?`R$ ${money}`:''].filter(Boolean);
+ const output=(id:MunicipalFeeOutputId,label:string,value:string,used:MunicipalFeeField[]):MunicipalFeeOutput=>({
+  id,label,text:hasData?value.toLocaleUpperCase('pt-BR'):'',
+  missing:used.filter(key=>Boolean(fields[key])&&invalid.has(key)),
  });
- const common:MunicipalFeeField[]=['fornecedor','descricaoTaxa','ano','quadra','lote','loteamento'];
- const publico=`PGTO DE ${supplier}${fields.uf||ufRequired?` - ${text('uf','UF')}`:''} REF. - ${nature} ${year} NO VALOR DE R$ ${cash} - DESCRIÇÃO INSUMO: ${text('descricaoInsumo','DESCRIÇÃO INSUMO')} - VENDA Nº ${text('venda','VENDA')} - QUADRA ${quadra} LOTE ${lote} - LOTEAMENTO ${loteamento}.`;
- const hist=`${nature} ${year} - QD ${quadra} LT ${lote} - LOT. ${loteamento}`;
- // Placeholders are literal accounting-system tokens, not form fields to interpolate.
- const payable=`VALOR DOC. [PGTO_NUMNF] - [PGTO_NOMEFORNECEDOR] REF. ${hist}`;
- const paid=`PGTO DOC. [PGTO_NUMNF] - [PGTO_NOMEFORNECEDOR] REF. ${hist}`;
- const fileDate=validDate?values.dataPagamento.split('-').reverse().join('-'):'[DATA DE PAGAMENTO]';
- const fileSupplier=invalid.has('fornecedor')?'[PGTO_NOMEFORNECEDOR]':asFileText(values.fornecedor);
- const fileProcess=invalid.has('numeroProcessoPagamento')?'[PROCESSO DE PAGAMENTO]':asFileText(values.numeroProcessoPagamento);
- const fileName=`${fileDate} ${fileSupplier} PROC ${fileProcess} R$ ${cash} - PGTO`;
  return [
-  output('publico','Comentário público',publico,[...common,'uf','valor','descricaoInsumo','venda']),
+  output('publico','Comentário público',publico?publico+'.':'',['fornecedor','descricaoTaxa','ano','quadra','lote','loteamento','uf','valor','descricaoInsumo','venda']),
   output('aPagar','Histórico contábil — A pagar (36)',payable,['descricaoTaxa','ano','quadra','lote','loteamento']),
   output('pago','Histórico contábil — Pago (24)',paid,['descricaoTaxa','ano','quadra','lote','loteamento']),
-  output('arquivo','Modelo de renomeação do arquivo',fileName,['dataPagamento','fornecedor','numeroProcessoPagamento','valor']),
+  output('arquivo','Modelo de renomeação do arquivo',fileParts.length?fileParts.join(' ')+' - PGTO':'',['dataPagamento','fornecedor','numeroProcessoPagamento','valor']),
  ];
 }

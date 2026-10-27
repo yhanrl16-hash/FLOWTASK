@@ -44,7 +44,7 @@ assert.equal(results[2].text,'PGTO DOC. [PGTO_NUMNF] - [PGTO_NOMEFORNECEDOR] REF
 assert.equal(results[3].text,'10-08-2026 PREFEITURA MUNICIPAL DE GURUPI PROC 6412 R$ 46,10 - PGTO');
 assert.ok(!results[3].text.includes('/'),'nome de arquivo deve ser válido no Windows');
 
-assert.ok(buildMunicipalFeeOutputs({...values,descricaoTaxa:''})[0].missing.includes('descricaoTaxa'),'Pagamento exige natureza informada pelo operador');
+assert.ok(!buildMunicipalFeeOutputs({...values,descricaoTaxa:''})[0].text.includes('TAXA MUNICIPAL'),'Natureza vazia é omitida');
 const invalidCategory=buildMunicipalFeeOutputs({...values,descricaoInsumo:'CATEGORIA NÃO CADASTRADA'});
 assert.ok(invalidCategory[0].missing.includes('descricaoInsumo'));
 assert.ok(!invalidCategory[1].missing.includes('descricaoInsumo'));
@@ -56,7 +56,8 @@ assert.ok(!incomplete[1].missing.includes('numeroDocumento'),'histórico mantém
 assert.ok(!incomplete[2].missing.includes('numeroDocumento'),'histórico pago mantém placeholder NF sem exigir preenchimento');
 assert.ok(incomplete[1].text.includes('[PGTO_NUMNF] - [PGTO_NOMEFORNECEDOR]'));
 assert.ok(incomplete[2].text.includes('[PGTO_NUMNF] - [PGTO_NOMEFORNECEDOR]'));
-assert.ok(incomplete[3].missing.includes('dataPagamento'),'arquivo exige data de pagamento');
+assert.ok(!incomplete[3].missing.includes('dataPagamento'),'Data vazia é omitida, sem bloquear');
+assert.ok(!incomplete[3].text.includes('[DATA DE PAGAMENTO]'));
 assert.ok(incomplete[3].missing.includes('valor'),'arquivo exige valor');
 const invalidDate=buildMunicipalFeeOutputs({...values,dataPagamento:'2026-02-30'});
 assert.ok(invalidDate[3].missing.includes('dataPagamento'),'data impossível não pode ser renomeação pronta');

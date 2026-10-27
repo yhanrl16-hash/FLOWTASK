@@ -105,7 +105,7 @@ assert.ok(!bilateralText.includes('POSSUI VISTORIA'),'Bilateral cannot require i
 // Unknown optional fields remain absent; never invent defaults or amounts.
 const empty={...base,category:'Distrato Unilateral' as const};
 const absent=generateOfficialProcessComment(empty);
-assert.ok(absent.includes('CLIENTE INADIMPLENTE DESDE: NÃO INFORMADA'));
+assert.ok(!absent.includes('CLIENTE INADIMPLENTE DESDE:'),'Sem data, a linha não aparece');
 assert.ok(!absent.includes('CLIENTE INADIMPLENTE DESDE: 10/10/2025'),'Não deve inventar data para cadastro sem informação');
 assert.ok(!absent.includes('PROVISIONADO'));
 assert.ok(!absent.includes('TAXA DE IPTU REF.'));
