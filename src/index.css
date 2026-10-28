@@ -700,3 +700,38 @@ body { margin: 0; }
 .flowtask-app .ft-theme-dashboard .ft-theme-panel :is([class*="text-blue-"],[class*="text-purple-"],[class*="text-sky-"]) {filter:brightness(1.65);}
 .flowtask-app .ft-theme-dashboard .ft-theme-panel :is([class*="text-emerald-"],[class*="text-amber-"],[class*="text-orange-"]) {filter:brightness(1.4);}
 .flowtask-app .ft-theme-dashboard .ft-theme-panel :is([class*="text-slate-700"],[class*="text-slate-800"]) {filter:none;}
+
+
+/* Accessible contrast for administrative tabs and interactive buttons.
+   Do not apply a global text color to modal actions, destructive controls or alerts. */
+.flowtask-app main.ft-unified-page .ft-system-preferences .ft-preference-tabs .ft-preference-tab {
+ color:var(--ft-settings-tab-text,#e8f0fc) !important;
+ background:var(--ft-settings-tab-bg,#202a3c) !important;
+ border:1px solid color-mix(in srgb,var(--ft-border-color,#65728a) 65%,transparent) !important;
+ opacity:1 !important;
+ text-shadow:none !important;
+ -webkit-text-fill-color:currentColor;
+}
+.flowtask-app main.ft-unified-page .ft-system-preferences .ft-preference-tabs .ft-preference-tab[aria-selected="true"] {
+ background:var(--ft-primary,#2563eb) !important;
+ color:var(--ft-settings-tab-active-text,#ffffff) !important;
+}
+.flowtask-app main.ft-unified-page .ft-system-preferences .ft-preference-tabs .ft-preference-tab:hover {
+ filter:brightness(1.13);
+}
+.flowtask-app main.ft-unified-page .ft-system-preferences .ft-preference-tabs .ft-preference-tab:focus-visible {
+ outline:2px solid var(--ft-accent,#0e7490) !important;
+ outline-offset:2px;
+}
+/* Other generic pale buttons within themed pages had white inherited text.
+   Use dark text on genuinely light buttons; leave semantic buttons untouched. */
+.flowtask-app main.ft-unified-page button.bg-white:not(.ft-settings-tab-active):not(.ft-preference-tab),
+.flowtask-app main.ft-unified-page button.bg-slate-50:not(.ft-preference-tab),
+.flowtask-app main.ft-unified-page button.bg-slate-100:not(.ft-preference-tab) {
+ background:var(--ft-settings-tab-bg,#202a3c) !important;
+ color:var(--ft-settings-tab-text,#e8f0fc) !important;
+ border-color:color-mix(in srgb,var(--ft-border-color,#65728a) 65%,transparent) !important;
+}
+.flowtask-app main.ft-unified-page :is(button.bg-indigo-700,button.bg-blue-700,button.bg-indigo-600,button.bg-blue-600):not(:disabled) {
+ color:var(--ft-button-text,#ffffff) !important;
+}
