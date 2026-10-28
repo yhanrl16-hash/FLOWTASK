@@ -68,9 +68,9 @@ export function AccessGate({children}:{children:React.ReactNode}){
   }finally{setPolicyBusy(false);}
  };
  const action=async(fn:()=>Promise<unknown>)=>{setBusy(true);setError('');setMessage('');try{await fn();}catch(e){setError(e instanceof Error?e.message:'Não foi possível concluir.');}finally{setBusy(false);}};
- if(waiting)return <main role="status" aria-live="polite" aria-label="Validando acesso ao FLOWTASK" className="flex min-h-screen items-center justify-center overflow-hidden bg-[#102747] px-5 text-white">
+ if(waiting)return <main role="status" aria-live="polite" aria-label="Validando acesso ao FLOWTASK" className="ft-auth-scene flex min-h-screen items-center justify-center overflow-hidden px-5 text-white">
   <style>{`@keyframes ftEntrance { from { opacity:0; transform:translateY(18px) scale(.96) } to { opacity:1; transform:translateY(0) scale(1) } } @keyframes ftProgress { from { transform:translateX(-100%) } to { transform:translateX(0) } } @keyframes ftDotReveal { 0%,100% { opacity:.45; transform:scale(.82) } 45% { opacity:1; transform:scale(1.12) } } @keyframes ftLogoFloat { 0%,100% { transform:translateY(0) scale(1) } 50% { transform:translateY(-7px) scale(1.06) } } @keyframes ftLogoGlow { 0%,100% { box-shadow:0 0 0 0 rgba(129,140,248,.12) } 50% { box-shadow:0 0 24px 7px rgba(129,140,248,.35) } } @keyframes ftPulse { 0%,100% { opacity:.45 } 50% { opacity:1 } } @media (prefers-reduced-motion:reduce) { .ft-entrance,.ft-progress,.ft-pulse,.ft-logo,.ft-brand-dot { animation:none!important } }`}</style>
-  <section className="ft-entrance w-full max-w-sm rounded-3xl border border-white/15 bg-white/10 px-8 py-10 text-center shadow-2xl backdrop-blur-sm" style={{animation:'ftEntrance .65s ease-out both'}}>
+  <section className="ft-auth-loading-card ft-entrance w-full max-w-sm rounded-3xl border border-white/15 bg-white/10 px-8 py-10 text-center shadow-2xl backdrop-blur-sm" style={{animation:'ftEntrance .65s ease-out both'}}>
     <div className="ft-logo mb-5 flex items-center justify-center gap-3" style={{animation:"ftLogoFloat 2.3s ease-in-out infinite"}}><div className="grid grid-cols-2 gap-1.5" aria-hidden="true">{Array.from({length:6},(_,i)=><span key={i} className="ft-brand-dot block h-3 w-3 -skew-x-12 rounded-[4px] bg-[#3487ff]" style={{animation:`ftDotReveal 1.8s ease-in-out ${i*.18}s infinite`}} />)}</div><h1 className="text-2xl font-black tracking-tight">FLOWTASK</h1></div>
     <p className="text-xs font-semibold text-indigo-200">v{APP_VERSION}</p>
     <p className="mt-3 text-sm font-semibold text-indigo-100">Validando seu acesso...</p>
@@ -86,7 +86,7 @@ export function AccessGate({children}:{children:React.ReactNode}){
   }} onLogout={exitAccount}/>;
  if(canAccess(profile,Boolean(auth.currentUser?.emailVerified&&auth.currentUser?.email?.toLowerCase()===profile?.email),departments)&&!error){
   const policyStatus=policyCheck.uid===profile!.id?policyCheck.status:'loading';
-  if(policyStatus==='loading')return <main role="status" aria-live="polite" className="flex min-h-screen items-center justify-center bg-[#102747] p-6 text-center text-white"><p className="text-sm font-semibold">Verificando a ciência das políticas de privacidade e segurança...</p></main>;
+  if(policyStatus==='loading')return <main role="status" aria-live="polite" className="ft-auth-scene flex min-h-screen items-center justify-center p-6 text-center text-white"><p className="text-sm font-semibold">Verificando a ciência das políticas de privacidade e segurança...</p></main>;
   return policyStatus==='accepted'
    ? <Context.Provider value={{profile:profile!,users,departments}}>{children}</Context.Provider>
    : <PolicyAcceptanceGate key={profile!.id} email={profile!.email} busy={policyBusy} onAccept={handlePolicyAcceptance}
@@ -94,10 +94,10 @@ export function AccessGate({children}:{children:React.ReactNode}){
        onRetry={()=>{setPolicyActionError('');setPolicyRetry(v=>v+1);}}
        error={policyActionError || (policyStatus==='error'?policyCheck.error:'')} />;
  }
- return <main className="relative flex min-h-screen flex-col items-center justify-center gap-4 overflow-x-hidden bg-[#102747] px-5 py-5 lg:h-screen lg:min-h-0 lg:overflow-hidden lg:justify-center lg:items-end lg:pr-[8%]">
+ return <main className="ft-auth-scene relative flex min-h-screen flex-col items-center justify-center gap-4 overflow-x-hidden px-5 py-5 lg:h-screen lg:min-h-0 lg:overflow-hidden lg:justify-center lg:items-end lg:pr-[8%]">
  <style>{`@keyframes ftOrbit { to { transform:rotate(360deg) } } @keyframes ftIconPop { 0%,100% { opacity:.5; transform:translateY(0) scale(.94) } 50% { opacity:1; transform:translateY(-6px) scale(1.08) } } @keyframes ftScan { from { transform:translateX(-110%) } to { transform:translateX(240%) } } @media (prefers-reduced-motion:reduce) { .ft-orbit,.ft-icon-pop,.ft-scan { animation:none!important } }`}</style>
  <div className="pointer-events-none absolute inset-0 hidden overflow-hidden lg:block" aria-hidden="true">
- <div className="absolute inset-0 bg-gradient-to-r from-[#07182d] via-[#133e60] to-[#102747]" />
+ <div className="absolute inset-0 bg-transparent" />
  <div className="absolute left-[5%] top-1/2 -translate-y-1/2 opacity-90"><HoloGlobe size={320}/></div>
  <div className="absolute left-[34%] top-1/2 grid w-[34%] -translate-y-1/2 grid-cols-4 gap-3">
  <div className="ft-icon-pop flex aspect-square items-center justify-center rounded-xl border border-sky-300/25 bg-sky-200/10 p-2 shadow-[0_0_18px_rgba(56,189,248,.15)] backdrop-blur-sm" style={{animation:`ftIconPop 3s ease-in-out 0s infinite`}}><HoloProcesses/></div>
@@ -113,7 +113,7 @@ export function AccessGate({children}:{children:React.ReactNode}){
 <div className="ft-icon-pop flex aspect-square items-center justify-center rounded-xl border border-sky-300/25 bg-sky-200/10 p-2 shadow-[0_0_18px_rgba(56,189,248,.15)] backdrop-blur-sm" style={{animation:`ftIconPop 3s ease-in-out 1.7999999999999998s infinite`}}><HoloAudit/></div>
  </div></div>
  <style>{`@keyframes ftLoginEntrance { from { opacity:0; transform:translateY(22px) scale(.97) } to { opacity:1; transform:translateY(0) scale(1) } } @keyframes ftLoginDot { 0%,100% { opacity:.4; transform:skewX(-12deg) scale(.85) } 45% { opacity:1; transform:skewX(-12deg) scale(1.12) } } @keyframes ftLoginLogoFloat { 0%,100% { transform:translateY(0) } 50% { transform:translateY(-4px) } } @media (prefers-reduced-motion: reduce) { .ft-login-panel,.ft-login-logo,.ft-login-dot { animation:none!important } }`}</style>
- <section className="ft-login-panel relative z-10 w-full max-w-md space-y-4 rounded-2xl bg-white p-7 shadow-xl" style={{animation:'ftLoginEntrance .65s ease-out both'}}>
+ <section className="ft-login-panel ft-auth-glass relative z-10 w-full max-w-md space-y-4 rounded-2xl p-7 shadow-xl" style={{animation:'ftLoginEntrance .65s ease-out both'}}>
  <div className="flex items-center gap-2.5">
  <FlowtaskBrandMark size="lg"/>
  <h1 className="text-2xl font-extrabold text-blue-950">FLOWTASK</h1>
