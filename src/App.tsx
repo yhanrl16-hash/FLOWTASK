@@ -846,6 +846,7 @@ export function App() {
       />
 
       <ExportDownloadNotice/>
+      {processSyncPending>0&&!sharedError&&<div role="status" className="mx-3 mt-2 rounded border border-amber-200 bg-amber-50 px-3 py-2 text-xs text-amber-900">Sincronizando {processSyncPending} processo(s) com o Firestore. Aguarde a confirmação antes de fechar esta página.</div>}
       {sharedError&&<div role="alert" className="m-3 rounded border border-red-300 bg-red-50 p-3 text-sm text-red-800">{sharedError}</div>}
       {!sharedReady&&!sharedError&&<div className="m-3 rounded bg-blue-50 p-3 text-sm">Conectando à base compartilhada de processos…</div>}
       
