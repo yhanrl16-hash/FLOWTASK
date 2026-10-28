@@ -425,3 +425,41 @@ body { margin: 0; }
 .flowtask-app .flowtask-sidebar nav > button[aria-current="page"] {
  background:var(--ft-primary,#2563eb) !important;
 }
+
+
+/* Sidebar photo must be painted inside the fixed sidebar: transparent CSS alone
+   exposed the opaque app canvas and produced a washed-out gray menu. */
+.flowtask-app aside.flowtask-sidebar {
+ background-color:var(--ft-sidebar,#102747) !important;
+ background-image:
+  linear-gradient(165deg,
+   color-mix(in srgb,var(--ft-sidebar,#102747) 85%,transparent),
+   color-mix(in srgb,var(--ft-sidebar,#102747) 67%,#080d19)),
+  var(--ft-wallpaper,url('https://images.unsplash.com/photo-1497366754035-f200968a6e72?auto=format&fit=crop&w=2000&q=80')) !important;
+ background-position:center,center !important;
+ background-size:cover,cover !important;
+ background-repeat:no-repeat !important;
+ background-attachment:local,local !important;
+ border-right:1px solid rgba(255,255,255,.16) !important;
+ color:#f8fafc !important;
+}
+.flowtask-app aside.flowtask-sidebar::before {
+ content:"";
+ position:fixed;
+ inset:0 auto 0 0;
+ width:inherit;
+ pointer-events:none;
+ background:var(--ft-sidebar,#102747);
+ opacity:calc(var(--ft-card-opacity,.55) * .55);
+ z-index:0;
+}
+.flowtask-app aside.flowtask-sidebar > * {position:relative;z-index:1;}
+.flowtask-app aside.flowtask-sidebar nav > button:not([aria-current="page"]),
+.flowtask-app aside.flowtask-sidebar nav > button:not([aria-current="page"]) svg {
+ color:#e1e8f5 !important;
+ opacity:1 !important;
+}
+.flowtask-app aside.flowtask-sidebar nav > button[aria-current="page"] {
+ color:var(--ft-sidebar-active-text,#fff) !important;
+ background:var(--ft-primary,#2563eb) !important;
+}
