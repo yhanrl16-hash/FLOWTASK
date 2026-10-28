@@ -1,4 +1,4 @@
-import {loadLayoutColors,LAYOUT_COLORS_KEY} from './LayoutThemeSettings';
+import {loadLayoutColors} from './LayoutThemeSettings';
 import { HoloGlobe } from './holograms/HoloGlobe';
 import { HoloProcesses } from './holograms/HoloProcesses';
 import { HoloReports } from './holograms/HoloReports';
