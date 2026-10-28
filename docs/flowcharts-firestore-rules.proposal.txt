@@ -1,0 +1,63 @@
+# PROPOSTA — REGRAS ADICIONAIS DO MÓDULO FLUXOGRAMAS
+# NÃO PUBLICADO. Acrescentar este match DENTRO de match /databases/{database}/documents
+# somente após análise, revisão de acesso e autorização do responsável.
+# Reutiliza a função active() definida nas regras atuais.
+#
+# OBS.: os processos existentes mantêm todas as regras e permissões originais.
+# Os documentos de fluxograma devem armazenar apenas referências permitidas
+# e não dados sensíveis copiados de processos ou conteúdos financeiros.
+
+match /flowtaskDiagrams/{diagramId} {
+  allow get, list: if active()
+    && resource.data.ownerId == request.auth.uid;
+  allow create: if active()
+    && request.resource.data.keys().hasOnly([
+      'id','name','description','ownerId','ownerName','createdAt',
+      'updatedAt','version','nodes','edges','status'
+    ])
+    && request.resource.data.keys().hasAll([
+      'id','name','description','ownerId','ownerName','createdAt',
+      'updatedAt','version','nodes','edges','status'
+    ])
+    && request.resource.data.id == diagramId
+    && request.resource.data.ownerId == request.auth.uid
+    && request.resource.data.ownerName == member().name
+    && request.resource.data.version == 1
+    && request.resource.data.name is string
+    && request.resource.data.name.size() > 0
+    && request.resource.data.name.size() <= 160
+    && request.resource.data.description is string
+    && request.resource.data.description.size() <= 5000
+    && request.resource.data.nodes is list
+    && request.resource.data.nodes.size() <= 200
+    && request.resource.data.edges is list
+    && request.resource.data.edges.size() <= 400
+    && request.resource.data.createdAt is string
+    && request.resource.data.updatedAt is string
+    && request.resource.data.status in ['rascunho','ativo','arquivado'];
+  allow update: if active()
+    && resource.data.ownerId == request.auth.uid
+    && request.resource.data.ownerId == resource.data.ownerId
+    && request.resource.data.ownerName == resource.data.ownerName
+    && request.resource.data.id == resource.data.id
+    && request.resource.data.createdAt == resource.data.createdAt
+    && request.resource.data.keys().hasOnly([
+      'id','name','description','ownerId','ownerName','createdAt',
+      'updatedAt','version','nodes','edges','status'
+    ])
+    && request.resource.data.version == resource.data.version + 1
+    && request.resource.data.version is int
+    && request.resource.data.name is string
+    && request.resource.data.name.size() > 0
+    && request.resource.data.name.size() <= 160
+    && request.resource.data.description is string
+    && request.resource.data.description.size() <= 5000
+    && request.resource.data.nodes is list
+    && request.resource.data.nodes.size() <= 200
+    && request.resource.data.edges is list
+    && request.resource.data.edges.size() <= 400
+    && request.resource.data.updatedAt is string
+    && request.resource.data.status in ['rascunho','ativo','arquivado'];
+  allow delete: if active()
+    && resource.data.ownerId == request.auth.uid;
+}
