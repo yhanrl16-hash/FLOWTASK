@@ -203,3 +203,48 @@ body { margin: 0; }
 .ft-unified-page :is(button,a):hover:not(:disabled){border-color:rgba(128,184,255,.6);}
 @media(max-width:767px){.ft-unified-main{background-attachment:scroll;}}
 @media(prefers-reduced-motion:reduce){.ft-unified-page :is(button,a){transition:none!important;}}
+
+
+/* Fix cascade: per-user light background previously overrode Glassy V5.
+   Keep all grids, cards, forms, actions and data unchanged. */
+.flowtask-app main.ft-unified-main {
+ background:linear-gradient(115deg,rgba(10,12,20,.91),rgba(13,20,29,.73)),
+ url('https://images.unsplash.com/photo-1497366754035-f200968a6e72?auto=format&fit=crop&w=2000&q=80') center / cover fixed !important;
+ color:#f8fafc;
+}
+.flowtask-app main.ft-unified-page :is(
+ .bg-white,.bg-slate-50,.bg-slate-100,.bg-slate-200,
+ .bg-gray-50,.bg-gray-100,
+ .bg-indigo-50,.bg-purple-50
+):not(input):not(textarea):not(select):not(button):not([role="alert"]):not([role="dialog"]) {
+ background:linear-gradient(145deg,rgba(54,59,71,.55),rgba(22,25,36,.70)) !important;
+ background-color:transparent !important;
+ border-color:rgba(255,255,255,.16);
+ color:#f8fafc;
+ -webkit-backdrop-filter:blur(20px) saturate(140%);
+ backdrop-filter:blur(20px) saturate(140%);
+ box-shadow:0 12px 35px rgba(0,0,0,.18),inset 0 1px 0 rgba(255,255,255,.10);
+}
+.flowtask-app main.ft-unified-page :is(
+ .bg-white,.bg-slate-50,.bg-slate-100,.bg-slate-200,.bg-gray-50,.bg-gray-100
+) :is(.text-slate-900,.text-slate-800,.text-slate-700,.text-blue-950,.text-blue-900) {
+ color:#f8fafc !important;
+}
+.flowtask-app main.ft-unified-page :is(
+ .bg-white,.bg-slate-50,.bg-slate-100,.bg-slate-200,.bg-gray-50,.bg-gray-100
+) :is(.text-slate-600,.text-slate-500,.text-gray-500) {
+ color:#c0c5d1 !important;
+}
+.flowtask-app main.ft-unified-page :is(input,select,textarea) {
+ background-color:#202633 !important;
+ color:#f8fafc !important;
+ border-color:rgba(255,255,255,.24);
+}
+.flowtask-app main.ft-unified-page input::placeholder {color:#aeb8ca;}
+.flowtask-app main.ft-unified-page :is(th,thead) {
+ color:#eef3fa;
+ border-color:rgba(255,255,255,.15);
+}
+@media(max-width:767px) {
+ .flowtask-app main.ft-unified-main {background-attachment:scroll !important;}
+}
