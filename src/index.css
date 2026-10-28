@@ -668,3 +668,29 @@ body { margin: 0; }
 .ft-auth-scene .ft-login-panel.ft-auth-glass :is(button.bg-white,button.bg-blue-950,button.bg-blue-700) {
  opacity:1;
 }
+
+
+/* Dashboard legacy cards share the same theme as Glassy V5 without erasing SLA states. */
+.flowtask-app .ft-theme-dashboard .ft-theme-panel,
+.flowtask-app .ft-theme-dashboard .ft-theme-panel.bg-white {
+ background:rgb(26 31 44 / var(--ft-card-opacity,.55)) !important;
+ color:var(--ft-card-text,#f8fafc) !important;
+ border-color:color-mix(in srgb,var(--ft-border-color,#65728a) 55%,transparent) !important;
+ border-width:var(--ft-border-width,1px);
+ border-radius:var(--ft-radius,12px) !important;
+ box-shadow:0 8px 26px rgb(0 0 0 / var(--ft-shadow-strength,.3));
+}
+.flowtask-app .ft-theme-dashboard .ft-theme-panel :is(.text-slate-900,.text-slate-800,.text-slate-700,.text-blue-950,.text-blue-900),
+.flowtask-app .ft-theme-dashboard .ft-theme-panel :is(h2,h3) {
+ color:var(--ft-heading-color,#fff) !important;
+}
+.flowtask-app .ft-theme-dashboard .ft-theme-panel :is(.text-slate-600,.text-slate-500,.text-slate-400){
+ color:var(--ft-muted-color,#c0cbdc) !important;
+}
+.flowtask-app .ft-theme-dashboard .ft-theme-panel .bg-slate-50 {
+ background:rgba(18,25,38,.38) !important;
+ border-color:rgba(255,255,255,.2) !important;
+}
+.flowtask-app .ft-theme-dashboard .ft-theme-panel .text-slate-800 {color:var(--ft-card-text,#f8fafc) !important;}
+/* White legacy KPI cards need a darker surface and legible numeric values. */
+.flowtask-app .ft-theme-dashboard .ft-theme-panel strong {text-shadow:0 1px 2px rgba(0,0,0,.12);}
