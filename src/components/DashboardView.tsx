@@ -195,7 +195,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
   );
 
   return (
-    <div className="ft-glass-dashboard space-y-6 pb-12">
+    <div className="ft-glass-dashboard ft-theme-dashboard space-y-6 pb-12">
       <header className="ft-glass-head">
         <div><span className="ft-glass-kicker">FLOWTASK / VISÃO OPERACIONAL</span><h1>Bem-vindo ao seu painel</h1><p>Indicadores dos processos cadastrados · {now.toLocaleDateString('pt-BR')}</p></div>
         <div className="ft-glass-actions">
@@ -322,7 +322,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
       )}
 
       {/* PAINEL DE CATEGORIAS E VALORES FINANCEIROS */}
-      <div className="bg-white border border-slate-200 rounded-2xl p-5 shadow-xs space-y-4">
+      <div className="ft-theme-panel bg-white border border-slate-200 rounded-2xl p-5 shadow-xs space-y-4">
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 border-b border-slate-100 pb-3">
           <div>
             <h2 className="text-sm font-bold text-slate-800 uppercase tracking-wider flex items-center gap-2">
@@ -437,7 +437,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
         <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3">
           <div
             onClick={() => onNavigateToFilter('sla', 'dentro_do_prazo')}
-            className="bg-white border border-emerald-200 rounded-xl p-3.5 shadow-xs hover:border-emerald-400 hover:shadow-md transition cursor-pointer"
+            className="ft-theme-panel bg-white border border-emerald-200 rounded-xl p-3.5 shadow-xs hover:border-emerald-400 hover:shadow-md transition cursor-pointer"
           >
             <div className="flex items-center justify-between text-xs text-emerald-700 font-semibold mb-1">
               <span>No Prazo (&gt;12h)</span>
@@ -449,7 +449,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
 
           <div
             onClick={() => onNavigateToFilter('sla', 'proximo_do_vencimento')}
-            className="bg-white border border-amber-200 rounded-xl p-3.5 shadow-xs hover:border-amber-400 hover:shadow-md transition cursor-pointer"
+            className="ft-theme-panel bg-white border border-amber-200 rounded-xl p-3.5 shadow-xs hover:border-amber-400 hover:shadow-md transition cursor-pointer"
           >
             <div className="flex items-center justify-between text-xs text-amber-700 font-semibold mb-1">
               <span>Atenção (&lt;12h)</span>
@@ -461,7 +461,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
 
           <div
             onClick={() => onNavigateToFilter('sla', 'vencendo')}
-            className="bg-white border border-orange-200 rounded-xl p-3.5 shadow-xs hover:border-orange-400 hover:shadow-md transition cursor-pointer bg-orange-50/20"
+            className="ft-theme-panel bg-white border border-orange-200 rounded-xl p-3.5 shadow-xs hover:border-orange-400 hover:shadow-md transition cursor-pointer bg-orange-50/20"
           >
             <div className="flex items-center justify-between text-xs text-orange-700 font-bold mb-1">
               <span>Vencendo (&lt;4h)</span>
@@ -512,7 +512,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
       <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-7 gap-3">
         <div
           onClick={() => onNavigateToFilter('all', '')}
-          className="bg-white border border-slate-200 rounded-xl p-3.5 shadow-xs cursor-pointer hover:border-indigo-400 transition"
+          className="ft-theme-panel bg-white border border-slate-200 rounded-xl p-3.5 shadow-xs cursor-pointer hover:border-indigo-400 transition"
         >
           <div className="text-xs text-slate-500 font-medium">Total Geral</div>
           <div className="text-xl font-bold text-slate-800 mt-1">{totalTasks}</div>
@@ -521,7 +521,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
 
         <div
           onClick={() => onNavigateToFilter('stage', 'stage-2')}
-          className="bg-white border border-blue-200 rounded-xl p-3.5 shadow-xs cursor-pointer hover:border-blue-400 transition"
+          className="ft-theme-panel bg-white border border-blue-200 rounded-xl p-3.5 shadow-xs cursor-pointer hover:border-blue-400 transition"
         >
           <div className="text-xs text-blue-700 font-medium">Em Conferência</div>
           <div className="text-xl font-bold text-blue-800 mt-1">{emConferenciaCount}</div>
@@ -530,7 +530,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
 
         <div
           onClick={() => onNavigateToFilter('stage', 'stage-5')}
-          className="bg-white border border-purple-200 rounded-xl p-3.5 shadow-xs cursor-pointer hover:border-purple-400 transition"
+          className="ft-theme-panel bg-white border border-purple-200 rounded-xl p-3.5 shadow-xs cursor-pointer hover:border-purple-400 transition"
         >
           <div className="text-xs text-purple-700 font-medium">Em Aprovação</div>
           <div className="text-xl font-bold text-purple-800 mt-1">{emAprovacaoCount}</div>
@@ -539,7 +539,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
 
         <div
           onClick={() => onNavigateToFilter('stage', 'stage-8')}
-          className="bg-white border border-sky-200 rounded-xl p-3.5 shadow-xs cursor-pointer hover:border-sky-400 transition"
+          className="ft-theme-panel bg-white border border-sky-200 rounded-xl p-3.5 shadow-xs cursor-pointer hover:border-sky-400 transition"
         >
           <div className="text-xs text-sky-700 font-medium">Ag. Pagamento</div>
           <div className="text-xl font-bold text-sky-800 mt-1">{aguardandoPagamentoCount}</div>
@@ -548,7 +548,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
 
         <div
           onClick={() => onNavigateToFilter('stage', 'stage-9')}
-          className="bg-white border border-sky-300 rounded-xl p-3.5 shadow-xs cursor-pointer hover:border-sky-500 transition"
+          className="ft-theme-panel bg-white border border-sky-300 rounded-xl p-3.5 shadow-xs cursor-pointer hover:border-sky-500 transition"
         >
           <div className="text-xs text-sky-800 font-medium">Em Pagamento</div>
           <div className="text-xl font-bold text-sky-900 mt-1">{pagamentoEmAndamentoCount}</div>
@@ -557,7 +557,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
 
         <div
           onClick={() => onNavigateToFilter('stage', 'stage-11')}
-          className="bg-white border border-emerald-200 rounded-xl p-3.5 shadow-xs cursor-pointer hover:border-emerald-400 transition"
+          className="ft-theme-panel bg-white border border-emerald-200 rounded-xl p-3.5 shadow-xs cursor-pointer hover:border-emerald-400 transition"
         >
           <div className="text-xs text-emerald-700 font-medium">Finalizados</div>
           <div className="text-xl font-bold text-emerald-800 mt-1">{finalizadosCount}</div>
@@ -566,7 +566,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
 
         <div
           onClick={() => onNavigateToFilter('stage', 'stage-12')}
-          className="bg-white border border-slate-300 rounded-xl p-3.5 shadow-xs cursor-pointer hover:border-slate-400 transition"
+          className="ft-theme-panel bg-white border border-slate-300 rounded-xl p-3.5 shadow-xs cursor-pointer hover:border-slate-400 transition"
         >
           <div className="text-xs text-slate-600 font-medium">Cancelados</div>
           <div className="text-xl font-bold text-slate-700 mt-1">{canceladosCount}</div>
@@ -575,7 +575,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
       </div>
 
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
-        <div className="lg:col-span-2 bg-white border border-slate-200 rounded-2xl shadow-xs p-5">
+        <div className="ft-theme-panel lg:col-span-2 bg-white border border-slate-200 rounded-2xl shadow-xs p-5">
           <div className="flex items-center justify-between mb-4">
             <div>
               <h3 className="text-base font-bold text-slate-800 flex items-center gap-2">
@@ -655,7 +655,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
           )}
         </div>
 
-        <div className="bg-white border border-slate-200 rounded-2xl shadow-xs p-5 flex flex-col justify-between">
+        <div className="ft-theme-panel bg-white border border-slate-200 rounded-2xl shadow-xs p-5 flex flex-col justify-between">
           <div>
             <h3 className="text-base font-bold text-slate-800 flex items-center gap-2 mb-1">
               <Layers className="w-5 h-5 text-indigo-600" />
@@ -699,7 +699,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
         </div>
       </div>
 
-      <div className="bg-white border border-slate-200 rounded-2xl shadow-xs p-5 overflow-hidden">
+      <div className="ft-theme-panel bg-white border border-slate-200 rounded-2xl shadow-xs p-5 overflow-hidden">
         <div className="flex items-center justify-between mb-4">
           <div>
             <h3 className="text-base font-bold text-slate-800 flex items-center gap-2">
