@@ -490,7 +490,10 @@ export function exportProcessFullPDF(task: ProcessTask, stages: Stage[] = []) {
   currentY += 4;
   autoTable(doc, {
     startY: currentY,
-    body: [[processCommentText]],
+    // Cada linha em sua própria linha de tabela permite continuar na página atual
+    // e quebrar entre páginas sem deixar grandes áreas vazias.
+    body: processCommentText.split(/\r?\n/).map(line => [line || ' ']),
+    rowPageBreak: 'auto',
     theme: 'grid',
     styles: {
       fontSize: 7.2,
@@ -518,7 +521,8 @@ export function exportProcessFullPDF(task: ProcessTask, stages: Stage[] = []) {
     currentY += 4;
     autoTable(doc, {
       startY: currentY,
-      body: [[paymentCommentText]],
+      body: paymentCommentText.split(/\r?\n/).map(line => [line || ' ']),
+      rowPageBreak: 'auto',
       theme: 'grid',
       styles: {
         fontSize: 7.2,
