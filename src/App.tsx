@@ -784,9 +784,26 @@ export function App() {
       return false;
     }
     if (!canEditProcess(currentUser)) { window.alert('Você não possui permissão para alterar dados dos processos. Solicite autorização ao administrador.'); return false; }
+    const previousTask=tasks.find(t=>t.id===updatedTask.id);
+    const paymentDateChanged=Boolean(updatedTask.paymentDate && updatedTask.paymentDate!==previousTask?.paymentDate);
     const updated = tasks.map((t) => (t.id === updatedTask.id ? updatedTask : t));
     setTasks(updated);
     setSelectedTask(updatedTask);
+    if(paymentDateChanged){
+      const [y,m,d]=updatedTask.paymentDate!.split('-');
+      const formattedDate=y&&m&&d?`${d}/${m}/${y}`:updatedTask.paymentDate;
+      setNotifications(prev=>[{
+        id:`notif-payment-date-${updatedTask.id}-${Date.now()}`,
+        taskId:updatedTask.id,
+        processNumber:updatedTask.processNumber,
+        type:'assignment',
+        title:'Data de pagamento informada',
+        message:`Pagamento do processo ${updatedTask.processNumber} previsto/registrado para ${formattedDate}. A confirmação da liquidação ainda é necessária.`,
+        createdAt:new Date().toISOString(),
+        read:false,
+        severity:'info',
+      },...prev]);
+    }
     triggerAutoSyncIfEnabled(updated);
     return true;
   };
