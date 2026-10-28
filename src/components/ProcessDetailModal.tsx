@@ -917,7 +917,7 @@ export const ProcessDetailModal: React.FC<ProcessDetailModalProps> = ({
 
         </details>
 
-        <div className="mt-4 mx-4 border-b border-slate-200 bg-transparent flex space-x-1 overflow-x-auto shrink-0 sm:mx-6">
+        <div className="sticky top-0 z-30 mx-4 flex shrink-0 space-x-1 overflow-x-auto border-b border-slate-200 bg-[#f5f7fb]/95 shadow-sm backdrop-blur-lg sm:mx-6">
           {[
             { id: 'maintenance', label: 'Manutenção de parcelas', icon: Calculator },
             { id: 'resumo', label: 'Resumo', icon: FileText },
@@ -998,7 +998,7 @@ export const ProcessDetailModal: React.FC<ProcessDetailModalProps> = ({
           })}
         </div>
 
-        <div className="flex-1 overflow-y-auto p-4 sm:px-6 sm:py-4 bg-transparent">
+        <div className="shrink-0 p-4 sm:px-6 sm:py-4 bg-transparent">
           {(activeTab === 'resumo' || activeTab === 'cliente') && (
             <div className="space-y-6">
               <WorkflowParticipantAssignments task={task}/>
