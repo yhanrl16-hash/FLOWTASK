@@ -796,7 +796,7 @@ export function App() {
 
   return (
     <NewFeaturesProvider key={currentUser.id} userId={currentUser.id}>
-    <div className="flowtask-app min-h-screen bg-slate-100 flex flex-col text-slate-900 font-sans antialiased selection:bg-indigo-500 selection:text-white" style={{'--ft-sidebar':layoutColors.sidebar,'--ft-background':layoutColors.background,'--ft-primary':layoutColors.primary,'--ft-accent':layoutColors.accent,'--ft-surface':layoutColors.surface} as React.CSSProperties}>
+    <div className="flowtask-app min-h-screen bg-slate-100 flex flex-col text-slate-900 font-sans antialiased selection:bg-indigo-500 selection:text-white" style={{'--ft-sidebar':layoutColors.sidebar,'--ft-background':layoutColors.background,'--ft-primary':layoutColors.primary,'--ft-accent':layoutColors.accent,'--ft-surface':layoutColors.surface,'--ft-wallpaper':layoutColors.wallpaper ? `url("${layoutColors.wallpaper}")` : undefined} as React.CSSProperties}>
       <Navbar
         currentUser={currentUser}
         presenceLocation={resolvePresenceLocation({
