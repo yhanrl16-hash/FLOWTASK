@@ -410,3 +410,18 @@ body { margin: 0; }
  color:var(--ft-topbar-text,#142238);
  opacity:.75;
 }
+
+
+/* The sidebar uses the same card transparency slider as the dashboard.
+   Preserve brand hue and readable navigation labels regardless of opacity. */
+.flowtask-app .flowtask-sidebar {
+ background:linear-gradient(165deg,
+  color-mix(in srgb,var(--ft-sidebar,#102747) calc(var(--ft-card-opacity,.55) * 100%),transparent),
+  color-mix(in srgb,var(--ft-sidebar,#102747) calc(var(--ft-card-opacity,.55) * 82%),transparent)) !important;
+ -webkit-backdrop-filter:none !important;
+ backdrop-filter:none !important;
+}
+.flowtask-app .flowtask-sidebar :is(nav,nav > div) {background-color:transparent;}
+.flowtask-app .flowtask-sidebar nav > button[aria-current="page"] {
+ background:var(--ft-primary,#2563eb) !important;
+}
