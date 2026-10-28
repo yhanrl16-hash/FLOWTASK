@@ -505,7 +505,7 @@ export const ProcessListView: React.FC<ProcessListViewProps> = ({
       {viewMode === 'table' ? (
         <div className="bg-white rounded-xl border border-slate-200 shadow-xs overflow-hidden">
           <div className="overflow-x-auto">
-            <table className="w-full text-left text-xs border-collapse">
+            <table className="ft-process-table w-full text-left text-xs border-collapse">
               <thead>
                 <tr className="bg-slate-100/80 border-b border-slate-200 text-slate-700 font-bold uppercase tracking-wider text-[11px]">
                   {(onForwardProcesses||onBulkStageAdvance)&&<th className="p-3"><input aria-label="Selecionar todos os processos visíveis" type="checkbox" checked={filteredTasks.length>0&&visibleSelection.length===filteredTasks.length} onChange={e=>setSelectedIds(e.target.checked?filteredTasks.map(t=>t.id):[])}/></th>}<th className="py-3 px-3.5">Processo</th>
