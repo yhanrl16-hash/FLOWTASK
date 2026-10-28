@@ -29,7 +29,7 @@ export const useAccess=()=>{const context=useContext(Context);if(!context)throw 
 const field='w-full rounded-lg border border-slate-300 bg-white p-3 text-sm text-slate-900';
 export function AccessGate({children}:{children:React.ReactNode}){
  const [visualTheme,setVisualTheme]=useState(loadLayoutColors);
- const themeStyle:React.CSSProperties={'--ft-wallpaper':visualTheme.wallpaper?`url("${visualTheme.wallpaper}")`:undefined,'--ft-card-opacity':(visualTheme.cardOpacity??55)/100,'--ft-primary':visualTheme.primary,'--ft-accent':visualTheme.accent,'--ft-sidebar':visualTheme.sidebar};
+ const themeStyle={'--ft-wallpaper':visualTheme.wallpaper?`url("${visualTheme.wallpaper}")`:undefined,'--ft-card-opacity':(visualTheme.cardOpacity??55)/100,'--ft-primary':visualTheme.primary,'--ft-accent':visualTheme.accent,'--ft-sidebar':visualTheme.sidebar} as React.CSSProperties;
  useEffect(()=>{const refresh=()=>setVisualTheme(loadLayoutColors());window.addEventListener('storage',refresh);return()=>window.removeEventListener('storage',refresh);},[]);
  const [profile,setProfile]=useState<AccountProfile|null>(null);const [departments,setDepartments]=useState<Department[]>([]);const [users,setUsers]=useState<AccountProfile[]>([]);const [waiting,setWaiting]=useState(true);const [error,setError]=useState('');const [message,setMessage]=useState('');const [email,setEmail]=useState('');const [password,setPassword]=useState('');const [confirmPassword,setConfirmPassword]=useState('');const [mode,setMode]=useState<'login'|'activate'>('login');const [version,setVersion]=useState(0);const [busy,setBusy]=useState(false);
  const [policyCheck,setPolicyCheck]=useState<{uid:string;status:'loading'|'accepted'|'pending'|'error';error?:string}>({uid:'',status:'loading'});
