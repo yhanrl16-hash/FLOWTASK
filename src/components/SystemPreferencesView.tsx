@@ -63,10 +63,10 @@ export const SystemPreferencesView:React.FC<{isAdmin:boolean}>=({isAdmin})=>{
  };
  const group=groups.find(g=>g.name===selected)||groups[0];
  const change=(key:keyof Options,next:Options[keyof Options])=>setValue(p=>({...p,[key]:next}));
- return <section className="space-y-4 rounded-xl border bg-white p-5">
+ return <section className="ft-system-preferences space-y-4 rounded-xl border bg-white p-5">
   <h2 className="text-lg font-bold text-slate-900">Preferências administrativas compartilhadas</h2>
   <p className="text-sm text-slate-600">Configurações centralizadas no Firestore. Os módulos já existentes continuam com suas regras próprias até que cada preferência seja integrada. Não substitui regras de segurança, backups ou a configuração de Google Sheets.</p>
-  <div className="flex flex-wrap gap-2">{groups.map(g=><button type="button" key={g.name} onClick={()=>setSelected(g.name)} className={`rounded-lg border px-3 py-2 text-xs font-semibold ${selected===g.name?'bg-indigo-700 text-white':'bg-slate-50 text-slate-700'}`}>{g.name}</button>)}</div>
+  <div className="ft-preference-tabs flex flex-wrap gap-2" role="tablist" aria-label="Categorias de preferências administrativas">{groups.map(g=><button type="button" key={g.name} onClick={()=>setSelected(g.name)} role="tab" aria-selected={selected===g.name} className={`ft-preference-tab rounded-lg border px-3 py-2 text-xs font-semibold ${selected===g.name?'bg-indigo-700 text-white':'bg-slate-50 text-slate-700'}`}>{g.name}</button>)}</div>
   <div className="rounded-lg border border-slate-200 bg-slate-50 p-4 space-y-4">
    <div><h3 className="font-semibold">{group.name}</h3><p className="text-xs text-slate-500">{group.description}</p></div>
    {group.fields.map(key=>{
