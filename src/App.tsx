@@ -1,3 +1,5 @@
+import {watchWorkflowParticipants} from './services/workflowParticipants';
+import type {WorkflowParticipant} from './utils/workflowParticipants';
 import {SearchableSelect} from './components/SearchableSelect';
 import {standardizeExistingProcesses} from './services/processIdentity';
 import {importAssociatedCsvProcesses,importNewBackupProcesses} from './services/administrativeCsvImport';
@@ -114,6 +116,8 @@ export function App() {
       }
     },error=>{setSharedStagesReady(false);setSharedStagesError('Falha ao carregar as etapas compartilhadas: '+error.message);});
   },[]);
+  const [transferParticipants,setTransferParticipants]=useState<WorkflowParticipant[]>([]);
+  useEffect(()=>watchWorkflowParticipants(setTransferParticipants,e=>console.warn('Participantes indisponíveis para transferência:',e.message)),[]);
   const users=access.users;
   const currentUser=access.profile;
   const [auditEnabled,setAuditEnabledState]=useState(false);
@@ -644,19 +648,21 @@ export function App() {
     setTaskForStageChange(null);
   };
 
-  const handleConfirmTransfer = (newAssigneeName: string, reason: string) => {
+  const handleConfirmTransfer = (newAssigneeName: string, reason: string, participantId?: string) => {
     if (!taskForTransfer) return;
     if (!authorizeProcessAction(currentUser, 'transfer')) { window.alert('Você não possui permissão para esta operação. Solicite autorização ao administrador.'); return; }
 
     const task = taskForTransfer;
     const nowIso = new Date().toISOString();
-    const targetUser = users.find((u) => u.name === newAssigneeName);
+    const targetUser = users.find((u) => u.name === newAssigneeName && u.active !== false);
+    const targetParticipant = participantId ? transferParticipants.find(p=>p.id===participantId && p.active && !p.linkedUserId && p.name===newAssigneeName) : undefined;
+    if(!targetUser&&!targetParticipant){window.alert('O responsável escolhido não está mais ativo ou disponível.');return;}
 
     const updatedTask: ProcessTask = {
       ...task,
       previousAssignee: task.currentAssignee,
       currentAssignee: newAssigneeName,
-      department: targetUser?.department || task.department,
+      department: targetParticipant?.department || targetUser?.department || task.department,
       assignedAt: nowIso,
       history: [
         {
@@ -679,7 +685,7 @@ export function App() {
           action: 'Transferência de Responsável',
           previousValue: task.currentAssignee,
           newValue: newAssigneeName,
-          details: reason,
+          details: participantId ? reason+' | Participante sem login: '+participantId : reason,
         },
         ...task.auditLogs,
       ],
@@ -1139,6 +1145,7 @@ export function App() {
         <TransferModal
           task={taskForTransfer}
           users={users}
+          participants={transferParticipants}
           currentUser={currentUser}
           onClose={() => setTaskForTransfer(null)}
           onConfirmTransfer={handleConfirmTransfer}
