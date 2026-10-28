@@ -751,9 +751,9 @@ export const ProcessDetailModal: React.FC<ProcessDetailModalProps> = ({
               <button type="button" onClick={onClose} aria-label="Fechar detalhes do processo" className="rounded-lg p-1.5 text-slate-500 hover:bg-slate-100"><X className="h-4 w-4" /></button>
             </div>
           </div>
-          <ProcessIdentityEditor task={task}/>
-          <ProcessCompletionButton task={task} stages={stages}/>
-          {isProcessHeaderExpanded && <div id="flowtask-process-header-details">
+          {isProcessHeaderExpanded && <div id="flowtask-process-header-details" className="space-y-2 pb-2">
+            <ProcessIdentityEditor task={task}/>
+            <ProcessCompletionButton task={task} stages={stages}/>
           <div className="mb-3 flex items-center gap-2 text-xs text-slate-500"><button onClick={onClose} className="hover:text-blue-700">Processos</button><ChevronRight className="h-3 w-3" /><span className="font-semibold">Detalhes do processo</span></div>
           <div className="flex flex-wrap items-start justify-between gap-4">
             <div><h2 className="text-2xl lg:text-3xl font-extrabold tracking-tight text-[#0c2447]">{task.category === 'Acordo Jurídico' ? 'Acordo Jurídico' : 'Cancelamento Administrativo'}</h2><div className="mt-2 flex flex-wrap items-center gap-3"><strong className="text-sm text-[#17365e]">{task.processNumber}</strong><span className="rounded-lg bg-blue-50 px-3 py-1 text-xs font-semibold text-blue-700">{task.category}</span><span className="rounded-lg bg-amber-50 px-3 py-1 text-xs font-semibold text-amber-700">{currentStage?.name || 'Etapa não informada'}</span></div></div>
