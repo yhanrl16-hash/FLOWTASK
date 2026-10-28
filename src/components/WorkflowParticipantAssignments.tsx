@@ -22,8 +22,23 @@ export function WorkflowParticipantAssignments({task}:{task:ProcessTask}){
  const [directory,setDirectory]=useState<WorkflowParticipant[]>([]),[ready,setReady]=useState(false),[busy,setBusy]=useState(false),[error,setError]=useState(''),[message,setMessage]=useState('');
  const initial=()=>Object.fromEntries(WORKFLOW_FUNCTIONS.map(f=>[f.id,task.workflowParticipants?.[f.id]?.participantId||'']));
  const [ids,setIds]=useState<Partial<Record<WorkflowFunction,string>>>(initial);
+ const [editing,setEditing]=useState(false);
+ const [savedLocally,setSavedLocally]=useState(false);
+ const hasAssignments=WORKFLOW_FUNCTIONS.some(f=>Boolean(task.workflowParticipants?.[f.id]));
  useEffect(()=>{setIds(initial());},[task.id,JSON.stringify(task.workflowParticipants)]);
+ useEffect(()=>{setEditing(false);setSavedLocally(false);},[task.id]);
  useEffect(()=>watchWorkflowParticipants(value=>{setDirectory(value);setReady(true);setError('');},e=>{setReady(false);setError('Não foi possível carregar participantes. Confira as permissões e a publicação das regras: '+e.message);}),[]);
- const save=async()=>{setBusy(true);setError('');setMessage('');try{await assignWorkflowParticipants(task.id,ids,profile);setMessage('Responsáveis por função salvos.');}catch(e){setError((e as Error).message);}finally{setBusy(false);}};
- return <div className="space-y-2"><WorkflowParticipantAssignmentFields task={task} directory={directory} ids={ids} disabled={busy||!ready||!canEditProcess(profile)} onChange={(role,id)=>setIds(previous=>({...previous,[role]:id}))} onSave={save}/>{error&&<p role="alert" className="text-xs text-red-700">{error}</p>}{message&&<p role="status" className="text-xs text-emerald-800">{message}</p>}</div>;
+ const save=async()=>{setBusy(true);setError('');setMessage('');try{await assignWorkflowParticipants(task.id,ids,profile);setMessage('Responsáveis por função salvos.');setSavedLocally(true);setEditing(false);}catch(e){setError((e as Error).message);}finally{setBusy(false);}};
+ const collapsed=(hasAssignments||savedLocally)&&!editing;
+ return <div className="space-y-2">
+  {collapsed?<div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-blue-200 bg-white px-4 py-3">
+   <div className="min-w-0"><h3 className="text-sm font-bold text-blue-950">Responsáveis por função</h3><p className="text-xs text-slate-600">Indicações salvas. {WORKFLOW_FUNCTIONS.filter(f=>Boolean(task.workflowParticipants?.[f.id])).map(f=>f.label+': '+task.workflowParticipants?.[f.id]?.name).join(' · ')}</p></div>
+   {canEditProcess(profile)&&<button type="button" onClick={()=>{setIds(initial());setEditing(true);setMessage('');}} className="rounded-lg border border-blue-300 px-3 py-2 text-xs font-semibold text-blue-700">Editar responsáveis</button>}
+  </div>:<>
+   <WorkflowParticipantAssignmentFields task={task} directory={directory} ids={ids} disabled={busy||!ready||!canEditProcess(profile)} onChange={(role,id)=>setIds(previous=>({...previous,[role]:id}))} onSave={save}/>
+   {(hasAssignments||savedLocally)&&editing&&<button type="button" onClick={()=>{setIds(initial());setEditing(false);setError('');}} className="text-xs font-semibold text-slate-600">Cancelar edição</button>}
+  </>}
+  {error&&<p role="alert" className="text-xs text-red-700">{error}</p>}
+  {message&&<p role="status" className="text-xs text-emerald-800">{message}</p>}
+ </div>;
 }
