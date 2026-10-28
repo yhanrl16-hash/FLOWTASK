@@ -12,7 +12,7 @@ import {ExportDownloadNotice} from './components/ExportDownloadNotice';
 
 import { NewFeaturesProvider } from './components/NewBadge';
 import React, { useState, useEffect, useRef } from 'react';
-import {watchSharedProcesses,forwardSharedProcesses,saveSharedProcess,deleteSharedProcess,migrateLocalProcesses,clearSharedProcesses} from './services/sharedProcesses';
+import {watchSharedProcesses,advanceSharedProcesses,forwardSharedProcesses,saveSharedProcess,deleteSharedProcess,migrateLocalProcesses,clearSharedProcesses} from './services/sharedProcesses';
 import {
   ProcessTask,
   Stage,
@@ -739,6 +739,14 @@ export function App() {
     return true;
   };
 
+  const handleBulkStageAdvance=async(ids:string[],stageId:string,reason:string)=>{
+    if(!sharedReady||sharedError)throw Error('Aguarde a conexão à base compartilhada.');
+    if(!authorizeProcessAction(currentUser,'approve'))throw Error('Sem permissão para mudar etapas.');
+    const destination=stages.find(stage=>stage.id===stageId);
+    if(!destination)throw Error('Etapa de destino não encontrada.');
+    const results=await advanceSharedProcesses(ids,destination,stages,currentUser,reason);
+    return results;
+  };
   const handleForwardProcesses:import('./components/BatchRemittancePanel').ForwardProcesses=async(ids,destination,notes,batchId)=>{
     if(!sharedReady)throw Error('Aguarde a conexão com a base compartilhada.');
     if(!canEditProcess(currentUser))throw Error('Você não possui permissão para encaminhar demandas.');
@@ -858,6 +866,7 @@ export function App() {
 
           {currentView === 'all_tasks' && (
             <ProcessListView
+              onBulkStageAdvance={authorizeProcessAction(currentUser,'approve')?handleBulkStageAdvance:undefined}
               onResetIdentityAll={currentUser.role==='Administrador'?async()=>{if(!sharedReady||sharedError)throw Error('Aguarde a conexão com a base compartilhada.');return standardizeExistingProcesses(currentUser);}:undefined}
               onForwardProcesses={canEditProcess(currentUser)?handleForwardProcesses:undefined}
               tasks={tasks}
