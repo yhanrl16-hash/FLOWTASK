@@ -595,3 +595,53 @@ body { margin: 0; }
 .flowtask-app :is(main.ft-unified-page,.flowtask-process) :is(.border-slate-100,.border-slate-200,.border-slate-300):not([role="alert"]) {
  border-color:color-mix(in srgb,var(--ft-border-color,#65728a) 55%,transparent) !important;
 }
+
+
+/* Theme settings navigation always has readable foreground and background. */
+.flowtask-app main.ft-unified-page .ft-settings-tabs > button.ft-settings-tab-inactive {
+ background:var(--ft-settings-tab-bg,#202a3c) !important;
+ color:var(--ft-settings-tab-text,#e8f0fc) !important;
+ border:var(--ft-border-width,1px) solid color-mix(in srgb,var(--ft-border-color,#65728a) 65%,transparent) !important;
+ opacity:1 !important;
+ text-shadow:none !important;
+}
+.flowtask-app main.ft-unified-page .ft-settings-tabs > button.ft-settings-tab-inactive:hover {
+ background:color-mix(in srgb,var(--ft-settings-tab-bg,#202a3c) 75%,var(--ft-primary,#2563eb)) !important;
+ color:var(--ft-settings-tab-text,#e8f0fc) !important;
+}
+.flowtask-app main.ft-unified-page .ft-settings-tabs > button.ft-settings-tab-active {
+ background:var(--ft-primary,#2563eb) !important;
+ color:var(--ft-settings-tab-active-text,#fff) !important;
+ border:var(--ft-border-width,1px) solid var(--ft-primary,#2563eb) !important;
+}
+.flowtask-app main.ft-unified-page .ft-settings-tabs > button {
+ transition:background-color var(--ft-transition-speed,200ms),color var(--ft-transition-speed,200ms);
+ border-radius:var(--ft-radius,12px) !important;
+ letter-spacing:var(--ft-letter-spacing,0px);
+}
+.flowtask-app main.ft-unified-page .ft-settings-tabs > button:focus-visible {
+ outline:var(--ft-focus-width,2px) solid var(--ft-accent,#0e7490) !important;
+ outline-offset:2px;
+}
+.flowtask-app aside.flowtask-sidebar nav > button:not([aria-current="page"]),
+.flowtask-app aside.flowtask-sidebar nav > button:not([aria-current="page"]) svg {
+ color:var(--ft-sidebar-custom-text,#e1e8f5) !important;
+}
+.flowtask-app header.flowtask-topbar {color:var(--ft-topbar-custom-text,#f8fafc) !important;}
+.flowtask-app main.ft-unified-page :is(.bg-white,.bg-slate-50,.bg-slate-100):not(input):not(select):not(textarea):not(button):not([role="alert"]):not([role="dialog"]) {
+ border-width:var(--ft-border-width,1px);
+ box-shadow:0 8px 26px rgb(0 0 0 / var(--ft-shadow-strength,.3));
+}
+.flowtask-app :is(main.ft-unified-page,.flowtask-process) :is(input,select,textarea):not([type="color"]):not([type="range"]) {
+ background:color-mix(in srgb,var(--ft-input-bg,#202633) calc(var(--ft-field-opacity,.9) * 100%),transparent) !important;
+}
+.flowtask-app main.ft-unified-page :is(.rounded-xl,.rounded-2xl) {letter-spacing:var(--ft-letter-spacing,0px);}
+.flowtask-app :is(main.ft-unified-page,.flowtask-process) :is(button,a) {transition-duration:var(--ft-transition-speed,200ms);}
+.flowtask-app :is(main.ft-unified-page,.flowtask-process) :is(input,textarea,select,button,a):focus-visible {
+ outline-width:var(--ft-focus-width,2px);
+}
+.flowtask-app :is(main.ft-unified-page,.flowtask-process)::-webkit-scrollbar,
+.flowtask-app .flowtask-sidebar::-webkit-scrollbar {width:var(--ft-scrollbar-width,9px);}
+@media(prefers-reduced-motion:reduce){
+ .flowtask-app :is(main.ft-unified-page,.flowtask-process) :is(button,a){transition-duration:0ms!important;}
+}
