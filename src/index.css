@@ -645,3 +645,26 @@ body { margin: 0; }
 @media(prefers-reduced-motion:reduce){
  .flowtask-app :is(main.ft-unified-page,.flowtask-process) :is(button,a){transition-duration:0ms!important;}
 }
+
+
+/* Authentication form must be fully opaque so decorative tiles behind it never
+   show through labels, buttons, or form controls. Keep page photography outside. */
+.ft-auth-scene .ft-login-panel.ft-auth-glass {
+ background:#151c2a !important;
+ background-image:linear-gradient(145deg,#202a3b,#121a28) !important;
+ border:1px solid rgba(181,203,238,.26) !important;
+ -webkit-backdrop-filter:none !important;
+ backdrop-filter:none !important;
+ isolation:isolate;
+ box-shadow:0 22px 65px rgba(0,0,0,.52) !important;
+}
+.ft-auth-scene .ft-login-panel.ft-auth-glass::before {
+ content:none !important;
+}
+.ft-auth-scene .ft-login-panel.ft-auth-glass :is(input,select,textarea) {
+ background:#111927 !important;
+ color:#f8fafc !important;
+}
+.ft-auth-scene .ft-login-panel.ft-auth-glass :is(button.bg-white,button.bg-blue-950,button.bg-blue-700) {
+ opacity:1;
+}
