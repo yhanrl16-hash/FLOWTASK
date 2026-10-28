@@ -193,6 +193,9 @@ export function App() {
   const [migrationDone,setMigrationDone]=useState(false);
   const remoteBaseline=useRef<Map<string,string>>(new Map());
   const skipRemoteWrite=useRef(true);
+  const pendingProcessWrites=useRef<Map<string,ProcessTask>>(new Map());
+  const processWriteQueues=useRef<Map<string,Promise<void>>>(new Map());
+  const [processSyncPending,setProcessSyncPending]=useState(0);
   const clearingShared=useRef(false);
   const syncGeneration=useRef(0);
   const syncBusy=useRef(false);
@@ -211,7 +214,7 @@ export function App() {
       // A remote deletion must never be interpreted as a new local process.
       for(const id of deletedIds.current)if(!remoteBaseline.current.has(id))deletedIds.current.delete(id);
       skipRemoteWrite.current=true;
-      setTasks(remote);
+      setTasks(remote.map(task=>pendingProcessWrites.current.get(task.id)||task).concat([...pendingProcessWrites.current.values()].filter(task=>!remote.some(row=>row.id===task.id)&&!deletedIds.current.has(task.id))));
       setSharedReady(true);
       setSharedError('');
     },err=>{setSharedError('Erro ao acessar processos compartilhados: '+err.message);setSharedReady(false);});
@@ -222,12 +225,26 @@ export function App() {
     if(!sharedReady||skipRemoteWrite.current){skipRemoteWrite.current=false;return;}
     const changed=tasks.filter(t=>!deletedIds.current.has(t.id)&&!creatingIds.current.has(t.id)&&remoteBaseline.current.get(t.id)!==JSON.stringify(t));
     if(!changed.length)return;
-    const writes=changed.map(task=>({task,existing:remoteBaseline.current.has(task.id)}));
-    for(const task of changed)remoteBaseline.current.set(task.id,JSON.stringify(task));
-    Promise.all(writes.map(({task,existing})=>saveSharedProcess(task,existing))).catch(err=>{
-      setSharedError('Falha ao salvar no Firestore: '+err.message);
-      // A listener refresh will reconcile the local view with the server.
-    });
+    for(const task of changed){
+      const existing=remoteBaseline.current.has(task.id);
+      pendingProcessWrites.current.set(task.id,task);
+      setProcessSyncPending(pendingProcessWrites.current.size);
+      const prior=processWriteQueues.current.get(task.id)||Promise.resolve();
+      const next=prior.catch(()=>{}).then(async()=>{
+        // Serialize writes per process and retain the latest local edit until confirmed.
+        const candidate=pendingProcessWrites.current.get(task.id);
+        if(!candidate)return;
+        await saveSharedProcess(candidate,existing);
+        if(pendingProcessWrites.current.get(task.id)===candidate){
+          pendingProcessWrites.current.delete(task.id);
+          setProcessSyncPending(pendingProcessWrites.current.size);
+          setSharedError('');
+        }
+      }).catch(err=>{
+        setSharedError('Falha ao sincronizar o processo '+task.processNumber+' com o Firestore: '+(err instanceof Error?err.message:String(err))+'. Alteração mantida nesta sessão; não feche a página antes de resolver.');
+      });
+      processWriteQueues.current.set(task.id,next);
+    }
   },[tasks,sharedReady]);
   const importLegacy=async()=>{
     if(currentUser.role!=='Administrador')return;
