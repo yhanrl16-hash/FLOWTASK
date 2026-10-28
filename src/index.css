@@ -370,3 +370,43 @@ body { margin: 0; }
 .flowtask-app main.ft-unified-page :is(.bg-white,.bg-slate-50,.bg-slate-100,.bg-slate-200,.bg-gray-50,.bg-gray-100,.bg-indigo-50,.bg-purple-50):not(input):not(textarea):not(select):not(button):not([role="alert"]):not([role="dialog"]) {
  background-color:rgb(26 31 44 / var(--ft-card-opacity,.55)) !important;
 }
+
+
+/* Navbar and fixed application chrome follow the selected appearance palette. */
+.flowtask-app > .flowtask-topbar,
+.flowtask-app header.flowtask-topbar {
+ background:var(--ft-surface,#ffffff) !important;
+ color:var(--ft-topbar-text,#142238) !important;
+ border-bottom:1px solid color-mix(in srgb,var(--ft-accent,#0e7490) 35%,transparent) !important;
+ box-shadow:0 4px 18px rgba(0,0,0,.12);
+}
+.flowtask-app header.flowtask-topbar > div,
+.flowtask-app header.flowtask-topbar > div > div {
+ color:inherit;
+}
+.flowtask-app header.flowtask-topbar input[type="text"] {
+ background:color-mix(in srgb,var(--ft-surface,#ffffff) 85%,var(--ft-background,#f5f7fb)) !important;
+ color:var(--ft-topbar-text,#142238) !important;
+ border-color:color-mix(in srgb,var(--ft-accent,#0e7490) 27%,transparent) !important;
+}
+.flowtask-app header.flowtask-topbar input[type="text"]::placeholder {
+ color:var(--ft-topbar-text,#142238);
+ opacity:.64;
+}
+.flowtask-app header.flowtask-topbar > div > div :is(button,a):focus-visible,
+.flowtask-app .flowtask-sidebar :is(button,a):focus-visible {
+ outline:2px solid var(--ft-accent,#0e7490);
+ outline-offset:2px;
+}
+.flowtask-app header.flowtask-topbar button.bg-indigo-600,
+.flowtask-app header.flowtask-topbar button.bg-blue-600 {
+ background-color:var(--ft-primary,#2563eb) !important;
+ color:var(--ft-sidebar-active-text,#fff) !important;
+}
+.flowtask-app header.flowtask-topbar :is(.text-slate-700,.text-slate-800,.text-slate-900) {
+ color:var(--ft-topbar-text,#142238);
+}
+.flowtask-app header.flowtask-topbar :is(.text-slate-400,.text-slate-500,.text-slate-600) {
+ color:var(--ft-topbar-text,#142238);
+ opacity:.75;
+}
