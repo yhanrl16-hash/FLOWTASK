@@ -521,3 +521,35 @@ body { margin: 0; }
  background:rgba(80,123,218,.37)!important;
  color:#f7faff!important;
 }
+
+
+/* Process detail overlay: match glass dashboard and selected wallpaper. */
+.flowtask-app .flowtask-process,
+.flowtask-app .flowtask-process > div {
+ background-color:#111827 !important;
+ background-image:linear-gradient(110deg,rgba(10,15,26,.88),rgba(14,20,33,.72)),var(--ft-wallpaper,url('https://images.unsplash.com/photo-1497366754035-f200968a6e72?auto=format&fit=crop&w=2000&q=80')) !important;
+ background-position:center !important;
+ background-size:cover !important;
+ background-attachment:fixed !important;
+ color:#eef3fb;
+}
+.flowtask-app .flowtask-process > div > .contents :is(.bg-white,.bg-slate-50,.bg-slate-100,.bg-slate-200,.bg-blue-50):not(input):not(textarea):not(select):not(button):not([role="dialog"]):not([role="alert"]) {
+ background:rgb(26 31 44 / var(--ft-card-opacity,.55)) !important;
+ border-color:rgba(255,255,255,.19) !important;
+ color:#f8fafc;
+}
+.flowtask-app .flowtask-process :is(.text-slate-900,.text-slate-800,.text-slate-700,.text-blue-950,.text-\[\#0c2447\]) {
+ color:#f8fafc !important;
+}
+.flowtask-app .flowtask-process :is(.text-slate-600,.text-slate-500,.text-slate-400) {color:#c8d3e4 !important;}
+.flowtask-app .flowtask-process .sticky.top-0 {background:rgba(17,24,39,.87) !important;border-color:rgba(255,255,255,.2) !important;}
+.flowtask-app .flowtask-process .sticky.top-0 button {color:#c8d3e4;}
+.flowtask-app .flowtask-process .sticky.top-0 button.border-blue-600 {color:#91b9ff !important;}
+.flowtask-app .flowtask-process :is(input,textarea,select):not([type="checkbox"]):not([type="radio"]) {
+ background:rgba(22,30,45,.9) !important;
+ color:#f8fafc !important;
+ border-color:rgba(255,255,255,.26) !important;
+}
+.flowtask-app .flowtask-process :is(input,textarea)::placeholder {color:#adbed4;}
+.flowtask-app .flowtask-process select option {background:#1a2434;color:#fff;}
+.flowtask-app .flowtask-process :is(.bg-indigo-100,.bg-amber-50,.bg-emerald-50) :is(.text-indigo-800,.text-amber-800,.text-emerald-800){color:#eaf0ff !important;}
