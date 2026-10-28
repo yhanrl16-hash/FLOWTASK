@@ -28,6 +28,7 @@ import {
 import { calculateSLA, SLA_MS, isTaskClosed, isTaskCompletedOrFinal } from './utils/sla';
 import { Navbar } from './components/Navbar';
 import { Sidebar, NavView } from './components/Sidebar';
+import {FlowchartsView} from './components/FlowchartsView';
 import {FlowtaskBrandSettings} from './components/FlowtaskBrandSettings';
 import { resolvePresenceLocation } from './utils/presenceLocation';
 import { DashboardView } from './components/DashboardView';
@@ -840,6 +841,7 @@ export function App() {
         <main className="flex-1 p-4 sm:p-6 lg:p-8 overflow-y-auto min-w-0">
           {autoSync&&currentUser.role==='Administrador'&&<div role="status" className={`mb-4 rounded-lg border p-3 text-sm ${sheetSyncStatus.startsWith('Atenção')?'border-amber-300 bg-amber-50 text-amber-900':'border-blue-200 bg-blue-50 text-blue-900'}`}>{sheetSyncStatus||(!accessToken?'Google Sheets: autorize a conta para carregar e sincronizar os processos.':!linkedSpreadsheetId?'Google Sheets: vincule uma planilha de processos.':!sheetReadAllowed||!sheetWriteAllowed?'Google Sheets: conceda permissão Consulta e edição para a planilha.':'Aguardando carregamento inicial do Google Sheets...')}</div>}
           {currentView === 'calendar' && <CalendarView tasks={tasks} onOpenTask={task => setSelectedTask(task)} />}
+          {currentView === 'flowcharts' && <FlowchartsView tasks={tasks} stages={stages} user={currentUser} onOpenTask={task=>setSelectedTask(task)}/>}
           {currentView === 'dashboard' && (
             <DashboardView
               tasks={tasks}
