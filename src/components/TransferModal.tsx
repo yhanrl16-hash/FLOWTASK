@@ -3,39 +3,42 @@ import React, { useState } from 'react';
 import { X, ArrowRightLeft, AlertTriangle } from 'lucide-react';
 import { ProcessTask } from '../types';
 import type { AccountProfile } from '../services/accessPolicy';
+import type {WorkflowParticipant} from '../utils/workflowParticipants';
 
 interface TransferModalProps {
   task: ProcessTask;
   users: AccountProfile[];
+  participants: WorkflowParticipant[];
   currentUser: AccountProfile;
   onClose: () => void;
-  onConfirmTransfer: (newAssigneeName: string, reason: string) => void;
+  onConfirmTransfer: (newAssigneeName: string, reason: string, participantId?: string) => void;
 }
 
 export const TransferModal: React.FC<TransferModalProps> = ({
   task,
   users,
+  participants,
   currentUser,
   onClose,
   onConfirmTransfer,
 }) => {
-  const [selectedUser, setSelectedUser] = useState(
-    users.find((u) => u.active !== false && u.name !== task.currentAssignee)?.name || ''
-  );
+  const [selectedUser, setSelectedUser] = useState('');
   const [reason, setReason] = useState('');
   const [error, setError] = useState('');
 
-  const targetUserObj = users.find((u) => u.name === selectedUser);
+  const targetUserObj = selectedUser.startsWith('account:') ? users.find(u=>u.id===selectedUser.slice(8) && u.active!==false) : undefined;
+  const targetParticipant = selectedUser.startsWith('participant:') ? participants.find(p=>p.id===selectedUser.slice(12) && p.active && !p.linkedUserId) : undefined;
+  const target = targetUserObj || targetParticipant;
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
-    if (!selectedUser || selectedUser === task.currentAssignee || !users.some(u => u.name === selectedUser && u.active !== false)) { setError('Selecione outro usuário ativo para receber o processo.'); return; }
+    if (!target || target.name === task.currentAssignee) { setError('Selecione outro responsável ativo para receber o processo.'); return; }
     if (!reason.trim()) {
       setError('A justificativa da transferência é obrigatória para fins de auditoria.');
       return;
     }
 
-    onConfirmTransfer(selectedUser, reason.trim());
+    onConfirmTransfer(target.name, reason.trim(), targetParticipant?.id);
     onClose();
   };
 
@@ -79,15 +82,19 @@ export const TransferModal: React.FC<TransferModalProps> = ({
               className="w-full text-xs p-2.5 bg-slate-50 border border-slate-300 rounded-lg focus:bg-white focus:ring-2 focus:ring-indigo-500 font-semibold"
             >
               <option value="" disabled>Selecione um responsável</option>
+              <optgroup label="Usuários com login">
               {users.filter(u => u.active !== false).map((u) => (
-                <option key={u.id} value={u.name} disabled={u.name === task.currentAssignee}>
+                <option key={u.id} value={"account:"+u.id} disabled={u.name === task.currentAssignee}>
                   {u.name} — {u.department} ({u.role}) {u.name === task.currentAssignee ? '(Atual)' : ''}
                 </option>
               ))}
+              </optgroup>
+              <optgroup label="Participantes sem login">{participants.filter(p=>p.active && !p.linkedUserId).map(p=><option key={p.id} value={'participant:'+p.id} disabled={p.name===task.currentAssignee}>{p.name} — {p.department} (Sem login)</option>)}</optgroup>
             </SearchableSelect>
-            {targetUserObj && (
+            {targetParticipant&&<p className="mt-1 text-xs text-amber-700">Este participante será registrado como responsável operacional, sem acesso ao FLOWTASK, notificações de conta ou permissões de aprovação.</p>}
+            {target && (
               <p className="text-[11px] text-indigo-600 mt-1">
-                O departamento será sincronizado automaticamente para "{targetUserObj.department}".
+                O departamento será sincronizado automaticamente para "{target.department}".
               </p>
             )}
           </div>
@@ -126,7 +133,7 @@ export const TransferModal: React.FC<TransferModalProps> = ({
             </button>
             <button
               type="submit"
-              disabled={!selectedUser || selectedUser === task.currentAssignee}
+              disabled={!target || target.name === task.currentAssignee}
               className="px-5 py-2 text-xs font-bold bg-indigo-600 hover:bg-indigo-700 text-white rounded-lg shadow-md transition active:scale-95 cursor-pointer"
             >
               Confirmar Transferência
