@@ -5,6 +5,7 @@ import type { NavView } from '../components/Sidebar';
 export const PRESENCE_LOCATIONS = {
   dashboard: 'Dashboard',
   calendar: 'Calendário',
+  flowcharts: 'Fluxogramas',
   all_tasks: 'Processos',
   my_tasks: 'Minhas tarefas',
   overdue: 'Processos vencidos',
