@@ -5,7 +5,8 @@ import type {AccountProfile} from './accessPolicy';
 import type {ProcessRemittance,RemittanceDestination} from '../types';
 import {collection,deleteDoc,doc,getDocs,getDocsFromServer,onSnapshot,writeBatch,runTransaction} from 'firebase/firestore';
 import {accessDb} from './accountAccess';
-import type {ProcessTask} from '../types';
+import type {ProcessTask,Stage,User} from '../types';
+import {SLA_MS} from '../utils/sla';
 
 const processes=collection(accessDb,'flowtaskProcesses');
 const clean=(task:ProcessTask):ProcessTask=>JSON.parse(JSON.stringify(task));
@@ -96,4 +97,40 @@ export async function forwardSharedProcesses(ids:string[],destination:Remittance
   for(let i=0;i<updated.length;i++)tx.update(snapshots[i].ref,{task:clean(updated[i]),updatedAt:sentAt});
   return updated;
  });
+}
+
+/** Transição em lote, com leitura e gravação transacional individual por processo.
+ * Não substitui registros financeiros nem elimina histórico de movimentações.
+ */
+export async function advanceSharedProcesses(ids:string[],destination:Stage,stages:Stage[],actor:User,reason:string){
+ if(!reason.trim())throw Error('Informe o motivo da mudança de etapa.');
+ if(!stages.some(stage=>stage.id===destination.id))throw Error('Etapa de destino inválida.');
+ const results:{id:string;number:string;ok:boolean;message:string}[]=[];
+ for(const id of [...new Set(ids)]){
+  try{
+   const number=await runTransaction(accessDb,async tx=>{
+    const ref=doc(processes,id);
+    const snapshot=await tx.get(ref);
+    if(!snapshot.exists())throw Error('Processo não encontrado.');
+    const task=snapshot.data().task as ProcessTask;
+    if(task.currentStageId===destination.id)throw Error('O processo já está nesta etapa.');
+    if(task.completionRegistration?.registeredAt)throw Error('Processo concluído: não é permitido reabrir em lote.');
+    const source=stages.find(s=>s.id===task.currentStageId);
+    if(!source)throw Error('Etapa atual não cadastrada.');
+    const now=new Date(),nowIso=now.toISOString();
+    const deadline=new Date(now.getTime()+SLA_MS).toISOString();
+    const elapsed=Math.max(0,now.getTime()-new Date(task.currentStageStartedAt).getTime());
+    const overdue=elapsed>SLA_MS;
+    const timers=task.timers.map(t=>t.status==='em_andamento'?{...t,status:overdue?'concluido_com_atraso' as const:'concluido_no_prazo' as const,endedAt:nowIso,endedBy:actor.name,elapsedMs:elapsed,reason}:t);
+    timers.push({id:crypto.randomUUID(),stageId:destination.id,stageName:destination.name,startedAt:nowIso,deadlineAt:deadline,status:'em_andamento',elapsedMs:0,previousStageName:source.name});
+    const change={id:crypto.randomUUID(),timestamp:nowIso,user:actor.name,previousStageName:source.name,newStageName:destination.name,reason,previousTimerDurationMs:elapsed,completedOnTime:!overdue,previousDeadline:task.currentStageDeadlineAt,newDeadline:deadline};
+    const audit={id:crypto.randomUUID(),taskId:task.id,processNumber:task.processNumber,timestamp:nowIso,user:actor.name,action:'Mudança de Etapa',previousValue:source.name,newValue:destination.name,details:reason};
+    const updated:ProcessTask={...task,currentStageId:destination.id,currentStageStartedAt:nowIso,currentStageDeadlineAt:deadline,isOverdueEver:task.isOverdueEver||overdue,timers,history:[change,...task.history],auditLogs:[audit,...task.auditLogs]};
+    tx.update(ref,{task:clean(updated),updatedAt:nowIso});
+    return task.processNumber;
+   });
+   results.push({id,number,ok:true,message:'Etapa alterada'});
+  }catch(error){results.push({id,number:id,ok:false,message:error instanceof Error?error.message:String(error)});}
+ }
+ return results;
 }
