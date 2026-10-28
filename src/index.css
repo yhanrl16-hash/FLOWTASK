@@ -338,3 +338,19 @@ body { margin: 0; }
  color:var(--ft-sidebar-active-text,#ffffff) !important;
 }
 .flowtask-app .flowtask-sidebar nav > button:focus-visible {outline:2px solid var(--ft-accent,#579bff);outline-offset:2px;}
+
+
+/* Theme transparency shared by pages, dashboard, sign-in and startup. */
+.flowtask-app main.ft-unified-page :is(.bg-white,.bg-slate-50,.bg-slate-100,.bg-slate-200,.bg-gray-50,.bg-gray-100,.bg-indigo-50,.bg-purple-50):not(input):not(textarea):not(select):not(button):not([role="alert"]):not([role="dialog"]) {
+ background:linear-gradient(145deg,rgb(65 65 77 / var(--ft-card-opacity,.55)),rgb(20 23 34 / var(--ft-card-opacity,.55))) !important;
+}
+.flowtask-app .ft-glass-dashboard :is(.ft-glass-card,.ft-glass-kpi),
+.ft-auth-scene .ft-auth-glass,
+.ft-auth-scene .ft-auth-loading-card {
+ background:linear-gradient(145deg,rgb(65 65 77 / var(--ft-card-opacity,.55)),rgb(20 23 34 / var(--ft-card-opacity,.55))) !important;
+}
+.ft-auth-scene {
+ background-image:linear-gradient(110deg,rgba(10,12,20,.86),rgba(13,20,29,.72)),var(--ft-wallpaper,url('https://images.unsplash.com/photo-1497366754035-f200968a6e72?auto=format&fit=crop&w=2000&q=80')) !important;
+}
+.ft-auth-scene .ft-auth-glass :is(button.bg-blue-950,button.bg-blue-700){background-color:var(--ft-primary,#579bff) !important;}
+.ft-auth-scene .ft-auth-glass :is(.text-blue-700,.text-blue-800){color:var(--ft-accent,#88b8ff) !important;}
