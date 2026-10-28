@@ -80,7 +80,7 @@ export function LayoutThemeSettings({value,onChange}:{value:LayoutColors;onChang
   }catch(e){setPhotoError('Não foi possível armazenar a foto neste navegador: '+String(e));}
  };
  const choose=(photo:string|undefined)=>{onChange({...value,wallpaper:photo});setPhotoError('');};
- const fields: { key: keyof LayoutColors; label: string; description: string }[] = [
+ const fields: { key: 'sidebar'|'background'|'primary'|'accent'|'surface'; label: string; description: string }[] = [
   {key:'sidebar', label:'Menu lateral', description:'Fundo da navegação'},
   {key:'background',label:'Fundo da página',description:'Área externa aos painéis'},
   {key:'primary',label:'Cor principal',description:'Botões e seleção de menus'},
