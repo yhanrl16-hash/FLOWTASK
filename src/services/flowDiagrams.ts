@@ -1,4 +1,4 @@
-import {collection, doc, onSnapshot, runTransaction, setDoc} from 'firebase/firestore';
+import {collection, doc, onSnapshot, runTransaction, query, where} from 'firebase/firestore';
 import {accessDb} from './accountAccess';
 
 export type FlowNodeType='start'|'process'|'decision'|'document'|'wait'|'end';
@@ -7,8 +7,8 @@ export type FlowEdge={id:string;source:string;target:string;label:string};
 export type FlowDiagram={id:string;name:string;description:string;ownerId:string;ownerName:string;createdAt:string;updatedAt:string;version:number;nodes:FlowNode[];edges:FlowEdge[];status:'rascunho'|'ativo'|'arquivado'};
 const diagrams=collection(accessDb,'flowtaskDiagrams');
 export const newId=()=>crypto.randomUUID();
-export function subscribeDiagrams(next:(items:FlowDiagram[])=>void,error:(error:Error)=>void){
- return onSnapshot(diagrams,snap=>next(snap.docs.map(d=>({...d.data(),id:d.id}) as FlowDiagram).sort((a,b)=>b.updatedAt.localeCompare(a.updatedAt))),error);
+export function subscribeDiagrams(userId:string,next:(items:FlowDiagram[])=>void,error:(error:Error)=>void){
+ return onSnapshot(query(diagrams,where('ownerId','==',userId)),snap=>next(snap.docs.map(d=>({...d.data(),id:d.id}) as FlowDiagram).sort((a,b)=>b.updatedAt.localeCompare(a.updatedAt))),error);
 }
 export async function persistDiagram(diagram:FlowDiagram){
  if(!diagram.name.trim()||diagram.name.length>160)throw Error('Informe nome de até 160 caracteres.');
