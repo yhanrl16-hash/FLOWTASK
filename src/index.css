@@ -463,3 +463,34 @@ body { margin: 0; }
  color:var(--ft-sidebar-active-text,#fff) !important;
  background:var(--ft-primary,#2563eb) !important;
 }
+
+
+/* Top navigation: mirror the sidebar's photographic glass theme. */
+.flowtask-app header.flowtask-topbar {
+ background-color:var(--ft-sidebar,#102747) !important;
+ background-image:
+   linear-gradient(110deg,
+     color-mix(in srgb,var(--ft-sidebar,#102747) 84%,transparent),
+     color-mix(in srgb,var(--ft-sidebar,#102747) 65%,#080d19)),
+   var(--ft-wallpaper,url('https://images.unsplash.com/photo-1497366754035-f200968a6e72?auto=format&fit=crop&w=2000&q=80')) !important;
+ background-position:center !important;
+ background-size:cover !important;
+ background-repeat:no-repeat !important;
+ border-bottom:1px solid rgba(255,255,255,.16) !important;
+ color:#f8fafc !important;
+}
+.flowtask-app header.flowtask-topbar :is(.text-slate-700,.text-slate-800,.text-slate-900,.text-slate-400,.text-slate-500,.text-slate-600) {
+ color:#e1e8f5 !important;
+ opacity:1 !important;
+}
+.flowtask-app header.flowtask-topbar input[type="text"] {
+ background:rgba(16,24,40,.78) !important;
+ color:#f8fafc !important;
+ border-color:rgba(255,255,255,.28) !important;
+}
+.flowtask-app header.flowtask-topbar input[type="text"]::placeholder {color:#c4d0e0 !important;opacity:1;}
+.flowtask-app header.flowtask-topbar :is(button.bg-white,button.bg-slate-50) {
+ background:rgba(29,39,56,.78) !important;
+ color:#f8fafc !important;
+ border-color:rgba(255,255,255,.22) !important;
+}
