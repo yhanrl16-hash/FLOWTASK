@@ -354,3 +354,19 @@ body { margin: 0; }
 }
 .ft-auth-scene .ft-auth-glass :is(button.bg-blue-950,button.bg-blue-700){background-color:var(--ft-primary,#579bff) !important;}
 .ft-auth-scene .ft-auth-glass :is(.text-blue-700,.text-blue-800){color:var(--ft-accent,#88b8ff) !important;}
+
+
+/* True transparency: opacity controls the fill alpha, not the glass blur.
+   Zero backdrop blur means the photograph stays sharp through the card. */
+.flowtask-app main.ft-unified-page :is(.bg-white,.bg-slate-50,.bg-slate-100,.bg-slate-200,.bg-gray-50,.bg-gray-100,.bg-indigo-50,.bg-purple-50):not(input):not(textarea):not(select):not(button):not([role="alert"]):not([role="dialog"]),
+.flowtask-app .ft-glass-dashboard :is(.ft-glass-card,.ft-glass-kpi),
+.flowtask-app .ft-glass-dashboard > div.bg-white,
+.ft-auth-scene :is(.ft-auth-glass,.ft-auth-loading-card) {
+ -webkit-backdrop-filter:none !important;
+ backdrop-filter:none !important;
+ background:rgb(26 31 44 / var(--ft-card-opacity,.55)) !important;
+}
+/* Outer card controls should remain transparent; form fields retain readable fill. */
+.flowtask-app main.ft-unified-page :is(.bg-white,.bg-slate-50,.bg-slate-100,.bg-slate-200,.bg-gray-50,.bg-gray-100,.bg-indigo-50,.bg-purple-50):not(input):not(textarea):not(select):not(button):not([role="alert"]):not([role="dialog"]) {
+ background-color:rgb(26 31 44 / var(--ft-card-opacity,.55)) !important;
+}
