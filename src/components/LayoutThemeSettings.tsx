@@ -27,9 +27,43 @@ const palettes: {name: string; colors: LayoutColors}[] = [
  {name: 'Verde profissional', colors: {sidebar:'#11372f',background:'#f1f7f2',primary:'#166534',accent:'#0f766e',surface:'#ffffff'}},
  {name: 'Violeta', colors: {sidebar:'#292047',background:'#f7f5fc',primary:'#6d28d9',accent:'#7c3aed',surface:'#ffffff'}}
 ];
+
+type RGB=[number,number,number];
+const toHex=([r,g,b]:RGB)=>'#'+[r,g,b].map(n=>Math.round(Math.max(0,Math.min(255,n))).toString(16).padStart(2,'0')).join('');
+const mix=(a:RGB,b:RGB,ratio:number):RGB=>a.map((n,i)=>Math.round(n*(1-ratio)+b[i]*ratio)) as RGB;
+const luminance=(v:RGB)=>v.map(n=>{const c=n/255;return c<=.04045?c/12.92:((c+.055)/1.055)**2.4;}).reduce((sum,n,i)=>sum+n*[.2126,.7152,.0722][i],0);
+export async function analyzeImagePalette(file:File):Promise<LayoutColors>{
+ if(!['image/jpeg','image/png','image/webp'].includes(file.type)||file.size>12*1024*1024)throw Error('Use uma imagem JPEG, PNG ou WebP de até 12 MB.');
+ const bmp=await createImageBitmap(file);
+ try{
+  const canvas=document.createElement('canvas');const scale=Math.min(1,96/Math.max(bmp.width,bmp.height));
+  canvas.width=Math.max(1,Math.round(bmp.width*scale));canvas.height=Math.max(1,Math.round(bmp.height*scale));
+  const context=canvas.getContext('2d',{willReadFrequently:true});if(!context)throw Error('Análise de imagem indisponível.');
+  context.drawImage(bmp,0,0,canvas.width,canvas.height);
+  const pixels=context.getImageData(0,0,canvas.width,canvas.height).data;
+  const buckets=new Map<string,{color:RGB;count:number}>();
+  for(let i=0;i<pixels.length;i+=4){
+   if(pixels[i+3]<180)continue;
+   const rgb:[number,number,number]=[pixels[i],pixels[i+1],pixels[i+2]];
+   const key=rgb.map(c=>Math.round(c/32)).join('-');
+   const entry=buckets.get(key);
+   if(entry)entry.count++;else buckets.set(key,{color:rgb,count:1});
+  }
+  const ranked=[...buckets.values()].sort((a,b)=>b.count-a.count);
+  if(!ranked.length)throw Error('Não foi possível encontrar cores suficientes nessa imagem.');
+  const base=ranked[0].color;
+  const vibrant=ranked.filter(e=>{const d=Math.max(...e.color)-Math.min(...e.color);return d>35&&luminance(e.color)>.04&&luminance(e.color)<.82;}).sort((a,b)=>b.count-a.count)[0]?.color||[87,155,255] as RGB;
+  const primary=mix(vibrant,[110,160,245],.24);
+  return {sidebar:toHex(mix(base,[10,13,25],.83)),background:toHex(mix(base,[15,18,27],.88)),surface:toHex(mix(base,[35,39,51],.82)),primary:toHex(primary),accent:toHex(mix(primary,[146,203,245],.35))};
+ }finally{bmp.close();}
+}
+
 export function LayoutThemeSettings({value,onChange}:{value:LayoutColors;onChange:(value:LayoutColors)=>void}) {
  const [customPhotos,setCustomPhotos]=React.useState<string[]>(loadCustomWallpapers);
  const [photoError,setPhotoError]=React.useState('');
+ const [suggested,setSuggested]=React.useState<LayoutColors|null>(null);
+ const [analyzing,setAnalyzing]=React.useState(false);
+ const analyze=async(file:File|undefined)=>{if(!file)return;setAnalyzing(true);setPhotoError('');try{const palette=await analyzeImagePalette(file);setSuggested(palette);}catch(e){setPhotoError(e instanceof Error?e.message:String(e));}finally{setAnalyzing(false);}};
  const upload=async(file:File|undefined)=>{
   if(!file)return;
   if(!['image/jpeg','image/png','image/webp'].includes(file.type)){setPhotoError('Use JPEG, PNG ou WebP.');return;}
@@ -55,6 +89,13 @@ export function LayoutThemeSettings({value,onChange}:{value:LayoutColors;onChang
  ];
  return <section className="space-y-5 rounded-xl border border-slate-200 bg-white p-5">
   <div><h2 className="text-lg font-bold text-slate-900">Aparência e cores da página</h2><p className="text-sm text-slate-600">Personalize o layout e veja as alterações imediatamente. A escolha é salva somente neste navegador, sem modificar a aparência de outros usuários.</p></div>
+  <div className="space-y-3 rounded-xl border border-blue-300/50 p-4">
+    <h3 className="font-bold text-slate-900">Tema inteligente por imagem</h3>
+    <p className="text-xs text-slate-600">Envie uma imagem para identificar cores e gerar uma combinação harmoniosa com a interface escura. A foto é analisada no navegador e não é enviada a servidores.</p>
+    <label className="inline-block cursor-pointer rounded-lg bg-blue-700 px-4 py-2 text-sm font-semibold text-white">Analisar imagem<input type="file" className="sr-only" accept="image/jpeg,image/png,image/webp" onChange={e=>{void analyze(e.target.files?.[0]);e.target.value='';}}/></label>
+    {analyzing&&<p role="status" className="text-xs text-slate-500">Identificando as cores da imagem...</p>}
+    {suggested&&<div className="space-y-3"><div className="flex gap-2">{(['sidebar','background','surface','primary','accent'] as const).map(k=><div key={k} className="min-w-0 flex-1"><div className="h-10 rounded-md border border-white/20" style={{background:suggested[k]}}/><span className="block truncate text-[10px] text-slate-500">{k}</span></div>)}</div><div className="flex flex-wrap gap-2"><button type="button" onClick={()=>{onChange({...value,...suggested});setSuggested(null);}} className="rounded-lg bg-blue-700 px-4 py-2 text-xs font-semibold text-white">Aplicar paleta sugerida</button><button type="button" onClick={()=>setSuggested(null)} className="rounded-lg border px-4 py-2 text-xs">Descartar</button></div></div>}
+  </div>
   <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-4">{palettes.map(p=><button key={p.name} type="button" onClick={()=>onChange({...p.colors})} className="rounded-lg border border-slate-200 p-3 text-left hover:border-blue-500"><span className="mb-2 flex overflow-hidden rounded-md" aria-hidden="true">{[p.colors.sidebar,p.colors.primary,p.colors.accent,p.colors.background].map((color,i)=><span key={i} className="h-7 flex-1" style={{backgroundColor:color}}/>)}</span><span className="text-xs font-semibold text-slate-800">{p.name}</span></button>)}</div>
   <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">{fields.map(f=><label key={f.key} className="flex items-center gap-3 rounded-lg border border-slate-200 p-3"><input type="color" value={value[f.key]} onChange={e=>onChange({...value,[f.key]:e.target.value})} aria-label={f.label} className="h-10 w-12 cursor-pointer rounded border border-slate-300 bg-white p-1"/><span className="min-w-0"><strong className="block text-sm text-slate-900">{f.label}</strong><small className="block text-xs text-slate-500">{f.description}</small><span className="font-mono text-xs text-slate-500">{value[f.key]}</span></span></label>)}</div>
   <div className="space-y-3 rounded-xl border border-slate-200 p-4">
