@@ -1019,7 +1019,7 @@ export function App() {
                 <h1 className="text-2xl font-bold text-slate-900">Central de Configurações</h1>
                 <p className="mt-1 text-sm text-slate-600">Gerencie todas as configurações do FLOWTASK em um só lugar.</p>
               </header>
-              <nav className="flex flex-wrap gap-2 border-b border-slate-200 pb-3" aria-label="Seções das configurações">
+              <nav className="ft-settings-tabs flex flex-wrap gap-2 border-b border-slate-200 pb-3" aria-label="Seções das configurações">
                 {([
                   ['general', 'Configurações gerais'],
                   ['appearance', 'Aparência e cores'],
@@ -1033,7 +1033,7 @@ export function App() {
                 ] as const).filter(([tab]) => tab !== 'accounts' && tab !== 'stages' || currentUser.role === 'Administrador').map(([tab, label]) => (
                   <button key={tab} type="button" onClick={() => setSettingsTab(tab)}
                     aria-current={settingsTab === tab ? 'page' : undefined}
-                    className={`rounded-lg px-4 py-2 text-sm font-semibold ${settingsTab === tab ? 'bg-indigo-700 text-white' : 'border border-slate-200 bg-white text-slate-700 hover:bg-slate-50'}`}>
+                    className={`rounded-lg px-4 py-2 text-sm font-semibold ${settingsTab === tab ? 'ft-settings-tab-active bg-indigo-700 text-white' : 'ft-settings-tab-inactive border border-slate-200 bg-white text-slate-700 hover:bg-slate-50'}`}>
                     {label}
                   </button>
                 ))}
