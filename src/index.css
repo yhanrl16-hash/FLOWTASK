@@ -553,3 +553,33 @@ body { margin: 0; }
 .flowtask-app .flowtask-process :is(input,textarea)::placeholder {color:#adbed4;}
 .flowtask-app .flowtask-process select option {background:#1a2434;color:#fff;}
 .flowtask-app .flowtask-process :is(.bg-indigo-100,.bg-amber-50,.bg-emerald-50) :is(.text-indigo-800,.text-amber-800,.text-emerald-800){color:#eaf0ff !important;}
+
+
+/* User-adjustable appearance tokens: scope to app pages and navigation, not modal overlays. */
+.flowtask-app {font-size:calc(16px * var(--ft-font-scale,1));}
+.flowtask-app main.ft-unified-page,
+.flowtask-app .flowtask-process {line-height:var(--ft-line-height,1.5);filter:saturate(var(--ft-saturation,1));}
+.flowtask-app main.ft-unified-page :is(h1,h2,h3,h4,h5),
+.flowtask-app .flowtask-process :is(h1,h2,h3,h4,h5){color:var(--ft-heading-color,#fff) !important;}
+.flowtask-app main.ft-unified-page :is(p,span,label,td,th):not([class*="text-rose"]):not([class*="text-amber"]):not([class*="text-emerald"]),
+.flowtask-app .flowtask-process :is(p,label):not([class*="text-rose"]):not([class*="text-amber"]):not([class*="text-emerald"]){font-weight:var(--ft-font-weight,400);}
+.flowtask-app main.ft-unified-page :is(.text-slate-500,.text-slate-600,.text-slate-400),
+.flowtask-app .flowtask-process :is(.text-slate-500,.text-slate-600,.text-slate-400){color:var(--ft-muted-color,#c0cbdc) !important;}
+.flowtask-app main.ft-unified-page :is(.text-indigo-600,.text-blue-700):not(button),
+.flowtask-app .flowtask-process :is(.text-indigo-600,.text-blue-700):not(button){color:var(--ft-link-color,#8fbbff) !important;}
+.flowtask-app :is(main.ft-unified-page,.flowtask-process) :is(input:not([type="color"]):not([type="range"]),textarea,select) {
+ color:var(--ft-input-text,#fff) !important;
+ background-color:var(--ft-input-bg,#202633) !important;
+}
+.flowtask-app main.ft-unified-page :is(.rounded-xl,.rounded-2xl),
+.flowtask-app .flowtask-process :is(.rounded-xl,.rounded-2xl){border-radius:var(--ft-radius,12px);}
+.flowtask-app :is(main.ft-unified-page,.flowtask-process) :is(input,textarea,select):focus-visible{outline:2px solid var(--ft-accent,#0e7490);outline-offset:2px;}
+.flowtask-app header.flowtask-topbar {
+ background-image:linear-gradient(110deg,rgba(9,14,26,var(--ft-topbar-opacity,.88)),rgba(14,20,33,var(--ft-topbar-opacity,.88))),var(--ft-wallpaper,url('https://images.unsplash.com/photo-1497366754035-f200968a6e72?auto=format&fit=crop&w=2000&q=80')) !important;
+}
+.flowtask-app aside.flowtask-sidebar {
+ background-image:linear-gradient(165deg,rgba(9,14,26,var(--ft-nav-opacity,.85)),rgba(14,20,33,var(--ft-nav-opacity,.85))),var(--ft-wallpaper,url('https://images.unsplash.com/photo-1497366754035-f200968a6e72?auto=format&fit=crop&w=2000&q=80')) !important;
+}
+.flowtask-app main.ft-unified-main {
+ background-image:linear-gradient(115deg,rgba(10,12,20,var(--ft-photo-overlay,.76)),rgba(13,20,29,var(--ft-photo-overlay,.76))),var(--ft-wallpaper,url('https://images.unsplash.com/photo-1497366754035-f200968a6e72?auto=format&fit=crop&w=2000&q=80')) !important;
+}
