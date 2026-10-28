@@ -310,3 +310,31 @@ body { margin: 0; }
 .ft-auth-glass [role="dialog"] :is(h1,h2,h3,.text-slate-900,.text-slate-800,.text-slate-700){color:#0f172a;}
 @media(max-width:767px){.ft-auth-scene{background-attachment:scroll!important;}}
 @media(prefers-reduced-motion:reduce){.ft-auth-scene :is(.ft-login-panel,.ft-entrance,.ft-logo,.ft-brand-dot){animation:none!important;}}
+
+
+/* Sidebar participates in the user-selected image palette without changing menu structure.
+   Text/icon contrast is determined from the selected sidebar color in App variables. */
+.flowtask-app .flowtask-sidebar {
+ background:linear-gradient(165deg,color-mix(in srgb,var(--ft-sidebar,#102747) 94%,#080b15),color-mix(in srgb,var(--ft-sidebar,#102747) 78%,#141a2d)) !important;
+ border-right:1px solid color-mix(in srgb,var(--ft-accent,#579bff) 32%,transparent) !important;
+ color:var(--ft-sidebar-text,#f8fafc);
+}
+.flowtask-app .flowtask-sidebar nav > button:not([aria-current="page"]) {
+ color:var(--ft-sidebar-muted,#c0c5d1);
+}
+.flowtask-app .flowtask-sidebar nav > button:not([aria-current="page"]) svg {
+ color:var(--ft-sidebar-muted,#c0c5d1);
+}
+.flowtask-app .flowtask-sidebar nav > button:not([aria-current="page"]):hover {
+ background:color-mix(in srgb,var(--ft-primary,#579bff) 18%,transparent);
+ color:var(--ft-sidebar-text,#f8fafc);
+}
+.flowtask-app .flowtask-sidebar nav > button[aria-current="page"] {
+ background:var(--ft-primary,#579bff) !important;
+ color:var(--ft-sidebar-active-text,#ffffff) !important;
+ box-shadow:inset 3px 0 var(--ft-accent,#579bff),0 4px 14px #0004;
+}
+.flowtask-app .flowtask-sidebar nav > button[aria-current="page"] svg {
+ color:var(--ft-sidebar-active-text,#ffffff) !important;
+}
+.flowtask-app .flowtask-sidebar nav > button:focus-visible {outline:2px solid var(--ft-accent,#579bff);outline-offset:2px;}
