@@ -26,7 +26,8 @@ import type {AdministrativeInstallment} from '../utils/administrativeInstallment
 import { optionalIptuPeriod, additionalRevenueTotal } from '../utils/administrativeCharges';
 import type { AdditionalRevenue, AnnualRevenue } from '../types';
 import { NewBadge } from './NewBadge';
-import React, { useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
+import {matchZohoProcess} from '../services/zohoProcessLookup';
 import { useSessionDraftState, clearSessionDraftScope } from '../hooks/useSessionDraftState';
 import {
   X,
@@ -103,6 +104,8 @@ export const NewProcessModal: React.FC<NewProcessModalProps> = ({
   const [lookupWork, setLookupWork] = useSessionDraftState(currentUser.id,draftScope,'lookupWork','');
   const [registry, setRegistry] = useState<CadastroVenda | null>(null);
   const [lookupLoading, setLookupLoading] = useState(false);
+  const [zohoHint,setZohoHint]=useState('');
+  const zohoLookupSequence=useRef(0);
 
   // 3 Categorias Obrigatórias
   const [category, setCategory] = useSessionDraftState<ProcessCategory>(currentUser.id,draftScope,'category','Distrato Bilateral');
@@ -273,6 +276,31 @@ export const NewProcessModal: React.FC<NewProcessModalProps> = ({
     }
   };
 
+  // A busca Zoho e independente da antiga consulta Google Sheets.
+  // Correspondencias ambiguas nunca alteram os campos do formulario.
+  useEffect(()=>{
+    const sequence=++zohoLookupSequence.current;
+    if(!saleNumber.trim()||!lookupWork.trim()){setZohoHint('');return;}
+    const timer=window.setTimeout(()=>{
+      void (async()=>{
+        try{
+          const found=await matchZohoProcess(category,lookupWork,saleNumber);
+          if(zohoLookupSequence.current!==sequence)return;
+          setRegistry(found.fields);
+          setClientId(current=>current||found.clientId);
+          setClientName(current=>current||found.name);
+          setLoteamento(current=>current||found.lot);
+          setEnterprise(current=>current||found.work);
+          setLote(current=>current||found.identifier);
+          setCustomValues(current=>({...found.fields,...current}));
+          setZohoHint('Zoho: correspondencia exata de obra e venda encontrada. Confira os campos preenchidos.');
+        }catch(e){
+          if(zohoLookupSequence.current===sequence)setZohoHint(e instanceof Error?e.message:'Consulta Zoho indisponivel.');
+        }
+      })();
+    },800);
+    return()=>{window.clearTimeout(timer);zohoLookupSequence.current++;};
+  },[saleNumber,lookupWork,category]);
   const handleAssigneeChange = (userName: string) => {
     setCurrentAssignee(userName);
     const selected = users.find((u) => u.name === userName);
@@ -591,8 +619,9 @@ export const NewProcessModal: React.FC<NewProcessModalProps> = ({
               <CompanyWorkSelect kind="workCode" ariaLabel="Obra" value={lookupWork} onChange={value=>{setLookupWork(value);setRegistry(null);const row=findCompanyWork(value,"workCode");if(row){setCompanySpe(row.company);setEnterprise(row.workCode);setCustomValues(prev=>({...prev,...companyWorkMetadata(row)}));}}} className="p-2 rounded border border-indigo-200 text-sm" />
               <button type="button" disabled={lookupLoading || !accessToken || !(getCadastroSourceConfig()?.spreadsheetId || spreadsheetId) || !saleNumber.trim()} onClick={handleLookup} className="bg-indigo-700 disabled:opacity-50 text-white rounded p-2 text-sm font-bold">{lookupLoading ? 'Consultando...' : 'Buscar e preencher'}</button>
             </div>
+            {zohoHint&&<p role="status" className="text-xs text-indigo-800">{zohoHint}</p>}
             {registry && <p className="text-xs text-emerald-800 font-semibold">Cadastro encontrado: {clientName} — {enterprise}. Os demais campos da linha serão preservados no processo.</p>}
-            {!accessToken && <p className="text-xs text-amber-800">Conecte o Google Sheets para habilitar a consulta.</p>}
+            {!accessToken && <p className="text-xs text-amber-800">A busca Google Sheets requer conexão separada; a busca Zoho é automática quando houver planilha vinculada à categoria.</p>}
           </div>
 
           {/* 1. SELEÇÃO DA CATEGORIA OBRIGATÓRIA (3 TIPOS) */}
