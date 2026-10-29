@@ -193,9 +193,9 @@ export function ZohoSheetPanel(){
    {!data.records.length?<p className="text-sm text-slate-600">Nenhum registro encontrado nesta aba.</p>:
    <div className="max-h-[470px] overflow-auto rounded-lg border">
     <table className="min-w-full border-collapse text-xs">
-     <thead className="sticky top-0 bg-slate-100"><tr>{columns.map(c=><th scope="col" key={c} className="whitespace-nowrap border p-2 text-left">{c}</th>)}</tr></thead>
-     <tbody>{shownRows.map((row,index)=><tr key={previewPage*50+index} className="even:bg-slate-50">
-      {columns.map(col=><td key={col} className="max-w-[240px] whitespace-pre-wrap break-words border p-2 text-slate-700">{String(row[col]??'')}</td>)}
+     <thead className="sticky top-0 bg-slate-100"><tr>{columns.map(c=><th scope="col" key={c} className="whitespace-nowrap border border-slate-300 bg-slate-100 p-2 text-left text-slate-900">{c}</th>)}</tr></thead>
+     <tbody>{shownRows.map((row,index)=><tr key={previewPage*50+index} className="bg-white even:bg-slate-50">
+      {columns.map(col=><td key={col} className="max-w-[240px] whitespace-pre-wrap break-words border border-slate-200 p-2 text-slate-900">{String(row[col]??'')}</td>)}
      </tr>)}</tbody>
     </table>
    </div>}
