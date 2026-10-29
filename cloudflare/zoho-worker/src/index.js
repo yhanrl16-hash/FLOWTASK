@@ -146,21 +146,27 @@ async function api(request,env,path) {
    const resourceId=String(input?.resourceId||'').trim(),worksheet=String(input?.worksheet||'').trim();
    if(!/^[A-Za-z0-9_-]{8,128}$/.test(resourceId)||!worksheet||worksheet.length>100||/[\x00-\x1f]/.test(worksheet))
     throw error(400,'Informe um ID de planilha e nome de aba válidos.');
+   console.info('Zoho records: autenticação concluída; consultando conexão D1');
    const conn=await env.ZOHO_DB.prepare('SELECT * FROM zoho_connections WHERE uid=?').bind(uid).first();
    if(!conn||!REGIONS[conn.accounts_host])throw error(400,'Conecte sua conta Zoho.');
+   console.info('Zoho records: conexão D1 encontrada; recuperando token');
    const token=await accessToken(env,uid,conn);
+   console.info('Zoho records: token recuperado; iniciando chamada da planilha');
    const url='https://'+REGIONS[conn.accounts_host]+'/api/v2/'+encodeURIComponent(resourceId);
    const response=await fetch(url,{method:'POST',headers:{Authorization:'Zoho-oauthtoken '+token,'Content-Type':'application/x-www-form-urlencoded'},
      body:new URLSearchParams({method:'worksheet.records.fetch',worksheet_name:worksheet}),redirect:'error'});
+   console.info('Zoho records: resposta HTTP recebida',response.status);
    if(!response.ok)throw error(502,'Falha ao consultar a planilha privada no Zoho.');
    const text=await response.text();
    if(text.length>1000000)throw error(413,'A planilha ultrapassa o limite de prévia.');
    let result;
    try{result=JSON.parse(text);}catch{throw error(502,'Resposta inválida da Zoho.');}
+   console.info('Zoho records: resposta JSON interpretada');
    if(result.status!=='success'||!Array.isArray(result.records))throw error(502,'A Zoho não liberou os registros desta aba. Confira o acesso e o cabeçalho.');
    const records=result.records.slice(0,100).map(row=>Object.fromEntries(
     Object.entries(row && typeof row==='object' && !Array.isArray(row)?row:{}).slice(0,20).map(([key,value])=>[key.slice(0,100),typeof value==='string'?value.slice(0,500):typeof value==='number'||typeof value==='boolean'?value:String(value??'').slice(0,500)])
    ));
+   console.info('Zoho records: prévia processada');
    return json({resourceId,worksheet,records,truncated:result.records.length>100});
  }
  throw error(404,'Rota desconhecida.');
@@ -200,7 +206,10 @@ export default {
    return json({message:'Rota não encontrada.'},404);
   }catch(e){
    const status=Number.isInteger(e?.status)?e.status:500;
-   if(status===500)console.error('Zoho Worker: falha interna',e?.name||'Error');
+   if(status===500){
+    const stackLine=typeof e?.stack==='string'?e.stack.split('\n').find(line=>/\b(?:at |index\.js:|worker\.js:)/.test(line))||'localização indisponível':'localização indisponível';
+    console.error('Zoho Worker: falha interna',e?.name||'Error','Local:',stackLine.replace(/https?:\/\/\S+/g,'[URL]'));
+   }
    const response=json({message:status===500?'Falha interna na integração Zoho. Consulte os Logs do Worker e confira o binding ZOHO_DB e as credenciais; nenhum segredo deve ser compartilhado.':e.message},status);
    return url.pathname.startsWith('/api/')&&request.headers.get('origin')===ORIGIN?withCors(response):response;
   }
