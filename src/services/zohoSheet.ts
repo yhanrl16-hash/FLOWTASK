@@ -1,7 +1,7 @@
 import {auth} from './googleAuth';
 
 export type ZohoRecord = Record<string,string|number|boolean>;
-export type ZohoRecords = {records:ZohoRecord[];truncated:boolean;resourceId:string;worksheet:string;headerRow?:number;diagnostic?:string};
+export type ZohoRecords = {records:ZohoRecord[];columns?:string[];truncated:boolean;resourceId:string;worksheet:string;headerRow?:number;diagnostic?:string};
 const ZOHO_WORKER='https://flowtask-zoho-api.yhanrl16.workers.dev';
 async function call<Input,Output>(path:string,data:Input):Promise<Output>{
  const user=auth.currentUser;
