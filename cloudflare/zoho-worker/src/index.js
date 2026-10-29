@@ -156,7 +156,7 @@ async function api(request,env,path) {
    console.info('Zoho records: token recuperado; iniciando chamada da planilha');
    const url='https://'+REGIONS[conn.accounts_host]+'/api/v2/'+encodeURIComponent(resourceId);
    const response=await fetch(url,{method:'POST',headers:{Authorization:'Zoho-oauthtoken '+token,'Content-Type':'application/x-www-form-urlencoded'},
-     body:new URLSearchParams({method:'worksheet.records.fetch',worksheet_name:worksheet,header_row:String(headerRow)}),redirect:'manual'});
+     body:new URLSearchParams({method:'worksheet.records.fetch',worksheet_name:worksheet,header_row:String(headerRow),records_start_index:'1',count:'100'}),redirect:'manual'});
    console.info('Zoho records: resposta HTTP recebida',response.status);
    if(!response.ok)throw error(502,'Falha ao consultar a planilha privada no Zoho.');
    const text=await response.text();
@@ -168,8 +168,8 @@ async function api(request,env,path) {
    const records=result.records.slice(0,100).map(row=>Object.fromEntries(
     Object.entries(row && typeof row==='object' && !Array.isArray(row)?row:{}).slice(0,20).map(([key,value])=>[key.slice(0,100),typeof value==='string'?value.slice(0,500):typeof value==='number'||typeof value==='boolean'?value:String(value??'').slice(0,500)])
    ));
-   console.info('Zoho records: prévia processada');
-   return json({resourceId,worksheet,headerRow,records,truncated:result.records.length>100});
+   console.info('Zoho records: prévia processada; quantidade',result.records.length,'linha cabeçalho',headerRow);
+   return json({resourceId,worksheet,headerRow,records,truncated:result.records.length>100,diagnostic:records.length===0?'A API Zoho retornou zero registros para a linha de cabeçalhos '+headerRow+'. Confira o nome da aba, a linha dos cabeçalhos e se os dados estão indexados como tabela.':undefined});
  }
  throw error(404,'Rota desconhecida.');
 }
