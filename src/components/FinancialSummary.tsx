@@ -18,7 +18,9 @@ type PaymentCellProps = {
 };
 function PaymentCells({id,label,allocations,onChange}:PaymentCellProps){
  const details:PaymentAllocationDetails=allocations[id]||{paymentDate:'',paymentProcessNumber:''};
- const update=(change:Partial<PaymentAllocationDetails>)=>onChange?.(updatePaymentAllocation(allocations,id,{...details,...change}));
+ const update=(change:Partial<PaymentAllocationDetails>)=>onChange?.(updatePaymentAllocation(allocations,id,{...details,...change,scheduleConfirmed:false}));
+ const validDate=Boolean(details.paymentDate&&/^\d{4}-\d{2}-\d{2}$/.test(details.paymentDate)&&!Number.isNaN(Date.parse(details.paymentDate+'T12:00:00')));
+ const confirm=()=>{if(!validDate)return;onChange?.(updatePaymentAllocation(allocations,id,{...details,scheduleConfirmed:true}));};
  const dateLabel=`Data de pagamento da ${label}`;
  const processLabel=`Processo de pagamento da ${label}`;
  const inputClass='block w-full min-w-0 rounded-md border border-slate-200 bg-white px-2 py-1.5 text-xs font-normal text-slate-900 focus:border-indigo-500 focus:outline-none';
@@ -38,6 +40,10 @@ function PaymentCells({id,label,allocations,onChange}:PaymentCellProps){
     ? <input data-collab-field={`paymentAllocations.${id}.paymentProcessNumber`} aria-label={processLabel} type="text" maxLength={80} value={details.paymentProcessNumber} placeholder="Nº do processo" onChange={e=>update({paymentProcessNumber:e.target.value})} className={inputClass}/>
     : <span data-collab-field={`paymentAllocations.${id}.paymentProcessNumber`} aria-label={processLabel} className="break-words text-xs">{details.paymentProcessNumber||''}</span>}
   </td>
+  <td className="min-w-40 p-1.5">
+   {onChange ? <button type="button" disabled={!validDate||details.scheduleConfirmed===true} onClick={confirm} aria-label={`Confirmar agendamento de ${label}`} className="w-full rounded-md bg-indigo-600 px-2 py-2 text-xs font-bold text-white disabled:cursor-not-allowed disabled:bg-slate-400">{details.scheduleConfirmed===true?'Agendamento confirmado':'Confirmar agendamento'}</button>
+   : <span className={details.scheduleConfirmed===true?'text-xs font-semibold text-emerald-700':'text-xs text-slate-500'}>{details.scheduleConfirmed===true?'Agendado':'Não agendado'}</span>}
+  </td>
  </>;
 }
 export function FinancialSummary({source,paymentAllocations,onPaymentAllocationsChange}:Props){
@@ -48,7 +54,7 @@ export function FinancialSummary({source,paymentAllocations,onPaymentAllocations
   <h3 className="font-bold text-blue-950">Valores informados no CSV</h3>
   <p className="text-xs text-slate-600">Importação sem recálculo. Campos ausentes não representam zero. Ao alterar os campos financeiros, o resumo passa a usar as regras do sistema.</p>
   <table className="w-full text-sm"><tbody>{[['Valor do distrato',imported.distrato],['Total das custas informado',imported.costs],['Provisionado informado',imported.provisioned]].map(([label,value])=><tr key={String(label)} className="border-b"><th className="p-2 text-left">{label}</th><td className="p-2 text-right">{typeof value==='number'?formatBRL(value):label==='Provisionado informado'?(imported.provisionedStatus||'Não informado'):'Não informado'}</td></tr>)}</tbody></table>
-  {(onPaymentAllocationsChange||Object.values(allocations).some(record=>record.paymentDate||record.paymentProcessNumber))&&<div className="overflow-x-auto"><table aria-label="Referências de pagamento dos valores importados" className="w-full min-w-[520px] text-xs"><thead><tr className="bg-slate-100 text-left"><th className="p-2">Pagamento</th><th className="p-2">Valor (R$)</th><th className="p-2">Data prevista</th><th className="p-2">Processo de pagamento</th></tr></thead><tbody>{[{id:'iptu' as const,label:'1ª parcela — IPTU'},{id:'costs' as const,label:'2ª parcela — Custas'},{id:'provisioned' as const,label:'Provisionado'}].map(entry=><tr key={entry.id} className="border-b"><td className="p-2">{entry.label}</td><PaymentCells id={entry.id} label={entry.label} allocations={allocations} onChange={onPaymentAllocationsChange}/></tr>)}</tbody></table></div>}
+  {(onPaymentAllocationsChange||Object.values(allocations).some(record=>record.paymentDate||record.paymentProcessNumber))&&<div className="overflow-x-auto"><table aria-label="Referências de pagamento dos valores importados" className="w-full min-w-[520px] text-xs"><thead><tr className="bg-slate-100 text-left"><th className="p-2">Pagamento</th><th className="p-2">Valor (R$)</th><th className="p-2">Data prevista</th><th className="p-2">Processo de pagamento</th><th className="p-2">Agendamento</th></tr></thead><tbody>{[{id:'iptu' as const,label:'1ª parcela — IPTU'},{id:'costs' as const,label:'2ª parcela — Custas'},{id:'provisioned' as const,label:'Provisionado'}].map(entry=><tr key={entry.id} className="border-b"><td className="p-2">{entry.label}</td><PaymentCells id={entry.id} label={entry.label} allocations={allocations} onChange={onPaymentAllocationsChange}/></tr>)}</tbody></table></div>}
 
  </section>;
  const costAlert=refundCostAlert(summary);
@@ -69,6 +75,7 @@ export function FinancialSummary({source,paymentAllocations,onPaymentAllocations
      <th className="p-2">Valor (R$)</th>
      <th className="p-2">Data prevista</th>
      <th className="p-2">Processo de pagamento</th>
+     <th className="p-2">Agendamento</th>
      <th className="p-2 text-right">Abatimento calculado</th>
     </tr>
    </thead>
@@ -83,7 +90,7 @@ export function FinancialSummary({source,paymentAllocations,onPaymentAllocations
      </tr>;
     })}
     {summary.chargesAlreadyIncluded>0&&<tr>
-     <td colSpan={4} className="p-2">Já abatido na base — não descontar novamente</td>
+     <td colSpan={5} className="p-2">Já abatido na base — não descontar novamente</td>
      <td className="p-2 text-right whitespace-nowrap">− {formatBRL(summary.chargesAlreadyIncluded)}</td>
     </tr>}
     {summary.installments.filter(p=>Math.round(p.amount*100)!==0).map((p,i)=><tr key={p.id||i} className="border-b border-slate-100">
@@ -113,7 +120,7 @@ export function FinancialSummary({source,paymentAllocations,onPaymentAllocations
    </tfoot>
   </table>
  </div>
- {onPaymentAllocationsChange&&<p className="text-[11px] text-slate-600">As datas e valores previstos aparecerão no calendário após salvar o processo. Não confirmam pagamento nem alteram o cálculo financeiro.</p>}
+ {onPaymentAllocationsChange&&<p className="text-[11px] text-slate-600">Preencha a data, clique em Confirmar agendamento na parcela e depois salve o processo no botão principal. Alterações posteriores exigem nova confirmação. Agendar não confirma quitação nem altera o cálculo financeiro.</p>}
  {summary.provisioned<0&&<p role="alert" className="text-sm font-bold text-rose-700">Saldo negativo: revise os abatimentos. Esse valor não pode ser salvo como devolução.</p>}
  <p className="text-xs text-slate-600">{FINANCIAL_SUMMARY_RULES.find(r=>r.id==='provisioned')?.formula} Consulte a memória completa em Regras e Cálculos.</p>
  </section>;
