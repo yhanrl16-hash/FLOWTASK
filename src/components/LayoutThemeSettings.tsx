@@ -1,5 +1,7 @@
 import React from 'react';
 import {AppearanceLivePreview} from './AppearanceLivePreview';
+import {FLOW_CATEGORY_KEYS,FLOW_CATEGORY_LABELS,FLOW_CATEGORY_COLORS,loadFlowPalette,saveFlowPalette} from '../utils/flowchartPalette';
+import type {FlowCategory} from '../services/flowDiagrams';
 export type LayoutColors = { sidebar: string; background: string; primary: string; accent: string; surface: string; wallpaper?: string; cardOpacity?: number; fontColor?: string; mutedColor?: string; headingColor?: string; linkColor?: string; inputTextColor?: string; inputBackground?: string; borderColor?: string; successColor?: string; warningColor?: string; dangerColor?: string; fontScale?: number; fontWeight?: number; contrast?: number; saturation?: number; radius?: number; photoOverlay?: number; navOpacity?: number; topbarOpacity?: number; lineHeight?: number; settingsTabBg?: string; settingsTabText?: string; settingsTabActiveText?: string; buttonText?: string; cardText?: string; sidebarText?: string; topbarText?: string; shadowStrength?: number; borderWidth?: number; letterSpacing?: number; navHoverOpacity?: number; buttonOpacity?: number; fieldOpacity?: number; focusWidth?: number; scrollbarWidth?: number; panelPadding?: number; transitionSpeed?: number; } ;
 export const DEFAULT_LAYOUT_COLORS: LayoutColors = { sidebar: '#102747', background: '#f5f7fb', primary: '#2563eb', accent: '#0e7490', surface: '#ffffff', cardOpacity: 55, fontColor:'#f8fafc',mutedColor:'#c0cbdc',headingColor:'#ffffff',linkColor:'#8fbbff',inputTextColor:'#ffffff',inputBackground:'#202633',borderColor:'#65728a',successColor:'#34d399',warningColor:'#fbbf24',dangerColor:'#fb7185',fontScale:100,fontWeight:400,contrast:100,saturation:100,radius:12,photoOverlay:76,navOpacity:85,topbarOpacity:88,lineHeight:150,settingsTabBg:'#202a3c',settingsTabText:'#e8f0fc',settingsTabActiveText:'#ffffff',buttonText:'#ffffff',cardText:'#f8fafc',sidebarText:'#e1e8f5',topbarText:'#f8fafc',shadowStrength:30,borderWidth:1,letterSpacing:0,navHoverOpacity:20,buttonOpacity:100,fieldOpacity:90,focusWidth:2,scrollbarWidth:9,panelPadding:16,transitionSpeed:200 };
 export const LAYOUT_COLORS_KEY = 'flowtask_layout_colors_v1';
@@ -61,6 +63,8 @@ export async function analyzeImagePalette(file:File):Promise<LayoutColors>{
 
 export function LayoutThemeSettings({value,onChange}:{value:LayoutColors;onChange:(value:LayoutColors)=>void}) {
  const [customPhotos,setCustomPhotos]=React.useState<string[]>(loadCustomWallpapers);
+ const [flowPalette,setFlowPalette]=React.useState(loadFlowPalette);
+ const updateFlowColor=(key:FlowCategory,color:string)=>{const next={...flowPalette,[key]:color};setFlowPalette(next);try{saveFlowPalette(next);}catch{setPhotoError('Não foi possível salvar as cores dos fluxogramas neste navegador.');}};
  const [photoError,setPhotoError]=React.useState('');
  const [suggested,setSuggested]=React.useState<LayoutColors|null>(null);
  const [analyzing,setAnalyzing]=React.useState(false);
@@ -122,6 +126,13 @@ export function LayoutThemeSettings({value,onChange}:{value:LayoutColors;onChang
     </details>)}
     <div className="flex flex-wrap gap-2"><button type="button" className="rounded border px-3 py-2 text-xs font-semibold" onClick={()=>onChange({...value,...Object.fromEntries(Object.keys(DEFAULT_LAYOUT_COLORS).filter(k=>!['sidebar','background','primary','accent','surface','wallpaper','cardOpacity'].includes(k)).map(k=>[k,(DEFAULT_LAYOUT_COLORS as unknown as Record<string,unknown>)[k]]))})}>Restaurar apenas parâmetros avançados</button></div>
   </div>
+  <section className="space-y-3 rounded-xl border border-slate-200 p-4" aria-label="Cores dos fluxogramas">
+    <h3 className="font-bold text-slate-900">Fluxogramas · Cores por categoria</h3>
+    <p className="text-xs text-slate-500">Personalize o fundo de cada categoria. A cor aparece automaticamente nos blocos correspondentes, inclusive nos fluxogramas já cadastrados. Os vínculos e títulos permanecem intactos.</p>
+    <div className="grid gap-2">{FLOW_CATEGORY_KEYS.map(key=><label key={key} className="flex items-center gap-3 rounded-lg border p-2 text-xs"><input type="color" aria-label={'Cor de '+FLOW_CATEGORY_LABELS[key]} value={flowPalette[key]} onChange={e=>updateFlowColor(key,e.target.value)} className="h-9 w-12 cursor-pointer rounded"/><span className="flex-1 font-semibold">{FLOW_CATEGORY_LABELS[key]}</span><span className="font-mono">{flowPalette[key]}</span></label>)}</div>
+    <button type="button" onClick={()=>{setFlowPalette({...FLOW_CATEGORY_COLORS});try{saveFlowPalette({...FLOW_CATEGORY_COLORS});}catch{setPhotoError('Falha ao restaurar paleta dos fluxogramas.');}}} className="rounded-lg border px-3 py-2 text-xs font-semibold">Restaurar cores dos fluxogramas</button>
+    <p className="text-xs text-slate-500">As cores são preferências deste navegador. Para sincronizá-las com outros dispositivos será necessário um armazenamento compartilhado.</p>
+  </section>
   <div className="space-y-3 rounded-xl border border-slate-200 p-4">
    <div><h3 className="font-bold text-slate-900">Galeria de fundos fotográficos</h3><p className="text-xs text-slate-600">Escolha uma imagem ou adicione uma foto do computador. O fundo é pessoal e fica salvo neste navegador.</p></div>
    <div className="grid grid-cols-2 gap-3 md:grid-cols-3">
