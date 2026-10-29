@@ -93,6 +93,17 @@ export function ZohoSheetPanel(){
   catch(e){setError(e instanceof Error?e.message:'Não foi possível desconectar.');}
   finally{setBusy(false);}
  };
+ const consultSelected=async()=>{
+  const item=targets.find(x=>x.category===activeCategory);
+  if(!item){setError('Salve o vínculo desta categoria antes de consultar.');return;}
+  setWorkbook(item.link);setWorksheet(item.worksheet);
+  setBusy(true);setError('');setMessage('');setData(null);
+  try{
+   const response=await readZohoSheet(extractZohoResourceId(item.link),item.worksheet);
+   setData(response);setMessage('Consulta de '+activeCategory+' concluída: '+response.records.length+' registros encontrados.');
+  }catch(e){setError(e instanceof Error?e.message:'Falha ao consultar planilha vinculada.');}
+  finally{setBusy(false);}
+ };
  const read=async(e:React.FormEvent)=>{
   e.preventDefault();setBusy(true);setError('');setMessage('');setData(null);
   try{
@@ -142,10 +153,11 @@ export function ZohoSheetPanel(){
    <div className="flex flex-wrap gap-2">
     <button type="button" onClick={saveTarget} className="rounded-lg bg-indigo-700 px-3 py-2 text-xs font-bold text-white">Salvar vínculo</button>
     {targets.some(x=>x.category===activeCategory)&&<button type="button" onClick={removeTarget} className="rounded-lg border border-rose-300 px-3 py-2 text-xs font-semibold text-rose-700">Remover vínculo</button>}
-    {status==='connected'&&<button type="button" onClick={()=>{const item=targets.find(x=>x.category===activeCategory);if(item){setWorkbook(item.link);setWorksheet(item.worksheet);setMessage('Planilha selecionada. Clique em Consultar registros abaixo.');}}} className="rounded-lg border border-indigo-400 px-3 py-2 text-xs font-semibold text-indigo-900">Usar na consulta</button>}
+    {status==='connected'&&<button type="button" disabled={busy} onClick={()=>void consultSelected()} className="rounded-lg bg-emerald-700 px-3 py-2 text-xs font-bold text-white hover:bg-emerald-800 disabled:opacity-50">Consultar planilha vinculada</button>}
    </div>
    <div className="space-y-1">{CATEGORY_OPTIONS.map(category=><p key={category} className="text-xs text-slate-700"><strong>{category}:</strong> {targets.some(x=>x.category===category)?'Vínculo configurado neste navegador':'Não configurado'}</p>)}</div>
   </div>
+  {status!=='connected'&&targets.length>0&&<p className="text-xs font-semibold text-amber-700">Para consultar as planilhas cadastradas, conecte sua conta Zoho acima e confira o status da autorização.</p>}
   {status==='connected'&&<form onSubmit={e=>void read(e)} className="space-y-3 rounded-lg border border-indigo-200 bg-indigo-50 p-4">
    <h3 className="font-semibold text-blue-950">Visualizar registros de uma planilha</h3>
    <div className="grid gap-3 sm:grid-cols-2">
