@@ -169,17 +169,37 @@ async function api(request,env,path) {
        throw error(502,'Zoho recusou a consulta de registros (código '+String(parsed.error_code||'desconhecido').replace(/[^0-9]/g,'')+').');
      return parsed;
    };
+   // Paginação controlada. A API recebe no máximo 100 registros por página;
+   // os registros permanecem somente em memória durante esta solicitação.
+   const LIMIT=5000, PAGE=100;
    let usedHeaderRow=headerRow;
-   let result=await fetchRows(headerRow);
-   if(headerRow===1&&result.records.length===0){
-     const second=await fetchRows(2);
-     if(second.records.length){result=second;usedHeaderRow=2;}
-   }
-   const records=result.records.slice(0,100).map(row=>Object.fromEntries(
-    Object.entries(row && typeof row==='object' && !Array.isArray(row)?row:{}).slice(0,20).map(([key,value])=>[key.slice(0,100),typeof value==='string'?value.slice(0,500):typeof value==='number'||typeof value==='boolean'?value:String(value??'').slice(0,500)])
-   ));
-   console.info('Zoho records: prévia processada; quantidade',result.records.length,'linha cabeçalho',headerRow);
-   return json({resourceId,worksheet,headerRow:usedHeaderRow,records,truncated:result.records.length>100,diagnostic:records.length===0?'A API Zoho retornou zero registros para a linha de cabeçalhos '+headerRow+'. Confira o nome da aba, a linha dos cabeçalhos e se os dados estão indexados como tabela.':undefined});
+   const collect=async(row)=>{
+     const result=[];
+     let nextIndex=1;
+     while(result.length<LIMIT){
+       const response=await fetch(url,{method:'POST',headers:{Authorization:'Zoho-oauthtoken '+token,'Content-Type':'application/x-www-form-urlencoded'},
+         body:new URLSearchParams({method:'worksheet.records.fetch',worksheet_name:worksheet,header_row:String(row),records_start_index:String(nextIndex),count:String(PAGE)}),redirect:'manual'});
+       if(!response.ok)throw error(502,'Erro HTTP '+response.status+' ao consultar Zoho.');
+       const raw=await response.text();
+       if(raw.length>1500000)throw error(413,'Resposta de página muito grande.');
+       let payload;try{payload=JSON.parse(raw);}catch{throw error(502,'Resposta JSON inválida.');}
+       if(payload.status!=='success'||!Array.isArray(payload.records))throw error(502,'Consulta Zoho rejeitada. Código '+String(payload.error_code||'').replace(/[^0-9]/g,''));
+       const page=payload.records;
+       result.push(...page);
+       if(page.length<PAGE)break;
+       nextIndex+=PAGE;
+     }
+     return result;
+   };
+   let all=await collect(headerRow);
+   if(headerRow===1&&all.length===0){const second=await collect(2);if(second.length){all=second;usedHeaderRow=2;}}
+   const safeValue=value=>typeof value==='string'?value.slice(0,2000):typeof value==='number'||typeof value==='boolean'?value:String(value??'').slice(0,2000);
+   const records=all.map((row,index)=>Object.fromEntries(
+     Object.entries(row&&typeof row==='object'&&!Array.isArray(row)?row:{}).slice(0,256).map(([key,value])=>[key.slice(0,150),safeValue(value)])
+   )).sort((a,b)=>Number(a.row_index??Number.MAX_SAFE_INTEGER)-Number(b.row_index??Number.MAX_SAFE_INTEGER));
+   const columns=[...new Set(records.flatMap(row=>Object.keys(row)))];
+   console.info('Zoho records: resultados',records.length,'headerRow',usedHeaderRow);
+   return json({resourceId,worksheet,headerRow:usedHeaderRow,columns,records,truncated:records.length>=LIMIT,diagnostic:records.length===0?'A API Zoho retornou zero registros para a linha de cabeçalhos '+usedHeaderRow+'.':undefined});
  }
  throw error(404,'Rota desconhecida.');
 }
