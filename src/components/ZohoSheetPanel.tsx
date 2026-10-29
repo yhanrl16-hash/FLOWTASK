@@ -102,7 +102,7 @@ export function ZohoSheetPanel(){
   setBusy(true);setError('');setMessage('');setData(null);
   try{
    const response=await readZohoSheet(extractZohoResourceId(item.link),item.worksheet,item.headerRow||1);
-   setData(response);setMessage('Consulta de '+activeCategory+' concluída: '+response.records.length+' registros encontrados.');
+   setData(response);if(response.records.length===0){setMessage('');setError(response.diagnostic||'A Zoho retornou zero registros. Isso não comprova que a planilha esteja vazia. Confira a estrutura da tabela e os logs da API.');}else setMessage('Consulta de '+activeCategory+' concluída: '+response.records.length+' registros encontrados.');
   }catch(e){setError(e instanceof Error?e.message:'Falha ao consultar planilha vinculada.');}
   finally{setBusy(false);}
  };
@@ -113,7 +113,7 @@ export function ZohoSheetPanel(){
    const current=targets.find(x=>x.link===workbook&&x.worksheet===worksheet);
    const response=await readZohoSheet(resourceId,worksheet,current?.headerRow||1);
    setData(response);
-   setMessage(`Prévia obtida da aba "${response.worksheet}". Nenhum dado foi importado para o Firestore.`);
+   if(response.records.length===0){setMessage("");setError(response.diagnostic||"A Zoho retornou zero registros; confira a linha dos cabeçalhos e a estrutura da planilha.");}else setMessage(`Prévia obtida da aba "${response.worksheet}". Nenhum dado foi importado para o Firestore.`);
   }catch(e){setError(e instanceof Error?e.message:'Não foi possível consultar esta planilha.');}
   finally{setBusy(false);}
  };
