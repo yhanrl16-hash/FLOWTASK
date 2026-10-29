@@ -106,6 +106,10 @@ export const NewProcessModal: React.FC<NewProcessModalProps> = ({
   // 3 Categorias Obrigatórias
   const [category, setCategory] = useSessionDraftState<ProcessCategory>(currentUser.id,draftScope,'category','Distrato Bilateral');
 
+  // Checklist próprio do distrato bilateral, independente dos dados cadastrais.
+  const [bilateralChecklist,setBilateralChecklist]=useSessionDraftState<Record<string,boolean|string>>(currentUser.id,draftScope,'bilateralChecklist',{});
+  const bilateralSet=(key:string,value:boolean|string)=>setBilateralChecklist(previous=>({...previous,[key]:value}));
+
   // Dados Cadastrais (Preenchimento Opcional)
   const [clientName, setClientName] = useSessionDraftState(currentUser.id,draftScope,'clientName','');
   const [clientDoc, setClientDoc] = useSessionDraftState(currentUser.id,draftScope,'clientDoc','');
@@ -403,7 +407,7 @@ export const NewProcessModal: React.FC<NewProcessModalProps> = ({
       processNumber: processNumber.trim(),
       paymentAllocations,
       ...legacyProvisionedPayment(paymentAllocations),
-      customFields: { ...(registry || {}), ...customValues, 'Venda': saleNumber, 'Obra': customValues['Obra'] || registry?.['Obra'] || lookupWork || enterprise },
+      customFields: { ...(registry || {}), ...customValues, 'Venda': saleNumber, 'Obra': customValues['Obra'] || registry?.['Obra'] || lookupWork || enterprise, ...(category==='Distrato Bilateral'?Object.fromEntries(Object.entries(bilateralChecklist).map(([key,value])=>['bilateralChecklist.'+key,String(value)])):{}) },
       customFieldLabels: snapshotFieldLabels(),
       taskName: taskName.trim(),
       category,
@@ -1146,6 +1150,53 @@ export const NewProcessModal: React.FC<NewProcessModalProps> = ({
                 </div>
               </div>
             </div>
+          )}
+
+          {category === 'Distrato Bilateral' && (
+            <section className="space-y-4 rounded-xl border-2 border-sky-300 bg-white p-4 sm:p-5" aria-label="Documentação e decisões do distrato bilateral">
+              <div>
+                <h3 className="text-sm font-bold text-sky-900">Distrato bilateral · Modelo de documentos e encaminhamentos</h3>
+                <p className="mt-1 text-xs text-slate-600">Checklist inspirado no fluxograma encaminhado. Os dados do cliente e do imóvel permanecem nos campos anteriores. A marcação registra somente a conferência declarada; não substitui anexos ou aprovações.</p>
+              </div>
+              <fieldset className="space-y-2 rounded-lg border p-3">
+                <legend className="px-1 text-xs font-bold text-slate-800">1 · Documentos do cliente</legend>
+                <div className="grid gap-2 sm:grid-cols-2">
+                  {([
+                    ['endereco','Comprovante de endereço'],
+                    ['identificacao','Documento de identificação (sem exigir CPF)'],
+                    ['estadoCivil','Certidão de nascimento ou casamento']
+                  ] as const).map(([key,label])=><label key={key} className="flex items-center gap-2 text-xs"><input type="checkbox" checked={bilateralChecklist[key]===true} onChange={e=>bilateralSet(key,e.target.checked)}/>{label}</label>)}
+                </div>
+                <label className="block text-xs font-semibold text-slate-700">Possui contrato de compra e venda?
+                  <select value={String(bilateralChecklist.possuiContrato||'')} onChange={e=>bilateralSet('possuiContrato',e.target.value)} className="mt-1 block w-full rounded-lg border p-2">
+                    <option value="">Não informado</option><option value="sim">Sim — contrato de compra e venda</option><option value="nao">Não — termo de extravio</option>
+                  </select>
+                </label>
+                {bilateralChecklist.possuiContrato==='sim'&&<label className="flex items-center gap-2 text-xs"><input type="checkbox" checked={bilateralChecklist.contrato===true} onChange={e=>bilateralSet('contrato',e.target.checked)}/>Contrato de compra e venda conferido</label>}
+                {bilateralChecklist.possuiContrato==='nao'&&<label className="flex items-center gap-2 text-xs"><input type="checkbox" checked={bilateralChecklist.extravio===true} onChange={e=>bilateralSet('extravio',e.target.checked)}/>Termo de extravio conferido</label>}
+              </fieldset>
+              <fieldset className="space-y-2 rounded-lg border p-3">
+                <legend className="px-1 text-xs font-bold text-slate-800">2 · Tela de distrato</legend>
+                <div className="grid gap-2 sm:grid-cols-2">{([
+                  ['telaDistrato','Tela de distrato conferida'],['valorPago','Valor pago verificado'],['zeroRecebimento','Zero recebimento verificado']
+                ] as const).map(([key,label])=><label key={key} className="flex items-center gap-2 text-xs"><input type="checkbox" checked={bilateralChecklist[key]===true} onChange={e=>bilateralSet(key,e.target.checked)}/>{label}</label>)}</div>
+              </fieldset>
+              <fieldset className="space-y-2 rounded-lg border p-3">
+                <legend className="px-1 text-xs font-bold text-slate-800">3 · Documentos do cancelamento</legend>
+                <div className="grid gap-2 sm:grid-cols-2">{([
+                  ['hidrometroEnergia','Declaração de inexistência de hidrômetro e padrão de energia'],['termoRescisao','Termo de rescisão'],['requerimento','Requerimento']
+                ] as const).map(([key,label])=><label key={key} className="flex items-center gap-2 text-xs"><input type="checkbox" checked={bilateralChecklist[key]===true} onChange={e=>bilateralSet(key,e.target.checked)}/>{label}</label>)}</div>
+              </fieldset>
+              <fieldset className="space-y-2 rounded-lg border p-3">
+                <legend className="px-1 text-xs font-bold text-slate-800">4 · Extrato de pagamento e conferência financeira</legend>
+                <label className="flex items-center gap-2 text-xs"><input type="checkbox" checked={bilateralChecklist.extratoPagamento===true} onChange={e=>bilateralSet('extratoPagamento',e.target.checked)}/>Extrato de pagamento conferido</label>
+                <div className="grid gap-2 sm:grid-cols-2">{([
+                  ['comissao','Conferência do distrato da comissão'],
+                  ['spe','Conferência do distrato da SPE']
+                ] as const).map(([key,label])=><label key={key} className="flex items-center gap-2 text-xs"><input type="checkbox" checked={bilateralChecklist[key]===true} onChange={e=>bilateralSet(key,e.target.checked)}/>{label}</label>)}</div>
+              </fieldset>
+              <p className="text-xs text-amber-800">Este checklist é uma referência documental específica do bilateral. Não altera automaticamente valores, etapas ou decisões financeiras.</p>
+            </section>
           )}
 
           {/* 5. ESPECÍFICO: SE CANCELAMENTO ADMINISTRATIVO (Unilateral ou Bilateral) */}
