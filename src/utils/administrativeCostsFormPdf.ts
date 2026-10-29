@@ -39,7 +39,7 @@ export function buildAdministrativeCostsFormPDF(task:ProcessTask,requester='',em
  const cell=(str:string,x:number,y:number,width:number,height:number,bold=false)=>{
   let size=8;doc.setFont('helvetica',bold?'bold':'normal');doc.setFontSize(size);
   while(size>4&&doc.splitTextToSize(str,width).length*size*.41>height){size-=.25;doc.setFontSize(size);}
-  t(str,x+width/2,y+height/2-1,size,bold,width-3,'center');
+  t(str,x,y,size,bold,width,'center');
  };
  type Row={label:string;value:number};
  const wrap=(side:FormCharge['side']):Row[]=>charges.filter(row=>row.side===side).flatMap(row=>{
