@@ -6,6 +6,7 @@ export type PaymentAllocationKey = 'iptu' | 'costs' | 'provisioned';
 export type PaymentAllocationDetails = {
   paymentDate: string; // YYYY-MM-DD (quando informado)
   paymentProcessNumber: string;
+  amount?: number; // Valor planejado, independente do cálculo da restituição
 };
 export type PaymentAllocations = Partial<Record<PaymentAllocationKey, PaymentAllocationDetails>>;
 
@@ -38,6 +39,7 @@ export function updatePaymentAllocation(
     [key]: {
       paymentDate: details.paymentDate,
       paymentProcessNumber: details.paymentProcessNumber.slice(0, 80),
+      amount: typeof details.amount==='number' && Number.isFinite(details.amount) && details.amount>=0 ? Math.round(details.amount*100)/100 : undefined,
     },
   };
 }
