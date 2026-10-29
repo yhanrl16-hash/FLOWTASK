@@ -46,7 +46,8 @@ export function AccessGate({children}:{children:React.ReactNode}){
  return()=>{cancelled=true;++generation;stop();unsubscribeProfile();unsubscribeDepartments();};},[version]);
  useEffect(()=>{
   const uid=profile?.id;
-  if(!uid || uid!==auth.currentUser?.uid){setPolicyCheck({uid:'',status:'loading'});return;}
+  if(!uid){setPolicyCheck({uid:'',status:'loading'});return;}
+  if(uid!==auth.currentUser?.uid){setPolicyCheck({uid,status:'error',error:'A identidade autenticada não corresponde ao perfil carregado. Saia da conta e entre novamente com o e-mail autorizado. Se persistir, revise o UID em flowtaskAccounts e no Firebase Authentication.'});return;}
   let cancelled=false;
   setPolicyCheck({uid,status:'loading'});
   // Firestore pode deixar uma leitura pendente offline. Nunca liberar acesso
