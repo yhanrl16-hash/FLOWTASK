@@ -48,12 +48,20 @@ export function AccessGate({children}:{children:React.ReactNode}){
   if(!uid || uid!==auth.currentUser?.uid){setPolicyCheck({uid:'',status:'loading'});return;}
   let cancelled=false;
   setPolicyCheck({uid,status:'loading'});
+  // Firestore pode deixar uma leitura pendente offline. Nunca liberar acesso
+  // por timeout: exibir erro e permitir nova tentativa sem ignorar o aceite.
+  const timeout=window.setTimeout(()=>{
+   if(!cancelled){
+    cancelled=true;
+    setPolicyCheck({uid,status:'error',error:'A verificação das políticas demorou além do esperado. Confira sua conexão e as regras de leitura do Firestore, depois selecione Tentar novamente. Nenhum acesso foi liberado.'});
+   }
+  },15000);
   hasAcceptedCurrentPolicy(uid).then(accepted=>{
    if(!cancelled)setPolicyCheck({uid,status:accepted?'accepted':'pending'});
   }).catch(e=>{
    if(!cancelled)setPolicyCheck({uid,status:'error',error:e instanceof Error?e.message:'Falha ao consultar o aceite das políticas.'});
-  });
-  return()=>{cancelled=true;};
+  }).finally(()=>window.clearTimeout(timeout));
+  return()=>{cancelled=true;window.clearTimeout(timeout);};
  },[profile?.id,policyRetry]);
  useEffect(()=>{
   if(!profile?.active || policyCheck.uid!==profile.id || policyCheck.status!=='accepted')return;
