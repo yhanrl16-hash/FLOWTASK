@@ -23,6 +23,11 @@ function PaymentCells({id,label,allocations,onChange}:PaymentCellProps){
  const processLabel=`Processo de pagamento da ${label}`;
  const inputClass='block w-full min-w-0 rounded-md border border-slate-200 bg-white px-2 py-1.5 text-xs font-normal text-slate-900 focus:border-indigo-500 focus:outline-none';
  return <>
+  <td className="w-32 min-w-28 p-1.5">
+   {onChange
+    ? <input data-collab-field={`paymentAllocations.${id}.amount`} aria-label={`Valor previsto de ${label} em reais`} type="number" min="0" step="0.01" value={details.amount??''} placeholder="R$ 0,00" onChange={e=>update({amount:e.target.value===''?undefined:Number(e.target.value)})} className={inputClass}/>
+    : <span data-collab-field={`paymentAllocations.${id}.amount`} className="text-xs">{details.amount!==undefined?formatBRL(details.amount):'—'}</span>}
+  </td>
   <td className="w-36 min-w-32 p-1.5">
    {onChange
     ? <input data-collab-field={`paymentAllocations.${id}.paymentDate`} aria-label={dateLabel} type="date" value={details.paymentDate} onChange={e=>update({paymentDate:e.target.value})} className={inputClass}/>
@@ -43,8 +48,8 @@ export function FinancialSummary({source,paymentAllocations,onPaymentAllocations
   <h3 className="font-bold text-blue-950">Valores informados no CSV</h3>
   <p className="text-xs text-slate-600">Importação sem recálculo. Campos ausentes não representam zero. Ao alterar os campos financeiros, o resumo passa a usar as regras do sistema.</p>
   <table className="w-full text-sm"><tbody>{[['Valor do distrato',imported.distrato],['Total das custas informado',imported.costs],['Provisionado informado',imported.provisioned]].map(([label,value])=><tr key={String(label)} className="border-b"><th className="p-2 text-left">{label}</th><td className="p-2 text-right">{typeof value==='number'?formatBRL(value):label==='Provisionado informado'?(imported.provisionedStatus||'Não informado'):'Não informado'}</td></tr>)}</tbody></table>
-  {(onPaymentAllocationsChange||Object.values(allocations).some(record=>record.paymentDate||record.paymentProcessNumber))&&<div className="overflow-x-auto"><table aria-label="Referências de pagamento dos valores importados" className="w-full min-w-[520px] text-xs"><thead><tr className="bg-slate-100 text-left"><th className="p-2">Pagamento de</th><th className="p-2">Data de pagamento</th><th className="p-2">Processo de pagamento</th></tr></thead><tbody>{[{id:'iptu' as const,label:'1ª parcela — IPTU'},{id:'costs' as const,label:'2ª parcela — Custas'},{id:'provisioned' as const,label:'Provisionado'}].map(entry=><tr key={entry.id} className="border-b"><td className="p-2">{entry.label}</td><PaymentCells id={entry.id} label={entry.label} allocations={allocations} onChange={onPaymentAllocationsChange}/></tr>)}</tbody></table></div>}
-  <p className="text-xs text-slate-600">IPTU e custas detalhadas permanecem registrados nos campos próprios, sem novo desconto sobre o provisionado importado. Não são presumidos total pago, retenção ou parcelamento.</p>
+  {(onPaymentAllocationsChange||Object.values(allocations).some(record=>record.paymentDate||record.paymentProcessNumber))&&<div className="overflow-x-auto"><table aria-label="Referências de pagamento dos valores importados" className="w-full min-w-[520px] text-xs"><thead><tr className="bg-slate-100 text-left"><th className="p-2">Pagamento</th><th className="p-2">Valor (R$)</th><th className="p-2">Data prevista</th><th className="p-2">Processo de pagamento</th></tr></thead><tbody>{[{id:'iptu' as const,label:'1ª parcela — IPTU'},{id:'costs' as const,label:'2ª parcela — Custas'},{id:'provisioned' as const,label:'Provisionado'}].map(entry=><tr key={entry.id} className="border-b"><td className="p-2">{entry.label}</td><PaymentCells id={entry.id} label={entry.label} allocations={allocations} onChange={onPaymentAllocationsChange}/></tr>)}</tbody></table></div>}
+
  </section>;
  const costAlert=refundCostAlert(summary);
  const visibleRevenueGroups=summary.revenueGroups.filter(g=>Math.round(g.amount*100)!==0);
@@ -61,7 +66,8 @@ export function FinancialSummary({source,paymentAllocations,onPaymentAllocations
    <thead className="bg-slate-100 text-left">
     <tr>
      <th className="p-2">Abatimentos efetivos</th>
-     <th className="p-2">Data de pagamento</th>
+     <th className="p-2">Valor (R$)</th>
+     <th className="p-2">Data prevista</th>
      <th className="p-2">Processo de pagamento</th>
      <th className="p-2 text-right">Valor</th>
     </tr>
@@ -107,7 +113,7 @@ export function FinancialSummary({source,paymentAllocations,onPaymentAllocations
    </tfoot>
   </table>
  </div>
- {onPaymentAllocationsChange&&<p className="text-[11px] text-slate-600">Informe separadamente a data e o processo de pagamento de cada parcela. Os dados serão gravados ao salvar o processo; não representam confirmação automática de quitação e não alteram o provisionado.</p>}
+ {onPaymentAllocationsChange&&<p className="text-[11px] text-slate-600">As datas e valores previstos aparecerão no calendário após salvar o processo. Não confirmam pagamento nem alteram o cálculo financeiro.</p>}
  {summary.provisioned<0&&<p role="alert" className="text-sm font-bold text-rose-700">Saldo negativo: revise os abatimentos. Esse valor não pode ser salvo como devolução.</p>}
  <p className="text-xs text-slate-600">{FINANCIAL_SUMMARY_RULES.find(r=>r.id==='provisioned')?.formula} Consulte a memória completa em Regras e Cálculos.</p>
  </section>;
