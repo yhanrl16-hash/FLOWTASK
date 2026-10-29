@@ -37,6 +37,17 @@ export function buildProcessCalendarEvents(tasks: ProcessTask[]): CalendarEvent[
     add(admin?.refundFinalDueDate, 'Prazo final de restituição', 'prazo', 'refund-final');
     // Datas vinculadas ao próprio processo: acompanham alterações do Firestore,
     // sem criar uma cópia manual ou duplicar a mesma previsão de pagamento.
+    // Três compromissos do próprio processo, com IDs estáveis para evitar duplicação.
+    // A alteração da data atualiza o evento quando a tarefa é salva no Firestore.
+    const allocationLabels={iptu:'IPTU',costs:'Custas',provisioned:'Provisionado'};
+    for(const key of ['iptu','costs','provisioned'] as const){
+      const allocation=task.paymentAllocations?.[key];
+      if(allocation?.paymentDate){
+        add(allocation.paymentDate,'Pagamento previsto · '+allocationLabels[key]+
+          (allocation.paymentProcessNumber?' · Proc. '+allocation.paymentProcessNumber:''),'pagamento',
+          'allocation-'+key,allocation.amount);
+      }
+    }
     const paymentConfirmed=task.payment?.status==='pago';
     add(task.paymentDate, paymentConfirmed?'Pagamento · data informada (liquidado)':'Pagamento · data informada (pendente de confirmação)', 'pagamento', 'payment', task.payment?.amount, paymentConfirmed);
     if(task.payment?.dueDate && validDay(task.payment.dueDate)!==validDay(task.paymentDate))
