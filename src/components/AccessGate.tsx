@@ -98,7 +98,14 @@ export function AccessGate({children}:{children:React.ReactNode}){
   }} onLogout={exitAccount}/>;
  if(canAccess(profile,Boolean(auth.currentUser?.emailVerified&&auth.currentUser?.email?.toLowerCase()===profile?.email),departments)&&!error){
   const policyStatus=policyCheck.uid===profile!.id?policyCheck.status:'loading';
-  if(policyStatus==='loading')return <main role="status" aria-live="polite" className="ft-auth-scene flex min-h-screen items-center justify-center p-6 text-center text-white"><p className="text-sm font-semibold">Verificando a ciência das políticas de privacidade e segurança...</p></main>;
+  if(policyStatus==='loading')return <main role="status" aria-live="polite" style={themeStyle} className="ft-auth-scene flex min-h-screen flex-col items-center justify-center gap-4 p-6 text-center text-white">
+   <p className="text-sm font-semibold">Verificando a ciência das políticas de privacidade e segurança...</p>
+   <p className="max-w-md text-xs text-slate-300">Se a consulta ao Firebase demorar, você pode tentar novamente ou sair com segurança. Nenhuma permissão é liberada sem validação.</p>
+   <div className="flex flex-wrap justify-center gap-3">
+    <button type="button" onClick={()=>{setPolicyActionError('');setPolicyRetry(v=>v+1);}} className="rounded-lg border border-indigo-400 bg-indigo-700 px-4 py-2 text-sm font-semibold text-white hover:bg-indigo-600">Verificar novamente</button>
+    <button type="button" onClick={()=>void exitAccount().catch(e=>setError(e instanceof Error?e.message:'Não foi possível sair.'))} className="rounded-lg border border-slate-500 bg-slate-800 px-4 py-2 text-sm font-semibold text-white hover:bg-slate-700">Sair da conta</button>
+   </div>
+  </main>;
   return policyStatus==='accepted'
    ? <Context.Provider value={{profile:profile!,users,departments}}>{children}</Context.Provider>
    : <PolicyAcceptanceGate key={profile!.id} email={profile!.email} busy={policyBusy} onAccept={handlePolicyAcceptance}
