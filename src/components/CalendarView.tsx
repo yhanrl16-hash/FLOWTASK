@@ -49,7 +49,8 @@ export function buildProcessCalendarEvents(tasks: ProcessTask[]): CalendarEvent[
       }
     }
     const paymentConfirmed=task.payment?.status==='pago';
-    add(task.paymentDate, paymentConfirmed?'Pagamento · data informada (liquidado)':'Pagamento · data informada (pendente de confirmação)', 'pagamento', 'payment', task.payment?.amount, paymentConfirmed);
+    if(validDay(task.paymentDate)!==validDay(task.paymentAllocations?.provisioned?.paymentDate))
+      add(task.paymentDate, paymentConfirmed?'Pagamento · data informada (liquidado)':'Pagamento · data informada (pendente de confirmação)', 'pagamento', 'payment', task.payment?.amount, paymentConfirmed);
     if(task.payment?.dueDate && validDay(task.payment.dueDate)!==validDay(task.paymentDate))
       add(task.payment.dueDate, 'Pagamento · vencimento financeiro', 'pagamento', 'payment-due', task.payment.amount, paymentConfirmed);
     if(paymentConfirmed && task.payment?.paidAt && validDay(task.payment.paidAt)!==validDay(task.paymentDate))
