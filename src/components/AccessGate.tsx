@@ -39,6 +39,7 @@ export function AccessGate({children}:{children:React.ReactNode}){
  const [loginTermsAccepted,setLoginTermsAccepted]=useState(false);
  const [policyActionError,setPolicyActionError]=useState('');
  const [policyRetry,setPolicyRetry]=useState(0);
+ const [policyWaitExpired,setPolicyWaitExpired]=useState(false);
  useEffect(()=>{let unsubscribeProfile=()=>{};let unsubscribeDepartments=()=>{};let cancelled=false;let generation=0;
  const stop=onAuthStateChanged(auth,async user=>{const current=++generation;unsubscribeProfile();unsubscribeDepartments();setProfile(null);setDepartments([]);setUsers([]);setWaiting(true);setError('');setMustChangePassword(false);if(!user){setWaiting(false);return;}
  try{const token=await user.getIdTokenResult(true);if(token.claims.ft_password_change_required===true){if(!cancelled&&current===generation){setMustChangePassword(true);setWaiting(false);}return;}if(!user.emailVerified)throw Error('Confirme seu e-mail para continuar.');const claimStatus=await claimAccount();if(claimStatus==='pending')throw Error('Solicitação de acesso enviada ao administrador. Aguarde a aprovação e clique em “Já confirmei / verificar acesso novamente”.');if(cancelled||current!==generation)return;unsubscribeProfile=watchProfile(user.uid,p=>{setProfile(p);setWaiting(false);},e=>{setError(e.message);setWaiting(false);});unsubscribeDepartments=watchDepartments(setDepartments,e=>{setError(e.message);setProfile(null);setWaiting(false);});}catch(e){if(!cancelled&&current===generation){setError(e instanceof Error?e.message:'Falha ao validar acesso.');setWaiting(false);}}});
@@ -63,6 +64,15 @@ export function AccessGate({children}:{children:React.ReactNode}){
   }).finally(()=>window.clearTimeout(timeout));
   return()=>{cancelled=true;window.clearTimeout(timeout);};
  },[profile?.id,policyRetry]);
+ useEffect(()=>{
+  if(!profile?.id || policyCheck.uid!==profile.id || policyCheck.status!=='loading'){
+   setPolicyWaitExpired(false);
+   return;
+  }
+  setPolicyWaitExpired(false);
+  const timer=window.setTimeout(()=>setPolicyWaitExpired(true),15000);
+  return()=>window.clearTimeout(timer);
+ },[profile?.id,policyCheck.uid,policyCheck.status,policyRetry]);
  useEffect(()=>{
   if(!profile?.active || policyCheck.uid!==profile.id || policyCheck.status!=='accepted')return;
   return watchDirectory(profile.role==='Administrador',profile.department,setUsers,e=>setError(e.message),true);
@@ -99,8 +109,8 @@ export function AccessGate({children}:{children:React.ReactNode}){
  if(canAccess(profile,Boolean(auth.currentUser?.emailVerified&&auth.currentUser?.email?.toLowerCase()===profile?.email),departments)&&!error){
   const policyStatus=policyCheck.uid===profile!.id?policyCheck.status:'loading';
   if(policyStatus==='loading')return <main role="status" aria-live="polite" style={themeStyle} className="ft-auth-scene flex min-h-screen flex-col items-center justify-center gap-4 p-6 text-center text-white">
-   <p className="text-sm font-semibold">Verificando a ciência das políticas de privacidade e segurança...</p>
-   <p className="max-w-md text-xs text-slate-300">Se a consulta ao Firebase demorar, você pode tentar novamente ou sair com segurança. Nenhuma permissão é liberada sem validação.</p>
+   <p className="text-sm font-semibold">{policyWaitExpired?'A verificação do Firebase não respondeu.':'Verificando a ciência das políticas de privacidade e segurança...'}</p>
+   <p className="max-w-md text-xs text-slate-300">{policyWaitExpired?'A leitura do aceite permaneceu pendente por mais de 15 segundos. Confira a conexão com o Firestore e as regras publicadas. Nenhum acesso foi liberado.':'Se a consulta ao Firebase demorar, você pode tentar novamente ou sair com segurança. Nenhuma permissão é liberada sem validação.'}</p>
    <div className="flex flex-wrap justify-center gap-3">
     <button type="button" onClick={()=>{setPolicyActionError('');setPolicyRetry(v=>v+1);}} className="rounded-lg border border-indigo-400 bg-indigo-700 px-4 py-2 text-sm font-semibold text-white hover:bg-indigo-600">Verificar novamente</button>
     <button type="button" onClick={()=>void exitAccount().catch(e=>setError(e instanceof Error?e.message:'Não foi possível sair.'))} className="rounded-lg border border-slate-500 bg-slate-800 px-4 py-2 text-sm font-semibold text-white hover:bg-slate-700">Sair da conta</button>
