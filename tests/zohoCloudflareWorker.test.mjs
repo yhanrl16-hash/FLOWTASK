@@ -5,7 +5,7 @@ import {pathToFileURL} from 'node:url';
 const source=readFileSync('cloudflare/zoho-worker/src/index.js','utf8');
 for(const fragment of [
  "const PROJECT = 'flowtask-81d5f'",
- "const ORIGIN = 'https://flowtask.yhanrl16.workers.dev'",
+ "const ORIGIN = 'https://flowtask241.yhanrl16.workers.dev'",
  "const BASE = 'https://flowtask-zoho-api.yhanrl16.workers.dev'",
  "scope:'ZohoSheet.dataAPI.READ'",
  "return callback(request,env)",
@@ -37,12 +37,12 @@ const maliciousPreflight=await worker.fetch(new Request('https://flowtask-zoho-a
 assert.equal(maliciousPreflight.status,403);
 assert.equal(maliciousPreflight.headers.get('Access-Control-Allow-Origin'),null);
 const approvedPreflight=await worker.fetch(new Request('https://flowtask-zoho-api.yhanrl16.workers.dev/api/status',{
- method:'OPTIONS',headers:{Origin:'https://flowtask.yhanrl16.workers.dev'}
+ method:'OPTIONS',headers:{Origin:'https://flowtask241.yhanrl16.workers.dev'}
 }),{});
 assert.equal(approvedPreflight.status,204);
-assert.equal(approvedPreflight.headers.get('Access-Control-Allow-Origin'),'https://flowtask.yhanrl16.workers.dev');
+assert.equal(approvedPreflight.headers.get('Access-Control-Allow-Origin'),'https://flowtask241.yhanrl16.workers.dev');
 const wrongMethod=await worker.fetch(new Request('https://flowtask-zoho-api.yhanrl16.workers.dev/api/status',{
- method:'GET',headers:{Origin:'https://flowtask.yhanrl16.workers.dev'}
+ method:'GET',headers:{Origin:'https://flowtask241.yhanrl16.workers.dev'}
 }),{});
 assert.equal(wrongMethod.status,405);
 console.log('Worker Zoho: rotas, CORS, verificação JWT, política de acesso, AES-GCM, state one-time e leitura limitada OK.');
