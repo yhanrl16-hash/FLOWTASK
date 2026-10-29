@@ -55,6 +55,14 @@ export function buildProcessCalendarEvents(tasks: ProcessTask[]): CalendarEvent[
       add(task.payment.dueDate, 'Pagamento · vencimento financeiro', 'pagamento', 'payment-due', task.payment.amount, paymentConfirmed);
     if(paymentConfirmed && task.payment?.paidAt && validDay(task.payment.paidAt)!==validDay(task.paymentDate))
       add(task.payment.paidAt, 'Pagamento · liquidação confirmada', 'pagamento', 'payment-paid', task.payment.amount, true);
+    // Lembrete operacional único para encerrar o atendimento no CAPYS.
+    // O lançamento da data não comprova quitação nem encerra atendimento.
+    // Prioriza a data efetiva, quando existir, e senão a data do provisionado.
+    const capysReminderDate=paymentConfirmed && task.payment?.paidAt
+      ? task.payment.paidAt
+      : task.paymentAllocations?.provisioned?.paymentDate || task.paymentDate;
+    add(capysReminderDate,'Lembrete · fechar atendimento no CAPYS após conferir o pagamento',
+      'prazo','capys-close-after-payment');
     add(task.expectedEndAt, 'Prazo previsto do processo', 'prazo', 'process-deadline');
   }
   return events.sort((a, b) => a.date.localeCompare(b.date) || a.task.processNumber.localeCompare(b.task.processNumber));
