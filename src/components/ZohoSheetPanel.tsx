@@ -26,6 +26,8 @@ export function ZohoSheetPanel(){
  const [data,setData]=useState<ZohoRecords|null>(null);
  const [previewPage,setPreviewPage]=useState(0);
  const [columnFilter,setColumnFilter]=useState('');
+ const [inspectRow,setInspectRow]=useState<number|null>(null);
+ const [columnOrder,setColumnOrder]=useState('');
  const [busy,setBusy]=useState(false);
  const [error,setError]=useState('');
  const [message,setMessage]=useState('');
@@ -51,7 +53,7 @@ export function ZohoSheetPanel(){
   try{localStorage.setItem(TARGETS_KEY,JSON.stringify(next));setTargets(next);setTargetLink('');setTargetWorksheet('');setHeaderRow(2);setMessage('Vínculo local removido. Nenhum dado foi excluído da Zoho.');}
   catch{setError('Não foi possível salvar a alteração neste navegador.');}
  };
- const columns=useMemo(()=>data?(data.columns?.length?data.columns:Array.from(new Set(data.records.flatMap(x=>Object.keys(x))))).filter(x=>x.toLowerCase().includes(columnFilter.toLowerCase())):[],[data,columnFilter]);
+ const columns=useMemo(()=>{if(!data)return [];const keys=data.columns?.length?data.columns:Array.from(new Set(data.records.flatMap(x=>Object.keys(x))));const requested=columnOrder.split(',').map(v=>v.trim()).filter(Boolean);const ordered=[...requested.filter(k=>keys.includes(k)),...keys.filter(k=>!requested.includes(k))];return ordered.filter(x=>x.toLowerCase().includes(columnFilter.toLowerCase()));},[data,columnFilter,columnOrder]);
  const shownRows=useMemo(()=>data?.records.slice(previewPage*50,(previewPage+1)*50)||[],[data,previewPage]);
  const refresh=async()=>{
   try{const state=await zohoSheetStatus();setStatus(state.connected?'connected':'disconnected');}
@@ -105,7 +107,7 @@ export function ZohoSheetPanel(){
   setBusy(true);setError('');setMessage('');setData(null);
   try{
    const response=await readZohoSheet(extractZohoResourceId(item.link),item.worksheet,item.headerRow||2);
-   setData(response);setPreviewPage(0);if(response.records.length===0){setMessage('');setError(response.diagnostic||'A Zoho retornou zero registros. Isso não comprova que a planilha esteja vazia. Confira a estrutura da tabela e os logs da API.');}else setMessage('Consulta de '+activeCategory+' concluída: '+response.records.length+' registros encontrados.');
+   setData(response);setPreviewPage(0);setInspectRow(null);if(response.records.length===0){setMessage('');setError(response.diagnostic||'A Zoho retornou zero registros. Isso não comprova que a planilha esteja vazia. Confira a estrutura da tabela e os logs da API.');}else setMessage('Consulta de '+activeCategory+' concluída: '+response.records.length+' registros encontrados.');
   }catch(e){setError(e instanceof Error?e.message:'Falha ao consultar planilha vinculada.');}
   finally{setBusy(false);}
  };
@@ -181,7 +183,7 @@ export function ZohoSheetPanel(){
     </label>
    </div>
    <button type="submit" disabled={busy||!workbook.trim()||!worksheet.trim()} className="rounded-lg bg-blue-800 px-4 py-2 text-sm font-bold text-white disabled:opacity-50">Consultar registros</button>
-   <p className="text-xs text-slate-600">A primeira linha da aba deve conter nomes de colunas. Consulta paginada de até 5.000 registros; todas as colunas retornadas são exibidas. Nenhuma edição é feita. Nenhuma edição é feita na Zoho.</p>
+   <p className="text-xs text-slate-600">A primeira linha da aba deve conter nomes de colunas. Consulta paginada de até 5.000 registros; todas as colunas retornadas são exibidas. Nenhuma edição é feita na Zoho.</p>
   </form>}
   {busy&&<p role="status" className="text-sm text-indigo-700">Processando solicitação…</p>}
   {error&&<p role="alert" className="rounded-lg bg-rose-50 p-3 text-sm text-rose-800">{error}</p>}
@@ -190,15 +192,20 @@ export function ZohoSheetPanel(){
    <h3 className="font-semibold text-blue-950">Prévia da aba: {data.worksheet} ({data.records.length} registros)</h3>
    {data.truncated&&<p className="text-xs text-amber-800">Limite de segurança: 5.000 registros por consulta. Para volumes maiores, será necessária navegação no servidor.</p>}
    <div className="flex flex-wrap items-center gap-3"><label className="text-xs font-semibold">Filtrar colunas <input value={columnFilter} onChange={e=>setColumnFilter(e.target.value)} className="ml-2 rounded border p-2" placeholder="Nome da coluna"/></label><span className="text-xs text-slate-600">{columns.length} colunas · registros em ordem da linha original</span></div>
+   <details className="rounded border border-slate-300 bg-white p-3 text-slate-900"><summary className="cursor-pointer text-xs font-semibold">Organizar colunas e conferir dados</summary>
+    <label className="mt-2 block text-xs">Ordem prioritária dos cabeçalhos (separados por vírgula)<input value={columnOrder} onChange={e=>setColumnOrder(e.target.value)} className="mt-1 w-full rounded border p-2 text-sm" placeholder="CÓD. OBRA, CHAVE, LOTEAMENTO, VENDA"/></label>
+    <p className="mt-1 text-xs text-slate-600">A ordem de colunas nesta visualização é independente da ordem física da Zoho. Nenhum valor ou cabeçalho é alterado na planilha.</p>
+   </details>
    {!data.records.length?<p className="text-sm text-slate-600">Nenhum registro encontrado nesta aba.</p>:
    <div className="max-h-[470px] overflow-auto rounded-lg border">
     <table className="min-w-full border-collapse text-xs">
-     <thead className="sticky top-0 bg-slate-100"><tr>{columns.map(c=><th scope="col" key={c} className="whitespace-nowrap border border-slate-300 bg-slate-100 p-2 text-left text-slate-900">{c}</th>)}</tr></thead>
-     <tbody>{shownRows.map((row,index)=><tr key={previewPage*50+index} className="bg-white even:bg-slate-50">
+     <thead className="sticky top-0 bg-slate-100"><tr><th className="border bg-slate-100 p-2 text-slate-900">Linha</th>{columns.map(c=><th scope="col" key={c} className="whitespace-nowrap border border-slate-300 bg-slate-100 p-2 text-left text-slate-900">{c}</th>)}</tr></thead>
+     <tbody>{shownRows.map((row,index)=><tr key={previewPage*50+index} className="bg-white even:bg-slate-50"><td className="sticky left-0 border bg-white p-2"><button type="button" className="font-bold text-blue-700 underline" onClick={()=>setInspectRow(previewPage*50+index)}>{String(row.row_index??previewPage*50+index+1)}</button></td>
       {columns.map(col=><td key={col} className="max-w-[240px] whitespace-pre-wrap break-words border border-slate-200 p-2 text-slate-900">{String(row[col]??'')}</td>)}
      </tr>)}</tbody>
     </table>
    </div>}
+   {inspectRow!==null&&data.records[inspectRow]&&<section className="space-y-2 rounded border border-indigo-300 bg-white p-3 text-slate-900"><div className="flex items-center justify-between"><h4 className="text-sm font-bold">Conferência da linha {String(data.records[inspectRow].row_index??inspectRow+1)}</h4><button type="button" className="text-xs underline" onClick={()=>setInspectRow(null)}>Fechar</button></div><p className="text-xs text-slate-600">Todos os campos que a API devolveu para esta linha, sem reorganizar valores:</p><dl className="grid gap-2 sm:grid-cols-2">{Object.entries(data.records[inspectRow]).map(([key,value])=><div key={key} className="border-b pb-1"><dt className="text-xs font-semibold">{key}</dt><dd className="break-words text-xs">{String(value??'')}</dd></div>)}</dl></section>}
    {data.records.length>50&&<div className="flex items-center gap-3"><button type="button" disabled={previewPage===0} onClick={()=>setPreviewPage(v=>Math.max(0,v-1))} className="rounded border px-3 py-1 text-xs disabled:opacity-40">Anterior</button><span className="text-xs">Página {previewPage+1} de {Math.ceil(data.records.length/50)}</span><button type="button" disabled={(previewPage+1)*50>=data.records.length} onClick={()=>setPreviewPage(v=>v+1)} className="rounded border px-3 py-1 text-xs disabled:opacity-40">Próxima</button></div>}
   </div>}
   <p className="text-xs text-amber-800">A conexão Zoho utiliza Cloudflare Workers Free, não Firebase Cloud Functions. Publique o código OAuth do Worker, execute o esquema D1 e configure os Secrets. Não informe Client Secret ou refresh token aqui.</p>
