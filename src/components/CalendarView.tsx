@@ -42,14 +42,14 @@ export function buildProcessCalendarEvents(tasks: ProcessTask[]): CalendarEvent[
     const allocationLabels={iptu:'IPTU',costs:'Custas',provisioned:'Provisionado'};
     for(const key of ['iptu','costs','provisioned'] as const){
       const allocation=task.paymentAllocations?.[key];
-      if(allocation?.paymentDate){
+      if(allocation?.paymentDate && allocation.scheduleConfirmed===true){
         add(allocation.paymentDate,'Pagamento previsto · '+allocationLabels[key]+
           (allocation.paymentProcessNumber?' · Proc. '+allocation.paymentProcessNumber:''),'pagamento',
           'allocation-'+key,allocation.amount);
       }
     }
     const paymentConfirmed=task.payment?.status==='pago';
-    if(validDay(task.paymentDate)!==validDay(task.paymentAllocations?.provisioned?.paymentDate))
+    if(!task.paymentAllocations?.provisioned && validDay(task.paymentDate))
       add(task.paymentDate, paymentConfirmed?'Pagamento · data informada (liquidado)':'Pagamento · data informada (pendente de confirmação)', 'pagamento', 'payment', task.payment?.amount, paymentConfirmed);
     if(task.payment?.dueDate && validDay(task.payment.dueDate)!==validDay(task.paymentDate))
       add(task.payment.dueDate, 'Pagamento · vencimento financeiro', 'pagamento', 'payment-due', task.payment.amount, paymentConfirmed);
@@ -60,7 +60,7 @@ export function buildProcessCalendarEvents(tasks: ProcessTask[]): CalendarEvent[
     // Prioriza a data efetiva, quando existir, e senão a data do provisionado.
     const capysReminderDate=paymentConfirmed && task.payment?.paidAt
       ? task.payment.paidAt
-      : task.paymentAllocations?.provisioned?.paymentDate || task.paymentDate;
+      : task.paymentAllocations?.provisioned?.scheduleConfirmed===true ? task.paymentAllocations.provisioned.paymentDate : (!task.paymentAllocations?.provisioned ? task.paymentDate : undefined);
     add(capysReminderDate,'Lembrete · fechar atendimento no CAPYS após conferir o pagamento',
       'prazo','capys-close-after-payment');
     add(task.expectedEndAt, 'Prazo previsto do processo', 'prazo', 'process-deadline');
