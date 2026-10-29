@@ -11,6 +11,17 @@ const oauthStatus=httpsCallable<Record<string,never>,{connected:boolean}>(functi
 const oauthToken=httpsCallable<Record<string,never>,{accessToken:string}>(functions,'calendarOAuthToken');
 const oauthDisconnect=httpsCallable<Record<string,never>,{connected:boolean}>(functions,'calendarOAuthDisconnect');
 const calendarApi='https://www.googleapis.com/calendar/v3';
+function calendarError(e:unknown):string{
+ const error=e as {code?:string;message?:string;details?:unknown};
+ const code=String(error?.code||'');
+ if(code.includes('not-found'))return 'A função de conexão do Google Calendar não está publicada no Firebase. Publique as Cloud Functions.';
+ if(code.includes('unauthenticated'))return 'Sua sessão do FLOWTASK expirou. Entre novamente e tente conectar.';
+ if(code.includes('permission-denied'))return 'Sua conta não possui permissão ativa para esta integração.';
+ if(code.includes('failed-precondition'))return error.message||'Credenciais OAuth do Google Calendar não configuradas ou autorização revogada.';
+ if(code.includes('unavailable')||code.includes('deadline-exceeded'))return 'O Firebase está indisponível ou demorou a responder. Verifique a implantação e tente novamente.';
+ if(code.includes('internal')||/internal\s*\[0\]/i.test(String(error?.message||'')))return 'Erro interno da função Firebase. Confira os logs de calendarOAuthStart/calendarOAuthStatus e a configuração de secrets e IAM no Firebase.';
+ return error?.message||'Falha na conexão com o Google Calendar. Confira os logs do Firebase.';
+}
 async function googleGet(path:string,token:string){
  const response=await fetch(calendarApi+path,{headers:{Authorization:'Bearer '+token}});
  if(!response.ok){if(response.status===401)throw Error('Autorização expirada. Conecte novamente.');throw Error('Google Calendar retornou erro HTTP '+response.status+'. Verifique a permissão da API.');}
@@ -78,7 +89,7 @@ export function GoogleCalendarConnection({year,month,onEvents,manualEvents}:{yea
  const refresh=useCallback(async(accessToken:string,id:string,y:number,m:number)=>{
   if(!connected)return;
   setBusy(true);setError('');
-  try{await fetchEvents(await access(),id,y,m);}catch(e){if(alive.current){onEvents([]);setCount(0);setError(e instanceof Error?e.message:String(e));}}
+  try{await fetchEvents(await access(),id,y,m);}catch(e){if(alive.current){onEvents([]);setCount(0);setError(calendarError(e));}}
   finally{if(alive.current)setBusy(false);}
  },[access,connected,fetchEvents,onEvents]);
  useEffect(()=>{void refresh(token.current,calendar,year,month);},[year,month,calendar,refresh]);
