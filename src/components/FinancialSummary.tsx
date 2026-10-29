@@ -95,15 +95,15 @@ export function FinancialSummary({source,paymentAllocations,onPaymentAllocations
     </tr>}
     {summary.installments.filter(p=>Math.round(p.amount*100)!==0).map((p,i)=><tr key={p.id||i} className="border-b border-slate-100">
      <td className="p-2">{p.installment||`Parcela ${i+1}`}{p.includedInCharges&&<span className="block text-[10px]">Já incluída no IPTU/custas — não abate novamente</span>}</td>
-     <td colSpan={3} className="p-2">{p.dueDate?'Vencimento: '+p.dueDate.split('-').reverse().join('/'):''}</td>
+     <td colSpan={4} className="p-2">{p.dueDate?'Vencimento: '+p.dueDate.split('-').reverse().join('/'):''}</td>
      <td className="p-2 text-right whitespace-nowrap">{formatBRL(p.amount)}</td>
     </tr>)}
     {Math.round(summary.discountedRevenueTotal*100)!==0&&<tr>
-     <td colSpan={4} className="p-2">Outras receitas marcadas para desconto</td>
+     <td colSpan={5} className="p-2">Outras receitas marcadas para desconto</td>
      <td className="p-2 text-right whitespace-nowrap">{formatBRL(summary.discountedRevenueTotal)}</td>
     </tr>}
     <tr className="font-bold">
-     <td colSpan={4} className="p-2">Total a descontar</td>
+     <td colSpan={5} className="p-2">Total a descontar</td>
      <td className="p-2 text-right whitespace-nowrap">{formatBRL(summary.deductionsTotal)}</td>
     </tr>
    </tbody>
