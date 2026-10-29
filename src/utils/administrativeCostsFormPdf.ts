@@ -39,12 +39,12 @@ export function buildAdministrativeCostsFormPDF(task:ProcessTask,requester='',em
  const cell=(str:string,x:number,y:number,width:number,height:number,bold=false)=>{
   let size=8;doc.setFont('helvetica',bold?'bold':'normal');doc.setFontSize(size);
   while(size>4&&doc.splitTextToSize(str,width).length*size*.41>height){size-=.25;doc.setFontSize(size);}
-  t(str,x,y,size,bold,width,'center');
+  t(str,x+width/2,y+height/2-1,size,bold,width-3,'center');
  };
  type Row={label:string;value:number};
  const wrap=(side:FormCharge['side']):Row[]=>charges.filter(row=>row.side===side).flatMap(row=>{
   doc.setFont('helvetica','normal');doc.setFontSize(7.5);
-  const lines=doc.splitTextToSize(row.label,side==='admin'?51:54) as string[];
+  const lines=doc.splitTextToSize(row.label,55) as string[];
   const result:Row[]=[];for(let i=0;i<lines.length;i+=2)result.push({label:lines.slice(i,i+2).join('\n'),value:i===0?row.value:0});
   return result;
  });
@@ -66,18 +66,22 @@ export function buildAdministrativeCostsFormPDF(task:ProcessTask,requester='',em
   t('CLIENTE',14,71.2,8,true,34);cell(text(task.clientName).toUpperCase(),106.4,69.3,110,6);
   t('MOTIVO DA BAIXA',14,83,8,true,34);t('VENDA CANCELADA',106.4,83,8,false,110,'center');
   t('VENDA',179.9,67,9,true,31,'center');cell(sale||'NÃO INFORMADA',179.9,80,30,9,true);
+  // Colunas rigorosamente simétricas: 88 mm / vão 7,5 mm / 88 mm.
+  const colLeft=13,colGap=7.5,colWidth=88,colRight=colLeft+colWidth+colGap;
+  const typeWidth=60,valueWidth=colWidth-typeWidth;
+  const dividerLeft=colLeft+typeWidth,dividerRight=colRight+typeWidth;
   rect(13,93.5,183.5,70.5);line(13,100.5,196.5,100.5);
-  doc.setFillColor(190,190,190);doc.rect(98.5,100.5,7.6,63.5,'F');
-  rect(13,100.5,85.5,63.5);rect(106.1,100.5,90.4,63.5);
-  line(13,107.6,98.5,107.6);line(106.1,107.6,196.5,107.6);line(13,114.8,98.5,114.8);line(106.1,114.8,196.5,114.8);
-  line(67.9,107.6,67.9,164);line(163.3,107.6,163.3,164);
+  doc.setFillColor(190,190,190);doc.rect(colLeft+colWidth,100.5,colGap,63.5,'F');
+  rect(colLeft,100.5,colWidth,63.5);rect(colRight,100.5,colWidth,63.5);
+  line(colLeft,107.6,colLeft+colWidth,107.6);line(colRight,107.6,colRight+colWidth,107.6);line(colLeft,114.8,colLeft+colWidth,114.8);line(colRight,114.8,colRight+colWidth,114.8);
+  line(dividerLeft,107.6,dividerLeft,164);line(dividerRight,107.6,dividerRight,164);
   t('Descrição da(s) Custa(s)',104.7,98.5,9,true,180,'center');
-  t('CUSTA - ADMINISTRADORA',55.7,105.5,8,true,83,'center');t('CUSTA - OBRAS',151.3,105.5,8,true,88,'center');
-  t('TIPO',40.4,112.7,8,true,53,'center');t('VALOR',83.2,112.7,8,true,29,'center');t('TIPO',134.7,112.7,8,true,55,'center');t('VALOR',179.9,112.7,8,true,31,'center');
+  t('CUSTA - ADMINISTRADORA',colLeft+colWidth/2,105.5,8,true,colWidth-4,'center');t('CUSTA - OBRAS',colRight+colWidth/2,105.5,8,true,colWidth-4,'center');
+  t('TIPO',colLeft+typeWidth/2,112.7,8,true,typeWidth-2,'center');t('VALOR',dividerLeft+valueWidth/2,112.7,8,true,valueWidth-2,'center');t('TIPO',colRight+typeWidth/2,112.7,8,true,typeWidth-2,'center');t('VALOR',dividerRight+valueWidth/2,112.7,8,true,valueWidth-2,'center');
   const render=(rows:Row[],x:number,valueX:number,width:number)=>rows.slice(page*perPage,(page+1)*perPage).forEach((row,i)=>{
    const y=119+i*6.2;t(row.label,x,y,7.5,false,width);if(row.value)t(money(row.value),valueX,y,7.5,false,29,'right');
   });
-  render(left,14,97.4,51);render(right,107.1,195.4,54);
+  render(left,colLeft+1,colLeft+colWidth-1,55);render(right,colRight+1,colRight+colWidth-1,55);
   const pageSum=[...left.slice(page*perPage,(page+1)*perPage),...right.slice(page*perPage,(page+1)*perPage)].reduce((sum,row)=>sum+Math.round(row.value*100),0)/100;
   t(page===pages-1?(pages>1?'TOTAL GERAL':'TOTAL'):'TOTAL NESTA FOLHA',157,169,9,true,48,'right');t(money(page===pages-1?total:pageSum),195.4,169,9,true,36,'right');
   rect(13,178.3,183.5,26.3);line(13,185.5,196.5,185.5);line(67.9,178.3,67.9,204.6);line(106.1,178.3,106.1,204.6);
