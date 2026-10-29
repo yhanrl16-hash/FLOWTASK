@@ -1,4 +1,5 @@
 import React,{useCallback,useEffect,useRef,useState} from 'react';
+import type {PersonalCalendarEvent} from './CalendarView';
 
 export type GoogleCalendarEntry={id:string;date:string;time:string;title:string;description:string;url:string};
 type TokenResponse={access_token?:string;error?:string};
@@ -24,9 +25,14 @@ async function googleGet(path:string,token:string){
  if(!response.ok){if(response.status===401)throw Error('Autorização expirada. Conecte novamente.');throw Error('Google Calendar retornou erro HTTP '+response.status+'. Verifique a permissão da API.');}
  return response.json() as Promise<unknown>;
 }
-type GoogleCalendar={id:string;summary?:string;primary?:boolean};
+type GoogleCalendar={id:string;summary?:string;primary?:boolean;accessRole?:string};
+type LinkedEvent={id:string;calendarId:string;googleId:string;fingerprint:string};
+const linkKey='flowtask_google_event_links_v1';
+const readLinks=():LinkedEvent[]=>{try{const value:unknown=JSON.parse(localStorage.getItem(linkKey)||'[]');return Array.isArray(value)?value.filter((v):v is LinkedEvent=>isRecord(v)&&typeof v.id==='string'&&typeof v.calendarId==='string'&&typeof v.googleId==='string'&&typeof v.fingerprint==='string'):[];}catch{return [];}};
+const eventFingerprint=(e:PersonalCalendarEvent)=>JSON.stringify([e.title,e.date,e.time,e.description]);
+const eventPayload=(e:PersonalCalendarEvent)=>{const endDate=new Date(e.date+'T12:00:00');endDate.setDate(endDate.getDate()+1);const nextDate=[endDate.getFullYear(),String(endDate.getMonth()+1).padStart(2,'0'),String(endDate.getDate()).padStart(2,'0')].join('-');return{summary:e.title,description:e.description,start:e.time?{dateTime:new Date(e.date+'T'+e.time+':00').toISOString()}:{date:e.date},end:e.time?{dateTime:new Date(new Date(e.date+'T'+e.time+':00').getTime()+60*60000).toISOString()}:{date:nextDate},extendedProperties:{private:{flowtaskManualId:e.id}}};};
 const isRecord=(x:unknown):x is Record<string,unknown>=>typeof x==='object'&&x!==null;
-export function GoogleCalendarConnection({year,month,onEvents}:{year:number;month:number;onEvents:(events:GoogleCalendarEntry[])=>void}){
+export function GoogleCalendarConnection({year,month,onEvents,manualEvents}:{year:number;month:number;onEvents:(events:GoogleCalendarEntry[])=>void;manualEvents:PersonalCalendarEvent[]}){
  const token=useRef('');
  const client=useRef<TokenClient|null>(null);
  const alive=useRef(true);
@@ -36,6 +42,8 @@ export function GoogleCalendarConnection({year,month,onEvents}:{year:number;mont
  const [busy,setBusy]=useState(false);
  const [error,setError]=useState('');
  const [count,setCount]=useState(0);
+ const [links,setLinks]=useState(readLinks);
+ const [syncMessage,setSyncMessage]=useState('');
  const fetchEvents=useCallback(async(accessToken:string,id:string,y:number,m:number)=>{
   const begin=new Date(y,m,1).toISOString(),end=new Date(y,m+1,1).toISOString();
   const entries:GoogleCalendarEntry[]=[];
@@ -74,7 +82,7 @@ export function GoogleCalendarConnection({year,month,onEvents}:{year:number;mont
   setBusy(true);setError('');
   try{
    await loadIdentity();
-   if(!client.current)client.current=window.google!.accounts.oauth2.initTokenClient({client_id:CLIENT_ID,scope:'https://www.googleapis.com/auth/calendar.readonly',callback:response=>{
+   if(!client.current)client.current=window.google!.accounts.oauth2.initTokenClient({client_id:CLIENT_ID,scope:'https://www.googleapis.com/auth/calendar.readonly https://www.googleapis.com/auth/calendar.events',callback:response=>{
     if(response.error||!response.access_token){setBusy(false);setError('O Google não concedeu acesso de leitura: '+(response.error||'autorização não concluída'));return;}
     token.current=response.access_token;setConnected(true);
     void (async()=>{try{
@@ -86,13 +94,40 @@ export function GoogleCalendarConnection({year,month,onEvents}:{year:number;mont
    client.current.requestAccessToken({prompt:token.current?'':'consent'});
   }catch(e){setError(e instanceof Error?e.message:String(e));setBusy(false);}
  };
+ const syncToGoogle=async()=>{
+  if(!token.current||busy)return;
+  const current=calendars.find(c=>c.id===calendar);
+  if(current?.accessRole==='reader'||current?.accessRole==='freeBusyReader'){setError('Essa agenda não permite gravação. Selecione uma agenda com permissão de edição.');return;}
+  const pending=manualEvents.filter(e=>{const link=links.find(l=>l.id===e.id&&l.calendarId===calendar);return !link||link.fingerprint!==eventFingerprint(e);});
+  if(!pending.length){setSyncMessage('Os eventos manuais já estão sincronizados nesta agenda.');return;}
+  if(!window.confirm('Enviar '+pending.length+' evento(s) manual(is) do FLOWTASK para a agenda selecionada? Eventos existentes vinculados serão atualizados.'))return;
+  setBusy(true);setError('');setSyncMessage('');
+  let next=[...links];let success=0;
+  try{
+   for(const event of pending){
+    const link=next.find(l=>l.id===event.id&&l.calendarId===calendar);
+    const url=calendarApi+'/calendars/'+encodeURIComponent(calendar)+'/events'+(link?'/'+encodeURIComponent(link.googleId):'');
+    const response=await fetch(url,{method:link?'PATCH':'POST',headers:{Authorization:'Bearer '+token.current,'Content-Type':'application/json'},body:JSON.stringify(eventPayload(event))});
+    if(!response.ok)throw new Error('Falha ao enviar "'+event.title+'" (HTTP '+response.status+'). Os eventos já enviados foram preservados.');
+    const result=await response.json() as {id?:string};
+    if(!result.id)throw Error('Google não retornou um ID de evento.');
+    next=next.filter(l=>!(l.id===event.id&&l.calendarId===calendar));
+    next.push({id:event.id,calendarId:calendar,googleId:result.id,fingerprint:eventFingerprint(event)});
+    localStorage.setItem(linkKey,JSON.stringify(next));setLinks([...next]);success++;
+   }
+   setSyncMessage(success+' evento(s) enviado(s) ao Google Calendar.');
+   await refresh(token.current,calendar,year,month);
+  }catch(e){setError(e instanceof Error?e.message:String(e));}
+  finally{setBusy(false);}
+ };
  const disconnect=()=>{
   const old=token.current;token.current='';setConnected(false);setCalendars([]);setCount(0);onEvents([]);setError('');
   if(old&&window.google?.accounts.oauth2)window.google.accounts.oauth2.revoke(old,()=>{});
  };
  return <section className="rounded-xl border border-blue-200 bg-white p-4" aria-label="Integração Google Calendar somente leitura">
-  <div className="flex flex-wrap items-center justify-between gap-3"><div><h2 className="font-bold text-blue-950">Google Calendar · Somente leitura</h2><p className="text-xs text-slate-600">Google → FLOWTASK. Nenhum evento é criado, alterado ou excluído no Google.</p></div><div className="flex flex-wrap gap-2">{connected?<><button type="button" disabled={busy} onClick={()=>void refresh(token.current,calendar,year,month)} className="rounded-lg border px-3 py-2 text-xs font-semibold">Atualizar</button><button type="button" onClick={disconnect} className="rounded-lg border border-rose-300 px-3 py-2 text-xs text-rose-700">Desconectar</button></>:<button type="button" onClick={()=>void connect()} disabled={busy||!CLIENT_ID} className="rounded-lg bg-blue-700 px-3 py-2 text-xs font-semibold text-white disabled:opacity-50">Conectar Google Calendar</button>}</div></div>
+  <div className="flex flex-wrap items-center justify-between gap-3"><div><h2 className="font-bold text-blue-950">Google Calendar · Integração bidirecional</h2><p className="text-xs text-slate-600">Google → FLOWTASK: leitura dos eventos. FLOWTASK → Google: envio e atualização dos eventos manuais mediante confirmação.</p></div><div className="flex flex-wrap gap-2">{connected?<><button type="button" disabled={busy} onClick={()=>void refresh(token.current,calendar,year,month)} className="rounded-lg border px-3 py-2 text-xs font-semibold">Atualizar</button><button type="button" onClick={disconnect} className="rounded-lg border border-rose-300 px-3 py-2 text-xs text-rose-700">Desconectar</button></>:<button type="button" onClick={()=>void connect()} disabled={busy||!CLIENT_ID} className="rounded-lg bg-blue-700 px-3 py-2 text-xs font-semibold text-white disabled:opacity-50">Conectar Google Calendar</button>}</div></div>
   {connected&&<div className="mt-3 flex flex-wrap items-center gap-3"><label className="text-xs text-slate-700">Agenda <select value={calendar} onChange={e=>setCalendar(e.target.value)} className="ml-2 rounded border p-2">{calendars.map(c=><option key={c.id} value={c.id}>{c.summary||c.id}</option>)}</select></label><span className="text-xs text-slate-600">{busy?'Consultando agenda...':count+' eventos neste mês'}</span></div>}
+  {connected&&<div className="mt-3 space-y-2 rounded-lg border border-slate-200 p-3"><p className="text-xs font-semibold text-slate-800">Enviar eventos manuais do FLOWTASK ao Google</p><p className="text-xs text-slate-600">Só eventos criados manualmente no FLOWTASK são enviados, mediante sua confirmação. Prazos e pagamentos de processos não são publicados automaticamente. Exclusões no FLOWTASK não excluem eventos no Google.</p><button type="button" disabled={busy||!manualEvents.length} onClick={()=>void syncToGoogle()} className="rounded-lg bg-emerald-700 px-3 py-2 text-xs font-semibold text-white disabled:opacity-50">Enviar / atualizar eventos manuais</button>{syncMessage&&<p role="status" className="text-xs text-emerald-800">{syncMessage}</p>}</div>}
   {!CLIENT_ID&&<p className="mt-2 text-xs text-amber-800">Adicione VITE_GOOGLE_CALENDAR_CLIENT_ID às variáveis de compilação do Cloudflare e publique a versão atualizada.</p>}
   {error&&<p role="alert" className="mt-2 text-xs font-semibold text-rose-700">{error}</p>}
   <p className="mt-2 text-xs text-slate-500">O token de acesso fica apenas na memória desta aba e não é enviado ao Firestore. Ao recarregar a página, conecte novamente.</p>
