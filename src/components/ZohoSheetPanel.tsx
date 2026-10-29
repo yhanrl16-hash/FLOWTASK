@@ -3,15 +3,50 @@ import React,{useEffect,useMemo,useState} from 'react';
 import {disconnectZohoSheet,extractZohoResourceId,readZohoSheet,startZohoSheet,zohoSheetStatus} from '../services/zohoSheet';
 import type {ZohoRecords} from '../services/zohoSheet';
 
+type SheetTarget={category:string;link:string;worksheet:string};
+const CATEGORY_OPTIONS=['Distrato Unilateral','Distrato Bilateral','Acordo Jurídico'];
+const TARGETS_KEY='flowtask_zoho_targets_v1';
+const readTargets=():SheetTarget[]=>{
+ try{
+  const parsed:unknown=JSON.parse(localStorage.getItem(TARGETS_KEY)||'[]');
+  return Array.isArray(parsed)?parsed.filter((x):x is SheetTarget=>Boolean(x&&typeof x.category==='string'&&typeof x.link==='string'&&typeof x.worksheet==='string')):[];
+ }catch{return [];}
+};
+
 /** Isolated read-only Zoho Sheet integration. No credential or imported value is saved in the browser. */
 export function ZohoSheetPanel(){
  const [status,setStatus]=useState<'checking'|'connected'|'disconnected'|'error'>('checking');
  const [workbook,setWorkbook]=useState('');
+ const [targets,setTargets]=useState<SheetTarget[]>(readTargets);
+ const [activeCategory,setActiveCategory]=useState(CATEGORY_OPTIONS[0]);
+ const [targetLink,setTargetLink]=useState('');
+ const [targetWorksheet,setTargetWorksheet]=useState('');
  const [worksheet,setWorksheet]=useState('');
  const [data,setData]=useState<ZohoRecords|null>(null);
  const [busy,setBusy]=useState(false);
  const [error,setError]=useState('');
  const [message,setMessage]=useState('');
+ const selectCategory=(category:string)=>{
+  setActiveCategory(category);
+  const existing=targets.find(x=>x.category===category);
+  setTargetLink(existing?.link||'');setTargetWorksheet(existing?.worksheet||'');
+  if(existing){setWorkbook(existing.link);setWorksheet(existing.worksheet);}
+ };
+ const saveTarget=()=>{
+  try{
+   extractZohoResourceId(targetLink);
+   if(!targetWorksheet.trim())throw Error('Informe o nome da aba da planilha.');
+   const next=[...targets.filter(x=>x.category!==activeCategory),{category:activeCategory,link:targetLink.trim(),worksheet:targetWorksheet.trim()}];
+   localStorage.setItem(TARGETS_KEY,JSON.stringify(next));setTargets(next);
+   setWorkbook(targetLink.trim());setWorksheet(targetWorksheet.trim());
+   setError('');setMessage('Planilha de '+activeCategory+' cadastrada neste navegador.');
+  }catch(e){setError(e instanceof Error?e.message:'Não foi possível salvar o vínculo.');}
+ };
+ const removeTarget=()=>{
+  const next=targets.filter(x=>x.category!==activeCategory);
+  try{localStorage.setItem(TARGETS_KEY,JSON.stringify(next));setTargets(next);setTargetLink('');setTargetWorksheet('');setMessage('Vínculo local removido. Nenhum dado foi excluído da Zoho.');}
+  catch{setError('Não foi possível salvar a alteração neste navegador.');}
+ };
  const columns=useMemo(()=>data?Array.from(new Set(data.records.flatMap(x=>Object.keys(x)))).slice(0,20):[],[data]);
  const refresh=async()=>{
   try{const state=await zohoSheetStatus();setStatus(state.connected?'connected':'disconnected');}
@@ -87,6 +122,29 @@ export function ZohoSheetPanel(){
    {status!=='connected'&&<button type="button" disabled={busy||status==='checking'} onClick={()=>void connect()} className="rounded-lg bg-indigo-700 px-4 py-2 text-sm font-semibold text-white disabled:opacity-50">Conectar Zoho Sheet</button>}
    {status==='connected'&&<button type="button" disabled={busy} onClick={()=>void disconnect()} className="rounded-lg border border-rose-400 px-4 py-2 text-sm font-semibold text-rose-700 disabled:opacity-50">Desconectar Zoho</button>}
    <button type="button" disabled={busy} onClick={()=>void refresh()} className="rounded-lg border px-4 py-2 text-sm text-slate-700 disabled:opacity-50">Verificar conexão</button>
+  </div>
+  <div className="space-y-3 rounded-lg border border-indigo-200 bg-indigo-50 p-4">
+   <h3 className="text-sm font-bold text-indigo-950">Planilhas por tipo de processo</h3>
+   <p className="text-xs text-slate-700">Configure um link e uma aba para cada categoria. Os vínculos ficam salvos somente neste navegador; não há backup ou gravação automática na Zoho nesta etapa.</p>
+   <label className="block text-sm font-semibold text-slate-800">Tipo de processo
+    <select value={activeCategory} onChange={e=>selectCategory(e.target.value)} className="mt-1 w-full rounded-lg border border-slate-300 bg-white p-2 text-sm">
+     {CATEGORY_OPTIONS.map(cat=><option key={cat} value={cat}>{cat}</option>)}
+    </select>
+   </label>
+   <div className="grid gap-3 sm:grid-cols-2">
+    <label className="block text-sm font-semibold text-slate-800">Link ou ID da planilha
+     <input value={targetLink} onChange={e=>setTargetLink(e.target.value)} placeholder="https://sheet.zoho.com/sheet/open/..." className="mt-1 w-full rounded-lg border border-slate-300 bg-white p-2 text-sm"/>
+    </label>
+    <label className="block text-sm font-semibold text-slate-800">Nome exato da aba
+     <input maxLength={100} value={targetWorksheet} onChange={e=>setTargetWorksheet(e.target.value)} placeholder="Ex.: Sheet1" className="mt-1 w-full rounded-lg border border-slate-300 bg-white p-2 text-sm"/>
+    </label>
+   </div>
+   <div className="flex flex-wrap gap-2">
+    <button type="button" onClick={saveTarget} className="rounded-lg bg-indigo-700 px-3 py-2 text-xs font-bold text-white">Salvar vínculo</button>
+    {targets.some(x=>x.category===activeCategory)&&<button type="button" onClick={removeTarget} className="rounded-lg border border-rose-300 px-3 py-2 text-xs font-semibold text-rose-700">Remover vínculo</button>}
+    {status==='connected'&&<button type="button" onClick={()=>{const item=targets.find(x=>x.category===activeCategory);if(item){setWorkbook(item.link);setWorksheet(item.worksheet);setMessage('Planilha selecionada. Clique em Consultar registros abaixo.');}}} className="rounded-lg border border-indigo-400 px-3 py-2 text-xs font-semibold text-indigo-900">Usar na consulta</button>}
+   </div>
+   <div className="space-y-1">{CATEGORY_OPTIONS.map(category=><p key={category} className="text-xs text-slate-700"><strong>{category}:</strong> {targets.some(x=>x.category===category)?'Vínculo configurado neste navegador':'Não configurado'}</p>)}</div>
   </div>
   {status==='connected'&&<form onSubmit={e=>void read(e)} className="space-y-3 rounded-lg border border-indigo-200 bg-indigo-50 p-4">
    <h3 className="font-semibold text-blue-950">Visualizar registros de uma planilha</h3>
