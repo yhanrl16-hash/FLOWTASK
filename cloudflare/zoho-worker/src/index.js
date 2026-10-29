@@ -154,7 +154,7 @@ async function api(request,env,path) {
    console.info('Zoho records: token recuperado; iniciando chamada da planilha');
    const url='https://'+REGIONS[conn.accounts_host]+'/api/v2/'+encodeURIComponent(resourceId);
    const response=await fetch(url,{method:'POST',headers:{Authorization:'Zoho-oauthtoken '+token,'Content-Type':'application/x-www-form-urlencoded'},
-     body:new URLSearchParams({method:'worksheet.records.fetch',worksheet_name:worksheet}),redirect:'error'});
+     body:new URLSearchParams({method:'worksheet.records.fetch',worksheet_name:worksheet}),redirect:'manual'});
    console.info('Zoho records: resposta HTTP recebida',response.status);
    if(!response.ok)throw error(502,'Falha ao consultar a planilha privada no Zoho.');
    const text=await response.text();
