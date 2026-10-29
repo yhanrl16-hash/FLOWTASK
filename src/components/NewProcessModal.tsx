@@ -1171,7 +1171,7 @@ export const NewProcessModal: React.FC<NewProcessModalProps> = ({
               </div>
 
               {/* ALERTA DE VALIDAÇÃO DE VISTORIA (≥ 30 DIAS = VENCIDA) */}
-              {!registerCompleted && category !== 'Distrato Bilateral' && (inspectionValidation.isExpired ? (
+              {!registerCompleted && (inspectionValidation.isExpired ? (
                 <div className="p-3.5 bg-red-50 border-2 border-red-500 rounded-xl text-xs text-red-900 flex items-start gap-2.5">
                   <AlertOctagon className="w-5 h-5 text-red-600 shrink-0 mt-0.5" />
                   <div>
@@ -1193,7 +1193,7 @@ export const NewProcessModal: React.FC<NewProcessModalProps> = ({
               ))}
 
               <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-                {category !== 'Distrato Bilateral' && (<div>
+                {(<div>
                   <label className="block text-[10px] font-bold text-slate-700 mb-1">
                     {registerCompleted?'Data da foto (opcional)':'Data em que foi Tirada a Foto *'}
                   </label>
@@ -1206,13 +1206,13 @@ export const NewProcessModal: React.FC<NewProcessModalProps> = ({
                     required={!registerCompleted}
                   />
                 </div>)}
-                    {category !== 'Distrato Bilateral' && (
+                    {(
                       <label className="block text-[11px] font-bold text-slate-700">
                         Cliente inadimplente desde
                         <input data-collab-field="admin.defaultingSinceDate" type="date" value={defaultingSinceDate} onChange={e => setDefaultingSinceDate(e.target.value)} className="mt-1 w-full text-xs p-2 bg-slate-50 border border-slate-300 rounded-lg" />
                       </label>
                     )}
-                {category !== 'Distrato Bilateral' && (
+                {(
                   <label className="block text-[11px] font-bold text-slate-700">
                     Possui foto da vistoria no sistema?
                     <SearchableSelect
