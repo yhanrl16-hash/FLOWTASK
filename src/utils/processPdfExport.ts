@@ -650,7 +650,7 @@ export function exportArchiveRemittancePDF(tasks: ProcessTask[], singleProcessNu
     currentY = 25;
   }
 
-  for (const task of targetTasks) currentY = appendProcessChecklist(doc, task, currentY);
+  // Remessas para Arquivo e Financeiro não incluem checklist individual.
   if (currentY > pageHeight - 60) { doc.addPage(); currentY = 20; }
 
   // Seção de Protocolo de Recebimento
