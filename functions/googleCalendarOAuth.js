@@ -29,7 +29,8 @@ function key(){const k=Buffer.from(KEY.value(),'base64');if(k.length!==32)fail('
 function seal(value,uid){
  const iv=randomBytes(12),cipher=createCipheriv('aes-256-gcm',key(),iv);
  cipher.setAAD(Buffer.from(uid));
- return Buffer.concat([iv,cipher.getAuthTag(),cipher.update(value,'utf8'),cipher.final()]).toString('base64');
+ const ciphertext=Buffer.concat([cipher.update(value,'utf8'),cipher.final()]);
+ return Buffer.concat([iv,cipher.getAuthTag(),ciphertext]).toString('base64');
 }
 function unseal(value,uid){
  const data=Buffer.from(value,'base64');
@@ -54,6 +55,8 @@ async function exchange(fields){
  return result;
 }
 const options={secrets,timeoutSeconds:45};
+// A consulta de status não precisa acessar secrets; evita falhas desnecessárias de configuração.
+const statusOptions={timeoutSeconds:30};
 exports.calendarOAuthStart=onCall(options,async request=>{
  const user=await authorized(request.auth?.uid);
  const {redirect}=config(),state=randomBytes(32).toString('base64url');
@@ -96,7 +99,7 @@ exports.calendarOAuthCallback=onRequest({secrets,timeoutSeconds:60,cors:false},a
  }
  return res.redirect(303,home.toString());
 });
-exports.calendarOAuthStatus=onCall(options,async request=>{
+exports.calendarOAuthStatus=onCall(statusOptions,async request=>{
  await authorized(request.auth?.uid);
  const snap=await connections.doc(request.auth.uid).get();
  return {connected:snap.exists};
