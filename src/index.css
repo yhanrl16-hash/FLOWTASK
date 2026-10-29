@@ -735,3 +735,13 @@ body { margin: 0; }
 .flowtask-app main.ft-unified-page :is(button.bg-indigo-700,button.bg-blue-700,button.bg-indigo-600,button.bg-blue-600):not(:disabled) {
  color:var(--ft-button-text,#ffffff) !important;
 }
+
+/* Dobra dinâmica: preserve the existing float and add a gentle light pulse. */
+@keyframes flowtaskFoldLight {
+  0%, 100% { filter: brightness(1); }
+  50% { filter: brightness(1.22) drop-shadow(0 0 3px #578bff55); }
+}
+.flowtask-brand-animated .flowtask-brand-fold { animation: flowtaskFoldLight 3.2s ease-in-out infinite; }
+@media (prefers-reduced-motion: reduce) {
+  .flowtask-brand-animated .flowtask-brand-fold { animation: none !important; }
+}
