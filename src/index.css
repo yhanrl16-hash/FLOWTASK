@@ -745,3 +745,29 @@ body { margin: 0; }
 @media (prefers-reduced-motion: reduce) {
   .flowtask-brand-animated .flowtask-brand-fold { animation: none !important; }
 }
+
+/* Uniformização de quadros legados nas páginas e modais operacionais.
+   Respeita os tokens da aparência configurada; não toca em alertas, botões,
+   opções nativas, tela de login nem estados semânticos de pagamento/SLA. */
+.flowtask-app :is(main.ft-unified-page,.flowtask-process,.flowtask-form-overlay)
+  :is(section,article,div,fieldset).bg-white:not([role="alert"]):not([role="status"]):not(.ft-calendar-selected),
+.flowtask-app :is(main.ft-unified-page,.flowtask-process,.flowtask-form-overlay)
+  :is(section,article,div,fieldset):is(.bg-gray-50,.bg-gray-100,.bg-slate-50,.bg-slate-100):not([role="alert"]):not([role="status"]):not(.ft-calendar-weekend) {
+ background:rgb(26 31 44 / var(--ft-card-opacity,.55)) !important;
+ color:var(--ft-card-text,#f8fafc);
+ border-color:color-mix(in srgb,var(--ft-border-color,#65728a) 55%,transparent);
+}
+.flowtask-app :is(main.ft-unified-page,.flowtask-process,.flowtask-form-overlay)
+  :is(section,article,div,fieldset):is(.bg-white,.bg-gray-50,.bg-gray-100,.bg-slate-50,.bg-slate-100)
+  :is(.text-slate-900,.text-slate-800,.text-slate-700,.text-blue-950):not([role="alert"]) {
+ color:var(--ft-card-text,#f8fafc) !important;
+}
+.flowtask-app :is(main.ft-unified-page,.flowtask-process,.flowtask-form-overlay)
+  :is(section,article,div,fieldset):is(.bg-white,.bg-gray-50,.bg-gray-100,.bg-slate-50,.bg-slate-100)
+  :is(.text-slate-600,.text-slate-500) {
+ color:var(--ft-muted-color,#c0cbdc) !important;
+}
+.flowtask-app :is(main.ft-unified-page,.flowtask-process,.flowtask-form-overlay)
+  :is(table,thead,tbody,tr,th,td) {
+ border-color:color-mix(in srgb,var(--ft-border-color,#65728a) 48%,transparent);
+}
