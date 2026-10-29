@@ -6,6 +6,8 @@ import type {ZohoRecords} from '../services/zohoSheet';
 type SheetTarget={category:string;link:string;worksheet:string;headerRow?:number};
 const CATEGORY_OPTIONS=['Distrato Unilateral','Distrato Bilateral','Acordo Jurídico'];
 const TARGETS_KEY='flowtask_zoho_targets_v1';
+const DEFAULT_COLUMN_ORDER="CÓD. OBRA, CHAVE, LOTEAMENTO, VENDA, IDENTIFICADOR, CÓD. CLIENTE, NOME DO CLIENTE, CPF/CNPJ DO CLIENTE, VALOR DO DISTRATO, IPTU EM ABERTO (CLIENTE), ANO REF. IPTU, INADIMPLÊNCIA DESDE, Nº DE PARCELAS, VALOR NOTIF. CARTÓRIO, PUBLICAÇÃO EDITAL, TAXA CARTÓRIO, CARTA COBRANÇA, CUSTAS DE IPTU, STATUS DA VISTORIA, VALOR DA VISTORIA, VISTORIA COM FOTO, TIPO DO DISTRATO, VALOR DAS CUSTAS, VALOR A SER PROVISIONADO, USR. CADASTRO, DATA E HORA QUE O ACORDO FOI FEITO, DATA E HORA DA LIBERAÇÃO DO DISTRATO (PARA CONFERÊNCIA), STATUS DO PROCESSO DE DISTRATO, DATA E HORA DA LIBERAÇÃO DO DISTRATO (PARA APROVAÇÃO)., DATA E HORA DA APROVAÇÃO, INSUMO DISTRATO, INSUMO IPTU, DATA E HORA DA ASSISTENTE, N° ASSISTENTE, STATUS DO PROCESSO";
+const normalizeColumn=(value:string)=>value.normalize('NFD').replace(/[\u0300-\u036f]/g,'').trim().toUpperCase().replace(/\s+/g,' ');
 const readTargets=():SheetTarget[]=>{
  try{
   const parsed:unknown=JSON.parse(localStorage.getItem(TARGETS_KEY)||'[]');
@@ -27,7 +29,7 @@ export function ZohoSheetPanel(){
  const [previewPage,setPreviewPage]=useState(0);
  const [columnFilter,setColumnFilter]=useState('');
  const [inspectRow,setInspectRow]=useState<number|null>(null);
- const [columnOrder,setColumnOrder]=useState('');
+ const [columnOrder,setColumnOrder]=useState(DEFAULT_COLUMN_ORDER);
  const [busy,setBusy]=useState(false);
  const [error,setError]=useState('');
  const [message,setMessage]=useState('');
@@ -53,7 +55,7 @@ export function ZohoSheetPanel(){
   try{localStorage.setItem(TARGETS_KEY,JSON.stringify(next));setTargets(next);setTargetLink('');setTargetWorksheet('');setHeaderRow(2);setMessage('Vínculo local removido. Nenhum dado foi excluído da Zoho.');}
   catch{setError('Não foi possível salvar a alteração neste navegador.');}
  };
- const columns=useMemo(()=>{if(!data)return [];const keys=data.columns?.length?data.columns:Array.from(new Set(data.records.flatMap(x=>Object.keys(x))));const requested=columnOrder.split(',').map(v=>v.trim()).filter(Boolean);const ordered=[...requested.filter(k=>keys.includes(k)),...keys.filter(k=>!requested.includes(k))];return ordered.filter(x=>x.toLowerCase().includes(columnFilter.toLowerCase()));},[data,columnFilter,columnOrder]);
+ const columns=useMemo(()=>{if(!data)return [];const keys=data.columns?.length?data.columns:Array.from(new Set(data.records.flatMap(x=>Object.keys(x))));const requested=columnOrder.split(',').map(v=>v.trim()).filter(Boolean);const picked=new Set<string>();const prioritized=requested.map(name=>keys.find(key=>normalizeColumn(key)===normalizeColumn(name))).filter((key):key is string=>Boolean(key)).filter(key=>{if(picked.has(key))return false;picked.add(key);return true;});const ordered=[...prioritized,...keys.filter(key=>!picked.has(key))];return ordered.filter(x=>x.toLowerCase().includes(columnFilter.toLowerCase()));},[data,columnFilter,columnOrder]);
  const shownRows=useMemo(()=>data?.records.slice(previewPage*50,(previewPage+1)*50)||[],[data,previewPage]);
  const refresh=async()=>{
   try{const state=await zohoSheetStatus();setStatus(state.connected?'connected':'disconnected');}
@@ -193,7 +195,7 @@ export function ZohoSheetPanel(){
    {data.truncated&&<p className="text-xs text-amber-800">Limite de segurança: 5.000 registros por consulta. Para volumes maiores, será necessária navegação no servidor.</p>}
    <div className="flex flex-wrap items-center gap-3"><label className="text-xs font-semibold">Filtrar colunas <input value={columnFilter} onChange={e=>setColumnFilter(e.target.value)} className="ml-2 rounded border p-2" placeholder="Nome da coluna"/></label><span className="text-xs text-slate-600">{columns.length} colunas · registros em ordem da linha original</span></div>
    <details className="rounded border border-slate-300 bg-white p-3 text-slate-900"><summary className="cursor-pointer text-xs font-semibold">Organizar colunas e conferir dados</summary>
-    <label className="mt-2 block text-xs">Ordem prioritária dos cabeçalhos (separados por vírgula)<input value={columnOrder} onChange={e=>setColumnOrder(e.target.value)} className="mt-1 w-full rounded border p-2 text-sm" placeholder="CÓD. OBRA, CHAVE, LOTEAMENTO, VENDA"/></label>
+    <label className="mt-2 block text-xs">Ordem padrão das 35 colunas (editável, separadas por vírgula)<input value={columnOrder} onChange={e=>setColumnOrder(e.target.value)} className="mt-1 w-full rounded border p-2 text-sm" placeholder="CÓD. OBRA, CHAVE, LOTEAMENTO, VENDA"/></label>
     <p className="mt-1 text-xs text-slate-600">A ordem de colunas nesta visualização é independente da ordem física da Zoho. Nenhum valor ou cabeçalho é alterado na planilha.</p>
    </details>
    {!data.records.length?<p className="text-sm text-slate-600">Nenhum registro encontrado nesta aba.</p>:
