@@ -23,17 +23,17 @@ export function AccountRemovalDialog({target,confirmation,busy,error,onConfirmat
    ? 'Esta ação exclui a solicitação de acesso e a identidade Firebase correspondente.'
    : 'Esta ação exclui o convite pendente e eventuais links de convite vinculados.';
  return <div className="fixed inset-0 z-[200] flex items-center justify-center bg-slate-950/70 p-3" role="presentation">
-  <section role="dialog" aria-modal="true" aria-labelledby="access-delete-title" aria-describedby="access-delete-description" className="max-h-[90vh] w-full max-w-xl overflow-y-auto space-y-3 rounded-xl border-2 border-rose-300 bg-rose-50 p-5 shadow-2xl">
-   <h2 id="access-delete-title" className="font-bold text-rose-900">Confirmar remoção de acesso</h2>
-   <p id="access-delete-description" className="text-sm text-rose-900">Usuário: <strong>{target.name} ({target.email})</strong>. {description} Não remove processos, auditorias ou documentos.</p>
-   <label className="block text-sm font-semibold text-rose-900">Digite EXCLUIR para confirmar a remoção individual
-    <input ref={input} className="mt-1 w-full rounded-lg border border-slate-300 bg-white p-2 text-sm text-slate-900" autoComplete="off" value={confirmation} onChange={e=>onConfirmationChange(e.target.value)} placeholder="EXCLUIR"/>
+  <section role="dialog" aria-modal="true" aria-labelledby="access-delete-title" aria-describedby="access-delete-description" className="max-h-[90vh] w-full max-w-xl overflow-y-auto space-y-3 rounded-xl border border-rose-400/50 bg-slate-950/95 p-5 text-slate-100 shadow-2xl shadow-black/60 backdrop-blur-xl">
+   <h2 id="access-delete-title" className="font-bold text-slate-100">Confirmar remoção de acesso</h2>
+   <p id="access-delete-description" className="text-sm text-slate-200">Usuário: <strong>{target.name} ({target.email})</strong>. {description} Não remove processos, auditorias ou documentos.</p>
+   <label className="block text-sm font-semibold text-rose-200">Digite EXCLUIR para confirmar a remoção individual
+    <input ref={input} className="mt-1 w-full rounded-lg border border-slate-600 bg-slate-800 p-2 text-sm text-white focus:border-indigo-400 focus:outline-none" autoComplete="off" value={confirmation} onChange={e=>onConfirmationChange(e.target.value)} placeholder="EXCLUIR"/>
    </label>
    <div className="flex flex-wrap gap-3">
-    <button type="button" disabled={busy||confirmation.trim()!=='EXCLUIR'} className="rounded bg-rose-700 px-4 py-2 text-sm font-bold text-white disabled:opacity-50" onClick={onRemove}>Confirmar remoção</button>
-    <button type="button" disabled={busy} className="rounded border border-slate-300 bg-white px-4 py-2 text-sm" onClick={onCancel}>Cancelar</button>
+    <button type="button" disabled={busy||confirmation.trim()!=='EXCLUIR'} className="rounded bg-rose-700 px-4 py-2 text-sm font-bold text-white hover:bg-rose-600 disabled:opacity-50" onClick={onRemove}>Confirmar remoção</button>
+    <button type="button" disabled={busy} className="rounded border border-slate-600 bg-slate-800 px-4 py-2 text-sm text-slate-100 hover:bg-slate-700" onClick={onCancel}>Cancelar</button>
    </div>
-   {error&&<p role="alert" className="text-sm text-rose-800">Falha ao remover: {error}</p>}
+   {error&&<p role="alert" className="text-sm text-rose-300">Falha ao remover: {error}</p>}
   </section>
  </div>;
 }
