@@ -18,8 +18,9 @@ for(const fragment of [
  "DELETE FROM zoho_oauth_states WHERE state_hash=? AND expires_at>? RETURNING uid",
  "ON CONFLICT(uid) DO UPDATE",
  "method:'worksheet.records.fetch'",
- "records.slice(0,100)",
- ".slice(0,20)",
+ "const LIMIT=5000, PAGE=100",
+ "records_start_index:String(nextIndex)",
+ ".slice(0,256)",
  "ZOHO_DB",
  "ZOHO_TOKEN_ENCRYPTION_KEY"
 ])assert.ok(source.includes(fragment),'Worker missing required security feature: '+fragment);
