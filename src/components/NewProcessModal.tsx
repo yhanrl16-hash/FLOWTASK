@@ -1,3 +1,4 @@
+import { BilateralRegistrationFlowchart } from './BilateralRegistrationFlowchart';
 import {completeProcessRecord} from '../utils/processCompletion';
 import {SearchableSelect} from './SearchableSelect';
 import {standardTaskName} from '../utils/processIdentity';
@@ -666,6 +667,8 @@ export const NewProcessModal: React.FC<NewProcessModalProps> = ({
               })}
             </div>
           </div>
+
+          {category === 'Distrato Bilateral' && <BilateralRegistrationFlowchart />}
 
           {/* 2. DADOS OBRIGATÓRIOS PARA REVISÃO DO PROCESSO */}
           <div className="bg-white border border-slate-200 rounded-xl p-4 sm:p-5 space-y-4">
