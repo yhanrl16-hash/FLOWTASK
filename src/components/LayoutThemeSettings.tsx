@@ -90,7 +90,8 @@ export function LayoutThemeSettings({value,onChange}:{value:LayoutColors;onChang
  ];
  return <section className="space-y-5 rounded-xl border border-slate-200 bg-white p-5">
   <div><h2 className="text-lg font-bold text-slate-900">Aparência e cores da página</h2><p className="text-sm text-slate-600">Personalize o layout e veja as alterações imediatamente. A escolha é salva somente neste navegador, sem modificar a aparência de outros usuários.</p></div>
-  <AppearanceLivePreview value={value}/>
+  <div className="grid items-start gap-5 xl:grid-cols-2">
+   <div className="min-w-0 space-y-5">
   <div className="space-y-3 rounded-xl border border-blue-300/50 p-4">
     <h3 className="font-bold text-slate-900">Tema inteligente por imagem</h3>
     <p className="text-xs text-slate-600">Envie uma imagem para identificar cores e gerar uma combinação harmoniosa com a interface escura. A foto é analisada no navegador e não é enviada a servidores.</p>
@@ -132,5 +133,10 @@ export function LayoutThemeSettings({value,onChange}:{value:LayoutColors;onChang
    <p className="text-xs text-slate-500">Até 3 imagens pessoais, comprimidas para economizar espaço. As imagens não são enviadas ao Firestore nem compartilhadas com outros usuários.</p>
   </div>
   <div className="flex flex-wrap items-center justify-between gap-3"><p className="text-xs text-slate-500">Cores de alertas, erros, pagamentos e acessibilidade continuam preservadas.</p><button type="button" onClick={()=>onChange({...DEFAULT_LAYOUT_COLORS})} className="rounded-lg border border-slate-300 px-4 py-2 text-sm font-semibold text-slate-700">Restaurar cores originais</button></div>
+   </div>
+   <aside className="min-w-0 xl:sticky xl:top-5 xl:self-start" aria-label="Prévia fixa da aparência">
+    <AppearanceLivePreview value={value}/>
+   </aside>
+  </div>
  </section>;
 }
