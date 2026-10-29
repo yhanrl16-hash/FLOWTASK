@@ -43,7 +43,9 @@ async function seal(env,uid,text) {
 async function unseal(env,uid,text) {
  const raw=Uint8Array.from(atob(text),c=>c.charCodeAt(0));
  if(raw.length<29)throw error(401,'Credencial armazenada inválida.');
- const output=await crypto.subtle.decrypt({name:'AES-GCM',iv:raw.slice(0,12),additionalData:encoder.encode(uid)},await encryptionKey(env),raw.slice(12));
+ let output;
+ try{output=await crypto.subtle.decrypt({name:'AES-GCM',iv:raw.slice(0,12),additionalData:encoder.encode(uid)},await encryptionKey(env),raw.slice(12));}
+ catch{throw error(409,'Não foi possível abrir as credenciais Zoho armazenadas. Desconecte e conecte novamente a conta (verifique se a chave de criptografia não foi alterada).');}
  return new TextDecoder().decode(output);
 }
 async function tables(db) {
@@ -157,7 +159,7 @@ async function api(request,env,path) {
    try{result=JSON.parse(text);}catch{throw error(502,'Resposta inválida da Zoho.');}
    if(result.status!=='success'||!Array.isArray(result.records))throw error(502,'A Zoho não liberou os registros desta aba. Confira o acesso e o cabeçalho.');
    const records=result.records.slice(0,100).map(row=>Object.fromEntries(
-    Object.entries(row).slice(0,20).map(([key,value])=>[key.slice(0,100),typeof value==='string'?value.slice(0,500):typeof value==='number'||typeof value==='boolean'?value:String(value??'').slice(0,500)])
+    Object.entries(row && typeof row==='object' && !Array.isArray(row)?row:{}).slice(0,20).map(([key,value])=>[key.slice(0,100),typeof value==='string'?value.slice(0,500):typeof value==='number'||typeof value==='boolean'?value:String(value??'').slice(0,500)])
    ));
    return json({resourceId,worksheet,records,truncated:result.records.length>100});
  }
@@ -198,7 +200,8 @@ export default {
    return json({message:'Rota não encontrada.'},404);
   }catch(e){
    const status=Number.isInteger(e?.status)?e.status:500;
-   const response=json({message:status===500?'Erro ao processar a integração Zoho.':e.message},status);
+   if(status===500)console.error('Zoho Worker: falha interna',e?.name||'Error');
+   const response=json({message:status===500?'Falha interna na integração Zoho. Consulte os Logs do Worker e confira o binding ZOHO_DB e as credenciais; nenhum segredo deve ser compartilhado.':e.message},status);
    return url.pathname.startsWith('/api/')&&request.headers.get('origin')===ORIGIN?withCors(response):response;
   }
  }
