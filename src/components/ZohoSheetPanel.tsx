@@ -19,9 +19,9 @@ export function ZohoSheetPanel(){
  const [workbook,setWorkbook]=useState('');
  const [targets,setTargets]=useState<SheetTarget[]>(readTargets);
  const [activeCategory,setActiveCategory]=useState(CATEGORY_OPTIONS[0]);
- const [targetLink,setTargetLink]=useState('');
- const [targetWorksheet,setTargetWorksheet]=useState('');
- const [headerRow,setHeaderRow]=useState(2);
+ const [targetLink,setTargetLink]=useState(()=>readTargets().find(x=>x.category===CATEGORY_OPTIONS[0])?.link||'');
+ const [targetWorksheet,setTargetWorksheet]=useState(()=>readTargets().find(x=>x.category===CATEGORY_OPTIONS[0])?.worksheet||'');
+ const [headerRow,setHeaderRow]=useState(()=>readTargets().find(x=>x.category===CATEGORY_OPTIONS[0])?.headerRow||2);
  const [worksheet,setWorksheet]=useState('');
  const [data,setData]=useState<ZohoRecords|null>(null);
  const [busy,setBusy]=useState(false);
@@ -101,7 +101,7 @@ export function ZohoSheetPanel(){
   setWorkbook(item.link);setWorksheet(item.worksheet);
   setBusy(true);setError('');setMessage('');setData(null);
   try{
-   const response=await readZohoSheet(extractZohoResourceId(item.link),item.worksheet,item.headerRow||1);
+   const response=await readZohoSheet(extractZohoResourceId(item.link),item.worksheet,item.headerRow||2);
    setData(response);if(response.records.length===0){setMessage('');setError(response.diagnostic||'A Zoho retornou zero registros. Isso não comprova que a planilha esteja vazia. Confira a estrutura da tabela e os logs da API.');}else setMessage('Consulta de '+activeCategory+' concluída: '+response.records.length+' registros encontrados.');
   }catch(e){setError(e instanceof Error?e.message:'Falha ao consultar planilha vinculada.');}
   finally{setBusy(false);}
@@ -111,7 +111,7 @@ export function ZohoSheetPanel(){
   try{
    const resourceId=extractZohoResourceId(workbook);
    const current=targets.find(x=>x.link===workbook&&x.worksheet===worksheet);
-   const response=await readZohoSheet(resourceId,worksheet,current?.headerRow||1);
+   const response=await readZohoSheet(resourceId,worksheet,current?.headerRow||headerRow);
    setData(response);
    if(response.records.length===0){setMessage("");setError(response.diagnostic||"A Zoho retornou zero registros; confira a linha dos cabeçalhos e a estrutura da planilha.");}else setMessage(`Prévia obtida da aba "${response.worksheet}". Nenhum dado foi importado para o Firestore.`);
   }catch(e){setError(e instanceof Error?e.message:'Não foi possível consultar esta planilha.');}
