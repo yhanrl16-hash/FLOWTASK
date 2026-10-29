@@ -155,21 +155,31 @@ async function api(request,env,path) {
    const token=await accessToken(env,uid,conn);
    console.info('Zoho records: token recuperado; iniciando chamada da planilha');
    const url='https://'+REGIONS[conn.accounts_host]+'/api/v2/'+encodeURIComponent(resourceId);
-   const response=await fetch(url,{method:'POST',headers:{Authorization:'Zoho-oauthtoken '+token,'Content-Type':'application/x-www-form-urlencoded'},
-     body:new URLSearchParams({method:'worksheet.records.fetch',worksheet_name:worksheet,header_row:String(headerRow),records_start_index:'1',count:'100'}),redirect:'manual'});
-   console.info('Zoho records: resposta HTTP recebida',response.status);
-   if(!response.ok)throw error(502,'Falha ao consultar a planilha privada no Zoho.');
-   const text=await response.text();
-   if(text.length>1000000)throw error(413,'A planilha ultrapassa o limite de prévia.');
-   let result;
-   try{result=JSON.parse(text);}catch{throw error(502,'Resposta inválida da Zoho.');}
-   console.info('Zoho records: resposta JSON interpretada');
-   if(result.status!=='success'||!Array.isArray(result.records))throw error(502,'A Zoho não liberou os registros desta aba. Confira o acesso e o cabeçalho.');
+   // Apenas leitura: tenta a linha configurada; legado de linha 1 pode usar linha 2
+   // quando a primeira linha é título. Nenhum dado é modificado na Zoho.
+   const fetchRows=async(row)=>{
+     const response=await fetch(url,{method:'POST',headers:{Authorization:'Zoho-oauthtoken '+token,'Content-Type':'application/x-www-form-urlencoded'},
+       body:new URLSearchParams({method:'worksheet.records.fetch',worksheet_name:worksheet,header_row:String(row),records_start_index:'1',count:'100'}),redirect:'manual'});
+     if(!response.ok)throw error(502,'Falha HTTP '+response.status+' ao consultar a planilha no Zoho.');
+     const body=await response.text();
+     if(body.length>1000000)throw error(413,'A planilha ultrapassa o limite de prévia.');
+     let parsed;
+     try{parsed=JSON.parse(body);}catch{throw error(502,'Resposta inválida da Zoho.');}
+     if(parsed.status!=='success'||!Array.isArray(parsed.records))
+       throw error(502,'Zoho recusou a consulta de registros (código '+String(parsed.error_code||'desconhecido').replace(/[^0-9]/g,'')+').');
+     return parsed;
+   };
+   let usedHeaderRow=headerRow;
+   let result=await fetchRows(headerRow);
+   if(headerRow===1&&result.records.length===0){
+     const second=await fetchRows(2);
+     if(second.records.length){result=second;usedHeaderRow=2;}
+   }
    const records=result.records.slice(0,100).map(row=>Object.fromEntries(
     Object.entries(row && typeof row==='object' && !Array.isArray(row)?row:{}).slice(0,20).map(([key,value])=>[key.slice(0,100),typeof value==='string'?value.slice(0,500):typeof value==='number'||typeof value==='boolean'?value:String(value??'').slice(0,500)])
    ));
    console.info('Zoho records: prévia processada; quantidade',result.records.length,'linha cabeçalho',headerRow);
-   return json({resourceId,worksheet,headerRow,records,truncated:result.records.length>100,diagnostic:records.length===0?'A API Zoho retornou zero registros para a linha de cabeçalhos '+headerRow+'. Confira o nome da aba, a linha dos cabeçalhos e se os dados estão indexados como tabela.':undefined});
+   return json({resourceId,worksheet,headerRow:usedHeaderRow,records,truncated:result.records.length>100,diagnostic:records.length===0?'A API Zoho retornou zero registros para a linha de cabeçalhos '+headerRow+'. Confira o nome da aba, a linha dos cabeçalhos e se os dados estão indexados como tabela.':undefined});
  }
  throw error(404,'Rota desconhecida.');
 }
