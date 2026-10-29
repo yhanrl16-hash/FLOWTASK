@@ -18,11 +18,13 @@ export async function hasAcceptedCurrentPolicy(uid: string): Promise<boolean> {
   }
   // Always confirm with Firestore server, not local cache or localStorage.
   try {
-    const snapshot = await Promise.race([
-      getDocFromServer(consentRef(uid)),
-      new Promise<never>((_, reject) => setTimeout(() => reject(new Error(
-        'A consulta ao Firestore não respondeu em 12 segundos. Verifique a conexão, o acesso ao Firebase e as regras publicadas para flowtaskPolicyAcceptances.')), 12000))
-    ]);
+    let timeout: ReturnType<typeof setTimeout> | undefined;
+    const pending = new Promise<never>((_, reject) => {
+      timeout = setTimeout(() => reject(new Error(
+        'A consulta ao Firestore não respondeu em 12 segundos. Verifique a conexão, o acesso ao Firebase e as regras publicadas para flowtaskPolicyAcceptances.')), 12000);
+    });
+    const snapshot = await Promise.race([getDocFromServer(consentRef(uid)), pending])
+      .finally(() => { if (timeout !== undefined) clearTimeout(timeout); });
     return snapshot.exists() &&
       snapshot.data().uid === uid &&
       snapshot.data().policyVersion === POLICY_ACCEPTANCE_VERSION;
