@@ -7,6 +7,7 @@ export type PaymentAllocationDetails = {
   paymentDate: string; // YYYY-MM-DD (quando informado)
   paymentProcessNumber: string;
   amount?: number; // Valor planejado, independente do cálculo da restituição
+  scheduleConfirmed?: boolean; // Somente eventos confirmados aparecem no calendário
 };
 export type PaymentAllocations = Partial<Record<PaymentAllocationKey, PaymentAllocationDetails>>;
 
@@ -40,6 +41,7 @@ export function updatePaymentAllocation(
       paymentDate: details.paymentDate,
       paymentProcessNumber: details.paymentProcessNumber.slice(0, 80),
       amount: typeof details.amount==='number' && Number.isFinite(details.amount) && details.amount>=0 ? Math.round(details.amount*100)/100 : undefined,
+      scheduleConfirmed: details.scheduleConfirmed===true,
     },
   };
 }
