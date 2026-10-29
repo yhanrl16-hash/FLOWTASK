@@ -144,6 +144,8 @@ async function api(request,env,path) {
    let input;
    try{input=await request.json();}catch{throw error(400,'Informe o link da planilha e a aba.');}
    const resourceId=String(input?.resourceId||'').trim(),worksheet=String(input?.worksheet||'').trim();
+   const headerRow=Number(input?.headerRow??1);
+   if(!Number.isInteger(headerRow)||headerRow<1||headerRow>1000)throw error(400,'Informe uma linha de cabeçalho entre 1 e 1000.');
    if(!/^[A-Za-z0-9_-]{8,128}$/.test(resourceId)||!worksheet||worksheet.length>100||/[\x00-\x1f]/.test(worksheet))
     throw error(400,'Informe um ID de planilha e nome de aba válidos.');
    console.info('Zoho records: autenticação concluída; consultando conexão D1');
@@ -154,7 +156,7 @@ async function api(request,env,path) {
    console.info('Zoho records: token recuperado; iniciando chamada da planilha');
    const url='https://'+REGIONS[conn.accounts_host]+'/api/v2/'+encodeURIComponent(resourceId);
    const response=await fetch(url,{method:'POST',headers:{Authorization:'Zoho-oauthtoken '+token,'Content-Type':'application/x-www-form-urlencoded'},
-     body:new URLSearchParams({method:'worksheet.records.fetch',worksheet_name:worksheet}),redirect:'manual'});
+     body:new URLSearchParams({method:'worksheet.records.fetch',worksheet_name:worksheet,header_row:String(headerRow)}),redirect:'manual'});
    console.info('Zoho records: resposta HTTP recebida',response.status);
    if(!response.ok)throw error(502,'Falha ao consultar a planilha privada no Zoho.');
    const text=await response.text();
@@ -167,7 +169,7 @@ async function api(request,env,path) {
     Object.entries(row && typeof row==='object' && !Array.isArray(row)?row:{}).slice(0,20).map(([key,value])=>[key.slice(0,100),typeof value==='string'?value.slice(0,500):typeof value==='number'||typeof value==='boolean'?value:String(value??'').slice(0,500)])
    ));
    console.info('Zoho records: prévia processada');
-   return json({resourceId,worksheet,records,truncated:result.records.length>100});
+   return json({resourceId,worksheet,headerRow,records,truncated:result.records.length>100});
  }
  throw error(404,'Rota desconhecida.');
 }
