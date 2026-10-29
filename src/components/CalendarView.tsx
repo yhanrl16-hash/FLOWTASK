@@ -49,8 +49,6 @@ export function buildProcessCalendarEvents(tasks: ProcessTask[]): CalendarEvent[
       }
     }
     const paymentConfirmed=task.payment?.status==='pago';
-    if(!task.paymentAllocations?.provisioned && validDay(task.paymentDate))
-      add(task.paymentDate, paymentConfirmed?'Pagamento · data informada (liquidado)':'Pagamento · data informada (pendente de confirmação)', 'pagamento', 'payment', task.payment?.amount, paymentConfirmed);
     if(task.payment?.dueDate && validDay(task.payment.dueDate)!==validDay(task.paymentDate))
       add(task.payment.dueDate, 'Pagamento · vencimento financeiro', 'pagamento', 'payment-due', task.payment.amount, paymentConfirmed);
     if(paymentConfirmed && task.payment?.paidAt && validDay(task.payment.paidAt)!==validDay(task.paymentDate))
@@ -60,7 +58,7 @@ export function buildProcessCalendarEvents(tasks: ProcessTask[]): CalendarEvent[
     // Prioriza a data efetiva, quando existir, e senão a data do provisionado.
     const capysReminderDate=paymentConfirmed && task.payment?.paidAt
       ? task.payment.paidAt
-      : task.paymentAllocations?.provisioned?.scheduleConfirmed===true ? task.paymentAllocations.provisioned.paymentDate : (!task.paymentAllocations?.provisioned ? task.paymentDate : undefined);
+      : task.paymentAllocations?.provisioned?.scheduleConfirmed===true ? task.paymentAllocations.provisioned.paymentDate : undefined;
     add(capysReminderDate,'Lembrete · fechar atendimento no CAPYS após conferir o pagamento',
       'prazo','capys-close-after-payment');
     add(task.expectedEndAt, 'Prazo previsto do processo', 'prazo', 'process-deadline');
