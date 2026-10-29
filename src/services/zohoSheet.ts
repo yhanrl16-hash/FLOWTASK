@@ -1,7 +1,7 @@
 import {auth} from './googleAuth';
 
 export type ZohoRecord = Record<string,string|number|boolean>;
-export type ZohoRecords = {records:ZohoRecord[];truncated:boolean;resourceId:string;worksheet:string};
+export type ZohoRecords = {records:ZohoRecord[];truncated:boolean;resourceId:string;worksheet:string;headerRow?:number};
 const ZOHO_WORKER='https://flowtask-zoho-api.yhanrl16.workers.dev';
 async function call<Input,Output>(path:string,data:Input):Promise<Output>{
  const user=auth.currentUser;
@@ -41,5 +41,5 @@ export function extractZohoResourceId(value:string):string{
 export const startZohoSheet=()=>call<Record<string,never>,{url:string}>('/api/connect',{});
 export const zohoSheetStatus=()=>call<Record<string,never>,{connected:boolean;connectedAt:string|null}>('/api/status',{});
 export const disconnectZohoSheet=()=>call<Record<string,never>,{connected:boolean}>('/api/disconnect',{});
-export const readZohoSheet=(resourceId:string,worksheet:string)=>
- call<{resourceId:string;worksheet:string},ZohoRecords>('/api/records',{resourceId:extractZohoResourceId(resourceId),worksheet:worksheet.trim()});
+export const readZohoSheet=(resourceId:string,worksheet:string,headerRow=1)=>
+ call<{resourceId:string;worksheet:string;headerRow:number},ZohoRecords>('/api/records',{resourceId:extractZohoResourceId(resourceId),worksheet:worksheet.trim(),headerRow});
