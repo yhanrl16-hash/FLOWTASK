@@ -44,6 +44,10 @@ export function GoogleCalendarConnection({year,month,onEvents,manualEvents}:{yea
  const [count,setCount]=useState(0);
  const [links,setLinks]=useState(readLinks);
  const [syncMessage,setSyncMessage]=useState('');
+ const [automatic,setAutomatic]=useState(false);
+ const syncLock=useRef(false);
+ const latest=useRef({manualEvents,calendar,calendars,links,year,month});
+ latest.current={manualEvents,calendar,calendars,links,year,month};
  const fetchEvents=useCallback(async(accessToken:string,id:string,y:number,m:number)=>{
   const begin=new Date(y,m,1).toISOString(),end=new Date(y,m+1,1).toISOString();
   const entries:GoogleCalendarEntry[]=[];
@@ -94,14 +98,15 @@ export function GoogleCalendarConnection({year,month,onEvents,manualEvents}:{yea
    client.current.requestAccessToken({prompt:token.current?'':'consent'});
   }catch(e){setError(e instanceof Error?e.message:String(e));setBusy(false);}
  };
- const syncToGoogle=async()=>{
-  if(!token.current||busy)return;
+ const syncToGoogle=async(confirm=true)=>{
+  if(!token.current||syncLock.current)return;
+  const {manualEvents,calendar,calendars,links,year,month}=latest.current;
   const current=calendars.find(c=>c.id===calendar);
   if(current?.accessRole==='reader'||current?.accessRole==='freeBusyReader'){setError('Essa agenda não permite gravação. Selecione uma agenda com permissão de edição.');return;}
   const pending=manualEvents.filter(e=>{const link=links.find(l=>l.id===e.id&&l.calendarId===calendar);return !link||link.fingerprint!==eventFingerprint(e);});
   if(!pending.length){setSyncMessage('Os eventos manuais já estão sincronizados nesta agenda.');return;}
-  if(!window.confirm('Enviar '+pending.length+' evento(s) manual(is) do FLOWTASK para a agenda selecionada? Eventos existentes vinculados serão atualizados.'))return;
-  setBusy(true);setError('');setSyncMessage('');
+  if(confirm&&!window.confirm('Enviar '+pending.length+' evento(s) manual(is) do FLOWTASK para a agenda selecionada? Eventos existentes vinculados serão atualizados.'))return;
+  syncLock.current=true;setBusy(true);setError('');setSyncMessage('');
   let next=[...links];let success=0;
   try{
    for(const event of pending){
@@ -118,18 +123,33 @@ export function GoogleCalendarConnection({year,month,onEvents,manualEvents}:{yea
    setSyncMessage(success+' evento(s) enviado(s) ao Google Calendar.');
    await refresh(token.current,calendar,year,month);
   }catch(e){setError(e instanceof Error?e.message:String(e));}
-  finally{setBusy(false);}
+  finally{syncLock.current=false;setBusy(false);}
  };
+ // Sincronização automática somente durante a sessão conectada: sem credenciais persistentes.
+ useEffect(()=>{
+  if(!automatic||!connected)return;
+  const check=()=>{if(document.visibilityState==='visible'&&token.current&&!syncLock.current)void syncToGoogle(false);};
+  const timer=window.setInterval(()=>{check();const {calendar,year,month}=latest.current;if(token.current&&!syncLock.current)void refresh(token.current,calendar,year,month);},5*60*1000);
+  const changed=()=>check();
+  document.addEventListener('visibilitychange',changed);
+  return()=>{window.clearInterval(timer);document.removeEventListener('visibilitychange',changed);};
+ },[automatic,connected]);
+ useEffect(()=>{
+  if(!automatic||!connected)return;
+  // A edição de eventos manuais dispara o envio, com pequeno intervalo para agrupar alterações.
+  const timer=window.setTimeout(()=>{if(token.current&&!syncLock.current)void syncToGoogle(false);},1400);
+  return()=>window.clearTimeout(timer);
+ },[manualEvents,automatic,connected]);
  const disconnect=()=>{
-  const old=token.current;token.current='';setConnected(false);setCalendars([]);setCount(0);onEvents([]);setError('');
+  const old=token.current;token.current='';setAutomatic(false);setConnected(false);setCalendars([]);setCount(0);onEvents([]);setError('');
   if(old&&window.google?.accounts.oauth2)window.google.accounts.oauth2.revoke(old,()=>{});
  };
- return <section className="rounded-xl border border-blue-200 bg-white p-4" aria-label="Integração Google Calendar somente leitura">
-  <div className="flex flex-wrap items-center justify-between gap-3"><div><h2 className="font-bold text-blue-950">Google Calendar · Integração bidirecional</h2><p className="text-xs text-slate-600">Google → FLOWTASK: leitura dos eventos. FLOWTASK → Google: envio e atualização dos eventos manuais mediante confirmação.</p></div><div className="flex flex-wrap gap-2">{connected?<><button type="button" disabled={busy} onClick={()=>void refresh(token.current,calendar,year,month)} className="rounded-lg border px-3 py-2 text-xs font-semibold">Atualizar</button><button type="button" onClick={disconnect} className="rounded-lg border border-rose-300 px-3 py-2 text-xs text-rose-700">Desconectar</button></>:<button type="button" onClick={()=>void connect()} disabled={busy||!CLIENT_ID} className="rounded-lg bg-blue-700 px-3 py-2 text-xs font-semibold text-white disabled:opacity-50">Conectar Google Calendar</button>}</div></div>
+ return <section className="rounded-xl border border-blue-200 bg-white p-4" aria-label="Integração Google Calendar">
+  <div className="flex flex-wrap items-center justify-between gap-3"><div><h2 className="font-bold text-blue-950">Google Calendar · Integração bidirecional</h2><p className="text-xs text-slate-600">Google → FLOWTASK: consulta automática a cada 5 minutos. FLOWTASK → Google: envio de eventos manuais com opção de sincronização automática.</p></div><div className="flex flex-wrap gap-2">{connected?<><button type="button" disabled={busy} onClick={()=>void refresh(token.current,calendar,year,month)} className="rounded-lg border px-3 py-2 text-xs font-semibold">Atualizar</button><button type="button" onClick={disconnect} className="rounded-lg border border-rose-300 px-3 py-2 text-xs text-rose-700">Desconectar</button></>:<button type="button" onClick={()=>void connect()} disabled={busy||!CLIENT_ID} className="rounded-lg bg-blue-700 px-3 py-2 text-xs font-semibold text-white disabled:opacity-50">Conectar Google Calendar</button>}</div></div>
   {connected&&<div className="mt-3 flex flex-wrap items-center gap-3"><label className="text-xs text-slate-700">Agenda <select value={calendar} onChange={e=>setCalendar(e.target.value)} className="ml-2 rounded border p-2">{calendars.map(c=><option key={c.id} value={c.id}>{c.summary||c.id}</option>)}</select></label><span className="text-xs text-slate-600">{busy?'Consultando agenda...':count+' eventos neste mês'}</span></div>}
-  {connected&&<div className="mt-3 space-y-2 rounded-lg border border-slate-200 p-3"><p className="text-xs font-semibold text-slate-800">Enviar eventos manuais do FLOWTASK ao Google</p><p className="text-xs text-slate-600">Só eventos criados manualmente no FLOWTASK são enviados, mediante sua confirmação. Prazos e pagamentos de processos não são publicados automaticamente. Exclusões no FLOWTASK não excluem eventos no Google.</p><button type="button" disabled={busy||!manualEvents.length} onClick={()=>void syncToGoogle()} className="rounded-lg bg-emerald-700 px-3 py-2 text-xs font-semibold text-white disabled:opacity-50">Enviar / atualizar eventos manuais</button>{syncMessage&&<p role="status" className="text-xs text-emerald-800">{syncMessage}</p>}</div>}
+  {connected&&<div className="mt-3 space-y-2 rounded-lg border border-slate-200 p-3"><p className="text-xs font-semibold text-slate-800">Enviar eventos manuais do FLOWTASK ao Google</p><p className="text-xs text-slate-600">Só eventos manuais do FLOWTASK são enviados. Prazos e pagamentos não são publicados automaticamente. Exclusões no FLOWTASK não excluem eventos no Google.</p><label className="flex items-center gap-2 text-xs font-semibold text-slate-700"><input type="checkbox" checked={automatic} onChange={e=>setAutomatic(e.target.checked)}/>Sincronização automática nesta sessão (até 5 minutos)</label><button type="button" disabled={busy||!manualEvents.length} onClick={()=>void syncToGoogle()} className="rounded-lg bg-emerald-700 px-3 py-2 text-xs font-semibold text-white disabled:opacity-50">Enviar / atualizar eventos manuais</button>{syncMessage&&<p role="status" className="text-xs text-emerald-800">{syncMessage}</p>}</div>}
   {!CLIENT_ID&&<p className="mt-2 text-xs text-amber-800">Adicione VITE_GOOGLE_CALENDAR_CLIENT_ID às variáveis de compilação do Cloudflare e publique a versão atualizada.</p>}
   {error&&<p role="alert" className="mt-2 text-xs font-semibold text-rose-700">{error}</p>}
-  <p className="mt-2 text-xs text-slate-500">O token de acesso fica apenas na memória desta aba e não é enviado ao Firestore. Ao recarregar a página, conecte novamente.</p>
+  <p className="mt-2 text-xs text-slate-500">O token de acesso fica apenas na memória. A sincronização automática funciona com o FLOWTASK aberto, durante a sessão conectada; não funciona com o navegador fechado. A conta precisará ser conectada novamente após recarregar.</p>
  </section>;
 }
