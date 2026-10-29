@@ -1157,6 +1157,110 @@ export const NewProcessModal: React.FC<NewProcessModalProps> = ({
             </div>
           )}
 
+          {/* 5. ESPECÍFICO: SE CANCELAMENTO ADMINISTRATIVO (Unilateral ou Bilateral) */}
+          {category === 'Distrato Unilateral' && (
+            <div className="bg-white border-2 border-amber-200 rounded-xl p-4 sm:p-5 space-y-4">
+              <div className="flex items-center justify-between border-b border-amber-100 pb-2">
+                <h3 className="text-xs font-bold text-amber-900 uppercase tracking-wider flex items-center gap-1.5">
+                  <Camera className="w-4 h-4 text-amber-600" />
+                  Cancelamento Administrativo: Cartório e IPTU Proporcional
+                </h3>
+                <span className="text-[11px] font-bold text-amber-800 bg-amber-50 px-2 py-0.5 rounded">
+                  {category}
+                </span>
+              </div>
+
+              {/* ALERTA DE VALIDAÇÃO DE VISTORIA (≥ 30 DIAS = VENCIDA) */}
+              {!registerCompleted && category !== 'Distrato Bilateral' && (inspectionValidation.isExpired ? (
+                <div className="p-3.5 bg-red-50 border-2 border-red-500 rounded-xl text-xs text-red-900 flex items-start gap-2.5">
+                  <AlertOctagon className="w-5 h-5 text-red-600 shrink-0 mt-0.5" />
+                  <div>
+                    <strong className="block font-black text-red-800 uppercase">
+                      ⚠️ ATENÇÃO: VISTORIA CONSIDERADA VENCIDA (≥ 30 DIAS)
+                    </strong>
+                    <span>
+                      A data da foto informada tem {inspectionValidation.daysSincePhoto} dias. Vistorias com 30 dias ou mais são consideradas vencidas e exigem nova vistoria in loco.
+                    </span>
+                  </div>
+                </div>
+              ) : (
+                <div className="p-3 bg-emerald-50 border border-emerald-300 rounded-xl text-xs text-emerald-800 flex items-center gap-2">
+                  <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0" />
+                  <span>
+                    Vistoria Válida! Foto tirada há {inspectionValidation.daysSincePhoto} dias (restam {inspectionValidation.daysRemaining} dias de validade).
+                  </span>
+                </div>
+              ))}
+
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                {category !== 'Distrato Bilateral' && (<div>
+                  <label className="block text-[10px] font-bold text-slate-700 mb-1">
+                    {registerCompleted?'Data da foto (opcional)':'Data em que foi Tirada a Foto *'}
+                  </label>
+                  <input
+                    aria-label="Data da foto da vistoria"
+                    type="date"
+                    value={photoDate}
+                    onChange={(e) => setPhotoDate(e.target.value)}
+                    className="w-full text-xs p-2 bg-slate-50 border border-slate-300 rounded-lg font-bold"
+                    required={!registerCompleted}
+                  />
+                </div>)}
+                    {category !== 'Distrato Bilateral' && (
+                      <label className="block text-[11px] font-bold text-slate-700">
+                        Cliente inadimplente desde
+                        <input data-collab-field="admin.defaultingSinceDate" type="date" value={defaultingSinceDate} onChange={e => setDefaultingSinceDate(e.target.value)} className="mt-1 w-full text-xs p-2 bg-slate-50 border border-slate-300 rounded-lg" />
+                      </label>
+                    )}
+                {category !== 'Distrato Bilateral' && (
+                  <label className="block text-[11px] font-bold text-slate-700">
+                    Possui foto da vistoria no sistema?
+                    <SearchableSelect
+                      data-collab-field="customFields.Foto da vistoria no sistema"
+                      value={customValues['Foto da vistoria no sistema'] || ''}
+                      onChange={(e) => setCustomValues(prev => ({ ...prev, 'Foto da vistoria no sistema': e.target.value }))}
+                      className="mt-1 w-full text-xs p-2 bg-slate-50 border border-slate-300 rounded-lg"
+                    >
+                      <option value="">Não informado</option>
+                      <option value="Sim">Sim</option>
+                      <option value="Não">Não</option>
+                    </SearchableSelect>
+                  </label>
+                )}
+
+
+                
+
+                <div className="flex items-center gap-2 p-2 rounded-lg border border-slate-200 bg-slate-50">
+                  <div className="flex-1 text-xs">
+                    <span className="font-bold text-slate-800 block">Possui Construção?</span>
+                  </div>
+                  <SearchableSelect
+                    value={hasConstruction ? 'sim' : 'nao'}
+                    onChange={(e) => setHasConstruction(e.target.value === 'sim')}
+                    className="text-xs p-1 rounded border border-slate-300 bg-white"
+                  >
+                    <option value="nao">Não</option>
+                    <option value="sim">Sim</option>
+                  </SearchableSelect>
+                </div>
+              </div>
+
+              <div role="note" className="rounded-xl border-2 border-amber-300 bg-amber-50 p-3 space-y-1">
+                <h4 className="text-xs font-extrabold text-amber-950">ATENÇÃO — Conferência obrigatória antes de informar as custas</h4>
+                <p className="text-xs text-amber-900">Confira se os dados do extrato de pagamento correspondem exatamente aos do documento impresso, especialmente o número da venda, o nome do cliente e o identificador do lote. Em caso de divergência, revise os documentos antes de preencher os valores das custas.</p>
+              </div>
+              <label className="block text-xs font-semibold text-slate-700">Custas de Cartório (R$)
+                <QuickSumInput><input aria-label="Custas de Cartório" type="number" min="0" step="0.01" value={cartorioCosts} onChange={e => setCartorioCosts(Math.max(0, Number(e.target.value) || 0))} className="mt-1 w-full rounded border border-slate-300 p-2 text-sm" /></QuickSumInput>
+              </label>
+              {category==='Distrato Unilateral'&&<AdministrativeInstallmentFields overdue={overdueInstallments} notice={notificationInstallments} onOverdue={setOverdueInstallments} onNotice={setNotificationInstallments} requireBoth={true} />}
+              <IptuPeriodFields originalPeriodAmount={iptuOriginalPeriodAmount} originalPeriodAsOf={iptuOriginalPeriodAsOf} onOriginalPeriod={(amount,asOf)=>{setIptuOriginalPeriodAmount(amount);setIptuOriginalPeriodAsOf(asOf);}} saleDate={saleDate} onSaleDate={setSaleDate} divisor={iptuDivisor} onDivisor={setIptuDivisor} category={category} startDate={iptuStartDate} items={iptuRevenueItems} onStartDate={setIptuStartDate} onItems={setIptuRevenueItems} date={calculationDate} annualBase={iptuBase} rate={iptuRate} onDate={setCalculationDate} onBase={setIptuBase} onRate={setIptuRate} />
+              <AdditionalRevenueFields saleDate={saleDate} title="Demais custas (exceto IPTU e custas de cartório)" costsOnly category={category} base={cartorioCosts} items={costRevenueItems} onChange={setCostRevenueItems} />
+        <AdditionalRevenueFields saleDate={saleDate} items={additionalRevenues} onChange={setAdditionalRevenues} />
+
+            </div>
+          )}
+
           {/* 6. RESPONSÁVEL, ETAPA INICIAL & PRAZOS */}
           <div className="bg-white border border-slate-200 rounded-xl p-4 sm:p-5 space-y-4">
             <h3 className="text-xs font-bold text-slate-800 uppercase tracking-wider flex items-center gap-1.5 border-b border-slate-100 pb-2">
