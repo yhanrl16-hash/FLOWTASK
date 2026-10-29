@@ -16,6 +16,8 @@ async function requireAdmin(request) {
   const profile = doc.data();
   if (!profile?.active || profile.role !== "Administrador" || cleanEmail(profile.email) !== cleanEmail(request.auth.token.email))
     fail("permission-denied", "Somente administradores ativos podem convidar usuários.");
+  if (typeof profile.departmentId !== "string" || !profile.departmentId.trim())
+    fail("failed-precondition", "Cadastro administrativo sem departamento vinculado. Corrija o departamento nas configurações de usuários.");
   const department = await db.collection("flowtaskDepartments").doc(profile.departmentId).get();
   if (!department.data()?.active) fail("permission-denied", "Departamento inativo.");
   return profile;
