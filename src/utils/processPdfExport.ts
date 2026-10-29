@@ -477,64 +477,42 @@ export function exportProcessFullPDF(task: ProcessTask, stages: Stage[] = []) {
   const processCommentText = finalCommentText(withAdministrativeDefaultingDate(task,savedProcessComment),true);
   const paymentCommentText = finalCommentText(task.generatedPaymentComment || commentsGenerated.paymentComment,true);
 
-  if (currentY > pageHeight - 65) {
-    doc.addPage();
-    currentY = 20;
-  }
-
-  doc.setFontSize(9);
-  doc.setFont('helvetica', 'bold');
-  doc.setTextColor(15, 23, 42);
-  doc.text('6. Comentário Padronizado Oficial do Processo', 14, currentY);
-
-  currentY += 4;
-  autoTable(doc, {
-    startY: currentY,
-    // Cada linha em sua própria linha de tabela permite continuar na página atual
-    // e quebrar entre páginas sem deixar grandes áreas vazias.
-    body: processCommentText.split(/\r?\n/).map(line => [line || ' ']),
-    rowPageBreak: 'auto',
-    theme: 'grid',
-    styles: {
-      fontSize: 7.2,
-      cellPadding: 1.2,
-      font: 'courier',
-      fillColor: [248, 250, 252],
-      textColor: [30, 41, 59],
-    },
-    margin: { left: 14, right: 14 },
-  });
-
-  currentY = (doc as any).lastAutoTable.finalY + 4;
-
-  if (paymentCommentText) {
-    if (currentY > pageHeight - 55) {
+  // Renderiza comentários como texto simples, sem grade ou bordas. Cada linha pode
+  // continuar na página seguinte sem deslocar o comentário inteiro.
+  const writeComment = (heading: string, content: string, headingColor: [number, number, number]) => {
+    const left = 14;
+    const right = 14;
+    const bottom = pageHeight - 16;
+    const lineHeight = 3.65;
+    const headingHeight = 5;
+    if (currentY + headingHeight + lineHeight > bottom) {
       doc.addPage();
       currentY = 20;
     }
-
-    doc.setFontSize(9.5);
     doc.setFont('helvetica', 'bold');
-    doc.setTextColor(30, 58, 138); // blue-900
-    doc.text('Comentário para Processo de Pagamento / Tesouraria:', 14, currentY);
-
+    doc.setFontSize(9);
+    doc.setTextColor(...headingColor);
+    doc.text(heading, left, currentY);
+    currentY += headingHeight;
+    doc.setFont('courier', 'normal');
+    doc.setFontSize(7.5);
+    doc.setTextColor(30, 41, 59);
+    for (const sourceLine of content.split(/\r?\n/)) {
+      const lines = sourceLine ? doc.splitTextToSize(sourceLine, pageWidth - left - right) as string[] : [''];
+      for (const line of lines) {
+        if (currentY + lineHeight > bottom) {
+          doc.addPage();
+          currentY = 20;
+        }
+        if (line) doc.text(line, left, currentY);
+        currentY += lineHeight;
+      }
+    }
     currentY += 4;
-    autoTable(doc, {
-      startY: currentY,
-      body: paymentCommentText.split(/\r?\n/).map(line => [line || ' ']),
-      rowPageBreak: 'auto',
-      theme: 'grid',
-      styles: {
-        fontSize: 7.2,
-        cellPadding: 1.2,
-        font: 'courier',
-        fillColor: [239, 246, 255],
-        textColor: [30, 41, 59],
-      },
-      margin: { left: 14, right: 14 },
-    });
-
-    currentY = (doc as any).lastAutoTable.finalY + 4;
+  };
+  writeComment('6. Comentário Padronizado Oficial do Processo', processCommentText, [15, 23, 42]);
+  if (paymentCommentText) {
+    writeComment('Comentário para Processo de Pagamento / Tesouraria:', paymentCommentText, [30, 58, 138]);
   }
 
   // Campo de Assinaturas e Autenticação
