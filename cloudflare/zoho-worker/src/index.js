@@ -2,7 +2,7 @@
 // Secrets: ZOHO_CLIENT_ID, ZOHO_CLIENT_SECRET, ZOHO_TOKEN_ENCRYPTION_KEY,
 // ZOHO_REDIRECT_URI, ZOHO_APP_RETURN_URL. D1 binding: ZOHO_DB.
 const PROJECT = 'flowtask-81d5f';
-const ORIGIN = 'https://flowtask.yhanrl16.workers.dev';
+const ORIGIN = 'https://flowtask241.yhanrl16.workers.dev';
 const BASE = 'https://flowtask-zoho-api.yhanrl16.workers.dev';
 const REGIONS = {
   'accounts.zoho.com':'sheet.zoho.com','accounts.zoho.eu':'sheet.zoho.eu',
