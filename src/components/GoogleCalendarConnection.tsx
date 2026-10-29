@@ -82,7 +82,7 @@ export function GoogleCalendarConnection({year,month,onEvents,manualEvents}:{yea
   finally{if(alive.current)setBusy(false);}
  },[access,connected,fetchEvents,onEvents]);
  useEffect(()=>{void refresh(token.current,calendar,year,month);},[year,month,calendar,refresh]);
- useEffect(()=>()=>{alive.current=false;},[]);
+ useEffect(()=>{alive.current=true;return()=>{alive.current=false;};},[]);
  const loadCalendars=useCallback(async()=>{
   const accessToken=await access();
   const raw=await googleGet('/users/me/calendarList?minAccessRole=reader&maxResults=250',accessToken);
