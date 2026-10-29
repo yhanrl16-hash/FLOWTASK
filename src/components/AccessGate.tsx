@@ -80,7 +80,7 @@ export function AccessGate({children}:{children:React.ReactNode}){
  },[profile?.id,profile?.active,profile?.role,profile?.department,profile?.processPermissions,policyCheck.uid,policyCheck.status]);
  const handlePolicyAcceptance=async()=>{
   const uid=profile?.id;
-  if(!uid || uid!==auth.currentUser?.uid){setPolicyActionError('Sessão alterada. Entre novamente.');return;}
+  if(!uid || uid!==auth.currentUser?.uid){setPolicyActionError('O perfil carregado não corresponde à sessão atual do Firebase. Clique em Verificar novamente para recarregar sua identidade; se persistir, saia e entre com a conta autorizada.');return;}
   setPolicyBusy(true);
   setPolicyActionError('');
   try{
@@ -121,7 +121,7 @@ export function AccessGate({children}:{children:React.ReactNode}){
    ? <Context.Provider value={{profile:profile!,users,departments}}>{children}</Context.Provider>
    : <PolicyAcceptanceGate key={profile!.id} email={profile!.email} busy={policyBusy} onAccept={handlePolicyAcceptance}
        onDecline={()=>{setPolicyActionError('');exitAccount().catch(e=>setPolicyActionError(String(e)));}}
-       onRetry={()=>{setPolicyActionError('');setPolicyRetry(v=>v+1);}}
+       onRetry={()=>{setPolicyActionError('');setVersion(v=>v+1);setPolicyRetry(v=>v+1);}}
        error={policyActionError || (policyStatus==='error'?policyCheck.error:'')} />;
  }
  return <main style={themeStyle} className="ft-auth-scene relative flex min-h-screen flex-col items-center justify-center gap-4 overflow-x-hidden px-5 py-5 lg:h-screen lg:min-h-0 lg:overflow-hidden lg:justify-center lg:items-end lg:pr-[8%]">
