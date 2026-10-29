@@ -2,7 +2,8 @@ import {collection, doc, onSnapshot, runTransaction, query, where} from 'firebas
 import {accessDb} from './accountAccess';
 
 export type FlowNodeType='start'|'process'|'decision'|'document'|'wait'|'end';
-export type FlowNode={id:string;type:FlowNodeType;title:string;x:number;y:number;description?:string;stageId?:string;processId?:string};
+export type FlowCategory='process'|'document'|'financial'|'decision'|'rule';
+export type FlowNode={id:string;type:FlowNodeType;category?:FlowCategory;title:string;x:number;y:number;description?:string;stageId?:string;processId?:string};
 export type FlowEdge={id:string;source:string;target:string;label:string};
 export type FlowDiagram={id:string;name:string;description:string;ownerId:string;ownerName:string;createdAt:string;updatedAt:string;version:number;nodes:FlowNode[];edges:FlowEdge[];status:'rascunho'|'ativo'|'arquivado'};
 const diagrams=collection(accessDb,'flowtaskDiagrams');
