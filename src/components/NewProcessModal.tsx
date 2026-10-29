@@ -828,6 +828,7 @@ export const NewProcessModal: React.FC<NewProcessModalProps> = ({
             </div>
           </div>
 
+          {category !== 'Distrato Bilateral' && (<> 
           {/* 3. TELA DE DISTRATO (OBRIGATÓRIA PARA TODOS OS TIPOS) */}
           <div className="bg-white border border-slate-200 rounded-xl p-4 sm:p-5 space-y-4">
             <div className="flex items-center justify-between border-b border-slate-100 pb-2">
@@ -956,6 +957,7 @@ export const NewProcessModal: React.FC<NewProcessModalProps> = ({
             </div>
           </div>
 
+          </>)}
           {/* 4. ESPECÍFICO: SE ACORDO JURÍDICO (Cancelamento sob Acordo Judicial) */}
           {category === 'Acordo Jurídico' && (
             <div className="bg-white border-2 border-blue-200 rounded-xl p-4 sm:p-5 space-y-4">
@@ -1155,156 +1157,108 @@ export const NewProcessModal: React.FC<NewProcessModalProps> = ({
             </div>
           )}
 
-          {category === 'Distrato Bilateral' && (
-            <section className="space-y-4 rounded-xl border-2 border-sky-300 bg-white p-4 sm:p-5" aria-label="Documentação e decisões do distrato bilateral">
+          {/* 6. RESPONSÁVEL, ETAPA INICIAL & PRAZOS */}
+          <div className="bg-white border border-slate-200 rounded-xl p-4 sm:p-5 space-y-4">
+            <h3 className="text-xs font-bold text-slate-800 uppercase tracking-wider flex items-center gap-1.5 border-b border-slate-100 pb-2">
+              <Calendar className="w-4 h-4 text-indigo-600" />
+              Responsável, Etapa Inicial & Prazos SLA
+            </h3>
+
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
               <div>
-                <h3 className="text-sm font-bold text-sky-900">Distrato bilateral · Modelo de documentos e encaminhamentos</h3>
-                <p className="mt-1 text-xs text-slate-600">Checklist inspirado no fluxograma encaminhado. Os dados do cliente e do imóvel permanecem nos campos anteriores. A marcação registra somente a conferência declarada; não substitui anexos ou aprovações.</p>
-              </div>
-              <fieldset className="space-y-2 rounded-lg border p-3">
-                <legend className="px-1 text-xs font-bold text-slate-800">1 · Documentos do cliente</legend>
-                <div className="grid gap-2 sm:grid-cols-2">
-                  {([
-                    ['endereco','Comprovante de endereço'],
-                    ['identificacao','Documento de identificação (sem exigir CPF)'],
-                    ['estadoCivil','Certidão de nascimento ou casamento']
-                  ] as const).map(([key,label])=><label key={key} className="flex items-center gap-2 text-xs"><input type="checkbox" checked={bilateralChecklist[key]===true} onChange={e=>bilateralSet(key,e.target.checked)}/>{label}</label>)}
-                </div>
-                <label className="block text-xs font-semibold text-slate-700">Possui contrato de compra e venda?
-                  <select value={String(bilateralChecklist.possuiContrato||'')} onChange={e=>bilateralSet('possuiContrato',e.target.value)} className="mt-1 block w-full rounded-lg border p-2">
-                    <option value="">Não informado</option><option value="sim">Sim — contrato de compra e venda</option><option value="nao">Não — termo de extravio</option>
-                  </select>
+                <label className="block text-[11px] font-bold text-slate-700 mb-1">
+                  Responsável Inicial *
                 </label>
-                {bilateralChecklist.possuiContrato==='sim'&&<label className="flex items-center gap-2 text-xs"><input type="checkbox" checked={bilateralChecklist.contrato===true} onChange={e=>bilateralSet('contrato',e.target.checked)}/>Contrato de compra e venda conferido</label>}
-                {bilateralChecklist.possuiContrato==='nao'&&<label className="flex items-center gap-2 text-xs"><input type="checkbox" checked={bilateralChecklist.extravio===true} onChange={e=>bilateralSet('extravio',e.target.checked)}/>Termo de extravio conferido</label>}
-              </fieldset>
-              <fieldset className="space-y-2 rounded-lg border p-3">
-                <legend className="px-1 text-xs font-bold text-slate-800">2 · Tela de distrato</legend>
-                <div className="grid gap-2 sm:grid-cols-2">{([
-                  ['telaDistrato','Tela de distrato conferida'],['valorPago','Valor pago verificado'],['zeroRecebimento','Zero recebimento verificado']
-                ] as const).map(([key,label])=><label key={key} className="flex items-center gap-2 text-xs"><input type="checkbox" checked={bilateralChecklist[key]===true} onChange={e=>bilateralSet(key,e.target.checked)}/>{label}</label>)}</div>
-              </fieldset>
-              <fieldset className="space-y-2 rounded-lg border p-3">
-                <legend className="px-1 text-xs font-bold text-slate-800">3 · Documentos do cancelamento</legend>
-                <div className="grid gap-2 sm:grid-cols-2">{([
-                  ['hidrometroEnergia','Declaração de inexistência de hidrômetro e padrão de energia'],['termoRescisao','Termo de rescisão'],['requerimento','Requerimento']
-                ] as const).map(([key,label])=><label key={key} className="flex items-center gap-2 text-xs"><input type="checkbox" checked={bilateralChecklist[key]===true} onChange={e=>bilateralSet(key,e.target.checked)}/>{label}</label>)}</div>
-              </fieldset>
-              <fieldset className="space-y-2 rounded-lg border p-3">
-                <legend className="px-1 text-xs font-bold text-slate-800">4 · Extrato de pagamento e conferência financeira</legend>
-                <label className="flex items-center gap-2 text-xs"><input type="checkbox" checked={bilateralChecklist.extratoPagamento===true} onChange={e=>bilateralSet('extratoPagamento',e.target.checked)}/>Extrato de pagamento conferido</label>
-                <div className="grid gap-2 sm:grid-cols-2">{([
-                  ['comissao','Conferência do distrato da comissão'],
-                  ['spe','Conferência do distrato da SPE']
-                ] as const).map(([key,label])=><label key={key} className="flex items-center gap-2 text-xs"><input type="checkbox" checked={bilateralChecklist[key]===true} onChange={e=>bilateralSet(key,e.target.checked)}/>{label}</label>)}</div>
-              </fieldset>
-              <p className="text-xs text-amber-800">Este checklist é uma referência documental específica do bilateral. Não altera automaticamente valores, etapas ou decisões financeiras.</p>
-            </section>
-          )}
-
-          {/* 5. ESPECÍFICO: SE CANCELAMENTO ADMINISTRATIVO (Unilateral ou Bilateral) */}
-          {(category === 'Distrato Unilateral' || category === 'Distrato Bilateral') && (
-            <div className="bg-white border-2 border-amber-200 rounded-xl p-4 sm:p-5 space-y-4">
-              <div className="flex items-center justify-between border-b border-amber-100 pb-2">
-                <h3 className="text-xs font-bold text-amber-900 uppercase tracking-wider flex items-center gap-1.5">
-                  <Camera className="w-4 h-4 text-amber-600" />
-                  Cancelamento Administrativo: Cartório e IPTU Proporcional
-                </h3>
-                <span className="text-[11px] font-bold text-amber-800 bg-amber-50 px-2 py-0.5 rounded">
-                  {category}
-                </span>
+                <SearchableSelect
+                  value={currentAssignee}
+                  onChange={(e) => handleAssigneeChange(e.target.value)}
+                  className="w-full text-xs p-2.5 bg-slate-50 border border-slate-300 rounded-lg focus:bg-white font-semibold"
+                >
+                  {users.map((u) => (
+                    <option key={u.id} value={u.name}>
+                      {u.name} ({u.role})
+                    </option>
+                  ))}
+                </SearchableSelect>
               </div>
 
-              {/* ALERTA DE VALIDAÇÃO DE VISTORIA (≥ 30 DIAS = VENCIDA) */}
-              {!registerCompleted && category !== 'Distrato Bilateral' && (inspectionValidation.isExpired ? (
-                <div className="p-3.5 bg-red-50 border-2 border-red-500 rounded-xl text-xs text-red-900 flex items-start gap-2.5">
-                  <AlertOctagon className="w-5 h-5 text-red-600 shrink-0 mt-0.5" />
-                  <div>
-                    <strong className="block font-black text-red-800 uppercase">
-                      ⚠️ ATENÇÃO: VISTORIA CONSIDERADA VENCIDA (≥ 30 DIAS)
-                    </strong>
-                    <span>
-                      A data da foto informada tem {inspectionValidation.daysSincePhoto} dias. Vistorias com 30 dias ou mais são consideradas vencidas e exigem nova vistoria in loco.
-                    </span>
-                  </div>
-                </div>
-              ) : (
-                <div className="p-3 bg-emerald-50 border border-emerald-300 rounded-xl text-xs text-emerald-800 flex items-center gap-2">
-                  <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0" />
-                  <span>
-                    Vistoria Válida! Foto tirada há {inspectionValidation.daysSincePhoto} dias (restam {inspectionValidation.daysRemaining} dias de validade).
-                  </span>
-                </div>
-              ))}
-
-              <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-                {category !== 'Distrato Bilateral' && (<div>
-                  <label className="block text-[10px] font-bold text-slate-700 mb-1">
-                    {registerCompleted?'Data da foto (opcional)':'Data em que foi Tirada a Foto *'}
-                  </label>
-                  <input
-                    aria-label="Data da foto da vistoria"
-                    type="date"
-                    value={photoDate}
-                    onChange={(e) => setPhotoDate(e.target.value)}
-                    className="w-full text-xs p-2 bg-slate-50 border border-slate-300 rounded-lg font-bold"
-                    required={!registerCompleted}
-                  />
-                </div>)}
-                    {category !== 'Distrato Bilateral' && (
-                      <label className="block text-[11px] font-bold text-slate-700">
-                        Cliente inadimplente desde
-                        <input data-collab-field="admin.defaultingSinceDate" type="date" value={defaultingSinceDate} onChange={e => setDefaultingSinceDate(e.target.value)} className="mt-1 w-full text-xs p-2 bg-slate-50 border border-slate-300 rounded-lg" />
-                      </label>
-                    )}
-                {category !== 'Distrato Bilateral' && (
-                  <label className="block text-[11px] font-bold text-slate-700">
-                    Possui foto da vistoria no sistema?
-                    <SearchableSelect
-                      data-collab-field="customFields.Foto da vistoria no sistema"
-                      value={customValues['Foto da vistoria no sistema'] || ''}
-                      onChange={(e) => setCustomValues(prev => ({ ...prev, 'Foto da vistoria no sistema': e.target.value }))}
-                      className="mt-1 w-full text-xs p-2 bg-slate-50 border border-slate-300 rounded-lg"
-                    >
-                      <option value="">Não informado</option>
-                      <option value="Sim">Sim</option>
-                      <option value="Não">Não</option>
-                    </SearchableSelect>
-                  </label>
-                )}
-
-
-                
-
-                <div className="flex items-center gap-2 p-2 rounded-lg border border-slate-200 bg-slate-50">
-                  <div className="flex-1 text-xs">
-                    <span className="font-bold text-slate-800 block">Possui Construção?</span>
-                  </div>
-                  <SearchableSelect
-                    value={hasConstruction ? 'sim' : 'nao'}
-                    onChange={(e) => setHasConstruction(e.target.value === 'sim')}
-                    className="text-xs p-1 rounded border border-slate-300 bg-white"
-                  >
-                    <option value="nao">Não</option>
-                    <option value="sim">Sim</option>
-                  </SearchableSelect>
-                </div>
+              <div>
+                <label className="block text-[11px] font-bold text-slate-700 mb-1">
+                  Etapa de Entrada *
+                </label>
+                <SearchableSelect
+                  value={currentStageId}
+                  onChange={(e) => setCurrentStageId(e.target.value)}
+                  className="w-full text-xs p-2.5 bg-slate-50 border border-slate-300 rounded-lg focus:bg-white font-semibold"
+                >
+                  {stages.map((st) => (
+                    <option key={st.id} value={st.id}>
+                      {st.name} (Ordem #{st.order})
+                    </option>
+                  ))}
+                </SearchableSelect>
               </div>
 
-              <div role="note" className="rounded-xl border-2 border-amber-300 bg-amber-50 p-3 space-y-1">
-                <h4 className="text-xs font-extrabold text-amber-950">ATENÇÃO — Conferência obrigatória antes de informar as custas</h4>
-                <p className="text-xs text-amber-900">Confira se os dados do extrato de pagamento correspondem exatamente aos do documento impresso, especialmente o número da venda, o nome do cliente e o identificador do lote. Em caso de divergência, revise os documentos antes de preencher os valores das custas.</p>
+              <div>
+                <label className="block text-[11px] font-bold text-slate-700 mb-1">
+                  Prioridade *
+                </label>
+                <SearchableSelect
+                  value={priority}
+                  onChange={(e) => setPriority(e.target.value as Priority)}
+                  className="w-full text-xs p-2.5 bg-slate-50 border border-slate-300 rounded-lg focus:bg-white font-bold"
+                >
+                  <option value="baixa">Baixa</option>
+                  <option value="normal">Normal</option>
+                  <option value="alta">Alta</option>
+                  <option value="urgente">Urgente</option>
+                </SearchableSelect>
               </div>
-              <label className="block text-xs font-semibold text-slate-700">Custas de Cartório (R$)
-                <QuickSumInput><input aria-label="Custas de Cartório" type="number" min="0" step="0.01" value={cartorioCosts} onChange={e => setCartorioCosts(Math.max(0, Number(e.target.value) || 0))} className="mt-1 w-full rounded border border-slate-300 p-2 text-sm" /></QuickSumInput>
-              </label>
-              {category==='Distrato Unilateral'&&<AdministrativeInstallmentFields overdue={overdueInstallments} notice={notificationInstallments} onOverdue={setOverdueInstallments} onNotice={setNotificationInstallments} requireBoth={true} />}
-              <IptuPeriodFields originalPeriodAmount={iptuOriginalPeriodAmount} originalPeriodAsOf={iptuOriginalPeriodAsOf} onOriginalPeriod={(amount,asOf)=>{setIptuOriginalPeriodAmount(amount);setIptuOriginalPeriodAsOf(asOf);}} saleDate={saleDate} onSaleDate={setSaleDate} divisor={iptuDivisor} onDivisor={setIptuDivisor} category={category} startDate={iptuStartDate} items={iptuRevenueItems} onStartDate={setIptuStartDate} onItems={setIptuRevenueItems} date={calculationDate} annualBase={iptuBase} rate={iptuRate} onDate={setCalculationDate} onBase={setIptuBase} onRate={setIptuRate} />
-              <AdditionalRevenueFields saleDate={saleDate} title="Demais custas (exceto IPTU e custas de cartório)" costsOnly category={category} base={cartorioCosts} items={costRevenueItems} onChange={setCostRevenueItems} />
-        <AdditionalRevenueFields saleDate={saleDate} items={additionalRevenues} onChange={setAdditionalRevenues} />
-
             </div>
-          )}
+
+            <div>
+              <label className="block text-[11px] font-bold text-slate-700 mb-1">
+                Descrição Detalhada do Processo
+              </label>
+              <textarea
+                rows={2}
+                value={description}
+                onChange={(e) => setDescription(e.target.value)}
+                placeholder="Descreva o contexto do processo, loteamento, motivo do distrato ou minuta..."
+                className="w-full text-xs p-2.5 bg-slate-50 border border-slate-300 rounded-lg focus:bg-white"
+              />
+            </div>
+          </div>
+
+          {category !== 'Distrato Bilateral' && <FinancialSummary source={financialSummarySource} paymentAllocations={paymentAllocations} onPaymentAllocationsChange={setPaymentAllocations}/>}
+
+          {/* Footer Buttons */}
+          <div className="flex flex-wrap items-center justify-end gap-3 pt-4 border-t border-slate-200">
+            <span className="mr-auto text-[11px] text-slate-500">Rascunho guardado nesta aba por até 8 horas. Fechar mantém os dados.</span>
+            <button type="button" disabled={saving} onClick={()=>{clearSessionDraftScope(currentUser.id,draftScope);onClose();}} className="rounded px-3 py-2 text-xs font-semibold text-rose-600 hover:bg-rose-50 disabled:opacity-50">Descartar rascunho</button>
+            <button
+              type="button"
+              disabled={saving}
+              onClick={onClose}
+              className="px-4 py-2 text-xs font-semibold text-slate-600 hover:text-slate-800 hover:bg-slate-100 rounded-lg transition"
+            >
+              Cancelar
+            </button>
+            {formError && <span role="alert" className="max-w-xs text-xs font-semibold text-rose-700">{formError}</span>}
+            <button
+              type="submit"
+              disabled={saving}
+              className="px-5 py-2.5 text-xs font-bold text-white bg-indigo-600 hover:bg-indigo-700 rounded-lg shadow-md transition active:scale-95 cursor-pointer flex items-center gap-1.5 disabled:opacity-50"
+            >
+              <Plus className="w-4 h-4" />
+              {saving?'Salvando no Firestore...':`Cadastrar Processo (${category})`}
+            </button>
+          </div>
+        </form>
+      </div>
+    </div>
+  );
+};
 
           {/* 6. RESPONSÁVEL, ETAPA INICIAL & PRAZOS */}
           <div className="bg-white border border-slate-200 rounded-xl p-4 sm:p-5 space-y-4">
