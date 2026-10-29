@@ -3,7 +3,7 @@ import React,{useEffect,useMemo,useState} from 'react';
 import {disconnectZohoSheet,extractZohoResourceId,readZohoSheet,startZohoSheet,zohoSheetStatus} from '../services/zohoSheet';
 import type {ZohoRecords} from '../services/zohoSheet';
 
-type SheetTarget={category:string;link:string;worksheet:string};
+type SheetTarget={category:string;link:string;worksheet:string;headerRow?:number};
 const CATEGORY_OPTIONS=['Distrato Unilateral','Distrato Bilateral','Acordo Jurídico'];
 const TARGETS_KEY='flowtask_zoho_targets_v1';
 const readTargets=():SheetTarget[]=>{
@@ -21,6 +21,7 @@ export function ZohoSheetPanel(){
  const [activeCategory,setActiveCategory]=useState(CATEGORY_OPTIONS[0]);
  const [targetLink,setTargetLink]=useState('');
  const [targetWorksheet,setTargetWorksheet]=useState('');
+ const [headerRow,setHeaderRow]=useState(2);
  const [worksheet,setWorksheet]=useState('');
  const [data,setData]=useState<ZohoRecords|null>(null);
  const [busy,setBusy]=useState(false);
@@ -29,14 +30,15 @@ export function ZohoSheetPanel(){
  const selectCategory=(category:string)=>{
   setActiveCategory(category);
   const existing=targets.find(x=>x.category===category);
-  setTargetLink(existing?.link||'');setTargetWorksheet(existing?.worksheet||'');
+  setTargetLink(existing?.link||'');setTargetWorksheet(existing?.worksheet||'');setHeaderRow(existing?.headerRow||2);
   if(existing){setWorkbook(existing.link);setWorksheet(existing.worksheet);}
  };
  const saveTarget=()=>{
   try{
    extractZohoResourceId(targetLink);
    if(!targetWorksheet.trim())throw Error('Informe o nome da aba da planilha.');
-   const next=[...targets.filter(x=>x.category!==activeCategory),{category:activeCategory,link:targetLink.trim(),worksheet:targetWorksheet.trim()}];
+   if(!Number.isInteger(headerRow)||headerRow<1||headerRow>1000)throw Error('Informe uma linha de cabeçalho entre 1 e 1000.');
+   const next=[...targets.filter(x=>x.category!==activeCategory),{category:activeCategory,link:targetLink.trim(),worksheet:targetWorksheet.trim(),headerRow}];
    localStorage.setItem(TARGETS_KEY,JSON.stringify(next));setTargets(next);
    setWorkbook(targetLink.trim());setWorksheet(targetWorksheet.trim());
    setError('');setMessage('Planilha de '+activeCategory+' cadastrada neste navegador.');
@@ -44,7 +46,7 @@ export function ZohoSheetPanel(){
  };
  const removeTarget=()=>{
   const next=targets.filter(x=>x.category!==activeCategory);
-  try{localStorage.setItem(TARGETS_KEY,JSON.stringify(next));setTargets(next);setTargetLink('');setTargetWorksheet('');setMessage('Vínculo local removido. Nenhum dado foi excluído da Zoho.');}
+  try{localStorage.setItem(TARGETS_KEY,JSON.stringify(next));setTargets(next);setTargetLink('');setTargetWorksheet('');setHeaderRow(2);setMessage('Vínculo local removido. Nenhum dado foi excluído da Zoho.');}
   catch{setError('Não foi possível salvar a alteração neste navegador.');}
  };
  const columns=useMemo(()=>data?Array.from(new Set(data.records.flatMap(x=>Object.keys(x)))).slice(0,20):[],[data]);
@@ -99,7 +101,7 @@ export function ZohoSheetPanel(){
   setWorkbook(item.link);setWorksheet(item.worksheet);
   setBusy(true);setError('');setMessage('');setData(null);
   try{
-   const response=await readZohoSheet(extractZohoResourceId(item.link),item.worksheet);
+   const response=await readZohoSheet(extractZohoResourceId(item.link),item.worksheet,item.headerRow||1);
    setData(response);setMessage('Consulta de '+activeCategory+' concluída: '+response.records.length+' registros encontrados.');
   }catch(e){setError(e instanceof Error?e.message:'Falha ao consultar planilha vinculada.');}
   finally{setBusy(false);}
@@ -108,7 +110,8 @@ export function ZohoSheetPanel(){
   e.preventDefault();setBusy(true);setError('');setMessage('');setData(null);
   try{
    const resourceId=extractZohoResourceId(workbook);
-   const response=await readZohoSheet(resourceId,worksheet);
+   const current=targets.find(x=>x.link===workbook&&x.worksheet===worksheet);
+   const response=await readZohoSheet(resourceId,worksheet,current?.headerRow||1);
    setData(response);
    setMessage(`Prévia obtida da aba "${response.worksheet}". Nenhum dado foi importado para o Firestore.`);
   }catch(e){setError(e instanceof Error?e.message:'Não foi possível consultar esta planilha.');}
@@ -150,6 +153,10 @@ export function ZohoSheetPanel(){
      <input maxLength={100} value={targetWorksheet} onChange={e=>setTargetWorksheet(e.target.value)} placeholder="Ex.: Sheet1" className="mt-1 w-full rounded-lg border border-slate-300 bg-white p-2 text-sm"/>
     </label>
    </div>
+   <label className="block max-w-xs text-sm font-semibold text-slate-800">Linha dos cabeçalhos
+    <input type="number" min={1} max={1000} value={headerRow} onChange={e=>setHeaderRow(Number(e.target.value))} className="mt-1 w-full rounded-lg border border-slate-300 bg-white p-2 text-sm"/>
+    <span className="mt-1 block text-xs font-normal text-slate-600">Exemplo: 2 quando a primeira linha é um título. A planilha não será alterada.</span>
+   </label>
    <div className="flex flex-wrap gap-2">
     <button type="button" onClick={saveTarget} className="rounded-lg bg-indigo-700 px-3 py-2 text-xs font-bold text-white">Salvar vínculo</button>
     {targets.some(x=>x.category===activeCategory)&&<button type="button" onClick={removeTarget} className="rounded-lg border border-rose-300 px-3 py-2 text-xs font-semibold text-rose-700">Remover vínculo</button>}
