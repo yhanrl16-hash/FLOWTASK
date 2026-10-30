@@ -23,7 +23,7 @@ export interface Stage {
   isApprovalStage?: boolean;
   isPaymentStage?: boolean;
   /** Aba do menu lateral que reúne esta etapa (apenas organização visual). */
-  sidebarGroup?: 'processes' | 'payments' | 'approvals' | 'completed' | 'archive';
+  sidebarGroup?: string;
   isFinal?: boolean;
   isCanceled?: boolean;
 }
