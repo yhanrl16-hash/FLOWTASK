@@ -1,5 +1,6 @@
 import { APP_VERSION } from '../services/releaseNotes';
 import {FlowtaskBrandMark} from './FlowtaskBrandMark';
+import {FlowtaskLoading} from './FlowtaskLoading';
 import React from 'react';
 import {
   LayoutDashboard,
@@ -298,14 +299,8 @@ export const Sidebar: React.FC<SidebarProps> = ({
         )}
       </nav>
 
-      <div className="hidden lg:block p-4 m-3 bg-indigo-950/50 border border-indigo-900/60 rounded-xl text-xs text-indigo-200">
-        <div className="flex items-center gap-2 font-bold text-white mb-1">
-          <Clock className="w-4 h-4 text-cyan-400 animate-spin" style={{ animationDuration: '6s' }} />
-          <span>SLA Automático 48h</span>
-        </div>
-        <p className="text-[11px] text-indigo-300 leading-relaxed">
-          Cada transição de etapa dispara um timer estrito de 48 horas. Atrasos são registrados permanentemente.
-        </p>
+      <div className="ft-sidebar-loading-cube hidden lg:flex m-3 min-h-[160px] items-center justify-center overflow-hidden rounded-xl border border-indigo-900/60 bg-indigo-950/50" aria-label="Cubo animado FLOWTASK">
+        <FlowtaskLoading />
       </div>
     </aside>
   );
