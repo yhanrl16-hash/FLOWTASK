@@ -11,6 +11,7 @@ import {
   CheckSquare,
   CreditCard,
   CheckCircle,
+  Archive,
   BarChart3,
   Sliders,
   ShieldAlert,
@@ -34,6 +35,7 @@ export type NavView =
   | 'approvals'
   | 'payments'
   | 'completed'
+  | 'archive'
   | 'reports'
   | 'installment_maintenance'
   | 'comment_generator'
@@ -93,7 +95,8 @@ export const Sidebar: React.FC<SidebarProps> = ({
     return belongsTo(st, 'payments');
   }).length;
 
-  const completedCount = tasks.filter((t) => isTaskCompletedOrFinal(t.currentStageId, stages)).length;
+  const completedCount = tasks.filter((t) => {const st=stages.find(s=>s.id===t.currentStageId);return st?.sidebarGroup ? st.sidebarGroup==='completed' : isTaskCompletedOrFinal(t.currentStageId,stages);}).length;
+  const archiveCount = tasks.filter((t)=>stages.find(s=>s.id===t.currentStageId)?.sidebarGroup==='archive').length;
 
   const navItems: {
     id: NavView;
@@ -154,6 +157,13 @@ export const Sidebar: React.FC<SidebarProps> = ({
       label: 'Finalizados',
       icon: CheckCircle,
       badge: completedCount,
+      badgeVariant: 'gray',
+    },
+    {
+      id: 'archive',
+      label: 'Arquivo',
+      icon: Archive,
+      badge: archiveCount,
       badgeVariant: 'gray',
     },
     {
