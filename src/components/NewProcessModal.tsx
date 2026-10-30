@@ -1,4 +1,6 @@
 import { BilateralRegistrationFlowchart } from './BilateralRegistrationFlowchart';
+import {AdministrativeCsvPreview} from './AdministrativeCsvPreview';
+import {decodeCsvBytes,inspectAdministrativeCsv,type AdministrativeCsvPreview as CsvPreview} from '../utils/administrativeCsv';
 import {completeProcessRecord} from '../utils/processCompletion';
 import {SearchableSelect} from './SearchableSelect';
 import {standardTaskName} from '../utils/processIdentity';
@@ -91,6 +93,11 @@ export const NewProcessModal: React.FC<NewProcessModalProps> = ({
   onCreateTask,
 }) => {
   const draftScope='new-process';
+  const [csvPreview,setCsvPreview]=useState<CsvPreview|null>(null);
+  const [csvError,setCsvError]=useState('');
+  const [csvImporting,setCsvImporting]=useState(false);
+  const readCsv=async(file:File|undefined)=>{if(!file)return;setCsvError('');setCsvPreview(null);try{if(file.size>5*1024*1024)throw Error('O CSV deve ter até 5 MB.');const content=decodeCsvBytes(await file.arrayBuffer());setCsvPreview(inspectAdministrativeCsv(content));}catch(e){setCsvError(e instanceof Error?e.message:'Falha ao ler o CSV.');}};
+  const importCsv=async(batch:ProcessTask[]):Promise<number>=>{if(csvImporting)return 0;setCsvImporting(true);let done=0;try{for(const process of batch){if(existingTasks.some(current=>current.processNumber===process.processNumber||current.csvImport?.key===process.csvImport?.key))throw Error('Processo já cadastrado: '+process.processNumber+'. '+done+' registro(s) incluído(s).');if(!await onCreateTask(process))throw Error('Não foi possível salvar '+process.processNumber+'. '+done+' registro(s) incluído(s).');done++;}return done;}finally{setCsvImporting(false);}};
   const [registerCompleted,setRegisterCompleted]=useSessionDraftState(currentUser.id,draftScope,'registerCompleted',false);
   const [processNumber] = useState(() => nextProcessNumber(existingTasks));
   const [selectedClientBlocks, setSelectedClientBlocks] = useSessionDraftState<string[]>(currentUser.id,draftScope,'selectedClientBlocks',[]);
@@ -601,6 +608,13 @@ export const NewProcessModal: React.FC<NewProcessModalProps> = ({
         </div>
 
         <form noValidate onSubmit={handleSubmit} className="flex-1 overflow-y-auto bg-[#f5f7fb] p-4 sm:p-6 space-y-6">
+          <section className="rounded-xl border border-indigo-300 bg-indigo-50/70 p-4 space-y-3">
+            <h3 className="text-sm font-bold text-indigo-950">Importar novos processos por CSV</h3>
+            <p className="text-xs text-indigo-800">Selecione um CSV administrativo com colunas CHAVE, VENDA, CÓD. OBRA, NOME DO CLIENTE e TIPO DO DISTRATO. Revise a prévia antes de cadastrar. Registros existentes não serão sobrescritos.</p>
+            <input type="file" accept=".csv,text/csv" aria-label="Selecionar arquivo CSV de novos processos" disabled={csvImporting||saving} onChange={e=>void readCsv(e.target.files?.[0])} className="block w-full rounded-lg border border-indigo-200 p-2 text-xs"/>
+            {csvError&&<p role="alert" className="text-xs font-semibold text-rose-700">{csvError}</p>}
+            {csvPreview&&<AdministrativeCsvPreview preview={csvPreview} stages={stages} actor={currentUser} existing={existingTasks} onImport={importCsv} onCancel={()=>setCsvPreview(null)}/>}
+          </section>
           <ConfiguredDataLists/>
           <ConfiguredProcessFields category={category} values={customValues} onChange={setCustomValues}/>
           {formError && (
