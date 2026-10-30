@@ -159,8 +159,21 @@ export const ProcessDetailModal: React.FC<ProcessDetailModalProps> = ({
 
   const currentStage = stages.find((s) => s.id === task.currentStageId);
   const isCompletedStage = isTaskClosed(task.currentStageId, stages);
-  const sla = calculateSLA(task.currentStageStartedAt, now, isCompletedStage);
+  const sla = calculateSLA(task.currentStageStartedAt, now, isCompletedStage, task.slaPause);
 
+  const toggleSlaPause = () => {
+    if (isCompletedStage) return;
+    const stamp=new Date().toISOString();
+    if(!task.slaPause?.pausedAt){
+      const reason=window.prompt('Motivo obrigatório para pausar o SLA desta etapa:')?.trim();
+      if(!reason)return;
+      onUpdateTask({...task,slaPause:{pausedAt:stamp,totalPausedMs:task.slaPause?.totalPausedMs||0,reason},auditLogs:[{id:'aud-sla-pause-'+Date.now(),taskId:task.id,processNumber:task.processNumber,timestamp:stamp,user:currentUser.name,action:'SLA pausado',details:reason},...task.auditLogs]});
+    }else{
+      const duration=Math.max(0,Date.now()-new Date(task.slaPause.pausedAt).getTime());
+      const total=(task.slaPause.totalPausedMs||0)+duration;
+      onUpdateTask({...task,slaPause:{totalPausedMs:total},currentStageDeadlineAt:new Date(new Date(task.currentStageStartedAt).getTime()+48*3600000+total).toISOString(),auditLogs:[{id:'aud-sla-resume-'+Date.now(),taskId:task.id,processNumber:task.processNumber,timestamp:stamp,user:currentUser.name,action:'SLA retomado',details:'Tempo pausado: '+Math.ceil(duration/60000)+' minuto(s)'},...task.auditLogs]});
+    }
+  };
   const recordAudit = (action: string, previousValue?: string, newValue?: string, details?: string) => {
     return {
       id: `aud-${Date.now()}-${Math.random().toString(36).substr(2, 4)}`,
@@ -880,6 +893,7 @@ export const ProcessDetailModal: React.FC<ProcessDetailModalProps> = ({
                   Editar Informações
                 </button>
               )}
+              {!isCompletedStage && <button type="button" onClick={toggleSlaPause} className="rounded-lg border border-sky-400 px-3 py-1.5 text-xs font-bold text-sky-200 hover:bg-sky-900/30">{task.slaPause?.pausedAt?'Retomar SLA':'Pausar SLA'}</button>}
               {onDeleteTask && (
                 <button
                   onClick={() => setShowDeleteModal(true)}
