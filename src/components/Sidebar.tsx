@@ -81,7 +81,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
 
   const overdueCount = tasks.filter((t) => {
     if (isTaskClosed(t.currentStageId, stages)) return false;
-    const sla = calculateSLA(t.currentStageStartedAt, now);
+    const sla = calculateSLA(t.currentStageStartedAt, now, false, t.slaPause);
     return sla.isOverdue;
   }).length;
 
