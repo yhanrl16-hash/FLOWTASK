@@ -299,7 +299,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
         )}
       </nav>
 
-      <div className="ft-sidebar-loading-cube hidden lg:flex m-3 min-h-[160px] items-center justify-center overflow-hidden rounded-xl border border-indigo-900/60 bg-indigo-950/50" aria-label="Cubo animado FLOWTASK">
+      <div className="ft-sidebar-cube-corner hidden lg:flex" aria-label="Cubo animado FLOWTASK">
         <FlowtaskLoading />
       </div>
     </aside>
