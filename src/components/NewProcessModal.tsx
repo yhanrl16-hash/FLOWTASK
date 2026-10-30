@@ -585,9 +585,9 @@ export const NewProcessModal: React.FC<NewProcessModalProps> = ({
 
   return (
     <div className="flowtask-form-overlay fixed inset-0 z-50 bg-slate-900/35 backdrop-blur-xs flex items-center justify-center p-3 sm:p-5 overflow-y-auto">
-      <div className="bg-white rounded-2xl shadow-2xl border border-slate-200 w-full max-w-5xl max-h-[92vh] flex flex-col overflow-hidden my-auto">
+      <div className="ft-new-process-modal rounded-2xl shadow-2xl border w-full max-w-5xl max-h-[92vh] flex flex-col overflow-hidden my-auto">
         {/* Top Header */}
-        <div className="p-4 sm:p-5 border-b border-slate-200 bg-white text-slate-900 flex items-center justify-between shrink-0">
+        <div className="ft-new-process-header p-4 sm:p-5 border-b flex items-center justify-between shrink-0">
           <div>
             <h2 className="text-base sm:text-lg font-black tracking-tight flex items-center gap-2">
               <span>Cadastrar Novo Processo</span>
@@ -607,7 +607,7 @@ export const NewProcessModal: React.FC<NewProcessModalProps> = ({
           </button>
         </div>
 
-        <form noValidate onSubmit={handleSubmit} className="flex-1 overflow-y-auto bg-[#f5f7fb] p-4 sm:p-6 space-y-6">
+        <form noValidate onSubmit={handleSubmit} className="ft-new-process-body flex-1 overflow-y-auto p-4 sm:p-6 space-y-6">
           <section className="rounded-xl border border-indigo-300 bg-indigo-50/70 p-4 space-y-3">
             <h3 className="text-sm font-bold text-indigo-950">Importar novos processos por CSV</h3>
             <p className="text-xs text-indigo-800">Selecione um CSV administrativo com colunas CHAVE, VENDA, CÓD. OBRA, NOME DO CLIENTE e TIPO DO DISTRATO. Revise a prévia antes de cadastrar. Registros existentes não serão sobrescritos.</p>
