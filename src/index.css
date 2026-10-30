@@ -867,3 +867,18 @@ body { margin: 0; }
 .flowtask-app .flowtask-topbar .ft-account-menu-logout:hover {
   background: color-mix(in srgb, var(--ft-danger, #fb7185) 12%, transparent) !important;
 }
+
+/* Cubo original reutilizado no lugar do cartão SLA da barra lateral. */
+.ft-sidebar-loading-cube .ft-loading-cube {
+  width: 100%;
+  max-width: 184px;
+  margin: 0 auto;
+  transform: scale(.66);
+  transform-origin: center;
+}
+.ft-sidebar-loading-cube .ft-loading-cube-canvas {
+  height: 184px;
+}
+.ft-sidebar-loading-cube .ft-loading-cube-name {
+  font-size: 19px;
+}
