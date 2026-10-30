@@ -1,3 +1,4 @@
+import {FlowtaskLoading} from './FlowtaskLoading';
 import {loadLayoutColors} from './LayoutThemeSettings';
 import { HoloGlobe } from './holograms/HoloGlobe';
 import { HoloProcesses } from './holograms/HoloProcesses';
@@ -92,14 +93,11 @@ export function AccessGate({children}:{children:React.ReactNode}){
  };
  const action=async(fn:()=>Promise<unknown>)=>{setBusy(true);setError('');setMessage('');try{await fn();}catch(e){setError(e instanceof Error?e.message:'Não foi possível concluir.');}finally{setBusy(false);}};
  if(waiting)return <main role="status" aria-live="polite" aria-label="Validando acesso ao FLOWTASK" style={themeStyle} className="ft-auth-scene flex min-h-screen items-center justify-center overflow-hidden px-5 text-white">
-  <style>{`@keyframes ftEntrance { from { opacity:0; transform:translateY(18px) scale(.96) } to { opacity:1; transform:translateY(0) scale(1) } } @keyframes ftProgress { from { transform:translateX(-100%) } to { transform:translateX(0) } } @keyframes ftDotReveal { 0%,100% { opacity:.45; transform:scale(.82) } 45% { opacity:1; transform:scale(1.12) } } @keyframes ftLogoFloat { 0%,100% { transform:translateY(0) scale(1) } 50% { transform:translateY(-7px) scale(1.06) } } @keyframes ftLogoGlow { 0%,100% { box-shadow:0 0 0 0 rgba(129,140,248,.12) } 50% { box-shadow:0 0 24px 7px rgba(129,140,248,.35) } } @keyframes ftPulse { 0%,100% { opacity:.45 } 50% { opacity:1 } } @media (prefers-reduced-motion:reduce) { .ft-entrance,.ft-progress,.ft-pulse,.ft-logo,.ft-brand-dot { animation:none!important } }`}</style>
-  <section className="ft-auth-loading-card ft-entrance w-full max-w-sm rounded-3xl border border-white/15 bg-white/10 px-8 py-10 text-center shadow-2xl backdrop-blur-sm" style={{animation:'ftEntrance .65s ease-out both'}}>
-    <div className="ft-logo mb-5 flex items-center justify-center gap-3" style={{animation:"ftLogoFloat 2.3s ease-in-out infinite"}}><FlowtaskBrandMark size="lg" animated /><h1 className="text-2xl font-black tracking-tight">FLOWTASK</h1></div>
+  <section className="ft-auth-loading-card w-full max-w-sm rounded-3xl border border-white/15 bg-white/10 px-6 py-6 text-center shadow-2xl backdrop-blur-sm">
+    <FlowtaskLoading />
     <p className="text-xs font-semibold text-indigo-200">v{APP_VERSION}</p>
     <p className="mt-3 text-sm font-semibold text-indigo-100">Validando seu acesso...</p>
     <p className="mt-1 text-xs text-slate-300">Verificando autenticação e permissões do usuário.</p>
-    <div className="mt-7 h-1.5 overflow-hidden rounded-full bg-white/15"><div className="ft-progress h-full w-full rounded-full bg-gradient-to-r from-indigo-400 via-sky-300 to-emerald-400" style={{animation:'ftProgress 5s ease-out both'}} /></div>
-    <div className="ft-pulse mt-4 text-xs text-slate-300" style={{animation:'ftPulse 1.5s ease-in-out infinite'}}>Aguarde um instante</div>
   </section>
 </main>;
  if(mustChangePassword)return <UsernamePasswordChangeGate onComplete={async next=>{
@@ -109,8 +107,10 @@ export function AccessGate({children}:{children:React.ReactNode}){
   }} onLogout={exitAccount}/>;
  if(canAccess(profile,Boolean(auth.currentUser?.emailVerified&&auth.currentUser?.email?.toLowerCase()===profile?.email),departments)&&!error){
   const policyStatus=policyCheck.uid===profile!.id?policyCheck.status:'loading';
-  if(policyStatus==='loading')return <main role="status" aria-live="polite" style={themeStyle} className="ft-auth-scene flex min-h-screen flex-col items-center justify-center gap-4 p-6 text-center text-white">
-   <p className="text-sm font-semibold">{policyWaitExpired?'A verificação do Firebase não respondeu.':'Verificando a ciência das políticas de privacidade e segurança...'}</p>
+  if(policyStatus==='loading'||policyStatus==='error')return <main role="status" aria-live="polite" style={themeStyle} className="ft-auth-scene flex min-h-screen flex-col items-center justify-center gap-4 p-6 text-center text-white">
+   <FlowtaskLoading />
+   {policyStatus==='error'&&<p role="alert" className="max-w-md rounded-lg border border-red-400/40 bg-red-950/40 p-3 text-sm text-red-100">{policyCheck.error || 'Não foi possível verificar as políticas. Tente novamente.'}</p>}
+   <p className="text-sm font-semibold">{policyStatus==='error'?'Aguardando nova tentativa.':policyWaitExpired?'A verificação do Firebase não respondeu.':'Verificando a ciência das políticas de privacidade e segurança...'}</p>
    <p className="max-w-md text-xs text-slate-300">{policyWaitExpired?'A leitura do aceite permaneceu pendente por mais de 15 segundos. Confira a conexão com o Firestore e as regras publicadas. Nenhum acesso foi liberado.':'Se a consulta ao Firebase demorar, você pode tentar novamente ou sair com segurança. Nenhuma permissão é liberada sem validação.'}</p>
    <div className="flex flex-wrap justify-center gap-3">
     <button type="button" onClick={()=>{setPolicyActionError('');setPolicyRetry(v=>v+1);}} className="rounded-lg border border-indigo-400 bg-indigo-700 px-4 py-2 text-sm font-semibold text-white hover:bg-indigo-600">Verificar novamente</button>
@@ -122,7 +122,7 @@ export function AccessGate({children}:{children:React.ReactNode}){
    : <PolicyAcceptanceGate key={profile!.id} email={profile!.email} busy={policyBusy} onAccept={handlePolicyAcceptance}
        onDecline={()=>{setPolicyActionError('');exitAccount().catch(e=>setPolicyActionError(String(e)));}}
        onRetry={()=>{setPolicyActionError('');setVersion(v=>v+1);setPolicyRetry(v=>v+1);}}
-       error={policyActionError || (policyStatus==='error'?policyCheck.error:'')} />;
+       error={policyActionError} />;
  }
  return <main style={themeStyle} className="ft-auth-scene relative flex min-h-screen flex-col items-center justify-center gap-4 overflow-x-hidden px-5 py-5 lg:h-screen lg:min-h-0 lg:overflow-hidden lg:justify-center lg:items-end lg:pr-[8%]">
  <style>{`@keyframes ftOrbit { to { transform:rotate(360deg) } } @keyframes ftIconPop { 0%,100% { opacity:.5; transform:translateY(0) scale(.94) } 50% { opacity:1; transform:translateY(-6px) scale(1.08) } } @keyframes ftScan { from { transform:translateX(-110%) } to { transform:translateX(240%) } } @media (prefers-reduced-motion:reduce) { .ft-orbit,.ft-icon-pop,.ft-scan { animation:none!important } }`}</style>
@@ -186,3 +186,4 @@ export function AccessGate({children}:{children:React.ReactNode}){
  </footer>
  </main>;
 }
+

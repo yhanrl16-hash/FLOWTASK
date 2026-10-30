@@ -21,7 +21,7 @@ assert.ok(create.includes('ft_password_change_required:true'));
 assert.ok(reset.includes('revokeRefreshTokens('));
 assert.ok(complete.includes('ft_password_change_required:false'));
 assert.ok(complete.includes('validUsernamePassword('));
-assert.ok(rules.includes("request.auth.token.get('ft_password_change_required',false)!=true"),'pendência deve negar dados até troca');
+assert.match(rules,/request\.auth\.token\.get\(\s*'ft_password_change_required'\s*,\s*false\s*\)\s*!=\s*true/,'pendência deve negar dados até troca');
 assert.ok(gate.includes('UsernamePasswordChangeGate')&&gate.includes('loginWithIdentifier('));
 assert.ok(account.includes('UsernameAccountSection'));
 assert.ok(!server.includes('db.collection("flowtaskPasswords")'),'nunca guardar senhas no Firestore');

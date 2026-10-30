@@ -771,3 +771,13 @@ body { margin: 0; }
   :is(table,thead,tbody,tr,th,td) {
  border-color:color-mix(in srgb,var(--ft-border-color,#65728a) 48%,transparent);
 }
+
+
+/* Loading stays alive independently of Firebase, while its owner is mounted. */
+.ft-loading-cube { position:relative; width:min(100%,320px); margin-inline:auto; text-align:center; color:inherit; }
+.ft-loading-cube-canvas { display:block; width:100%; height:280px; }
+.ft-loading-cube-name { min-height:34px; margin-top:-25px; margin-bottom:22px; opacity:0; transform:translateY(18px); font-size:26px; font-weight:800; letter-spacing:.06em; }
+.ft-loading-cube-fallback:not([hidden]) { position:absolute; inset:40px 0 auto; display:flex; justify-content:center; animation:ftLoadingFallback 2s ease-in-out infinite; }
+.ft-loading-cube-fallback img { width:172px; height:172px; }
+@keyframes ftLoadingFallback { 50% { opacity:.45; transform:translateY(-5px); } }
+@media(prefers-reduced-motion:reduce) { .ft-loading-cube-fallback:not([hidden]) { animation:none; } }
