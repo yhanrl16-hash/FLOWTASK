@@ -560,7 +560,8 @@ export function App() {
     const newDeadlineIso = new Date(Date.now() + SLA_MS).toISOString();
 
     const prevStarted = new Date(task.currentStageStartedAt).getTime();
-    const elapsedMs = Math.max(0, Date.now() - prevStarted);
+    const pausedMs=(task.slaPause?.totalPausedMs||0)+(task.slaPause?.pausedAt?Math.max(0,Date.now()-new Date(task.slaPause.pausedAt).getTime()):0);
+    const elapsedMs = Math.max(0, Date.now() - prevStarted - pausedMs);
     const wasOverdue = elapsedMs > SLA_MS;
 
     const updatedTimers = task.timers.map((timer) => {
@@ -634,6 +635,7 @@ export function App() {
     const updatedTask: ProcessTask = {
       ...task,
       currentStageId: newStageId,
+      slaPause: {totalPausedMs:0},
       currentStageStartedAt: nowIso,
       currentStageDeadlineAt: newDeadlineIso,
       currentAssignee: assignee,
@@ -960,7 +962,7 @@ export function App() {
               onForwardProcesses={canEditProcess(currentUser)?handleForwardProcesses:undefined}
               tasks={tasks.filter((t) => {
                 if (isTaskClosed(t.currentStageId, stages)) return false;
-                const sla = calculateSLA(t.currentStageStartedAt, now);
+                const sla = calculateSLA(t.currentStageStartedAt, now, false, t.slaPause);
                 return sla.isOverdue;
               })}
               stages={stages}
