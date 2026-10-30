@@ -107,11 +107,18 @@ export function AccessGate({children}:{children:React.ReactNode}){
   }} onLogout={exitAccount}/>;
  if(canAccess(profile,Boolean(auth.currentUser?.emailVerified&&auth.currentUser?.email?.toLowerCase()===profile?.email),departments)&&!error){
   const policyStatus=policyCheck.uid===profile!.id?policyCheck.status:'loading';
-  if(policyStatus==='loading'||policyStatus==='error')return <main role="status" aria-live="polite" style={themeStyle} className="ft-auth-scene flex min-h-screen flex-col items-center justify-center gap-4 p-6 text-center text-white">
-   <FlowtaskLoading />
-   {policyStatus==='error'&&<p role="alert" className="max-w-md rounded-lg border border-red-400/40 bg-red-950/40 p-3 text-sm text-red-100">{policyCheck.error || 'Não foi possível verificar as políticas. Tente novamente.'}</p>}
-   <p className="text-sm font-semibold">{policyStatus==='error'?'Aguardando nova tentativa.':policyWaitExpired?'A verificação do Firebase não respondeu.':'Verificando a ciência das políticas de privacidade e segurança...'}</p>
-   <p className="max-w-md text-xs text-slate-300">{policyWaitExpired?'A leitura do aceite permaneceu pendente por mais de 15 segundos. Confira a conexão com o Firestore e as regras publicadas. Nenhum acesso foi liberado.':'Se a consulta ao Firebase demorar, você pode tentar novamente ou sair com segurança. Nenhuma permissão é liberada sem validação.'}</p>
+  if(policyStatus==='loading')return <main role="status" aria-live="polite" aria-label="Validando acesso ao FLOWTASK" style={themeStyle} className="ft-auth-scene flex min-h-screen items-center justify-center overflow-hidden px-5 text-white">
+   <section className="ft-auth-loading-card w-full max-w-sm rounded-3xl border border-white/15 bg-white/10 px-6 py-6 text-center shadow-2xl backdrop-blur-sm">
+    <FlowtaskLoading />
+    <p className="text-xs font-semibold text-indigo-200">v{APP_VERSION}</p>
+    <p className="mt-3 text-sm font-semibold text-indigo-100">Validando seu acesso...</p>
+    <p className="mt-1 text-xs text-slate-300">Verificando autenticação, permissões e aceite das políticas.</p>
+   </section>
+  </main>;
+  if(policyStatus==='error')return <main role="alert" style={themeStyle} className="ft-auth-scene flex min-h-screen flex-col items-center justify-center gap-4 p-6 text-center text-white">
+   <h2 className="text-lg font-bold">Não foi possível concluir a validação do acesso</h2>
+   <p className="max-w-md rounded-lg border border-red-400/40 bg-red-950/40 p-3 text-sm text-red-100">{policyCheck.error || 'Não foi possível verificar as políticas. Tente novamente.'}</p>
+   <p className="max-w-md text-xs text-slate-300">O acesso permanece bloqueado até a verificação segura das políticas.</p>
    <div className="flex flex-wrap justify-center gap-3">
     <button type="button" onClick={()=>{setPolicyActionError('');setPolicyRetry(v=>v+1);}} className="rounded-lg border border-indigo-400 bg-indigo-700 px-4 py-2 text-sm font-semibold text-white hover:bg-indigo-600">Verificar novamente</button>
     <button type="button" onClick={()=>void exitAccount().catch(e=>setError(e instanceof Error?e.message:'Não foi possível sair.'))} className="rounded-lg border border-slate-500 bg-slate-800 px-4 py-2 text-sm font-semibold text-white hover:bg-slate-700">Sair da conta</button>
