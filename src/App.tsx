@@ -37,6 +37,7 @@ import { DashboardView } from './components/DashboardView';
 import {LayoutThemeSettings,loadLayoutColors,LAYOUT_COLORS_KEY} from './components/LayoutThemeSettings';
 import type {LayoutColors} from './components/LayoutThemeSettings';
 import { CalendarView } from './components/CalendarView';
+import { NotesView } from './components/NotesView';
 import { ProcessListView } from './components/ProcessListView';
 import { ProcessDetailModal } from './components/ProcessDetailModal';
 import { NewProcessModal } from './components/NewProcessModal';
@@ -153,6 +154,7 @@ export function App() {
     setAboutTermsConfirmed(true);
   };
   const [showBrandSettings,setShowBrandSettings]=useState(false);
+  const [calendarTab,setCalendarTab]=useSessionDraftState<'calendar'|'notes'>(currentUser.id,'app-navigation','calendarTab','calendar');
   const [settingsTab, setSettingsTab] = useSessionDraftState<'general' | 'appearance' | 'accounts' | 'rules' | 'stages' | 'audit' | 'imports' | 'preferences' | 'report_templates'>(currentUser.id,'app-navigation','settingsTab','general');
 
   // Google Sheets & Authentication States
@@ -889,7 +891,12 @@ export function App() {
 
         <main className={`ft-unified-main flex-1 p-4 sm:p-6 lg:p-8 overflow-y-auto min-w-0 ${currentView === 'dashboard' ? 'ft-unified-dashboard' : 'ft-unified-page'}`}>
           {autoSync&&currentUser.role==='Administrador'&&<div role="status" className={`mb-4 rounded-lg border p-3 text-sm ${sheetSyncStatus.startsWith('Atenção')?'border-amber-300 bg-amber-50 text-amber-900':'border-blue-200 bg-blue-50 text-blue-900'}`}>{sheetSyncStatus||(!accessToken?'Google Sheets: autorize a conta para carregar e sincronizar os processos.':!linkedSpreadsheetId?'Google Sheets: vincule uma planilha de processos.':!sheetReadAllowed||!sheetWriteAllowed?'Google Sheets: conceda permissão Consulta e edição para a planilha.':'Aguardando carregamento inicial do Google Sheets...')}</div>}
-          {currentView === 'calendar' && <CalendarView tasks={tasks} onOpenTask={task => setSelectedTask(task)} />}
+          {currentView === 'calendar' && <div className="space-y-5">
+            <div className="flex flex-wrap items-center gap-2" role="tablist" aria-label="Calendário e Notas">
+              {([['calendar','Calendário'],['notes','Notas']] as const).map(([tab,label])=><button key={tab} type="button" role="tab" aria-selected={calendarTab===tab} onClick={()=>setCalendarTab(tab)} className={`rounded-lg px-5 py-2.5 text-sm font-semibold transition ${calendarTab===tab?'ft-settings-tab-active bg-indigo-700 text-white':'ft-settings-tab-inactive border border-slate-200 bg-white text-slate-700 hover:bg-slate-50'}`}>{label}</button>)}
+            </div>
+            <div role="tabpanel">{calendarTab==='calendar'?<CalendarView tasks={tasks} onOpenTask={task=>setSelectedTask(task)}/>:<NotesView/>}</div>
+          </div>}
           {currentView === 'flowcharts' && <FlowchartsView tasks={tasks} stages={stages} user={currentUser} onOpenTask={task=>setSelectedTask(task)}/>}
           {currentView === 'dashboard' && (
             <DashboardView
