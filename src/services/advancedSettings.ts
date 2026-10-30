@@ -81,11 +81,11 @@ export function renderConfiguredTemplate(template: string, task: ProcessTask, se
     const rule = settings.rules.find(r => 'calculo.' + r.id === name);
     if (rule) {
       const result = calculateConfiguredRule(rule, task);
-      return result === null ? '[dado indisponível]' : result.toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+      return result === null ? original : result.toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
     }
     if (!name.startsWith('cadastro.') && !VARIABLES.some(v => v.key === name)) return original;
     const value = getVariable(task, name);
-    return value === '' ? '[não informado]' : String(value);
+    return value === '' ? original : String(value);
   });
 }
 export function configuredComment(task: ProcessTask, kind: CommentKind, fallback: string): string {
