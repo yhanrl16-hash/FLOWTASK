@@ -909,3 +909,45 @@ body { margin: 0; }
 .flowtask-app .flowtask-sidebar .ft-sidebar-cube-corner .ft-loading-cube-fallback {
   display: none !important;
 }
+
+/* Nova tarefa: usa o tema visual global também dentro do modal/portal. */
+.flowtask-app .ft-new-process-modal {
+ background: var(--ft-settings-tab-bg,#202a3c) !important;
+ color: var(--ft-card-text,#f8fafc) !important;
+ border-color: var(--ft-border-color,#65728a) !important;
+}
+.flowtask-app .ft-new-process-header {
+ background: color-mix(in srgb,var(--ft-settings-tab-bg,#202a3c) 90%,transparent) !important;
+ color: var(--ft-card-text,#f8fafc) !important;
+ border-color: var(--ft-border-color,#65728a) !important;
+}
+.flowtask-app .ft-new-process-body {
+ background: color-mix(in srgb,var(--ft-background,#172033) 88%,#171d2a) !important;
+ color: var(--ft-card-text,#f8fafc) !important;
+}
+.flowtask-app .ft-new-process-body :is(section,div,fieldset).bg-white,
+.flowtask-app .ft-new-process-body :is(section,div,fieldset):is(.bg-slate-50,.bg-slate-100,.bg-gray-50,.bg-gray-100) {
+ background: rgb(26 31 44 / var(--ft-card-opacity,.55)) !important;
+ color: var(--ft-card-text,#f8fafc) !important;
+ border-color: var(--ft-border-color,#65728a) !important;
+}
+.flowtask-app .ft-new-process-body :is(section,div,fieldset).bg-indigo-50\/40,
+.flowtask-app .ft-new-process-body :is(section,div,fieldset).bg-indigo-50\/70 {
+ background: rgb(35 43 65 / var(--ft-card-opacity,.55)) !important;
+}
+.flowtask-app .ft-new-process-body :is(input:not([type=checkbox]):not([type=radio]):not([type=file]),textarea,select) {
+ background-color: var(--ft-input-bg,#202633) !important;
+ color: var(--ft-input-text,#fff) !important;
+ border-color: var(--ft-border-color,#65728a) !important;
+}
+.flowtask-app .ft-new-process-body :is(input,textarea)::placeholder {
+ color: var(--ft-muted-color,#c0cbdc) !important;
+}
+.flowtask-app .ft-new-process-modal :is(.text-slate-900,.text-slate-800,.text-slate-700,.text-blue-950):not(button):not(input):not(textarea),
+.flowtask-app .ft-new-process-body :is(label,h2,h3) {
+ color: var(--ft-card-text,#f8fafc) !important;
+}
+.flowtask-app .ft-new-process-modal :is(.text-slate-600,.text-slate-500,.text-slate-400):not(button) {
+ color: var(--ft-muted-color,#c0cbdc) !important;
+}
+/* Manter os cartões de categoria selecionados e alertas com cor semântica. */
