@@ -764,8 +764,8 @@ export const ProcessDetailModal: React.FC<ProcessDetailModalProps> = ({
 
         {task.remittances?.length?<details className="mx-4 mt-3 rounded-lg border border-purple-200 bg-purple-50 p-3 text-xs"><summary className="cursor-pointer font-bold text-purple-950">Demandas encaminhadas ({task.remittances.length})</summary><ul className="mt-2 space-y-2">{task.remittances.map(row=><li key={row.id} className="rounded border bg-white p-2"><strong>{row.destination}</strong> · {formatDateTime(row.sentAt)} · {row.sentBy}<p className="mt-1 whitespace-pre-wrap">{row.notes||'Sem observações adicionais.'}</p></li>)}</ul></details>:null}
         {pdfExportError&&<p role="alert" className="mx-4 mt-3 rounded-lg bg-rose-50 p-3 text-sm text-rose-700">{pdfExportError}</p>}
-        <details className="mx-4 mt-4 shrink-0 rounded-xl border border-slate-200 bg-white sm:mx-6"><summary className="cursor-pointer px-4 py-2 text-xs font-semibold text-slate-600">Etapa, SLA e ações do processo</summary>
-        <div className="bg-gradient-to-r from-slate-50 via-indigo-50/50 to-slate-50 border-b border-indigo-100 p-4 sm:p-5 shrink-0">
+        <details className="ft-stage-sla-panel mx-4 mt-4 shrink-0 overflow-hidden rounded-xl border sm:mx-6"><summary className="cursor-pointer px-4 py-2 text-xs font-semibold">Etapa, SLA e ações do processo</summary>
+        <div className="ft-stage-sla-content border-b p-4 sm:p-5 shrink-0">
           <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-4 items-center">
             <div>
               <div className="text-[11px] font-bold text-slate-500 uppercase tracking-wider">
@@ -854,7 +854,7 @@ export const ProcessDetailModal: React.FC<ProcessDetailModalProps> = ({
             </div>
           </div>
 
-          <div className="mt-4 pt-3 border-t border-indigo-100/80 flex flex-wrap items-center justify-between gap-2">
+          <div className="ft-stage-sla-actions mt-4 pt-3 border-t flex flex-wrap items-center justify-between gap-2">
             <div className="flex flex-wrap items-center gap-2">
               <button
                 onClick={() => onOpenStageChange(task)}
@@ -865,7 +865,7 @@ export const ProcessDetailModal: React.FC<ProcessDetailModalProps> = ({
               </button>
               <button
                 onClick={() => onOpenTransfer(task)}
-                className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold bg-white hover:bg-slate-100 text-slate-700 border border-slate-300 shadow-2xs transition cursor-pointer"
+                className="ft-stage-sla-transfer flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold border shadow-2xs transition cursor-pointer"
               >
                 <ArrowRightLeft className="w-3.5 h-3.5" />
                 Transferir Responsável
