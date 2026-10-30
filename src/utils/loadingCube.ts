@@ -5,6 +5,7 @@ type Move = { axis: number; layer: number; direction: number };
 const faces: [number, number, string][] = [[0,1,'#ed4a37'],[0,-1,'#ff972c'],[1,1,'#fafafa'],[1,-1,'#ffdc36'],[2,1,'#62b44a'],[2,-1,'#229bc2']];
 const moves: Move[] = [0,2,4,1,3,5,2,0,4,3,1,2].map((face, i) => ({ axis: faces[face][0], layer: faces[face][1], direction: i % 3 === 1 ? -1 : 1 }));
 const TURN_MS = 300;
+const CUBE_GAP = 0.025;
 export const LOADING_CUBE_CYCLE_MS = 8500;
 const ease = (value: number) => { const t = Math.max(0, Math.min(1, value)); return t*t*(3-2*t); };
 function rotate(vector: Vector, axis: number, angle: number): Vector {
@@ -62,11 +63,11 @@ export function startLoadingCube(canvas: HTMLCanvasElement, name: HTMLElement, f
    const current=completed<12?moves[11-completed]:null;
    const angle=current?current.layer*current.direction*Math.PI/2*ease(phase.turns-completed):0;
    const camera=(v:Vector)=>rotate(rotate(v,1,-.65*(1-phase.front)),0,.52*(1-phase.front));
-   const project=(v:Vector)=>[width/2+v[0]*scale,140-v[1]*scale];
+   const project=(v:Vector)=>{const perspective=6.5/(6.5-v[2]*.3);return [width/2+v[0]*scale*perspective,140-v[1]*scale*perspective];};
    const polygons=cube.flatMap(sticker=>{
     let normal=sticker.normal;
-    const half=.465+.03*phase.join;
-    let corners=[[-1,-1],[1,-1],[1,1],[-1,1]].map(([a,b])=>sticker.position.map((x,i)=>x*.99+normal[i]*.5+sticker.u[i]*a*half+sticker.v[i]*b*half) as Vector);
+    const half=.5-CUBE_GAP*(1-phase.join);
+    let corners=[[-1,-1],[1,-1],[1,1],[-1,1]].map(([a,b])=>sticker.position.map((x,i)=>x+normal[i]*.5+sticker.u[i]*a*half+sticker.v[i]*b*half) as Vector);
     if(current&&sticker.position[current.axis]===current.layer){corners=corners.map(p=>rotate(p,current.axis,angle));normal=rotate(normal,current.axis,angle);}
     normal=camera(normal);if(normal[2]<=0)return [];
     corners=corners.map(camera);
@@ -75,10 +76,10 @@ export function startLoadingCube(canvas: HTMLCanvasElement, name: HTMLElement, f
    ctx.save();ctx.globalAlpha=phase.opacity*(imageReady?1-phase.clear:1);
    polygons.sort((a,b)=>a.depth-b.depth).forEach(poly=>{
     const points=poly.corners.map(project);
-    ctx.beginPath();points.forEach((p,i)=>i?ctx.lineTo(p[0],p[1]):ctx.moveTo(p[0],p[1]));ctx.closePath();ctx.fillStyle=poly.color;ctx.fill();
+    ctx.beginPath();points.forEach((p,i)=>i?ctx.lineTo(p[0],p[1]):ctx.moveTo(p[0],p[1]));ctx.closePath();ctx.fillStyle=poly.tile&&imageReady?'#172033':poly.color;ctx.fill();
     if(poly.tile&&imageReady){ctx.save();ctx.clip();const origin=points[3],right=points[2],bottom=points[0];ctx.transform((right[0]-origin[0])/100,(right[1]-origin[1])/100,(bottom[0]-origin[0])/100,(bottom[1]-origin[1])/100,origin[0],origin[1]);const sw=image.naturalWidth/3,sh=image.naturalHeight/3;ctx.drawImage(image,poly.tile[0]*sw,poly.tile[1]*sh,sw,sh,0,0,100,100);ctx.restore();}
     ctx.fillStyle=`rgba(0,0,0,${1-poly.light})`;ctx.fill();
-    if(phase.join<1){ctx.lineJoin='round';ctx.lineWidth=5*(1-phase.join);ctx.strokeStyle='#161c22';ctx.stroke();}
+    if(phase.join<1){ctx.lineJoin='round';ctx.lineWidth=4*(1-phase.join);ctx.strokeStyle='#161c22';ctx.stroke();}
    });ctx.restore();
   }
   if(imageReady&&phase.clear>0){ctx.save();ctx.globalAlpha=phase.clear*phase.opacity;ctx.drawImage(image,width/2-size/2,140-size/2,size,size);ctx.restore();}
