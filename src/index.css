@@ -870,11 +870,11 @@ body { margin: 0; }
 
 /* Cubo animado sem cartão: centro geométrico do canvas no centro da área. */
 .flowtask-app .flowtask-sidebar .ft-sidebar-cube-corner {
-  flex: 0 0 154px;
+  flex: 0 0 94px;
   position: relative;
   display: flex;
   width: 100%;
-  height: 154px;
+  height: 94px;
   margin: 0;
   padding: 0;
   justify-content: center;
@@ -895,7 +895,7 @@ body { margin: 0; }
   max-width: none;
   margin: 0;
   padding: 0;
-  transform: translate(-50%, -50%) scale(.29);
+  transform: translate(-50%, -50%) scale(.34);
   transform-origin: center center;
   background: transparent !important;
 }
