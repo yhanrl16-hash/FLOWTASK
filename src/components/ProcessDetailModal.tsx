@@ -835,7 +835,9 @@ export const ProcessDetailModal: React.FC<ProcessDetailModalProps> = ({
                 ) : (
                   <span
                     className={`font-mono text-sm sm:text-base font-black px-2 py-0.5 rounded-md inline-block ${
-                      sla.isOverdue
+                      task.slaPause?.pausedAt
+                        ? 'bg-sky-700 text-white border border-sky-400'
+                        : sla.isOverdue
                         ? 'bg-rose-600 text-white animate-pulse shadow-xs'
                         : sla.remainingMs < 4 * 3600 * 1000
                         ? 'bg-orange-500 text-white'
