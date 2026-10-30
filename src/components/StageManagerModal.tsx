@@ -29,17 +29,20 @@ export const StageManagerModal: React.FC<StageManagerModalProps> = ({
 }) => {
   const [localStages, setLocalStages] = useState<Stage[]>([...stages]);
   const [newStageName, setNewStageName] = useState('');
+  const [newCategoryName, setNewCategoryName] = useState('');
   const [editingStageId, setEditingStageId] = useState<string | null>(null);
   const [editingStageName, setEditingStageName] = useState('');
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
 
   const isAdmin = currentUser.role === 'Administrador';
-  const setGroup = (id: string, sidebarGroup: NonNullable<Stage['sidebarGroup']>) => {
+  const setGroup = (id: string, sidebarGroup: string) => {
     const updated = localStages.map(stage => stage.id === id ? {...stage, sidebarGroup} : stage);
     setLocalStages(updated);
     onUpdateStages(updated);
   };
 
+  const categories = Array.from(new Set(localStages.map(s=>s.sidebarGroup).filter((x):x is string=>Boolean(x)))).filter(x=>!['processes','payments','approvals','completed','archive'].includes(x));
+  const addCategory = () => {const label=newCategoryName.trim().replace(/\\s+/g,' ');if(!label)return; if(label.length>50){setErrorMessage('A categoria pode ter no máximo 50 caracteres.');return;}if(localStages.length===0)return;const updated=localStages.map((stage,i)=>i===0?{...stage,sidebarGroup:label}:stage);setLocalStages(updated);onUpdateStages(updated);setNewCategoryName('');setErrorMessage(null);};
   const handleMoveUp = (index: number) => {
     if (index === 0) return;
     const items = [...localStages];
@@ -180,6 +183,7 @@ export const StageManagerModal: React.FC<StageManagerModalProps> = ({
           )}
 
           <div className="divide-y divide-slate-100 border border-slate-200 rounded-xl overflow-hidden bg-white">
+            <div className="flex flex-wrap items-end gap-2 rounded-lg border p-3"><label className="flex min-w-0 flex-1 flex-col gap-1 text-xs font-semibold">Nova categoria de etapa<input className="rounded border border-slate-300 bg-white p-2 text-sm" maxLength={50} placeholder="Ex.: Conferência documental" value={newCategoryName} onChange={e=>setNewCategoryName(e.target.value)} disabled={!isAdmin}/></label><button type="button" disabled={!isAdmin||!newCategoryName.trim()} onClick={addCategory} className="rounded-lg bg-indigo-700 px-3 py-2 text-xs font-semibold text-white disabled:opacity-50">Criar categoria</button><p className="w-full text-xs text-slate-500">A categoria será atribuída à primeira etapa. Depois você poderá selecionar essa categoria em qualquer outra etapa.</p></div>
             {localStages.map((stage, idx) => (
               <div
                 key={stage.id}
@@ -215,7 +219,7 @@ export const StageManagerModal: React.FC<StageManagerModalProps> = ({
 
                 <label className="flex min-w-0 flex-col gap-1 text-[10px] font-semibold text-slate-600">Aba lateral
                   <select aria-label={`Aba lateral da etapa ${stage.name}`} disabled={!isAdmin} value={stage.sidebarGroup ?? (stage.isPaymentStage ? 'payments' : stage.isApprovalStage ? 'approvals' : stage.isFinal ? 'completed' : 'processes')} onChange={e=>setGroup(stage.id,e.target.value as NonNullable<Stage['sidebarGroup']>)} className="max-w-40 rounded border border-slate-300 bg-white p-1.5 text-xs">
-                    <option value="processes">Processos</option><option value="payments">Controle de Pagamento &amp; Liquidação</option><option value="approvals">Aguardando Aprovação</option><option value="completed">Finalizados</option><option value="archive">Arquivo</option>
+                    <option value="processes">Processos</option><option value="payments">Controle de Pagamento &amp; Liquidação</option><option value="approvals">Aguardando Aprovação</option><option value="completed">Finalizados</option><option value="archive">Arquivo</option>{categories.map(category=><option key={category} value={category}>{category}</option>)}
                   </select>
                 </label>
                 {isAdmin && (
