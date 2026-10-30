@@ -951,3 +951,25 @@ body { margin: 0; }
  color: var(--ft-muted-color,#c0cbdc) !important;
 }
 /* Manter os cartões de categoria selecionados e alertas com cor semântica. */
+
+/* Janelas de trabalho não deixam o conteúdo da página transparecer. */
+.flowtask-app .flowtask-form-overlay:has(.ft-new-process-modal) {
+  background-color: rgba(7, 13, 25, .82) !important;
+}
+.flowtask-app .ft-new-process-modal,
+.flowtask-app .ft-new-process-header {
+  background: var(--ft-settings-tab-bg, #202a3c) !important;
+  background-color: var(--ft-settings-tab-bg, #202a3c) !important;
+  backdrop-filter: none !important;
+}
+.flowtask-app .ft-new-process-body {
+  background: var(--ft-background, #172033) !important;
+  background-color: var(--ft-background, #172033) !important;
+  backdrop-filter: none !important;
+}
+.flowtask-app .ft-new-process-body :is(section,div,fieldset).bg-white,
+.flowtask-app .ft-new-process-body :is(section,div,fieldset):is(.bg-slate-50,.bg-slate-100,.bg-gray-50,.bg-gray-100,.bg-indigo-50\/40,.bg-indigo-50\/70) {
+  background: var(--ft-settings-tab-bg, #202a3c) !important;
+  background-color: var(--ft-settings-tab-bg, #202a3c) !important;
+  backdrop-filter: none !important;
+}
