@@ -511,6 +511,7 @@ export interface ProcessTask {
   currentStageId: string;
   currentStageStartedAt: string; // ISO - marks the 48h timer start!
   currentStageDeadlineAt: string; // ISO - exact 48h mark!
+  slaPause?: {pausedAt?:string;totalPausedMs:number;reason?:string};
   isOverdueEver: boolean;
   hasPayment?: boolean;
 
