@@ -895,7 +895,7 @@ body { margin: 0; }
   max-width: none;
   margin: 0;
   padding: 0;
-  transform: translate(-50%, -50%) scale(.48);
+  transform: translate(-50%, -50%) scale(.29);
   transform-origin: center center;
   background: transparent !important;
 }
