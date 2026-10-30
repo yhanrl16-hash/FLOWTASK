@@ -85,7 +85,7 @@ export function calculateSLA(
   }
 
   if (Number.isFinite(pausedSince)) {
-    return {status:'dentro_do_prazo',statusLabel:'SLA pausado',remainingMs,elapsedMs,delayMs:isOverdue?Math.abs(remainingMs):0,isOverdue,formattedRemaining:formatTimeCountdown(remainingMs),formattedElapsed:formatDuration(elapsedMs),formattedDelay:isOverdue?formatDuration(Math.abs(remainingMs)):undefined,badgeClass:'bg-sky-100 text-sky-900 border-sky-300 font-semibold',progressPercent:Math.min(100,Math.round(elapsedMs/SLA_MS*100))};
+    return {status:'dentro_do_prazo',statusLabel:'SLA pausado',remainingMs,elapsedMs,delayMs:isOverdue?Math.abs(remainingMs):0,isOverdue,formattedRemaining:'0h 00min 00s',formattedElapsed:formatDuration(elapsedMs),formattedDelay:isOverdue?formatDuration(Math.abs(remainingMs)):undefined,badgeClass:'bg-sky-100 text-sky-900 border-sky-300 font-semibold',progressPercent:Math.min(100,Math.round(elapsedMs/SLA_MS*100))};
   }
   const progressPercent = Math.min(100, Math.round((elapsedMs / SLA_MS) * 100));
 
