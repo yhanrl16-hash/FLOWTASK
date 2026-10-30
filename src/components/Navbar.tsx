@@ -307,12 +307,12 @@ export const Navbar: React.FC<NavbarProps> = ({
               </button>
 
               {showUserMenu && (
-                <div className="absolute right-0 mt-2 w-72 bg-white text-slate-900 border border-slate-200 rounded-xl shadow-2xl z-50 p-2">
-                  <div className="px-3 py-2 border-b border-slate-100">
-                    <div className="text-xs font-semibold text-slate-500 uppercase tracking-wider">
+                <div className="ft-account-menu absolute right-0 mt-2 w-72 border rounded-xl shadow-2xl z-50 p-2">
+                  <div className="ft-account-menu-heading px-3 py-2 border-b">
+                    <div className="ft-account-menu-title text-xs font-semibold uppercase tracking-wider">
                       Minha conta
                     </div>
-                    <p className="text-[11px] text-slate-400 mt-0.5">
+                    <p className="ft-account-menu-muted text-[11px] mt-0.5">
                       Sessão autenticada. O perfil é definido pelo administrador.
                     </p>
                   </div>
@@ -326,8 +326,8 @@ export const Navbar: React.FC<NavbarProps> = ({
                         }}
                         className={`w-full flex items-center justify-between p-2 rounded-lg text-left text-xs transition cursor-pointer ${
                           user.id === currentUser.id
-                            ? 'bg-indigo-50 text-indigo-900 font-semibold'
-                            : 'hover:bg-slate-50 text-slate-700'
+                            ? 'ft-account-menu-selected font-semibold'
+                            : 'ft-account-menu-option'
                         }`}
                       >
                         <div className="flex items-center gap-2.5">
@@ -337,8 +337,8 @@ export const Navbar: React.FC<NavbarProps> = ({
                             className="w-7 h-7 rounded-full object-cover"
                           />
                           <div>
-                            <div className="text-xs font-medium text-slate-900">{user.name}</div>
-                            <div className="text-[10px] text-slate-500">{user.department}</div>
+                            <div className="ft-account-menu-name text-xs font-medium">{user.name}</div>
+                            <div className="ft-account-menu-muted text-[10px]">{user.department}</div>
                           </div>
                         </div>
                         <span
@@ -352,7 +352,7 @@ export const Navbar: React.FC<NavbarProps> = ({
                     ))}
                   </div>
                   {usernameFromAuthEmail(auth.currentUser?.email)&&<button type="button" onClick={()=>{setShowUserMenu(false);setShowPasswordChange(true);}} className="w-full rounded-lg p-2 text-left text-sm font-semibold text-blue-700 hover:bg-blue-50">Alterar minha senha</button>}
-                  <button onClick={()=>void exitAccount()} className="w-full rounded-lg p-2 text-left text-sm font-bold text-rose-700 hover:bg-rose-50">Sair da conta</button>
+                  <button onClick={()=>void exitAccount()} className="ft-account-menu-logout w-full rounded-lg p-2 text-left text-sm font-bold">Sair da conta</button>
                 </div>
               )}
             </div>
