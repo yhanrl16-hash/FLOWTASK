@@ -820,7 +820,7 @@ export const ProcessDetailModal: React.FC<ProcessDetailModalProps> = ({
                 PRAZO FINAL (48H)
               </div>
               <div className="mt-1 text-xs font-mono font-semibold text-slate-800">
-                {formatDateTime(task.currentStageDeadlineAt)}
+                {task.slaPause?.pausedAt ? 'Pausado — prazo ajustado ao retomar' : formatDateTime(task.currentStageDeadlineAt)}
               </div>
             </div>
 
