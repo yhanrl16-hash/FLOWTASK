@@ -1,5 +1,4 @@
 import {AdvancedFilterGenerator} from './AdvancedFilterGenerator';
-import {finalCommentText} from '../utils/finalCommentText';
 import {SearchableSelect} from './SearchableSelect';
 import React,{useMemo,useState} from 'react';
 import {MunicipalTitleFeeGenerator} from './MunicipalTitleFeeGenerator';
@@ -59,7 +58,8 @@ export const CommentGeneratorView:React.FC<{tasks:ProcessTask[];userId:string}>=
  const amount=totalAmount??parseBRL(amountSource);
  if(amount!==null){autoFields['VALOR POR EXTENSO']=moneyExtenso(amount).toUpperCase();if(totalAmount!==null)autoFields['distratoData.paidPrincipalAmount']=totalAmount.toLocaleString('pt-BR',{minimumFractionDigits:2,maximumFractionDigits:2});}
  const filledOutput=Array.from(protectedKeys.entries()).reduce((text,[marker,value])=>text.replaceAll(marker,value),rawOutput.replace(/\[([^\]\r\n]+)\]/g,(whole,key:string)=>autoFields[key]||confirmed[key]||manual[key]?.trim()||whole));
- const output=finalCommentText(filledOutput);
+ // Preserve o modelo integral, inclusive os marcadores sem dados, para preenchimento posterior.
+ const output=filledOutput.replace(/\\\\n/g,'\n').replace(/\\r\\n/g,'\n');
  const unresolvedFields=Array.from(new Set([...output.matchAll(/\[([^\]\r\n]+)\]/g)].map(match=>match[1])));
  const requiredFields=Array.from(new Set([...pendingFields,...missingKeys,...unresolvedFields])).filter(key=>!['QUANTIDADE','QUANTIDADE POR EXTENSO','DESCRIÇÃO DAS PARCELAS','VALOR POR EXTENSO'].includes(key));
  const installmentMissing=model==='unilateral_with'&&installments.some(row=>Boolean(row.amount.trim())&&parseBRL(row.amount)===null);
