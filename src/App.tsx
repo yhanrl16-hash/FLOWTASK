@@ -980,7 +980,7 @@ export function App() {
               onForwardProcesses={canEditProcess(currentUser)?handleForwardProcesses:undefined}
               tasks={tasks.filter((t) => {
                 const st = stages.find((s) => s.id === t.currentStageId);
-                return st?.sidebarGroup ? st.sidebarGroup === 'approvals' : Boolean(st?.isApprovalStage || ['stage-5', 'stage-6'].includes(t.currentStageId));
+                return st?.sidebarGroups?.length ? st.sidebarGroups.includes('approvals') : st?.sidebarGroup ? st.sidebarGroup === 'approvals' : Boolean(st?.isApprovalStage || ['stage-5', 'stage-6'].includes(t.currentStageId));
               })}
               stages={stages}
               users={users}
@@ -999,7 +999,7 @@ export function App() {
               onForwardProcesses={canEditProcess(currentUser)?handleForwardProcesses:undefined}
               tasks={tasks.filter((t) => {
                 const st = stages.find((s) => s.id === t.currentStageId);
-                return st?.sidebarGroup ? st.sidebarGroup === 'payments' : Boolean(st?.isPaymentStage || ['stage-8', 'stage-9', 'stage-10'].includes(t.currentStageId) || t.hasPayment);
+                return st?.sidebarGroups?.length ? st.sidebarGroups.includes('payments') : st?.sidebarGroup ? st.sidebarGroup === 'payments' : Boolean(st?.isPaymentStage || ['stage-8', 'stage-9', 'stage-10'].includes(t.currentStageId) || t.hasPayment);
               })}
               stages={stages}
               users={users}
@@ -1016,7 +1016,7 @@ export function App() {
           {currentView === 'completed' && (
             <ProcessListView
               onForwardProcesses={canEditProcess(currentUser)?handleForwardProcesses:undefined}
-              tasks={tasks.filter((t) => { const stage=stages.find(s=>s.id===t.currentStageId);return stage?.sidebarGroup ? stage.sidebarGroup==='completed' : isTaskCompletedOrFinal(t.currentStageId, stages); })}
+              tasks={tasks.filter((t) => { const stage=stages.find(s=>s.id===t.currentStageId);return stage?.sidebarGroups?.length ? stage.sidebarGroups.includes('completed') : stage?.sidebarGroup ? stage.sidebarGroup==='completed' : isTaskCompletedOrFinal(t.currentStageId, stages); })}
               stages={stages}
               users={users}
               now={now}
@@ -1032,7 +1032,7 @@ export function App() {
           {currentView === 'archive' && (
             <ProcessListView
               onForwardProcesses={canEditProcess(currentUser)?handleForwardProcesses:undefined}
-              tasks={tasks.filter(t=>stages.find(stage=>stage.id===t.currentStageId)?.sidebarGroup==='archive')}
+              tasks={tasks.filter(t=>(()=>{const stage=stages.find(stage=>stage.id===t.currentStageId);return stage?.sidebarGroups?.length?stage.sidebarGroups.includes('archive'):stage?.sidebarGroup==='archive'})())}
               stages={stages}
               users={users}
               now={now}
@@ -1048,10 +1048,10 @@ export function App() {
           {currentView.startsWith('category:') && (() => {
             let category='';
             try {category=decodeURIComponent(currentView.slice('category:'.length));} catch {return null;}
-            if(!stages.some(stage=>stage.sidebarGroup===category))return null;
+            if(!stages.some(stage=>stage.sidebarGroup===category||stage.sidebarGroups?.includes(category)))return null;
             return <ProcessListView
               onForwardProcesses={canEditProcess(currentUser)?handleForwardProcesses:undefined}
-              tasks={tasks.filter(task=>stages.find(stage=>stage.id===task.currentStageId)?.sidebarGroup===category)}
+              tasks={tasks.filter(task=>(()=>{const stage=stages.find(stage=>stage.id===task.currentStageId);return stage?.sidebarGroups?.length?stage.sidebarGroups.includes(category):stage?.sidebarGroup===category})())}
               stages={stages}
               users={users}
               now={now}
