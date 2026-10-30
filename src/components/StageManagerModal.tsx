@@ -36,13 +36,14 @@ export const StageManagerModal: React.FC<StageManagerModalProps> = ({
 
   const isAdmin = currentUser.role === 'Administrador';
   const setGroup = (id: string, sidebarGroup: string) => {
-    const updated = localStages.map(stage => stage.id === id ? {...stage, sidebarGroup} : stage);
+    const updated = localStages.map(stage => stage.id === id ? {...stage, sidebarGroup, sidebarGroups: Array.from(new Set([sidebarGroup,...(stage.sidebarGroups||[])]))} : stage);
     setLocalStages(updated);
     onUpdateStages(updated);
   };
 
-  const categories = Array.from(new Set(localStages.map(s=>s.sidebarGroup).filter((x):x is string=>Boolean(x)))).filter(x=>!['processes','payments','approvals','completed','archive'].includes(x));
+  const categories = Array.from(new Set(localStages.flatMap(s=>[s.sidebarGroup,...(s.sidebarGroups||[])]).filter((x):x is string=>Boolean(x)))).filter(x=>!['processes','payments','approvals','completed','archive'].includes(x));
   const addCategory = () => {const label=newCategoryName.trim().replace(/\\s+/g,' ');if(!label)return; if(label.length>50){setErrorMessage('A categoria pode ter no máximo 50 caracteres.');return;}if(localStages.length===0)return;const updated=localStages.map((stage,i)=>i===0?{...stage,sidebarGroup:label}:stage);setLocalStages(updated);onUpdateStages(updated);setNewCategoryName('');setErrorMessage(null);};
+  const toggleGroup=(id:string,group:string,enabled:boolean)=>{const updated=localStages.map(stage=>{if(stage.id!==id)return stage;const existing=Array.from(new Set([stage.sidebarGroup||'processes',...(stage.sidebarGroups||[])]));const next=enabled?Array.from(new Set([...existing,group])):existing.filter(g=>g!==group);if(!next.length){setErrorMessage('Selecione pelo menos uma aba para a etapa.');return stage;}return {...stage,sidebarGroup:next.includes(stage.sidebarGroup||'')?stage.sidebarGroup:next[0],sidebarGroups:next};});setLocalStages(updated);onUpdateStages(updated);setErrorMessage(null);};
   const handleMoveUp = (index: number) => {
     if (index === 0) return;
     const items = [...localStages];
@@ -222,6 +223,7 @@ export const StageManagerModal: React.FC<StageManagerModalProps> = ({
                     <option value="processes">Processos</option><option value="payments">Controle de Pagamento &amp; Liquidação</option><option value="approvals">Aguardando Aprovação</option><option value="completed">Finalizados</option><option value="archive">Arquivo</option>{categories.map(category=><option key={category} value={category}>{category}</option>)}
                   </select>
                 </label>
+                <fieldset className="flex flex-wrap gap-x-3 gap-y-1 text-[10px]"><legend className="mb-1 font-semibold">Exibir também nas abas</legend>{[['payments','Financeiro'],['archive','Arquivo'],...categories.map(category=>[category,category])].map(([id,label])=><label key={id} className="inline-flex items-center gap-1"><input type="checkbox" disabled={!isAdmin} checked={Array.from(new Set([stage.sidebarGroup,...(stage.sidebarGroups||[])])).includes(id)} onChange={e=>toggleGroup(stage.id,id,e.target.checked)}/>{label}</label>)}</fieldset>
                 {isAdmin && (
                   <div className="flex items-center gap-1 shrink-0">
                     <button
