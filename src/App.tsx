@@ -665,7 +665,7 @@ export function App() {
     setNotifications((prev) => [newNotif, ...prev]);
 
     const targetGroup = newStage?.sidebarGroup || (newStage?.isFinal?'completed':newStage?.isPaymentStage?'payments':newStage?.isApprovalStage?'approvals':'processes');
-    const targetView: NavView = targetGroup==='processes'?'all_tasks':targetGroup;
+    const targetView: NavView = targetGroup==='processes'?'all_tasks':(['payments','approvals','completed','archive'].includes(targetGroup)?targetGroup as NavView:`category:${encodeURIComponent(targetGroup)}` as NavView);
     setCurrentView(targetView);
     setTaskForStageChange(null);
   };
@@ -1044,6 +1044,25 @@ export function App() {
               title="Arquivo — Processos por Etapa"
             />
           )}
+
+          {currentView.startsWith('category:') && (() => {
+            let category='';
+            try {category=decodeURIComponent(currentView.slice('category:'.length));} catch {return null;}
+            if(!stages.some(stage=>stage.sidebarGroup===category))return null;
+            return <ProcessListView
+              onForwardProcesses={canEditProcess(currentUser)?handleForwardProcesses:undefined}
+              tasks={tasks.filter(task=>stages.find(stage=>stage.id===task.currentStageId)?.sidebarGroup===category)}
+              stages={stages}
+              users={users}
+              now={now}
+              onOpenTask={task=>setSelectedTask(task)}
+              onOpenStageChange={task=>{if(authorizeProcessAction(currentUser,'approve'))setTaskForStageChange(task);else window.alert('Sem permissão para alterar etapas.');}}
+              onOpenTransfer={task=>{if(authorizeProcessAction(currentUser,'transfer'))setTaskForTransfer(task);else window.alert('Sem permissão para transferir processos.');}}
+              onOpenEdit={task=>setTaskForEdit(task)}
+              onDeleteTask={handleDeleteTask}
+              title={category}
+            />;
+          })()}
 
           {currentView === 'reports' && (
             <ReportsView
