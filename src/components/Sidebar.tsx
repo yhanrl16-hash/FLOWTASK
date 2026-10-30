@@ -110,7 +110,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
     },
     {
       id: 'calendar',
-      label: 'Calendário',
+      label: 'Calendário e Notas',
       icon: CalendarDays,
     },
     {id:'flowcharts',label:'Fluxogramas',icon:GitBranch},
