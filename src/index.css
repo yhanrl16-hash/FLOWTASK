@@ -799,3 +799,39 @@ body { margin: 0; }
   color: #475569 !important;
   opacity: 1;
 }
+
+
+/* Painel de etapas e SLA: usa os tokens do tema, sem painel branco fixo. */
+.flowtask-app .flowtask-process .ft-stage-sla-panel {
+  background: rgb(26 31 44 / var(--ft-card-opacity, .55)) !important;
+  color: var(--ft-card-text, #f8fafc) !important;
+  border-color: var(--ft-border-color, #65728a) !important;
+  border-width: var(--ft-border-width, 1px);
+  backdrop-filter: blur(14px);
+}
+.flowtask-app .flowtask-process .ft-stage-sla-panel > summary {
+  color: var(--ft-card-text, #f8fafc) !important;
+  background: transparent !important;
+}
+.flowtask-app .flowtask-process .ft-stage-sla-content {
+  background: transparent !important;
+  background-image: none !important;
+  border-color: color-mix(in srgb, var(--ft-border-color, #65728a) 45%, transparent) !important;
+}
+.flowtask-app .flowtask-process .ft-stage-sla-content :is(.text-slate-500,.text-slate-600) {
+  color: var(--ft-muted-color, #c0cbdc) !important;
+}
+.flowtask-app .flowtask-process .ft-stage-sla-content :is(.text-slate-800,.text-slate-900) {
+  color: var(--ft-card-text, #f8fafc) !important;
+}
+.flowtask-app .flowtask-process .ft-stage-sla-actions {
+  border-color: color-mix(in srgb, var(--ft-border-color, #65728a) 45%, transparent) !important;
+}
+.flowtask-app .flowtask-process .ft-stage-sla-transfer {
+  background: var(--ft-settings-tab-bg, #202a3c) !important;
+  color: var(--ft-settings-tab-text, #e8f0fc) !important;
+  border-color: var(--ft-border-color, #65728a) !important;
+}
+.flowtask-app .flowtask-process .ft-stage-sla-transfer:hover {
+  filter: brightness(1.12);
+}
