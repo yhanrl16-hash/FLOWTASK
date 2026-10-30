@@ -835,3 +835,35 @@ body { margin: 0; }
 .flowtask-app .flowtask-process .ft-stage-sla-transfer:hover {
   filter: brightness(1.12);
 }
+
+
+/* Menu Minha Conta: tema integrado, sem fundo branco ou textos ilegíveis. */
+.flowtask-app .flowtask-topbar .ft-account-menu {
+  background: var(--ft-settings-tab-bg, #202a3c) !important;
+  color: var(--ft-settings-tab-text, #e8f0fc) !important;
+  border-color: var(--ft-border-color, #65728a) !important;
+  backdrop-filter: blur(18px);
+}
+.flowtask-app .flowtask-topbar .ft-account-menu-heading {
+  border-color: color-mix(in srgb, var(--ft-border-color, #65728a) 55%, transparent);
+}
+.flowtask-app .flowtask-topbar .ft-account-menu-title,
+.flowtask-app .flowtask-topbar .ft-account-menu-name {
+  color: var(--ft-settings-tab-text, #e8f0fc) !important;
+}
+.flowtask-app .flowtask-topbar .ft-account-menu-muted {
+  color: var(--ft-muted-color, #c0cbdc) !important;
+}
+.flowtask-app .flowtask-topbar .ft-account-menu-selected {
+  background: color-mix(in srgb, var(--ft-primary, #2563eb) 23%, var(--ft-settings-tab-bg, #202a3c)) !important;
+  color: var(--ft-settings-tab-text, #e8f0fc) !important;
+}
+.flowtask-app .flowtask-topbar .ft-account-menu-option:hover {
+  background: color-mix(in srgb, var(--ft-primary, #2563eb) 15%, var(--ft-settings-tab-bg, #202a3c)) !important;
+}
+.flowtask-app .flowtask-topbar .ft-account-menu-logout {
+  color: var(--ft-danger, #fb7185) !important;
+}
+.flowtask-app .flowtask-topbar .ft-account-menu-logout:hover {
+  background: color-mix(in srgb, var(--ft-danger, #fb7185) 12%, transparent) !important;
+}
