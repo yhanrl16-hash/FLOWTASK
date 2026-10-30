@@ -84,7 +84,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
     return sla.isOverdue;
   }).length;
 
-  const belongsTo = (stage: Stage | undefined, group: NonNullable<Stage['sidebarGroup']>) => stage?.sidebarGroup ? stage.sidebarGroup === group : group === 'payments' ? Boolean(stage?.isPaymentStage || (stage && ['stage-8','stage-9','stage-10'].includes(stage.id))) : group === 'approvals' ? Boolean(stage?.isApprovalStage || (stage && ['stage-5','stage-6'].includes(stage.id))) : group === 'completed' ? Boolean(stage?.isFinal) : Boolean(!stage?.isPaymentStage && !stage?.isApprovalStage && !stage?.isFinal);
+  const belongsTo = (stage: Stage | undefined, group: NonNullable<Stage['sidebarGroup']>) => stage?.sidebarGroups?.length ? stage.sidebarGroups.includes(group) : stage?.sidebarGroup ? stage.sidebarGroup === group : group === 'payments' ? Boolean(stage?.isPaymentStage || (stage && ['stage-8','stage-9','stage-10'].includes(stage.id))) : group === 'approvals' ? Boolean(stage?.isApprovalStage || (stage && ['stage-5','stage-6'].includes(stage.id))) : group === 'completed' ? Boolean(stage?.isFinal) : Boolean(!stage?.isPaymentStage && !stage?.isApprovalStage && !stage?.isFinal);
 
   const approvalsCount = tasks.filter((t) => {
     const st = stages.find((s) => s.id === t.currentStageId);
@@ -96,8 +96,8 @@ export const Sidebar: React.FC<SidebarProps> = ({
     return belongsTo(st, 'payments');
   }).length;
 
-  const completedCount = tasks.filter((t) => {const st=stages.find(s=>s.id===t.currentStageId);return st?.sidebarGroup ? st.sidebarGroup==='completed' : isTaskCompletedOrFinal(t.currentStageId,stages);}).length;
-  const archiveCount = tasks.filter((t)=>stages.find(s=>s.id===t.currentStageId)?.sidebarGroup==='archive').length;
+  const completedCount = tasks.filter((t) => {const st=stages.find(s=>s.id===t.currentStageId);return st?.sidebarGroups?.length ? st.sidebarGroups.includes('completed') : st?.sidebarGroup ? st.sidebarGroup==='completed' : isTaskCompletedOrFinal(t.currentStageId,stages);}).length;
+  const archiveCount = tasks.filter((t)=>(()=>{const st=stages.find(s=>s.id===t.currentStageId);return st?.sidebarGroups?.length?st.sidebarGroups.includes('archive'):st?.sidebarGroup==='archive'})()).length;
 
   const navItems: {
     id: NavView;
@@ -195,12 +195,12 @@ export const Sidebar: React.FC<SidebarProps> = ({
   ];
 
   const builtinGroups = new Set(['processes','payments','approvals','completed','archive']);
-  for (const category of Array.from(new Set(stages.map(s=>s.sidebarGroup).filter((x):x is string=>Boolean(x)&&!builtinGroups.has(x!))))) {
+  for (const category of Array.from(new Set(stages.flatMap(s=>[s.sidebarGroup,...(s.sidebarGroups||[])]).filter((x):x is string=>Boolean(x)&&!builtinGroups.has(x!))))) {
     navItems.splice(navItems.findIndex(item=>item.id==='reports'),0,{
       id: `category:${encodeURIComponent(category)}` as NavView,
       label: category,
       icon: Layers,
-      badge: tasks.filter(t=>stages.find(stage=>stage.id===t.currentStageId)?.sidebarGroup===category).length,
+      badge: tasks.filter(t=>(()=>{const st=stages.find(stage=>stage.id===t.currentStageId);return st?.sidebarGroups?.length?st.sidebarGroups.includes(category):st?.sidebarGroup===category})()).length,
       badgeVariant: 'gray'
     });
   }
