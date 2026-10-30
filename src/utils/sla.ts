@@ -34,14 +34,17 @@ export function isTaskClosed(stageId: string, stages: Stage[] = []): boolean {
 export function calculateSLA(
   startedAtISO: string,
   now: Date = new Date(),
-  isCompletedStage: boolean = false
+  isCompletedStage: boolean = false,
+  pause?: {pausedAt?:string;totalPausedMs:number}
 ): SLACalculation {
   const rawStarted = startedAtISO ? new Date(startedAtISO).getTime() : Date.now();
   const startedAt = isNaN(rawStarted) ? Date.now() : rawStarted;
-  const deadlineAt = startedAt + SLA_MS;
   const currentNow = now instanceof Date && !isNaN(now.getTime()) ? now.getTime() : Date.now();
-
-  const elapsedMs = Math.max(0, currentNow - startedAt);
+  const pausedSince = pause?.pausedAt ? new Date(pause.pausedAt).getTime() : NaN;
+  const effectiveNow = Number.isFinite(pausedSince) ? Math.min(currentNow,pausedSince) : currentNow;
+  const accumulatedPause = Math.max(0,pause?.totalPausedMs||0);
+  const deadlineAt = startedAt + SLA_MS + accumulatedPause;
+  const elapsedMs = Math.max(0, effectiveNow - startedAt - accumulatedPause);
 
   if (isCompletedStage) {
     return {
@@ -59,7 +62,7 @@ export function calculateSLA(
     };
   }
 
-  const remainingMs = deadlineAt - currentNow;
+  const remainingMs = deadlineAt - effectiveNow;
   const isOverdue = remainingMs <= 0;
   const delayMs = isOverdue ? Math.abs(remainingMs) : 0;
 
@@ -81,6 +84,9 @@ export function calculateSLA(
     badgeClass = 'bg-yellow-50 text-yellow-800 border-yellow-200';
   }
 
+  if (Number.isFinite(pausedSince)) {
+    return {status:'dentro_do_prazo',statusLabel:'SLA pausado',remainingMs,elapsedMs,delayMs:isOverdue?Math.abs(remainingMs):0,isOverdue,formattedRemaining:formatTimeCountdown(remainingMs),formattedElapsed:formatDuration(elapsedMs),formattedDelay:isOverdue?formatDuration(Math.abs(remainingMs)):undefined,badgeClass:'bg-sky-100 text-sky-900 border-sky-300 font-semibold',progressPercent:Math.min(100,Math.round(elapsedMs/SLA_MS*100))};
+  }
   const progressPercent = Math.min(100, Math.round((elapsedMs / SLA_MS) * 100));
 
   return {
