@@ -781,3 +781,21 @@ body { margin: 0; }
 .ft-loading-cube-fallback img { width:172px; height:172px; }
 @keyframes ftLoadingFallback { 50% { opacity:.45; transform:translateY(-5px); } }
 @media(prefers-reduced-motion:reduce) { .ft-loading-cube-fallback:not([hidden]) { animation:none; } }
+
+
+/* Notas coloridas: prioridade sobre o tema escuro dos formularios. */
+.flowtask-app main.ft-unified-page .ft-color-note {
+  background: var(--ft-note-color, #fde68a) !important;
+  background-color: var(--ft-note-color, #fde68a) !important;
+  color: #172033 !important;
+}
+.flowtask-app main.ft-unified-page .ft-color-note :is(input, textarea) {
+  background: var(--ft-note-color, #fde68a) !important;
+  background-color: var(--ft-note-color, #fde68a) !important;
+  color: #172033 !important;
+  box-shadow: none !important;
+}
+.flowtask-app main.ft-unified-page .ft-color-note :is(input, textarea)::placeholder {
+  color: #475569 !important;
+  opacity: 1;
+}
