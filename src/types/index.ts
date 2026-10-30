@@ -24,6 +24,7 @@ export interface Stage {
   isPaymentStage?: boolean;
   /** Aba do menu lateral que reúne esta etapa (apenas organização visual). */
   sidebarGroup?: string;
+  sidebarGroups?: string[];
   isFinal?: boolean;
   isCanceled?: boolean;
 }
