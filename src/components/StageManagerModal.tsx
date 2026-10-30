@@ -215,7 +215,7 @@ export const StageManagerModal: React.FC<StageManagerModalProps> = ({
 
                 <label className="flex min-w-0 flex-col gap-1 text-[10px] font-semibold text-slate-600">Aba lateral
                   <select aria-label={`Aba lateral da etapa ${stage.name}`} disabled={!isAdmin} value={stage.sidebarGroup ?? (stage.isPaymentStage ? 'payments' : stage.isApprovalStage ? 'approvals' : stage.isFinal ? 'completed' : 'processes')} onChange={e=>setGroup(stage.id,e.target.value as NonNullable<Stage['sidebarGroup']>)} className="max-w-40 rounded border border-slate-300 bg-white p-1.5 text-xs">
-                    <option value="processes">Processos</option><option value="payments">Controle de Pagamento &amp; Liquidação</option><option value="approvals">Aguardando Aprovação</option><option value="completed">Finalizados</option>
+                    <option value="processes">Processos</option><option value="payments">Controle de Pagamento &amp; Liquidação</option><option value="approvals">Aguardando Aprovação</option><option value="completed">Finalizados</option><option value="archive">Arquivo</option>
                   </select>
                 </label>
                 {isAdmin && (
