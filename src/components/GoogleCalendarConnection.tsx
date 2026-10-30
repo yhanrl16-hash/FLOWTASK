@@ -86,10 +86,10 @@ export function GoogleCalendarConnection({year,month,onEvents,manualEvents}:{yea
   }
   if(alive.current){onEvents(entries);setCount(entries.length);}
  },[onEvents]);
- const refresh=useCallback(async(accessToken:string,id:string,y:number,m:number)=>{
+ const refresh=useCallback(async(accessToken:string,id:string,y:number,m:number,showError=false)=>{
   if(!connected)return;
   setBusy(true);setError('');
-  try{await fetchEvents(await access(),id,y,m);}catch(e){if(alive.current){onEvents([]);setCount(0);setError(calendarError(e));}}
+  try{await fetchEvents(await access(),id,y,m);}catch(e){if(alive.current){onEvents([]);setCount(0);if(showError)setError(calendarError(e));}}
   finally{if(alive.current)setBusy(false);}
  },[access,connected,fetchEvents,onEvents]);
  useEffect(()=>{void refresh(token.current,calendar,year,month);},[year,month,calendar,refresh]);
@@ -116,9 +116,9 @@ export function GoogleCalendarConnection({year,month,onEvents,manualEvents}:{yea
    if(!active)return;
    setConnected(r.data.connected);
    if(r.data.connected){
-    try{await loadCalendars();}catch(e){if(active)setError(e instanceof Error?e.message:String(e));}
+    try{await loadCalendars();}catch(e){if(active){setConnected(false);console.warn('Google Calendar: não foi possível restaurar a conexão.',calendarError(e));}}
    }
-  }).catch(e=>{if(active)setError(e instanceof Error?e.message:String(e));})
+  }).catch(e=>{if(active){setConnected(false);console.warn('Google Calendar: verificação de conexão indisponível.',calendarError(e));}})
    .finally(()=>{if(active){restoring.current=false;setChecking(false);}});
   return()=>{active=false;};
  },[lastUid,loadCalendars,onEvents]);
@@ -126,7 +126,7 @@ export function GoogleCalendarConnection({year,month,onEvents,manualEvents}:{yea
   const params=new URLSearchParams(window.location.search);
   const status=params.get('calendar');
   if(status==='connected'||status==='error'){
-   if(status==='error')setError('O Google não concluiu a autorização. Tente novamente.');
+   if(status==='error')console.warn('Google Calendar: autorização não concluída.');
    params.delete('calendar');
    window.history.replaceState(window.history.state,'',window.location.pathname+(params.toString()?'?'+params.toString():'')+window.location.hash);
   }
@@ -201,7 +201,7 @@ export function GoogleCalendarConnection({year,month,onEvents,manualEvents}:{yea
   try{localStorage.setItem('flowtask_calendar_selected',id);}catch{/* Somente sessão atual. */}
  };
  return <section className="rounded-xl border border-blue-200 bg-white p-4" aria-label="Integração Google Calendar">
-  <div className="flex flex-wrap items-center justify-between gap-3"><div><h2 className="font-bold text-blue-950">Google Calendar · Integração bidirecional</h2><p className="text-xs text-slate-600">Google → FLOWTASK: consulta automática a cada 5 minutos. FLOWTASK → Google: envio de eventos manuais com opção de sincronização automática.</p></div><div className="flex flex-wrap gap-2">{connected?<><button type="button" disabled={busy} onClick={()=>void refresh(token.current,calendar,year,month)} className="rounded-lg border px-3 py-2 text-xs font-semibold">Atualizar</button><button type="button" onClick={()=>void disconnect()} className="rounded-lg border border-rose-300 px-3 py-2 text-xs text-rose-700">Desconectar</button></>:<button type="button" onClick={()=>void connect()} disabled={busy||checking} className="rounded-lg bg-blue-700 px-3 py-2 text-xs font-semibold text-white disabled:opacity-50">Conectar Google Calendar</button>}</div></div>
+  <div className="flex flex-wrap items-center justify-between gap-3"><div><h2 className="font-bold text-blue-950">Google Calendar · Integração bidirecional</h2><p className="text-xs text-slate-600">Google → FLOWTASK: consulta automática a cada 5 minutos. FLOWTASK → Google: envio de eventos manuais com opção de sincronização automática.</p></div><div className="flex flex-wrap gap-2">{connected?<><button type="button" disabled={busy} onClick={()=>void refresh(token.current,calendar,year,month,true)} className="rounded-lg border px-3 py-2 text-xs font-semibold">Atualizar</button><button type="button" onClick={()=>void disconnect()} className="rounded-lg border border-rose-300 px-3 py-2 text-xs text-rose-700">Desconectar</button></>:<button type="button" onClick={()=>void connect()} disabled={busy||checking} className="rounded-lg bg-blue-700 px-3 py-2 text-xs font-semibold text-white disabled:opacity-50">Conectar Google Calendar</button>}</div></div>
   {connected&&<div className="mt-3 flex flex-wrap items-center gap-3"><label className="text-xs text-slate-700">Agenda <select value={calendar} onChange={e=>updateCalendar(e.target.value)} className="ml-2 rounded border p-2">{calendars.map(c=><option key={c.id} value={c.id}>{c.summary||c.id}</option>)}</select></label><span className="text-xs text-slate-600">{busy?'Consultando agenda...':count+' eventos neste mês'}</span></div>}
   {connected&&<div className="mt-3 space-y-2 rounded-lg border border-slate-200 p-3"><p className="text-xs font-semibold text-slate-800">Enviar eventos manuais do FLOWTASK ao Google</p><p className="text-xs text-slate-600">Só eventos manuais do FLOWTASK são enviados. Prazos e pagamentos não são publicados automaticamente. Exclusões no FLOWTASK não excluem eventos no Google.</p><label className="flex items-center gap-2 text-xs font-semibold text-slate-700"><input type="checkbox" checked={automatic} onChange={e=>updateAutomatic(e.target.checked)}/>Sincronização automática nesta sessão (até 5 minutos)</label><button type="button" disabled={busy||!manualEvents.length} onClick={()=>void syncToGoogle()} className="rounded-lg bg-emerald-700 px-3 py-2 text-xs font-semibold text-white disabled:opacity-50">Enviar / atualizar eventos manuais</button>{syncMessage&&<p role="status" className="text-xs text-emerald-800">{syncMessage}</p>}</div>}
   {checking&&<p role="status" className="mt-2 text-xs text-slate-600">Restaurando conexão do Google Calendar...</p>}
