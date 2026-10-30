@@ -868,40 +868,44 @@ body { margin: 0; }
   background: color-mix(in srgb, var(--ft-danger, #fb7185) 12%, transparent) !important;
 }
 
-/* Cubo de carregamento original, isolado no canto inferior da barra lateral.
-   A escala é uniforme e a área transparente não possui cartão ou borda. */
+/* Cubo animado sem cartão: centro geométrico do canvas no centro da área. */
 .flowtask-app .flowtask-sidebar .ft-sidebar-cube-corner {
-  flex: 0 0 104px;
+  flex: 0 0 154px;
   position: relative;
+  display: flex;
   width: 100%;
-  height: 104px;
+  height: 154px;
   margin: 0;
-  padding: 0 10px 6px 0;
-  justify-content: flex-end;
-  align-items: flex-end;
+  padding: 0;
+  justify-content: center;
+  align-items: center;
   background: transparent !important;
-  border: 0 !important;
+  border: none !important;
   box-shadow: none !important;
   pointer-events: none;
   overflow: hidden;
 }
-.ft-sidebar-cube-corner .ft-loading-cube {
-  flex: 0 0 auto;
-  width: 210px;
-  max-width: none;
-  height: 310px;
-  margin: 0;
-  transform: translate(3px, 22px) scale(.31);
-  transform-origin: bottom right;
-  background: transparent !important;
-}
-.ft-sidebar-cube-corner .ft-loading-cube-canvas {
-  display: block;
+.flowtask-app .flowtask-sidebar .ft-sidebar-cube-corner .ft-loading-cube {
+  position: absolute;
+  top: 50%;
+  left: 50%;
   width: 210px;
   height: 280px;
+  min-width: 210px;
+  max-width: none;
+  margin: 0;
+  padding: 0;
+  transform: translate(-50%, -50%) scale(.48);
+  transform-origin: center center;
   background: transparent !important;
 }
-.ft-sidebar-cube-corner .ft-loading-cube-name,
-.ft-sidebar-cube-corner .ft-loading-cube-fallback {
+.flowtask-app .flowtask-sidebar .ft-sidebar-cube-corner .ft-loading-cube-canvas {
+  display: block;
+  width: 210px !important;
+  height: 280px !important;
+  background: transparent !important;
+}
+.flowtask-app .flowtask-sidebar .ft-sidebar-cube-corner .ft-loading-cube-name,
+.flowtask-app .flowtask-sidebar .ft-sidebar-cube-corner .ft-loading-cube-fallback {
   display: none !important;
 }
