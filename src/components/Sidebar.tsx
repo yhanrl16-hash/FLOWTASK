@@ -36,6 +36,7 @@ export type NavView =
   | 'payments'
   | 'completed'
   | 'archive'
+  | `category:${string}`
   | 'reports'
   | 'installment_maintenance'
   | 'comment_generator'
@@ -193,6 +194,16 @@ export const Sidebar: React.FC<SidebarProps> = ({
     },
   ];
 
+  const builtinGroups = new Set(['processes','payments','approvals','completed','archive']);
+  for (const category of Array.from(new Set(stages.map(s=>s.sidebarGroup).filter((x):x is string=>Boolean(x)&&!builtinGroups.has(x!))))) {
+    navItems.splice(navItems.findIndex(item=>item.id==='reports'),0,{
+      id: `category:${encodeURIComponent(category)}` as NavView,
+      label: category,
+      icon: Layers,
+      badge: tasks.filter(t=>stages.find(stage=>stage.id===t.currentStageId)?.sidebarGroup===category).length,
+      badgeVariant: 'gray'
+    });
+  }
   const getBadgeStyle = (variant?: string) => {
     switch (variant) {
       case 'red':
