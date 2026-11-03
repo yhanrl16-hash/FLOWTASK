@@ -1,11 +1,11 @@
-# Tela de carregamento — cubo FLOWTASK
+# Cubo FLOWTASK — embaralhamento contínuo
 
-A validação inicial de acesso e a consulta do aceite das políticas usam `FlowtaskLoading`. O cubo se resolve, mostra o favicon sobre uma face verde, remove o fundo e revela o nome FLOWTASK abaixo com movimento de baixo para cima e opacidade gradual.
+`FlowtaskLoading` mantém as faces coloridas girando continuamente, tanto no carregamento quanto na barra lateral. Não há resolução do cubo, montagem do favicon, aproximação da face frontal, desaparecimento nem pausa para revelar uma imagem. O estado do cubo é preservado entre sequências de movimentos, sem reiniciar visualmente a cada volta.
 
-O ciclo visual dura 8,5 segundos e se repete enquanto o componente estiver montado, independentemente de a consulta ao Firebase concluir, falhar ou permanecer pendente. Erros na consulta das políticas continuam visíveis junto dos botões de verificar novamente e sair. A animação não dispara solicitações, não libera acesso e não é um indicador percentual de progresso real. O término de um ciclo não significa que o carregamento terminou.
+O nome FLOWTASK aparece suavemente abaixo do cubo no carregamento e permanece visível; a barra lateral continua usando os estilos existentes para ocultar o nome. A animação é apenas visual: não altera autenticação, consultas, permissões, tratamento de erros ou duração do carregamento.
 
-Ao sair da tela, o componente cancela o frame, desconecta o observador e remove os listeners. A preferência por movimento reduzido exibe a marca estática. Sem Canvas, há uma alternativa com a imagem; se o favicon não carregar, o cubo continua animado.
+A preferência de movimento reduzido mostra um cubo estático. Sem Canvas, um cubo SVG serve de alternativa. Nenhum desses caminhos precisa carregar o favicon. Ao desmontar, são cancelados os frames e removidos os observadores e listeners.
 
-Arquivos: `src/components/FlowtaskLoading.tsx`, `src/utils/loadingCube.ts`, `src/components/AccessGate.tsx` e estilos em `src/index.css`.
+Arquivos alterados: `src/utils/loadingCube.ts`, `src/components/FlowtaskLoading.tsx`, `tests/loadingCube.test.tsx` e este documento. O favicon do navegador não foi alterado.
 
-Validação: `npm run check`; `tests/loadingCube.test.tsx` cobre repetição prolongada, ordem da marca, revelação, limpeza e alternativa sem Canvas. Não são necessárias alterações nas regras do Firestore.
+Validação: `npm run check`. O teste do cubo verifica movimento contínuo, ausência de revelação de imagem, visibilidade, movimento reduzido e limpeza ao desmontar.
