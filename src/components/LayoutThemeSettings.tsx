@@ -18,9 +18,26 @@ export const loadCustomWallpapers=():string[]=>{
  try{const value=JSON.parse(localStorage.getItem(CUSTOM_WALLPAPER_KEY)||'[]');return Array.isArray(value)?value.filter(validWallpaper).filter(v=>v.startsWith('data:')).slice(0,3):[];}catch{return [];}
 };
 const valid = (value: unknown): value is string => typeof value === 'string' && /^#[0-9a-fA-F]{6}$/.test(value);
+/* Upgrade only untouched legacy default colors. Custom user choices are preserved. */
+const LEGACY_DEFAULT_GLASSY_COLORS: Partial<LayoutColors> = {
+ sidebar:'#102747',background:'#f5f7fb',primary:'#2563eb',accent:'#0e7490',
+ surface:'#ffffff',fontColor:'#f8fafc',mutedColor:'#c0cbdc',headingColor:'#ffffff',
+ linkColor:'#8fbbff',inputTextColor:'#ffffff',inputBackground:'#202633',
+ borderColor:'#65728a',settingsTabBg:'#202a3c',settingsTabText:'#e8f0fc',
+ cardText:'#f8fafc',sidebarText:'#e1e8f5',topbarText:'#f8fafc'
+};
 export function loadLayoutColors(): LayoutColors {
   try {
     const stored = JSON.parse(localStorage.getItem(LAYOUT_COLORS_KEY) || '{}') as Partial<LayoutColors>;
+    for (const key of Object.keys(LEGACY_DEFAULT_GLASSY_COLORS) as (keyof LayoutColors)[]) {
+      if (stored[key] === LEGACY_DEFAULT_GLASSY_COLORS[key]) {
+        // Only migrate values identical to the old stock palette.
+        (stored as Record<string,unknown>)[key] = DEFAULT_LAYOUT_COLORS[key];
+      }
+    }
+    if (stored.cardOpacity === 55 && stored.background === DEFAULT_LAYOUT_COLORS.background) {
+      stored.cardOpacity = DEFAULT_LAYOUT_COLORS.cardOpacity;
+    }
     return { sidebar: valid(stored.sidebar) ? stored.sidebar : DEFAULT_LAYOUT_COLORS.sidebar, background: valid(stored.background) ? stored.background : DEFAULT_LAYOUT_COLORS.background, primary: valid(stored.primary) ? stored.primary : DEFAULT_LAYOUT_COLORS.primary, accent: valid(stored.accent) ? stored.accent : DEFAULT_LAYOUT_COLORS.accent, surface: valid(stored.surface) ? stored.surface : DEFAULT_LAYOUT_COLORS.surface, wallpaper: validWallpaper(stored.wallpaper) ? stored.wallpaper : DEFAULT_LAYOUT_COLORS.wallpaper, cardOpacity: typeof stored.cardOpacity==='number'&&Number.isFinite(stored.cardOpacity)?Math.min(95,Math.max(20,stored.cardOpacity)):DEFAULT_LAYOUT_COLORS.cardOpacity, ...Object.fromEntries((['fontColor','mutedColor','headingColor','linkColor','inputTextColor','inputBackground','borderColor','successColor','warningColor','dangerColor','settingsTabBg','settingsTabText','settingsTabActiveText','buttonText','cardText','sidebarText','topbarText'] as const).map(k=>[k,valid(stored[k])?stored[k]:DEFAULT_LAYOUT_COLORS[k]])),...Object.fromEntries((['fontScale','fontWeight','contrast','saturation','radius','photoOverlay','navOpacity','topbarOpacity','lineHeight','shadowStrength','borderWidth','letterSpacing','navHoverOpacity','buttonOpacity','fieldOpacity','focusWidth','scrollbarWidth','panelPadding','transitionSpeed'] as const).map(k=>[k,typeof stored[k]==='number'&&Number.isFinite(stored[k])?stored[k]:DEFAULT_LAYOUT_COLORS[k]])) } as LayoutColors;
   } catch { return { ...DEFAULT_LAYOUT_COLORS }; }
 }
