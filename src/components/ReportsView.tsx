@@ -18,7 +18,7 @@ import {
 import { jsPDF } from 'jspdf';
 import autoTable from 'jspdf-autotable';
 import { ProcessTask, Stage, User } from '../types';
-import { calculateSLA, formatDateTime, formatDuration, isTaskClosed, isTaskCompletedOrFinal } from '../utils/sla';
+import { isTaskSlaExempt, calculateSLA, formatDateTime, formatDuration, isTaskClosed, isTaskCompletedOrFinal } from '../utils/sla';
 import { exportArchiveRemittancePDF } from '../utils/processPdfExport';
 
 interface ReportsViewProps {
@@ -39,10 +39,10 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
   const [pdfError, setPdfError] = useState<string | null>(null);
 
   const completedTasks = tasks.filter((t) => isTaskCompletedOrFinal(t.currentStageId, stages));
-  const activeTasks = tasks.filter((t) => !isTaskClosed(t.currentStageId, stages));
+  const activeTasks = tasks.filter((t) => !isTaskSlaExempt(t, stages));
   const overdueTasks = tasks.filter((t) => {
-    if (isTaskClosed(t.currentStageId, stages)) return false;
-    const sla = calculateSLA(t.currentStageStartedAt, now);
+    if (isTaskSlaExempt(t, stages)) return false;
+    const sla = calculateSLA(t.currentStageStartedAt, now, isTaskSlaExempt(t,stages));
     return sla.isOverdue;
   });
   const tasksBreachedAnytime = tasks.filter((t) => t.isOverdueEver);
@@ -170,11 +170,11 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
       currentY += 4;
       const overdueTableRows = tasks
         .filter((t) => {
-          const sla = calculateSLA(t.currentStageStartedAt, now);
+          const sla = calculateSLA(t.currentStageStartedAt, now, isTaskSlaExempt(t,stages));
           return sla.isOverdue || t.isOverdueEver;
         })
         .map((t) => {
-          const sla = calculateSLA(t.currentStageStartedAt, now);
+          const sla = calculateSLA(t.currentStageStartedAt, now, isTaskSlaExempt(t,stages));
           const stageName = stages.find((s) => s.id === t.currentStageId)?.name || '';
           const delayText = sla.isOverdue ? `+${sla.formattedDelay}` : 'Histórico gravado';
           return [
@@ -246,7 +246,7 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
 
         userTasks.forEach((t) => {
           const isCompleted = isTaskCompletedOrFinal(t.currentStageId, stages);
-          const sla = calculateSLA(t.currentStageStartedAt, now);
+          const sla = calculateSLA(t.currentStageStartedAt, now, isTaskSlaExempt(t,stages));
           if (isCompleted) {
             finalizadas++;
           } else {
@@ -303,7 +303,7 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
 
       currentY += 4;
       const allTaskRows = tasks.map((t) => {
-        const isCompleted = isTaskClosed(t.currentStageId, stages);
+        const isCompleted = isTaskSlaExempt(t, stages);
         const sla = calculateSLA(t.currentStageStartedAt, now, isCompleted);
         const stageName = stages.find((s) => s.id === t.currentStageId)?.name || '';
         return [
@@ -394,7 +394,7 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
     ];
 
     const rows = tasks.map((t) => {
-      const isCompleted = isTaskClosed(t.currentStageId, stages);
+      const isCompleted = isTaskSlaExempt(t, stages);
       const sla = calculateSLA(t.currentStageStartedAt, now, isCompleted);
       const stageName = stages.find((s) => s.id === t.currentStageId)?.name || '';
       const delayHours = sla.isOverdue ? Math.round(sla.delayMs / (1000 * 3600)) : 0;
@@ -710,11 +710,11 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
             <tbody className="divide-y divide-slate-100">
               {tasks
                 .filter((t) => {
-                  const sla = calculateSLA(t.currentStageStartedAt, now);
+                  const sla = calculateSLA(t.currentStageStartedAt, now, isTaskSlaExempt(t,stages));
                   return sla.isOverdue || t.isOverdueEver;
                 })
                 .map((t) => {
-                  const sla = calculateSLA(t.currentStageStartedAt, now);
+                  const sla = calculateSLA(t.currentStageStartedAt, now, isTaskSlaExempt(t,stages));
                   const stage = stages.find((s) => s.id === t.currentStageId);
                   return (
                     <tr key={t.id} className="hover:bg-slate-50">
