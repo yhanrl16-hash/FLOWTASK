@@ -1,7 +1,7 @@
 import type {ProcessTask,Stage} from '../types';
-import {isTaskClosed,isTaskCompletedOrFinal} from './sla';
-export function inspectionDeadlineApplies(task:Pick<ProcessTask,'category'|'currentStageId'|'completionRegistration'>,stages:Stage[]=[]):boolean{
- return task.category!=='Distrato Bilateral'&&!isTaskClosed(task.currentStageId,stages)&&(!task.completionRegistration||task.completionRegistration.stageId!==task.currentStageId);
+import {isTaskClosed,isTaskCompletedOrFinal,isTaskApproved} from './sla';
+export function inspectionDeadlineApplies(task:Pick<ProcessTask,'category'|'currentStageId'|'completionRegistration'> & Partial<Pick<ProcessTask,'approvals'>>,stages:Stage[]=[]):boolean{
+ return task.category!=='Distrato Bilateral'&&!isTaskClosed(task.currentStageId,stages)&&!isTaskApproved(task as ProcessTask,stages)&&(!task.completionRegistration||task.completionRegistration.stageId!==task.currentStageId);
 }
 export function completeProcessRecord(task:ProcessTask,stages:Stage[],actor:{id:string;name:string},now=new Date().toISOString()):ProcessTask{
  if(isTaskCompletedOrFinal(task.currentStageId,stages)&&!task.timers.some(timer=>timer.status==='em_andamento'))return task;
