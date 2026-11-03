@@ -1314,3 +1314,59 @@ body { margin: 0; }
 .flowtask-app .flowtask-form-overlay .ft-new-process-body button.ft-category-option :is(span,p,svg) {
   color:#ffffff !important;
 }
+
+
+/* Contraste claro/escuro: elementos realmente brancos usam tinta escura.
+   Os painéis Glassy convertidos para fundo escuro continuam com texto claro.
+   Não sobrescrever alertas semânticos, notas coloridas ou categorias do distrato. */
+.flowtask-app {
+  --ft-light-surface:#ffffff;
+  --ft-light-ink:#111827;
+  --ft-light-muted:#475569;
+}
+/* Controles explicitamente brancos, inclusive opções e botões de ação clara. */
+.flowtask-app :is(main,.flowtask-process,.flowtask-form-overlay,.flowtask-topbar)
+ :is(input,textarea,select,button).bg-white:not(.ft-category-option):not([role="alert"]) {
+  background:var(--ft-light-surface) !important;
+  background-color:var(--ft-light-surface) !important;
+  color:var(--ft-light-ink) !important;
+  -webkit-text-fill-color:var(--ft-light-ink);
+  color-scheme:light;
+}
+.flowtask-app :is(main,.flowtask-process,.flowtask-form-overlay,.flowtask-topbar)
+ :is(input,textarea).bg-white::placeholder {
+  color:var(--ft-light-muted) !important;
+  -webkit-text-fill-color:var(--ft-light-muted);
+  opacity:1;
+}
+.flowtask-app :is(main,.flowtask-process,.flowtask-form-overlay,.flowtask-topbar)
+ select.bg-white option {
+  background:#fff !important;
+  color:#111827 !important;
+}
+/* Caixas brancas explícitas que não são cartões Glassy recebem texto escuro.
+   As exceções preservam fundos de modais, cartões translucidos e notas. */
+.flowtask-app :is(main,.flowtask-process,.flowtask-form-overlay)
+ :is(section,article,div,fieldset).ft-light-surface,
+.flowtask-app :is(main,.flowtask-process,.flowtask-form-overlay)
+ :is(section,article,div,fieldset).bg-white.ft-keep-white {
+  background:#fff !important;
+  color:#111827 !important;
+  color-scheme:light;
+}
+.flowtask-app :is(main,.flowtask-process,.flowtask-form-overlay)
+ :is(.ft-light-surface,.bg-white.ft-keep-white)
+ :is(h1,h2,h3,h4,h5,h6,label,p,span,small,strong,td,th,.text-white,.text-slate-100,.text-slate-200,.text-slate-300)
+ :not(button):not([role="alert"]):not([role="status"]):not(.badge):not(.ft-color-note *) {
+  color:#111827 !important;
+  -webkit-text-fill-color:#111827;
+}
+/* Áreas claras do dashboard legado: tipografia escura sem afetar as áreas coloridas. */
+.flowtask-app .ft-ember-dashboard :is(.ft-ember-gauge-card,.ft-ember-mini-card) {
+  background:#ffffff !important;
+  color:#111827 !important;
+}
+.flowtask-app .ft-ember-dashboard :is(.ft-ember-gauge-card,.ft-ember-mini-card)
+ :is(h1,h2,h3,p,span,strong,small) {
+  color:#111827 !important;
+}
