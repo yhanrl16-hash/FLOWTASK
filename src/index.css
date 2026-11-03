@@ -1052,3 +1052,61 @@ body { margin: 0; }
   background-color:var(--ft-settings-tab-bg,#202a3c) !important;
   backdrop-filter:none !important;
 }
+
+
+/* New process modal: panels with semantic light Tailwind colors must be dark too.
+   Keep each section opaque and prevent pale foregrounds over a light fallback. */
+.ft-new-process-modal { color-scheme:dark; }
+.ft-new-process-body {
+  background:#172033 !important;
+  color:#f8fafc !important;
+}
+.ft-new-process-body :is(section,div,fieldset,label):is(
+ .bg-indigo-50,.bg-indigo-50\\/70,.bg-indigo-50\\/40,.bg-blue-50,
+ .bg-blue-50\\/70,.bg-emerald-50,.bg-emerald-50\\/70,.bg-green-50,
+ .bg-amber-50,.bg-purple-50,.bg-slate-50,.bg-slate-100,.bg-white
+):not([role="alert"]):not([role="status"]):not(.ft-color-note) {
+  background:#202a3c !important;
+  background-color:#202a3c !important;
+  border-color:#536681 !important;
+  color:#f8fafc !important;
+}
+.ft-new-process-body :is(.text-indigo-950,.text-indigo-900,.text-indigo-800,.text-indigo-700,
+ .text-blue-950,.text-blue-900,.text-blue-800,.text-blue-700,
+ .text-slate-900,.text-slate-800,.text-slate-700,.text-emerald-800,
+ .text-emerald-900):not(button):not(input):not([role="alert"]):not(.ft-color-note *) {
+  color:#d8e9ff !important;
+}
+.ft-new-process-body :is(.text-slate-600,.text-slate-500,.text-indigo-600,.text-blue-600)
+:not(button):not(input):not([role="alert"]):not(.ft-color-note *) {
+  color:#bacbe0 !important;
+}
+.ft-new-process-body :is(label,h2,h3,strong):not(.ft-color-note *) {
+  color:#f8fafc;
+}
+.ft-new-process-body input[type="file"] {
+  background:#192437 !important;
+  color:#f8fafc !important;
+  border-color:#8599b7 !important;
+}
+.ft-new-process-body input[type="file"]::file-selector-button {
+  background:#334661;
+  color:#ffffff;
+  border:0;
+  border-radius:5px;
+  padding:5px 9px;
+  margin-right:10px;
+}
+.ft-new-process-body :is(input:not([type=checkbox]):not([type=radio]):not([type=color]):not([type=file]),textarea,select) {
+  background:#172033 !important;
+  color:#f8fafc !important;
+  border-color:#8599b7 !important;
+  color-scheme:dark;
+}
+.ft-new-process-body :is(input,textarea)::placeholder {color:#b5c7de !important;opacity:1;}
+/* Selected category tiles retain their semantic color, and selected actions remain distinct. */
+.ft-new-process-body button:disabled {opacity:.65;}
+.ft-new-process-body button:is(.bg-indigo-700,.bg-indigo-600,.bg-blue-700) {color:#fff !important;}
+.ft-new-process-body button:is(.bg-indigo-700,.bg-indigo-600,.bg-blue-700):not(:disabled) {
+  background:#345ed0 !important;
+}
