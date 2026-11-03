@@ -24,13 +24,23 @@ for(const kind of ['company','workCode'] as const){
  assert.match(html,/VALOR LEGADO \(valor existente\/importado\)/);
  for(const row of COMPANY_WORKS)assert.ok(html.includes(row[kind]));
 }
-let selected='';let company='';let work='';
-const element=CompanyWorkFields({company:'',work:'',onCompanyChange:value=>company=value,onWorkChange:value=>work=value,onSelect:row=>selected=row.workCode});
+let selected='';let company='';let work='';let loteamento='';
+const element=CompanyWorkFields({
+ company:'',work:'',loteamento:'',
+ onCompanyChange:value=>company=value,
+ onWorkChange:value=>work=value,
+ onLoteamentoChange:value=>loteamento=value,
+ onSelect:row=>selected=row.workCode
+});
 const children=React.Children.toArray(element.props.children) as React.ReactElement<any>[];
-children[0].props.children[1].props.onChange('CBLUZ');
-assert.equal(selected,'CBLUZ','Selecionar obra resolve a empresa U2');
+children[0].props.children[1].props.onChange('CAMPO BELLO LUZ (CBLUZ)');
+assert.equal(selected,'CBLUZ','Selecionar loteamento resolve a empresa U2');
+assert.equal(loteamento,'CAMPO BELLO LUZ (CBLUZ)');
 children[1].props.children[1].props.onChange(COMPANY_WORKS[0].company);
 assert.equal(selected,'A3','Selecionar empresa resolve a obra');
-children[0].props.children[1].props.onChange('OBRA LEGADA');assert.equal(work,'OBRA LEGADA');
-children[1].props.children[1].props.onChange('EMPRESA LEGADA');assert.equal(company,'EMPRESA LEGADA');
+assert.equal(loteamento,'JARDIM DOS IPES I (A3)');
+children[0].props.children[1].props.onChange('LOTEAMENTO LEGADO');
+assert.equal(loteamento,'LOTEAMENTO LEGADO');
+children[1].props.children[1].props.onChange('EMPRESA LEGADA');
+assert.equal(company,'EMPRESA LEGADA');
 console.log('16 empresas/obras, metadados, zeros de CNPJ, seletores vinculados e valores legados: OK');
