@@ -10,8 +10,8 @@ export function validateAdministrativeInstallments(
 ):{valid:boolean;matching:string[];error:string}{
  if(!overdue.length&&!notice.length&&!options.requireBoth)return {valid:true,matching:[],error:''};
  if(!overdue.length||!notice.length)return {valid:false,matching:[],error:'Informe parcelas em atraso e parcelas da notificação administrativa.'};
- if(overdue.some(item=>!item.number.trim()||!Number.isFinite(item.amount)||moneyCents(item.amount)<=0))
-  return {valid:false,matching:[],error:'Informe número e valor positivo para cada parcela em atraso.'};
+ if(overdue.some(item=>!item.number.trim()||!Number.isFinite(item.amount)||moneyCents(item.amount)<0))
+  return {valid:false,matching:[],error:'Informe o número de cada parcela em atraso. Valores não são obrigatórios.'};
  if(notice.some(item=>!item.number.trim()||!Number.isFinite(item.amount)||moneyCents(item.amount)<0))
   return {valid:false,matching:[],error:'Informe o número de cada parcela da notificação; o valor é opcional.'};
  const duplicates=(items:AdministrativeInstallment[])=>{
