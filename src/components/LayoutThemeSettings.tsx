@@ -3,7 +3,7 @@ import {AppearanceLivePreview} from './AppearanceLivePreview';
 import {FLOW_CATEGORY_KEYS,FLOW_CATEGORY_LABELS,FLOW_CATEGORY_COLORS,loadFlowPalette,saveFlowPalette} from '../utils/flowchartPalette';
 import type {FlowCategory} from '../services/flowDiagrams';
 export type LayoutColors = { sidebar: string; background: string; primary: string; accent: string; surface: string; wallpaper?: string; cardOpacity?: number; fontColor?: string; mutedColor?: string; headingColor?: string; linkColor?: string; inputTextColor?: string; inputBackground?: string; borderColor?: string; successColor?: string; warningColor?: string; dangerColor?: string; fontScale?: number; fontWeight?: number; contrast?: number; saturation?: number; radius?: number; photoOverlay?: number; navOpacity?: number; topbarOpacity?: number; lineHeight?: number; settingsTabBg?: string; settingsTabText?: string; settingsTabActiveText?: string; buttonText?: string; cardText?: string; sidebarText?: string; topbarText?: string; shadowStrength?: number; borderWidth?: number; letterSpacing?: number; navHoverOpacity?: number; buttonOpacity?: number; fieldOpacity?: number; focusWidth?: number; scrollbarWidth?: number; panelPadding?: number; transitionSpeed?: number; } ;
-export const DEFAULT_LAYOUT_COLORS: LayoutColors = { sidebar: '#102747', background: '#f5f7fb', primary: '#2563eb', accent: '#0e7490', surface: '#ffffff', cardOpacity: 55, fontColor:'#f8fafc',mutedColor:'#c0cbdc',headingColor:'#ffffff',linkColor:'#8fbbff',inputTextColor:'#ffffff',inputBackground:'#202633',borderColor:'#65728a',successColor:'#34d399',warningColor:'#fbbf24',dangerColor:'#fb7185',fontScale:100,fontWeight:400,contrast:100,saturation:100,radius:12,photoOverlay:76,navOpacity:85,topbarOpacity:88,lineHeight:150,settingsTabBg:'#202a3c',settingsTabText:'#e8f0fc',settingsTabActiveText:'#ffffff',buttonText:'#ffffff',cardText:'#f8fafc',sidebarText:'#e1e8f5',topbarText:'#f8fafc',shadowStrength:30,borderWidth:1,letterSpacing:0,navHoverOpacity:20,buttonOpacity:100,fieldOpacity:90,focusWidth:2,scrollbarWidth:9,panelPadding:16,transitionSpeed:200 };
+export const DEFAULT_LAYOUT_COLORS: LayoutColors = { sidebar:'#101c30',background:'#0b1321',primary:'#3269df',accent:'#78b4ff',surface:'#1b293d',cardOpacity:88,fontColor:'#eef4ff',mutedColor:'#c1cfe3',headingColor:'#ffffff',linkColor:'#a6ccff',inputTextColor:'#f8fafc',inputBackground:'#172438',borderColor:'#70839d',successColor:'#65dfb3',warningColor:'#ffd27b',dangerColor:'#ff8d9b',fontScale:100,fontWeight:400,contrast:100,saturation:100,radius:14,photoOverlay:85,navOpacity:93,topbarOpacity:95,lineHeight:150,settingsTabBg:'#1b293d',settingsTabText:'#e8f0fc',settingsTabActiveText:'#ffffff',buttonText:'#ffffff',cardText:'#f8fafc',sidebarText:'#e5efff',topbarText:'#f8fafc',shadowStrength:35,borderWidth:1,letterSpacing:0,navHoverOpacity:22,buttonOpacity:100,fieldOpacity:100,focusWidth:2,scrollbarWidth:9,panelPadding:16,transitionSpeed:200 };
 export const LAYOUT_COLORS_KEY = 'flowtask_layout_colors_v1';
 export const WALLPAPERS = [
  {name:'Escritório panorâmico',url:'https://images.unsplash.com/photo-1497366754035-f200968a6e72?auto=format&fit=crop&w=2000&q=80'},
@@ -18,17 +18,34 @@ export const loadCustomWallpapers=():string[]=>{
  try{const value=JSON.parse(localStorage.getItem(CUSTOM_WALLPAPER_KEY)||'[]');return Array.isArray(value)?value.filter(validWallpaper).filter(v=>v.startsWith('data:')).slice(0,3):[];}catch{return [];}
 };
 const valid = (value: unknown): value is string => typeof value === 'string' && /^#[0-9a-fA-F]{6}$/.test(value);
+/* Upgrade only untouched legacy default colors. Custom user choices are preserved. */
+const LEGACY_DEFAULT_GLASSY_COLORS: Partial<LayoutColors> = {
+ sidebar:'#102747',background:'#f5f7fb',primary:'#2563eb',accent:'#0e7490',
+ surface:'#ffffff',fontColor:'#f8fafc',mutedColor:'#c0cbdc',headingColor:'#ffffff',
+ linkColor:'#8fbbff',inputTextColor:'#ffffff',inputBackground:'#202633',
+ borderColor:'#65728a',settingsTabBg:'#202a3c',settingsTabText:'#e8f0fc',
+ cardText:'#f8fafc',sidebarText:'#e1e8f5',topbarText:'#f8fafc'
+};
 export function loadLayoutColors(): LayoutColors {
   try {
     const stored = JSON.parse(localStorage.getItem(LAYOUT_COLORS_KEY) || '{}') as Partial<LayoutColors>;
-    return { sidebar: valid(stored.sidebar) ? stored.sidebar : DEFAULT_LAYOUT_COLORS.sidebar, background: valid(stored.background) ? stored.background : DEFAULT_LAYOUT_COLORS.background, primary: valid(stored.primary) ? stored.primary : DEFAULT_LAYOUT_COLORS.primary, accent: valid(stored.accent) ? stored.accent : DEFAULT_LAYOUT_COLORS.accent, surface: valid(stored.surface) ? stored.surface : DEFAULT_LAYOUT_COLORS.surface, wallpaper: validWallpaper(stored.wallpaper) ? stored.wallpaper : DEFAULT_LAYOUT_COLORS.wallpaper, cardOpacity: typeof stored.cardOpacity==='number'&&Number.isFinite(stored.cardOpacity)?Math.min(95,Math.max(20,stored.cardOpacity)):55, ...Object.fromEntries((['fontColor','mutedColor','headingColor','linkColor','inputTextColor','inputBackground','borderColor','successColor','warningColor','dangerColor','settingsTabBg','settingsTabText','settingsTabActiveText','buttonText','cardText','sidebarText','topbarText'] as const).map(k=>[k,valid(stored[k])?stored[k]:DEFAULT_LAYOUT_COLORS[k]])),...Object.fromEntries((['fontScale','fontWeight','contrast','saturation','radius','photoOverlay','navOpacity','topbarOpacity','lineHeight','shadowStrength','borderWidth','letterSpacing','navHoverOpacity','buttonOpacity','fieldOpacity','focusWidth','scrollbarWidth','panelPadding','transitionSpeed'] as const).map(k=>[k,typeof stored[k]==='number'&&Number.isFinite(stored[k])?stored[k]:DEFAULT_LAYOUT_COLORS[k]])) } as LayoutColors;
+    for (const key of Object.keys(LEGACY_DEFAULT_GLASSY_COLORS) as (keyof LayoutColors)[]) {
+      if (stored[key] === LEGACY_DEFAULT_GLASSY_COLORS[key]) {
+        // Only migrate values identical to the old stock palette.
+        (stored as Record<string,unknown>)[key] = DEFAULT_LAYOUT_COLORS[key];
+      }
+    }
+    if (stored.cardOpacity === 55 && stored.background === DEFAULT_LAYOUT_COLORS.background) {
+      stored.cardOpacity = DEFAULT_LAYOUT_COLORS.cardOpacity;
+    }
+    return { sidebar: valid(stored.sidebar) ? stored.sidebar : DEFAULT_LAYOUT_COLORS.sidebar, background: valid(stored.background) ? stored.background : DEFAULT_LAYOUT_COLORS.background, primary: valid(stored.primary) ? stored.primary : DEFAULT_LAYOUT_COLORS.primary, accent: valid(stored.accent) ? stored.accent : DEFAULT_LAYOUT_COLORS.accent, surface: valid(stored.surface) ? stored.surface : DEFAULT_LAYOUT_COLORS.surface, wallpaper: validWallpaper(stored.wallpaper) ? stored.wallpaper : DEFAULT_LAYOUT_COLORS.wallpaper, cardOpacity: typeof stored.cardOpacity==='number'&&Number.isFinite(stored.cardOpacity)?Math.min(95,Math.max(20,stored.cardOpacity)):DEFAULT_LAYOUT_COLORS.cardOpacity, ...Object.fromEntries((['fontColor','mutedColor','headingColor','linkColor','inputTextColor','inputBackground','borderColor','successColor','warningColor','dangerColor','settingsTabBg','settingsTabText','settingsTabActiveText','buttonText','cardText','sidebarText','topbarText'] as const).map(k=>[k,valid(stored[k])?stored[k]:DEFAULT_LAYOUT_COLORS[k]])),...Object.fromEntries((['fontScale','fontWeight','contrast','saturation','radius','photoOverlay','navOpacity','topbarOpacity','lineHeight','shadowStrength','borderWidth','letterSpacing','navHoverOpacity','buttonOpacity','fieldOpacity','focusWidth','scrollbarWidth','panelPadding','transitionSpeed'] as const).map(k=>[k,typeof stored[k]==='number'&&Number.isFinite(stored[k])?stored[k]:DEFAULT_LAYOUT_COLORS[k]])) } as LayoutColors;
   } catch { return { ...DEFAULT_LAYOUT_COLORS }; }
 }
 const palettes: {name: string; colors: LayoutColors}[] = [
- {name: 'FLOWTASK original', colors: DEFAULT_LAYOUT_COLORS},
- {name: 'Azul noturno', colors: {sidebar:'#0f172a',background:'#eaf0f8',primary:'#1d4ed8',accent:'#0891b2',surface:'#ffffff'}},
- {name: 'Verde profissional', colors: {sidebar:'#11372f',background:'#f1f7f2',primary:'#166534',accent:'#0f766e',surface:'#ffffff'}},
- {name: 'Violeta', colors: {sidebar:'#292047',background:'#f7f5fc',primary:'#6d28d9',accent:'#7c3aed',surface:'#ffffff'}}
+ {name: 'Glassy V6 · padrão', colors: DEFAULT_LAYOUT_COLORS},
+ {name: 'Azul noturno', colors: {...DEFAULT_LAYOUT_COLORS,sidebar:'#101c36',background:'#0c1528',primary:'#315cce',accent:'#a5c7ff',surface:'#1d2a45'}},
+ {name: 'Verde profissional', colors: {...DEFAULT_LAYOUT_COLORS,sidebar:'#102e2b',background:'#0d201e',primary:'#176e5e',accent:'#79e6ca',surface:'#193732'}},
+ {name: 'Violeta', colors: {...DEFAULT_LAYOUT_COLORS,sidebar:'#241c39',background:'#151125',primary:'#7045cd',accent:'#c1a7ff',surface:'#2b2340'}}
 ];
 
 type RGB=[number,number,number];

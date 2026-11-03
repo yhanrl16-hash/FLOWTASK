@@ -652,7 +652,6 @@ export const NewProcessModal: React.FC<NewProcessModalProps> = ({
                     desc: 'Cancelamento Administrativo por mora ou notificação',
                     icon: AlertTriangle,
                     color: 'hover:border-amber-400',
-                    activeColor: 'bg-amber-500 text-white border-amber-600 shadow-sm',
                   },
                   {
                     id: 'Distrato Bilateral',
@@ -660,7 +659,6 @@ export const NewProcessModal: React.FC<NewProcessModalProps> = ({
                     desc: 'Cancelamento Administrativo consensual entre partes',
                     icon: Building,
                     color: 'hover:border-emerald-400',
-                    activeColor: 'bg-emerald-600 text-white border-emerald-700 shadow-sm',
                   },
                   {
                     id: 'Acordo Jurídico',
@@ -668,7 +666,6 @@ export const NewProcessModal: React.FC<NewProcessModalProps> = ({
                     desc: 'Cancelamento sob Acordo Judicial homologado',
                     icon: Gavel,
                     color: 'hover:border-blue-400',
-                    activeColor: 'bg-blue-600 text-white border-blue-700 shadow-sm',
                   },
                 ] as const
               ).map((cat) => {
@@ -686,22 +683,16 @@ export const NewProcessModal: React.FC<NewProcessModalProps> = ({
                         setTerminationReason(`Rescisão Administrativa (${cat.id})`);
                       }
                     }}
-                    className={`p-3.5 rounded-xl border text-left transition cursor-pointer flex flex-col justify-between ${
-                      isSelected
-                        ? cat.activeColor
-                        : `bg-white border-slate-200 text-slate-800 ${cat.color}`
-                    }`}
+                    aria-pressed={isSelected}
+                    data-category={cat.id}
+                    className={`ft-category-option p-3.5 rounded-xl border text-left transition cursor-pointer flex flex-col justify-between ${cat.color}`}
                   >
                     <div>
                       <div className="flex items-center justify-between mb-1.5">
                         <span className="text-xs font-bold">{cat.label}</span>
-                        <Icon className={`w-4 h-4 ${isSelected ? 'text-white' : 'text-slate-400'}`} />
+                        <Icon className="ft-category-option-icon w-4 h-4" />
                       </div>
-                      <p
-                        className={`text-[11px] leading-tight ${
-                          isSelected ? 'text-white/90' : 'text-slate-500'
-                        }`}
-                      >
+                      <p className="ft-category-option-description text-[11px] leading-tight">
                         {cat.desc}
                       </p>
                     </div>

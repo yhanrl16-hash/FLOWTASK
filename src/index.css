@@ -1062,8 +1062,8 @@ body { margin: 0; }
   color:#f8fafc !important;
 }
 .ft-new-process-body :is(section,div,fieldset,label):is(
- .bg-indigo-50,.bg-indigo-50\\/70,.bg-indigo-50\\/40,.bg-blue-50,
- .bg-blue-50\\/70,.bg-emerald-50,.bg-emerald-50\\/70,.bg-green-50,
+ .bg-indigo-50,.bg-indigo-50\/70,.bg-indigo-50\/40,.bg-blue-50,
+ .bg-blue-50\/70,.bg-emerald-50,.bg-emerald-50\/70,.bg-green-50,
  .bg-amber-50,.bg-purple-50,.bg-slate-50,.bg-slate-100,.bg-white
 ):not([role="alert"]):not([role="status"]):not(.ft-color-note) {
   background:#202a3c !important;
@@ -1110,3 +1110,125 @@ body { margin: 0; }
 .ft-new-process-body button:is(.bg-indigo-700,.bg-indigo-600,.bg-blue-700):not(:disabled) {
   background:#345ed0 !important;
 }
+
+
+/* Category chooser: an accessible selection never relies on hue alone.
+   Unselected and selected titles, descriptions and icons stay legible in all three flows. */
+.ft-new-process-body .ft-category-option {
+  background:#192638 !important;
+  color:#f8fafc !important;
+  border:2px solid #71849d !important;
+  box-shadow:none;
+  min-height:86px;
+}
+.ft-new-process-body .ft-category-option :is(span,.ft-category-option-description,.ft-category-option-icon) {
+  color:#e2eaf7 !important;
+}
+.ft-new-process-body .ft-category-option .ft-category-option-description {
+  color:#c1d1e6 !important;
+}
+.ft-new-process-body .ft-category-option[aria-pressed="true"] {
+  background:#283b54 !important;
+  border-color:#a9caff !important;
+  box-shadow:inset 0 0 0 1px #c0d8ff,0 0 0 2px rgba(120,175,255,.16) !important;
+}
+.ft-new-process-body .ft-category-option[aria-pressed="true"][data-category="Distrato Unilateral"] {
+  background:#47331e !important;
+  border-color:#f5bd5b !important;
+}
+.ft-new-process-body .ft-category-option[aria-pressed="true"][data-category="Distrato Bilateral"] {
+  background:#193f37 !important;
+  border-color:#69ddb7 !important;
+}
+.ft-new-process-body .ft-category-option[aria-pressed="true"][data-category="Acordo Jurídico"] {
+  background:#243b69 !important;
+  border-color:#93baff !important;
+}
+.ft-new-process-body .ft-category-option[aria-pressed="true"] :is(span,.ft-category-option-description,.ft-category-option-icon) {
+  color:#ffffff !important;
+}
+.ft-new-process-body .ft-category-option:hover:not(:disabled) {
+  filter:brightness(1.14);
+}
+.ft-new-process-body .ft-category-option:focus-visible {
+  outline:3px solid #d7e7ff !important;
+  outline-offset:3px;
+}
+
+
+/* Glassy unified color system. All default surfaces use the same dark tokens;
+   semantic statuses, note colors and selected category hues are kept intact. */
+.flowtask-app {
+  --ft-glassy-canvas:var(--ft-background,#0b1321);
+  --ft-glassy-surface:var(--ft-surface,#1b293d);
+  --ft-glassy-elevated:var(--ft-settings-tab-bg,#1b293d);
+  --ft-glassy-ink:var(--ft-font-color,#eef4ff);
+  --ft-glassy-subtle:var(--ft-muted-color,#c1cfe3);
+  --ft-glassy-stroke:var(--ft-border-color,#70839d);
+  color:var(--ft-glassy-ink);
+  background:var(--ft-glassy-canvas) !important;
+  color-scheme:dark;
+}
+.flowtask-app .flowtask-topbar,
+.flowtask-app .flowtask-sidebar,
+.flowtask-app main.ft-unified-page,
+.flowtask-app .flowtask-process,
+.flowtask-app .ft-new-process-modal {
+  color:var(--ft-glassy-ink);
+}
+.flowtask-app :is(main.ft-unified-page,.flowtask-process,.flowtask-form-overlay,.ft-new-process-body)
+ :is(.bg-white,.bg-gray-50,.bg-gray-100,.bg-slate-50,.bg-slate-100,
+ .bg-indigo-50,.bg-blue-50,.bg-purple-50,.bg-emerald-50,
+ .bg-indigo-50\/70,.bg-indigo-50\/40,.bg-emerald-50\/70)
+ :not(button):not(input):not(textarea):not(select):not([role="alert"]):not(.ft-color-note) {
+  border-color:var(--ft-glassy-stroke);
+}
+.flowtask-app .ft-new-process-modal,
+.flowtask-app .ft-new-process-header {
+  background:var(--ft-glassy-elevated) !important;
+  color:var(--ft-glassy-ink) !important;
+}
+.flowtask-app .ft-new-process-body {
+  background:var(--ft-glassy-canvas) !important;
+  color:var(--ft-glassy-ink) !important;
+}
+.flowtask-app .ft-new-process-body :is(section,div,fieldset,label):is(
+  .bg-white,.bg-slate-50,.bg-slate-100,.bg-gray-50,.bg-gray-100,
+  .bg-indigo-50,.bg-indigo-50\/70,.bg-indigo-50\/40,
+  .bg-blue-50,.bg-blue-50\/70,.bg-emerald-50,.bg-emerald-50\/70,
+  .bg-green-50,.bg-amber-50,.bg-purple-50
+):not([role="alert"]):not([role="status"]):not(.ft-color-note) {
+  background:var(--ft-glassy-elevated) !important;
+  color:var(--ft-card-text,#f8fafc) !important;
+  border-color:var(--ft-glassy-stroke) !important;
+}
+.flowtask-app .ft-new-process-body :is(.text-indigo-950,.text-indigo-900,.text-indigo-800,
+ .text-indigo-700,.text-blue-950,.text-blue-900,.text-blue-800,.text-blue-700,
+ .text-slate-900,.text-slate-800,.text-slate-700):not(button):not(input):not([role="alert"]) {
+  color:var(--ft-glassy-ink) !important;
+}
+.flowtask-app .ft-new-process-body :is(.text-slate-600,.text-slate-500,.text-indigo-600,.text-blue-600)
+ :not(button):not(input):not([role="alert"]) {
+  color:var(--ft-glassy-subtle) !important;
+}
+.flowtask-app .ft-new-process-body :is(input:not([type="checkbox"]):not([type="radio"]):not([type="color"]):not([type="file"]),textarea,select) {
+  background:var(--ft-input-bg,#172438) !important;
+  color:var(--ft-input-text,#f8fafc) !important;
+  border-color:var(--ft-glassy-stroke) !important;
+}
+.flowtask-app .ft-new-process-body :is(input,textarea)::placeholder {
+  color:var(--ft-glassy-subtle) !important;
+}
+.flowtask-app .ft-new-process-body .ft-category-option {
+  background:color-mix(in srgb,var(--ft-glassy-elevated) 82%,#0a1220) !important;
+  border-color:var(--ft-glassy-stroke) !important;
+}
+.flowtask-app .ft-new-process-body .ft-category-option:not([aria-pressed="true"]) :is(span,p,svg) {
+  color:var(--ft-glassy-ink) !important;
+}
+.flowtask-app .ft-new-process-body .ft-category-option[aria-pressed="true"] :is(span,p,svg) {
+  color:#ffffff !important;
+}
+/* Explicit exceptions: notes and severity alerts retain their own readable palette. */
+.flowtask-app .ft-color-note {color:#172033 !important;}
+.flowtask-app .ft-color-note :is(input,textarea) {color:#172033 !important;}
