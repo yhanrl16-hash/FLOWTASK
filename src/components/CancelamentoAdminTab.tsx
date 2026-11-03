@@ -74,7 +74,7 @@ export const DEFAULT_CONFERENCE_DOCUMENTS: AdminConferenceDocumentItem[] = [
   { id: 'doc-7', name: 'Notificação administrativa.', checked: false },
   { id: 'doc-8', name: 'Notificação de interpelação/protesto, se aplicável — confirmar nomenclatura e exigência no procedimento interno.', checked: false, applicableCondition: 'Se aplicável / procedimento interno' },
   { id: 'doc-9', name: 'Aviso de Recebimento (AR).', checked: false },
-  { id: 'doc-10', name: 'Notificação extrajudicial.', checked: false },
+  { id: 'doc-10', name: 'Notificação extrajudicial e retorno do cartório (certidão).', checked: false },
   { id: 'doc-11', name: 'Extrato de IPTU ou Certidão Negativa.', checked: false },
   { id: 'doc-12', name: 'Termo de rescisão contratual.', checked: false },
 ];
@@ -422,8 +422,7 @@ export const CancelamentoAdminTab: React.FC<CancelamentoAdminTabProps> = ({
   // Validação dinâmica da data da foto (Hoje - Data da Foto >= 30 dias -> VENCIDA)
   const validation = validateInspectionPhotoDate(photoDate, now);
 
-  // Contadores de Conferência
-  const docsCheckedCount = conferenceDocs.filter((d) => d.checked || d.notApplicable).length;
+  // Retorno positivo ou negativo: exige data e status documentados, não apenas envio.\n  const hasCartorioReturn = hadCartorio && Boolean(cartorioReturnDate && cartorioStatus.trim() && cartorioStatus !== 'Aguardando Cumprimento');\n  const isDocumentConforme = (doc:AdminConferenceDocumentItem) => Boolean(doc.checked && (doc.id !== 'doc-10' || hasCartorioReturn));\n\n  // Contadores de Conferência\n  const docsCheckedCount = conferenceDocs.filter((d) => isDocumentConforme(d) || d.notApplicable).length;
   const rulesCheckedCount = conferenceRules.filter((r) => (task.category !== 'Distrato Bilateral' || r.ruleCategory !== 'vistoria') && r.checked).length;
   const blocksCheckedCount = clientBlocks.filter((b) => b.checked).length;
   const totalConferenceItems = conferenceDocs.length + conferenceRules.length + clientBlocks.length + 1;
@@ -453,7 +452,7 @@ export const CancelamentoAdminTab: React.FC<CancelamentoAdminTabProps> = ({
   };
 
   const handleToggleDoc = (id: string) => {
-    if (!canEdit) return;
+    if (!canEdit || (id === 'doc-10' && !hasCartorioReturn)) return;
     setConferenceDocs((prev) =>
       prev.map((d) => (d.id === id ? { ...d, checked: !d.checked } : d))
     );
@@ -489,7 +488,7 @@ export const CancelamentoAdminTab: React.FC<CancelamentoAdminTabProps> = ({
 
   const handleMarkAllDocs = (checked: boolean) => {
     if (!canEdit) return;
-    setConferenceDocs((prev) => prev.map((d) => ({ ...d, checked })));
+    setConferenceDocs((prev) => prev.map((d) => ({ ...d, checked: checked && d.id === 'doc-10' ? hasCartorioReturn : checked })));
   };
 
   const handleMarkAllRules = (checked: boolean) => {
@@ -507,7 +506,7 @@ export const CancelamentoAdminTab: React.FC<CancelamentoAdminTabProps> = ({
       `1. DOCUMENTOS QUE DEVEM COMPOR O PROCESSO (${docsCheckedCount}/${conferenceDocs.length} Conformes):`,
       ...conferenceDocs.map(
         (d) =>
-          `  [${d.checked ? 'OK' : d.notApplicable ? 'N/A' : 'PENDENTE'}] ${d.name}${d.notApplicable ? ' (Não aplicável)' : ''}`
+          `  [${isDocumentConforme(d) ? 'OK' : d.notApplicable ? 'N/A' : 'PENDENTE'}] ${d.name}${d.notApplicable ? ' (Não aplicável)' : ''}`
       ),
       ``,
       `2. CONFERÊNCIAS DO PROCESSO (${rulesCheckedCount}/${conferenceRules.length} Conformes):`,
@@ -554,7 +553,7 @@ export const CancelamentoAdminTab: React.FC<CancelamentoAdminTabProps> = ({
     if (!onUpdateAdminCancellation || invalidRefund) return;
 
     const conferenceData: AdminConferenceData = {
-      documents: conferenceDocs,
+      documents: conferenceDocs.map(doc => doc.id === 'doc-10' && !hasCartorioReturn ? {...doc,checked:false} : doc),
       rules: conferenceRules.filter(rule => task.category !== 'Distrato Bilateral' || rule.ruleCategory !== 'vistoria'),
       clientBlocks,
       hasClientBlockChecked,
@@ -945,7 +944,7 @@ export const CancelamentoAdminTab: React.FC<CancelamentoAdminTabProps> = ({
               <div className="p-4 sm:p-5">
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
                   {conferenceDocs.map((doc, idx) => {
-                    const isChecked = doc.checked;
+                    const isChecked = isDocumentConforme(doc);
                     const isNotApp = doc.notApplicable;
                     return (
                       <div
@@ -962,7 +961,7 @@ export const CancelamentoAdminTab: React.FC<CancelamentoAdminTabProps> = ({
                           <input
                             type="checkbox"
                             checked={isChecked}
-                            disabled={!canEdit || isNotApp}
+                            disabled={!canEdit || isNotApp || (doc.id === 'doc-10' && !hasCartorioReturn)}
                             onChange={() => handleToggleDoc(doc.id)}
                             className="h-4 w-4 rounded border-slate-300 text-emerald-600 focus:ring-emerald-500 cursor-pointer disabled:opacity-40"
                           />
@@ -1026,6 +1025,28 @@ export const CancelamentoAdminTab: React.FC<CancelamentoAdminTabProps> = ({
                               </button>
                             )}
                           </div>
+                          {doc.id === 'doc-10' && (
+                            <div className="mt-3 rounded-lg border border-sky-500/40 bg-slate-900/70 p-3 text-xs text-slate-100">
+                              <p className="mb-2 font-bold">Retorno do cartório — obrigatório para marcar Conforme</p>
+                              <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+                                <label className="font-medium">Data do retorno / certidão
+                                  <input aria-label="Data do retorno do cartório da notificação extrajudicial" type="date" value={cartorioReturnDate} disabled={!canEdit} onChange={e=>setCartorioReturnDate(e.target.value)} className="mt-1 w-full rounded border border-slate-500 bg-slate-800 p-2 text-white" />
+                                </label>
+                                <label className="font-medium">Resultado do retorno
+                                  <select aria-label="Resultado do retorno do cartório" value={cartorioStatus} disabled={!canEdit} onChange={e=>setCartorioStatus(e.target.value)} className="mt-1 w-full rounded border border-slate-500 bg-slate-800 p-2 text-white">
+                                    <option value="">Selecione o resultado</option>
+                                    <option value="Notificado e constituído em mora">Notificado e constituído em mora</option>
+                                    <option value="Notificado com Sucesso">Notificado com sucesso</option>
+                                    <option value="Devolvido sem Cumprimento (Não Localizado)">Devolvido sem cumprimento (não localizado)</option>
+                                    <option value="Edital de Notificação Publicado">Edital de notificação publicado</option>
+                                    <option value="Aguardando Cumprimento">Aguardando cumprimento</option>
+                                  </select>
+                                </label>
+                              </div>
+                              {!hadCartorio && <p className="mt-2 text-amber-200">Ative “Notificação Cartorária?” na aba Vistoria & Cartório para validar este documento.</p>}
+                              {!hasCartorioReturn && <p className="mt-2 text-amber-200">Pendente: registre a data, o resultado e confirme a notificação cartorária. O envio sozinho não é suficiente.</p>}
+                            </div>
+                          )}
                         </div>
                       </div>
                     );
