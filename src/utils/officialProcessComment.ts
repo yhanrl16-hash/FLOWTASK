@@ -106,7 +106,15 @@ export function generateOfficialAdministrativeComment(task:ProcessTask):string {
  if(typeof hasPhoto==='boolean')parts.push(`POSSUI VISTORIA COM FOTO - ${hasPhoto?'SIM':'NAO'}`);
  if(typeof a?.hasImprovements==='boolean'||typeof a?.hasConstruction==='boolean')
   parts.push(`POSSUI BENFEITORIA - ${(a?.hasImprovements??a?.hasConstruction)?'SIM':'NAO'}`);
- const refund=refundable(task);
+ // Use the same accounting snapshot as the installment breakdown. A stored
+ // provisionedRefundAmount may be stale after changing costs or municipal fees.
+ const imported=activeImportedFinancials(a||{});
+ const financial=a?buildFinancialSummary(task):undefined;
+ const hasBase=a?.refundBaseAmount!==undefined||
+   task.distratoData?.totalToReceive!==undefined||
+   a?.provisionedAmount!==undefined||
+   task.agreementData?.netAmountToReceive!==undefined;
+ const refund=imported?.provisioned??(hasBase?financial?.provisioned:refundable(task));
  if(amount(refund))parts.push(`CLIENTE TEM VALOR A SER RESTITUIDO: ${Math.round(refund*100)>0?'SIM':'NAO'}`);
  if(a?.defaultingSinceDate)parts.push(`CLIENTE INADIMPLENTE DESDE: ${dateBR(a.defaultingSinceDate)}`);
  const period=taxPeriods(task);
@@ -117,8 +125,9 @@ export function generateOfficialAdministrativeComment(task:ProcessTask):string {
  if(lot)parts.push(`LOTEAMENTO ${lot}${subdivision?` (${subdivision})`:''}`);
  parts.push(upper(a?.forwardingStatusText)||'PROCESSO ENCAMINHADO PARA CONFERENCIA E APROVACAO');
  const charges=a?administrativeChargeSummary(a):undefined;
- const imported=activeImportedFinancials(a||{});
- const costs=imported?imported.costs:charges?.costsAmount;
+ // The comment must show ALL costs from the same source as "Soma das custas":
+ // cartório, separate IPTU costs, waste fees, inspection and configured rows.
+ const costs=imported?imported.costs:financial?.allocationRows.find(row=>row.number===2)?.amount;
  const taxes=(!a?.saleDate||!a.iptuRevenueItems?.length)&&positive(a?.iptuAndWasteTotalAmount)?a!.iptuAndWasteTotalAmount:
     (charges?.iptuAmount||0)+(a?.wasteFeeProportionalAmount||0);
  const valueLines=[
