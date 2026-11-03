@@ -133,11 +133,26 @@ export function generateOfficialAdministrativeComment(task:ProcessTask):string {
  const valueLines=[
   positive(costs)?`CUSTAS: ${money(costs)}`:'',
   positive(taxes)?`IPTU E LIXO${a?.iptuYearsDescription?` REF ${years(a.iptuYearsDescription, a.iptuRevenueItems||[])}`:''}: ${money(taxes)}`:'',
+  positive((a?.additionalRevenues||[]).reduce((sum,item)=>sum+Math.round(Math.max(0,Number.isFinite(item.amount)?item.amount:0)*100),0)/100)?`OUTRAS RECEITAS: ${money((a?.additionalRevenues||[]).reduce((sum,item)=>sum+Math.round(Math.max(0,Number.isFinite(item.amount)?item.amount:0)*100),0)/100))} (VALOR REGISTRADO)`:'',
   amount(refund)?`PROVISIONADO: ${money(refund)}`:imported?.provisionedStatus?`PROVISIONADO: ${imported.provisionedStatus}`:''
  ].filter(Boolean);
  if(valueLines.length)parts.push('VALORES',...valueLines);
  return parts.join('\n');
 }
+/** Refresh only monetary lines in an older saved official comment. Preserve manual prose. */
+export function synchronizeAdministrativeCommentFinancials(task:ProcessTask,text:string):string {
+ if(task.category!=='Distrato Unilateral'||!text.trim())return text;
+ const official=generateOfficialAdministrativeComment(task);
+ const isMoneyLine=(line:string)=>/^(?:CUSTAS|IPTU E LIXO(?:\s+REF[^:]*)?|OUTRAS RECEITAS|PROVISIONADO)\s*:/i.test(line.trim());
+ const moneyLines=official.split('\n').filter(isMoneyLine);
+ const oldLines=text.split('\n').filter(line=>!isMoneyLine(line));
+ if(!moneyLines.length)return oldLines.join('\n').trimEnd();
+ const ix=oldLines.findIndex(line=>line.trim().toUpperCase()==='VALORES');
+ if(ix<0)oldLines.push('VALORES',...moneyLines);
+ else oldLines.splice(ix+1,0,...moneyLines);
+ return oldLines.join('\n').trimEnd();
+}
+
 export function generateOfficialJudicialComment(task:ProcessTask):string {
  const a=task.agreementData;
  const lines=['AUTORIZADO CANCELAMENTO DESTE CONTRATO - CONFORME ACORDO JUDICIAL.'];
