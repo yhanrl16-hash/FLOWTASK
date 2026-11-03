@@ -4,6 +4,8 @@ import {COMPANY_WORKS,findCompanyWork} from '../services/companyWorks';
 import type {CompanyWork} from '../services/companyWorks';
 import {useFormCatalog} from './ConfiguredProcessFields';
 import {formatCpfCnpj} from '../utils/cpfCnpj';
+import {LoteamentoSelect} from './LoteamentoSelect';
+import {getLoteamentoOptions} from '../services/formCatalog';
 
 type SelectProps={kind:'company'|'workCode';value:string;onChange:(value:string)=>void;className?:string;ariaLabel?:string};
 export function CompanyWorkSelect({kind,value,onChange,className,ariaLabel}:SelectProps){
@@ -18,11 +20,38 @@ export function CompanyWorkSelect({kind,value,onChange,className,ariaLabel}:Sele
   {rows.map(row=><option key={row.value} value={row.value}>{row.label}</option>)}
  </SearchableSelect>;
 }
-export function CompanyWorkFields({company,work,onCompanyChange,onWorkChange,onSelect}:{company:string;work:string;onCompanyChange:(value:string)=>void;onWorkChange:(value:string)=>void;onSelect:(row:CompanyWork)=>void}){
+/** Identifies an associated obra code from a configured lot name, e.g. JARDIM EUROPA (P4). */
+export function workForLoteamento(name:string):CompanyWork|undefined {
+ const match=/\\(([^()]*)\\)\\s*$/.exec(name.trim());
+ return match?findCompanyWork(match[1],'workCode'):undefined;
+}
+export function loteamentoForWork(code:string, options:string[]=getLoteamentoOptions()):string|undefined {
+ return options.find(name=>workForLoteamento(name)?.workCode===code);
+}
+export function CompanyWorkFields({company,work,loteamento,onLoteamentoChange,onCompanyChange,onWorkChange,onSelect}:{company:string;work:string;loteamento:string;onLoteamentoChange:(value:string)=>void;onCompanyChange:(value:string)=>void;onWorkChange:(value:string)=>void;onSelect:(row:CompanyWork)=>void}){
  const selected=findCompanyWork(company,'company');
+ const displayLoteamento=loteamento||loteamentoForWork(work)||'';
+ const chooseLoteamento=(value:string)=>{
+   onLoteamentoChange(value);
+   const row=workForLoteamento(value);
+   if(row)onSelect(row);
+   // Preserve existing code/empresa for custom loteamentos that lack a verified mapping.
+ };
+ const chooseCompany=(value:string)=>{
+   const row=findCompanyWork(value,'company');
+   if(row){
+     onSelect(row);
+     const lot=loteamentoForWork(row.workCode);
+     if(lot)onLoteamentoChange(lot);
+   }else onCompanyChange(value);
+ };
  return <div className="space-y-2">
-  <label className="block text-[11px] font-bold text-slate-700">Obra / Empreendimento<CompanyWorkSelect kind="workCode" value={work} onChange={value=>{const row=findCompanyWork(value,'workCode');if(row)onSelect(row);else onWorkChange(value);}}/></label>
-  <label className="block text-[11px] font-bold text-slate-700">Empresa / SPE<CompanyWorkSelect kind="company" value={company} onChange={value=>{const row=findCompanyWork(value,'company');if(row)onSelect(row);else onCompanyChange(value);}}/></label>
+  <label className="block text-[11px] font-bold text-slate-700">Obra / Empreendimento
+   <LoteamentoSelect value={displayLoteamento} ariaLabel="Obra / Empreendimento — loteamento" onChange={chooseLoteamento} className="w-full rounded-lg border border-slate-300 bg-white p-2 text-xs"/>
+  </label>
+  <label className="block text-[11px] font-bold text-slate-700">Empresa / SPE
+   <CompanyWorkSelect kind="company" value={company} onChange={chooseCompany}/>
+  </label>
   {selected&&<p className="text-[11px] text-slate-600">{selected.city} · Cód. empresa: {selected.companyCode} · Cód. obra: {selected.workCode} · CNPJ: {formatCpfCnpj(selected.cnpj,'cnpj')}</p>}
  </div>;
 }
