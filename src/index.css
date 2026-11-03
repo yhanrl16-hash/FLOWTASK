@@ -1271,3 +1271,46 @@ body { margin: 0; }
 .flowtask-app .ft-new-process-body button.ft-category-option:hover:not(:disabled) {
   filter:brightness(1.14);
 }
+
+
+/* Category color identity must remain visible even before selection.
+   Keep these rules below all generic Glassy button rules. */
+.flowtask-app .flowtask-form-overlay .ft-new-process-body button.ft-category-option[data-category="Distrato Unilateral"] {
+  background:#493019 !important;
+  background-color:#493019 !important;
+  background-image:linear-gradient(145deg,#54381d,#38261a) !important;
+  border-color:#dba653 !important;
+}
+.flowtask-app .flowtask-form-overlay .ft-new-process-body button.ft-category-option[data-category="Distrato Bilateral"] {
+  background:#174438 !important;
+  background-color:#174438 !important;
+  background-image:linear-gradient(145deg,#1c5544,#12352d) !important;
+  border-color:#60c9a6 !important;
+}
+.flowtask-app .flowtask-form-overlay .ft-new-process-body button.ft-category-option[data-category="Acordo Jurídico"] {
+  background:#233f75 !important;
+  background-color:#233f75 !important;
+  background-image:linear-gradient(145deg,#2e5192,#1b305a) !important;
+  border-color:#77a9f6 !important;
+}
+.flowtask-app .flowtask-form-overlay .ft-new-process-body button.ft-category-option[aria-pressed="true"][data-category="Distrato Unilateral"] {
+  background:#79501f !important;
+  background-image:linear-gradient(145deg,#8f5e24,#624019) !important;
+  border-color:#ffd180 !important;
+  box-shadow:inset 0 0 0 1px #ffe3b4,0 0 0 2px #f5b95e !important;
+}
+.flowtask-app .flowtask-form-overlay .ft-new-process-body button.ft-category-option[aria-pressed="true"][data-category="Distrato Bilateral"] {
+  background:#17694e !important;
+  background-image:linear-gradient(145deg,#218667,#14543f) !important;
+  border-color:#9df8d7 !important;
+  box-shadow:inset 0 0 0 1px #c0ffe9,0 0 0 2px #52d6a6 !important;
+}
+.flowtask-app .flowtask-form-overlay .ft-new-process-body button.ft-category-option[aria-pressed="true"][data-category="Acordo Jurídico"] {
+  background:#2858b8 !important;
+  background-image:linear-gradient(145deg,#3974db,#1b4495) !important;
+  border-color:#b4d3ff !important;
+  box-shadow:inset 0 0 0 1px #e0edff,0 0 0 2px #6fa5ff !important;
+}
+.flowtask-app .flowtask-form-overlay .ft-new-process-body button.ft-category-option :is(span,p,svg) {
+  color:#ffffff !important;
+}
