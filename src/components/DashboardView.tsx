@@ -63,7 +63,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
     });
     return values;
   },[tasks,now.getFullYear(),now.getMonth(),now.getDate(),period]);
-  const activeCount=tasks.filter(t=>!isTaskClosed(t.currentStageId,stages)).length;
+  const activeCount=tasks.filter(t=>!isTaskSlaExempt(t,stages)).length;
   const [selectedChartBar,setSelectedChartBar]=useState<number|null>(null);
   const totalTasks = tasks.length;
   const emConferenciaCount = tasks.filter((t) => t.currentStageId === 'stage-2').length;
