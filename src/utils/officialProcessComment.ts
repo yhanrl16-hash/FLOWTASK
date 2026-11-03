@@ -130,10 +130,11 @@ export function generateOfficialAdministrativeComment(task:ProcessTask):string {
  const costs=imported?imported.costs:financial?.allocationRows.find(row=>row.number===2)?.amount;
  const taxes=(!a?.saleDate||!a.iptuRevenueItems?.length)&&positive(a?.iptuAndWasteTotalAmount)?a!.iptuAndWasteTotalAmount:
     (charges?.iptuAmount||0)+(a?.wasteFeeProportionalAmount||0);
+ const additionalRevenueTotalCents=(a?.additionalRevenues||[]).reduce((sum,item)=>sum+Math.round(Math.max(0,Number.isFinite(item.amount)?item.amount:0)*100),0);
  const valueLines=[
   positive(costs)?`CUSTAS: ${money(costs)}`:'',
   positive(taxes)?`IPTU E LIXO${a?.iptuYearsDescription?` REF ${years(a.iptuYearsDescription, a.iptuRevenueItems||[])}`:''}: ${money(taxes)}`:'',
-  positive((a?.additionalRevenues||[]).reduce((sum,item)=>sum+Math.round(Math.max(0,Number.isFinite(item.amount)?item.amount:0)*100),0)/100)?`OUTRAS RECEITAS: ${money((a?.additionalRevenues||[]).reduce((sum,item)=>sum+Math.round(Math.max(0,Number.isFinite(item.amount)?item.amount:0)*100),0)/100))} (VALOR REGISTRADO)`:'',
+  additionalRevenueTotalCents>0?`OUTRAS RECEITAS: ${money(additionalRevenueTotalCents/100)} (VALOR REGISTRADO)`:'',
   amount(refund)?`PROVISIONADO: ${money(refund)}`:imported?.provisionedStatus?`PROVISIONADO: ${imported.provisionedStatus}`:''
  ].filter(Boolean);
  if(valueLines.length)parts.push('VALORES',...valueLines);
