@@ -973,3 +973,71 @@ body { margin: 0; }
   background-color: var(--ft-settings-tab-bg, #202a3c) !important;
   backdrop-filter: none !important;
 }
+
+
+/* Accessibility pass (2026-11): legacy Tailwind light surfaces inside dark Glassy V5.
+   Scope to application content; preserve semantic alerts, calendar states, colored notes
+   and action buttons. The stronger fill keeps white type readable over photography. */
+.flowtask-app :is(main.ft-unified-page,.flowtask-process,.flowtask-form-overlay,.ft-new-process-body)
+  :is(section,article,div,fieldset):is(
+    .bg-white,.bg-neutral-50,.bg-neutral-100,.bg-zinc-50,.bg-zinc-100,
+    .bg-stone-50,.bg-slate-50,.bg-slate-100,.bg-gray-50,.bg-gray-100,
+    [class*="bg-white/"],[class*="bg-slate-50/"],[class*="bg-gray-50/"]
+  ):not([role="alert"]):not([role="status"]):not(.ft-color-note)
+   :not(.ft-calendar-selected):not(.ft-calendar-weekend):not(.ft-calendar-outside) {
+  background:rgb(26 31 44 / max(.78,var(--ft-card-opacity,.55))) !important;
+  color:var(--ft-card-text,#f8fafc) !important;
+  border-color:color-mix(in srgb,var(--ft-border-color,#65728a) 65%,transparent) !important;
+}
+.flowtask-app :is(main.ft-unified-page,.flowtask-process,.flowtask-form-overlay,.ft-new-process-body)
+  :is(.bg-white,.bg-neutral-50,.bg-neutral-100,.bg-zinc-50,.bg-zinc-100,.bg-stone-50)
+  :is(.text-slate-900,.text-slate-800,.text-slate-700,.text-gray-900,.text-gray-800,.text-neutral-900,.text-zinc-900)
+  :not(button):not([role="alert"]):not(.ft-color-note *) {
+  color:var(--ft-card-text,#f8fafc) !important;
+}
+.flowtask-app :is(main.ft-unified-page,.flowtask-process,.flowtask-form-overlay,.ft-new-process-body)
+  :is(.bg-white,.bg-neutral-50,.bg-neutral-100,.bg-zinc-50,.bg-zinc-100)
+  :is(.text-slate-600,.text-slate-500,.text-gray-600,.text-gray-500,.text-neutral-500,.text-zinc-500)
+  :not(button):not([role="alert"]):not(.ft-color-note *) {
+  color:var(--ft-muted-color,#c0cbdc) !important;
+}
+/* Native form controls must not inherit the bright surface or white-on-white palette. */
+.flowtask-app :is(main.ft-unified-page,.flowtask-process,.flowtask-form-overlay,.ft-new-process-body)
+  :is(input:not([type="color"]):not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([type="file"]),select,textarea)
+  :not(.ft-color-note *) {
+  background-color:var(--ft-input-bg,#202633) !important;
+  color:var(--ft-input-text,#f8fafc) !important;
+  border-color:color-mix(in srgb,var(--ft-border-color,#65728a) 75%,white 25%) !important;
+  color-scheme:dark;
+}
+.flowtask-app :is(main.ft-unified-page,.flowtask-process,.flowtask-form-overlay,.ft-new-process-body)
+  :is(input,textarea):not(.ft-color-note *)::placeholder {
+  color:#b8c5d7 !important;
+  opacity:1;
+}
+.flowtask-app :is(main.ft-unified-page,.flowtask-process,.flowtask-form-overlay,.ft-new-process-body)
+  select option {
+  color:#f8fafc;
+  background-color:#202633;
+}
+/* Dialog shells need opaque backgrounds: a blurred page must never show through a form. */
+.flowtask-app .flowtask-form-overlay :is([role="dialog"],form):not(.ft-color-note),
+.flowtask-app .ft-new-process-modal {
+  color:var(--ft-card-text,#f8fafc);
+}
+.flowtask-app .flowtask-form-overlay :is([role="dialog"],form).bg-white,
+.flowtask-app .flowtask-form-overlay :is([role="dialog"],form).bg-slate-50 {
+  background:var(--ft-settings-tab-bg,#202a3c) !important;
+  backdrop-filter:none !important;
+}
+/* Keep light-style action buttons dark enough for their light labels. */
+.flowtask-app :is(main.ft-unified-page,.flowtask-process,.flowtask-form-overlay,.ft-new-process-body)
+  :is(button.bg-white,button.bg-slate-50,button.bg-gray-50) {
+  background-color:#263449 !important;
+  color:#f8fafc !important;
+  border-color:#70829b !important;
+}
+.flowtask-app :is(main.ft-unified-page,.flowtask-process,.flowtask-form-overlay,.ft-new-process-body)
+  :is(button.bg-white,button.bg-slate-50,button.bg-gray-50):hover:not(:disabled) {
+  background-color:#344762 !important;
+}
