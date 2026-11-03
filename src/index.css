@@ -1326,7 +1326,7 @@ body { margin: 0; }
 }
 /* Controles explicitamente brancos, inclusive opções e botões de ação clara. */
 .flowtask-app :is(main,.flowtask-process,.flowtask-form-overlay,.flowtask-topbar)
- :is(input,textarea,select,button).bg-white:not(.ft-category-option):not([role="alert"]) {
+ :is(button).bg-white:not(.ft-category-option):not([role="alert"]) {
   background:var(--ft-light-surface) !important;
   background-color:var(--ft-light-surface) !important;
   color:var(--ft-light-ink) !important;
@@ -1442,4 +1442,68 @@ body { margin: 0; }
 .flowtask-app .ft-process-table thead th [role="separator"]:hover,
 .flowtask-app .ft-process-table thead th [role="separator"]:focus-visible {
   border-color:#93c5fd;
+}
+
+
+/* Glassy Contrast Contract — one surface, one matching foreground.
+   Legacy bg-white classes on fields are converted to dark inputs together with
+   white text; do not leave a white background class with dark text on a
+   translucent/dark field. True white inputs must explicitly opt in. */
+.flowtask-app :is(main,.flowtask-process,.flowtask-form-overlay,.flowtask-topbar)
+  :is(input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([type="color"]):not([type="file"]),select,textarea)
+  :not(.ft-keep-white):not(.ft-light-input):not(.ft-color-note *) {
+  background:#172438 !important;
+  background-color:#172438 !important;
+  color:#f8fafc !important;
+  -webkit-text-fill-color:#f8fafc !important;
+  border-color:#71849d !important;
+  color-scheme:dark !important;
+  opacity:1;
+}
+.flowtask-app :is(main,.flowtask-process,.flowtask-form-overlay,.flowtask-topbar)
+  :is(input,textarea):not(.ft-keep-white):not(.ft-light-input):not(.ft-color-note *)::placeholder {
+  color:#b8c7dc !important;
+  -webkit-text-fill-color:#b8c7dc !important;
+  opacity:1 !important;
+}
+.flowtask-app :is(main,.flowtask-process,.flowtask-form-overlay,.flowtask-topbar)
+  select:not(.ft-keep-white):not(.ft-light-input) option {
+  color:#f8fafc !important;
+  background:#172438 !important;
+  -webkit-text-fill-color:#f8fafc !important;
+}
+.flowtask-app :is(main,.flowtask-process,.flowtask-form-overlay,.flowtask-topbar)
+  :is(input,select,textarea):is(.ft-keep-white,.ft-light-input) {
+  background:#fff !important;
+  background-color:#fff !important;
+  color:#111827 !important;
+  -webkit-text-fill-color:#111827 !important;
+  color-scheme:light !important;
+}
+.flowtask-app :is(main,.flowtask-process,.flowtask-form-overlay,.flowtask-topbar)
+  :is(input,textarea):is(.ft-keep-white,.ft-light-input)::placeholder {
+  color:#475569 !important;
+  -webkit-text-fill-color:#475569 !important;
+  opacity:1 !important;
+}
+.flowtask-app :is(main,.flowtask-process,.flowtask-form-overlay,.flowtask-topbar)
+  select:is(.ft-keep-white,.ft-light-input) option {
+  color:#111827 !important;
+  background:#fff !important;
+  -webkit-text-fill-color:#111827 !important;
+}
+/* Light note paper retains its own note color and dark ink. */
+.flowtask-app .ft-color-note :is(input,textarea) {
+  color:#172033 !important;
+  -webkit-text-fill-color:#172033 !important;
+}
+.flowtask-app .ft-color-note :is(input,textarea)::placeholder {
+  color:#475569 !important;
+  -webkit-text-fill-color:#475569 !important;
+}
+.flowtask-app :is(main,.flowtask-process,.flowtask-form-overlay,.flowtask-topbar)
+  :is(input,select,textarea):disabled:not(.ft-light-input):not(.ft-keep-white):not(.ft-color-note *) {
+  -webkit-text-fill-color:#cbd5e1 !important;
+  color:#cbd5e1 !important;
+  opacity:.78 !important;
 }
