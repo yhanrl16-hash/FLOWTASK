@@ -36,7 +36,7 @@ export function isTaskClosed(stageId: string, stages: Stage[] = []): boolean {
  * não conta como aprovação efetiva.
  */
 export function isTaskApproved(task:Pick<ProcessTask,'approvals'|'currentStageId'|'completionRegistration'>,stages:Stage[]=[]):boolean {
- if(task.completionRegistration)return true;
+ if(task.completionRegistration?.stageId===task.currentStageId)return true;
  const stage=stages.find(item=>item.id===task.currentStageId);
  if(stage && /^(aprovad[oa]s?|processo aprovado)$/i.test(stage.name.trim()))return true;
  const decisions=task.approvals||[];
