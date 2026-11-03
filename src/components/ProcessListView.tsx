@@ -4,7 +4,7 @@ import {SearchableSelect} from './SearchableSelect';
 import {BatchRemittancePanel} from './BatchRemittancePanel';
 import type {ForwardProcesses} from './BatchRemittancePanel';
 import {selectedVisibleProcesses} from '../utils/processRemittance';
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import {
   Search,
   Filter,
@@ -31,6 +31,20 @@ import { ProcessTask, Stage, User, ProcessCategory } from '../types';
 import { isTaskSlaExempt, calculateSLA, formatShortDateTime, formatShortTimer, isTaskClosed } from '../utils/sla';
 import { validateInspectionPhotoDate, formatBRL } from '../utils/processCalculations';
 import { exportProcessFullPDF } from '../utils/processPdfExport';
+
+const TABLE_COLS=[{"id":"process","label":"Processo","width":200},{"id":"task","label":"Tarefa","width":370},{"id":"client","label":"Cliente","width":280},{"id":"enterprise","label":"Unidade / Empreendimento","width":320},{"id":"stage","label":"Etapa","width":220},{"id":"assignee","label":"Responsável","width":230},{"id":"start","label":"Início Etapa","width":170},{"id":"deadline","label":"Prazo SLA","width":170},{"id":"timer","label":"Timer 48h","width":160},{"id":"status","label":"Status","width":180},{"id":"priority","label":"Prioridade","width":150},{"id":"actions","label":"Ações","width":125}] as const;
+type TableColId=(typeof TABLE_COLS)[number]['id'];
+const TABLE_WIDTH_KEY='flowtask_process_list_col_widths_v1';
+const defaultTableWidths=()=>Object.fromEntries(TABLE_COLS.map(c=>[c.id,c.width])) as Record<TableColId,number>;
+const clampWidth=(n:number)=>Math.max(100,Math.min(900,Math.round(n)));
+const loadWidths=():Record<TableColId,number>=>{
+ const values=defaultTableWidths();
+ try{
+  const stored=JSON.parse(localStorage.getItem(TABLE_WIDTH_KEY)||'{}') as Record<string,unknown>;
+  for(const c of TABLE_COLS)if(typeof stored[c.id]==='number'&&Number.isFinite(stored[c.id]))values[c.id]=clampWidth(stored[c.id] as number);
+ }catch{/* use defaults */}
+ return values;
+};
 
 interface ProcessListViewProps {
   onResetIdentityAll?:()=>Promise<number>;
@@ -81,6 +95,26 @@ export const ProcessListView: React.FC<ProcessListViewProps> = ({
   const toggleSelected=(id:string)=>setSelectedIds(old=>old.includes(id)?old.filter(x=>x!==id):[...old,id]);
   const [processOrder,setProcessOrder]=useState<ProcessOrder>('original');
   const [viewMode, setViewMode] = useState<'table' | 'kanban'>('table');
+  const [widths,setWidths]=useState<Record<TableColId,number>>(loadWidths);
+  const [showWidths,setShowWidths]=useState(false);
+  const dragCleanup=useRef<(()=>void)|null>(null);
+  useEffect(()=>()=>dragCleanup.current?.(),[]);
+  useEffect(()=>{try{localStorage.setItem(TABLE_WIDTH_KEY,JSON.stringify(widths));}catch{/* storage blocked */}},[widths]);
+  const resize=(id:TableColId,n:number)=>setWidths(old=>({...old,[id]:clampWidth(n)}));
+  const beginResize=(event:React.PointerEvent<HTMLSpanElement>,id:TableColId)=>{
+    if(event.button!==0)return;
+    event.preventDefault();event.stopPropagation();dragCleanup.current?.();
+    const x=event.clientX,startWidth=widths[id];
+    const move=(e:PointerEvent)=>resize(id,startWidth+e.clientX-x);
+    const stop=()=>{window.removeEventListener('pointermove',move);window.removeEventListener('pointerup',stop);window.removeEventListener('pointercancel',stop);document.body.style.cursor='';document.body.style.userSelect='';dragCleanup.current=null;};
+    window.addEventListener('pointermove',move);window.addEventListener('pointerup',stop);window.addEventListener('pointercancel',stop);document.body.style.cursor='col-resize';document.body.style.userSelect='none';dragCleanup.current=stop;
+  };
+  const totalTableWidth=TABLE_COLS.reduce((n,c)=>n+widths[c.id],onForwardProcesses||onBulkStageAdvance?48:0);
+  const renderHead=(c:(typeof TABLE_COLS)[number])=><th key={c.id} className="relative px-3 py-3" scope="col" title={c.label}>
+   <span className="block truncate pr-2">{c.label}</span>
+   <span role="separator" aria-label={`Ajustar largura: ${c.label}`} aria-orientation="vertical" aria-valuenow={widths[c.id]} aria-valuemin={100} aria-valuemax={900} tabIndex={0} onPointerDown={e=>beginResize(e,c.id)} onKeyDown={e=>{if(e.key==='ArrowRight'||e.key==='ArrowLeft'){e.preventDefault();resize(c.id,widths[c.id]+(e.key==='ArrowRight'?20:-20));}}} className="absolute right-0 top-0 z-10 h-full w-2 cursor-col-resize touch-none hover:bg-sky-400/40 focus-visible:bg-sky-400/40" />
+  </th>;
+
   const [showAdvancedFilters, setShowAdvancedFilters] = useState(false);
   const [taskToDelete, setTaskToDelete] = useState<ProcessTask | null>(null);
 
@@ -502,24 +536,23 @@ export const ProcessListView: React.FC<ProcessListViewProps> = ({
         )}
       </div>
 
+      {viewMode==='table'&&<div className="flex flex-wrap items-center justify-between gap-2">
+       <p className="text-xs text-slate-500">Arraste a divisória do cabeçalho para ajustar a largura. Role horizontalmente para ver todas as colunas.</p>
+       <button type="button" aria-expanded={showWidths} onClick={()=>setShowWidths(v=>!v)} className="rounded-lg border border-slate-500 bg-slate-800 px-3 py-2 text-xs font-semibold text-white">Largura das colunas</button>
+       {showWidths&&<div className="grid w-full grid-cols-2 gap-3 rounded-xl border border-slate-600 bg-slate-800 p-3 sm:grid-cols-3 lg:grid-cols-4">
+         {TABLE_COLS.map(c=><label key={c.id} className="flex flex-col gap-1 text-xs text-white"><span className="truncate">{c.label}</span><input type="number" aria-label={`Largura em pixels: ${c.label}`} min={100} max={900} step={10} value={widths[c.id]} onChange={e=>resize(c.id,Number(e.target.value)||100)} className="w-full rounded border border-slate-500 bg-slate-900 px-2 py-1.5 text-white" /></label>)}
+         <button type="button" onClick={()=>setWidths(defaultTableWidths())} className="rounded border border-slate-400 bg-slate-700 px-3 py-2 text-xs font-semibold text-white">Restaurar larguras</button>
+       </div>}
+      </div>}
       {viewMode === 'table' ? (
         <div className="bg-white rounded-xl border border-slate-200 shadow-xs overflow-hidden">
-          <div className="overflow-x-auto">
-            <table className="ft-process-table w-full text-left text-xs border-collapse">
+          <div className="overflow-x-auto" role="region" aria-label="Tabela de processos com rolagem horizontal" tabIndex={0}>
+            <table className="ft-process-table text-left text-xs border-collapse" style={{width:totalTableWidth,tableLayout:'fixed'}}>
+              <colgroup>{(onForwardProcesses||onBulkStageAdvance)&&<col style={{width:48}}/>}{TABLE_COLS.map(c=><col key={c.id} style={{width:widths[c.id]}}/>)}</colgroup>
               <thead>
                 <tr className="bg-slate-100/80 border-b border-slate-200 text-slate-700 font-bold uppercase tracking-wider text-[11px]">
-                  {(onForwardProcesses||onBulkStageAdvance)&&<th className="p-3"><input aria-label="Selecionar todos os processos visíveis" type="checkbox" checked={filteredTasks.length>0&&visibleSelection.length===filteredTasks.length} onChange={e=>setSelectedIds(e.target.checked?filteredTasks.map(t=>t.id):[])}/></th>}<th className="py-3 px-3.5">Processo</th>
-                  <th className="py-3 px-3.5">Tarefa</th>
-                  <th className="py-3 px-3.5">Cliente</th>
-                  <th className="py-3 px-3.5">Unidade / Empreendimento</th>
-                  <th className="py-3 px-3.5">Etapa</th>
-                  <th className="py-3 px-3.5">Responsável</th>
-                  <th className="py-3 px-3.5">Início Etapa</th>
-                  <th className="py-3 px-3.5">Prazo SLA</th>
-                  <th className="py-3 px-3.5 text-center">Timer 48h</th>
-                  <th className="py-3 px-3.5 text-center">Status</th>
-                  <th className="py-3 px-3.5 text-center">Prioridade</th>
-                  <th className="py-3 px-3.5 text-right">Ações</th>
+                  {(onForwardProcesses||onBulkStageAdvance)&&<th className="p-3"><input aria-label="Selecionar todos os processos visíveis" type="checkbox" checked={filteredTasks.length>0&&visibleSelection.length===filteredTasks.length} onChange={e=>setSelectedIds(e.target.checked?filteredTasks.map(t=>t.id):[])}/></th>}
+                  {TABLE_COLS.map(renderHead)}
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-100">
