@@ -422,7 +422,12 @@ export const CancelamentoAdminTab: React.FC<CancelamentoAdminTabProps> = ({
   // Validação dinâmica da data da foto (Hoje - Data da Foto >= 30 dias -> VENCIDA)
   const validation = validateInspectionPhotoDate(photoDate, now);
 
-  // Retorno positivo ou negativo: exige data e status documentados, não apenas envio.\n  const hasCartorioReturn = hadCartorio && Boolean(cartorioReturnDate && cartorioStatus.trim() && cartorioStatus !== 'Aguardando Cumprimento');\n  const isDocumentConforme = (doc:AdminConferenceDocumentItem) => Boolean(doc.checked && (doc.id !== 'doc-10' || hasCartorioReturn));\n\n  // Contadores de Conferência\n  const docsCheckedCount = conferenceDocs.filter((d) => isDocumentConforme(d) || d.notApplicable).length;
+  // Retorno positivo ou negativo: exige data e status documentados, não apenas envio.
+  const hasCartorioReturn = hadCartorio && Boolean(cartorioReturnDate && cartorioStatus.trim() && cartorioStatus !== 'Aguardando Cumprimento');
+  const isDocumentConforme = (doc:AdminConferenceDocumentItem) => Boolean(doc.checked && (doc.id !== 'doc-10' || hasCartorioReturn));
+
+  // Contadores de Conferência
+  const docsCheckedCount = conferenceDocs.filter((d) => isDocumentConforme(d) || d.notApplicable).length;
   const rulesCheckedCount = conferenceRules.filter((r) => (task.category !== 'Distrato Bilateral' || r.ruleCategory !== 'vistoria') && r.checked).length;
   const blocksCheckedCount = clientBlocks.filter((b) => b.checked).length;
   const totalConferenceItems = conferenceDocs.length + conferenceRules.length + clientBlocks.length + 1;
