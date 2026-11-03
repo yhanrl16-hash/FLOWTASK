@@ -21,7 +21,7 @@ import { configuredComment } from '../services/advancedSettings';
 import {
   generatePaymentComment,
 } from '../utils/processCommentGenerator';
-import {generateOfficialProcessComment,withAdministrativeDefaultingDate} from '../utils/officialProcessComment';
+import {generateOfficialProcessComment,synchronizeAdministrativeCommentFinancials,withAdministrativeDefaultingDate} from '../utils/officialProcessComment';
 
 interface ProcessStandardCommentCardProps {
   task: ProcessTask;
@@ -64,12 +64,13 @@ export const ProcessStandardCommentCard: React.FC<ProcessStandardCommentCardProp
 
   // Gera os comentários padronizados frescos com base nos dados do task
   const defaultProcessComment = configuredComment(task, 'process', generateOfficialProcessComment(task));
+  const liveProcessComment = (text:string) => withAdministrativeDefaultingDate(task,synchronizeAdministrativeCommentFinancials(task,text));
 
   const defaultPaymentComment = configuredComment(task, 'payment', generatePaymentComment(task));
 
   // Permite override se salvo no task
   const [customProcessComment, setCustomProcessComment] = useState(
-    withAdministrativeDefaultingDate(task,task.generatedProcessComment || defaultProcessComment)
+    liveProcessComment(task.generatedProcessComment || defaultProcessComment)
   );
   const [customPaymentComment, setCustomPaymentComment] = useState(
     task.generatedPaymentComment || defaultPaymentComment
@@ -77,14 +78,14 @@ export const ProcessStandardCommentCard: React.FC<ProcessStandardCommentCardProp
 
   React.useEffect(() => {
     if (!isEditing) {
-      setCustomProcessComment(withAdministrativeDefaultingDate(task,task.generatedProcessComment || defaultProcessComment));
+      setCustomProcessComment(liveProcessComment(task.generatedProcessComment || defaultProcessComment));
       setCustomPaymentComment(task.generatedPaymentComment || defaultPaymentComment);
     }
   }, [task, isEditing, defaultProcessComment, defaultPaymentComment]);
 
   const rawDisplayComment =
     activeCommentType === 'financial' ? financialText : activeCommentType === 'process'
-      ? customProcessComment || defaultProcessComment
+      ? (isEditing ? customProcessComment : liveProcessComment(customProcessComment || defaultProcessComment))
       : customPaymentComment || defaultPaymentComment;
 
   const currentDisplayComment=finalCommentText(rawDisplayComment,true);
