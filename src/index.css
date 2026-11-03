@@ -1232,3 +1232,42 @@ body { margin: 0; }
 /* Explicit exceptions: notes and severity alerts retain their own readable palette. */
 .flowtask-app .ft-color-note {color:#172033 !important;}
 .flowtask-app .ft-color-note :is(input,textarea) {color:#172033 !important;}
+
+
+/* Category picker: these selectors intentionally override the generic Glassy
+   button background defined above. The pressed state is never the same shade
+   as unselected items, even under custom theme settings. */
+.flowtask-app .ft-new-process-body button.ft-category-option {
+  background:#172438 !important;
+  background-color:#172438 !important;
+  border:2px solid #64748b !important;
+  color:#f8fafc !important;
+  box-shadow:none !important;
+}
+.flowtask-app .ft-new-process-body button.ft-category-option[aria-pressed="true"][data-category="Distrato Unilateral"] {
+  background:#624018 !important;
+  background-color:#624018 !important;
+  border-color:#ffc66b !important;
+  box-shadow:inset 0 0 0 1px #ffd99b,0 0 16px rgba(255,198,107,.2) !important;
+}
+.flowtask-app .ft-new-process-body button.ft-category-option[aria-pressed="true"][data-category="Distrato Bilateral"] {
+  background:#145744 !important;
+  background-color:#145744 !important;
+  border-color:#6ce5ba !important;
+  box-shadow:inset 0 0 0 1px #a3f3d7,0 0 16px rgba(108,229,186,.2) !important;
+}
+.flowtask-app .ft-new-process-body button.ft-category-option[aria-pressed="true"][data-category="Acordo Jurídico"] {
+  background:#214d9a !important;
+  background-color:#214d9a !important;
+  border-color:#98c3ff !important;
+  box-shadow:inset 0 0 0 1px #c5dcff,0 0 16px rgba(152,195,255,.22) !important;
+}
+.flowtask-app .ft-new-process-body button.ft-category-option[aria-pressed="true"] :is(span,p,svg) {
+  color:#ffffff !important;
+}
+.flowtask-app .ft-new-process-body button.ft-category-option:not([aria-pressed="true"]) :is(span,p,svg) {
+  color:#dbe8fb !important;
+}
+.flowtask-app .ft-new-process-body button.ft-category-option:hover:not(:disabled) {
+  filter:brightness(1.14);
+}
