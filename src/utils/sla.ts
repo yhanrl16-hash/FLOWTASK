@@ -1,4 +1,4 @@
-import { SLAStatus, Stage } from '../types';
+import type { SLAStatus, Stage, ProcessTask } from '../types';
 
 export const SLA_HOURS = 48;
 export const SLA_MS = SLA_HOURS * 60 * 60 * 1000; // 172,800,000 ms
@@ -29,6 +29,25 @@ export function isTaskCanceled(stageId: string, stages: Stage[] = []): boolean {
 
 export function isTaskClosed(stageId: string, stages: Stage[] = []): boolean {
   return isTaskCompletedOrFinal(stageId, stages) || isTaskCanceled(stageId, stages);
+}
+
+/** Aprovado não deve permanecer como pendência vencida de SLA.
+ * Uma aprovação posterior substitui decisões anteriores; aguardar aprovação
+ * não conta como aprovação efetiva.
+ */
+export function isTaskApproved(task:Pick<ProcessTask,'approvals'|'currentStageId'|'completionRegistration'>,stages:Stage[]=[]):boolean {
+ if(task.completionRegistration)return true;
+ const stage=stages.find(item=>item.id===task.currentStageId);
+ if(stage && /^(aprovad[oa]s?|processo aprovado)$/i.test(stage.name.trim()))return true;
+ const decisions=task.approvals||[];
+ const latest=decisions.reduce<(typeof decisions)[number]|undefined>((chosen,item)=>{
+  if(!chosen)return item;
+  return (Date.parse(item.decidedAt)||0)>=(Date.parse(chosen.decidedAt)||0)?item:chosen;
+ },undefined);
+ return latest?.decision==='aprovado';
+}
+export function isTaskSlaExempt(task:Pick<ProcessTask,'approvals'|'currentStageId'|'completionRegistration'>,stages:Stage[]=[]):boolean {
+ return isTaskClosed(task.currentStageId,stages)||isTaskApproved(task,stages);
 }
 
 export function calculateSLA(
