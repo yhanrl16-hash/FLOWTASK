@@ -28,7 +28,7 @@ import {
   FileDown,
 } from 'lucide-react';
 import { ProcessTask, Stage, User, ProcessCategory } from '../types';
-import { calculateSLA, formatShortDateTime, formatShortTimer, isTaskClosed } from '../utils/sla';
+import { isTaskSlaExempt, calculateSLA, formatShortDateTime, formatShortTimer, isTaskClosed } from '../utils/sla';
 import { validateInspectionPhotoDate, formatBRL } from '../utils/processCalculations';
 import { exportProcessFullPDF } from '../utils/processPdfExport';
 
@@ -192,7 +192,7 @@ export const ProcessListView: React.FC<ProcessListViewProps> = ({
     if (filterSpe && task.companySpe !== filterSpe) return false;
 
     if (filterSLA) {
-      const isCompleted = isTaskClosed(task.currentStageId, stages);
+      const isCompleted = isTaskSlaExempt(task, stages);
       const sla = calculateSLA(task.currentStageStartedAt, now, isCompleted);
 
       if (filterSLA === 'dentro_do_prazo' && (sla.isOverdue || sla.remainingMs < 12 * 3600 * 1000)) return false;
@@ -577,7 +577,7 @@ export const ProcessListView: React.FC<ProcessListViewProps> = ({
                 ) : (
                   filteredTasks.map((task) => {
                     const currentStage = stages.find((s) => s.id === task.currentStageId);
-                    const isCompleted = isTaskClosed(task.currentStageId, stages);
+                    const isCompleted = isTaskSlaExempt(task, stages);
                     const sla = calculateSLA(task.currentStageStartedAt, now, isCompleted);
                     const shortTimer = formatShortTimer(sla.remainingMs);
 
@@ -815,7 +815,7 @@ export const ProcessListView: React.FC<ProcessListViewProps> = ({
                       </div>
                     ) : (
                       stageTasks.map((t) => {
-                        const isCompleted = isTaskClosed(t.currentStageId, stages);
+                        const isCompleted = isTaskSlaExempt(t, stages);
                         const sla = calculateSLA(t.currentStageStartedAt, now, isCompleted);
                         return (
                           <div
