@@ -18,7 +18,6 @@ import type {PaymentAllocations} from '../utils/paymentAllocations';
 import {buildFinancialSummary,FinancialSummarySource} from '../utils/financialSummary';
 import {ConfiguredDataLists,ConfiguredProcessFields} from './ConfiguredProcessFields';
 import {catalogListId,snapshotFieldLabels,allowedCostItems,isConfiguredLoteamento,resolveLoteamentoOption,loteamentoKey} from '../services/formCatalog';
-import {LoteamentoSelect} from './LoteamentoSelect';
 import { IptuPeriodFields, AdditionalRevenueFields } from './AdministrativeChargeFields';
 import {AdministrativeInstallmentFields} from './AdministrativeInstallmentFields';
 import {QuickSumInput} from './QuickSumInput';
@@ -920,20 +919,10 @@ export const EditProcessModal: React.FC<EditProcessModalProps> = ({
                   />
                 </div>
 
-                <CompanyWorkFields company={companySpe} work={enterprise}
+                <CompanyWorkFields company={companySpe} work={enterprise} loteamento={loteamento}
+                  onLoteamentoChange={setLoteamento}
                   onCompanyChange={setCompanySpe} onWorkChange={setEnterprise}
                   onSelect={row=>{setCompanySpe(row.company);setEnterprise(row.workCode);setCustomValues(prev=>({...prev,...companyWorkMetadata(row)}));}} />
-
-                <div className="sm:col-span-2">
-                  <label className="block text-[11px] font-bold text-slate-700 mb-1">
-                    Loteamento
-                  </label>
-                  <LoteamentoSelect
-                    value={loteamento}
-                    onChange={setLoteamento}
-                    className="w-full text-xs p-2.5 bg-slate-50 border border-slate-300 rounded-lg font-medium"
-                  />
-                </div>
 
                 <div className="grid grid-cols-3 gap-2">
                   <div>
