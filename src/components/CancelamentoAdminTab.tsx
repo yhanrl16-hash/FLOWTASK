@@ -366,7 +366,7 @@ export const CancelamentoAdminTab: React.FC<CancelamentoAdminTabProps> = ({
   // Conferência do Processo de Cancelamento Administrativo
   const [conferenceDocs, setConferenceDocs] = useSessionDraftState<AdminConferenceDocumentItem[]>(userId,draftScope,'conferenceDocs',() => {
     if (initial.conferenceData?.documents && initial.conferenceData.documents.length > 0) {
-      return initial.conferenceData.documents;
+      return initial.conferenceData.documents.map(doc => doc.id === 'doc-10' ? {...doc,name:'Notificação extrajudicial e retorno do cartório (certidão).'} : doc);
     }
     return DEFAULT_CONFERENCE_DOCUMENTS;
   });
