@@ -22,7 +22,7 @@ export function CompanyWorkSelect({kind,value,onChange,className,ariaLabel}:Sele
 }
 /** Identifies an associated obra code from a configured lot name, e.g. JARDIM EUROPA (P4). */
 export function workForLoteamento(name:string):CompanyWork|undefined {
- const match=/\\(([^()]*)\\)\\s*$/.exec(name.trim());
+ const match=/\(([^()]*)\)\s*$/.exec(name.trim());
  return match?findCompanyWork(match[1],'workCode'):undefined;
 }
 export function loteamentoForWork(code:string, options:string[]=getLoteamentoOptions()):string|undefined {
