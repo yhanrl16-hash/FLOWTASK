@@ -1396,3 +1396,50 @@ body { margin: 0; }
   -webkit-text-fill-color:#cbd5e1 !important;
   opacity:.75 !important;
 }
+
+
+/* Process table: never wrap values inside a cell. Width is configured per
+   column; overflow is managed by the horizontally scrollable table viewport. */
+.flowtask-app .ft-process-table {
+  table-layout:fixed !important;
+  max-width:none !important;
+}
+.flowtask-app .ft-process-table thead th,
+.flowtask-app .ft-process-table tbody td {
+  white-space:nowrap !important;
+  overflow:hidden;
+  text-overflow:ellipsis;
+  vertical-align:middle;
+}
+.flowtask-app .ft-process-table tbody td :is(div,span,button,strong,p,h4,small) {
+  max-width:100%;
+  min-width:0;
+  white-space:nowrap !important;
+  overflow-wrap:normal !important;
+  word-break:normal !important;
+}
+.flowtask-app .ft-process-table tbody td :is(.break-words,.whitespace-normal) {
+  white-space:nowrap !important;
+  overflow-wrap:normal !important;
+  word-break:normal !important;
+  overflow:hidden;
+  text-overflow:ellipsis;
+}
+.flowtask-app .ft-process-table tbody td > div {
+  max-width:100%;
+}
+.flowtask-app .ft-process-table tbody td > div:not(.flex) {
+  overflow:hidden;
+  text-overflow:ellipsis;
+}
+.flowtask-app .ft-process-table tbody td .truncate {
+  overflow:hidden;
+  text-overflow:ellipsis;
+}
+.flowtask-app .ft-process-table thead th [role="separator"] {
+  border-right:2px solid rgb(148 163 184 / .35);
+}
+.flowtask-app .ft-process-table thead th [role="separator"]:hover,
+.flowtask-app .ft-process-table thead th [role="separator"]:focus-visible {
+  border-color:#93c5fd;
+}
