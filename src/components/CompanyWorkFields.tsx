@@ -47,10 +47,10 @@ export function CompanyWorkFields({company,work,loteamento,onLoteamentoChange,on
  };
  return <div className="space-y-2">
   <label className="block text-[11px] font-bold text-slate-700">Obra / Empreendimento
-   <LoteamentoSelect value={displayLoteamento} ariaLabel="Obra / Empreendimento — loteamento" onChange={chooseLoteamento} className="w-full rounded-lg border border-slate-300 bg-white p-2 text-xs"/>
+   <LoteamentoSelect value={displayLoteamento} ariaLabel="Obra / Empreendimento — loteamento" onChange={chooseLoteamento} className="ft-dark-entity-select w-full rounded-lg border border-slate-500 bg-slate-900 p-2 text-xs text-white"/>
   </label>
   <label className="block text-[11px] font-bold text-slate-700">Empresa / SPE
-   <CompanyWorkSelect kind="company" value={company} onChange={chooseCompany}/>
+   <CompanyWorkSelect kind="company" value={company} onChange={chooseCompany} className="ft-dark-entity-select w-full rounded-lg border border-slate-500 bg-slate-900 p-2 text-xs text-white"/>
   </label>
   {selected&&<p className="text-[11px] text-slate-600">{selected.city} · Cód. empresa: {selected.companyCode} · Cód. obra: {selected.workCode} · CNPJ: {formatCpfCnpj(selected.cnpj,'cnpj')}</p>}
  </div>;
