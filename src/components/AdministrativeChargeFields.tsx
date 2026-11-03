@@ -3,6 +3,7 @@ import {calculateIptuCompetence,iptuReferenceToday} from '../utils/iptuCompetenc
 import {isOutsideClientResponsibility,revenueYear} from '../utils/revenueResponsibility';
 import {rowField} from '../utils/fieldPresence';
 import {IptuRevenueMatrix} from './IptuRevenueMatrix';
+import {classifyMunicipalRevenue} from '../utils/iptuRevenueMatrix';
 import {QuickSumInput} from './QuickSumInput';
 import {allowedCostTypes,allowedCostItems} from '../services/formCatalog';
 import {useFormCatalog} from './ConfiguredProcessFields';
@@ -26,6 +27,9 @@ export function IptuPeriodFields({ originalPeriodAmount,originalPeriodAsOf='',on
   React.useEffect(()=>{setDaysDraft(date&&!result.error?String(result.daysElapsed):'');setDaysError('');},[date,result.daysElapsed,result.error]);
   const changeDays=(value:string)=>{setDaysDraft(value);if(!value.trim()){setDaysError('');onDate('');return;}try{const next=calculationDateFromDays(result.year,Number(value));setDaysError('');onDate(next);}catch(e){setDaysError(e instanceof Error?e.message:'Quantidade de dias inválida.');}};
   const currentAmount=items.length?result.itemResults.filter(item=>item.year===result.year).reduce((sum,item)=>sum+Math.round(item.calculatedAmount*100),0)/100:result.proportionalAmount;
+  const annualCurrentYear=result.itemResults.filter(item=>item.year===result.year&&['iptu','lixo'].includes(classifyMunicipalRevenue(item))&&!item.outsideClientResponsibility);
+  const annualIptuAndWaste=annualCurrentYear.reduce((sum,item)=>sum+Math.round(item.amount*100),0)/100;
+  const proportionalIptuAndWaste=annualCurrentYear.reduce((sum,item)=>sum+Math.round(item.calculatedAmount*100),0)/100;
   const competence=result.error||!date?null:calculateIptuCompetence(originalPeriodAmount,currentAmount);
   const update = (id: string, patch: Partial<AnnualRevenue>) => onItems?.(items.map(item => item.id === id ? { ...item, ...patch } : item));
   return <section className="iptu-calculation-sheet space-y-3 rounded-xl border border-slate-300 bg-slate-100 p-3 sm:p-5">
@@ -45,6 +49,11 @@ export function IptuPeriodFields({ originalPeriodAmount,originalPeriodAsOf='',on
     {daysError && <p role="alert" className="text-xs text-rose-700">{daysError} A data anterior foi mantida.</p>}
     {result.error && <p role="alert" className="text-xs text-rose-700">{result.error}</p>}
     <p className="text-xs text-slate-600">Na tabela, o exercício vigente permite aplicar o proporcional. Nos detalhes avançados, marque “Usar data de cálculo” para calcular proporcionalmente. As demais entram integralmente, mesmo sem data de cálculo. O proporcional usa os dias corridos inclusivos divididos pelo divisor informado ({divisor} dias). A taxa administrativa incide sobre a soma dos lançamentos da ficha. Valores não preenchidos não são lançados. Campos opcionais.</p>
+    {annualCurrentYear.length>0&&<div className="grid gap-2 rounded-lg border border-blue-300 bg-slate-900/80 p-3 text-xs text-slate-100 sm:grid-cols-3" aria-label="Conferência da base anual da planilha">
+      <div><span className="block text-slate-300">IPTU + lixo anual ({result.year})</span><strong className="text-sm">{formatBRL(annualIptuAndWaste)}</strong></div>
+      <div><span className="block text-slate-300">Dias proporcionais</span><strong className="text-sm">{result.daysElapsed}/{result.calculationYearDays}</strong></div>
+      <div><span className="block text-slate-300">IPTU + lixo proporcional</span><strong className="text-sm">{formatBRL(proportionalIptuAndWaste)}</strong></div>
+    </div>}
     <IptuRevenueMatrix saleDate={saleDate} items={visibleAnnualItems} currentYear={result.year} annualBase={annualBase} onChange={onItems} disabled={disabled}/>
     <details className="rounded-lg border border-slate-300 bg-white p-3"><summary className="cursor-pointer text-xs font-bold text-blue-800">Detalhes avançados dos lançamentos ({items.length})</summary><div className="mt-3 space-y-3">
     {result.itemResults.map((item, i) => <div key={item.id} className="grid grid-cols-1 gap-2 rounded-lg border bg-white p-3 sm:grid-cols-2">
