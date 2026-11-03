@@ -20,7 +20,7 @@ import {
   Building,
 } from 'lucide-react';
 import { ProcessTask, Stage, User } from '../types';
-import { calculateSLA, formatDuration, isTaskClosed, isTaskCompletedOrFinal, isTaskCanceled } from '../utils/sla';
+import { isTaskSlaExempt, calculateSLA, formatDuration, isTaskClosed, isTaskCompletedOrFinal, isTaskCanceled } from '../utils/sla';
 import { Plus, FileSpreadsheet, RotateCcw } from 'lucide-react';
 import {
   validateInspectionPhotoDate,
@@ -87,7 +87,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
   let vencidos48h = 0;
 
   tasks.forEach((t) => {
-    const isCompleted = isTaskClosed(t.currentStageId, stages);
+    const isCompleted = isTaskSlaExempt(t, stages);
     if (isCompleted) return;
 
     const sla = calculateSLA(t.currentStageStartedAt, now);
@@ -119,6 +119,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
     userTasks.forEach((t) => {
       const isCompleted = isTaskCompletedOrFinal(t.currentStageId, stages);
       const isCanceled = isTaskCanceled(t.currentStageId, stages);
+      const approved = isTaskSlaExempt(t,stages);
       const sla = calculateSLA(t.currentStageStartedAt, now);
 
       if (isCompleted) {
@@ -128,7 +129,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
         totalCompletedDurationMs += dur;
         completedItemsCount++;
         }
-      } else if (isCanceled) {
+      } else if (approved || isCanceled) {
         // canceled
       } else {
         emAndamentoCount++;
@@ -155,7 +156,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
 
   const urgentTasks = tasks
     .filter((t) => {
-      const isCompleted = isTaskClosed(t.currentStageId, stages);
+      const isCompleted = isTaskSlaExempt(t, stages);
       if (isCompleted) return false;
       const sla = calculateSLA(t.currentStageStartedAt, now);
       return sla.isOverdue || sla.remainingMs < 4 * 60 * 60 * 1000;
