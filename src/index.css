@@ -1370,3 +1370,29 @@ body { margin: 0; }
  :is(h1,h2,h3,p,span,strong,small) {
   color:#111827 !important;
 }
+
+
+/* Obra / Empreendimento and Empresa / SPE stay dark in Glassy V6.
+   Explicit color and text-fill override old .bg-white and custom theme rules. */
+.flowtask-app :is(main.ft-unified-page,.flowtask-process,.flowtask-form-overlay,.ft-new-process-body)
+ select.ft-dark-entity-select {
+  background:#172438 !important;
+  background-color:#172438 !important;
+  color:#f8fafc !important;
+  -webkit-text-fill-color:#f8fafc !important;
+  border-color:#71849d !important;
+  color-scheme:dark !important;
+  opacity:1 !important;
+}
+.flowtask-app :is(main.ft-unified-page,.flowtask-process,.flowtask-form-overlay,.ft-new-process-body)
+ select.ft-dark-entity-select option {
+  background-color:#172438 !important;
+  color:#f8fafc !important;
+  -webkit-text-fill-color:#f8fafc !important;
+}
+.flowtask-app :is(main.ft-unified-page,.flowtask-process,.flowtask-form-overlay,.ft-new-process-body)
+ select.ft-dark-entity-select:disabled {
+  color:#cbd5e1 !important;
+  -webkit-text-fill-color:#cbd5e1 !important;
+  opacity:.75 !important;
+}
