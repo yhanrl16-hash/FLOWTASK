@@ -25,7 +25,22 @@ export function IptuPeriodFields({ originalPeriodAmount,originalPeriodAsOf='',on
   const [daysDraft,setDaysDraft]=React.useState(date?String(result.daysElapsed):'');
   const [daysError,setDaysError]=React.useState('');
   React.useEffect(()=>{setDaysDraft(date&&!result.error?String(result.daysElapsed):'');setDaysError('');},[date,result.daysElapsed,result.error]);
-  const changeDays=(value:string)=>{setDaysDraft(value);if(!value.trim()){setDaysError('');onDate('');return;}try{const next=calculationDateFromDays(result.year ?? new Date(date || Date.now()).getFullYear(),Number(value));setDaysError('');onDate(next);}catch(e){setDaysError(e instanceof Error?e.message:'Quantidade de dias inválida.');}};
+  const changeDays=(value:string)=>{
+    setDaysDraft(value);
+    if(!value.trim()){
+      setDaysError('');
+      onDate('');
+      return;
+    }
+    try{
+      const calculationYear=Number.isInteger(result.year)?result.year:new Date().getFullYear();
+      const nextDate=calculationDateFromDays(calculationYear,Number(value));
+      setDaysError('');
+      onDate(nextDate);
+    }catch(e){
+      setDaysError(e instanceof Error?e.message:'Quantidade de dias inválida.');
+    }
+  };
   const currentAmount=items.length?result.itemResults.filter(item=>item.year===result.year).reduce((sum,item)=>sum+Math.round(item.calculatedAmount*100),0)/100:result.proportionalAmount;
   const annualCurrentYear=result.itemResults.filter(item=>item.year===result.year&&['iptu','lixo'].includes(classifyMunicipalRevenue(item))&&!item.outsideClientResponsibility);
   const annualIptuAndWaste=annualCurrentYear.reduce((sum,item)=>sum+Math.round(item.amount*100),0)/100;
