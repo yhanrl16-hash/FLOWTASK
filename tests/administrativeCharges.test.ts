@@ -50,3 +50,24 @@ assert.equal(calc('2024-02-29',366,0,'',[],366).proportionalAmount,60);
 assert.ok(calc('2026-10-07',691.92,0,'',[],0).error);assert.ok(calc('2026-10-07',691.92,0,'',[],-1).error);
 assert.equal(administrativeChargeSummary({...admin,iptuRevenueItems:[],calculationDate:'2026-10-07',iptuBaseValue:691.92,iptuAdminRate:0,iptuYearDivisor:365}).iptuAmount,530.79);
 console.log('Divisor 360/365/366, inválidos e divisor persistido por processo: OK.');
+
+
+/* Reference spreadsheet 29/10/2026: annual IPTU + lixo, 302 calendar days
+   using 365 as divisor. No hidden difference is added to the administrative fee. */
+const spreadsheetRows:AnnualRevenue[]=[
+ {id:'2026-iptu',description:'IPTU',year:2026,period:'2026',amount:415.99,useCalculationDate:true},
+ {id:'2026-lixo',description:'Taxa de lixo',year:2026,period:'2026',amount:29.33,useCalculationDate:true},
+ ...([2025,2024,2023,2022,2021,2020] as const).map((year,index)=>({
+  id:String(year),description:'IPTU',year,period:String(year),
+  amount:[429.59,475.11,521.48,554.25,604.91,680.51][index],
+  useCalculationDate:false
+ }))
+];
+const sheet=calc('2026-10-29',0,10,'',spreadsheetRows,365,'2019-05-08');
+assert.equal(sheet.daysElapsed,302);
+assert.equal(sheet.itemResults[0].calculatedAmount,344.19);
+assert.equal(sheet.itemResults[1].calculatedAmount,24.27);
+assert.equal(sheet.itemResults[0].calculatedAmount+sheet.itemResults[1].calculatedAmount,368.46);
+assert.equal(sheet.proportionalAmount,3634.31);
+assert.equal(sheet.adminFeeAmount,363.43);
+assert.equal(sheet.totalPendingAmount,3997.74);
