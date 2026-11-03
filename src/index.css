@@ -1062,8 +1062,8 @@ body { margin: 0; }
   color:#f8fafc !important;
 }
 .ft-new-process-body :is(section,div,fieldset,label):is(
- .bg-indigo-50,.bg-indigo-50\\/70,.bg-indigo-50\\/40,.bg-blue-50,
- .bg-blue-50\\/70,.bg-emerald-50,.bg-emerald-50\\/70,.bg-green-50,
+ .bg-indigo-50,.bg-indigo-50\/70,.bg-indigo-50\/40,.bg-blue-50,
+ .bg-blue-50\/70,.bg-emerald-50,.bg-emerald-50\/70,.bg-green-50,
  .bg-amber-50,.bg-purple-50,.bg-slate-50,.bg-slate-100,.bg-white
 ):not([role="alert"]):not([role="status"]):not(.ft-color-note) {
   background:#202a3c !important;
@@ -1179,7 +1179,7 @@ body { margin: 0; }
 .flowtask-app :is(main.ft-unified-page,.flowtask-process,.flowtask-form-overlay,.ft-new-process-body)
  :is(.bg-white,.bg-gray-50,.bg-gray-100,.bg-slate-50,.bg-slate-100,
  .bg-indigo-50,.bg-blue-50,.bg-purple-50,.bg-emerald-50,
- .bg-indigo-50\\/70,.bg-indigo-50\\/40,.bg-emerald-50\\/70)
+ .bg-indigo-50\/70,.bg-indigo-50\/40,.bg-emerald-50\/70)
  :not(button):not(input):not(textarea):not(select):not([role="alert"]):not(.ft-color-note) {
   border-color:var(--ft-glassy-stroke);
 }
@@ -1194,8 +1194,8 @@ body { margin: 0; }
 }
 .flowtask-app .ft-new-process-body :is(section,div,fieldset,label):is(
   .bg-white,.bg-slate-50,.bg-slate-100,.bg-gray-50,.bg-gray-100,
-  .bg-indigo-50,.bg-indigo-50\\/70,.bg-indigo-50\\/40,
-  .bg-blue-50,.bg-blue-50\\/70,.bg-emerald-50,.bg-emerald-50\\/70,
+  .bg-indigo-50,.bg-indigo-50\/70,.bg-indigo-50\/40,
+  .bg-blue-50,.bg-blue-50\/70,.bg-emerald-50,.bg-emerald-50\/70,
   .bg-green-50,.bg-amber-50,.bg-purple-50
 ):not([role="alert"]):not([role="status"]):not(.ft-color-note) {
   background:var(--ft-glassy-elevated) !important;
