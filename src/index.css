@@ -1110,3 +1110,47 @@ body { margin: 0; }
 .ft-new-process-body button:is(.bg-indigo-700,.bg-indigo-600,.bg-blue-700):not(:disabled) {
   background:#345ed0 !important;
 }
+
+
+/* Category chooser: an accessible selection never relies on hue alone.
+   Unselected and selected titles, descriptions and icons stay legible in all three flows. */
+.ft-new-process-body .ft-category-option {
+  background:#192638 !important;
+  color:#f8fafc !important;
+  border:2px solid #71849d !important;
+  box-shadow:none;
+  min-height:86px;
+}
+.ft-new-process-body .ft-category-option :is(span,.ft-category-option-description,.ft-category-option-icon) {
+  color:#e2eaf7 !important;
+}
+.ft-new-process-body .ft-category-option .ft-category-option-description {
+  color:#c1d1e6 !important;
+}
+.ft-new-process-body .ft-category-option[aria-pressed="true"] {
+  background:#283b54 !important;
+  border-color:#a9caff !important;
+  box-shadow:inset 0 0 0 1px #c0d8ff,0 0 0 2px rgba(120,175,255,.16) !important;
+}
+.ft-new-process-body .ft-category-option[aria-pressed="true"][data-category="Distrato Unilateral"] {
+  background:#47331e !important;
+  border-color:#f5bd5b !important;
+}
+.ft-new-process-body .ft-category-option[aria-pressed="true"][data-category="Distrato Bilateral"] {
+  background:#193f37 !important;
+  border-color:#69ddb7 !important;
+}
+.ft-new-process-body .ft-category-option[aria-pressed="true"][data-category="Acordo Jurídico"] {
+  background:#243b69 !important;
+  border-color:#93baff !important;
+}
+.ft-new-process-body .ft-category-option[aria-pressed="true"] :is(span,.ft-category-option-description,.ft-category-option-icon) {
+  color:#ffffff !important;
+}
+.ft-new-process-body .ft-category-option:hover:not(:disabled) {
+  filter:brightness(1.14);
+}
+.ft-new-process-body .ft-category-option:focus-visible {
+  outline:3px solid #d7e7ff !important;
+  outline-offset:3px;
+}
