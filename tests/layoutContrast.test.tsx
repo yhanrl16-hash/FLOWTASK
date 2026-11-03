@@ -31,6 +31,6 @@ const manual=renderToStaticMarkup(
 assert.match(manual,/Ano \/ período de referência/);
 assert.match(manual,/value="2026"/);
 
-const supplier=renderToStaticMarkup(<CommentSupplierSelect value="" onChange={()=>{}} suppliers={[]} onAdd={()=>{}}/>);
+const supplier=renderToStaticMarkup(<CommentSupplierSelect value="" onChange={()=>{}} options={[]} onAdd={()=>{}}/>);
 assert.match(supplier,/Fornecedor \/ cheque nominal/);
 console.log('Contrato de contraste Glassy e campos de comentário: OK.');
