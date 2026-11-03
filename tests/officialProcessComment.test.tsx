@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import React from 'react';
 import {renderToStaticMarkup} from 'react-dom/server';
 import type {ProcessTask,AdministrativeCancellationData,SettlementAgreementData} from '../src/types';
-import {generateOfficialProcessComment,generateOfficialAdministrativeComment,generateOfficialBilateralComment,generateOfficialJudicialComment} from '../src/utils/officialProcessComment';
+import {generateOfficialProcessComment,generateOfficialAdministrativeComment,generateOfficialBilateralComment,generateOfficialJudicialComment,synchronizeAdministrativeCommentFinancials} from '../src/utils/officialProcessComment';
 import {generatePaymentComment,getGeneratedCommentsForTask} from '../src/utils/processCommentGenerator';
 import {ProcessStandardCommentCard} from '../src/components/ProcessStandardCommentCard';
 import {buildFinancialSummary} from '../src/utils/financialSummary';
@@ -132,4 +132,16 @@ assert.equal(costSummary.provisioned,1663.62);
 assert.ok(costComment.includes('CUSTAS: R$\u00a0472,27'),costComment);
 assert.ok(costComment.includes('PROVISIONADO: R$\u00a01.663,62'),costComment);
 
+// Cost/revenue edits must update the displayed CAPYS preview without saving.
+const reactive={...base,category:'Distrato Unilateral' as const,generatedProcessComment:'VALORES\nCUSTAS: R$ 10,00\nPROVISIONADO: R$ 90,00\nOBSERVACAO MANUAL: MANTER',adminCancellationData:{refundBaseAmount:1000,cartorioCostsAmount:25,costRevenueItems:[{id:'c1',description:'Notificação',period:'2026',amount:45,discountFromRefund:false}],additionalRevenues:[{id:'r1',description:'Taxa avulsa',period:'2026',amount:30,discountFromRefund:true}]}} as ProcessTask;
+const updatedText=synchronizeAdministrativeCommentFinancials(reactive,reactive.generatedProcessComment!);
+assert.match(updatedText,/CUSTAS: R\$\s*70,00/);
+assert.match(updatedText,/OUTRAS RECEITAS: R\$\s*30,00/);
+assert.match(updatedText,/PROVISIONADO: R\$\s*900,00/);
+assert.match(updatedText,/OBSERVACAO MANUAL: MANTER/);
+assert.doesNotMatch(updatedText,/CUSTAS: R\$ 10,00/);
+const liveHtml=renderToStaticMarkup(<ProcessStandardCommentCard task={reactive}/>);
+assert.match(liveHtml,/CUSTAS: R\$\s*70,00/);
+assert.match(liveHtml,/OUTRAS RECEITAS: R\$\s*30,00/);
+assert.match(liveHtml,/PROVISIONADO: R\$\s*900,00/);
 console.log('Comentários oficiais administrativo, judicial e bilateral: conteúdo, valores, centavos, distinção da tesouraria e omissões OK.');
