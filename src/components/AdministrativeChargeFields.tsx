@@ -42,7 +42,7 @@ export function IptuPeriodFields({ originalPeriodAmount,originalPeriodAsOf='',on
     }
   };
   const currentAmount=items.length?result.itemResults.filter(item=>item.year===result.year).reduce((sum,item)=>sum+Math.round(item.calculatedAmount*100),0)/100:result.proportionalAmount;
-  const annualCurrentYear=result.itemResults.filter(item=>item.year===result.year&&['iptu','lixo'].includes(classifyMunicipalRevenue(item))&&!item.outsideClientResponsibility);
+  const annualCurrentYear=result.itemResults.filter(item=>item.year===result.year&&['iptu','lixo'].includes(classifyMunicipalRevenue(item) ?? '')&&!item.outsideClientResponsibility);
   const annualIptuAndWaste=annualCurrentYear.reduce((sum,item)=>sum+Math.round(item.amount*100),0)/100;
   const proportionalIptuAndWaste=annualCurrentYear.reduce((sum,item)=>sum+Math.round(item.calculatedAmount*100),0)/100;
   const competence=result.error||!date?null:calculateIptuCompetence(originalPeriodAmount,currentAmount);
