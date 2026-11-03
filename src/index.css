@@ -1041,3 +1041,14 @@ body { margin: 0; }
   :is(button.bg-white,button.bg-slate-50,button.bg-gray-50):hover:not(:disabled) {
   background-color:#344762 !important;
 }
+
+/* Task editors are intentionally opaque even when page cards are translucent. */
+.flowtask-app .ft-new-process-body :is(section,div,fieldset):is(
+  .bg-white,.bg-neutral-50,.bg-neutral-100,.bg-zinc-50,.bg-zinc-100,
+  .bg-slate-50,.bg-slate-100,.bg-gray-50,.bg-gray-100,
+  [class*="bg-white/"],[class*="bg-slate-50/"]
+):not([role="alert"]):not([role="status"]):not(.ft-color-note) {
+  background:var(--ft-settings-tab-bg,#202a3c) !important;
+  background-color:var(--ft-settings-tab-bg,#202a3c) !important;
+  backdrop-filter:none !important;
+}
