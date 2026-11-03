@@ -5,6 +5,7 @@ import type {ProcessTask,AdministrativeCancellationData,SettlementAgreementData}
 import {generateOfficialProcessComment,generateOfficialAdministrativeComment,generateOfficialBilateralComment,generateOfficialJudicialComment} from '../src/utils/officialProcessComment';
 import {generatePaymentComment,getGeneratedCommentsForTask} from '../src/utils/processCommentGenerator';
 import {ProcessStandardCommentCard} from '../src/components/ProcessStandardCommentCard';
+import {buildFinancialSummary} from '../src/utils/financialSummary';
 
 const base={
  id:'test-1',taskName:'Cancelar contrato',processNumber:'ADM-1',clientId:'12345',clientName:'CLIENTE TESTE',
@@ -109,5 +110,26 @@ assert.ok(!absent.includes('CLIENTE INADIMPLENTE DESDE:'),'Sem data, a linha nã
 assert.ok(!absent.includes('CLIENTE INADIMPLENTE DESDE: 10/10/2025'),'Não deve inventar data para cadastro sem informação');
 assert.ok(!absent.includes('PROVISIONADO'));
 assert.ok(!absent.includes('TAXA DE IPTU REF.'));
+
+
+// Regression: costs used in the comment must be the same cents as the
+// installment allocation, including additional waste/inspection fees.
+// A persisted provisioned amount from an earlier edit must not hide changes.
+const costConsistency={
+ ...base,category:'Distrato Unilateral' as const,
+ adminCancellationData:{
+  refundBaseAmount:5775.29,
+  iptuPendingAmount:3639.40,
+  cartorioCostsAmount:472.23,
+  wasteFeeProportionalAmount:0.04,
+  provisionedRefundAmount:1663.66,
+ } as AdministrativeCancellationData,
+} as ProcessTask;
+const costSummary=buildFinancialSummary(costConsistency);
+const costComment=generateOfficialAdministrativeComment(costConsistency);
+assert.equal(costSummary.allocationRows[1].amount,472.27);
+assert.equal(costSummary.provisioned,1663.62);
+assert.ok(costComment.includes('CUSTAS: R$\u00a0472,27'),costComment);
+assert.ok(costComment.includes('PROVISIONADO: R$\u00a01.663,62'),costComment);
 
 console.log('Comentários oficiais administrativo, judicial e bilateral: conteúdo, valores, centavos, distinção da tesouraria e omissões OK.');
