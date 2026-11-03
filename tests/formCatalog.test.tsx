@@ -3,6 +3,7 @@ import React from 'react';
 import {renderToStaticMarkup} from 'react-dom/server';
 import {DEFAULT_FORM_CATALOG,loadFormCatalog,saveFormCatalog,validateFormCatalog,allowedCostItems,allowedCostTypes,snapshotFieldLabels,FORM_CATALOG_KEY} from '../src/services/formCatalog';
 import {ConfiguredProcessFields,ConfiguredDataLists} from '../src/components/ConfiguredProcessFields';
+import {CompanyWorkFields,workForLoteamento,loteamentoForWork} from '../src/components/CompanyWorkFields';
 import {IptuPeriodFields,AdditionalRevenueFields} from '../src/components/AdministrativeChargeFields';
 import {optionalIptuPeriod} from '../src/utils/administrativeCharges';
 const db=new Map<string,string>();
@@ -24,6 +25,14 @@ assert(!validateFormCatalog({...config,costTypes:[...config.costTypes,config.cos
 assert(!validateFormCatalog({...config,options:{enterprise:[7]}}));
 assert(!validateFormCatalog({...config,fields:[{...config.fields[0],kind:'script'}]}));
 const noop=()=>{};
+assert.equal(workForLoteamento('JARDIM EUROPA (P4)')?.workCode,'P4');
+assert.equal(workForLoteamento('JARDIM DOS IPES III (A5)')?.workCode,'A5');
+assert.equal(loteamentoForWork('P4'),'JARDIM EUROPA (P4)');
+const companyMarkup=renderToStaticMarkup(<CompanyWorkFields company="P4 EMPREENDIMENTOS IMOBILIARIOS LTDA" work="P4" loteamento="JARDIM EUROPA (P4)" onLoteamentoChange={noop} onCompanyChange={noop} onWorkChange={noop} onSelect={()=>{}}/>);
+assert.match(companyMarkup,/Obra \/ Empreendimento/);
+assert.match(companyMarkup,/JARDIM EUROPA \(P4\)/);
+assert.equal((companyMarkup.match(/Loteamento<\/label>/g)||[]).length,0,'Não renderizar segundo campo redundante de loteamento');
+
 const fields=renderToStaticMarkup(<ConfiguredProcessFields category="Distrato Bilateral" values={{'extra:doc':'Valor antigo'}} onChange={noop}/>);
 assert(fields.includes('Origem do documento')&&fields.includes('Digital')&&fields.includes('Valor antigo (valor salvo)'));assert(!fields.includes('required='));
 assert(!renderToStaticMarkup(<ConfiguredProcessFields category="Distrato Unilateral" values={{}} onChange={noop}/>));
