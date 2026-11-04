@@ -815,6 +815,35 @@ export function App() {
     return true;
   };
 
+  const handleSaveGeneratedComment = (taskId:string,model:string,content:string):boolean => {
+    const current=tasks.find(task=>task.id===taskId);
+    if(!current||!content.trim())return false;
+    if(!canEditProcess(currentUser))return false;
+    const timestamp=new Date().toISOString();
+    const uniqueId=`generated-${Date.now()}-${Math.random().toString(36).slice(2,9)}`;
+    const updatedTask:ProcessTask={
+      ...current,
+      comments:[{
+        id:uniqueId,
+        authorName:currentUser.name,
+        authorRole:currentUser.role,
+        content:`[COMENTÁRIO GERADO — ${model}]\n${content.trim()}`,
+        createdAt:timestamp,
+        isResolved:false,
+      },...(current.comments||[])],
+      auditLogs:[{
+        id:'audit-'+uniqueId,
+        taskId:current.id,
+        processNumber:current.processNumber,
+        timestamp,
+        user:currentUser.name,
+        action:'Comentário gerado salvo no histórico',
+        details:`${model}: ${content.trim().slice(0,100)}`,
+      },...(current.auditLogs||[])],
+    };
+    return handleUpdateTask(updatedTask);
+  };
+
   const handleMarkNotificationAsRead = (id: string) => {
     setNotifications(
       notifications.map((n) => (n.id === id ? { ...n, read: true } : n))
@@ -1075,7 +1104,7 @@ export function App() {
             />
           )}
 
-          {(['simulation','comment_generator','installment_maintenance'] as NavView[]).includes(currentView)&&<SimulationView tasks={tasks} userId={currentUser.id} tab={resolveSimulationTab(currentView,simulationTab)} onTabChange={tab=>{setSimulationTab(tab);setCurrentView('simulation');}} onSaveInstallments={(id,data)=>{const updated=tasks.map(t=>t.id===id?{...t,installmentMaintenance:data}:t);setTasks(updated);triggerAutoSyncIfEnabled(updated);}}/>}
+          {(['simulation','comment_generator','installment_maintenance'] as NavView[]).includes(currentView)&&<SimulationView tasks={tasks} userId={currentUser.id} tab={resolveSimulationTab(currentView,simulationTab)} onTabChange={tab=>{setSimulationTab(tab);setCurrentView('simulation');}} onSaveInstallments={(id,data)=>{const updated=tasks.map(t=>t.id===id?{...t,installmentMaintenance:data}:t);setTasks(updated);triggerAutoSyncIfEnabled(updated);}} onSaveGeneratedComment={handleSaveGeneratedComment}/>}
 
           {(['advanced_settings', 'rules_config', 'accounts', 'stage_config'] as NavView[]).includes(currentView) && (
             <section className="space-y-5">
