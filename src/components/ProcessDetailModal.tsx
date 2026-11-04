@@ -2136,6 +2136,17 @@ export const ProcessDetailModal: React.FC<ProcessDetailModalProps> = ({
 
           {activeTab === 'historico' && (
             <div className="space-y-6">
+              <section className="rounded-xl border border-slate-300 bg-white p-4 shadow-sm">
+                <h3 className="mb-3 text-sm font-bold text-slate-900">Comentários gerados e salvos</h3>
+                {(task.comments||[]).filter(comment=>comment.content.startsWith('[COMENTÁRIO GERADO — ')).length===0
+                  ? <p className="text-xs text-slate-600">Nenhum comentário gerado foi salvo neste processo.</p>
+                  : <div className="space-y-3">{(task.comments||[]).filter(comment=>comment.content.startsWith('[COMENTÁRIO GERADO — ')).map(comment=>
+                      <article key={comment.id} className="rounded-lg border border-slate-300 bg-slate-50 p-3">
+                        <p className="mb-2 text-xs font-bold text-slate-900">{comment.authorName} · {formatDateTime(comment.createdAt)}</p>
+                        <pre className="whitespace-pre-wrap break-words font-mono text-xs leading-5 text-slate-800">{comment.content}</pre>
+                      </article>
+                    )}</div>}
+              </section>
               <div className="bg-white p-4 rounded-xl border border-slate-200 shadow-2xs space-y-3">
                 <h3 className="text-xs font-bold text-slate-800 uppercase tracking-wider flex items-center gap-1.5">
                   <History className="w-4 h-4 text-indigo-600" />
