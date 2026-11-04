@@ -12,7 +12,7 @@ const comment={id:'c1',authorId:'uid-author',authorName:'Maria',authorRole:'Resp
 ]} as CommentItem;
 const legacy={id:'old',authorName:'Maria',authorRole:'Responsável',content:'Histórico antigo',createdAt:'2026-10-01T10:00:00Z',isResolved:false} as CommentItem;
 const other={id:'c2',authorId:'uid-other',authorName:'João',authorRole:'Responsável',content:'Outro comentário',createdAt:'2026-11-01T10:00:00Z',isResolved:false} as CommentItem;
-const task={id:'p1',processNumber:'PROC-001',comments:[comment,other,legacy],auditLogs:[]} as ProcessTask;
+const task={id:'p1',processNumber:'PROC-001',comments:[comment,other,legacy],auditLogs:[]} as unknown as ProcessTask;
 
 assert.equal(canDeleteProcessComment(comment,author),true);
 assert.equal(canDeleteProcessComment(comment,stranger),false);
