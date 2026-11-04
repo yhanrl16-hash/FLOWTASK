@@ -6,7 +6,7 @@ import {
   AlertTriangle,
 } from 'lucide-react';
 import { ProcessTask, Stage, User as UserType } from '../types';
-import { calculateSLA, formatDuration, formatDateTime } from '../utils/sla';
+import { calculateProcessSLA, isTaskSlaExempt, isStageAfterApproval, isTaskClosed, formatDuration, formatDateTime } from '../utils/sla';
 
 interface StageChangeModalProps {
   task: ProcessTask;
@@ -33,7 +33,8 @@ export const StageChangeModal: React.FC<StageChangeModalProps> = ({
   onConfirmStageChange,
 }) => {
   const currentStage = stages.find((s) => s.id === task.currentStageId);
-  const sla = calculateSLA(task.currentStageStartedAt, now);
+  const sla = calculateProcessSLA(task, stages, now);
+  const currentHasSla = !isTaskSlaExempt(task, stages);
 
   const [selectedStageId, setSelectedStageId] = useState<string>(
     stages.find((s) => s.order === (currentStage?.order || 0) + 1)?.id || stages[0].id
@@ -45,6 +46,7 @@ export const StageChangeModal: React.FC<StageChangeModalProps> = ({
   const [error, setError] = useState('');
 
   const nextStageObj = stages.find((s) => s.id === selectedStageId);
+  const nextHasSla = !isStageAfterApproval(selectedStageId, stages) && !isTaskClosed(selectedStageId, stages);
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
@@ -72,7 +74,7 @@ export const StageChangeModal: React.FC<StageChangeModalProps> = ({
             </div>
             <div>
               <h3 className="text-base font-black tracking-tight">
-                Mudar Etapa & Iniciar Novo Timer de 48h
+                Mudar Etapa & Registrar Tempo
               </h3>
               <p className="text-xs text-slate-300">
                 Processo: <strong className="font-mono text-indigo-400">{task.processNumber}</strong>
@@ -101,7 +103,7 @@ export const StageChangeModal: React.FC<StageChangeModalProps> = ({
               </div>
               <div className="text-right">
                 <span className={`inline-block px-2.5 py-1 rounded text-xs font-bold border ${sla.badgeClass}`}>
-                  {sla.isOverdue ? `PRAZO VENCIDO (${sla.formattedDelay})` : sla.formattedRemaining}
+                  {currentHasSla ? (sla.isOverdue ? `PRAZO VENCIDO (${sla.formattedDelay})` : sla.formattedRemaining) : 'Sem cobrança de SLA'}
                 </span>
                 <div className="text-[10px] text-slate-400 mt-0.5">
                   Tempo total: {formatDuration(Date.now() - new Date(task.currentStageStartedAt).getTime())}
@@ -130,10 +132,9 @@ export const StageChangeModal: React.FC<StageChangeModalProps> = ({
           <div className="p-3 bg-indigo-50/80 border border-indigo-200 rounded-xl text-xs text-indigo-900 flex items-start gap-2.5">
             <Clock className="w-4 h-4 text-indigo-600 shrink-0 mt-0.5" />
             <div className="text-[11px] leading-relaxed">
-              <strong>Novo Timer de 48 Horas:</strong> Ao confirmar, o timer da etapa "
-              {currentStage?.name}" será encerrado com a marcação de{' '}
-              {sla.isOverdue ? 'concluído COM ATRASO' : 'concluído NO PRAZO'}. Uma contagem regressiva de{' '}
-              <strong>48:00:00</strong> será iniciada automaticamente para "{nextStageObj?.name}".
+              <strong>{nextHasSla ? 'Novo SLA de 48 horas:' : 'Registro de tempo da etapa:'}</strong> Ao confirmar, o tempo da etapa "{currentStage?.name}" será registrado
+              {currentHasSla ? (sla.isOverdue ? ' com atraso.' : ' dentro do prazo.') : ', sem aferição de vencimento.'}
+              {nextHasSla ? <> Uma contagem regressiva de <strong>48:00:00</strong> será iniciada para "{nextStageObj?.name}".</> : <> A etapa "{nextStageObj?.name}" terá seu tempo registrado, sem SLA nem vencimento automático.</>}
             </div>
           </div>
 
@@ -219,7 +220,7 @@ export const StageChangeModal: React.FC<StageChangeModalProps> = ({
                 type="submit"
                 className="px-5 py-2 text-xs font-bold bg-indigo-600 hover:bg-indigo-700 text-white rounded-lg shadow-md transition active:scale-95 cursor-pointer"
               >
-                Confirmar Transição & Disparar 48h
+                {nextHasSla ? 'Confirmar Transição & Iniciar SLA' : 'Confirmar Transição & Registrar Tempo'}
               </button>
             </div>
           </div>
