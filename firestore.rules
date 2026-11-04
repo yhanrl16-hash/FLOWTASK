@@ -206,6 +206,25 @@ service cloud.firestore {
     && request.resource.data.updatedBy==request.auth.uid;
    allow delete: if false;
   }
+  // Regras de responsáveis por tipo de processo. Somente administradores editam.
+  match /flowtaskSettings/processAssignees {
+   allow read: if active();
+   allow create,update: if admin()
+    && request.resource.data.keys().hasOnly(['assignments','updatedAt','updatedBy'])
+    && request.resource.data.keys().hasAll(['assignments','updatedAt','updatedBy'])
+    && request.resource.data.updatedBy==request.auth.uid
+    && request.resource.data.updatedAt is string
+    && request.resource.data.assignments is map
+    && request.resource.data.assignments.keys().hasOnly(['Distrato Unilateral','Distrato Bilateral','Acordo Jurídico'])
+    && request.resource.data.assignments.keys().hasAll(['Distrato Unilateral','Distrato Bilateral','Acordo Jurídico'])
+    && request.resource.data.assignments['Distrato Unilateral'] is string
+    && request.resource.data.assignments['Distrato Bilateral'] is string
+    && request.resource.data.assignments['Acordo Jurídico'] is string
+    && request.resource.data.assignments['Distrato Unilateral'].size()<=128
+    && request.resource.data.assignments['Distrato Bilateral'].size()<=128
+    && request.resource.data.assignments['Acordo Jurídico'].size()<=128;
+   allow delete: if false;
+  }
   match /flowtaskSettings/spreadsheets {
    allow read: if active();
    allow create,update: if admin() && request.resource.data.keys().hasOnly(['policies','updatedAt']) && request.resource.data.policies is list && request.resource.data.policies.size()<=100 && request.resource.data.updatedAt is string;
