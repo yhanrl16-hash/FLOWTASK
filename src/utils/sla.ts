@@ -46,8 +46,21 @@ export function isTaskApproved(task:Pick<ProcessTask,'approvals'|'currentStageId
  },undefined);
  return latest?.decision==='aprovado';
 }
+/** O SLA de 48 horas é exigível até a última etapa de aprovação.
+ * A sequência é configurável: usa a posição (order), não o ID da etapa.
+ * Se não houver etapa de aprovação identificável, preserva a regra anterior
+ * em vez de supor um limite incorreto.
+ */
+export function isStageAfterApproval(stageId:string,stages:Stage[]=[]):boolean {
+ const stage=stages.find(item=>item.id===stageId);
+ if(!stage)return false;
+ const approvalStages=stages.filter(item=>item.isApprovalStage||/aprova[çc][aã]o/i.test(item.name));
+ if(!approvalStages.length)return false;
+ const lastApprovalOrder=Math.max(...approvalStages.map(item=>item.order));
+ return stage.order>lastApprovalOrder;
+}
 export function isTaskSlaExempt(task:Pick<ProcessTask,'approvals'|'currentStageId'|'completionRegistration'>,stages:Stage[]=[]):boolean {
- return isTaskClosed(task.currentStageId,stages)||isTaskApproved(task,stages);
+ return isTaskClosed(task.currentStageId,stages)||isStageAfterApproval(task.currentStageId,stages)||isTaskApproved(task,stages);
 }
 
 export function calculateSLA(
