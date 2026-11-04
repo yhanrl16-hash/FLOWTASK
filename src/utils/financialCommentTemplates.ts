@@ -1,4 +1,5 @@
 import type { ProcessTask } from '../types';
+import {buildFinancialSummary} from './financialSummary';
 
 export const FINANCIAL_COMMENT_TEMPLATES: { id: string; title: string; template: string }[] = [
   {
@@ -88,8 +89,17 @@ export function financialCommentValues(task:ProcessTask):Record<string,string> {
  const a=task.agreementData, d=task.adminCancellationData,bank=a?.clientBankDetails;
  const installments=a?.applicantInstallments?.length?a.applicantInstallments:undefined;
  const count=installments?.length||d?.refundInstallmentsCount||a?.installmentsCount||0;
- const total=task.payment?.amount|| (task.category==='Acordo Jurídico'?a?.netAmountToReceive:d?.provisionedRefundAmount??d?.provisionedAmount??task.distratoData?.totalToReceive);
- const amount=typeof total==='number'&&total>0?total:undefined;
+ // Os comentários automáticos usam os dados financeiros atuais do processo.
+ // Valor de pagamento explicitamente registrado tem prioridade sobre a simulação.
+ const hasRefundBase=task.category!=='Acordo Jurídico' && Boolean(
+   d?.refundBaseAmount!==undefined || d?.provisionedAmount!==undefined ||
+   task.distratoData?.totalToReceive!==undefined
+ );
+ const calculated=hasRefundBase?buildFinancialSummary(task).provisioned:undefined;
+ const total=task.payment?.amount ?? (task.category==='Acordo Jurídico'
+   ?a?.netAmountToReceive
+   :calculated ?? d?.provisionedRefundAmount ?? d?.provisionedAmount ?? task.distratoData?.totalToReceive);
+ const amount=typeof total==='number'&&Number.isFinite(total)&&total>=0?total:undefined;
  const detail=installments?.map(i=>'PARC. '+i.number+': '+dateBR(i.dueDate)+' DE R$ '+money(i.amount)).join('; ') || bank?.installmentsSummary || '';
  const bankDetails=bank?[bank.bankName,bank.agency?'AG. '+bank.agency:'',bank.accountNumber?'CONTA '+bank.accountNumber:'',bank.pixKey?'PIX '+bank.pixKey:''].filter(Boolean).join(', '):[task.payment?.bank,task.payment?.agency?'AG. '+task.payment.agency:'',task.payment?.account?'CONTA '+task.payment.account:''].filter(Boolean).join(', ');
  const year=d?.iptuYearsDescription||a?.iptuPaymentPeriod||a?.iptuPeriod||'';
