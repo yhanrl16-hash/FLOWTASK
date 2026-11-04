@@ -20,7 +20,7 @@ function extensionOf(originalName: string): string {
 
 function normalizePart(value: string, title: string, uppercase = true): string {
   const normalized = value.normalize('NFKC').trim()
-    .replace(/[\\/:*?"<>|\u0000-\u001F]/g, ' ')
+    .replace(/[<>:"|?*\u0000-\u001F]/g, ' ').replaceAll('/', ' ').replaceAll('\\', ' ')
     .replace(/\s+/g, ' ').replace(/[. ]+$/g, '');
   if (!normalized || normalized.length > 100 || normalized === '.' || normalized === '..') {
     throw Error('Informe ' + title + ' válido(a).');
