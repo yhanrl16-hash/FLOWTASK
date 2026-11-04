@@ -171,7 +171,7 @@ export const CommentGeneratorView:React.FC<{tasks:ProcessTask[];userId:string;on
   parcelas:readValue('DESCRIÇÃO DAS PARCELAS'),anoPeriodo:readValue('ANO/PERÍODO'),
   parcelasIptu:readValue('PARCELAS DESTINADAS AO IPTU/TAXAS'),
   parcelasTitular:readValue('PARCELAS DESTINADAS AO TITULAR')
- }):finalCommentText(plainText);
+ }):finalCommentText(plainText,/\[(?:PGTO_NUMNF|PGTO_NOMEFORNECEDOR)\]/.test(plainText));
  const unresolvedFields=Array.from(new Set([...rawOutput.matchAll(/\[([^\]\r\n]+)\]/g)].map(match=>match[1])));
  const requiredFields=Array.from(new Set([...pendingFields,...missingKeys,...unresolvedFields])).filter(key=>
   !['QUANTIDADE','QUANTIDADE POR EXTENSO','DESCRIÇÃO DAS PARCELAS','VALOR POR EXTENSO'].includes(key)&&
