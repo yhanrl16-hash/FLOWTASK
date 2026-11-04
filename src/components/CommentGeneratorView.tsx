@@ -41,9 +41,15 @@ export const CommentGeneratorView:React.FC<{tasks:ProcessTask[];userId:string;on
  const [calculationMode,setCalculationMode]=useSessionDraftState<'total'|'installment'>(userId,draftScope,'calculationMode','total');
  const [individualAmount,setIndividualAmount]=useSessionDraftState(userId,draftScope,'individualAmount','');
  const [maintenanceSaved,setMaintenanceSaved]=useState(false);
+ const [dueDatesByTask,setDueDatesByTask]=useSessionDraftState<Record<string,string[]>>(userId,draftScope,'dueDatesByTask',{});
  const [fixedInstallments,setFixedInstallments]=useSessionDraftState<Record<number,number>>(userId,draftScope,'fixedInstallments',{});
  const [distributionMessage,setDistributionMessage]=useState('');
- const updateInstallment=(index:number,key:'amount'|'due',value:string)=>setInstallments(prev=>prev.map((row,i)=>i===index?{...row,[key]:value}:row));
+ const updateInstallment=(index:number,key:'amount'|'due',value:string)=>{
+  setInstallments(prev=>prev.map((row,i)=>i===index?{...row,[key]:value}:row));
+  if(key==='due'&&taskId)setDueDatesByTask(prev=>{
+   const next=[...(prev[taskId]||[])];next[index]=value;return {...prev,[taskId]:next};
+  });
+ };
  const setCount=(value:number)=>{const count=Math.min(1000,Math.max(0,value));setInstallmentCount(count);setInstallments(prev=>Array.from({length:count},(_,i)=>prev[i]||{amount:'',due:''}));setFixedInstallments({});setDistributionMessage('');};
  const simulationTotal=calculationMode==='total'?distributionTotal:(()=>{
   const unit=parseBRL(individualAmount);
@@ -81,7 +87,7 @@ export const CommentGeneratorView:React.FC<{tasks:ProcessTask[];userId:string;on
    setCalculationMode('total');
    setIndividualAmount('');
    setInstallments(saved?simulateInstallmentMaintenance(saved.totalAmount,saved.count,loaded.fixed).rows.map(row=>({
-    amount:(row.amountCents/100).toFixed(2).replace('.',','),due:''
+    amount:(row.amountCents/100).toFixed(2).replace('.',','),due:dueDatesByTask[taskId]?.[row.number-1]||''
    })):[]);
    setDistributionMessage('');
   }catch{
@@ -123,12 +129,13 @@ export const CommentGeneratorView:React.FC<{tasks:ProcessTask[];userId:string;on
   ?Math.round(effectiveInstallments.reduce((sum,r)=>sum+Math.round((parseBRL(r.amount)||0)*100),0))/100:null;
  const financialValues=selected?financialCommentValues(selected):{};
  // O valor exibido e o extenso devem vir da mesma fonte, nunca de um rascunho antigo.
- const manuallyEnteredTotal=manual['VALOR TOTAL']?.trim()||confirmed['VALOR TOTAL']?.trim()||'';
+ const manuallyEnteredTotal=(manualMode?manual['VALOR TOTAL']?.trim():'')||confirmed['VALOR TOTAL']?.trim()||'';
  const amountToDisplay=manuallyEnteredTotal||(
   distribution.result?formatCommentBRL(distribution.result.totalCents/100)
   :totalAmount!==null?formatCommentBRL(totalAmount):financialValues['VALOR TOTAL']||'');
  const amountPair=reconcileCommentAmount(amountToDisplay,effectiveInstallments.map(row=>row.amount));
- const monetaryMismatch=amountPair.mismatch;
+ const invalidDisplayedAmount=Boolean(manuallyEnteredTotal&&amountPair.amountCents===null);
+ const monetaryMismatch=amountPair.mismatch||invalidDisplayedAmount;
  const numberValue=installmentCount>0?String(installmentCount):confirmed['QUANTIDADE']||manual['QUANTIDADE']||financialValues['QUANTIDADE']||'';
  const autoFields:Record<string,string>={};
  if(numberValue&&/^\d+$/.test(numberValue))autoFields['QUANTIDADE POR EXTENSO']=integerExtenso(Number(numberValue)).toUpperCase();
@@ -188,9 +195,9 @@ export const CommentGeneratorView:React.FC<{tasks:ProcessTask[];userId:string;on
        const existing=readSessionDraft(userId,scope,'values',defaultMunicipalFeeValues(chosen));
        writeSessionDraft(userId,scope,'values',{...existing,fornecedor:chosen.clientName?.trim()||'',uf:''});
       }
-      setTaskId(nextId);setCustom('');setTemplateMode(false);setDrafts({});setConfirmed({});
+      setTaskId(nextId);setCustom('');setTemplateMode(false);setDrafts({});setConfirmed({});setManual({});
      }}><option value="">Selecione um processo</option>{tasks.map(t=><option key={t.id} value={t.id}>{t.processNumber} — {t.clientName}</option>)}</SearchableSelect></label>
-    <label className="text-sm font-semibold">Modelo de comentário<SearchableSelect className="mt-1 block w-full rounded-lg border p-2" value={model} onChange={e=>{setModel(e.target.value);setCustom('');setTemplateMode(false);setDrafts({});setConfirmed({});}}>{models.map(([id,label])=><option key={id} value={id}>{label}</option>)}</SearchableSelect></label>
+    <label className="text-sm font-semibold">Modelo de comentário<SearchableSelect className="mt-1 block w-full rounded-lg border p-2" value={model} onChange={e=>{setModel(e.target.value);setCustom('');setTemplateMode(false);setDrafts({});setConfirmed({});setManual({});}}>{models.map(([id,label])=><option key={id} value={id}>{label}</option>)}</SearchableSelect></label>
    </div>
    {model==='advanced_filter'?<AdvancedFilterGenerator userId={userId}/>:model==='municipal_title_fee'?<MunicipalTitleFeeGenerator key={taskId} task={selected} userId={userId} onSaveGeneratedComment={onSaveGeneratedComment}/>:<>
    <label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={manualMode} onChange={e=>setManualMode(e.target.checked)}/>Digitar dados manualmente (inclusive sem selecionar processo)</label>
@@ -244,7 +251,8 @@ export const CommentGeneratorView:React.FC<{tasks:ProcessTask[];userId:string;on
     {installmentCount>0&&<p className="text-xs text-indigo-900">{installmentCount} ({integerExtenso(installmentCount).toUpperCase()}) parcela(s). {totalAmount!==null?'Total: '+totalAmount.toLocaleString('pt-BR',{style:'currency',currency:'BRL'})+' ('+moneyExtenso(totalAmount).toUpperCase()+')':'Informe os valores para calcular o total por extenso.'}</p>}
     {distribution.result&&<p role="status" className="rounded-lg border border-emerald-400 bg-emerald-50 p-3 text-sm font-bold text-emerald-900">Total distribuído: {(distribution.result.sumCents/100).toLocaleString('pt-BR',{style:'currency',currency:'BRL'})} · Diferença: {((distribution.result.totalCents-distribution.result.sumCents)/100).toLocaleString('pt-BR',{style:'currency',currency:'BRL'})}</p>}
    </section>
-   {monetaryMismatch&&<p role="alert" className="rounded-lg border border-rose-300 bg-rose-50 p-3 text-sm font-semibold text-rose-800">O valor exibido no comentário ({amountToDisplay}) não confere com a soma das parcelas ({amountPair.sumCents!==null?formatCommentBRL(amountPair.sumCents/100):'incompleta'}). Corrija antes de copiar ou salvar.</p>}
+   {invalidDisplayedAmount&&<p role="alert" className="rounded-lg border border-rose-300 bg-rose-50 p-3 text-sm font-semibold text-rose-800">Valor total inválido. Informe um valor monetário válido.</p>}
+   {monetaryMismatch&&!invalidDisplayedAmount&&<p role="alert" className="rounded-lg border border-rose-300 bg-rose-50 p-3 text-sm font-semibold text-rose-800">O valor exibido no comentário ({amountToDisplay}) não confere com a soma das parcelas ({amountPair.sumCents!==null?formatCommentBRL(amountPair.sumCents/100):'incompleta'}). Corrija antes de copiar ou salvar.</p>}
    {installmentMissing&&<p role="alert" className="rounded-lg border border-amber-300 bg-amber-50 p-3 text-sm text-amber-900">Preencha a quantidade, o valor e o vencimento de cada parcela para concluir o comentário.</p>}
    <div className="rounded-xl border border-amber-300 bg-amber-50 p-4 space-y-3"><h3 className="font-semibold text-sm text-amber-900">Informações opcionais para complementar</h3><p className="text-xs text-slate-700">Preencha e confirme somente as informações que deseja incluir. Campos vazios são omitidos do comentário final.</p><div className="grid gap-3 md:grid-cols-2">{requiredFields.map(key=><label key={key} className="text-xs font-semibold text-slate-800">{VARIABLES.find(v=>v.key===key)?.label||key}<span className="mt-1 flex gap-1"><input className="min-w-0 flex-1 rounded border border-slate-300 bg-white p-2 text-sm" value={drafts[key]||''} onChange={e=>setDrafts(prev=>({...prev,[key]:e.target.value}))} placeholder={confirmed[key]||'Preencher'}/><button type="button" disabled={!drafts[key]?.trim()} onClick={()=>confirmField(key)} className="rounded bg-indigo-600 px-3 py-2 text-xs font-bold text-white disabled:opacity-40">{confirmed[key]?'Atualizar':'Confirmar'}</button></span></label>)}</div></div>
    <div><h2 className="mb-2 font-semibold">Prévia do comentário</h2><pre className="min-h-32 whitespace-pre-wrap break-words rounded-xl bg-slate-900 p-5 font-mono text-xs leading-6 text-emerald-300">{output||'Selecione um processo ou digite os dados manualmente.'}</pre></div>
