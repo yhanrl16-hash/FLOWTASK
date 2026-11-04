@@ -18,7 +18,7 @@ import {
 import { jsPDF } from 'jspdf';
 import autoTable from 'jspdf-autotable';
 import { ProcessTask, Stage, User } from '../types';
-import { isTaskSlaExempt, calculateSLA, formatDateTime, formatDuration, isTaskClosed, isTaskCompletedOrFinal } from '../utils/sla';
+import { isTaskSlaExempt, isStageAfterApproval, calculateProcessSLA, formatDateTime, formatDuration, isTaskClosed, isTaskCompletedOrFinal } from '../utils/sla';
 import { exportArchiveRemittancePDF } from '../utils/processPdfExport';
 
 interface ReportsViewProps {
@@ -42,7 +42,7 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
   const activeTasks = tasks.filter((t) => !isTaskSlaExempt(t, stages));
   const overdueTasks = tasks.filter((t) => {
     if (isTaskSlaExempt(t, stages)) return false;
-    const sla = calculateSLA(t.currentStageStartedAt, now, isTaskSlaExempt(t,stages));
+    const sla = calculateProcessSLA(t, stages, now);
     return sla.isOverdue;
   });
   const tasksBreachedAnytime = tasks.filter((t) => t.isOverdueEver);
@@ -170,11 +170,11 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
       currentY += 4;
       const overdueTableRows = tasks
         .filter((t) => {
-          const sla = calculateSLA(t.currentStageStartedAt, now, isTaskSlaExempt(t,stages));
+          const sla = calculateProcessSLA(t, stages, now);
           return sla.isOverdue || t.isOverdueEver;
         })
         .map((t) => {
-          const sla = calculateSLA(t.currentStageStartedAt, now, isTaskSlaExempt(t,stages));
+          const sla = calculateProcessSLA(t, stages, now);
           const stageName = stages.find((s) => s.id === t.currentStageId)?.name || '';
           const delayText = sla.isOverdue ? `+${sla.formattedDelay}` : 'Histórico gravado';
           return [
@@ -246,7 +246,7 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
 
         userTasks.forEach((t) => {
           const isCompleted = isTaskCompletedOrFinal(t.currentStageId, stages);
-          const sla = calculateSLA(t.currentStageStartedAt, now, isTaskSlaExempt(t,stages));
+          const sla = calculateProcessSLA(t, stages, now);
           if (isCompleted) {
             finalizadas++;
           } else {
@@ -304,7 +304,7 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
       currentY += 4;
       const allTaskRows = tasks.map((t) => {
         const isCompleted = isTaskSlaExempt(t, stages);
-        const sla = calculateSLA(t.currentStageStartedAt, now, isCompleted);
+        const sla = calculateProcessSLA(t, stages, now);
         const stageName = stages.find((s) => s.id === t.currentStageId)?.name || '';
         return [
           t.processNumber,
@@ -395,7 +395,7 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
 
     const rows = tasks.map((t) => {
       const isCompleted = isTaskSlaExempt(t, stages);
-      const sla = calculateSLA(t.currentStageStartedAt, now, isCompleted);
+      const sla = calculateProcessSLA(t, stages, now);
       const stageName = stages.find((s) => s.id === t.currentStageId)?.name || '';
       const delayHours = sla.isOverdue ? Math.round(sla.delayMs / (1000 * 3600)) : 0;
 
@@ -710,11 +710,11 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
             <tbody className="divide-y divide-slate-100">
               {tasks
                 .filter((t) => {
-                  const sla = calculateSLA(t.currentStageStartedAt, now, isTaskSlaExempt(t,stages));
+                  const sla = calculateProcessSLA(t, stages, now);
                   return sla.isOverdue || t.isOverdueEver;
                 })
                 .map((t) => {
-                  const sla = calculateSLA(t.currentStageStartedAt, now, isTaskSlaExempt(t,stages));
+                  const sla = calculateProcessSLA(t, stages, now);
                   const stage = stages.find((s) => s.id === t.currentStageId);
                   return (
                     <tr key={t.id} className="hover:bg-slate-50">
@@ -729,7 +729,7 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
                         {formatDateTime(t.currentStageStartedAt)}
                       </td>
                       <td className="py-2.5 px-3 font-mono text-[11px] text-rose-700 font-semibold">
-                        {formatDateTime(t.currentStageDeadlineAt)}
+                        {isStageAfterApproval(t.currentStageId,stages) ? 'Não aplicável (após aprovação)' : formatDateTime(t.currentStageDeadlineAt)}
                       </td>
                       <td className="py-2.5 px-3 text-right">
                         <span className="font-mono text-xs font-bold text-rose-700 bg-rose-50 px-2 py-0.5 rounded border border-rose-200">
