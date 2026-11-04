@@ -27,6 +27,21 @@ Aplique sempre o ciclo **C-A-S-T-E-L-O**:
 
 **Regra de ouro:** não trate `compilou`, `foi commitado`, `foi publicado` e `funciona no ambiente real` como a mesma afirmação.
 
+### 2.1. MODO ÂNCORA — confirmar correções anteriores antes de modificá-las
+
+O **Modo Castelo de Cartas** verifica consequências de uma mudança nova. O **Modo Âncora** protege correções
+anteriores de regressões silenciosas: antes de editar uma área já corrigida, consulte
+[`docs/MODO_ANCORA.md`](docs/MODO_ANCORA.md), confirme o contrato atual no código e nos testes e
+verifique quais âncoras são afetadas.
+
+- Se a mudança puder desfazer um comportamento protegido, **solicite confirmação explícita do responsável**
+  antes de alterar essa regra, explicando a diferença e os impactos.
+- Se a mudança não alterar o contrato, preserve a âncora e rode os testes pertinentes.
+- Documente mudanças intencionais de comportamento no registro da âncora e nos testes.
+- Não desative verificações, exclua testes ou ignore erros para contornar a proteção.
+- O Modo Âncora é **um protocolo de revisão e testes**, não bloqueio técnico infalível.
+  O teste automatizado cobre apenas as regras codificadas; políticas de branch e revisão humana são controles adicionais.
+
 ### 3. Mapa de dependências: consulte antes de editar
 
 | Quando o pedido afetar... | Inspecione também, conforme o caso... |
