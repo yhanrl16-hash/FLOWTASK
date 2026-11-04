@@ -7,7 +7,8 @@ import type {ProcessTask} from '../types';
 import {integerExtenso,moneyExtenso,parseBRL,describeInstallments} from '../utils/commentInstallments';
 import {simulateInstallmentMaintenance} from '../utils/installmentMaintenance';
 import {VARIABLES,loadAdvancedSettings,renderConfiguredTemplate,configuredGeneratorTemplate} from '../services/advancedSettings';
-import {GENERATOR_COMMENT_MODELS,generatorModelDefault} from '../utils/generatorCommentCatalog';
+import {generatorModelDefault} from '../utils/generatorCommentCatalog';
+import {financialCommentValues} from '../utils/financialCommentTemplates';
 import { useSessionDraftState,readSessionDraft,writeSessionDraft } from '../hooks/useSessionDraftState';
 import {defaultMunicipalFeeValues} from '../utils/municipalTransferFee';
 
@@ -58,11 +59,16 @@ export const CommentGeneratorView:React.FC<{tasks:ProcessTask[];userId:string;on
  };
  const updateManual=(key:string,value:string)=>setManual(prev=>({...prev,[key]:value}));
  const selected=tasks.find(t=>t.id===taskId);
- const settings=useMemo(()=>loadAdvancedSettings(),[taskId,kind]);
+ const [settings,setSettings]=useState(loadAdvancedSettings);
+ useEffect(()=>{
+  const reload=()=>setSettings(loadAdvancedSettings());
+  window.addEventListener('flowtask-comment-templates-updated',reload);
+  return ()=>window.removeEventListener('flowtask-comment-templates-updated',reload);
+ },[]);
  const template=selected?settings.templates[selected.category]?.[kind]||'':'';
  const baseTemplate=model==='official'||model==='payment'?template:configuredGeneratorTemplate(model,generatorModelDefault(model),settings);
- const specialTemplate=model==='unilateral_with'?`PGTO DE [clientName], REF. DISTRATO DE VENDA CANCELADA, QUADRA [quadra], LOTE [lote], LOTEAMENTO [loteamento], NO VALOR DE R$ [distratoData.paidPrincipalAmount] ([VALOR POR EXTENSO]), EM [QUANTIDADE] ([QUANTIDADE POR EXTENSO]) PARCELA(S), COM OS SEGUINTES VENCIMENTOS: [DESCRIÇÃO DAS PARCELAS]. REF. IPTU/TAXAS DO(S) ANO(S) [ANO/PERÍODO], CORRESPONDENTE(S) À(S) PARCELA(S) [PARCELAS DESTINADAS AO IPTU/TAXAS]. A RESTITUIÇÃO DAS DEMAIS PARCELAS, [PARCELAS DESTINADAS AO TITULAR], SERÁ EFETUADA APÓS SOLICITAÇÃO DO CLIENTE.`:'';
- const activeTemplate=custom.trim()||(settings.generatorTemplates?.[model]||'')||specialTemplate||baseTemplate||'PROCESSO: [processNumber]\\nCLIENTE: [clientName]\\nTIPO: [category]\\nQUADRA: [quadra] LOTE: [lote]\\nLOTEAMENTO: [loteamento]';
+
+ const activeTemplate=custom.trim()||baseTemplate||'PROCESSO: [processNumber]\\nCLIENTE: [clientName]\\nTIPO: [category]\\nQUADRA: [quadra] LOTE: [lote]\\nLOTEAMENTO: [loteamento]';
  const fallback=selected?`PROCESSO: ${selected.processNumber}\\nCLIENTE: ${selected.clientName}\\nTIPO: ${selected.category}\\nQUADRA: ${selected.quadra||'-'} LOTE: ${selected.lote||'-'}\\nLOTEAMENTO: ${selected.loteamento||'-'}`:'';
  // Apply manually confirmed values BEFORE process interpolation so they can override stored data.
  const overrides:Record<string,string>={...manual,...confirmed};
@@ -88,7 +94,12 @@ export const CommentGeneratorView:React.FC<{tasks:ProcessTask[];userId:string;on
  const amountSource=manual['distratoData.paidPrincipalAmount']||confirmed['distratoData.paidPrincipalAmount']||String(selected?.distratoData?.paidPrincipalAmount||'');
  const amount=(distribution.result ? distribution.result.totalCents/100 : totalAmount)??parseBRL(amountSource);
  if(amount!==null){autoFields['VALOR POR EXTENSO']=moneyExtenso(amount).toUpperCase();if(totalAmount!==null)autoFields['distratoData.paidPrincipalAmount']=totalAmount.toLocaleString('pt-BR',{minimumFractionDigits:2,maximumFractionDigits:2});}
- const filledOutput=Array.from(protectedKeys.entries()).reduce((text,[marker,value])=>text.replaceAll(marker,value),rawOutput.replace(/\[([^\]\r\n]+)\]/g,(whole,key:string)=>autoFields[key]||confirmed[key]||manual[key]?.trim()||whole));
+ const financialValues=selected?financialCommentValues(selected):{};
+ if(totalAmount!==null)autoFields['VALOR TOTAL']=totalAmount.toLocaleString('pt-BR',{minimumFractionDigits:2,maximumFractionDigits:2});
+ const filledOutput=Array.from(protectedKeys.entries()).reduce(
+  (text,[marker,value])=>text.replaceAll(marker,value),
+  rawOutput.replace(/\[([^\]\r\n]+)\]/g,(whole,key:string)=>autoFields[key]||confirmed[key]||manual[key]?.trim()||financialValues[key]||whole)
+ );
  // Preserve o modelo integral, inclusive os marcadores sem dados, para preenchimento posterior.
  const output=filledOutput.replace(/\\\\n/g,'\n').replace(/\\r\\n/g,'\n');
  const unresolvedFields=Array.from(new Set([...output.matchAll(/\[([^\]\r\n]+)\]/g)].map(match=>match[1])));
@@ -158,7 +169,7 @@ export const CommentGeneratorView:React.FC<{tasks:ProcessTask[];userId:string;on
    <div><h2 className="mb-2 font-semibold">Prévia do comentário</h2><pre className="min-h-32 whitespace-pre-wrap break-words rounded-xl bg-slate-900 p-5 font-mono text-xs leading-6 text-emerald-300">{output||'Selecione um processo ou digite os dados manualmente.'}</pre></div>
    <div className="flex flex-wrap gap-2"><button type="button" onClick={async()=>{if(!output.trim()){setMessage('Ainda não há texto para copiar.');return;}try{await navigator.clipboard.writeText(output);setMessage('Comentário copiado.');}catch{setMessage('Não foi possível copiar automaticamente. Selecione o texto da prévia.');}}} className="rounded-lg bg-indigo-700 px-4 py-2 text-sm font-semibold text-white disabled:opacity-50">Copiar comentário</button>{selected&&<button type="button" disabled={!output.trim()||!onSaveGeneratedComment} onClick={saveComment} className="rounded-lg border border-emerald-400 bg-emerald-800 px-4 py-2 text-sm font-semibold text-white disabled:opacity-40">Salvar comentário no processo</button>}<button type="button" onClick={()=>{setCustom('');setTemplateMode(false);setMessage('');}} className="rounded-lg border px-4 py-2 text-sm">Restaurar modelo</button></div>
    {message&&<p role="status" className="text-sm text-slate-600">{message}</p>}
-   <p className="text-xs text-slate-500">Os modelos de processo e pagamento são configurados em Configurações gerais. Os demais são rascunhos editáveis e devem ser conferidos antes de uso. Esta ferramenta respeita os dados existentes e não altera cálculos, permissões ou registros.</p>
+   <p className="text-xs text-slate-500">Todos os padrões podem ser editados em Configurações → Modelos de comentários. Textos personalizados já salvos no processo não são sobrescritos. Esta ferramenta respeita os dados existentes e não altera cálculos, permissões ou registros.</p>
    </>}
   </section>
  </div>;
