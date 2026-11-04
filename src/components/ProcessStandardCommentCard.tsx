@@ -17,7 +17,7 @@ import {
   Coins,
 } from 'lucide-react';
 import { ProcessTask, User } from '../types';
-import { configuredComment } from '../services/advancedSettings';
+import { configuredComment, configuredFinancialTemplate } from '../services/advancedSettings';
 import {
   generatePaymentComment,
 } from '../utils/processCommentGenerator';
@@ -43,8 +43,9 @@ export const ProcessStandardCommentCard: React.FC<ProcessStandardCommentCardProp
   const [confirmedFields,setConfirmedFields]=useState<Record<string,boolean>>({});
   const [customFinancial,setCustomFinancial]=useState<string|null>(null);
   const template=FINANCIAL_COMMENT_TEMPLATES.find(t=>t.id===templateId)!;
-  const rendered=renderFinancialComment(template.template,{...financialCommentValues(task),...overrides});
-  const pendingFields=renderFinancialComment(template.template,{...financialCommentValues(task),...overrides}).missing;
+  const activeFinancialTemplate=configuredFinancialTemplate(template.id,template.template);
+  const rendered=renderFinancialComment(activeFinancialTemplate,{...financialCommentValues(task),...overrides});
+  const pendingFields=rendered.missing;
   const isQuantity=(key:string)=>key==='QUANTIDADE';
   const isMoney=(key:string)=>/^(VALOR|TOTAL|MONTANTE)/.test(key)&&!key.includes('EXTENSO');
   const formatConfirmed=(key:string,value:string)=>{
