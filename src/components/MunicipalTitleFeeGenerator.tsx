@@ -14,7 +14,7 @@ import type {MunicipalFeeField} from '../utils/municipalTransferFee';
  * The municipal transfer-fee model provides four independent outputs with
  * shared, editable variables. Does not persist or execute actual payments.
  */
-export function MunicipalTitleFeeGenerator({task,userId}:{task?:ProcessTask;userId:string}){
+export function MunicipalTitleFeeGenerator({task,userId,onSaveGeneratedComment}:{task?:ProcessTask;userId:string;onSaveGeneratedComment?:(taskId:string,model:string,content:string)=>boolean}){
  const [values,setValues]=useSessionDraftState(userId,`municipal-fee:${task?.id||'manual'}`,'values',()=>defaultMunicipalFeeValues(task));
  const [feedback,setFeedback]=useState('');
  const [customSuppliers,setCustomSuppliers]=useState(()=>loadCommentSuppliers(userId));
@@ -33,6 +33,11 @@ export function MunicipalTitleFeeGenerator({task,userId}:{task?:ProcessTask;user
  const change=(key:MunicipalFeeField,value:string)=>{
   setValues(prev=>key==='fornecedor'?({...prev,fornecedor:value,uf:suppliers.find(item=>item.nome===value)?.uf||''}):({...prev,[key]:value}));
   setFeedback('');
+ };
+ const save=(label:string,text:string)=>{
+  if(!task||!text.trim()||!onSaveGeneratedComment){setFeedback('Selecione um processo e preencha o comentário para salvar.');return;}
+  const success=onSaveGeneratedComment(task.id,label,text);
+  setFeedback(success?`${label} salvo no histórico do processo ${task.processNumber}.`:'Não foi possível salvar o comentário. Confira suas permissões.');
  };
  const copy=async(label:string,text:string)=>{
   if(!text.trim()){setFeedback('Ainda não há texto para copiar. Preencha as informações que deseja incluir.');return;}
@@ -109,8 +114,9 @@ export function MunicipalTitleFeeGenerator({task,userId}:{task?:ProcessTask;user
        className="rounded-lg bg-indigo-700 px-3 py-2 text-xs font-bold text-white hover:bg-indigo-600 disabled:cursor-not-allowed disabled:opacity-40">
        {item.id==='arquivo'?'Copiar nome do arquivo':'Copiar texto'}
       </button>
+      {task&&<button type="button" disabled={!item.text.trim()||!onSaveGeneratedComment} onClick={()=>save(item.label,item.text)} className="rounded-lg border border-emerald-400 bg-emerald-800 px-3 py-2 text-xs font-bold text-white hover:bg-emerald-700 disabled:cursor-not-allowed disabled:opacity-40">Salvar comentário</button>}
      </div>
-     <pre className="min-h-24 whitespace-pre-wrap break-words rounded-lg bg-slate-950 p-3 font-mono text-xs leading-6 text-emerald-200">{item.text}</pre>
+     <pre className="min-h-24 whitespace-pre-wrap break-words rounded-lg border border-slate-500 bg-slate-950 p-3 font-mono text-xs leading-6 text-emerald-200">{item.text}</pre>
      {item.missing.length>0
       ? <p className="text-xs leading-5 text-amber-800">Confira os valores informados: {item.missing.map(key=>MUNICIPAL_FEE_FIELDS.find(f=>f.key===key)?.label||key).join(' · ')}.</p>
       : <p className="text-xs font-semibold text-emerald-700">{item.text.trim()?'Texto pronto para conferência e cópia.':'Preencha os dados que deseja incluir no texto.'}</p>}
