@@ -19,7 +19,7 @@ export function integerExtenso(n:number):string{
  if(millions)chunks.push(millions===1?'um milhão':under1000(millions)+' milhões');
  if(thousands)chunks.push(thousands===1?'mil':under1000(thousands)+' mil');
  if(rest)chunks.push(under1000(rest));
- return chunks.join(rest>0&&(rest<100||rest%100===0)?' e ':', ');
+ return chunks.join(rest>0&&(rest<100||rest%100===0)?' e ':' ');
 }
 export function moneyExtenso(value:number):string{
  if(!Number.isFinite(value)||value<0||value>999999999)return '';
@@ -39,8 +39,9 @@ export function parseBRL(raw:string):number|null{
 export function describeInstallments(rows:{amount:string;due:string}[]):string{
  return rows.map((r,i)=>{
   const amount=parseBRL(r.amount);
-  const value=amount===null?'[VALOR DA PARCELA '+(i+1)+']':amount.toLocaleString('pt-BR',{style:'currency',currency:'BRL'});
-  const date=r.due?(()=>{const [y,m,d]=r.due.split('-');return d+'/'+m+'/'+y;})():'[VENCIMENTO DA PARCELA '+(i+1)+']';
-  return 'PARC. '+(i+1)+' DE '+value+' – VENC. '+date;
- }).join('; ');
+  if(amount===null)return '';
+  const value=amount.toLocaleString('pt-BR',{style:'currency',currency:'BRL'});
+  const date=r.due?(()=>{const [y,m,d]=r.due.split('-');return y&&m&&d?d+'/'+m+'/'+y:'';})():'';
+  return 'PARC. '+(i+1)+' DE '+value+(date?' – VENC. '+date:'');
+ }).filter(Boolean).join('; ');
 }
