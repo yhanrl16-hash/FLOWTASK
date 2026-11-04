@@ -6,7 +6,8 @@ import {CommentManualFields} from './CommentManualFields';
 import type {ProcessTask} from '../types';
 import {integerExtenso,moneyExtenso,parseBRL,describeInstallments} from '../utils/commentInstallments';
 import {simulateInstallmentMaintenance} from '../utils/installmentMaintenance';
-import {VARIABLES,loadAdvancedSettings,renderConfiguredTemplate} from '../services/advancedSettings';
+import {VARIABLES,loadAdvancedSettings,renderConfiguredTemplate,configuredGeneratorTemplate} from '../services/advancedSettings';
+import {GENERATOR_COMMENT_MODELS,generatorModelDefault} from '../utils/generatorCommentCatalog';
 import { useSessionDraftState,readSessionDraft,writeSessionDraft } from '../hooks/useSessionDraftState';
 import {defaultMunicipalFeeValues} from '../utils/municipalTransferFee';
 
@@ -59,10 +60,9 @@ export const CommentGeneratorView:React.FC<{tasks:ProcessTask[];userId:string;on
  const selected=tasks.find(t=>t.id===taskId);
  const settings=useMemo(()=>loadAdvancedSettings(),[taskId,kind]);
  const template=selected?settings.templates[selected.category]?.[kind]||'':'';
- const modelDrafts:Record<string,string>={taxes:'IPTU/TAXAS – EMPRESA\\nPROCESSO: [processNumber]\\nCLIENTE: [clientName]\\nLOTEAMENTO: [loteamento]\\nQUADRA: [quadra] LOTE: [lote]\\nIPTU ANUAL: [adminCancellationData.iptuBaseValue]\\nIPTU PROPORCIONAL: [adminCancellationData.iptuPendingAmount]',taxes_history:'HISTÓRICO CONTÁBIL – IPTU/TAXAS – EMPRESA\\nPROCESSO: [processNumber]\\nCLIENTE: [clientName]\\nIPTU PROPORCIONAL: [adminCancellationData.iptuPendingAmount]',all_history:'HISTÓRICO CONTÁBIL – TODOS OS DISTRATOS\\nPROCESSO: [processNumber]\\nCLIENTE: [clientName]\\nTIPO: [category]',unilateral_with:'RESTITUIÇÃO UNILATERAL COM IPTU/TAXAS\\nPROCESSO: [processNumber]\\nCLIENTE: [clientName]\\nPRINCIPAL PAGO: [distratoData.paidPrincipalAmount]\\nIPTU: [adminCancellationData.iptuPendingAmount]',unilateral_without:'RESTITUIÇÃO UNILATERAL SEM IPTU/TAXAS\\nPROCESSO: [processNumber]\\nCLIENTE: [clientName]\\nPRINCIPAL PAGO: [distratoData.paidPrincipalAmount]',refund_without:'RESTITUIÇÃO SEM IPTU\\nPROCESSO: [processNumber]\\nCLIENTE: [clientName]\\nPRINCIPAL PAGO: [distratoData.paidPrincipalAmount]',refund_with:'RESTITUIÇÃO COM IPTU\\nPROCESSO: [processNumber]\\nCLIENTE: [clientName]\\nIPTU: [adminCancellationData.iptuPendingAmount]',amort_without:'AMORTIZAÇÃO SEM IPTU\\nPROCESSO: [processNumber]\\nCLIENTE: [clientName]',amort_with:'AMORTIZAÇÃO COM IPTU\\nPROCESSO: [processNumber]\\nCLIENTE: [clientName]\\nIPTU: [adminCancellationData.iptuPendingAmount]',sentence_payment:'SENTENÇA – PAGAMENTO JUDICIAL\\nPROCESSO: [processNumber]\\nCLIENTE: [clientName]\\nVALOR DO ACORDO: [agreementData.agreementAmount]',sentence_history:'SENTENÇA – HISTÓRICO CONTÁBIL\\nPROCESSO: [processNumber]\\nCLIENTE: [clientName]'};
- const baseTemplate=model==='official'||model==='payment'?template:modelDrafts[model]||'';
+ const baseTemplate=model==='official'||model==='payment'?template:configuredGeneratorTemplate(model,generatorModelDefault(model),settings);
  const specialTemplate=model==='unilateral_with'?`PGTO DE [clientName], REF. DISTRATO DE VENDA CANCELADA, QUADRA [quadra], LOTE [lote], LOTEAMENTO [loteamento], NO VALOR DE R$ [distratoData.paidPrincipalAmount] ([VALOR POR EXTENSO]), EM [QUANTIDADE] ([QUANTIDADE POR EXTENSO]) PARCELA(S), COM OS SEGUINTES VENCIMENTOS: [DESCRIÇÃO DAS PARCELAS]. REF. IPTU/TAXAS DO(S) ANO(S) [ANO/PERÍODO], CORRESPONDENTE(S) À(S) PARCELA(S) [PARCELAS DESTINADAS AO IPTU/TAXAS]. A RESTITUIÇÃO DAS DEMAIS PARCELAS, [PARCELAS DESTINADAS AO TITULAR], SERÁ EFETUADA APÓS SOLICITAÇÃO DO CLIENTE.`:'';
- const activeTemplate=custom.trim()||specialTemplate||baseTemplate||'PROCESSO: [processNumber]\\nCLIENTE: [clientName]\\nTIPO: [category]\\nQUADRA: [quadra] LOTE: [lote]\\nLOTEAMENTO: [loteamento]';
+ const activeTemplate=custom.trim()||(settings.generatorTemplates?.[model]||'')||specialTemplate||baseTemplate||'PROCESSO: [processNumber]\\nCLIENTE: [clientName]\\nTIPO: [category]\\nQUADRA: [quadra] LOTE: [lote]\\nLOTEAMENTO: [loteamento]';
  const fallback=selected?`PROCESSO: ${selected.processNumber}\\nCLIENTE: ${selected.clientName}\\nTIPO: ${selected.category}\\nQUADRA: ${selected.quadra||'-'} LOTE: ${selected.lote||'-'}\\nLOTEAMENTO: ${selected.loteamento||'-'}`:'';
  // Apply manually confirmed values BEFORE process interpolation so they can override stored data.
  const overrides:Record<string,string>={...manual,...confirmed};
