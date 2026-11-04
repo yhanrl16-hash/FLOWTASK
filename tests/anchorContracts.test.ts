@@ -23,7 +23,7 @@ for(const [klass,color] of [
  ['ft-notification-read','#475569'],
  ['ft-notification-link','#3730a3'],
 ] as const){
- assert.match(css,new RegExp('\\.ft-notification-panel \\.[a-z-]*'+klass+'.*','i').test('')?/$a/:new RegExp('\\.ft-notification-panel[\\s\\S]*?\\.'+klass+'[\\s\\S]*?color:'+color.replace('#','\\#')+' !important;'),'Cor legível para '+klass);
+ assert.match(css,new RegExp('\\.ft-notification-panel[\\s\\S]*?\\.'+klass+'[\\s\\S]*?color:'+color+' !important;'),'Cor legível para '+klass);
 }
 // Governança: usuário consegue consultar ambos os modos na aba Sobre.
 assert.match(about,/Modo Castelo de Cartas/);
