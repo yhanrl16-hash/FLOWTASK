@@ -1,6 +1,5 @@
 import { APP_VERSION } from '../services/releaseNotes';
 import {FlowtaskBrandMark} from './FlowtaskBrandMark';
-import {FlowtaskLoading} from './FlowtaskLoading';
 import React from 'react';
 import {
   LayoutDashboard,
@@ -298,9 +297,6 @@ export const Sidebar: React.FC<SidebarProps> = ({
         )}
       </nav>
 
-      <div className="ft-sidebar-cube-corner hidden lg:flex" aria-label="Cubo animado FLOWTASK">
-        <FlowtaskLoading />
-      </div>
     </aside>
   );
 };

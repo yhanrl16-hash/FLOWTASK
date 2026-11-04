@@ -868,48 +868,6 @@ body { margin: 0; }
   background: color-mix(in srgb, var(--ft-danger, #fb7185) 12%, transparent) !important;
 }
 
-/* Cubo animado sem cartão: centro geométrico do canvas no centro da área. */
-.flowtask-app .flowtask-sidebar .ft-sidebar-cube-corner {
-  flex: 0 0 94px;
-  position: relative;
-  display: flex;
-  width: 100%;
-  height: 94px;
-  margin: 0;
-  padding: 0;
-  justify-content: center;
-  align-items: center;
-  background: transparent !important;
-  border: none !important;
-  box-shadow: none !important;
-  pointer-events: none;
-  overflow: hidden;
-}
-.flowtask-app .flowtask-sidebar .ft-sidebar-cube-corner .ft-loading-cube {
-  position: absolute;
-  top: 50%;
-  left: 50%;
-  width: 210px;
-  height: 280px;
-  min-width: 210px;
-  max-width: none;
-  margin: 0;
-  padding: 0;
-  transform: translate(-50%, -50%) scale(.34);
-  transform-origin: center center;
-  background: transparent !important;
-}
-.flowtask-app .flowtask-sidebar .ft-sidebar-cube-corner .ft-loading-cube-canvas {
-  display: block;
-  width: 210px !important;
-  height: 280px !important;
-  background: transparent !important;
-}
-.flowtask-app .flowtask-sidebar .ft-sidebar-cube-corner .ft-loading-cube-name,
-.flowtask-app .flowtask-sidebar .ft-sidebar-cube-corner .ft-loading-cube-fallback {
-  display: none !important;
-}
-
 /* Nova tarefa: usa o tema visual global também dentro do modal/portal. */
 .flowtask-app .ft-new-process-modal {
  background: var(--ft-settings-tab-bg,#202a3c) !important;
