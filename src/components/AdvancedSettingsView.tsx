@@ -4,6 +4,7 @@ import {SearchableSelect} from './SearchableSelect';
 import {ZohoColumnMappingSettings} from './ZohoColumnMappingSettings';
 import { loadClientBlockCatalog, saveClientBlockCatalog } from '../services/clientBlocks';
 import {FormCatalogSettings} from './FormCatalogSettings';
+import {CommentPatternSettings} from './CommentPatternSettings';
 import React, { useRef, useState } from 'react';
 import { CalculationRule, DEFAULT_ADVANCED_SETTINGS, EditableSettings, loadAdvancedSettings, PROCESS_KINDS, SETTINGS_KEY, VARIABLES } from '../services/advancedSettings';
 import { ProcessTask } from '../types';
@@ -69,7 +70,7 @@ export const AdvancedSettingsView: React.FC<{ tasks: ProcessTask[]; isAdmin: boo
     if (!isAdmin) return;
     const invalid = settings.rules.find(r => !r.name.trim() || !r.left || !r.right || (r.left.startsWith('const:') && !Number.isFinite(Number(r.left.slice(6)))) || (r.right.startsWith('const:') && !Number.isFinite(Number(r.right.slice(6)))));
     if (invalid) { setNotice('Revise os campos da regra ' + invalid.name); return; }
-    try { (settings.queryPatterns||DEFAULT_FILTER_PATTERNS).forEach(validateFilterPattern); localStorage.setItem(SETTINGS_KEY, JSON.stringify(settings)); setNotice('Configurações salvas neste navegador.'); }
+    try { (settings.queryPatterns||DEFAULT_FILTER_PATTERNS).forEach(validateFilterPattern); localStorage.setItem(SETTINGS_KEY, JSON.stringify(settings)); window.dispatchEvent(new Event('flowtask-comment-templates-updated')); setNotice('Configurações e padrões de comentários salvos neste navegador.'); }
     catch(error) { setNotice(error instanceof Error?error.message:'Falha ao salvar. Verifique o espaço do navegador.'); }
   };
   const updateOfficialSteps = (id: string, steps: FormulaStep[]) => setOfficial(prev => prev.map(f => f.id === id ? { ...f, steps } : f));
@@ -185,6 +186,7 @@ export const AdvancedSettingsView: React.FC<{ tasks: ProcessTask[]; isAdmin: boo
       <label className="text-sm">Prévia com dados de um processo<SearchableSelect value={sample?.id || ''} onChange={e => setSampleId(e.target.value)} className="block border rounded p-2 mt-1 w-full"><option value="">Primeiro processo disponível</option>{selectedTasks.map(t => <option key={t.id} value={t.id}>{t.processNumber} — {t.clientName}</option>)}</SearchableSelect></label>
       <pre className="whitespace-pre-wrap break-words bg-slate-900 text-emerald-200 rounded-lg p-3 text-xs min-h-20">{preview}</pre>
     </section>
+    <CommentPatternSettings settings={settings} setSettings={setSettings} tasks={tasks} isAdmin={isAdmin} onSave={save}/>
     <AdvancedFilterSettings patterns={settings.queryPatterns||DEFAULT_FILTER_PATTERNS} disabled={!isAdmin} onChange={queryPatterns=>setSettings(prev=>({...prev,queryPatterns}))}/>
     <div className="flex flex-wrap gap-2 items-center"><button disabled={!isAdmin} onClick={save} className="bg-indigo-700 text-white rounded px-5 py-2 font-semibold disabled:opacity-50">Salvar configurações</button><button disabled={!isAdmin} onClick={() => { if (window.confirm('Restaurar regras e modelos vazios?')) setSettings(empty()); }} className="border rounded px-4 py-2 disabled:opacity-50">Restaurar padrões</button>{notice && <span role="status" className="text-sm">{notice}</span>}</div>
   </div>;
