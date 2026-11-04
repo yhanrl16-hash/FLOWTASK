@@ -56,6 +56,8 @@ export interface AttachmentItem {
 
 export interface CommentItem {
   id: string;
+  /** ID autenticado do autor; comentários legados não têm esse identificador. */
+  authorId?: string;
   authorName: string;
   authorRole: string;
   content: string;
