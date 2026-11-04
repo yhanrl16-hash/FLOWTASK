@@ -12,6 +12,14 @@ export type MunicipalFeeField =
  | 'numeroDocumento' | 'dataPagamento' | 'numeroProcessoPagamento';
 export type MunicipalFeeValues = Record<MunicipalFeeField,string>;
 export type MunicipalFeeOutputId = 'publico' | 'aPagar' | 'pago' | 'arquivo';
+export const MUNICIPAL_TEMPLATE_CATALOG = [
+ {id:'publico',label:'Comentário público'},
+ {id:'aPagar',label:'Histórico contábil — A pagar (36)'},
+ {id:'pago',label:'Histórico contábil — Pago (24)'},
+ {id:'arquivo',label:'Modelo de renomeação do arquivo'},
+] as const;
+
+
 export type MunicipalFeeOutput = {
  id:MunicipalFeeOutputId;
  label:string;
@@ -53,6 +61,16 @@ export const MUNICIPAL_FEE_FIELDS:{
  {key:'numeroProcessoPagamento',label:'Nº do processo de pagamento',placeholder:'Ex.: 6412'},
 ];
 
+export const MUNICIPAL_TEMPLATE_VARIABLES=[
+ {key:'TEXTO_PADRAO',label:'Texto original gerado'},
+ {key:'VALOR_FORMATADO',label:'Valor em reais'},
+ {key:'VALOR_POR_EXTENSO',label:'Valor por extenso'},
+ {key:'DATA_FORMATADA',label:'Data em DD-MM-AAAA'},
+ {key:'PGTO_NUMNF',label:'Marcador contábil — número do documento'},
+ {key:'PGTO_NOMEFORNECEDOR',label:'Marcador contábil — fornecedor'},
+ ...MUNICIPAL_FEE_FIELDS.map(item=>({key:item.key,label:item.label})),
+] as const;
+
 const normalize=(s:string)=>(s||'').trim().replace(/\s+/g,' ').toUpperCase();
 const removePrefix=(s:string,re:RegExp)=>normalize(s).replace(re,'').trim();
 
@@ -89,7 +107,28 @@ const amounts=(values:MunicipalFeeValues)=>{
 };
 const asFileText=(v:string)=>normalize(v).replace(/[<>:"/\\|?*\u0000-\u001f]/g,'-').replace(/\s+/g,' ').replace(/\.+$/g,'').trim();
 
-export function buildMunicipalFeeOutputs(values:MunicipalFeeValues,suppliers:readonly {nome:string;uf:string}[]=MUNICIPAL_PREFEITURAS):MunicipalFeeOutput[]{
+/** Modelo customizado mantém marcadores literais de importação contábil. */
+export function renderMunicipalFeeTemplate(template:string,original:string,values:MunicipalFeeValues):string {
+ const amount=parseBRL(values.valor);
+ const validAmount=amount!==null && Number.isFinite(amount) && amount>=0;
+ const formattedAmount=validAmount?amount.toLocaleString('pt-BR',{minimumFractionDigits:2,maximumFractionDigits:2}):'';
+ const date=validIsoDate(values.dataPagamento)?values.dataPagamento.split('-').reverse().join('-'):'';
+ const variables:Record<string,string>={
+  TEXTO_PADRAO:original,
+  VALOR_FORMATADO:formattedAmount,
+  DATA_FORMATADA:date,
+  ...Object.fromEntries(MUNICIPAL_FEE_FIELDS.map(field=>[field.key,values[field.key]?.trim()||''])),
+ };
+ // Tokens do sistema contábil não são variáveis do formulário e devem permanecer literais.
+ return template.replace(/\[([^\]\n]+)\]/g,(literal,key:string)=>{
+  const name=key.trim();
+  if(name==='PGTO_NUMNF'||name==='PGTO_NOMEFORNECEDOR')return literal;
+  const value=variables[name];
+  return value!==undefined && value!==''?value:literal;
+ }).toLocaleUpperCase('pt-BR');
+}
+
+export function buildMunicipalFeeOutputs(values:MunicipalFeeValues,suppliers:readonly {nome:string;uf:string}[]=MUNICIPAL_PREFEITURAS,customTemplates:Record<string,string>={}):MunicipalFeeOutput[]{
  const fields:Record<MunicipalFeeField,string>={
   ...Object.fromEntries(Object.entries(values).map(([key,value])=>[key,normalize(value)])) as MunicipalFeeValues,
  };
@@ -122,7 +161,7 @@ export function buildMunicipalFeeOutputs(values:MunicipalFeeValues,suppliers:rea
  const paid=`PGTO DOC. [PGTO_NUMNF] - [PGTO_NOMEFORNECEDOR]${hist?` REF. ${hist}`:''}`;
  const fileParts=[validDate?values.dataPagamento.split('-').reverse().join('-'):'',supplier?asFileText(supplier):'',text('numeroProcessoPagamento')?`PROC ${asFileText(text('numeroProcessoPagamento'))}`:'',money?`R$ ${money}`:''].filter(Boolean);
  const output=(id:MunicipalFeeOutputId,label:string,value:string,used:MunicipalFeeField[]):MunicipalFeeOutput=>({
-  id,label,text:hasData?value.toLocaleUpperCase('pt-BR'):'',
+  id,label,text:hasData?(customTemplates[id]?.trim()?renderMunicipalFeeTemplate(customTemplates[id],value.toLocaleUpperCase('pt-BR'),values):value.toLocaleUpperCase('pt-BR')):'',
   missing:used.filter(key=>Boolean(fields[key])&&invalid.has(key)),
  });
  return [
