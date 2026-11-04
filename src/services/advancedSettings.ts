@@ -5,7 +5,17 @@ export type ProcessKind = ProcessTask['category'];
 export type CommentKind = 'process' | 'payment';
 export type MathOperation = '+' | '-' | '*' | '/';
 export interface CalculationRule { id: string; name: string; left: string; operation: MathOperation; right: string; }
-export interface EditableSettings { queryPatterns?:AdvancedFilterPattern[]; rules: CalculationRule[]; templates: Record<ProcessKind, Record<CommentKind, string>>; }
+export interface EditableSettings {
+ queryPatterns?:AdvancedFilterPattern[];
+ rules:CalculationRule[];
+ templates:Record<ProcessKind,Record<CommentKind,string>>;
+ /** Overrides for the eleven financial/accounting models (by stable template id). */
+ financialTemplates?:Record<string,string>;
+ /** Overrides for simulator model ids; blank means the original model. */
+ generatorTemplates?:Record<string,string>;
+ /** Payment generator: public, payable(36), paid(24) and file name. */
+ municipalTemplates?:Record<string,string>;
+}
 export const SETTINGS_KEY = 'flowtask_advanced_settings_v1';
 export const PROCESS_KINDS: ProcessKind[] = ['Distrato Unilateral', 'Distrato Bilateral', 'Acordo Jurídico'];
 export const VARIABLES: { key: string; label: string; numeric?: boolean }[] = [
@@ -28,12 +38,30 @@ export const VARIABLES: { key: string; label: string; numeric?: boolean }[] = [
 export const DEFAULT_ADVANCED_SETTINGS: EditableSettings = {
   rules: [],
   queryPatterns: DEFAULT_FILTER_PATTERNS,
+  financialTemplates:{},generatorTemplates:{},municipalTemplates:{},
   templates: {
     'Distrato Unilateral': { process: '', payment: '' },
     'Distrato Bilateral': { process: '', payment: '' },
     'Acordo Jurídico': { process: '', payment: '' },
   },
 };
+/** Compatibilidade com versões antigas e proteção contra conteúdo incorreto em armazenamento local. */
+export function validCommentOverrides(value:unknown):Record<string,string> {
+ if(!value||typeof value!=='object'||Array.isArray(value))return {};
+ return Object.fromEntries(
+  Object.entries(value).filter(([key,text])=>key.length<=80&&typeof text==='string'&&text.length<=30000)
+ ) as Record<string,string>;
+}
+export function configuredFinancialTemplate(id:string,fallback:string,settings=loadAdvancedSettings()):string {
+ return settings.financialTemplates?.[id]||fallback;
+}
+export function configuredGeneratorTemplate(id:string,fallback:string,settings=loadAdvancedSettings()):string {
+ return settings.generatorTemplates?.[id]||fallback;
+}
+export function configuredMunicipalTemplate(id:string,settings=loadAdvancedSettings()):string {
+ return settings.municipalTemplates?.[id]||'';
+}
+
 export function loadAdvancedSettings(): EditableSettings {
   try {
     const raw = JSON.parse(localStorage.getItem(SETTINGS_KEY) || 'null');
@@ -41,6 +69,9 @@ export function loadAdvancedSettings(): EditableSettings {
     return {
       queryPatterns:Array.isArray(raw.queryPatterns)?raw.queryPatterns:structuredClone(DEFAULT_FILTER_PATTERNS),
       rules: raw.rules.filter((r: CalculationRule) => r && typeof r.id === 'string'),
+      financialTemplates:validCommentOverrides(raw.financialTemplates),
+      generatorTemplates:validCommentOverrides(raw.generatorTemplates),
+      municipalTemplates:validCommentOverrides(raw.municipalTemplates),
       templates: Object.fromEntries(PROCESS_KINDS.map(kind => [kind, {
         process: String(raw.templates?.[kind]?.process || ''),
         payment: String(raw.templates?.[kind]?.payment || ''),
