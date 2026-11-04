@@ -21,13 +21,13 @@ import { configuredComment } from '../services/advancedSettings';
 import {
   generatePaymentComment,
 } from '../utils/processCommentGenerator';
-import {generateOfficialProcessComment,synchronizeAdministrativeCommentFinancials,withAdministrativeDefaultingDate} from '../utils/officialProcessComment';
+import {generateOfficialProcessComment,resolveOfficialProcessComment} from '../utils/officialProcessComment';
 
 interface ProcessStandardCommentCardProps {
   task: ProcessTask;
   currentUser?: User;
   onInsertCommentIntoTask?: (commentText: string) => void;
-  onSaveCustomComment?: (updatedTask: ProcessTask) => void;
+  onSaveCustomComment?: (updatedTask: ProcessTask) => boolean | void;
 }
 
 export const ProcessStandardCommentCard: React.FC<ProcessStandardCommentCardProps> = ({
@@ -54,7 +54,7 @@ export const ProcessStandardCommentCard: React.FC<ProcessStandardCommentCardProp
     return trimmed;
   };
   const confirmField=(key:string)=>{const value=draftOverrides[key]?.trim();if(!value)return;setOverrides(prev=>({...prev,[key]:formatConfirmed(key,value)}));setConfirmedFields(prev=>({...prev,[key]:true}));setCustomFinancial(null);};
-  const financialText=customFinancial??rendered.text;
+  const financialText=customFinancial??task.generatedFinancialComments?.[templateId]??rendered.text;
   const [copied, setCopied] = useState(false);
   const [insertedSuccess, setInsertedSuccess] = useState(false);
   const [isEditing, setIsEditing] = useState(false);
@@ -64,31 +64,40 @@ export const ProcessStandardCommentCard: React.FC<ProcessStandardCommentCardProp
 
   // Gera os comentários padronizados frescos com base nos dados do task
   const defaultProcessComment = configuredComment(task, 'process', generateOfficialProcessComment(task));
-  const liveProcessComment = (text:string) => withAdministrativeDefaultingDate(task,synchronizeAdministrativeCommentFinancials(task,text));
+  const resolvedProcessComment = resolveOfficialProcessComment(task,defaultProcessComment);
+  const hasSavedProcessComment = task.generatedProcessComment !== undefined;
+  const hasSavedPaymentComment = task.generatedPaymentComment !== undefined;
+  const hasSavedFinancialComment = task.generatedFinancialComments?.[templateId] !== undefined;
 
   const defaultPaymentComment = configuredComment(task, 'payment', generatePaymentComment(task));
 
   // Permite override se salvo no task
   const [customProcessComment, setCustomProcessComment] = useState(
-    liveProcessComment(task.generatedProcessComment || defaultProcessComment)
+    resolvedProcessComment
   );
   const [customPaymentComment, setCustomPaymentComment] = useState(
-    task.generatedPaymentComment || defaultPaymentComment
+    task.generatedPaymentComment ?? defaultPaymentComment
   );
 
   React.useEffect(() => {
     if (!isEditing) {
-      setCustomProcessComment(liveProcessComment(task.generatedProcessComment || defaultProcessComment));
-      setCustomPaymentComment(task.generatedPaymentComment || defaultPaymentComment);
+      setCustomProcessComment(resolvedProcessComment);
+      setCustomPaymentComment(task.generatedPaymentComment ?? defaultPaymentComment);
     }
-  }, [task, isEditing, defaultProcessComment, defaultPaymentComment]);
+  }, [task.id, task.generatedProcessComment, task.generatedPaymentComment, isEditing, defaultProcessComment, defaultPaymentComment]);
 
   const rawDisplayComment =
     activeCommentType === 'financial' ? financialText : activeCommentType === 'process'
-      ? (isEditing ? customProcessComment : liveProcessComment(customProcessComment || defaultProcessComment))
-      : customPaymentComment || defaultPaymentComment;
+      ? (isEditing || hasSavedProcessComment ? customProcessComment : resolvedProcessComment)
+      : (customPaymentComment ?? defaultPaymentComment);
 
-  const currentDisplayComment=finalCommentText(rawDisplayComment,true);
+  // Textos editados pelo usuário devem ser exibidos, copiados e inseridos
+  // exatamente como foram salvos; somente modelos automáticos são saneados.
+  const isManualComment = isEditing ||
+    (activeCommentType==='process' && hasSavedProcessComment) ||
+    (activeCommentType==='payment' && hasSavedPaymentComment) ||
+    (activeCommentType==='financial' && hasSavedFinancialComment);
+  const currentDisplayComment=isManualComment?rawDisplayComment:finalCommentText(rawDisplayComment,true);
 
   const handleCopy = async () => {
     try {
@@ -117,45 +126,59 @@ export const ProcessStandardCommentCard: React.FC<ProcessStandardCommentCardProp
   };
 
   const handleCancelEdit = () => {
-    if(activeCommentType==='financial')setCustomFinancial(editBackup);
-    else if(activeCommentType==='process')setCustomProcessComment(editBackup);
-    else setCustomPaymentComment(editBackup);
+    if(activeCommentType==='financial')setCustomFinancial(null);
+    else if(activeCommentType==='process')setCustomProcessComment(resolveOfficialProcessComment(task,defaultProcessComment));
+    else setCustomPaymentComment(task.generatedPaymentComment ?? defaultPaymentComment);
     setIsEditing(false);
+    setSaveMessage('');
   };
 
   const handleResetToDefault = () => {
-    if(activeCommentType==='financial'){setCustomFinancial(null);setOverrides({});setDraftOverrides({});setConfirmedFields({});setIsEditing(false);return;}
-    if (activeCommentType === 'process') {
-      const generated = defaultProcessComment;
-      setCustomProcessComment(generated);
-      if (canSave && onSaveCustomComment) {
-        onSaveCustomComment({ ...task, generatedProcessComment: undefined });
+    if (activeCommentType==='financial') {
+      const remaining={...(task.generatedFinancialComments||{})};
+      delete remaining[templateId];
+      if(onSaveCustomComment && onSaveCustomComment({...task,generatedFinancialComments:remaining})===false){
+        setSaveMessage('Não foi possível restaurar: verifique suas permissões.');
+        return;
       }
+      setCustomFinancial(null);
+      setOverrides({});
+      setDraftOverrides({});
+      setConfirmedFields({});
+    } else if (activeCommentType === 'process') {
+      if(onSaveCustomComment && onSaveCustomComment({...task,generatedProcessComment:undefined})===false){
+        setSaveMessage('Não foi possível restaurar: verifique suas permissões.');
+        return;
+      }
+      setCustomProcessComment(resolveOfficialProcessComment({...task,generatedProcessComment:undefined},defaultProcessComment));
     } else {
-      const generated = defaultPaymentComment;
-      setCustomPaymentComment(generated);
-      if (canSave && onSaveCustomComment) {
-        onSaveCustomComment({ ...task, generatedPaymentComment: undefined });
+      if(onSaveCustomComment && onSaveCustomComment({...task,generatedPaymentComment:undefined})===false){
+        setSaveMessage('Não foi possível restaurar: verifique suas permissões.');
+        return;
       }
+      setCustomPaymentComment(defaultPaymentComment);
     }
     setIsEditing(false);
+    setSaveMessage('Modelo automático restaurado.');
   };
 
   const handleSaveCustom = () => {
-    if(activeCommentType==='financial'){
-      setIsEditing(false);
-      setSaveMessage('Comentário financeiro atualizado para copiar ou inserir no histórico.');
+    if(!onSaveCustomComment){
+      setSaveMessage('Não foi possível salvar: edição do processo indisponível.');
       return;
     }
-    if (canSave && onSaveCustomComment) {
-      onSaveCustomComment({
-        ...task,
-        generatedProcessComment: customProcessComment,
-        generatedPaymentComment: customPaymentComment,
-      });
+    const updatedTask:ProcessTask=activeCommentType==='financial'
+      ? {...task,generatedFinancialComments:{...(task.generatedFinancialComments||{}),[templateId]:financialText}}
+      : activeCommentType==='process'
+      ? {...task,generatedProcessComment:customProcessComment}
+      : {...task,generatedPaymentComment:customPaymentComment};
+    if(onSaveCustomComment(updatedTask)===false){
+      setSaveMessage('Não foi possível salvar. Verifique suas permissões e tente novamente.');
+      return;
     }
+    setCustomFinancial(null);
     setIsEditing(false);
-    setSaveMessage('Comentário personalizado salvo no processo.');
+    setSaveMessage('Comentário personalizado salvo no processo. O texto editado será preservado até restaurar o modelo.');
   };
 
   return (
@@ -171,7 +194,7 @@ export const ProcessStandardCommentCard: React.FC<ProcessStandardCommentCardProp
               <h3 className="text-sm font-bold tracking-tight text-white flex items-center gap-2">
                 {activeCommentType === 'process' && task.category === 'Distrato Unilateral' ? 'Comentário para Registro no CAPYS' : 'Comentário Padronizado do Processo'}
                 <span className="text-[10px] font-semibold uppercase tracking-wider bg-indigo-500/30 text-indigo-200 border border-indigo-400/30 px-2 py-0.5 rounded-full">
-                  Automático
+                  {activeCommentType==='process'&&hasSavedProcessComment||activeCommentType==='payment'&&hasSavedPaymentComment||activeCommentType==='financial'&&hasSavedFinancialComment?'Personalizado e salvo':'Automático'}
                 </span>
               </h3>
               <p className="text-[11px] text-slate-300">
@@ -233,7 +256,7 @@ export const ProcessStandardCommentCard: React.FC<ProcessStandardCommentCardProp
           <option value="payment">Comentário de pagamento / tesouraria</option>
           {FINANCIAL_COMMENT_TEMPLATES.map(t=><option key={t.id} value={`financial:${t.id}`}>{t.title}</option>)}
         </SearchableSelect>
-        <p className="mt-1 text-xs text-slate-500">Escolha o modelo para visualizar, editar, copiar ou inserir no histórico.</p>
+        <p className="mt-1 text-xs text-slate-500">Escolha o modelo para visualizar, editar, copiar ou inserir no histórico. Ao salvar alterações, o texto personalizado é mantido sem regeneração automática; use Restaurar Padrão para voltar ao modelo atualizado.</p>
       </div>
       {/* Barra de Status e Ações Rápidas */}
       <div className="px-5 py-2.5 bg-slate-50 border-b border-slate-200 flex flex-wrap items-center justify-between gap-3 text-xs">
@@ -254,7 +277,14 @@ export const ProcessStandardCommentCard: React.FC<ProcessStandardCommentCardProp
           {!isEditing ? (
             <button
               type="button"
-              onClick={() => {setEditBackup(rawDisplayComment);setIsEditing(true);}}
+              onClick={() => {
+                setEditBackup(rawDisplayComment);
+                if(activeCommentType==='process')setCustomProcessComment(rawDisplayComment);
+                else if(activeCommentType==='payment')setCustomPaymentComment(rawDisplayComment);
+                else setCustomFinancial(rawDisplayComment);
+                setSaveMessage('');
+                setIsEditing(true);
+              }}
               className="inline-flex items-center gap-1 px-2.5 py-1 text-slate-700 bg-white border border-slate-300 rounded-lg text-xs font-medium hover:bg-slate-50 hover:border-slate-400 transition"
               title="Personalizar texto"
             >
