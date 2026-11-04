@@ -122,6 +122,11 @@ export function createAccessShield({
   };
 
   const blockProbes = safeHandler(async (req, res, next) => {
+    if (!await limiter.hit('request:' + peer(req), 600, 60_000)) {
+      await log(req, 'request_rate_limited', 'too_many_requests');
+      res.set('Retry-After', '60');
+      return errorJson(res, 429, 'try_again_later');
+    }
     let path;
     try { path = decodeURIComponent(req.path); }
     catch { await log(req, 'probe_rejected', 'malformed_path'); return errorJson(res, 404, 'not_found'); }
@@ -217,6 +222,9 @@ export function createAccessShield({
       await log(req, 'login_failed', 'account_not_authorized');
       return errorJson(res, 401, 'invalid_credentials');
     }
+    // Um novo login nunca reutiliza a sessão anterior (rotação contra fixação).
+    const previous = cookieValue(req.get('cookie'), cookieName);
+    if (TOKEN.test(previous)) await sessionStore.delete(digest(previous));
     const token = randomBytes(32).toString('base64url');
     const csrf = randomBytes(32).toString('base64url');
     const clock = now();
