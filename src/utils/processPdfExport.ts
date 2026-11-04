@@ -15,7 +15,7 @@ import { jsPDF } from 'jspdf';
 import autoTable from 'jspdf-autotable';
 import { ProcessTask, Stage } from '../types';
 import { formatBRL, validateInspectionPhotoDate, calculateCompensationAmount } from './processCalculations';
-import { formatDateTime, calculateSLA, isTaskClosed } from './sla';
+import { formatDateTime, calculateProcessSLA, isStageAfterApproval } from './sla';
 import { getGeneratedCommentsForTask } from './processCommentGenerator';
 
 /**
@@ -425,7 +425,8 @@ export function exportProcessFullPDF(task: ProcessTask, stages: Stage[] = []) {
   }
 
   const currentStage = stages.find((s) => s.id === task.currentStageId);
-  const sla = calculateSLA(task.currentStageStartedAt, new Date(),isTaskClosed(task.currentStageId,stages));
+  const sla = calculateProcessSLA(task,stages,new Date());
+  const postApprovalStage=isStageAfterApproval(task.currentStageId,stages);
 
   doc.setFontSize(9);
   doc.setFont('helvetica', 'bold');
@@ -439,11 +440,11 @@ export function exportProcessFullPDF(task: ProcessTask, stages: Stage[] = []) {
       'Início da Etapa:', formatDateTime(task.currentStageStartedAt),
     ],
     [
-      'Prazo Limite (48h):', formatDateTime(task.currentStageDeadlineAt),
+      'Prazo Limite (48h):', postApprovalStage?'NÃO APLICÁVEL — APÓS APROVAÇÃO':formatDateTime(task.currentStageDeadlineAt),
       'Situação do SLA:', sla.statusLabel,
     ],
     [
-      'Tempo Restante / Atraso:', sla.formattedRemaining,
+      postApprovalStage?'Tempo nesta etapa:':'Tempo Restante / Atraso:', postApprovalStage?sla.formattedElapsed:sla.formattedRemaining,
       'Histórico de Violação de Prazo:', task.isOverdueEver ? 'REGISTRO DE ATRASO ANTERIOR' : 'NO PRAZO',
     ],
     [
