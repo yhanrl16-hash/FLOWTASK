@@ -23,7 +23,7 @@ import {
   Settings2,
 } from 'lucide-react';
 import { User, ProcessTask, Stage } from '../types';
-import { calculateSLA, isTaskClosed, isTaskCompletedOrFinal } from '../utils/sla';
+import { calculateProcessSLA, isTaskSlaExempt, isTaskCompletedOrFinal } from '../utils/sla';
 
 export type NavView =
   | 'accounts'
@@ -80,8 +80,8 @@ export const Sidebar: React.FC<SidebarProps> = ({
   ).length;
 
   const overdueCount = tasks.filter((t) => {
-    if (isTaskClosed(t.currentStageId, stages)) return false;
-    const sla = calculateSLA(t.currentStageStartedAt, now, false, t.slaPause);
+    if (isTaskSlaExempt(t, stages)) return false;
+    const sla = calculateProcessSLA(t, stages, now);
     return sla.isOverdue;
   }).length;
 
