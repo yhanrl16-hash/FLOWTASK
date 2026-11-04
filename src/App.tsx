@@ -871,8 +871,8 @@ export function App() {
       ...current,
       comments:[{
         id:uniqueId,
-        authorId:currentUser.id,
         authorName:currentUser.name,
+        authorId:currentUser.id,
         authorRole:currentUser.role,
         content:`[COMENTÁRIO GERADO — ${model}]\n${content.trim()}`,
         createdAt:timestamp,

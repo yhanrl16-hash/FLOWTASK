@@ -16,7 +16,6 @@ import { NewBadge, useNewFeatures } from './NewBadge';
 import { AdministrativeCancellationOverview } from './AdministrativeCancellationOverview';
 import React, { useState } from 'react';
 import {useSessionDraftState} from '../hooks/useSessionDraftState';
-import {canDeleteProcessComment,deleteProcessComment} from '../utils/deleteProcessComment';
 import {
   X,
   Clock,
@@ -86,6 +85,7 @@ import { validateInspectionPhotoDate, formatBRL } from '../utils/processCalculat
 import { exportProcessFullPDF, exportArchiveRemittancePDF } from '../utils/processPdfExport';
 import {collectFormCharges,exportAdministrativeCostsFormPDF} from '../utils/administrativeCostsFormPdf';
 import { ProcessStandardCommentCard } from './ProcessStandardCommentCard';
+import {canDeleteProcessComment,deleteProcessComment} from '../utils/deleteProcessComment';
 import {COMMISSION_SALE_CANCELLATION_OBSERVATION,COMMISSION_SALE_CANCELLATION_PREFIX,hasCommissionSaleCancellationObservation,hasCurrentProcessApproval} from '../utils/commissionSaleCancellationObservation';
 
 interface ProcessDetailModalProps {
@@ -140,6 +140,7 @@ export const ProcessDetailModal: React.FC<ProcessDetailModalProps> = ({
   const [createAsPending, setCreateAsPending] = useSessionDraftState(currentUser.id,draftScope,'createAsPending',false);
   const [replyingToCommentId, setReplyingToCommentId] = useSessionDraftState<string | null>(currentUser.id,draftScope,'replyingToCommentId',null);
   const [replyText, setReplyText] = useSessionDraftState(currentUser.id,draftScope,'replyText','');
+  const [commentDeletionError,setCommentDeletionError]=useState('');
 
   const [showAddPendingModal, setShowAddPendingModal] = useSessionDraftState(currentUser.id,draftScope,'showAddPendingModal',false);
   const [newPendingDesc, setNewPendingDesc] = useSessionDraftState(currentUser.id,draftScope,'newPendingDesc','');
@@ -222,7 +223,92 @@ export const ProcessDetailModal: React.FC<ProcessDetailModalProps> = ({
     };
   };
 
-  const [commentDeletionError,setCommentDeletionError]=useState('');
+  const handleAddComment = (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!commentText.trim()) return;
+
+    const mentionsList: string[] = [];
+    if (commentMention) mentionsList.push(commentMention);
+
+    const newComment: CommentItem = {
+      id: `comm-${Date.now()}`,
+      authorName: currentUser.name,
+      authorId: currentUser.id,
+      authorRole: currentUser.role,
+      content: commentText.trim(),
+      createdAt: new Date().toISOString(),
+      isResolved: false,
+      mentions: mentionsList.length > 0 ? mentionsList : undefined,
+    };
+
+    let updatedPendings = [...task.pendings];
+    if (createAsPending) {
+      updatedPendings.push({
+        id: `pend-${Date.now()}`,
+        description: `[Gerado por comentário] ${commentText.trim()}`,
+        assignee: commentMention || task.currentAssignee,
+        createdAt: new Date().toISOString(),
+        deadline: new Date(Date.now() + 48 * 3600 * 1000).toISOString(),
+        status: 'pendente',
+        stageId: task.currentStageId,
+        stageName: currentStage?.name,
+      });
+    }
+
+    const updatedTask: ProcessTask = {
+      ...task,
+      comments: [newComment, ...task.comments],
+      pendings: updatedPendings,
+      auditLogs: [
+        recordAudit('Comentário Adicionado', undefined, commentText.substring(0, 60)),
+        ...task.auditLogs,
+      ],
+    };
+
+    onUpdateTask(updatedTask);
+    setCommentText('');
+    setCommentMention('');
+    setCreateAsPending(false);
+  };
+
+  const handleAddReply = (parentId: string) => {
+    if (!replyText.trim()) return;
+
+    const replyItem: CommentItem = {
+      id: `rep-${Date.now()}`,
+      authorName: currentUser.name,
+      authorId: currentUser.id,
+      authorRole: currentUser.role,
+      content: replyText.trim(),
+      createdAt: new Date().toISOString(),
+      isResolved: false,
+      parentId,
+    };
+
+    const updatedComments = task.comments.map((c) => {
+      if (c.id === parentId) {
+        return {
+          ...c,
+          replies: [...(c.replies || []), replyItem],
+        };
+      }
+      return c;
+    });
+
+    const updatedTask: ProcessTask = {
+      ...task,
+      comments: updatedComments,
+      auditLogs: [
+        recordAudit('Resposta a Comentário', undefined, replyText.substring(0, 60)),
+        ...task.auditLogs,
+      ],
+    };
+
+    onUpdateTask(updatedTask);
+    setReplyingToCommentId(null);
+    setReplyText('');
+  };
+
   const handleDeleteComment=(commentId:string,replyId?:string)=>{
     const parent=task.comments.find(comment=>comment.id===commentId);
     if(!parent || !canDeleteProcessComment(parent,currentUser,replyId)){
@@ -778,8 +864,8 @@ export const ProcessDetailModal: React.FC<ProcessDetailModalProps> = ({
   const handleInsertStandardComment = (commentContent: string) => {
     const newComment: CommentItem = {
       id: `comm-std-${Date.now()}`,
-      authorId: currentUser.id,
       authorName: currentUser.name,
+      authorId: currentUser.id,
       authorRole: currentUser.role,
       content: commentContent,
       createdAt: new Date().toISOString(),
@@ -1626,7 +1712,7 @@ export const ProcessDetailModal: React.FC<ProcessDetailModalProps> = ({
               </form>
 
               <div className="space-y-3">
-                {commentDeletionError&&<p role="alert" className="rounded-lg border border-rose-200 bg-rose-50 p-3 text-xs font-semibold text-rose-800">{commentDeletionError}</p>}
+                {commentDeletionError&&<p role="alert" className="rounded-lg bg-rose-50 p-3 text-xs text-rose-800">{commentDeletionError}</p>}
                 {task.comments.length === 0 ? (
                   <div className="p-8 text-center bg-white rounded-xl border border-slate-200 text-xs text-slate-400">
                     Nenhum comentário registrado ainda neste processo.
@@ -1660,8 +1746,13 @@ export const ProcessDetailModal: React.FC<ProcessDetailModalProps> = ({
                         </div>
 
                         <div className="flex flex-wrap items-center gap-2">
+                          {canDeleteProcessComment(comment,currentUser)&&<button type="button"
+                            aria-label={'Excluir comentário de '+comment.authorName}
+                            onClick={()=>handleDeleteComment(comment.id)}
+                            className="inline-flex items-center gap-1 rounded px-2 py-1 text-[11px] font-semibold text-rose-700 hover:bg-rose-50 focus-visible:outline focus-visible:outline-2 focus-visible:outline-rose-500">
+                            <Trash2 className="h-3.5 w-3.5"/> Excluir
+                          </button>}
                         <button
-                          type="button"
                           onClick={() => handleToggleCommentResolved(comment.id)}
                           className={`text-[11px] font-semibold px-2 py-0.5 rounded transition cursor-pointer ${
                             comment.isResolved
@@ -1671,13 +1762,6 @@ export const ProcessDetailModal: React.FC<ProcessDetailModalProps> = ({
                         >
                           {comment.isResolved ? '✓ Resolvido' : 'Marcar como Resolvido'}
                         </button>
-                        {canDeleteProcessComment(comment,currentUser)&&<button
-                          type="button"
-                          aria-label={'Excluir comentário de '+comment.authorName}
-                          title="Excluir comentário"
-                          onClick={()=>handleDeleteComment(comment.id)}
-                          className="inline-flex items-center gap-1 rounded px-2 py-1 text-[11px] font-semibold text-rose-700 hover:bg-rose-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-rose-700"
-                        ><Trash2 className="h-3.5 w-3.5"/> Excluir</button>}
                         </div>
                       </div>
 
@@ -1695,13 +1779,12 @@ export const ProcessDetailModal: React.FC<ProcessDetailModalProps> = ({
                                   <span className="text-slate-400 font-mono text-[10px]">
                                     {formatDateTime(reply.createdAt)}
                                   </span>
-                                  {canDeleteProcessComment(comment,currentUser,reply.id)&&<button
-                                    type="button"
+                                  {canDeleteProcessComment(comment,currentUser,reply.id)&&<button type="button"
                                     aria-label={'Excluir resposta de '+reply.authorName}
-                                    title="Excluir resposta"
                                     onClick={()=>handleDeleteComment(comment.id,reply.id)}
-                                    className="inline-flex items-center gap-1 rounded px-1.5 py-1 text-[10px] font-semibold text-rose-700 hover:bg-rose-100 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-rose-700"
-                                  ><Trash2 className="h-3 w-3"/> Excluir</button>}
+                                    className="inline-flex items-center gap-1 rounded px-2 py-1 font-semibold text-rose-700 hover:bg-rose-100">
+                                    <Trash2 className="h-3 w-3"/> Excluir
+                                  </button>}
                                 </div>
                               </div>
                               <p className="text-xs text-slate-700 leading-relaxed">{reply.content}</p>

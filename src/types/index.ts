@@ -56,7 +56,7 @@ export interface AttachmentItem {
 
 export interface CommentItem {
   id: string;
-  /** ID da conta autora; comentários antigos podem não possuir este campo. */
+  /** ID autenticado do autor; comentários legados não têm esse identificador. */
   authorId?: string;
   authorName: string;
   authorRole: string;
@@ -510,7 +510,7 @@ export interface ProcessTask {
   notes?: string;
   generatedProcessComment?: string; // Comentário padronizado do processo
   generatedPaymentComment?: string; // Comentário padronizado de pagamento (tesouraria)
-  /** IDs de comentários/respostas excluídos, para evitar retorno por gravações antigas. */
+  /** IDs de comentários/respostas excluídos; impede reaparecimento após sincronização. */
   deletedCommentIds?: string[];
   generatedFinancialComments?: Record<string,string>; // Comentários contábeis personalizados por modelo; preservados sem regeneração
   currentStageId: string;

@@ -28,7 +28,7 @@ export async function saveSharedProcess(task:ProcessTask, existing=false, actor=
    if(!snapshot.exists())throw new Error('O processo foi excluído em outra sessão.');
    const current=snapshot.data().task as ProcessTask;
    const serverRemittances=current.remittances||[];
-   const routingIds=new Set([...serverRemittances.map(row=>row.id),...(current.auditLogs||[]).filter(row=>(row.action==='Responsáveis por função'||row.action==='Padronização de identificação'||row.action==='Edição de identificação'||row.action==='Conclusão registrada'||row.action==='Comentário excluído'||row.action==='Resposta excluída')).map(row=>row.id)]);
+   const routingIds=new Set([...serverRemittances.map(row=>row.id),...(current.auditLogs||[]).filter(row=>(row.action==='Responsáveis por função'||row.action==='Padronização de identificação'||row.action==='Edição de identificação'||row.action==='Conclusão registrada'||row.action==='Comentário excluído'||row.action==='Resposta excluída'||row.action==='Comentário Excluído'||row.action==='Resposta Excluída')).map(row=>row.id)]);
    const preserveCompletion=current.completionRegistration&&payload.task.completionRegistration?.registeredAt!==current.completionRegistration.registeredAt?{completionRegistration:current.completionRegistration,currentStageId:current.currentStageId,currentStageStartedAt:current.currentStageStartedAt,currentStageDeadlineAt:current.currentStageDeadlineAt,timers:current.timers,history:current.history}:{};
    const auditLogs=[...(current.auditLogs||[]).filter(row=>routingIds.has(row.id)),...(payload.task.auditLogs||[]).filter(row=>!routingIds.has(row.id))];
    const commentUpdates=mergeDeletedProcessComments(current,payload.task);
