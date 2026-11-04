@@ -6,6 +6,8 @@ const faces: [number, number, string][] = [[0,1,'#ed4a37'],[0,-1,'#ff972c'],[1,1
 const moves: Move[] = [0,2,4,1,3,5,2,0,4,3,1,2].map((face, i) => ({ axis: faces[face][0], layer: faces[face][1], direction: i % 3 === 1 ? -1 : 1 }));
 const TURN_MS = 300;
 const CUBE_GAP = 0.025;
+/** Cubo 25% menor nas duas utilizações de FlowtaskLoading (carregamento e barra lateral). */
+export const LOADING_CUBE_VISUAL_SCALE = 0.75;
 export const LOADING_CUBE_CYCLE_MS = moves.length * TURN_MS;
 const ease = (value: number) => { const t = Math.max(0, Math.min(1, value)); return t*t*(3-2*t); };
 function rotate(vector: Vector, axis: number, angle: number): Vector {
@@ -55,7 +57,7 @@ export function startLoadingCube(canvas: HTMLCanvasElement, name: HTMLElement, f
   if(canvas.width!==Math.round(width*ratio)||canvas.height!==height*ratio){canvas.width=Math.round(width*ratio);canvas.height=height*ratio;}
   ctx.setTransform(ratio,0,0,ratio,0,0);ctx.clearRect(0,0,width,height);
   name.style.opacity=String(media.matches?1:phase.name);name.style.transform=`translateY(${media.matches?0:18*(1-phase.name)}px)`;
-  const scale=Math.min(58,(width-24)/4.6);
+  const scale=Math.min(58,(width-24)/4.6)*LOADING_CUBE_VISUAL_SCALE;
    const completed=Math.floor(phase.turns);
    // Keep the previous cube state across sequence boundaries: no snap or fade.
    while(completedTurns<completed) {
