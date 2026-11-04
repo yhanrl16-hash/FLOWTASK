@@ -6,6 +6,7 @@ import {WorkflowParticipantAssignments} from './WorkflowParticipantAssignments';
 import {ProcessCustomFields} from './ProcessCustomFields';
 import {formatCpfCnpj} from '../utils/cpfCnpj';
 import {uploadProcessAttachment} from '../services/driveAttachments';
+import {formatBoletoIptuFilename,normalizeAttachmentFilename} from '../utils/attachmentFilename';
 import {CollaborativeProcessScope} from './CollaborativeProcessScope';
 import {InstallmentMaintenanceView} from './InstallmentMaintenanceView';
 import { NewBadge, useNewFeatures } from './NewBadge';
@@ -146,9 +147,24 @@ export const ProcessDetailModal: React.FC<ProcessDetailModalProps> = ({
 
   const [showAddDocModal, setShowAddDocModal] = useSessionDraftState(currentUser.id,draftScope,'showAddDocModal',false);
   const [newDocName, setNewDocName] = useSessionDraftState(currentUser.id,draftScope,'newDocName','');
+  const [documentNameModel,setDocumentNameModel]=useState<'original'|'boleto-iptu'>('original');
+  const [iptuYearFirst,setIptuYearFirst]=useState('');
+  const [iptuYearLast,setIptuYearLast]=useState('');
+  const [iptuQuadra,setIptuQuadra]=useState(task.quadra||'');
+  const [iptuLote,setIptuLote]=useState(task.lote||'');
+  const [iptuObra,setIptuObra]=useState(task.enterprise||'');
+  const [iptuDueDate,setIptuDueDate]=useState('');
   const [selectedDriveFile,setSelectedDriveFile]=useState<File|null>(null);
   const [driveUploading,setDriveUploading]=useState(false);
   const [driveError,setDriveError]=useState('');
+  const getBoletoIptuFilename=()=>formatBoletoIptuFilename({
+    anoInicial:iptuYearFirst,anoFinal:iptuYearLast,
+    quadra:iptuQuadra,lote:iptuLote,obra:iptuObra,vencimento:iptuDueDate
+  },selectedDriveFile?.name||'arquivo.pdf');
+  const boletoIptuPreview=(()=>{
+    if(!selectedDriveFile)return '';
+    try{return getBoletoIptuFilename();}catch{return '';}
+  })();
   const [newDocNotes, setNewDocNotes] = useSessionDraftState(currentUser.id,draftScope,'newDocNotes','');
   const [selectedDocForVersion, setSelectedDocForVersion] = useState<DocumentItem | null>(null);
   const [versionNotes, setVersionNotes] = useSessionDraftState(currentUser.id,draftScope,'versionNotes','');
@@ -356,12 +372,22 @@ export const ProcessDetailModal: React.FC<ProcessDetailModalProps> = ({
   const handleAddDocument = async (e: React.FormEvent) => {
     e.preventDefault();
     if(!selectedDriveFile || driveUploading)return;
-    setDriveUploading(true);setDriveError('');
+    setDriveError('');
+    let filename:string;
     try{
-      const result=await uploadProcessAttachment(selectedDriveFile,task.processNumber);
+      filename=documentNameModel==='boleto-iptu'
+        ? getBoletoIptuFilename()
+        : normalizeAttachmentFilename(newDocName,selectedDriveFile.name);
+    }catch(error){
+      setDriveError(error instanceof Error?error.message:'Nome do documento inválido.');
+      return;
+    }
+    setDriveUploading(true);
+    try{
+      const result=await uploadProcessAttachment(selectedDriveFile,task.processNumber,filename);
       const now=new Date().toISOString();
       const newDoc: DocumentItem & {driveFileId:string;driveUrl:string}={
-        id:'drive-'+result.id,name:selectedDriveFile.name,
+        id:'drive-'+result.id,name:filename,
         fileType:selectedDriveFile.type==='application/pdf'?'pdf':'outro',
         size:(selectedDriveFile.size/1048576).toFixed(2)+' MB',
         uploadedAt:now,uploadedBy:currentUser.name,stageName:currentStage?.name||'Geral',
@@ -370,7 +396,7 @@ export const ProcessDetailModal: React.FC<ProcessDetailModalProps> = ({
         driveFileId:result.id,driveUrl:result.url
       };
       onUpdateTask({...task,documents:[...task.documents,newDoc],auditLogs:[recordAudit('Documento enviado ao Google Drive',undefined,newDoc.name),...task.auditLogs]});
-      setShowAddDocModal(false);setNewDocName('');setNewDocNotes('');setSelectedDriveFile(null);
+      setShowAddDocModal(false);setNewDocName('');setNewDocNotes('');setSelectedDriveFile(null);setDocumentNameModel('original');
     }catch(e){setDriveError(e instanceof Error?e.message:'Falha ao enviar ao Google Drive.');}
     finally{setDriveUploading(false);}
   };
@@ -1823,7 +1849,7 @@ export const ProcessDetailModal: React.FC<ProcessDetailModalProps> = ({
               </div>
 
               {showAddDocModal && (
-                <form onSubmit={handleAddDocument} className="bg-white p-4 rounded-xl border border-indigo-200 shadow-md space-y-3"><label className="block text-xs font-semibold">Selecionar arquivo real (PDF, JPG, PNG, DOCX ou XLSX; até 20 MB)<input type="file" accept=".pdf,.jpg,.jpeg,.png,.docx,.xlsx" required className="mt-2 block w-full text-xs" onChange={e=>{setSelectedDriveFile(e.target.files?.[0]||null);setDriveError('');setNewDocName(e.target.files?.[0]?.name||'');}} /></label>{driveError&&<p role="alert" className="rounded bg-rose-50 p-2 text-xs text-rose-800">{driveError}</p>}
+                <form onSubmit={handleAddDocument} className="bg-white p-4 rounded-xl border border-indigo-200 shadow-md space-y-3"><label className="block text-xs font-semibold">Selecionar arquivo real (PDF, JPG, PNG, DOCX ou XLSX; até 20 MB)<input type="file" accept=".pdf,.jpg,.jpeg,.png,.docx,.xlsx" required className="mt-2 block w-full text-xs" onChange={e=>{setSelectedDriveFile(e.target.files?.[0]||null);setDriveError('');setNewDocName(e.target.files?.[0]?.name||'');setDocumentNameModel('original');}} /></label>{driveError&&<p role="alert" className="rounded bg-rose-50 p-2 text-xs text-rose-800">{driveError}</p>}
                   <div className="flex items-center justify-between pb-2 border-b border-slate-100">
                     <span className="text-xs font-bold text-slate-800">Anexar Novo Arquivo</span>
                     <button
@@ -1834,15 +1860,51 @@ export const ProcessDetailModal: React.FC<ProcessDetailModalProps> = ({
                       <X className="w-4 h-4" />
                     </button>
                   </div>
+                  <div className="space-y-2">
+                    <label className="block text-[11px] font-bold text-slate-600">
+                      Modelo de renomeação
+                    </label>
+                    <select
+                      aria-label="Modelo de renomeação do documento"
+                      value={documentNameModel}
+                      onChange={event=>{setDocumentNameModel(event.target.value as 'original'|'boleto-iptu');setDriveError('');}}
+                      className="w-full rounded-lg border border-slate-300 bg-white p-2 text-xs text-slate-900"
+                    >
+                      <option value="original">Nome original / personalizado</option>
+                      <option value="boleto-iptu">BOLETO IPTU XXXX A XXXX QD XX LT XX (OBRA) VENC. XX-XX-XXXX</option>
+                    </select>
+                    {documentNameModel==='boleto-iptu'&&(
+                      <div className="grid grid-cols-1 gap-2 rounded-lg border border-indigo-100 bg-indigo-50 p-3 sm:grid-cols-2">
+                        <label className="text-[11px] font-semibold text-slate-700">Ano inicial
+                          <input aria-label="Ano inicial IPTU" type="text" inputMode="numeric" maxLength={4} value={iptuYearFirst} onChange={e=>setIptuYearFirst(e.target.value)} placeholder="2026" required className="mt-1 w-full rounded border border-slate-300 bg-white p-2 text-xs text-slate-900"/>
+                        </label>
+                        <label className="text-[11px] font-semibold text-slate-700">Ano final
+                          <input aria-label="Ano final IPTU" type="text" inputMode="numeric" maxLength={4} value={iptuYearLast} onChange={e=>setIptuYearLast(e.target.value)} placeholder="2027" required className="mt-1 w-full rounded border border-slate-300 bg-white p-2 text-xs text-slate-900"/>
+                        </label>
+                        <label className="text-[11px] font-semibold text-slate-700">Quadra
+                          <input aria-label="Quadra IPTU" type="text" value={iptuQuadra} onChange={e=>setIptuQuadra(e.target.value)} required className="mt-1 w-full rounded border border-slate-300 bg-white p-2 text-xs text-slate-900"/>
+                        </label>
+                        <label className="text-[11px] font-semibold text-slate-700">Lote
+                          <input aria-label="Lote IPTU" type="text" value={iptuLote} onChange={e=>setIptuLote(e.target.value)} required className="mt-1 w-full rounded border border-slate-300 bg-white p-2 text-xs text-slate-900"/>
+                        </label>
+                        <label className="text-[11px] font-semibold text-slate-700">Obra
+                          <input aria-label="Obra IPTU" type="text" value={iptuObra} onChange={e=>setIptuObra(e.target.value)} required className="mt-1 w-full rounded border border-slate-300 bg-white p-2 text-xs text-slate-900"/>
+                        </label>
+                        <label className="text-[11px] font-semibold text-slate-700">Vencimento
+                          <input aria-label="Vencimento IPTU" type="date" value={iptuDueDate} onChange={e=>setIptuDueDate(e.target.value)} required className="mt-1 w-full rounded border border-slate-300 bg-white p-2 text-xs text-slate-900"/>
+                        </label>
+                      </div>
+                    )}
+                  </div>
                   <div>
                     <label className="block text-[11px] font-bold text-slate-600 mb-1">
                       Nome do Arquivo *
                     </label>
                     <input
                       type="text"
-                      value={newDocName}
-                      onChange={(e) => setNewDocName(e.target.value)} readOnly
-                      placeholder="Ex: Certidao_Atualizada.pdf"
+                      value={documentNameModel==='boleto-iptu'?boletoIptuPreview:newDocName}
+                      onChange={(e) => setNewDocName(e.target.value)} readOnly={documentNameModel==='boleto-iptu'}
+                      placeholder={documentNameModel==='boleto-iptu'?'Preencha todos os dados do boleto IPTU':'Ex: Certidao_Atualizada.pdf'}
                       className="w-full text-xs p-2 bg-slate-50 border border-slate-300 rounded-lg focus:bg-white"
                       required
                     />
