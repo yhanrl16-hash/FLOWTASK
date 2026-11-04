@@ -9,3 +9,7 @@ A preferência de movimento reduzido mostra um cubo estático. Sem Canvas, um cu
 Arquivos alterados: `src/utils/loadingCube.ts`, `src/components/FlowtaskLoading.tsx`, `tests/loadingCube.test.tsx` e este documento. O favicon do navegador não foi alterado.
 
 Validação: `npm run check`. O teste do cubo verifica movimento contínuo, ausência de revelação de imagem, visibilidade, movimento reduzido e limpeza ao desmontar.
+
+## Dimensão do cubo
+
+O cubo animado foi reduzido **em 25%**, usando `LOADING_CUBE_VISUAL_SCALE = 0.75` em `src/utils/loadingCube.ts`. A mudança é compartilhada pelas **duas apresentações** do componente (`carregamento` e `barra lateral`); mantém o centro geométrico, a proporção das faces, a transparência, o fluxo de movimentos e a legibilidade do nome. O SVG alternativo também usa 129 × 129 px em vez de 172 × 172 px, centralizado na área. O espaço e a duração das telas não foram alterados. Uma mudança futura de tamanho deve preservar as duas apresentações e ser validada pelo teste do cubo.
