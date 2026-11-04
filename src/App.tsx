@@ -44,7 +44,7 @@ import { ProcessDetailModal } from './components/ProcessDetailModal';
 import { NewProcessModal } from './components/NewProcessModal';
 import { StageChangeModal } from './components/StageChangeModal';
 import {watchProcessAssigneeRules} from './services/processAssigneeSettings';
-import {applyProcessAssigneeRule} from './utils/processAssigneeRouting';
+import {applyProcessAssigneeRule,PROCESS_ASSIGNEE_CATEGORIES,selectConfiguredAssignee} from './utils/processAssigneeRouting';
 import type {ProcessAssigneeRules} from './utils/processAssigneeRouting';
 import {isPaymentSchedulingStage,needsPaymentStageDetails,paymentStageAuditDetails,validatePaymentStageDetails} from './utils/paymentStageHandoff';
 import type {PaymentStageDetails} from './utils/paymentStageHandoff';
@@ -134,6 +134,10 @@ export function App() {
     error=>{setAssigneeRulesReady(false);setAssigneeRulesError(error.message);}
   ),[]);
   const currentUser=access.profile;
+  const assignedByCategory=Object.fromEntries(PROCESS_ASSIGNEE_CATEGORIES.flatMap(category=>{
+    const target=assigneeRulesReady?selectConfiguredAssignee(category,assigneeRules,users):null;
+    return target?[[category,{name:target.name,department:target.department}]]:[];
+  }));
   const [auditEnabled,setAuditEnabledState]=useState(false);
   const [auditEvents,setAuditEvents]=useState<AuditEvent[]>([]);
   const [archivedProcesses,setArchivedProcesses]=useState<ArchivedProcess[]>([]);
@@ -1249,6 +1253,7 @@ export function App() {
         <NewProcessModal
           stages={stages}
           users={users}
+          assignedByCategory={assignedByCategory}
           currentUser={currentUser}
           existingCount={tasks.length}
           existingTasks={tasks}
