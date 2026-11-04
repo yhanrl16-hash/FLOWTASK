@@ -1,5 +1,5 @@
 import type {ProcessTask} from '../types';
-import {parseBRL} from './commentInstallments';
+import {parseBRL,moneyExtenso} from './commentInstallments';
 
 /**
  * Modelo de comentários, históricos e arquivo de pagamento.
@@ -116,6 +116,7 @@ export function renderMunicipalFeeTemplate(template:string,original:string,value
  const variables:Record<string,string>={
   TEXTO_PADRAO:original,
   VALOR_FORMATADO:formattedAmount,
+  VALOR_POR_EXTENSO:validAmount?moneyExtenso(amount).toUpperCase():'',
   DATA_FORMATADA:date,
   ...Object.fromEntries(MUNICIPAL_FEE_FIELDS.map(field=>[field.key,values[field.key]?.trim()||''])),
  };
