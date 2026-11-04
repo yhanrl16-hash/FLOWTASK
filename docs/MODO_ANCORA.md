@@ -1,0 +1,58 @@
+# FLOWTASK — Modo Âncora de manutenção
+
+> Complementa o **Modo Castelo de Cartas** definido em [AGENTS.md](../AGENTS.md).
+> Objetivo: impedir regressões silenciosas em correções já identificadas, sem bloquear evoluções legitimamente aprovadas.
+> **Limite:** este é um protocolo de manutenção assistida; não é um bloqueio automático de arquivos, firewall,
+> controle de acesso ou garantia de que toda ferramenta externa cumprirá as orientações. As verificações automatizadas
+> disponíveis detectam apenas os contratos explicitamente testados.
+
+## Diferença entre os dois modos
+
+- **Castelo de Cartas:** antes de mudar, mapear dependências e repercussões; editar minimamente, testar e registrar o resultado.
+- **Âncora:** antes de mudar algo já corrigido, consultar sua âncora, **confirmar no código atual e nos testes** que a correção
+  continua válida e pedir **confirmação explícita do responsável** se a nova alteração for alterar ou retirar aquela regra.
+  Um pedido genérico para "melhorar o layout" não é autorização para desfazer uma âncora de contraste.
+
+## Procedimento obrigatório para mudanças que atinjam uma âncora
+
+1. **Localizar:** consultar este registro, o código atual, os testes e o histórico da alteração antes de editar.
+2. **Confirmar:** verificar a situação real do comportamento protegido (implementado, parcialmente validado ou em falha).
+3. **Comparar:** explicar o que a nova mudança preserva, altera ou remove e quais contratos adjacentes são afetados.
+4. **Autorizar alteração deliberada:** se houver divergência com regra previamente fixada, solicitar aprovação explícita
+   do responsável, descrevendo o impacto antes de substituir o comportamento. Na ausência dessa autorização,
+   manter a regra anterior e propor uma alternativa compatível.
+5. **Executar:** aplicar mudanças pequenas, preferir reutilizar utilitários e adicionar/atualizar testes de regressão.
+6. **Validar:** executar TypeScript, testes relevantes e build; registrar falhas conhecidas sem falsificar sucesso.
+7. **Rastrear:** atualizar âncora afetada com o motivo, decisão, arquivos, testes e commit. Não declarar publicação apenas por haver commit.
+
+**Exceção:** corrigir defeito, erro de segurança ou impossibilidade de compilar não dá autorização automática para apagar
+uma regra protegida. Quando uma nova solicitação do responsável identificar claramente a mudança na regra, esta
+instrução deve ser interpretada de forma compatível com essa solicitação, documentando a decisão.
+
+## Registro inicial de âncoras
+
+| ID | Correção/contrato preservado | Ponto de verificação | Como validar antes de mexer |
+| --- | --- | --- | --- |
+| UI-NOTIF-CONTRAST | Notificações claras devem manter texto principal escuro, descrições legíveis, links com cor distinta e nenhuma opacidade global em itens lidos | `src/components/Navbar.tsx`, `src/index.css` | `tests/anchorContracts.test.ts` e verificação visual da lista lida/não lida |
+| UI-GLASSY-CONTRAST | Fundo escuro exige texto claro; fundo branco exige texto escuro, incluindo placeholders e menus de seleção | `src/index.css`, formulários principais | `tests/layoutContrast.test.tsx` e testes visuais pertinentes |
+| PROCESS-ENTITY | Seleção de loteamento preenche a SPE correspondente, sem duplicar Obra/Loteamento | `src/components/CompanyWorkFields.tsx` | `tests/companyWorks.test.tsx` e validação do vínculo A3/P4 |
+| PROCESS-SLA-APPROVAL | SLA de 48h até aprovação; depois somente duração da etapa, sem vencimento | `src/utils/sla.ts`, painel, relatórios e transições | `tests/slaApprovalBoundary.test.ts` |
+| PROCESS-COMMENT-EDIT | Comentário manual salvo não é sobrescrito por regeneração automática | `src/components/ProcessStandardCommentCard.tsx`, `src/utils/officialProcessComment.ts` | `tests/officialProcessComment.test.tsx` |
+| PROCESS-COMMENT-PATTERNS | Modelos configurados podem ser editados sem sobrescrever comentários históricos | `src/components/CommentPatternSettings.tsx`, `src/services/advancedSettings.ts` | `tests/commentPatternSettings.test.tsx` |
+| PROCESS-TABLE-COLUMNS | Células sem quebra de linha; colunas ajustáveis persistem no navegador | `src/components/ProcessListView.tsx`, `src/index.css` | teste de interface e revisão visual |
+| PROCESS-COMMISSION-NOTE | Processo aprovado exibe orientação de cancelamento manual da venda da comissão, sem cancelar automaticamente | `src/components/ProcessDetailModal.tsx` | `tests/commissionSaleCancellationObservation.test.ts` |
+
+## Registro de alteração de âncora
+
+Ao alterar uma regra acima, documentar no PR ou mensagem de revisão:
+
+- **Âncora/ID:** ...
+- **Estado anterior confirmado:** ...
+- **Mudança solicitada e motivo:** ...
+- **Impacto e compatibilidade:** ...
+- **Confirmação do responsável quando houver alteração do contrato:** ...
+- **Testes executados/resultado:** ...
+- **Commit/PR e estado da publicação:** ...
+
+Este registro **não substitui** revisão humana e não é, sozinho, uma restrição executável. O controle mais confiável
+é a combinação de revisão, testes de regressão e permissões de branch configuradas no GitHub.
