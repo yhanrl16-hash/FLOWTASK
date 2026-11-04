@@ -41,8 +41,8 @@ assert.throws(()=>removeProcessComment(task,{commentId:'absent'},admin,date),/n�
 assert.throws(()=>removeProcessComment(task,{commentId:'c1',replyId:'absent'},admin,date),/não encontrada/);
 
 const modal=readFileSync('src/components/ProcessDetailModal.tsx','utf8');
-assert.match(modal,/window\.confirm\('Deseja realmente excluir '/);
-assert.match(modal,/removeProcessComment\(task,\{commentId,replyId\},currentUser/);
+assert.match(modal,/window\.confirm\(message\)/);
+assert.match(modal,/deleteProcessComment\(task,commentId,currentUser,replyId\)/);
 assert.match(modal,/Excluir comentário de /);
 assert.match(modal,/Excluir resposta de /);
 assert.match(modal,/authorId: currentUser.id/);
