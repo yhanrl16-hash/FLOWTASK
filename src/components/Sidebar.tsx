@@ -97,7 +97,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
   }).length;
 
   const completedCount = tasks.filter((t) => {const st=stages.find(s=>s.id===t.currentStageId);return st?.sidebarGroups?.length ? st.sidebarGroups.includes('completed') : st?.sidebarGroup ? st.sidebarGroup==='completed' : isTaskCompletedOrFinal(t.currentStageId,stages);}).length;
-  const archiveCount = tasks.filter((t)=>isRoutedTo(t, 'archive') || (()=>{const st=stages.find(s=>s.id===t.currentStageId);return st?.sidebarGroups?.length?st.sidebarGroups.includes('archive'):st?.sidebarGroup==='archive'})()).length;
+  const archiveCount = tasks.filter((t)=>t.isArchived || isRoutedTo(t, 'archive') || (()=>{const st=stages.find(s=>s.id===t.currentStageId);return st?.sidebarGroups?.length?st.sidebarGroups.includes('archive'):st?.sidebarGroup==='archive'})()).length;
 
   const navItems: {
     id: NavView;
