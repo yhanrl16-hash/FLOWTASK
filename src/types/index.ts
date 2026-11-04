@@ -56,6 +56,8 @@ export interface AttachmentItem {
 
 export interface CommentItem {
   id: string;
+  /** ID da conta autora; comentários antigos podem não possuir este campo. */
+  authorId?: string;
   authorName: string;
   authorRole: string;
   content: string;
