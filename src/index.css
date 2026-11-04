@@ -1539,3 +1539,52 @@ body { margin: 0; }
   outline:2px solid #4f46e5 !important;
   outline-offset:1px;
 }
+
+
+/* Contrato de contraste do painel de notificações — Âncora UI-NOTIF-CONTRAST.
+   Corrige conflito entre fundo branco e texto claro do Glassy sem afetar os
+   demais painéis escuros. Valores vinculados a classes semânticas específicas. */
+.flowtask-app .ft-notification-panel {
+  background:#ffffff !important;
+  background-color:#ffffff !important;
+  color:#111827 !important;
+  border-color:#cbd5e1 !important;
+  color-scheme:light !important;
+  opacity:1 !important;
+}
+.flowtask-app .ft-notification-panel .ft-notification-header {
+  background-color:#f8fafc !important;
+  border-color:#cbd5e1 !important;
+}
+.flowtask-app .ft-notification-panel .ft-notification-item {
+  background-color:#ffffff !important;
+  opacity:1 !important;
+  border-color:#e2e8f0 !important;
+}
+.flowtask-app .ft-notification-panel .ft-notification-item.font-medium {
+  background-color:#eef2ff !important;
+}
+.flowtask-app .ft-notification-panel :is(.ft-notification-heading,.ft-notification-title) {
+  color:#111827 !important;
+  -webkit-text-fill-color:#111827 !important;
+}
+.flowtask-app .ft-notification-panel .ft-notification-message {
+  color:#334155 !important;
+  -webkit-text-fill-color:#334155 !important;
+}
+.flowtask-app .ft-notification-panel .ft-notification-read {
+  color:#475569 !important;
+  -webkit-text-fill-color:#475569 !important;
+}
+.flowtask-app .ft-notification-panel .ft-notification-link {
+  color:#3730a3 !important;
+  -webkit-text-fill-color:#3730a3 !important;
+}
+.flowtask-app .ft-notification-panel .ft-notification-link:hover {
+  color:#312e81 !important;
+  -webkit-text-fill-color:#312e81 !important;
+}
+.flowtask-app .ft-notification-panel :is(.ft-notification-link,.ft-notification-read):focus-visible {
+  outline:2px solid #4338ca !important;
+  outline-offset:2px;
+}
