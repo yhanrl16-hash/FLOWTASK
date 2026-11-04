@@ -10,6 +10,7 @@ const task={
  customFields:{Venda:'3810'},
 } as unknown as ProcessTask;
 const defaults=defaultMunicipalFeeValues(task);
+assert.equal(defaults.fornecedor,'Cliente Exemplo','Titular deve vir pré-selecionado como fornecedor');
 assert.equal(defaults.descricaoInsumo,'');
 assert.equal(defaults.descricaoTaxa,'','Natureza não deve ser presumida');
 assert.equal(defaults.venda,'3810');
