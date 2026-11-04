@@ -43,6 +43,8 @@ import { ProcessListView } from './components/ProcessListView';
 import { ProcessDetailModal } from './components/ProcessDetailModal';
 import { NewProcessModal } from './components/NewProcessModal';
 import { StageChangeModal } from './components/StageChangeModal';
+import {isPaymentSchedulingStage,needsPaymentStageDetails,paymentStageAuditDetails,validatePaymentStageDetails} from './utils/paymentStageHandoff';
+import type {PaymentStageDetails} from './utils/paymentStageHandoff';
 import { TransferModal } from './components/TransferModal';
 import { StageManagerModal } from './components/StageManagerModal';
 import { ReportsView } from './components/ReportsView';
@@ -548,14 +550,25 @@ export function App() {
     newStageId: string,
     reason: string,
     comment: string,
-    newAssigneeName?: string
-  ) => {
-    if (!taskForStageChange) return;
-    if (!authorizeProcessAction(currentUser, 'approve')) { window.alert('Você não possui permissão para esta operação. Solicite autorização ao administrador.'); return; }
+    newAssigneeName?: string,
+    paymentDetails?: PaymentStageDetails
+  ):boolean => {
+    if (!taskForStageChange) return false;
+    if (!authorizeProcessAction(currentUser, 'approve')) { window.alert('Você não possui permissão para esta operação. Solicite autorização ao administrador.'); return false; }
 
     const task = taskForStageChange;
     const currentStage = stages.find((s) => s.id === task.currentStageId);
     const newStage = stages.find((s) => s.id === newStageId);
+    if(!newStage || newStageId===task.currentStageId)return false;
+    const requiresPaymentDetails=needsPaymentStageDetails(task.currentStageId,newStage);
+    const paymentInformation=requiresPaymentDetails
+      ?{paymentDate:paymentDetails?.paymentDate?.trim()||'',paymentProcessNumber:paymentDetails?.paymentProcessNumber?.trim()||''}
+      :undefined;
+    if(paymentInformation){
+      const error=validatePaymentStageDetails(paymentInformation);
+      if(error){window.alert(error);return false;}
+    }
+    const paymentNote=paymentInformation?paymentStageAuditDetails(paymentInformation):'';
 
     const nowIso = new Date().toISOString();
     const newDeadlineIso = new Date(Date.now() + SLA_MS).toISOString();
@@ -599,7 +612,7 @@ export function App() {
       previousStageName: currentStage?.name || '',
       newStageName: newStage?.name || '',
       reason,
-      comment: comment || undefined,
+      comment: [comment.trim(),paymentNote].filter(Boolean).join(' | ')||undefined,
       previousTimerDurationMs: elapsedMs,
       completedOnTime: priorHadSla ? !wasOverdue : undefined,
       previousDeadline: priorHadSla ? task.currentStageDeadlineAt : undefined,
@@ -615,7 +628,7 @@ export function App() {
       action: 'Mudança de Etapa',
       previousValue: `${currentStage?.name} (${!priorHadSla ? 'TEMPO REGISTRADO, SEM SLA' : wasOverdue ? 'COM ATRASO' : 'NO PRAZO'})`,
       newValue: `${newStage?.name} (${nextHasSla ? 'Novo SLA 48h iniciado' : 'Registro de tempo sem vencimento'})`,
-      details: reason,
+      details: [reason,paymentNote].filter(Boolean).join(' | '),
     };
 
     const newComments = [...task.comments];
@@ -637,6 +650,10 @@ export function App() {
 
     const updatedTask: ProcessTask = {
       ...task,
+      ...(paymentInformation?{
+        paymentDate:paymentInformation.paymentDate,
+        paymentProcessNumber:paymentInformation.paymentProcessNumber,
+      }:{}),
       currentStageId: newStageId,
       slaPause: {totalPausedMs:0},
       currentStageStartedAt: nowIso,
@@ -653,7 +670,7 @@ export function App() {
 
     const updatedTaskList = tasks.map((t) => (t.id === task.id ? updatedTask : t));
     setTasks(updatedTaskList);
-    recordProcessAudit(task,'Mudança de Etapa',currentStage?.name||'',newStage?.name||'',reason);
+    recordProcessAudit(task,'Mudança de Etapa',currentStage?.name||'',newStage?.name||'',[reason,paymentNote].filter(Boolean).join(' | '));
     triggerAutoSyncIfEnabled(updatedTaskList);
 
     const newNotif: NotificationItem = {
@@ -662,7 +679,7 @@ export function App() {
       processNumber: task.processNumber,
       type: 'stage_change',
       title: nextHasSla ? 'Etapa Alterada (Novo Timer 48h)' : 'Etapa Alterada (Registro de Tempo, sem SLA)',
-      message: `Processo ${task.processNumber} avançou para "${newStage?.name}". Responsável: ${assignee}.`,
+      message: `Processo ${task.processNumber} avançou para "${newStage?.name}". Responsável: ${assignee}.${paymentNote?' '+paymentNote+'.':''}`,
       createdAt: nowIso,
       read: false,
       severity: 'info',
@@ -673,6 +690,7 @@ export function App() {
     const targetView: NavView = targetGroup==='processes'?'all_tasks':(['payments','approvals','completed','archive'].includes(targetGroup)?targetGroup as NavView:`category:${encodeURIComponent(targetGroup)}` as NavView);
     setCurrentView(targetView);
     setTaskForStageChange(null);
+    return true;
   };
 
   const handleConfirmTransfer = (newAssigneeName: string, reason: string, participantId?: string) => {
@@ -777,6 +795,7 @@ export function App() {
     if(!authorizeProcessAction(currentUser,'approve'))throw Error('Sem permissão para mudar etapas.');
     const destination=stages.find(stage=>stage.id===stageId);
     if(!destination)throw Error('Etapa de destino não encontrada.');
+    if(isPaymentSchedulingStage(destination))throw Error('Para encaminhar à etapa de pagamento, altere cada processo individualmente e informe a data prevista e o número do processo de pagamento.');
     const results=await advanceSharedProcesses(ids,destination,stages,currentUser,reason);
     return results;
   };
