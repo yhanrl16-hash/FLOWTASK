@@ -1507,3 +1507,35 @@ body { margin: 0; }
   color:#cbd5e1 !important;
   opacity:.78 !important;
 }
+
+
+/* Stage transition dialog intentionally stays light.
+   Stronger than global Glassy input overrides so editable values and
+   placeholders can never become white-on-white or dark-on-dark. */
+.ft-stage-change-modal {
+  background-color:#ffffff !important;
+  color:#172033 !important;
+  color-scheme:light !important;
+}
+.ft-stage-change-modal :is(input.ft-stage-change-field,textarea.ft-stage-change-field,select.ft-stage-change-field) {
+  background:#ffffff !important;
+  background-color:#ffffff !important;
+  color:#111827 !important;
+  -webkit-text-fill-color:#111827 !important;
+  border:1px solid #94a3b8 !important;
+  color-scheme:light !important;
+  opacity:1 !important;
+}
+.ft-stage-change-modal :is(input.ft-stage-change-field,textarea.ft-stage-change-field)::placeholder {
+  color:#475569 !important;
+  -webkit-text-fill-color:#475569 !important;
+  opacity:1 !important;
+}
+.ft-stage-change-modal select.ft-stage-change-field option {
+  background:#ffffff !important;
+  color:#111827 !important;
+}
+.ft-stage-change-modal :is(input.ft-stage-change-field,textarea.ft-stage-change-field,select.ft-stage-change-field):focus-visible {
+  outline:2px solid #4f46e5 !important;
+  outline-offset:1px;
+}
