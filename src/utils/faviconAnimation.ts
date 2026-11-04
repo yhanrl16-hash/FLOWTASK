@@ -1,55 +1,64 @@
-// Animate the tab icon as PNG frames: SVG favicon animation is not universal.
+import {BRAND_IMAGE_CHANGED, BRAND_IMAGE_KEY, readBrandImage} from './brandImage';
+
+/**
+ * Alterna o símbolo FLOWTASK com o cubo na aba a cada 6s.
+ * Não depende do estado de autenticação e respeita movimento reduzido.
+ */
+export const FAVICON_ALTERNATION_MS = 6_000;
+
 export function startFaviconAnimation() {
   const link = document.querySelector<HTMLLinkElement>('link[rel="icon"]');
   if (!link || !window.matchMedia) return () => {};
-  const staticHref = link.href;
-  const staticType = link.type;
+  const originalHref = link.href;
+  const originalType = link.type;
+  const cubeHref = new URL('/favicon-cube.svg', originalHref).href;
   const motion = window.matchMedia('(prefers-reduced-motion: reduce)');
-  const canvas = document.createElement('canvas');
-  canvas.width = canvas.height = 32;
-  const ctx = canvas.getContext('2d');
-  if (!ctx) return () => {};
-  const image = new Image();
   let timer: ReturnType<typeof setInterval> | undefined;
-  let ready = false;
-  let frame = 0;
   let disposed = false;
-  const stop = () => {
+  let showingCube = false;
+
+  const logo = () => {
+    const custom = readBrandImage();
+    link.href = custom ?? originalHref;
+    link.type = custom ? 'image/png' : originalType;
+    showingCube = false;
+  };
+  const toggle = () => {
+    if (showingCube) logo();
+    else {
+      link.href = cubeHref;
+      link.type = 'image/svg+xml';
+      showingCube = true;
+    }
+  };
+  const stopTimer = () => {
     if (timer !== undefined) clearInterval(timer);
     timer = undefined;
-    link.href = staticHref;
-    link.type = staticType;
-  };
-  const draw = () => {
-    const phase = (frame++ % 24) / 24 * Math.PI * 2;
-    ctx.clearRect(0, 0, 32, 32);
-    ctx.save();
-    ctx.translate(16, 16 + Math.sin(phase) * 0.6);
-    ctx.scale(0.94, 0.94);
-    ctx.filter = `brightness(${1.08 + Math.sin(phase) * 0.08})`;
-    ctx.drawImage(image, -16, -16, 32, 32);
-    ctx.restore();
-    try {
-      link.type = 'image/png';
-      link.href = canvas.toDataURL('image/png');
-    } catch { stop(); }
   };
   const sync = () => {
-    stop();
-    if (disposed || !ready || motion.matches || document.hidden) return;
-    timer = setInterval(draw, 160);
-    draw();
+    stopTimer();
+    logo();
+    if (disposed || motion.matches || document.hidden) return;
+    timer = setInterval(toggle, FAVICON_ALTERNATION_MS);
   };
-  image.onload = () => { ready = true; sync(); };
-  image.onerror = stop;
+  const onStorage = (event: StorageEvent) => {
+    if (event.key === BRAND_IMAGE_KEY) sync();
+  };
+
   motion.addEventListener('change', sync);
   document.addEventListener('visibilitychange', sync);
-  image.src = staticHref;
+  window.addEventListener(BRAND_IMAGE_CHANGED, sync);
+  window.addEventListener('storage', onStorage);
+  sync();
+
   return () => {
     disposed = true;
-    stop();
-    image.onload = image.onerror = null;
+    stopTimer();
+    link.href = originalHref;
+    link.type = originalType;
     motion.removeEventListener('change', sync);
     document.removeEventListener('visibilitychange', sync);
+    window.removeEventListener(BRAND_IMAGE_CHANGED, sync);
+    window.removeEventListener('storage', onStorage);
   };
 }
