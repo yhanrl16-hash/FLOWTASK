@@ -18,14 +18,14 @@ function extensionOf(originalName: string): string {
   return extension;
 }
 
-function normalizePart(value: string, title: string): string {
+function normalizePart(value: string, title: string, uppercase = true): string {
   const normalized = value.normalize('NFKC').trim()
     .replace(/[\\/:*?"<>|\u0000-\u001F]/g, ' ')
-    .replace(/\s+/g, ' ').replace(/[. ]+$/g, '').toUpperCase();
+    .replace(/\s+/g, ' ').replace(/[. ]+$/g, '');
   if (!normalized || normalized.length > 100 || normalized === '.' || normalized === '..') {
     throw Error('Informe ' + title + ' válido(a).');
   }
-  return normalized;
+  return uppercase ? normalized.toUpperCase() : normalized;
 }
 
 /** Aplica o nome escolhido preservando o tipo real do anexo selecionado. */
@@ -37,7 +37,7 @@ export function normalizeAttachmentFilename(desiredName: string, originalName: s
     throw Error('A extensão informada não corresponde ao arquivo selecionado.');
   }
   const stem = requestedExtension ? candidate.slice(0, -requestedExtension.length - 1) : candidate;
-  return normalizePart(stem, 'um nome de arquivo') + '.' + extension;
+  return normalizePart(stem, 'um nome de arquivo', false) + '.' + extension;
 }
 
 /** BOLETO IPTU XXXX A XXXX QD XX LT XX (OBRA) VENC. DD-MM-AAAA.pdf */
