@@ -6,7 +6,8 @@ import {CommentManualFields} from './CommentManualFields';
 import type {ProcessTask} from '../types';
 import {integerExtenso,moneyExtenso,parseBRL,describeInstallments} from '../utils/commentInstallments';
 import {VARIABLES,loadAdvancedSettings,renderConfiguredTemplate} from '../services/advancedSettings';
-import { useSessionDraftState } from '../hooks/useSessionDraftState';
+import { useSessionDraftState,readSessionDraft,writeSessionDraft } from '../hooks/useSessionDraftState';
+import {defaultMunicipalFeeValues} from '../utils/municipalTransferFee';
 
 export const CommentGeneratorView:React.FC<{tasks:ProcessTask[];userId:string}>=({tasks,userId})=>{
  const draftScope='comment-generator';
@@ -71,7 +72,16 @@ export const CommentGeneratorView:React.FC<{tasks:ProcessTask[];userId:string}>=
   <header><h1 className="text-2xl font-bold text-slate-900">Gerador de Comentários</h1><p className="mt-1 text-sm text-slate-600">Crie comentários para processos e pagamentos usando os dados cadastrados. Nenhum comentário é gravado automaticamente no processo.</p></header>
   <section className="rounded-xl border bg-white p-5 space-y-4">
    <div className="grid gap-3 md:grid-cols-2">
-    <label className="text-sm font-semibold">Processo<SearchableSelect className="mt-1 block w-full rounded-lg border p-2" value={taskId} onChange={e=>{setTaskId(e.target.value);setCustom('');setTemplateMode(false);setDrafts({});setConfirmed({});}}><option value="">Selecione um processo</option>{tasks.map(t=><option key={t.id} value={t.id}>{t.processNumber} — {t.clientName}</option>)}</SearchableSelect></label>
+    <label className="text-sm font-semibold">Processo<SearchableSelect className="mt-1 block w-full rounded-lg border p-2" value={taskId} onChange={e=>{
+      const nextId=e.target.value;
+      const chosen=tasks.find(task=>task.id===nextId);
+      if(chosen){
+       const scope='municipal-fee:'+chosen.id;
+       const existing=readSessionDraft(userId,scope,'values',defaultMunicipalFeeValues(chosen));
+       writeSessionDraft(userId,scope,'values',{...existing,fornecedor:chosen.clientName?.trim()||'',uf:''});
+      }
+      setTaskId(nextId);setCustom('');setTemplateMode(false);setDrafts({});setConfirmed({});
+     }}><option value="">Selecione um processo</option>{tasks.map(t=><option key={t.id} value={t.id}>{t.processNumber} — {t.clientName}</option>)}</SearchableSelect></label>
     <label className="text-sm font-semibold">Modelo de comentário<SearchableSelect className="mt-1 block w-full rounded-lg border p-2" value={model} onChange={e=>{setModel(e.target.value);setCustom('');setTemplateMode(false);setDrafts({});setConfirmed({});}}>{models.map(([id,label])=><option key={id} value={id}>{label}</option>)}</SearchableSelect></label>
    </div>
    {model==='advanced_filter'?<AdvancedFilterGenerator userId={userId}/>:model==='municipal_title_fee'?<MunicipalTitleFeeGenerator key={taskId} task={selected} userId={userId}/>:<>
