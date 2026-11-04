@@ -64,7 +64,7 @@ export const StageChangeModal: React.FC<StageChangeModalProps> = ({
 
   return (
     <div className="fixed inset-0 z-50 bg-slate-900/80 backdrop-blur-xs flex items-center justify-center p-3 sm:p-4 overflow-y-auto">
-      <div className="bg-white rounded-2xl shadow-2xl border border-slate-200 w-full max-w-xl overflow-hidden my-auto">
+      <div className="ft-stage-change-modal bg-white rounded-2xl shadow-2xl border border-slate-200 w-full max-w-xl overflow-hidden my-auto">
         <div className="p-4 sm:p-5 border-b border-slate-200 bg-slate-900 text-white flex items-center justify-between">
           <div className="flex items-center gap-2.5">
             <div className="w-8 h-8 rounded-lg bg-indigo-600 flex items-center justify-center">
@@ -117,7 +117,7 @@ export const StageChangeModal: React.FC<StageChangeModalProps> = ({
             <SearchableSelect
               value={selectedStageId}
               onChange={(e) => setSelectedStageId(e.target.value)}
-              className="w-full text-xs p-2.5 bg-slate-50 border border-slate-300 rounded-lg focus:bg-white focus:ring-2 focus:ring-indigo-500 font-bold text-indigo-700"
+              className="ft-stage-change-field w-full text-xs p-2.5 bg-white border border-slate-300 rounded-lg focus:ring-2 focus:ring-indigo-500 font-bold text-slate-900"
             >
               {stages.map((stage) => (
                 <option key={stage.id} value={stage.id} disabled={stage.id === task.currentStageId}>
@@ -149,7 +149,7 @@ export const StageChangeModal: React.FC<StageChangeModalProps> = ({
                 setError('');
               }}
               placeholder="Ex: Documentação conferida e aprovada sem divergências..."
-              className="w-full text-xs p-2.5 bg-slate-50 border border-slate-300 rounded-lg focus:bg-white focus:ring-2 focus:ring-indigo-500"
+              className="ft-stage-change-field w-full text-xs p-2.5 bg-white border border-slate-300 rounded-lg focus:ring-2 focus:ring-indigo-500 text-slate-900 placeholder:text-slate-500"
               required
             />
           </div>
@@ -163,7 +163,7 @@ export const StageChangeModal: React.FC<StageChangeModalProps> = ({
               onChange={(e) => setComment(e.target.value)}
               placeholder="Notas adicionais para a próxima etapa..."
               rows={2}
-              className="w-full text-xs p-2.5 bg-slate-50 border border-slate-300 rounded-lg focus:bg-white"
+              className="ft-stage-change-field w-full text-xs p-2.5 bg-white border border-slate-300 rounded-lg text-slate-900 placeholder:text-slate-500"
             />
           </div>
 
@@ -183,7 +183,7 @@ export const StageChangeModal: React.FC<StageChangeModalProps> = ({
                 <SearchableSelect
                   value={newAssignee}
                   onChange={(e) => setNewAssignee(e.target.value)}
-                  className="w-full text-xs p-2 bg-slate-50 border border-slate-300 rounded-lg"
+                  className="ft-stage-change-field w-full text-xs p-2 bg-white border border-slate-300 rounded-lg text-slate-900"
                 >
                   {users.map((u) => (
                     <option key={u.id} value={u.name}>
