@@ -41,7 +41,12 @@ export function buildUnilateralIptuComment(data:UnilateralCommentValues):string{
    (quantidade===1?' PARCELA':' PARCELAS'));
  }
  let result=parts.join(', ');
- if(data.parcelas?.trim())result+=', COM OS VENCIMENTOS: '+data.parcelas.trim();
+ if(data.parcelas?.trim()){
+  const parcelList=data.parcelas.split(';').map(part=>part.trim()).filter(Boolean);
+  const dated=parcelList.filter(part=>/VENC\.\s*\d{2}\/\d{2}\/\d{4}/i.test(part)).length;
+  const heading=!dated?'PARCELAS':dated===parcelList.length?'COM OS VENCIMENTOS':'PARCELAS E VENCIMENTOS INFORMADOS';
+  result+=', '+heading+': '+data.parcelas.trim();
+ }
  result=result.replace(/[\s,;.]+$/,'')+'.';
  const extra:string[]=[];
  if(data.anoPeriodo?.trim())extra.push('REF. IPTU/TAXAS ANO '+data.anoPeriodo.trim()+'.');
