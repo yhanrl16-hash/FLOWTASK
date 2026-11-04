@@ -59,7 +59,7 @@ const removePrefix=(s:string,re:RegExp)=>normalize(s).replace(re,'').trim();
 export function defaultMunicipalFeeValues(task?:ProcessTask):MunicipalFeeValues {
  const fields=task?.customFields || {};
  return {
-  fornecedor:'',
+  fornecedor:task?.clientName?.trim()||'',
   uf:'',
   descricaoTaxa:'',
   ano:String(new Date().getFullYear()),
