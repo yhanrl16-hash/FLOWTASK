@@ -140,6 +140,14 @@ export function generateOfficialAdministrativeComment(task:ProcessTask):string {
  if(valueLines.length)parts.push('VALORES',...valueLines);
  return parts.join('\n');
 }
+/** Texto editado e salvo é autoritativo: NÃO recalcular, completar nem reformatar.
+ * Sem edição salva, manter a atualização automática dos dados financeiros.
+ */
+export function resolveOfficialProcessComment(task:ProcessTask,generated:string):string {
+ if(task.generatedProcessComment !== undefined) return task.generatedProcessComment;
+ return withAdministrativeDefaultingDate(task,synchronizeAdministrativeCommentFinancials(task,generated));
+}
+
 /** Refresh only monetary lines in an older saved official comment. Preserve manual prose. */
 export function synchronizeAdministrativeCommentFinancials(task:ProcessTask,text:string):string {
  if(task.category!=='Distrato Unilateral'||!text.trim())return text;
