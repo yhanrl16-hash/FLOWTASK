@@ -841,7 +841,10 @@ export function App() {
         details:`${model}: ${content.trim().slice(0,100)}`,
       },...(current.auditLogs||[])],
     };
-    return handleUpdateTask(updatedTask);
+    const updated=tasks.map(task=>task.id===taskId?updatedTask:task);
+    setTasks(updated);
+    triggerAutoSyncIfEnabled(updated);
+    return true;
   };
 
   const handleMarkNotificationAsRead = (id: string) => {
