@@ -27,7 +27,7 @@ import {
   INITIAL_TASKS,
   INITIAL_NOTIFICATIONS,
 } from './data/mockData';
-import { calculateSLA, SLA_MS, isTaskClosed, isTaskCompletedOrFinal } from './utils/sla';
+import { calculateSLA, SLA_MS, isTaskSlaExempt, isStageAfterApproval, isTaskClosed, isTaskCompletedOrFinal } from './utils/sla';
 import { Navbar } from './components/Navbar';
 import { Sidebar, NavView } from './components/Sidebar';
 import {FlowchartsView} from './components/FlowchartsView';
@@ -558,17 +558,19 @@ export function App() {
 
     const nowIso = new Date().toISOString();
     const newDeadlineIso = new Date(Date.now() + SLA_MS).toISOString();
+    const priorHadSla = !isTaskSlaExempt(task, stages);
+    const nextHasSla = !isStageAfterApproval(newStageId, stages) && !isTaskClosed(newStageId, stages);
 
     const prevStarted = new Date(task.currentStageStartedAt).getTime();
     const pausedMs=(task.slaPause?.totalPausedMs||0)+(task.slaPause?.pausedAt?Math.max(0,Date.now()-new Date(task.slaPause.pausedAt).getTime()):0);
     const elapsedMs = Math.max(0, Date.now() - prevStarted - pausedMs);
-    const wasOverdue = elapsedMs > SLA_MS;
+    const wasOverdue = priorHadSla && elapsedMs > SLA_MS;
 
     const updatedTimers = task.timers.map((timer) => {
       if (timer.status === 'em_andamento') {
         return {
           ...timer,
-          status: wasOverdue ? ('concluido_com_atraso' as const) : ('concluido_no_prazo' as const),
+          status: !priorHadSla ? ('concluido_sem_afericao' as const) : wasOverdue ? ('concluido_com_atraso' as const) : ('concluido_no_prazo' as const),
           endedAt: nowIso,
           endedBy: currentUser.name,
           elapsedMs,
@@ -598,9 +600,9 @@ export function App() {
       reason,
       comment: comment || undefined,
       previousTimerDurationMs: elapsedMs,
-      completedOnTime: !wasOverdue,
-      previousDeadline: task.currentStageDeadlineAt,
-      newDeadline: newDeadlineIso,
+      completedOnTime: priorHadSla ? !wasOverdue : undefined,
+      previousDeadline: priorHadSla ? task.currentStageDeadlineAt : undefined,
+      newDeadline: nextHasSla ? newDeadlineIso : undefined,
     };
 
     const newAuditLog = {
@@ -610,8 +612,8 @@ export function App() {
       timestamp: nowIso,
       user: currentUser.name,
       action: 'Mudança de Etapa',
-      previousValue: `${currentStage?.name} (Encerrado ${wasOverdue ? 'COM ATRASO' : 'NO PRAZO'})`,
-      newValue: `${newStage?.name} (Novo Timer 48h iniciado)`,
+      previousValue: `${currentStage?.name} (${!priorHadSla ? 'TEMPO REGISTRADO, SEM SLA' : wasOverdue ? 'COM ATRASO' : 'NO PRAZO'})`,
+      newValue: `${newStage?.name} (${nextHasSla ? 'Novo SLA 48h iniciado' : 'Registro de tempo sem vencimento'})`,
       details: reason,
     };
 
@@ -658,7 +660,7 @@ export function App() {
       taskId: task.id,
       processNumber: task.processNumber,
       type: 'stage_change',
-      title: 'Etapa Alterada (Novo Timer 48h)',
+      title: nextHasSla ? 'Etapa Alterada (Novo Timer 48h)' : 'Etapa Alterada (Registro de Tempo, sem SLA)',
       message: `Processo ${task.processNumber} avançou para "${newStage?.name}". Responsável: ${assignee}.`,
       createdAt: nowIso,
       read: false,
@@ -993,7 +995,7 @@ export function App() {
             <ProcessListView
               onForwardProcesses={canEditProcess(currentUser)?handleForwardProcesses:undefined}
               tasks={tasks.filter((t) => {
-                if (isTaskClosed(t.currentStageId, stages)) return false;
+                if (isTaskSlaExempt(t, stages)) return false;
                 const sla = calculateSLA(t.currentStageStartedAt, now, false, t.slaPause);
                 return sla.isOverdue;
               })}
