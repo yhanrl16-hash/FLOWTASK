@@ -69,7 +69,6 @@ import {
   calculateProcessSLA,
   isStageAfterApproval,
   isTaskSlaExempt,
-  isTaskApproved,
   formatDateTime,
   formatDuration,
   formatCurrency,
@@ -82,7 +81,7 @@ import { validateInspectionPhotoDate, formatBRL } from '../utils/processCalculat
 import { exportProcessFullPDF, exportArchiveRemittancePDF } from '../utils/processPdfExport';
 import {collectFormCharges,exportAdministrativeCostsFormPDF} from '../utils/administrativeCostsFormPdf';
 import { ProcessStandardCommentCard } from './ProcessStandardCommentCard';
-import {COMMISSION_SALE_CANCELLATION_OBSERVATION,COMMISSION_SALE_CANCELLATION_PREFIX,hasCommissionSaleCancellationObservation} from '../utils/commissionSaleCancellationObservation';
+import {COMMISSION_SALE_CANCELLATION_OBSERVATION,COMMISSION_SALE_CANCELLATION_PREFIX,hasCommissionSaleCancellationObservation,hasCurrentProcessApproval} from '../utils/commissionSaleCancellationObservation';
 
 interface ProcessDetailModalProps {
   task: ProcessTask;
@@ -166,7 +165,7 @@ export const ProcessDetailModal: React.FC<ProcessDetailModalProps> = ({
   const postApprovalStage = isStageAfterApproval(task.currentStageId, stages);
   const isSlaActive = !isTaskSlaExempt(task, stages);
   const sla = calculateProcessSLA(task, stages, now);
-  const showCommissionSaleCancellationObservation = isTaskApproved(task, stages);
+  const showCommissionSaleCancellationObservation = hasCurrentProcessApproval(task, stages);
 
   const toggleSlaPause = () => {
     if (!isSlaActive) return;
