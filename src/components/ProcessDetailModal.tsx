@@ -66,7 +66,9 @@ import {
   AdministrativeCancellationData,
 } from '../types';
 import {
-  calculateSLA,
+  calculateProcessSLA,
+  isStageAfterApproval,
+  isTaskSlaExempt,
   formatDateTime,
   formatDuration,
   formatCurrency,
@@ -159,10 +161,12 @@ export const ProcessDetailModal: React.FC<ProcessDetailModalProps> = ({
 
   const currentStage = stages.find((s) => s.id === task.currentStageId);
   const isCompletedStage = isTaskClosed(task.currentStageId, stages);
-  const sla = calculateSLA(task.currentStageStartedAt, now, isCompletedStage, task.slaPause);
+  const postApprovalStage = isStageAfterApproval(task.currentStageId, stages);
+  const isSlaActive = !isTaskSlaExempt(task, stages);
+  const sla = calculateProcessSLA(task, stages, now);
 
   const toggleSlaPause = () => {
-    if (isCompletedStage) return;
+    if (!isSlaActive) return;
     const stamp=new Date().toISOString();
     if(!task.slaPause?.pausedAt){
       const reason=window.prompt('Motivo obrigatório para pausar o SLA desta etapa:')?.trim();
@@ -817,21 +821,23 @@ export const ProcessDetailModal: React.FC<ProcessDetailModalProps> = ({
 
             <div>
               <div className="text-[11px] font-bold text-slate-500 uppercase tracking-wider">
-                PRAZO FINAL (48H)
+                {postApprovalStage ? 'PRAZO DO SLA' : 'PRAZO FINAL (48H)'}
               </div>
               <div className="mt-1 text-xs font-mono font-semibold text-slate-800">
-                {task.slaPause?.pausedAt ? 'Pausado — prazo ajustado ao retomar' : formatDateTime(task.currentStageDeadlineAt)}
+                {postApprovalStage ? 'Não aplicável após aprovação' : task.slaPause?.pausedAt ? 'Pausado — prazo ajustado ao retomar' : formatDateTime(task.currentStageDeadlineAt)}
               </div>
             </div>
 
             <div className="col-span-2 sm:col-span-1">
               <div className="text-[11px] font-bold text-slate-500 uppercase tracking-wider flex items-center gap-1">
                 <Clock className="w-3.5 h-3.5 text-indigo-600" />
-                TEMPO RESTANTE
+                {postApprovalStage ? 'TEMPO NESTA ETAPA' : 'TEMPO RESTANTE'}
               </div>
               <div className="mt-1">
-                {isCompletedStage ? (
-                  <span className="text-xs font-bold text-slate-600">Etapa Concluída</span>
+                {postApprovalStage ? (
+                  <span className="rounded-md border border-sky-400 bg-sky-950 px-2 py-1 font-mono text-sm font-bold text-sky-100">{formatDuration(Math.max(0,now.getTime()-new Date(task.currentStageStartedAt).getTime()))}</span>
+                ) : !isSlaActive ? (
+                  <span className="text-xs font-bold text-slate-600">{isCompletedStage?'Etapa concluída':'SLA encerrado'}</span>
                 ) : (
                   <span
                     className={`font-mono text-sm sm:text-base font-black px-2 py-0.5 rounded-md inline-block ${
@@ -860,7 +866,7 @@ export const ProcessDetailModal: React.FC<ProcessDetailModalProps> = ({
                 <span className={`inline-block px-2 py-0.5 rounded text-[11px] border font-bold ${sla.badgeClass}`}>
                   {sla.statusLabel}
                 </span>
-                {sla.isOverdue && !isCompletedStage && (
+                {sla.isOverdue && isSlaActive && (
                   <div className="text-[10px] text-rose-700 font-bold mt-0.5">
                     Atraso: {sla.formattedDelay}
                   </div>
@@ -876,7 +882,7 @@ export const ProcessDetailModal: React.FC<ProcessDetailModalProps> = ({
                 className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-bold bg-indigo-600 hover:bg-indigo-700 text-white shadow-xs transition active:scale-95 cursor-pointer"
               >
                 <ChevronRight className="w-3.5 h-3.5" />
-                Mudar / Avançar Etapa (Novo Timer 48h)
+                {isSlaActive ? 'Mudar / Avançar Etapa (Timer 48h)' : 'Mudar / Avançar Etapa'}
               </button>
               <button
                 onClick={() => onOpenTransfer(task)}
@@ -895,7 +901,7 @@ export const ProcessDetailModal: React.FC<ProcessDetailModalProps> = ({
                   Editar Informações
                 </button>
               )}
-              {!isCompletedStage && <button type="button" onClick={toggleSlaPause} className="rounded-lg border border-sky-400 px-3 py-1.5 text-xs font-bold text-sky-200 hover:bg-sky-900/30">{task.slaPause?.pausedAt?'Retomar SLA':'Pausar SLA'}</button>}
+              {isSlaActive && <button type="button" onClick={toggleSlaPause} className="rounded-lg border border-sky-400 px-3 py-1.5 text-xs font-bold text-sky-200 hover:bg-sky-900/30">{task.slaPause?.pausedAt?'Retomar SLA':'Pausar SLA'}</button>}
               {onDeleteTask && (
                 <button
                   onClick={() => setShowDeleteModal(true)}
