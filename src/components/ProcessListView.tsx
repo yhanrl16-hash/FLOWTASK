@@ -28,7 +28,7 @@ import {
   FileDown,
 } from 'lucide-react';
 import { ProcessTask, Stage, User, ProcessCategory } from '../types';
-import { isTaskSlaExempt, calculateSLA, formatShortDateTime, formatShortTimer, isTaskClosed } from '../utils/sla';
+import { isTaskSlaExempt, isStageAfterApproval, calculateProcessSLA, formatDuration, formatShortDateTime, formatShortTimer, isTaskClosed } from '../utils/sla';
 import { validateInspectionPhotoDate, formatBRL } from '../utils/processCalculations';
 import { exportProcessFullPDF } from '../utils/processPdfExport';
 
@@ -227,7 +227,8 @@ export const ProcessListView: React.FC<ProcessListViewProps> = ({
 
     if (filterSLA) {
       const isCompleted = isTaskSlaExempt(task, stages);
-      const sla = calculateSLA(task.currentStageStartedAt, now, isCompleted);
+      if (isCompleted) return false;
+      const sla = calculateProcessSLA(task, stages, now);
 
       if (filterSLA === 'dentro_do_prazo' && (sla.isOverdue || sla.remainingMs < 12 * 3600 * 1000)) return false;
       if (filterSLA === 'proximo_do_vencimento' && (sla.isOverdue || sla.remainingMs >= 12 * 3600 * 1000 || sla.remainingMs < 4 * 3600 * 1000)) return false;
@@ -611,7 +612,8 @@ export const ProcessListView: React.FC<ProcessListViewProps> = ({
                   filteredTasks.map((task) => {
                     const currentStage = stages.find((s) => s.id === task.currentStageId);
                     const isCompleted = isTaskSlaExempt(task, stages);
-                    const sla = calculateSLA(task.currentStageStartedAt, now, isCompleted);
+                    const sla = calculateProcessSLA(task, stages, now);
+                    const postApprovalStage = isStageAfterApproval(task.currentStageId, stages);
                     const shortTimer = formatShortTimer(sla.remainingMs);
 
                     return (
@@ -721,12 +723,14 @@ export const ProcessListView: React.FC<ProcessListViewProps> = ({
                         </td>
 
                         <td className="py-3 px-3.5 whitespace-nowrap font-mono text-[11px] text-slate-600">
-                          {formatShortDateTime(task.currentStageDeadlineAt)}
+                          {postApprovalStage?'Sem SLA':formatShortDateTime(task.currentStageDeadlineAt)}
                         </td>
 
                         <td className="py-3 px-3.5 whitespace-nowrap text-center">
-                          {isCompleted ? (
-                            <span className="font-mono text-[11px] text-slate-400 font-medium">Finalizado</span>
+                          {postApprovalStage ? (
+                            <span className="font-mono text-[11px] text-sky-200 font-medium" title="Tempo nesta etapa sem SLA">{formatDuration(Math.max(0,now.getTime()-new Date(task.currentStageStartedAt).getTime()))}</span>
+                          ) : isCompleted ? (
+                            <span className="font-mono text-[11px] text-slate-400 font-medium">SLA encerrado</span>
                           ) : (
                             <span
                               className={`font-mono text-xs font-black px-2 py-0.5 rounded ${
@@ -849,7 +853,8 @@ export const ProcessListView: React.FC<ProcessListViewProps> = ({
                     ) : (
                       stageTasks.map((t) => {
                         const isCompleted = isTaskSlaExempt(t, stages);
-                        const sla = calculateSLA(t.currentStageStartedAt, now, isCompleted);
+                        const sla = calculateProcessSLA(t, stages, now);
+                        const postApprovalStage = isStageAfterApproval(t.currentStageId, stages);
                         return (
                           <div
                             key={t.id}
@@ -927,7 +932,7 @@ export const ProcessListView: React.FC<ProcessListViewProps> = ({
                               <span
                                 className={`font-mono text-[10px] font-bold px-1.5 py-0.5 rounded border ${sla.badgeClass}`}
                               >
-                                {sla.isOverdue ? `Atraso ${sla.formattedDelay}` : sla.formattedRemaining.split(' ')[0]}
+                                {postApprovalStage ? `Tempo: ${formatDuration(Math.max(0,now.getTime()-new Date(t.currentStageStartedAt).getTime()))}` : sla.isOverdue ? `Atraso ${sla.formattedDelay}` : sla.formattedRemaining.split(' ')[0]}
                               </span>
                             </div>
                           </div>
