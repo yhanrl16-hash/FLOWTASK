@@ -7,6 +7,7 @@ import {SimulationView} from './components/SimulationView';
 import {resolveSimulationTab} from './utils/simulationNavigation';
 import type {SimulationTab} from './utils/simulationNavigation';
 import { processNumberExists } from './utils/processNumber';
+import {getMyPendingTasks, isRoutedTo} from './utils/myPendingTasks';
 import { canEditProcess, authorizeProcessAction } from './services/accessPolicy';
 import {AccessGate,useAccess} from './components/AccessGate';
 import {AccountManagementView} from './components/AccountManagementView';
@@ -976,9 +977,7 @@ export function App() {
           {currentView === 'my_tasks' && (
             <ProcessListView
               onForwardProcesses={canEditProcess(currentUser)?handleForwardProcesses:undefined}
-              tasks={tasks.filter(
-                (t) => t.currentAssignee.toLowerCase() === currentUser.name.toLowerCase()
-              )}
+              tasks={getMyPendingTasks(tasks, currentUser.name, stages)}
               stages={stages}
               users={users}
               now={now}
@@ -1035,7 +1034,7 @@ export function App() {
               onForwardProcesses={canEditProcess(currentUser)?handleForwardProcesses:undefined}
               tasks={tasks.filter((t) => {
                 const st = stages.find((s) => s.id === t.currentStageId);
-                return st?.sidebarGroups?.length ? st.sidebarGroups.includes('payments') : st?.sidebarGroup ? st.sidebarGroup === 'payments' : Boolean(st?.isPaymentStage || ['stage-8', 'stage-9', 'stage-10'].includes(t.currentStageId) || t.hasPayment);
+                return isRoutedTo(t, 'payments') || (st?.sidebarGroups?.length ? st.sidebarGroups.includes('payments') : st?.sidebarGroup ? st.sidebarGroup === 'payments' : Boolean(st?.isPaymentStage || ['stage-8', 'stage-9', 'stage-10'].includes(t.currentStageId) || t.hasPayment));
               })}
               stages={stages}
               users={users}
@@ -1068,7 +1067,7 @@ export function App() {
           {currentView === 'archive' && (
             <ProcessListView
               onForwardProcesses={canEditProcess(currentUser)?handleForwardProcesses:undefined}
-              tasks={tasks.filter(t=>(()=>{const stage=stages.find(stage=>stage.id===t.currentStageId);return stage?.sidebarGroups?.length?stage.sidebarGroups.includes('archive'):stage?.sidebarGroup==='archive'})())}
+              tasks={tasks.filter(t=>isRoutedTo(t, 'archive') || (()=>{const stage=stages.find(stage=>stage.id===t.currentStageId);return stage?.sidebarGroups?.length?stage.sidebarGroups.includes('archive'):stage?.sidebarGroup==='archive'})())}
               stages={stages}
               users={users}
               now={now}
