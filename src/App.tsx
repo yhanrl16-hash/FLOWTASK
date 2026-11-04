@@ -569,6 +569,7 @@ export function App() {
     if (!taskForStageChange) return false;
     if (!authorizeProcessAction(currentUser, 'approve')) { window.alert('Você não possui permissão para esta operação. Solicite autorização ao administrador.'); return false; }
 
+    if(!assigneeRulesReady){window.alert('Aguarde carregar os responsáveis por tipo de processo antes de alterar etapas. '+assigneeRulesError);return false;}
     const task = taskForStageChange;
     const currentStage = stages.find((s) => s.id === task.currentStageId);
     const newStage = stages.find((s) => s.id === newStageId);
@@ -774,7 +775,7 @@ export function App() {
   const handleCreateTask = async (newTask: ProcessTask):Promise<boolean> => {
     if (!authorizeProcessAction(currentUser, 'create')) { window.alert('Você não possui permissão para esta operação. Solicite autorização ao administrador.'); return false; }
     if(!sharedReady||clearingShared.current){window.alert('Aguarde a conexão com o Firestore antes de cadastrar.');return false;}
-    if(!assigneeRulesReady&&assigneeRulesError){window.alert('Não foi possível carregar a configuração de responsáveis. '+assigneeRulesError);return false;}
+    if(!assigneeRulesReady){window.alert('Aguarde carregar os responsáveis por tipo de processo. '+assigneeRulesError);return false;}
     newTask=applyProcessAssigneeRule(newTask,assigneeRulesReady?assigneeRules:{},users,new Date().toISOString());
     creatingIds.current.add(newTask.id);
     try {
@@ -812,6 +813,8 @@ export function App() {
     const destination=stages.find(stage=>stage.id===stageId);
     if(!destination)throw Error('Etapa de destino não encontrada.');
     if(isPaymentSchedulingStage(destination))throw Error('Para encaminhar à etapa de pagamento, altere cada processo individualmente e informe a data prevista e o número do processo de pagamento.');
+    if(!assigneeRulesReady)throw Error('Aguarde carregar a configuração de responsáveis.');
+    if(ids.some(id=>{const task=tasks.find(item=>item.id===id);return Boolean(task&&selectConfiguredAssignee(task.category,assigneeRules,users));}))throw Error('Para aplicar o responsável definido por tipo, movimente estes processos individualmente.');
     const results=await advanceSharedProcesses(ids,destination,stages,currentUser,reason);
     return results;
   };
@@ -830,6 +833,7 @@ export function App() {
     }
     if (!canEditProcess(currentUser)) { window.alert('Você não possui permissão para alterar dados dos processos. Solicite autorização ao administrador.'); return false; }
     const previousTask=tasks.find(t=>t.id===updatedTask.id);
+    if(previousTask&&previousTask.currentStageId!==updatedTask.currentStageId&&!assigneeRulesReady){window.alert('Aguarde carregar os responsáveis por tipo de processo antes de avançar.');return false;}
     // Também cobre o avanço disparado pelo painel de aprovação.
     if(previousTask&&previousTask.currentStageId!==updatedTask.currentStageId&&assigneeRulesReady){
       updatedTask=applyProcessAssigneeRule(updatedTask,assigneeRules,users,new Date().toISOString());
