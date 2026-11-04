@@ -1,4 +1,7 @@
 import {ProcessCompletionButton} from './ProcessCompletionButton';
+import {PaymentStageFields} from './PaymentStageFields';
+import {needsPaymentStageDetails,validatePaymentStageDetails,paymentStageAuditDetails} from '../utils/paymentStageHandoff';
+import type {PaymentStageDetails} from '../utils/paymentStageHandoff';
 import {inspectionDeadlineApplies} from '../utils/processCompletion';
 import {ProcessIdentityEditor} from './ProcessIdentityEditor';
 import {SearchableSelect} from './SearchableSelect';
@@ -172,11 +175,19 @@ export const ProcessDetailModal: React.FC<ProcessDetailModalProps> = ({
   const [approvalDecision, setApprovalDecision] = useSessionDraftState<ApprovalDecision>(currentUser.id,draftScope,'approvalDecision','aprovado');
   const [approvalJustification, setApprovalJustification] = useSessionDraftState(currentUser.id,draftScope,'approvalJustification','');
   const [approvalError, setApprovalError] = useState('');
+  const [approvalPaymentDetails,setApprovalPaymentDetails]=useSessionDraftState<PaymentStageDetails>(
+    currentUser.id,draftScope,'approvalPaymentDetails',
+    {paymentDate:task.paymentDate||'',paymentProcessNumber:task.paymentProcessNumber||''}
+  );
 
   const [paymentReceiptName, setPaymentReceiptName] = useSessionDraftState(currentUser.id,draftScope,'paymentReceiptName','');
   const [showDeleteModal, setShowDeleteModal] = useState(false);
 
   const currentStage = stages.find((s) => s.id === task.currentStageId);
+  const approvalNextStage=stages.find(s=>s.order>(currentStage?.order||0))||
+    stages.find(s=>s.id==='stage-7')||stages.find(s=>s.id==='stage-8');
+  const approvalRequiresPaymentDetails=approvalDecision==='aprovado'&&
+    needsPaymentStageDetails(task.currentStageId,approvalNextStage);
   const isCompletedStage = isTaskClosed(task.currentStageId, stages);
   const postApprovalStage = isStageAfterApproval(task.currentStageId, stages);
   const isSlaActive = !isTaskSlaExempt(task, stages);
@@ -456,6 +467,11 @@ export const ProcessDetailModal: React.FC<ProcessDetailModalProps> = ({
       setApprovalError('A justificativa é obrigatória para Reprovação ou Solicitação de Correção.');
       return;
     }
+    if(approvalRequiresPaymentDetails){
+      const error=validatePaymentStageDetails(approvalPaymentDetails);
+      if(error){setApprovalError(error);return;}
+    }
+    const paymentNote=approvalRequiresPaymentDetails?paymentStageAuditDetails(approvalPaymentDetails):'';
 
     const newApprovalAction = {
       id: `appr-${Date.now()}`,
@@ -470,7 +486,7 @@ export const ProcessDetailModal: React.FC<ProcessDetailModalProps> = ({
     let targetStageName = currentStage?.name || '';
 
     if (approvalDecision === 'aprovado') {
-      const nextStage = stages.find((s) => s.order > (currentStage?.order || 0)) || stages.find((s) => s.id === 'stage-7') || stages.find((s) => s.id === 'stage-8');
+      const nextStage=approvalNextStage;
       if (nextStage) {
         targetStageId = nextStage.id;
         targetStageName = nextStage.name;
@@ -534,6 +550,10 @@ export const ProcessDetailModal: React.FC<ProcessDetailModalProps> = ({
 
     const updatedTask: ProcessTask = {
       ...task,
+      ...(approvalRequiresPaymentDetails?{
+        paymentDate:approvalPaymentDetails.paymentDate.trim(),
+        paymentProcessNumber:approvalPaymentDetails.paymentProcessNumber.trim(),
+      }:{}),
       currentStageId: targetStageId,
       currentStageStartedAt: timerStartedAt,
       currentStageDeadlineAt: timerDeadlineAt,
@@ -547,7 +567,7 @@ export const ProcessDetailModal: React.FC<ProcessDetailModalProps> = ({
           user: currentUser.name,
           previousStageName: currentStage?.name || '',
           newStageName: targetStageName,
-          reason: `Decisão de Aprovação: ${approvalDecision.toUpperCase()} - ${approvalJustification}`,
+          reason: `Decisão de Aprovação: ${approvalDecision.toUpperCase()} - ${approvalJustification}${paymentNote?' | '+paymentNote:''}`, 
           previousTimerDurationMs: prevTimerElapsed,
           completedOnTime: !prevTimerOverdue,
           newDeadline: timerDeadlineAt,
@@ -559,7 +579,7 @@ export const ProcessDetailModal: React.FC<ProcessDetailModalProps> = ({
           `Decisão de Aprovação: ${approvalDecision.toUpperCase()}`,
           currentStage?.name,
           targetStageName,
-          approvalJustification
+          [approvalJustification.trim(),paymentNote].filter(Boolean).join(' | ')
         ),
         ...task.auditLogs,
       ],
@@ -2113,6 +2133,8 @@ export const ProcessDetailModal: React.FC<ProcessDetailModalProps> = ({
                       </label>
                     </div>
                   </div>
+
+                  {approvalRequiresPaymentDetails&&<PaymentStageFields value={approvalPaymentDetails} onChange={setApprovalPaymentDetails}/>}
 
                   <div>
                     <label className="block text-xs font-bold text-slate-700 mb-1">
