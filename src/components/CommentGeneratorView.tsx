@@ -108,7 +108,7 @@ export const CommentGeneratorView:React.FC<{tasks:ProcessTask[];userId:string;on
  const activeTemplate=custom.trim()||baseTemplate||'PROCESSO: [processNumber]\\nCLIENTE: [clientName]\\nTIPO: [category]\\nQUADRA: [quadra] LOTE: [lote]\\nLOTEAMENTO: [loteamento]';
  const fallback=selected?`PROCESSO: ${selected.processNumber}\\nCLIENTE: ${selected.clientName}\\nTIPO: ${selected.category}\\nQUADRA: ${selected.quadra||'-'} LOTE: ${selected.lote||'-'}\\nLOTEAMENTO: ${selected.loteamento||'-'}`:'';
  // Apply manually confirmed values BEFORE process interpolation so they can override stored data.
- const overrides:Record<string,string>={...manual,...confirmed};
+ const overrides:Record<string,string>={...(manualMode?manual:{}),...confirmed};
  const protectedKeys=new Map<string,string>();
  const withOverrides=activeTemplate.replace(/\[([^\]\r\n]+)\]/g,(token,key:string)=>{
   const name=key.trim();
@@ -154,13 +154,13 @@ export const CommentGeneratorView:React.FC<{tasks:ProcessTask[];userId:string;on
  const filledOutput=Array.from(protectedKeys.entries()).reduce(
   (text,[marker,value])=>text.replaceAll(marker,value),
   rawOutput.replace(/\[([^\]\r\n]+)\]/g,(whole,key:string)=>
-   autoFields[key]||confirmed[key]||manual[key]?.trim()||financialValues[key]||whole)
+   autoFields[key]||confirmed[key]||(manualMode?manual[key]?.trim():'')||financialValues[key]||whole)
  );
  const plainText=filledOutput.replace(/\\n/g,'\n').replace(/\r\n/g,'\n');
  const isDefaultUnilateral=model==='unilateral_with'&&!custom.trim()&&baseTemplate===generatorModelDefault(model);
  const readValue=(key:string,alias?:string)=>
-  autoFields[key]||confirmed[key]?.trim()||manual[key]?.trim()||
-  (alias?manual[alias]?.trim():'')||financialValues[key]||'';
+  autoFields[key]||confirmed[key]?.trim()||(manualMode?manual[key]?.trim():'')||
+  (manualMode&&alias?manual[alias]?.trim():'')||financialValues[key]||'';
  const output=isDefaultUnilateral?buildUnilateralIptuComment({
   titular:readValue('NOME DO TITULAR','clientName'),
   quadra:readValue('QUADRA','quadra'),lote:readValue('LOTE','lote'),
