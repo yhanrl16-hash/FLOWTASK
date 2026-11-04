@@ -130,9 +130,11 @@ export const CommentGeneratorView:React.FC<{tasks:ProcessTask[];userId:string;on
  const financialValues=selected?financialCommentValues(selected):{};
  // O valor exibido e o extenso devem vir da mesma fonte, nunca de um rascunho antigo.
  const manuallyEnteredTotal=(manualMode?manual['VALOR TOTAL']?.trim():'')||confirmed['VALOR TOTAL']?.trim()||'';
- const amountToDisplay=manuallyEnteredTotal||(
+ // Os valores financeiros atuais têm precedência sobre rascunhos de simulação.
+ const currentProcessTotal=selected?financialValues['VALOR TOTAL']||'':'';
+ const amountToDisplay=manuallyEnteredTotal||currentProcessTotal||(
   distribution.result?formatCommentBRL(distribution.result.totalCents/100)
-  :totalAmount!==null?formatCommentBRL(totalAmount):financialValues['VALOR TOTAL']||'');
+  :totalAmount!==null?formatCommentBRL(totalAmount):'');
  const amountPair=reconcileCommentAmount(amountToDisplay,effectiveInstallments.map(row=>row.amount));
  const invalidDisplayedAmount=Boolean(manuallyEnteredTotal&&amountPair.amountCents===null);
  const monetaryMismatch=amountPair.mismatch||invalidDisplayedAmount;
@@ -252,6 +254,7 @@ export const CommentGeneratorView:React.FC<{tasks:ProcessTask[];userId:string;on
     {distribution.result&&<p role="status" className="rounded-lg border border-emerald-400 bg-emerald-50 p-3 text-sm font-bold text-emerald-900">Total distribuído: {(distribution.result.sumCents/100).toLocaleString('pt-BR',{style:'currency',currency:'BRL'})} · Diferença: {((distribution.result.totalCents-distribution.result.sumCents)/100).toLocaleString('pt-BR',{style:'currency',currency:'BRL'})}</p>}
    </section>
    {invalidDisplayedAmount&&<p role="alert" className="rounded-lg border border-rose-300 bg-rose-50 p-3 text-sm font-semibold text-rose-800">Valor total inválido. Informe um valor monetário válido.</p>}
+   {selected&&currentProcessTotal&&<p className="rounded-lg border border-blue-200 bg-blue-50 p-3 text-xs text-blue-900">Valor atual do processo: R$ {currentProcessTotal}. Se as parcelas tiverem outro total, confira a manutenção antes de copiar ou salvar.</p>}
    {monetaryMismatch&&!invalidDisplayedAmount&&<p role="alert" className="rounded-lg border border-rose-300 bg-rose-50 p-3 text-sm font-semibold text-rose-800">O valor exibido no comentário ({amountToDisplay}) não confere com a soma das parcelas ({amountPair.sumCents!==null?formatCommentBRL(amountPair.sumCents/100):'incompleta'}). Corrija antes de copiar ou salvar.</p>}
    {installmentMissing&&<p role="alert" className="rounded-lg border border-amber-300 bg-amber-50 p-3 text-sm text-amber-900">Preencha a quantidade, o valor e o vencimento de cada parcela para concluir o comentário.</p>}
    <div className="rounded-xl border border-amber-300 bg-amber-50 p-4 space-y-3"><h3 className="font-semibold text-sm text-amber-900">Informações opcionais para complementar</h3><p className="text-xs text-slate-700">Preencha e confirme somente as informações que deseja incluir. Campos vazios são omitidos do comentário final.</p><div className="grid gap-3 md:grid-cols-2">{requiredFields.map(key=><label key={key} className="text-xs font-semibold text-slate-800">{VARIABLES.find(v=>v.key===key)?.label||key}<span className="mt-1 flex gap-1"><input className="min-w-0 flex-1 rounded border border-slate-300 bg-white p-2 text-sm" value={drafts[key]||''} onChange={e=>setDrafts(prev=>({...prev,[key]:e.target.value}))} placeholder={confirmed[key]||'Preencher'}/><button type="button" disabled={!drafts[key]?.trim()} onClick={()=>confirmField(key)} className="rounded bg-indigo-600 px-3 py-2 text-xs font-bold text-white disabled:opacity-40">{confirmed[key]?'Atualizar':'Confirmar'}</button></span></label>)}</div></div>
