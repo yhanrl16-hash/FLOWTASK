@@ -69,6 +69,7 @@ import {
   calculateProcessSLA,
   isStageAfterApproval,
   isTaskSlaExempt,
+  isTaskApproved,
   formatDateTime,
   formatDuration,
   formatCurrency,
@@ -81,6 +82,7 @@ import { validateInspectionPhotoDate, formatBRL } from '../utils/processCalculat
 import { exportProcessFullPDF, exportArchiveRemittancePDF } from '../utils/processPdfExport';
 import {collectFormCharges,exportAdministrativeCostsFormPDF} from '../utils/administrativeCostsFormPdf';
 import { ProcessStandardCommentCard } from './ProcessStandardCommentCard';
+import {COMMISSION_SALE_CANCELLATION_OBSERVATION,COMMISSION_SALE_CANCELLATION_PREFIX,hasCommissionSaleCancellationObservation} from '../utils/commissionSaleCancellationObservation';
 
 interface ProcessDetailModalProps {
   task: ProcessTask;
@@ -164,6 +166,7 @@ export const ProcessDetailModal: React.FC<ProcessDetailModalProps> = ({
   const postApprovalStage = isStageAfterApproval(task.currentStageId, stages);
   const isSlaActive = !isTaskSlaExempt(task, stages);
   const sla = calculateProcessSLA(task, stages, now);
+  const showCommissionSaleCancellationObservation = isTaskApproved(task, stages);
 
   const toggleSlaPause = () => {
     if (!isSlaActive) return;
@@ -492,12 +495,25 @@ export const ProcessDetailModal: React.FC<ProcessDetailModalProps> = ({
       previousStageName: currentStage?.name,
     });
 
+    // A aprovação registra uma observação permanente. Não cancela a venda automaticamente.
+    const shouldRegisterCommissionObservation =
+      approvalDecision === 'aprovado' && !hasCommissionSaleCancellationObservation(task.comments);
+    const commissionObservationComment:CommentItem = {
+      id:`comm-commission-cancel-${Date.now()}`,
+      authorName:currentUser.name,
+      authorRole:currentUser.role,
+      content:`${COMMISSION_SALE_CANCELLATION_PREFIX} ${COMMISSION_SALE_CANCELLATION_OBSERVATION}`,
+      createdAt:timerStartedAt,
+      isResolved:false,
+    };
+
     const updatedTask: ProcessTask = {
       ...task,
       currentStageId: targetStageId,
       currentStageStartedAt: timerStartedAt,
       currentStageDeadlineAt: timerDeadlineAt,
       approvals: [newApprovalAction, ...task.approvals],
+      comments: shouldRegisterCommissionObservation ? [commissionObservationComment,...(task.comments||[])] : task.comments,
       timers: updatedTimers,
       history: [
         {
@@ -779,6 +795,18 @@ export const ProcessDetailModal: React.FC<ProcessDetailModalProps> = ({
           </div>}
         </header>
 
+        {showCommissionSaleCancellationObservation && (
+          <aside role="note" aria-label="Observação após aprovação" className="mx-4 mt-3 rounded-xl border border-amber-400 bg-amber-50 px-4 py-3 text-amber-950 sm:mx-6">
+            <div className="flex items-start gap-2">
+              <AlertCircle className="mt-0.5 h-4 w-4 shrink-0 text-amber-800" />
+              <div>
+                <p className="text-xs font-extrabold uppercase tracking-wide text-amber-950">Observação após aprovação</p>
+                <p className="mt-1 text-sm font-bold text-amber-950">{COMMISSION_SALE_CANCELLATION_OBSERVATION}</p>
+                <p className="mt-1 text-xs text-amber-900">Esta é uma orientação para conferência manual. O FLOWTASK não altera automaticamente o cadastro da venda.</p>
+              </div>
+            </div>
+          </aside>
+        )}
         {task.remittances?.length?<details className="mx-4 mt-3 rounded-lg border border-purple-200 bg-purple-50 p-3 text-xs"><summary className="cursor-pointer font-bold text-purple-950">Demandas encaminhadas ({task.remittances.length})</summary><ul className="mt-2 space-y-2">{task.remittances.map(row=><li key={row.id} className="rounded border bg-white p-2"><strong>{row.destination}</strong> · {formatDateTime(row.sentAt)} · {row.sentBy}<p className="mt-1 whitespace-pre-wrap">{row.notes||'Sem observações adicionais.'}</p></li>)}</ul></details>:null}
         {pdfExportError&&<p role="alert" className="mx-4 mt-3 rounded-lg bg-rose-50 p-3 text-sm text-rose-700">{pdfExportError}</p>}
         <details className="ft-stage-sla-panel mx-4 mt-4 shrink-0 overflow-hidden rounded-xl border sm:mx-6"><summary className="cursor-pointer px-4 py-2 text-xs font-semibold">Etapa, SLA e ações do processo</summary>
@@ -1946,6 +1974,11 @@ export const ProcessDetailModal: React.FC<ProcessDetailModalProps> = ({
                   </span>
                 </div>
 
+                {approvalDecision==='aprovado' && (
+                  <p className="rounded-lg border border-amber-300 bg-amber-50 p-3 text-xs font-semibold text-amber-950">
+                    Ao aprovar: {COMMISSION_SALE_CANCELLATION_OBSERVATION}
+                  </p>
+                )}
                 <form onSubmit={handleSubmitApproval} className="pt-4 border-t border-slate-200 space-y-4">
                   <div>
                     <label className="block text-xs font-bold text-slate-800 mb-2">
