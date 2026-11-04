@@ -41,6 +41,7 @@ export function deleteProcessComment(
   return {
     ...task,
     comments,
+    deletedCommentIds:[...new Set([...(task.deletedCommentIds||[]),replyId||commentId])],
     auditLogs:[{
       id:'aud-comment-delete-'+crypto.randomUUID(),
       taskId:task.id,
@@ -54,4 +55,22 @@ export function deleteProcessComment(
            ?' com '+parent.replies.length+' resposta(s).':'.'),
     },...(task.auditLogs||[])],
   };
+}
+
+/** Mantém as exclusões quando um editor envia uma cópia antiga do processo. */
+export function mergeDeletedProcessComments(
+  server:ProcessTask,
+  incoming:ProcessTask,
+):Pick<ProcessTask,'comments'|'deletedCommentIds'>{
+  const deletedCommentIds=[...new Set([
+    ...(server.deletedCommentIds||[]),
+    ...(incoming.deletedCommentIds||[]),
+  ])];
+  const deleted=new Set(deletedCommentIds);
+  const comments=(incoming.comments||[])
+    .filter(comment=>!deleted.has(comment.id))
+    .map(comment=>comment.replies
+      ?{...comment,replies:comment.replies.filter(reply=>!deleted.has(reply.id))}
+      :comment);
+  return {comments,deletedCommentIds};
 }
