@@ -136,6 +136,25 @@ export function calculateSLA(
   };
 }
 
+/** Snapshot de SLA para todos os painéis.
+ * Nas etapas depois da aprovação não existe prazo nem atraso, mas o tempo
+ * decorrido permanece disponível em formattedElapsed.
+ */
+export function calculateProcessSLA(
+ task:Pick<ProcessTask,'approvals'|'currentStageId'|'completionRegistration'|'currentStageStartedAt'|'slaPause'>,
+ stages:Stage[],
+ now:Date=new Date()
+):SLACalculation {
+ const postApproval=isStageAfterApproval(task.currentStageId,stages);
+ const base=calculateSLA(task.currentStageStartedAt,now,isTaskSlaExempt(task,stages),task.slaPause);
+ return postApproval ? {
+  ...base,
+  statusLabel:'Sem SLA — após aprovação',
+  formattedRemaining:'Sem SLA',
+  badgeClass:'bg-sky-100 text-sky-900 border-sky-300 font-semibold',
+ } : base;
+}
+
 export function formatTimeCountdown(remainingMs: number): string {
   if (isNaN(remainingMs)) return '0h 00min 00s';
   const isNegative = remainingMs < 0;
