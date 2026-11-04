@@ -776,6 +776,7 @@ export const ProcessDetailModal: React.FC<ProcessDetailModalProps> = ({
     const newComment: CommentItem = {
       id: `comm-std-${Date.now()}`,
       authorName: currentUser.name,
+      authorId: currentUser.id,
       authorRole: currentUser.role,
       content: commentContent,
       createdAt: new Date().toISOString(),
