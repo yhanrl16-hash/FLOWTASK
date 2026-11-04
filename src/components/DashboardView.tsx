@@ -119,7 +119,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
     userTasks.forEach((t) => {
       const isCompleted = isTaskCompletedOrFinal(t.currentStageId, stages);
       const isCanceled = isTaskCanceled(t.currentStageId, stages);
-      const approved = isTaskSlaExempt(t,stages);
+      const slaActive = !isTaskSlaExempt(t,stages);
       const sla = calculateSLA(t.currentStageStartedAt, now);
 
       if (isCompleted) {
@@ -129,14 +129,11 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
         totalCompletedDurationMs += dur;
         completedItemsCount++;
         }
-      } else if (approved || isCanceled) {
-        // canceled
-      } else {
+      } else if (!isCanceled) {
+        // Após a aprovação o processo continua em andamento, porém sem SLA.
         emAndamentoCount++;
         pendentesCount += t.pendings.filter((p) => p.status === 'pendente' || p.status === 'em_andamento').length;
-        if (sla.isOverdue) {
-          vencidasCount++;
-        }
+        if (slaActive && sla.isOverdue) vencidasCount++;
       }
     });
 
