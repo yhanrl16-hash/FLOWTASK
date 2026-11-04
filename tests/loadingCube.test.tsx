@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import React from 'react';
 import {renderToStaticMarkup} from 'react-dom/server';
 import {FlowtaskLoading} from '../src/components/FlowtaskLoading';
-import {loadingCubePhase, LOADING_CUBE_CYCLE_MS, startLoadingCube} from '../src/utils/loadingCube';
+import {loadingCubePhase, LOADING_CUBE_CYCLE_MS, LOADING_CUBE_VISUAL_SCALE, startLoadingCube} from '../src/utils/loadingCube';
 
 // The old reveal/fade boundaries must now remain opaque and keep turning.
 for(const elapsed of [1700,3600,5200,6900,8250,8500,3600000]) {
@@ -12,7 +12,9 @@ for(const elapsed of [1700,3600,5200,6900,8250,8500,3600000]) {
  assert.ok(loadingCubePhase(elapsed+300).turns>phase.turns);
  assert.ok(Math.abs(loadingCubePhase(elapsed+LOADING_CUBE_CYCLE_MS).turns-phase.turns-12)<1e-9);
 }
+assert.equal(LOADING_CUBE_VISUAL_SCALE,0.75,'O cubo deve ser 25% menor em ambas as telas');
 const markup=renderToStaticMarkup(<FlowtaskLoading/>);
+assert.match(markup,/width="129" height="129"/,'O cubo de fallback também deve ser proporcionalmente menor');
 assert.ok(markup.indexOf('ft-loading-cube-name')>markup.indexOf('</canvas>'));
 assert.ok(markup.includes('FLOWTASK — carregando'));
 assert.ok(!markup.includes('favicon'));
