@@ -1,7 +1,8 @@
 import {SearchableSelect} from './SearchableSelect';
 import {CommentSupplierSelect} from './CommentSupplierSelect';
 import {addCommentSupplier,commentSupplierOptions,loadCommentSuppliers,saveCommentSuppliers} from '../utils/commentSuppliers';
-import React,{useMemo,useState} from 'react';
+import React,{useEffect,useMemo,useState} from 'react';
+import {loadAdvancedSettings} from '../services/advancedSettings';
 import { useSessionDraftState } from '../hooks/useSessionDraftState';
 import {LoteamentoSelect} from './LoteamentoSelect';
 import type {ProcessTask} from '../types';
@@ -28,7 +29,13 @@ export function MunicipalTitleFeeGenerator({task,userId,onSaveGeneratedComment}:
   }
   return options;
  },[customSuppliers,titular]);
- const outputs=useMemo(()=>buildMunicipalFeeOutputs(values,suppliers),[values,suppliers]);
+ const [customTemplates,setCustomTemplates]=useState(()=>loadAdvancedSettings().municipalTemplates||{});
+ useEffect(()=>{
+  const refresh=()=>setCustomTemplates(loadAdvancedSettings().municipalTemplates||{});
+  window.addEventListener('flowtask-comment-templates-updated',refresh);
+  return ()=>window.removeEventListener('flowtask-comment-templates-updated',refresh);
+ },[]);
+ const outputs=useMemo(()=>buildMunicipalFeeOutputs(values,suppliers,customTemplates),[values,suppliers,customTemplates]);
  const prefeitura=suppliers.find(item=>item.nome===values.fornecedor);
  const change=(key:MunicipalFeeField,value:string)=>{
   setValues(prev=>key==='fornecedor'?({...prev,fornecedor:value,uf:suppliers.find(item=>item.nome===value)?.uf||''}):({...prev,[key]:value}));
