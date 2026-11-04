@@ -18,7 +18,16 @@ export function MunicipalTitleFeeGenerator({task,userId}:{task?:ProcessTask;user
  const [values,setValues]=useSessionDraftState(userId,`municipal-fee:${task?.id||'manual'}`,'values',()=>defaultMunicipalFeeValues(task));
  const [feedback,setFeedback]=useState('');
  const [customSuppliers,setCustomSuppliers]=useState(()=>loadCommentSuppliers(userId));
- const suppliers=useMemo(()=>commentSupplierOptions(customSuppliers),[customSuppliers]);
+ // The process holder is a valid temporary supplier for this payment draft.
+ // Do not register the client globally or replace manually selected suppliers.
+ const titular=task?.clientName?.trim()||'';
+ const suppliers=useMemo(()=>{
+  const options=commentSupplierOptions(customSuppliers);
+  if(titular&&!options.some(item=>item.nome.trim().toLocaleUpperCase('pt-BR')===titular.toLocaleUpperCase('pt-BR'))){
+   options.push({nome:titular,uf:'',codigo:''});
+  }
+  return options;
+ },[customSuppliers,titular]);
  const outputs=useMemo(()=>buildMunicipalFeeOutputs(values,suppliers),[values,suppliers]);
  const prefeitura=suppliers.find(item=>item.nome===values.fornecedor);
  const change=(key:MunicipalFeeField,value:string)=>{
