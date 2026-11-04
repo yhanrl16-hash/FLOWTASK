@@ -16,7 +16,7 @@ const legacy=make('legacy');
 const task={
  id:'process-1',processNumber:'PROC-1',comments:[comment,legacy,make('independent','uid-1')],
  auditLogs:[],
-} as ProcessTask;
+} as unknown as ProcessTask;
 
 assert.equal(canDeleteProcessComment(comment,owner),false,'Não excluir respostas pertencentes a outras contas');
 assert.equal(canDeleteProcessComment(comment,admin),true);
