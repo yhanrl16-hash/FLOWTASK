@@ -1,4 +1,7 @@
 import {SearchableSelect} from './SearchableSelect';
+import {PaymentStageFields} from './PaymentStageFields';
+import {needsPaymentStageDetails,validatePaymentStageDetails} from '../utils/paymentStageHandoff';
+import type {PaymentStageDetails} from '../utils/paymentStageHandoff';
 import React, { useState } from 'react';
 import {
   X,
@@ -19,8 +22,9 @@ interface StageChangeModalProps {
     newStageId: string,
     reason: string,
     comment: string,
-    newAssigneeName?: string
-  ) => void;
+    newAssigneeName?: string,
+    paymentDetails?: PaymentStageDetails
+  ) => boolean;
 }
 
 export const StageChangeModal: React.FC<StageChangeModalProps> = ({
@@ -44,8 +48,13 @@ export const StageChangeModal: React.FC<StageChangeModalProps> = ({
   const [reassign, setReassign] = useState(false);
   const [newAssignee, setNewAssignee] = useState(task.currentAssignee);
   const [error, setError] = useState('');
+  const [paymentDetails,setPaymentDetails]=useState<PaymentStageDetails>({
+    paymentDate:task.paymentDate||'',
+    paymentProcessNumber:task.paymentProcessNumber||'',
+  });
 
   const nextStageObj = stages.find((s) => s.id === selectedStageId);
+  const requestPaymentDetails=needsPaymentStageDetails(task.currentStageId,nextStageObj);
   const nextHasSla = !isStageAfterApproval(selectedStageId, stages) && !isTaskClosed(selectedStageId, stages);
 
   const handleSubmit = (e: React.FormEvent) => {
@@ -55,13 +64,18 @@ export const StageChangeModal: React.FC<StageChangeModalProps> = ({
       return;
     }
 
-    onConfirmStageChange(
+    if(requestPaymentDetails){
+      const validationError=validatePaymentStageDetails(paymentDetails);
+      if(validationError){setError(validationError);return;}
+    }
+    const confirmed=onConfirmStageChange(
       selectedStageId,
       reason.trim(),
       comment.trim(),
-      reassign ? newAssignee : undefined
+      reassign ? newAssignee : undefined,
+      requestPaymentDetails?paymentDetails:undefined
     );
-    onClose();
+    if(confirmed)onClose();
   };
 
   return (
@@ -137,6 +151,8 @@ export const StageChangeModal: React.FC<StageChangeModalProps> = ({
               {nextHasSla ? <> Uma contagem regressiva de <strong>48:00:00</strong> será iniciada para "{nextStageObj?.name}".</> : <> A etapa "{nextStageObj?.name}" terá seu tempo registrado, sem SLA nem vencimento automático.</>}
             </div>
           </div>
+
+          {requestPaymentDetails&&<PaymentStageFields value={paymentDetails} onChange={value=>{setPaymentDetails(value);setError('');}}/>}
 
           <div>
             <label className="block text-xs font-bold text-slate-700 mb-1">
