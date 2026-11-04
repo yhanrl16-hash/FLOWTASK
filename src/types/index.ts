@@ -508,6 +508,7 @@ export interface ProcessTask {
   notes?: string;
   generatedProcessComment?: string; // Comentário padronizado do processo
   generatedPaymentComment?: string; // Comentário padronizado de pagamento (tesouraria)
+  generatedFinancialComments?: Record<string,string>; // Comentários contábeis personalizados por modelo; preservados sem regeneração
   currentStageId: string;
   currentStageStartedAt: string; // ISO - marks the 48h timer start!
   currentStageDeadlineAt: string; // ISO - exact 48h mark!
