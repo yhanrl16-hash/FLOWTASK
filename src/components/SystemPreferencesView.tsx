@@ -1,4 +1,6 @@
 import {SearchableSelect} from './SearchableSelect';
+import {ProcessAssigneeSettings} from './ProcessAssigneeSettings';
+import type {AccountProfile} from '../services/accessPolicy';
 import React, {useEffect,useState} from 'react';
 import {doc,onSnapshot,setDoc} from 'firebase/firestore';
 import {accessDb} from '../services/accountAccess';
@@ -42,7 +44,7 @@ const numeric:Partial<Record<keyof Options,[number,number]>>={
  auditReviewDays:[1,365],backupReminderDays:[1,365]
 };
 const ref=doc(accessDb,'flowtaskSettings','preferences');
-export const SystemPreferencesView:React.FC<{isAdmin:boolean}>=({isAdmin})=>{
+export const SystemPreferencesView:React.FC<{isAdmin:boolean;actor:AccountProfile;users:AccountProfile[]}>=({isAdmin,actor,users})=>{
  const [value,setValue]=useState<Options>(defaults);
  const [ready,setReady]=useState(false);
  const [saving,setSaving]=useState(false);
@@ -78,6 +80,7 @@ export const SystemPreferencesView:React.FC<{isAdmin:boolean}>=({isAdmin})=>{
       <input className="mt-1 block w-full rounded border bg-white p-2" type="number" min={numeric[key]?.[0]} max={numeric[key]?.[1]} value={Number(current)} disabled={!isAdmin||!ready} onChange={e=>{const range=numeric[key];const n=Number(e.target.value);if(range&&Number.isFinite(n))change(key,Math.min(range[1],Math.max(range[0],n)));}}/>}
     </label>;
    })}
+   {group.name==='Processos'&&<ProcessAssigneeSettings actor={actor} users={users}/>}
   </div>
   <button type="button" disabled={!isAdmin||!ready||saving} onClick={save} className="rounded-lg bg-indigo-700 px-4 py-2 text-sm font-bold text-white disabled:opacity-50">{saving?'Salvando...':'Salvar preferências no Firestore'}</button>
   {!isAdmin&&<p className="text-xs text-amber-700">Somente administradores podem editar.</p>}

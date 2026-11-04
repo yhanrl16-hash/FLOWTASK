@@ -43,6 +43,11 @@ import { ProcessListView } from './components/ProcessListView';
 import { ProcessDetailModal } from './components/ProcessDetailModal';
 import { NewProcessModal } from './components/NewProcessModal';
 import { StageChangeModal } from './components/StageChangeModal';
+import {watchProcessAssigneeRules} from './services/processAssigneeSettings';
+import {applyProcessAssigneeRule,PROCESS_ASSIGNEE_CATEGORIES,selectConfiguredAssignee} from './utils/processAssigneeRouting';
+import type {ProcessAssigneeRules} from './utils/processAssigneeRouting';
+import {isPaymentSchedulingStage,needsPaymentStageDetails,paymentStageAuditDetails,validatePaymentStageDetails} from './utils/paymentStageHandoff';
+import type {PaymentStageDetails} from './utils/paymentStageHandoff';
 import { TransferModal } from './components/TransferModal';
 import { StageManagerModal } from './components/StageManagerModal';
 import { ReportsView } from './components/ReportsView';
@@ -121,7 +126,18 @@ export function App() {
   const [transferParticipants,setTransferParticipants]=useState<WorkflowParticipant[]>([]);
   useEffect(()=>watchWorkflowParticipants(setTransferParticipants,e=>console.warn('Participantes indisponíveis para transferência:',e.message)),[]);
   const users=access.users;
+  const [assigneeRules,setAssigneeRules]=useState<ProcessAssigneeRules>({});
+  const [assigneeRulesReady,setAssigneeRulesReady]=useState(false);
+  const [assigneeRulesError,setAssigneeRulesError]=useState('');
+  useEffect(()=>watchProcessAssigneeRules(
+    rules=>{setAssigneeRules(rules);setAssigneeRulesReady(true);setAssigneeRulesError('');},
+    error=>{setAssigneeRulesReady(false);setAssigneeRulesError(error.message);}
+  ),[]);
   const currentUser=access.profile;
+  const assignedByCategory=Object.fromEntries(PROCESS_ASSIGNEE_CATEGORIES.flatMap(category=>{
+    const target=assigneeRulesReady?selectConfiguredAssignee(category,assigneeRules,users):null;
+    return target?[[category,{name:target.name,department:target.department}]]:[];
+  }));
   const [auditEnabled,setAuditEnabledState]=useState(false);
   const [auditEvents,setAuditEvents]=useState<AuditEvent[]>([]);
   const [archivedProcesses,setArchivedProcesses]=useState<ArchivedProcess[]>([]);
@@ -548,14 +564,25 @@ export function App() {
     newStageId: string,
     reason: string,
     comment: string,
-    newAssigneeName?: string
-  ) => {
-    if (!taskForStageChange) return;
-    if (!authorizeProcessAction(currentUser, 'approve')) { window.alert('Você não possui permissão para esta operação. Solicite autorização ao administrador.'); return; }
+    paymentDetails?: PaymentStageDetails
+  ):boolean => {
+    if (!taskForStageChange) return false;
+    if (!authorizeProcessAction(currentUser, 'approve')) { window.alert('Você não possui permissão para esta operação. Solicite autorização ao administrador.'); return false; }
 
+    if(!assigneeRulesReady){window.alert('Aguarde carregar os responsáveis por tipo de processo antes de alterar etapas. '+assigneeRulesError);return false;}
     const task = taskForStageChange;
     const currentStage = stages.find((s) => s.id === task.currentStageId);
     const newStage = stages.find((s) => s.id === newStageId);
+    if(!newStage || newStageId===task.currentStageId)return false;
+    const requiresPaymentDetails=needsPaymentStageDetails(task.currentStageId,newStage);
+    const paymentInformation=requiresPaymentDetails
+      ?{paymentDate:paymentDetails?.paymentDate?.trim()||'',paymentProcessNumber:paymentDetails?.paymentProcessNumber?.trim()||''}
+      :undefined;
+    if(paymentInformation){
+      const error=validatePaymentStageDetails(paymentInformation);
+      if(error){window.alert(error);return false;}
+    }
+    const paymentNote=paymentInformation?paymentStageAuditDetails(paymentInformation):'';
 
     const nowIso = new Date().toISOString();
     const newDeadlineIso = new Date(Date.now() + SLA_MS).toISOString();
@@ -599,7 +626,7 @@ export function App() {
       previousStageName: currentStage?.name || '',
       newStageName: newStage?.name || '',
       reason,
-      comment: comment || undefined,
+      comment: [comment.trim(),paymentNote].filter(Boolean).join(' | ')||undefined,
       previousTimerDurationMs: elapsedMs,
       completedOnTime: priorHadSla ? !wasOverdue : undefined,
       previousDeadline: priorHadSla ? task.currentStageDeadlineAt : undefined,
@@ -615,7 +642,7 @@ export function App() {
       action: 'Mudança de Etapa',
       previousValue: `${currentStage?.name} (${!priorHadSla ? 'TEMPO REGISTRADO, SEM SLA' : wasOverdue ? 'COM ATRASO' : 'NO PRAZO'})`,
       newValue: `${newStage?.name} (${nextHasSla ? 'Novo SLA 48h iniciado' : 'Registro de tempo sem vencimento'})`,
-      details: reason,
+      details: [reason,paymentNote].filter(Boolean).join(' | '),
     };
 
     const newComments = [...task.comments];
@@ -630,19 +657,24 @@ export function App() {
       });
     }
 
-    const assignee = newAssigneeName || task.currentAssignee;
-    const assigneeDept = newAssigneeName
-      ? users.find((u) => u.name === newAssigneeName)?.department || task.department
-      : task.department;
+    const assigned=applyProcessAssigneeRule(task,assigneeRulesReady?assigneeRules:{},users,nowIso);
+    const assignee=assigned.currentAssignee;
+    const assigneeDept=assigned.department;
+    const assigneeChanged=assigned.currentAssignee!==task.currentAssignee;
 
     const updatedTask: ProcessTask = {
       ...task,
+      ...(paymentInformation?{
+        paymentDate:paymentInformation.paymentDate,
+        paymentProcessNumber:paymentInformation.paymentProcessNumber,
+      }:{}),
       currentStageId: newStageId,
       slaPause: {totalPausedMs:0},
       currentStageStartedAt: nowIso,
       currentStageDeadlineAt: newDeadlineIso,
       currentAssignee: assignee,
-      previousAssignee: newAssigneeName ? task.currentAssignee : task.previousAssignee,
+      previousAssignee: assigneeChanged?task.currentAssignee:task.previousAssignee,
+      assignedAt:assigneeChanged?nowIso:task.assignedAt,
       department: assigneeDept,
       isOverdueEver: task.isOverdueEver || wasOverdue,
       timers: updatedTimers,
@@ -653,7 +685,7 @@ export function App() {
 
     const updatedTaskList = tasks.map((t) => (t.id === task.id ? updatedTask : t));
     setTasks(updatedTaskList);
-    recordProcessAudit(task,'Mudança de Etapa',currentStage?.name||'',newStage?.name||'',reason);
+    recordProcessAudit(task,'Mudança de Etapa',currentStage?.name||'',newStage?.name||'',[reason,paymentNote].filter(Boolean).join(' | '));
     triggerAutoSyncIfEnabled(updatedTaskList);
 
     const newNotif: NotificationItem = {
@@ -662,7 +694,7 @@ export function App() {
       processNumber: task.processNumber,
       type: 'stage_change',
       title: nextHasSla ? 'Etapa Alterada (Novo Timer 48h)' : 'Etapa Alterada (Registro de Tempo, sem SLA)',
-      message: `Processo ${task.processNumber} avançou para "${newStage?.name}". Responsável: ${assignee}.`,
+      message: `Processo ${task.processNumber} avançou para "${newStage?.name}". Responsável: ${assignee}.${paymentNote?' '+paymentNote+'.':''}`,
       createdAt: nowIso,
       read: false,
       severity: 'info',
@@ -673,6 +705,7 @@ export function App() {
     const targetView: NavView = targetGroup==='processes'?'all_tasks':(['payments','approvals','completed','archive'].includes(targetGroup)?targetGroup as NavView:`category:${encodeURIComponent(targetGroup)}` as NavView);
     setCurrentView(targetView);
     setTaskForStageChange(null);
+    return true;
   };
 
   const handleConfirmTransfer = (newAssigneeName: string, reason: string, participantId?: string) => {
@@ -742,6 +775,8 @@ export function App() {
   const handleCreateTask = async (newTask: ProcessTask):Promise<boolean> => {
     if (!authorizeProcessAction(currentUser, 'create')) { window.alert('Você não possui permissão para esta operação. Solicite autorização ao administrador.'); return false; }
     if(!sharedReady||clearingShared.current){window.alert('Aguarde a conexão com o Firestore antes de cadastrar.');return false;}
+    if(!assigneeRulesReady){window.alert('Aguarde carregar os responsáveis por tipo de processo. '+assigneeRulesError);return false;}
+    newTask=applyProcessAssigneeRule(newTask,assigneeRulesReady?assigneeRules:{},users,new Date().toISOString());
     creatingIds.current.add(newTask.id);
     try {
       newTask=(await saveSharedProcess(newTask,false,currentUser.name))!;
@@ -777,6 +812,9 @@ export function App() {
     if(!authorizeProcessAction(currentUser,'approve'))throw Error('Sem permissão para mudar etapas.');
     const destination=stages.find(stage=>stage.id===stageId);
     if(!destination)throw Error('Etapa de destino não encontrada.');
+    if(isPaymentSchedulingStage(destination))throw Error('Para encaminhar à etapa de pagamento, altere cada processo individualmente e informe a data prevista e o número do processo de pagamento.');
+    if(!assigneeRulesReady)throw Error('Aguarde carregar a configuração de responsáveis.');
+    if(ids.some(id=>{const task=tasks.find(item=>item.id===id);return Boolean(task&&selectConfiguredAssignee(task.category,assigneeRules,users));}))throw Error('Para aplicar o responsável definido por tipo, movimente estes processos individualmente.');
     const results=await advanceSharedProcesses(ids,destination,stages,currentUser,reason);
     return results;
   };
@@ -795,6 +833,11 @@ export function App() {
     }
     if (!canEditProcess(currentUser)) { window.alert('Você não possui permissão para alterar dados dos processos. Solicite autorização ao administrador.'); return false; }
     const previousTask=tasks.find(t=>t.id===updatedTask.id);
+    if(previousTask&&previousTask.currentStageId!==updatedTask.currentStageId&&!assigneeRulesReady){window.alert('Aguarde carregar os responsáveis por tipo de processo antes de avançar.');return false;}
+    // Também cobre o avanço disparado pelo painel de aprovação.
+    if(previousTask&&previousTask.currentStageId!==updatedTask.currentStageId&&assigneeRulesReady){
+      updatedTask=applyProcessAssigneeRule(updatedTask,assigneeRules,users,new Date().toISOString());
+    }
     const paymentDateChanged=Boolean(updatedTask.paymentDate && updatedTask.paymentDate!==previousTask?.paymentDate);
     const updated = tasks.map((t) => (t.id === updatedTask.id ? updatedTask : t));
     setTasks(updated);
@@ -1157,7 +1200,7 @@ export function App() {
               </div>}
               {settingsTab === 'audit' && <div className="rounded-xl border bg-white p-5 space-y-4"><h2 className="text-lg font-semibold">Auditoria de processos</h2><p className="text-sm text-slate-600">Quando ativada, registra movimentações e exclusões em uma coleção separada no Firestore, preservando os registros após excluir processos.</p><label className="flex items-center gap-3"><input type="checkbox" checked={auditEnabled} disabled={currentUser.role!=='Administrador'} onChange={async e=>{try{await setAuditEnabled(e.target.checked);}catch(err){setAuditError(String(err));}}}/><span className="font-semibold">Ativar auditoria compartilhada</span></label>{auditError&&<p className="text-sm text-red-600">{auditError}</p>}</div>}
               {settingsTab === 'appearance' && <LayoutThemeSettings value={layoutColors} onChange={updateLayoutColors} />}
-               {settingsTab === 'preferences' && <SystemPreferencesView isAdmin={currentUser.role === 'Administrador'} />}
+               {settingsTab === 'preferences' && <SystemPreferencesView isAdmin={currentUser.role === 'Administrador'} actor={currentUser} users={users} />}
               {settingsTab === 'report_templates' && <BlankReportTemplateSettings />}
               {settingsTab === 'general' && <>
                 <section className="space-y-3 rounded-xl border border-slate-200 bg-white p-5">
@@ -1214,6 +1257,7 @@ export function App() {
         <NewProcessModal
           stages={stages}
           users={users}
+          assignedByCategory={assignedByCategory}
           currentUser={currentUser}
           existingCount={tasks.length}
           existingTasks={tasks}
@@ -1248,7 +1292,6 @@ export function App() {
         <StageChangeModal
           task={taskForStageChange}
           stages={stages}
-          users={users}
           currentUser={currentUser}
           now={now}
           onClose={() => setTaskForStageChange(null)}

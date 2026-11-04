@@ -71,6 +71,7 @@ import { findCadastroVenda, CadastroVenda, getCadastroSourceConfig } from '../se
 interface NewProcessModalProps {
   stages: Stage[];
   users: UserType[];
+  assignedByCategory?:Partial<Record<ProcessCategory,{name:string;department:string}>>;
   currentUser: UserType;
   existingCount: number;
   existingTasks: ProcessTask[];
@@ -83,6 +84,7 @@ interface NewProcessModalProps {
 export const NewProcessModal: React.FC<NewProcessModalProps> = ({
   stages,
   users,
+  assignedByCategory={},
   currentUser,
   existingCount,
   existingTasks,
@@ -131,6 +133,7 @@ export const NewProcessModal: React.FC<NewProcessModalProps> = ({
   const [companySpe, setCompanySpe] = useSessionDraftState(currentUser.id,draftScope,'companySpe','');
 
   const [currentAssignee, setCurrentAssignee] = useSessionDraftState(currentUser.id,draftScope,'currentAssignee',currentUser.name);
+  const categoryAssignee=assignedByCategory[category];
   const [department, setDepartment] = useSessionDraftState(currentUser.id,draftScope,'department',currentUser.department);
   const [priority, setPriority] = useSessionDraftState<Priority>(currentUser.id,draftScope,'priority','normal');
   const [openedAt, setOpenedAt] = useSessionDraftState(currentUser.id,draftScope,'openedAt',new Date().toISOString().slice(0, 16));
@@ -456,9 +459,9 @@ export const NewProcessModal: React.FC<NewProcessModalProps> = ({
       lote: lote.trim(),
       sublote: sublote.trim(),
       companySpe: companySpe.trim(),
-      currentAssignee,
+      currentAssignee:categoryAssignee?.name||currentAssignee,
       assignedAt: nowIso,
-      department,
+      department:categoryAssignee?.department||department,
       priority,
       openedAt:
         openedAt && !isNaN(new Date(openedAt).getTime())
@@ -1294,7 +1297,8 @@ export const NewProcessModal: React.FC<NewProcessModalProps> = ({
                   Responsável Inicial *
                 </label>
                 <SearchableSelect
-                  value={currentAssignee}
+                  value={categoryAssignee?.name||currentAssignee}
+                  disabled={Boolean(categoryAssignee)}
                   onChange={(e) => handleAssigneeChange(e.target.value)}
                   className="w-full text-xs p-2.5 bg-slate-50 border border-slate-300 rounded-lg focus:bg-white font-semibold"
                 >
@@ -1304,6 +1308,7 @@ export const NewProcessModal: React.FC<NewProcessModalProps> = ({
                     </option>
                   ))}
                 </SearchableSelect>
+                {categoryAssignee&&<p className="mt-1 text-[11px] text-indigo-800">Responsável automático definido em Configurações → Processos.</p>}
               </div>
 
               <div>

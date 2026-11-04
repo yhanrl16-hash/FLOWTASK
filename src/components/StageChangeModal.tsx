@@ -1,4 +1,7 @@
 import {SearchableSelect} from './SearchableSelect';
+import {PaymentStageFields} from './PaymentStageFields';
+import {needsPaymentStageDetails,validatePaymentStageDetails} from '../utils/paymentStageHandoff';
+import type {PaymentStageDetails} from '../utils/paymentStageHandoff';
 import React, { useState } from 'react';
 import {
   X,
@@ -11,7 +14,6 @@ import { calculateProcessSLA, isTaskSlaExempt, isStageAfterApproval, isTaskClose
 interface StageChangeModalProps {
   task: ProcessTask;
   stages: Stage[];
-  users: UserType[];
   currentUser: UserType;
   now: Date;
   onClose: () => void;
@@ -19,14 +21,13 @@ interface StageChangeModalProps {
     newStageId: string,
     reason: string,
     comment: string,
-    newAssigneeName?: string
-  ) => void;
+    paymentDetails?: PaymentStageDetails
+  ) => boolean;
 }
 
 export const StageChangeModal: React.FC<StageChangeModalProps> = ({
   task,
   stages,
-  users,
   currentUser,
   now,
   onClose,
@@ -41,11 +42,14 @@ export const StageChangeModal: React.FC<StageChangeModalProps> = ({
   );
   const [reason, setReason] = useState('');
   const [comment, setComment] = useState('');
-  const [reassign, setReassign] = useState(false);
-  const [newAssignee, setNewAssignee] = useState(task.currentAssignee);
   const [error, setError] = useState('');
+  const [paymentDetails,setPaymentDetails]=useState<PaymentStageDetails>({
+    paymentDate:task.paymentDate||'',
+    paymentProcessNumber:task.paymentProcessNumber||'',
+  });
 
   const nextStageObj = stages.find((s) => s.id === selectedStageId);
+  const requestPaymentDetails=needsPaymentStageDetails(task.currentStageId,nextStageObj);
   const nextHasSla = !isStageAfterApproval(selectedStageId, stages) && !isTaskClosed(selectedStageId, stages);
 
   const handleSubmit = (e: React.FormEvent) => {
@@ -55,13 +59,17 @@ export const StageChangeModal: React.FC<StageChangeModalProps> = ({
       return;
     }
 
-    onConfirmStageChange(
+    if(requestPaymentDetails){
+      const validationError=validatePaymentStageDetails(paymentDetails);
+      if(validationError){setError(validationError);return;}
+    }
+    const confirmed=onConfirmStageChange(
       selectedStageId,
       reason.trim(),
       comment.trim(),
-      reassign ? newAssignee : undefined
+      requestPaymentDetails?paymentDetails:undefined
     );
-    onClose();
+    if(confirmed)onClose();
   };
 
   return (
@@ -138,6 +146,8 @@ export const StageChangeModal: React.FC<StageChangeModalProps> = ({
             </div>
           </div>
 
+          {requestPaymentDetails&&<PaymentStageFields value={paymentDetails} onChange={value=>{setPaymentDetails(value);setError('');}}/>}
+
           <div>
             <label className="block text-xs font-bold text-slate-700 mb-1">
               Motivo da Alteração de Etapa *
@@ -168,33 +178,10 @@ export const StageChangeModal: React.FC<StageChangeModalProps> = ({
             />
           </div>
 
-          <div className="pt-2 border-t border-slate-200 space-y-2">
-            <label className="flex items-center gap-2 text-xs font-semibold text-slate-700 cursor-pointer">
-              <input
-                type="checkbox"
-                checked={reassign}
-                onChange={(e) => setReassign(e.target.checked)}
-                className="rounded text-indigo-600 focus:ring-indigo-500"
-              />
-              <span>Transferir a responsabilidade para outro membro da equipe</span>
-            </label>
-
-            {reassign && (
-              <div className="pl-5 pt-1">
-                <SearchableSelect
-                  value={newAssignee}
-                  onChange={(e) => setNewAssignee(e.target.value)}
-                  className="ft-stage-change-field w-full text-xs p-2 bg-white border border-slate-300 rounded-lg text-slate-900"
-                >
-                  {users.map((u) => (
-                    <option key={u.id} value={u.name}>
-                      {u.name} ({u.department})
-                    </option>
-                  ))}
-                </SearchableSelect>
-              </div>
-            )}
-          </div>
+          <p className="rounded-lg border border-indigo-200 bg-indigo-50 p-3 text-xs text-indigo-900">
+            O responsável é definido em <strong>Configurações → Preferências administrativas → Processos</strong>,
+            conforme o tipo deste processo. Transferências excepcionais continuam disponíveis na ação específica de transferência.
+          </p>
 
           {error && (
             <p className="text-xs font-bold text-rose-600 flex items-center gap-1">
