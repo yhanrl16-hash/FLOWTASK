@@ -1,6 +1,7 @@
 import {createProcessesWithIdentity} from './processIdentity';
 import {appendProcessRemittance,validateRemittance} from '../utils/processRemittance';
 import {canEditProcess} from './accessPolicy';
+import {mergeDeletedProcessComments} from '../utils/deleteProcessComment';
 import type {AccountProfile} from './accessPolicy';
 import type {ProcessRemittance,RemittanceDestination} from '../types';
 import {collection,deleteDoc,doc,getDocs,getDocsFromServer,onSnapshot,writeBatch,runTransaction} from 'firebase/firestore';
@@ -27,10 +28,11 @@ export async function saveSharedProcess(task:ProcessTask, existing=false, actor=
    if(!snapshot.exists())throw new Error('O processo foi excluído em outra sessão.');
    const current=snapshot.data().task as ProcessTask;
    const serverRemittances=current.remittances||[];
-   const routingIds=new Set([...serverRemittances.map(row=>row.id),...(current.auditLogs||[]).filter(row=>(row.action==='Responsáveis por função'||row.action==='Padronização de identificação'||row.action==='Edição de identificação'||row.action==='Conclusão registrada')).map(row=>row.id)]);
+   const routingIds=new Set([...serverRemittances.map(row=>row.id),...(current.auditLogs||[]).filter(row=>(row.action==='Responsáveis por função'||row.action==='Padronização de identificação'||row.action==='Edição de identificação'||row.action==='Conclusão registrada'||row.action==='Comentário excluído'||row.action==='Resposta excluída')).map(row=>row.id)]);
    const preserveCompletion=current.completionRegistration&&payload.task.completionRegistration?.registeredAt!==current.completionRegistration.registeredAt?{completionRegistration:current.completionRegistration,currentStageId:current.currentStageId,currentStageStartedAt:current.currentStageStartedAt,currentStageDeadlineAt:current.currentStageDeadlineAt,timers:current.timers,history:current.history}:{};
    const auditLogs=[...(current.auditLogs||[]).filter(row=>routingIds.has(row.id)),...(payload.task.auditLogs||[]).filter(row=>!routingIds.has(row.id))];
-   tx.update(ref,{...payload,task:clean({...payload.task,...preserveCompletion,taskName:current.taskName,processNumber:current.processNumber,standardProcessNumber:current.standardProcessNumber,workflowParticipants:current.workflowParticipants,...(serverRemittances.length?{remittances:serverRemittances}:{}),auditLogs})});
+   const commentUpdates=mergeDeletedProcessComments(current,payload.task);
+   tx.update(ref,{...payload,task:clean({...payload.task,...preserveCompletion,taskName:current.taskName,processNumber:current.processNumber,standardProcessNumber:current.standardProcessNumber,workflowParticipants:current.workflowParticipants,...(serverRemittances.length?{remittances:serverRemittances}:{}),...commentUpdates,auditLogs})});
   });
  }else{
   return (await createProcessesWithIdentity([task],actor,true))[0];
