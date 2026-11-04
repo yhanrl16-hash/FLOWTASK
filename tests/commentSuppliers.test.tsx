@@ -43,6 +43,10 @@ assert.ok(buildMunicipalFeeOutputs(data)[0].missing.includes('fornecedor'),'Unre
 assert.ok(buildMunicipalFeeOutputs({...data,uf:'MT'},options)[0].missing.includes('uf'));
 const select=renderToStaticMarkup(<CommentSupplierSelect value={custom[0].nome} options={options} onChange={()=>{}} onAdd={()=>{}}/>);
 assert.match(select,/Adicionar fornecedor/);assert.match(select,/EMPRESA DE SERVIÇOS TESTE - TO/);assert.match(select,/selected=""/);
+const selectedTask={id:'process-auto-supplier',clientName:'CLEUDENE PACHECO DE SOUSA',quadra:'QD 12',lote:'LT 08',loteamento:'JARDIM EUROPA (P4)'} as any;
+const selectedMarkup=renderToStaticMarkup(<MunicipalTitleFeeGenerator task={selectedTask} userId="user-one"/>);
+assert.match(selectedMarkup,/>CLEUDENE PACHECO DE SOUSA<\\/option>/,'Titular fica disponível na lista de fornecedores');
+assert.match(selectedMarkup,/selected=""[^>]*>CLEUDENE PACHECO DE SOUSA<\\/option>/,'Titular do processo fica pré-selecionado');
 const generator=renderToStaticMarkup(<MunicipalTitleFeeGenerator userId="user-one"/>);
 assert.match(generator,/Pagamentos — comentário, histórico e arquivo/);
 assert.doesNotMatch(generator,/troca de titularidade/i);
