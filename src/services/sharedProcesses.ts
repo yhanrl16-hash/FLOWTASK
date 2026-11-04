@@ -6,7 +6,7 @@ import type {ProcessRemittance,RemittanceDestination} from '../types';
 import {collection,deleteDoc,doc,getDocs,getDocsFromServer,onSnapshot,writeBatch,runTransaction} from 'firebase/firestore';
 import {accessDb} from './accountAccess';
 import type {ProcessTask,Stage,User} from '../types';
-import {SLA_MS} from '../utils/sla';
+import {SLA_MS,isTaskSlaExempt,isStageAfterApproval,isTaskClosed} from '../utils/sla';
 
 const processes=collection(accessDb,'flowtaskProcesses');
 const clean=(task:ProcessTask):ProcessTask=>JSON.parse(JSON.stringify(task));
@@ -120,10 +120,12 @@ export async function advanceSharedProcesses(ids:string[],destination:Stage,stag
     const now=new Date(),nowIso=now.toISOString();
     const deadline=new Date(now.getTime()+SLA_MS).toISOString();
     const elapsed=Math.max(0,now.getTime()-new Date(task.currentStageStartedAt).getTime());
-    const overdue=elapsed>SLA_MS;
-    const timers=task.timers.map(t=>t.status==='em_andamento'?{...t,status:overdue?'concluido_com_atraso' as const:'concluido_no_prazo' as const,endedAt:nowIso,endedBy:actor.name,elapsedMs:elapsed,reason}:t);
+    const priorHadSla=!isTaskSlaExempt(task,stages);
+    const nextHasSla=!isStageAfterApproval(destination.id,stages)&&!isTaskClosed(destination.id,stages);
+    const overdue=priorHadSla&&elapsed>SLA_MS;
+    const timers=task.timers.map(t=>t.status==='em_andamento'?{...t,status:!priorHadSla?'concluido_sem_afericao' as const:overdue?'concluido_com_atraso' as const:'concluido_no_prazo' as const,endedAt:nowIso,endedBy:actor.name,elapsedMs:elapsed,reason}:t);
     timers.push({id:crypto.randomUUID(),stageId:destination.id,stageName:destination.name,startedAt:nowIso,deadlineAt:deadline,status:'em_andamento',elapsedMs:0,previousStageName:source.name});
-    const change={id:crypto.randomUUID(),timestamp:nowIso,user:actor.name,previousStageName:source.name,newStageName:destination.name,reason,previousTimerDurationMs:elapsed,completedOnTime:!overdue,previousDeadline:task.currentStageDeadlineAt,newDeadline:deadline};
+    const change={id:crypto.randomUUID(),timestamp:nowIso,user:actor.name,previousStageName:source.name,newStageName:destination.name,reason,previousTimerDurationMs:elapsed,completedOnTime:priorHadSla?!overdue:undefined,previousDeadline:priorHadSla?task.currentStageDeadlineAt:undefined,newDeadline:nextHasSla?deadline:undefined};
     const audit={id:crypto.randomUUID(),taskId:task.id,processNumber:task.processNumber,timestamp:nowIso,user:actor.name,action:'Mudança de Etapa',previousValue:source.name,newValue:destination.name,details:reason};
     const updated:ProcessTask={...task,currentStageId:destination.id,currentStageStartedAt:nowIso,currentStageDeadlineAt:deadline,isOverdueEver:task.isOverdueEver||overdue,timers,history:[change,...task.history],auditLogs:[audit,...task.auditLogs]};
     tx.update(ref,{task:clean(updated),updatedAt:nowIso});
