@@ -208,16 +208,16 @@ export const Navbar: React.FC<NavbarProps> = ({
               </button>
 
               {showNotifications && (
-                <div className="absolute right-0 mt-2 w-80 sm:w-96 bg-white text-slate-900 border border-slate-200 rounded-xl shadow-2xl z-50 overflow-hidden">
-                  <div className="px-4 py-3 bg-slate-50 border-b border-slate-200 flex items-center justify-between">
+                <div className="ft-notification-panel absolute right-0 mt-2 w-80 sm:w-96 rounded-xl border border-slate-300 bg-white text-slate-900 shadow-2xl z-50 overflow-hidden" role="region" aria-label="Alertas de SLA e notificações">
+                  <div className="ft-notification-header px-4 py-3 bg-slate-50 border-b border-slate-200 flex items-center justify-between">
                     <div className="flex items-center gap-2">
                       <Bell className="w-4 h-4 text-indigo-600" />
-                      <span className="text-sm font-bold text-slate-800">Alertas de SLA & Notificações</span>
+                      <span className="ft-notification-heading text-sm font-bold text-slate-900">Alertas de SLA & Notificações</span>
                     </div>
                     {unreadCount > 0 && (
                       <button
                         onClick={onClearAllNotifications}
-                        className="text-xs text-indigo-600 hover:text-indigo-800 font-medium cursor-pointer"
+                        className="ft-notification-link text-xs text-indigo-700 hover:text-indigo-900 font-medium cursor-pointer"
                       >
                         Marcar lidas
                       </button>
@@ -226,14 +226,14 @@ export const Navbar: React.FC<NavbarProps> = ({
 
                   <div className="max-h-80 overflow-y-auto divide-y divide-slate-100">
                     {notifications.length === 0 ? (
-                      <div className="p-6 text-center text-sm text-slate-500">Nenhuma notificação no momento.</div>
+                      <div className="p-6 text-center text-sm text-slate-700">Nenhuma notificação no momento.</div>
                     ) : (
                       notifications.map((n) => {
                         const targetTask = tasks.find((t) => t.id === n.taskId);
                         return (
                           <div
                             key={n.id}
-                            className={`p-3 transition flex gap-3 ${n.read ? 'bg-white opacity-80' : 'bg-indigo-50/40 font-medium'}`}
+                            className={`ft-notification-item p-3 transition flex gap-3 ${n.read ? 'bg-white' : 'bg-indigo-50 font-medium'}`}
                           >
                             <div className="mt-0.5">
                               {n.severity === 'error' && (
@@ -251,26 +251,26 @@ export const Navbar: React.FC<NavbarProps> = ({
                             </div>
                             <div className="flex-1 text-xs">
                               <div className="flex items-center justify-between">
-                                <span className={`font-semibold ${n.severity === 'error' ? 'text-rose-700' : 'text-slate-800'}`}>
+                                <span className={`ft-notification-title font-semibold ${n.severity === 'error' ? 'text-rose-800' : 'text-slate-900'}`}>
                                   {n.title}
                                 </span>
                                 {!n.read && (
                                   <button
                                     onClick={() => onMarkNotificationAsRead(n.id)}
-                                    className="text-[10px] text-slate-400 hover:text-slate-700 cursor-pointer"
+                                    className="ft-notification-read text-[10px] text-slate-600 hover:text-slate-900 cursor-pointer"
                                   >
                                     Lida
                                   </button>
                                 )}
                               </div>
-                              <p className="text-slate-600 mt-0.5 leading-relaxed">{n.message}</p>
+                              <p className="ft-notification-message text-slate-700 mt-0.5 leading-relaxed">{n.message}</p>
                               {targetTask && (
                                 <button
                                   onClick={() => {
                                     onOpenTask(targetTask);
                                     setShowNotifications(false);
                                   }}
-                                  className="mt-1 inline-flex items-center gap-1 text-[11px] text-indigo-600 hover:text-indigo-800 font-semibold cursor-pointer"
+                                  className="ft-notification-link mt-1 inline-flex items-center gap-1 text-[11px] text-indigo-700 hover:text-indigo-900 font-semibold cursor-pointer"
                                 >
                                   Ver processo <ExternalLink className="w-3 h-3" />
                                 </button>
