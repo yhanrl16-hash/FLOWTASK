@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import React from 'react';
 import {renderToStaticMarkup} from 'react-dom/server';
 import type {ProcessTask,AdministrativeCancellationData,SettlementAgreementData} from '../src/types';
-import {generateOfficialProcessComment,generateOfficialAdministrativeComment,generateOfficialBilateralComment,generateOfficialJudicialComment,synchronizeAdministrativeCommentFinancials} from '../src/utils/officialProcessComment';
+import {generateOfficialProcessComment,generateOfficialAdministrativeComment,generateOfficialBilateralComment,generateOfficialJudicialComment,synchronizeAdministrativeCommentFinancials,resolveOfficialProcessComment} from '../src/utils/officialProcessComment';
 import {generatePaymentComment,getGeneratedCommentsForTask} from '../src/utils/processCommentGenerator';
 import {ProcessStandardCommentCard} from '../src/components/ProcessStandardCommentCard';
 import {buildFinancialSummary} from '../src/utils/financialSummary';
@@ -140,8 +140,24 @@ assert.match(updatedText,/OUTRAS RECEITAS: R\$\s*30,00/);
 assert.match(updatedText,/PROVISIONADO: R\$\s*900,00/);
 assert.match(updatedText,/OBSERVACAO MANUAL: MANTER/);
 assert.doesNotMatch(updatedText,/CUSTAS: R\$ 10,00/);
-const liveHtml=renderToStaticMarkup(<ProcessStandardCommentCard task={reactive}/>);
+// A versão editada e salva é autoritativa; não sofrerá recálculo automático.
+const manualText='COMENTÁRIO REVISADO PARA CAPYS\nVALORES\nCUSTAS: R$ 10,00\nPROVISIONADO: R$ 90,00\nOBSERVAÇÃO MANUAL: MANTER.';
+assert.equal(resolveOfficialProcessComment({...reactive,generatedProcessComment:manualText},updatedText),manualText);
+const customHtml=renderToStaticMarkup(<ProcessStandardCommentCard task={{...reactive,generatedProcessComment:manualText}}/>);
+assert.match(customHtml,/COMENTÁRIO REVISADO PARA CAPYS/);
+assert.match(customHtml,/CUSTAS: R\$ 10,00/);
+assert.match(customHtml,/PROVISIONADO: R\$ 90,00/);
+assert.doesNotMatch(customHtml,/CUSTAS: R\$\s*70,00/);
+assert.match(customHtml,/Personalizado e salvo/);
+// Sem edição salva, os valores continuam atualizando automaticamente.
+const noSaved={...reactive,generatedProcessComment:undefined};
+const liveHtml=renderToStaticMarkup(<ProcessStandardCommentCard task={noSaved}/>);
 assert.match(liveHtml,/CUSTAS: R\$\s*70,00/);
 assert.match(liveHtml,/OUTRAS RECEITAS: R\$\s*30,00/);
 assert.match(liveHtml,/PROVISIONADO: R\$\s*900,00/);
+// O processo conserva as versões personalizadas de tesouraria e contabilidade.
+const otherModels={...reactive,generatedPaymentComment:'PAGAMENTO PERSONALIZADO',generatedFinancialComments:{'1':'CONTÁBIL PERSONALIZADO'}};
+assert.equal(otherModels.generatedPaymentComment,'PAGAMENTO PERSONALIZADO');
+assert.equal(otherModels.generatedFinancialComments['1'],'CONTÁBIL PERSONALIZADO');
+
 console.log('Comentários oficiais administrativo, judicial e bilateral: conteúdo, valores, centavos, distinção da tesouraria e omissões OK.');
