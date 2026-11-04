@@ -1,10 +1,11 @@
 import {AdvancedFilterGenerator} from './AdvancedFilterGenerator';
 import {SearchableSelect} from './SearchableSelect';
-import React,{useMemo,useState} from 'react';
+import React,{useEffect,useMemo,useState} from 'react';
 import {MunicipalTitleFeeGenerator} from './MunicipalTitleFeeGenerator';
 import {CommentManualFields} from './CommentManualFields';
 import type {ProcessTask} from '../types';
 import {integerExtenso,moneyExtenso,parseBRL,describeInstallments} from '../utils/commentInstallments';
+import {simulateInstallmentMaintenance} from '../utils/installmentMaintenance';
 import {VARIABLES,loadAdvancedSettings,renderConfiguredTemplate} from '../services/advancedSettings';
 import { useSessionDraftState,readSessionDraft,writeSessionDraft } from '../hooks/useSessionDraftState';
 import {defaultMunicipalFeeValues} from '../utils/municipalTransferFee';
@@ -24,8 +25,30 @@ export const CommentGeneratorView:React.FC<{tasks:ProcessTask[];userId:string}>=
  const [confirmed,setConfirmed]=useSessionDraftState<Record<string,string>>(userId,draftScope,'confirmed',{});
  const [installmentCount,setInstallmentCount]=useSessionDraftState(userId,draftScope,'installmentCount',0);
  const [installments,setInstallments]=useSessionDraftState<{amount:string;due:string}[]>(userId,draftScope,'installments',[]);
+ const [distributionTotal,setDistributionTotal]=useSessionDraftState(userId,draftScope,'distributionTotal','');
+ const [fixedInstallments,setFixedInstallments]=useSessionDraftState<Record<number,number>>(userId,draftScope,'fixedInstallments',{});
+ const [distributionMessage,setDistributionMessage]=useState('');
  const updateInstallment=(index:number,key:'amount'|'due',value:string)=>setInstallments(prev=>prev.map((row,i)=>i===index?{...row,[key]:value}:row));
- const setCount=(value:number)=>{const count=Math.min(120,Math.max(0,value));setInstallmentCount(count);setInstallments(prev=>Array.from({length:count},(_,i)=>prev[i]||{amount:'',due:''}));};
+ const setCount=(value:number)=>{const count=Math.min(120,Math.max(0,value));setInstallmentCount(count);setInstallments(prev=>Array.from({length:count},(_,i)=>prev[i]||{amount:'',due:''}));setFixedInstallments({});setDistributionMessage('');};
+ const distribution=useMemo(()=>{
+  if(!distributionTotal.trim())return {result:null,error:''};
+  const total=parseBRL(distributionTotal);
+  if(total===null)return {result:null,error:'Informe um montante válido em reais.'};
+  if(installmentCount<1)return {result:null,error:'Informe a quantidade de parcelas para distribuir o montante.'};
+  try{return {result:simulateInstallmentMaintenance(total,installmentCount,fixedInstallments),error:''};}
+  catch(error){return {result:null,error:error instanceof Error?error.message:'Não foi possível distribuir as parcelas.'};}
+ },[distributionTotal,installmentCount,fixedInstallments]);
+ const distributedRows=distribution.result?.rows||[];
+ const effectiveInstallments=installments.map((row,index)=>distribution.result?.rows[index]
+  ?{...row,amount:(distribution.result.rows[index].amountCents/100).toFixed(2).replace('.',',')}
+  :row);
+ const commitDistributedAmount=(index:number,value:string)=>{
+  const amount=parseBRL(value);
+  if(amount===null||!Number.isSafeInteger(Math.round(amount*100))){setDistributionMessage('Informe um valor monetário válido.');return false;}
+  const next={...fixedInstallments,[index+1]:Math.round(amount*100)};
+  try{simulateInstallmentMaintenance(parseBRL(distributionTotal)!,installmentCount,next);setFixedInstallments(next);setDistributionMessage('');return true;}
+  catch(error){setDistributionMessage(error instanceof Error?error.message:'A soma das parcelas ultrapassa o montante.');return false;}
+ };
  const updateManual=(key:string,value:string)=>setManual(prev=>({...prev,[key]:value}));
  const selected=tasks.find(t=>t.id===taskId);
  const settings=useMemo(()=>loadAdvancedSettings(),[taskId,kind]);
@@ -50,20 +73,21 @@ export const CommentGeneratorView:React.FC<{tasks:ProcessTask[];userId:string}>=
  const missingKeys=Array.from(new Set([...rawOutput.matchAll(/\[([^\]\r\n]+)\]/g)].map(match=>match[1]).filter(key=>key!=='preencher'&&key!=='não informado')));
  const pendingFields=model==='unilateral_with'?['QUANTIDADE','QUANTIDADE POR EXTENSO','DESCRIÇÃO DAS PARCELAS','ANO/PERÍODO','PARCELAS DESTINADAS AO IPTU/TAXAS','PARCELAS DESTINADAS AO TITULAR']:[];
 
- const totalAmount=installments.length>0&&installments.every(r=>parseBRL(r.amount)!==null)?installments.reduce((sum,r)=>sum+(parseBRL(r.amount)||0),0):null;
+ const totalAmount=effectiveInstallments.length>0&&effectiveInstallments.every(r=>parseBRL(r.amount)!==null)?Math.round(effectiveInstallments.reduce((sum,r)=>sum+Math.round((parseBRL(r.amount)||0)*100),0))/100:null;
  const numberValue=installmentCount>0?String(installmentCount):confirmed['QUANTIDADE']||manual['QUANTIDADE']||'';
  const autoFields:Record<string,string>={};
  if(numberValue&&/^\d+$/.test(numberValue))autoFields['QUANTIDADE POR EXTENSO']=integerExtenso(Number(numberValue)).toUpperCase();
- if(installmentCount>0){autoFields['QUANTIDADE']=String(installmentCount);autoFields['DESCRIÇÃO DAS PARCELAS']=describeInstallments(installments);}
+ if(installmentCount>0){autoFields['QUANTIDADE']=String(installmentCount);autoFields['DESCRIÇÃO DAS PARCELAS']=describeInstallments(effectiveInstallments);}
+ effectiveInstallments.forEach((row,index)=>{const value=parseBRL(row.amount);if(value!==null){autoFields[`VALOR DA PARCELA ${index+1} POR EXTENSO`]=moneyExtenso(value).toUpperCase();autoFields[`VALOR DA PARCELA ${index+1}`]=value.toLocaleString('pt-BR',{minimumFractionDigits:2,maximumFractionDigits:2});}});
  const amountSource=manual['distratoData.paidPrincipalAmount']||confirmed['distratoData.paidPrincipalAmount']||String(selected?.distratoData?.paidPrincipalAmount||'');
- const amount=totalAmount??parseBRL(amountSource);
+ const amount=(distribution.result ? distribution.result.totalCents/100 : totalAmount)??parseBRL(amountSource);
  if(amount!==null){autoFields['VALOR POR EXTENSO']=moneyExtenso(amount).toUpperCase();if(totalAmount!==null)autoFields['distratoData.paidPrincipalAmount']=totalAmount.toLocaleString('pt-BR',{minimumFractionDigits:2,maximumFractionDigits:2});}
  const filledOutput=Array.from(protectedKeys.entries()).reduce((text,[marker,value])=>text.replaceAll(marker,value),rawOutput.replace(/\[([^\]\r\n]+)\]/g,(whole,key:string)=>autoFields[key]||confirmed[key]||manual[key]?.trim()||whole));
  // Preserve o modelo integral, inclusive os marcadores sem dados, para preenchimento posterior.
  const output=filledOutput.replace(/\\\\n/g,'\n').replace(/\\r\\n/g,'\n');
  const unresolvedFields=Array.from(new Set([...output.matchAll(/\[([^\]\r\n]+)\]/g)].map(match=>match[1])));
  const requiredFields=Array.from(new Set([...pendingFields,...missingKeys,...unresolvedFields])).filter(key=>!['QUANTIDADE','QUANTIDADE POR EXTENSO','DESCRIÇÃO DAS PARCELAS','VALOR POR EXTENSO'].includes(key));
- const installmentMissing=model==='unilateral_with'&&installments.some(row=>Boolean(row.amount.trim())&&parseBRL(row.amount)===null);
+ const installmentMissing=model==='unilateral_with'&&(Boolean(distribution.error)||effectiveInstallments.some(row=>Boolean(row.amount.trim())&&parseBRL(row.amount)===null));
  const pendingCount=requiredFields.filter(key=>unresolvedFields.includes(key)&&!confirmed[key]&&!manual[key]?.trim()).length+(installmentMissing?1:0);
  const confirmField=(key:string)=>{if(drafts[key]?.trim())setConfirmed(prev=>({...prev,[key]:drafts[key].trim()}));};
  const editableFields=[...VARIABLES,{key:'notes',label:'Observações adicionais'}];
@@ -94,7 +118,35 @@ export const CommentGeneratorView:React.FC<{tasks:ProcessTask[];userId:string}>=
     <textarea className="min-h-36 w-full rounded-lg border p-3 font-mono text-sm" value={custom} onChange={e=>setCustom(e.target.value)} placeholder="Ex.: Processo [processNumber] referente ao cliente [clientName]"/>
     <div className="flex flex-wrap gap-2">{VARIABLES.map(v=><button key={v.key} type="button" onClick={()=>insert(v.key)} className="rounded-full border border-indigo-200 bg-indigo-50 px-2 py-1 text-xs text-indigo-700">+ {v.label}</button>)}</div>
    </div>}
-   <section className="rounded-xl border border-indigo-200 bg-indigo-50 p-4 space-y-3"><h2 className="font-bold text-indigo-900">Parcelas e vencimentos</h2><p className="text-xs text-slate-600">Informe a quantidade. O sistema cria uma linha para cada parcela e gera a descrição e os números por extenso automaticamente.</p><label className="block text-sm font-semibold">Quantidade de parcelas<input type="number" min={0} max={120} className="mt-1 block w-40 rounded border p-2" value={installmentCount||''} onChange={e=>setCount(Number(e.target.value)||0)} placeholder="Ex.: 4"/></label><div className="grid gap-2">{installments.map((row,i)=><div key={i} className="grid grid-cols-1 gap-2 rounded border bg-white p-3 sm:grid-cols-[90px_1fr_1fr] sm:items-end"><strong className="text-sm">PARC. {i+1}</strong><label className="text-xs font-semibold">Valor (R$)<input className="mt-1 block w-full rounded border p-2 text-sm" inputMode="decimal" value={row.amount} onChange={e=>updateInstallment(i,'amount',e.target.value)} placeholder="769,91"/></label><label className="text-xs font-semibold">Vencimento<input className="mt-1 block w-full rounded border p-2 text-sm" type="date" value={row.due} onChange={e=>updateInstallment(i,'due',e.target.value)}/></label></div>)}</div>{installmentCount>0&&<p className="text-xs text-indigo-900">{installmentCount} ({integerExtenso(installmentCount).toUpperCase()}) parcela(s). {totalAmount!==null?'Total: '+totalAmount.toLocaleString('pt-BR',{style:'currency',currency:'BRL'})+' ('+moneyExtenso(totalAmount).toUpperCase()+')':'Informe os valores para calcular o total por extenso.'}</p>}</section>
+   <section className="rounded-xl border border-indigo-200 bg-indigo-50 p-4 space-y-3">
+    <h2 className="font-bold text-indigo-900">Parcelas e vencimentos</h2>
+    <p className="text-xs text-slate-600">Informe o montante para distribuir igualmente entre as parcelas. Ao editar um valor, confirme com Enter ou ao sair do campo: essa parcela fica fixada e o saldo é redistribuído automaticamente entre as demais, até fechar exatamente o total.</p>
+    <div className="grid gap-3 sm:grid-cols-[180px_1fr_auto] sm:items-end">
+     <label className="block text-sm font-semibold">Quantidade de parcelas
+      <input type="number" min={0} max={120} aria-label="Quantidade de parcelas do comentário" className="mt-1 block w-full rounded border border-slate-300 bg-white p-2 text-slate-900" value={installmentCount||''} onChange={e=>setCount(Number(e.target.value)||0)} placeholder="Ex.: 4"/>
+     </label>
+     <label className="block text-sm font-semibold">Montante a distribuir (R$)
+      <input aria-label="Montante para distribuir entre parcelas do comentário" inputMode="decimal" placeholder="Ex.: 1.613,63" value={distributionTotal} onChange={e=>{setDistributionTotal(e.target.value);setFixedInstallments({});setDistributionMessage('');}} className="mt-1 block w-full rounded border border-slate-300 bg-white p-2 text-slate-900"/>
+     </label>
+     <button type="button" disabled={!distributionTotal.trim()} onClick={()=>{setFixedInstallments({});setDistributionMessage('');}} className="rounded-lg border border-blue-400 bg-blue-50 px-3 py-2 text-xs font-semibold text-blue-900 disabled:opacity-40">Recalcular todas</button>
+    </div>
+    {distribution.error&&<p role="alert" className="rounded border border-red-300 bg-red-50 p-2 text-xs font-semibold text-red-800">{distribution.error}</p>}
+    {distributionMessage&&<p role="alert" className="rounded border border-amber-300 bg-amber-50 p-2 text-xs font-semibold text-amber-900">{distributionMessage}</p>}
+    <div className="grid gap-2">{effectiveInstallments.map((row,i)=><div key={i} className="grid grid-cols-1 gap-2 rounded border border-slate-400 bg-white p-3 sm:grid-cols-[90px_1fr_1fr] sm:items-end">
+     <strong className="text-sm">PARC. {i+1}</strong>
+     <label className="text-xs font-semibold">Valor (R$)
+      {distribution.result
+       ? <CommentDistributedInstallment key={i} number={i+1} amountCents={distributedRows[i].amountCents} onCommit={value=>commitDistributedAmount(i,value)}/>
+       : <input aria-label={`Valor da parcela ${i+1} do comentário`} className="mt-1 block w-full rounded border border-slate-300 bg-white p-2 text-sm text-slate-900" inputMode="decimal" value={row.amount} onChange={e=>updateInstallment(i,'amount',e.target.value)} placeholder="769,91"/>}
+      {distributedRows[i]?.isFixed&&<button type="button" aria-label={`Liberar parcela ${i+1} do comentário`} className="mt-1 block text-xs font-semibold text-blue-700 underline" onClick={()=>{setFixedInstallments(prev=>{const next={...prev};delete next[i+1];return next;});setDistributionMessage('');}}>Liberar valor fixado</button>}
+     </label>
+     <label className="text-xs font-semibold">Vencimento
+      <input className="mt-1 block w-full rounded border border-slate-300 bg-white p-2 text-sm text-slate-900" type="date" value={row.due} onChange={e=>updateInstallment(i,'due',e.target.value)}/>
+     </label>
+    </div>)}</div>
+    {installmentCount>0&&<p className="text-xs text-indigo-900">{installmentCount} ({integerExtenso(installmentCount).toUpperCase()}) parcela(s). {totalAmount!==null?'Total: '+totalAmount.toLocaleString('pt-BR',{style:'currency',currency:'BRL'})+' ('+moneyExtenso(totalAmount).toUpperCase()+')':'Informe os valores para calcular o total por extenso.'}</p>}
+    {distribution.result&&<p role="status" className="rounded-lg border border-emerald-400 bg-emerald-50 p-3 text-sm font-bold text-emerald-900">Total distribuído: {(distribution.result.sumCents/100).toLocaleString('pt-BR',{style:'currency',currency:'BRL'})} · Diferença: {((distribution.result.totalCents-distribution.result.sumCents)/100).toLocaleString('pt-BR',{style:'currency',currency:'BRL'})}</p>}
+   </section>
    {installmentMissing&&<p role="alert" className="rounded-lg border border-amber-300 bg-amber-50 p-3 text-sm text-amber-900">Preencha a quantidade, o valor e o vencimento de cada parcela para concluir o comentário.</p>}
    <div className="rounded-xl border border-amber-300 bg-amber-50 p-4 space-y-3"><h3 className="font-semibold text-sm text-amber-900">Informações opcionais para complementar</h3><p className="text-xs text-slate-700">Preencha e confirme somente as informações que deseja incluir. Campos vazios são omitidos do comentário final.</p><div className="grid gap-3 md:grid-cols-2">{requiredFields.map(key=><label key={key} className="text-xs font-semibold text-slate-800">{VARIABLES.find(v=>v.key===key)?.label||key}<span className="mt-1 flex gap-1"><input className="min-w-0 flex-1 rounded border border-slate-300 bg-white p-2 text-sm" value={drafts[key]||''} onChange={e=>setDrafts(prev=>({...prev,[key]:e.target.value}))} placeholder={confirmed[key]||'Preencher'}/><button type="button" disabled={!drafts[key]?.trim()} onClick={()=>confirmField(key)} className="rounded bg-indigo-600 px-3 py-2 text-xs font-bold text-white disabled:opacity-40">{confirmed[key]?'Atualizar':'Confirmar'}</button></span></label>)}</div></div>
    <div><h2 className="mb-2 font-semibold">Prévia do comentário</h2><pre className="min-h-32 whitespace-pre-wrap break-words rounded-xl bg-slate-900 p-5 font-mono text-xs leading-6 text-emerald-300">{output||'Selecione um processo ou digite os dados manualmente.'}</pre></div>
@@ -105,3 +157,19 @@ export const CommentGeneratorView:React.FC<{tasks:ProcessTask[];userId:string}>=
   </section>
  </div>;
 };
+
+/** Draft updates while typing; only a valid committed amount fixes an installment. */
+function CommentDistributedInstallment({number,amountCents,onCommit}:{number:number;amountCents:number;onCommit:(value:string)=>boolean}){
+ const [draft,setDraft]=useState((amountCents/100).toFixed(2).replace('.',','));
+ const [error,setError]=useState('');
+ useEffect(()=>{setDraft((amountCents/100).toFixed(2).replace('.',','));setError('');},[amountCents]);
+ const commit=()=>{
+  if(onCommit(draft)){setError('');return;}
+  setError('Valor não confirmado. Verifique o montante e as parcelas fixadas.');
+  setDraft((amountCents/100).toFixed(2).replace('.',','));
+ };
+ return <span className="block">
+  <input aria-label={`Valor da parcela ${number} do comentário`} inputMode="decimal" value={draft} onChange={event=>setDraft(event.target.value)} onBlur={commit} onKeyDown={event=>{if(event.key==='Enter'){event.preventDefault();event.currentTarget.blur();}}} className="mt-1 block w-full rounded border border-slate-300 bg-white p-2 text-sm text-slate-900"/>
+  {error&&<span role="alert" className="block text-xs text-red-700">{error}</span>}
+ </span>;
+}
