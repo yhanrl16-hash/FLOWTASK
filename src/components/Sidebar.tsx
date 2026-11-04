@@ -24,6 +24,7 @@ import {
 } from 'lucide-react';
 import { User, ProcessTask, Stage } from '../types';
 import { calculateProcessSLA, isTaskSlaExempt, isTaskCompletedOrFinal } from '../utils/sla';
+import {getMyPendingTasks, isRoutedTo} from '../utils/myPendingTasks';
 
 export type NavView =
   | 'accounts'
@@ -75,9 +76,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
     ? 'advanced_settings'
     : ['simulation','comment_generator','installment_maintenance'].includes(currentView)?'simulation':currentView;
   const allCount = tasks.length;
-  const myTasksCount = tasks.filter(
-    (t) => t.currentAssignee.toLowerCase() === currentUser.name.toLowerCase()
-  ).length;
+  const myTasksCount = getMyPendingTasks(tasks, currentUser.name, stages).length;
 
   const overdueCount = tasks.filter((t) => {
     if (isTaskSlaExempt(t, stages)) return false;
@@ -94,11 +93,11 @@ export const Sidebar: React.FC<SidebarProps> = ({
 
   const paymentsCount = tasks.filter((t) => {
     const st = stages.find((s) => s.id === t.currentStageId);
-    return belongsTo(st, 'payments');
+    return isRoutedTo(t, 'payments') || belongsTo(st, 'payments');
   }).length;
 
   const completedCount = tasks.filter((t) => {const st=stages.find(s=>s.id===t.currentStageId);return st?.sidebarGroups?.length ? st.sidebarGroups.includes('completed') : st?.sidebarGroup ? st.sidebarGroup==='completed' : isTaskCompletedOrFinal(t.currentStageId,stages);}).length;
-  const archiveCount = tasks.filter((t)=>(()=>{const st=stages.find(s=>s.id===t.currentStageId);return st?.sidebarGroups?.length?st.sidebarGroups.includes('archive'):st?.sidebarGroup==='archive'})()).length;
+  const archiveCount = tasks.filter((t)=>isRoutedTo(t, 'archive') || (()=>{const st=stages.find(s=>s.id===t.currentStageId);return st?.sidebarGroups?.length?st.sidebarGroups.includes('archive'):st?.sidebarGroup==='archive'})()).length;
 
   const navItems: {
     id: NavView;
