@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { ChevronDown, FileText, ShieldCheck, LockKeyhole, Scale, Users, ExternalLink } from 'lucide-react';
+import { ChevronDown, FileText, ShieldCheck, LockKeyhole, Scale, Users, ExternalLink, Layers3, Anchor } from 'lucide-react';
 import { FLOWTASK_POLICIES, POLICY_UPDATED_AT } from '../content/flowtaskPolicies';
 
 /**
@@ -57,6 +57,56 @@ export const AboutAppView: React.FC<{onDecline:()=>Promise<void>;confirmed:boole
         <p className="mt-2 text-xs leading-5 text-neutral-400">
           © 2026 Yhan Lopes, quanto aos elementos de sua titularidade, respeitados contratos, licenças de terceiros e direitos aplicáveis.
         </p>
+      </section>
+
+      <section aria-labelledby="maintenance-modes-heading" className="mt-6 space-y-4">
+        <div className="space-y-1">
+          <h2 id="maintenance-modes-heading" className="text-base font-semibold text-white">Métodos de manutenção segura do FLOWTASK</h2>
+          <p className="text-sm leading-6 text-neutral-400">
+            Diretrizes de revisão do código, destinadas a preservar funcionalidades, correções anteriores e a estabilidade do sistema.
+          </p>
+        </div>
+        <div className="grid gap-4 md:grid-cols-2">
+          <article className="rounded-xl border border-indigo-400/40 bg-[#17243a] p-4 text-slate-100">
+            <div className="flex items-center gap-2">
+              <Layers3 className="h-5 w-5 text-indigo-300" aria-hidden="true"/>
+              <h3 className="text-sm font-bold text-white">Modo Castelo de Cartas</h3>
+            </div>
+            <p className="mt-3 text-sm leading-6 text-slate-200">
+              Antes de modificar uma funcionalidade, analisar como ela se conecta às demais para evitar efeitos em cascata.
+            </p>
+            <p className="mt-3 text-xs font-semibold text-indigo-200">Ciclo C-A-S-T-E-L-O</p>
+            <ul className="mt-2 list-disc space-y-1 pl-5 text-xs leading-5 text-slate-200">
+              <li>Contextualizar a solicitação e analisar dependências.</li>
+              <li>Separar riscos e testar a causa da falha.</li>
+              <li>Editar o mínimo necessário, localizar regressões e oferecer rastreabilidade.</li>
+            </ul>
+          </article>
+          <article className="rounded-xl border border-cyan-400/40 bg-[#142d38] p-4 text-slate-100">
+            <div className="flex items-center gap-2">
+              <Anchor className="h-5 w-5 text-cyan-200" aria-hidden="true"/>
+              <h3 className="text-sm font-bold text-white">Modo Âncora</h3>
+            </div>
+            <p className="mt-3 text-sm leading-6 text-slate-200">
+              Antes de alterar uma área que já recebeu correção, confirmar o comportamento protegido no código atual e nos testes.
+            </p>
+            <ul className="mt-3 list-disc space-y-1 pl-5 text-xs leading-5 text-slate-200">
+              <li>Consultar o registro das correções anteriores e seus testes.</li>
+              <li>Preservar comportamentos existentes durante novas melhorias.</li>
+              <li>Se uma mudança alterar uma regra protegida, solicitar confirmação explícita do responsável antes de executá-la.</li>
+              <li>Registrar a decisão, executar testes e documentar o resultado.</li>
+            </ul>
+          </article>
+        </div>
+        <div role="note" className="rounded-xl border border-slate-600 bg-slate-900/80 px-4 py-3 text-xs leading-6 text-slate-300">
+          <strong className="text-white">Alcance dos modos:</strong> são orientações de manutenção e revisão aplicáveis a mudanças no código.
+          Não constituem bloqueio automático de alterações, garantia de ausência de falhas nem substituem testes,
+          revisão humana, permissões do GitHub ou controles de segurança. A verificação automatizada protege apenas os contratos cobertos por testes.
+          <a href="https://github.com/yhanlopes23-arch/FLOWTASK/blob/main/docs/MODO_ANCORA.md" target="_blank" rel="noopener noreferrer"
+            className="ml-1 inline-flex items-center gap-1 text-cyan-200 underline underline-offset-2 hover:text-white">
+            Consultar registro de âncoras <ExternalLink className="h-3 w-3" aria-hidden="true"/>
+          </a>
+        </div>
       </section>
 
       <section className="mt-6" aria-labelledby="policies-heading">
