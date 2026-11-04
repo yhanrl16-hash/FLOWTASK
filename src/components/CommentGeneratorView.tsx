@@ -131,7 +131,7 @@ export const CommentGeneratorView:React.FC<{tasks:ProcessTask[];userId:string;on
  const monetaryMismatch=amountPair.mismatch;
  const numberValue=installmentCount>0?String(installmentCount):confirmed['QUANTIDADE']||manual['QUANTIDADE']||financialValues['QUANTIDADE']||'';
  const autoFields:Record<string,string>={};
- if(numberValue&&/^\\d+$/.test(numberValue))autoFields['QUANTIDADE POR EXTENSO']=integerExtenso(Number(numberValue)).toUpperCase();
+ if(numberValue&&/^\d+$/.test(numberValue))autoFields['QUANTIDADE POR EXTENSO']=integerExtenso(Number(numberValue)).toUpperCase();
  if(installmentCount>0){autoFields['QUANTIDADE']=String(installmentCount);autoFields['DESCRIÇÃO DAS PARCELAS']=describeInstallments(effectiveInstallments);}
  effectiveInstallments.forEach((row,index)=>{
   const value=parseBRL(row.amount);
@@ -146,10 +146,10 @@ export const CommentGeneratorView:React.FC<{tasks:ProcessTask[];userId:string;on
  }
  const filledOutput=Array.from(protectedKeys.entries()).reduce(
   (text,[marker,value])=>text.replaceAll(marker,value),
-  rawOutput.replace(/\\[([^\\]\\r\\n]+)\\]/g,(whole,key:string)=>
+  rawOutput.replace(/\[([^\]\r\n]+)\]/g,(whole,key:string)=>
    autoFields[key]||confirmed[key]||manual[key]?.trim()||financialValues[key]||whole)
  );
- const plainText=filledOutput.replace(/\\\\n/g,'\\n').replace(/\\r\\n/g,'\\n');
+ const plainText=filledOutput.replace(/\\n/g,'\n').replace(/\r\n/g,'\n');
  const isDefaultUnilateral=model==='unilateral_with'&&!custom.trim()&&baseTemplate===generatorModelDefault(model);
  const readValue=(key:string,alias?:string)=>
   autoFields[key]||confirmed[key]?.trim()||manual[key]?.trim()||
@@ -165,7 +165,7 @@ export const CommentGeneratorView:React.FC<{tasks:ProcessTask[];userId:string;on
   parcelasIptu:readValue('PARCELAS DESTINADAS AO IPTU/TAXAS'),
   parcelasTitular:readValue('PARCELAS DESTINADAS AO TITULAR')
  }):finalCommentText(plainText);
- const unresolvedFields=Array.from(new Set([...rawOutput.matchAll(/\\[([^\\]\\r\\n]+)\\]/g)].map(match=>match[1])));
+ const unresolvedFields=Array.from(new Set([...rawOutput.matchAll(/\[([^\]\r\n]+)\]/g)].map(match=>match[1])));
  const requiredFields=Array.from(new Set([...pendingFields,...missingKeys,...unresolvedFields])).filter(key=>
   !['QUANTIDADE','QUANTIDADE POR EXTENSO','DESCRIÇÃO DAS PARCELAS','VALOR POR EXTENSO'].includes(key)&&
   !autoFields[key]&&!financialValues[key]);
