@@ -39,7 +39,7 @@ jobs:
             echo "::error::O segredo FIREBASE_SERVICE_ACCOUNT_FLOWTASK nao existe. Cadastre-o nas configuracoes do repositorio antes de publicar as regras."
             exit 1
           fi
-          printf '%s' "$FIREBASE_SERVICE_ACCOUNT" | node -e "let t='';process.stdin.on('data',c=>t+=c);process.stdin.on('end',()=>{try{const o=JSON.parse(t);if(o.type!=='service_account'||o.project_id!=='flowtask-81d5f'||!o.private_key||!o.client_email)throw Error('invalid');console.log('Credencial do projeto validada.')}catch{console.error('::error::O segredo deve conter o JSON completo da conta de servico do Firebase flowtask-81d5f.');process.exit(1)}})"
+          printf '%s' "$FIREBASE_SERVICE_ACCOUNT" | node -e "let t='';process.stdin.on('data',c=>t+=c);process.stdin.on('end',()=>{try{const o=JSON.parse(t);if(o.type!=='service_account'||o.project_id!=='flowtask-81d5f'||!o.private_key||!o.client_email)throw Error('invalid');console.log('Credencial do projeto validada. Conta de servico usada pelo GitHub Actions: '+String(o.client_email).replace(/[\\r\\n]/g,''));console.log('Permissao necessaria: firebaserules.rulesets.test (papel: roles/firebaserules.admin)')}catch{console.error('::error::O segredo deve conter o JSON completo da conta de servico do Firebase flowtask-81d5f.');process.exit(1)}})"
 
       - name: Autenticar no Google Cloud
         uses: google-github-actions/auth@v2
