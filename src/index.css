@@ -496,6 +496,69 @@ body { margin: 0; }
 }
 
 
+/* Busca instantânea: a barra superior é escura; seu painel deve manter contraste
+   mesmo quando a aparência do app sobrescreve classes text-slate-* globalmente. */
+.flowtask-app header.flowtask-topbar .ft-quick-search-panel {
+ background:linear-gradient(150deg,rgba(18,26,42,.98),rgba(24,35,54,.98)) !important;
+ color:#f8fafc !important;
+ border:1px solid rgba(155,180,220,.4) !important;
+ box-shadow:0 18px 38px rgba(0,0,0,.48) !important;
+ color-scheme:dark;
+}
+.flowtask-app header.flowtask-topbar .ft-quick-search-header {
+ background:rgba(37,51,75,.96) !important;
+ color:#f1f5ff !important;
+ border-color:rgba(155,180,220,.30) !important;
+}
+.flowtask-app header.flowtask-topbar .ft-quick-search-close {
+ color:#dbeafe !important;
+ padding:3px 6px;
+ border-radius:5px;
+}
+.flowtask-app header.flowtask-topbar .ft-quick-search-close:hover,
+.flowtask-app header.flowtask-topbar .ft-quick-search-close:focus-visible {
+ color:#fff !important;
+ background:rgba(120,155,210,.28) !important;
+}
+.flowtask-app header.flowtask-topbar .ft-quick-search-results {
+ background:transparent !important;
+ scrollbar-color:#7889a5 #172236;
+}
+.flowtask-app header.flowtask-topbar .ft-quick-search-task {
+ background:transparent !important;
+ color:#f8fafc !important;
+ border-bottom:1px solid rgba(155,180,220,.22);
+}
+.flowtask-app header.flowtask-topbar .ft-quick-search-task:last-child {border-bottom:0;}
+.flowtask-app header.flowtask-topbar .ft-quick-search-task:hover,
+.flowtask-app header.flowtask-topbar .ft-quick-search-task:focus-visible {
+ background:rgba(67,101,163,.38) !important;
+ color:#fff !important;
+ outline-offset:-2px;
+}
+.flowtask-app header.flowtask-topbar .ft-quick-search-process-id {
+ color:#9dbdff !important;
+ opacity:1 !important;
+}
+.flowtask-app header.flowtask-topbar .ft-quick-search-taskname {
+ color:#f8fafc !important;
+ opacity:1 !important;
+}
+.flowtask-app header.flowtask-topbar .ft-quick-search-meta {
+ color:#c6d5eb !important;
+ opacity:1 !important;
+}
+.flowtask-app header.flowtask-topbar .ft-quick-search-assignee {
+ background:rgba(88,110,149,.62) !important;
+ color:#f8fafc !important;
+ border:1px solid rgba(176,197,228,.26);
+ opacity:1 !important;
+}
+.flowtask-app header.flowtask-topbar .ft-quick-search-empty {
+ color:#e2e8f0 !important;
+ background:transparent !important;
+}
+
 /* Calendar grid uses the photo glass palette, including weekends and empty cells. */
 .flowtask-app main.ft-unified-page .ft-calendar-weekdays {background:rgba(18,24,35,.55)!important;color:#eef3fc!important;}
 .flowtask-app main.ft-unified-page .ft-calendar-weekend-heading {background:rgba(150,108,33,.19)!important;color:#fcd79b!important;}
