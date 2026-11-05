@@ -85,7 +85,7 @@ import { validateInspectionPhotoDate, formatBRL } from '../utils/processCalculat
 import { exportProcessFullPDF, exportArchiveRemittancePDF } from '../utils/processPdfExport';
 import {collectFormCharges,exportAdministrativeCostsFormPDF} from '../utils/administrativeCostsFormPdf';
 import { ProcessStandardCommentCard } from './ProcessStandardCommentCard';
-import {canDeleteProcessComment,removeProcessComment} from '../utils/commentDeletion';
+import {canDeleteProcessComment,deleteProcessComment} from '../utils/deleteProcessComment';
 import {COMMISSION_SALE_CANCELLATION_OBSERVATION,COMMISSION_SALE_CANCELLATION_PREFIX,hasCommissionSaleCancellationObservation,hasCurrentProcessApproval} from '../utils/commissionSaleCancellationObservation';
 
 interface ProcessDetailModalProps {
@@ -97,7 +97,7 @@ interface ProcessDetailModalProps {
   onClose: () => void;
   onOpenStageChange: (task: ProcessTask) => void;
   onOpenTransfer: (task: ProcessTask) => void;
-  onUpdateTask: (updatedTask: ProcessTask) => void;
+  onUpdateTask: (updatedTask: ProcessTask) => boolean | void;
   onOpenEdit?: (task: ProcessTask) => void;
   onDeleteTask?: (taskId: string) => void;
 }
@@ -140,7 +140,7 @@ export const ProcessDetailModal: React.FC<ProcessDetailModalProps> = ({
   const [createAsPending, setCreateAsPending] = useSessionDraftState(currentUser.id,draftScope,'createAsPending',false);
   const [replyingToCommentId, setReplyingToCommentId] = useSessionDraftState<string | null>(currentUser.id,draftScope,'replyingToCommentId',null);
   const [replyText, setReplyText] = useSessionDraftState(currentUser.id,draftScope,'replyText','');
-  const [commentDeleteError,setCommentDeleteError]=useState('');
+  const [commentDeletionError,setCommentDeletionError]=useState('');
 
   const [showAddPendingModal, setShowAddPendingModal] = useSessionDraftState(currentUser.id,draftScope,'showAddPendingModal',false);
   const [newPendingDesc, setNewPendingDesc] = useSessionDraftState(currentUser.id,draftScope,'newPendingDesc','');
@@ -310,25 +310,28 @@ export const ProcessDetailModal: React.FC<ProcessDetailModalProps> = ({
   };
 
   const handleDeleteComment=(commentId:string,replyId?:string)=>{
-    const comment=task.comments.find(item=>item.id===commentId);
-    const target=replyId?comment?.replies?.find(item=>item.id===replyId):comment;
-    if(!target)return;
-    setCommentDeleteError('');
-    if(!canDeleteProcessComment(target,currentUser)){
-      setCommentDeleteError('Você não possui permissão para excluir este comentário.');
+    const parent=task.comments.find(comment=>comment.id===commentId);
+    if(!parent || !canDeleteProcessComment(parent,currentUser,replyId)){
+      setCommentDeletionError('Você não possui permissão para excluir este comentário ou resposta.');
       return;
     }
-    const kind=replyId?'esta resposta':'este comentário'+(comment?.replies?.length?' e todas as respostas vinculadas':'');
-    if(!window.confirm('Deseja realmente excluir '+kind+'? Esta ação não pode ser desfeita.'))return;
+    const count=replyId?0:(parent.replies?.length||0);
+    const message=replyId
+      ?'Excluir esta resposta? Esta ação não pode ser desfeita.'
+      :count>0
+        ?'Excluir este comentário e suas '+count+' resposta(s)? Esta ação não pode ser desfeita.'
+        :'Excluir este comentário? Esta ação não pode ser desfeita.';
+    if(!window.confirm(message))return;
     try{
-      const updated=removeProcessComment(task,{commentId,replyId},currentUser,new Date().toISOString());
-      onUpdateTask(updated);
-      if(replyingToCommentId===commentId&&!replyId){
-        setReplyingToCommentId(null);
-        setReplyText('');
+      const updated=deleteProcessComment(task,commentId,currentUser,replyId);
+      if(onUpdateTask(updated)===false){
+        setCommentDeletionError('Não foi possível excluir o comentário. Confira suas permissões.');
+        return;
       }
+      setCommentDeletionError('');
+      if(replyingToCommentId===commentId && !replyId){setReplyingToCommentId(null);setReplyText('');}
     }catch(error){
-      setCommentDeleteError(error instanceof Error?error.message:'Não foi possível excluir o comentário.');
+      setCommentDeletionError(error instanceof Error?error.message:'Erro ao excluir comentário.');
     }
   };
 
@@ -1623,7 +1626,7 @@ export const ProcessDetailModal: React.FC<ProcessDetailModalProps> = ({
               </form>
 
               <div className="space-y-3">
-                {commentDeleteError&&<p role="alert" className="rounded-lg bg-rose-50 p-3 text-xs text-rose-800">{commentDeleteError}</p>}
+                {commentDeletionError&&<p role="alert" className="rounded-lg bg-rose-50 p-3 text-xs text-rose-800">{commentDeletionError}</p>}
                 {task.comments.length === 0 ? (
                   <div className="p-8 text-center bg-white rounded-xl border border-slate-200 text-xs text-slate-400">
                     Nenhum comentário registrado ainda neste processo.
@@ -1690,7 +1693,7 @@ export const ProcessDetailModal: React.FC<ProcessDetailModalProps> = ({
                                   <span className="text-slate-400 font-mono text-[10px]">
                                     {formatDateTime(reply.createdAt)}
                                   </span>
-                                  {canDeleteProcessComment(reply,currentUser)&&<button type="button"
+                                  {canDeleteProcessComment(comment,currentUser,reply.id)&&<button type="button"
                                     aria-label={'Excluir resposta de '+reply.authorName}
                                     onClick={()=>handleDeleteComment(comment.id,reply.id)}
                                     className="inline-flex items-center gap-1 rounded px-2 py-1 font-semibold text-rose-700 hover:bg-rose-100">
