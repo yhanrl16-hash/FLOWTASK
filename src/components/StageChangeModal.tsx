@@ -16,6 +16,7 @@ interface StageChangeModalProps {
   stages: Stage[];
   currentUser: UserType;
   now: Date;
+  assigneeRulesWarning?: string;
   onClose: () => void;
   onConfirmStageChange: (
     newStageId: string,
@@ -30,6 +31,7 @@ export const StageChangeModal: React.FC<StageChangeModalProps> = ({
   stages,
   currentUser,
   now,
+  assigneeRulesWarning,
   onClose,
   onConfirmStageChange,
 }) => {
@@ -178,6 +180,7 @@ export const StageChangeModal: React.FC<StageChangeModalProps> = ({
             />
           </div>
 
+          {assigneeRulesWarning&&<p role="alert" className="rounded-lg border border-amber-300 bg-amber-50 p-3 text-xs font-semibold text-amber-900">{assigneeRulesWarning}</p>}
           <p className="rounded-lg border border-indigo-200 bg-indigo-50 p-3 text-xs text-indigo-900">
             O responsável é definido em <strong>Configurações → Preferências administrativas → Processos</strong>,
             conforme o tipo deste processo. Transferências excepcionais continuam disponíveis na ação específica de transferência.
