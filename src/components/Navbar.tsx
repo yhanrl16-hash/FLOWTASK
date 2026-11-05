@@ -122,41 +122,43 @@ export const Navbar: React.FC<NavbarProps> = ({
             </div>
 
             {showSearchDropdown && searchQuery.trim() && (
-              <div className="absolute top-full left-0 right-0 mt-1 bg-white border border-slate-200 rounded-lg shadow-xl z-50 overflow-hidden">
-                <div className="px-3 py-2 text-xs font-semibold text-slate-400 border-b border-slate-200 bg-slate-50 flex justify-between items-center">
+              <div className="ft-quick-search-panel absolute top-full left-0 right-0 mt-1 rounded-lg shadow-xl z-50 overflow-hidden" role="region" aria-label="Resultados da pesquisa instantânea">
+                <div className="ft-quick-search-header px-3 py-2 text-xs font-semibold border-b flex justify-between items-center">
                   <span>Resultados instantâneos ({filteredQuickTasks.length})</span>
                   <button
+                    type="button"
                     onClick={() => setShowSearchDropdown(false)}
-                    className="text-slate-400 hover:text-white"
+                    className="ft-quick-search-close"
                   >
                     Fechar
                   </button>
                 </div>
                 {filteredQuickTasks.length === 0 ? (
-                  <div className="p-4 text-xs text-slate-400 text-center">
+                  <div className="ft-quick-search-empty p-4 text-xs text-center">
                     Nenhum processo encontrado para "{searchQuery}"
                   </div>
                 ) : (
-                  <div className="max-h-72 overflow-y-auto divide-y divide-slate-700/60">
+                  <div className="ft-quick-search-results max-h-72 overflow-y-auto">
                     {filteredQuickTasks.map((t) => (
                       <button
                         key={t.id}
+                        type="button"
                         onClick={() => {
                           onOpenTask(t);
                           setShowSearchDropdown(false);
                         }}
-                        className="w-full text-left p-3 hover:bg-blue-50 transition flex items-start justify-between gap-3 text-slate-800"
+                        className="ft-quick-search-task w-full text-left p-3 transition flex items-start justify-between gap-3"
                       >
                         <div>
                           <div className="flex items-center gap-2">
-                            <span className="text-xs font-mono font-bold text-indigo-400">{t.processNumber}</span>
-                            <span className="text-xs font-medium text-white line-clamp-1">{t.taskName}</span>
+                            <span className="ft-quick-search-process-id text-xs font-mono font-bold">{t.processNumber}</span>
+                            <span className="ft-quick-search-taskname text-xs font-medium line-clamp-1">{t.taskName}</span>
                           </div>
-                          <p className="text-xs text-slate-400 mt-0.5">
+                          <p className="ft-quick-search-meta text-xs mt-0.5">
                             {t.clientName} • {t.enterprise} ({t.quadra}/{t.lote})
                           </p>
                         </div>
-                        <span className="text-[11px] bg-slate-700 text-slate-300 px-2 py-0.5 rounded shrink-0">
+                        <span className="ft-quick-search-assignee text-[11px] px-2 py-0.5 rounded shrink-0">
                           {t.currentAssignee}
                         </span>
                       </button>
