@@ -46,6 +46,7 @@ import { StageChangeModal } from './components/StageChangeModal';
 import {watchProcessAssigneeRules} from './services/processAssigneeSettings';
 import {applyProcessAssigneeRule,PROCESS_ASSIGNEE_CATEGORIES,selectConfiguredAssignee} from './utils/processAssigneeRouting';
 import type {ProcessAssigneeRules} from './utils/processAssigneeRouting';
+import {ASSIGNEE_CONFIG_UNAVAILABLE_NOTICE,isAssigneeConfigPending,isAssigneeConfigUnavailable} from './utils/assigneeRulesAvailability';
 import {isPaymentSchedulingStage,needsPaymentStageDetails,paymentStageAuditDetails,validatePaymentStageDetails} from './utils/paymentStageHandoff';
 import type {PaymentStageDetails} from './utils/paymentStageHandoff';
 import { TransferModal } from './components/TransferModal';
@@ -133,6 +134,9 @@ export function App() {
     rules=>{setAssigneeRules(rules);setAssigneeRulesReady(true);setAssigneeRulesError('');},
     error=>{setAssigneeRulesReady(false);setAssigneeRulesError(error.message);}
   ),[]);
+  const assigneeRulesPending=isAssigneeConfigPending(assigneeRulesReady,assigneeRulesError);
+  const assigneeRulesUnavailable=isAssigneeConfigUnavailable(assigneeRulesReady,assigneeRulesError);
+  const assigneeRoutingNote=assigneeRulesUnavailable?'Configuração de responsáveis indisponível; responsável atual preservado.':'';
   const currentUser=access.profile;
   const assignedByCategory=Object.fromEntries(PROCESS_ASSIGNEE_CATEGORIES.flatMap(category=>{
     const target=assigneeRulesReady?selectConfiguredAssignee(category,assigneeRules,users):null;
@@ -569,7 +573,7 @@ export function App() {
     if (!taskForStageChange) return false;
     if (!authorizeProcessAction(currentUser, 'approve')) { window.alert('Você não possui permissão para esta operação. Solicite autorização ao administrador.'); return false; }
 
-    if(!assigneeRulesReady){window.alert('Aguarde carregar os responsáveis por tipo de processo antes de alterar etapas. '+assigneeRulesError);return false;}
+    if(assigneeRulesPending){window.alert('Aguarde carregar os responsáveis por tipo de processo.');return false;}
     const task = taskForStageChange;
     const currentStage = stages.find((s) => s.id === task.currentStageId);
     const newStage = stages.find((s) => s.id === newStageId);
@@ -626,7 +630,7 @@ export function App() {
       previousStageName: currentStage?.name || '',
       newStageName: newStage?.name || '',
       reason,
-      comment: [comment.trim(),paymentNote].filter(Boolean).join(' | ')||undefined,
+      comment: [comment.trim(),paymentNote,assigneeRoutingNote].filter(Boolean).join(' | ')||undefined,
       previousTimerDurationMs: elapsedMs,
       completedOnTime: priorHadSla ? !wasOverdue : undefined,
       previousDeadline: priorHadSla ? task.currentStageDeadlineAt : undefined,
@@ -642,7 +646,7 @@ export function App() {
       action: 'Mudança de Etapa',
       previousValue: `${currentStage?.name} (${!priorHadSla ? 'TEMPO REGISTRADO, SEM SLA' : wasOverdue ? 'COM ATRASO' : 'NO PRAZO'})`,
       newValue: `${newStage?.name} (${nextHasSla ? 'Novo SLA 48h iniciado' : 'Registro de tempo sem vencimento'})`,
-      details: [reason,paymentNote].filter(Boolean).join(' | '),
+      details: [reason,paymentNote,assigneeRoutingNote].filter(Boolean).join(' | '),
     };
 
     const newComments = [...task.comments];
@@ -685,7 +689,7 @@ export function App() {
 
     const updatedTaskList = tasks.map((t) => (t.id === task.id ? updatedTask : t));
     setTasks(updatedTaskList);
-    recordProcessAudit(task,'Mudança de Etapa',currentStage?.name||'',newStage?.name||'',[reason,paymentNote].filter(Boolean).join(' | '));
+    recordProcessAudit(task,'Mudança de Etapa',currentStage?.name||'',newStage?.name||'',[reason,paymentNote,assigneeRoutingNote].filter(Boolean).join(' | '));
     triggerAutoSyncIfEnabled(updatedTaskList);
 
     const newNotif: NotificationItem = {
@@ -694,7 +698,7 @@ export function App() {
       processNumber: task.processNumber,
       type: 'stage_change',
       title: nextHasSla ? 'Etapa Alterada (Novo Timer 48h)' : 'Etapa Alterada (Registro de Tempo, sem SLA)',
-      message: `Processo ${task.processNumber} avançou para "${newStage?.name}". Responsável: ${assignee}.${paymentNote?' '+paymentNote+'.':''}`,
+      message: `Processo ${task.processNumber} avançou para "${newStage?.name}". Responsável: ${assignee}.${paymentNote?' '+paymentNote+'.':''}${assigneeRoutingNote?' '+assigneeRoutingNote:''}`,
       createdAt: nowIso,
       read: false,
       severity: 'info',
@@ -775,7 +779,7 @@ export function App() {
   const handleCreateTask = async (newTask: ProcessTask):Promise<boolean> => {
     if (!authorizeProcessAction(currentUser, 'create')) { window.alert('Você não possui permissão para esta operação. Solicite autorização ao administrador.'); return false; }
     if(!sharedReady||clearingShared.current){window.alert('Aguarde a conexão com o Firestore antes de cadastrar.');return false;}
-    if(!assigneeRulesReady){window.alert('Aguarde carregar os responsáveis por tipo de processo. '+assigneeRulesError);return false;}
+    if(assigneeRulesPending){window.alert('Aguarde carregar os responsáveis por tipo de processo.');return false;}
     newTask=applyProcessAssigneeRule(newTask,assigneeRulesReady?assigneeRules:{},users,new Date().toISOString());
     creatingIds.current.add(newTask.id);
     try {
@@ -813,8 +817,8 @@ export function App() {
     const destination=stages.find(stage=>stage.id===stageId);
     if(!destination)throw Error('Etapa de destino não encontrada.');
     if(isPaymentSchedulingStage(destination))throw Error('Para encaminhar à etapa de pagamento, altere cada processo individualmente e informe a data prevista e o número do processo de pagamento.');
-    if(!assigneeRulesReady)throw Error('Aguarde carregar a configuração de responsáveis.');
-    if(ids.some(id=>{const task=tasks.find(item=>item.id===id);return Boolean(task&&selectConfiguredAssignee(task.category,assigneeRules,users));}))throw Error('Para aplicar o responsável definido por tipo, movimente estes processos individualmente.');
+    if(assigneeRulesPending)throw Error('Aguarde carregar a configuração de responsáveis.');
+    if(assigneeRulesReady&&ids.some(id=>{const task=tasks.find(item=>item.id===id);return Boolean(task&&selectConfiguredAssignee(task.category,assigneeRules,users));}))throw Error('Para aplicar o responsável definido por tipo, movimente estes processos individualmente.');
     const results=await advanceSharedProcesses(ids,destination,stages,currentUser,reason);
     return results;
   };
@@ -833,7 +837,7 @@ export function App() {
     }
     if (!canEditProcess(currentUser)) { window.alert('Você não possui permissão para alterar dados dos processos. Solicite autorização ao administrador.'); return false; }
     const previousTask=tasks.find(t=>t.id===updatedTask.id);
-    if(previousTask&&previousTask.currentStageId!==updatedTask.currentStageId&&!assigneeRulesReady){window.alert('Aguarde carregar os responsáveis por tipo de processo antes de avançar.');return false;}
+    if(previousTask&&previousTask.currentStageId!==updatedTask.currentStageId&&assigneeRulesPending){window.alert('Aguarde carregar os responsáveis por tipo de processo antes de avançar.');return false;}
     // Também cobre o avanço disparado pelo painel de aprovação.
     if(previousTask&&previousTask.currentStageId!==updatedTask.currentStageId&&assigneeRulesReady){
       updatedTask=applyProcessAssigneeRule(updatedTask,assigneeRules,users,new Date().toISOString());
@@ -974,6 +978,7 @@ export function App() {
         />
 
         <main className={`ft-unified-main flex-1 p-4 sm:p-6 lg:p-8 overflow-y-auto min-w-0 ${currentView === 'dashboard' ? 'ft-unified-dashboard' : 'ft-unified-page'}`}>
+          {assigneeRulesUnavailable&&<div role="alert" className="mb-4 rounded-lg border border-amber-300 bg-amber-50 p-3 text-sm font-medium text-amber-900">{ASSIGNEE_CONFIG_UNAVAILABLE_NOTICE} A autenticação e as permissões para alterar processos continuam obrigatórias.</div>}
           {autoSync&&currentUser.role==='Administrador'&&<div role="status" className={`mb-4 rounded-lg border p-3 text-sm ${sheetSyncStatus.startsWith('Atenção')?'border-amber-300 bg-amber-50 text-amber-900':'border-blue-200 bg-blue-50 text-blue-900'}`}>{sheetSyncStatus||(!accessToken?'Google Sheets: autorize a conta para carregar e sincronizar os processos.':!linkedSpreadsheetId?'Google Sheets: vincule uma planilha de processos.':!sheetReadAllowed||!sheetWriteAllowed?'Google Sheets: conceda permissão Consulta e edição para a planilha.':'Aguardando carregamento inicial do Google Sheets...')}</div>}
           {currentView === 'calendar' && <div className="space-y-5">
             <div className="flex flex-wrap items-center gap-2" role="tablist" aria-label="Calendário e Notas">
@@ -1296,6 +1301,7 @@ export function App() {
           currentUser={currentUser}
           now={now}
           onClose={() => setTaskForStageChange(null)}
+          assigneeRulesWarning={assigneeRulesUnavailable?ASSIGNEE_CONFIG_UNAVAILABLE_NOTICE:undefined}
           onConfirmStageChange={handleConfirmStageChange}
         />
       )}
