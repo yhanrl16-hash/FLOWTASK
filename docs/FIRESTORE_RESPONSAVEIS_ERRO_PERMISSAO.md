@@ -16,7 +16,7 @@ match /flowtaskSettings/processAssignees {
 }
 ```
 
-Isso **não prova** que a regra publicada no projeto Firebase real esteja atualizada. O workflow do GitHub verifica o build, mas não publica `firestore.rules`.
+Isso **não prova** que a regra publicada no projeto Firebase real esteja atualizada. O workflow de verificação de build não publica regras, mas há um segundo workflow `Publicar regras Firestore FLOWTASK` que pode ser executado manualmente ou dispara quando `firestore.rules` muda na `main`.
 
 ## Ajuste do aplicativo
 
@@ -31,10 +31,10 @@ Isso **não prova** que a regra publicada no projeto Firebase real esteja atuali
 
 1. Confirme qual **projeto Firebase real** é usado pelo FLOWTASK. Não edite regras de outro projeto.
 2. Compare no Firebase Console, em **Firestore Database → Rules**, a regra publicada com a seção `match /flowtaskSettings/processAssignees` do `firestore.rules` do GitHub.
-3. Se o bloco ainda não estiver publicado, publique o **arquivo completo** `firestore.rules`, preservando as demais regras. O projeto possui `firebase.json` apontando para esse arquivo. Para publicar pelo CLI, a partir da pasta do repositório, após autenticação e escolha explícita do projeto:
+3. Se o bloco ainda não estiver publicado, use **GitHub → Actions → Publicar regras Firestore FLOWTASK → Run workflow**, selecionando a branch `main`. Verifique a conclusão **verde** do job. O workflow exige que o segredo `FIREBASE_SERVICE_ACCOUNT_FLOWTASK` esteja corretamente cadastrado e valida o projeto `flowtask-81d5f`. Não compartilhe esse segredo em conversas. Ele publica o arquivo completo `firestore.rules` da `main`, por isso revise antes se o Firebase Console contém regras mais recentes que ainda não foram versionadas. Também é possível publicar pelo CLI, na pasta do repositório, após autenticação e escolha explícita do projeto:
 
    ```bash
-   npx firebase-tools deploy --only firestore:rules --project SEU_PROJECT_ID
+   npx firebase-tools deploy --only firestore:rules --project flowtask-81d5f
    ```
 
    Alternativamente, edite e publique as regras pela interface do Firebase Console. **Não** use `allow read: if true`, `allow write: if true` ou regra global `allow read,write: if request.auth != null`.
