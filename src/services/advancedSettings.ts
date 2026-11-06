@@ -28,6 +28,8 @@ export const VARIABLES: { key: string; label: string; numeric?: boolean }[] = [
   { key: 'quadra', label: 'Quadra' }, { key: 'lote', label: 'Lote' },
   { key: 'companySpe', label: 'Empresa/SPE' }, { key: 'currentAssignee', label: 'Responsável' },
   { key: 'openedAt', label: 'Data de abertura' },
+  { key: 'paymentProcessNumber', label: 'Número(s) dos processos de pagamento' },
+  { key: 'paymentDate', label: 'Data prevista de pagamento' },
   { key: 'distratoData.paidPrincipalAmount', label: 'Principal pago', numeric: true },
   { key: 'distratoData.contractInterestAmount', label: 'Juros contratuais', numeric: true },
   { key: 'distratoData.monetaryCorrectionAmount', label: 'Correção monetária', numeric: true },
@@ -80,6 +82,11 @@ export function loadAdvancedSettings(): EditableSettings {
   } catch { return structuredClone(DEFAULT_ADVANCED_SETTINGS); }
 }
 export function getVariable(task: ProcessTask, key: string): string | number {
+  if (key === 'paymentDate') {
+    const date = task.paymentDate || '';
+    const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(date);
+    return match ? `${match[3]}/${match[2]}/${match[1]}` : date;
+  }
   // Os identificadores PGTO_ são colunas do cadastro importado, não campos do processo.
   // Aceita variações de maiúsculas e espaços sem alterar os dados armazenados.
   if (key === 'PGTO_NUMNF' || key === 'PGTO_NOMEFORNECEDOR') {

@@ -6,17 +6,18 @@ import {FINANCIAL_COMMENT_TEMPLATES,financialCommentValues,renderFinancialCommen
 import {GENERATOR_COMMENT_MODELS,generatorModelDefault} from '../src/utils/generatorCommentCatalog';
 import {MUNICIPAL_TEMPLATE_CATALOG,buildMunicipalFeeOutputs,defaultMunicipalFeeValues,renderMunicipalFeeTemplate} from '../src/utils/municipalTransferFee';
 import {CommentPatternSettings} from '../src/components/CommentPatternSettings';
-import {DEFAULT_ADVANCED_SETTINGS,validCommentOverrides} from '../src/services/advancedSettings';
+import {DEFAULT_ADVANCED_SETTINGS,validCommentOverrides,renderConfiguredTemplate} from '../src/services/advancedSettings';
+import {finalCommentText} from '../src/utils/finalCommentText';
 
 assert.equal(FINANCIAL_COMMENT_TEMPLATES.length,11);
-assert.equal(GENERATOR_COMMENT_MODELS.length,11);
+assert.equal(GENERATOR_COMMENT_MODELS.length,12);
 for(const item of FINANCIAL_COMMENT_TEMPLATES){
  assert.ok(item.template.includes('[QUADRA]'),item.title+' deve utilizar quadra genérica');
  assert.ok(item.template.includes('[LOTE]'),item.title+' deve utilizar lote genérico');
  assert.doesNotMatch(item.template,/LEIDIANE|048\.570\.411|5\.775,28|PORANGATU\/GO|QUADRA 50 LOTE 55/i,'Não fixar dados de clientes ou exemplos');
 }
 const pairs=['1','2','3','4','5','6','7','8','9','10','11'];
-for(let i=0;i<GENERATOR_COMMENT_MODELS.length;i++){
+for(let i=0;i<pairs.length;i++){
  assert.equal(generatorModelDefault(GENERATOR_COMMENT_MODELS[i][0]),FINANCIAL_COMMENT_TEMPLATES.find(row=>row.id===pairs[i])?.template);
 }
 const sample={
@@ -25,6 +26,17 @@ const sample={
  loteamento:'LOTEAMENTO DE EXEMPLO',payment:{amount:5775.28},
  adminCancellationData:{refundInstallmentsCount:3,iptuYearsDescription:'2024 A 2026'},
 } as unknown as ProcessTask;
+const iptuModelId='iptu_lixo_nao_recuperavel';
+assert.equal(GENERATOR_COMMENT_MODELS.find(([key])=>key===iptuModelId)?.[1],'IPTU/LIXO NÃO RECUPERÁVEL — SEM VALORES A RECEBER');
+const iptuTemplate=generatorModelDefault(iptuModelId);
+assert.equal(iptuTemplate,"TITULAR SEM VALORES A RECEBER\n\nPAGAMENTO DE IPTU E LIXO 2026 NÃO RECUPERÁVEL\n\nPROC. DE PGTO [paymentProcessNumber]\n\nDATA DE PAGAMENTO [paymentDate]\n\nPROCESSO ENCAMINHADO PARA ARQUIVO");
+const iptuExample={...sample,paymentProcessNumber:'11440 e 11441',paymentDate:'2026-11-25'};
+const iptuOutput=finalCommentText(renderConfiguredTemplate(iptuTemplate,iptuExample,DEFAULT_ADVANCED_SETTINGS));
+assert.match(iptuOutput,/PROC\\. DE PGTO 11440 e 11441/);
+assert.match(iptuOutput,/DATA DE PAGAMENTO 25\\/11\\/2026/);
+assert.match(iptuOutput,/PROCESSO ENCAMINHADO PARA ARQUIVO/);
+const withoutPayment=finalCommentText(renderConfiguredTemplate(iptuTemplate,sample,DEFAULT_ADVANCED_SETTINGS));
+assert.doesNotMatch(withoutPayment,/PROC\\. DE PGTO|DATA DE PAGAMENTO/,'Não inventar dados de pagamento de outros processos');
 const values=financialCommentValues(sample);
 const rendered=renderFinancialComment(FINANCIAL_COMMENT_TEMPLATES[4].template,values);
 assert.match(rendered.text,/CLIENTE EXEMPLO/);

@@ -12,7 +12,7 @@ import {loadInstallmentMaintenance} from '../utils/loadInstallmentMaintenance';
 import {finalCommentText} from '../utils/finalCommentText';
 import {buildUnilateralIptuComment,formatCommentBRL,reconcileCommentAmount} from '../utils/financialCommentPreview';
 import {VARIABLES,loadAdvancedSettings,renderConfiguredTemplate,configuredGeneratorTemplate} from '../services/advancedSettings';
-import {generatorModelDefault} from '../utils/generatorCommentCatalog';
+import {GENERATOR_COMMENT_MODELS,generatorModelDefault} from '../utils/generatorCommentCatalog';
 import {financialCommentValues} from '../utils/financialCommentTemplates';
 import { useSessionDraftState,readSessionDraft,writeSessionDraft } from '../hooks/useSessionDraftState';
 import {defaultMunicipalFeeValues} from '../utils/municipalTransferFee';
@@ -21,7 +21,7 @@ export const CommentGeneratorView:React.FC<{tasks:ProcessTask[];userId:string;is
  const draftScope='comment-generator';
  const [taskId,setTaskId]=useSessionDraftState(userId,draftScope,'taskId','');
  const [model,setModel]=useSessionDraftState(userId,draftScope,'model','official');
- const models=[['advanced_filter','PARÂMETROS — CONSULTA DE FILTRO AVANÇADO'],['boleto_receita','RENOMEAÇÃO — BOLETO QD / LT / OBRA / RECEITA / VENC'],['official','Comentário oficial do processo'],['payment','Comentário de pagamento / tesouraria'],['taxes','IPTU/TAXAS – EMPRESA'],['taxes_history','HISTÓRICO CONTÁBIL – IPTU/TAXAS – EMPRESA'],['all_history','HISTÓRICO CONTÁBIL – TODOS OS DISTRATOS'],['unilateral_with','RESTITUIÇÃO UNILATERAL COM IPTU/TAXAS'],['unilateral_without','RESTITUIÇÃO UNILATERAL SEM IPTU/TAXAS'],['refund_without','RESTITUIÇÃO SEM IPTU'],['refund_with','RESTITUIÇÃO COM IPTU'],['amort_without','AMORTIZAÇÃO SEM IPTU'],['amort_with','AMORTIZAÇÃO COM IPTU'],['sentence_payment','SENTENÇA – PAGAMENTO JUDICIAL'],['sentence_history','SENTENÇA – HISTÓRICO CONTÁBIL'],['municipal_title_fee','PAGAMENTOS — COMENTÁRIO, HISTÓRICO E ARQUIVO']] as const;
+ const models=[['advanced_filter','PARÂMETROS — CONSULTA DE FILTRO AVANÇADO'],['boleto_receita','RENOMEAÇÃO — BOLETO QD / LT / OBRA / RECEITA / VENC'],['official','Comentário oficial do processo'],['payment','Comentário de pagamento / tesouraria'],...GENERATOR_COMMENT_MODELS,['municipal_title_fee','PAGAMENTOS — COMENTÁRIO, HISTÓRICO E ARQUIVO']] as const;
  const kind=model==='payment'?'payment':'process';
  const [custom,setCustom]=useSessionDraftState(userId,draftScope,'custom','');
  const [message,setMessage]=useState('');
