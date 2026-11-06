@@ -244,7 +244,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
               aria-label={item.label}
               aria-current={isActive ? 'page' : undefined}
               onClick={() => onSelectView(item.id)}
-              className={`relative w-full flex items-center justify-between px-2 lg:px-3 py-3 rounded-lg text-sm font-semibold transition cursor-pointer ${
+              className={`ft-navigation-tab relative w-full flex items-center justify-between px-2 lg:px-3 py-3 rounded-lg text-sm font-semibold transition cursor-pointer ${
                 isActive
                   ? 'bg-blue-700 text-white shadow-sm'
                   : 'text-slate-300 hover:bg-slate-800 hover:text-white'
