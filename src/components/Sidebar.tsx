@@ -264,19 +264,17 @@ export const Sidebar: React.FC<SidebarProps> = ({
                   aria-controls="workspace-menu"
                   data-active={workspaceActive}
                   onClick={() => setWorkspaceOpen(open => !open)}
-                  className={`ft-workspace-toggle relative w-full flex items-center justify-between gap-2 rounded-lg px-2 py-3 text-sm font-semibold transition lg:px-3 ${workspaceActive
-                    ? 'bg-blue-900/70 text-white ring-1 ring-cyan-400/50'
-                    : 'text-slate-300 hover:bg-slate-800 hover:text-white'}`}
+                  className="ft-workspace-toggle relative w-full flex items-center justify-between gap-2 px-2 py-3 text-sm font-semibold transition lg:px-3"
                 >
                   <div className="flex min-w-0 items-center gap-2.5">
                     <PanelsTopLeft className="h-4 w-4 shrink-0" aria-hidden="true"/>
-                    <span className="hidden truncate lg:inline">Workspace</span>
+                    <span className={`ft-workspace-label hidden truncate lg:inline ${workspaceActive?'font-extrabold text-cyan-300':'text-slate-300'}`}>Workspace</span>
                   </div>
                   <ChevronDown className={`hidden h-4 w-4 shrink-0 transition-transform lg:block ${workspaceOpen?'rotate-180':''}`} aria-hidden="true"/>
                   <span className="sr-only">{workspaceOpen?'Recolher':'Expandir'} opções de Workspace</span>
                 </button>
                 {workspaceOpen && (
-                  <div id="workspace-menu" role="group" aria-label="Ferramentas do Workspace" className="space-y-1 border-l-2 border-cyan-700/50 pl-1.5 lg:ml-4">
+                  <div id="workspace-menu" role="group" aria-label="Ferramentas do Workspace" className="space-y-1 pl-1.5 lg:ml-4">
                     {workspaceItems.map(child => {
                       const ChildIcon = child.icon;
                       const selected = child.id === 'flowcharts'
@@ -293,13 +291,10 @@ export const Sidebar: React.FC<SidebarProps> = ({
                             if (onSelectWorkspaceItem) onSelectWorkspaceItem(child.id);
                             else onSelectView(child.id === 'notes' ? 'calendar' : child.id);
                           }}
-                          className={`ft-navigation-tab ft-workspace-child relative flex w-full items-center gap-2.5 rounded-lg px-2 py-2.5 text-left text-xs font-semibold transition lg:px-3 ${selected
-                            ? 'bg-blue-700 text-white shadow-sm'
-                            : 'text-slate-300 hover:bg-slate-800 hover:text-white'}`}
+                          className="ft-navigation-tab ft-workspace-child relative flex w-full items-center gap-2.5 px-2 py-2.5 text-left text-xs font-semibold transition lg:px-3"
                         >
-                          {selected&&<span aria-hidden="true" className="absolute inset-y-1.5 left-0 w-0.5 rounded-full bg-cyan-300"/>}
                           <ChildIcon className="h-4 w-4 shrink-0" aria-hidden="true"/>
-                          <span className="hidden truncate lg:inline">{child.label}</span>
+                          <span className={`ft-menu-label hidden truncate lg:inline ${selected?'font-extrabold text-cyan-300':'text-slate-300'}`}>{child.label}</span>
                           {selected&&<span className="sr-only">Página atual</span>}
                         </button>
                       );
@@ -321,29 +316,19 @@ export const Sidebar: React.FC<SidebarProps> = ({
               aria-label={item.label}
               aria-current={isActive ? 'page' : undefined}
               onClick={() => onSelectView(route)}
-              className={`ft-navigation-tab relative w-full flex items-center justify-between px-2 lg:px-3 py-3 rounded-lg text-sm font-semibold transition cursor-pointer ${
-                isActive
-                  ? 'bg-blue-700 text-white shadow-sm'
-                  : 'text-slate-300 hover:bg-slate-800 hover:text-white'
-              }`}
+              className="ft-navigation-tab relative w-full flex items-center justify-between px-2 lg:px-3 py-3 text-sm font-semibold transition cursor-pointer"
             >
-              {isActive && (
-                <span aria-hidden="true" className="absolute inset-y-2 left-0 w-1 rounded-full bg-cyan-300" />
-              )}
               <div className="flex items-center gap-2.5 truncate">
-                <Icon className={`w-4 h-4 shrink-0 ${isActive ? 'text-white' : 'text-slate-400'}`} />
-                <span className="hidden truncate lg:inline">{item.label}</span>
+                <Icon className="w-4 h-4 shrink-0 text-slate-400" />
+                <span className={`ft-menu-label hidden truncate lg:inline ${isActive?'font-extrabold text-cyan-300':'text-slate-300'}`}>{item.label}</span>
               </div>
-              {isActive && (
-                <span aria-hidden="true" title="Seção atual" className="ml-1 h-2 w-2 shrink-0 rounded-full bg-cyan-200 ring-2 ring-blue-900 lg:hidden" />
-              )}
               {isActive && (
                 <span className="sr-only">Seção atual</span>
               )}
               {item.badge !== undefined && item.badge > 0 && (
                 <span
                   className={`hidden lg:inline text-[11px] px-2 py-0.5 rounded-full shrink-0 ${
-                    isActive ? 'bg-white/20 text-white' : getBadgeStyle(item.badgeVariant)
+                    getBadgeStyle(item.badgeVariant)
                   }`}
                 >
                   {item.badge}
