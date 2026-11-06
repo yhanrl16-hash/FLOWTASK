@@ -5,7 +5,7 @@ import {NewBadge} from './NewBadge';
 const input='rounded border border-slate-300 bg-white p-2 text-sm';
 const lines=(s:string)=>[...new Set(s.split('\n').map(x=>x.trim()).filter(Boolean))];
 export function FormCatalogSettings({isAdmin}:{isAdmin:boolean}){
- const [catalog,setCatalog]=useState<FormCatalog>(loadFormCatalog),[selected,setSelected]=useState('enterprise'),[notice,setNotice]=useState('');
+ const [catalog,setCatalog]=useState<FormCatalog>(loadFormCatalog),[selected,setSelected]=useState('department'),[notice,setNotice]=useState('');
  const patchField=(id:string,patch:Partial<ExtraField>)=>setCatalog(v=>({...v,fields:v.fields.map(f=>f.id===id?{...f,...patch}:f)}));
  return <section className="space-y-4 rounded-xl border border-blue-200 bg-white p-4"><h2 className="text-lg font-bold text-blue-900">Cadastro e opções de novos processos<NewBadge feature="form-catalog-settings-v1" label="Configuração de custas, listas e campos"/></h2><p className="text-xs text-slate-600">Cadastre tipos de receitas, sugestões para os campos existentes e campos extras opcionais. As configurações ficam neste navegador. Alterar o catálogo não reescreve valores de processos salvos.</p>
  <fieldset disabled={!isAdmin} className="space-y-5 disabled:opacity-60">
