@@ -49,12 +49,12 @@ export function validateCompanyWorks(rows:unknown):rows is CompanyWork[]{
 }
 export function getCompanyWorks():CompanyWork[]{
  try{
-  if(typeof localStorage==='undefined')return COMPANY_WORKS.map(row=>({...row}));
+  if(typeof localStorage==='undefined')return [...COMPANY_WORKS];
   const raw=localStorage.getItem(COMPANY_WORKS_SETTINGS_KEY);
-  if(!raw)return COMPANY_WORKS.map(row=>({...row}));
+  if(!raw)return [...COMPANY_WORKS];
   const parsed:unknown=JSON.parse(raw);
   return validateCompanyWorks(parsed)?parsed.map(row=>({...row})):COMPANY_WORKS.map(row=>({...row}));
- }catch{return COMPANY_WORKS.map(row=>({...row}));}
+ }catch{return [...COMPANY_WORKS];}
 }
 export function saveCompanyWorks(rows:CompanyWork[]):void{
  if(!validateCompanyWorks(rows))throw Error('Confira obra, loteamento, município, UF, empresa e códigos. Não podem existir obras ou loteamentos repetidos.');
