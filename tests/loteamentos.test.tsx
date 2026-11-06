@@ -24,11 +24,11 @@ const legacy={
  ]},
 };
 const merged=getLoteamentoOptions(legacy);
-assert.equal(merged.length,15,'Os padrões continuam visíveis e nomes customizados são únicos');
-assert.equal(merged.at(-1),'PARQUE NOVO (PN)');
+assert.equal(merged.length,14,'Opções antigas sem município não entram mais na lista central');
+assert.ok(!merged.includes('PARQUE NOVO (PN)'),'Loteamento sem cidade deve ser registrado na configuração de empreendimentos');
 assert.equal(resolveLoteamentoOption('jardim dos ipês iii (a5)',legacy),'JARDIM DOS IPES III (A5)');
-assert.equal(resolveLoteamentoOption('parque novo (pn)',legacy),'PARQUE NOVO (PN)');
-assert.equal(isConfiguredLoteamento('PARQUE NOVO (PN)',legacy),true);
+assert.equal(resolveLoteamentoOption('parque novo (pn)',legacy),'parque novo (pn)','Valor legado pode continuar no processo sem virar opção oficial');
+assert.equal(isConfiguredLoteamento('PARQUE NOVO (PN)',legacy),false);
 assert.equal(isConfiguredLoteamento('NÃO CADASTRADO',legacy),false);
 assert.equal(isConfiguredLoteamento('',legacy),true,'Campos cadastrais opcionais permanecem opcionais');
 assert.equal(loteamentoKey('JARDIM DOS IPÊS  III  (A5)'),loteamentoKey('jardim dos ipes iii (a5)'));
@@ -48,4 +48,4 @@ for(const nome of DEFAULT_LOTEAMENTOS) {
   assert.ok(datalists.includes(`value="${nome}"`), `Datalist deve conter: ${nome}`);
 }
 
-console.log('Loteamentos: 14 defaults, adição, deduplicação, acentos, dropdown e registro legado.');
+console.log('Loteamentos: 14 padrões oficiais, remoção de opções sem município, acentos, dropdown e valores históricos preservados.');
