@@ -1,6 +1,6 @@
 import {SearchableSelect} from './SearchableSelect';
 import {CommentSupplierSelect} from './CommentSupplierSelect';
-import {CommentSaveNotice,commentSaveFeedback,type CommentSaveFeedback} from './CommentSaveNotice';
+import {CommentSaveNotice,type CommentSaveFeedback} from './CommentSaveNotice';
 import {addCommentSupplier,commentSupplierOptions,loadCommentSuppliers,saveCommentSuppliers} from '../utils/commentSuppliers';
 import React,{useEffect,useMemo,useState} from 'react';
 import {loadAdvancedSettings} from '../services/advancedSettings';
@@ -18,7 +18,7 @@ import type {MunicipalFeeField} from '../utils/municipalTransferFee';
  * The municipal transfer-fee model provides four independent outputs with
  * shared, editable variables. Does not persist or execute actual payments.
  */
-export function MunicipalTitleFeeGenerator({task,tasks=[],userId,onSaveGeneratedComment,onSaveAllGeneratedComments}:{task?:ProcessTask;tasks?:ProcessTask[];userId:string;onSaveGeneratedComment?:(taskId:string,model:string,content:string)=>boolean;onSaveAllGeneratedComments?:(taskId:string,entries:ReadonlyArray<{model:string;content:string}>)=>boolean}){
+export function MunicipalTitleFeeGenerator({task,tasks=[],userId,onSaveAllGeneratedComments}:{task?:ProcessTask;tasks?:ProcessTask[];userId:string;onSaveAllGeneratedComments?:(taskId:string,entries:ReadonlyArray<{model:string;content:string}>)=>boolean}){
  const [values,setValues]=useSessionDraftState(userId,`municipal-fee:${task?.id||'manual'}`,'values',()=>defaultMunicipalFeeValues(task));
  const [feedback,setFeedback]=useState('');
  const [saveFeedback,setSaveFeedback]=useState<CommentSaveFeedback|null>(null);
