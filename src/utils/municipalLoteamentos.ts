@@ -13,7 +13,12 @@ export function municipalityForSupplier(fornecedor:string,uf:string):string|null
  const ufKey=companyKey(uf);
  const entry=MUNICIPAL_PREFEITURAS.find(row=>
   companyKey(row.nome)===supplierKey&&(!ufKey||companyKey(row.uf)===ufKey));
- return entry?.cidade||null;
+ if(entry)return entry.cidade;
+ // New municipalities may be registered in the centralized company/works catalog.
+ const prefix=companyKey('PREFEITURA MUNICIPAL DE ');
+ if(!supplierKey.startsWith(prefix))return null;
+ const city=supplierKey.slice(prefix.length);
+ return getCompanyWorks().find(work=>companyKey(work.city)===city&&(!ufKey||companyKey(work.uf||'')===ufKey))?.city||null;
 }
 /** Localidade definida na configuração da obra, sem suposições a partir do texto. */
 export function municipalityForLoteamento(loteamento:string):string|null{
