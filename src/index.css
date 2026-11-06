@@ -1689,3 +1689,18 @@ body { margin: 0; }
 @media(prefers-reduced-motion:reduce) {
   .flowtask-app button.ft-navigation-tab {transition:none;}
 }
+
+
+/* Proteção para novas subabas que utilizem ARIA mas ainda não tragam a classe
+   ft-navigation-tab: os estados selecionados continuam sempre evidentes. */
+.flowtask-app [role="tablist"] button[role="tab"][aria-selected="true"] {
+  background:var(--ft-primary,#2563eb) !important;
+  color:#fff !important;
+  border-color:var(--ft-accent,#67e8f9) !important;
+  box-shadow:inset 0 -3px 0 var(--ft-accent,#67e8f9),
+             0 0 0 2px color-mix(in srgb,var(--ft-primary,#2563eb) 35%,transparent) !important;
+  font-weight:800 !important;
+}
+.flowtask-app [role="tablist"] button[role="tab"][aria-selected="true"] > svg {
+  color:#fff !important;
+}
