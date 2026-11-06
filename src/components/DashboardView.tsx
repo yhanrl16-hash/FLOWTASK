@@ -377,7 +377,8 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
           {/* Distrato Unilateral */}
           <div
             onClick={() => onNavigateToFilter('category', 'Distrato Unilateral')}
-            className="p-4 rounded-xl border border-amber-200 bg-gradient-to-br from-amber-50/70 to-orange-50/40 hover:border-amber-400 hover:shadow-md transition cursor-pointer group"
+            {...cardColorProps('category-unilateral')}
+          className="ft-dashboard-color-card p-4 rounded-xl border border-amber-200 bg-gradient-to-br from-amber-50/70 to-orange-50/40 hover:border-amber-400 hover:shadow-md transition cursor-pointer group"
           >
             <div className="flex items-center justify-between text-xs mb-1">
               <span className="font-bold text-amber-800 flex items-center gap-1.5">
@@ -398,7 +399,8 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
           {/* Distrato Bilateral */}
           <div
             onClick={() => onNavigateToFilter('category', 'Distrato Bilateral')}
-            className="p-4 rounded-xl border border-emerald-200 bg-gradient-to-br from-emerald-50/70 to-teal-50/40 hover:border-emerald-400 hover:shadow-md transition cursor-pointer group"
+            {...cardColorProps('category-bilateral')}
+          className="ft-dashboard-color-card p-4 rounded-xl border border-emerald-200 bg-gradient-to-br from-emerald-50/70 to-teal-50/40 hover:border-emerald-400 hover:shadow-md transition cursor-pointer group"
           >
             <div className="flex items-center justify-between text-xs mb-1">
               <span className="font-bold text-emerald-800 flex items-center gap-1.5">
@@ -419,7 +421,8 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
           {/* Acordo Jurídico */}
           <div
             onClick={() => onNavigateToFilter('category', 'Acordo Jurídico')}
-            className="p-4 rounded-xl border border-blue-200 bg-gradient-to-br from-blue-50/70 to-indigo-50/40 hover:border-blue-400 hover:shadow-md transition cursor-pointer group"
+            {...cardColorProps('category-legal')}
+          className="ft-dashboard-color-card p-4 rounded-xl border border-blue-200 bg-gradient-to-br from-blue-50/70 to-indigo-50/40 hover:border-blue-400 hover:shadow-md transition cursor-pointer group"
           >
             <div className="flex items-center justify-between text-xs mb-1">
               <span className="font-bold text-blue-800 flex items-center gap-1.5">
@@ -440,17 +443,20 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
 
         {/* Resumo Financeiro Consolidado */}
         <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 pt-1">
-          <div className="bg-slate-50 border border-slate-200 p-3 rounded-xl">
+          <div {...cardColorProps('finance-agreements')}
+            className="ft-dashboard-color-card bg-slate-50 border border-slate-200 p-3 rounded-xl">
             <span className="text-[10px] font-bold uppercase text-slate-500 block">Total Acordos Judiciais</span>
             <strong className="text-sm font-mono text-blue-800 font-extrabold">{formatBRL(totalValorAcordos)}</strong>
             <span className="text-[10px] text-slate-400 block mt-0.5">Valor bruto acordado</span>
           </div>
-          <div className="bg-slate-50 border border-slate-200 p-3 rounded-xl">
+          <div {...cardColorProps('finance-refunds')}
+            className="ft-dashboard-color-card bg-slate-50 border border-slate-200 p-3 rounded-xl">
             <span className="text-[10px] font-bold uppercase text-slate-500 block">Restituição Líquida (Distratos)</span>
             <strong className="text-sm font-mono text-emerald-800 font-extrabold">{formatBRL(totalRestituicaoDistrato)}</strong>
             <span className="text-[10px] text-slate-400 block mt-0.5">Total a restituir pós-retenção</span>
           </div>
-          <div className="bg-slate-50 border border-slate-200 p-3 rounded-xl">
+          <div {...cardColorProps('finance-iptu')}
+            className="ft-dashboard-color-card bg-slate-50 border border-slate-200 p-3 rounded-xl">
             <span className="text-[10px] font-bold uppercase text-slate-500 block">IPTU Retido / Proporcional</span>
             <strong className="text-sm font-mono text-amber-800 font-extrabold">{formatBRL(totalIptuRetido)}</strong>
             <span className="text-[10px] text-slate-400 block mt-0.5">Retenções e IPTU proporcional</span>
@@ -472,7 +478,8 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
         <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3">
           <div
             onClick={() => onNavigateToFilter('sla', 'dentro_do_prazo')}
-            className="ft-theme-panel bg-white border border-emerald-200 rounded-xl p-3.5 shadow-xs hover:border-emerald-400 hover:shadow-md transition cursor-pointer"
+            {...cardColorProps('sla-on-time')}
+          className="ft-dashboard-color-card ft-theme-panel bg-white border border-emerald-200 rounded-xl p-3.5 shadow-xs hover:border-emerald-400 hover:shadow-md transition cursor-pointer"
           >
             <div className="flex items-center justify-between text-xs text-emerald-700 font-semibold mb-1">
               <span>No Prazo (&gt;12h)</span>
@@ -484,7 +491,8 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
 
           <div
             onClick={() => onNavigateToFilter('sla', 'proximo_do_vencimento')}
-            className="ft-theme-panel bg-white border border-amber-200 rounded-xl p-3.5 shadow-xs hover:border-amber-400 hover:shadow-md transition cursor-pointer"
+            {...cardColorProps('sla-near')}
+          className="ft-dashboard-color-card ft-theme-panel bg-white border border-amber-200 rounded-xl p-3.5 shadow-xs hover:border-amber-400 hover:shadow-md transition cursor-pointer"
           >
             <div className="flex items-center justify-between text-xs text-amber-700 font-semibold mb-1">
               <span>Atenção (&lt;12h)</span>
@@ -496,7 +504,8 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
 
           <div
             onClick={() => onNavigateToFilter('sla', 'vencendo')}
-            className="ft-theme-panel bg-white border border-orange-200 rounded-xl p-3.5 shadow-xs hover:border-orange-400 hover:shadow-md transition cursor-pointer bg-orange-50/20"
+            {...cardColorProps('sla-due')}
+          className="ft-dashboard-color-card ft-theme-panel bg-white border border-orange-200 rounded-xl p-3.5 shadow-xs hover:border-orange-400 hover:shadow-md transition cursor-pointer bg-orange-50/20"
           >
             <div className="flex items-center justify-between text-xs text-orange-700 font-bold mb-1">
               <span>Vencendo (&lt;4h)</span>
@@ -508,7 +517,8 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
 
           <div
             onClick={() => onNavigateToFilter('sla', 'prazo_vencido')}
-            className="bg-rose-50/70 border border-rose-300 rounded-xl p-3.5 shadow-xs hover:border-rose-500 hover:shadow-md transition cursor-pointer"
+            {...cardColorProps('sla-overdue')}
+          className="ft-dashboard-color-card bg-rose-50/70 border border-rose-300 rounded-xl p-3.5 shadow-xs hover:border-rose-500 hover:shadow-md transition cursor-pointer"
           >
             <div className="flex items-center justify-between text-xs text-rose-800 font-black mb-1">
               <span>VENCIDOS</span>
@@ -520,7 +530,8 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
 
           <div
             onClick={() => onNavigateToFilter('sla', 'vencidos_24h')}
-            className="bg-rose-100/60 border border-rose-400 rounded-xl p-3.5 shadow-xs hover:border-rose-600 hover:shadow-md transition cursor-pointer"
+            {...cardColorProps('sla-plus24')}
+          className="ft-dashboard-color-card bg-rose-100/60 border border-rose-400 rounded-xl p-3.5 shadow-xs hover:border-rose-600 hover:shadow-md transition cursor-pointer"
           >
             <div className="flex items-center justify-between text-xs text-rose-900 font-bold mb-1">
               <span>Atraso &gt; 24h</span>
@@ -532,7 +543,8 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
 
           <div
             onClick={() => onNavigateToFilter('sla', 'vencidos_48h')}
-            className="bg-red-900 text-white border border-red-700 rounded-xl p-3.5 shadow-md hover:bg-red-800 transition cursor-pointer"
+            {...cardColorProps('sla-plus48')}
+          className="ft-dashboard-color-card bg-red-900 text-white border border-red-700 rounded-xl p-3.5 shadow-md hover:bg-red-800 transition cursor-pointer"
           >
             <div className="flex items-center justify-between text-xs text-red-200 font-bold mb-1">
               <span>Atraso &gt; 48h</span>
@@ -547,7 +559,8 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
       <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-7 gap-3">
         <div
           onClick={() => onNavigateToFilter('all', '')}
-          className="ft-theme-panel bg-white border border-slate-200 rounded-xl p-3.5 shadow-xs cursor-pointer hover:border-indigo-400 transition"
+          {...cardColorProps('status-total')}
+          className="ft-dashboard-color-card ft-theme-panel bg-white border border-slate-200 rounded-xl p-3.5 shadow-xs cursor-pointer hover:border-indigo-400 transition"
         >
           <div className="text-xs text-slate-500 font-medium">Total Geral</div>
           <div className="text-xl font-bold text-slate-800 mt-1">{totalTasks}</div>
@@ -556,7 +569,8 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
 
         <div
           onClick={() => onNavigateToFilter('stage', 'stage-2')}
-          className="ft-theme-panel bg-white border border-blue-200 rounded-xl p-3.5 shadow-xs cursor-pointer hover:border-blue-400 transition"
+          {...cardColorProps('status-review')}
+          className="ft-dashboard-color-card ft-theme-panel bg-white border border-blue-200 rounded-xl p-3.5 shadow-xs cursor-pointer hover:border-blue-400 transition"
         >
           <div className="text-xs text-blue-700 font-medium">Em Conferência</div>
           <div className="text-xl font-bold text-blue-800 mt-1">{emConferenciaCount}</div>
@@ -565,7 +579,8 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
 
         <div
           onClick={() => onNavigateToFilter('stage', 'stage-5')}
-          className="ft-theme-panel bg-white border border-purple-200 rounded-xl p-3.5 shadow-xs cursor-pointer hover:border-purple-400 transition"
+          {...cardColorProps('status-approval')}
+          className="ft-dashboard-color-card ft-theme-panel bg-white border border-purple-200 rounded-xl p-3.5 shadow-xs cursor-pointer hover:border-purple-400 transition"
         >
           <div className="text-xs text-purple-700 font-medium">Em Aprovação</div>
           <div className="text-xl font-bold text-purple-800 mt-1">{emAprovacaoCount}</div>
@@ -574,7 +589,8 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
 
         <div
           onClick={() => onNavigateToFilter('stage', 'stage-8')}
-          className="ft-theme-panel bg-white border border-sky-200 rounded-xl p-3.5 shadow-xs cursor-pointer hover:border-sky-400 transition"
+          {...cardColorProps('status-awaiting-payment')}
+          className="ft-dashboard-color-card ft-theme-panel bg-white border border-sky-200 rounded-xl p-3.5 shadow-xs cursor-pointer hover:border-sky-400 transition"
         >
           <div className="text-xs text-sky-700 font-medium">Ag. Pagamento</div>
           <div className="text-xl font-bold text-sky-800 mt-1">{aguardandoPagamentoCount}</div>
@@ -583,7 +599,8 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
 
         <div
           onClick={() => onNavigateToFilter('stage', 'stage-9')}
-          className="ft-theme-panel bg-white border border-sky-300 rounded-xl p-3.5 shadow-xs cursor-pointer hover:border-sky-500 transition"
+          {...cardColorProps('status-payment')}
+          className="ft-dashboard-color-card ft-theme-panel bg-white border border-sky-300 rounded-xl p-3.5 shadow-xs cursor-pointer hover:border-sky-500 transition"
         >
           <div className="text-xs text-sky-800 font-medium">Em Pagamento</div>
           <div className="text-xl font-bold text-sky-900 mt-1">{pagamentoEmAndamentoCount}</div>
@@ -592,7 +609,8 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
 
         <div
           onClick={() => onNavigateToFilter('stage', 'stage-11')}
-          className="ft-theme-panel bg-white border border-emerald-200 rounded-xl p-3.5 shadow-xs cursor-pointer hover:border-emerald-400 transition"
+          {...cardColorProps('status-done')}
+          className="ft-dashboard-color-card ft-theme-panel bg-white border border-emerald-200 rounded-xl p-3.5 shadow-xs cursor-pointer hover:border-emerald-400 transition"
         >
           <div className="text-xs text-emerald-700 font-medium">Finalizados</div>
           <div className="text-xl font-bold text-emerald-800 mt-1">{finalizadosCount}</div>
@@ -601,7 +619,8 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
 
         <div
           onClick={() => onNavigateToFilter('stage', 'stage-12')}
-          className="ft-theme-panel bg-white border border-slate-300 rounded-xl p-3.5 shadow-xs cursor-pointer hover:border-slate-400 transition"
+          {...cardColorProps('status-canceled')}
+          className="ft-dashboard-color-card ft-theme-panel bg-white border border-slate-300 rounded-xl p-3.5 shadow-xs cursor-pointer hover:border-slate-400 transition"
         >
           <div className="text-xs text-slate-600 font-medium">Cancelados</div>
           <div className="text-xl font-bold text-slate-700 mt-1">{canceladosCount}</div>
