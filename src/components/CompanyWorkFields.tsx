@@ -34,8 +34,6 @@ export function loteamentoForWork(code:string, options:string[]=getLoteamentoOpt
  return options.find(name=>companyKey(canonicalCompanyLoteamento(name))===companyKey(row.loteamento||''));
 }
 export function CompanyWorkFields({company,work,loteamento,onLoteamentoChange,onCompanyChange,onWorkChange,onSelect}:{company:string;work:string;loteamento:string;onLoteamentoChange:(value:string)=>void;onCompanyChange:(value:string)=>void;onWorkChange:(value:string)=>void;onSelect:(row:CompanyWork)=>void}){
- const catalog=useFormCatalog(); // re-render when the centralized work catalog changes
- void catalog;
  const selected=findCompanyWork(company,'company');
  const displayLoteamento=loteamento||loteamentoForWork(work)||'';
  const chooseLoteamento=(value:string)=>{
