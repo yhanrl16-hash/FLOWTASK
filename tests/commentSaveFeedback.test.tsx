@@ -37,9 +37,10 @@ assert.match(generator,/<CommentSaveNotice feedback=\{saveFeedback\} onClose=/);
 assert.match(generator,/setSaveFeedback\(null\);\s*\}\}/,'Mudar modelo limpa confirmação anterior');
 
 const municipal=readFileSync('src/components/MunicipalTitleFeeGenerator.tsx','utf8');
-assert.match(municipal,/setSaveFeedback\(commentSaveFeedback\(success,task\.processNumber\)\)/);
+assert.match(municipal,/setSaveFeedback\(success/);
 assert.match(municipal,/<CommentSaveNotice feedback=\{saveFeedback\} onClose=/);
-assert.match(municipal,/const success=onSaveGeneratedComment\(task\.id,label,text\)/);
+assert.match(municipal,/const success=onSaveAllGeneratedComments\(task\.id,entries\)/);
+assert.match(municipal,/Salvar todos os 4 textos no processo/);
 assert.match(municipal,/try\{/);
 const parent=readFileSync('src/App.tsx','utf8');
 assert.match(parent,/if\(!canEditProcess\(currentUser\)\)return false;/,'Não declarar sucesso se não há permissão');
