@@ -38,7 +38,8 @@ export function MunicipalTitleFeeGenerator({task,tasks=[],userId,onSaveGenerated
   window.addEventListener('flowtask-comment-templates-updated',refresh);
   return ()=>window.removeEventListener('flowtask-comment-templates-updated',refresh);
  },[]);
- const municipio=municipalityForSupplier(values.fornecedor,values.uf);
+ // O município decorre da prefeitura selecionada; editar UF não deve liberar obras de outras cidades.
+ const municipio=municipalityForSupplier(values.fornecedor,'');
  const allowedLoteamentos=municipio?municipalityLoteamentos(municipio,catalog,tasks):null;
  // Rascunhos antigos/incompatíveis não podem contaminar a saída do município selecionado.
  const nomeCanonico=canonicalMunicipalLoteamento(values.loteamento,task?.enterprise);
