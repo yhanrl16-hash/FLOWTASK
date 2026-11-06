@@ -2,6 +2,7 @@ import {AdvancedFilterGenerator} from './AdvancedFilterGenerator';
 import {SearchableSelect} from './SearchableSelect';
 import React,{useEffect,useMemo,useState} from 'react';
 import {MunicipalTitleFeeGenerator} from './MunicipalTitleFeeGenerator';
+import {BoletoReceitaRenamer} from './BoletoReceitaRenamer';
 import {CommentManualFields} from './CommentManualFields';
 import type {ProcessTask,InstallmentMaintenanceData} from '../types';
 import {integerExtenso,moneyExtenso,parseBRL,describeInstallments} from '../utils/commentInstallments';
@@ -19,7 +20,7 @@ export const CommentGeneratorView:React.FC<{tasks:ProcessTask[];userId:string;on
  const draftScope='comment-generator';
  const [taskId,setTaskId]=useSessionDraftState(userId,draftScope,'taskId','');
  const [model,setModel]=useSessionDraftState(userId,draftScope,'model','official');
- const models=[['advanced_filter','PARÂMETROS — CONSULTA DE FILTRO AVANÇADO'],['official','Comentário oficial do processo'],['payment','Comentário de pagamento / tesouraria'],['taxes','IPTU/TAXAS – EMPRESA'],['taxes_history','HISTÓRICO CONTÁBIL – IPTU/TAXAS – EMPRESA'],['all_history','HISTÓRICO CONTÁBIL – TODOS OS DISTRATOS'],['unilateral_with','RESTITUIÇÃO UNILATERAL COM IPTU/TAXAS'],['unilateral_without','RESTITUIÇÃO UNILATERAL SEM IPTU/TAXAS'],['refund_without','RESTITUIÇÃO SEM IPTU'],['refund_with','RESTITUIÇÃO COM IPTU'],['amort_without','AMORTIZAÇÃO SEM IPTU'],['amort_with','AMORTIZAÇÃO COM IPTU'],['sentence_payment','SENTENÇA – PAGAMENTO JUDICIAL'],['sentence_history','SENTENÇA – HISTÓRICO CONTÁBIL'],['municipal_title_fee','PAGAMENTOS — COMENTÁRIO, HISTÓRICO E ARQUIVO']] as const;
+ const models=[['advanced_filter','PARÂMETROS — CONSULTA DE FILTRO AVANÇADO'],['boleto_receita','RENOMEAÇÃO — BOLETO QD / LT / OBRA / RECEITA / VENC'],['official','Comentário oficial do processo'],['payment','Comentário de pagamento / tesouraria'],['taxes','IPTU/TAXAS – EMPRESA'],['taxes_history','HISTÓRICO CONTÁBIL – IPTU/TAXAS – EMPRESA'],['all_history','HISTÓRICO CONTÁBIL – TODOS OS DISTRATOS'],['unilateral_with','RESTITUIÇÃO UNILATERAL COM IPTU/TAXAS'],['unilateral_without','RESTITUIÇÃO UNILATERAL SEM IPTU/TAXAS'],['refund_without','RESTITUIÇÃO SEM IPTU'],['refund_with','RESTITUIÇÃO COM IPTU'],['amort_without','AMORTIZAÇÃO SEM IPTU'],['amort_with','AMORTIZAÇÃO COM IPTU'],['sentence_payment','SENTENÇA – PAGAMENTO JUDICIAL'],['sentence_history','SENTENÇA – HISTÓRICO CONTÁBIL'],['municipal_title_fee','PAGAMENTOS — COMENTÁRIO, HISTÓRICO E ARQUIVO']] as const;
  const kind=model==='payment'?'payment':'process';
  const [custom,setCustom]=useSessionDraftState(userId,draftScope,'custom','');
  const [message,setMessage]=useState('');
@@ -201,7 +202,7 @@ export const CommentGeneratorView:React.FC<{tasks:ProcessTask[];userId:string;on
      }}><option value="">Selecione um processo</option>{tasks.map(t=><option key={t.id} value={t.id}>{t.processNumber} — {t.clientName}</option>)}</SearchableSelect></label>
     <label className="text-sm font-semibold">Modelo de comentário<SearchableSelect className="mt-1 block w-full rounded-lg border p-2" value={model} onChange={e=>{setModel(e.target.value);setCustom('');setTemplateMode(false);setDrafts({});setConfirmed({});setManual({});}}>{models.map(([id,label])=><option key={id} value={id}>{label}</option>)}</SearchableSelect></label>
    </div>
-   {model==='advanced_filter'?<AdvancedFilterGenerator userId={userId}/>:model==='municipal_title_fee'?<MunicipalTitleFeeGenerator key={taskId} task={selected} userId={userId} onSaveGeneratedComment={onSaveGeneratedComment}/>:<>
+   {model==='advanced_filter'?<AdvancedFilterGenerator userId={userId}/>:model==='boleto_receita'?<BoletoReceitaRenamer key={taskId||'sem-processo'} task={selected} userId={userId}/>:model==='municipal_title_fee'?<MunicipalTitleFeeGenerator key={taskId} task={selected} userId={userId} onSaveGeneratedComment={onSaveGeneratedComment}/>:<>
    <label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={manualMode} onChange={e=>setManualMode(e.target.checked)}/>Digitar dados manualmente (inclusive sem selecionar processo)</label>
    {manualMode&&<div className="rounded-xl border border-indigo-100 bg-indigo-50/40 p-4 space-y-3"><h3 className="font-semibold text-sm">Preenchimento manual</h3><p className="text-xs text-slate-600">Preencha somente os campos necessários ao modelo escolhido. Os valores digitados substituem os dados automáticos na prévia.</p><CommentManualFields fields={editableFields} values={manual} selectedLoteamento={selected?.loteamento} onChange={updateManual}/>
 <button type="button" className="rounded border px-3 py-2 text-xs" onClick={()=>setManual({})}>Limpar dados digitados</button></div>}
