@@ -4,6 +4,7 @@ import {
  COMMISSION_SALE_CANCELLATION_PREFIX,
  hasCommissionSaleCancellationObservation,
  hasCurrentProcessApproval,
+ shouldShowCommissionObservationInStage,
 } from '../src/utils/commissionSaleCancellationObservation';
 
 assert.match(COMMISSION_SALE_CANCELLATION_OBSERVATION,/VENDA DA COMISSÃO COMO CANCELADA/);
@@ -23,4 +24,25 @@ const correction={id:'fix',decidedAt:'2026-11-04T09:00:00Z',decision:'correcao_s
 assert.equal(hasCurrentProcessApproval(task([approved]),stages),true);
 assert.equal(hasCurrentProcessApproval(task([approved,correction]),stages),false,'Correção posterior suspende a observação');
 assert.equal(hasCurrentProcessApproval(task([correction,approved]),stages),false,'A última decisão no tempo prevalece, não a ordem do array');
+
+// O banner depende SOMENTE da etapa marcada na configuração, não do histórico.
+const flaggedStages=[
+ {id:'review',name:'Conferência de documentos',order:1,isApprovalStage:true},
+ {id:'approved',name:'Processo Aprovado',order:2,isApprovalStage:false},
+ {id:'payment',name:'Pagamento',order:3,isApprovalStage:false},
+] as any;
+assert.equal(shouldShowCommissionObservationInStage(task([], 'review'),flaggedStages),true,
+ 'Mensagem visível quando a etapa atual está marcada como aprovação');
+assert.equal(shouldShowCommissionObservationInStage(task([approved], 'review'),flaggedStages),true,
+ 'Etapa marcada pode mostrar orientação mesmo antes de mudança de fase');
+assert.equal(shouldShowCommissionObservationInStage(task([approved], 'payment'),flaggedStages),false,
+ 'Aprovação antiga não exibe a observação na etapa de pagamento');
+assert.equal(shouldShowCommissionObservationInStage(task([approved], 'approved'),flaggedStages),false,
+ 'Nome Aprovado sem marcação não habilita aviso');
+assert.equal(shouldShowCommissionObservationInStage(task([], 'review'),[
+ {...flaggedStages[0],isApprovalStage:false},...flaggedStages.slice(1),
+]),false,'Desmarcar a etapa deve ocultar imediatamente a mensagem');
+assert.equal(shouldShowCommissionObservationInStage(task([], 'unknown'),flaggedStages),false,
+ 'Etapa desconhecida não mostra aviso');
+
 console.log('Observação obrigatória pós-aprovação e prevenção de duplicidade: OK.');
