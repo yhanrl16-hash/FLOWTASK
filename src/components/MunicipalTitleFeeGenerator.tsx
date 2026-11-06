@@ -5,6 +5,8 @@ import React,{useEffect,useMemo,useState} from 'react';
 import {loadAdvancedSettings} from '../services/advancedSettings';
 import { useSessionDraftState } from '../hooks/useSessionDraftState';
 import {LoteamentoSelect} from './LoteamentoSelect';
+import {useFormCatalog} from './ConfiguredProcessFields';
+import {municipalityForSupplier,municipalityLoteamentos,validMunicipalLoteamento} from '../utils/municipalLoteamentos';
 import type {ProcessTask} from '../types';
 import {
  buildMunicipalFeeOutputs, defaultMunicipalFeeValues, MUNICIPAL_FEE_FIELDS, DESCRICAO_INSUMO_OPTIONS,
@@ -30,15 +32,27 @@ export function MunicipalTitleFeeGenerator({task,userId,onSaveGeneratedComment}:
   return options;
  },[customSuppliers,titular]);
  const [customTemplates,setCustomTemplates]=useState(()=>loadAdvancedSettings().municipalTemplates||{});
+ const catalog=useFormCatalog();
  useEffect(()=>{
   const refresh=()=>setCustomTemplates(loadAdvancedSettings().municipalTemplates||{});
   window.addEventListener('flowtask-comment-templates-updated',refresh);
   return ()=>window.removeEventListener('flowtask-comment-templates-updated',refresh);
  },[]);
- const outputs=useMemo(()=>buildMunicipalFeeOutputs(values,suppliers,customTemplates),[values,suppliers,customTemplates]);
+ const municipio=municipalityForSupplier(values.fornecedor,values.uf);
+ const allowedLoteamentos=municipio?municipalityLoteamentos(municipio,catalog):null;
+ // Rascunhos antigos/incompatíveis não podem contaminar a saída do município selecionado.
+ const loteamentoSelecionado=validMunicipalLoteamento(values.loteamento,municipio,catalog)?values.loteamento:'';
+ const outputs=useMemo(()=>buildMunicipalFeeOutputs({...values,loteamento:loteamentoSelecionado},suppliers,customTemplates),[values,loteamentoSelecionado,suppliers,customTemplates]);
  const prefeitura=suppliers.find(item=>item.nome===values.fornecedor);
  const change=(key:MunicipalFeeField,value:string)=>{
-  setValues(prev=>key==='fornecedor'?({...prev,fornecedor:value,uf:suppliers.find(item=>item.nome===value)?.uf||''}):({...prev,[key]:value}));
+  if(key==='fornecedor'){
+   const uf=suppliers.find(item=>item.nome===value)?.uf||'';
+   const city=municipalityForSupplier(value,uf);
+   setValues(prev=>({
+    ...prev,fornecedor:value,uf,
+    loteamento:validMunicipalLoteamento(prev.loteamento,city,catalog)?prev.loteamento:'',
+   }));
+  }else setValues(prev=>({...prev,[key]:value}));
   setFeedback('');
  };
  const save=(label:string,text:string)=>{
@@ -69,7 +83,10 @@ export function MunicipalTitleFeeGenerator({task,userId,onSaveGeneratedComment}:
       ? <CommentSupplierSelect key={field.key} value={values.fornecedor} options={suppliers} onChange={value=>change('fornecedor',value)} onAdd={input=>{
           const updated=addCommentSupplier(customSuppliers,input),supplier=updated[updated.length-1];
           saveCommentSuppliers(userId,updated);setCustomSuppliers(updated);
-          setValues(prev=>({...prev,fornecedor:supplier.nome,uf:supplier.uf}));
+          const city=municipalityForSupplier(supplier.nome,supplier.uf);
+          setValues(prev=>({...prev,fornecedor:supplier.nome,uf:supplier.uf,
+           loteamento:validMunicipalLoteamento(prev.loteamento,city,catalog)?prev.loteamento:'',
+          }));
           setFeedback('Fornecedor salvo neste navegador e selecionado.');
         }}/>
       : field.key==='descricaoInsumo'
@@ -84,11 +101,17 @@ export function MunicipalTitleFeeGenerator({task,userId,onSaveGeneratedComment}:
       ? <div key={field.key} className="min-w-0 text-xs font-semibold text-slate-700">
           <span>{field.label}</span>
           <LoteamentoSelect
-            value={values.loteamento}
+            value={loteamentoSelecionado}
             onChange={value=>change('loteamento',value)}
+            allowedOptions={allowedLoteamentos||undefined}
+            strictOptions={Boolean(municipio)}
             ariaLabel={field.label}
             className="mt-1 block w-full min-w-0 rounded-lg border border-slate-300 bg-white p-2 text-sm font-normal text-slate-900 focus:border-indigo-500 focus:outline-none focus:ring-1 focus:ring-indigo-500"
           />
+          {municipio&&<p className="mt-1 text-[11px] font-normal text-slate-600">
+            Exibindo apenas empreendimentos de {municipio} ({allowedLoteamentos?.length||0} cadastrados).
+            {allowedLoteamentos?.length===0?' Nenhum vínculo obra/município foi identificado no catálogo.':''}
+          </p>}
         </div>
       : <label key={field.key} className="min-w-0 text-xs font-semibold text-slate-700">
           {field.label}
