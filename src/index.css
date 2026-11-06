@@ -1630,7 +1630,7 @@ body { margin: 0; }
   background:var(--ft-primary,#2563eb) !important;
   background-color:var(--ft-primary,#2563eb) !important;
   color:#fff !important;
-  -webkit-text-fill-color:#fff;
+  -webkit-text-fill-color:currentColor;
   border-color:color-mix(in srgb,var(--ft-primary,#2563eb) 72%,#fff) !important;
   border-bottom-color:var(--ft-accent,#67e8f9) !important;
   border-bottom-width:3px !important;
