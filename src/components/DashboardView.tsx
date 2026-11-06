@@ -230,7 +230,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
             className="ft-glass-create">
             <Palette className="h-4 w-4"/> Editar cores das caixas
           </button>
-          {onOpenNewTask&&<button type="button" onClick={onOpenNewTask} className="ft-glass-create"><Plus className="h-4 w-4"/> Novo processo</button>
+          {onOpenNewTask&&<button type="button" onClick={onOpenNewTask} className="ft-glass-create"><Plus className="h-4 w-4"/> Novo processo</button>}
         </div>
       </header>
       {showCardColorEditor&&<div id="dashboard-card-colors-editor">
