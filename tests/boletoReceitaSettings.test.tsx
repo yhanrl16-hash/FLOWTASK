@@ -60,7 +60,7 @@ assert.match(editor,/Restaurar modelo original/);
 const viewer=renderToStaticMarkup(<BoletoReceitaTemplateSettings isAdmin={false}/>);
 assert.match(viewer,/aria-label="Padrão editável do nome do boleto" disabled=""/);
 assert.match(viewer,/Salvar configurações do boleto/);
-assert.match(viewer,/disabled="">Salvar configurações do boleto/);
+assert.match(viewer,/<button[^>]*disabled=""[^>]*>Salvar configurações do boleto/);
 const renamer=renderToStaticMarkup(<BoletoReceitaRenamer userId="admin" tasks={[]} isAdmin/>);
 assert.match(renamer,/Editar configurações do boleto/);
 assert.match(renamer,/Padrão ativo: /);
