@@ -13,12 +13,12 @@ import {LoteamentoSelect} from '../src/components/LoteamentoSelect';
 
 const config={options:{loteamento:['LAGO DO SOL (P2)','JARDIM NOVO (PG2)','OBRA SEM CÓDIGO','RECANTO NOVO (A3)']}};
 const expected:Record<string,string[]>={
- 'ARAGUAÍNA':['JARDIM DOS IPES I (A3)','JARDIM DOS IPES II (A4)','JARDIM DOS IPES III (A5)','RECANTO NOVO (A3)'],
+ 'ARAGUAÍNA':['JARDIM DOS IPES I (A3)','JARDIM DOS IPES II (A4)','JARDIM DOS IPES III (A5)'],
  'ARAPORÃ':['JARDIM DOS IPES (B1)'],
  'GURUPI':['CAMPO BELLO (ICONE)','JARDIM BOULEVARD (FFR)'],
  'PALMAS':['COND. PRIVILLEGE (CONP)','FLOR DO CERRADO (RCJI)'],
- 'PORANGATU':['JARDIM EUROPA (P4)','JARDIM NOVO (PG2)'],
- 'PORTO NACIONAL':['CAMPO BELLO LUZ (CBLUZ)','LAGUNA I (LAGUN)','LAGUNA II (ITAGY)','LAGUNA III (L6)','LAGO DO SOL (P2)'],
+ 'PORANGATU':['JARDIM EUROPA (P4)'],
+ 'PORTO NACIONAL':['CAMPO BELLO LUZ (CBLUZ)','LAGUNA I (LAGUN)','LAGUNA II (ITAGY)','LAGUNA III (L6)'],
  'SORRISO':['JARDIM DOS IPES (G6)'],
 };
 for(const city of MUNICIPAL_PREFEITURAS){
@@ -45,12 +45,12 @@ const tasks=[
  {enterprise:'',loteamento:'SEM LIGAÇÃO'},
 ] as ProcessTask[];
 const araguaina=municipalityLoteamentos('ARAGUAÍNA',config,tasks);
-assert.ok(araguaina.includes('BAIRRO AURORA'));
-assert.equal(araguaina.filter(value=>value==='BAIRRO AURORA').length,1);
+assert.ok(!araguaina.includes('BAIRRO AURORA'),'Processo sem município cadastrado não cria opção nova');
+assert.equal(araguaina.filter(value=>value==='BAIRRO AURORA').length,0);
 assert.ok(!araguaina.includes('BAIRRO PORTO'));
 assert.ok(!araguaina.includes('JARDIM EUROPA (P4)'));
 assert.ok(!araguaina.includes('SEM LIGAÇÃO'));
-assert.ok(validMunicipalLoteamento('BAIRRO AURORA','ARAGUAÍNA',config,tasks));
+assert.ok(!validMunicipalLoteamento('BAIRRO AURORA','ARAGUAÍNA',config,tasks));
 assert.ok(!validMunicipalLoteamento('BAIRRO AURORA','GURUPI',config,tasks));
 
 const strict=renderToStaticMarkup(<LoteamentoSelect value="JARDIM EUROPA (P4)" onChange={()=>{}}

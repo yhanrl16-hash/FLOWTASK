@@ -1,4 +1,4 @@
-import {COMPANY_WORKS,companyKey} from '../services/companyWorks';
+import {getCompanyWorks,companyKey} from '../services/companyWorks';
 import type {ProcessTask} from '../types';
 
 export type BoletoObraOption={value:string;label:string};
@@ -22,9 +22,10 @@ export function boletoObraOptions(
   seen.add(key);
   options.push({value,label:label||value});
  };
- for(const row of COMPANY_WORKS)add(row.workCode,`${row.workCode} — ${row.city} · ${row.company}`);
- for(const value of configured)add(value);
- for(const task of tasks)add(task.enterprise);
+ // Only registered works carry an authoritative municipality. Older process and
+ // free-text suggestions are not treated as new registered enterprises.
+ void tasks; void configured;
+ for(const row of getCompanyWorks())add(row.workCode,`${row.workCode} — ${row.city}/${row.uf} · ${row.loteamento||row.company}`);
  if(currentValue)add(currentValue,currentValue+' (nome digitado)');
  return options;
 }

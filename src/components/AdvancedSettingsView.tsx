@@ -4,6 +4,7 @@ import {SearchableSelect} from './SearchableSelect';
 import {ZohoColumnMappingSettings} from './ZohoColumnMappingSettings';
 import { loadClientBlockCatalog, saveClientBlockCatalog } from '../services/clientBlocks';
 import {FormCatalogSettings} from './FormCatalogSettings';
+import {CompanyWorksSettings} from './CompanyWorksSettings';
 import {CommentPatternSettings} from './CommentPatternSettings';
 import {BoletoReceitaTemplateSettings} from './BoletoReceitaTemplateSettings';
 import React, { useRef, useState } from 'react';
@@ -124,6 +125,7 @@ export const AdvancedSettingsView: React.FC<{ tasks: ProcessTask[]; isAdmin: boo
       <button type="button" disabled={!isAdmin} className="rounded border border-indigo-700 px-3 py-2 text-xs font-semibold text-indigo-700 disabled:opacity-50" onClick={() => {try {saveClientBlockCatalog(blockOptions);setBlockNotice('Bloqueios salvos neste navegador.');} catch {setBlockNotice('Não foi possível salvar os bloqueios.');}}}>Salvar opções de bloqueio</button>
       {blockNotice && <p role="status" className="text-xs text-slate-600">{blockNotice}</p>}
     </section>
+    <CompanyWorksSettings isAdmin={isAdmin}/>
     <FormCatalogSettings isAdmin={isAdmin}/>
     <BoletoReceitaTemplateSettings isAdmin={isAdmin}/>
     <section className="bg-white border rounded-xl p-4 space-y-4">

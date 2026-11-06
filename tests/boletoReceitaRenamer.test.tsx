@@ -39,9 +39,9 @@ assert.equal(formatBoletoReceitaName({...valid,vencimento:'2028-02-29'}).endsWit
 
 const works=boletoObraOptions([{enterprise:'A3'},{enterprise:' a3 '},{enterprise:'Obra Externa'},{enterprise:'OBRA EXTERNA'}],['A3','Obra Configurada'],'Nome digitado');
 assert.equal(works.filter(row=>row.value==='A3').length,1,'Obras não devem se repetir por maiúsculas/minúsculas');
-assert.equal(works.filter(row=>row.value==='Obra Externa').length,1,'Obras dos processos não devem se repetir');
+assert.equal(works.filter(row=>row.value==='Obra Externa').length,0,'Obra importada sem cadastro não deve ser anunciada como configurada');
 assert.ok(works.some(row=>row.value==='A3'&&row.label.includes('Araguaína')),'Obras do catálogo oficial disponíveis');
-assert.ok(works.some(row=>row.value==='Obra Configurada'),'Obras configuradas disponíveis');
+assert.ok(!works.some(row=>row.value==='Obra Configurada'),'Opção isolada sem cidade precisa ser cadastrada no catálogo central');
 assert.ok(works.some(row=>row.value==='Nome digitado'),'Nome manual preservado');
 
 const task={id:'processo-1',quadra:'50',lote:'56',enterprise:'Jardim das Palmeiras',loteamento:'P4'} as ProcessTask;
