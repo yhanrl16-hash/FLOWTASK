@@ -15,8 +15,31 @@ export function decodeCsvBytes(bytes:ArrayBuffer,encoding:'auto'|'utf-8'|'window
 /** Strict quoted CSV, including delimiters/newlines inside quoted fields. */
 export function readAdministrativeCsv(text:string,separator:'auto'|','|';'='auto'):string[][] {
  text=text.replace(/^\uFEFF/,'');
- const first=text.split(/\r?\n/)[0];
- const delimiter=separator==='auto'?((first.match(/;/g)||[]).length>(first.match(/,/g)||[]).length?';':','):separator;
+ if(separator==='auto'){
+  const parsed:(readonly [','|';',string[][]])[]=[];
+  const failures:Error[]=[];
+  for(const candidate of [',',';'] as const){
+   try{parsed.push([candidate,readAdministrativeCsv(text,candidate)]);}
+   catch(error){failures.push(error instanceof Error?error:new Error(String(error)));}
+  }
+  if(!parsed.length)throw failures[0]||Error('Não foi possível interpretar o arquivo CSV.');
+  const score=(rows:string[][]):number=>{
+   // An administrative file can begin with arbitrary instruction/preamble lines.
+   if(administrativeHeaderIndex(rows)>=0)return 1000000;
+   if(!rows.length)return -1;
+   const sample=rows.slice(0,30);
+   const headerWidth=sample[0]?.length||0;
+   const lengths=sample.map(row=>row.length).filter(length=>length>1);
+   if(!lengths.length)return 0;
+   const counts=new Map<number,number>();
+   for(const length of lengths)counts.set(length,(counts.get(length)||0)+1);
+   const stable=[...counts].sort((a,b)=>b[1]-a[1]||b[0]-a[0])[0];
+   return (headerWidth>1?10000:0)+stable[1]*100+stable[0]+(headerWidth===stable[0]?500:0);
+  };
+  parsed.sort((a,b)=>score(b[1])-score(a[1]));
+  return parsed[0][1];
+ }
+ const delimiter=separator;
  const rows:string[][]=[];let row:string[]=[],value='',quoted=false,closed=false;
  const push=()=>{row.push(value);value='';closed=false;};
  for(let i=0;i<text.length;i++){

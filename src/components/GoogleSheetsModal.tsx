@@ -30,7 +30,6 @@ import {
   extractSpreadsheetId,
   downloadTasksCSV,
   copyTasksToClipboardTSV,
-  parseCSV,
   importProcessCsv,
 } from '../services/googleSheets';
 import { ProcessTask, Stage, User } from '../types';
@@ -297,12 +296,20 @@ export const GoogleSheetsModal: React.FC<GoogleSheetsModalProps> = ({
         if(administrativeHeaderIndex(parsedRows)>=0){
           setCsvPreview(inspectAdministrativeCsv(text,csvSeparator));setFeedback(null);return;
         }
-        const rows = parseCSV(text);
-        if (rows.length <= 1) {
-          throw new Error('O arquivo CSV não possui linhas de registros suficientes.');
+        if (parsedRows.length <= 1) {
+          throw new Error('O arquivo CSV está vazio ou não possui linhas de dados. Confira o conteúdo e o separador.');
         }
 
-        const importedTasks = importProcessCsv(text, stages, currentUser.name,csvSeparator);
+        let importedTasks:ProcessTask[];
+        try{
+          importedTasks=importProcessCsv(text, stages, currentUser.name,csvSeparator);
+        }catch(error){
+          if(error instanceof Error&&error.message.includes('Formato CSV não reconhecido')){
+            const columns=parsedRows[0]?.length||0;
+            throw new Error('Arquivo CSV lido ('+columns+' coluna(s)), mas os cabeçalhos não correspondem ao modelo administrativo ou ao backup FLOWTASK. Confira se a primeira linha contém os títulos esperados ou use o CSV exportado pelo FLOWTASK. Nenhum registro foi modificado.');
+          }
+          throw error;
+        }
 
         if (importedTasks.length === 0) {
           throw new Error('Nenhum processo válido encontrado no arquivo.');
@@ -314,6 +321,7 @@ export const GoogleSheetsModal: React.FC<GoogleSheetsModalProps> = ({
         setFeedback({
           type: 'error',
           message: err.message || 'Erro ao processar o arquivo CSV.',
+          details:'Para arquivos administrativos, use os campos CÓD. OBRA, CHAVE, VENDA, NOME DO CLIENTE e TIPO DO DISTRATO. Na opção Separador, tente Automático; os dados só são incluídos depois de confirmar a prévia.',
         });
       } finally {
         if (fileInputRef.current) fileInputRef.current.value = '';
