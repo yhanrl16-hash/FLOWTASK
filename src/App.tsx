@@ -898,6 +898,53 @@ export function App() {
     return true;
   };
 
+  /**
+   * Saves every generated output together. One state update avoids losing earlier
+   * comments through stale renders when the generator emits multiple texts.
+   */
+  const handleSaveAllGeneratedComments = (
+    taskId:string,
+    entries:ReadonlyArray<{model:string;content:string}>
+  ):boolean => {
+    const current=tasks.find(task=>task.id===taskId);
+    if(!current||!canEditProcess(currentUser)||!entries.length||entries.length>20)return false;
+    if(entries.some(entry=>!entry.model.trim()||!entry.content.trim()))return false;
+    const keys=entries.map(entry=>entry.model.trim().toLocaleUpperCase('pt-BR'));
+    if(new Set(keys).size!==keys.length)return false;
+    const timestamp=new Date().toISOString();
+    const batchId=`generated-batch-${Date.now()}-${Math.random().toString(36).slice(2,9)}`;
+    const newComments=entries.map((entry,index)=>{
+      const id=`${batchId}-${index}`;
+      return {
+        id,
+        authorName:currentUser.name,
+        authorId:currentUser.id,
+        authorRole:currentUser.role,
+        content:`[COMENTÁRIO GERADO — ${entry.model.trim()}]\n${entry.content.trim()}`,
+        createdAt:timestamp,
+        isResolved:false,
+      };
+    });
+    const batchAudit={
+      id:'audit-'+batchId,
+      taskId:current.id,
+      processNumber:current.processNumber,
+      timestamp,
+      user:currentUser.name,
+      action:'Todos os comentários gerados salvos no histórico',
+      details:`${entries.length} textos: ${entries.map(entry=>entry.model).join(' · ')}`,
+    };
+    const updatedTask:ProcessTask={
+      ...current,
+      comments:[...newComments,...(current.comments||[])],
+      auditLogs:[batchAudit,...(current.auditLogs||[])],
+    };
+    const updated=tasks.map(task=>task.id===taskId?updatedTask:task);
+    setTasks(updated);
+    triggerAutoSyncIfEnabled(updated);
+    return true;
+  };
+
   const handleMarkNotificationAsRead = (id: string) => {
     setNotifications(
       notifications.map((n) => (n.id === id ? { ...n, read: true } : n))
@@ -1169,7 +1216,7 @@ export function App() {
             />
           )}
 
-          {(['simulation','comment_generator','installment_maintenance'] as NavView[]).includes(currentView)&&<SimulationView tasks={tasks} userId={currentUser.id} isAdmin={currentUser.role==='Administrador'} tab={resolveSimulationTab(currentView,simulationTab)} onTabChange={tab=>{setSimulationTab(tab);setCurrentView('simulation');}} onSaveInstallments={(id,data)=>{const updated=tasks.map(t=>t.id===id?{...t,installmentMaintenance:data}:t);setTasks(updated);triggerAutoSyncIfEnabled(updated);}} onSaveGeneratedComment={handleSaveGeneratedComment}/>}
+          {(['simulation','comment_generator','installment_maintenance'] as NavView[]).includes(currentView)&&<SimulationView tasks={tasks} userId={currentUser.id} onSaveAllGeneratedComments={handleSaveAllGeneratedComments} isAdmin={currentUser.role==='Administrador'} tab={resolveSimulationTab(currentView,simulationTab)} onTabChange={tab=>{setSimulationTab(tab);setCurrentView('simulation');}} onSaveInstallments={(id,data)=>{const updated=tasks.map(t=>t.id===id?{...t,installmentMaintenance:data}:t);setTasks(updated);triggerAutoSyncIfEnabled(updated);}} onSaveGeneratedComment={handleSaveGeneratedComment}/>}
 
           {(['advanced_settings', 'rules_config', 'accounts', 'stage_config'] as NavView[]).includes(currentView) && (
             <section className="space-y-5">
