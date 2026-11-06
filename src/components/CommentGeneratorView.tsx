@@ -3,6 +3,7 @@ import {SearchableSelect} from './SearchableSelect';
 import React,{useEffect,useMemo,useState} from 'react';
 import {MunicipalTitleFeeGenerator} from './MunicipalTitleFeeGenerator';
 import {BoletoReceitaRenamer} from './BoletoReceitaRenamer';
+import {CommentSaveNotice,commentSaveFeedback,type CommentSaveFeedback} from './CommentSaveNotice';
 import {CommentManualFields} from './CommentManualFields';
 import type {ProcessTask,InstallmentMaintenanceData} from '../types';
 import {integerExtenso,moneyExtenso,parseBRL,describeInstallments} from '../utils/commentInstallments';
@@ -24,12 +25,25 @@ export const CommentGeneratorView:React.FC<{tasks:ProcessTask[];userId:string;is
  const kind=model==='payment'?'payment':'process';
  const [custom,setCustom]=useSessionDraftState(userId,draftScope,'custom','');
  const [message,setMessage]=useState('');
+ const [saveFeedback,setSaveFeedback]=useState<CommentSaveFeedback|null>(null);
  const saveComment=()=>{
-  if(monetaryMismatch){setMessage('Corrija a diferença entre o valor total e a soma das parcelas antes de salvar.');return;}
-  if(!selected||!onSaveGeneratedComment||!output.trim()){setMessage('Selecione um processo e preencha o texto para salvar.');return;}
+  setSaveFeedback(null);
+  if(monetaryMismatch){
+   setSaveFeedback({type:'error',message:'Corrija a diferença entre o valor total e a soma das parcelas antes de salvar.'});
+   return;
+  }
+  if(!selected||!onSaveGeneratedComment||!output.trim()){
+   setSaveFeedback({type:'error',message:'Selecione um processo e preencha o texto para salvar.'});
+   return;
+  }
   const name=models.find(([id])=>id===model)?.[1]||model;
-  const saved=onSaveGeneratedComment(selected.id,name,output);
-  setMessage(saved?`Comentário salvo no histórico do processo ${selected.processNumber}.`:'Não foi possível salvar o comentário. Confira suas permissões.');
+  try{
+   const saved=onSaveGeneratedComment(selected.id,name,output);
+   setMessage('');
+   setSaveFeedback(commentSaveFeedback(saved,selected.processNumber));
+  }catch(error){
+   setSaveFeedback({type:'error',message:'Falha ao registrar o comentário: '+(error instanceof Error?error.message:String(error))});
+  }
  };
  const [templateMode,setTemplateMode]=useSessionDraftState(userId,draftScope,'templateMode',false);
  const [manual,setManual]=useSessionDraftState<Record<string,string>>(userId,draftScope,'manual',{});
@@ -198,9 +212,9 @@ export const CommentGeneratorView:React.FC<{tasks:ProcessTask[];userId:string;is
        const existing=readSessionDraft(userId,scope,'values',defaultMunicipalFeeValues(chosen));
        writeSessionDraft(userId,scope,'values',{...existing,fornecedor:chosen.clientName?.trim()||'',uf:''});
       }
-      setTaskId(nextId);setCustom('');setTemplateMode(false);setDrafts({});setConfirmed({});setManual({});
+      setTaskId(nextId);setCustom('');setTemplateMode(false);setDrafts({});setConfirmed({});setManual({});setSaveFeedback(null);
      }}><option value="">Selecione um processo</option>{tasks.map(t=><option key={t.id} value={t.id}>{t.processNumber} — {t.clientName}</option>)}</SearchableSelect></label>
-    <label className="text-sm font-semibold">Modelo de comentário<SearchableSelect className="mt-1 block w-full rounded-lg border p-2" value={model} onChange={e=>{setModel(e.target.value);setCustom('');setTemplateMode(false);setDrafts({});setConfirmed({});setManual({});}}>{models.map(([id,label])=><option key={id} value={id}>{label}</option>)}</SearchableSelect></label>
+    <label className="text-sm font-semibold">Modelo de comentário<SearchableSelect className="mt-1 block w-full rounded-lg border p-2" value={model} onChange={e=>{setModel(e.target.value);setCustom('');setTemplateMode(false);setDrafts({});setConfirmed({});setManual({});setSaveFeedback(null);}}>{models.map(([id,label])=><option key={id} value={id}>{label}</option>)}</SearchableSelect></label>
    </div>
    {model==='advanced_filter'?<AdvancedFilterGenerator userId={userId}/>:model==='boleto_receita'?<BoletoReceitaRenamer key={taskId||'sem-processo'} task={selected} tasks={tasks} userId={userId} isAdmin={isAdmin}/>:model==='municipal_title_fee'?<MunicipalTitleFeeGenerator key={taskId} task={selected} tasks={tasks} userId={userId} onSaveGeneratedComment={onSaveGeneratedComment}/>:<>
    <label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={manualMode} onChange={e=>setManualMode(e.target.checked)}/>Digitar dados manualmente (inclusive sem selecionar processo)</label>
@@ -262,6 +276,7 @@ export const CommentGeneratorView:React.FC<{tasks:ProcessTask[];userId:string;is
    <div><h2 className="mb-2 font-semibold">Prévia do comentário</h2><pre className="min-h-32 whitespace-pre-wrap break-words rounded-xl bg-slate-900 p-5 font-mono text-xs leading-6 text-emerald-300">{output||'Selecione um processo ou digite os dados manualmente.'}</pre></div>
    <div className="flex flex-wrap gap-2"><button type="button" onClick={async()=>{if(monetaryMismatch){setMessage('Corrija a diferença entre o valor e as parcelas antes de copiar.');return;}if(!output.trim()){setMessage('Ainda não há texto para copiar.');return;}try{await navigator.clipboard.writeText(output);setMessage('Comentário copiado.');}catch{setMessage('Não foi possível copiar automaticamente. Selecione o texto da prévia.');}}} className="rounded-lg bg-indigo-700 px-4 py-2 text-sm font-semibold text-white disabled:opacity-50">Copiar comentário</button>{selected&&<button type="button" disabled={!output.trim()||!onSaveGeneratedComment||monetaryMismatch} onClick={saveComment} className="rounded-lg border border-emerald-400 bg-emerald-800 px-4 py-2 text-sm font-semibold text-white disabled:opacity-40">Salvar comentário no processo</button>}<button type="button" onClick={()=>{setCustom('');setTemplateMode(false);setMessage('');}} className="rounded-lg border px-4 py-2 text-sm">Restaurar modelo</button></div>
    {message&&<p role="status" className="text-sm text-slate-600">{message}</p>}
+   <CommentSaveNotice feedback={saveFeedback} onClose={()=>setSaveFeedback(null)}/>
    <p className="text-xs text-slate-500">Todos os padrões podem ser editados em Configurações → Modelos de comentários. Textos personalizados já salvos no processo não são sobrescritos. Esta ferramenta respeita os dados existentes e não altera cálculos, permissões ou registros.</p>
    </>}
   </section>
