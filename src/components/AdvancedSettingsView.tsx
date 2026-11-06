@@ -5,6 +5,7 @@ import {ZohoColumnMappingSettings} from './ZohoColumnMappingSettings';
 import { loadClientBlockCatalog, saveClientBlockCatalog } from '../services/clientBlocks';
 import {FormCatalogSettings} from './FormCatalogSettings';
 import {CommentPatternSettings} from './CommentPatternSettings';
+import {BoletoReceitaTemplateSettings} from './BoletoReceitaTemplateSettings';
 import React, { useRef, useState } from 'react';
 import { CalculationRule, DEFAULT_ADVANCED_SETTINGS, EditableSettings, loadAdvancedSettings, PROCESS_KINDS, SETTINGS_KEY, VARIABLES } from '../services/advancedSettings';
 import { ProcessTask } from '../types';
@@ -124,6 +125,7 @@ export const AdvancedSettingsView: React.FC<{ tasks: ProcessTask[]; isAdmin: boo
       {blockNotice && <p role="status" className="text-xs text-slate-600">{blockNotice}</p>}
     </section>
     <FormCatalogSettings isAdmin={isAdmin}/>
+    <BoletoReceitaTemplateSettings isAdmin={isAdmin}/>
     <section className="bg-white border rounded-xl p-4 space-y-4">
       <div><h2 className="font-bold text-lg">1. Operações oficiais editáveis</h2>
         <p className="text-sm text-slate-600">Selecione os campos e os sinais de cada etapa. As operações são executadas na ordem exibida, de cima para baixo, sem precedência matemática automática. Ex.: Principal + Juros + Correção − Descontos.</p>

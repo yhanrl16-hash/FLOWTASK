@@ -1,3 +1,4 @@
+import {BOLETO_RECEITA_TEMPLATE,validateBoletoReceitaTemplate} from './boletoReceitaSettings';
 /** Modelos seguros para nomear anexos; nunca alterar o conteúdo do arquivo. */
 export type BoletoIptuNameFields = {
   anoInicial: string;
@@ -82,7 +83,8 @@ export type BoletoReceitaNameFields = {
  * Os dados do processo podem preencher quadra/lote/obra; anos e vencimento
  * nunca são presumidos.
  */
-export function formatBoletoReceitaName(fields: BoletoReceitaNameFields): string {
+export function formatBoletoReceitaName(fields: BoletoReceitaNameFields, template=BOLETO_RECEITA_TEMPLATE): string {
+  validateBoletoReceitaTemplate(template);
   const parseYear = (value: string, label: string) => {
     const normalized = value.trim();
     if (!/^\d{4}$/.test(normalized)) {
@@ -103,12 +105,18 @@ export function formatBoletoReceitaName(fields: BoletoReceitaNameFields): string
       date.getUTCDate() !== Number(day)) {
     throw Error('Data de vencimento inválida.');
   }
-  return [
-    'BOLETO', 'QD', normalizePart(fields.quadra, 'a quadra'),
-    'LT', normalizePart(fields.lote, 'o lote'),
-    normalizePart(fields.obra, 'a obra'),
-    'RECEITA', normalizePart(fields.receitaTipo, 'o tipo de receita'),
-    String(start), ...(start === end ? [] : ['A', String(end)]),
-    'VENC', day + '-' + month + '-' + year,
-  ].join(' ');
+  const values:Record<string,string>={
+    quadra:normalizePart(fields.quadra,'a quadra'),
+    lote:normalizePart(fields.lote,'o lote'),
+    obra:normalizePart(fields.obra,'a obra'),
+    receitaTipo:normalizePart(fields.receitaTipo,'o tipo de receita'),
+    periodoReceita:String(start)+(start===end?'':' A '+String(end)),
+    vencimento:day+'-'+month+'-'+year,
+  };
+  // Somente variáveis permitidas. O resultado é um nome-base, sem extensão.
+  const name=template.replace(/\[([^\[\]\r\n]+)\]/g,(_token,key:string)=>values[key]);
+  const safe=name.normalize('NFKC').replace(/[<>:"|?*\u0000-\u001F]/g,' ')
+    .replaceAll('/',' ').replaceAll('\\',' ').replace(/\s+/g,' ').replace(/[. ]+$/g,'').trim().toUpperCase();
+  if(!safe||safe.length>220)throw Error('O nome gerado está muito longo (máximo de 220 caracteres).');
+  return safe;
 }

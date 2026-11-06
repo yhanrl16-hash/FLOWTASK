@@ -1,4 +1,6 @@
-import React,{useId,useState} from 'react';
+import React,{useEffect,useId,useState} from 'react';
+import {BoletoReceitaTemplateSettings} from './BoletoReceitaTemplateSettings';
+import {BOLETO_RECEITA_SETTINGS_EVENT,loadBoletoReceitaSettings} from '../utils/boletoReceitaSettings';
 import {SearchableSelect} from './SearchableSelect';
 import {useFormCatalog} from './ConfiguredProcessFields';
 import {boletoObraOptions} from '../utils/boletoObraOptions';
@@ -17,10 +19,11 @@ const initialFields=(task?:ProcessTask):BoletoReceitaNameFields=>({
 });
 
 /** Modelo independente dos comentários financeiros: gera apenas nome de arquivo. */
-export function BoletoReceitaRenamer({task,userId,tasks=[]}:{
+export function BoletoReceitaRenamer({task,userId,tasks=[],isAdmin=false}:{
  task?:ProcessTask;
  userId:string;
  tasks?:ProcessTask[];
+ isAdmin?:boolean;
 }){
  const draftScope='comment-generator:boleto-receita:'+(task?.id||'sem-processo');
  const [savedFields,setFields]=useSessionDraftState<BoletoReceitaNameFields>(
@@ -29,11 +32,18 @@ export function BoletoReceitaRenamer({task,userId,tasks=[]}:{
  // Rascunhos de versões antigas não contêm o tipo de receita; completar sem perder dados.
  const fields={...initialFields(task),...savedFields};
  const [message,setMessage]=useState('');
+ const [showSettings,setShowSettings]=useState(false);
+ const [settings,setSettings]=useState(loadBoletoReceitaSettings);
+ useEffect(()=>{
+  const update=()=>setSettings(loadBoletoReceitaSettings());
+  window.addEventListener(BOLETO_RECEITA_SETTINGS_EVENT,update);
+  return ()=>window.removeEventListener(BOLETO_RECEITA_SETTINGS_EVENT,update);
+ },[]);
  const catalog=useFormCatalog();
  const obraOptions=boletoObraOptions(tasks,catalog.options.enterprise||[],fields.obra);
  const receitaListId=useId();
  const receitaOptions=Array.from(new Set([
-  'IPTU','LIXO','IPTU E LIXO','CIP','TAXA DE CARTÓRIO','OUTRAS RECEITAS',
+  ...settings.revenueTypes,
   ...catalog.costTypes.filter(type=>type.active).map(type=>type.label),
  ].map(label=>label.trim()).filter(Boolean)));
 
@@ -43,7 +53,7 @@ export function BoletoReceitaRenamer({task,userId,tasks=[]}:{
  };
  let result='';
  let validation='';
- try{result=formatBoletoReceitaName(fields);}
+ try{result=formatBoletoReceitaName(fields,settings.template);}
  catch(error){validation=error instanceof Error?error.message:'Confira os dados informados.';}
 
  const copy=async()=>{
@@ -58,13 +68,17 @@ export function BoletoReceitaRenamer({task,userId,tasks=[]}:{
  return <section className="space-y-4 rounded-xl border border-indigo-200 bg-indigo-50/50 p-4"
   aria-label="Renomeação de boleto de receita">
   <div>
-   <h2 className="text-base font-bold text-indigo-950">Renomeação de boleto — Receita</h2>
+   <div className="flex flex-wrap items-center justify-between gap-2">
+    <h2 className="text-base font-bold text-indigo-950">Renomeação de boleto — Receita</h2>
+    {isAdmin&&<button type="button" aria-expanded={showSettings} onClick={()=>setShowSettings(value=>!value)} className="rounded-lg border border-indigo-400 bg-indigo-800 px-3 py-2 text-xs font-bold text-white hover:bg-indigo-700">{showSettings?'Fechar configurações':'Editar configurações do boleto'}</button>}
+   </div>
    <p className="mt-1 text-xs text-slate-700">
-    Modelo: BOLETO QD XX LT XX OBRA RECEITA TIPO ANO [A ANO] VENC DD-MM-AAAA.
-    Escolha uma obra cadastrada no FLOWTASK ou digite outra. Informe o tipo de receita (IPTU, LIXO ou outros), o período e o vencimento. Se for um único ano, ele aparece apenas uma vez.
+    Escolha uma obra cadastrada no FLOWTASK ou digite outra. Informe o tipo de receita (IPTU, LIXO ou outros), o período e o vencimento.
+    O padrão do nome é editável nas configurações; o período de um único ano continua sem repetição.
     O nome não é salvo automaticamente nem altera o arquivo original.
    </p>
   </div>
+  {showSettings&&isAdmin&&<BoletoReceitaTemplateSettings isAdmin onClose={()=>setShowSettings(false)}/>}
   <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
    <label className="text-xs font-bold text-slate-800">Quadra *
     <input aria-label="Quadra do boleto de receita" type="text" required maxLength={100}
@@ -124,6 +138,7 @@ export function BoletoReceitaRenamer({task,userId,tasks=[]}:{
   </div>
   <div>
    <h3 className="mb-2 text-sm font-bold text-indigo-950">Prévia do nome do boleto</h3>
+   <p className="mb-2 break-words text-[11px] text-slate-600">Padrão ativo: {settings.template}</p>
    <pre aria-label="Prévia da renomeação do boleto de receita"
     className="whitespace-pre-wrap break-words rounded-xl bg-slate-900 p-4 font-mono text-sm leading-6 text-emerald-300">
     {result||'Preencha os campos obrigatórios para gerar o nome do boleto.'}

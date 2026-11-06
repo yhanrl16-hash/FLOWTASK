@@ -6,8 +6,8 @@ import {RealTimeSimulatorView} from './RealTimeSimulatorView';
 import {SIMULATION_TABS} from '../utils/simulationNavigation';
 import type {SimulationTab} from '../utils/simulationNavigation';
 
-type Props={tasks:ProcessTask[];userId:string;tab:SimulationTab;onTabChange:(tab:SimulationTab)=>void;onSaveInstallments?:(id:string,data:InstallmentMaintenanceData)=>void;onSaveGeneratedComment?:(taskId:string,model:string,content:string)=>boolean};
-export function SimulationView({tasks,userId,tab,onTabChange,onSaveInstallments,onSaveGeneratedComment}:Props){
+type Props={tasks:ProcessTask[];userId:string;isAdmin?:boolean;tab:SimulationTab;onTabChange:(tab:SimulationTab)=>void;onSaveInstallments?:(id:string,data:InstallmentMaintenanceData)=>void;onSaveGeneratedComment?:(taskId:string,model:string,content:string)=>boolean};
+export function SimulationView({tasks,userId,isAdmin=false,tab,onTabChange,onSaveInstallments,onSaveGeneratedComment}:Props){
  const keydown=(event:React.KeyboardEvent<HTMLButtonElement>,index:number)=>{
   let next=index;
   if(event.key==='ArrowRight')next=(index+1)%SIMULATION_TABS.length;
@@ -19,7 +19,7 @@ export function SimulationView({tasks,userId,tab,onTabChange,onSaveInstallments,
   <header className="rounded-xl border border-blue-200 bg-white p-5"><h1 className="text-2xl font-extrabold text-blue-950">Simulação</h1><p className="mt-1 text-sm text-slate-600">Gere comentários, organize parcelas e teste os cálculos em um só lugar.</p></header>
   <div role="tablist" aria-label="Ferramentas de simulação" className="flex flex-wrap gap-2 rounded-xl border border-slate-200 bg-white p-2">{SIMULATION_TABS.map((item,index)=><button key={item.id} id={'simulation-tab-'+item.id} type="button" role="tab" aria-selected={tab===item.id} aria-controls={'simulation-panel-'+item.id} tabIndex={tab===item.id?0:-1} onKeyDown={event=>keydown(event,index)} onClick={()=>onTabChange(item.id)} className={'rounded-lg px-4 py-2 text-sm font-semibold focus-visible:ring-2 focus-visible:ring-blue-500 '+(tab===item.id?'bg-indigo-700 text-white':'text-slate-700 hover:bg-slate-100')}>{item.label}</button>)}</div>
   {/* Permanecem montados para preservar os campos ao alternar ferramentas. */}
-  <section role="tabpanel" id="simulation-panel-comments" aria-labelledby="simulation-tab-comments" hidden={tab!=='comments'}><CommentGeneratorView tasks={tasks} userId={userId} onSaveGeneratedComment={onSaveGeneratedComment} onSaveInstallments={onSaveInstallments}/></section>
+  <section role="tabpanel" id="simulation-panel-comments" aria-labelledby="simulation-tab-comments" hidden={tab!=='comments'}><CommentGeneratorView tasks={tasks} userId={userId} isAdmin={isAdmin} onSaveGeneratedComment={onSaveGeneratedComment} onSaveInstallments={onSaveInstallments}/></section>
   <section role="tabpanel" id="simulation-panel-installments" aria-labelledby="simulation-tab-installments" hidden={tab!=='installments'}><InstallmentMaintenanceView tasks={tasks} onSave={onSaveInstallments}/></section>
   <section role="tabpanel" id="simulation-panel-realtime" aria-labelledby="simulation-tab-realtime" hidden={tab!=='realtime'}><RealTimeSimulatorView/></section>
  </div>;
