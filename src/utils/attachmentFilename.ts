@@ -71,13 +71,14 @@ export type BoletoReceitaNameFields = {
   quadra: string;
   lote: string;
   obra: string;
+  receitaTipo: string;
   receitaAnoInicial: string;
   receitaAnoFinal: string;
   vencimento: string; // YYYY-MM-DD
 };
 
 /**
- * BOLETO QD XX LT XX [OBRA] RECEITA XXXX A XXXX VENC DD-MM-AAAA
+ * BOLETO QD XX LT XX [OBRA] RECEITA [TIPO] XXXX [A XXXX] VENC DD-MM-AAAA
  * Os dados do processo podem preencher quadra/lote/obra; anos e vencimento
  * nunca são presumidos.
  */
@@ -106,7 +107,8 @@ export function formatBoletoReceitaName(fields: BoletoReceitaNameFields): string
     'BOLETO', 'QD', normalizePart(fields.quadra, 'a quadra'),
     'LT', normalizePart(fields.lote, 'o lote'),
     normalizePart(fields.obra, 'a obra'),
-    'RECEITA', String(start), 'A', String(end),
+    'RECEITA', normalizePart(fields.receitaTipo, 'o tipo de receita'),
+    String(start), ...(start === end ? [] : ['A', String(end)]),
     'VENC', day + '-' + month + '-' + year,
   ].join(' ');
 }
