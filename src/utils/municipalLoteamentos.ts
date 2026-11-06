@@ -15,7 +15,7 @@ export function municipalityForSupplier(fornecedor:string,uf:string):string|null
   companyKey(row.nome)===supplierKey&&(!ufKey||companyKey(row.uf)===ufKey));
  if(entry)return entry.cidade;
  // New municipalities may be registered in the centralized company/works catalog.
- const prefix=companyKey('PREFEITURA MUNICIPAL DE ');
+ const prefix=companyKey('PREFEITURA MUNICIPAL DE')+' ';
  if(!supplierKey.startsWith(prefix))return null;
  const city=supplierKey.slice(prefix.length);
  return getCompanyWorks().find(work=>companyKey(work.city)===city&&(!ufKey||companyKey(work.uf||'')===ufKey))?.city||null;
