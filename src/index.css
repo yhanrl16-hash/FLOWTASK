@@ -1803,3 +1803,36 @@ body { margin: 0; }
   color:#94a3b8 !important;
   stroke:currentColor !important;
 }
+
+
+/* Independent dashboard card colors: only applied when the user has customized
+   that card. Untouched cards retain the regular dark/glassy theme. */
+.flowtask-app .ft-glass-dashboard .ft-dashboard-color-card[data-customized="true"] {
+  background:var(--ft-dashboard-card-bg) !important;
+  background-color:var(--ft-dashboard-card-bg) !important;
+  background-image:none !important;
+  border-color:var(--ft-dashboard-card-bg) !important;
+  color:var(--ft-dashboard-card-text) !important;
+  -webkit-text-fill-color:currentColor;
+}
+.flowtask-app .ft-glass-dashboard .ft-dashboard-color-card[data-customized="true"] :is(
+  h2,h3,strong,small,p,span,div,svg
+) {
+  color:var(--ft-dashboard-card-text) !important;
+  -webkit-text-fill-color:currentColor !important;
+}
+.flowtask-app .ft-glass-dashboard .ft-dashboard-color-card[data-customized="true"] :is(
+  svg
+) {
+  stroke:var(--ft-dashboard-card-text) !important;
+}
+.flowtask-app .ft-glass-dashboard .ft-dashboard-color-card[data-customized="true"] :is(
+  .ft-glass-activity,.ft-glass-kpi-label
+) {
+  background:transparent !important;
+}
+/* Visual keyboard focus remains visible regardless of chosen card color. */
+.flowtask-app .ft-glass-dashboard .ft-dashboard-color-card:focus-visible {
+  outline:3px solid var(--ft-accent,#67e8f9);
+  outline-offset:3px;
+}
