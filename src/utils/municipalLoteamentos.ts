@@ -47,9 +47,10 @@ export function municipalityLoteamentos(
   return Boolean(task.loteamento?.trim())&&city!==null&&companyKey(city)===wanted;
  }).map(task=>task.loteamento.trim());
  const seen=new Set<string>();
+ const verifiedSet=new Set(verifiedTaskLots.map(loteamentoKey));
  return [...options,...verifiedTaskLots].filter(option=>{
   const explicit=municipalityForLoteamento(option);
-  const verifiedFromTask=verifiedTaskLots.some(item=>loteamentoKey(item)===loteamentoKey(option));
+  const verifiedFromTask=verifiedSet.has(loteamentoKey(option));
   if(!((explicit!==null&&companyKey(explicit)===wanted)||verifiedFromTask))return false;
   const key=loteamentoKey(option);
   if(seen.has(key))return false;
