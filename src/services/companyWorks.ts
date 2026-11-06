@@ -33,7 +33,7 @@ export function validateCompanyWorks(rows:unknown):rows is CompanyWork[]{
   const row=work as CompanyWork;
   for(const field of ['city','workCode','company','companyCode'] as const)
    if(typeof row[field]!=='string'||!row[field].trim()||row[field].length>160)return false;
-  if(typeof row.cnpj!=='string'||row.cnpj.length>30||!/^\\d*$/.test(row.cnpj))return false;
+  if(typeof row.cnpj!=='string'||row.cnpj.length>30||!/^\d*$/.test(row.cnpj))return false;
   if(typeof row.uf!=='string'||!/^[A-Z]{2}$/.test(row.uf))return false;
   if(typeof row.loteamento!=='string'||row.loteamento.length>160)return false;
   const id=companyKey(row.workCode);
@@ -78,7 +78,7 @@ export function resetCompanyWorks():void{
 }
 /** Registered aliases such as G6 (SPE G6) and B1 (B1E02) come from their configured lot name. */
 export function companyWorkAlias(row:CompanyWork):string{
- return /\\(([^()]*)\\)\\s*$/.exec(row.loteamento||'')?.[1]||'';
+ return /\(([^()]*)\)\s*$/.exec(row.loteamento||'')?.[1]||'';
 }
 export const findCompanyWork=(value:string,kind:"company"|"workCode",rows:readonly CompanyWork[]=getCompanyWorks())=>{
  const key=companyKey(value);
@@ -93,9 +93,9 @@ export function canonicalCompanyLoteamento(value:string,workCode=''):string{
  const key=canonical(raw);
  const exact=rows.find(row=>canonical(row.loteamento||'')===key);
  if(exact)return exact.loteamento||raw;
- const match=/^(.*?)\\s*\\(([^()]*)\\)\\s*$/.exec(raw);
+ const match=/^(.*?)\s*\(([^()]*)\)\s*$/.exec(raw);
  const name=canonical((match?.[1]||raw).trim());
- const candidates=rows.filter(row=>canonical((row.loteamento||'').replace(/\\s*\\([^()]*\\)\\s*$/,''))===name);
+ const candidates=rows.filter(row=>canonical((row.loteamento||'').replace(/\s*\([^()]*\)\s*$/,''))===name);
  const code=match?.[2]||workCode;
  if(code){
   const found=candidates.find(row=>companyKey(row.workCode)===companyKey(code)||companyKey(companyWorkAlias(row))===companyKey(code));
