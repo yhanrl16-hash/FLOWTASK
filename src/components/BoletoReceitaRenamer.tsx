@@ -1,4 +1,7 @@
-import React,{useState} from 'react';
+import React,{useId,useState} from 'react';
+import {SearchableSelect} from './SearchableSelect';
+import {useFormCatalog} from './ConfiguredProcessFields';
+import {boletoObraOptions} from '../utils/boletoObraOptions';
 import type {ProcessTask} from '../types';
 import {useSessionDraftState} from '../hooks/useSessionDraftState';
 import {formatBoletoReceitaName,type BoletoReceitaNameFields} from '../utils/attachmentFilename';
@@ -7,21 +10,31 @@ const initialFields=(task?:ProcessTask):BoletoReceitaNameFields=>({
  quadra:task?.quadra||'',
  lote:task?.lote||'',
  obra:task?.enterprise||task?.loteamento||'',
+ receitaTipo:'',
  receitaAnoInicial:'',
  receitaAnoFinal:'',
  vencimento:'',
 });
 
 /** Modelo independente dos comentários financeiros: gera apenas nome de arquivo. */
-export function BoletoReceitaRenamer({task,userId}:{
+export function BoletoReceitaRenamer({task,userId,tasks=[]}:{
  task?:ProcessTask;
  userId:string;
+ tasks?:ProcessTask[];
 }){
  const draftScope='comment-generator:boleto-receita:'+(task?.id||'sem-processo');
  const [fields,setFields]=useSessionDraftState<BoletoReceitaNameFields>(
   userId,draftScope,'fields',()=>initialFields(task),
  );
  const [message,setMessage]=useState('');
+ const catalog=useFormCatalog();
+ const obraOptions=boletoObraOptions(tasks,catalog.options.enterprise||[],fields.obra);
+ const receitaListId=useId();
+ const receitaOptions=Array.from(new Set([
+  'IPTU','LIXO','IPTU E LIXO','CIP','TAXA DE CARTÓRIO','OUTRAS RECEITAS',
+  ...catalog.costTypes.filter(type=>type.active).map(type=>type.label),
+ ].map(label=>label.trim()).filter(Boolean)));
+
  const change=(key:keyof BoletoReceitaNameFields,value:string)=>{
   setFields(previous=>({...previous,[key]:value}));
   setMessage('');
@@ -45,8 +58,8 @@ export function BoletoReceitaRenamer({task,userId}:{
   <div>
    <h2 className="text-base font-bold text-indigo-950">Renomeação de boleto — Receita</h2>
    <p className="mt-1 text-xs text-slate-700">
-    Modelo: BOLETO QD XX LT XX OBRA RECEITA XXXX A XXXX VENC DD-MM-AAAA.
-    Quadra, lote e obra são sugeridos a partir do processo; informe o período da receita e o vencimento.
+    Modelo: BOLETO QD XX LT XX OBRA RECEITA TIPO ANO [A ANO] VENC DD-MM-AAAA.
+    Escolha uma obra cadastrada no FLOWTASK ou digite outra. Informe o tipo de receita (IPTU, LIXO ou outros), o período e o vencimento. Se for um único ano, ele aparece apenas uma vez.
     O nome não é salvo automaticamente nem altera o arquivo original.
    </p>
   </div>
@@ -63,11 +76,31 @@ export function BoletoReceitaRenamer({task,userId}:{
      placeholder="Ex.: 12"
      className="mt-1 w-full rounded-lg border border-slate-300 bg-white p-2.5 text-sm text-slate-900"/>
    </label>
-   <label className="text-xs font-bold text-slate-800">Obra / Empreendimento *
-    <input aria-label="Obra do boleto de receita" type="text" required maxLength={100}
-     value={fields.obra} onChange={event=>change('obra',event.target.value)}
-     placeholder="Ex.: Jardim das Palmeiras"
+   <div className="space-y-2">
+    <label className="block text-xs font-bold text-slate-800">Selecionar obra / empreendimento existente
+     <SearchableSelect aria-label="Selecionar obra cadastrada no FLOWTASK"
+      value={fields.obra} onChange={event=>change('obra',event.target.value)}
+      className="mt-1 w-full rounded-lg border border-slate-500 bg-slate-900 p-2.5 text-sm text-white">
+      <option value="">Selecione uma obra cadastrada</option>
+      {obraOptions.map(option=><option value={option.value} key={option.value}>{option.label}</option>)}
+     </SearchableSelect>
+    </label>
+    <label className="block text-xs font-bold text-slate-800">Obra no nome do boleto (editável) *
+     <input aria-label="Obra do boleto de receita" type="text" required maxLength={100}
+      value={fields.obra} onChange={event=>change('obra',event.target.value)}
+      placeholder="Ex.: A3"
+      className="mt-1 w-full rounded-lg border border-slate-300 bg-white p-2.5 text-sm text-slate-900"/>
+    </label>
+   </div>
+   <label className="text-xs font-bold text-slate-800">Tipo de receita *
+    <input aria-label="Tipo de receita do boleto" list={receitaListId} type="text" required maxLength={100}
+     value={fields.receitaTipo} onChange={event=>change('receitaTipo',event.target.value)}
+     placeholder="Ex.: IPTU, LIXO, CIP ou outros"
      className="mt-1 w-full rounded-lg border border-slate-300 bg-white p-2.5 text-sm text-slate-900"/>
+    <datalist id={receitaListId}>
+     {receitaOptions.map(option=><option key={option} value={option}/>)}
+    </datalist>
+    <span className="mt-1 block text-[11px] font-normal text-slate-600">Escolha uma sugestão ou digite outro tipo de receita.</span>
    </label>
    <label className="text-xs font-bold text-slate-800">Receita — ano inicial *
     <input aria-label="Ano inicial da receita" type="text" inputMode="numeric" required maxLength={4}
