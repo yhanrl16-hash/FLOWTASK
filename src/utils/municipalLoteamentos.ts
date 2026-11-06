@@ -48,7 +48,7 @@ export function municipalityLoteamentos(
    if(seen.has(key))return false;
    seen.add(key);
    return true;
-  });
+  }).sort((a,b)=>a.localeCompare(b,'pt-BR'));
 }
 /** Historical aliases are accepted only if they map to a registered work/city. */
 export function validMunicipalLoteamento(
