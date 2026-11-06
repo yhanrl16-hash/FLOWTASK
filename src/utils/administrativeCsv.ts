@@ -34,7 +34,9 @@ export function readAdministrativeCsv(text:string,separator:'auto'|','|';'='auto
    const counts=new Map<number,number>();
    for(const length of lengths)counts.set(length,(counts.get(length)||0)+1);
    const stable=[...counts].sort((a,b)=>b[1]-a[1]||b[0]-a[0])[0];
-   return (headerWidth>1?10000:0)+stable[1]*100+stable[0]+(headerWidth===stable[0]?500:0);
+   // Lines before the header may contain other separators: consistency across
+   // multiple data rows matters more than punctuation in the opening banner.
+   return stable[1]*1000+stable[0]*10+(headerWidth===stable[0]?100:0)-(sample.length-lengths.length)*25;
   };
   parsed.sort((a,b)=>score(b[1])-score(a[1]));
   return parsed[0][1];
