@@ -44,7 +44,7 @@ assert.match(generator,/simulateInstallmentMaintenance\(saved.totalAmount,saved.
 assert.match(generator,/onSaveInstallments\(selected.id/);
 assert.match(generator,/reconcileCommentAmount\(amountToDisplay/);
 assert.match(generator,/monetaryMismatch/);
-assert.match(generator,/finalCommentText\(plainText\)/);
+assert.match(generator,/finalCommentText\(plainText,/,'Preservar marcadores contábeis quando presentes');
 assert.match(generator,/buildUnilateralIptuComment/);
 assert.match(generator,/Informar valor da parcela/);
 assert.match(simulation,/onSaveInstallments=\{onSaveInstallments\}/);

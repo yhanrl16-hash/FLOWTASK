@@ -8,6 +8,6 @@ const task = {
 const model = 'VALOR DOC. [PGTO_NUMNF] - [PGTO_NOMEFORNECEDOR] REF.';
 assert.equal(renderConfiguredTemplate(model, task, DEFAULT_ADVANCED_SETTINGS), 'VALOR DOC. 12345 - FORNECEDOR ABC LTDA REF.');
 assert.equal(getVariable(task, 'PGTO_NUMNF'), '12345');
-assert.equal(renderConfiguredTemplate(model, { customFields: {} } as ProcessTask, DEFAULT_ADVANCED_SETTINGS), 'VALOR DOC. [não informado] - [não informado] REF.');
+assert.equal(renderConfiguredTemplate(model, { customFields: {} } as ProcessTask, DEFAULT_ADVANCED_SETTINGS), 'VALOR DOC. [PGTO_NUMNF] - [PGTO_NOMEFORNECEDOR] REF.');
 assert.equal(renderConfiguredTemplate('[processNumber]', {processNumber:'PROC-9'} as ProcessTask, DEFAULT_ADVANCED_SETTINGS), 'PROC-9');
 console.log('Variáveis PGTO e campos legados de comentários: OK.');
