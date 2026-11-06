@@ -1,4 +1,4 @@
-import {canonicalCompanyLoteamento,companyKey,companyWorkAlias,findCompanyWork,getCompanyWorks} from '../services/companyWorks';
+import {canonicalCompanyLoteamento,companyKey,findCompanyWork,getCompanyWorks} from '../services/companyWorks';
 import {loteamentoKey} from '../services/formCatalog';
 import type {FormCatalog} from '../services/formCatalog';
 import type {ProcessTask} from '../types';
