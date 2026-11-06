@@ -9,7 +9,7 @@ import {WorkflowParticipantAssignments} from './WorkflowParticipantAssignments';
 import {ProcessCustomFields} from './ProcessCustomFields';
 import {formatCpfCnpj} from '../utils/cpfCnpj';
 import {uploadProcessAttachment} from '../services/driveAttachments';
-import {formatBoletoIptuFilename,normalizeAttachmentFilename} from '../utils/attachmentFilename';
+import {formatBoletoIptuFilename,formatBoletoReceitaFilename,normalizeAttachmentFilename} from '../utils/attachmentFilename';
 import {CollaborativeProcessScope} from './CollaborativeProcessScope';
 import {InstallmentMaintenanceView} from './InstallmentMaintenanceView';
 import { NewBadge, useNewFeatures } from './NewBadge';
@@ -152,7 +152,7 @@ export const ProcessDetailModal: React.FC<ProcessDetailModalProps> = ({
 
   const [showAddDocModal, setShowAddDocModal] = useSessionDraftState(currentUser.id,draftScope,'showAddDocModal',false);
   const [newDocName, setNewDocName] = useSessionDraftState(currentUser.id,draftScope,'newDocName','');
-  const [documentNameModel,setDocumentNameModel]=useState<'original'|'boleto-iptu'>('original');
+  const [documentNameModel,setDocumentNameModel]=useState<'original'|'boleto-iptu'|'boleto-receita'>('original');
   const [iptuYearFirst,setIptuYearFirst]=useState('');
   const [iptuYearLast,setIptuYearLast]=useState('');
   const [iptuQuadra,setIptuQuadra]=useState(task.quadra||'');
@@ -166,9 +166,15 @@ export const ProcessDetailModal: React.FC<ProcessDetailModalProps> = ({
     anoInicial:iptuYearFirst,anoFinal:iptuYearLast,
     quadra:iptuQuadra,lote:iptuLote,obra:iptuObra,vencimento:iptuDueDate
   },selectedDriveFile?.name||'arquivo.pdf');
-  const boletoIptuPreview=(()=>{
-    if(!selectedDriveFile)return '';
-    try{return getBoletoIptuFilename();}catch{return '';}
+  const isBoletoModel=documentNameModel!=='original';
+  const getBoletoReceitaFilename=()=>formatBoletoReceitaFilename({
+    anoInicial:iptuYearFirst,anoFinal:iptuYearLast,
+    quadra:iptuQuadra,lote:iptuLote,obra:iptuObra,vencimento:iptuDueDate
+  },selectedDriveFile?.name||'arquivo.pdf');
+  const boletoFilenamePreview=(()=>{
+    if(!selectedDriveFile||!isBoletoModel)return '';
+    try{return documentNameModel==='boleto-receita'?getBoletoReceitaFilename():getBoletoIptuFilename();}
+    catch{return '';}
   })();
   const [newDocNotes, setNewDocNotes] = useSessionDraftState(currentUser.id,draftScope,'newDocNotes','');
   const [selectedDocForVersion, setSelectedDocForVersion] = useState<DocumentItem | null>(null);
@@ -418,7 +424,9 @@ export const ProcessDetailModal: React.FC<ProcessDetailModalProps> = ({
     try{
       filename=documentNameModel==='boleto-iptu'
         ? getBoletoIptuFilename()
-        : normalizeAttachmentFilename(newDocName,selectedDriveFile.name);
+        : documentNameModel==='boleto-receita'
+          ? getBoletoReceitaFilename()
+          : normalizeAttachmentFilename(newDocName,selectedDriveFile.name);
     }catch(error){
       setDriveError(error instanceof Error?error.message:'Nome do documento inválido.');
       return;
@@ -1935,31 +1943,32 @@ export const ProcessDetailModal: React.FC<ProcessDetailModalProps> = ({
                     <select
                       aria-label="Modelo de renomeação do documento"
                       value={documentNameModel}
-                      onChange={event=>{setDocumentNameModel(event.target.value as 'original'|'boleto-iptu');setDriveError('');}}
+                      onChange={event=>{setDocumentNameModel(event.target.value as 'original'|'boleto-iptu'|'boleto-receita');setDriveError('');}}
                       className="w-full rounded-lg border border-slate-300 bg-white p-2 text-xs text-slate-900"
                     >
                       <option value="original">Nome original / personalizado</option>
                       <option value="boleto-iptu">BOLETO IPTU XXXX A XXXX QD XX LT XX (OBRA) VENC. XX-XX-XXXX</option>
+                      <option value="boleto-receita">BOLETO QD XX LT XX OBRA RECEITA XXXX A XXXX VENC XX-XX-XXXX</option>
                     </select>
-                    {documentNameModel==='boleto-iptu'&&(
+                    {isBoletoModel&&(
                       <div className="grid grid-cols-1 gap-2 rounded-lg border border-indigo-100 bg-indigo-50 p-3 sm:grid-cols-2">
                         <label className="text-[11px] font-semibold text-slate-700">Ano inicial
-                          <input aria-label="Ano inicial IPTU" type="text" inputMode="numeric" maxLength={4} value={iptuYearFirst} onChange={e=>setIptuYearFirst(e.target.value)} placeholder="2026" required className="mt-1 w-full rounded border border-slate-300 bg-white p-2 text-xs text-slate-900"/>
+                          <input aria-label="Ano inicial da receita" type="text" inputMode="numeric" maxLength={4} value={iptuYearFirst} onChange={e=>setIptuYearFirst(e.target.value)} placeholder="2026" required className="mt-1 w-full rounded border border-slate-300 bg-white p-2 text-xs text-slate-900"/>
                         </label>
                         <label className="text-[11px] font-semibold text-slate-700">Ano final
-                          <input aria-label="Ano final IPTU" type="text" inputMode="numeric" maxLength={4} value={iptuYearLast} onChange={e=>setIptuYearLast(e.target.value)} placeholder="2027" required className="mt-1 w-full rounded border border-slate-300 bg-white p-2 text-xs text-slate-900"/>
+                          <input aria-label="Ano final da receita" type="text" inputMode="numeric" maxLength={4} value={iptuYearLast} onChange={e=>setIptuYearLast(e.target.value)} placeholder="2027" required className="mt-1 w-full rounded border border-slate-300 bg-white p-2 text-xs text-slate-900"/>
                         </label>
                         <label className="text-[11px] font-semibold text-slate-700">Quadra
-                          <input aria-label="Quadra IPTU" type="text" value={iptuQuadra} onChange={e=>setIptuQuadra(e.target.value)} required className="mt-1 w-full rounded border border-slate-300 bg-white p-2 text-xs text-slate-900"/>
+                          <input aria-label="Quadra do boleto" type="text" value={iptuQuadra} onChange={e=>setIptuQuadra(e.target.value)} required className="mt-1 w-full rounded border border-slate-300 bg-white p-2 text-xs text-slate-900"/>
                         </label>
                         <label className="text-[11px] font-semibold text-slate-700">Lote
-                          <input aria-label="Lote IPTU" type="text" value={iptuLote} onChange={e=>setIptuLote(e.target.value)} required className="mt-1 w-full rounded border border-slate-300 bg-white p-2 text-xs text-slate-900"/>
+                          <input aria-label="Lote do boleto" type="text" value={iptuLote} onChange={e=>setIptuLote(e.target.value)} required className="mt-1 w-full rounded border border-slate-300 bg-white p-2 text-xs text-slate-900"/>
                         </label>
                         <label className="text-[11px] font-semibold text-slate-700">Obra
-                          <input aria-label="Obra IPTU" type="text" value={iptuObra} onChange={e=>setIptuObra(e.target.value)} required className="mt-1 w-full rounded border border-slate-300 bg-white p-2 text-xs text-slate-900"/>
+                          <input aria-label="Obra do boleto" type="text" value={iptuObra} onChange={e=>setIptuObra(e.target.value)} required className="mt-1 w-full rounded border border-slate-300 bg-white p-2 text-xs text-slate-900"/>
                         </label>
                         <label className="text-[11px] font-semibold text-slate-700">Vencimento
-                          <input aria-label="Vencimento IPTU" type="date" value={iptuDueDate} onChange={e=>setIptuDueDate(e.target.value)} required className="mt-1 w-full rounded border border-slate-300 bg-white p-2 text-xs text-slate-900"/>
+                          <input aria-label="Vencimento do boleto" type="date" value={iptuDueDate} onChange={e=>setIptuDueDate(e.target.value)} required className="mt-1 w-full rounded border border-slate-300 bg-white p-2 text-xs text-slate-900"/>
                         </label>
                       </div>
                     )}
@@ -1970,9 +1979,9 @@ export const ProcessDetailModal: React.FC<ProcessDetailModalProps> = ({
                     </label>
                     <input
                       type="text"
-                      value={documentNameModel==='boleto-iptu'?boletoIptuPreview:newDocName}
-                      onChange={(e) => setNewDocName(e.target.value)} readOnly={documentNameModel==='boleto-iptu'}
-                      placeholder={documentNameModel==='boleto-iptu'?'Preencha todos os dados do boleto IPTU':'Ex: Certidao_Atualizada.pdf'}
+                      value={isBoletoModel?boletoFilenamePreview:newDocName}
+                      onChange={(e) => setNewDocName(e.target.value)} readOnly={isBoletoModel}
+                      placeholder={isBoletoModel?'Preencha os dados da quadra, lote, obra, receita e vencimento':'Ex: Certidao_Atualizada.pdf'}
                       className="w-full text-xs p-2 bg-slate-50 border border-slate-300 rounded-lg focus:bg-white"
                       required
                     />
