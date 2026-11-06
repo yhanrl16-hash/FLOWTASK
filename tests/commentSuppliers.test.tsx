@@ -45,8 +45,9 @@ const select=renderToStaticMarkup(<CommentSupplierSelect value={custom[0].nome} 
 assert.match(select,/Adicionar fornecedor/);assert.match(select,/EMPRESA DE SERVIÇOS TESTE - TO/);assert.match(select,/selected=""/);
 const selectedTask={id:'process-auto-supplier',clientName:'CLEUDENE PACHECO DE SOUSA',quadra:'QD 12',lote:'LT 08',loteamento:'JARDIM EUROPA (P4)'} as any;
 const selectedMarkup=renderToStaticMarkup(<MunicipalTitleFeeGenerator task={selectedTask} userId="user-one"/>);
-const saveableMarkup=renderToStaticMarkup(<MunicipalTitleFeeGenerator task={selectedTask} userId="user-one" onSaveGeneratedComment={()=>true}/>);
-assert.equal((saveableMarkup.match(/>Salvar comentário<\/button>/g)||[]).length,4,'Cada modelo de pagamento deve ter botão próprio de salvamento');
+const saveableMarkup=renderToStaticMarkup(<MunicipalTitleFeeGenerator task={selectedTask} userId="user-one" onSaveAllGeneratedComments={()=>true}/>);
+assert.equal((saveableMarkup.match(/>Salvar todos os 4 textos no processo<\/button>/g)||[]).length,1,'Os quatro modelos de pagamento devem ser salvos juntos em um único botão');
+assert.equal((saveableMarkup.match(/>Salvar comentário<\/button>/g)||[]).length,0,'Não oferecer mais salvamento parcial de cada texto');
 
 assert.match(selectedMarkup,/>CLEUDENE PACHECO DE SOUSA<\/option>/,'Titular fica disponível na lista de fornecedores');
 assert.match(selectedMarkup,/selected=""[^>]*>CLEUDENE PACHECO DE SOUSA<\/option>/,'Titular do processo fica pré-selecionado');

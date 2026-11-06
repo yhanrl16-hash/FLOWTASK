@@ -4,6 +4,7 @@ import {SearchableSelect} from './components/SearchableSelect';
 import {standardizeExistingProcesses} from './services/processIdentity';
 import {importAssociatedCsvProcesses,importNewBackupProcesses} from './services/administrativeCsvImport';
 import {SimulationView} from './components/SimulationView';
+import {appendGeneratedCommentBatch} from './utils/generatedCommentBatch';
 import {resolveSimulationTab} from './utils/simulationNavigation';
 import type {SimulationTab} from './utils/simulationNavigation';
 import { processNumberExists } from './utils/processNumber';
@@ -898,6 +899,30 @@ export function App() {
     return true;
   };
 
+  /**
+   * Saves every generated output together. One state update avoids losing earlier
+   * comments through stale renders when the generator emits multiple texts.
+   */
+  const handleSaveAllGeneratedComments = (
+    taskId:string,
+    entries:ReadonlyArray<{model:string;content:string}>
+  ):boolean => {
+    const current=tasks.find(task=>task.id===taskId);
+    if(!current||!canEditProcess(currentUser)||!entries.length||entries.length>20)return false;
+    const timestamp=new Date().toISOString();
+    const batchId=`generated-batch-${Date.now()}-${Math.random().toString(36).slice(2,9)}`;
+    let updatedTask:ProcessTask;
+    try{
+      updatedTask=appendGeneratedCommentBatch(current,entries,currentUser,timestamp,batchId);
+    }catch{
+      return false; // Invalid input: no partial comments are appended.
+    }
+    const updated=tasks.map(task=>task.id===taskId?updatedTask:task);
+    setTasks(updated);
+    triggerAutoSyncIfEnabled(updated);
+    return true;
+  };
+
   const handleMarkNotificationAsRead = (id: string) => {
     setNotifications(
       notifications.map((n) => (n.id === id ? { ...n, read: true } : n))
@@ -1169,7 +1194,7 @@ export function App() {
             />
           )}
 
-          {(['simulation','comment_generator','installment_maintenance'] as NavView[]).includes(currentView)&&<SimulationView tasks={tasks} userId={currentUser.id} isAdmin={currentUser.role==='Administrador'} tab={resolveSimulationTab(currentView,simulationTab)} onTabChange={tab=>{setSimulationTab(tab);setCurrentView('simulation');}} onSaveInstallments={(id,data)=>{const updated=tasks.map(t=>t.id===id?{...t,installmentMaintenance:data}:t);setTasks(updated);triggerAutoSyncIfEnabled(updated);}} onSaveGeneratedComment={handleSaveGeneratedComment}/>}
+          {(['simulation','comment_generator','installment_maintenance'] as NavView[]).includes(currentView)&&<SimulationView tasks={tasks} userId={currentUser.id} onSaveAllGeneratedComments={handleSaveAllGeneratedComments} isAdmin={currentUser.role==='Administrador'} tab={resolveSimulationTab(currentView,simulationTab)} onTabChange={tab=>{setSimulationTab(tab);setCurrentView('simulation');}} onSaveInstallments={(id,data)=>{const updated=tasks.map(t=>t.id===id?{...t,installmentMaintenance:data}:t);setTasks(updated);triggerAutoSyncIfEnabled(updated);}} onSaveGeneratedComment={handleSaveGeneratedComment}/>}
 
           {(['advanced_settings', 'rules_config', 'accounts', 'stage_config'] as NavView[]).includes(currentView) && (
             <section className="space-y-5">

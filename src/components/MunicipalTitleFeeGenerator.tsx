@@ -1,6 +1,6 @@
 import {SearchableSelect} from './SearchableSelect';
 import {CommentSupplierSelect} from './CommentSupplierSelect';
-import {CommentSaveNotice,commentSaveFeedback,type CommentSaveFeedback} from './CommentSaveNotice';
+import {CommentSaveNotice,type CommentSaveFeedback} from './CommentSaveNotice';
 import {addCommentSupplier,commentSupplierOptions,loadCommentSuppliers,saveCommentSuppliers} from '../utils/commentSuppliers';
 import React,{useEffect,useMemo,useState} from 'react';
 import {loadAdvancedSettings} from '../services/advancedSettings';
@@ -18,7 +18,7 @@ import type {MunicipalFeeField} from '../utils/municipalTransferFee';
  * The municipal transfer-fee model provides four independent outputs with
  * shared, editable variables. Does not persist or execute actual payments.
  */
-export function MunicipalTitleFeeGenerator({task,tasks=[],userId,onSaveGeneratedComment}:{task?:ProcessTask;tasks?:ProcessTask[];userId:string;onSaveGeneratedComment?:(taskId:string,model:string,content:string)=>boolean}){
+export function MunicipalTitleFeeGenerator({task,tasks=[],userId,onSaveAllGeneratedComments}:{task?:ProcessTask;tasks?:ProcessTask[];userId:string;onSaveAllGeneratedComments?:(taskId:string,entries:ReadonlyArray<{model:string;content:string}>)=>boolean}){
  const [values,setValues]=useSessionDraftState(userId,`municipal-fee:${task?.id||'manual'}`,'values',()=>defaultMunicipalFeeValues(task));
  const [feedback,setFeedback]=useState('');
  const [saveFeedback,setSaveFeedback]=useState<CommentSaveFeedback|null>(null);
@@ -60,18 +60,27 @@ export function MunicipalTitleFeeGenerator({task,tasks=[],userId,onSaveGenerated
   setFeedback('');
   setSaveFeedback(null);
  };
- const save=(label:string,text:string)=>{
+ const saveAll=()=>{
   setSaveFeedback(null);
-  if(!task||!text.trim()||!onSaveGeneratedComment){
-   setSaveFeedback({type:'error',message:'Selecione um processo e preencha o comentário para salvar.'});
+  if(!task||!onSaveAllGeneratedComments){
+   setSaveFeedback({type:'error',message:'Selecione um processo para salvar todos os textos gerados.'});
    return;
   }
+  // All four outputs are saved together, including the filename as a named
+  // historical note (no real attachment is renamed).
+  if(outputs.length!==4||outputs.some(item=>!item.text.trim())){
+   setSaveFeedback({type:'error',message:'Confira os quatro textos gerados antes de salvar. Nenhum comentário foi alterado.'});
+   return;
+  }
+  const entries=outputs.map(item=>({model:item.label,content:item.text.trim()}));
   try{
-   const success=onSaveGeneratedComment(task.id,label,text);
+   const success=onSaveAllGeneratedComments(task.id,entries);
    setFeedback('');
-   setSaveFeedback(commentSaveFeedback(success,task.processNumber));
+   setSaveFeedback(success
+    ?{type:'success',message:`Todos os ${entries.length} textos foram registrados no processo ${task.processNumber}: comentário público, histórico a pagar, histórico pago e modelo de nome de arquivo. Os comentários anteriores foram preservados. A sincronização com o Firestore ocorre separadamente.`}
+    :{type:'error',message:'Não foi possível salvar todos os textos no processo. Nenhum salvamento parcial foi realizado.'});
   }catch(error){
-   setSaveFeedback({type:'error',message:'Falha ao registrar o comentário: '+(error instanceof Error?error.message:String(error))});
+   setSaveFeedback({type:'error',message:'Erro ao salvar todos os comentários: '+(error instanceof Error?error.message:String(error))});
   }
  };
  const copy=async(label:string,text:string)=>{
@@ -87,7 +96,7 @@ export function MunicipalTitleFeeGenerator({task,tasks=[],userId,onSaveGenerated
   <section className="rounded-xl border border-indigo-200 bg-indigo-50 p-4 sm:p-5">
    <h2 className="text-base font-bold text-indigo-950">Pagamentos — comentário, histórico e arquivo</h2>
    <p className="mt-1 text-xs leading-5 text-indigo-800">Preencha os dados abaixo uma única vez para gerar o comentário público, os dois históricos contábeis e o padrão de renomeação do arquivo. Campos existentes no processo selecionado são preenchidos automaticamente, mas podem ser corrigidos.</p>
-   <p className="mt-2 text-xs text-indigo-900">Fornecedor = opção selecionada na lista; você pode cadastrar outra prefeitura, empresa ou prestador; o código aparece somente no título, nunca no texto para copiar. Variável <code>[PGTO_NOMEFORNECEDOR]</code>. Documento/NF = <code>[PGTO_NUMNF]</code>. Nenhum texto é salvo automaticamente no processo.</p>
+   <p className="mt-2 text-xs text-indigo-900">Fornecedor = opção selecionada na lista; você pode cadastrar outra prefeitura, empresa ou prestador; o código aparece somente no título, nunca no texto para copiar. Variável <code>[PGTO_NOMEFORNECEDOR]</code>. Documento/NF = <code>[PGTO_NUMNF]</code>. Todos os textos são salvos juntos somente ao acionar o botão de salvamento.</p>
   </section>
   <section className="space-y-3 rounded-xl border border-slate-200 bg-white p-4 sm:p-5">
    <h3 className="text-sm font-bold text-slate-800">Dados variáveis para os quatro modelos</h3>
@@ -147,6 +156,15 @@ export function MunicipalTitleFeeGenerator({task,tasks=[],userId,onSaveGenerated
     <button type="button" onClick={()=>{setValues(defaultMunicipalFeeValues(task));setFeedback('Campos restaurados com os dados disponíveis do processo.');}} className="rounded-md border border-slate-300 px-3 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50">Restaurar dados</button>
    </div>
   </section>
+  <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-indigo-300 bg-indigo-50 p-4">
+   <div>
+    <p className="text-sm font-extrabold text-indigo-950">Salvar todos os comentários</p>
+    <p className="mt-1 text-xs text-indigo-900">Um único salvamento inclui os quatro textos: comentário público, históricos A pagar (36) e Pago (24), e nome de arquivo como observação. O anexo original não é renomeado.</p>
+   </div>
+   <button type="button" onClick={saveAll} disabled={!task||!onSaveAllGeneratedComments||outputs.length!==4||outputs.some(item=>!item.text.trim())} className="rounded-lg border border-emerald-400 bg-emerald-800 px-4 py-2.5 text-sm font-bold text-white hover:bg-emerald-700 disabled:cursor-not-allowed disabled:opacity-40">
+    Salvar todos os 4 textos no processo
+   </button>
+  </div>
   <div className="grid gap-4 lg:grid-cols-2">
    {outputs.map(item=><section key={item.id} className="min-w-0 space-y-3 rounded-xl border border-slate-200 bg-white p-4 shadow-sm">
      <div className="flex flex-wrap items-start justify-between gap-2">
@@ -158,7 +176,7 @@ export function MunicipalTitleFeeGenerator({task,tasks=[],userId,onSaveGenerated
        className="rounded-lg bg-indigo-700 px-3 py-2 text-xs font-bold text-white hover:bg-indigo-600 disabled:cursor-not-allowed disabled:opacity-40">
        {item.id==='arquivo'?'Copiar nome do arquivo':'Copiar texto'}
       </button>
-      {task&&<button type="button" disabled={!item.text.trim()||!onSaveGeneratedComment} onClick={()=>save(item.label,item.text)} className="rounded-lg border border-emerald-400 bg-emerald-800 px-3 py-2 text-xs font-bold text-white hover:bg-emerald-700 disabled:cursor-not-allowed disabled:opacity-40">Salvar comentário</button>}
+
      </div>
      <pre className="min-h-24 whitespace-pre-wrap break-words rounded-lg border border-slate-500 bg-slate-950 p-3 font-mono text-xs leading-6 text-emerald-200">{item.text}</pre>
      {item.missing.length>0
