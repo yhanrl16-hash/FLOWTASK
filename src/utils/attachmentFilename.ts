@@ -65,3 +65,16 @@ export function formatBoletoIptuFilename(fields: BoletoIptuNameFields, originalN
   ].join(' ');
   return normalizeAttachmentFilename(name, originalName);
 }
+
+/** BOLETO QD XX LT XX OBRA RECEITA XXXX A XXXX VENC DD-MM-AAAA.pdf */
+export function formatBoletoReceitaFilename(fields: BoletoIptuNameFields, originalName: string): string {
+  // Reutiliza a validação dos dados e da data aplicada ao boleto IPTU.
+  const validated = formatBoletoIptuFilename(fields, originalName);
+  const matched = /^BOLETO IPTU (\d{4}) A (\d{4}) QD (.+?) LT (.+?) \((.+)\) VENC\. (\d{2}-\d{2}-\d{4})\.[a-z0-9]+$/.exec(validated);
+  if (!matched) throw Error('Não foi possível formatar o boleto de receita.');
+  const [,inicio,fim,quadra,lote,obra,data] = matched;
+  return normalizeAttachmentFilename(
+    ['BOLETO QD',quadra,'LT',lote,obra,'RECEITA',inicio,'A',fim,'VENC',data].join(' '),
+    originalName,
+  );
+}
