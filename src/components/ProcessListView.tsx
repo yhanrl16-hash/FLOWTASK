@@ -320,7 +320,7 @@ export const ProcessListView: React.FC<ProcessListViewProps> = ({
               aria-pressed={viewMode === 'table'}
               onClick={() => setViewMode('table')}
               className={`ft-navigation-tab flex items-center gap-1.5 px-3 py-1.5 rounded-md text-xs font-bold transition cursor-pointer ${
-                viewMode === 'table' ? 'bg-white text-indigo-700 shadow-xs' : 'text-slate-600 hover:text-slate-900'
+                viewMode === 'table' ? 'bg-indigo-700 text-white shadow-md' : 'text-slate-600 hover:text-slate-900'
               }`}
             >
               <TableIcon className="w-3.5 h-3.5" />
@@ -331,7 +331,7 @@ export const ProcessListView: React.FC<ProcessListViewProps> = ({
               aria-pressed={viewMode === 'kanban'}
               onClick={() => setViewMode('kanban')}
               className={`ft-navigation-tab flex items-center gap-1.5 px-3 py-1.5 rounded-md text-xs font-bold transition cursor-pointer ${
-                viewMode === 'kanban' ? 'bg-white text-indigo-700 shadow-xs' : 'text-slate-600 hover:text-slate-900'
+                viewMode === 'kanban' ? 'bg-indigo-700 text-white shadow-md' : 'text-slate-600 hover:text-slate-900'
               }`}
             >
               <Kanban className="w-3.5 h-3.5" />
