@@ -39,7 +39,7 @@ export function getLoteamentoOptions(catalog:Pick<FormCatalog,'options'> = loadF
     if(seen.has(key))return false;
     seen.add(key);
     return true;
-  });
+  }).sort((a,b)=>a.localeCompare(b,'pt-BR'));
 }
 
 export function resolveLoteamentoOption(value:string, catalog:Pick<FormCatalog,'options'> = loadFormCatalog()):string {
