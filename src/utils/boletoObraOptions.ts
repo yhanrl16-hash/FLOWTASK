@@ -20,7 +20,7 @@ export function boletoObraOptions(
   const key=companyKey(value);
   if(seen.has(key))return;
   seen.add(key);
-  options.push({value,label||value});
+  options.push({value,label:label||value});
  };
  for(const row of COMPANY_WORKS)add(row.workCode,`${row.workCode} — ${row.city} · ${row.company}`);
  for(const value of configured)add(value);
