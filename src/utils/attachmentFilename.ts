@@ -65,3 +65,48 @@ export function formatBoletoIptuFilename(fields: BoletoIptuNameFields, originalN
   ].join(' ');
   return normalizeAttachmentFilename(name, originalName);
 }
+
+// Modelo de renomeação do Gerador de Comentários (sem extensão, para copiar).
+export type BoletoReceitaNameFields = {
+  quadra: string;
+  lote: string;
+  obra: string;
+  receitaAnoInicial: string;
+  receitaAnoFinal: string;
+  vencimento: string; // YYYY-MM-DD
+};
+
+/**
+ * BOLETO QD XX LT XX [OBRA] RECEITA XXXX A XXXX VENC DD-MM-AAAA
+ * Os dados do processo podem preencher quadra/lote/obra; anos e vencimento
+ * nunca são presumidos.
+ */
+export function formatBoletoReceitaName(fields: BoletoReceitaNameFields): string {
+  const parseYear = (value: string, label: string) => {
+    const normalized = value.trim();
+    if (!/^\d{4}$/.test(normalized)) {
+      throw Error('Informe ' + label + ' com quatro dígitos.');
+    }
+    return Number(normalized);
+  };
+  const start = parseYear(fields.receitaAnoInicial, 'o ano inicial da receita');
+  const end = parseYear(fields.receitaAnoFinal, 'o ano final da receita');
+  if (end < start) throw Error('O ano final da receita não pode ser anterior ao inicial.');
+
+  const matched = /^(\d{4})-(\d{2})-(\d{2})$/.exec(fields.vencimento);
+  if (!matched) throw Error('Informe o vencimento do boleto.');
+  const [, year, month, day] = matched;
+  const date = new Date(Date.UTC(Number(year), Number(month) - 1, Number(day)));
+  if (date.getUTCFullYear() !== Number(year) ||
+      date.getUTCMonth() + 1 !== Number(month) ||
+      date.getUTCDate() !== Number(day)) {
+    throw Error('Data de vencimento inválida.');
+  }
+  return [
+    'BOLETO', 'QD', normalizePart(fields.quadra, 'a quadra'),
+    'LT', normalizePart(fields.lote, 'o lote'),
+    normalizePart(fields.obra, 'a obra'),
+    'RECEITA', String(start), 'A', String(end),
+    'VENC', day + '-' + month + '-' + year,
+  ].join(' ');
+}
