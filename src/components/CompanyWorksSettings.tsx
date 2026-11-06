@@ -1,6 +1,5 @@
-import {SearchableSelect} from './SearchableSelect';
 import React,{useState} from 'react';
-import {getCompanyWorks,saveCompanyWorks,resetCompanyWorks,COMPANY_WORKS,companyKey} from '../services/companyWorks';
+import {getCompanyWorks,saveCompanyWorks,resetCompanyWorks,companyKey} from '../services/companyWorks';
 import type {CompanyWork} from '../services/companyWorks';
 import {MUNICIPAL_PREFEITURAS} from '../utils/municipalTransferFee';
 
