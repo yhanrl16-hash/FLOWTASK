@@ -687,7 +687,7 @@ export const EditProcessModal: React.FC<EditProcessModalProps> = ({
                 onClick={() => setActiveTab(tab.id as any)}
                 className={`ft-navigation-tab flex items-center gap-1.5 py-2.5 px-3 text-xs font-bold border-b-2 transition whitespace-nowrap cursor-pointer ${
                   isActive
-                    ? 'border-indigo-600 text-indigo-700 bg-white shadow-2xs'
+                    ? 'border-indigo-600 bg-indigo-700 text-white shadow-md'
                     : 'border-transparent text-slate-600 hover:text-slate-900'
                 }`}
               >
