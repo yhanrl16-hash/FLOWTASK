@@ -36,7 +36,7 @@ assert.deepEqual(updated.comments.slice(0,4).map(item=>item.content),
  entries.map(entry=>'[COMENTÁRIO GERADO — '+entry.model+']\n'+entry.content));
 assert.equal(updated.auditLogs.length,2);
 assert.equal(updated.auditLogs.at(-1)?.id,'original-audit');
-assert.match(updated.auditLogs[0].details,/4 textos/);
+assert.match(updated.auditLogs[0].details||'',/4 textos/);
 assert.equal(task.comments.length,1,'Source must not be mutated');
 assert.equal(task.auditLogs.length,1);
 assert.throws(()=>appendGeneratedCommentBatch(task,[],user,'today','id'),/1 a 20 textos/);
