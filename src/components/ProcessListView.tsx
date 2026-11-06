@@ -31,6 +31,7 @@ import { ProcessTask, Stage, User, ProcessCategory } from '../types';
 import { isTaskSlaExempt, isStageAfterApproval, calculateProcessSLA, formatDuration, formatShortDateTime, formatShortTimer, isTaskClosed } from '../utils/sla';
 import { validateInspectionPhotoDate, formatBRL } from '../utils/processCalculations';
 import { exportProcessFullPDF } from '../utils/processPdfExport';
+import {exportArchiveReportPdf,type ArchiveReportScope} from '../utils/archiveReport';
 
 const TABLE_COLS=[{"id":"process","label":"Processo","width":200},{"id":"task","label":"Tarefa","width":370},{"id":"client","label":"Cliente","width":280},{"id":"enterprise","label":"Unidade / Empreendimento","width":320},{"id":"stage","label":"Etapa","width":220},{"id":"assignee","label":"Responsável","width":230},{"id":"start","label":"Início Etapa","width":170},{"id":"deadline","label":"Prazo SLA","width":170},{"id":"timer","label":"Timer 48h","width":160},{"id":"status","label":"Status","width":180},{"id":"priority","label":"Prioridade","width":150},{"id":"actions","label":"Ações","width":125}] as const;
 type TableColId=(typeof TABLE_COLS)[number]['id'];
@@ -64,6 +65,8 @@ interface ProcessListViewProps {
   onRestoreMockTasks?: () => void;
   title?: string;
   defaultFilter?: { key: string; value: string };
+  /** Permite gerar relatório consolidado, exclusivamente na aba Arquivo. */
+  enableArchiveReport?: boolean;
 }
 
 export const ProcessListView: React.FC<ProcessListViewProps> = ({
@@ -84,6 +87,7 @@ export const ProcessListView: React.FC<ProcessListViewProps> = ({
   onRestoreMockTasks,
   title = 'Todos os Processos e Tarefas',
   defaultFilter,
+  enableArchiveReport=false,
 }) => {
   const [identityBusy,setIdentityBusy]=useState(false),[identityMessage,setIdentityMessage]=useState('');
   const [selectedIds,setSelectedIds]=useState<string[]>([]);
@@ -91,6 +95,7 @@ export const ProcessListView: React.FC<ProcessListViewProps> = ({
   const [bulkReason,setBulkReason]=useState('');
   const [bulkBusy,setBulkBusy]=useState(false);
   const [bulkResult,setBulkResult]=useState('');
+  const [archiveReportStatus,setArchiveReportStatus]=useState('');
   const [remittanceFilter,setRemittanceFilter]=useState('');
   const toggleSelected=(id:string)=>setSelectedIds(old=>old.includes(id)?old.filter(x=>x!==id):[...old,id]);
   const [processOrder,setProcessOrder]=useState<ProcessOrder>('original');
@@ -109,7 +114,8 @@ export const ProcessListView: React.FC<ProcessListViewProps> = ({
     const stop=()=>{window.removeEventListener('pointermove',move);window.removeEventListener('pointerup',stop);window.removeEventListener('pointercancel',stop);document.body.style.cursor='';document.body.style.userSelect='';dragCleanup.current=null;};
     window.addEventListener('pointermove',move);window.addEventListener('pointerup',stop);window.addEventListener('pointercancel',stop);document.body.style.cursor='col-resize';document.body.style.userSelect='none';dragCleanup.current=stop;
   };
-  const totalTableWidth=TABLE_COLS.reduce((n,c)=>n+widths[c.id],onForwardProcesses||onBulkStageAdvance?48:0);
+  const canSelect=Boolean(onForwardProcesses||onBulkStageAdvance||enableArchiveReport);
+  const totalTableWidth=TABLE_COLS.reduce((n,c)=>n+widths[c.id],canSelect?48:0);
   const renderHead=(c:(typeof TABLE_COLS)[number])=><th key={c.id} className="relative px-3 py-3" scope="col" title={c.label}>
    <span className="block truncate pr-2">{c.label}</span>
    <span role="separator" aria-label={`Ajustar largura: ${c.label}`} aria-orientation="vertical" aria-valuenow={widths[c.id]} aria-valuemin={100} aria-valuemax={900} tabIndex={0} onPointerDown={e=>beginResize(e,c.id)} onKeyDown={e=>{if(e.key==='ArrowRight'||e.key==='ArrowLeft'){e.preventDefault();resize(c.id,widths[c.id]+(e.key==='ArrowRight'?20:-20));}}} className="absolute right-0 top-0 z-10 h-full w-2 cursor-col-resize touch-none hover:bg-sky-400/40 focus-visible:bg-sky-400/40" />
@@ -255,6 +261,16 @@ export const ProcessListView: React.FC<ProcessListViewProps> = ({
   };
 
   const visibleSelection=selectedVisibleProcesses(filteredTasks,selectedIds);
+  const generateArchiveReport=(scope:ArchiveReportScope)=>{
+    const candidates=scope==='selected'?visibleSelection:filteredTasks;
+    if(!candidates.length){setArchiveReportStatus('Nenhum processo disponível para o relatório.');return;}
+    try {
+      exportArchiveReportPdf(candidates,stages,scope);
+      setArchiveReportStatus('Relatório do Arquivo gerado com '+candidates.length+' processo(s).');
+    } catch(error){
+      setArchiveReportStatus('Não foi possível gerar o relatório do Arquivo: '+(error instanceof Error?error.message:String(error)));
+    }
+  };
   const visibleIdsKey=JSON.stringify(filteredTasks.map(t=>t.id));
   useEffect(()=>{const visible=new Set<string>(JSON.parse(visibleIdsKey));setSelectedIds(old=>old.filter(id=>visible.has(id)));},[visibleIdsKey]);
   return (
@@ -284,6 +300,20 @@ export const ProcessListView: React.FC<ProcessListViewProps> = ({
         <div className="flex items-center gap-2 self-end sm:self-auto">
           {onResetIdentityAll&&<div><button type="button" disabled={identityBusy} onClick={async()=>{setIdentityBusy(true);setIdentityMessage('');try{const count=await onResetIdentityAll();setIdentityMessage(`${count} processo(s) redefinido(s).`);}catch(error){setIdentityMessage((error instanceof Error?error.message:String(error))+' Lotes anteriores podem ter sido concluídos; repetir é seguro.');}finally{setIdentityBusy(false);}}} className="rounded border border-indigo-300 px-3 py-2 text-xs font-bold text-indigo-700 disabled:opacity-40">{identityBusy?'Redefinindo…':'Redefinir padrão de todos'}</button>{identityMessage&&<p role="status" className="mt-1 max-w-sm text-xs">{identityMessage}</p>}</div>}
 
+          {enableArchiveReport&&<section className="flex flex-wrap items-center gap-2" aria-label="Relatório dos processos do Arquivo">
+            <button type="button" disabled={filteredTasks.length===0}
+              onClick={()=>generateArchiveReport('filtered')}
+              className="inline-flex items-center gap-2 rounded-lg bg-indigo-700 px-3.5 py-2 text-xs font-bold text-white shadow-sm hover:bg-indigo-600 focus-visible:outline-2 focus-visible:outline-indigo-400 disabled:cursor-not-allowed disabled:opacity-50"
+              title="Gerar PDF com todos os processos visíveis após os filtros">
+              <FileDown className="h-4 w-4"/> Gerar relatório do Arquivo (PDF)
+            </button>
+            <button type="button" disabled={visibleSelection.length===0}
+              onClick={()=>generateArchiveReport('selected')}
+              className="inline-flex items-center gap-2 rounded-lg border border-indigo-400 bg-slate-800 px-3.5 py-2 text-xs font-bold text-white hover:bg-slate-700 focus-visible:outline-2 focus-visible:outline-indigo-400 disabled:cursor-not-allowed disabled:opacity-50"
+              title="Gerar PDF somente com os processos selecionados">
+              <FileDown className="h-4 w-4"/> Relatório dos selecionados ({visibleSelection.length})
+            </button>
+          </section>}
           <div className="bg-slate-100 p-0.5 rounded-lg flex items-center border border-slate-200">
             <button
               onClick={() => setViewMode('table')}
@@ -307,6 +337,8 @@ export const ProcessListView: React.FC<ProcessListViewProps> = ({
         </div>
       </div>
 
+      {enableArchiveReport&&<p className="text-xs text-slate-600">O relatório respeita os filtros desta tela. Marque processos na tabela ou no Kanban para gerar um PDF somente com os selecionados. Os dados exibidos no relatório são obtidos dos registros atuais; o relatório não altera o status dos processos.</p>}
+      {enableArchiveReport&&archiveReportStatus&&<p role="status" className="rounded-lg border border-indigo-200 bg-indigo-50 p-3 text-xs font-semibold text-indigo-900">{archiveReportStatus}</p>}
       <div className="bg-white p-4 rounded-xl border border-slate-200 shadow-xs space-y-3">
         <label className="flex flex-wrap items-center gap-2 text-xs font-bold text-slate-600">
           Ordenar por
@@ -549,17 +581,17 @@ export const ProcessListView: React.FC<ProcessListViewProps> = ({
         <div className="bg-white rounded-xl border border-slate-200 shadow-xs overflow-hidden">
           <div className="overflow-x-auto" role="region" aria-label="Tabela de processos com rolagem horizontal" tabIndex={0}>
             <table className="ft-process-table text-left text-xs border-collapse" style={{width:totalTableWidth,tableLayout:'fixed'}}>
-              <colgroup>{(onForwardProcesses||onBulkStageAdvance)&&<col style={{width:48}}/>}{TABLE_COLS.map(c=><col key={c.id} style={{width:widths[c.id]}}/>)}</colgroup>
+              <colgroup>{canSelect&&<col style={{width:48}}/>}{TABLE_COLS.map(c=><col key={c.id} style={{width:widths[c.id]}}/>)}</colgroup>
               <thead>
                 <tr className="bg-slate-100/80 border-b border-slate-200 text-slate-700 font-bold uppercase tracking-wider text-[11px]">
-                  {(onForwardProcesses||onBulkStageAdvance)&&<th className="p-3"><input aria-label="Selecionar todos os processos visíveis" type="checkbox" checked={filteredTasks.length>0&&visibleSelection.length===filteredTasks.length} onChange={e=>setSelectedIds(e.target.checked?filteredTasks.map(t=>t.id):[])}/></th>}
+                  {canSelect&&<th className="p-3"><input aria-label="Selecionar todos os processos visíveis" type="checkbox" checked={filteredTasks.length>0&&visibleSelection.length===filteredTasks.length} onChange={e=>setSelectedIds(e.target.checked?filteredTasks.map(t=>t.id):[])}/></th>}
                   {TABLE_COLS.map(renderHead)}
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-100">
                 {filteredTasks.length === 0 ? (
                   <tr>
-                    <td colSpan={onForwardProcesses||onBulkStageAdvance?13:12} className="py-12 px-4 text-center">
+                    <td colSpan={canSelect?13:12} className="py-12 px-4 text-center">
                       {tasks.length === 0 ? (
                         <div className="max-w-md mx-auto space-y-3">
                           <div className="w-12 h-12 bg-emerald-100 text-emerald-700 rounded-full flex items-center justify-center mx-auto">
@@ -623,7 +655,7 @@ export const ProcessListView: React.FC<ProcessListViewProps> = ({
                           sla.isOverdue && !isCompleted ? 'bg-rose-50/20' : ''
                         }`}
                       >
-                        {(onForwardProcesses||onBulkStageAdvance)&&<td className="p-3"><input aria-label={`Selecionar processo ${task.processNumber}`} type="checkbox" checked={selectedIds.includes(task.id)} onChange={()=>toggleSelected(task.id)}/></td>}<td className="py-3 px-3.5 whitespace-nowrap">
+                        {canSelect&&<td className="p-3"><input aria-label={`Selecionar processo ${task.processNumber}`} type="checkbox" checked={selectedIds.includes(task.id)} onChange={()=>toggleSelected(task.id)}/></td>}<td className="py-3 px-3.5 whitespace-nowrap">
                           <div className="flex items-center gap-1.5">
                             <button
                               onClick={() => onOpenTask(task)}
@@ -864,7 +896,7 @@ export const ProcessListView: React.FC<ProcessListViewProps> = ({
                             <div className="flex items-center justify-between gap-1">
                               <div className="flex items-center gap-1.5">
                                 <span className="font-mono text-xs font-black text-indigo-600">
-                                  {(onForwardProcesses||onBulkStageAdvance)&&<input aria-label={`Selecionar processo ${t.processNumber}`} type="checkbox" checked={selectedIds.includes(t.id)} onClick={e=>e.stopPropagation()} onChange={()=>toggleSelected(t.id)} className="mr-2"/>}{t.processNumber}
+                                  {canSelect&&<input aria-label={`Selecionar processo ${t.processNumber}`} type="checkbox" checked={selectedIds.includes(t.id)} onClick={e=>e.stopPropagation()} onChange={()=>toggleSelected(t.id)} className="mr-2"/>}{t.processNumber}
                                 </span>
                                 <span
                                   className={`text-[9px] font-bold px-1.5 py-0.2 rounded border ${

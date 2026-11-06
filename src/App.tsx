@@ -1115,6 +1115,7 @@ export function App() {
 
           {currentView === 'archive' && (
             <ProcessListView
+              enableArchiveReport
               onForwardProcesses={canEditProcess(currentUser)?handleForwardProcesses:undefined}
               tasks={tasks.filter(t=>t.isArchived || isRoutedTo(t, 'archive') || (()=>{const stage=stages.find(stage=>stage.id===t.currentStageId);return stage?.sidebarGroups?.length?stage.sidebarGroups.includes('archive'):stage?.sidebarGroup==='archive'})())}
               stages={stages}
