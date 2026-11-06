@@ -16,7 +16,7 @@ import {financialCommentValues} from '../utils/financialCommentTemplates';
 import { useSessionDraftState,readSessionDraft,writeSessionDraft } from '../hooks/useSessionDraftState';
 import {defaultMunicipalFeeValues} from '../utils/municipalTransferFee';
 
-export const CommentGeneratorView:React.FC<{tasks:ProcessTask[];userId:string;onSaveGeneratedComment?:(taskId:string,model:string,content:string)=>boolean;onSaveInstallments?:(id:string,data:InstallmentMaintenanceData)=>void}>=({tasks,userId,onSaveGeneratedComment,onSaveInstallments})=>{
+export const CommentGeneratorView:React.FC<{tasks:ProcessTask[];userId:string;isAdmin?:boolean;onSaveGeneratedComment?:(taskId:string,model:string,content:string)=>boolean;onSaveInstallments?:(id:string,data:InstallmentMaintenanceData)=>void}>=({tasks,userId,isAdmin=false,onSaveGeneratedComment,onSaveInstallments})=>{
  const draftScope='comment-generator';
  const [taskId,setTaskId]=useSessionDraftState(userId,draftScope,'taskId','');
  const [model,setModel]=useSessionDraftState(userId,draftScope,'model','official');
@@ -202,7 +202,7 @@ export const CommentGeneratorView:React.FC<{tasks:ProcessTask[];userId:string;on
      }}><option value="">Selecione um processo</option>{tasks.map(t=><option key={t.id} value={t.id}>{t.processNumber} — {t.clientName}</option>)}</SearchableSelect></label>
     <label className="text-sm font-semibold">Modelo de comentário<SearchableSelect className="mt-1 block w-full rounded-lg border p-2" value={model} onChange={e=>{setModel(e.target.value);setCustom('');setTemplateMode(false);setDrafts({});setConfirmed({});setManual({});}}>{models.map(([id,label])=><option key={id} value={id}>{label}</option>)}</SearchableSelect></label>
    </div>
-   {model==='advanced_filter'?<AdvancedFilterGenerator userId={userId}/>:model==='boleto_receita'?<BoletoReceitaRenamer key={taskId||'sem-processo'} task={selected} tasks={tasks} userId={userId}/>:model==='municipal_title_fee'?<MunicipalTitleFeeGenerator key={taskId} task={selected} userId={userId} onSaveGeneratedComment={onSaveGeneratedComment}/>:<>
+   {model==='advanced_filter'?<AdvancedFilterGenerator userId={userId}/>:model==='boleto_receita'?<BoletoReceitaRenamer key={taskId||'sem-processo'} task={selected} tasks={tasks} userId={userId} isAdmin={isAdmin}/>:model==='municipal_title_fee'?<MunicipalTitleFeeGenerator key={taskId} task={selected} userId={userId} onSaveGeneratedComment={onSaveGeneratedComment}/>:<>
    <label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={manualMode} onChange={e=>setManualMode(e.target.checked)}/>Digitar dados manualmente (inclusive sem selecionar processo)</label>
    {manualMode&&<div className="rounded-xl border border-indigo-100 bg-indigo-50/40 p-4 space-y-3"><h3 className="font-semibold text-sm">Preenchimento manual</h3><p className="text-xs text-slate-600">Preencha somente os campos necessários ao modelo escolhido. Os valores digitados substituem os dados automáticos na prévia.</p><CommentManualFields fields={editableFields} values={manual} selectedLoteamento={selected?.loteamento} onChange={updateManual}/>
 <button type="button" className="rounded border px-3 py-2 text-xs" onClick={()=>setManual({})}>Limpar dados digitados</button></div>}
