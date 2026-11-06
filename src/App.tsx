@@ -4,6 +4,7 @@ import {SearchableSelect} from './components/SearchableSelect';
 import {standardizeExistingProcesses} from './services/processIdentity';
 import {importAssociatedCsvProcesses,importNewBackupProcesses} from './services/administrativeCsvImport';
 import {SimulationView} from './components/SimulationView';
+import {appendGeneratedCommentBatch} from './utils/generatedCommentBatch';
 import {resolveSimulationTab} from './utils/simulationNavigation';
 import type {SimulationTab} from './utils/simulationNavigation';
 import { processNumberExists } from './utils/processNumber';
@@ -908,37 +909,14 @@ export function App() {
   ):boolean => {
     const current=tasks.find(task=>task.id===taskId);
     if(!current||!canEditProcess(currentUser)||!entries.length||entries.length>20)return false;
-    if(entries.some(entry=>!entry.model.trim()||!entry.content.trim()))return false;
-    const keys=entries.map(entry=>entry.model.trim().toLocaleUpperCase('pt-BR'));
-    if(new Set(keys).size!==keys.length)return false;
     const timestamp=new Date().toISOString();
     const batchId=`generated-batch-${Date.now()}-${Math.random().toString(36).slice(2,9)}`;
-    const newComments=entries.map((entry,index)=>{
-      const id=`${batchId}-${index}`;
-      return {
-        id,
-        authorName:currentUser.name,
-        authorId:currentUser.id,
-        authorRole:currentUser.role,
-        content:`[COMENTÁRIO GERADO — ${entry.model.trim()}]\n${entry.content.trim()}`,
-        createdAt:timestamp,
-        isResolved:false,
-      };
-    });
-    const batchAudit={
-      id:'audit-'+batchId,
-      taskId:current.id,
-      processNumber:current.processNumber,
-      timestamp,
-      user:currentUser.name,
-      action:'Todos os comentários gerados salvos no histórico',
-      details:`${entries.length} textos: ${entries.map(entry=>entry.model).join(' · ')}`,
-    };
-    const updatedTask:ProcessTask={
-      ...current,
-      comments:[...newComments,...(current.comments||[])],
-      auditLogs:[batchAudit,...(current.auditLogs||[])],
-    };
+    let updatedTask:ProcessTask;
+    try{
+      updatedTask=appendGeneratedCommentBatch(current,entries,currentUser,timestamp,batchId);
+    }catch{
+      return false; // Invalid input: no partial comments are appended.
+    }
     const updated=tasks.map(task=>task.id===taskId?updatedTask:task);
     setTasks(updated);
     triggerAutoSyncIfEnabled(updated);
