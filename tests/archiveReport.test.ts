@@ -1,0 +1,66 @@
+import assert from 'node:assert/strict';
+import {readFileSync} from 'node:fs';
+import {createArchiveReportPdf,archiveReportRows,exportArchiveReportPdf} from '../src/utils/archiveReport';
+import {getExportFile,clearExportFile} from '../src/utils/exportDownload';
+import type {ProcessTask,Stage} from '../src/types';
+
+const stages=[
+ {id:'stage-approved',name:'Processo Aprovado'},
+ {id:'stage-archive',name:'Arquivo'},
+] as Stage[];
+const archived={
+ id:'archive-1',processNumber:'PROC-2026-0061',clientName:'Pessoa arquivada',
+ category:'Distrato Unilateral',enterprise:'Jardim Azul',quadra:'10',lote:'05',
+ currentStageId:'stage-archive',isArchived:true,
+ archivedAt:'2026-11-05T10:00:00.000Z',currentAssignee:'Operador A',
+ clientDoc:'000.000.000-00',
+} as ProcessTask;
+const routed={
+ id:'archive-2',processNumber:'PROC-2026-0062',clientName:'Pessoa encaminhada',
+ category:'Acordo Jurídico',enterprise:'Setor Sul',quadra:'3',lote:'12',
+ currentStageId:'stage-approved',isArchived:false,currentAssignee:'Operador B',
+ remittances:[{destination:'Arquivo Geral',sentAt:'2026-11-06T10:00:00.000Z'}],
+} as ProcessTask;
+const rows=archiveReportRows([archived,routed],stages);
+assert.equal(rows.length,2);
+assert.equal(rows[0].processNumber,'PROC-2026-0061');
+assert.equal(rows[0].archiveStatus,'Arquivado');
+assert.equal(rows[0].archiveDate,'05/11/2026');
+assert.equal(rows[0].unit,'Jardim Azul - QD 10 LT 05');
+assert.equal(rows[1].archiveStatus,'Encaminhado / em etapa de arquivo');
+assert.equal(rows[1].stage,'Processo Aprovado');
+assert.equal(rows[1].archiveDate,'06/11/2026');
+assert.deepEqual(rows.map(r=>r.number),[1,2]);
+assert.ok(!JSON.stringify(rows).includes(archived.clientDoc),'CPF não faz parte do relatório gerencial do Arquivo');
+
+const doc=createArchiveReportPdf([archived,routed],stages,'filtered',new Date('2026-11-06T12:00:00.000Z'));
+const data=doc.output();
+assert.equal(data.slice(0,5),'%PDF-');
+assert.ok(data.length>1000);
+assert.throws(()=>createArchiveReportPdf([],stages),/Não há processos/);
+const many=Array.from({length:100},(_,i)=>({...archived,id:'archive-'+i,processNumber:'PROC-2026-'+String(i).padStart(4,'0')}));
+const multipage=createArchiveReportPdf(many,stages);
+assert.ok(multipage.getNumberOfPages()>1,'Relatório com muitos processos deve paginar');
+
+const calls:{href:string;download:string}[]=[];
+(globalThis as any).document={body:{appendChild:()=>{}},createElement:()=>({
+ href:'',download:'',rel:'',click(){calls.push({href:this.href,download:this.download});},remove(){}
+})};
+exportArchiveReportPdf([archived],stages,'selected');
+assert.match(getExportFile()?.name||'',/Relatorio_Arquivo_FLOWTASK_Selecionados_\d{4}-\d{2}-\d{2}\.pdf/);
+assert.equal(getExportFile()?.type,'application/pdf');
+assert.equal(calls.length,1);
+assert.equal((await fetch(getExportFile()!.url).then(r=>r.blob())).type,'application/pdf');
+clearExportFile();
+
+const archivePanel=readFileSync('src/components/ProcessListView.tsx','utf8');
+const app=readFileSync('src/App.tsx','utf8');
+assert.match(app,/currentView === 'archive'[\s\S]*?<ProcessListView\s+enableArchiveReport/);
+assert.equal((app.match(/enableArchiveReport/g)||[]).length,1,'A opção consolidada é exclusiva da aba Arquivo');
+assert.ok(archivePanel.includes("scope==='selected'?visibleSelection:filteredTasks"),'Respeitar filtros e seleções visíveis');
+assert.ok(archivePanel.includes('Gerar relatório do Arquivo (PDF)'));
+assert.ok(archivePanel.includes('Relatório dos selecionados'));
+assert.ok(archivePanel.includes('const canSelect=Boolean(onForwardProcesses||onBulkStageAdvance||enableArchiveReport)'));
+assert.ok(archivePanel.includes("disabled={filteredTasks.length===0}"));
+assert.ok(archivePanel.includes("disabled={visibleSelection.length===0}"));
+console.log('Relatório consolidado do Arquivo: PDF válido, filtros e seleção, estados distintos, datas, privacidade e paginação OK.');
