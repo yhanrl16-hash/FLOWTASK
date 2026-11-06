@@ -63,12 +63,10 @@ export function BoletoReceitaTemplateSettings({isAdmin,onClose}:{
     className="w-full resize-y rounded-lg border border-slate-500 bg-slate-800 p-3 font-mono text-sm text-white disabled:opacity-60"/>
   </label>
   <div className="flex flex-wrap gap-2" aria-label="Variáveis disponíveis para o padrão">
-   {BOLETO_RECEITA_TOKENS.map(token=><button key={token} type="button"
-     disabled={!isAdmin}
-     onClick={()=>setDraft(current=>({...current,template:current.template+' ['+token+']'}))}
-     className="rounded-full border border-blue-400/50 bg-slate-800 px-2.5 py-1 text-xs font-semibold text-blue-200 hover:bg-slate-700 disabled:opacity-50">
+   {BOLETO_RECEITA_TOKENS.map(token=><code key={token}
+     className="rounded-full border border-blue-400/50 bg-slate-800 px-2.5 py-1 text-xs font-semibold text-blue-200">
      [{token}]
-    </button>)}
+    </code>)}
   </div>
   <p className="text-xs text-slate-300">
    O modelo deve conter cada variável uma vez. [periodoReceita] exibe apenas um ano quando o inicial e o final forem iguais.
