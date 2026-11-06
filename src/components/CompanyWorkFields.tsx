@@ -11,9 +11,10 @@ type SelectProps={kind:'company'|'workCode';value:string;onChange:(value:string)
 export function CompanyWorkSelect({kind,value,onChange,className,ariaLabel}:SelectProps){
  const catalog=useFormCatalog();
  const key=kind==='company'?'companySpe':'enterprise';
+ void catalog; // Subscribe to updated catalog in this component.
  const rows=getCompanyWorks().map(row=>({value:row[kind],label:kind==='company'?`${row.company} — ${row.city}/${row.uf} · ${row.workCode}`:`${row.workCode} — ${row.city}/${row.uf} · ${row.loteamento||row.company}`}));
  const values=new Set(rows.map(row=>row.value));
- for(const option of catalog.options[key]||[])if(option&&!values.has(option)){rows.push({value:option,label:option});values.add(option);}
+ // Legacy free-text options have no municipality and are not advertised as configured works.
  if(value&&!values.has(value))rows.unshift({value,label:`${value} (valor existente/importado)`});
  return <SearchableSelect data-collab-field={key} aria-label={ariaLabel||(kind==='company'?'Empresa / SPE':'Obra / Empreendimento')} value={value} onChange={e=>onChange(e.target.value)} className={className||'w-full rounded-lg border border-slate-300 bg-white p-2 text-xs'}>
   <option value="">{kind==='company'?'Selecione a empresa (opcional)':'Selecione a obra (opcional)'}</option>
