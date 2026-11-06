@@ -309,7 +309,9 @@ export const Sidebar: React.FC<SidebarProps> = ({
               </div>
             );
           }
-          const isActive = activeView === item.id;
+          // Workspace is handled above; only actual NavView routes reach this button.
+          const route = item.id as NavView;
+          const isActive = activeView === route;
           const Icon = item.icon;
           return (
             <button
@@ -318,7 +320,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
               type="button"
               aria-label={item.label}
               aria-current={isActive ? 'page' : undefined}
-              onClick={() => onSelectView(item.id)}
+              onClick={() => onSelectView(route)}
               className={`ft-navigation-tab relative w-full flex items-center justify-between px-2 lg:px-3 py-3 rounded-lg text-sm font-semibold transition cursor-pointer ${
                 isActive
                   ? 'bg-blue-700 text-white shadow-sm'
