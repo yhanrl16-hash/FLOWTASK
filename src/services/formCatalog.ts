@@ -1,3 +1,4 @@
+import {canonicalCompanyLoteamento,getCompanyWorks} from './companyWorks';
 import type { ProcessCategory, AdditionalRevenue } from '../types';
 
 export type CostType = { id: string; label: string; group: 'iptu' | 'custas'; calculationMode: 'annual_proportional' | 'integral'; active: boolean; inspection?: boolean };
@@ -28,9 +29,11 @@ export const loteamentoKey = (value:string):string =>
 
 /** Lista padrão + opções cadastradas, sem duplicatas nem eliminação de dados anteriores. */
 export function getLoteamentoOptions(catalog:Pick<FormCatalog,'options'> = loadFormCatalog()):string[] {
-  const names=[...DEFAULT_LOTEAMENTOS,...(catalog.options.loteamento||[])];
+  // A configuração de obras é a fonte de referência. Legados sem vínculo municipal
+  // permanecem selecionáveis somente por compatibilidade cadastral.
+  const names=[...getCompanyWorks().map(row=>row.loteamento||'').filter(Boolean),...(catalog.options.loteamento||[])];
   const seen=new Set<string>();
-  return names.map(n=>n.trim().replace(/\s+/g,' ')).filter(n=>{
+  return names.map(n=>canonicalCompanyLoteamento(n)).filter(n=>{
     if(!n)return false;
     const key=loteamentoKey(n);
     if(seen.has(key))return false;
