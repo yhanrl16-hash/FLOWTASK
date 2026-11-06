@@ -29,9 +29,9 @@ export const loteamentoKey = (value:string):string =>
 
 /** Lista padrão + opções cadastradas, sem duplicatas nem eliminação de dados anteriores. */
 export function getLoteamentoOptions(catalog:Pick<FormCatalog,'options'> = loadFormCatalog()):string[] {
-  // A configuração de obras é a fonte de referência. Legados sem vínculo municipal
-  // permanecem selecionáveis somente por compatibilidade cadastral.
-  const names=[...getCompanyWorks().map(row=>row.loteamento||'').filter(Boolean),...(catalog.options.loteamento||[])];
+  // Apenas o catálogo central define opções novas. Valores antigos que já estão
+  // nos processos são preservados, mas não entram na lista sem cidade cadastrada.
+  const names=getCompanyWorks().map(row=>row.loteamento||'').filter(Boolean);
   const seen=new Set<string>();
   return names.map(n=>canonicalCompanyLoteamento(n)).filter(n=>{
     if(!n)return false;
