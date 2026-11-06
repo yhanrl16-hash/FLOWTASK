@@ -1,6 +1,7 @@
 import {COMPANY_WORKS,companyKey} from '../services/companyWorks';
 import {getLoteamentoOptions,loteamentoKey} from '../services/formCatalog';
 import type {FormCatalog} from '../services/formCatalog';
+import type {ProcessTask} from '../types';
 import {MUNICIPAL_PREFEITURAS} from './municipalTransferFee';
 
 /** Algumas identificações históricas dos loteamentos usam códigos abreviados. */
@@ -33,12 +34,27 @@ export function municipalityForLoteamento(loteamento:string):string|null{
 export function municipalityLoteamentos(
  municipio:string,
  catalog?:Pick<FormCatalog,'options'>,
+ tasks:ReadonlyArray<Pick<ProcessTask,'enterprise'|'loteamento'>>=[],
 ):string[]{
  const options=catalog?getLoteamentoOptions(catalog):getLoteamentoOptions();
  const wanted=companyKey(municipio);
- return options.filter(option=>{
-  const city=municipalityForLoteamento(option);
-  return city!==null&&companyKey(city)===wanted;
+ // Processos carregados podem conter loteamentos válidos ausentes do catálogo.
+ // Só incluem opções cuja obra ou sufixo possua vínculo municipal verificável.
+ const verifiedTaskLots=tasks.filter(task=>{
+  const explicit=municipalityForLoteamento(task.loteamento||'');
+  const enterprise=municipalityForLoteamento(task.enterprise||'');
+  const city=explicit||enterprise;
+  return Boolean(task.loteamento?.trim())&&city!==null&&companyKey(city)===wanted;
+ }).map(task=>task.loteamento.trim());
+ const seen=new Set<string>();
+ return [...options,...verifiedTaskLots].filter(option=>{
+  const explicit=municipalityForLoteamento(option);
+  const verifiedFromTask=verifiedTaskLots.some(item=>loteamentoKey(item)===loteamentoKey(option));
+  if(!((explicit!==null&&companyKey(explicit)===wanted)||verifiedFromTask))return false;
+  const key=loteamentoKey(option);
+  if(seen.has(key))return false;
+  seen.add(key);
+  return true;
  });
 }
 
@@ -47,8 +63,9 @@ export function validMunicipalLoteamento(
  loteamento:string,
  municipio:string|null,
  catalog?:Pick<FormCatalog,'options'>,
+ tasks:ReadonlyArray<Pick<ProcessTask,'enterprise'|'loteamento'>>=[],
 ):boolean{
  if(!municipio||!loteamento.trim())return true;
- const allowed=municipalityLoteamentos(municipio,catalog);
+ const allowed=municipalityLoteamentos(municipio,catalog,tasks);
  return allowed.some(item=>loteamentoKey(item)===loteamentoKey(loteamento));
 }
