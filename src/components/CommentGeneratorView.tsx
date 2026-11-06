@@ -216,8 +216,8 @@ export const CommentGeneratorView:React.FC<{tasks:ProcessTask[];userId:string;is
     <h2 className="font-bold text-indigo-900">Parcelas e vencimentos</h2>
     <p className="text-xs text-slate-600">A mesma regra da Manutenção de Parcelas: informar valor total ou valor individual, fixar com Enter, redistribuir o restante e fechar exatamente em centavos. Vencimentos só aparecem no comentário quando informados.</p>
     <div className="flex flex-wrap gap-2" role="group" aria-label="Forma de cálculo das parcelas do comentário">
-     <button type="button" aria-pressed={calculationMode==='installment'} onClick={()=>{setCalculationMode('installment');setFixedInstallments({});setDistributionMessage('');}} className={calculationMode==='installment'?'rounded bg-indigo-700 px-3 py-2 text-xs text-white':'rounded border border-slate-300 px-3 py-2 text-xs'}>Informar valor da parcela</button>
-     <button type="button" aria-pressed={calculationMode==='total'} onClick={()=>{setCalculationMode('total');setFixedInstallments({});setDistributionMessage('');}} className={calculationMode==='total'?'rounded bg-indigo-700 px-3 py-2 text-xs text-white':'rounded border border-slate-300 px-3 py-2 text-xs'}>Informar valor total</button>
+     <button type="button" aria-pressed={calculationMode==='installment'} onClick={()=>{setCalculationMode('installment');setFixedInstallments({});setDistributionMessage('');}} className={calculationMode==='installment'?'ft-navigation-tab rounded bg-indigo-700 px-3 py-2 text-xs text-white':'ft-navigation-tab rounded border border-slate-300 px-3 py-2 text-xs'}>Informar valor da parcela</button>
+     <button type="button" aria-pressed={calculationMode==='total'} onClick={()=>{setCalculationMode('total');setFixedInstallments({});setDistributionMessage('');}} className={calculationMode==='total'?'ft-navigation-tab rounded bg-indigo-700 px-3 py-2 text-xs text-white':'ft-navigation-tab rounded border border-slate-300 px-3 py-2 text-xs'}>Informar valor total</button>
     </div>
     <div className="grid gap-3 sm:grid-cols-[180px_1fr_auto] sm:items-end">
      <label className="block text-sm font-semibold">Quantidade de parcelas

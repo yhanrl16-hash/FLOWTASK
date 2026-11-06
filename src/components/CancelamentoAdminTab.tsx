@@ -671,11 +671,13 @@ export const CancelamentoAdminTab: React.FC<CancelamentoAdminTabProps> = ({
 
       {/* Barra de Navegação de Módulos da Aba Administrativa */}
       <div className="bg-white rounded-xl border border-slate-200 p-2 shadow-xs flex flex-wrap items-center justify-between gap-2">
-        <div className="flex flex-wrap items-center gap-1.5">
+        <div role="tablist" aria-label="Seções do cancelamento administrativo" className="ft-admin-subtabs flex flex-wrap items-center gap-1.5">
           <button
             type="button"
+            role="tab"
+            aria-selected={activeSubTab === 'conferencia'}
             onClick={() => setActiveSubTab('conferencia')}
-            className={`flex items-center gap-2 px-3 py-2 rounded-lg text-xs font-bold transition cursor-pointer ${
+            className={`ft-navigation-tab flex items-center gap-2 px-3 py-2 rounded-lg text-xs font-bold transition cursor-pointer ${
               activeSubTab === 'conferencia'
                 ? 'bg-amber-600 text-white shadow-xs'
                 : 'bg-slate-100 text-slate-700 hover:bg-slate-200'
@@ -698,8 +700,10 @@ export const CancelamentoAdminTab: React.FC<CancelamentoAdminTabProps> = ({
 
           <button
             type="button"
+            role="tab"
+            aria-selected={activeSubTab === 'vistoria_cartorio'}
             onClick={() => setActiveSubTab('vistoria_cartorio')}
-            className={`flex items-center gap-2 px-3 py-2 rounded-lg text-xs font-bold transition cursor-pointer ${
+            className={`ft-navigation-tab flex items-center gap-2 px-3 py-2 rounded-lg text-xs font-bold transition cursor-pointer ${
               activeSubTab === 'vistoria_cartorio'
                 ? 'bg-amber-600 text-white shadow-xs'
                 : 'bg-slate-100 text-slate-700 hover:bg-slate-200'
@@ -720,8 +724,10 @@ export const CancelamentoAdminTab: React.FC<CancelamentoAdminTabProps> = ({
 
           <button
             type="button"
+            role="tab"
+            aria-selected={activeSubTab === 'iptu_calculos'}
             onClick={() => setActiveSubTab('iptu_calculos')}
-            className={`flex items-center gap-2 px-3 py-2 rounded-lg text-xs font-bold transition cursor-pointer ${
+            className={`ft-navigation-tab flex items-center gap-2 px-3 py-2 rounded-lg text-xs font-bold transition cursor-pointer ${
               activeSubTab === 'iptu_calculos'
                 ? 'bg-amber-600 text-white shadow-xs'
                 : 'bg-slate-100 text-slate-700 hover:bg-slate-200'
@@ -736,8 +742,10 @@ export const CancelamentoAdminTab: React.FC<CancelamentoAdminTabProps> = ({
 
           <button
             type="button"
+            role="tab"
+            aria-selected={activeSubTab === 'comentario'}
             onClick={() => setActiveSubTab('comentario')}
-            className={`flex items-center gap-2 px-3 py-2 rounded-lg text-xs font-bold transition cursor-pointer ${
+            className={`ft-navigation-tab flex items-center gap-2 px-3 py-2 rounded-lg text-xs font-bold transition cursor-pointer ${
               activeSubTab === 'comentario'
                 ? 'bg-amber-600 text-white shadow-xs'
                 : 'bg-slate-100 text-slate-700 hover:bg-slate-200'
@@ -749,8 +757,10 @@ export const CancelamentoAdminTab: React.FC<CancelamentoAdminTabProps> = ({
 
           <button
             type="button"
+            role="tab"
+            aria-selected={activeSubTab === 'todos'}
             onClick={() => setActiveSubTab('todos')}
-            className={`flex items-center gap-1.5 px-3 py-2 rounded-lg text-xs font-bold transition cursor-pointer ${
+            className={`ft-navigation-tab flex items-center gap-1.5 px-3 py-2 rounded-lg text-xs font-bold transition cursor-pointer ${
               activeSubTab === 'todos'
                 ? 'bg-slate-800 text-white shadow-xs'
                 : 'text-slate-600 hover:bg-slate-100'

@@ -1043,7 +1043,7 @@ export const ProcessDetailModal: React.FC<ProcessDetailModalProps> = ({
 
         </details>
 
-        <div className="sticky top-0 z-30 mx-4 flex shrink-0 space-x-1 overflow-x-auto border-b border-slate-200 bg-[#f5f7fb]/95 shadow-sm backdrop-blur-lg sm:mx-6">
+        <div role="tablist" aria-label="Abas do processo" className="ft-process-tabs sticky top-0 z-30 mx-4 flex shrink-0 space-x-1 overflow-x-auto border-b border-slate-200 bg-[#f5f7fb]/95 shadow-sm backdrop-blur-lg sm:mx-6">
           {[
             { id: 'maintenance', label: 'Manutenção de parcelas', icon: Calculator },
             { id: 'resumo', label: 'Resumo', icon: FileText },
@@ -1107,8 +1107,11 @@ export const ProcessDetailModal: React.FC<ProcessDetailModalProps> = ({
             return (
               <button
                 key={tab.id}
+                type="button"
+                role="tab"
+                aria-selected={isActive}
                 onClick={() => { if (tab.id === 'admin') newFeatures?.dismiss('admin-layout-v1'); setActiveTab(tab.id as any); }}
-                className={`flex items-center gap-1.5 py-3 px-3 text-xs font-bold border-b-2 transition whitespace-nowrap cursor-pointer ${
+                className={`ft-navigation-tab flex items-center gap-1.5 py-3 px-3 text-xs font-bold border-b-2 transition whitespace-nowrap cursor-pointer ${
                   isActive
                     ? 'border-blue-600 text-blue-700 bg-transparent'
                     : 'border-transparent text-slate-500 hover:text-slate-900 hover:border-slate-300'

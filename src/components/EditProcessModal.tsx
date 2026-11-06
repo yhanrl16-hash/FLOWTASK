@@ -661,7 +661,7 @@ export const EditProcessModal: React.FC<EditProcessModalProps> = ({
         </div>
 
         {/* Sub-tabs Navigation */}
-        <div className="border-b border-slate-200 bg-slate-50 px-4 flex space-x-1 overflow-x-auto shrink-0">
+        <div role="tablist" aria-label="Etapas da edição do processo" className="ft-process-edit-tabs border-b border-slate-200 bg-slate-50 px-4 flex space-x-1 overflow-x-auto shrink-0">
           {[
             { id: 'geral', label: '1. Categoria & Geral', icon: Calendar },
             { id: 'revisao', label: '2. Dados Cadastrais', icon: User },
@@ -682,10 +682,12 @@ export const EditProcessModal: React.FC<EditProcessModalProps> = ({
               <button
                 key={tab.id}
                 type="button"
+                role="tab"
+                aria-selected={isActive}
                 onClick={() => setActiveTab(tab.id as any)}
-                className={`flex items-center gap-1.5 py-2.5 px-3 text-xs font-bold border-b-2 transition whitespace-nowrap cursor-pointer ${
+                className={`ft-navigation-tab flex items-center gap-1.5 py-2.5 px-3 text-xs font-bold border-b-2 transition whitespace-nowrap cursor-pointer ${
                   isActive
-                    ? 'border-indigo-600 text-indigo-700 bg-white shadow-2xs'
+                    ? 'border-indigo-600 bg-indigo-700 text-white shadow-md'
                     : 'border-transparent text-slate-600 hover:text-slate-900'
                 }`}
               >
