@@ -1,0 +1,54 @@
+import {COMPANY_WORKS,companyKey} from '../services/companyWorks';
+import {getLoteamentoOptions,loteamentoKey} from '../services/formCatalog';
+import type {FormCatalog} from '../services/formCatalog';
+import {MUNICIPAL_PREFEITURAS} from './municipalTransferFee';
+
+/** Algumas identificações históricas dos loteamentos usam códigos abreviados. */
+const LEGACY_WORK_CODES:Readonly<Record<string,string>>={
+ B1:'B1E02',
+ G6:'SPE G6',
+};
+
+/** Identifica o município somente quando o fornecedor corresponde a uma prefeitura conhecida. */
+export function municipalityForSupplier(fornecedor:string,uf:string):string|null{
+ const supplierKey=companyKey(fornecedor);
+ const ufKey=companyKey(uf);
+ const entry=MUNICIPAL_PREFEITURAS.find(row=>
+  companyKey(row.nome)===supplierKey && (!ufKey || companyKey(row.uf)===ufKey));
+ return entry?.cidade||null;
+}
+
+/** Resolve o município de um loteamento por código de obra registrado, sem adivinhações. */
+export function municipalityForLoteamento(loteamento:string):string|null{
+ const raw=/\(([^()]*)\)\s*$/.exec(loteamento.trim())?.[1]||loteamento;
+ const code=companyKey(raw);
+ const mapped=LEGACY_WORK_CODES[code]||code;
+ return COMPANY_WORKS.find(row=>companyKey(row.workCode)===mapped)?.city||null;
+}
+
+/**
+ * Somente loteamentos cujo vínculo município↔obra é conhecido.
+ * Opções manuais sem código de obra verificável não são atribuídas à cidade.
+ */
+export function municipalityLoteamentos(
+ municipio:string,
+ catalog?:Pick<FormCatalog,'options'>,
+):string[]{
+ const options=catalog?getLoteamentoOptions(catalog):getLoteamentoOptions();
+ const wanted=companyKey(municipio);
+ return options.filter(option=>{
+  const city=municipalityForLoteamento(option);
+  return city!==null&&companyKey(city)===wanted;
+ });
+}
+
+/** Um valor importado não pode ser exibido para um município diferente. */
+export function validMunicipalLoteamento(
+ loteamento:string,
+ municipio:string|null,
+ catalog?:Pick<FormCatalog,'options'>,
+):boolean{
+ if(!municipio||!loteamento.trim())return true;
+ const allowed=municipalityLoteamentos(municipio,catalog);
+ return allowed.some(item=>loteamentoKey(item)===loteamentoKey(loteamento));
+}
