@@ -1729,3 +1729,77 @@ body { margin: 0; }
 @media(prefers-reduced-motion:reduce) {
   .flowtask-app aside.flowtask-sidebar .ft-workspace-toggle {transition:none;}
 }
+
+/* Navegação minimalista: destacar apenas a fonte da aba/subaba selecionada,
+   nunca uma caixa preenchida, borda, faixa lateral ou sombra. Preserva o foco
+   acessível (teclado) sem alterar o estado lógico aria-current/aria-selected. */
+.flowtask-app button.ft-navigation-tab:is([aria-selected="true"],[aria-pressed="true"],[aria-current="page"]),
+.flowtask-app [role="tablist"] button[role="tab"][aria-selected="true"] {
+  background:transparent !important;
+  background-color:transparent !important;
+  background-image:none !important;
+  border-color:transparent !important;
+  border-bottom-width:0 !important;
+  box-shadow:none !important;
+  color:var(--ft-accent,#67e8f9) !important;
+  -webkit-text-fill-color:currentColor !important;
+  font-weight:800 !important;
+  text-shadow:none !important;
+  filter:none !important;
+}
+.flowtask-app button.ft-navigation-tab:is([aria-selected="true"],[aria-pressed="true"],[aria-current="page"]):hover {
+  background:transparent !important;
+  box-shadow:none !important;
+  filter:none !important;
+}
+.flowtask-app button.ft-navigation-tab:not([aria-selected="true"]):not([aria-pressed="true"]):not([aria-current="page"]) {
+  background:transparent !important;
+  background-image:none !important;
+  border-color:transparent !important;
+  box-shadow:none !important;
+}
+.flowtask-app button.ft-navigation-tab:not([aria-selected="true"]):not([aria-pressed="true"]):not([aria-current="page"]):hover {
+  background:transparent !important;
+  color:var(--ft-accent,#67e8f9) !important;
+}
+/* Todo o menu lateral (incluindo o pai Workspace) segue a mesma escolha. */
+.flowtask-app aside.flowtask-sidebar nav button.ft-navigation-tab,
+.flowtask-app aside.flowtask-sidebar nav button.ft-workspace-toggle,
+.flowtask-app aside.flowtask-sidebar nav > button.ft-navigation-tab[aria-current="page"],
+.flowtask-app aside.flowtask-sidebar nav .ft-workspace-child[aria-current="page"],
+.flowtask-app aside.flowtask-sidebar nav .ft-workspace-toggle[data-active="true"] {
+  background:transparent !important;
+  background-color:transparent !important;
+  background-image:none !important;
+  border:0 !important;
+  box-shadow:none !important;
+  filter:none !important;
+}
+.flowtask-app aside.flowtask-sidebar nav button.ft-navigation-tab:is(:hover,:focus-visible),
+.flowtask-app aside.flowtask-sidebar nav button.ft-workspace-toggle:is(:hover,:focus-visible) {
+  background:transparent !important;
+}
+.flowtask-app aside.flowtask-sidebar nav .ft-menu-label,
+.flowtask-app aside.flowtask-sidebar nav .ft-workspace-label {
+  color:#cbd5e1;
+  -webkit-text-fill-color:currentColor !important;
+  text-decoration:none;
+}
+.flowtask-app aside.flowtask-sidebar nav button[aria-current="page"] .ft-menu-label,
+.flowtask-app aside.flowtask-sidebar nav .ft-workspace-toggle[data-active="true"] .ft-workspace-label {
+  color:var(--ft-accent,#67e8f9) !important;
+  -webkit-text-fill-color:currentColor !important;
+  font-weight:800 !important;
+}
+.flowtask-app aside.flowtask-sidebar nav button:not([aria-current="page"]):hover .ft-menu-label,
+.flowtask-app aside.flowtask-sidebar nav .ft-workspace-toggle:hover .ft-workspace-label {
+  color:#f8fafc !important;
+  text-decoration:underline;
+  text-underline-offset:3px;
+}
+/* Os ícones permanecem neutros: o destaque da seleção é apenas tipográfico. */
+.flowtask-app aside.flowtask-sidebar nav button.ft-navigation-tab svg,
+.flowtask-app aside.flowtask-sidebar nav button.ft-workspace-toggle svg {
+  color:#94a3b8 !important;
+  stroke:currentColor !important;
+}
