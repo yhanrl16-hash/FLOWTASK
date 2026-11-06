@@ -4,6 +4,7 @@ import {BOLETO_RECEITA_SETTINGS_EVENT,loadBoletoReceitaSettings} from '../utils/
 import {SearchableSelect} from './SearchableSelect';
 import {useFormCatalog} from './ConfiguredProcessFields';
 import {boletoObraOptions} from '../utils/boletoObraOptions';
+import {findCompanyWork} from '../services/companyWorks';
 import type {ProcessTask} from '../types';
 import {useSessionDraftState} from '../hooks/useSessionDraftState';
 import {formatBoletoReceitaName,type BoletoReceitaNameFields} from '../utils/attachmentFilename';
@@ -41,6 +42,7 @@ export function BoletoReceitaRenamer({task,userId,tasks=[],isAdmin=false}:{
  },[]);
  const catalog=useFormCatalog();
  const obraOptions=boletoObraOptions(tasks,catalog.options.enterprise||[],fields.obra);
+ const obraConfigurada=findCompanyWork(fields.obra,'workCode');
  const receitaListId=useId();
  const receitaOptions=Array.from(new Set([
   ...settings.revenueTypes,
@@ -107,6 +109,7 @@ export function BoletoReceitaRenamer({task,userId,tasks=[],isAdmin=false}:{
       placeholder="Ex.: A3"
       className="mt-1 w-full rounded-lg border border-slate-300 bg-white p-2.5 text-sm text-slate-900"/>
     </label>
+    {obraConfigurada&&<p className="text-[11px] font-medium text-indigo-950">Município configurado: {obraConfigurada.city}/{obraConfigurada.uf} · {obraConfigurada.loteamento}</p>}
    </div>
    <label className="text-xs font-bold text-slate-800">Tipo de receita *
     <input aria-label="Tipo de receita do boleto" list={receitaListId} type="text" required maxLength={100}
