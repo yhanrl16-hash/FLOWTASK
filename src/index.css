@@ -1704,3 +1704,28 @@ body { margin: 0; }
 .flowtask-app [role="tablist"] button[role="tab"][aria-selected="true"] > svg {
   color:#fff !important;
 }
+
+
+/* Workspace groups related tools without losing active-child indication. */
+.flowtask-app aside.flowtask-sidebar .ft-workspace-toggle {
+  border:1px solid transparent;
+  transition:background-color .18s ease,border-color .18s ease;
+}
+.flowtask-app aside.flowtask-sidebar .ft-workspace-toggle[data-active="true"] {
+  background:color-mix(in srgb,var(--ft-primary,#2563eb) 28%,#102747) !important;
+  border-color:color-mix(in srgb,var(--ft-accent,#67e8f9) 56%,transparent) !important;
+  color:#fff !important;
+}
+.flowtask-app aside.flowtask-sidebar .ft-workspace-toggle:focus-visible,
+.flowtask-app aside.flowtask-sidebar .ft-workspace-child:focus-visible {
+  outline:2px solid var(--ft-accent,#67e8f9);
+  outline-offset:2px;
+}
+.flowtask-app aside.flowtask-sidebar .ft-workspace-child[aria-current="page"] {
+  box-shadow:inset 3px 0 0 var(--ft-accent,#67e8f9),
+             0 0 0 1px rgba(103,232,249,.38),
+             0 4px 12px rgba(0,0,0,.25) !important;
+}
+@media(prefers-reduced-motion:reduce) {
+  .flowtask-app aside.flowtask-sidebar .ft-workspace-toggle {transition:none;}
+}

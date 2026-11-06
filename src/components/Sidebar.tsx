@@ -5,6 +5,9 @@ import {
   LayoutDashboard,
   CalendarDays,
   GitBranch,
+  NotebookPen,
+  PanelsTopLeft,
+  ChevronDown,
   Layers,
   UserCheck,
   AlertOctagon,
@@ -24,6 +27,8 @@ import {
 import { User, ProcessTask, Stage } from '../types';
 import { calculateProcessSLA, isTaskSlaExempt, isTaskCompletedOrFinal } from '../utils/sla';
 import {getMyPendingTasks, isRoutedTo} from '../utils/myPendingTasks';
+
+export type WorkspaceItem = 'calendar' | 'flowcharts' | 'notes';
 
 export type NavView =
   | 'accounts'
@@ -51,6 +56,8 @@ export type NavView =
 interface SidebarProps {
   currentView: NavView;
   onSelectView: (view: NavView) => void;
+  calendarTab?: 'calendar' | 'notes';
+  onSelectWorkspaceItem?: (item: WorkspaceItem) => void;
   currentUser: User;
   tasks: ProcessTask[];
   now: Date;
@@ -63,6 +70,8 @@ interface SidebarProps {
 export const Sidebar: React.FC<SidebarProps> = ({
   currentView,
   onSelectView,
+  calendarTab = 'calendar',
+  onSelectWorkspaceItem,
   currentUser,
   tasks,
   now,
@@ -74,6 +83,16 @@ export const Sidebar: React.FC<SidebarProps> = ({
   const activeView = ['accounts', 'rules_config', 'stage_config'].includes(currentView)
     ? 'advanced_settings'
     : ['simulation','comment_generator','installment_maintenance'].includes(currentView)?'simulation':currentView;
+  const workspaceActive = currentView === 'calendar' || currentView === 'flowcharts';
+  const [workspaceOpen, setWorkspaceOpen] = React.useState(() => workspaceActive);
+  React.useEffect(() => {
+    if (workspaceActive) setWorkspaceOpen(true);
+  }, [currentView]);
+  const workspaceItems = [
+    {id:'calendar',label:'Calendário',icon:CalendarDays},
+    {id:'flowcharts',label:'Fluxogramas',icon:GitBranch},
+    {id:'notes',label:'Notas',icon:NotebookPen},
+  ] as const;
   const allCount = tasks.length;
   const myTasksCount = getMyPendingTasks(tasks, currentUser.name, stages).length;
 
@@ -99,7 +118,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
   const archiveCount = tasks.filter((t)=>t.isArchived || isRoutedTo(t, 'archive') || (()=>{const st=stages.find(s=>s.id===t.currentStageId);return st?.sidebarGroups?.length?st.sidebarGroups.includes('archive'):st?.sidebarGroup==='archive'})()).length;
 
   const navItems: {
-    id: NavView;
+    id: NavView | 'workspace';
     label: string;
     icon: React.ElementType;
     badge?: number;
@@ -112,11 +131,10 @@ export const Sidebar: React.FC<SidebarProps> = ({
       icon: LayoutDashboard,
     },
     {
-      id: 'calendar',
-      label: 'Calendário e Notas',
-      icon: CalendarDays,
+      id: 'workspace',
+      label: 'Workspace',
+      icon: PanelsTopLeft,
     },
-    {id:'flowcharts',label:'Fluxogramas',icon:GitBranch},
     {
       id: 'all_tasks',
       label: 'Processos',
@@ -233,8 +251,67 @@ export const Sidebar: React.FC<SidebarProps> = ({
         <div className="hidden lg:block text-[10px] font-bold text-slate-400 uppercase tracking-wider px-3 py-1">
           Navegação
         </div>
-        {navItems.sort((a, b) => { const order = ['dashboard', 'calendar', 'flowcharts', 'all_tasks', 'reports', 'simulation', 'audit', 'advanced_settings']; return (order.includes(a.id) ? order.indexOf(a.id) : 99) - (order.includes(b.id) ? order.indexOf(b.id) : 99); }).map((item) => {
-          const isActive = activeView === item.id;
+        {navItems.sort((a, b) => { const order = ['dashboard', 'workspace', 'all_tasks', 'reports', 'simulation', 'audit', 'advanced_settings']; return (order.includes(a.id) ? order.indexOf(a.id) : 99) - (order.includes(b.id) ? order.indexOf(b.id) : 99); }).map((item) => {
+          if (item.id === 'workspace') {
+            return (
+              <div key="workspace" className="ft-workspace-group space-y-1">
+                <button
+                  id="workspace-toggle"
+                  type="button"
+                  title="Workspace"
+                  aria-label="Workspace"
+                  aria-expanded={workspaceOpen}
+                  aria-controls="workspace-menu"
+                  data-active={workspaceActive}
+                  onClick={() => setWorkspaceOpen(open => !open)}
+                  className={`ft-workspace-toggle relative w-full flex items-center justify-between gap-2 rounded-lg px-2 py-3 text-sm font-semibold transition lg:px-3 ${workspaceActive
+                    ? 'bg-blue-900/70 text-white ring-1 ring-cyan-400/50'
+                    : 'text-slate-300 hover:bg-slate-800 hover:text-white'}`}
+                >
+                  <div className="flex min-w-0 items-center gap-2.5">
+                    <PanelsTopLeft className="h-4 w-4 shrink-0" aria-hidden="true"/>
+                    <span className="hidden truncate lg:inline">Workspace</span>
+                  </div>
+                  <ChevronDown className={`hidden h-4 w-4 shrink-0 transition-transform lg:block ${workspaceOpen?'rotate-180':''}`} aria-hidden="true"/>
+                  <span className="sr-only">{workspaceOpen?'Recolher':'Expandir'} opções de Workspace</span>
+                </button>
+                {workspaceOpen && (
+                  <div id="workspace-menu" role="group" aria-label="Ferramentas do Workspace" className="space-y-1 border-l-2 border-cyan-700/50 pl-1.5 lg:ml-4">
+                    {workspaceItems.map(child => {
+                      const ChildIcon = child.icon;
+                      const selected = child.id === 'flowcharts'
+                        ? currentView === 'flowcharts'
+                        : currentView === 'calendar' && (child.id === 'notes' ? calendarTab === 'notes' : calendarTab !== 'notes');
+                      return (
+                        <button
+                          key={child.id}
+                          type="button"
+                          title={child.label}
+                          aria-label={child.label}
+                          aria-current={selected ? 'page' : undefined}
+                          onClick={() => {
+                            if (onSelectWorkspaceItem) onSelectWorkspaceItem(child.id);
+                            else onSelectView(child.id === 'notes' ? 'calendar' : child.id);
+                          }}
+                          className={`ft-navigation-tab ft-workspace-child relative flex w-full items-center gap-2.5 rounded-lg px-2 py-2.5 text-left text-xs font-semibold transition lg:px-3 ${selected
+                            ? 'bg-blue-700 text-white shadow-sm'
+                            : 'text-slate-300 hover:bg-slate-800 hover:text-white'}`}
+                        >
+                          {selected&&<span aria-hidden="true" className="absolute inset-y-1.5 left-0 w-0.5 rounded-full bg-cyan-300"/>}
+                          <ChildIcon className="h-4 w-4 shrink-0" aria-hidden="true"/>
+                          <span className="hidden truncate lg:inline">{child.label}</span>
+                          {selected&&<span className="sr-only">Página atual</span>}
+                        </button>
+                      );
+                    })}
+                  </div>
+                )}
+              </div>
+            );
+          }
+          // Workspace is handled above; only actual NavView routes reach this button.
+          const route = item.id as NavView;
+          const isActive = activeView === route;
           const Icon = item.icon;
           return (
             <button
@@ -243,7 +320,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
               type="button"
               aria-label={item.label}
               aria-current={isActive ? 'page' : undefined}
-              onClick={() => onSelectView(item.id)}
+              onClick={() => onSelectView(route)}
               className={`ft-navigation-tab relative w-full flex items-center justify-between px-2 lg:px-3 py-3 rounded-lg text-sm font-semibold transition cursor-pointer ${
                 isActive
                   ? 'bg-blue-700 text-white shadow-sm'

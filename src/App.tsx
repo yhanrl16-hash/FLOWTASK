@@ -960,6 +960,17 @@ export function App() {
       <div className="flex-1 flex w-full pl-16 lg:pl-56">
         <Sidebar
           currentView={currentView}
+          calendarTab={calendarTab}
+          onSelectWorkspaceItem={item => {
+            setSelectedTask(null);
+            setCustomFilter(undefined);
+            if (item === 'flowcharts') {
+              setCurrentView('flowcharts');
+            } else {
+              setCalendarTab(item === 'notes' ? 'notes' : 'calendar');
+              setCurrentView('calendar');
+            }
+          }}
           onSelectView={(view) => {
             setSelectedTask(null);
             if (view === 'accounts') setSettingsTab('accounts');
