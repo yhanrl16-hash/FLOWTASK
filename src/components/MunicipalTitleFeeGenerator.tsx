@@ -1,5 +1,6 @@
 import {SearchableSelect} from './SearchableSelect';
 import {CommentSupplierSelect} from './CommentSupplierSelect';
+import {CommentSaveNotice,commentSaveFeedback,type CommentSaveFeedback} from './CommentSaveNotice';
 import {addCommentSupplier,commentSupplierOptions,loadCommentSuppliers,saveCommentSuppliers} from '../utils/commentSuppliers';
 import React,{useEffect,useMemo,useState} from 'react';
 import {loadAdvancedSettings} from '../services/advancedSettings';
@@ -20,6 +21,7 @@ import type {MunicipalFeeField} from '../utils/municipalTransferFee';
 export function MunicipalTitleFeeGenerator({task,tasks=[],userId,onSaveGeneratedComment}:{task?:ProcessTask;tasks?:ProcessTask[];userId:string;onSaveGeneratedComment?:(taskId:string,model:string,content:string)=>boolean}){
  const [values,setValues]=useSessionDraftState(userId,`municipal-fee:${task?.id||'manual'}`,'values',()=>defaultMunicipalFeeValues(task));
  const [feedback,setFeedback]=useState('');
+ const [saveFeedback,setSaveFeedback]=useState<CommentSaveFeedback|null>(null);
  const [customSuppliers,setCustomSuppliers]=useState(()=>loadCommentSuppliers(userId));
  // The process holder is a valid temporary supplier for this payment draft.
  // Do not register the client globally or replace manually selected suppliers.
@@ -56,11 +58,21 @@ export function MunicipalTitleFeeGenerator({task,tasks=[],userId,onSaveGenerated
    }));
   }else setValues(prev=>({...prev,[key]:value}));
   setFeedback('');
+  setSaveFeedback(null);
  };
  const save=(label:string,text:string)=>{
-  if(!task||!text.trim()||!onSaveGeneratedComment){setFeedback('Selecione um processo e preencha o comentário para salvar.');return;}
-  const success=onSaveGeneratedComment(task.id,label,text);
-  setFeedback(success?`${label} salvo no histórico do processo ${task.processNumber}.`:'Não foi possível salvar o comentário. Confira suas permissões.');
+  setSaveFeedback(null);
+  if(!task||!text.trim()||!onSaveGeneratedComment){
+   setSaveFeedback({type:'error',message:'Selecione um processo e preencha o comentário para salvar.'});
+   return;
+  }
+  try{
+   const success=onSaveGeneratedComment(task.id,label,text);
+   setFeedback('');
+   setSaveFeedback(commentSaveFeedback(success,task.processNumber));
+  }catch(error){
+   setSaveFeedback({type:'error',message:'Falha ao registrar o comentário: '+(error instanceof Error?error.message:String(error))});
+  }
  };
  const copy=async(label:string,text:string)=>{
   if(!text.trim()){setFeedback('Ainda não há texto para copiar. Preencha as informações que deseja incluir.');return;}
@@ -159,5 +171,6 @@ export function MunicipalTitleFeeGenerator({task,tasks=[],userId,onSaveGenerated
    Verifique os dados, a conferência financeira e a documentação antes de efetuar pagamentos; gerar um comentário não registra quitação.
   </p>
   {feedback&&<p role="status" className="rounded-lg bg-blue-50 p-3 text-sm text-blue-900">{feedback}</p>}
+  <CommentSaveNotice feedback={saveFeedback} onClose={()=>setSaveFeedback(null)}/>
  </div>;
 }
