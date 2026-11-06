@@ -6,7 +6,7 @@ import {loadAdvancedSettings} from '../services/advancedSettings';
 import { useSessionDraftState } from '../hooks/useSessionDraftState';
 import {LoteamentoSelect} from './LoteamentoSelect';
 import {useFormCatalog} from './ConfiguredProcessFields';
-import {municipalityForSupplier,municipalityLoteamentos,validMunicipalLoteamento} from '../utils/municipalLoteamentos';
+import {canonicalMunicipalLoteamento,municipalityForSupplier,municipalityLoteamentos,validMunicipalLoteamento} from '../utils/municipalLoteamentos';
 import type {ProcessTask} from '../types';
 import {
  buildMunicipalFeeOutputs, defaultMunicipalFeeValues, MUNICIPAL_FEE_FIELDS, DESCRICAO_INSUMO_OPTIONS,
@@ -41,7 +41,8 @@ export function MunicipalTitleFeeGenerator({task,tasks=[],userId,onSaveGenerated
  const municipio=municipalityForSupplier(values.fornecedor,values.uf);
  const allowedLoteamentos=municipio?municipalityLoteamentos(municipio,catalog,tasks):null;
  // Rascunhos antigos/incompatíveis não podem contaminar a saída do município selecionado.
- const loteamentoSelecionado=validMunicipalLoteamento(values.loteamento,municipio,catalog,tasks)?values.loteamento:'';
+ const nomeCanonico=canonicalMunicipalLoteamento(values.loteamento,task?.enterprise);
+ const loteamentoSelecionado=validMunicipalLoteamento(nomeCanonico,municipio,catalog,tasks)?nomeCanonico:'';
  const outputs=useMemo(()=>buildMunicipalFeeOutputs({...values,loteamento:loteamentoSelecionado},suppliers,customTemplates),[values,loteamentoSelecionado,suppliers,customTemplates]);
  const prefeitura=suppliers.find(item=>item.nome===values.fornecedor);
  const change=(key:MunicipalFeeField,value:string)=>{
@@ -50,7 +51,7 @@ export function MunicipalTitleFeeGenerator({task,tasks=[],userId,onSaveGenerated
    const city=municipalityForSupplier(value,uf);
    setValues(prev=>({
     ...prev,fornecedor:value,uf,
-    loteamento:validMunicipalLoteamento(prev.loteamento,city,catalog,tasks)?prev.loteamento:'',
+    loteamento:validMunicipalLoteamento(canonicalMunicipalLoteamento(prev.loteamento,task?.enterprise),city,catalog,tasks)?canonicalMunicipalLoteamento(prev.loteamento,task?.enterprise):'',
    }));
   }else setValues(prev=>({...prev,[key]:value}));
   setFeedback('');
@@ -85,7 +86,7 @@ export function MunicipalTitleFeeGenerator({task,tasks=[],userId,onSaveGenerated
           saveCommentSuppliers(userId,updated);setCustomSuppliers(updated);
           const city=municipalityForSupplier(supplier.nome,supplier.uf);
           setValues(prev=>({...prev,fornecedor:supplier.nome,uf:supplier.uf,
-           loteamento:validMunicipalLoteamento(prev.loteamento,city,catalog,tasks)?prev.loteamento:'',
+           loteamento:validMunicipalLoteamento(canonicalMunicipalLoteamento(prev.loteamento,task?.enterprise),city,catalog,tasks)?canonicalMunicipalLoteamento(prev.loteamento,task?.enterprise):'',
           }));
           setFeedback('Fornecedor salvo neste navegador e selecionado.');
         }}/>
