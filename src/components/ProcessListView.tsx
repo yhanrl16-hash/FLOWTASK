@@ -314,10 +314,12 @@ export const ProcessListView: React.FC<ProcessListViewProps> = ({
               <FileDown className="h-4 w-4"/> Relatório dos selecionados ({visibleSelection.length})
             </button>
           </section>}
-          <div className="bg-slate-100 p-0.5 rounded-lg flex items-center border border-slate-200">
+          <div role="group" aria-label="Modo de visualização dos processos" className="ft-view-mode-tabs bg-slate-100 p-0.5 rounded-lg flex items-center border border-slate-200">
             <button
+              type="button"
+              aria-pressed={viewMode === 'table'}
               onClick={() => setViewMode('table')}
-              className={`flex items-center gap-1.5 px-3 py-1.5 rounded-md text-xs font-bold transition cursor-pointer ${
+              className={`ft-navigation-tab flex items-center gap-1.5 px-3 py-1.5 rounded-md text-xs font-bold transition cursor-pointer ${
                 viewMode === 'table' ? 'bg-white text-indigo-700 shadow-xs' : 'text-slate-600 hover:text-slate-900'
               }`}
             >
@@ -325,8 +327,10 @@ export const ProcessListView: React.FC<ProcessListViewProps> = ({
               Tabela
             </button>
             <button
+              type="button"
+              aria-pressed={viewMode === 'kanban'}
               onClick={() => setViewMode('kanban')}
-              className={`flex items-center gap-1.5 px-3 py-1.5 rounded-md text-xs font-bold transition cursor-pointer ${
+              className={`ft-navigation-tab flex items-center gap-1.5 px-3 py-1.5 rounded-md text-xs font-bold transition cursor-pointer ${
                 viewMode === 'kanban' ? 'bg-white text-indigo-700 shadow-xs' : 'text-slate-600 hover:text-slate-900'
               }`}
             >
