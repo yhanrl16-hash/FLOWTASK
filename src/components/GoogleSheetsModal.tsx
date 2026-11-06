@@ -2,8 +2,8 @@ import {SearchableSelect} from './SearchableSelect';
 import {BackupImportPreview} from './BackupImportPreview';
 import {generateProcessBackup,readProcessBackup,validateImportedProcesses} from '../utils/backupFormats';
 import React, { useState, useRef } from 'react';
-import {AdministrativeCsvPreview} from './AdministrativeCsvPreview';
-import {decodeCsvBytes,readAdministrativeCsv,inspectAdministrativeCsv,csvHeaderKey,administrativeHeaderIndex,type AdministrativeCsvPreview as CsvPreview} from '../utils/administrativeCsv';
+import {CsvColumnMappingPreview} from './CsvColumnMappingPreview';
+import {decodeCsvBytes,readAdministrativeCsv,csvHeaderKey,administrativeHeaderIndex} from '../utils/administrativeCsv';
 import {
   X,
   FileSpreadsheet,
@@ -89,7 +89,7 @@ export const GoogleSheetsModal: React.FC<GoogleSheetsModalProps> = ({
   const [backupFormat,setBackupFormat]=useState<'json'|'comma'|'semicolon'>('json');
   const [csvSeparator,setCsvSeparator]=useState<'auto'|','|';'>('auto');
   const [csvEncoding,setCsvEncoding]=useState<'auto'|'utf-8'|'windows-1252'>('auto');
-  const [csvPreview,setCsvPreview]=useState<CsvPreview|null>(null);
+  const [csvSource,setCsvSource]=useState<{text:string;separator:'auto'|','|';'}|null>(null);
   const [existingInput, setExistingInput] = useState('');
   const [loading, setLoading] = useState(false);
   const [copiedTsv, setCopiedTsv] = useState(false);
@@ -282,7 +282,7 @@ export const GoogleSheetsModal: React.FC<GoogleSheetsModalProps> = ({
     if (!requireAdmin()) { e.target.value = ''; return; }
     const file = e.target.files?.[0];
     if (!file) return;
-    setCsvPreview(null);setBackupPreview(null);
+    setCsvSource(null);setBackupPreview(null);
 
     const reader = new FileReader();
     reader.onload = (event) => {
@@ -294,7 +294,7 @@ export const GoogleSheetsModal: React.FC<GoogleSheetsModalProps> = ({
         }
         const parsedRows=readAdministrativeCsv(text,csvSeparator),headers=parsedRows[0]||[];
         if(administrativeHeaderIndex(parsedRows)>=0){
-          setCsvPreview(inspectAdministrativeCsv(text,csvSeparator));setFeedback(null);return;
+          setCsvSource({text,separator:csvSeparator});setFeedback(null);return;
         }
         if (parsedRows.length <= 1) {
           throw new Error('O arquivo CSV está vazio ou não possui linhas de dados. Confira o conteúdo e o separador.');
@@ -305,8 +305,7 @@ export const GoogleSheetsModal: React.FC<GoogleSheetsModalProps> = ({
           importedTasks=importProcessCsv(text, stages, currentUser.name,csvSeparator);
         }catch(error){
           if(error instanceof Error&&error.message.includes('Formato CSV não reconhecido')){
-            const columns=parsedRows[0]?.length||0;
-            throw new Error('Arquivo CSV lido ('+columns+' coluna(s)), mas os cabeçalhos não correspondem ao modelo administrativo ou ao backup FLOWTASK. Confira se a primeira linha contém os títulos esperados ou use o CSV exportado pelo FLOWTASK. Nenhum registro foi modificado.');
+            setCsvSource({text,separator:csvSeparator});setFeedback(null);return;
           }
           throw error;
         }
@@ -321,7 +320,7 @@ export const GoogleSheetsModal: React.FC<GoogleSheetsModalProps> = ({
         setFeedback({
           type: 'error',
           message: err.message || 'Erro ao processar o arquivo CSV.',
-          details:'Para arquivos administrativos, use os campos CÓD. OBRA, CHAVE, VENDA, NOME DO CLIENTE e TIPO DO DISTRATO. Na opção Separador, tente Automático; os dados só são incluídos depois de confirmar a prévia.',
+          details:'Confira a linha de cabeçalhos e o separador. Arquivos externos podem ter suas colunas relacionadas manualmente antes da inclusão.',
         });
       } finally {
         if (fileInputRef.current) fileInputRef.current.value = '';
@@ -462,7 +461,7 @@ export const GoogleSheetsModal: React.FC<GoogleSheetsModalProps> = ({
             {!!identityResult&&<p role="status" className="text-sm">{identityResult}</p>}
           </section>}
           {backupPreview&&<BackupImportPreview incoming={backupPreview.tasks} format={backupPreview.format} existing={tasks} stages={stages} actor={currentUser} onImport={onImportBackupTasks} onCancel={()=>setBackupPreview(null)}/>}
-          {csvPreview&&<AdministrativeCsvPreview preview={csvPreview} stages={stages} actor={currentUser} existing={tasks} onImport={onImportAssociatedTasks} onCancel={()=>setCsvPreview(null)}/>}
+          {csvSource&&<CsvColumnMappingPreview key={csvSource.text} text={csvSource.text} separator={csvSource.separator} stages={stages} actor={currentUser} existing={tasks} onImport={onImportAssociatedTasks} onCancel={()=>setCsvSource(null)}/>}
 
 
           <div className="bg-slate-50 border border-slate-200 rounded-xl p-4 space-y-3">

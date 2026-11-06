@@ -1,11 +1,11 @@
 import {SearchableSelect} from './SearchableSelect';
 import React,{useState} from 'react';
 import type {ProcessTask,Stage,User} from '../types';
-import {withAdministrativeCsvProvenance,associatedCsvTask,csvDuplicateKeys,csvNumericValue,csvHeaderKey,type AdministrativeCsvPreview as Preview,type CsvAmountMeaning} from '../utils/administrativeCsv';
+import {withAdministrativeCsvProvenance,associatedCsvTask,csvDuplicateKeys,csvNumericValue,csvHeaderKey,csvImportRowErrors,type CsvImportCategory,type AdministrativeCsvPreview as Preview,type CsvAmountMeaning} from '../utils/administrativeCsv';
 import {getAdministrativeRefund} from '../utils/refundDeductions';
 const brl=(n:number)=>n.toLocaleString('pt-BR',{style:'currency',currency:'BRL'});
-type Props={preview:Preview;stages:Stage[];actor:User;existing:ProcessTask[];onImport:(tasks:ProcessTask[])=>Promise<number>;onCancel:()=>void};
-export function AdministrativeCsvPreview({preview,stages,actor,existing,onImport,onCancel}:Props){
+type Props={preview:Preview;stages:Stage[];actor:User;existing:ProcessTask[];onImport:(tasks:ProcessTask[])=>Promise<number>;onCancel:()=>void;categoryOverride?:CsvImportCategory|null};
+export function AdministrativeCsvPreview({preview,stages,actor,existing,onImport,onCancel,categoryOverride=null}:Props){
  const [meaning,setMeaning]=useState<CsvAmountMeaning>('sourceValues');
  const operational=stages.filter(s=>!s.isFinal&&!s.isCanceled&&!s.isPaymentStage&&!s.isApprovalStage);
  const [stageId,setStageId]=useState(operational.find(s=>s.isInitial)?.id||operational[0]?.id||'');
@@ -14,10 +14,10 @@ export function AdministrativeCsvPreview({preview,stages,actor,existing,onImport
  const stage=operational.find(s=>s.id===stageId);
  const groups=new Map<string,typeof preview.rows>();
  for(const row of preview.rows){const key=csvHeaderKey(row.key);groups.set(key,[...(groups.get(key)||[]),row]);}
- const selected=preview.rows.filter(row=>!row.errors.length&&!imported.includes(row.line)&&((groups.get(csvHeaderKey(row.key))?.length||0)===1||choices[csvHeaderKey(row.key)]===row.line));
+ const selected=preview.rows.filter(row=>!csvImportRowErrors(row,categoryOverride).length&&!imported.includes(row.line)&&((groups.get(csvHeaderKey(row.key))?.length||0)===1||choices[csvHeaderKey(row.key)]===row.line));
  const conversionErrors:string[]=[];
  const tasks=stage?selected.flatMap(row=>{
-  try{return [withAdministrativeCsvProvenance(associatedCsvTask(row,preview.headers,stage,actor,meaning),preview,row)];
+  try{return [withAdministrativeCsvProvenance(associatedCsvTask(row,preview.headers,stage,actor,meaning,undefined,categoryOverride),preview,row)];
   }catch(e){conversionErrors.push((e as Error).message);return [];}
  }):[];
  const duplicates=new Set(csvDuplicateKeys(tasks,existing));
@@ -27,10 +27,10 @@ export function AdministrativeCsvPreview({preview,stages,actor,existing,onImport
  const submit=async()=>{
   if(busy||!stage||!batch.length||negative.length)return;
   setBusy(true);setError('');
-  try{await onImport(batch);setImported(previous=>[...previous,...batch.map(t=>t.csvImport!.line!)]);}catch(e){setError(e instanceof Error?e.message:String(e));}finally{setBusy(false);}
+  try{const created=await onImport(batch);if(created!==batch.length)throw Error(`Importação parcial: ${created} de ${batch.length} registros informados como salvos. Confira antes de repetir.`);setImported(previous=>[...previous,...batch.map(t=>t.csvImport!.line!)]);}catch(e){setError(e instanceof Error?e.message:String(e));}finally{setBusy(false);}
  };
  const downloadReview=()=>{
-  const rows=[['Linha','Pendências',...preview.headers],...preview.rows.filter(r=>!imported.includes(r.line)).map(r=>[String(r.line),[...r.errors,...r.warnings].join(' | '),...r.raw])];
+  const rows=[['Linha','Pendências',...preview.headers],...preview.rows.filter(r=>!imported.includes(r.line)).map(r=>[String(r.line),[...csvImportRowErrors(r,categoryOverride),...r.warnings].join(' | '),...r.raw])];
   const csv=rows.map(r=>r.map(v=>'"'+v.replace(/"/g,'""')+'"').join(';')).join('\r\n');
   const url=URL.createObjectURL(new Blob(['\uFEFF'+csv],{type:'text/csv;charset=utf-8'})),a=document.createElement('a');a.href=url;a.download='flowtask-revisao-importacao.csv';a.click();URL.revokeObjectURL(url);
  };
@@ -42,18 +42,22 @@ export function AdministrativeCsvPreview({preview,stages,actor,existing,onImport
   <p className="text-xs text-slate-600">Somente dados disponíveis são aproveitados. Dados ausentes ou inválidos ficam pendentes. Não são criados pagamentos, aprovações, parcelas ou datas externas que não constem do arquivo.</p>
   <label className="block text-sm font-semibold">Tratamento dos valores<SearchableSelect aria-label="Significado do valor do distrato" disabled={busy} value={meaning} onChange={e=>setMeaning(e.target.value as CsvAmountMeaning)} className="mt-1 block w-full rounded border p-2"><option value="sourceValues">Preservar os valores do arquivo, sem recalcular</option><option value="beforeCharges">Recalcular: valor do distrato é base antes de IPTU/custas</option><option value="finalRefund">Recalcular: valor do distrato é saldo final</option></SearchableSelect></label>
   <label className="block text-sm font-semibold">Etapa de entrada no FLOWTASK<SearchableSelect aria-label="Etapa de entrada da importação" disabled={busy} value={stageId} onChange={e=>setStageId(e.target.value)} className="mt-1 block w-full rounded border p-2"><option value="">Selecione a etapa</option>{operational.map(s=><option key={s.id} value={s.id}>{s.name}</option>)}</SearchableSelect></label>
-  {[...groups].filter(([,rows])=>rows.length>1).map(([key,rows])=><label key={key} className="block rounded border border-amber-200 bg-amber-50 p-2 text-xs">Chave repetida {rows[0].key}: escolha uma ocorrência (as outras ficam preservadas como referência)<SearchableSelect aria-label={`Ocorrência da chave ${rows[0].key}`} value={choices[key]||''} disabled={busy} onChange={e=>setChoices(previous=>({...previous,[key]:Number(e.target.value)}))} className="mt-1 block w-full rounded border p-2"><option value="">Não importar este grupo por enquanto</option>{rows.map(row=><option key={row.line} value={row.line} disabled={!!row.errors.length}>Linha {row.line} — {row.values[csvHeaderKey('NOME DO CLIENTE')]||'Cliente não informado'} — Provisionado: {row.values[csvHeaderKey('VALOR A SER PROVISIONADO')]||'não informado'}{row.errors.length?' — pendente':''}</option>)}</SearchableSelect></label>)}
+  {[...groups].filter(([,rows])=>rows.length>1).map(([key,rows])=><label key={key} className="block rounded border border-amber-200 bg-amber-50 p-2 text-xs">Chave repetida {rows[0].key}: escolha uma ocorrência (as outras ficam preservadas como referência)<SearchableSelect aria-label={`Ocorrência da chave ${rows[0].key}`} value={choices[key]||''} disabled={busy} onChange={e=>setChoices(previous=>({...previous,[key]:Number(e.target.value)}))} className="mt-1 block w-full rounded border p-2"><option value="">Não importar este grupo por enquanto</option>{rows.map(row=><option key={row.line} value={row.line} disabled={!!csvImportRowErrors(row,categoryOverride).length}>Linha {row.line} — {row.values[csvHeaderKey('NOME DO CLIENTE')]||'Cliente não informado'} — Provisionado: {row.values[csvHeaderKey('VALOR A SER PROVISIONADO')]||'não informado'}{csvImportRowErrors(row,categoryOverride).length?' — pendente':''}</option>)}</SearchableSelect></label>)}
   <details><summary className="cursor-pointer text-sm font-semibold text-blue-800">Ver associação de todas as colunas ({preview.associations.length})</summary><div className="max-h-64 overflow-auto"><table className="w-full text-left text-xs"><thead><tr><th className="p-2">Coluna do CSV</th><th className="p-2">Campo no FLOWTASK</th></tr></thead><tbody>{preview.associations.map((item,i)=><tr key={i} className="border-t"><td className="p-2">{item.header}</td><td className="p-2">{item.destination}</td></tr>)}</tbody></table></div></details>
-  <div className="max-h-96 space-y-2 overflow-auto">{preview.rows.map(row=>{
+  <div className="max-h-96 space-y-2 overflow-auto">{preview.rows.slice(0,200).map(row=>{
    const get=(name:string)=>row.values[csvHeaderKey(name)]||'',task=tasks.find(t=>t.csvImport?.line===row.line),refund=task?getAdministrativeRefund(task):null;
+   const effectiveErrors=csvImportRowErrors(row,categoryOverride);
    return <article key={row.line} className="rounded border p-3 text-xs"><p className="font-bold">Linha {row.line}: {row.key||'Sem chave'} · {get('NOME DO CLIENTE')||'Cliente não informado'} · Venda {get('VENDA')||'não informada'}</p><p>{get('TIPO DO DISTRATO')||'Tipo não informado'} · {get('LOTEAMENTO')} · {get('IDENTIFICADOR')}</p>
+    <p className="font-semibold text-indigo-900">Categoria de destino: {categoryOverride||row.category||'Não identificada'}</p>
+    {categoryOverride&&categoryOverride!==row.category&&<p className="text-amber-800">Categoria do arquivo: {row.category||'não identificada'}. Original preservado.</p>}
     <p>Distrato: {get('VALOR DO DISTRATO')||'não informado'} · IPTU: {get('IPTU EM ABERTO (CLIENTE)')||'não informado'} · Custas: {get('VALOR DAS CUSTAS')||'não informado'} · Provisionado: {get('VALOR A SER PROVISIONADO')||'não informado'}</p>
     {refund&&meaning!=='sourceValues'&&<p>Provisionado recalculado: {brl(refund.finalAmount)}</p>}
     {imported.includes(row.line)&&<p className="font-bold text-emerald-800">Importado.</p>}
-    {!!row.errors.length&&<ul className="list-disc pl-4 text-red-800">{row.errors.map((message,i)=><li key={i}>{message}</li>)}</ul>}
+    {!!effectiveErrors.length&&<ul className="list-disc pl-4 text-red-800">{effectiveErrors.map((message,i)=><li key={i}>{message}</li>)}</ul>}
     <ul className="list-disc pl-4 text-amber-900">{row.warnings.map((warning,i)=><li key={i}>{warning}</li>)}</ul>
    </article>;
   })}</div>
+  {preview.rows.length>200&&<p className="text-xs text-slate-600">Exibindo as primeiras 200 linhas na prévia; as demais seguem disponíveis nos lotes e no CSV de pendências.</p>}
   {!!duplicates.size&&<p role="status" className="text-xs text-amber-900">Já existentes, preservados: {[...duplicates].join(', ')}. As demais chaves podem ser importadas.</p>}
   {!!conversionErrors.length&&<p role="alert" className="text-xs text-red-700">{conversionErrors.join(' ')}</p>}
   {!!negative.length&&<p role="alert" className="text-xs text-red-700">Há saldo recalculado negativo. Use preservar valores do arquivo ou confira os lançamentos.</p>}
