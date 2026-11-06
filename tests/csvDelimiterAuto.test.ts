@@ -57,5 +57,7 @@ const uploader=readFileSync('src/components/GoogleSheetsModal.tsx','utf8');
 assert.match(uploader,/const parsedRows=readAdministrativeCsv\(text,csvSeparator\)/);
 assert.match(uploader,/if \(parsedRows\.length <= 1\)/);
 assert.doesNotMatch(uploader,/const rows = parseCSV\(text\)/,'A prévia não deve usar um segundo parser limitado a vírgula');
-assert.match(uploader,/cabeçalhos não correspondem ao modelo administrativo ou ao backup FLOWTASK/);
+assert.match(uploader,/setCsvSource\(\{text,separator:csvSeparator\}\)/,'CSV com cabeçalhos diferentes deve abrir o mapeamento manual');
+assert.match(uploader,/CsvColumnMappingPreview/,'A importação deve apresentar os dois campos de associação');
+assert.doesNotMatch(uploader,/cabeçalhos não correspondem ao modelo administrativo ou ao backup FLOWTASK/,'Não rejeitar cabeçalhos externos conhecidos apenas por não serem do modelo');
 console.log('CSV: autoidentificação de separador pelo cabeçalho real, preâmbulos, campos com vírgulas, backups, codificação e diagnóstico OK.');
