@@ -23,9 +23,11 @@ export function BoletoReceitaRenamer({task,userId,tasks=[]}:{
  tasks?:ProcessTask[];
 }){
  const draftScope='comment-generator:boleto-receita:'+(task?.id||'sem-processo');
- const [fields,setFields]=useSessionDraftState<BoletoReceitaNameFields>(
+ const [savedFields,setFields]=useSessionDraftState<BoletoReceitaNameFields>(
   userId,draftScope,'fields',()=>initialFields(task),
  );
+ // Rascunhos de versões antigas não contêm o tipo de receita; completar sem perder dados.
+ const fields={...initialFields(task),...savedFields};
  const [message,setMessage]=useState('');
  const catalog=useFormCatalog();
  const obraOptions=boletoObraOptions(tasks,catalog.options.enterprise||[],fields.obra);
