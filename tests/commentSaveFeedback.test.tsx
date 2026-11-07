@@ -40,7 +40,7 @@ const municipal=readFileSync('src/components/MunicipalTitleFeeGenerator.tsx','ut
 assert.match(municipal,/setSaveFeedback\(success/);
 assert.match(municipal,/<CommentSaveNotice feedback=\{saveFeedback\} onClose=/);
 assert.match(municipal,/const success=onSaveAllGeneratedComments\(task\.id,entries\)/);
-assert.match(municipal,/Salvar todos os 4 textos no processo/);
+assert.match(municipal,/Salvar todos os \{savedEntries\.length\} textos no processo/,'O total acompanha a inclusão opcional da renomeação do boleto');
 assert.match(municipal,/try\{/);
 const parent=readFileSync('src/App.tsx','utf8');
 assert.match(parent,/if\(!canEditProcess\(currentUser\)\)return false;/,'Não declarar sucesso se não há permissão');
