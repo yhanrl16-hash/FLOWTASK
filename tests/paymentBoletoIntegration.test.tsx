@@ -33,6 +33,12 @@ for(const label of ['Renomeação dos boletos — no mesmo pagamento','Venciment
 for(const duplicate of ['Ano inicial do boleto no pagamento','Ano final do boleto no pagamento','Obra do boleto no pagamento','Tipo de receita do boleto no pagamento']){
  assert.ok(!html.includes(duplicate),'Não duplicar no boleto campo do formulário: '+duplicate);
 }
+const headerIndex=html.indexOf('Dados compartilhados para comentários');
+const saveIndex=html.indexOf('Salvar todos os comentários');
+const previewsIndex=html.indexOf('Comentário público');
+const boletoIndex=html.indexOf('Renomeação dos boletos — no mesmo pagamento');
+assert.ok(headerIndex>=0&&saveIndex>headerIndex&&previewsIndex>saveIndex&&boletoIndex>previewsIndex,
+ 'Renomeação deve ficar depois das prévias dos comentários, sem repetir informações.');
 assert.match(html,/>Salvar todos os 4 textos no processo<\/button>/,'Sem boleto preenchido, preservar os quatro textos históricos.');
 assert.match(html,/disabled=""[^>]*>Copiar nome do boleto<\/button>/,'Sem vencimento explícito, nome não pode ser copiado.');
 assert.equal(workCodeFromPaymentLoteamento('LAGUNA I (LAGUN)',task),'LAGUN');
