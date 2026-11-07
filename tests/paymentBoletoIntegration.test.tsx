@@ -21,7 +21,7 @@ assert.equal(buildPaymentBoletoName(payment,details,task),
  'BOLETO QD 12 LT 03 A5 RECEITA IPTU E LIXO 2025 A 2026 VENC 10-12-2026');
 const withDetails={...details,receitaTipo:'IPTU',anoInicial:'2026',anoFinal:'2026',complemento:'2ª via / parcela 03'};
 assert.equal(buildPaymentBoletoName(payment,withDetails,task),
- 'BOLETO QD 12 LT 03 A5 RECEITA IPTU 2026 VENC 10-12-2026 - 2ª VIA PARCELA 03');
+ 'BOLETO QD 12 LT 03 A5 RECEITA IPTU 2026 VENC 10-12-2026 - 2A VIA PARCELA 03');
 assert.throws(()=>buildPaymentBoletoName(payment,{...details,vencimento:'2026-02-30'},task),/vencimento|Data de vencimento inválida/);
 assert.throws(()=>buildPaymentBoletoName(payment,{...details,anoFinal:'2024'},task),/anterior/);
 assert.throws(()=>buildPaymentBoletoName(payment,{...details,complemento:'x'.repeat(81)},task),/máximo de 80/);
