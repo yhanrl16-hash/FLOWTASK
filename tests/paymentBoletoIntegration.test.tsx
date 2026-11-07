@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import {readFileSync} from 'node:fs';
 import React from 'react';
 import {renderToStaticMarkup} from 'react-dom/server';
 import {MunicipalTitleFeeGenerator} from '../src/components/MunicipalTitleFeeGenerator';
@@ -50,13 +51,26 @@ assert.ok(headerIndex>=0&&saveIndex>headerIndex&&previewsIndex>saveIndex&&boleto
 assert.match(html,/>Salvar todos os 4 textos no processo<\/button>/,'Sem boleto preenchido, preservar textos originais.');
 assert.match(html,/disabled=""[^>]*>Copiar nome do boleto<\/button>/,'Sem pagamento, nome não pode ser copiado.');
 
-for(const [label,shade] of [
- ['Comentário público','sky'],['Histórico contábil — A pagar (36)','amber'],
- ['Histórico contábil — Pago (24)','emerald'],['Modelo de renomeação do arquivo','violet']
+for(const [label,kind] of [
+ ['Comentário público','publico'],['Histórico contábil — A pagar (36)','aPagar'],
+ ['Histórico contábil — Pago (24)','pago'],['Modelo de renomeação do arquivo','arquivo']
 ] as const){
- assert.ok(html.includes('Caixa de texto — '+label),'Uma caixa distinta para '+label);
- assert.ok(html.includes('border-'+shade+'-500/70'),'Prévia deve ter cor '+shade);
+ assert.ok(html.includes('Caixa de texto — '+label),'Caixa distinta para '+label);
+ assert.ok(html.includes('data-preview-kind="'+kind+'"'),'Identidade visual para '+label);
 }
-assert.ok(html.includes('border-fuchsia-500/70'),'Renomeação do boleto tem cor separada.');
+assert.ok(html.includes('data-preview-kind="iptu"'),'Modelo de IPTU também tem cor específica.');
+assert.ok(html.includes('data-preview-kind="boleto"'),'Renomeação do boleto tem cor específica.');
+assert.ok(html.includes('ft-payment-comment-preview'),'As prévias usam estilos semânticos, não somente utilitários.');
+const css=readFileSync(new URL('../src/index.css',import.meta.url),'utf8');
+for(const kind of ['publico','aPagar','pago','arquivo','iptu','boleto']){
+ assert.ok(css.includes('[data-preview-kind="'+kind+'"]'),'Há uma paleta CSS para '+kind);
+}
+for(const prop of [
+ 'background:var(--ft-payment-card) !important;',
+ 'background:var(--ft-payment-preview) !important;',
+ 'border:2px solid var(--ft-payment-border) !important;'
+]){
+ assert.ok(css.includes(prop),'O tema Glassy não deve sobrescrever as cores: '+prop);
+}
 assert.equal((html.match(/aria-label="Caixa de texto — /g)||[]).length,4,'Quatro caixas coloridas de comentários.');
 console.log('Gerador de Comentários: 4 prévias com cores distintas, boleto colorido e data de pagamento sem duplicação OK.');
