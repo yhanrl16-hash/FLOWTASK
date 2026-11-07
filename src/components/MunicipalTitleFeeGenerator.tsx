@@ -16,6 +16,15 @@ import {
 } from '../utils/municipalTransferFee';
 import type {MunicipalFeeField} from '../utils/municipalTransferFee';
 
+
+/** Diferencia visualmente cada um dos quatro textos no tema escuro. */
+const OUTPUT_PREVIEW_COLORS={
+ publico:{card:'border-2 border-sky-500/70 bg-sky-950/45',title:'text-sky-100',preview:'border-sky-500/70 bg-sky-950/80 text-sky-50',button:'bg-sky-700 hover:bg-sky-600',ready:'text-sky-200'},
+ aPagar:{card:'border-2 border-amber-500/70 bg-amber-950/45',title:'text-amber-100',preview:'border-amber-500/70 bg-amber-950/80 text-amber-50',button:'bg-amber-700 hover:bg-amber-600',ready:'text-amber-200'},
+ pago:{card:'border-2 border-emerald-500/70 bg-emerald-950/45',title:'text-emerald-100',preview:'border-emerald-500/70 bg-emerald-950/80 text-emerald-50',button:'bg-emerald-700 hover:bg-emerald-600',ready:'text-emerald-200'},
+ arquivo:{card:'border-2 border-violet-500/70 bg-violet-950/45',title:'text-violet-100',preview:'border-violet-500/70 bg-violet-950/80 text-violet-50',button:'bg-violet-700 hover:bg-violet-600',ready:'text-violet-200'},
+} as const;
+
 /**
  * The municipal transfer-fee model provides four independent outputs with
  * shared, editable variables. Does not persist or execute actual payments.
@@ -193,27 +202,29 @@ export function MunicipalTitleFeeGenerator({task,tasks=[],userId,onSaveAllGenera
    </button>
   </div>
   <div className="grid gap-4 lg:grid-cols-2">
-   {outputs.map(item=><section key={item.id} className="min-w-0 space-y-3 rounded-xl border border-slate-200 bg-white p-4 shadow-sm">
+   {outputs.map(item=>{
+    const color=OUTPUT_PREVIEW_COLORS[item.id];
+    return <section key={item.id} aria-label={'Caixa de texto — '+item.label} className={`min-w-0 space-y-3 rounded-xl p-4 shadow-sm ${color.card}`}>
      <div className="flex flex-wrap items-start justify-between gap-2">
-      <h3 className="text-sm font-bold text-slate-800">{item.label}{prefeitura?.codigo?` — CÓD. ${prefeitura.codigo}`:''}{task?.clientName?.trim()?` — ${task.clientName.trim()}`:''}</h3>
+      <h3 className={`text-sm font-bold ${color.title}`}>{item.label}{prefeitura?.codigo?` — CÓD. ${prefeitura.codigo}`:''}{task?.clientName?.trim()?` — ${task.clientName.trim()}`:''}</h3>
       <button
        type="button"
        onClick={()=>void copy(item.label,item.text)}
        title={`Copiar ${item.label.toLowerCase()} disponível na prévia`}
-       className="rounded-lg bg-indigo-700 px-3 py-2 text-xs font-bold text-white hover:bg-indigo-600 disabled:cursor-not-allowed disabled:opacity-40">
+       className={`rounded-lg px-3 py-2 text-xs font-bold text-white disabled:cursor-not-allowed disabled:opacity-40 ${color.button}`}>
        {item.id==='arquivo'?'Copiar nome do arquivo':'Copiar texto'}
       </button>
 
      </div>
-     <pre className="min-h-24 whitespace-pre-wrap break-words rounded-lg border border-slate-500 bg-slate-950 p-3 font-mono text-xs leading-6 text-emerald-200">{item.text}</pre>
+     <pre aria-label={'Prévia do texto — '+item.label} className={`min-h-24 whitespace-pre-wrap break-words rounded-lg border p-3 font-mono text-xs leading-6 ${color.preview}`}>{item.text}</pre>
      {item.missing.length>0
-      ? <p className="text-xs leading-5 text-amber-800">Confira os valores informados: {item.missing.map(key=>MUNICIPAL_FEE_FIELDS.find(f=>f.key===key)?.label||key).join(' · ')}.</p>
-      : <p className="text-xs font-semibold text-emerald-700">{item.text.trim()?'Texto pronto para conferência e cópia.':'Preencha os dados que deseja incluir no texto.'}</p>}
-    </section>)}
+      ? <p className="text-xs leading-5 text-amber-200">Confira os valores informados: {item.missing.map(key=>MUNICIPAL_FEE_FIELDS.find(f=>f.key===key)?.label||key).join(' · ')}.</p>
+      : <p className={`text-xs font-semibold ${color.ready}`}>{item.text.trim()?'Texto pronto para conferência e cópia.':'Preencha os dados que deseja incluir no texto.'}</p>}
+    </section>})}
   </div>
-  <section aria-label="Renomeação de boletos integrada ao pagamento" className="space-y-3 rounded-xl border border-indigo-300 bg-white p-4 sm:p-5">
+  <section aria-label="Renomeação de boletos integrada ao pagamento" className="space-y-3 rounded-xl border-2 border-fuchsia-500/70 bg-fuchsia-950/40 p-4 sm:p-5">
    <div>
-    <h3 className="text-sm font-bold text-indigo-950">Renomeação dos boletos — no mesmo pagamento</h3>
+    <h3 className="text-sm font-bold text-fuchsia-100">Renomeação dos boletos — no mesmo pagamento</h3>
     <p className="mt-1 text-xs leading-5 text-slate-600">O nome é gerado automaticamente com a obra vinculada ao loteamento, a natureza da receita, o período, a quadra e o lote informados acima. Para corrigir esses dados, altere apenas o campo original. O vencimento do nome do boleto é a Data de pagamento acima.</p>
    </div>
    <div className="grid gap-3 sm:grid-cols-2">
@@ -227,7 +238,7 @@ export function MunicipalTitleFeeGenerator({task,tasks=[],userId,onSaveAllGenera
    </div>
    <div className="space-y-2">
     <h4 className="text-xs font-bold text-indigo-950">Prévia da renomeação do boleto</h4>
-    <pre aria-label="Nome do boleto no pagamento" className="whitespace-pre-wrap break-words rounded-xl bg-slate-950 p-3 font-mono text-xs leading-6 text-emerald-200">{boletoResult.name||'Informe a Data de pagamento e os dados necessários no formulário acima para gerar o nome.'}</pre>
+    <pre aria-label="Nome do boleto no pagamento" className="whitespace-pre-wrap break-words rounded-xl border border-fuchsia-500/70 bg-fuchsia-950/75 p-3 font-mono text-xs leading-6 text-fuchsia-50">{boletoResult.name||'Informe a Data de pagamento e os dados necessários no formulário acima para gerar o nome.'}</pre>
     {boletoResult.error&&<p role="alert" className="text-xs text-amber-900">{boletoResult.error}</p>}
     <p className="text-xs text-slate-600">{boletoResult.name?'O nome acima será incluído no mesmo salvamento dos comentários.':'Sem nome válido de boleto, somente os quatro textos originais são salvos.'} O anexo não é renomeado automaticamente; preserve a extensão original (.pdf, por exemplo).</p>
     <button type="button" disabled={!boletoResult.name} onClick={()=>void copy('Nome do boleto',boletoResult.name)} className="rounded-lg bg-indigo-700 px-3 py-2 text-xs font-bold text-white disabled:cursor-not-allowed disabled:opacity-40">Copiar nome do boleto</button>
