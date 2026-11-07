@@ -1,6 +1,6 @@
 import {SearchableSelect} from './SearchableSelect';
 import {BOLETO_RECEITA_SETTINGS_EVENT,loadBoletoReceitaSettings} from '../utils/boletoReceitaSettings';
-import {buildPaymentBoletoName,emptyPaymentBoletoFields,paymentBoletoAttempted,paymentBoletoValues,type PaymentBoletoFields} from '../utils/paymentBoletoName';
+import {buildPaymentBoletoName,emptyPaymentBoletoFields,paymentBoletoAttempted,type PaymentBoletoFields} from '../utils/paymentBoletoName';
 import {CommentSupplierSelect} from './CommentSupplierSelect';
 import {CommentSaveNotice,type CommentSaveFeedback} from './CommentSaveNotice';
 import {addCommentSupplier,commentSupplierOptions,loadCommentSuppliers,saveCommentSuppliers} from '../utils/commentSuppliers';
