@@ -200,7 +200,7 @@ export function MunicipalTitleFeeGenerator({task,tasks=[],userId,onSaveAllGenera
           <input
            aria-label={field.label}
            type={field.type||'text'}
-           inputMode={field.key==='valor'?'decimal':undefined}
+           inputMode={undefined}
            value={values[field.key]}
            onChange={event=>change(field.key,event.target.value)}
            placeholder={field.placeholder}
