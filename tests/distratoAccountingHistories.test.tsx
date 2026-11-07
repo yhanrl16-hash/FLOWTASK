@@ -19,7 +19,7 @@ assert.equal(sample[1].text,text,'Histórico Pago mantém o mesmo cabeçalho VAL
 assert.equal(sample[0].label,'Histórico contábil — A pagar (36)');
 assert.equal(sample[1].label,'Histórico contábil — Pago (24)');
 assert.doesNotMatch(text,/LOTEAMENTO LOTEAMENTO/);
-assert.match(text,/\[PGTO_NUMNF\] - \[PGTO_NOMEFORNECEDOR\]/,'Tokens para integração contábil não devem ser preenchidos com dados inventados.');
+assert.match(text,/\[pgto_NumNF\] - \[pgto_NomeFornecedor\]/,'Tokens para integração contábil não devem ser preenchidos com dados inventados.');
 assert.deepEqual(buildDistratoAccountingHistories({}).map(item=>item.text),['',''],'Imóvel sem identificação não produz histórico falso.');
 const partial=buildDistratoAccountingHistories({quadra:'QD. 107',lote:'LOTE 11'});
 assert.match(partial[0].text,/QUADRA 107, LOTE 11$/);
