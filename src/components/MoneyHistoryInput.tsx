@@ -19,14 +19,22 @@ export function MoneyHistoryInput({label,value,onChange,userId,scope,fieldKey,pl
  const [expression,setExpression]=useState('');
  const [error,setError]=useState('');
  const remembered=useRef(value);
+ const latestComplete=useRef(value);
  const remember=(raw:string)=>{if(raw.trim()&&parseBRL(raw)!==null)setSaved(prev=>addRecentMoneyValue(Array.isArray(prev)?prev:[],raw));};
  const change=(next:string)=>{
-  // Ao apagar a célula, guarda o último valor completo, não cada tecla digitada.
-  if(!next.trim())remember(remembered.current);
+  // Reter o maior valor já digitado nesta edição, mesmo se a célula for apagada
+  // com Backspace sem que o usuário tenha saído do campo.
+  if(next.trim()&&parseBRL(next)!==null&&next.trim().length>=latestComplete.current.trim().length){
+   latestComplete.current=next;
+  }
+  if(!next.trim()){
+   remember(latestComplete.current||remembered.current);
+   latestComplete.current='';
+  }
   onChange(next);
  };
  const finish=()=>{
-  if(value.trim()){remember(value);remembered.current=value;}
+  if(value.trim()){remember(value);remembered.current=value;latestComplete.current=value;}
   onBlur?.();
  };
  const calculate=()=>{
@@ -37,7 +45,7 @@ export function MoneyHistoryInput({label,value,onChange,userId,scope,fieldKey,pl
   <div className="flex items-stretch gap-1">
    <input aria-label={label} type="text" inputMode="decimal" value={value} placeholder={placeholder}
     className={className||'min-w-0 w-full flex-1 rounded-lg border border-slate-400 bg-white px-2 py-2 text-sm text-slate-900'}
-    onFocus={()=>{remembered.current=value;}}
+    onFocus={()=>{remembered.current=value;latestComplete.current=value;}}
     onChange={event=>change(event.target.value)}
     onBlur={finish}
     onKeyDown={event=>{if(event.key==='Enter'){event.preventDefault();event.currentTarget.blur();onEnter?.();}}}/>
