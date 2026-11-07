@@ -3,7 +3,7 @@ import React from 'react';
 import {renderToStaticMarkup} from 'react-dom/server';
 import {MunicipalTitleFeeGenerator} from '../src/components/MunicipalTitleFeeGenerator';
 import {defaultMunicipalFeeValues} from '../src/utils/municipalTransferFee';
-import {buildPaymentBoletoName,boletoYearsFromPeriod,emptyPaymentBoletoFields,paymentBoletoAttempted,paymentBoletoValues} from '../src/utils/paymentBoletoName';
+import {buildPaymentBoletoName,boletoYearsFromPeriod,emptyPaymentBoletoFields,paymentBoletoAttempted,paymentBoletoValues,workCodeFromPaymentLoteamento} from '../src/utils/paymentBoletoName';
 import type {ProcessTask} from '../src/types';
 
 const task={id:'payment-boleto-test',clientName:'CLIENTE EXEMPLO',enterprise:'A5',quadra:'12',lote:'03'} as ProcessTask;
@@ -19,16 +19,26 @@ const details={...base,vencimento:'2026-12-10'};
 assert.equal(paymentBoletoAttempted(details),true);
 assert.equal(buildPaymentBoletoName(payment,details,task),
  'BOLETO QD 12 LT 03 A5 RECEITA IPTU E LIXO 2025 A 2026 VENC 10-12-2026');
-const withDetails={...details,receitaTipo:'IPTU',anoInicial:'2026',anoFinal:'2026',complemento:'2ª via / parcela 03'};
-assert.equal(buildPaymentBoletoName(payment,withDetails,task),
+const withDetails={...details,complemento:'2ª via / parcela 03'};
+const editedPayment={...payment,descricaoTaxa:'IPTU',ano:'2026'};
+assert.equal(buildPaymentBoletoName(editedPayment,withDetails,task),
  'BOLETO QD 12 LT 03 A5 RECEITA IPTU 2026 VENC 10-12-2026 - 2A VIA PARCELA 03');
 assert.throws(()=>buildPaymentBoletoName(payment,{...details,vencimento:'2026-02-30'},task),/vencimento|Data de vencimento inválida/);
-assert.throws(()=>buildPaymentBoletoName(payment,{...details,anoFinal:'2024'},task),/anterior/);
+assert.throws(()=>buildPaymentBoletoName({...payment,ano:'2026 A 2024'},details,task),/anterior/);
 assert.throws(()=>buildPaymentBoletoName(payment,{...details,complemento:'x'.repeat(81)},task),/máximo 80/);
 const html=renderToStaticMarkup(<MunicipalTitleFeeGenerator task={task} userId="unit-payment-boleto" onSaveAllGeneratedComments={()=>true}/>);
-for(const label of ['Renomeação dos boletos — no mesmo pagamento','Vencimento do boleto no pagamento','Ano inicial do boleto no pagamento','Ano final do boleto no pagamento','Obra do boleto no pagamento','Tipo de receita do boleto no pagamento','Complemento do nome do boleto','Copiar nome do boleto']){
+for(const label of ['Renomeação dos boletos — no mesmo pagamento','Vencimento do boleto no pagamento','Complemento do nome do boleto','Copiar nome do boleto']){
  assert.ok(html.includes(label),'Campo integrado na área de pagamento: '+label);
+}
+for(const duplicate of ['Ano inicial do boleto no pagamento','Ano final do boleto no pagamento','Obra do boleto no pagamento','Tipo de receita do boleto no pagamento']){
+ assert.ok(!html.includes(duplicate),'Não duplicar no boleto campo do formulário: '+duplicate);
 }
 assert.match(html,/>Salvar todos os 4 textos no processo<\/button>/,'Sem boleto preenchido, preservar os quatro textos históricos.');
 assert.match(html,/disabled=""[^>]*>Copiar nome do boleto<\/button>/,'Sem vencimento explícito, nome não pode ser copiado.');
-console.log('Pagamento com renomeação integrada: dados comuns, anos, vencimento independente, complemento e prévia segura OK.');
+assert.equal(workCodeFromPaymentLoteamento('LAGUNA I (LAGUN)',task),'LAGUN');
+assert.equal(buildPaymentBoletoName({...payment,loteamento:'LAGUNA I (LAGUN)'},details,task),
+ 'BOLETO QD 12 LT 03 LAGUN RECEITA IPTU E LIXO 2025 A 2026 VENC 10-12-2026');
+assert.equal(paymentBoletoValues({...payment,descricaoTaxa:'LIXO',ano:'2026'},details,task).receitaTipo,'LIXO');
+assert.equal(paymentBoletoValues({...payment,descricaoTaxa:'LIXO',ano:'2026'},details,task).receitaAnoInicial,'2026');
+assert.deepEqual(emptyPaymentBoletoFields(),{vencimento:'',complemento:''});
+console.log('Boleto sem dados duplicados: obra a partir do loteamento, natureza e período compartilhados, vencimento independente OK.');
