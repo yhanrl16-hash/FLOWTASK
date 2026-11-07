@@ -24,7 +24,7 @@ assert.equal(buildPaymentBoletoName(payment,withDetails,task),
  'BOLETO QD 12 LT 03 A5 RECEITA IPTU 2026 VENC 10-12-2026 - 2A VIA PARCELA 03');
 assert.throws(()=>buildPaymentBoletoName(payment,{...details,vencimento:'2026-02-30'},task),/vencimento|Data de vencimento inválida/);
 assert.throws(()=>buildPaymentBoletoName(payment,{...details,anoFinal:'2024'},task),/anterior/);
-assert.throws(()=>buildPaymentBoletoName(payment,{...details,complemento:'x'.repeat(81)},task),/máximo de 80/);
+assert.throws(()=>buildPaymentBoletoName(payment,{...details,complemento:'x'.repeat(81)},task),/máximo 80/);
 const html=renderToStaticMarkup(<MunicipalTitleFeeGenerator task={task} userId="unit-payment-boleto" onSaveAllGeneratedComments={()=>true}/>);
 for(const label of ['Renomeação dos boletos — no mesmo pagamento','Vencimento do boleto no pagamento','Ano inicial do boleto no pagamento','Ano final do boleto no pagamento','Obra do boleto no pagamento','Tipo de receita do boleto no pagamento','Complemento do nome do boleto','Copiar nome do boleto']){
  assert.ok(html.includes(label),'Campo integrado na área de pagamento: '+label);
