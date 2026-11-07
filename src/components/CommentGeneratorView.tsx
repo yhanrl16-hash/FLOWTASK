@@ -11,6 +11,7 @@ import {integerExtenso,moneyExtenso,parseBRL,describeInstallments} from '../util
 import {simulateInstallmentMaintenance} from '../utils/installmentMaintenance';
 import {loadInstallmentMaintenance} from '../utils/loadInstallmentMaintenance';
 import {finalCommentText} from '../utils/finalCommentText';
+import {buildDistratoAccountingHistories} from '../utils/distratoAccountingHistories';
 import {buildUnilateralIptuComment,formatCommentBRL,reconcileCommentAmount} from '../utils/financialCommentPreview';
 import {VARIABLES,loadAdvancedSettings,renderConfiguredTemplate,configuredGeneratorTemplate} from '../services/advancedSettings';
 import {GENERATOR_COMMENT_MODELS,generatorModelDefault} from '../utils/generatorCommentCatalog';
@@ -33,13 +34,18 @@ export const CommentGeneratorView:React.FC<{tasks:ProcessTask[];userId:string;is
    setSaveFeedback({type:'error',message:'Corrija a diferença entre o valor total e a soma das parcelas antes de salvar.'});
    return;
   }
-  if(!selected||!onSaveGeneratedComment||!output.trim()){
-   setSaveFeedback({type:'error',message:'Selecione um processo e preencha o texto para salvar.'});
+  if(!selected||!onSaveAllGeneratedComments||!output.trim()||accountingHistoryOutputs.some(item=>!item.text.trim())){
+   setSaveFeedback({type:'error',message:'Selecione um processo com quadra, lote ou loteamento e confirme os três textos antes de salvar.'});
    return;
   }
   const name=models.find(([id])=>id===model)?.[1]||model;
+  const entries=[
+   {model:name,content:output},
+   ...accountingHistoryOutputs.map(item=>({model:item.label,content:item.text}))
+  ];
   try{
-   const saved=onSaveGeneratedComment(selected.id,name,output);
+   // Todos os comentários são gravados juntos; nunca salvar parte do lote.
+   const saved=onSaveAllGeneratedComments(selected.id,entries);
    setMessage('');
    setSaveFeedback(commentSaveFeedback(saved,selected.processNumber));
   }catch(error){
@@ -190,6 +196,11 @@ export const CommentGeneratorView:React.FC<{tasks:ProcessTask[];userId:string;is
   parcelasIptu:readValue('PARCELAS DESTINADAS AO IPTU/TAXAS'),
   parcelasTitular:readValue('PARCELAS DESTINADAS AO TITULAR')
  }):finalCommentText(plainText,/\[(?:PGTO_NUMNF|PGTO_NOMEFORNECEDOR)\]/.test(plainText));
+ const accountingHistoryOutputs=buildDistratoAccountingHistories({
+  quadra:readValue('QUADRA','quadra')||selected?.quadra,
+  lote:readValue('LOTE','lote')||selected?.lote,
+  loteamento:readValue('LOTEAMENTO','loteamento')||selected?.loteamento,
+ });
  const unresolvedFields=Array.from(new Set([...rawOutput.matchAll(/\[([^\]\r\n]+)\]/g)].map(match=>match[1])));
  const requiredFields=Array.from(new Set([...pendingFields,...missingKeys,...unresolvedFields])).filter(key=>
   !['QUANTIDADE','QUANTIDADE POR EXTENSO','DESCRIÇÃO DAS PARCELAS','VALOR POR EXTENSO'].includes(key)&&
@@ -284,7 +295,26 @@ export const CommentGeneratorView:React.FC<{tasks:ProcessTask[];userId:string;is
    {installmentMissing&&<p role="alert" className="rounded-lg border border-amber-300 bg-amber-50 p-3 text-sm text-amber-900">Preencha a quantidade, o valor e o vencimento de cada parcela para concluir o comentário.</p>}
    <div className="rounded-xl border border-amber-300 bg-amber-50 p-4 space-y-3"><h3 className="font-semibold text-sm text-amber-900">Informações opcionais para complementar</h3><p className="text-xs text-slate-700">Preencha e confirme somente as informações que deseja incluir. Campos vazios são omitidos do comentário final.</p><div className="grid gap-3 md:grid-cols-2">{requiredFields.map(key=><label key={key} className="text-xs font-semibold text-slate-800">{VARIABLES.find(v=>v.key===key)?.label||key}<span className="mt-1 flex gap-1"><input className="min-w-0 flex-1 rounded border border-slate-300 bg-white p-2 text-sm" value={drafts[key]||''} onChange={e=>setDrafts(prev=>({...prev,[key]:e.target.value}))} placeholder={confirmed[key]||'Preencher'}/><button type="button" disabled={!drafts[key]?.trim()} onClick={()=>confirmField(key)} className="rounded bg-indigo-600 px-3 py-2 text-xs font-bold text-white disabled:opacity-40">{confirmed[key]?'Atualizar':'Confirmar'}</button></span></label>)}</div></div>
    <div><h2 className="mb-2 font-semibold">Prévia do comentário</h2><pre className="min-h-32 whitespace-pre-wrap break-words rounded-xl bg-slate-900 p-5 font-mono text-xs leading-6 text-emerald-300">{output||'Selecione um processo ou digite os dados manualmente.'}</pre></div>
-   <div className="flex flex-wrap gap-2"><button type="button" onClick={async()=>{if(monetaryMismatch){setMessage('Corrija a diferença entre o valor e as parcelas antes de copiar.');return;}if(!output.trim()){setMessage('Ainda não há texto para copiar.');return;}try{await navigator.clipboard.writeText(output);setMessage('Comentário copiado.');}catch{setMessage('Não foi possível copiar automaticamente. Selecione o texto da prévia.');}}} className="rounded-lg bg-indigo-700 px-4 py-2 text-sm font-semibold text-white disabled:opacity-50">Copiar comentário</button>{selected&&<button type="button" disabled={!output.trim()||!onSaveGeneratedComment||monetaryMismatch} onClick={saveComment} className="rounded-lg border border-emerald-400 bg-emerald-800 px-4 py-2 text-sm font-semibold text-white disabled:opacity-40">Salvar comentário no processo</button>}<button type="button" onClick={()=>{setCustom('');setTemplateMode(false);setMessage('');}} className="rounded-lg border px-4 py-2 text-sm">Restaurar modelo</button></div>
+   <section aria-label="Históricos contábeis do distrato" className="space-y-3">
+    <h3 className="text-sm font-bold">Históricos contábeis — A pagar (36) e Pago (24)</h3>
+    <p className="text-xs text-slate-500">Ambos preservam [PGTO_NUMNF] e [PGTO_NOMEFORNECEDOR] para o sistema contábil e são salvos com o comentário principal.</p>
+    <div className="grid gap-3 lg:grid-cols-2">
+     {accountingHistoryOutputs.map(item=><section key={item.id} data-preview-kind={item.id}
+      aria-label={'Caixa de texto — '+item.label}
+      className="ft-payment-comment-card min-w-0 space-y-2 rounded-xl p-4">
+      <h4 className="ft-payment-comment-heading text-sm font-bold">{item.label}</h4>
+      <pre aria-label={'Prévia do '+item.label} className="ft-payment-comment-preview min-h-24 whitespace-pre-wrap break-words rounded-lg border p-3 font-mono text-xs leading-6">{item.text||'Informe quadra, lote ou loteamento para gerar o histórico contábil.'}</pre>
+      <button type="button" disabled={monetaryMismatch||!item.text.trim()}
+       onClick={async()=>{
+        if(monetaryMismatch){setMessage('Corrija a diferença de valores antes de copiar os históricos.');return;}
+        try{await navigator.clipboard.writeText(item.text);setMessage(item.label+' copiado.');}
+        catch{setMessage('Não foi possível copiar automaticamente. Selecione o texto da prévia.');}
+       }}
+       className="ft-payment-comment-copy rounded-lg px-3 py-2 text-xs font-bold disabled:opacity-40">Copiar histórico {item.id==='aPagar'?'A pagar':'Pago'}</button>
+     </section>)}
+    </div>
+   </section>
+   <div className="flex flex-wrap gap-2"><button type="button" onClick={async()=>{if(monetaryMismatch){setMessage('Corrija a diferença entre o valor e as parcelas antes de copiar.');return;}if(!output.trim()){setMessage('Ainda não há texto para copiar.');return;}try{await navigator.clipboard.writeText(output);setMessage('Comentário copiado.');}catch{setMessage('Não foi possível copiar automaticamente. Selecione o texto da prévia.');}}} className="rounded-lg bg-indigo-700 px-4 py-2 text-sm font-semibold text-white disabled:opacity-50">Copiar comentário</button>{selected&&<button type="button" disabled={!output.trim()||!onSaveAllGeneratedComments||accountingHistoryOutputs.some(item=>!item.text.trim())||monetaryMismatch} onClick={saveComment} className="rounded-lg border border-emerald-400 bg-emerald-800 px-4 py-2 text-sm font-semibold text-white disabled:opacity-40">Salvar comentário e 2 históricos no processo</button>}<button type="button" onClick={()=>{setCustom('');setTemplateMode(false);setMessage('');}} className="rounded-lg border px-4 py-2 text-sm">Restaurar modelo</button></div>
    {message&&<p role="status" className="text-sm text-slate-600">{message}</p>}
    <CommentSaveNotice feedback={saveFeedback} onClose={()=>setSaveFeedback(null)}/>
    <p className="text-xs text-slate-500">Todos os padrões podem ser editados em Configurações → Modelos de comentários. Textos personalizados já salvos no processo não são sobrescritos. Esta ferramenta respeita os dados existentes e não altera cálculos, permissões ou registros.</p>
