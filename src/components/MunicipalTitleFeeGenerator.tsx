@@ -59,7 +59,7 @@ export function MunicipalTitleFeeGenerator({task,tasks=[],userId,onSaveAllGenera
  const prefeitura=suppliers.find(item=>item.nome===values.fornecedor);
  // Reutilizar os mesmos campos do pagamento, sem duplicar o cadastro.
  const boletoPaymentValues={...values,loteamento:loteamentoSelecionado};
- const boletoAttempted=paymentBoletoAttempted(boletoFields);
+ const boletoAttempted=paymentBoletoAttempted(boletoFields,boletoPaymentValues);
  const boletoResult=useMemo(()=>{
   if(!boletoAttempted)return {name:'',error:''};
   try{return {name:buildPaymentBoletoName(boletoPaymentValues,boletoFields,task,boletoSettings.template),error:''};}
@@ -69,7 +69,8 @@ export function MunicipalTitleFeeGenerator({task,tasks=[],userId,onSaveAllGenera
   ...outputs.map(item=>({model:item.label,content:item.text.trim()})),
   ...(boletoResult.name?[{model:'Renomeação — boleto de receita',content:boletoResult.name}]:[]),
  ];
- const saveBlocked=outputs.length!==4||outputs.some(item=>!item.text.trim())||(boletoAttempted&&!boletoResult.name);
+ // Não impedir o salvamento dos quatro textos por dados incompletos do boleto, exceto quando um complemento específico foi fornecido.
+ const saveBlocked=outputs.length!==4||outputs.some(item=>!item.text.trim())||(Boolean(boletoFields.complemento?.trim())&&!boletoResult.name);
  const updateBoleto=(key:keyof PaymentBoletoFields,value:string)=>{
   setBoletoFields(prev=>({...prev,[key]:value}));
   setFeedback('');setSaveFeedback(null);
@@ -95,7 +96,7 @@ export function MunicipalTitleFeeGenerator({task,tasks=[],userId,onSaveAllGenera
   // Four traditional outputs remain, plus an optional valid boleto name.
   // The batch stays atomic and no real attachment is renamed.
   if(saveBlocked){
-   setSaveFeedback({type:'error',message:'Confira os comentários e os dados do boleto. O vencimento do boleto é obrigatório para incluir a renomeação. Nenhum comentário foi alterado.'});
+   setSaveFeedback({type:'error',message:'Confira os comentários e os dados do boleto. A Data de pagamento é necessária para incluir a renomeação. Nenhum comentário foi alterado.'});
    return;
   }
   const entries=savedEntries;
@@ -213,19 +214,20 @@ export function MunicipalTitleFeeGenerator({task,tasks=[],userId,onSaveAllGenera
   <section aria-label="Renomeação de boletos integrada ao pagamento" className="space-y-3 rounded-xl border border-indigo-300 bg-white p-4 sm:p-5">
    <div>
     <h3 className="text-sm font-bold text-indigo-950">Renomeação dos boletos — no mesmo pagamento</h3>
-    <p className="mt-1 text-xs leading-5 text-slate-600">O nome é gerado automaticamente com a obra vinculada ao loteamento, a natureza da receita, o período, a quadra e o lote informados acima. Para corrigir esses dados, altere apenas o campo original. O vencimento do boleto é independente da data de pagamento.</p>
+    <p className="mt-1 text-xs leading-5 text-slate-600">O nome é gerado automaticamente com a obra vinculada ao loteamento, a natureza da receita, o período, a quadra e o lote informados acima. Para corrigir esses dados, altere apenas o campo original. O vencimento do nome do boleto é a Data de pagamento acima.</p>
    </div>
    <div className="grid gap-3 sm:grid-cols-2">
-    <label className="min-w-0 text-xs font-semibold text-slate-800">Vencimento do boleto
-     <input aria-label="Vencimento do boleto no pagamento" type="date" value={boletoFields.vencimento} onChange={event=>updateBoleto('vencimento',event.target.value)} className="mt-1 block w-full min-w-0 rounded-lg border border-slate-300 bg-white p-2 text-sm font-normal text-slate-900"/>
-    </label>
+    <div className="min-w-0 rounded-lg border border-fuchsia-400/40 bg-fuchsia-950/30 p-3 text-xs text-fuchsia-100">
+     <strong className="block">Data utilizada no nome do boleto</strong>
+     <span className="mt-1 block">É a mesma Data de pagamento preenchida acima. Não é necessário repetir.</span>
+    </div>
     <label className="min-w-0 text-xs font-semibold text-slate-800">Informações adicionais do boleto (opcional)
      <textarea aria-label="Complemento do nome do boleto" rows={2} maxLength={80} value={boletoFields.complemento} onChange={event=>updateBoleto('complemento',event.target.value)} placeholder="Ex.: 2ª VIA, PARCELA 03, BOLETO ATUALIZADO" className="mt-1 block w-full min-w-0 rounded-lg border border-slate-300 bg-white p-2 text-sm font-normal text-slate-900"/>
     </label>
    </div>
    <div className="space-y-2">
     <h4 className="text-xs font-bold text-indigo-950">Prévia da renomeação do boleto</h4>
-    <pre aria-label="Nome do boleto no pagamento" className="whitespace-pre-wrap break-words rounded-xl bg-slate-950 p-3 font-mono text-xs leading-6 text-emerald-200">{boletoResult.name||'Informe o vencimento e os dados necessários no formulário acima para gerar o nome.'}</pre>
+    <pre aria-label="Nome do boleto no pagamento" className="whitespace-pre-wrap break-words rounded-xl bg-slate-950 p-3 font-mono text-xs leading-6 text-emerald-200">{boletoResult.name||'Informe a Data de pagamento e os dados necessários no formulário acima para gerar o nome.'}</pre>
     {boletoResult.error&&<p role="alert" className="text-xs text-amber-900">{boletoResult.error}</p>}
     <p className="text-xs text-slate-600">{boletoResult.name?'O nome acima será incluído no mesmo salvamento dos comentários.':'Sem nome válido de boleto, somente os quatro textos originais são salvos.'} O anexo não é renomeado automaticamente; preserve a extensão original (.pdf, por exemplo).</p>
     <button type="button" disabled={!boletoResult.name} onClick={()=>void copy('Nome do boleto',boletoResult.name)} className="rounded-lg bg-indigo-700 px-3 py-2 text-xs font-bold text-white disabled:cursor-not-allowed disabled:opacity-40">Copiar nome do boleto</button>
