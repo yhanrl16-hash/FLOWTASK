@@ -30,7 +30,7 @@ const task={
  id:'t',processNumber:'T-001',clientName:'CLIENTE',
  category:'Distrato Unilateral',quadra:'06',lote:'03',loteamento:'LOTEAMENTO JARDIM EUROPA',
  comments:[{id:'c1',content:'Comentário antigo'}],auditLogs:[]
-} as ProcessTask;
+} as unknown as ProcessTask;
 const entries=[
  {model:'RESTITUIÇÃO UNILATERAL COM IPTU/TAXAS',content:'Comentário do distrato'},
  ...sample.map(item=>({model:item.label,content:item.text}))
