@@ -1,5 +1,6 @@
 import {AdvancedFilterGenerator} from './AdvancedFilterGenerator';
 import {SearchableSelect} from './SearchableSelect';
+import {MoneyHistoryInput} from './MoneyHistoryInput';
 import React,{useEffect,useMemo,useState} from 'react';
 import {MunicipalTitleFeeGenerator} from './MunicipalTitleFeeGenerator';
 import {BoletoReceitaRenamer} from './BoletoReceitaRenamer';
@@ -238,9 +239,13 @@ export const CommentGeneratorView:React.FC<{tasks:ProcessTask[];userId:string;is
       <input type="number" min={0} max={1000} aria-label="Quantidade de parcelas do comentário" className="mt-1 block w-full rounded border border-slate-300 bg-white p-2 text-slate-900" value={installmentCount||''} onChange={e=>setCount(Number(e.target.value)||0)} placeholder="Ex.: 4"/>
      </label>
      {calculationMode==='total'?<label className="block text-sm font-semibold">Montante a distribuir (R$)
-      <input aria-label="Montante para distribuir entre parcelas do comentário" inputMode="decimal" placeholder="Ex.: 1.613,63" value={distributionTotal} onChange={e=>{setDistributionTotal(e.target.value);setFixedInstallments({});setDistributionMessage('');}} className="mt-1 block w-full rounded border border-slate-300 bg-white p-2 text-slate-900"/>
+      <MoneyHistoryInput label="Montante para distribuir entre parcelas do comentário" userId={userId} scope={draftScope} fieldKey={taskId+':'+model+':montante'}
+        placeholder="Ex.: 1.613,63" value={distributionTotal} onChange={value=>{setDistributionTotal(value);setFixedInstallments({});setDistributionMessage('');}}
+        className="mt-1 w-full min-w-0 flex-1 rounded border border-slate-300 bg-white p-2 text-sm text-slate-900"/>
      </label>:<label className="block text-sm font-semibold">Valor individual da parcela (R$)
-      <input aria-label="Valor individual para manutenção no comentário" inputMode="decimal" placeholder="Ex.: 769,91" value={individualAmount} onChange={e=>{setIndividualAmount(e.target.value);setFixedInstallments({});setDistributionMessage('');}} className="mt-1 block w-full rounded border border-slate-300 bg-white p-2 text-slate-900"/>
+      <MoneyHistoryInput label="Valor individual para manutenção no comentário" userId={userId} scope={draftScope} fieldKey={taskId+':'+model+':unitario'}
+        placeholder="Ex.: 769,91" value={individualAmount} onChange={value=>{setIndividualAmount(value);setFixedInstallments({});setDistributionMessage('');}}
+        className="mt-1 w-full min-w-0 flex-1 rounded border border-slate-300 bg-white p-2 text-sm text-slate-900"/>
      </label>}
      <button type="button" disabled={!simulationTotal.trim()} onClick={()=>{setFixedInstallments({});setDistributionMessage('');}} className="rounded-lg border border-blue-400 bg-blue-50 px-3 py-2 text-xs font-semibold text-blue-900 disabled:opacity-40">Recalcular todas</button>
     </div>
@@ -250,8 +255,13 @@ export const CommentGeneratorView:React.FC<{tasks:ProcessTask[];userId:string;is
      <strong className="text-sm">PARC. {i+1}</strong>
      <label className="text-xs font-semibold">Valor (R$)
       {distribution.result
-       ? <CommentDistributedInstallment key={i} number={i+1} amountCents={distributedRows[i].amountCents} onCommit={value=>commitDistributedAmount(i,value)}/>
-       : <input aria-label={`Valor da parcela ${i+1} do comentário`} className="mt-1 block w-full rounded border border-slate-300 bg-white p-2 text-sm text-slate-900" inputMode="decimal" value={row.amount} onChange={e=>updateInstallment(i,'amount',e.target.value)} placeholder="769,91"/>}
+       ? <CommentDistributedInstallment key={i} number={i+1} amountCents={distributedRows[i].amountCents}
+           userId={userId} scope={draftScope} fieldKey={taskId+':'+model+':parcela:'+(i+1)}
+           onCommit={value=>commitDistributedAmount(i,value)}/>
+       : <MoneyHistoryInput label={`Valor da parcela ${i+1} do comentário`} userId={userId} scope={draftScope}
+           fieldKey={taskId+':'+model+':parcela:'+(i+1)} value={row.amount}
+           onChange={value=>updateInstallment(i,'amount',value)} placeholder="769,91"
+           className="mt-1 w-full min-w-0 flex-1 rounded border border-slate-300 bg-white p-2 text-sm text-slate-900"/>}
       {distributedRows[i]?.isFixed&&<button type="button" aria-label={`Liberar parcela ${i+1} do comentário`} className="mt-1 block text-xs font-semibold text-blue-700 underline" onClick={()=>{setFixedInstallments(prev=>{const next={...prev};delete next[i+1];return next;});setDistributionMessage('');}}>Liberar valor fixado</button>}
      </label>
      <label className="text-xs font-semibold">Vencimento
@@ -284,7 +294,7 @@ export const CommentGeneratorView:React.FC<{tasks:ProcessTask[];userId:string;is
 };
 
 /** Draft updates while typing; only a valid committed amount fixes an installment. */
-function CommentDistributedInstallment({number,amountCents,onCommit}:{number:number;amountCents:number;onCommit:(value:string)=>boolean}){
+function CommentDistributedInstallment({number,amountCents,userId,scope,fieldKey,onCommit}:{number:number;amountCents:number;userId:string;scope:string;fieldKey:string;onCommit:(value:string)=>boolean}){
  const [draft,setDraft]=useState((amountCents/100).toFixed(2).replace('.',','));
  const [error,setError]=useState('');
  useEffect(()=>{setDraft((amountCents/100).toFixed(2).replace('.',','));setError('');},[amountCents]);
@@ -294,7 +304,9 @@ function CommentDistributedInstallment({number,amountCents,onCommit}:{number:num
   setDraft((amountCents/100).toFixed(2).replace('.',','));
  };
  return <span className="block">
-  <input aria-label={`Valor da parcela ${number} do comentário`} inputMode="decimal" value={draft} onChange={event=>setDraft(event.target.value)} onBlur={commit} onKeyDown={event=>{if(event.key==='Enter'){event.preventDefault();event.currentTarget.blur();}}} className="mt-1 block w-full rounded border border-slate-300 bg-white p-2 text-sm text-slate-900"/>
+  <MoneyHistoryInput label={`Valor da parcela ${number} do comentário`} userId={userId} scope={scope} fieldKey={fieldKey}
+    value={draft} onChange={setDraft} onBlur={commit}
+    className="mt-1 w-full min-w-0 flex-1 rounded border border-slate-300 bg-white p-2 text-sm text-slate-900"/>
   {error&&<span role="alert" className="block text-xs text-red-700">{error}</span>}
  </span>;
 }
