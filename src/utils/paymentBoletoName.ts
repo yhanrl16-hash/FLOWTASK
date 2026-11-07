@@ -5,8 +5,8 @@ import type {MunicipalFeeValues} from './municipalTransferFee';
 import {canonicalCompanyLoteamento,companyKey,getCompanyWorks} from '../services/companyWorks';
 
 /** Only fields specific to the boleto; shared payment values stay authoritative. */
-export type PaymentBoletoFields={vencimento:string;complemento:string};
-export const emptyPaymentBoletoFields=():PaymentBoletoFields=>({vencimento:'',complemento:''});
+export type PaymentBoletoFields={complemento:string};
+export const emptyPaymentBoletoFields=():PaymentBoletoFields=>({complemento:''});
 
 /** Seleção de loteamento é a fonte da obra, sem duplicar o formulário. */
 export function workCodeFromPaymentLoteamento(loteamento:string,task?:ProcessTask):string{
@@ -40,12 +40,12 @@ export function paymentBoletoValues(
   receitaTipo:payment.descricaoTaxa.trim(),
   receitaAnoInicial:years.start,
   receitaAnoFinal:years.end,
-  // Payment execution and boleto due date must never be confused.
-  vencimento:extras.vencimento.trim(),
+  // Regra de pagamento: o vencimento no nome do boleto corresponde à Data de pagamento informada no formulário.
+  vencimento:payment.dataPagamento.trim(),
  };
 }
-export function paymentBoletoAttempted(extras:PaymentBoletoFields):boolean{
- return Boolean(extras.vencimento?.trim()||extras.complemento?.trim());
+export function paymentBoletoAttempted(extras:PaymentBoletoFields,payment?:MunicipalFeeValues):boolean{
+ return Boolean(extras.complemento?.trim()||payment?.dataPagamento?.trim());
 }
 
 /** Filename base only. This function never renames/uploads an attachment. */
