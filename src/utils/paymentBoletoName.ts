@@ -30,7 +30,7 @@ export function boletoYearsFromPeriod(period:string):{start:string;end:string}{
 }
 
 export function paymentBoletoValues(
- payment:MunicipalFeeValues,extras:PaymentBoletoFields,task?:ProcessTask
+ payment:MunicipalFeeValues,_extras:PaymentBoletoFields,task?:ProcessTask
 ):BoletoReceitaNameFields{
  const years=boletoYearsFromPeriod(payment.ano);
  return {
