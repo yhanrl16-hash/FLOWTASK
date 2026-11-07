@@ -1,4 +1,5 @@
 import {SearchableSelect} from './SearchableSelect';
+import {MoneyHistoryInput} from './MoneyHistoryInput';
 import {BOLETO_RECEITA_SETTINGS_EVENT,loadBoletoReceitaSettings} from '../utils/boletoReceitaSettings';
 import {buildPaymentBoletoName,emptyPaymentBoletoFields,paymentBoletoAttempted,type PaymentBoletoFields} from '../utils/paymentBoletoName';
 import {CommentSupplierSelect} from './CommentSupplierSelect';
@@ -172,6 +173,15 @@ export function MunicipalTitleFeeGenerator({task,tasks=[],userId,onSaveAllGenera
             {allowedLoteamentos?.length===0?' Nenhum vínculo obra/município foi identificado no catálogo.':''}
           </p>}
         </div>
+      : field.key==='valor'
+      ? <div key={field.key} className="min-w-0 text-xs font-semibold text-slate-700">
+          <span>{field.label}</span>
+          <div className="mt-1">
+           <MoneyHistoryInput label={field.label} value={values.valor} onChange={value=>change('valor',value)}
+            userId={userId} scope={`municipal-fee:${task?.id||'manual'}`} fieldKey="valor" placeholder={field.placeholder}
+            className="w-full min-w-0 flex-1 rounded-lg border border-slate-300 bg-white p-2 text-sm font-normal text-slate-900"/>
+          </div>
+         </div>
       : <label key={field.key} className="min-w-0 text-xs font-semibold text-slate-700">
           {field.label}
           <input
