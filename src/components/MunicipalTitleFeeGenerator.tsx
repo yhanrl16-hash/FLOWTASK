@@ -34,6 +34,7 @@ export function MunicipalTitleFeeGenerator({task,tasks=[],userId,onSaveAllGenera
  const [values,setValues]=useSessionDraftState(userId,`municipal-fee:${task?.id||'manual'}`,'values',()=>defaultMunicipalFeeValues(task));
  const [boletoFields,setBoletoFields]=useSessionDraftState<PaymentBoletoFields>(userId,`municipal-fee:${task?.id||'manual'}`,'boletoFields',emptyPaymentBoletoFields);
  const [boletoSettings,setBoletoSettings]=useState(loadBoletoReceitaSettings);
+ const [extraIptuModel,setExtraIptuModel]=useSessionDraftState(userId,`municipal-fee:${task?.id||'manual'}`,'include-iptu-nonrecoverable',false);
  const [feedback,setFeedback]=useState('');
  const [saveFeedback,setSaveFeedback]=useState<CommentSaveFeedback|null>(null);
  const [customSuppliers,setCustomSuppliers]=useState(()=>loadCommentSuppliers(userId));
@@ -75,9 +76,21 @@ export function MunicipalTitleFeeGenerator({task,tasks=[],userId,onSaveAllGenera
   try{return {name:buildPaymentBoletoName(boletoPaymentValues,boletoFields,task,boletoSettings.template),error:''};}
   catch(error){return {name:'',error:error instanceof Error?error.message:'Não foi possível gerar o nome do boleto.'};}
  },[values,loteamentoSelecionado,boletoFields,task,boletoSettings.template,boletoAttempted]);
+ const nonrecoverableText=extraIptuModel?[
+  'TITULAR SEM VALORES A RECEBER',
+  '',
+  ['PAGAMENTO DE IPTU E LIXO',values.ano.trim(),'NÃO RECUPERÁVEL'].filter(Boolean).join(' '),
+  '',
+  values.numeroProcessoPagamento.trim()?'PROC. DE PGTO '+values.numeroProcessoPagamento.trim():'',
+  values.numeroProcessoPagamento.trim()?'':'',
+  values.dataPagamento&&/^\d{4}-\d{2}-\d{2}$/.test(values.dataPagamento)?'DATA DE PAGAMENTO '+values.dataPagamento.split('-').reverse().join('/'):'' ,
+  '',
+  'PROCESSO ENCAMINHADO PARA ARQUIVO',
+ ].filter((line,index,array)=>line!==''||array[index-1]!=='').join('\n').trim():'';
  const savedEntries=[
   ...outputs.map(item=>({model:item.label,content:item.text.trim()})),
   ...(boletoResult.name?[{model:'Renomeação — boleto de receita',content:boletoResult.name}]:[]),
+  ...(extraIptuModel&&nonrecoverableText?[{model:'IPTU/LIXO NÃO RECUPERÁVEL — SEM VALORES A RECEBER',content:nonrecoverableText}]:[]),
  ];
  // Não impedir o salvamento dos quatro textos por dados incompletos do boleto, exceto quando um complemento específico foi fornecido.
  const saveBlocked=outputs.length!==4||outputs.some(item=>!item.text.trim())||(Boolean(boletoFields.complemento?.trim())&&!boletoResult.name);
@@ -205,7 +218,7 @@ export function MunicipalTitleFeeGenerator({task,tasks=[],userId,onSaveAllGenera
   <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-indigo-300 bg-indigo-50 p-4">
    <div>
     <p className="text-sm font-extrabold text-indigo-950">Salvar todos os comentários</p>
-    <p className="mt-1 text-xs text-indigo-900">Um único salvamento inclui os quatro textos originais e, se o boleto estiver preenchido e validado, também o nome detalhado para renomeação. O arquivo original não é renomeado.</p>
+    <p className="mt-1 text-xs text-indigo-900">Um único salvamento inclui os quatro textos originais e os modelos adicionais selecionados: IPTU/LIXO não recuperável e/ou nome detalhado do boleto. O arquivo original não é renomeado.</p>
    </div>
    <button type="button" onClick={saveAll} disabled={!task||!onSaveAllGeneratedComments||saveBlocked} className="rounded-lg border border-emerald-400 bg-emerald-800 px-4 py-2.5 text-sm font-bold text-white hover:bg-emerald-700 disabled:cursor-not-allowed disabled:opacity-40">
     Salvar todos os {savedEntries.length} textos no processo
@@ -232,6 +245,17 @@ export function MunicipalTitleFeeGenerator({task,tasks=[],userId,onSaveAllGenera
       : <p className={`text-xs font-semibold ${color.ready}`}>{item.text.trim()?'Texto pronto para conferência e cópia.':'Preencha os dados que deseja incluir no texto.'}</p>}
     </section>})}
   </div>
+  <section aria-label="Modelo IPTU/LIXO não recuperável dentro de Pagamentos" className="space-y-3 rounded-xl border border-rose-500/60 bg-rose-950/30 p-4">
+   <label className="flex cursor-pointer items-center gap-3 text-sm font-bold text-rose-100">
+    <input type="checkbox" checked={extraIptuModel} onChange={event=>setExtraIptuModel(event.target.checked)} className="h-4 w-4 accent-rose-500"/>
+    Incluir modelo: IPTU/LIXO NÃO RECUPERÁVEL — SEM VALORES A RECEBER
+   </label>
+   <p className="text-xs text-rose-100/90">O modelo utiliza o ano de referência, o nº do processo de pagamento e a data preenchidos no formulário acima. Só será salvo quando a opção estiver selecionada.</p>
+   {extraIptuModel&&<div className="space-y-2">
+    <pre aria-label="Prévia do modelo IPTU/LIXO não recuperável" className="whitespace-pre-wrap break-words rounded-lg border border-rose-500/50 bg-rose-950/65 p-3 font-mono text-xs leading-6 text-rose-50">{nonrecoverableText}</pre>
+    <button type="button" onClick={()=>void copy('IPTU/LIXO não recuperável',nonrecoverableText)} className="rounded-lg bg-rose-700 px-3 py-2 text-xs font-bold text-white hover:bg-rose-600">Copiar modelo IPTU/LIXO</button>
+   </div>}
+  </section>
   <section aria-label="Renomeação de boletos integrada ao pagamento" className="space-y-3 rounded-xl border-2 border-fuchsia-500/70 bg-fuchsia-950/40 p-4 sm:p-5">
    <div>
     <h3 className="text-sm font-bold text-fuchsia-100">Renomeação dos boletos — no mesmo pagamento</h3>
