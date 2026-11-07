@@ -16,7 +16,7 @@ const clean=(value:string|undefined,prefix:RegExp)=>String(value||'')
  .replace(prefix,'').trim();
 
 /** Os tokens PGTO são literais e devem continuar disponíveis para o sistema contábil. */
-export const DISTRATO_HISTORY_BASE='VALOR DOC. [PGTO_NUMNF] - [PGTO_NOMEFORNECEDOR] REF. DISTRATO DE VENDA CANCELADA';
+export const DISTRATO_HISTORY_BASE='VALOR DOC. [pgto_NumNF] - [pgto_NomeFornecedor] REF. DISTRATO DE VENDA CANCELADA';
 
 export function buildDistratoAccountingHistories(input:AccountingHistoryInput):AccountingHistoryOutput[]{
  const quadra=clean(input.quadra,/^(?:(?:QUADRA|QD)\.?\s*)+/);

@@ -8,11 +8,11 @@ import {appendGeneratedCommentBatch} from '../src/utils/generatedCommentBatch';
 import {GENERATOR_COMMENT_MODELS} from '../src/utils/generatorCommentCatalog';
 import type {ProcessTask,User} from '../src/types';
 
-const text='VALOR DOC. [PGTO_NUMNF] - [PGTO_NOMEFORNECEDOR] REF. DISTRATO DE VENDA CANCELADA, QUADRA 06, LOTE 03, LOTEAMENTO JARDIM EUROPA';
+const text='VALOR DOC. [pgto_NumNF] - [pgto_NomeFornecedor] REF. DISTRATO DE VENDA CANCELADA, QUADRA 06, LOTE 03, LOTEAMENTO JARDIM EUROPA';
 const sample=buildDistratoAccountingHistories({
  quadra:'QUADRA 06',lote:'LT 03',loteamento:'LOTEAMENTO LOTEAMENTO JARDIM EUROPA'
 });
-assert.equal(DISTRATO_HISTORY_BASE,'VALOR DOC. [PGTO_NUMNF] - [PGTO_NOMEFORNECEDOR] REF. DISTRATO DE VENDA CANCELADA');
+assert.equal(DISTRATO_HISTORY_BASE,'VALOR DOC. [pgto_NumNF] - [pgto_NomeFornecedor] REF. DISTRATO DE VENDA CANCELADA');
 assert.deepEqual(sample.map(item=>item.id),['aPagar','pago']);
 assert.equal(sample[0].text,text);
 assert.equal(sample[1].text,text,'Histórico Pago mantém o mesmo cabeçalho VALOR DOC solicitado.');

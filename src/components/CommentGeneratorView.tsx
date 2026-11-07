@@ -297,7 +297,7 @@ export const CommentGeneratorView:React.FC<{tasks:ProcessTask[];userId:string;is
    <div><h2 className="mb-2 font-semibold">Prévia do comentário</h2><pre className="min-h-32 whitespace-pre-wrap break-words rounded-xl bg-slate-900 p-5 font-mono text-xs leading-6 text-emerald-300">{output||'Selecione um processo ou digite os dados manualmente.'}</pre></div>
    <section aria-label="Históricos contábeis do distrato" className="space-y-3">
     <h3 className="text-sm font-bold">Históricos contábeis — A pagar (36) e Pago (24)</h3>
-    <p className="text-xs text-slate-500">Ambos preservam [PGTO_NUMNF] e [PGTO_NOMEFORNECEDOR] para o sistema contábil e são salvos com o comentário principal.</p>
+    <p className="text-xs text-slate-500">Ambos preservam [pgto_NumNF] e [pgto_NomeFornecedor] para o sistema contábil e são salvos com o comentário principal.</p>
     <div className="grid gap-3 lg:grid-cols-2">
      {accountingHistoryOutputs.map(item=><section key={item.id} data-preview-kind={item.id}
       aria-label={'Caixa de texto — '+item.label}
