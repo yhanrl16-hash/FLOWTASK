@@ -1836,3 +1836,89 @@ body { margin: 0; }
   outline:3px solid var(--ft-accent,#67e8f9);
   outline-offset:3px;
 }
+
+
+/* Identidade das prévias de PAGAMENTOS.
+   Regras específicas com !important vencem os overrides globais do tema Glassy
+   e não dependem de classes Tailwind computadas em tempo de execução. */
+.flowtask-app .ft-payment-comment-card[data-preview-kind="publico"] {
+  --ft-payment-card:#173e62;
+  --ft-payment-preview:#0d2b4a;
+  --ft-payment-border:#60a5fa;
+  --ft-payment-button:#2563eb;
+  --ft-payment-button-hover:#1d4ed8;
+  --ft-payment-ink:#e9f5ff;
+}
+.flowtask-app .ft-payment-comment-card[data-preview-kind="aPagar"] {
+  --ft-payment-card:#4b3217;
+  --ft-payment-preview:#33230e;
+  --ft-payment-border:#fbbf24;
+  --ft-payment-button:#b45309;
+  --ft-payment-button-hover:#92400e;
+  --ft-payment-ink:#fff4d5;
+}
+.flowtask-app .ft-payment-comment-card[data-preview-kind="pago"] {
+  --ft-payment-card:#164636;
+  --ft-payment-preview:#0d3026;
+  --ft-payment-border:#34d399;
+  --ft-payment-button:#047857;
+  --ft-payment-button-hover:#065f46;
+  --ft-payment-ink:#defff1;
+}
+.flowtask-app .ft-payment-comment-card[data-preview-kind="arquivo"] {
+  --ft-payment-card:#3c295d;
+  --ft-payment-preview:#291c46;
+  --ft-payment-border:#c4b5fd;
+  --ft-payment-button:#7c3aed;
+  --ft-payment-button-hover:#6d28d9;
+  --ft-payment-ink:#f2eaff;
+}
+.flowtask-app .ft-payment-comment-card[data-preview-kind="iptu"] {
+  --ft-payment-card:#4b2835;
+  --ft-payment-preview:#351c29;
+  --ft-payment-border:#fb7185;
+  --ft-payment-button:#be123c;
+  --ft-payment-button-hover:#9f1239;
+  --ft-payment-ink:#ffe4eb;
+}
+.flowtask-app .ft-payment-comment-card[data-preview-kind="boleto"] {
+  --ft-payment-card:#44264d;
+  --ft-payment-preview:#311c3d;
+  --ft-payment-border:#e879f9;
+  --ft-payment-button:#a21caf;
+  --ft-payment-button-hover:#86198f;
+  --ft-payment-ink:#fce8ff;
+}
+.flowtask-app section.ft-payment-comment-card[data-preview-kind] {
+  background:var(--ft-payment-card) !important;
+  background-color:var(--ft-payment-card) !important;
+  background-image:none !important;
+  border:2px solid var(--ft-payment-border) !important;
+  color:var(--ft-payment-ink) !important;
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.12),0 10px 24px rgba(0,0,0,.24) !important;
+}
+.flowtask-app section.ft-payment-comment-card[data-preview-kind] pre.ft-payment-comment-preview {
+  background:var(--ft-payment-preview) !important;
+  background-color:var(--ft-payment-preview) !important;
+  border:1px solid var(--ft-payment-border) !important;
+  color:var(--ft-payment-ink) !important;
+  -webkit-text-fill-color:var(--ft-payment-ink) !important;
+  opacity:1 !important;
+}
+.flowtask-app section.ft-payment-comment-card[data-preview-kind]
+  :is(h3.ft-payment-comment-heading,.ft-payment-comment-caption) {
+  color:var(--ft-payment-ink) !important;
+  -webkit-text-fill-color:var(--ft-payment-ink) !important;
+}
+.flowtask-app section.ft-payment-comment-card[data-preview-kind] button.ft-payment-comment-copy {
+  background:var(--ft-payment-button) !important;
+  background-color:var(--ft-payment-button) !important;
+  border:1px solid var(--ft-payment-border) !important;
+  color:#ffffff !important;
+  -webkit-text-fill-color:#ffffff !important;
+}
+.flowtask-app section.ft-payment-comment-card[data-preview-kind]
+  button.ft-payment-comment-copy:hover:not(:disabled) {
+  background:var(--ft-payment-button-hover) !important;
+  background-color:var(--ft-payment-button-hover) !important;
+}
