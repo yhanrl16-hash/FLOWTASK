@@ -39,6 +39,8 @@ assert.equal(data.rows[0][3],'Cliente A','Campos cadastrais originais preservado
 assert.deepEqual(data.rows[1],columns.map(h=>String(another[h as keyof typeof another]??'')),
  'Linhas sem processo correspondente são copiadas sem alteração');
 assert.throws(()=>sheetCsvExactShape(columns,[first],[task,{...task,id:'process-2'}],stages),/duplicados/);
+assert.throws(()=>sheetCsvExactShape(columns,[first,{...first}],[task],stages),/chave repetida/i,
+ 'Exportação deve bloquear duas linhas Zoho com a mesma Chave Obra+Venda');
 assert.throws(()=>sheetCsvExactShape(['Chave','Venda'],[first],[task],stages),/status/);
 assert.equal(statusHeader(['Venda','Status do Processo de Distrato'],'STATUS DO PROCESSO DE DISTRATO'),'Status do Processo de Distrato');
 assert.match(serializeZohoCsv(['Descrição','Status'],[['Valor; com ponto e vírgula','Conferência']]),/^\uFEFF"Descrição";"Status"\r\n"Valor; com ponto e vírgula";"Conferência"$/);
