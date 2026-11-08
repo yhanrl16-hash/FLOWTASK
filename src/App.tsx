@@ -3,6 +3,7 @@ import type {WorkflowParticipant} from './utils/workflowParticipants';
 import {SearchableSelect} from './components/SearchableSelect';
 import {standardizeExistingProcesses} from './services/processIdentity';
 import {syncProcessStageToZoho} from './services/zohoStageSync';
+import {syncZohoEditedProcess,getZohoEditSetting} from './services/zohoEditSync';
 import {importAssociatedCsvProcesses,importNewBackupProcesses} from './services/administrativeCsvImport';
 import {SimulationView} from './components/SimulationView';
 import {appendGeneratedCommentBatch} from './utils/generatedCommentBatch';
@@ -220,6 +221,7 @@ export function App() {
   const skipRemoteWrite=useRef(true);
   const pendingProcessWrites=useRef<Map<string,ProcessTask>>(new Map());
   const processWriteQueues=useRef<Map<string,Promise<void>>>(new Map());
+  const zohoWriteQueues=useRef<Map<string,Promise<void>>>(new Map());
   const [processSyncPending,setProcessSyncPending]=useState(0);
   const clearingShared=useRef(false);
   const syncGeneration=useRef(0);
@@ -262,23 +264,45 @@ export function App() {
         const previousJson=remoteBaseline.current.get(task.id);
         const previousStage=previousJson?JSON.parse(previousJson).currentStageId as string|undefined:undefined;
         await saveSharedProcess(candidate,existing);
-        // Firestore has confirmed the stage change. Zoho is a second system and may fail;
-        // report that failure separately instead of silently claiming synchronization.
-        if(existing&&previousStage&&previousStage!==candidate.currentStageId){
-          void syncProcessStageToZoho(candidate,stages).then(result=>{
-            if(result.kind==='no-target')return;
-            setNotifications(prev=>[{id:'zoho-sync-'+task.id+'-'+Date.now(),taskId:task.id,
-              processNumber:task.processNumber,type:'stage_change',
-              title:result.kind==='updated'?'Zoho: etapa sincronizada':'Zoho: etapa já atualizada',
-              message:'Chave '+result.key+' • '+result.stage+' • sincronização confirmada na planilha.',
-              createdAt:new Date().toISOString(),read:false,severity:'success'},...prev]);
-          }).catch(error=>{
-            setNotifications(prev=>[{id:'zoho-sync-error-'+task.id+'-'+Date.now(),taskId:task.id,
-              processNumber:task.processNumber,type:'stage_change',
-              title:'Zoho: status não sincronizado',
-              message:'O processo foi salvo no Firestore, mas a Zoho não confirmou a atualização por Obra+Venda: '+(error instanceof Error?error.message:String(error))+'. Abra Configurações → Importação de dados para conferir a conexão e reenviar.',
-              createdAt:new Date().toISOString(),read:false,severity:'warning'},...prev]);
-          });
+        // O Firestore confirmou o processo. Só agora sincronizamos alterações mapeadas
+        // na linha Zoho identificada por Chave = Obra + Venda. Serializar por processo
+        // para que uma edição anterior nunca ultrapasse uma edição posterior.
+        if(existing&&previousJson){
+          const previous=JSON.parse(previousJson) as ProcessTask;
+          const autoEnabled=getZohoEditSetting(candidate.category).enabled;
+          const stageChanged=Boolean(previousStage&&previousStage!==candidate.currentStageId);
+          if(autoEnabled||stageChanged){
+            const before=zohoWriteQueues.current.get(task.id)||Promise.resolve();
+            const zohoJob=before.catch(()=>{}).then(async()=>{
+              if(autoEnabled){
+                const result=await syncZohoEditedProcess(previous,candidate,stages);
+                if(result.kind==='no-change'||result.kind==='disabled')return;
+                if(result.kind==='no-target')throw Error('Nenhuma planilha Zoho vinculada à categoria '+candidate.category+'.');
+                setNotifications(prev=>[{id:'zoho-edit-'+candidate.id+'-'+Date.now(),taskId:candidate.id,
+                  processNumber:candidate.processNumber,type:'stage_change',
+                  title:result.kind==='updated'?'Zoho: alterações sincronizadas':'Zoho: dados já atualizados',
+                  message:'Chave '+result.key+' • colunas '+(result.columns||[]).join(', ')+' • confirmação recebida da Zoho.',
+                  createdAt:new Date().toISOString(),read:false,severity:'success'},...prev]);
+              }else if(stageChanged){
+                const result=await syncProcessStageToZoho(candidate,stages);
+                if(result.kind==='no-target')return;
+                setNotifications(prev=>[{id:'zoho-sync-'+candidate.id+'-'+Date.now(),taskId:candidate.id,
+                  processNumber:candidate.processNumber,type:'stage_change',
+                  title:result.kind==='updated'?'Zoho: etapa sincronizada':'Zoho: etapa já atualizada',
+                  message:'Chave '+result.key+' • '+result.stage+' • sincronização confirmada na planilha.',
+                  createdAt:new Date().toISOString(),read:false,severity:'success'},...prev]);
+              }
+            }).catch(error=>{
+              setNotifications(prev=>[{id:'zoho-sync-error-'+candidate.id+'-'+Date.now(),taskId:candidate.id,
+                processNumber:candidate.processNumber,type:'stage_change',
+                title:'Zoho: alteração não sincronizada',
+                message:'O processo foi salvo no Firestore, mas a Zoho não confirmou a alteração por Chave Obra+Venda: '+
+                  (error instanceof Error?error.message:String(error))+
+                  '. Confira Configurações → Importação de dados e faça o reenvio.',
+                createdAt:new Date().toISOString(),read:false,severity:'warning'},...prev]);
+            });
+            zohoWriteQueues.current.set(task.id,zohoJob);
+          }
         }
         if(pendingProcessWrites.current.get(task.id)===candidate){
           pendingProcessWrites.current.delete(task.id);
