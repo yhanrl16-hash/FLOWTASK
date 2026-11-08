@@ -43,3 +43,10 @@ export const zohoSheetStatus=()=>call<Record<string,never>,{connected:boolean;co
 export const disconnectZohoSheet=()=>call<Record<string,never>,{connected:boolean}>('/api/disconnect',{});
 export const readZohoSheet=(resourceId:string,worksheet:string,headerRow=1)=>
  call<{resourceId:string;worksheet:string;headerRow:number},ZohoRecords>('/api/records',{resourceId:extractZohoResourceId(resourceId),worksheet:worksheet.trim(),headerRow});
+
+/** Atualiza exclusivamente o status da linha existente, pela chave Obra+Venda. */
+export const updateZohoStage=(input:{
+ resourceId:string;worksheet:string;headerRow:number;key:string;status:string;statusColumn?:string
+})=>call<typeof input,{updated:boolean;key:string;status:string;worksheet:string;affectedRows?:number;reason?:string}>(
+ '/api/update-stage',{...input,resourceId:extractZohoResourceId(input.resourceId)}
+);
