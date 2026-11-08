@@ -119,3 +119,13 @@ Arquivos com ponteiros por ferramenta: [GitHub Copilot](.github/copilot-instruct
 ## Licenças, privacidade e responsabilidade
 
 Respeite os direitos sobre código e componentes de terceiros. Antes de redistribuir o repositório, confira o licenciamento efetivamente concedido pelo titular e as dependências. Não use dados de clientes em issues, commits, prints ou fixtures. O FLOWTASK não deve ser considerado validado para uso em produção apenas porque uma compilação passou.
+
+## Consulta automática por Venda e código da Obra
+
+No cadastro de processos, digite **Venda** e **Obra**. A busca automática usa apenas o **código da obra**: `A5`, `A3`, `A4`, `P4` e outros códigos cadastrados. Se a opção estiver escrita como `JARDIM DOS IPÊS III (A5)` ou `A5 — ARAGUAÍNA/TO · JARDIM DOS IPÊS III (A5)`, o FLOWTASK extrai **`A5`** para consultar a planilha. Essa normalização é compartilhada por Zoho Sheet e Google Sheets em `src/services/saleWorkMatching.ts`.
+
+A consulta exige que a **Venda (ou Chave)** e o **código da obra** estejam na **mesma linha**. Mesmo que a venda `4504` esteja em duas obras diferentes, somente a linha com a obra solicitada será aceita; resultados repetidos ou ausentes bloqueiam o preenchimento. Uma obra pode estar na coluna `Cód. obra` ou entre parênteses no campo `Obra`. O formulário exibe o código efetivamente consultado e, quando possível, a origem dos dados.
+
+**Fonte de dados:** a Zoho Sheet vinculada à categoria tem prioridade; se nenhuma Zoho estiver vinculada, utiliza a planilha cadastral Google configurada com token válido. A aplicação não troca silenciosamente de fonte após erro, não lê informações de contas sem permissão e não importa CPF/CNPJ, telefone ou e-mail. Alterações de código, venda ou categoria invalidam a correspondência anterior. A consulta não modifica a planilha.
+
+**Diagnóstico:** se o registro não for encontrado mesmo com código correto, confira em Configurações → Importação de dados a categoria, link, aba e linha de cabeçalho. A API Zoho atual possui um limite de resultados por consulta; planilhas extensas podem exigir paginação/endpoint de busca dedicado. Um commit no GitHub não garante que a versão publicada do FLOWTASK já tenha sido atualizada.
