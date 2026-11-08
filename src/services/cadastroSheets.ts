@@ -1,4 +1,5 @@
 import {lookupWorkCode} from './companyWorks';
+import {saleWorkRowMatches} from './saleWorkMatching';
 import {repairTextEncoding} from '../utils/textEncoding';
 export const CADASTRO_HEADERS = ['Cód. empresa','Chave','Empresa','Cód. obra','Obra','Identificador','CCI','Logradouro','Venda','Status da unidade','Tipologia de produção','Valor de tabela','Cód. cliente','Nome do cliente','CPF/CNPJ do cliente','Data da venda','Distrato por cessão','Data do distrato','Data de cessão','Categoria de distrato','Status da inad.','Nº de parcelas inadimplentes','Valor pago s/ encargos','Sin. de neg. s/ encargos','Obs','E-mail','Telefone','Endereço','Número','Complemento','Bairro','CEP','Cidade','UF','Area','Titular (IPTU)','RESPONSABILIDADE'];
 export type CadastroVenda = Record<string, string>;
@@ -34,14 +35,7 @@ export async function findCadastroVenda(token:string,spreadsheetId:string,venda:
  const code=lookupWorkCode(obra);
  if(!code)throw new Error('Selecione o código da obra ou o loteamento com código entre parênteses.');
  const rows=await fetchCadastroRows(token,spreadsheetId,sheetName);
- const get=(row:CadastroVenda,name:string)=>Object.entries(row).find(([h])=>normalize(h)===normalize(name))?.[1]||'';
- const codeToFind=code;
- const matches=rows.filter(row=>{
-  const key=get(row,'Chave'),sale=get(row,'Venda'),work=get(row,'Obra'),code=get(row,'Cód. obra');
-  const workMatches=lookupWorkCode(code)===codeToFind||lookupWorkCode(work)===codeToFind;
-  const saleMatches=normalize(key)===normalize(venda)||normalize(sale)===normalize(venda);
-  return workMatches&&saleMatches;
- });
+ const matches=rows.filter(row=>saleWorkRowMatches(row,venda,code));
  if(!matches.length)throw new Error('Nenhum cadastro encontrado para esta combinação de Venda e Obra. Confira a planilha vinculada.');
  if(matches.length>1)throw new Error('Há registros duplicados. Informe uma Chave única ou confira os dados da planilha.');
  return matches[0];
