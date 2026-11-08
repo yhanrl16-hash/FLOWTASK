@@ -828,7 +828,7 @@ export const NewProcessModal: React.FC<NewProcessModalProps> = ({
               <CompanyWorkFields company={companySpe} work={enterprise} loteamento={loteamento}
                   onLoteamentoChange={setLoteamento}
                   onCompanyChange={setCompanySpe} onWorkChange={setEnterprise}
-                  onSelect={row=>{setCompanySpe(row.company);setEnterprise(row.workCode);setCustomValues(prev=>({...prev,...companyWorkMetadata(row)}));}} />
+                  onSelect={row=>{++zohoLookupSequence.current;setLookupWork(row.workCode);setRegistry(null);setSyncedMatch(null);setCompanySpe(row.company);setEnterprise(row.workCode);setCustomValues(prev=>({...prev,...companyWorkMetadata(row)}));}} />
 
               <div className="grid grid-cols-2 gap-2">
                 <div>
