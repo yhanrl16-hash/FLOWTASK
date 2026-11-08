@@ -43,29 +43,45 @@
     },
     {
       "id": "notes",
-      "label": "Anotações privadas com fundo de cor única",
+      "label": "Blocos de notas privados por usuário, sincronizados entre dispositivos pelo Firestore",
       "sources": [
         "src/components/NotesView.tsx",
+        "src/services/sharedNotes.ts",
+        "firestore.rules",
         "src/index.css"
       ],
       "consumers": [
-        "src/App.tsx"
+        "src/App.tsx",
+        "tests/notesUniformColor.test.tsx",
+        "tests/notesCrossDeviceSync.test.tsx"
       ],
       "markers": [
         {
           "path": "src/components/NotesView.tsx",
-          "contains": "ft-note-title"
+          "contains": "watchUserNotes(uid,"
         },
         {
           "path": "src/components/NotesView.tsx",
           "contains": "ft-note-content"
         },
         {
+          "path": "src/services/sharedNotes.ts",
+          "contains": "flowtaskUserNotes"
+        },
+        {
+          "path": "firestore.rules",
+          "contains": "match /flowtaskUserNotes/{uid}/notes/{noteId}"
+        },
+        {
           "path": "src/index.css",
           "contains": ".ft-color-note textarea.ft-note-content"
+        },
+        {
+          "path": "src/App.tsx",
+          "contains": "<NotesView uid={currentUser.id}/>"
         }
       ],
-      "instructions": "Cada nota é privada do navegador. Alteração de cor afeta cartão inteiro, título e corpo, sem fundos independentes."
+      "instructions": "Notas particulares sincronizadas em tempo real entre dispositivos da mesma conta, em documentos isolados por UID autenticado. Cada nota é gravada separadamente; não mesclar arrays nem sobrescrever notas de outros dispositivos. Campos texto/cor devem preservar fundo uniforme. Migração das notas antigas não atribuídas a UID exige confirmação explícita. Publicar regras Firestore para ativar."
     },
     {
       "id": "visual-contrast",
