@@ -6,8 +6,8 @@ import {SearchableSelect} from './SearchableSelect';
 import {standardTaskName} from '../utils/processIdentity';
 import {normalizeSaleDate} from '../utils/revenueResponsibility';
 import {RetentionPercentageInput,formatRetentionPercentage} from './RetentionPercentageInput';
-import {CompanyWorkFields,CompanyWorkSelect} from './CompanyWorkFields';
-import {companyWorkMetadata,findCompanyWork} from '../services/companyWorks';
+import {CompanyWorkFields} from './CompanyWorkFields';
+import {companyWorkMetadata,getCompanyWorks} from '../services/companyWorks';
 import {formatCpfCnpj} from '../utils/cpfCnpj';
 import { CpfCnpjInput } from './CpfCnpjInput';
 import { loadClientBlockCatalog } from '../services/clientBlocks';
@@ -28,7 +28,7 @@ import { optionalIptuPeriod, additionalRevenueTotal } from '../utils/administrat
 import type { AdditionalRevenue, AnnualRevenue } from '../types';
 import { NewBadge } from './NewBadge';
 import React, { useEffect, useRef, useState } from 'react';
-import {matchZohoProcess} from '../services/zohoProcessLookup';
+import {lookupSyncedSale,getZohoSaleTarget,saleWorkKey} from '../services/syncedSaleLookup';
 import { useSessionDraftState, clearSessionDraftScope } from '../hooks/useSessionDraftState';
 import {
   X,
@@ -66,7 +66,7 @@ import {
   formatBRL,
 } from '../utils/processCalculations';
 import { getGeneratedCommentsForTask } from '../utils/processCommentGenerator';
-import { findCadastroVenda, CadastroVenda, getCadastroSourceConfig } from '../services/cadastroSheets';
+import { type CadastroVenda, getCadastroSourceConfig } from '../services/cadastroSheets';
 
 interface NewProcessModalProps {
   stages: Stage[];
@@ -113,7 +113,9 @@ export const NewProcessModal: React.FC<NewProcessModalProps> = ({
   const [registry, setRegistry] = useState<CadastroVenda | null>(null);
   const [lookupLoading, setLookupLoading] = useState(false);
   const [zohoHint,setZohoHint]=useState('');
+  const [syncedMatch,setSyncedMatch]=useState<{key:string;source:string}|null>(null);
   const zohoLookupSequence=useRef(0);
+  const sheetFilledFields=useRef<string[]>([]);
 
   // 3 Categorias Obrigatórias
   const [category, setCategory] = useSessionDraftState<ProcessCategory>(currentUser.id,draftScope,'category','Distrato Bilateral');
@@ -259,57 +261,70 @@ export const NewProcessModal: React.FC<NewProcessModalProps> = ({
   const finalSummary=buildFinancialSummary(financialSummarySource);
   const costAlert=refundCostAlert(finalSummary);
 
-  const handleLookup = async () => {
+  // MODO CORRENTE: a fonte canônica de cadastro é a planilha vinculada.
+  // Zoho tem prioridade por categoria; Google é utilizado somente quando não há vínculo Zoho.
+  // Cada pesquisa exige Venda + Obra na MESMA linha e não mistura resultados de fontes diferentes.
+  const lookupSignature=[category,saleWorkKey(lookupWork),saleWorkKey(saleNumber)].join('|');
+  const sourceConfigured=Boolean(getZohoSaleTarget(category)||getCadastroSourceConfig()?.spreadsheetId||spreadsheetId);
+  const handleLookup=async()=>{
+    if(!saleNumber.trim()||!lookupWork.trim()){
+      setZohoHint('Informe Venda e Obra para consultar a planilha vinculada.');
+      return;
+    }
+    const sequence=++zohoLookupSequence.current;
     setLookupLoading(true);
+    setZohoHint('Consultando a planilha vinculada à categoria...');
     setFormError(null);
     setRegistry(null);
-    try {
-      const source = getCadastroSourceConfig();
-      const data = await findCadastroVenda(accessToken || '', source?.spreadsheetId || spreadsheetId || '', saleNumber, lookupWork, source?.sheetName || 'Dados Cadastrais');
-      const value = (name: string) => Object.entries(data).find(([key]) => key.trim().normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase() === name.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase())?.[1] || '';
-      setCustomValues(prev=>({...data,...prev}));
-      setClientId(value('Cód. cliente'));
-      setClientName(value('Nome do cliente'));
-      setClientDoc(formatCpfCnpj(value('CPF/CNPJ do cliente')));
-      setEnterprise(value('Obra'));
-      setLoteamento(value('Obra'));
-      setCompanySpe(value('Empresa'));
-      setSaleDate(normalizeSaleDate(value('Data da venda')));
-      setQuadra(value('Logradouro'));
-      setLote(value('Identificador'));
-      setRegistry(data);
-    } catch (error) {
-      setFormError(`${error instanceof Error ? error.message : 'Não foi possível consultar o cadastro.'} Você pode preencher os dados manualmente ou salvar sem eles.`);
-    } finally {
-      setLookupLoading(false);
+    setSyncedMatch(null);
+    try{
+      const found=await lookupSyncedSale(category,lookupWork,saleNumber,{
+        googleToken:accessToken,googleSpreadsheetId:spreadsheetId
+      });
+      if(sequence!==zohoLookupSequence.current)return;
+      const fields={...found.fields,'Venda':found.sale,'Obra':found.work,'Origem do cadastro':found.source};
+      setCustomValues(current=>{
+        const next={...current};
+        for(const key of sheetFilledFields.current)delete next[key];
+        Object.assign(next,fields);
+        return next;
+      });
+      sheetFilledFields.current=Object.keys(fields);
+      setClientId(found.clientId);
+      setClientName(found.clientName);
+      setClientDoc(''); // Documentos pessoais não são carregados automaticamente da planilha.
+      setEnterprise(found.work);
+      setCompanySpe(found.company);
+      setLoteamento(found.loteamento);
+      setQuadra(found.quadra);
+      setLote(found.lote);
+      setSaleDate(found.saleDate?normalizeSaleDate(found.saleDate):'');
+      setRegistry(fields);
+      setSyncedMatch({key:[category,saleWorkKey(lookupWork),saleWorkKey(saleNumber)].join('|'),source:found.source});
+      setZohoHint(found.source+': Venda '+found.sale+' / Obra '+found.work+' localizada. Dados cadastrais preenchidos a partir da linha correspondente; confira antes de salvar.');
+    }catch(error){
+      if(sequence!==zohoLookupSequence.current)return;
+      setZohoHint(error instanceof Error?error.message:'Consulta à planilha indisponível.');
+    }finally{
+      if(sequence===zohoLookupSequence.current)setLookupLoading(false);
     }
   };
 
-  // A busca Zoho e independente da antiga consulta Google Sheets.
-  // Correspondencias ambiguas nunca alteram os campos do formulario.
   useEffect(()=>{
+    // Cancela pesquisas anteriores para não aplicar dados de outra venda ou obra.
     const sequence=++zohoLookupSequence.current;
-    if(!saleNumber.trim()||!lookupWork.trim()){setZohoHint('');return;}
+    if(!saleNumber.trim()||!lookupWork.trim()){
+      setZohoHint('Informe Venda e Obra para consultar os dados sincronizados.');
+      setRegistry(null);setSyncedMatch(null);setLookupLoading(false);
+      return;
+    }
     const timer=window.setTimeout(()=>{
-      void (async()=>{
-        try{
-          const found=await matchZohoProcess(category,lookupWork,saleNumber);
-          if(zohoLookupSequence.current!==sequence)return;
-          setRegistry(found.fields);
-          setClientId(current=>current||found.clientId);
-          setClientName(current=>current||found.name);
-          setLoteamento(current=>current||found.lot);
-          setEnterprise(current=>current||found.work);
-          setLote(current=>current||found.identifier);
-          setCustomValues(current=>({...found.fields,...current}));
-          setZohoHint('Zoho: correspondencia exata de obra e venda encontrada. Confira os campos preenchidos.');
-        }catch(e){
-          if(zohoLookupSequence.current===sequence)setZohoHint(e instanceof Error?e.message:'Consulta Zoho indisponivel.');
-        }
-      })();
-    },800);
+      if(sequence!==zohoLookupSequence.current)return;
+      void handleLookup();
+    },650);
     return()=>{window.clearTimeout(timer);zohoLookupSequence.current++;};
-  },[saleNumber,lookupWork,category]);
+  },[saleNumber,lookupWork,category,accessToken,spreadsheetId]);
+
   const handleAssigneeChange = (userName: string) => {
     setCurrentAssignee(userName);
     const selected = users.find((u) => u.name === userName);
@@ -324,6 +339,11 @@ export const NewProcessModal: React.FC<NewProcessModalProps> = ({
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     if(saving)return;
+    if(sourceConfigured&&saleNumber.trim()&&lookupWork.trim()&&
+       (!syncedMatch||syncedMatch.key!==lookupSignature||lookupLoading)){
+      setFormError('Confirme a consulta de Venda e Obra na planilha vinculada antes de cadastrar. Verifique a mensagem de consulta e tente novamente.');
+      return;
+    }
     if (!taskName.trim() || !processNumber.trim()) {
       setFormError('Informe pelo menos um dado cadastral para gerar o nome da tarefa. O número do processo é obrigatório.');
       return;
@@ -629,15 +649,23 @@ export const NewProcessModal: React.FC<NewProcessModalProps> = ({
           <label className="flex items-start gap-2 rounded-xl border border-emerald-200 bg-emerald-50 p-3 text-sm"><input type="checkbox" checked={registerCompleted} onChange={e=>setRegisterCompleted(e.target.checked)} className="mt-1"/><span><strong>Marcar como concluído</strong><span className="block text-xs">Para cadastrar processos já finalizados. Será usada a etapa final; o prazo de vistoria não será contado. Aprovações e pagamentos não serão criados automaticamente.</span></span></label>
           <div className="bg-indigo-50 border border-indigo-200 rounded-xl p-4 space-y-3">
             <h3 className="text-sm font-bold text-indigo-900">1. Identificação inicial: Obra e Venda *</h3>
-            <p className="text-xs text-indigo-700">Informe primeiro a obra e o número da venda. A consulta localiza o cadastro antes de continuar com os demais dados do processo.</p>
+            <p className="text-xs text-indigo-700">Digite a Venda e a Obra. O FLOWTASK consulta automaticamente a planilha vinculada (Zoho por categoria; Google quando não houver Zoho), exige correspondência exata e preenche os campos cadastrados. Nenhuma alteração é feita na planilha.</p>
             <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
-              <input list={catalogListId("saleNumber")} aria-label="Número da venda" placeholder="Chave ou número da venda" value={saleNumber} onChange={e => {setSaleNumber(e.target.value); setRegistry(null);}} className="p-2 rounded border border-indigo-200 text-sm" />
-              <CompanyWorkSelect kind="workCode" ariaLabel="Obra" value={lookupWork} onChange={value=>{setLookupWork(value);setRegistry(null);const row=findCompanyWork(value,"workCode");if(row){setCompanySpe(row.company);setEnterprise(row.workCode);setCustomValues(prev=>({...prev,...companyWorkMetadata(row)}));}}} className="p-2 rounded border border-indigo-200 text-sm" />
-              <button type="button" disabled={lookupLoading || !accessToken || !(getCadastroSourceConfig()?.spreadsheetId || spreadsheetId) || !saleNumber.trim()} onClick={handleLookup} className="bg-indigo-700 disabled:opacity-50 text-white rounded p-2 text-sm font-bold">{lookupLoading ? 'Consultando...' : 'Buscar e preencher'}</button>
+              <input list={catalogListId("saleNumber")} aria-label="Número da venda" placeholder="Chave ou número da venda" value={saleNumber} onChange={e => {++zohoLookupSequence.current;setSaleNumber(e.target.value);setRegistry(null);setSyncedMatch(null);}} className="p-2 rounded border border-indigo-200 text-sm" />
+              <div>
+                <input list="ft-synced-work-options" aria-label="Obra" placeholder="Código ou nome da obra" value={lookupWork} onChange={e=>{++zohoLookupSequence.current;setLookupWork(e.target.value);setRegistry(null);setSyncedMatch(null);}} className="w-full p-2 rounded border border-indigo-200 text-sm" />
+                <datalist id="ft-synced-work-options">{getCompanyWorks().map(row=><option key={row.workCode} value={row.workCode} label={row.loteamento||row.company}/>)}</datalist>
+              </div>
+              <button type="button" disabled={lookupLoading||!saleNumber.trim()||!lookupWork.trim()} onClick={()=>void handleLookup()} className="bg-indigo-700 disabled:opacity-50 text-white rounded p-2 text-sm font-bold">{lookupLoading ? 'Consultando...' : 'Buscar e preencher'}</button>
             </div>
-            {zohoHint&&<p role="status" className="text-xs text-indigo-800">{zohoHint}</p>}
-            {registry && <p className="text-xs text-emerald-800 font-semibold">Cadastro encontrado: {clientName} — {enterprise}. Os demais campos da linha serão preservados no processo.</p>}
-            {!accessToken && <p className="text-xs text-amber-800">A busca Google Sheets requer conexão separada; a busca Zoho é automática quando houver planilha vinculada à categoria.</p>}
+            {zohoHint&&<p role="status" className="text-xs text-indigo-900">{zohoHint}</p>}
+            {registry && syncedMatch?.key===lookupSignature && <div className="rounded-lg border border-emerald-300 bg-emerald-50 p-3 text-xs text-emerald-950" role="status">
+              <p className="font-bold">Cadastro confirmado na {syncedMatch.source} — Venda {saleNumber} / Obra {lookupWork}.</p>
+              <p>Cliente: {clientName||'não informado'} • Código: {clientId||'não informado'} • Loteamento: {loteamento||'não informado'}.</p>
+              <p>Outros campos disponíveis são preservados no processo. Dados financeiros, documentos e permissões não são alterados automaticamente.</p>
+            </div>}
+            {!sourceConfigured&&<p className="text-xs text-amber-900">Nenhuma planilha vinculada a esta categoria. Configure Zoho Sheet ou Google Sheets em Configurações → Importação de dados.</p>}
+            {sourceConfigured&&!syncedMatch&&<p className="text-xs text-amber-900">Enquanto a correspondência da planilha não for confirmada, o cadastro não será salvo com dados de uma venda anterior.</p>}
           </div>
 
           {/* 1. SELEÇÃO DA CATEGORIA OBRIGATÓRIA (3 TIPOS) */}
