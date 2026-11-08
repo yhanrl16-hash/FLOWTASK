@@ -79,6 +79,30 @@ export function buildZohoEditPatch(
  }
  return Object.keys(fields).length?{key,category:after.category,fields}:null;
 }
+/** Reenvio manual, sem reescrever colunas não mapeadas. Valores vazios são ignorados
+ * para não apagar involuntariamente campos pré-existentes na Zoho. */
+export async function retryZohoMappedProcess(
+ task:ProcessTask,stages:readonly Pick<Stage,'id'|'name'>[]
+):Promise<{kind:'disabled'|'no-target'|'updated'|'already-current';key?:string;columns?:string[]}>{
+ const setting=getZohoEditSetting(task.category);
+ if(!setting.enabled)return {kind:'disabled'};
+ const target=getZohoSaleTarget(task.category);
+ if(!target)return {kind:'no-target'};
+ const key=taskZohoProcessKey(task);
+ const fields:Record<string,string>={
+  [target.statusColumn||'STATUS DO PROCESSO']:stageNameForTask(task,stages)
+ };
+ for(const [field,column] of Object.entries(setting.columns) as [EditableProcessField,string][]){
+  if(!column||!permittedZohoColumn(column))continue;
+  const value=String(task[field]??'');
+  if(value&&value.length<=4000)fields[column]=value;
+ }
+ const result=await updateZohoFields({
+  resourceId:extractZohoResourceId(target.link),worksheet:target.worksheet,
+  headerRow:target.headerRow||2,key,fields
+ });
+ return {kind:result.updated?'updated':'already-current',key,columns:Object.keys(fields)};
+}
 export async function syncZohoEditedProcess(
  before:ProcessTask,after:ProcessTask,stages:readonly Pick<Stage,'id'|'name'>[]
 ):Promise<{kind:'disabled'|'no-target'|'no-change'|'updated'|'already-current';key?:string;columns?:string[]}>{
