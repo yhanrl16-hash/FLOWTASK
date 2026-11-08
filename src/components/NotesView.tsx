@@ -69,8 +69,9 @@ export function NotesView({uid}:{uid:string}){
   if(draft.timer){clearTimeout(draft.timer);delete draft.timer;}
   const patch={...draft.patch};
   const savedRevision=draft.revision;
+  const owner=currentUid.current;
   const previous=queue.current.get(id)||Promise.resolve();
-  const job=previous.catch(()=>{}).then(()=>patchUserNote(currentUid.current,id,patch));
+  const job=previous.catch(()=>{}).then(()=>patchUserNote(owner,id,patch));
   queue.current.set(id,job);
   void job.then(()=>{
    if(drafts.current.get(id)?.revision===savedRevision)drafts.current.delete(id);
@@ -113,8 +114,9 @@ export function NotesView({uid}:{uid:string}){
   drafts.current.delete(id);
   setVisible(notesRef.current.filter(note=>note.id!==id));
   syncPending();
+  const owner=currentUid.current;
   const previous=queue.current.get(id)||Promise.resolve();
-  const job=previous.catch(()=>{}).then(()=>deleteUserNote(currentUid.current,id));
+  const job=previous.catch(()=>{}).then(()=>deleteUserNote(owner,id));
   queue.current.set(id,job);
   void job.then(()=>{deleting.current.delete(id);syncPending();if(active.current)setError('');})
    .catch(problem=>{deleting.current.delete(id);setVisible([existing,...notesRef.current]);report(problem);syncPending();});
