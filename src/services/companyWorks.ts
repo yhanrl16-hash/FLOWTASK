@@ -85,6 +85,24 @@ export const findCompanyWork=(value:string,kind:"company"|"workCode",rows:readon
  return rows.find(row=>companyKey(row[kind])===key||
   (kind==='workCode'&&companyKey(companyWorkAlias(row))===key));
 };
+/**
+ * Normaliza a obra para consulta cadastral: só o código é comparado.
+ * Exemplos: JARDIM DOS IPES III (A5) => A5; A5 => A5; JARDIM EUROPA (P4) => P4.
+ * G6 (SPE G6) e B1 (B1E02) usam o alias definido no catálogo.
+ * Não tenta comparar descrições completas de loteamento com a planilha.
+ */
+export function lookupWorkCode(value:unknown,rows:readonly CompanyWork[]=getCompanyWorks()):string {
+ const input=companyKey(String(value??''));
+ if(!input)return '';
+ const trailing=/\(([A-Z0-9 _-]{1,24})\)\s*$/.exec(input);
+ const candidate=(trailing?.[1]||input).trim();
+ const known=rows.find(row=>
+  companyKey(row.workCode)===candidate||
+  companyKey(companyWorkAlias(row))===candidate);
+ if(known)return companyKey(companyWorkAlias(known)||known.workCode).replace(/[^A-Z0-9]/g,'');
+ if(/^[A-Z0-9_-]{1,16}$/.test(candidate))return candidate.replace(/[^A-Z0-9]/g,'');
+ return '';
+}
 /** Convert legacy descriptions into the configured canonical name only when unambiguous. */
 export function canonicalCompanyLoteamento(value:string,workCode=''):string{
  const raw=clean(value).replace(/^(?:(?:LOTEAMENTO|LOT\.)\s+)+/gi,'');
