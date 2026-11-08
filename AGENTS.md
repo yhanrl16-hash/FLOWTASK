@@ -27,9 +27,9 @@ Aplique sempre o ciclo **C-A-S-T-E-L-O**:
 
 **Regra de ouro:** não trate `compilou`, `foi commitado`, `foi publicado` e `funciona no ambiente real` como a mesma afirmação.
 
-### 2.1. MODO ÂNCORA — confirmar correções anteriores antes de modificá-las
+### 2.1. SISTEMA ÂNCORA — confirmar correções anteriores antes de modificá-las
 
-O **Modo Castelo de Cartas** verifica consequências de uma mudança nova. O **Modo Âncora** protege correções
+O **Sistema Castelo de Cartas** verifica consequências de uma mudança nova. O **Sistema Âncora** protege correções
 anteriores de regressões silenciosas: antes de editar uma área já corrigida, consulte
 [`docs/MODO_ANCORA.md`](docs/MODO_ANCORA.md), confirme o contrato atual no código e nos testes e
 verifique quais âncoras são afetadas.
@@ -39,10 +39,10 @@ verifique quais âncoras são afetadas.
 - Se a mudança não alterar o contrato, preserve a âncora e rode os testes pertinentes.
 - Documente mudanças intencionais de comportamento no registro da âncora e nos testes.
 - Não desative verificações, exclua testes ou ignore erros para contornar a proteção.
-- O Modo Âncora é **um protocolo de revisão e testes**, não bloqueio técnico infalível.
+- O Sistema Âncora é **um protocolo de revisão e testes**, não bloqueio técnico infalível.
   O teste automatizado cobre apenas as regras codificadas; políticas de branch e revisão humana são controles adicionais.
 
-### 2.2. MODO CORRENTE — uma única lógica, consistência global e correção de falhas similares
+### 2.2. SISTEMA CORRENTE — uma única lógica, consistência global e correção de falhas similares
 
 **Leitura obrigatória de projeto para toda ferramenta que pretenda alterar o código:** antes de editar, consultar `docs/MODO_CORRENTE.md`, `docs/CONSISTENCY_MAP.json`, `docs/MODO_ANCORA.md` e `docs/ARQUITETURA_E_MODULOS.md`, além deste `AGENTS.md`.
 
@@ -53,7 +53,7 @@ verifique quais âncoras são afetadas.
 - **Não corrigir automaticamente** cálculos, autenticação, dados de clientes, processos, comentários, permissões ou Firestore com base em similaridade textual; essas áreas exigem validação e autorização apropriadas.
 - **Compatibilidade com os outros modos:** Castelo de Cartas investiga impactos; Âncora preserva correções; Corrente procura equivalentes e mantém fontes/consumidores coerentes. Não contradizer as regras anteriores.
 
-**Limite real:** instruções em arquivos não obrigam qualquer assistente externo a lê-las; o CI verifica somente os contratos codificados. Nenhum modo instala uma IA permanente ou executa alterações autonomamente no repositório sem uma solicitação e ferramentas autorizadas.
+**Limite real:** instruções em arquivos não obrigam qualquer assistente externo a lê-las; o CI verifica somente os contratos codificados. Nenhum sistema instala uma IA permanente ou executa alterações autonomamente no repositório sem uma solicitação e ferramentas autorizadas.
 
 ### 3. Mapa de dependências: consulte antes de editar
 
@@ -146,4 +146,4 @@ Nunca apresentar um resultado fictício, um teste não executado, um commit inex
 
 Este arquivo se destina a assistentes que estejam **autorizados a atuar no projeto** e o utilizem como contexto. Não autoriza ações por conta própria nem prevalece sobre instruções explícitas do usuário ou regras superiores da ferramenta. Se uma plataforma não ler `AGENTS.md` automaticamente, o operador deve referenciá-lo ou integrá-lo nas configurações desse assistente.
 
-**Síntese do Modo Castelo de Cartas:** _entenda as ligações, mova a menor peça possível, teste a estabilidade do conjunto e relate com precisão o que aconteceu._
+**Síntese do Sistema Castelo de Cartas:** _entenda as ligações, mova a menor peça possível, teste a estabilidade do conjunto e relate com precisão o que aconteceu._
