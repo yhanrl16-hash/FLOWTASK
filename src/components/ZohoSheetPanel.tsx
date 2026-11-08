@@ -153,7 +153,7 @@ export function ZohoSheetPanel({tasks=[],stages=[]}:{tasks?:ProcessTask[];stages
    const result=editEnabled?await retryZohoMappedProcess(task,stages):await syncProcessStageToZoho(task,stages);
    if(result.kind==='no-target')throw Error('Esta categoria não tem planilha Zoho vinculada.');
    if(result.kind==='disabled')throw Error('Ative a configuração automática para reenviar todos os campos.');
-   const label=editEnabled?'colunas '+(result.columns||[]).join(', '):'status '+('stage'in result?result.stage:'');
+   const label=editEnabled?'colunas '+('columns'in result?(result.columns||[]).join(', '):''):'status '+('stage'in result?result.stage:'');
    setMessage('Chave '+result.key+' • '+label+' • '+(result.kind==='updated'?'alteração confirmada na Zoho.':'Zoho já tinha esses valores.'));
   }catch(error){setError(error instanceof Error?error.message:'Não foi possível atualizar a etapa na Zoho.');}
   finally{setBusy(false);}
