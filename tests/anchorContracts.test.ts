@@ -26,11 +26,11 @@ for(const [klass,color] of [
  assert.match(css,new RegExp('\\.ft-notification-panel[\\s\\S]*?\\.'+klass+'[\\s\\S]*?color:'+color+' !important;'),'Cor legível para '+klass);
 }
 // Governança: usuário consegue consultar ambos os modos na aba Sobre.
-assert.match(about,/Modo Castelo de Cartas/);
-assert.match(about,/Modo Âncora/);
+assert.match(about,/Sistema Castelo de Cartas/);
+assert.match(about,/Sistema Âncora/);
 assert.match(about,/solicitar confirmação explícita/);
 assert.match(about,/não constituem bloqueio automático/i);
-assert.match(agents,/MODO ÂNCORA/);
+assert.match(agents,/SISTEMA ÂNCORA/);
 assert.match(agents,/docs\/MODO_ANCORA\.md/);
 assert.match(anchorDoc,/UI-NOTIF-CONTRAST/);
 assert.match(anchorDoc,/confirmação explícita/);
