@@ -852,11 +852,16 @@ body { margin: 0; }
   background-color: var(--ft-note-color, #fde68a) !important;
   color: #172033 !important;
 }
+/* As áreas editáveis NÃO têm papel próprio: revelam a cor do cartão, inclusive no tema Glassy. */
 .flowtask-app main.ft-unified-page .ft-color-note :is(input, textarea) {
-  background: var(--ft-note-color, #fde68a) !important;
-  background-color: var(--ft-note-color, #fde68a) !important;
+  background: transparent !important;
+  background-color: transparent !important;
+  background-image: none !important;
   color: #172033 !important;
+  -webkit-text-fill-color: #172033 !important;
+  border-color: transparent !important;
   box-shadow: none !important;
+  color-scheme: light !important;
 }
 .flowtask-app main.ft-unified-page .ft-color-note :is(input, textarea)::placeholder {
   color: #475569 !important;
@@ -1983,4 +1988,37 @@ body { margin: 0; }
   color:var(--ft-corrente-ink,currentColor) !important;
   -webkit-text-fill-color:var(--ft-corrente-ink,currentColor) !important;
   opacity:.85 !important;
+}
+
+
+/* Proteção final: não criar duas superfícies no mesmo bloco, independentemente
+   de regras anteriores da página, pseudoestados ou do tema Glassy. */
+.flowtask-app main.ft-unified-page article.ft-color-note,
+.flowtask-app article.ft-color-note {
+  background:var(--ft-note-color,#fde68a) !important;
+  background-color:var(--ft-note-color,#fde68a) !important;
+  background-image:none !important;
+  color:#172033 !important;
+  isolation:isolate;
+}
+.flowtask-app main.ft-unified-page article.ft-color-note :is(input.ft-note-title,textarea.ft-note-content),
+.flowtask-app article.ft-color-note :is(input.ft-note-title,textarea.ft-note-content) {
+  background:transparent !important;
+  background-color:transparent !important;
+  background-image:none !important;
+  border:0 !important;
+  box-shadow:none !important;
+  color:#172033 !important;
+  -webkit-text-fill-color:#172033 !important;
+  caret-color:#172033 !important;
+  color-scheme:light !important;
+  opacity:1 !important;
+}
+.flowtask-app main.ft-unified-page article.ft-color-note button.ft-note-delete,
+.flowtask-app article.ft-color-note button.ft-note-delete {
+  background:transparent !important;
+  background-color:transparent !important;
+  background-image:none !important;
+  color:#172033 !important;
+  -webkit-text-fill-color:#172033 !important;
 }
