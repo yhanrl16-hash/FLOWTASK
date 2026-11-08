@@ -1974,3 +1974,13 @@ body { margin: 0; }
 .flowtask-app .ft-color-note button.ft-note-delete:hover {
   background:rgba(23,32,51,.08) !important;
 }
+
+
+/* Modo Corrente: placeholders acompanham a correção de contraste reversível.
+   A classe só é aplicada quando o fundo computado é conhecido e o texto falha em WCAG AA. */
+.flowtask-app :is(input,textarea).ft-auto-contrast-fixed::placeholder,
+:is(input,textarea).ft-auto-contrast-fixed::placeholder {
+  color:var(--ft-corrente-ink,currentColor) !important;
+  -webkit-text-fill-color:var(--ft-corrente-ink,currentColor) !important;
+  opacity:.85 !important;
+}
