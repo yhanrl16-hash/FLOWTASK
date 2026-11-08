@@ -1,5 +1,20 @@
 # FLOWTASK — sincronização bidirecional Zoho Sheet ↔ Firestore
 
+## Configuração: atualizar também as alterações dos campos do processo
+
+No FLOWTASK, acesse **Configurações → Importação de dados → Zoho Sheet → Sincronização automática de alterações — Sistema Corrente**. A configuração é independente para cada categoria: Distrato Unilateral, Distrato Bilateral e Acordo Jurídico.
+
+1. Vincule o link da planilha, a aba, a linha de cabeçalhos e a coluna de Status da categoria.
+2. Conecte a conta Zoho com permissão de leitura e edição.
+3. Selecione os campos do FLOWTASK que poderão alterar a Zoho e escreva os nomes **exatos** de suas colunas, como `NOME DO CLIENTE`, `QUADRA`, `LOTE`, `OBSERVAÇÕES`. Deixe em branco os campos que não devem ser enviados.
+4. Marque **Ativar edição automática na Zoho** e clique em **Salvar configuração de sincronização**.
+5. A partir das próximas edições feitas nesse navegador, **somente depois da confirmação de salvamento no Firestore** o aplicativo enviará à Zoho as colunas cujos valores mudaram; a etapa usa sempre a coluna de Status configurada. As alterações são enfileiradas por processo na ordem local.
+6. Em caso de falha, o aplicativo registra uma notificação. Para reenviar os valores atuais dos campos mapeados (e a etapa), use **Reenviar dados mapeados / etapa pela Chave**. O reenvio manual omite valores vazios para não apagar dados antigos sem intenção; apagar um campo durante edição é considerado alteração explícita.
+
+**Segurança e consistência:** a gravação ocorre no endpoint autenticado `POST /api/update-fields` do Worker. Ele procura exclusivamente a Chave `Obra+Venda`, exige uma única linha, confirma existência das colunas, compara os valores antigos no critério de atualização, exige uma linha afetada e consulta novamente o resultado. Nunca adiciona linhas nem altera colunas não mapeadas. Chave, Venda, Obra, CPF/CNPJ, contato e campos financeiros estão protegidos para evitar corrupção de identidade e valores — esses últimos exigem um mapeamento financeiro validado antes de liberar escrita. Não existe transação atômica entre Firestore e Zoho.
+
+**Alcance:** as preferências desta versão ficam no armazenamento do navegador, assim como o vínculo da planilha. O envio automático depende de uma conta Zoho autorizada **no usuário que estiver editando** e somente das alterações confirmadas neste cliente. Alterações feitas em outros navegadores ou dispositivos não são automaticamente exportadas por este mesmo navegador. Para processamento global de todos os usuários em segundo plano, seria necessário persistir as configurações e filas no servidor com mecanismo de sincronização próprio. O Worker atualizado precisa estar efetivamente publicado no Cloudflare para o recurso funcionar.
+
 ## Sistema Corrente — consulta pela Chave Obra + Venda e espelhamento de etapa
 
 A identificação de cada linha Zoho utiliza **Chave = código da Obra + Venda**: `A4` + `5656` = `A45656`. A mesma regra está em `src/services/zohoSyncKey.ts` e na consulta cadastral `src/services/saleWorkMatching.ts`. Para a Zoho, o cadastro usa agora o endpoint protegido `POST /api/lookup-key` do Worker, que faz consulta por critério na coluna **Chave**, sem percorrer o limite de prévia de 5.000 linhas. A busca não altera registros e rejeita chave inexistente, repetida ou incongruente com os campos Venda/Obra.
