@@ -1,5 +1,14 @@
 # FLOWTASK — sincronização bidirecional Zoho Sheet ↔ Firestore
 
+## Sistema Corrente — consulta pela Chave Obra + Venda e espelhamento de etapa
+
+A identificação de cada linha Zoho utiliza **Chave = código da Obra + Venda**: `A4` + `5656` = `A45656`. A mesma regra está em `src/services/zohoSyncKey.ts` e na consulta cadastral `src/services/saleWorkMatching.ts`. Para a Zoho, o cadastro usa agora o endpoint protegido `POST /api/lookup-key` do Worker, que faz consulta por critério na coluna **Chave**, sem percorrer o limite de prévia de 5.000 linhas. A busca não altera registros e rejeita chave inexistente, repetida ou incongruente com os campos Venda/Obra.
+
+Quando uma etapa muda e é confirmada no Firestore, `src/services/zohoStageSync.ts` solicita `POST /api/update-stage` para modificar **somente** o campo de status da linha com Chave exclusiva. O Worker valida a linha e verifica o status anterior no critério de alteração. Falhas são registradas separadamente na interface; **não há transação distribuída entre Firestore e Zoho**. A exportação utiliza `exportSyncedZohoShape`, preservando nomes, posição de colunas, linhas e dados originais da resposta da Zoho, substituindo somente a coluna de status dos processos correspondentes. Se uma chave aparecer em mais de uma linha, o CSV é bloqueado. A exportação não grava diretamente na Zoho.
+
+**Pré-requisito para funcionar no aplicativo:** o Worker atualizado precisa ser publicado no Cloudflare com OAuth READ/UPDATE e os vínculos de planilha/aba/linha de cabeçalhos devem estar configurados por categoria. Alterar apenas o GitHub não modifica o Worker publicado. A configuração de vínculo atual reside no navegador; outros dispositivos podem precisar configurá-la novamente. Consulte também os testes `tests/zohoSyncKey.test.ts`, `tests/zohoCloudflareWorker.test.mjs` e `tests/zohoSheetClient.test.tsx`.
+
+
 > **Escopo separado da implementação atual:** o Worker `cloudflare/zoho-worker/src/index.js` agora oferece **sincronização unidirecional e específica de status/etapa, FLOWTASK → Zoho**, baseada exclusivamente na chave `Cód. obra + Venda`. Essa operação não faz parte da conciliação bidirecional geral proposta neste documento: não altera os campos cadastrais ou financeiros e não permite à planilha mudar etapas no Firestore. Somente uma linha com chave única recebe a atualização, usando permissão `ZohoSheet.dataAPI.UPDATE`. A sincronização de dados gerais, controle de revisão tridirecional e resolução de conflitos seguem pendentes. Leia [README](../README.md).
 
 ## Estado da implementação
