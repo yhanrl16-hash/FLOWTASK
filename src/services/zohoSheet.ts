@@ -50,6 +50,13 @@ export const lookupZohoByKey=(input:{resourceId:string;worksheet:string;headerRo
   '/api/lookup-key',{...input,resourceId:extractZohoResourceId(input.resourceId)}
  );
 
+/** Atualiza de 1 a 16 colunas explicitamente mapeadas, pela Chave exclusiva. */
+export const updateZohoFields=(input:{
+ resourceId:string;worksheet:string;headerRow:number;key:string;fields:Record<string,string>
+})=>call<typeof input,{updated:boolean;key:string;columns:string[];affectedRows?:number;reason?:string}>(
+ '/api/update-fields',{...input,resourceId:extractZohoResourceId(input.resourceId)}
+);
+
 /** Atualiza exclusivamente o status da linha existente, pela chave Obra+Venda. */
 export const updateZohoStage=(input:{
  resourceId:string;worksheet:string;headerRow:number;key:string;status:string;statusColumn?:string
