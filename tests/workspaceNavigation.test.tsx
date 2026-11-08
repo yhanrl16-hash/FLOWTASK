@@ -60,7 +60,7 @@ assert.match(app,/onSelectWorkspaceItem=\{item => \{/);
 assert.match(app,/setCalendarTab\(item === 'notes' \? 'notes' : 'calendar'\)/);
 assert.match(app,/setCurrentView\('flowcharts'\)/);
 assert.match(app,/setCurrentView\('calendar'\)/);
-assert.match(app,/<NotesView\/>/);
+assert.match(app,/<NotesView uid=\{currentUser.id\}\/>/);
 assert.match(app,/<CalendarView tasks=\{tasks\}/);
 assert.match(app,/<FlowchartsView tasks=\{tasks\}/);
 assert.match(css,/ft-workspace-toggle\[data-active="true"\]/);
