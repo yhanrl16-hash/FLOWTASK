@@ -25,6 +25,19 @@ assert.ok(presenceBlock.includes("!('isVisible' in d) || d.isVisible is bool"),'
 assert.ok(presenceBlock.includes("affectedKeys().hasOnly(['lastSeen','expiresAt','location','isVisible'])"),'Atualização de presença não deve permitir alterar identidade');
 assert.ok(!source.includes("allow read, write: if true"),'Não permitir exposição de banco');
 
+// A publicação anterior falhou porque a expressão do ID de notas foi cortada.
+const noteRules=source.slice(source.indexOf('match /flowtaskUserNotes/{uid}/notes/{noteId}'),source.indexOf('match /{document=**}'));
+assert.ok(noteRules.length>100,'Regras das notas precisam existir antes do bloqueio final.');
+const noteIdPattern="noteId.matches('^[A-Za-z0-9_-]{1,100}"+String.fromCharCode(36)+"')";
+assert.ok(noteRules.includes(noteIdPattern),'Regra do identificador da nota deve estar completa.');
+assert.ok(noteRules.includes('allow get,list: if active() && uid==request.auth.uid'),'Notas devem ser visíveis somente ao proprietário ativo.');
+assert.ok(noteRules.includes('allow create: if active() && uid==request.auth.uid'),'Criação de notas restrita ao próprio usuário.');
+assert.ok(noteRules.includes('allow update: if active() && uid==request.auth.uid'),'Edição de notas restrita ao próprio usuário.');
+assert.ok(noteRules.includes('allow delete: if active() && uid==request.auth.uid'),'Exclusão de notas restrita ao próprio usuário.');
+assert.equal(source.split('match /{document=**}').length-1,1,'A regra final de negação deve existir uma única vez.');
+assert.equal(noteRules.split('validPrivateNote(request.resource.data)').length-1,2,'Criação e edição devem validar o conteúdo da nota.');
+
+
 // Balance Firestore braces, excluding strings and comment lines.
 const cleaned=source.replace(/\/\/[^\n]*/g,'').replace(/'(?:\\.|[^'\\])*'/g,"''").replace(/"(?:\\.|[^"\\])*"/g,'""');
 let depth=0;
