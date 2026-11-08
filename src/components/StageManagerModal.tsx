@@ -121,7 +121,7 @@ export const StageManagerModal: React.FC<StageManagerModalProps> = ({
 
   return (
     <div className="fixed inset-0 z-50 bg-slate-900/80 backdrop-blur-xs flex items-center justify-center p-3 sm:p-4 overflow-y-auto">
-      <div className="bg-white rounded-2xl shadow-2xl border border-slate-200 w-full max-w-2xl max-h-[90vh] flex flex-col overflow-hidden my-auto">
+      <div className="ft-stage-manager-modal bg-white rounded-2xl shadow-2xl border border-slate-200 w-full max-w-2xl max-h-[90vh] flex flex-col overflow-hidden my-auto">
         <div className="p-4 sm:p-5 border-b border-slate-200 bg-slate-900 text-white flex items-center justify-between">
           <div className="flex items-center gap-2.5">
             <div className="w-8 h-8 rounded-lg bg-indigo-600 flex items-center justify-center">
@@ -173,11 +173,12 @@ export const StageManagerModal: React.FC<StageManagerModalProps> = ({
           {isAdmin && (
             <form onSubmit={handleAddStage} className="flex gap-2">
               <input
+                aria-label="Nome da nova etapa"
                 type="text"
                 value={newStageName}
                 onChange={(e) => setNewStageName(e.target.value)}
                 placeholder="Nome da nova etapa..."
-                className="flex-1 text-xs p-2.5 bg-slate-50 border border-slate-300 rounded-lg focus:bg-white"
+                className="ft-stage-manager-field flex-1 text-xs p-2.5 bg-slate-50 border border-slate-300 rounded-lg focus:bg-white"
               />
               <button
                 type="submit"
@@ -191,7 +192,7 @@ export const StageManagerModal: React.FC<StageManagerModalProps> = ({
           )}
 
           <div className="divide-y divide-slate-100 border border-slate-200 rounded-xl overflow-hidden bg-white">
-            <div className="flex flex-wrap items-end gap-2 rounded-lg border p-3"><label className="flex min-w-0 flex-1 flex-col gap-1 text-xs font-semibold">Nova categoria de etapa<input className="rounded border border-slate-300 bg-white p-2 text-sm" maxLength={50} placeholder="Ex.: Conferência documental" value={newCategoryName} onChange={e=>setNewCategoryName(e.target.value)} disabled={!isAdmin}/></label><button type="button" disabled={!isAdmin||!newCategoryName.trim()} onClick={addCategory} className="rounded-lg bg-indigo-700 px-3 py-2 text-xs font-semibold text-white disabled:opacity-50">Criar categoria</button><p className="w-full text-xs text-slate-500">A categoria será atribuída à primeira etapa. Depois você poderá selecionar essa categoria em qualquer outra etapa.</p></div>
+            <div className="flex flex-wrap items-end gap-2 rounded-lg border p-3"><label className="flex min-w-0 flex-1 flex-col gap-1 text-xs font-semibold">Nova categoria de etapa<input className="ft-stage-manager-field rounded border border-slate-300 bg-white p-2 text-sm" maxLength={50} placeholder="Ex.: Conferência documental" value={newCategoryName} onChange={e=>setNewCategoryName(e.target.value)} disabled={!isAdmin}/></label><button type="button" disabled={!isAdmin||!newCategoryName.trim()} onClick={addCategory} className="rounded-lg bg-indigo-700 px-3 py-2 text-xs font-semibold text-white disabled:opacity-50">Criar categoria</button><p className="w-full text-xs text-slate-500">A categoria será atribuída à primeira etapa. Depois você poderá selecionar essa categoria em qualquer outra etapa.</p></div>
             {localStages.map((stage, idx) => (
               <div
                 key={stage.id}
@@ -208,7 +209,7 @@ export const StageManagerModal: React.FC<StageManagerModalProps> = ({
                         type="text"
                         value={editingStageName}
                         onChange={(e) => setEditingStageName(e.target.value)}
-                        className="text-xs p-1.5 border border-indigo-400 rounded-md bg-white flex-1"
+                        className="ft-stage-manager-field text-xs p-1.5 border border-indigo-400 rounded-md bg-white flex-1"
                         autoFocus
                       />
                       <button
@@ -226,7 +227,7 @@ export const StageManagerModal: React.FC<StageManagerModalProps> = ({
                 </div>
 
                 <label className="flex min-w-0 flex-col gap-1 text-[10px] font-semibold text-slate-600">Aba lateral
-                  <select aria-label={`Aba lateral da etapa ${stage.name}`} disabled={!isAdmin} value={stage.sidebarGroup ?? (stage.isPaymentStage ? 'payments' : stage.isApprovalStage ? 'approvals' : stage.isFinal ? 'completed' : 'processes')} onChange={e=>setGroup(stage.id,e.target.value as NonNullable<Stage['sidebarGroup']>)} className="max-w-40 rounded border border-slate-300 bg-white p-1.5 text-xs">
+                  <select aria-label={`Aba lateral da etapa ${stage.name}`} disabled={!isAdmin} value={stage.sidebarGroup ?? (stage.isPaymentStage ? 'payments' : stage.isApprovalStage ? 'approvals' : stage.isFinal ? 'completed' : 'processes')} onChange={e=>setGroup(stage.id,e.target.value as NonNullable<Stage['sidebarGroup']>)} className="ft-stage-manager-field max-w-40 rounded border border-slate-300 bg-white p-1.5 text-xs">
                     <option value="processes">Processos</option><option value="payments">Controle de Pagamento &amp; Liquidação</option><option value="approvals">Aguardando Aprovação</option><option value="completed">Finalizados</option><option value="archive">Arquivo</option>{categories.map(category=><option key={category} value={category}>{category}</option>)}
                   </select>
                 </label>
@@ -240,7 +241,7 @@ export const StageManagerModal: React.FC<StageManagerModalProps> = ({
                   />
                   Etapa de aprovação
                 </label>
-                <fieldset className="flex flex-wrap gap-x-3 gap-y-1 text-[10px]"><legend className="mb-1 font-semibold">Exibir também nas abas</legend>{[['payments','Financeiro'],['archive','Arquivo'],...categories.map(category=>[category,category])].map(([id,label])=><label key={id} className="inline-flex items-center gap-1"><input type="checkbox" disabled={!isAdmin} checked={Array.from(new Set([stage.sidebarGroup,...(stage.sidebarGroups||[])])).includes(id)} onChange={e=>toggleGroup(stage.id,id,e.target.checked)}/>{label}</label>)}</fieldset>
+                <fieldset className="ft-stage-manager-extra-groups flex flex-wrap gap-x-3 gap-y-1 text-[10px]"><legend className="mb-1 font-semibold">Exibir também nas abas</legend>{[['payments','Financeiro'],['archive','Arquivo'],...categories.map(category=>[category,category])].map(([id,label])=><label key={id} className="inline-flex items-center gap-1"><input type="checkbox" disabled={!isAdmin} checked={Array.from(new Set([stage.sidebarGroup,...(stage.sidebarGroups||[])])).includes(id)} onChange={e=>toggleGroup(stage.id,id,e.target.checked)}/>{label}</label>)}</fieldset>
                 {isAdmin && (
                   <div className="flex items-center gap-1 shrink-0">
                     <button
