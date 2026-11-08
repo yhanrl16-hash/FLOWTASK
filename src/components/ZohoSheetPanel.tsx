@@ -4,6 +4,7 @@ import {disconnectZohoSheet,extractZohoResourceId,readZohoSheet,startZohoSheet,z
 import type {ZohoRecords} from '../services/zohoSheet';
 import type {ProcessTask,Stage} from '../types';
 import {downloadZohoCsv,exportSyncedZohoShape,syncProcessStageToZoho} from '../services/zohoStageSync';
+import {taskZohoProcessKey} from '../services/zohoSyncKey';
 
 type SheetTarget={category:string;link:string;worksheet:string;headerRow?:number;statusColumn?:'STATUS DO PROCESSO'|'STATUS DO PROCESSO DE DISTRATO'};
 const CATEGORY_OPTIONS=['Distrato Unilateral','Distrato Bilateral','Acordo Jurídico'];
@@ -207,7 +208,7 @@ export function ZohoSheetPanel({tasks=[],stages=[]}:{tasks?:ProcessTask[];stages
      <button type="button" disabled={busy} onClick={()=>void exportOriginal()} className="rounded-lg bg-emerald-800 px-3 py-2 text-xs font-bold text-white disabled:opacity-50">Exportar CSV na estrutura original da Zoho</button>
      <select value={retryTaskId} onChange={e=>setRetryTaskId(e.target.value)} aria-label="Selecionar processo para reenviar status" className="rounded-lg border p-2 text-xs">
       <option value="">Selecione o processo para reenviar status</option>
-      {tasks.filter(t=>t.category===activeCategory).map(task=><option key={task.id} value={task.id}>{task.processNumber} — {task.clientName}</option>)}
+      {tasks.filter(t=>t.category===activeCategory).map(task=>{let key='';try{key=taskZohoProcessKey(task);}catch{/* cadastro sem chave não pode ser atualizado */}return <option key={task.id} value={task.id} disabled={!key}>{task.processNumber} — {key||'SEM CHAVE'} — {task.clientName}</option>;})}
      </select>
      <button type="button" disabled={busy||!retryTaskId} onClick={()=>void retryStage()} className="rounded-lg border border-emerald-700 px-3 py-2 text-xs font-bold text-emerald-950 disabled:opacity-50">Reenviar etapa pela Chave</button>
     </div>
