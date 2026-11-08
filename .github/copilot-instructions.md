@@ -13,3 +13,7 @@ Resumo operacional:
 **Fonte de verdade das instruções do agente: `AGENTS.md`.** Este arquivo é só um encaminhamento para ferramentas compatíveis com as instruções do Copilot.
 
 Para localizar módulos e testes, consulte também [docs/ARQUITETURA_E_MODULOS.md](../docs/ARQUITETURA_E_MODULOS.md) e [docs/GUIA_PARA_FERRAMENTAS_DE_IA.md](../docs/GUIA_PARA_FERRAMENTAS_DE_IA.md). O comando de validação completo é `npm run check` (TypeScript, suíte automatizada e build). `AGENTS.md` continua sendo a referência central.
+
+## Modo Corrente: consistência de todos os módulos
+
+**Leia [docs/MODO_CORRENTE.md](../docs/MODO_CORRENTE.md) e [docs/CONSISTENCY_MAP.json](../docs/CONSISTENCY_MAP.json) antes de alterar código.** Pesquise todos os consumidores do dado, verifique padrões equivalentes de bug e mantenha fontes únicas, evitando soluções divergentes entre abas. Rode `npm run check:consistency` e testes. O protocolo não autoriza mudanças autônomas perigosas.
