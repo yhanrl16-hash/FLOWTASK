@@ -40,7 +40,8 @@ export const StageChangeModal: React.FC<StageChangeModalProps> = ({
   const currentHasSla = !isTaskSlaExempt(task, stages);
 
   const [selectedStageId, setSelectedStageId] = useState<string>(
-    stages.find((s) => s.order === (currentStage?.order || 0) + 1)?.id || stages[0].id
+    [...stages].sort((a,b)=>a.order-b.order).find((s) => s.order > (currentStage?.order || 0))?.id ||
+    stages.find(s=>s.id!==task.currentStageId)?.id || ''
   );
   const [reason, setReason] = useState('');
   const [comment, setComment] = useState('');
@@ -56,6 +57,10 @@ export const StageChangeModal: React.FC<StageChangeModalProps> = ({
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
+    if(!selectedStageId||selectedStageId===task.currentStageId||!nextStageObj){
+      setError('Escolha uma etapa de destino diferente da etapa atual.');
+      return;
+    }
     if (!reason.trim()) {
       setError('O motivo da alteração de etapa é obrigatório para fins de registro e auditoria.');
       return;
@@ -124,14 +129,14 @@ export const StageChangeModal: React.FC<StageChangeModalProps> = ({
 
           <div>
             <label className="block text-xs font-bold text-slate-700 mb-1">
-              Selecione a Nova Etapa do Processo *
+              Onde este processo deve ficar? — Selecione a etapa de destino *
             </label>
             <SearchableSelect
               value={selectedStageId}
               onChange={(e) => setSelectedStageId(e.target.value)}
               className="ft-stage-change-field w-full text-xs p-2.5 bg-white border border-slate-300 rounded-lg focus:ring-2 focus:ring-indigo-500 font-bold text-slate-900"
             >
-              {stages.map((stage) => (
+              {[...stages].sort((a,b)=>a.order-b.order).map((stage) => (
                 <option key={stage.id} value={stage.id} disabled={stage.id === task.currentStageId}>
                   {stage.order}. {stage.name} {stage.id === task.currentStageId ? '(Etapa Atual)' : ''}
                 </option>
@@ -139,6 +144,8 @@ export const StageChangeModal: React.FC<StageChangeModalProps> = ({
             </SearchableSelect>
           </div>
 
+          <p className="text-xs text-indigo-800">Você pode escolher qualquer etapa, inclusive retornar para uma anterior ou pular etapas. O processo será exibido nas abas configuradas para a etapa escolhida.</p>
+          {nextStageObj&&<div role="status" className="rounded-lg border border-indigo-200 bg-indigo-50 p-3 text-xs font-semibold text-indigo-900">Destino: {nextStageObj.name} · Aba: {nextStageObj.sidebarGroup||'Processos'} · SLA: {nextHasSla?'48 horas':'sem cobrança de SLA'}</div>}
           <div className="p-3 bg-indigo-50/80 border border-indigo-200 rounded-xl text-xs text-indigo-900 flex items-start gap-2.5">
             <Clock className="w-4 h-4 text-indigo-600 shrink-0 mt-0.5" />
             <div className="text-[11px] leading-relaxed">
