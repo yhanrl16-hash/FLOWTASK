@@ -31,7 +31,7 @@ Este prompt é uma regra do repositório que ferramentas de IA e colaboradores d
 | Etapas | `src/services/sharedStages.ts` e estado de etapas do aplicativo | Painéis, listas, fluxograma, transições, contagem e SLA |
 | Responsáveis e regras de distribuição | `src/services/processAssigneeSettings.ts` | Cadastro, transferências, responsáveis, telas de configuração e filtros |
 | Modelos de comentário e substituições | `src/services/advancedSettings.ts` | Geradores, simuladores, modelos e relatórios, respeitando textos manuais |
-| Notas privadas | `src/components/NotesView.tsx` (`flowtask_calendar_notes_v1` no navegador) | Blocos de notas do **mesmo navegador**, sem propagação para outros usuários/Firestore |
+| Notas particulares | `src/services/sharedNotes.ts` e documentos `flowtaskUserNotes/{uid}/notes/{noteId}` no Firestore | Notas sincronizadas em tempo real somente nos dispositivos da **mesma conta**. Blocos antigos em `flowtask_calendar_notes_v1` exigem importação consentida, sem sobrescrever dados remotos |
 
 **Ao acrescentar um novo campo em processos:** primeiro defina seu tipo, validação, default e compatibilidade de dados antigos; depois atualize captura, persistência e consumidores **pertinentes ao campo**. Campos de cadastro que precisam aparecer em comentários/modelos devem ser mapeados em `src/services/advancedSettings.ts` (`VARIABLES` / `getVariable`); `customFields` também suporta `cadastro.<nome>` para variáveis importadas. Não injete informações sensíveis onde não são necessárias.
 
