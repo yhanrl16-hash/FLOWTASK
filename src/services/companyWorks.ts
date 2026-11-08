@@ -94,13 +94,27 @@ export const findCompanyWork=(value:string,kind:"company"|"workCode",rows:readon
 export function lookupWorkCode(value:unknown,rows:readonly CompanyWork[]=getCompanyWorks()):string {
  const input=companyKey(String(value??''));
  if(!input)return '';
- const trailing=/\(([A-Z0-9 _-]{1,24})\)\s*$/.exec(input);
- const candidate=(trailing?.[1]||input).trim();
- const known=rows.find(row=>
-  companyKey(row.workCode)===candidate||
-  companyKey(companyWorkAlias(row))===candidate);
- if(known)return companyKey(companyWorkAlias(known)||known.workCode).replace(/[^A-Z0-9]/g,'');
- if(/^[A-Z0-9_-]{1,16}$/.test(candidate))return candidate.replace(/[^A-Z0-9]/g,'');
+ const aliases=new Map<string,string>();
+ for(const row of rows){
+  const preferred=companyKey(companyWorkAlias(row)||row.workCode).replace(/[^A-Z0-9]/g,'');
+  for(const code of [companyKey(row.workCode),companyKey(companyWorkAlias(row))].filter(Boolean))
+   aliases.set(code,preferred);
+ }
+ const parentheses=[...input.matchAll(/\(([A-Z0-9 _-]{1,24})\)/g)]
+  .map(match=>match[1].trim());
+ const recognized=[...new Set(parentheses.map(code=>aliases.get(code)).filter((code):code is string=>Boolean(code)))];
+ if(recognized.length>1)return ''; // Seleção ambígua: nunca adivinhar uma obra.
+ if(recognized.length===1)return recognized[0];
+ // Para loteamentos não catalogados, só aceita um código curto reconhecível.
+ const plainCode=parentheses.filter(code=>/^[A-Z]{1,6}\d{1,6}$/.test(code));
+ if(plainCode.length===1)return plainCode[0];
+ if(plainCode.length>1)return '';
+ const exact=aliases.get(input);
+ if(exact)return exact;
+ // Ex.: rótulo "A5 — ARAGUAÍNA · JARDIM DOS IPÊS" sem parênteses.
+ const prefix=/^([A-Z0-9 _-]{1,16})\s*[—·]\s+/.exec(input)?.[1].trim();
+ if(prefix&&aliases.has(prefix))return aliases.get(prefix)!;
+ if(/^[A-Z0-9_-]{1,16}$/.test(input))return input.replace(/[^A-Z0-9]/g,'');
  return '';
 }
 /** Convert legacy descriptions into the configured canonical name only when unambiguous. */
