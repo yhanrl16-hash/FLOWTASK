@@ -76,3 +76,12 @@ O código de interface não substitui políticas de acesso no Firestore nem vali
 4. **Firebase Cloud Functions** exige publicação separada (workflow manual).
 
 Um commit não prova atualização do site; uma compilação aprovada não confirma as permissões da conta de serviço.
+
+
+## Modo Corrente: fontes de verdade e diagnóstico transversal
+
+O mapa [CONSISTENCY_MAP.json](CONSISTENCY_MAP.json) identifica donos dos dados e consumidores relacionados. Consulte também [MODO_CORRENTE.md](MODO_CORRENTE.md) e execute `node scripts/check-global-consistency.mjs --impact <arquivo>` antes de editar uma área com consumidores em outras telas.
+
+O estado central `tasks` reside em `src/App.tsx`, é sincronizado por `src/services/sharedProcesses.ts` para os usuários autorizados e alimenta Dashboard, ProcessListView, FlowchartsView e ProcessDetailModal. Dados adicionais persistidos em `customFields` têm suporte parcial a variáveis `cadastro.<nome>` no gerador, mas outras interfaces só devem mostrar novos dados após mapeamento e testes.
+
+A aplicação inicia `startGlobalContrastGuard()` em `src/main.tsx` e tenta corrigir controles textuais com contraste inadequado quando o fundo computado pode ser determinado sem inferência. É uma defesa complementar, não substitui estilos acessíveis e testes visuais.
