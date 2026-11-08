@@ -150,9 +150,9 @@ async function api(request,env,path) {
    const key=String(input?.key||'').trim().toUpperCase();
    const status=String(input?.status||'').trim();
    const column=String(input?.statusColumn||'STATUS DO PROCESSO').trim();
-   if(!/^[A-Za-z0-9_-]{8,128}$/.test(resourceId)||!worksheet||worksheet.length>100||/[\\x00-\\x1f]/.test(worksheet)||
+   if(!/^[A-Za-z0-9_-]{8,128}$/.test(resourceId)||!worksheet||worksheet.length>100||/[\x00-\x1f]/.test(worksheet)||
       !Number.isInteger(headerRow)||headerRow<1||headerRow>1000)throw error(400,'Planilha, aba ou cabeçalho inválido.');
-   if(!/^[A-Z0-9]{2,60}$/.test(key)||!status||status.length>100||/[\\x00-\\x1f]/.test(status))
+   if(!/^[A-Z0-9]{2,60}$/.test(key)||!status||status.length>100||/[\x00-\x1f]/.test(status))
      throw error(400,'Chave Obra+Venda ou etapa inválida.');
    if(!['STATUS DO PROCESSO','STATUS DO PROCESSO DE DISTRATO'].includes(column.toUpperCase()))
      throw error(400,'Somente a coluna configurada de Status do Processo pode ser atualizada.');
@@ -175,10 +175,10 @@ async function api(request,env,path) {
    if(found.records.length!==1)
      throw error(409,found.records.length?'Chave duplicada: a Zoho encontrou mais de uma linha. Nenhuma célula alterada.':'Chave '+key+' não encontrada. Nenhuma célula alterada.');
    const item=found.records[0];
-   const lookup=(header)=>Object.entries(item).find(([name])=>name.normalize('NFD').replace(/[\\u0300-\\u036f]/g,'').trim().toUpperCase()===header)?.[1];
+   const lookup=(header)=>Object.entries(item).find(([name])=>name.normalize('NFD').replace(/[\u0300-\u036f]/g,'').trim().toUpperCase()===header)?.[1];
    const rowKey=String(lookup('CHAVE')||'').trim().toUpperCase().replace(/[^A-Z0-9]/g,'');
    if(rowKey!==key)throw error(409,'A linha consultada não corresponde exatamente à Chave. Nenhuma alteração.');
-   const existing=lookup(column.normalize('NFD').replace(/[\\u0300-\\u036f]/g,'').toUpperCase());
+   const existing=lookup(column.normalize('NFD').replace(/[\u0300-\u036f]/g,'').toUpperCase());
    if(existing===undefined)throw error(409,'A coluna de status não existe na planilha vinculada.');
    if(String(existing??'').trim()===status)return json({updated:false,key,status,worksheet,reason:'already-current'});
    const oldStatus=String(existing??'').trim();
