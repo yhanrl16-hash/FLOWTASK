@@ -21,6 +21,14 @@ assert.ok(readFileSync('src/services/zohoSheet.ts','utf8').includes("'/api/looku
 assert.ok(readFileSync('src/services/zohoProcessLookup.ts','utf8').includes('lookupZohoByKey('),
  'O preenchimento de Venda + Obra deve usar consulta direta pela Chave.');
 
+assert.ok(html.includes('Sincronização automática de alterações'),'Configuração de escrita precisa aparecer na tela de Importação');
+assert.ok(html.includes('Ativar edição automática na Zoho'),'A gravação não pode ser habilitada sem ação explícita');
+assert.ok(html.includes('Coluna Zoho de Nome do titular'),'Mapeamento por campo deve estar editável');
+const app=readFileSync('src/App.tsx','utf8');
+assert.ok(app.includes('syncZohoEditedProcess(previous,candidate,stages)'),'Edições do processo devem disparar sincronização após Firestore');
+assert.ok(app.includes('zohoWriteQueues.current.set(task.id,zohoJob)'),'Edições precisam ser enviadas na ordem do processo');
+const workerClient=readFileSync('src/services/zohoSheet.ts','utf8');
+assert.ok(workerClient.includes("'/api/update-fields'"),'Cliente deve usar endpoint seguro de gravação por Chave');
 assert.ok(html.includes('Verificando'));
 assert.ok(!html.includes('name="client_secret"'), 'O formulário não deve solicitar o Client Secret');
 assert.ok(!html.includes('access_token'));
