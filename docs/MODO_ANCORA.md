@@ -1,16 +1,16 @@
-# FLOWTASK — Modo Âncora de manutenção
+# FLOWTASK — Sistema Âncora de manutenção
 
-> Complementa o **Modo Castelo de Cartas** definido em [AGENTS.md](../AGENTS.md).
+> Complementa o **Sistema Castelo de Cartas** definido em [AGENTS.md](../AGENTS.md).
 > Objetivo: impedir regressões silenciosas em correções já identificadas, sem bloquear evoluções legitimamente aprovadas.
 > **Limite:** este é um protocolo de manutenção assistida; não é um bloqueio automático de arquivos, firewall,
 > controle de acesso ou garantia de que toda ferramenta externa cumprirá as orientações. As verificações automatizadas
 > disponíveis detectam apenas os contratos explicitamente testados.
 
-## Modo Corrente (complemento)
+## Sistema Corrente (complemento)
 
-O [Modo Corrente](MODO_CORRENTE.md) amplia a busca de erros equivalentes para as demais telas e obriga a identificar fontes únicas e consumidores. A correção automática em execução restringe-se a problemas seguros e determináveis de contraste; não substitui autorização nem manutenção de contratos.
+O [Sistema Corrente](MODO_CORRENTE.md) amplia a busca de erros equivalentes para as demais telas e obriga a identificar fontes únicas e consumidores. A correção automática em execução restringe-se a problemas seguros e determináveis de contraste; não substitui autorização nem manutenção de contratos.
 
-## Diferença entre os dois modos
+## Diferença entre os dois sistemas
 
 - **Castelo de Cartas:** antes de mudar, mapear dependências e repercussões; editar minimamente, testar e registrar o resultado.
 - **Âncora:** antes de mudar algo já corrigido, consultar sua âncora, **confirmar no código atual e nos testes** que a correção
