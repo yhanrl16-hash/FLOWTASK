@@ -29,14 +29,16 @@ export async function fetchCadastroRows(token:string,spreadsheetId:string,sheetN
  return rows.slice(1).filter(row=>row.some(Boolean)).map(row=>Object.fromEntries(headers.filter(Boolean).map((h,i)=>[h,repairTextEncoding(String(row[i]??''))])));
 }
 export async function findCadastroVenda(token:string,spreadsheetId:string,venda:string,obra:string,sheetName='Dados Cadastrais'):Promise<CadastroVenda>{
- if(!venda.trim())throw new Error('Informe a Chave ou o número da venda.');
+ if(!venda.trim()||!obra.trim())throw new Error('Informe a Chave/Venda e a Obra para identificar um cadastro com segurança.');
  const rows=await fetchCadastroRows(token,spreadsheetId,sheetName);
  const get=(row:CadastroVenda,name:string)=>Object.entries(row).find(([h])=>normalize(h)===normalize(name))?.[1]||'';
  const matches=rows.filter(row=>{
   const key=get(row,'Chave'),sale=get(row,'Venda'),work=get(row,'Obra'),code=get(row,'Cód. obra');
-  return normalize(key)===normalize(venda)||normalize(sale)===normalize(venda)&&(!obra.trim()||normalize(work)===normalize(obra)||normalize(code)===normalize(obra));
+  const workMatches=normalize(work)===normalize(obra)||normalize(code)===normalize(obra);
+  const saleMatches=normalize(key)===normalize(venda)||normalize(sale)===normalize(venda);
+  return workMatches&&saleMatches;
  });
- if(!matches.length)throw new Error('Nenhum cadastro encontrado para a Chave/Venda informada.');
+ if(!matches.length)throw new Error('Nenhum cadastro encontrado para esta combinação de Venda e Obra. Confira a planilha vinculada.');
  if(matches.length>1)throw new Error('Há registros duplicados. Informe uma Chave única ou confira os dados da planilha.');
  return matches[0];
 }
