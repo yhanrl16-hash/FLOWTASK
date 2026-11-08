@@ -24,7 +24,7 @@ export type SyncedSaleMatch={
  saleDate:string;
 };
 type LookupOptions={googleToken?:string|null;googleSpreadsheetId?:string|null};
-type ZohoTarget={category:string;link:string;worksheet:string;headerRow?:number};
+export type ZohoTarget={category:string;link:string;worksheet:string;headerRow?:number;statusColumn?:'STATUS DO PROCESSO'|'STATUS DO PROCESSO DE DISTRATO'};
 export const saleWorkKey=(value:unknown)=>companyKey(String(value??'')).replace(/[^A-Z0-9]/g,'');
 export const safeSheetFields=(row:CadastroVenda):CadastroVenda=>Object.fromEntries(
  Object.entries(row).filter(([key])=>!/CPF|CNPJ|TELEFONE|CELULAR|E-MAIL|EMAIL|DOCUMENTO PESSOAL/i.test(companyKey(key)))
