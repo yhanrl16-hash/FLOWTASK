@@ -1,6 +1,6 @@
-# FLOWTASK — Modo Corrente (consistência global)
+# FLOWTASK — Sistema Corrente (consistência global)
 
-> **Estado:** protocolo de manutenção + verificações automatizadas + proteção conservadora de contraste em execução. Complementa, sem substituir, [Modo Castelo de Cartas](../AGENTS.md) e [Modo Âncora](MODO_ANCORA.md).
+> **Estado:** protocolo de manutenção + verificações automatizadas + proteção conservadora de contraste em execução. Complementa, sem substituir, [Sistema Castelo de Cartas](../AGENTS.md) e [Sistema Âncora](MODO_ANCORA.md).
 >
 > **Finalidade:** fazer uma alteração ser considerada no aplicativo inteiro, como um sistema integrado, sem repetir lógicas incompatíveis entre telas.
 
@@ -53,13 +53,13 @@ Para cada mudança, verifique: **tipo/schema → formulário → atualização/v
 - `npm run check:consistency` verifica arquivos de referência, módulos canônicos e contratos estáticos da nota e do guardião de contraste.
 - `npm run check` roda a verificação, TypeScript, testes e build; o workflow de CI também roda o verificador.
 - Quando encontrar uma inconsistência fora da correção segura de contraste, o comportamento correto é **diagnosticar/alertar e criar testes**, não sobrescrever automaticamente cálculos, autenticação, dados ou comentários.
-- **Este modo não executa trabalhos em segundo plano nem monitora o site após o término da conversa.** Para auditoria contínua seriam necessários monitoramento e autorizações adicionais.
+- **Este sistema não executa trabalhos em segundo plano nem monitora o site após o término da conversa.** Para auditoria contínua seriam necessários monitoramento e autorizações adicionais.
 
 ## Exemplo prático
 
 **Relato:** “Na nota amarela o título tem fundo escuro e texto ilegível.”
 
-**Aplicação do Modo Corrente:** corrigir campo e textarea na origem, auditar controles em todas as outras telas, centralizar uma verificação de contraste, acrescentar regressão e informar o status. Não mudar todos os cartões do aplicativo para amarelo, nem apagar estilos já aprovados.
+**Aplicação do Sistema Corrente:** corrigir campo e textarea na origem, auditar controles em todas as outras telas, centralizar uma verificação de contraste, acrescentar regressão e informar o status. Não mudar todos os cartões do aplicativo para amarelo, nem apagar estilos já aprovados.
 
 **Novo dado:** “Acrescente cidade do empreendimento ao processo.”
 
