@@ -1308,6 +1308,7 @@ export function App() {
           accessToken={accessToken}
           onClose={() => setShowNewTaskModal(false)}
           onCreateTask={handleCreateTask}
+          onOpenExistingTask={task=>{setShowNewTaskModal(false);setSelectedTask(tasks.find(item=>item.id===task.id)||task);}}
         />
       )}
 
