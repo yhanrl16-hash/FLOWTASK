@@ -63,3 +63,11 @@ export const updateZohoStage=(input:{
 })=>call<typeof input,{updated:boolean;key:string;status:string;worksheet:string;affectedRows?:number;reason?:string}>(
  '/api/update-stage',{...input,resourceId:extractZohoResourceId(input.resourceId)}
 );
+
+/** Cria uma linha apenas quando a Chave Obra+Venda não existir.
+ * O Worker valida a unicidade e devolve confirmação; nunca sobrescreve registros. */
+export const insertZohoProcess=(input:{
+ resourceId:string;worksheet:string;headerRow:number;key:string;fields:Record<string,string>
+})=>call<typeof input,{inserted:boolean;key:string;columns:string[]}>(
+ '/api/insert-process',{...input,resourceId:extractZohoResourceId(input.resourceId)}
+);
