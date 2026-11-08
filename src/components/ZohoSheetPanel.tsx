@@ -5,6 +5,8 @@ import type {ZohoRecords} from '../services/zohoSheet';
 import type {ProcessTask,Stage} from '../types';
 import {downloadZohoCsv,exportSyncedZohoShape,syncProcessStageToZoho} from '../services/zohoStageSync';
 import {taskZohoProcessKey} from '../services/zohoSyncKey';
+import {ZOHO_EDITABLE_FIELDS,getZohoEditSetting,saveZohoEditSetting,permittedZohoColumn} from '../services/zohoEditSync';
+import type {EditableProcessField,ZohoEditSetting} from '../services/zohoEditSync';
 
 type SheetTarget={category:string;link:string;worksheet:string;headerRow?:number;statusColumn?:'STATUS DO PROCESSO'|'STATUS DO PROCESSO DE DISTRATO'};
 const CATEGORY_OPTIONS=['Distrato Unilateral','Distrato Bilateral','Acordo Jurídico'];
@@ -23,6 +25,7 @@ export function ZohoSheetPanel({tasks=[],stages=[]}:{tasks?:ProcessTask[];stages
  const [status,setStatus]=useState<'checking'|'connected'|'disconnected'|'error'>('checking');
  const [workbook,setWorkbook]=useState('');
  const [targets,setTargets]=useState<SheetTarget[]>(readTargets);
+ const [editSetting,setEditSetting]=useState<ZohoEditSetting>(()=>getZohoEditSetting(CATEGORY_OPTIONS[0]));
  const [activeCategory,setActiveCategory]=useState(CATEGORY_OPTIONS[0]);
  const [targetLink,setTargetLink]=useState(()=>readTargets().find(x=>x.category===CATEGORY_OPTIONS[0])?.link||'');
  const [targetWorksheet,setTargetWorksheet]=useState(()=>readTargets().find(x=>x.category===CATEGORY_OPTIONS[0])?.worksheet||'');
@@ -40,6 +43,7 @@ export function ZohoSheetPanel({tasks=[],stages=[]}:{tasks?:ProcessTask[];stages
  const [message,setMessage]=useState('');
  const selectCategory=(category:string)=>{
   setActiveCategory(category);
+  setEditSetting(getZohoEditSetting(category));
   const existing=targets.find(x=>x.category===category);
   setTargetLink(existing?.link||'');setTargetWorksheet(existing?.worksheet||'');setHeaderRow(existing?.headerRow||2);setStatusColumn(existing?.statusColumn||'STATUS DO PROCESSO');setRetryTaskId('');
   if(existing){setWorkbook(existing.link);setWorksheet(existing.worksheet);}
@@ -54,6 +58,19 @@ export function ZohoSheetPanel({tasks=[],stages=[]}:{tasks?:ProcessTask[];stages
    setWorkbook(targetLink.trim());setWorksheet(targetWorksheet.trim());
    setError('');setMessage('Planilha de '+activeCategory+' cadastrada neste navegador.');
   }catch(e){setError(e instanceof Error?e.message:'Não foi possível salvar o vínculo.');}
+ };
+ const saveEditSettings=()=>{
+  try{
+   if(editSetting.enabled&&!targets.some(x=>x.category===activeCategory))
+    throw Error('Salve primeiro a planilha Zoho vinculada a esta categoria.');
+   if(editSetting.enabled&&status!=='connected')
+    throw Error('Conecte a Zoho para ativar a sincronização automática de edições.');
+   const invalid=Object.values(editSetting.columns).find(name=>name&&!permittedZohoColumn(name));
+   if(invalid)throw Error('A coluna '+invalid+' é protegida ou inválida.');
+   saveZohoEditSetting({...editSetting,category:activeCategory,
+    columns:Object.fromEntries(Object.entries(editSetting.columns).filter(([,column])=>Boolean(column?.trim())).map(([field,column])=>[field,column!.trim()]))});
+   setError('');setMessage(editSetting.enabled?'Sincronização de edições ativada para '+activeCategory+'. Cada alteração em campo mapeado será enviada após confirmação no Firestore.':'Sincronização automática de edições desativada para '+activeCategory+'. O envio de etapas anterior permanece disponível.');
+  }catch(e){setError(e instanceof Error?e.message:'Não foi possível salvar a configuração de edição.');}
  };
  const removeTarget=()=>{
   const next=targets.filter(x=>x.category!==activeCategory);
@@ -213,6 +230,33 @@ export function ZohoSheetPanel({tasks=[],stages=[]}:{tasks?:ProcessTask[];stages
      <button type="button" disabled={busy||!retryTaskId} onClick={()=>void retryStage()} className="rounded-lg border border-emerald-700 px-3 py-2 text-xs font-bold text-emerald-950 disabled:opacity-50">Reenviar etapa pela Chave</button>
     </div>
    </div>}
+   <section aria-label="Sincronização automática de cada alteração com a Zoho Sheet" className="rounded-xl border-2 border-teal-400 bg-teal-50 p-4 space-y-3 text-teal-950">
+    <div>
+     <h4 className="font-bold text-base">Sincronização automática de alterações — Sistema Corrente</h4>
+     <p className="text-xs leading-5">Ao salvar qualquer alteração de processo, o FLOWTASK localiza a linha por <strong>Chave = Obra + Venda</strong> e escreve apenas os campos que você mapear aqui, depois que o Firestore confirmar o salvamento. A mudança de etapa também é sincronizada na coluna de status configurada. Nunca substitui linhas inteiras nem cria novas vendas.</p>
+    </div>
+    <label className="inline-flex items-center gap-2 text-sm font-bold">
+     <input type="checkbox" checked={editSetting.enabled} onChange={e=>setEditSetting(prev=>({...prev,enabled:e.target.checked}))}/>
+     Ativar edição automática na Zoho para {activeCategory}
+    </label>
+    <p className="text-xs">Preencha os nomes <strong>exatos</strong> das colunas da planilha ou escolha uma coluna vista na prévia. Campos não mapeados nunca serão alterados. Colunas de identidade (Chave, Venda, Obra), dados pessoais e valores financeiros ficam protegidos até existir uma regra própria.</p>
+    <datalist id="zoho-editable-columns">{(data?.columns||[]).filter(permittedZohoColumn).map(column=><option key={column} value={column}/>)}</datalist>
+    <div className="grid gap-3 sm:grid-cols-2">
+     {(Object.entries(ZOHO_EDITABLE_FIELDS) as [EditableProcessField,string][]).map(([field,label])=><label key={field} className="text-xs font-semibold">
+       {label} <span className="font-normal opacity-70">→ coluna Zoho</span>
+       <input aria-label={'Coluna Zoho de '+label} list="zoho-editable-columns" value={editSetting.columns[field]||''}
+        onChange={e=>setEditSetting(prev=>({...prev,columns:{...prev.columns,[field]:e.target.value}}))}
+        placeholder="Não sincronizar" maxLength={110}
+        className="mt-1 block w-full rounded-lg border border-teal-300 bg-white p-2 text-sm text-slate-950"/>
+      </label>)}
+    </div>
+    <div className="rounded-lg border border-teal-300 bg-white p-3 text-xs leading-5">
+     <strong>Etapa do processo:</strong> usa sempre a coluna de status selecionada acima ({statusColumn}); não precisa repetir esse mapeamento.
+     <p>Configure e salve cada categoria separadamente. As preferências são armazenadas neste navegador e não ativam a sincronização em outros dispositivos automaticamente.</p>
+    </div>
+    <button type="button" disabled={busy} onClick={saveEditSettings}
+      className="rounded-lg bg-teal-800 px-4 py-2 text-xs font-bold text-white disabled:opacity-50">Salvar configuração de sincronização</button>
+   </section>
    <div className="space-y-1">{CATEGORY_OPTIONS.map(category=><p key={category} className="text-xs text-slate-700"><strong>{category}:</strong> {targets.some(x=>x.category===category)?'Vínculo configurado neste navegador':'Não configurado'}</p>)}</div>
   </div>
   {status!=='connected'&&targets.length>0&&<p className="text-xs font-semibold text-amber-700">Para consultar as planilhas cadastradas, conecte sua conta Zoho acima e confira o status da autorização.</p>}
