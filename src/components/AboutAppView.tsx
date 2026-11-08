@@ -66,7 +66,7 @@ export const AboutAppView: React.FC<{onDecline:()=>Promise<void>;confirmed:boole
             Diretrizes de revisão do código, destinadas a preservar funcionalidades, correções anteriores e a estabilidade do sistema.
           </p>
         </div>
-        <div className="grid gap-4 md:grid-cols-2">
+        <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
           <article className="rounded-xl border border-indigo-400/40 bg-[#17243a] p-4 text-slate-100">
             <div className="flex items-center gap-2">
               <Layers3 className="h-5 w-5 text-indigo-300" aria-hidden="true"/>
@@ -96,6 +96,25 @@ export const AboutAppView: React.FC<{onDecline:()=>Promise<void>;confirmed:boole
               <li>Se uma mudança alterar uma regra protegida, solicitar confirmação explícita do responsável antes de executá-la.</li>
               <li>Registrar a decisão, executar testes e documentar o resultado.</li>
             </ul>
+          </article>
+          <article className="rounded-xl border border-emerald-400/40 bg-[#15372f] p-4 text-slate-100">
+            <div className="flex items-center gap-2">
+              <ShieldCheck className="h-5 w-5 text-emerald-200" aria-hidden="true"/>
+              <h3 className="text-sm font-bold text-white">Modo Corrente</h3>
+            </div>
+            <p className="mt-3 text-sm leading-6 text-slate-200">
+              Trabalhar com uma única fonte de informação e conferir efeitos em todas as abas e serviços relacionados.
+            </p>
+            <ul className="mt-3 list-disc space-y-1 pl-5 text-xs leading-5 text-slate-200">
+              <li>Procurar falhas semelhantes em outros campos e telas.</li>
+              <li>Manter consistentes processos, comentários, relatórios e integrações pertinentes.</li>
+              <li>Corrigir com segurança o contraste de campos visíveis e preservar dados e permissões.</li>
+              <li>Executar verificações de consistência e testes de regressão.</li>
+            </ul>
+            <a href="https://github.com/yhanlopes23-arch/FLOWTASK/blob/main/docs/MODO_CORRENTE.md" target="_blank" rel="noopener noreferrer"
+              className="mt-3 inline-flex items-center gap-1 text-xs text-emerald-200 underline underline-offset-2 hover:text-white">
+              Consultar o Modo Corrente <ExternalLink className="h-3 w-3" aria-hidden="true"/>
+            </a>
           </article>
         </div>
         <div role="note" className="rounded-xl border border-slate-600 bg-slate-900/80 px-4 py-3 text-xs leading-6 text-slate-300">
