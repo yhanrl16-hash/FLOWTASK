@@ -4,6 +4,7 @@ import {decodeCsvBytes,readAdministrativeCsv,csvHeaderCandidates} from '../utils
 import {completeProcessRecord} from '../utils/processCompletion';
 import {SearchableSelect} from './SearchableSelect';
 import {standardTaskName} from '../utils/processIdentity';
+import {findDuplicateProcesses,formatDuplicateProcessMessage} from '../utils/processDuplicateGuard';
 import {normalizeSaleDate} from '../utils/revenueResponsibility';
 import {RetentionPercentageInput,formatRetentionPercentage} from './RetentionPercentageInput';
 import {CompanyWorkFields} from './CompanyWorkFields';
@@ -79,6 +80,7 @@ interface NewProcessModalProps {
   accessToken: string | null;
   onClose: () => void;
   onCreateTask: (newTask: ProcessTask) => Promise<boolean>;
+  onOpenExistingTask?: (task: ProcessTask) => void;
 }
 
 export const NewProcessModal: React.FC<NewProcessModalProps> = ({
@@ -92,13 +94,14 @@ export const NewProcessModal: React.FC<NewProcessModalProps> = ({
   accessToken,
   onClose,
   onCreateTask,
+  onOpenExistingTask,
 }) => {
   const draftScope='new-process';
   const [csvSource,setCsvSource]=useState<string|null>(null);
   const [csvError,setCsvError]=useState('');
   const [csvImporting,setCsvImporting]=useState(false);
   const readCsv=async(file:File|undefined)=>{if(!file)return;setCsvError('');setCsvSource(null);try{if(file.size>5*1024*1024)throw Error('O CSV deve ter até 5 MB.');const content=decodeCsvBytes(await file.arrayBuffer());const rows=readAdministrativeCsv(content);if(rows.length<2||!csvHeaderCandidates(rows).length)throw Error('CSV sem títulos e registros suficientes para associação.');setCsvSource(content);}catch(e){setCsvError(e instanceof Error?e.message:'Falha ao ler o CSV.');}};
-  const importCsv=async(batch:ProcessTask[]):Promise<number>=>{if(csvImporting)return 0;setCsvImporting(true);let done=0;try{for(const process of batch){if(existingTasks.some(current=>current.processNumber===process.processNumber||current.csvImport?.key===process.csvImport?.key))throw Error('Processo já cadastrado: '+process.processNumber+'. '+done+' registro(s) incluído(s).');if(!await onCreateTask(process))throw Error('Não foi possível salvar '+process.processNumber+'. '+done+' registro(s) incluído(s).');done++;}return done;}finally{setCsvImporting(false);}};
+  const importCsv=async(batch:ProcessTask[]):Promise<number>=>{if(csvImporting)return 0;setCsvImporting(true);let done=0;const created:ProcessTask[]=[];try{for(const process of batch){const duplicates=findDuplicateProcesses(process,[...existingTasks,...created],stages);if(duplicates.length)throw Error(formatDuplicateProcessMessage(duplicates[0])+' '+done+' registro(s) incluído(s).');if(existingTasks.some(current=>current.processNumber===process.processNumber||current.csvImport?.key===process.csvImport?.key))throw Error('Processo já cadastrado: '+process.processNumber+'. '+done+' registro(s) incluído(s).');if(!await onCreateTask(process))throw Error('Não foi possível salvar '+process.processNumber+'. '+done+' registro(s) incluído(s).');created.push(process);done++;}return done;}finally{setCsvImporting(false);}};
   const [registerCompleted,setRegisterCompleted]=useSessionDraftState(currentUser.id,draftScope,'registerCompleted',false);
   const [processNumber] = useState(() => nextProcessNumber(existingTasks));
   const [selectedClientBlocks, setSelectedClientBlocks] = useSessionDraftState<string[]>(currentUser.id,draftScope,'selectedClientBlocks',[]);
@@ -336,10 +339,12 @@ export const NewProcessModal: React.FC<NewProcessModalProps> = ({
 
   // Nome padronizado e atualizado automaticamente conforme os dados do cadastro.
   const taskName = standardTaskName({clientId,clientName,quadra,lote,companySpe,enterprise});
+  const duplicateCandidates=findDuplicateProcesses({clientId,clientName,enterprise:enterprise||lookupWork,loteamento,quadra,lote,companySpe,customFields:{...customValues,...(registry||{}),Venda:saleNumber},processNumber},existingTasks,stages);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     if(saving)return;
+    if(duplicateCandidates.length){setFormError(formatDuplicateProcessMessage(duplicateCandidates[0]));return;}
     if(sourceConfigured&&saleNumber.trim()&&lookupWork.trim()&&
        (!syncedMatch||syncedMatch.key!==lookupSignature||lookupLoading)){
       setFormError('Confirme a consulta de Venda e Obra na planilha vinculada antes de cadastrar. Verifique a mensagem de consulta e tente novamente.');
@@ -631,6 +636,17 @@ export const NewProcessModal: React.FC<NewProcessModalProps> = ({
         </div>
 
         <form noValidate onSubmit={handleSubmit} className="ft-new-process-body flex-1 overflow-y-auto p-4 sm:p-6 space-y-6">
+          {duplicateCandidates.length>0&&<section role="alert" aria-live="assertive" className="rounded-xl border-2 border-rose-500 bg-rose-50 p-4 text-rose-950 space-y-2">
+            <div className="flex items-center gap-2 font-black text-sm"><AlertTriangle className="h-5 w-5" aria-hidden="true"/> Processo já cadastrado — novo cadastro bloqueado</div>
+            <p className="text-xs">Foi encontrada correspondência de Venda + Obra ou de titular + Quadra + Lote + Empreendimento. Confira o processo existente:</p>
+            {duplicateCandidates.slice(0,4).map(match=><div key={match.task.id} className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-rose-200 bg-white/85 p-3 text-xs">
+              <div><strong className="block text-sm">{match.task.processNumber} — Etapa: {match.stageName}</strong>
+                <span className="block mt-1">Titular: {match.task.clientName||'não informado'} · {match.task.loteamento||match.task.enterprise||'Empreendimento não informado'} · Quadra {match.task.quadra||'—'} · Lote {match.task.lote||'—'}</span>
+                <span className="block mt-1 font-semibold">{match.reasons.join(' · ')}</span>
+              </div>
+              {onOpenExistingTask&&<button type="button" onClick={()=>onOpenExistingTask(match.task)} className="rounded-lg bg-rose-800 px-3 py-2 font-bold text-white hover:bg-rose-900">Abrir processo existente</button>}
+            </div>)}
+          </section>}
           <section className="rounded-xl border border-indigo-300 bg-indigo-50/70 p-4 space-y-3">
             <h3 className="text-sm font-bold text-indigo-950">Importar novos processos por CSV</h3>
             <p className="text-xs text-indigo-800">Selecione um CSV e associe os cabeçalhos da planilha aos campos do FLOWTASK. Escolha a categoria de destino e revise os registros antes de cadastrar. Registros existentes não serão sobrescritos.</p>
