@@ -22,7 +22,7 @@ export function taskZohoProcessKey(task:Pick<ProcessTask,'enterprise'|'loteament
   return asText;
  return zohoProcessKey(code,sale);
 }
-export type ZohoRow=Record<string,string|number|boolean|undefined>;
+export type ZohoRow=Record<string,unknown>;
 const matchesHeader=(name:string,aliases:string[])=>aliases.some(alias=>canonicalKeyPart(alias)===canonicalKeyPart(name));
 export function sheetValue(row:ZohoRow,aliases:string[]):string{
  const entries=Object.entries(row).filter(([name])=>matchesHeader(name,aliases));
