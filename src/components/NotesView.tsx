@@ -1,26 +1,200 @@
-import React,{useState} from 'react';
-import {Plus,Trash2,StickyNote} from 'lucide-react';
-type Note={id:string;title:string;content:string;color:string;updatedAt:string};
-const KEY='flowtask_calendar_notes_v1';
-const colors=[{name:'Amarelo',value:'#fde68a'},{name:'Verde',value:'#a7f3d0'},{name:'Azul',value:'#bfdbfe'},{name:'Rosa',value:'#fbcfe8'},{name:'Roxo',value:'#ddd6fe'},{name:'Laranja',value:'#fed7aa'}];
+import React,{useEffect,useRef,useState} from 'react';
+import {Plus,Trash2,StickyNote,Cloud,CloudOff,RefreshCw} from 'lucide-react';
+import {
+ createUserNote,deleteUserNote,importLegacyNotesForUser,legacyNotesFromBrowser,
+ newUserNote,noteMigrationDone,patchUserNote,watchUserNotes
+} from '../services/sharedNotes';
+import type {NotePatch,UserNote} from '../services/sharedNotes';
+
+const colors=[
+ {name:'Amarelo',value:'#fde68a'},{name:'Verde',value:'#a7f3d0'},
+ {name:'Azul',value:'#bfdbfe'},{name:'Rosa',value:'#fbcfe8'},
+ {name:'Roxo',value:'#ddd6fe'},{name:'Laranja',value:'#fed7aa'}
+];
 const validColor=(v:string)=>colors.some(c=>c.value===v)?v:colors[0].value;
-function load():Note[]{try{const data:unknown=JSON.parse(localStorage.getItem(KEY)||'[]');return Array.isArray(data)?data.filter((v):v is Note=>Boolean(v&&typeof v.id==='string'&&typeof v.title==='string'&&typeof v.content==='string'&&typeof v.color==='string')):[];}catch{return [];}}
-export function NotesView(){
- const [notes,setNotes]=useState<Note[]>(load);
+const sortNotes=(notes:UserNote[])=>notes.sort((a,b)=>b.updatedAt.localeCompare(a.updatedAt)||a.id.localeCompare(b.id));
+
+export function NoteCard({note,onChange,onDelete}:{
+ note:UserNote;onChange:(patch:NotePatch)=>void;onDelete:()=>void
+}){
+ return <article className="ft-color-note flex min-h-52 flex-col gap-3 rounded-2xl border border-black/10 p-4 shadow-sm"
+  style={{'--ft-note-color':validColor(note.color),backgroundColor:validColor(note.color),color:'#172033'} as React.CSSProperties}>
+  <div className="flex items-center justify-between gap-2">
+   <input aria-label="Título da nota" maxLength={100} placeholder="Título da nota"
+    value={note.title} onChange={e=>onChange({title:e.target.value})}
+    className="ft-note-title min-w-0 flex-1 border-0 bg-transparent text-sm font-bold outline-none placeholder:text-slate-600"/>
+   <button type="button" aria-label="Excluir nota" title="Excluir nota" onClick={onDelete}
+    className="ft-note-delete rounded-md p-1.5"><Trash2 size={16}/></button>
+  </div>
+  <textarea aria-label="Conteúdo da nota" placeholder="Escreva sua anotação..." value={note.content}
+   onChange={e=>onChange({content:e.target.value})} rows={5} maxLength={10000}
+   className="ft-note-content w-full flex-1 resize-y border-none bg-transparent text-sm outline-none placeholder:text-slate-600"/>
+  <div className="flex flex-wrap items-center gap-2" aria-label="Cores da nota">
+   {colors.map(c=><button key={c.value} type="button" title={c.name}
+    aria-label={'Cor '+c.name} aria-pressed={validColor(note.color)===c.value}
+    onClick={()=>onChange({color:c.value})}
+    className={'h-6 w-6 rounded-full border border-black/20 '+(validColor(note.color)===c.value?'ring-2 ring-slate-800 ring-offset-2':'')}
+    style={{backgroundColor:c.value}}/>)}
+  </div>
+ </article>;
+}
+type Draft={patch:NotePatch;revision:number;timer?:ReturnType<typeof setTimeout>};
+export function NotesView({uid}:{uid:string}){
+ const [notes,setNotes]=useState<UserNote[]>([]);
+ const [ready,setReady]=useState(false);
  const [error,setError]=useState('');
- const store=(next:Note[])=>{try{localStorage.setItem(KEY,JSON.stringify(next));setNotes(next);setError('');}catch{setError('Não foi possível salvar as notas neste navegador.');}};
- const update=(id:string,change:Partial<Note>)=>store(notes.map(n=>n.id===id?{...n,...change,updatedAt:new Date().toISOString()}:n));
- const add=()=>store([{id:typeof crypto!=='undefined'&&'randomUUID'in crypto?crypto.randomUUID():Date.now().toString(36),title:'',content:'',color:colors[0].value,updatedAt:new Date().toISOString()},...notes]);
+ const [online,setOnline]=useState(false);
+ const [pending,setPending]=useState(0);
+ const [legacy,setLegacy]=useState<UserNote[]>(()=>legacyNotesFromBrowser());
+ const [migrationDone,setMigrationDone]=useState(()=>noteMigrationDone(uid));
+ const [importing,setImporting]=useState(false);
+ const notesRef=useRef<UserNote[]>([]);
+ const drafts=useRef<Map<string,Draft>>(new Map());
+ const queue=useRef<Map<string,Promise<void>>>(new Map());
+ const creating=useRef<Set<string>>(new Set());
+ const deleting=useRef<Set<string>>(new Set());
+ const revision=useRef(0);
+ const currentUid=useRef(uid);
+ const active=useRef(true);
+ const syncPending=()=>{
+  if(active.current)setPending(drafts.current.size+creating.current.size+deleting.current.size);
+ };
+ const setVisible=(next:UserNote[])=>{notesRef.current=sortNotes(next);if(active.current)setNotes([...notesRef.current]);};
+ const report=(problem:unknown)=>{
+  if(active.current)setError(problem instanceof Error?problem.message:'Não foi possível sincronizar as notas.');
+ };
+ const flush=(id:string)=>{
+  const draft=drafts.current.get(id);
+  if(!draft)return;
+  if(draft.timer){clearTimeout(draft.timer);delete draft.timer;}
+  const patch={...draft.patch};
+  const savedRevision=draft.revision;
+  const previous=queue.current.get(id)||Promise.resolve();
+  const job=previous.catch(()=>{}).then(()=>patchUserNote(currentUid.current,id,patch));
+  queue.current.set(id,job);
+  void job.then(()=>{
+   if(drafts.current.get(id)?.revision===savedRevision)drafts.current.delete(id);
+   if(active.current){setError('');syncPending();}
+  }).catch(problem=>{report(problem);syncPending();});
+ };
+ const edit=(id:string,patch:NotePatch)=>{
+  if(deleting.current.has(id))return;
+  const item=notesRef.current.find(note=>note.id===id);
+  if(!item)return;
+  setVisible(notesRef.current.map(note=>note.id===id?
+   {...note,...patch,updatedAt:new Date().toISOString()}:note));
+  const previous=drafts.current.get(id);
+  if(previous?.timer)clearTimeout(previous.timer);
+  const next:Draft={patch:{...previous?.patch,...patch},revision:++revision.current};
+  next.timer=setTimeout(()=>flush(id),400);
+  drafts.current.set(id,next);
+  syncPending();
+ };
+ const add=()=>{
+  if(!ready)return;
+  if(notesRef.current.length>=200){setError('Limite de 200 notas por conta atingido.');return;}
+  const note=newUserNote(),owner=currentUid.current;
+  creating.current.add(note.id);
+  setVisible([note,...notesRef.current]);
+  syncPending();
+  const job=createUserNote(owner,note);
+  queue.current.set(note.id,job);
+  void job.then(()=>{
+   creating.current.delete(note.id);syncPending();if(active.current)setError('');
+  }).catch(problem=>{report(problem);syncPending();});
+ };
+ const remove=(id:string)=>{
+  if(!window.confirm('Excluir esta nota em todos os seus dispositivos?'))return;
+  const existing=notesRef.current.find(note=>note.id===id);
+  if(!existing)return;
+  deleting.current.add(id);
+  const draft=drafts.current.get(id);
+  if(draft?.timer)clearTimeout(draft.timer);
+  drafts.current.delete(id);
+  setVisible(notesRef.current.filter(note=>note.id!==id));
+  syncPending();
+  const previous=queue.current.get(id)||Promise.resolve();
+  const job=previous.catch(()=>{}).then(()=>deleteUserNote(currentUid.current,id));
+  queue.current.set(id,job);
+  void job.then(()=>{deleting.current.delete(id);syncPending();if(active.current)setError('');})
+   .catch(problem=>{deleting.current.delete(id);setVisible([existing,...notesRef.current]);report(problem);syncPending();});
+ };
+ // Keep pending edits visible while Firestore emits snapshots from other devices.
+ useEffect(()=>{
+  active.current=true;currentUid.current=uid;
+  setReady(false);setOnline(false);setError('');
+  setVisible([]);drafts.current.clear();queue.current.clear();creating.current.clear();deleting.current.clear();
+  setLegacy(legacyNotesFromBrowser());setMigrationDone(noteMigrationDone(uid));
+  let disposed=false;
+  let unsubscribe=()=>{};
+  try{
+   unsubscribe=watchUserNotes(uid,remote=>{
+    if(disposed)return;
+    setReady(true);setOnline(true);
+    const merged=new Map(remote.map(note=>[note.id,note]));
+    for(const id of creating.current){
+     const item=notesRef.current.find(note=>note.id===id);
+     if(item&&!merged.has(id))merged.set(id,item);
+    }
+    for(const [id,draft] of drafts.current){
+     const item=notesRef.current.find(note=>note.id===id);
+     if(item)merged.set(id,{...(merged.get(id)||item),...draft.patch,updatedAt:item.updatedAt});
+    }
+    for(const id of deleting.current)merged.delete(id);
+    setVisible([...merged.values()]);
+   },problem=>{if(!disposed){setReady(true);setOnline(false);report(problem);}});
+  }catch(problem){setReady(true);setOnline(false);report(problem);}
+  return ()=>{
+   disposed=true;
+   // Flush unsent edits when leaving the Notes tab.
+   for(const id of drafts.current.keys())flush(id);
+   unsubscribe();active.current=false;
+  };
+ },[uid]);
+ const retry=()=>{for(const id of drafts.current.keys())flush(id);};
+ const importOld=async()=>{
+  if(!legacy.length||importing)return;
+  if(!window.confirm('Importar '+legacy.length+' nota(s) antigas deste navegador para sua conta?\nAs notas antigas não tinham identificação de usuário. Confirme que são suas.'))return;
+  setImporting(true);setError('');
+  try{
+   const count=await importLegacyNotesForUser(uid,legacy);
+   setMigrationDone(true);
+   setError('');
+   if(count===0&&active.current)setError('As notas antigas já estavam na nuvem. Nenhuma nota foi substituída.');
+  }catch(problem){report(problem);}
+  finally{if(active.current)setImporting(false);}
+ };
  return <section className="space-y-4" aria-label="Blocos de notas">
-  <div className="flex flex-wrap justify-between items-center gap-3"><div><h2 className="text-xl font-bold">Blocos de notas</h2><p className="text-xs opacity-75">Anotações rápidas com cores personalizadas. Salvas automaticamente neste navegador.</p></div><button type="button" onClick={add} className="flex items-center gap-2 rounded-lg bg-indigo-700 px-4 py-2 text-sm font-semibold text-white"><Plus size={16}/>Nova nota</button></div>
-  {error&&<p role="alert" className="text-sm text-red-600">{error}</p>}
-  {!notes.length&&<p className="rounded-xl border border-dashed p-8 text-center text-sm opacity-75"><StickyNote className="mx-auto mb-2"/>Adicione um bloco colorido para começar.</p>}
-  <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">{notes.map(note=><article key={note.id} className="ft-color-note flex min-h-52 flex-col gap-3 rounded-2xl border border-black/10 p-4 shadow-sm" style={{'--ft-note-color':validColor(note.color),backgroundColor:validColor(note.color),color:'#172033'} as React.CSSProperties}>
-   <div className="flex items-center justify-between gap-2"><input aria-label="Título da nota" maxLength={100} placeholder="Título da nota" value={note.title} onChange={e=>update(note.id,{title:e.target.value})} className="ft-note-title min-w-0 flex-1 border-0 bg-transparent text-sm font-bold outline-none placeholder:text-slate-600"/>
-   <button type="button" aria-label="Excluir nota" title="Excluir nota" onClick={()=>{if(window.confirm('Excluir esta nota?'))store(notes.filter(n=>n.id!==note.id));}} className="ft-note-delete rounded-md p-1.5"><Trash2 size={16}/></button></div>
-   <textarea aria-label="Conteúdo da nota" placeholder="Escreva sua anotação..." value={note.content} onChange={e=>update(note.id,{content:e.target.value})} rows={5} className="ft-note-content w-full flex-1 resize-y border-none bg-transparent text-sm outline-none placeholder:text-slate-600"/>
-   <div className="flex flex-wrap items-center gap-2" aria-label="Cores da nota">{colors.map(c=><button key={c.value} type="button" title={c.name} aria-label={'Cor '+c.name} aria-pressed={validColor(note.color)===c.value} onClick={()=>update(note.id,{color:c.value})} className={'h-6 w-6 rounded-full border border-black/20 '+(validColor(note.color)===c.value?'ring-2 ring-slate-800 ring-offset-2':'')} style={{backgroundColor:c.value}}/>)}</div>
-  </article>)}</div>
-  <p className="text-xs opacity-70">As notas são privadas deste navegador; não são compartilhadas pelo Firestore nem enviadas ao Google Calendar.</p>
+  <div className="flex flex-wrap justify-between items-center gap-3">
+   <div>
+    <h2 className="text-xl font-bold">Blocos de notas</h2>
+    <p className="text-xs opacity-75">Notas privadas da sua conta, sincronizadas entre dispositivos pelo Firestore.</p>
+   </div>
+   <button type="button" disabled={!ready||!online} onClick={add}
+    className="flex items-center gap-2 rounded-lg bg-indigo-700 px-4 py-2 text-sm font-semibold text-white disabled:opacity-50">
+    <Plus size={16}/>Nova nota
+   </button>
+  </div>
+  <div role="status" aria-live="polite" className="flex flex-wrap items-center gap-3 text-xs">
+   {online?<span className="inline-flex items-center gap-1 text-emerald-700"><Cloud size={15}/>Sincronização ativa</span>:
+    <span className="inline-flex items-center gap-1 text-amber-700"><CloudOff size={15}/>{ready?'Sincronização indisponível':'Carregando notas da conta...'}</span>}
+   {pending>0&&<span className="text-indigo-700">{pending} nota(s) com alteração pendente</span>}
+   {error&&<button type="button" onClick={retry} className="inline-flex items-center gap-1 text-indigo-700 underline"><RefreshCw size={14}/>Tentar reenviar alterações</button>}
+  </div>
+  {error&&<p role="alert" className="rounded-md border border-rose-300 bg-rose-50 p-3 text-sm text-rose-900">{error}</p>}
+  {legacy.length>0&&!migrationDone&&<aside className="rounded-xl border border-amber-300 bg-amber-50 p-4 text-sm text-amber-950 space-y-2">
+   <strong>Notas antigas encontradas neste navegador</strong>
+   <p>Há {legacy.length} nota(s) salvas antes da sincronização. Elas não são atribuídas automaticamente a uma conta para proteger sua privacidade.</p>
+   <button type="button" disabled={importing||!ready||!online} onClick={()=>void importOld()}
+    className="rounded-lg bg-amber-800 px-3 py-2 text-xs font-bold text-white disabled:opacity-50">
+    {importing?'Importando...':'Importar minhas notas antigas para esta conta'}
+   </button>
+  </aside>}
+  {ready&&!notes.length&&!error&&<p className="rounded-xl border border-dashed p-8 text-center text-sm opacity-75"><StickyNote className="mx-auto mb-2"/>Adicione um bloco colorido para começar.</p>}
+  <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
+   {notes.map(note=><NoteCard key={note.id} note={note}
+    onChange={patch=>edit(note.id,patch)} onDelete={()=>remove(note.id)}/>)}
+  </div>
+  <p className="text-xs opacity-70">As notas pertencem à sua conta. Edições e exclusões confirmadas no Firestore aparecem nos seus outros dispositivos conectados. Para notas antigas, use a importação acima.</p>
  </section>;
 }
