@@ -16,6 +16,8 @@ jobs:
           node-version: '24'
       - name: Instalar dependências
         run: npm install --no-audit --no-fund
+      - name: Verificar Modo Corrente e contratos globais
+        run: npm run check:consistency
       - name: Verificar TypeScript
         run: npm run lint
       - name: Verificar sintaxe do backend Firebase, Zoho e Google Calendar
