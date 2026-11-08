@@ -27,6 +27,10 @@ for(const fragment of [
 assert.ok(!source.includes("Access-Control-Allow-Origin':'*'"),'Wildcard CORS is not allowed');
 assert.ok(source.includes("if(path==='/api/update-stage')"),'A escrita de etapa deve estar em rota restrita');
 assert.ok(source.includes("if(path==='/api/lookup-key')"),'A consulta do cadastro precisa buscar a Chave diretamente');
+assert.ok(source.includes("if(path==='/api/update-fields')"),'Deve haver sincronização de campos explicitamente mapeados');
+for(const check of ["const entries=Object.entries(changes)","const forbidden=","if(found.records.length!==1)","criteria:condition","no_of_affected_rows","const checked=await fetchExact()"])
+ assert.ok(source.includes(check),'Proteção de atualização por campo ausente: '+check);
+
 assert.ok(source.includes('result.records.length!==1'),'A busca deve bloquear Chaves duplicadas ou ausentes');
 assert.ok(source.includes('Nenhum dado foi preenchido'),'A consulta não deve preencher dados em caso de conflito');
 
