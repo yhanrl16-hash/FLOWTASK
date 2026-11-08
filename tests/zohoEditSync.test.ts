@@ -22,7 +22,7 @@ const task={
  enterprise:'A4',loteamento:'Jardim dos Ipês',clientName:'Cliente Alfa',clientId:'1001',
  quadra:'06',lote:'03',department:'Distrato',currentStageId:'triagem',
  description:'Descrição inicial',notes:'',generatedProcessComment:'',
-} as ProcessTask;
+} as unknown as ProcessTask;
 
 assert.equal(getZohoEditSetting(category).enabled,false,'Atualização de múltiplas colunas exige opt-in');
 assert.equal(readZohoEditSettings().length,0);
