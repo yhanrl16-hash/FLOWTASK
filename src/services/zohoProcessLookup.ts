@@ -1,4 +1,5 @@
 import {lookupWorkCode} from './companyWorks';
+import {saleWorkRowMatches} from './saleWorkMatching';
 import {extractZohoResourceId,readZohoSheet} from './zohoSheet';
 import type {ZohoRecord} from './zohoSheet';
 
@@ -16,13 +17,7 @@ export async function matchZohoProcess(category:string,work:string,sale:string):
  if(!target)throw Error('Cadastre o link Zoho para '+category+' em Configurações → Importação de dados.');
  const response=await readZohoSheet(extractZohoResourceId(target.link),target.worksheet,target.headerRow||2);
  if(response.truncated)throw Error('A consulta atingiu o limite de linhas; não é seguro identificar uma venda sem verificar toda a planilha.');
- const matches=response.records.filter(row=>{
-  const codeFromColumn=lookupWorkCode(find(row,'CÓD. OBRA')??find(row,'COD OBRA'));
-  const codeFromName=lookupWorkCode(find(row,'OBRA'));
-  const saleNumber=identifier(find(row,'VENDA')),saleKey=identifier(find(row,'CHAVE'));
-  return (codeFromColumn===workCode||codeFromName===workCode)&&
-   (saleNumber===identifier(sale)||saleKey===identifier(sale));
- });
+ const matches=response.records.filter(row=>saleWorkRowMatches(row,sale,workCode));
  if(matches.length===0)throw Error('Nenhuma linha encontrada para esta Venda + código da Obra ('+workCode+'). Confira a aba Zoho vinculada e os cabeçalhos.');
  if(matches.length>1)throw Error('Foram encontradas '+matches.length+' linhas para essa obra e venda. Revise os dados antes de preencher.');
  const row=matches[0];
