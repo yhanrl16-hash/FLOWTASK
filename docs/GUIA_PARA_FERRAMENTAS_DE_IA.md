@@ -2,7 +2,7 @@
 
 Esta página organiza uma rotina reproduzível para ChatGPT, Codex, Copilot, Claude, Gemini e outras ferramentas capazes de editar este repositório. **Primeiro leia [AGENTS.md](../AGENTS.md)**; ele contém as regras e os riscos do projeto. O uso deste guia não dá permissão para realizar mudanças fora da tarefa solicitada.
 
-## Modo Corrente: revisão transversal
+## Sistema Corrente: revisão transversal
 
 Leia [MODO_CORRENTE.md](MODO_CORRENTE.md) e [CONSISTENCY_MAP.json](CONSISTENCY_MAP.json) junto de `AGENTS.md`. Ao modificar dados ou corrigir uma tela, procure todos os consumidores relevantes e ocorrências semelhantes. Execute `node scripts/check-global-consistency.mjs --impact <arquivo>` antes da edição, e `npm run check:consistency` após a alteração. **Não é uma IA autônoma ou garantia de ausência de defeitos.**
 
