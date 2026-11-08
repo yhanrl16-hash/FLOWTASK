@@ -3,12 +3,14 @@ import {readFileSync} from 'node:fs';
 import {lookupWorkCode} from '../src/services/companyWorks';
 import {saleWorkRowMatches} from '../src/services/saleWorkMatching';
 import {findCadastroVenda} from '../src/services/cadastroSheets';
-import {lookupSyncedSale,mapSyncedSale,safeSheetFields} from '../src/services/syncedSaleLookup';
+import {mapSyncedSale,safeSheetFields} from '../src/services/syncedSaleLookup';
 
 for(const code of ['A5','A3','A4','P4','PG2','L6']){
  assert.equal(lookupWorkCode(code),code);
 }
 assert.equal(lookupWorkCode('JARDIM DOS IPES III (A5)'),'A5');
+assert.equal(lookupWorkCode('A5 — ARAGUAÍNA/TO · JARDIM DOS IPES III (A5)'),'A5');
+assert.equal(lookupWorkCode('A5 — ARAGUAÍNA/TO · JARDIM DOS IPES III'),'A5');
 assert.equal(lookupWorkCode('JARDIM DOS IPÊS II (A4)'),'A4');
 assert.equal(lookupWorkCode('JARDIM EUROPA (P4)'),'P4');
 assert.equal(lookupWorkCode('  jardim dos ipês I ( a3 )  '),'A3');
