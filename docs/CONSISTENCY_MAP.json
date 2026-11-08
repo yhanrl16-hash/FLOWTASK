@@ -168,12 +168,18 @@
         "src/services/saleWorkMatching.ts",
         "src/services/syncedSaleLookup.ts",
         "src/services/cadastroSheets.ts",
-        "src/services/zohoProcessLookup.ts"
+        "src/services/zohoProcessLookup.ts",
+        "src/services/zohoSyncKey.ts",
+        "src/services/zohoSheet.ts",
+        "src/services/zohoStageSync.ts",
+        "cloudflare/zoho-worker/src/index.js"
       ],
       "consumers": [
         "src/components/NewProcessModal.tsx",
         "src/components/CompanyWorkFields.tsx",
-        "src/services/advancedSettings.ts"
+        "src/services/advancedSettings.ts",
+        "src/components/ZohoSheetPanel.tsx",
+        "src/App.tsx"
       ],
       "markers": [
         {
@@ -195,9 +201,25 @@
         {
           "path": "src/components/NewProcessModal.tsx",
           "contains": "Código consultado na planilha:"
+        },
+        {
+          "path": "src/services/zohoSheet.ts",
+          "contains": "'/api/lookup-key'"
+        },
+        {
+          "path": "src/services/zohoSyncKey.ts",
+          "contains": "export function sheetCsvExactShape("
+        },
+        {
+          "path": "src/services/zohoStageSync.ts",
+          "contains": "syncProcessStageToZoho("
+        },
+        {
+          "path": "cloudflare/zoho-worker/src/index.js",
+          "contains": "if(path==='/api/lookup-key')"
         }
       ],
-      "instructions": "Venda e Obra devem corresponder à mesma linha. Para loteamentos, usar exclusivamente o código entre parênteses ou Cód. obra (A5/A4/A3/P4); nunca comparar o nome completo, deduzir quadra/lote ou mesclar dados de Zoho e Google. Não importar campos pessoais."
+      "instructions": "Todas as consultas e sincronizações Zoho usam a mesma Chave Obra+Venda (ex.: A45656): cadastro por /api/lookup-key, status pela coluna configurada após atualização confirmada no Firestore e CSV com cabeçalhos, ordem e linhas originais. Bloquear chave ambígua/duplicada; não sobrescrever colunas não relacionadas, dados pessoais nem identificar por nome completo."
     },
     {
       "id": "zoho-key-stage-sync",
