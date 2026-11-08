@@ -28,7 +28,7 @@ import { optionalIptuPeriod, additionalRevenueTotal } from '../utils/administrat
 import type { AdditionalRevenue, AnnualRevenue } from '../types';
 import { NewBadge } from './NewBadge';
 import React, { useEffect, useRef, useState } from 'react';
-import {lookupSyncedSale,getZohoSaleTarget,saleWorkKey} from '../services/syncedSaleLookup';
+import {lookupSyncedSale,getZohoSaleTarget,saleWorkKey,lookupWorkCode} from '../services/syncedSaleLookup';
 import { useSessionDraftState, clearSessionDraftScope } from '../hooks/useSessionDraftState';
 import {
   X,
@@ -264,7 +264,7 @@ export const NewProcessModal: React.FC<NewProcessModalProps> = ({
   // MODO CORRENTE: a fonte canônica de cadastro é a planilha vinculada.
   // Zoho tem prioridade por categoria; Google é utilizado somente quando não há vínculo Zoho.
   // Cada pesquisa exige Venda + Obra na MESMA linha e não mistura resultados de fontes diferentes.
-  const lookupSignature=[category,saleWorkKey(lookupWork),saleWorkKey(saleNumber)].join('|');
+  const lookupSignature=[category,lookupWorkCode(lookupWork),saleWorkKey(saleNumber)].join('|');
   const sourceConfigured=Boolean(getZohoSaleTarget(category)||getCadastroSourceConfig()?.spreadsheetId||spreadsheetId);
   const handleLookup=async()=>{
     if(!saleNumber.trim()||!lookupWork.trim()){
@@ -278,7 +278,8 @@ export const NewProcessModal: React.FC<NewProcessModalProps> = ({
     setRegistry(null);
     setSyncedMatch(null);
     try{
-      const found=await lookupSyncedSale(category,lookupWork,saleNumber,{
+      const workCode=lookupWorkCode(lookupWork);
+      const found=await lookupSyncedSale(category,workCode,saleNumber,{
         googleToken:accessToken,googleSpreadsheetId:spreadsheetId
       });
       if(sequence!==zohoLookupSequence.current)return;
@@ -300,7 +301,7 @@ export const NewProcessModal: React.FC<NewProcessModalProps> = ({
       setLote(found.lote);
       setSaleDate(found.saleDate?normalizeSaleDate(found.saleDate):'');
       setRegistry(fields);
-      setSyncedMatch({key:[category,saleWorkKey(lookupWork),saleWorkKey(saleNumber)].join('|'),source:found.source});
+      setSyncedMatch({key:[category,lookupWorkCode(lookupWork),saleWorkKey(saleNumber)].join('|'),source:found.source});
       setZohoHint(found.source+': Venda '+found.sale+' / Obra '+found.work+' localizada. Dados cadastrais preenchidos a partir da linha correspondente; confira antes de salvar.');
     }catch(error){
       if(sequence!==zohoLookupSequence.current)return;
@@ -649,18 +650,19 @@ export const NewProcessModal: React.FC<NewProcessModalProps> = ({
           <label className="flex items-start gap-2 rounded-xl border border-emerald-200 bg-emerald-50 p-3 text-sm"><input type="checkbox" checked={registerCompleted} onChange={e=>setRegisterCompleted(e.target.checked)} className="mt-1"/><span><strong>Marcar como concluído</strong><span className="block text-xs">Para cadastrar processos já finalizados. Será usada a etapa final; o prazo de vistoria não será contado. Aprovações e pagamentos não serão criados automaticamente.</span></span></label>
           <div className="bg-indigo-50 border border-indigo-200 rounded-xl p-4 space-y-3">
             <h3 className="text-sm font-bold text-indigo-900">1. Identificação inicial: Obra e Venda *</h3>
-            <p className="text-xs text-indigo-700">Digite a Venda e a Obra. O FLOWTASK consulta automaticamente a planilha vinculada (Zoho por categoria; Google quando não houver Zoho), exige correspondência exata e preenche os campos cadastrados. Nenhuma alteração é feita na planilha.</p>
+            <p className="text-xs text-indigo-700">Informe a Venda e a Obra pelo código (A5, A3, A4, P4 etc.). Se a opção mostrar o nome do loteamento e um código entre parênteses, só esse código será usado para localizar a venda na planilha vinculada. Nenhuma alteração é feita na planilha.</p>
             <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
               <input list={catalogListId("saleNumber")} aria-label="Número da venda" placeholder="Chave ou número da venda" value={saleNumber} onChange={e => {++zohoLookupSequence.current;setSaleNumber(e.target.value);setRegistry(null);setSyncedMatch(null);}} className="p-2 rounded border border-indigo-200 text-sm" />
               <div>
-                <input list="ft-synced-work-options" aria-label="Obra" placeholder="Código ou nome da obra" value={lookupWork} onChange={e=>{++zohoLookupSequence.current;setLookupWork(e.target.value);setRegistry(null);setSyncedMatch(null);}} className="w-full p-2 rounded border border-indigo-200 text-sm" />
+                <input list="ft-synced-work-options" aria-label="Obra" placeholder="A5, A3, A4, P4 ou loteamento (A5)" value={lookupWork} onChange={e=>{++zohoLookupSequence.current;setLookupWork(e.target.value);setRegistry(null);setSyncedMatch(null);}} onBlur={()=>{const code=lookupWorkCode(lookupWork);if(code&&code!==lookupWork)setLookupWork(code);}} className="w-full p-2 rounded border border-indigo-200 text-sm" />
                 <datalist id="ft-synced-work-options">{getCompanyWorks().map(row=><option key={row.workCode} value={row.workCode} label={row.loteamento||row.company}/>)}</datalist>
+                {lookupWorkCode(lookupWork)&&<p className="mt-1 text-[11px] font-semibold text-indigo-800">Código consultado na planilha: {lookupWorkCode(lookupWork)}</p>}
               </div>
               <button type="button" disabled={lookupLoading||!saleNumber.trim()||!lookupWork.trim()} onClick={()=>void handleLookup()} className="bg-indigo-700 disabled:opacity-50 text-white rounded p-2 text-sm font-bold">{lookupLoading ? 'Consultando...' : 'Buscar e preencher'}</button>
             </div>
             {zohoHint&&<p role="status" className="text-xs text-indigo-900">{zohoHint}</p>}
             {registry && syncedMatch?.key===lookupSignature && <div className="rounded-lg border border-emerald-300 bg-emerald-50 p-3 text-xs text-emerald-950" role="status">
-              <p className="font-bold">Cadastro confirmado na {syncedMatch.source} — Venda {saleNumber} / Obra {lookupWork}.</p>
+              <p className="font-bold">Cadastro confirmado na {syncedMatch.source} — Venda {saleNumber} / código de obra {lookupWorkCode(lookupWork)}.</p>
               <p>Cliente: {clientName||'não informado'} • Código: {clientId||'não informado'} • Loteamento: {loteamento||'não informado'}.</p>
               <p>Outros campos disponíveis são preservados no processo. Dados financeiros, documentos e permissões não são alterados automaticamente.</p>
             </div>}
