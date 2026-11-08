@@ -255,7 +255,8 @@ async function api(request,env,path) {
    const records=all.map((row,index)=>Object.fromEntries(
      Object.entries(row&&typeof row==='object'&&!Array.isArray(row)?row:{}).slice(0,256).map(([key,value])=>[key.slice(0,150),safeValue(value)])
    )).sort((a,b)=>Number(a.row_index??Number.MAX_SAFE_INTEGER)-Number(b.row_index??Number.MAX_SAFE_INTEGER));
-   const columns=[...new Set(records.flatMap(row=>Object.keys(row)))];
+   const API_METADATA=new Set(['row_index','row_num','record_id','__rowid']);
+   const columns=[...new Set(records.flatMap(row=>Object.keys(row)))].filter(key=>!API_METADATA.has(key.toLowerCase()));
    console.info('Zoho records: resultados',records.length,'headerRow',usedHeaderRow);
    return json({resourceId,worksheet,headerRow:usedHeaderRow,columns,records,truncated:records.length>=LIMIT,diagnostic:records.length===0?'A API Zoho retornou zero registros para a linha de cabeçalhos '+usedHeaderRow+'.':undefined});
  }
