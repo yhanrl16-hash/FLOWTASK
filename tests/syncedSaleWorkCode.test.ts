@@ -35,6 +35,7 @@ const modal=readFileSync('src/components/NewProcessModal.tsx','utf8');
 assert.match(modal,/const workCode=lookupWorkCode\(lookupWork\)/);
 assert.match(modal,/Código consultado na planilha:/);
 assert.match(modal,/lookupWorkCode\(lookupWork\),saleWorkKey\(saleNumber\)/);
+assert.match(modal,/onSelect=\{row=>\{\+\+zohoLookupSequence\.current;setLookupWork\(row\.workCode\)/, 'Selecionar loteamento também deve disparar consulta automática por código');
 
 const oldFetch=globalThis.fetch;
 globalThis.fetch=async()=>new Response(JSON.stringify({values:[
