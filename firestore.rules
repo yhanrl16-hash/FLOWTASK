@@ -351,6 +351,16 @@ service cloud.firestore {
    allow get,list: if active() && uid==request.auth.uid;
    allow create: if active() && uid==request.auth.uid
     && noteId.matches('^[A-Za-z0-9_-]{1,100}
+    && request.resource.data.createdAt==request.time
+    && request.resource.data.updatedAt==request.time;
+   allow update: if active() && uid==request.auth.uid
+    && validPrivateNote(request.resource.data)
+    && request.resource.data.createdAt==resource.data.createdAt
+    && request.resource.data.updatedAt==request.time
+    && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['title','content','color','updatedAt']);
+   allow delete: if active() && uid==request.auth.uid;
+  }
+  match /{document=**} {allow read,write: if false;}
  }
 }
 
