@@ -350,7 +350,8 @@ service cloud.firestore {
   match /flowtaskUserNotes/{uid}/notes/{noteId} {
    allow get,list: if active() && uid==request.auth.uid;
    allow create: if active() && uid==request.auth.uid
-    && noteId.matches('^[A-Za-z0-9_-]{1,100}
+    && noteId.matches('^[A-Za-z0-9_-]{1,100}$')
+    && validPrivateNote(request.resource.data)
     && request.resource.data.createdAt==request.time
     && request.resource.data.updatedAt==request.time;
    allow update: if active() && uid==request.auth.uid
