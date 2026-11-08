@@ -2,6 +2,7 @@ import {watchWorkflowParticipants} from './services/workflowParticipants';
 import type {WorkflowParticipant} from './utils/workflowParticipants';
 import {SearchableSelect} from './components/SearchableSelect';
 import {standardizeExistingProcesses} from './services/processIdentity';
+import {syncProcessStageToZoho} from './services/zohoStageSync';
 import {importAssociatedCsvProcesses,importNewBackupProcesses} from './services/administrativeCsvImport';
 import {SimulationView} from './components/SimulationView';
 import {appendGeneratedCommentBatch} from './utils/generatedCommentBatch';
@@ -258,7 +259,27 @@ export function App() {
         // Serialize writes per process and retain the latest local edit until confirmed.
         const candidate=pendingProcessWrites.current.get(task.id);
         if(!candidate)return;
+        const previousJson=remoteBaseline.current.get(task.id);
+        const previousStage=previousJson?JSON.parse(previousJson).currentStageId as string|undefined:undefined;
         await saveSharedProcess(candidate,existing);
+        // Firestore has confirmed the stage change. Zoho is a second system and may fail;
+        // report that failure separately instead of silently claiming synchronization.
+        if(existing&&previousStage&&previousStage!==candidate.currentStageId){
+          void syncProcessStageToZoho(candidate,stages).then(result=>{
+            if(result.kind==='no-target')return;
+            setNotifications(prev=>[{id:'zoho-sync-'+task.id+'-'+Date.now(),taskId:task.id,
+              processNumber:task.processNumber,type:'stage_change',
+              title:result.kind==='updated'?'Zoho: etapa sincronizada':'Zoho: etapa já atualizada',
+              message:'Chave '+result.key+' • '+result.stage+' • sincronização confirmada na planilha.',
+              createdAt:new Date().toISOString(),read:false,severity:'success'},...prev]);
+          }).catch(error=>{
+            setNotifications(prev=>[{id:'zoho-sync-error-'+task.id+'-'+Date.now(),taskId:task.id,
+              processNumber:task.processNumber,type:'stage_change',
+              title:'Zoho: status não sincronizado',
+              message:'O processo foi salvo no Firestore, mas a Zoho não confirmou a atualização por Obra+Venda: '+(error instanceof Error?error.message:String(error))+'. Abra Configurações → Importação de dados para conferir a conexão e reenviar.',
+              createdAt:new Date().toISOString(),read:false,severity:'warning'},...prev]);
+          });
+        }
         if(pendingProcessWrites.current.get(task.id)===candidate){
           pendingProcessWrites.current.delete(task.id);
           setProcessSyncPending(pendingProcessWrites.current.size);
@@ -821,6 +842,22 @@ export function App() {
     if(assigneeRulesPending)throw Error('Aguarde carregar a configuração de responsáveis.');
     if(assigneeRulesReady&&ids.some(id=>{const task=tasks.find(item=>item.id===id);return Boolean(task&&selectConfiguredAssignee(task.category,assigneeRules,users));}))throw Error('Para aplicar o responsável definido por tipo, movimente estes processos individualmente.');
     const results=await advanceSharedProcesses(ids,destination,stages,currentUser,reason);
+    for(const entry of results.filter(x=>x.ok)){
+      const task=tasks.find(t=>t.id===entry.id);
+      if(!task)continue;
+      void syncProcessStageToZoho({...task,currentStageId:stageId},stages).then(result=>{
+        if(result.kind==='no-target')return;
+        setNotifications(prev=>[{id:'zoho-bulk-'+task.id+'-'+Date.now(),taskId:task.id,processNumber:task.processNumber,
+          type:'stage_change',title:'Zoho: etapa sincronizada',
+          message:'Chave '+result.key+' • etapa '+result.stage+' confirmada na planilha.',
+          createdAt:new Date().toISOString(),read:false,severity:'success'},...prev]);
+      }).catch(error=>{
+        setNotifications(prev=>[{id:'zoho-bulk-error-'+task.id+'-'+Date.now(),taskId:task.id,processNumber:task.processNumber,
+          type:'stage_change',title:'Zoho: status não sincronizado',
+          message:error instanceof Error?error.message:String(error),
+          createdAt:new Date().toISOString(),read:false,severity:'warning'},...prev]);
+      });
+    }
     return results;
   };
   const handleForwardProcesses:import('./components/BatchRemittancePanel').ForwardProcesses=async(ids,destination,notes,batchId)=>{
