@@ -177,6 +177,86 @@ async function api(request,env,path) {
    if(actual!==key)throw error(409,'A linha retornada não tem a Chave esperada. Consulta bloqueada.');
    return json({key,resourceId,worksheet,record});
  }
+ // Sincronização opt-in: atualiza somente colunas explicitamente mapeadas.
+ // A linha é localizada EXCLUSIVAMENTE pela Chave Obra + Venda.
+ if(path==='/api/update-fields') {
+   let input;
+   try{input=await request.json();}catch{throw error(400,'Alterações inválidas.');}
+   const resourceId=String(input?.resourceId||'').trim(),worksheet=String(input?.worksheet||'').trim();
+   const headerRow=Number(input?.headerRow??2),key=String(input?.key||'').trim().toUpperCase();
+   if(!/^[A-Za-z0-9_-]{8,128}$/.test(resourceId)||!worksheet||worksheet.length>100||/[\x00-\x1f]/.test(worksheet)||
+      !Number.isInteger(headerRow)||headerRow<1||headerRow>1000||!/^[A-Z0-9]{2,60}$/.test(key))
+     throw error(400,'Planilha, aba ou Chave Obra + Venda inválida.');
+   const changes=input?.fields;
+   if(!changes||typeof changes!=='object'||Array.isArray(changes))
+     throw error(400,'Informe as colunas mapeadas para atualizar.');
+   const entries=Object.entries(changes);
+   if(!entries.length||entries.length>16)throw error(400,'É permitido atualizar de 1 a 16 colunas por solicitação.');
+   const forbidden=/CPF|CNPJ|TELEFONE|CELULAR|EMAIL|SENHA|TOKEN|DOCUMENTO|CHAVE|VENDA|COD(?:IGO)?\s*(?:DA\s*)?OBRA|^OBRA$|^ROW_INDEX$|^VALOR\b|CUSTAS|SALDO|IPTU|^ID$/i;
+   const normalize=x=>String(x).normalize('NFD').replace(/[\u0300-\u036f]/g,'').trim().toUpperCase();
+   const names=new Set();
+   for(const [name,value] of entries){
+     const normalized=normalize(name);
+     if(!name.trim()||name.length>110||/[\x00-\x1f"\\]/.test(name)||
+        forbidden.test(normalized)||typeof value!=='string'||value.length>4000||
+        /[\x00-\x08\x0b\x0c\x0e-\x1f]/.test(value)||names.has(normalized))
+       throw error(400,'O mapeamento contém coluna protegida, repetida ou valor inválido: '+name.slice(0,80));
+     names.add(normalized);
+   }
+   const conn=await env.ZOHO_DB.prepare('SELECT * FROM zoho_connections WHERE uid=?').bind(uid).first();
+   if(!conn||!REGIONS[conn.accounts_host])throw error(400,'Conecte a Zoho com permissão de leitura e edição.');
+   const token=await accessToken(env,uid,conn);
+   const url='https://'+REGIONS[conn.accounts_host]+'/api/v2/'+encodeURIComponent(resourceId);
+   const headers={Authorization:'Zoho-oauthtoken '+token,'Content-Type':'application/x-www-form-urlencoded'};
+   const criteria='"Chave"="'+key+'"';
+   const fetchExact=async()=>{
+     const result=await fetch(url,{method:'POST',redirect:'manual',headers,
+       body:new URLSearchParams({method:'worksheet.records.fetch',worksheet_name:worksheet,header_row:String(headerRow),
+         records_start_index:'1',count:'3',criteria})});
+     if(!result.ok)throw error(502,'Falha ao consultar a Chave na Zoho antes da gravação.');
+     const raw=await result.text();if(raw.length>250000)throw error(413,'Resposta Zoho excedeu o limite seguro.');
+     let parsed;try{parsed=JSON.parse(raw);}catch{throw error(502,'Resposta inválida da Zoho.');}
+     if(parsed.status!=='success'||!Array.isArray(parsed.records))
+       throw error(502,'A Zoho não confirmou a consulta exata da Chave.');
+     if(parsed.records.length!==1)
+       throw error(409,parsed.records.length?'Chave duplicada; nenhuma célula alterada.':
+         'Chave não encontrada; nenhuma célula alterada.');
+     const row=parsed.records[0];
+     const keyColumn=Object.entries(row).find(([column])=>normalize(column)==='CHAVE');
+     if(!keyColumn||normalize(keyColumn[1]).replace(/[^A-Z0-9]/g,'')!==key)
+       throw error(409,'Chave da linha divergente. Nenhuma célula alterada.');
+     return row;
+   };
+   const row=await fetchExact();
+   const updates={},oldConditions=[];
+   for(const [requested,newValue] of entries){
+     const matching=Object.entries(row).filter(([column])=>normalize(column)===normalize(requested));
+     if(matching.length!==1)throw error(409,'Coluna '+requested+' não existe de forma única na Zoho.');
+     const [column,old]=matching[0];
+     const current=String(old??'');
+     if(current===newValue)continue;
+     updates[column]=newValue;
+     oldConditions.push([column,current]);
+   }
+   if(!oldConditions.length)return json({updated:false,key,columns:Object.keys(changes),reason:'already-current'});
+   const escape=x=>String(x).replace(/\\/g,'\\\\').replace(/"/g,'\\"');
+   const condition=criteria+oldConditions.map(([column,old])=>' and "'+escape(column)+'"="'+escape(old)+'"').join('');
+   const response=await fetch(url,{method:'POST',headers,redirect:'manual',
+     body:new URLSearchParams({method:'worksheet.records.update',worksheet_name:worksheet,header_row:String(headerRow),
+       criteria:condition,first_match_only:'false',is_case_sensitive:'true',data:JSON.stringify(updates)})});
+   if(!response.ok)throw error(502,'A Zoho não autorizou a atualização. Confira o escopo UPDATE.');
+   const raw=await response.text();if(raw.length>250000)throw error(413,'Resposta da atualização excedeu o limite.');
+   let update;try{update=JSON.parse(raw);}catch{throw error(502,'A Zoho retornou atualização inválida.');}
+   if(update.status!=='success'||Number(update.no_of_affected_rows)!==1)
+     throw error(409,'A Zoho não confirmou a atualização única; outro usuário pode ter editado a linha.');
+   const checked=await fetchExact();
+   for(const [column,value] of Object.entries(updates)){
+     const actual=Object.entries(checked).find(([header])=>normalize(header)===normalize(column));
+     if(!actual||String(actual[1]??'')!==value)
+       throw error(409,'A gravação foi solicitada, mas a confirmação de '+column+' divergiu. Revise a planilha antes de reenviar.');
+   }
+   return json({updated:true,key,columns:Object.keys(updates),affectedRows:1});
+ }
  // Update only the status cell in an existing row identified by the exact Chave.
  // Never add rows, rewrite other columns or use a criterion without a key.
  if(path==='/api/update-stage') {
