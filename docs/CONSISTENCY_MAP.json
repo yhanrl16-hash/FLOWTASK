@@ -159,6 +159,45 @@
         }
       ],
       "instructions": "Campo acrescentado ao processo e usado em texto precisa de mapeamento explícito; preservar comentários editados manualmente."
+    },
+    {
+      "id": "sale-work-sheet",
+      "label": "Consulta cadastral Venda + Código da Obra nas planilhas sincronizadas",
+      "sources": [
+        "src/services/companyWorks.ts",
+        "src/services/saleWorkMatching.ts",
+        "src/services/syncedSaleLookup.ts",
+        "src/services/cadastroSheets.ts",
+        "src/services/zohoProcessLookup.ts"
+      ],
+      "consumers": [
+        "src/components/NewProcessModal.tsx",
+        "src/components/CompanyWorkFields.tsx",
+        "src/services/advancedSettings.ts"
+      ],
+      "markers": [
+        {
+          "path": "src/services/companyWorks.ts",
+          "contains": "export function lookupWorkCode("
+        },
+        {
+          "path": "src/services/saleWorkMatching.ts",
+          "contains": "export function saleWorkRowMatches("
+        },
+        {
+          "path": "src/services/zohoProcessLookup.ts",
+          "contains": "saleWorkRowMatches(row,sale,workCode)"
+        },
+        {
+          "path": "src/services/cadastroSheets.ts",
+          "contains": "saleWorkRowMatches(row,venda,code)"
+        },
+        {
+          "path": "src/components/NewProcessModal.tsx",
+          "contains": "Código consultado na planilha:"
+        }
+      ],
+      "instructions": "Venda e Obra devem corresponder à mesma linha. Para loteamentos, usar exclusivamente o código entre parênteses ou Cód. obra (A5/A4/A3/P4); nunca comparar o nome completo, deduzir quadra/lote ou mesclar dados de Zoho e Google. Não importar campos pessoais."
     }
   ],
   "requiredInstructions": [
