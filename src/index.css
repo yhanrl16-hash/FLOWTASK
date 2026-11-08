@@ -1922,3 +1922,55 @@ body { margin: 0; }
   background:var(--ft-payment-button-hover) !important;
   background-color:var(--ft-payment-button-hover) !important;
 }
+
+
+/*
+ * Workspace > Blocos de notas: papel inteiro na mesma cor.
+ * O tema Glassy aplica fundos escuros com !important em campos globais;
+ * os campos da nota são transparentes para exibir o papel do cartão.
+ * Escopo restrito: não altera formulários ou seletores de cores externos.
+ */
+.flowtask-app .ft-color-note {
+  background:var(--ft-note-color,#fde68a) !important;
+  background-color:var(--ft-note-color,#fde68a) !important;
+  background-image:none !important;
+  color:#172033 !important;
+  -webkit-text-fill-color:#172033 !important;
+  color-scheme:light !important;
+}
+.flowtask-app .ft-color-note input.ft-note-title,
+.flowtask-app .ft-color-note textarea.ft-note-content {
+  background:transparent !important;
+  background-color:transparent !important;
+  background-image:none !important;
+  color:#172033 !important;
+  -webkit-text-fill-color:#172033 !important;
+  caret-color:#172033 !important;
+  color-scheme:light !important;
+  border:0 !important;
+  box-shadow:none !important;
+  opacity:1 !important;
+}
+.flowtask-app .ft-color-note input.ft-note-title::placeholder,
+.flowtask-app .ft-color-note textarea.ft-note-content::placeholder {
+  color:#566173 !important;
+  -webkit-text-fill-color:#566173 !important;
+  opacity:1 !important;
+}
+.flowtask-app .ft-color-note input.ft-note-title:focus-visible,
+.flowtask-app .ft-color-note textarea.ft-note-content:focus-visible {
+  outline:2px solid #2563eb !important;
+  outline-offset:2px !important;
+  border-radius:3px;
+}
+.flowtask-app .ft-color-note button.ft-note-delete {
+  background:transparent !important;
+  background-color:transparent !important;
+  background-image:none !important;
+  box-shadow:none !important;
+  color:#172033 !important;
+  -webkit-text-fill-color:#172033 !important;
+}
+.flowtask-app .ft-color-note button.ft-note-delete:hover {
+  background:rgba(23,32,51,.08) !important;
+}
