@@ -7,6 +7,8 @@ export function zohoProcessKey(work:unknown,sale:unknown):string{
  const code=lookupWorkCode(work);
  const number=canonicalKeyPart(sale);
  if(!code||!number||code.length>20||number.length>35)throw Error('Obra e Venda são obrigatórias para compor a chave da planilha.');
+ // Permitir informar a Chave completa no campo Venda sem duplicar o código da obra.
+ if(number.startsWith(code)&&number.length>code.length)return number;
  return code+number;
 }
 export function taskZohoProcessKey(task:Pick<ProcessTask,'enterprise'|'loteamento'|'customFields'>):string{
