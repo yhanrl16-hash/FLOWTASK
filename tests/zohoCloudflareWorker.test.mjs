@@ -26,6 +26,10 @@ for(const fragment of [
 ])assert.ok(source.includes(fragment),'Worker missing required security feature: '+fragment);
 assert.ok(!source.includes("Access-Control-Allow-Origin':'*'"),'Wildcard CORS is not allowed');
 assert.ok(source.includes("if(path==='/api/update-stage')"),'A escrita de etapa deve estar em rota restrita');
+assert.ok(source.includes("if(path==='/api/lookup-key')"),'A consulta do cadastro precisa buscar a Chave diretamente');
+assert.ok(source.includes('result.records.length!==1'),'A busca deve bloquear Chaves duplicadas ou ausentes');
+assert.ok(source.includes('Nenhum dado foi preenchido'),'A consulta não deve preencher dados em caso de conflito');
+
 for(const fragment of ['worksheet.records.update','first_match_only','no_of_affected_rows','statusColumn','Chave','if(found.records.length!==1)'])assert.ok(source.includes(fragment),'Proteção de atualização Zoho ausente: '+fragment);
 const {default:worker}=await import(pathToFileURL(process.cwd()+'/cloudflare/zoho-worker/src/index.js').href);
 const health=await worker.fetch(new Request('https://flowtask-zoho-api.yhanrl16.workers.dev/health'),{});
