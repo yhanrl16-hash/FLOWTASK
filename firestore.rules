@@ -337,6 +337,34 @@ service cloud.firestore {
     (processWriter('edit') || (processWriter('transfer') && transferOnlyChange()));
    allow delete: if processWriter('delete');
   }
+  // Notas particulares sincronizadas entre dispositivos da MESMA conta.
+  // Nenhum outro usuário (inclusive administrador) pode ler notas privadas de terceiros.
+  function validPrivateNote(d) {
+   return d.keys().hasOnly(['title','content','color','createdAt','updatedAt'])
+    && d.keys().hasAll(['title','content','color','createdAt','updatedAt'])
+    && d.title is string && d.title.size()<=100
+    && d.content is string && d.content.size()<=10000
+    && d.color in ['#fde68a','#a7f3d0','#bfdbfe','#fbcfe8','#ddd6fe','#fed7aa']
+    && d.createdAt is timestamp && d.updatedAt is timestamp;
+  }
+  match /flowtaskUserNotes/{uid}/notes/{noteId} {
+   allow get,list: if active() && uid==request.auth.uid;
+   allow create: if active() && uid==request.auth.uid
+    && noteId.matches('^[A-Za-z0-9_-]{1,100}
+ }
+}
+
+)
+    && validPrivateNote(request.resource.data)
+    && request.resource.data.createdAt==request.time
+    && request.resource.data.updatedAt==request.time;
+   allow update: if active() && uid==request.auth.uid
+    && validPrivateNote(request.resource.data)
+    && request.resource.data.createdAt==resource.data.createdAt
+    && request.resource.data.updatedAt==request.time
+    && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['title','content','color','updatedAt']);
+   allow delete: if active() && uid==request.auth.uid;
+  }
   match /{document=**} {allow read,write: if false;}
  }
 }
