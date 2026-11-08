@@ -14,7 +14,8 @@ for(const value of ['https://evil.example/sheet/open/'+id,'https://sheet.zoho.co
 }
 const html=renderToStaticMarkup(<ZohoSheetPanel/>);
 assert.ok(html.includes('Zoho Sheet — OAuth 2.0'));
-assert.ok(html.includes('somente leitura'));
+assert.ok(html.includes('atualização de etapa'));
+assert.ok(html.includes('Exportar CSV na estrutura original da Zoho'));
 assert.ok(html.includes('Verificando'));
 assert.ok(!html.includes('name="client_secret"'), 'O formulário não deve solicitar o Client Secret');
 assert.ok(!html.includes('access_token'));
