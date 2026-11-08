@@ -1,6 +1,7 @@
 import {lookupWorkCode} from './companyWorks';
 import {saleWorkRowMatches} from './saleWorkMatching';
-import {extractZohoResourceId,readZohoSheet} from './zohoSheet';
+import {extractZohoResourceId,lookupZohoByKey} from './zohoSheet';
+import {zohoProcessKey,rowMatchesKey} from './zohoSyncKey';
 import type {ZohoRecord} from './zohoSheet';
 
 type Target={category:string;link:string;worksheet:string;headerRow?:number};
@@ -15,12 +16,14 @@ export async function matchZohoProcess(category:string,work:string,sale:string):
  try{const parsed:unknown=JSON.parse(localStorage.getItem('flowtask_zoho_targets_v1')||'[]');if(Array.isArray(parsed))targets=parsed.filter((v):v is Target=>!!v&&typeof v.category==='string'&&typeof v.link==='string'&&typeof v.worksheet==='string');}catch{throw Error('Configuração Zoho inválida neste navegador.');}
  const target=targets.find(t=>t.category===category);
  if(!target)throw Error('Cadastre o link Zoho para '+category+' em Configurações → Importação de dados.');
- const response=await readZohoSheet(extractZohoResourceId(target.link),target.worksheet,target.headerRow||2);
- if(response.truncated)throw Error('A consulta atingiu o limite de linhas; não é seguro identificar uma venda sem verificar toda a planilha.');
- const matches=response.records.filter(row=>saleWorkRowMatches(row,sale,workCode));
- if(matches.length===0)throw Error('Nenhuma linha encontrada para esta Venda + código da Obra ('+workCode+'). Confira a aba Zoho vinculada e os cabeçalhos.');
- if(matches.length>1)throw Error('Foram encontradas '+matches.length+' linhas para essa obra e venda. Revise os dados antes de preencher.');
- const row=matches[0];
+ const key=zohoProcessKey(workCode,sale);
+ const response=await lookupZohoByKey({
+  resourceId:extractZohoResourceId(target.link),
+  worksheet:target.worksheet,headerRow:target.headerRow||2,key
+ });
+ const row=response.record;
+ if(!rowMatchesKey(row,key)||!saleWorkRowMatches(row,sale,workCode))
+  throw Error('A Zoho retornou uma linha com Chave, Venda ou Obra divergente. Preenchimento bloqueado.');
  const safeFields=Object.fromEntries(Object.entries(row).filter(([key])=>!(/CPF|CNPJ|TELEFONE|CELULAR|E-MAIL|EMAIL|DOCUMENTO PESSOAL/i.test(normalize(key)))).map(([key,value])=>[key,String(value??'')]));
  return{row,name:String(find(row,'NOME DO CLIENTE')??''),clientId:String(find(row,'CÓD. CLIENTE')??''),lot:String(find(row,'LOTEAMENTO')??''),identifier:String(find(row,'IDENTIFICADOR')??''),work:String(find(row,'CÓD. OBRA')??''),sale:String(find(row,'VENDA')??''),fields:safeFields};
 }
