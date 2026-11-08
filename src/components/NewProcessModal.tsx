@@ -339,7 +339,10 @@ export const NewProcessModal: React.FC<NewProcessModalProps> = ({
 
   // Nome padronizado e atualizado automaticamente conforme os dados do cadastro.
   const taskName = standardTaskName({clientId,clientName,quadra,lote,companySpe,enterprise});
-  const duplicateCandidates=findDuplicateProcesses({clientId,clientName,enterprise:enterprise||lookupWork,loteamento,quadra,lote,companySpe,customFields:{...customValues,...(registry||{}),Venda:saleNumber},processNumber},existingTasks,stages);
+  // Só compara duplicidade com a identidade confirmada da venda consultada.
+  // Dados persistidos no rascunho não podem bloquear uma consulta ainda não confirmada.
+  const lookupConfirmed=!sourceConfigured||Boolean(syncedMatch&&syncedMatch.key===lookupSignature&&!lookupLoading);
+  const duplicateCandidates=lookupConfirmed?findDuplicateProcesses({clientId,clientName,enterprise:enterprise||lookupWork,loteamento,quadra,lote,companySpe,customFields:{...customValues,...(registry||{}),Venda:saleNumber},processNumber},existingTasks,stages):[];
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
