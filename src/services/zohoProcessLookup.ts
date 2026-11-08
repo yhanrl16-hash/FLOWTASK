@@ -14,10 +14,15 @@ export async function matchZohoProcess(category:string,work:string,sale:string):
  if(!target)throw Error('Cadastre o link Zoho para '+category+' em Configurações → Importação de dados.');
  const response=await readZohoSheet(extractZohoResourceId(target.link),target.worksheet,target.headerRow||2);
  if(response.truncated)throw Error('A consulta atingiu o limite de linhas; não é seguro identificar uma venda sem verificar toda a planilha.');
- const matches=response.records.filter(row=>identifier(find(row,'CÓD. OBRA'))===identifier(work)&&identifier(find(row,'VENDA'))===identifier(sale));
+ const matches=response.records.filter(row=>{
+  const workCode=identifier(find(row,'CÓD. OBRA')),workName=identifier(find(row,'OBRA'));
+  const saleNumber=identifier(find(row,'VENDA')),saleKey=identifier(find(row,'CHAVE'));
+  return (workCode===identifier(work)||workName===identifier(work))&&
+   (saleNumber===identifier(sale)||saleKey===identifier(sale));
+ });
  if(matches.length===0)throw Error('Nenhuma linha encontrada com esta obra e venda. Confira os números informados.');
  if(matches.length>1)throw Error('Foram encontradas '+matches.length+' linhas para essa obra e venda. Revise os dados antes de preencher.');
  const row=matches[0];
- const safeFields=Object.fromEntries(Object.entries(row).filter(([key])=>!(/CPF|CNPJ|TELEFONE|CELULAR|DOCUMENTO PESSOAL/i.test(normalize(key)))).map(([key,value])=>[key,String(value??'')]));
+ const safeFields=Object.fromEntries(Object.entries(row).filter(([key])=>!(/CPF|CNPJ|TELEFONE|CELULAR|E-MAIL|EMAIL|DOCUMENTO PESSOAL/i.test(normalize(key)))).map(([key,value])=>[key,String(value??'')]));
  return{row,name:String(find(row,'NOME DO CLIENTE')??''),clientId:String(find(row,'CÓD. CLIENTE')??''),lot:String(find(row,'LOTEAMENTO')??''),identifier:String(find(row,'IDENTIFICADOR')??''),work:String(find(row,'CÓD. OBRA')??''),sale:String(find(row,'VENDA')??''),fields:safeFields};
 }
