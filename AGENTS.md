@@ -42,6 +42,19 @@ verifique quais âncoras são afetadas.
 - O Modo Âncora é **um protocolo de revisão e testes**, não bloqueio técnico infalível.
   O teste automatizado cobre apenas as regras codificadas; políticas de branch e revisão humana são controles adicionais.
 
+### 2.2. MODO CORRENTE — uma única lógica, consistência global e correção de falhas similares
+
+**Leitura obrigatória de projeto para toda ferramenta que pretenda alterar o código:** antes de editar, consultar `docs/MODO_CORRENTE.md`, `docs/CONSISTENCY_MAP.json`, `docs/MODO_ANCORA.md` e `docs/ARQUITETURA_E_MODULOS.md`, além deste `AGENTS.md`.
+
+- **Não tratar cada aba como um aplicativo isolado.** Toda informação tem uma fonte canônica. Se um campo é acrescentado ou alterado em `ProcessTask`, identificar **todos os consumidores pertinentes**: cadastro, edição, detalhe, lista, painel, fluxograma, filtros, comentários, relatórios/PDF/planilhas, persistência, histórico, permissões e testes. Não criar estados/variáveis independentes com a mesma informação em cada tela.
+- **Quando um defeito for identificado, procurar outros do mesmo tipo.** Um contraste ilegível em Notas obriga conferir inputs, textareas, selects e botões de outras telas, em diferentes temas, sem substituir indiscriminadamente seus estilos. Preferir correções reutilizáveis e testes que previnam recorrência. Para texto sobre fundo confiável, o guardião global aplica ajuste reversível; para imagens/gradientes ou regras de negócio, solicitar revisão específica.
+- **Antes de modificar:** executar `node scripts/check-global-consistency.mjs --impact <caminho-do-arquivo>` e ampliar a busca por importações e tipos; o mapa não é exaustivo.
+- **Depois:** executar `npm run check:consistency`, os testes afetados e `npm run check` quando viável; documentar repercussões, riscos e evidência de publicação.
+- **Não corrigir automaticamente** cálculos, autenticação, dados de clientes, processos, comentários, permissões ou Firestore com base em similaridade textual; essas áreas exigem validação e autorização apropriadas.
+- **Compatibilidade com os outros modos:** Castelo de Cartas investiga impactos; Âncora preserva correções; Corrente procura equivalentes e mantém fontes/consumidores coerentes. Não contradizer as regras anteriores.
+
+**Limite real:** instruções em arquivos não obrigam qualquer assistente externo a lê-las; o CI verifica somente os contratos codificados. Nenhum modo instala uma IA permanente ou executa alterações autonomamente no repositório sem uma solicitação e ferramentas autorizadas.
+
 ### 3. Mapa de dependências: consulte antes de editar
 
 | Quando o pedido afetar... | Inspecione também, conforme o caso... |
