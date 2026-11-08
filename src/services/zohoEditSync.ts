@@ -50,7 +50,7 @@ export function saveZohoEditSetting(setting:ZohoEditSetting):void{
  if(new Set(names).size!==names.length)throw Error('Duas informações não podem apontar para a mesma coluna Zoho.');
  const updated=[...readZohoEditSettings().filter(x=>x.category!==setting.category),setting];
  localStorage.setItem(ZOHO_EDIT_SETTINGS_KEY,JSON.stringify(updated));
- window.dispatchEvent(new CustomEvent('flowtask-zoho-edit-setting-changed',{detail:{category:setting.category}}));
+ if(typeof window!=='undefined'&&typeof CustomEvent!=='undefined')window.dispatchEvent(new CustomEvent('flowtask-zoho-edit-setting-changed',{detail:{category:setting.category}}));
 }
 export type ZohoEditPatch={key:string;category:string;fields:Record<string,string>};
 export function buildZohoEditPatch(
