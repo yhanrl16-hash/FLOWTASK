@@ -263,6 +263,48 @@
         }
       ],
       "instructions": "Consultar sempre por Chave Obra+Venda; sincronizar somente status após confirmação Firestore; bloquear chaves repetidas; preservar exatamente a estrutura de colunas Zoho no CSV; exigir escopo UPDATE e notificar falhas sem alterar valores financeiros."
+    },
+    {
+      "id": "zoho-field-edit-sync",
+      "label": "Sincronização automática de alterações de campos com Zoho Sheet pela Chave",
+      "sources": [
+        "src/services/zohoEditSync.ts",
+        "src/services/zohoSheet.ts",
+        "cloudflare/zoho-worker/src/index.js",
+        "src/services/zohoSyncKey.ts"
+      ],
+      "consumers": [
+        "src/App.tsx",
+        "src/components/ZohoSheetPanel.tsx",
+        "src/services/zohoStageSync.ts"
+      ],
+      "markers": [
+        {
+          "path": "src/services/zohoEditSync.ts",
+          "contains": "export function buildZohoEditPatch("
+        },
+        {
+          "path": "src/services/zohoEditSync.ts",
+          "contains": "export function saveZohoEditSetting("
+        },
+        {
+          "path": "src/services/zohoSheet.ts",
+          "contains": "'/api/update-fields'"
+        },
+        {
+          "path": "cloudflare/zoho-worker/src/index.js",
+          "contains": "if(path==='/api/update-fields')"
+        },
+        {
+          "path": "src/App.tsx",
+          "contains": "syncZohoEditedProcess(previous,candidate,stages)"
+        },
+        {
+          "path": "src/components/ZohoSheetPanel.tsx",
+          "contains": "Sincronização automática de alterações"
+        }
+      ],
+      "instructions": "Após confirmação da gravação no Firestore, sincronizar somente colunas explicitamente mapeadas, por chave Obra+Venda, serializando edições por processo. Bloquear Chave/Obra/Venda/CPF/valores sensíveis sem regras próprias. Salvar opt-in por categoria no navegador, avisar falhas e permitir reenvio; atualização Worker exige publicação Cloudflare."
     }
   ],
   "requiredInstructions": [
