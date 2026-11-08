@@ -198,6 +198,49 @@
         }
       ],
       "instructions": "Venda e Obra devem corresponder à mesma linha. Para loteamentos, usar exclusivamente o código entre parênteses ou Cód. obra (A5/A4/A3/P4); nunca comparar o nome completo, deduzir quadra/lote ou mesclar dados de Zoho e Google. Não importar campos pessoais."
+    },
+    {
+      "id": "zoho-key-stage-sync",
+      "label": "Chave Obra+Venda, movimentação de etapa e exportação na ordem original Zoho",
+      "sources": [
+        "src/services/zohoSyncKey.ts",
+        "src/services/zohoStageSync.ts",
+        "src/services/zohoSheet.ts",
+        "cloudflare/zoho-worker/src/index.js"
+      ],
+      "consumers": [
+        "src/services/saleWorkMatching.ts",
+        "src/components/NewProcessModal.tsx",
+        "src/App.tsx",
+        "src/components/ZohoSheetPanel.tsx"
+      ],
+      "markers": [
+        {
+          "path": "src/services/zohoSyncKey.ts",
+          "contains": "export function zohoProcessKey("
+        },
+        {
+          "path": "src/services/zohoStageSync.ts",
+          "contains": "export async function syncProcessStageToZoho("
+        },
+        {
+          "path": "src/App.tsx",
+          "contains": "syncProcessStageToZoho(candidate,stages)"
+        },
+        {
+          "path": "src/services/saleWorkMatching.ts",
+          "contains": "rowMatchesKey(row,expected)"
+        },
+        {
+          "path": "src/components/ZohoSheetPanel.tsx",
+          "contains": "Exportar CSV na estrutura original da Zoho"
+        },
+        {
+          "path": "cloudflare/zoho-worker/src/index.js",
+          "contains": "worksheet.records.update"
+        }
+      ],
+      "instructions": "Consultar sempre por Chave Obra+Venda; sincronizar somente status após confirmação Firestore; bloquear chaves repetidas; preservar exatamente a estrutura de colunas Zoho no CSV; exigir escopo UPDATE e notificar falhas sem alterar valores financeiros."
     }
   ],
   "requiredInstructions": [
