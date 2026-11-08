@@ -13,8 +13,9 @@
     "version:minor": "node scripts/bump-version.mjs minor",
     "version:major": "node scripts/bump-version.mjs major",
     "test": "node scripts/run-tests.mjs",
-    "check": "npm run lint && npm test && npm run build",
-    "deploy": "npm run build && npx --yes wrangler deploy"
+    "check": "npm run check:consistency && npm run lint && npm test && npm run build",
+    "deploy": "npm run build && npx --yes wrangler deploy",
+    "check:consistency": "node scripts/check-global-consistency.mjs"
   },
   "dependencies": {
     "@google/genai": "^2.4.0",
