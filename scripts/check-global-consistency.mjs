@@ -1,5 +1,5 @@
 /**
- * Modo Corrente: verificador estático de contratos e mapa de impacto.
+ * Sistema Corrente: verificador estático de contratos e mapa de impacto.
  * Uso: node scripts/check-global-consistency.mjs
  *      node scripts/check-global-consistency.mjs --impact src/components/NotesView.tsx
  *
@@ -25,7 +25,7 @@ export function checkGlobalConsistency(base=process.cwd()){
  const manifestText=get('docs/CONSISTENCY_MAP.json');
  let manifest;
  try{manifest=JSON.parse(manifestText);}catch{errors.push('Mapa de consistência inválido.');return {errors,manifest:null};}
- if(manifest.mode!=='corrente'||manifest.version!==1)errors.push('Modo Corrente com versão desconhecida.');
+ if(manifest.mode!=='corrente'||manifest.version!==1)errors.push('Sistema Corrente com versão desconhecida.');
  if(!Array.isArray(manifest.domains)||manifest.domains.length<4)errors.push('Mapa de domínios incompleto.');
  const ids=new Set();
  for(const domain of manifest.domains||[]){
@@ -40,7 +40,7 @@ export function checkGlobalConsistency(base=process.cwd()){
  for(const path of [...(manifest.requiredInstructions||[]),...(manifest.requiredChecks||[]),...(manifest.documentation||[])])get(path);
  for(const path of ['AGENTS.md','CLAUDE.md','GEMINI.md','.github/copilot-instructions.md']){
   const instructions=get(path);
-  if(!instructions.includes('MODO_CORRENTE.md'))errors.push('Ponteiro ao Modo Corrente ausente em '+path);
+  if(!instructions.includes('MODO_CORRENTE.md'))errors.push('Ponteiro ao Sistema Corrente ausente em '+path);
  }
  const notes=get('src/components/NotesView.tsx');
  if(/style=\{\{backgroundColor:validColor\(note\.color\)/.test(notes))
@@ -58,7 +58,7 @@ const isCli=process.argv[1]&&resolve(process.argv[1])===fileURLToPath(import.met
 if(isCli){
  const {errors,manifest}=checkGlobalConsistency();
  if(errors.length){for(const error of errors)console.error('✗ '+error);process.exitCode=1;}
- else console.log('✓ Modo Corrente: fontes canônicas, consumidores, instruções, notas e contraste verificados.');
+ else console.log('✓ Sistema Corrente: fontes canônicas, consumidores, instruções, notas e contraste verificados.');
  const index=process.argv.indexOf('--impact');
  if(index>=0&&manifest){
   const input=process.argv.slice(index+1).filter(x=>!x.startsWith('--'));
