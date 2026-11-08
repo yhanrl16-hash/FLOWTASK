@@ -140,6 +140,43 @@ async function api(request,env,path) {
    }catch{/* Local credential removal remains authoritative. */}
    return json({connected:false});
  }
+ // Busca pontual e read-only: a mesma Chave Obra+Venda usada para gravar a etapa.
+ // Não percorre os 5.000 primeiros registros, não cria linhas e não traz dados de outra venda.
+ if(path==='/api/lookup-key') {
+   let input;
+   try{input=await request.json();}catch{throw error(400,'Informe a Chave da Venda + Obra.');}
+   const resourceId=String(input?.resourceId||'').trim(),worksheet=String(input?.worksheet||'').trim();
+   const headerRow=Number(input?.headerRow??2);
+   const key=String(input?.key||'').trim().toUpperCase();
+   if(!/^[A-Za-z0-9_-]{8,128}$/.test(resourceId)||!worksheet||worksheet.length>100||/[\x00-\x1f]/.test(worksheet)||
+      !Number.isInteger(headerRow)||headerRow<1||headerRow>1000||!/^[A-Z0-9]{2,60}$/.test(key))
+     throw error(400,'Planilha ou Chave Obra+Venda inválida.');
+   const conn=await env.ZOHO_DB.prepare('SELECT * FROM zoho_connections WHERE uid=?').bind(uid).first();
+   if(!conn||!REGIONS[conn.accounts_host])throw error(400,'Conecte sua conta Zoho para consultar o cadastro.');
+   const token=await accessToken(env,uid,conn);
+   const url='https://'+REGIONS[conn.accounts_host]+'/api/v2/'+encodeURIComponent(resourceId);
+   const response=await fetch(url,{
+     method:'POST',redirect:'manual',
+     headers:{Authorization:'Zoho-oauthtoken '+token,'Content-Type':'application/x-www-form-urlencoded'},
+     body:new URLSearchParams({method:'worksheet.records.fetch',worksheet_name:worksheet,header_row:String(headerRow),
+       records_start_index:'1',count:'3',criteria:'"Chave"="'+key+'"'})
+   });
+   if(!response.ok)throw error(502,'A Zoho recusou a busca exata pela Chave.');
+   const raw=await response.text();if(raw.length>250000)throw error(413,'Retorno da consulta excede o limite seguro.');
+   let result;try{result=JSON.parse(raw);}catch{throw error(502,'A Zoho retornou uma resposta inválida.');}
+   if(result.status!=='success'||!Array.isArray(result.records))throw error(502,'A Zoho não confirmou a busca por Chave.');
+   if(result.records.length!==1)throw error(409,result.records.length?
+     'Chave duplicada: mais de uma linha encontrada para '+key+'. Nenhum dado foi preenchido.':
+     'Chave '+key+' não encontrada na aba vinculada. Nenhum dado foi preenchido.');
+   const record=Object.fromEntries(Object.entries(result.records[0]).filter(([name])=>
+     !/CPF|CNPJ|TELEFONE|CELULAR|E-?MAIL|DOCUMENTO PESSOAL/i.test(name)).map(([name,value])=>
+      [name.slice(0,150),typeof value==='string'?value.slice(0,2000):String(value??'').slice(0,2000)]));
+   const get=(name)=>Object.entries(record).find(([header])=>
+     header.normalize('NFD').replace(/[\u0300-\u036f]/g,'').trim().toUpperCase()===name)?.[1];
+   const actual=String(get('CHAVE')||'').toUpperCase().replace(/[^A-Z0-9]/g,'');
+   if(actual!==key)throw error(409,'A linha retornada não tem a Chave esperada. Consulta bloqueada.');
+   return json({key,resourceId,worksheet,record});
+ }
  // Update only the status cell in an existing row identified by the exact Chave.
  // Never add rows, rewrite other columns or use a criterion without a key.
  if(path==='/api/update-stage') {
