@@ -44,6 +44,12 @@ export const disconnectZohoSheet=()=>call<Record<string,never>,{connected:boolea
 export const readZohoSheet=(resourceId:string,worksheet:string,headerRow=1)=>
  call<{resourceId:string;worksheet:string;headerRow:number},ZohoRecords>('/api/records',{resourceId:extractZohoResourceId(resourceId),worksheet:worksheet.trim(),headerRow});
 
+/** Consulta pontual pela mesma Chave Obra+Venda usada para atualizar status. */
+export const lookupZohoByKey=(input:{resourceId:string;worksheet:string;headerRow:number;key:string})=>
+ call<typeof input,{key:string;resourceId:string;worksheet:string;record:Record<string,string>}>(
+  '/api/lookup-key',{...input,resourceId:extractZohoResourceId(input.resourceId)}
+ );
+
 /** Atualiza exclusivamente o status da linha existente, pela chave Obra+Venda. */
 export const updateZohoStage=(input:{
  resourceId:string;worksheet:string;headerRow:number;key:string;status:string;statusColumn?:string
