@@ -39,9 +39,9 @@ export function noteMigrationDone(uid:string):boolean{
  * Escuta em tempo real somente as notas do UID autenticado.
  * Não faz consulta geral a notas de outros usuários.
  */
-export function watchUserNotes(uid:string,onData:(notes:UserNote[])=>void,onError:(error:Error)=>void){
+export function watchUserNotes(uid:string,onData:(notes:UserNote[],confirmed:boolean)=>void,onError:(error:Error)=>void){
  ensureOwner(uid);
- return onSnapshot(noteCollection(uid),snapshot=>{
+ return onSnapshot(noteCollection(uid),{includeMetadataChanges:true},snapshot=>{
   const notes=snapshot.docs.flatMap(entry=>{
    const data=entry.data();
    const item:UserNote={
@@ -51,7 +51,7 @@ export function watchUserNotes(uid:string,onData:(notes:UserNote[])=>void,onErro
    return isNote(item)?[item]:[];
   });
   notes.sort((a,b)=>b.updatedAt.localeCompare(a.updatedAt)||a.id.localeCompare(b.id));
-  onData(notes);
+  onData(notes,!snapshot.metadata.fromCache);
  },onError);
 }
 export function newUserNote():UserNote{
