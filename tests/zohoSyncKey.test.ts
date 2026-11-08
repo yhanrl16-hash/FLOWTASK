@@ -28,7 +28,7 @@ assert.throws(()=>oneSheetRowByKey([another],'A45656'),/não encontrada/);
 const stages=[{id:'montagem',name:'Montagem'},{id:'conferencia',name:'Conferência'}] as Stage[];
 const task={id:'process-1',processNumber:'PROC-2026-0001',enterprise:'A4',loteamento:'JARDIM DOS IPÊS II',
  customFields:{'Venda':'5656','Obra':'A4','Chave':'A45656'},currentStageId:'conferencia',
- category:'Distrato Unilateral'} as ProcessTask;
+ category:'Distrato Unilateral'} as unknown as ProcessTask;
 assert.equal(taskZohoProcessKey(task),'A45656');
 const columns=['Cód. obra','Chave','Venda','Nome do cliente','STATUS DO PROCESSO','Identificador'];
 const data=sheetCsvExactShape(columns,[first,another],[task],stages);
