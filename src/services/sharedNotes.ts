@@ -1,0 +1,105 @@
+import {collection,deleteDoc,doc,onSnapshot,runTransaction,serverTimestamp,setDoc,updateDoc} from 'firebase/firestore';
+import {accessDb} from './accountAccess';
+import {auth} from './googleAuth';
+
+export const LEGACY_NOTES_KEY='flowtask_calendar_notes_v1';
+export const NOTES_MIGRATION_PREFIX='flowtask_notes_migrated_uid_';
+export type UserNote={id:string;title:string;content:string;color:string;updatedAt:string};
+export type NotePatch=Partial<Pick<UserNote,'title'|'content'|'color'>>;
+const COLORS=['#fde68a','#a7f3d0','#bfdbfe','#fbcfe8','#ddd6fe','#fed7aa'];
+const NOTES_COLLECTION='flowtaskUserNotes';
+const ID_PATTERN=/^[A-Za-z0-9_-]{1,100}$/;
+const isNote=(value:unknown):value is UserNote=>{
+ if(!value||typeof value!=='object')return false;
+ const n=value as Partial<UserNote>;
+ return typeof n.id==='string'&&ID_PATTERN.test(n.id)&&
+  typeof n.title==='string'&&n.title.length<=100&&
+  typeof n.content==='string'&&n.content.length<=10000&&
+  typeof n.color==='string'&&COLORS.includes(n.color);
+};
+function ensureOwner(uid:string){
+ if(!uid||auth.currentUser?.uid!==uid)throw Error('A conta autenticada mudou. Entre novamente para sincronizar suas notas.');
+}
+const noteCollection=(uid:string)=>collection(accessDb,NOTES_COLLECTION,uid,'notes');
+const noteRef=(uid:string,id:string)=>{
+ if(!ID_PATTERN.test(id))throw Error('Identificador da nota inválido.');
+ return doc(noteCollection(uid),id);
+};
+export function legacyNotesFromBrowser():UserNote[]{
+ try{
+  const parsed:unknown=JSON.parse(localStorage.getItem(LEGACY_NOTES_KEY)||'[]');
+  if(!Array.isArray(parsed))return [];
+  return [...new Map(parsed.filter(isNote).map(note=>[note.id,{...note,updatedAt:note.updatedAt||new Date(0).toISOString()}])).values()];
+ }catch{return [];}
+}
+export function noteMigrationDone(uid:string):boolean{
+ try{return localStorage.getItem(NOTES_MIGRATION_PREFIX+uid)==='done';}catch{return false;}
+}
+/**
+ * Escuta em tempo real somente as notas do UID autenticado.
+ * Não faz consulta geral a notas de outros usuários.
+ */
+export function watchUserNotes(uid:string,onData:(notes:UserNote[])=>void,onError:(error:Error)=>void){
+ ensureOwner(uid);
+ return onSnapshot(noteCollection(uid),snapshot=>{
+  const notes=snapshot.docs.flatMap(entry=>{
+   const data=entry.data();
+   const item:UserNote={
+    id:entry.id,title:data.title,content:data.content,color:data.color,
+    updatedAt:typeof data.updatedAt?.toDate==='function'?data.updatedAt.toDate().toISOString():'',
+   };
+   return isNote(item)?[item]:[];
+  });
+  notes.sort((a,b)=>b.updatedAt.localeCompare(a.updatedAt)||a.id.localeCompare(b.id));
+  onData(notes);
+ },onError);
+}
+export function newUserNote():UserNote{
+ const id=typeof crypto!=='undefined'&&typeof crypto.randomUUID==='function'
+  ?crypto.randomUUID():'note-'+Date.now().toString(36)+'-'+Math.random().toString(36).slice(2,9);
+ return {id,title:'',content:'',color:COLORS[0],updatedAt:new Date().toISOString()};
+}
+export async function createUserNote(uid:string,note:UserNote){
+ ensureOwner(uid);
+ if(!isNote(note))throw Error('Nota inválida. Verifique o tamanho ou a cor.');
+ const ref=noteRef(uid,note.id);
+ await setDoc(ref,{title:note.title,content:note.content,color:note.color,
+  createdAt:serverTimestamp(),updatedAt:serverTimestamp()});
+}
+export async function patchUserNote(uid:string,id:string,patch:NotePatch){
+ ensureOwner(uid);
+ if(!ID_PATTERN.test(id))throw Error('Nota inválida.');
+ const allowed=Object.keys(patch);
+ if(!allowed.length||allowed.some(key=>!['title','content','color'].includes(key)))throw Error('Campos de nota inválidos.');
+ if('title'in patch&&(typeof patch.title!=='string'||patch.title.length>100)||
+    'content'in patch&&(typeof patch.content!=='string'||patch.content.length>10000)||
+    'color'in patch&&(typeof patch.color!=='string'||!COLORS.includes(patch.color)))
+   throw Error('Nota excede os limites permitidos.');
+ await updateDoc(noteRef(uid,id),{...patch,updatedAt:serverTimestamp()});
+}
+export async function deleteUserNote(uid:string,id:string){
+ ensureOwner(uid);
+ await deleteDoc(noteRef(uid,id));
+}
+/**
+ * Migração explícita porque o cache antigo era compartilhado entre logins no
+ * mesmo navegador, sem UID. Nunca atribuir silenciosamente notas de outro usuário.
+ * Uma transação por ID impede que o importador substitua notas já sincronizadas.
+ */
+export async function importLegacyNotesForUser(uid:string,notes:readonly UserNote[]):Promise<number>{
+ ensureOwner(uid);
+ let count=0;
+ for(const note of notes){
+  if(!isNote(note))continue;
+  const added=await runTransaction(accessDb,async tx=>{
+   const ref=noteRef(uid,note.id),snapshot=await tx.get(ref);
+   if(snapshot.exists())return false;
+   tx.set(ref,{title:note.title,content:note.content,color:note.color,
+    createdAt:serverTimestamp(),updatedAt:serverTimestamp()});
+   return true;
+  });
+  if(added)count++;
+ }
+ try{localStorage.setItem(NOTES_MIGRATION_PREFIX+uid,'done');}catch{/* Cópia antiga preservada. */}
+ return count;
+}
