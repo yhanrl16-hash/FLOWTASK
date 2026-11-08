@@ -78,7 +78,7 @@ O código de interface não substitui políticas de acesso no Firestore nem vali
 Um commit não prova atualização do site; uma compilação aprovada não confirma as permissões da conta de serviço.
 
 
-## Modo Corrente: fontes de verdade e diagnóstico transversal
+## Sistema Corrente: fontes de verdade e diagnóstico transversal
 
 O mapa [CONSISTENCY_MAP.json](CONSISTENCY_MAP.json) identifica donos dos dados e consumidores relacionados. Consulte também [MODO_CORRENTE.md](MODO_CORRENTE.md) e execute `node scripts/check-global-consistency.mjs --impact <arquivo>` antes de editar uma área com consumidores em outras telas.
 
