@@ -2,8 +2,10 @@ import {exportAllProcessesBackup} from '../services/processBackup';
 import React,{useEffect,useMemo,useState} from 'react';
 import {disconnectZohoSheet,extractZohoResourceId,readZohoSheet,startZohoSheet,zohoSheetStatus} from '../services/zohoSheet';
 import type {ZohoRecords} from '../services/zohoSheet';
+import type {ProcessTask,Stage} from '../types';
+import {downloadZohoCsv,exportSyncedZohoShape,syncProcessStageToZoho} from '../services/zohoStageSync';
 
-type SheetTarget={category:string;link:string;worksheet:string;headerRow?:number};
+type SheetTarget={category:string;link:string;worksheet:string;headerRow?:number;statusColumn?:'STATUS DO PROCESSO'|'STATUS DO PROCESSO DE DISTRATO'};
 const CATEGORY_OPTIONS=['Distrato Unilateral','Distrato Bilateral','Acordo Jurídico'];
 const TARGETS_KEY='flowtask_zoho_targets_v1';
 const DEFAULT_COLUMN_ORDER="CÓD. OBRA, CHAVE, LOTEAMENTO, VENDA, IDENTIFICADOR, CÓD. CLIENTE, NOME DO CLIENTE, CPF/CNPJ DO CLIENTE, VALOR DO DISTRATO, IPTU EM ABERTO (CLIENTE), ANO REF. IPTU, INADIMPLÊNCIA DESDE, Nº DE PARCELAS, VALOR NOTIF. CARTÓRIO, PUBLICAÇÃO EDITAL, TAXA CARTÓRIO, CARTA COBRANÇA, CUSTAS DE IPTU, STATUS DA VISTORIA, VALOR DA VISTORIA, VISTORIA COM FOTO, TIPO DO DISTRATO, VALOR DAS CUSTAS, VALOR A SER PROVISIONADO, USR. CADASTRO, DATA E HORA QUE O ACORDO FOI FEITO, DATA E HORA DA LIBERAÇÃO DO DISTRATO (PARA CONFERÊNCIA), STATUS DO PROCESSO DE DISTRATO, DATA E HORA DA LIBERAÇÃO DO DISTRATO (PARA APROVAÇÃO)., DATA E HORA DA APROVAÇÃO, INSUMO DISTRATO, INSUMO IPTU, DATA E HORA DA ASSISTENTE, N° ASSISTENTE, STATUS DO PROCESSO";
@@ -15,8 +17,8 @@ const readTargets=():SheetTarget[]=>{
  }catch{return [];}
 };
 
-/** Isolated read-only Zoho Sheet integration. No credential or imported value is saved in the browser. */
-export function ZohoSheetPanel(){
+/** Consulta e atualiza somente o status da linha identificada por Chave, com OAuth autorizado. */
+export function ZohoSheetPanel({tasks=[],stages=[]}:{tasks?:ProcessTask[];stages?:Stage[]}){
  const [status,setStatus]=useState<'checking'|'connected'|'disconnected'|'error'>('checking');
  const [workbook,setWorkbook]=useState('');
  const [targets,setTargets]=useState<SheetTarget[]>(readTargets);
@@ -24,6 +26,8 @@ export function ZohoSheetPanel(){
  const [targetLink,setTargetLink]=useState(()=>readTargets().find(x=>x.category===CATEGORY_OPTIONS[0])?.link||'');
  const [targetWorksheet,setTargetWorksheet]=useState(()=>readTargets().find(x=>x.category===CATEGORY_OPTIONS[0])?.worksheet||'');
  const [headerRow,setHeaderRow]=useState(()=>readTargets().find(x=>x.category===CATEGORY_OPTIONS[0])?.headerRow||2);
+ const [statusColumn,setStatusColumn]=useState<'STATUS DO PROCESSO'|'STATUS DO PROCESSO DE DISTRATO'>(()=>readTargets().find(x=>x.category===CATEGORY_OPTIONS[0])?.statusColumn||'STATUS DO PROCESSO');
+ const [retryTaskId,setRetryTaskId]=useState('');
  const [worksheet,setWorksheet]=useState('');
  const [data,setData]=useState<ZohoRecords|null>(null);
  const [previewPage,setPreviewPage]=useState(0);
@@ -36,7 +40,7 @@ export function ZohoSheetPanel(){
  const selectCategory=(category:string)=>{
   setActiveCategory(category);
   const existing=targets.find(x=>x.category===category);
-  setTargetLink(existing?.link||'');setTargetWorksheet(existing?.worksheet||'');setHeaderRow(existing?.headerRow||2);
+  setTargetLink(existing?.link||'');setTargetWorksheet(existing?.worksheet||'');setHeaderRow(existing?.headerRow||2);setStatusColumn(existing?.statusColumn||'STATUS DO PROCESSO');setRetryTaskId('');
   if(existing){setWorkbook(existing.link);setWorksheet(existing.worksheet);}
  };
  const saveTarget=()=>{
@@ -44,7 +48,7 @@ export function ZohoSheetPanel(){
    extractZohoResourceId(targetLink);
    if(!targetWorksheet.trim())throw Error('Informe o nome da aba da planilha.');
    if(!Number.isInteger(headerRow)||headerRow<1||headerRow>1000)throw Error('Informe uma linha de cabeçalho entre 1 e 1000.');
-   const next=[...targets.filter(x=>x.category!==activeCategory),{category:activeCategory,link:targetLink.trim(),worksheet:targetWorksheet.trim(),headerRow}];
+   const next=[...targets.filter(x=>x.category!==activeCategory),{category:activeCategory,link:targetLink.trim(),worksheet:targetWorksheet.trim(),headerRow,statusColumn}];
    localStorage.setItem(TARGETS_KEY,JSON.stringify(next));setTargets(next);
    setWorkbook(targetLink.trim());setWorksheet(targetWorksheet.trim());
    setError('');setMessage('Planilha de '+activeCategory+' cadastrada neste navegador.');
@@ -52,7 +56,7 @@ export function ZohoSheetPanel(){
  };
  const removeTarget=()=>{
   const next=targets.filter(x=>x.category!==activeCategory);
-  try{localStorage.setItem(TARGETS_KEY,JSON.stringify(next));setTargets(next);setTargetLink('');setTargetWorksheet('');setHeaderRow(2);setMessage('Vínculo local removido. Nenhum dado foi excluído da Zoho.');}
+  try{localStorage.setItem(TARGETS_KEY,JSON.stringify(next));setTargets(next);setTargetLink('');setTargetWorksheet('');setHeaderRow(2);setStatusColumn('STATUS DO PROCESSO');setMessage('Vínculo local removido. Nenhum dado foi excluído da Zoho.');}
   catch{setError('Não foi possível salvar a alteração neste navegador.');}
  };
  const columns=useMemo(()=>{if(!data)return [];const keys=data.columns?.length?data.columns:Array.from(new Set(data.records.flatMap(x=>Object.keys(x))));const requested=columnOrder.split(',').map(v=>v.trim()).filter(Boolean);const picked=new Set<string>();const prioritized=requested.map(name=>keys.find(key=>normalizeColumn(key)===normalizeColumn(name))).filter((key):key is string=>Boolean(key)).filter(key=>{if(picked.has(key))return false;picked.add(key);return true;});const ordered=[...prioritized,...keys.filter(key=>!picked.has(key))];return ordered.filter(x=>x.toLowerCase().includes(columnFilter.toLowerCase()));},[data,columnFilter,columnOrder]);
@@ -113,6 +117,26 @@ export function ZohoSheetPanel(){
   }catch(e){setError(e instanceof Error?e.message:'Falha ao consultar planilha vinculada.');}
   finally{setBusy(false);}
  };
+ const exportOriginal=async()=>{
+  setBusy(true);setError('');setMessage('');
+  try{
+   const result=await exportSyncedZohoShape(activeCategory,tasks,stages);
+   downloadZohoCsv(result);
+   setMessage('CSV na estrutura original da Zoho: '+result.rows+' linhas, '+result.matched+' etapas espelhadas; cabeçalhos e ordem preservados.');
+  }catch(error){setError(error instanceof Error?error.message:'Não foi possível exportar a estrutura Zoho.');}
+  finally{setBusy(false);}
+ };
+ const retryStage=async()=>{
+  const task=tasks.find(t=>t.id===retryTaskId&&t.category===activeCategory);
+  if(!task){setError('Selecione um processo da categoria para reenviar a etapa.');return;}
+  setBusy(true);setError('');setMessage('');
+  try{
+   const result=await syncProcessStageToZoho(task,stages);
+   if(result.kind==='no-target')throw Error('Esta categoria não tem planilha Zoho vinculada.');
+   setMessage('Chave '+result.key+' • status '+result.stage+' • '+(result.kind==='updated'?'alteração confirmada na Zoho.':'Zoho já tinha esse status.'));
+  }catch(error){setError(error instanceof Error?error.message:'Não foi possível atualizar a etapa na Zoho.');}
+  finally{setBusy(false);}
+ };
  const read=async(e:React.FormEvent)=>{
   e.preventDefault();setBusy(true);setError('');setMessage('');setData(null);
   try{
@@ -127,7 +151,7 @@ export function ZohoSheetPanel(){
  return <section aria-labelledby="zoho-sheet-heading" className="space-y-4 rounded-xl border border-slate-200 bg-white p-5">
   <div className="flex flex-wrap items-center justify-between gap-2">
    <div><h2 id="zoho-sheet-heading" className="text-lg font-extrabold text-blue-950">Zoho Sheet — OAuth 2.0</h2>
-    <p className="text-xs text-slate-600">Conexão individual do administrador · somente leitura · sem sincronização automática.</p></div>
+    <p className="text-xs text-slate-600">Conexão do administrador · consulta por Chave (Obra + Venda), atualização de etapa e exportação no formato da planilha.</p></div>
    <span role="status" className="rounded-full border px-3 py-1 text-xs font-semibold text-slate-700">
     {status==='checking'?'Verificando…':status==='connected'?'Conectado':status==='disconnected'?'Não conectado':'Verificação indisponível'}
    </span>
@@ -146,7 +170,7 @@ export function ZohoSheetPanel(){
   </div>
   <div className="space-y-3 rounded-lg border border-indigo-200 bg-indigo-50 p-4">
    <h3 className="text-sm font-bold text-indigo-950">Planilhas por tipo de processo</h3>
-   <p className="text-xs text-slate-700">Configure um link e uma aba para cada categoria. Os vínculos ficam salvos somente neste navegador; não há backup ou gravação automática na Zoho nesta etapa.</p>
+   <p className="text-xs text-slate-700">Configure o link e a aba para cada categoria. O status da planilha corresponde à etapa do FLOWTASK e será atualizado pela Chave da Venda + Obra após uma mudança salva no Firestore. O vínculo ainda é específico deste navegador.</p>
    <label className="block text-sm font-semibold text-slate-800">Tipo de processo
     <select value={activeCategory} onChange={e=>selectCategory(e.target.value)} className="mt-1 w-full rounded-lg border border-slate-300 bg-white p-2 text-sm">
      {CATEGORY_OPTIONS.map(cat=><option key={cat} value={cat}>{cat}</option>)}
@@ -164,11 +188,30 @@ export function ZohoSheetPanel(){
     <input type="number" min={1} max={1000} value={headerRow} onChange={e=>setHeaderRow(Number(e.target.value))} className="mt-1 w-full rounded-lg border border-slate-300 bg-white p-2 text-sm"/>
     <span className="mt-1 block text-xs font-normal text-slate-600">Exemplo: 2 quando a primeira linha é um título. A planilha não será alterada.</span>
    </label>
+   <label className="block max-w-md text-sm font-semibold text-slate-800">Coluna Zoho correspondente à etapa do FLOWTASK
+    <select value={statusColumn} onChange={e=>setStatusColumn(e.target.value as typeof statusColumn)} className="mt-1 w-full rounded-lg border border-slate-300 bg-white p-2 text-sm">
+     <option value="STATUS DO PROCESSO">STATUS DO PROCESSO</option>
+     <option value="STATUS DO PROCESSO DE DISTRATO">STATUS DO PROCESSO DE DISTRATO</option>
+    </select>
+    <span className="block mt-1 text-xs font-normal">A sincronização escreve apenas nessa coluna, nunca substitui a linha inteira.</span>
+   </label>
    <div className="flex flex-wrap gap-2">
     <button type="button" onClick={saveTarget} className="rounded-lg bg-indigo-700 px-3 py-2 text-xs font-bold text-white">Salvar vínculo</button>
     {targets.some(x=>x.category===activeCategory)&&<button type="button" onClick={removeTarget} className="rounded-lg border border-rose-300 px-3 py-2 text-xs font-semibold text-rose-700">Remover vínculo</button>}
     {status==='connected'&&<button type="button" disabled={busy} onClick={()=>void consultSelected()} className="rounded-lg bg-emerald-700 px-3 py-2 text-xs font-bold text-white hover:bg-emerald-800 disabled:opacity-50">Consultar planilha vinculada</button>}
    </div>
+   {status==='connected'&&targets.some(x=>x.category===activeCategory)&&<div className="rounded-lg border border-emerald-200 bg-emerald-50 p-3 space-y-2">
+    <h4 className="text-sm font-bold text-emerald-950">Chave Obra + Venda · sincronização com o FLOWTASK</h4>
+    <p className="text-xs text-emerald-950">Ao avançar uma etapa, o FLOWTASK localizará a linha pela coluna Chave (ex.: A45656) e modificará apenas o campo de status configurado. Para uma exportação, a ordem e os nomes originais das colunas serão mantidos.</p>
+    <div className="flex flex-wrap gap-2">
+     <button type="button" disabled={busy} onClick={()=>void exportOriginal()} className="rounded-lg bg-emerald-800 px-3 py-2 text-xs font-bold text-white disabled:opacity-50">Exportar CSV na estrutura original da Zoho</button>
+     <select value={retryTaskId} onChange={e=>setRetryTaskId(e.target.value)} aria-label="Selecionar processo para reenviar status" className="rounded-lg border p-2 text-xs">
+      <option value="">Selecione o processo para reenviar status</option>
+      {tasks.filter(t=>t.category===activeCategory).map(task=><option key={task.id} value={task.id}>{task.processNumber} — {task.clientName}</option>)}
+     </select>
+     <button type="button" disabled={busy||!retryTaskId} onClick={()=>void retryStage()} className="rounded-lg border border-emerald-700 px-3 py-2 text-xs font-bold text-emerald-950 disabled:opacity-50">Reenviar etapa pela Chave</button>
+    </div>
+   </div>}
    <div className="space-y-1">{CATEGORY_OPTIONS.map(category=><p key={category} className="text-xs text-slate-700"><strong>{category}:</strong> {targets.some(x=>x.category===category)?'Vínculo configurado neste navegador':'Não configurado'}</p>)}</div>
   </div>
   {status!=='connected'&&targets.length>0&&<p className="text-xs font-semibold text-amber-700">Para consultar as planilhas cadastradas, conecte sua conta Zoho acima e confira o status da autorização.</p>}
