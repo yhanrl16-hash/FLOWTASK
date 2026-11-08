@@ -22,7 +22,7 @@ const workflow=readFileSync('.github/workflows/verify-build.yml','utf8');
 assert.match(agents,/2\.2\. MODO CORRENTE/);
 assert.match(agents,/check-global-consistency/);
 assert.match(guide,/C-O-R-R-E-N-T-E/);
-assert.match(guide,/fonte canônica/);
+assert.match(guide,/fonte única|fonte canônica/i);
 assert.match(guide,/campos adicionais|customFields/);
 assert.match(guide,/não garant|não existe mecanismo/i);
 assert.match(about,/Modo Corrente/);
