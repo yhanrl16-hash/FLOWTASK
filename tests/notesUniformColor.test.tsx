@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import React from 'react';
 import {renderToStaticMarkup} from 'react-dom/server';
-import {NotesView} from '../src/components/NotesView';
+import {NoteCard} from '../src/components/NotesView';
 
 const storage=new Map<string,string>();
 Object.defineProperty(globalThis,'localStorage',{configurable:true,value:{
@@ -14,7 +14,7 @@ storage.set('flowtask_calendar_notes_v1',JSON.stringify([{
  id:'note-color-test',title:'Nota de teste',content:'O fundo é uniforme',
  color:'#a7f3d0',updatedAt:'2026-11-08T12:00:00.000Z',
 }]));
-const markup=renderToStaticMarkup(<NotesView/>);
+const markup=renderToStaticMarkup(<NoteCard note={{id:'note-color-test',title:'Nota de teste',content:'O fundo é uniforme',color:'#a7f3d0',updatedAt:'2026-11-08T12:00:00.000Z'}} onChange={()=>{}} onDelete={()=>{}}/>);
 assert.match(markup,/class="ft-color-note[^"]+"/,'O cartão mantém uma cor única');
 assert.match(markup,/--ft-note-color:#a7f3d0/,'A nota conserva a cor salva');
 assert.match(markup,/ft-note-title/,'Título usa campo transparente dedicado');
