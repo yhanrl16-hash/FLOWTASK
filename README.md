@@ -96,6 +96,14 @@ Os testes unitários e de renderização não substituem testes de ponta a ponta
 
 **Sempre confira individualmente:** commit na branch, testes GitHub Actions, versão efetivamente implantada no Cloudflare, publicação das regras e funções no Firebase. Não equipare build aprovado a deploy concluído.
 
+## Modo Corrente — consistência global
+
+O **[Modo Corrente](docs/MODO_CORRENTE.md)** complementa o Castelo de Cartas e o Modo Âncora. O [mapa de contratos](docs/CONSISTENCY_MAP.json) relaciona fontes únicas de dados, telas consumidoras, teste e políticas de manutenção. A ferramenta `npm run check:consistency` verifica automaticamente os vínculos conhecidos; `node scripts/check-global-consistency.mjs --impact src/components/NotesView.tsx` ajuda a identificar outros módulos que devem ser revisados.
+
+Um guardião conservador em `src/utils/globalContrastGuard.ts` examina **campos e botões visíveis**: quando a cor calculada do fundo é confiável e o contraste do texto é insuficiente, aplica uma cor legível temporária e reversível. Não modifica cálculos, dados, permissões ou comentários. Cenários com imagens, sobreposições e cores indeterminadas precisam de revisão visual.
+
+As telas de processos já recebem o estado compartilhado do `src/App.tsx`, com persistência autorizada pelo Firestore. **Ao acrescentar um campo**, preserve o tipo em `ProcessTask`, a captura/edição, a persistência e os consumidores relevantes (relatórios, comentários, PDFs, planilhas etc.); o sistema não adiciona campos novos automaticamente em todos esses lugares. As notas permanecem privadas do navegador. Instruções para agentes não garantem que ferramentas externas as leiam, nem criam um agente que edita o repositório permanentemente.
+
 ## Contribuição por desenvolvedores e ferramentas de IA
 
 **[AGENTS.md](AGENTS.md) é o guia principal**, com o *Modo Castelo de Cartas* (análise de dependências, mínimo impacto, testes e rastreabilidade). Para trabalhar em qualquer assistente:
