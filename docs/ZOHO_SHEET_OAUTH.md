@@ -1,5 +1,7 @@
 # FLOWTASK — Integração Zoho Sheet por OAuth 2.0
 
+> **Atualização de novembro/2026 — integração atual Cloudflare Worker.** O fluxo de leitura somente e as Cloud Functions Firebase descritas abaixo são históricos. A integração ativa do frontend usa `src/services/zohoSheet.ts`, `src/services/zohoSyncKey.ts` e o Worker `cloudflare/zoho-worker/src/index.js`. Para atualizações de etapa por chave `Obra+Venda`, reconecte a conta com o escopo `ZohoSheet.dataAPI.READ,ZohoSheet.dataAPI.UPDATE`. A escrita é restrita à coluna de status existente e ao processo cuja `Chave` seja única. Firestore permanece a fonte da etapa; se a Zoho falhar, existe reenvio manual em Configurações → Importação de dados. O envio real depende da publicação do Worker atualizado e autorização Zoho. Veja o [README](../README.md).
+
 ## Objetivo e limites da primeira versão
 
 A seção **Configurações → Importação de dados → Zoho Sheet — OAuth 2.0** conecta uma conta Zoho de um administrador do FLOWTASK. Ela permite visualizar, em **somente leitura**, até **100 registros e 20 colunas** de uma aba da Zoho Sheet pelo link/ID da planilha e pelo nome exato da aba (worksheet).
