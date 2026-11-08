@@ -73,6 +73,16 @@ export function sheetCsvExactShape(
   if(map.has(key))throw Error('Há processos duplicados para a chave '+key+'. Revise antes de exportar.');
   map.set(key,task);
  }
+ // Uma única Chave deve representar uma única linha também no CSV.
+ // Sem esta proteção, dois registros Zoho com a mesma Chave herdariam a etapa
+ // do mesmo processo e criariam uma exportação aparentemente válida.
+ const seenRows=new Set<string>();
+ for(const row of records){
+  const key=rowZohoProcessKey(row);
+  if(!key)continue; // Linhas externas sem chave permanecem intactas.
+  if(seenRows.has(key))throw Error('A planilha Zoho contém a chave repetida '+key+'. Corrija a duplicidade antes de exportar.');
+  seenRows.add(key);
+ }
  let matched=0;
  const rows=records.map(row=>{
   const key=rowZohoProcessKey(row),task=key?map.get(key):undefined;
