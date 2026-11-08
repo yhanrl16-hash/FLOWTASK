@@ -5,7 +5,7 @@ import type {ZohoRecords} from '../services/zohoSheet';
 import type {ProcessTask,Stage} from '../types';
 import {downloadZohoCsv,exportSyncedZohoShape,syncProcessStageToZoho} from '../services/zohoStageSync';
 import {taskZohoProcessKey} from '../services/zohoSyncKey';
-import {ZOHO_EDITABLE_FIELDS,getZohoEditSetting,saveZohoEditSetting,permittedZohoColumn} from '../services/zohoEditSync';
+import {ZOHO_EDITABLE_FIELDS,getZohoEditSetting,saveZohoEditSetting,permittedZohoColumn,retryZohoMappedProcess} from '../services/zohoEditSync';
 import type {EditableProcessField,ZohoEditSetting} from '../services/zohoEditSync';
 
 type SheetTarget={category:string;link:string;worksheet:string;headerRow?:number;statusColumn?:'STATUS DO PROCESSO'|'STATUS DO PROCESSO DE DISTRATO'};
@@ -149,9 +149,12 @@ export function ZohoSheetPanel({tasks=[],stages=[]}:{tasks?:ProcessTask[];stages
   if(!task){setError('Selecione um processo da categoria para reenviar a etapa.');return;}
   setBusy(true);setError('');setMessage('');
   try{
-   const result=await syncProcessStageToZoho(task,stages);
+   const editEnabled=getZohoEditSetting(task.category).enabled;
+   const result=editEnabled?await retryZohoMappedProcess(task,stages):await syncProcessStageToZoho(task,stages);
    if(result.kind==='no-target')throw Error('Esta categoria não tem planilha Zoho vinculada.');
-   setMessage('Chave '+result.key+' • status '+result.stage+' • '+(result.kind==='updated'?'alteração confirmada na Zoho.':'Zoho já tinha esse status.'));
+   if(result.kind==='disabled')throw Error('Ative a configuração automática para reenviar todos os campos.');
+   const label=editEnabled?'colunas '+(result.columns||[]).join(', '):'status '+('stage'in result?result.stage:'');
+   setMessage('Chave '+result.key+' • '+label+' • '+(result.kind==='updated'?'alteração confirmada na Zoho.':'Zoho já tinha esses valores.'));
   }catch(error){setError(error instanceof Error?error.message:'Não foi possível atualizar a etapa na Zoho.');}
   finally{setBusy(false);}
  };
@@ -223,11 +226,11 @@ export function ZohoSheetPanel({tasks=[],stages=[]}:{tasks?:ProcessTask[];stages
     <p className="text-xs text-emerald-950">Ao avançar uma etapa, o FLOWTASK localizará a linha pela coluna Chave (ex.: A45656) e modificará apenas o campo de status configurado. Para uma exportação, a ordem e os nomes originais das colunas serão mantidos.</p>
     <div className="flex flex-wrap gap-2">
      <button type="button" disabled={busy} onClick={()=>void exportOriginal()} className="rounded-lg bg-emerald-800 px-3 py-2 text-xs font-bold text-white disabled:opacity-50">Exportar CSV na estrutura original da Zoho</button>
-     <select value={retryTaskId} onChange={e=>setRetryTaskId(e.target.value)} aria-label="Selecionar processo para reenviar status" className="rounded-lg border p-2 text-xs">
-      <option value="">Selecione o processo para reenviar status</option>
+     <select value={retryTaskId} onChange={e=>setRetryTaskId(e.target.value)} aria-label="Selecionar processo para reenviar à Zoho" className="rounded-lg border p-2 text-xs">
+      <option value="">Selecione um processo para reenviar</option>
       {tasks.filter(t=>t.category===activeCategory).map(task=>{let key='';try{key=taskZohoProcessKey(task);}catch{/* cadastro sem chave não pode ser atualizado */}return <option key={task.id} value={task.id} disabled={!key}>{task.processNumber} — {key||'SEM CHAVE'} — {task.clientName}</option>;})}
      </select>
-     <button type="button" disabled={busy||!retryTaskId} onClick={()=>void retryStage()} className="rounded-lg border border-emerald-700 px-3 py-2 text-xs font-bold text-emerald-950 disabled:opacity-50">Reenviar etapa pela Chave</button>
+     <button type="button" disabled={busy||!retryTaskId} onClick={()=>void retryStage()} className="rounded-lg border border-emerald-700 px-3 py-2 text-xs font-bold text-emerald-950 disabled:opacity-50">Reenviar dados mapeados / etapa pela Chave</button>
     </div>
    </div>}
    <section aria-label="Sincronização automática de cada alteração com a Zoho Sheet" className="rounded-xl border-2 border-teal-400 bg-teal-50 p-4 space-y-3 text-teal-950">
