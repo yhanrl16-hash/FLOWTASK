@@ -7,7 +7,7 @@ for(const fragment of [
  "const PROJECT = 'flowtask-81d5f'",
  "const ORIGIN = 'https://flowtask241.yhanrl16.workers.dev'",
  "const BASE = 'https://flowtask-zoho-api.yhanrl16.workers.dev'",
- "scope:'ZohoSheet.dataAPI.READ'",
+ "scope:'ZohoSheet.dataAPI.READ,ZohoSheet.dataAPI.UPDATE'",
  "return callback(request,env)",
  "p.aud!==PROJECT",
  "p.iss!==",
@@ -25,7 +25,8 @@ for(const fragment of [
  "ZOHO_TOKEN_ENCRYPTION_KEY"
 ])assert.ok(source.includes(fragment),'Worker missing required security feature: '+fragment);
 assert.ok(!source.includes("Access-Control-Allow-Origin':'*'"),'Wildcard CORS is not allowed');
-assert.ok(!source.includes("ZohoSheet.dataAPI.UPDATE"),'Zoho write permission is not allowed');
+assert.ok(source.includes("if(path==='/api/update-stage')"),'A escrita de etapa deve estar em rota restrita');
+for(const fragment of ['worksheet.records.update','first_match_only','no_of_affected_rows','statusColumn','Chave','if(found.records.length!==1)'])assert.ok(source.includes(fragment),'Proteção de atualização Zoho ausente: '+fragment);
 const {default:worker}=await import(pathToFileURL(process.cwd()+'/cloudflare/zoho-worker/src/index.js').href);
 const health=await worker.fetch(new Request('https://flowtask-zoho-api.yhanrl16.workers.dev/health'),{});
 assert.equal(health.status,200);
