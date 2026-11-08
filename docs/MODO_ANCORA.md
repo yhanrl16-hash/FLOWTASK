@@ -6,6 +6,10 @@
 > controle de acesso ou garantia de que toda ferramenta externa cumprirá as orientações. As verificações automatizadas
 > disponíveis detectam apenas os contratos explicitamente testados.
 
+## Modo Corrente (complemento)
+
+O [Modo Corrente](MODO_CORRENTE.md) amplia a busca de erros equivalentes para as demais telas e obriga a identificar fontes únicas e consumidores. A correção automática em execução restringe-se a problemas seguros e determináveis de contraste; não substitui autorização nem manutenção de contratos.
+
 ## Diferença entre os dois modos
 
 - **Castelo de Cartas:** antes de mudar, mapear dependências e repercussões; editar minimamente, testar e registrar o resultado.
@@ -34,6 +38,8 @@ instrução deve ser interpretada de forma compatível com essa solicitação, d
 | ID | Correção/contrato preservado | Ponto de verificação | Como validar antes de mexer |
 | --- | --- | --- | --- |
 | UI-NOTIF-CONTRAST | Notificações claras devem manter texto principal escuro, descrições legíveis, links com cor distinta e nenhuma opacidade global em itens lidos | `src/components/Navbar.tsx`, `src/index.css` | `tests/anchorContracts.test.ts` e verificação visual da lista lida/não lida |
+| UI-GLOBAL-CONTRAST | Controles visíveis com fundo conhecido e texto ilegível recebem contraste seguro e reversível; notas preservam fundo uniforme em título e textarea | `src/utils/globalContrastGuard.ts`, `src/main.tsx`, `src/components/NotesView.tsx` | `tests/globalContrastGuard.test.ts`, `tests/notesUniformColor.test.tsx`, `npm run check:consistency` |
+| DATA-CANONICAL-SYNC | Campos de processo têm fonte canônica única; módulos dependentes devem ser revisados ao adicionar dados | `src/App.tsx`, `src/types/index.ts`, `src/services/sharedProcesses.ts`, `src/services/advancedSettings.ts` | `tests/globalConsistency.test.mjs`, mapa de impactos e testes por domínio |
 | UI-GLASSY-CONTRAST | Fundo escuro exige texto claro; fundo branco exige texto escuro, incluindo placeholders e menus de seleção | `src/index.css`, formulários principais | `tests/layoutContrast.test.tsx` e testes visuais pertinentes |
 | PROCESS-ENTITY | Seleção de loteamento preenche a SPE correspondente, sem duplicar Obra/Loteamento | `src/components/CompanyWorkFields.tsx` | `tests/companyWorks.test.tsx` e validação do vínculo A3/P4 |
 | PROCESS-SLA-APPROVAL | SLA de 48h até aprovação; depois somente duração da etapa, sem vencimento | `src/utils/sla.ts`, painel, relatórios e transições | `tests/slaApprovalBoundary.test.ts` |
