@@ -1,5 +1,7 @@
 # FLOWTASK — sincronização bidirecional Zoho Sheet ↔ Firestore
 
+> **Escopo separado da implementação atual:** o Worker `cloudflare/zoho-worker/src/index.js` agora oferece **sincronização unidirecional e específica de status/etapa, FLOWTASK → Zoho**, baseada exclusivamente na chave `Cód. obra + Venda`. Essa operação não faz parte da conciliação bidirecional geral proposta neste documento: não altera os campos cadastrais ou financeiros e não permite à planilha mudar etapas no Firestore. Somente uma linha com chave única recebe a atualização, usando permissão `ZohoSheet.dataAPI.UPDATE`. A sincronização de dados gerais, controle de revisão tridirecional e resolução de conflitos seguem pendentes. Leia [README](../README.md).
+
 ## Estado da implementação
 
 **Proposta técnica em desenvolvimento; nenhum dado de produção foi sincronizado.**
