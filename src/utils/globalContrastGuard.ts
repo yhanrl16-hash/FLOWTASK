@@ -72,7 +72,7 @@ function findBackground(element:Element):RGB|null {
  return effective;
 }
 const FIELDS='input:not([type="hidden"]):not([type="color"]):not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([type="file"]),textarea,select,button,[role="textbox"],[role="button"]';
-const original=new WeakMap<HTMLElement,{color:string;priority:string;webkit:string;webkitPriority:string;text:RGB}>();
+const original=new WeakMap<HTMLElement,{color:string;priority:string;webkit:string;webkitPriority:string;custom:string;customPriority:string;text:RGB}>();
 export function scanInteractiveContrast(root:ParentNode=document):number {
  if(typeof document==='undefined'||typeof getComputedStyle!=='function')return 0;
  let corrected=0;
@@ -92,22 +92,29 @@ export function scanInteractiveContrast(root:ParentNode=document):number {
     else node.style.removeProperty('color');
     if(previous.webkit)node.style.setProperty('-webkit-text-fill-color',previous.webkit,previous.webkitPriority);
     else node.style.removeProperty('-webkit-text-fill-color');
+    if(previous.custom)node.style.setProperty('--ft-corrente-ink',previous.custom,previous.customPriority);
+    else node.style.removeProperty('--ft-corrente-ink');
+    node.classList.remove('ft-auto-contrast-fixed');
     original.delete(node);
    }
    continue;
   }
-  if(previous&&node.style.getPropertyValue('color')===desired)continue;
+  if(previous&&node.style.getPropertyValue('color')===desired&&node.classList.contains('ft-auto-contrast-fixed'))continue;
   if(!previous){
    original.set(node,{
     color:node.style.getPropertyValue('color'),
     priority:node.style.getPropertyPriority('color'),
     webkit:node.style.getPropertyValue('-webkit-text-fill-color'),
     webkitPriority:node.style.getPropertyPriority('-webkit-text-fill-color'),
+    custom:node.style.getPropertyValue('--ft-corrente-ink'),
+    customPriority:node.style.getPropertyPriority('--ft-corrente-ink'),
     text,
    });
   }
   node.style.setProperty('color',desired,'important');
   node.style.setProperty('-webkit-text-fill-color',desired,'important');
+  node.style.setProperty('--ft-corrente-ink',desired);
+  node.classList.add('ft-auto-contrast-fixed');
   corrected++;
  }
  return corrected;
