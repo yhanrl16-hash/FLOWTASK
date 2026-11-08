@@ -70,7 +70,7 @@ export const AboutAppView: React.FC<{onDecline:()=>Promise<void>;confirmed:boole
           <article className="rounded-xl border border-indigo-400/40 bg-[#17243a] p-4 text-slate-100">
             <div className="flex items-center gap-2">
               <Layers3 className="h-5 w-5 text-indigo-300" aria-hidden="true"/>
-              <h3 className="text-sm font-bold text-white">Modo Castelo de Cartas</h3>
+              <h3 className="text-sm font-bold text-white">Sistema Castelo de Cartas</h3>
             </div>
             <p className="mt-3 text-sm leading-6 text-slate-200">
               Antes de modificar uma funcionalidade, analisar como ela se conecta às demais para evitar efeitos em cascata.
@@ -85,7 +85,7 @@ export const AboutAppView: React.FC<{onDecline:()=>Promise<void>;confirmed:boole
           <article className="rounded-xl border border-cyan-400/40 bg-[#142d38] p-4 text-slate-100">
             <div className="flex items-center gap-2">
               <Anchor className="h-5 w-5 text-cyan-200" aria-hidden="true"/>
-              <h3 className="text-sm font-bold text-white">Modo Âncora</h3>
+              <h3 className="text-sm font-bold text-white">Sistema Âncora</h3>
             </div>
             <p className="mt-3 text-sm leading-6 text-slate-200">
               Antes de alterar uma área que já recebeu correção, confirmar o comportamento protegido no código atual e nos testes.
@@ -100,7 +100,7 @@ export const AboutAppView: React.FC<{onDecline:()=>Promise<void>;confirmed:boole
           <article className="rounded-xl border border-emerald-400/40 bg-[#15372f] p-4 text-slate-100">
             <div className="flex items-center gap-2">
               <ShieldCheck className="h-5 w-5 text-emerald-200" aria-hidden="true"/>
-              <h3 className="text-sm font-bold text-white">Modo Corrente</h3>
+              <h3 className="text-sm font-bold text-white">Sistema Corrente</h3>
             </div>
             <p className="mt-3 text-sm leading-6 text-slate-200">
               Trabalhar com uma única fonte de informação e conferir efeitos em todas as abas e serviços relacionados.
@@ -113,7 +113,7 @@ export const AboutAppView: React.FC<{onDecline:()=>Promise<void>;confirmed:boole
             </ul>
             <a href="https://github.com/yhanlopes23-arch/FLOWTASK/blob/main/docs/MODO_CORRENTE.md" target="_blank" rel="noopener noreferrer"
               className="mt-3 inline-flex items-center gap-1 text-xs text-emerald-200 underline underline-offset-2 hover:text-white">
-              Consultar o Modo Corrente <ExternalLink className="h-3 w-3" aria-hidden="true"/>
+              Consultar o Sistema Corrente <ExternalLink className="h-3 w-3" aria-hidden="true"/>
             </a>
           </article>
         </div>
