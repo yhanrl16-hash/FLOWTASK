@@ -1,0 +1,180 @@
+{
+  "mode": "corrente",
+  "version": 1,
+  "description": "Fontes únicas e consumidores que devem ser inspecionados quando um campo ou regra mudar. A verificação é estática, complementar à revisão humana.",
+  "domains": [
+    {
+      "id": "process",
+      "label": "Informações de processos e campos adicionais",
+      "sources": [
+        "src/types/index.ts",
+        "src/App.tsx",
+        "src/services/sharedProcesses.ts"
+      ],
+      "consumers": [
+        "src/components/NewProcessModal.tsx",
+        "src/components/EditProcessModal.tsx",
+        "src/components/ProcessDetailModal.tsx",
+        "src/components/ProcessListView.tsx",
+        "src/components/DashboardView.tsx",
+        "src/components/FlowchartsView.tsx",
+        "src/services/advancedSettings.ts",
+        "src/utils/processPdfExport.ts"
+      ],
+      "markers": [
+        {
+          "path": "src/types/index.ts",
+          "contains": "customFields?: Record<string, string>"
+        },
+        {
+          "path": "src/App.tsx",
+          "contains": "watchSharedProcesses("
+        },
+        {
+          "path": "src/App.tsx",
+          "contains": "saveSharedProcess("
+        },
+        {
+          "path": "src/services/advancedSettings.ts",
+          "contains": "key.startsWith('cadastro.')"
+        }
+      ],
+      "instructions": "Novo atributo: atualizar tipo, interface de edição, armazenamento, views/relatórios, comentários/export conforme relevância, sem duplicar estado."
+    },
+    {
+      "id": "notes",
+      "label": "Anotações privadas com fundo de cor única",
+      "sources": [
+        "src/components/NotesView.tsx",
+        "src/index.css"
+      ],
+      "consumers": [
+        "src/App.tsx"
+      ],
+      "markers": [
+        {
+          "path": "src/components/NotesView.tsx",
+          "contains": "ft-note-title"
+        },
+        {
+          "path": "src/components/NotesView.tsx",
+          "contains": "ft-note-content"
+        },
+        {
+          "path": "src/index.css",
+          "contains": ".ft-color-note textarea.ft-note-content"
+        }
+      ],
+      "instructions": "Cada nota é privada do navegador. Alteração de cor afeta cartão inteiro, título e corpo, sem fundos independentes."
+    },
+    {
+      "id": "visual-contrast",
+      "label": "Contraste global dos controles",
+      "sources": [
+        "src/utils/globalContrastGuard.ts",
+        "src/main.tsx",
+        "src/index.css"
+      ],
+      "consumers": [
+        "src/components/NotesView.tsx",
+        "src/components/AccessGate.tsx",
+        "src/components/NewProcessModal.tsx",
+        "src/components/EditProcessModal.tsx",
+        "src/components/AccountManagementView.tsx"
+      ],
+      "markers": [
+        {
+          "path": "src/main.tsx",
+          "contains": "startGlobalContrastGuard("
+        },
+        {
+          "path": "src/utils/globalContrastGuard.ts",
+          "contains": "MIN_FORM_CONTRAST=4.5"
+        },
+        {
+          "path": "src/index.css",
+          "contains": "ft-color-note"
+        }
+      ],
+      "instructions": "Procurar o mesmo problema de contraste em todas as telas e temas; correção automática limitada a controles com fundo conhecido."
+    },
+    {
+      "id": "stages",
+      "label": "Etapas compartilhadas e SLA",
+      "sources": [
+        "src/services/sharedStages.ts",
+        "src/App.tsx",
+        "src/types/index.ts"
+      ],
+      "consumers": [
+        "src/components/ProcessListView.tsx",
+        "src/components/FlowchartsView.tsx",
+        "src/components/StageChangeModal.tsx",
+        "src/utils/sla.ts"
+      ],
+      "markers": [
+        {
+          "path": "src/App.tsx",
+          "contains": "watchSharedStages("
+        }
+      ],
+      "instructions": "Todas as telas devem consumir o catálogo e o status de etapa sem redefinir prazos ou estados."
+    },
+    {
+      "id": "assignees",
+      "label": "Responsáveis por tipo de processo",
+      "sources": [
+        "src/services/processAssigneeSettings.ts",
+        "src/App.tsx"
+      ],
+      "consumers": [
+        "src/components/NewProcessModal.tsx",
+        "src/components/ProcessListView.tsx",
+        "src/components/AccountManagementView.tsx"
+      ],
+      "markers": [
+        {
+          "path": "src/App.tsx",
+          "contains": "watchProcessAssigneeRules("
+        }
+      ],
+      "instructions": "Alterar responsável em configuração exige verificar cadastro, lista, transferência, filtros e permissões."
+    },
+    {
+      "id": "templates",
+      "label": "Comentários e configurações compartilháveis",
+      "sources": [
+        "src/services/advancedSettings.ts",
+        "src/components/RulesAndCalcConfigView.tsx"
+      ],
+      "consumers": [
+        "src/components/CommentGeneratorView.tsx",
+        "src/components/SimulationView.tsx",
+        "src/utils/processPdfExport.ts"
+      ],
+      "markers": [
+        {
+          "path": "src/services/advancedSettings.ts",
+          "contains": "export function getVariable("
+        }
+      ],
+      "instructions": "Campo acrescentado ao processo e usado em texto precisa de mapeamento explícito; preservar comentários editados manualmente."
+    }
+  ],
+  "requiredInstructions": [
+    "AGENTS.md",
+    "CLAUDE.md",
+    "GEMINI.md",
+    ".github/copilot-instructions.md"
+  ],
+  "requiredChecks": [
+    "tests/notesUniformColor.test.tsx",
+    "tests/globalContrastGuard.test.ts",
+    "tests/globalConsistency.test.mjs"
+  ],
+  "documentation": [
+    "docs/MODO_CORRENTE.md",
+    "docs/MODO_ANCORA.md",
+    "docs/ARQUITETURA_E_MODULOS.md"
+  ]
+}
