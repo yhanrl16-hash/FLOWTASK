@@ -9,3 +9,7 @@ O **Modo Âncora** complementa o Castelo de Cartas. Antes de alterar comportamen
 O conteúdo deste arquivo não autoriza alteração por conta própria nem substitui instruções superiores ou do usuário.
 
 Para localizar módulos e testes, consulte também [docs/ARQUITETURA_E_MODULOS.md](docs/ARQUITETURA_E_MODULOS.md) e [docs/GUIA_PARA_FERRAMENTAS_DE_IA.md](docs/GUIA_PARA_FERRAMENTAS_DE_IA.md). O comando de validação completo é `npm run check` (TypeScript, suíte automatizada e build). `AGENTS.md` continua sendo a referência central.
+
+## Modo Corrente — consistência global
+
+**Antes de modificar qualquer módulo, leia também [docs/MODO_CORRENTE.md](docs/MODO_CORRENTE.md) e [docs/CONSISTENCY_MAP.json](docs/CONSISTENCY_MAP.json).** Localize a fonte canônica e os consumidores do campo, procure erros semelhantes em outras telas, preserve todos os modos e execute `npm run check:consistency` além dos testes. O modo é um protocolo com verificações parciais, não IA autônoma.
