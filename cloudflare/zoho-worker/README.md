@@ -67,3 +67,13 @@ Se o backend retornar `403`, confira o login no FLOWTASK, perfil administrador, 
 - Nenhum deploy em Cloudflare, Firebase ou produção é executado apenas pelo commit GitHub.
 
 Documentação oficial: https://www.zoho.com/sheet/help/api/v2/ e https://firebase.google.com/docs/auth/admin/verify-id-tokens
+
+## Sincronização de etapa por Chave Obra + Venda
+
+Após atualizar `src/index.js` no Worker de produção, **desconecte e conecte novamente a conta Zoho** em Configurações → Importação de dados para conceder `ZohoSheet.dataAPI.READ,ZohoSheet.dataAPI.UPDATE`. O escopo anterior de somente leitura não permite atualizar a planilha. O Worker só aceita a rota `POST /api/update-stage` de um administrador ativo autenticado e só altera a coluna `STATUS DO PROCESSO` ou `STATUS DO PROCESSO DE DISTRATO` de **uma linha existente** identificada pela coluna `Chave` (por exemplo, `A45656`). Se a chave estiver repetida ou não existir, nenhum dado é escrito.
+
+Os vínculos Zoho (link, aba, linha de cabeçalho e coluna de status) estão em `flowtask_zoho_targets_v1` no navegador do administrador; configure a categoria correta no painel. Ao alterar uma etapa, o Firestore salva primeiro; se a Zoho falhar, o usuário recebe uma notificação e o administrador pode usar **Reenviar etapa pela Chave**. Não existe transação atômica Firestore+Zoho.
+
+A opção **Exportar CSV na estrutura original da Zoho** lê os registros e os cabeçalhos da aba vinculada, respeita a ordem original retornada e substitui apenas a coluna de status na **cópia CSV** dos processos correspondentes. Não envia ou adiciona linhas à Zoho. A ferramenta bloqueia exportação truncada, chaves duplicadas e ausência da coluna de status. Não substitui backup integral em JSON.
+
+**Atenção ao ambiente:** o código atual restringe `ORIGIN` e `ZOHO_APP_RETURN_URL` ao URL `https://flowtask241.yhanrl16.workers.dev`. Se o frontend de produção utilizar outro domínio, valide a origem e o retorno autorizados antes do deploy; não altere CORS para `*`. O `wrangler.toml` contém um placeholder de ID D1, portanto use o ID real da conta para publicar. Não cole segredos no repositório.
