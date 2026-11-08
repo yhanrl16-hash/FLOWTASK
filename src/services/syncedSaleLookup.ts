@@ -1,0 +1,88 @@
+import {findCadastroVenda,getCadastroSourceConfig} from './cadastroSheets';
+import type {CadastroVenda} from './cadastroSheets';
+import {matchZohoProcess} from './zohoProcessLookup';
+import {findCompanyWork,companyKey} from './companyWorks';
+
+/**
+ * Consulta única do cadastro: a planilha Zoho vinculada à categoria tem precedência.
+ * Sem vínculo Zoho, utiliza a planilha Google cadastrada e a conexão Google atual.
+ * Nunca mistura registros de duas fontes ou troca de origem silenciosamente após erro.
+ */
+export type SyncedSaleMatch={
+ source:'Zoho Sheet'|'Google Sheets';
+ fields:CadastroVenda;
+ sale:string;
+ work:string;
+ clientId:string;
+ clientName:string;
+ company:string;
+ loteamento:string;
+ quadra:string;
+ lote:string;
+ identifier:string;
+ saleDate:string;
+};
+type LookupOptions={googleToken?:string|null;googleSpreadsheetId?:string|null};
+type ZohoTarget={category:string;link:string;worksheet:string;headerRow?:number};
+export const saleWorkKey=(value:unknown)=>companyKey(String(value??'')).replace(/[^A-Z0-9]/g,'');
+export const safeSheetFields=(row:CadastroVenda):CadastroVenda=>Object.fromEntries(
+ Object.entries(row).filter(([key])=>!/CPF|CNPJ|TELEFONE|CELULAR|E-MAIL|EMAIL|DOCUMENTO PESSOAL/i.test(companyKey(key)))
+  .map(([key,value])=>[key,String(value??'')])
+);
+const getField=(row:CadastroVenda,...keys:string[])=>{
+ for(const key of keys){
+  const found=Object.entries(row).find(([name])=>companyKey(name)===companyKey(key));
+  if(found&&found[1].trim())return found[1].trim();
+ }
+ return '';
+};
+export function getZohoSaleTarget(category:string):ZohoTarget|null {
+ try{
+  const stored:unknown=JSON.parse(localStorage.getItem('flowtask_zoho_targets_v1')||'[]');
+  if(!Array.isArray(stored))return null;
+  return stored.find((target):target is ZohoTarget=>
+   Boolean(target&&typeof target==='object'&&
+    (target as ZohoTarget).category===category&&
+    typeof (target as ZohoTarget).link==='string'&&
+    Boolean((target as ZohoTarget).link.trim())&&
+    typeof (target as ZohoTarget).worksheet==='string'&&
+    Boolean((target as ZohoTarget).worksheet.trim())))||null;
+ }catch{return null;}
+}
+/** Cabeçalhos conhecidos são opcionais; campos não identificados permanecem apenas no registro de origem. */
+export function mapSyncedSale(row:CadastroVenda,source:SyncedSaleMatch['source'],requestedWork:string,requestedSale:string):SyncedSaleMatch{
+ const fields=safeSheetFields(row);
+ const work=getField(fields,'Cód. obra','CÓD. OBRA','Obra')||requestedWork;
+ const linkedWork=findCompanyWork(work,'workCode')||findCompanyWork(requestedWork,'workCode');
+ const lot=getField(fields,'Loteamento')||linkedWork?.loteamento||'';
+ const configuredLot=linkedWork?.loteamento||'';
+ const company=getField(fields,'Empresa','SPE')||linkedWork?.company||'';
+ return {
+  source,fields,sale:getField(fields,'Venda','Chave')||requestedSale,
+  work:linkedWork?.workCode||work,
+  clientId:getField(fields,'Cód. cliente','CÓD. CLIENTE','Código do cliente'),
+  clientName:getField(fields,'Nome do cliente','NOME DO CLIENTE','Cliente'),
+  company,
+  loteamento:configuredLot||lot,
+  // Não deduzir quadra/lote de Logradouro ou Identificador: podem representar outra coisa.
+  quadra:getField(fields,'Quadra','QD'),
+  lote:getField(fields,'Lote','LT'),
+  identifier:getField(fields,'Identificador'),
+  saleDate:getField(fields,'Data da venda','DATA DA VENDA'),
+ };
+}
+export async function lookupSyncedSale(
+ category:string,work:string,sale:string,options:LookupOptions={}
+):Promise<SyncedSaleMatch>{
+ if(!saleWorkKey(sale)||!saleWorkKey(work))throw Error('Informe a venda e a obra para consultar a planilha.');
+ if(getZohoSaleTarget(category)){
+  const match=await matchZohoProcess(category,work,sale);
+  return mapSyncedSale(match.fields,'Zoho Sheet',work,sale);
+ }
+ const source=getCadastroSourceConfig();
+ const spreadsheetId=source?.spreadsheetId||options.googleSpreadsheetId||'';
+ if(!spreadsheetId)throw Error('Nenhuma planilha vinculada para esta categoria. Configure a Zoho Sheet ou o cadastro Google em Configurações → Importação de dados.');
+ if(!options.googleToken)throw Error('A consulta do Google Sheets requer conexão autorizada. Vincule uma Zoho Sheet ou conecte sua conta Google.');
+ const data=await findCadastroVenda(options.googleToken,spreadsheetId,sale,work,source?.sheetName||'Dados Cadastrais');
+ return mapSyncedSale(data,'Google Sheets',work,sale);
+}
