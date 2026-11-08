@@ -130,9 +130,9 @@ export function NotesView({uid}:{uid:string}){
   let disposed=false;
   let unsubscribe=()=>{};
   try{
-   unsubscribe=watchUserNotes(uid,remote=>{
+   unsubscribe=watchUserNotes(uid,(remote,confirmed)=>{
     if(disposed)return;
-    setReady(true);setOnline(true);
+    setReady(true);setOnline(confirmed);
     const merged=new Map(remote.map(note=>[note.id,note]));
     for(const id of creating.current){
      const item=notesRef.current.find(note=>note.id===id);
