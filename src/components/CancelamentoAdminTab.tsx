@@ -6,6 +6,7 @@ import {preserveImportedIptu} from '../utils/administrativeCsv';
 import {normalizeSaleDate} from '../utils/revenueResponsibility';
 import {RefundAllocation} from './RefundAllocation';
 import {FinancialSummary} from './FinancialSummary';
+import type {FinancialSourceTab,AdminFinancialSection} from '../utils/financialSourceNavigation';
 import {legacyProvisionedPayment,resolvePaymentAllocations} from '../utils/paymentAllocations';
 import type {PaymentAllocations} from '../utils/paymentAllocations';
 import type {FinancialSummarySource} from '../utils/financialSummary';
@@ -227,6 +228,7 @@ interface CancelamentoAdminTabProps {
   ) => void;
   canEdit?: boolean;
   onInsertCommentIntoTask?: (commentText: string) => void;
+  onNavigateToSource?: (tab:FinancialSourceTab)=>void;
 }
 
 export const CancelamentoAdminTab: React.FC<CancelamentoAdminTabProps> = ({
@@ -237,6 +239,7 @@ export const CancelamentoAdminTab: React.FC<CancelamentoAdminTabProps> = ({
   onUpdateAdminCancellation,
   canEdit = true,
   onInsertCommentIntoTask,
+  onNavigateToSource,
 }) => {
   const draftScope=`admin-cancellation:${task.id}`;
   const initial = task.adminCancellationData || {
@@ -404,6 +407,12 @@ export const CancelamentoAdminTab: React.FC<CancelamentoAdminTabProps> = ({
   );
 
   const [activeSubTab, setActiveSubTab] = useSessionDraftState<'conferencia' | 'vistoria_cartorio' | 'iptu_calculos' | 'comentario' | 'todos'>(userId,draftScope,'activeSubTab','conferencia');
+  const openFinancialSource=(tab:FinancialSourceTab,section?:AdminFinancialSection)=>{
+    if(tab!=='admin'){onNavigateToSource?.(tab);return;}
+    setActiveSubTab(section||'todos');
+    requestAnimationFrame(()=>document.getElementById('admin-financial-sections-'+task.id)
+      ?.scrollIntoView({behavior:'smooth',block:'start'}));
+  };
   const [copiedConferenceSummary, setCopiedConferenceSummary] = useState(false);
   const [openDocsSection, setOpenDocsSection] = useSessionDraftState(userId,draftScope,'openDocsSection',true);
   const [openRulesSection, setOpenRulesSection] = useSessionDraftState(userId,draftScope,'openRulesSection',true);
@@ -670,7 +679,7 @@ export const CancelamentoAdminTab: React.FC<CancelamentoAdminTabProps> = ({
       </div>
 
       {/* Barra de Navegação de Módulos da Aba Administrativa */}
-      <div className="bg-white rounded-xl border border-slate-200 p-2 shadow-xs flex flex-wrap items-center justify-between gap-2">
+      <div id={'admin-financial-sections-'+task.id} className="scroll-mt-20 bg-white rounded-xl border border-slate-200 p-2 shadow-xs flex flex-wrap items-center justify-between gap-2">
         <div role="tablist" aria-label="Seções do cancelamento administrativo" className="ft-admin-subtabs flex flex-wrap items-center gap-1.5">
           <button
             type="button"
@@ -2323,7 +2332,8 @@ export const CancelamentoAdminTab: React.FC<CancelamentoAdminTabProps> = ({
       <RefundAllocation source={financialSummarySource}/>
     <FinancialSummary source={financialSummarySource}
       paymentAllocations={paymentAllocations}
-      onPaymentAllocationsChange={canEdit?setPaymentAllocations:undefined}/>
+      onPaymentAllocationsChange={canEdit?setPaymentAllocations:undefined}
+      onNavigateToSource={openFinancialSource}/>
     </div>
   );
 };
