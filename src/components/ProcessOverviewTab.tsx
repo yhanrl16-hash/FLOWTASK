@@ -1,5 +1,5 @@
 import React from 'react';
-import {AlertTriangle,ArrowUpRight,Calculator,Camera,Clock,FileDown,FileText,History,UserRoundCheck} from 'lucide-react';
+import {AlertTriangle,ArrowUpRight,Calculator,Camera,FileDown,FileText,History,UserRoundCheck} from 'lucide-react';
 import type {ProcessTask,Stage} from '../types';
 import {formatDateTime} from '../utils/sla';
 import {inspectionDeadlineApplies} from '../utils/processCompletion';
@@ -24,12 +24,15 @@ export function ProcessOverviewTab({task,stages,now,onNavigate,onExportFullPDF,o
   ?validateInspectionPhotoDate(task.adminCancellationData.inspectionPhotoDate,now):null;
  const lastMovement=task.history?.[0];
  const tiles=[
-  {label:'Etapa atual',value:currentStage?.name||'Não informada'},
-  {label:'Prioridade',value:task.priority},
-  {label:'Responsável atual',value:show(task.currentAssignee)},
-  {label:'Abertura',value:task.openedAt?formatDateTime(task.openedAt):'Não informada'},
-  {label:'Previsão de conclusão',value:task.expectedEndAt?formatDateTime(task.expectedEndAt):'Não informada'},
-  {label:'Departamento',value:show(task.department)}
+  {label:'Etapa atual',value:currentStage?.name||'Não informada',style:'border-sky-300 bg-sky-50 text-sky-950'},
+  {label:'Prioridade',value:task.priority,style:task.priority==='urgente'
+    ?'border-rose-400 bg-rose-100 text-rose-950':task.priority==='alta'
+    ?'border-orange-300 bg-orange-50 text-orange-950':task.priority==='normal'
+    ?'border-amber-300 bg-amber-50 text-amber-950':'border-emerald-300 bg-emerald-50 text-emerald-950'},
+  {label:'Responsável atual',value:show(task.currentAssignee),style:'border-indigo-300 bg-indigo-50 text-indigo-950'},
+  {label:'Abertura',value:task.openedAt?formatDateTime(task.openedAt):'Não informada',style:'border-slate-300 bg-slate-100 text-slate-950'},
+  {label:'Previsão de conclusão',value:task.expectedEndAt?formatDateTime(task.expectedEndAt):'Não informada',style:'border-violet-300 bg-violet-50 text-violet-950'},
+  {label:'Departamento',value:show(task.department),style:'border-teal-300 bg-teal-50 text-teal-950'}
  ];
  return <section aria-label="Resumo operacional do processo" className="space-y-4">
   <div className="rounded-xl border border-indigo-300/50 bg-gradient-to-r from-slate-950 to-indigo-950 p-4 text-white">
@@ -37,9 +40,9 @@ export function ProcessOverviewTab({task,stages,now,onNavigate,onExportFullPDF,o
    <p className="mt-1 text-xs text-indigo-100">Acompanhamento, prazos, pendências e encaminhamentos. Identificação do titular e do imóvel ficam exclusivamente em Dados do cliente.</p>
   </div>
   <div className="grid grid-cols-2 gap-3 md:grid-cols-3">
-   {tiles.map(tile=><div key={tile.label} className="rounded-xl border border-slate-200 bg-white p-3 shadow-sm">
-    <span className="block text-[11px] font-bold uppercase tracking-wide text-slate-500">{tile.label}</span>
-    <strong className="mt-1 block break-words text-sm text-slate-900">{tile.value}</strong>
+   {tiles.map(tile=><div key={tile.label} className={'rounded-xl border p-3 shadow-sm '+tile.style}>
+    <span className="block text-[11px] font-bold uppercase tracking-wide opacity-80">{tile.label}</span>
+    <strong className="mt-1 block break-words text-sm">{tile.value}</strong>
    </div>)}
   </div>
   {inspection&&<div role="alert" className={'flex flex-wrap items-center justify-between gap-2 rounded-xl border p-3 text-xs '+(inspection.isExpired?'border-rose-400 bg-rose-50 text-rose-950':'border-emerald-300 bg-emerald-50 text-emerald-950')}>
