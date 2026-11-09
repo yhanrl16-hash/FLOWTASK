@@ -225,6 +225,8 @@ export function App() {
   const remoteBaseline=useRef<Map<string,string>>(new Map());
   const skipRemoteWrite=useRef(true);
   const pendingProcessWrites=useRef<Map<string,ProcessTask>>(new Map());
+  // Snapshot que o editor realmente viu antes da alteração (não o snapshot mais recente).
+  const pendingProcessBases=useRef<Map<string,ProcessTask>>(new Map());
   const processWriteQueues=useRef<Map<string,Promise<void>>>(new Map());
   const zohoWriteQueues=useRef<Map<string,Promise<void>>>(new Map());
   const [processSyncPending,setProcessSyncPending]=useState(0);
@@ -259,6 +261,10 @@ export function App() {
     if(!changed.length)return;
     for(const task of changed){
       const existing=remoteBaseline.current.has(task.id);
+      if(!pendingProcessBases.current.has(task.id)){
+        const original=remoteBaseline.current.get(task.id);
+        if(original)pendingProcessBases.current.set(task.id,JSON.parse(original) as ProcessTask);
+      }
       pendingProcessWrites.current.set(task.id,task);
       setProcessSyncPending(pendingProcessWrites.current.size);
       const prior=processWriteQueues.current.get(task.id)||Promise.resolve();
@@ -268,7 +274,13 @@ export function App() {
         if(!candidate)return;
         const previousJson=remoteBaseline.current.get(task.id);
         const previousStage=previousJson?JSON.parse(previousJson).currentStageId as string|undefined:undefined;
-        await saveSharedProcess(candidate,existing);
+        // Firestore concilia campos alterados com a versão atual, sem substituir
+        // valores de outras abas ou dispositivos por um snapshot antigo.
+        const committed=await saveSharedProcess(candidate,existing,currentUser.name,pendingProcessBases.current.get(task.id));
+        if(committed){
+          pendingProcessBases.current.set(task.id,committed);
+          remoteBaseline.current.set(task.id,JSON.stringify(committed));
+        }
         // O Firestore confirmou o processo. Só agora sincronizamos alterações mapeadas
         // na linha Zoho identificada por Chave = Obra + Venda. Serializar por processo
         // para que uma edição anterior nunca ultrapasse uma edição posterior.
@@ -323,8 +335,15 @@ export function App() {
         }
         if(pendingProcessWrites.current.get(task.id)===candidate){
           pendingProcessWrites.current.delete(task.id);
+          pendingProcessBases.current.delete(task.id);
           setProcessSyncPending(pendingProcessWrites.current.size);
           setSharedError('');
+          // Exibir imediatamente o resultado reconciliado, mesmo se o onSnapshot
+          // chegou durante a gravação e foi ocultado pela edição otimista.
+          if(committed&&JSON.stringify(committed)!==JSON.stringify(candidate)){
+            skipRemoteWrite.current=true;
+            setTasks(previous=>previous.map(item=>item.id===candidate.id?committed:item));
+          }
         }
       }).catch(err=>{
         setZohoSyncStatus(prev=>({...prev,[task.id]:{state:'error',message:'O Firestore não confirmou a gravação. Nenhuma sincronização Zoho pode ser considerada concluída.'}}));
