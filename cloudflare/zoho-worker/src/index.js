@@ -228,15 +228,20 @@ async function api(request,env,path) {
    if(data.status!=='success')throw error(502,'Zoho não confirmou operação.');
    return data;
   };
-  const read=async criteria=>send({method:'worksheet.records.fetch',worksheet_name:worksheet,
-   header_row:String(headerRow),records_start_index:'1',count:criteria?'3':'1',
-   ...(criteria?{criteria:'"Chave"="'+key+'"'}:{})});
+  const sample=await send({method:'worksheet.records.fetch',worksheet_name:worksheet,
+   header_row:String(headerRow),records_start_index:'1',count:'1'});
+  if(!Array.isArray(sample.records)||!sample.records.length)throw error(409,'A aba precisa de uma linha-modelo para validar colunas.');
+  const headersInSheet=Object.keys(sample.records[0]),data={};
+  const keyHeaders=headersInSheet.filter(column=>normalize(column)==='CHAVE');
+  if(keyHeaders.length!==1||/["\\\x00-\x1f]/.test(keyHeaders[0]))
+   throw error(409,'A aba não possui uma única coluna Chave válida para inclusão.');
+  const actualKeyHeader=keyHeaders[0];
+  const read=async filtered=>send({method:'worksheet.records.fetch',worksheet_name:worksheet,
+   header_row:String(headerRow),records_start_index:'1',count:filtered?'3':'1',
+   ...(filtered?{criteria:'"'+actualKeyHeader+'"="'+key+'"'}:{})});
   const before=await read(true);
   if(!Array.isArray(before.records))throw error(502,'Busca por Chave inválida.');
   if(before.records.length)throw error(409,'Chave '+key+' já existe; linha não criada.');
-  const sample=await read(false);
-  if(!Array.isArray(sample.records)||!sample.records.length)throw error(409,'A aba precisa de uma linha-modelo para validar colunas.');
-  const headersInSheet=Object.keys(sample.records[0]),data={};
   for(const [column,value] of Object.entries(fields)){
    const found=headersInSheet.filter(x=>normalize(x)===normalize(column));
    if(found.length!==1)throw error(409,'Coluna '+column+' não encontrada de forma única.');
@@ -247,7 +252,7 @@ async function api(request,env,path) {
   if(lock.meta?.changes!==1)throw error(409,'Inclusão já tentada. Confira a planilha antes de reenviar.');
   await send({method:'worksheet.records.add',worksheet_name:worksheet,header_row:String(headerRow),json_data:JSON.stringify([data])});
   const after=await read(true);
-  if(!Array.isArray(after.records)||after.records.length!==1||plain(after.records[0]['Chave'])!==key)
+  if(!Array.isArray(after.records)||after.records.length!==1||plain(after.records[0][actualKeyHeader])!==key)
    throw error(409,'A inclusão foi enviada, mas não confirmada. Confira a planilha.');
   return json({inserted:true,key,columns:Object.keys(data)});
  }
