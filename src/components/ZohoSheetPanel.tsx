@@ -259,6 +259,20 @@ export function ZohoSheetPanel({tasks=[],stages=[]}:{tasks?:ProcessTask[];stages
         className="mt-1 block w-full rounded-lg border border-teal-300 bg-white p-2 text-sm text-slate-950"/>
       </label>)}
     </div>
+     <details className="rounded-lg border border-amber-400 bg-amber-50 p-3 text-xs text-amber-950">
+      <summary className="cursor-pointer font-bold">Valores financeiros e cálculos — mapeamento de referência (sem escrita automática)</summary>
+      <p className="my-2">Associe também os valores financeiros digitados no cadastro às colunas da Zoho. O vínculo é salvo como referência, mas NÃO grava valores financeiros na planilha nem sobrescreve saldos existentes.</p>
+      <div className="grid gap-3 sm:grid-cols-2">
+       {(Object.entries(ZOHO_FINANCIAL_FIELDS) as [keyof typeof ZOHO_FINANCIAL_FIELDS,string][]).map(([field,label])=><label key={field} className="font-semibold">
+        {label} <span className="font-normal">→ coluna Zoho</span>
+        <input aria-label={'Coluna Zoho de '+label} list="zoho-all-columns" value={editSetting.financialColumns?.[field]||''}
+         onChange={e=>setEditSetting(prev=>({...prev,financialColumns:{...prev.financialColumns,[field]:e.target.value}}))}
+         placeholder="Sem correspondência" maxLength={110}
+         className="mt-1 block w-full rounded-lg border border-amber-400 bg-white p-2 text-sm text-slate-950"/>
+       </label>)}
+      </div>
+     </details>
+     <datalist id="zoho-all-columns">{(data?.columns||[]).map(column=><option key={column} value={column}/>)}</datalist>
     <div className="rounded-lg border border-teal-300 bg-white p-3 text-xs leading-5">
      <strong>Etapa do processo:</strong> usa sempre a coluna de status selecionada acima ({statusColumn}); não precisa repetir esse mapeamento.
      <p>Configure e salve cada categoria separadamente. As preferências são armazenadas neste navegador e não ativam a sincronização em outros dispositivos automaticamente.</p>
