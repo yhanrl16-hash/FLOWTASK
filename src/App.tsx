@@ -3,6 +3,7 @@ import type {WorkflowParticipant} from './utils/workflowParticipants';
 import {SearchableSelect} from './components/SearchableSelect';
 import {standardizeExistingProcesses} from './services/processIdentity';
 import {syncProcessStageToZoho} from './services/zohoStageSync';
+import type {ZohoSyncStatus} from './services/zohoSyncStatus';
 import {syncZohoEditedProcess,getZohoEditSetting} from './services/zohoEditSync';
 import {importAssociatedCsvProcesses,importNewBackupProcesses} from './services/administrativeCsvImport';
 import {SimulationView} from './components/SimulationView';
@@ -272,12 +273,19 @@ export function App() {
           const autoEnabled=getZohoEditSetting(candidate.category).enabled;
           const stageChanged=Boolean(previousStage&&previousStage!==candidate.currentStageId);
           if(autoEnabled||stageChanged){
+            setZohoSyncStatus(prev=>({...prev,[candidate.id]:{
+              state:'syncing',message:'Firestore confirmado. Aguardando confirmação da Zoho para Chave Obra + Venda.'
+            }}));
             const before=zohoWriteQueues.current.get(task.id)||Promise.resolve();
             const zohoJob=before.catch(()=>{}).then(async()=>{
               if(autoEnabled){
                 const result=await syncZohoEditedProcess(previous,candidate,stages);
-                if(result.kind==='no-change'||result.kind==='disabled')return;
+                if(result.kind==='no-change'||result.kind==='disabled'){
+                  setZohoSyncStatus(prev=>({...prev,[candidate.id]:{state:'not-configured',message:'Nenhuma alteração mapeada para enviar à Zoho.'}}));
+                  return;
+                }
                 if(result.kind==='no-target')throw Error('Nenhuma planilha Zoho vinculada à categoria '+candidate.category+'.');
+                setZohoSyncStatus(prev=>({...prev,[candidate.id]:{state:'confirmed',key:result.key,stage:stages.find(s=>s.id===candidate.currentStageId)?.name,confirmedAt:new Date().toISOString(),message:result.kind==='updated'?'A Zoho confirmou atualização das colunas mapeadas.':'A Zoho confirmou que os campos já estavam atualizados.'}}));
                 setNotifications(prev=>[{id:'zoho-edit-'+candidate.id+'-'+Date.now(),taskId:candidate.id,
                   processNumber:candidate.processNumber,type:'stage_change',
                   title:result.kind==='updated'?'Zoho: alterações sincronizadas':'Zoho: dados já atualizados',
@@ -285,7 +293,11 @@ export function App() {
                   createdAt:new Date().toISOString(),read:false,severity:'success'},...prev]);
               }else if(stageChanged){
                 const result=await syncProcessStageToZoho(candidate,stages);
-                if(result.kind==='no-target')return;
+                if(result.kind==='no-target'){
+                  setZohoSyncStatus(prev=>({...prev,[candidate.id]:{state:'not-configured',message:'Não há planilha vinculada à categoria.'}}));
+                  return;
+                }
+                setZohoSyncStatus(prev=>({...prev,[candidate.id]:{state:'confirmed',key:result.key,stage:result.stage,confirmedAt:new Date().toISOString(),message:result.kind==='updated'?'Etapa atualizada e confirmada pela Zoho.':'A Zoho confirmou que a etapa já estava atualizada.'}}));
                 setNotifications(prev=>[{id:'zoho-sync-'+candidate.id+'-'+Date.now(),taskId:candidate.id,
                   processNumber:candidate.processNumber,type:'stage_change',
                   title:result.kind==='updated'?'Zoho: etapa sincronizada':'Zoho: etapa já atualizada',
@@ -293,6 +305,7 @@ export function App() {
                   createdAt:new Date().toISOString(),read:false,severity:'success'},...prev]);
               }
             }).catch(error=>{
+              setZohoSyncStatus(prev=>({...prev,[candidate.id]:{state:'error',message:error instanceof Error?error.message:String(error)}}));
               setNotifications(prev=>[{id:'zoho-sync-error-'+candidate.id+'-'+Date.now(),taskId:candidate.id,
                 processNumber:candidate.processNumber,type:'stage_change',
                 title:'Zoho: alteração não sincronizada',
@@ -1352,6 +1365,7 @@ export function App() {
           onOpenStageChange={(task) => { if (authorizeProcessAction(currentUser, 'approve')) setTaskForStageChange(task); else window.alert('Sem permissão para alterar etapas.'); }}
           onOpenTransfer={(task) => { if (authorizeProcessAction(currentUser, 'transfer')) setTaskForTransfer(task); else window.alert('Sem permissão para transferir processos.'); }}
           onUpdateTask={handleUpdateTask}
+          zohoStatus={zohoSyncStatus[selectedTask.id]}
           onOpenEdit={(t) => { if (canEditProcess(currentUser)) setTaskForEdit(t); else window.alert('Edição restrita. Solicite permissão ao administrador.'); }}
           onDeleteTask={handleDeleteTask}
         />
