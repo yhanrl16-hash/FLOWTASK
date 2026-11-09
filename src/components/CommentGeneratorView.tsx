@@ -14,6 +14,7 @@ import {generatePaymentComment} from '../utils/processCommentGenerator';
 import {finalCommentText} from '../utils/finalCommentText';
 import {buildDistratoAccountingHistories} from '../utils/distratoAccountingHistories';
 import {canonicalCommentRefund,commentFinancialDiscrepancies,deriveProcessCommentSchedule,commentFieldOrigin,type CommentOrigin} from '../utils/commentProcessBindings';
+import {ClickableFinancialText} from './ClickableFinancialText';
 
 type Props={
  tasks:ProcessTask[];
