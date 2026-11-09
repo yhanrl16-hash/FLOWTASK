@@ -8,6 +8,8 @@ import type {ZohoSyncStatus} from './services/zohoSyncStatus';
 import {syncZohoEditedProcess,getZohoEditSetting} from './services/zohoEditSync';
 import {importAssociatedCsvProcesses,importNewBackupProcesses} from './services/administrativeCsvImport';
 import {SimulationView} from './components/SimulationView';
+import {applySimulationSourceValue,addSimulationSourceItem,simulationValueSources} from './utils/simulationValueSources';
+import type {SimulationNewItem} from './utils/simulationValueSources';
 import {appendGeneratedCommentBatch} from './utils/generatedCommentBatch';
 import {resolveSimulationTab} from './utils/simulationNavigation';
 import type {SimulationTab} from './utils/simulationNavigation';
@@ -978,6 +980,53 @@ export function App() {
     return true;
   };
 
+
+  /** A simulação edita diretamente a mesma fonte que o Distrato e
+   * Cancelamento ADM utilizam. Rejeita alterações se o valor mudou enquanto
+   * o usuário editava; evita perder atualizações de outro dispositivo.
+   */
+  const handleSaveSimulationSource=(taskId:string,sourceId:string,amount:number,expectedAmount:number):boolean=>{
+    if(!canEditProcess(currentUser))return false;
+    const current=tasks.find(task=>task.id===taskId);
+    if(!current)return false;
+    const source=simulationValueSources(current).find(item=>item.id===sourceId);
+    if(!source||Math.round(source.amount*100)!==Math.round(expectedAmount*100))return false;
+    try{
+      const next=applySimulationSourceValue(current,sourceId,amount);
+      if(JSON.stringify(current)===JSON.stringify(next))return true;
+      const timestamp=new Date().toISOString();
+      return handleUpdateTask({...next,auditLogs:[{
+        id:'audit-simulation-'+Date.now(),taskId:current.id,processNumber:current.processNumber,
+        timestamp,user:currentUser.name,action:'Alteração financeira pela Simulação',
+        previousValue:source.label+': R$ '+source.amount.toFixed(2),
+        newValue:source.label+': R$ '+amount.toFixed(2),
+        details:'Fonte do processo: '+source.origin+'; mesmo lançamento utilizado no Resumo e nos comentários.'
+      },...(current.auditLogs||[])]});
+    }catch(error){
+      console.error('A alteração da origem financeira foi rejeitada:',error);
+      return false;
+    }
+  };
+
+  const handleAddSimulationSource=(taskId:string,item:SimulationNewItem):boolean=>{
+    if(!canEditProcess(currentUser))return false;
+    const current=tasks.find(task=>task.id===taskId);
+    if(!current)return false;
+    try{
+      const next=addSimulationSourceItem(current,item);
+      const timestamp=new Date().toISOString();
+      return handleUpdateTask({...next,auditLogs:[{
+        id:'audit-simulation-new-'+Date.now(),taskId:current.id,processNumber:current.processNumber,
+        timestamp,user:currentUser.name,action:'Lançamento financeiro criado pela Simulação',
+        newValue:item.description+': R$ '+item.amount.toFixed(2),
+        details:'Valor gravado diretamente em Cancelamento ADM: '+item.kind
+      },...(current.auditLogs||[])]});
+    }catch(error){
+      console.error('Não foi possível criar lançamento no processo:',error);
+      return false;
+    }
+  };
+
   const handleSaveGeneratedComment = (taskId:string,model:string,content:string):boolean => {
     const current=tasks.find(task=>task.id===taskId);
     if(!current||!content.trim())return false;
@@ -1306,7 +1355,7 @@ export function App() {
             />
           )}
 
-          {(['simulation','comment_generator','installment_maintenance'] as NavView[]).includes(currentView)&&<SimulationView tasks={tasks} userId={currentUser.id} onSaveAllGeneratedComments={handleSaveAllGeneratedComments} isAdmin={currentUser.role==='Administrador'} tab={resolveSimulationTab(currentView,simulationTab)} onTabChange={tab=>{setSimulationTab(tab);setCurrentView('simulation');}} onSaveInstallments={(id,data)=>{const updated=tasks.map(t=>t.id===id?{...t,installmentMaintenance:data}:t);setTasks(updated);triggerAutoSyncIfEnabled(updated);}} onSaveGeneratedComment={handleSaveGeneratedComment} onNavigateToProcess={(task,tab)=>{setCommentRequestedTab(tab);setSelectedTask(tasks.find(current=>current.id===task.id)||task);}}/>}
+          {(['simulation','comment_generator','installment_maintenance'] as NavView[]).includes(currentView)&&<SimulationView tasks={tasks} userId={currentUser.id} onSaveAllGeneratedComments={handleSaveAllGeneratedComments} isAdmin={currentUser.role==='Administrador'} tab={resolveSimulationTab(currentView,simulationTab)} onTabChange={tab=>{setSimulationTab(tab);setCurrentView('simulation');}} onSaveInstallments={(id,data)=>{const updated=tasks.map(t=>t.id===id?{...t,installmentMaintenance:data}:t);setTasks(updated);triggerAutoSyncIfEnabled(updated);}} onSaveGeneratedComment={handleSaveGeneratedComment} onSaveFinancialSourceValue={handleSaveSimulationSource} onAddFinancialSourceItem={handleAddSimulationSource} onNavigateToProcess={(task,tab)=>{setCommentRequestedTab(tab);setSelectedTask(tasks.find(current=>current.id===task.id)||task);}}/>}
 
           {(['advanced_settings', 'rules_config', 'accounts', 'stage_config'] as NavView[]).includes(currentView) && (
             <section className="space-y-5">
