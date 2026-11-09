@@ -427,7 +427,9 @@ export interface AdministrativeCancellationData {
   iptuBaseValue: number; // Valor base do IPTU
   iptuAdminRate: number; // Taxa administrativa (%) ex: 10%
   iptuProportionalMonths: number; // Período proporcional (meses em aberto)
-  iptuPendingAmount: number; // IPTU em aberto calculado sobre taxa administrativa e período proporcional
+  iptuPendingAmount: number; // IPTU em aberto: cálculo atual ou valor agregado legado, sem discriminação
+  /** Somente uma conferência explícita permite abater IPTU legado sem exercício/data/base. */
+  legacyIptuConfirmed?: boolean;
   wasteFeeAnnualAmount?: number; // Valor anual da taxa de lixo (R$)
   wasteFeeProportionalAmount?: number; // Taxa de lixo proporcional à data do cancelamento (R$)
 
