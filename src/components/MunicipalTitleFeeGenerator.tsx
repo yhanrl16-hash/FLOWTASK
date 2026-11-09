@@ -12,6 +12,7 @@ import {LoteamentoSelect} from './LoteamentoSelect';
 import {useFormCatalog} from './ConfiguredProcessFields';
 import {canonicalMunicipalLoteamento,municipalityForSupplier,municipalityLoteamentos,validMunicipalLoteamento} from '../utils/municipalLoteamentos';
 import type {ProcessTask} from '../types';
+import {titularSemValoresAReceber} from '../utils/iptuNoRefundComment';
 import {
  buildMunicipalFeeOutputs, defaultMunicipalFeeValues, MUNICIPAL_FEE_FIELDS, DESCRICAO_INSUMO_OPTIONS,
 } from '../utils/municipalTransferFee';
@@ -82,7 +83,7 @@ export function MunicipalTitleFeeGenerator({task,tasks=[],userId,onSaveAllGenera
  const savedEntries=[
   ...outputs.map(item=>({model:item.label,content:item.text.trim()})),
   ...(boletoResult.name?[{model:'Renomeação — boleto de receita',content:boletoResult.name}]:[]),
-  ...(extraIptuModel&&nonrecoverableText?[{model:'IPTU/LIXO NÃO RECUPERÁVEL — SEM VALORES A RECEBER',content:nonrecoverableText}]:[]),
+  ...(extraIptuModel&&nonrecoverableText?[{model:'IPTU/LIXO NÃO RECUPERÁVEL',content:nonrecoverableText}]:[]),
  ];
  // Não impedir o salvamento dos quatro textos por dados incompletos do boleto, exceto quando um complemento específico foi fornecido.
  const saveBlocked=outputs.length!==4||outputs.some(item=>!item.text.trim())||(Boolean(boletoFields.complemento?.trim())&&!boletoResult.name);
@@ -240,9 +241,9 @@ export function MunicipalTitleFeeGenerator({task,tasks=[],userId,onSaveAllGenera
   <section data-preview-kind="iptu" aria-label="Modelo IPTU/LIXO não recuperável dentro de Pagamentos" className="ft-payment-comment-card space-y-3 rounded-xl border p-4">
    <label className="flex cursor-pointer items-center gap-3 text-sm font-bold text-rose-100">
     <input type="checkbox" checked={extraIptuModel} onChange={event=>setExtraIptuModel(event.target.checked)} className="h-4 w-4 accent-rose-500"/>
-    Incluir modelo: IPTU/LIXO NÃO RECUPERÁVEL — SEM VALORES A RECEBER
+    Incluir modelo: IPTU/LIXO NÃO RECUPERÁVEL
    </label>
-   <p className="text-xs text-rose-100/90">O modelo utiliza o ano de referência, o nº do processo de pagamento e a data preenchidos no formulário acima. Só será salvo quando a opção estiver selecionada.</p>
+   <p className="text-xs text-rose-100/90">A informação de que o titular não possui valores a receber aparece apenas quando a restituição final do processo for zero ou negativa. Sem saldo financeiro verificável, ela será omitida.</p>
    {extraIptuModel&&<div className="space-y-2">
     <pre aria-label="Prévia do modelo IPTU/LIXO não recuperável" className="ft-payment-comment-preview whitespace-pre-wrap break-words rounded-lg border p-3 font-mono text-xs leading-6">{nonrecoverableText}</pre>
     <button type="button" onClick={()=>void copy('IPTU/LIXO não recuperável',nonrecoverableText)} className="rounded-lg bg-rose-700 px-3 py-2 text-xs font-bold text-white hover:bg-rose-600">Copiar modelo IPTU/LIXO</button>
