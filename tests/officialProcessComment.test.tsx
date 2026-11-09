@@ -84,7 +84,7 @@ assert.equal(getGeneratedCommentsForTask(agreement).processComment,judicial);
 assert.equal(generateOfficialJudicialComment(agreement),judicial);
 assert.equal(judicial.match(/PROVISIONADO:/g),null);
 const rendered=renderToStaticMarkup(<ProcessStandardCommentCard task={agreement}/>);
-assert.ok(rendered.includes('Cancelamento Judicial'));
+assert.ok(rendered.includes('Acordo Jurídico'),'Comentário exibe a categoria real do processo');
 assert.ok(rendered.includes('AUTORIZADO CANCELAMENTO DESTE CONTRATO'));
 
 const bilateral={
@@ -144,11 +144,14 @@ assert.doesNotMatch(updatedText,/CUSTAS: R\$ 10,00/);
 const manualText='COMENTÁRIO REVISADO PARA CAPYS\nVALORES\nCUSTAS: R$ 10,00\nPROVISIONADO: R$ 90,00\nOBSERVAÇÃO MANUAL: MANTER.';
 assert.equal(resolveOfficialProcessComment({...reactive,generatedProcessComment:manualText},updatedText),manualText);
 const customHtml=renderToStaticMarkup(<ProcessStandardCommentCard task={{...reactive,generatedProcessComment:manualText}}/>);
-assert.match(customHtml,/COMENTÁRIO REVISADO PARA CAPYS/);
-assert.match(customHtml,/CUSTAS: R\$ 10,00/);
-assert.match(customHtml,/PROVISIONADO: R\$ 90,00/);
-assert.doesNotMatch(customHtml,/CUSTAS: R\$\s*70,00/);
-assert.match(customHtml,/Personalizado e salvo/);
+assert.doesNotMatch(customHtml,/COMENTÁRIO REVISADO PARA CAPYS/,
+ 'Texto antigo não substitui a prévia recalculada');
+assert.doesNotMatch(customHtml,/CUSTAS: R\$ 10,00/,
+ 'Custas antigas não podem ser exibidas como valor atual');
+assert.match(customHtml,/CUSTAS: R\$\s*70,00/,
+ 'O valor calculado com o processo deve prevalecer');
+assert.match(customHtml,/Textos personalizados antigos permanecem armazenados/,
+ 'Texto legado permanece guardado, mas não é a fonte de dados');
 // Sem edição salva, os valores continuam atualizando automaticamente.
 const noSaved={...reactive,generatedProcessComment:undefined};
 const liveHtml=renderToStaticMarkup(<ProcessStandardCommentCard task={noSaved}/>);

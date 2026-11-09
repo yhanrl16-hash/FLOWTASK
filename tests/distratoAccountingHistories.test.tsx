@@ -51,6 +51,8 @@ assert.match(html,/data-preview-kind="aPagar"/);
 assert.match(html,/data-preview-kind="pago"/);
 const source=readFileSync(new URL('../src/components/CommentGeneratorView.tsx',import.meta.url),'utf8');
 assert.match(source,/onSaveAllGeneratedComments\(selected\.id,entries\)/,'Comentário e ambos os históricos salvos num lote.');
-assert.match(source,/accountingHistoryOutputs\.map\(item=>\(\{model:item\.label,content:item\.text\}\)\)/);
-assert.match(source,/accountingHistoryOutputs\.some\(item=>!item\.text\.trim\(\)\)/,'Bloquear dados insuficientes.');
+assert.match(source,/histories\.map\(item=>\(\{model:item\.label,content:item\.text\}\)\)/,
+ 'Gerador utiliza os dois históricos derivados do mesmo processo');
+assert.match(source,/histories\.some\(item=>!item\.text\.trim\(\)\)/,
+ 'Bloquear dados insuficientes antes do salvamento');
 console.log('Históricos de distrato para todos os modelos: tokens preservados, mesma referência Pago/A pagar, sem loteamento duplicado e salvamento atômico OK.');
