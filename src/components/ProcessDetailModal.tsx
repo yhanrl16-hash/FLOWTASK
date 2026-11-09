@@ -90,7 +90,7 @@ import {COMMISSION_SALE_CANCELLATION_OBSERVATION,COMMISSION_SALE_CANCELLATION_PR
 
 interface ProcessDetailModalProps {
   /** Aba de origem solicitada pelo gerador de comentários. */
-  initialTab?: 'cliente'|'distrato'|'acordo'|'admin'|'pagamento'|'maintenance';
+  initialTab?: 'cliente'|'distrato'|'acordo'|'admin'|'revisao'|'pagamento'|'maintenance';
   task: ProcessTask;
   stages: Stage[];
   users: UserType[];
@@ -129,6 +129,7 @@ export const ProcessDetailModal: React.FC<ProcessDetailModalProps> = ({
     | 'distrato'
     | 'acordo'
     | 'admin'
+    | 'revisao'
     | 'comentario-padrao'
     | 'etapas'
     | 'comentarios'
@@ -1083,6 +1084,7 @@ export const ProcessDetailModal: React.FC<ProcessDetailModalProps> = ({
                     icon: Camera,
                     hasAlert: task.category !== 'Distrato Bilateral' && task.adminCancellationData?.inspectionStatus === 'vencida',
                   },
+                  { id: 'revisao', label: 'Revisão', icon: ShieldCheck },
                 ]
               : []),
             {
@@ -1122,7 +1124,7 @@ export const ProcessDetailModal: React.FC<ProcessDetailModalProps> = ({
               label: 'Histórico',
               icon: History,
             },
-          ].sort((a, b) => { const order = ['resumo', 'cliente', 'distrato', 'admin', 'documentos', 'historico']; return (order.includes(a.id) ? order.indexOf(a.id) : 99) - (order.includes(b.id) ? order.indexOf(b.id) : 99); }).map((tab: any) => {
+          ].sort((a, b) => { const order = ['resumo', 'cliente', 'distrato', 'admin', 'revisao', 'documentos', 'historico']; return (order.includes(a.id) ? order.indexOf(a.id) : 99) - (order.includes(b.id) ? order.indexOf(b.id) : 99); }).map((tab: any) => {
             const Icon = tab.icon;
             const isActive = activeTab === tab.id;
             return (
@@ -1199,6 +1201,20 @@ export const ProcessDetailModal: React.FC<ProcessDetailModalProps> = ({
                 onNavigateToSource={tab=>setActiveTab(tab)}
                 canEdit={true}/>
             </div>
+          )}
+
+          {activeTab === 'revisao' && (
+            <section aria-label="Revisão obrigatória do processo" className="space-y-4">
+              <CancelamentoAdminTab
+                mode="review"
+                stages={stages}
+                key={`review:${task.id}:${JSON.stringify(task.adminCancellationData?.conferenceData)}`}
+                task={task} userId={currentUser.id} now={now}
+                onUpdateAdminCancellation={handleUpdateAdminCancellation}
+                onInsertCommentIntoTask={handleInsertStandardComment}
+                canEdit={true}
+              />
+            </section>
           )}
 
           {activeTab === 'comentario-padrao' && (
