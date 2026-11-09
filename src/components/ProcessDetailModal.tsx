@@ -79,6 +79,7 @@ import {
 import { DistratoScreenTab } from './DistratoScreenTab';
 import { AcordoJuridicoTab } from './AcordoJuridicoTab';
 import { CancelamentoAdminTab } from './CancelamentoAdminTab';
+import {adminDraftSourceVersion} from '../utils/adminDraftSourceVersion';
 import { formatBRL } from '../utils/processCalculations';
 import { exportProcessFullPDF, exportArchiveRemittancePDF } from '../utils/processPdfExport';
 import {collectFormCharges,exportAdministrativeCostsFormPDF} from '../utils/administrativeCostsFormPdf';
@@ -1171,6 +1172,7 @@ export const ProcessDetailModal: React.FC<ProcessDetailModalProps> = ({
 
           {activeTab === 'distrato' && (
             <DistratoScreenTab
+              key={`distrato:${task.id}:${adminDraftSourceVersion(undefined,task.distratoData)}`}
               task={task}
               onUpdateDistrato={handleUpdateDistrato}
               canEdit={true}
@@ -1179,6 +1181,7 @@ export const ProcessDetailModal: React.FC<ProcessDetailModalProps> = ({
 
           {activeTab === 'acordo' && (
             <AcordoJuridicoTab
+              key={`acordo:${task.id}:${adminDraftSourceVersion(undefined,undefined,task.agreementData)}`}
               task={task}
               onUpdateAgreement={handleUpdateAgreement}
               onInsertCommentIntoTask={handleInsertStandardComment}
@@ -1194,7 +1197,7 @@ export const ProcessDetailModal: React.FC<ProcessDetailModalProps> = ({
                 Clique nos valores calculados para abrir a aba ou seção de origem.
               </p>
               <CancelamentoAdminTab stages={stages}
-                key={`${task.id}:${JSON.stringify(task.adminCancellationData)}`}
+                key={`admin:${task.id}:${adminDraftSourceVersion(task.adminCancellationData,task.distratoData,task.agreementData)}`}
                 task={task} userId={currentUser.id} now={now}
                 onUpdateAdminCancellation={handleUpdateAdminCancellation}
                 onInsertCommentIntoTask={handleInsertStandardComment}
