@@ -2,6 +2,7 @@ import {createProcessesWithIdentity} from './processIdentity';
 import {appendProcessRemittance,validateRemittance} from '../utils/processRemittance';
 import {canEditProcess} from './accessPolicy';
 import {mergeDeletedProcessComments} from '../utils/deleteProcessComment';
+import {reconcileProcessFields,reconcileProcessComments} from '../utils/processFieldReconciliation';
 import type {AccountProfile} from './accessPolicy';
 import type {ProcessRemittance,RemittanceDestination} from '../types';
 import {collection,deleteDoc,doc,getDocs,getDocsFromServer,onSnapshot,writeBatch,runTransaction} from 'firebase/firestore';
@@ -19,20 +20,41 @@ export function watchSharedProcesses(next:(tasks:ProcessTask[])=>void,fail:(erro
   }));
  },fail);
 }
-export async function saveSharedProcess(task:ProcessTask, existing=false, actor=task.currentAssignee||'Cadastro'){
+export async function saveSharedProcess(task:ProcessTask, existing=false, actor=task.currentAssignee||'Cadastro',baseline?:ProcessTask){
  const payload={task:clean(task),updatedAt:new Date().toISOString()};
  if(existing){
   // A stale editor cannot erase a remittance committed by another session.
-  await runTransaction(accessDb,async tx=>{
+  return await runTransaction(accessDb,async tx=>{
    const ref=doc(processes,task.id),snapshot=await tx.get(ref);
    if(!snapshot.exists())throw new Error('O processo foi excluído em outra sessão.');
    const current=snapshot.data().task as ProcessTask;
    const serverRemittances=current.remittances||[];
-   const routingIds=new Set([...serverRemittances.map(row=>row.id),...(current.auditLogs||[]).filter(row=>(row.action==='Responsáveis por função'||row.action==='Padronização de identificação'||row.action==='Edição de identificação'||row.action==='Conclusão registrada'||row.action==='Comentário excluído'||row.action==='Resposta excluída'||row.action==='Comentário Excluído'||row.action==='Resposta Excluída')).map(row=>row.id)]);
    const preserveCompletion=current.completionRegistration&&payload.task.completionRegistration?.registeredAt!==current.completionRegistration.registeredAt?{completionRegistration:current.completionRegistration,currentStageId:current.currentStageId,currentStageStartedAt:current.currentStageStartedAt,currentStageDeadlineAt:current.currentStageDeadlineAt,timers:current.timers,history:current.history}:{};
-   const auditLogs=[...(current.auditLogs||[]).filter(row=>routingIds.has(row.id)),...(payload.task.auditLogs||[]).filter(row=>!routingIds.has(row.id))];
-   const commentUpdates=mergeDeletedProcessComments(current,payload.task);
-   tx.update(ref,{...payload,task:clean({...payload.task,...preserveCompletion,taskName:current.taskName,processNumber:current.processNumber,standardProcessNumber:current.standardProcessNumber,workflowParticipants:current.workflowParticipants,...(serverRemittances.length?{remittances:serverRemittances}:{}),...commentUpdates,auditLogs})});
+   // Cada sessão aplica SOMENTE os campos que editou a partir do snapshot lido.
+   // Valores financeiros atualizados por outro dispositivo nunca são substituídos
+   // por uma cópia antiga de Simulação, Distrato, Revisão ou Cancelamento ADM.
+   const reconciled=baseline?reconcileProcessFields(baseline,payload.task,current):payload.task;
+   const deletedCommentIds=[...new Set([...(current.deletedCommentIds||[]),...(payload.task.deletedCommentIds||[])])];
+   const incomingComments=baseline
+    ?{...payload.task,comments:reconcileProcessComments(
+      baseline.comments||[],payload.task.comments||[],current.comments||[],deletedCommentIds,
+     ),deletedCommentIds}
+    :payload.task;
+   const commentUpdates=baseline
+    ?mergeDeletedProcessComments(current,incomingComments)
+    :mergeDeletedProcessComments(current,payload.task);
+   // Comentários e auditorias são eventos históricos: anexar os novos por ID
+   // sem descartar os inseridos por outras sessões enquanto o editor estava aberto.
+   const seenAudits=new Set<string>();
+   const auditLogs=[...(payload.task.auditLogs||[]),...(current.auditLogs||[])]
+    .filter(row=>{if(seenAudits.has(row.id))return false;seenAudits.add(row.id);return true;});
+   const result=clean({...reconciled,...preserveCompletion,
+    taskName:current.taskName,processNumber:current.processNumber,
+    standardProcessNumber:current.standardProcessNumber,workflowParticipants:current.workflowParticipants,
+    ...(serverRemittances.length?{remittances:serverRemittances}:{}),
+    ...commentUpdates,auditLogs});
+   tx.update(ref,{...payload,task:result});
+   return result;
   });
  }else{
   return (await createProcessesWithIdentity([task],actor,true))[0];
