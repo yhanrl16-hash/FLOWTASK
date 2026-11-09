@@ -88,6 +88,21 @@ export const DistratoScreenTab: React.FC<DistratoScreenTabProps> = ({
     setTimeout(() => setSavedSuccess(false), 3000);
   };
 
+  /** Clique no montante: ir ao formulário de onde ele é calculado, sem sublinhado. */
+  const openAmountOrigin=(type:'paid'|'retention'|'net'|'iptu'|'costs')=>{
+    const id='distrato-'+(type==='paid'?'composition':type==='retention'?'retention':
+      type==='net'?'balance':type==='iptu'?'iptu':'costs')+'-'+task.id;
+    const target=document.getElementById(id);
+    target?.scrollIntoView({behavior:'smooth',block:'center'});
+    if(target instanceof HTMLElement)target.focus({preventScroll:true});
+  };
+  const clickable=(value:number,label:string,origin:'paid'|'retention'|'net'|'iptu'|'costs',prefix='')=>
+    <button type="button" title={'Ver origem: '+label} aria-label={'Abrir origem do cálculo de '+label}
+      onClick={()=>openAmountOrigin(origin)}
+      className="cursor-pointer rounded px-1 text-inherit no-underline transition-colors hover:bg-indigo-500/10 hover:text-indigo-600 focus-visible:outline focus-visible:outline-2 focus-visible:outline-indigo-500">
+      {prefix}{formatBRL(value)}
+    </button>;
+
   const quickPcts = [10, 20, 30, 50, 75, 100];
 
   return (
@@ -148,7 +163,7 @@ export const DistratoScreenTab: React.FC<DistratoScreenTabProps> = ({
             </div>
           </div>
           <div className="text-2xl font-bold text-slate-900">
-            {formatBRL(totals.totalPaidAmount)}
+            {clickable(totals.totalPaidAmount,'total pago','paid')}
           </div>
           <p className="text-xs text-slate-500 mt-1">
             Principal + Juros + Correção + Acréscimos - Descontos
@@ -166,7 +181,7 @@ export const DistratoScreenTab: React.FC<DistratoScreenTabProps> = ({
             </div>
           </div>
           <div className="text-2xl font-bold text-amber-700">
-            - {formatBRL(totals.calculatedRetentionAmount)}
+            {clickable(totals.calculatedRetentionAmount,'retenção','retention','- ')}
           </div>
           <p className="text-xs text-amber-700/80 mt-1">
             Retenção de {retentionPct}% aplicada sobre o total pago
@@ -184,7 +199,7 @@ export const DistratoScreenTab: React.FC<DistratoScreenTabProps> = ({
             </div>
           </div>
           <div className="text-2xl font-bold text-emerald-700">
-            {formatBRL(totals.totalToReceive)}
+            {clickable(totals.totalToReceive,'restituição líquida','net')}
           </div>
           <p className="text-xs text-emerald-700/80 mt-1">
             Valor líquido final disponível para devolução ao cliente
@@ -217,11 +232,11 @@ export const DistratoScreenTab: React.FC<DistratoScreenTabProps> = ({
         <div className="flex items-center gap-6 mt-3 text-xs text-slate-600">
           <div className="flex items-center gap-1.5">
             <div className="w-3 h-3 rounded-sm bg-emerald-500" />
-            <span>Restituição Líquida ({formatBRL(totals.totalToReceive)})</span>
+            <span>Restituição Líquida ({clickable(totals.totalToReceive,'restituição líquida','net')})</span>
           </div>
           <div className="flex items-center gap-1.5">
             <div className="w-3 h-3 rounded-sm bg-amber-500" />
-            <span>Retenção Retida ({formatBRL(totals.calculatedRetentionAmount)})</span>
+            <span>Retenção Retida ({clickable(totals.calculatedRetentionAmount,'retenção','retention')})</span>
           </div>
         </div>
       </div>
@@ -229,7 +244,7 @@ export const DistratoScreenTab: React.FC<DistratoScreenTabProps> = ({
       {/* Formulário Interativo de Valores e Retenção */}
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
         {/* Painel Esquerdo: Composição dos Pagamentos */}
-        <div className="bg-white rounded-xl border border-slate-200 p-5 shadow-xs space-y-4">
+        <div id={'distrato-composition-'+task.id} tabIndex={-1} className="scroll-mt-24 bg-white rounded-xl border border-slate-200 p-5 shadow-xs space-y-4">
           <h4 className="text-sm font-bold text-slate-800 flex items-center gap-2 border-b border-slate-100 pb-2">
             <DollarSign className="w-4 h-4 text-indigo-600" />
             Composição das Parcelas Pagas pelo Cliente
@@ -329,7 +344,7 @@ export const DistratoScreenTab: React.FC<DistratoScreenTabProps> = ({
         </div>
 
         {/* Painel Direito: Parâmetros de Retenção & Notas */}
-        <div className="bg-white rounded-xl border border-slate-200 p-5 shadow-xs space-y-4">
+        <div id={'distrato-retention-'+task.id} tabIndex={-1} className="scroll-mt-24 bg-white rounded-xl border border-slate-200 p-5 shadow-xs space-y-4">
           <h4 className="text-sm font-bold text-slate-800 flex items-center gap-2 border-b border-slate-100 pb-2">
             <Percent className="w-4 h-4 text-amber-600" />
             Parâmetros de Retenção Contratual
@@ -377,32 +392,32 @@ export const DistratoScreenTab: React.FC<DistratoScreenTabProps> = ({
           </div>
 
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-            <label className="text-xs font-semibold text-slate-700">IPTU em aberto (R$)
+            <label id={'distrato-iptu-'+task.id} tabIndex={-1} className="scroll-mt-24 text-xs font-semibold text-slate-700">IPTU em aberto (R$)
               <input type="number" min="0" step="0.01" value={outstandingIptu}
                 onChange={e => setOutstandingIptu(Math.max(0, Number(e.target.value) || 0))}
                 className="mt-1 w-full rounded-lg border border-slate-300 p-2" />
             </label>
-            <label className="text-xs font-semibold text-slate-700">Custas da venda em aberto (R$)
+            <label id={'distrato-costs-'+task.id} tabIndex={-1} className="scroll-mt-24 text-xs font-semibold text-slate-700">Custas da venda em aberto (R$)
               <input type="number" min="0" step="0.01" value={outstandingSaleCosts}
                 onChange={e => setOutstandingSaleCosts(Math.max(0, Number(e.target.value) || 0))}
                 className="mt-1 w-full rounded-lg border border-slate-300 p-2" />
             </label>
           </div>
-          <div className="bg-slate-50 rounded-lg p-3 border border-slate-200 text-xs space-y-1.5">
+          <div id={'distrato-balance-'+task.id} tabIndex={-1} className="scroll-mt-24 bg-slate-50 rounded-lg p-3 border border-slate-200 text-xs space-y-1.5">
             <div className="flex justify-between text-slate-600">
               <span>Total Base Calculado:</span>
-              <span className="font-semibold">{formatBRL(totals.totalPaidAmount)}</span>
+              <span className="font-semibold">{clickable(totals.totalPaidAmount,'total pago','paid')}</span>
             </div>
             <div className="flex justify-between text-amber-700 font-medium">
               <span>Retenção ({retentionPct}%):</span>
-              <span>- {formatBRL(totals.calculatedRetentionAmount)}</span>
+              <span>{clickable(totals.calculatedRetentionAmount,'retenção','retention','- ')}</span>
             </div>
-            <div className="flex justify-between text-rose-700"><span>IPTU em aberto:</span><span>- {formatBRL(outstandingIptu)}</span></div>
-            <div className="flex justify-between text-rose-700"><span>Custas da venda em aberto:</span><span>- {formatBRL(outstandingSaleCosts)}</span></div>
-            {totals.balanceDueAmount > 0 && <p className="text-rose-700 font-bold">Saldo devedor para análise: {formatBRL(totals.balanceDueAmount)}</p>}
+            <div className="flex justify-between text-rose-700"><span>IPTU em aberto:</span><span>{clickable(outstandingIptu,'IPTU em aberto','iptu','- ')}</span></div>
+            <div className="flex justify-between text-rose-700"><span>Custas da venda em aberto:</span><span>{clickable(outstandingSaleCosts,'custas da venda','costs','- ')}</span></div>
+            {totals.balanceDueAmount > 0 && <p className="text-rose-700 font-bold">Saldo devedor para análise: {clickable(totals.balanceDueAmount,'saldo devedor','net')}</p>}
             <div className="pt-1.5 border-t border-slate-200 flex justify-between text-emerald-700 font-bold text-sm">
               <span>Saldo a Restituir ao Titular:</span>
-              <span>{formatBRL(totals.totalToReceive)}</span>
+              <span>{clickable(totals.totalToReceive,'restituição líquida','net')}</span>
             </div>
           </div>
 

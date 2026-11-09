@@ -1,6 +1,6 @@
 import type { ProcessTask } from '../types';
 import {buildFinancialSummary} from './financialSummary';
-import {enrichProcessCommentFields} from './commentProcessBindings';
+import {canonicalCommentRefund,deriveProcessCommentSchedule,enrichProcessCommentFields} from './commentProcessBindings';
 
 export const FINANCIAL_COMMENT_TEMPLATES: { id: string; title: string; template: string }[] = [
   {
@@ -89,19 +89,11 @@ const dateBR=(s:string)=>{const m=/^(\d{4})-(\d{2})-(\d{2})/.exec(s);return m?m[
 export function financialCommentValues(task:ProcessTask):Record<string,string> {
  const a=task.agreementData, d=task.adminCancellationData,bank=a?.clientBankDetails;
  const installments=a?.applicantInstallments?.length?a.applicantInstallments:undefined;
- const count=installments?.length||d?.refundInstallmentsCount||a?.installmentsCount||0;
- // Os comentários automáticos usam os dados financeiros atuais do processo.
- // Valor de pagamento explicitamente registrado tem prioridade sobre a simulação.
- const hasRefundBase=task.category!=='Acordo Jurídico' && Boolean(
-   d?.refundBaseAmount!==undefined || d?.provisionedAmount!==undefined ||
-   task.distratoData?.totalToReceive!==undefined
- );
- const calculated=hasRefundBase?buildFinancialSummary(task).provisioned:undefined;
- const total=task.payment?.amount ?? (task.category==='Acordo Jurídico'
-   ?a?.netAmountToReceive
-   :calculated ?? d?.provisionedRefundAmount ?? d?.provisionedAmount ?? task.distratoData?.totalToReceive);
- const amount=typeof total==='number'&&Number.isFinite(total)&&total>=0?total:undefined;
- const detail=installments?.map(i=>'PARC. '+i.number+': '+dateBR(i.dueDate)+' DE R$ '+money(i.amount)).join('; ') || bank?.installmentsSummary || '';
+ const saved=deriveProcessCommentSchedule(task);
+ const count=saved.warning?0:(saved.count||installments?.length||d?.refundInstallmentsCount||a?.installmentsCount||0);
+ // A fonte do valor é a mesma usada no demonstrativo financeiro do Resumo.
+ const amount=canonicalCommentRefund(task);
+ const detail=saved.warning?'':(saved.description||installments?.map(i=>'PARC. '+i.number+(i.dueDate?' · VENC. '+dateBR(i.dueDate):'')+' DE R$ '+money(i.amount)).join('; ') || bank?.installmentsSummary || '');
  const bankDetails=bank?[bank.bankName,bank.agency?'AG. '+bank.agency:'',bank.accountNumber?'CONTA '+bank.accountNumber:'',bank.pixKey?'PIX '+bank.pixKey:''].filter(Boolean).join(', '):[task.payment?.bank,task.payment?.agency?'AG. '+task.payment.agency:'',task.payment?.account?'CONTA '+task.payment.account:''].filter(Boolean).join(', ');
  const year=d?.iptuYearsDescription||a?.iptuPaymentPeriod||a?.iptuPeriod||'';
  return enrichProcessCommentFields(task,{
@@ -122,6 +114,49 @@ export function financialCommentValues(task:ProcessTask):Record<string,string> {
  'QUADRA DE DESTINO':'','LOTE DE DESTINO':'','LOTEAMENTO DE DESTINO':'',
  'NÚMERO DO PROCESSO JUDICIAL':'','NÚMERO DO PROCESSO':''
  });
+}
+
+/**
+ * Modelos de comentários financeiros não devem obrigar a inserir novamente
+ * campos opcionais. Se não houver cronograma/período, omitir SOMENTE a frase
+ * correspondente, preservando valor líquido, titular, imóvel e outras fontes.
+ */
+export function renderProcessFinancialComment(
+ template:string,values:Record<string,string>,options:{hasDueDates?:boolean}={}
+):{text:string;missing:string[];omitted:string[]}{
+ let prepared=template;
+ const omitted:string[]=[];
+ const absent=(key:string)=>!values[key]?.trim();
+ if(absent('QUANTIDADE')){
+  prepared=prepared.replace(/,\s*EM \[QUANTIDADE\]\s*\(\[QUANTIDADE POR EXTENSO\]\)\s*PARCELA\(S\),?\s*COM OS VENCIMENTOS:\s*\[DESCRIÇÃO DAS PARCELAS\]\.?/gi,'.');
+  prepared=prepared.replace(/,?\s*EM \[QUANTIDADE\]\s*\(\[QUANTIDADE POR EXTENSO\]\)\s*PARCELA\(S\)\.?/gi,'.');
+  omitted.push('Parcelamento não cadastrado');
+ }else if(absent('DESCRIÇÃO DAS PARCELAS')){
+  prepared=prepared.replace(/,?\s*COM OS VENCIMENTOS:\s*\[DESCRIÇÃO DAS PARCELAS\]/gi,'');
+  omitted.push('Datas ou valores das parcelas não cadastrados');
+ }else if(options.hasDueDates===false){
+  prepared=prepared.replace(/COM OS VENCIMENTOS:/gi,'COM OS VALORES POR PARCELA:');
+  omitted.push('Vencimentos ainda não registrados; preservados apenas os valores das parcelas');
+ }
+ if(absent('ANO/PERÍODO')){
+  prepared=prepared.replace(/\s*ANO\s*\[ANO\/PERÍODO\]/gi,'');
+  prepared=prepared.replace(/\s*,?\s*REF\.\s*ANO\s*\[ANO\/PERÍODO\]/gi,'');
+  omitted.push('Exercício de IPTU não informado');
+ }
+ if(absent('PARCELAS DESTINADAS AO IPTU/TAXAS')){
+  prepared=prepared.replace(/\s*,?\s*PARCELAS DESTINADAS AO IPTU\/TAXAS:\s*\[PARCELAS DESTINADAS AO IPTU\/TAXAS\][,.]?/gi,'.');
+  omitted.push('Destinação ao IPTU sem valor calculado');
+ }
+ if(absent('PARCELAS DESTINADAS AO TITULAR')){
+  prepared=prepared.replace(/\s*(?:AS DEMAIS PARCELAS:\s*\[PARCELAS DESTINADAS AO TITULAR\][,]?\s*SERÃO [^.!?]+[.!?]|PARCELAS DESTINADAS AO TITULAR:\s*\[PARCELAS DESTINADAS AO TITULAR\][.!?]?)/gi,'');
+  omitted.push('Destinação ao titular ainda não calculada');
+ }
+ if(absent('PARCELAS DESTINADAS À AMORTIZAÇÃO')){
+  prepared=prepared.replace(/AS DEMAIS PARCELAS:\s*\[PARCELAS DESTINADAS À AMORTIZAÇÃO\],?\s*SERÃO [^.!?]+[.!?]/gi,'');
+ }
+ prepared=prepared.replace(/\.{2,}/g,'.').replace(/\s+([,.])/g,'$1').replace(/,\s*\./g,'.');
+ const result=renderFinancialComment(prepared,values);
+ return {...result,omitted};
 }
 export function renderFinancialComment(template:string,values:Record<string,string>):{text:string;missing:string[]} {
  const missing:string[]=[];

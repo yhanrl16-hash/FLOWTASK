@@ -24,8 +24,10 @@ assert.match(generateOfficialProcessComment(changed),/CUSTAS: R\$\s*150,00/);
 
 const explicit={...changed,payment:{amount:700.15}} as ProcessTask;
 const explicitValues=financialCommentValues(explicit);
-assert.equal(explicitValues['VALOR TOTAL'],'700,15');
-assert.equal(explicitValues['VALOR POR EXTENSO'],moneyWords(700.15));
+assert.equal(explicitValues['VALOR TOTAL'],'850,00',
+ 'Uma quantia isolada de Pagamentos não pode substituir a restituição calculada no Resumo');
+assert.equal(explicitValues['VALOR POR EXTENSO'],moneyWords(850));
+assert.equal(explicit.payment?.amount,700.15,'O registro de pagamento original deve ser preservado');
 
 const historical='COMENTÁRIO REVISADO POR UM OPERADOR: REEMBOLSO R$ 950,00.';
 assert.equal(resolveOfficialProcessComment({...changed,generatedProcessComment:historical},generateOfficialProcessComment(changed)),historical,

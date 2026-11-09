@@ -1,0 +1,21 @@
+import assert from 'node:assert/strict';
+import {readFileSync} from 'node:fs';
+import {adminDraftSourceVersion} from '../src/utils/adminDraftSourceVersion';
+import {draftStorageKey} from '../src/hooks/useSessionDraftState';
+
+const first={iptuPendingAmount:200,inspectionCost:60,refundBaseAmount:800,iptuRevenueItems:[],costRevenueItems:[{id:'c1',description:'Cartório',period:'2026',amount:20,discountFromRefund:true}]};
+const changed={...first,costRevenueItems:[{...first.costRevenueItems[0],amount:40}]};
+const version=adminDraftSourceVersion(first);
+assert.equal(adminDraftSourceVersion({...first}),version,'Versão estável para reabrir o mesmo processo');
+assert.notEqual(adminDraftSourceVersion(changed),version,'Editar a mesma custa deve invalidar o rascunho anterior');
+assert.notEqual(adminDraftSourceVersion({...first,iptuPendingAmount:0}),version,'Alterar IPTU deve invalidar o rascunho anterior');
+assert.notEqual(adminDraftSourceVersion(first,{paidPrincipalAmount:1000}),version,'Alterar o distrato também invalida rascunhos que dependem da restituição');
+assert.notEqual(adminDraftSourceVersion(undefined),version,'Processos sem dados não devem reutilizar rascunhos com valores');
+const scope=(v:string)=>'admin-cancellation:p1:'+v;
+assert.notEqual(draftStorageKey('uid',scope(version),'inspectionCost'),draftStorageKey('uid',scope(adminDraftSourceVersion(changed)),'inspectionCost'));
+const admin=readFileSync('src/components/CancelamentoAdminTab.tsx','utf8');
+assert.match(admin,/adminDraftSourceVersion\(task\.adminCancellationData,task\.distratoData,task\.agreementData\)/,'O formulário administrativo deve respeitar todos os dados contratuais gravados');
+assert.match(admin,/clearSessionDraftScope\(userId,draftScope\)/,'O salvamento regular continua limpando o rascunho atual');
+const simulation=readFileSync('src/components/ProcessSimulationFinancialEditor.tsx','utf8');
+assert.match(simulation,/onSave\(task\.id,source\.id,amount,source\.amount\)/,'Editor transmite o valor original para detecção de conflitos');
+console.log('Rascunhos financeiros: uma única revisão por processo, invalidação ao mudar a origem e auditoria do valor anterior OK.');
