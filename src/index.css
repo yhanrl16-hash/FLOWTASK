@@ -2022,3 +2022,77 @@ body { margin: 0; }
   color:#172033 !important;
   -webkit-text-fill-color:#172033 !important;
 }
+
+
+/* FLOWTASK — MODO CORRENTE: CONTRASTE DAS CONFIGURAÇÕES DE ETAPAS.
+   O modal é propositalmente claro. Não permitir que o tema Glassy escuro
+   aplique sua paleta de textos claros em campos e caixas de superfície branca. */
+.flowtask-app .ft-stage-manager-modal {
+  background:#fff !important;
+  background-color:#fff !important;
+  color:#172033 !important;
+  color-scheme:light !important;
+  opacity:1 !important;
+}
+.flowtask-app .ft-stage-manager-modal :is(.bg-white,.bg-slate-50,.bg-slate-100):not(button):not(input):not(textarea):not(select) {
+  background-color:#fff !important;
+  color:#172033 !important;
+}
+.flowtask-app .ft-stage-manager-modal :is(h1,h2,h3,h4,h5,h6,label,legend,p,span,strong,small):is(
+  .text-white,.text-slate-100,.text-slate-200,.text-slate-300,.text-slate-400,
+  .text-slate-500,.text-slate-600,.text-slate-700,.text-slate-800,.text-slate-900
+) {
+  color:#334155 !important;
+  -webkit-text-fill-color:#334155 !important;
+}
+.flowtask-app .ft-stage-manager-modal :is(input.ft-stage-manager-field,select.ft-stage-manager-field) {
+  background:#fff !important;
+  background-color:#fff !important;
+  color:#111827 !important;
+  -webkit-text-fill-color:#111827 !important;
+  border:1px solid #94a3b8 !important;
+  color-scheme:light !important;
+  opacity:1 !important;
+}
+.flowtask-app .ft-stage-manager-modal input.ft-stage-manager-field::placeholder {
+  color:#475569 !important;
+  -webkit-text-fill-color:#475569 !important;
+  opacity:1 !important;
+}
+.flowtask-app .ft-stage-manager-modal select.ft-stage-manager-field option {
+  background-color:#fff !important;
+  color:#111827 !important;
+  -webkit-text-fill-color:#111827 !important;
+}
+.flowtask-app .ft-stage-manager-modal :is(input.ft-stage-manager-field,select.ft-stage-manager-field):focus-visible {
+  outline:2px solid #4f46e5 !important;
+  outline-offset:2px !important;
+}
+.flowtask-app .ft-stage-manager-modal .ft-stage-manager-extra-groups {
+  color:#334155 !important;
+  -webkit-text-fill-color:#334155 !important;
+}
+.flowtask-app .ft-stage-manager-modal .ft-stage-manager-extra-groups :is(label,legend) {
+  color:#334155 !important;
+  -webkit-text-fill-color:#334155 !important;
+  opacity:1 !important;
+}
+.flowtask-app .ft-stage-manager-modal button:disabled,
+.flowtask-app .ft-stage-manager-modal input:disabled,
+.flowtask-app .ft-stage-manager-modal select:disabled {
+  cursor:not-allowed;
+}
+.flowtask-app .ft-stage-manager-modal button.bg-indigo-700,
+.flowtask-app .ft-stage-manager-modal button.bg-indigo-600,
+.flowtask-app .ft-stage-manager-modal button.bg-slate-800 {
+  color:#fff !important;
+  -webkit-text-fill-color:#fff !important;
+}
+.flowtask-app .ft-stage-manager-modal button.bg-indigo-700:not(:disabled),
+.flowtask-app .ft-stage-manager-modal button.bg-indigo-600:not(:disabled) {
+  background:#4338ca !important;
+}
+.flowtask-app .ft-stage-manager-modal button.bg-slate-800 {
+  background:#1e293b !important;
+}
+.flowtask-app .ft-stage-manager-modal input[type="checkbox"] {accent-color:#4338ca;}
