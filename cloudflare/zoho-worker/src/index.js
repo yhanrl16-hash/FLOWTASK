@@ -341,7 +341,25 @@ async function api(request,env,path) {
    const token=await accessToken(env,uid,conn);
    const url='https://'+REGIONS[conn.accounts_host]+'/api/v2/'+encodeURIComponent(resourceId);
    const headers={Authorization:'Zoho-oauthtoken '+token,'Content-Type':'application/x-www-form-urlencoded'};
-   const criteria='"Chave"="'+key+'"';
+   // Use o cabeçalho EXATO da aba, pois a Zoho pode diferenciar 'Chave' de 'CHAVE'.
+   // Esta leitura é somente diagnóstica e nunca autoriza atualização sem Chave única.
+   const probe=await fetch(url,{
+    method:'POST',headers,redirect:'manual',
+    body:new URLSearchParams({method:'worksheet.records.fetch',worksheet_name:worksheet,
+      header_row:String(headerRow),records_start_index:'1',count:'1'})
+   });
+   if(!probe.ok)throw error(502,'Não foi possível conferir os cabeçalhos da aba Zoho (HTTP '+probe.status+'). Nenhuma célula alterada.');
+   const probeText=await probe.text();
+   if(probeText.length>250000)throw error(413,'Cabeçalhos Zoho excederam o limite de consulta.');
+   let probeData;try{probeData=JSON.parse(probeText);}catch{throw error(502,'A Zoho não retornou cabeçalhos válidos.');}
+   if(probeData.status!=='success'||!Array.isArray(probeData.records)||probeData.records.length===0)
+    throw error(409,'Não foi possível identificar a coluna Chave: verifique a aba e a linha de cabeçalho configuradas.');
+   const normalizeHeader=value=>String(value).normalize('NFD').replace(/[\u0300-\u036f]/g,'').trim().toUpperCase();
+   const keyHeaders=Object.keys(probeData.records[0]).filter(name=>normalizeHeader(name)==='CHAVE');
+   if(keyHeaders.length!==1)throw error(409,'A aba deve ter uma única coluna Chave na linha de cabeçalho configurada.');
+   const actualKeyColumn=keyHeaders[0];
+   if(/["\\\x00-\x1f]/.test(actualKeyColumn))throw error(409,'Cabeçalho Chave contém caracteres incompatíveis com critérios Zoho.');
+   const criteria='"'+actualKeyColumn+'"="'+key+'"';
    const query=await fetch(url,{
      method:'POST',headers,redirect:'manual',
      body:new URLSearchParams({method:'worksheet.records.fetch',worksheet_name:worksheet,header_row:String(headerRow),
