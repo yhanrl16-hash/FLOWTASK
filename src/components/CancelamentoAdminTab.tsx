@@ -242,7 +242,7 @@ export const CancelamentoAdminTab: React.FC<CancelamentoAdminTabProps> = ({
   onInsertCommentIntoTask,
   onNavigateToSource,
 }) => {
-  const draftScope=`admin-cancellation:${task.id}:${adminDraftSourceVersion(task.adminCancellationData)}`;
+  const draftScope=`admin-cancellation:${task.id}:${adminDraftSourceVersion(task.adminCancellationData,task.distratoData,task.agreementData)}`;
   const initial = task.adminCancellationData || {
     inspectionCost: 450,
     inspectionPhotoDate: new Date(Date.now() - 35 * 24 * 3600 * 1000).toISOString().split('T')[0], // Exemplo vencida (35 dias)
