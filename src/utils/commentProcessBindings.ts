@@ -1,6 +1,7 @@
 import type {ProcessTask} from '../types';
 import {buildFinancialSummary} from './financialSummary';
 import {resolvePaymentAllocations} from './paymentAllocations';
+import {integerExtenso} from './commentInstallments';
 
 const normalize=(value:string)=>value.normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/[^a-zA-Z0-9]/g,'').toUpperCase();
 const dateBR=(value:string)=>{const m=/^(\d{4})-(\d{2})-(\d{2})/.exec(value);return m?m[3]+'/'+m[2]+'/'+m[1]:value;};
@@ -60,7 +61,7 @@ export function enrichProcessCommentFields(task:ProcessTask,base:Record<string,s
  fill('DESCRIÇÃO DAS PARCELAS',findProcessCommentValue(task,'DESCRIÇÃO DAS PARCELAS','CRONOGRAMA DE PAGAMENTO'));
  if(realCount>0&&(!result['QUANTIDADE']||result['QUANTIDADE']==='0')){
   result['QUANTIDADE']=String(realCount);
-  // QUANTIDADE POR EXTENSO permanece calculada no módulo financeiro.
+  fill('QUANTIDADE POR EXTENSO',integerExtenso(realCount).toUpperCase());
  }
  return result;
 }
