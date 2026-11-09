@@ -60,7 +60,7 @@ function SourceRow({source,task,canEdit,onSave,onNavigate}:{
     Salvar
    </button>
   </div>
-  {saved&&<span role="status" className="text-xs text-emerald-800">Valor atualizado na origem do processo.</span>}
+  {saved&&<span role="status" className="text-xs text-emerald-800">Alteração registrada no processo. A confirmação da nuvem é acompanhada pelo status de sincronização.</span>}
   {error&&<span role="alert" className="text-xs font-semibold text-rose-800">{error}</span>}
  </div>;
 }
@@ -84,7 +84,7 @@ export function ProcessSimulationFinancialEditor({task,canEdit,onSaveSourceValue
    const result=onAddSourceItem(task.id,{kind:type,description,period,amount:value,year:parsedYear,discountFromRefund:discount});
    if(!result){setError('Não foi possível registrar o lançamento no processo. Confira permissões e sincronização.');return;}
    setDescription('');setPeriod('');setYear('');setAmount('');setError('');
-   setMessage('Lançamento criado na origem do processo.');
+   setMessage('Lançamento registrado na origem. A confirmação da nuvem ocorre pela sincronização do processo.');
   }catch(e){setError(e instanceof Error?e.message:'Lançamento inválido.');}
  };
  return <section aria-label="Valores vinculados à origem financeira do processo" className="space-y-4 rounded-xl border border-indigo-300 bg-white p-4">
