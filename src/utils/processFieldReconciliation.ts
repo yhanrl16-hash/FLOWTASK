@@ -38,6 +38,6 @@ function reconcile(previous:unknown,edited:unknown,server:unknown,path:string[])
  throw new ProcessFieldConflictError(path.join('.')||'processo');
 }
 /** Mescla uma cópia local salva com o processo mais recente sem perder outras edições. */
-export function reconcileProcessFields<T extends Record<string,unknown>>(previous:T,edited:T,server:T):T {
+export function reconcileProcessFields<T extends object>(previous:T,edited:T,server:T):T {
  return reconcile(previous,edited,server,[]) as T;
 }
