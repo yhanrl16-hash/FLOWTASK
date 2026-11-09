@@ -8,8 +8,10 @@ const BASE = 'https://flowtask-zoho-api.yhanrl16.workers.dev';
 const REGIONS = {
   'accounts.zoho.com':'sheet.zoho.com','accounts.zoho.eu':'sheet.zoho.eu',
   'accounts.zoho.in':'sheet.zoho.in','accounts.zoho.com.au':'sheet.zoho.com.au',
-  'accounts.zoho.ca':'sheet.zoho.ca','accounts.zoho.com.cn':'sheet.zoho.com.cn',
-  'accounts.zoho.jp':'sheet.zoho.jp','accounts.zoho.sa':'sheet.zoho.sa'
+  'accounts.zohocloud.ca':'sheet.zohocloud.ca','accounts.zoho.com.cn':'sheet.zoho.com.cn',
+  'accounts.zoho.jp':'sheet.zoho.jp','accounts.zoho.sa':'sheet.zoho.sa',
+  'accounts.zoho.uk':'sheet.zoho.uk','accounts.zoho.ae':'sheet.zoho.ae',
+  'accounts.zoho.sg':'sheet.zoho.sg'
 };
 const encoder = new TextEncoder();
 const decode = value => JSON.parse(new TextDecoder().decode(Uint8Array.from(atob(value.replace(/-/g,'+').replace(/_/g,'/')),c=>c.charCodeAt(0))));
