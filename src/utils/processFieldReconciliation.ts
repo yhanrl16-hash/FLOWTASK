@@ -41,3 +41,28 @@ function reconcile(previous:unknown,edited:unknown,server:unknown,path:string[])
 export function reconcileProcessFields<T extends object>(previous:T,edited:T,server:T):T {
  return reconcile(previous,edited,server,[]) as T;
 }
+
+/**
+ * Comentários são identificados por ID. Uma atualização financeira vinda de
+ * um dispositivo antigo não pode remover comentários criados em outro.
+ * Exclusões explícitas são determinadas pelos tombstones deletedCommentIds.
+ */
+export function reconcileProcessComments<T extends {id:string}>(
+ previous:readonly T[],edited:readonly T[],server:readonly T[],deletedIds:readonly string[],
+):T[]{
+ const removed=new Set(deletedIds);
+ const before=new Map(previous.map(item=>[item.id,item]));
+ const live=new Map(server.map(item=>[item.id,item]));
+ const output:T[]=[];
+ const seen=new Set<string>();
+ for(const entry of [...edited,...server]){
+  if(seen.has(entry.id)||removed.has(entry.id))continue;
+  seen.add(entry.id);
+  const old=before.get(entry.id),incoming=edited.find(item=>item.id===entry.id),current=live.get(entry.id);
+  if(!incoming){if(current)output.push(current);continue;}
+  if(!old){output.push(current?reconcile(undefined,incoming,current,['comments',entry.id]) as T:incoming);continue;}
+  if(!current)throw new ProcessFieldConflictError('comments.'+entry.id);
+  output.push(reconcile(old,incoming,current,['comments',entry.id]) as T);
+ }
+ return output;
+}
