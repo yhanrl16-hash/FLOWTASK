@@ -1,5 +1,6 @@
 import type { ProcessTask } from '../types';
 import {buildFinancialSummary} from './financialSummary';
+import {enrichProcessCommentFields} from './commentProcessBindings';
 
 export const FINANCIAL_COMMENT_TEMPLATES: { id: string; title: string; template: string }[] = [
   {
@@ -103,7 +104,7 @@ export function financialCommentValues(task:ProcessTask):Record<string,string> {
  const detail=installments?.map(i=>'PARC. '+i.number+': '+dateBR(i.dueDate)+' DE R$ '+money(i.amount)).join('; ') || bank?.installmentsSummary || '';
  const bankDetails=bank?[bank.bankName,bank.agency?'AG. '+bank.agency:'',bank.accountNumber?'CONTA '+bank.accountNumber:'',bank.pixKey?'PIX '+bank.pixKey:''].filter(Boolean).join(', '):[task.payment?.bank,task.payment?.agency?'AG. '+task.payment.agency:'',task.payment?.account?'CONTA '+task.payment.account:''].filter(Boolean).join(', ');
  const year=d?.iptuYearsDescription||a?.iptuPaymentPeriod||a?.iptuPeriod||'';
- return {
+ return enrichProcessCommentFields(task,{
  'QUADRA':task.quadra||'', 'LOTE':task.lote||'', 'LOTEAMENTO':task.loteamento||task.enterprise||'',
  'NOME DO TITULAR':task.clientName||'', 'NOME DO(S) TITULAR(ES)':task.clientName||'',
  'CPF DO(S) TITULAR(ES)':task.clientDoc||'', 'ANO/PERÍODO':year,
