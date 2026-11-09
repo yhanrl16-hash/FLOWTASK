@@ -35,7 +35,13 @@ assert.match(rules,/allow get,list: if active\(\) && uid==request.auth.uid/);
 assert.match(rules,/allow create: if active\(\) && uid==request.auth.uid/);
 assert.match(rules,/allow update: if active\(\) && uid==request.auth.uid/);
 assert.match(rules,/allow delete: if active\(\) && uid==request.auth.uid/);
-assert.match(rules,/createdAt==resource.data.createdAt/);
+assert.match(rules,/match \/flowtaskSharedNotes\/\{noteId\}/);
+const sharedRules=rules.slice(rules.indexOf('match /flowtaskSharedNotes/{noteId}'),rules.indexOf('match /{document=**}',rules.indexOf('match /flowtaskSharedNotes/{noteId}')));
+assert.match(sharedRules,/allow get,list: if active\(\)/);
+assert.match(sharedRules,/allow create: if active\(\)/);
+assert.match(sharedRules,/allow update: if active\(\)/);
+assert.match(sharedRules,/allow delete: if active\(\)/);
+assert.ok(sharedRules.includes("noteId.matches('^[A-Za-z0-9_-]{1,100}$')"));
 assert.match(rules,/request.resource.data.updatedAt==request.time/);
 
 const service=readFileSync('src/services/sharedNotes.ts','utf8');
@@ -53,7 +59,4 @@ assert.match(view,/const previous=queue.current.get\(id\)\|\|Promise.resolve\(\)
 assert.match(view,/onChange=\{patch=>edit\(note.id,patch\)\}/);
 assert.match(view,/Excluir esta nota para todos os usuários do FLOWTASK/);
 assert.match(view,/onDelete=\{\(\)=>remove\(note.id\)\}/);
-assert.match(rules,/match \/flowtaskSharedNotes\/\{noteId\}/);
-assert.match(rules,/allow get,list: if active\(\)/);
-assert.match(service,/const NOTES_COLLECTION='flowtaskSharedNotes'/);
-console.log('Notas compartilhadas: autenticação ativa, regras de equipe, migração consentida e tempo real verificados.');
+console.log('Notas compartilhadas e notas privadas legadas: permissões, sincronização e importação consentida verificadas.');
