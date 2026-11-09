@@ -5,6 +5,7 @@ import {buildFinancialSummary,FinancialSummarySource,FINANCIAL_SUMMARY_RULES} fr
 import {formatBRL} from '../utils/processCalculations';
 import {NewBadge} from './NewBadge';
 import {refundCostAlert} from '../utils/refundCostAlert';
+import {administrativeChargeSummary} from '../utils/administrativeCharges';
 import {resolvePaymentAllocations, updatePaymentAllocation} from '../utils/paymentAllocations';
 import type {PaymentAllocationKey,PaymentAllocationDetails,PaymentAllocations} from '../utils/paymentAllocations';
 type Props = {
@@ -63,9 +64,13 @@ export function FinancialSummary({source,paymentAllocations,onPaymentAllocations
  const baseOrigin:FinancialSourceTab=source.category==='Acordo Jurídico'?'acordo':
   typeof source.adminCancellationData?.refundBaseAmount==='number'?'admin':'distrato';
  const summary=buildFinancialSummary(source);
+ const iptuStatus=administrativeChargeSummary(source.adminCancellationData||{});
  const allocations=resolvePaymentAllocations({...source,paymentAllocations:paymentAllocations??source.paymentAllocations});
  const imported=summary.importedFinancials;
  if(imported)return <section aria-label="Valores financeiros informados no CSV" className="space-y-3 rounded-xl border border-blue-200 bg-white p-4">
+  {iptuStatus.unverifiedLegacyIptu&&<p role="alert" className="rounded-lg border border-amber-300 bg-amber-50 p-3 text-xs font-semibold text-amber-950">
+   IPTU agregado antigo de {formatBRL(iptuStatus.legacyIptuAmount)} sem lançamentos anuais confirmados. Os valores originalmente importados estão preservados, mas precisam de conferência antes do pagamento.
+  </p>}
   <h3 className="font-bold text-blue-950">Valores informados no CSV</h3>
   <p className="text-xs text-slate-600">Importação sem recálculo. Campos ausentes não representam zero. Ao alterar os campos financeiros, o resumo passa a usar as regras do sistema.</p>
   <table className="w-full text-sm"><tbody>{[['Valor do distrato',imported.distrato],['Total das custas informado',imported.costs],['Provisionado informado',imported.provisioned]].map(([label,value])=><tr key={String(label)} className="border-b"><th className="p-2 text-left">{label}</th><td className="p-2 text-right"> {typeof value==='number'?amountLink(value,String(label),'admin','todos'):label==='Provisionado informado'?(imported.provisionedStatus||'Não informado'):'Não informado'}</td></tr>)}</tbody></table>
@@ -75,6 +80,9 @@ export function FinancialSummary({source,paymentAllocations,onPaymentAllocations
  const costAlert=refundCostAlert(summary);
  const visibleRevenueGroups=summary.revenueGroups.filter(g=>Math.round(g.amount*100)!==0);
  return <section className="space-y-4 rounded-xl border border-blue-200 bg-white p-4 shadow-sm" aria-label="Resumo final de receitas e provisionado"><h3 className="text-base font-bold text-blue-950">Resumo final de receitas e restituição<NewBadge feature="revenue-provisioned-summary-v1" label="Resumo por receita e provisionado"/></h3>
+ {iptuStatus.unverifiedLegacyIptu&&<div role="alert" className="rounded-lg border border-amber-300 bg-amber-50 p-3 text-xs text-amber-950">
+  IPTU histórico de {formatBRL(iptuStatus.legacyIptuAmount)} ainda sem discriminação e não confirmado. Não está incluído nos encargos calculados; confira em Cancelamento ADM.
+ </div>}
  {costAlert.show&&<div role="alert" aria-live="polite" className="rounded-lg border-2 border-amber-400 bg-amber-50 p-3 text-sm text-amber-950">
   <strong>Atenção: valor total a restituir inferior às custas lançadas.</strong>
   <p className="mt-1">Restituição antes dos abatimentos: {formatBRL(costAlert.refund)}. Custas lançadas: {formatBRL(costAlert.costs)}. Diferença: {formatBRL(costAlert.difference)}.</p>
@@ -95,7 +103,7 @@ export function FinancialSummary({source,paymentAllocations,onPaymentAllocations
     </tr>
    </thead>
    <tbody>
-    {summary.allocationRows.slice(0,2).filter(item=>{const id=item.number===1?'iptu':'costs';return Math.round(item.amount*100)!==0||Boolean(allocations[id]?.paymentDate||allocations[id]?.paymentProcessNumber)||Boolean(onPaymentAllocationsChange);}).map(item=>{
+    {summary.allocationRows.slice(0,2).filter(item=>{const id=item.number===1?'iptu':'costs';return Math.round(item.amount*100)!==0||Boolean(allocations[id]?.paymentDate||allocations[id]?.paymentProcessNumber);}).map(item=>{
      const id:PaymentAllocationKey=item.number===1?'iptu':'costs';
      const label=item.number===1?'1ª parcela — IPTU':'2ª parcela — Custas';
      return <tr key={item.number} className="border-b border-slate-100">
