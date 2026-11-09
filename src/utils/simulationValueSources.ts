@@ -24,7 +24,7 @@ const fieldsA=[
  ['wasteFeeProportionalAmount','Taxa de lixo'],
  ['iptuAdminRate','Taxa administrativa de IPTU (%)']
 ] as const;
-const safe=(s:string)=>s.replace(/[^a-zA-Z0-9_-]/g,'');
+const safe=(s:string)=>s;
 /** Cada id aponta para um campo financeiro EXISTENTE do ProcessTask. Valores
  * calculados não estão nesta lista, porque não podem ser editados diretamente.
  */
@@ -72,7 +72,7 @@ export function simulationValueSources(task:ProcessTask):SimulationValueSource[]
  * Preserva colunas e lançamentos não editados.
  */
 export function applySimulationSourceValue(task:ProcessTask,id:string,value:number):ProcessTask{
- if(!Number.isFinite(value)||value<0||value>FINITE_MAX||Math.round(value*100)!==value*100&&Math.abs(value*100-Math.round(value*100))>0.000001)
+ if(!Number.isFinite(value)||value<0||value>FINITE_MAX||Math.abs(value*100-Math.round(value*100))>0.000001)
   throw new Error('Informe um valor positivo ou zero, com no máximo duas casas decimais.');
  const source=simulationValueSources(task).find(row=>row.id===id);
  if(!source)throw new Error('O campo não existe mais no processo. Recarregue antes de salvar.');
@@ -111,4 +111,22 @@ export function applySimulationSourceValue(task:ProcessTask,id:string,value:numb
  if(sourceList.filter(item=>item.id===entryId).length!==1)throw new Error('Lançamento ausente ou duplicado; nenhuma alteração efetuada.');
  const next=sourceList.map(item=>item.id===entryId?{...item,amount}:item);
  return {...task,adminCancellationData:{...admin,[key]:next}};
+}
+
+export type SimulationNewItem={kind:'iptu'|'cost'|'additional';description:string;period:string;amount:number;discountFromRefund?:boolean;year?:number};
+/** A inserção também é feita diretamente no campo do processo; nunca em lista
+ * local exclusiva da Simulação. */
+export function addSimulationSourceItem(task:ProcessTask,item:SimulationNewItem):ProcessTask{
+ if(!task.adminCancellationData)throw new Error('Cadastre o Cancelamento ADM antes de adicionar uma receita/custa.');
+ if(!item.description.trim()||item.description.length>140)throw new Error('Informe uma descrição de até 140 caracteres.');
+ if(!Number.isFinite(item.amount)||item.amount<=0||item.amount>FINITE_MAX||Math.abs(item.amount*100-Math.round(item.amount*100))>0.000001)
+  throw new Error('Informe um valor maior que zero com até duas casas decimais.');
+ if(item.year!==undefined&&(!Number.isInteger(item.year)||item.year<1900||item.year>2200))throw new Error('Ano de competência inválido.');
+ const admin=task.adminCancellationData;
+ const id='sim-'+Date.now()+'-'+Math.random().toString(36).slice(2,9);
+ const common={id,description:item.description.trim(),period:item.period.trim(),amount:Math.round(item.amount*100)/100,
+  ...(item.year?{year:item.year}:{})};
+ if(item.kind==='iptu')return {...task,adminCancellationData:{...admin,iptuRevenueItems:[...(admin.iptuRevenueItems||[]),{...common,useCalculationDate:false,calculationMode:'integral'}]}};
+ if(item.kind==='cost')return {...task,adminCancellationData:{...admin,costRevenueItems:[...(admin.costRevenueItems||[]),{...common,discountFromRefund:true}]}};
+ return {...task,adminCancellationData:{...admin,additionalRevenues:[...(admin.additionalRevenues||[]),{...common,discountFromRefund:item.discountFromRefund===true}]}};
 }
