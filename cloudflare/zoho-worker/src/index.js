@@ -302,23 +302,43 @@ async function api(request,env,path) {
      oldConditions.push([column,current]);
    }
    if(!oldConditions.length)return json({updated:false,key,columns:Object.keys(changes),reason:'already-current'});
+   // A Zoho admite no máximo 5 critérios aninhados: Chave + até 4 colunas.
+   // Ler e confirmar CADA lote; caso um lote falhe, não declarar sucesso global.
    const escape=x=>String(x).replace(/\\/g,'\\\\').replace(/"/g,'\\"');
-   const condition=criteria+oldConditions.map(([column,old])=>' and "'+escape(column)+'"="'+escape(old)+'"').join('');
-   const response=await fetch(url,{method:'POST',headers,redirect:'manual',
-     body:new URLSearchParams({method:'worksheet.records.update',worksheet_name:worksheet,header_row:String(headerRow),
-       criteria:condition,first_match_only:'false',is_case_sensitive:'true',data:JSON.stringify(updates)})});
-   if(!response.ok)throw error(502,'A Zoho não autorizou a atualização. Confira o escopo UPDATE.');
-   const raw=await response.text();if(raw.length>250000)throw error(413,'Resposta da atualização excedeu o limite.');
-   let update;try{update=JSON.parse(raw);}catch{throw error(502,'A Zoho retornou atualização inválida.');}
-   if(update.status!=='success'||Number(update.no_of_affected_rows)!==1)
-     throw error(409,'A Zoho não confirmou a atualização única; outro usuário pode ter editado a linha.');
-   const checked=await fetchExact();
-   for(const [column,value] of Object.entries(updates)){
-     const actual=Object.entries(checked).find(([header])=>normalize(header)===normalize(column));
-     if(!actual||String(actual[1]??'')!==value)
-       throw error(409,'A gravação foi solicitada, mas a confirmação de '+column+' divergiu. Revise a planilha antes de reenviar.');
+   let completed=0;
+   for(let start=0;start<oldConditions.length;start+=4){
+     const group=oldConditions.slice(start,start+4);
+     const latest=await fetchExact();
+     const groupUpdates={};
+     for(const [column,old] of group){
+       const current=Object.entries(latest).find(([header])=>normalize(header)===normalize(column));
+       if(!current||String(current[1]??'')!==old)
+        throw error(409,'A coluna '+column+' mudou na Zoho antes da gravação. '+completed+' lote(s) anteriores podem ter sido alterados; confira a planilha.');
+       groupUpdates[column]=updates[column];
+     }
+     const safe=group.filter(([,old])=>old.length>0&&!/["\\\r\n]/.test(old));
+     const condition=criteria+safe.map(([column,old])=>' and "'+escape(column)+'"="'+escape(old)+'"').join('');
+     const response=await fetch(url,{method:'POST',headers,redirect:'manual',
+       body:new URLSearchParams({method:'worksheet.records.update',worksheet_name:worksheet,header_row:String(headerRow),
+         criteria:condition,first_match_only:'false',is_case_sensitive:'true',data:JSON.stringify(groupUpdates)})});
+     if(!response.ok){
+       const raw=await response.text();let code='indisponível';
+       try{const info=JSON.parse(raw);const candidate=String(info.error_code??info.code??'');if(/^[0-9]{3,6}$/.test(candidate))code=candidate;}catch{}
+       throw error(502,'A Zoho recusou o lote de campos (HTTP '+response.status+', código '+code+'). '+completed+' lote(s) anteriores podem ter sido aplicados; não reenvie sem conferir.');
+     }
+     const raw=await response.text();if(raw.length>250000)throw error(413,'Resposta da atualização excedeu o limite; confira o resultado antes de reenviar.');
+     let update;try{update=JSON.parse(raw);}catch{throw error(502,'A Zoho retornou atualização inválida; confira se a gravação ocorreu.');}
+     if(update.status!=='success'||Number(update.no_of_affected_rows)!==1)
+       throw error(409,'A Zoho não confirmou atualização única do lote '+(completed+1)+'. Verifique a planilha antes de reenviar.');
+     const checked=await fetchExact();
+     for(const [column,value] of Object.entries(groupUpdates)){
+       const actual=Object.entries(checked).find(([header])=>normalize(header)===normalize(column));
+       if(!actual||String(actual[1]??'')!==value)
+         throw error(409,'Gravação do lote '+(completed+1)+' enviada, mas confirmação da coluna '+column+' divergiu. Confira a planilha.');
+     }
+     completed++;
    }
-   return json({updated:true,key,columns:Object.keys(updates),affectedRows:1});
+   return json({updated:true,key,columns:Object.keys(updates),affectedRows:1,batches:completed});
  }
  // Update only the status cell in an existing row identified by the exact Chave.
  // Never add rows, rewrite other columns or use a criterion without a key.
