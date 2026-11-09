@@ -73,7 +73,7 @@ export function extractZohoResourceId(value:string):string{
  if(/^[A-Za-z0-9_-]{8,128}$/.test(text))return text;
  try{
   const url=new URL(text);
-  if(!/^sheet\.zoho\.(com|eu|in|ca|jp|sa|com\.au|com\.cn)$/.test(url.hostname) ||
+  if(!/^sheet\.(?:zoho\.(?:com|eu|in|jp|sa|uk|ae|sg|com\.au|com\.cn)|zohocloud\.ca)$/.test(url.hostname) ||
     url.protocol!=='https:')throw Error('domain');
   const found=url.pathname.match(/\/sheet\/open\/([A-Za-z0-9_-]{8,128})(?:\/|$)/);
   if(found)return found[1];
