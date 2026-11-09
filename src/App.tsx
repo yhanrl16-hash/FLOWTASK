@@ -1158,7 +1158,7 @@ export function App() {
         onSearchChange={setSearchQuery}
         tasks={tasks}
         onOpenTask={(task) => setSelectedTask(task)}
-        onOpenGoogleSheets={currentUser.role === 'Administrador' ? () => {setCurrentView('advanced_settings');setSettingsTab('imports');} : undefined}
+        onOpenGoogleSheets={currentUser.role === 'Administrador' ? () => {setCurrentView('advanced_settings');setSettingsTab('parameters');setParameterSection('imports');} : undefined}
         linkedSpreadsheetId={linkedSpreadsheetId}
       />
 
@@ -1183,9 +1183,11 @@ export function App() {
           }}
           onSelectView={(view) => {
             setSelectedTask(null);
-            if (view === 'accounts') setSettingsTab('accounts');
-            else if (view === 'rules_config') setSettingsTab('rules');
-            else if (view === 'stage_config') setSettingsTab('stages');
+            // Entradas antigas do menu agora abrem o mesmo editor dentro de Parâmetros.
+            // A origem do dado e as permissões permanecem intactas.
+            if (view === 'accounts') {setSettingsTab('parameters');setParameterSection('accounts');}
+            else if (view === 'rules_config') {setSettingsTab('parameters');setParameterSection('rules');}
+            else if (view === 'stage_config') {setSettingsTab('parameters');setParameterSection('stages');}
             setCustomFilter(undefined);
             setCurrentView(['accounts', 'rules_config', 'stage_config'].includes(view) ? 'advanced_settings' : view);
           }}
