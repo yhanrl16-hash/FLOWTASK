@@ -89,12 +89,11 @@ const dateBR=(s:string)=>{const m=/^(\d{4})-(\d{2})-(\d{2})/.exec(s);return m?m[
 export function financialCommentValues(task:ProcessTask):Record<string,string> {
  const a=task.agreementData, d=task.adminCancellationData,bank=a?.clientBankDetails;
  const installments=a?.applicantInstallments?.length?a.applicantInstallments:undefined;
- const count=deriveProcessCommentSchedule(task).count || installments?.length || d?.refundInstallmentsCount || a?.installmentsCount || 0;
- // Os comentários automáticos usam os dados financeiros atuais do processo.
- // Valor de pagamento explicitamente registrado tem prioridade sobre a simulação.
- const amount=canonicalCommentRefund(task);
  const saved=deriveProcessCommentSchedule(task);
- const detail=saved.description||installments?.map(i=>'PARC. '+i.number+(i.dueDate?' · VENC. '+dateBR(i.dueDate):'')+' DE R$ '+money(i.amount)).join('; ') || bank?.installmentsSummary || '';
+ const count=saved.warning?0:(saved.count||installments?.length||d?.refundInstallmentsCount||a?.installmentsCount||0);
+ // A fonte do valor é a mesma usada no demonstrativo financeiro do Resumo.
+ const amount=canonicalCommentRefund(task);
+ const detail=saved.warning?'':(saved.description||installments?.map(i=>'PARC. '+i.number+(i.dueDate?' · VENC. '+dateBR(i.dueDate):'')+' DE R$ '+money(i.amount)).join('; ') || bank?.installmentsSummary || '');
  const bankDetails=bank?[bank.bankName,bank.agency?'AG. '+bank.agency:'',bank.accountNumber?'CONTA '+bank.accountNumber:'',bank.pixKey?'PIX '+bank.pixKey:''].filter(Boolean).join(', '):[task.payment?.bank,task.payment?.agency?'AG. '+task.payment.agency:'',task.payment?.account?'CONTA '+task.payment.account:''].filter(Boolean).join(', ');
  const year=d?.iptuYearsDescription||a?.iptuPaymentPeriod||a?.iptuPeriod||'';
  return enrichProcessCommentFields(task,{
