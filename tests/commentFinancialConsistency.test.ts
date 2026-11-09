@@ -39,13 +39,12 @@ assert.equal(result.rows.slice(1).reduce((sum,row)=>sum+row.amountCents,0),12653
 
 const generator=readFileSync('src/components/CommentGeneratorView.tsx','utf8');
 const simulation=readFileSync('src/components/SimulationView.tsx','utf8');
-assert.match(generator,/loadInstallmentMaintenance\(saved\)/);
-assert.match(generator,/simulateInstallmentMaintenance\(saved.totalAmount,saved.count/);
-assert.match(generator,/onSaveInstallments\(selected.id/);
-assert.match(generator,/reconcileCommentAmount\(amountToDisplay/);
-assert.match(generator,/monetaryMismatch/);
-assert.match(generator,/finalCommentText\(plainText,/,'Preservar marcadores contábeis quando presentes');
-assert.match(generator,/buildUnilateralIptuComment/);
-assert.match(generator,/Informar valor da parcela/);
-assert.match(simulation,/onSaveInstallments=\{onSaveInstallments\}/);
-console.log('Comentário: valor numérico/extenso, omissão de lacunas, alerta de divergência e manutenção unificada OK.');
+assert.match(generator,/financialCommentValues\(selected\)/,
+ 'Gerador utiliza exclusivamente os valores cadastrados no processo');
+assert.match(generator,/finalCommentText\(rendered.text,true\)/,'Preservar marcadores contábeis');
+assert.match(generator,/onSaveAllGeneratedComments\(selected.id,entries\)/,'Registrar comentários no histórico');
+assert.doesNotMatch(generator,/loadInstallmentMaintenance\(saved\)|simulateInstallmentMaintenance\(saved.totalAmount|reconcileCommentAmount\(amountToDisplay|setCalculationMode\(/,
+ 'Simulações e manutenção de parcelas devem ficar somente na aba Manutenção');
+assert.match(simulation,/onSaveInstallments=\{onSaveInstallments\}/,
+ 'Manutenção de parcelas continua com único ponto de edição');
+console.log('Comentário: centavos/extenso, omissão de dados ausentes e manutenção financeira exclusiva do processo OK.');
