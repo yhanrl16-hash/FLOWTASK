@@ -38,7 +38,12 @@ for(const fragment of ['worksheet.records.update','first_match_only','no_of_affe
 const {default:worker}=await import(pathToFileURL(process.cwd()+'/cloudflare/zoho-worker/src/index.js').href);
 const health=await worker.fetch(new Request('https://flowtask-zoho-api.yhanrl16.workers.dev/health'),{});
 assert.equal(health.status,200);
-assert.deepEqual(await health.json(),{ok:true,service:'flowtask-zoho-api'});
+const healthData=await health.json();
+assert.equal(healthData.ok,true);
+assert.equal(healthData.service,'flowtask-zoho-api');
+assert.match(healthData.apiVersion,/^\d{4}-\d{2}-\d{2}$/);
+for(const route of ['/api/lookup-key','/api/update-stage','/api/update-fields','/api/insert-process'])
+ assert.ok(healthData.routes.includes(route),'API deve anunciar a rota '+route);
 const missing=await worker.fetch(new Request('https://flowtask-zoho-api.yhanrl16.workers.dev/no-such-route'),{});
 assert.equal(missing.status,404);
 const maliciousPreflight=await worker.fetch(new Request('https://flowtask-zoho-api.yhanrl16.workers.dev/api/status',{
