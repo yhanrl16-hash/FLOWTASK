@@ -1,6 +1,6 @@
 import {exportAllProcessesBackup} from '../services/processBackup';
 import React,{useEffect,useMemo,useState} from 'react';
-import {disconnectZohoSheet,extractZohoResourceId,readZohoSheet,startZohoSheet,zohoSheetStatus} from '../services/zohoSheet';
+import {checkZohoWorkerHealth,ZOHO_REQUIRED_RELEASE,disconnectZohoSheet,extractZohoResourceId,readZohoSheet,startZohoSheet,zohoSheetStatus} from '../services/zohoSheet';
 import type {ZohoRecords} from '../services/zohoSheet';
 import type {ProcessTask,Stage} from '../types';
 import {downloadZohoCsv,exportSyncedZohoShape,syncProcessStageToZoho} from '../services/zohoStageSync';
@@ -24,6 +24,9 @@ const readTargets=():SheetTarget[]=>{
 /** Consulta e atualiza somente o status da linha identificada por Chave, com OAuth autorizado. */
 export function ZohoSheetPanel({tasks=[],stages=[]}:{tasks?:ProcessTask[];stages?:Stage[]}){
  const [status,setStatus]=useState<'checking'|'connected'|'disconnected'|'error'>('checking');
+ const [workerCheck,setWorkerCheck]=useState<'checking'|'ready'|'outdated'|'error'>('checking');
+ const [workerRelease,setWorkerRelease]=useState('');
+ const [workerProblem,setWorkerProblem]=useState('');
  const [workbook,setWorkbook]=useState('');
  const [targets,setTargets]=useState<SheetTarget[]>(readTargets);
  const formCatalog=useFormCatalog();
@@ -81,12 +84,27 @@ export function ZohoSheetPanel({tasks=[],stages=[]}:{tasks?:ProcessTask[];stages
  };
  const columns=useMemo(()=>{if(!data)return [];const keys=data.columns?.length?data.columns:Array.from(new Set(data.records.flatMap(x=>Object.keys(x))));const requested=columnOrder.split(',').map(v=>v.trim()).filter(Boolean);const picked=new Set<string>();const prioritized=requested.map(name=>keys.find(key=>normalizeColumn(key)===normalizeColumn(name))).filter((key):key is string=>Boolean(key)).filter(key=>{if(picked.has(key))return false;picked.add(key);return true;});const ordered=[...prioritized,...keys.filter(key=>!picked.has(key))];return ordered.filter(x=>x.toLowerCase().includes(columnFilter.toLowerCase()));},[data,columnFilter,columnOrder]);
  const shownRows=useMemo(()=>data?.records.slice(previewPage*50,(previewPage+1)*50)||[],[data,previewPage]);
+ const verifyWorker=async()=>{
+  setWorkerCheck('checking');setWorkerProblem('');
+  try{
+   const health=await checkZohoWorkerHealth();
+   setWorkerRelease(health.release||'Versão desconhecida');
+   if(health.release!==ZOHO_REQUIRED_RELEASE){
+    setWorkerCheck('outdated');
+    setWorkerProblem('API desatualizada no Cloudflare: publique o Worker flowtask-zoho-api. O frontend e o GitHub Actions não publicam esta API.');
+   }else setWorkerCheck('ready');
+  }catch(e){
+   setWorkerCheck('error');
+   setWorkerProblem(e instanceof Error?e.message:'Falha ao conferir a versão da API Zoho.');
+  }
+ };
  const refresh=async()=>{
   try{const state=await zohoSheetStatus();setStatus(state.connected?'connected':'disconnected');}
   catch(e){setStatus('error');setError(e instanceof Error?e.message:'Não foi possível verificar a Zoho.');}
  };
  useEffect(()=>{
   let alive=true;
+  void checkZohoWorkerHealth().then(health=>{if(!alive)return;setWorkerRelease(health.release||'Versão desconhecida');setWorkerCheck(health.release===ZOHO_REQUIRED_RELEASE?'ready':'outdated');if(health.release!==ZOHO_REQUIRED_RELEASE)setWorkerProblem('A API publicada não está na mesma versão do FLOWTASK. Publique o Worker Zoho antes de reenviar etapas.');}).catch(e=>{if(alive){setWorkerCheck('error');setWorkerProblem(e instanceof Error?e.message:String(e));}});
   const query=new URLSearchParams(window.location.search);
   const zoho=query.get('zoho');
   if(zoho==='connected'||zoho==='error'){
@@ -111,7 +129,7 @@ export function ZohoSheetPanel({tasks=[],stages=[]}:{tasks?:ProcessTask[];stages
   try{
    const {url}=await startZohoSheet();
    const next=new URL(url);
-   if(next.protocol!=='https:'||!/^accounts\.zoho\.(com|eu|in|ca|jp|sa|com\.au|com\.cn)$/.test(next.hostname))
+   if(next.protocol!=='https:'||!/^accounts\.(?:zoho\.(?:com|eu|in|jp|sa|uk|ae|sg|com\.au|com\.cn)|zohocloud\.ca)$/.test(next.hostname))
     throw Error('O servidor retornou uma página de autorização inválida.');
    window.location.assign(next.toString());
   }catch(e){
@@ -190,6 +208,13 @@ export function ZohoSheetPanel({tasks=[],stages=[]}:{tasks?:ProcessTask[];stages
    {status!=='connected'&&<button type="button" disabled={busy||status==='checking'} onClick={()=>void connect()} className="rounded-lg bg-indigo-700 px-4 py-2 text-sm font-semibold text-white disabled:opacity-50">Conectar Zoho Sheet</button>}
    {status==='connected'&&<button type="button" disabled={busy} onClick={()=>void disconnect()} className="rounded-lg border border-rose-400 px-4 py-2 text-sm font-semibold text-rose-700 disabled:opacity-50">Desconectar Zoho</button>}
    <button type="button" disabled={busy} onClick={()=>void refresh()} className="rounded-lg border px-4 py-2 text-sm text-slate-700 disabled:opacity-50">Verificar conexão</button>
+  <button type="button" disabled={busy||workerCheck==='checking'} onClick={()=>void verifyWorker()} className="rounded-lg border border-indigo-400 px-4 py-2 text-sm font-semibold text-indigo-800 disabled:opacity-50">Verificar Worker publicado</button>
+  </div>
+  <div role="status" aria-live="polite" className="rounded-lg border border-slate-300 bg-slate-50 p-3 text-xs text-slate-800">
+   <strong>Diagnóstico da API Zoho:</strong> {workerCheck==='ready'?'Worker atualizado e com rotas anunciadas.':workerCheck==='checking'?'Conferindo a versão efetivamente publicada.':workerCheck==='outdated'?'Worker desatualizado.':'Não foi possível confirmar a versão publicada.'}
+   {workerRelease&&<p>Release publicada: <code>{workerRelease}</code></p>}
+   {workerProblem&&<p className="font-semibold text-amber-900">{workerProblem}</p>}
+   <p>Conexão OAuth e Worker atualizado são verificações diferentes. Nenhuma delas, isoladamente, comprova permissão de escrita na planilha.</p>
   </div>
   <div className="space-y-3 rounded-lg border border-indigo-200 bg-indigo-50 p-4">
    <h3 className="text-sm font-bold text-indigo-950">Planilhas por tipo de processo</h3>

@@ -27,7 +27,8 @@ const task={
 assert.equal(getZohoEditSetting(category).enabled,false,'Atualização de múltiplas colunas exige opt-in');
 assert.equal(readZohoEditSettings().length,0);
 assert.equal(permittedZohoColumn('NOME DO CLIENTE'),true);
-assert.equal(permittedZohoColumn('STATUS DO PROCESSO'),true);
+assert.equal(permittedZohoColumn('STATUS DO PROCESSO'),false,'Status é sincronizado somente pela etapa, não por campo mapeado');
+assert.equal(permittedZohoColumn('STATUS DO PROCESSO DE DISTRATO'),false);
 for(const column of ['Chave','VENDA','CÓD. OBRA','CPF/CNPJ DO CLIENTE','VALOR DAS CUSTAS','IPTU EM ABERTO','Telefone']){
  assert.equal(permittedZohoColumn(column),false,'Campo protegido: '+column);
 }
