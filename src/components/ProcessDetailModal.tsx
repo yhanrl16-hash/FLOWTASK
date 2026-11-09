@@ -89,6 +89,8 @@ import {canDeleteProcessComment,deleteProcessComment} from '../utils/deleteProce
 import {COMMISSION_SALE_CANCELLATION_OBSERVATION,COMMISSION_SALE_CANCELLATION_PREFIX,hasCommissionSaleCancellationObservation,shouldShowCommissionObservationInStage} from '../utils/commissionSaleCancellationObservation';
 
 interface ProcessDetailModalProps {
+  /** Aba de origem solicitada pelo gerador de comentários. */
+  initialTab?: 'cliente'|'distrato'|'acordo'|'admin'|'pagamento'|'maintenance';
   task: ProcessTask;
   stages: Stage[];
   users: UserType[];
@@ -105,6 +107,7 @@ interface ProcessDetailModalProps {
 
 export const ProcessDetailModal: React.FC<ProcessDetailModalProps> = ({
   task,
+  initialTab,
   stages,
   users,
   currentUser,
@@ -135,6 +138,9 @@ export const ProcessDetailModal: React.FC<ProcessDetailModalProps> = ({
     | 'pagamento'
     | 'historico'
   >(currentUser.id,draftScope,'activeTab',task.category === 'Acordo Jurídico' ? 'acordo' : 'admin');
+  React.useEffect(()=>{
+    if(initialTab)setActiveTab(initialTab);
+  },[task.id,initialTab]);
 
   const [isProcessHeaderExpanded, setIsProcessHeaderExpanded] = useSessionDraftState(currentUser.id,draftScope,'isProcessHeaderExpanded',false);
   const [commentText, setCommentText] = useSessionDraftState(currentUser.id,draftScope,'commentText','');
