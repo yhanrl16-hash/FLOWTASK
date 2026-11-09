@@ -44,11 +44,23 @@ for(const [name,source] of [['Detalhes',details],['Editar processo',edit]]){
  ],name);
 }
 shouldContain(admin,[/role="tablist" aria-label="Seções do cancelamento administrativo"/], 'Cancelamento ADM');
-for(const value of ['conferencia','vistoria_cartorio','iptu_calculos','comentario','todos']){
+for(const value of ['vistoria_cartorio','iptu_calculos','comentario','todos']){
  assert.ok(admin.includes("aria-selected={activeSubTab === '"+value+"'}"), 'Subaba '+value+' precisa marcar seleção');
 }
-assert.equal((admin.match(/aria-selected=\{activeSubTab ===/g)||[]).length,5);
-assert.ok((admin.match(/ft-navigation-tab flex items-center/g)||[]).length>=5);
+assert.equal((admin.match(/aria-selected=\{activeSubTab ===/g)||[]).length,4);
+assert.ok((admin.match(/ft-navigation-tab flex items-center/g)||[]).length>=4);
+assert.doesNotMatch(admin,/aria-selected=\{activeSubTab === 'conferencia'\}/,
+ 'A conferência não pode permanecer como subaba duplicada de Cancelamento ADM');
+shouldContain(details,[
+ /id: 'revisao', label: 'Revisão', icon: ShieldCheck/,
+ /activeTab === 'revisao'/,
+ /mode="review"/,
+], 'Roteiro movido para a aba Revisão dos detalhes');
+shouldContain(admin,[
+ /mode==='review' && \(/,
+ /onUpdateAdminCancellation\(\{\.\.\.initial,conferenceData\}\)/,
+ /mode==='admin'&&<FinancialSummary/,
+], 'Revisão salva apenas conferenceData, mantendo finanças na aba original');
 shouldContain(listing,[
  /role="group" aria-label="Modo de visualização dos processos"/,
  /aria-pressed=\{viewMode === 'table'\}/,
