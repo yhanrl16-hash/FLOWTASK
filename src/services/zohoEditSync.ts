@@ -117,6 +117,9 @@ export function permittedZohoField(field:string):field is EditableProcessField{
 export type ZohoEditSetting={category:string;enabled:boolean;columns:Partial<Record<EditableProcessField,string>>;financialColumns?:Partial<Record<keyof typeof ZOHO_FINANCIAL_FIELDS,string>>};
 export type ZohoEditSettings=ZohoEditSetting[];
 const blocked=/CPF|CNPJ|TELEFONE|CELULAR|E-?MAIL|SENHA|TOKEN|DOCUMENTO|CHAVE|\bVENDA\b|C[ÓO]D(?:IGO|\.)?\s*(?:DA\s*)?OBRA|^OBRA$|^ROW_INDEX$|^VALOR\b|CUSTAS|SALDO|IPTU|^ID$/i;
+/** Rejeita controles, aspas e barra invertida, sem regex de escape ambígua. */
+const invalidFinancialColumnName=(column:string):boolean=>
+ [...column].some(character=>character.charCodeAt(0)<32||character==='"'||character.charCodeAt(0)===92);
 export function permittedZohoColumn(column:string):boolean{
  return Boolean(column.trim())&&column.length<=110&&!/[\x00-\x1f"\\]/.test(column)&&!blocked.test(column.normalize('NFD').replace(/[\u0300-\u036f]/g,''));
 }
@@ -128,7 +131,7 @@ export function readZohoEditSettings():ZohoEditSettings{
    .map(entry=>({
     category:entry.category,enabled:entry.enabled,
     columns:Object.fromEntries(Object.entries(entry.columns).filter(([field,col])=>permittedZohoField(field)&&typeof col==='string'&&permittedZohoColumn(col))) as ZohoEditSetting['columns'],
-    financialColumns:Object.fromEntries(Object.entries(entry.financialColumns||{}).filter(([field,col])=>Object.hasOwn(ZOHO_FINANCIAL_FIELDS,field)&&typeof col==='string'&&col.length<=110&&!/[\\x00-\\x1f\"\\\\]/.test(col))) as ZohoEditSetting['financialColumns']
+    financialColumns:Object.fromEntries(Object.entries(entry.financialColumns||{}).filter(([field,col])=>Object.hasOwn(ZOHO_FINANCIAL_FIELDS,field)&&typeof col==='string'&&col.length<=110&&!invalidFinancialColumnName(col))) as ZohoEditSetting['financialColumns']
    }));
  }catch{return [];}
 }
@@ -139,7 +142,7 @@ export function saveZohoEditSetting(setting:ZohoEditSetting):void{
  if(!setting.category.trim())throw Error('Categoria inválida.');
  if(Object.entries(setting.columns).some(([field,col])=>!permittedZohoField(field)||typeof col!=='string'||!permittedZohoColumn(col)))
   throw Error('Há uma coluna inválida ou protegida. Chave, Venda, Obra, documentos e valores financeiros não podem ser editados automaticamente.');
- if(Object.entries(setting.financialColumns||{}).some(([field,column])=>!Object.hasOwn(ZOHO_FINANCIAL_FIELDS,field)||typeof column!=='string'||column.length>110||/[\\x00-\\x1f\"\\\\]/.test(column)))throw Error('Coluna financeira de referência inválida.');
+ if(Object.entries(setting.financialColumns||{}).some(([field,column])=>!Object.hasOwn(ZOHO_FINANCIAL_FIELDS,field)||typeof column!=='string'||column.length>110||invalidFinancialColumnName(column)))throw Error('Coluna financeira de referência inválida.');
  const names=Object.values(setting.columns).map(x=>x!.trim().toUpperCase());
  if(new Set(names).size!==names.length)throw Error('Duas informações não podem apontar para a mesma coluna Zoho.');
  const updated=[...readZohoEditSettings().filter(x=>x.category!==setting.category),setting];
