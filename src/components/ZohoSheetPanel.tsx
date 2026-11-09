@@ -250,7 +250,7 @@ export function ZohoSheetPanel({tasks=[],stages=[]}:{tasks?:ProcessTask[];stages
      {([...Object.entries(ZOHO_EDITABLE_FIELDS),
         ...formCatalog.fields.filter(field=>field.active&&(!field.categories.length||field.categories.includes(activeCategory as typeof field.categories[number]))&&
           field.kind!=='number'&&!/CPF|CNPJ|TELEFONE|CELULAR|EMAIL|SENHA|TOKEN|DOCUMENTO|CHAVE|VALOR|IPTU|CUSTAS|SALDO/i.test(field.label))
-          .map(field=>['customFields.extra:'+field.id,field.label])]
+          .map(field=>['customFields.extra:'+field.id,field.label])
         ] as [EditableProcessField,string][]).map(([field,label])=><label key={field} className="text-xs font-semibold">
        {label} <span className="font-normal opacity-70">→ coluna Zoho</span>
        <input aria-label={'Coluna Zoho de '+label} list="zoho-editable-columns" value={editSetting.columns[field]||''}
