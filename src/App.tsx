@@ -161,6 +161,7 @@ export function App() {
     recordAuditEvent({taskId:task.id,processNumber:task.processNumber,user:currentUser.name,action,previousValue,newValue,timestamp:new Date().toISOString(),details}).catch(e=>{setAuditError(e.message);window.alert('Falha ao registrar auditoria: '+e.message);});
   };
   const [notifications, setNotifications] = useState<NotificationItem[]>([]);
+  const [zohoSyncStatus,setZohoSyncStatus]=useState<Record<string,ZohoSyncStatus>>({});
   const [currentView, setCurrentView] = useSessionDraftState<NavView>(currentUser.id,'app-navigation','currentView','dashboard');
   const [simulationTab,setSimulationTab]=useSessionDraftState<SimulationTab>(currentUser.id,'app-navigation','simulationTab','comments');
   useEffect(()=>{
