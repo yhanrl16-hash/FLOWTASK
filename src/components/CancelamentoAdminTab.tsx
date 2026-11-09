@@ -12,7 +12,8 @@ import type {PaymentAllocations} from '../utils/paymentAllocations';
 import type {FinancialSummarySource} from '../utils/financialSummary';
 import {allowedCostItems} from '../services/formCatalog';
 import { IptuPeriodFields, AdditionalRevenueFields } from './AdministrativeChargeFields';
-import { optionalIptuPeriod, additionalRevenueTotal } from '../utils/administrativeCharges';
+import { optionalIptuPeriod } from '../utils/administrativeCharges';
+import {buildFinancialSummary} from '../utils/financialSummary';
 import type { AdditionalRevenue, AnnualRevenue } from '../types';
 import { NewBadge } from './NewBadge';
 import { getAdministrativeRefund } from '../utils/refundDeductions';
@@ -449,6 +450,8 @@ export const CancelamentoAdminTab: React.FC<CancelamentoAdminTabProps> = ({
   const financialSummarySource:FinancialSummarySource={...task,adminCancellationData:{...initial,iptuOriginalPeriodAmount,iptuOriginalPeriodAsOf,saleDate,calculationDate,iptuBaseValue:iptuBase,iptuAdminRate:iptuRate,iptuYearDivisor:iptuDivisor,iptuStartDate,iptuRevenueItems:allowedCostItems(iptuRevenueItems,task.category),costRevenueItems:allowedCostItems(costRevenueItems,task.category),additionalRevenues,cartorioCostsAmount:cartorioCosts,iptuCostsAmount:iptuCosts,iptuPendingAmount:iptuCalc.totalPendingAmount,legacyIptuConfirmed,inspectionCost:task.category==='Distrato Bilateral'?0:inspectionCost,wasteFeeProportionalAmount:wasteFeeCalc.proportionalAmount,refundBaseAmount,refundDeductions,refundFinalDueDate}};
 
   const refundBalance=getAdministrativeRefund(financialSummarySource);
+   const officialFinance=buildFinancialSummary(financialSummarySource);
+   const confirmedIptu=refundBalance.allocationRows.find(item=>item.number===1)?.amount||0;
   const invalidRefund=refundBalance.finalAmount<0;
 
   const handleToggleBlock = (code: string) => {
@@ -737,7 +740,7 @@ export const CancelamentoAdminTab: React.FC<CancelamentoAdminTabProps> = ({
             <Calculator className="w-4 h-4" />
             <span>IPTU Proporcional & Taxas</span>
             <span className="text-[10px] px-1.5 py-0.5 rounded-full font-mono bg-slate-200 text-slate-700">
-              {formatBRL(iptuCalc.totalPendingAmount)}
+              {formatBRL(confirmedIptu)}
             </span>
           </button>
 
@@ -1276,7 +1279,7 @@ export const CancelamentoAdminTab: React.FC<CancelamentoAdminTabProps> = ({
                               <div className="mt-2 flex flex-wrap items-center gap-2 text-xs text-emerald-900">
                                 <span className="text-slate-500 font-medium">Cálculo no Sistema:</span>
                                 <strong className="font-mono bg-emerald-100 text-emerald-950 px-2 py-0.5 rounded border border-emerald-200">
-                                  Total a descontar: {formatBRL(iptuCalc.totalPendingAmount)} (Proporcional: {formatBRL(iptuCalc.proportionalIptu)} + {iptuRate}% Taxa Adm)
+                                  IPTU confirmado no cálculo: {formatBRL(confirmedIptu)}{!calculationDate&&!iptuRevenueItems.length&&legacyIptuAmount>0&&!legacyIptuConfirmed?' · agregado antigo não confirmado excluído':''}
                                 </strong>
                               </div>
                             )}
@@ -2093,7 +2096,7 @@ export const CancelamentoAdminTab: React.FC<CancelamentoAdminTabProps> = ({
 
               <div>
                 <label className="block text-xs font-semibold text-slate-700 mb-1">
-                  Valor IPTU e Taxa de Lixo Somados (R$)
+                  Referência histórica IPTU/Lixo (R$) — não altera os cálculos
                 </label>
                 <input
                   type="number"
@@ -2134,7 +2137,7 @@ export const CancelamentoAdminTab: React.FC<CancelamentoAdminTabProps> = ({
               </div>
 
               <div className="sm:col-span-2 lg:col-span-3">
-        <AdditionalRevenueFields saleDate={saleDate} items={additionalRevenues} onChange={setAdditionalRevenues} disabled={!canEdit} /><p className="rounded bg-blue-50 p-3 text-sm font-bold">Total geral das receitas e custas: {formatBRL(iptuCalc.totalPendingAmount + cartorioCosts + iptuCosts + wasteFeeCalc.proportionalAmount + additionalRevenueTotal(allowedCostItems(costRevenueItems,task.category),false,saleDate) + additionalRevenueTotal(additionalRevenues,false,saleDate))}</p></div>
+        <AdditionalRevenueFields saleDate={saleDate} items={additionalRevenues} onChange={setAdditionalRevenues} disabled={!canEdit} /><p className="rounded bg-blue-50 p-3 text-sm font-bold">Total geral das receitas e custas registradas no resumo: {formatBRL(officialFinance.recordedTotal)}</p></div>
               <section className="sm:col-span-2 lg:col-span-3 space-y-3 rounded-xl border border-emerald-200 bg-emerald-50/40 p-4">
                 <h4 className="text-sm font-bold text-slate-800">Parcelas a descontar da restituição<NewBadge feature="refund-deductions-v1" label="Parcelas a descontar" /></h4>
                 <label className="block text-xs font-semibold">Valor a restituir antes das parcelas (R$)
