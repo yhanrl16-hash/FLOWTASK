@@ -15,7 +15,7 @@ type Props={
  onInsertCommentIntoTask?:(commentText:string)=>void;
  /** Compatibilidade: comentários automáticos já não são personalizados localmente. */
  onSaveCustomComment?:(updatedTask:ProcessTask)=>boolean|void;
- onNavigateToSource?:(tab:CommentOrigin)=>void;
+ onNavigateToSource?:(tab:AmountOrigin)=>void;
 };
 const originName:Record<CommentOrigin,string>={
  cliente:'Dados do cliente',distrato:'Distrato',acordo:'Acordo jurídico',
@@ -79,7 +79,7 @@ export const ProcessStandardCommentCard:React.FC<Props>=({
    </div>
    {hasLegacyText&&<p className="text-xs text-slate-600">Textos personalizados antigos permanecem armazenados para histórico, mas não substituem os dados atuais. Comentários já publicados continuam no Histórico.</p>}
   </div>
-  {calculatedRefund!==undefined&&<p className="border-b border-indigo-200 bg-indigo-50 px-4 py-2 text-xs font-bold text-indigo-950">Referência do demonstrativo financeiro: R$ {calculatedRefund.toLocaleString('pt-BR',{minimumFractionDigits:2,maximumFractionDigits:2})}</p>}
+  {calculatedRefund!==undefined&&<p className="border-b border-indigo-200 bg-indigo-50 px-4 py-2 text-xs font-bold text-indigo-950">Referência do demonstrativo financeiro: <ClickableFinancialText text={'R$ '+calculatedRefund.toLocaleString('pt-BR',{minimumFractionDigits:2,maximumFractionDigits:2})} task={task} onNavigate={onNavigateToSource}/></p>}
   {financialWarnings.length>0&&<div role="status" className="space-y-1 border-b border-amber-300 bg-amber-50 px-4 py-3 text-xs font-semibold text-amber-950">{financialWarnings.map(item=><p key={item}>{item}</p>)}</div>}
   {rendered.omitted.length>0&&<p role="status" className="border-b border-sky-200 bg-sky-50 px-4 py-2 text-xs text-sky-950">Dados opcionais não informados: {rendered.omitted.join('; ')}. O texto não inventa informações.</p>}
   {missing.length>0&&<div role="alert" className="space-y-2 border-b border-amber-300 bg-amber-50 p-4">
@@ -91,7 +91,7 @@ export const ProcessStandardCommentCard:React.FC<Props>=({
      return <div key={key} className="flex min-w-0 items-center justify-between gap-2 rounded-lg border border-amber-300 bg-white px-3 py-2">
       <span className="min-w-0 break-words text-xs font-semibold text-slate-800">{key}</span>
       {onNavigateToSource?<button type="button" onClick={()=>onNavigateToSource(origin)}
-       className="inline-flex shrink-0 items-center gap-1 text-xs font-bold text-indigo-800 underline underline-offset-2"
+       className="inline-flex shrink-0 cursor-pointer items-center gap-1 rounded px-1 text-xs font-bold text-indigo-800 no-underline hover:bg-indigo-100 focus-visible:outline focus-visible:outline-2 focus-visible:outline-indigo-500"
        aria-label={'Abrir '+originName[origin]+' para informar '+key}>
        {originName[origin]}<ArrowUpRight className="h-3 w-3"/>
       </button>:<span className="text-xs text-slate-600">{originName[origin]}</span>}
@@ -114,7 +114,7 @@ export const ProcessStandardCommentCard:React.FC<Props>=({
     </div>
    </div>
    {error&&<p role="alert" className="rounded-lg border border-rose-300 bg-rose-50 px-3 py-2 text-xs text-rose-900">{error}</p>}
-   <pre className="min-h-28 whitespace-pre-wrap break-words rounded-xl border border-slate-800 bg-slate-950 p-4 font-mono text-xs leading-relaxed text-emerald-200">{output||'Nenhum comentário disponível para este processo.'}</pre>
+   <pre className="min-h-28 whitespace-pre-wrap break-words rounded-xl border border-slate-800 bg-slate-950 p-4 font-mono text-xs leading-relaxed text-emerald-200"><ClickableFinancialText text={output||'Nenhum comentário disponível para este processo.'} task={task} onNavigate={onNavigateToSource}/></pre>
    {!complete&&<p className="text-xs font-semibold text-amber-900">Copiar e registrar ficam bloqueados até que os dados necessários estejam cadastrados no processo.</p>}
   </div>
  </section>;
