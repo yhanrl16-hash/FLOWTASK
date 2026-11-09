@@ -36,8 +36,11 @@ for(const label of [
 assert.ok(!renderToStaticMarkup(<FinancialSummary source={source}/>).includes('Abrir origem de'),
  'Resumo sem contexto de abas não deve renderizar links inativos');
 const modal=readFileSync('src/components/ProcessDetailModal.tsx','utf8');
-const admin=modal.slice(modal.indexOf("{activeTab === 'admin' &&"),modal.indexOf("{activeTab === 'comentario-padrao' &&"));
-assert.equal((admin.match(/<CancelamentoAdminTab/g)||[]).length,1,'Aba administrativa deve ter um único editor');
+const admin=modal.slice(modal.indexOf("{activeTab === 'admin' &&"),modal.indexOf("{activeTab === 'revisao' &&"));
+const review=modal.slice(modal.indexOf("{activeTab === 'revisao' &&"),modal.indexOf("{activeTab === 'comentario-padrao' &&"));
+assert.equal((admin.match(/<CancelamentoAdminTab/g)||[]).length,1,'Aba administrativa deve manter um único editor de valores');
+assert.ok(review.includes('mode="review"'),'Aba Revisão deve acessar apenas a conferência do mesmo processo');
+assert.ok(!review.includes('onNavigateToSource={tab=>setActiveTab(tab)}'),'A Revisão não cria novo editor de custos');
 assert.ok(!admin.includes('AdministrativeCancellationOverview'),'Não criar segundo formulário de custos para o mesmo processo');
 assert.ok(admin.includes('onNavigateToSource={tab=>setActiveTab(tab)}'),'Modal abre aba de origem');
 const tab=readFileSync('src/components/CancelamentoAdminTab.tsx','utf8');
