@@ -48,8 +48,10 @@ function taxPeriods(task:ProcessTask){
  const rows=a.iptuRevenueItems||[];
  const lixo=rows.filter(x=>/\bLIXO\b|RESIDUOS|RESÍDUOS/i.test(x.description||'')||/lixo|waste/i.test(x.costTypeId||''));
  const iptu=rows.filter(x=>!lixo.includes(x)&&!/\bCIP\b|ILUMINACAO|ILUMINAÇÃO/i.test(x.description||''));
- const iptuYears=years(a.iptuYearsDescription,iptu);
- const lixoYears=years(a.wasteFeeYearsDescription,lixo);
+ const charges=administrativeChargeSummary(a);
+  // Texto de exercícios só quando existe encargo contabilizado.
+  const iptuYears=charges.iptuAmount>0?years(a.iptuYearsDescription,iptu):'';
+  const lixoYears=(a.wasteFeeProportionalAmount||0)>0?years(a.wasteFeeYearsDescription,lixo):'';
  return [iptuYears&&`TAXA DE IPTU REF. ${iptuYears}`,lixoYears&&`LIXO REF. ${lixoYears}`].filter(Boolean).join(' E ');
 }
 const hasFinancialInput=(task:ProcessTask):boolean=>{
@@ -128,8 +130,8 @@ export function generateOfficialAdministrativeComment(task:ProcessTask):string {
  // The comment must show ALL costs from the same source as "Soma das custas":
  // cartório, separate IPTU costs, waste fees, inspection and configured rows.
  const costs=imported?imported.costs:financial?.allocationRows.find(row=>row.number===2)?.amount;
- const taxes=(!a?.saleDate||!a.iptuRevenueItems?.length)&&positive(a?.iptuAndWasteTotalAmount)?a!.iptuAndWasteTotalAmount:
-    (charges?.iptuAmount||0)+(a?.wasteFeeProportionalAmount||0);
+ // Um total legado avulso não substitui o cálculo dos lançamentos.
+  const taxes=(charges?.iptuAmount||0)+(a?.wasteFeeProportionalAmount||0);
  const additionalRevenueTotalCents=(a?.additionalRevenues||[]).reduce((sum,item)=>sum+Math.round(Math.max(0,Number.isFinite(item.amount)?item.amount:0)*100),0);
  const valueLines=[
   positive(costs)?`CUSTAS: ${money(costs)}`:'',
