@@ -361,18 +361,17 @@ service cloud.firestore {
     && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['title','content','color','updatedAt']);
    allow delete: if active() && uid==request.auth.uid;
   }
-  // Quadro compartilhado por todos os usuários ativos do FLOWTASK.
-  // Notas privadas antigas permanecem protegidas em flowtaskUserNotes.
+  // Notas de equipe: todos os usuários autenticados, ativos e com políticas aceitas.
+  // A coleção antiga flowtaskUserNotes mantém isolamento por UID.
   match /flowtaskSharedNotes/{noteId} {
    allow get,list: if active();
-   allow create: if active() && noteId.matches('^[A-Za-z0-9_-]{1,100}
- }
-}
-)
+   allow create: if active()
+    && noteId.matches('^[A-Za-z0-9_-]{1,100}$')
     && validPrivateNote(request.resource.data)
     && request.resource.data.createdAt==request.time
     && request.resource.data.updatedAt==request.time;
-   allow update: if active() && validPrivateNote(request.resource.data)
+   allow update: if active()
+    && validPrivateNote(request.resource.data)
     && request.resource.data.createdAt==resource.data.createdAt
     && request.resource.data.updatedAt==request.time
     && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['title','content','color','updatedAt']);
