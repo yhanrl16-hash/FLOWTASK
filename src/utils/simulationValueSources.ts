@@ -41,7 +41,7 @@ export function simulationValueSources(task:ProcessTask):SimulationValueSource[]
   const hasDetailedIptu=!!a.iptuRevenueItems?.length;
   const usesPeriod=Boolean(a.calculationDate||hasDetailedIptu);
   const taxField=usesPeriod?'iptuBaseValue':'iptuPendingAmount';
-  entries.push({id:'admin.'+taxField,label:usesPeriod?'Base anual do IPTU':'IPTU em aberto (registro existente)',
+  entries.push({id:'admin.'+taxField,label:usesPeriod?'Base anual do IPTU':a.legacyIptuConfirmed===true?'IPTU legado confirmado':'IPTU histórico sem discriminação (aguardando conferência)',
    section:'Cancelamento ADM',amount:money(a[taxField]),origin:'adminCancellationData.'+taxField});
   for(const [key,label] of fieldsA){
    if(key==='refundBaseAmount'&&a.refundBaseAmount===undefined)continue;
