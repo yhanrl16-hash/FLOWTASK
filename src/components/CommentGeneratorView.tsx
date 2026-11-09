@@ -117,10 +117,10 @@ export const CommentGeneratorView:React.FC<Props>=({tasks,userId,isAdmin=false,o
     <>
      {selected?<div className="rounded-xl border border-indigo-200 bg-indigo-50 p-3 text-sm text-indigo-950">
       <strong>{selected.category}</strong> · {selected.clientName} · {selected.enterprise||selected.loteamento||'Empreendimento não informado'}
-      {calculatedRefund!==undefined&&<p className="mt-1 text-xs font-bold">Valor a restituir do Resumo financeiro: R$ {calculatedRefund.toLocaleString('pt-BR',{minimumFractionDigits:2,maximumFractionDigits:2})}</p>}
+      {calculatedRefund!==undefined&&<p className="mt-1 text-xs font-bold">Valor a restituir do Resumo financeiro: {onNavigateToProcess?<button type="button" onClick={()=>onNavigateToProcess(selected,'admin')} title="Abrir cálculo do provisionado" className="cursor-pointer rounded px-1 text-inherit no-underline hover:bg-indigo-100 focus-visible:outline focus-visible:outline-2 focus-visible:outline-indigo-500">R$ {calculatedRefund.toLocaleString('pt-BR',{minimumFractionDigits:2,maximumFractionDigits:2})}</button>:<span>R$ {calculatedRefund.toLocaleString('pt-BR',{minimumFractionDigits:2,maximumFractionDigits:2})}</span>}</p>}
       <p className="mt-1 text-xs">Parcelamento e datas vêm do processo: Manutenção de parcelas, Distrato, Cancelamento ADM e Pagamentos. O comentário não faz cálculos financeiros paralelos.</p>
       {onNavigateToProcess&&<button type="button" onClick={()=>onNavigateToProcess(selected,'maintenance')}
-       className="mt-2 text-xs font-bold underline underline-offset-2">Abrir manutenção de parcelas</button>}
+       className="mt-2 cursor-pointer rounded px-1 text-xs font-bold no-underline hover:bg-indigo-100 focus-visible:outline focus-visible:outline-2 focus-visible:outline-indigo-500">Abrir manutenção de parcelas</button>}
      </div>:<p role="status" className="rounded-lg border border-amber-200 bg-amber-50 p-3 text-xs font-semibold text-amber-900">Selecione um processo para gerar o texto. O modo de preenchimento manual separado foi desativado.</p>}
      {selected&&financialWarnings.length>0&&<div role="status" className="rounded-xl border border-amber-300 bg-amber-50 p-3 text-xs font-semibold text-amber-950">
       <strong>Conferência com o Resumo:</strong>{financialWarnings.map(item=><p key={item} className="mt-1">{item}</p>)}
@@ -135,13 +135,13 @@ export const CommentGeneratorView:React.FC<Props>=({tasks,userId,isAdmin=false,o
        return <div key={key} className="flex items-center justify-between gap-2 rounded-lg border border-amber-200 bg-white p-2 text-xs">
         <strong className="min-w-0 break-words text-slate-900">{key}</strong>
         {onNavigateToProcess?<button type="button" onClick={()=>onNavigateToProcess(selected,target)}
-          className="shrink-0 font-bold text-indigo-800 underline">{origin[target]}</button>:
+          className="shrink-0 cursor-pointer rounded px-1 font-bold text-indigo-800 no-underline hover:bg-indigo-100 focus-visible:outline focus-visible:outline-2 focus-visible:outline-indigo-500">{origin[target]}</button>:
           <span className="shrink-0 text-indigo-800">{origin[target]}</span>}
        </div>;
       })}</div>
      </section>}
      <div><h2 className="mb-2 text-sm font-bold">Prévia automática do comentário</h2>
-      <pre className="min-h-32 whitespace-pre-wrap break-words rounded-xl bg-slate-900 p-5 font-mono text-xs leading-6 text-emerald-300">{output||'Selecione um processo para gerar o texto.'}</pre>
+      <pre className="min-h-32 whitespace-pre-wrap break-words rounded-xl bg-slate-900 p-5 font-mono text-xs leading-6 text-emerald-300">{selected?<ClickableFinancialText text={output} task={selected} onNavigate={onNavigateToProcess?tab=>onNavigateToProcess(selected,tab):undefined}/>: 'Selecione um processo para gerar o texto.'}</pre>
      </div>
      <section aria-label="Históricos contábeis do distrato" className="space-y-3">
       <h3 className="text-sm font-bold">Históricos contábeis — A pagar (36) e Pago (24)</h3>
