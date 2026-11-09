@@ -20,6 +20,52 @@ export const ZOHO_EDITABLE_FIELDS={
  paymentProcessNumber:'Número do processo de pagamento',
  generatedProcessComment:'Comentário do processo',
  generatedPaymentComment:'Comentário de pagamento',
+ taskName:'Nome da tarefa',
+ processNumber:'Número do processo',
+ processType:'Tipo de processo',
+ sublote:'Sublote',
+ companySpe:'Empresa/SPE',
+ openedAt:'Data de abertura',
+ expectedEndAt:'Previsão de conclusão',
+ 'distratoData.distratoNotes':'Observações da tela de distrato',
+ 'agreementData.iptuPeriod':'Período de IPTU do acordo',
+ 'agreementData.firstDueDate':'Primeiro vencimento do acordo',
+ 'agreementData.lawyerFirstDueDate':'Primeiro vencimento dos honorários',
+ 'agreementData.hasConstruction':'Acordo — possui construção',
+ 'agreementData.hasIptuPayment':'Acordo — possui pagamento de IPTU',
+ 'agreementData.iptuPaymentPeriod':'Período de IPTU a pagar',
+ 'agreementData.terminationReason':'Motivo do distrato/acordo',
+ 'agreementData.hasAddendum':'Acordo — possui aditivo',
+ 'agreementData.addendumNumber':'Número do aditivo',
+ 'agreementData.addendumDate':'Data do aditivo',
+ 'agreementData.addendumNotes':'Observações do aditivo',
+ 'agreementData.hasCompensation':'Acordo — possui indenização',
+ 'agreementData.compensationNotes':'Observações da indenização',
+ 'adminCancellationData.inspectionPhotoDate':'Data da foto de vistoria',
+ 'adminCancellationData.inspectionStatus':'Status da vistoria',
+ 'adminCancellationData.inspectionNotes':'Observações da vistoria',
+ 'adminCancellationData.hasConstruction':'Cancelamento — possui construção',
+ 'adminCancellationData.hasInspectionPhoto':'Vistoria com foto',
+ 'adminCancellationData.hasImprovements':'Possui benfeitorias',
+ 'adminCancellationData.cartorioName':'Cartório / comarca',
+ 'adminCancellationData.cartorioNotificationNumber':'Número da notificação de cartório',
+ 'adminCancellationData.cartorioSentDate':'Data de envio ao cartório',
+ 'adminCancellationData.cartorioReturnDate':'Data de retorno do cartório',
+ 'adminCancellationData.cartorioStatus':'Situação da notificação',
+ 'adminCancellationData.defaultingSinceDate':'Inadimplente desde',
+ 'adminCancellationData.iptuYearsDescription':'Exercícios de IPTU',
+ 'adminCancellationData.wasteFeeYearsDescription':'Exercícios de taxa de lixo',
+ 'adminCancellationData.iptuOriginalPeriodAsOf':'Data de referência do IPTU',
+ 'adminCancellationData.saleDate':'Data da venda',
+ 'adminCancellationData.calculationDate':'Data do cálculo',
+ 'adminCancellationData.iptuStartDate':'Início do período de IPTU',
+ 'adminCancellationData.terminationReason':'Motivo do cancelamento',
+ 'adminCancellationData.refundFirstDueDate':'Primeiro vencimento da restituição',
+ 'adminCancellationData.forwardingStatusText':'Texto de encaminhamento',
+ 'adminCancellationData.administrativeNotes':'Observações do cancelamento',
+ 'adminCancellationData.requestDate':'Data do requerimento',
+ 'adminCancellationData.formalizationDate':'Data de formalização',
+ 'adminCancellationData.analystName':'Analista responsável',
 } as const;
 export type EditableProcessField=keyof typeof ZOHO_EDITABLE_FIELDS;
 export type ZohoEditSetting={category:string;enabled:boolean;columns:Partial<Record<EditableProcessField,string>>};
@@ -52,6 +98,19 @@ export function saveZohoEditSetting(setting:ZohoEditSetting):void{
  localStorage.setItem(ZOHO_EDIT_SETTINGS_KEY,JSON.stringify(updated));
  if(typeof window!=='undefined'&&typeof CustomEvent!=='undefined')window.dispatchEvent(new CustomEvent('flowtask-zoho-edit-setting-changed',{detail:{category:setting.category}}));
 }
+/** Resolve apenas caminhos constantes da lista permitida, sem executar expressões. */
+export function zohoProcessFieldValue(task:ProcessTask,field:EditableProcessField):string{
+ const path=field.split('.');
+ let value:unknown=task;
+ for(const segment of path){
+  if(!value||typeof value!=='object')return '';
+  value=(value as Record<string,unknown>)[segment];
+ }
+ if(typeof value==='boolean')return value?'Sim':'Não';
+ if(typeof value==='string')return value;
+ if(typeof value==='number'&&Number.isFinite(value))return String(value);
+ return '';
+}
 export type ZohoEditPatch={key:string;category:string;fields:Record<string,string>};
 export function buildZohoEditPatch(
  before:ProcessTask,after:ProcessTask,stages:readonly Pick<Stage,'id'|'name'>[],
@@ -70,8 +129,8 @@ export function buildZohoEditPatch(
  }
  for(const [field,column] of Object.entries(setting.columns) as [EditableProcessField,string][]){
   if(!column||!permittedZohoColumn(column))continue;
-  const oldValue=String(before[field]??'');
-  const newValue=String(after[field]??'');
+  const oldValue=zohoProcessFieldValue(before,field);
+  const newValue=zohoProcessFieldValue(after,field);
   if(oldValue!==newValue){
    if(newValue.length>4000)throw Error('O campo '+ZOHO_EDITABLE_FIELDS[field]+' excede 4.000 caracteres e não pode ser enviado.');
    fields[column]=newValue;
@@ -94,7 +153,7 @@ export async function retryZohoMappedProcess(
  };
  for(const [field,column] of Object.entries(setting.columns) as [EditableProcessField,string][]){
   if(!column||!permittedZohoColumn(column))continue;
-  const value=String(task[field]??'');
+  const value=zohoProcessFieldValue(task,field);
   if(value&&value.length<=4000)fields[column]=value;
  }
  const result=await updateZohoFields({
