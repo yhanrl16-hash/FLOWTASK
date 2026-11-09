@@ -53,9 +53,9 @@ assert.equal(getAdministrativeRefund(confirmed).finalAmount,1796.45,'Confirmado:
 assert.ok(renderToStaticMarkup(<RefundAllocation source={confirmed}/>).includes('IPTU com taxa administrativa'),'A linha legítima aparece após conferência');
 
 const annual={...task,adminCancellationData:{...admin,iptuRevenueItems:[{id:'r1',year:2025,period:'2025',description:'IPTU',amount:100,useCalculationDate:false,calculationMode:'integral' as const}]}};
-assert.equal(administrativeChargeSummary(annual.adminCancellationData).iptuAmount,100,'Lançamento por exercício prevalece sobre agregado legado');
+assert.equal(administrativeChargeSummary(annual.adminCancellationData).iptuAmount,110,'Lançamento por exercício com taxa administrativa de 10% prevalece sobre agregado legado');
 assert.equal(administrativeChargeSummary(annual.adminCancellationData).unverifiedLegacyIptu,false);
-assert.equal(getAdministrativeRefund(annual).allocationRows[0].amount,100);
+assert.equal(getAdministrativeRefund(annual).allocationRows[0].amount,110);
 
 const zero={...task,adminCancellationData:{...admin,iptuPendingAmount:0,iptuAndWasteTotalAmount:0,iptuYearsDescription:''}};
 assert.equal(administrativeChargeSummary(zero.adminCancellationData).legacyIptuAmount,0);
