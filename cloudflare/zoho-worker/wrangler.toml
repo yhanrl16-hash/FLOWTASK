@@ -2,6 +2,7 @@ name = "flowtask-zoho-api"
 main = "src/index.js"
 compatibility_date = "2026-10-24"
 workers_dev = true
+keep_vars = true
 
 # Fill with the actual D1 database ID shown in Cloudflare. Never guess the ID.
 # [[d1_databases]]

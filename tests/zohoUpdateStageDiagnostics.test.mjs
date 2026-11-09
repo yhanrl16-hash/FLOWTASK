@@ -5,7 +5,7 @@ const stage=source.slice(source.indexOf("if(path==='/api/update-stage')"),source
 for(const fragment of [
  "const actualStatusHeaders=Object.keys(item)",
  "const actualStatusColumn=actualStatusHeaders[0]",
- "const condition=criteria+' and \"'+actualStatusColumn",
+ "const condition=statusSafeForCriteria",
  "data:JSON.stringify({[actualStatusColumn]:status})",
  "const problemText=await update.text()",
  "problem.error_code??problem.code",

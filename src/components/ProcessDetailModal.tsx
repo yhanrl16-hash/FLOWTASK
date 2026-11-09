@@ -1202,6 +1202,7 @@ export const ProcessDetailModal: React.FC<ProcessDetailModalProps> = ({
                 currentUser={currentUser}
                 onInsertCommentIntoTask={handleInsertStandardComment}
                 onSaveCustomComment={onUpdateTask}
+                onNavigateToSource={tab=>setActiveTab(tab)}
               />
             </div>
           )}

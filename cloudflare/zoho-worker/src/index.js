@@ -2,13 +2,16 @@
 // Secrets: ZOHO_CLIENT_ID, ZOHO_CLIENT_SECRET, ZOHO_TOKEN_ENCRYPTION_KEY,
 // ZOHO_REDIRECT_URI, ZOHO_APP_RETURN_URL. D1 binding: ZOHO_DB.
 const PROJECT = 'flowtask-81d5f';
+const WORKER_RELEASE = 'zoho-reliability-audit-2026-11-09-v1';
 const ORIGIN = 'https://flowtask241.yhanrl16.workers.dev';
 const BASE = 'https://flowtask-zoho-api.yhanrl16.workers.dev';
 const REGIONS = {
   'accounts.zoho.com':'sheet.zoho.com','accounts.zoho.eu':'sheet.zoho.eu',
   'accounts.zoho.in':'sheet.zoho.in','accounts.zoho.com.au':'sheet.zoho.com.au',
-  'accounts.zoho.ca':'sheet.zoho.ca','accounts.zoho.com.cn':'sheet.zoho.com.cn',
-  'accounts.zoho.jp':'sheet.zoho.jp','accounts.zoho.sa':'sheet.zoho.sa'
+  'accounts.zohocloud.ca':'sheet.zohocloud.ca','accounts.zoho.com.cn':'sheet.zoho.com.cn',
+  'accounts.zoho.jp':'sheet.zoho.jp','accounts.zoho.sa':'sheet.zoho.sa',
+  'accounts.zoho.uk':'sheet.zoho.uk','accounts.zoho.ae':'sheet.zoho.ae',
+  'accounts.zoho.sg':'sheet.zoho.sg'
 };
 const encoder = new TextEncoder();
 const decode = value => JSON.parse(new TextDecoder().decode(Uint8Array.from(atob(value.replace(/-/g,'+').replace(/_/g,'/')),c=>c.charCodeAt(0))));
@@ -130,7 +133,7 @@ async function api(request,env,path) {
  }
  if(path==='/api/status') {
    const conn=await env.ZOHO_DB.prepare('SELECT created_at FROM zoho_connections WHERE uid=?').bind(uid).first();
-   return json({connected:!!conn,connectedAt:conn?.created_at||null});
+   return json({connected:!!conn,connectedAt:conn?.created_at||null,workerRelease:WORKER_RELEASE});
  }
  if(path==='/api/disconnect') {
    const conn=await env.ZOHO_DB.prepare('SELECT refresh_cipher,accounts_host FROM zoho_connections WHERE uid=?').bind(uid).first();
@@ -156,12 +159,22 @@ async function api(request,env,path) {
    if(!conn||!REGIONS[conn.accounts_host])throw error(400,'Conecte sua conta Zoho para consultar o cadastro.');
    const token=await accessToken(env,uid,conn);
    const url='https://'+REGIONS[conn.accounts_host]+'/api/v2/'+encodeURIComponent(resourceId);
-   const response=await fetch(url,{
-     method:'POST',redirect:'manual',
-     headers:{Authorization:'Zoho-oauthtoken '+token,'Content-Type':'application/x-www-form-urlencoded'},
-     body:new URLSearchParams({method:'worksheet.records.fetch',worksheet_name:worksheet,header_row:String(headerRow),
-       records_start_index:'1',count:'3',criteria:'"Chave"="'+key+'"'})
-   });
+   const headers={Authorization:'Zoho-oauthtoken '+token,'Content-Type':'application/x-www-form-urlencoded'};
+   const first=await fetch(url,{method:'POST',redirect:'manual',headers,
+    body:new URLSearchParams({method:'worksheet.records.fetch',worksheet_name:worksheet,
+      header_row:String(headerRow),records_start_index:'1',count:'1'})});
+   if(!first.ok)throw error(502,'Não foi possível identificar o cabeçalho Chave da aba (HTTP '+first.status+').');
+   const firstRaw=await first.text();if(firstRaw.length>250000)throw error(413,'Resposta de cabeçalho muito grande.');
+   let firstData;try{firstData=JSON.parse(firstRaw);}catch{throw error(502,'Resposta de cabeçalho Zoho inválida.');}
+   if(firstData.status!=='success'||!Array.isArray(firstData.records)||firstData.records.length===0)
+    throw error(409,'A aba Zoho não tem linhas disponíveis para identificar o cabeçalho Chave.');
+   const normalizeHeader=value=>String(value).normalize('NFD').replace(/[\u0300-\u036f]/g,'').trim().toUpperCase();
+   const keyHeaders=Object.keys(firstData.records[0]).filter(name=>normalizeHeader(name)==='CHAVE');
+   if(keyHeaders.length!==1||/["\\\x00-\x1f]/.test(keyHeaders[0]))
+    throw error(409,'A aba vinculada não possui exatamente um cabeçalho Chave válido.');
+   const response=await fetch(url,{method:'POST',redirect:'manual',headers,
+    body:new URLSearchParams({method:'worksheet.records.fetch',worksheet_name:worksheet,header_row:String(headerRow),
+      records_start_index:'1',count:'3',criteria:'"'+keyHeaders[0]+'"="'+key+'"'})});
    if(!response.ok)throw error(502,'A Zoho recusou a busca exata pela Chave.');
    const raw=await response.text();if(raw.length>250000)throw error(413,'Retorno da consulta excede o limite seguro.');
    let result;try{result=JSON.parse(raw);}catch{throw error(502,'A Zoho retornou uma resposta inválida.');}
@@ -217,15 +230,20 @@ async function api(request,env,path) {
    if(data.status!=='success')throw error(502,'Zoho não confirmou operação.');
    return data;
   };
-  const read=async criteria=>send({method:'worksheet.records.fetch',worksheet_name:worksheet,
-   header_row:String(headerRow),records_start_index:'1',count:criteria?'3':'1',
-   ...(criteria?{criteria:'"Chave"="'+key+'"'}:{})});
+  const sample=await send({method:'worksheet.records.fetch',worksheet_name:worksheet,
+   header_row:String(headerRow),records_start_index:'1',count:'1'});
+  if(!Array.isArray(sample.records)||!sample.records.length)throw error(409,'A aba precisa de uma linha-modelo para validar colunas.');
+  const headersInSheet=Object.keys(sample.records[0]),data={};
+  const keyHeaders=headersInSheet.filter(column=>normalize(column)==='CHAVE');
+  if(keyHeaders.length!==1||/["\\\x00-\x1f]/.test(keyHeaders[0]))
+   throw error(409,'A aba não possui uma única coluna Chave válida para inclusão.');
+  const actualKeyHeader=keyHeaders[0];
+  const read=async filtered=>send({method:'worksheet.records.fetch',worksheet_name:worksheet,
+   header_row:String(headerRow),records_start_index:'1',count:filtered?'3':'1',
+   ...(filtered?{criteria:'"'+actualKeyHeader+'"="'+key+'"'}:{})});
   const before=await read(true);
   if(!Array.isArray(before.records))throw error(502,'Busca por Chave inválida.');
   if(before.records.length)throw error(409,'Chave '+key+' já existe; linha não criada.');
-  const sample=await read(false);
-  if(!Array.isArray(sample.records)||!sample.records.length)throw error(409,'A aba precisa de uma linha-modelo para validar colunas.');
-  const headersInSheet=Object.keys(sample.records[0]),data={};
   for(const [column,value] of Object.entries(fields)){
    const found=headersInSheet.filter(x=>normalize(x)===normalize(column));
    if(found.length!==1)throw error(409,'Coluna '+column+' não encontrada de forma única.');
@@ -236,7 +254,7 @@ async function api(request,env,path) {
   if(lock.meta?.changes!==1)throw error(409,'Inclusão já tentada. Confira a planilha antes de reenviar.');
   await send({method:'worksheet.records.add',worksheet_name:worksheet,header_row:String(headerRow),json_data:JSON.stringify([data])});
   const after=await read(true);
-  if(!Array.isArray(after.records)||after.records.length!==1||plain(after.records[0]['Chave'])!==key)
+  if(!Array.isArray(after.records)||after.records.length!==1||plain(after.records[0][actualKeyHeader])!==key)
    throw error(409,'A inclusão foi enviada, mas não confirmada. Confira a planilha.');
   return json({inserted:true,key,columns:Object.keys(data)});
  }
@@ -271,7 +289,19 @@ async function api(request,env,path) {
    const token=await accessToken(env,uid,conn);
    const url='https://'+REGIONS[conn.accounts_host]+'/api/v2/'+encodeURIComponent(resourceId);
    const headers={Authorization:'Zoho-oauthtoken '+token,'Content-Type':'application/x-www-form-urlencoded'};
-   const criteria='"Chave"="'+key+'"';
+   // Conferir o cabeçalho real sem critério antes de construir a busca exata.
+   const probe=await fetch(url,{method:'POST',redirect:'manual',headers,
+    body:new URLSearchParams({method:'worksheet.records.fetch',worksheet_name:worksheet,
+      header_row:String(headerRow),records_start_index:'1',count:'1'})});
+   if(!probe.ok)throw error(502,'Não foi possível conferir os cabeçalhos da Zoho antes de atualizar campos.');
+   const probeRaw=await probe.text();if(probeRaw.length>250000)throw error(413,'Resposta dos cabeçalhos Zoho muito grande.');
+   let probeData;try{probeData=JSON.parse(probeRaw);}catch{throw error(502,'Cabeçalhos Zoho inválidos.');}
+   if(probeData.status!=='success'||!Array.isArray(probeData.records)||probeData.records.length===0)
+    throw error(409,'A aba não tem registros suficientes para identificar a Chave.');
+   const keyHeaders=Object.keys(probeData.records[0]).filter(name=>normalize(name)==='CHAVE');
+   if(keyHeaders.length!==1||/["\\\x00-\x1f]/.test(keyHeaders[0]))
+    throw error(409,'Coluna Chave ausente, duplicada ou inválida; nenhuma alteração foi feita.');
+   const criteria='"'+keyHeaders[0]+'"="'+key+'"';
    const fetchExact=async()=>{
      const result=await fetch(url,{method:'POST',redirect:'manual',headers,
        body:new URLSearchParams({method:'worksheet.records.fetch',worksheet_name:worksheet,header_row:String(headerRow),
@@ -302,23 +332,43 @@ async function api(request,env,path) {
      oldConditions.push([column,current]);
    }
    if(!oldConditions.length)return json({updated:false,key,columns:Object.keys(changes),reason:'already-current'});
+   // A Zoho admite no máximo 5 critérios aninhados: Chave + até 4 colunas.
+   // Ler e confirmar CADA lote; caso um lote falhe, não declarar sucesso global.
    const escape=x=>String(x).replace(/\\/g,'\\\\').replace(/"/g,'\\"');
-   const condition=criteria+oldConditions.map(([column,old])=>' and "'+escape(column)+'"="'+escape(old)+'"').join('');
-   const response=await fetch(url,{method:'POST',headers,redirect:'manual',
-     body:new URLSearchParams({method:'worksheet.records.update',worksheet_name:worksheet,header_row:String(headerRow),
-       criteria:condition,first_match_only:'false',is_case_sensitive:'true',data:JSON.stringify(updates)})});
-   if(!response.ok)throw error(502,'A Zoho não autorizou a atualização. Confira o escopo UPDATE.');
-   const raw=await response.text();if(raw.length>250000)throw error(413,'Resposta da atualização excedeu o limite.');
-   let update;try{update=JSON.parse(raw);}catch{throw error(502,'A Zoho retornou atualização inválida.');}
-   if(update.status!=='success'||Number(update.no_of_affected_rows)!==1)
-     throw error(409,'A Zoho não confirmou a atualização única; outro usuário pode ter editado a linha.');
-   const checked=await fetchExact();
-   for(const [column,value] of Object.entries(updates)){
-     const actual=Object.entries(checked).find(([header])=>normalize(header)===normalize(column));
-     if(!actual||String(actual[1]??'')!==value)
-       throw error(409,'A gravação foi solicitada, mas a confirmação de '+column+' divergiu. Revise a planilha antes de reenviar.');
+   let completed=0;
+   for(let start=0;start<oldConditions.length;start+=4){
+     const group=oldConditions.slice(start,start+4);
+     const latest=await fetchExact();
+     const groupUpdates={};
+     for(const [column,old] of group){
+       const current=Object.entries(latest).find(([header])=>normalize(header)===normalize(column));
+       if(!current||String(current[1]??'')!==old)
+        throw error(409,'A coluna '+column+' mudou na Zoho antes da gravação. '+completed+' lote(s) anteriores podem ter sido alterados; confira a planilha.');
+       groupUpdates[column]=updates[column];
+     }
+     const safe=group.filter(([,old])=>old.length>0&&!/["\\\r\n]/.test(old));
+     const condition=criteria+safe.map(([column,old])=>' and "'+escape(column)+'"="'+escape(old)+'"').join('');
+     const response=await fetch(url,{method:'POST',headers,redirect:'manual',
+       body:new URLSearchParams({method:'worksheet.records.update',worksheet_name:worksheet,header_row:String(headerRow),
+         criteria:condition,first_match_only:'false',is_case_sensitive:'true',data:JSON.stringify(groupUpdates)})});
+     if(!response.ok){
+       const raw=await response.text();let code='indisponível';
+       try{const info=JSON.parse(raw);const candidate=String(info.error_code??info.code??'');if(/^[0-9]{3,6}$/.test(candidate))code=candidate;}catch{}
+       throw error(502,'A Zoho recusou o lote de campos (HTTP '+response.status+', código '+code+'). '+completed+' lote(s) anteriores podem ter sido aplicados; não reenvie sem conferir.');
+     }
+     const raw=await response.text();if(raw.length>250000)throw error(413,'Resposta da atualização excedeu o limite; confira o resultado antes de reenviar.');
+     let update;try{update=JSON.parse(raw);}catch{throw error(502,'A Zoho retornou atualização inválida; confira se a gravação ocorreu.');}
+     if(update.status!=='success'||Number(update.no_of_affected_rows)!==1)
+       throw error(409,'A Zoho não confirmou atualização única do lote '+(completed+1)+'. Verifique a planilha antes de reenviar.');
+     const checked=await fetchExact();
+     for(const [column,value] of Object.entries(groupUpdates)){
+       const actual=Object.entries(checked).find(([header])=>normalize(header)===normalize(column));
+       if(!actual||String(actual[1]??'')!==value)
+         throw error(409,'Gravação do lote '+(completed+1)+' enviada, mas confirmação da coluna '+column+' divergiu. Confira a planilha.');
+     }
+     completed++;
    }
-   return json({updated:true,key,columns:Object.keys(updates),affectedRows:1});
+   return json({updated:true,key,columns:Object.keys(updates),affectedRows:1,batches:completed});
  }
  // Update only the status cell in an existing row identified by the exact Chave.
  // Never add rows, rewrite other columns or use a criterion without a key.
@@ -428,7 +478,28 @@ async function api(request,env,path) {
    // Restrict the write criterion to the same key AND previously read status.
    // Concurrent edits with a different status must not be silently overwritten.
    const escapeCriteria=value=>String(value).replace(/\\/g,'\\\\').replace(/"/g,'\\"');
-   const condition=criteria+' and "'+actualStatusColumn+'"="'+escapeCriteria(oldStatus)+'"';
+   // Critérios vazios ou com aspas podem produzir 2895. Sem status anterior
+   // seguro, usar APENAS Chave já verificada; nunca omitir o critério.
+   const statusSafeForCriteria=oldStatus.length>0&&!/["\\\r\n]/.test(oldStatus);
+   const condition=statusSafeForCriteria
+    ?criteria+' and "'+actualStatusColumn+'"="'+escapeCriteria(oldStatus)+'"'
+    :criteria;
+   if(!statusSafeForCriteria){
+    const latest=await fetch(url,{method:'POST',headers,redirect:'manual',
+     body:new URLSearchParams({method:'worksheet.records.fetch',worksheet_name:worksheet,header_row:String(headerRow),
+       records_start_index:'1',count:'3',criteria})});
+    if(!latest.ok)throw error(502,'Não foi possível reconferir a Chave e a etapa imediatamente antes da gravação.');
+    const latestRaw=await latest.text();if(latestRaw.length>250000)throw error(413,'Resposta de reconferência excedeu o limite seguro.');
+    let latestData;try{latestData=JSON.parse(latestRaw);}catch{throw error(502,'A reconferência Zoho retornou JSON inválido.');}
+    if(latestData.status!=='success'||!Array.isArray(latestData.records)||latestData.records.length!==1)
+     throw error(409,'A Chave deixou de ser única na reconferência. Nenhuma célula alterada.');
+    const latestRecord=latestData.records[0];
+    const latestKey=Object.entries(latestRecord).find(([name])=>normalizeHeader(name)==='CHAVE')?.[1];
+    const latestStatus=Object.entries(latestRecord).find(([name])=>normalizeHeader(name)===normalizeHeader(actualStatusColumn))?.[1];
+    if(String(latestKey??'').trim().toUpperCase().replace(/[^A-Z0-9]/g,'')!==key||
+       String(latestStatus??'').trim()!==oldStatus)
+     throw error(409,'A etapa foi modificada por outra sessão na Zoho. Recarregue antes de sincronizar.');
+   }
    const update=await fetch(url,{
      method:'POST',headers,redirect:'manual',
      body:new URLSearchParams({method:'worksheet.records.update',worksheet_name:worksheet,header_row:String(headerRow),
@@ -457,7 +528,22 @@ async function api(request,env,path) {
    const resultRaw=await update.text();if(resultRaw.length>250000)throw error(413,'Resposta de atualização excedeu o limite.');
    let result;try{result=JSON.parse(resultRaw);}catch{throw error(502,'Zoho retornou atualização inválida.');}
    if(result.status!=='success'||Number(result.no_of_affected_rows)!==1)
-     throw error(409,'A Zoho não confirmou a atualização de uma única linha; confira se o status foi alterado por outra pessoa.');
+     throw error(409,'A Zoho não confirmou uma única linha atualizada (código '+String(result.error_code||'indisponível').replace(/[^0-9]/g,'')+'). Confira se houve conflito; não reenvie às cegas.');
+   // Sucesso na API não basta: conferir novamente Chave e etapa.
+   const confirm=await fetch(url,{method:'POST',headers,redirect:'manual',
+    body:new URLSearchParams({method:'worksheet.records.fetch',worksheet_name:worksheet,header_row:String(headerRow),
+      records_start_index:'1',count:'3',criteria})});
+   if(!confirm.ok)throw error(409,'Zoho informou gravação, mas falhou a leitura de confirmação. Verifique a planilha antes de reenviar.');
+   const confirmText=await confirm.text();if(confirmText.length>250000)throw error(413,'Retorno de confirmação excedeu o limite.');
+   let verified;try{verified=JSON.parse(confirmText);}catch{throw error(409,'Gravação enviada, mas a resposta de confirmação foi inválida.');}
+   if(verified.status!=='success'||!Array.isArray(verified.records)||verified.records.length!==1)
+    throw error(409,'Gravação enviada, mas a Chave não pôde ser confirmada como única após a operação.');
+   const verifiedRow=verified.records[0];
+   const verifiedKey=Object.entries(verifiedRow).find(([name])=>normalizeHeader(name)==='CHAVE')?.[1];
+   const verifiedStatus=Object.entries(verifiedRow).find(([name])=>normalizeHeader(name)===normalizeHeader(actualStatusColumn))?.[1];
+   if(String(verifiedKey??'').trim().toUpperCase().replace(/[^A-Z0-9]/g,'')!==key||
+      String(verifiedStatus??'').trim()!==status)
+    throw error(409,'Zoho recebeu a gravação, mas ainda não confirmou a etapa esperada. Confira a planilha antes de reenviar.');
    return json({updated:true,key,status,previousStatus:oldStatus,worksheet,affectedRows:1});
  }
  if(path==='/api/records') {
@@ -547,7 +633,10 @@ export default {
  async fetch(request,env) {
   const url=new URL(request.url);
   try{
-   if(url.pathname==='/health'&&request.method==='GET')return json({ok:true,service:'flowtask-zoho-api',apiVersion:'2026-11-09',routes:['/api/lookup-key','/api/update-stage','/api/update-fields','/api/insert-process']});
+   if(url.pathname==='/health'&&request.method==='GET'){
+     const response=json({ok:true,service:'flowtask-zoho-api',apiVersion:'2026-11-09',release:WORKER_RELEASE,routes:['/api/lookup-key','/api/update-stage','/api/update-fields','/api/insert-process']});
+     return request.headers.get('origin')===ORIGIN?withCors(response):response;
+    }
    if(url.pathname==='/callback'&&request.method==='GET')return callback(request,env);
    if(url.pathname.startsWith('/api/')){
     if(request.method==='OPTIONS'){

@@ -116,7 +116,7 @@ export function permittedZohoField(field:string):field is EditableProcessField{
 }
 export type ZohoEditSetting={category:string;enabled:boolean;columns:Partial<Record<EditableProcessField,string>>;financialColumns?:Partial<Record<keyof typeof ZOHO_FINANCIAL_FIELDS,string>>};
 export type ZohoEditSettings=ZohoEditSetting[];
-const blocked=/CPF|CNPJ|TELEFONE|CELULAR|E-?MAIL|SENHA|TOKEN|DOCUMENTO|CHAVE|\bVENDA\b|C[ÓO]D(?:IGO|\.)?\s*(?:DA\s*)?OBRA|^OBRA$|^ROW_INDEX$|^VALOR\b|CUSTAS|SALDO|IPTU|^ID$/i;
+const blocked=/CPF|CNPJ|TELEFONE|CELULAR|E-?MAIL|SENHA|TOKEN|DOCUMENTO|CHAVE|\bVENDA\b|C[ÓO]D(?:IGO|\.)?\s*(?:DA\s*)?OBRA|^OBRA$|^ROW_INDEX$|^VALOR\b|CUSTAS|SALDO|IPTU|^ID$|^STATUS DO PROCESSO(?: DE DISTRATO)?$/i;
 /** Rejeita controles, aspas e barra invertida, sem regex de escape ambígua. */
 const invalidFinancialColumnName=(column:string):boolean=>
  [...column].some(character=>character.charCodeAt(0)<32||character==='"'||character.charCodeAt(0)===92);
