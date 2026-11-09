@@ -43,7 +43,7 @@
     },
     {
       "id": "notes",
-      "label": "Blocos de notas compartilhados entre usuários ativos do FLOWTASK",
+      "label": "Notas compartilhadas entre usuários ativos, com notas privadas antigas isoladas",
       "sources": [
         "src/components/NotesView.tsx",
         "src/services/sharedNotes.ts",
@@ -53,8 +53,7 @@
       "consumers": [
         "src/App.tsx",
         "tests/notesUniformColor.test.tsx",
-        "tests/notesCrossDeviceSync.test.tsx",
-        "src/components/AccountManagementView.tsx"
+        "tests/notesCrossDeviceSync.test.tsx"
       ],
       "markers": [
         {
@@ -82,7 +81,7 @@
           "contains": "<NotesView uid={currentUser.id}/>"
         }
       ],
-      "instructions": "Notas de equipe compartilhadas em tempo real entre usuários ativos e dispositivos. Cada nota é gravada em documento próprio; edições devem ser sequenciadas sem sobrescrever rascunhos. A coleção privada antiga mantém acesso restrito ao UID. Migração de notas privadas para o quadro coletivo exige confirmação explícita sobre compartilhamento. Publicar regras Firestore antes de ativar."
+      "instructions": "Notas de equipe compartilhadas em tempo real apenas entre membros ativos. As notas privadas antigas permanecem restritas ao respectivo UID. Importação exige consentimento explícito e edições preservam rascunhos e histórico de sincronização."
     },
     {
       "id": "visual-contrast",
