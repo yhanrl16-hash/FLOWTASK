@@ -45,7 +45,7 @@
 
 | # | Possível falha | Tratamento | Implementação ou verificação |
 |---:|---|---|---|
-| 21 | Datacenter Zoho errado | EXISTENTE | Host regional restrito à lista de DCs autorizados |
+| 21 | Datacenter Zoho errado | NOVO | Atualizados hosts oficiais do Canadá (`zohocloud.ca`), Reino Unido, Emirados e Singapura; host regional restrito à lista permitida |
 | 22 | URL de redirecionamento OAuth incorreta | EXISTENTE | Worker valida callback e URL de retorno configurados |
 | 23 | State OAuth vencido ou reutilizado | EXISTENTE | State one-time e TTL no D1 |
 | 24 | Mudança na chave AES-GCM | EXISTENTE | Falha explícita ao decifrar token; exige restabelecer credencial |
