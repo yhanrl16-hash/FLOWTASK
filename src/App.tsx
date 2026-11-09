@@ -1140,7 +1140,7 @@ export function App() {
       <Navbar
         currentUser={currentUser}
         presenceLocation={resolvePresenceLocation({
-          currentView, settingsTab, simulationTab:resolveSimulationTab(currentView,simulationTab),
+          currentView, settingsTab:settingsTab==='parameters'?(parameterSection==='advanced'?'general':parameterSection):settingsTab, simulationTab:resolveSimulationTab(currentView,simulationTab),
           showGoogleSheetsModal: showGoogleSheetsModal && currentUser.role === 'Administrador',
           showStageManagerModal,
           showNewTaskModal: showNewTaskModal && authorizeProcessAction(currentUser, 'create'),
