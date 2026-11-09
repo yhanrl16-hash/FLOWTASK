@@ -3,6 +3,7 @@ import type {WorkflowParticipant} from './utils/workflowParticipants';
 import {SearchableSelect} from './components/SearchableSelect';
 import {standardizeExistingProcesses} from './services/processIdentity';
 import {syncProcessStageToZoho} from './services/zohoStageSync';
+import {syncNewProcessToZoho} from './services/zohoProcessInsert';
 import type {ZohoSyncStatus} from './services/zohoSyncStatus';
 import {syncZohoEditedProcess,getZohoEditSetting} from './services/zohoEditSync';
 import {importAssociatedCsvProcesses,importNewBackupProcesses} from './services/administrativeCsvImport';
@@ -859,6 +860,29 @@ export function App() {
     setTasks(prev=>[newTask,...prev.filter(t=>t.id!==newTask.id)]);
     setSelectedTask(newTask);
     triggerAutoSyncIfEnabled(updated);
+    // O Firestore confirmou a criação. Tentativa independente de inclusão
+    // na Zoho somente para administrador autorizado e categoria vinculada.
+    if(currentUser.role==='Administrador'){
+      setZohoSyncStatus(prev=>({...prev,[newTask.id]:{state:'syncing',message:'Processo criado no Firestore; verificando inclusão na Zoho.'}}));
+      void syncNewProcessToZoho(newTask,stages).then(result=>{
+        if(result.kind==='no-target'){
+          setZohoSyncStatus(prev=>({...prev,[newTask.id]:{state:'not-configured',message:'Sem planilha Zoho vinculada; processo permanece no Firestore.'}}));
+          return;
+        }
+        setZohoSyncStatus(prev=>({...prev,[newTask.id]:{state:'confirmed',key:result.key,confirmedAt:new Date().toISOString(),
+          message:'Nova linha confirmada na Zoho pela Chave Obra + Venda.'}}));
+      }).catch(error=>{
+        const cause=error instanceof Error?error.message:String(error);
+        setZohoSyncStatus(prev=>({...prev,[newTask.id]:{state:'error',message:'A inclusão Zoho não foi confirmada: '+cause}}));
+        setNotifications(prev=>[{id:'zoho-insert-error-'+newTask.id+'-'+Date.now(),taskId:newTask.id,
+          processNumber:newTask.processNumber,type:'stage_change',title:'Zoho: nova venda não sincronizada',
+          message:'Processo criado no Firestore, mas a Zoho não confirmou inclusão: '+cause,
+          createdAt:new Date().toISOString(),read:false,severity:'warning'},...prev]);
+      });
+    }else{
+      setZohoSyncStatus(prev=>({...prev,[newTask.id]:{state:'not-configured',
+        message:'Inclusão na Zoho exige uma conta administradora conectada; solicite conferência e envio pelo administrador.'}}));
+    }
 
     const newNotif: NotificationItem = {
       id: `notif-new-${Date.now()}`,
