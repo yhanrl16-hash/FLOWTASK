@@ -979,7 +979,7 @@ export function App() {
     const paymentDateChanged=Boolean(updatedTask.paymentDate && updatedTask.paymentDate!==previousTask?.paymentDate);
     const updated = tasks.map((t) => (t.id === updatedTask.id ? updatedTask : t));
     setTasks(updated);
-    setSelectedTask(updatedTask);
+    setSelectedTask(selected=>selected?.id===updatedTask.id?updatedTask:selected);
     if(paymentDateChanged){
       const [y,m,d]=updatedTask.paymentDate!.split('-');
       const formattedDate=y&&m&&d?`${d}/${m}/${y}`:updatedTask.paymentDate;
