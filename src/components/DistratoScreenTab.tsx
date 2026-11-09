@@ -221,7 +221,7 @@ export const DistratoScreenTab: React.FC<DistratoScreenTabProps> = ({
           <div
             className="bg-emerald-500 transition-all duration-300 relative group"
             style={{ width: `${Math.max(0, 100 - retentionPct)}%` }}
-            title={`Restituição: ${clickable(totals.totalToReceive,'restituição líquida','net')}`}
+            title={`Restituição: ${formatBRL(totals.totalToReceive)}`}
           />
           <div
             className="bg-amber-500 transition-all duration-300 relative group"
@@ -236,7 +236,7 @@ export const DistratoScreenTab: React.FC<DistratoScreenTabProps> = ({
           </div>
           <div className="flex items-center gap-1.5">
             <div className="w-3 h-3 rounded-sm bg-amber-500" />
-            <span>Retenção Retida ({formatBRL(totals.calculatedRetentionAmount)})</span>
+            <span>Retenção Retida ({clickable(totals.calculatedRetentionAmount,'retenção','retention')})</span>
           </div>
         </div>
       </div>
@@ -414,7 +414,7 @@ export const DistratoScreenTab: React.FC<DistratoScreenTabProps> = ({
             </div>
             <div className="flex justify-between text-rose-700"><span>IPTU em aberto:</span><span>{clickable(outstandingIptu,'IPTU em aberto','iptu','- ')}</span></div>
             <div className="flex justify-between text-rose-700"><span>Custas da venda em aberto:</span><span>{clickable(outstandingSaleCosts,'custas da venda','costs','- ')}</span></div>
-            {totals.balanceDueAmount > 0 && <p className="text-rose-700 font-bold">Saldo devedor para análise: {formatBRL(totals.balanceDueAmount)}</p>}
+            {totals.balanceDueAmount > 0 && <p className="text-rose-700 font-bold">Saldo devedor para análise: {clickable(totals.balanceDueAmount,'saldo devedor','net')}</p>}
             <div className="pt-1.5 border-t border-slate-200 flex justify-between text-emerald-700 font-bold text-sm">
               <span>Saldo a Restituir ao Titular:</span>
               <span>{clickable(totals.totalToReceive,'restituição líquida','net')}</span>
