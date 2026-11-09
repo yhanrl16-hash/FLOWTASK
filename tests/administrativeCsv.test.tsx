@@ -28,7 +28,11 @@ assert.equal(task.adminCancellationData?.iptuPendingAmount,1234.65);assert.equal
 assert.equal(task.adminCancellationData?.defaultingSinceDate,'2025-07-10');assert.equal(task.adminCancellationData?.hasInspectionPhoto,true);
 assert.equal(task.adminCancellationData?.refundInstallmentsCount,undefined);assert.equal(task.adminCancellationData?.inspectionPhotoDate,'');
 assert.equal(task.distratoData,undefined,'Não inventa total pago ou retenção');
-assert.equal(getAdministrativeRefund(task).base,6099.92);assert.equal(getAdministrativeRefund(task).finalAmount,4865.27);
+assert.equal(getAdministrativeRefund(task).base,6099.92);
+assert.equal(getAdministrativeRefund(task).finalAmount,6099.92,
+ 'IPTU legado importado não pode ser abatido sem conferência');
+assert.equal(getAdministrativeRefund({...task,adminCancellationData:{...task.adminCancellationData!,legacyIptuConfirmed:true}}).finalAmount,4865.27,
+ 'Após confirmação, a importação conserva o valor original de IPTU');
 assert.equal(task.customFields?.['VALOR A SER PROVISIONADO'],'R$ 0,00','Zero original preservado');
 assert.deepEqual(task.csvImport?.row,values);assert.equal(task.openedAt,now);assert.equal(task.approvals.length,0);assert.equal(task.payment,undefined);
 const final=associatedCsvTask(row,preview.headers,stage,actor,'finalRefund',now);
@@ -44,7 +48,10 @@ assert.throws(()=>inspectAdministrativeCsv(encode([[...headers.slice(0,-1),heade
 assert.throws(()=>csvMoney('R$ texto','Teste'),/inválido/);assert.equal(csvMoney('','Teste'),undefined);assert.equal(csvMoney('R$ 0,00','Teste'),0);
 const changed=[...values];changed[13]='R$ 10,00';changed[14]='R$ 20,00';changed[15]='R$ 30,00';changed[16]='R$ 40,00';changed[17]='R$ 50,00';changed[19]='R$ 60,00';changed[22]='R$ 210,00';
 const detailed=inspectAdministrativeCsv(encode([headers,changed]));const detailedTask=associatedCsvTask(detailed.rows[0],headers,stage,actor,'beforeCharges',now);
-assert.equal(getAdministrativeRefund(detailedTask).chargesGross,1444.65,'Custas detalhadas não duplicam total agregado');
+assert.equal(getAdministrativeRefund(detailedTask).chargesGross,210,
+ 'Custas detalhadas não transformam IPTU legado em débito antes da confirmação');
+assert.equal(getAdministrativeRefund({...detailedTask,adminCancellationData:{...detailedTask.adminCancellationData!,legacyIptuConfirmed:true}}).chargesGross,1444.65,
+ 'Após confirmação, preservar custas detalhadas sem duplicar IPTU importado');
 changed[21]='BILATERAL';const bilateral=inspectAdministrativeCsv(encode([headers,changed]));assert.equal(associatedCsvTask(bilateral.rows[0],headers,stage,actor,'beforeCharges',now).adminCancellationData?.inspectionCost,0);
 assert.deepEqual(csvDuplicateKeys([task],[{...task,id:'other',processNumber:'different',customFields:{Chave:'a53754'}}]),['A53754']);
 const html=renderToStaticMarkup(<AdministrativeCsvPreview preview={preview} stages={[stage]} actor={actor} existing={[]} onImport={async()=>1} onCancel={()=>{}}/>);
