@@ -5,8 +5,9 @@ import type {ZohoRecords} from '../services/zohoSheet';
 import type {ProcessTask,Stage} from '../types';
 import {downloadZohoCsv,exportSyncedZohoShape,syncProcessStageToZoho} from '../services/zohoStageSync';
 import {taskZohoProcessKey} from '../services/zohoSyncKey';
-import {ZOHO_EDITABLE_FIELDS,getZohoEditSetting,saveZohoEditSetting,permittedZohoColumn,retryZohoMappedProcess} from '../services/zohoEditSync';
+import {ZOHO_EDITABLE_FIELDS,ZOHO_FINANCIAL_FIELDS,getZohoEditSetting,saveZohoEditSetting,permittedZohoColumn,retryZohoMappedProcess} from '../services/zohoEditSync';
 import type {EditableProcessField,ZohoEditSetting} from '../services/zohoEditSync';
+import {useFormCatalog} from './ConfiguredProcessFields';
 
 type SheetTarget={category:string;link:string;worksheet:string;headerRow?:number;statusColumn?:'STATUS DO PROCESSO'|'STATUS DO PROCESSO DE DISTRATO'};
 const CATEGORY_OPTIONS=['Distrato Unilateral','Distrato Bilateral','Acordo Jurídico'];
@@ -25,6 +26,7 @@ export function ZohoSheetPanel({tasks=[],stages=[]}:{tasks?:ProcessTask[];stages
  const [status,setStatus]=useState<'checking'|'connected'|'disconnected'|'error'>('checking');
  const [workbook,setWorkbook]=useState('');
  const [targets,setTargets]=useState<SheetTarget[]>(readTargets);
+ const formCatalog=useFormCatalog();
  const [editSetting,setEditSetting]=useState<ZohoEditSetting>(()=>getZohoEditSetting(CATEGORY_OPTIONS[0]));
  const [activeCategory,setActiveCategory]=useState(CATEGORY_OPTIONS[0]);
  const [targetLink,setTargetLink]=useState(()=>readTargets().find(x=>x.category===CATEGORY_OPTIONS[0])?.link||'');
@@ -69,7 +71,7 @@ export function ZohoSheetPanel({tasks=[],stages=[]}:{tasks?:ProcessTask[];stages
    if(invalid)throw Error('A coluna '+invalid+' é protegida ou inválida.');
    saveZohoEditSetting({...editSetting,category:activeCategory,
     columns:Object.fromEntries(Object.entries(editSetting.columns).filter(([,column])=>Boolean(column?.trim())).map(([field,column])=>[field,column!.trim()]))});
-   setError('');setMessage(editSetting.enabled?'Sincronização de edições ativada para '+activeCategory+'. Cada alteração em campo mapeado será enviada após confirmação no Firestore.':'Sincronização automática de edições desativada para '+activeCategory+'. O envio de etapas anterior permanece disponível.');
+   setError('');setMessage(editSetting.enabled?'Sincronização de edições ativada para '+activeCategory+'. Cada alteração em campo não financeiro mapeado será enviada após confirmação no Firestore; associações financeiras são apenas referências.':'Sincronização automática de edições desativada para '+activeCategory+'. O envio de etapas anterior permanece disponível.');
   }catch(e){setError(e instanceof Error?e.message:'Não foi possível salvar a configuração de edição.');}
  };
  const removeTarget=()=>{
@@ -245,7 +247,11 @@ export function ZohoSheetPanel({tasks=[],stages=[]}:{tasks?:ProcessTask[];stages
     <p className="text-xs">Preencha os nomes <strong>exatos</strong> das colunas da planilha ou escolha uma coluna vista na prévia. Campos não mapeados nunca serão alterados. Colunas de identidade (Chave, Venda, Obra), dados pessoais e valores financeiros ficam protegidos até existir uma regra própria.</p>
     <datalist id="zoho-editable-columns">{(data?.columns||[]).filter(permittedZohoColumn).map(column=><option key={column} value={column}/>)}</datalist>
     <div className="grid gap-3 sm:grid-cols-2">
-     {(Object.entries(ZOHO_EDITABLE_FIELDS) as [EditableProcessField,string][]).map(([field,label])=><label key={field} className="text-xs font-semibold">
+     {([...Object.entries(ZOHO_EDITABLE_FIELDS),
+        ...formCatalog.fields.filter(field=>field.active&&(!field.categories.length||field.categories.includes(activeCategory as typeof field.categories[number]))&&
+          field.kind!=='number'&&!/CPF|CNPJ|TELEFONE|CELULAR|EMAIL|SENHA|TOKEN|DOCUMENTO|CHAVE|VALOR|IPTU|CUSTAS|SALDO/i.test(field.label))
+          .map(field=>['customFields.extra:'+field.id,field.label])]
+        ] as [EditableProcessField,string][]).map(([field,label])=><label key={field} className="text-xs font-semibold">
        {label} <span className="font-normal opacity-70">→ coluna Zoho</span>
        <input aria-label={'Coluna Zoho de '+label} list="zoho-editable-columns" value={editSetting.columns[field]||''}
         onChange={e=>setEditSetting(prev=>({...prev,columns:{...prev.columns,[field]:e.target.value}}))}
