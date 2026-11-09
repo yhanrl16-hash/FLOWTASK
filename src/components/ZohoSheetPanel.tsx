@@ -129,7 +129,7 @@ export function ZohoSheetPanel({tasks=[],stages=[]}:{tasks?:ProcessTask[];stages
   try{
    const {url}=await startZohoSheet();
    const next=new URL(url);
-   if(next.protocol!=='https:'||!/^accounts\.zoho\.(com|eu|in|ca|jp|sa|com\.au|com\.cn)$/.test(next.hostname))
+   if(next.protocol!=='https:'||!/^accounts\.(?:zoho\.(?:com|eu|in|jp|sa|uk|ae|sg|com\.au|com\.cn)|zohocloud\.ca)$/.test(next.hostname))
     throw Error('O servidor retornou uma página de autorização inválida.');
    window.location.assign(next.toString());
   }catch(e){
