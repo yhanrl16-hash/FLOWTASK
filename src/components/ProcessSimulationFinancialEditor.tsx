@@ -6,6 +6,7 @@ import {simulationValueSources,type SimulationValueSource,type SimulationNewItem
 type Props={
  task:ProcessTask;
  canEdit:boolean;
+ commentModel?:string;
  onSaveSourceValue?:(taskId:string,sourceId:string,amount:number,expectedAmount:number)=>boolean;
  onAddSourceItem?:(taskId:string,item:SimulationNewItem)=>boolean;
  onNavigateToSource?:(task:ProcessTask,tab:'distrato'|'admin')=>void;
@@ -64,8 +65,22 @@ function SourceRow({source,task,canEdit,onSave,onNavigate}:{
   {error&&<span role="alert" className="text-xs font-semibold text-rose-800">{error}</span>}
  </div>;
 }
-export function ProcessSimulationFinancialEditor({task,canEdit,onSaveSourceValue,onAddSourceItem,onNavigateToSource}:Props){
- const fields=simulationValueSources(task);
+export function ProcessSimulationFinancialEditor({task,canEdit,commentModel,onSaveSourceValue,onAddSourceItem,onNavigateToSource}:Props){
+ const allFields=simulationValueSources(task);
+ // A simulação sempre consulta os lançamentos originais do processo.
+ const relevant=(source:SimulationValueSource)=>{
+  if(!commentModel)return true;
+  const id=source.id.toLowerCase();
+  const tax=id.includes('iptu')||id.includes('wastefee')||id.includes('lixo');
+  const cost=id.includes('cost')||id.includes('custa')||id.includes('cartorio')||id.includes('inspection');
+  if(commentModel==='taxes'||commentModel==='taxes_history')return tax;
+  if(commentModel==='all_history'||commentModel==='sentence_history')return false;
+  if(commentModel==='payment'||commentModel==='sentence_payment')return false;
+  if(['unilateral_without','refund_without','amort_without'].includes(commentModel))return !tax&&!cost;
+  if(['unilateral_with','refund_with','amort_with'].includes(commentModel))return tax||cost||id.includes('refund')||id.includes('retention');
+  return true;
+ };
+ const fields=allFields.filter(source=>relevant(source)&&(!commentModel||source.amount!==0));
  const summary=buildFinancialSummary(task);
  const [type,setType]=useState<SimulationNewItem['kind']>('cost');
  const [description,setDescription]=useState('');
@@ -89,15 +104,15 @@ export function ProcessSimulationFinancialEditor({task,canEdit,onSaveSourceValue
  };
  return <section aria-label="Valores vinculados à origem financeira do processo" className="space-y-4 rounded-xl border border-indigo-300 bg-white p-4">
   <header className="flex flex-wrap items-center justify-between gap-3">
-   <div><h2 className="text-base font-extrabold text-indigo-950">Valores da Simulação — sincronizados com a origem</h2>
-    <p className="mt-1 text-xs text-slate-700">Cada campo usa o lançamento de Distrato ou Cancelamento ADM. Salvar altera esse mesmo dado do processo; a prévia e os totais são recalculados, sem criar cópia paralela.</p></div>
+   <div><h2 className="text-base font-extrabold text-indigo-950">Valores da Simulação — dados do processo</h2>
+    <p className="mt-1 text-xs text-slate-700">A prévia utiliza somente os dados cadastrados no processo. Para o comentário selecionado, aparecem apenas os valores pertinentes e não zerados; nenhuma cópia financeira é criada.</p></div>
    <div className="rounded-lg bg-emerald-50 px-4 py-2 text-right text-xs font-bold text-emerald-950">
     <span className="block">Restituição calculada (somente leitura)</span>
     <strong className="text-lg">R$ {format(summary.provisioned)}</strong>
    </div>
   </header>
   {!canEdit&&<p role="alert" className="rounded-lg bg-amber-50 p-3 text-xs font-bold text-amber-900">Edição financeira exige autorização. Os valores abaixo são apenas para consulta.</p>}
-  {fields.length===0?<p className="text-sm text-slate-600">Este processo não possui um formulário financeiro cadastrado. Abra Distrato ou Cancelamento ADM para iniciá-lo.</p>:
+  {fields.length===0?<p className="text-sm text-slate-600">Não há lançamentos financeiros pertinentes a este comentário.</p>:
    <div className="grid gap-3 md:grid-cols-2 lg:grid-cols-3">{fields.map(source=>
     <SourceRow key={source.id} source={source} task={task} canEdit={canEdit} onSave={onSaveSourceValue} onNavigate={onNavigateToSource}/>
    )}</div>}
