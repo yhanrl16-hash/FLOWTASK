@@ -39,10 +39,17 @@ export const additionalRevenueTotal = (items: AdditionalRevenue[] = [], onlyDisc
 export const cartorioRevenueTotal = (base = 0, items: AdditionalRevenue[] = [], saleDate = '') => money(positive(base) + additionalRevenueTotal(items,false,saleDate));
 export function administrativeChargeSummary(admin: Partial<AdministrativeCancellationData>) {
   const iptu = optionalIptuPeriod(admin.calculationDate || '', admin.iptuBaseValue, admin.iptuAdminRate, admin.iptuStartDate, admin.iptuRevenueItems, admin.iptuYearDivisor,admin.saleDate);
-  const iptuAmount = admin.calculationDate || admin.iptuRevenueItems?.length ? iptu.totalPendingAmount : admin.iptuPendingAmount || 0;
+  const hasCalculatedSource=Boolean(admin.calculationDate || admin.iptuRevenueItems?.length);
+  // Sem lançamentos anuais e sem data, o campo iptuPendingAmount pode conter
+  // apenas um agregado antigo/CSV, sem comprovação por exercício.
+  // Preservá-lo no processo, mas não lançá-lo automaticamente como débito.
+  const legacyIptuAmount=!hasCalculatedSource?money(positive(admin.iptuPendingAmount||0)):0;
+  const unverifiedLegacyIptu=legacyIptuAmount>0&&admin.legacyIptuConfirmed!==true;
+  const iptuAmount=hasCalculatedSource?iptu.totalPendingAmount:
+    admin.legacyIptuConfirmed===true?legacyIptuAmount:0;
   const costsAmount = cartorioRevenueTotal(admin.cartorioCostsAmount, admin.costRevenueItems,admin.saleDate);
   const total = money(iptuAmount + costsAmount + positive(admin.iptuCostsAmount || 0) + positive(admin.wasteFeeProportionalAmount || 0) + additionalRevenueTotal(admin.additionalRevenues,false,admin.saleDate));
-  return { iptu, iptuAmount, costsAmount, total };
+  return { iptu, iptuAmount, costsAmount, total,legacyIptuAmount,unverifiedLegacyIptu,hasCalculatedSource };
 }
 /** Converte a contagem inclusiva desde 01/01 em uma data no mesmo exercício. */
 export function calculationDateFromDays(year:number,days:number):string {
