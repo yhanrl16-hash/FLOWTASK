@@ -35,7 +35,12 @@ assert.ok(noteRules.includes('allow create: if active() && uid==request.auth.uid
 assert.ok(noteRules.includes('allow update: if active() && uid==request.auth.uid'),'Edição de notas restrita ao próprio usuário.');
 assert.ok(noteRules.includes('allow delete: if active() && uid==request.auth.uid'),'Exclusão de notas restrita ao próprio usuário.');
 assert.equal(source.split('match /{document=**}').length-1,1,'A regra final de negação deve existir uma única vez.');
-assert.equal(noteRules.split('validPrivateNote(request.resource.data)').length-1,2,'Criação e edição devem validar o conteúdo da nota.');
+const privateNotes=noteRules.slice(0,noteRules.indexOf('match /flowtaskSharedNotes/{noteId}'));
+const sharedNotes=noteRules.slice(noteRules.indexOf('match /flowtaskSharedNotes/{noteId}'));
+assert.equal(privateNotes.split('validPrivateNote(request.resource.data)').length-1,2,'Notas privadas devem validar criação e edição.');
+assert.equal(sharedNotes.split('validPrivateNote(request.resource.data)').length-1,2,'Notas compartilhadas devem validar criação e edição.');
+assert.ok(sharedNotes.includes('allow get,list: if active();'),'Notas de equipe somente para usuários ativos.');
+assert.ok(!sharedNotes.includes('allow get,list: if true'),'Notas de equipe não podem ser públicas.');
 
 
 // Balance Firestore braces, excluding strings and comment lines.
