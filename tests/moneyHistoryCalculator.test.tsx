@@ -36,6 +36,6 @@ assert.ok(comment.includes('O modo de preenchimento manual separado foi desativa
  'Gerador não deve calcular parcelas separadas do processo');
 assert.ok(!comment.includes('Abrir calculadora de Montante para distribuir entre parcelas do comentário'),
  'A calculadora financeira deve existir apenas na sua aba de origem');
-assert.ok(comment.includes('Manutenção de parcelas'),
- 'Gerador informa onde cadastrar parcelas oficialmente');
+assert.ok(comment.includes('O modo de preenchimento manual separado foi desativado.'),
+ 'Gerador vazio orienta a selecionar um processo sem duplicar lançamentos');
 console.log('Histórico de 3 valores, calculadora segura, cadastro único e gerador sem cálculo paralelo OK.');
