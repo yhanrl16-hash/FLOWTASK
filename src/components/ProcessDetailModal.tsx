@@ -1189,7 +1189,7 @@ export const ProcessDetailModal: React.FC<ProcessDetailModalProps> = ({
               <p className="rounded-xl border border-indigo-300 bg-indigo-50 px-4 py-3 text-xs font-semibold text-indigo-950">
                 Os lançamentos de IPTU, vistoria, cartório, demais custas e abatimentos são feitos somente aqui,
                 na aba Cancelamento ADM. Os totais são calculados automaticamente; não os lance novamente em outra tela.
-                Clique em qualquer total sublinhado para abrir o local do cálculo.
+                Clique nos valores calculados para abrir a aba ou seção de origem.
               </p>
               <CancelamentoAdminTab stages={stages}
                 key={`${task.id}:${JSON.stringify(task.adminCancellationData)}`}
