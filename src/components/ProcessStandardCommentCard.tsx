@@ -8,6 +8,8 @@ import {generatePaymentComment} from '../utils/processCommentGenerator';
 import {generateOfficialProcessComment} from '../utils/officialProcessComment';
 import {finalCommentText} from '../utils/finalCommentText';
 import {canonicalCommentRefund,commentFinancialDiscrepancies,deriveProcessCommentSchedule,commentFieldOrigin,type CommentOrigin} from '../utils/commentProcessBindings';
+import {ClickableFinancialText} from './ClickableFinancialText';
+import type {AmountOrigin} from '../utils/financialAmountNavigation';
 
 type Props={
  task:ProcessTask;
