@@ -22,7 +22,7 @@ export function ProcessOverviewTab({task,stages,now,onNavigate,onExportFullPDF,o
  const currentStage=stages.find(stage=>stage.id===task.currentStageId);
  const inspection=task.adminCancellationData&&inspectionDeadlineApplies(task,stages)
   ?validateInspectionPhotoDate(task.adminCancellationData.inspectionPhotoDate,now):null;
- const lastMovement=task.history?.[0];
+ const lastMovement=task.history?.slice().sort((a,b)=>Date.parse(b.timestamp)-Date.parse(a.timestamp))[0];
  const tiles=[
   {label:'Etapa atual',value:currentStage?.name||'Não informada',style:'border-sky-300 bg-sky-50 text-sky-950'},
   {label:'Prioridade',value:task.priority,style:task.priority==='urgente'
