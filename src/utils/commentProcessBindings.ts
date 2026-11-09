@@ -110,7 +110,8 @@ export function enrichProcessCommentFields(task:ProcessTask,base:Record<string,s
  const summary=buildFinancialSummary(task);
  const iptu=allocations.iptu,provisioned=allocations.provisioned;
  const summaryIptu=summary.allocationRows.find(row=>row.number===1)?.amount;
- const bookedIptu=validMoney(summaryIptu)?summaryIptu:undefined;
+ const bookedIptu=validMoney(summaryIptu)&&summaryIptu>0?summaryIptu:
+  (validMoney(iptu?.amount)?iptu.amount:undefined);
  const bookedProvisioned=canonicalCommentRefund(task);
  const schedule=deriveProcessCommentSchedule(task);
  const city=findProcessCommentValue(task,'MUNICÍPIO/UF','MUNICIPIO UF','CIDADE/UF','MUNICÍPIO DA OBRA','CIDADE DA OBRA','MUNICÍPIO','CIDADE');
@@ -141,7 +142,13 @@ export function enrichProcessCommentFields(task:ProcessTask,base:Record<string,s
   result['QUANTIDADE POR EXTENSO']=integerExtenso(schedule.count).toUpperCase();
  }
  if(schedule.description)result['DESCRIÇÃO DAS PARCELAS']=schedule.description;
- else if(schedule.warning)result['DESCRIÇÃO DAS PARCELAS']='';
+ else if(schedule.warning){
+  // Uma manutenção divergente não pode aproveitar quantidade antiga ou datas
+  // que não fecham com o demonstrativo financeiro atual.
+  result['QUANTIDADE']='';
+  result['QUANTIDADE POR EXTENSO']='';
+  result['DESCRIÇÃO DAS PARCELAS']='';
+ }
  else fill('DESCRIÇÃO DAS PARCELAS',findProcessCommentValue(task,'DESCRIÇÃO DAS PARCELAS','CRONOGRAMA DE PAGAMENTO'));
  return result;
 }
