@@ -2,12 +2,12 @@ import React,{useState} from 'react';
 import {Check,Copy,FileCheck2,Coins,Send,ShieldCheck,ArrowUpRight,AlertTriangle} from 'lucide-react';
 import type {ProcessTask,User} from '../types';
 import {SearchableSelect} from './SearchableSelect';
-import {FINANCIAL_COMMENT_TEMPLATES,financialCommentValues,renderFinancialComment} from '../utils/financialCommentTemplates';
+import {FINANCIAL_COMMENT_TEMPLATES,financialCommentValues,renderProcessFinancialComment} from '../utils/financialCommentTemplates';
 import {configuredComment,configuredFinancialTemplate} from '../services/advancedSettings';
 import {generatePaymentComment} from '../utils/processCommentGenerator';
 import {generateOfficialProcessComment} from '../utils/officialProcessComment';
 import {finalCommentText} from '../utils/finalCommentText';
-import {commentFieldOrigin,type CommentOrigin} from '../utils/commentProcessBindings';
+import {canonicalCommentRefund,commentFinancialDiscrepancies,deriveProcessCommentSchedule,commentFieldOrigin,type CommentOrigin} from '../utils/commentProcessBindings';
 
 type Props={
  task:ProcessTask;
@@ -37,7 +37,10 @@ export const ProcessStandardCommentCard:React.FC<Props>=({
   :model==='payment'
    ?configuredComment(task,'payment',generatePaymentComment(task))
    :configuredFinancialTemplate(financialId,template?.template||'');
- const rendered=renderFinancialComment(original,values);
+ const schedule=deriveProcessCommentSchedule(task);
+ const rendered=renderProcessFinancialComment(original,values,{hasDueDates:schedule.hasDueDates});
+ const calculatedRefund=canonicalCommentRefund(task);
+ const financialWarnings=commentFinancialDiscrepancies(task);
  const missing=rendered.missing;
  const output=finalCommentText(rendered.text,true);
  const complete=Boolean(output.trim())&&missing.length===0;
@@ -76,6 +79,9 @@ export const ProcessStandardCommentCard:React.FC<Props>=({
    </div>
    {hasLegacyText&&<p className="text-xs text-slate-600">Textos personalizados antigos permanecem armazenados para histórico, mas não substituem os dados atuais. Comentários já publicados continuam no Histórico.</p>}
   </div>
+  {calculatedRefund!==undefined&&<p className="border-b border-indigo-200 bg-indigo-50 px-4 py-2 text-xs font-bold text-indigo-950">Referência do demonstrativo financeiro: R$ {calculatedRefund.toLocaleString('pt-BR',{minimumFractionDigits:2,maximumFractionDigits:2})}</p>}
+  {financialWarnings.length>0&&<div role="status" className="space-y-1 border-b border-amber-300 bg-amber-50 px-4 py-3 text-xs font-semibold text-amber-950">{financialWarnings.map(item=><p key={item}>{item}</p>)}</div>}
+  {rendered.omitted.length>0&&<p role="status" className="border-b border-sky-200 bg-sky-50 px-4 py-2 text-xs text-sky-950">Dados opcionais não informados: {rendered.omitted.join('; ')}. O texto não inventa informações.</p>}
   {missing.length>0&&<div role="alert" className="space-y-2 border-b border-amber-300 bg-amber-50 p-4">
    <h4 className="flex items-center gap-2 text-xs font-bold text-amber-950"><AlertTriangle className="h-4 w-4"/> {missing.length} informação(ões) ausente(s) no processo</h4>
    <p className="text-xs text-amber-900">Preencha na aba de origem. Não é possível completar valores separadamente no comentário.</p>
