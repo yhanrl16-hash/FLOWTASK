@@ -36,7 +36,14 @@ export const StageManagerModal: React.FC<StageManagerModalProps> = ({
 
   const isAdmin = currentUser.role === 'Administrador';
   const setGroup = (id: string, sidebarGroup: string) => {
-    const updated = localStages.map(stage => stage.id === id ? {...stage, sidebarGroup, sidebarGroups: Array.from(new Set([sidebarGroup,...(stage.sidebarGroups||[]).filter(group=>group!==stage.sidebarGroup)]))} : stage);
+    // Ao trocar a aba principal, retire o destino antigo. Mantenha apenas as abas extras
+    // explicitamente selecionadas pelo administrador, sem duplicar os processos.
+    const updated = localStages.map(stage => {
+      if(stage.id!==id)return stage;
+      const previous=stage.sidebarGroup||'processes';
+      const extras=(stage.sidebarGroups||[]).filter(group=>group!==previous&&group!==sidebarGroup);
+      return {...stage,sidebarGroup,sidebarGroups:[sidebarGroup,...extras]};
+    });
     setLocalStages(updated);
     onUpdateStages(updated);
   };
@@ -132,7 +139,7 @@ export const StageManagerModal: React.FC<StageManagerModalProps> = ({
                 Configuração de Etapas do Processo
               </h3>
               <p className="text-xs text-slate-300">
-                Crie etapas e escolha em qual aba lateral serão exibidas. Isso não muda os prazos do fluxo.
+                Defina a aba de destino de cada etapa. A mudança reorganiza automaticamente todos os processos que já estão nela, sem alterar sua etapa ou seus prazos.
               </p>
             </div>
           </div>
@@ -226,7 +233,7 @@ export const StageManagerModal: React.FC<StageManagerModalProps> = ({
                   )}
                 </div>
 
-                <label className="flex min-w-0 flex-col gap-1 text-[10px] font-semibold text-slate-600">Aba lateral
+                <label className="flex min-w-0 flex-col gap-1 text-[10px] font-semibold text-slate-600">Aba de destino dos processos
                   <select aria-label={`Aba lateral da etapa ${stage.name}`} disabled={!isAdmin} value={stage.sidebarGroup ?? (stage.isPaymentStage ? 'payments' : stage.isApprovalStage ? 'approvals' : stage.isFinal ? 'completed' : 'processes')} onChange={e=>setGroup(stage.id,e.target.value as NonNullable<Stage['sidebarGroup']>)} className="ft-stage-manager-field max-w-40 rounded border border-slate-300 bg-white p-1.5 text-xs">
                     <option value="processes">Processos</option><option value="payments">Controle de Pagamento &amp; Liquidação</option><option value="approvals">Aguardando Aprovação</option><option value="completed">Finalizados</option><option value="archive">Arquivo</option>{categories.map(category=><option key={category} value={category}>{category}</option>)}
                   </select>
