@@ -347,7 +347,17 @@ async function api(request,env,path) {
      body:new URLSearchParams({method:'worksheet.records.fetch',worksheet_name:worksheet,header_row:String(headerRow),
        records_start_index:'1',count:'3',criteria})
    });
-   if(!query.ok)throw error(502,'Não foi possível confirmar a chave na Zoho antes da alteração.');
+   if(!query.ok){
+    // Não compartilhar payload bruto nem dados de clientes; reportar apenas códigos.
+    const problemText=await query.text();
+    let code='indisponível';
+    try{
+      const problem=JSON.parse(problemText);
+      const candidate=String(problem.error_code??problem.code??'');
+      if(/^[0-9]{3,6}$/.test(candidate))code=candidate;
+    }catch{/* HTML ou texto não estruturado */}
+    throw error(502,'Zoho recusou a consulta prévia pela Chave (HTTP '+query.status+', código Zoho '+code+'). Verifique conexão OAuth READ, permissões na planilha, aba e linha de cabeçalho. Nenhuma célula alterada.');
+   }
    const raw=await query.text();if(raw.length>250000)throw error(413,'Consulta de confirmação muito grande.');
    let found;try{found=JSON.parse(raw);}catch{throw error(502,'Zoho retornou confirmação inválida.');}
    if(found.status!=='success'||!Array.isArray(found.records))
