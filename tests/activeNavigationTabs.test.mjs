@@ -56,10 +56,12 @@ shouldContain(listing,[
 ], 'Tabela/Kanban');
 assert.ok((listing.match(/ft-navigation-tab flex items-center/g)||[]).length>=2);
 shouldContain(comments,[
- /aria-pressed=\{calculationMode==='installment'\}/,
- /aria-pressed=\{calculationMode==='total'\}/,
- /'ft-navigation-tab rounded bg-indigo-700/,
-], 'Modo de cálculo do Gerador de Comentários');
+ /value=\{model\}/,
+ /onChange=\{event=>\{setModel\(event\.target\.value\)/,
+ /financialCommentValues\(selected\)/,
+], 'Seleção de modelo e fonte única de dados do Gerador de Comentários');
+assert.doesNotMatch(comments,/calculationMode=|setCalculationMode\(/,
+ 'Gerador não deve ter segunda simulação de parcelas paralela ao processo');
 assert.match(newProcess,/aria-pressed=\{isSelected\}/,'Seleção de categoria permanece preservada');
 assert.match(dashboard,/aria-pressed=\{period===p\}/,'Seleção de período permanece preservada');
 
