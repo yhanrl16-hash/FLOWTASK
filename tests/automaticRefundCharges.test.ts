@@ -1,11 +1,11 @@
 import assert from 'node:assert/strict';
 import {getAdministrativeRefund as calc} from '../src/utils/refundDeductions';
 import {buildFinancialSummary} from '../src/utils/financialSummary';
-const source={category:'Distrato Bilateral' as const,adminCancellationData:{refundBaseAmount:11895.99,iptuPendingAmount:2287.74,cartorioCostsAmount:154.29}};
+const source={category:'Distrato Bilateral' as const,adminCancellationData:{refundBaseAmount:11895.99,iptuPendingAmount:2287.74,legacyIptuConfirmed:true,cartorioCostsAmount:154.29}};
 let result=calc(source);assert.equal(result.finalAmount,9453.96);assert.equal(result.automaticCharges,2442.03);assert.equal(buildFinancialSummary(source).provisioned,9453.96);
 const deductions=[{id:'a',installment:'IPTU',dueDate:'',amount:2287.74,includedInCharges:true},{id:'b',installment:'Custas',dueDate:'',amount:154.29,includedInCharges:true}];assert.equal(calc({...source,adminCancellationData:{...source.adminCancellationData,refundDeductions:deductions}}).finalAmount,9453.96);
 assert.equal(calc({...source,adminCancellationData:{...source.adminCancellationData,refundDeductions:[{id:'x',installment:'Outro abatimento',dueDate:'',amount:100}]}}).finalAmount,9353.96);
-const already={category:'Distrato Bilateral' as const,distratoData:{totalToReceive:8000,outstandingIptuAmount:1500,outstandingSaleCostsAmount:500},adminCancellationData:{iptuPendingAmount:2000,cartorioCostsAmount:600}};
+const already={category:'Distrato Bilateral' as const,distratoData:{totalToReceive:8000,outstandingIptuAmount:1500,outstandingSaleCostsAmount:500},adminCancellationData:{iptuPendingAmount:2000,legacyIptuConfirmed:true,cartorioCostsAmount:600}};
 assert.equal(calc(already).chargesAlreadyIncluded,2000);assert.equal(calc(already).automaticCharges,600);assert.equal(calc(already).finalAmount,7400);
 assert.equal(calc({...already,adminCancellationData:{...already.adminCancellationData,refundBaseAmount:8000}}).finalAmount,7400);
 assert.equal(calc({...already,adminCancellationData:{...already.adminCancellationData,refundBaseAmount:9000}}).finalAmount,6400);
