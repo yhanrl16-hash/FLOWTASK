@@ -21,7 +21,7 @@ const source={
  distratoData:{paidPrincipalAmount:1000,retentionPercentage:10},
  adminCancellationData:{
   refundBaseAmount:900,iptuCostsAmount:45,cartorioCostsAmount:12,inspectionCost:10,
-  costRevenueItems:[{id:'c1',description:'Taxa de vistoria',period:'2026',amount:20},{id:'c2',description:'Taxa de vistoria',period:'2026',amount:30}],
+  costRevenueItems:[{id:'c1',description:'Taxa de vistoria',period:'2026',amount:20,discountFromRefund:true},{id:'c2',description:'Taxa de vistoria',period:'2026',amount:30,discountFromRefund:true}],
   additionalRevenues:[{id:'r1',description:'Serviço',period:'2026',amount:50,discountFromRefund:true}]
  }
 };
