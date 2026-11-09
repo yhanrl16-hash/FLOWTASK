@@ -121,7 +121,7 @@ export function financialCommentValues(task:ProcessTask):Record<string,string> {
  'PARCELAS DESTINADAS AO TITULAR':'','PARCELAS DESTINADAS À AMORTIZAÇÃO':'',
  'QUADRA DE DESTINO':'','LOTE DE DESTINO':'','LOTEAMENTO DE DESTINO':'',
  'NÚMERO DO PROCESSO JUDICIAL':'','NÚMERO DO PROCESSO':''
- };
+ });
 }
 export function renderFinancialComment(template:string,values:Record<string,string>):{text:string;missing:string[]} {
  const missing:string[]=[];
