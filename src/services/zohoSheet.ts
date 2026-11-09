@@ -21,6 +21,9 @@ async function call<Input,Output>(path:string,data:Input):Promise<Output>{
  if(!response.ok){
   const message=(payload && typeof payload==='object' && 'message' in payload && typeof payload.message==='string')
    ? payload.message:'O Worker Zoho não concluiu esta solicitação.';
+  if(response.status===404&&/rota desconhecida/i.test(message)){
+   throw new Error('O Worker Zoho publicado não reconhece '+path+'. Publique a versão atualizada do Worker flowtask-zoho-api no Cloudflare; atualizar apenas o site FLOWTASK ou a branch main não atualiza a API da Zoho. A alteração permanece sem confirmação na planilha.');
+  }
   throw new Error(message);
  }
  return payload as Output;

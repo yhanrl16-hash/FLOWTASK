@@ -465,7 +465,7 @@ export default {
  async fetch(request,env) {
   const url=new URL(request.url);
   try{
-   if(url.pathname==='/health'&&request.method==='GET')return json({ok:true,service:'flowtask-zoho-api'});
+   if(url.pathname==='/health'&&request.method==='GET')return json({ok:true,service:'flowtask-zoho-api',apiVersion:'2026-11-09',routes:['/api/lookup-key','/api/update-stage','/api/update-fields','/api/insert-process']});
    if(url.pathname==='/callback'&&request.method==='GET')return callback(request,env);
    if(url.pathname.startsWith('/api/')){
     if(request.method==='OPTIONS'){
