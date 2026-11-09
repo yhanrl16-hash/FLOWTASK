@@ -21,7 +21,7 @@ assert.match(okHtml,/PROC-2026-0038/);
 assert.match(okHtml,/bg-emerald-950/);
 assert.match(okHtml,/fixed top-4/);
 assert.match(okHtml,/text-emerald-300/,'O título de confirmação precisa ser verde');
-assert.match(okHtml,/z-\\[9999\\]/,'O aviso deve aparecer acima dos modais');
+assert.ok(okHtml.includes('z-[9999]'),'O aviso deve aparecer acima dos modais');
 assert.match(okHtml,/Fechar confirmação do comentário/);
 
 const errorHtml=renderToStaticMarkup(<CommentSaveNotice feedback={failed} onClose={()=>{}}/>);
@@ -32,7 +32,7 @@ assert.match(errorHtml,/bg-rose-950/);
 assert.equal(renderToStaticMarkup(<CommentSaveNotice feedback={null} onClose={()=>{}}/>),'');
 
 const component=readFileSync('src/components/CommentSaveNotice.tsx','utf8');
-assert.match(component,/createPortal\\(notice,document.body\\)/,'Confirmação deve ficar fora de contêineres roláveis');
+assert.ok(component.includes('createPortal(notice,document.body)'),'Confirmação deve ficar fora de contêineres roláveis');
 const generator=readFileSync('src/components/CommentGeneratorView.tsx','utf8');
 assert.match(generator,/const \[saveFeedback,setSaveFeedback\]=useState<CommentSaveFeedback\|null>\(null\)/);
 assert.match(generator,/setSaveFeedback\(commentSaveFeedback\(saved,selected\.processNumber\)\)/);
