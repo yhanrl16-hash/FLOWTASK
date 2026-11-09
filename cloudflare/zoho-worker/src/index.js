@@ -287,7 +287,19 @@ async function api(request,env,path) {
    const token=await accessToken(env,uid,conn);
    const url='https://'+REGIONS[conn.accounts_host]+'/api/v2/'+encodeURIComponent(resourceId);
    const headers={Authorization:'Zoho-oauthtoken '+token,'Content-Type':'application/x-www-form-urlencoded'};
-   const criteria='"Chave"="'+key+'"';
+   // Conferir o cabeçalho real sem critério antes de construir a busca exata.
+   const probe=await fetch(url,{method:'POST',redirect:'manual',headers,
+    body:new URLSearchParams({method:'worksheet.records.fetch',worksheet_name:worksheet,
+      header_row:String(headerRow),records_start_index:'1',count:'1'})});
+   if(!probe.ok)throw error(502,'Não foi possível conferir os cabeçalhos da Zoho antes de atualizar campos.');
+   const probeRaw=await probe.text();if(probeRaw.length>250000)throw error(413,'Resposta dos cabeçalhos Zoho muito grande.');
+   let probeData;try{probeData=JSON.parse(probeRaw);}catch{throw error(502,'Cabeçalhos Zoho inválidos.');}
+   if(probeData.status!=='success'||!Array.isArray(probeData.records)||probeData.records.length===0)
+    throw error(409,'A aba não tem registros suficientes para identificar a Chave.');
+   const keyHeaders=Object.keys(probeData.records[0]).filter(name=>normalize(name)==='CHAVE');
+   if(keyHeaders.length!==1||/["\\\x00-\x1f]/.test(keyHeaders[0]))
+    throw error(409,'Coluna Chave ausente, duplicada ou inválida; nenhuma alteração foi feita.');
+   const criteria='"'+keyHeaders[0]+'"="'+key+'"';
    const fetchExact=async()=>{
      const result=await fetch(url,{method:'POST',redirect:'manual',headers,
        body:new URLSearchParams({method:'worksheet.records.fetch',worksheet_name:worksheet,header_row:String(headerRow),
