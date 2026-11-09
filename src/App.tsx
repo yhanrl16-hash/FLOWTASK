@@ -911,13 +911,21 @@ export function App() {
     for(const entry of results.filter(x=>x.ok)){
       const task=tasks.find(t=>t.id===entry.id);
       if(!task)continue;
+      setZohoSyncStatus(prev=>({...prev,[task.id]:{state:'syncing',stage:destination.name,
+        message:'Alteração em lote salva no Firestore; aguardando confirmação da Zoho.'}}));
       void syncProcessStageToZoho({...task,currentStageId:stageId},stages).then(result=>{
-        if(result.kind==='no-target')return;
+        if(result.kind==='no-target'){
+          setZohoSyncStatus(prev=>({...prev,[task.id]:{state:'not-configured',message:'Sem planilha Zoho vinculada à categoria.'}}));
+          return;
+        }
+        setZohoSyncStatus(prev=>({...prev,[task.id]:{state:'confirmed',key:result.key,
+          stage:result.stage,confirmedAt:new Date().toISOString(),message:'Etapa da alteração em lote confirmada pela Zoho.'}}));
         setNotifications(prev=>[{id:'zoho-bulk-'+task.id+'-'+Date.now(),taskId:task.id,processNumber:task.processNumber,
           type:'stage_change',title:'Zoho: etapa sincronizada',
           message:'Chave '+result.key+' • etapa '+result.stage+' confirmada na planilha.',
           createdAt:new Date().toISOString(),read:false,severity:'success'},...prev]);
       }).catch(error=>{
+        setZohoSyncStatus(prev=>({...prev,[task.id]:{state:'error',message:error instanceof Error?error.message:String(error)}}));
         setNotifications(prev=>[{id:'zoho-bulk-error-'+task.id+'-'+Date.now(),taskId:task.id,processNumber:task.processNumber,
           type:'stage_change',title:'Zoho: status não sincronizado',
           message:error instanceof Error?error.message:String(error),
