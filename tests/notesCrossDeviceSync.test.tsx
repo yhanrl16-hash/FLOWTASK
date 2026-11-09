@@ -24,8 +24,8 @@ assert.equal(noteMigrationDone('uid-1'),true);
 assert.equal(noteMigrationDone('uid-2'),false,'A migração deve ser por conta');
 
 const html=renderToStaticMarkup(<NotesView uid="uid-2"/>);
-assert.match(html,/sincronizadas entre dispositivos pelo Firestore/);
-assert.match(html,/Importar minhas notas antigas para esta conta/);
+assert.match(html,/Notas compartilhadas entre todos os usuários ativos do FLOWTASK/);
+assert.match(html,/Compartilhar notas antigas deste navegador/);
 assert.doesNotMatch(html,/Meu lembrete/,'O legado não pode ser atribuído automaticamente a outra conta');
 assert.match(html,/Carregando notas da conta/);
 
@@ -51,6 +51,9 @@ assert.match(app,/<NotesView uid=\{currentUser.id\}\/>/);
 assert.match(view,/for\(const \[id,draft\] of drafts.current\)/,'Texto digitado não pode ser sobrescrito por snapshot antigo');
 assert.match(view,/const previous=queue.current.get\(id\)\|\|Promise.resolve\(\)/,'Edições devem ser sequenciadas por nota');
 assert.match(view,/onChange=\{patch=>edit\(note.id,patch\)\}/);
-assert.match(view,/Excluir esta nota em todos os seus dispositivos/);
+assert.match(view,/Excluir esta nota para todos os usuários do FLOWTASK/);
 assert.match(view,/onDelete=\{\(\)=>remove\(note.id\)\}/);
-console.log('Notas multi-dispositivo: isolamento por UID, tempo real, migração consentida e exclusão global verificadas.');
+assert.match(rules,/match \/flowtaskSharedNotes\/\{noteId\}/);
+assert.match(rules,/allow get,list: if active\(\)/);
+assert.match(service,/const NOTES_COLLECTION='flowtaskSharedNotes'/);
+console.log('Notas compartilhadas: autenticação ativa, regras de equipe, migração consentida e tempo real verificados.');
