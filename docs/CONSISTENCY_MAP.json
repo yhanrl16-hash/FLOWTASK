@@ -43,7 +43,7 @@
     },
     {
       "id": "notes",
-      "label": "Blocos de notas privados por usuário, sincronizados entre dispositivos pelo Firestore",
+      "label": "Blocos de notas compartilhados entre usuários ativos do FLOWTASK",
       "sources": [
         "src/components/NotesView.tsx",
         "src/services/sharedNotes.ts",
@@ -53,7 +53,8 @@
       "consumers": [
         "src/App.tsx",
         "tests/notesUniformColor.test.tsx",
-        "tests/notesCrossDeviceSync.test.tsx"
+        "tests/notesCrossDeviceSync.test.tsx",
+        "src/components/AccountManagementView.tsx"
       ],
       "markers": [
         {
@@ -66,11 +67,11 @@
         },
         {
           "path": "src/services/sharedNotes.ts",
-          "contains": "flowtaskUserNotes"
+          "contains": "flowtaskSharedNotes"
         },
         {
           "path": "firestore.rules",
-          "contains": "match /flowtaskUserNotes/{uid}/notes/{noteId}"
+          "contains": "match /flowtaskSharedNotes/{noteId}"
         },
         {
           "path": "src/index.css",
@@ -81,7 +82,7 @@
           "contains": "<NotesView uid={currentUser.id}/>"
         }
       ],
-      "instructions": "Notas particulares sincronizadas em tempo real entre dispositivos da mesma conta, em documentos isolados por UID autenticado. Cada nota é gravada separadamente; não mesclar arrays nem sobrescrever notas de outros dispositivos. Campos texto/cor devem preservar fundo uniforme. Migração das notas antigas não atribuídas a UID exige confirmação explícita. Publicar regras Firestore para ativar."
+      "instructions": "Notas de equipe compartilhadas em tempo real entre usuários ativos e dispositivos. Cada nota é gravada em documento próprio; edições devem ser sequenciadas sem sobrescrever rascunhos. A coleção privada antiga mantém acesso restrito ao UID. Migração de notas privadas para o quadro coletivo exige confirmação explícita sobre compartilhamento. Publicar regras Firestore antes de ativar."
     },
     {
       "id": "visual-contrast",
