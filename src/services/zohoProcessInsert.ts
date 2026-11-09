@@ -1,7 +1,8 @@
 import type {ProcessTask,Stage} from '../types';
 import {getZohoSaleTarget} from './syncedSaleLookup';
 import {extractZohoResourceId,insertZohoProcess} from './zohoSheet';
-import {getZohoEditSetting,permittedZohoColumn,ZOHO_EDITABLE_FIELDS} from './zohoEditSync';
+import {getZohoEditSetting,permittedZohoColumn,zohoProcessFieldValue} from './zohoEditSync';
+import type {EditableProcessField} from './zohoEditSync';
 import {taskZohoProcessKey,stageNameForTask} from './zohoSyncKey';
 import {lookupWorkCode} from './companyWorks';
 
@@ -22,11 +23,11 @@ export async function syncNewProcessToZoho(task:ProcessTask,stages:readonly Pick
  // O mapeamento é utilizado somente para os campos expressamente escolhidos.
  // Identidade e status são sempre incluídos na criação; dados financeiros permanecem intocados.
  const mandatory=new Set(Object.keys(fields).map(x=>x.normalize('NFD').replace(/[\u0300-\u036f]/g,'').toUpperCase()));
- for(const [name,column] of Object.entries(setting.columns) as [keyof typeof ZOHO_EDITABLE_FIELDS,string][]){
+ for(const [name,column] of Object.entries(setting.columns) as [EditableProcessField,string][]){
   if(!column||!permittedZohoColumn(column))continue;
   const normalized=column.normalize('NFD').replace(/[\u0300-\u036f]/g,'').toUpperCase();
   if(mandatory.has(normalized))continue;
-  const value=String(task[name]??'');
+  const value=zohoProcessFieldValue(task,name);
   if(value&&value.length<=4000)fields[column]=value;
  }
  const result=await insertZohoProcess({resourceId:extractZohoResourceId(target.link),
