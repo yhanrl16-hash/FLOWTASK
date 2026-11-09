@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import type {ProcessTask,Stage} from '../src/types';
 import {
  ZOHO_EDIT_SETTINGS_KEY,ZOHO_EDITABLE_FIELDS,permittedZohoColumn,readZohoEditSettings,
- getZohoEditSetting,saveZohoEditSetting,buildZohoEditPatch
+ getZohoEditSetting,saveZohoEditSetting,buildZohoEditPatch,zohoProcessFieldValue,ZOHO_FINANCIAL_FIELDS
 } from '../src/services/zohoEditSync';
 
 const storage=new Map<string,string>();
@@ -37,6 +37,13 @@ assert.throws(()=>saveZohoEditSetting({
 assert.throws(()=>saveZohoEditSetting({
  category,enabled:true,columns:{clientName:'NOME DO CLIENTE',clientId:'NOME DO CLIENTE'}
 }),/mesma coluna/);
+assert.ok(Object.keys(ZOHO_EDITABLE_FIELDS).length>45,'Catálogo do cadastro deve incluir vistoria, cartório e acordo');
+assert.ok(Object.keys(ZOHO_FINANCIAL_FIELDS).length>=25,'Valores financeiros devem estar disponíveis como referências');
+assert.equal(zohoProcessFieldValue({...task,adminCancellationData:{inspectionPhotoDate:'2026-11-08',hasConstruction:true}} as ProcessTask,'adminCancellationData.inspectionPhotoDate'),'2026-11-08');
+assert.equal(zohoProcessFieldValue({...task,adminCancellationData:{hasConstruction:true}} as ProcessTask,'adminCancellationData.hasConstruction'),'Sim');
+assert.equal(zohoProcessFieldValue({...task,customFields:{...task.customFields,'extra:regiao':'Norte'}} as ProcessTask,'customFields.extra:regiao'),'Norte');
+saveZohoEditSetting({category,enabled:false,columns:{},financialColumns:{'distratoData.paidPrincipalAmount':'VALOR DO DISTRATO'}});
+assert.equal(getZohoEditSetting(category).financialColumns?.['distratoData.paidPrincipalAmount'],'VALOR DO DISTRATO');
 assert.equal(Object.keys(ZOHO_EDITABLE_FIELDS).length>=10,true);
 
 saveZohoEditSetting({category,enabled:true,columns:{
