@@ -21,25 +21,102 @@ const years=(rows:Array<{year?:number;amount:number}>):string=>{
 };
 const allocation=(amount:number|undefined,date?:string,reference?:string):string=>
  typeof amount==='number'&&Number.isFinite(amount)&&amount>0
-  ?['R$ '+brl(amount),date?'Data '+dateBR(date):'',reference?'Processo '+reference:''].filter(Boolean).join(' · ')
+  ?['R$ '+brl(amount),date?'Data '+dateBR(date):'',reference?'Processo '+reference.trim():''].filter(Boolean).join(' · ')
   :'';
-
+const asCents=(value:number)=>Math.round(value*100);
+const validMoney=(value:unknown):value is number=>typeof value==='number'&&Number.isFinite(value)&&value>=0;
+const relevantSummary=(task:ProcessTask):boolean=>task.category==='Acordo Jurídico'
+ ?task.agreementData?.netAmountToReceive!==undefined
+ :task.adminCancellationData?.refundBaseAmount!==undefined||
+  task.adminCancellationData?.provisionedAmount!==undefined||
+  task.adminCancellationData?.provisionedRefundAmount!==undefined||
+  task.distratoData?.totalToReceive!==undefined;
+/** A mesma origem financeira utilizada pelo resumo. Nunca dar prioridade a um
+ * valor de pagamento isolado que contradiga o saldo do processo.
+ */
+export function canonicalCommentRefund(task:ProcessTask):number|undefined{
+ if(relevantSummary(task)){
+  const amount=buildFinancialSummary(task).provisioned;
+  return validMoney(amount)?amount:undefined;
+ }
+ return validMoney(task.payment?.amount)?task.payment.amount:undefined;
+}
+export type CommentSchedule={count:number;description:string;hasDueDates:boolean;source:'maintenance'|'agreement'|'administrative'|'none';warning?:string};
+/** Parcela salva no processo prevalece somente se fecha com o resumo.
+ * Não inventa vencimentos para a manutenção que salva apenas valor e quantidade.
+ */
+export function deriveProcessCommentSchedule(task:ProcessTask):CommentSchedule{
+ const expected=canonicalCommentRefund(task);
+ const saved=task.installmentMaintenance;
+ if(saved&&Number.isInteger(saved.count)&&saved.count>0&&
+    Array.isArray(saved.rows)&&saved.rows.length===saved.count&&validMoney(saved.totalAmount)){
+  const rows=[...saved.rows].sort((a,b)=>a.number-b.number);
+  const valid=rows.every((row,i)=>row.number===i+1&&Number.isSafeInteger(row.amountCents)&&row.amountCents>=0);
+  const total=rows.reduce((sum,row)=>sum+row.amountCents,0);
+  if(valid&&total===asCents(saved.totalAmount)){
+   if(expected!==undefined&&total!==asCents(expected)){
+    return {count:0,description:'',hasDueDates:false,source:'none',
+      warning:'Manutenção de parcelas salva: R$ '+brl(saved.totalAmount)+'; valor a restituir no Resumo: R$ '+brl(expected)+'. Revise a manutenção antes de utilizar esse cronograma no comentário.'};
+   }
+   return {count:rows.length,description:rows.map(row=>
+    'PARC. '+String(row.number).padStart(2,'0')+' DE R$ '+brl(row.amountCents/100)).join('; '),
+    hasDueDates:false,source:'maintenance'};
+  }
+ }
+ const agreement=task.agreementData?.applicantInstallments;
+ if(agreement?.length){
+  return {count:agreement.length,
+   description:agreement.map(item=>'PARC. '+String(item.number).padStart(2,'0')+
+    (item.dueDate?' · VENC. '+dateBR(item.dueDate):'')+' DE R$ '+brl(item.amount)).join('; '),
+   hasDueDates:agreement.every(item=>Boolean(item.dueDate)),source:'agreement'};
+ }
+ const admin=task.adminCancellationData;
+ const count=admin?.refundInstallmentsCount||task.agreementData?.installmentsCount||0;
+ if(Number.isSafeInteger(count)&&count>0){
+  // O cadastro administrativo registra apenas o primeiro vencimento;
+  // nunca fabricar as datas das parcelas seguintes.
+  const unit=admin?.refundInstallmentAmount;
+  const total=expected;
+  const fits=validMoney(unit)&&total!==undefined&&asCents(unit*count)===asCents(total);
+  const description=fits?Array.from({length:count},(_,i)=>
+    'PARC. '+String(i+1).padStart(2,'0')+
+    (i===0&&admin?.refundFirstDueDate?' · VENC. '+dateBR(admin.refundFirstDueDate):'')+
+    ' DE R$ '+brl(unit)).join('; '):'';
+  return {count,description,hasDueDates:count===1&&Boolean(admin?.refundFirstDueDate),source:'administrative'};
+ }
+ return {count:0,description:'',hasDueDates:false,source:'none'};
+}
+export function commentFinancialDiscrepancies(task:ProcessTask):string[]{
+ const amount=canonicalCommentRefund(task);
+ if(amount===undefined)return [];
+ const issues:string[]=[];
+ const schedule=deriveProcessCommentSchedule(task);
+ if(schedule.warning)issues.push(schedule.warning);
+ const paymentAmount=task.payment?.amount;
+ if(validMoney(paymentAmount)&&asCents(paymentAmount)!==asCents(amount))
+  issues.push('Pagamento registrado: R$ '+brl(paymentAmount)+'; restituição calculada no Resumo: R$ '+brl(amount)+'. O comentário utiliza o valor do Resumo.');
+ const summary=buildFinancialSummary(task);
+ const allocations=resolvePaymentAllocations(task);
+ const pairs=[{name:'IPTU/taxas',recorded:allocations.iptu?.amount,calculated:summary.allocationRows.find(row=>row.number===1)?.amount},
+  {name:'saldo do titular',recorded:allocations.provisioned?.amount,calculated:summary.provisioned}];
+ for(const pair of pairs)if(validMoney(pair.recorded)&&validMoney(pair.calculated)&&asCents(pair.recorded)!==asCents(pair.calculated))
+  issues.push('A alocação manual de '+pair.name+' ('+brl(pair.recorded)+') difere do Resumo ('+brl(pair.calculated)+'). O comentário usa o cálculo oficial.');
+ return issues;
+}
 /** Complementa tokens sem introduzir dados paralelos ou valores estimados. */
 export function enrichProcessCommentFields(task:ProcessTask,base:Record<string,string>):Record<string,string>{
- const admin=task.adminCancellationData,agreement=task.agreementData;
+ const admin=task.adminCancellationData;
  const allocations=resolvePaymentAllocations(task);
  const summary=buildFinancialSummary(task);
- const iptu=allocations.iptu;
- const provisioned=allocations.provisioned;
- const bookedIptu=iptu?.amount??((iptu?.paymentDate||iptu?.paymentProcessNumber)
-  ?summary.allocationRows.find(row=>row.number===1)?.amount:undefined);
- const bookedProvisioned=provisioned?.amount??((provisioned?.paymentDate||provisioned?.paymentProcessNumber)
-  ?summary.provisioned:undefined);
+ const iptu=allocations.iptu,provisioned=allocations.provisioned;
+ const summaryIptu=summary.allocationRows.find(row=>row.number===1)?.amount;
+ const bookedIptu=validMoney(summaryIptu)?summaryIptu:undefined;
+ const bookedProvisioned=canonicalCommentRefund(task);
+ const schedule=deriveProcessCommentSchedule(task);
  const city=findProcessCommentValue(task,'MUNICÍPIO/UF','MUNICIPIO UF','CIDADE/UF','MUNICÍPIO DA OBRA','CIDADE DA OBRA','MUNICÍPIO','CIDADE');
  const uf=findProcessCommentValue(task,'UF','ESTADO','SIGLA UF');
  const municipality=city&&uf&&!city.toUpperCase().endsWith('/'+uf.toUpperCase())?city+'/'+uf:city;
  const expenseYears=years([...(admin?.iptuRevenueItems||[]),...(admin?.costRevenueItems||[])]);
- const realCount=task.installmentMaintenance?.count||agreement?.applicantInstallments?.length||admin?.refundInstallmentsCount||agreement?.installmentsCount||0;
  const result:Record<string,string>={...base};
  const fill=(key:string,value:string|undefined)=>{if(!result[key]?.trim()&&value?.trim())result[key]=value.trim();};
  fill('ANO/PERÍODO',expenseYears||findProcessCommentValue(task,'ANO/PERÍODO','EXERCÍCIO IPTU','ANO IPTU'));
@@ -58,11 +135,14 @@ export function enrichProcessCommentFields(task:ProcessTask,base:Record<string,s
  fill('NOME DO(S) BENEFICIÁRIO(S)',result['NOME DO BENEFICIÁRIO']);
  fill('CPF DO(S) BENEFICIÁRIO(S)',result['CPF DO BENEFICIÁRIO']);
  fill('DADOS BANCÁRIOS',findProcessCommentValue(task,'DADOS BANCÁRIOS','CONTA BANCÁRIA BENEFICIÁRIO'));
- fill('DESCRIÇÃO DAS PARCELAS',findProcessCommentValue(task,'DESCRIÇÃO DAS PARCELAS','CRONOGRAMA DE PAGAMENTO'));
- if(realCount>0&&(!result['QUANTIDADE']||result['QUANTIDADE']==='0')){
-  result['QUANTIDADE']=String(realCount);
-  fill('QUANTIDADE POR EXTENSO',integerExtenso(realCount).toUpperCase());
+ // O valor e a quantidade só são derivados de um cronograma consistente.
+ if(schedule.count>0){
+  result['QUANTIDADE']=String(schedule.count);
+  result['QUANTIDADE POR EXTENSO']=integerExtenso(schedule.count).toUpperCase();
  }
+ if(schedule.description)result['DESCRIÇÃO DAS PARCELAS']=schedule.description;
+ else if(schedule.warning)result['DESCRIÇÃO DAS PARCELAS']='';
+ else fill('DESCRIÇÃO DAS PARCELAS',findProcessCommentValue(task,'DESCRIÇÃO DAS PARCELAS','CRONOGRAMA DE PAGAMENTO'));
  return result;
 }
 
