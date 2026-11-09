@@ -57,7 +57,8 @@ export function simulationValueSources(task:ProcessTask):SimulationValueSource[]
   ] as const){
    for(const entry of list){
     entries.push({id:type+':'+safe(entry.id),
-     label:type==='deduction'?(entry.installment||'Abatimento'):entry.description||'Lançamento sem descrição',
+     label:type==='deduction'?('installment' in entry?(entry.installment||'Abatimento'):'Abatimento'):
+       ('description' in entry?(entry.description||'Lançamento sem descrição'):'Lançamento sem descrição'),
      section,amount:money(entry.amount),origin:'adminCancellationData.'+
       ({iptu:'iptuRevenueItems',cost:'costRevenueItems',additional:'additionalRevenues',deduction:'refundDeductions'} as const)[type]+'.'+entry.id+'.amount'});
    }
