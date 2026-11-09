@@ -1,0 +1,67 @@
+import assert from 'node:assert/strict';
+import {readFileSync} from 'node:fs';
+import {
+ reconcileProcessFields,reconcileProcessComments,ProcessFieldConflictError,
+} from '../src/utils/processFieldReconciliation';
+
+const original={
+ id:'p1',processNumber:'PROC-1',taskName:'Processo',
+ distratoData:{paidPrincipalAmount:1000,retentionPercentage:50},
+ adminCancellationData:{
+  refundBaseAmount:500,iptuPendingAmount:100,cartorioCostsAmount:20,
+  iptuRevenueItems:[{id:'iptu-2026',amount:100,year:2026}],
+ },
+};
+const sim={
+ ...original,
+ distratoData:{...original.distratoData,paidPrincipalAmount:1200},
+};
+const admin={
+ ...original,
+ adminCancellationData:{...original.adminCancellationData,cartorioCostsAmount:42.56},
+};
+const synced=reconcileProcessFields(original,sim,admin);
+assert.equal(synced.distratoData.paidPrincipalAmount,1200,'Simulação atualiza o mesmo processo');
+assert.equal(synced.adminCancellationData.cartorioCostsAmount,42.56,'Custas alteradas em outra sessão permanecem');
+assert.equal(synced.adminCancellationData.iptuPendingAmount,100,'IPTU sem alteração não é substituído');
+assert.equal(original.distratoData.paidPrincipalAmount,1000,'A base original não pode ser mutada');
+
+const revised=reconcileProcessFields(original,
+ {...original,adminCancellationData:{...original.adminCancellationData,refundBaseAmount:0}},
+ {...original,adminCancellationData:{...original.adminCancellationData,iptuPendingAmount:105}});
+assert.equal(revised.adminCancellationData.refundBaseAmount,0,'Zero informado é alteração legítima');
+assert.equal(revised.adminCancellationData.iptuPendingAmount,105,'Mudança independente do IPTU permanece');
+assert.throws(()=>reconcileProcessFields(original,sim,{
+ ...original,distratoData:{...original.distratoData,paidPrincipalAmount:1300},
+}),error=>error instanceof ProcessFieldConflictError&&error.field==='distratoData.paidPrincipalAmount',
+ 'Dois navegadores alterando o mesmo valor não podem sobrescrever silenciosamente');
+assert.throws(()=>reconcileProcessFields(original,{
+ ...original,adminCancellationData:{...original.adminCancellationData,iptuRevenueItems:[{id:'iptu-2026',year:2026,amount:90}]},
+},{
+ ...original,adminCancellationData:{...original.adminCancellationData,iptuRevenueItems:[{id:'iptu-2026',year:2026,amount:95}]},
+}),/CONFLITO DE SINCRONIZAÇÃO/,'Receitas detalhadas concorrentes não podem fazer rateio por índice');
+
+const priorComments=[{id:'c1',content:'Comentário original'}];
+const localComments=[{id:'c2',content:'Comentário do dispositivo B'},...priorComments];
+const remoteComments=[{id:'c3',content:'Comentário do dispositivo A'},...priorComments];
+assert.deepEqual(reconcileProcessComments(priorComments,localComments,remoteComments,[]).map(x=>x.id),
+ ['c2','c1','c3'],'Comentários distintos não podem sumir');
+assert.deepEqual(reconcileProcessComments(priorComments,localComments,remoteComments,['c1']).map(x=>x.id),
+ ['c2','c3'],'Exclusões explícitas continuam respeitadas');
+
+const modal=readFileSync('src/components/ProcessDetailModal.tsx','utf8');
+const adminView=readFileSync('src/components/CancelamentoAdminTab.tsx','utf8');
+const service=readFileSync('src/services/sharedProcesses.ts','utf8');
+const app=readFileSync('src/App.tsx','utf8');
+assert.match(modal,/key=\{`admin:\$\{task\.id\}:\$\{adminDraftSourceVersion\(task\.adminCancellationData,task\.distratoData,task\.agreementData\)\}`\}/,
+ 'Alterar o distrato deve atualizar também os campos do ADM já aberto');
+assert.match(modal,/key=\{`distrato:\$\{task\.id\}:\$\{adminDraftSourceVersion\(undefined,task\.distratoData\)\}`\}/);
+assert.match(adminView,/onUpdateAdminCancellation\(\{\.\.\.\(task\.adminCancellationData \|\| initial\),conferenceData\}\)/,
+ 'Salvar a revisão não pode trazer valores financeiros antigos');
+assert.match(service,/reconcileProcessFields\(baseline,payload\.task,current\)/,
+ 'Gravação deve ser reconciliada dentro da transação Firestore');
+assert.match(app,/pendingProcessBases\.current\.get\(task\.id\)/,
+ 'Base da edição deve ser preservada até a confirmação da escrita');
+assert.match(app,/remoteBaseline\.current\.set\(task\.id,JSON\.stringify\(committed\)\)/,
+ 'A confirmação usa o estado efetivamente gravado');
+console.log('Sincronização de processo: alteração por aba, concorrência, zero, IPTU, comentários, revisão e versão remota OK.');
