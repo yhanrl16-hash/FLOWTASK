@@ -4,12 +4,8 @@ import type {ZohoSyncStatus} from '../services/zohoSyncStatus';
 import {PaymentStageFields} from './PaymentStageFields';
 import {needsPaymentStageDetails,validatePaymentStageDetails,paymentStageAuditDetails} from '../utils/paymentStageHandoff';
 import type {PaymentStageDetails} from '../utils/paymentStageHandoff';
-import {inspectionDeadlineApplies} from '../utils/processCompletion';
 import {ProcessIdentityEditor} from './ProcessIdentityEditor';
 import {SearchableSelect} from './SearchableSelect';
-import {WorkflowParticipantAssignments} from './WorkflowParticipantAssignments';
-import {ProcessCustomFields} from './ProcessCustomFields';
-import {formatCpfCnpj} from '../utils/cpfCnpj';
 import {uploadProcessAttachment} from '../services/driveAttachments';
 import {formatBoletoIptuFilename,normalizeAttachmentFilename} from '../utils/attachmentFilename';
 import {CollaborativeProcessScope} from './CollaborativeProcessScope';
@@ -83,10 +79,12 @@ import {
 import { DistratoScreenTab } from './DistratoScreenTab';
 import { AcordoJuridicoTab } from './AcordoJuridicoTab';
 import { CancelamentoAdminTab } from './CancelamentoAdminTab';
-import { validateInspectionPhotoDate, formatBRL } from '../utils/processCalculations';
+import { formatBRL } from '../utils/processCalculations';
 import { exportProcessFullPDF, exportArchiveRemittancePDF } from '../utils/processPdfExport';
 import {collectFormCharges,exportAdministrativeCostsFormPDF} from '../utils/administrativeCostsFormPdf';
 import { ProcessStandardCommentCard } from './ProcessStandardCommentCard';
+import { ProcessOverviewTab } from './ProcessOverviewTab';
+import { ProcessClientTab } from './ProcessClientTab';
 import {canDeleteProcessComment,deleteProcessComment} from '../utils/deleteProcessComment';
 import {COMMISSION_SALE_CANCELLATION_OBSERVATION,COMMISSION_SALE_CANCELLATION_PREFIX,hasCommissionSaleCancellationObservation,shouldShowCommissionObservationInStage} from '../utils/commissionSaleCancellationObservation';
 
@@ -1145,289 +1143,20 @@ export const ProcessDetailModal: React.FC<ProcessDetailModalProps> = ({
         </div>
 
         <div className="shrink-0 p-4 sm:px-6 sm:py-4 bg-transparent">
-          {(activeTab === 'resumo' || activeTab === 'cliente') && (
-            <div className="space-y-6">
-              <WorkflowParticipantAssignments task={task}/>
-              {/* PAINEL OBRIGATÓRIO DE REVISÃO DO PROCESSO */}
-              <div className="bg-gradient-to-r from-slate-900 via-indigo-950 to-slate-900 rounded-xl p-4 sm:p-5 text-white border border-slate-800 shadow-md">
-                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-slate-800 pb-3 mb-4">
-                  <div>
-                    <span className="text-[11px] font-bold uppercase tracking-wider text-indigo-400">
-                      Dados Obrigatórios para Revisão do Processo
-                    </span>
-                    <h3 className="text-base font-bold text-white flex items-center gap-2 mt-0.5">
-                      <span>{task.processNumber}</span>
-                      <span className="text-xs px-2.5 py-0.5 rounded-full font-semibold bg-indigo-500/20 text-indigo-300 border border-indigo-400/30">
-                        {task.category || 'Distrato'}
-                      </span>
-                    </h3>
-                  </div>
+          {activeTab === 'resumo' && (
+            <ProcessOverviewTab
+              task={task} stages={stages} now={now}
+              onNavigate={destination=>setActiveTab(destination)}
+              onExportFullPDF={handleExportFullPDF}
+              onExportCosts={task.category==='Distrato Unilateral'&&collectFormCharges(task).length>0
+                ?()=>{try{setPdfExportError('');exportAdministrativeCostsFormPDF(task,currentUser.name);}catch(error){console.error(error);setPdfExportError('Não foi possível gerar o formulário de baixa de custas.');}}
+                :undefined}
+              isExportingPdf={isExportingPdf}
+            />
+          )}
 
-                  {/* Atalhos Rápidos para as Abas Especializadas */}
-                  <div className="flex flex-wrap items-center gap-2">
-                    <button
-                      onClick={() => setActiveTab('distrato')}
-                      className="px-3 py-1.5 rounded-lg text-xs font-bold bg-indigo-600 hover:bg-indigo-700 text-white shadow-xs transition cursor-pointer flex items-center gap-1.5"
-                    >
-                      <Calculator className="w-3.5 h-3.5" />
-                      Tela de Distrato
-                    </button>
-                    {(task.category === 'Acordo Jurídico' || task.agreementData) && (
-                      <button
-                        onClick={() => setActiveTab('acordo')}
-                        className="px-3 py-1.5 rounded-lg text-xs font-bold bg-blue-600 hover:bg-blue-700 text-white shadow-xs transition cursor-pointer flex items-center gap-1.5"
-                      >
-                        <Gavel className="w-3.5 h-3.5" />
-                        Acordo Jurídico
-                      </button>
-                    )}
-                    {(task.category === 'Distrato Unilateral' ||
-                      task.category === 'Distrato Bilateral' ||
-                      task.adminCancellationData) && (
-                      <button
-                        onClick={() => setActiveTab('admin')}
-                        className="px-3 py-1.5 rounded-lg text-xs font-bold bg-amber-600 hover:bg-amber-700 text-white shadow-xs transition cursor-pointer flex items-center gap-1.5"
-                      >
-                        <Camera className="w-3.5 h-3.5" />
-                        Vistoria & Cartório
-                      </button>
-                    )}
-                    <button
-                      onClick={() => setActiveTab('comentario-padrao')}
-                      className="px-3 py-1.5 rounded-lg text-xs font-bold bg-purple-600 hover:bg-purple-700 text-white shadow-xs transition cursor-pointer flex items-center gap-1.5"
-                      title="Visualizar e copiar comentários padronizados deste processo"
-                    >
-                      <Sparkles className="w-3.5 h-3.5" />
-                      Comentário Oficial
-                    </button>
-                    {task.category === 'Distrato Unilateral' && collectFormCharges(task).length > 0 && (
-                      <button type="button" onClick={() => {
-                        try { setPdfExportError('');exportAdministrativeCostsFormPDF(task,currentUser.name); }
-                        catch (error) {console.error(error);setPdfExportError('Não foi possível gerar o formulário de baixa de custas.');}
-                      }} className="px-3 py-1.5 rounded-lg text-xs font-bold bg-teal-700 hover:bg-teal-800 text-white shadow-xs transition flex items-center gap-1.5" title="Gerar o formulário de baixa de custas, excluindo IPTU em aberto">
-                        <FileDown className="w-3.5 h-3.5" />
-                        Formulário Baixa de Custas
-                      </button>
-                    )}
-                    <button
-                      type="button"
-                      onClick={handleExportFullPDF}
-                      disabled={isExportingPdf}
-                      className="px-3 py-1.5 rounded-lg text-xs font-bold bg-rose-600 hover:bg-rose-700 text-white shadow-xs transition cursor-pointer flex items-center gap-1.5"
-                      title="Baixar Relatório Oficial Completo deste Processo em PDF"
-                    >
-                      <FileDown className="w-3.5 h-3.5" />
-                      {isExportingPdf ? 'Gerando...' : 'Baixar Relatório PDF'}
-                    </button>
-                  </div>
-                </div>
-
-                {/* Grid com os 6 campos obrigatórios de revisão */}
-                <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3 text-xs">
-                  <div className="p-2.5 rounded-lg bg-slate-800/80 border border-slate-700/60">
-                    <span className="text-[10px] uppercase font-bold text-slate-400 block">ID do Cliente</span>
-                    <strong className="text-white text-xs font-mono">{task.clientId || 'CLI-0000'}</strong>
-                  </div>
-                  <div className="p-2.5 rounded-lg bg-slate-800/80 border border-slate-700/60">
-                    <span className="text-[10px] uppercase font-bold text-slate-400 block">Nome do Titular</span>
-                    <strong className="text-white text-xs truncate block" title={task.clientName}>{task.clientName}</strong>
-                  </div>
-                  <div className="p-2.5 rounded-lg bg-slate-800/80 border border-slate-700/60">
-                    <span className="text-[10px] uppercase font-bold text-slate-400 block">CPF / CNPJ do Titular</span>
-                    <strong className="text-white text-xs font-mono">{formatCpfCnpj(task.clientDoc)}</strong>
-                  </div>
-                  <div className="p-2.5 rounded-lg bg-slate-800/80 border border-slate-700/60">
-                    <span className="text-[10px] uppercase font-bold text-slate-400 block">Identificador</span>
-                    <strong className="text-indigo-300 text-xs font-mono">{task.processNumber}</strong>
-                  </div>
-                  <div className="p-2.5 rounded-lg bg-slate-800/80 border border-slate-700/60">
-                    <span className="text-[10px] uppercase font-bold text-slate-400 block">Obra / Empreendimento</span>
-                    <strong className="text-white text-xs truncate block" title={task.enterprise}>{task.enterprise}</strong>
-                  </div>
-                  <div className="p-2.5 rounded-lg bg-slate-800/80 border border-slate-700/60">
-                    <span className="text-[10px] uppercase font-bold text-slate-400 block">Loteamento</span>
-                    <strong className="text-emerald-300 text-xs truncate block" title={task.loteamento || `${task.enterprise} - ${task.quadra}/${task.lote}`}>
-                      {task.loteamento || task.enterprise} ({task.quadra}/{task.lote})
-                    </strong>
-                  </div>
-                </div>
-
-                {/* Alerta de Validação da Vistoria se Cancelamento Administrativo */}
-                {task.adminCancellationData && inspectionDeadlineApplies(task,stages) && (
-                  <div className="mt-3 pt-3 border-t border-slate-800 flex items-center justify-between text-xs">
-                    {(() => {
-                      const v = validateInspectionPhotoDate(task.adminCancellationData.inspectionPhotoDate, now);
-                      return v.isExpired ? (
-                        <div className="flex items-center gap-2 text-rose-300 bg-rose-500/20 px-3 py-1.5 rounded-md border border-rose-500/30 w-full justify-between">
-                          <span className="flex items-center gap-1.5 font-bold">
-                            <AlertOctagon className="w-4 h-4 text-rose-400" />
-                            ALERTA CRÍTICO: VISTORIA VENCIDA ({v.daysSincePhoto} dias desde a foto). Exige nova vistoria in loco!
-                          </span>
-                          <button
-                            onClick={() => setActiveTab('admin')}
-                            className="underline text-[11px] font-bold text-white hover:text-rose-200 cursor-pointer"
-                          >
-                            Ver Laudo de Vistoria
-                          </button>
-                        </div>
-                      ) : (
-                        <div className="flex items-center gap-2 text-emerald-300 bg-emerald-500/20 px-3 py-1.5 rounded-md border border-emerald-500/30 w-full justify-between">
-                          <span className="flex items-center gap-1.5 font-medium">
-                            <CheckCircle2 className="w-4 h-4 text-emerald-400" />
-                            Vistoria Válida ({v.daysSincePhoto} dias desde a foto, restam {v.daysRemaining} dias).
-                          </span>
-                          <button
-                            onClick={() => setActiveTab('admin')}
-                            className="underline text-[11px] font-bold text-white hover:text-emerald-200 cursor-pointer"
-                          >
-                            Ver Detalhes
-                          </button>
-                        </div>
-                      );
-                    })()}
-                  </div>
-                )}
-              </div>
-
-              {onOpenEdit && (
-                <div className="bg-gradient-to-r from-amber-50 to-orange-50 border border-amber-200/80 rounded-xl p-3.5 flex flex-wrap items-center justify-between gap-3 shadow-2xs">
-                  <div className="flex items-center gap-2.5">
-                    <div className="p-2 bg-amber-500 text-white rounded-lg shadow-xs">
-                      <Pencil className="w-4 h-4" />
-                    </div>
-                    <div>
-                      <div className="text-xs font-bold text-amber-950">
-                        Edição Completa do Processo
-                      </div>
-                      <div className="text-[11px] text-amber-800">
-                        Atualize nome da tarefa, dados do imóvel, cliente, responsável, prazos e dados de pagamento.
-                      </div>
-                    </div>
-                  </div>
-                  <button
-                    onClick={() => onOpenEdit(task)}
-                    className="flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg text-xs font-bold bg-amber-600 hover:bg-amber-700 text-white shadow-xs transition active:scale-95 cursor-pointer"
-                  >
-                    <Pencil className="w-3.5 h-3.5" />
-                    Editar Todas as Informações
-                  </button>
-                </div>
-              )}
-
-              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                <div className="bg-white p-4 rounded-xl border border-slate-200 shadow-2xs space-y-3">
-                  <h3 className="text-xs font-bold text-slate-500 uppercase tracking-wider flex items-center gap-1.5">
-                    <Building className="w-4 h-4 text-indigo-600" />
-                    Dados do Empreendimento & Unidade
-                  </h3>
-                  <div className="grid grid-cols-2 gap-3 text-xs">
-                    <div>
-                      <span className="text-slate-500">Empreendimento:</span>
-                      <div className="font-bold text-slate-900 mt-0.5">{task.enterprise}</div>
-                    </div>
-                    <div>
-                      <span className="text-slate-500">SPE / Incorporadora:</span>
-                      <div className="font-bold text-slate-900 mt-0.5">{task.companySpe}</div>
-                    </div>
-                    <div>
-                      <span className="text-slate-500">Quadra:</span>
-                      <div className="font-bold text-indigo-700 text-sm mt-0.5">{task.quadra}</div>
-                    </div>
-                    <div>
-                      <span className="text-slate-500">Lote:</span>
-                      <div className="font-bold text-indigo-700 text-sm mt-0.5">{task.lote}</div>
-                    </div>
-                  </div>
-                </div>
-
-                <div className="bg-white p-4 rounded-xl border border-slate-200 shadow-2xs space-y-3">
-                  <h3 className="text-xs font-bold text-slate-500 uppercase tracking-wider flex items-center gap-1.5">
-                    <User className="w-4 h-4 text-indigo-600" />
-                    Cliente / Titular do Processo
-                  </h3>
-                  <div className="grid grid-cols-2 gap-3 text-xs">
-                    <div className="col-span-2">
-                      <span className="text-slate-500">Nome Completo:</span>
-                      <div className="font-bold text-slate-900 text-sm mt-0.5">{task.clientName}</div>
-                    </div>
-                    <div>
-                      <span className="text-slate-500">CPF / CNPJ:</span>
-                      <div className="font-mono font-bold text-slate-800 mt-0.5">{formatCpfCnpj(task.clientDoc)}</div>
-                    </div>
-                    <div>
-                      <span className="text-slate-500">Prioridade da Demanda:</span>
-                      <div className="mt-0.5">
-                        <span
-                          className={`inline-block px-2 py-0.5 rounded text-[10px] font-bold uppercase ${
-                            task.priority === 'urgente'
-                              ? 'bg-rose-100 text-rose-800'
-                              : task.priority === 'alta'
-                              ? 'bg-orange-100 text-orange-800'
-                              : 'bg-blue-100 text-blue-800'
-                          }`}
-                        >
-                          {task.priority}
-                        </span>
-                      </div>
-                    </div>
-                  </div>
-                </div>
-              </div>
-
-              <div className="bg-white p-4 rounded-xl border border-slate-200 shadow-2xs">
-                <h3 className="text-xs font-bold text-slate-500 uppercase tracking-wider mb-3">
-                  Prazos Gerais & Alocação
-                </h3>
-                <div className="grid grid-cols-2 sm:grid-cols-4 gap-4 text-xs">
-                  <div>
-                    <span className="text-slate-500">Data de Abertura:</span>
-                    <div className="font-mono font-bold text-slate-900 mt-0.5">{formatDateTime(task.openedAt)}</div>
-                  </div>
-                  <div>
-                    <span className="text-slate-500">Previsão de Conclusão:</span>
-                    <div className="font-mono font-bold text-slate-900 mt-0.5">{formatDateTime(task.expectedEndAt)}</div>
-                  </div>
-                  <div>
-                    <span className="text-slate-500">Responsável Atual:</span>
-                    <div className="font-bold text-indigo-700 mt-0.5">{task.currentAssignee}</div>
-                    <div className="text-[10px] text-slate-400">{task.department}</div>
-                  </div>
-                  <div>
-                    <span className="text-slate-500">Responsável Anterior:</span>
-                    <div className="font-medium text-slate-600 mt-0.5">{task.previousAssignee || 'Nenhum'}</div>
-                  </div>
-                </div>
-              </div>
-
-              <div className="bg-white p-4 rounded-xl border border-slate-200 shadow-2xs space-y-3">
-                <h3 className="text-xs font-bold text-slate-500 uppercase tracking-wider">
-                  Descrição & Instruções da Tarefa
-                </h3>
-                <p className="text-xs text-slate-800 leading-relaxed bg-slate-50 p-3 rounded-lg border border-slate-100">
-                  {task.description || 'Sem descrição informada.'}
-                </p>
-                {task.notes && (
-                  <div>
-                    <span className="text-xs font-semibold text-slate-600">Observações Adicionais:</span>
-                    <p className="text-xs text-slate-700 mt-1 italic bg-amber-50/60 p-2.5 rounded-lg border border-amber-200/60">
-                      {task.notes}
-                    </p>
-                  </div>
-                )}
-              </div>
-
-              <ProcessCustomFields fields={task.customFields} labels={task.customFieldLabels} processType={task.processType}/>
-
-              {/* Card de Comentário Oficial do Processo no Resumo */}
-              <div className="pt-2">
-                <ProcessStandardCommentCard
-                  task={task}
-                  currentUser={currentUser}
-                  onInsertCommentIntoTask={handleInsertStandardComment}
-                  onSaveCustomComment={onUpdateTask}
-                />
-              </div>
-            </div>
+          {activeTab === 'cliente' && (
+            <ProcessClientTab task={task} onOpenEdit={onOpenEdit}/>
           )}
 
           {activeTab === 'maintenance' && <InstallmentMaintenanceView key={task.id} tasks={[task]} initialProcessId={task.id} onSave={(id,data)=>onUpdateTask({...task,installmentMaintenance:data})}/>}
