@@ -323,6 +323,7 @@ export function App() {
           setSharedError('');
         }
       }).catch(err=>{
+        setZohoSyncStatus(prev=>({...prev,[task.id]:{state:'error',message:'O Firestore não confirmou a gravação. Nenhuma sincronização Zoho pode ser considerada concluída.'}}));
         setSharedError('Falha ao sincronizar o processo '+task.processNumber+' com o Firestore: '+(err instanceof Error?err.message:String(err))+'. Alteração mantida nesta sessão; não feche a página antes de resolver.');
       });
       processWriteQueues.current.set(task.id,next);
@@ -748,6 +749,9 @@ export function App() {
 
     const updatedTaskList = tasks.map((t) => (t.id === task.id ? updatedTask : t));
     setTasks(updatedTaskList);
+    setZohoSyncStatus(prev=>({...prev,[task.id]:{
+      state:'syncing',stage:newStage?.name,message:'Etapa alterada no FLOWTASK. Aguardando salvamento no Firestore e confirmação na Zoho.'
+    }}));
     recordProcessAudit(task,'Mudança de Etapa',currentStage?.name||'',newStage?.name||'',[reason,paymentNote,assigneeRoutingNote].filter(Boolean).join(' | '));
     triggerAutoSyncIfEnabled(updatedTaskList);
 
