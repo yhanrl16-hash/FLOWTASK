@@ -121,6 +121,7 @@ const costConsistency={
  adminCancellationData:{
   refundBaseAmount:5775.29,
   iptuPendingAmount:3639.40,
+  legacyIptuConfirmed:true, // Caso de teste: IPTU histórico já conferido
   cartorioCostsAmount:472.23,
   wasteFeeProportionalAmount:0.04,
   provisionedRefundAmount:1663.66,
