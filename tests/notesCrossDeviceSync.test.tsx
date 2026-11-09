@@ -59,4 +59,7 @@ assert.match(view,/const previous=queue.current.get\(id\)\|\|Promise.resolve\(\)
 assert.match(view,/onChange=\{patch=>edit\(note.id,patch\)\}/);
 assert.match(view,/Excluir esta nota para todos os usuários do FLOWTASK/);
 assert.match(view,/onDelete=\{\(\)=>remove\(note.id\)\}/);
+assert.match(view,/setSubscriptionAttempt\(value=>value\+1\)/,'Reenviar deve reiniciar a escuta Firestore');
+assert.match(view,/if\(subscribedUid.current!==uid\)/,'Reconectar com mesmo UID não pode apagar rascunhos pendentes');
+assert.match(view,/\[uid,subscriptionAttempt\]/,'Nova tentativa deve recriar a assinatura em tempo real');
 console.log('Notas compartilhadas e notas privadas legadas: permissões, sincronização e importação consentida verificadas.');
