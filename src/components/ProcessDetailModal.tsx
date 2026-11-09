@@ -1,4 +1,6 @@
 import {ProcessCompletionButton} from './ProcessCompletionButton';
+import {zohoStatusLabel} from '../services/zohoSyncStatus';
+import type {ZohoSyncStatus} from '../services/zohoSyncStatus';
 import {PaymentStageFields} from './PaymentStageFields';
 import {needsPaymentStageDetails,validatePaymentStageDetails,paymentStageAuditDetails} from '../utils/paymentStageHandoff';
 import type {PaymentStageDetails} from '../utils/paymentStageHandoff';
@@ -98,6 +100,7 @@ interface ProcessDetailModalProps {
   onOpenStageChange: (task: ProcessTask) => void;
   onOpenTransfer: (task: ProcessTask) => void;
   onUpdateTask: (updatedTask: ProcessTask) => boolean | void;
+  zohoStatus?:ZohoSyncStatus;
   onOpenEdit?: (task: ProcessTask) => void;
   onDeleteTask?: (taskId: string) => void;
 }
@@ -110,6 +113,7 @@ export const ProcessDetailModal: React.FC<ProcessDetailModalProps> = ({
   now,
   onClose,
   onOpenStageChange,
+  zohoStatus,
   onOpenTransfer,
   onUpdateTask,
   onOpenEdit,
@@ -860,6 +864,18 @@ export const ProcessDetailModal: React.FC<ProcessDetailModalProps> = ({
               <button type="button" aria-expanded={isProcessHeaderExpanded} aria-controls="flowtask-process-header-details" onClick={() => setIsProcessHeaderExpanded(v => !v)} className="rounded-lg border border-indigo-200 px-3 py-1.5 text-xs font-bold text-indigo-700 hover:bg-indigo-50">{isProcessHeaderExpanded ? 'Recolher informações' : 'Mostrar informações'} {isProcessHeaderExpanded ? '▴' : '▾'}</button>
               <button type="button" onClick={onClose} aria-label="Fechar detalhes do processo" className="rounded-lg p-1.5 text-slate-500 hover:bg-slate-100"><X className="h-4 w-4" /></button>
             </div>
+          </div>
+          <div role="status" aria-live="polite" aria-label="Estado da sincronização do processo com Zoho" className={
+            'mb-2 rounded-lg border px-3 py-2 text-xs font-semibold '+
+            (zohoStatus?.state==='confirmed'?'border-emerald-300 bg-emerald-50 text-emerald-900':
+             zohoStatus?.state==='error'?'border-rose-300 bg-rose-50 text-rose-900':
+             'border-amber-300 bg-amber-50 text-amber-900')
+          }>
+           <strong>{zohoStatusLabel(zohoStatus)}</strong>
+           {zohoStatus?.key&&<span> · Chave: {zohoStatus.key}</span>}
+           {zohoStatus?.stage&&<span> · Etapa: {zohoStatus.stage}</span>}
+           {zohoStatus?.confirmedAt&&<span> · Confirmado em {new Date(zohoStatus.confirmedAt).toLocaleString('pt-BR')}</span>}
+           <p className="mt-1 font-normal">{zohoStatus?.message||'Sem verificação Zoho nesta sessão. Confira a coluna de status na planilha para confirmar alterações anteriores.'}</p>
           </div>
           {isProcessHeaderExpanded && <div id="flowtask-process-header-details" className="space-y-2 pb-2">
             <ProcessIdentityEditor task={task}/>
