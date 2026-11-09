@@ -2,6 +2,7 @@ import type {ProcessTask} from '../types';
 import {buildFinancialSummary} from './financialSummary';
 import {resolvePaymentAllocations} from './paymentAllocations';
 import {integerExtenso} from './commentInstallments';
+import {simulateInstallmentMaintenance} from './installmentMaintenance';
 
 const normalize=(value:string)=>value.normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/[^a-zA-Z0-9]/g,'').toUpperCase();
 const dateBR=(value:string)=>{const m=/^(\d{4})-(\d{2})-(\d{2})/.exec(value);return m?m[3]+'/'+m[2]+'/'+m[1]:value;};
@@ -49,8 +50,9 @@ export function deriveProcessCommentSchedule(task:ProcessTask):CommentSchedule{
  const expected=canonicalCommentRefund(task);
  const saved=task.installmentMaintenance;
  if(saved&&Number.isInteger(saved.count)&&saved.count>0&&
-    Array.isArray(saved.rows)&&saved.rows.length===saved.count&&validMoney(saved.totalAmount)){
-  const rows=[...saved.rows].sort((a,b)=>a.number-b.number);
+    Array.isArray(saved.rows)&&(saved.rows.length===saved.count||saved.rows.length===0)&&validMoney(saved.totalAmount)){
+  const rows=(saved.rows.length?saved.rows:simulateInstallmentMaintenance(saved.totalAmount,saved.count,saved.fixedCents||{}).rows)
+   .slice().sort((a,b)=>a.number-b.number);
   const valid=rows.every((row,i)=>row.number===i+1&&Number.isSafeInteger(row.amountCents)&&row.amountCents>=0);
   const total=rows.reduce((sum,row)=>sum+row.amountCents,0);
   if(valid&&total===asCents(saved.totalAmount)){
