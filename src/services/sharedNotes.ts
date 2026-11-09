@@ -7,7 +7,7 @@ export const NOTES_MIGRATION_PREFIX='flowtask_notes_migrated_uid_';
 export type UserNote={id:string;title:string;content:string;color:string;updatedAt:string};
 export type NotePatch=Partial<Pick<UserNote,'title'|'content'|'color'>>;
 const COLORS=['#fde68a','#a7f3d0','#bfdbfe','#fbcfe8','#ddd6fe','#fed7aa'];
-const NOTES_COLLECTION='flowtaskUserNotes';
+const NOTES_COLLECTION='flowtaskSharedNotes';
 const ID_PATTERN=/^[A-Za-z0-9_-]{1,100}$/;
 const isNote=(value:unknown):value is UserNote=>{
  if(!value||typeof value!=='object')return false;
@@ -20,7 +20,8 @@ const isNote=(value:unknown):value is UserNote=>{
 function ensureOwner(uid:string){
  if(!uid||auth.currentUser?.uid!==uid)throw Error('A conta autenticada mudou. Entre novamente para sincronizar suas notas.');
 }
-const noteCollection=(uid:string)=>collection(accessDb,NOTES_COLLECTION,uid,'notes');
+// Todos os membros ativos trabalham no mesmo quadro compartilhado.
+const noteCollection=(_uid:string)=>collection(accessDb,NOTES_COLLECTION);
 const noteRef=(uid:string,id:string)=>{
  if(!ID_PATTERN.test(id))throw Error('Identificador da nota inválido.');
  return doc(noteCollection(uid),id);
@@ -36,8 +37,7 @@ export function noteMigrationDone(uid:string):boolean{
  try{return localStorage.getItem(NOTES_MIGRATION_PREFIX+uid)==='done';}catch{return false;}
 }
 /**
- * Escuta em tempo real somente as notas do UID autenticado.
- * Não faz consulta geral a notas de outros usuários.
+ * Escuta em tempo real o quadro de notas da equipe, acessível somente a membros ativos.
  */
 export function watchUserNotes(uid:string,onData:(notes:UserNote[],confirmed:boolean)=>void,onError:(error:Error)=>void){
  ensureOwner(uid);

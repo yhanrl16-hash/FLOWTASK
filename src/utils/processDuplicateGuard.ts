@@ -64,6 +64,8 @@ export function findDuplicateProcesses(
   if(candidate.id&&candidate.id===task.id)continue;
   const right=processRegistrationIdentity(task);
   if(!left.work||left.work!==right.work)continue;
+  // Vendas diferentes identificam contratações distintas, mesmo com o mesmo titular e lote.
+  if(left.sale&&right.sale&&left.sale!==right.sale)continue;
   const reasons:string[]=[];
   if(left.sale&&right.sale&&left.sale===right.sale)
    reasons.push('Mesma Venda e Obra');

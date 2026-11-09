@@ -339,7 +339,10 @@ export const NewProcessModal: React.FC<NewProcessModalProps> = ({
 
   // Nome padronizado e atualizado automaticamente conforme os dados do cadastro.
   const taskName = standardTaskName({clientId,clientName,quadra,lote,companySpe,enterprise});
-  const duplicateCandidates=findDuplicateProcesses({clientId,clientName,enterprise:enterprise||lookupWork,loteamento,quadra,lote,companySpe,customFields:{...customValues,...(registry||{}),Venda:saleNumber},processNumber},existingTasks,stages);
+  // Só compara duplicidade com a identidade confirmada da venda consultada.
+  // Dados persistidos no rascunho não podem bloquear uma consulta ainda não confirmada.
+  const lookupConfirmed=!sourceConfigured||Boolean(syncedMatch&&syncedMatch.key===lookupSignature&&!lookupLoading);
+  const duplicateCandidates=lookupConfirmed?findDuplicateProcesses({clientId,clientName,enterprise:enterprise||lookupWork,loteamento,quadra,lote,companySpe,customFields:{...customValues,...(registry||{}),Venda:saleNumber},processNumber},existingTasks,stages):[];
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -1359,14 +1362,14 @@ export const NewProcessModal: React.FC<NewProcessModalProps> = ({
 
               <div>
                 <label className="block text-[11px] font-bold text-slate-700 mb-1">
-                  Etapa de Entrada *
+                  Onde o processo deve ficar? — Etapa inicial *
                 </label>
                 <SearchableSelect
                   value={currentStageId}
                   onChange={(e) => setCurrentStageId(e.target.value)}
                   className="w-full text-xs p-2.5 bg-slate-50 border border-slate-300 rounded-lg focus:bg-white font-semibold"
                 >
-                  {stages.map((st) => (
+                  {[...stages].sort((a,b)=>a.order-b.order).map((st) => (
                     <option key={st.id} value={st.id}>
                       {st.name} (Ordem #{st.order})
                     </option>

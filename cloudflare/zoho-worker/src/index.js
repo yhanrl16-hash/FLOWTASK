@@ -51,6 +51,7 @@ async function unseal(env,uid,text) {
 async function tables(db) {
  await db.prepare('CREATE TABLE IF NOT EXISTS zoho_oauth_states (state_hash TEXT PRIMARY KEY, uid TEXT NOT NULL, expires_at INTEGER NOT NULL)').run();
  await db.prepare('CREATE TABLE IF NOT EXISTS zoho_connections (uid TEXT PRIMARY KEY, accounts_host TEXT NOT NULL, refresh_cipher TEXT NOT NULL, access_cipher TEXT NOT NULL, expires_at INTEGER NOT NULL, created_at TEXT NOT NULL)').run();
+ await db.prepare('CREATE TABLE IF NOT EXISTS zoho_process_insertions (id TEXT PRIMARY KEY, uid TEXT NOT NULL, created_at TEXT NOT NULL)').run();
 }
 async function verifiedToken(token) {
  if(!token||token.length>10000||token.split('.').length!==3)throw error(401,'Entre novamente no FLOWTASK.');
@@ -176,6 +177,68 @@ async function api(request,env,path) {
    const actual=String(get('CHAVE')||'').toUpperCase().replace(/[^A-Z0-9]/g,'');
    if(actual!==key)throw error(409,'A linha retornada não tem a Chave esperada. Consulta bloqueada.');
    return json({key,resourceId,worksheet,record});
+ }
+ // Nova venda: nunca atualizar uma linha preexistente.
+ if(path==='/api/insert-process') {
+  let input;try{input=await request.json();}catch{throw error(400,'Cadastro inválido.');}
+  const resourceId=String(input?.resourceId||''),worksheet=String(input?.worksheet||'').trim();
+  const headerRow=Number(input?.headerRow??2),key=String(input?.key||'').trim().toUpperCase();
+  if(!/^[A-Za-z0-9_-]{8,128}$/.test(resourceId)||!worksheet||worksheet.length>100||
+   /[\x00-\x1f]/.test(worksheet)||!Number.isInteger(headerRow)||headerRow<1||headerRow>1000||
+   !/^[A-Z0-9]{2,60}$/.test(key))throw error(400,'Chave ou planilha inválida.');
+  const fields=input?.fields;
+  if(!fields||typeof fields!=='object'||Array.isArray(fields)||
+    Object.keys(fields).length<4||Object.keys(fields).length>24)throw error(400,'Campos inválidos.');
+  const normalize=x=>String(x).normalize('NFD').replace(/[\u0300-\u036f]/g,'').trim().toUpperCase();
+  const names=new Set(),values={};
+  const forbidden=/CPF|CNPJ|TELEFONE|CELULAR|E-?MAIL|SENHA|TOKEN|DOCUMENTO|^VALOR\b|CUSTAS|SALDO|IPTU|^ID$/i;
+  for(const [column,value] of Object.entries(fields)){
+   const name=normalize(column);
+   if(!column.trim()||column.length>110||/[\x00-\x1f"\\]/.test(column)||
+      forbidden.test(name)||names.has(name)||typeof value!=='string'||value.length>4000)
+     throw error(400,'Coluna protegida ou inválida: '+column.slice(0,60));
+   names.add(name);values[name]=value;
+  }
+  const plain=x=>normalize(x).replace(/[^A-Z0-9]/g,'');
+  if(plain(values.CHAVE)!==key||!values['COD. OBRA']||!values.VENDA||
+    plain(values['COD. OBRA']+values.VENDA)!==key||
+    !('STATUS DO PROCESSO'in values)&&!('STATUS DO PROCESSO DE DISTRATO'in values))
+    throw error(400,'Chave, Obra, Venda ou Status divergentes.');
+  const conn=await env.ZOHO_DB.prepare('SELECT * FROM zoho_connections WHERE uid=?').bind(uid).first();
+  if(!conn||!REGIONS[conn.accounts_host])throw error(400,'Conecte a conta Zoho.');
+  const token=await accessToken(env,uid,conn);
+  const url='https://'+REGIONS[conn.accounts_host]+'/api/v2/'+encodeURIComponent(resourceId);
+  const headers={Authorization:'Zoho-oauthtoken '+token,'Content-Type':'application/x-www-form-urlencoded'};
+  const send=async params=>{
+   const response=await fetch(url,{method:'POST',redirect:'manual',headers,body:new URLSearchParams(params)});
+   if(!response.ok)throw error(502,'Zoho recusou operação.');
+   const raw=await response.text();if(raw.length>250000)throw error(413,'Resposta Zoho muito grande.');
+   let data;try{data=JSON.parse(raw);}catch{throw error(502,'Resposta Zoho inválida.');}
+   if(data.status!=='success')throw error(502,'Zoho não confirmou operação.');
+   return data;
+  };
+  const read=async criteria=>send({method:'worksheet.records.fetch',worksheet_name:worksheet,
+   header_row:String(headerRow),records_start_index:'1',count:criteria?'3':'1',
+   ...(criteria?{criteria:'"Chave"="'+key+'"'}:{})});
+  const before=await read(true);
+  if(!Array.isArray(before.records))throw error(502,'Busca por Chave inválida.');
+  if(before.records.length)throw error(409,'Chave '+key+' já existe; linha não criada.');
+  const sample=await read(false);
+  if(!Array.isArray(sample.records)||!sample.records.length)throw error(409,'A aba precisa de uma linha-modelo para validar colunas.');
+  const headersInSheet=Object.keys(sample.records[0]),data={};
+  for(const [column,value] of Object.entries(fields)){
+   const found=headersInSheet.filter(x=>normalize(x)===normalize(column));
+   if(found.length!==1)throw error(409,'Coluna '+column+' não encontrada de forma única.');
+   data[found[0]]=value;
+  }
+  const reservation=await digest(resourceId+'|'+worksheet+'|'+key);
+  const lock=await env.ZOHO_DB.prepare('INSERT OR IGNORE INTO zoho_process_insertions (id,uid,created_at) VALUES (?,?,?)').bind(reservation,uid,new Date().toISOString()).run();
+  if(lock.meta?.changes!==1)throw error(409,'Inclusão já tentada. Confira a planilha antes de reenviar.');
+  await send({method:'worksheet.records.add',worksheet_name:worksheet,header_row:String(headerRow),json_data:JSON.stringify([data])});
+  const after=await read(true);
+  if(!Array.isArray(after.records)||after.records.length!==1||plain(after.records[0]['Chave'])!==key)
+   throw error(409,'A inclusão foi enviada, mas não confirmada. Confira a planilha.');
+  return json({inserted:true,key,columns:Object.keys(data)});
  }
  // Sincronização opt-in: atualiza somente colunas explicitamente mapeadas.
  // A linha é localizada EXCLUSIVAMENTE pela Chave Obra + Venda.

@@ -93,7 +93,7 @@ export function NotesView({uid}:{uid:string}){
  };
  const add=()=>{
   if(!ready)return;
-  if(notesRef.current.length>=200){setError('Limite de 200 notas por conta atingido.');return;}
+  if(notesRef.current.length>=200){setError('Limite de 200 notas compartilhadas atingido.');return;}
   const note=newUserNote(),owner=currentUid.current;
   creating.current.add(note.id);
   setVisible([note,...notesRef.current]);
@@ -105,7 +105,7 @@ export function NotesView({uid}:{uid:string}){
   }).catch(problem=>{report(problem);syncPending();});
  };
  const remove=(id:string)=>{
-  if(!window.confirm('Excluir esta nota em todos os seus dispositivos?'))return;
+  if(!window.confirm('Excluir esta nota para todos os usuários do FLOWTASK?'))return;
   const existing=notesRef.current.find(note=>note.id===id);
   if(!existing)return;
   deleting.current.add(id);
@@ -156,7 +156,7 @@ export function NotesView({uid}:{uid:string}){
  const retry=()=>{for(const id of drafts.current.keys())flush(id);};
  const importOld=async()=>{
   if(!legacy.length||importing)return;
-  if(!window.confirm('Importar '+legacy.length+' nota(s) antigas deste navegador para sua conta?\nAs notas antigas não tinham identificação de usuário. Confirme que são suas.'))return;
+  if(!window.confirm('Compartilhar '+legacy.length+' nota(s) antigas deste navegador com TODOS os usuários?\nEssas notas podem conter informações particulares. Confirme que você tem autorização.'))return;
   setImporting(true);setError('');
   try{
    const count=await importLegacyNotesForUser(uid,legacy);
@@ -170,7 +170,7 @@ export function NotesView({uid}:{uid:string}){
   <div className="flex flex-wrap justify-between items-center gap-3">
    <div>
     <h2 className="text-xl font-bold">Blocos de notas</h2>
-    <p className="text-xs opacity-75">Notas privadas da sua conta, sincronizadas entre dispositivos pelo Firestore.</p>
+    <p className="text-xs opacity-75">Notas compartilhadas entre todos os usuários ativos do FLOWTASK, sincronizadas em tempo real.</p>
    </div>
    <button type="button" disabled={!ready||!online} onClick={add}
     className="flex items-center gap-2 rounded-lg bg-indigo-700 px-4 py-2 text-sm font-semibold text-white disabled:opacity-50">
@@ -189,7 +189,7 @@ export function NotesView({uid}:{uid:string}){
    <p>Há {legacy.length} nota(s) salvas antes da sincronização. Elas não são atribuídas automaticamente a uma conta para proteger sua privacidade.</p>
    <button type="button" disabled={importing||!ready||!online} onClick={()=>void importOld()}
     className="rounded-lg bg-amber-800 px-3 py-2 text-xs font-bold text-white disabled:opacity-50">
-    {importing?'Importando...':'Importar minhas notas antigas para esta conta'}
+    {importing?'Importando...':'Compartilhar notas antigas deste navegador'}
    </button>
   </aside>}
   {ready&&!notes.length&&!error&&<p className="rounded-xl border border-dashed p-8 text-center text-sm opacity-75"><StickyNote className="mx-auto mb-2"/>Adicione um bloco colorido para começar.</p>}
@@ -197,6 +197,6 @@ export function NotesView({uid}:{uid:string}){
    {notes.map(note=><NoteCard key={note.id} note={note}
     onChange={patch=>edit(note.id,patch)} onDelete={()=>remove(note.id)}/>)}
   </div>
-  <p className="text-xs opacity-70">As notas pertencem à sua conta. Edições e exclusões confirmadas no Firestore aparecem nos seus outros dispositivos conectados. Para notas antigas, use a importação acima.</p>
+  <p className="text-xs opacity-70">Todas as notas deste quadro podem ser lidas, editadas e excluídas pelos usuários ativos. Alterações confirmadas no Firestore aparecem em outros dispositivos. Importe notas antigas somente se desejar compartilhá-las com a equipe.</p>
  </section>;
 }
