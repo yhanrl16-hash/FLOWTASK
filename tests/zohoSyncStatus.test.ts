@@ -13,7 +13,7 @@ const modal=readFileSync('src/components/ProcessDetailModal.tsx','utf8');
 assert.match(app,/setZohoSyncStatus\(prev=>\(\{\.\.\.prev,\[candidate.id\]:\{state:'confirmed'/);
 assert.match(app,/setZohoSyncStatus\(prev=>\(\{\.\.\.prev,\[candidate.id\]:\{state:'error'/);
 assert.match(app,/state:'not-configured'/);
-assert.match(app,/await saveSharedProcess\(candidate,existing\)/);
+assert.match(app,/await saveSharedProcess\(candidate,existing,currentUser\.name,pendingProcessBases\.current\.get\(task\.id\)\)/,'Firestore deve resolver conflitos antes da sincronização externa');
 assert.match(modal,/zohoStatusLabel\(zohoStatus\)/);
 assert.match(modal,/zohoStatus\?\.confirmedAt/);
 assert.match(modal,/Sem verificação Zoho nesta sessão/);
