@@ -26,7 +26,7 @@ const original=getAdministrativeRefund(task).importedFinancials;
 const withReferences={...task,paymentAllocations:{iptu:{paymentDate:'2026-10-25',paymentProcessNumber:'IPTU-001'},costs:{paymentDate:'2026-10-25',paymentProcessNumber:'CUST-001'},provisioned:{paymentDate:'2026-10-26',paymentProcessNumber:'FIN-001'}}};
 const view=renderToStaticMarkup(<FinancialSummary source={withReferences}/>);
 assert.match(view,/26\/10\/2026/);assert.match(view,/FIN-001/);
-for(const id of ['iptu','costs'])assert.match(view,new RegExp('data-collab-field="paymentAllocations\\\\.'+id+'\\\\.paymentDate"'),'Referência já registrada continua acessível sem valor novo inventado');
+for(const id of ['iptu','costs'])assert.ok(view.includes('data-collab-field="paymentAllocations.'+id+'.paymentDate"'),'Referência já registrada continua acessível sem valor novo inventado');
 assert.deepEqual(getAdministrativeRefund(withReferences).importedFinancials,original,'Informações de pagamento não recalculam o CSV');
 console.log('Checkup: situação textual preservada no painel e campos/referências de pagamento disponíveis no resumo importado, sem recalcular valores OK.');
 
