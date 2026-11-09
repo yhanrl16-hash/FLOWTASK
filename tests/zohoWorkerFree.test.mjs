@@ -13,7 +13,7 @@ const mock={
  ZOHO_DB:{prepare(){}}
 };
 assert.ok(!client.includes('firebase/functions'),'Zoho client must not call Firebase Functions');
-assert.ok(client.includes('user.getIdToken()'),'Identity passed via Firebase session token');
+assert.ok(client.includes('user.getIdToken(forceRefresh)'),'Identity passed via Firebase session token with one controlled refresh');
 assert.ok(client.includes('https://flowtask-zoho-api.yhanrl16.workers.dev'),'Worker URL matches account');
 assert.ok(interfaceText.includes('Cloudflare Workers Free'),'UI should not ask users to deploy Firebase Functions');
 for(const route of ['/api/connect','/api/status','/api/disconnect','/api/records','/callback','/health'])
