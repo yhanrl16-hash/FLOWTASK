@@ -65,6 +65,7 @@ import {watchSpreadsheetPolicies,saveSpreadsheetPolicies,canSheetRead,canSheetWr
 import type {SheetPolicy,SheetMode,SheetPurpose} from './services/spreadsheetPolicies';
 import { AuditLogView } from './components/AuditLogView';
 import { SystemPreferencesView } from './components/SystemPreferencesView';
+import {ConfigurationParametersView,type ParameterSection} from './components/ConfigurationParametersView';
 import { AboutAppView } from './components/AboutAppView';
 import { exitAccount } from './services/accountAccess';
 import { AdvancedSettingsView } from './components/AdvancedSettingsView';
@@ -184,7 +185,11 @@ export function App() {
   };
   const [showBrandSettings,setShowBrandSettings]=useState(false);
   const [calendarTab,setCalendarTab]=useSessionDraftState<'calendar'|'notes'>(currentUser.id,'app-navigation','calendarTab','calendar');
-  const [settingsTab, setSettingsTab] = useSessionDraftState<'general' | 'appearance' | 'accounts' | 'rules' | 'stages' | 'audit' | 'imports' | 'preferences' | 'report_templates'>(currentUser.id,'app-navigation','settingsTab','general');
+  const [settingsTab, setSettingsTab] = useSessionDraftState<'parameters' | 'general' | 'appearance' | 'accounts' | 'rules' | 'stages' | 'audit' | 'imports' | 'preferences' | 'report_templates'>(currentUser.id,'app-navigation','settingsTab','parameters');
+  // A navegação legada continua válida, mas Parâmetros reúne os mesmos editores.
+  // A migração altera apenas o endereço da interface, jamais os registros locais ou Firestore.
+  const [parameterSection,setParameterSection]=useSessionDraftState<ParameterSection>(currentUser.id,'app-navigation','parameterSection','advanced');
+  const effectiveSettingsTab=settingsTab==='parameters'?parameterSection:settingsTab;
 
   // Google Sheets & Authentication States
   const [firebaseUser, setFirebaseUser] = useState<FirebaseUser | null>(null);
@@ -1384,6 +1389,7 @@ export function App() {
               </header>
               <nav className="ft-settings-tabs flex flex-wrap gap-2 border-b border-slate-200 pb-3" aria-label="Seções das configurações">
                 {([
+                  ['parameters', 'Parâmetros'],
                   ['general', 'Configurações gerais'],
                   ['appearance', 'Aparência e cores'],
                   ['preferences', 'Preferências administrativas'],
@@ -1401,8 +1407,14 @@ export function App() {
                   </button>
                 ))}
               </nav>
-              {settingsTab === 'imports' && currentUser.role==='Administrador' && <ZohoSheetPanel tasks={tasks} stages={stages}/>}
-              {settingsTab === 'imports' && currentUser.role==='Administrador' && <div className="rounded-xl border bg-white p-5 space-y-4">
+              {settingsTab==='parameters' && <ConfigurationParametersView
+                value={parameterSection}
+                onChange={setParameterSection}
+                isAdmin={currentUser.role==='Administrador'}
+              />}
+              <div id="flowtask-parameter-panel" role="region" aria-label="Editor de parâmetros selecionado" className="space-y-4">
+              {effectiveSettingsTab === 'imports' && currentUser.role==='Administrador' && <ZohoSheetPanel tasks={tasks} stages={stages}/>}
+              {effectiveSettingsTab === 'imports' && currentUser.role==='Administrador' && <div className="rounded-xl border bg-white p-5 space-y-4">
                 <h2 className="text-lg font-semibold">Importação de dados e permissões de planilhas</h2>
                 <p className="text-sm text-slate-600">Cadastre a finalidade e as operações autorizadas para cada planilha. A sincronização automática bidirecional exige Consulta e edição. As permissões do Google Drive também devem ser concedidas ao usuário.</p>
                 {sheetPoliciesError&&<p className="text-sm text-red-700">{sheetPoliciesError}</p>}
@@ -1421,21 +1433,26 @@ export function App() {
                   <p className="text-xs text-slate-500">Para operações do Google Sheets, cadastre a planilha e selecione o modo de acesso antes de usar os comandos. Acesso ao Firestore continua protegido pelas regras de segurança.</p>
                 </div>
               </div>}
-              {settingsTab === 'audit' && <div className="rounded-xl border bg-white p-5 space-y-4"><h2 className="text-lg font-semibold">Auditoria de processos</h2><p className="text-sm text-slate-600">Quando ativada, registra movimentações e exclusões em uma coleção separada no Firestore, preservando os registros após excluir processos.</p><label className="flex items-center gap-3"><input type="checkbox" checked={auditEnabled} disabled={currentUser.role!=='Administrador'} onChange={async e=>{try{await setAuditEnabled(e.target.checked);}catch(err){setAuditError(String(err));}}}/><span className="font-semibold">Ativar auditoria compartilhada</span></label>{auditError&&<p className="text-sm text-red-600">{auditError}</p>}</div>}
-              {settingsTab === 'appearance' && <LayoutThemeSettings value={layoutColors} onChange={updateLayoutColors} />}
-               {settingsTab === 'preferences' && <SystemPreferencesView isAdmin={currentUser.role === 'Administrador'} actor={currentUser} users={users} />}
-              {settingsTab === 'report_templates' && <BlankReportTemplateSettings />}
-              {settingsTab === 'general' && <>
+              {effectiveSettingsTab === 'audit' && <div className="rounded-xl border bg-white p-5 space-y-4"><h2 className="text-lg font-semibold">Auditoria de processos</h2><p className="text-sm text-slate-600">Quando ativada, registra movimentações e exclusões em uma coleção separada no Firestore, preservando os registros após excluir processos.</p><label className="flex items-center gap-3"><input type="checkbox" checked={auditEnabled} disabled={currentUser.role!=='Administrador'} onChange={async e=>{try{await setAuditEnabled(e.target.checked);}catch(err){setAuditError(String(err));}}}/><span className="font-semibold">Ativar auditoria compartilhada</span></label>{auditError&&<p className="text-sm text-red-600">{auditError}</p>}</div>}
+              {effectiveSettingsTab === 'appearance' && <LayoutThemeSettings value={layoutColors} onChange={updateLayoutColors} />}
+               {effectiveSettingsTab === 'preferences' && <SystemPreferencesView isAdmin={currentUser.role === 'Administrador'} actor={currentUser} users={users} />}
+              {effectiveSettingsTab === 'report_templates' && <BlankReportTemplateSettings />}
+              {effectiveSettingsTab === 'general' && <>
                 <section className="space-y-3 rounded-xl border border-slate-200 bg-white p-5">
                   <h2 className="text-lg font-bold text-blue-950">Ícone e aparência do FLOWTASK</h2>
                   <p className="text-sm text-slate-600">Escolha uma imagem do computador para substituir os seis blocos do ícone animado. Ela ficará disponível na tela de login e no menu lateral deste navegador, sem alterar a marca dos relatórios.</p>
                   <button type="button" onClick={()=>setShowBrandSettings(true)} className="rounded-lg bg-indigo-700 px-4 py-2 text-sm font-semibold text-white hover:bg-indigo-800">Selecionar imagem do PC ou restaurar ícone</button>
                 </section>
-                <AdvancedSettingsView tasks={tasks} isAdmin={currentUser.role === 'Administrador'} accessToken={accessToken}/>
+                <button type="button" onClick={()=>{setSettingsTab('parameters');setParameterSection('advanced');}}
+                  className="rounded-lg border border-indigo-200 bg-indigo-50 px-4 py-2 text-sm font-semibold text-indigo-800 hover:bg-indigo-100">
+                  Abrir cadastros, modelos e fórmulas em Parâmetros
+                </button>
               </>}
-              {settingsTab === 'accounts' && currentUser.role === 'Administrador' && <AccountManagementView />}
-              {settingsTab === 'rules' && <RulesAndCalcConfigView />}
-              {settingsTab === 'stages' && currentUser.role === 'Administrador' && (
+              {effectiveSettingsTab === 'advanced' && <AdvancedSettingsView tasks={tasks}
+                isAdmin={currentUser.role === 'Administrador'} accessToken={accessToken}/>}
+              {effectiveSettingsTab === 'accounts' && currentUser.role === 'Administrador' && <AccountManagementView />}
+              {effectiveSettingsTab === 'rules' && <RulesAndCalcConfigView />}
+              {effectiveSettingsTab === 'stages' && currentUser.role === 'Administrador' && (
                 <div className="rounded-xl border bg-white p-5 space-y-3">
                   <h2 className="text-lg font-semibold">Etapas dos processos</h2>
                   <p className="text-sm text-slate-600">Cadastre e organize as etapas e os fluxos dos processos. As alterações serão sincronizadas via Firestore.</p>
@@ -1446,6 +1463,7 @@ export function App() {
                     className="rounded-lg bg-indigo-700 px-4 py-2 text-sm font-semibold text-white">Abrir gerenciador de etapas</button>
                 </div>
               )}
+              </div>
             </section>
           )}
 
