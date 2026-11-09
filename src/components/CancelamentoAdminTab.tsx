@@ -254,7 +254,7 @@ export const CancelamentoAdminTab: React.FC<CancelamentoAdminTabProps> = ({
 
   const [inspectionCost, setInspectionCost] = useSessionDraftState<number>(userId,draftScope,'inspectionCost',initial.inspectionCost || 0);
   const [photoDate, setPhotoDate] = useSessionDraftState<string>(userId,draftScope,'photoDate',
-    initial.inspectionPhotoDate || new Date().toISOString().split('T')[0]
+    initial.inspectionPhotoDate || ''
   );
   const [inspectionNotes, setInspectionNotes] = useSessionDraftState<string>(userId,draftScope,'inspectionNotes',initial.inspectionNotes || '');
   const [hasConstruction, setHasConstruction] = useSessionDraftState<boolean>(userId,draftScope,'hasConstruction',Boolean(initial.hasConstruction));
@@ -316,7 +316,7 @@ export const CancelamentoAdminTab: React.FC<CancelamentoAdminTabProps> = ({
     initial.wasteFeeYearsDescription || ''
   );
   const [iptuAndWasteTotal, setIptuAndWasteTotal] = useSessionDraftState<number>(userId,draftScope,'iptuAndWasteTotal',
-    initial.iptuAndWasteTotalAmount !== undefined ? initial.iptuAndWasteTotalAmount : (initial.iptuCostsAmount || 0) + (initial.cartorioCostsAmount || 0)
+    initial.iptuAndWasteTotalAmount ?? 0
   );
   const [provisionedAmount, setProvisionedAmount] = useSessionDraftState<number>(userId,draftScope,'provisionedAmount',
     initial.provisionedAmount !== undefined ? initial.provisionedAmount : (task.distratoData?.totalPaidAmount || 0)
