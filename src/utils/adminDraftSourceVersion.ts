@@ -1,12 +1,12 @@
-import type {AdministrativeCancellationData} from '../types';
+import type {AdministrativeCancellationData,DistratoScreenData,SettlementAgreementData} from '../types';
 
 /** A revision of the saved admin fields, not of local drafts.
  * Same saved process = recover its unsaved session draft.
  * Changed process (simulation, Firestore or another device) = fresh inputs
  * from the canonical record, never overwrite with an older local draft.
  */
-export function adminDraftSourceVersion(data:Partial<AdministrativeCancellationData>|undefined):string{
- const serialized=JSON.stringify(data||{});
+export function adminDraftSourceVersion(data:Partial<AdministrativeCancellationData>|undefined,distrato?:Partial<DistratoScreenData>,agreement?:Partial<SettlementAgreementData>):string{
+ const serialized=JSON.stringify({administrative:data||{},distrato:distrato||{},agreement:agreement||{}});
  let first=2166136261,second=0x9e3779b9;
  for(let i=0;i<serialized.length;i++){
   const code=serialized.charCodeAt(i);
