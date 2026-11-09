@@ -374,6 +374,37 @@ async function api(request,env,path) {
       const candidate=String(problem.error_code??problem.code??'');
       if(/^[0-9]{3,6}$/.test(candidate))code=candidate;
     }catch{/* HTML ou texto não estruturado */}
+    if(query.status===400&&code==='2895'){
+      // A sintaxe documentada deveria ser válida. Distinguir problema de
+      // parser de ausência da venda SEM criar um caminho alternativo de escrita.
+      const PAGE=100,MAX_ROWS=5000;
+      let matches=0,scanned=0,complete=false;
+      for(let index=1;index<=MAX_ROWS;index+=PAGE){
+        const pageResponse=await fetch(url,{method:'POST',headers,redirect:'manual',
+          body:new URLSearchParams({method:'worksheet.records.fetch',worksheet_name:worksheet,
+            header_row:String(headerRow),records_start_index:String(index),count:String(PAGE)})});
+        if(!pageResponse.ok)
+          throw error(502,'Zoho 2895: filtro rejeitado e consulta de diagnóstico sem filtro falhou (HTTP '+pageResponse.status+'). Nenhuma célula alterada.');
+        const pageRaw=await pageResponse.text();
+        if(pageRaw.length>1500000)throw error(413,'Consulta diagnóstica Zoho muito grande.');
+        let page;try{page=JSON.parse(pageRaw);}catch{throw error(502,'Zoho 2895: retorno de diagnóstico inválido.');}
+        if(page.status!=='success'||!Array.isArray(page.records))
+          throw error(502,'Zoho 2895: consulta sem filtro também foi rejeitada. Verifique cabeçalho da aba; nenhuma célula alterada.');
+        for(const record of page.records){
+          const matchedKey=Object.entries(record).find(([column])=>normalizeHeader(column)==='CHAVE');
+          const value=String(matchedKey?.[1]??'').trim().toUpperCase().replace(/[^A-Z0-9]/g,'');
+          if(value===key)matches++;
+        }
+        scanned+=page.records.length;
+        if(matches>1)throw error(409,'Zoho 2895: duas ou mais linhas possuem a mesma Chave. Não é seguro atualizar a etapa.');
+        if(page.records.length<PAGE){complete=true;break;}
+      }
+      const diagnosis=complete
+        ?matches===1?'A venda foi localizada de forma única sem filtro, mas a Zoho rejeitou a expressão de critérios. É necessário corrigir a API antes de gravar.':
+         'A chave não foi encontrada na aba configurada durante a leitura completa sem filtro.'
+        :'A planilha ultrapassa '+MAX_ROWS+' linhas; não é possível garantir correspondência única sem busca filtrada.';
+      throw error(409,'Zoho 2895: '+diagnosis+' Nenhuma célula foi alterada.');
+    }
     throw error(502,'Zoho recusou a consulta prévia pela Chave (HTTP '+query.status+', código Zoho '+code+'). Verifique conexão OAuth READ, permissões na planilha, aba e linha de cabeçalho. Nenhuma célula alterada.');
    }
    const raw=await query.text();if(raw.length>250000)throw error(413,'Consulta de confirmação muito grande.');
