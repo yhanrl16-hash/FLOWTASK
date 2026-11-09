@@ -15,6 +15,8 @@ import {finalCommentText} from '../utils/finalCommentText';
 import {buildDistratoAccountingHistories} from '../utils/distratoAccountingHistories';
 import {canonicalCommentRefund,commentFinancialDiscrepancies,deriveProcessCommentSchedule,commentFieldOrigin,type CommentOrigin} from '../utils/commentProcessBindings';
 import {ClickableFinancialText} from './ClickableFinancialText';
+import {ProcessSimulationFinancialEditor} from './ProcessSimulationFinancialEditor';
+import type {SimulationNewItem} from '../utils/simulationValueSources';
 
 type Props={
  tasks:ProcessTask[];
@@ -23,10 +25,12 @@ type Props={
  onSaveGeneratedComment?:(taskId:string,model:string,content:string)=>boolean;
  onSaveAllGeneratedComments?:(taskId:string,entries:ReadonlyArray<{model:string;content:string}>)=>boolean;
  onSaveInstallments?:(id:string,data:InstallmentMaintenanceData)=>void;
+ onSaveFinancialSourceValue?:(id:string,sourceId:string,amount:number,expectedAmount:number)=>boolean;
+ onAddFinancialSourceItem?:(id:string,item:SimulationNewItem)=>boolean;
  onNavigateToProcess?:(task:ProcessTask,tab:CommentOrigin|'maintenance')=>void;
 };
 const origin:Record<CommentOrigin,string>={cliente:'Dados do cliente',distrato:'Distrato',acordo:'Acordo jurídico',admin:'Cancelamento ADM',pagamento:'Pagamentos'};
-export const CommentGeneratorView:React.FC<Props>=({tasks,userId,isAdmin=false,onSaveAllGeneratedComments,onNavigateToProcess})=>{
+export const CommentGeneratorView:React.FC<Props>=({tasks,userId,isAdmin=false,onSaveAllGeneratedComments,onNavigateToProcess,onSaveFinancialSourceValue,onAddFinancialSourceItem})=>{
  const [taskId,setTaskId]=useSessionDraftState(userId,'comment-generator','taskId','');
  const [model,setModel]=useSessionDraftState(userId,'comment-generator','model','official');
  const [message,setMessage]=useState('');
@@ -123,6 +127,13 @@ export const CommentGeneratorView:React.FC<Props>=({tasks,userId,isAdmin=false,o
       {onNavigateToProcess&&<button type="button" onClick={()=>onNavigateToProcess(selected,'maintenance')}
        className="mt-2 cursor-pointer rounded px-1 text-xs font-bold no-underline hover:bg-indigo-100 focus-visible:outline focus-visible:outline-2 focus-visible:outline-indigo-500">Abrir manutenção de parcelas</button>}
      </div>:<p role="status" className="rounded-lg border border-amber-200 bg-amber-50 p-3 text-xs font-semibold text-amber-900">Selecione um processo para gerar o texto. O modo de preenchimento manual separado foi desativado.</p>}
+     {selected&&<ProcessSimulationFinancialEditor key={selected.id} task={selected}
+       canEdit={Boolean(onSaveFinancialSourceValue)}
+       onSaveSourceValue={onSaveFinancialSourceValue}
+       onAddSourceItem={onAddFinancialSourceItem}
+       onNavigateToSource={onNavigateToProcess
+         ?(task,tab)=>onNavigateToProcess(task,tab):undefined}
+      />}
      {selected&&financialWarnings.length>0&&<div role="status" className="rounded-xl border border-amber-300 bg-amber-50 p-3 text-xs font-semibold text-amber-950">
       <strong>Conferência com o Resumo:</strong>{financialWarnings.map(item=><p key={item} className="mt-1">{item}</p>)}
      </div>}
