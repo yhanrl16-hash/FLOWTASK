@@ -1362,14 +1362,14 @@ export const NewProcessModal: React.FC<NewProcessModalProps> = ({
 
               <div>
                 <label className="block text-[11px] font-bold text-slate-700 mb-1">
-                  Etapa de Entrada *
+                  Onde o processo deve ficar? — Etapa inicial *
                 </label>
                 <SearchableSelect
                   value={currentStageId}
                   onChange={(e) => setCurrentStageId(e.target.value)}
                   className="w-full text-xs p-2.5 bg-slate-50 border border-slate-300 rounded-lg focus:bg-white font-semibold"
                 >
-                  {stages.map((st) => (
+                  {[...stages].sort((a,b)=>a.order-b.order).map((st) => (
                     <option key={st.id} value={st.id}>
                       {st.name} (Ordem #{st.order})
                     </option>
