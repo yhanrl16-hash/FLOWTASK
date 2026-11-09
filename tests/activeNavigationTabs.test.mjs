@@ -58,7 +58,7 @@ shouldContain(details,[
 ], 'Roteiro movido para a aba Revisão dos detalhes');
 shouldContain(admin,[
  /mode==='review' && \(/,
- /onUpdateAdminCancellation\(\{\.\.\.initial,conferenceData\}\)/,
+ /onUpdateAdminCancellation\(\{\.\.\.\(task\.adminCancellationData \|\| initial\),conferenceData\}\)/,
  /mode==='admin'&&<FinancialSummary/,
 ], 'Revisão salva apenas conferenceData, mantendo finanças na aba original');
 shouldContain(listing,[
