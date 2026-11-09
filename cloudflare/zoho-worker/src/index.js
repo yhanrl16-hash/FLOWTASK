@@ -428,7 +428,28 @@ async function api(request,env,path) {
    // Restrict the write criterion to the same key AND previously read status.
    // Concurrent edits with a different status must not be silently overwritten.
    const escapeCriteria=value=>String(value).replace(/\\/g,'\\\\').replace(/"/g,'\\"');
-   const condition=criteria+' and "'+actualStatusColumn+'"="'+escapeCriteria(oldStatus)+'"';
+   // Critérios vazios ou com aspas podem produzir 2895. Sem status anterior
+   // seguro, usar APENAS Chave já verificada; nunca omitir o critério.
+   const statusSafeForCriteria=oldStatus.length>0&&!/["\\\r\n]/.test(oldStatus);
+   const condition=statusSafeForCriteria
+    ?criteria+' and "'+actualStatusColumn+'"="'+escapeCriteria(oldStatus)+'"'
+    :criteria;
+   if(!statusSafeForCriteria){
+    const latest=await fetch(url,{method:'POST',headers,redirect:'manual',
+     body:new URLSearchParams({method:'worksheet.records.fetch',worksheet_name:worksheet,header_row:String(headerRow),
+       records_start_index:'1',count:'3',criteria})});
+    if(!latest.ok)throw error(502,'Não foi possível reconferir a Chave e a etapa imediatamente antes da gravação.');
+    const latestRaw=await latest.text();if(latestRaw.length>250000)throw error(413,'Resposta de reconferência excedeu o limite seguro.');
+    let latestData;try{latestData=JSON.parse(latestRaw);}catch{throw error(502,'A reconferência Zoho retornou JSON inválido.');}
+    if(latestData.status!=='success'||!Array.isArray(latestData.records)||latestData.records.length!==1)
+     throw error(409,'A Chave deixou de ser única na reconferência. Nenhuma célula alterada.');
+    const latestRecord=latestData.records[0];
+    const latestKey=Object.entries(latestRecord).find(([name])=>normalizeHeader(name)==='CHAVE')?.[1];
+    const latestStatus=Object.entries(latestRecord).find(([name])=>normalizeHeader(name)===normalizeHeader(actualStatusColumn))?.[1];
+    if(String(latestKey??'').trim().toUpperCase().replace(/[^A-Z0-9]/g,'')!==key||
+       String(latestStatus??'').trim()!==oldStatus)
+     throw error(409,'A etapa foi modificada por outra sessão na Zoho. Recarregue antes de sincronizar.');
+   }
    const update=await fetch(url,{
      method:'POST',headers,redirect:'manual',
      body:new URLSearchParams({method:'worksheet.records.update',worksheet_name:worksheet,header_row:String(headerRow),
@@ -457,7 +478,22 @@ async function api(request,env,path) {
    const resultRaw=await update.text();if(resultRaw.length>250000)throw error(413,'Resposta de atualização excedeu o limite.');
    let result;try{result=JSON.parse(resultRaw);}catch{throw error(502,'Zoho retornou atualização inválida.');}
    if(result.status!=='success'||Number(result.no_of_affected_rows)!==1)
-     throw error(409,'A Zoho não confirmou a atualização de uma única linha; confira se o status foi alterado por outra pessoa.');
+     throw error(409,'A Zoho não confirmou uma única linha atualizada (código '+String(result.error_code||'indisponível').replace(/[^0-9]/g,'')+'). Confira se houve conflito; não reenvie às cegas.');
+   // Sucesso na API não basta: conferir novamente Chave e etapa.
+   const confirm=await fetch(url,{method:'POST',headers,redirect:'manual',
+    body:new URLSearchParams({method:'worksheet.records.fetch',worksheet_name:worksheet,header_row:String(headerRow),
+      records_start_index:'1',count:'3',criteria})});
+   if(!confirm.ok)throw error(409,'Zoho informou gravação, mas falhou a leitura de confirmação. Verifique a planilha antes de reenviar.');
+   const confirmText=await confirm.text();if(confirmText.length>250000)throw error(413,'Retorno de confirmação excedeu o limite.');
+   let verified;try{verified=JSON.parse(confirmText);}catch{throw error(409,'Gravação enviada, mas a resposta de confirmação foi inválida.');}
+   if(verified.status!=='success'||!Array.isArray(verified.records)||verified.records.length!==1)
+    throw error(409,'Gravação enviada, mas a Chave não pôde ser confirmada como única após a operação.');
+   const verifiedRow=verified.records[0];
+   const verifiedKey=Object.entries(verifiedRow).find(([name])=>normalizeHeader(name)==='CHAVE')?.[1];
+   const verifiedStatus=Object.entries(verifiedRow).find(([name])=>normalizeHeader(name)===normalizeHeader(actualStatusColumn))?.[1];
+   if(String(verifiedKey??'').trim().toUpperCase().replace(/[^A-Z0-9]/g,'')!==key||
+      String(verifiedStatus??'').trim()!==status)
+    throw error(409,'Zoho recebeu a gravação, mas ainda não confirmou a etapa esperada. Confira a planilha antes de reenviar.');
    return json({updated:true,key,status,previousStatus:oldStatus,worksheet,affectedRows:1});
  }
  if(path==='/api/records') {
