@@ -421,16 +421,39 @@ async function api(request,env,path) {
    if(existing===undefined)throw error(409,'A coluna de status não existe na planilha vinculada.');
    if(String(existing??'').trim()===status)return json({updated:false,key,status,worksheet,reason:'already-current'});
    const oldStatus=String(existing??'').trim();
+   const actualStatusHeaders=Object.keys(item).filter(name=>normalizeHeader(name)===normalizeHeader(column));
+   if(actualStatusHeaders.length!==1||/["\\\x00-\x1f]/.test(actualStatusHeaders[0]))
+    throw error(409,'Cabeçalho do status inválido ou duplicado na Zoho. Nenhuma célula alterada.');
+   const actualStatusColumn=actualStatusHeaders[0];
    // Restrict the write criterion to the same key AND previously read status.
    // Concurrent edits with a different status must not be silently overwritten.
    const escapeCriteria=value=>String(value).replace(/\\/g,'\\\\').replace(/"/g,'\\"');
-   const condition=criteria+' and "'+column+'"="'+escapeCriteria(oldStatus)+'"';
+   const condition=criteria+' and "'+actualStatusColumn+'"="'+escapeCriteria(oldStatus)+'"';
    const update=await fetch(url,{
      method:'POST',headers,redirect:'manual',
      body:new URLSearchParams({method:'worksheet.records.update',worksheet_name:worksheet,header_row:String(headerRow),
-       criteria:condition,first_match_only:'false',is_case_sensitive:'true',data:JSON.stringify({[column]:status})})
+       criteria:condition,first_match_only:'false',is_case_sensitive:'true',data:JSON.stringify({[actualStatusColumn]:status})})
    });
-   if(!update.ok)throw error(502,'A Zoho recusou a atualização do status. Confira permissão UPDATE.');
+   if(!update.ok){
+    // Informar apenas códigos de erro: não expor tokens, valores ou dados da planilha.
+    const problemText=await update.text();
+    let zohoCode='indisponível';
+    try{
+      const problem=JSON.parse(problemText);
+      const candidate=String(problem.error_code??problem.code??'');
+      if(/^[0-9]{3,6}$/.test(candidate))zohoCode=candidate;
+    }catch{/* Resposta não JSON */}
+    const guidance={
+      '2401':'Token expirado ou inválido; reconecte a conta Zoho.',
+      '2402':'A conta conectada não possui permissão para editar a planilha.',
+      '2403':'Escopo OAuth UPDATE ausente; reconecte e autorize READ e UPDATE.',
+      '2404':'A conta Zoho não tem acesso à planilha.',
+      '2895':'Critério da atualização rejeitado; verifique o cabeçalho e o status anterior.',
+      '2910':'Célula ou coluna de status está bloqueada.',
+      '2950':'Limite de chamadas da API Zoho atingido.'
+    };
+    throw error(502,'Zoho recusou a gravação da etapa (HTTP '+update.status+', código Zoho '+zohoCode+'). '+(guidance[zohoCode]||'Confira permissões UPDATE e parâmetros da planilha.')+' Nenhuma atualização foi confirmada.');
+   }
    const resultRaw=await update.text();if(resultRaw.length>250000)throw error(413,'Resposta de atualização excedeu o limite.');
    let result;try{result=JSON.parse(resultRaw);}catch{throw error(502,'Zoho retornou atualização inválida.');}
    if(result.status!=='success'||Number(result.no_of_affected_rows)!==1)
