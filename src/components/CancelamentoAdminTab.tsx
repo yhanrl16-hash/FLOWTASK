@@ -2106,6 +2106,7 @@ export const CancelamentoAdminTab: React.FC<CancelamentoAdminTabProps> = ({
                   onChange={(e) => setIptuAndWasteTotal(parseFloat(e.target.value) || 0)}
                   className="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg font-semibold"
                 />
+                <p className="mt-1 text-[11px] text-amber-900">Referência histórica somente: não gera cobrança. Informe os encargos na tabela por exercício ou no cadastro de custas para que entrem no cálculo.</p>
               </div>
 
               <div>
