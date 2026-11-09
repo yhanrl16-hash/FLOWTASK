@@ -64,6 +64,8 @@ export function deriveProcessCommentSchedule(task:ProcessTask):CommentSchedule{
     'PARC. '+String(row.number).padStart(2,'0')+' DE R$ '+brl(row.amountCents/100)).join('; '),
     hasDueDates:false,source:'maintenance'};
   }
+  return {count:0,description:'',hasDueDates:false,source:'none',
+   warning:'As parcelas salvas não conferem com o valor a restituir no Resumo. Revise a soma dos valores e o total antes de gerar o comentário.'};
  }
  const agreement=task.agreementData?.applicantInstallments;
  if(agreement?.length){
