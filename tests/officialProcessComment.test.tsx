@@ -16,7 +16,7 @@ const admin={
  adminCancellationData:{
   hasInspectionPhoto:true,hasImprovements:false,defaultingSinceDate:'2025-10-10',
   iptuYearsDescription:'2024 a 2026',wasteFeeYearsDescription:'2023 a 2026',
-  cartorioCostsAmount:154.29,iptuAndWasteTotalAmount:2287.74,provisionedRefundAmount:9453.96
+  cartorioCostsAmount:154.29,iptuPendingAmount:2287.74,legacyIptuConfirmed:true,iptuAndWasteTotalAmount:2287.74,provisionedRefundAmount:9453.96
  } as AdministrativeCancellationData
 };
 const administrative=generateOfficialProcessComment(admin);
@@ -27,7 +27,7 @@ for(const expected of [
  'POSSUI VISTORIA COM FOTO - SIM','POSSUI BENFEITORIA - NAO',
  'CLIENTE TEM VALOR A SER RESTITUIDO: SIM',
  'CLIENTE INADIMPLENTE DESDE: 10/10/2025',
- 'TAXA DE IPTU REF. 2024 A 2026 E LIXO REF. 2023 A 2026',
+ 'TAXA DE IPTU REF. 2024 A 2026',
  'ID CLIENTE: 12345 QUADRA 48 LOTE 01',
  'LOTEAMENTO JARDIM TESTE II (A4)',
  'PROCESSO ENCAMINHADO PARA CONFERENCIA E APROVACAO',
@@ -37,6 +37,7 @@ assert.ok(!administrative.includes('MONTANTE BRUTO HISTÓRICO'));
 assert.ok(!administrative.includes('RESUMO POR RECEITA'));
 assert.equal(administrative.match(/PROVISIONADO:/g)?.length,1);
 assert.equal(generateOfficialAdministrativeComment(admin),administrative);
+assert.ok(!administrative.includes('LIXO REF.'),'Não anunciar taxa de lixo sem lançamento de valor');
 
 // Cadastro novo: a presença de data não significa que a foto está anexada ao sistema.
 const photoMissing=generateOfficialAdministrativeComment({
@@ -120,6 +121,7 @@ const costConsistency={
  adminCancellationData:{
   refundBaseAmount:5775.29,
   iptuPendingAmount:3639.40,
+  legacyIptuConfirmed:true, // Caso de teste: IPTU histórico já conferido
   cartorioCostsAmount:472.23,
   wasteFeeProportionalAmount:0.04,
   provisionedRefundAmount:1663.66,

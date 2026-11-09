@@ -2,7 +2,7 @@ import type {Stage} from '../types';
 import {inspectionDeadlineApplies} from '../utils/processCompletion';
 import {SearchableSelect} from './SearchableSelect';
 import {importedProvisionedValue} from '../utils/importedFinancials';
-import {preserveImportedIptu} from '../utils/administrativeCsv';
+
 import {normalizeSaleDate} from '../utils/revenueResponsibility';
 import {RefundAllocation} from './RefundAllocation';
 import {FinancialSummary} from './FinancialSummary';
@@ -12,7 +12,8 @@ import type {PaymentAllocations} from '../utils/paymentAllocations';
 import type {FinancialSummarySource} from '../utils/financialSummary';
 import {allowedCostItems} from '../services/formCatalog';
 import { IptuPeriodFields, AdditionalRevenueFields } from './AdministrativeChargeFields';
-import { optionalIptuPeriod, additionalRevenueTotal } from '../utils/administrativeCharges';
+import { optionalIptuPeriod } from '../utils/administrativeCharges';
+import {buildFinancialSummary} from '../utils/financialSummary';
 import type { AdditionalRevenue, AnnualRevenue } from '../types';
 import { NewBadge } from './NewBadge';
 import { getAdministrativeRefund } from '../utils/refundDeductions';
@@ -243,30 +244,17 @@ export const CancelamentoAdminTab: React.FC<CancelamentoAdminTabProps> = ({
   onNavigateToSource,
 }) => {
   const draftScope=`admin-cancellation:${task.id}:${adminDraftSourceVersion(task.adminCancellationData,task.distratoData,task.agreementData)}`;
-  const initial = task.adminCancellationData || {
-    inspectionCost: 450,
-    inspectionPhotoDate: new Date(Date.now() - 35 * 24 * 3600 * 1000).toISOString().split('T')[0], // Exemplo vencida (35 dias)
-    inspectionStatus: 'vencida',
-    daysSincePhoto: 35,
-    inspectionNotes: 'Vistoria fotográfica realizada in loco para verificação de demarcação e ocupação.',
-    hasConstruction: false,
-    hadCartorioNotification: true,
-    cartorioName: '1º Ofício de Notas e Títulos e Documentos',
-    cartorioNotificationNumber: 'NOT-CART-8921/2026',
-    cartorioSentDate: new Date(Date.now() - 40 * 24 * 3600 * 1000).toISOString().split('T')[0],
-    cartorioReturnDate: new Date(Date.now() - 10 * 24 * 3600 * 1000).toISOString().split('T')[0],
-    cartorioStatus: 'Notificado e constituído em mora',
-    cartorioCostsAmount: 380.50,
-    iptuCostsAmount: 220.00,
-    iptuBaseValue: 3600.00,
-    iptuAdminRate: 10,
-    iptuProportionalMonths: 8,
-    iptuPendingAmount: 2640.00,
+  // Um processo novo inicia sem débitos, custas, vistorias ou notificações fictícias.
+  const initial: AdministrativeCancellationData = task.adminCancellationData || {
+    inspectionCost:0,inspectionPhotoDate:'',inspectionStatus:'valida',daysSincePhoto:0,
+    inspectionNotes:'',hasConstruction:false,hadCartorioNotification:false,
+    cartorioCostsAmount:0,iptuCostsAmount:0,iptuBaseValue:0,iptuAdminRate:0,
+    iptuProportionalMonths:0,iptuPendingAmount:0,legacyIptuConfirmed:false
   };
 
   const [inspectionCost, setInspectionCost] = useSessionDraftState<number>(userId,draftScope,'inspectionCost',initial.inspectionCost || 0);
   const [photoDate, setPhotoDate] = useSessionDraftState<string>(userId,draftScope,'photoDate',
-    initial.inspectionPhotoDate || new Date().toISOString().split('T')[0]
+    initial.inspectionPhotoDate || ''
   );
   const [inspectionNotes, setInspectionNotes] = useSessionDraftState<string>(userId,draftScope,'inspectionNotes',initial.inspectionNotes || '');
   const [hasConstruction, setHasConstruction] = useSessionDraftState<boolean>(userId,draftScope,'hasConstruction',Boolean(initial.hasConstruction));
@@ -296,6 +284,8 @@ export const CancelamentoAdminTab: React.FC<CancelamentoAdminTabProps> = ({
 
   // IPTU
   const [iptuCosts, setIptuCosts] = useSessionDraftState<number>(userId,draftScope,'iptuCosts',initial.iptuCostsAmount || 0);
+  const [legacyIptuAmount,setLegacyIptuAmount]=useSessionDraftState<number>(userId,draftScope,'legacyIptuAmount',initial.iptuPendingAmount||0);
+  const [legacyIptuConfirmed,setLegacyIptuConfirmed]=useSessionDraftState<boolean>(userId,draftScope,'legacyIptuConfirmed',initial.legacyIptuConfirmed===true);
   const [iptuBase, setIptuBase] = useSessionDraftState<number>(userId,draftScope,'iptuBase',initial.iptuBaseValue || 0);
   const [iptuDivisor,setIptuDivisor]=useSessionDraftState<number>(userId,draftScope,'iptuDivisor',initial.iptuYearDivisor ?? 360);
   const [iptuRate, setIptuRate] = useSessionDraftState<number>(userId,draftScope,'iptuRate',initial.iptuAdminRate ?? 10);
@@ -326,7 +316,7 @@ export const CancelamentoAdminTab: React.FC<CancelamentoAdminTabProps> = ({
     initial.wasteFeeYearsDescription || ''
   );
   const [iptuAndWasteTotal, setIptuAndWasteTotal] = useSessionDraftState<number>(userId,draftScope,'iptuAndWasteTotal',
-    initial.iptuAndWasteTotalAmount !== undefined ? initial.iptuAndWasteTotalAmount : (initial.iptuCostsAmount || 0) + (initial.cartorioCostsAmount || 0)
+    initial.iptuAndWasteTotalAmount ?? 0
   );
   const [provisionedAmount, setProvisionedAmount] = useSessionDraftState<number>(userId,draftScope,'provisionedAmount',
     initial.provisionedAmount !== undefined ? initial.provisionedAmount : (task.distratoData?.totalPaidAmount || 0)
@@ -452,12 +442,16 @@ export const CancelamentoAdminTab: React.FC<CancelamentoAdminTabProps> = ({
   const iptuCalc = {
     proportionalIptu: datePropCalc.proportionalAmount,
     adminFeeAmount: datePropCalc.adminFeeAmount,
-    totalPendingAmount: preserveImportedIptu(task,initial.iptuPendingAmount||0,datePropCalc.totalPendingAmount,calculationDate,iptuRevenueItems),
+    // O agregado legado continua gravado em iptuPendingAmount, mas só é
+    // cobrado quando houver confirmação expressa ou cálculo por exercício.
+    totalPendingAmount: calculationDate||iptuRevenueItems.length?datePropCalc.totalPendingAmount:legacyIptuAmount,
   };
 
-  const financialSummarySource:FinancialSummarySource={...task,adminCancellationData:{...initial,iptuOriginalPeriodAmount,iptuOriginalPeriodAsOf,saleDate,calculationDate,iptuBaseValue:iptuBase,iptuAdminRate:iptuRate,iptuYearDivisor:iptuDivisor,iptuStartDate,iptuRevenueItems:allowedCostItems(iptuRevenueItems,task.category),costRevenueItems:allowedCostItems(costRevenueItems,task.category),additionalRevenues,cartorioCostsAmount:cartorioCosts,iptuCostsAmount:iptuCosts,iptuPendingAmount:iptuCalc.totalPendingAmount,inspectionCost:task.category==='Distrato Bilateral'?0:inspectionCost,wasteFeeProportionalAmount:wasteFeeCalc.proportionalAmount,refundBaseAmount,refundDeductions,refundFinalDueDate}};
+  const financialSummarySource:FinancialSummarySource={...task,adminCancellationData:{...initial,iptuOriginalPeriodAmount,iptuOriginalPeriodAsOf,saleDate,calculationDate,iptuBaseValue:iptuBase,iptuAdminRate:iptuRate,iptuYearDivisor:iptuDivisor,iptuStartDate,iptuRevenueItems:allowedCostItems(iptuRevenueItems,task.category),costRevenueItems:allowedCostItems(costRevenueItems,task.category),additionalRevenues,cartorioCostsAmount:cartorioCosts,iptuCostsAmount:iptuCosts,iptuPendingAmount:iptuCalc.totalPendingAmount,legacyIptuConfirmed,inspectionCost:task.category==='Distrato Bilateral'?0:inspectionCost,wasteFeeProportionalAmount:wasteFeeCalc.proportionalAmount,refundBaseAmount,refundDeductions,refundFinalDueDate}};
 
   const refundBalance=getAdministrativeRefund(financialSummarySource);
+   const officialFinance=buildFinancialSummary(financialSummarySource);
+   const confirmedIptu=refundBalance.allocationRows.find(item=>item.number===1)?.amount||0;
   const invalidRefund=refundBalance.finalAmount<0;
 
   const handleToggleBlock = (code: string) => {
@@ -746,7 +740,7 @@ export const CancelamentoAdminTab: React.FC<CancelamentoAdminTabProps> = ({
             <Calculator className="w-4 h-4" />
             <span>IPTU Proporcional & Taxas</span>
             <span className="text-[10px] px-1.5 py-0.5 rounded-full font-mono bg-slate-200 text-slate-700">
-              {formatBRL(iptuCalc.totalPendingAmount)}
+              {formatBRL(confirmedIptu)}
             </span>
           </button>
 
@@ -1285,7 +1279,7 @@ export const CancelamentoAdminTab: React.FC<CancelamentoAdminTabProps> = ({
                               <div className="mt-2 flex flex-wrap items-center gap-2 text-xs text-emerald-900">
                                 <span className="text-slate-500 font-medium">Cálculo no Sistema:</span>
                                 <strong className="font-mono bg-emerald-100 text-emerald-950 px-2 py-0.5 rounded border border-emerald-200">
-                                  Total a descontar: {formatBRL(iptuCalc.totalPendingAmount)} (Proporcional: {formatBRL(iptuCalc.proportionalIptu)} + {iptuRate}% Taxa Adm)
+                                  IPTU confirmado no cálculo: {formatBRL(confirmedIptu)}{!calculationDate&&!iptuRevenueItems.length&&legacyIptuAmount>0&&!legacyIptuConfirmed?' · agregado antigo não confirmado excluído':''}
                                 </strong>
                               </div>
                             )}
@@ -1948,7 +1942,18 @@ export const CancelamentoAdminTab: React.FC<CancelamentoAdminTabProps> = ({
               </div>
 
             </div>
-{task.csvImport&&!calculationDate&&!iptuRevenueItems.length&&<p className="rounded bg-blue-50 p-3 text-sm text-blue-950">IPTU total importado: {formatBRL(iptuCalc.totalPendingAmount)}. Este total será preservado ao salvar. Para substituí-lo pelo cálculo por exercício, informe a base anual, a data e os lançamentos correspondentes.</p>}
+{!calculationDate&&!iptuRevenueItems.length&&legacyIptuAmount>0&&<div role="alert" className="space-y-2 rounded-lg border-2 border-amber-400 bg-amber-50 p-4 text-sm text-amber-950">
+  <strong>IPTU legado sem lançamento por exercício: {formatBRL(legacyIptuAmount)}</strong>
+  <p>Este valor está guardado em <code>iptuPendingAmount</code>{task.csvImport?' e pode ter vindo do CSV importado':''}. Não há receita anual ou data de cálculo que confirme sua composição. O registro original será preservado, mas não será abatido da restituição como IPTU até que seja conferido.</p>
+  <label className="flex items-start gap-2 text-xs font-bold">
+   <input type="checkbox" checked={legacyIptuConfirmed} disabled={!canEdit} onChange={e=>setLegacyIptuConfirmed(e.target.checked)} className="mt-0.5"/>
+   Confirmo que este valor corresponde a um débito de IPTU existente e deve ser considerado no cálculo, mesmo sem discriminação anual.
+  </label>
+  {canEdit&&<button type="button" onClick={()=>{setLegacyIptuAmount(0);setLegacyIptuConfirmed(false);}} className="cursor-pointer rounded-lg border border-rose-300 bg-white px-3 py-2 text-xs font-bold text-rose-950">
+    Desconsiderar o valor legado e zerar ao salvar
+  </button>}
+  <p className="text-xs font-semibold">Para recalcular por exercício, informe as receitas na tabela. Após conferir, salve o processo.</p>
+ </div>}
             <IptuPeriodFields originalPeriodAmount={iptuOriginalPeriodAmount} originalPeriodAsOf={iptuOriginalPeriodAsOf} onOriginalPeriod={(amount,asOf)=>{setIptuOriginalPeriodAmount(amount);setIptuOriginalPeriodAsOf(asOf);}} saleDate={saleDate} onSaleDate={setSaleDate} divisor={iptuDivisor} onDivisor={setIptuDivisor} category={task.category} startDate={iptuStartDate} items={iptuRevenueItems} onStartDate={setIptuStartDate} onItems={setIptuRevenueItems} date={calculationDate} annualBase={iptuBase} rate={iptuRate} onDate={setCalculationDate} onBase={setIptuBase} onRate={setIptuRate} disabled={!canEdit} />
             <div className="p-3 border border-indigo-200 rounded-lg bg-indigo-50/40 space-y-2">
                <label className="block text-xs font-semibold text-slate-700">Valor Anual da Taxa de Lixo (R$)</label>
@@ -2091,7 +2096,7 @@ export const CancelamentoAdminTab: React.FC<CancelamentoAdminTabProps> = ({
 
               <div>
                 <label className="block text-xs font-semibold text-slate-700 mb-1">
-                  Valor IPTU e Taxa de Lixo Somados (R$)
+                  Referência histórica IPTU/Lixo (R$) — não altera os cálculos
                 </label>
                 <input
                   type="number"
@@ -2101,6 +2106,7 @@ export const CancelamentoAdminTab: React.FC<CancelamentoAdminTabProps> = ({
                   onChange={(e) => setIptuAndWasteTotal(parseFloat(e.target.value) || 0)}
                   className="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg font-semibold"
                 />
+                <p className="mt-1 text-[11px] text-amber-900">Referência histórica somente: não gera cobrança. Informe os encargos na tabela por exercício ou no cadastro de custas para que entrem no cálculo.</p>
               </div>
 
               <div>
@@ -2132,7 +2138,7 @@ export const CancelamentoAdminTab: React.FC<CancelamentoAdminTabProps> = ({
               </div>
 
               <div className="sm:col-span-2 lg:col-span-3">
-        <AdditionalRevenueFields saleDate={saleDate} items={additionalRevenues} onChange={setAdditionalRevenues} disabled={!canEdit} /><p className="rounded bg-blue-50 p-3 text-sm font-bold">Total geral das receitas e custas: {formatBRL(iptuCalc.totalPendingAmount + cartorioCosts + iptuCosts + wasteFeeCalc.proportionalAmount + additionalRevenueTotal(allowedCostItems(costRevenueItems,task.category),false,saleDate) + additionalRevenueTotal(additionalRevenues,false,saleDate))}</p></div>
+        <AdditionalRevenueFields saleDate={saleDate} items={additionalRevenues} onChange={setAdditionalRevenues} disabled={!canEdit} /><p className="rounded bg-blue-50 p-3 text-sm font-bold">Total geral das receitas e custas registradas no resumo: {formatBRL(officialFinance.recordedTotal)}</p></div>
               <section className="sm:col-span-2 lg:col-span-3 space-y-3 rounded-xl border border-emerald-200 bg-emerald-50/40 p-4">
                 <h4 className="text-sm font-bold text-slate-800">Parcelas a descontar da restituição<NewBadge feature="refund-deductions-v1" label="Parcelas a descontar" /></h4>
                 <label className="block text-xs font-semibold">Valor a restituir antes das parcelas (R$)
@@ -2301,6 +2307,7 @@ export const CancelamentoAdminTab: React.FC<CancelamentoAdminTabProps> = ({
                 iptuAdminRate: iptuRate, iptuYearDivisor:iptuDivisor,
                 iptuProportionalMonths: datePropCalc.proportionalMonths,
                 iptuPendingAmount: iptuCalc.totalPendingAmount,
+       legacyIptuConfirmed,
       provisionedRefundAmount: importedProvisionedValue(refundBalance.finalAmount,refundBalance.importedFinancials),
        wasteFeeAnnualAmount: wasteFeeAnnual,
        wasteFeeProportionalAmount: wasteFeeCalc.proportionalAmount,
