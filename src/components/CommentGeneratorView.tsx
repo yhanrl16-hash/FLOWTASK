@@ -127,7 +127,7 @@ export const CommentGeneratorView:React.FC<Props>=({tasks,userId,isAdmin=false,o
       {onNavigateToProcess&&<button type="button" onClick={()=>onNavigateToProcess(selected,'maintenance')}
        className="mt-2 cursor-pointer rounded px-1 text-xs font-bold no-underline hover:bg-indigo-100 focus-visible:outline focus-visible:outline-2 focus-visible:outline-indigo-500">Abrir manutenção de parcelas</button>}
      </div>:<p role="status" className="rounded-lg border border-amber-200 bg-amber-50 p-3 text-xs font-semibold text-amber-900">Selecione um processo para gerar o texto. O modo de preenchimento manual separado foi desativado.</p>}
-     {selected&&<ProcessSimulationFinancialEditor key={selected.id} task={selected}
+     {selected&&<ProcessSimulationFinancialEditor key={selected.id} task={selected} commentModel={model}
        canEdit={Boolean(onSaveFinancialSourceValue)}
        onSaveSourceValue={onSaveFinancialSourceValue}
        onAddSourceItem={onAddFinancialSourceItem}
