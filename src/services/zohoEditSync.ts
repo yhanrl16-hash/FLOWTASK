@@ -1,4 +1,5 @@
 import type {ProcessTask,Stage} from '../types';
+import {loadFormCatalog} from './formCatalog';
 import {stageNameForTask,taskZohoProcessKey} from './zohoSyncKey';
 import {getZohoSaleTarget} from './syncedSaleLookup';
 import {extractZohoResourceId,updateZohoFields} from './zohoSheet';
@@ -67,7 +68,18 @@ export const ZOHO_EDITABLE_FIELDS={
  'adminCancellationData.formalizationDate':'Data de formalização',
  'adminCancellationData.analystName':'Analista responsável',
 } as const;
-export type EditableProcessField=keyof typeof ZOHO_EDITABLE_FIELDS;
+export type EditableProcessField=keyof typeof ZOHO_EDITABLE_FIELDS | `customFields.extra:${string}`;
+export function zohoFieldLabel(field:EditableProcessField):string{
+ if(Object.hasOwn(ZOHO_EDITABLE_FIELDS,field))return ZOHO_EDITABLE_FIELDS[field as keyof typeof ZOHO_EDITABLE_FIELDS];
+ const extra=loadFormCatalog().fields.find(f=>'customFields.extra:'+f.id===field);
+ return extra?.label||field;
+}
+export function permittedZohoField(field:string):field is EditableProcessField{
+ if(Object.hasOwn(ZOHO_EDITABLE_FIELDS,field))return true;
+ return loadFormCatalog().fields.some(f=>f.active&&f.kind!=='number'&&
+  !/CPF|CNPJ|TELEFONE|CELULAR|EMAIL|SENHA|TOKEN|DOCUMENTO|CHAVE|VALOR|IPTU|CUSTAS|SALDO/i.test(f.label)&&
+  field==='customFields.extra:'+f.id);
+}
 export type ZohoEditSetting={category:string;enabled:boolean;columns:Partial<Record<EditableProcessField,string>>};
 export type ZohoEditSettings=ZohoEditSetting[];
 const blocked=/CPF|CNPJ|TELEFONE|CELULAR|E-?MAIL|SENHA|TOKEN|DOCUMENTO|CHAVE|\bVENDA\b|C[ÓO]D(?:IGO|\.)?\s*(?:DA\s*)?OBRA|^OBRA$|^ROW_INDEX$|^VALOR\b|CUSTAS|SALDO|IPTU|^ID$/i;
@@ -81,7 +93,7 @@ export function readZohoEditSettings():ZohoEditSettings{
   return raw.filter((entry):entry is ZohoEditSetting=>Boolean(entry&&typeof entry==='object'&&typeof entry.category==='string'&&typeof entry.enabled==='boolean'&&entry.columns&&typeof entry.columns==='object'))
    .map(entry=>({
     category:entry.category,enabled:entry.enabled,
-    columns:Object.fromEntries(Object.entries(entry.columns).filter(([field,col])=>field in ZOHO_EDITABLE_FIELDS&&typeof col==='string'&&permittedZohoColumn(col))) as ZohoEditSetting['columns']
+    columns:Object.fromEntries(Object.entries(entry.columns).filter(([field,col])=>permittedZohoField(field)&&typeof col==='string'&&permittedZohoColumn(col))) as ZohoEditSetting['columns']
    }));
  }catch{return [];}
 }
@@ -90,7 +102,7 @@ export function getZohoEditSetting(category:string):ZohoEditSetting{
 }
 export function saveZohoEditSetting(setting:ZohoEditSetting):void{
  if(!setting.category.trim())throw Error('Categoria inválida.');
- if(Object.entries(setting.columns).some(([field,col])=>!(field in ZOHO_EDITABLE_FIELDS)||typeof col!=='string'||!permittedZohoColumn(col)))
+ if(Object.entries(setting.columns).some(([field,col])=>!permittedZohoField(field)||typeof col!=='string'||!permittedZohoColumn(col)))
   throw Error('Há uma coluna inválida ou protegida. Chave, Venda, Obra, documentos e valores financeiros não podem ser editados automaticamente.');
  const names=Object.values(setting.columns).map(x=>x!.trim().toUpperCase());
  if(new Set(names).size!==names.length)throw Error('Duas informações não podem apontar para a mesma coluna Zoho.');
@@ -100,6 +112,7 @@ export function saveZohoEditSetting(setting:ZohoEditSetting):void{
 }
 /** Resolve apenas caminhos constantes da lista permitida, sem executar expressões. */
 export function zohoProcessFieldValue(task:ProcessTask,field:EditableProcessField):string{
+ if(field.startsWith('customFields.extra:'))return task.customFields?.[field.slice('customFields.'.length)]||'';
  const path=field.split('.');
  let value:unknown=task;
  for(const segment of path){
@@ -132,7 +145,7 @@ export function buildZohoEditPatch(
   const oldValue=zohoProcessFieldValue(before,field);
   const newValue=zohoProcessFieldValue(after,field);
   if(oldValue!==newValue){
-   if(newValue.length>4000)throw Error('O campo '+ZOHO_EDITABLE_FIELDS[field]+' excede 4.000 caracteres e não pode ser enviado.');
+   if(newValue.length>4000)throw Error('O campo '+zohoFieldLabel(field)+' excede 4.000 caracteres e não pode ser enviado.');
    fields[column]=newValue;
   }
  }
