@@ -2,6 +2,7 @@
 // Secrets: ZOHO_CLIENT_ID, ZOHO_CLIENT_SECRET, ZOHO_TOKEN_ENCRYPTION_KEY,
 // ZOHO_REDIRECT_URI, ZOHO_APP_RETURN_URL. D1 binding: ZOHO_DB.
 const PROJECT = 'flowtask-81d5f';
+const WORKER_RELEASE = 'zoho-reliability-audit-2026-11-09-v1';
 const ORIGIN = 'https://flowtask241.yhanrl16.workers.dev';
 const BASE = 'https://flowtask-zoho-api.yhanrl16.workers.dev';
 const REGIONS = {
@@ -130,7 +131,7 @@ async function api(request,env,path) {
  }
  if(path==='/api/status') {
    const conn=await env.ZOHO_DB.prepare('SELECT created_at FROM zoho_connections WHERE uid=?').bind(uid).first();
-   return json({connected:!!conn,connectedAt:conn?.created_at||null});
+   return json({connected:!!conn,connectedAt:conn?.created_at||null,workerRelease:WORKER_RELEASE});
  }
  if(path==='/api/disconnect') {
    const conn=await env.ZOHO_DB.prepare('SELECT refresh_cipher,accounts_host FROM zoho_connections WHERE uid=?').bind(uid).first();
@@ -603,7 +604,10 @@ export default {
  async fetch(request,env) {
   const url=new URL(request.url);
   try{
-   if(url.pathname==='/health'&&request.method==='GET')return json({ok:true,service:'flowtask-zoho-api',apiVersion:'2026-11-09',routes:['/api/lookup-key','/api/update-stage','/api/update-fields','/api/insert-process']});
+   if(url.pathname==='/health'&&request.method==='GET'){
+     const response=json({ok:true,service:'flowtask-zoho-api',apiVersion:'2026-11-09',release:WORKER_RELEASE,routes:['/api/lookup-key','/api/update-stage','/api/update-fields','/api/insert-process']});
+     return request.headers.get('origin')===ORIGIN?withCors(response):response;
+    }
    if(url.pathname==='/callback'&&request.method==='GET')return callback(request,env);
    if(url.pathname.startsWith('/api/')){
     if(request.method==='OPTIONS'){
