@@ -157,12 +157,22 @@ async function api(request,env,path) {
    if(!conn||!REGIONS[conn.accounts_host])throw error(400,'Conecte sua conta Zoho para consultar o cadastro.');
    const token=await accessToken(env,uid,conn);
    const url='https://'+REGIONS[conn.accounts_host]+'/api/v2/'+encodeURIComponent(resourceId);
-   const response=await fetch(url,{
-     method:'POST',redirect:'manual',
-     headers:{Authorization:'Zoho-oauthtoken '+token,'Content-Type':'application/x-www-form-urlencoded'},
-     body:new URLSearchParams({method:'worksheet.records.fetch',worksheet_name:worksheet,header_row:String(headerRow),
-       records_start_index:'1',count:'3',criteria:'"Chave"="'+key+'"'})
-   });
+   const headers={Authorization:'Zoho-oauthtoken '+token,'Content-Type':'application/x-www-form-urlencoded'};
+   const first=await fetch(url,{method:'POST',redirect:'manual',headers,
+    body:new URLSearchParams({method:'worksheet.records.fetch',worksheet_name:worksheet,
+      header_row:String(headerRow),records_start_index:'1',count:'1'})});
+   if(!first.ok)throw error(502,'Não foi possível identificar o cabeçalho Chave da aba (HTTP '+first.status+').');
+   const firstRaw=await first.text();if(firstRaw.length>250000)throw error(413,'Resposta de cabeçalho muito grande.');
+   let firstData;try{firstData=JSON.parse(firstRaw);}catch{throw error(502,'Resposta de cabeçalho Zoho inválida.');}
+   if(firstData.status!=='success'||!Array.isArray(firstData.records)||firstData.records.length===0)
+    throw error(409,'A aba Zoho não tem linhas disponíveis para identificar o cabeçalho Chave.');
+   const normalizeHeader=value=>String(value).normalize('NFD').replace(/[\u0300-\u036f]/g,'').trim().toUpperCase();
+   const keyHeaders=Object.keys(firstData.records[0]).filter(name=>normalizeHeader(name)==='CHAVE');
+   if(keyHeaders.length!==1||/["\\\x00-\x1f]/.test(keyHeaders[0]))
+    throw error(409,'A aba vinculada não possui exatamente um cabeçalho Chave válido.');
+   const response=await fetch(url,{method:'POST',redirect:'manual',headers,
+    body:new URLSearchParams({method:'worksheet.records.fetch',worksheet_name:worksheet,header_row:String(headerRow),
+      records_start_index:'1',count:'3',criteria:'"'+keyHeaders[0]+'"="'+key+'"'})});
    if(!response.ok)throw error(502,'A Zoho recusou a busca exata pela Chave.');
    const raw=await response.text();if(raw.length>250000)throw error(413,'Retorno da consulta excede o limite seguro.');
    let result;try{result=JSON.parse(raw);}catch{throw error(502,'A Zoho retornou uma resposta inválida.');}
