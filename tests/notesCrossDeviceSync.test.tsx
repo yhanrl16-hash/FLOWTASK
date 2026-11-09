@@ -24,8 +24,8 @@ assert.equal(noteMigrationDone('uid-1'),true);
 assert.equal(noteMigrationDone('uid-2'),false,'A migração deve ser por conta');
 
 const html=renderToStaticMarkup(<NotesView uid="uid-2"/>);
-assert.match(html,/sincronizadas entre dispositivos pelo Firestore/);
-assert.match(html,/Importar minhas notas antigas para esta conta/);
+assert.match(html,/Notas compartilhadas entre todos os usuários ativos do FLOWTASK/);
+assert.match(html,/Compartilhar notas antigas deste navegador/);
 assert.doesNotMatch(html,/Meu lembrete/,'O legado não pode ser atribuído automaticamente a outra conta');
 assert.match(html,/Carregando notas da conta/);
 
@@ -35,6 +35,32 @@ assert.match(rules,/allow get,list: if active\(\) && uid==request.auth.uid/);
 assert.match(rules,/allow create: if active\(\) && uid==request.auth.uid/);
 assert.match(rules,/allow update: if active\(\) && uid==request.auth.uid/);
 assert.match(rules,/allow delete: if active\(\) && uid==request.auth.uid/);
+assert.match(rules,/match \/flowtaskSharedNotes\/\{noteId\}/);
+const sharedRules=rules.slice(rules.indexOf('match /flowtaskSharedNotes/{noteId}'),rules.indexOf('match /{document=**}',rules.indexOf('match /flowtaskSharedNotes/{noteId}')));
+assert.match(sharedRules,/allow get,list: if active\(\)/);
+assert.match(sharedRules,/allow create: if active\(\)/);
+assert.match(sharedRules,/allow update: if active\(\)/);
+assert.match(sharedRules,/allow delete: if active\(\)/);
+assert.match(sharedRules,/noteId.matches\('\^\[A-Za-z0-9_-\]\{1,100\}\
+assert.match(rules,/request.resource.data.updatedAt==request.time/);
+
+const service=readFileSync('src/services/sharedNotes.ts','utf8');
+assert.match(service,/onSnapshot\(noteCollection\(uid\),\{includeMetadataChanges:true\}/);
+assert.match(service,/updateDoc\(noteRef\(uid,id\),\{\.\.\.patch,updatedAt:serverTimestamp\(\)\}\)/);
+assert.match(service,/runTransaction\(accessDb/);
+assert.match(service,/if\(snapshot.exists\(\)\)return false/,'Migração não deve substituir notas já salvas na nuvem');
+assert.match(service,/auth.currentUser\?\.uid!==uid/,'Operações devem exigir a sessão correta');
+
+const view=readFileSync('src/components/NotesView.tsx','utf8');
+const app=readFileSync('src/App.tsx','utf8');
+assert.match(app,/<NotesView uid=\{currentUser.id\}\/>/);
+assert.match(view,/for\(const \[id,draft\] of drafts.current\)/,'Texto digitado não pode ser sobrescrito por snapshot antigo');
+assert.match(view,/const previous=queue.current.get\(id\)\|\|Promise.resolve\(\)/,'Edições devem ser sequenciadas por nota');
+assert.match(view,/onChange=\{patch=>edit\(note.id,patch\)\}/);
+assert.match(view,/Excluir esta nota para todos os usuários do FLOWTASK/);
+assert.match(view,/onDelete=\{\(\)=>remove\(note.id\)\}/);
+console.log('Notas compartilhadas e notas privadas legadas: permissões, sincronização e importação consentida verificadas.');
+\)/);
 assert.match(rules,/createdAt==resource.data.createdAt/);
 assert.match(rules,/request.resource.data.updatedAt==request.time/);
 
@@ -51,6 +77,6 @@ assert.match(app,/<NotesView uid=\{currentUser.id\}\/>/);
 assert.match(view,/for\(const \[id,draft\] of drafts.current\)/,'Texto digitado não pode ser sobrescrito por snapshot antigo');
 assert.match(view,/const previous=queue.current.get\(id\)\|\|Promise.resolve\(\)/,'Edições devem ser sequenciadas por nota');
 assert.match(view,/onChange=\{patch=>edit\(note.id,patch\)\}/);
-assert.match(view,/Excluir esta nota em todos os seus dispositivos/);
+assert.match(view,/Excluir esta nota para todos os usuários do FLOWTASK/);
 assert.match(view,/onDelete=\{\(\)=>remove\(note.id\)\}/);
 console.log('Notas multi-dispositivo: isolamento por UID, tempo real, migração consentida e exclusão global verificadas.');
