@@ -41,7 +41,7 @@ assert.match(sharedRules,/allow get,list: if active\(\)/);
 assert.match(sharedRules,/allow create: if active\(\)/);
 assert.match(sharedRules,/allow update: if active\(\)/);
 assert.match(sharedRules,/allow delete: if active\(\)/);
-assert.match(sharedRules,/noteId.matches\('\^\[A-Za-z0-9_-\]\{1,100\}\
+assert.ok(sharedRules.includes("noteId.matches('^[A-Za-z0-9_-]{1,100}$')"));
 assert.match(rules,/request.resource.data.updatedAt==request.time/);
 
 const service=readFileSync('src/services/sharedNotes.ts','utf8');
