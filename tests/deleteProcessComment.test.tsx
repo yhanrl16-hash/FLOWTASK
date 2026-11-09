@@ -62,5 +62,6 @@ assert.match(modal,/deleteProcessComment\(task,commentId,currentUser,replyId\)/)
 assert.match(modal,/authorId: currentUser\.id/);
 assert.match(app,/authorId:currentUser\.id/);
 assert.match(service,/mergeDeletedProcessComments\(current,payload\.task\)/);
-assert.match(service,/row\.action==='Comentário excluído'/);
+assert.match(service,/const seenAudits=new Set<string>\(\)/,'Auditoria concorrente permanece preservada');
+assert.match(service,/reconcileProcessComments/,'Comentários remotos sobrevivem a edição simultânea');
 console.log('Exclusão de comentários e respostas: autoria, confirmação, auditoria e prevenção de reaparecimento OK.');
