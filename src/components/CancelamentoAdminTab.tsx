@@ -19,6 +19,7 @@ import { getAdministrativeRefund } from '../utils/refundDeductions';
 import type { RefundDeduction } from '../types';
 import React, { useState } from 'react';
 import {useSessionDraftState,clearSessionDraftScope} from '../hooks/useSessionDraftState';
+import {adminDraftSourceVersion} from '../utils/adminDraftSourceVersion';
 import {
   Camera,
   AlertTriangle,
@@ -241,7 +242,7 @@ export const CancelamentoAdminTab: React.FC<CancelamentoAdminTabProps> = ({
   onInsertCommentIntoTask,
   onNavigateToSource,
 }) => {
-  const draftScope=`admin-cancellation:${task.id}`;
+  const draftScope=`admin-cancellation:${task.id}:${adminDraftSourceVersion(task.adminCancellationData)}`;
   const initial = task.adminCancellationData || {
     inspectionCost: 450,
     inspectionPhotoDate: new Date(Date.now() - 35 * 24 * 3600 * 1000).toISOString().split('T')[0], // Exemplo vencida (35 dias)
