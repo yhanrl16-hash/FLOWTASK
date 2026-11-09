@@ -15,7 +15,7 @@ import {formatBoletoIptuFilename,normalizeAttachmentFilename} from '../utils/att
 import {CollaborativeProcessScope} from './CollaborativeProcessScope';
 import {InstallmentMaintenanceView} from './InstallmentMaintenanceView';
 import { NewBadge, useNewFeatures } from './NewBadge';
-import { AdministrativeCancellationOverview } from './AdministrativeCancellationOverview';
+
 import React, { useState } from 'react';
 import {useSessionDraftState} from '../hooks/useSessionDraftState';
 import {
@@ -1450,9 +1450,19 @@ export const ProcessDetailModal: React.FC<ProcessDetailModalProps> = ({
           )}
 
           {activeTab === 'admin' && (
-            <div className="space-y-5">
-              <AdministrativeCancellationOverview key={`${task.id}:${JSON.stringify(task.adminCancellationData)}:${task.distratoData?.totalToReceive}`} task={task} userId={currentUser.id} onSave={handleUpdateAdminCancellation} onExport={(data,updatedTaskPartial) => exportProcessFullPDF({ ...task, ...updatedTaskPartial, adminCancellationData: data }, stages)} />
-              <details className="rounded-xl border border-slate-200 bg-white"><summary className="cursor-pointer px-4 py-3 text-sm font-semibold text-slate-600">Conferência detalhada e cálculos administrativos</summary><div className="p-4"><CancelamentoAdminTab stages={stages} key={`${task.id}:${JSON.stringify(task.adminCancellationData)}`} task={task} userId={currentUser.id} now={now} onUpdateAdminCancellation={handleUpdateAdminCancellation} onInsertCommentIntoTask={handleInsertStandardComment} canEdit={true} /></div></details>
+            <div className="space-y-4" aria-label="Lançamento financeiro único do cancelamento administrativo">
+              <p className="rounded-xl border border-indigo-300 bg-indigo-50 px-4 py-3 text-xs font-semibold text-indigo-950">
+                Os lançamentos de IPTU, vistoria, cartório, demais custas e abatimentos são feitos somente aqui,
+                na aba Cancelamento ADM. Os totais são calculados automaticamente; não os lance novamente em outra tela.
+                Clique em qualquer total sublinhado para abrir o local do cálculo.
+              </p>
+              <CancelamentoAdminTab stages={stages}
+                key={`${task.id}:${JSON.stringify(task.adminCancellationData)}`}
+                task={task} userId={currentUser.id} now={now}
+                onUpdateAdminCancellation={handleUpdateAdminCancellation}
+                onInsertCommentIntoTask={handleInsertStandardComment}
+                onNavigateToSource={tab=>setActiveTab(tab)}
+                canEdit={true}/>
             </div>
           )}
 

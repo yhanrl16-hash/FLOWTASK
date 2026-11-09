@@ -1,4 +1,6 @@
 import React from 'react';
+import {paymentSourceTab,revenueSourceSection} from '../utils/financialSourceNavigation';
+import type {FinancialSourceTab,AdminFinancialSection} from '../utils/financialSourceNavigation';
 import {buildFinancialSummary,FinancialSummarySource,FINANCIAL_SUMMARY_RULES} from '../utils/financialSummary';
 import {formatBRL} from '../utils/processCalculations';
 import {NewBadge} from './NewBadge';
@@ -9,6 +11,8 @@ type Props = {
  source:FinancialSummarySource;
  paymentAllocations?:PaymentAllocations;
  onPaymentAllocationsChange?:(allocations:PaymentAllocations)=>void;
+ /** Redireciona ao único formulário onde o valor foi informado ou calculado. */
+ onNavigateToSource?:(tab:FinancialSourceTab,section?:AdminFinancialSection)=>void;
 };
 type PaymentCellProps = {
  id:PaymentAllocationKey;
@@ -46,7 +50,18 @@ function PaymentCells({id,label,allocations,onChange}:PaymentCellProps){
   </td>
  </>;
 }
-export function FinancialSummary({source,paymentAllocations,onPaymentAllocationsChange}:Props){
+export function FinancialSummary({source,paymentAllocations,onPaymentAllocationsChange,onNavigateToSource}:Props){
+ const amountLink=(amount:number,label:string,tab:FinancialSourceTab,section?:AdminFinancialSection)=>
+  onNavigateToSource
+   ? <button type="button" onClick={()=>onNavigateToSource(tab,section)}
+       aria-label={'Abrir origem de '+label} title={'Abrir cálculo de '+label}
+       className="inline-flex cursor-pointer items-center gap-1 font-bold text-indigo-700 underline decoration-dotted underline-offset-2 hover:text-indigo-900 focus-visible:outline focus-visible:outline-2 focus-visible:outline-indigo-500">
+       {formatBRL(amount)} <span aria-hidden="true">↗</span>
+     </button>
+   : formatBRL(amount);
+ const paidTab=paymentSourceTab(source.category);
+ const baseOrigin:FinancialSourceTab=source.category==='Acordo Jurídico'?'acordo':
+  typeof source.adminCancellationData?.refundBaseAmount==='number'?'admin':'distrato';
  const summary=buildFinancialSummary(source);
  const allocations=resolvePaymentAllocations({...source,paymentAllocations:paymentAllocations??source.paymentAllocations});
  const imported=summary.importedFinancials;
@@ -65,8 +80,8 @@ export function FinancialSummary({source,paymentAllocations,onPaymentAllocations
   <p className="mt-1">Restituição antes dos abatimentos: {formatBRL(costAlert.refund)}. Custas lançadas: {formatBRL(costAlert.costs)}. Diferença: {formatBRL(costAlert.difference)}.</p>
   <p className="mt-1 text-xs">Confira os lançamentos antes de salvar. Este aviso não modifica os cálculos e não bloqueia o cadastro.</p>
  </div>}
- <div className="overflow-x-auto"><table className="w-full text-xs"><thead className="bg-slate-100 text-left"><tr><th className="p-2">Composição do valor pago</th><th className="p-2 text-right">Valor</th></tr></thead><tbody>{summary.payments.filter(p=>Math.round(p.amount*100)!==0).map(p=><tr key={p.label} className="border-b border-slate-100"><td className="p-2">{p.label}</td><td className="p-2 text-right tabular-nums">{formatBRL(p.amount)}</td></tr>)}<tr className="bg-blue-50 font-bold"><td className="p-2">Total pago</td><td className="p-2 text-right">{formatBRL(summary.totalPaid)}</td></tr>{(summary.retentionPercentage!==0||summary.retained!==0)&&<tr><td className="p-2">Retenção ({summary.retentionPercentage}%)</td><td className="p-2 text-right">{formatBRL(summary.retained)}</td></tr>}<tr className="font-bold"><td className="p-2">Base do distrato antes dos abatimentos</td><td className="p-2 text-right">{formatBRL(summary.base)}</td></tr></tbody></table></div>
- {visibleRevenueGroups.length>0&&<div className="overflow-x-auto"><table className="w-full min-w-[420px] text-xs"><thead className="bg-slate-100 text-left"><tr><th className="p-2">Receita / custa</th><th className="p-2">Período / tratamento</th><th className="p-2 text-right">Valor</th></tr></thead><tbody>{visibleRevenueGroups.map(g=><React.Fragment key={g.key}>{g.items.filter(item=>Math.round(item.amount*100)!==0).map((item,i)=><tr key={i} className="border-b border-slate-100"><td className="p-2">{item.label}</td><td className="p-2">{item.period}<span className="block text-slate-500">{item.deduct?'Abate a restituição (descontos detalhados abaixo)':'Somente registro'}</span></td><td className="p-2 text-right">{formatBRL(item.amount)}</td></tr>)}{g.items.filter(item=>Math.round(item.amount*100)!==0).length>1&&<tr className="bg-blue-50 font-semibold"><td className="p-2" colSpan={2}>Subtotal: {g.label}</td><td className="p-2 text-right">{formatBRL(g.amount)}</td></tr>}</React.Fragment>)}{!visibleRevenueGroups.length&&<tr><td colSpan={3} className="p-2 text-slate-500">Nenhuma receita adicional registrada.</td></tr>}<tr className="bg-slate-100 font-bold"><td colSpan={2} className="p-2">Total de receitas e custas registradas</td><td className="p-2 text-right">{formatBRL(summary.recordedTotal)}</td></tr></tbody></table></div>}
+ <div className="overflow-x-auto"><table className="w-full text-xs"><thead className="bg-slate-100 text-left"><tr><th className="p-2">Composição do valor pago</th><th className="p-2 text-right">Valor</th></tr></thead><tbody>{summary.payments.filter(p=>Math.round(p.amount*100)!==0).map(p=><tr key={p.label} className="border-b border-slate-100"><td className="p-2">{p.label}</td><td className="p-2 text-right tabular-nums">{formatBRL(p.amount)}</td></tr>)}<tr className="bg-blue-50 font-bold"><td className="p-2">Total pago</td><td className="p-2 text-right">{amountLink(summary.totalPaid,'Total pago',paidTab)}</td></tr>{(summary.retentionPercentage!==0||summary.retained!==0)&&<tr><td className="p-2">Retenção ({summary.retentionPercentage}%)</td><td className="p-2 text-right">{amountLink(summary.retained,'Retenção',paidTab)}</td></tr>}<tr className="font-bold"><td className="p-2">Base do distrato antes dos abatimentos</td><td className="p-2 text-right">{amountLink(summary.base,'Base do distrato antes dos abatimentos',baseOrigin,baseOrigin==='admin'?'comentario':undefined)}</td></tr></tbody></table></div>
+ {visibleRevenueGroups.length>0&&<div className="overflow-x-auto"><table className="w-full min-w-[420px] text-xs"><thead className="bg-slate-100 text-left"><tr><th className="p-2">Receita / custa</th><th className="p-2">Período / tratamento</th><th className="p-2 text-right">Valor</th></tr></thead><tbody>{visibleRevenueGroups.map(g=><React.Fragment key={g.key}>{g.items.filter(item=>Math.round(item.amount*100)!==0).map((item,i)=><tr key={i} className="border-b border-slate-100"><td className="p-2">{item.label}</td><td className="p-2">{item.period}<span className="block text-slate-500">{item.deduct?'Abate a restituição (descontos detalhados abaixo)':'Somente registro'}</span></td><td className="p-2 text-right">{formatBRL(item.amount)}</td></tr>)}{g.items.filter(item=>Math.round(item.amount*100)!==0).length>1&&<tr className="bg-blue-50 font-semibold"><td className="p-2" colSpan={2}>Subtotal: {g.label}</td><td className="p-2 text-right">{amountLink(g.amount,'Subtotal de '+g.label,'admin',revenueSourceSection(g.key))}</td></tr>}</React.Fragment>)}{!visibleRevenueGroups.length&&<tr><td colSpan={3} className="p-2 text-slate-500">Nenhuma receita adicional registrada.</td></tr>}<tr className="bg-slate-100 font-bold"><td colSpan={2} className="p-2">Total de receitas e custas registradas</td><td className="p-2 text-right">{amountLink(summary.recordedTotal,'Total de receitas e custas registradas','admin','todos')}</td></tr></tbody></table></div>}
  <div className="overflow-x-auto">
   <table className="w-full min-w-[690px] text-xs">
    <thead className="bg-slate-100 text-left">
@@ -104,7 +119,7 @@ export function FinancialSummary({source,paymentAllocations,onPaymentAllocations
     </tr>}
     <tr className="font-bold">
      <td colSpan={5} className="p-2">Total a descontar</td>
-     <td className="p-2 text-right whitespace-nowrap">{formatBRL(summary.deductionsTotal)}</td>
+     <td className="p-2 text-right whitespace-nowrap">{amountLink(summary.deductionsTotal,'Total a descontar','admin','todos')}</td>
     </tr>
    </tbody>
    <tfoot className="bg-emerald-100 text-emerald-950">
@@ -114,7 +129,7 @@ export function FinancialSummary({source,paymentAllocations,onPaymentAllocations
      </td>
      <PaymentCells id="provisioned" label="última parcela — Provisionado" allocations={allocations} onChange={onPaymentAllocationsChange}/>
      <td className="p-2 text-right whitespace-nowrap text-xl font-extrabold">
-      <output aria-label="Provisionado final">{formatBRL(summary.provisioned)}</output>
+      <output aria-label="Provisionado final">{amountLink(summary.provisioned,'Provisionado final','admin','comentario')}</output>
      </td>
     </tr>
    </tfoot>
