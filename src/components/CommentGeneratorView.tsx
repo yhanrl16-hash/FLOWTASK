@@ -8,12 +8,12 @@ import {CommentSaveNotice,commentSaveFeedback,type CommentSaveFeedback} from './
 import {useSessionDraftState} from '../hooks/useSessionDraftState';
 import {loadAdvancedSettings,renderConfiguredTemplate,configuredGeneratorTemplate,configuredComment} from '../services/advancedSettings';
 import {GENERATOR_COMMENT_MODELS,generatorModelDefault} from '../utils/generatorCommentCatalog';
-import {financialCommentValues,renderFinancialComment} from '../utils/financialCommentTemplates';
+import {financialCommentValues,renderProcessFinancialComment} from '../utils/financialCommentTemplates';
 import {generateOfficialProcessComment} from '../utils/officialProcessComment';
 import {generatePaymentComment} from '../utils/processCommentGenerator';
 import {finalCommentText} from '../utils/finalCommentText';
 import {buildDistratoAccountingHistories} from '../utils/distratoAccountingHistories';
-import {commentFieldOrigin,type CommentOrigin} from '../utils/commentProcessBindings';
+import {canonicalCommentRefund,commentFinancialDiscrepancies,deriveProcessCommentSchedule,commentFieldOrigin,type CommentOrigin} from '../utils/commentProcessBindings';
 
 type Props={
  tasks:ProcessTask[];
@@ -54,7 +54,10 @@ export const CommentGeneratorView:React.FC<Props>=({tasks,userId,isAdmin=false,o
     :configuredGeneratorTemplate(model,generatorModelDefault(model),settings))
   :'';
  const interpolation=selected?renderConfiguredTemplate(base,selected,settings):'';
- const rendered=renderFinancialComment(interpolation,values);
+ const schedule=selected?deriveProcessCommentSchedule(selected):null;
+ const rendered=renderProcessFinancialComment(interpolation,values,{hasDueDates:schedule?.hasDueDates});
+ const calculatedRefund=selected?canonicalCommentRefund(selected):undefined;
+ const financialWarnings=selected?commentFinancialDiscrepancies(selected):[];
  const output=finalCommentText(rendered.text,true);
  const missing=[...new Set([...rendered.missing,...[...output.matchAll(/\[([^\]\r\n]+)\]/g)].map(match=>match[1])])]
   .filter(key=>key!=='preencher'&&key!=='não informado');
@@ -114,10 +117,17 @@ export const CommentGeneratorView:React.FC<Props>=({tasks,userId,isAdmin=false,o
     <>
      {selected?<div className="rounded-xl border border-indigo-200 bg-indigo-50 p-3 text-sm text-indigo-950">
       <strong>{selected.category}</strong> · {selected.clientName} · {selected.enterprise||selected.loteamento||'Empreendimento não informado'}
-      <p className="mt-1 text-xs">Parcelamento e datas são definidos no processo, nas abas Manutenção de parcelas, Distrato, Acordo e Pagamentos. Não há simulação paralela neste gerador.</p>
+      {calculatedRefund!==undefined&&<p className="mt-1 text-xs font-bold">Valor a restituir do Resumo financeiro: R$ {calculatedRefund.toLocaleString('pt-BR',{minimumFractionDigits:2,maximumFractionDigits:2})}</p>}
+      <p className="mt-1 text-xs">Parcelamento e datas vêm do processo: Manutenção de parcelas, Distrato, Cancelamento ADM e Pagamentos. O comentário não faz cálculos financeiros paralelos.</p>
       {onNavigateToProcess&&<button type="button" onClick={()=>onNavigateToProcess(selected,'maintenance')}
        className="mt-2 text-xs font-bold underline underline-offset-2">Abrir manutenção de parcelas</button>}
      </div>:<p role="status" className="rounded-lg border border-amber-200 bg-amber-50 p-3 text-xs font-semibold text-amber-900">Selecione um processo para gerar o texto. O modo de preenchimento manual separado foi desativado.</p>}
+     {selected&&financialWarnings.length>0&&<div role="status" className="rounded-xl border border-amber-300 bg-amber-50 p-3 text-xs font-semibold text-amber-950">
+      <strong>Conferência com o Resumo:</strong>{financialWarnings.map(item=><p key={item} className="mt-1">{item}</p>)}
+     </div>}
+     {selected&&rendered.omitted.length>0&&<p role="status" className="rounded-lg border border-blue-200 bg-blue-50 p-3 text-xs text-blue-950">
+      Informações opcionais não cadastradas não impedem a geração: {rendered.omitted.join('; ')}. Não foram inventados vencimentos ou valores.
+     </p>}
      {selected&&missingUnique.length>0&&<section role="alert" className="rounded-xl border border-amber-300 bg-amber-50 p-3">
       <h2 className="text-sm font-bold text-amber-950">Dados pendentes no processo ({missingUnique.length})</h2>
       <div className="mt-2 grid gap-2 md:grid-cols-2">{missingUnique.map(key=>{
