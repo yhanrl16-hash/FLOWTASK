@@ -220,6 +220,8 @@ const DEFAULT_SISTEMA_S_BLOCKS: SistemaSBlockCategory[] = [
 ];
 
 interface CancelamentoAdminTabProps {
+  /** A revisão usa exclusivamente conferenceData; os campos financeiros continuam em Cancelamento ADM. */
+  mode?:'admin'|'review';
   stages?:Stage[];
   task: ProcessTask;
   userId: string;
@@ -234,6 +236,7 @@ interface CancelamentoAdminTabProps {
 }
 
 export const CancelamentoAdminTab: React.FC<CancelamentoAdminTabProps> = ({
+  mode='admin',
   stages=[],
   task,
   userId,
@@ -397,7 +400,9 @@ export const CancelamentoAdminTab: React.FC<CancelamentoAdminTabProps> = ({
     initial.conferenceData?.blockForwardedNotes || ''
   );
 
-  const [activeSubTab, setActiveSubTab] = useSessionDraftState<'conferencia' | 'vistoria_cartorio' | 'iptu_calculos' | 'comentario' | 'todos'>(userId,draftScope,'activeSubTab','conferencia');
+  const [activeSubTab, setActiveSubTab] = useSessionDraftState<'conferencia' | 'vistoria_cartorio' | 'iptu_calculos' | 'comentario' | 'todos'>(userId,draftScope,'activeSubTab','vistoria_cartorio');
+  // Sessões anteriores podem manter a subaba conferência, agora movida para Revisão.
+  React.useEffect(()=>{if(mode==='admin'&&activeSubTab==='conferencia')setActiveSubTab('vistoria_cartorio');},[mode,activeSubTab,setActiveSubTab]);
   const openFinancialSource=(tab:FinancialSourceTab,section?:AdminFinancialSection)=>{
     if(tab!=='admin'){onNavigateToSource?.(tab);return;}
     setActiveSubTab(section||'todos');
@@ -559,7 +564,7 @@ export const CancelamentoAdminTab: React.FC<CancelamentoAdminTabProps> = ({
   };
 
   const handleSave = () => {
-    if (!onUpdateAdminCancellation || invalidRefund) return;
+    if (!onUpdateAdminCancellation || (mode==='admin' && invalidRefund)) return;
 
     const conferenceData: AdminConferenceData = {
       documents: conferenceDocs.map(doc => doc.id === 'doc-10' && !hasCartorioReturn ? {...doc,checked:false} : doc),
@@ -574,6 +579,14 @@ export const CancelamentoAdminTab: React.FC<CancelamentoAdminTabProps> = ({
       conferidoEm: new Date().toISOString(),
       statusGeral: isConferenceFullyCompleted ? 'conforme' : 'em_conferencia',
     };
+
+    if(mode==='review'){
+      // Persistir somente a conferência, preservando finanças, IPTU, parcelas e rascunhos administrativos.
+      onUpdateAdminCancellation({...initial,conferenceData});
+      setSavedSuccess(true);
+      setTimeout(()=>setSavedSuccess(false),3000);
+      return;
+    }
 
     const data: AdministrativeCancellationData = {
       ...initial,
@@ -635,7 +648,7 @@ export const CancelamentoAdminTab: React.FC<CancelamentoAdminTabProps> = ({
           <div>
             <div className="flex items-center gap-2 mb-1">
               <span className="px-2.5 py-0.5 rounded-full text-xs font-semibold bg-amber-500/30 text-amber-200 border border-amber-400/30">
-                Cancelamento Administrativo
+                {mode==='review'?'Revisão do Processo':'Cancelamento Administrativo'}
               </span>
               <span className="text-xs text-slate-300">
                 Processo: <strong className="text-white">{task.processNumber}</strong>
@@ -645,22 +658,22 @@ export const CancelamentoAdminTab: React.FC<CancelamentoAdminTabProps> = ({
               </span>
             </div>
             <h3 className="text-lg font-bold text-white flex items-center gap-2">
-              <Camera className="w-5 h-5 text-amber-400" />
-              Notificação via Cartório e Custas Administrativas
+              {mode==='review'?<ListChecks className="w-5 h-5 text-amber-400"/>:<Camera className="w-5 h-5 text-amber-400" />}
+              {mode==='review'?'Roteiro de Conferência Obrigatória do Processo':'Notificação via Cartório e Custas Administrativas'}
             </h3>
             <p className="text-xs text-slate-300 mt-1 max-w-2xl">
-              Controle rigoroso do prazo limite de 30 dias para foto de vistoria, certidão cartorária de notificação e cálculo proporcional de IPTU com taxa administrativa.
+              {mode==='review'?'Conferência dos documentos, regras e bloqueios. O salvamento desta aba não altera lançamentos financeiros.':'Controle rigoroso do prazo limite de 30 dias para foto de vistoria, certidão cartorária de notificação e cálculo proporcional de IPTU com taxa administrativa.'}
             </p>
           </div>
 
           {canEdit && onUpdateAdminCancellation && (
             <button
               onClick={handleSave}
-              disabled={invalidRefund}
+              disabled={mode==='admin'&&invalidRefund}
               className="inline-flex items-center gap-2 px-4 py-2 bg-amber-600 hover:bg-amber-700 text-white text-xs font-semibold rounded-lg shadow transition"
             >
               <Save className="w-4 h-4" />
-              Salvar Dados Administrativos
+              {mode==='review'?'Salvar Revisão':'Salvar Dados Administrativos'}
             </button>
           )}
         </div>
@@ -668,40 +681,14 @@ export const CancelamentoAdminTab: React.FC<CancelamentoAdminTabProps> = ({
         {savedSuccess && (
           <div className="mt-3 bg-emerald-500/20 border border-emerald-400/40 text-emerald-200 px-3 py-1.5 rounded-md text-xs flex items-center gap-2">
             <CheckCircle2 className="w-4 h-4 text-emerald-400" />
-            Dados do cancelamento administrativo atualizados com sucesso!
+            {mode==='review'?'Revisão registrada no processo.':'Dados do cancelamento administrativo atualizados com sucesso!'}
           </div>
         )}
       </div>
 
       {/* Barra de Navegação de Módulos da Aba Administrativa */}
       <div id={'admin-financial-sections-'+task.id} className="scroll-mt-20 bg-white rounded-xl border border-slate-200 p-2 shadow-xs flex flex-wrap items-center justify-between gap-2">
-        <div role="tablist" aria-label="Seções do cancelamento administrativo" className="ft-admin-subtabs flex flex-wrap items-center gap-1.5">
-          <button
-            type="button"
-            role="tab"
-            aria-selected={activeSubTab === 'conferencia'}
-            onClick={() => setActiveSubTab('conferencia')}
-            className={`ft-navigation-tab flex items-center gap-2 px-3 py-2 rounded-lg text-xs font-bold transition cursor-pointer ${
-              activeSubTab === 'conferencia'
-                ? 'bg-amber-600 text-white shadow-xs'
-                : 'bg-slate-100 text-slate-700 hover:bg-slate-200'
-            }`}
-          >
-            <ListChecks className="w-4 h-4" />
-            <span>Roteiro de Conferência (OK 1, 2, 3)</span>
-            <span
-              className={`text-[10px] px-1.5 py-0.5 rounded-full font-bold ${
-                activeSubTab === 'conferencia'
-                  ? 'bg-amber-800 text-amber-100'
-                  : isConferenceFullyCompleted
-                  ? 'bg-emerald-100 text-emerald-800'
-                  : 'bg-slate-200 text-slate-700'
-              }`}
-            >
-              {totalCompletedItems}/{totalConferenceItems}
-            </span>
-          </button>
-
+        {mode==='admin'&&<div role="tablist" aria-label="Seções do cancelamento administrativo" className="ft-admin-subtabs flex flex-wrap items-center gap-1.5">
           <button
             type="button"
             role="tab"
@@ -772,9 +759,9 @@ export const CancelamentoAdminTab: React.FC<CancelamentoAdminTabProps> = ({
           >
             <span>Visualizar Tudo</span>
           </button>
-        </div>
+        </div>}
 
-        <div className="flex items-center gap-2">
+        {mode==='review'&&<div className="flex items-center gap-2">
           <button
             type="button"
             onClick={handleCopyConferenceSummary}
@@ -805,13 +792,13 @@ export const CancelamentoAdminTab: React.FC<CancelamentoAdminTabProps> = ({
               <span>Inserir no Processo</span>
             </button>
           )}
-        </div>
+        </div>}
       </div>
 
       {/* ======================================================== */}
       {/* MÓDULO OFICIAL DE CONFERÊNCIA DO PROCESSO DE CANCELAMENTO ADM */}
       {/* ======================================================== */}
-      {(activeSubTab === 'conferencia' || activeSubTab === 'todos') && (
+      {mode==='review' && (
         <div className="space-y-6">
           {/* Card de Status Geral da Auditoria de Conferência */}
           <div className="bg-white rounded-xl border border-slate-200 p-5 shadow-xs">
@@ -1549,7 +1536,7 @@ export const CancelamentoAdminTab: React.FC<CancelamentoAdminTabProps> = ({
       {/* ======================================================== */}
       {/* MÓDULOS DE VISTORIA & CARTÓRIO (30 DIAS) */}
       {/* ======================================================== */}
-      {(activeSubTab === 'vistoria_cartorio' || activeSubTab === 'todos') && (
+      {mode==='admin'&&(activeSubTab === 'vistoria_cartorio' || activeSubTab === 'todos') && (
         <div className="space-y-6">
           {task.category !== 'Distrato Bilateral' && (<>
           {/* ALERTA CRÍTICO: VALIDAÇÃO DA DATA DE VISTORIA */}
@@ -1817,7 +1804,7 @@ export const CancelamentoAdminTab: React.FC<CancelamentoAdminTabProps> = ({
       {/* ======================================================== */}
       {/* MÓDULOS DE IPTU PROPORCIONAL & BLOQUEIOS NO SISTEMA S */}
       {/* ======================================================== */}
-      {(activeSubTab === 'iptu_calculos' || activeSubTab === 'todos') && (
+      {mode==='admin'&&(activeSubTab === 'iptu_calculos' || activeSubTab === 'todos') && (
         <div className="space-y-6">
           {/* Seção 2.5: CONFERÊNCIA OBRIGATÓRIA DE BLOQUEIOS NO SISTEMA S */}
           <div className="bg-white rounded-xl border border-slate-200 p-5 shadow-xs space-y-4">
@@ -1971,7 +1958,7 @@ export const CancelamentoAdminTab: React.FC<CancelamentoAdminTabProps> = ({
       {/* ======================================================== */}
       {/* MÓDULO DE COMENTÁRIO PADRONIZADO & PARÂMETROS */}
       {/* ======================================================== */}
-      {(activeSubTab === 'comentario' || activeSubTab === 'todos') && (
+      {mode==='admin'&&(activeSubTab === 'comentario' || activeSubTab === 'todos') && (
         <div className="space-y-6">
           {/* Seção 4: Dados Específicos para o Comentário Oficial de Cancelamento (Inadimplência) */}
           <div className="bg-white rounded-xl border border-slate-200 p-5 shadow-xs space-y-4">
@@ -2337,11 +2324,11 @@ export const CancelamentoAdminTab: React.FC<CancelamentoAdminTabProps> = ({
           />
         </div>
       )}
-      <RefundAllocation source={financialSummarySource}/>
-    <FinancialSummary source={financialSummarySource}
+      {mode==='admin'&&<RefundAllocation source={financialSummarySource}/>}
+    {mode==='admin'&&<FinancialSummary source={financialSummarySource}
       paymentAllocations={paymentAllocations}
       onPaymentAllocationsChange={canEdit?setPaymentAllocations:undefined}
-      onNavigateToSource={openFinancialSource}/>
+      onNavigateToSource={openFinancialSource}/>}
     </div>
   );
 };
