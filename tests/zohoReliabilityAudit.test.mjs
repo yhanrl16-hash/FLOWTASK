@@ -16,6 +16,10 @@ const expected='zoho-reliability-audit-2026-11-09-v1';
 
 const assertions=[
  [worker.includes("const WORKER_RELEASE = '"+expected+"'"),'Release identificável'],
+ [worker.includes("'accounts.zohocloud.ca':'sheet.zohocloud.ca'"),'Região Canadá oficial'],
+ [worker.includes("'accounts.zoho.uk':'sheet.zoho.uk'"),'Região Reino Unido oficial'],
+ [worker.includes("'accounts.zoho.ae':'sheet.zoho.ae'"),'Região Emirados oficial'],
+ [worker.includes("'accounts.zoho.sg':'sheet.zoho.sg'"),'Região Singapura oficial'],
  [worker.includes("release:WORKER_RELEASE"),'Release pública no health'],
  [worker.includes("request.headers.get('origin')===ORIGIN?withCors(response):response"),'CORS restrito em health'],
  [client.includes("ZOHO_REQUIRED_RELEASE='"+expected+"'"),'Frontend exige release compatível'],
