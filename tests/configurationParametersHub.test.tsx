@@ -6,7 +6,7 @@ import {
  PARAMETER_SECTIONS,visibleParameterSections,ConfigurationParametersView,
 } from '../src/components/ConfigurationParametersView';
 
-const ids=PARAMETER_SECTIONS.map(item=>item.id);
+const ids:string[]=PARAMETER_SECTIONS.map(item=>item.id);
 assert.equal(new Set(ids).size,ids.length,'Cada grupo deve possuir um único editor');
 for(const id of [
  'advanced','preferences','rules','appearance','general',
