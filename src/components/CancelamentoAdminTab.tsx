@@ -581,8 +581,9 @@ export const CancelamentoAdminTab: React.FC<CancelamentoAdminTabProps> = ({
     };
 
     if(mode==='review'){
-      // Persistir somente a conferência, preservando finanças, IPTU, parcelas e rascunhos administrativos.
-      onUpdateAdminCancellation({...initial,conferenceData});
+      // Revisão independente: manter TODOS os valores financeiros do último processo
+      // recebido por props, mesmo se Simulação ou outra sessão os alterou após abrir a aba.
+      onUpdateAdminCancellation({...(task.adminCancellationData || initial),conferenceData});
       setSavedSuccess(true);
       setTimeout(()=>setSavedSuccess(false),3000);
       return;
