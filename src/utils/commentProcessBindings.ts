@@ -64,6 +64,10 @@ export function deriveProcessCommentSchedule(task:ProcessTask):CommentSchedule{
     'PARC. '+String(row.number).padStart(2,'0')+' DE R$ '+brl(row.amountCents/100)).join('; '),
     hasDueDates:false,source:'maintenance'};
   }
+  return {count:0,description:'',hasDueDates:false,source:'none',
+   warning:'Os valores das parcelas da Manutenção não fecham com o total salvo'+
+    (expected!==undefined?' e com o valor a restituir no Resumo: R$ '+brl(expected):'')+
+    '. Revise a Manutenção antes de gerar um cronograma no comentário.'};
  }
  const agreement=task.agreementData?.applicantInstallments;
  if(agreement?.length){
