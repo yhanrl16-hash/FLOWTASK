@@ -44,6 +44,7 @@ export function NotesView({uid}:{uid:string}){
  const [ready,setReady]=useState(false);
  const [error,setError]=useState('');
  const [online,setOnline]=useState(false);
+ const [subscriptionAttempt,setSubscriptionAttempt]=useState(0);
  const [pending,setPending]=useState(0);
  const [legacy,setLegacy]=useState<UserNote[]>(()=>legacyNotesFromBrowser());
  const [migrationDone,setMigrationDone]=useState(()=>noteMigrationDone(uid));
@@ -55,6 +56,7 @@ export function NotesView({uid}:{uid:string}){
  const deleting=useRef<Set<string>>(new Set());
  const revision=useRef(0);
  const currentUid=useRef(uid);
+ const subscribedUid=useRef<string|null>(null);
  const active=useRef(true);
  const syncPending=()=>{
   if(active.current)setPending(drafts.current.size+creating.current.size+deleting.current.size);
@@ -125,8 +127,12 @@ export function NotesView({uid}:{uid:string}){
  useEffect(()=>{
   active.current=true;currentUid.current=uid;
   setReady(false);setOnline(false);setError('');
-  setVisible([]);drafts.current.clear();queue.current.clear();creating.current.clear();deleting.current.clear();
-  setLegacy(legacyNotesFromBrowser());setMigrationDone(noteMigrationDone(uid));
+  // A reconexão não pode apagar rascunhos, inclusões e exclusões pendentes.
+  if(subscribedUid.current!==uid){
+   setVisible([]);drafts.current.clear();queue.current.clear();creating.current.clear();deleting.current.clear();
+   setLegacy(legacyNotesFromBrowser());setMigrationDone(noteMigrationDone(uid));
+   subscribedUid.current=uid;
+  }
   let disposed=false;
   let unsubscribe=()=>{};
   try{
@@ -152,8 +158,12 @@ export function NotesView({uid}:{uid:string}){
    for(const id of drafts.current.keys())flush(id);
    unsubscribe();active.current=false;
   };
- },[uid]);
- const retry=()=>{for(const id of drafts.current.keys())flush(id);};
+ },[uid,subscriptionAttempt]);
+ const retry=()=>{
+  // onSnapshot encerra a escuta após um erro de permissão/rede: não basta reenviar alterações.
+  for(const id of drafts.current.keys())flush(id);
+  setSubscriptionAttempt(value=>value+1);
+ };
  const importOld=async()=>{
   if(!legacy.length||importing)return;
   if(!window.confirm('Compartilhar '+legacy.length+' nota(s) antigas deste navegador com TODOS os usuários?\nEssas notas podem conter informações particulares. Confirme que você tem autorização.'))return;
@@ -181,7 +191,7 @@ export function NotesView({uid}:{uid:string}){
    {online?<span className="inline-flex items-center gap-1 text-emerald-700"><Cloud size={15}/>Sincronização ativa</span>:
     <span className="inline-flex items-center gap-1 text-amber-700"><CloudOff size={15}/>{ready?'Sincronização indisponível':'Carregando notas da conta...'}</span>}
    {pending>0&&<span className="text-indigo-700">{pending} nota(s) com alteração pendente</span>}
-   {error&&<button type="button" onClick={retry} className="inline-flex items-center gap-1 text-indigo-700 underline"><RefreshCw size={14}/>Tentar reenviar alterações</button>}
+   {error&&<button type="button" onClick={retry} className="inline-flex items-center gap-1 text-indigo-700 underline"><RefreshCw size={14}/>Reconectar e reenviar alterações</button>}
   </div>
   {error&&<p role="alert" className="rounded-md border border-rose-300 bg-rose-50 p-3 text-sm text-rose-900">{error}</p>}
   {legacy.length>0&&!migrationDone&&<aside className="rounded-xl border border-amber-300 bg-amber-50 p-4 text-sm text-amber-950 space-y-2">
