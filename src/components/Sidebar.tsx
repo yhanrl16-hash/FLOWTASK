@@ -25,8 +25,8 @@ import {
   Settings2,
 } from 'lucide-react';
 import { User, ProcessTask, Stage } from '../types';
-import { calculateProcessSLA, isTaskSlaExempt, isTaskCompletedOrFinal } from '../utils/sla';
-import {getMyPendingTasks, isRoutedTo} from '../utils/myPendingTasks';
+import { getOverdueProcesses,getProcessesInNavigationGroup } from '../utils/processNavigationCounts';
+import {getMyPendingTasks} from '../utils/myPendingTasks';
 
 export type WorkspaceItem = 'calendar' | 'flowcharts' | 'notes';
 
@@ -96,26 +96,13 @@ export const Sidebar: React.FC<SidebarProps> = ({
   const allCount = tasks.length;
   const myTasksCount = getMyPendingTasks(tasks, currentUser.name, stages).length;
 
-  const overdueCount = tasks.filter((t) => {
-    if (isTaskSlaExempt(t, stages)) return false;
-    const sla = calculateProcessSLA(t, stages, now);
-    return sla.isOverdue;
-  }).length;
-
-  const belongsTo = (stage: Stage | undefined, group: NonNullable<Stage['sidebarGroup']>) => stage?.sidebarGroups?.length ? stage.sidebarGroups.includes(group) : stage?.sidebarGroup ? stage.sidebarGroup === group : group === 'payments' ? Boolean(stage?.isPaymentStage || (stage && ['stage-8','stage-9','stage-10'].includes(stage.id))) : group === 'approvals' ? Boolean(stage?.isApprovalStage || (stage && ['stage-5','stage-6'].includes(stage.id))) : group === 'completed' ? Boolean(stage?.isFinal) : Boolean(!stage?.isPaymentStage && !stage?.isApprovalStage && !stage?.isFinal);
-
-  const approvalsCount = tasks.filter((t) => {
-    const st = stages.find((s) => s.id === t.currentStageId);
-    return belongsTo(st, 'approvals');
-  }).length;
-
-  const paymentsCount = tasks.filter((t) => {
-    const st = stages.find((s) => s.id === t.currentStageId);
-    return isRoutedTo(t, 'payments') || belongsTo(st, 'payments');
-  }).length;
-
-  const completedCount = tasks.filter((t) => {const st=stages.find(s=>s.id===t.currentStageId);return st?.sidebarGroups?.length ? st.sidebarGroups.includes('completed') : st?.sidebarGroup ? st.sidebarGroup==='completed' : isTaskCompletedOrFinal(t.currentStageId,stages);}).length;
-  const archiveCount = tasks.filter((t)=>t.isArchived || isRoutedTo(t, 'archive') || (()=>{const st=stages.find(s=>s.id===t.currentStageId);return st?.sidebarGroups?.length?st.sidebarGroups.includes('archive'):st?.sidebarGroup==='archive'})()).length;
+  // As abas, o dashboard e as listas usam exatamente a mesma classificação.
+  // Agrupamento de etapa não é equivalente a conclusão financeira ou aprovação.
+  const overdueCount = getOverdueProcesses(tasks,stages,now).length;
+  const approvalsCount = getProcessesInNavigationGroup(tasks,stages,'approvals').length;
+  const paymentsCount = getProcessesInNavigationGroup(tasks,stages,'payments').length;
+  const completedCount = getProcessesInNavigationGroup(tasks,stages,'completed').length;
+  const archiveCount = getProcessesInNavigationGroup(tasks,stages,'archive').length;
 
   const navItems: {
     id: NavView | 'workspace';
