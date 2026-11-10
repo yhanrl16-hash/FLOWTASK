@@ -448,7 +448,7 @@ export const CancelamentoAdminTab: React.FC<CancelamentoAdminTabProps> = ({
   // Não zerar esse dinheiro ao salvar um campo oculto/ausente: manter o valor
   // até que o usuário o substitua ou confirme sua exclusão explicitamente.
   const historicalWasteWithoutAnnual=wasteFeeAnnual===0
-    &&!(initial.wasteFeeAnnualAmount>0)
+    &&!( (initial.wasteFeeAnnualAmount??0)>0 )
     &&(initial.wasteFeeProportionalAmount??0)>0;
   const wasteFeeProportional=historicalWasteWithoutAnnual&&!ignoreHistoricalWaste
     ?initial.wasteFeeProportionalAmount!
