@@ -28,5 +28,6 @@ export function AdditionalRetentionFields({primary,entries,onEntries,totalPaid}:
   <button type="button" onClick={()=>onEntries([...entries,{id:crypto.randomUUID(),label:'',percentage:0}])}
    className="rounded border border-indigo-300 bg-indigo-50 px-3 py-1.5 text-xs font-bold text-indigo-800">+ Adicionar percentual de retenção</button>
   <p className="text-xs font-bold text-slate-800">Retenção total: {formatRetentionPercentage(Number.isFinite(total)?total:0)}% — {money(Math.round(totalPaid*(Number.isFinite(total)?total:0))/100)}</p>
+  <p className="text-xs font-semibold text-emerald-800">Base após retenções (antes de outros débitos): {money(Math.round(totalPaid*100-Math.round(totalPaid*(Number.isFinite(total)?total:0)))/100)}</p>
  </section>;
 }
