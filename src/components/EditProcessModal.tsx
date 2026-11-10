@@ -1056,7 +1056,7 @@ export const EditProcessModal: React.FC<EditProcessModalProps> = ({
                   type="range"
                   min="0"
                   max="100"
-                  step="0.01"
+                  step="0.001"
                   aria-label="Ajustar porcentagem de retenção"
                   value={retentionPct}
                   onChange={(e) => {const value=parseFloat(e.target.value)||0;if(Number.isFinite(totalRetentionPercent(value,retentionEntries)))setRetentionPct(value);}}
