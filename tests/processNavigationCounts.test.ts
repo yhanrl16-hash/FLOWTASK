@@ -44,7 +44,7 @@ assert.ok(isProcessInNavigationGroup(row('unclassified','legacy-final'),stages,'
 const archive=row('archived','review',{isArchived:true});
 const remitted=row('remitted','review',{remittances:[{
  id:'remittance-1',destination:'Arquivo & Financeiro',sentAt:'2026-11-09T10:00:00.000Z',
-} as ProcessTask['remittances'][number]]});
+} as NonNullable<ProcessTask['remittances']>[number]]});
 assert.equal(getProcessesInNavigationGroup([archive,remitted],stages,'archive').length,2,
  'O grupo Arquivo deve respeitar arquivamento e remessas vigentes');
 assert.equal(getProcessesInNavigationGroup([archive,remitted],stages,'payments').length,1,
