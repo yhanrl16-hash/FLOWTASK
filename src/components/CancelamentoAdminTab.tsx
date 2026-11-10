@@ -293,6 +293,7 @@ export const CancelamentoAdminTab: React.FC<CancelamentoAdminTabProps> = ({
   const [iptuDivisor,setIptuDivisor]=useSessionDraftState<number>(userId,draftScope,'iptuDivisor',initial.iptuYearDivisor ?? 360);
   const [iptuRate, setIptuRate] = useSessionDraftState<number>(userId,draftScope,'iptuRate',initial.iptuAdminRate ?? 10);
   const [wasteFeeAnnual, setWasteFeeAnnual] = useSessionDraftState<number>(userId,draftScope,'wasteFeeAnnual',initial.wasteFeeAnnualAmount ?? 0);
+  const [ignoreHistoricalWaste,setIgnoreHistoricalWaste]=useSessionDraftState<boolean>(userId,draftScope,'ignoreHistoricalWaste',false);
   const [iptuOriginalPeriodAmount,setIptuOriginalPeriodAmount]=useSessionDraftState<number|undefined>(userId,draftScope,'iptuOriginalPeriodAmount',initial?.iptuOriginalPeriodAmount);
   const [iptuOriginalPeriodAsOf,setIptuOriginalPeriodAsOf]=useSessionDraftState<string>(userId,draftScope,'iptuOriginalPeriodAsOf',initial?.iptuOriginalPeriodAsOf||'');
   const [saleDate,setSaleDate]=useSessionDraftState<string>(userId,draftScope,'saleDate',normalizeSaleDate(initial?.saleDate || task.customFields?.['Data da venda']));
@@ -443,6 +444,16 @@ export const CancelamentoAdminTab: React.FC<CancelamentoAdminTabProps> = ({
   // Cálculo proporcional do IPTU (Considerando 01/01 do ano vigente e data de cálculo fornecida)
   const datePropCalc = optionalIptuPeriod(calculationDate, iptuBase, iptuRate, iptuStartDate, allowedCostItems(iptuRevenueItems,task.category),iptuDivisor,saleDate);
   const wasteFeeCalc = optionalIptuPeriod(calculationDate, wasteFeeAnnual, 0, iptuStartDate,[],360,saleDate);
+  // Registros antigos podem conter SOMENTE o proporcional, sem base anual.
+  // Não zerar esse dinheiro ao salvar um campo oculto/ausente: manter o valor
+  // até que o usuário o substitua ou confirme sua exclusão explicitamente.
+  const historicalWasteWithoutAnnual=wasteFeeAnnual===0
+    &&!(initial.wasteFeeAnnualAmount>0)
+    &&(initial.wasteFeeProportionalAmount??0)>0;
+  const wasteFeeProportional=historicalWasteWithoutAnnual&&!ignoreHistoricalWaste
+    ?initial.wasteFeeProportionalAmount!
+    :wasteFeeCalc.proportionalAmount;
+
 
   const iptuCalc = {
     proportionalIptu: datePropCalc.proportionalAmount,
@@ -452,7 +463,7 @@ export const CancelamentoAdminTab: React.FC<CancelamentoAdminTabProps> = ({
     totalPendingAmount: calculationDate||iptuRevenueItems.length?datePropCalc.totalPendingAmount:legacyIptuAmount,
   };
 
-  const financialSummarySource:FinancialSummarySource={...task,adminCancellationData:{...initial,iptuOriginalPeriodAmount,iptuOriginalPeriodAsOf,saleDate,calculationDate,iptuBaseValue:iptuBase,iptuAdminRate:iptuRate,iptuYearDivisor:iptuDivisor,iptuStartDate,iptuRevenueItems:allowedCostItems(iptuRevenueItems,task.category),costRevenueItems:allowedCostItems(costRevenueItems,task.category),additionalRevenues,cartorioCostsAmount:cartorioCosts,iptuCostsAmount:iptuCosts,iptuPendingAmount:iptuCalc.totalPendingAmount,legacyIptuConfirmed,inspectionCost:task.category==='Distrato Bilateral'?0:inspectionCost,wasteFeeProportionalAmount:wasteFeeCalc.proportionalAmount,refundBaseAmount,refundDeductions,refundFinalDueDate}};
+  const financialSummarySource:FinancialSummarySource={...task,adminCancellationData:{...initial,iptuOriginalPeriodAmount,iptuOriginalPeriodAsOf,saleDate,calculationDate,iptuBaseValue:iptuBase,iptuAdminRate:iptuRate,iptuYearDivisor:iptuDivisor,iptuStartDate,iptuRevenueItems:allowedCostItems(iptuRevenueItems,task.category),costRevenueItems:allowedCostItems(costRevenueItems,task.category),additionalRevenues,cartorioCostsAmount:cartorioCosts,iptuCostsAmount:iptuCosts,iptuPendingAmount:iptuCalc.totalPendingAmount,legacyIptuConfirmed,inspectionCost:task.category==='Distrato Bilateral'?0:inspectionCost,wasteFeeProportionalAmount:wasteFeeProportional,refundBaseAmount,refundDeductions,refundFinalDueDate}};
 
   const refundBalance=getAdministrativeRefund(financialSummarySource);
    const officialFinance=buildFinancialSummary(financialSummarySource);
@@ -1964,8 +1975,21 @@ export const CancelamentoAdminTab: React.FC<CancelamentoAdminTabProps> = ({
                       onChange={(event)=>setWasteFeeAnnual(Math.max(0,Number(event.target.value)||0))}
                       className="mt-1 w-full rounded-lg border border-amber-400 bg-white p-2 text-sm text-slate-950"/>
                   </label>
+                  {historicalWasteWithoutAnnual&&(
+                    <div className="space-y-2 rounded-lg border border-amber-400 bg-white p-3">
+                      <p className="text-xs text-amber-950">
+                        O histórico contém somente o valor proporcional, sem a base anual.
+                        Ele permanece no financeiro até a exclusão expressa.
+                      </p>
+                      <label className="flex items-center gap-2 text-xs font-semibold text-amber-950">
+                        <input type="checkbox" checked={ignoreHistoricalWaste} disabled={!canEdit}
+                          onChange={event=>setIgnoreHistoricalWaste(event.target.checked)}/>
+                        Confirmo que desejo desconsiderar esse valor proporcional legado ao salvar.
+                      </label>
+                    </div>
+                  )}
                   <p className="text-xs text-amber-950">
-                    Parcela proporcional legada calculada: {formatBRL(wasteFeeCalc.proportionalAmount)}
+                    Parcela proporcional preservada: {formatBRL(wasteFeeProportional)}
                   </p>
                 </div>
               </details>
