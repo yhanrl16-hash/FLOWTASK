@@ -24,7 +24,9 @@ assert.equal(cents.calculatedRetentionAmount,90.28,'One rounding at the canonica
 assert.ok(validateRetentionBreakdown(90,[{id:'over',label:'Excesso',percentage:10.01}]));
 assert.ok(validateRetentionBreakdown(10,[{id:'duplicate',label:'A',percentage:10},{id:'duplicate',label:'B',percentage:10}]));
 assert.ok(validateRetentionBreakdown(10,[{id:'invalid',label:'A',percentage:-1}]));
-assert.ok(validateRetentionBreakdown(10.001,[]));
+assert.equal(totalRetentionPercent(33.333,[]),33.333,'Historical precision must survive unchanged');
+assert.equal(validateRetentionBreakdown(33.333,[]),undefined,'Legacy fractional rate is allowed');
+assert.equal(totalRetentionPercent(33.333,[{id:'legacy-extra',label:'Extra',percentage:1.25}]),34.583);
 const html=renderToStaticMarkup(<AdditionalRetentionFields primary={20} entries={rows} onEntries={()=>{}} totalPaid={1000}/>);
 assert.match(html,/Adicionar percentual de retenção/);
 assert.match(html,/Retenção total: 35,00%/);
