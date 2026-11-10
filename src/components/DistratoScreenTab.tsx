@@ -401,7 +401,7 @@ export const DistratoScreenTab: React.FC<DistratoScreenTabProps> = ({
             </div>
           </div>
 
-          <AdditionalRetentionFields primary={retentionPct} entries={retentionEntries} onEntries={setRetentionEntries} totalPaid={totals.totalPaidAmount}/>
+          <AdditionalRetentionFields primary={retentionPct} entries={retentionEntries} onEntries={setRetentionEntries} totalPaid={totals.totalPaidAmount} disabled={!canEdit}/>
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <label id={'distrato-iptu-'+task.id} tabIndex={-1} className="scroll-mt-24 text-xs font-semibold text-slate-700">IPTU em aberto (R$)
               <input type="number" min="0" step="0.01" value={outstandingIptu}
