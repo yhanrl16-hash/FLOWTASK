@@ -17,7 +17,7 @@ No FLOWTASK, acesse **Configurações → Importação de dados → Zoho Sheet �
 
 ## Sistema Corrente — consulta pela Chave Obra + Venda e espelhamento de etapa
 
-A identificação de cada linha Zoho utiliza **Chave = código da Obra + Venda**: `A4` + `5656` = `A45656`. A mesma regra está em `src/services/zohoSyncKey.ts` e na consulta cadastral `src/services/saleWorkMatching.ts`. Para a Zoho, o cadastro usa agora o endpoint protegido `POST /api/lookup-key` do Worker, que faz consulta por critério na coluna **Chave**, sem percorrer o limite de prévia de 5.000 linhas. A busca não altera registros e rejeita chave inexistente, repetida ou incongruente com os campos Venda/Obra.
+A identificação de cada linha Zoho utiliza **Chave = código da Obra + Venda**: `A4` + `5656` = `A45656`. A mesma regra está em `src/services/zohoSyncKey.ts` e na consulta cadastral `src/services/saleWorkMatching.ts`. Para a Zoho, o cadastro usa o endpoint protegido `POST /api/lookup-key` do Worker, que consulta a coluna **Chave** por critério, sem depender do limite de prévia de 5.000 linhas. Se a Zoho rejeitar a sintaxe do critério (código 2895, inclusive em resposta HTTP 200), o Worker tenta uma busca alternativa `find` somente leitura na **mesma aba**, e só aceita uma única linha física, reconfirmada por `worksheet.records.fetch` e conferida novamente por Chave, Venda e Obra. Resultados parciais, conflitantes ou incertos bloqueiam o cadastro. A consulta não altera células, não usa uma venda anterior e não ignora falhas OAuth. O diagnóstico devolve HTTP e código da Zoho sem divulgar tokens.
 
 Quando uma etapa muda e é confirmada no Firestore, `src/services/zohoStageSync.ts` solicita `POST /api/update-stage` para modificar **somente** o campo de status da linha com Chave exclusiva. O Worker valida a linha e verifica o status anterior no critério de alteração. Falhas são registradas separadamente na interface; **não há transação distribuída entre Firestore e Zoho**. A exportação utiliza `exportSyncedZohoShape`, preservando nomes, posição de colunas, linhas e dados originais da resposta da Zoho, substituindo somente a coluna de status dos processos correspondentes. Se uma chave aparecer em mais de uma linha, o CSV é bloqueado. A exportação não grava diretamente na Zoho.
 
@@ -83,3 +83,10 @@ Cloudflare Workers e D1 têm cotas gratuitas, não garantem custo zero acima dos
 ## Validação técnica parcial
 
 `npm test` inclui `tests/zohoSyncReconciliation.test.ts`, que testa os cenários determinísticos de reconciliação e bloqueio dos campos sensíveis. Testes puros **não verificam** integração OAuth, autenticação real, escrita no Firestore ou operações de planilha Zoho.
+
+
+## Publicação da consulta alternativa (novembro de 2026)
+
+O ajuste `zoho-key-lookup-2026-11-09-v2` altera o **Worker Zoho**, não apenas o frontend. A publicação exige autorização manual no workflow `Publicar API Zoho FLOWTASK (manual)`, entrada `PUBLICAR_FLOWTASK_ZOHO`. Antes de confirmar em produção, verifique que os testes do repositório passaram e consulte `GET /health` para validar a release anunciada. O frontend aceita temporariamente a release anterior na **escrita autenticada** durante a atualização gradual, sem aumentar as permissões.
+
+Se o usuário ainda receber “A Zoho recusou a busca exata pela Chave”, a API publicada pode estar desatualizada. Para HTTP 403 / códigos 2401–2404, revisar autenticação OAuth e permissão de leitura. Para 2862, 2863, 2894, 2884 ou 2990, conferir workbook, aba e linha do cabeçalho. Para 2895, o código novo busca uma alternativa somente leitura, mas **não autoriza preenchimento** sem confirmação de Chave única. Não repetir cadastros com dados de outra venda, não inserir linha automaticamente e não migrar registros reais como tentativa de conserto.
