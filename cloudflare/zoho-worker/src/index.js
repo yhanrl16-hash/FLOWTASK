@@ -2,7 +2,7 @@
 // Secrets: ZOHO_CLIENT_ID, ZOHO_CLIENT_SECRET, ZOHO_TOKEN_ENCRYPTION_KEY,
 // ZOHO_REDIRECT_URI, ZOHO_APP_RETURN_URL. D1 binding: ZOHO_DB.
 const PROJECT = 'flowtask-81d5f';
-const WORKER_RELEASE = 'zoho-key-lookup-2026-11-09-v2';
+const WORKER_RELEASE = 'zoho-first-empty-row-2026-11-10-v3';
 const ORIGIN = 'https://flowtask241.yhanrl16.workers.dev';
 const BASE = 'https://flowtask-zoho-api.yhanrl16.workers.dev';
 const REGIONS = {
@@ -41,6 +41,64 @@ export function exactZohoFindRows(result,key,worksheet,headerRow){
   rows.add(row);
  }
  return [...rows];
+}
+
+/** Busca a Chave no cabeçalho físico correto. Nenhum match parcial ou
+ * em outra coluna pode liberar a gravação do cadastro.
+ */
+export function exactZohoKeyRows(result,key,worksheet,headerRow,keyColumn){
+ if(!result||result.status!=='success'||!Array.isArray(result.cells)||
+  !Number.isInteger(result.matches_found)||result.matches_found!==result.cells.length||
+  !Number.isInteger(keyColumn)||keyColumn<1||keyColumn>256)
+  throw error(409,'A busca por Chave não trouxe um resultado completo e verificável.');
+ const normal=value=>String(value??'').trim().toUpperCase().replace(/[^A-Z0-9]/g,'');
+ const rows=new Set();
+ for(const cell of result.cells){
+  if(!cell||typeof cell!=='object')throw error(409,'Resultado inválido da busca Zoho.');
+  const row=Number(cell.row_index),column=Number(cell.column_index);
+  if(!Number.isInteger(row)||row<=headerRow||row>65536||!Number.isInteger(column)||column<1||column>256)
+   throw error(409,'A Zoho retornou um índice de célula inválido.');
+  if(cell.worksheet_name!==undefined&&String(cell.worksheet_name)!==worksheet)
+   throw error(409,'A Zoho misturou resultados de abas distintas.');
+  if(column===keyColumn&&normal(cell.content)===key)rows.add(row);
+ }
+ return [...rows].sort((a,b)=>a-b);
+}
+/** Seleciona a primeira lacuna física após o cabeçalho, nunca um registro
+ * que apenas tenha a coluna Chave vazia. Rejeita índices sem confirmação.
+ */
+export function firstEmptyZohoRow(indices,headerRow){
+ if(!Number.isInteger(headerRow)||headerRow<1||headerRow>=65536||!Array.isArray(indices))
+  throw error(409,'Intervalo de linhas Zoho inválido.');
+ const seen=new Set();
+ for(const value of indices){
+  if(!Number.isInteger(value)||value<=headerRow||value>65536||seen.has(value))
+   throw error(409,'A Zoho retornou linhas ambíguas; não será feita inclusão.');
+  seen.add(value);
+ }
+ for(let row=headerRow+1;row<=65536;row++)if(!seen.has(row))return row;
+ throw error(409,'A aba Zoho não possui espaço disponível.');
+}
+/** Conteúdo por posição física: qualquer célula com conteúdo torna a linha ocupada. */
+export function readZohoRangeRows(result){
+ if(!result||result.status!=='success'||!Array.isArray(result.range_details))
+  throw error(409,'A Zoho não confirmou leitura completa das células.');
+ const rows=new Map();
+ for(const group of result.range_details){
+  if(!group||!Array.isArray(group.row_details))
+   throw error(409,'A Zoho não informou os índices das células consultadas.');
+  for(const cell of group.row_details){
+   const rowIndex=Number(cell.row_index??cell.rowIndex);
+   const columnIndex=Number(cell.column_index??cell.columnIndex);
+   if(!Number.isInteger(rowIndex)||rowIndex<1||rowIndex>65536||
+      !Number.isInteger(columnIndex)||columnIndex<1||columnIndex>256)
+    throw error(409,'Posição física de célula não confirmada.');
+   const row=rows.get(rowIndex)||[];
+   row.push({index:columnIndex,content:String(cell.content??''),formula:String(cell.formula??'')});
+   rows.set(rowIndex,row);
+  }
+ }
+ return [...rows].map(([index,cells])=>({index,cells}));
 }
 
 const json = (body,status=200,headers={})=>new Response(JSON.stringify(body),{status,headers:{'Content-Type':'application/json; charset=utf-8','Cache-Control':'no-store',...headers}});
@@ -280,10 +338,10 @@ async function api(request,env,path) {
   const token=await accessToken(env,uid,conn);
   const url='https://'+REGIONS[conn.accounts_host]+'/api/v2/'+encodeURIComponent(resourceId);
   const headers={Authorization:'Zoho-oauthtoken '+token,'Content-Type':'application/x-www-form-urlencoded'};
-  const send=async params=>{
+  const send=async (params,limit=250000)=>{
    const response=await fetch(url,{method:'POST',redirect:'manual',headers,body:new URLSearchParams(params)});
    if(!response.ok)throw error(502,'Zoho recusou operação.');
-   const raw=await response.text();if(raw.length>250000)throw error(413,'Resposta Zoho muito grande.');
+   const raw=await response.text();if(raw.length>limit)throw error(413,'Resposta Zoho muito grande.');
    let data;try{data=JSON.parse(raw);}catch{throw error(502,'Resposta Zoho inválida.');}
    if(data.status!=='success')throw error(502,'Zoho não confirmou operação.');
    return data;
@@ -296,25 +354,134 @@ async function api(request,env,path) {
   if(keyHeaders.length!==1||/["\\\x00-\x1f]/.test(keyHeaders[0]))
    throw error(409,'A aba não possui uma única coluna Chave válida para inclusão.');
   const actualKeyHeader=keyHeaders[0];
-  const read=async filtered=>send({method:'worksheet.records.fetch',worksheet_name:worksheet,
-   header_row:String(headerRow),records_start_index:'1',count:filtered?'3':'1',
-   ...(filtered?{criteria:'"'+actualKeyHeader+'"="'+key+'"'}:{})});
-  const before=await read(true);
-  if(!Array.isArray(before.records))throw error(502,'Busca por Chave inválida.');
-  if(before.records.length)throw error(409,'Chave '+key+' já existe; linha não criada.');
   for(const [column,value] of Object.entries(fields)){
    const found=headersInSheet.filter(x=>normalize(x)===normalize(column));
    if(found.length!==1)throw error(409,'Coluna '+column+' não encontrada de forma única.');
    data[found[0]]=value;
   }
+  // Uma inclusão é consumida por Chave; serializar concorrência entre outras
+  // Chaves nesta aba via D1 impede duas sessões FLOWTASK de ocupar a mesma lacuna.
   const reservation=await digest(resourceId+'|'+worksheet+'|'+key);
-  const lock=await env.ZOHO_DB.prepare('INSERT OR IGNORE INTO zoho_process_insertions (id,uid,created_at) VALUES (?,?,?)').bind(reservation,uid,new Date().toISOString()).run();
-  if(lock.meta?.changes!==1)throw error(409,'Inclusão já tentada. Confira a planilha antes de reenviar.');
-  await send({method:'worksheet.records.add',worksheet_name:worksheet,header_row:String(headerRow),json_data:JSON.stringify([data])});
-  const after=await read(true);
-  if(!Array.isArray(after.records)||after.records.length!==1||plain(after.records[0][actualKeyHeader])!==key)
-   throw error(409,'A inclusão foi enviada, mas não confirmada. Confira a planilha.');
-  return json({inserted:true,key,columns:Object.keys(data)});
+  const sheetLockId='sheet-'+await digest(resourceId+'|'+worksheet);
+  const lockTimestamp=new Date().toISOString();
+  const lock=await env.ZOHO_DB.prepare('INSERT OR IGNORE INTO zoho_process_insertions (id,uid,created_at) VALUES (?,?,?)')
+   .bind(sheetLockId,uid,lockTimestamp).run();
+  if(lock.meta?.changes!==1)
+   throw error(409,'Outra inclusão Zoho está em andamento ou ficou pendente. Confira a planilha e resolva o bloqueio antes de tentar novamente.');
+  try{
+   // O bloqueio por Chave é definitivo até conferência manual se a escrita
+   // falhar, pois não existe transação atômica entre Zoho e Firestore.
+   const prior=await env.ZOHO_DB.prepare('SELECT id FROM zoho_process_insertions WHERE id=?').bind(reservation).first();
+   if(prior)throw error(409,'Inclusão já tentada para esta Chave. Confira a planilha antes de reenviar.');
+   const rangeRead=async(startRow,endRow,endColumn)=>{
+    const result=await send({method:'range.content.get',worksheet_name:worksheet,
+      start_row:String(startRow),end_row:String(endRow),start_column:'1',end_column:String(endColumn)});
+    return readZohoRangeRows(result);
+   };
+   const used=await send({method:'worksheet.usedarea',worksheet_name:worksheet});
+   const lastRow=Number(used.used_row_index),lastCol=Number(used.used_column_index);
+   if(!Number.isInteger(lastRow)||lastRow<headerRow||lastRow>65536||
+      !Number.isInteger(lastCol)||lastCol<1||lastCol>256)
+    throw error(409,'Área utilizada da Zoho não confirmada. Nenhuma linha alterada.');
+   // A linha de cabeçalho fornece o índice de coluna verdadeiro, não a
+   // ordem de propriedades no objeto JSON retornado pela API tabular.
+   const headerCells=(await rangeRead(headerRow,headerRow,lastCol))
+     .find(row=>row.index===headerRow)?.cells||[];
+   if(!headerCells.length)throw error(409,'Cabeçalhos físicos não confirmados.');
+   const columnNames=new Map();
+   for(const cell of headerCells){
+    const name=normalize(cell.content);
+    if(!name)continue;
+    if(columnNames.has(name))throw error(409,'Cabeçalhos duplicados na planilha; inclusão bloqueada.');
+    columnNames.set(name,cell.index);
+   }
+   if(columnNames.get('CHAVE')===undefined)
+    throw error(409,'Coluna física Chave não encontrada.');
+   const indexedValues=new Map();
+   for(const [column,value] of Object.entries(data)){
+    const index=columnNames.get(normalize(column));
+    if(!index)throw error(409,'Coluna de destino inválida; nenhuma linha alterada.');
+    indexedValues.set(index,value);
+   }
+   const lookupKeyRows=async()=>{
+    const matches=await send({method:'find',scope:'worksheet',worksheet_name:worksheet,search:key},500000);
+    return exactZohoKeyRows(matches,key,worksheet,headerRow,columnNames.get('CHAVE'));
+   };
+   const existingKeys=await lookupKeyRows();
+   if(existingKeys.length)throw error(409,'Chave já cadastrada na planilha. Nenhuma linha criada.');
+   // Consulta sem critério para localizar lacunas físicas. A coluna Chave
+   // vazia NÃO indica linha livre, e a ausência de row_index não é aceitável.
+   const occupied=[];
+   const PAGE=1000,MAX_PAGES=66,BATCH=8;
+   let complete=false;
+   // Oito leituras paralelas por lote, mantendo menos de 120 chamadas/minuto
+   // em planilhas grandes; nada é gravado antes da varredura terminar.
+   for(let pageStart=0;pageStart<MAX_PAGES&&!complete;pageStart+=BATCH){
+    const offsets=Array.from({length:Math.min(BATCH,MAX_PAGES-pageStart)},
+     (_,i)=>1+(pageStart+i)*PAGE);
+    const pages=await Promise.all(offsets.map(start=>send({
+     method:'worksheet.records.fetch',worksheet_name:worksheet,
+     header_row:String(headerRow),records_start_index:String(start),count:String(PAGE)
+    },1800000)));
+    for(const page of pages){
+     if(!Array.isArray(page.records)||page.records.length>PAGE)
+      throw error(409,'Paginação Zoho incompleta ou inválida.');
+     for(const record of page.records){
+      const index=Number(record.row_index);
+      if(!Number.isInteger(index)||index<=headerRow||index>65536)
+       throw error(409,'Zoho não confirmou o índice físico das linhas; nenhuma alteração.');
+      occupied.push(index);
+     }
+     if(page.records.length<PAGE){complete=true;break;}
+    }
+   }
+   if(!complete)throw error(409,'A leitura da planilha excedeu o limite seguro; nenhuma linha alterada.');
+   const occupiedSet=new Set(occupied);
+   let first=0;
+   for(let candidate=firstEmptyZohoRow(occupied,headerRow),attempts=0;candidate<=65536&&attempts<80;candidate++){
+    if(occupiedSet.has(candidate))continue;
+    attempts++;
+    const rows=await rangeRead(candidate,candidate,lastCol);
+    const hasValue=rows.some(row=>row.index===candidate&&row.cells.some(cell=>cell.content.trim()!==''||cell.formula.trim()!==''));
+    if(!hasValue){first=candidate;break;}
+   }
+   if(!first)throw error(409,'Não foi possível confirmar a primeira linha realmente vazia. Nenhum dado gravado.');
+   // Verificar novamente imediatamente antes da tentativa de gravação.
+   const verifyEmpty=async()=>{
+    const rows=await rangeRead(first,first,lastCol);
+    if(rows.some(row=>row.index===first&&row.cells.some(cell=>cell.content.trim()!==''||cell.formula.trim()!=='')))
+     throw error(409,'Linha preenchida por outra sessão. Nenhuma alteração feita.');
+   };
+   await verifyEmpty();
+   // Bloqueio definitivo por Chave é criado antes da tentativa externa.
+   const reserved=await env.ZOHO_DB.prepare('INSERT OR IGNORE INTO zoho_process_insertions (id,uid,created_at) VALUES (?,?,?)')
+    .bind(reservation,uid,lockTimestamp).run();
+   if(reserved.meta?.changes!==1)throw error(409,'Chave já reservada. Nenhuma inclusão repetida.');
+   await verifyEmpty();
+   const rightmost=Math.max(...indexedValues.keys());
+   const csv=Array.from({length:rightmost},(_,index)=>{
+    const value=indexedValues.get(index+1)||'';
+    if(/[\r\n]/.test(value))throw error(409,'Valor com quebra de linha requer conferência antes de incluir na Zoho.');
+    const safe=/^[=+@-]/.test(value.trimStart())?"'"+value:value;
+    return '"'+String(safe).replace(/"/g,'""')+'"';
+   }).join(',');
+   await send({method:'worksheet.csvdata.set',worksheet_name:worksheet,
+    row:String(first),column:'1',ignore_empty:'true',data:csv});
+   // Conferência independente da mesma Chave e da célula de destino.
+   const check=await rangeRead(first,first,lastCol);
+   const keyCell=check.find(row=>row.index===first)?.cells.find(cell=>cell.index===columnNames.get('CHAVE'));
+   if(plain(keyCell?.content)!==key)
+    throw error(409,'A gravação foi enviada, mas a Chave não foi confirmada na linha. Não reenvie automaticamente.');
+   const after=await lookupKeyRows();
+   if(after.length!==1||after[0]!==first)
+    throw error(409,'Inclusão enviada, mas a Zoho não confirmou a Chave única na linha escolhida. Não reenvie.');
+   return json({inserted:true,key,columns:Object.keys(data),rowIndex:first});
+  }finally{
+   // Libera apenas o bloqueio de aba desta execução; nunca remove a reserva
+   // permanente da Chave, inclusive em retorno ambíguo ou falha do provedor.
+   await env.ZOHO_DB.prepare('DELETE FROM zoho_process_insertions WHERE id=? AND uid=? AND created_at=?')
+    .bind(sheetLockId,uid,lockTimestamp).run();
+  }
  }
  // Sincronização opt-in: atualiza somente colunas explicitamente mapeadas.
  // A linha é localizada EXCLUSIVAMENTE pela Chave Obra + Venda.

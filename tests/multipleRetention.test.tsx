@@ -14,7 +14,7 @@ const rows=[
  {id:'administrative',label:'Retenção administrativa',percentage:4.75}
 ];
 assert.equal(totalRetentionPercent(20,rows),35);
-assert.equal(totalRetentionPercent(25.506,[{id:'extra-3dp',label:'Adicional',percentage:1.234}]),26.74);
+assert.ok(Math.abs(totalRetentionPercent(25.506,[{id:'extra-3dp',label:'Adicional',percentage:1.234}])-26.74)<1e-9,'Tolerância apenas para representação binária do percentual; centavos permanecem exatos');
 assert.equal(totalRetentionPercent(0,[{id:'fraction',label:'Fração',percentage:25.506}]),25.506);
 assert.ok(validateRetentionBreakdown(10,[{id:'excess-precision',label:'Inválido',percentage:1.2345}]));
 assert.equal(validateRetentionBreakdown(75,[{id:'limit',label:'Limite',percentage:25.001}])!==undefined,true);

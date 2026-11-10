@@ -46,5 +46,5 @@ assert.match(client,/health\.release!==ZOHO_KEY_LOOKUP_RELEASE/,
 const workflow=readFileSync('.github/workflows/deploy-zoho-worker.yml','utf8');
 assert.match(workflow,/workflow_dispatch:/);
 assert.match(workflow,/PUBLICAR_FLOWTASK_ZOHO/);
-assert.match(workflow,/zoho-key-lookup-2026-11-09-v2/);
+assert.match(workflow,/zoho-first-empty-row-2026-11-10-v3/);
 console.log('Zoho: erro 2895 diagnosticado; busca alternativa read-only, Chave única e linha física confirmada, sem preencher outra venda.');

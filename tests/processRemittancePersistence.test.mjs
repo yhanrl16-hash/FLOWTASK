@@ -9,6 +9,8 @@ const reconciliationModule={exports:{}};
 new Function('module','exports',compile('src/utils/processFieldReconciliation.ts'))(reconciliationModule,reconciliationModule.exports);
 const commentDeletionModule={exports:{}};
 new Function('module','exports',compile('src/utils/deleteProcessComment.ts'))(commentDeletionModule,commentDeletionModule.exports);
+const stageCommentModule={exports:{}};
+new Function('module','exports',compile('src/utils/stageTransitionComment.ts'))(stageCommentModule,stageCommentModule.exports);
 let rows=new Map(),writes=[],reads=0,failWrites=false;
 const fire={collection:()=>({}),doc:(_collection,id)=>({id}),runTransaction:async(_db,callback)=>{
  const staged=[];
@@ -18,7 +20,7 @@ const fire={collection:()=>({}),doc:(_collection,id)=>({id}),runTransaction:asyn
  return result;
 }};
 const mod={exports:{}};
-const require=id=>id==='./processIdentity'?{}:id==='../utils/processIdentity'?{standardTaskName:t=>t.taskName}:id==='firebase/firestore'?fire:id==='./accountAccess'?{accessDb:{}}:id==='./accessPolicy'?{canEditProcess:actor=>actor.active}:id==='../utils/processRemittance'?helpers:id==='../utils/deleteProcessComment'?commentDeletionModule.exports:id==='../utils/processFieldReconciliation'?reconciliationModule.exports:id==='../utils/sla'?{SLA_MS:48*60*60*1000}:(()=>{throw Error(id)})();
+const require=id=>id==='./processIdentity'?{}:id==='../utils/processIdentity'?{standardTaskName:t=>t.taskName}:id==='firebase/firestore'?fire:id==='./accountAccess'?{accessDb:{}}:id==='./accessPolicy'?{canEditProcess:actor=>actor.active}:id==='../utils/processRemittance'?helpers:id==='../utils/stageTransitionComment'?stageCommentModule.exports:id==='../utils/deleteProcessComment'?commentDeletionModule.exports:id==='../utils/processFieldReconciliation'?reconciliationModule.exports:id==='../utils/sla'?{SLA_MS:48*60*60*1000}:(()=>{throw Error(id)})();
 new Function('module','exports','require',compile('src/services/sharedProcesses.ts'))(mod,mod.exports,require);
 const actor={id:'uid',name:'Operador',active:true};
 const base=id=>({id,processNumber:id,clientName:'Nome atualizado no servidor',auditLogs:[],currentStageId:'andamento',department:'Origem',distratoData:{totalToReceive:500}});
