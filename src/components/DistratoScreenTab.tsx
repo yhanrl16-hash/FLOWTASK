@@ -13,6 +13,9 @@ import {
 } from 'lucide-react';
 import { DistratoScreenData, ProcessTask } from '../types';
 import { calculateDistratoTotals, formatBRL } from '../utils/processCalculations';
+import {AdditionalRetentionFields} from './AdditionalRetentionFields';
+import {totalRetentionPercent} from '../utils/retentionBreakdown';
+import type {RetentionEntry} from '../utils/retentionBreakdown';
 
 interface DistratoScreenTabProps {
   task: ProcessTask;
@@ -46,6 +49,11 @@ export const DistratoScreenTab: React.FC<DistratoScreenTabProps> = ({
   const [discount, setDiscount] = useState<number>(initial.discountAmount || 0);
   const [cession, setCession] = useState<number>(initial.assignmentOfRightsAmount || 0);
   const [retentionPct, setRetentionPct] = useState<number>(initial.retentionPercentage ?? 0);
+  const [retentionEntries,setRetentionEntries]=useState<RetentionEntry[]>(initial.retentionEntries||[]);
+  const retentionTotalPct=totalRetentionPercent(retentionPct,retentionEntries);
+  const updatePrimaryRetention=(percent:number)=>{
+    if(Number.isFinite(totalRetentionPercent(percent,retentionEntries)))setRetentionPct(percent);
+  };
   const [outstandingIptu, setOutstandingIptu] = useState<number>(initial.outstandingIptuAmount ?? 0);
   const [outstandingSaleCosts, setOutstandingSaleCosts] = useState<number>(initial.outstandingSaleCostsAmount ?? 0);
   const [notes, setNotes] = useState<string>(initial.distratoNotes || '');
@@ -60,6 +68,7 @@ export const DistratoScreenTab: React.FC<DistratoScreenTabProps> = ({
     discountAmount: discount,
     assignmentOfRightsAmount: cession,
     retentionPercentage: retentionPct,
+    retentionEntries,
     outstandingIptuAmount: outstandingIptu,
     outstandingSaleCostsAmount: outstandingSaleCosts,
   });
@@ -75,6 +84,7 @@ export const DistratoScreenTab: React.FC<DistratoScreenTabProps> = ({
       assignmentOfRightsAmount: cession,
       totalPaidAmount: totals.totalPaidAmount,
       retentionPercentage: retentionPct,
+    retentionEntries,
       outstandingIptuAmount: outstandingIptu,
       outstandingSaleCostsAmount: outstandingSaleCosts,
       outstandingDebtAmount: totals.outstandingDebtAmount,
@@ -174,7 +184,7 @@ export const DistratoScreenTab: React.FC<DistratoScreenTabProps> = ({
         <div className="bg-white rounded-xl border border-amber-200 p-4 shadow-xs bg-gradient-to-br from-amber-50/40 to-white">
           <div className="flex items-center justify-between mb-2">
             <span className="text-xs font-medium text-amber-800 uppercase tracking-wider">
-              Retenção ({retentionPct}%)
+              Retenção ({retentionTotalPct}%)
             </span>
             <div className="w-8 h-8 rounded-lg bg-amber-100 text-amber-700 flex items-center justify-center">
               <Percent className="w-4 h-4" />
@@ -184,7 +194,7 @@ export const DistratoScreenTab: React.FC<DistratoScreenTabProps> = ({
             {clickable(totals.calculatedRetentionAmount,'retenção','retention','- ')}
           </div>
           <p className="text-xs text-amber-700/80 mt-1">
-            Retenção de {retentionPct}% aplicada sobre o total pago
+            Retenção de {retentionTotalPct}% aplicada sobre o total pago
           </p>
         </div>
 
@@ -213,7 +223,7 @@ export const DistratoScreenTab: React.FC<DistratoScreenTabProps> = ({
           <span>Distribuição Financeira do Distrato</span>
           <span>
             {totals.totalPaidAmount > 0
-              ? `${(100 - retentionPct).toFixed(1)}% Restituir / ${retentionPct}% Retenção`
+              ? `${(100 - retentionTotalPct).toFixed(1)}% Restituir / ${retentionTotalPct}% Retenção`
               : 'Sem valores'}
           </span>
         </div>
@@ -225,7 +235,7 @@ export const DistratoScreenTab: React.FC<DistratoScreenTabProps> = ({
           />
           <div
             className="bg-amber-500 transition-all duration-300 relative group"
-            style={{ width: `${Math.min(100, retentionPct)}%` }}
+            style={{ width: `${Math.min(100, retentionTotalPct)}%` }}
             title={`Retenção: ${formatBRL(totals.calculatedRetentionAmount)}`}
           />
         </div>
@@ -367,7 +377,7 @@ export const DistratoScreenTab: React.FC<DistratoScreenTabProps> = ({
               max="100"
               step="1"
               value={retentionPct}
-              onChange={(e) => setRetentionPct(parseFloat(e.target.value) || 0)}
+              onChange={(e) => updatePrimaryRetention(parseFloat(e.target.value) || 0)}
               className="w-full h-2 bg-slate-200 rounded-lg appearance-none cursor-pointer accent-indigo-600"
             />
 
@@ -378,7 +388,7 @@ export const DistratoScreenTab: React.FC<DistratoScreenTabProps> = ({
                 <button
                   key={pct}
                   type="button"
-                  onClick={() => setRetentionPct(pct)}
+                  onClick={() => updatePrimaryRetention(pct)}
                   className={`px-2.5 py-1 text-xs rounded-md font-medium border transition ${
                     retentionPct === pct
                       ? 'bg-indigo-600 text-white border-indigo-600 shadow-xs'
@@ -391,6 +401,7 @@ export const DistratoScreenTab: React.FC<DistratoScreenTabProps> = ({
             </div>
           </div>
 
+          <AdditionalRetentionFields primary={retentionPct} entries={retentionEntries} onEntries={setRetentionEntries} totalPaid={totals.totalPaidAmount}/>
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <label id={'distrato-iptu-'+task.id} tabIndex={-1} className="scroll-mt-24 text-xs font-semibold text-slate-700">IPTU em aberto (R$)
               <input type="number" min="0" step="0.01" value={outstandingIptu}
@@ -409,7 +420,7 @@ export const DistratoScreenTab: React.FC<DistratoScreenTabProps> = ({
               <span className="font-semibold">{clickable(totals.totalPaidAmount,'total pago','paid')}</span>
             </div>
             <div className="flex justify-between text-amber-700 font-medium">
-              <span>Retenção ({retentionPct}%):</span>
+              <span>Retenção ({retentionTotalPct}%):</span>
               <span>{clickable(totals.calculatedRetentionAmount,'retenção','retention','- ')}</span>
             </div>
             <div className="flex justify-between text-rose-700"><span>IPTU em aberto:</span><span>{clickable(outstandingIptu,'IPTU em aberto','iptu','- ')}</span></div>
