@@ -471,6 +471,7 @@ export const EditProcessModal: React.FC<EditProcessModalProps> = ({
     }
 
     const distratoData: DistratoScreenData = {
+      ...initDistrato, // Preserva campos financeiros legados não editados nesta tela.
       paidPrincipalAmount: principal,
       contractInterestAmount: interest,
       monetaryCorrectionAmount: correction,
