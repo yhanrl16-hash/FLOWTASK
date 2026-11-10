@@ -6,6 +6,8 @@ import {calculateDistratoTotals} from '../src/utils/processCalculations';
 import {buildFinancialSummary} from '../src/utils/financialSummary';
 import {AdditionalRetentionFields} from '../src/components/AdditionalRetentionFields';
 import {RetentionPercentageInput} from '../src/components/RetentionPercentageInput';
+import {DistratoScreenTab} from '../src/components/DistratoScreenTab';
+import type {ProcessTask} from '../src/types';
 
 const rows=[
  {id:'contractual',label:'Penalidade contratual',percentage:10.25},
@@ -33,4 +35,10 @@ assert.match(html,/Retenção total: 35,00%/);
 assert.match(html,/Porcentagem da retenção 2/);
 const single=renderToStaticMarkup(<RetentionPercentageInput value={20} onChange={()=>{}}/>);
 assert.match(single,/data-collab-field="distrato.retentionPercentage"/);
+const detailTask={id:'retention-process',processNumber:'RET-2026-1',category:'Distrato Unilateral',
+ distratoData:{...initial,...combined,retentionEntries:rows}
+} as unknown as ProcessTask;
+const detailHtml=renderToStaticMarkup(<DistratoScreenTab task={detailTask} canEdit={true} onUpdateDistrato={()=>{}}/>);
+assert.match(detailHtml,/Adicionar percentual de retenção/,'Dedicated process screen must keep editing extra percentages');
+assert.match(detailHtml,/Retenção \\(35%\\)/,'Dedicated process screen shows combined rate, not the old primary rate');
 console.log('Retenção múltipla: compatibilidade, percentuais distintos, centavos, limites e campos OK.');
