@@ -1024,7 +1024,7 @@ export const NewProcessModal: React.FC<NewProcessModalProps> = ({
                 onChange={(e) => {const value=parseFloat(e.target.value)||0;if(Number.isFinite(totalRetentionPercent(value,retentionEntries)))setRetentionPct(value);}}
                 className="w-full h-2 bg-slate-200 rounded-lg appearance-none cursor-pointer accent-indigo-600"
               />
-              <AdditionalRetentionFields primary={retentionPct} onPrimary={setRetentionPct} entries={retentionEntries} onEntries={setRetentionEntries} totalPaid={distratoTotals.totalPaidAmount}/>
+              <AdditionalRetentionFields primary={retentionPct} entries={retentionEntries} onEntries={setRetentionEntries} totalPaid={distratoTotals.totalPaidAmount}/>
               <div className="grid grid-cols-1 sm:grid-cols-3 gap-2 mt-3 pt-2 border-t border-slate-200 text-xs">
                 <div>
                   <span className="text-slate-500">Total Pago:</span>
@@ -1046,7 +1046,7 @@ export const NewProcessModal: React.FC<NewProcessModalProps> = ({
           {category==='Distrato Bilateral'&&<div className="rounded-xl border border-slate-200 bg-white p-4">
             <h3 className="mb-2 text-sm font-bold text-slate-900">Retenções contratuais — Distrato Bilateral</h3>
             <RetentionPercentageInput value={retentionPct} onChange={value=>{if(Number.isFinite(totalRetentionPercent(value,retentionEntries)))setRetentionPct(value);}}/>
-            <AdditionalRetentionFields primary={retentionPct} onPrimary={setRetentionPct} entries={retentionEntries} onEntries={setRetentionEntries} totalPaid={distratoTotals.totalPaidAmount}/>
+            <AdditionalRetentionFields primary={retentionPct} entries={retentionEntries} onEntries={setRetentionEntries} totalPaid={distratoTotals.totalPaidAmount}/>
           </div>}
           {/* 4. ESPECÍFICO: SE ACORDO JURÍDICO (Cancelamento sob Acordo Judicial) */}
           {category === 'Acordo Jurídico' && (
