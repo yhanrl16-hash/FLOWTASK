@@ -20,7 +20,7 @@ export function watchSharedProcesses(next:(tasks:ProcessTask[])=>void,fail:(erro
   }));
  },fail);
 }
-export async function saveSharedProcess(task:ProcessTask, existing=false, actor=task.currentAssignee||'Cadastro',baseline?:ProcessTask){
+export async function saveSharedProcess(task:ProcessTask, existing=false, actor=task.currentAssignee||'Cadastro',baseline?:ProcessTask,confirmedLocalIptuRows:ReadonlySet<string>=new Set()){
  const payload={task:clean(task),updatedAt:new Date().toISOString()};
  if(existing){
   // A stale editor cannot erase a remittance committed by another session.
@@ -33,7 +33,11 @@ export async function saveSharedProcess(task:ProcessTask, existing=false, actor=
    // Cada sessão aplica SOMENTE os campos que editou a partir do snapshot lido.
    // Valores financeiros atualizados por outro dispositivo nunca são substituídos
    // por uma cópia antiga de Simulação, Distrato, Revisão ou Cancelamento ADM.
-   const reconciled=baseline?reconcileProcessFields(baseline,payload.task,current):payload.task;
+   const locallyPreferredRows=new Set<string>();
+   const reconciled=baseline?reconcileProcessFields(baseline,payload.task,current,{
+    confirmedLocalIptuRows,
+    onConfirmedIptuConflict:id=>locallyPreferredRows.add(id),
+   }):payload.task;
    const deletedCommentIds=[...new Set([...(current.deletedCommentIds||[]),...(payload.task.deletedCommentIds||[])])];
    const incomingComments=baseline
     ?{...payload.task,comments:reconcileProcessComments(
@@ -48,11 +52,21 @@ export async function saveSharedProcess(task:ProcessTask, existing=false, actor=
    const seenAudits=new Set<string>();
    const auditLogs=[...(payload.task.auditLogs||[]),...(current.auditLogs||[])]
     .filter(row=>{if(seenAudits.has(row.id))return false;seenAudits.add(row.id);return true;});
+   // Register each explicitly confirmed financial overwrite in the existing audit trail.
+   const conflictAudits=[...locallyPreferredRows].map(id=>{
+    const before=(current.adminCancellationData?.iptuRevenueItems||[]).find(item=>item.id===id);
+    const after=(reconciled.adminCancellationData?.iptuRevenueItems||[]).find(item=>item.id===id);
+    return {id:crypto.randomUUID(),taskId:task.id,processNumber:task.processNumber,
+     timestamp:new Date().toISOString(),user:actor,action:'Conciliação manual de IPTU',
+     previousValue:before?JSON.stringify(before):'(ausente)',
+     newValue:after?JSON.stringify(after):'(excluído)',
+     details:'Conflito por lançamento '+id+'; edição local confirmada pelo usuário; versão Firestore relida em transação.'};
+   });
    const result=clean({...reconciled,...preserveCompletion,
     taskName:current.taskName,processNumber:current.processNumber,
     standardProcessNumber:current.standardProcessNumber,workflowParticipants:current.workflowParticipants,
     ...(serverRemittances.length?{remittances:serverRemittances}:{}),
-    ...commentUpdates,auditLogs});
+    ...commentUpdates,auditLogs:[...conflictAudits,...auditLogs]});
    tx.update(ref,{...payload,task:result});
    return result;
   });
