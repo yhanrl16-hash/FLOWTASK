@@ -24,7 +24,8 @@ import {
   Palette,
 } from 'lucide-react';
 import { ProcessTask, Stage, User } from '../types';
-import { isTaskSlaExempt, calculateSLA, formatDuration, isTaskClosed, isTaskCompletedOrFinal, isTaskCanceled } from '../utils/sla';
+import { isTaskSlaExempt, calculateProcessSLA, formatDuration, isTaskCompletedOrFinal, isTaskCanceled } from '../utils/sla';
+import {getProcessesInNavigationGroup} from '../utils/processNavigationCounts';
 import { Plus, FileSpreadsheet, RotateCcw } from 'lucide-react';
 import {
   validateInspectionPhotoDate,
@@ -93,16 +94,14 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
   const [selectedChartBar,setSelectedChartBar]=useState<number|null>(null);
   const totalTasks = tasks.length;
   const emConferenciaCount = tasks.filter((t) => t.currentStageId === 'stage-2').length;
-  const emAprovacaoCount = tasks.filter((t) => {
-    const st = stages.find((s) => s.id === t.currentStageId);
-    return Boolean(st?.isApprovalStage || ['stage-5', 'stage-6'].includes(t.currentStageId));
-  }).length;
-  const aguardandoPagamentoCount = tasks.filter((t) => {
-    const st = stages.find((s) => s.id === t.currentStageId);
-    return Boolean(st?.isPaymentStage || t.currentStageId === 'stage-8');
-  }).length;
+  // Os KPIs de grupos contam os mesmos processos das abas laterais e listas,
+  // inclusive etapas personalizadas ou associadas a mais de uma aba.
+  const emAprovacaoCount = getProcessesInNavigationGroup(tasks,stages,'approvals').length;
+  const aguardandoPagamentoCount = getProcessesInNavigationGroup(tasks,stages,'payments').length;
   const pagamentoEmAndamentoCount = tasks.filter((t) => t.currentStageId === 'stage-9').length;
-  const finalizadosCount = tasks.filter((t) => isTaskCompletedOrFinal(t.currentStageId, stages)).length;
+  const finalizadosCount = getProcessesInNavigationGroup(tasks,stages,'completed').length;
+  // Participar da aba Finalizados não equivale necessariamente a estar concluído.
+  const emEtapaFinalCount=tasks.filter(t=>isTaskCompletedOrFinal(t.currentStageId,stages)).length;
   const canceladosCount = tasks.filter((t) => isTaskCanceled(t.currentStageId, stages)).length;
 
   let dentroDoPrazo = 0;
@@ -116,7 +115,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
     const isCompleted = isTaskSlaExempt(t, stages);
     if (isCompleted) return;
 
-    const sla = calculateSLA(t.currentStageStartedAt, now);
+    const sla = calculateProcessSLA(t, stages, now);
     if (sla.isOverdue) {
       vencidos++;
       if (sla.delayMs >= 24 * 60 * 60 * 1000) vencidos24h++;
@@ -146,7 +145,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
       const isCompleted = isTaskCompletedOrFinal(t.currentStageId, stages);
       const isCanceled = isTaskCanceled(t.currentStageId, stages);
       const slaActive = !isTaskSlaExempt(t,stages);
-      const sla = calculateSLA(t.currentStageStartedAt, now);
+      const sla = calculateProcessSLA(t, stages, now);
 
       if (isCompleted) {
         finalizadasCount++;
@@ -181,12 +180,12 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
     .filter((t) => {
       const isCompleted = isTaskSlaExempt(t, stages);
       if (isCompleted) return false;
-      const sla = calculateSLA(t.currentStageStartedAt, now);
+      const sla = calculateProcessSLA(t, stages, now);
       return sla.isOverdue || sla.remainingMs < 4 * 60 * 60 * 1000;
     })
     .sort((a, b) => {
-      const slaA = calculateSLA(a.currentStageStartedAt, now);
-      const slaB = calculateSLA(b.currentStageStartedAt, now);
+      const slaA = calculateProcessSLA(a, stages, now);
+      const slaB = calculateProcessSLA(b, stages, now);
       return slaA.remainingMs - slaB.remainingMs;
     });
 
@@ -242,7 +241,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
         {([
           {id:'kpi-total' as const,label:'Processos cadastrados',value:totalTasks,color:'#f2c46d',icon:Layers},
           {id:'kpi-active' as const,label:'Em andamento',value:activeCount,color:'#50d6af',icon:Clock},
-          {id:'kpi-completed' as const,label:'Concluídos',value:finalizadosCount,color:'#579bff',icon:CheckCircle2},
+          {id:'kpi-completed' as const,label:'Na aba Finalizados',value:finalizadosCount,color:'#579bff',icon:CheckCircle2},
           {id:'kpi-overdue' as const,label:'SLA vencido',value:vencidos,color:'#a78bfa',icon:AlertOctagon}
         ]).map(card=><div className="ft-glass-kpi ft-dashboard-color-card" {...cardColorProps(card.id)} key={card.label}><div className="ft-glass-kpi-label"><card.icon size={20} color={card.color}/><span>{card.label}</span></div><strong>{card.value.toLocaleString('pt-BR')}</strong><span className="ft-glass-kpi-foot">Dados atuais dos processos</span></div>)}
       </div>
@@ -256,7 +255,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
         </section>
         <section {...cardColorProps('panel-today')} className="ft-glass-card ft-glass-today ft-dashboard-color-card">
           <div className="ft-glass-title"><div><h2>Prioridades de hoje</h2><p>SLA das tarefas ativas</p></div><Clock size={19}/></div>
-          {urgentTasks.length===0?<p className="ft-glass-empty">Nenhum processo urgente no momento.</p>:urgentTasks.slice(0,4).map(task=><button key={task.id} type="button" onClick={()=>onOpenTask(task)} className="ft-glass-activity"><span className="ft-glass-activity-indicator"/><span><strong>{task.taskName||task.processNumber}</strong><small>{task.processNumber} · {calculateSLA(task.currentStageStartedAt,now).isOverdue?'Vencido':'Prazo próximo'}</small></span><ArrowRight size={15}/></button>)}
+          {urgentTasks.length===0?<p className="ft-glass-empty">Nenhum processo urgente no momento.</p>:urgentTasks.slice(0,4).map(task=><button key={task.id} type="button" onClick={()=>onOpenTask(task)} className="ft-glass-activity"><span className="ft-glass-activity-indicator"/><span><strong>{task.taskName||task.processNumber}</strong><small>{task.processNumber} · {calculateProcessSLA(task,stages,now).isOverdue?'Vencido':'Prazo próximo'}</small></span><ArrowRight size={15}/></button>)}
         </section>
       </div>
       <div className="ft-glass-secondary-grid">
@@ -578,7 +577,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
         </div>
 
         <div
-          onClick={() => onNavigateToFilter('stage', 'stage-5')}
+          onClick={() => onNavigateToFilter('group', 'approvals')}
           {...cardColorProps('status-approval')}
           className="ft-dashboard-color-card ft-theme-panel bg-white border border-purple-200 rounded-xl p-3.5 shadow-xs cursor-pointer hover:border-purple-400 transition"
         >
@@ -588,13 +587,13 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
         </div>
 
         <div
-          onClick={() => onNavigateToFilter('stage', 'stage-8')}
+          onClick={() => onNavigateToFilter('group', 'payments')}
           {...cardColorProps('status-awaiting-payment')}
           className="ft-dashboard-color-card ft-theme-panel bg-white border border-sky-200 rounded-xl p-3.5 shadow-xs cursor-pointer hover:border-sky-400 transition"
         >
-          <div className="text-xs text-sky-700 font-medium">Ag. Pagamento</div>
+          <div className="text-xs text-sky-700 font-medium">Controle de Pagamento</div>
           <div className="text-xl font-bold text-sky-800 mt-1">{aguardandoPagamentoCount}</div>
-          <div className="text-[10px] text-sky-600/70 mt-0.5">Boleto / PIX / TED</div>
+          <div className="text-[10px] text-sky-600/70 mt-0.5">Na aba de pagamentos</div>
         </div>
 
         <div
@@ -608,13 +607,13 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
         </div>
 
         <div
-          onClick={() => onNavigateToFilter('stage', 'stage-11')}
+          onClick={() => onNavigateToFilter('group', 'completed')}
           {...cardColorProps('status-done')}
           className="ft-dashboard-color-card ft-theme-panel bg-white border border-emerald-200 rounded-xl p-3.5 shadow-xs cursor-pointer hover:border-emerald-400 transition"
         >
           <div className="text-xs text-emerald-700 font-medium">Finalizados</div>
           <div className="text-xl font-bold text-emerald-800 mt-1">{finalizadosCount}</div>
-          <div className="text-[10px] text-emerald-600/70 mt-0.5">Concluídos com sucesso</div>
+          <div className="text-[10px] text-emerald-600/70 mt-0.5">{emEtapaFinalCount===finalizadosCount?'Etapas finais':'Etapas finais: '+emEtapaFinalCount+' · Agrupados: '+finalizadosCount}</div>
         </div>
 
         <div
@@ -654,7 +653,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
           ) : (
             <div className="divide-y divide-slate-100">
               {urgentTasks.map((t) => {
-                const sla = calculateSLA(t.currentStageStartedAt, now);
+                const sla = calculateProcessSLA(t, stages, now);
                 const currentStage = stages.find((s) => s.id === t.currentStageId);
                 return (
                   <div
