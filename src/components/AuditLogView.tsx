@@ -1,3 +1,4 @@
+import {auditProcessTarget} from '../utils/auditProcessTarget';
 import {SearchableSelect} from './SearchableSelect';
 import React, { useState } from 'react';
 import { ShieldCheck, Search } from 'lucide-react';
@@ -9,9 +10,10 @@ interface AuditLogViewProps {
   tasks: ProcessTask[];
   sharedEvents?: AuditEvent[];
   archivedProcesses?: ArchivedProcess[];
+  onOpenTask?: (task:ProcessTask)=>void;
 }
 
-export const AuditLogView: React.FC<AuditLogViewProps> = ({ tasks, sharedEvents=[], archivedProcesses=[] }) => {
+export const AuditLogView: React.FC<AuditLogViewProps> = ({ tasks, sharedEvents=[], archivedProcesses=[], onOpenTask }) => {
   const [searchQuery, setSearchQuery] = useState('');
   const [filterAction, setFilterAction] = useState('');
   const [tab,setTab]=useState<'events'|'deleted'>('events');
@@ -22,6 +24,7 @@ export const AuditLogView: React.FC<AuditLogViewProps> = ({ tasks, sharedEvents=
     t.auditLogs.forEach((aud) => {
       allLogs.push({
         ...aud,
+        taskId: t.id,
         processNumber: t.processNumber,
         taskName: t.taskName,
       });
@@ -117,13 +120,25 @@ export const AuditLogView: React.FC<AuditLogViewProps> = ({ tasks, sharedEvents=
                   </td>
                 </tr>
               ) : (
-                filteredLogs.map((log) => (
-                  <tr key={log.id} className="hover:bg-slate-50 transition">
+                filteredLogs.map((log) => {
+                  const target=onOpenTask?auditProcessTarget(log,tasks):null;
+                  return <tr key={log.id} className="hover:bg-slate-50 transition">
                     <td className="py-3 px-3.5 font-mono text-[11px] text-slate-500 whitespace-nowrap">
                       {formatDateTime(log.timestamp)}
                     </td>
                     <td className="py-3 px-3.5 font-mono font-bold text-indigo-700 whitespace-nowrap">
-                      {log.processNumber || '-'}
+                      {target ? (
+                        <button type="button"
+                          aria-label={`Abrir processo ${log.processNumber||target.processNumber}`}
+                          title="Abrir detalhes do processo"
+                          onClick={()=>onOpenTask?.(target)}
+                          className="rounded font-mono font-bold text-indigo-700 underline underline-offset-2 hover:text-indigo-950 focus-visible:outline focus-visible:outline-2 focus-visible:outline-indigo-600">
+                          {log.processNumber||target.processNumber}
+                        </button>
+                      ) : (
+                        <span title={log.taskId||log.processNumber?'Processo não disponível na lista atual ou referência não única':'Registro sem vínculo de processo'}
+                          className="text-slate-500">{log.processNumber||'-'}</span>
+                      )}
                     </td>
                     <td className="py-3 px-3.5 font-semibold text-slate-900 whitespace-nowrap">
                       {log.user}
@@ -139,8 +154,8 @@ export const AuditLogView: React.FC<AuditLogViewProps> = ({ tasks, sharedEvents=
                     <td className="py-3 px-3.5 text-slate-900 font-medium max-w-[300px] truncate" title={log.newValue || log.details}>
                       {log.newValue || log.details || '-'}
                     </td>
-                  </tr>
-                ))
+                  </tr>;
+                })
               )}
             </tbody>
           </table>
