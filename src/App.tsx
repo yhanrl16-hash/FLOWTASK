@@ -14,7 +14,8 @@ import {appendGeneratedCommentBatch} from './utils/generatedCommentBatch';
 import {resolveSimulationTab} from './utils/simulationNavigation';
 import type {SimulationTab} from './utils/simulationNavigation';
 import { processNumberExists } from './utils/processNumber';
-import {getMyPendingTasks, isRoutedTo} from './utils/myPendingTasks';
+import {getMyPendingTasks} from './utils/myPendingTasks';
+import {getProcessesInNavigationGroup,getOverdueProcesses,type ProcessNavigationGroup} from './utils/processNavigationCounts';
 import { canEditProcess, authorizeProcessAction } from './services/accessPolicy';
 import {AccessGate,useAccess} from './components/AccessGate';
 import {AccountManagementView} from './components/AccountManagementView';
@@ -35,7 +36,7 @@ import {
   INITIAL_TASKS,
   INITIAL_NOTIFICATIONS,
 } from './data/mockData';
-import { calculateSLA, SLA_MS, isTaskSlaExempt, isStageAfterApproval, isTaskClosed, isTaskCompletedOrFinal } from './utils/sla';
+import { SLA_MS, isTaskSlaExempt, isStageAfterApproval, isTaskClosed } from './utils/sla';
 import { Navbar } from './components/Navbar';
 import { Sidebar, NavView } from './components/Sidebar';
 import {FlowchartsView} from './components/FlowchartsView';
@@ -1119,7 +1120,11 @@ export function App() {
   };
 
   const handleNavigateToFilter = (filterType: string, value: string) => {
-    if (filterType === 'stage') {
+    // Cards agregados abrem exatamente a mesma aba/coleção dos badges laterais.
+    if (filterType === 'group' && ['approvals','payments','completed','archive'].includes(value)) {
+      setCustomFilter(undefined);
+      setCurrentView(value as ProcessNavigationGroup);
+    } else if (filterType === 'stage') {
       setCustomFilter({ key: 'stage', value });
       setCurrentView('all_tasks');
     } else if (filterType === 'sla') {
@@ -1265,11 +1270,7 @@ export function App() {
           {currentView === 'overdue' && (
             <ProcessListView
               onForwardProcesses={canEditProcess(currentUser)?handleForwardProcesses:undefined}
-              tasks={tasks.filter((t) => {
-                if (isTaskSlaExempt(t, stages)) return false;
-                const sla = calculateSLA(t.currentStageStartedAt, now, false, t.slaPause);
-                return sla.isOverdue;
-              })}
+              tasks={getOverdueProcesses(tasks,stages,now)}
               stages={stages}
               users={users}
               now={now}
@@ -1285,10 +1286,7 @@ export function App() {
           {currentView === 'approvals' && (
             <ProcessListView
               onForwardProcesses={canEditProcess(currentUser)?handleForwardProcesses:undefined}
-              tasks={tasks.filter((t) => {
-                const st = stages.find((s) => s.id === t.currentStageId);
-                return st?.sidebarGroups?.length ? st.sidebarGroups.includes('approvals') : st?.sidebarGroup ? st.sidebarGroup === 'approvals' : Boolean(st?.isApprovalStage || ['stage-5', 'stage-6'].includes(t.currentStageId));
-              })}
+              tasks={getProcessesInNavigationGroup(tasks,stages,'approvals')}
               stages={stages}
               users={users}
               now={now}
@@ -1304,10 +1302,7 @@ export function App() {
           {currentView === 'payments' && (
             <ProcessListView
               onForwardProcesses={canEditProcess(currentUser)?handleForwardProcesses:undefined}
-              tasks={tasks.filter((t) => {
-                const st = stages.find((s) => s.id === t.currentStageId);
-                return isRoutedTo(t, 'payments') || (st?.sidebarGroups?.length ? st.sidebarGroups.includes('payments') : st?.sidebarGroup ? st.sidebarGroup === 'payments' : Boolean(st?.isPaymentStage || ['stage-8', 'stage-9', 'stage-10'].includes(t.currentStageId) || t.hasPayment));
-              })}
+              tasks={getProcessesInNavigationGroup(tasks,stages,'payments')}
               stages={stages}
               users={users}
               now={now}
@@ -1323,7 +1318,7 @@ export function App() {
           {currentView === 'completed' && (
             <ProcessListView
               onForwardProcesses={canEditProcess(currentUser)?handleForwardProcesses:undefined}
-              tasks={tasks.filter((t) => { const stage=stages.find(s=>s.id===t.currentStageId);return stage?.sidebarGroups?.length ? stage.sidebarGroups.includes('completed') : stage?.sidebarGroup ? stage.sidebarGroup==='completed' : isTaskCompletedOrFinal(t.currentStageId, stages); })}
+              tasks={getProcessesInNavigationGroup(tasks,stages,'completed')}
               stages={stages}
               users={users}
               now={now}
@@ -1340,7 +1335,7 @@ export function App() {
             <ProcessListView
               enableArchiveReport
               onForwardProcesses={canEditProcess(currentUser)?handleForwardProcesses:undefined}
-              tasks={tasks.filter(t=>t.isArchived || isRoutedTo(t, 'archive') || (()=>{const stage=stages.find(stage=>stage.id===t.currentStageId);return stage?.sidebarGroups?.length?stage.sidebarGroups.includes('archive'):stage?.sidebarGroup==='archive'})())}
+              tasks={getProcessesInNavigationGroup(tasks,stages,'archive')}
               stages={stages}
               users={users}
               now={now}
