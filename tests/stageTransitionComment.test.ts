@@ -27,8 +27,13 @@ assert.equal(edited[1],manual,'Editar a sugestão não substitui comentários an
 assert.equal(automaticStageTransitionComment('history-edit','Aprovação',actor,timestamp,editedText).content,editedText);
 const app=readFileSync('src/App.tsx','utf8');
 const bulk=readFileSync('src/services/sharedProcesses.ts','utf8');
-assert.match(app,/appendStageTransitionComment\(task,newHistoryEntry\.id,newStage\.name,currentUser,nowIso\)/,'Transição individual registra comentário automático');
+assert.ok(app.includes('appendStageTransitionComment(task,newHistoryEntry.id,newStage.name,currentUser,nowIso,comment)'), 'Transição individual salva o texto do campo editável');
+assert.ok(!app.includes('content: `[Movimentação para'), 'Não duplica o comentário em outra entrada');
+const modal=readFileSync('src/components/StageChangeModal.tsx','utf8');
+assert.ok(modal.includes('const [comment, setComment] = useState(() =>'), 'Sugestão preenchida no próprio campo');
+assert.ok(modal.includes('setComment(e.target.value);setCommentEdited(true)'), 'Permite edição manual do comentário');
+assert.ok(!modal.includes('Comentário automático que será registrado'), 'Não cria caixa de prévia paralela');
 assert.match(bulk,/comments:appendStageTransitionComment\(task,change\.id,destination\.name,actor,nowIso\)/,'Transição em lote registra comentário na mesma transação do Firestore');
-assert.match(app,/if \(comment\.trim\(\)\)/,'Observações individuais opcionais permanecem preservadas');
+assert.ok(modal.includes('if (!comment.trim())'), 'Não confirma encaminhamento com comentário vazio');
 assert.match(bulk,/if\(task\.currentStageId===destination\.id\)throw/,'Não comentar sem mudança efetiva de etapa');
 console.log('Comentários de transição: destino real, edição manual, integridade, idempotência e lote OK.');
