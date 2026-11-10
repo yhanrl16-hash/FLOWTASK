@@ -1943,14 +1943,33 @@ export const CancelamentoAdminTab: React.FC<CancelamentoAdminTabProps> = ({
   <p className="text-xs font-semibold">Para recalcular por exercício, informe as receitas na tabela. Após conferir, salve o processo.</p>
  </div>}
             <IptuPeriodFields originalPeriodAmount={iptuOriginalPeriodAmount} originalPeriodAsOf={iptuOriginalPeriodAsOf} onOriginalPeriod={(amount,asOf)=>{setIptuOriginalPeriodAmount(amount);setIptuOriginalPeriodAsOf(asOf);}} saleDate={saleDate} onSaleDate={setSaleDate} divisor={iptuDivisor} onDivisor={setIptuDivisor} category={task.category} startDate={iptuStartDate} items={iptuRevenueItems} onStartDate={setIptuStartDate} onItems={setIptuRevenueItems} date={calculationDate} annualBase={iptuBase} rate={iptuRate} onDate={setCalculationDate} onBase={setIptuBase} onRate={setIptuRate} disabled={!canEdit} />
-            <div className="p-3 border border-indigo-200 rounded-lg bg-indigo-50/40 space-y-2">
-               <label className="block text-xs font-semibold text-slate-700">Valor Anual da Taxa de Lixo (R$)</label>
-               <input type="number" min="0" step="0.01" value={wasteFeeAnnual}
-                 onChange={(e) => setWasteFeeAnnual(Math.max(0, Number(e.target.value) || 0))}
-                 className="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg" />
-               <p className="text-xs text-indigo-900">Taxa de lixo proporcional ao período informado: <strong>{formatBRL(wasteFeeCalc.proportionalAmount)}</strong></p>
-               <p className="text-xs text-indigo-900">IPTU proporcional + taxa de lixo proporcional: <strong>{formatBRL(datePropCalc.proportionalAmount + wasteFeeCalc.proportionalAmount)}</strong> (sem taxa administrativa)</p>
-             </div>
+            {/* A taxa de lixo por exercício é cadastrada no quadro de receitas acima.
+                Um valor antigo separado NÃO pode ser apagado ou tornado invisível:
+                manter edição excepcional recolhida, somente quando há dado legado. */}
+            {(wasteFeeAnnual>0||(initial.wasteFeeAnnualAmount??0)>0||(initial.wasteFeeProportionalAmount??0)>0)&&(
+              <details className="rounded-lg border border-amber-300 bg-amber-50/50 p-3">
+                <summary className="cursor-pointer text-xs font-semibold text-amber-950">
+                  Conferir taxa de lixo legada registrada separadamente
+                </summary>
+                <div className="mt-3 space-y-2">
+                  <p className="text-xs text-amber-950">
+                    Este lançamento antigo pode continuar compondo o financeiro. Confira se não existe
+                    o mesmo exercício na tabela de IPTU/LIXO antes de alterá-lo. A migração e a
+                    exclusão de valores históricos não são automáticas.
+                  </p>
+                  <label className="block text-xs font-semibold text-amber-950">
+                    Valor anual legado de lixo (R$)
+                    <input type="number" min="0" step="0.01" value={wasteFeeAnnual}
+                      disabled={!canEdit}
+                      onChange={(event)=>setWasteFeeAnnual(Math.max(0,Number(event.target.value)||0))}
+                      className="mt-1 w-full rounded-lg border border-amber-400 bg-white p-2 text-sm text-slate-950"/>
+                  </label>
+                  <p className="text-xs text-amber-950">
+                    Parcela proporcional legada calculada: {formatBRL(wasteFeeCalc.proportionalAmount)}
+                  </p>
+                </div>
+              </details>
+            )}
 
           </div>
         </div>
