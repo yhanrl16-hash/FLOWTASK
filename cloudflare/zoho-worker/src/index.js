@@ -412,21 +412,30 @@ async function api(request,env,path) {
    // Consulta sem critério para localizar lacunas físicas. A coluna Chave
    // vazia NÃO indica linha livre, e a ausência de row_index não é aceitável.
    const occupied=[];
-   const PAGE=1000,MAX_PAGES=66;
-   for(let start=1,pageNumber=0;pageNumber<MAX_PAGES;pageNumber++,start+=PAGE){
-    const page=await send({method:'worksheet.records.fetch',worksheet_name:worksheet,
-      header_row:String(headerRow),records_start_index:String(start),count:String(PAGE)},1800000);
-    if(!Array.isArray(page.records))throw error(409,'Lista Zoho incompleta.');
-    if(page.records.length>PAGE)throw error(409,'Paginação Zoho inválida.');
-    for(const record of page.records){
-     const index=Number(record.row_index);
-     if(!Number.isInteger(index)||index<=headerRow||index>65536)
-      throw error(409,'Zoho não confirmou o índice físico das linhas; nenhuma alteração.');
-     occupied.push(index);
+   const PAGE=1000,MAX_PAGES=66,BATCH=8;
+   let complete=false;
+   // Oito leituras paralelas por lote, mantendo menos de 120 chamadas/minuto
+   // em planilhas grandes; nada é gravado antes da varredura terminar.
+   for(let pageStart=0;pageStart<MAX_PAGES&&!complete;pageStart+=BATCH){
+    const offsets=Array.from({length:Math.min(BATCH,MAX_PAGES-pageStart)},
+     (_,i)=>1+(pageStart+i)*PAGE);
+    const pages=await Promise.all(offsets.map(start=>send({
+     method:'worksheet.records.fetch',worksheet_name:worksheet,
+     header_row:String(headerRow),records_start_index:String(start),count:String(PAGE)
+    },1800000)));
+    for(const page of pages){
+     if(!Array.isArray(page.records)||page.records.length>PAGE)
+      throw error(409,'Paginação Zoho incompleta ou inválida.');
+     for(const record of page.records){
+      const index=Number(record.row_index);
+      if(!Number.isInteger(index)||index<=headerRow||index>65536)
+       throw error(409,'Zoho não confirmou o índice físico das linhas; nenhuma alteração.');
+      occupied.push(index);
+     }
+     if(page.records.length<PAGE){complete=true;break;}
     }
-    if(page.records.length<PAGE)break;
-    if(pageNumber===MAX_PAGES-1)throw error(409,'Paginação Zoho excedeu o limite seguro.');
    }
+   if(!complete)throw error(409,'A leitura da planilha excedeu o limite seguro; nenhuma linha alterada.');
    const occupiedSet=new Set(occupied);
    let first=0;
    for(let candidate=firstEmptyZohoRow(occupied,headerRow),attempts=0;candidate<=65536&&attempts<80;candidate++){
