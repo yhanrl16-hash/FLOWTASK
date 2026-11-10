@@ -1,3 +1,4 @@
+import {totalRetentionPercent} from './retentionBreakdown';
 import { evaluateOfficialFormula } from '../services/officialFormulaSettings';
 import {
   InstallmentSimulation,
@@ -151,7 +152,8 @@ export function calculateDistratoTotals(
   const addition = Number(data.additionAmount) || 0;
   const discount = Number(data.discountAmount) || 0;
   const cession = Number(data.assignmentOfRightsAmount) || 0;
-  const retentionPct = Math.max(0, Math.min(100, Number(data.retentionPercentage) || 0));
+  const retentionPct = totalRetentionPercent(data.retentionPercentage??0,data.retentionEntries);
+  if(!Number.isFinite(retentionPct))throw new Error('Retenção inválida: soma dos percentuais deve ser de 0% a 100%.');
 
   const totalPaid = Math.max(0, evaluateOfficialFormula('totalPaid', { principal, interest, correction, addition, discount, cession }) ?? 0);
   const retentionVal = evaluateOfficialFormula('retention', { totalPaid, retentionFraction: retentionPct / 100 }) ?? 0;

@@ -1,3 +1,4 @@
+import {totalRetentionPercent} from '../utils/retentionBreakdown';
 import {ProcessCompletionButton} from './ProcessCompletionButton';
 import {zohoStatusLabel} from '../services/zohoSyncStatus';
 import type {ZohoSyncStatus} from '../services/zohoSyncStatus';
@@ -737,7 +738,7 @@ export const ProcessDetailModal: React.FC<ProcessDetailModalProps> = ({
         recordAudit(
           'Tela de Distrato Atualizada',
           undefined,
-          `Total pago: ${distratoData.totalPaidAmount}, Retenção: ${distratoData.retentionPercentage}%`
+          `Total pago: ${distratoData.totalPaidAmount}, Retenção total: ${totalRetentionPercent(distratoData.retentionPercentage,distratoData.retentionEntries)}% (${distratoData.retentionEntries?.length||0} adicionais)`
         ),
         ...task.auditLogs,
       ],
