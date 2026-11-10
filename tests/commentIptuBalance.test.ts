@@ -33,9 +33,9 @@ assert.equal(values['VALOR TOTAL'],'3.888,30');
 assert.equal(values['PARCELAS DESTINADAS AO TITULAR'],'R$ 1.541,78');
 const template=FINANCIAL_COMMENT_TEMPLATES.find(item=>item.id==='4')!.template;
 const rendered=renderProcessFinancialComment(template,values,{hasDueDates:schedule.hasDueDates});
-assert.match(rendered.text,/SALDO DESTINADO AO TITULAR: R\\$ 1\\.541,78/);
-assert.doesNotMatch(rendered.text,/AS DEMAIS PARCELAS: R\\$ 3\\.888,30/);
-assert.match(rendered.text,/PARC\\. 03 DE R\\$ 1\\.541,78/);
+assert.match(rendered.text,/SALDO DESTINADO AO TITULAR: R\$ 1\.541,78/);
+assert.doesNotMatch(rendered.text,/AS DEMAIS PARCELAS: R\$ 3\.888,30/);
+assert.match(rendered.text,/PARC\. 03 DE R\$ 1\.541,78/);
 assert.deepEqual(rendered.missing,[]);
 
 const netSchedule={...task,installmentMaintenance:{
