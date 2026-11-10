@@ -429,7 +429,7 @@ async function api(request,env,path) {
    }
    const occupiedSet=new Set(occupied);
    let first=0;
-   for(let candidate=headerRow+1,attempts=0;candidate<=65536&&attempts<80;candidate++){
+   for(let candidate=firstEmptyZohoRow(occupied,headerRow),attempts=0;candidate<=65536&&attempts<80;candidate++){
     if(occupiedSet.has(candidate))continue;
     attempts++;
     const rows=await rangeRead(candidate,candidate,lastCol);
@@ -452,7 +452,9 @@ async function api(request,env,path) {
    const rightmost=Math.max(...indexedValues.keys());
    const csv=Array.from({length:rightmost},(_,index)=>{
     const value=indexedValues.get(index+1)||'';
-    return '"'+String(value).replace(/"/g,'""')+'"';
+    if(/[\r\n]/.test(value))throw error(409,'Valor com quebra de linha requer conferência antes de incluir na Zoho.');
+    const safe=/^[=+@-]/.test(value.trimStart())?"'"+value:value;
+    return '"'+String(safe).replace(/"/g,'""')+'"';
    }).join(',');
    await send({method:'worksheet.csvdata.set',worksheet_name:worksheet,
     row:String(first),column:'1',ignore_empty:'true',data:csv});
