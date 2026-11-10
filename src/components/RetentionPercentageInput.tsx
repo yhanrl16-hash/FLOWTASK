@@ -4,7 +4,7 @@ export const formatRetentionPercentage=(value:number)=>value.toLocaleString('pt-
 /** Aceita vírgula ou ponto decimal; mantém o intervalo contratual de 0 a 100. */
 export function parseRetentionPercentage(text:string):number|null{
  const value=text.trim().replace(/%$/,'').trim();
- if(!/^\d{0,3}(?:[.,]\d{0,2})?$/.test(value))return null;
+ if(!/^\d{0,3}(?:[.,]\d{0,3})?$/.test(value))return null;
  const number=Number(value.replace(',','.'));
  return Number.isFinite(number)?Math.min(100,Math.max(0,number)):null;
 }
