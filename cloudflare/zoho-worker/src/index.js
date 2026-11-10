@@ -43,6 +43,27 @@ export function exactZohoFindRows(result,key,worksheet,headerRow){
  return [...rows];
 }
 
+/** Busca a Chave no cabeçalho físico correto. Nenhum match parcial ou
+ * em outra coluna pode liberar a gravação do cadastro.
+ */
+export function exactZohoKeyRows(result,key,worksheet,headerRow,keyColumn){
+ if(!result||result.status!=='success'||!Array.isArray(result.cells)||
+  !Number.isInteger(result.matches_found)||result.matches_found!==result.cells.length||
+  !Number.isInteger(keyColumn)||keyColumn<1||keyColumn>256)
+  throw error(409,'A busca por Chave não trouxe um resultado completo e verificável.');
+ const normal=value=>String(value??'').trim().toUpperCase().replace(/[^A-Z0-9]/g,'');
+ const rows=new Set();
+ for(const cell of result.cells){
+  if(!cell||typeof cell!=='object')throw error(409,'Resultado inválido da busca Zoho.');
+  const row=Number(cell.row_index),column=Number(cell.column_index);
+  if(!Number.isInteger(row)||row<=headerRow||row>65536||!Number.isInteger(column)||column<1||column>256)
+   throw error(409,'A Zoho retornou um índice de célula inválido.');
+  if(cell.worksheet_name!==undefined&&String(cell.worksheet_name)!==worksheet)
+   throw error(409,'A Zoho misturou resultados de abas distintas.');
+  if(column===keyColumn&&normal(cell.content)===key)rows.add(row);
+ }
+ return [...rows].sort((a,b)=>a-b);
+}
 /** Seleciona a primeira lacuna física após o cabeçalho, nunca um registro
  * que apenas tenha a coluna Chave vazia. Rejeita índices sem confirmação.
  */
@@ -333,12 +354,6 @@ async function api(request,env,path) {
   if(keyHeaders.length!==1||/["\\\x00-\x1f]/.test(keyHeaders[0]))
    throw error(409,'A aba não possui uma única coluna Chave válida para inclusão.');
   const actualKeyHeader=keyHeaders[0];
-  const read=async filtered=>send({method:'worksheet.records.fetch',worksheet_name:worksheet,
-   header_row:String(headerRow),records_start_index:'1',count:filtered?'3':'1',
-   ...(filtered?{criteria:'"'+actualKeyHeader+'"="'+key+'"'}:{})});
-  const before=await read(true);
-  if(!Array.isArray(before.records))throw error(502,'Busca por Chave inválida.');
-  if(before.records.length)throw error(409,'Chave '+key+' já existe; linha não criada.');
   for(const [column,value] of Object.entries(fields)){
    const found=headersInSheet.filter(x=>normalize(x)===normalize(column));
    if(found.length!==1)throw error(409,'Coluna '+column+' não encontrada de forma única.');
@@ -358,9 +373,6 @@ async function api(request,env,path) {
    // falhar, pois não existe transação atômica entre Zoho e Firestore.
    const prior=await env.ZOHO_DB.prepare('SELECT id FROM zoho_process_insertions WHERE id=?').bind(reservation).first();
    if(prior)throw error(409,'Inclusão já tentada para esta Chave. Confira a planilha antes de reenviar.');
-   const latest=await read(true);
-   if(!Array.isArray(latest.records)||latest.records.length)
-    throw error(409,'Chave já existe ou consulta inconsistente. Nenhuma linha criada.');
    const rangeRead=async(startRow,endRow,endColumn)=>{
     const result=await send({method:'range.content.get',worksheet_name:worksheet,
       start_row:String(startRow),end_row:String(endRow),start_column:'1',end_column:String(endColumn)});
@@ -391,6 +403,12 @@ async function api(request,env,path) {
     if(!index)throw error(409,'Coluna de destino inválida; nenhuma linha alterada.');
     indexedValues.set(index,value);
    }
+   const lookupKeyRows=async()=>{
+    const matches=await send({method:'find',scope:'worksheet',worksheet_name:worksheet,search:key},500000);
+    return exactZohoKeyRows(matches,key,worksheet,headerRow,columnNames.get('CHAVE'));
+   };
+   const existingKeys=await lookupKeyRows();
+   if(existingKeys.length)throw error(409,'Chave já cadastrada na planilha. Nenhuma linha criada.');
    // Consulta sem critério para localizar lacunas físicas. A coluna Chave
    // vazia NÃO indica linha livre, e a ausência de row_index não é aceitável.
    const occupied=[];
@@ -443,9 +461,9 @@ async function api(request,env,path) {
    const keyCell=check.find(row=>row.index===first)?.cells.find(cell=>cell.index===columnNames.get('CHAVE'));
    if(plain(keyCell?.content)!==key)
     throw error(409,'A gravação foi enviada, mas a Chave não foi confirmada na linha. Não reenvie automaticamente.');
-   const after=await read(true);
-   if(!Array.isArray(after.records)||after.records.length!==1||plain(after.records[0][actualKeyHeader])!==key)
-    throw error(409,'Inclusão enviada, mas a Zoho não confirmou unicidade da Chave. Não reenvie.');
+   const after=await lookupKeyRows();
+   if(after.length!==1||after[0]!==first)
+    throw error(409,'Inclusão enviada, mas a Zoho não confirmou a Chave única na linha escolhida. Não reenvie.');
    return json({inserted:true,key,columns:Object.keys(data),rowIndex:first});
   }finally{
    // Libera apenas o bloqueio de aba desta execução; nunca remove a reserva
