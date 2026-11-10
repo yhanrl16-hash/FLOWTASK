@@ -20,7 +20,7 @@ export function AdditionalRetentionFields({primary,entries,onEntries,totalPaid,d
    <input aria-label={`Descrição da retenção ${index+2}`} data-collab-field={`distrato.retentionEntries.${entry.id}.label`}
     value={entry.label} disabled={disabled} onChange={e=>update(index,{...entry,label:e.target.value})}
     placeholder="Motivo da retenção" className="min-w-36 flex-1 rounded border border-slate-300 px-2 py-1 text-xs text-slate-900"/>
-   <RetentionPercentageInput value={entry.percentage} fieldKey={`distrato.retentionEntries.${entry.id}.percentage`} label={`Porcentagem da retenção ${index+2}`} onChange={percentage=>{if(!disabled)update(index,{...entry,percentage});}}/>
+   <RetentionPercentageInput value={entry.percentage} fieldKey={`distrato.retentionEntries.${entry.id}.percentage`} label={`Porcentagem da retenção ${index+2}`} disabled={disabled} onChange={percentage=>{if(!disabled)update(index,{...entry,percentage});}}/>
    <span className="text-xs font-semibold text-amber-800">{money(Math.round(totalPaid*entry.percentage)/100)}</span>
    <button type="button" disabled={disabled} aria-label={`Remover retenção ${index+2}`} onClick={()=>onEntries(entries.filter(item=>item.id!==entry.id))}
     className="rounded border border-rose-200 px-2 py-1 text-xs font-bold text-rose-700">Remover</button>
