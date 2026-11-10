@@ -14,6 +14,10 @@ const rows=[
  {id:'administrative',label:'Retenção administrativa',percentage:4.75}
 ];
 assert.equal(totalRetentionPercent(20,rows),35);
+assert.equal(totalRetentionPercent(25.506,[{id:'extra-3dp',label:'Adicional',percentage:1.234}]),26.74);
+assert.equal(totalRetentionPercent(0,[{id:'fraction',label:'Fração',percentage:25.506}]),25.506);
+assert.ok(validateRetentionBreakdown(10,[{id:'excess-precision',label:'Inválido',percentage:1.2345}]));
+assert.equal(validateRetentionBreakdown(75,[{id:'limit',label:'Limite',percentage:25.001}])!==undefined,true);
 assert.equal(validateRetentionBreakdown(20,rows),undefined);
 const initial={paidPrincipalAmount:1000,retentionPercentage:20};
 assert.equal(calculateDistratoTotals(initial).calculatedRetentionAmount,200,'Legacy retention unchanged');
@@ -21,6 +25,8 @@ const combined=calculateDistratoTotals({...initial,retentionEntries:rows});
 assert.equal(combined.calculatedRetentionAmount,350,'Percentages add on original base, not sequentially');
 assert.equal(combined.totalToReceive,650);
 assert.equal(buildFinancialSummary({category:'Distrato Unilateral',distratoData:{...initial,...combined,retentionEntries:rows}}).retained,350);
+const thousandths=calculateDistratoTotals({paidPrincipalAmount:10000,retentionPercentage:20,retentionEntries:[{id:'precise',label:'Retenção precisa',percentage:5.506}]});
+assert.equal(thousandths.calculatedRetentionAmount,2550.6);
 const cents=calculateDistratoTotals({paidPrincipalAmount:600.67,retentionPercentage:10.01,retentionEntries:[{id:'b',label:'Outra',percentage:5.02}]});
 assert.equal(cents.calculatedRetentionAmount,90.28,'One rounding at the canonical total');
 assert.ok(validateRetentionBreakdown(90,[{id:'over',label:'Excesso',percentage:10.01}]));
