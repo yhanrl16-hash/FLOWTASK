@@ -203,7 +203,7 @@ async function api(request,env,path) {
     // Não devolver detalhes brutos: a Zoho pode incluir dados internos.
     const code=String(result?.error_code??result?.code??'');
     const safeCode=/^[0-9]{3,6}$/.test(code)?code:'não informado';
-    if(response.status===400&&code==='2895'){
+    if(code==='2895'){
      // A Zoho rejeitou SOMENTE a sintaxe do filtro. A API "find" é read-only
      // e trabalha na mesma aba. Nenhum cadastro é preenchido com match parcial.
      const findResponse=await fetch(url,{method:'POST',redirect:'manual',headers,
