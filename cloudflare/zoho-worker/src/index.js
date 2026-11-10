@@ -62,25 +62,24 @@ export function firstEmptyZohoRow(indices,headerRow){
 export function readZohoRangeRows(result){
  if(!result||result.status!=='success'||!Array.isArray(result.range_details))
   throw error(409,'A Zoho não confirmou leitura completa das células.');
- const rows=[];
+ const rows=new Map();
  for(const group of result.range_details){
   if(!group||!Array.isArray(group.row_details))
    throw error(409,'A Zoho não informou os índices das células consultadas.');
-  for(const row of group.row_details){
-   const rowIndex=Number(row.row_index??row.rowIndex);
-   if(!Number.isInteger(rowIndex)||!Array.isArray(row.column_details??row.columnDetails))
+  for(const cell of group.row_details){
+   const rowIndex=Number(cell.row_index??cell.rowIndex);
+   const columnIndex=Number(cell.column_index??cell.columnIndex);
+   if(!Number.isInteger(rowIndex)||rowIndex<1||rowIndex>65536||
+      !Number.isInteger(columnIndex)||columnIndex<1||columnIndex>256)
     throw error(409,'Posição física de célula não confirmada.');
-   const cells=(row.column_details??row.columnDetails).map(cell=>({
-    index:Number(cell.column_index??cell.columnIndex),
-    content:String(cell.content??'')
-   }));
-   if(cells.some(c=>!Number.isInteger(c.index)||c.index<1||c.index>256))
-    throw error(409,'Posição de coluna Zoho inválida.');
-   rows.push({index:rowIndex,cells});
+   const row=rows.get(rowIndex)||[];
+   row.push({index:columnIndex,content:String(cell.content??'')});
+   rows.set(rowIndex,row);
   }
  }
- return rows;
+ return [...rows].map(([index,cells])=>({index,cells}));
 }
+
 const json = (body,status=200,headers={})=>new Response(JSON.stringify(body),{status,headers:{'Content-Type':'application/json; charset=utf-8','Cache-Control':'no-store',...headers}});
 const ALLOWED_CORS={'Access-Control-Allow-Origin':ORIGIN,'Access-Control-Allow-Headers':'Authorization, Content-Type','Access-Control-Allow-Methods':'POST, OPTIONS','Vary':'Origin'};
 const withCors = response => {const h=new Headers(response.headers);for(const [k,v] of Object.entries(ALLOWED_CORS))h.set(k,v);return new Response(response.body,{status:response.status,headers:h});};
