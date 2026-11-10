@@ -73,7 +73,7 @@ export function readZohoRangeRows(result){
       !Number.isInteger(columnIndex)||columnIndex<1||columnIndex>256)
     throw error(409,'Posição física de célula não confirmada.');
    const row=rows.get(rowIndex)||[];
-   row.push({index:columnIndex,content:String(cell.content??'')});
+   row.push({index:columnIndex,content:String(cell.content??''),formula:String(cell.formula??'')});
    rows.set(rowIndex,row);
   }
  }
@@ -317,10 +317,10 @@ async function api(request,env,path) {
   const token=await accessToken(env,uid,conn);
   const url='https://'+REGIONS[conn.accounts_host]+'/api/v2/'+encodeURIComponent(resourceId);
   const headers={Authorization:'Zoho-oauthtoken '+token,'Content-Type':'application/x-www-form-urlencoded'};
-  const send=async params=>{
+  const send=async (params,limit=250000)=>{
    const response=await fetch(url,{method:'POST',redirect:'manual',headers,body:new URLSearchParams(params)});
    if(!response.ok)throw error(502,'Zoho recusou operação.');
-   const raw=await response.text();if(raw.length>250000)throw error(413,'Resposta Zoho muito grande.');
+   const raw=await response.text();if(raw.length>limit)throw error(413,'Resposta Zoho muito grande.');
    let data;try{data=JSON.parse(raw);}catch{throw error(502,'Resposta Zoho inválida.');}
    if(data.status!=='success')throw error(502,'Zoho não confirmou operação.');
    return data;
@@ -397,7 +397,7 @@ async function api(request,env,path) {
    const PAGE=1000,MAX_PAGES=66;
    for(let start=1,pageNumber=0;pageNumber<MAX_PAGES;pageNumber++,start+=PAGE){
     const page=await send({method:'worksheet.records.fetch',worksheet_name:worksheet,
-      header_row:String(headerRow),records_start_index:String(start),count:String(PAGE)});
+      header_row:String(headerRow),records_start_index:String(start),count:String(PAGE)},1800000);
     if(!Array.isArray(page.records))throw error(409,'Lista Zoho incompleta.');
     if(page.records.length>PAGE)throw error(409,'Paginação Zoho inválida.');
     for(const record of page.records){
@@ -409,13 +409,21 @@ async function api(request,env,path) {
     if(page.records.length<PAGE)break;
     if(pageNumber===MAX_PAGES-1)throw error(409,'Paginação Zoho excedeu o limite seguro.');
    }
-   const first=firstEmptyZohoRow(occupied,headerRow);
-   // Confirma a linha física inteira, inclusive células sem Chave. A leitura
-   // é repetida imediatamente antes de enviar uma única gravação posicionada.
+   const occupiedSet=new Set(occupied);
+   let first=0;
+   for(let candidate=headerRow+1,attempts=0;candidate<=65536&&attempts<80;candidate++){
+    if(occupiedSet.has(candidate))continue;
+    attempts++;
+    const rows=await rangeRead(candidate,candidate,lastCol);
+    const hasValue=rows.some(row=>row.index===candidate&&row.cells.some(cell=>cell.content.trim()!==''||cell.formula.trim()!==''));
+    if(!hasValue){first=candidate;break;}
+   }
+   if(!first)throw error(409,'Não foi possível confirmar a primeira linha realmente vazia. Nenhum dado gravado.');
+   // Verificar novamente imediatamente antes da tentativa de gravação.
    const verifyEmpty=async()=>{
     const rows=await rangeRead(first,first,lastCol);
-    if(rows.some(row=>row.index===first&&row.cells.some(cell=>cell.content.trim()!=='')))
-     throw error(409,'A primeira linha disponível foi preenchida por outra sessão. Nenhuma alteração.');
+    if(rows.some(row=>row.index===first&&row.cells.some(cell=>cell.content.trim()!==''||cell.formula.trim()!=='')))
+     throw error(409,'Linha preenchida por outra sessão. Nenhuma alteração feita.');
    };
    await verifyEmpty();
    // Bloqueio definitivo por Chave é criado antes da tentativa externa.
