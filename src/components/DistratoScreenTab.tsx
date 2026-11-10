@@ -375,7 +375,7 @@ export const DistratoScreenTab: React.FC<DistratoScreenTabProps> = ({
               type="range"
               min="0"
               max="100"
-              step="1"
+              step="0.001"
               value={retentionPct}
               onChange={(e) => updatePrimaryRetention(parseFloat(e.target.value) || 0)}
               className="w-full h-2 bg-slate-200 rounded-lg appearance-none cursor-pointer accent-indigo-600"
