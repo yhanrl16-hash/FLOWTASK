@@ -7,7 +7,8 @@ export const ZOHO_REQUIRED_RELEASE='zoho-reliability-audit-2026-11-09-v1';
 // Implantação independente: as duas versões preservam o protocolo de escrita e OAuth.
 // A correção de consulta por Chave só funciona depois de publicar o Worker novo.
 export const ZOHO_KEY_LOOKUP_RELEASE='zoho-key-lookup-2026-11-09-v2';
-const ZOHO_COMPATIBLE_RELEASES=new Set([ZOHO_REQUIRED_RELEASE,ZOHO_KEY_LOOKUP_RELEASE]);
+export const ZOHO_FIRST_EMPTY_ROW_RELEASE='zoho-first-empty-row-2026-11-10-v3';
+const ZOHO_COMPATIBLE_RELEASES=new Set([ZOHO_REQUIRED_RELEASE,ZOHO_KEY_LOOKUP_RELEASE,ZOHO_FIRST_EMPTY_ROW_RELEASE]);
 export type ZohoWorkerHealth={ok:boolean;service:string;release?:string;apiVersion?:string;routes?:string[]};
 
 export async function checkZohoWorkerHealth():Promise<ZohoWorkerHealth>{
