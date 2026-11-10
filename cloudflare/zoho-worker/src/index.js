@@ -2,7 +2,7 @@
 // Secrets: ZOHO_CLIENT_ID, ZOHO_CLIENT_SECRET, ZOHO_TOKEN_ENCRYPTION_KEY,
 // ZOHO_REDIRECT_URI, ZOHO_APP_RETURN_URL. D1 binding: ZOHO_DB.
 const PROJECT = 'flowtask-81d5f';
-const WORKER_RELEASE = 'zoho-reliability-audit-2026-11-09-v1';
+const WORKER_RELEASE = 'zoho-key-lookup-2026-11-09-v2';
 const ORIGIN = 'https://flowtask241.yhanrl16.workers.dev';
 const BASE = 'https://flowtask-zoho-api.yhanrl16.workers.dev';
 const REGIONS = {
@@ -22,6 +22,27 @@ const random = (size=32) => {
  return btoa(String.fromCharCode(...bytes)).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,'');
 };
 const error = (status,message) => Object.assign(new Error(message),{status});
+/** Valida resultado da busca alternativa por índice: não aceita lista parcial nem outra aba. */
+export function exactZohoFindRows(result,key,worksheet,headerRow){
+ if(!result||result.status!=='success'||!Array.isArray(result.cells)||
+    !Number.isInteger(result.matches_found)||result.matches_found<0||
+    result.matches_found!==result.cells.length)
+  throw error(409,'A busca alternativa da Zoho não confirmou todos os resultados. Cadastro bloqueado.');
+ const normalize=value=>String(value??'').trim().toUpperCase().replace(/[^A-Z0-9]/g,'');
+ const rows=new Set();
+ for(const cell of result.cells){
+  if(!cell||typeof cell!=='object')throw error(409,'Resultado incompleto na busca por Chave.');
+  if(cell.worksheet_name!==undefined&&String(cell.worksheet_name)!==worksheet)
+   throw error(409,'A busca Zoho retornou uma aba diferente. Cadastro bloqueado.');
+  if(normalize(cell.content)!==key)continue; // Find pode devolver correspondências parciais.
+  const row=Number(cell.row_index);
+  if(!Number.isInteger(row)||row<=headerRow||row>65536)
+   throw error(409,'Índice inválido na busca alternativa Zoho.');
+  rows.add(row);
+ }
+ return [...rows];
+}
+
 const json = (body,status=200,headers={})=>new Response(JSON.stringify(body),{status,headers:{'Content-Type':'application/json; charset=utf-8','Cache-Control':'no-store',...headers}});
 const ALLOWED_CORS={'Access-Control-Allow-Origin':ORIGIN,'Access-Control-Allow-Headers':'Authorization, Content-Type','Access-Control-Allow-Methods':'POST, OPTIONS','Vary':'Origin'};
 const withCors = response => {const h=new Headers(response.headers);for(const [k,v] of Object.entries(ALLOWED_CORS))h.set(k,v);return new Response(response.body,{status:response.status,headers:h});};
@@ -175,10 +196,47 @@ async function api(request,env,path) {
    const response=await fetch(url,{method:'POST',redirect:'manual',headers,
     body:new URLSearchParams({method:'worksheet.records.fetch',worksheet_name:worksheet,header_row:String(headerRow),
       records_start_index:'1',count:'3',criteria:'"'+keyHeaders[0]+'"="'+key+'"'})});
-   if(!response.ok)throw error(502,'A Zoho recusou a busca exata pela Chave.');
-   const raw=await response.text();if(raw.length>250000)throw error(413,'Retorno da consulta excede o limite seguro.');
-   let result;try{result=JSON.parse(raw);}catch{throw error(502,'A Zoho retornou uma resposta inválida.');}
-   if(result.status!=='success'||!Array.isArray(result.records))throw error(502,'A Zoho não confirmou a busca por Chave.');
+   const raw=await response.text();
+   if(raw.length>250000)throw error(413,'Retorno da consulta por Chave excede o limite seguro.');
+   let result;try{result=JSON.parse(raw);}catch{throw error(502,'Resposta inválida da consulta por Chave (HTTP '+response.status+').');}
+   if(!response.ok||result.status!=='success'||!Array.isArray(result.records)){
+    // Não devolver detalhes brutos: a Zoho pode incluir dados internos.
+    const code=String(result?.error_code??result?.code??'');
+    const safeCode=/^[0-9]{3,6}$/.test(code)?code:'não informado';
+    if(response.status===400&&code==='2895'){
+     // A Zoho rejeitou SOMENTE a sintaxe do filtro. A API "find" é read-only
+     // e trabalha na mesma aba. Nenhum cadastro é preenchido com match parcial.
+     const findResponse=await fetch(url,{method:'POST',redirect:'manual',headers,
+      body:new URLSearchParams({method:'find',scope:'worksheet',worksheet_name:worksheet,search:key})});
+     if(!findResponse.ok)throw error(502,'Zoho 2895: consulta alternativa também foi recusada (HTTP '+findResponse.status+'). Verifique OAuth READ e a aba. Cadastro bloqueado.');
+     const findRaw=await findResponse.text();
+     if(findRaw.length>500000)throw error(413,'Consulta alternativa muito grande; cadastro bloqueado.');
+     let found;try{found=JSON.parse(findRaw);}catch{throw error(502,'Zoho 2895: resposta de busca alternativa inválida.');}
+     const matchingRows=exactZohoFindRows(found,key,worksheet,headerRow);
+     if(matchingRows.length!==1)
+      throw error(409,matchingRows.length?'Zoho 2895: Chave duplicada no resultado alternativo. Cadastro bloqueado.':'Zoho 2895: a Chave não foi confirmada na aba vinculada. Cadastro bloqueado.');
+     // O Find localiza a linha física, mas o valor precisa ser reconfirmado
+     // pelo registro completo e no MESMO índice (header_row + offset).
+     const expectedRow=matchingRows[0];
+     const exact=await fetch(url,{method:'POST',redirect:'manual',headers,
+      body:new URLSearchParams({method:'worksheet.records.fetch',worksheet_name:worksheet,header_row:String(headerRow),
+       records_start_index:String(expectedRow-headerRow),count:'1'})});
+     if(!exact.ok)throw error(502,'Zoho 2895: não foi possível conferir a linha encontrada. Cadastro bloqueado.');
+     const exactRaw=await exact.text();if(exactRaw.length>250000)throw error(413,'Linha Zoho excede limite seguro.');
+     let check;try{check=JSON.parse(exactRaw);}catch{throw error(502,'Zoho 2895: retorno da linha inválido.');}
+     if(check.status!=='success'||!Array.isArray(check.records)||check.records.length!==1)
+      throw error(409,'Zoho 2895: a linha encontrada não foi confirmada. Cadastro bloqueado.');
+     const checked=check.records[0];
+     if(checked.row_index!==undefined&&Number(checked.row_index)!==expectedRow)
+      throw error(409,'Zoho 2895: linha retornada diferente da busca. Cadastro bloqueado.');
+     result={status:'success',records:[checked]};
+    }else if(['2401','2402','2403','2404'].includes(code))
+     throw error(403,'Zoho recusou a consulta por autorização (HTTP '+response.status+', código '+safeCode+'). Verifique conexão OAuth e acesso à planilha. Cadastro bloqueado.');
+    else if(['2862','2863','2894','2884','2990'].includes(code))
+     throw error(409,'Zoho não confirmou planilha, aba ou cabeçalho (HTTP '+response.status+', código '+safeCode+'). Confira o vínculo e a linha de cabeçalho. Cadastro bloqueado.');
+    else
+     throw error(502,'Zoho recusou consulta pela Chave (HTTP '+response.status+', código Zoho '+safeCode+'). Não é possível confirmar a venda. Cadastro bloqueado.');
+   }
    if(result.records.length!==1)throw error(409,result.records.length?
      'Chave duplicada: mais de uma linha encontrada para '+key+'. Nenhum dado foi preenchido.':
      'Chave '+key+' não encontrada na aba vinculada. Nenhum dado foi preenchido.');
