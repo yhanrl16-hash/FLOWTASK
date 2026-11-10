@@ -42,7 +42,22 @@ export function canonicalCommentRefund(task:ProcessTask):number|undefined{
  }
  return validMoney(task.payment?.amount)?task.payment.amount:undefined;
 }
-export type CommentSchedule={count:number;description:string;hasDueDates:boolean;source:'maintenance'|'agreement'|'administrative'|'none';warning?:string};
+export type CommentSchedule={count:number;description:string;hasDueDates:boolean;source:'maintenance'|'agreement'|'administrative'|'none';warning?:string;allocationBreakdown?:boolean;totalCents?:number};
+/** Only a schedule whose exact cents match the financial allocation (IPTU + costs
+ * + net refund) can be described as a gross distribution. Never deduct charges
+ * again from a schedule that already represents the net refund.
+ */
+function allocationBreakdown(task:ProcessTask,totalCents:number):boolean{
+ const summary=buildFinancialSummary(task);
+ const rows=summary.allocationRows;
+ if(rows.length!==3||!rows.every(row=>validMoney(row.amount)))return false;
+ const charges=asCents(rows[0].amount)+asCents(rows[1].amount);
+ return charges>0&&totalCents===charges+asCents(rows[2].amount);
+}
+export function commentScheduledTotal(task:ProcessTask):number|undefined{
+ const schedule=deriveProcessCommentSchedule(task);
+ return schedule.allocationBreakdown&&schedule.totalCents!==undefined?schedule.totalCents/100:undefined;
+}
 /** Parcela salva no processo prevalece somente se fecha com o resumo.
  * Não inventa vencimentos para a manutenção que salva apenas valor e quantidade.
  */
@@ -56,13 +71,13 @@ export function deriveProcessCommentSchedule(task:ProcessTask):CommentSchedule{
   const valid=rows.every((row,i)=>row.number===i+1&&Number.isSafeInteger(row.amountCents)&&row.amountCents>=0);
   const total=rows.reduce((sum,row)=>sum+row.amountCents,0);
   if(valid&&total===asCents(saved.totalAmount)){
-   if(expected!==undefined&&total!==asCents(expected)){
+   if(expected!==undefined&&total!==asCents(expected)&&!allocationBreakdown(task,total)){
     return {count:0,description:'',hasDueDates:false,source:'none',
       warning:'Manutenção de parcelas salva: R$ '+brl(saved.totalAmount)+'; valor a restituir no Resumo: R$ '+brl(expected)+'. Revise a manutenção antes de utilizar esse cronograma no comentário.'};
    }
    return {count:rows.length,description:rows.map(row=>
     'PARC. '+String(row.number).padStart(2,'0')+' DE R$ '+brl(row.amountCents/100)).join('; '),
-    hasDueDates:false,source:'maintenance'};
+    hasDueDates:false,source:'maintenance',allocationBreakdown:allocationBreakdown(task,total),totalCents:total};
   }
   return {count:0,description:'',hasDueDates:false,source:'none',
    warning:'As parcelas salvas não conferem com o valor a restituir no Resumo. Revise a soma dos valores e o total antes de gerar o comentário.'};
@@ -127,7 +142,11 @@ export function enrichProcessCommentFields(task:ProcessTask,base:Record<string,s
  fill('ANO/PERÍODO',expenseYears||findProcessCommentValue(task,'ANO/PERÍODO','EXERCÍCIO IPTU','ANO IPTU'));
  fill('MUNICÍPIO/UF',municipality);
  fill('PARCELAS DESTINADAS AO IPTU/TAXAS',allocation(bookedIptu,iptu?.paymentDate,iptu?.paymentProcessNumber));
- fill('PARCELAS DESTINADAS AO TITULAR',allocation(bookedProvisioned,provisioned?.paymentDate,provisioned?.paymentProcessNumber));
+ // A descrição "demais parcelas" só existe quando o cronograma bruto fecha
+ // exatamente com IPTU + custas + saldo do titular. Se já é líquido, não
+ // anunciar novamente o valor integral como uma segunda restituição.
+ if(schedule.allocationBreakdown&&bookedProvisioned!==undefined&&bookedProvisioned>0)
+  fill('PARCELAS DESTINADAS AO TITULAR',allocation(bookedProvisioned,provisioned?.paymentDate,provisioned?.paymentProcessNumber));
  fill('PARCELAS DESTINADAS À AMORTIZAÇÃO',findProcessCommentValue(task,'PARCELAS DESTINADAS À AMORTIZAÇÃO','VALOR AMORTIZAÇÃO'));
  fill('QUADRA DE DESTINO',findProcessCommentValue(task,'QUADRA DE DESTINO','QD DESTINO','QUADRA AMORTIZAÇÃO'));
  fill('LOTE DE DESTINO',findProcessCommentValue(task,'LOTE DE DESTINO','LT DESTINO','LOTE AMORTIZAÇÃO'));

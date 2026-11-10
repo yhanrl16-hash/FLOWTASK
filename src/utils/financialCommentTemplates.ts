@@ -1,6 +1,6 @@
 import type { ProcessTask } from '../types';
 import {buildFinancialSummary} from './financialSummary';
-import {canonicalCommentRefund,deriveProcessCommentSchedule,enrichProcessCommentFields} from './commentProcessBindings';
+import {canonicalCommentRefund,commentScheduledTotal,deriveProcessCommentSchedule,enrichProcessCommentFields} from './commentProcessBindings';
 
 export const FINANCIAL_COMMENT_TEMPLATES: { id: string; title: string; template: string }[] = [
   {
@@ -21,7 +21,7 @@ export const FINANCIAL_COMMENT_TEMPLATES: { id: string; title: string; template:
   {
     "id": "4",
     "title": "RESTITUIÇÃO UNILATERAL COM IPTU/TAXAS",
-    "template": "PGTO DE [NOME DO TITULAR], REF. DISTRATO DE VENDA CANCELADA, QUADRA [QUADRA], LOTE [LOTE], LOTEAMENTO [LOTEAMENTO], NO VALOR DE R$ [VALOR TOTAL] ([VALOR POR EXTENSO]), EM [QUANTIDADE] ([QUANTIDADE POR EXTENSO]) PARCELA(S), COM OS VENCIMENTOS: [DESCRIÇÃO DAS PARCELAS]. REF. IPTU/TAXAS ANO [ANO/PERÍODO], PARCELAS DESTINADAS AO IPTU/TAXAS: [PARCELAS DESTINADAS AO IPTU/TAXAS]. AS DEMAIS PARCELAS: [PARCELAS DESTINADAS AO TITULAR], SERÃO RESTITUÍDAS APÓS SOLICITAÇÃO DO CLIENTE."
+    "template": "PGTO DE [NOME DO TITULAR], REF. DISTRATO DE VENDA CANCELADA, QUADRA [QUADRA], LOTE [LOTE], LOTEAMENTO [LOTEAMENTO], NO VALOR DE R$ [VALOR TOTAL] ([VALOR POR EXTENSO]), EM [QUANTIDADE] ([QUANTIDADE POR EXTENSO]) PARCELA(S), COM OS VENCIMENTOS: [DESCRIÇÃO DAS PARCELAS]. REF. IPTU/TAXAS ANO [ANO/PERÍODO], PARCELAS DESTINADAS AO IPTU/TAXAS: [PARCELAS DESTINADAS AO IPTU/TAXAS]. SALDO DESTINADO AO TITULAR: [PARCELAS DESTINADAS AO TITULAR], A SER RESTITUÍDO APÓS SOLICITAÇÃO DO CLIENTE."
   },
   {
     "id": "5",
@@ -36,7 +36,7 @@ export const FINANCIAL_COMMENT_TEMPLATES: { id: string; title: string; template:
   {
     "id": "7",
     "title": "RESTITUIÇÃO COM IPTU",
-    "template": "PGTO DE [NOME DO(S) TITULAR(ES)], INSCRITO(S) NO CPF/MF SOB O(S) Nº(S) [CPF DO(S) TITULAR(ES)], REF. DISTRATO DE VENDA CANCELADA, QUADRA [QUADRA], LOTE [LOTE], LOTEAMENTO [LOTEAMENTO], NO VALOR DE R$ [VALOR TOTAL] ([VALOR POR EXTENSO]), EM [QUANTIDADE] ([QUANTIDADE POR EXTENSO]) PARCELA(S), COM OS VENCIMENTOS: [DESCRIÇÃO DAS PARCELAS]. PARCELAS DESTINADAS AO IPTU/TAXAS: [PARCELAS DESTINADAS AO IPTU/TAXAS], REF. ANO [ANO/PERÍODO], VIA BOLETO(S). AS DEMAIS PARCELAS: [PARCELAS DESTINADAS AO TITULAR], SERÃO PAGAS POR TRANSFERÊNCIA BANCÁRIA PARA [DADOS BANCÁRIOS], EM NOME DE [NOME DO BENEFICIÁRIO], INSCRITO NO CPF/MF SOB O Nº [CPF DO BENEFICIÁRIO]."
+    "template": "PGTO DE [NOME DO(S) TITULAR(ES)], INSCRITO(S) NO CPF/MF SOB O(S) Nº(S) [CPF DO(S) TITULAR(ES)], REF. DISTRATO DE VENDA CANCELADA, QUADRA [QUADRA], LOTE [LOTE], LOTEAMENTO [LOTEAMENTO], NO VALOR DE R$ [VALOR TOTAL] ([VALOR POR EXTENSO]), EM [QUANTIDADE] ([QUANTIDADE POR EXTENSO]) PARCELA(S), COM OS VENCIMENTOS: [DESCRIÇÃO DAS PARCELAS]. PARCELAS DESTINADAS AO IPTU/TAXAS: [PARCELAS DESTINADAS AO IPTU/TAXAS], REF. ANO [ANO/PERÍODO], VIA BOLETO(S). SALDO DESTINADO AO TITULAR: [PARCELAS DESTINADAS AO TITULAR], A SER PAGO POR TRANSFERÊNCIA BANCÁRIA PARA [DADOS BANCÁRIOS], EM NOME DE [NOME DO BENEFICIÁRIO], INSCRITO NO CPF/MF SOB O Nº [CPF DO BENEFICIÁRIO]."
   },
   {
     "id": "8",
@@ -46,7 +46,7 @@ export const FINANCIAL_COMMENT_TEMPLATES: { id: string; title: string; template:
   {
     "id": "9",
     "title": "AMORTIZAÇÃO COM IPTU",
-    "template": "PGTO DE [NOME DO(S) TITULAR(ES)], INSCRITO(S) NO CPF/MF SOB O(S) Nº(S) [CPF DO(S) TITULAR(ES)], REF. DISTRATO DE VENDA CANCELADA, QUADRA [QUADRA], LOTE [LOTE], LOTEAMENTO [LOTEAMENTO], NO VALOR DE R$ [VALOR TOTAL] ([VALOR POR EXTENSO]), EM [QUANTIDADE] ([QUANTIDADE POR EXTENSO]) PARCELA(S), COM OS VENCIMENTOS: [DESCRIÇÃO DAS PARCELAS]. PARCELAS DESTINADAS AO IPTU/TAXAS: [PARCELAS DESTINADAS AO IPTU/TAXAS], REF. ANO [ANO/PERÍODO], VIA BOLETO(S). AS DEMAIS PARCELAS: [PARCELAS DESTINADAS À AMORTIZAÇÃO], SERÃO UTILIZADAS PARA AMORTIZAÇÃO DO SALDO DEVEDOR NA QUADRA [QUADRA DE DESTINO], LOTE [LOTE DE DESTINO], LOTEAMENTO [LOTEAMENTO DE DESTINO], VIA BOLETO BANCÁRIO, EM NOME DE [NOME DO BENEFICIÁRIO], INSCRITO NO CPF/MF SOB O Nº [CPF DO BENEFICIÁRIO]."
+    "template": "PGTO DE [NOME DO(S) TITULAR(ES)], INSCRITO(S) NO CPF/MF SOB O(S) Nº(S) [CPF DO(S) TITULAR(ES)], REF. DISTRATO DE VENDA CANCELADA, QUADRA [QUADRA], LOTE [LOTE], LOTEAMENTO [LOTEAMENTO], NO VALOR DE R$ [VALOR TOTAL] ([VALOR POR EXTENSO]), EM [QUANTIDADE] ([QUANTIDADE POR EXTENSO]) PARCELA(S), COM OS VENCIMENTOS: [DESCRIÇÃO DAS PARCELAS]. PARCELAS DESTINADAS AO IPTU/TAXAS: [PARCELAS DESTINADAS AO IPTU/TAXAS], REF. ANO [ANO/PERÍODO], VIA BOLETO(S). SALDO DESTINADO À AMORTIZAÇÃO: [PARCELAS DESTINADAS À AMORTIZAÇÃO], A SER UTILIZADO PARA AMORTIZAÇÃO DO SALDO DEVEDOR NA QUADRA [QUADRA DE DESTINO], LOTE [LOTE DE DESTINO], LOTEAMENTO [LOTEAMENTO DE DESTINO], VIA BOLETO BANCÁRIO, EM NOME DE [NOME DO BENEFICIÁRIO], INSCRITO NO CPF/MF SOB O Nº [CPF DO BENEFICIÁRIO]."
   },
   {
     "id": "10",
@@ -92,12 +92,12 @@ export function financialCommentValues(task:ProcessTask):Record<string,string> {
  const saved=deriveProcessCommentSchedule(task);
  const count=saved.warning?0:(saved.count||installments?.length||d?.refundInstallmentsCount||a?.installmentsCount||0);
  // A fonte do valor é a mesma usada no demonstrativo financeiro do Resumo.
- const amount=canonicalCommentRefund(task);
+ const amount=commentScheduledTotal(task)??canonicalCommentRefund(task);
  const detail=saved.warning?'':(saved.description||installments?.map(i=>'PARC. '+i.number+(i.dueDate?' · VENC. '+dateBR(i.dueDate):'')+' DE R$ '+money(i.amount)).join('; ') || bank?.installmentsSummary || '');
  const bankDetails=bank?[bank.bankName,bank.agency?'AG. '+bank.agency:'',bank.accountNumber?'CONTA '+bank.accountNumber:'',bank.pixKey?'PIX '+bank.pixKey:''].filter(Boolean).join(', '):[task.payment?.bank,task.payment?.agency?'AG. '+task.payment.agency:'',task.payment?.account?'CONTA '+task.payment.account:''].filter(Boolean).join(', ');
  const year=d?.iptuYearsDescription||a?.iptuPaymentPeriod||a?.iptuPeriod||'';
  return enrichProcessCommentFields(task,{
- 'QUADRA':task.quadra||'', 'LOTE':task.lote||'', 'LOTEAMENTO':task.loteamento||task.enterprise||'',
+ 'QUADRA':task.quadra||'', 'LOTE':task.lote||'', 'LOTEAMENTO':(task.loteamento||task.enterprise||'').replace(/^\s*LOTEAMENTO\s+/i,'').trim(),
  'NOME DO TITULAR':task.clientName||'', 'NOME DO(S) TITULAR(ES)':task.clientName||'',
  'CPF DO(S) TITULAR(ES)':task.clientDoc||'', 'ANO/PERÍODO':year,
  'VALOR TOTAL':amount!==undefined?money(amount):'', 'VALOR POR EXTENSO':amount!==undefined?moneyWords(amount):'',
@@ -148,11 +148,11 @@ export function renderProcessFinancialComment(
   omitted.push('Destinação ao IPTU sem valor calculado');
  }
  if(absent('PARCELAS DESTINADAS AO TITULAR')){
-  prepared=prepared.replace(/\s*(?:AS DEMAIS PARCELAS:\s*\[PARCELAS DESTINADAS AO TITULAR\][,]?\s*SERÃO [^.!?]+[.!?]|PARCELAS DESTINADAS AO TITULAR:\s*\[PARCELAS DESTINADAS AO TITULAR\][.!?]?)/gi,'');
+  prepared=prepared.replace(/\s*(?:(?:AS DEMAIS PARCELAS|SALDO DESTINADO AO TITULAR):\s*\[PARCELAS DESTINADAS AO TITULAR\][,]?\s*(?:SERÃO|A SER) [^.!?]+[.!?]|PARCELAS DESTINADAS AO TITULAR:\s*\[PARCELAS DESTINADAS AO TITULAR\][.!?]?)/gi,'');
   omitted.push('Destinação ao titular ainda não calculada');
  }
  if(absent('PARCELAS DESTINADAS À AMORTIZAÇÃO')){
-  prepared=prepared.replace(/AS DEMAIS PARCELAS:\s*\[PARCELAS DESTINADAS À AMORTIZAÇÃO\],?\s*SERÃO [^.!?]+[.!?]/gi,'');
+  prepared=prepared.replace(/(?:AS DEMAIS PARCELAS|SALDO DESTINADO À AMORTIZAÇÃO):\s*\[PARCELAS DESTINADAS À AMORTIZAÇÃO\],?\s*(?:SERÃO|A SER) [^.!?]+[.!?]/gi,'');
  }
  prepared=prepared.replace(/\.{2,}/g,'.').replace(/\s+([,.])/g,'$1').replace(/,\s*\./g,'.');
  const result=renderFinancialComment(prepared,values);
