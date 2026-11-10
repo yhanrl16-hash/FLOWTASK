@@ -4,6 +4,10 @@ export type ZohoRecord = Record<string,string|number|boolean>;
 export type ZohoRecords = {records:ZohoRecord[];columns?:string[];truncated:boolean;resourceId:string;worksheet:string;headerRow?:number;diagnostic?:string};
 const ZOHO_WORKER='https://flowtask-zoho-api.yhanrl16.workers.dev';
 export const ZOHO_REQUIRED_RELEASE='zoho-reliability-audit-2026-11-09-v1';
+// Implantação independente: as duas versões preservam o protocolo de escrita e OAuth.
+// A correção de consulta por Chave só funciona depois de publicar o Worker novo.
+export const ZOHO_KEY_LOOKUP_RELEASE='zoho-key-lookup-2026-11-09-v2';
+const ZOHO_COMPATIBLE_RELEASES=new Set([ZOHO_REQUIRED_RELEASE,ZOHO_KEY_LOOKUP_RELEASE]);
 export type ZohoWorkerHealth={ok:boolean;service:string;release?:string;apiVersion?:string;routes?:string[]};
 
 export async function checkZohoWorkerHealth():Promise<ZohoWorkerHealth>{
@@ -21,7 +25,7 @@ export async function checkZohoWorkerHealth():Promise<ZohoWorkerHealth>{
 async function ensureWorkerReady(path:string):Promise<void>{
  if(!['/api/update-stage','/api/update-fields','/api/insert-process'].includes(path))return;
  const health=await checkZohoWorkerHealth();
- if(health.release!==ZOHO_REQUIRED_RELEASE)
+ if(!ZOHO_COMPATIBLE_RELEASES.has(health.release||''))
   throw new Error('O Worker Zoho publicado está desatualizado (versão '+(health.release||'não identificada')+'). Publique o arquivo cloudflare/zoho-worker/src/index.js da branch main. Nenhuma gravação Zoho foi solicitada.');
  if(!health.routes?.includes(path))
   throw new Error('O Worker Zoho não anuncia a rota '+path+'. Atualize a versão publicada antes de sincronizar.');
