@@ -1,0 +1,28 @@
+import assert from 'node:assert/strict';
+import {readFileSync} from 'node:fs';
+import {appendStageTransitionComment,automaticStageTransitionComment,stageTransitionCommentText} from '../src/utils/stageTransitionComment';
+
+const actor={id:'uid-1',name:'Pessoa Autorizada',role:'Administrador'};
+const timestamp='2026-11-10T10:00:00.000Z';
+assert.equal(stageTransitionCommentText('Conferência e Aprovação'),'PROCESSO ENCAMINHADO PARA CONFERÊNCIA E APROVAÇÃO.');
+assert.equal(stageTransitionCommentText('  Pagamento   de Parcelas '),'PROCESSO ENCAMINHADO PARA PAGAMENTO DE PARCELAS.');
+assert.throws(()=>stageTransitionCommentText('   '),/destino/);
+const manual={id:'manual-1',authorName:'Outra Pessoa',authorRole:'Operador',content:'OBSERVAÇÃO MANUAL ORIGINAL',createdAt:timestamp,isResolved:false};
+const input={comments:[manual]};
+const saved=appendStageTransitionComment(input,'history-1','Aprovação',actor,timestamp);
+assert.equal(saved.length,2,'A movimentação acrescenta um comentário automático');
+assert.equal(saved[0].content,'PROCESSO ENCAMINHADO PARA APROVAÇÃO.');
+assert.equal(saved[0].id,'stage-auto-history-1');
+assert.equal(saved[0].authorId,actor.id);
+assert.equal(saved[1],manual,'Comentário manual e histórico permanecem intactos');
+assert.deepEqual(input.comments,[manual],'O processo anterior não é alterado por referência');
+assert.deepEqual(appendStageTransitionComment({comments:saved},'history-1','Aprovação',actor,timestamp),saved,'Reprocessamento do mesmo histórico não duplica comentário');
+assert.equal(appendStageTransitionComment({comments:saved},'history-2','Arquivo',actor,timestamp).length,3,'Movimentação legítima posterior cria registro distinto');
+assert.equal(automaticStageTransitionComment('history-1','Aprovação',actor,timestamp).createdAt,timestamp);
+const app=readFileSync('src/App.tsx','utf8');
+const bulk=readFileSync('src/services/sharedProcesses.ts','utf8');
+assert.match(app,/appendStageTransitionComment\(task,newHistoryEntry\.id,newStage\.name,currentUser,nowIso\)/,'Transição individual registra comentário automático');
+assert.match(bulk,/comments:appendStageTransitionComment\(task,change\.id,destination\.name,actor,nowIso\)/,'Transição em lote registra comentário na mesma transação do Firestore');
+assert.match(app,/if \(comment\.trim\(\)\)/,'Observações individuais opcionais permanecem preservadas');
+assert.match(bulk,/if\(task\.currentStageId===destination\.id\)throw/,'Não comentar sem mudança efetiva de etapa');
+console.log('Comentários de transição: destino real, edição manual, integridade, idempotência e lote OK.');

@@ -1,3 +1,4 @@
+import {appendStageTransitionComment} from './utils/stageTransitionComment';
 import {watchWorkflowParticipants} from './services/workflowParticipants';
 import type {WorkflowParticipant} from './utils/workflowParticipants';
 import {SearchableSelect} from './components/SearchableSelect';
@@ -739,7 +740,7 @@ export function App() {
       details: [reason,paymentNote,assigneeRoutingNote].filter(Boolean).join(' | '),
     };
 
-    const newComments = [...task.comments];
+    const newComments = appendStageTransitionComment(task,newHistoryEntry.id,newStage.name,currentUser,nowIso);
     if (comment.trim()) {
       newComments.unshift({
         id: `comm-trans-${Date.now()}`,
