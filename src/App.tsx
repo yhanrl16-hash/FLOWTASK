@@ -899,7 +899,7 @@ export function App() {
           return;
         }
         setZohoSyncStatus(prev=>({...prev,[newTask.id]:{state:'confirmed',key:result.key,confirmedAt:new Date().toISOString(),
-          message:'Nova linha confirmada na Zoho pela Chave Obra + Venda.'}}));
+          message:'Nova linha confirmada na Zoho pela Chave Obra + Venda (linha '+result.rowIndex+').'}}));
       }).catch(error=>{
         const cause=error instanceof Error?error.message:String(error);
         setZohoSyncStatus(prev=>({...prev,[newTask.id]:{state:'error',message:'A inclusão Zoho não foi confirmada: '+cause}}));
