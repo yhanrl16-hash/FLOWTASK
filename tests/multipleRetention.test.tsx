@@ -1,0 +1,34 @@
+import assert from 'node:assert/strict';
+import React from 'react';
+import {renderToStaticMarkup} from 'react-dom/server';
+import {totalRetentionPercent,validateRetentionBreakdown} from '../src/utils/retentionBreakdown';
+import {calculateDistratoTotals} from '../src/utils/processCalculations';
+import {buildFinancialSummary} from '../src/utils/financialSummary';
+import {AdditionalRetentionFields} from '../src/components/AdditionalRetentionFields';
+import {RetentionPercentageInput} from '../src/components/RetentionPercentageInput';
+
+const rows=[
+ {id:'contractual',label:'Penalidade contratual',percentage:10.25},
+ {id:'administrative',label:'Retenção administrativa',percentage:4.75}
+];
+assert.equal(totalRetentionPercent(20,rows),35);
+assert.equal(validateRetentionBreakdown(20,rows),undefined);
+const initial={paidPrincipalAmount:1000,retentionPercentage:20};
+assert.equal(calculateDistratoTotals(initial).calculatedRetentionAmount,200,'Legacy retention unchanged');
+const combined=calculateDistratoTotals({...initial,retentionEntries:rows});
+assert.equal(combined.calculatedRetentionAmount,350,'Percentages add on original base, not sequentially');
+assert.equal(combined.totalToReceive,650);
+assert.equal(buildFinancialSummary({category:'Distrato Unilateral',distratoData:{...initial,...combined,retentionEntries:rows}}).retained,350);
+const cents=calculateDistratoTotals({paidPrincipalAmount:600.67,retentionPercentage:10.01,retentionEntries:[{id:'b',label:'Outra',percentage:5.02}]});
+assert.equal(cents.calculatedRetentionAmount,90.28,'One rounding at the canonical total');
+assert.ok(validateRetentionBreakdown(90,[{id:'over',label:'Excesso',percentage:10.01}]));
+assert.ok(validateRetentionBreakdown(10,[{id:'duplicate',label:'A',percentage:10},{id:'duplicate',label:'B',percentage:10}]));
+assert.ok(validateRetentionBreakdown(10,[{id:'invalid',label:'A',percentage:-1}]));
+assert.ok(validateRetentionBreakdown(10.001,[]));
+const html=renderToStaticMarkup(<AdditionalRetentionFields primary={20} entries={rows} onEntries={()=>{}} totalPaid={1000}/>);
+assert.match(html,/Adicionar percentual de retenção/);
+assert.match(html,/Retenção total: 35,00%/);
+assert.match(html,/Porcentagem da retenção 2/);
+const single=renderToStaticMarkup(<RetentionPercentageInput value={20} onChange={()=>{}}/>);
+assert.match(single,/data-collab-field="distrato.retentionPercentage"/);
+console.log('Retenção múltipla: compatibilidade, percentuais distintos, centavos, limites e campos OK.');
