@@ -45,7 +45,13 @@ export const StageChangeModal: React.FC<StageChangeModalProps> = ({
     stages.find(s=>s.id!==task.currentStageId)?.id || ''
   );
   const [reason, setReason] = useState('');
-  const [comment, setComment] = useState('');
+  // A mensagem fica no próprio campo editável. Alterações manuais não são sobrescritas.
+  const [commentEdited,setCommentEdited]=useState(false);
+  const [comment, setComment] = useState(() => {
+    const initialStage=[...stages].sort((a,b)=>a.order-b.order).find(stage=>stage.order>(currentStage?.order||0))
+      ||stages.find(stage=>stage.id!==task.currentStageId);
+    return initialStage?.name.trim()?stageTransitionCommentText(initialStage.name):'';
+  });
   const [error, setError] = useState('');
   const [paymentDetails,setPaymentDetails]=useState<PaymentStageDetails>({
     paymentDate:task.paymentDate||'',
@@ -60,6 +66,10 @@ export const StageChangeModal: React.FC<StageChangeModalProps> = ({
     e.preventDefault();
     if(!selectedStageId||selectedStageId===task.currentStageId||!nextStageObj){
       setError('Escolha uma etapa de destino diferente da etapa atual.');
+      return;
+    }
+    if (!comment.trim()) {
+      setError('Informe o comentário de encaminhamento ou edite o texto sugerido.');
       return;
     }
     if (!reason.trim()) {
@@ -134,7 +144,12 @@ export const StageChangeModal: React.FC<StageChangeModalProps> = ({
             </label>
             <SearchableSelect
               value={selectedStageId}
-              onChange={(e) => setSelectedStageId(e.target.value)}
+              onChange={(e) => {
+                const destination=stages.find(stage=>stage.id===e.target.value);
+                setSelectedStageId(e.target.value);
+                if(!commentEdited)setComment(destination?.name.trim()?stageTransitionCommentText(destination.name):'');
+                setError('');
+              }}
               className="ft-stage-change-field w-full text-xs p-2.5 bg-white border border-slate-300 rounded-lg focus:ring-2 focus:ring-indigo-500 font-bold text-slate-900"
             >
               {[...stages].sort((a,b)=>a.order-b.order).map((stage) => (
@@ -158,11 +173,6 @@ export const StageChangeModal: React.FC<StageChangeModalProps> = ({
 
           {requestPaymentDetails&&<PaymentStageFields value={paymentDetails} onChange={value=>{setPaymentDetails(value);setError('');}}/>}
 
-          {nextStageObj?.name.trim()&&<div role="status" className="rounded-lg border border-emerald-200 bg-emerald-50 p-3 text-xs text-emerald-950">
-            <p className="mb-1 font-bold">Comentário automático que será registrado</p>
-            <p>{stageTransitionCommentText(nextStageObj.name)}</p>
-            <p className="mt-1 text-emerald-800">A observação opcional será mantida separadamente.</p>
-          </div>}
           <div>
             <label className="block text-xs font-bold text-slate-700 mb-1">
               Motivo da Alteração de Etapa *
@@ -182,15 +192,17 @@ export const StageChangeModal: React.FC<StageChangeModalProps> = ({
 
           <div>
             <label className="block text-xs font-bold text-slate-700 mb-1">
-              Comentário / Observação Técnica (Opcional)
+              Comentário / Observação Técnica (Editável) *
             </label>
             <textarea
               value={comment}
-              onChange={(e) => setComment(e.target.value)}
-              placeholder="Notas adicionais para a próxima etapa..."
-              rows={2}
+              onChange={(e) => {setComment(e.target.value);setCommentEdited(true);setError('');}}
+              placeholder="PROCESSO ENCAMINHADO PARA [ETAPA]."
+              rows={3}
+              required
               className="ft-stage-change-field w-full text-xs p-2.5 bg-white border border-slate-300 rounded-lg text-slate-900 placeholder:text-slate-500"
             />
+            <p className="mt-1 text-[11px] text-slate-600">Preenchido automaticamente conforme a etapa escolhida. Você pode editar antes de confirmar; será salvo exatamente como estiver neste campo.</p>
           </div>
 
           {assigneeRulesWarning&&<p role="alert" className="rounded-lg border border-amber-300 bg-amber-50 p-3 text-xs font-semibold text-amber-900">{assigneeRulesWarning}</p>}
