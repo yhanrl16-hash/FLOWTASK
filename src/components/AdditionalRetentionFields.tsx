@@ -3,12 +3,12 @@ import type {RetentionEntry} from '../utils/retentionBreakdown';
 import {totalRetentionPercent} from '../utils/retentionBreakdown';
 import {RetentionPercentageInput,formatRetentionPercentage} from './RetentionPercentageInput';
 
-type Props={primary:number;onPrimary:(value:number)=>void;entries:RetentionEntry[];onEntries:(rows:RetentionEntry[])=>void;totalPaid:number};
+type Props={primary:number;entries:RetentionEntry[];onEntries:(rows:RetentionEntry[])=>void;totalPaid:number};
 const money=(value:number)=>value.toLocaleString('pt-BR',{style:'currency',currency:'BRL'});
 /** Campos compartilhados por todas as categorias, edição e cadastro.
  * Cada percentual incide sobre a mesma base original, nunca sucessivamente.
  */
-export function AdditionalRetentionFields({primary,onPrimary,entries,onEntries,totalPaid}:Props){
+export function AdditionalRetentionFields({primary,entries,onEntries,totalPaid}:Props){
  const total=totalRetentionPercent(primary,entries);
  const update=(index:number,entry:RetentionEntry)=>{
   const updated=entries.map((row,i)=>i===index?entry:row);
@@ -20,7 +20,7 @@ export function AdditionalRetentionFields({primary,onPrimary,entries,onEntries,t
    <input aria-label={`Descrição da retenção ${index+2}`} data-collab-field={`distrato.retentionEntries.${entry.id}.label`}
     value={entry.label} onChange={e=>update(index,{...entry,label:e.target.value})}
     placeholder="Motivo da retenção" className="min-w-36 flex-1 rounded border border-slate-300 px-2 py-1 text-xs text-slate-900"/>
-   <RetentionPercentageInput value={entry.percentage} onChange={percentage=>update(index,{...entry,percentage})}/>
+   <RetentionPercentageInput value={entry.percentage} fieldKey={`distrato.retentionEntries.${entry.id}.percentage`} label={`Porcentagem da retenção ${index+2}`} onChange={percentage=>update(index,{...entry,percentage})}/>
    <span className="text-xs font-semibold text-amber-800">{money(Math.round(totalPaid*entry.percentage)/100)}</span>
    <button type="button" aria-label={`Remover retenção ${index+2}`} onClick={()=>onEntries(entries.filter(item=>item.id!==entry.id))}
     className="rounded border border-rose-200 px-2 py-1 text-xs font-bold text-rose-700">Remover</button>
