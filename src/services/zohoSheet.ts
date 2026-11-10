@@ -121,6 +121,6 @@ export const updateZohoStage=(input:{
  * O Worker valida a unicidade e devolve confirmação; nunca sobrescreve registros. */
 export const insertZohoProcess=(input:{
  resourceId:string;worksheet:string;headerRow:number;key:string;fields:Record<string,string>
-})=>call<typeof input,{inserted:boolean;key:string;columns:string[]}>(
+})=>call<typeof input,{inserted:boolean;key:string;columns:string[];rowIndex:number}>(
  '/api/insert-process',{...input,resourceId:extractZohoResourceId(input.resourceId)}
 );
