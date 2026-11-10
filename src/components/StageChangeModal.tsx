@@ -1,3 +1,4 @@
+import {stageTransitionCommentText} from '../utils/stageTransitionComment';
 import {SearchableSelect} from './SearchableSelect';
 import {PaymentStageFields} from './PaymentStageFields';
 import {needsPaymentStageDetails,validatePaymentStageDetails} from '../utils/paymentStageHandoff';
@@ -157,6 +158,11 @@ export const StageChangeModal: React.FC<StageChangeModalProps> = ({
 
           {requestPaymentDetails&&<PaymentStageFields value={paymentDetails} onChange={value=>{setPaymentDetails(value);setError('');}}/>}
 
+          {nextStageObj?.name.trim()&&<div role="status" className="rounded-lg border border-emerald-200 bg-emerald-50 p-3 text-xs text-emerald-950">
+            <p className="mb-1 font-bold">Comentário automático que será registrado</p>
+            <p>{stageTransitionCommentText(nextStageObj.name)}</p>
+            <p className="mt-1 text-emerald-800">A observação opcional será mantida separadamente.</p>
+          </div>}
           <div>
             <label className="block text-xs font-bold text-slate-700 mb-1">
               Motivo da Alteração de Etapa *
