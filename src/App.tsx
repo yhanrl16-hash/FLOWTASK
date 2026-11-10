@@ -740,17 +740,8 @@ export function App() {
       details: [reason,paymentNote,assigneeRoutingNote].filter(Boolean).join(' | '),
     };
 
-    const newComments = appendStageTransitionComment(task,newHistoryEntry.id,newStage.name,currentUser,nowIso);
-    if (comment.trim()) {
-      newComments.unshift({
-        id: `comm-trans-${Date.now()}`,
-        authorName: currentUser.name,
-        authorRole: currentUser.role,
-        content: `[Movimentação para ${newStage?.name}]: ${comment.trim()}`,
-        createdAt: nowIso,
-        isResolved: false,
-      });
-    }
+    // Único comentário da transição: exatamente o conteúdo do campo editável.
+    const newComments = appendStageTransitionComment(task,newHistoryEntry.id,newStage.name,currentUser,nowIso,comment);
 
     const assigned=applyProcessAssigneeRule(task,assigneeRulesReady?assigneeRules:{},users,nowIso);
     const assignee=assigned.currentAssignee;
