@@ -31,7 +31,11 @@ assert.match(admin,/\(wasteFeeAnnual>0\|\|\(initial\.wasteFeeAnnualAmount\?\?0\)
 assert.match(admin,/Conferir taxa de lixo legada registrada separadamente/);
 assert.match(admin,/disabled=\{!canEdit\}/,'Histórico legado deve respeitar permissão de edição');
 assert.match(admin,/wasteFeeAnnualAmount:\s*wasteFeeAnnual/,'Não apagar valor anual legado do processo');
-assert.match(admin,/wasteFeeProportionalAmount:\s*wasteFeeCalc\.proportionalAmount/,'Manter a mesma dedução financeira legada');
+assert.match(admin,/wasteFeeProportionalAmount:\s*wasteFeeProportional/,'A origem financeira atual usa o valor preservado');
+assert.match(admin,/historicalWasteWithoutAnnual&&!ignoreHistoricalWaste/,
+ 'Valor proporcional legado sem base anual não pode ser zerado por silêncio');
+assert.match(admin,/Confirmo que desejo desconsiderar esse valor proporcional legado ao salvar/,
+ 'Excluir um valor histórico exige ação explícita');
 assert.match(admin,/iptuOriginalPeriodAmount,iptuOriginalPeriodAsOf,saleDate,calculationDate/,
  'Campos históricos da comparação retirada não podem ser apagados ao salvar');
 const source={
