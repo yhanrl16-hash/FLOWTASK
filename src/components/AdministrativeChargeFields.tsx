@@ -1,5 +1,5 @@
 import {SearchableSelect} from './SearchableSelect';
-import {calculateIptuCompetence,iptuReferenceToday} from '../utils/iptuCompetence';
+
 import {isOutsideClientResponsibility,revenueYear} from '../utils/revenueResponsibility';
 import {rowField} from '../utils/fieldPresence';
 import {IptuRevenueMatrix} from './IptuRevenueMatrix';
@@ -15,7 +15,7 @@ import { formatBRL } from '../utils/processCalculations';
 import { NewBadge } from './NewBadge';
 const input = 'mt-1 w-full rounded-md border border-slate-300 bg-white p-2 text-xs text-slate-800';
 type IptuProps = { originalPeriodAmount?:number; originalPeriodAsOf?:string; onOriginalPeriod?:(amount:number|undefined,asOf:string)=>void; saleDate?:string; onSaleDate?:(value:string)=>void; divisor?:number; onDivisor?:(value:number)=>void; clientName?:string; enterprise?:string; sale?:string; category?: ProcessCategory; date: string; startDate?: string; items?: AnnualRevenue[]; annualBase: number; rate: number; onDate: (v: string) => void; onStartDate?: (v: string) => void; onItems?: (v: AnnualRevenue[]) => void; onBase: (v: number) => void; onRate: (v: number) => void; disabled?: boolean };
-export function IptuPeriodFields({ originalPeriodAmount,originalPeriodAsOf='',onOriginalPeriod, saleDate='',onSaleDate, divisor=360,onDivisor, clientName,enterprise,sale, category, date, startDate = '', items = [], annualBase, rate, onDate, onStartDate, onItems, onBase, onRate, disabled = false }: IptuProps) {
+export function IptuPeriodFields({ saleDate='',onSaleDate, divisor=360,onDivisor, clientName,enterprise,sale, category, date, startDate = '', items = [], annualBase, rate, onDate, onStartDate, onItems, onBase, onRate, disabled = false }: IptuProps) {
   const catalog=useFormCatalog();
   const options=allowedCostTypes('iptu',category,catalog);
   const [selectedType,setSelectedType]=React.useState('iptu');
@@ -45,7 +45,6 @@ export function IptuPeriodFields({ originalPeriodAmount,originalPeriodAsOf='',on
   const annualCurrentYear=result.itemResults.filter(item=>item.year===result.year&&['iptu','lixo'].includes(classifyMunicipalRevenue(item) ?? '')&&!item.outsideClientResponsibility);
   const annualIptuAndWaste=annualCurrentYear.reduce((sum,item)=>sum+Math.round(item.amount*100),0)/100;
   const proportionalIptuAndWaste=annualCurrentYear.reduce((sum,item)=>sum+Math.round(item.calculatedAmount*100),0)/100;
-  const competence=result.error||!date?null:calculateIptuCompetence(originalPeriodAmount,currentAmount);
   const update = (id: string, patch: Partial<AnnualRevenue>) => onItems?.(items.map(item => item.id === id ? { ...item, ...patch } : item));
   return <section className="iptu-calculation-sheet space-y-3 rounded-xl border border-slate-300 bg-slate-100 p-3 sm:p-5">
     <label className="block text-xs font-bold text-blue-950">Data da venda<input data-collab-field="admin.saleDate" aria-label="Data da venda" type="date" value={saleDate} disabled={disabled||!onSaleDate} onChange={e=>onSaleDate?.(e.target.value)} className={input}/></label>
@@ -90,15 +89,9 @@ export function IptuPeriodFields({ originalPeriodAmount,originalPeriodAsOf='',on
       ['Valor devido pelo cliente com a taxa administrativa',result.totalPendingAmount],
     ].map(([label,value],i)=><tr key={String(label)} className={i===3?'border-y-2 border-slate-800 bg-white font-bold text-slate-950':'border-b border-slate-300 bg-white/70 text-slate-700'}><th className="p-2 text-left font-medium">{label}</th><td className="p-2 text-right font-semibold tabular-nums">{formatBRL(Number(value))}</td></tr>)}</tbody></table>
     
-    <div aria-label="Comparação do valor de competência" className="space-y-3 rounded-lg border border-indigo-200 bg-indigo-50 p-3">
-      <label className="block text-xs font-bold text-indigo-950">Valor integral do IPTU atualizado hoje (R$)<QuickSumInput><input data-collab-field="admin.iptuOriginalPeriodAmount" aria-label="Valor original do período na data de hoje" type="number" inputMode="decimal" min="0" step="0.01" value={originalPeriodAmount??''} disabled={disabled||!onOriginalPeriod} placeholder="Informe o valor do extrato atualizado" onChange={event=>{const raw=event.target.value;onOriginalPeriod?.(raw===''?undefined:Math.max(0,Number(raw)||0),raw===''?'':iptuReferenceToday());}} className={input}/></QuickSumInput></label>
-      <p className="text-[11px] text-slate-600">Informe o valor integral atualizado do mesmo exercício. Mantenha a base anual e a data do cálculo histórico do cliente; atualizar este campo não recalcula a parte dele.{originalPeriodAsOf&&` Referência do valor informado: ${originalPeriodAsOf.split('-').reverse().join('/')}.`}</p>
-      <label className="block text-sm font-bold text-indigo-950">Valor correspondente à empresa<input aria-label="Valor de competência do IPTU" type="text" readOnly value={competence?formatBRL(competence.competence):''} placeholder={originalPeriodAmount===undefined?'Informe o valor original':!date?'Informe a data de cálculo':'Confira os dados do cálculo'} className="mt-1 w-full rounded-lg border border-indigo-300 bg-white p-3 text-lg font-extrabold tabular-nums text-indigo-950"/></label>
-      <p className="text-xs text-indigo-950">IPTU integral atualizado hoje − competência proporcional do cliente no ano do distrato (sem taxa administrativa).{competence&&` ${formatBRL(competence.original)} − ${formatBRL(competence.clientCompetence)} = ${formatBRL(competence.competence)}.`}</p>
-      <p className="text-[11px] text-slate-600">Competência do cliente calculada até {date?date.split('-').reverse().join('/'):'a data informada'}. Comparação informativa; este resultado não gera outro desconto na restituição.</p>
-      {competence&&competence.competence<0&&<p role="status" className="text-xs text-amber-900">A competência do cliente é maior que o IPTU atualizado informado; a diferença é negativa.</p>}
-    </div>
-    <p className="text-[11px] text-slate-500">Divisor do proporcional: {divisor} dias. Valores calculados dos lançamentos informados. IPTU com taxa e custas do quadro próprio abatem o Provisionado automaticamente.</p>
+    {/* O quadro informativo do IPTU atualizado foi retirado a pedido.
+        O divisor continua editável acima e as referências históricas já salvas
+        permanecem no processo, sem impactar o cálculo financeiro. */}
   </section>;
 }
 export function AdditionalRevenueFields({ saleDate='', items, onChange, disabled = false, title = 'Outras receitas', costsOnly = false, base = 0, category }: { saleDate?:string; items: AdditionalRevenue[]; onChange: (items: AdditionalRevenue[]) => void; disabled?: boolean; title?: string; costsOnly?: boolean; base?: number; category?: ProcessCategory }) {
