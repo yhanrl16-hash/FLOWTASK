@@ -12,7 +12,8 @@ const guide=readFileSync('docs/ZOHO_50_FAILURE_AUDIT.md','utf8');
 
 const stage=worker.slice(worker.indexOf("if(path==='/api/update-stage')"),worker.indexOf("if(path==='/api/records')"));
 const fields=worker.slice(worker.indexOf("if(path==='/api/update-fields')"),worker.indexOf("if(path==='/api/update-stage')"));
-const expected='zoho-reliability-audit-2026-11-09-v1';
+const expected='zoho-key-lookup-2026-11-09-v2';
+const legacy='zoho-reliability-audit-2026-11-09-v1';
 
 const assertions=[
  [worker.includes("const WORKER_RELEASE = '"+expected+"'"),'Release identificável'],
@@ -22,7 +23,9 @@ const assertions=[
  [worker.includes("'accounts.zoho.sg':'sheet.zoho.sg'"),'Região Singapura oficial'],
  [worker.includes("release:WORKER_RELEASE"),'Release pública no health'],
  [worker.includes("request.headers.get('origin')===ORIGIN?withCors(response):response"),'CORS restrito em health'],
- [client.includes("ZOHO_REQUIRED_RELEASE='"+expected+"'"),'Frontend exige release compatível'],
+ [client.includes("ZOHO_REQUIRED_RELEASE='"+legacy+"'"),'Frontend preserva compatibilidade da escrita antiga'],
+ [client.includes("ZOHO_KEY_LOOKUP_RELEASE='"+expected+"'"),'Frontend reconhece nova release de consulta'],
+ [client.includes("ZOHO_COMPATIBLE_RELEASES.has(health.release||'')"),'Valida ambos os protocolos sem permissões adicionais'],
  [client.includes('await ensureWorkerReady(path)'), 'Bloqueio de gravação em API antiga'],
  [client.includes("health.routes?.includes(path)"),'Rota verificada'],
  [client.includes('AbortSignal.timeout(25000)'), 'Limite temporal nas requisições'],
