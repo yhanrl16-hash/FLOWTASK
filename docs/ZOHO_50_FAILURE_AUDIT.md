@@ -67,7 +67,7 @@
 | 35 | Duas ou mais linhas com mesma chave | EXISTENTE | Busca limitada a 3 e bloqueio de duplicidades |
 | 36 | Linha retornada não corresponde à Chave buscada | EXISTENTE | Conferência da célula CHAVE antes da escrita |
 | 37 | Cabeçalho com capitalização ou acento diferente | EXISTENTE | Usa nome real da coluna identificado no resultado |
-| 38 | Filtro de consulta rejeitado com 2895 | EXISTENTE | Diagnóstico alternativo somente leitura; jamais atualizar sem Chave confirmada |
+| 38 | Filtro de consulta rejeitado com 2895 | EXISTENTE | Cadastro: busca `find` limitada à mesma aba, linha única reconfirmada e preenchimento bloqueado se incompleto; etapa: diagnóstico read-only, sem escrita |
 | 39 | Limite 2950 de 120 requisições/minuto da API | DIAGNÓSTICO | Código específico, sem retry cego nem varredura ilimitada; respeitar janela de bloqueio Zoho |
 | 40 | Mais de cinco critérios aninhados (2897) | NOVO | Lotes com chave + no máximo quatro comparações |
 
@@ -91,7 +91,7 @@
 1. Aprovar CI e integrar o PR à `main`. O build do frontend **não publica** a API Zoho.
 2. Em *Settings → Secrets and variables → Actions* configurar, por meio de administrador, `CLOUDFLARE_API_TOKEN`, `CLOUDFLARE_ACCOUNT_ID` e **o UUID existente** de `ZOHO_D1_DATABASE_ID`. Não criar banco novo sem migração de tokens.
 3. Executar manualmente **Publicar API Zoho FLOWTASK (manual)** na `main`, digitando `PUBLICAR_FLOWTASK_ZOHO`. O Workflow preserva variáveis e exige o binding D1.
-4. Confirmar em `GET https://flowtask-zoho-api.yhanrl16.workers.dev/health` a `release` `zoho-reliability-audit-2026-11-09-v1` e `/api/update-stage`.
+4. Confirmar em `GET https://flowtask-zoho-api.yhanrl16.workers.dev/health` a `release` `zoho-key-lookup-2026-11-09-v2` e `/api/update-stage`.
 5. No painel Configurações → Importação de dados, usar **Verificar Worker publicado**, conferir OAuth e consultar aba vinculada. Usar uma venda de teste já existente. Verificar status anterior, chave e valor gravado na Zoho.
 6. Se o Worker devolver erro após solicitar gravação, **não repetir automaticamente**: comparar a venda no Zoho, pois um timeout pode ocorrer depois de uma escrita efetiva.
 7. Repetir o teste com status anterior vazio, status preenchido, mesma etapa, outra venda e um cadastro cuja Chave não exista. No teste de duplicidade, a API deve falhar **sem** alterar valores.
