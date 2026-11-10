@@ -1,3 +1,4 @@
+import {totalRetentionPercent} from './retentionBreakdown';
 import {inspectionDeadlineApplies} from './processCompletion';
 import {finalCommentText} from './finalCommentText';
 import {getRemittanceTasks} from './processRemittance';
@@ -117,7 +118,7 @@ export function exportProcessFullPDF(task: ProcessTask, stages: Stage[] = []) {
       ],
       [
         'Total Pago pelo Cliente:', formatBRL(d.totalPaidAmount),
-        'Percentual de Retenção:', hasPostedAmount(d.retentionPercentage)?`${d.retentionPercentage}%`:'',
+        'Percentual de Retenção:', hasPostedAmount(d.retentionPercentage)?`${totalRetentionPercent(d.retentionPercentage,d.retentionEntries)}%`:'',
       ],
       [
         'Valor da Retenção (R$):', hasPostedAmount(d.calculatedRetentionAmount)?formatBRL(d.calculatedRetentionAmount):'',
