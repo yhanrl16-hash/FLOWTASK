@@ -7,6 +7,9 @@ import {standardTaskName} from '../utils/processIdentity';
 import {findDuplicateProcesses,formatDuplicateProcessMessage} from '../utils/processDuplicateGuard';
 import {normalizeSaleDate} from '../utils/revenueResponsibility';
 import {RetentionPercentageInput,formatRetentionPercentage} from './RetentionPercentageInput';
+import {AdditionalRetentionFields} from './AdditionalRetentionFields';
+import {totalRetentionPercent,validateRetentionBreakdown} from '../utils/retentionBreakdown';
+import type {RetentionEntry} from '../utils/retentionBreakdown';
 import {CompanyWorkFields} from './CompanyWorkFields';
 import {companyWorkMetadata,getCompanyWorks} from '../services/companyWorks';
 import {formatCpfCnpj} from '../utils/cpfCnpj';
@@ -160,6 +163,8 @@ export const NewProcessModal: React.FC<NewProcessModalProps> = ({
   const [discount, setDiscount] = useSessionDraftState<number>(currentUser.id,draftScope,'discount',0);
   const [cession, setCession] = useSessionDraftState<number>(currentUser.id,draftScope,'cession',0);
   const [retentionPct, setRetentionPct] = useSessionDraftState<number>(currentUser.id,draftScope,'retentionPct',0);
+  const [retentionEntries,setRetentionEntries] = useSessionDraftState<RetentionEntry[]>(currentUser.id,draftScope,'retentionEntries',[]);
+  const retentionTotalPct=totalRetentionPercent(retentionPct,retentionEntries);
   const [distratoNotes, setDistratoNotes] = useSessionDraftState<string>(currentUser.id,draftScope,'distratoNotes','');
 
   const distratoTotals = calculateDistratoTotals({
@@ -170,6 +175,7 @@ export const NewProcessModal: React.FC<NewProcessModalProps> = ({
     discountAmount: discount,
     assignmentOfRightsAmount: cession,
     retentionPercentage: retentionPct,
+    retentionEntries,
   });
 
   // ==========================================
@@ -260,7 +266,7 @@ export const NewProcessModal: React.FC<NewProcessModalProps> = ({
   // Validação em tempo real da vistoria (>= 30 dias considerada VENCIDA)
   const inspectionValidation = validateInspectionPhotoDate(photoDate);
   const iptuAdminCalc = optionalIptuPeriod(calculationDate, iptuBase, iptuRate, iptuStartDate, allowedCostItems(iptuRevenueItems,category),iptuDivisor,saleDate);
-  const financialSummarySource:FinancialSummarySource={category,distratoData:{paidPrincipalAmount:principal,contractInterestAmount:interest,monetaryCorrectionAmount:correction,additionAmount:addition,discountAmount:discount,assignmentOfRightsAmount:cession,retentionPercentage:retentionPct,...distratoTotals},agreementData:{agreementAmount,iptuWithheldAmount,netAmountToReceive:netAgreementToReceive},adminCancellationData:category==='Acordo Jurídico'?undefined:{iptuOriginalPeriodAmount,iptuOriginalPeriodAsOf,saleDate,calculationDate,iptuBaseValue:iptuBase,iptuAdminRate:iptuRate,iptuYearDivisor:iptuDivisor,iptuStartDate,iptuRevenueItems:allowedCostItems(iptuRevenueItems,category),costRevenueItems:allowedCostItems(costRevenueItems,category),additionalRevenues,cartorioCostsAmount:cartorioCosts,iptuCostsAmount:iptuCosts,iptuPendingAmount:iptuAdminCalc.totalPendingAmount}};
+  const financialSummarySource:FinancialSummarySource={category,distratoData:{paidPrincipalAmount:principal,contractInterestAmount:interest,monetaryCorrectionAmount:correction,additionAmount:addition,discountAmount:discount,assignmentOfRightsAmount:cession,retentionPercentage:retentionPct,retentionEntries,...distratoTotals},agreementData:{agreementAmount,iptuWithheldAmount,netAmountToReceive:netAgreementToReceive},adminCancellationData:category==='Acordo Jurídico'?undefined:{iptuOriginalPeriodAmount,iptuOriginalPeriodAsOf,saleDate,calculationDate,iptuBaseValue:iptuBase,iptuAdminRate:iptuRate,iptuYearDivisor:iptuDivisor,iptuStartDate,iptuRevenueItems:allowedCostItems(iptuRevenueItems,category),costRevenueItems:allowedCostItems(costRevenueItems,category),additionalRevenues,cartorioCostsAmount:cartorioCosts,iptuCostsAmount:iptuCosts,iptuPendingAmount:iptuAdminCalc.totalPendingAmount}};
   const finalSummary=buildFinancialSummary(financialSummarySource);
   const costAlert=refundCostAlert(finalSummary);
 
@@ -347,6 +353,8 @@ export const NewProcessModal: React.FC<NewProcessModalProps> = ({
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     if(saving)return;
+    const retentionIssue=validateRetentionBreakdown(retentionPct,retentionEntries);
+    if(retentionIssue){setFormError(retentionIssue);return;}
     if(duplicateCandidates.length){setFormError(formatDuplicateProcessMessage(duplicateCandidates[0]));return;}
     if(sourceConfigured&&saleNumber.trim()&&lookupWork.trim()&&
        (!syncedMatch||syncedMatch.key!==lookupSignature||lookupLoading)){
@@ -385,6 +393,7 @@ export const NewProcessModal: React.FC<NewProcessModalProps> = ({
       assignmentOfRightsAmount: cession,
       totalPaidAmount: distratoTotals.totalPaidAmount,
       retentionPercentage: retentionPct,
+    retentionEntries,
       calculatedRetentionAmount: distratoTotals.calculatedRetentionAmount,
       totalToReceive: distratoTotals.totalToReceive,
       distratoNotes,
@@ -1003,7 +1012,7 @@ export const NewProcessModal: React.FC<NewProcessModalProps> = ({
                 <span className="text-xs font-bold text-slate-700">
                   Retenção de X% do Valor Pago:
                 </span>
-                <RetentionPercentageInput value={retentionPct} onChange={setRetentionPct}/>
+                <RetentionPercentageInput value={retentionPct} onChange={value=>{if(Number.isFinite(totalRetentionPercent(value,retentionEntries)))setRetentionPct(value);}}/>
               </div>
               <input
                 type="range"
@@ -1012,16 +1021,17 @@ export const NewProcessModal: React.FC<NewProcessModalProps> = ({
                   step="0.01"
                   aria-label="Ajustar porcentagem de retenção"
                 value={retentionPct}
-                onChange={(e) => setRetentionPct(parseFloat(e.target.value) || 0)}
+                onChange={(e) => {const value=parseFloat(e.target.value)||0;if(Number.isFinite(totalRetentionPercent(value,retentionEntries)))setRetentionPct(value);}}
                 className="w-full h-2 bg-slate-200 rounded-lg appearance-none cursor-pointer accent-indigo-600"
               />
+              <AdditionalRetentionFields primary={retentionPct} onPrimary={setRetentionPct} entries={retentionEntries} onEntries={setRetentionEntries} totalPaid={distratoTotals.totalPaidAmount}/>
               <div className="grid grid-cols-1 sm:grid-cols-3 gap-2 mt-3 pt-2 border-t border-slate-200 text-xs">
                 <div>
                   <span className="text-slate-500">Total Pago:</span>
                   <div className="font-bold text-slate-900">{formatBRL(distratoTotals.totalPaidAmount)}</div>
                 </div>
                 <div>
-                  <span className="text-amber-800">Retenção ({formatRetentionPercentage(retentionPct)}%):</span>
+                  <span className="text-amber-800">Retenção total ({formatRetentionPercentage(retentionTotalPct)}%):</span>
                   <div className="font-bold text-amber-700">- {formatBRL(distratoTotals.calculatedRetentionAmount)}</div>
                 </div>
                 <div>
@@ -1033,6 +1043,11 @@ export const NewProcessModal: React.FC<NewProcessModalProps> = ({
           </div>
 
           </>)}
+          {category==='Distrato Bilateral'&&<div className="rounded-xl border border-slate-200 bg-white p-4">
+            <h3 className="mb-2 text-sm font-bold text-slate-900">Retenções contratuais — Distrato Bilateral</h3>
+            <RetentionPercentageInput value={retentionPct} onChange={value=>{if(Number.isFinite(totalRetentionPercent(value,retentionEntries)))setRetentionPct(value);}}/>
+            <AdditionalRetentionFields primary={retentionPct} onPrimary={setRetentionPct} entries={retentionEntries} onEntries={setRetentionEntries} totalPaid={distratoTotals.totalPaidAmount}/>
+          </div>}
           {/* 4. ESPECÍFICO: SE ACORDO JURÍDICO (Cancelamento sob Acordo Judicial) */}
           {category === 'Acordo Jurídico' && (
             <div className="bg-white border-2 border-blue-200 rounded-xl p-4 sm:p-5 space-y-4">
