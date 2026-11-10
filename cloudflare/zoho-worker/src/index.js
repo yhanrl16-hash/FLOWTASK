@@ -43,6 +43,44 @@ export function exactZohoFindRows(result,key,worksheet,headerRow){
  return [...rows];
 }
 
+/** Seleciona a primeira lacuna física após o cabeçalho, nunca um registro
+ * que apenas tenha a coluna Chave vazia. Rejeita índices sem confirmação.
+ */
+export function firstEmptyZohoRow(indices,headerRow){
+ if(!Number.isInteger(headerRow)||headerRow<1||headerRow>=65536||!Array.isArray(indices))
+  throw error(409,'Intervalo de linhas Zoho inválido.');
+ const seen=new Set();
+ for(const value of indices){
+  if(!Number.isInteger(value)||value<=headerRow||value>65536||seen.has(value))
+   throw error(409,'A Zoho retornou linhas ambíguas; não será feita inclusão.');
+  seen.add(value);
+ }
+ for(let row=headerRow+1;row<=65536;row++)if(!seen.has(row))return row;
+ throw error(409,'A aba Zoho não possui espaço disponível.');
+}
+/** Conteúdo por posição física: qualquer célula com conteúdo torna a linha ocupada. */
+export function readZohoRangeRows(result){
+ if(!result||result.status!=='success'||!Array.isArray(result.range_details))
+  throw error(409,'A Zoho não confirmou leitura completa das células.');
+ const rows=[];
+ for(const group of result.range_details){
+  if(!group||!Array.isArray(group.row_details))
+   throw error(409,'A Zoho não informou os índices das células consultadas.');
+  for(const row of group.row_details){
+   const rowIndex=Number(row.row_index??row.rowIndex);
+   if(!Number.isInteger(rowIndex)||!Array.isArray(row.column_details??row.columnDetails))
+    throw error(409,'Posição física de célula não confirmada.');
+   const cells=(row.column_details??row.columnDetails).map(cell=>({
+    index:Number(cell.column_index??cell.columnIndex),
+    content:String(cell.content??'')
+   }));
+   if(cells.some(c=>!Number.isInteger(c.index)||c.index<1||c.index>256))
+    throw error(409,'Posição de coluna Zoho inválida.');
+   rows.push({index:rowIndex,cells});
+  }
+ }
+ return rows;
+}
 const json = (body,status=200,headers={})=>new Response(JSON.stringify(body),{status,headers:{'Content-Type':'application/json; charset=utf-8','Cache-Control':'no-store',...headers}});
 const ALLOWED_CORS={'Access-Control-Allow-Origin':ORIGIN,'Access-Control-Allow-Headers':'Authorization, Content-Type','Access-Control-Allow-Methods':'POST, OPTIONS','Vary':'Origin'};
 const withCors = response => {const h=new Headers(response.headers);for(const [k,v] of Object.entries(ALLOWED_CORS))h.set(k,v);return new Response(response.body,{status:response.status,headers:h});};
