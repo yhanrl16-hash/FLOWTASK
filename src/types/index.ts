@@ -279,7 +279,8 @@ export interface DistratoScreenData {
   discountAmount: number; // Desconto
   assignmentOfRightsAmount: number; // Cessão de Direito
   totalPaidAmount: number; // Total Pago pelo cliente (calculado)
-  retentionPercentage: number; // Retenção de X% do valor pago
+  retentionPercentage: number; // Percentual contratual original (legado)
+  retentionEntries?: import('../utils/retentionBreakdown').RetentionEntry[]; // Retenções adicionais sobre a mesma base
   calculatedRetentionAmount: number; // Valor da retenção calculado
   totalToReceive: number; // Total a receber / restituir após retenção
   outstandingIptuAmount?: number;
