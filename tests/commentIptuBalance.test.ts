@@ -32,6 +32,8 @@ const values=financialCommentValues(task);
 assert.equal(values['VALOR TOTAL'],'3.888,30');
 assert.equal(values['PARCELAS DESTINADAS AO TITULAR'],'R$ 1.541,78');
 const template=FINANCIAL_COMMENT_TEMPLATES.find(item=>item.id==='4')!.template;
+const prefixed=financialCommentValues({...task,loteamento:'LOTEAMENTO CAMPO BELLO'});
+assert.equal(prefixed['LOTEAMENTO'],'CAMPO BELLO','Avoid repeated LOTEAMENTO in description');
 const rendered=renderProcessFinancialComment(template,values,{hasDueDates:schedule.hasDueDates});
 assert.match(rendered.text,/SALDO DESTINADO AO TITULAR: R\$ 1\.541,78/);
 assert.doesNotMatch(rendered.text,/AS DEMAIS PARCELAS: R\$ 3\.888,30/);
