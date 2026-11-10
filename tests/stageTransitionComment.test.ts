@@ -19,6 +19,12 @@ assert.deepEqual(input.comments,[manual],'O processo anterior não é alterado p
 assert.deepEqual(appendStageTransitionComment({comments:saved},'history-1','Aprovação',actor,timestamp),saved,'Reprocessamento do mesmo histórico não duplica comentário');
 assert.equal(appendStageTransitionComment({comments:saved},'history-2','Arquivo',actor,timestamp).length,3,'Movimentação legítima posterior cria registro distinto');
 assert.equal(automaticStageTransitionComment('history-1','Aprovação',actor,timestamp).createdAt,timestamp);
+const editedText='PROCESSO ENCAMINHADO PARA APROVAÇÃO. DOCUMENTOS JÁ CONFERIDOS.';
+const edited=appendStageTransitionComment(input,'history-edit','Aprovação',actor,timestamp,editedText);
+assert.equal(edited.length,2,'Texto editado cria somente um comentário');
+assert.equal(edited[0].content,editedText,'O texto realmente editado no formulário é preservado');
+assert.equal(edited[1],manual,'Editar a sugestão não substitui comentários anteriores');
+assert.equal(automaticStageTransitionComment('history-edit','Aprovação',actor,timestamp,editedText).content,editedText);
 const app=readFileSync('src/App.tsx','utf8');
 const bulk=readFileSync('src/services/sharedProcesses.ts','utf8');
 assert.match(app,/appendStageTransitionComment\(task,newHistoryEntry\.id,newStage\.name,currentUser,nowIso\)/,'Transição individual registra comentário automático');
