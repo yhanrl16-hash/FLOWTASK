@@ -1470,7 +1470,7 @@ export function App() {
           )}
 
           {currentView === 'audit' && (
-            <AuditLogView tasks={tasks} sharedEvents={auditEvents} archivedProcesses={archivedProcesses} />
+            <AuditLogView tasks={tasks} sharedEvents={auditEvents} archivedProcesses={archivedProcesses} onOpenTask={task=>{setCommentRequestedTab(undefined);setSelectedTask(tasks.find(current=>current.id===task.id)||task);}} />
           )}
         </main>
       </div>
