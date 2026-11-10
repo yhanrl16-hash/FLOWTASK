@@ -40,5 +40,5 @@ const detailTask={id:'retention-process',processNumber:'RET-2026-1',category:'Di
 } as unknown as ProcessTask;
 const detailHtml=renderToStaticMarkup(<DistratoScreenTab task={detailTask} canEdit={true} onUpdateDistrato={()=>{}}/>);
 assert.match(detailHtml,/Adicionar percentual de retenção/,'Dedicated process screen must keep editing extra percentages');
-assert.match(detailHtml,/Retenção \\(35%\\)/,'Dedicated process screen shows combined rate, not the old primary rate');
+assert.match(detailHtml,/Retenção \(35%\)/,'Dedicated process screen shows combined rate, not the old primary rate');
 console.log('Retenção múltipla: compatibilidade, percentuais distintos, centavos, limites e campos OK.');
