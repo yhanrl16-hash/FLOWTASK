@@ -24,6 +24,7 @@ import {ExportDownloadNotice} from './components/ExportDownloadNotice';
 import { NewFeaturesProvider } from './components/NewBadge';
 import React, { useState, useEffect, useRef } from 'react';
 import {watchSharedProcesses,advanceSharedProcesses,forwardSharedProcesses,saveSharedProcess,deleteSharedProcess,migrateLocalProcesses,clearSharedProcesses} from './services/sharedProcesses';
+import {ProcessFieldConflictError} from './utils/processFieldReconciliation';
 import {
   ProcessTask,
   Stage,
@@ -282,7 +283,30 @@ export function App() {
         const previousStage=previousJson?JSON.parse(previousJson).currentStageId as string|undefined:undefined;
         // Firestore concilia campos alterados com a versão atual, sem substituir
         // valores de outras abas ou dispositivos por um snapshot antigo.
-        const committed=await saveSharedProcess(candidate,existing,currentUser.name,pendingProcessBases.current.get(task.id));
+        let committed:ProcessTask|undefined;
+        const confirmedRows=new Set<string>();
+        // Every retry rereads Firestore inside a transaction. Never silently accept
+        // a conflicting money value, even when two editors modify the same row.
+        for(let attempt=0;attempt<25;attempt++){
+          try{
+            committed=await saveSharedProcess(candidate,existing,currentUser.name,pendingProcessBases.current.get(task.id),confirmedRows);
+            break;
+          }catch(error){
+            if(!(error instanceof ProcessFieldConflictError)||!error.rowId||confirmedRows.has(error.rowId))throw error;
+            const describe=(value:unknown)=>value===undefined?'(lançamento ausente)':JSON.stringify(value,null,2);
+            const approved=window.confirm(
+              'CONFLITO DE IPTU — '+candidate.processNumber+'\\n'+
+              'Lançamento: '+error.rowId+'\\nCampo: '+error.field+'\\n\\n'+
+              'Sua edição: '+describe(error.localValue)+'\\n\\n'+
+              'Valor no Firestore: '+describe(error.remoteValue)+'\\n\\n'+
+              'OK: preferir a sua edição APENAS neste campo/lançamento e registrar auditoria. '+
+              'As outras alterações remotas serão preservadas.\\nCancelar: não salvar; manter o rascunho nesta sessão.'
+            );
+            if(!approved)throw error;
+            confirmedRows.add(error.rowId);
+          }
+        }
+        if(!committed)throw new Error('Número máximo de conflitos de IPTU atingido. Revise o processo antes de salvar.');
         if(committed){
           pendingProcessBases.current.set(task.id,committed);
           remoteBaseline.current.set(task.id,JSON.stringify(committed));
