@@ -32,5 +32,5 @@ export async function syncNewProcessToZoho(task:ProcessTask,stages:readonly Pick
  }
  const result=await insertZohoProcess({resourceId:extractZohoResourceId(target.link),
   worksheet:target.worksheet,headerRow:target.headerRow||2,key,fields});
- return {kind:'inserted' as const,key,columns:result.columns};
+ return {kind:'inserted' as const,key,columns:result.columns,rowIndex:result.rowIndex};
 }
