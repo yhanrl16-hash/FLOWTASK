@@ -7,6 +7,9 @@ import {importedProvisionedValue} from '../utils/importedFinancials';
 import {preserveImportedIptu} from '../utils/administrativeCsv';
 import {normalizeSaleDate} from '../utils/revenueResponsibility';
 import {RetentionPercentageInput,formatRetentionPercentage} from './RetentionPercentageInput';
+import {AdditionalRetentionFields} from './AdditionalRetentionFields';
+import {totalRetentionPercent,validateRetentionBreakdown} from '../utils/retentionBreakdown';
+import type {RetentionEntry} from '../utils/retentionBreakdown';
 import {CompanyWorkFields} from './CompanyWorkFields';
 import {companyWorkMetadata} from '../services/companyWorks';
 import { CpfCnpjInput } from './CpfCnpjInput';
@@ -151,6 +154,8 @@ export const EditProcessModal: React.FC<EditProcessModalProps> = ({
   const [discount, setDiscount] = useSessionDraftState<number>(currentUser.id,draftScope,'discount',initDistrato.discountAmount || 0);
   const [cession, setCession] = useSessionDraftState<number>(currentUser.id,draftScope,'cession',initDistrato.assignmentOfRightsAmount || 0);
   const [retentionPct, setRetentionPct] = useSessionDraftState<number>(currentUser.id,draftScope,'retentionPct',initDistrato.retentionPercentage ?? 20);
+  const [retentionEntries,setRetentionEntries] = useSessionDraftState<RetentionEntry[]>(currentUser.id,draftScope,'retentionEntries',initDistrato.retentionEntries||[]);
+  const retentionTotalPct=totalRetentionPercent(retentionPct,retentionEntries);
   const [distratoNotes, setDistratoNotes] = useSessionDraftState<string>(currentUser.id,draftScope,'distratoNotes',initDistrato.distratoNotes || '');
 
   const distratoTotals = calculateDistratoTotals({
@@ -161,6 +166,7 @@ export const EditProcessModal: React.FC<EditProcessModalProps> = ({
     discountAmount: discount,
     assignmentOfRightsAmount: cession,
     retentionPercentage: retentionPct,
+    retentionEntries,
   });
 
   // ==========================================
@@ -319,7 +325,7 @@ export const EditProcessModal: React.FC<EditProcessModalProps> = ({
   const inspectionValidation = validateInspectionPhotoDate(photoDate);
   const iptuAdminCalc = optionalIptuPeriod(calculationDate, iptuBase, iptuRate, iptuStartDate, allowedCostItems(iptuRevenueItems,category),iptuDivisor,saleDate);
   const effectiveIptuAmount=preserveImportedIptu(task,initAdmin.iptuPendingAmount||0,iptuAdminCalc.totalPendingAmount,calculationDate,iptuRevenueItems);
-  const financialSummarySource:FinancialSummarySource={category,distratoData:{paidPrincipalAmount:principal,contractInterestAmount:interest,monetaryCorrectionAmount:correction,additionAmount:addition,discountAmount:discount,assignmentOfRightsAmount:cession,retentionPercentage:retentionPct,...distratoTotals},agreementData:{agreementAmount,iptuWithheldAmount,netAmountToReceive:netAgreementToReceive},adminCancellationData:category==='Acordo Jurídico'?undefined:{...initAdmin,iptuOriginalPeriodAmount,iptuOriginalPeriodAsOf,saleDate,calculationDate,iptuBaseValue:iptuBase,iptuAdminRate:iptuRate,iptuYearDivisor:iptuDivisor,iptuStartDate,iptuRevenueItems:allowedCostItems(iptuRevenueItems,category),costRevenueItems:allowedCostItems(costRevenueItems,category),additionalRevenues,cartorioCostsAmount:cartorioCosts,iptuCostsAmount:iptuCosts,iptuPendingAmount:effectiveIptuAmount}};
+  const financialSummarySource:FinancialSummarySource={category,distratoData:{paidPrincipalAmount:principal,contractInterestAmount:interest,monetaryCorrectionAmount:correction,additionAmount:addition,discountAmount:discount,assignmentOfRightsAmount:cession,retentionPercentage:retentionPct,retentionEntries,...distratoTotals},agreementData:{agreementAmount,iptuWithheldAmount,netAmountToReceive:netAgreementToReceive},adminCancellationData:category==='Acordo Jurídico'?undefined:{...initAdmin,iptuOriginalPeriodAmount,iptuOriginalPeriodAsOf,saleDate,calculationDate,iptuBaseValue:iptuBase,iptuAdminRate:iptuRate,iptuYearDivisor:iptuDivisor,iptuStartDate,iptuRevenueItems:allowedCostItems(iptuRevenueItems,category),costRevenueItems:allowedCostItems(costRevenueItems,category),additionalRevenues,cartorioCostsAmount:cartorioCosts,iptuCostsAmount:iptuCosts,iptuPendingAmount:effectiveIptuAmount}};
   const finalSummary=buildFinancialSummary(financialSummarySource);
 
   // Sub-abas de Edição
@@ -375,6 +381,8 @@ export const EditProcessModal: React.FC<EditProcessModalProps> = ({
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setError('');
+    const retentionIssue=validateRetentionBreakdown(retentionPct,retentionEntries);
+    if(retentionIssue){setError(retentionIssue);return;}
 
     if (!taskName.trim() || !processNumber.trim()) {
       setError('Preencha o nome da tarefa e o número do processo. Os dados cadastrais são opcionais.');
@@ -471,6 +479,7 @@ export const EditProcessModal: React.FC<EditProcessModalProps> = ({
       assignmentOfRightsAmount: cession,
       totalPaidAmount: distratoTotals.totalPaidAmount,
       retentionPercentage: retentionPct,
+    retentionEntries,
       calculatedRetentionAmount: distratoTotals.calculatedRetentionAmount,
       totalToReceive: distratoTotals.totalToReceive,
       distratoNotes,
@@ -1040,7 +1049,7 @@ export const EditProcessModal: React.FC<EditProcessModalProps> = ({
                   <span className="text-xs font-bold text-slate-800">
                     Retenção de X% do Valor Pago:
                   </span>
-                  <RetentionPercentageInput value={retentionPct} onChange={setRetentionPct}/>
+                  <RetentionPercentageInput value={retentionPct} onChange={value=>{if(Number.isFinite(totalRetentionPercent(value,retentionEntries)))setRetentionPct(value);}}/>
                 </div>
                 <input data-collab-field="distrato.retentionPercentage"
                   type="range"
@@ -1049,9 +1058,10 @@ export const EditProcessModal: React.FC<EditProcessModalProps> = ({
                   step="0.01"
                   aria-label="Ajustar porcentagem de retenção"
                   value={retentionPct}
-                  onChange={(e) => setRetentionPct(parseFloat(e.target.value) || 0)}
+                  onChange={(e) => {const value=parseFloat(e.target.value)||0;if(Number.isFinite(totalRetentionPercent(value,retentionEntries)))setRetentionPct(value);}}
                   className="w-full h-2 bg-slate-200 rounded-lg appearance-none cursor-pointer accent-indigo-600"
                 />
+                <AdditionalRetentionFields primary={retentionPct} onPrimary={setRetentionPct} entries={retentionEntries} onEntries={setRetentionEntries} totalPaid={distratoTotals.totalPaidAmount}/>
                 <div className="grid grid-cols-1 sm:grid-cols-3 gap-2 pt-2 border-t border-slate-200 text-xs">
                   <div>
                     <span className="text-slate-500">Total Pago pelo Cliente:</span>
