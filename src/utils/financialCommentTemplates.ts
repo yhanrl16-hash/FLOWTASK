@@ -97,7 +97,7 @@ export function financialCommentValues(task:ProcessTask):Record<string,string> {
  const bankDetails=bank?[bank.bankName,bank.agency?'AG. '+bank.agency:'',bank.accountNumber?'CONTA '+bank.accountNumber:'',bank.pixKey?'PIX '+bank.pixKey:''].filter(Boolean).join(', '):[task.payment?.bank,task.payment?.agency?'AG. '+task.payment.agency:'',task.payment?.account?'CONTA '+task.payment.account:''].filter(Boolean).join(', ');
  const year=d?.iptuYearsDescription||a?.iptuPaymentPeriod||a?.iptuPeriod||'';
  return enrichProcessCommentFields(task,{
- 'QUADRA':task.quadra||'', 'LOTE':task.lote||'', 'LOTEAMENTO':task.loteamento||task.enterprise||'',
+ 'QUADRA':task.quadra||'', 'LOTE':task.lote||'', 'LOTEAMENTO':(task.loteamento||task.enterprise||'').replace(/^\s*LOTEAMENTO\s+/i,'').trim(),
  'NOME DO TITULAR':task.clientName||'', 'NOME DO(S) TITULAR(ES)':task.clientName||'',
  'CPF DO(S) TITULAR(ES)':task.clientDoc||'', 'ANO/PERÍODO':year,
  'VALOR TOTAL':amount!==undefined?money(amount):'', 'VALOR POR EXTENSO':amount!==undefined?moneyWords(amount):'',
