@@ -26,7 +26,6 @@ import {catalogListId,snapshotFieldLabels,allowedCostItems,isConfiguredLoteament
 import { IptuPeriodFields, AdditionalRevenueFields } from './AdministrativeChargeFields';
 import {AdministrativeInstallmentFields} from './AdministrativeInstallmentFields';
 import {QuickSumInput} from './QuickSumInput';
-import {validateAdministrativeInstallments} from '../utils/administrativeInstallmentValidation';
 import type {AdministrativeInstallment} from '../utils/administrativeInstallmentValidation';
 import { optionalIptuPeriod, additionalRevenueTotal } from '../utils/administrativeCharges';
 import type { AdditionalRevenue, AnnualRevenue } from '../types';
@@ -365,18 +364,14 @@ export const NewProcessModal: React.FC<NewProcessModalProps> = ({
       setFormError('Informe pelo menos um dado cadastral para gerar o nome da tarefa. O número do processo é obrigatório.');
       return;
     }
-    if (!registerCompleted && category === 'Distrato Unilateral' && !photoDate.trim()) {
-      setFormError('Informe a data da foto da vistoria antes de cadastrar o processo.');
-      return;
-    }
+    // Foto de vistoria ausente é pendência administrativa, não impedimento do cadastro.
     if (!isConfiguredLoteamento(loteamento)) {
       setFormError('Loteamento fora da lista. Selecione uma opção válida ou cadastre o novo loteamento em Configurações gerais → Cadastro e opções.');
       return;
     }
-    if(!registerCompleted&&category==='Distrato Unilateral'){
-      const result=validateAdministrativeInstallments(overdueInstallments,notificationInstallments);
-      if(!result.valid){setFormError(result.error);return;}
-    }
+    // As parcelas administrativas são facultativas; inconsistências são exibidas
+    // como pendências no editor, mas não impedem criar/salvar outro dado do processo.
+    // A lista original é preservada para conferência posterior, sem gerar abatimentos.
     setFormError(null);
 
     const nowIso = new Date().toISOString();
