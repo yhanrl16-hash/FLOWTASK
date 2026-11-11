@@ -21,6 +21,8 @@ export interface Stage {
   badgeText: string;
   isInitial?: boolean;
   isApprovalStage?: boolean;
+  /** Modelo sugestivo configurável por etapa; tokens são resolvidos do ProcessTask. */
+  commentSuggestionTemplate?: string;
   isPaymentStage?: boolean;
   /** Aba do menu lateral que reúne esta etapa (apenas organização visual). */
   sidebarGroup?: string;
