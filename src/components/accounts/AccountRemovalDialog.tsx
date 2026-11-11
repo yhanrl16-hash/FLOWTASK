@@ -30,7 +30,7 @@ export function AccountRemovalDialog({target,confirmation,busy,error,onConfirmat
     <input ref={input} className="mt-1 w-full rounded-lg border border-slate-600 bg-slate-800 p-2 text-sm text-white focus:border-indigo-400 focus:outline-none" autoComplete="off" value={confirmation} onChange={e=>onConfirmationChange(e.target.value)} placeholder="EXCLUIR"/>
    </label>
    <div className="flex flex-wrap gap-3">
-    <button type="button" disabled={busy||confirmation.trim()!=='EXCLUIR'} className="rounded bg-rose-700 px-4 py-2 text-sm font-bold text-white hover:bg-rose-600 disabled:opacity-50" onClick={onRemove}>Confirmar remoção</button>
+    <button type="button" disabled={busy||Boolean(error)||confirmation.trim()!=='EXCLUIR'} className="rounded bg-rose-700 px-4 py-2 text-sm font-bold text-white hover:bg-rose-600 disabled:opacity-50" onClick={onRemove}>Confirmar remoção</button>
     <button type="button" disabled={busy} className="rounded border border-slate-600 bg-slate-800 px-4 py-2 text-sm text-slate-100 hover:bg-slate-700" onClick={onCancel}>Cancelar</button>
    </div>
    {error&&<p role="alert" className="text-sm text-rose-300">Falha ao remover: {error}</p>}
