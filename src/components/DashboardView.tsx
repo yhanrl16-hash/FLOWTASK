@@ -25,7 +25,7 @@ import {
 } from 'lucide-react';
 import { ProcessTask, Stage, User } from '../types';
 import { isTaskSlaExempt, calculateProcessSLA, formatDuration, isTaskCompletedOrFinal, isTaskCanceled } from '../utils/sla';
-import {getProcessesInNavigationGroup} from '../utils/processNavigationCounts';
+import {getProcessesInNavigationGroup,getProcessesInFinalArchive} from '../utils/processNavigationCounts';
 import { Plus, FileSpreadsheet, RotateCcw } from 'lucide-react';
 import {
   validateInspectionPhotoDate,
@@ -99,7 +99,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
   const emAprovacaoCount = getProcessesInNavigationGroup(tasks,stages,'approvals').length;
   const aguardandoPagamentoCount = getProcessesInNavigationGroup(tasks,stages,'payments').length;
   const pagamentoEmAndamentoCount = tasks.filter((t) => t.currentStageId === 'stage-9').length;
-  const finalizadosCount = getProcessesInNavigationGroup(tasks,stages,'completed').length;
+  const finalizadosCount = getProcessesInFinalArchive(tasks,stages).length;
   // Participar da aba Finalizados não equivale necessariamente a estar concluído.
   const emEtapaFinalCount=tasks.filter(t=>isTaskCompletedOrFinal(t.currentStageId,stages)).length;
   const canceladosCount = tasks.filter((t) => isTaskCanceled(t.currentStageId, stages)).length;
@@ -241,7 +241,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
         {([
           {id:'kpi-total' as const,label:'Processos cadastrados',value:totalTasks,color:'#f2c46d',icon:Layers},
           {id:'kpi-active' as const,label:'Em andamento',value:activeCount,color:'#50d6af',icon:Clock},
-          {id:'kpi-completed' as const,label:'Na aba Finalizados',value:finalizadosCount,color:'#579bff',icon:CheckCircle2},
+          {id:'kpi-completed' as const,label:'No Arquivo',value:finalizadosCount,color:'#579bff',icon:CheckCircle2},
           {id:'kpi-overdue' as const,label:'SLA vencido',value:vencidos,color:'#a78bfa',icon:AlertOctagon}
         ]).map(card=><div className="ft-glass-kpi ft-dashboard-color-card" {...cardColorProps(card.id)} key={card.label}><div className="ft-glass-kpi-label"><card.icon size={20} color={card.color}/><span>{card.label}</span></div><strong>{card.value.toLocaleString('pt-BR')}</strong><span className="ft-glass-kpi-foot">Dados atuais dos processos</span></div>)}
       </div>
@@ -607,7 +607,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
         </div>
 
         <div
-          onClick={() => onNavigateToFilter('group', 'completed')}
+          onClick={() => onNavigateToFilter('group', 'archive')}
           {...cardColorProps('status-done')}
           className="ft-dashboard-color-card ft-theme-panel bg-white border border-emerald-200 rounded-xl p-3.5 shadow-xs cursor-pointer hover:border-emerald-400 transition"
         >
