@@ -26,7 +26,6 @@ import {catalogListId,snapshotFieldLabels,allowedCostItems,isConfiguredLoteament
 import { IptuPeriodFields, AdditionalRevenueFields } from './AdministrativeChargeFields';
 import {AdministrativeInstallmentFields} from './AdministrativeInstallmentFields';
 import {QuickSumInput} from './QuickSumInput';
-import {validateAdministrativeInstallments} from '../utils/administrativeInstallmentValidation';
 import type {AdministrativeInstallment} from '../utils/administrativeInstallmentValidation';
 import { optionalIptuPeriod, additionalRevenueTotal } from '../utils/administrativeCharges';
 import type { AdditionalRevenue, AnnualRevenue } from '../types';
@@ -365,18 +364,14 @@ export const NewProcessModal: React.FC<NewProcessModalProps> = ({
       setFormError('Informe pelo menos um dado cadastral para gerar o nome da tarefa. O número do processo é obrigatório.');
       return;
     }
-    if (!registerCompleted && category === 'Distrato Unilateral' && !photoDate.trim()) {
-      setFormError('Informe a data da foto da vistoria antes de cadastrar o processo.');
-      return;
-    }
+    // Foto de vistoria ausente é pendência administrativa, não impedimento do cadastro.
     if (!isConfiguredLoteamento(loteamento)) {
       setFormError('Loteamento fora da lista. Selecione uma opção válida ou cadastre o novo loteamento em Configurações gerais → Cadastro e opções.');
       return;
     }
-    if(!registerCompleted&&category==='Distrato Unilateral'){
-      const result=validateAdministrativeInstallments(overdueInstallments,notificationInstallments,{requireBoth:true});
-      if(!result.valid){setFormError(result.error);return;}
-    }
+    // As parcelas administrativas são facultativas; inconsistências são exibidas
+    // como pendências no editor, mas não impedem criar/salvar outro dado do processo.
+    // A lista original é preservada para conferência posterior, sem gerar abatimentos.
     setFormError(null);
 
     const nowIso = new Date().toISOString();
@@ -1340,7 +1335,7 @@ export const NewProcessModal: React.FC<NewProcessModalProps> = ({
                 <h4 className="text-xs font-extrabold text-amber-950">ATENÇÃO — Conferência obrigatória antes de informar as custas</h4>
                 <p className="text-xs text-amber-900">Confira se os dados do extrato de pagamento correspondem exatamente aos do documento impresso, especialmente o número da venda, o nome do cliente e o identificador do lote. Em caso de divergência, revise os documentos antes de preencher os valores das custas.</p>
               </div>
-              {category==='Distrato Unilateral'&&<AdministrativeInstallmentFields overdue={overdueInstallments} notice={notificationInstallments} onOverdue={setOverdueInstallments} onNotice={setNotificationInstallments} requireBoth={true} />}
+              {category==='Distrato Unilateral'&&<AdministrativeInstallmentFields overdue={overdueInstallments} notice={notificationInstallments} onOverdue={setOverdueInstallments} onNotice={setNotificationInstallments} />}
               <IptuPeriodFields originalPeriodAmount={iptuOriginalPeriodAmount} originalPeriodAsOf={iptuOriginalPeriodAsOf} onOriginalPeriod={(amount,asOf)=>{setIptuOriginalPeriodAmount(amount);setIptuOriginalPeriodAsOf(asOf);}} saleDate={saleDate} onSaleDate={setSaleDate} divisor={iptuDivisor} onDivisor={setIptuDivisor} category={category} startDate={iptuStartDate} items={iptuRevenueItems} onStartDate={setIptuStartDate} onItems={setIptuRevenueItems} date={calculationDate} annualBase={iptuBase} rate={iptuRate} onDate={setCalculationDate} onBase={setIptuBase} onRate={setIptuRate} />
               <AdditionalRevenueFields saleDate={saleDate} title="Custas administrativas e de cartório" costsOnly category={category} base={cartorioCosts} items={costRevenueItems} onChange={setCostRevenueItems} />
         <AdditionalRevenueFields saleDate={saleDate} items={additionalRevenues} onChange={setAdditionalRevenues} />

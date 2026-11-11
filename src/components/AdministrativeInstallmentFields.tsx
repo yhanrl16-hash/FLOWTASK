@@ -20,7 +20,7 @@ export function AdministrativeInstallmentFields({overdue,notice,onOverdue,onNoti
    <div className="overflow-x-auto"><table className="w-full min-w-[390px] border-collapse text-xs">
     <thead><tr className="bg-slate-100"><th className="p-2 text-left">Parcela nº</th><th className="p-2 text-left">Vencimento</th>{showAmount&&<th className="p-2 text-left">Valor (R$) · opcional</th>}<th className="p-2">Ação</th></tr></thead>
     <tbody>{items.map(item=><tr key={item.id} className="border-t">
-     <td className="p-1"><input aria-label={title+' - número da parcela'} required value={item.number} disabled={disabled} onChange={e=>change(items.map(i=>i.id===item.id?{...i,number:e.target.value}:i))} placeholder="Ex.: 3" className={input}/></td>
+     <td className="p-1"><input aria-label={title+' - número da parcela'} value={item.number} disabled={disabled} onChange={e=>change(items.map(i=>i.id===item.id?{...i,number:e.target.value}:i))} placeholder="Ex.: 3" className={input}/></td>
      <td className="p-1"><input aria-label={title+' - vencimento'} type="date" value={item.dueDate} disabled={disabled} onChange={e=>change(items.map(i=>i.id===item.id?{...i,dueDate:e.target.value}:i))} className={input}/></td>
      {showAmount&&<td className="p-1"><QuickSumInput><input aria-label={title+' - valor'} type="number" step="0.01" min="0" value={item.amount} disabled={disabled} onChange={e=>change(items.map(i=>i.id===item.id?{...i,amount:Math.max(0,Number(e.target.value)||0)}:i))} className={input}/></QuickSumInput></td>}
      <td className="p-1 text-center"><button type="button" disabled={disabled} onClick={()=>change(items.filter(i=>i.id!==item.id))} className="font-semibold text-rose-700">Remover</button></td>
@@ -29,10 +29,10 @@ export function AdministrativeInstallmentFields({overdue,notice,onOverdue,onNoti
   </div>;
  return <section className="space-y-3 rounded-xl border border-blue-200 bg-blue-50/40 p-4" aria-label="Conferência das parcelas administrativas">
   <h3 className="text-sm font-extrabold text-blue-950">Conferência de inadimplência e notificação administrativa</h3>
-  <p className="text-xs text-slate-700">Cadastre as parcelas vencidas e as mencionadas na notificação. Não é necessário informar valores de inadimplência; valores da notificação também são opcionais. É necessário que pelo menos um número de parcela conste nas duas relações. Esta conferência não desconta valores da restituição.</p>
+  <p className="text-xs text-slate-700">As duas listas são opcionais, mesmo que estejam incompletas. Pendências de número, valor ou correspondência serão indicadas para conferência posterior, sem bloquear o cadastro ou a edição. Nenhuma parcela desta conferência é descontada automaticamente da restituição.</p>
   <div className="grid gap-4 lg:grid-cols-2">{render('Parcelas em atraso (sem valor obrigatório)',overdue,onOverdue,false)}{render('Parcelas da notificação administrativa',notice,onNotice,true)}</div>
-  {(overdue.length>0||notice.length>0||requireBoth)&&<p role={validation.valid?'status':'alert'} aria-live="polite" className={'rounded p-3 text-xs font-bold '+(validation.valid?'bg-emerald-50 text-emerald-900':'bg-rose-50 text-rose-800')}>
-    {validation.valid?'Correspondência validada — parcela(s): '+validation.matching.join(', '):validation.error}
+  {(overdue.length>0||notice.length>0||requireBoth)&&<p role="status" aria-live="polite" className={'rounded p-3 text-xs font-bold '+(validation.valid?'bg-emerald-50 text-emerald-900':'bg-amber-50 text-amber-900')}>
+    {validation.valid?(validation.matching.length?'Correspondência validada — parcela(s): '+validation.matching.join(', '):'Dados opcionais registrados.'):'Pendência para conferência (não impede o cadastro): '+validation.error}
   </p>}
  </section>;
 }

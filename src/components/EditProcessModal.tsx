@@ -24,7 +24,6 @@ import {catalogListId,snapshotFieldLabels,allowedCostItems,isConfiguredLoteament
 import { IptuPeriodFields, AdditionalRevenueFields } from './AdministrativeChargeFields';
 import {AdministrativeInstallmentFields} from './AdministrativeInstallmentFields';
 import {QuickSumInput} from './QuickSumInput';
-import {validateAdministrativeInstallments} from '../utils/administrativeInstallmentValidation';
 import type {AdministrativeInstallment} from '../utils/administrativeInstallmentValidation';
 import { optionalIptuPeriod, additionalRevenueTotal } from '../utils/administrativeCharges';
 import type { AdditionalRevenue, AnnualRevenue } from '../types';
@@ -389,10 +388,9 @@ export const EditProcessModal: React.FC<EditProcessModalProps> = ({
       return;
     }
 
-    if(category==='Distrato Unilateral'||category==='Distrato Bilateral'){
-      const result=validateAdministrativeInstallments(overdueInstallments,notificationInstallments,{requireBoth:overdueInstallments.length>0||notificationInstallments.length>0});
-      if(!result.valid){setError(result.error);return;}
-    }
+    // As parcelas administrativas são facultativas; inconsistências são exibidas
+    // como pendências no editor, mas não impedem criar/salvar outro dado do processo.
+    // A lista original é preservada para conferência posterior, sem gerar abatimentos.
     // Um processo antigo pode ter loteamento importado fora do catálogo:
     // preservá-lo não bloqueia a edição dos demais campos; alterações precisam
     // selecionar um loteamento padronizado ou previamente cadastrado.
@@ -1295,7 +1293,7 @@ export const EditProcessModal: React.FC<EditProcessModalProps> = ({
                 <h4 className="text-xs font-extrabold text-amber-950">ATENÇÃO — Conferência obrigatória antes de informar as custas</h4>
                 <p className="text-xs text-amber-900">Confira se os dados do extrato de pagamento correspondem exatamente aos do documento impresso, especialmente o número da venda, o nome do cliente e o identificador do lote. Em caso de divergência, revise os documentos antes de preencher os valores das custas.</p>
               </div>
-              {category==='Distrato Unilateral'&&<AdministrativeInstallmentFields overdue={overdueInstallments} notice={notificationInstallments} onOverdue={setOverdueInstallments} onNotice={setNotificationInstallments} requireBoth={overdueInstallments.length>0||notificationInstallments.length>0} />}
+              {category==='Distrato Unilateral'&&<AdministrativeInstallmentFields overdue={overdueInstallments} notice={notificationInstallments} onOverdue={setOverdueInstallments} onNotice={setNotificationInstallments} />}
 {task.csvImport&&!calculationDate&&!iptuRevenueItems.length&&<p className="rounded bg-blue-50 p-3 text-sm text-blue-950">IPTU total importado: {formatBRL(effectiveIptuAmount)}. Este total será preservado ao salvar. Para substituí-lo pelo cálculo por exercício, informe a base anual, a data e os lançamentos correspondentes.</p>}
               <IptuPeriodFields originalPeriodAmount={iptuOriginalPeriodAmount} originalPeriodAsOf={iptuOriginalPeriodAsOf} onOriginalPeriod={(amount,asOf)=>{setIptuOriginalPeriodAmount(amount);setIptuOriginalPeriodAsOf(asOf);}} saleDate={saleDate} onSaleDate={setSaleDate} divisor={iptuDivisor} onDivisor={setIptuDivisor} category={category} startDate={iptuStartDate} items={iptuRevenueItems} onStartDate={setIptuStartDate} onItems={setIptuRevenueItems} date={calculationDate} annualBase={iptuBase} rate={iptuRate} onDate={setCalculationDate} onBase={setIptuBase} onRate={setIptuRate} />
               <AdditionalRevenueFields saleDate={saleDate} title="Custas administrativas e de cartório" costsOnly category={category} base={cartorioCosts} items={costRevenueItems} onChange={setCostRevenueItems} />
