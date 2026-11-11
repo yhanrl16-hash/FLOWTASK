@@ -15,7 +15,7 @@ interface Props {
 /** Editing is local until onSave; the service validates the full account again. */
 export function EditAccountForm({editing,departments,busy,onChange,onSave,onCancel}:Props){
  const permissions=editing.processPermissions??(editing.canEditProcesses?['edit']:[]);
- return <form className="space-y-3 rounded-xl border border-blue-200 bg-blue-50 p-5" onSubmit={e=>{e.preventDefault();onSave();}}>
+ return <form className="ft-account-edit-form space-y-3 rounded-xl border border-blue-200 bg-blue-50 p-5" onSubmit={e=>{e.preventDefault();onSave();}}>
   <h2 className="font-bold">Editar {editing.email}</h2>
   <label className="block text-xs">Nome<input value={editing.name} onChange={e=>onChange({...editing,name:e.target.value})} required className="mt-1 w-full rounded-lg border border-slate-300 bg-white p-2 text-sm"/></label>
   <label className="block text-xs">Perfil<SearchableSelect value={editing.role} onChange={e=>onChange({...editing,role:e.target.value as AccountProfile['role']})} className="mt-1 w-full rounded-lg border border-slate-300 bg-white p-2 text-sm">{ACCESS_ROLES.map(r=><option key={r}>{r}</option>)}</SearchableSelect></label>
