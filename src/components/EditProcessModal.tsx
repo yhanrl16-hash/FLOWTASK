@@ -24,7 +24,6 @@ import {catalogListId,snapshotFieldLabels,allowedCostItems,isConfiguredLoteament
 import { IptuPeriodFields, AdditionalRevenueFields } from './AdministrativeChargeFields';
 import {AdministrativeInstallmentFields} from './AdministrativeInstallmentFields';
 import {QuickSumInput} from './QuickSumInput';
-import {validateAdministrativeInstallments} from '../utils/administrativeInstallmentValidation';
 import type {AdministrativeInstallment} from '../utils/administrativeInstallmentValidation';
 import { optionalIptuPeriod, additionalRevenueTotal } from '../utils/administrativeCharges';
 import type { AdditionalRevenue, AnnualRevenue } from '../types';
@@ -389,10 +388,9 @@ export const EditProcessModal: React.FC<EditProcessModalProps> = ({
       return;
     }
 
-    if(category==='Distrato Unilateral'||category==='Distrato Bilateral'){
-      const result=validateAdministrativeInstallments(overdueInstallments,notificationInstallments);
-      if(!result.valid){setError(result.error);return;}
-    }
+    // As parcelas administrativas são facultativas; inconsistências são exibidas
+    // como pendências no editor, mas não impedem criar/salvar outro dado do processo.
+    // A lista original é preservada para conferência posterior, sem gerar abatimentos.
     // Um processo antigo pode ter loteamento importado fora do catálogo:
     // preservá-lo não bloqueia a edição dos demais campos; alterações precisam
     // selecionar um loteamento padronizado ou previamente cadastrado.
