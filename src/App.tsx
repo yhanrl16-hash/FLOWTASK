@@ -416,7 +416,6 @@ export function App() {
   const [taskForTransfer, setTaskForTransfer] = useState<ProcessTask | null>(null);
   const [taskForEdit, setTaskForEdit] = useState<ProcessTask | null>(null);
   const [showNewTaskModal, setShowNewTaskModal] = useState(false);
-  const [showStageManagerModal, setShowStageManagerModal] = useState(false);
 
   const [customFilter, setCustomFilter] = useState<{ key: string; value: string } | undefined>(undefined);
 
@@ -1435,8 +1434,16 @@ export function App() {
                   <p role="status" className="text-sm text-slate-600">{sharedStagesReady?(sharedStagesExists?'Etapas compartilhadas conectadas.':'Nenhum catálogo compartilhado. Publique as etapas já criadas neste dispositivo.'):'Conectando ao catálogo compartilhado...'}</p>
                    {sharedStagesError&&<p role="alert" className="rounded-lg bg-rose-50 p-3 text-sm text-rose-800">{sharedStagesError} Confira se as regras atualizadas do Firestore foram publicadas.</p>}
                    <button type="button" disabled={!sharedStagesReady} onClick={handlePublishStages} className="mr-2 rounded-lg border border-indigo-600 px-4 py-2 text-sm font-semibold text-indigo-700 disabled:opacity-40">Publicar etapas deste dispositivo</button>
-                   <button type="button" disabled={!sharedStagesReady} onClick={() => setShowStageManagerModal(true)}
-                    className="rounded-lg bg-indigo-700 px-4 py-2 text-sm font-semibold text-white">Abrir gerenciador de etapas</button>
+                   {sharedStagesReady && (
+                     <StageManagerModal
+                       inline
+                       stages={stages}
+                       usedStageIds={tasks.map(task=>task.currentStageId)}
+                       currentUser={currentUser}
+                       onClose={()=>{}}
+                       onUpdateStages={handleUpdateStages}
+                     />
+                   )}
                 </div>
               )}
               </div>
@@ -1528,16 +1535,6 @@ export function App() {
           currentUser={currentUser}
           onClose={() => setTaskForTransfer(null)}
           onConfirmTransfer={handleConfirmTransfer}
-        />
-      )}
-
-      {showStageManagerModal && (
-        <StageManagerModal
-          stages={stages}
-          usedStageIds={tasks.map(task=>task.currentStageId)}
-          currentUser={currentUser}
-          onClose={() => setShowStageManagerModal(false)}
-          onUpdateStages={handleUpdateStages}
         />
       )}
 
