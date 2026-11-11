@@ -3,7 +3,7 @@ import {readFileSync} from 'node:fs';
 import type {ProcessTask,Stage} from '../src/types';
 import {isTaskCompletedOrFinal} from '../src/utils/sla';
 import {
- getOverdueProcesses,getProcessesInNavigationGroup,isProcessInNavigationGroup,
+ getOverdueProcesses,getProcessesInNavigationGroup,getProcessesInFinalArchive,isProcessInNavigationGroup,
  isProcessOverdue,
 } from '../src/utils/processNavigationCounts';
 
@@ -47,6 +47,18 @@ const remitted=row('remitted','review',{remittances:[{
 } as NonNullable<ProcessTask['remittances']>[number]]});
 assert.equal(getProcessesInNavigationGroup([archive,remitted],stages,'archive').length,2,
  'O grupo Arquivo deve respeitar arquivamento e remessas vigentes');
+
+const concludedStages=[...stages,{id:'concluded',name:'Concluído',order:7,sidebarGroup:'Concluído'}] as Stage[];
+const unifiedArchive=getProcessesInFinalArchive([
+ ...processes,
+ row('concluded-group','concluded'),
+ archive,
+ row('archived-also-completed','final',{isArchived:true}),
+],concludedStages);
+assert.equal(unifiedArchive.length,34,'Arquivo inclui 31 finalizados, 1 concluído, 1 arquivado e 1 em ambos sem duplicar');
+assert.equal(new Set(unifiedArchive.map(task=>task.id)).size,unifiedArchive.length);
+assert.equal(getProcessesInFinalArchive([row('in-progress','review')],concludedStages).length,0,
+ 'Processos ativos sem classificação arquivável não podem ser movidos');
 assert.equal(getProcessesInNavigationGroup([archive,remitted],stages,'payments').length,1,
  'Remessa para Arquivo & Financeiro pertence também a pagamentos');
 
@@ -65,16 +77,19 @@ assert.deepEqual(getOverdueProcesses([expired,paused,exempt],stages,now).map(t=>
 const dashboard=readFileSync('src/components/DashboardView.tsx','utf8');
 const sidebar=readFileSync('src/components/Sidebar.tsx','utf8');
 const app=readFileSync('src/App.tsx','utf8');
-for(const group of ['approvals','payments','completed'] as const){
- assert.ok(dashboard.includes(`getProcessesInNavigationGroup(tasks,stages,'${group}').length`),
-  'Dashboard deve usar o grupo real: '+group);
- assert.ok(sidebar.includes(`getProcessesInNavigationGroup(tasks,stages,'${group}').length`),
-  'Menu deve contar o mesmo grupo: '+group);
- assert.ok(app.includes(`tasks={getProcessesInNavigationGroup(tasks,stages,'${group}')}`),
-  'Clique no menu deve abrir o mesmo conjunto: '+group);
- assert.ok(dashboard.includes(`onNavigateToFilter('group', '${group}')`),
-  'Clique no card deve abrir a mesma lista: '+group);
+for(const group of ['approvals','payments'] as const){
+ assert.ok(dashboard.includes(`getProcessesInNavigationGroup(tasks,stages,'${group}').length`));
+ assert.ok(sidebar.includes(`getProcessesInNavigationGroup(tasks,stages,'${group}').length`));
+ assert.ok(app.includes(`tasks={getProcessesInNavigationGroup(tasks,stages,'${group}')}`));
+ assert.ok(dashboard.includes(`onNavigateToFilter('group', '${group}')`));
 }
+assert.ok(sidebar.includes('getProcessesInFinalArchive(tasks,stages).length'));
+assert.ok(app.includes('tasks={getProcessesInFinalArchive(tasks,stages)}'));
+assert.ok(dashboard.includes('getProcessesInFinalArchive(tasks,stages).length'));
+assert.ok(dashboard.includes("onNavigateToFilter('group', 'archive')"));
+assert.ok(!sidebar.includes("label: 'Finalizados'"));
+assert.ok(!sidebar.includes("label: 'Processos Finalizados'"));
+assert.ok(sidebar.includes("label: 'Arquivo'"));
 assert.ok(app.includes("tasks={getOverdueProcesses(tasks,stages,now)}"));
 assert.ok(sidebar.includes("getOverdueProcesses(tasks,stages,now).length"));
 assert.ok(dashboard.includes('calculateProcessSLA(t, stages, now)'),
