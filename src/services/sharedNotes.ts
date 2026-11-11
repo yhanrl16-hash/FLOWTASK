@@ -4,7 +4,7 @@ import {auth} from './googleAuth';
 
 export const LEGACY_NOTES_KEY='flowtask_calendar_notes_v1';
 export const NOTES_MIGRATION_PREFIX='flowtask_notes_migrated_uid_';
-export type UserNote={id:string;title:string;content:string;color:string;updatedAt:string};
+export type UserNote={id:string;title:string;content:string;color:string;updatedAt:string;updatedById?:string;updatedByName?:string};
 export type NotePatch=Partial<Pick<UserNote,'title'|'content'|'color'>>;
 const COLORS=['#fde68a','#a7f3d0','#bfdbfe','#fbcfe8','#ddd6fe','#fed7aa'];
 const NOTES_COLLECTION='flowtaskSharedNotes';
@@ -47,6 +47,8 @@ export function watchUserNotes(uid:string,onData:(notes:UserNote[],confirmed:boo
    const item:UserNote={
     id:entry.id,title:data.title,content:data.content,color:data.color,
     updatedAt:typeof data.updatedAt?.toDate==='function'?data.updatedAt.toDate().toISOString():'',
+    updatedById:typeof data.updatedById==='string'?data.updatedById:undefined,
+    updatedByName:typeof data.updatedByName==='string'?data.updatedByName:undefined,
    };
    return isNote(item)?[item]:[];
   });
@@ -59,14 +61,15 @@ export function newUserNote():UserNote{
   ?crypto.randomUUID():'note-'+Date.now().toString(36)+'-'+Math.random().toString(36).slice(2,9);
  return {id,title:'',content:'',color:COLORS[0],updatedAt:new Date().toISOString()};
 }
-export async function createUserNote(uid:string,note:UserNote){
+export async function createUserNote(uid:string,note:UserNote,actorName:string){
  ensureOwner(uid);
  if(!isNote(note))throw Error('Nota inválida. Verifique o tamanho ou a cor.');
  const ref=noteRef(uid,note.id);
  await setDoc(ref,{title:note.title,content:note.content,color:note.color,
-  createdAt:serverTimestamp(),updatedAt:serverTimestamp()});
+  createdAt:serverTimestamp(),updatedAt:serverTimestamp(),
+  updatedById:uid,updatedByName:actorName});
 }
-export async function patchUserNote(uid:string,id:string,patch:NotePatch){
+export async function patchUserNote(uid:string,id:string,patch:NotePatch,actorName:string){
  ensureOwner(uid);
  if(!ID_PATTERN.test(id))throw Error('Nota inválida.');
  const allowed=Object.keys(patch);
@@ -75,7 +78,7 @@ export async function patchUserNote(uid:string,id:string,patch:NotePatch){
     'content'in patch&&(typeof patch.content!=='string'||patch.content.length>10000)||
     'color'in patch&&(typeof patch.color!=='string'||!COLORS.includes(patch.color)))
    throw Error('Nota excede os limites permitidos.');
- await updateDoc(noteRef(uid,id),{...patch,updatedAt:serverTimestamp()});
+ await updateDoc(noteRef(uid,id),{...patch,updatedAt:serverTimestamp(),updatedById:uid,updatedByName:actorName});
 }
 export async function deleteUserNote(uid:string,id:string){
  ensureOwner(uid);

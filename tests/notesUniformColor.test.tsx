@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import React from 'react';
 import {renderToStaticMarkup} from 'react-dom/server';
-import {NoteCard} from '../src/components/NotesView';
+import {NoteCard,noteLastEditLabel} from '../src/components/NotesView';
 
 const storage=new Map<string,string>();
 Object.defineProperty(globalThis,'localStorage',{configurable:true,value:{
@@ -23,6 +23,27 @@ assert.match(markup,/ft-note-delete/,'Excluir não cria uma caixa com outra cor'
 assert.match(markup,/Nota de teste/);
 assert.match(markup,/O fundo é uniforme/);
 assert.match(markup,/aria-label="Cor Verde" aria-pressed="true"/,'Cor escolhida permanece marcada');
+
+const editedNote={id:'note-audit-test',title:'Nota',content:'Teste',
+ color:'#fde68a',updatedAt:'2026-11-11T19:30:00.000Z',
+ updatedById:'uid-real',updatedByName:'Maria Silva'};
+const auditMarkup=renderToStaticMarkup(<NoteCard note={editedNote} onChange={()=>{}} onDelete={()=>{}}/>);
+assert.match(auditMarkup,/Última alteração: Maria Silva · 11\\/11\\/2026, 16:30/,
+ 'O cartão informa nome e data/hora no fuso da equipe');
+assert.match(auditMarkup,/ft-note-last-edit/,'Metadados visíveis dentro da nota');
+const oldNote={...editedNote,updatedById:undefined,updatedByName:undefined,updatedAt:''};
+assert.match(noteLastEditLabel(oldNote),/Usuário não identificado · Data não confirmada/,
+ 'Nota legada sem metadados não recebe autor ou horário inventado');
+const service=readFileSync('src/services/sharedNotes.ts','utf8');
+assert.match(service,/updatedById:uid,updatedByName:actorName/,
+ 'Criação e edição gravam o autor autenticado');
+assert.match(service,/updatedAt:serverTimestamp\\(\\)/,
+ 'O horário persistido deve vir do servidor');
+const rules=readFileSync('firestore.rules','utf8');
+assert.match(rules,/d\\.updatedById==request\\.auth\\.uid && d\\.updatedByName==member\\(\\)\\.name/,
+ 'As regras impedem falsificar usuário de edição');
+assert.match(rules,/request\\.resource\\.data\\.updatedAt==request\\.time/,
+ 'As regras exigem carimbo de tempo do servidor');
 
 const source=readFileSync('src/components/NotesView.tsx','utf8');
 assert.doesNotMatch(source,/style=\{\{backgroundColor:validColor\(note.color\)/,
