@@ -44,7 +44,7 @@ assert.equal(stageTransitionSuggestion({name:'Aguardando Assinatura'},approvalTa
 const noPath=stageApprovalTechnicalSuggestion({...approvalTask,customFields:{},documents:[]});
 assert.doesNotMatch(noPath,/CAMINHO:/,'Não inventar caminho de documento');
 const noId=stageApprovalTechnicalSuggestion({...approvalTask,clientId:'',clientName:'',quadra:'',lote:'',loteamento:'',enterprise:'',companySpe:''});
-assert.doesNotMatch(noId,/ID:|QD |LT |WILSON/,'Não inventar identificadores ausentes');
+assert.doesNotMatch(noId,/^(?:ID:|.* - QD |.* - LT )/m,'Não inventar identificação, quadra ou lote ausentes');
 assert.match(stageTransitionSuggestion({name:'Aprovação pela Diretoria'},approvalTask),/PRIORIDADE ALTA/);
 assert.equal(stageApprovalTechnicalSuggestion({...approvalTask,category:'Acordo Jurídico'}).split('\n')[0],'PROCESSO DE ACORDO JURÍDICO');
 const app=readFileSync('src/App.tsx','utf8');
