@@ -204,7 +204,7 @@ exports.removeManagedAccess = onCall(async request => {
         await admin.auth().deleteUser(identityUid);
       } catch (error) {
         if (error?.code !== "auth/user-not-found")
-          fail("internal", "O acesso FLOWTASK foi removido, mas a identidade Firebase Authentication não foi excluída. Verifique o Authentication no console Firebase.");
+          fail("failed-precondition", "REMOÇÃO PARCIAL: os registros de acesso foram removidos do Firestore, mas não foi possível confirmar a exclusão da identidade no Firebase Authentication. Não repita a operação. Confira a identidade no Authentication, o registro em flowtaskAccessRemovalAudit e os logs da função antes de qualquer nova ação.");
       }
     }
   }
