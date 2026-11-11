@@ -25,12 +25,12 @@ assert.equal(edited.length,2,'Texto editado cria somente um comentário');
 assert.equal(edited[0].content,editedText,'O texto realmente editado no formulário é preservado');
 assert.equal(edited[1],manual,'Editar a sugestão não substitui comentários anteriores');
 assert.equal(automaticStageTransitionComment('history-edit','Aprovação',actor,timestamp,editedText).content,editedText);
-const approvalTask={
+const approvalTask:Parameters<typeof stageApprovalTechnicalSuggestion>[0]={
  category:'Distrato Unilateral',priority:'alta',clientId:'37157',clientName:'Wilson Luiz Gomes',
  quadra:'06',lote:'23',loteamento:'B1 EMPREENDIMENTOS IMOBILIARIOS',enterprise:'',companySpe:'',
  customFields:{'Caminho do documento':'Z:\\COBRANÇA\\DOCUMENTOS - WILSON LUIZ GOMES.pdf'},
  documents:[],
-} as const;
+};
 const approval={name:'Aguardando Aprovação',isApprovalStage:true};
 assert.equal(isApprovalDestination(approval),true);
 assert.equal(isApprovalDestination({name:'Aguardando Assinatura',isApprovalStage:false}),false);
@@ -39,7 +39,7 @@ assert.match(suggested,/PROCESSO ENCAMINHADO PARA AGUARDANDO APROVAÇÃO\./);
 assert.match(suggested,/PROCESSO DE DISTRATO UNILATERAL/);
 assert.match(suggested,/PRIORIDADE ALTA/);
 assert.match(suggested,/ID: 37157 - WILSON LUIZ GOMES - QD 06 - LT 23 - B1 EMPREENDIMENTOS IMOBILIARIOS/);
-assert.ok(suggested.includes(approvalTask.customFields['Caminho do documento']));
+assert.ok(suggested.includes(approvalTask.customFields!['Caminho do documento']));
 assert.equal(stageTransitionSuggestion({name:'Aguardando Assinatura'},approvalTask),'PROCESSO ENCAMINHADO PARA AGUARDANDO ASSINATURA.');
 const noPath=stageApprovalTechnicalSuggestion({...approvalTask,customFields:{},documents:[]});
 assert.doesNotMatch(noPath,/CAMINHO:/,'Não inventar caminho de documento');
