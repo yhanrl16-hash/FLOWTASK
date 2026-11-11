@@ -33,4 +33,14 @@ assert.match(manual,/value="2026"/);
 
 const supplier=renderToStaticMarkup(<CommentSupplierSelect value="" onChange={()=>{}} options={[]} onAdd={()=>{}}/>);
 assert.match(supplier,/Fornecedor \/ cheque nominal/);
-console.log('Contrato de contraste Glassy e campos de comentário: OK.');
+
+const accountEditor=readFileSync('src/components/accounts/EditAccountForm.tsx','utf8');
+assert.match(accountEditor,/ft-account-edit-form/,'O editor de contas deve ter superfície de contraste própria');
+assert.match(css,/form\.ft-account-edit-form\s+:is\(h2,legend,label\)\s*\{\s*color:#111827 !important;\s*-webkit-text-fill-color:#111827 !important;/,
+ 'Nome, perfil, departamento, permissões e acesso ativo devem permanecer legíveis no fundo branco');
+assert.match(css,/form\.ft-account-edit-form button\[type="submit"\][\s\S]*?color:#ffffff !important;/,
+ 'Salvar alterações mantém texto branco sobre botão azul');
+assert.match(css,/form\.ft-account-edit-form button\[type="button"\][\s\S]*?color:#1e3a8a !important;/,
+ 'Cancelar permanece legível sobre fundo claro');
+
+console.log('Contrato de contraste Glassy, edição de contas e campos de comentário: OK.');
