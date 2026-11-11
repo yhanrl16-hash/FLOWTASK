@@ -84,6 +84,13 @@ export const Sidebar: React.FC<SidebarProps> = ({
     ? 'advanced_settings'
     : ['simulation','comment_generator','installment_maintenance'].includes(currentView)?'simulation':currentView;
   const workspaceActive = currentView === 'calendar' || currentView === 'flowcharts';
+  const finalizationActive = currentView === 'completed' || currentView === 'archive' ||
+    (currentView.startsWith('category:') &&
+      decodeURIComponent(currentView.slice('category:'.length)).normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase() === 'concluido');
+  const [finalizationOpen,setFinalizationOpen] = React.useState(() => finalizationActive);
+  React.useEffect(() => {
+    if(finalizationActive)setFinalizationOpen(true);
+  },[finalizationActive]);
   const [workspaceOpen, setWorkspaceOpen] = React.useState(() => workspaceActive);
   React.useEffect(() => {
     if (workspaceActive) setWorkspaceOpen(true);
@@ -208,6 +215,23 @@ export const Sidebar: React.FC<SidebarProps> = ({
       badgeVariant: 'gray'
     });
   }
+  // Central de navegação: preserva as rotas e as contagens individuais.
+  // "Concluído" pode ser um grupo configurado no catálogo de etapas.
+  const finalizationItems = navItems.filter(item =>
+    item.id === 'completed' || item.id === 'archive' ||
+    (typeof item.id === 'string' && item.id.startsWith('category:') &&
+      decodeURIComponent(item.id.slice('category:'.length)).normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase() === 'concluido')
+  );
+  const finalizationRoutes = new Set(finalizationItems.map(item=>item.id));
+  const finalizedCount = tasks.filter(task=>finalizationItems.some(item=>{
+    if(item.id === 'completed'||item.id === 'archive')
+      return getProcessesInNavigationGroup([task],stages,item.id).length>0;
+    const category=decodeURIComponent(item.id.slice('category:'.length));
+    const stage=stages.find(candidate=>candidate.id===task.currentStageId);
+    return stage?.sidebarGroups?.length
+      ?stage.sidebarGroups.includes(category)
+      :stage?.sidebarGroup===category;
+  })).length;
   const getBadgeStyle = (variant?: string) => {
     switch (variant) {
       case 'red':
@@ -238,7 +262,42 @@ export const Sidebar: React.FC<SidebarProps> = ({
         <div className="hidden lg:block text-[10px] font-bold text-slate-400 uppercase tracking-wider px-3 py-1">
           Navegação
         </div>
-        {navItems.sort((a, b) => { const order = ['dashboard', 'workspace', 'all_tasks', 'reports', 'simulation', 'audit', 'advanced_settings']; return (order.includes(a.id) ? order.indexOf(a.id) : 99) - (order.includes(b.id) ? order.indexOf(b.id) : 99); }).map((item) => {
+        {navItems.filter(item=>!finalizationRoutes.has(item.id)||item.id==='completed').sort((a, b) => { const order = ['dashboard', 'workspace', 'all_tasks', 'reports', 'simulation', 'audit', 'advanced_settings']; return (order.includes(a.id) ? order.indexOf(a.id) : 99) - (order.includes(b.id) ? order.indexOf(b.id) : 99); }).map((item) => {
+          if(item.id==='completed'){
+            return (
+              <div key="finalized-group" className="ft-finalized-group space-y-1">
+                <button type="button" aria-label="Processos Finalizados" title="Processos Finalizados"
+                  aria-expanded={finalizationOpen} aria-controls="finalized-menu"
+                  onClick={()=>setFinalizationOpen(open=>!open)}
+                  className="ft-navigation-tab w-full flex items-center justify-between gap-2 px-2 py-3 text-sm font-semibold transition lg:px-3">
+                  <span className="flex min-w-0 items-center gap-2.5">
+                    <CheckCircle className="h-4 w-4 shrink-0 text-slate-400"/>
+                    <span className={`hidden truncate lg:inline ${finalizationActive?'font-extrabold text-cyan-300':'text-slate-300'}`}>Processos Finalizados</span>
+                  </span>
+                  <span className="hidden items-center gap-2 lg:flex">
+                    {finalizedCount>0&&<span className={`rounded-full px-2 py-0.5 text-[11px] ${getBadgeStyle('gray')}`}>{finalizedCount}</span>}
+                    <ChevronDown aria-hidden="true" className={`h-4 w-4 transition-transform ${finalizationOpen?'rotate-180':''}`}/>
+                  </span>
+                </button>
+                {finalizationOpen&&<div id="finalized-menu" role="group" aria-label="Situações de processos finalizados" className="space-y-1 pl-1.5 lg:ml-4">
+                  {finalizationItems.map(child=>{
+                    const ChildIcon=child.icon;
+                    const selected=currentView===child.id;
+                    return <button type="button" key={child.id} title={child.label} aria-label={child.label}
+                      aria-current={selected?'page':undefined}
+                      onClick={()=>onSelectView(child.id as NavView)}
+                      className="ft-navigation-tab relative flex w-full items-center justify-between gap-2 px-2 py-2.5 text-xs font-semibold transition lg:px-3">
+                      <span className="flex min-w-0 items-center gap-2">
+                        <ChildIcon aria-hidden="true" className="h-4 w-4 shrink-0 text-slate-400"/>
+                        <span className={`hidden truncate lg:inline ${selected?'font-extrabold text-cyan-300':'text-slate-300'}`}>{child.label==='Finalizados'?'Finalizados':child.label}</span>
+                      </span>
+                      {child.badge!==undefined&&child.badge>0&&<span className={`hidden rounded-full px-2 py-0.5 text-[11px] lg:inline ${getBadgeStyle(child.badgeVariant)}`}>{child.badge}</span>}
+                    </button>;
+                  })}
+                </div>}
+              </div>
+            );
+          }
           if (item.id === 'workspace') {
             return (
               <div key="workspace" className="ft-workspace-group space-y-1">
