@@ -29,10 +29,10 @@ export function AdministrativeInstallmentFields({overdue,notice,onOverdue,onNoti
   </div>;
  return <section className="space-y-3 rounded-xl border border-blue-200 bg-blue-50/40 p-4" aria-label="Conferência das parcelas administrativas">
   <h3 className="text-sm font-extrabold text-blue-950">Conferência de inadimplência e notificação administrativa</h3>
-  <p className="text-xs text-slate-700">Cadastre as parcelas vencidas e as mencionadas na notificação. Não é necessário informar valores de inadimplência; valores da notificação também são opcionais. É necessário que pelo menos um número de parcela conste nas duas relações. Esta conferência não desconta valores da restituição.</p>
+  <p className="text-xs text-slate-700">As duas listas são opcionais. Você pode deixar ambas vazias ou informar apenas uma delas. Para parcelas adicionadas, o número é obrigatório e os valores são opcionais. Se preencher ambas, pelo menos um número deve corresponder. Esta conferência não desconta valores da restituição.</p>
   <div className="grid gap-4 lg:grid-cols-2">{render('Parcelas em atraso (sem valor obrigatório)',overdue,onOverdue,false)}{render('Parcelas da notificação administrativa',notice,onNotice,true)}</div>
   {(overdue.length>0||notice.length>0||requireBoth)&&<p role={validation.valid?'status':'alert'} aria-live="polite" className={'rounded p-3 text-xs font-bold '+(validation.valid?'bg-emerald-50 text-emerald-900':'bg-rose-50 text-rose-800')}>
-    {validation.valid?'Correspondência validada — parcela(s): '+validation.matching.join(', '):validation.error}
+    {validation.valid?(validation.matching.length?'Correspondência validada — parcela(s): '+validation.matching.join(', '):'Dados opcionais registrados.'):validation.error}
   </p>}
  </section>;
 }
