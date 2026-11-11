@@ -39,3 +39,19 @@ export function getOverdueProcesses(
 ):ProcessTask[]{
  return tasks.filter(task=>isProcessOverdue(task,stages,now));
 }
+
+/** Visão única de Arquivo: união sem duplicação de três classificações de navegação.
+ * Não muda etapa, status financeiro, aprovação ou registros persistidos.
+ * "Concluído" é uma categoria configurável, não prova de conclusão operacional.
+ */
+export function getProcessesInFinalArchive(
+ tasks:readonly ProcessTask[],stages:readonly Stage[],
+):ProcessTask[]{
+ return tasks.filter(task=>{
+  if(isProcessInNavigationGroup(task,stages,'archive')||
+     isProcessInNavigationGroup(task,stages,'completed'))return true;
+  const stage=stages.find(item=>item.id===task.currentStageId);
+  const groups=stage?.sidebarGroups?.length?stage.sidebarGroups:(stage?.sidebarGroup?[stage.sidebarGroup]:[]);
+  return groups.some(group=>group.normalize('NFD').replace(/[\u0300-\u036f]/g,'').trim().toLowerCase()==='concluido');
+ });
+}
