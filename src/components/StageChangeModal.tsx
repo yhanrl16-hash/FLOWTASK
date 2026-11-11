@@ -1,4 +1,4 @@
-import {stageTransitionCommentText} from '../utils/stageTransitionComment';
+import {stageTransitionSuggestion,isApprovalDestination} from '../utils/stageTransitionComment';
 import {SearchableSelect} from './SearchableSelect';
 import {PaymentStageFields} from './PaymentStageFields';
 import {needsPaymentStageDetails,validatePaymentStageDetails} from '../utils/paymentStageHandoff';
@@ -50,7 +50,7 @@ export const StageChangeModal: React.FC<StageChangeModalProps> = ({
   const [comment, setComment] = useState(() => {
     const initialStage=[...stages].sort((a,b)=>a.order-b.order).find(stage=>stage.order>(currentStage?.order||0))
       ||stages.find(stage=>stage.id!==task.currentStageId);
-    return initialStage?.name.trim()?stageTransitionCommentText(initialStage.name):'';
+    return stageTransitionSuggestion(initialStage,task);
   });
   const [error, setError] = useState('');
   const [paymentDetails,setPaymentDetails]=useState<PaymentStageDetails>({
@@ -147,7 +147,7 @@ export const StageChangeModal: React.FC<StageChangeModalProps> = ({
               onChange={(e) => {
                 const destination=stages.find(stage=>stage.id===e.target.value);
                 setSelectedStageId(e.target.value);
-                if(!commentEdited)setComment(destination?.name.trim()?stageTransitionCommentText(destination.name):'');
+                if(!commentEdited)setComment(stageTransitionSuggestion(destination,task));
                 setError('');
               }}
               className="ft-stage-change-field w-full text-xs p-2.5 bg-white border border-slate-300 rounded-lg focus:ring-2 focus:ring-indigo-500 font-bold text-slate-900"
@@ -197,12 +197,13 @@ export const StageChangeModal: React.FC<StageChangeModalProps> = ({
             <textarea
               value={comment}
               onChange={(e) => {setComment(e.target.value);setCommentEdited(true);setError('');}}
-              placeholder="PROCESSO ENCAMINHADO PARA [ETAPA]."
-              rows={3}
+              placeholder="Comentário sugerido para encaminhamento, podendo acrescentar observações técnicas."
+              rows={isApprovalDestination(nextStageObj)?8:3}
               required
               className="ft-stage-change-field w-full text-xs p-2.5 bg-white border border-slate-300 rounded-lg text-slate-900 placeholder:text-slate-500"
             />
-            <p className="mt-1 text-[11px] text-slate-600">Preenchido automaticamente conforme a etapa escolhida. Você pode editar antes de confirmar; será salvo exatamente como estiver neste campo.</p>
+            {commentEdited&&<button type="button" className="mt-2 rounded border border-indigo-200 px-2 py-1 text-xs font-semibold text-indigo-800 hover:bg-indigo-50" onClick={()=>{setComment(stageTransitionSuggestion(nextStageObj,task));setCommentEdited(false);setError('');}}>Restaurar sugestão da etapa</button>}
+            <p className="mt-1 text-[11px] text-slate-600">A sugestão aparece nesta caixa e pode ser editada. Na aprovação, categoria, prioridade, identificação e caminho (quando cadastrado) são sugeridos como observação técnica opcional.</p>
           </div>
 
           {assigneeRulesWarning&&<p role="alert" className="rounded-lg border border-amber-300 bg-amber-50 p-3 text-xs font-semibold text-amber-900">{assigneeRulesWarning}</p>}
