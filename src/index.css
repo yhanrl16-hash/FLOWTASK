@@ -2022,3 +2022,34 @@ body { margin: 0; }
   color:#172033 !important;
   -webkit-text-fill-color:#172033 !important;
 }
+
+
+/* UI-GLOBAL-CONTRAST / UI-GLASSY-CONTRAST: editor de contas.
+   Este formulário é uma superfície clara real, mesmo dentro do tema Glassy.
+   Limitado à edição: não altera selects escuros, estados nem permissões. */
+.flowtask-app form.ft-account-edit-form {
+  background:#ffffff !important;
+  background-color:#ffffff !important;
+  color:#111827 !important;
+  -webkit-text-fill-color:#111827 !important;
+  border-color:#93a3b8 !important;
+  color-scheme:light;
+}
+.flowtask-app form.ft-account-edit-form :is(h2,legend,label) {
+  color:#111827 !important;
+  -webkit-text-fill-color:#111827 !important;
+  opacity:1 !important;
+}
+.flowtask-app form.ft-account-edit-form fieldset {
+  border-color:#64748b !important;
+}
+.flowtask-app form.ft-account-edit-form button[type="button"] {
+  color:#1e3a8a !important;
+  -webkit-text-fill-color:#1e3a8a !important;
+}
+.flowtask-app form.ft-account-edit-form button[type="submit"] {
+  background:#1d4ed8 !important;
+  background-color:#1d4ed8 !important;
+  color:#ffffff !important;
+  -webkit-text-fill-color:#ffffff !important;
+}
