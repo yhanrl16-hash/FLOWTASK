@@ -1118,7 +1118,7 @@ export function App() {
     // Cards agregados abrem exatamente a mesma aba/coleção dos badges laterais.
     if (filterType === 'group' && ['approvals','payments','completed','archive'].includes(value)) {
       setCustomFilter(undefined);
-      setCurrentView(value as ProcessNavigationGroup);
+      setCurrentView(value === 'completed' ? 'archive' : value as ProcessNavigationGroup);
     } else if (filterType === 'stage') {
       setCustomFilter({ key: 'stage', value });
       setCurrentView('all_tasks');
@@ -1307,22 +1307,6 @@ export function App() {
               onOpenEdit={(task) => setTaskForEdit(task)}
               onDeleteTask={handleDeleteTask}
               title="Controle de Pagamento & Liquidação"
-            />
-          )}
-
-          {false && currentView === 'completed' && (
-            <ProcessListView
-              onForwardProcesses={canEditProcess(currentUser)?handleForwardProcesses:undefined}
-              tasks={getProcessesInNavigationGroup(tasks,stages,'completed')}
-              stages={stages}
-              users={users}
-              now={now}
-              onOpenTask={(task) => setSelectedTask(task)}
-              onOpenStageChange={(task) => { if (authorizeProcessAction(currentUser, 'approve')) setTaskForStageChange(task); else window.alert('Sem permissão para alterar etapas.'); }}
-              onOpenTransfer={(task) => { if (authorizeProcessAction(currentUser, 'transfer')) setTaskForTransfer(task); else window.alert('Sem permissão para transferir processos.'); }}
-              onOpenEdit={(task) => setTaskForEdit(task)}
-              onDeleteTask={handleDeleteTask}
-              title="Processos Finalizados com Sucesso"
             />
           )}
 
