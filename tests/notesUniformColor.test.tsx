@@ -57,4 +57,18 @@ assert.match(css,/background-image:none !important;/);
 assert.match(css,/color-scheme:light !important;/);
 assert.match(css,/\.ft-color-note button\.ft-note-delete/);
 assert.match(css,/\.ft-color-note textarea\.ft-note-content:focus-visible/);
+
+// Protege a sintaxe estrutural das regras de notas compartilhadas.
+const sharedNotesRule=rules.slice(rules.indexOf('match /flowtaskSharedNotes/{noteId}'));
+assert.ok(sharedNotesRule.includes("noteId.matches('^[A-Za-z0-9_-]{1,100}$')"),
+ 'Identificador da nota mantém validação completa');
+assert.equal(rules.split('match /{document=**}').length-1,1,
+ 'Deve haver exatamente uma regra deny-all final');
+assert.ok(sharedNotesRule.includes('request.resource.data.updatedAt==request.time;'),
+ 'Criação deve encerrar corretamente sua expressão');
+assert.ok(sharedNotesRule.includes('request.resource.data.updatedById==request.auth.uid'),
+ 'Atualização deve validar autoria no backend');
+assert.ok(rules.trimEnd().endsWith('}'+'\\n'+'}'),
+ 'Regras devem terminar com dois fechamentos de escopo');
+
 console.log('Notas: título, corpo e lixeira transparentes sobre a cor única, seleção e salvamento mantidos.');
