@@ -379,16 +379,10 @@ service cloud.firestore {
   match /flowtaskSharedNotes/{noteId} {
    allow get,list: if active();
    allow create: if active()
-    && noteId.matches('^[A-Za-z0-9_-]{1,100}
-  match /{document=**} {allow read,write: if false;}
- }
-}
-)
+    && noteId.matches('^[A-Za-z0-9_-]{1,100}$')
     && validSharedNote(request.resource.data)
     && request.resource.data.createdAt==request.time
-    && request.resource.data.updatedAt==request.time
-    // Importações legadas sem autoria permanecem permitidas.
-    ;
+    && request.resource.data.updatedAt==request.time;
    allow update: if active()
     && validSharedNote(request.resource.data)
     && request.resource.data.createdAt==resource.data.createdAt
