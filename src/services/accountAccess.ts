@@ -124,11 +124,12 @@ export type ManagedAccessTarget={
 export async function removeManagedAccess(target:ManagedAccessTarget):Promise<void>{
  const callable=httpsCallable<ManagedAccessTarget,{deleted:boolean}>(getFunctions(auth.app),'removeManagedAccess');
  try{
-  await callable(target);
+  const response=await callable(target);
+  if(response.data?.deleted!==true)throw Error('O serviço não confirmou a exclusão. Confira os registros de acesso, Authentication e auditoria antes de repetir a operação.');
  }catch(error){
   const code=(error as {code?:string})?.code;
   if(code==='functions/not-found'||code==='functions/unavailable'||code==='functions/internal'&&String((error as Error)?.message).includes('NOT_FOUND')){
-   throw Error('O serviço de exclusão ainda não está disponível. Publique a Cloud Function removeManagedAccess no Firebase e tente novamente.');
+   throw Error('O serviço de exclusão ainda não está disponível. Verifique a Cloud Function removeManagedAccess, a região e os logs antes de qualquer nova tentativa.');
   }
   if(code==='functions/internal')throw Error('O Firebase não concluiu a remoção. Verifique os logs da Cloud Function removeManagedAccess e se ela está publicada na região correta. Confira também se o cadastro administrativo possui departamento ativo. Não tente excluir novamente sem verificar o resultado.');
   if(code==='functions/permission-denied')throw Error('Sem permissão para remover este acesso. Confira seu perfil administrativo e o departamento ativo.');
