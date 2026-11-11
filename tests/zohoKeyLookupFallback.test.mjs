@@ -41,8 +41,8 @@ assert.match(lookup,/código Zoho /,'Erro deve informar código e HTTP sem expor
 const client=readFileSync('src/services/zohoSheet.ts','utf8');
 assert.match(client,/if\(path==='\/api\/lookup-key'&&\/A Zoho recusou a busca exata pela Chave/,
  'Frontend deve informar quando a falha ainda vem do Worker antigo');
-assert.match(client,/health\.release!==ZOHO_KEY_LOOKUP_RELEASE/,
- 'A versão do Worker deve ser verificada sem novo cadastro');
+assert.match(client,/new Set\(\[ZOHO_KEY_LOOKUP_RELEASE,ZOHO_FIRST_EMPTY_ROW_RELEASE\]\)\.has\(health\.release\)/,
+ 'Versões v2 e v3 com busca alternativa não podem ser classificadas como Worker antigo');
 const workflow=readFileSync('.github/workflows/deploy-zoho-worker.yml','utf8');
 assert.match(workflow,/workflow_dispatch:/);
 assert.match(workflow,/PUBLICAR_FLOWTASK_ZOHO/);
