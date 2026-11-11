@@ -363,18 +363,39 @@ service cloud.firestore {
   }
   // Notas de equipe: todos os usuários autenticados, ativos e com políticas aceitas.
   // A coleção antiga flowtaskUserNotes mantém isolamento por UID.
+  // O carimbo de edição deve ser vinculado à identidade autorizada, nunca a nome enviado arbitrariamente.
+  function validSharedNote(d) {
+   return d.keys().hasOnly(['title','content','color','createdAt','updatedAt','updatedById','updatedByName'])
+    && d.keys().hasAll(['title','content','color','createdAt','updatedAt'])
+    && d.title is string && d.title.size()<=100
+    && d.content is string && d.content.size()<=10000
+    && d.color in ['#fde68a','#a7f3d0','#bfdbfe','#fbcfe8','#ddd6fe','#fed7aa']
+    && d.createdAt is timestamp && d.updatedAt is timestamp
+    && ((!('updatedById' in d) && !('updatedByName' in d)) ||
+      ('updatedById' in d && 'updatedByName' in d
+       && d.updatedById is string && d.updatedByName is string
+       && d.updatedById==request.auth.uid && d.updatedByName==member().name));
+  }
   match /flowtaskSharedNotes/{noteId} {
    allow get,list: if active();
    allow create: if active()
-    && noteId.matches('^[A-Za-z0-9_-]{1,100}$')
-    && validPrivateNote(request.resource.data)
+    && noteId.matches('^[A-Za-z0-9_-]{1,100}
+  match /{document=**} {allow read,write: if false;}
+ }
+}
+)
+    && validSharedNote(request.resource.data)
     && request.resource.data.createdAt==request.time
-    && request.resource.data.updatedAt==request.time;
+    && request.resource.data.updatedAt==request.time
+    // Importações legadas sem autoria permanecem permitidas.
+    ;
    allow update: if active()
-    && validPrivateNote(request.resource.data)
+    && validSharedNote(request.resource.data)
     && request.resource.data.createdAt==resource.data.createdAt
     && request.resource.data.updatedAt==request.time
-    && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['title','content','color','updatedAt']);
+    && request.resource.data.updatedById==request.auth.uid
+    && request.resource.data.updatedByName==member().name
+    && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['title','content','color','updatedAt','updatedById','updatedByName']);
    allow delete: if active();
   }
   match /{document=**} {allow read,write: if false;}
