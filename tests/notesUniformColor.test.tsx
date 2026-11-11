@@ -57,4 +57,19 @@ assert.match(css,/background-image:none !important;/);
 assert.match(css,/color-scheme:light !important;/);
 assert.match(css,/\.ft-color-note button\.ft-note-delete/);
 assert.match(css,/\.ft-color-note textarea\.ft-note-content:focus-visible/);
+
+// Protege a sintaxe estrutural das regras de notas compartilhadas: não deixar
+// o fallback final dentro de expressão, nem duplicar fechos do Firestore.
+const sharedNotesRule=rules.slice(rules.indexOf('match /flowtaskSharedNotes/{noteId}'));
+assert.match(sharedNotesRule,/noteId\\.matches\\('\^\\[A-Za-z0-9_-\\]\\{1,100\\}\\
+\\)/,
+ 'O identificador de nota deve manter sua validação completa');
+assert.equal((rules.match(/match \\/\\{document=\\*\\*\\}/g)||[]).length,1,
+ 'Regra deny-all final deve existir uma única vez');
+assert.match(sharedNotesRule,/allow create:[\\s\\S]*?request\\.resource\\.data\\.updatedAt==request\\.time;/,
+ 'Criação encerra uma expressão de permissão válida');
+assert.match(sharedNotesRule,/allow update:[\\s\\S]*?updatedById==request\\.auth\\.uid[\\s\\S]*?updatedByName==member\\(\\)\\.name/,
+ 'Atualização valida autoria no backend');
+assert.ok(rules.trimEnd().endsWith('}\\n}'),'Regras devem terminar com dois fechamentos de escopo');
+
 console.log('Notas: título, corpo e lixeira transparentes sobre a cor única, seleção e salvamento mantidos.');
