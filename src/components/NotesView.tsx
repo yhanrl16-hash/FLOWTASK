@@ -1,4 +1,5 @@
 import React,{useEffect,useRef,useState} from 'react';
+import {useAccess} from './AccessGate';
 import {Plus,Trash2,StickyNote,Cloud,CloudOff,RefreshCw} from 'lucide-react';
 import {
  createUserNote,deleteUserNote,importLegacyNotesForUser,legacyNotesFromBrowser,
@@ -13,6 +14,12 @@ const colors=[
 ];
 const validColor=(v:string)=>colors.some(c=>c.value===v)?v:colors[0].value;
 const sortNotes=(notes:UserNote[])=>notes.sort((a,b)=>b.updatedAt.localeCompare(a.updatedAt)||a.id.localeCompare(b.id));
+export function noteLastEditLabel(note:UserNote):string {
+ const time=note.updatedAt&&Number.isFinite(Date.parse(note.updatedAt))
+  ?new Intl.DateTimeFormat('pt-BR',{dateStyle:'short',timeStyle:'short',timeZone:'America/Araguaina'}).format(new Date(note.updatedAt))
+  :'Data não confirmada';
+ return `Última alteração: ${note.updatedByName?.trim()||'Usuário não identificado'} · ${time}`;
+}
 
 export function NoteCard({note,onChange,onDelete}:{
  note:UserNote;onChange:(patch:NotePatch)=>void;onDelete:()=>void
@@ -36,10 +43,15 @@ export function NoteCard({note,onChange,onDelete}:{
     className={'h-6 w-6 rounded-full border border-black/20 '+(validColor(note.color)===c.value?'ring-2 ring-slate-800 ring-offset-2':'')}
     style={{backgroundColor:c.value}}/>)}
   </div>
+  <p className="ft-note-last-edit mt-auto text-xs font-medium text-slate-800" aria-label="Informações da última alteração">{noteLastEditLabel(note)}</p>
  </article>;
 }
 type Draft={patch:NotePatch;revision:number;timer?:ReturnType<typeof setTimeout>};
 export function NotesView({uid}:{uid:string}){
+ const {profile}=useAccess();
+ const actorName=profile.name;
+ const actorNameRef=useRef(actorName);
+ actorNameRef.current=actorName;
  const [notes,setNotes]=useState<UserNote[]>([]);
  const [ready,setReady]=useState(false);
  const [error,setError]=useState('');
@@ -73,7 +85,7 @@ export function NotesView({uid}:{uid:string}){
   const savedRevision=draft.revision;
   const owner=currentUid.current;
   const previous=queue.current.get(id)||Promise.resolve();
-  const job=previous.catch(()=>{}).then(()=>patchUserNote(owner,id,patch));
+  const job=previous.catch(()=>{}).then(()=>patchUserNote(owner,id,patch,actorNameRef.current));
   queue.current.set(id,job);
   void job.then(()=>{
    if(drafts.current.get(id)?.revision===savedRevision)drafts.current.delete(id);
@@ -85,7 +97,7 @@ export function NotesView({uid}:{uid:string}){
   const item=notesRef.current.find(note=>note.id===id);
   if(!item)return;
   setVisible(notesRef.current.map(note=>note.id===id?
-   {...note,...patch,updatedAt:new Date().toISOString()}:note));
+   {...note,...patch}:note));
   const previous=drafts.current.get(id);
   if(previous?.timer)clearTimeout(previous.timer);
   const next:Draft={patch:{...previous?.patch,...patch},revision:++revision.current};
@@ -100,7 +112,7 @@ export function NotesView({uid}:{uid:string}){
   creating.current.add(note.id);
   setVisible([note,...notesRef.current]);
   syncPending();
-  const job=createUserNote(owner,note);
+  const job=createUserNote(owner,note,actorNameRef.current);
   queue.current.set(note.id,job);
   void job.then(()=>{
    creating.current.delete(note.id);syncPending();if(active.current)setError('');
