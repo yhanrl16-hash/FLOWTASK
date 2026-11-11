@@ -18,7 +18,10 @@ const safe=(value:unknown):string=>typeof value==='string'?value.trim():'';
 export function stageApprovalTechnicalSuggestion(task:Pick<ProcessTask,
  'category'|'priority'|'clientId'|'clientName'|'quadra'|'lote'|'loteamento'|'enterprise'|'companySpe'|'customFields'|'documents'>):string{
  const lines:string[]=[];
- if(safe(task.category))lines.push('PROCESSO DE DISTRATO '+safe(task.category).replace(/^DISTRATO\s+/i,'').toLocaleUpperCase('pt-BR'));
+ if(safe(task.category)){
+  const category=safe(task.category).toLocaleUpperCase('pt-BR');
+  lines.push('PROCESSO DE '+category);
+ }
  if(safe(task.priority))lines.push('PRIORIDADE '+safe(task.priority).toLocaleUpperCase('pt-BR'));
  const fields:string[]=[];
  if(safe(task.clientId))fields.push('ID: '+safe(task.clientId));
