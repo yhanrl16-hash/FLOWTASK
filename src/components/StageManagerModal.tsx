@@ -18,6 +18,7 @@ interface StageManagerModalProps {
   usedStageIds?: string[];
   currentUser: UserType;
   onClose: () => void;
+  inline?: boolean;
   onUpdateStages: (newStages: Stage[]) => void;
 }
 
@@ -26,9 +27,11 @@ export const StageManagerModal: React.FC<StageManagerModalProps> = ({
   usedStageIds = [],
   currentUser,
   onClose,
+  inline = false,
   onUpdateStages,
 }) => {
   const [localStages, setLocalStages] = useState<Stage[]>([...stages]);
+  React.useEffect(() => { setLocalStages([...stages]); }, [stages]);
   const [newStageName, setNewStageName] = useState('');
   const [newCategoryName, setNewCategoryName] = useState('');
   const [editingStageId, setEditingStageId] = useState<string | null>(null);
@@ -134,9 +137,9 @@ export const StageManagerModal: React.FC<StageManagerModalProps> = ({
   };
 
   return (
-    <div className="fixed inset-0 z-50 bg-slate-900/80 backdrop-blur-xs flex items-center justify-center p-3 sm:p-4 overflow-y-auto">
-      <div className="bg-white rounded-2xl shadow-2xl border border-slate-200 w-full max-w-2xl max-h-[90vh] flex flex-col overflow-hidden my-auto">
-        <div className="p-4 sm:p-5 border-b border-slate-200 bg-slate-900 text-white flex items-center justify-between">
+    <div className={inline ? "w-full" : "fixed inset-0 z-50 bg-slate-900/80 backdrop-blur-xs flex items-center justify-center p-3 sm:p-4 overflow-y-auto"}>
+      <div className={inline ? "w-full min-w-0 rounded-xl border border-slate-200 bg-white text-slate-900" : "bg-white rounded-2xl shadow-2xl border border-slate-200 w-full max-w-2xl max-h-[90vh] flex flex-col overflow-hidden my-auto"}>
+        {!inline && <div className="p-4 sm:p-5 border-b border-slate-200 bg-slate-900 text-white flex items-center justify-between">
           <div className="flex items-center gap-2.5">
             <div className="w-8 h-8 rounded-lg bg-indigo-600 flex items-center justify-center">
               <Sliders className="w-4 h-4 text-white" />
@@ -156,9 +159,9 @@ export const StageManagerModal: React.FC<StageManagerModalProps> = ({
           >
             <X className="w-5 h-5" />
           </button>
-        </div>
+        </div>}
 
-        <div className="p-5 flex-1 overflow-y-auto space-y-4">
+        <div className={inline ? "p-4 sm:p-5 space-y-4" : "p-5 flex-1 overflow-y-auto space-y-4"}>
           {errorMessage && (
             <div className="p-3 bg-rose-50 border border-rose-200 rounded-xl text-xs text-rose-900 flex items-center justify-between gap-2">
               <div className="flex items-center gap-2">
@@ -320,14 +323,14 @@ export const StageManagerModal: React.FC<StageManagerModalProps> = ({
           </div>
         </div>
 
-        <div className="p-4 border-t border-slate-200 bg-slate-50 flex justify-end">
+        {!inline && <div className="p-4 border-t border-slate-200 bg-slate-50 flex justify-end">
           <button
             onClick={onClose}
             className="px-4 py-2 text-xs font-bold bg-slate-800 text-white rounded-lg hover:bg-slate-900 cursor-pointer"
           >
             Fechar Configuração
           </button>
-        </div>
+        </div>}
       </div>
     </div>
   );
