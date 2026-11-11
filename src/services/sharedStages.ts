@@ -20,5 +20,7 @@ export function watchSharedStages(
 export async function saveSharedStages(stages:Stage[],userId:string){
  if(stages.length<2||stages.length>100)throw new Error('O catálogo deve conter entre 2 e 100 etapas.');
  if(new Set(stages.map(stage=>stage.id)).size!==stages.length)throw new Error('Há identificadores de etapa repetidos.');
+ if(stages.some(stage=>stage.commentSuggestionTemplate!==undefined&&(typeof stage.commentSuggestionTemplate!=='string'||stage.commentSuggestionTemplate.length>4000)))
+  throw new Error('Modelo de comentário de etapa inválido ou acima de 4.000 caracteres.');
  await setDoc(stagesRef,{stages,updatedAt:new Date().toISOString(),updatedBy:userId});
 }

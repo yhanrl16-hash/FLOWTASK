@@ -40,15 +40,61 @@ export function stageApprovalTechnicalSuggestion(task:Pick<ProcessTask,
  if(actualPath)lines.push('CAMINHO: "'+actualPath+'"');
  return lines.join('\n');
 }
+/** Marcadores editáveis no cadastro da etapa. Um valor ausente remove a linha
+ * onde aparece, evitando placeholders publicados como dados verdadeiros. */
+export const STAGE_COMMENT_TOKENS=['ETAPA','CATEGORIA','PRIORIDADE','ID_CLIENTE','NOME_CLIENTE','QUADRA','LOTE','EMPREENDIMENTO','CAMINHO','IDENTIFICACAO'] as const;
+export const DEFAULT_STAGE_COMMENT_TEMPLATE='{ENCAMINHAMENTO}';
+export const APPROVAL_STAGE_COMMENT_TEMPLATE=[
+ '{ENCAMINHAMENTO}','',
+ 'PROCESSO DE {CATEGORIA}',
+ 'PRIORIDADE {PRIORIDADE}',
+ '{IDENTIFICACAO}',
+ 'CAMINHO: "{CAMINHO}"'
+].join('\n');
+export function renderStageCommentTemplate(
+ template:string,
+ stage:Pick<Stage,'name'>,
+ task:Parameters<typeof stageApprovalTechnicalSuggestion>[0],
+):string{
+ const project=safe(task.loteamento)||safe(task.enterprise)||safe(task.companySpe);
+ const identity=[
+  safe(task.clientId)?'ID: '+safe(task.clientId):'',
+  safe(task.clientName).toLocaleUpperCase('pt-BR'),
+  safe(task.quadra)?'QD '+safe(task.quadra):'',
+  safe(task.lote)?'LT '+safe(task.lote):'',
+  project.toLocaleUpperCase('pt-BR')
+ ].filter(Boolean).join(' - ');
+ const pathKeys=new Set(['CAMINHO','CAMINHO DO ARQUIVO','CAMINHO DO DOCUMENTO','CAMINHO DOS DOCUMENTOS','CAMINHO DA PASTA']);
+ const normalize=(v:string)=>v.normalize('NFD').replace(/[\u0300-\u036f]/g,'').trim().toUpperCase();
+ const saved=Object.entries(task.customFields||{}).find(([k,v])=>pathKeys.has(normalize(k))&&safe(v))?.[1];
+ const localDocument=!saved?(task.documents||[]).find(doc=>/^(?:[A-Za-z]:\\|\\\\)/.test(safe(doc.url)))?.url:undefined;
+ const values:Record<string,string>={
+  ENCAMINHAMENTO:stageTransitionCommentText(stage.name),
+  ETAPA:stage.name.toLocaleUpperCase('pt-BR'),
+  CATEGORIA:safe(task.category).toLocaleUpperCase('pt-BR'),
+  PRIORIDADE:safe(task.priority).toLocaleUpperCase('pt-BR'),
+  ID_CLIENTE:safe(task.clientId),
+  NOME_CLIENTE:safe(task.clientName).toLocaleUpperCase('pt-BR'),
+  QUADRA:safe(task.quadra),LOTE:safe(task.lote),
+  EMPREENDIMENTO:project.toLocaleUpperCase('pt-BR'),
+  CAMINHO:safe(saved)||safe(localDocument),IDENTIFICACAO:identity
+ };
+ const allowed=new Set([...STAGE_COMMENT_TOKENS,'ENCAMINHAMENTO']);
+ return template.split(/\r?\n/).map(line=>{
+  const keys=[...line.matchAll(/\{([A-Z_]+)\}/g)].map(match=>match[1]);
+  if(keys.some(key=>!allowed.has(key)||!values[key]))return '';
+  return line.replace(/\{([A-Z_]+)\}/g,(_,key:string)=>values[key]||'');
+ }).join('\n').replace(/\n{3,}/g,'\n\n').trim();
+}
 export function stageTransitionSuggestion(
- stage:Pick<Stage,'name'|'isApprovalStage'>|undefined,
+ stage:Pick<Stage,'name'|'isApprovalStage'|'commentSuggestionTemplate'>|undefined,
  task:Parameters<typeof stageApprovalTechnicalSuggestion>[0],
 ):string{
  if(!stage?.name.trim())return '';
- const heading=stageTransitionCommentText(stage.name);
- if(!isApprovalDestination(stage))return heading;
- const detail=stageApprovalTechnicalSuggestion(task);
- return detail?heading+'\n\n'+detail:heading;
+ // Campo ausente ou vazio mantém o comportamento padrão já aceito.
+ const custom=stage.commentSuggestionTemplate?.trim();
+ const template=custom||(isApprovalDestination(stage)?APPROVAL_STAGE_COMMENT_TEMPLATE:DEFAULT_STAGE_COMMENT_TEMPLATE);
+ return renderStageCommentTemplate(template,stage,task)||stageTransitionCommentText(stage.name);
 }
 
 export function automaticStageTransitionComment(

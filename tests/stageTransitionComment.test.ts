@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
-import {appendStageTransitionComment,automaticStageTransitionComment,stageTransitionCommentText,stageTransitionSuggestion,isApprovalDestination,stageApprovalTechnicalSuggestion} from '../src/utils/stageTransitionComment';
+import {appendStageTransitionComment,automaticStageTransitionComment,stageTransitionCommentText,stageTransitionSuggestion,isApprovalDestination,stageApprovalTechnicalSuggestion,renderStageCommentTemplate,APPROVAL_STAGE_COMMENT_TEMPLATE} from '../src/utils/stageTransitionComment';
 
 const actor={id:'uid-1',name:'Pessoa Autorizada',role:'Administrador'};
 const timestamp='2026-11-10T10:00:00.000Z';
@@ -47,6 +47,29 @@ const noId=stageApprovalTechnicalSuggestion({...approvalTask,clientId:'',clientN
 assert.doesNotMatch(noId,/^(?:ID:|.* - QD |.* - LT )/m,'Não inventar identificação, quadra ou lote ausentes');
 assert.match(stageTransitionSuggestion({name:'Aprovação pela Diretoria'},approvalTask),/PRIORIDADE ALTA/);
 assert.equal(stageApprovalTechnicalSuggestion({...approvalTask,category:'Acordo Jurídico'}).split('\n')[0],'PROCESSO DE ACORDO JURÍDICO');
+const configured=stageTransitionSuggestion({
+ name:'Conferência Final',
+ commentSuggestionTemplate:'{ENCAMINHAMENTO}\nPROCESSO DE {CATEGORIA}\nPRIORIDADE {PRIORIDADE}\n{IDENTIFICACAO}\nCAMINHO: "{CAMINHO}"',
+},approvalTask);
+assert.match(configured,/PROCESSO ENCAMINHADO PARA CONFERÊNCIA FINAL\./);
+assert.match(configured,/PRIORIDADE ALTA/);
+assert.match(configured,/ID: 37157 - WILSON LUIZ GOMES/);
+assert.ok(configured.includes(approvalTask.customFields!['Caminho do documento']));
+const noDocument=stageTransitionSuggestion({
+ name:'Aguardando Conferência',
+ commentSuggestionTemplate:'{ENCAMINHAMENTO}\nCAMINHO: "{CAMINHO}"\nPRIORIDADE {PRIORIDADE}',
+},{...approvalTask,customFields:{},documents:[]});
+assert.doesNotMatch(noDocument,/CAMINHO:/);
+assert.match(noDocument,/PRIORIDADE ALTA/);
+assert.equal(stageTransitionSuggestion({name:'Conferência',commentSuggestionTemplate:''},approvalTask),'PROCESSO ENCAMINHADO PARA CONFERÊNCIA.');
+assert.equal(stageTransitionSuggestion({name:'Aprovação',isApprovalStage:true,commentSuggestionTemplate:''},approvalTask),renderStageCommentTemplate(APPROVAL_STAGE_COMMENT_TEMPLATE,{name:'Aprovação'},approvalTask));
+assert.doesNotMatch(stageTransitionSuggestion({name:'Conferência',commentSuggestionTemplate:'{CHAVE_SECRETA}'},approvalTask),/CHAVE_SECRETA/);
+const managerSource=readFileSync('src/components/StageManagerModal.tsx','utf8');
+assert.match(managerSource,/Configurar comentário sugestivo/);
+assert.match(managerSource,/Salvar modelo desta etapa/);
+assert.match(managerSource,/commentSuggestionTemplate:commentTemplateDraft.trim/);
+const sharedStageSource=readFileSync('src/services/sharedStages.ts','utf8');
+assert.match(sharedStageSource,/commentSuggestionTemplate.length>4000/);
 const app=readFileSync('src/App.tsx','utf8');
 const bulk=readFileSync('src/services/sharedProcesses.ts','utf8');
 assert.ok(app.includes('appendStageTransitionComment(task,newHistoryEntry.id,newStage.name,currentUser,nowIso,comment)'), 'Transição individual salva o texto do campo editável');

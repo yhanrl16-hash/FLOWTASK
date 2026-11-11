@@ -1,3 +1,4 @@
+import {STAGE_COMMENT_TOKENS,APPROVAL_STAGE_COMMENT_TEMPLATE,stageTransitionCommentText} from '../utils/stageTransitionComment';
 import React, { useState } from 'react';
 import {
   X,
@@ -32,6 +33,8 @@ export const StageManagerModal: React.FC<StageManagerModalProps> = ({
   const [newCategoryName, setNewCategoryName] = useState('');
   const [editingStageId, setEditingStageId] = useState<string | null>(null);
   const [editingStageName, setEditingStageName] = useState('');
+  const [commentTemplateStageId,setCommentTemplateStageId]=useState<string|null>(null);
+  const [commentTemplateDraft,setCommentTemplateDraft]=useState('');
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
 
   const isAdmin = currentUser.role === 'Administrador';
@@ -46,6 +49,17 @@ export const StageManagerModal: React.FC<StageManagerModalProps> = ({
     const updated=localStages.map(stage=>stage.id===id?{...stage,isApprovalStage:checked}:stage);
     setLocalStages(updated);
     onUpdateStages(updated);
+    setErrorMessage(null);
+  };
+  const handleSaveCommentTemplate=()=>{
+    if(!isAdmin||!commentTemplateStageId)return;
+    if(commentTemplateDraft.length>4000){setErrorMessage('O modelo deve ter no máximo 4.000 caracteres.');return;}
+    const updated=localStages.map(stage=>stage.id===commentTemplateStageId?{
+      ...stage,commentSuggestionTemplate:commentTemplateDraft.trim()
+    }:stage);
+    setLocalStages(updated);
+    onUpdateStages(updated);
+    setCommentTemplateStageId(null);
     setErrorMessage(null);
   };
   const categories = Array.from(new Set(localStages.flatMap(s=>[s.sidebarGroup,...(s.sidebarGroups||[])]).filter((x):x is string=>Boolean(x)))).filter(x=>!['processes','payments','approvals','completed','archive'].includes(x));
@@ -195,8 +209,9 @@ export const StageManagerModal: React.FC<StageManagerModalProps> = ({
             {localStages.map((stage, idx) => (
               <div
                 key={stage.id}
-                className="p-3 flex items-center justify-between gap-3 hover:bg-slate-50 transition"
+                className="p-3 flex flex-col gap-3 hover:bg-slate-50 transition"
               >
+                <div className="flex flex-wrap items-center justify-between gap-3">
                 <div className="flex items-center gap-3 flex-1">
                   <span className="font-mono text-xs font-bold text-slate-400 w-6">
                     #{stage.order}
@@ -274,6 +289,32 @@ export const StageManagerModal: React.FC<StageManagerModalProps> = ({
                     </button>
                   </div>
                 )}
+                </div>
+                <div className="ml-6">
+                  <button type="button" disabled={!isAdmin} onClick={()=>{
+                    setCommentTemplateStageId(commentTemplateStageId===stage.id?null:stage.id);
+                    setCommentTemplateDraft(stage.commentSuggestionTemplate||'');
+                    setErrorMessage(null);
+                  }} className="rounded border border-indigo-200 px-2.5 py-1.5 text-xs font-semibold text-indigo-800 disabled:opacity-50">
+                    {commentTemplateStageId===stage.id?'Fechar modelo':'Configurar comentário sugestivo'}
+                  </button>
+                  <span className="ml-2 text-[11px] text-slate-500">{stage.commentSuggestionTemplate?.trim()?'Modelo personalizado':'Modelo automático padrão'}</span>
+                  {commentTemplateStageId===stage.id&&<div className="mt-3 space-y-2 rounded-lg border border-indigo-200 bg-indigo-50/40 p-3">
+                    <label className="block text-xs font-bold text-indigo-950" htmlFor={'stage-comment-'+stage.id}>Modelo de comentário ao encaminhar para {stage.name}</label>
+                    <p className="text-xs text-slate-600">O texto será sugerido na própria caixa editável ao movimentar um processo. Dados ausentes não são inventados. Deixe vazio para manter o modelo automático atual.</p>
+                    <textarea id={'stage-comment-'+stage.id} aria-label={'Modelo de comentário da etapa '+stage.name} rows={7} maxLength={4000} value={commentTemplateDraft}
+                      onChange={event=>setCommentTemplateDraft(event.target.value)}
+                      className="w-full rounded-lg border border-slate-300 bg-white p-3 font-mono text-xs text-slate-900"
+                      placeholder={stageTransitionCommentText(stage.name)}
+                    />
+                    <p className="text-[11px] text-slate-600">Marcadores disponíveis: {'{ENCAMINHAMENTO}'}, {STAGE_COMMENT_TOKENS.map(token=>'{'+token+'}').join(', ')}.</p>
+                    <div className="flex flex-wrap gap-2">
+                      <button type="button" onClick={()=>setCommentTemplateDraft(APPROVAL_STAGE_COMMENT_TEMPLATE)} className="rounded border border-indigo-200 bg-white px-3 py-1.5 text-xs font-semibold text-indigo-800">Usar modelo de aprovação</button>
+                      <button type="button" onClick={()=>setCommentTemplateDraft('')} className="rounded border border-slate-200 bg-white px-3 py-1.5 text-xs font-semibold text-slate-700">Restaurar padrão</button>
+                      <button type="button" onClick={handleSaveCommentTemplate} className="rounded bg-indigo-700 px-3 py-1.5 text-xs font-semibold text-white">Salvar modelo desta etapa</button>
+                    </div>
+                  </div>}
+                </div>
               </div>
             ))}
           </div>
