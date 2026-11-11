@@ -66,8 +66,8 @@ async function call<Input,Output>(path:string,data:Input):Promise<Output>{
   // a busca exata. Verificação pública somente leitura, sem repetir a operação.
   if(path==='/api/lookup-key'&&/A Zoho recusou a busca exata pela Chave/i.test(message)){
    const health=await checkZohoWorkerHealth().catch(()=>null);
-   if(health?.release&&health.release!==ZOHO_KEY_LOOKUP_RELEASE)
-    throw new Error('O Worker Zoho publicado ainda usa a busca antiga (versão '+health.release+'). Publique manualmente o Worker Zoho aprovado na main. O cadastro segue bloqueado até confirmar a Chave exata.');
+   if(health?.release&&!new Set([ZOHO_KEY_LOOKUP_RELEASE,ZOHO_FIRST_EMPTY_ROW_RELEASE]).has(health.release))
+    throw new Error('O Worker Zoho publicado não contém a busca alternativa de Chave (versão '+health.release+'). Publique a versão aprovada do Worker antes de consultar. Nenhum cadastro foi preenchido.');
   }
   if(response.status===404&&/rota desconhecida/i.test(message))
    throw new Error('O Worker Zoho publicado não reconhece '+path+'. Publique a versão atualizada da API separadamente do site FLOWTASK.');
