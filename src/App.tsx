@@ -16,7 +16,7 @@ import {resolveSimulationTab} from './utils/simulationNavigation';
 import type {SimulationTab} from './utils/simulationNavigation';
 import { processNumberExists } from './utils/processNumber';
 import {getMyPendingTasks} from './utils/myPendingTasks';
-import {getProcessesInNavigationGroup,getOverdueProcesses,type ProcessNavigationGroup} from './utils/processNavigationCounts';
+import {getProcessesInNavigationGroup,getProcessesInFinalArchive,getOverdueProcesses,type ProcessNavigationGroup} from './utils/processNavigationCounts';
 import { canEditProcess, authorizeProcessAction } from './services/accessPolicy';
 import {AccessGate,useAccess} from './components/AccessGate';
 import {AccountManagementView} from './components/AccountManagementView';
@@ -791,7 +791,10 @@ export function App() {
     setNotifications((prev) => [newNotif, ...prev]);
 
     const targetGroup = newStage?.sidebarGroup || (newStage?.isFinal?'completed':newStage?.isPaymentStage?'payments':newStage?.isApprovalStage?'approvals':'processes');
-    const targetView: NavView = targetGroup==='processes'?'all_tasks':(['payments','approvals','completed','archive'].includes(targetGroup)?targetGroup as NavView:`category:${encodeURIComponent(targetGroup)}` as NavView);
+    const archivedDestination=['completed','archive'].includes(targetGroup)||
+      targetGroup.normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase()==='concluido';
+    const targetView: NavView = archivedDestination?'archive':targetGroup==='processes'?'all_tasks':
+      (['payments','approvals'].includes(targetGroup)?targetGroup as NavView:`category:${encodeURIComponent(targetGroup)}` as NavView);
     setCurrentView(targetView);
     setTaskForStageChange(null);
     return true;
@@ -1307,7 +1310,7 @@ export function App() {
             />
           )}
 
-          {currentView === 'completed' && (
+          {false && currentView === 'completed' && (
             <ProcessListView
               onForwardProcesses={canEditProcess(currentUser)?handleForwardProcesses:undefined}
               tasks={getProcessesInNavigationGroup(tasks,stages,'completed')}
@@ -1323,11 +1326,11 @@ export function App() {
             />
           )}
 
-          {currentView === 'archive' && (
+          {(currentView === 'archive' || currentView === 'completed') && (
             <ProcessListView
               enableArchiveReport
               onForwardProcesses={canEditProcess(currentUser)?handleForwardProcesses:undefined}
-              tasks={getProcessesInNavigationGroup(tasks,stages,'archive')}
+              tasks={getProcessesInFinalArchive(tasks,stages)}
               stages={stages}
               users={users}
               now={now}
@@ -1336,7 +1339,7 @@ export function App() {
               onOpenTransfer={task=>{if(authorizeProcessAction(currentUser,'transfer'))setTaskForTransfer(task);else window.alert('Sem permissão para transferir processos.');}}
               onOpenEdit={task=>setTaskForEdit(task)}
               onDeleteTask={handleDeleteTask}
-              title="Arquivo — Processos por Etapa"
+              title="Arquivo — Processos Finalizados, Concluídos e Arquivados"
             />
           )}
 
