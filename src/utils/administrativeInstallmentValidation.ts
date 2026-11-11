@@ -9,9 +9,9 @@ export function validateAdministrativeInstallments(
  options:{requireBoth?:boolean}={}
 ):{valid:boolean;matching:string[];error:string}{
  if(!overdue.length&&!notice.length&&!options.requireBoth)return {valid:true,matching:[],error:''};
- if(!overdue.length||!notice.length)return {valid:false,matching:[],error:'Informe parcelas em atraso e parcelas da notificação administrativa.'};
- if(overdue.some(item=>!item.number.trim()||!Number.isFinite(item.amount)||moneyCents(item.amount)<=0))
-  return {valid:false,matching:[],error:'Informe o número e o valor positivo de cada parcela em atraso.'};
+ if(options.requireBoth&&(!overdue.length||!notice.length))return {valid:false,matching:[],error:'Informe parcelas em atraso e parcelas da notificação administrativa.'};
+ if(overdue.some(item=>!item.number.trim()||!Number.isFinite(item.amount)||moneyCents(item.amount)<0))
+  return {valid:false,matching:[],error:'Quando adicionar uma parcela em atraso, informe seu número; o valor é opcional e não pode ser negativo.'};
  if(notice.some(item=>!item.number.trim()||!Number.isFinite(item.amount)||moneyCents(item.amount)<0))
   return {valid:false,matching:[],error:'Informe o número de cada parcela da notificação; o valor é opcional.'};
  const duplicates=(items:AdministrativeInstallment[])=>{
@@ -21,6 +21,6 @@ export function validateAdministrativeInstallments(
  if(duplicates(overdue)||duplicates(notice))return {valid:false,matching:[],error:'Não repita números de parcelas na mesma lista.'};
  const noticeNumbers=new Set(notice.map(i=>normalizeInstallmentNumber(i.number)));
  const matching=overdue.filter(i=>noticeNumbers.has(normalizeInstallmentNumber(i.number))).map(i=>normalizeInstallmentNumber(i.number));
- if(!matching.length)return {valid:false,matching:[],error:'Nenhuma parcela corresponde: pelo menos um número deve constar tanto nas parcelas em atraso quanto na notificação.'};
+ if(overdue.length&&notice.length&&!matching.length)return {valid:false,matching:[],error:'Nenhuma parcela corresponde: quando as duas listas forem preenchidas, pelo menos um número deve constar em ambas.'};
  return {valid:true,matching,error:''};
 }
