@@ -16,7 +16,7 @@ import {resolveSimulationTab} from './utils/simulationNavigation';
 import type {SimulationTab} from './utils/simulationNavigation';
 import { processNumberExists } from './utils/processNumber';
 import {getMyPendingTasks} from './utils/myPendingTasks';
-import {getProcessesInNavigationGroup,getOverdueProcesses,type ProcessNavigationGroup} from './utils/processNavigationCounts';
+import {getProcessesInNavigationGroup,getUnifiedArchiveProcesses,getOverdueProcesses,type ProcessNavigationGroup} from './utils/processNavigationCounts';
 import { canEditProcess, authorizeProcessAction } from './services/accessPolicy';
 import {AccessGate,useAccess} from './components/AccessGate';
 import {AccountManagementView} from './components/AccountManagementView';
@@ -1327,7 +1327,7 @@ export function App() {
             <ProcessListView
               enableArchiveReport
               onForwardProcesses={canEditProcess(currentUser)?handleForwardProcesses:undefined}
-              tasks={getProcessesInNavigationGroup(tasks,stages,'archive')}
+              tasks={getUnifiedArchiveProcesses(tasks,stages)}
               stages={stages}
               users={users}
               now={now}
@@ -1336,7 +1336,7 @@ export function App() {
               onOpenTransfer={task=>{if(authorizeProcessAction(currentUser,'transfer'))setTaskForTransfer(task);else window.alert('Sem permissão para transferir processos.');}}
               onOpenEdit={task=>setTaskForEdit(task)}
               onDeleteTask={handleDeleteTask}
-              title="Arquivo — Processos por Etapa"
+              title="Arquivo — Processos arquivados e finalizados"
             />
           )}
 

@@ -25,7 +25,7 @@ import {
 } from 'lucide-react';
 import { ProcessTask, Stage, User } from '../types';
 import { isTaskSlaExempt, calculateProcessSLA, formatDuration, isTaskCompletedOrFinal, isTaskCanceled } from '../utils/sla';
-import {getProcessesInNavigationGroup} from '../utils/processNavigationCounts';
+import {getProcessesInNavigationGroup,getUnifiedArchiveProcesses} from '../utils/processNavigationCounts';
 import { Plus, FileSpreadsheet, RotateCcw } from 'lucide-react';
 import {
   validateInspectionPhotoDate,
@@ -607,13 +607,13 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
         </div>
 
         <div
-          onClick={() => onNavigateToFilter('group', 'completed')}
+          onClick={() => onNavigateToFilter('group', 'archive')}
           {...cardColorProps('status-done')}
           className="ft-dashboard-color-card ft-theme-panel bg-white border border-emerald-200 rounded-xl p-3.5 shadow-xs cursor-pointer hover:border-emerald-400 transition"
         >
-          <div className="text-xs text-emerald-700 font-medium">Finalizados</div>
-          <div className="text-xl font-bold text-emerald-800 mt-1">{finalizadosCount}</div>
-          <div className="text-[10px] text-emerald-600/70 mt-0.5">{emEtapaFinalCount===finalizadosCount?'Etapas finais':'Etapas finais: '+emEtapaFinalCount+' · Agrupados: '+finalizadosCount}</div>
+          <div className="text-xs text-emerald-700 font-medium">Arquivo</div>
+          <div className="text-xl font-bold text-emerald-800 mt-1">{getUnifiedArchiveProcesses(tasks,stages).length}</div>
+          <div className="text-[10px] text-emerald-600/70 mt-0.5">{'Concluídos efetivos: '+emEtapaFinalCount}</div>
         </div>
 
         <div
