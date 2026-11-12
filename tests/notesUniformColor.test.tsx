@@ -30,7 +30,7 @@ const editedNote={id:'note-audit-test',title:'Nota',content:'Teste',
  color:'#fde68a',updatedAt:'2026-11-11T19:30:00.000Z',
  updatedById:'uid-real',updatedByName:'Maria Silva'};
 const auditMarkup=renderToStaticMarkup(<NoteCard note={editedNote} onChange={()=>{}} onDelete={()=>{}}/>);
-assert.match(auditMarkup,/Última alteração: Maria Silva · 11\\/11\\/2026, 16:30/,
+assert.ok(auditMarkup.includes('Última alteração: Maria Silva · 11/11/2026, 16:30'),
  'O cartão informa nome e data/hora no fuso da equipe');
 assert.match(auditMarkup,/ft-note-last-edit/,'Metadados visíveis dentro da nota');
 const oldNote={...editedNote,updatedById:undefined,updatedByName:undefined,updatedAt:''};
