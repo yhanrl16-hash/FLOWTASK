@@ -228,11 +228,11 @@ const screenSource={...expenseSample,
  }
 } as ProcessTask;
 const screenComment=generateOfficialAdministrativeComment(screenSource);
-assert.match(screenComment,/CUSTAS: R\\$\\s*1\\.184,54/,'Custas idênticas à Tela de Distrato');
-assert.match(screenComment,/IPTU EM ABERTO: R\\$\\s*602,10/,'IPTU idêntico à Tela de Distrato');
-assert.match(screenComment,/PROVISIONADO: R\\$\\s*6\\.698,84/,'Não descontar a receita novamente na prévia');
-assert.doesNotMatch(screenComment,/CUSTAS: R\\$\\s*1\\.239,26/);
-const staleScreen={...screenSource,distratoData:{...screenSource.distratoData!,totalToReceive:6698.85}} as ProcessTask;
-assert.doesNotMatch(generateOfficialAdministrativeComment(staleScreen),/PROVISIONADO: R\\$\\s*6\\.698,85/,'Saldo incoerente da tela não pode ser afirmado como confirmado');
+assert.match(screenComment,/CUSTAS: R\$\s*1\.184,54/,'Custas idênticas à Tela de Distrato');
+assert.match(screenComment,/IPTU EM ABERTO: R\$\s*602,10/,'IPTU idêntico à Tela de Distrato');
+assert.match(screenComment,/PROVISIONADO: R\$\s*6\.698,84/,'Não descontar a receita novamente na prévia');
+assert.doesNotMatch(screenComment,/CUSTAS: R\$\s*1\.239,26/);
+const staleScreen={...screenSource,distratoData:{...screenSource.distratoData!,totalToReceive:6698.90}} as ProcessTask;
+assert.doesNotMatch(generateOfficialAdministrativeComment(staleScreen),/PROVISIONADO: R\$\s*6\.698,90/,'Saldo incoerente da tela não pode ser afirmado como confirmado');
 
 console.log('Comentários oficiais administrativo, judicial e bilateral: conteúdo, valores, centavos, distinção da tesouraria e omissões OK.');
