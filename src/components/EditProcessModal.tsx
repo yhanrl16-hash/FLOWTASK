@@ -1296,7 +1296,10 @@ export const EditProcessModal: React.FC<EditProcessModalProps> = ({
               {category==='Distrato Unilateral'&&<AdministrativeInstallmentFields overdue={overdueInstallments} notice={notificationInstallments} onOverdue={setOverdueInstallments} onNotice={setNotificationInstallments} />}
 {task.csvImport&&!calculationDate&&!iptuRevenueItems.length&&<p className="rounded bg-blue-50 p-3 text-sm text-blue-950">IPTU total importado: {formatBRL(effectiveIptuAmount)}. Este total será preservado ao salvar. Para substituí-lo pelo cálculo por exercício, informe a base anual, a data e os lançamentos correspondentes.</p>}
               <IptuPeriodFields originalPeriodAmount={iptuOriginalPeriodAmount} originalPeriodAsOf={iptuOriginalPeriodAsOf} onOriginalPeriod={(amount,asOf)=>{setIptuOriginalPeriodAmount(amount);setIptuOriginalPeriodAsOf(asOf);}} saleDate={saleDate} onSaleDate={setSaleDate} divisor={iptuDivisor} onDivisor={setIptuDivisor} category={category} startDate={iptuStartDate} items={iptuRevenueItems} onStartDate={setIptuStartDate} onItems={setIptuRevenueItems} date={calculationDate} annualBase={iptuBase} rate={iptuRate} onDate={setCalculationDate} onBase={setIptuBase} onRate={setIptuRate} />
-              <AdditionalRevenueFields saleDate={saleDate} title="Custas administrativas e de cartório" costsOnly category={category} base={cartorioCosts} items={costRevenueItems} onChange={setCostRevenueItems} />
+              <AdditionalRevenueFields saleDate={saleDate} title="Custas administrativas e de cartório" costsOnly category={category} base={cartorioCosts} items={costRevenueItems} onChange={setCostRevenueItems} onAddIptuType={type=>setIptuRevenueItems(current=>[...current,{
+ id:crypto.randomUUID(),costTypeId:type.id,description:type.label,
+ calculationMode:type.calculationMode,useCalculationDate:false,period:'',amount:0
+}])} />
         <AdditionalRevenueFields saleDate={saleDate} items={additionalRevenues} onChange={setAdditionalRevenues} />
 
                 </div>
