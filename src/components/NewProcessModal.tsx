@@ -274,6 +274,22 @@ export const NewProcessModal: React.FC<NewProcessModalProps> = ({
   // Cada pesquisa exige Venda + Obra na MESMA linha e não mistura resultados de fontes diferentes.
   const lookupSignature=[category,lookupWorkCode(lookupWork),saleWorkKey(saleNumber)].join('|');
   const sourceConfigured=Boolean(getZohoSaleTarget(category)||getCadastroSourceConfig()?.spreadsheetId||spreadsheetId);
+  const clearPreviousSheetMatch=()=>{
+    // Se a Obra ou Venda mudou, remover apenas campos importados da busca
+    // anterior para não cadastrar acidentalmente dados de outra contratação.
+    if(registry){
+      setCustomValues(current=>{
+        const next={...current};
+        for(const key of sheetFilledFields.current)delete next[key];
+        return next;
+      });
+      sheetFilledFields.current=[];
+      setClientId('');setClientName('');setClientDoc('');
+      setEnterprise('');setCompanySpe('');setLoteamento('');
+      setQuadra('');setLote('');setSaleDate('');
+    }
+    setRegistry(null);setSyncedMatch(null);
+  };
   const handleLookup=async()=>{
     if(!saleNumber.trim()||!lookupWork.trim()){
       setZohoHint('Informe Venda e Obra para consultar a planilha vinculada.');
@@ -676,9 +692,9 @@ export const NewProcessModal: React.FC<NewProcessModalProps> = ({
             <h3 className="text-sm font-bold text-indigo-900">1. Identificação inicial: Obra e Venda *</h3>
             <p className="text-xs text-indigo-700">Informe a Venda e a Obra pelo código (A5, A3, A4, P4 etc.). Se a opção mostrar o nome do loteamento e um código entre parênteses, só esse código será usado para localizar a venda na planilha vinculada. Nenhuma alteração é feita na planilha.</p>
             <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
-              <input list={catalogListId("saleNumber")} aria-label="Número da venda" placeholder="Chave ou número da venda" value={saleNumber} onChange={e => {++zohoLookupSequence.current;setSaleNumber(e.target.value);setRegistry(null);setSyncedMatch(null);}} className="p-2 rounded border border-indigo-200 text-sm" />
+              <input list={catalogListId("saleNumber")} aria-label="Número da venda" placeholder="Chave ou número da venda" value={saleNumber} onChange={e => {++zohoLookupSequence.current;clearPreviousSheetMatch();setSaleNumber(e.target.value);}} className="p-2 rounded border border-indigo-200 text-sm" />
               <div>
-                <input list="ft-synced-work-options" aria-label="Obra" placeholder="A5, A3, A4, P4 ou loteamento (A5)" value={lookupWork} onChange={e=>{++zohoLookupSequence.current;setLookupWork(e.target.value);setRegistry(null);setSyncedMatch(null);}} onBlur={()=>{const code=lookupWorkCode(lookupWork);if(code&&code!==lookupWork)setLookupWork(code);}} className="w-full p-2 rounded border border-indigo-200 text-sm" />
+                <input list="ft-synced-work-options" aria-label="Obra" placeholder="A5, A3, A4, P4 ou loteamento (A5)" value={lookupWork} onChange={e=>{++zohoLookupSequence.current;clearPreviousSheetMatch();setLookupWork(e.target.value);}} onBlur={()=>{const code=lookupWorkCode(lookupWork);if(code&&code!==lookupWork)setLookupWork(code);}} className="w-full p-2 rounded border border-indigo-200 text-sm" />
                 <datalist id="ft-synced-work-options">{getCompanyWorks().map(row=><option key={row.workCode} value={row.workCode} label={row.loteamento||row.company}/>)}</datalist>
                 {lookupWorkCode(lookupWork)&&<p className="mt-1 text-[11px] font-semibold text-indigo-800">Código consultado na planilha: {lookupWorkCode(lookupWork)}</p>}
               </div>
