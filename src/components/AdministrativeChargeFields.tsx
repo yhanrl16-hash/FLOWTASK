@@ -6,6 +6,7 @@ import {IptuRevenueMatrix} from './IptuRevenueMatrix';
 import {classifyMunicipalRevenue} from '../utils/iptuRevenueMatrix';
 import {QuickSumInput} from './QuickSumInput';
 import {allowedCostTypes,allowedCostItems} from '../services/formCatalog';
+import type {CostType} from '../services/formCatalog';
 import {useFormCatalog} from './ConfiguredProcessFields';
 import type {ProcessCategory} from '../types';
 import React from 'react';
@@ -94,9 +95,95 @@ export function IptuPeriodFields({ saleDate='',onSaleDate, divisor=360,onDivisor
         permanecem no processo, sem impactar o cálculo financeiro. */}
   </section>;
 }
-export function AdditionalRevenueFields({ saleDate='', items, onChange, disabled = false, title = 'Outras receitas', costsOnly = false, base = 0, category }: { saleDate?:string; items: AdditionalRevenue[]; onChange: (items: AdditionalRevenue[]) => void; disabled?: boolean; title?: string; costsOnly?: boolean; base?: number; category?: ProcessCategory }) {
-  const catalog=useFormCatalog();const options=allowedCostTypes('custas',category,catalog);const [selectedType,setSelectedType]=React.useState('');const newType=options.find(t=>t.id===selectedType)||options[0];
-  const visibleItems=category?allowedCostItems(items,category):items;
-  const update = (id: string, patch: Partial<AdditionalRevenue>) => onChange(items.map(item => item.id === id ? { ...item, ...patch } : item));
-  return <section className="space-y-3 rounded-lg border border-blue-200 bg-blue-50/30 p-3"><h4 className="text-sm font-bold text-blue-900">{title}<NewBadge feature={costsOnly ? "cost-revenues-v2" : "additional-revenues-v1"} label="Outras receitas com período e valor" /></h4><p className="text-xs text-slate-600">{costsOnly ? 'Custas de cartório, notificações e demais custas. Lance IPTU somente no quadro de IPTU. Campos opcionais; custas são descontadas automaticamente da restituição.' : 'Campos opcionais. Marque apenas as receitas que devem ser descontadas da restituição.'}</p>{visibleItems.map((item, index) => <div key={item.id} className="grid grid-cols-1 gap-2 rounded-lg border border-slate-200 bg-white p-3 sm:grid-cols-3">{costsOnly&&<label className="text-xs text-slate-600">Tipo de custa<SearchableSelect data-collab-field={rowField(costsOnly?'costs':'revenues',item.id,'costTypeId')} aria-label={`Tipo de custa ${index+1}`} value={item.costTypeId||''} disabled={disabled} onChange={e=>{const type=options.find(t=>t.id===e.target.value);if(type)update(item.id,{costTypeId:type.id,description:type.label});}} className={input}><option value="">Custa informada manualmente</option>{item.costTypeId&&!options.some(t=>t.id===item.costTypeId)&&<option value={item.costTypeId}>{item.description} (salvo)</option>}{options.map(type=><option key={type.id} value={type.id}>{type.label}</option>)}</SearchableSelect></label>}<label className="text-xs text-slate-600">Receita / descrição<input data-collab-field={rowField(costsOnly?'costs':'revenues',item.id,'description')} aria-label={`Descrição da receita ${index + 1}`} value={item.description} disabled={disabled} onChange={e => update(item.id, { description: e.target.value })} className={input} /></label><label className="text-xs text-slate-600">Ano / exercício<input aria-label={`Ano da receita ${index+1}`} type="number" min="1900" max="9999" step="1" value={item.year??''} disabled={disabled} onChange={e=>update(item.id,{year:e.target.value?Number(e.target.value):undefined})} className={input}/></label>{isOutsideClientResponsibility(item,saleDate)&&<p className="text-xs font-bold text-amber-800">Não é responsabilidade do cliente — não descontada.</p>}{saleDate&&revenueYear(item)===undefined&&<p className="text-xs text-amber-800">Informe o exercício para conferir a responsabilidade. Sem ano identificável, não há exclusão automática.</p>}<label className="text-xs text-slate-600">Período<input data-collab-field={rowField(costsOnly?'costs':'revenues',item.id,'period')} aria-label={`Período da receita ${index + 1}`} placeholder="Ex.: janeiro a março/2026" value={item.period} disabled={disabled} onChange={e => update(item.id, { period: e.target.value })} className={input} /></label><label className="text-xs text-slate-600">Valor (R$)<QuickSumInput><input data-collab-field={rowField(costsOnly?'costs':'revenues',item.id,'amount')} aria-label={`Valor da receita ${index + 1}`} type="number" min="0" step="0.01" value={item.amount} disabled={disabled} onChange={e => update(item.id, { amount: Math.max(0, Number(e.target.value) || 0) })} className={input} /></QuickSumInput></label>{!costsOnly && <label className="flex items-center gap-2 text-xs sm:col-span-2"><input data-collab-field={rowField(costsOnly?'costs':'revenues',item.id,'discountFromRefund')} type="checkbox" checked={item.discountFromRefund&&!isOutsideClientResponsibility(item,saleDate)} disabled={disabled||isOutsideClientResponsibility(item,saleDate)} onChange={e => update(item.id, { discountFromRefund: e.target.checked })} />Descontar da restituição</label>}<button type="button" disabled={disabled} onClick={() => onChange(items.filter(row => row.id !== item.id))} className="text-right text-xs font-semibold text-rose-700">Remover receita {index + 1}</button></div>)}{costsOnly&&<label className="block text-xs">Tipo para adicionar<SearchableSelect aria-label="Tipo de custa para adicionar" value={newType?.id||''} disabled={disabled} onChange={e=>setSelectedType(e.target.value)} className={input}>{options.map(type=><option key={type.id} value={type.id}>{type.label}</option>)}</SearchableSelect></label>}<button type="button" disabled={disabled || (costsOnly&&!newType)} onClick={() => onChange([...visibleItems, { id: crypto.randomUUID(),costTypeId:costsOnly?newType?.id:undefined, description: costsOnly?newType?.label||'':'', period: '', amount: 0, discountFromRefund: false }])} className="rounded-md border border-blue-300 bg-white px-3 py-2 text-xs font-bold text-blue-700 disabled:opacity-50">Adicionar receita</button><p className="text-xs">{costsOnly ? 'Total das custas (base + receitas):' : 'Total de receitas:'} <strong>{formatBRL(base + additionalRevenueTotal(visibleItems,false,saleDate))}</strong>{!costsOnly && <> · A descontar: <strong>{formatBRL(additionalRevenueTotal(visibleItems, true,saleDate))}</strong></>}</p></section>;
+export function AdditionalRevenueFields({
+ saleDate='',items,onChange,disabled=false,title='Outras receitas',costsOnly=false,base=0,category,onAddIptuType
+}:{
+ saleDate?:string;items:AdditionalRevenue[];onChange:(items:AdditionalRevenue[])=>void;
+ disabled?:boolean;title?:string;costsOnly?:boolean;base?:number;category?:ProcessCategory;
+ onAddIptuType?:(type:CostType)=>void;
+}) {
+ const catalog=useFormCatalog();
+ const regularTypes=allowedCostTypes('custas',category,catalog);
+ const iptuTypes=allowedCostTypes('iptu',category,catalog);
+ // Os tipos continuam em seus grupos financeiros canônicos. O formulário
+ // oferece ambos os grupos e encaminha os tipos IPTU para a ficha apropriada.
+ const allTypes=costsOnly&&onAddIptuType?[...regularTypes,...iptuTypes]:regularTypes;
+ const [selectedType,setSelectedType]=React.useState('');
+ const newType=allTypes.find(type=>type.id===selectedType)||allTypes[0];
+ const visibleItems=category?allowedCostItems(items,category):items;
+ const update=(id:string,patch:Partial<AdditionalRevenue>)=>onChange(items.map(item=>item.id===id?{...item,...patch}:item));
+ const add=()=>{
+  if(costsOnly){
+   if(!newType)return;
+   if(newType.group==='iptu'){onAddIptuType?.(newType);return;}
+  }
+  onChange([...items,{id:crypto.randomUUID(),costTypeId:costsOnly?newType?.id:undefined,
+   description:costsOnly?newType?.label||'':'',period:'',amount:0,discountFromRefund:false}]);
+ };
+ return <section className="space-y-3 rounded-lg border border-blue-200 bg-blue-50/30 p-3">
+  <h4 className="text-sm font-bold text-blue-900">{title}<NewBadge feature={costsOnly?'cost-revenues-v2':'additional-revenues-v1'} label="Receitas e custas configuráveis"/></h4>
+  <p className="text-xs text-slate-600">{costsOnly
+   ?'Selecione qualquer tipo ativo do catálogo. IPTU e custas de IPTU serão incluídos na ficha de IPTU; as demais custas ficam aqui. Custas não exigem ano ou período e são lançadas integralmente.'
+   :'Campos opcionais. Marque apenas as receitas que devem ser descontadas da restituição.'}</p>
+  {visibleItems.map((item,index)=><div key={item.id} className="grid grid-cols-1 gap-2 rounded-lg border border-slate-200 bg-white p-3 sm:grid-cols-3">
+   {costsOnly&&<label className="text-xs text-slate-600">Tipo de custa
+    <SearchableSelect data-collab-field={rowField('costs',item.id,'costTypeId')}
+     aria-label={`Tipo de custa ${index+1}`} value={item.costTypeId||''}
+     disabled={disabled} onChange={e=>{const type=regularTypes.find(t=>t.id===e.target.value);if(type)update(item.id,{costTypeId:type.id,description:type.label});}}
+     className={input}>
+     <option value="">Custa informada manualmente</option>
+     {item.costTypeId&&!regularTypes.some(t=>t.id===item.costTypeId)&&<option value={item.costTypeId}>{item.description} (salvo)</option>}
+     {regularTypes.map(type=><option key={type.id} value={type.id}>{type.label}</option>)}
+    </SearchableSelect>
+   </label>}
+   <label className="text-xs text-slate-600">Receita / descrição
+    <input data-collab-field={rowField(costsOnly?'costs':'revenues',item.id,'description')}
+     aria-label={`Descrição da receita ${index+1}`} value={item.description}
+     disabled={disabled} onChange={e=>update(item.id,{description:e.target.value})} className={input}/>
+   </label>
+   {!costsOnly&&<>
+    <label className="text-xs text-slate-600">Ano / exercício
+     <input aria-label={`Ano da receita ${index+1}`} type="number" min="1900" max="9999" step="1"
+      value={item.year??''} disabled={disabled}
+      onChange={e=>update(item.id,{year:e.target.value?Number(e.target.value):undefined})} className={input}/>
+    </label>
+    {isOutsideClientResponsibility(item,saleDate)&&<p className="text-xs font-bold text-amber-800">Não é responsabilidade do cliente — não descontada.</p>}
+    {saleDate&&revenueYear(item)===undefined&&<p className="text-xs text-amber-800">Informe o exercício para conferir a responsabilidade. Sem ano identificável, não há exclusão automática.</p>}
+    <label className="text-xs text-slate-600">Período
+     <input data-collab-field={rowField('revenues',item.id,'period')} aria-label={`Período da receita ${index+1}`}
+      placeholder="Ex.: janeiro a março/2026" value={item.period} disabled={disabled}
+      onChange={e=>update(item.id,{period:e.target.value})} className={input}/>
+    </label>
+   </>}
+   <label className="text-xs text-slate-600">Valor (R$)<QuickSumInput>
+    <input data-collab-field={rowField(costsOnly?'costs':'revenues',item.id,'amount')}
+     aria-label={`Valor da receita ${index+1}`} type="number" min="0" step="0.01"
+     value={item.amount} disabled={disabled}
+     onChange={e=>update(item.id,{amount:Math.max(0,Number(e.target.value)||0)})} className={input}/>
+   </QuickSumInput></label>
+   {!costsOnly&&<label className="flex items-center gap-2 text-xs sm:col-span-2">
+    <input data-collab-field={rowField('revenues',item.id,'discountFromRefund')} type="checkbox"
+     checked={Boolean(item.discountFromRefund)&&!isOutsideClientResponsibility(item,saleDate)}
+     disabled={disabled||isOutsideClientResponsibility(item,saleDate)}
+     onChange={e=>update(item.id,{discountFromRefund:e.target.checked})}/>Descontar da restituição
+   </label>}
+   <button type="button" disabled={disabled} onClick={()=>onChange(items.filter(row=>row.id!==item.id))}
+    className="text-right text-xs font-semibold text-rose-700">Remover receita {index+1}</button>
+  </div>)}
+  {costsOnly&&<label className="block text-xs">Tipo de custa para adicionar (todos os grupos)
+   <SearchableSelect aria-label="Tipo de custa para adicionar" value={newType?.id||''}
+    disabled={disabled} onChange={e=>setSelectedType(e.target.value)} className={input}>
+    {regularTypes.length>0&&<optgroup label="Cartório / outras custas">{regularTypes.map(type=><option key={type.id} value={type.id}>{type.label}</option>)}</optgroup>}
+    {onAddIptuType&&iptuTypes.length>0&&<optgroup label="IPTU / custas de IPTU">{iptuTypes.map(type=><option key={type.id} value={type.id}>{type.label}</option>)}</optgroup>}
+   </SearchableSelect>
+  </label>}
+  <button type="button" disabled={disabled||(costsOnly&&!newType)} onClick={add}
+   className="rounded-md border border-blue-300 bg-white px-3 py-2 text-xs font-bold text-blue-700 disabled:opacity-50">
+   {costsOnly?'Adicionar custa':'Adicionar receita'}
+  </button>
+  <p className="text-xs">{costsOnly?'Total das custas (base + receitas):':'Total de receitas:'}
+   <strong>{formatBRL(costsOnly?base+items.reduce((sum,item)=>sum+Math.round(Math.max(0,item.amount)*100),0)/100:base+additionalRevenueTotal(visibleItems,false,saleDate))}</strong>
+   {!costsOnly&&<> · A descontar: <strong>{formatBRL(additionalRevenueTotal(visibleItems,true,saleDate))}</strong></>}
+  </p>
+ </section>;
 }
