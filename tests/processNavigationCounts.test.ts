@@ -56,11 +56,14 @@ const past='2026-11-06T07:00:00.000Z';
 const expired=row('expired','review',{currentStageStartedAt:past});
 const paused=row('paused','review',{currentStageStartedAt:past,
  slaPause:{pausedAt:'2026-11-07T07:00:00.000Z',totalPausedMs:0}});
+const latePaused=row('late-paused','review',{currentStageStartedAt:past,
+ slaPause:{pausedAt:'2026-11-09T08:00:00.000Z',totalPausedMs:0}});
 const exempt=row('exempt','final',{currentStageStartedAt:past});
 assert.equal(isProcessOverdue(expired,stages,now),true);
 assert.equal(isProcessOverdue(paused,stages,now),false,'Pausa anterior ao vencimento não pode gerar alerta falso');
+assert.equal(isProcessOverdue(latePaused,stages,now),false,'Pausa após vencimento suspende o alerta e não soma atraso durante a pausa');
 assert.equal(isProcessOverdue(exempt,stages,now),false,'Etapas finais não vencem');
-assert.deepEqual(getOverdueProcesses([expired,paused,exempt],stages,now).map(t=>t.id),['expired']);
+assert.deepEqual(getOverdueProcesses([expired,paused,latePaused,exempt],stages,now).map(t=>t.id),['expired']);
 
 const dashboard=readFileSync('src/components/DashboardView.tsx','utf8');
 const sidebar=readFileSync('src/components/Sidebar.tsx','utf8');
