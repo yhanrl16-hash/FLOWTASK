@@ -213,4 +213,26 @@ assert.match(registeredComment,/CUSTAS: R\$\s*501,70/);
 assert.match(registeredComment,/OUTRAS RECEITAS: R\$\s*682,82/,'Receita meramente registrada não é renomeada como custa');
 assert.match(registeredComment,/IPTU EM ABERTO: R\$\s*602,11/);
 
+// Caso real: comentário precisa refletir o demonstrativo de distrato, sem
+// deduzir novamente receitas que já compõem as custas da tela.
+const screenSource={...expenseSample,
+ distratoData:{
+  paidPrincipalAmount:16970.97,retentionPercentage:50,
+  outstandingIptuAmount:602.10,outstandingSaleCostsAmount:1184.54,
+  totalToReceive:6698.84
+ },
+ adminCancellationData:{
+  ...expenseSample.adminCancellationData!,
+  iptuPendingAmount:547.37,cartorioCostsAmount:1239.26,
+  refundBaseAmount:6698.84
+ }
+} as ProcessTask;
+const screenComment=generateOfficialAdministrativeComment(screenSource);
+assert.match(screenComment,/CUSTAS: R\$\s*1\.184,54/,'Custas idênticas à Tela de Distrato');
+assert.match(screenComment,/IPTU EM ABERTO: R\$\s*602,10/,'IPTU idêntico à Tela de Distrato');
+assert.match(screenComment,/PROVISIONADO: R\$\s*6\.698,84/,'Não descontar a receita novamente na prévia');
+assert.doesNotMatch(screenComment,/CUSTAS: R\$\s*1\.239,26/);
+const staleScreen={...screenSource,distratoData:{...screenSource.distratoData!,totalToReceive:6698.90}} as ProcessTask;
+assert.doesNotMatch(generateOfficialAdministrativeComment(staleScreen),/PROVISIONADO: R\$\s*6\.698,90/,'Saldo incoerente da tela não pode ser afirmado como confirmado');
+
 console.log('Comentários oficiais administrativo, judicial e bilateral: conteúdo, valores, centavos, distinção da tesouraria e omissões OK.');

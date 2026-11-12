@@ -2,6 +2,7 @@ import {activeImportedFinancials} from './importedFinancials';
 import type {ProcessTask,InstallmentSimulation} from '../types';
 import {administrativeChargeSummary} from './administrativeCharges';
 import {buildFinancialSummary} from './financialSummary';
+import {confirmedDistratoCommentValues} from './distratoCommentValues';
 
 /** Official standardized narratives only; this module does not alter accounting calculations. */
 const money=(value:number)=>new Intl.NumberFormat('pt-BR',{style:'currency',currency:'BRL'}).format(value);
@@ -112,11 +113,12 @@ export function generateOfficialAdministrativeComment(task:ProcessTask):string {
  // provisionedRefundAmount may be stale after changing costs or municipal fees.
  const imported=activeImportedFinancials(a||{});
  const financial=a?buildFinancialSummary(task):undefined;
+ const distratoValues=confirmedDistratoCommentValues(task);
  const hasBase=a?.refundBaseAmount!==undefined||
    task.distratoData?.totalToReceive!==undefined||
    a?.provisionedAmount!==undefined||
    task.agreementData?.netAmountToReceive!==undefined;
- const refund=imported?.provisioned??(hasBase?financial?.provisioned:refundable(task));
+ const refund=distratoValues?.provisioned??imported?.provisioned??(hasBase?financial?.provisioned:refundable(task));
  if(amount(refund))parts.push(`CLIENTE TEM VALOR A SER RESTITUIDO: ${Math.round(refund*100)>0?'SIM':'NAO'}`);
  if(a?.defaultingSinceDate)parts.push(`CLIENTE INADIMPLENTE DESDE: ${dateBR(a.defaultingSinceDate)}`);
  const period=taxPeriods(task);
@@ -131,7 +133,7 @@ export function generateOfficialAdministrativeComment(task:ProcessTask):string {
  // custas IPTU, lixo, vistoria e demais lançamentos classificados como custos.
  // Receitas avulsas com desconto explícito também compõem o encargo do
  // distrato, mas receitas apenas registradas não são apresentadas como custas.
- const costCents=Math.round((imported?imported.costs:financial?.allocationRows.find(row=>row.number===2)?.amount||0)*100);
+ const costCents=Math.round(((imported?imported.costs:financial?.allocationRows.find(row=>row.number===2)?.amount)??0)*100);
  const deductedOtherCents=imported?0:Math.round((financial?.discountedRevenueTotal||0)*100);
  // Custas de IPTU lançadas na ficha tributária são integrais, mas nunca
  // devem aparecer no valor indicado como IPTU em aberto.
@@ -139,11 +141,11 @@ export function generateOfficialAdministrativeComment(task:ProcessTask):string {
   sum+(item.costTypeId==='iptu-cost'||/^CUSTAS? (?:DE |DO )?IPTU\b/i.test(item.description||'')
    ?Math.round(item.calculatedAmount*100):0),0);
  const iptuAdminFeeCents=imported?0:Math.round((charges?.iptu.adminFeeAmount||0)*100);
- const costs=(costCents+deductedOtherCents+iptuCostCents+iptuAdminFeeCents)/100;
+ const costs=distratoValues?.costs??(costCents+deductedOtherCents+iptuCostCents+iptuAdminFeeCents)/100;
  // IPTU em aberto confirmado, sem incluir custas de IPTU, taxa administrativa
  // ou taxa de lixo separada. Taxa administrativa integra a linha única de custas.
  // Valor legado não confirmado continua fora da linha.
- const openIptu=Math.max(0,Math.round((charges?.iptuAmount||0)*100)-iptuCostCents-iptuAdminFeeCents)/100;
+ const openIptu=distratoValues?.iptu??Math.max(0,Math.round((charges?.iptuAmount||0)*100)-iptuCostCents-iptuAdminFeeCents)/100;
  const registeredOtherCents=(a?.additionalRevenues||[]).reduce((sum,item)=>
   sum+(!item.discountFromRefund?Math.round(Math.max(0,Number.isFinite(item.amount)?item.amount:0)*100):0),0);
  const valueLines=[

@@ -1,5 +1,6 @@
 import type {ProcessTask} from '../types';
 import {buildFinancialSummary} from './financialSummary';
+import {confirmedDistratoCommentValues} from './distratoCommentValues';
 import {resolvePaymentAllocations} from './paymentAllocations';
 import {integerExtenso} from './commentInstallments';
 import {simulateInstallmentMaintenance} from './installmentMaintenance';
@@ -36,6 +37,8 @@ const relevantSummary=(task:ProcessTask):boolean=>task.category==='Acordo Juríd
  * valor de pagamento isolado que contradiga o saldo do processo.
  */
 export function canonicalCommentRefund(task:ProcessTask):number|undefined{
+ const verified=confirmedDistratoCommentValues(task);
+ if(verified)return verified.provisioned;
  if(relevantSummary(task)){
   const amount=buildFinancialSummary(task).provisioned;
   return validMoney(amount)?amount:undefined;
@@ -115,6 +118,17 @@ export function commentFinancialDiscrepancies(task:ProcessTask):string[]{
  if(validMoney(paymentAmount)&&asCents(paymentAmount)!==asCents(amount))
   issues.push('Pagamento registrado: R$ '+brl(paymentAmount)+'; restituição calculada no Resumo: R$ '+brl(amount)+'. O comentário utiliza o valor do Resumo.');
  const summary=buildFinancialSummary(task);
+ const verified=confirmedDistratoCommentValues(task);
+ if(verified){
+  const cents=(value:number)=>Math.round(value*100);
+  const bookedIptu=summary.allocationRows.find(row=>row.number===1)?.amount??0;
+  const bookedCosts=summary.allocationRows.find(row=>row.number===2)?.amount??0;
+  if(cents(verified.iptu)!==cents(bookedIptu)||
+     cents(verified.costs)!==cents(bookedCosts)||
+     cents(verified.provisioned)!==cents(summary.provisioned)){
+   issues.push('Divergência entre a Tela de Distrato e os lançamentos administrativos: o comentário apresenta os valores conferidos da Tela de Distrato, mas o resumo financeiro ainda precisa ser reconciliado antes do pagamento. Nenhum lançamento foi alterado.');
+  }
+ }
  const allocations=resolvePaymentAllocations(task);
  const pairs=[{name:'IPTU/taxas',recorded:allocations.iptu?.amount,calculated:summary.allocationRows.find(row=>row.number===1)?.amount},
   {name:'saldo do titular',recorded:allocations.provisioned?.amount,calculated:summary.provisioned}];
