@@ -137,8 +137,8 @@ assert.ok(costComment.includes('PROVISIONADO: R$\u00a01.663,62'),costComment);
 // Cost/revenue edits must update the displayed CAPYS preview without saving.
 const reactive={...base,category:'Distrato Unilateral' as const,generatedProcessComment:'VALORES\nCUSTAS: R$ 10,00\nPROVISIONADO: R$ 90,00\nOBSERVACAO MANUAL: MANTER',adminCancellationData:{refundBaseAmount:1000,cartorioCostsAmount:25,costRevenueItems:[{id:'c1',description:'Notificação',period:'2026',amount:45,discountFromRefund:false}],additionalRevenues:[{id:'r1',description:'Taxa avulsa',period:'2026',amount:30,discountFromRefund:true}]}} as ProcessTask;
 const updatedText=synchronizeAdministrativeCommentFinancials(reactive,reactive.generatedProcessComment!);
-assert.match(updatedText,/CUSTAS: R\$\s*70,00/);
-assert.match(updatedText,/OUTRAS RECEITAS: R\$\s*30,00/);
+assert.match(updatedText,/CUSTAS: R\$\s*100,00/);
+assert.doesNotMatch(updatedText,/OUTRAS RECEITAS:/,'Receita marcada para desconto integra custos, sem linha duplicada');
 assert.match(updatedText,/PROVISIONADO: R\$\s*900,00/);
 assert.match(updatedText,/OBSERVACAO MANUAL: MANTER/);
 assert.doesNotMatch(updatedText,/CUSTAS: R\$ 10,00/);
@@ -150,19 +150,67 @@ assert.doesNotMatch(customHtml,/COMENTÁRIO REVISADO PARA CAPYS/,
  'Texto antigo não substitui a prévia recalculada');
 assert.doesNotMatch(customHtml,/CUSTAS: R\$ 10,00/,
  'Custas antigas não podem ser exibidas como valor atual');
-assert.match(customHtml,/CUSTAS: R\$\s*70,00/,
+assert.match(customHtml,/CUSTAS: R\$\s*100,00/,
  'O valor calculado com o processo deve prevalecer');
 assert.match(customHtml,/Textos personalizados antigos permanecem armazenados/,
  'Texto legado permanece guardado, mas não é a fonte de dados');
 // Sem edição salva, os valores continuam atualizando automaticamente.
 const noSaved={...reactive,generatedProcessComment:undefined};
 const liveHtml=renderToStaticMarkup(<ProcessStandardCommentCard task={noSaved}/>);
-assert.match(liveHtml,/CUSTAS: R\$\s*70,00/);
-assert.match(liveHtml,/OUTRAS RECEITAS: R\$\s*30,00/);
+assert.match(liveHtml,/CUSTAS: R\$\s*100,00/);
+assert.doesNotMatch(liveHtml,/OUTRAS RECEITAS:/);
 assert.match(liveHtml,/PROVISIONADO: R\$\s*900,00/);
 // O processo conserva as versões personalizadas de tesouraria e contabilidade.
 const otherModels={...reactive,generatedPaymentComment:'PAGAMENTO PERSONALIZADO',generatedFinancialComments:{'1':'CONTÁBIL PERSONALIZADO'}};
 assert.equal(otherModels.generatedPaymentComment,'PAGAMENTO PERSONALIZADO');
 assert.equal(otherModels.generatedFinancialComments['1'],'CONTÁBIL PERSONALIZADO');
+
+
+const expenseSample={
+ ...base,category:'Distrato Unilateral' as const,
+ adminCancellationData:{
+  refundBaseAmount:7803.64,
+  cartorioCostsAmount:501.70,
+  iptuPendingAmount:602.11,legacyIptuConfirmed:true,
+  additionalRevenues:[{id:'other',description:'Outras custas do processo',
+   amount:682.82,period:'',discountFromRefund:true}]
+ }
+} as ProcessTask;
+const expenseComment=generateOfficialAdministrativeComment(expenseSample);
+assert.match(expenseComment,/CUSTAS: R\$\s*1\.184,52/,'Custas reunidas em um só valor');
+assert.match(expenseComment,/IPTU EM ABERTO: R\$\s*602,11/,'IPTU é exclusivamente o saldo confirmado');
+assert.doesNotMatch(expenseComment,/OUTRAS RECEITAS:/,'Valor já incluído em custas não pode aparecer duplicado');
+assert.match(expenseComment,/PROVISIONADO: R\$\s*6\.017,01/,'Restituição não sofre uma segunda dedução na apresentação');
+const iptuCostsInLedger={...expenseSample,adminCancellationData:{
+ ...expenseSample.adminCancellationData!,
+ iptuRevenueItems:[{id:'fee',costTypeId:'iptu-cost',description:'Custas de IPTU',
+  period:'',year:2026,amount:35.47,calculationMode:'integral' as const,useCalculationDate:false}],
+ calculationDate:'2026-11-12',iptuAdminRate:0,
+ additionalRevenues:[]
+}} as ProcessTask;
+const feeComment=generateOfficialAdministrativeComment(iptuCostsInLedger);
+assert.match(feeComment,/CUSTAS: R\$\s*537,17/,'Custas IPTU em ficha tributária somam às demais custas');
+assert.doesNotMatch(feeComment,/IPTU EM ABERTO:/,'A custa IPTU sozinha não representa IPTU em aberto');
+
+const withAdministrativeFee={...expenseSample,adminCancellationData:{
+ ...expenseSample.adminCancellationData!,
+ iptuAdminRate:10,
+ calculationDate:'2026-11-12',
+ iptuRevenueItems:[{id:'iptu',costTypeId:'iptu',description:'IPTU',period:'2026',
+  year:2026,amount:600,useCalculationDate:false,calculationMode:'annual_proportional' as const}],
+ additionalRevenues:[]
+}} as ProcessTask;
+const withFeeComment=generateOfficialAdministrativeComment(withAdministrativeFee);
+assert.match(withFeeComment,/CUSTAS: R\$\s*561,70/,'Taxa administrativa de IPTU deve integrar a soma de custas');
+assert.match(withFeeComment,/IPTU EM ABERTO: R\$\s*600,00/,'IPTU não inclui taxa administrativa');
+
+const onlyRegistered={...expenseSample,adminCancellationData:{
+ ...expenseSample.adminCancellationData!,
+ additionalRevenues:[{id:'other',description:'Valor informativo',amount:682.82,period:'',discountFromRefund:false}]
+}} as ProcessTask;
+const registeredComment=generateOfficialAdministrativeComment(onlyRegistered);
+assert.match(registeredComment,/CUSTAS: R\$\s*501,70/);
+assert.match(registeredComment,/OUTRAS RECEITAS: R\$\s*682,82/,'Receita meramente registrada não é renomeada como custa');
+assert.match(registeredComment,/IPTU EM ABERTO: R\$\s*602,11/);
 
 console.log('Comentários oficiais administrativo, judicial e bilateral: conteúdo, valores, centavos, distinção da tesouraria e omissões OK.');

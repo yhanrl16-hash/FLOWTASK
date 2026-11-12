@@ -127,16 +127,29 @@ export function generateOfficialAdministrativeComment(task:ProcessTask):string {
  if(lot)parts.push(`LOTEAMENTO ${lot}${subdivision?` (${subdivision})`:''}`);
  parts.push(upper(a?.forwardingStatusText)||'PROCESSO ENCAMINHADO PARA CONFERENCIA E APROVACAO');
  const charges=a?administrativeChargeSummary(a):undefined;
- // The comment must show ALL costs from the same source as "Soma das custas":
- // cartório, separate IPTU costs, waste fees, inspection and configured rows.
- const costs=imported?imported.costs:financial?.allocationRows.find(row=>row.number===2)?.amount;
- // Um total legado avulso não substitui o cálculo dos lançamentos.
-  const taxes=(charges?.iptuAmount||0)+(a?.wasteFeeProportionalAmount||0);
- const additionalRevenueTotalCents=(a?.additionalRevenues||[]).reduce((sum,item)=>sum+Math.round(Math.max(0,Number.isFinite(item.amount)?item.amount:0)*100),0);
+ // Mesma fonte das alocações financeiras: custas integram cartório,
+ // custas IPTU, lixo, vistoria e demais lançamentos classificados como custos.
+ // Receitas avulsas com desconto explícito também compõem o encargo do
+ // distrato, mas receitas apenas registradas não são apresentadas como custas.
+ const costCents=Math.round((imported?imported.costs:financial?.allocationRows.find(row=>row.number===2)?.amount||0)*100);
+ const deductedOtherCents=imported?0:Math.round((financial?.discountedRevenueTotal||0)*100);
+ // Custas de IPTU lançadas na ficha tributária são integrais, mas nunca
+ // devem aparecer no valor indicado como IPTU em aberto.
+ const iptuCostCents=imported?0:(charges?.iptu.itemResults||[]).reduce((sum,item)=>
+  sum+(item.costTypeId==='iptu-cost'||/^CUSTAS? (?:DE |DO )?IPTU\b/i.test(item.description||'')
+   ?Math.round(item.calculatedAmount*100):0),0);
+ const iptuAdminFeeCents=imported?0:Math.round((charges?.iptu.adminFeeAmount||0)*100);
+ const costs=(costCents+deductedOtherCents+iptuCostCents+iptuAdminFeeCents)/100;
+ // IPTU em aberto confirmado, sem incluir custas de IPTU, taxa administrativa
+ // ou taxa de lixo separada. Taxa administrativa integra a linha única de custas.
+ // Valor legado não confirmado continua fora da linha.
+ const openIptu=Math.max(0,Math.round((charges?.iptuAmount||0)*100)-iptuCostCents-iptuAdminFeeCents)/100;
+ const registeredOtherCents=(a?.additionalRevenues||[]).reduce((sum,item)=>
+  sum+(!item.discountFromRefund?Math.round(Math.max(0,Number.isFinite(item.amount)?item.amount:0)*100):0),0);
  const valueLines=[
   positive(costs)?`CUSTAS: ${money(costs)}`:'',
-  positive(taxes)?`IPTU E LIXO${a?.iptuYearsDescription?` REF ${years(a.iptuYearsDescription, a.iptuRevenueItems||[])}`:''}: ${money(taxes)}`:'',
-  additionalRevenueTotalCents>0?`OUTRAS RECEITAS: ${money(additionalRevenueTotalCents/100)} (VALOR REGISTRADO)`:'',
+  positive(openIptu)?`IPTU EM ABERTO: ${money(openIptu)}`:'',
+  registeredOtherCents>0?`OUTRAS RECEITAS: ${money(registeredOtherCents/100)} (VALOR REGISTRADO, SEM DESCONTO)`:'',
   amount(refund)?`PROVISIONADO: ${money(refund)}`:imported?.provisionedStatus?`PROVISIONADO: ${imported.provisionedStatus}`:''
  ].filter(Boolean);
  if(valueLines.length)parts.push('VALORES',...valueLines);
@@ -154,7 +167,7 @@ export function resolveOfficialProcessComment(task:ProcessTask,generated:string)
 export function synchronizeAdministrativeCommentFinancials(task:ProcessTask,text:string):string {
  if(task.category!=='Distrato Unilateral'||!text.trim())return text;
  const official=generateOfficialAdministrativeComment(task);
- const isMoneyLine=(line:string)=>/^(?:CUSTAS|IPTU E LIXO(?:\s+REF[^:]*)?|OUTRAS RECEITAS|PROVISIONADO)\s*:/i.test(line.trim());
+ const isMoneyLine=(line:string)=>/^(?:CUSTAS|IPTU EM ABERTO|IPTU E LIXO(?:\s+REF[^:]*)?|OUTRAS RECEITAS|PROVISIONADO)\s*:/i.test(line.trim());
  const moneyLines=official.split('\n').filter(isMoneyLine);
  const oldLines=text.split('\n').filter(line=>!isMoneyLine(line));
  if(!moneyLines.length)return oldLines.join('\n').trimEnd();
