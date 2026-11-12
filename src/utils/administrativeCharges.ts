@@ -26,7 +26,7 @@ export function optionalIptuPeriod(date: string, annualBase = 0, rate = 0, _lega
     const integral = item.useCalculationDate !== true || item.calculationMode === 'integral';
     const isProportional = !integral && itemYear === year;
     const future = !integral && itemYear > year;
-    const outsideClientResponsibility = isOutsideClientResponsibility({...item,year:itemYear},saleDate);
+    const outsideClientResponsibility = item.costTypeId==='iptu-cost' ? false : isOutsideClientResponsibility({...item,year:itemYear},saleDate);
     const amount = outsideClientResponsibility ? 0 : integral ? money(positive(item.amount)) : valid && !future ? money(positive(item.amount) * (isProportional ? fractionOfYear : 1)) : 0;
     return { ...item, year: itemYear, isProportional, future, outsideClientResponsibility, calculatedAmount: amount };
   });
@@ -36,7 +36,7 @@ export function optionalIptuPeriod(date: string, annualBase = 0, rate = 0, _lega
   return { error, effectiveStart, startOfYearFormatted: br(effectiveStart), calcDateFormatted: end === null ? 'Não informada' : br(date), year, daysElapsed, daysInLastYear, totalDaysInYear, calculationYearDays, fractionOfYear, proportionalMonths: fractionOfYear * 12, proportionalAmount, adminFeeAmount, totalPendingAmount: money(proportionalAmount + adminFeeAmount), itemResults };
 }
 export const additionalRevenueTotal = (items: AdditionalRevenue[] = [], onlyDiscounts = false, saleDate = '') => items.reduce((sum, item) => sum + (isOutsideClientResponsibility(item,saleDate) || (onlyDiscounts && !item.discountFromRefund) ? 0 : Math.round(positive(item.amount) * 100)), 0) / 100;
-export const cartorioRevenueTotal = (base = 0, items: AdditionalRevenue[] = [], saleDate = '') => money(positive(base) + additionalRevenueTotal(items,false,saleDate));
+export const cartorioRevenueTotal = (base = 0, items: AdditionalRevenue[] = [], _saleDate = '') => money(positive(base) + items.reduce((total,item)=>total+Math.round(positive(item.amount)*100),0)/100);
 export function administrativeChargeSummary(admin: Partial<AdministrativeCancellationData>) {
   const iptu = optionalIptuPeriod(admin.calculationDate || '', admin.iptuBaseValue, admin.iptuAdminRate, admin.iptuStartDate, admin.iptuRevenueItems, admin.iptuYearDivisor,admin.saleDate);
   const hasCalculatedSource=Boolean(admin.calculationDate || admin.iptuRevenueItems?.length);

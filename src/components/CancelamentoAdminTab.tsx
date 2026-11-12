@@ -1911,7 +1911,10 @@ export const CancelamentoAdminTab: React.FC<CancelamentoAdminTabProps> = ({
             </div>
           </div>
 
-          <AdditionalRevenueFields saleDate={saleDate} title="Notificação via cartório e demais custas (exceto IPTU)" costsOnly category={task.category} base={cartorioCosts} items={costRevenueItems} onChange={setCostRevenueItems} disabled={!canEdit} />
+          <AdditionalRevenueFields saleDate={saleDate} title="Notificação via cartório e demais custas (exceto IPTU)" costsOnly category={task.category} base={cartorioCosts} items={costRevenueItems} onChange={setCostRevenueItems} disabled={!canEdit} onAddIptuType={type=>setIptuRevenueItems(current=>[...current,{
+ id:crypto.randomUUID(),costTypeId:type.id,description:type.label,
+ calculationMode:type.calculationMode,useCalculationDate:false,period:'',amount:0
+}])} />
           {/* Seção 3: Custas de IPTU & IPTU em Aberto com Taxa Administrativa e Período Proporcional */}
           <div className="bg-white rounded-xl border border-slate-200 p-5 shadow-xs space-y-4">
             <div className="flex items-center justify-between border-b border-slate-100 pb-2">
