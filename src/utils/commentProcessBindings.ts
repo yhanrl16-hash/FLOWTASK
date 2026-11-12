@@ -37,6 +37,8 @@ const relevantSummary=(task:ProcessTask):boolean=>task.category==='Acordo Juríd
  * valor de pagamento isolado que contradiga o saldo do processo.
  */
 export function canonicalCommentRefund(task:ProcessTask):number|undefined{
+ const verified=confirmedDistratoCommentValues(task);
+ if(verified)return verified.provisioned;
  if(relevantSummary(task)){
   const amount=buildFinancialSummary(task).provisioned;
   return validMoney(amount)?amount:undefined;
