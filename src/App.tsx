@@ -291,13 +291,24 @@ export function App() {
           pendingProcessBases.current.set(task.id,committed);
           remoteBaseline.current.set(task.id,JSON.stringify(committed));
         }
-        if(reviewChanged){
+        if(reviewChanged&&JSON.stringify(committed?.adminCancellationData?.conferenceData||null)===
+          JSON.stringify(candidate.adminCancellationData?.conferenceData||null)){
           setNotifications(prev=>[{
             id:'review-saved-'+candidate.id+'-'+Date.now(),
             taskId:candidate.id,processNumber:candidate.processNumber,type:'stage_change',
             title:'Revisão salva com sucesso',
             message:'O Firestore confirmou os dados da revisão do processo '+candidate.processNumber+'.',
             createdAt:new Date().toISOString(),read:false,severity:'success'
+          },...prev]);
+        }
+        if(reviewChanged&&JSON.stringify(committed?.adminCancellationData?.conferenceData||null)!==
+          JSON.stringify(candidate.adminCancellationData?.conferenceData||null)){
+          setNotifications(prev=>[{
+            id:'review-conflict-'+candidate.id+'-'+Date.now(),
+            taskId:candidate.id,processNumber:candidate.processNumber,type:'stage_change',
+            title:'Revisão requer conferência',
+            message:'A gravação foi concluída, mas os dados da revisão foram reconciliados com outra edição. Reabra e confira antes de prosseguir.',
+            createdAt:new Date().toISOString(),read:false,severity:'warning'
           },...prev]);
         }
         // O Firestore confirmou o processo. Só agora sincronizamos alterações mapeadas
