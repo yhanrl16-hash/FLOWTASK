@@ -43,7 +43,10 @@ assert(!renderToStaticMarkup(<ConfiguredProcessFields category="Distrato Bilater
 const record={customFields:{'extra:doc':'Digital'},customFieldLabels:{'extra:doc':'Origem do documento'}};
 assert.equal(JSON.parse(JSON.stringify(record)).customFields['extra:doc'],'Digital');
 const costMarkup=renderToStaticMarkup(<AdditionalRevenueFields costsOnly category="Distrato Bilateral" items={rows} onChange={noop}/>);
-assert(!costMarkup.includes('Taxa de vistoria'));assert(costMarkup.includes('Carta de cobrança ADM'));assert(!costMarkup.includes('type="checkbox"'));
+assert(!costMarkup.includes('Taxa de vistoria'));assert(!costMarkup.includes('Ano da receita 1'));assert(!costMarkup.includes('Período da receita 1'));
+assert(costMarkup.includes('Carta de cobrança ADM'));assert(!costMarkup.includes('type="checkbox"'));
+const allCostMarkup=renderToStaticMarkup(<AdditionalRevenueFields costsOnly category="Distrato Unilateral" items={[]} onChange={noop} onAddIptuType={()=>{}}/>);
+for(const type of ['IPTU','Custas de IPTU','Notificação via cartório','Taxa de vistoria','Carta de cobrança ADM','Postagem'])assert(allCostMarkup.includes(type),'O seletor deve oferecer todos os tipos ativos: '+type);
 const iptuMarkup=renderToStaticMarkup(<IptuPeriodFields category="Distrato Bilateral" date="2026-10-14" annualBase={3650} rate={0} onDate={noop} onBase={noop} onRate={noop}/>);
 assert(iptuMarkup.includes('Custas de IPTU'));assert(iptuMarkup.includes('readOnly=""'));
 const item={id:'fee',description:'Custas de IPTU',period:'',year:2026,amount:150,calculationMode:'integral' as const};
