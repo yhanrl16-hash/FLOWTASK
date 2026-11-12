@@ -140,6 +140,23 @@ export const StageChangeModal: React.FC<StageChangeModalProps> = ({
 
           <div>
             <label className="block text-xs font-bold text-slate-700 mb-1">
+              Motivo da Alteração de Etapa *
+            </label>
+            <input
+              type="text"
+              value={reason}
+              onChange={(e) => {
+                setReason(e.target.value);
+                setError('');
+              }}
+              placeholder="Ex: Documentação conferida e aprovada sem divergências..."
+              className="ft-stage-change-field w-full text-xs p-2.5 bg-white border border-slate-300 rounded-lg focus:ring-2 focus:ring-indigo-500 text-slate-900 placeholder:text-slate-500"
+              required
+            />
+          </div>
+
+          <div>
+            <label className="block text-xs font-bold text-slate-700 mb-1">
               Onde este processo deve ficar? — Selecione a etapa de destino *
             </label>
             <SearchableSelect
@@ -172,23 +189,6 @@ export const StageChangeModal: React.FC<StageChangeModalProps> = ({
           </div>
 
           {requestPaymentDetails&&<PaymentStageFields value={paymentDetails} onChange={value=>{setPaymentDetails(value);setError('');}}/>}
-
-          <div>
-            <label className="block text-xs font-bold text-slate-700 mb-1">
-              Motivo da Alteração de Etapa *
-            </label>
-            <input
-              type="text"
-              value={reason}
-              onChange={(e) => {
-                setReason(e.target.value);
-                setError('');
-              }}
-              placeholder="Ex: Documentação conferida e aprovada sem divergências..."
-              className="ft-stage-change-field w-full text-xs p-2.5 bg-white border border-slate-300 rounded-lg focus:ring-2 focus:ring-indigo-500 text-slate-900 placeholder:text-slate-500"
-              required
-            />
-          </div>
 
           <div>
             <label className="block text-xs font-bold text-slate-700 mb-1">
