@@ -181,6 +181,17 @@ assert.match(expenseComment,/CUSTAS: R\$\s*1\.184,52/,'Custas reunidas em um só
 assert.match(expenseComment,/IPTU EM ABERTO: R\$\s*602,11/,'IPTU é exclusivamente o saldo confirmado');
 assert.doesNotMatch(expenseComment,/OUTRAS RECEITAS:/,'Valor já incluído em custas não pode aparecer duplicado');
 assert.match(expenseComment,/PROVISIONADO: R\$\s*6\.017,01/,'Restituição não sofre uma segunda dedução na apresentação');
+const iptuCostsInLedger={...expenseSample,adminCancellationData:{
+ ...expenseSample.adminCancellationData!,
+ iptuRevenueItems:[{id:'fee',costTypeId:'iptu-cost',description:'Custas de IPTU',
+  period:'',year:2026,amount:35.47,calculationMode:'integral' as const,useCalculationDate:false}],
+ calculationDate:'2026-11-12',iptuAdminRate:0,
+ additionalRevenues:[]
+}} as ProcessTask;
+const feeComment=generateOfficialAdministrativeComment(iptuCostsInLedger);
+assert.match(feeComment,/CUSTAS: R\$\s*537,17/,'Custas IPTU em ficha tributária somam às demais custas');
+assert.doesNotMatch(feeComment,/IPTU EM ABERTO:/,'A custa IPTU sozinha não representa IPTU em aberto');
+
 const onlyRegistered={...expenseSample,adminCancellationData:{
  ...expenseSample.adminCancellationData!,
  additionalRevenues:[{id:'other',description:'Valor informativo',amount:682.82,period:'',discountFromRefund:false}]
