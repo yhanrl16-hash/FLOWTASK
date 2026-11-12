@@ -20,6 +20,8 @@ assert.match(markup,/--ft-note-color:#a7f3d0/,'A nota conserva a cor salva');
 assert.match(markup,/ft-note-title/,'Título usa campo transparente dedicado');
 assert.match(markup,/ft-note-content/,'Corpo usa campo transparente dedicado');
 assert.match(markup,/ft-note-delete/,'Excluir não cria uma caixa com outra cor');
+assert.match(markup,/aria-label="Imprimir nota"/,'Cada nota possui um botão de impressão individual');
+assert.match(markup,/ft-note-print/,'Impressão não altera o fundo da nota');
 assert.match(markup,/Nota de teste/);
 assert.match(markup,/O fundo é uniforme/);
 assert.match(markup,/aria-label="Cor Verde" aria-pressed="true"/,'Cor escolhida permanece marcada');

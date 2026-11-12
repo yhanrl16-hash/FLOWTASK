@@ -1,6 +1,6 @@
 import React,{useEffect,useRef,useState} from 'react';
 import {useAccess} from './AccessGate';
-import {Plus,Trash2,StickyNote,Cloud,CloudOff,RefreshCw} from 'lucide-react';
+import {Plus,Trash2,Printer,StickyNote,Cloud,CloudOff,RefreshCw} from 'lucide-react';
 import {
  createUserNote,deleteUserNote,importLegacyNotesForUser,legacyNotesFromBrowser,
  newUserNote,noteMigrationDone,patchUserNote,watchUserNotes
@@ -21,6 +21,32 @@ export function noteLastEditLabel(note:UserNote):string {
  return `Última alteração: ${note.updatedByName?.trim()||'Usuário não identificado'} · ${time}`;
 }
 
+export function printUserNote(note:UserNote):void {
+ const popup=window.open('','_blank','width=800,height=700');
+ if(!popup){window.alert('Permita janelas pop-up para imprimir esta nota.');return;}
+ const escapeHtml=(value:string)=>value.replace(/[&<>"']/g,char=>({
+  '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'
+ }[char]||char));
+ const color=validColor(note.color);
+ const title=escapeHtml(note.title.trim()||'Nota sem título');
+ const content=escapeHtml(note.content);
+ const lastEdit=escapeHtml(noteLastEditLabel(note));
+ popup.document.open();
+ popup.document.write(`<!doctype html><html lang="pt-BR"><head><meta charset="utf-8"/>
+ <title>${title} - FLOWTASK</title>
+ <style>
+  @page{size:A4;margin:18mm}
+  body{font-family:Arial,sans-serif;color:#172033;margin:0}
+  article{background:${color};padding:20px;border:1px solid #b1b5bd;border-radius:8px;print-color-adjust:exact;-webkit-print-color-adjust:exact}
+  h1{font-size:20px;margin:0 0 16px;overflow-wrap:anywhere}
+  .content{white-space:pre-wrap;overflow-wrap:anywhere;line-height:1.5;font-size:14px;min-height:70px}
+  footer{font-size:11px;margin-top:18px;border-top:1px solid #88909c;padding-top:10px}
+ </style></head><body><article><h1>${title}</h1><div class="content">${content}</div><footer>${lastEdit}</footer></article></body></html>`);
+ popup.document.close();
+ popup.focus();
+ popup.print();
+}
+
 export function NoteCard({note,onChange,onDelete}:{
  note:UserNote;onChange:(patch:NotePatch)=>void;onDelete:()=>void
 }){
@@ -30,6 +56,8 @@ export function NoteCard({note,onChange,onDelete}:{
    <input aria-label="Título da nota" maxLength={100} placeholder="Título da nota"
     value={note.title} onChange={e=>onChange({title:e.target.value})}
     className="ft-note-title min-w-0 flex-1 border-0 bg-transparent text-sm font-bold outline-none placeholder:text-slate-600"/>
+   <button type="button" aria-label="Imprimir nota" title="Imprimir nota" onClick={()=>printUserNote(note)}
+    className="ft-note-print rounded-md p-1.5"><Printer size={16}/></button>
    <button type="button" aria-label="Excluir nota" title="Excluir nota" onClick={onDelete}
     className="ft-note-delete rounded-md p-1.5"><Trash2 size={16}/></button>
   </div>
