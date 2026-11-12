@@ -45,4 +45,9 @@ assert.equal(shouldShowCommissionObservationInStage(task([], 'review'),[
 assert.equal(shouldShowCommissionObservationInStage(task([], 'unknown'),flaggedStages),false,
  'Etapa desconhecida não mostra aviso');
 
+const detailSource=(await import('node:fs')).readFileSync('src/components/ProcessDetailModal.tsx','utf8');
+assert.match(detailSource,/setTimeout\(\(\)=>setShowZohoNotice\(false\),10000\)/,'Aviso Zoho desaparece após dez segundos');
+assert.match(detailSource,/setTimeout\(\(\)=>setShowCommissionNotice\(false\),10000\)/,'Orientação desaparece após dez segundos');
+assert.match(detailSource,/Consultar avisos do processo/,'Avisos permanecem acessíveis depois do fechamento');
+assert.match(detailSource,/Falha Zoho pendente de verificação/,'Erro não é confundido com sucesso quando o aviso desaparece');
 console.log('Observação obrigatória pós-aprovação e prevenção de duplicidade: OK.');
