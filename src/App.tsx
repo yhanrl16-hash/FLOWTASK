@@ -283,10 +283,22 @@ export function App() {
         const previousStage=previousJson?JSON.parse(previousJson).currentStageId as string|undefined:undefined;
         // Firestore concilia campos alterados com a versão atual, sem substituir
         // valores de outras abas ou dispositivos por um snapshot antigo.
-        const committed=await saveSharedProcess(candidate,existing,currentUser.name,pendingProcessBases.current.get(task.id));
+        const baseForReview=pendingProcessBases.current.get(task.id);
+        const reviewChanged=Boolean(existing&&JSON.stringify(baseForReview?.adminCancellationData?.conferenceData||null)!==
+          JSON.stringify(candidate.adminCancellationData?.conferenceData||null));
+        const committed=await saveSharedProcess(candidate,existing,currentUser.name,baseForReview);
         if(committed){
           pendingProcessBases.current.set(task.id,committed);
           remoteBaseline.current.set(task.id,JSON.stringify(committed));
+        }
+        if(reviewChanged){
+          setNotifications(prev=>[{
+            id:'review-saved-'+candidate.id+'-'+Date.now(),
+            taskId:candidate.id,processNumber:candidate.processNumber,type:'stage_change',
+            title:'Revisão salva com sucesso',
+            message:'O Firestore confirmou os dados da revisão do processo '+candidate.processNumber+'.',
+            createdAt:new Date().toISOString(),read:false,severity:'success'
+          },...prev]);
         }
         // O Firestore confirmou o processo. Só agora sincronizamos alterações mapeadas
         // na linha Zoho identificada por Chave = Obra + Venda. Serializar por processo
@@ -357,6 +369,15 @@ export function App() {
           }
         }
       }).catch(err=>{
+        const reviewAttempted=JSON.stringify(pendingProcessBases.current.get(task.id)?.adminCancellationData?.conferenceData||null)!==
+          JSON.stringify(pendingProcessWrites.current.get(task.id)?.adminCancellationData?.conferenceData||null);
+        if(reviewAttempted)setNotifications(prev=>[{
+          id:'review-save-failed-'+task.id+'-'+Date.now(),
+          taskId:task.id,processNumber:task.processNumber,type:'stage_change',
+          title:'Falha ao salvar revisão',
+          message:'O Firestore não confirmou a revisão. A alteração permanece nesta sessão; verifique o erro de sincronização antes de sair.',
+          createdAt:new Date().toISOString(),read:false,severity:'warning'
+        },...prev]);
         setZohoSyncStatus(prev=>({...prev,[task.id]:{state:'error',message:'O Firestore não confirmou a gravação. Nenhuma sincronização Zoho pode ser considerada concluída.'}}));
         setSharedError('Falha ao sincronizar o processo '+task.processNumber+' com o Firestore: '+(err instanceof Error?err.message:String(err))+'. Alteração mantida nesta sessão; não feche a página antes de resolver.');
       });
