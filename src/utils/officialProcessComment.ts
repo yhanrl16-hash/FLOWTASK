@@ -131,7 +131,7 @@ export function generateOfficialAdministrativeComment(task:ProcessTask):string {
  // custas IPTU, lixo, vistoria e demais lançamentos classificados como custos.
  // Receitas avulsas com desconto explícito também compõem o encargo do
  // distrato, mas receitas apenas registradas não são apresentadas como custas.
- const costCents=Math.round((imported?imported.costs:financial?.allocationRows.find(row=>row.number===2)?.amount||0)*100);
+ const costCents=Math.round(((imported ? imported.costs : financial?.allocationRows.find(row=>row.number===2)?.amount) ?? 0)*100);
  const deductedOtherCents=imported?0:Math.round((financial?.discountedRevenueTotal||0)*100);
  // Custas de IPTU lançadas na ficha tributária são integrais, mas nunca
  // devem aparecer no valor indicado como IPTU em aberto.
