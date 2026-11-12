@@ -295,7 +295,11 @@ export function App() {
           const previous=JSON.parse(previousJson) as ProcessTask;
           const autoEnabled=getZohoEditSetting(candidate.category).enabled;
           const stageChanged=Boolean(previousStage&&previousStage!==candidate.currentStageId);
-          if(autoEnabled||stageChanged){
+          const zohoPending=candidate.customFields?.['Conferência da planilha']==='Pendente';
+          if(zohoPending){
+            setZohoSyncStatus(prev=>({...prev,[candidate.id]:{state:'not-configured',
+              message:'Cadastro manual: conferência da planilha pendente. Nenhuma gravação Zoho foi solicitada.'}}));
+          }else if(autoEnabled||stageChanged){
             setZohoSyncStatus(prev=>({...prev,[candidate.id]:{
               state:'syncing',message:'Firestore confirmado. Aguardando confirmação da Zoho para Chave Obra + Venda.'
             }}));
@@ -882,7 +886,10 @@ export function App() {
     triggerAutoSyncIfEnabled(updated);
     // O Firestore confirmou a criação. Tentativa independente de inclusão
     // na Zoho somente para administrador autorizado e categoria vinculada.
-    if(currentUser.role==='Administrador'){
+    if(newTask.customFields?.['Conferência da planilha']==='Pendente'){
+      setZohoSyncStatus(prev=>({...prev,[newTask.id]:{state:'not-configured',
+        message:'Processo manual salvo no Firestore. Conferência de Obra e Venda na Zoho pendente; nenhuma inclusão automática realizada.'}}));
+    }else if(currentUser.role==='Administrador'){
       setZohoSyncStatus(prev=>({...prev,[newTask.id]:{state:'syncing',message:'Processo criado no Firestore; verificando inclusão na Zoho.'}}));
       void syncNewProcessToZoho(newTask,stages).then(result=>{
         if(result.kind==='no-target'){

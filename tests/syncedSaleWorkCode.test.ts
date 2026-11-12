@@ -14,9 +14,9 @@ assert.equal(lookupWorkCode('A5 — ARAGUAÍNA/TO · JARDIM DOS IPES III'),'A5')
 assert.equal(lookupWorkCode('JARDIM DOS IPÊS II (A4)'),'A4');
 assert.equal(lookupWorkCode('JARDIM EUROPA (P4)'),'P4');
 assert.equal(lookupWorkCode('  jardim dos ipês I ( a3 )  '),'A3');
-assert.equal(lookupWorkCode('JARDIM DOS IPES (G6)'),'G6');
-assert.equal(lookupWorkCode('B1E02'),'B1');
-assert.equal(lookupWorkCode('SPE G6'),'G6');
+assert.equal(lookupWorkCode('JARDIM DOS IPES (G6)'),'SPEG6','Apelido G6 resolve o código físico SPEG6');
+assert.equal(lookupWorkCode('B1E02'),'B1E02','Código físico da obra não pode virar apelido B1');
+assert.equal(lookupWorkCode('SPE G6'),'SPEG6','Código físico cadastrado deve prevalecer');
 assert.equal(lookupWorkCode('JARDIM EUROPA'),'', 'Descrição sem código não deve ser usada para localizar venda');
 const rowA5={'Cód. obra':'A5','Obra':'JARDIM DOS IPÊS III (A5)','Chave':'A54504','Venda':'4504','Cód. cliente':'78691','Nome do cliente':'Cliente A'};
 const rowA4={'Cód. obra':'A4','Obra':'JARDIM DOS IPES II (A4)','Chave':'A44504','Venda':'4504','Cód. cliente':'999','Nome do cliente':'Cliente B'};

@@ -1,8 +1,5 @@
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
-import React from 'react';
-import {renderToStaticMarkup} from 'react-dom/server';
-import {NotesView} from '../src/components/NotesView';
 import {legacyNotesFromBrowser,noteMigrationDone,NOTES_MIGRATION_PREFIX,LEGACY_NOTES_KEY} from '../src/services/sharedNotes';
 
 const store=new Map<string,string>();
@@ -23,11 +20,13 @@ store.set(NOTES_MIGRATION_PREFIX+'uid-1','done');
 assert.equal(noteMigrationDone('uid-1'),true);
 assert.equal(noteMigrationDone('uid-2'),false,'A migração deve ser por conta');
 
-const html=renderToStaticMarkup(<NotesView uid="uid-2"/>);
-assert.match(html,/Notas compartilhadas entre todos os usuários ativos do FLOWTASK/);
-assert.match(html,/Compartilhar notas antigas deste navegador/);
-assert.doesNotMatch(html,/Meu lembrete/,'O legado não pode ser atribuído automaticamente a outra conta');
-assert.match(html,/Carregando notas da conta/);
+const viewMarkupSource=readFileSync('src/components/NotesView.tsx','utf8');
+// NotesView exige AccessGate: não renderizar fora de sessão autenticada.
+assert.match(viewMarkupSource,/Notas compartilhadas entre todos os usuários ativos do FLOWTASK/);
+assert.match(viewMarkupSource,/Compartilhar notas antigas deste navegador/);
+assert.match(viewMarkupSource,/Carregando notas da conta/);
+assert.match(viewMarkupSource,/const \{profile\}=useAccess\(\)/,'Quadro requer contexto de identidade autenticada');
+assert.ok(!legacyNotesFromBrowser().some(note=>note.updatedById),'Legado não deve ganhar identidade de autor automaticamente');
 
 const rules=readFileSync('firestore.rules','utf8');
 assert.match(rules,/match \/flowtaskUserNotes\/\{uid\}\/notes\/\{noteId\}/);
@@ -46,7 +45,7 @@ assert.match(rules,/request.resource.data.updatedAt==request.time/);
 
 const service=readFileSync('src/services/sharedNotes.ts','utf8');
 assert.match(service,/onSnapshot\(noteCollection\(uid\),\{includeMetadataChanges:true\}/);
-assert.match(service,/updateDoc\(noteRef\(uid,id\),\{\.\.\.patch,updatedAt:serverTimestamp\(\)\}\)/);
+assert.match(service,/updateDoc\(noteRef\(uid,id\),\{\.\.\.patch,updatedAt:serverTimestamp\(\),updatedById:uid,updatedByName:actorName\}\)/);
 assert.match(service,/runTransaction\(accessDb/);
 assert.match(service,/if\(snapshot.exists\(\)\)return false/,'Migração não deve substituir notas já salvas na nuvem');
 assert.match(service,/auth.currentUser\?\.uid!==uid/,'Operações devem exigir a sessão correta');

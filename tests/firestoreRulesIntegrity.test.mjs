@@ -38,7 +38,9 @@ assert.equal(source.split('match /{document=**}').length-1,1,'A regra final de n
 const privateNotes=noteRules.slice(0,noteRules.indexOf('match /flowtaskSharedNotes/{noteId}'));
 const sharedNotes=noteRules.slice(noteRules.indexOf('match /flowtaskSharedNotes/{noteId}'));
 assert.equal(privateNotes.split('validPrivateNote(request.resource.data)').length-1,2,'Notas privadas devem validar criação e edição.');
-assert.equal(sharedNotes.split('validPrivateNote(request.resource.data)').length-1,2,'Notas compartilhadas devem validar criação e edição.');
+assert.equal(sharedNotes.split('validSharedNote(request.resource.data)').length-1,2,'Notas compartilhadas devem validar criação e edição com autoria do membro ativo.');
+assert.ok(source.includes('function validSharedNote(d)'),'O validador compartilhado precisa existir');
+assert.ok(source.includes('d.updatedById==request.auth.uid && d.updatedByName==member().name'),'Não permitir falsificação da autoria');
 assert.ok(sharedNotes.includes('allow get,list: if active();'),'Notas de equipe somente para usuários ativos.');
 assert.ok(!sharedNotes.includes('allow get,list: if true'),'Notas de equipe não podem ser públicas.');
 

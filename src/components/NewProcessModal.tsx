@@ -274,6 +274,22 @@ export const NewProcessModal: React.FC<NewProcessModalProps> = ({
   // Cada pesquisa exige Venda + Obra na MESMA linha e não mistura resultados de fontes diferentes.
   const lookupSignature=[category,lookupWorkCode(lookupWork),saleWorkKey(saleNumber)].join('|');
   const sourceConfigured=Boolean(getZohoSaleTarget(category)||getCadastroSourceConfig()?.spreadsheetId||spreadsheetId);
+  const clearPreviousSheetMatch=()=>{
+    // Se a Obra ou Venda mudou, remover apenas campos importados da busca
+    // anterior para não cadastrar acidentalmente dados de outra contratação.
+    if(registry){
+      setCustomValues(current=>{
+        const next={...current};
+        for(const key of sheetFilledFields.current)delete next[key];
+        return next;
+      });
+      sheetFilledFields.current=[];
+      setClientId('');setClientName('');setClientDoc('');
+      setEnterprise('');setCompanySpe('');setLoteamento('');
+      setQuadra('');setLote('');setSaleDate('');
+    }
+    setRegistry(null);setSyncedMatch(null);
+  };
   const handleLookup=async()=>{
     if(!saleNumber.trim()||!lookupWork.trim()){
       setZohoHint('Informe Venda e Obra para consultar a planilha vinculada.');
@@ -344,10 +360,16 @@ export const NewProcessModal: React.FC<NewProcessModalProps> = ({
 
   // Nome padronizado e atualizado automaticamente conforme os dados do cadastro.
   const taskName = standardTaskName({clientId,clientName,quadra,lote,companySpe,enterprise});
-  // Só compara duplicidade com a identidade confirmada da venda consultada.
-  // Dados persistidos no rascunho não podem bloquear uma consulta ainda não confirmada.
-  const lookupConfirmed=!sourceConfigured||Boolean(syncedMatch&&syncedMatch.key===lookupSignature&&!lookupLoading);
-  const duplicateCandidates=lookupConfirmed?findDuplicateProcesses({clientId,clientName,enterprise:enterprise||lookupWork,loteamento,quadra,lote,companySpe,customFields:{...customValues,...(registry||{}),Venda:saleNumber},processNumber},existingTasks,stages):[];
+  // Duplicidade de Obra + Venda é obrigatória mesmo com Zoho indisponível.
+  const lookupConfirmed=Boolean(syncedMatch&&syncedMatch.key===lookupSignature&&!lookupLoading);
+  // Mesmo sem resposta da Zoho, impedir duplicação no Firestore pela identidade
+  // informada no formulário: Obra + Venda. A busca externa não é pré-requisito.
+  const duplicateCandidates=findDuplicateProcesses({
+    clientId,clientName,enterprise:lookupConfirmed?(enterprise||lookupWork):(lookupWork||enterprise),
+    loteamento,quadra,lote,companySpe,
+    customFields:{...(lookupConfirmed?registry||{}:{}),...customValues,Venda:saleNumber,Obra:lookupWork||enterprise},
+    processNumber
+  },existingTasks,stages);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -355,11 +377,6 @@ export const NewProcessModal: React.FC<NewProcessModalProps> = ({
     const retentionIssue=validateRetentionBreakdown(retentionPct,retentionEntries);
     if(retentionIssue){setFormError(retentionIssue);return;}
     if(duplicateCandidates.length){setFormError(formatDuplicateProcessMessage(duplicateCandidates[0]));return;}
-    if(sourceConfigured&&saleNumber.trim()&&lookupWork.trim()&&
-       (!syncedMatch||syncedMatch.key!==lookupSignature||lookupLoading)){
-      setFormError('Confirme a consulta de Venda e Obra na planilha vinculada antes de cadastrar. Verifique a mensagem de consulta e tente novamente.');
-      return;
-    }
     if (!taskName.trim() || !processNumber.trim()) {
       setFormError('Informe pelo menos um dado cadastral para gerar o nome da tarefa. O número do processo é obrigatório.');
       return;
@@ -478,7 +495,7 @@ export const NewProcessModal: React.FC<NewProcessModalProps> = ({
       processNumber: processNumber.trim(),
       paymentAllocations,
       ...legacyProvisionedPayment(paymentAllocations),
-      customFields: { ...(registry || {}), ...customValues, 'Venda': saleNumber, 'Obra': customValues['Obra'] || registry?.['Obra'] || lookupWork || enterprise, ...(category==='Distrato Bilateral'?Object.fromEntries(Object.entries(bilateralChecklist).map(([key,value])=>['bilateralChecklist.'+key,String(value)])):{}) },
+      customFields: { ...(lookupConfirmed ? registry || {} : {}), ...customValues, 'Venda': saleNumber, 'Obra': lookupWork || enterprise, 'Origem do cadastro': lookupConfirmed ? syncedMatch!.source : 'Cadastro manual — planilha não confirmada', 'Conferência da planilha': lookupConfirmed ? 'Confirmada' : 'Pendente', ...(category==='Distrato Bilateral'?Object.fromEntries(Object.entries(bilateralChecklist).map(([key,value])=>['bilateralChecklist.'+key,String(value)])):{}) },
       customFieldLabels: snapshotFieldLabels(),
       taskName: taskName.trim(),
       category,
@@ -675,9 +692,9 @@ export const NewProcessModal: React.FC<NewProcessModalProps> = ({
             <h3 className="text-sm font-bold text-indigo-900">1. Identificação inicial: Obra e Venda *</h3>
             <p className="text-xs text-indigo-700">Informe a Venda e a Obra pelo código (A5, A3, A4, P4 etc.). Se a opção mostrar o nome do loteamento e um código entre parênteses, só esse código será usado para localizar a venda na planilha vinculada. Nenhuma alteração é feita na planilha.</p>
             <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
-              <input list={catalogListId("saleNumber")} aria-label="Número da venda" placeholder="Chave ou número da venda" value={saleNumber} onChange={e => {++zohoLookupSequence.current;setSaleNumber(e.target.value);setRegistry(null);setSyncedMatch(null);}} className="p-2 rounded border border-indigo-200 text-sm" />
+              <input list={catalogListId("saleNumber")} aria-label="Número da venda" placeholder="Chave ou número da venda" value={saleNumber} onChange={e => {++zohoLookupSequence.current;clearPreviousSheetMatch();setSaleNumber(e.target.value);}} className="p-2 rounded border border-indigo-200 text-sm" />
               <div>
-                <input list="ft-synced-work-options" aria-label="Obra" placeholder="A5, A3, A4, P4 ou loteamento (A5)" value={lookupWork} onChange={e=>{++zohoLookupSequence.current;setLookupWork(e.target.value);setRegistry(null);setSyncedMatch(null);}} onBlur={()=>{const code=lookupWorkCode(lookupWork);if(code&&code!==lookupWork)setLookupWork(code);}} className="w-full p-2 rounded border border-indigo-200 text-sm" />
+                <input list="ft-synced-work-options" aria-label="Obra" placeholder="A5, A3, A4, P4 ou loteamento (A5)" value={lookupWork} onChange={e=>{++zohoLookupSequence.current;clearPreviousSheetMatch();setLookupWork(e.target.value);}} onBlur={()=>{const code=lookupWorkCode(lookupWork);if(code&&code!==lookupWork)setLookupWork(code);}} className="w-full p-2 rounded border border-indigo-200 text-sm" />
                 <datalist id="ft-synced-work-options">{getCompanyWorks().map(row=><option key={row.workCode} value={row.workCode} label={row.loteamento||row.company}/>)}</datalist>
                 {lookupWorkCode(lookupWork)&&<p className="mt-1 text-[11px] font-semibold text-indigo-800">Código consultado na planilha: {lookupWorkCode(lookupWork)}</p>}
               </div>
@@ -690,7 +707,7 @@ export const NewProcessModal: React.FC<NewProcessModalProps> = ({
               <p>Outros campos disponíveis são preservados no processo. Dados financeiros, documentos e permissões não são alterados automaticamente.</p>
             </div>}
             {!sourceConfigured&&<p className="text-xs text-amber-900">Nenhuma planilha vinculada a esta categoria. Configure Zoho Sheet ou Google Sheets em Configurações → Importação de dados.</p>}
-            {sourceConfigured&&!syncedMatch&&<p className="text-xs text-amber-900">Enquanto a correspondência da planilha não for confirmada, o cadastro não será salvo com dados de uma venda anterior.</p>}
+            {sourceConfigured&&!lookupConfirmed&&<p role="status" className="rounded-lg border border-amber-300 bg-amber-50 p-2 text-xs font-semibold text-amber-950">Consulta da planilha não confirmada. Você pode cadastrar manualmente no FLOWTASK; a conferência Zoho ficará pendente e nenhuma inclusão automática será realizada. Confira Obra, Venda e dados digitados para evitar duplicidades.</p>}
           </div>
 
           {/* 1. SELEÇÃO DA CATEGORIA OBRIGATÓRIA (3 TIPOS) */}
