@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import React from 'react';
 import {renderToStaticMarkup} from 'react-dom/server';
-import {COMPANY_WORKS,findCompanyWork,companyWorkMetadata} from '../src/services/companyWorks';
+import {COMPANY_WORKS,findCompanyWork,companyWorkMetadata,lookupWorkCode} from '../src/services/companyWorks';
 import {CompanyWorkFields,CompanyWorkSelect} from '../src/components/CompanyWorkFields';
 assert.equal(COMPANY_WORKS.length,16);
 assert.equal(new Set(COMPANY_WORKS.map(row=>row.workCode)).size,16);
@@ -14,6 +14,10 @@ for(const row of COMPANY_WORKS){
  assert.equal(fields['CNPJ da empresa'],row.cnpj);
  assert.equal(fields['Cód. obra'],row.workCode);
 }
+assert.equal(lookupWorkCode('B1E02'),'B1E02','A obra física não pode virar apelido B1');
+assert.equal(lookupWorkCode('B1'),'B1E02','O apelido cadastrado deve resolver a obra física');
+assert.equal(lookupWorkCode('JARDIM DOS IPES (B1)'),'B1E02','Loteamento com apelido preserva chave da obra');
+assert.equal(lookupWorkCode('SPE G6'),'SPEG6','O código físico de outra obra também deve ser preservado');
 assert.equal(findCompanyWork(' conp ','workCode')?.cnpj,'04193768000180');
 assert.equal(findCompanyWork('lagun','workCode')?.cnpj,'09523089000145');
 assert.equal(findCompanyWork('  PG2 EMPREENDIMENTOS  IMOBILIARIOS LTDA ','company')?.workCode,'PG2');
