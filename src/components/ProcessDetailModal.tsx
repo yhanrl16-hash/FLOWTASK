@@ -949,20 +949,20 @@ export const ProcessDetailModal: React.FC<ProcessDetailModalProps> = ({
 
             <div>
               <div className="text-[11px] font-bold text-slate-500 uppercase tracking-wider">
-                {postApprovalStage ? 'PRAZO DO SLA' : 'PRAZO FINAL (48H)'}
+                {!isSlaActive ? 'PRAZO DO SLA' : 'PRAZO FINAL (48H)'}
               </div>
               <div className="mt-1 text-xs font-mono font-semibold text-slate-800">
-                {postApprovalStage ? 'Não aplicável após aprovação' : task.slaPause?.pausedAt ? 'Pausado — prazo ajustado ao retomar' : formatDateTime(task.currentStageDeadlineAt)}
+                {postApprovalStage ? 'Não aplicável após aprovação' : !isSlaActive ? 'Não aplicável nesta etapa' : task.slaPause?.pausedAt ? 'Pausado — prazo ajustado ao retomar' : formatDateTime(task.currentStageDeadlineAt)}
               </div>
             </div>
 
             <div className="col-span-2 sm:col-span-1">
               <div className="text-[11px] font-bold text-slate-500 uppercase tracking-wider flex items-center gap-1">
                 <Clock className="w-3.5 h-3.5 text-indigo-600" />
-                {postApprovalStage ? 'TEMPO NESTA ETAPA' : 'TEMPO RESTANTE'}
+                {!isSlaActive ? 'TEMPO NESTA ETAPA' : 'TEMPO RESTANTE'}
               </div>
               <div className="mt-1">
-                {postApprovalStage ? (
+                {!isSlaActive ? (
                   <span className="rounded-md border border-sky-400 bg-sky-950 px-2 py-1 font-mono text-sm font-bold text-sky-100">{formatDuration(Math.max(0,now.getTime()-new Date(task.currentStageStartedAt).getTime()))}</span>
                 ) : !isSlaActive ? (
                   <span className="text-xs font-bold text-slate-600">{isCompletedStage?'Etapa concluída':'SLA encerrado'}</span>
