@@ -29,6 +29,16 @@ export function getProcessesInNavigationGroup(
  return tasks.filter(task=>isProcessInNavigationGroup(task,stages,group));
 }
 
+/** Agrupa apenas para apresentação, sem modificar etapas, remessas ou status. */
+export function getUnifiedArchiveProcesses(tasks:readonly ProcessTask[],stages:readonly Stage[]):ProcessTask[]{
+ const isConcluded=(value:string)=>value.normalize('NFD').replace(/[\u0300-\u036f]/g,'').trim().toLowerCase()==='concluido';
+ return tasks.filter(task=>{
+  if(isProcessInNavigationGroup(task,stages,'archive')||isProcessInNavigationGroup(task,stages,'completed'))return true;
+  const stage=stages.find(stage=>stage.id===task.currentStageId);
+  return Boolean(stage&&(isConcluded(stage.sidebarGroup||'')||stage.sidebarGroups?.some(isConcluded)));
+ });
+}
+
 /** O indicador de vencimento e a lista filtrada consultam o mesmo SLA real. */
 export function isProcessOverdue(task:ProcessTask,stages:Stage[],now:Date):boolean {
  return !isTaskSlaExempt(task,stages)&&calculateProcessSLA(task,stages,now).isOverdue;
