@@ -192,6 +192,18 @@ const feeComment=generateOfficialAdministrativeComment(iptuCostsInLedger);
 assert.match(feeComment,/CUSTAS: R\$\s*537,17/,'Custas IPTU em ficha tributária somam às demais custas');
 assert.doesNotMatch(feeComment,/IPTU EM ABERTO:/,'A custa IPTU sozinha não representa IPTU em aberto');
 
+const withAdministrativeFee={...expenseSample,adminCancellationData:{
+ ...expenseSample.adminCancellationData!,
+ iptuAdminRate:10,
+ calculationDate:'2026-11-12',
+ iptuRevenueItems:[{id:'iptu',costTypeId:'iptu',description:'IPTU',period:'2026',
+  year:2026,amount:600,useCalculationDate:false,calculationMode:'annual_proportional' as const}],
+ additionalRevenues:[]
+}} as ProcessTask;
+const withFeeComment=generateOfficialAdministrativeComment(withAdministrativeFee);
+assert.match(withFeeComment,/CUSTAS: R\$\s*561,70/,'Taxa administrativa de IPTU deve integrar a soma de custas');
+assert.match(withFeeComment,/IPTU EM ABERTO: R\$\s*600,00/,'IPTU não inclui taxa administrativa');
+
 const onlyRegistered={...expenseSample,adminCancellationData:{
  ...expenseSample.adminCancellationData!,
  additionalRevenues:[{id:'other',description:'Valor informativo',amount:682.82,period:'',discountFromRefund:false}]
