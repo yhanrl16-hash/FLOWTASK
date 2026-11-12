@@ -21,6 +21,8 @@ export interface Stage {
   badgeText: string;
   isInitial?: boolean;
   isApprovalStage?: boolean;
+  /** false desativa vencimentos nesta etapa; ausente preserva o comportamento histórico. */
+  countsSla?: boolean;
   /** Modelo sugestivo configurável por etapa; tokens são resolvidos do ProcessTask. */
   commentSuggestionTemplate?: string;
   isPaymentStage?: boolean;

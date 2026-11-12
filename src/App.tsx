@@ -37,7 +37,7 @@ import {
   INITIAL_TASKS,
   INITIAL_NOTIFICATIONS,
 } from './data/mockData';
-import { SLA_MS, isTaskSlaExempt, isStageAfterApproval, isTaskClosed } from './utils/sla';
+import { SLA_MS, isTaskSlaExempt, isStageAfterApproval, isTaskClosed, isStageSlaEnabled } from './utils/sla';
 import { Navbar } from './components/Navbar';
 import { Sidebar, NavView } from './components/Sidebar';
 import {FlowchartsView} from './components/FlowchartsView';
@@ -682,7 +682,7 @@ export function App() {
     const nowIso = new Date().toISOString();
     const newDeadlineIso = new Date(Date.now() + SLA_MS).toISOString();
     const priorHadSla = !isTaskSlaExempt(task, stages);
-    const nextHasSla = !isStageAfterApproval(newStageId, stages) && !isTaskClosed(newStageId, stages);
+    const nextHasSla = isStageSlaEnabled(newStageId, stages) && !isStageAfterApproval(newStageId, stages) && !isTaskClosed(newStageId, stages);
 
     const prevStarted = new Date(task.currentStageStartedAt).getTime();
     const pausedMs=(task.slaPause?.totalPausedMs||0)+(task.slaPause?.pausedAt?Math.max(0,Date.now()-new Date(task.slaPause.pausedAt).getTime()):0);

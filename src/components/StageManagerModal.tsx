@@ -51,6 +51,13 @@ export const StageManagerModal: React.FC<StageManagerModalProps> = ({
     onUpdateStages(updated);
     setErrorMessage(null);
   };
+  const setCountsSla=(id:string,enabled:boolean)=>{
+    if(!isAdmin)return;
+    const updated=localStages.map(stage=>stage.id===id?{...stage,countsSla:enabled}:stage);
+    setLocalStages(updated);
+    onUpdateStages(updated);
+    setErrorMessage(null);
+  };
   const handleSaveCommentTemplate=()=>{
     if(!isAdmin||!commentTemplateStageId)return;
     if(commentTemplateDraft.length>4000){setErrorMessage('O modelo deve ter no máximo 4.000 caracteres.');return;}
@@ -146,7 +153,7 @@ export const StageManagerModal: React.FC<StageManagerModalProps> = ({
                 Configuração de Etapas do Processo
               </h3>
               <p className="text-xs text-slate-300">
-                Crie etapas e escolha em qual aba lateral serão exibidas. Isso não muda os prazos do fluxo.
+                Crie etapas, configure as abas e defina se cada etapa terá contagem de SLA.
               </p>
             </div>
           </div>
@@ -254,6 +261,13 @@ export const StageManagerModal: React.FC<StageManagerModalProps> = ({
                     onChange={event=>setApprovalStage(stage.id,event.target.checked)}
                   />
                   Etapa de aprovação
+                </label>
+                <label className="flex shrink-0 items-center gap-1.5 rounded-lg border border-sky-200 bg-sky-50 px-2 py-1.5 text-[10px] font-bold text-sky-950" title="Desmarcar remove vencimento e alertas de SLA desta etapa, mas mantém o registro do tempo. Após aprovação, o SLA permanece encerrado.">
+                  <input type="checkbox" aria-label={`Contar SLA na etapa ${stage.name}`}
+                    disabled={!isAdmin}
+                    checked={stage.countsSla!==false}
+                    onChange={event=>setCountsSla(stage.id,event.target.checked)}/>
+                  Contar SLA nesta etapa
                 </label>
                 <fieldset className="flex flex-wrap gap-x-3 gap-y-1 text-[10px]"><legend className="mb-1 font-semibold">Exibir também nas abas</legend>{[['payments','Financeiro'],['archive','Arquivo'],...categories.map(category=>[category,category])].map(([id,label])=><label key={id} className="inline-flex items-center gap-1"><input type="checkbox" disabled={!isAdmin} checked={Array.from(new Set([stage.sidebarGroup,...(stage.sidebarGroups||[])])).includes(id)} onChange={e=>toggleGroup(stage.id,id,e.target.checked)}/>{label}</label>)}</fieldset>
                 {isAdmin && (

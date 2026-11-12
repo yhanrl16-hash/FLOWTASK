@@ -59,8 +59,12 @@ export function isStageAfterApproval(stageId:string,stages:Stage[]=[]):boolean {
  const lastApprovalOrder=Math.max(...approvalStages.map(item=>item.order));
  return stage.order>lastApprovalOrder;
 }
+/** Configuração única para a etapa: registros antigos sem a opção mantêm o SLA vigente. */
+export function isStageSlaEnabled(stageId:string,stages:Stage[]=[]):boolean {
+ return stages.find(stage=>stage.id===stageId)?.countsSla!==false;
+}
 export function isTaskSlaExempt(task:Pick<ProcessTask,'approvals'|'currentStageId'|'completionRegistration'>,stages:Stage[]=[]):boolean {
- return isTaskClosed(task.currentStageId,stages)||isStageAfterApproval(task.currentStageId,stages)||isTaskApproved(task,stages);
+ return !isStageSlaEnabled(task.currentStageId,stages)||isTaskClosed(task.currentStageId,stages)||isStageAfterApproval(task.currentStageId,stages)||isTaskApproved(task,stages);
 }
 
 export function calculateSLA(
@@ -146,10 +150,11 @@ export function calculateProcessSLA(
  now:Date=new Date()
 ):SLACalculation {
  const postApproval=isStageAfterApproval(task.currentStageId,stages);
+ const disabledBySetting=!isStageSlaEnabled(task.currentStageId,stages);
  const base=calculateSLA(task.currentStageStartedAt,now,isTaskSlaExempt(task,stages),task.slaPause);
- return postApproval ? {
+ return postApproval||disabledBySetting ? {
   ...base,
-  statusLabel:'Sem SLA — após aprovação',
+  statusLabel:postApproval?'Sem SLA — após aprovação':'Sem SLA — etapa configurada',
   formattedRemaining:'Sem SLA',
   badgeClass:'bg-sky-100 text-sky-900 border-sky-300 font-semibold',
  } : base;

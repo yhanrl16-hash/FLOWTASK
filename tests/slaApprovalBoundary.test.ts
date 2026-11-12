@@ -31,6 +31,16 @@ for(const id of ['financial','pay','archive']){
  assert.ok(result.elapsedMs>48*60*60*1000,'Tempo da etapa continua mensurado');
  assert.notEqual(result.formattedElapsed,'0h 00min 00s');
 }
+const noSlaStages=stages.map(stage=>stage.id==='start'?{...stage,countsSla:false}:stage);
+assert.equal(isTaskSlaExempt(inStage('start'),noSlaStages),true,'Etapa desativada não cobra SLA');
+const withoutSla=calculateProcessSLA(inStage('start'),noSlaStages,now);
+assert.equal(withoutSla.isOverdue,false,'Etapa sem SLA não aparece como vencida');
+assert.equal(withoutSla.remainingMs,0,'Etapa sem SLA não mostra contagem regressiva');
+assert.equal(withoutSla.statusLabel,'Sem SLA — etapa configurada');
+assert.ok(withoutSla.elapsedMs>0,'Etapa sem SLA continua registrando tempo');
+assert.equal(isTaskSlaExempt(inStage('start'),stages),false,'Ausência de opção mantém SLA legado');
+const enabledAfterApproval=stages.map(stage=>stage.id==='financial'?{...stage,countsSla:true}:stage);
+assert.equal(isTaskSlaExempt(inStage('financial'),enabledAfterApproval),true,'Após aprovação continua sem vencimento');
 const approved={...inStage('approval'),approvals:[{id:'a1',deciderName:'Gestor',decision:'aprovado',justification:'OK',decidedAt:'2026-11-03T12:00:00.000Z',stageName:'Em Aprovação'}]} as ProcessTask;
 assert.equal(isTaskSlaExempt(approved,stages),true,'Aprovação concluída não vence');
 const corrected={...approved,approvals:[...approved.approvals,{id:'a2',deciderName:'Gestor',decision:'correcao_solicitada',justification:'Ajustar',decidedAt:'2026-11-04T08:00:00.000Z',stageName:'Em Aprovação'}]} as ProcessTask;
