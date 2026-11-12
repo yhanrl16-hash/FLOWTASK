@@ -39,12 +39,12 @@ assert.match(noteLastEditLabel(oldNote),/Usuário não identificado · Data não
 const service=readFileSync('src/services/sharedNotes.ts','utf8');
 assert.match(service,/updatedById:uid,updatedByName:actorName/,
  'Criação e edição gravam o autor autenticado');
-assert.match(service,/updatedAt:serverTimestamp\\(\\)/,
+assert.match(service,/updatedAt:serverTimestamp\(\)/,
  'O horário persistido deve vir do servidor');
 const rules=readFileSync('firestore.rules','utf8');
-assert.match(rules,/d\\.updatedById==request\\.auth\\.uid && d\\.updatedByName==member\\(\\)\\.name/,
+assert.match(rules,/d\.updatedById==request\.auth\.uid && d\.updatedByName==member\(\)\.name/,
  'As regras impedem falsificar usuário de edição');
-assert.match(rules,/request\\.resource\\.data\\.updatedAt==request\\.time/,
+assert.match(rules,/request\.resource\.data\.updatedAt==request\.time/,
  'As regras exigem carimbo de tempo do servidor');
 
 const source=readFileSync('src/components/NotesView.tsx','utf8');
@@ -70,7 +70,7 @@ assert.ok(sharedNotesRule.includes('request.resource.data.updatedAt==request.tim
  'Criação deve encerrar corretamente sua expressão');
 assert.ok(sharedNotesRule.includes('request.resource.data.updatedById==request.auth.uid'),
  'Atualização deve validar autoria no backend');
-assert.ok(rules.trimEnd().endsWith('}'+'\\n'+'}'),
+assert.ok(/\}\s*\}\s*$/.test(rules),
  'Regras devem terminar com dois fechamentos de escopo');
 
 console.log('Notas: título, corpo e lixeira transparentes sobre a cor única, seleção e salvamento mantidos.');
