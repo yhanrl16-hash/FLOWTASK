@@ -344,10 +344,16 @@ export const NewProcessModal: React.FC<NewProcessModalProps> = ({
 
   // Nome padronizado e atualizado automaticamente conforme os dados do cadastro.
   const taskName = standardTaskName({clientId,clientName,quadra,lote,companySpe,enterprise});
-  // Só compara duplicidade com a identidade confirmada da venda consultada.
-  // Dados persistidos no rascunho não podem bloquear uma consulta ainda não confirmada.
-  const lookupConfirmed=!sourceConfigured||Boolean(syncedMatch&&syncedMatch.key===lookupSignature&&!lookupLoading);
-  const duplicateCandidates=lookupConfirmed?findDuplicateProcesses({clientId,clientName,enterprise:enterprise||lookupWork,loteamento,quadra,lote,companySpe,customFields:{...customValues,...(registry||{}),Venda:saleNumber},processNumber},existingTasks,stages):[];
+  // Duplicidade de Obra + Venda é obrigatória mesmo com Zoho indisponível.
+  const lookupConfirmed=Boolean(syncedMatch&&syncedMatch.key===lookupSignature&&!lookupLoading);
+  // Mesmo sem resposta da Zoho, impedir duplicação no Firestore pela identidade
+  // informada no formulário: Obra + Venda. A busca externa não é pré-requisito.
+  const duplicateCandidates=findDuplicateProcesses({
+    clientId,clientName,enterprise:lookupConfirmed?(enterprise||lookupWork):(lookupWork||enterprise),
+    loteamento,quadra,lote,companySpe,
+    customFields:{...(lookupConfirmed?registry||{}:{}),...customValues,Venda:saleNumber,Obra:lookupWork||enterprise},
+    processNumber
+  },existingTasks,stages);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -355,11 +361,6 @@ export const NewProcessModal: React.FC<NewProcessModalProps> = ({
     const retentionIssue=validateRetentionBreakdown(retentionPct,retentionEntries);
     if(retentionIssue){setFormError(retentionIssue);return;}
     if(duplicateCandidates.length){setFormError(formatDuplicateProcessMessage(duplicateCandidates[0]));return;}
-    if(sourceConfigured&&saleNumber.trim()&&lookupWork.trim()&&
-       (!syncedMatch||syncedMatch.key!==lookupSignature||lookupLoading)){
-      setFormError('Confirme a consulta de Venda e Obra na planilha vinculada antes de cadastrar. Verifique a mensagem de consulta e tente novamente.');
-      return;
-    }
     if (!taskName.trim() || !processNumber.trim()) {
       setFormError('Informe pelo menos um dado cadastral para gerar o nome da tarefa. O número do processo é obrigatório.');
       return;
@@ -478,7 +479,7 @@ export const NewProcessModal: React.FC<NewProcessModalProps> = ({
       processNumber: processNumber.trim(),
       paymentAllocations,
       ...legacyProvisionedPayment(paymentAllocations),
-      customFields: { ...(registry || {}), ...customValues, 'Venda': saleNumber, 'Obra': customValues['Obra'] || registry?.['Obra'] || lookupWork || enterprise, ...(category==='Distrato Bilateral'?Object.fromEntries(Object.entries(bilateralChecklist).map(([key,value])=>['bilateralChecklist.'+key,String(value)])):{}) },
+      customFields: { ...(lookupConfirmed ? registry || {} : {}), ...customValues, 'Venda': saleNumber, 'Obra': lookupWork || enterprise, 'Origem do cadastro': lookupConfirmed ? syncedMatch!.source : 'Cadastro manual — planilha não confirmada', 'Conferência da planilha': lookupConfirmed ? 'Confirmada' : 'Pendente', ...(category==='Distrato Bilateral'?Object.fromEntries(Object.entries(bilateralChecklist).map(([key,value])=>['bilateralChecklist.'+key,String(value)])):{}) },
       customFieldLabels: snapshotFieldLabels(),
       taskName: taskName.trim(),
       category,
@@ -690,7 +691,7 @@ export const NewProcessModal: React.FC<NewProcessModalProps> = ({
               <p>Outros campos disponíveis são preservados no processo. Dados financeiros, documentos e permissões não são alterados automaticamente.</p>
             </div>}
             {!sourceConfigured&&<p className="text-xs text-amber-900">Nenhuma planilha vinculada a esta categoria. Configure Zoho Sheet ou Google Sheets em Configurações → Importação de dados.</p>}
-            {sourceConfigured&&!syncedMatch&&<p className="text-xs text-amber-900">Enquanto a correspondência da planilha não for confirmada, o cadastro não será salvo com dados de uma venda anterior.</p>}
+            {sourceConfigured&&!lookupConfirmed&&<p role="status" className="rounded-lg border border-amber-300 bg-amber-50 p-2 text-xs font-semibold text-amber-950">Consulta da planilha não confirmada. Você pode cadastrar manualmente no FLOWTASK; a conferência Zoho ficará pendente e nenhuma inclusão automática será realizada. Confira Obra, Venda e dados digitados para evitar duplicidades.</p>}
           </div>
 
           {/* 1. SELEÇÃO DA CATEGORIA OBRIGATÓRIA (3 TIPOS) */}
