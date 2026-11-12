@@ -80,8 +80,8 @@ for(const group of ['approvals','payments','completed'] as const){
   'Menu deve contar o mesmo grupo: '+group);
  assert.ok(app.includes(`tasks={getProcessesInNavigationGroup(tasks,stages,'${group}')}`),
   'Clique no menu deve abrir o mesmo conjunto: '+group);
- assert.ok(dashboard.includes(`onNavigateToFilter('group', '${group}')`),
-  'Clique no card deve abrir a mesma lista: '+group);
+ assert.ok(dashboard.includes(`onNavigateToFilter('group', '${group==='completed'?'archive':group}')`),
+  'Clique no card deve abrir a lista visual correta: '+group);
 }
 assert.ok(sidebar.includes('getUnifiedArchiveProcesses(tasks,stages).length'),'Contagem do Arquivo vem da lista única');
 assert.ok(app.includes('tasks={getUnifiedArchiveProcesses(tasks,stages)}'),'Arquivo usa a lista única');
