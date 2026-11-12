@@ -133,10 +133,15 @@ export function generateOfficialAdministrativeComment(task:ProcessTask):string {
  // distrato, mas receitas apenas registradas não são apresentadas como custas.
  const costCents=Math.round((imported?imported.costs:financial?.allocationRows.find(row=>row.number===2)?.amount||0)*100);
  const deductedOtherCents=imported?0:Math.round((financial?.discountedRevenueTotal||0)*100);
- const costs=(costCents+deductedOtherCents)/100;
- // IPTU em aberto confirmado, sem acrescentar taxa de lixo ou custas novamente.
+ // Custas de IPTU lançadas na ficha tributária são integrais, mas nunca
+ // devem aparecer no valor indicado como IPTU em aberto.
+ const iptuCostCents=imported?0:(charges?.iptu.itemResults||[]).reduce((sum,item)=>
+  sum+(item.costTypeId==='iptu-cost'||/^CUSTAS? (?:DE |DO )?IPTU\b/i.test(item.description||'')
+   ?Math.round(item.calculatedAmount*100):0),0);
+ const costs=(costCents+deductedOtherCents+iptuCostCents)/100;
+ // IPTU em aberto confirmado, sem incluir custas de IPTU ou taxa de lixo.
  // Valor legado não confirmado continua fora da linha.
- const openIptu=charges?.iptuAmount||0;
+ const openIptu=Math.max(0,Math.round((charges?.iptuAmount||0)*100)-iptuCostCents)/100;
  const registeredOtherCents=(a?.additionalRevenues||[]).reduce((sum,item)=>
   sum+(!item.discountFromRefund?Math.round(Math.max(0,Number.isFinite(item.amount)?item.amount:0)*100):0),0);
  const valueLines=[
