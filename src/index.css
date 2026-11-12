@@ -2053,3 +2053,26 @@ body { margin: 0; }
   color:#ffffff !important;
   -webkit-text-fill-color:#ffffff !important;
 }
+
+/* Abas do processo: uma borda externa e apenas sublinhado nas opções.
+   Escopo restrito para preservar o estilo das demais navegações. */
+.flowtask-app .ft-process-tabs {
+  border:1px solid color-mix(in srgb,var(--ft-border-color,#64748b) 80%,transparent);
+  border-radius:12px;
+}
+.flowtask-app .ft-process-tabs > button.ft-navigation-tab {
+  background:transparent !important;
+  border:0 !important;
+  border-bottom:2px solid transparent !important;
+  border-radius:0 !important;
+  box-shadow:none !important;
+  padding-bottom:7px;
+}
+.flowtask-app .ft-process-tabs > button.ft-navigation-tab[aria-selected="true"] {
+  border-bottom-color:var(--ft-accent,#67e8f9) !important;
+  color:var(--ft-accent,#67e8f9) !important;
+  -webkit-text-fill-color:currentColor !important;
+}
+.flowtask-app .ft-process-tabs > button.ft-navigation-tab:not([aria-selected="true"]):hover {
+  border-bottom-color:color-mix(in srgb,var(--ft-accent,#67e8f9) 50%,transparent) !important;
+}

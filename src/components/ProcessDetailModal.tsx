@@ -1099,7 +1099,7 @@ export const ProcessDetailModal: React.FC<ProcessDetailModalProps> = ({
 
         </details>
 
-        <div role="tablist" aria-label="Abas do processo" className="ft-process-tabs sticky top-0 z-30 mx-4 flex shrink-0 flex-wrap items-center justify-center gap-x-3 gap-y-1 border-b border-slate-200 bg-[#f5f7fb]/95 px-2 py-1 shadow-sm backdrop-blur-lg sm:mx-6">
+        <div role="tablist" aria-label="Abas do processo" className="ft-process-tabs sticky top-0 z-30 mx-4 flex shrink-0 flex-wrap items-center justify-center gap-x-3 gap-y-1 rounded-xl border border-slate-400/70 bg-[#f5f7fb]/95 px-3 py-2 backdrop-blur-lg sm:mx-6">
           {[
             { id: 'maintenance', label: 'Manutenção de parcelas', icon: Calculator },
             { id: 'resumo', label: 'Resumo', icon: FileText },

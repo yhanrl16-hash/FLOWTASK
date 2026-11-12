@@ -1,0 +1,12 @@
+import assert from 'node:assert/strict';
+import {readFileSync} from 'node:fs';
+const component=readFileSync('src/components/ProcessDetailModal.tsx','utf8');
+const css=readFileSync('src/index.css','utf8');
+const tablist=component.split('\n').find(line=>line.includes('className="ft-process-tabs'));
+assert.ok(tablist?.includes('border')&&tablist.includes('rounded-xl'),'Borda externa presente');
+assert.ok(tablist?.includes('flex-wrap')&&tablist.includes('justify-center'),'Quebra e centralização preservadas');
+assert.match(css,/\.flowtask-app \.ft-process-tabs > button\.ft-navigation-tab\[aria-selected="true"\]/);
+assert.match(css,/border-bottom-color:var\(--ft-accent/,'Seleção indicada por linha');
+assert.match(css,/\.ft-process-tabs > button\.ft-navigation-tab \{[\s\S]*?background:transparent !important;/);
+assert.match(css,/\.ft-process-tabs > button\.ft-navigation-tab \{[\s\S]*?border:0 !important;/);
+console.log('Borda única e abas sem caixas, com sublinhado na seleção.');
