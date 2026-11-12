@@ -51,7 +51,6 @@ import {
   Archive,
   FileDown,
   Printer,
-  Sparkles,
   Copy,
   Check,
 } from 'lucide-react';
@@ -84,7 +83,6 @@ import {adminDraftSourceVersion} from '../utils/adminDraftSourceVersion';
 import { formatBRL } from '../utils/processCalculations';
 import { exportProcessFullPDF, exportArchiveRemittancePDF } from '../utils/processPdfExport';
 import {collectFormCharges,exportAdministrativeCostsFormPDF} from '../utils/administrativeCostsFormPdf';
-import { ProcessStandardCommentCard } from './ProcessStandardCommentCard';
 import { ProcessOverviewTab } from './ProcessOverviewTab';
 import { ProcessClientTab } from './ProcessClientTab';
 import {canDeleteProcessComment,deleteProcessComment} from '../utils/deleteProcessComment';
@@ -141,6 +139,10 @@ export const ProcessDetailModal: React.FC<ProcessDetailModalProps> = ({
     | 'pagamento'
     | 'historico'
   >(currentUser.id,draftScope,'activeTab',task.category === 'Acordo Jurídico' ? 'acordo' : 'admin');
+  // Keep older per-user session tabs usable after the layout consolidation.
+  // No task data or user drafts are rewritten by this display-only mapping.
+  const visibleTab=activeTab==='cliente'?'resumo':activeTab==='historico'?'etapas':
+    activeTab==='comentario-padrao'?'comentarios':activeTab;
   React.useEffect(()=>{
     if(initialTab)setActiveTab(initialTab);
   },[task.id,initialTab]);
@@ -1102,8 +1104,7 @@ export const ProcessDetailModal: React.FC<ProcessDetailModalProps> = ({
         <div role="tablist" aria-label="Abas do processo" className="ft-process-tabs sticky top-0 z-30 mx-4 flex shrink-0 flex-wrap items-stretch justify-start gap-x-0 gap-y-1 rounded-xl border border-slate-400/70 bg-[#f5f7fb]/95 px-1 py-2 backdrop-blur-lg sm:mx-6">
           {[
             { id: 'maintenance', label: 'Manutenção de parcelas', icon: Calculator },
-            { id: 'resumo', label: 'Resumo', icon: FileText },
-            { id: 'cliente', label: 'Dados do cliente', icon: User },
+            { id: 'resumo', label: 'Resumo e dados do cliente', icon: FileText },
             { id: 'distrato', label: 'Distrato', icon: Calculator, isHighlight: true },
             ...(task.category === 'Acordo Jurídico' || task.agreementData
               ? [{ id: 'acordo', label: 'Acordo Jurídico', icon: Gavel }]
@@ -1121,13 +1122,7 @@ export const ProcessDetailModal: React.FC<ProcessDetailModalProps> = ({
                   { id: 'revisao', label: 'Revisão', icon: ShieldCheck },
                 ]
               : []),
-            {
-              id: 'comentario-padrao',
-              label: 'Comentário Oficial',
-              icon: Sparkles,
-              isHighlight: true,
-            },
-            { id: 'etapas', label: 'Etapas & Timers', icon: Clock },
+            { id: 'etapas', label: 'Etapas, timers e histórico', icon: Clock },
             {
               id: 'comentarios',
               label: `Comentários (${task.comments.length})`,
@@ -1153,14 +1148,9 @@ export const ProcessDetailModal: React.FC<ProcessDetailModalProps> = ({
               label: 'Pagamento',
               icon: CreditCard,
             },
-            {
-              id: 'historico',
-              label: 'Histórico',
-              icon: History,
-            },
-          ].sort((a, b) => { const order = ['resumo', 'cliente', 'distrato', 'admin', 'revisao', 'documentos', 'historico']; return (order.includes(a.id) ? order.indexOf(a.id) : 99) - (order.includes(b.id) ? order.indexOf(b.id) : 99); }).map((tab: any) => {
+          ].sort((a, b) => { const order = ['resumo', 'distrato', 'admin', 'revisao', 'documentos', 'etapas']; return (order.includes(a.id) ? order.indexOf(a.id) : 99) - (order.includes(b.id) ? order.indexOf(b.id) : 99); }).map((tab: any) => {
             const Icon = tab.icon;
-            const isActive = activeTab === tab.id;
+            const isActive = visibleTab === tab.id;
             return (
               <button
                 key={tab.id}
@@ -1185,8 +1175,10 @@ export const ProcessDetailModal: React.FC<ProcessDetailModalProps> = ({
         </div>
 
         <div className="shrink-0 p-4 sm:px-6 sm:py-4 bg-transparent">
-          {activeTab === 'resumo' && (
-            <ProcessOverviewTab
+          {visibleTab === 'resumo' && (
+            <div className="space-y-5" aria-label="Resumo e dados do cliente">
+              <ProcessClientTab task={task} onOpenEdit={onOpenEdit}/>
+              <ProcessOverviewTab
               task={task} stages={stages} now={now}
               onNavigate={destination=>setActiveTab(destination)}
               onExportFullPDF={handleExportFullPDF}
@@ -1194,11 +1186,8 @@ export const ProcessDetailModal: React.FC<ProcessDetailModalProps> = ({
                 ?()=>{try{setPdfExportError('');exportAdministrativeCostsFormPDF(task,currentUser.name);}catch(error){console.error(error);setPdfExportError('Não foi possível gerar o formulário de baixa de custas.');}}
                 :undefined}
               isExportingPdf={isExportingPdf}
-            />
-          )}
-
-          {activeTab === 'cliente' && (
-            <ProcessClientTab task={task} onOpenEdit={onOpenEdit}/>
+              />
+            </div>
           )}
 
           {activeTab === 'maintenance' && <InstallmentMaintenanceView key={task.id} tasks={[task]} initialProcessId={task.id} onSave={(id,data)=>onUpdateTask({...task,installmentMaintenance:data})}/>}
@@ -1253,19 +1242,7 @@ export const ProcessDetailModal: React.FC<ProcessDetailModalProps> = ({
             </section>
           )}
 
-          {activeTab === 'comentario-padrao' && (
-            <div className="space-y-4">
-              <ProcessStandardCommentCard
-                task={task}
-                currentUser={currentUser}
-                onInsertCommentIntoTask={handleInsertStandardComment}
-                onSaveCustomComment={onUpdateTask}
-                onNavigateToSource={tab=>setActiveTab(tab)}
-              />
-            </div>
-          )}
-
-          {activeTab === 'etapas' && (
+          {visibleTab === 'etapas' && (
             <div className="space-y-6">
               <div className="bg-white p-4 rounded-xl border border-slate-200 shadow-2xs">
                 <h3 className="text-xs font-bold text-slate-500 uppercase tracking-wider mb-4">
@@ -2122,7 +2099,7 @@ export const ProcessDetailModal: React.FC<ProcessDetailModalProps> = ({
             </div>
           )}
 
-          {activeTab === 'historico' && (
+          {visibleTab === 'etapas' && (
             <div className="space-y-6">
               <section className="rounded-xl border border-slate-300 bg-white p-4 shadow-sm">
                 <h3 className="mb-3 text-sm font-bold text-slate-900">Comentários gerados e salvos</h3>
