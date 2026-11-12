@@ -20,6 +20,7 @@ assert.equal(calc('2026-01-01',0,0,'2026-01-01',[row(2027,500)]).totalPendingAmo
 assert.equal(calc('2026-12-31',0,0,'2026-01-01',[row(2026,0.1),{...row(2026,0.2),id:'b'}]).totalPendingAmount,0.3);
 const costs=[{id:'cost1',description:'Notificação',period:'2025',amount:100,discountFromRefund:false},{id:'cost2',description:'Certidão',period:'2026',amount:50,discountFromRefund:false}];
 assert.equal(cartorioRevenueTotal(300,costs),450);
+assert.equal(cartorioRevenueTotal(0,[{id:'old',description:'Custas de cartório',year:2022,period:'2022',amount:120,discountFromRefund:false}], '2026-01-01'),120,'Custas não dependem do ano da venda');
 const admin={iptuStartDate:'2026-01-01',calculationDate:'2026-10-14',iptuBaseValue:0,iptuAdminRate:10,iptuRevenueItems:[row(2025,1000),row(2026,3600)],cartorioCostsAmount:300,costRevenueItems:costs,refundBaseAmount:10000} as AdministrativeCancellationData;
 const loaded=JSON.parse(JSON.stringify(admin));
 const total=administrativeChargeSummary(loaded);assert.equal(total.total,4707);assert.equal(total.costsAmount,450);
