@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import type {ProcessTask,Stage} from '../src/types';
-import {calculateProcessSLA,isStageAfterApproval,isTaskSlaExempt} from '../src/utils/sla';
+import {calculateSLA,calculateProcessSLA,isStageAfterApproval,isTaskSlaExempt} from '../src/utils/sla';
 
 const stages=[
  {id:'start',name:'Conferência',order:1},
@@ -41,6 +41,34 @@ assert.ok(withoutSla.elapsedMs>0,'Etapa sem SLA continua registrando tempo');
 assert.equal(isTaskSlaExempt(inStage('start'),stages),false,'Ausência de opção mantém SLA legado');
 const enabledAfterApproval=stages.map(stage=>stage.id==='financial'?{...stage,countsSla:true}:stage);
 assert.equal(isTaskSlaExempt(inStage('financial'),enabledAfterApproval),true,'Após aprovação continua sem vencimento');
+
+// Pausa antes do vencimento: 30h consumidas e nenhum atraso durante a pausa.
+const started='2026-11-01T08:00:00.000Z';
+const pausedAt='2026-11-02T14:00:00.000Z';
+const duringPause=calculateSLA(started,new Date('2026-11-10T08:00:00.000Z'),false,{pausedAt,totalPausedMs:0});
+assert.equal(duringPause.isOverdue,false);
+assert.equal(duringPause.delayMs,0);
+assert.equal(duringPause.formattedDelay,undefined);
+assert.equal(duringPause.elapsedMs,30*3600000);
+assert.equal(duringPause.remainingMs,18*3600000,'O saldo deve permanecer congelado');
+const afterResume=calculateSLA(started,new Date('2026-11-10T10:00:00.000Z'),false,{
+ totalPausedMs:new Date('2026-11-10T08:00:00.000Z').getTime()-new Date(pausedAt).getTime()
+});
+assert.equal(afterResume.isOverdue,false);
+assert.equal(afterResume.remainingMs,16*3600000,'Retomar só consome tempo após a pausa');
+
+// Pausa iniciada quando já havia atraso: durante a pausa não contabilizar
+// atraso ativo; ao retomar, preservar somente o atraso anterior.
+const overduePause='2026-11-04T08:00:00.000Z'; // 24 horas de atraso
+const frozen=calculateSLA(started,new Date('2026-11-12T08:00:00.000Z'),false,{pausedAt:overduePause,totalPausedMs:0});
+assert.equal(frozen.isOverdue,false,'Pausado não aparece como vencido');
+assert.equal(frozen.delayMs,0,'Pausado não acumula atraso');
+assert.equal(frozen.formattedDelay,undefined);
+const resumed=calculateSLA(started,new Date('2026-11-12T08:00:00.000Z'),false,{
+ totalPausedMs:new Date('2026-11-12T08:00:00.000Z').getTime()-new Date(overduePause).getTime()
+});
+assert.equal(resumed.delayMs,24*3600000,'O atraso anterior à pausa continua no histórico do SLA');
+
 const approved={...inStage('approval'),approvals:[{id:'a1',deciderName:'Gestor',decision:'aprovado',justification:'OK',decidedAt:'2026-11-03T12:00:00.000Z',stageName:'Em Aprovação'}]} as ProcessTask;
 assert.equal(isTaskSlaExempt(approved,stages),true,'Aprovação concluída não vence');
 const corrected={...approved,approvals:[...approved.approvals,{id:'a2',deciderName:'Gestor',decision:'correcao_solicitada',justification:'Ajustar',decidedAt:'2026-11-04T08:00:00.000Z',stageName:'Em Aprovação'}]} as ProcessTask;
