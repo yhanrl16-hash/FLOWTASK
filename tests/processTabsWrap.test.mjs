@@ -1,0 +1,12 @@
+import assert from 'node:assert/strict';
+import {readFileSync} from 'node:fs';
+const source=readFileSync('src/components/ProcessDetailModal.tsx','utf8');
+const line=source.split('\n').find(line=>line.includes('className="ft-process-tabs'));
+assert.ok(line,'Navegação de abas do processo deve existir');
+assert.match(line,/flex-wrap/,'Abas devem quebrar para a linha seguinte');
+assert.match(line,/justify-center/,'Abas devem ficar centralizadas em todas as linhas');
+assert.match(line,/gap-x-3/,'Espaçamento entre abas deve ser preservado');
+assert.doesNotMatch(line,/overflow-x-auto|space-x-1|flex-nowrap/,'Abas não devem ficar ocultas em rolagem horizontal');
+assert.match(source,/role="tab"\s+aria-selected=\{isActive\}/,'A seleção acessível da aba continua funcionando');
+assert.match(source,/setActiveTab\(tab.id as any\)/,'A navegação original de todas as abas é preservada');
+console.log('Abas do processo quebram e centralizam nas linhas disponíveis, sem perder seleção.');
