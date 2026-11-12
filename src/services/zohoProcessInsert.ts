@@ -8,6 +8,8 @@ import {lookupWorkCode} from './companyWorks';
 
 /** A nova venda é adicionada à aba configurada, nunca substitui uma linha. */
 export async function syncNewProcessToZoho(task:ProcessTask,stages:readonly Pick<Stage,'id'|'name'>[]){
+ if(task.customFields?.['Conferência da planilha']==='Pendente')
+  return {kind:'no-target' as const};
  const target=getZohoSaleTarget(task.category);
  if(!target)return {kind:'no-target' as const};
  const key=taskZohoProcessKey(task);
