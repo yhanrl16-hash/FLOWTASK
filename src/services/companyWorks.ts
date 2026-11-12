@@ -96,7 +96,8 @@ export function lookupWorkCode(value:unknown,rows:readonly CompanyWork[]=getComp
  if(!input)return '';
  const aliases=new Map<string,string>();
  for(const row of rows){
-  const preferred=companyKey(companyWorkAlias(row)||row.workCode).replace(/[^A-Z0-9]/g,'');
+  // A chave Zoho usa o código físico da obra; o apelido do loteamento é apenas entrada alternativa.
+  const preferred=companyKey(row.workCode).replace(/[^A-Z0-9]/g,'');
   for(const code of [companyKey(row.workCode),companyKey(companyWorkAlias(row))].filter(Boolean))
    aliases.set(code,preferred);
  }
