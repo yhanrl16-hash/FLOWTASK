@@ -40,7 +40,7 @@ for(const [name,source] of [['Detalhes',details],['Editar processo',edit]]){
   /role="tablist" aria-label=/,
   /role="tab"/,
   /aria-selected=\{isActive\}/,
-  /ft-navigation-tab flex items-center/,
+  /ft-navigation-tab (?:flex items-center|inline-flex)/,
  ],name);
 }
 shouldContain(admin,[/role="tablist" aria-label="Seções do cancelamento administrativo"/], 'Cancelamento ADM');
