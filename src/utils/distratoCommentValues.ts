@@ -11,8 +11,12 @@ export function confirmedDistratoCommentValues(task:ProcessTask):
  if(!d||task.category!=='Distrato Unilateral')return undefined;
  const values=[d.outstandingIptuAmount,d.outstandingSaleCostsAmount,d.totalToReceive];
  if(!values.every(v=>typeof v==='number'&&Number.isFinite(v)&&v>=0))return undefined;
- const expected=calculateDistratoTotals(d);
+ // A Tela de Distrato arredonda a retenção ao centavo antes de mostrar o
+ // saldo: reproduzir a mesma composição visível, sem perda de R$ 0,01.
+ const totals=calculateDistratoTotals(d);
  const cents=(v:number)=>Math.round(v*100);
- if(cents(expected.totalToReceive)!==cents(d.totalToReceive!))return undefined;
+ const netCents=cents(totals.totalPaidAmount)-cents(totals.calculatedRetentionAmount)
+  -cents(d.outstandingIptuAmount!)-cents(d.outstandingSaleCostsAmount!);
+ if(netCents!==cents(d.totalToReceive!))return undefined;
  return {iptu:d.outstandingIptuAmount!,costs:d.outstandingSaleCostsAmount!,provisioned:d.totalToReceive!};
 }
