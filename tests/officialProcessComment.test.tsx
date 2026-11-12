@@ -177,17 +177,17 @@ const expenseSample={
  }
 } as ProcessTask;
 const expenseComment=generateOfficialAdministrativeComment(expenseSample);
-assert.match(expenseComment,/CUSTAS: R\\$\\s*1\\.184,52/,'Custas reunidas em um só valor');
-assert.match(expenseComment,/IPTU EM ABERTO: R\\$\\s*602,11/,'IPTU é exclusivamente o saldo confirmado');
+assert.match(expenseComment,/CUSTAS: R\$\s*1\.184,52/,'Custas reunidas em um só valor');
+assert.match(expenseComment,/IPTU EM ABERTO: R\$\s*602,11/,'IPTU é exclusivamente o saldo confirmado');
 assert.doesNotMatch(expenseComment,/OUTRAS RECEITAS:/,'Valor já incluído em custas não pode aparecer duplicado');
-assert.match(expenseComment,/PROVISIONADO: R\\$\\s*6\\.017,01/,'Restituição não sofre uma segunda dedução na apresentação');
+assert.match(expenseComment,/PROVISIONADO: R\$\s*6\.017,01/,'Restituição não sofre uma segunda dedução na apresentação');
 const onlyRegistered={...expenseSample,adminCancellationData:{
  ...expenseSample.adminCancellationData!,
  additionalRevenues:[{id:'other',description:'Valor informativo',amount:682.82,period:'',discountFromRefund:false}]
 }} as ProcessTask;
 const registeredComment=generateOfficialAdministrativeComment(onlyRegistered);
-assert.match(registeredComment,/CUSTAS: R\\$\\s*501,70/);
-assert.match(registeredComment,/OUTRAS RECEITAS: R\\$\\s*682,82/,'Receita meramente registrada não é renomeada como custa');
-assert.match(registeredComment,/IPTU EM ABERTO: R\\$\\s*602,11/);
+assert.match(registeredComment,/CUSTAS: R\$\s*501,70/);
+assert.match(registeredComment,/OUTRAS RECEITAS: R\$\s*682,82/,'Receita meramente registrada não é renomeada como custa');
+assert.match(registeredComment,/IPTU EM ABERTO: R\$\s*602,11/);
 
 console.log('Comentários oficiais administrativo, judicial e bilateral: conteúdo, valores, centavos, distinção da tesouraria e omissões OK.');
