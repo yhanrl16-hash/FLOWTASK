@@ -383,11 +383,9 @@ export const NewProcessModal: React.FC<NewProcessModalProps> = ({
       setFormError('Não foi possível gerar o número único do processo. Tente novamente.');
       return;
     }
-    // Foto de vistoria ausente é pendência administrativa, não impedimento do cadastro.
-    if (loteamento.trim() && !isConfiguredLoteamento(loteamento)) {
-      setFormError('Loteamento fora da lista. Selecione uma opção válida ou cadastre o novo loteamento em Configurações gerais → Cadastro e opções.');
-      return;
-    }
+    // Um loteamento informado fora do catálogo permanece como foi digitado:
+    // é pendência de conferência, não motivo para perder o cadastro manual.
+    const loteamentoPendente=Boolean(loteamento.trim()&&!isConfiguredLoteamento(loteamento));
     // As parcelas administrativas são facultativas; inconsistências são exibidas
     // como pendências no editor, mas não impedem criar/salvar outro dado do processo.
     // A lista original é preservada para conferência posterior, sem gerar abatimentos.
@@ -497,7 +495,7 @@ export const NewProcessModal: React.FC<NewProcessModalProps> = ({
       processNumber: processNumber.trim(),
       paymentAllocations,
       ...legacyProvisionedPayment(paymentAllocations),
-      customFields: { ...(lookupConfirmed ? registry || {} : {}), ...customValues, 'Venda': saleNumber, 'Obra': lookupWork || enterprise, 'Origem do cadastro': lookupConfirmed ? syncedMatch!.source : 'Cadastro manual — planilha não confirmada', 'Conferência da planilha': lookupConfirmed ? 'Confirmada' : 'Pendente', ...(category==='Distrato Bilateral'?Object.fromEntries(Object.entries(bilateralChecklist).map(([key,value])=>['bilateralChecklist.'+key,String(value)])):{}) },
+      customFields: { ...(lookupConfirmed ? registry || {} : {}), ...customValues, 'Venda': saleNumber, 'Obra': lookupWork || enterprise, 'Origem do cadastro': lookupConfirmed ? syncedMatch!.source : 'Cadastro manual — planilha não confirmada', 'Conferência da planilha': lookupConfirmed ? 'Confirmada' : 'Pendente', ...(loteamentoPendente?{'Conferência do loteamento':'Pendente — não consta no catálogo'}:{}), ...(category==='Distrato Bilateral'?Object.fromEntries(Object.entries(bilateralChecklist).map(([key,value])=>['bilateralChecklist.'+key,String(value)])):{}) },
       customFieldLabels: snapshotFieldLabels(),
       taskName: taskName.trim() || `PROCESSO ${processNumber.trim()}`,
       category,
