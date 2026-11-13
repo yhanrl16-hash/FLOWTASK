@@ -42,7 +42,7 @@ assert.ok(noteSource.includes("textarea.style.height='auto'"),'Crescimento autom
 assert.ok(noteSource.includes("textarea.scrollHeight+'px'"),'Altura segue o conteúdo real');
 assert.ok(noteSource.includes("observer?.observe(textarea)"),'Redimensionamento das colunas recalcula altura');
 const mosaicCss=readFileSync('src/index.css','utf8');
-assert.match(mosaicCss,/\\.ft-notes-mosaic \\{/,'Mosaico possui estilo próprio');
+assert.ok(mosaicCss.includes('.ft-notes-mosaic {'),'Mosaico possui estilo próprio');
 assert.match(mosaicCss,/column-count:2/,'Duas colunas em telas médias');
 assert.match(mosaicCss,/column-count:3/,'Três colunas em telas largas');
 assert.match(mosaicCss,/break-inside:avoid/,'Cartões não devem se partir no meio');
