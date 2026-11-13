@@ -25,6 +25,21 @@ assert.ok(presenceBlock.includes("!('isVisible' in d) || d.isVisible is bool"),'
 assert.ok(presenceBlock.includes("affectedKeys().hasOnly(['lastSeen','expiresAt','location','isVisible'])"),'Atualização de presença não deve permitir alterar identidade');
 assert.ok(!source.includes("allow read, write: if true"),'Não permitir exposição de banco');
 
+// A atualização de processos legados pode manter metadados históricos sem editá-los.
+const processRules=source.slice(source.indexOf('function validProcess(d,id)'),source.indexOf('// Notas particulares'));
+assert.ok(processRules.includes('function validProcessUpdate(d,id)'), 'Validador de atualização histórica deve existir');
+assert.ok(processRules.includes("d.diff(resource.data).affectedKeys().hasOnly(['task','updatedAt'])"),
+ 'Nenhum metadado legado pode ser criado, modificado ou removido');
+assert.ok(processRules.includes('allow create: if processWriter(\'create\') && validProcess(request.resource.data,processId)'),
+ 'Criação continua com o validador original estrito');
+assert.ok(processRules.includes('allow update: if validProcessUpdate(request.resource.data,processId)'),
+ 'Atualização aplica apenas validador compatível');
+assert.ok(processRules.includes("request.resource.data.task.id==resource.data.task.id"),
+ 'A identidade do processo não pode ser alterada pela transição');
+assert.ok(processRules.includes("(processWriter('edit') || (processWriter('transfer') && transferOnlyChange()))"),
+ 'Permissões atuais de edição e transferência devem permanecer');
+assert.ok(source.includes('&& acceptedPolicy();'), 'Aceite obrigatório permanece');
+
 // A publicação anterior falhou porque a expressão do ID de notas foi cortada.
 const noteRules=source.slice(source.indexOf('match /flowtaskUserNotes/{uid}/notes/{noteId}'),source.indexOf('match /{document=**}'));
 assert.ok(noteRules.length>100,'Regras das notas precisam existir antes do bloqueio final.');
