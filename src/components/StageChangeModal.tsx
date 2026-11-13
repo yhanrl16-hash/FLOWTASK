@@ -44,7 +44,6 @@ export const StageChangeModal: React.FC<StageChangeModalProps> = ({
     [...stages].sort((a,b)=>a.order-b.order).find((s) => s.order > (currentStage?.order || 0))?.id ||
     stages.find(s=>s.id!==task.currentStageId)?.id || ''
   );
-  const [reason, setReason] = useState('');
   // A mensagem fica no próprio campo editável. Alterações manuais não são sobrescritas.
   const [commentEdited,setCommentEdited]=useState(false);
   const [comment, setComment] = useState(() => {
@@ -72,18 +71,13 @@ export const StageChangeModal: React.FC<StageChangeModalProps> = ({
       setError('Informe o comentário de encaminhamento ou edite o texto sugerido.');
       return;
     }
-    if (!reason.trim()) {
-      setError('O motivo da alteração de etapa é obrigatório para fins de registro e auditoria.');
-      return;
-    }
-
     if(requestPaymentDetails){
       const validationError=validatePaymentStageDetails(paymentDetails);
       if(validationError){setError(validationError);return;}
     }
     const confirmed=onConfirmStageChange(
       selectedStageId,
-      reason.trim(),
+      comment.trim(),
       comment.trim(),
       requestPaymentDetails?paymentDetails:undefined
     );
@@ -136,23 +130,6 @@ export const StageChangeModal: React.FC<StageChangeModalProps> = ({
                 </div>
               </div>
             </div>
-          </div>
-
-          <div>
-            <label className="block text-xs font-bold text-slate-700 mb-1">
-              Motivo da Alteração de Etapa *
-            </label>
-            <input
-              type="text"
-              value={reason}
-              onChange={(e) => {
-                setReason(e.target.value);
-                setError('');
-              }}
-              placeholder="Ex: Documentação conferida e aprovada sem divergências..."
-              className="ft-stage-change-field w-full text-xs p-2.5 bg-white border border-slate-300 rounded-lg focus:ring-2 focus:ring-indigo-500 text-slate-900 placeholder:text-slate-500"
-              required
-            />
           </div>
 
           <div>
