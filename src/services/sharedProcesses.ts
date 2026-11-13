@@ -32,6 +32,10 @@ export async function saveSharedProcess(task:ProcessTask, existing=false, actor=
    const ref=doc(processes,task.id),snapshot=await tx.get(ref);
    if(!snapshot.exists())throw new Error('O processo foi excluído em outra sessão.');
    const current=snapshot.data().task as ProcessTask;
+   // Uma mudança de etapa exige a etapa de origem que o usuário realmente viu.
+   // Nunca substituir movimentação de outra sessão nem seu histórico/timers.
+   if(baseline&&task.currentStageId!==baseline.currentStageId&&current.currentStageId!==baseline.currentStageId)
+    throw new Error('A etapa mudou em outra sessão. Nenhuma movimentação foi gravada. Reabra o processo e confira a etapa atual.');
    const serverRemittances=current.remittances||[];
    const preserveCompletion=current.completionRegistration&&payload.task.completionRegistration?.registeredAt!==current.completionRegistration.registeredAt?{completionRegistration:current.completionRegistration,currentStageId:current.currentStageId,currentStageStartedAt:current.currentStageStartedAt,currentStageDeadlineAt:current.currentStageDeadlineAt,timers:current.timers,history:current.history}:{};
    // Cada sessão aplica SOMENTE os campos que editou a partir do snapshot lido.
