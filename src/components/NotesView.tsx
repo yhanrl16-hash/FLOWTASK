@@ -3,15 +3,11 @@ import {useAccess} from './AccessGate';
 import {Plus,Trash2,Printer,StickyNote,Cloud,CloudOff,RefreshCw} from 'lucide-react';
 import {
  createUserNote,deleteUserNote,importLegacyNotesForUser,legacyNotesFromBrowser,
- newUserNote,noteMigrationDone,patchUserNote,watchUserNotes
+ newUserNote,noteMigrationDone,patchUserNote,watchUserNotes,NOTE_COLORS
 } from '../services/sharedNotes';
 import type {NotePatch,UserNote} from '../services/sharedNotes';
 
-const colors=[
- {name:'Amarelo',value:'#fde68a'},{name:'Verde',value:'#a7f3d0'},
- {name:'Azul',value:'#bfdbfe'},{name:'Rosa',value:'#fbcfe8'},
- {name:'Roxo',value:'#ddd6fe'},{name:'Laranja',value:'#fed7aa'}
-];
+const colors=NOTE_COLORS;
 const validColor=(v:string)=>colors.some(c=>c.value===v)?v:colors[0].value;
 const sortNotes=(notes:UserNote[])=>notes.sort((a,b)=>b.updatedAt.localeCompare(a.updatedAt)||a.id.localeCompare(b.id));
 export function noteLastEditLabel(note:UserNote):string {
