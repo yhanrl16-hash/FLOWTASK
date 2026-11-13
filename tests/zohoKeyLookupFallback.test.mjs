@@ -39,6 +39,9 @@ assert.doesNotMatch(lookup,/worksheet.records.update|worksheet.jsondata.append|w
  'A consulta deve ser inteiramente somente leitura');
 assert.match(lookup,/código Zoho /,'Erro deve informar código e HTTP sem expor tokens');
 const client=readFileSync('src/services/zohoSheet.ts','utf8');
+assert.match(client,/const isLookup=path==='\/api\/lookup-key'/,'Validar release antes de consultar a Chave');
+assert.match(client,/if\(!health\.routes\?\.includes\(path\)\)/,'Rota de lookup precisa estar publicada');
+assert.match(client,/O cadastro manual permanece disponível|cadastro manual permanece disponível/,'Falha de versão não impede cadastro manual');
 assert.match(client,/if\(path==='\/api\/lookup-key'&&\/A Zoho recusou a busca exata pela Chave/,
  'Frontend deve informar quando a falha ainda vem do Worker antigo');
 assert.match(client,/new Set\(\[ZOHO_KEY_LOOKUP_RELEASE,ZOHO_FIRST_EMPTY_ROW_RELEASE\]\)\.has\(health\.release\)/,
