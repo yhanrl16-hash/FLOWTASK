@@ -20,6 +20,8 @@ assert.equal(formatApprovalProcessSummary({...base,customFields:{}}).split('CAMI
 const second={...base,id:'p2',category:'Distrato Unilateral',priority:'alta',
  clientId:'',clientName:'Maria Souza',customFields:{},loteamento:'',enterprise:'Outra obra'} as ProcessTask;
 const consolidated=generateApprovalProcessesSummary([base,second,base]);
+assert.ok(consolidated.startsWith('RESUMO DOS PROCESSOS AGUARDANDO APROVAÇÃO\n\n'), 'O título aparece uma só vez antes dos processos');
+assert.equal(consolidated.split('RESUMO DOS PROCESSOS AGUARDANDO APROVAÇÃO').length-1,1,'Não repetir o título para cada processo');
 assert.equal(consolidated.split('PROCESSO DE ').length-1,2,'Um bloco por processo, não por aba/remessa');
 assert.ok(consolidated.includes('\n\n\nPROCESSO DE DISTRATO UNILATERAL'),'Separar os blocos');
 assert.ok(consolidated.includes('PRIORIDADE ALTA'));
