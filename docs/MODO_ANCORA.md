@@ -86,3 +86,11 @@ Ao alterar uma regra acima, documentar no PR ou mensagem de revisão:
 
 Este registro **não substitui** revisão humana e não é, sozinho, uma restrição executável. O controle mais confiável
 é a combinação de revisão, testes de regressão e permissões de branch configuradas no GitHub.
+
+## Âncora ZOHO-MAPPING-PERSISTENCE (13/11/2026)
+
+- Vínculo de planilha por categoria e mapeamento de campos devem ser confirmados no Firestore, em `flowtaskZohoConfigs/{unilateral|bilateral|acordo}`, antes de anunciar sucesso. O armazenamento local é somente cache de compatibilidade.
+- Leitura permitida a integrantes ativos e edição restrita a administradores autenticados pelas regras do Firestore. OAuth permanece no servidor e é independente por conta autorizada.
+- Nunca substituir as colunas de identidade (Chave = Obra + Venda), valores financeiros ou dados pessoais. A sincronização de processo ocorre após confirmação de gravação no Firestore, altera somente colunas mapeadas e não adiciona vendas nem substitui linhas inteiras.
+- Consulta externa indisponível não bloqueia cadastro manual. Manter identificação única do processo, prevenção de duplicidades e integridade financeira; marcar a conferência pendente e não escrever na Zoho até reconciliação.
+- Validação: `tests/manualProcessWithoutZoho.test.mjs`, `tests/zohoSharedConfigPersistence.test.mjs`, `tests/zohoEditSync.test.ts`, `tests/zohoSyncKey.test.ts` e verificação de build. Publicar e testar as regras Firestore antes de liberar a nova interface. Nenhum commit por si só prova implantação.
