@@ -758,13 +758,17 @@ export function App() {
     }
   }, [tasks]);
 
-  const handleConfirmStageChange = (
+  const handleConfirmStageChange = async (
     newStageId: string,
     reason: string,
     comment: string,
     paymentDetails?: PaymentStageDetails
-  ):boolean => {
+  ):Promise<boolean> => {
     if (!taskForStageChange) return false;
+    if(!sharedReady||sharedError){
+      window.alert('Sem confirmação do Firestore. Nenhuma etapa foi alterada. Confira a conexão antes de tentar novamente.');
+      return false;
+    }
     if (!authorizeProcessAction(currentUser, 'approve')) { window.alert('Você não possui permissão para esta operação. Solicite autorização ao administrador.'); return false; }
 
     if(assigneeRulesPending){window.alert('Aguarde carregar os responsáveis por tipo de processo.');return false;}
@@ -872,13 +876,44 @@ export function App() {
       comments: newComments,
     };
 
-    const updatedTaskList = tasks.map((t) => (t.id === task.id ? updatedTask : t));
-    setTasks(updatedTaskList);
-    setZohoSyncStatus(prev=>({...prev,[task.id]:{
-      state:'syncing',stage:newStage?.name,message:'Etapa alterada no FLOWTASK. Aguardando salvamento no Firestore e confirmação na Zoho.'
-    }}));
-    recordProcessAudit(task,'Mudança de Etapa',currentStage?.name||'',newStage?.name||'',[reason,paymentNote,assigneeRoutingNote].filter(Boolean).join(' | '));
-    triggerAutoSyncIfEnabled(updatedTaskList);
+    // Nunca anunciar sucesso ou fechar o modal antes de confirmar a etapa,
+    // os timers e o comentário de encaminhamento em uma transação Firestore.
+    // A fila geral pode ter edições anteriores ainda pendentes neste processo.
+    try {
+      await (processWriteQueues.current.get(task.id)||Promise.resolve()).catch(()=>undefined);
+      if(pendingProcessWrites.current.has(task.id))
+        throw new Error('Outra edição deste processo ainda aguarda confirmação do Firestore. Confira a sincronização antes de mudar a etapa.');
+      const latest=remoteBaseline.current.get(task.id);
+      if(!latest)throw new Error('Processo não confirmado na base Firestore. Reabra após a sincronização.');
+      const committed=await saveSharedProcess(updatedTask,true,currentUser.name,task);
+      if(committed.currentStageId!==newStageId)
+        throw new Error('O servidor não confirmou a etapa solicitada. Reabra o processo para conferir.');
+      remoteBaseline.current.set(task.id,JSON.stringify(committed));
+      skipRemoteWrite.current=true;
+      setTasks(previous=>previous.map(row=>row.id===task.id?committed:row));
+      setSharedError('');
+      const updatedTaskList=tasks.map(row=>row.id===task.id?committed:row);
+      recordProcessAudit(task,'Mudança de Etapa',currentStage?.name||'',newStage?.name||'',[reason,paymentNote,assigneeRoutingNote].filter(Boolean).join(' | '));
+      triggerAutoSyncIfEnabled(updatedTaskList);
+      setZohoSyncStatus(prev=>({...prev,[task.id]:{
+        state:'syncing',stage:newStage?.name,message:'Etapa confirmada no Firestore. Aguardando confirmação independente da Zoho.'
+      }}));
+      void syncProcessStageToZoho(committed,stages).then(result=>{
+        setZohoSyncStatus(prev=>({...prev,[task.id]:result.kind==='no-target'
+          ?{state:'not-configured',message:'Etapa salva no Firestore. Não há planilha Zoho vinculada à categoria.'}
+          :{state:'confirmed',key:result.key,stage:result.stage,confirmedAt:new Date().toISOString(),
+            message:'Etapa confirmada no Firestore e na Zoho.'}}));
+      }).catch(error=>{
+        setZohoSyncStatus(prev=>({...prev,[task.id]:{state:'error',
+          message:'Etapa salva no Firestore, mas a Zoho não confirmou: '+(error instanceof Error?error.message:String(error))}}));
+      });
+    } catch(error){
+      const message=error instanceof Error?error.message:String(error);
+      setSharedError('Mudança de etapa não confirmada no Firestore: '+message);
+      setZohoSyncStatus(prev=>({...prev,[task.id]:{state:'blocked',
+        message:'Movimentação não confirmada. Zoho não foi acionada. '+message}}));
+      return false;
+    }
 
     const newNotif: NotificationItem = {
       id: `notif-${Date.now()}`,
