@@ -26,8 +26,9 @@ export function formatApprovalProcessSummary(task:Pick<ProcessTask,'id'|'categor
 /** Uma entrada por ID de processo, na ordem recebida da aba oficial. */
 export function generateApprovalProcessesSummary(tasks:readonly ProcessTask[]):string{
  const seen=new Set<string>();
- return tasks.filter(task=>{
+ const sections=tasks.filter(task=>{
   if(!task.id||seen.has(task.id))return false;
   seen.add(task.id);return true;
- }).map(formatApprovalProcessSummary).join('\n\n\n');
+ }).map(formatApprovalProcessSummary);
+ return sections.length?'RESUMO DOS PROCESSOS AGUARDANDO APROVAÇÃO\n\n'+sections.join('\n\n\n'):'';
 }
