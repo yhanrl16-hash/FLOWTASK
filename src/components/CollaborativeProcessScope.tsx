@@ -17,7 +17,7 @@ function editableField(element: HTMLElement | null): string | null {
 
 export function CollaborativeProcessScope({user, processId, children}: {user: User; processId: string; children: React.ReactNode}) {
   const root = useRef<HTMLDivElement>(null);
-  const {field, setField, editors, ready, unavailable} = useFieldPresence(user, processId);
+  const {field, setField, editors, ready, unavailable, errorMessage, reconnect} = useFieldPresence(user, processId);
   const [markers, setMarkers] = useState<Marker[]>([]);
   useEffect(() => {
     const container = root.current;
@@ -67,7 +67,7 @@ export function CollaborativeProcessScope({user, processId, children}: {user: Us
       if (!next || !root.current?.contains(next)) setField(null);
     }}>
     <div role="status" className={`border-b px-4 py-2 text-xs ${unavailable || conflicts.length ? 'border-amber-200 bg-amber-50 text-amber-900' : 'border-indigo-100 bg-indigo-50 text-indigo-900'}`}>
-      {unavailable ? 'Marcação por campo indisponível. Verifique a conexão e a publicação das regras do Firebase.'
+      {unavailable ? <span className="inline-flex flex-wrap items-center gap-2"><span>{errorMessage || 'Marcação por campo indisponível. Verifique a conexão e a publicação das regras do Firebase.'}</span><button type="button" onClick={reconnect} className="rounded border border-amber-400 px-2 py-0.5 font-bold hover:bg-amber-100">Reconectar marcação</button></span>
         : !ready ? 'Conectando marcação por campo...'
         : conflicts.length ? `${conflicts.map(editor => editor.name).join(', ')} também está neste campo. Confira as alterações antes de salvar.`
         : editors.length ? `${[...new Set(editors.map(editor => editor.name))].join(', ')} com campo(s) selecionado(s) neste processo.`
