@@ -1581,6 +1581,7 @@ export function App() {
           onOpenTransfer={(task) => { if (authorizeProcessAction(currentUser, 'transfer')) setTaskForTransfer(task); else window.alert('Sem permissão para transferir processos.'); }}
           onUpdateTask={handleUpdateTask}
           onSaveAdminTaskConfirmed={handleUpdateAdminTaskConfirmed}
+          canEditAdmin={canEditProcess(currentUser)}
           zohoStatus={zohoSyncStatus[selectedTask.id]}
           onOpenEdit={(t) => { if (canEditProcess(currentUser)) setTaskForEdit(t); else window.alert('Edição restrita. Solicite permissão ao administrador.'); }}
           onDeleteTask={handleDeleteTask}
