@@ -11,6 +11,7 @@ assert.match(modal,/return onSaveAdminTaskConfirmed \? onSaveAdminTaskConfirmed\
  'A revisão usa o callback que aguarda o Firestore');
 assert.match(app,/const committed=await saveSharedProcess/,'A persistência é aguardada');
 assert.match(app,/resolveAdminSave\(candidate.id,committed\|\|null\)/,'Resultado é comunicado após confirmação');
+assert.match(app,/rejectAdminSave\(task.id,err\)/,'Erro real da transação é repassado ao formulário administrativo');
 assert.match(app,/reviewChanged&&JSON\.stringify\(committed\?/,'Confirma o mesmo conteúdo conciliado');
 assert.match(app,/title:'Revisão salva com sucesso'/,'Sucesso registrado como notificação');
 assert.match(app,/title:'Falha ao salvar revisão'/,'Falha é notificada');
