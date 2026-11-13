@@ -21,6 +21,7 @@ import { ProcessTask, Stage, User } from '../types';
 import { isTaskSlaExempt, isStageAfterApproval, calculateProcessSLA, formatDateTime, formatDuration, isTaskClosed, isTaskCompletedOrFinal } from '../utils/sla';
 import { exportArchiveRemittancePDF } from '../utils/processPdfExport';
 import {buildReportOperationalMetrics,reportPeriodTasks,formatReportElapsed,type ReportPeriod} from '../utils/reportOperationalMetrics';
+import {OperationalCharts} from './OperationalCharts';
 
 interface ReportsViewProps {
   tasks: ProcessTask[];
@@ -563,6 +564,7 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
             <p className="mt-1 text-[11px] leading-relaxed text-slate-600">{item.sub}</p>
           </div>)}
         </div>
+        <OperationalCharts metrics={controlMetrics}/>
         <div className="grid gap-4 xl:grid-cols-2">
           <div className="overflow-x-auto rounded-lg border border-slate-200">
             <h3 className="border-b border-slate-200 bg-slate-100 px-3 py-2 text-sm font-bold text-slate-950">Gargalos por etapa</h3>
