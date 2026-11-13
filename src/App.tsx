@@ -83,7 +83,7 @@ import { syncAllTasksToSpreadsheet } from './services/googleSheets';
 import { GoogleSheetsModal } from './components/GoogleSheetsModal';
 import {ZohoSheetPanel} from './components/ZohoSheetPanel';
 import {watchSharedZohoConfigs,cacheSharedZohoConfigs} from './services/sharedZohoConfigs';
-import { synchronizeSafely } from './services/safeSheetSync';
+import { synchronizeSafely,preserveFirestoreWorkflowState } from './services/safeSheetSync';
 import {watchSharedStages,saveSharedStages} from './services/sharedStages';
 
 export function App() {
@@ -526,7 +526,15 @@ export function App() {
     try {
       const result=await synchronizeSafely(accessToken,linkedSpreadsheetId,currentTasks,stages,currentUser.name);
       if(generation!==syncGeneration.current||clearingShared.current)throw new Error('Sincronização cancelada: a base foi alterada.');
-      setTasks(result.tasks);
+      // A consulta externa pode terminar depois de uma mudança de etapa local.
+      // Preservar a versão operacional mais recente também nesse intervalo.
+      setTasks(previous=>{
+        const latestById=new Map(previous.map(task=>[task.id,task]));
+        return result.tasks.map(row=>{
+          const latest=latestById.get(row.id);
+          return latest?preserveFirestoreWorkflowState(latest,row):row;
+        });
+      });
       setSheetHydrated(true);
       setSheetSyncStatus('Google Sheets sincronizado: '+result.tasks.length+' processos.');
       return result.tasks.length;
