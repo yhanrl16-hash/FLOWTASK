@@ -27,8 +27,11 @@ const settingsLabels:Record<string,string>={
 };
 export function resolveNavigationHeading(
  view:NavView,
- options:{calendarTab?:'calendar'|'notes';simulationTab?:SimulationTab;settingsTab?:string;parameterSection?:ParameterSection}={}
+ options:{dashboardTab?:'overview'|'reports';calendarTab?:'calendar'|'notes';simulationTab?:SimulationTab;settingsTab?:string;parameterSection?:ParameterSection}={}
 ):NavigationHeading{
+ if(view==='dashboard'&&options.dashboardTab==='reports')
+  return {section:'Dashboard',title:'Relatórios e gráficos',description:'Indicadores operacionais, gráficos, análises e exportações dos processos.'};
+ if(view==='reports')return {section:'Dashboard',title:'Relatórios e gráficos',description:'Indicadores operacionais e relatórios do FLOWTASK.'};
  if(view==='calendar'&&options.calendarTab==='notes')
   return {section:'Workspace',title:'Notas',description:'Anotações e registros compartilhados.'};
  if(view==='simulation'||view==='comment_generator'||view==='installment_maintenance'){
