@@ -32,13 +32,21 @@ assert.equal(updated.distratoData?.paidPrincipalAmount,1200);
 assert.equal(updated.adminCancellationData?.refundBaseAmount,600,
  'Somente uma base ligada à restituição anterior deve acompanhar a mudança do distrato');
 assert.equal(buildFinancialSummary(updated).provisioned,575);
-assert.equal(financialCommentValues(updated)['VALOR TOTAL'],'575,00',
- 'O comentário deve recalcular pelo mesmo Resumo');
+// A Tela de Distrato fechada possui prioridade no comentário. Quando a
+// conciliação de custas ainda não foi incorporada à tela, sinalizar a divergência
+// sem substituir silenciosamente valores conferidos/manuais.
+assert.equal(financialCommentValues(updated)['VALOR TOTAL'],'600,00',
+ 'Valor fechado da Tela de Distrato permanece até conferência dos lançamentos');
+const updatedForSummary={...updated,distratoData:{...updated.distratoData!,totalToReceive:undefined}} as ProcessTask;
+assert.equal(financialCommentValues(updatedForSummary)['VALOR TOTAL'],'575,00',
+ 'Sem tela fechada válida, o comentário usa o Resumo canônico');
 
-const costs=applySimulationSourceValue(updated,'cost:c1',45.56);
+const costs=applySimulationSourceValue(updatedForSummary,'cost:c1',45.56);
 assert.equal(costs.adminCancellationData?.costRevenueItems?.[0].amount,45.56);
 assert.equal(buildFinancialSummary(costs).provisioned,554.44);
-assert.equal(financialCommentValues(costs)['VALOR TOTAL'],'554,44');
+assert.equal(financialCommentValues(costs)['VALOR TOTAL'],'554,44',
+ 'Custas editadas refletem no comentário quando a Tela de Distrato não possui valor fechado');
+
 assert.equal(task.adminCancellationData?.costRevenueItems?.[0].amount,25,'Não mutar o objeto antigo');
 
 const manual={...task,adminCancellationData:{...task.adminCancellationData!,refundBaseAmount:450}};
