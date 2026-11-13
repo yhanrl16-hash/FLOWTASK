@@ -92,4 +92,16 @@ assert.ok(dashboard.includes('calculateProcessSLA(t, stages, now)'),
  'Indicadores de SLA devem considerar pausas e isenções');
 assert.ok(dashboard.includes('emEtapaFinalCount'),
  'Não chamar processos apenas agrupados de concluídos comprovados');
+const sharedProcessesSource=readFileSync('src/services/sharedProcesses.ts','utf8');
+const sharedStagesSource=readFileSync('src/services/sharedStages.ts','utf8');
+assert.ok(sharedProcessesSource.includes('includeMetadataChanges:true')&&sharedProcessesSource.includes('if(snapshot.metadata.fromCache)return;'),
+ 'Snapshot incompleto do cache não deve substituir a lista canônica do Firestore');
+assert.ok(sharedStagesSource.includes('includeMetadataChanges:true')&&sharedStagesSource.includes('if(snapshot.metadata.fromCache)return;'),
+ 'Configuração de etapas em cache não pode redefinir SLA e grupos antes da confirmação');
+assert.ok(app.includes("currentView === 'overdue' && sharedReady && sharedStagesReady"),
+ 'Lista de vencidos exige processos e etapas confirmados');
+assert.ok(app.includes('processDataReady={sharedReady&&sharedStagesReady}'),
+ 'Menu usa a mesma condição de prontidão da listagem');
+assert.ok(sidebar.includes('processDataReady && item.badge'),
+ 'Não apresentar badge falso durante carregamento inicial');
 console.log('Dashboard e menu: 94 totais, 31 agrupados/1 etapa final, aprovação, pagamento, arquivo, remessas e SLA coerentes OK.');
