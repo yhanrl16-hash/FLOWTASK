@@ -1,4 +1,5 @@
 import {taskNameWithSale} from '../utils/processIdentity';
+import {generateApprovalProcessesSummary} from '../utils/approvalProcessSummary';
 import {orderProcesses,PROCESS_ORDER_OPTIONS,type ProcessOrder} from '../utils/processOrder';
 import {inspectionDeadlineApplies} from '../utils/processCompletion';
 import {SearchableSelect} from './SearchableSelect';
@@ -68,6 +69,8 @@ interface ProcessListViewProps {
   defaultFilter?: { key: string; value: string };
   /** Permite gerar relatório consolidado, exclusivamente na aba Arquivo. */
   enableArchiveReport?: boolean;
+  /** Resumo textual de todos os processos da aba Aguardando Aprovação. */
+  enableApprovalSummary?: boolean;
 }
 
 export const ProcessListView: React.FC<ProcessListViewProps> = ({
@@ -89,6 +92,7 @@ export const ProcessListView: React.FC<ProcessListViewProps> = ({
   title = 'Todos os Processos e Tarefas',
   defaultFilter,
   enableArchiveReport=false,
+  enableApprovalSummary=false,
 }) => {
   const [identityBusy,setIdentityBusy]=useState(false),[identityMessage,setIdentityMessage]=useState('');
   const [selectedIds,setSelectedIds]=useState<string[]>([]);
@@ -97,6 +101,9 @@ export const ProcessListView: React.FC<ProcessListViewProps> = ({
   const [bulkBusy,setBulkBusy]=useState(false);
   const [bulkResult,setBulkResult]=useState('');
   const [archiveReportStatus,setArchiveReportStatus]=useState('');
+  const [approvalSummaryOpen,setApprovalSummaryOpen]=useState(false);
+  const [approvalSummaryText,setApprovalSummaryText]=useState('');
+  const [approvalCopyStatus,setApprovalCopyStatus]=useState('');
   const [remittanceFilter,setRemittanceFilter]=useState('');
   const toggleSelected=(id:string)=>setSelectedIds(old=>old.includes(id)?old.filter(x=>x!==id):[...old,id]);
   const [processOrder,setProcessOrder]=useState<ProcessOrder>('original');
@@ -276,6 +283,32 @@ export const ProcessListView: React.FC<ProcessListViewProps> = ({
   useEffect(()=>{const visible=new Set<string>(JSON.parse(visibleIdsKey));setSelectedIds(old=>old.filter(id=>visible.has(id)));},[visibleIdsKey]);
   return (
     <div className="space-y-4 pb-12">
+      {enableApprovalSummary&&<section className="rounded-xl border border-cyan-400 bg-slate-900 p-4 text-white space-y-3" aria-label="Resumo textual de processos aguardando aprovação">
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <div>
+            <h2 className="text-base font-bold text-white">Resumo dos Processos Aguardando Aprovação</h2>
+            <p className="text-xs text-slate-200">Todos os {new Set(tasks.map(t=>t.id)).size} processos desta aba, mesmo com filtros de visualização. Sem valores financeiros.</p>
+          </div>
+          <button type="button" disabled={!tasks.length} onClick={()=>{
+            setApprovalSummaryText(generateApprovalProcessesSummary(tasks));
+            setApprovalSummaryOpen(true);setApprovalCopyStatus('');
+          }} className="rounded-lg bg-cyan-400 px-4 py-2 text-sm font-bold text-slate-950 hover:bg-cyan-300 disabled:opacity-50">Gerar resumo de todos</button>
+        </div>
+        {approvalSummaryOpen&&<div className="space-y-2">
+          <label htmlFor="ft-approval-summary-text" className="block text-xs font-semibold text-white">Texto consolidado — edite antes de copiar, se necessário. A edição não altera os processos.</label>
+          <textarea id="ft-approval-summary-text" aria-label="Resumo textual de todos os processos aguardando aprovação" value={approvalSummaryText} onChange={e=>setApprovalSummaryText(e.target.value)}
+            rows={Math.min(22,Math.max(8,approvalSummaryText.split('\n').length+1))} className="w-full rounded-lg border border-cyan-200 bg-white p-3 font-mono text-xs leading-relaxed text-slate-950" spellCheck={false}/>
+          <div className="flex flex-wrap gap-2">
+            <button type="button" disabled={!approvalSummaryText} onClick={async()=>{
+              try {await navigator.clipboard.writeText(approvalSummaryText);setApprovalCopyStatus('Resumo copiado.');}
+              catch {setApprovalCopyStatus('Não foi possível copiar automaticamente. Selecione o texto para copiar.');}
+            }} className="rounded-lg bg-cyan-400 px-3 py-2 text-xs font-bold text-slate-950 disabled:opacity-50">Copiar resumo completo</button>
+            <button type="button" onClick={()=>{setApprovalSummaryOpen(false);setApprovalCopyStatus('');}} className="rounded-lg border border-slate-400 px-3 py-2 text-xs font-bold text-white">Fechar</button>
+          </div>
+          {approvalCopyStatus&&<p role="status" className="text-xs text-cyan-100">{approvalCopyStatus}</p>}
+          <p className="text-xs text-slate-200">O CAMINHO é exibido somente quando existe um campo de pasta preenchido no próprio processo. Ausência aparece como NÃO CADASTRADO.</p>
+        </div>}
+      </section>}
       {onBulkStageAdvance&&<section className="rounded-xl border border-blue-200 bg-white p-4 space-y-3" aria-label="Avançar etapas de processos selecionados">
         <div className="flex flex-wrap items-center justify-between gap-2"><h2 className="font-bold text-blue-950">Avançar etapa em lote</h2><span className="text-xs font-semibold text-slate-600">{visibleSelection.length} processo(s) selecionado(s)</span></div>
         <div className="flex flex-wrap items-end gap-3">
