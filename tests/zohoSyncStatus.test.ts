@@ -15,7 +15,6 @@ assert.match(app,/setZohoSyncStatus\(prev=>\(\{\.\.\.prev,\[candidate.id\]:\{sta
 assert.match(app,/setZohoSyncStatus\(prev=>\(\{\.\.\.prev,\[candidate.id\]:\{state:'error'/);
 assert.match(app,/state:'not-configured'/);
 assert.ok(app.includes('const committed=await saveSharedProcess(candidate,existing,currentUser.name,baseForReview)'), 'Firestore confirma a transação antes da Zoho');
- 'Firestore deve reconciliar e confirmar antes de iniciar Zoho');
 assert.match(app,/state:'blocked'/,'Falha Firestore deve bloquear Zoho, sem atribuir erro externo falso');
 assert.match(app,/Zoho não foi acionada para esta alteração/,'Nenhuma sincronização externa sem confirmação do Firestore');
 assert.ok(app.includes("prev[candidate.id]?.state==='blocked'"),'Bloqueio anterior é limpo após gravação válida');
