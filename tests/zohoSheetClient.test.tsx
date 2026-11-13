@@ -13,7 +13,7 @@ for(const value of ['https://evil.example/sheet/open/'+id,'https://sheet.zoho.co
  'http://sheet.zoho.com/sheet/open/'+id,'/sheet/open/'+id,'1','https://sheet.zoho.com/sheet/open/aaa%2Fbbb']){
  assert.throws(()=>extractZohoResourceId(value),value);
 }
-const html=renderToStaticMarkup(<ZohoSheetPanel/>);
+const html=renderToStaticMarkup(<ZohoSheetPanel currentUserId="test-uid"/>);
 assert.ok(html.includes('Zoho Sheet — OAuth 2.0'));
 assert.ok(html.includes('atualização de etapa'));
 assert.ok(readFileSync('src/components/ZohoSheetPanel.tsx','utf8').includes('Exportar CSV na estrutura original da Zoho'));
