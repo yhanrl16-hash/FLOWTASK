@@ -377,12 +377,14 @@ export const NewProcessModal: React.FC<NewProcessModalProps> = ({
     const retentionIssue=validateRetentionBreakdown(retentionPct,retentionEntries);
     if(retentionIssue){setFormError(retentionIssue);return;}
     if(duplicateCandidates.length){setFormError(formatDuplicateProcessMessage(duplicateCandidates[0]));return;}
-    if (!taskName.trim() || !processNumber.trim()) {
-      setFormError('Informe pelo menos um dado cadastral para gerar o nome da tarefa. O número do processo é obrigatório.');
+    // O número é gerado automaticamente. Dados cadastrais incompletos não impedem
+    // o registro; proteções de duplicidade, integridade financeira e acesso permanecem.
+    if (!processNumber.trim()) {
+      setFormError('Não foi possível gerar o número único do processo. Tente novamente.');
       return;
     }
     // Foto de vistoria ausente é pendência administrativa, não impedimento do cadastro.
-    if (!isConfiguredLoteamento(loteamento)) {
+    if (loteamento.trim() && !isConfiguredLoteamento(loteamento)) {
       setFormError('Loteamento fora da lista. Selecione uma opção válida ou cadastre o novo loteamento em Configurações gerais → Cadastro e opções.');
       return;
     }
@@ -497,7 +499,7 @@ export const NewProcessModal: React.FC<NewProcessModalProps> = ({
       ...legacyProvisionedPayment(paymentAllocations),
       customFields: { ...(lookupConfirmed ? registry || {} : {}), ...customValues, 'Venda': saleNumber, 'Obra': lookupWork || enterprise, 'Origem do cadastro': lookupConfirmed ? syncedMatch!.source : 'Cadastro manual — planilha não confirmada', 'Conferência da planilha': lookupConfirmed ? 'Confirmada' : 'Pendente', ...(category==='Distrato Bilateral'?Object.fromEntries(Object.entries(bilateralChecklist).map(([key,value])=>['bilateralChecklist.'+key,String(value)])):{}) },
       customFieldLabels: snapshotFieldLabels(),
-      taskName: taskName.trim(),
+      taskName: taskName.trim() || `PROCESSO ${processNumber.trim()}`,
       category,
       clientId: clientId.trim(),
       clientName: clientName.trim(),
