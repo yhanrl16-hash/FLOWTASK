@@ -1,6 +1,13 @@
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 
+const newProcess=readFileSync('src/components/NewProcessModal.tsx','utf8');
+const header=newProcess.slice(newProcess.indexOf('{/* Top Header */}'),newProcess.indexOf('<form noValidate'));
+assert.match(header,/Nome da Tarefa \\/ Processo/,'Nome da tarefa deve estar no cabeçalho do cadastro');
+assert.match(header,/\\{taskName \\|\\| 'Preencha os dados do cliente/,'Cabeçalho acompanha a identificação automática');
+assert.equal((newProcess.match(/Nome da Tarefa \\/ Processo/g)||[]).length,1,'Nome não deve ser duplicado no formulário');
+assert.match(newProcess,/customFields:\\{Venda:saleNumber\\}/,'Venda registrada deve fazer parte do nome padrão');
+assert.match(newProcess,/taskName: taskName.trim\\(\\)/,'Cadastro grava o mesmo nome exibido');
 const detail=readFileSync('src/components/ProcessDetailModal.tsx','utf8');
 const report=readFileSync('src/utils/processPdfExport.ts','utf8');
 const list=readFileSync('src/components/ProcessListView.tsx','utf8');
