@@ -359,7 +359,7 @@ export const NewProcessModal: React.FC<NewProcessModalProps> = ({
   };
 
   // Nome padronizado e atualizado automaticamente conforme os dados do cadastro.
-  const taskName = standardTaskName({clientId,clientName,quadra,lote,companySpe,enterprise});
+  const taskName = standardTaskName({clientId,clientName,quadra,lote,companySpe,enterprise,customFields:{Venda:saleNumber}});
   // Duplicidade de Obra + Venda é obrigatória mesmo com Zoho indisponível.
   const lookupConfirmed=Boolean(syncedMatch&&syncedMatch.key===lookupSignature&&!lookupLoading);
   // Mesmo sem resposta da Zoho, impedir duplicação no Firestore pela identidade
@@ -650,6 +650,12 @@ export const NewProcessModal: React.FC<NewProcessModalProps> = ({
             <p className="text-xs text-slate-500 mt-0.5">
               Defina a categoria do processo, os dados disponíveis e os parâmetros financeiros.
             </p>
+            <div className="mt-2 max-w-full" aria-label="Identificação automática da tarefa">
+              <p className="text-[11px] font-bold text-slate-300">Nome da Tarefa / Processo</p>
+              <p className="mt-0.5 max-w-full break-words text-sm font-bold text-white" aria-live="polite">
+                {taskName || 'Preencha os dados do cliente para identificar a tarefa'}
+              </p>
+            </div>
           </div>
           <button
             onClick={onClose}
@@ -907,20 +913,6 @@ export const NewProcessModal: React.FC<NewProcessModalProps> = ({
                 </div>
               </div>
 
-              <div className="sm:col-span-3">
-                <label className="block text-[11px] font-bold text-slate-700 mb-1">
-                  Nome da Tarefa / Processo *
-                </label>
-                <input
-                  type="text"
-                  value={taskName}
-                  readOnly
-                  placeholder="ID: 68881 - NOME - QD 115 LT 13 - OBRA - VENDA N° 3401"
-                  title="Gerado automaticamente a partir dos dados cadastrais"
-                  className="w-full text-xs p-2.5 bg-slate-100 border border-slate-300 rounded-lg font-medium text-slate-800"
-                />
-                <p className="mt-1 text-[11px] text-slate-500">Preenchimento automático: ID - Nome - Identificador - Obra - Venda N°.</p>
-              </div>
             </div>
           </div>
 
