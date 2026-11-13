@@ -81,6 +81,7 @@ import { auth, initAuth, googleSignIn, disconnectSheets } from './services/googl
 import { syncAllTasksToSpreadsheet } from './services/googleSheets';
 import { GoogleSheetsModal } from './components/GoogleSheetsModal';
 import {ZohoSheetPanel} from './components/ZohoSheetPanel';
+import {watchSharedZohoConfigs,cacheSharedZohoConfigs} from './services/sharedZohoConfigs';
 import { synchronizeSafely } from './services/safeSheetSync';
 import {watchSharedStages,saveSharedStages} from './services/sharedStages';
 
@@ -168,6 +169,15 @@ export function App() {
   };
   const [notifications, setNotifications] = useState<NotificationItem[]>([]);
   const [zohoSyncStatus,setZohoSyncStatus]=useState<Record<string,ZohoSyncStatus>>({});
+  const [zohoConfigError,setZohoConfigError]=useState('');
+  useEffect(()=>watchSharedZohoConfigs(
+    configs=>{
+      try{cacheSharedZohoConfigs(configs);setZohoConfigError('');}
+      catch(error){setZohoConfigError('Não foi possível carregar os vínculos Zoho: '+(error instanceof Error?error.message:String(error)));}
+    },
+    error=>setZohoConfigError('Configurações Zoho compartilhadas indisponíveis: '+error.message),
+  ),[]);
+
   const [currentView, setCurrentView] = useSessionDraftState<NavView>(currentUser.id,'app-navigation','currentView','dashboard');
   const [simulationTab,setSimulationTab]=useSessionDraftState<SimulationTab>(currentUser.id,'app-navigation','simulationTab','comments');
   useEffect(()=>{
@@ -1237,6 +1247,7 @@ export function App() {
         />
 
         <main className={`ft-unified-main flex-1 p-4 sm:p-6 lg:p-8 overflow-y-auto min-w-0 ${currentView === 'dashboard' ? 'ft-unified-dashboard' : 'ft-unified-page'}`}>
+          {zohoConfigError&&<div role="alert" className="mb-4 rounded-lg border border-amber-300 bg-amber-50 p-3 text-sm text-amber-900">{zohoConfigError}. A consulta Zoho pode estar desatualizada neste dispositivo; não utilize dados antigos como confirmação.</div>}
           {assigneeRulesUnavailable&&<div role="alert" className="mb-4 rounded-lg border border-amber-300 bg-amber-50 p-3 text-sm font-medium text-amber-900">{ASSIGNEE_CONFIG_UNAVAILABLE_NOTICE} A autenticação e as permissões para alterar processos continuam obrigatórias.</div>}
           {autoSync&&currentUser.role==='Administrador'&&<div role="status" className={`mb-4 rounded-lg border p-3 text-sm ${sheetSyncStatus.startsWith('Atenção')?'border-amber-300 bg-amber-50 text-amber-900':'border-blue-200 bg-blue-50 text-blue-900'}`}>{sheetSyncStatus||(!accessToken?'Google Sheets: autorize a conta para carregar e sincronizar os processos.':!linkedSpreadsheetId?'Google Sheets: vincule uma planilha de processos.':!sheetReadAllowed||!sheetWriteAllowed?'Google Sheets: conceda permissão Consulta e edição para a planilha.':'Aguardando carregamento inicial do Google Sheets...')}</div>}
           {currentView === 'calendar' && <div className="space-y-5">
