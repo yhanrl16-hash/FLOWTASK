@@ -34,6 +34,21 @@ assert.equal((markup.match(/aria-label="Cor [^"]+"/g)||[]).length,18,
 assert.match(markup,/Última alteração:/,'Autoria continua visível com a guia recolhida');
 
 
+assert.match(markup,/resize-none overflow-hidden/,'Nota longa não fica presa à rolagem interna');
+assert.match(markup,/rows="5"/,'Área de edição mantém altura mínima acessível');
+const noteSource=readFileSync('src/components/NotesView.tsx','utf8');
+assert.ok(noteSource.includes('ft-notes-mosaic'),'Notas devem usar organização em mosaico');
+assert.ok(noteSource.includes("textarea.style.height='auto'"),'Crescimento automático recalcula altura');
+assert.ok(noteSource.includes("textarea.scrollHeight+'px'"),'Altura segue o conteúdo real');
+assert.ok(noteSource.includes("observer?.observe(textarea)"),'Redimensionamento das colunas recalcula altura');
+const mosaicCss=readFileSync('src/index.css','utf8');
+assert.match(mosaicCss,/\\.ft-notes-mosaic \\{/,'Mosaico possui estilo próprio');
+assert.match(mosaicCss,/column-count:2/,'Duas colunas em telas médias');
+assert.match(mosaicCss,/column-count:3/,'Três colunas em telas largas');
+assert.match(mosaicCss,/break-inside:avoid/,'Cartões não devem se partir no meio');
+assert.match(mosaicCss,/max-height:none !important/,'Notas longas não devem ficar limitadas');
+assert.match(mosaicCss,/overflow:hidden !important/,'Texto longo deve expandir sem rolagem interna');
+
 const editedNote={id:'note-audit-test',title:'Nota',content:'Teste',
  color:'#fde68a',updatedAt:'2026-11-11T19:30:00.000Z',
  updatedById:'uid-real',updatedByName:'Maria Silva'};
