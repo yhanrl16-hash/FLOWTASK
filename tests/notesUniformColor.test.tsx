@@ -25,6 +25,14 @@ assert.match(markup,/ft-note-print/,'Impressão não altera o fundo da nota');
 assert.match(markup,/Nota de teste/);
 assert.match(markup,/O fundo é uniforme/);
 assert.match(markup,/aria-label="Cor Verde" aria-pressed="true"/,'Cor escolhida permanece marcada');
+assert.match(markup,/<details class="ft-note-color-details/,'A paleta é uma guia recolhível dentro da nota');
+assert.doesNotMatch(markup,/<details[^>]*\sopen(?:\s|=|>)/,'Paleta inicia recolhida');
+assert.match(markup,/<summary[^>]*>.*?Cor da nota/,'O título da guia deve ser acessível');
+assert.match(markup,/role="group" aria-label="Cores da nota"/,'As opções são agrupadas por acessibilidade');
+assert.equal((markup.match(/aria-label="Cor [^"]+"/g)||[]).length,18,
+ 'As 18 cores continuam disponíveis ao expandir');
+assert.match(markup,/Última alteração:/,'Autoria continua visível com a guia recolhida');
+
 
 const editedNote={id:'note-audit-test',title:'Nota',content:'Teste',
  color:'#fde68a',updatedAt:'2026-11-11T19:30:00.000Z',
