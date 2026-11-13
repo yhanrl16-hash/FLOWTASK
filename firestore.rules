@@ -371,7 +371,7 @@ service cloud.firestore {
     && d.keys().hasAll(['title','content','color','createdAt','updatedAt'])
     && d.title is string && d.title.size()<=100
     && d.content is string && d.content.size()<=10000
-    && d.color in ['#fde68a','#a7f3d0','#bfdbfe','#fbcfe8','#ddd6fe','#fed7aa']
+    && d.color in ['#fde68a','#a7f3d0','#bfdbfe','#fbcfe8','#ddd6fe','#fed7aa','#bae6fd','#99f6e4','#d9f99d','#fef08a','#f5d0fe','#fecdd3','#bbf7d0','#cbd5e1','#fed7c3','#c4b5fd','#a5f3fc','#e7e5e4']
     && d.createdAt is timestamp && d.updatedAt is timestamp;
   }
   match /flowtaskUserNotes/{uid}/notes/{noteId} {
@@ -396,7 +396,7 @@ service cloud.firestore {
     && d.keys().hasAll(['title','content','color','createdAt','updatedAt'])
     && d.title is string && d.title.size()<=100
     && d.content is string && d.content.size()<=10000
-    && d.color in ['#fde68a','#a7f3d0','#bfdbfe','#fbcfe8','#ddd6fe','#fed7aa']
+    && d.color in ['#fde68a','#a7f3d0','#bfdbfe','#fbcfe8','#ddd6fe','#fed7aa','#bae6fd','#99f6e4','#d9f99d','#fef08a','#f5d0fe','#fecdd3','#bbf7d0','#cbd5e1','#fed7c3','#c4b5fd','#a5f3fc','#e7e5e4']
     && d.createdAt is timestamp && d.updatedAt is timestamp
     && ((!('updatedById' in d) && !('updatedByName' in d)) ||
       ('updatedById' in d && 'updatedByName' in d
