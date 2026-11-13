@@ -2079,3 +2079,29 @@ body { margin: 0; }
 .flowtask-app .ft-process-tabs > button.ft-navigation-tab:not([aria-selected="true"]):hover {
   border-bottom-color:color-mix(in srgb,var(--ft-accent,#67e8f9) 50%,transparent) !important;
 }
+
+
+/* Cadastro de processo: cada etapa tem contorno neon próprio.
+   Escopo exclusivo às seções identificadas, sem pintar alertas, inputs,
+   texto ou outras telas. Sobrescreve apenas a borda dos cards Glassy. */
+.flowtask-app .ft-new-process-body .ft-new-process-neon {
+  border-width:2px !important;
+  border-style:solid !important;
+  border-color:var(--ft-stage-neon) !important;
+  box-shadow:0 0 0 1px color-mix(in srgb,var(--ft-stage-neon) 54%,transparent),
+             0 0 10px color-mix(in srgb,var(--ft-stage-neon) 40%,transparent),
+             inset 0 0 8px color-mix(in srgb,var(--ft-stage-neon) 10%,transparent) !important;
+  transition:border-color 180ms ease,box-shadow 180ms ease;
+}
+.flowtask-app .ft-new-process-body .ft-new-process-neon[data-neon-stage="import"] { --ft-stage-neon:#a78bfa; }
+.flowtask-app .ft-new-process-body .ft-new-process-neon[data-neon-stage="identity"] { --ft-stage-neon:#22d3ee; }
+.flowtask-app .ft-new-process-body .ft-new-process-neon[data-neon-stage="category"] { --ft-stage-neon:#f472b6; }
+.flowtask-app .ft-new-process-body .ft-new-process-neon[data-neon-stage="client"] { --ft-stage-neon:#4ade80; }
+.flowtask-app .ft-new-process-body .ft-new-process-neon[data-neon-stage="distrato"] { --ft-stage-neon:#facc15; }
+.flowtask-app .ft-new-process-body .ft-new-process-neon[data-neon-stage="retention"] { --ft-stage-neon:#fb923c; }
+.flowtask-app .ft-new-process-body .ft-new-process-neon[data-neon-stage="agreement"] { --ft-stage-neon:#818cf8; }
+.flowtask-app .ft-new-process-body .ft-new-process-neon[data-neon-stage="admin"] { --ft-stage-neon:#fb7185; }
+.flowtask-app .ft-new-process-body .ft-new-process-neon[data-neon-stage="workflow"] { --ft-stage-neon:#2dd4bf; }
+@media (prefers-reduced-motion:reduce) {
+  .flowtask-app .ft-new-process-body .ft-new-process-neon { transition:none; }
+}
