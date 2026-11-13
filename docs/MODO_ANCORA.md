@@ -125,3 +125,7 @@ Na confirmação de Cancelamento ADM e Revisão, comparar apenas os campos admin
 
 ### Complemento ADMIN-SAVE-CHANGED-FIELDS — diagnóstico de erro (13/11/2026)
 Se a transação Firestore lançar erro, propagar a mensagem ao formulário de Cancelamento ADM/Revisão, mantendo o rascunho e a notificação geral; não converter falha em sucesso nem mascarar permissão negada ou conflito. `src/App.tsx`; teste `tests/reviewSaveAcknowledgement.test.mjs`.
+
+## NOTES-COLLAPSIBLE-PALETTE — seletor de cores recolhível (13/11/2026)
+
+Cada nota da guia Calendário e Notas apresenta a seleção de 18 cores em uma seção nativa `details/summary` **recolhida por padrão**, dentro do próprio cartão. O cabeçalho exibe a cor já selecionada e seu nome; ao expandir, as opções se dispõem em fluxo dentro da nota, sem sobrepor o processo ou outros blocos. Manter acessibilidade por teclado, contraste, seleção atual, conteúdo, impressão, datas/autoria, persistência e catálogo único `NOTE_COLORS`. A expansão não grava alterações por si só. Arquivo: `src/components/NotesView.tsx`; testes: `tests/notesUniformColor.test.tsx`. Validar no navegador e na compilação antes de afirmar publicação.
