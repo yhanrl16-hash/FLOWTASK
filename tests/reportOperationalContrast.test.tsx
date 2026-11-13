@@ -24,4 +24,19 @@ assert.ok(rule.includes('color:#d7e5f6 !important'),'Texto secundário do respon
 assert.ok(rule.includes('opacity:1 !important'),'Nenhuma opacidade reduz a legibilidade');
 assert.ok(css.indexOf('CONTRASTE OPERACIONAL — Âncora do tema Glassy.')>css.indexOf('True transparency: opacity controls'),
  'O contrato de contraste deve ter prioridade sobre o tema Glassy');
+const management=css.slice(css.indexOf('Contraste dos painéis gerenciais do Relatório'));
+assert.ok(reports.includes('ft-report-subtotals grid'), 'Subtotais recebem escopo de contraste');
+assert.ok(reports.includes('ft-report-subtotal-card bg-white'), 'Quadros de subtotal com identificação própria');
+assert.ok(reports.includes('ft-report-status-grid grid'), 'Indicadores de SLA recebem cores semânticas legíveis');
+assert.ok(reports.includes('ft-report-methodology rounded-lg'), 'Metodologia não pode desaparecer sobre Glassy');
+assert.ok(reports.includes('ft-report-details grid'), 'Indicadores de volume e tempo seguem contrato');
+assert.ok(management.includes('.ft-report-subtotal-card :is(h3,span,strong,p,div)'), 'Nomes e subtotais precisam de texto branco explícito');
+assert.ok(management.includes('.ft-report-methodology strong'), 'Legenda de metodologia permanece legível');
+assert.ok(management.includes('color:#e2e8f0 !important'), 'Metodologia tem texto claro e opaco');
+assert.ok(management.includes('color:#d4e4f6 !important'), 'Descrição secundária tem contraste');
+assert.ok(management.includes('color:#fda4af !important'), 'Indicadores de risco preservam semântica');
+assert.ok(management.includes('color:#fde68a !important'), 'Aviso de atraso histórico preserva semântica');
+assert.ok(management.includes('color:#6ee7b7 !important'), 'Indicador de sucesso mantém cor de sucesso');
+assert.ok(!management.includes('.flowtask-app main :is('), 'Correção não pode afetar todas as janelas');
+
 console.log('Contraste operacional: cabeçalhos claros, células claras em fundo escuro e responsáveis legíveis OK.');
