@@ -25,7 +25,7 @@ assert.ok(server.includes('ALLOWED_DC[snap.data().accountsHost]'),'No arbitrary 
 assert.ok(server.includes('data.status!=="success"'),'Handle upstream API errors');
 assert.ok(server.includes('fetch('),'All Zoho API requests occur on the backend');
 assert.ok(main.includes('require("./zohoSheet")'),'Firebase exports are registered');
-assert.ok(app.includes("effectiveSettingsTab === 'imports' && currentUser.role==='Administrador' && <ZohoSheetPanel tasks={tasks} stages={stages}/>"),'UI is only shown to administrators, including via Central de Parâmetros');
+assert.ok(app.includes("effectiveSettingsTab === 'imports' && currentUser.role==='Administrador' && <ZohoSheetPanel tasks={tasks} stages={stages} currentUserId={currentUser.id}/>"),'UI é restrita a administradores na Central de Parâmetros e recebe UID autenticado');
 assert.ok(ui.includes('Conectar Zoho Sheet')&&ui.includes('Consultar registros')&&ui.includes('Desconectar Zoho'));
 assert.ok(rules.includes('match /{document=**} {allow read,write: if false;}'),'Fallback Firestore security is deny-all');
 assert.ok(!rules.includes('flowtaskZohoConnections'),'Sensitive tokens must not be accessible through a specific public Firestore rule');
