@@ -189,7 +189,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
 
   const builtinGroups = new Set(['processes','payments','approvals','completed','archive']);
   for (const category of Array.from(new Set(stages.flatMap(s=>[s.sidebarGroup,...(s.sidebarGroups||[])]).filter((x):x is string=>Boolean(x)&&!builtinGroups.has(x!)&&x!.normalize('NFD').replace(/[\u0300-\u036f]/g,'').trim().toLowerCase()!=='concluido')))) {
-    navItems.splice(navItems.findIndex(item=>item.id==='reports'),0,{
+    navItems.splice(navItems.findIndex(item=>item.id==='simulation'),0,{
       id: `category:${encodeURIComponent(category)}` as NavView,
       label: category,
       icon: Layers,
