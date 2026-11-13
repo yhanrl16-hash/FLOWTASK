@@ -24,7 +24,7 @@ interface StageChangeModalProps {
     reason: string,
     comment: string,
     paymentDetails?: PaymentStageDetails
-  ) => boolean;
+  ) => Promise<boolean>;
 }
 
 export const StageChangeModal: React.FC<StageChangeModalProps> = ({
@@ -52,6 +52,7 @@ export const StageChangeModal: React.FC<StageChangeModalProps> = ({
     return stageTransitionSuggestion(initialStage,task);
   });
   const [error, setError] = useState('');
+  const [saving,setSaving]=useState(false);
   const [paymentDetails,setPaymentDetails]=useState<PaymentStageDetails>({
     paymentDate:task.paymentDate||'',
     paymentProcessNumber:task.paymentProcessNumber||'',
@@ -61,8 +62,9 @@ export const StageChangeModal: React.FC<StageChangeModalProps> = ({
   const requestPaymentDetails=needsPaymentStageDetails(task.currentStageId,nextStageObj);
   const nextHasSla = !isStageAfterApproval(selectedStageId, stages) && !isTaskClosed(selectedStageId, stages);
 
-  const handleSubmit = (e: React.FormEvent) => {
+  const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    if(saving)return;
     if(!selectedStageId||selectedStageId===task.currentStageId||!nextStageObj){
       setError('Escolha uma etapa de destino diferente da etapa atual.');
       return;
@@ -75,13 +77,20 @@ export const StageChangeModal: React.FC<StageChangeModalProps> = ({
       const validationError=validatePaymentStageDetails(paymentDetails);
       if(validationError){setError(validationError);return;}
     }
-    const confirmed=onConfirmStageChange(
-      selectedStageId,
-      comment.trim(),
-      comment.trim(),
-      requestPaymentDetails?paymentDetails:undefined
-    );
-    if(confirmed)onClose();
+    setError('');
+    setSaving(true);
+    try {
+      const confirmed=await onConfirmStageChange(
+        selectedStageId,
+        comment.trim(),
+        comment.trim(),
+        requestPaymentDetails?paymentDetails:undefined
+      );
+      if(confirmed)onClose();
+      else setError('O Firestore não confirmou a mudança de etapa. A etapa anterior foi preservada. Confira o aviso de sincronização e tente novamente.');
+    } catch(error){
+      setError('Falha ao confirmar a etapa: '+(error instanceof Error?error.message:String(error)));
+    } finally {setSaving(false);}
   };
 
   return (
@@ -103,6 +112,7 @@ export const StageChangeModal: React.FC<StageChangeModalProps> = ({
           </div>
           <button
             onClick={onClose}
+            disabled={saving}
             className="p-1.5 rounded-lg text-slate-400 hover:text-white hover:bg-slate-800 transition cursor-pointer"
           >
             <X className="w-5 h-5" />
@@ -205,15 +215,17 @@ export const StageChangeModal: React.FC<StageChangeModalProps> = ({
               <button
                 type="button"
                 onClick={onClose}
+                disabled={saving}
                 className="px-3.5 py-2 text-xs font-semibold text-slate-600 hover:text-slate-900 cursor-pointer"
               >
                 Cancelar
               </button>
               <button
                 type="submit"
+                disabled={saving}
                 className="px-5 py-2 text-xs font-bold bg-indigo-600 hover:bg-indigo-700 text-white rounded-lg shadow-md transition active:scale-95 cursor-pointer"
               >
-                {nextHasSla ? 'Confirmar Transição & Iniciar SLA' : 'Confirmar Transição & Registrar Tempo'}
+                {saving?'Confirmando no Firestore…':nextHasSla ? 'Confirmar Transição & Iniciar SLA' : 'Confirmar Transição & Registrar Tempo'}
               </button>
             </div>
           </div>
