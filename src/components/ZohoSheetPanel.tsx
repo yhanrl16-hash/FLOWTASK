@@ -66,6 +66,7 @@ export function ZohoSheetPanel({tasks=[],stages=[],currentUserId}:{tasks?:Proces
   }catch(e){setSharedError(e instanceof Error?e.message:'Falha ao carregar vínculos Zoho.');}
  },error=>{setSharedError('Falha ao carregar as configurações compartilhadas: '+error.message);}),[activeCategory,editDirty,targetDirty]);
  const selectCategory=(category:string)=>{
+  if((editDirty||targetDirty)&&!window.confirm('Há configurações Zoho não salvas. Deseja mudar de categoria e descartar essas alterações?'))return;
   setActiveCategory(category);
   setEditDirty(false);setTargetDirty(false);
   setEditSetting(getZohoEditSetting(category));
@@ -93,10 +94,8 @@ export function ZohoSheetPanel({tasks=[],stages=[],currentUserId}:{tasks?:Proces
   if(!sharedReady||sharedError)return;
   setBusy(true);
   try{
-   if(editSetting.enabled&&!targets.some(x=>x.category===activeCategory))
-    throw Error('Salve primeiro a planilha Zoho vinculada a esta categoria.');
-   if(editSetting.enabled&&status!=='connected')
-    throw Error('Conecte a Zoho para ativar a sincronização automática de edições.');
+   // Salvar mapeamentos não depende da disponibilidade atual do OAuth ou da planilha.
+   // A transmissão ainda exige vínculo, autenticação e Chave exclusiva na Zoho.
    const invalid=Object.values(editSetting.columns).find(name=>name&&!permittedZohoColumn(name));
    if(invalid)throw Error('A coluna '+invalid+' é protegida ou inválida.');
    const setting={...editSetting,category:activeCategory,
@@ -105,7 +104,7 @@ export function ZohoSheetPanel({tasks=[],stages=[],currentUserId}:{tasks?:Proces
    const target=savedTarget?{...savedTarget,headerRow:savedTarget.headerRow||2,statusColumn:savedTarget.statusColumn||'STATUS DO PROCESSO'}:null;
    await saveSharedZohoConfig({category:activeCategory as 'Distrato Unilateral'|'Distrato Bilateral'|'Acordo Jurídico',target,setting},currentUserId);
    saveZohoEditSetting(setting);setEditSetting(setting);setEditDirty(false);
-   setError('');setMessage('Mapeamento de '+activeCategory+' confirmado no Firestore. Conexões OAuth permanecem individuais.');
+   setError('');setMessage('Mapeamento de '+activeCategory+' confirmado no Firestore.'+(editSetting.enabled&&(!target||status!=='connected')?' Sincronização configurada, porém pendente de vínculo e/ou autorização OAuth. Nenhum envio foi iniciado.':' Conexões OAuth permanecem individuais.'));
   }catch(e){setError(e instanceof Error?e.message:'Não foi possível salvar a configuração compartilhada.');}
   finally{setBusy(false);}
  };
@@ -306,6 +305,7 @@ export function ZohoSheetPanel({tasks=[],stages=[],currentUserId}:{tasks?:Proces
      <h4 className="font-bold text-base">Sincronização automática de alterações — Sistema Corrente</h4>
      <p className="text-xs leading-5">Ao salvar qualquer alteração de processo, o FLOWTASK localiza a linha por <strong>Chave = Obra + Venda</strong> e escreve apenas os campos que você mapear aqui, depois que o Firestore confirmar o salvamento. A mudança de etapa também é sincronizada na coluna de status configurada. Nunca substitui linhas inteiras nem cria novas vendas.</p>
     </div>
+    {(editDirty||targetDirty)&&<p role="status" className="rounded border border-amber-300 bg-amber-50 p-2 text-xs font-semibold text-amber-950">Alterações não salvas. Clique em Salvar vínculo ou Salvar configuração de sincronização para confirmar no Firestore.</p>}
     <label className="inline-flex items-center gap-2 text-sm font-bold">
      <input type="checkbox" checked={editSetting.enabled} onChange={e=>{setEditDirty(true);setEditSetting(prev=>({...prev,enabled:e.target.checked}));}}/>
      Ativar edição automática na Zoho para {activeCategory}
