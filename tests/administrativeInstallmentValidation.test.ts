@@ -36,7 +36,8 @@ assert.ok(!createModal.includes('Informe a data da foto da vistoria antes de cad
 assert.ok(createModal.includes('formatDuplicateProcessMessage'),'Proteção contra processos duplicados preservada');
 assert.ok(createModal.includes('const duplicateCandidates=findDuplicateProcesses('),'Proteção de duplicidade por Obra + Venda deve continuar ativa mesmo sem consulta externa');
 assert.ok(createModal.includes("'Conferência da planilha': lookupConfirmed ? 'Confirmada' : 'Pendente'"),'Sem confirmação não atribuir identidade de planilha nem gravar Zoho automaticamente');
-assert.ok(createModal.includes('Os abatimentos excedem a base do distrato'),'Proteção do cálculo financeiro preservada');
+assert.ok(createModal.includes('validateRetentionBreakdown(retentionPct,retentionEntries)'),'Proteção dos percentuais de retenção preservada');
+assert.ok(createModal.includes('distratoTotals.totalToReceive'),'O cadastro utiliza o total canônico de restituição');
 assert.ok(fieldsView.includes('Pendência para conferência (não impede o cadastro)'),'Pendência visível sem bloquear');
 assert.ok(fieldsView.includes('role="status"'),'A pendência deve ser informativa');
 assert.ok(!fieldsView.includes("número da parcela'} required"),'Linha administrativa parcialmente preenchida não gera bloqueio HTML');
