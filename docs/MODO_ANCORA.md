@@ -122,3 +122,6 @@ A paleta de notas passa de seis para dezoito cores pastéis, preservando as seis
 ## ADMIN-SAVE-CHANGED-FIELDS — confirmação de alterações reais após conciliação (13/11/2026)
 
 Na confirmação de Cancelamento ADM e Revisão, comparar apenas os campos administrativos editados na tentativa com o retorno da transação Firestore, permitindo preservar campos não editados alterados por outra sessão; divergência em campo editado, falta de documento e rejeição de permissão continuam sem sucesso. Erro anterior da base compartilhada não pode impedir outra tentativa autenticada quando a conexão ainda está pronta. Manter o rascunho até confirmação e avisos de falha. Arquivos: `src/App.tsx`, `src/utils/adminSaveConfirmation.ts`; testes `tests/adminSaveConfirmation.test.ts` e `tests/reviewSaveAcknowledgement.test.mjs`. Não presumir que uma falha real de regras Firestore está resolvida sem o código de erro e teste autenticado.
+
+### Complemento ADMIN-SAVE-CHANGED-FIELDS — diagnóstico de erro (13/11/2026)
+Se a transação Firestore lançar erro, propagar a mensagem ao formulário de Cancelamento ADM/Revisão, mantendo o rascunho e a notificação geral; não converter falha em sucesso nem mascarar permissão negada ou conflito. `src/App.tsx`; teste `tests/reviewSaveAcknowledgement.test.mjs`.
