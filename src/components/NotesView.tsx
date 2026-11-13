@@ -78,13 +78,21 @@ export function NoteCard({note,onChange,onDelete}:{
   <textarea aria-label="Conteúdo da nota" placeholder="Escreva sua anotação..." value={note.content}
    onChange={e=>onChange({content:e.target.value})} rows={5} maxLength={10000}
    className="ft-note-content w-full flex-1 resize-y border-none bg-transparent text-sm outline-none placeholder:text-slate-600"/>
-  <div className="flex flex-wrap items-center gap-2" aria-label="Cores da nota">
-   {colors.map(c=><button key={c.value} type="button" title={c.name}
-    aria-label={'Cor '+c.name} aria-pressed={validColor(note.color)===c.value}
-    onClick={()=>onChange({color:c.value})}
-    className={'h-6 w-6 rounded-full border border-black/20 '+(validColor(note.color)===c.value?'ring-2 ring-slate-800 ring-offset-2':'')}
-    style={{backgroundColor:c.value}}/>)}
-  </div>
+  <details className="ft-note-color-details min-w-0 rounded-lg border border-black/15 bg-white/25">
+   <summary className="flex cursor-pointer list-none items-center gap-2 rounded-lg px-3 py-2 text-xs font-semibold text-slate-900 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-indigo-700 [&::-webkit-details-marker]:hidden">
+    <span className="inline-block h-4 w-4 shrink-0 rounded-full border border-black/25" style={{backgroundColor:validColor(note.color)}} aria-hidden="true"/>
+    <span className="flex-1">Cor da nota</span>
+    <span className="text-[11px] font-medium text-slate-700">{colors.find(c=>c.value===validColor(note.color))?.name}</span>
+    <span className="text-slate-700" aria-hidden="true">▾</span>
+   </summary>
+   <div className="flex flex-wrap items-center gap-2 border-t border-black/10 px-3 py-3" role="group" aria-label="Cores da nota">
+    {colors.map(c=><button key={c.value} type="button" title={c.name}
+     aria-label={'Cor '+c.name} aria-pressed={validColor(note.color)===c.value}
+     onClick={()=>onChange({color:c.value})}
+     className={'h-7 w-7 shrink-0 rounded-full border border-black/25 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-indigo-700 '+(validColor(note.color)===c.value?'ring-2 ring-slate-800 ring-offset-2':'')}
+     style={{backgroundColor:c.value}}/>)}
+   </div>
+  </details>
   <p className="ft-note-last-edit mt-auto text-xs font-medium text-slate-800" aria-label="Informações da última alteração">{noteLastEditLabel(note)}</p>
  </article>;
 }
