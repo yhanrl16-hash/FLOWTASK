@@ -699,7 +699,7 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
       </div>
 
       {/* SEÇÃO DE PROCESSOS ARQUIVADOS & REMESSA PARA ARQUIVO GERAL E FINANCEIRO */}
-      <div className="bg-white p-5 rounded-xl border border-slate-200 shadow-xs space-y-4">
+      <div className="ft-report-archive bg-white p-5 rounded-xl border border-slate-200 shadow-xs space-y-4">
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-slate-100 pb-3">
           <div>
             <h3 className="text-sm font-bold text-slate-900 flex items-center gap-2">
@@ -722,7 +722,7 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
 
         {tasks.filter((t) => t.isArchived || Boolean(t.remittances?.length)).length > 0 ? (
           <div className="overflow-x-auto">
-            <table className="w-full text-left text-xs border-collapse">
+            <table className="ft-report-archive-table w-full text-left text-xs border-collapse">
               <thead>
                 <tr className="bg-purple-50/50 border-b border-purple-100 text-purple-900 font-bold uppercase text-[10px]">
                   <th className="py-2.5 px-3">Processo</th>
