@@ -304,6 +304,19 @@ export function App() {
           JSON.stringify(candidate.adminCancellationData?.conferenceData||null));
         const committed=await saveSharedProcess(candidate,existing,currentUser.name,baseForReview);
         // Somente a confirmação transacional do Firestore libera o feedback de sucesso ADM.
+        if(adminSaveWaiters.current.has(candidate.id)){
+          const confirmed=Boolean(committed&&adminSaveWaiters.current.get(candidate.id)?.some(waiter=>
+            waiter.expected===JSON.stringify(committed.adminCancellationData||null)));
+          setNotifications(prev=>[{
+            id:'admin-save-'+candidate.id+'-'+Date.now(),taskId:candidate.id,
+            processNumber:candidate.processNumber,type:'stage_change',
+            title:confirmed?'Dados administrativos salvos':'Dados administrativos requerem conferência',
+            message:confirmed
+              ?'O Firestore confirmou a gravação dos dados administrativos do processo '+candidate.processNumber+'.'
+              :'O Firestore concluiu uma gravação, mas houve divergência na conciliação dos dados administrativos. Confira os campos antes de continuar.',
+            createdAt:new Date().toISOString(),read:false,severity:confirmed?'success':'warning',
+          },...prev]);
+        }
         resolveAdminSave(candidate.id,committed||null);
         if(committed){
           pendingProcessBases.current.set(task.id,committed);
@@ -398,6 +411,13 @@ export function App() {
           }
         }
       }).catch(err=>{
+        if(adminSaveWaiters.current.has(task.id))setNotifications(prev=>[{
+          id:'admin-save-failed-'+task.id+'-'+Date.now(),taskId:task.id,
+          processNumber:task.processNumber,type:'stage_change',
+          title:'Falha ao salvar dados administrativos',
+          message:'O Firestore não confirmou a gravação administrativa. Confira permissões e erro de sincronização; não descarte os campos digitados.',
+          createdAt:new Date().toISOString(),read:false,severity:'warning'
+        },...prev]);
         resolveAdminSave(task.id,null);
         const reviewAttempted=JSON.stringify(pendingProcessBases.current.get(task.id)?.adminCancellationData?.conferenceData||null)!==
           JSON.stringify(pendingProcessWrites.current.get(task.id)?.adminCancellationData?.conferenceData||null);
