@@ -403,6 +403,13 @@ export function App() {
                 createdAt:new Date().toISOString(),read:false,severity:'warning'},...prev]);
             });
             zohoWriteQueues.current.set(task.id,zohoJob);
+          }else{
+            // Uma tentativa anteriormente bloqueada pelo Firestore não pode
+            // continuar aparecendo como pendência depois de uma gravação válida.
+            setZohoSyncStatus(prev=>prev[candidate.id]?.state==='blocked'
+              ?{...prev,[candidate.id]:{state:'not-configured',
+                message:'Firestore confirmado. Nenhuma alteração exige sincronização Zoho nesta operação.'}}
+              :prev);
           }
         }
         if(pendingProcessWrites.current.get(task.id)===candidate){
