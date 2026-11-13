@@ -5,15 +5,16 @@ const modal=readFileSync('src/components/ProcessDetailModal.tsx','utf8');
 const overview=readFileSync('src/components/ProcessOverviewTab.tsx','utf8');
 const client=readFileSync('src/components/ProcessClientTab.tsx','utf8');
 
-const area=modal.slice(modal.indexOf("{activeTab === 'resumo' &&"),modal.indexOf("{activeTab === 'maintenance' &&"));
+// A aba Resumo reúne dados do cliente e painel operacional no mesmo lugar.
+const area=modal.slice(modal.indexOf("{visibleTab === 'resumo' &&"),modal.indexOf("{activeTab === 'maintenance' &&"));
 assert.ok(area.includes('<ProcessOverviewTab'),'Resumo deve apresentar painel operacional próprio');
-assert.ok(area.includes('<ProcessClientTab'),'Dados do cliente devem apresentar cadastro próprio');
-assert.ok(!area.includes("activeTab === 'resumo' || activeTab === 'cliente'"),'Abas não compartilham o mesmo conteúdo');
-assert.ok(!area.includes('<WorkflowParticipantAssignments'),'Equipe não deve duplicar por abas');
-assert.ok(!area.includes('<ProcessStandardCommentCard'),'Gerador de comentários deve aparecer somente em aba própria');
-assert.ok(!area.includes('<ProcessCustomFields'),'Campos cadastrais devem ficar no painel do cliente');
-assert.ok(!area.includes('formatCpfCnpj'),'Documentos pessoais não são repetidos em resumo e cliente');
-assert.ok(!area.includes('CLI-0000'),'Identificador fictício não pode ser exibido como dado real');
+assert.ok(area.includes('<ProcessClientTab'),'Resumo deve incluir dados do cliente sem tela duplicada');
+assert.equal((area.match(/<ProcessClientTab/g)||[]).length,1,'Cadastro aparece uma única vez');
+assert.ok(!area.includes('<WorkflowParticipantAssignments'),'Equipe é gerenciada dentro do Resumo operacional');
+assert.ok(!area.includes('<ProcessStandardCommentCard'),'Gerador de comentários não deve duplicar no Resumo');
+assert.ok(!area.includes('<ProcessCustomFields'),'Campos cadastrais pertencem ao painel do cliente');
+assert.ok(!area.includes('formatCpfCnpj'),'Documentos pessoais não são duplicados no modal');
+assert.ok(!area.includes('CLI-0000'),'Não inventar identificação de cliente');
 
 for(const label of ['Etapa atual','Prioridade','Responsável atual','Abertura','Previsão de conclusão','Departamento','Descrição e instruções','Última movimentação'])
  assert.ok(overview.includes(label),'Resumo operacional deve conter '+label);
