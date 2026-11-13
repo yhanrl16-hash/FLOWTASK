@@ -86,6 +86,7 @@ import {collectFormCharges,exportAdministrativeCostsFormPDF} from '../utils/admi
 import { ProcessOverviewTab } from './ProcessOverviewTab';
 import { ProcessClientTab } from './ProcessClientTab';
 import {canDeleteProcessComment,deleteProcessComment} from '../utils/deleteProcessComment';
+import {canEditProcess} from '../services/accessPolicy';
 import {COMMISSION_SALE_CANCELLATION_OBSERVATION,COMMISSION_SALE_CANCELLATION_PREFIX,hasCommissionSaleCancellationObservation,shouldShowCommissionObservationInStage} from '../utils/commissionSaleCancellationObservation';
 
 interface ProcessDetailModalProps {
