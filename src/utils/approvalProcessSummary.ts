@@ -2,7 +2,7 @@ import type {ProcessTask} from '../types';
 
 /** Resumo textual, sem informações financeiras ou caminhos presumidos. */
 const upper=(value:unknown)=>String(value??'').trim().toLocaleUpperCase('pt-BR');
-const pathKeys=new Set(['CAMINHO','CAMINHO DA PASTA','CAMINHO DO PROCESSO','PASTA DO PROCESSO','DIRETÓRIO DO PROCESSO','DIRETORIO DO PROCESSO','CAMINHO REDE']);
+const pathKeys=new Set(['CAMINHO','CAMINHO DA PASTA','CAMINHO DO PROCESSO','PASTA DO PROCESSO','DIRETORIO DO PROCESSO','CAMINHO REDE']);
 const normalize=(value:string)=>upper(value).normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/\s+/g,' ');
 export function registeredProcessFolder(task:Pick<ProcessTask,'customFields'|'customFieldLabels'>):string{
  for(const [key,value] of Object.entries(task.customFields||{})){
