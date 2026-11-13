@@ -584,7 +584,7 @@ export const EditProcessModal: React.FC<EditProcessModalProps> = ({
       details: `Edição efetuada por ${currentUser.name}`,
     };
 
-    if(finalSummary.provisioned<0){setError('Os abatimentos excedem a base do distrato. Revise o Provisionado antes de salvar.');return;}
+    // Preservar saldo negativo calculado, sem bloquear a edição do processo.
 
     const updatedTask: ProcessTask = {
       ...task,
