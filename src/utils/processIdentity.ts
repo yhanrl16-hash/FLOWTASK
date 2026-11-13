@@ -2,9 +2,23 @@ import type {ProcessTask} from '../types';
 import {findCompanyWork} from '../services/companyWorks';
 import {repairTextEncoding} from './textEncoding';
 const text=(value:unknown)=>repairTextEncoding(String(value||'')).trim().replace(/\s+/g,' ').toUpperCase();
-export function standardTaskName(task:Pick<ProcessTask,'clientId'|'clientName'|'quadra'|'lote'|'companySpe'|'enterprise'>):string{
- const company=text(task.companySpe||findCompanyWork(task.enterprise||'','workCode')?.company||task.enterprise).replace(/\s+LTDA\.?$/,'');
- return [task.clientId&&`ID: ${text(task.clientId)}`,text(task.clientName),[task.quadra&&`QD ${text(task.quadra)}`,task.lote&&`LT ${text(task.lote)}`].filter(Boolean).join(' '),company].filter(Boolean).join(' - ');
+/** Venda integra o rótulo da tarefa, sem modificar o ID canônico no Firestore. */
+export const taskSaleNumber=(task:Pick<ProcessTask,'customFields'>):string=>
+ String(task.customFields?.['Venda']??'').trim();
+
+/** Preserva nomes manuais e evita repetir o número da venda já exibido. */
+export function taskNameWithSale(task:Pick<ProcessTask,'taskName'|'customFields'>):string{
+ const name=task.taskName?.trim()||'Tarefa sem nome';
+ const sale=taskSaleNumber(task);
+ if(!sale)return name;
+ if(name.toUpperCase().includes('VENDA: '+sale.toUpperCase()))return name;
+ const match=name.match(/^(ID:\\s*[^-]+)(\\s*-\\s*|$)/i);
+ if(match)return match[1].trim()+' - VENDA: '+sale+(match[2].trim()? ' - '+name.slice(match[0].length):'');
+ return name+' - VENDA: '+sale;
+}
+export function standardTaskName(task:Pick<ProcessTask,'clientId'|'clientName'|'quadra'|'lote'|'companySpe'|'enterprise'> & Partial<Pick<ProcessTask,'customFields'>>):string{
+ const company=text(task.companySpe||findCompanyWork(task.enterprise||'','workCode')?.company||task.enterprise).replace(/\\s+LTDA\\.?$/,'');
+ return [task.clientId&&`ID: ${text(task.clientId)}`,taskSaleNumber(task)&&`VENDA: ${text(taskSaleNumber(task))}`,text(task.clientName),[task.quadra&&`QD ${text(task.quadra)}`,task.lote&&`LT ${text(task.lote)}`].filter(Boolean).join(' - ');
 }
 export const officialProcessNumber=(value:string)=>{const match=value.trim().toUpperCase().match(/^PROC-\d{4}-(\d{4,})$/);return !!match&&Number.isSafeInteger(Number(match[1]))&&Number(match[1])>0;};
 export function sequenceMaximum(tasks:Pick<ProcessTask,'processNumber'>[],year:number):number{
