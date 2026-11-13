@@ -37,6 +37,17 @@ const retry=createFieldPublisher(async()=>{if(++attempts===1)throw Error('denied
 retry.set('clientName');for(let i=0;i<8;i++)await Promise.resolve();assert.equal(failed,true);
 retry.set('clientName');for(let i=0;i<8;i++)await Promise.resolve();assert.equal(failed,false);
 
+const service=readFileSync('src/services/fieldPresence.ts','utf8');
+assert.match(service,/let sessionCreated=false/,'A sessão deve começar como não criada');
+assert.match(service,/if\(!sessionCreated \|\| !ownsSession\(\)\)return/,'Nunca excluir uma sessão ausente ou de outra conta');
+assert.match(service,/await setDoc\(session,/,'A criação continua autenticada no Firestore');
+assert.match(service,/sessionCreated=true/,'Somente confirmação da criação habilita exclusão');
+assert.match(service,/await deleteDoc\(session\)/,'A presença confirmada é limpa ao sair');
+assert.match(service,/setReadError\(fieldPresenceErrorMessage\(error\)\)/,'Diferenciar erros de leitura sem expor credenciais');
+assert.match(service,/setRetryAttempt\(attempt => attempt\+1\)/,'Permitir nova inscrição após erro terminal');
+const scope=readFileSync('src/components/CollaborativeProcessScope.tsx','utf8');
+assert.match(scope,/Reconectar marcação/,'Oferecer reconexão na interface');
+assert.match(scope,/errorMessage/,'Mostrar diagnóstico no aviso');
 const rules=readFileSync('firestore.rules','utf8');
 const block=rules.slice(rules.indexOf('match /editingPresence/'),rules.indexOf('   allow get,list: if active();',rules.indexOf('match /editingPresence/')));
 assert.match(block,/d\.keys\(\)\.hasOnly\(\['uid','name','field','lastSeen','expiresAt'\]\)/);
