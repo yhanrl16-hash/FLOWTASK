@@ -175,6 +175,16 @@ service cloud.firestore {
     d.task.processNumber is string && d.task.processNumber.size()>0 &&
     d.updatedAt is string;
   }
+  // Atualização compatível com metadados legados já presentes no documento:
+  // nenhuma chave externa a task/updatedAt pode ser alterada ou removida.
+  // A criação mantém validProcess() e sua lista fechada de chaves.
+  function validProcessUpdate(d,id) {
+   return d.keys().hasAll(['task','updatedAt'])
+    && d.task is map && d.task.id==id
+    && d.task.processNumber is string && d.task.processNumber.size()>0
+    && d.updatedAt is string
+    && d.diff(resource.data).affectedKeys().hasOnly(['task','updatedAt']);
+  }
   // Operational references have no login or access role. Only an administrator may maintain them.
   match /flowtaskParticipants/{participantId} {
    function validParticipant(d){
@@ -359,7 +369,7 @@ service cloud.firestore {
    }
    allow get,list: if active();
    allow create: if processWriter('create') && validProcess(request.resource.data,processId);
-   allow update: if validProcess(request.resource.data,processId) &&
+   allow update: if validProcessUpdate(request.resource.data,processId) &&
     request.resource.data.task.id==resource.data.task.id &&
     (processWriter('edit') || (processWriter('transfer') && transferOnlyChange()));
    allow delete: if processWriter('delete');
