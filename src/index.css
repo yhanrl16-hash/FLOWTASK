@@ -2105,3 +2105,38 @@ body { margin: 0; }
 @media (prefers-reduced-motion:reduce) {
   .flowtask-app .ft-new-process-body .ft-new-process-neon { transition:none; }
 }
+
+
+/* Mosaico de notas: cartões em colunas responsivas com alturas independentes.
+   Os títulos, textos, cores e botões continuam no cartão canônico. */
+.flowtask-app .ft-notes-mosaic {
+  column-count:1;
+  column-gap:1rem;
+}
+.flowtask-app .ft-notes-mosaic > article.ft-color-note {
+  display:inline-flex;
+  width:100%;
+  min-width:0;
+  height:auto;
+  margin:0 0 1rem;
+  vertical-align:top;
+  break-inside:avoid;
+  -webkit-column-break-inside:avoid;
+  page-break-inside:avoid;
+}
+.flowtask-app .ft-notes-mosaic textarea.ft-note-content {
+  display:block;
+  flex:none;
+  min-height:7rem;
+  max-height:none !important;
+  height:auto;
+  overflow:hidden !important;
+  resize:none;
+  overflow-wrap:anywhere;
+}
+@media (min-width:640px) {
+  .flowtask-app .ft-notes-mosaic { column-count:2; }
+}
+@media (min-width:1280px) {
+  .flowtask-app .ft-notes-mosaic { column-count:3; }
+}
