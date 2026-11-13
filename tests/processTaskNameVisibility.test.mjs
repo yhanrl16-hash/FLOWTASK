@@ -13,13 +13,15 @@ assert.ok(detail.includes('Nome da tarefa: ${task.taskName') && detail.includes(
  'The task name must remain visible in the collapsed process panel');
 assert.ok(report.includes("...(taskName ? [`Nome da tarefa: ${taskName}`] : [])"),
  'The task name must appear in the PDF heading only when informed');
-assert.ok(report.includes("const taskName = task.taskName?.trim()"),
+assert.ok(report.includes("task.taskName?.trim() ? taskNameWithSale(task)"),
  'The task name must be trimmed before printing');
 assert.ok(!report.includes("'Nome da tarefa:', task.taskName?.trim() || ''"),
  'Do not duplicate the task name in the identification table');
 assert.ok(!report.includes("'Identificador (Processo):', task.processNumber"),
  'Do not print the process number twice in the report header and ID table');
-assert.ok(list.includes('{task.taskName}'), 'Keep the task name in the process list');
+assert.ok(list.includes('{taskNameWithSale(task)}'), 'Nome da tarefa na lista inclui Venda cadastrada');
+assert.ok(detail.includes('taskNameWithSale(task)'), 'Detalhe usa a identificação com Venda');
+assert.ok(report.includes('taskNameWithSale(task)'), 'Relatório PDF mostra Venda junto à tarefa');
 assert.ok(sidebar.includes('FlowtaskBrandMark') && login.includes('FlowtaskBrandMark'),
  'Login and authenticated sidebar must share the brand mark');
 assert.ok(mark.includes('flowtask-brand-animated'), 'Custom and default marks share animations');
