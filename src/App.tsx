@@ -1290,6 +1290,7 @@ export function App() {
       {processSyncPending>0&&!sharedError&&<div role="status" className="mx-3 mt-2 rounded border border-amber-200 bg-amber-50 px-3 py-2 text-xs text-amber-900">Sincronizando {processSyncPending} processo(s) com o Firestore. Aguarde a confirmação antes de fechar esta página.</div>}
       {sharedError&&<div role="alert" className="m-3 rounded border border-red-300 bg-red-50 p-3 text-sm text-red-800">{sharedError}</div>}
       {!sharedReady&&!sharedError&&<div className="m-3 rounded bg-blue-50 p-3 text-sm">Conectando à base compartilhada de processos…</div>}
+      {!sharedStagesReady&&<div role={sharedStagesError?'alert':'status'} className="m-3 rounded border border-sky-300 bg-blue-50 p-3 text-sm text-slate-900">{sharedStagesError||'Confirmando catálogo compartilhado de etapas no Firestore…'}</div>}
       
       <div className="flex-1 flex w-full pl-16 lg:pl-56">
         <Sidebar
@@ -1319,6 +1320,7 @@ export function App() {
           tasks={tasks}
           stages={stages}
           now={now}
+          processDataReady={sharedReady&&sharedStagesReady}
           onOpenGoogleSheets={currentUser.role === 'Administrador' ? () => setShowGoogleSheetsModal(true) : undefined}
           linkedSpreadsheetId={linkedSpreadsheetId}
           onEditBrandImage={()=>setShowBrandSettings(true)}
@@ -1387,7 +1389,12 @@ export function App() {
             />
           )}
 
-          {currentView === 'overdue' && (
+          {currentView === 'overdue' && (!sharedReady||!sharedStagesReady) && (
+            <div role={sharedError||sharedStagesError?'alert':'status'} className="rounded-xl border border-sky-500/60 bg-slate-900 p-5 text-sm text-white">
+              {sharedError||sharedStagesError||'Confirmando processos e etapas no Firestore. A lista de vencidos será exibida após a confirmação, sem mostrar zero provisório.'}
+            </div>
+          )}
+          {currentView === 'overdue' && sharedReady && sharedStagesReady && (
             <ProcessListView
               onForwardProcesses={canEditProcess(currentUser)?handleForwardProcesses:undefined}
               tasks={getOverdueProcesses(tasks,stages,now)}
