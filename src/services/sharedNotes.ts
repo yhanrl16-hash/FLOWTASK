@@ -6,7 +6,28 @@ export const LEGACY_NOTES_KEY='flowtask_calendar_notes_v1';
 export const NOTES_MIGRATION_PREFIX='flowtask_notes_migrated_uid_';
 export type UserNote={id:string;title:string;content:string;color:string;updatedAt:string;updatedById?:string;updatedByName?:string};
 export type NotePatch=Partial<Pick<UserNote,'title'|'content'|'color'>>;
-const COLORS=['#fde68a','#a7f3d0','#bfdbfe','#fbcfe8','#ddd6fe','#fed7aa'];
+/** Paleta única do frontend. Espelhar os hexadecimais em firestore.rules antes de publicar. */
+export const NOTE_COLORS=[
+ {name:'Amarelo',value:'#fde68a'},
+ {name:'Verde',value:'#a7f3d0'},
+ {name:'Azul',value:'#bfdbfe'},
+ {name:'Rosa',value:'#fbcfe8'},
+ {name:'Roxo',value:'#ddd6fe'},
+ {name:'Laranja',value:'#fed7aa'},
+ {name:'Céu',value:'#bae6fd'},
+ {name:'Turquesa',value:'#99f6e4'},
+ {name:'Limão',value:'#d9f99d'},
+ {name:'Ouro',value:'#fef08a'},
+ {name:'Lilás',value:'#f5d0fe'},
+ {name:'Coral',value:'#fecdd3'},
+ {name:'Menta',value:'#bbf7d0'},
+ {name:'Cinza',value:'#cbd5e1'},
+ {name:'Pêssego',value:'#fed7c3'},
+ {name:'Violeta',value:'#c4b5fd'},
+ {name:'Ciano',value:'#a5f3fc'},
+ {name:'Areia',value:'#e7e5e4'},
+] as const;
+const COLORS:readonly string[]=NOTE_COLORS.map(color=>color.value);
 const NOTES_COLLECTION='flowtaskSharedNotes';
 const ID_PATTERN=/^[A-Za-z0-9_-]{1,100}$/;
 const isNote=(value:unknown):value is UserNote=>{
