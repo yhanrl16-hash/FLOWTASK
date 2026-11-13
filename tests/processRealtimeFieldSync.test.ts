@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import {
- reconcileProcessFields,reconcileProcessComments,ProcessFieldConflictError,
+ reconcileProcessFields,reconcileProcessComments,reconcileProcessWorkflowEntries,ProcessFieldConflictError,
 } from '../src/utils/processFieldReconciliation';
 
 const original={
@@ -49,6 +49,35 @@ assert.deepEqual(reconcileProcessComments(priorComments,localComments,remoteComm
 assert.deepEqual(reconcileProcessComments(priorComments,localComments,remoteComments,['c1']).map(x=>x.id),
  ['c2','c3'],'Exclusões explícitas continuam respeitadas');
 
+// Etapas e transferências concorrentes devem preservar histórico por ID.
+const priorHistory=[{id:'h0',reason:'Processo cadastrado'}];
+const editedHistory=[{id:'h2',reason:'Encaminhado para assinatura'},...priorHistory];
+const serverHistory=[{id:'h1',reason:'Responsável transferido'},...priorHistory];
+const mergedHistory=reconcileProcessWorkflowEntries(priorHistory,editedHistory,serverHistory,'history');
+assert.deepEqual(mergedHistory.map(row=>row.id),['h2','h0','h1'],
+ 'Histórico de outra sessão é mantido sem impedir novo registro da etapa');
+assert.equal(mergedHistory[2].reason,'Responsável transferido');
+assert.throws(()=>reconcileProcessWorkflowEntries(priorHistory,[],serverHistory,'history'),
+ /CONFLITO DE SINCRONIZAÇÃO/,'Histórico já gravado não pode ser apagado');
+assert.throws(()=>reconcileProcessWorkflowEntries(priorHistory,
+ [{id:'h0',reason:'Alterado'}],serverHistory,'history'),
+ /CONFLITO DE SINCRONIZAÇÃO/,'Histórico antigo não deve ser reescrito');
+assert.throws(()=>reconcileProcessWorkflowEntries(priorHistory,
+ [{id:'h2',reason:'Local'},...priorHistory],
+ [{id:'h2',reason:'Servidor'},...priorHistory],'history'),
+ /CONFLITO DE SINCRONIZAÇÃO/,'Colisão de ID precisa bloquear');
+
+const baseTimers=[{id:'t0',status:'em_andamento',elapsedMs:0}];
+const editedTimers=[{id:'t0',status:'concluido_no_prazo',elapsedMs:100},{id:'t2',status:'em_andamento',elapsedMs:0}];
+const serverTimers=[...baseTimers,{id:'t1',status:'concluido_no_prazo',elapsedMs:20}];
+const mergedTimers=reconcileProcessWorkflowEntries(baseTimers,editedTimers,serverTimers,'timers');
+assert.deepEqual(mergedTimers.map(row=>row.id),['t0','t1','t2']);
+assert.equal(mergedTimers[0].status,'concluido_no_prazo');
+assert.equal(mergedTimers[1].elapsedMs,20);
+assert.throws(()=>reconcileProcessWorkflowEntries(baseTimers,editedTimers,
+ [{id:'t0',status:'concluido_com_atraso',elapsedMs:80}],'timers'),
+ /CONFLITO DE SINCRONIZAÇÃO/,'Dois encerramentos diferentes do mesmo timer exigem revisão');
+
 const modal=readFileSync('src/components/ProcessDetailModal.tsx','utf8');
 const adminView=readFileSync('src/components/CancelamentoAdminTab.tsx','utf8');
 const service=readFileSync('src/services/sharedProcesses.ts','utf8');
@@ -58,8 +87,12 @@ assert.match(modal,/key=\{`admin:\$\{task\.id\}:\$\{adminDraftSourceVersion\(tas
 assert.match(modal,/key=\{`distrato:\$\{task\.id\}:\$\{adminDraftSourceVersion\(undefined,task\.distratoData\)\}`\}/);
 assert.match(adminView,/onUpdateAdminCancellation\(\{\.\.\.\(task\.adminCancellationData \|\| initial\),conferenceData\}\)/,
  'Salvar a revisão não pode trazer valores financeiros antigos');
-assert.match(service,/reconcileProcessFields\(baseline,payload\.task,current\)/,
+assert.match(service,/reconcileProcessFields\(baseline,editingPayload,current\)/,
  'Gravação deve ser reconciliada dentro da transação Firestore');
+assert.ok(service.includes('reconcileProcessWorkflowEntries(baseline.history||[]'),
+ 'Histórico deve ser conciliado por evento dentro da transação');
+assert.ok(service.includes('reconcileProcessWorkflowEntries(baseline.timers||[]'),
+ 'Timers devem ser conciliados por evento dentro da transação');
 assert.match(app,/pendingProcessBases\.current\.get\(task\.id\)/,
  'Base da edição deve ser preservada até a confirmação da escrita');
 assert.match(app,/remoteBaseline\.current\.set\(task\.id,JSON\.stringify\(committed\)\)/,
