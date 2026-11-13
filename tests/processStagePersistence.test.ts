@@ -46,10 +46,31 @@ const edited={...baseline,clientName:'Titular editado'};
 const onServer={...baseline,currentStageId:'approval-02'};
 assert.equal(reconcileProcessFields(baseline,edited,onServer).currentStageId,'approval-02');
 
+// O botão não pode fechar o modal após apenas atualizar o React.
+const stageModal=readFileSync('src/components/StageChangeModal.tsx','utf8');
+const sharedService=readFileSync('src/services/sharedProcesses.ts','utf8');
+assert.ok(stageModal.includes('const confirmed=await onConfirmStageChange('),
+ 'A transição só confirma após aguardar a gravação');
+assert.ok(stageModal.includes('if(confirmed)onClose();'),
+ 'O modal não fecha quando o Firestore rejeita a movimentação');
+assert.ok(stageModal.includes("setSaving(true)"),'Bloquear duplo clique durante a transação');
+assert.ok(stageModal.includes('O Firestore não confirmou a mudança de etapa'),
+ 'Falhas precisam permanecer visíveis ao operador');
+assert.ok(sharedService.includes("current.currentStageId!==baseline.currentStageId"),
+ 'A origem da etapa deve ser verificada dentro da transação');
+assert.ok(sharedService.includes('throw new Error(\'A etapa mudou em outra sessão.'),
+ 'Conflito concorrente não pode movimentar processo');
 const sync=readFileSync('src/services/safeSheetSync.ts','utf8');
 const app=readFileSync('src/App.tsx','utf8');
 assert.ok(sync.includes('const canonical=merged.map(task=>'), 'Reconciliar antes de exportar ou retornar dados da planilha');
 assert.ok(sync.includes('syncAllTasksToSpreadsheet(token, sheetId, canonical, stages)'), 'Exportar somente a etapa operacional canônica');
 assert.ok(app.includes('latest?preserveFirestoreWorkflowState(latest,row):row'), 'Proteger etapa que mudou enquanto a consulta externa estava em andamento');
 assert.ok(app.includes('remoteBaseline.current=new Map(remote.map'), 'Firestore continua sendo fonte da lista compartilhada');
+assert.ok(app.includes('const committed=await saveSharedProcess(updatedTask,true,currentUser.name,task)'),
+ 'Etapa e comentário devem ser gravados diretamente na transação Firestore');
+assert.ok(app.includes('if(committed.currentStageId!==newStageId)'),
+ 'Etapa recebida da transação deve corresponder ao destino');
+assert.ok(app.includes('setTasks(previous=>previous.map(row=>row.id===task.id?committed:row))'),
+ 'Renderizar somente o estado confirmado da transação');
+
 console.log('Etapas: atualizações e recarregamentos preservam etapa, timers, histórico e aprovações do Firestore.');
