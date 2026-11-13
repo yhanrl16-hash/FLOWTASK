@@ -229,7 +229,7 @@ interface CancelamentoAdminTabProps {
   onUpdateAdminCancellation?: (
     data: AdministrativeCancellationData,
     updatedTaskPartial?: Partial<ProcessTask>
-  ) => boolean | void;
+  ) => Promise<boolean>;
   canEdit?: boolean;
   onInsertCommentIntoTask?: (commentText: string) => void;
   onNavigateToSource?: (tab:FinancialSourceTab)=>void;
@@ -416,6 +416,8 @@ export const CancelamentoAdminTab: React.FC<CancelamentoAdminTabProps> = ({
   const [openBlocksSection, setOpenBlocksSection] = useSessionDraftState(userId,draftScope,'openBlocksSection',true);
 
   const [savedSuccess, setSavedSuccess] = useState(false);
+  const [savingAdmin,setSavingAdmin]=useState(false);
+  const [saveAdminError,setSaveAdminError]=useState('');
 
   // Detecção de Empreendimentos de Araguaína
   const isAraguaina = Boolean(
@@ -574,8 +576,10 @@ export const CancelamentoAdminTab: React.FC<CancelamentoAdminTabProps> = ({
     }
   };
 
-  const handleSave = () => {
-    if (!onUpdateAdminCancellation || (mode==='admin' && invalidRefund)) return;
+  const handleSave = async () => {
+    if (!onUpdateAdminCancellation || !canEdit || savingAdmin) return;
+    setSavingAdmin(true);setSaveAdminError('');setSavedSuccess(false);
+    try{
 
     const conferenceData: AdminConferenceData = {
       documents: conferenceDocs.map(doc => doc.id === 'doc-10' && !hasCartorioReturn ? {...doc,checked:false} : doc),
@@ -594,11 +598,9 @@ export const CancelamentoAdminTab: React.FC<CancelamentoAdminTabProps> = ({
     if(mode==='review'){
       // Revisão independente: manter TODOS os valores financeiros do último processo
       // recebido por props, mesmo se Simulação ou outra sessão os alterou após abrir a aba.
-      const accepted=onUpdateAdminCancellation({...(task.adminCancellationData || initial),conferenceData});
-      if(accepted===false)return;
-      // A atualização local não é confirmação de persistência.
-      // O feedback definitivo ocorre após o retorno do Firestore no App.
-      setSavedSuccess(false);
+      const confirmed=await onUpdateAdminCancellation({...(task.adminCancellationData || initial),conferenceData});
+      if(!confirmed){setSaveAdminError('O Firestore não confirmou a revisão. As alterações foram preservadas neste formulário. Confira permissões e sincronização.');return;}
+      setSavedSuccess(true);
       return;
     }
 
@@ -648,10 +650,13 @@ export const CancelamentoAdminTab: React.FC<CancelamentoAdminTabProps> = ({
       iptuOriginalPeriodAmount,iptuOriginalPeriodAsOf,saleDate,calculationDate,
       forwardingStatusText,
     };
-    onUpdateAdminCancellation(data, { sublote, paymentAllocations, ...legacyProvisionedPayment(paymentAllocations) });
+    const confirmed=await onUpdateAdminCancellation(data, { sublote, paymentAllocations, ...legacyProvisionedPayment(paymentAllocations) });
+    if(!confirmed){setSaveAdminError('O Firestore não confirmou os dados administrativos. As alterações continuam neste formulário. Confira o aviso de sincronização.');return;}
     clearSessionDraftScope(userId,draftScope);
     setSavedSuccess(true);
-    setTimeout(() => setSavedSuccess(false), 3000);
+  }catch(error){
+    setSaveAdminError('Falha ao salvar os dados administrativos: '+(error instanceof Error?error.message:String(error)));
+  }finally{setSavingAdmin(false);}
   };
 
   return (
@@ -682,16 +687,18 @@ export const CancelamentoAdminTab: React.FC<CancelamentoAdminTabProps> = ({
 
           {canEdit && onUpdateAdminCancellation && (
             <button
-              onClick={handleSave}
-              disabled={mode==='admin'&&invalidRefund}
+              type="button"
+              onClick={()=>void handleSave()}
+              disabled={savingAdmin}
               className="inline-flex items-center gap-2 px-4 py-2 bg-amber-600 hover:bg-amber-700 text-white text-xs font-semibold rounded-lg shadow transition"
             >
               <Save className="w-4 h-4" />
-              {mode==='review'?'Salvar Revisão':'Salvar Dados Administrativos'}
+              {savingAdmin?'Confirmando no Firestore…':mode==='review'?'Salvar Revisão':'Salvar Dados Administrativos'}
             </button>
           )}
         </div>
 
+        {saveAdminError&&<p role="alert" className="mt-3 rounded border border-rose-300 bg-rose-50 p-3 text-xs font-semibold text-rose-950">{saveAdminError}</p>}
         {savedSuccess && (
           <div className="mt-3 bg-emerald-500/20 border border-emerald-400/40 text-emerald-200 px-3 py-1.5 rounded-md text-xs flex items-center gap-2">
             <CheckCircle2 className="w-4 h-4 text-emerald-400" />
@@ -2196,7 +2203,7 @@ export const CancelamentoAdminTab: React.FC<CancelamentoAdminTabProps> = ({
                 <button type="button" disabled={!canEdit} onClick={() => setRefundDeductions(items => [...items, { id: crypto.randomUUID(), installment: String(items.length + 1), dueDate: '', amount: 0 }])} className="rounded bg-indigo-600 px-3 py-2 text-xs font-bold text-white disabled:opacity-50">Adicionar parcela</button>
                 <p className="text-xs">Total das parcelas a descontar: <strong>{formatBRL(refundBalance.deductionsTotal)}</strong></p>
                 <p className="text-sm font-bold text-emerald-900">Provisionado — valor a devolver ao cliente: {formatBRL(refundBalance.finalAmount)}<NewBadge feature="refund-balance-v1" label="Saldo final de restituição" /></p>
-                {invalidRefund && <p role="alert" className="text-xs font-bold text-rose-700">As parcelas excedem o valor a restituir. Ajuste os valores antes de salvar.</p>}
+                {invalidRefund && <p role="alert" className="text-xs font-bold text-rose-700">Os abatimentos superam a base disponível. O saldo negativo será preservado; confira os valores lançados.</p>}
               </section>
 
               <div>
