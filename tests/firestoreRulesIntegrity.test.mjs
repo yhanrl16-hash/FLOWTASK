@@ -55,6 +55,6 @@ for(const ch of cleaned){
 }
 assert.equal(depth,0,'Todas as regras devem ter seus blocos fechados');
 assert.match(source,/\}\s*\}\s*$/,'Arquivo deve encerrar com fechamento do serviço');
-assert.ok(source.length<30000,'Evitar repetição acidental de milhares de linhas');
+assert.ok(source.length<34000,'Evitar repetição acidental de milhares de linhas; a paleta autorizada ampliou o arquivo');
 console.log('Firestore: blocos únicos, presença, aceite obrigatório, acesso fechado e estrutura equilibrada: OK.');
 
