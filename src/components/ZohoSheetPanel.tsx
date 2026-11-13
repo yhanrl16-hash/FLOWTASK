@@ -278,7 +278,7 @@ export function ZohoSheetPanel({tasks=[],stages=[],currentUserId}:{tasks?:Proces
     <span className="mt-1 block text-xs font-normal text-slate-600">Exemplo: 2 quando a primeira linha é um título. A planilha não será alterada.</span>
    </label>
    <label className="block max-w-md text-sm font-semibold text-slate-800">Coluna Zoho correspondente à etapa do FLOWTASK
-    <select value={statusColumn} onChange={e=>setStatusColumn(e.target.value as typeof statusColumn)} className="mt-1 w-full rounded-lg border border-slate-300 bg-white p-2 text-sm">
+    <select value={statusColumn} onChange={e=>{setTargetDirty(true);setStatusColumn(e.target.value as typeof statusColumn);}} className="mt-1 w-full rounded-lg border border-slate-300 bg-white p-2 text-sm">
      <option value="STATUS DO PROCESSO">STATUS DO PROCESSO</option>
      <option value="STATUS DO PROCESSO DE DISTRATO">STATUS DO PROCESSO DE DISTRATO</option>
     </select>
