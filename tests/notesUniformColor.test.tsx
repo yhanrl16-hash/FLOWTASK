@@ -62,7 +62,18 @@ assert.match(combinedPrint,/Última alteração: Maria Silva/);
 assert.match(combinedPrint,/break-inside:avoid/,'Notas pequenas não devem ser partidas entre páginas');
 const singlePrint=buildUserNotesPrintHtml([{id:'one',title:'Nota',content:'Olá',color:'#fde68a',updatedAt:''}]);
 assert.ok(!singlePrint.includes('Notas do FLOWTASK (1)'),'Impressão individual preservada');
+const paletteService=readFileSync('src/services/sharedNotes.ts','utf8');
+const paletteColors=[...paletteService.matchAll(/value:'(#[0-9a-f]{6})'/g)].map(match=>match[1]);
+assert.equal(paletteColors.length,18,'Paleta deve oferecer 18 opções');
+assert.equal(new Set(paletteColors).size,18,'Cores devem ser únicas');
+for(const color of paletteColors){
+ assert.ok(rules.includes(color),'Regras Firestore devem autorizar cada cor selecionável: '+color);
+}
+const sharedColorRule=rules.slice(rules.indexOf('function validSharedNote('),rules.indexOf('match /flowtaskSharedNotes'));
+for(const color of paletteColors)assert.ok(sharedColorRule.includes(color),'Validação das notas compartilhadas precisa aceitar '+color);
 const source=readFileSync('src/components/NotesView.tsx','utf8');
+assert.match(source,/const colors=NOTE_COLORS/,'Usar uma paleta compartilhada entre interface e serviço');
+
 assert.match(source,/aria-label="Imprimir todas as notas"/,'Botão de impressão em lote no cabeçalho');
 assert.ok(source.includes('onClick={()=>printUserNotes(notes,true)}'),'Botão utiliza as notas compartilhadas já carregadas');
 
