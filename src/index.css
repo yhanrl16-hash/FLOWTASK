@@ -2277,3 +2277,67 @@ body { margin: 0; }
   color:#fde68a !important;
   -webkit-text-fill-color:#fde68a !important;
 }
+
+
+/*
+ * REMESSAS-ARCHIVE-CONTRAST — O tema Glassy mantém as linhas escuras;
+ * as classes text-slate-900/700/600 e text-purple-800 eram ilegíveis nelas.
+ * Escopo exclusivo da relação de remessas, sem alterar processos ou dados.
+ */
+.flowtask-app main .ft-reports-view .ft-report-archive {
+  border-color:#71849d !important;
+}
+.flowtask-app main .ft-reports-view .ft-report-archive-table {
+  color:#f8fafc !important;
+}
+.flowtask-app main .ft-reports-view .ft-report-archive-table thead tr {
+  background:#e9eff8 !important;
+  background-color:#e9eff8 !important;
+  border-color:#a6b5c9 !important;
+}
+.flowtask-app main .ft-reports-view .ft-report-archive-table thead th {
+  color:#18263e !important;
+  -webkit-text-fill-color:#18263e !important;
+}
+.flowtask-app main .ft-reports-view .ft-report-archive-table tbody tr {
+  background:#1b2b40 !important;
+  background-color:#1b2b40 !important;
+  border-color:#71849d !important;
+}
+.flowtask-app main .ft-reports-view .ft-report-archive-table tbody tr:nth-child(even) {
+  background:#243750 !important;
+  background-color:#243750 !important;
+}
+.flowtask-app main .ft-reports-view .ft-report-archive-table tbody tr:hover {
+  background:#304966 !important;
+  background-color:#304966 !important;
+}
+.flowtask-app main .ft-reports-view .ft-report-archive-table tbody td:is(.text-slate-900,.text-slate-700,.text-slate-600,.text-slate-500) {
+  color:#e2e8f0 !important;
+  -webkit-text-fill-color:#e2e8f0 !important;
+  opacity:1 !important;
+}
+.flowtask-app main .ft-reports-view .ft-report-archive-table tbody td.text-purple-800 {
+  color:#d8b4fe !important;
+  -webkit-text-fill-color:#d8b4fe !important;
+}
+.flowtask-app main .ft-reports-view .ft-report-archive-table tbody td :is(span,strong):not(.bg-purple-100) {
+  color:#e2e8f0 !important;
+  -webkit-text-fill-color:#e2e8f0 !important;
+}
+.flowtask-app main .ft-reports-view .ft-report-archive-table tbody td span.bg-purple-100 {
+  background:#ede9fe !important;
+  background-color:#ede9fe !important;
+  color:#581c87 !important;
+  -webkit-text-fill-color:#581c87 !important;
+  border-color:#c4b5fd !important;
+}
+.flowtask-app main .ft-reports-view .ft-report-archive-table tbody td button.text-indigo-600 {
+  color:#c4b5fd !important;
+  -webkit-text-fill-color:#c4b5fd !important;
+  opacity:1 !important;
+}
+.flowtask-app main .ft-reports-view .ft-report-archive-table tbody td button.text-indigo-600:hover {
+  color:#ede9fe !important;
+  -webkit-text-fill-color:#ede9fe !important;
+}
