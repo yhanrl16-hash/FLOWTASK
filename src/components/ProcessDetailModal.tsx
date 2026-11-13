@@ -100,6 +100,7 @@ interface ProcessDetailModalProps {
   onOpenStageChange: (task: ProcessTask) => void;
   onOpenTransfer: (task: ProcessTask) => void;
   onUpdateTask: (updatedTask: ProcessTask) => boolean | void;
+  onSaveAdminTaskConfirmed?: (updatedTask: ProcessTask) => Promise<boolean>;
   zohoStatus?:ZohoSyncStatus;
   onOpenEdit?: (task: ProcessTask) => void;
   onDeleteTask?: (taskId: string) => void;
@@ -117,6 +118,7 @@ export const ProcessDetailModal: React.FC<ProcessDetailModalProps> = ({
   zohoStatus,
   onOpenTransfer,
   onUpdateTask,
+  onSaveAdminTaskConfirmed,
   onOpenEdit,
   onDeleteTask,
 }) => {
@@ -802,7 +804,7 @@ export const ProcessDetailModal: React.FC<ProcessDetailModalProps> = ({
         ...task.auditLogs,
       ],
     };
-    return onUpdateTask(updatedTask);
+    return onSaveAdminTaskConfirmed ? onSaveAdminTaskConfirmed(updatedTask) : Promise.resolve(false);
   };
 
   const handleInsertStandardComment = (commentContent: string) => {
@@ -1222,9 +1224,10 @@ export const ProcessDetailModal: React.FC<ProcessDetailModalProps> = ({
                 key={`admin:${task.id}:${adminDraftSourceVersion(task.adminCancellationData,task.distratoData,task.agreementData)}`}
                 task={task} userId={currentUser.id} now={now}
                 onUpdateAdminCancellation={handleUpdateAdminCancellation}
+                canEdit={canEditProcess(currentUser)}
                 onInsertCommentIntoTask={handleInsertStandardComment}
                 onNavigateToSource={tab=>setActiveTab(tab)}
-                canEdit={true}/>
+                />
             </div>
           )}
 
@@ -1237,7 +1240,6 @@ export const ProcessDetailModal: React.FC<ProcessDetailModalProps> = ({
                 task={task} userId={currentUser.id} now={now}
                 onUpdateAdminCancellation={handleUpdateAdminCancellation}
                 onInsertCommentIntoTask={handleInsertStandardComment}
-                canEdit={true}
               />
             </section>
           )}
