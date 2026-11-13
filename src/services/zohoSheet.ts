@@ -24,8 +24,18 @@ export async function checkZohoWorkerHealth():Promise<ZohoWorkerHealth>{
 }
 
 async function ensureWorkerReady(path:string):Promise<void>{
- if(!['/api/update-stage','/api/update-fields','/api/insert-process'].includes(path))return;
+ const isLookup=path==='/api/lookup-key';
+ if(!isLookup&&!['/api/update-stage','/api/update-fields','/api/insert-process'].includes(path))return;
  const health=await checkZohoWorkerHealth();
+ // A consulta por Chave precisa do fallback 2895. Versões anteriores devolvem
+ // apenas o erro "A Zoho recusou a busca exata" e não devem ser anunciadas como aptas.
+ if(isLookup){
+  if(!new Set([ZOHO_KEY_LOOKUP_RELEASE,ZOHO_FIRST_EMPTY_ROW_RELEASE]).has(health.release||''))
+   throw new Error('A API Zoho publicada não contém a busca alternativa por Chave (release '+(health.release||'desconhecida')+'). Publique o Worker Zoho da branch main. Nenhum dado da planilha foi confirmado; o cadastro manual permanece disponível.');
+  if(!health.routes?.includes(path))
+   throw new Error('A API Zoho não anuncia a rota de consulta por Chave. Verifique o Worker publicado antes de buscar.');
+  return;
+ }
  if(!ZOHO_COMPATIBLE_RELEASES.has(health.release||''))
   throw new Error('O Worker Zoho publicado está desatualizado (versão '+(health.release||'não identificada')+'). Publique o arquivo cloudflare/zoho-worker/src/index.js da branch main. Nenhuma gravação Zoho foi solicitada.');
  if(!health.routes?.includes(path))
