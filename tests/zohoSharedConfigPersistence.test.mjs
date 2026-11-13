@@ -18,7 +18,7 @@ assert.match(panel,/await saveSharedZohoConfig/,'Salvar vínculo e mapeamento no
 assert.match(panel,/setEditDirty\(true\)/,'Preservar campos editados durante snapshot');
 assert.match(panel,/setSharedError/,'Falha ao carregar precisa ser visível');
 assert.match(app,/cacheSharedZohoConfigs\(configs\)/,'Consulta usa configuração compartilhada sem abrir configurações');
-assert.match(form,/loteamento\.trim\(\) && !isConfiguredLoteamento\(loteamento\)/,'Loteamento vazio não bloqueia cadastro');
+assert.match(form,/const loteamentoPendente=Boolean\(loteamento\.trim\(\)&&!isConfiguredLoteamento\(loteamento\)\)/,'Loteamento fora do catálogo fica pendente sem bloquear cadastro');
 assert.match(form,/taskName: taskName\.trim\(\) \|\| `PROCESSO \$\{processNumber\.trim\(\)\}`/,'Nome provisório para cadastro manual');
 assert.match(form,/findDuplicateProcesses/,'Preservar bloqueio de duplicidade');
 assert.match(form,/validateRetentionBreakdown/,'Preservar validação financeira');
