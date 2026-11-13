@@ -435,7 +435,13 @@ export function App() {
           message:'O Firestore não confirmou a revisão. A alteração permanece nesta sessão; verifique o erro de sincronização antes de sair.',
           createdAt:new Date().toISOString(),read:false,severity:'warning'
         },...prev]);
-        setZohoSyncStatus(prev=>({...prev,[task.id]:{state:'error',message:'O Firestore não confirmou a gravação. Nenhuma sincronização Zoho pode ser considerada concluída.'}}));
+        // Falha na gravação da fonte canônica não é erro da API Zoho.
+        // Não inicia reenvio externo nem classifica como sincronização Zoho falha.
+        const firestoreReason=err instanceof Error?err.message:String(err);
+        setZohoSyncStatus(prev=>({...prev,[task.id]:{
+          state:'blocked',
+          message:'O Firestore não confirmou a gravação do processo. Zoho não foi acionada para esta alteração. Motivo no Firestore: '+firestoreReason
+        }}));
         setSharedError('Falha ao sincronizar o processo '+task.processNumber+' com o Firestore: '+(err instanceof Error?err.message:String(err))+'. Alteração mantida nesta sessão; não feche a página antes de resolver.');
       });
       processWriteQueues.current.set(task.id,next);
