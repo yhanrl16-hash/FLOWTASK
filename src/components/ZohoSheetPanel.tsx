@@ -335,7 +335,7 @@ export function ZohoSheetPanel({tasks=[],stages=[],currentUserId}:{tasks?:Proces
      <strong>Etapa do processo:</strong> usa sempre a coluna de status selecionada acima ({statusColumn}); não precisa repetir esse mapeamento.
      <p>Configure e salve cada categoria separadamente. As preferências são armazenadas no Firestore ao clicar em Salvar; cada usuário ainda deve autorizar o OAuth.</p>
     </div>
-    <button type="button" disabled={busy} disabled={busy||!sharedReady||Boolean(sharedError)} onClick={()=>void saveEditSettings()}
+    <button type="button" disabled={busy||!sharedReady||Boolean(sharedError)} onClick={()=>void saveEditSettings()}
       className="rounded-lg bg-teal-800 px-4 py-2 text-xs font-bold text-white disabled:opacity-50">Salvar configuração de sincronização</button>
    </section>
    <div className="space-y-1">{CATEGORY_OPTIONS.map(category=><p key={category} className="text-xs text-slate-700"><strong>{category}:</strong> {targets.some(x=>x.category===category)?'Vínculo configurado neste navegador':'Não configurado'}</p>)}</div>
