@@ -144,7 +144,7 @@ export function FinancialSummary({source,paymentAllocations,onPaymentAllocations
   </table>
  </div>
  {onPaymentAllocationsChange&&<p className="text-[11px] text-slate-600">Preencha a data, clique em Confirmar agendamento na parcela e depois salve o processo no botão principal. Alterações posteriores exigem nova confirmação. Agendar não confirma quitação nem altera o cálculo financeiro.</p>}
- {summary.provisioned<0&&<p role="alert" className="text-sm font-bold text-rose-700">Saldo negativo: revise os abatimentos. Esse valor não pode ser salvo como devolução.</p>}
+ {summary.provisioned<0&&<p role="alert" className="text-sm font-bold text-rose-700">Saldo negativo registrado: os abatimentos superam a base disponível. Confira os lançamentos; o valor será preservado no processo e não significa pagamento negativo ao cliente.</p>}
  <p className="text-xs text-slate-600">{FINANCIAL_SUMMARY_RULES.find(r=>r.id==='provisioned')?.formula} Consulte a memória completa em Regras e Cálculos.</p>
  </section>;
 }
