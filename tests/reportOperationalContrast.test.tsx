@@ -39,4 +39,21 @@ assert.ok(management.includes('color:#fde68a !important'), 'Aviso de atraso hist
 assert.ok(management.includes('color:#6ee7b7 !important'), 'Indicador de sucesso mantém cor de sucesso');
 assert.ok(!management.includes('.flowtask-app main :is('), 'Correção não pode afetar todas as janelas');
 
+// Remessas exibem dados pessoais e identificadores em fundo Glassy escuro.
+// Nunca substituir os dados nem tornar nomes, obras ou datas invisíveis.
+assert.ok(reports.includes('ft-report-archive bg-white'), 'Seção de remessa possui escopo dedicado');
+assert.ok(reports.includes('ft-report-archive-table w-full'), 'A tabela de remessas aplica contraste dedicado');
+assert.ok(reports.includes('{t.clientName}'), 'O nome do titular permanece na fonte canônica');
+assert.ok(reports.includes('{t.enterprise} ({t.quadra}/{t.lote})'), 'Obra e lote mantêm seus dados');
+const archiveRules=css.slice(css.indexOf('REMESSAS-ARCHIVE-CONTRAST'));
+assert.ok(archiveRules.startsWith('REMESSAS-ARCHIVE-CONTRAST'), 'CSS de remessas existe');
+assert.match(archiveRules,/\.ft-report-archive-table tbody td:is\(\.text-slate-900,\.text-slate-700,\.text-slate-600,\.text-slate-500\)/, 'Dados escuros legados ficam claros');
+assert.match(archiveRules,/color:#e2e8f0 !important/, 'Células usam texto claro explícito');
+assert.match(archiveRules,/\.ft-report-archive-table tbody td\.text-purple-800/, 'Número de processo mantém destaque acessível');
+assert.match(archiveRules,/\.ft-report-archive-table tbody td span\.bg-purple-100/, 'Status não perde seu fundo contrastante');
+assert.match(archiveRules,/\.ft-report-archive-table tbody td button\.text-indigo-600/, 'Guia individual mantém cor de link legível');
+assert.match(archiveRules,/background:#1b2b40 !important/, 'Fundo das linhas não depende da opacidade da foto');
+assert.match(archiveRules,/background:#e9eff8 !important/, 'Cabeçalho claro possui fundo independente');
+assert.match(archiveRules,/-webkit-text-fill-color:#18263e !important/, 'Cabeçalho escuro e legível');
+
 console.log('Contraste operacional: cabeçalhos claros, células claras em fundo escuro e responsáveis legíveis OK.');
