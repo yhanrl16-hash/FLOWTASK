@@ -1239,6 +1239,7 @@ export const ProcessDetailModal: React.FC<ProcessDetailModalProps> = ({
                 key={`review:${task.id}:${JSON.stringify(task.adminCancellationData?.conferenceData)}`}
                 task={task} userId={currentUser.id} now={now}
                 onUpdateAdminCancellation={handleUpdateAdminCancellation}
+                canEdit={canEditProcess(currentUser)}
                 onInsertCommentIntoTask={handleInsertStandardComment}
               />
             </section>
