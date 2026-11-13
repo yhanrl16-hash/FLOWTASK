@@ -912,7 +912,9 @@ export function App() {
       setSharedError('Mudança de etapa não confirmada no Firestore: '+message);
       setZohoSyncStatus(prev=>({...prev,[task.id]:{state:'blocked',
         message:'Movimentação não confirmada. Zoho não foi acionada. '+message}}));
-      return false;
+      // Devolver o motivo real à janela: falha de permissão, conflito ou conexão
+      // não pode ser ocultada por uma mensagem genérica.
+      throw new Error(message);
     }
 
     const newNotif: NotificationItem = {
