@@ -245,6 +245,12 @@ export function App() {
   // Snapshot que o editor realmente viu antes da alteração (não o snapshot mais recente).
   const pendingProcessBases=useRef<Map<string,ProcessTask>>(new Map());
   const processWriteQueues=useRef<Map<string,Promise<void>>>(new Map());
+  const adminSaveWaiters=useRef<Map<string,Array<{expected:string;resolve:(confirmed:boolean)=>void}>>>(new Map());
+  const resolveAdminSave=(id:string,confirmed:ProcessTask|null)=>{
+    const waiters=adminSaveWaiters.current.get(id)||[];
+    adminSaveWaiters.current.delete(id);
+    for(const waiter of waiters)waiter.resolve(Boolean(confirmed&&JSON.stringify(confirmed.adminCancellationData||null)===waiter.expected));
+  };
   const zohoWriteQueues=useRef<Map<string,Promise<void>>>(new Map());
   const [processSyncPending,setProcessSyncPending]=useState(0);
   const clearingShared=useRef(false);
@@ -297,6 +303,8 @@ export function App() {
         const reviewChanged=Boolean(existing&&JSON.stringify(baseForReview?.adminCancellationData?.conferenceData||null)!==
           JSON.stringify(candidate.adminCancellationData?.conferenceData||null));
         const committed=await saveSharedProcess(candidate,existing,currentUser.name,baseForReview);
+        // Somente a confirmação transacional do Firestore libera o feedback de sucesso ADM.
+        resolveAdminSave(candidate.id,committed||null);
         if(committed){
           pendingProcessBases.current.set(task.id,committed);
           remoteBaseline.current.set(task.id,JSON.stringify(committed));
@@ -390,6 +398,7 @@ export function App() {
           }
         }
       }).catch(err=>{
+        resolveAdminSave(task.id,null);
         const reviewAttempted=JSON.stringify(pendingProcessBases.current.get(task.id)?.adminCancellationData?.conferenceData||null)!==
           JSON.stringify(pendingProcessWrites.current.get(task.id)?.adminCancellationData?.conferenceData||null);
         if(reviewAttempted)setNotifications(prev=>[{
@@ -1047,6 +1056,26 @@ export function App() {
   };
 
 
+  /** Apenas para salvamentos administrativos: aguarda o Firestore e confere o
+   * resultado reconciliado em vez de interpretar atualização local como sucesso.
+   */
+  const handleUpdateAdminTaskConfirmed=(updatedTask:ProcessTask):Promise<boolean>=>{
+    if(!sharedReady||Boolean(sharedError)){
+      window.alert('A conexão com os processos compartilhados ainda não está pronta. O rascunho administrativo foi preservado.');
+      return Promise.resolve(false);
+    }
+    return new Promise<boolean>(resolve=>{
+      const expected=JSON.stringify(updatedTask.adminCancellationData||null);
+      const waiters=adminSaveWaiters.current.get(updatedTask.id)||[];
+      adminSaveWaiters.current.set(updatedTask.id,[...waiters,{expected,resolve}]);
+      if(!handleUpdateTask(updatedTask)){
+        const remaining=adminSaveWaiters.current.get(updatedTask.id)||[];
+        adminSaveWaiters.current.set(updatedTask.id,remaining.filter(waiter=>waiter.resolve!==resolve));
+        resolve(false);
+      }
+    });
+  };
+
   /** A simulação edita diretamente a mesma fonte que o Distrato e
    * Cancelamento ADM utilizam. Rejeita alterações se o valor mudou enquanto
    * o usuário editava; evita perder atualizações de outro dispositivo.
@@ -1529,6 +1558,7 @@ export function App() {
           onOpenStageChange={(task) => { if (authorizeProcessAction(currentUser, 'approve')) setTaskForStageChange(task); else window.alert('Sem permissão para alterar etapas.'); }}
           onOpenTransfer={(task) => { if (authorizeProcessAction(currentUser, 'transfer')) setTaskForTransfer(task); else window.alert('Sem permissão para transferir processos.'); }}
           onUpdateTask={handleUpdateTask}
+          onSaveAdminTaskConfirmed={handleUpdateAdminTaskConfirmed}
           zohoStatus={zohoSyncStatus[selectedTask.id]}
           onOpenEdit={(t) => { if (canEditProcess(currentUser)) setTaskForEdit(t); else window.alert('Edição restrita. Solicite permissão ao administrador.'); }}
           onDeleteTask={handleDeleteTask}
