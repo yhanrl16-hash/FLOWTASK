@@ -87,7 +87,6 @@ import {collectFormCharges,exportAdministrativeCostsFormPDF} from '../utils/admi
 import { ProcessOverviewTab } from './ProcessOverviewTab';
 import { ProcessClientTab } from './ProcessClientTab';
 import {canDeleteProcessComment,deleteProcessComment} from '../utils/deleteProcessComment';
-import {canEditProcess} from '../services/accessPolicy';
 import {COMMISSION_SALE_CANCELLATION_OBSERVATION,COMMISSION_SALE_CANCELLATION_PREFIX,hasCommissionSaleCancellationObservation,shouldShowCommissionObservationInStage} from '../utils/commissionSaleCancellationObservation';
 
 interface ProcessDetailModalProps {
@@ -103,6 +102,7 @@ interface ProcessDetailModalProps {
   onOpenTransfer: (task: ProcessTask) => void;
   onUpdateTask: (updatedTask: ProcessTask) => boolean | void;
   onSaveAdminTaskConfirmed?: (updatedTask: ProcessTask) => Promise<boolean>;
+  canEditAdmin?: boolean;
   zohoStatus?:ZohoSyncStatus;
   onOpenEdit?: (task: ProcessTask) => void;
   onDeleteTask?: (taskId: string) => void;
@@ -121,6 +121,7 @@ export const ProcessDetailModal: React.FC<ProcessDetailModalProps> = ({
   onOpenTransfer,
   onUpdateTask,
   onSaveAdminTaskConfirmed,
+  canEditAdmin = false,
   onOpenEdit,
   onDeleteTask,
 }) => {
@@ -1226,7 +1227,7 @@ export const ProcessDetailModal: React.FC<ProcessDetailModalProps> = ({
                 key={`admin:${task.id}:${adminDraftSourceVersion(task.adminCancellationData,task.distratoData,task.agreementData)}`}
                 task={task} userId={currentUser.id} now={now}
                 onUpdateAdminCancellation={handleUpdateAdminCancellation}
-                canEdit={canEditProcess(currentUser)}
+                canEdit={canEditAdmin}
                 onInsertCommentIntoTask={handleInsertStandardComment}
                 onNavigateToSource={tab=>setActiveTab(tab)}
                 />
@@ -1241,7 +1242,7 @@ export const ProcessDetailModal: React.FC<ProcessDetailModalProps> = ({
                 key={`review:${task.id}:${JSON.stringify(task.adminCancellationData?.conferenceData)}`}
                 task={task} userId={currentUser.id} now={now}
                 onUpdateAdminCancellation={handleUpdateAdminCancellation}
-                canEdit={canEditProcess(currentUser)}
+                canEdit={canEditAdmin}
                 onInsertCommentIntoTask={handleInsertStandardComment}
               />
             </section>
