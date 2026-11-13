@@ -1,4 +1,4 @@
-import {collection,doc,onSnapshot,setDoc} from 'firebase/firestore';
+import {doc,onSnapshot,setDoc} from 'firebase/firestore';
 import {accessDb} from './accountAccess';
 import type {ZohoEditSetting} from './zohoEditSync';
 import {permittedZohoColumn,permittedZohoField,saveZohoEditSetting} from './zohoEditSync';
@@ -15,24 +15,31 @@ export type ZohoSharedConfig={category:ZohoCategory;target:ZohoSharedTarget|null
 
 /** A configuração é compartilhada; tokens OAuth nunca são incluídos no documento. */
 export function watchSharedZohoConfigs(onChange:(configs:ZohoSharedConfig[])=>void,onError:(error:Error)=>void){
- return onSnapshot(collection(accessDb,'flowtaskZohoConfigs'),snapshot=>{
-  const configs:ZohoSharedConfig[]=[];
-  for(const entry of snapshot.docs){
-   const data=entry.data();
-   const category=Object.keys(SHARED_ZOHO_CATEGORIES).find(key=>SHARED_ZOHO_CATEGORIES[key as ZohoCategory]===entry.id) as ZohoCategory|undefined;
-   if(!category)continue;
-   if(data.category!==category||!data.setting||typeof data.setting.enabled!=='boolean'||!data.setting.columns||typeof data.setting.columns!=='object')
-    {onError(new Error('Configuração Zoho compartilhada inválida. Valores locais preservados.'));return;}
-   const setting:ZohoEditSetting={category,enabled:data.setting.enabled,columns:data.setting.columns,financialColumns:data.setting.financialColumns||{}};
-   if(Object.entries(setting.columns).some(([field,column])=>!permittedZohoField(field)||typeof column!=='string'||!permittedZohoColumn(column)))
-    {onError(new Error('Mapeamento Zoho compartilhado contém coluna protegida ou inválida.'));return;}
-   const target=data.target as ZohoSharedTarget|null;
-   if(target&&(target.category!==category||typeof target.link!=='string'||typeof target.worksheet!=='string'||!target.worksheet.trim()||!Number.isInteger(target.headerRow)||target.headerRow<1||target.headerRow>1000))
-    {onError(new Error('Vínculo Zoho compartilhado inválido.'));return;}
-   configs.push({category,target,setting});
-  }
-  onChange(configs);
- },onError);
+ const configs=new Map<ZohoCategory,ZohoSharedConfig>();
+ const initialized=new Set<ZohoCategory>();
+ const stops=(Object.entries(SHARED_ZOHO_CATEGORIES) as [ZohoCategory,string][]).map(([category,id])=>
+  onSnapshot(doc(accessDb,'flowtaskZohoConfigs',id),snapshot=>{
+   if(!snapshot.exists())configs.delete(category);
+   else{
+    const data=snapshot.data();
+    if(data.category!==category||!data.setting||typeof data.setting.enabled!=='boolean'||!data.setting.columns||typeof data.setting.columns!=='object'){
+     onError(new Error('Configuração Zoho compartilhada inválida. Valores locais preservados.'));return;
+    }
+    const setting:ZohoEditSetting={category,enabled:data.setting.enabled,columns:data.setting.columns,financialColumns:data.setting.financialColumns||{}};
+    if(Object.entries(setting.columns).some(([field,column])=>!permittedZohoField(field)||typeof column!=='string'||!permittedZohoColumn(column))){
+     onError(new Error('Mapeamento Zoho compartilhado contém coluna protegida ou inválida.'));return;
+    }
+    const target=data.target as ZohoSharedTarget|null;
+    if(target&&(target.category!==category||typeof target.link!=='string'||typeof target.worksheet!=='string'||!target.worksheet.trim()||!Number.isInteger(target.headerRow)||target.headerRow<1||target.headerRow>1000)){
+     onError(new Error('Vínculo Zoho compartilhado inválido.'));return;
+    }
+    configs.set(category,{category,target,setting});
+   }
+   initialized.add(category);
+   if(initialized.size===Object.keys(SHARED_ZOHO_CATEGORIES).length)onChange([...configs.values()]);
+  },onError)
+ );
+ return ()=>stops.forEach(stop=>stop());
 }
 
 export async function saveSharedZohoConfig(config:ZohoSharedConfig,actorId:string){
