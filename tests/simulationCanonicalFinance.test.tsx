@@ -37,7 +37,7 @@ assert.equal(buildFinancialSummary(updated).provisioned,575);
 // sem substituir silenciosamente valores conferidos/manuais.
 assert.equal(financialCommentValues(updated)['VALOR TOTAL'],'600,00',
  'Valor fechado da Tela de Distrato permanece até conferência dos lançamentos');
-const updatedForSummary={...updated,distratoData:{...updated.distratoData!,totalToReceive:undefined}} as ProcessTask;
+const updatedForSummary={...updated,distratoData:{...updated.distratoData!,totalToReceive:undefined}} as unknown as ProcessTask;
 assert.equal(financialCommentValues(updatedForSummary)['VALOR TOTAL'],'575,00',
  'Sem tela fechada válida, o comentário usa o Resumo canônico');
 
