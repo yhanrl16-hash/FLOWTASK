@@ -1,3 +1,4 @@
+import {adminChangesConfirmed} from './utils/adminSaveConfirmation';
 import {appendStageTransitionComment} from './utils/stageTransitionComment';
 import {watchWorkflowParticipants} from './services/workflowParticipants';
 import type {WorkflowParticipant} from './utils/workflowParticipants';
@@ -245,11 +246,11 @@ export function App() {
   // Snapshot que o editor realmente viu antes da alteração (não o snapshot mais recente).
   const pendingProcessBases=useRef<Map<string,ProcessTask>>(new Map());
   const processWriteQueues=useRef<Map<string,Promise<void>>>(new Map());
-  const adminSaveWaiters=useRef<Map<string,Array<{expected:string;resolve:(confirmed:boolean)=>void}>>>(new Map());
+  const adminSaveWaiters=useRef<Map<string,Array<{before:unknown;expected:unknown;resolve:(confirmed:boolean)=>void}>>>(new Map());
   const resolveAdminSave=(id:string,confirmed:ProcessTask|null)=>{
     const waiters=adminSaveWaiters.current.get(id)||[];
     adminSaveWaiters.current.delete(id);
-    for(const waiter of waiters)waiter.resolve(Boolean(confirmed&&JSON.stringify(confirmed.adminCancellationData||null)===waiter.expected));
+    for(const waiter of waiters)waiter.resolve(Boolean(confirmed&&adminChangesConfirmed(waiter.before,waiter.expected,confirmed.adminCancellationData||null)));
   };
   const zohoWriteQueues=useRef<Map<string,Promise<void>>>(new Map());
   const [processSyncPending,setProcessSyncPending]=useState(0);
@@ -306,7 +307,7 @@ export function App() {
         // Somente a confirmação transacional do Firestore libera o feedback de sucesso ADM.
         if(adminSaveWaiters.current.has(candidate.id)){
           const confirmed=Boolean(committed&&adminSaveWaiters.current.get(candidate.id)?.some(waiter=>
-            waiter.expected===JSON.stringify(committed.adminCancellationData||null)));
+            adminChangesConfirmed(waiter.before,waiter.expected,committed.adminCancellationData||null)));
           setNotifications(prev=>[{
             id:'admin-save-'+candidate.id+'-'+Date.now(),taskId:candidate.id,
             processNumber:candidate.processNumber,type:'stage_change',
@@ -1080,14 +1081,15 @@ export function App() {
    * resultado reconciliado em vez de interpretar atualização local como sucesso.
    */
   const handleUpdateAdminTaskConfirmed=(updatedTask:ProcessTask):Promise<boolean>=>{
-    if(!sharedReady||Boolean(sharedError)){
+    if(!sharedReady){
       window.alert('A conexão com os processos compartilhados ainda não está pronta. O rascunho administrativo foi preservado.');
       return Promise.resolve(false);
     }
     return new Promise<boolean>(resolve=>{
-      const expected=JSON.stringify(updatedTask.adminCancellationData||null);
+      const expected=updatedTask.adminCancellationData||null;
+      const before=tasks.find(item=>item.id===updatedTask.id)?.adminCancellationData||null;
       const waiters=adminSaveWaiters.current.get(updatedTask.id)||[];
-      adminSaveWaiters.current.set(updatedTask.id,[...waiters,{expected,resolve}]);
+      adminSaveWaiters.current.set(updatedTask.id,[...waiters,{before,expected,resolve}]);
       if(!handleUpdateTask(updatedTask)){
         const remaining=adminSaveWaiters.current.get(updatedTask.id)||[];
         adminSaveWaiters.current.set(updatedTask.id,remaining.filter(waiter=>waiter.resolve!==resolve));
