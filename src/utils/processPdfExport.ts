@@ -1,3 +1,4 @@
+import {taskNameWithSale} from './processIdentity';
 import {totalRetentionPercent} from './retentionBreakdown';
 import {inspectionDeadlineApplies} from './processCompletion';
 import {finalCommentText} from './finalCommentText';
@@ -36,7 +37,7 @@ export function exportProcessFullPDF(task: ProcessTask, stages: Stage[] = []) {
   const pageHeight = doc.internal.pageSize.getHeight();
   const emitedAt = new Date().toLocaleString('pt-BR');
 
-  const taskName = task.taskName?.trim();
+  const taskName = task.taskName?.trim() ? taskNameWithSale(task) : '';
   let currentY = drawReportHeader(doc, 'FLOWTASK - RELATÓRIO COMPLETO DO PROCESSO', [
     ...(taskName ? [`Nome da tarefa: ${taskName}`] : []),
     `Processo: ${task.processNumber} | Emissão: ${emitedAt}`,
