@@ -27,5 +27,5 @@ for(const color of ['border-sky-300','border-indigo-300','border-teal-300','bord
 for(const color of ['border-rose-400','border-orange-300','border-amber-300','border-emerald-300'])
  assert.ok(overview.includes(color),'Cores de prioridade devem refletir urgência: '+color);
 assert.ok(client.includes('onOpenEdit(task)'),'Edição cadastral continua disponível');
-assert.ok(overview.includes("onNavigate('historico')"),'Histórico completo acessível sem repetir lista');
+assert.ok(overview.includes("onNavigate('etapas')"),'Histórico completo acessível na aba unificada de etapas e timers');
 console.log('Resumo e Dados do cliente separados, sem informações redundantes, cartões semânticos e cadastro preservado.');
