@@ -94,3 +94,9 @@ Este registro **não substitui** revisão humana e não é, sozinho, uma restri�
 - Nunca substituir as colunas de identidade (Chave = Obra + Venda), valores financeiros ou dados pessoais. A sincronização de processo ocorre após confirmação de gravação no Firestore, altera somente colunas mapeadas e não adiciona vendas nem substitui linhas inteiras.
 - Consulta externa indisponível não bloqueia cadastro manual. Manter identificação única do processo, prevenção de duplicidades e integridade financeira; marcar a conferência pendente e não escrever na Zoho até reconciliação.
 - Validação: `tests/manualProcessWithoutZoho.test.mjs`, `tests/zohoSharedConfigPersistence.test.mjs`, `tests/zohoEditSync.test.ts`, `tests/zohoSyncKey.test.ts` e verificação de build. Publicar e testar as regras Firestore antes de liberar a nova interface. Nenhum commit por si só prova implantação.
+
+## FINANCIAL-NEGATIVE-PROVISIONED — saldo financeiro negativo permitido (13/11/2026)
+
+Decisão explícita: valores negativos do processo, inclusive o Provisionado calculado quando os abatimentos ultrapassam a base, não bloqueiam cadastro nem edição. O sistema conserva o sinal e os centavos do cálculo canônico, exibe aviso de conferência e não presume que saldo negativo constitua uma obrigação de pagamento ao cliente. Não converte para zero, não elimina abatimentos, não cria pagamento ou dedução adicional. Permanecem obrigatórias as validações de retenção, identificação única, permissões e persistência confirmada.
+
+Arquivos: `src/components/NewProcessModal.tsx`, `src/components/EditProcessModal.tsx`, `src/components/FinancialSummary.tsx`, `src/utils/financialSummary.ts`. Testes: `tests/negativeProvisionedSave.test.mjs`, `tests/financialSummary.test.tsx`. Validar `npm run check` e visualização antes da publicação.
