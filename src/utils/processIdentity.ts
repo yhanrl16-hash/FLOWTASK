@@ -12,12 +12,12 @@ export function taskNameWithSale(task:Pick<ProcessTask,'taskName'|'customFields'
  const sale=taskSaleNumber(task);
  if(!sale)return name;
  if(name.toUpperCase().includes('VENDA: '+sale.toUpperCase()))return name;
- const match=name.match(/^(ID:\\s*[^-]+)(\\s*-\\s*|$)/i);
+ const match=name.match(/^(ID:\s*[^-]+)(\s*-\s*|$)/i);
  if(match)return match[1].trim()+' - VENDA: '+sale+(match[2].trim()? ' - '+name.slice(match[0].length):'');
  return name+' - VENDA: '+sale;
 }
 export function standardTaskName(task:Pick<ProcessTask,'clientId'|'clientName'|'quadra'|'lote'|'companySpe'|'enterprise'> & Partial<Pick<ProcessTask,'customFields'>>):string{
- const company=text(task.companySpe||findCompanyWork(task.enterprise||'','workCode')?.company||task.enterprise).replace(/\\s+LTDA\\.?$/,'');
+ const company=text(task.companySpe||findCompanyWork(task.enterprise||'','workCode')?.company||task.enterprise).replace(/\s+LTDA\.?$/,'');
  return [task.clientId&&`ID: ${text(task.clientId)}`,taskSaleNumber(task)&&`VENDA: ${text(taskSaleNumber(task))}`,text(task.clientName),[task.quadra&&`QD ${text(task.quadra)}`,task.lote&&`LT ${text(task.lote)}`].filter(Boolean).join(' - ');
 }
 export const officialProcessNumber=(value:string)=>{const match=value.trim().toUpperCase().match(/^PROC-\d{4}-(\d{4,})$/);return !!match&&Number.isSafeInteger(Number(match[1]))&&Number(match[1])>0;};
