@@ -181,6 +181,16 @@ export function App() {
   ),[]);
 
   const [currentView, setCurrentView] = useSessionDraftState<NavView>(currentUser.id,'app-navigation','currentView','dashboard');
+  // Somente estado de navegação; Dashboard e Relatórios continuam usando tasks/stages canônicos.
+  const [dashboardTab,setDashboardTab]=useSessionDraftState<'overview'|'reports'>(currentUser.id,'app-navigation','dashboardTab','overview');
+  const [reportsVisited,setReportsVisited]=useState(false);
+  useEffect(()=>{
+    if(currentView==='reports'){
+      setDashboardTab('reports');
+      setCurrentView('dashboard');
+    }
+  },[currentView]);
+  useEffect(()=>{if(dashboardTab==='reports')setReportsVisited(true);},[dashboardTab]);
   const [simulationTab,setSimulationTab]=useSessionDraftState<SimulationTab>(currentUser.id,'app-navigation','simulationTab','comments');
   useEffect(()=>{
     if(currentView==='comment_generator'||currentView==='installment_maintenance'){
@@ -1352,7 +1362,13 @@ export function App() {
             else if (view === 'rules_config') {setSettingsTab('parameters');setParameterSection('rules');}
             else if (view === 'stage_config') {setSettingsTab('parameters');setParameterSection('stages');}
             setCustomFilter(undefined);
-            setCurrentView(['accounts', 'rules_config', 'stage_config'].includes(view) ? 'advanced_settings' : view);
+            if(view==='reports'){
+              setDashboardTab('reports');
+              setCurrentView('dashboard');
+            }else{
+              if(view==='dashboard')setDashboardTab('overview');
+              setCurrentView(['accounts', 'rules_config', 'stage_config'].includes(view) ? 'advanced_settings' : view);
+            }
           }}
           currentUser={currentUser}
           tasks={tasks}
@@ -1365,7 +1381,7 @@ export function App() {
         />
 
         <main className={`ft-unified-main flex-1 p-4 sm:p-6 lg:p-8 overflow-y-auto min-w-0 ${currentView === 'dashboard' ? 'ft-unified-dashboard' : 'ft-unified-page'}`}>
-          <NavigationPageHeader view={currentView} calendarTab={calendarTab}
+          <NavigationPageHeader view={currentView} dashboardTab={dashboardTab} calendarTab={calendarTab}
             simulationTab={resolveSimulationTab(currentView,simulationTab)}
             settingsTab={settingsTab} parameterSection={parameterSection}/>
           {zohoConfigError&&<div role="alert" className="mb-4 rounded-lg border border-amber-300 bg-amber-50 p-3 text-sm text-amber-900">{zohoConfigError}. A consulta Zoho pode estar desatualizada neste dispositivo; não utilize dados antigos como confirmação.</div>}
@@ -1379,17 +1395,34 @@ export function App() {
           </div>}
           {currentView === 'flowcharts' && <FlowchartsView tasks={tasks} stages={stages} user={currentUser} onOpenTask={task=>setSelectedTask(task)}/>}
           {currentView === 'dashboard' && (
-            <DashboardView
-              tasks={tasks}
-              stages={stages}
-              users={users}
-              now={now}
-              onOpenTask={(task) => setSelectedTask(task)}
-              onNavigateToFilter={handleNavigateToFilter}
-              onOpenNewTask={() => setShowNewTaskModal(true)}
-              onOpenGoogleSheets={currentUser.role === 'Administrador' ? () => setShowGoogleSheetsModal(true) : undefined}
-              onRestoreMockTasks={handleRestoreMockTasks}
-            />
+            <section className="space-y-5" aria-label="Dashboard e Relatórios integrados">
+              <nav role="tablist" aria-label="Painéis de Dashboard e Relatórios"
+                className="flex flex-wrap gap-2 rounded-xl border border-cyan-400/40 bg-slate-950/90 p-2 shadow-lg">
+                {([['overview','Visão geral'],['reports','Relatórios e gráficos']] as const).map(([tab,label])=>
+                  <button key={tab} type="button" role="tab" id={'dashboard-tab-'+tab}
+                    aria-controls={'dashboard-panel-'+tab} aria-selected={dashboardTab===tab}
+                    onClick={()=>{setDashboardTab(tab);if(tab==='reports')setReportsVisited(true);}}
+                    className={`ft-navigation-tab rounded-lg px-5 py-2.5 text-sm font-bold transition focus-visible:ring-2 focus-visible:ring-cyan-300 ${dashboardTab===tab?'bg-cyan-400 text-slate-950':'border border-slate-500 bg-slate-800 text-white hover:bg-slate-700'}`}>
+                    {label}
+                  </button>)}
+              </nav>
+              <div role="tabpanel" id="dashboard-panel-overview" aria-labelledby="dashboard-tab-overview" hidden={dashboardTab!=='overview'}>
+                <DashboardView
+                  tasks={tasks}
+                  stages={stages}
+                  users={users}
+                  now={now}
+                  onOpenTask={(task) => setSelectedTask(task)}
+                  onNavigateToFilter={handleNavigateToFilter}
+                  onOpenNewTask={() => setShowNewTaskModal(true)}
+                  onOpenGoogleSheets={currentUser.role === 'Administrador' ? () => setShowGoogleSheetsModal(true) : undefined}
+                  onRestoreMockTasks={handleRestoreMockTasks}
+                />
+              </div>
+              {reportsVisited&&<div role="tabpanel" id="dashboard-panel-reports" aria-labelledby="dashboard-tab-reports" hidden={dashboardTab!=='reports'}>
+                <ReportsView tasks={tasks} stages={stages} users={users} now={now}/>
+              </div>}
+            </section>
           )}
 
           {currentView === 'all_tasks' && (
@@ -1535,15 +1568,6 @@ export function App() {
               title={category}
             />;
           })()}
-
-          {currentView === 'reports' && (
-            <ReportsView
-              tasks={tasks}
-              stages={stages}
-              users={users}
-              now={now}
-            />
-          )}
 
           {(['simulation','comment_generator','installment_maintenance'] as NavView[]).includes(currentView)&&<SimulationView tasks={tasks} userId={currentUser.id} onSaveAllGeneratedComments={handleSaveAllGeneratedComments} isAdmin={currentUser.role==='Administrador'} tab={resolveSimulationTab(currentView,simulationTab)} onTabChange={tab=>{setSimulationTab(tab);setCurrentView('simulation');}} onSaveInstallments={(id,data)=>{const updated=tasks.map(t=>t.id===id?{...t,installmentMaintenance:data}:t);setTasks(updated);triggerAutoSyncIfEnabled(updated);}} onSaveGeneratedComment={handleSaveGeneratedComment} onSaveFinancialSourceValue={handleSaveSimulationSource} onAddFinancialSourceItem={handleAddSimulationSource} onNavigateToProcess={(task,tab)=>{setCommentRequestedTab(tab);setSelectedTask(tasks.find(current=>current.id===task.id)||task);}}/>}
 
