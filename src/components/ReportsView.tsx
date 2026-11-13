@@ -40,6 +40,7 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
   const [pdfError, setPdfError] = useState<string | null>(null);
   const [controlPeriod,setControlPeriod]=useState<ReportPeriod>('all');
   const controlMetrics=buildReportOperationalMetrics(reportPeriodTasks(tasks,now,controlPeriod),stages,now);
+  const fullMetrics=buildReportOperationalMetrics(tasks,stages,now);
 
   const completedTasks = tasks.filter((t) => isTaskCompletedOrFinal(t.currentStageId, stages));
   const activeTasks = tasks.filter((t) => !isTaskSlaExempt(t, stages));
@@ -163,6 +164,29 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
         });
         currentY = (doc as any).lastAutoTable.finalY + 9;
       }
+
+      // Indicadores agregados canônicos, sempre sobre o histórico completo no PDF.
+      if(currentY>220){doc.addPage();currentY=20;}
+      doc.setFontSize(11);
+      doc.setFont('helvetica','bold');
+      doc.setTextColor(30,41,59);
+      doc.text('Indicadores operacionais - histórico completo',14,currentY);
+      autoTable(doc,{
+        startY:currentY+4,
+        head:[['Indicador','Resultado','Amostra / critério']],
+        body:[
+          ['Tempo médio por etapa concluída',formatReportElapsed(fullMetrics.averageCompletedStageMs),String(fullMetrics.completedStageSamples)+' passagens encerradas'],
+          ['Tempo mediano por etapa concluída',formatReportElapsed(fullMetrics.medianCompletedStageMs),'Passagens encerradas com datas válidas'],
+          ['Tempo médio até conclusão registrada',formatReportElapsed(fullMetrics.averageCompletionMs),String(fullMetrics.completionSamples)+' conclusões datadas'],
+          ['Cumprimento de SLA',fullMetrics.slaCompliancePercent===null?'Sem registros':fullMetrics.slaCompliancePercent.toLocaleString('pt-BR',{maximumFractionDigits:1})+'%',fullMetrics.withinSla+'/'+fullMetrics.measuredSla+' passagens aferidas'],
+          ['Processos com retrabalho',String(fullMetrics.reworkCount),'Etapas repetidas registradas nos timers'],
+          ['Processos em andamento',String(fullMetrics.pending),'Não encerrados'],
+        ],
+        theme:'grid',headStyles:{fillColor:[30,64,175],textColor:255},bodyStyles:{fontSize:8},
+        margin:{left:14,right:14},
+      });
+      currentY=(doc as any).lastAutoTable.finalY+10;
+      if(currentY>230){doc.addPage();currentY=20;}
 
       // Section: Processos Críticos / Vencidos
       doc.setFontSize(11);
