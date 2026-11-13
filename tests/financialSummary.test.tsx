@@ -53,5 +53,7 @@ assert.equal(buildFinancialSummary(paymentSummary).provisioned,s.provisioned,'me
 assert.equal(buildFinancialSummary(paymentSummary).deductionsTotal,s.deductionsTotal);
 const pdfWithPayments=new jsPDF();appendFinancialSummary(pdfWithPayments,paymentSummary,20);
 const negativeHtml=renderToStaticMarkup(<FinancialSummary source={{...source,adminCancellationData:{refundBaseAmount:0,additionalRevenues:additional}}}/>);assert.match(negativeHtml,/role="alert"/);
+assert.match(negativeHtml,/Saldo negativo registrado/,'saldo negativo é sinalizado sem desautorizar a gravação');
+assert.doesNotMatch(negativeHtml,/Esse valor não pode ser salvo/,'saldo negativo não deve impedir o salvamento');
 const pdf=new jsPDF();appendFinancialSummary(pdf,source,20);mkdirSync('/tmp/flowtask-summary-tests',{recursive:true});writeFileSync('/tmp/flowtask-summary-tests/provisionado-summary.pdf',Buffer.from(pdf.output('arraybuffer')));
 console.log('Resumo validado: composição, retenção, parcelas, centavos, subtotais, registro sem desconto, base zero, legado, acordo, IPTU inclusivo, alerta negativo, renderização e PDF.');
