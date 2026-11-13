@@ -14,7 +14,10 @@ import {SLA_MS,isTaskSlaExempt,isStageAfterApproval,isTaskClosed} from '../utils
 const processes=collection(accessDb,'flowtaskProcesses');
 const clean=(task:ProcessTask):ProcessTask=>JSON.parse(JSON.stringify(task));
 export function watchSharedProcesses(next:(tasks:ProcessTask[])=>void,fail:(error:Error)=>void){
- return onSnapshot(processes,snapshot=>{
+ // Um snapshot apenas do cache pode estar incompleto/desatualizado após F5.
+ // Não tratá-lo como confirmação da etapa ou de uma lista vazia.
+ return onSnapshot(processes,{includeMetadataChanges:true},snapshot=>{
+  if(snapshot.metadata.fromCache)return;
   next(snapshot.docs.flatMap(d=>{
    const data=d.data();
    return data.task && typeof data.task.id==='string'?[data.task as ProcessTask]:[];
