@@ -566,19 +566,19 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
           </div>)}
         </div>
         <div className="grid gap-4 xl:grid-cols-2">
-          <div className="overflow-x-auto rounded-lg border border-slate-200">
-            <h3 className="border-b border-slate-200 bg-slate-100 px-3 py-2 text-sm font-bold text-slate-950">Gargalos por etapa</h3>
-            <table className="w-full text-left text-xs"><thead className="bg-slate-50 text-slate-800"><tr><th className="p-2">Etapa</th><th className="p-2">Atuais</th><th className="p-2">Tempo médio encerrado</th><th className="p-2">Amostra</th></tr></thead>
-              <tbody>{controlMetrics.stageRows.map(row=><tr key={row.id} className="border-t border-slate-200 text-slate-900">
+          <div className="ft-operational-table overflow-x-auto rounded-lg border border-slate-300">
+            <h3 className="ft-operational-table-title border-b px-3 py-2 text-sm font-bold">Gargalos por etapa</h3>
+            <table className="w-full text-left text-xs"><thead><tr><th className="p-2">Etapa</th><th className="p-2">Atuais</th><th className="p-2">Tempo médio encerrado</th><th className="p-2">Amostra</th></tr></thead>
+              <tbody>{controlMetrics.stageRows.map(row=><tr key={row.id} className="ft-operational-table-row border-t">
                 <td className="p-2 font-semibold">{row.name}</td><td className="p-2">{row.current}</td><td className="p-2">{formatReportElapsed(row.averageMs)}</td><td className="p-2">{row.passages}</td>
               </tr>)}</tbody>
             </table>
           </div>
-          <div className="overflow-x-auto rounded-lg border border-slate-200">
-            <h3 className="border-b border-slate-200 bg-slate-100 px-3 py-2 text-sm font-bold text-slate-950">Processos há mais tempo na etapa atual</h3>
-            <table className="w-full text-left text-xs"><thead className="bg-slate-50 text-slate-800"><tr><th className="p-2">Processo</th><th className="p-2">Etapa / responsável</th><th className="p-2">Tempo</th><th className="p-2">SLA</th></tr></thead>
-              <tbody>{controlMetrics.oldestPending.map(item=><tr key={item.id} className="border-t border-slate-200 text-slate-900">
-                <td className="p-2 font-bold">{item.processNumber}</td><td className="p-2">{item.stage}<span className="block text-slate-600">{item.assignee}</span></td>
+          <div className="ft-operational-table overflow-x-auto rounded-lg border border-slate-300">
+            <h3 className="ft-operational-table-title border-b px-3 py-2 text-sm font-bold">Processos há mais tempo na etapa atual</h3>
+            <table className="w-full text-left text-xs"><thead><tr><th className="p-2">Processo</th><th className="p-2">Etapa / responsável</th><th className="p-2">Tempo</th><th className="p-2">SLA</th></tr></thead>
+              <tbody>{controlMetrics.oldestPending.map(item=><tr key={item.id} className="ft-operational-table-row border-t">
+                <td className="p-2 font-bold">{item.processNumber}</td><td className="p-2">{item.stage}<span className="ft-operational-table-muted block">{item.assignee}</span></td>
                 <td className="p-2">{formatReportElapsed(item.durationMs)}</td><td className="p-2">{item.status}</td>
               </tr>)}</tbody>
             </table>
