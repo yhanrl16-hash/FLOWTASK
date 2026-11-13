@@ -62,6 +62,8 @@ interface SidebarProps {
   tasks: ProcessTask[];
   now: Date;
   stages?: Stage[];
+  /** Contadores só refletem dados confirmados do Firestore. */
+  processDataReady?: boolean;
   onOpenGoogleSheets?: () => void;
   linkedSpreadsheetId?: string | null;
   onEditBrandImage?: () => void;
@@ -76,6 +78,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
   tasks,
   now,
   stages = [],
+  processDataReady=true,
   onOpenGoogleSheets,
   linkedSpreadsheetId,
   onEditBrandImage,
@@ -304,7 +307,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
               {isActive && (
                 <span className="sr-only">Seção atual</span>
               )}
-              {item.badge !== undefined && item.badge > 0 && (
+              {processDataReady && item.badge !== undefined && item.badge > 0 && (
                 <span
                   className={`hidden lg:inline text-[11px] px-2 py-0.5 rounded-full shrink-0 ${
                     getBadgeStyle(item.badgeVariant)
