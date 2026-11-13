@@ -548,6 +548,7 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
           </label>
         </div>
         <p className="text-xs text-slate-600">O filtro considera a data de abertura do processo e afeta somente este painel; o restante do relatório e as exportações mantêm o escopo original.</p>
+        <OperationalCharts metrics={controlMetrics}/>
         <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
           {[
             {label:'Tempo médio por passagem',value:formatReportElapsed(controlMetrics.averageCompletedStageMs),sub:`${controlMetrics.completedStageSamples} etapas encerradas`},
@@ -564,7 +565,6 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
             <p className="mt-1 text-[11px] leading-relaxed text-slate-600">{item.sub}</p>
           </div>)}
         </div>
-        <OperationalCharts metrics={controlMetrics}/>
         <div className="grid gap-4 xl:grid-cols-2">
           <div className="overflow-x-auto rounded-lg border border-slate-200">
             <h3 className="border-b border-slate-200 bg-slate-100 px-3 py-2 text-sm font-bold text-slate-950">Gargalos por etapa</h3>
