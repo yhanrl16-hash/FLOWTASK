@@ -456,7 +456,7 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
   };
 
   return (
-    <div className="space-y-6 pb-12 print:p-0">
+    <div className="ft-reports-view space-y-6 pb-12 print:p-0">
       <div className="bg-white p-5 rounded-2xl border border-slate-200 shadow-xs flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div>
           <h1 className="text-xl font-black text-slate-900 tracking-tight flex items-center gap-2">
@@ -590,10 +590,10 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
           <div className="flex flex-wrap gap-2">{controlMetrics.priorityRows.map(([priority,count])=><span key={priority} className="rounded-full border border-indigo-200 bg-white px-3 py-1 text-xs font-bold text-slate-800">{priority.toUpperCase()}: {count}</span>)}</div>
           {!controlMetrics.priorityRows.length&&<p className="text-xs text-slate-600">Sem registros neste período.</p>}
         </div>
-        <p className="text-xs text-slate-700"><strong>Metodologia:</strong> tempos por etapa usam início e fim gravados em timers encerrados. SLA considera somente passagens efetivamente aferidas e etapas com SLA aplicável. Tramitação e permanência em etapas sem SLA continuam visíveis, mas não contam como violação de prazo. O tempo total de conclusão requer abertura e conclusão registradas.</p>
+        <p className="ft-report-methodology rounded-lg border border-slate-500/60 px-3 py-3 text-xs leading-relaxed"><strong>Metodologia:</strong> tempos por etapa usam início e fim gravados em timers encerrados. SLA considera somente passagens efetivamente aferidas e etapas com SLA aplicável. Tramitação e permanência em etapas sem SLA continuam visíveis, mas não contam como violação de prazo. O tempo total de conclusão requer abertura e conclusão registradas.</p>
       </section>
 
-      <div className="grid grid-cols-2 sm:grid-cols-4 gap-4">
+      <div className="ft-report-status-grid grid grid-cols-2 sm:grid-cols-4 gap-4">
         <div className="bg-white p-4 rounded-xl border border-slate-200 shadow-xs">
           <div className="text-xs font-bold text-slate-500 uppercase tracking-wider">
             Total Concluídos
@@ -629,13 +629,13 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
         </div>
       </div>
 
-      <section className="grid grid-cols-1 lg:grid-cols-3 gap-4">
+      <section className="ft-report-subtotals grid grid-cols-1 lg:grid-cols-3 gap-4">
         {[
           { title: 'Subtotal por tipo de processo', rows: subtotalRows(typeCounts) },
           { title: 'Subtotal por departamento', rows: subtotalRows(departmentCounts) },
           { title: 'Subtotal por bloqueio do titular', rows: subtotalRows(blockCounts) }
         ].map(section => (
-          <div key={section.title} className="bg-white border border-slate-200 rounded-xl p-4">
+          <div key={section.title} className="ft-report-subtotal-card bg-white border border-slate-200 rounded-xl p-4">
             <h3 className="text-sm font-bold text-slate-900 mb-3">{section.title}</h3>
             {section.rows.map(([name,count]) => <div key={name} className="flex justify-between gap-2 border-b border-slate-100 py-2 text-xs"><span>{name}</span><strong>{count}</strong></div>)}
             {!section.rows.length && <p className="text-xs text-slate-500">Sem registros.</p>}
@@ -644,7 +644,7 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
           </div>
         ))}
       </section>
-      <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+      <div className="ft-report-details grid grid-cols-1 lg:grid-cols-2 gap-6">
         <div className="bg-white p-5 rounded-xl border border-slate-200 shadow-xs space-y-4">
           <h3 className="text-sm font-bold text-slate-900 flex items-center gap-2">
             <Clock className="w-4 h-4 text-indigo-600" />
