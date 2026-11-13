@@ -677,7 +677,7 @@ export const NewProcessModal: React.FC<NewProcessModalProps> = ({
               {onOpenExistingTask&&<button type="button" onClick={()=>onOpenExistingTask(match.task)} className="rounded-lg bg-rose-800 px-3 py-2 font-bold text-white hover:bg-rose-900">Abrir processo existente</button>}
             </div>)}
           </section>}
-          <section className="rounded-xl border border-indigo-300 bg-indigo-50/70 p-4 space-y-3">
+          <section data-neon-stage="import" className="ft-new-process-neon rounded-xl border border-indigo-300 bg-indigo-50/70 p-4 space-y-3">
             <h3 className="text-sm font-bold text-indigo-950">Importar novos processos por CSV</h3>
             <p className="text-xs text-indigo-800">Selecione um CSV e associe os cabeçalhos da planilha aos campos do FLOWTASK. Escolha a categoria de destino e revise os registros antes de cadastrar. Registros existentes não serão sobrescritos.</p>
             <input type="file" accept=".csv,text/csv" aria-label="Selecionar arquivo CSV de novos processos" disabled={csvImporting||saving} onChange={e=>void readCsv(e.target.files?.[0])} className="block w-full rounded-lg border border-indigo-200 p-2 text-xs"/>
@@ -694,7 +694,7 @@ export const NewProcessModal: React.FC<NewProcessModalProps> = ({
           )}
 
           <label className="flex items-start gap-2 rounded-xl border border-emerald-200 bg-emerald-50 p-3 text-sm"><input type="checkbox" checked={registerCompleted} onChange={e=>setRegisterCompleted(e.target.checked)} className="mt-1"/><span><strong>Marcar como concluído</strong><span className="block text-xs">Para cadastrar processos já finalizados. Será usada a etapa final; o prazo de vistoria não será contado. Aprovações e pagamentos não serão criados automaticamente.</span></span></label>
-          <div className="bg-indigo-50 border border-indigo-200 rounded-xl p-4 space-y-3">
+          <div data-neon-stage="identity" className="ft-new-process-neon bg-indigo-50 border border-indigo-200 rounded-xl p-4 space-y-3">
             <h3 className="text-sm font-bold text-indigo-900">1. Identificação inicial: Obra e Venda *</h3>
             <p className="text-xs text-indigo-700">Informe a Venda e a Obra pelo código (A5, A3, A4, P4 etc.). Se a opção mostrar o nome do loteamento e um código entre parênteses, só esse código será usado para localizar a venda na planilha vinculada. Nenhuma alteração é feita na planilha.</p>
             <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
@@ -717,7 +717,7 @@ export const NewProcessModal: React.FC<NewProcessModalProps> = ({
           </div>
 
           {/* 1. SELEÇÃO DA CATEGORIA OBRIGATÓRIA (3 TIPOS) */}
-          <div className="bg-slate-50 border border-slate-200 rounded-xl p-4">
+          <div data-neon-stage="category" className="ft-new-process-neon bg-slate-50 border border-slate-200 rounded-xl p-4">
             <label className="block text-xs font-bold text-slate-800 uppercase tracking-wider mb-2">
               Selecione a Categoria Obrigatória do Processo *
             </label>
@@ -783,7 +783,7 @@ export const NewProcessModal: React.FC<NewProcessModalProps> = ({
           {category === 'Distrato Bilateral' && <BilateralRegistrationFlowchart />}
 
           {/* 2. DADOS OBRIGATÓRIOS PARA REVISÃO DO PROCESSO */}
-          <div className="bg-white border border-slate-200 rounded-xl p-4 sm:p-5 space-y-4">
+          <div data-neon-stage="client" className="ft-new-process-neon bg-white border border-slate-200 rounded-xl p-4 sm:p-5 space-y-4">
             <h3 className="text-xs font-bold text-slate-800 uppercase tracking-wider flex items-center gap-1.5 border-b border-slate-100 pb-2">
               <User className="w-4 h-4 text-indigo-600" />
               Dados Cadastrais (Preenchimento Opcional)<NewBadge feature="optional-customer-data-v1" label="Dados cadastrais opcionais" />
@@ -918,7 +918,7 @@ export const NewProcessModal: React.FC<NewProcessModalProps> = ({
 
           {category !== 'Distrato Bilateral' && (<> 
           {/* 3. TELA DE DISTRATO (OBRIGATÓRIA PARA TODOS OS TIPOS) */}
-          <div className="bg-white border border-slate-200 rounded-xl p-4 sm:p-5 space-y-4">
+          <div data-neon-stage="distrato" className="ft-new-process-neon bg-white border border-slate-200 rounded-xl p-4 sm:p-5 space-y-4">
             <div className="flex items-center justify-between border-b border-slate-100 pb-2">
               <h3 className="text-xs font-bold text-slate-800 uppercase tracking-wider flex items-center gap-1.5">
                 <Calculator className="w-4 h-4 text-indigo-600" />
@@ -1047,14 +1047,14 @@ export const NewProcessModal: React.FC<NewProcessModalProps> = ({
           </div>
 
           </>)}
-          {category==='Distrato Bilateral'&&<div className="rounded-xl border border-slate-200 bg-white p-4">
+          {category==='Distrato Bilateral'&&<div data-neon-stage="retention" className="ft-new-process-neon rounded-xl border border-slate-200 bg-white p-4">
             <h3 className="mb-2 text-sm font-bold text-slate-900">Retenções contratuais — Distrato Bilateral</h3>
             <RetentionPercentageInput value={retentionPct} onChange={value=>{if(Number.isFinite(totalRetentionPercent(value,retentionEntries)))setRetentionPct(value);}}/>
             <AdditionalRetentionFields primary={retentionPct} entries={retentionEntries} onEntries={setRetentionEntries} totalPaid={distratoTotals.totalPaidAmount}/>
           </div>}
           {/* 4. ESPECÍFICO: SE ACORDO JURÍDICO (Cancelamento sob Acordo Judicial) */}
           {category === 'Acordo Jurídico' && (
-            <div className="bg-white border-2 border-blue-200 rounded-xl p-4 sm:p-5 space-y-4">
+            <div data-neon-stage="agreement" className="ft-new-process-neon bg-white border-2 border-blue-200 rounded-xl p-4 sm:p-5 space-y-4">
               <div className="flex items-center justify-between border-b border-blue-100 pb-2">
                 <h3 className="text-xs font-bold text-blue-900 uppercase tracking-wider flex items-center gap-1.5">
                   <Gavel className="w-4 h-4 text-blue-600" />
@@ -1253,7 +1253,7 @@ export const NewProcessModal: React.FC<NewProcessModalProps> = ({
 
           {/* 5. ESPECÍFICO: SE CANCELAMENTO ADMINISTRATIVO (Unilateral ou Bilateral) */}
           {category === 'Distrato Unilateral' && (
-            <div className="bg-white border-2 border-amber-200 rounded-xl p-4 sm:p-5 space-y-4">
+            <div data-neon-stage="admin" className="ft-new-process-neon bg-white border-2 border-amber-200 rounded-xl p-4 sm:p-5 space-y-4">
               <div className="flex items-center justify-between border-b border-amber-100 pb-2">
                 <h3 className="text-xs font-bold text-amber-900 uppercase tracking-wider flex items-center gap-1.5">
                   <Camera className="w-4 h-4 text-amber-600" />
@@ -1356,7 +1356,7 @@ export const NewProcessModal: React.FC<NewProcessModalProps> = ({
           )}
 
           {/* 6. RESPONSÁVEL, ETAPA INICIAL & PRAZOS */}
-          <div className="bg-white border border-slate-200 rounded-xl p-4 sm:p-5 space-y-4">
+          <div data-neon-stage="workflow" className="ft-new-process-neon bg-white border border-slate-200 rounded-xl p-4 sm:p-5 space-y-4">
             <h3 className="text-xs font-bold text-slate-800 uppercase tracking-wider flex items-center gap-1.5 border-b border-slate-100 pb-2">
               <Calendar className="w-4 h-4 text-indigo-600" />
               Responsável, Etapa Inicial & Prazos SLA
