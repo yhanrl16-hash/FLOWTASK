@@ -72,18 +72,36 @@ function findBackground(element:Element):RGB|null {
  return effective;
 }
 const FIELDS='input:not([type="hidden"]):not([type="color"]):not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([type="file"]),textarea,select,button,[role="textbox"],[role="button"]';
+/* Textos estáticos também precisam de contraste. A verificação é conservadora:
+ * apenas nós visíveis, opacos, com texto direto e fundo computável (sem imagem).
+ * Não substituir cores semânticas se já houver contraste AA.
+ */
+const STATIC_TEXT='h1,h2,h3,h4,h5,h6,p,th,td,li,label,legend,summary,caption,small,strong,span';
+const TEXT_CONTAINER_SKIP='[role="alert"],[role="status"],[aria-hidden="true"],.ft-color-note,svg,button,input,select,textarea,[contenteditable="true"]';
+function hasDirectText(node:HTMLElement):boolean {
+ return Array.from(node.childNodes).some(child=>child.nodeType===3&&Boolean(child.textContent?.trim()));
+}
+
 const original=new WeakMap<HTMLElement,{color:string;priority:string;webkit:string;webkitPriority:string;custom:string;customPriority:string;text:RGB}>();
 export function scanInteractiveContrast(root:ParentNode=document):number {
  if(typeof document==='undefined'||typeof getComputedStyle!=='function')return 0;
  let corrected=0;
  const controls=Array.from(root.querySelectorAll<HTMLElement>(FIELDS)).slice(0,1600);
- for(const node of controls){
+ const texts=Array.from(root.querySelectorAll<HTMLElement>(STATIC_TEXT))
+  .filter(node=>hasDirectText(node)&&!node.closest(TEXT_CONTAINER_SKIP)).slice(0,2400);
+ for(const node of [...controls,...texts]){
   if(node.closest('[hidden],[aria-hidden="true"]')||node.getClientRects().length===0)continue;
   if(node.matches('input[type="button"],input[type="submit"],input[type="reset"]')||node.matches('button')&&!node.textContent?.trim())continue;
   const bg=findBackground(node);
   if(!bg||bg.a<0.95)continue;
   const previous=original.get(node);
-  const text=previous?.text||parseCssColor(getComputedStyle(node).color);
+  const computed=getComputedStyle(node);
+  // Não usar contraste "calculado" para um texto apagado por opacity/filter.
+  // Não tocar em texto que use imagens, gradients, SVG ou efeito de blend.
+  if(computed.opacity!=='1'||computed.mixBlendMode!=='normal'||computed.filter!=='none')continue;
+  const effectiveFill=computed.webkitTextFillColor&&computed.webkitTextFillColor!=='currentcolor'
+    ?parseCssColor(computed.webkitTextFillColor):null;
+  const text=previous?.text||effectiveFill||parseCssColor(computed.color);
   if(!text)continue;
   const desired=needsContrastCorrection(text,bg)?readableInk(bg):null;
   if(!desired){
