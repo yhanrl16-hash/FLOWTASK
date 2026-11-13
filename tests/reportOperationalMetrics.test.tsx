@@ -56,4 +56,7 @@ assert.ok(source.includes('controlMetrics.oldestPending.map'));
 assert.ok(source.includes('controlMetrics.stageRows.map'));
 assert.ok(source.includes('controlMetrics.slaCompliancePercent===null'));
 assert.ok(source.includes('O filtro considera a data de abertura do processo'));
+assert.ok(source.includes('Indicadores operacionais - histórico completo'),'PDF deve apresentar os KPIs também');
+assert.ok(source.includes('formatReportElapsed(fullMetrics.averageCompletedStageMs)'),'PDF deve usar mesma fonte canônica do painel');
+assert.ok(source.includes('fullMetrics.slaCompliancePercent===null'),'PDF não deve inventar taxa de conformidade');
 console.log('Relatórios: SLA aferido, médias, mediana, retrabalho, períodos, gargalos e dados ausentes OK.');
