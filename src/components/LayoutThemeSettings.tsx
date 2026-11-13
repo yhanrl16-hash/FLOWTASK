@@ -1,5 +1,6 @@
 import React from 'react';
 import {AppearanceLivePreview} from './AppearanceLivePreview';
+import {auditThemeContrast,suggestAccessibleTheme} from '../utils/themeContrastAudit';
 import {FLOW_CATEGORY_KEYS,FLOW_CATEGORY_LABELS,FLOW_CATEGORY_COLORS,loadFlowPalette,saveFlowPalette} from '../utils/flowchartPalette';
 import type {FlowCategory} from '../services/flowDiagrams';
 export type LayoutColors = { sidebar: string; background: string; primary: string; accent: string; surface: string; wallpaper?: string; cardOpacity?: number; fontColor?: string; mutedColor?: string; headingColor?: string; linkColor?: string; inputTextColor?: string; inputBackground?: string; borderColor?: string; successColor?: string; warningColor?: string; dangerColor?: string; fontScale?: number; fontWeight?: number; contrast?: number; saturation?: number; radius?: number; photoOverlay?: number; navOpacity?: number; topbarOpacity?: number; lineHeight?: number; settingsTabBg?: string; settingsTabText?: string; settingsTabActiveText?: string; buttonText?: string; cardText?: string; sidebarText?: string; topbarText?: string; shadowStrength?: number; borderWidth?: number; letterSpacing?: number; navHoverOpacity?: number; buttonOpacity?: number; fieldOpacity?: number; focusWidth?: number; scrollbarWidth?: number; panelPadding?: number; transitionSpeed?: number; } ;
@@ -79,6 +80,7 @@ export async function analyzeImagePalette(file:File):Promise<LayoutColors>{
 }
 
 export function LayoutThemeSettings({value,onChange}:{value:LayoutColors;onChange:(value:LayoutColors)=>void}) {
+ const contrastIssues=auditThemeContrast(value);
  const [customPhotos,setCustomPhotos]=React.useState<string[]>(loadCustomWallpapers);
  const [flowPalette,setFlowPalette]=React.useState(loadFlowPalette);
  const updateFlowColor=(key:FlowCategory,color:string)=>{const next={...flowPalette,[key]:color};setFlowPalette(next);try{saveFlowPalette(next);}catch{setPhotoError('Não foi possível salvar as cores dos fluxogramas neste navegador.');}};
@@ -111,6 +113,38 @@ export function LayoutThemeSettings({value,onChange}:{value:LayoutColors;onChang
  ];
  return <section className="space-y-5 rounded-xl border border-slate-200 bg-white p-5">
   <div><h2 className="text-lg font-bold text-slate-900">Aparência e cores da página</h2><p className="text-sm text-slate-600">Personalize o layout e veja as alterações imediatamente. A escolha é salva somente neste navegador, sem modificar a aparência de outros usuários.</p></div>
+  <section aria-label="Auditoria de contraste das cores personalizadas"
+    className="rounded-xl border border-cyan-400 bg-slate-950 p-4 text-white" style={{color:'#f8fafc',backgroundColor:'#0b1321'}}>
+    <div className="flex flex-wrap items-start justify-between gap-3">
+      <div>
+        <h3 className="text-base font-extrabold" style={{color:'#ffffff'}}>Verificação automática de contraste</h3>
+        <p className="mt-1 text-xs" style={{color:'#cbd5e1'}}>
+          Compara as cores de texto e fundo da sua personalização. O mínimo para texto comum é 4,5:1.
+          Em fotos, gradientes e superfícies translúcidas, a comparação é apenas de referência.
+        </p>
+      </div>
+      <span className="rounded-lg border border-slate-500 px-3 py-1 text-xs font-bold" style={{color:'#ffffff'}}>
+        {contrastIssues.length?contrastIssues.length+' combinações insuficientes':'Combinações verificadas'}
+      </span>
+    </div>
+    {contrastIssues.length>0?<div className="mt-3 space-y-2">
+      {contrastIssues.map(issue=><div key={issue.label}
+        className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-slate-500 bg-slate-800 p-2 text-xs"
+        style={{backgroundColor:'#1e293b',color:'#f8fafc'}}>
+        <span className="font-semibold">{issue.label} — {issue.ratio.toFixed(2)}:1</span>
+        <span className="flex items-center gap-2">
+          <span className="rounded px-2 py-1" style={{backgroundColor:issue.background,color:issue.foreground}}>Texto atual</span>
+          <span className="rounded px-2 py-1" style={{backgroundColor:issue.background,color:issue.recommended}}>Sugestão legível</span>
+        </span>
+      </div>)}
+      <button type="button" onClick={()=>onChange(suggestAccessibleTheme(value))}
+        className="rounded-lg bg-cyan-300 px-4 py-2 text-xs font-extrabold text-slate-950">
+        Corrigir apenas as combinações de texto reprovadas
+      </button>
+    </div>:<p role="status" className="mt-3 text-sm font-semibold" style={{color:'#6ee7b7'}}>
+      As combinações sólidas configuradas passaram na comparação. Elementos com foto ou transparência devem ser conferidos na interface.
+    </p>}
+  </section>
   <div className="grid items-start gap-5 xl:grid-cols-2">
    <div className="min-w-0 space-y-5">
   <div className="space-y-3 rounded-xl border border-blue-300/50 p-4">
