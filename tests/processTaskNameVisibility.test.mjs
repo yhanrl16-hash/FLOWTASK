@@ -9,7 +9,7 @@ const login=readFileSync('src/components/AccessGate.tsx','utf8');
 const app=readFileSync('src/App.tsx','utf8');
 const mark=readFileSync('src/components/FlowtaskBrandMark.tsx','utf8');
 
-assert.ok(detail.includes('Nome da tarefa: ${task.taskName') && detail.includes('task.taskName?.trim()'),
+assert.ok(detail.includes('Nome da tarefa: ${taskNameWithSale(task)') && detail.includes('>{taskNameWithSale(task)}</h1>'),
  'The task name must remain visible in the collapsed process panel');
 assert.ok(report.includes("...(taskName ? [`Nome da tarefa: ${taskName}`] : [])"),
  'The task name must appear in the PDF heading only when informed');
