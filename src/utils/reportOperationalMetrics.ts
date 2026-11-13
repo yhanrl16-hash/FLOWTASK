@@ -1,5 +1,5 @@
-import type {ProcessTask,Stage,StageTimerRecord} from '../types';
-import {calculateProcessSLA,isTaskClosed,isTaskSlaExempt,isStageSlaEnabled,isStageAfterApproval,isTaskApproved} from './sla';
+import type {ProcessTask,Stage} from '../types';
+import {calculateProcessSLA,isTaskClosed,isTaskSlaExempt,isStageSlaEnabled,isStageAfterApproval} from './sla';
 
 const duration=(start:unknown,end:unknown):number|null=>{
  const a=typeof start==='string'?Date.parse(start):NaN;
@@ -79,7 +79,7 @@ export function buildReportOperationalMetrics(tasks:readonly ProcessTask[],stage
    passages:stageTimes.get(stage.id)?.length||0,
    averageMs:average(stageTimes.get(stage.id)||[]),
    medianMs:median(stageTimes.get(stage.id)||[]),
-  })).sort((a,b)=>b.current-a.current||b.averageMs!-a.averageMs!),
+  })).sort((a,b)=>b.current-a.current||(b.averageMs??0)-(a.averageMs??0)),
   priorityRows:[...priorityCounts.entries()].sort((a,b)=>b[1]-a[1]),
   oldestPending:aged.sort((a,b)=>b.durationMs-a.durationMs).slice(0,8),
  };
