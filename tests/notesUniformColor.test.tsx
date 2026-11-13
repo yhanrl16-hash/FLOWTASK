@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import React from 'react';
 import {renderToStaticMarkup} from 'react-dom/server';
-import {NoteCard,noteLastEditLabel} from '../src/components/NotesView';
+import {NoteCard,noteLastEditLabel,buildUserNotesPrintHtml} from '../src/components/NotesView';
 
 const storage=new Map<string,string>();
 Object.defineProperty(globalThis,'localStorage',{configurable:true,value:{
@@ -47,7 +47,25 @@ assert.match(rules,/d\.updatedById==request\.auth\.uid && d\.updatedByName==memb
 assert.match(rules,/request\.resource\.data\.updatedAt==request\.time/,
  'As regras exigem carimbo de tempo do servidor');
 
+const combinedPrint=buildUserNotesPrintHtml([
+ {id:'one',title:'Primeira <nota>',content:'Linha 1\\nLinha 2',color:'#fde68a',updatedAt:'',updatedByName:undefined},
+ {id:'two',title:'Segunda nota',content:'Texto & informação',color:'#a7f3d0',updatedAt:'2026-11-11T19:30:00.000Z',updatedByName:'Maria Silva'}
+],true);
+assert.match(combinedPrint,/Notas do FLOWTASK \\(2\\)/);
+assert.equal((combinedPrint.match(/<article /g)||[]).length,2,'Um documento contém todas as notas');
+assert.ok(combinedPrint.indexOf('Primeira &lt;nota&gt;')<combinedPrint.indexOf('Segunda nota'),'Ordem atual preservada');
+assert.match(combinedPrint,/Linha 1\\nLinha 2/,'Quebras de linha preservadas');
+assert.match(combinedPrint,/Texto &amp; informação/,'Conteúdo escapado para impressão segura');
+assert.match(combinedPrint,/background-color:#fde68a/);
+assert.match(combinedPrint,/background-color:#a7f3d0/);
+assert.match(combinedPrint,/Última alteração: Maria Silva/);
+assert.match(combinedPrint,/break-inside:avoid/,'Notas pequenas não devem ser partidas entre páginas');
+const singlePrint=buildUserNotesPrintHtml([{id:'one',title:'Nota',content:'Olá',color:'#fde68a',updatedAt:''}]);
+assert.doesNotMatch(singlePrint,/Notas do FLOWTASK \\(1\\)/,'Impressão individual preservada');
 const source=readFileSync('src/components/NotesView.tsx','utf8');
+assert.match(source,/aria-label="Imprimir todas as notas"/,'Botão de impressão em lote no cabeçalho');
+assert.match(source,/onClick=\\{\\(\\)=>printUserNotes\\(notes,true\\)\\}/,'Botão utiliza as notas compartilhadas já carregadas');
+
 assert.doesNotMatch(source,/style=\{\{backgroundColor:validColor\(note.color\)/,
  'Título, textarea e lixeira não recebem cores de fundo independentes');
 const css=readFileSync('src/index.css','utf8');
