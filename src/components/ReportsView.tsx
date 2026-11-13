@@ -20,6 +20,7 @@ import autoTable from 'jspdf-autotable';
 import { ProcessTask, Stage, User } from '../types';
 import { isTaskSlaExempt, isStageAfterApproval, calculateProcessSLA, formatDateTime, formatDuration, isTaskClosed, isTaskCompletedOrFinal } from '../utils/sla';
 import { exportArchiveRemittancePDF } from '../utils/processPdfExport';
+import {buildReportOperationalMetrics,reportPeriodTasks,formatReportElapsed,type ReportPeriod} from '../utils/reportOperationalMetrics';
 
 interface ReportsViewProps {
   tasks: ProcessTask[];
@@ -37,6 +38,8 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
   const [isGeneratingPdf, setIsGeneratingPdf] = useState(false);
   const [downloadSuccess, setDownloadSuccess] = useState(false);
   const [pdfError, setPdfError] = useState<string | null>(null);
+  const [controlPeriod,setControlPeriod]=useState<ReportPeriod>('all');
+  const controlMetrics=buildReportOperationalMetrics(reportPeriodTasks(tasks,now,controlPeriod),stages,now);
 
   const completedTasks = tasks.filter((t) => isTaskCompletedOrFinal(t.currentStageId, stages));
   const activeTasks = tasks.filter((t) => !isTaskSlaExempt(t, stages));
@@ -501,6 +504,68 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
           </button>
         </div>
       )}
+
+      <section aria-label="Painel de controle operacional" className="rounded-2xl border border-cyan-300 bg-white p-4 text-slate-900 shadow-sm sm:p-5 space-y-4">
+        <div className="flex flex-wrap items-end justify-between gap-3">
+          <div>
+            <h2 className="text-lg font-black text-slate-950">Painel de Controle Operacional</h2>
+            <p className="text-xs text-slate-700">Tempos e produtividade a partir dos registros reais. Sem estimativas para dados ausentes.</p>
+          </div>
+          <label className="flex flex-col gap-1 text-xs font-bold text-slate-800">Período de abertura
+            <select aria-label="Filtrar indicadores operacionais por período de abertura" value={controlPeriod}
+              onChange={e=>setControlPeriod(e.target.value as ReportPeriod)}
+              className="rounded-lg border border-slate-400 bg-white px-3 py-2 text-sm text-slate-950">
+              <option value="all">Todo o histórico</option>
+              <option value="7">Últimos 7 dias</option>
+              <option value="30">Últimos 30 dias</option>
+              <option value="90">Últimos 90 dias</option>
+            </select>
+          </label>
+        </div>
+        <p className="text-xs text-slate-600">O filtro considera a data de abertura do processo e afeta somente este painel; o restante do relatório e as exportações mantêm o escopo original.</p>
+        <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+          {[
+            {label:'Tempo médio por passagem',value:formatReportElapsed(controlMetrics.averageCompletedStageMs),sub:`${controlMetrics.completedStageSamples} etapas encerradas`},
+            {label:'Mediana por passagem',value:formatReportElapsed(controlMetrics.medianCompletedStageMs),sub:'Reduz distorção de casos extremos'},
+            {label:'Conclusão do processo',value:formatReportElapsed(controlMetrics.averageCompletionMs),sub:`${controlMetrics.completionSamples} conclusões com datas válidas`},
+            {label:'SLA cumprido',value:controlMetrics.slaCompliancePercent===null?'Sem registros':controlMetrics.slaCompliancePercent.toLocaleString('pt-BR',{maximumFractionDigits:1})+'%',sub:`${controlMetrics.withinSla}/${controlMetrics.measuredSla} passagens aferidas`},
+            {label:'Em andamento',value:String(controlMetrics.pending),sub:'Não concluídos nem cancelados'},
+            {label:'Concluídos / encerrados',value:String(controlMetrics.closed),sub:'Etapa encerrada segundo o fluxo'},
+            {label:'Processos com retrabalho',value:String(controlMetrics.reworkCount),sub:'Etapas repetidas no histórico de timers'},
+            {label:'Total no período',value:String(controlMetrics.total),sub:'Processos com abertura no intervalo'},
+          ].map(item=><div key={item.label} className="rounded-xl border border-slate-300 bg-slate-50 p-3">
+            <p className="text-xs font-bold text-slate-700">{item.label}</p>
+            <p className="mt-1 break-words text-xl font-extrabold text-indigo-800">{item.value}</p>
+            <p className="mt-1 text-[11px] leading-relaxed text-slate-600">{item.sub}</p>
+          </div>)}
+        </div>
+        <div className="grid gap-4 xl:grid-cols-2">
+          <div className="overflow-x-auto rounded-lg border border-slate-200">
+            <h3 className="border-b border-slate-200 bg-slate-100 px-3 py-2 text-sm font-bold text-slate-950">Gargalos por etapa</h3>
+            <table className="w-full text-left text-xs"><thead className="bg-slate-50 text-slate-800"><tr><th className="p-2">Etapa</th><th className="p-2">Atuais</th><th className="p-2">Tempo médio encerrado</th><th className="p-2">Amostra</th></tr></thead>
+              <tbody>{controlMetrics.stageRows.map(row=><tr key={row.id} className="border-t border-slate-200 text-slate-900">
+                <td className="p-2 font-semibold">{row.name}</td><td className="p-2">{row.current}</td><td className="p-2">{formatReportElapsed(row.averageMs)}</td><td className="p-2">{row.passages}</td>
+              </tr>)}</tbody>
+            </table>
+          </div>
+          <div className="overflow-x-auto rounded-lg border border-slate-200">
+            <h3 className="border-b border-slate-200 bg-slate-100 px-3 py-2 text-sm font-bold text-slate-950">Processos há mais tempo na etapa atual</h3>
+            <table className="w-full text-left text-xs"><thead className="bg-slate-50 text-slate-800"><tr><th className="p-2">Processo</th><th className="p-2">Etapa / responsável</th><th className="p-2">Tempo</th><th className="p-2">SLA</th></tr></thead>
+              <tbody>{controlMetrics.oldestPending.map(item=><tr key={item.id} className="border-t border-slate-200 text-slate-900">
+                <td className="p-2 font-bold">{item.processNumber}</td><td className="p-2">{item.stage}<span className="block text-slate-600">{item.assignee}</span></td>
+                <td className="p-2">{formatReportElapsed(item.durationMs)}</td><td className="p-2">{item.status}</td>
+              </tr>)}</tbody>
+            </table>
+            {!controlMetrics.oldestPending.length&&<p className="p-3 text-xs text-slate-600">Nenhum processo pendente com data válida.</p>}
+          </div>
+        </div>
+        <div className="rounded-lg border border-slate-200 bg-slate-50 px-3 py-3">
+          <h3 className="mb-2 text-sm font-bold text-slate-950">Prioridades dos processos no período</h3>
+          <div className="flex flex-wrap gap-2">{controlMetrics.priorityRows.map(([priority,count])=><span key={priority} className="rounded-full border border-indigo-200 bg-white px-3 py-1 text-xs font-bold text-slate-800">{priority.toUpperCase()}: {count}</span>)}</div>
+          {!controlMetrics.priorityRows.length&&<p className="text-xs text-slate-600">Sem registros neste período.</p>}
+        </div>
+        <p className="text-xs text-slate-700"><strong>Metodologia:</strong> tempos por etapa usam início e fim gravados em timers encerrados. SLA considera somente passagens efetivamente aferidas e etapas com SLA aplicável. Tramitação e permanência em etapas sem SLA continuam visíveis, mas não contam como violação de prazo. O tempo total de conclusão requer abertura e conclusão registradas.</p>
+      </section>
 
       <div className="grid grid-cols-2 sm:grid-cols-4 gap-4">
         <div className="bg-white p-4 rounded-xl border border-slate-200 shadow-xs">
