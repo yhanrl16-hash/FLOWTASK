@@ -55,7 +55,12 @@ export async function saveSharedZohoConfig(config:ZohoSharedConfig,actorId:strin
  });
 }
 export function cacheSharedZohoConfigs(configs:ZohoSharedConfig[]){
- const targets=JSON.parse(localStorage.getItem('flowtask_zoho_targets_v1')||'[]') as ZohoSharedTarget[];
+ let targets:ZohoSharedTarget[]=[];
+ try{
+  const stored:unknown=JSON.parse(localStorage.getItem('flowtask_zoho_targets_v1')||'[]');
+  if(Array.isArray(stored))targets=stored.filter((item):item is ZohoSharedTarget=>Boolean(item&&typeof item.category==='string'&&typeof item.link==='string'&&typeof item.worksheet==='string'));
+ }catch{/* Cadastro legado local malformado não deve impedir a carga remota. */}
+
  const mergedTargets=Array.isArray(targets)?targets.filter(target=>!configs.some(c=>c.category===target.category)):[];
  for(const config of configs){
   if(config.target)mergedTargets.push(config.target);
