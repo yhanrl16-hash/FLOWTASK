@@ -488,7 +488,7 @@ export const NewProcessModal: React.FC<NewProcessModalProps> = ({
       agreementDataObj.sublote = sublote.trim();
     }
 
-    if(finalSummary.provisioned<0){setFormError('Os abatimentos excedem a base do distrato. Revise o Provisionado antes de salvar.');return;}
+    // Saldo negativo é um resultado financeiro válido e permanece registrado sem ajuste artificial.
 
     const newTaskBase: ProcessTask = {
       id: typeof crypto !== 'undefined' && 'randomUUID' in crypto ? crypto.randomUUID() : `task-${Date.now()}`,
