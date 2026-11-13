@@ -1,6 +1,31 @@
 import { ProcessTask, Stage } from '../types';
 import { fetchTasksFromSpreadsheet, syncAllTasksToSpreadsheet } from './googleSheets';
 
+/**
+ * Etapa, timers e histórico pertencem à fonte operacional Firestore.
+ * A planilha é uma integração externa e não pode retroceder a etapa atual
+ * nem apagar a trilha de aprovações após uma atualização ou recarregamento.
+ * Não altera cálculos nem tenta deduzir uma etapa a partir do nome.
+ */
+export function preserveFirestoreWorkflowState(
+  firestoreTask: ProcessTask, sheetTask: ProcessTask
+): ProcessTask {
+  if(firestoreTask.id!==sheetTask.id||firestoreTask.processNumber!==sheetTask.processNumber)
+    throw new Error('Conflito na identidade Obra/Venda do processo: não aplicar etapa externa.');
+  return {
+    ...sheetTask,
+    currentStageId:firestoreTask.currentStageId,
+    currentStageStartedAt:firestoreTask.currentStageStartedAt,
+    currentStageDeadlineAt:firestoreTask.currentStageDeadlineAt,
+    slaPause:firestoreTask.slaPause,
+    timers:firestoreTask.timers,
+    history:firestoreTask.history,
+    approvals:firestoreTask.approvals,
+    isOverdueEver:firestoreTask.isOverdueEver,
+    completionRegistration:firestoreTask.completionRegistration,
+  };
+}
+
 // Snapshot per spreadsheet and browser. Never store OAuth credentials here.
 type Snapshot = Record<string, string>;
 const key = (id: string) => `flowtask_sync_base_v1_${id}`;
@@ -58,7 +83,13 @@ export async function synchronizeSafely(
     }
   }
   if (conflicts.length) throw new SheetSyncConflict(conflicts);
-  const mergedSig = signatures(merged, stages);
+  // Se a linha da planilha estiver atrasada, manter etapa, timers e aprovações
+  // do processo que veio do Firestore antes de calcular o envio à planilha.
+  const canonical=merged.map(task=>{
+    const current=localMap.get(task.processNumber.trim());
+    return current?preserveFirestoreWorkflowState(current,task):task;
+  });
+  const mergedSig = signatures(canonical, stages);
   const requiresUpload = JSON.stringify(Object.entries(mergedSig).sort()) !==
     JSON.stringify(Object.entries(remoteSig).sort());
   if (requiresUpload) {
@@ -69,8 +100,8 @@ export async function synchronizeSafely(
         JSON.stringify(Object.entries(remoteSig).sort())) {
       throw new Error('A planilha mudou durante a sincronização. Tente novamente; nenhum envio foi realizado.');
     }
-    await syncAllTasksToSpreadsheet(token, sheetId, merged, stages);
+    await syncAllTasksToSpreadsheet(token, sheetId, canonical, stages);
   }
   localStorage.setItem(key(sheetId), JSON.stringify(mergedSig));
-  return { tasks: merged, uploaded: requiresUpload };
+  return { tasks: canonical, uploaded: requiresUpload };
 }
