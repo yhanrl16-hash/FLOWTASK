@@ -1,0 +1,92 @@
+import type {ProcessTask,Stage,StageTimerRecord} from '../types';
+import {calculateProcessSLA,isTaskClosed,isTaskSlaExempt,isStageSlaEnabled,isStageAfterApproval,isTaskApproved} from './sla';
+
+const duration=(start:unknown,end:unknown):number|null=>{
+ const a=typeof start==='string'?Date.parse(start):NaN;
+ const b=typeof end==='string'?Date.parse(end):NaN;
+ return Number.isFinite(a)&&Number.isFinite(b)&&b>=a?b-a:null;
+};
+const average=(items:number[]):number|null=>items.length?items.reduce((a,b)=>a+b,0)/items.length:null;
+const median=(items:number[]):number|null=>{
+ if(!items.length)return null;
+ const values=[...items].sort((a,b)=>a-b),mid=Math.floor(values.length/2);
+ return values.length%2?values[mid]:(values[mid-1]+values[mid])/2;
+};
+export type ReportPeriod='all'|'7'|'30'|'90';
+export function reportPeriodTasks(tasks:readonly ProcessTask[],now:Date,period:ReportPeriod):ProcessTask[]{
+ if(period==='all')return [...tasks];
+ const start=now.getTime()-Number(period)*86400000;
+ return tasks.filter(t=>{
+  const opened=Date.parse(t.openedAt);
+  return Number.isFinite(opened)&&opened>=start&&opened<=now.getTime();
+ });
+}
+export function buildReportOperationalMetrics(tasks:readonly ProcessTask[],stages:readonly Stage[],now:Date){
+ const stageMap=new Map(stages.map(s=>[s.id,s]));
+ const closed=tasks.filter(t=>isTaskClosed(t.currentStageId,[...stages]));
+ const pending=tasks.filter(t=>!isTaskClosed(t.currentStageId,[...stages]));
+ const durations:number[]=[];
+ const stageTimes=new Map<string,number[]>();
+ const stageCounts=new Map<string,number>();
+ const priorityCounts=new Map<string,number>();
+ const completedProcessDurations:number[]=[];
+ let measuredSla=0,withinSla=0,reworkCount=0;
+ const aged:{id:string;processNumber:string;stage:string;assignee:string;durationMs:number;status:string}[]=[];
+ for(const task of tasks){
+  stageCounts.set(task.currentStageId,(stageCounts.get(task.currentStageId)||0)+1);
+  priorityCounts.set(task.priority||'não informada',(priorityCounts.get(task.priority||'não informada')||0)+1);
+  if(task.completionRegistration?.registeredAt){
+   const span=duration(task.openedAt,task.completionRegistration.registeredAt);
+   if(span!==null)completedProcessDurations.push(span);
+  }
+  const visited=new Set<string>();
+  let repeated=false;
+  for(const timer of task.timers||[]){
+   if(visited.has(timer.stageId))repeated=true;
+   visited.add(timer.stageId);
+   if(!timer.endedAt||timer.status==='em_andamento'||timer.status==='cancelado')continue;
+   const ms=duration(timer.startedAt,timer.endedAt);
+   if(ms===null)continue;
+   durations.push(ms);
+   stageTimes.set(timer.stageId,[...(stageTimes.get(timer.stageId)||[]),ms]);
+   const stage=stageMap.get(timer.stageId);
+   // Conformidade somente de passagens já aferidas e com SLA configurado.
+   if(stage&&isStageSlaEnabled(stage.id,[...stages])&&!isStageAfterApproval(stage.id,[...stages])&&
+    (timer.status==='concluido_no_prazo'||timer.status==='concluido_com_atraso')){
+    measuredSla++;
+    if(timer.status==='concluido_no_prazo')withinSla++;
+   }
+  }
+  if(repeated)reworkCount++;
+  if(!isTaskClosed(task.currentStageId,[...stages])){
+   const ms=duration(task.currentStageStartedAt,now.toISOString());
+   if(ms!==null){
+    const sla=isTaskSlaExempt(task,[...stages])?'Sem SLA':calculateProcessSLA(task,[...stages],now).statusLabel;
+    aged.push({id:task.id,processNumber:task.processNumber,stage:stageMap.get(task.currentStageId)?.name||'Etapa não localizada',
+      assignee:task.currentAssignee||'Não informado',durationMs:ms,status:sla});
+   }
+  }
+ }
+ return {
+  total:tasks.length,closed:closed.length,pending:pending.length,
+  averageCompletedStageMs:average(durations),medianCompletedStageMs:median(durations),
+  completedStageSamples:durations.length,
+  averageCompletionMs:average(completedProcessDurations),completionSamples:completedProcessDurations.length,
+  measuredSla,withinSla,slaCompliancePercent:measuredSla?withinSla/measuredSla*100:null,
+  reworkCount,
+  stageRows:stages.map(stage=>({id:stage.id,name:stage.name,
+   current:stageCounts.get(stage.id)||0,
+   passages:stageTimes.get(stage.id)?.length||0,
+   averageMs:average(stageTimes.get(stage.id)||[]),
+   medianMs:median(stageTimes.get(stage.id)||[]),
+  })).sort((a,b)=>b.current-a.current||b.averageMs!-a.averageMs!),
+  priorityRows:[...priorityCounts.entries()].sort((a,b)=>b[1]-a[1]),
+  oldestPending:aged.sort((a,b)=>b.durationMs-a.durationMs).slice(0,8),
+ };
+}
+export function formatReportElapsed(ms:number|null):string{
+ if(ms===null||!Number.isFinite(ms))return 'Sem registros';
+ const hours=ms/3600000;
+ return hours>=24?(hours/24).toLocaleString('pt-BR',{maximumFractionDigits:1})+' dias':
+  hours.toLocaleString('pt-BR',{maximumFractionDigits:1})+' h';
+}
