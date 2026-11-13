@@ -7,7 +7,9 @@ export function watchSharedStages(
   onChange:(stages:Stage[]|null)=>void,
   onError:(error:Error)=>void
 ){
- return onSnapshot(stagesRef,snapshot=>{
+ return onSnapshot(stagesRef,{includeMetadataChanges:true},snapshot=>{
+  // O catálogo em cache não deve reclassificar processos antes da resposta do servidor.
+  if(snapshot.metadata.fromCache)return;
   if(!snapshot.exists()){onChange(null);return;}
   const value=snapshot.data().stages;
   if(!Array.isArray(value)||!value.every(item=>item&&typeof item.id==='string'&&typeof item.name==='string'&&typeof item.order==='number')){
