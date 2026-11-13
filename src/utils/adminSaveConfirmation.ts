@@ -8,10 +8,11 @@ export function adminChangesConfirmed(
  before:unknown,requested:unknown,committed:unknown
 ):boolean{
  if(same(before,requested))return same(requested,committed);
- if(record(before)&&record(requested)&&record(committed)){
-  for(const key of new Set([...Object.keys(before),...Object.keys(requested)])){
-   if(same(before[key],requested[key]))continue;
-   if(!adminChangesConfirmed(before[key],requested[key],committed[key]))return false;
+ if(record(requested)&&record(committed)){
+  const old=record(before)?before:{};
+  for(const key of new Set([...Object.keys(old),...Object.keys(requested)])){
+   if(record(before)&&same(old[key],requested[key]))continue;
+   if(!adminChangesConfirmed(old[key],requested[key],committed[key]))return false;
   }
   return true;
  }
