@@ -14,11 +14,11 @@ const modal=readFileSync('src/components/ProcessDetailModal.tsx','utf8');
 assert.match(app,/setZohoSyncStatus\(prev=>\(\{\.\.\.prev,\[candidate.id\]:\{state:'confirmed'/);
 assert.match(app,/setZohoSyncStatus\(prev=>\(\{\.\.\.prev,\[candidate.id\]:\{state:'error'/);
 assert.match(app,/state:'not-configured'/);
-assert.match(app,/const committed=await saveSharedProcess\\(candidate,existing,currentUser\\.name,baseForReview\\)/,
+assert.ok(app.includes('const committed=await saveSharedProcess(candidate,existing,currentUser.name,baseForReview)'), 'Firestore confirma a transação antes da Zoho');
  'Firestore deve reconciliar e confirmar antes de iniciar Zoho');
 assert.match(app,/state:'blocked'/,'Falha Firestore deve bloquear Zoho, sem atribuir erro externo falso');
 assert.match(app,/Zoho não foi acionada para esta alteração/,'Nenhuma sincronização externa sem confirmação do Firestore');
-assert.match(app,/prev\\[candidate.id\\]\\?\\.state==='blocked'/,'Bloqueio deve ser limpo após gravação posterior confirmada');
+assert.ok(app.includes("prev[candidate.id]?.state==='blocked'"),'Bloqueio anterior é limpo após gravação válida');
 assert.match(modal,/Gravação Firestore pendente de confirmação/,'Diagnóstico acessível após recolher aviso');
 
 assert.match(modal,/zohoStatusLabel\(zohoStatus\)/);
