@@ -18,7 +18,8 @@ export function taskNameWithSale(task:Pick<ProcessTask,'taskName'|'customFields'
 }
 export function standardTaskName(task:Pick<ProcessTask,'clientId'|'clientName'|'quadra'|'lote'|'companySpe'|'enterprise'> & Partial<Pick<ProcessTask,'customFields'>>):string{
  const company=text(task.companySpe||findCompanyWork(task.enterprise||'','workCode')?.company||task.enterprise).replace(/\s+LTDA\.?$/,'');
- return [task.clientId&&`ID: ${text(task.clientId)}`,taskSaleNumber(task)&&`VENDA: ${text(taskSaleNumber(task))}`,text(task.clientName),[task.quadra&&`QD ${text(task.quadra)}`,task.lote&&`LT ${text(task.lote)}`].filter(Boolean).join(' - ');
+ const identity=[task.clientId&&`ID: ${text(task.clientId)}`,taskSaleNumber(task)&&`VENDA: ${text(taskSaleNumber(task))}`].filter(Boolean).join(' - ');
+ return [identity,text(task.clientName),[task.quadra&&`QD ${text(task.quadra)}`,task.lote&&`LT ${text(task.lote)}`].filter(Boolean).join(' '),company].filter(Boolean).join(' - ');
 }
 export const officialProcessNumber=(value:string)=>{const match=value.trim().toUpperCase().match(/^PROC-\d{4}-(\d{4,})$/);return !!match&&Number.isSafeInteger(Number(match[1]))&&Number(match[1])>0;};
 export function sequenceMaximum(tasks:Pick<ProcessTask,'processNumber'>[],year:number):number{
