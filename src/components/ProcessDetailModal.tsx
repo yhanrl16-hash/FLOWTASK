@@ -916,6 +916,7 @@ export const ProcessDetailModal: React.FC<ProcessDetailModalProps> = ({
                 {showNoticeDetails?'Ocultar avisos':'Consultar avisos do processo'}
               </button>
               {!showZohoNotice && zohoStatus?.state==='error' && <span className="font-semibold text-rose-800">Falha Zoho pendente de verificação</span>}
+              {!showZohoNotice && zohoStatus?.state==='blocked' && <span className="font-semibold text-amber-900">Gravação Firestore pendente de confirmação; Zoho não foi acionada</span>}
               {showNoticeDetails && <div className="w-full space-y-2 rounded-lg border border-slate-300 bg-white p-3 text-slate-900">
                 <p><strong>{zohoStatusLabel(zohoStatus)}</strong> — {zohoStatus?.message||'Sem verificação Zoho nesta sessão.'}</p>
                 {showCommissionSaleCancellationObservation && <p><strong>Observação após aprovação:</strong> {COMMISSION_SALE_CANCELLATION_OBSERVATION}</p>}
