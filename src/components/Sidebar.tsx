@@ -15,7 +15,6 @@ import {
   CreditCard,
   CheckCircle,
   Archive,
-  BarChart3,
   Sliders,
   ShieldAlert,
   Clock,
@@ -165,11 +164,6 @@ export const Sidebar: React.FC<SidebarProps> = ({
       icon: Archive,
       badge: archiveCount,
       badgeVariant: 'gray',
-    },
-    {
-      id: 'reports',
-      label: 'Relatórios',
-      icon: BarChart3,
     },
     {
       id: 'simulation',
