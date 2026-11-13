@@ -2140,3 +2140,72 @@ body { margin: 0; }
 @media (min-width:1280px) {
   .flowtask-app .ft-notes-mosaic { column-count:3; }
 }
+
+
+/*
+ * CONTRASTE OPERACIONAL — Âncora do tema Glassy.
+ * A camada global troca superfícies .bg-slate-50/.bg-white por #1a1f2c;
+ * sem esta regra os textos legados .text-slate-900 ficam ilegíveis.
+ * Escopo reutilizável: classes ft-operational-table, nunca tabelas de todo o app.
+ */
+.flowtask-app main .ft-operational-table {
+  background:#17263b !important;
+  background-color:#17263b !important;
+  color:#f8fafc !important;
+  border-color:#71849d !important;
+  color-scheme:dark;
+}
+.flowtask-app main .ft-operational-table .ft-operational-table-title {
+  background:#e9eff8 !important;
+  background-color:#e9eff8 !important;
+  color:#101e35 !important;
+  -webkit-text-fill-color:#101e35 !important;
+  border-color:#b6c5d8 !important;
+}
+.flowtask-app main .ft-operational-table table {
+  background:#17263b !important;
+  background-color:#17263b !important;
+  color:#f8fafc !important;
+  width:100%;
+}
+.flowtask-app main .ft-operational-table thead,
+.flowtask-app main .ft-operational-table thead tr {
+  background:#e9eff8 !important;
+  background-color:#e9eff8 !important;
+}
+.flowtask-app main .ft-operational-table th,
+.flowtask-app main .ft-operational-table thead :is(span,strong) {
+  color:#101e35 !important;
+  -webkit-text-fill-color:#101e35 !important;
+  font-weight:700;
+  opacity:1 !important;
+}
+.flowtask-app main .ft-operational-table tbody tr {
+  background:#17263b !important;
+  background-color:#17263b !important;
+  border-color:#60758e !important;
+}
+.flowtask-app main .ft-operational-table tbody tr:nth-child(even) {
+  background:#21344d !important;
+  background-color:#21344d !important;
+}
+.flowtask-app main .ft-operational-table tbody tr:hover {
+  background:#2d4766 !important;
+  background-color:#2d4766 !important;
+}
+.flowtask-app main .ft-operational-table tbody :is(td,span,strong,small,a) {
+  color:#f8fafc !important;
+  -webkit-text-fill-color:#f8fafc !important;
+  opacity:1 !important;
+}
+.flowtask-app main .ft-operational-table tbody .ft-operational-table-muted {
+  color:#d7e5f6 !important;
+  -webkit-text-fill-color:#d7e5f6 !important;
+}
+.flowtask-app main .ft-operational-table tbody td:first-child {
+  font-weight:650;
+}
+.flowtask-app main .ft-operational-table td,
+.flowtask-app main .ft-operational-table th {
+  border-color:#60758e !important;
+}
