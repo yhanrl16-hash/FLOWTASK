@@ -40,6 +40,7 @@ import {
 } from './data/mockData';
 import { SLA_MS, isTaskSlaExempt, isStageAfterApproval, isTaskClosed, isStageSlaEnabled } from './utils/sla';
 import { Navbar } from './components/Navbar';
+import {NavigationPageHeader} from './components/NavigationPageHeader';
 import { Sidebar, NavView } from './components/Sidebar';
 import {FlowchartsView} from './components/FlowchartsView';
 import {FlowtaskBrandSettings} from './components/FlowtaskBrandSettings';
@@ -1364,6 +1365,9 @@ export function App() {
         />
 
         <main className={`ft-unified-main flex-1 p-4 sm:p-6 lg:p-8 overflow-y-auto min-w-0 ${currentView === 'dashboard' ? 'ft-unified-dashboard' : 'ft-unified-page'}`}>
+          <NavigationPageHeader view={currentView} calendarTab={calendarTab}
+            simulationTab={resolveSimulationTab(currentView,simulationTab)}
+            settingsTab={settingsTab} parameterSection={parameterSection}/>
           {zohoConfigError&&<div role="alert" className="mb-4 rounded-lg border border-amber-300 bg-amber-50 p-3 text-sm text-amber-900">{zohoConfigError}. A consulta Zoho pode estar desatualizada neste dispositivo; não utilize dados antigos como confirmação.</div>}
           {assigneeRulesUnavailable&&<div role="alert" className="mb-4 rounded-lg border border-amber-300 bg-amber-50 p-3 text-sm font-medium text-amber-900">{ASSIGNEE_CONFIG_UNAVAILABLE_NOTICE} A autenticação e as permissões para alterar processos continuam obrigatórias.</div>}
           {autoSync&&currentUser.role==='Administrador'&&<div role="status" className={`mb-4 rounded-lg border p-3 text-sm ${sheetSyncStatus.startsWith('Atenção')?'border-amber-300 bg-amber-50 text-amber-900':'border-blue-200 bg-blue-50 text-blue-900'}`}>{sheetSyncStatus||(!accessToken?'Google Sheets: autorize a conta para carregar e sincronizar os processos.':!linkedSpreadsheetId?'Google Sheets: vincule uma planilha de processos.':!sheetReadAllowed||!sheetWriteAllowed?'Google Sheets: conceda permissão Consulta e edição para a planilha.':'Aguardando carregamento inicial do Google Sheets...')}</div>}
