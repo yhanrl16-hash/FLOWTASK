@@ -3,7 +3,7 @@ import {createProcessesWithIdentity} from './processIdentity';
 import {appendProcessRemittance,validateRemittance} from '../utils/processRemittance';
 import {canEditProcess} from './accessPolicy';
 import {mergeDeletedProcessComments} from '../utils/deleteProcessComment';
-import {reconcileProcessFields,reconcileProcessComments} from '../utils/processFieldReconciliation';
+import {reconcileProcessFields,reconcileProcessComments,reconcileProcessWorkflowEntries} from '../utils/processFieldReconciliation';
 import type {AccountProfile} from './accessPolicy';
 import type {ProcessRemittance,RemittanceDestination} from '../types';
 import {collection,deleteDoc,doc,getDocs,getDocsFromServer,onSnapshot,writeBatch,runTransaction} from 'firebase/firestore';
@@ -41,7 +41,18 @@ export async function saveSharedProcess(task:ProcessTask, existing=false, actor=
    // Cada sessão aplica SOMENTE os campos que editou a partir do snapshot lido.
    // Valores financeiros atualizados por outro dispositivo nunca são substituídos
    // por uma cópia antiga de Simulação, Distrato, Revisão ou Cancelamento ADM.
-   const reconciled=baseline?reconcileProcessFields(baseline,payload.task,current):payload.task;
+   // Eventos operacionais não podem entrar na conciliação como arrays
+   // atômicos: uma transferência/comentário de outra sessão não deve bloquear
+   // um avanço legítimo nem desaparecer no snapshot que o usuário editou.
+   // A origem da etapa já foi conferida transacionalmente acima.
+   const workflowEntries=baseline?{
+    history:reconcileProcessWorkflowEntries(baseline.history||[],payload.task.history||[],current.history||[],'history'),
+    timers:reconcileProcessWorkflowEntries(baseline.timers||[],payload.task.timers||[],current.timers||[],'timers'),
+   }:null;
+   const editingPayload=baseline?{
+    ...payload.task,history:baseline.history,timers:baseline.timers,
+   }:payload.task;
+   const reconciled=baseline?reconcileProcessFields(baseline,editingPayload,current):payload.task;
    const deletedCommentIds=[...new Set([...(current.deletedCommentIds||[]),...(payload.task.deletedCommentIds||[])])];
    const incomingComments=baseline
     ?{...payload.task,comments:reconcileProcessComments(
@@ -56,7 +67,7 @@ export async function saveSharedProcess(task:ProcessTask, existing=false, actor=
    const seenAudits=new Set<string>();
    const auditLogs=[...(payload.task.auditLogs||[]),...(current.auditLogs||[])]
     .filter(row=>{if(seenAudits.has(row.id))return false;seenAudits.add(row.id);return true;});
-   const result=clean({...reconciled,...preserveCompletion,
+   const result=clean({...reconciled,...workflowEntries,...preserveCompletion,
     taskName:current.taskName,processNumber:current.processNumber,
     standardProcessNumber:current.standardProcessNumber,workflowParticipants:current.workflowParticipants,
     ...(serverRemittances.length?{remittances:serverRemittances}:{}),
