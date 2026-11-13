@@ -8,6 +8,15 @@ assert.ok(header.includes("{taskName || 'Preencha os dados do cliente"),'Cabeça
 assert.equal(newProcess.split('Nome da Tarefa / Processo').length-1,1,'Nome não deve ser duplicado no formulário');
 assert.ok(newProcess.includes('customFields:{Venda:saleNumber}'),'Venda registrada deve fazer parte do nome padrão');
 assert.ok(newProcess.includes('taskName: taskName.trim()'),'Cadastro grava o mesmo nome exibido');
+const neonCss=readFileSync('src/index.css','utf8');
+const expectedNeonStages=['import','identity','category','client','distrato','retention','agreement','admin','workflow'];
+for(const stage of expectedNeonStages){
+ assert.ok(newProcess.includes(`data-neon-stage="${stage}"`),`Painel de ${stage} mantém a identificação visual`);
+ assert.ok(neonCss.includes(`data-neon-stage="${stage}"`),`Painel de ${stage} possui borda neon própria`);
+}
+assert.ok(neonCss.includes('border-color:var(--ft-stage-neon) !important;'),'Borda deve prevalecer sobre tema Glassy');
+assert.ok(neonCss.includes('prefers-reduced-motion:reduce'),'Efeito deve respeitar redução de movimento');
+assert.ok(!newProcess.includes('style={{borderColor:') ,'Não espalhar estilos locais que afetem edição ou validação');
 const detail=readFileSync('src/components/ProcessDetailModal.tsx','utf8');
 const report=readFileSync('src/utils/processPdfExport.ts','utf8');
 const list=readFileSync('src/components/ProcessListView.tsx','utf8');
