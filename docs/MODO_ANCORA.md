@@ -104,3 +104,9 @@ Arquivos: `src/components/NewProcessModal.tsx`, `src/components/EditProcessModal
 ## ZOHO-LOOKUP-RELEASE-PREFLIGHT — diagnóstico antes da consulta (13/11/2026)
 
 A consulta de cadastro por Chave Obra + Venda só deve chamar `/api/lookup-key` se o `/health` autenticado publicamente anunciar uma release com fallback somente leitura para o erro 2895, além da rota de consulta. Falha, versão antiga ou ausência de rota devem produzir diagnóstico específico sem preencher dados de outra venda. A consulta alternativa continua no Worker e exige correspondência única, mesma aba e confirmação da linha física. Cadastro manual permanece disponível com conferência pendente e sem inclusão Zoho. A publicação do Worker exige execução manual e validação após implantação. Arquivos: `src/services/zohoSheet.ts`, `cloudflare/zoho-worker/src/index.js`; teste: `tests/zohoKeyLookupFallback.test.mjs`.
+
+## NOTES-PRINT-ALL — impressão unificada de notas (13/11/2026)
+
+O quadro compartilhado de notas permite imprimir todas as notas já visíveis ao usuário em um único documento A4, preservando ordem da tela, título, texto, quebras de linha, cor e identificação da última alteração. O HTML deve escapar conteúdo digitado para impedir interpretação de marcação. A ação imprime somente o snapshot já autorizado na interface; não consulta notas particulares ou legadas não migradas, não grava no Firestore e não substitui o botão de impressão individual. Conteúdo com alteração local pendente pode aparecer na impressão como prévia da tela, sem alegar confirmação remota.
+
+Arquivos: `src/components/NotesView.tsx`, `tests/notesUniformColor.test.tsx`; verificar `npm run check` e diálogo de impressão no navegador. Publicação não é automática.
