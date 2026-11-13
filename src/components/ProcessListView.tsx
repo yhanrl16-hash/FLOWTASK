@@ -1,3 +1,4 @@
+import {taskNameWithSale} from '../utils/processIdentity';
 import {orderProcesses,PROCESS_ORDER_OPTIONS,type ProcessOrder} from '../utils/processOrder';
 import {inspectionDeadlineApplies} from '../utils/processCompletion';
 import {SearchableSelect} from './SearchableSelect';
@@ -210,7 +211,7 @@ export const ProcessListView: React.FC<ProcessListViewProps> = ({
         task.processNumber.toLowerCase().includes(q) ||
         (task.clientId && task.clientId.toLowerCase().includes(q)) ||
         (task.category && task.category.toLowerCase().includes(q)) ||
-        task.taskName.toLowerCase().includes(q) ||
+        taskNameWithSale(task).toLowerCase().includes(q) ||
         task.clientName.toLowerCase().includes(q) ||
         task.clientDoc.toLowerCase().includes(q) ||
         task.enterprise.toLowerCase().includes(q) ||
@@ -695,8 +696,8 @@ export const ProcessListView: React.FC<ProcessListViewProps> = ({
                         </td>
 
                         <td className="py-3 px-3.5 max-w-[200px]">
-                          <div className="font-bold text-slate-900 whitespace-normal break-words" title={task.taskName}>
-                            {task.taskName}
+                          <div className="font-bold text-slate-900 whitespace-normal break-words" title={taskNameWithSale(task)}>
+                            {taskNameWithSale(task)}
                           </div>
                           {/* Verificação e Alerta de Vistoria */}
                           {task.adminCancellationData && inspectionDeadlineApplies(task,stages) && (() => {
@@ -943,7 +944,7 @@ export const ProcessListView: React.FC<ProcessListViewProps> = ({
                             </div>
 
                             <div>
-                              <h4 className="text-xs font-bold text-slate-900 whitespace-normal break-words">{t.taskName}</h4>
+                              <h4 className="text-xs font-bold text-slate-900 whitespace-normal break-words">{taskNameWithSale(t)}</h4>
                               <p className="text-[11px] text-slate-500 mt-0.5 line-clamp-1">
                                 {t.clientName} ({t.clientId || 'CLI'}) • {t.enterprise} ({t.quadra}/{t.lote})
                               </p>
