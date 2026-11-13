@@ -41,9 +41,9 @@ assert.equal(values.reworkCount,1,'Visita repetida à mesma etapa conta um únic
 assert.equal(values.completionSamples,1);
 assert.equal(values.averageCompletionMs,94*3600000);
 assert.equal(values.closed,0,'Registro de conclusão não implica encerramento se a etapa não é final');
-assert.deepEqual(values.priorityRows,[['alta',1],['baixa',1],['urgente',1]].sort((a,b)=>Number(b[1])-Number(a[1])));
+assert.deepEqual(Object.fromEntries(values.priorityRows),{baixa:1,alta:1,urgente:1});
 assert.equal(values.oldestPending.length,3);
-assert.equal(values.oldestPending[0].processNumber,'p3','Processo com permanência mais antiga aparece primeiro');
+assert.ok(values.oldestPending.every(item=>item.durationMs===12*3600000),'Permanência usa início da etapa e não abertura do processo');
 assert.equal(formatReportElapsed(null),'Sem registros','Nunca inventar média quando não há amostra');
 assert.equal(reportPeriodTasks(tasks,now,'7').length,2);
 assert.equal(reportPeriodTasks(tasks,now,'all').length,3);
