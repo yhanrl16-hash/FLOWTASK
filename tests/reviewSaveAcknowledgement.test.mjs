@@ -1,0 +1,16 @@
+import assert from 'node:assert/strict';
+import {readFileSync} from 'node:fs';
+const tab=readFileSync('src/components/CancelamentoAdminTab.tsx','utf8');
+const modal=readFileSync('src/components/ProcessDetailModal.tsx','utf8');
+const app=readFileSync('src/App.tsx','utf8');
+const review=tab.slice(tab.indexOf("if(mode==='review'){"),tab.indexOf("const data: AdministrativeCancellationData"));
+assert.match(review,/const accepted=onUpdateAdminCancellation/,'Botão recebe resultado da autorização');
+assert.match(review,/if\(accepted===false\)return/,'Rejeição de gravação não gera sucesso');
+assert.doesNotMatch(review,/setSavedSuccess\(true\)/,'Revisão não pode confirmar sucesso somente no estado local');
+assert.match(modal,/return onUpdateTask\(updatedTask\)/,'A autorização precisa retornar ao formulário');
+assert.match(app,/const committed=await saveSharedProcess/,'A persistência é aguardada');
+assert.match(app,/reviewChanged&&JSON\.stringify\(committed\?/,'Confirma apenas o mesmo conteúdo conciliado');
+assert.match(app,/title:'Revisão salva com sucesso'/,'Sucesso registrado como notificação');
+assert.match(app,/title:'Falha ao salvar revisão'/,'Falha é notificada');
+assert.match(app,/title:'Revisão requer conferência'/,'Conflito de outra sessão não deve ser confundido com confirmação');
+console.log('Revisão aguarda Firestore antes de anunciar sucesso, sem perder rejeições ou conflitos.');

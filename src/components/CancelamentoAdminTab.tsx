@@ -229,7 +229,7 @@ interface CancelamentoAdminTabProps {
   onUpdateAdminCancellation?: (
     data: AdministrativeCancellationData,
     updatedTaskPartial?: Partial<ProcessTask>
-  ) => void;
+  ) => boolean | void;
   canEdit?: boolean;
   onInsertCommentIntoTask?: (commentText: string) => void;
   onNavigateToSource?: (tab:FinancialSourceTab)=>void;
@@ -594,9 +594,11 @@ export const CancelamentoAdminTab: React.FC<CancelamentoAdminTabProps> = ({
     if(mode==='review'){
       // Revisão independente: manter TODOS os valores financeiros do último processo
       // recebido por props, mesmo se Simulação ou outra sessão os alterou após abrir a aba.
-      onUpdateAdminCancellation({...(task.adminCancellationData || initial),conferenceData});
-      setSavedSuccess(true);
-      setTimeout(()=>setSavedSuccess(false),3000);
+      const accepted=onUpdateAdminCancellation({...(task.adminCancellationData || initial),conferenceData});
+      if(accepted===false)return;
+      // A atualização local não é confirmação de persistência.
+      // O feedback definitivo ocorre após o retorno do Firestore no App.
+      setSavedSuccess(false);
       return;
     }
 

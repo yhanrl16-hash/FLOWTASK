@@ -802,7 +802,7 @@ export const ProcessDetailModal: React.FC<ProcessDetailModalProps> = ({
         ...task.auditLogs,
       ],
     };
-    onUpdateTask(updatedTask);
+    return onUpdateTask(updatedTask);
   };
 
   const handleInsertStandardComment = (commentContent: string) => {
