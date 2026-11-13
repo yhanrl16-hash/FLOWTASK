@@ -21,30 +21,48 @@ export function noteLastEditLabel(note:UserNote):string {
  return `Última alteração: ${note.updatedByName?.trim()||'Usuário não identificado'} · ${time}`;
 }
 
-export function printUserNote(note:UserNote):void {
- const popup=window.open('','_blank','width=800,height=700');
- if(!popup){window.alert('Permita janelas pop-up para imprimir esta nota.');return;}
- const escapeHtml=(value:string)=>value.replace(/[&<>"']/g,char=>({
-  '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'
- }[char]||char));
- const color=validColor(note.color);
- const title=escapeHtml(note.title.trim()||'Nota sem título');
- const content=escapeHtml(note.content);
- const lastEdit=escapeHtml(noteLastEditLabel(note));
- popup.document.open();
- popup.document.write(`<!doctype html><html lang="pt-BR"><head><meta charset="utf-8"/>
- <title>${title} - FLOWTASK</title>
+const escapePrintHtml=(value:string)=>value.replace(/[&<>"']/g,char=>({
+ '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'
+}[char]||char));
+
+/** A impressão reúne apenas as notas já acessíveis na tela, sem consultar
+ * outra fonte nem alterar o Firestore. As cores e a autoria são preservadas.
+ */
+export function buildUserNotesPrintHtml(notes:readonly UserNote[],all=false):string{
+ const articles=notes.map(note=>{
+  const color=validColor(note.color);
+  const title=escapePrintHtml(note.title.trim()||'Nota sem título');
+  const content=escapePrintHtml(note.content);
+  const lastEdit=escapePrintHtml(noteLastEditLabel(note));
+  return `<article style="background-color:${color}"><h2>${title}</h2><div class="content">${content}</div><footer>${lastEdit}</footer></article>`;
+ }).join('');
+ const title=all?'Todas as notas - FLOWTASK':(notes[0]?.title.trim()||'Nota sem título')+' - FLOWTASK';
+ return `<!doctype html><html lang="pt-BR"><head><meta charset="utf-8"/>
+ <title>${escapePrintHtml(title)}</title>
  <style>
   @page{size:A4;margin:18mm}
   body{font-family:Arial,sans-serif;color:#172033;margin:0}
-  article{background:${color};padding:20px;border:1px solid #b1b5bd;border-radius:8px;print-color-adjust:exact;-webkit-print-color-adjust:exact}
-  h1{font-size:20px;margin:0 0 16px;overflow-wrap:anywhere}
+  h1{font-size:22px;margin:0 0 20px}
+  article{padding:20px;border:1px solid #b1b5bd;border-radius:8px;margin-bottom:16px;break-inside:avoid;page-break-inside:avoid;print-color-adjust:exact;-webkit-print-color-adjust:exact}
+  h2{font-size:20px;margin:0 0 16px;overflow-wrap:anywhere}
   .content{white-space:pre-wrap;overflow-wrap:anywhere;line-height:1.5;font-size:14px;min-height:70px}
   footer{font-size:11px;margin-top:18px;border-top:1px solid #88909c;padding-top:10px}
- </style></head><body><article><h1>${title}</h1><div class="content">${content}</div><footer>${lastEdit}</footer></article></body></html>`);
+ </style></head><body>${all?'<h1>Notas do FLOWTASK ('+notes.length+')</h1>':''}${articles}</body></html>`;
+}
+
+export function printUserNotes(notes:readonly UserNote[],all=false):void{
+ if(!notes.length)return;
+ const popup=window.open('','_blank','width=800,height=700');
+ if(!popup){window.alert('Permita janelas pop-up para imprimir as notas.');return;}
+ popup.document.open();
+ popup.document.write(buildUserNotesPrintHtml(notes,all));
  popup.document.close();
  popup.focus();
  popup.print();
+}
+
+export function printUserNote(note:UserNote):void{
+ printUserNotes([note]);
 }
 
 export function NoteCard({note,onChange,onDelete}:{
@@ -222,10 +240,17 @@ export function NotesView({uid}:{uid:string}){
     <h2 className="text-xl font-bold">Blocos de notas</h2>
     <p className="text-xs opacity-75">Notas compartilhadas entre todos os usuários ativos do FLOWTASK, sincronizadas em tempo real.</p>
    </div>
-   <button type="button" disabled={!ready||!online} onClick={add}
-    className="flex items-center gap-2 rounded-lg bg-indigo-700 px-4 py-2 text-sm font-semibold text-white disabled:opacity-50">
-    <Plus size={16}/>Nova nota
-   </button>
+   <div className="flex flex-wrap items-center gap-2">
+    <button type="button" disabled={!ready||notes.length===0} onClick={()=>printUserNotes(notes,true)}
+     aria-label="Imprimir todas as notas" title="Imprimir todas as notas em um único documento"
+     className="flex items-center gap-2 rounded-lg border border-indigo-300 bg-white px-4 py-2 text-sm font-semibold text-indigo-900 hover:bg-indigo-50 disabled:opacity-50">
+     <Printer size={16}/>Imprimir todas ({notes.length})
+    </button>
+    <button type="button" disabled={!ready||!online} onClick={add}
+     className="flex items-center gap-2 rounded-lg bg-indigo-700 px-4 py-2 text-sm font-semibold text-white disabled:opacity-50">
+     <Plus size={16}/>Nova nota
+    </button>
+   </div>
   </div>
   <div role="status" aria-live="polite" className="flex flex-wrap items-center gap-3 text-xs">
    {online?<span className="inline-flex items-center gap-1 text-emerald-700"><Cloud size={15}/>Sincronização ativa</span>:
