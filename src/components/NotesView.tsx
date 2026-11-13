@@ -64,6 +64,26 @@ export function printUserNote(note:UserNote):void{
 export function NoteCard({note,onChange,onDelete}:{
  note:UserNote;onChange:(patch:NotePatch)=>void;onDelete:()=>void
 }){
+ const contentRef=useRef<HTMLTextAreaElement>(null);
+ // O conteúdo define a altura real do cartão; não há rolagem interna.
+ useEffect(()=>{
+  const textarea=contentRef.current;
+  if(!textarea)return;
+  const resize=()=>{
+   textarea.style.height='auto';
+   textarea.style.height=textarea.scrollHeight+'px';
+  };
+  resize();
+  // Recalcular quando a largura da coluna do mosaico mudar.
+  let priorWidth=textarea.clientWidth;
+  const observer=typeof ResizeObserver==='undefined'?null:new ResizeObserver(()=>{
+   if(textarea.clientWidth===priorWidth)return;
+   priorWidth=textarea.clientWidth;
+   resize();
+  });
+  observer?.observe(textarea);
+  return()=>observer?.disconnect();
+ },[note.content]);
  return <article className="ft-color-note flex min-h-52 flex-col gap-3 rounded-2xl border border-black/10 p-4 shadow-sm"
   style={{'--ft-note-color':validColor(note.color),backgroundColor:validColor(note.color),color:'#172033'} as React.CSSProperties}>
   <div className="flex items-center justify-between gap-2">
@@ -75,9 +95,9 @@ export function NoteCard({note,onChange,onDelete}:{
    <button type="button" aria-label="Excluir nota" title="Excluir nota" onClick={onDelete}
     className="ft-note-delete rounded-md p-1.5"><Trash2 size={16}/></button>
   </div>
-  <textarea aria-label="Conteúdo da nota" placeholder="Escreva sua anotação..." value={note.content}
+  <textarea ref={contentRef} aria-label="Conteúdo da nota" placeholder="Escreva sua anotação..." value={note.content}
    onChange={e=>onChange({content:e.target.value})} rows={5} maxLength={10000}
-   className="ft-note-content w-full flex-1 resize-y border-none bg-transparent text-sm outline-none placeholder:text-slate-600"/>
+   className="ft-note-content w-full min-h-28 resize-none overflow-hidden border-none bg-transparent text-sm outline-none placeholder:text-slate-600"/>
   <details className="ft-note-color-details min-w-0 rounded-lg border border-black/15 bg-white/25">
    <summary className="flex cursor-pointer list-none items-center gap-2 rounded-lg px-3 py-2 text-xs font-semibold text-slate-900 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-indigo-700 [&::-webkit-details-marker]:hidden">
     <span className="inline-block h-4 w-4 shrink-0 rounded-full border border-black/25" style={{backgroundColor:"var(--ft-note-color)"}} aria-hidden="true"/>
@@ -272,7 +292,7 @@ export function NotesView({uid}:{uid:string}){
    </button>
   </aside>}
   {ready&&!notes.length&&!error&&<p className="rounded-xl border border-dashed p-8 text-center text-sm opacity-75"><StickyNote className="mx-auto mb-2"/>Adicione um bloco colorido para começar.</p>}
-  <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
+  <div className="ft-notes-mosaic" aria-label="Mosaico de notas">
    {notes.map(note=><NoteCard key={note.id} note={note}
     onChange={patch=>edit(note.id,patch)} onDelete={()=>remove(note.id)}/>)}
   </div>
