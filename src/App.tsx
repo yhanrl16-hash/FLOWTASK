@@ -246,11 +246,17 @@ export function App() {
   // Snapshot que o editor realmente viu antes da alteração (não o snapshot mais recente).
   const pendingProcessBases=useRef<Map<string,ProcessTask>>(new Map());
   const processWriteQueues=useRef<Map<string,Promise<void>>>(new Map());
-  const adminSaveWaiters=useRef<Map<string,Array<{before:unknown;expected:unknown;resolve:(confirmed:boolean)=>void}>>>(new Map());
+  const adminSaveWaiters=useRef<Map<string,Array<{before:unknown;expected:unknown;resolve:(confirmed:boolean)=>void;reject:(error:Error)=>void}>>>(new Map());
   const resolveAdminSave=(id:string,confirmed:ProcessTask|null)=>{
     const waiters=adminSaveWaiters.current.get(id)||[];
     adminSaveWaiters.current.delete(id);
     for(const waiter of waiters)waiter.resolve(Boolean(confirmed&&adminChangesConfirmed(waiter.before,waiter.expected,confirmed.adminCancellationData||null)));
+  };
+  const rejectAdminSave=(id:string,cause:unknown)=>{
+    const error=cause instanceof Error?cause:new Error(String(cause));
+    const waiters=adminSaveWaiters.current.get(id)||[];
+    adminSaveWaiters.current.delete(id);
+    for(const waiter of waiters)waiter.reject(error);
   };
   const zohoWriteQueues=useRef<Map<string,Promise<void>>>(new Map());
   const [processSyncPending,setProcessSyncPending]=useState(0);
@@ -419,7 +425,7 @@ export function App() {
           message:'O Firestore não confirmou a gravação administrativa. Confira permissões e erro de sincronização; não descarte os campos digitados.',
           createdAt:new Date().toISOString(),read:false,severity:'warning'
         },...prev]);
-        resolveAdminSave(task.id,null);
+        rejectAdminSave(task.id,err);
         const reviewAttempted=JSON.stringify(pendingProcessBases.current.get(task.id)?.adminCancellationData?.conferenceData||null)!==
           JSON.stringify(pendingProcessWrites.current.get(task.id)?.adminCancellationData?.conferenceData||null);
         if(reviewAttempted)setNotifications(prev=>[{
@@ -1085,11 +1091,11 @@ export function App() {
       window.alert('A conexão com os processos compartilhados ainda não está pronta. O rascunho administrativo foi preservado.');
       return Promise.resolve(false);
     }
-    return new Promise<boolean>(resolve=>{
+    return new Promise<boolean>((resolve,reject)=>{
       const expected=updatedTask.adminCancellationData||null;
       const before=tasks.find(item=>item.id===updatedTask.id)?.adminCancellationData||null;
       const waiters=adminSaveWaiters.current.get(updatedTask.id)||[];
-      adminSaveWaiters.current.set(updatedTask.id,[...waiters,{before,expected,resolve}]);
+      adminSaveWaiters.current.set(updatedTask.id,[...waiters,{before,expected,resolve,reject}]);
       if(!handleUpdateTask(updatedTask)){
         const remaining=adminSaveWaiters.current.get(updatedTask.id)||[];
         adminSaveWaiters.current.set(updatedTask.id,remaining.filter(waiter=>waiter.resolve!==resolve));
