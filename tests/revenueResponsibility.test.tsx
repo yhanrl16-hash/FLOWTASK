@@ -31,14 +31,14 @@ assert.equal(optionalIptuPeriod('2026-06-30',0,10,'',[{id:'legacy-year',descript
 const costs:AdditionalRevenue[]=[{id:'old',description:'Notificação',period:'2024',amount:50,discountFromRefund:true},{id:'later',description:'Cartório',year:2025,period:'',amount:20,discountFromRefund:true},{id:'unknown',description:'Sem exercício',period:'',amount:5,discountFromRefund:true}];
 assert.equal(additionalRevenueTotal(costs,true,saleDate),25);
 const admin={saleDate,calculationDate:'2026-06-30',iptuRevenueItems:annual,iptuAdminRate:10,costRevenueItems:costs,additionalRevenues:costs};
-assert.equal(administrativeChargeSummary(admin).costsAmount,25);
+assert.equal(administrativeChargeSummary(admin).costsAmount,75,'Custas integrais independem do ano da venda');
 const source={category:'Distrato Unilateral' as const,distratoData:{totalToReceive:1000},adminCancellationData:admin};
 const refund=getAdministrativeRefund(source);
-assert.equal(refund.automaticCharges,157);assert.equal(refund.deductionsTotal,182);assert.equal(refund.finalAmount,818);
+assert.equal(refund.automaticCharges,207);assert.equal(refund.deductionsTotal,232);assert.equal(refund.finalAmount,768);
 const summary=buildFinancialSummary(source);
-assert.equal(summary.provisioned,818);assert.equal(summary.discountedRevenueTotal,25);
+assert.equal(summary.provisioned,768);assert.equal(summary.discountedRevenueTotal,25);
 const excluded=summary.revenueGroups.flatMap(g=>g.items).filter(row=>row.period.includes('Não é responsabilidade'));
-assert.equal(excluded.length,4);assert.ok(excluded.every(row=>!row.deduct));
+assert.equal(excluded.length,3);assert.ok(excluded.every(row=>!row.deduct),'IPTU e outras receitas anteriores à venda não são deduzidos; custas seguem integrais');
 const html=renderToStaticMarkup(<IptuPeriodFields date="2026-06-30" annualBase={0} rate={10} saleDate={saleDate} onSaleDate={()=>{}} items={annual} onDate={()=>{}} onBase={()=>{}} onRate={()=>{}}/>);
 assert.match(html,/aria-label="Data da venda"/);assert.match(html,/2024 \(inclusive\)/);assert.match(html,/Fora da responsabilidade do cliente/);
 const extraHtml=renderToStaticMarkup(<AdditionalRevenueFields saleDate={saleDate} items={costs} onChange={()=>{}}/>);
