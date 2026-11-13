@@ -1,0 +1,51 @@
+import type {NavView} from '../components/Sidebar';
+import {PARAMETER_SECTIONS,type ParameterSection} from '../components/ConfigurationParametersView';
+import {SIMULATION_TABS,type SimulationTab} from './simulationNavigation';
+
+export type NavigationHeading={section:string;title:string;description:string};
+const views:Partial<Record<NavView,NavigationHeading>>={
+ dashboard:{section:'Início',title:'Dashboard',description:'Visão geral dos processos e das atividades.'},
+ all_tasks:{section:'Processos',title:'Todos os processos',description:'Cadastro e acompanhamento dos processos registrados.'},
+ my_tasks:{section:'Processos',title:'Minhas Tarefas',description:'Processos pendentes atribuídos a você.'},
+ overdue:{section:'Processos',title:'Processos Vencidos',description:'Acompanhamento dos prazos e das etapas com SLA vencido.'},
+ approvals:{section:'Processos',title:'Aguardando Aprovação',description:'Processos encaminhados para análise e aprovação.'},
+ payments:{section:'Processos',title:'Controle de Pagamento',description:'Acompanhamento dos processos e pagamentos.'},
+ completed:{section:'Processos',title:'Concluídos',description:'Acompanhamento de processos concluídos.'},
+ archive:{section:'Processos',title:'Arquivo',description:'Consulta ao arquivo unificado dos processos.'},
+ calendar:{section:'Workspace',title:'Calendário',description:'Compromissos e eventos operacionais.'},
+ flowcharts:{section:'Workspace',title:'Fluxogramas',description:'Visualização dos fluxos de processos.'},
+ reports:{section:'Relatórios',title:'Relatórios',description:'Consultas e relatórios do FLOWTASK.'},
+ audit:{section:'Auditoria',title:'Auditoria',description:'Eventos e registros de auditoria.'},
+ about:{section:'Informações',title:'Sobre o FLOWTASK',description:'Informações e termos do sistema.'},
+};
+const settingsLabels:Record<string,string>={
+ general:'Configurações gerais',appearance:'Aparência e cores',
+ preferences:'Preferências administrativas',report_templates:'Modelos de relatórios',
+ accounts:'Usuários e departamentos',rules:'Regras e cálculos',
+ stages:'Etapas dos processos',audit:'Auditoria',imports:'Importação de dados',
+ advanced:'Cadastros, modelos e integrações',
+};
+export function resolveNavigationHeading(
+ view:NavView,
+ options:{calendarTab?:'calendar'|'notes';simulationTab?:SimulationTab;settingsTab?:string;parameterSection?:ParameterSection}={}
+):NavigationHeading{
+ if(view==='calendar'&&options.calendarTab==='notes')
+  return {section:'Workspace',title:'Notas',description:'Anotações e registros compartilhados.'};
+ if(view==='simulation'||view==='comment_generator'||view==='installment_maintenance'){
+  const active=view==='comment_generator'?'comments':view==='installment_maintenance'?'installments':options.simulationTab||'comments';
+  const tab=SIMULATION_TABS.find(item=>item.id===active);
+  return {section:'Simulação',title:tab?.label||'Simulação',description:'Ferramentas de simulação do FLOWTASK.'};
+ }
+ if(['advanced_settings','rules_config','accounts','stage_config'].includes(view)){
+  const tab=view==='accounts'?'accounts':view==='rules_config'?'rules':view==='stage_config'?'stages':options.settingsTab||'parameters';
+  const id=tab==='parameters'?options.parameterSection||'advanced':tab;
+  const selected=PARAMETER_SECTIONS.find(item=>item.id===id);
+  return {section:'Configurações',title:selected?.title||settingsLabels[id]||'Parâmetros',description:'Central de Configurações do FLOWTASK.'};
+ }
+ if(view.startsWith('category:')){
+  let category=view.slice('category:'.length);
+  try{category=decodeURIComponent(category);}catch{/* Preservar o texto original em identificador legado. */}
+  return {section:'Processos',title:category||'Categoria de processos',description:'Processos agrupados conforme a configuração de etapas.'};
+ }
+ return views[view]||{section:'FLOWTASK',title:'Processos',description:'Navegação do sistema.'};
+}
