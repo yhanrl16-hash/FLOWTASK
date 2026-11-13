@@ -2209,3 +2209,71 @@ body { margin: 0; }
 .flowtask-app main .ft-operational-table th {
   border-color:#60758e !important;
 }
+
+
+/*
+ * Contraste dos painéis gerenciais do Relatório — 13/11/2026.
+ * O Glassy aplica fundos escuros a .bg-white/.bg-slate-50; os subtotais,
+ * descrições e cards mantinham foreground escuro. Escopo somente Relatórios,
+ * preservando tabelas de cabeçalho claro, controles, badges e cores de risco.
+ */
+.flowtask-app main .ft-reports-view .ft-report-subtotal-card,
+.flowtask-app main .ft-reports-view .ft-report-details > div.bg-white {
+  background:#1b2b40 !important;
+  background-color:#1b2b40 !important;
+  border-color:#8294ac !important;
+  color:#f8fafc !important;
+}
+.flowtask-app main .ft-reports-view .ft-report-subtotal-card :is(h3,span,strong,p,div),
+.flowtask-app main .ft-reports-view .ft-report-details > div.bg-white :is(h3,span,strong,p,div):not(.bg-indigo-50) {
+  color:#f8fafc !important;
+  -webkit-text-fill-color:#f8fafc !important;
+  opacity:1 !important;
+}
+.flowtask-app main .ft-reports-view .ft-report-subtotal-card :is(.text-slate-500,.text-slate-400),
+.flowtask-app main .ft-reports-view .ft-report-details :is(.text-slate-500,.text-slate-400) {
+  color:#d4e4f6 !important;
+  -webkit-text-fill-color:#d4e4f6 !important;
+}
+.flowtask-app main .ft-reports-view .ft-report-subtotal-card .border-b,
+.flowtask-app main .ft-reports-view .ft-report-details .border-b {
+  border-color:#7890ab !important;
+}
+.flowtask-app main .ft-reports-view .ft-report-methodology {
+  background:#1b2b40 !important;
+  background-color:#1b2b40 !important;
+  color:#e2e8f0 !important;
+  -webkit-text-fill-color:#e2e8f0 !important;
+  border-color:#7890ab !important;
+  opacity:1 !important;
+}
+.flowtask-app main .ft-reports-view .ft-report-methodology strong {
+  color:#ffffff !important;
+  -webkit-text-fill-color:#ffffff !important;
+}
+.flowtask-app main .ft-reports-view .ft-report-status-grid > div.bg-white {
+  background:#1b2b40 !important;
+  background-color:#1b2b40 !important;
+  border-color:#8294ac !important;
+}
+.flowtask-app main .ft-reports-view .ft-report-status-grid > div.bg-white :is(.text-slate-500,.text-slate-400) {
+  color:#d4e4f6 !important;
+  -webkit-text-fill-color:#d4e4f6 !important;
+  opacity:1 !important;
+}
+.flowtask-app main .ft-reports-view .ft-report-status-grid > div.bg-white .text-indigo-700 {
+  color:#93c5fd !important;
+  -webkit-text-fill-color:#93c5fd !important;
+}
+.flowtask-app main .ft-reports-view .ft-report-status-grid > div.bg-white .text-emerald-700 {
+  color:#6ee7b7 !important;
+  -webkit-text-fill-color:#6ee7b7 !important;
+}
+.flowtask-app main .ft-reports-view .ft-report-status-grid > div.bg-white :is(.text-rose-800,.text-rose-700,.text-rose-600) {
+  color:#fda4af !important;
+  -webkit-text-fill-color:#fda4af !important;
+}
+.flowtask-app main .ft-reports-view .ft-report-status-grid > div.bg-white :is(.text-amber-800,.text-amber-900,.text-amber-700) {
+  color:#fde68a !important;
+  -webkit-text-fill-color:#fde68a !important;
+}
