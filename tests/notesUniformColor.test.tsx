@@ -84,7 +84,7 @@ const orderedNotes=sortNotes([
 assert.deepEqual(orderedNotes.map(note=>note.id),['pinned-new','pinned-old','newer','legacy'],
  'Notas prioritárias ficam primeiro, com data como segundo critério e legadas tratadas como comuns');
 assert.match(service,/priority:note.priority===true/,'A prioridade é persistida na criação e na migração');
-assert.match(rules,/!\\('priority' in d\\) \\|\\| d.priority is bool/,'Regra permite prioridade opcional, somente booleana');
+assert.ok(rules.includes("!('priority' in d) || d.priority is bool"),'Regra permite prioridade opcional, somente booleana');
 
 const combinedPrint=buildUserNotesPrintHtml([
  {id:'one',title:'Primeira <nota>',content:'Linha 1\\nLinha 2',color:'#fde68a',updatedAt:'',updatedByName:undefined},
