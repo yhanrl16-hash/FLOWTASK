@@ -931,7 +931,7 @@ export const CancelamentoAdminTab: React.FC<CancelamentoAdminTabProps> = ({
           <div className="bg-white rounded-xl border border-slate-200 shadow-xs overflow-hidden">
             <div className="p-4 sm:p-5 bg-gradient-to-r from-slate-50 to-emerald-50/30 border-b border-slate-200 flex flex-wrap items-center justify-between gap-3">
               <div className="flex items-center gap-3">
-                {pendingDocumentsCount>0&&<span role="status" aria-label={pendingDocumentsCount+' documentos pendentes de revisão'} className="h-2.5 w-2.5 shrink-0 rounded-full bg-red-600 animate-pulse"/>}
+                {pendingDocumentsCount>0&&<span role="status" aria-label={pendingDocumentsCount+' documentos pendentes de revisão'} className="h-2.5 w-2.5 shrink-0 rounded-full bg-red-600 animate-pulse motion-reduce:animate-none"/>}
                 <span className="px-2.5 py-1 rounded-md text-xs font-black bg-emerald-700 text-white shadow-2xs">
                   OK 1
                 </span>
@@ -985,7 +985,8 @@ export const CancelamentoAdminTab: React.FC<CancelamentoAdminTabProps> = ({
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
                   {conferenceDocs.map((doc, idx) => {
                     const isChecked = isDocumentConforme(doc);
-                    const isNotApp = documentReviewStatus(doc,hasCartorioReturn)==='dispensado';
+                    const isNotApp = Boolean(doc.notApplicable);
+                    const isReviewedDispense = documentReviewStatus(doc,hasCartorioReturn)==='dispensado';
                     return (
                       <div
                         key={doc.id}
@@ -1031,7 +1032,7 @@ export const CancelamentoAdminTab: React.FC<CancelamentoAdminTabProps> = ({
                                   <CheckCircle2 className="w-3 h-3 text-emerald-600" />
                                   Conforme
                                 </span>
-                              ) : isNotApp ? (
+                              ) : isReviewedDispense ? (
                                 <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-slate-200 text-slate-600">
                                   Dispensado
                                 </span>
