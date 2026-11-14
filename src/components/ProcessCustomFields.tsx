@@ -1,4 +1,4 @@
-import React,{useEffect,useState} from 'react';
+import React,{useState} from 'react';
 import {Check,Pencil,X} from 'lucide-react';
 import {repairTextEncoding} from '../utils/textEncoding';
 
@@ -19,11 +19,6 @@ export function ProcessCustomFields({fields,labels,processType,onSaveField,onOpe
  const [editing,setEditing]=useState<string|null>(null);
  const [draft,setDraft]=useState('');
  const [error,setError]=useState('');
- useEffect(()=>{
-  if(editing!==null&&fields?.[editing]!==undefined&&fields[editing]!==draft){
-   // Não interromper digitação; a gravação compara com o valor que iniciou a edição.
-  }
- },[fields,editing,draft]);
  if(!fields||!Object.keys(fields).length)return null;
  const cancel=()=>{setEditing(null);setDraft('');setError('');};
  return <div className="bg-white p-4 rounded-xl border border-slate-200 shadow-2xs space-y-3">
