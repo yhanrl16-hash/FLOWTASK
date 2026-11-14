@@ -330,6 +330,8 @@ export const CancelamentoAdminTab: React.FC<CancelamentoAdminTabProps> = ({
   );
   const [iptuStartDate, setIptuStartDate] = useSessionDraftState<string>(userId,draftScope,'iptuStartDate',initial.iptuStartDate || '');
   const [iptuRevenueItems, setIptuRevenueItems] = useSessionDraftState<AnnualRevenue[]>(userId,draftScope,'iptuRevenueItems',initial.iptuRevenueItems || []);
+  // Preferência de exibição do formulário, sem interferir nos valores financeiros salvos.
+  const [iptuSheetChoice,setIptuSheetChoice]=useSessionDraftState<'pending'|'yes'|'no'>(userId,draftScope,'iptuSheetChoice','pending');
   const [costRevenueItems, setCostRevenueItems] = useSessionDraftState<AdditionalRevenue[]>(userId,draftScope,'costRevenueItems',initial.costRevenueItems || []);
   const [additionalRevenues, setAdditionalRevenues] = useSessionDraftState<AdditionalRevenue[]>(userId,draftScope,'additionalRevenues',initial.additionalRevenues || []);
   const [refundBaseAmount, setRefundBaseAmount] = useSessionDraftState(userId,draftScope,'refundBaseAmount',initial.refundBaseAmount ?? task.distratoData?.totalToReceive ?? Math.max(0, provisionedAmount - retainedAmount));
@@ -1965,7 +1967,23 @@ export const CancelamentoAdminTab: React.FC<CancelamentoAdminTabProps> = ({
   </button>}
   <p className="text-xs font-semibold">Para recalcular por exercício, informe as receitas na tabela. Após conferir, salve o processo.</p>
  </div>}
-            <IptuPeriodFields originalPeriodAmount={iptuOriginalPeriodAmount} originalPeriodAsOf={iptuOriginalPeriodAsOf} onOriginalPeriod={(amount,asOf)=>{setIptuOriginalPeriodAmount(amount);setIptuOriginalPeriodAsOf(asOf);}} saleDate={saleDate} onSaleDate={setSaleDate} divisor={iptuDivisor} onDivisor={setIptuDivisor} category={task.category} startDate={iptuStartDate} items={iptuRevenueItems} onStartDate={setIptuStartDate} onItems={setIptuRevenueItems} date={calculationDate} annualBase={iptuBase} rate={iptuRate} onDate={setCalculationDate} onBase={setIptuBase} onRate={setIptuRate} disabled={!canEdit} />
+            <div className="space-y-3 rounded-xl border border-slate-300 bg-slate-100 p-4" aria-label="Consulta sobre IPTU">
+              <p className="text-sm font-bold text-slate-950">Há IPTU para calcular neste processo?</p>
+              <div className="flex flex-wrap gap-2" role="group" aria-label="Há IPTU?">
+                <button type="button" aria-pressed={iptuSheetChoice==='yes'} onClick={()=>setIptuSheetChoice('yes')}
+                  className={`rounded-lg border px-4 py-2 text-sm font-semibold ${iptuSheetChoice==='yes'?'border-blue-700 bg-blue-700 text-white':'border-slate-400 bg-white text-slate-900'}`}>Sim</button>
+                <button type="button" aria-pressed={iptuSheetChoice==='no'} onClick={()=>setIptuSheetChoice('no')}
+                  className={`rounded-lg border px-4 py-2 text-sm font-semibold ${iptuSheetChoice==='no'?'border-blue-700 bg-blue-700 text-white':'border-slate-400 bg-white text-slate-900'}`}>Não</button>
+              </div>
+              {iptuSheetChoice==='no'&&<p className="text-xs text-slate-700">
+                A ficha de cálculo ficará oculta. A resposta não altera, exclui ou zera valores de IPTU já registrados.
+              </p>}
+              {iptuSheetChoice==='no'&&(iptuRevenueItems.length>0||Boolean(calculationDate)||iptuBase>0||legacyIptuAmount>0)&&
+                <p role="status" className="text-xs font-semibold text-amber-900">
+                  Este processo contém informações de IPTU. Elas permanecem no financeiro; escolha “Sim” para conferir ou editar a ficha.
+                </p>}
+            </div>
+            {iptuSheetChoice==='yes'&&<IptuPeriodFields originalPeriodAmount={iptuOriginalPeriodAmount} originalPeriodAsOf={iptuOriginalPeriodAsOf} onOriginalPeriod={(amount,asOf)=>{setIptuOriginalPeriodAmount(amount);setIptuOriginalPeriodAsOf(asOf);}} saleDate={saleDate} onSaleDate={setSaleDate} divisor={iptuDivisor} onDivisor={setIptuDivisor} category={task.category} startDate={iptuStartDate} items={iptuRevenueItems} onStartDate={setIptuStartDate} onItems={setIptuRevenueItems} date={calculationDate} annualBase={iptuBase} rate={iptuRate} onDate={setCalculationDate} onBase={setIptuBase} onRate={setIptuRate} disabled={!canEdit} />}
             {/* A taxa de lixo por exercício é cadastrada no quadro de receitas acima.
                 Um valor antigo separado NÃO pode ser apagado ou tornado invisível:
                 manter edição excepcional recolhida, somente quando há dado legado. */}
