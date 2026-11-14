@@ -79,7 +79,8 @@ import {
 } from '../utils/sla';
 import { DistratoScreenTab } from './DistratoScreenTab';
 import { AcordoJuridicoTab } from './AcordoJuridicoTab';
-import { CancelamentoAdminTab } from './CancelamentoAdminTab';
+import { CancelamentoAdminTab,DEFAULT_CONFERENCE_DOCUMENTS } from './CancelamentoAdminTab';
+import {processReviewPending} from '../utils/processDocumentReview';
 import {adminDraftSourceVersion} from '../utils/adminDraftSourceVersion';
 import { formatBRL } from '../utils/processCalculations';
 import { exportProcessFullPDF, exportArchiveRemittancePDF } from '../utils/processPdfExport';
@@ -1131,7 +1132,7 @@ export const ProcessDetailModal: React.FC<ProcessDetailModalProps> = ({
                     icon: Camera,
                     hasAlert: task.category !== 'Distrato Bilateral' && task.adminCancellationData?.inspectionStatus === 'vencida',
                   },
-                  { id: 'revisao', label: 'Revisão', icon: ShieldCheck },
+                  { id: 'revisao', label: 'Revisão', icon: ShieldCheck, hasAlert:processReviewPending(task,DEFAULT_CONFERENCE_DOCUMENTS.map(item=>item.id)) },
                 ]
               : []),
             { id: 'etapas', label: 'Etapas, timers e histórico', icon: Clock },
@@ -1179,7 +1180,7 @@ export const ProcessDetailModal: React.FC<ProcessDetailModalProps> = ({
                 <Icon className={`w-3.5 h-3.5 ${isActive ? 'text-indigo-600' : 'text-slate-400'}`} />
                 <span>{tab.label}</span>{tab.id === 'admin' && <NewBadge inline feature="admin-layout-v1" label="Novo painel de cancelamento administrativo" />}
                 {tab.hasAlert && (
-                  <span className="w-2 h-2 rounded-full bg-red-500 animate-ping" title="Atenção: Vistoria Vencida!" />
+                  <span role="img" aria-label={tab.id==='revisao'?'Revisão documental pendente':'Vistoria vencida'} className="h-2.5 w-2.5 shrink-0 rounded-full bg-red-600 animate-pulse motion-reduce:animate-none" title={tab.id==='revisao'?'Existem documentos ou conferências pendentes':'Atenção: Vistoria vencida'} />
                 )}
               </button>
             );
