@@ -25,14 +25,18 @@ export function getAdministrativeRefund(task: {category?:ProcessCategory;agreeme
   const currentCosts=grossCents-grossIptu;
   const otherRevenues=admin.additionalRevenues||[];
   // Reconcilia o lançamento legado somente quando a rubrica e o saldo
-  // integral de custas do distrato coincidem. Não consome sobras genéricas.
+  // de custas do distrato coincidem, admitindo até dois centavos a maior no
+  // total gravado. A diferença permanece na base e segue para conferência.
   const legacyIptuCosts=otherRevenues.filter(item=>item.discountFromRefund&&
     !isOutsideClientResponsibility(item,admin.saleDate)&&
     (item.costTypeId==='iptu-cost'||(!item.costTypeId&&/^custas?\s+(?:(?:de|do)\s+)?iptu$/i.test(item.description?.trim()||''))));
   const legacyCostCents=legacyIptuCosts.reduce((sum,item)=>sum+cents(item.amount),0);
-  const reconciledCosts=!activeImportedFinancials(admin)&&legacyCostCents>0&&currentCosts+legacyCostCents===includedCosts?legacyIptuCosts:[];
+  const legacyCostDifference=includedCosts-currentCosts-legacyCostCents;
+  const reconciledCosts=!activeImportedFinancials(admin)&&legacyCostCents>0&&
+    legacyCostDifference>=0&&legacyCostDifference<=2?legacyIptuCosts:[];
   const reconciledCostCents=reconciledCosts.length?legacyCostCents:0;
   if(reconciledCostCents)chargeItems.push({label:'Custas de IPTU já incluídas no distrato',amount:reconciledCostCents/100});
+  const unreconciledCostDifference=reconciledCosts.length?legacyCostDifference/100:0;
   const grossCosts=currentCosts+reconciledCostCents;
   const alreadyIncludedCents=Math.min(grossIptu,includedIptu)+Math.min(grossCosts,includedCosts);
   const automaticCharges=(grossIptu+grossCosts-alreadyIncludedCents)/100;
@@ -43,7 +47,7 @@ export function getAdministrativeRefund(task: {category?:ProcessCategory;agreeme
   const imported=activeImportedFinancials(admin);
   if(imported){
     const finalAmount=imported.provisioned??0;
-    return {base:imported.distrato??0,chargeItems,effectiveDeductions,allocationRows:[...allocationRows.slice(0,2),{number:3,label:imported.provisionedStatus||'Provisionado informado no CSV',amount:finalAmount}],allocationBase:imported.distrato??0,reconciledCosts:[],chargesGross:grossCents/100,chargesAlreadyIncluded:0,automaticCharges:0,deductionsTotal:0,finalAmount,importedFinancials:imported};
+    return {base:imported.distrato??0,chargeItems,effectiveDeductions,allocationRows:[...allocationRows.slice(0,2),{number:3,label:imported.provisionedStatus||'Provisionado informado no CSV',amount:finalAmount}],allocationBase:imported.distrato??0,reconciledCosts:[],unreconciledCostDifference:0,chargesGross:grossCents/100,chargesAlreadyIncluded:0,automaticCharges:0,deductionsTotal:0,finalAmount,importedFinancials:imported};
   }
-  return { base,chargeItems,effectiveDeductions,allocationRows,allocationBase:(cents(base)+alreadyIncludedCents)/100,reconciledCosts,chargesGross:(grossIptu+grossCosts)/100,chargesAlreadyIncluded:alreadyIncludedCents/100,automaticCharges,...balance,importedFinancials:undefined };
+  return { base,chargeItems,effectiveDeductions,allocationRows,allocationBase:(cents(base)+alreadyIncludedCents)/100,reconciledCosts,unreconciledCostDifference,chargesGross:(grossIptu+grossCosts)/100,chargesAlreadyIncluded:alreadyIncludedCents/100,automaticCharges,...balance,importedFinancials:undefined };
 }
