@@ -371,6 +371,12 @@ export const ProcessListView: React.FC<ProcessListViewProps> = ({
         </div>
 
         <div className="flex items-center gap-2 self-end sm:self-auto">
+          {enableDuplicateReview&&<button type="button" aria-label="Configurações dos processos" title="Configurações dos processos"
+            aria-expanded={settingsOpen} aria-controls="process-list-settings-panel"
+            onClick={()=>setSettingsOpen(value=>!value)}
+            className="inline-flex h-9 w-9 items-center justify-center rounded-lg border border-indigo-300 bg-indigo-50 text-indigo-950 hover:bg-indigo-100">
+            <Settings2 className="h-4 w-4"/>
+          </button>}
 
           {enableArchiveReport&&<section className="flex flex-wrap items-center gap-2" aria-label="Relatório dos processos do Arquivo">
             <button type="button" disabled={filteredTasks.length===0}
@@ -413,17 +419,10 @@ export const ProcessListView: React.FC<ProcessListViewProps> = ({
         </div>
       </div>
 
-      {enableDuplicateReview&&<section className="rounded-xl border border-indigo-300 bg-white p-4 text-slate-950" aria-label="Configurações da aba Todos os Processos">
-        <div className="flex flex-wrap items-center justify-between gap-3">
-          <div><h2 className="text-sm font-bold">Configurações dos processos</h2>
-          <p className="text-xs text-slate-700">Organização da lista e padronização dos nomes sem alterar o número dos processos.</p></div>
-          <button type="button" aria-expanded={settingsOpen} aria-controls="process-list-settings-panel"
-            onClick={()=>setSettingsOpen(value=>!value)}
-            className="inline-flex items-center gap-2 rounded-lg border border-indigo-300 bg-indigo-50 px-3 py-2 text-xs font-bold text-indigo-950 hover:bg-indigo-100">
-            <Settings2 className="h-4 w-4"/> {settingsOpen?'Fechar configurações':'Configurações'}
-          </button>
-        </div>
-        {settingsOpen&&<div id="process-list-settings-panel" className="mt-4 space-y-4 border-t border-slate-200 pt-4">
+      {enableDuplicateReview&&settingsOpen&&<section className="rounded-xl border border-indigo-300 bg-white p-4 text-slate-950" aria-label="Configurações da aba Todos os Processos">
+        {settingsOpen&&<div><h2 className="text-sm font-bold">Configurações dos processos</h2>
+          <p className="text-xs text-slate-700">Organização da lista e padronização dos nomes sem alterar o número dos processos.</p></div>}
+        <div id="process-list-settings-panel" className="mt-4 space-y-4 border-t border-slate-200 pt-4">
           <div className="flex flex-wrap items-end gap-3">
             <label className="space-y-1 text-xs font-bold">Ordenação da lista
               <SearchableSelect aria-label="Ordenação das configurações de processos" value={processOrder}
@@ -474,7 +473,7 @@ export const ProcessListView: React.FC<ProcessListViewProps> = ({
             </div>}
             {identityMessage&&<p role="status" className="rounded border border-indigo-300 bg-white p-2 text-xs font-semibold text-indigo-950">{identityMessage}</p>}
           </section>}
-        </div>}
+        </div>
       </section>}
       {enableArchiveReport&&<p className="text-xs text-slate-600">O relatório respeita os filtros desta tela. Marque processos na tabela ou no Kanban para gerar um PDF somente com os selecionados. Os dados exibidos no relatório são obtidos dos registros atuais; o relatório não altera o status dos processos.</p>}
       {enableArchiveReport&&archiveReportStatus&&<p role="status" className="rounded-lg border border-indigo-200 bg-indigo-50 p-3 text-xs font-semibold text-indigo-900">{archiveReportStatus}</p>}
