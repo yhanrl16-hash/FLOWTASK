@@ -358,7 +358,7 @@ export const ProcessListView: React.FC<ProcessListViewProps> = ({
         {bulkResult&&<p role="status" className="rounded-lg bg-blue-50 p-3 text-xs text-blue-900">{bulkResult}</p>}
         <p className="text-xs text-slate-500">Selecione os processos na tabela ou no quadro. O histórico e o timer de cada processo são atualizados individualmente. Processos concluídos são bloqueados.</p>
       </section>}
-      {onForwardProcesses&&<><BatchRemittancePanel tasks={visibleSelection} onForward={onForwardProcesses} onClear={ids=>setSelectedIds(old=>ids?old.filter(id=>!ids.includes(id)):[])}/><label className="block text-xs">Demandas encaminhadas<SearchableSelect aria-label="Filtrar demandas por destino" value={remittanceFilter} onChange={e=>setRemittanceFilter(e.target.value)} className="ml-2 rounded border p-2"><option value="">Todos os processos</option><option>Arquivo Geral</option><option>Depto Financeiro</option></SearchableSelect></label></>}
+      {onForwardProcesses&&!enableDuplicateReview&&<><BatchRemittancePanel tasks={visibleSelection} onForward={onForwardProcesses} onClear={ids=>setSelectedIds(old=>ids?old.filter(id=>!ids.includes(id)):[])}/><label className="block text-xs">Demandas encaminhadas<SearchableSelect aria-label="Filtrar demandas por destino" value={remittanceFilter} onChange={e=>setRemittanceFilter(e.target.value)} className="ml-2 rounded border p-2"><option value="">Todos os processos</option><option>Arquivo Geral</option><option>Depto Financeiro</option></SearchableSelect></label></>}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 bg-white p-4 rounded-xl border border-slate-200 shadow-xs">
         <div>
           <h1 className="text-xl font-black text-slate-900 tracking-tight flex items-center gap-2">
@@ -436,6 +436,12 @@ export const ProcessListView: React.FC<ProcessListViewProps> = ({
             <button type="button" onClick={()=>setDuplicateReviewOpen(true)}
               className="rounded-lg border border-amber-300 bg-amber-50 px-3 py-2 text-xs font-bold text-amber-950">Revisar duplicidades</button>
           </div>
+          {onForwardProcesses&&<div className="space-y-3 rounded-lg border border-purple-300 p-3" aria-label="Encaminhamento em configurações dos processos">
+            <BatchRemittancePanel tasks={visibleSelection} onForward={onForwardProcesses} onClear={ids=>setSelectedIds(old=>ids?old.filter(id=>!ids.includes(id)):[])}/>
+            <label className="block text-xs font-semibold text-slate-900">Demandas encaminhadas
+              <SearchableSelect aria-label="Filtrar demandas por destino" value={remittanceFilter} onChange={e=>setRemittanceFilter(e.target.value)} className="ml-2 rounded border border-slate-300 bg-white p-2 text-slate-900"><option value="">Todos os processos</option><option>Arquivo Geral</option><option>Depto Financeiro</option></SearchableSelect>
+            </label>
+          </div>}
           {onRestoreNamesAll&&<section aria-label="Restauração de nomes das tarefas" className="space-y-3 rounded-lg border border-indigo-200 bg-indigo-50 p-3">
             <h3 className="text-sm font-bold text-indigo-950">Restaurar o padrão dos nomes de todas as tarefas</h3>
             <p className="text-xs text-indigo-950">Esta ação usa os dados cadastrais existentes para reconstruir os nomes, inclusive nomes alterados manualmente. Não muda identificadores, Obra, Venda, SPE, comentários, etapas nem valores financeiros.</p>
