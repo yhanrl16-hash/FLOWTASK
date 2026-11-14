@@ -66,7 +66,7 @@ assert.ok(sync.includes('const canonical=merged.map(task=>'), 'Reconciliar antes
 assert.ok(sync.includes('syncAllTasksToSpreadsheet(token, sheetId, canonical, stages)'), 'Exportar somente a etapa operacional canônica');
 assert.ok(app.includes('latest?preserveFirestoreWorkflowState(latest,row):row'), 'Proteger etapa que mudou enquanto a consulta externa estava em andamento');
 assert.ok(app.includes('remoteBaseline.current=new Map(remote.map'), 'Firestore continua sendo fonte da lista compartilhada');
-const transition=app.slice(app.indexOf('const handleConfirmStageChange'),app.indexOf('const handleTransfer',app.indexOf('const handleConfirmStageChange')));
+const transition=app.slice(app.indexOf('const handleConfirmStageChange'),app.indexOf('const handleConfirmTransfer',app.indexOf('const handleConfirmStageChange')));
 assert.match(transition,/if \(!sharedReady\)/,'Aguardar uma leitura confirmada da base');
 assert.doesNotMatch(transition,/if\s*\(\s*!sharedReady\s*\|\|\s*sharedError/,'Falha anterior não pode bloquear nova tentativa');
 assert.ok(transition.includes('pendingProcessWrites.current.has(task.id)'), 'Preservar proteção contra escritas pendentes no mesmo processo');
