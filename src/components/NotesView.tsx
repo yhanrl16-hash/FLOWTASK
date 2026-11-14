@@ -3,11 +3,13 @@ import {useAccess} from './AccessGate';
 import {Plus,Trash2,Printer,Pin,StickyNote,Cloud,CloudOff,RefreshCw} from 'lucide-react';
 import {
  createUserNote,deleteUserNote,importLegacyNotesForUser,legacyNotesFromBrowser,
- newUserNote,noteMigrationDone,patchUserNote,watchUserNotes,NOTE_COLORS
+ moveUserNote,newUserNote,noteMigrationDone,patchUserNote,watchUserNotes,NOTE_COLORS
 } from '../services/sharedNotes';
-import type {NotePatch,UserNote} from '../services/sharedNotes';
+import type {NotePatch,NoteVisibility,UserNote} from '../services/sharedNotes';
 
 const colors=NOTE_COLORS;
+const visibilityOf=(note:UserNote):NoteVisibility=>note.visibility??'public';
+const noteKey=(note:UserNote)=>visibilityOf(note)+':'+note.id;
 const validColor=(v:string)=>colors.some(c=>c.value===v)?v:colors[0].value;
 export const sortNotes=(notes:UserNote[])=>notes.sort((a,b)=>Number(b.priority===true)-Number(a.priority===true)||b.updatedAt.localeCompare(a.updatedAt)||a.id.localeCompare(b.id));
 export function noteLastEditLabel(note:UserNote):string {
@@ -61,8 +63,9 @@ export function printUserNote(note:UserNote):void{
  printUserNotes([note]);
 }
 
-export function NoteCard({note,onChange,onDelete}:{
- note:UserNote;onChange:(patch:NotePatch)=>void;onDelete:()=>void
+export function NoteCard({note,onChange,onDelete,onVisibilityChange,busy=false}:{
+ note:UserNote;onChange:(patch:NotePatch)=>void;onDelete:()=>void;
+ onVisibilityChange?:(visibility:NoteVisibility)=>void;busy?:boolean
 }){
  const contentRef=useRef<HTMLTextAreaElement>(null);
  const [editingLongNote,setEditingLongNote]=useState(false);
@@ -88,6 +91,7 @@ export function NoteCard({note,onChange,onDelete}:{
  },[note.content,editingLongNote]);
  return <article className={"ft-color-note flex flex-col gap-2.5 rounded-2xl border border-black/10 p-4 shadow-sm"+(longNote?" ft-note-long":"")}
   style={{'--ft-note-color':validColor(note.color),backgroundColor:validColor(note.color),color:'#172033'} as React.CSSProperties}>
+  <fieldset disabled={busy} className="flex min-w-0 flex-col gap-2.5">
   <div className="flex items-center justify-between gap-2">
    <input aria-label="Título da nota" maxLength={100} placeholder="Título da nota"
     value={note.title} onChange={e=>onChange({title:e.target.value})}
@@ -103,6 +107,14 @@ export function NoteCard({note,onChange,onDelete}:{
    <button type="button" aria-label="Excluir nota" title="Excluir nota" onClick={onDelete}
     className="ft-note-delete rounded-md p-1.5"><Trash2 size={16}/></button>
   </div>
+  <label className="flex flex-wrap items-center gap-2 text-xs font-semibold text-slate-900">
+   Visibilidade
+   <select aria-label="Visibilidade da nota" className="ft-light-input rounded-md border border-slate-400 bg-white px-2 py-1 text-slate-900"
+    value={visibilityOf(note)} disabled={!onVisibilityChange} onChange={event=>onVisibilityChange?.(event.target.value==='private'?'private':'public')}>
+    <option value="public">Pública · equipe</option>
+    <option value="private">Privada · só eu</option>
+   </select>
+  </label>
   {longNote&&!editingLongNote&&<div className="ft-note-continuation" aria-label="Conteúdo da nota">{note.content}</div>}
   {longNote&&<button type="button" onClick={()=>setEditingLongNote(value=>!value)}
    className="self-start rounded-md border border-black/20 px-2 py-1 text-xs font-semibold text-slate-900">
@@ -126,10 +138,11 @@ export function NoteCard({note,onChange,onDelete}:{
      style={{backgroundColor:c.value}}/>)}
    </div>
   </details>
+  </fieldset>
   <p className="ft-note-last-edit mt-auto text-xs font-medium text-slate-800" aria-label="Informações da última alteração">{noteLastEditLabel(note)}</p>
  </article>;
 }
-type Draft={patch:NotePatch;revision:number;timer?:ReturnType<typeof setTimeout>};
+type Draft={note:UserNote;patch:NotePatch;revision:number;timer?:ReturnType<typeof setTimeout>};
 export function NotesView({uid}:{uid:string}){
  const {profile}=useAccess();
  const actorName=profile.name;
@@ -141,6 +154,8 @@ export function NotesView({uid}:{uid:string}){
  const [online,setOnline]=useState(false);
  const [subscriptionAttempt,setSubscriptionAttempt]=useState(0);
  const [pending,setPending]=useState(0);
+ const [movingNote,setMovingNote]=useState<string|null>(null);
+ const moving=useRef<string|null>(null);
  const [legacy,setLegacy]=useState<UserNote[]>(()=>legacyNotesFromBrowser());
  const [migrationDone,setMigrationDone]=useState(()=>noteMigrationDone(uid));
  const [importing,setImporting]=useState(false);
@@ -168,55 +183,78 @@ export function NotesView({uid}:{uid:string}){
   const savedRevision=draft.revision;
   const owner=currentUid.current;
   const previous=queue.current.get(id)||Promise.resolve();
-  const job=previous.catch(()=>{}).then(()=>patchUserNote(owner,id,patch,actorNameRef.current));
+  const job=previous.catch(()=>{}).then(()=>patchUserNote(owner,draft.note.id,patch,actorNameRef.current,visibilityOf(draft.note)));
   queue.current.set(id,job);
   void job.then(()=>{
    if(drafts.current.get(id)?.revision===savedRevision)drafts.current.delete(id);
    if(active.current){setError('');syncPending();}
   }).catch(problem=>{report(problem);syncPending();});
+  return job;
  };
  const edit=(id:string,patch:NotePatch)=>{
-  if(deleting.current.has(id))return;
-  const item=notesRef.current.find(note=>note.id===id);
+  if(deleting.current.has(id)||moving.current===id)return;
+  const item=notesRef.current.find(note=>noteKey(note)===id);
   if(!item)return;
-  setVisible(notesRef.current.map(note=>note.id===id?
+  setVisible(notesRef.current.map(note=>noteKey(note)===id?
    {...note,...patch}:note));
   const previous=drafts.current.get(id);
   if(previous?.timer)clearTimeout(previous.timer);
-  const next:Draft={patch:{...previous?.patch,...patch},revision:++revision.current};
+  const next:Draft={note:item,patch:{...previous?.patch,...patch},revision:++revision.current};
   next.timer=setTimeout(()=>flush(id),400);
   drafts.current.set(id,next);
   syncPending();
  };
- const add=()=>{
+ const add=(visibility:NoteVisibility)=>{
   if(!ready)return;
-  if(notesRef.current.length>=200){setError('Limite de 200 notas compartilhadas atingido.');return;}
-  const note=newUserNote(),owner=currentUid.current;
-  creating.current.add(note.id);
+  if(notesRef.current.length>=200){setError('Limite de 200 notas atingido.');return;}
+  const note=newUserNote(visibility),owner=currentUid.current;
+  const id=noteKey(note);
+  creating.current.add(id);
   setVisible([note,...notesRef.current]);
   syncPending();
   const job=createUserNote(owner,note,actorNameRef.current);
-  queue.current.set(note.id,job);
+  queue.current.set(id,job);
   void job.then(()=>{
-   creating.current.delete(note.id);syncPending();if(active.current)setError('');
+   creating.current.delete(id);syncPending();if(active.current)setError('');
   }).catch(problem=>{report(problem);syncPending();});
  };
  const remove=(id:string)=>{
-  if(!window.confirm('Excluir esta nota para todos os usuários do FLOWTASK?'))return;
-  const existing=notesRef.current.find(note=>note.id===id);
-  if(!existing)return;
+  const existing=notesRef.current.find(note=>noteKey(note)===id);
+  if(!existing||moving.current===id)return;
+  if(!window.confirm(visibilityOf(existing)==='private'?'Excluir esta nota privada?':'Excluir esta nota para todos os usuários do FLOWTASK?'))return;
   deleting.current.add(id);
   const draft=drafts.current.get(id);
   if(draft?.timer)clearTimeout(draft.timer);
   drafts.current.delete(id);
-  setVisible(notesRef.current.filter(note=>note.id!==id));
+  setVisible(notesRef.current.filter(note=>noteKey(note)!==id));
   syncPending();
   const owner=currentUid.current;
   const previous=queue.current.get(id)||Promise.resolve();
-  const job=previous.catch(()=>{}).then(()=>deleteUserNote(owner,id));
+  const job=previous.catch(()=>{}).then(()=>deleteUserNote(owner,existing.id,visibilityOf(existing)));
   queue.current.set(id,job);
   void job.then(()=>{deleting.current.delete(id);syncPending();if(active.current)setError('');})
    .catch(problem=>{deleting.current.delete(id);setVisible([existing,...notesRef.current]);report(problem);syncPending();});
+ };
+ const changeVisibility=async(note:UserNote,to:NoteVisibility)=>{
+  const from=visibilityOf(note),id=noteKey(note),owner=currentUid.current;
+  if(!online||moving.current||from===to)return;
+  if(!window.confirm(to==='private'
+   ?'Retirar esta nota do quadro da equipe e torná-la visível somente para sua conta?'
+   :'Compartilhar esta nota com todos os usuários ativos do FLOWTASK?'))return;
+  moving.current=id;
+  setMovingNote(id);
+  try{
+   await (flush(id)||queue.current.get(id));
+   await moveUserNote(owner,note.id,from,to,actorNameRef.current);
+   if(active.current&&currentUid.current===owner)setError('');
+  }catch(problem){
+   if(currentUid.current===owner)report(problem);
+  }finally{
+   if(currentUid.current===owner){
+    moving.current=null;
+    if(active.current)setMovingNote(null);
+   }
+  }
  };
  // Keep pending edits visible while Firestore emits snapshots from other devices.
  useEffect(()=>{
@@ -224,6 +262,7 @@ export function NotesView({uid}:{uid:string}){
   setReady(false);setOnline(false);setError('');
   // A reconexão não pode apagar rascunhos, inclusões e exclusões pendentes.
   if(subscribedUid.current!==uid){
+   moving.current=null;setMovingNote(null);
    setVisible([]);drafts.current.clear();queue.current.clear();creating.current.clear();deleting.current.clear();
    setLegacy(legacyNotesFromBrowser());setMigrationDone(noteMigrationDone(uid));
    subscribedUid.current=uid;
@@ -234,14 +273,14 @@ export function NotesView({uid}:{uid:string}){
    unsubscribe=watchUserNotes(uid,(remote,confirmed)=>{
     if(disposed)return;
     setReady(true);setOnline(confirmed);
-    const merged=new Map(remote.map(note=>[note.id,note]));
+    const merged=new Map(remote.map(note=>[noteKey(note),note]));
     for(const id of creating.current){
-     const item=notesRef.current.find(note=>note.id===id);
+     const item=notesRef.current.find(note=>noteKey(note)===id);
      if(item&&!merged.has(id))merged.set(id,item);
     }
     for(const [id,draft] of drafts.current){
-     const item=notesRef.current.find(note=>note.id===id);
-     if(item)merged.set(id,{...(merged.get(id)||item),...draft.patch,updatedAt:item.updatedAt});
+     const item=notesRef.current.find(note=>noteKey(note)===id);
+     if(item&&merged.has(id))merged.set(id,{...merged.get(id)!,...draft.patch,updatedAt:item.updatedAt});
     }
     for(const id of deleting.current)merged.delete(id);
     setVisible([...merged.values()]);
@@ -275,7 +314,7 @@ export function NotesView({uid}:{uid:string}){
   <div className="flex flex-wrap justify-between items-center gap-3">
    <div>
     <h2 className="text-xl font-bold">Blocos de notas</h2>
-    <p className="text-xs opacity-75">Notas compartilhadas entre todos os usuários ativos do FLOWTASK, sincronizadas em tempo real.</p>
+    <p className="text-xs opacity-75">Notas públicas da equipe e notas privadas da sua conta.</p>
    </div>
    <div className="flex flex-wrap items-center gap-2">
     <button type="button" disabled={!ready||notes.length===0} onClick={()=>printUserNotes(notes,true)}
@@ -283,9 +322,13 @@ export function NotesView({uid}:{uid:string}){
      className="flex items-center gap-2 rounded-lg border border-indigo-300 bg-white px-4 py-2 text-sm font-semibold text-indigo-900 hover:bg-indigo-50 disabled:opacity-50">
      <Printer size={16}/>Imprimir todas ({notes.length})
     </button>
-    <button type="button" disabled={!ready||!online} onClick={add}
+    <button type="button" disabled={!ready||!online} onClick={()=>add('public')}
      className="flex items-center gap-2 rounded-lg bg-indigo-700 px-4 py-2 text-sm font-semibold text-white disabled:opacity-50">
-     <Plus size={16}/>Nova nota
+     <Plus size={16}/>Nova nota pública
+    </button>
+    <button type="button" disabled={!ready||!online} onClick={()=>add('private')}
+     className="flex items-center gap-2 rounded-lg border border-indigo-300 bg-white px-4 py-2 text-sm font-semibold text-indigo-900 disabled:opacity-50">
+     <Plus size={16}/>Nova nota privada
     </button>
    </div>
   </div>
@@ -307,10 +350,11 @@ export function NotesView({uid}:{uid:string}){
   {ready&&!notes.length&&!error&&<p className="rounded-xl border border-dashed p-8 text-center text-sm opacity-75"><StickyNote className="mx-auto mb-2"/>Adicione um bloco colorido para começar.</p>}
   <div className="ft-notes-board rounded-2xl border border-slate-400/60 bg-slate-900/35 p-3 shadow-lg sm:p-4" aria-label="Quadro delimitado de notas">
   <div className="ft-notes-mosaic" aria-label="Mosaico de notas">
-   {notes.map(note=><NoteCard key={note.id} note={note}
-    onChange={patch=>edit(note.id,patch)} onDelete={()=>remove(note.id)}/>)}
+   {notes.map(note=><NoteCard key={noteKey(note)} note={note} busy={movingNote===noteKey(note)}
+    onChange={patch=>edit(noteKey(note),patch)} onDelete={()=>remove(noteKey(note))}
+    onVisibilityChange={online?visibility=>void changeVisibility(note,visibility):undefined}/>)}
   </div>
   </div>
-  <p className="text-xs opacity-70">Todas as notas deste quadro podem ser lidas, editadas e excluídas pelos usuários ativos. Alterações confirmadas no Firestore aparecem em outros dispositivos. Importe notas antigas somente se desejar compartilhá-las com a equipe.</p>
+  <p className="text-xs opacity-70">Usuários ativos podem editar e excluir notas públicas. Somente sua conta tem acesso às suas notas privadas.</p>
  </section>;
 }

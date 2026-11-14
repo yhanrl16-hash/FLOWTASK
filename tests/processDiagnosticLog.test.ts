@@ -49,3 +49,9 @@ const detail=readFileSync('src/components/ProcessDetailModal.tsx','utf8');
 assert.match(detail,/Baixar log de diagnóstico/);
 assert.match(detail,/downloadProcessDiagnosticLog\(task,stages\)/);
 console.log('Log completo: fontes, cálculos, relatório, zero, ausência, LGPD, sem mutação dos dados.');
+
+const amountsLog=buildProcessDiagnosticLog({
+ ...task,adminCancellationData:{...task.adminCancellationData!,provisionedAmount:1000,provisionedRefundAmount:700},
+},[]);
+assert.match(amountsLog,/Provisionado: cadastrado [^\n]*em ProcessTask\.adminCancellationData\.provisionedRefundAmount/);
+assert.doesNotMatch(amountsLog,/Provisionado: cadastrado [^\n]*em ProcessTask\.adminCancellationData\.provisionedAmount;/);

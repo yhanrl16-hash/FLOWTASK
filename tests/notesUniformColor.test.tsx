@@ -148,6 +148,18 @@ assert.ok(/\}\s*\}\s*$/.test(rules),
 
 console.log('Notas: título, corpo e lixeira transparentes sobre a cor única, seleção e salvamento mantidos.');
 
+const privateCard=renderToStaticMarkup(<NoteCard note={{...editedNote,visibility:'private'}} onChange={()=>{}} onDelete={()=>{}} onVisibilityChange={()=>{}}/>);
+assert.match(privateCard,/<select aria-label="Visibilidade da nota" class="ft-light-input\b/);
+assert.match(privateCard,/<option value="private" selected="">Privada · só eu<\/option>/);
+assert.match(service,/collection\(accessDb,'flowtaskUserNotes',uid,'notes'\)/);
+const move=service.slice(service.indexOf('export async function moveUserNote'),service.indexOf('export async function importLegacyNotesForUser'));
+assert.match(move,/runTransaction\(accessDb/);
+assert.match(move,/tx\.set\(destination,[\s\S]*tx\.delete\(source\)/);
+const privateRules=rules.slice(rules.indexOf('match /flowtaskUserNotes/{uid}/notes/{noteId}'),rules.indexOf('function validSharedNote('));
+for(const operation of ['get,list','create','update','delete']){
+ assert.ok(privateRules.includes('allow '+operation+': if active() && uid==request.auth.uid'));
+}
+
 const longBody=Array.from({length:30},(_,index)=>'Linha '+index).join('\n');
 const longCard=renderToStaticMarkup(<NoteCard note={{...editedNote,content:longBody}} onChange={()=>{}} onDelete={()=>{}}/>);
 assert.match(longCard,/ft-note-long/);
