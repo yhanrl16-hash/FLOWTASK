@@ -1733,7 +1733,7 @@ export function App() {
             const identityFields=['enterprise','loteamento','companySpe','clientId','clientName','quadra','lote'] as const;
             if(identityFields.some(field=>latest[field]!==taskForEdit[field])||
               JSON.stringify(latest.customFields||{})!==JSON.stringify(taskForEdit.customFields||{})){
-              window.alert('Os dados cadastrais deste processo foram alterados em outra sessão. Feche e reabra o editor para conferir a Obra, a SPE e os demais campos antes de salvar. O rascunho não foi enviado.');
+              window.alert('Os dados cadastrais deste processo foram alterados em outra sessão. Use “Recarregar cadastro atual” para conferir a Obra, a SPE e os demais campos antes de salvar. O rascunho não foi enviado.');
               return false;
             }
             if(!handleUpdateTask(updatedTask))return false;
