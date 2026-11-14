@@ -13,6 +13,14 @@ assert.match(app,/identityFields\.some\(field=>latest\[field\]!==taskForEdit\[fi
  'Editor não pode substituir alterações cadastrais feitas por outra sessão');
 assert.match(app,/JSON\.stringify\(latest\.customFields\|\|\{\}\)!==JSON\.stringify\(taskForEdit\.customFields\|\|\{\}\)/,
  'Campos associados e vínculo externo também precisam ser conferidos');
+const editor=readFileSync('src/components/EditProcessModal.tsx','utf8');
+assert.match(editor,/Recarregar cadastro atual/,'Editor oferece recarga explícita da fonte compartilhada');
+assert.match(editor,/window\.confirm\('Recarregar os dados atuais do processo\?/,
+ 'Descartar rascunho exige confirmação humana');
+assert.match(app,/clearSessionDraftScope\(currentUser\.id,'edit-process:'\+taskForEdit\.id\)/,
+ 'Somente o rascunho do editor escolhido é descartado na recarga');
+assert.match(app,/setEditDraftRevision\(value=>value\+1\)/,
+ 'O editor remonta a partir de dados compartilhados atualizados');
 const callback=()=>{};
 const render=(work:string,company:string)=>renderToStaticMarkup(<CompanyWorkFields
  company={company} work={work} loteamento="" onCompanyChange={callback}
