@@ -1,4 +1,4 @@
-import React,{useEffect,useRef,useState} from 'react';
+import React,{useEffect,useLayoutEffect,useRef,useState} from 'react';
 import {useAccess} from './AccessGate';
 import {Plus,Trash2,Printer,Pin,StickyNote,Cloud,CloudOff,RefreshCw} from 'lucide-react';
 import {
@@ -63,13 +63,35 @@ export function printUserNote(note:UserNote):void{
  printUserNotes([note]);
 }
 
+const isLongNote=(note:UserNote)=>note.content.length>1000||note.content.split('\n').length>24;
+
+function NoteTile(props:React.ComponentProps<typeof NoteCard>){
+ const tileRef=useRef<HTMLDivElement>(null);
+ useLayoutEffect(()=>{
+  const tile=tileRef.current;
+  const card=tile?.firstElementChild;
+  if(!tile||!card||typeof ResizeObserver==='undefined')return;
+  const fit=()=>{
+   const spacing=parseFloat(getComputedStyle(tile).paddingBottom)||0;
+   tile.style.gridRowEnd='span '+Math.ceil(card.getBoundingClientRect().height+spacing);
+  };
+  fit();
+  const observer=new ResizeObserver(fit);
+  observer.observe(card);
+  return()=>observer.disconnect();
+ },[]);
+ return <div ref={tileRef} className={isLongNote(props.note)?'ft-note-tile ft-note-tile-wide':'ft-note-tile'}>
+  <NoteCard {...props}/>
+ </div>;
+}
+
 export function NoteCard({note,onChange,onDelete,onVisibilityChange,busy=false}:{
  note:UserNote;onChange:(patch:NotePatch)=>void;onDelete:()=>void;
  onVisibilityChange?:(visibility:NoteVisibility)=>void;busy?:boolean
 }){
  const contentRef=useRef<HTMLTextAreaElement>(null);
  const [editingLongNote,setEditingLongNote]=useState(false);
- const longNote=note.content.length>1000||note.content.split('\n').length>24;
+ const longNote=isLongNote(note);
  // O conteúdo define a altura real do cartão; não há rolagem interna.
  useEffect(()=>{
   const textarea=contentRef.current;
@@ -350,7 +372,7 @@ export function NotesView({uid}:{uid:string}){
   {ready&&!notes.length&&!error&&<p className="rounded-xl border border-dashed p-8 text-center text-sm opacity-75"><StickyNote className="mx-auto mb-2"/>Adicione um bloco colorido para começar.</p>}
   <div className="ft-notes-board rounded-2xl border border-slate-400/60 bg-slate-900/35 p-3 shadow-lg sm:p-4" aria-label="Quadro delimitado de notas">
   <div className="ft-notes-mosaic" aria-label="Mosaico de notas">
-   {notes.map(note=><NoteCard key={noteKey(note)} note={note} busy={movingNote===noteKey(note)}
+   {notes.map(note=><NoteTile key={noteKey(note)} note={note} busy={movingNote===noteKey(note)}
     onChange={patch=>edit(noteKey(note),patch)} onDelete={()=>remove(noteKey(note))}
     onVisibilityChange={online?visibility=>void changeVisibility(note,visibility):undefined}/>)}
   </div>

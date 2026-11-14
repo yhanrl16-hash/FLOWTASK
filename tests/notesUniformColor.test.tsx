@@ -45,12 +45,12 @@ assert.ok(noteSource.includes("textarea.scrollHeight+'px'"),'Altura segue o cont
 assert.ok(noteSource.includes("observer?.observe(textarea)"),'Redimensionamento das colunas recalcula altura');
 const mosaicCss=readFileSync('src/index.css','utf8');
 assert.ok(mosaicCss.includes('.ft-notes-mosaic {'),'Mosaico possui estilo próprio');
-assert.match(mosaicCss,/column-count:2/,'Duas colunas em telas médias');
-assert.match(mosaicCss,/column-fill:balance/,'Colunas são distribuídas verticalmente dentro do quadro');
+assert.match(mosaicCss,/grid-template-columns:repeat\(2,minmax\(0,1fr\)\)/);
+assert.match(mosaicCss,/grid-auto-flow:row dense/);
 assert.match(mosaicCss,/min-height:3rem/,'Notas pequenas podem ser compactas');
 assert.match(mosaicCss,/overflow-wrap:anywhere/,'Textos longos quebram dentro do cartão');
-assert.match(mosaicCss,/column-count:3/,'Três colunas em telas largas');
-assert.match(mosaicCss,/break-inside:avoid/,'Cartões não devem se partir no meio');
+assert.match(mosaicCss,/grid-template-columns:repeat\(3,minmax\(0,1fr\)\)/);
+assert.match(noteSource,/observer.observe\(card\)/);
 assert.match(mosaicCss,/max-height:none !important/,'Notas longas não devem ficar limitadas');
 assert.match(mosaicCss,/overflow:hidden !important/,'Texto longo deve expandir sem rolagem interna');
 
@@ -166,5 +166,6 @@ assert.match(longCard,/ft-note-long/);
 assert.match(longCard,/ft-note-continuation/);
 assert.match(longCard,/Linha 0[\s\S]*Linha 29/);
 assert.match(longCard,/Editar texto/);
-assert.match(mosaicCss,/column-span: all/);
+assert.doesNotMatch(mosaicCss,/column-span:\s*all/);
+assert.match(mosaicCss,/\.ft-note-tile-wide \{ grid-column:span 2;/);
 assert.match(mosaicCss,/columns: 2 14rem/);
