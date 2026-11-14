@@ -30,5 +30,5 @@ export function generateApprovalProcessesSummary(tasks:readonly ProcessTask[]):s
   if(!task.id||seen.has(task.id))return false;
   seen.add(task.id);return true;
  }).map(formatApprovalProcessSummary);
- return sections.length?'RESUMO DOS PROCESSOS AGUARDANDO APROVAÇÃO\n\n'+sections.join('\n\n\n'):'';
+ // Separador textual para permanecer visível também ao copiar/editar o resumo.\n const separator='.'.repeat(72);\n return sections.length?'RESUMO DOS PROCESSOS AGUARDANDO APROVAÇÃO\n\n'+sections.join('\n\n'+separator+'\n\n'):'';
 }
