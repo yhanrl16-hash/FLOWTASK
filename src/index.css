@@ -2452,3 +2452,24 @@ body { margin: 0; }
 @media (prefers-reduced-motion: reduce) {
   .ft-stage-transition-error::after { animation: none; }
 }
+
+.flowtask-app .ft-note-continuation {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  font-size: .875rem;
+  line-height: 1.5;
+}
+@media (min-width:640px) {
+  .flowtask-app .ft-notes-mosaic > article.ft-note-long {
+    display: block;
+    column-span: all;
+  }
+  .flowtask-app .ft-note-long > * + * {
+    margin-top: .625rem;
+  }
+  .flowtask-app .ft-note-long .ft-note-continuation {
+    columns: 2 14rem;
+    column-gap: 1.5rem;
+    column-fill: balance;
+  }
+}
