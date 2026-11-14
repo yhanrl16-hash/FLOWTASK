@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import React from 'react';
 import {renderToStaticMarkup} from 'react-dom/server';
-import {NoteCard,noteLastEditLabel,buildUserNotesPrintHtml} from '../src/components/NotesView';
+import {NoteCard,noteLastEditLabel,buildUserNotesPrintHtml,sortNotes} from '../src/components/NotesView';
 
 const storage=new Map<string,string>();
 Object.defineProperty(globalThis,'localStorage',{configurable:true,value:{
@@ -69,6 +69,22 @@ assert.match(rules,/d\.updatedById==request\.auth\.uid && d\.updatedByName==memb
  'As regras impedem falsificar usuário de edição');
 assert.match(rules,/request\.resource\.data\.updatedAt==request\.time/,
  'As regras exigem carimbo de tempo do servidor');
+
+
+const priorityMarkup=renderToStaticMarkup(<NoteCard note={{...editedNote,priority:true}} onChange={()=>{}} onDelete={()=>{}}/>);
+assert.match(priorityMarkup,/aria-label="Remover prioridade da nota"/,'Nota prioritária tem controle para desfixar');
+assert.match(priorityMarkup,/aria-pressed="true"/,'Prioridade ativa é acessível');
+assert.match(markup,/aria-label="Fixar nota como prioritária"/,'Nota comum permite ser fixada');
+const orderedNotes=sortNotes([
+ {...editedNote,id:'newer',priority:false,updatedAt:'2026-11-14T12:00:00.000Z'},
+ {...editedNote,id:'pinned-old',priority:true,updatedAt:'2026-11-10T12:00:00.000Z'},
+ {...editedNote,id:'pinned-new',priority:true,updatedAt:'2026-11-12T12:00:00.000Z'},
+ {...editedNote,id:'legacy',priority:undefined,updatedAt:'2026-11-13T12:00:00.000Z'},
+]);
+assert.deepEqual(orderedNotes.map(note=>note.id),['pinned-new','pinned-old','newer','legacy'],
+ 'Notas prioritárias ficam primeiro, com data como segundo critério e legadas tratadas como comuns');
+assert.match(service,/priority:note.priority===true/,'A prioridade é persistida na criação e na migração');
+assert.match(rules,/!\\('priority' in d\\) \\|\\| d.priority is bool/,'Regra permite prioridade opcional, somente booleana');
 
 const combinedPrint=buildUserNotesPrintHtml([
  {id:'one',title:'Primeira <nota>',content:'Linha 1\\nLinha 2',color:'#fde68a',updatedAt:'',updatedByName:undefined},
