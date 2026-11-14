@@ -1,4 +1,5 @@
 import {taskNameWithSale} from '../utils/processIdentity';
+import {findDuplicateReviewPairs} from '../utils/processDuplicateReview';
 import {generateApprovalProcessesSummary} from '../utils/approvalProcessSummary';
 import {orderProcesses,PROCESS_ORDER_OPTIONS,type ProcessOrder} from '../utils/processOrder';
 import {inspectionDeadlineApplies} from '../utils/processCompletion';
@@ -71,6 +72,8 @@ interface ProcessListViewProps {
   enableArchiveReport?: boolean;
   /** Resumo textual de todos os processos da aba Aguardando Aprovação. */
   enableApprovalSummary?: boolean;
+  /** Ativado somente em Todos os Processos. */
+  enableDuplicateReview?: boolean;
 }
 
 export const ProcessListView: React.FC<ProcessListViewProps> = ({
@@ -93,6 +96,7 @@ export const ProcessListView: React.FC<ProcessListViewProps> = ({
   defaultFilter,
   enableArchiveReport=false,
   enableApprovalSummary=false,
+  enableDuplicateReview=false,
 }) => {
   const [identityBusy,setIdentityBusy]=useState(false),[identityMessage,setIdentityMessage]=useState('');
   const [selectedIds,setSelectedIds]=useState<string[]>([]);
@@ -102,6 +106,7 @@ export const ProcessListView: React.FC<ProcessListViewProps> = ({
   const [bulkResult,setBulkResult]=useState('');
   const [archiveReportStatus,setArchiveReportStatus]=useState('');
   const [approvalSummaryOpen,setApprovalSummaryOpen]=useState(false);
+  const [duplicateReviewOpen,setDuplicateReviewOpen]=useState(false);
   const [approvalSummaryText,setApprovalSummaryText]=useState('');
   const [approvalCopyStatus,setApprovalCopyStatus]=useState('');
   const [remittanceFilter,setRemittanceFilter]=useState('');
@@ -268,6 +273,8 @@ export const ProcessListView: React.FC<ProcessListViewProps> = ({
     }
   };
 
+  // A auditoria só é calculada após a solicitação do usuário e consulta a lista completa.
+  const duplicateReview=React.useMemo(()=>duplicateReviewOpen&&enableDuplicateReview?findDuplicateReviewPairs(tasks,stages):[],[duplicateReviewOpen,enableDuplicateReview,tasks,stages]);
   const visibleSelection=selectedVisibleProcesses(filteredTasks,selectedIds);
   const generateArchiveReport=(scope:ArchiveReportScope)=>{
     const candidates=scope==='selected'?visibleSelection:filteredTasks;
@@ -283,6 +290,32 @@ export const ProcessListView: React.FC<ProcessListViewProps> = ({
   useEffect(()=>{const visible=new Set<string>(JSON.parse(visibleIdsKey));setSelectedIds(old=>old.filter(id=>visible.has(id)));},[visibleIdsKey]);
   return (
     <div className="space-y-4 pb-12">
+      {enableDuplicateReview&&<section aria-label="Revisão de possíveis processos duplicados" className="space-y-3 rounded-xl border border-amber-300 bg-white p-4 text-slate-900">
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <div><h2 className="text-base font-bold text-slate-950">Revisão de possíveis duplicidades</h2>
+           <p className="text-xs text-slate-700">Conferir todos os processos, independentemente dos filtros. Nenhum registro será excluído, mesclado ou alterado.</p></div>
+          <button type="button" onClick={()=>setDuplicateReviewOpen(value=>!value)}
+           className="rounded-lg border border-amber-500 bg-amber-100 px-4 py-2 text-sm font-bold text-amber-950">
+           {duplicateReviewOpen?'Ocultar revisão':'Revisar duplicidades'}
+          </button>
+        </div>
+        {duplicateReviewOpen&&<div className="space-y-2">
+          <p role="status" className="text-sm font-semibold text-slate-800">
+           {duplicateReview.length?duplicateReview.length+' par(es) para conferência.':'Nenhuma coincidência identificada pelos critérios disponíveis.'}
+          </p>
+          {duplicateReview.length>0&&<p className="text-xs text-amber-900">Coincidência não significa necessariamente que os processos são iguais. Confira documentos e histórico antes de qualquer decisão.</p>}
+          <div className="max-h-96 space-y-2 overflow-auto">
+           {duplicateReview.map((pair,index)=><article key={pair.first.id+'::'+pair.second.id+'::'+index}
+             className="rounded-lg border border-amber-200 bg-amber-50 p-3 text-sm">
+             <p className="font-semibold text-amber-950">{pair.reasons.join(' · ')}</p>
+             {[pair.first,pair.second].map(task=><div key={task.id} className="mt-2 flex flex-wrap items-center justify-between gap-2 rounded-md border border-amber-100 bg-white p-2">
+               <span className="text-xs text-slate-900">{task.processNumber} — {task.clientName||'Titular não informado'} — {task.enterprise||task.loteamento||'Obra não informada'} — QD {task.quadra||'—'} / LT {task.lote||'—'}</span>
+               <button type="button" onClick={()=>onOpenTask(task)} className="rounded border border-blue-300 bg-white px-3 py-1 text-xs font-bold text-blue-900">Abrir processo</button>
+             </div>)}
+           </article>)}
+          </div>
+        </div>}
+      </section>}
       {enableApprovalSummary&&<section className="rounded-xl border border-cyan-400 bg-slate-900 p-4 text-white space-y-3" aria-label="Resumo textual de processos aguardando aprovação">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div>
