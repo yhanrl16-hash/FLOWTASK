@@ -2,7 +2,7 @@ import {createProcessesWithIdentity} from './processIdentity';
 import {validateImportedProcesses} from '../utils/backupFormats';
 import {collection,getDocsFromServer} from 'firebase/firestore';
 import {accessDb} from './accountAccess';
-import {csvDuplicateKeys} from '../utils/administrativeCsv';
+import {csvDuplicateKeys,csvRepeatedWorkSaleKeys} from '../utils/administrativeCsv';
 import type {ProcessTask} from '../types';
 const processes=collection(accessDb,'flowtaskProcesses');
 
@@ -11,6 +11,8 @@ export async function importAssociatedCsvProcesses(tasks:ProcessTask[],actor:{ro
  if(actor.role!=='Administrador')throw Error('Somente administradores podem importar CSV.');
  if(!tasks.length||tasks.length>100||tasks.some(t=>t.csvImport?.source!=='administrative-csv'||!t.id.startsWith('csv-adm-')))throw Error('Lote CSV inválido (1 a 100 novos processos).');
  if(new Set(tasks.map(t=>t.id)).size!==tasks.length||new Set(tasks.map(t=>t.processNumber)).size!==tasks.length)throw Error('Chaves duplicadas no lote.');
+ const repeated=csvRepeatedWorkSaleKeys(tasks);
+ if(repeated.length)throw Error('Obra + Venda repetidas no lote: '+repeated.join(', ')+'. Nenhum processo foi importado.');
  const current=await getDocsFromServer(processes);
  const duplicate=csvDuplicateKeys(tasks,current.docs.flatMap(d=>d.data().task?[d.data().task as ProcessTask]:[]));
  if(duplicate.length)throw Error('Chaves já existentes: '+duplicate.join(', ')+'. Nenhum processo foi substituído.');
@@ -22,6 +24,8 @@ export async function importAssociatedCsvProcesses(tasks:ProcessTask[],actor:{ro
 export async function importNewBackupProcesses(tasks:ProcessTask[],actor:{role:string;name:string}):Promise<number>{
  if(actor.role!=='Administrador')throw Error('Somente administradores podem importar backups.');
  validateImportedProcesses(tasks);
+ const repeated=csvRepeatedWorkSaleKeys(tasks);
+ if(repeated.length)throw Error('Obra + Venda repetidas no backup: '+repeated.join(', ')+'. Nenhum processo foi importado.');
  const current=await getDocsFromServer(processes);
  const duplicate=csvDuplicateKeys(tasks,current.docs.flatMap(d=>d.data().task?[d.data().task as ProcessTask]:[]));
  if(duplicate.length)throw Error('A base mudou ou há processos já existentes: '+duplicate.join(', ')+'. Atualize a prévia.');

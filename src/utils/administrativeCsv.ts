@@ -235,10 +235,39 @@ export function associatedCsvTask(row:AdministrativeCsvRow,headers:string[],stag
   history:[{id:`${id}-history`,timestamp:now,user:actor.name,previousStageName:'',newStageName:stage.name,reason:'Importação CSV administrativo revisada',newDeadline:deadline}],
   auditLogs:[{id:`${id}-audit`,taskId:id,processNumber:row.key,timestamp:now,user:actor.name,action:'Importação CSV',details:'Colunas associadas aos campos administrativos; dados originais preservados.'+(categoryOverride?` Categoria selecionada: ${categoryOverride}.`:'')}],comments:[],pendings:[],documents:[],approvals:[]};
 }
+/** A identidade empresarial é Obra + Venda; só comparar quando ambas existem.
+ * Um nome de cliente ou quadra/lote não é chave confiável de venda. */
+export function csvWorkSaleIdentity(task:Pick<ProcessTask,'enterprise'|'customFields'>):string{
+ const fields=task.customFields||{};
+ const sale=Object.entries(fields).find(([key,value])=>
+  ['VENDA','NUMERODAVENDA','NDAVENDA'].includes(csvHeaderKey(key))
+  &&typeof value==='string'&&value.trim())?.[1]||'';
+ const work=task.enterprise||'';
+ return work.trim()&&sale.trim()?csvHeaderKey(work)+'::'+csvHeaderKey(sale):'';
+}
+const csvTaskKeys=(task:ProcessTask)=>[task.processNumber,task.csvImport?.key,task.customFields?.Chave,task.customFields?.CHAVE]
+ .filter((value):value is string=>typeof value==='string'&&Boolean(value.trim())).map(csvHeaderKey);
+
+/** Repete identidade de Obra + Venda dentro do arquivo, mesmo se a CHAVE for diferente. */
+export function csvRepeatedWorkSaleKeys(incoming:readonly ProcessTask[]):string[]{
+ const counts=new Map<string,number>();
+ for(const task of incoming){
+  const key=csvWorkSaleIdentity(task);
+  if(key)counts.set(key,(counts.get(key)||0)+1);
+ }
+ return [...new Set(incoming.filter(task=>{
+  const key=csvWorkSaleIdentity(task);
+  return key&&(counts.get(key)||0)>1;
+ }).map(task=>task.processNumber))];
+}
 export function csvDuplicateKeys(incoming:ProcessTask[],existing:ProcessTask[]):string[]{
- const keys=new Set(existing.flatMap(task=>[task.processNumber,task.csvImport?.key,task.customFields?.Chave,task.customFields?.CHAVE].filter((v):v is string=>Boolean(v)).map(csvHeaderKey)));
- const ids=new Set(existing.map(t=>t.id));
- return incoming.filter(t=>ids.has(t.id)||[t.processNumber,t.csvImport?.key,t.customFields?.Chave,t.customFields?.CHAVE].some(value=>Boolean(value)&&keys.has(csvHeaderKey(value!)))).map(t=>t.processNumber);
+ const keys=new Set(existing.flatMap(csvTaskKeys));
+ const ids=new Set(existing.map(task=>task.id));
+ const workSales=new Set(existing.map(csvWorkSaleIdentity).filter(Boolean));
+ return [...new Set(incoming.filter(task=>ids.has(task.id)
+  ||csvTaskKeys(task).some(key=>keys.has(key))
+  ||Boolean(csvWorkSaleIdentity(task)&&workSales.has(csvWorkSaleIdentity(task))))
+  .map(task=>task.processNumber))];
 }
 /** Totais agregados importados não viram zero ao abrir/salvar um formulário sem cálculo anual. */
 export function preserveImportedIptu(task:Pick<ProcessTask,'csvImport'>,pending:number,calculated:number,date:string,items:{id:string}[]):number{
