@@ -147,3 +147,12 @@ assert.ok(/\}\s*\}\s*$/.test(rules),
  'Regras devem terminar com dois fechamentos de escopo');
 
 console.log('Notas: título, corpo e lixeira transparentes sobre a cor única, seleção e salvamento mantidos.');
+
+const longBody=Array.from({length:30},(_,index)=>'Linha '+index).join('\n');
+const longCard=renderToStaticMarkup(<NoteCard note={{...editedNote,content:longBody}} onChange={()=>{}} onDelete={()=>{}}/>);
+assert.match(longCard,/ft-note-long/);
+assert.match(longCard,/ft-note-continuation/);
+assert.match(longCard,/Linha 0[\s\S]*Linha 29/);
+assert.match(longCard,/Editar texto/);
+assert.match(mosaicCss,/column-span: all/);
+assert.match(mosaicCss,/columns: 2 14rem/);
