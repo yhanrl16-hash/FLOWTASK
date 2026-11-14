@@ -2373,3 +2373,38 @@ body { margin: 0; }
   color:#312e81 !important;
   -webkit-text-fill-color:#312e81 !important;
 }
+
+
+/* Dashboard unificado: saudação acima das subabas, ferramentas logo abaixo.
+ * Mantém navegação, filtro de período e gráficos na mesma fonte de dados. */
+.flowtask-app main.ft-unified-dashboard .ft-dashboard-unified-welcome {
+  padding:18px clamp(12px,2.2vw,30px) 0;
+  color:#f8fafc;
+}
+.flowtask-app main.ft-unified-dashboard .ft-dashboard-unified-welcome h1 {
+  margin:8px 0 6px;
+  color:#f8fafc !important;
+  font-size:clamp(24px,3vw,34px);
+  font-weight:800;
+  letter-spacing:-.04em;
+  line-height:1.2;
+}
+.flowtask-app main.ft-unified-dashboard .ft-dashboard-unified-welcome p {
+  color:#cbd5e1 !important;
+  font-size:12px;
+}
+.flowtask-app main.ft-unified-dashboard .ft-dashboard-unified-welcome .ft-glass-kicker {
+  color:#88b8ff !important;
+}
+.flowtask-app main.ft-unified-dashboard .ft-glass-head-actions {
+  justify-content:flex-start;
+  padding:0 4px 10px;
+}
+.flowtask-app main.ft-unified-dashboard .ft-glass-head-actions .ft-glass-actions {
+  width:100%;
+  justify-content:flex-start;
+}
+@media(max-width:639px) {
+  .flowtask-app main.ft-unified-dashboard .ft-dashboard-unified-welcome {padding:12px 6px 0;}
+  .flowtask-app main.ft-unified-dashboard .ft-glass-head-actions .ft-glass-actions {gap:8px;}
+}
