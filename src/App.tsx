@@ -1676,7 +1676,7 @@ export function App() {
       {selectedTask && (
         <ProcessDetailModal
           key={selectedTask.id}
-          task={selectedTask}
+          task={tasks.find(row=>row.id===selectedTask.id)||selectedTask}
           initialTab={commentRequestedTab}
           stages={stages}
           users={users}
@@ -1689,7 +1689,7 @@ export function App() {
           onSaveAdminTaskConfirmed={handleUpdateAdminTaskConfirmed}
           canEditAdmin={canEditProcess(currentUser)}
           zohoStatus={zohoSyncStatus[selectedTask.id]}
-          onOpenEdit={(t) => { if (canEditProcess(currentUser)) setTaskForEdit(t); else window.alert('Edição restrita. Solicite permissão ao administrador.'); }}
+          onOpenEdit={(t) => { if (canEditProcess(currentUser)) setTaskForEdit(tasks.find(row=>row.id===t.id)||t); else window.alert('Edição restrita. Solicite permissão ao administrador.'); }}
           onDeleteTask={handleDeleteTask}
         />
       )}
@@ -1719,6 +1719,15 @@ export function App() {
           currentUser={currentUser}
           onClose={() => setTaskForEdit(null)}
           onSaveTask={(updatedTask) => {
+            // Não gravar um editor baseado em Obra/SPE desatualizadas de outra sessão.
+            const latest=tasks.find(row=>row.id===updatedTask.id);
+            if(!latest){window.alert('Processo não encontrado na base compartilhada. Reabra a lista antes de editar.');return false;}
+            const identityFields=['enterprise','loteamento','companySpe','clientId','clientName','quadra','lote'] as const;
+            if(identityFields.some(field=>latest[field]!==taskForEdit[field])||
+              JSON.stringify(latest.customFields||{})!==JSON.stringify(taskForEdit.customFields||{})){
+              window.alert('Os dados cadastrais deste processo foram alterados em outra sessão. Feche e reabra o editor para conferir a Obra, a SPE e os demais campos antes de salvar. O rascunho não foi enviado.');
+              return false;
+            }
             if(!handleUpdateTask(updatedTask))return false;
             setTaskForEdit(null);
             if (selectedTask?.id === updatedTask.id) {
