@@ -46,14 +46,15 @@ function row(label:string,amount:number,source:string,consumer:string){
 }
 export function buildProcessDiagnosticLog(task:ProcessTask,stages:readonly Stage[]=[],issuedAt=new Date()):string{
  const snapshot:ProcessTask=JSON.parse(JSON.stringify(task));
+ const raw:string[]=[];
+ walk(snapshot,'ProcessTask',raw);
  const currentStage=stages.find(stage=>stage.id===snapshot.currentStageId);
+ try{
  const s=buildFinancialSummary(snapshot);
  const fiscal=administrativeChargeSummary(snapshot.adminCancellationData||{});
  const distrato=calculateDistratoTotals(snapshot.distratoData||{});
  const allocations=resolvePaymentAllocations(snapshot);
  const comments=getGeneratedCommentsForTask(snapshot);
- const raw:string[]=[];
- walk(snapshot,'ProcessTask',raw);
  const caveats:string[]=[];
  const compare=(label:string,field:unknown,calculated:number,path:string)=>{
   if(typeof field!=='number'||!Number.isFinite(field))return;
@@ -138,6 +139,16 @@ export function buildProcessDiagnosticLog(task:ProcessTask,stages:readonly Stage
  '',
  'FIM DO LOG. Diferenças devem ser investigadas com os dados de origem e os contratos vigentes antes de qualquer correção.'
  );
+ }catch(error){
+  return lines('FLOWTASK — LOG DE DIAGNÓSTICO (CÁLCULO NÃO CONCLUÍDO)',
+   'Emissão: '+stamp(issuedAt),
+   'Processo: '+snapshot.processNumber+' | ID interno: '+snapshot.id,
+   'Falha ao avaliar os valores derivados: '+(error instanceof Error?error.message:String(error)),
+   'Os dados abaixo permanecem intactos. Não presumir resultado numérico enquanto existir essa falha.',
+   'Este arquivo contém dados pessoais/financeiros. Compartilhamento restrito e conforme LGPD.',
+   '========== TODOS OS CAMPOS PERSISTIDOS POR CAMINHO ==========',
+   ...raw);
+ }
 }
 export function downloadProcessDiagnosticLog(task:ProcessTask,stages:readonly Stage[]=[]):void{
  const text=buildProcessDiagnosticLog(task,stages);
