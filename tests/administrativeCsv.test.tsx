@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import React from 'react';
 import {renderToStaticMarkup} from 'react-dom/server';
-import {CSV_ASSOCIATIONS,repairCsvText,csvHeaderKey,readAdministrativeCsv,inspectAdministrativeCsv,associatedCsvTask,csvDuplicateKeys,decodeCsvBytes,csvMoney,preserveImportedIptu} from '../src/utils/administrativeCsv';
+import {CSV_ASSOCIATIONS,repairCsvText,csvHeaderKey,readAdministrativeCsv,inspectAdministrativeCsv,associatedCsvTask,csvDuplicateKeys,csvRepeatedWorkSaleKeys,csvWorkSaleIdentity,decodeCsvBytes,csvMoney,preserveImportedIptu} from '../src/utils/administrativeCsv';
 import {AdministrativeCsvPreview} from '../src/components/AdministrativeCsvPreview';
 import {getAdministrativeRefund} from '../src/utils/refundDeductions';
 import {importProcessCsv,SHEETS_COLUMNS,generateTasksCSV} from '../src/services/googleSheets';
@@ -54,6 +54,22 @@ assert.equal(getAdministrativeRefund({...detailedTask,adminCancellationData:{...
  'Após confirmação, preservar custas detalhadas sem duplicar IPTU importado');
 changed[21]='BILATERAL';const bilateral=inspectAdministrativeCsv(encode([headers,changed]));assert.equal(associatedCsvTask(bilateral.rows[0],headers,stage,actor,'beforeCharges',now).adminCancellationData?.inspectionCost,0);
 assert.deepEqual(csvDuplicateKeys([task],[{...task,id:'other',processNumber:'different',customFields:{Chave:'a53754'}}]),['A53754']);
+
+const sameSaleOtherKey={...task,id:'another-csv-id',processNumber:'DIFFERENT-KEY',customFields:{Chave:'DIFFERENT-KEY',Venda:'3754'}};
+assert.equal(csvWorkSaleIdentity(task),csvWorkSaleIdentity(sameSaleOtherKey),'Obra + Venda determina a mesma identidade apesar da chave CSV diferente');
+assert.deepEqual(csvDuplicateKeys([sameSaleOtherKey],[task]),['DIFFERENT-KEY'],'Mesmo negócio já cadastrado é bloqueado');
+assert.deepEqual(csvRepeatedWorkSaleKeys([task,sameSaleOtherKey]),['A53754','DIFFERENT-KEY'],'Duas linhas do lote não podem representar a mesma venda da mesma obra');
+assert.deepEqual(csvRepeatedWorkSaleKeys([task,{...sameSaleOtherKey,enterprise:'B1'}]),[],'Vendas iguais em obras diferentes são distintas');
+assert.deepEqual(csvDuplicateKeys([{...sameSaleOtherKey,enterprise:'B1'}],[task]),[],'Não bloquear obra diferente');
+assert.deepEqual(csvDuplicateKeys([{...sameSaleOtherKey,customFields:{Chave:'DIFFERENT-KEY'}}],[task]),[],'Venda ausente não pode gerar falso positivo por inferência');
+const repeatedValues=[...values];repeatedValues[1]='A5-OTHER-KEY';
+const repeatedPreview=inspectAdministrativeCsv(encode([headers,values,repeatedValues]));
+const repeatedMarkup=renderToStaticMarkup(<AdministrativeCsvPreview preview={repeatedPreview} stages={[stage]} actor={actor} existing={[]} onImport={async()=>1} onCancel={()=>{}}/>);
+assert.match(repeatedMarkup,/Obra \+ Venda repetidas no arquivo/,'Prévia sinaliza repetição empresarial');
+assert.match(repeatedMarkup,/Confirmar associação e importar \(0\)/,'Prévia bloqueia ambas as ocorrências, mesmo com chaves diferentes');
+const existingDifferentKey=renderToStaticMarkup(<AdministrativeCsvPreview preview={preview} stages={[stage]} actor={actor} existing={[sameSaleOtherKey]} onImport={async()=>1} onCancel={()=>{}}/>);
+assert.match(existingDifferentKey,/Confirmar associação e importar \(0\)/,'A prévia exclui negócios já presentes no FLOWTASK');
+
 const html=renderToStaticMarkup(<AdministrativeCsvPreview preview={preview} stages={[stage]} actor={actor} existing={[]} onImport={async()=>1} onCancel={()=>{}}/>);
 assert.match(html,/Associação do CSV administrativo/);assert.match(html,/Significado do valor do distrato/);assert.match(html,/Etapa de entrada da importação/);assert.match(html,/Preservar os valores do arquivo, sem recalcular/);assert.match(html,/Confirmar associação e importar \(1\)/);
 const native=encode([[...SHEETS_COLUMNS,'Dados completos JSON (parte 1)'],[task.processNumber,...Array.from({length:24},()=>''),JSON.stringify(task)]]);
