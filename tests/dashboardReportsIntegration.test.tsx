@@ -11,6 +11,18 @@ const charts=readFileSync('src/components/OperationalCharts.tsx','utf8');
 assert.ok(app.includes("useSessionDraftState<'overview'|'reports'>"),
  'A subaba selecionada persiste sem criar um novo estado dos processos');
 assert.ok(app.includes('aria-label="Painéis de Dashboard e Relatórios"'));
+assert.ok(app.includes('ft-dashboard-unified-welcome'),'Saudação compartilhada deve ser exibida também na guia de relatórios');
+assert.ok(app.indexOf('Bem-vindo ao seu painel')<app.indexOf('aria-label="Painéis de Dashboard e Relatórios"'),
+ 'As guias ficam imediatamente abaixo da saudação');
+assert.equal((app.match(/Bem-vindo ao seu painel/g)||[]).length,1,'A saudação não pode se duplicar');
+assert.ok(!dashboard.includes('Bem-vindo ao seu painel'),'O cabeçalho não fica escondido pela guia ativa');
+assert.ok(dashboard.includes('ft-glass-head-actions'),'Ferramentas aparecem depois das guias, dentro da visão geral');
+assert.ok(dashboard.includes('aria-label="Período dos gráficos"'));
+assert.ok(dashboard.includes('Editar cores das caixas')&&dashboard.includes('Novo processo'),
+ 'Todos os controles existentes devem permanecer');
+assert.ok(dashboard.indexOf('ft-glass-head-actions')<dashboard.indexOf('ft-glass-kpis'),
+ 'Controles antecedem os indicadores sem alterar o conteúdo');
+
 assert.ok(app.includes("['overview','Visão geral']")&&app.includes("['reports','Relatórios e gráficos']"),
  'Ambas as seções permanecem acessíveis no mesmo Dashboard');
 assert.ok(app.includes('hidden={dashboardTab!==\'overview\'}'));
