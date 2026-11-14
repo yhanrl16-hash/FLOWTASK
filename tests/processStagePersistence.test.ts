@@ -66,6 +66,11 @@ assert.ok(sync.includes('const canonical=merged.map(task=>'), 'Reconciliar antes
 assert.ok(sync.includes('syncAllTasksToSpreadsheet(token, sheetId, canonical, stages)'), 'Exportar somente a etapa operacional canônica');
 assert.ok(app.includes('latest?preserveFirestoreWorkflowState(latest,row):row'), 'Proteger etapa que mudou enquanto a consulta externa estava em andamento');
 assert.ok(app.includes('remoteBaseline.current=new Map(remote.map'), 'Firestore continua sendo fonte da lista compartilhada');
+assert.ok(app.includes("if(!sharedReady){"), 'Somente indisponibilidade real da lista compartilhada bloqueia a transição');
+assert.ok(!app.includes('if(!sharedReady||sharedError)'), 'Erro de outro processo não pode impedir nova transição');
+assert.ok(app.includes("if(pendingProcessWrites.current.has(task.id))"), 'Alterações não confirmadas do mesmo processo continuam bloqueando transição');
+assert.ok(app.includes("throw new Error('Você não possui permissão para esta operação."), 'Falha de permissão deve aparecer no modal');
+assert.ok(app.includes("if(!newStage || newStageId===task.currentStageId)throw new Error("), 'Destino inválido fornece motivo explícito');
 assert.ok(app.includes('const committed=await saveSharedProcess(updatedTask,true,currentUser.name,task)'),
  'Etapa e comentário devem ser gravados diretamente na transação Firestore');
 assert.ok(app.includes('if(committed.currentStageId!==newStageId)'),
