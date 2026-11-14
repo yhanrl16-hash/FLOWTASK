@@ -1,6 +1,6 @@
 import React,{useEffect,useRef,useState} from 'react';
 import {useAccess} from './AccessGate';
-import {Plus,Trash2,Printer,StickyNote,Cloud,CloudOff,RefreshCw} from 'lucide-react';
+import {Plus,Trash2,Printer,Pin,StickyNote,Cloud,CloudOff,RefreshCw} from 'lucide-react';
 import {
  createUserNote,deleteUserNote,importLegacyNotesForUser,legacyNotesFromBrowser,
  newUserNote,noteMigrationDone,patchUserNote,watchUserNotes,NOTE_COLORS
@@ -9,7 +9,7 @@ import type {NotePatch,UserNote} from '../services/sharedNotes';
 
 const colors=NOTE_COLORS;
 const validColor=(v:string)=>colors.some(c=>c.value===v)?v:colors[0].value;
-const sortNotes=(notes:UserNote[])=>notes.sort((a,b)=>b.updatedAt.localeCompare(a.updatedAt)||a.id.localeCompare(b.id));
+export const sortNotes=(notes:UserNote[])=>notes.sort((a,b)=>Number(b.priority===true)-Number(a.priority===true)||b.updatedAt.localeCompare(a.updatedAt)||a.id.localeCompare(b.id));
 export function noteLastEditLabel(note:UserNote):string {
  const time=note.updatedAt&&Number.isFinite(Date.parse(note.updatedAt))
   ?new Intl.DateTimeFormat('pt-BR',{dateStyle:'short',timeStyle:'short',timeZone:'America/Araguaina'}).format(new Date(note.updatedAt))
@@ -90,6 +90,12 @@ export function NoteCard({note,onChange,onDelete}:{
    <input aria-label="Título da nota" maxLength={100} placeholder="Título da nota"
     value={note.title} onChange={e=>onChange({title:e.target.value})}
     className="ft-note-title min-w-0 flex-1 border-0 bg-transparent text-sm font-bold outline-none placeholder:text-slate-600"/>
+   <button type="button" aria-label={note.priority?'Remover prioridade da nota':'Fixar nota como prioritária'}
+    title={note.priority?'Remover prioridade':'Prioridade: manter no topo'} aria-pressed={note.priority===true}
+    onClick={()=>onChange({priority:!note.priority})}
+    className={'ft-note-priority rounded-md p-1.5 '+(note.priority?'text-indigo-800':'text-slate-700')}>
+    <Pin size={16} fill={note.priority?'currentColor':'none'}/>
+   </button>
    <button type="button" aria-label="Imprimir nota" title="Imprimir nota" onClick={()=>printUserNote(note)}
     className="ft-note-print rounded-md p-1.5"><Printer size={16}/></button>
    <button type="button" aria-label="Excluir nota" title="Excluir nota" onClick={onDelete}
