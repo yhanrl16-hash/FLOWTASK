@@ -83,6 +83,7 @@ import { CancelamentoAdminTab } from './CancelamentoAdminTab';
 import {adminDraftSourceVersion} from '../utils/adminDraftSourceVersion';
 import { formatBRL } from '../utils/processCalculations';
 import { exportProcessFullPDF, exportArchiveRemittancePDF } from '../utils/processPdfExport';
+import {downloadProcessDiagnosticLog} from '../utils/processDiagnosticLog';
 import {collectFormCharges,exportAdministrativeCostsFormPDF} from '../utils/administrativeCostsFormPdf';
 import { ProcessOverviewTab } from './ProcessOverviewTab';
 import { ProcessClientTab } from './ProcessClientTab';
@@ -1069,6 +1070,11 @@ export const ProcessDetailModal: React.FC<ProcessDetailModalProps> = ({
                   Editar Informações
                 </button>
               )}
+              <button type="button" onClick={()=>{try{downloadProcessDiagnosticLog(task,stages);setPdfExportError('');}catch(error){setPdfExportError('Falha ao gerar log de diagnóstico: '+(error instanceof Error?error.message:String(error)));}}}
+                className="inline-flex items-center gap-1.5 rounded-lg border border-emerald-500 bg-emerald-950 px-3 py-1.5 text-xs font-bold text-emerald-50 hover:bg-emerald-900"
+                title="Baixar todos os dados do processo, cálculos, fontes e diferenças para conferência. Contém dados pessoais.">
+                <FileDown className="h-3.5 w-3.5"/> Baixar log de diagnóstico
+              </button>
               {isSlaActive && <button type="button" onClick={toggleSlaPause} className="rounded-lg border border-sky-400 px-3 py-1.5 text-xs font-bold text-sky-200 hover:bg-sky-900/30">{task.slaPause?.pausedAt?'Retomar SLA':'Pausar SLA'}</button>}
               {onDeleteTask && (
                 <button
