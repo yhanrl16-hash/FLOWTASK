@@ -66,6 +66,7 @@ import {
   formatBRL,
 } from '../utils/processCalculations';
 import { ProcessStandardCommentCard } from './ProcessStandardCommentCard';
+import {documentReviewStatus} from '../utils/processDocumentReview';
 
 export const DEFAULT_CONFERENCE_DOCUMENTS: AdminConferenceDocumentItem[] = [
   { id: 'doc-1', name: 'Checklist do processo de distrato.', checked: false },
@@ -434,10 +435,11 @@ export const CancelamentoAdminTab: React.FC<CancelamentoAdminTabProps> = ({
 
   // Retorno positivo ou negativo: exige data e status documentados, não apenas envio.
   const hasCartorioReturn = hadCartorio && Boolean(cartorioReturnDate && cartorioStatus.trim() && cartorioStatus !== 'Aguardando Cumprimento');
-  const isDocumentConforme = (doc:AdminConferenceDocumentItem) => Boolean(doc.checked && (doc.id !== 'doc-10' || hasCartorioReturn));
+  const isDocumentConforme = (doc:AdminConferenceDocumentItem) => documentReviewStatus(doc,hasCartorioReturn)==='conforme';
 
   // Contadores de Conferência
-  const docsCheckedCount = conferenceDocs.filter((d) => isDocumentConforme(d) || d.notApplicable).length;
+  const docsCheckedCount = conferenceDocs.filter((d) => documentReviewStatus(d,hasCartorioReturn)!=='pendente').length;
+  const pendingDocumentsCount=conferenceDocs.length-docsCheckedCount;
   const rulesCheckedCount = conferenceRules.filter((r) => (task.category !== 'Distrato Bilateral' || r.ruleCategory !== 'vistoria') && r.checked).length;
   const blocksCheckedCount = clientBlocks.filter((b) => b.checked).length;
   const totalConferenceItems = conferenceDocs.length + conferenceRules.length + clientBlocks.length + 1;
@@ -483,15 +485,22 @@ export const CancelamentoAdminTab: React.FC<CancelamentoAdminTabProps> = ({
   const handleToggleDoc = (id: string) => {
     if (!canEdit || (id === 'doc-10' && !hasCartorioReturn)) return;
     setConferenceDocs((prev) =>
-      prev.map((d) => (d.id === id ? { ...d, checked: !d.checked } : d))
+      prev.map((d) => (d.id === id ? { ...d, checked: !d.checked, notApplicable:false, dispenseReason:undefined } : d))
     );
   };
 
   const handleToggleDocNotApplicable = (id: string) => {
     if (!canEdit) return;
-    setConferenceDocs((prev) =>
-      prev.map((d) => (d.id === id ? { ...d, notApplicable: !d.notApplicable } : d))
-    );
+    const doc=conferenceDocs.find(item=>item.id===id);
+    if(!doc)return;
+    if(doc.notApplicable){
+      setConferenceDocs(prev=>prev.map(item=>item.id===id?{...item,notApplicable:false,checked:false,dispenseReason:undefined}:item));
+      return;
+    }
+    const reason=window.prompt('Justificativa para dispensar "'+doc.name+'":')?.trim();
+    if(!reason)return;
+    if(reason.length>500){window.alert('A justificativa deve conter no máximo 500 caracteres.');return;}
+    setConferenceDocs(prev=>prev.map(item=>item.id===id?{...item,notApplicable:true,checked:false,dispenseReason:reason}:item));
   };
 
   const handleToggleRule = (id: string) => {
@@ -517,7 +526,8 @@ export const CancelamentoAdminTab: React.FC<CancelamentoAdminTabProps> = ({
 
   const handleMarkAllDocs = (checked: boolean) => {
     if (!canEdit) return;
-    setConferenceDocs((prev) => prev.map((d) => ({ ...d, checked: checked && d.id === 'doc-10' ? hasCartorioReturn : checked })));
+    setConferenceDocs((prev) => prev.map((d) => d.notApplicable?d:({ ...d, checked: checked && d.id === 'doc-10' ? hasCartorioReturn : checked })));
+    // Uma dispensa justificada não é anulada por marcação em lote.
   };
 
   const handleMarkAllRules = (checked: boolean) => {
@@ -921,6 +931,7 @@ export const CancelamentoAdminTab: React.FC<CancelamentoAdminTabProps> = ({
           <div className="bg-white rounded-xl border border-slate-200 shadow-xs overflow-hidden">
             <div className="p-4 sm:p-5 bg-gradient-to-r from-slate-50 to-emerald-50/30 border-b border-slate-200 flex flex-wrap items-center justify-between gap-3">
               <div className="flex items-center gap-3">
+                {pendingDocumentsCount>0&&<span role="status" aria-label={pendingDocumentsCount+' documentos pendentes de revisão'} className="h-2.5 w-2.5 shrink-0 rounded-full bg-red-600 animate-pulse"/>}
                 <span className="px-2.5 py-1 rounded-md text-xs font-black bg-emerald-700 text-white shadow-2xs">
                   OK 1
                 </span>
@@ -937,7 +948,7 @@ export const CancelamentoAdminTab: React.FC<CancelamentoAdminTabProps> = ({
 
               <div className="flex items-center gap-2">
                 <span className="text-xs font-bold px-2.5 py-1 rounded-full bg-emerald-100 text-emerald-800 border border-emerald-200">
-                  {docsCheckedCount} / {conferenceDocs.length} Conformes
+                  {docsCheckedCount} / {conferenceDocs.length} Revisados
                 </span>
 
                 {canEdit && (
@@ -974,7 +985,7 @@ export const CancelamentoAdminTab: React.FC<CancelamentoAdminTabProps> = ({
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
                   {conferenceDocs.map((doc, idx) => {
                     const isChecked = isDocumentConforme(doc);
-                    const isNotApp = doc.notApplicable;
+                    const isNotApp = documentReviewStatus(doc,hasCartorioReturn)==='dispensado';
                     return (
                       <div
                         key={doc.id}
@@ -1022,7 +1033,7 @@ export const CancelamentoAdminTab: React.FC<CancelamentoAdminTabProps> = ({
                                 </span>
                               ) : isNotApp ? (
                                 <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-slate-200 text-slate-600">
-                                  N/A (Dispensado)
+                                  Dispensado
                                 </span>
                               ) : (
                                 <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-rose-100 text-rose-800 border border-rose-200">
@@ -1040,7 +1051,7 @@ export const CancelamentoAdminTab: React.FC<CancelamentoAdminTabProps> = ({
                               </span>
                             )}
 
-                            {doc.applicableCondition && canEdit && (
+                            {canEdit && (
                               <button
                                 type="button"
                                 onClick={() => handleToggleDocNotApplicable(doc.id)}
@@ -1050,11 +1061,12 @@ export const CancelamentoAdminTab: React.FC<CancelamentoAdminTabProps> = ({
                                     : 'text-slate-500 hover:text-slate-800 hover:bg-slate-100'
                                 }`}
                               >
-                                {isNotApp ? 'Desmarcar N/A (Tornar Obrigatório)' : 'Dispensar (Não aplicável)'}
+                                {isNotApp ? 'Reverter dispensa' : 'Dispensar documento'}
                               </button>
                             )}
                           </div>
-                          {doc.id === 'doc-10' && (
+                          {isNotApp&&<p className="mt-1 text-[11px] font-semibold text-amber-900">Dispensa: {doc.dispenseReason?.trim()||'Legado sem justificativa — revisão pendente'}</p>}
+                          {doc.id === 'doc-10' && !isNotApp && (
                             <div className="mt-3 rounded-lg border border-sky-500/40 bg-slate-900/70 p-3 text-xs text-slate-100">
                               <p className="mb-2 font-bold">Retorno do cartório — obrigatório para marcar Conforme</p>
                               <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
