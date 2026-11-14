@@ -777,24 +777,30 @@ export function App() {
     paymentDetails?: PaymentStageDetails
   ):Promise<boolean> => {
     if (!taskForStageChange) return false;
-    if(!sharedReady||sharedError){
-      window.alert('Sem confirmação do Firestore. Nenhuma etapa foi alterada. Confira a conexão antes de tentar novamente.');
-      return false;
+    // sharedError também contém falhas de escritas anteriores. A nova tentativa
+    // depende da leitura confirmada e das verificações transacionais do processo.
+    if (!sharedReady) {
+      throw new Error(sharedError || 'Aguarde a confirmação da base compartilhada do Firestore.');
     }
-    if (!authorizeProcessAction(currentUser, 'approve')) { window.alert('Você não possui permissão para esta operação. Solicite autorização ao administrador.'); return false; }
-
-    if(assigneeRulesPending){window.alert('Aguarde carregar os responsáveis por tipo de processo.');return false;}
+    if (!authorizeProcessAction(currentUser, 'approve')) {
+      throw new Error('Você não possui permissão para esta operação. Solicite autorização ao administrador.');
+    }
+    if (assigneeRulesPending) {
+      throw new Error('Aguarde carregar os responsáveis por tipo de processo.');
+    }
     const task = taskForStageChange;
     const currentStage = stages.find((s) => s.id === task.currentStageId);
     const newStage = stages.find((s) => s.id === newStageId);
-    if(!newStage || newStageId===task.currentStageId)return false;
+    if (!newStage || newStageId === task.currentStageId) {
+      throw new Error('Escolha uma etapa de destino válida e diferente da atual.');
+    }
     const requiresPaymentDetails=needsPaymentStageDetails(task.currentStageId,newStage);
     const paymentInformation=requiresPaymentDetails
       ?{paymentDate:paymentDetails?.paymentDate?.trim()||'',paymentProcessNumber:paymentDetails?.paymentProcessNumber?.trim()||''}
       :undefined;
     if(paymentInformation){
       const error=validatePaymentStageDetails(paymentInformation);
-      if(error){window.alert(error);return false;}
+      if (error) throw new Error(error);
     }
     const paymentNote=paymentInformation?paymentStageAuditDetails(paymentInformation):'';
 
