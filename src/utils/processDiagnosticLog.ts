@@ -67,6 +67,7 @@ export function buildProcessDiagnosticLog(task:ProcessTask,stages:readonly Stage
   compare('IPTU proporcional',snapshot.adminCancellationData?.iptuPendingAmount,fiscal.iptuAmount,'ProcessTask.adminCancellationData.iptuPendingAmount');
   compare('Provisionado',snapshot.adminCancellationData?.provisionedRefundAmount,s.provisioned,'ProcessTask.adminCancellationData.provisionedRefundAmount');
  }
+ if(s.unreconciledCostDifference>0)caveats.push('Custas do distrato excedem os lançamentos conciliados em '+money(s.unreconciledCostDifference)+'. A diferença permanece na base gravada. Confira o extrato.');
  if(fiscal.unverifiedLegacyIptu)caveats.push('IPTU legado não confirmado: '+money(fiscal.legacyIptuAmount)+'; não presumir débito do cliente.');
  if(fiscal.iptu.error)caveats.push('Cálculo IPTU: '+fiscal.iptu.error);
  if(s.importedFinancials)caveats.push('Valores financeiros importados do CSV: preservados sem recálculo no resumo oficial. Divergência com cálculo atual não prova erro.');
