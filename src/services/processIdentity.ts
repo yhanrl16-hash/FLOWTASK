@@ -47,6 +47,61 @@ export async function standardizeExistingProcesses(actor:{name:string;role:strin
  return changed;
 }
 
+/** Restaura somente os nomes, sem renumerar processos, mexer em valores ou sobrescrever edições concorrentes.
+ * Os nomes esperados são capturados na prévia; uma alteração posterior exige nova revisão.
+ * A transação atualiza apenas nome, auditoria e carimbo da linha.
+ */
+export async function restoreStandardTaskNames(
+ expected:readonly {id:string;name:string;processNumber:string}[],
+ actor:{name:string;role:string}
+):Promise<number>{
+ if(actor.role!=='Administrador')throw Error('Somente administradores podem restaurar nomes de processos.');
+ if(!expected.length)return 0;
+ if(new Set(expected.map(row=>row.id)).size!==expected.length)throw Error('Existem IDs repetidos na seleção.');
+ let changed=0;
+ // Lotes pequenos diminuem conflitos e mantêm uma transação por documento.
+ for(let offset=0;offset<expected.length;offset+=20){
+  const batch=expected.slice(offset,offset+20);
+  let count=0;
+  try{
+   count=await runTransaction(accessDb,async tx=>{
+    const refs=batch.map(row=>doc(processes,row.id));
+    const snapshots=await Promise.all(refs.map(ref=>tx.get(ref)));
+    let updates=0;
+    for(let i=0;i<batch.length;i++){
+     const snapshot=snapshots[i],baseline=batch[i];
+     if(!snapshot.exists())throw Error('O processo '+baseline.processNumber+' foi excluído. Atualize a lista.');
+     const current=snapshot.data().task as ProcessTask;
+     if(current.taskName!==baseline.name||current.processNumber!==baseline.processNumber)
+      throw Error('O processo '+baseline.processNumber+' foi alterado em outra sessão. Atualize a lista e revise novamente.');
+     const name=standardTaskName(current).trim();
+     if(!name||name.length>500)continue; // Dados insuficientes não autorizam nomes presumidos.
+     if(name===current.taskName)continue;
+     const stamp=new Date().toISOString();
+     tx.update(refs[i],{
+      'task.taskName':name,
+      'task.auditLogs':[...(current.auditLogs||[]),{
+       id:'restore-name-'+crypto.randomUUID(),taskId:current.id,
+       processNumber:current.processNumber,timestamp:stamp,user:actor.name,
+       action:'Restauração do padrão do nome da tarefa',
+       previousValue:current.taskName,newValue:name,
+       details:'Apenas o nome foi alterado; número do processo, cadastro e valores preservados.'
+      }],
+      updatedAt:stamp
+     });
+     updates++;
+    }
+    return updates;
+   });
+  }catch(error){
+   throw Error('Restauração interrompida após '+changed+' processo(s) confirmados. '+
+    (error instanceof Error?error.message:String(error))+' Os lotes anteriores não foram desfeitos; atualize a lista antes de tentar novamente.');
+  }
+  changed+=count;
+ }
+ return changed;
+}
+
 /** Explicit identity command. General/stale form saves cannot overwrite its result. */
 export async function changeProcessIdentity(taskId:string,input:{taskName:string;processNumber:string;expectedName:string;expectedNumber:string;reset?:boolean},actor:AccountProfile|null):Promise<ProcessTask>{
  if(!canEditProcess(actor)||!actor)throw Error('Sem permissão para editar nomes.');

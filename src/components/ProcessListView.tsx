@@ -1,4 +1,4 @@
-import {taskNameWithSale} from '../utils/processIdentity';
+import {standardTaskName,taskNameWithSale} from '../utils/processIdentity';
 import {findDuplicateReviewPairs} from '../utils/processDuplicateReview';
 import {generateApprovalProcessesSummary} from '../utils/approvalProcessSummary';
 import {orderProcesses,PROCESS_ORDER_OPTIONS,type ProcessOrder} from '../utils/processOrder';
@@ -29,6 +29,7 @@ import {
   CheckCircle2,
   Building,
   FileDown,
+  Settings2,
 } from 'lucide-react';
 import { ProcessTask, Stage, User, ProcessCategory } from '../types';
 import { isTaskSlaExempt, isStageAfterApproval, calculateProcessSLA, formatDuration, formatShortDateTime, formatShortTimer, isTaskClosed } from '../utils/sla';
@@ -51,7 +52,7 @@ const loadWidths=():Record<TableColId,number>=>{
 };
 
 interface ProcessListViewProps {
-  onResetIdentityAll?:()=>Promise<number>;
+  onRestoreNamesAll?:(expected:{id:string;name:string;processNumber:string}[])=>Promise<number>;
   onForwardProcesses?:ForwardProcesses;
   onBulkStageAdvance?:(ids:string[],stageId:string,reason:string)=>Promise<{id:string;number:string;ok:boolean;message:string}[]>;
   tasks: ProcessTask[];
@@ -80,7 +81,7 @@ export const ProcessListView: React.FC<ProcessListViewProps> = ({
   tasks,
   onForwardProcesses,
   onBulkStageAdvance,
-  onResetIdentityAll,
+  onRestoreNamesAll,
   stages,
   users,
   now,
@@ -99,6 +100,8 @@ export const ProcessListView: React.FC<ProcessListViewProps> = ({
   enableDuplicateReview=false,
 }) => {
   const [identityBusy,setIdentityBusy]=useState(false),[identityMessage,setIdentityMessage]=useState('');
+  const [settingsOpen,setSettingsOpen]=useState(false);
+  const [namePreviewOpen,setNamePreviewOpen]=useState(false);
   const [selectedIds,setSelectedIds]=useState<string[]>([]);
   const [bulkStageId,setBulkStageId]=useState('');
   const [bulkReason,setBulkReason]=useState('');
@@ -275,6 +278,9 @@ export const ProcessListView: React.FC<ProcessListViewProps> = ({
 
   // A auditoria só é calculada após a solicitação do usuário e consulta a lista completa.
   const duplicateReview=React.useMemo(()=>duplicateReviewOpen&&enableDuplicateReview?findDuplicateReviewPairs(tasks,stages):[],[duplicateReviewOpen,enableDuplicateReview,tasks,stages]);
+  const restorePreview=React.useMemo(()=>onRestoreNamesAll?tasks.map(task=>({
+    task,name:standardTaskName(task).trim()
+  })).filter(row=>row.name&&row.name!==row.task.taskName):[],[onRestoreNamesAll,tasks]);
   const visibleSelection=selectedVisibleProcesses(filteredTasks,selectedIds);
   const generateArchiveReport=(scope:ArchiveReportScope)=>{
     const candidates=scope==='selected'?visibleSelection:filteredTasks;
@@ -365,7 +371,12 @@ export const ProcessListView: React.FC<ProcessListViewProps> = ({
         </div>
 
         <div className="flex items-center gap-2 self-end sm:self-auto">
-          {onResetIdentityAll&&<div><button type="button" disabled={identityBusy} onClick={async()=>{setIdentityBusy(true);setIdentityMessage('');try{const count=await onResetIdentityAll();setIdentityMessage(`${count} processo(s) redefinido(s).`);}catch(error){setIdentityMessage((error instanceof Error?error.message:String(error))+' Lotes anteriores podem ter sido concluídos; repetir é seguro.');}finally{setIdentityBusy(false);}}} className="rounded border border-indigo-300 px-3 py-2 text-xs font-bold text-indigo-700 disabled:opacity-40">{identityBusy?'Redefinindo…':'Redefinir padrão de todos'}</button>{identityMessage&&<p role="status" className="mt-1 max-w-sm text-xs">{identityMessage}</p>}</div>}
+          {enableDuplicateReview&&<button type="button" aria-label="Configurações dos processos" title="Configurações dos processos"
+            aria-expanded={settingsOpen} aria-controls="process-list-settings-panel"
+            onClick={()=>setSettingsOpen(value=>!value)}
+            className="inline-flex h-9 w-9 items-center justify-center rounded-lg border border-indigo-300 bg-indigo-50 text-indigo-950 hover:bg-indigo-100">
+            <Settings2 className="h-4 w-4"/>
+          </button>}
 
           {enableArchiveReport&&<section className="flex flex-wrap items-center gap-2" aria-label="Relatório dos processos do Arquivo">
             <button type="button" disabled={filteredTasks.length===0}
@@ -408,6 +419,62 @@ export const ProcessListView: React.FC<ProcessListViewProps> = ({
         </div>
       </div>
 
+      {enableDuplicateReview&&settingsOpen&&<section className="rounded-xl border border-indigo-300 bg-white p-4 text-slate-950" aria-label="Configurações da aba Todos os Processos">
+        {settingsOpen&&<div><h2 className="text-sm font-bold">Configurações dos processos</h2>
+          <p className="text-xs text-slate-700">Organização da lista e padronização dos nomes sem alterar o número dos processos.</p></div>}
+        <div id="process-list-settings-panel" className="mt-4 space-y-4 border-t border-slate-200 pt-4">
+          <div className="flex flex-wrap items-end gap-3">
+            <label className="space-y-1 text-xs font-bold">Ordenação da lista
+              <SearchableSelect aria-label="Ordenação das configurações de processos" value={processOrder}
+                onChange={e=>setProcessOrder(e.target.value as ProcessOrder)}
+                className="block min-w-52 rounded-lg border border-slate-300 bg-white p-2 text-sm text-slate-950">
+                {PROCESS_ORDER_OPTIONS.map(([value,label])=><option key={value} value={value}>{label}</option>)}
+              </SearchableSelect>
+            </label>
+            <button type="button" onClick={()=>{setWidths(defaultTableWidths());setShowWidths(false);}}
+              className="rounded-lg border border-slate-300 bg-white px-3 py-2 text-xs font-bold text-slate-900">Restaurar larguras das colunas</button>
+            <button type="button" onClick={()=>setDuplicateReviewOpen(true)}
+              className="rounded-lg border border-amber-300 bg-amber-50 px-3 py-2 text-xs font-bold text-amber-950">Revisar duplicidades</button>
+          </div>
+          {onRestoreNamesAll&&<section aria-label="Restauração de nomes das tarefas" className="space-y-3 rounded-lg border border-indigo-200 bg-indigo-50 p-3">
+            <h3 className="text-sm font-bold text-indigo-950">Restaurar o padrão dos nomes de todas as tarefas</h3>
+            <p className="text-xs text-indigo-950">Esta ação usa os dados cadastrais existentes para reconstruir os nomes, inclusive nomes alterados manualmente. Não muda identificadores, Obra, Venda, SPE, comentários, etapas nem valores financeiros.</p>
+            <button type="button" onClick={()=>setNamePreviewOpen(value=>!value)} disabled={identityBusy}
+              className="rounded-lg border border-indigo-400 bg-white px-3 py-2 text-xs font-bold text-indigo-950">
+              {namePreviewOpen?'Ocultar prévia':'Conferir nomes antes de restaurar'}
+            </button>
+            {namePreviewOpen&&<div className="space-y-2">
+              <p role="status" className="text-xs font-semibold text-indigo-950">
+                {restorePreview.length} de {tasks.length} processo(s) possuem nomes diferentes do padrão calculado. A conferência considera todos, mesmo fora dos filtros.
+              </p>
+              {restorePreview.length>0&&<div className="max-h-48 space-y-2 overflow-y-auto">
+                {restorePreview.slice(0,12).map(({task,name})=><div key={task.id} className="rounded border border-indigo-200 bg-white p-2 text-xs text-slate-950">
+                  <strong>{task.processNumber}</strong>
+                  <p>Atual: {task.taskName||'Sem nome'}</p>
+                  <p className="font-semibold">Novo: {name}</p>
+                </div>)}
+                {restorePreview.length>12&&<p className="text-xs font-semibold text-indigo-950">Mais {restorePreview.length-12} processo(s) serão considerados.</p>}
+              </div>}
+              <button type="button" disabled={identityBusy||!restorePreview.length}
+                onClick={async()=>{
+                  if(!onRestoreNamesAll||!restorePreview.length)return;
+                  if(!window.confirm('Restaurar o padrão de nome em '+restorePreview.length+' processo(s), incluindo nomes manuais? Os números e demais dados não serão alterados. Esta operação será registrada em auditoria e não possui desfazer automático.'))return;
+                  setIdentityBusy(true);setIdentityMessage('');
+                  try{
+                    const count=await onRestoreNamesAll(restorePreview.map(({task})=>({id:task.id,name:task.taskName,processNumber:task.processNumber})));
+                    setIdentityMessage(count+' nome(s) restaurado(s), confirmados pelo Firestore.');
+                    setNamePreviewOpen(false);
+                  }catch(error){setIdentityMessage(error instanceof Error?error.message:String(error));}
+                  finally{setIdentityBusy(false);}
+                }}
+                className="rounded-lg bg-indigo-700 px-3 py-2 text-xs font-bold text-white disabled:opacity-50">
+                {identityBusy?'Restaurando nomes…':'Confirmar restauração dos nomes'}
+              </button>
+            </div>}
+            {identityMessage&&<p role="status" className="rounded border border-indigo-300 bg-white p-2 text-xs font-semibold text-indigo-950">{identityMessage}</p>}
+          </section>}
+        </div>
+      </section>}
       {enableArchiveReport&&<p className="text-xs text-slate-600">O relatório respeita os filtros desta tela. Marque processos na tabela ou no Kanban para gerar um PDF somente com os selecionados. Os dados exibidos no relatório são obtidos dos registros atuais; o relatório não altera o status dos processos.</p>}
       {enableArchiveReport&&archiveReportStatus&&<p role="status" className="rounded-lg border border-indigo-200 bg-indigo-50 p-3 text-xs font-semibold text-indigo-900">{archiveReportStatus}</p>}
       <div className="bg-white p-4 rounded-xl border border-slate-200 shadow-xs space-y-3">
