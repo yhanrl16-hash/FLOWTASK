@@ -71,6 +71,11 @@ assert.ok(!app.includes('if(!sharedReady||sharedError)'), 'Erro de outro process
 assert.ok(app.includes("if(pendingProcessWrites.current.has(task.id))"), 'Alterações não confirmadas do mesmo processo continuam bloqueando transição');
 assert.ok(app.includes("throw new Error('Você não possui permissão para esta operação."), 'Falha de permissão deve aparecer no modal');
 assert.ok(app.includes("if(!newStage || newStageId===task.currentStageId)throw new Error("), 'Destino inválido fornece motivo explícito');
+const transition=app.slice(app.indexOf('const handleConfirmStageChange'),app.indexOf('const handleConfirmTransfer',app.indexOf('const handleConfirmStageChange')));
+assert.match(transition,/if\(!sharedReady\)/,'Aguardar leitura confirmada');
+assert.doesNotMatch(transition,/if\s*\(\s*!sharedReady\s*\|\|\s*sharedError/,'Erro global anterior não pode impedir tentativa');
+assert.ok(transition.includes('pendingProcessWrites.current.has(task.id)'), 'Não avançar enquanto há escrita pendente do próprio processo');
+assert.ok(stageModal.includes('ft-stage-transition-error'), 'Preservar contorno animado vermelho no aviso');
 assert.ok(app.includes('const committed=await saveSharedProcess(updatedTask,true,currentUser.name,task)'),
  'Etapa e comentário devem ser gravados diretamente na transação Firestore');
 assert.ok(app.includes('if(committed.currentStageId!==newStageId)'),

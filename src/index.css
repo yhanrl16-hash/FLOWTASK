@@ -2425,3 +2425,30 @@ body { margin: 0; }
   .flowtask-app main.ft-unified-dashboard .ft-dashboard-unified-welcome {padding:12px 6px 0;}
   .flowtask-app main.ft-unified-dashboard .ft-glass-head-actions .ft-glass-actions {gap:8px;}
 }
+
+.ft-stage-transition-error {
+  position: relative;
+}
+
+.ft-stage-transition-error::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border: 2px solid #dc2626;
+  border-radius: inherit;
+  box-shadow: 0 0 5px #ef444480;
+  pointer-events: none;
+  transform-origin: center;
+  animation: ft-stage-transition-error-pulse 1.4s ease-in-out 2;
+}
+
+@keyframes ft-stage-transition-error-pulse {
+  0% { transform: scale(0.08); opacity: 0; }
+  45%, 65% { transform: scale(1); opacity: 1; }
+  82% { transform: scale(1); opacity: 0.35; }
+  100% { transform: scale(1); opacity: 1; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ft-stage-transition-error::after { animation: none; }
+}

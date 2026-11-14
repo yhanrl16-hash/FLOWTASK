@@ -731,7 +731,7 @@ export const EditProcessModal: React.FC<EditProcessModalProps> = ({
                   className="mt-2 w-full resize-y rounded-md border border-slate-400 bg-white p-2 text-xs font-medium text-slate-950"/>
               </label>)}
             </div>
-          </details>
+          </details>}
           {error && (
             <div className="p-3 bg-rose-50 border border-rose-200 rounded-xl text-xs text-rose-800 flex items-center gap-2 font-bold">
               <AlertTriangle className="w-4 h-4 text-rose-600 shrink-0" />

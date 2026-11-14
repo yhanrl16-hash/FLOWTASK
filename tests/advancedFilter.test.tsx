@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import {readFileSync} from 'node:fs';
 import React from 'react';
 import {renderToStaticMarkup} from 'react-dom/server';
 import {DEFAULT_FILTER_PATTERNS,buildAdvancedFilter} from '../src/utils/advancedFilter';
@@ -27,6 +28,12 @@ assert.match(renderToStaticMarkup(<AdvancedFilterGenerator userId="filter-test"/
 assert.match(renderToStaticMarkup(<AdvancedFilterSettings patterns={[pattern]} disabled={true} onChange={()=>{}}/>),/disabled=""/);
 assert.match(renderToStaticMarkup(<CommentGeneratorView tasks={[]} userId="filter-test"/>),/PARÂMETROS — CONSULTA DE FILTRO AVANÇADO/);
 const listProps={tasks:[],stages:[],users:[],now:new Date(),onOpenTask:()=>{},onOpenStageChange:()=>{},onOpenTransfer:()=>{}};
-assert.match(renderToStaticMarkup(<ProcessListView {...listProps} onResetIdentityAll={async()=>0}/>),/Redefinir padrão de todos/);
-assert.doesNotMatch(renderToStaticMarkup(<ProcessListView {...listProps}/>),/Redefinir padrão de todos/);
+// A restauração de nomes agora é protegida pela engrenagem de Todos os Processos,
+// requer prévia e usa onRestoreNamesAll. Não reintroduzir a ação legada.
+const listSource=readFileSync('src/components/ProcessListView.tsx','utf8');
+assert.match(listSource,/onRestoreNamesAll\?/,'A restauração usa o contrato atual da lista');
+assert.match(listSource,/enableDuplicateReview&&settingsOpen/,'A ação permanece atrás da engrenagem');
+assert.match(listSource,/Restaurar o padrão dos nomes de todas as tarefas/,'A ação requer conferência dos nomes');
+assert.doesNotMatch(listSource,/onResetIdentityAll/,'Não reintroduzir prop legada');
+assert.doesNotMatch(renderToStaticMarkup(<ProcessListView {...listProps}/>),/Restauração de nomes das tarefas/,'Sem configurações abertas, não exibir restauração em massa');
 console.log('Filtro avançado: expressão exata, padrões configuráveis/legados, OR/AND, duplicados, IDs exatos, textos escapados, vazio, limites e entradas inválidas OK.');
