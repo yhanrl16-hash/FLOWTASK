@@ -1432,6 +1432,7 @@ export function App() {
 
           {currentView === 'all_tasks' && (
             <ProcessListView
+              enableDuplicateReview
               onBulkStageAdvance={authorizeProcessAction(currentUser,'approve')?handleBulkStageAdvance:undefined}
               onResetIdentityAll={currentUser.role==='Administrador'?async()=>{if(!sharedReady||sharedError)throw Error('Aguarde a conexão com a base compartilhada.');return standardizeExistingProcesses(currentUser);}:undefined}
               onForwardProcesses={canEditProcess(currentUser)?handleForwardProcesses:undefined}
