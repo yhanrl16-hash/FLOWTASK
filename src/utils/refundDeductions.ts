@@ -47,7 +47,7 @@ export function getAdministrativeRefund(task: {category?:ProcessCategory;agreeme
   const imported=activeImportedFinancials(admin);
   if(imported){
     const finalAmount=imported.provisioned??0;
-    return {base:imported.distrato??0,chargeItems,effectiveDeductions,allocationRows:[...allocationRows.slice(0,2),{number:3,label:imported.provisionedStatus||'Provisionado informado no CSV',amount:finalAmount}],allocationBase:imported.distrato??0,reconciledCosts:[],unreconciledCostDifference:0,chargesGross:grossCents/100,chargesAlreadyIncluded:0,automaticCharges:0,deductionsTotal:0,finalAmount,importedFinancials:imported};
+    return {base:imported.distrato??0,chargeItems,effectiveDeductions,allocationRows:[...allocationRows.slice(0,2),{number:3,label:imported.provisionedStatus||'Provisionado informado no CSV',amount:finalAmount}],allocationBase:imported.distrato??0,reconciledCosts:[] as AdditionalRevenue[],unreconciledCostDifference:0,chargesGross:grossCents/100,chargesAlreadyIncluded:0,automaticCharges:0,deductionsTotal:0,finalAmount,importedFinancials:imported};
   }
   return { base,chargeItems,effectiveDeductions,allocationRows,allocationBase:(cents(base)+alreadyIncludedCents)/100,reconciledCosts,unreconciledCostDifference,chargesGross:(grossIptu+grossCosts)/100,chargesAlreadyIncluded:alreadyIncludedCents/100,automaticCharges,...balance,importedFinancials:undefined };
 }
