@@ -240,7 +240,7 @@ export function associatedCsvTask(row:AdministrativeCsvRow,headers:string[],stag
 export function csvWorkSaleIdentity(task:Pick<ProcessTask,'enterprise'|'customFields'>):string{
  const fields=task.customFields||{};
  const sale=Object.entries(fields).find(([key,value])=>
-  ['VENDA','NUMERO DA VENDA','N DA VENDA'].includes(csvHeaderKey(key))
+  ['VENDA','NUMERODAVENDA','NDAVENDA'].includes(csvHeaderKey(key))
   &&typeof value==='string'&&value.trim())?.[1]||'';
  const work=task.enterprise||'';
  return work.trim()&&sale.trim()?csvHeaderKey(work)+'::'+csvHeaderKey(sale):'';
