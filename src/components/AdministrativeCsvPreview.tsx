@@ -1,7 +1,7 @@
 import {SearchableSelect} from './SearchableSelect';
 import React,{useState} from 'react';
 import type {ProcessTask,Stage,User} from '../types';
-import {withAdministrativeCsvProvenance,associatedCsvTask,csvDuplicateKeys,csvNumericValue,csvHeaderKey,csvImportRowErrors,type CsvImportCategory,type AdministrativeCsvPreview as Preview,type CsvAmountMeaning} from '../utils/administrativeCsv';
+import {withAdministrativeCsvProvenance,associatedCsvTask,csvDuplicateKeys,csvRepeatedWorkSaleKeys,csvNumericValue,csvHeaderKey,csvImportRowErrors,type CsvImportCategory,type AdministrativeCsvPreview as Preview,type CsvAmountMeaning} from '../utils/administrativeCsv';
 import {getAdministrativeRefund} from '../utils/refundDeductions';
 const brl=(n:number)=>n.toLocaleString('pt-BR',{style:'currency',currency:'BRL'});
 type Props={preview:Preview;stages:Stage[];actor:User;existing:ProcessTask[];onImport:(tasks:ProcessTask[])=>Promise<number>;onCancel:()=>void;categoryOverride?:CsvImportCategory|null};
@@ -21,7 +21,8 @@ export function AdministrativeCsvPreview({preview,stages,actor,existing,onImport
   }catch(e){conversionErrors.push((e as Error).message);return [];}
  }):[];
  const duplicates=new Set(csvDuplicateKeys(tasks,existing));
- const ready=tasks.filter(task=>!duplicates.has(task.processNumber));
+ const repeatedWorkSales=new Set(csvRepeatedWorkSaleKeys(tasks));
+ const ready=tasks.filter(task=>!duplicates.has(task.processNumber)&&!repeatedWorkSales.has(task.processNumber));
  const negative=meaning==='sourceValues'?[]:ready.filter(task=>getAdministrativeRefund(task).finalAmount<0);
  const batch=ready.slice(0,100);
  const submit=async()=>{
@@ -59,6 +60,7 @@ export function AdministrativeCsvPreview({preview,stages,actor,existing,onImport
   })}</div>
   {preview.rows.length>200&&<p className="text-xs text-slate-600">Exibindo as primeiras 200 linhas na prévia; as demais seguem disponíveis nos lotes e no CSV de pendências.</p>}
   {!!duplicates.size&&<p role="status" className="text-xs text-amber-900">Já existentes, preservados: {[...duplicates].join(', ')}. As demais chaves podem ser importadas.</p>}
+  {!!repeatedWorkSales.size&&<p role="alert" className="text-xs font-semibold text-amber-900">Obra + Venda repetidas no arquivo: {[...repeatedWorkSales].join(', ')}. Nenhuma dessas linhas será importada. Revise as ocorrências antes de continuar.</p>}
   {!!conversionErrors.length&&<p role="alert" className="text-xs text-red-700">{conversionErrors.join(' ')}</p>}
   {!!negative.length&&<p role="alert" className="text-xs text-red-700">Há saldo recalculado negativo. Use preservar valores do arquivo ou confira os lançamentos.</p>}
   {!!imported.length&&<p role="status" className="font-semibold text-emerald-800">{imported.length} processo(s) adicionados à base compartilhada.</p>}
