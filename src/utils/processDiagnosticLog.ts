@@ -2,7 +2,6 @@ import type {ProcessTask,Stage} from '../types';
 import {taskNameWithSale,standardTaskName} from './processIdentity';
 import {buildFinancialSummary,FINANCIAL_SUMMARY_RULES} from './financialSummary';
 import {administrativeChargeSummary} from './administrativeCharges';
-import {getAdministrativeRefund} from './refundDeductions';
 import {calculateDistratoTotals,formatBRL} from './processCalculations';
 import {resolvePaymentAllocations} from './paymentAllocations';
 import {getGeneratedCommentsForTask} from './processCommentGenerator';
@@ -50,7 +49,6 @@ export function buildProcessDiagnosticLog(task:ProcessTask,stages:readonly Stage
  const currentStage=stages.find(stage=>stage.id===snapshot.currentStageId);
  const s=buildFinancialSummary(snapshot);
  const fiscal=administrativeChargeSummary(snapshot.adminCancellationData||{});
- const refund=getAdministrativeRefund(snapshot);
  const distrato=calculateDistratoTotals(snapshot.distratoData||{});
  const allocations=resolvePaymentAllocations(snapshot);
  const comments=getGeneratedCommentsForTask(snapshot);
