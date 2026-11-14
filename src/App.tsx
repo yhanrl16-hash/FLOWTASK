@@ -776,31 +776,26 @@ export function App() {
     comment: string,
     paymentDetails?: PaymentStageDetails
   ):Promise<boolean> => {
-    if (!taskForStageChange) return false;
-    // sharedError também contém falhas de escritas anteriores. A nova tentativa
-    // depende da leitura confirmada e das verificações transacionais do processo.
-    if (!sharedReady) {
-      throw new Error(sharedError || 'Aguarde a confirmação da base compartilhada do Firestore.');
+    if (!taskForStageChange) throw new Error('O processo selecionado não está mais disponível. Reabra o processo e tente novamente.');
+    if(!sharedReady){
+      throw new Error('Sem conexão confirmada com a lista de processos do Firestore. Nenhuma etapa foi alterada. Confira a sincronização.');
     }
-    if (!authorizeProcessAction(currentUser, 'approve')) {
-      throw new Error('Você não possui permissão para esta operação. Solicite autorização ao administrador.');
-    }
-    if (assigneeRulesPending) {
-      throw new Error('Aguarde carregar os responsáveis por tipo de processo.');
-    }
+    // Erros de gravação de OUTROS processos não devem bloquear esta transição:
+    // a fila e as alterações pendentes do próprio processo são verificadas abaixo.
+    if (!authorizeProcessAction(currentUser, 'approve')) throw new Error('Você não possui permissão para esta operação. Solicite autorização ao administrador.');
+
+    if(assigneeRulesPending)throw new Error('Aguarde carregar os responsáveis por tipo de processo.');
     const task = taskForStageChange;
     const currentStage = stages.find((s) => s.id === task.currentStageId);
     const newStage = stages.find((s) => s.id === newStageId);
-    if (!newStage || newStageId === task.currentStageId) {
-      throw new Error('Escolha uma etapa de destino válida e diferente da atual.');
-    }
+    if(!newStage || newStageId===task.currentStageId)throw new Error('Escolha uma etapa de destino válida e diferente da etapa atual.');
     const requiresPaymentDetails=needsPaymentStageDetails(task.currentStageId,newStage);
     const paymentInformation=requiresPaymentDetails
       ?{paymentDate:paymentDetails?.paymentDate?.trim()||'',paymentProcessNumber:paymentDetails?.paymentProcessNumber?.trim()||''}
       :undefined;
     if(paymentInformation){
       const error=validatePaymentStageDetails(paymentInformation);
-      if (error) throw new Error(error);
+      if(error)throw new Error(error);
     }
     const paymentNote=paymentInformation?paymentStageAuditDetails(paymentInformation):'';
 
