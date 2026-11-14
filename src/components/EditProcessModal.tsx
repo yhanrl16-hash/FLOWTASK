@@ -718,6 +718,20 @@ export const EditProcessModal: React.FC<EditProcessModalProps> = ({
           <ConfiguredDataLists/>
           <label className="block text-xs font-semibold text-slate-700">Departamento<input data-collab-field="department" list={catalogListId("department")} aria-label="Departamento" value={department} onChange={e=>setDepartment(e.target.value)} className="mt-1 w-full rounded border border-slate-300 p-2 text-sm"/></label>
           <ConfiguredProcessFields category={category} values={customValues} onChange={setCustomValues}/>
+          {Object.keys(task.customFields||{}).length>0&&<details className="rounded-xl border border-sky-300 bg-sky-50/50 p-4">
+            <summary className="cursor-pointer text-sm font-bold text-sky-950">Editar campos importados / legados ({Object.keys(task.customFields||{}).length})</summary>
+            <p className="mt-2 text-xs text-sky-950">Os valores abaixo são os registros originais do cadastro importado. Alterar um campo não substitui automaticamente os lançamentos canônicos de IPTU, custas, retenção ou provisionado. Para mudar valores financeiros, edite também a aba financeira correspondente e confira o resumo. Vínculos Obra/SPE e Venda exigem conferência antes de salvar.</p>
+            <div className="mt-3 grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-3">
+              {Object.keys(task.customFields||{}).map(key=><label key={key} className="min-w-0 break-words rounded-lg border border-sky-200 bg-white p-3 text-xs font-bold text-slate-900">
+                {task.customFieldLabels?.[key]||key}
+                <textarea aria-label={'Editar campo importado '+(task.customFieldLabels?.[key]||key)}
+                  data-collab-field={'customFields.'+key} rows={2} maxLength={4000}
+                  value={customValues[key]??''}
+                  onChange={event=>setCustomValues(prev=>({...prev,[key]:event.target.value}))}
+                  className="mt-2 w-full resize-y rounded-md border border-slate-400 bg-white p-2 text-xs font-medium text-slate-950"/>
+              </label>)}
+            </div>
+          </details>
           {error && (
             <div className="p-3 bg-rose-50 border border-rose-200 rounded-xl text-xs text-rose-800 flex items-center gap-2 font-bold">
               <AlertTriangle className="w-4 h-4 text-rose-600 shrink-0" />
