@@ -74,6 +74,7 @@ interface EditProcessModalProps {
   currentUser: UserType;
   onClose: () => void;
   onSaveTask: (updatedTask: ProcessTask) => boolean;
+  onReloadFromShared?:()=>void;
   onDeleteTask?: (taskId: string) => void;
 }
 
@@ -95,6 +96,7 @@ export const EditProcessModal: React.FC<EditProcessModalProps> = ({
   currentUser,
   onClose,
   onSaveTask,
+  onReloadFromShared,
   onDeleteTask,
 }) => {
   const draftScope=`edit-process:${task.id}`;
@@ -660,12 +662,17 @@ export const EditProcessModal: React.FC<EditProcessModalProps> = ({
               </p>
             </div>
           </div>
+          <div className="flex items-center gap-2">
+          {onReloadFromShared&&<button type="button" onClick={()=>{
+            if(window.confirm('Recarregar os dados atuais do processo? As alterações ainda não salvas neste editor serão descartadas, sem modificar os processos no Firestore.'))onReloadFromShared();
+          }} className="rounded-lg border border-indigo-300 bg-white px-2 py-1.5 text-xs font-bold text-indigo-800 hover:bg-indigo-50">Recarregar cadastro atual</button>}
           <button
             onClick={onClose}
             className="p-1.5 rounded-lg text-slate-500 hover:text-blue-700 hover:bg-blue-50 transition cursor-pointer"
           >
             <X className="w-5 h-5" />
           </button>
+          </div>
         </div>
 
         {/* Sub-tabs Navigation */}

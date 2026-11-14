@@ -78,7 +78,7 @@ import { CommentGeneratorView } from './components/CommentGeneratorView';
 import { EditProcessModal } from './components/EditProcessModal';
 import { RulesAndCalcConfigView } from './components/RulesAndCalcConfigView';
 import { User as FirebaseUser } from 'firebase/auth';
-import { readSessionDraft, useSessionDraftState, writeSessionDraft } from './hooks/useSessionDraftState';
+import { clearSessionDraftScope, readSessionDraft, useSessionDraftState, writeSessionDraft } from './hooks/useSessionDraftState';
 import { auth, initAuth, googleSignIn, disconnectSheets } from './services/googleAuth';
 import { syncAllTasksToSpreadsheet } from './services/googleSheets';
 import { GoogleSheetsModal } from './components/GoogleSheetsModal';
@@ -521,6 +521,7 @@ export function App() {
   const [taskForStageChange, setTaskForStageChange] = useState<ProcessTask | null>(null);
   const [taskForTransfer, setTaskForTransfer] = useState<ProcessTask | null>(null);
   const [taskForEdit, setTaskForEdit] = useState<ProcessTask | null>(null);
+  const [editDraftRevision,setEditDraftRevision]=useState(0);
   const [showNewTaskModal, setShowNewTaskModal] = useState(false);
   const [showStageManagerModal, setShowStageManagerModal] = useState(false);
 
@@ -1676,7 +1677,7 @@ export function App() {
       {selectedTask && (
         <ProcessDetailModal
           key={selectedTask.id}
-          task={selectedTask}
+          task={tasks.find(row=>row.id===selectedTask.id)||selectedTask}
           initialTab={commentRequestedTab}
           stages={stages}
           users={users}
@@ -1689,7 +1690,7 @@ export function App() {
           onSaveAdminTaskConfirmed={handleUpdateAdminTaskConfirmed}
           canEditAdmin={canEditProcess(currentUser)}
           zohoStatus={zohoSyncStatus[selectedTask.id]}
-          onOpenEdit={(t) => { if (canEditProcess(currentUser)) setTaskForEdit(t); else window.alert('Edição restrita. Solicite permissão ao administrador.'); }}
+          onOpenEdit={(t) => { if (canEditProcess(currentUser)) setTaskForEdit(tasks.find(row=>row.id===t.id)||t); else window.alert('Edição restrita. Solicite permissão ao administrador.'); }}
           onDeleteTask={handleDeleteTask}
         />
       )}
@@ -1712,13 +1713,29 @@ export function App() {
 
       {taskForEdit && canEditProcess(currentUser) && (
         <EditProcessModal
-          key={taskForEdit.id}
+          key={taskForEdit.id+':'+editDraftRevision}
           task={taskForEdit}
           stages={stages}
           users={users}
           currentUser={currentUser}
           onClose={() => setTaskForEdit(null)}
+          onReloadFromShared={()=>{
+            const latest=tasks.find(row=>row.id===taskForEdit.id);
+            if(!latest){window.alert('O processo não foi encontrado na base compartilhada.');return;}
+            clearSessionDraftScope(currentUser.id,'edit-process:'+taskForEdit.id);
+            setTaskForEdit(latest);
+            setEditDraftRevision(value=>value+1);
+          }}
           onSaveTask={(updatedTask) => {
+            // Não gravar um editor baseado em Obra/SPE desatualizadas de outra sessão.
+            const latest=tasks.find(row=>row.id===updatedTask.id);
+            if(!latest){window.alert('Processo não encontrado na base compartilhada. Reabra a lista antes de editar.');return false;}
+            const identityFields=['enterprise','loteamento','companySpe','clientId','clientName','quadra','lote'] as const;
+            if(identityFields.some(field=>latest[field]!==taskForEdit[field])||
+              JSON.stringify(latest.customFields||{})!==JSON.stringify(taskForEdit.customFields||{})){
+              window.alert('Os dados cadastrais deste processo foram alterados em outra sessão. Use “Recarregar cadastro atual” para conferir a Obra, a SPE e os demais campos antes de salvar. O rascunho não foi enviado.');
+              return false;
+            }
             if(!handleUpdateTask(updatedTask))return false;
             setTaskForEdit(null);
             if (selectedTask?.id === updatedTask.id) {

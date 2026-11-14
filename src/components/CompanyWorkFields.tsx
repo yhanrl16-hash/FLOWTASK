@@ -1,6 +1,6 @@
 import {SearchableSelect} from './SearchableSelect';
 import React from 'react';
-import {canonicalCompanyLoteamento,companyKey,findCompanyWork,getCompanyWorks} from '../services/companyWorks';
+import {canonicalCompanyLoteamento,companyKey,findCompanyWork,getCompanyWorks,lookupWorkCode} from '../services/companyWorks';
 import type {CompanyWork} from '../services/companyWorks';
 import {useFormCatalog} from './ConfiguredProcessFields';
 import {formatCpfCnpj} from '../utils/cpfCnpj';
@@ -35,6 +35,9 @@ export function loteamentoForWork(code:string, options:string[]=getLoteamentoOpt
 }
 export function CompanyWorkFields({company,work,loteamento,onLoteamentoChange,onCompanyChange,onWorkChange,onSelect}:{company:string;work:string;loteamento:string;onLoteamentoChange:(value:string)=>void;onCompanyChange:(value:string)=>void;onWorkChange:(value:string)=>void;onSelect:(row:CompanyWork)=>void}){
  const selected=findCompanyWork(company,'company');
+ const workCode=lookupWorkCode(work);
+ // Conferir vínculos cadastrados, sem mudar automaticamente valores históricos.
+ const mismatch=Boolean(selected&&workCode&&companyKey(selected.workCode.replace(/[^A-Z0-9]/gi,''))!==companyKey(workCode)); 
  const displayLoteamento=loteamento||loteamentoForWork(work)||'';
  const chooseLoteamento=(value:string)=>{
    onLoteamentoChange(value);
@@ -57,6 +60,9 @@ export function CompanyWorkFields({company,work,loteamento,onLoteamentoChange,on
   <label className="block text-[11px] font-bold text-slate-700">Empresa / SPE
    <CompanyWorkSelect kind="company" value={company} onChange={chooseCompany} className="ft-dark-entity-select w-full rounded-lg border border-slate-500 bg-slate-900 p-2 text-xs text-white"/>
   </label>
+  {mismatch&&<p role="alert" className="rounded-lg border border-amber-400 bg-amber-50 p-2 text-xs font-semibold text-amber-950">
+    A Obra informada ({work}) não corresponde à SPE selecionada ({company}). Confira o vínculo antes de salvar; os valores não serão trocados automaticamente.
+  </p>}
   {selected&&<p className="text-[11px] text-slate-600">{selected.city}/{selected.uf} · {selected.loteamento} · Cód. empresa: {selected.companyCode} · Cód. obra: {selected.workCode} · CNPJ: {formatCpfCnpj(selected.cnpj,'cnpj')}</p>}
  </div>;
 }
