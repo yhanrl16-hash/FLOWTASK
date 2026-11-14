@@ -307,6 +307,8 @@ export interface AdminConferenceDocumentItem {
   name: string;
   checked: boolean;
   notApplicable?: boolean;
+  /** Justificativa obrigatória ao dispensar; versões legadas permanecem preservadas. */
+  dispenseReason?: string;
   applicableCondition?: string;
   notes?: string;
 }
