@@ -22,7 +22,13 @@ export function ProcessClientTab({task,onOpenEdit}:Props){
  const cards=(entries:Cell[])=><div className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-3">{entries.map(item=>{
   const Icon=item.icon;
   return <div key={item.title} className={'min-w-0 rounded-xl border p-3 shadow-sm '+item.style}>
-   <div className="flex items-center gap-2 text-[11px] font-bold uppercase tracking-wide"><Icon className="h-4 w-4 shrink-0"/><span>{item.title}</span></div>
+   <div className="flex items-center justify-between gap-2">
+    <div className="flex min-w-0 items-center gap-2 text-[11px] font-bold uppercase tracking-wide"><Icon className="h-4 w-4 shrink-0"/><span>{item.title}</span></div>
+    {onOpenEdit&&<button type="button" onClick={()=>onOpenEdit(task)}
+      aria-label={'Editar '+item.title} title={'Editar '+item.title}
+      className="inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-md border border-current/25 bg-white/70 transition hover:bg-white focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2"
+    ><Pencil className="h-3.5 w-3.5" aria-hidden="true"/></button>}
+   </div>
    <strong className="mt-2 block break-words text-sm">{item.value}</strong>
   </div>;
  })}</div>;
@@ -31,9 +37,6 @@ export function ProcessClientTab({task,onOpenEdit}:Props){
    <div><h3 className="text-base font-bold">Dados do cliente e da unidade</h3>
     <p className="mt-1 text-xs text-sky-100">Cadastro do titular, imóvel e incorporadora. Etapas, SLA, responsáveis operacionais e comentários ficam nas abas apropriadas.</p>
    </div>
-   {onOpenEdit&&<button type="button" onClick={()=>onOpenEdit(task)} className="inline-flex items-center gap-1.5 rounded-lg bg-white px-3 py-2 text-xs font-bold text-sky-950 hover:bg-sky-100">
-    <Pencil className="h-4 w-4"/> Editar dados cadastrais
-   </button>}
   </div>
   <div className="space-y-2"><h4 className="text-xs font-bold uppercase tracking-wide text-sky-800">Identificação do titular</h4>{cards(client)}</div>
   <div className="space-y-2"><h4 className="text-xs font-bold uppercase tracking-wide text-violet-800">Localização e vínculo do imóvel</h4>{cards(property)}</div>
