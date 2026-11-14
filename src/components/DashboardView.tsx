@@ -220,8 +220,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
 
   return (
     <div className="ft-glass-dashboard ft-theme-dashboard space-y-6 pb-12">
-      <header className="ft-glass-head">
-        <div><span className="ft-glass-kicker">FLOWTASK / VISÃO OPERACIONAL</span><h1>Bem-vindo ao seu painel</h1><p>Indicadores dos processos cadastrados · {now.toLocaleDateString('pt-BR')}</p></div>
+      <div className="ft-glass-head ft-glass-head-actions" aria-label="Ferramentas do Dashboard">
         <div className="ft-glass-actions">
           <div className="ft-glass-period" role="group" aria-label="Período dos gráficos">{(['week','month','year'] as const).map(p=><button key={p} type="button" aria-pressed={period===p} onClick={()=>{setPeriod(p);setSelectedChartBar(null);}}>{p==='week'?'Semana':p==='month'?'Mês':'Ano'}</button>)}</div>
           <button type="button" aria-expanded={showCardColorEditor}
@@ -232,7 +231,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
           </button>
           {onOpenNewTask&&<button type="button" onClick={onOpenNewTask} className="ft-glass-create"><Plus className="h-4 w-4"/> Novo processo</button>}
         </div>
-      </header>
+      </div>
       {showCardColorEditor&&<div id="dashboard-card-colors-editor">
         <DashboardCardColorEditor colors={cardColors} onChange={changeCardColors}
           onClose={()=>setShowCardColorEditor(false)}/>
