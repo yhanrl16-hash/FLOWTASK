@@ -113,7 +113,7 @@ export function generateOfficialAdministrativeComment(task:ProcessTask):string {
  // provisionedRefundAmount may be stale after changing costs or municipal fees.
  const imported=activeImportedFinancials(a||{});
  const financial=a?buildFinancialSummary(task):undefined;
- const distratoValues=confirmedDistratoCommentValues(task);
+ const distratoValues=financial?.reconciledCosts.length?undefined:confirmedDistratoCommentValues(task);
  const hasBase=a?.refundBaseAmount!==undefined||
    task.distratoData?.totalToReceive!==undefined||
    a?.provisionedAmount!==undefined||
