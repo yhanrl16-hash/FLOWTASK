@@ -657,7 +657,7 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
                   <span className="font-semibold text-slate-800">{stage.order}. {stage.name}</span>
                   <span className="text-[10px] text-slate-400 ml-2">({count} passagens registradas)</span>
                 </div>
-                <span className="font-mono font-bold text-indigo-700 bg-indigo-50 px-2 py-0.5 rounded border border-indigo-200">
+                <span className="ft-report-stage-duration font-mono font-bold text-indigo-700 bg-indigo-50 px-2 py-0.5 rounded border border-indigo-200">
                   {avgFormatted}
                 </span>
               </div>
@@ -673,7 +673,7 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
             </h3>
             <div className="space-y-2">
               {Object.entries(departmentCounts).map(([dept, count]) => (
-                <div key={dept} className="flex items-center justify-between text-xs bg-slate-50 p-2.5 rounded-lg">
+                <div key={dept} className="ft-report-volume-row flex items-center justify-between text-xs bg-slate-50 p-2.5 rounded-lg">
                   <span className="font-medium text-slate-800">{dept}</span>
                   <span className="font-bold text-slate-900 font-mono">{count} processo(s)</span>
                 </div>
@@ -688,7 +688,7 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
             </h3>
             <div className="space-y-2">
               {Object.entries(typeCounts).map(([type, count]) => (
-                <div key={type} className="flex items-center justify-between text-xs bg-slate-50 p-2.5 rounded-lg">
+                <div key={type} className="ft-report-volume-row flex items-center justify-between text-xs bg-slate-50 p-2.5 rounded-lg">
                   <span className="font-medium text-slate-800">{type}</span>
                   <span className="font-bold text-indigo-700 font-mono">{count}</span>
                 </div>
