@@ -1189,7 +1189,27 @@ export const ProcessDetailModal: React.FC<ProcessDetailModalProps> = ({
         <div className="shrink-0 p-4 sm:px-6 sm:py-4 bg-transparent">
           {visibleTab === 'resumo' && (
             <div className="space-y-5" aria-label="Resumo e dados do cliente">
-              <ProcessClientTab task={task} onOpenEdit={onOpenEdit}/>
+              <ProcessClientTab task={task} onOpenEdit={onOpenEdit}
+                onSaveCustomField={(key,oldValue,newValue)=>{
+                  if(!onOpenEdit){window.alert('Você não possui acesso à edição cadastral.');return false;}
+                  if(!(key in (task.customFields||{}))||task.customFields?.[key]!==oldValue){
+                    window.alert('O campo foi atualizado por outra sessão. Atualize o processo antes de salvar.');return false;
+                  }
+                  if(newValue===oldValue)return true;
+                  if(newValue.length>4000){window.alert('O campo excede o limite de 4.000 caracteres.');return false;}
+                  const nowIso=new Date().toISOString();
+                  return onUpdateTask({
+                    ...task,
+                    customFields:{...task.customFields,[key]:newValue},
+                    auditLogs:[{
+                      id:'audit-custom-'+crypto.randomUUID(),
+                      taskId:task.id,processNumber:task.processNumber,timestamp:nowIso,
+                      user:currentUser.name,action:'Edição de campo cadastral importado',
+                      previousValue:key+': '+oldValue,newValue:key+': '+newValue,
+                      details:'Alteração manual isolada do campo ProcessTask.customFields.'+key
+                    },...task.auditLogs]
+                  })!==false;
+                }}/>
               <ProcessOverviewTab
               task={task} stages={stages} now={now}
               onNavigate={destination=>setActiveTab(destination)}
