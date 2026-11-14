@@ -70,9 +70,11 @@ const reconciledSource:FinancialSummarySource={
 const reconciled=buildFinancialSummary(reconciledSource);
 assert.equal(reconciled.provisioned,6698.83);
 assert.equal(reconciled.deductionsTotal,0.01);
-assert.equal(reconciled.chargesAlreadyIncluded,1786.64);
+assert.equal(reconciled.chargesAlreadyIncluded,1786.62);
 assert.equal(reconciled.recordedTotal,1786.63);
-assert.equal(reconciled.allocationRows[1].amount,1184.54);
+assert.equal(reconciled.allocationRows[1].amount,1184.52);
 assert.equal(reconciled.discountedRevenueTotal,0);
+assert.equal(reconciled.unreconciledCostDifference,0.02);
+assert.equal(buildFinancialSummary({...reconciledSource,distratoData:{...reconciledSource.distratoData,outstandingSaleCostsAmount:1184.51}}).provisioned,6016.01);
 assert.equal(buildFinancialSummary({...reconciledSource,adminCancellationData:{...reconciledSource.adminCancellationData,refundBaseAmount:8000}}).provisioned,6213.37);
 assert.equal(buildFinancialSummary({...reconciledSource,distratoData:{...reconciledSource.distratoData,outstandingSaleCostsAmount:1184.55}}).provisioned,6016.01);
