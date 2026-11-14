@@ -3,10 +3,10 @@ import {Building2,MapPinned,UserRound,Pencil,IdCard,Layers3,House,Landmark} from
 import type {ProcessTask} from '../types';
 import {ProcessCustomFields} from './ProcessCustomFields';
 
-type Props={task:ProcessTask;onOpenEdit?:(task:ProcessTask)=>void};
+type Props={task:ProcessTask;onOpenEdit?:(task:ProcessTask)=>void;onSaveCustomField?:(key:string,oldValue:string,newValue:string)=>boolean};
 const display=(value:string|undefined)=>value?.trim()||'Não informado';
 type Cell={title:string;value:string;style:string;icon:React.ComponentType<{className?:string}>};
-export function ProcessClientTab({task,onOpenEdit}:Props){
+export function ProcessClientTab({task,onOpenEdit,onSaveCustomField}:Props){
  const client:Cell[]=[
   {title:'Nome do titular',value:display(task.clientName),style:'border-sky-300 bg-sky-50 text-sky-950',icon:UserRound},
   {title:'ID do cliente',value:display(task.clientId),style:'border-indigo-300 bg-indigo-50 text-indigo-950',icon:IdCard}
@@ -42,7 +42,7 @@ export function ProcessClientTab({task,onOpenEdit}:Props){
   <div className="space-y-2"><h4 className="text-xs font-bold uppercase tracking-wide text-violet-800">Localização e vínculo do imóvel</h4>{cards(property)}</div>
   {task.customFields&&Object.keys(task.customFields).length>0&&<details className="rounded-xl border border-slate-300 bg-white p-3">
    <summary className="cursor-pointer text-xs font-bold text-slate-800">Outros campos de cadastro ({Object.keys(task.customFields).length})</summary>
-   <div className="mt-3"><ProcessCustomFields fields={task.customFields} labels={task.customFieldLabels} processType={task.processType}/></div>
+   <div className="mt-3"><ProcessCustomFields fields={task.customFields} labels={task.customFieldLabels} processType={task.processType} onSaveField={onSaveCustomField} onOpenEdit={onOpenEdit?()=>onOpenEdit(task):undefined}/></div>
   </details>}
  </section>;
 }
