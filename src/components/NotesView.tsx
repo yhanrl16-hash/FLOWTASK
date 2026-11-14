@@ -84,7 +84,7 @@ export function NoteCard({note,onChange,onDelete}:{
   observer?.observe(textarea);
   return()=>observer?.disconnect();
  },[note.content]);
- return <article className="ft-color-note flex min-h-52 flex-col gap-3 rounded-2xl border border-black/10 p-4 shadow-sm"
+ return <article className="ft-color-note flex flex-col gap-2.5 rounded-2xl border border-black/10 p-4 shadow-sm"
   style={{'--ft-note-color':validColor(note.color),backgroundColor:validColor(note.color),color:'#172033'} as React.CSSProperties}>
   <div className="flex items-center justify-between gap-2">
    <input aria-label="Título da nota" maxLength={100} placeholder="Título da nota"
@@ -102,8 +102,8 @@ export function NoteCard({note,onChange,onDelete}:{
     className="ft-note-delete rounded-md p-1.5"><Trash2 size={16}/></button>
   </div>
   <textarea ref={contentRef} aria-label="Conteúdo da nota" placeholder="Escreva sua anotação..." value={note.content}
-   onChange={e=>onChange({content:e.target.value})} rows={5} maxLength={10000}
-   className="ft-note-content w-full min-h-28 resize-none overflow-hidden border-none bg-transparent text-sm outline-none placeholder:text-slate-600"/>
+   onChange={e=>onChange({content:e.target.value})} rows={2} maxLength={10000}
+   className="ft-note-content w-full min-h-12 resize-none overflow-hidden border-none bg-transparent text-sm outline-none placeholder:text-slate-600"/>
   <details className="ft-note-color-details min-w-0 rounded-lg border border-black/15 bg-white/25">
    <summary className="flex cursor-pointer list-none items-center gap-2 rounded-lg px-3 py-2 text-xs font-semibold text-slate-900 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-indigo-700 [&::-webkit-details-marker]:hidden">
     <span className="inline-block h-4 w-4 shrink-0 rounded-full border border-black/25" style={{backgroundColor:"var(--ft-note-color)"}} aria-hidden="true"/>
@@ -298,9 +298,11 @@ export function NotesView({uid}:{uid:string}){
    </button>
   </aside>}
   {ready&&!notes.length&&!error&&<p className="rounded-xl border border-dashed p-8 text-center text-sm opacity-75"><StickyNote className="mx-auto mb-2"/>Adicione um bloco colorido para começar.</p>}
+  <div className="ft-notes-board rounded-2xl border border-slate-400/60 bg-slate-900/35 p-3 shadow-lg sm:p-4" aria-label="Quadro delimitado de notas">
   <div className="ft-notes-mosaic" aria-label="Mosaico de notas">
    {notes.map(note=><NoteCard key={note.id} note={note}
     onChange={patch=>edit(note.id,patch)} onDelete={()=>remove(note.id)}/>)}
+  </div>
   </div>
   <p className="text-xs opacity-70">Todas as notas deste quadro podem ser lidas, editadas e excluídas pelos usuários ativos. Alterações confirmadas no Firestore aparecem em outros dispositivos. Importe notas antigas somente se desejar compartilhá-las com a equipe.</p>
  </section>;

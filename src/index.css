@@ -2107,31 +2107,48 @@ body { margin: 0; }
 }
 
 
-/* Mosaico de notas: cartões em colunas responsivas com alturas independentes.
-   Os títulos, textos, cores e botões continuam no cartão canônico. */
+/* Notas em painel único: mosaico compacto, preenchido de cima para baixo
+   em cada coluna e com cartões de altura natural. Sem linhas de grid que
+   estiquem os cartões menores ou buracos gerados por alturas padronizadas. */
+.flowtask-app .ft-notes-board {
+  width:100%;
+  min-width:0;
+  box-sizing:border-box;
+  overflow-wrap:anywhere;
+}
 .flowtask-app .ft-notes-mosaic {
   column-count:1;
-  column-gap:1rem;
+  column-gap:.75rem;
+  column-fill:balance;
+  width:100%;
 }
 .flowtask-app .ft-notes-mosaic > article.ft-color-note {
   display:inline-flex;
   width:100%;
   min-width:0;
+  min-height:0;
+  box-sizing:border-box;
   height:auto;
-  margin:0 0 1rem;
+  margin:0 0 .75rem;
   vertical-align:top;
   break-inside:avoid;
   -webkit-column-break-inside:avoid;
   page-break-inside:avoid;
+  overflow-wrap:anywhere;
 }
 .flowtask-app .ft-notes-mosaic textarea.ft-note-content {
   display:block;
   flex:none;
-  min-height:7rem;
+  min-height:3rem;
   max-height:none !important;
   height:auto;
   overflow:hidden !important;
   resize:none;
+  overflow-wrap:anywhere;
+  white-space:pre-wrap;
+}
+.flowtask-app .ft-notes-mosaic .ft-note-title {
+  min-width:0;
   overflow-wrap:anywhere;
 }
 @media (min-width:640px) {

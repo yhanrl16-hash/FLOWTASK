@@ -35,15 +35,20 @@ assert.match(markup,/Última alteração:/,'Autoria continua visível com a guia
 
 
 assert.match(markup,/resize-none overflow-hidden/,'Nota longa não fica presa à rolagem interna');
-assert.match(markup,/rows="5"/,'Área de edição mantém altura mínima acessível');
+assert.match(markup,/rows="2"/,'Notas curtas usam altura inicial compacta sem impedir expansão');
 const noteSource=readFileSync('src/components/NotesView.tsx','utf8');
 assert.ok(noteSource.includes('ft-notes-mosaic'),'Notas devem usar organização em mosaico');
+assert.ok(noteSource.includes('ft-notes-board'),'Notas são agrupadas dentro de um único quadro delimitado');
+assert.ok(!noteSource.includes('flex min-h-52 flex-col'),'Notas não têm altura mínima fixa que deixe grandes vazios');
 assert.ok(noteSource.includes("textarea.style.height='auto'"),'Crescimento automático recalcula altura');
 assert.ok(noteSource.includes("textarea.scrollHeight+'px'"),'Altura segue o conteúdo real');
 assert.ok(noteSource.includes("observer?.observe(textarea)"),'Redimensionamento das colunas recalcula altura');
 const mosaicCss=readFileSync('src/index.css','utf8');
 assert.ok(mosaicCss.includes('.ft-notes-mosaic {'),'Mosaico possui estilo próprio');
 assert.match(mosaicCss,/column-count:2/,'Duas colunas em telas médias');
+assert.match(mosaicCss,/column-fill:balance/,'Colunas são distribuídas verticalmente dentro do quadro');
+assert.match(mosaicCss,/min-height:3rem/,'Notas pequenas podem ser compactas');
+assert.match(mosaicCss,/overflow-wrap:anywhere/,'Textos longos quebram dentro do cartão');
 assert.match(mosaicCss,/column-count:3/,'Três colunas em telas largas');
 assert.match(mosaicCss,/break-inside:avoid/,'Cartões não devem se partir no meio');
 assert.match(mosaicCss,/max-height:none !important/,'Notas longas não devem ficar limitadas');
