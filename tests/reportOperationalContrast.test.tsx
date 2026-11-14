@@ -56,4 +56,20 @@ assert.match(archiveRules,/background:#1b2b40 !important/, 'Fundo das linhas nã
 assert.match(archiveRules,/background:#e9eff8 !important/, 'Cabeçalho claro possui fundo independente');
 assert.match(archiveRules,/-webkit-text-fill-color:#18263e !important/, 'Cabeçalho escuro e legível');
 
+// Regressão: blocos brancos com texto branco e duração branca no card lavanda.
+assert.ok(reports.includes('ft-report-volume-row flex items-center justify-between'), 'Setor e tipo recebem contrato de par fundo/texto');
+assert.equal((reports.match(/ft-report-volume-row flex items-center justify-between/g)||[]).length,2,
+ 'Tanto setor quanto tipo devem usar a mesma regra');
+assert.ok(reports.includes('ft-report-stage-duration font-mono'), 'Chip de tempo tem contraste próprio');
+const volumeTime=css.slice(css.indexOf('REPORTS-VOLUME-TIME-PAIR'));
+assert.ok(volumeTime.startsWith('REPORTS-VOLUME-TIME-PAIR'), 'Contrato de contraste para volumes/tempos existe');
+assert.match(volumeTime,/\.ft-report-volume-row\s*\{[\s\S]*?background:#243750 !important;[\s\S]*?color:#f8fafc !important;/,
+ 'Linha de volume deve receber fundo escuro e tinta clara juntos');
+assert.match(volumeTime,/\.ft-report-volume-row :is\(span,strong\)\s*\{[\s\S]*?-webkit-text-fill-color:#f8fafc !important;/,
+ 'Textos internos de setor/tipo não podem ficar escuros ou invisíveis');
+assert.match(volumeTime,/\.ft-report-stage-duration\s*\{[\s\S]*?background:#e9e6ff !important;[\s\S]*?color:#312e81 !important;[\s\S]*?-webkit-text-fill-color:#312e81 !important;/,
+ 'Chip de tempo claro deve ter texto índigo escuro');
+assert.ok(css.indexOf('REPORTS-VOLUME-TIME-PAIR')>css.indexOf('Contraste dos painéis gerenciais do Relatório'),
+ 'A correção precisa prevalecer sobre o contrato Glassy anterior');
+
 console.log('Contraste operacional: cabeçalhos claros, células claras em fundo escuro e responsáveis legíveis OK.');
