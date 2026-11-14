@@ -4,7 +4,8 @@ import {auth} from './googleAuth';
 
 export const LEGACY_NOTES_KEY='flowtask_calendar_notes_v1';
 export const NOTES_MIGRATION_PREFIX='flowtask_notes_migrated_uid_';
-export type UserNote={id:string;title:string;content:string;color:string;priority?:boolean;updatedAt:string;updatedById?:string;updatedByName?:string};
+export type NoteVisibility='public'|'private';
+export type UserNote={visibility?:NoteVisibility;id:string;title:string;content:string;color:string;priority?:boolean;updatedAt:string;updatedById?:string;updatedByName?:string};
 export type NotePatch=Partial<Pick<UserNote,'title'|'content'|'color'|'priority'>>;
 /** Paleta única do frontend. Espelhar os hexadecimais em firestore.rules antes de publicar. */
 export const NOTE_COLORS=[
@@ -42,11 +43,12 @@ const isNote=(value:unknown):value is UserNote=>{
 function ensureOwner(uid:string){
  if(!uid||auth.currentUser?.uid!==uid)throw Error('A conta autenticada mudou. Entre novamente para sincronizar suas notas.');
 }
-// Todos os membros ativos trabalham no mesmo quadro compartilhado.
-const noteCollection=(_uid:string)=>collection(accessDb,NOTES_COLLECTION);
-const noteRef=(uid:string,id:string)=>{
+const noteCollection=(uid:string,visibility:NoteVisibility)=>visibility==='private'
+ ?collection(accessDb,'flowtaskUserNotes',uid,'notes')
+ :collection(accessDb,NOTES_COLLECTION);
+const noteRef=(uid:string,id:string,visibility:NoteVisibility='public')=>{
  if(!ID_PATTERN.test(id))throw Error('Identificador da nota inválido.');
- return doc(noteCollection(uid),id);
+ return doc(noteCollection(uid,visibility),id);
 };
 export function legacyNotesFromBrowser():UserNote[]{
  try{
@@ -58,41 +60,53 @@ export function legacyNotesFromBrowser():UserNote[]{
 export function noteMigrationDone(uid:string):boolean{
  try{return localStorage.getItem(NOTES_MIGRATION_PREFIX+uid)==='done';}catch{return false;}
 }
-/**
- * Escuta em tempo real o quadro de notas da equipe, acessível somente a membros ativos.
- */
 export function watchUserNotes(uid:string,onData:(notes:UserNote[],confirmed:boolean)=>void,onError:(error:Error)=>void){
  ensureOwner(uid);
- return onSnapshot(noteCollection(uid),{includeMetadataChanges:true},snapshot=>{
-  const notes=snapshot.docs.flatMap(entry=>{
-   const data=entry.data();
-   const item:UserNote={
-    id:entry.id,title:data.title,content:data.content,color:data.color,
-    priority:data.priority===true,
-    updatedAt:typeof data.updatedAt?.toDate==='function'?data.updatedAt.toDate().toISOString():'',
-    updatedById:typeof data.updatedById==='string'?data.updatedById:undefined,
-    updatedByName:typeof data.updatedByName==='string'?data.updatedByName:undefined,
-   };
-   return isNote(item)?[item]:[];
-  });
-  notes.sort((a,b)=>Number(b.priority===true)-Number(a.priority===true)||b.updatedAt.localeCompare(a.updatedAt)||a.id.localeCompare(b.id));
-  onData(notes,!snapshot.metadata.fromCache);
- },onError);
+ const notesByVisibility=new Map<NoteVisibility,UserNote[]>();
+ const subscribe=(visibility:NoteVisibility)=>onSnapshot(noteCollection(uid,visibility),{includeMetadataChanges:true},snapshot=>{
+  // O cache não comprova que uma nota ainda está compartilhada.
+  if(auth.currentUser?.uid!==uid)return;
+  if(snapshot.metadata.fromCache){
+   notesByVisibility.delete(visibility);
+  }else{
+   const notes=snapshot.docs.flatMap(entry=>{
+    const data=entry.data();
+    const item:UserNote={
+     id:entry.id,visibility,title:data.title,content:data.content,color:data.color,
+     priority:data.priority===true,
+     updatedAt:typeof data.updatedAt?.toDate==='function'?data.updatedAt.toDate().toISOString():'',
+     updatedById:typeof data.updatedById==='string'?data.updatedById:undefined,
+     updatedByName:typeof data.updatedByName==='string'?data.updatedByName:undefined,
+    };
+    return isNote(item)?[item]:[];
+   });
+   notesByVisibility.set(visibility,notes);
+  }
+  onData([...notesByVisibility.values()].flat(),notesByVisibility.size===2);
+ },error=>{
+  if(auth.currentUser?.uid!==uid)return;
+  notesByVisibility.delete(visibility);
+  onData([...notesByVisibility.values()].flat(),false);
+  onError(error);
+ });
+ const unsubscribePublic=subscribe('public');
+ const unsubscribePrivate=subscribe('private');
+ return()=>{unsubscribePublic();unsubscribePrivate();};
 }
-export function newUserNote():UserNote{
+export function newUserNote(visibility:NoteVisibility='public'):UserNote{
  const id=typeof crypto!=='undefined'&&typeof crypto.randomUUID==='function'
   ?crypto.randomUUID():'note-'+Date.now().toString(36)+'-'+Math.random().toString(36).slice(2,9);
- return {id,title:'',content:'',color:COLORS[0],priority:false,updatedAt:new Date().toISOString()};
+ return {id,visibility,title:'',content:'',color:COLORS[0],priority:false,updatedAt:new Date().toISOString()};
 }
 export async function createUserNote(uid:string,note:UserNote,actorName:string){
  ensureOwner(uid);
  if(!isNote(note))throw Error('Nota inválida. Verifique o tamanho ou a cor.');
- const ref=noteRef(uid,note.id);
+ const ref=noteRef(uid,note.id,note.visibility);
  await setDoc(ref,{title:note.title,content:note.content,color:note.color,priority:note.priority===true,
   createdAt:serverTimestamp(),updatedAt:serverTimestamp(),
   updatedById:uid,updatedByName:actorName});
 }
-export async function patchUserNote(uid:string,id:string,patch:NotePatch,actorName:string){
+export async function patchUserNote(uid:string,id:string,patch:NotePatch,actorName:string,visibility:NoteVisibility='public'){
  ensureOwner(uid);
  if(!ID_PATTERN.test(id))throw Error('Nota inválida.');
  const allowed=Object.keys(patch);
@@ -102,11 +116,30 @@ export async function patchUserNote(uid:string,id:string,patch:NotePatch,actorNa
     'color'in patch&&(typeof patch.color!=='string'||!COLORS.includes(patch.color))||
     'priority'in patch&&typeof patch.priority!=='boolean')
    throw Error('Nota excede os limites permitidos.');
- await updateDoc(noteRef(uid,id),{...patch,updatedAt:serverTimestamp(),updatedById:uid,updatedByName:actorName});
+ await updateDoc(noteRef(uid,id,visibility),{...patch,updatedAt:serverTimestamp(),updatedById:uid,updatedByName:actorName});
 }
-export async function deleteUserNote(uid:string,id:string){
+export async function deleteUserNote(uid:string,id:string,visibility:NoteVisibility='public'){
  ensureOwner(uid);
- await deleteDoc(noteRef(uid,id));
+ await deleteDoc(noteRef(uid,id,visibility));
+}
+export async function moveUserNote(uid:string,id:string,from:NoteVisibility,to:NoteVisibility,actorName:string){
+ ensureOwner(uid);
+ if(from===to)return;
+ const source=noteRef(uid,id,from);
+ const destination=noteRef(uid,id,to);
+ await runTransaction(accessDb,async tx=>{
+  ensureOwner(uid);
+  const current=await tx.get(source);
+  const existing=await tx.get(destination);
+  if(!current.exists())throw Error('A nota mudou de visibilidade ou foi excluída. Confira o quadro atualizado.');
+  if(existing.exists())throw Error('Já existe uma nota com o mesmo identificador no destino.');
+  const data=current.data();
+  tx.set(destination,{
+   title:data.title,content:data.content,color:data.color,priority:data.priority===true,
+   createdAt:serverTimestamp(),updatedAt:serverTimestamp(),updatedById:uid,updatedByName:actorName,
+  });
+  tx.delete(source);
+ });
 }
 /**
  * Migração explícita porque o cache antigo era compartilhado entre logins no

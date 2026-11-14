@@ -22,7 +22,7 @@ assert.equal(noteMigrationDone('uid-2'),false,'A migração deve ser por conta')
 
 const viewMarkupSource=readFileSync('src/components/NotesView.tsx','utf8');
 // NotesView exige AccessGate: não renderizar fora de sessão autenticada.
-assert.match(viewMarkupSource,/Notas compartilhadas entre todos os usuários ativos do FLOWTASK/);
+assert.match(viewMarkupSource,/Notas públicas da equipe e notas privadas da sua conta/);
 assert.match(viewMarkupSource,/Compartilhar notas antigas deste navegador/);
 assert.match(viewMarkupSource,/Carregando notas da conta/);
 assert.match(viewMarkupSource,/const \{profile\}=useAccess\(\)/,'Quadro requer contexto de identidade autenticada');
@@ -44,8 +44,8 @@ assert.ok(sharedRules.includes("noteId.matches('^[A-Za-z0-9_-]{1,100}$')"));
 assert.match(rules,/request.resource.data.updatedAt==request.time/);
 
 const service=readFileSync('src/services/sharedNotes.ts','utf8');
-assert.match(service,/onSnapshot\(noteCollection\(uid\),\{includeMetadataChanges:true\}/);
-assert.match(service,/updateDoc\(noteRef\(uid,id\),\{\.\.\.patch,updatedAt:serverTimestamp\(\),updatedById:uid,updatedByName:actorName\}\)/);
+assert.match(service,/onSnapshot\(noteCollection\(uid,visibility\),\{includeMetadataChanges:true\}/);
+assert.match(service,/updateDoc\(noteRef\(uid,id,visibility\),\{\.\.\.patch,updatedAt:serverTimestamp\(\),updatedById:uid,updatedByName:actorName\}\)/);
 assert.match(service,/runTransaction\(accessDb/);
 assert.match(service,/if\(snapshot.exists\(\)\)return false/,'Migração não deve substituir notas já salvas na nuvem');
 assert.match(service,/auth.currentUser\?\.uid!==uid/,'Operações devem exigir a sessão correta');
@@ -55,10 +55,10 @@ const app=readFileSync('src/App.tsx','utf8');
 assert.match(app,/<NotesView uid=\{currentUser.id\}\/>/);
 assert.match(view,/for\(const \[id,draft\] of drafts.current\)/,'Texto digitado não pode ser sobrescrito por snapshot antigo');
 assert.match(view,/const previous=queue.current.get\(id\)\|\|Promise.resolve\(\)/,'Edições devem ser sequenciadas por nota');
-assert.match(view,/onChange=\{patch=>edit\(note.id,patch\)\}/);
+assert.match(view,/onChange=\{patch=>edit\(noteKey\(note\),patch\)\}/);
 assert.match(view,/Excluir esta nota para todos os usuários do FLOWTASK/);
-assert.match(view,/onDelete=\{\(\)=>remove\(note.id\)\}/);
+assert.match(view,/onDelete=\{\(\)=>remove\(noteKey\(note\)\)\}/);
 assert.match(view,/setSubscriptionAttempt\(value=>value\+1\)/,'Reenviar deve reiniciar a escuta Firestore');
 assert.match(view,/if\(subscribedUid.current!==uid\)/,'Reconectar com mesmo UID não pode apagar rascunhos pendentes');
 assert.match(view,/\[uid,subscriptionAttempt\]/,'Nova tentativa deve recriar a assinatura em tempo real');
-console.log('Notas compartilhadas e notas privadas legadas: permissões, sincronização e importação consentida verificadas.');
+console.log('Notas públicas e privadas: permissões, sincronização e importação consentida verificadas.');
