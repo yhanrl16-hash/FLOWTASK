@@ -33,6 +33,13 @@ assert.match(result,/Dados pessoais/gi,'O log alerta que o conteúdo é confiden
 assert.deepEqual(task,baseline,'Gerar o log não muda valores ou comentários');
 assert.ok(result.includes('[AUSENTE — não cadastrado]'),'Ausência é distinta de zero');
 
+const invalid=structuredClone(task) as ProcessTask;
+invalid.distratoData!.retentionPercentage=120;
+const invalidLog=buildProcessDiagnosticLog(invalid,[]);
+assert.match(invalidLog,/CÁLCULO NÃO CONCLUÍDO/,'Cálculo inválido não impede exportar o diagnóstico');
+assert.match(invalidLog,/ProcessTask\.clientName = "CLIENTE TESTE"/,'Campos brutos permanecem disponíveis após falha');
+assert.match(invalidLog,/Falha ao avaliar os valores derivados/);
+
 const malformed=structuredClone(task) as unknown as Record<string,any>;
 malformed.accessToken='deveria ser omitido';
 const secure=buildProcessDiagnosticLog(malformed as ProcessTask,[]);
