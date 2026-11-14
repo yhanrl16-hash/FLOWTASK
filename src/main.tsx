@@ -1,9 +1,10 @@
 import {createRoot} from 'react-dom/client';
 import App from './App.tsx';
+import {AppErrorBoundary} from './components/AppErrorBoundary';
 import './index.css';
 import {startGlobalContrastGuard} from './utils/globalContrastGuard';
 
-createRoot(document.getElementById('root')!).render(<App />);
+createRoot(document.getElementById('root')!).render(<AppErrorBoundary><App /></AppErrorBoundary>);
 
 // Modo Corrente: corrige apenas contraste comprovadamente ilegível em controles visíveis.
 const stopContrastGuard=startGlobalContrastGuard();
