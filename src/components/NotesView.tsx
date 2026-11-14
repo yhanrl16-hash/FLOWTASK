@@ -107,7 +107,7 @@ export function NoteCard({note,onChange,onDelete,onVisibilityChange,busy=false}:
   </div>
   <label className="flex flex-wrap items-center gap-2 text-xs font-semibold text-slate-900">
    Visibilidade
-   <select aria-label="Visibilidade da nota" className="rounded-md border border-slate-400 bg-white px-2 py-1 text-slate-900"
+   <select aria-label="Visibilidade da nota" className="ft-light-input rounded-md border border-slate-400 bg-white px-2 py-1 text-slate-900"
     value={visibilityOf(note)} disabled={!onVisibilityChange} onChange={event=>onVisibilityChange?.(event.target.value==='private'?'private':'public')}>
     <option value="public">Pública · equipe</option>
     <option value="private">Privada · só eu</option>

@@ -149,7 +149,7 @@ assert.ok(/\}\s*\}\s*$/.test(rules),
 console.log('Notas: título, corpo e lixeira transparentes sobre a cor única, seleção e salvamento mantidos.');
 
 const privateCard=renderToStaticMarkup(<NoteCard note={{...editedNote,visibility:'private'}} onChange={()=>{}} onDelete={()=>{}} onVisibilityChange={()=>{}}/>);
-assert.match(privateCard,/aria-label="Visibilidade da nota"/);
+assert.match(privateCard,/<select aria-label="Visibilidade da nota" class="ft-light-input\b/);
 assert.match(privateCard,/<option value="private" selected="">Privada · só eu<\/option>/);
 assert.match(service,/collection\(accessDb,'flowtaskUserNotes',uid,'notes'\)/);
 const move=service.slice(service.indexOf('export async function moveUserNote'),service.indexOf('export async function importLegacyNotesForUser'));
