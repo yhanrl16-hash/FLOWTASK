@@ -24,7 +24,7 @@ const task={
  id:'p-1',category:'Distrato Unilateral',processType:'Distrato Unilateral',
  clientName:'CLIENTE TESTE',clientId:'224745',enterprise:'B1E02',loteamento:'JARDIM DOS IPES',
  quadra:'10',lote:'44',companySpe:'B1',customFields:fields,customFieldLabels:labels
-} as ProcessTask;
+} as unknown as ProcessTask;
 const client=renderToStaticMarkup(<ProcessClientTab task={task} onOpenEdit={()=>{}} onSaveCustomField={()=>true}/>);
 assert.ok(client.includes('Outros campos de cadastro'));
 assert.ok(client.includes('aria-label="Editar campo Cidade da obra"'));

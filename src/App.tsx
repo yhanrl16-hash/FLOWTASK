@@ -3,7 +3,7 @@ import {appendStageTransitionComment} from './utils/stageTransitionComment';
 import {watchWorkflowParticipants} from './services/workflowParticipants';
 import type {WorkflowParticipant} from './utils/workflowParticipants';
 import {SearchableSelect} from './components/SearchableSelect';
-import {restoreStandardTaskNames} from './services/processIdentity';
+import {restoreStandardTaskNames,standardizeExistingProcesses} from './services/processIdentity';
 import {syncProcessStageToZoho} from './services/zohoStageSync';
 import {syncNewProcessToZoho} from './services/zohoProcessInsert';
 import type {ZohoSyncStatus} from './services/zohoSyncStatus';

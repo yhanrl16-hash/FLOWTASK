@@ -7,7 +7,7 @@ const task=(id:string,work:string,sale:string,number=id):ProcessTask=>({
  id,processNumber:number,enterprise:work,loteamento:'',companySpe:'',
  clientId:'100',clientName:'MARIA SILVA',quadra:'10',lote:'02',
  customFields:sale?{Venda:sale}:{},history:[],currentStageId:'review'
-} as ProcessTask);
+} as unknown as ProcessTask);
 const first=task('a','A5','2001','PROC-1');
 const sameSale=task('b','A5','2001','PROC-2');
 const otherSale=task('c','A5','2002','PROC-3');
