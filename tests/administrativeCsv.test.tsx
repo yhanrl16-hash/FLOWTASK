@@ -55,7 +55,7 @@ assert.equal(getAdministrativeRefund({...detailedTask,adminCancellationData:{...
 changed[21]='BILATERAL';const bilateral=inspectAdministrativeCsv(encode([headers,changed]));assert.equal(associatedCsvTask(bilateral.rows[0],headers,stage,actor,'beforeCharges',now).adminCancellationData?.inspectionCost,0);
 assert.deepEqual(csvDuplicateKeys([task],[{...task,id:'other',processNumber:'different',customFields:{Chave:'a53754'}}]),['A53754']);
 
-const sameSaleOtherKey={...task,id:'another-csv-id',processNumber:'DIFFERENT-KEY',customFields:{Chave:'DIFFERENT-KEY',Venda:'3754'}};
+const sameSaleOtherKey={...task,id:'another-csv-id',processNumber:'DIFFERENT-KEY',csvImport:undefined,customFields:{Chave:'DIFFERENT-KEY',Venda:'3754'}};
 assert.equal(csvWorkSaleIdentity(task),csvWorkSaleIdentity(sameSaleOtherKey),'Obra + Venda determina a mesma identidade apesar da chave CSV diferente');
 assert.deepEqual(csvDuplicateKeys([sameSaleOtherKey],[task]),['DIFFERENT-KEY'],'Mesmo negócio já cadastrado é bloqueado');
 assert.deepEqual(csvRepeatedWorkSaleKeys([task,sameSaleOtherKey]),['A53754','DIFFERENT-KEY'],'Duas linhas do lote não podem representar a mesma venda da mesma obra');
