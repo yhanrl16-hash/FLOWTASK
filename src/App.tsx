@@ -1395,7 +1395,12 @@ export function App() {
           </div>}
           {currentView === 'flowcharts' && <FlowchartsView tasks={tasks} stages={stages} user={currentUser} onOpenTask={task=>setSelectedTask(task)}/>}
           {currentView === 'dashboard' && (
-            <section className="space-y-5" aria-label="Dashboard e Relatórios integrados">
+            <section className="ft-dashboard-unified-layout space-y-5" aria-label="Dashboard e Relatórios integrados">
+              <header className="ft-dashboard-unified-welcome">
+                <span className="ft-glass-kicker">FLOWTASK / VISÃO OPERACIONAL</span>
+                <h1>Bem-vindo ao seu painel</h1>
+                <p>Indicadores dos processos cadastrados · {now.toLocaleDateString('pt-BR')}</p>
+              </header>
               <nav role="tablist" aria-label="Painéis de Dashboard e Relatórios"
                 className="flex flex-wrap gap-2 rounded-xl border border-cyan-400/40 bg-slate-950/90 p-2 shadow-lg">
                 {([['overview','Visão geral'],['reports','Relatórios e gráficos']] as const).map(([tab,label])=>
