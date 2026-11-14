@@ -109,7 +109,7 @@ export function NoteCard({note,onChange,onDelete}:{
    {editingLongNote?'Ver em colunas':'Editar texto'}
   </button>}
   {(!longNote||editingLongNote)&&<textarea ref={contentRef} aria-label="Conteúdo da nota" placeholder="Escreva sua anotação..." value={note.content}
-   onChange={e=>onChange({content:e.target.value})} rows={2} maxLength={10000}
+   onChange={e=>{setEditingLongNote(true);onChange({content:e.target.value});}} rows={2} maxLength={10000}
    className="ft-note-content w-full min-h-12 resize-none overflow-hidden border-none bg-transparent text-sm outline-none placeholder:text-slate-600"/>}
   <details className="ft-note-color-details min-w-0 rounded-lg border border-black/15 bg-white/25">
    <summary className="flex cursor-pointer list-none items-center gap-2 rounded-lg px-3 py-2 text-xs font-semibold text-slate-900 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-indigo-700 [&::-webkit-details-marker]:hidden">
