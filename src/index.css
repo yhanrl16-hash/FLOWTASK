@@ -2341,3 +2341,35 @@ body { margin: 0; }
   color:#ede9fe !important;
   -webkit-text-fill-color:#ede9fe !important;
 }
+
+
+/*
+ * REPORTS-VOLUME-TIME-PAIR — contrato de contraste por pares de superfície/tinta.
+ * Corrige regressão em que o Glassy convertia o texto dos volumes para branco
+ * enquanto os blocos .bg-slate-50 permaneciam brancos, e convertia a tinta
+ * dos chips de duração para branco sobre lavanda clara.
+ * Sem afetar métricas, dados, etiquetas de status ou outros módulos.
+ */
+.flowtask-app main .ft-reports-view .ft-report-details .ft-report-volume-row {
+  background:#243750 !important;
+  background-color:#243750 !important;
+  color:#f8fafc !important;
+  border:1px solid #647b98 !important;
+}
+.flowtask-app main .ft-reports-view .ft-report-details .ft-report-volume-row :is(span,strong) {
+  color:#f8fafc !important;
+  -webkit-text-fill-color:#f8fafc !important;
+  opacity:1 !important;
+}
+.flowtask-app main .ft-reports-view .ft-report-details .ft-report-stage-duration {
+  background:#e9e6ff !important;
+  background-color:#e9e6ff !important;
+  color:#312e81 !important;
+  -webkit-text-fill-color:#312e81 !important;
+  border-color:#a5a0e6 !important;
+  opacity:1 !important;
+}
+.flowtask-app main .ft-reports-view .ft-report-details .ft-report-stage-duration :is(span,strong) {
+  color:#312e81 !important;
+  -webkit-text-fill-color:#312e81 !important;
+}
