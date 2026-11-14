@@ -68,6 +68,8 @@ export function NoteCard({note,onChange,onDelete,onVisibilityChange,busy=false}:
  onVisibilityChange?:(visibility:NoteVisibility)=>void;busy?:boolean
 }){
  const contentRef=useRef<HTMLTextAreaElement>(null);
+ const [editingLongNote,setEditingLongNote]=useState(false);
+ const longNote=note.content.length>1000||note.content.split('\n').length>24;
  // O conteúdo define a altura real do cartão; não há rolagem interna.
  useEffect(()=>{
   const textarea=contentRef.current;
@@ -86,8 +88,8 @@ export function NoteCard({note,onChange,onDelete,onVisibilityChange,busy=false}:
   });
   observer?.observe(textarea);
   return()=>observer?.disconnect();
- },[note.content]);
- return <article className="ft-color-note flex flex-col gap-2.5 rounded-2xl border border-black/10 p-4 shadow-sm"
+ },[note.content,editingLongNote]);
+ return <article className={"ft-color-note flex flex-col gap-2.5 rounded-2xl border border-black/10 p-4 shadow-sm"+(longNote?" ft-note-long":"")}
   style={{'--ft-note-color':validColor(note.color),backgroundColor:validColor(note.color),color:'#172033'} as React.CSSProperties}>
   <fieldset disabled={busy} className="flex min-w-0 flex-col gap-2.5">
   <div className="flex items-center justify-between gap-2">
@@ -113,9 +115,14 @@ export function NoteCard({note,onChange,onDelete,onVisibilityChange,busy=false}:
     <option value="private">Privada · só eu</option>
    </select>
   </label>
-  <textarea ref={contentRef} aria-label="Conteúdo da nota" placeholder="Escreva sua anotação..." value={note.content}
-   onChange={e=>onChange({content:e.target.value})} rows={2} maxLength={10000}
-   className="ft-note-content w-full min-h-12 resize-none overflow-hidden border-none bg-transparent text-sm outline-none placeholder:text-slate-600"/>
+  {longNote&&!editingLongNote&&<div className="ft-note-continuation" aria-label="Conteúdo da nota">{note.content}</div>}
+  {longNote&&<button type="button" onClick={()=>setEditingLongNote(value=>!value)}
+   className="self-start rounded-md border border-black/20 px-2 py-1 text-xs font-semibold text-slate-900">
+   {editingLongNote?'Ver em colunas':'Editar texto'}
+  </button>}
+  {(!longNote||editingLongNote)&&<textarea ref={contentRef} aria-label="Conteúdo da nota" placeholder="Escreva sua anotação..." value={note.content}
+   onChange={e=>{setEditingLongNote(true);onChange({content:e.target.value});}} rows={2} maxLength={10000}
+   className="ft-note-content w-full min-h-12 resize-none overflow-hidden border-none bg-transparent text-sm outline-none placeholder:text-slate-600"/>}
   <details className="ft-note-color-details min-w-0 rounded-lg border border-black/15 bg-white/25">
    <summary className="flex cursor-pointer list-none items-center gap-2 rounded-lg px-3 py-2 text-xs font-semibold text-slate-900 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-indigo-700 [&::-webkit-details-marker]:hidden">
     <span className="inline-block h-4 w-4 shrink-0 rounded-full border border-black/25" style={{backgroundColor:"var(--ft-note-color)"}} aria-hidden="true"/>
