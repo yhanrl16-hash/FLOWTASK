@@ -51,7 +51,7 @@ export const StageChangeModal: React.FC<StageChangeModalProps> = ({
       ||stages.find(stage=>stage.id!==task.currentStageId);
     return stageTransitionSuggestion(initialStage,task);
   });
-  const [error, setError] = useState('');
+  const [error, setError] = useState<{ message: string; transitionFailed?: boolean } | null>(null);
   const [saving,setSaving]=useState(false);
   const [paymentDetails,setPaymentDetails]=useState<PaymentStageDetails>({
     paymentDate:task.paymentDate||'',
@@ -66,18 +66,18 @@ export const StageChangeModal: React.FC<StageChangeModalProps> = ({
     e.preventDefault();
     if(saving)return;
     if(!selectedStageId||selectedStageId===task.currentStageId||!nextStageObj){
-      setError('Escolha uma etapa de destino diferente da etapa atual.');
+      setError({ message: 'Escolha uma etapa de destino diferente da etapa atual.' });
       return;
     }
     if (!comment.trim()) {
-      setError('Informe o comentário de encaminhamento ou edite o texto sugerido.');
+      setError({ message: 'Informe o comentário de encaminhamento ou edite o texto sugerido.' });
       return;
     }
     if(requestPaymentDetails){
       const validationError=validatePaymentStageDetails(paymentDetails);
-      if(validationError){setError(validationError);return;}
+      if(validationError){setError({ message: validationError });return;}
     }
-    setError('');
+    setError(null);
     setSaving(true);
     try {
       const confirmed=await onConfirmStageChange(
@@ -87,9 +87,15 @@ export const StageChangeModal: React.FC<StageChangeModalProps> = ({
         requestPaymentDetails?paymentDetails:undefined
       );
       if(confirmed)onClose();
-      else setError('O Firestore não confirmou a mudança de etapa. A etapa anterior foi preservada. Confira o aviso de sincronização e tente novamente.');
+      else setError({
+        message: 'O Firestore não confirmou a mudança de etapa. A etapa anterior foi preservada. Confira o aviso de sincronização e tente novamente.',
+        transitionFailed: true,
+      });
     } catch(error){
-      setError('Falha ao confirmar a etapa: '+(error instanceof Error?error.message:String(error)));
+      setError({
+        message: 'Falha ao confirmar a etapa: ' + (error instanceof Error ? error.message : String(error)),
+        transitionFailed: true,
+      });
     } finally {setSaving(false);}
   };
 
@@ -152,7 +158,7 @@ export const StageChangeModal: React.FC<StageChangeModalProps> = ({
                 const destination=stages.find(stage=>stage.id===e.target.value);
                 setSelectedStageId(e.target.value);
                 if(!commentEdited)setComment(stageTransitionSuggestion(destination,task));
-                setError('');
+                setError(null);
               }}
               className="ft-stage-change-field w-full text-xs p-2.5 bg-white border border-slate-300 rounded-lg focus:ring-2 focus:ring-indigo-500 font-bold text-slate-900"
             >
@@ -175,7 +181,7 @@ export const StageChangeModal: React.FC<StageChangeModalProps> = ({
             </div>
           </div>
 
-          {requestPaymentDetails&&<PaymentStageFields value={paymentDetails} onChange={value=>{setPaymentDetails(value);setError('');}}/>}
+          {requestPaymentDetails&&<PaymentStageFields value={paymentDetails} onChange={value=>{setPaymentDetails(value);setError(null);}}/>}
 
           <div>
             <label className="block text-xs font-bold text-slate-700 mb-1">
@@ -183,13 +189,13 @@ export const StageChangeModal: React.FC<StageChangeModalProps> = ({
             </label>
             <textarea
               value={comment}
-              onChange={(e) => {setComment(e.target.value);setCommentEdited(true);setError('');}}
+              onChange={(e) => {setComment(e.target.value);setCommentEdited(true);setError(null);}}
               placeholder="Comentário sugerido para encaminhamento, podendo acrescentar observações técnicas."
               rows={isApprovalDestination(nextStageObj)?8:3}
               required
               className="ft-stage-change-field w-full text-xs p-2.5 bg-white border border-slate-300 rounded-lg text-slate-900 placeholder:text-slate-500"
             />
-            {commentEdited&&<button type="button" className="mt-2 rounded border border-indigo-200 px-2 py-1 text-xs font-semibold text-indigo-800 hover:bg-indigo-50" onClick={()=>{setComment(stageTransitionSuggestion(nextStageObj,task));setCommentEdited(false);setError('');}}>Restaurar sugestão da etapa</button>}
+            {commentEdited&&<button type="button" className="mt-2 rounded border border-indigo-200 px-2 py-1 text-xs font-semibold text-indigo-800 hover:bg-indigo-50" onClick={()=>{setComment(stageTransitionSuggestion(nextStageObj,task));setCommentEdited(false);setError(null);}}>Restaurar sugestão da etapa</button>}
             <p className="mt-1 text-[11px] text-slate-600">A sugestão aparece nesta caixa e pode ser editada. Na aprovação, categoria, prioridade, identificação e caminho (quando cadastrado) são sugeridos como observação técnica opcional.</p>
           </div>
 
@@ -200,9 +206,12 @@ export const StageChangeModal: React.FC<StageChangeModalProps> = ({
           </p>
 
           {error && (
-            <p className="text-xs font-bold text-rose-600 flex items-center gap-1">
-              <AlertTriangle className="w-3.5 h-3.5" />
-              {error}
+            <p
+              role="alert"
+              className={`text-xs font-bold text-rose-600 flex items-center gap-1 ${error.transitionFailed ? 'ft-stage-transition-error rounded-lg px-3 py-2' : ''}`}
+            >
+              <AlertTriangle aria-hidden="true" className="w-3.5 h-3.5 shrink-0" />
+              {error.message}
             </p>
           )}
 
