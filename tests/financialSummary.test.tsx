@@ -57,3 +57,24 @@ assert.match(negativeHtml,/Saldo negativo registrado/,'saldo negativo é sinaliz
 assert.doesNotMatch(negativeHtml,/Esse valor não pode ser salvo/,'saldo negativo não deve impedir o salvamento');
 const pdf=new jsPDF();appendFinancialSummary(pdf,source,20);mkdirSync('/tmp/flowtask-summary-tests',{recursive:true});writeFileSync('/tmp/flowtask-summary-tests/provisionado-summary.pdf',Buffer.from(pdf.output('arraybuffer')));
 console.log('Resumo validado: composição, retenção, parcelas, centavos, subtotais, registro sem desconto, base zero, legado, acordo, IPTU inclusivo, alerta negativo, renderização e PDF.');
+
+const reconciledSource:FinancialSummarySource={
+ category:'Distrato Unilateral',
+ distratoData:{totalToReceive:6698.84,outstandingIptuAmount:602.10,outstandingSaleCostsAmount:1184.54},
+ adminCancellationData:{
+  refundBaseAmount:6698.84,calculationDate:'2026-11-11',saleDate:'2024-10-08',
+  iptuBaseValue:625.56,iptuYearDivisor:360,iptuAdminRate:10,cartorioCostsAmount:501.70,
+  additionalRevenues:[{id:'legacy-iptu-cost',description:'CUSTA DE IPTU',period:'',amount:682.82,discountFromRefund:true}],
+ },
+};
+const reconciled=buildFinancialSummary(reconciledSource);
+assert.equal(reconciled.provisioned,6698.83);
+assert.equal(reconciled.deductionsTotal,0.01);
+assert.equal(reconciled.chargesAlreadyIncluded,1786.62);
+assert.equal(reconciled.recordedTotal,1786.63);
+assert.equal(reconciled.allocationRows[1].amount,1184.52);
+assert.equal(reconciled.discountedRevenueTotal,0);
+assert.equal(reconciled.unreconciledCostDifference,0.02);
+assert.equal(buildFinancialSummary({...reconciledSource,distratoData:{...reconciledSource.distratoData,outstandingSaleCostsAmount:1184.51}}).provisioned,6016.01);
+assert.equal(buildFinancialSummary({...reconciledSource,adminCancellationData:{...reconciledSource.adminCancellationData,refundBaseAmount:8000}}).provisioned,6213.37);
+assert.equal(buildFinancialSummary({...reconciledSource,distratoData:{...reconciledSource.distratoData,outstandingSaleCostsAmount:1184.55}}).provisioned,6016.01);
