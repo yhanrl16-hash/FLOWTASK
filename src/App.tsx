@@ -209,6 +209,7 @@ export function App() {
   };
   const [showBrandSettings,setShowBrandSettings]=useState(false);
   const [calendarTab,setCalendarTab]=useSessionDraftState<'calendar'|'notes'>(currentUser.id,'app-navigation','calendarTab','calendar');
+  const [settingsOrigin,setSettingsOrigin]=useState<NavView|null>(null);
   const [settingsTab, setSettingsTab] = useSessionDraftState<'parameters' | 'general' | 'appearance' | 'accounts' | 'rules' | 'stages' | 'audit' | 'imports' | 'preferences' | 'report_templates'>(currentUser.id,'app-navigation','settingsTab','parameters');
   // A navegação legada continua válida, mas Parâmetros reúne os mesmos editores.
   // A migração altera apenas o endereço da interface, jamais os registros locais ou Firestore.
@@ -1357,6 +1358,7 @@ export function App() {
             }
           }}
           onSelectView={(view) => {
+            setSettingsOrigin(null);
             setSelectedTask(null);
             // Entradas antigas do menu agora abrem o mesmo editor dentro de Parâmetros.
             // A origem do dado e as permissões permanecem intactas.
@@ -1385,7 +1387,16 @@ export function App() {
         <main className={`ft-unified-main flex-1 p-4 sm:p-6 lg:p-8 overflow-y-auto min-w-0 ${currentView === 'dashboard' ? 'ft-unified-dashboard' : 'ft-unified-page'}`}>
           <NavigationPageHeader view={currentView} dashboardTab={dashboardTab} calendarTab={calendarTab}
             simulationTab={resolveSimulationTab(currentView,simulationTab)}
-            settingsTab={settingsTab} parameterSection={parameterSection}/>
+            settingsTab={settingsTab} parameterSection={parameterSection}
+            isAdmin={currentUser.role==='Administrador'}
+            onOpenSettings={(section)=>{
+              setSettingsOrigin(currentView);
+              setSettingsTab('parameters');
+              setParameterSection(section);
+              setSelectedTask(null);
+              setCustomFilter(undefined);
+              setCurrentView('advanced_settings');
+            }}/>
           {zohoConfigError&&<div role="alert" className="mb-4 rounded-lg border border-amber-300 bg-amber-50 p-3 text-sm text-amber-900">{zohoConfigError}. A consulta Zoho pode estar desatualizada neste dispositivo; não utilize dados antigos como confirmação.</div>}
           {assigneeRulesUnavailable&&<div role="alert" className="mb-4 rounded-lg border border-amber-300 bg-amber-50 p-3 text-sm font-medium text-amber-900">{ASSIGNEE_CONFIG_UNAVAILABLE_NOTICE} A autenticação e as permissões para alterar processos continuam obrigatórias.</div>}
           {autoSync&&currentUser.role==='Administrador'&&<div role="status" className={`mb-4 rounded-lg border p-3 text-sm ${sheetSyncStatus.startsWith('Atenção')?'border-amber-300 bg-amber-50 text-amber-900':'border-blue-200 bg-blue-50 text-blue-900'}`}>{sheetSyncStatus||(!accessToken?'Google Sheets: autorize a conta para carregar e sincronizar os processos.':!linkedSpreadsheetId?'Google Sheets: vincule uma planilha de processos.':!sheetReadAllowed||!sheetWriteAllowed?'Google Sheets: conceda permissão Consulta e edição para a planilha.':'Aguardando carregamento inicial do Google Sheets...')}</div>}
@@ -1581,6 +1592,10 @@ export function App() {
 
           {(['advanced_settings', 'rules_config', 'accounts', 'stage_config'] as NavView[]).includes(currentView) && (
             <section className="space-y-5">
+              {settingsOrigin&&<button type="button" onClick={()=>{setCurrentView(settingsOrigin);setSettingsOrigin(null);}}
+                className="rounded-lg border border-cyan-500/50 bg-slate-900 px-4 py-2 text-sm font-semibold text-cyan-100 hover:bg-slate-800 focus-visible:outline focus-visible:outline-2 focus-visible:outline-cyan-300">
+                Voltar à aba anterior
+              </button>}
               <header>
                 <h1 className="text-2xl font-bold text-slate-900">Central de Configurações</h1>
                 <p className="mt-1 text-sm text-slate-600">Gerencie todas as configurações do FLOWTASK em um só lugar.</p>
