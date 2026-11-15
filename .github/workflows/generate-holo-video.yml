@@ -8,6 +8,10 @@ on:
       - .github/workflows/generate-holo-video.yml
   workflow_dispatch:
 
+concurrency:
+  group: holo-globe-video-${{ github.ref }}
+  cancel-in-progress: true
+
 permissions:
   contents: write
 
@@ -42,5 +46,7 @@ jobs:
           git add public/media/flowtask-globo-rede-neural-loop.mp4
           if ! git diff --cached --quiet; then
             git commit -m "assets(login): add seamless neural globe MP4"
-            git push
+            git fetch origin "$GITHUB_REF_NAME"
+            git rebase "origin/$GITHUB_REF_NAME"
+            git push origin "HEAD:$GITHUB_REF_NAME"
           fi
