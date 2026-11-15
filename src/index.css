@@ -2466,3 +2466,27 @@ body { margin: 0; }
     column-fill: balance;
   }
 }
+
+
+/* Ambient hologram is behind application windows, not over controls or text.
+   The dashboard's wallpaper already exists on main, avoiding two opaque photos. */
+.flowtask-app main.ft-unified-main .ft-app-hologram-background {
+  pointer-events:none !important;
+  user-select:none;
+}
+.flowtask-app main.ft-unified-main .ft-app-hologram-background :is(video,svg) {
+  pointer-events:none !important;
+}
+.flowtask-app main.ft-unified-main .ft-app-foreground {
+  position:relative;
+  z-index:1;
+}
+.flowtask-app main.ft-unified-main .ft-app-foreground .ft-glass-dashboard {
+  background:transparent !important;
+  background-image:none !important;
+}
+@media (prefers-reduced-motion:reduce) {
+  .flowtask-app main.ft-unified-main .ft-app-hologram-background {
+    display:none;
+  }
+}

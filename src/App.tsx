@@ -42,6 +42,7 @@ import { SLA_MS, isTaskSlaExempt, isStageAfterApproval, isTaskClosed, isStageSla
 import { Navbar } from './components/Navbar';
 import {NavigationPageHeader} from './components/NavigationPageHeader';
 import { Sidebar, NavView } from './components/Sidebar';
+import {HoloGlobe} from './components/holograms/HoloGlobe';
 import {FlowchartsView} from './components/FlowchartsView';
 import {FlowtaskBrandSettings} from './components/FlowtaskBrandSettings';
 import { resolvePresenceLocation } from './utils/presenceLocation';
@@ -1382,7 +1383,14 @@ export function App() {
           onEditBrandImage={()=>setShowBrandSettings(true)}
         />
 
-        <main className={`ft-unified-main flex-1 p-4 sm:p-6 lg:p-8 overflow-y-auto min-w-0 ${currentView === 'dashboard' ? 'ft-unified-dashboard' : 'ft-unified-page'}`}>
+        <main className={`ft-unified-main relative isolate flex-1 p-4 sm:p-6 lg:p-8 overflow-y-auto min-w-0 ${currentView === 'dashboard' ? 'ft-unified-dashboard' : 'ft-unified-page'}`}>
+          {/* Decorative layer stays behind the windows, without intercepting interactions. */}
+          <div className="ft-app-hologram-background pointer-events-none fixed inset-y-16 right-0 left-16 z-0 flex items-center justify-center overflow-hidden lg:left-56" aria-hidden="true">
+            <div className="w-[min(620px,75vw)] translate-x-[7%] opacity-30">
+              <HoloGlobe size={620}/>
+            </div>
+          </div>
+          <div className="ft-app-foreground relative z-10">
           <NavigationPageHeader view={currentView} dashboardTab={dashboardTab} calendarTab={calendarTab}
             simulationTab={resolveSimulationTab(currentView,simulationTab)}
             settingsTab={settingsTab} parameterSection={parameterSection}/>
@@ -1672,6 +1680,7 @@ export function App() {
           {currentView === 'audit' && (
             <AuditLogView tasks={tasks} sharedEvents={auditEvents} archivedProcesses={archivedProcesses} onOpenTask={task=>{setCommentRequestedTab(undefined);setSelectedTask(tasks.find(current=>current.id===task.id)||task);}} />
           )}
+          </div>
         </main>
       </div>
 

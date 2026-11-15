@@ -1,0 +1,25 @@
+name: Validar globo atras das janelas
+on:
+  push:
+    branches: [feat/app-background-holographic-globe]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  ambient-globe:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - run: npm install --no-audit --no-fund
+      - name: Verificar contratos da camada holografica
+        run: |
+          node tests/workspaceAmbientGlobe.test.mjs
+          node tests/holoGlobeVideo.test.mjs
+          node tests/holoGlobeSize.test.mjs
+      - name: Verificar TypeScript
+        run: npm run lint
+      - name: Compilar FLOWTASK
+        run: npm run build
