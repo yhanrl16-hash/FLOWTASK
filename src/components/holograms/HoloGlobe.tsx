@@ -1,4 +1,4 @@
-import React from 'react';
+import React, {useState} from 'react';
 
 interface HoloGlobeProps {
   size?: number;
@@ -7,12 +7,31 @@ interface HoloGlobeProps {
 }
 
 export const HoloGlobe: React.FC<HoloGlobeProps> = ({ size = 260, className = '', isHovered = false }) => {
+  // The original SVG is a real fallback while the optimized video loads or if media fails.
+  const [videoReady, setVideoReady] = useState(false);
+  const [videoUnavailable, setVideoUnavailable] = useState(false);
   return (
     <div 
       className={`relative flex items-center justify-center select-none ${className}`}
       style={{ width: size, height: size }}
-      aria-label="Globo terrestre holográfico com rotação contínua 360°"
+      aria-label="Globo holográfico com rede neural em rotação contínua"
     >
+      {!videoUnavailable && <video
+        aria-hidden="true"
+        autoPlay
+        loop
+        muted
+        playsInline
+        preload="metadata"
+        disablePictureInPicture
+        onCanPlay={() => setVideoReady(true)}
+        onError={() => {setVideoUnavailable(true);setVideoReady(false);}}
+        className="absolute inset-0 h-full w-full object-contain"
+        style={{opacity: videoReady ? 1 : 0, transition: "opacity 250ms ease", pointerEvents: "none"}}
+      >
+        <source src="/media/flowtask-globo-rede-neural-loop.mp4" type="video/mp4" />
+      </video>}
+      <div className={`absolute inset-0 ${videoReady ? "invisible" : "visible"}`} aria-hidden="true">
       <svg
         viewBox="0 0 300 300"
         className="w-full h-full overflow-visible"
@@ -217,6 +236,7 @@ export const HoloGlobe: React.FC<HoloGlobeProps> = ({ size = 260, className = ''
           />
         )}
       </svg>
+      </div>
     </div>
   );
 };
