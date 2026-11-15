@@ -1,0 +1,24 @@
+name: Validar engrenagem contextual
+on:
+  push:
+    branches: [feat/contextual-settings-gear-by-tab]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  contextual-settings:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - run: npm install --no-audit --no-fund
+      - name: Validar configurações por categoria
+        run: |
+          node --import tsx tests/contextualSettingsGear.test.tsx
+          node --import tsx tests/navigationPageHeader.test.tsx
+      - name: Verificar TypeScript
+        run: npm run lint
+      - name: Compilar FLOWTASK
+        run: npm run build
