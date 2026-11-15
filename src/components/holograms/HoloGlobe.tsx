@@ -13,7 +13,7 @@ export const HoloGlobe: React.FC<HoloGlobeProps> = ({ size = 260, className = ''
   return (
     <div 
       className={`relative flex items-center justify-center select-none ${className}`}
-      style={{ width: size, height: size }}
+      style={{ width: size, height: size, maxWidth: '100%', maxHeight: '100%' }}
       aria-label="Globo holográfico com rede neural em rotação contínua"
     >
       {!videoUnavailable && <video
