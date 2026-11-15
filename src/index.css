@@ -2466,3 +2466,79 @@ body { margin: 0; }
     column-fill: balance;
   }
 }
+
+
+/* LOGIN CRYSTAL FUTURE — light glass environment, preserving the original
+   wallpaper and the separately animated transparent holographic globe.
+   Only the unauthenticated sign-in state receives these overrides. */
+.ft-auth-scene.ft-auth-crystal {
+  background-image:
+    linear-gradient(112deg,rgba(229,243,253,.81),rgba(241,248,253,.71) 48%,rgba(214,235,249,.78)),
+    var(--ft-wallpaper,url('https://images.unsplash.com/photo-1497366754035-f200968a6e72?auto=format&fit=crop&w=2000&q=80')) !important;
+  background-position:center !important;
+  background-size:cover !important;
+  color:#173047;
+}
+.ft-auth-scene.ft-auth-crystal .ft-crystal-globe {
+  filter:drop-shadow(0 12px 35px rgba(14,116,144,.20));
+}
+.ft-auth-scene.ft-auth-crystal .ft-crystal-tiles > div {
+  background:rgba(240,250,255,.60) !important;
+  border:1px solid rgba(59,130,170,.38) !important;
+  box-shadow:0 9px 24px rgba(22,72,103,.13),inset 0 1px 0 rgba(255,255,255,.92) !important;
+  -webkit-backdrop-filter:blur(12px) saturate(125%);
+  backdrop-filter:blur(12px) saturate(125%);
+}
+.ft-auth-scene.ft-auth-crystal .ft-login-panel.ft-auth-glass {
+  /* Keep the authentication form legible and isolated from decorative artwork. */
+  background:linear-gradient(146deg,rgba(255,255,255,.97),rgba(236,246,254,.96)) !important;
+  background-image:linear-gradient(146deg,rgba(255,255,255,.97),rgba(236,246,254,.96)) !important;
+  color:#18324b !important;
+  border:1px solid rgba(124,170,199,.60) !important;
+  box-shadow:0 22px 65px rgba(41,91,125,.22),inset 0 1px 0 #fff !important;
+  -webkit-backdrop-filter:none !important;
+  backdrop-filter:none !important;
+}
+.ft-auth-scene.ft-auth-crystal .ft-login-panel.ft-auth-glass :is(h1,h2,h3,.text-blue-950,.text-slate-900,.text-slate-800,.text-slate-700) {
+  color:#18324b !important;
+}
+.ft-auth-scene.ft-auth-crystal .ft-login-panel.ft-auth-glass :is(.text-slate-600,.text-slate-500,.text-slate-400) {
+  color:#475d72 !important;
+}
+.ft-auth-scene.ft-auth-crystal .ft-login-panel.ft-auth-glass label {
+  color:#243f56 !important;
+}
+.ft-auth-scene.ft-auth-crystal .ft-login-panel.ft-auth-glass :is(input:not([type="checkbox"]),select,textarea) {
+  background:#fff !important;
+  color:#172e45 !important;
+  border-color:#9bbbd0 !important;
+}
+.ft-auth-scene.ft-auth-crystal .ft-login-panel.ft-auth-glass input::placeholder {
+  color:#5b7287 !important;
+}
+.ft-auth-scene.ft-auth-crystal .ft-login-panel.ft-auth-glass button.bg-white {
+  background:#f1f7fc !important;
+  border-color:#a8c8db !important;
+  color:#163b5c !important;
+}
+.ft-auth-scene.ft-auth-crystal .ft-login-panel.ft-auth-glass button.bg-white:hover {
+  background:#e5f2fb !important;
+}
+.ft-auth-scene.ft-auth-crystal .ft-login-panel.ft-auth-glass :is(button.bg-blue-950,button.bg-blue-700) {
+  background:#1757a5 !important;
+  color:white !important;
+}
+.ft-auth-scene.ft-auth-crystal .ft-login-panel.ft-auth-glass :is(.text-blue-700,.text-blue-800) {
+  color:#1254a0 !important;
+}
+.ft-auth-scene.ft-auth-crystal .ft-login-panel.ft-auth-glass :is(input,button):focus-visible {
+  outline:3px solid #2563eb !important;
+  outline-offset:2px;
+}
+.ft-auth-scene.ft-auth-crystal footer[aria-label="Autoria do FLOWTASK"] {
+  color:#25435a !important;
+  text-shadow:0 1px 1px rgba(255,255,255,.85);
+}
+@media (prefers-reduced-motion:reduce){
+  .ft-auth-scene.ft-auth-crystal .ft-crystal-tiles > div {animation:none!important;}
+}
