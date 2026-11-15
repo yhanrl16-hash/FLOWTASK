@@ -710,16 +710,16 @@ body { margin: 0; }
 }
 
 
-/* Authentication form must be fully opaque so decorative tiles behind it never
-   show through labels, buttons, or form controls. Keep page photography outside. */
+/* Login glass: translucent shell allows the office wallpaper to remain visible.
+   Icon tiles stay outside the panel, and input surfaces remain opaque for contrast. */
 .ft-auth-scene .ft-login-panel.ft-auth-glass {
- background:#151c2a !important;
- background-image:linear-gradient(145deg,#202a3b,#121a28) !important;
- border:1px solid rgba(181,203,238,.26) !important;
- -webkit-backdrop-filter:none !important;
- backdrop-filter:none !important;
+ background:rgba(18,27,43,.80) !important;
+ background-image:linear-gradient(145deg,rgba(32,42,59,.82),rgba(18,26,40,.86)) !important;
+ border:1px solid rgba(181,203,238,.38) !important;
+ -webkit-backdrop-filter:blur(18px) saturate(115%) !important;
+ backdrop-filter:blur(18px) saturate(115%) !important;
  isolation:isolate;
- box-shadow:0 22px 65px rgba(0,0,0,.52) !important;
+ box-shadow:0 22px 65px rgba(0,0,0,.40),inset 0 1px 0 rgba(255,255,255,.12) !important;
 }
 .ft-auth-scene .ft-login-panel.ft-auth-glass::before {
  content:none !important;
