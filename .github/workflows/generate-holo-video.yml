@@ -1,0 +1,44 @@
+name: Gerar globo holografico do login
+on:
+  push:
+    branches:
+      - feat/login-globo-rede-neural-video
+    paths:
+      - scripts/generate-holo-video.py
+      - .github/workflows/generate-holo-video.yml
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build-globe-video:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+        with:
+          persist-credentials: true
+      - name: Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Dependencias do renderizador
+        run: |
+          python -m pip install --disable-pip-version-check numpy opencv-python-headless
+          ffmpeg -version
+      - name: Renderizar MP4 com loop continuo
+        run: python scripts/generate-holo-video.py
+      - name: Validar video e loop
+        run: |
+          ffprobe -v error -select_streams v:0 -show_entries stream=codec_name,width,height,nb_frames,r_frame_rate -of json public/media/flowtask-globo-rede-neural-loop.mp4
+          test -s public/media/flowtask-globo-rede-neural-loop.mp4
+      - name: Registrar asset no branch
+        run: |
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git add public/media/flowtask-globo-rede-neural-loop.mp4
+          if ! git diff --cached --quiet; then
+            git commit -m "assets(login): add seamless neural globe MP4"
+            git push
+          fi
