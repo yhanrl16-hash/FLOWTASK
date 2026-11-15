@@ -27,7 +27,16 @@ export const HoloGlobe: React.FC<HoloGlobeProps> = ({ size = 260, className = ''
         onCanPlay={() => setVideoReady(true)}
         onError={() => {setVideoUnavailable(true);setVideoReady(false);}}
         className="absolute inset-0 h-full w-full object-contain"
-        style={{opacity: videoReady ? 1 : 0, transition: "opacity 250ms ease", pointerEvents: "none"}}
+        style={{
+          opacity: videoReady ? 0.92 : 0,
+          transition: "opacity 250ms ease",
+          pointerEvents: "none",
+          // Light-only compositing integrates the hologram with the existing login wallpaper.
+          // A soft feather removes the MP4 rectangle without replacing the user-selected image.
+          mixBlendMode: "screen",
+          WebkitMaskImage: "radial-gradient(ellipse 74% 74% at center, black 54%, transparent 100%)",
+          maskImage: "radial-gradient(ellipse 74% 74% at center, black 54%, transparent 100%)",
+        }}
       >
         <source src="/media/flowtask-globo-rede-neural-loop.mp4" type="video/mp4" />
       </video>}
