@@ -1,0 +1,27 @@
+name: Verificar integração visual do globo
+on:
+  push:
+    branches:
+      - fix/login-hologram-transparent-environment
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  validate-hologram:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+          cache: npm
+      - run: npm ci
+      - name: Testar video transparente e fallback
+        run: node tests/holoGlobeVideo.test.mjs
+      - name: Verificar TypeScript
+        run: npm run lint
+      - name: Verificar build com videos disponiveis
+        run: |
+          test -s public/media/flowtask-globo-rede-neural-loop.webm
+          test -s public/media/flowtask-globo-rede-neural-loop.mp4
+          npm run build
