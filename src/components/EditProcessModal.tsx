@@ -20,7 +20,7 @@ import {legacyProvisionedPayment,resolvePaymentAllocations} from '../utils/payme
 import type {PaymentAllocations} from '../utils/paymentAllocations';
 import {buildFinancialSummary,FinancialSummarySource} from '../utils/financialSummary';
 import {ConfiguredDataLists,ConfiguredProcessFields} from './ConfiguredProcessFields';
-import {catalogListId,snapshotFieldLabels,allowedCostItems,isConfiguredLoteamento,resolveLoteamentoOption,loteamentoKey} from '../services/formCatalog';
+import {CATEGORIES,catalogListId,snapshotFieldLabels,allowedCostItems,isConfiguredLoteamento,resolveLoteamentoOption,loteamentoKey} from '../services/formCatalog';
 import { IptuPeriodFields, AdditionalRevenueFields } from './AdministrativeChargeFields';
 import {AdministrativeInstallmentFields} from './AdministrativeInstallmentFields';
 import {QuickSumInput} from './QuickSumInput';
@@ -777,13 +777,13 @@ export const EditProcessModal: React.FC<EditProcessModalProps> = ({
                   Categoria do Processo (3 Tipos Obrigatórios) *
                 </label>
                 <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-                  {(
-                    [
-                      { id: 'Distrato Unilateral', label: 'Distrato Unilateral', color: 'bg-amber-500' },
-                      { id: 'Distrato Bilateral', label: 'Distrato Bilateral', color: 'bg-emerald-600' },
-                      { id: 'Acordo Jurídico', label: 'Acordo Jurídico', color: 'bg-blue-600' },
-                    ] as const
-                  ).map((cat) => (
+                  {CATEGORIES.map((id) => {
+                    const cat = {
+                      id,
+                      label: id,
+                      color: id === 'Distrato Unilateral' ? 'bg-amber-500' : id === 'Distrato Bilateral' ? 'bg-emerald-600' : 'bg-blue-600',
+                    };
+                    return (
                     <button
                       key={cat.id}
                       type="button"
@@ -797,7 +797,7 @@ export const EditProcessModal: React.FC<EditProcessModalProps> = ({
                       <span>{cat.label}</span>
                       {category === cat.id && <CheckCircle2 className="w-4 h-4" />}
                     </button>
-                  ))}
+                  );})}
                 </div>
               </div>
 

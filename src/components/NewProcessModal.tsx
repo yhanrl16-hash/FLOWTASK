@@ -22,7 +22,7 @@ import {legacyProvisionedPayment} from '../utils/paymentAllocations';
 import type {PaymentAllocations} from '../utils/paymentAllocations';
 import {buildFinancialSummary,FinancialSummarySource} from '../utils/financialSummary';
 import {ConfiguredDataLists,ConfiguredProcessFields} from './ConfiguredProcessFields';
-import {catalogListId,snapshotFieldLabels,allowedCostItems,isConfiguredLoteamento,resolveLoteamentoOption} from '../services/formCatalog';
+import {CATEGORIES,catalogListId,snapshotFieldLabels,allowedCostItems,isConfiguredLoteamento,resolveLoteamentoOption} from '../services/formCatalog';
 import { IptuPeriodFields, AdditionalRevenueFields } from './AdministrativeChargeFields';
 import {AdministrativeInstallmentFields} from './AdministrativeInstallmentFields';
 import {QuickSumInput} from './QuickSumInput';
@@ -722,31 +722,18 @@ export const NewProcessModal: React.FC<NewProcessModalProps> = ({
               Selecione a Categoria Obrigatória do Processo *
             </label>
             <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-              {(
-                [
-                  {
-                    id: 'Distrato Unilateral',
-                    label: 'Distrato Unilateral',
-                    desc: 'Cancelamento Administrativo por mora ou notificação',
-                    icon: AlertTriangle,
-                    color: 'hover:border-amber-400',
-                  },
-                  {
-                    id: 'Distrato Bilateral',
-                    label: 'Distrato Bilateral',
-                    desc: 'Cancelamento Administrativo consensual entre partes',
-                    icon: Building,
-                    color: 'hover:border-emerald-400',
-                  },
-                  {
-                    id: 'Acordo Jurídico',
-                    label: 'Acordo Jurídico',
-                    desc: 'Cancelamento sob Acordo Judicial homologado',
-                    icon: Gavel,
-                    color: 'hover:border-blue-400',
-                  },
-                ] as const
-              ).map((cat) => {
+              {CATEGORIES.map((id) => {
+                const cat = {
+                  id,
+                  label: id,
+                  desc: id === 'Distrato Unilateral'
+                    ? 'Cancelamento Administrativo por mora ou notificação'
+                    : id === 'Distrato Bilateral'
+                      ? 'Cancelamento Administrativo consensual entre partes'
+                      : 'Cancelamento sob Acordo Judicial homologado',
+                  icon: id === 'Distrato Unilateral' ? AlertTriangle : id === 'Distrato Bilateral' ? Building : Gavel,
+                  color: id === 'Distrato Unilateral' ? 'hover:border-amber-400' : id === 'Distrato Bilateral' ? 'hover:border-emerald-400' : 'hover:border-blue-400',
+                };
                 const Icon = cat.icon;
                 const isSelected = category === cat.id;
                 return (
