@@ -26,6 +26,8 @@ jobs:
       - name: Dependencias do renderizador
         run: |
           python -m pip install --disable-pip-version-check numpy opencv-python-headless
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq ffmpeg
           ffmpeg -version
       - name: Renderizar MP4 com loop continuo
         run: python scripts/generate-holo-video.py
