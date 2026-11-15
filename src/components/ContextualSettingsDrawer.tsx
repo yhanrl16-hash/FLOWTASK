@@ -12,13 +12,15 @@ interface ContextualSettingsDrawerProps {
  * The underlying original editor still owns its own persistence and permission checks. */
 export function ContextualSettingsDrawer({title,onClose,children}:ContextualSettingsDrawerProps){
  const closeRef=useRef<HTMLButtonElement>(null);
+ const onCloseRef=useRef(onClose);
+ onCloseRef.current=onClose;
  useEffect(()=>{
   const previous=document.activeElement instanceof HTMLElement?document.activeElement:null;
-  const onEscape=(event:KeyboardEvent)=>{if(event.key==='Escape'){event.stopPropagation();onClose();}};
+  const onEscape=(event:KeyboardEvent)=>{if(event.key==='Escape'){event.stopPropagation();onCloseRef.current();}};
   document.addEventListener('keydown',onEscape);
   closeRef.current?.focus();
   return()=>{document.removeEventListener('keydown',onEscape);previous?.focus();};
- },[onClose]);
+ },[]);
  return createPortal(
   <div className="ft-contextual-settings-overlay fixed inset-0 z-[110] flex justify-end bg-slate-950/65"
    role="presentation">
