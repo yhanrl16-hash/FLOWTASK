@@ -51,7 +51,8 @@ alpha_proc = subprocess.Popen([
     "ffmpeg", "-y", "-hide_banner", "-loglevel", "error", "-f", "rawvideo",
     "-pix_fmt", "rgba", "-s", f"{W}x{H}", "-r", str(FPS), "-i", "-",
     "-an", "-c:v", "libvpx-vp9", "-deadline", "realtime", "-cpu-used", "6",
-    "-b:v", "0", "-crf", "32", "-pix_fmt", "yuva420p", "-auto-alt-ref", "0",
+    "-b:v", "1800k", "-maxrate", "2400k", "-bufsize", "4800k",
+    "-crf", "39", "-pix_fmt", "yuva420p", "-auto-alt-ref", "0",
     str(ALPHA_OUTPUT),
 ], stdin=subprocess.PIPE)
 try:
