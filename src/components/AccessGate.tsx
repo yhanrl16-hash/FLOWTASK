@@ -131,12 +131,12 @@ export function AccessGate({children}:{children:React.ReactNode}){
        onRetry={()=>{setPolicyActionError('');setVersion(v=>v+1);setPolicyRetry(v=>v+1);}}
        error={policyActionError} />;
  }
- return <main style={themeStyle} className="ft-auth-scene relative flex min-h-screen flex-col items-center justify-center gap-4 overflow-x-hidden px-5 py-5 lg:h-screen lg:min-h-0 lg:overflow-hidden lg:justify-center lg:items-end lg:pr-[8%]">
+ return <main style={themeStyle} className="ft-auth-scene relative flex min-h-screen flex-col items-center justify-center gap-4 overflow-x-hidden px-5 py-5 lg:h-screen lg:min-h-0 lg:overflow-hidden lg:justify-center lg:items-end lg:pr-[2%]">
  <style>{`@keyframes ftOrbit { to { transform:rotate(360deg) } } @keyframes ftIconPop { 0%,100% { opacity:.5; transform:translateY(0) scale(.94) } 50% { opacity:1; transform:translateY(-6px) scale(1.08) } } @keyframes ftScan { from { transform:translateX(-110%) } to { transform:translateX(240%) } } @media (prefers-reduced-motion:reduce) { .ft-orbit,.ft-icon-pop,.ft-scan { animation:none!important } }`}</style>
  <div className="pointer-events-none absolute inset-0 hidden overflow-hidden lg:block" aria-hidden="true">
  <div className="absolute inset-0 bg-transparent" />
  <div className="absolute left-[3%] top-1/2 aspect-square w-[min(440px,30vw)] -translate-y-1/2 opacity-90"><HoloGlobe size={440}/></div>
- <div className="absolute left-[34%] top-1/2 grid w-[34%] -translate-y-1/2 grid-cols-4 gap-3">
+ <div className="absolute left-[34%] top-1/2 grid w-[27%] -translate-y-1/2 grid-cols-4 gap-3">
  <div className="ft-icon-pop flex aspect-square items-center justify-center rounded-xl border border-sky-300/25 bg-sky-200/10 p-2 shadow-[0_0_18px_rgba(56,189,248,.15)] backdrop-blur-sm" style={{animation:`ftIconPop 3s ease-in-out 0s infinite`}}><HoloProcesses/></div>
 <div className="ft-icon-pop flex aspect-square items-center justify-center rounded-xl border border-sky-300/25 bg-sky-200/10 p-2 shadow-[0_0_18px_rgba(56,189,248,.15)] backdrop-blur-sm" style={{animation:`ftIconPop 3s ease-in-out 0.18s infinite`}}><HoloReports/></div>
 <div className="ft-icon-pop flex aspect-square items-center justify-center rounded-xl border border-sky-300/25 bg-sky-200/10 p-2 shadow-[0_0_18px_rgba(56,189,248,.15)] backdrop-blur-sm" style={{animation:`ftIconPop 3s ease-in-out 0.36s infinite`}}><HoloSecurity/></div>
@@ -150,7 +150,7 @@ export function AccessGate({children}:{children:React.ReactNode}){
 <div className="ft-icon-pop flex aspect-square items-center justify-center rounded-xl border border-sky-300/25 bg-sky-200/10 p-2 shadow-[0_0_18px_rgba(56,189,248,.15)] backdrop-blur-sm" style={{animation:`ftIconPop 3s ease-in-out 1.7999999999999998s infinite`}}><HoloAudit/></div>
  </div></div>
  <style>{`@keyframes ftLoginEntrance { from { opacity:0; transform:translateY(22px) scale(.97) } to { opacity:1; transform:translateY(0) scale(1) } } @keyframes ftLoginDot { 0%,100% { opacity:.4; transform:skewX(-12deg) scale(.85) } 45% { opacity:1; transform:skewX(-12deg) scale(1.12) } } @keyframes ftLoginLogoFloat { 0%,100% { transform:translateY(0) } 50% { transform:translateY(-4px) } } @media (prefers-reduced-motion: reduce) { .ft-login-panel,.ft-login-logo,.ft-login-dot { animation:none!important } }`}</style>
- <section className="ft-login-panel ft-auth-glass relative z-10 w-full max-w-md space-y-4 rounded-2xl p-7 shadow-xl" style={{animation:'ftLoginEntrance .65s ease-out both'}}>
+ <section className="ft-login-panel ft-auth-glass relative z-10 w-full max-w-md space-y-4 rounded-2xl p-7 shadow-xl lg:w-[min(440px,36vw)] lg:max-w-none" style={{animation:'ftLoginEntrance .65s ease-out both'}}>
  <div className="flex items-center gap-2.5">
  <FlowtaskBrandMark size="lg"/>
  <h1 className="text-2xl font-extrabold text-blue-950">FLOWTASK</h1>
