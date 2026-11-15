@@ -12,6 +12,8 @@ for (const option of ['autoPlay', 'loop', 'muted', 'playsInline']) {
 assert.ok(component.includes('/media/flowtask-globo-rede-neural-loop.mp4'), 'The player must target Vite public media');
 assert.match(component, /onError=\{\(\) =>/, 'A missing media file must not blank the sign-in page');
 assert.match(component, /<svg/, 'Keep the original SVG fallback');
+assert.match(component, /mixBlendMode: "screen"/, 'Hologram must complement the wallpaper without a black video rectangle');
+assert.match(component, /maskImage: "radial-gradient/, 'Feather the edges into the existing image');
 assert.match(generator, /FRAMES = FPS \* 5/, 'Loop should be based on a complete phase');
 assert.match(generator, /math\.tau \* frame_number \/ FRAMES/, 'Last frame must not duplicate the first frame');
 if (existsSync(videoPath)) {
