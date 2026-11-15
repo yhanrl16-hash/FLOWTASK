@@ -41,6 +41,8 @@ import {
 import { SLA_MS, isTaskSlaExempt, isStageAfterApproval, isTaskClosed, isStageSlaEnabled } from './utils/sla';
 import { Navbar } from './components/Navbar';
 import {NavigationPageHeader} from './components/NavigationPageHeader';
+import {ContextualSettingsDrawer} from './components/ContextualSettingsDrawer';
+import {PARAMETER_SECTIONS} from './components/ConfigurationParametersView';
 import { Sidebar, NavView } from './components/Sidebar';
 import {HoloGlobe} from './components/holograms/HoloGlobe';
 import {FlowchartsView} from './components/FlowchartsView';
@@ -210,7 +212,7 @@ export function App() {
   };
   const [showBrandSettings,setShowBrandSettings]=useState(false);
   const [calendarTab,setCalendarTab]=useSessionDraftState<'calendar'|'notes'>(currentUser.id,'app-navigation','calendarTab','calendar');
-  const [settingsOrigin,setSettingsOrigin]=useState<NavView|null>(null);
+  const [inlineSettingsOpen,setInlineSettingsOpen]=useState(false);
   const [settingsTab, setSettingsTab] = useSessionDraftState<'parameters' | 'general' | 'appearance' | 'accounts' | 'rules' | 'stages' | 'audit' | 'imports' | 'preferences' | 'report_templates'>(currentUser.id,'app-navigation','settingsTab','parameters');
   // A navegação legada continua válida, mas Parâmetros reúne os mesmos editores.
   // A migração altera apenas o endereço da interface, jamais os registros locais ou Firestore.
@@ -1310,6 +1312,95 @@ export function App() {
     }
   };
 
+  // Both the full Settings page and the contextual overlay render the exact same
+  // original editors; no duplicated persistence or independent settings state.
+  const renderSettingsEditors=(inline=false)=> (
+<section className="space-y-5">
+
+              {!inline && <header>
+                <h1 className="text-2xl font-bold text-slate-900">Central de Configurações</h1>
+                <p className="mt-1 text-sm text-slate-600">Gerencie todas as configurações do FLOWTASK em um só lugar.</p>
+              </header>}
+              {!inline && <nav className="ft-settings-tabs flex flex-wrap gap-2 border-b border-slate-200 pb-3" aria-label="Seções das configurações">
+                {([
+                  ['parameters', 'Parâmetros'],
+                  ['general', 'Configurações gerais'],
+                  ['appearance', 'Aparência e cores'],
+                  ['preferences', 'Preferências administrativas'],
+                  ['report_templates', 'Modelos de relatórios'],
+                  ['accounts', 'Usuários e departamentos'],
+                  ['rules', 'Regras e cálculos'],
+                  ['stages', 'Etapas dos processos'],
+                  ['audit', 'Auditoria'],
+                  ['imports', 'Importação de dados']
+                ] as const).filter(([tab]) => tab !== 'accounts' && tab !== 'stages' || currentUser.role === 'Administrador').map(([tab, label]) => (
+                  <button key={tab} type="button" onClick={() => setSettingsTab(tab)}
+                    aria-current={settingsTab === tab ? 'page' : undefined}
+                    className={`ft-navigation-tab rounded-lg px-4 py-2 text-sm font-semibold ${settingsTab === tab ? 'ft-settings-tab-active bg-indigo-700 text-white' : 'ft-settings-tab-inactive border border-slate-200 bg-white text-slate-700 hover:bg-slate-50'}`}>
+                    {label}
+                  </button>
+                ))}
+              </nav>}
+              {!inline && settingsTab==='parameters' && <ConfigurationParametersView
+                value={parameterSection}
+                onChange={setParameterSection}
+                isAdmin={currentUser.role==='Administrador'}
+              />}
+              <div id="flowtask-parameter-panel" role="region" aria-label="Editor de parâmetros selecionado" className="space-y-4">
+              {effectiveSettingsTab === 'imports' && currentUser.role==='Administrador' && <ZohoSheetPanel tasks={tasks} stages={stages} currentUserId={currentUser.id}/>}
+              {effectiveSettingsTab === 'imports' && currentUser.role==='Administrador' && <div className="rounded-xl border bg-white p-5 space-y-4">
+                <h2 className="text-lg font-semibold">Importação de dados e permissões de planilhas</h2>
+                <p className="text-sm text-slate-600">Cadastre a finalidade e as operações autorizadas para cada planilha. A sincronização automática bidirecional exige Consulta e edição. As permissões do Google Drive também devem ser concedidas ao usuário.</p>
+                {sheetPoliciesError&&<p className="text-sm text-red-700">{sheetPoliciesError}</p>}
+                {!sheetPoliciesReady&&<p className="text-sm text-amber-700">Aguardando configurações compartilhadas do Firestore.</p>}
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+                  <input className="border rounded p-2" placeholder="ID ou link da planilha Google" value={sheetDraftId} onChange={e=>setSheetDraftId(e.target.value)}/>
+                  <input className="border rounded p-2" placeholder="Nome da planilha" value={sheetDraftName} onChange={e=>setSheetDraftName(e.target.value)}/>
+                  <SearchableSelect className="border rounded p-2" value={sheetDraftPurpose} onChange={e=>setSheetDraftPurpose(e.target.value as SheetPurpose)}><option value="clients">Clientes (consulta cadastral)</option><option value="processes">Processos (importação e sincronização)</option><option value="reference">Referência / apoio</option><option value="reports">Relatórios</option></SearchableSelect>
+                  <SearchableSelect className="border rounded p-2" value={sheetDraftMode} onChange={e=>setSheetDraftMode(e.target.value as SheetMode)}><option value="read">Somente consulta</option><option value="read_write">Consulta e edição</option><option value="write">Somente edição</option><option value="disabled">Desativada</option></SearchableSelect>
+                </div>
+                <button type="button" disabled={!sheetPoliciesReady} onClick={saveSheetPolicy} className="rounded bg-indigo-700 text-white px-4 py-2 disabled:opacity-50">Salvar finalidade e permissão</button>
+                <div className="space-y-2">{sheetPolicies.map(p=><div key={p.id} className="flex flex-wrap items-center justify-between gap-2 border rounded p-3 text-sm"><div><strong>{p.name}</strong><div className="text-slate-500 break-all">{p.id} · {({clients:'Clientes',processes:'Processos',reference:'Referência',reports:'Relatórios'} as const)[p.purpose]} · {({read:'Somente consulta',read_write:'Consulta e edição',write:'Somente edição',disabled:'Desativada'} as const)[p.mode]}</div></div><button type="button" className="text-indigo-700 font-semibold" onClick={()=>{setSheetDraftId(p.id);setSheetDraftName(p.name);setSheetDraftPurpose(p.purpose);setSheetDraftMode(p.mode);}}>Editar</button></div>)}</div>
+                <div className="border-t pt-4 space-y-3"><h3 className="font-semibold">Ferramentas de importação (administrador)</h3>
+                  <button type="button" onClick={()=>setShowGoogleSheetsModal(true)} className="rounded bg-indigo-700 px-4 py-2 text-white">Abrir importação e Google Sheets</button>
+                  {sharedReady&&legacyCount>0&&!migrationDone&&!localStorage.getItem('flowtask_shared_clear_completed_at')&&<button type="button" onClick={importLegacy} className="ml-2 rounded border px-4 py-2">Importar processos locais antigos</button>}
+                  <p className="text-xs text-slate-500">Para operações do Google Sheets, cadastre a planilha e selecione o modo de acesso antes de usar os comandos. Acesso ao Firestore continua protegido pelas regras de segurança.</p>
+                </div>
+              </div>}
+              {effectiveSettingsTab === 'audit' && <div className="rounded-xl border bg-white p-5 space-y-4"><h2 className="text-lg font-semibold">Auditoria de processos</h2><p className="text-sm text-slate-600">Quando ativada, registra movimentações e exclusões em uma coleção separada no Firestore, preservando os registros após excluir processos.</p><label className="flex items-center gap-3"><input type="checkbox" checked={auditEnabled} disabled={currentUser.role!=='Administrador'} onChange={async e=>{try{await setAuditEnabled(e.target.checked);}catch(err){setAuditError(String(err));}}}/><span className="font-semibold">Ativar auditoria compartilhada</span></label>{auditError&&<p className="text-sm text-red-600">{auditError}</p>}</div>}
+              {effectiveSettingsTab === 'appearance' && <LayoutThemeSettings value={layoutColors} onChange={updateLayoutColors} />}
+               {effectiveSettingsTab === 'preferences' && <SystemPreferencesView isAdmin={currentUser.role === 'Administrador'} actor={currentUser} users={users} />}
+              {effectiveSettingsTab === 'report_templates' && <BlankReportTemplateSettings />}
+              {effectiveSettingsTab === 'general' && <>
+                <section className="space-y-3 rounded-xl border border-slate-200 bg-white p-5">
+                  <h2 className="text-lg font-bold text-blue-950">Ícone e aparência do FLOWTASK</h2>
+                  <p className="text-sm text-slate-600">Escolha uma imagem do computador para substituir os seis blocos do ícone animado. Ela ficará disponível na tela de login e no menu lateral deste navegador, sem alterar a marca dos relatórios.</p>
+                  <button type="button" onClick={()=>setShowBrandSettings(true)} className="rounded-lg bg-indigo-700 px-4 py-2 text-sm font-semibold text-white hover:bg-indigo-800">Selecionar imagem do PC ou restaurar ícone</button>
+                </section>
+                <button type="button" onClick={()=>{setSettingsTab('parameters');setParameterSection('advanced');}}
+                  className="rounded-lg border border-indigo-200 bg-indigo-50 px-4 py-2 text-sm font-semibold text-indigo-800 hover:bg-indigo-100">
+                  Abrir cadastros, modelos e fórmulas em Parâmetros
+                </button>
+              </>}
+              {effectiveSettingsTab === 'advanced' && <AdvancedSettingsView tasks={tasks}
+                isAdmin={currentUser.role === 'Administrador'} accessToken={accessToken}/>}
+              {effectiveSettingsTab === 'accounts' && currentUser.role === 'Administrador' && <AccountManagementView />}
+              {effectiveSettingsTab === 'rules' && <RulesAndCalcConfigView />}
+              {effectiveSettingsTab === 'stages' && currentUser.role === 'Administrador' && (
+                <div className="rounded-xl border bg-white p-5 space-y-3">
+                  <h2 className="text-lg font-semibold">Etapas dos processos</h2>
+                  <p className="text-sm text-slate-600">Cadastre e organize as etapas e os fluxos dos processos. As alterações serão sincronizadas via Firestore.</p>
+                  <p role="status" className="text-sm text-slate-600">{sharedStagesReady?(sharedStagesExists?'Etapas compartilhadas conectadas.':'Nenhum catálogo compartilhado. Publique as etapas já criadas neste dispositivo.'):'Conectando ao catálogo compartilhado...'}</p>
+                   {sharedStagesError&&<p role="alert" className="rounded-lg bg-rose-50 p-3 text-sm text-rose-800">{sharedStagesError} Confira se as regras atualizadas do Firestore foram publicadas.</p>}
+                   <button type="button" disabled={!sharedStagesReady} onClick={handlePublishStages} className="mr-2 rounded-lg border border-indigo-600 px-4 py-2 text-sm font-semibold text-indigo-700 disabled:opacity-40">Publicar etapas deste dispositivo</button>
+                   <button type="button" disabled={!sharedStagesReady} onClick={() => setShowStageManagerModal(true)}
+                    className="rounded-lg bg-indigo-700 px-4 py-2 text-sm font-semibold text-white">Abrir gerenciador de etapas</button>
+                </div>
+              )}
+              </div>
+            </section>
+  );
+
   return (
     <NewFeaturesProvider key={currentUser.id} userId={currentUser.id}>
     <div className="flowtask-app min-h-screen bg-slate-100 flex flex-col text-slate-900 font-sans antialiased selection:bg-indigo-500 selection:text-white" style={{'--ft-sidebar':layoutColors.sidebar,'--ft-topbar-text':(()=>{const h=layoutColors.surface.replace('#','');const c=[0,2,4].map(i=>parseInt(h.slice(i,i+2),16)/255).map(v=>v<=.04045?v/12.92:((v+.055)/1.055)**2.4);return (c[0]*.2126+c[1]*.7152+c[2]*.0722)>.24?'#142238':'#f8fafc';})(),'--ft-sidebar-text': '#f8fafc','--ft-sidebar-muted':'#c0c5d1','--ft-sidebar-active-text':(() => {const h=layoutColors.primary.replace('#','');const rgb=[0,2,4].map(i=>parseInt(h.slice(i,i+2),16)/255).map(v=>v<=.04045?v/12.92:((v+.055)/1.055)**2.4);return (rgb[0]*.2126+rgb[1]*.7152+rgb[2]*.0722)>.34?'#111827':'#ffffff';})(),'--ft-background':layoutColors.background,'--ft-primary':layoutColors.primary,'--ft-accent':layoutColors.accent,'--ft-surface':layoutColors.surface,'--ft-card-opacity':(layoutColors.cardOpacity??55)/100,'--ft-font-color':layoutColors.fontColor||'#f8fafc','--ft-muted-color':layoutColors.mutedColor||'#c0cbdc','--ft-heading-color':layoutColors.headingColor||'#ffffff','--ft-link-color':layoutColors.linkColor||'#8fbbff','--ft-input-text':layoutColors.inputTextColor||'#ffffff','--ft-input-bg':layoutColors.inputBackground||'#202633','--ft-border-color':layoutColors.borderColor||'#65728a','--ft-success':layoutColors.successColor||'#34d399','--ft-warning':layoutColors.warningColor||'#fbbf24','--ft-danger':layoutColors.dangerColor||'#fb7185','--ft-font-scale':(layoutColors.fontScale??100)/100,'--ft-font-weight':layoutColors.fontWeight??400,'--ft-contrast':(layoutColors.contrast??100)/100,'--ft-saturation':(layoutColors.saturation??100)/100,'--ft-line-height':(layoutColors.lineHeight??150)/100,'--ft-radius':(layoutColors.radius??12)+'px','--ft-photo-overlay':(layoutColors.photoOverlay??76)/100,'--ft-nav-opacity':(layoutColors.navOpacity??85)/100,'--ft-topbar-opacity':(layoutColors.topbarOpacity??88)/100,'--ft-settings-tab-bg':layoutColors.settingsTabBg||'#202a3c','--ft-settings-tab-text':layoutColors.settingsTabText||'#e8f0fc','--ft-settings-tab-active-text':layoutColors.settingsTabActiveText||'#ffffff','--ft-button-text':layoutColors.buttonText||'#ffffff','--ft-card-text':layoutColors.cardText||'#f8fafc','--ft-sidebar-custom-text':layoutColors.sidebarText||'#e1e8f5','--ft-topbar-custom-text':layoutColors.topbarText||'#f8fafc','--ft-shadow-strength':(layoutColors.shadowStrength??30)/100,'--ft-border-width':(layoutColors.borderWidth??1)+'px','--ft-letter-spacing':(layoutColors.letterSpacing??0)+'px','--ft-nav-hover-opacity':(layoutColors.navHoverOpacity??20)/100,'--ft-button-opacity':(layoutColors.buttonOpacity??100)/100,'--ft-field-opacity':(layoutColors.fieldOpacity??90)/100,'--ft-focus-width':(layoutColors.focusWidth??2)+'px','--ft-scrollbar-width':(layoutColors.scrollbarWidth??9)+'px','--ft-panel-padding':(layoutColors.panelPadding??16)+'px','--ft-transition-speed':(layoutColors.transitionSpeed??200)+'ms','--ft-wallpaper':layoutColors.wallpaper ? `url("${layoutColors.wallpaper}")` : undefined} as React.CSSProperties}>
@@ -1359,7 +1450,7 @@ export function App() {
             }
           }}
           onSelectView={(view) => {
-            setSettingsOrigin(null);
+            setInlineSettingsOpen(false);
             setSelectedTask(null);
             // Entradas antigas do menu agora abrem o mesmo editor dentro de Parâmetros.
             // A origem do dado e as permissões permanecem intactas.
@@ -1398,12 +1489,10 @@ export function App() {
             settingsTab={settingsTab} parameterSection={parameterSection}
             isAdmin={currentUser.role==='Administrador'}
             onOpenSettings={(section)=>{
-              setSettingsOrigin(currentView);
+              // Keep the operational tab and its filters mounted; only open its editor in place.
               setSettingsTab('parameters');
               setParameterSection(section);
-              setSelectedTask(null);
-              setCustomFilter(undefined);
-              setCurrentView('advanced_settings');
+              setInlineSettingsOpen(true);
             }}/>
           {zohoConfigError&&<div role="alert" className="mb-4 rounded-lg border border-amber-300 bg-amber-50 p-3 text-sm text-amber-900">{zohoConfigError}. A consulta Zoho pode estar desatualizada neste dispositivo; não utilize dados antigos como confirmação.</div>}
           {assigneeRulesUnavailable&&<div role="alert" className="mb-4 rounded-lg border border-amber-300 bg-amber-50 p-3 text-sm font-medium text-amber-900">{ASSIGNEE_CONFIG_UNAVAILABLE_NOTICE} A autenticação e as permissões para alterar processos continuam obrigatórias.</div>}
@@ -1598,95 +1687,7 @@ export function App() {
 
           {(['simulation','comment_generator','installment_maintenance'] as NavView[]).includes(currentView)&&<SimulationView tasks={tasks} userId={currentUser.id} onSaveAllGeneratedComments={handleSaveAllGeneratedComments} isAdmin={currentUser.role==='Administrador'} tab={resolveSimulationTab(currentView,simulationTab)} onTabChange={tab=>{setSimulationTab(tab);setCurrentView('simulation');}} onSaveInstallments={(id,data)=>{const updated=tasks.map(t=>t.id===id?{...t,installmentMaintenance:data}:t);setTasks(updated);triggerAutoSyncIfEnabled(updated);}} onSaveGeneratedComment={handleSaveGeneratedComment} onSaveFinancialSourceValue={handleSaveSimulationSource} onAddFinancialSourceItem={handleAddSimulationSource} onNavigateToProcess={(task,tab)=>{setCommentRequestedTab(tab);setSelectedTask(tasks.find(current=>current.id===task.id)||task);}}/>}
 
-          {(['advanced_settings', 'rules_config', 'accounts', 'stage_config'] as NavView[]).includes(currentView) && (
-            <section className="space-y-5">
-              {settingsOrigin&&<button type="button" onClick={()=>{setCurrentView(settingsOrigin);setSettingsOrigin(null);}}
-                className="rounded-lg border border-cyan-500/50 bg-slate-900 px-4 py-2 text-sm font-semibold text-cyan-100 hover:bg-slate-800 focus-visible:outline focus-visible:outline-2 focus-visible:outline-cyan-300">
-                Voltar à aba anterior
-              </button>}
-              <header>
-                <h1 className="text-2xl font-bold text-slate-900">Central de Configurações</h1>
-                <p className="mt-1 text-sm text-slate-600">Gerencie todas as configurações do FLOWTASK em um só lugar.</p>
-              </header>
-              <nav className="ft-settings-tabs flex flex-wrap gap-2 border-b border-slate-200 pb-3" aria-label="Seções das configurações">
-                {([
-                  ['parameters', 'Parâmetros'],
-                  ['general', 'Configurações gerais'],
-                  ['appearance', 'Aparência e cores'],
-                  ['preferences', 'Preferências administrativas'],
-                  ['report_templates', 'Modelos de relatórios'],
-                  ['accounts', 'Usuários e departamentos'],
-                  ['rules', 'Regras e cálculos'],
-                  ['stages', 'Etapas dos processos'],
-                  ['audit', 'Auditoria'],
-                  ['imports', 'Importação de dados']
-                ] as const).filter(([tab]) => tab !== 'accounts' && tab !== 'stages' || currentUser.role === 'Administrador').map(([tab, label]) => (
-                  <button key={tab} type="button" onClick={() => setSettingsTab(tab)}
-                    aria-current={settingsTab === tab ? 'page' : undefined}
-                    className={`ft-navigation-tab rounded-lg px-4 py-2 text-sm font-semibold ${settingsTab === tab ? 'ft-settings-tab-active bg-indigo-700 text-white' : 'ft-settings-tab-inactive border border-slate-200 bg-white text-slate-700 hover:bg-slate-50'}`}>
-                    {label}
-                  </button>
-                ))}
-              </nav>
-              {settingsTab==='parameters' && <ConfigurationParametersView
-                value={parameterSection}
-                onChange={setParameterSection}
-                isAdmin={currentUser.role==='Administrador'}
-              />}
-              <div id="flowtask-parameter-panel" role="region" aria-label="Editor de parâmetros selecionado" className="space-y-4">
-              {effectiveSettingsTab === 'imports' && currentUser.role==='Administrador' && <ZohoSheetPanel tasks={tasks} stages={stages} currentUserId={currentUser.id}/>}
-              {effectiveSettingsTab === 'imports' && currentUser.role==='Administrador' && <div className="rounded-xl border bg-white p-5 space-y-4">
-                <h2 className="text-lg font-semibold">Importação de dados e permissões de planilhas</h2>
-                <p className="text-sm text-slate-600">Cadastre a finalidade e as operações autorizadas para cada planilha. A sincronização automática bidirecional exige Consulta e edição. As permissões do Google Drive também devem ser concedidas ao usuário.</p>
-                {sheetPoliciesError&&<p className="text-sm text-red-700">{sheetPoliciesError}</p>}
-                {!sheetPoliciesReady&&<p className="text-sm text-amber-700">Aguardando configurações compartilhadas do Firestore.</p>}
-                <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
-                  <input className="border rounded p-2" placeholder="ID ou link da planilha Google" value={sheetDraftId} onChange={e=>setSheetDraftId(e.target.value)}/>
-                  <input className="border rounded p-2" placeholder="Nome da planilha" value={sheetDraftName} onChange={e=>setSheetDraftName(e.target.value)}/>
-                  <SearchableSelect className="border rounded p-2" value={sheetDraftPurpose} onChange={e=>setSheetDraftPurpose(e.target.value as SheetPurpose)}><option value="clients">Clientes (consulta cadastral)</option><option value="processes">Processos (importação e sincronização)</option><option value="reference">Referência / apoio</option><option value="reports">Relatórios</option></SearchableSelect>
-                  <SearchableSelect className="border rounded p-2" value={sheetDraftMode} onChange={e=>setSheetDraftMode(e.target.value as SheetMode)}><option value="read">Somente consulta</option><option value="read_write">Consulta e edição</option><option value="write">Somente edição</option><option value="disabled">Desativada</option></SearchableSelect>
-                </div>
-                <button type="button" disabled={!sheetPoliciesReady} onClick={saveSheetPolicy} className="rounded bg-indigo-700 text-white px-4 py-2 disabled:opacity-50">Salvar finalidade e permissão</button>
-                <div className="space-y-2">{sheetPolicies.map(p=><div key={p.id} className="flex flex-wrap items-center justify-between gap-2 border rounded p-3 text-sm"><div><strong>{p.name}</strong><div className="text-slate-500 break-all">{p.id} · {({clients:'Clientes',processes:'Processos',reference:'Referência',reports:'Relatórios'} as const)[p.purpose]} · {({read:'Somente consulta',read_write:'Consulta e edição',write:'Somente edição',disabled:'Desativada'} as const)[p.mode]}</div></div><button type="button" className="text-indigo-700 font-semibold" onClick={()=>{setSheetDraftId(p.id);setSheetDraftName(p.name);setSheetDraftPurpose(p.purpose);setSheetDraftMode(p.mode);}}>Editar</button></div>)}</div>
-                <div className="border-t pt-4 space-y-3"><h3 className="font-semibold">Ferramentas de importação (administrador)</h3>
-                  <button type="button" onClick={()=>setShowGoogleSheetsModal(true)} className="rounded bg-indigo-700 px-4 py-2 text-white">Abrir importação e Google Sheets</button>
-                  {sharedReady&&legacyCount>0&&!migrationDone&&!localStorage.getItem('flowtask_shared_clear_completed_at')&&<button type="button" onClick={importLegacy} className="ml-2 rounded border px-4 py-2">Importar processos locais antigos</button>}
-                  <p className="text-xs text-slate-500">Para operações do Google Sheets, cadastre a planilha e selecione o modo de acesso antes de usar os comandos. Acesso ao Firestore continua protegido pelas regras de segurança.</p>
-                </div>
-              </div>}
-              {effectiveSettingsTab === 'audit' && <div className="rounded-xl border bg-white p-5 space-y-4"><h2 className="text-lg font-semibold">Auditoria de processos</h2><p className="text-sm text-slate-600">Quando ativada, registra movimentações e exclusões em uma coleção separada no Firestore, preservando os registros após excluir processos.</p><label className="flex items-center gap-3"><input type="checkbox" checked={auditEnabled} disabled={currentUser.role!=='Administrador'} onChange={async e=>{try{await setAuditEnabled(e.target.checked);}catch(err){setAuditError(String(err));}}}/><span className="font-semibold">Ativar auditoria compartilhada</span></label>{auditError&&<p className="text-sm text-red-600">{auditError}</p>}</div>}
-              {effectiveSettingsTab === 'appearance' && <LayoutThemeSettings value={layoutColors} onChange={updateLayoutColors} />}
-               {effectiveSettingsTab === 'preferences' && <SystemPreferencesView isAdmin={currentUser.role === 'Administrador'} actor={currentUser} users={users} />}
-              {effectiveSettingsTab === 'report_templates' && <BlankReportTemplateSettings />}
-              {effectiveSettingsTab === 'general' && <>
-                <section className="space-y-3 rounded-xl border border-slate-200 bg-white p-5">
-                  <h2 className="text-lg font-bold text-blue-950">Ícone e aparência do FLOWTASK</h2>
-                  <p className="text-sm text-slate-600">Escolha uma imagem do computador para substituir os seis blocos do ícone animado. Ela ficará disponível na tela de login e no menu lateral deste navegador, sem alterar a marca dos relatórios.</p>
-                  <button type="button" onClick={()=>setShowBrandSettings(true)} className="rounded-lg bg-indigo-700 px-4 py-2 text-sm font-semibold text-white hover:bg-indigo-800">Selecionar imagem do PC ou restaurar ícone</button>
-                </section>
-                <button type="button" onClick={()=>{setSettingsTab('parameters');setParameterSection('advanced');}}
-                  className="rounded-lg border border-indigo-200 bg-indigo-50 px-4 py-2 text-sm font-semibold text-indigo-800 hover:bg-indigo-100">
-                  Abrir cadastros, modelos e fórmulas em Parâmetros
-                </button>
-              </>}
-              {effectiveSettingsTab === 'advanced' && <AdvancedSettingsView tasks={tasks}
-                isAdmin={currentUser.role === 'Administrador'} accessToken={accessToken}/>}
-              {effectiveSettingsTab === 'accounts' && currentUser.role === 'Administrador' && <AccountManagementView />}
-              {effectiveSettingsTab === 'rules' && <RulesAndCalcConfigView />}
-              {effectiveSettingsTab === 'stages' && currentUser.role === 'Administrador' && (
-                <div className="rounded-xl border bg-white p-5 space-y-3">
-                  <h2 className="text-lg font-semibold">Etapas dos processos</h2>
-                  <p className="text-sm text-slate-600">Cadastre e organize as etapas e os fluxos dos processos. As alterações serão sincronizadas via Firestore.</p>
-                  <p role="status" className="text-sm text-slate-600">{sharedStagesReady?(sharedStagesExists?'Etapas compartilhadas conectadas.':'Nenhum catálogo compartilhado. Publique as etapas já criadas neste dispositivo.'):'Conectando ao catálogo compartilhado...'}</p>
-                   {sharedStagesError&&<p role="alert" className="rounded-lg bg-rose-50 p-3 text-sm text-rose-800">{sharedStagesError} Confira se as regras atualizadas do Firestore foram publicadas.</p>}
-                   <button type="button" disabled={!sharedStagesReady} onClick={handlePublishStages} className="mr-2 rounded-lg border border-indigo-600 px-4 py-2 text-sm font-semibold text-indigo-700 disabled:opacity-40">Publicar etapas deste dispositivo</button>
-                   <button type="button" disabled={!sharedStagesReady} onClick={() => setShowStageManagerModal(true)}
-                    className="rounded-lg bg-indigo-700 px-4 py-2 text-sm font-semibold text-white">Abrir gerenciador de etapas</button>
-                </div>
-              )}
-              </div>
-            </section>
-          )}
+          {(['advanced_settings', 'rules_config', 'accounts', 'stage_config'] as NavView[]).includes(currentView) && renderSettingsEditors()}
 
           {currentView === 'about' && (
             <AboutAppView onDecline={exitAccount} confirmed={aboutTermsConfirmed} onConfirm={confirmAboutTerms} />
@@ -1698,6 +1699,15 @@ export function App() {
           </div>
         </main>
       </div>
+
+      {inlineSettingsOpen && !(['advanced_settings','rules_config','accounts','stage_config'] as NavView[]).includes(currentView) && (
+        <ContextualSettingsDrawer
+          title={PARAMETER_SECTIONS.find(section=>section.id===effectiveSettingsTab)?.title||'Configurações'}
+          onClose={()=>setInlineSettingsOpen(false)}
+        >
+          {renderSettingsEditors(true)}
+        </ContextualSettingsDrawer>
+      )}
 
       {selectedTask && (
         <ProcessDetailModal

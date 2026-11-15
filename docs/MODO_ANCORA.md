@@ -265,3 +265,21 @@ Quando a base vem da Tela de Distrato e o total de custas já deduzido coincide 
 ## NOTES-VISIBILITY — visibilidade individual das notas
 
 Notas públicas ficam no quadro da equipe e exigem conta ativa. Notas privadas ficam em `flowtaskUserNotes/{uid}/notes` e as regras do Firestore exigem o UID da própria conta em leitura e escrita. Notas compartilhadas legadas continuam públicas. Notas privadas legadas ficam visíveis somente ao titular. Alterar visibilidade move a nota em uma única transação, com confirmação ao compartilhar ou retirar do quadro da equipe. Preservar conteúdo, cor, prioridade e ordenação. Publicar as regras antes do frontend e validar com duas contas ativas. Arquivos: `src/components/NotesView.tsx`, `src/services/sharedNotes.ts`, `firestore.rules`. Teste: `tests/notesUniformColor.test.tsx`.
+
+
+## UI-CONTEXTUAL-SETTINGS-INPLACE — engrenagem abre o editor sem navegar
+
+A engrenagem contextual de cada aba exibe os grupos pertinentes e, ao selecionar uma opção,
+**abre diretamente o editor original dentro de um painel lateral sobreposto**, sem alterar
+`currentView`, limpar filtros, reiniciar tarefas abertas ou redirecionar à Central de Configurações.
+O fechamento por botão, clique fora ou Escape restaura o foco da aba de origem.
+A Central de Configurações completa continua disponível pelo menu, com as mesmas fontes canônicas
+e validações de salvamento. Acesso administrativo permanece sujeito às regras de segurança
+no Firestore/backend; ocultar uma opção no menu não concede nem substitui autorização.
+Não duplicar estados de configurações, salvar valores automaticamente ao fechar nem modificar
+regras financeiras, históricos, SLA ou a autenticação.
+
+Arquivos: `src/App.tsx`, `src/components/NavigationPageHeader.tsx`,
+`src/components/ContextualSettingsDrawer.tsx`, `src/utils/contextualSettings.ts`.
+Regressões: `tests/contextualSettingsGear.test.tsx`,
+`tests/contextualSettingsInline.test.tsx`, `npm run lint` e `npm run build`.

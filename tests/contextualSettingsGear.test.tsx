@@ -25,8 +25,10 @@ assert.match(markup,/aria-expanded="false"/);
 const source=readFileSync('src/App.tsx','utf8');
 assert.match(source,/onOpenSettings=\{\(section\)=>\{/,'Gear must use the canonical route');
 assert.match(source,/setParameterSection\(section\)/,'Correct category must reach original editor');
-assert.match(source,/setSettingsOrigin\(currentView\)/,'Return path must be remembered');
-assert.match(source,/Voltar à aba anterior/,'Return to originating tab must be possible');
+assert.match(source,/setInlineSettingsOpen\(true\)/,'Gear opens an inline drawer instead of navigating away');
+assert.match(source,/<ContextualSettingsDrawer/,'Settings editor must appear without losing the current tab');
+assert.doesNotMatch(source.split('onOpenSettings={(section)=>{')[1]?.split('}}/>')[0]||'',/setCurrentView\(/,
+ 'The gear must never redirect away from the operational tab');
 const header=readFileSync('src/components/NavigationPageHeader.tsx','utf8');
 assert.match(header,/visibleParameterSections\(isAdmin\)/,'Admin-only settings must be filtered from the menu');
 assert.match(header,/role="menu"/,'Gear should be semantically accessible');
