@@ -12,6 +12,7 @@ import numpy as np
 
 ROOT = Path(__file__).resolve().parents[1]
 OUTPUT = ROOT / "public" / "media" / "flowtask-globo-rede-neural-loop.mp4"
+ALPHA_OUTPUT = OUTPUT.with_suffix(".webm")
 OUTPUT.parent.mkdir(parents=True, exist_ok=True)
 W = H = 512
 FPS = 60
@@ -43,6 +44,15 @@ proc = subprocess.Popen([
     "-pix_fmt", "bgr24", "-s", f"{W}x{H}", "-r", str(FPS), "-i", "-",
     "-an", "-c:v", "libx264", "-preset", "fast", "-crf", "23",
     "-pix_fmt", "yuv420p", "-movflags", "+faststart", str(OUTPUT),
+], stdin=subprocess.PIPE)
+# VP9 with an actual alpha channel: compositing no longer depends on the MP4 black background.
+# The MP4 remains a fallback for browsers lacking transparent WebM support.
+alpha_proc = subprocess.Popen([
+    "ffmpeg", "-y", "-hide_banner", "-loglevel", "error", "-f", "rawvideo",
+    "-pix_fmt", "rgba", "-s", f"{W}x{H}", "-r", str(FPS), "-i", "-",
+    "-an", "-c:v", "libvpx-vp9", "-deadline", "realtime", "-cpu-used", "6",
+    "-b:v", "0", "-crf", "32", "-pix_fmt", "yuva420p", "-auto-alt-ref", "0",
+    str(ALPHA_OUTPUT),
 ], stdin=subprocess.PIPE)
 try:
     yy, xx = np.indices((H, W))
@@ -112,8 +122,24 @@ try:
         frame = cv2.addWeighted(frame, 1, cv2.GaussianBlur(glow, (0,0), 7), .7, 0)
         frame = cv2.add(frame, glow)
         proc.stdin.write(frame.tobytes())
+        # Use the exact original backdrop as a matte reference. Pixels with no
+        # holographic signal become fully transparent, including the corners.
+        # Colored light and neural lines retain proportional soft alpha.
+        signal = np.clip(frame.astype(np.int16) - bg.astype(np.int16), 0, 255).astype(np.float32)
+        intensity = np.max(signal, axis=2)
+        opacity = np.clip((intensity - 3.0) / 115.0, 0.0, 1.0)
+        rgba = np.zeros((H, W, 4), dtype=np.uint8)
+        rgba[:, :, :3] = np.clip(
+            signal[:, :, ::-1] / np.maximum(opacity[:, :, None], .025),
+            0, 255,
+        ).astype(np.uint8)
+        rgba[:, :, 3] = np.rint(opacity * 255).astype(np.uint8)
+        alpha_proc.stdin.write(rgba.tobytes())
 finally:
     proc.stdin.close()
+    alpha_proc.stdin.close()
+if alpha_proc.wait() != 0:
+    raise SystemExit("ffmpeg failed to encode transparent VP9 WebM")
 if proc.wait() != 0:
     raise SystemExit("ffmpeg failed to encode the holographic globe")
-print(f"Generated: {OUTPUT} ({FRAMES} unique frames, seamless modulo phase)")
+print(f"Generated: {OUTPUT} and {ALPHA_OUTPUT} ({FRAMES} frames, seamless modulo phase)")
