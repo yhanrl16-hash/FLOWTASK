@@ -1,0 +1,25 @@
+name: Verificar contraste da tabela de processos
+on:
+  push:
+    branches: [fix/process-table-glassy-legible-text]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  process-table-contrast:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - run: npm install --no-audit --no-fund
+      - name: Regressões de contraste e navegação
+        run: |
+          node tests/processTableContrast.test.mjs
+          node --import tsx tests/layoutContrast.test.tsx
+          node --import tsx tests/reportOperationalContrast.test.tsx
+      - name: TypeScript
+        run: npm run lint
+      - name: Build
+        run: npm run build
