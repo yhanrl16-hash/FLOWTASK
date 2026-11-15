@@ -2510,7 +2510,6 @@ body { margin: 0; }
 }
 .flowtask-app main.ft-unified-page .ft-process-table tbody td {
   color:#edf5ff !important;
-  -webkit-text-fill-color:#edf5ff !important;
 }
 .flowtask-app main.ft-unified-page .ft-process-table tbody td :is(
   div.text-slate-900,div.text-slate-800,div.text-slate-700,
