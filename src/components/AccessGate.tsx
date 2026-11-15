@@ -131,12 +131,12 @@ export function AccessGate({children}:{children:React.ReactNode}){
        onRetry={()=>{setPolicyActionError('');setVersion(v=>v+1);setPolicyRetry(v=>v+1);}}
        error={policyActionError} />;
  }
- return <main style={themeStyle} className="ft-auth-scene ft-auth-crystal relative flex min-h-screen flex-col items-center justify-center gap-4 overflow-x-hidden px-5 py-5 lg:h-screen lg:min-h-0 lg:overflow-hidden lg:justify-center lg:items-end lg:pr-[8%]">
+ return <main style={themeStyle} className="ft-auth-scene relative flex min-h-screen flex-col items-center justify-center gap-4 overflow-x-hidden px-5 py-5 lg:h-screen lg:min-h-0 lg:overflow-hidden lg:justify-center lg:items-end lg:pr-[8%]">
  <style>{`@keyframes ftOrbit { to { transform:rotate(360deg) } } @keyframes ftIconPop { 0%,100% { opacity:.5; transform:translateY(0) scale(.94) } 50% { opacity:1; transform:translateY(-6px) scale(1.08) } } @keyframes ftScan { from { transform:translateX(-110%) } to { transform:translateX(240%) } } @media (prefers-reduced-motion:reduce) { .ft-orbit,.ft-icon-pop,.ft-scan { animation:none!important } }`}</style>
  <div className="pointer-events-none absolute inset-0 hidden overflow-hidden lg:block" aria-hidden="true">
  <div className="absolute inset-0 bg-transparent" />
- <div className="ft-crystal-globe absolute left-[3%] top-1/2 aspect-square w-[min(440px,30vw)] -translate-y-1/2 opacity-90"><HoloGlobe size={440}/></div>
- <div className="ft-crystal-tiles absolute left-[34%] top-1/2 grid w-[34%] -translate-y-1/2 grid-cols-4 gap-3">
+ <div className="absolute left-[3%] top-1/2 aspect-square w-[min(440px,30vw)] -translate-y-1/2 opacity-90"><HoloGlobe size={440}/></div>
+ <div className="absolute left-[34%] top-1/2 grid w-[34%] -translate-y-1/2 grid-cols-4 gap-3">
  <div className="ft-icon-pop flex aspect-square items-center justify-center rounded-xl border border-sky-300/25 bg-sky-200/10 p-2 shadow-[0_0_18px_rgba(56,189,248,.15)] backdrop-blur-sm" style={{animation:`ftIconPop 3s ease-in-out 0s infinite`}}><HoloProcesses/></div>
 <div className="ft-icon-pop flex aspect-square items-center justify-center rounded-xl border border-sky-300/25 bg-sky-200/10 p-2 shadow-[0_0_18px_rgba(56,189,248,.15)] backdrop-blur-sm" style={{animation:`ftIconPop 3s ease-in-out 0.18s infinite`}}><HoloReports/></div>
 <div className="ft-icon-pop flex aspect-square items-center justify-center rounded-xl border border-sky-300/25 bg-sky-200/10 p-2 shadow-[0_0_18px_rgba(56,189,248,.15)] backdrop-blur-sm" style={{animation:`ftIconPop 3s ease-in-out 0.36s infinite`}}><HoloSecurity/></div>
