@@ -29,6 +29,7 @@ export const HoloGlobe: React.FC<HoloGlobeProps> = ({ size = 260, className = ''
         className="absolute inset-0 h-full w-full object-contain"
         style={{opacity: videoReady ? 1 : 0, transition: "opacity 250ms ease", pointerEvents: "none"}}
       >
+        <source src="/media/flowtask-globo-rede-neural-loop.webm" type="video/webm" />
         <source src="/media/flowtask-globo-rede-neural-loop.mp4" type="video/mp4" />
       </video>}
       <div className={`absolute inset-0 ${videoReady ? "invisible" : "visible"}`} aria-hidden="true">

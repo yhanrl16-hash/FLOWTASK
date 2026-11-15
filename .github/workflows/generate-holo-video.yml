@@ -3,6 +3,7 @@ on:
   push:
     branches:
       - feat/login-globo-rede-neural-video
+      - fix/login-hologram-transparent-environment
     paths:
       - scripts/generate-holo-video.py
       - .github/workflows/generate-holo-video.yml
@@ -35,15 +36,17 @@ jobs:
           ffmpeg -version
       - name: Renderizar MP4 com loop continuo
         run: python scripts/generate-holo-video.py
-      - name: Validar video e loop
+      - name: Validar formatos, transparencia e loop
         run: |
           ffprobe -v error -select_streams v:0 -show_entries stream=codec_name,width,height,nb_frames,r_frame_rate -of json public/media/flowtask-globo-rede-neural-loop.mp4
           test -s public/media/flowtask-globo-rede-neural-loop.mp4
+          test -s public/media/flowtask-globo-rede-neural-loop.webm
+          ffprobe -v error -show_entries stream_tags=alpha_mode -of default=noprint_wrappers=1 public/media/flowtask-globo-rede-neural-loop.webm | grep -i alpha_mode=1
       - name: Registrar asset no branch
         run: |
           git config user.name 'github-actions[bot]'
           git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
-          git add public/media/flowtask-globo-rede-neural-loop.mp4
+          git add public/media/flowtask-globo-rede-neural-loop.mp4 public/media/flowtask-globo-rede-neural-loop.webm
           if ! git diff --cached --quiet; then
             git commit -m "assets(login): add seamless neural globe MP4"
             git fetch origin "$GITHUB_REF_NAME"
