@@ -5,7 +5,6 @@ import {ProcessCustomFields} from './ProcessCustomFields';
 import {getProcessSummaryFallback,normalizeProcessFieldLabel} from '../utils/processCustomFieldDeduplication';
 
 type Props={task:ProcessTask;onOpenEdit?:(task:ProcessTask)=>void;onSaveCustomField?:(key:string,oldValue:string,newValue:string)=>boolean;showCustomFields?:boolean};
-const display=(value:string|undefined)=>value?.trim()||'Não informado';
 type Cell={title:string;value:string};
 export function ProcessClientTab({task,onOpenEdit,onSaveCustomField,showCustomFields=true}:Props){
  const imported=getProcessSummaryFallback(task.customFields,task.customFieldLabels);
