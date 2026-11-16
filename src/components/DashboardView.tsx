@@ -43,6 +43,7 @@ interface DashboardViewProps {
   onOpenNewTask?: () => void;
   onOpenGoogleSheets?: () => void;
   onRestoreMockTasks?: () => void;
+  userName?: string;
 }
 
 export const DashboardView: React.FC<DashboardViewProps> = ({
@@ -55,6 +56,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
   onOpenNewTask,
   onOpenGoogleSheets,
   onRestoreMockTasks,
+  userName,
 }) => {
   const [period,setPeriod] = useState<'week'|'month'|'year'>('month');
   const [cardColors,setCardColors] = useState<DashboardCardColors>(loadDashboardCardColors);
@@ -93,6 +95,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
   },[tasks,now.getFullYear(),now.getMonth(),now.getDate(),period]);
   const activeCount=tasks.filter(t=>!isTaskSlaExempt(t,stages)).length;
   const [selectedChartBar,setSelectedChartBar]=useState<number|null>(null);
+  const [chartMode,setChartMode]=useState<'bars'|'line'>('bars');
   const totalTasks = tasks.length;
   const emConferenciaCount = tasks.filter((t) => t.currentStageId === 'stage-2').length;
   // Os KPIs de grupos contam os mesmos processos das abas laterais e listas,
@@ -237,6 +240,23 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
           onClose={()=>setShowCardColorEditor(false)}/>
       </div>}
       {colorSaveError&&<p role="alert" className="rounded-lg border border-rose-400 bg-rose-950 p-3 text-sm text-white">{colorSaveError}</p>}
+      <section className="ft-glass-welcome-chart" aria-label="Evolução de novos processos">
+        <div className="mb-3"><h2 className="text-lg font-bold text-white">Bem-vindo, {userName?.trim()||'usuário'}!</h2><p className="text-sm text-slate-300">Acompanhe a evolução dos processos cadastrados.</p></div>
+                <section {...cardColorProps('panel-chart')} className="ft-glass-card ft-glass-productivity ft-dashboard-color-card" aria-label="Gráfico de processos cadastrados">
+                  <div className="ft-glass-title"><div><h2>Novos processos</h2><p>Distribuição por período de cadastro</p></div><div className="flex items-center gap-2"><div className="ft-glass-period" role="group" aria-label="Tipo de gráfico"><button type="button" aria-pressed={chartMode==='bars'} onClick={()=>setChartMode('bars')}>Barras</button><button type="button" aria-pressed={chartMode==='line'} onClick={()=>setChartMode('line')}>Linhas</button></div><TrendingUp size={19}/></div></div>
+                  {chartMode==='bars'?<div className="ft-glass-bars" role="group" aria-label="Barras do gráfico de processos">
+                    {chart.map((bar,i)=>{const height=chart.every(p=>p.value===0)?0:Math.round(100*bar.value/Math.max(...chart.map(p=>p.value),1));return <button type="button" className="ft-glass-bar-unit" key={i} aria-label={bar.label+': '+bar.value+' processos'} title={bar.label+': '+bar.value+' processos'} onClick={()=>setSelectedChartBar(i)}><span className="ft-glass-bar-track"><span className="ft-glass-bar-value">{bar.value}</span><span className={i===(selectedChartBar??chart.length-1)?'ft-glass-bar ft-glass-bar-active':'ft-glass-bar'} style={{height:height+'%'}}/></span><span className="ft-glass-axis">{bar.label}</span></button>;})}
+                  </div>:<div className="w-full px-2 pt-4" role="group" aria-label="Gráfico de linhas de novos processos">
+                    <svg viewBox="0 0 720 230" className="w-full" role="img" aria-label="Quantidade de novos processos por período">
+                      {[0,1,2,3].map(i=><line key={i} x1="42" x2="700" y1={28+i*52} y2={28+i*52} stroke="currentColor" opacity=".12" strokeDasharray="4 5"/>)}
+                      <polyline fill="none" stroke="#579bff" strokeWidth="4" strokeLinecap="round" strokeLinejoin="round" points={chart.map((p,i)=>{const x=48+i*(644/Math.max(1,chart.length-1));const max=Math.max(1,...chart.map(v=>v.value));const y=190-(p.value/max)*150;return x+','+y;}).join(' ')}/>
+                      {chart.map((p,i)=>{const x=48+i*(644/Math.max(1,chart.length-1));const max=Math.max(1,...chart.map(v=>v.value));const y=190-(p.value/max)*150;return <g key={i} onClick={()=>setSelectedChartBar(i)} className="cursor-pointer"><circle cx={x} cy={y} r="6" fill="#579bff" stroke="#fff" strokeWidth="2"/><text x={x} y={y-13} fill="currentColor" fontSize="12" fontWeight="700" textAnchor="middle">{p.value}</text><text x={x} y="215" fill="currentColor" opacity=".8" fontSize="11" textAnchor="middle">{p.label}</text></g>;})}
+                    </svg>
+                  </div>}
+                  <p className="ft-glass-foot">{chart.length?chart[selectedChartBar??chart.length-1].label+': '+chart[selectedChartBar??chart.length-1].value+' processos':'Sem dados disponíveis'} · Selecione uma barra para consultar</p>
+                </section>
+        
+      </section>
       <div className="ft-glass-kpis">
         {([
           {id:'kpi-total' as const,label:'Processos cadastrados',value:totalTasks,color:'#f2c46d',icon:Layers},
@@ -246,13 +266,6 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
         ]).map(card=><div className="ft-glass-kpi ft-dashboard-color-card" {...cardColorProps(card.id)} key={card.label}><div className="ft-glass-kpi-label"><card.icon size={20} color={card.color}/><span>{card.label}</span></div><strong>{card.value.toLocaleString('pt-BR')}</strong><span className="ft-glass-kpi-foot">Dados atuais dos processos</span></div>)}
       </div>
       <div className="ft-glass-primary-grid">
-        <section {...cardColorProps('panel-chart')} className="ft-glass-card ft-glass-productivity ft-dashboard-color-card" aria-label="Gráfico de processos cadastrados">
-          <div className="ft-glass-title"><div><h2>Novos processos</h2><p>Distribuição por período de cadastro</p></div><TrendingUp size={19}/></div>
-          <div className="ft-glass-bars" role="group" aria-label="Barras do gráfico de processos">
-            {chart.map((bar,i)=>{const height=chart.every(p=>p.value===0)?0:Math.round(100*bar.value/Math.max(...chart.map(p=>p.value),1));return <button type="button" className="ft-glass-bar-unit" key={i} aria-label={bar.label+': '+bar.value+' processos'} title={bar.label+': '+bar.value+' processos'} onClick={()=>setSelectedChartBar(i)}><span className="ft-glass-bar-track"><span className={i===(selectedChartBar??chart.length-1)?'ft-glass-bar ft-glass-bar-active':'ft-glass-bar'} style={{height:height+'%'}}/></span><span className="ft-glass-axis">{bar.label}</span></button>;})}
-          </div>
-          <p className="ft-glass-foot">{chart.length?chart[selectedChartBar??chart.length-1].label+': '+chart[selectedChartBar??chart.length-1].value+' processos':'Sem dados disponíveis'} · Selecione uma barra para consultar</p>
-        </section>
         <section {...cardColorProps('panel-today')} className="ft-glass-card ft-glass-today ft-dashboard-color-card">
           <div className="ft-glass-title"><div><h2>Prioridades de hoje</h2><p>SLA das tarefas ativas</p></div><Clock size={19}/></div>
           {urgentTasks.length===0?<p className="ft-glass-empty">Nenhum processo urgente no momento.</p>:urgentTasks.slice(0,4).map(task=><button key={task.id} type="button" onClick={()=>onOpenTask(task)} className="ft-glass-activity"><span className="ft-glass-activity-indicator"/><span><strong>{task.taskName?taskNameWithSale(task):task.processNumber}</strong><small>{task.processNumber} · {calculateProcessSLA(task,stages,now).isOverdue?'Vencido':'Prazo próximo'}</small></span><ArrowRight size={15}/></button>)}
