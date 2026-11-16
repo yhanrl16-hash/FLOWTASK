@@ -49,7 +49,8 @@ assert.ok(!generated.some(p=>p.id==='review-pending:doc:doc-3'),'Documento confo
 assert.ok(!generated.some(p=>p.id==='review-pending:block:06'),'Bloqueio conferido não cria pendência');
 assert.equal(open[0].deadline,task.currentStageDeadlineAt);
 assert.equal(synchronizeReviewPendings({...task,pendings:generated},review,stamp).length,generated.length,'Não duplicar pendências em salvamentos subsequentes');
-assert.equal(pendingsWithSavedReview(task).length,generated.length,'Exibir pendências até de revisões antigas sem registro sincronizado');
+assert.equal(pendingsWithSavedReview(task).length,task.pendings.length,'Sem Salvar Revisão não criar pendências a partir de dados antigos');
+assert.equal(pendingsWithSavedReview({...task,pendings:generated}).length,generated.length,'Após Salvar Revisão mostrar os registros persistidos');
 assert.equal(pendingsWithSavedReview({...task,adminCancellationData:{}} as ProcessTask).length,1,'Não gerar pendências antes da primeira revisão salva');
 assert.ok(getReviewRequirements(task,review).some(r=>r.description.includes('Conferência')));
 
@@ -95,7 +96,7 @@ assert.equal((summary.match(/<Pencil/g)||[]).length,1,'Há somente um ícone de 
 assert.ok(summary.includes('aria-label="Editar todas as informações do resumo"'));
 assert.ok(summary.includes('<ProcessClientTab task={task} showCustomFields={false}/>'),'Remover lápis individuais do resumo cadastral');
 assert.ok(!summary.includes('onSaveField='),'Remover lápis por campo na seção de dados específicos');
-assert.ok(modal.includes('pendings:synchronizeReviewPendings'),'Pendências sincronizadas junto com o salvamento da revisão');
+assert.ok(modal.includes('savedFromReview&&adminCancellationData.conferenceData'),'Somente Salvar Revisão pode sincronizar pendências');
 assert.ok(modal.includes('visiblePendings.map'),'Pendências salvas/derivadas exibidas na aba correspondente');
 assert.ok(admin.includes("handleToggleRuleNotApplicable"),'Pode dispensar regras não aplicáveis');
 assert.ok(admin.includes("handleToggleBlockNotApplicable"),'Pode dispensar verificações não aplicáveis');
