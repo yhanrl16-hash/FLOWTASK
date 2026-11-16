@@ -30,13 +30,18 @@ export function processFieldGroup(label:string):ProcessFieldGroup{
 const summaryGroups:ProcessFieldGroup[]=['clientName','clientId','enterprise','loteamento','property','quadra','lote','company'];
 
 export function getProcessSummaryFallback(fields?:Record<string,string>,labels?:Record<string,string>){
- const result:Partial<Record<Exclude<ProcessFieldGroup,null>,string>>={};
+ const grouped=new Map<Exclude<ProcessFieldGroup,null>,string[]>();
  for(const [key,value] of Object.entries(fields||{})){
   const group=processFieldGroup(labels?.[key]||key);
-  if(!group||!value?.trim()||result[group])continue;
-  result[group]=repairTextEncoding(value).trim();
+  const clean=repairTextEncoding(value||'').trim();
+  if(!group||!clean)continue;
+  const values=grouped.get(group)||[];
+  if(!values.some(item=>normalizeProcessFieldLabel(item)===normalizeProcessFieldLabel(clean)))values.push(clean);
+  grouped.set(group,values);
  }
- return result;
+ return Object.fromEntries([...grouped].map(([group,values])=>[
+  group,values.length>1?'Divergência nos dados importados: '+values.join(' | '):values[0]
+ ])) as Partial<Record<Exclude<ProcessFieldGroup,null>,string>>;
 }
 
 export function getUniqueProcessCustomFields(fields?:Record<string,string>,labels?:Record<string,string>):DisplayField[]{
