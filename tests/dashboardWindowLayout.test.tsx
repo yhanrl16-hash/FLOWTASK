@@ -48,7 +48,8 @@ for(const id of [
  'section-categories-status','section-categories','section-status','section-risk-volume',
  'operational-heatmap','operational-stalled','operational-rework','attention','volume','productivity'
 ])assert.ok(ids.includes(id),'Grupo sem movimentação: '+id);
-assert.match(html,/Exibir ícones de movimentação das janelas/);
+assert.doesNotMatch(html,/Exibir ícones de movimentação das janelas/,
+ 'A opção não deve ocupar espaço no conteúdo da Dashboard');
 const nonAdmin=renderToStaticMarkup(<DashboardView tasks={[]} stages={[]} users={[]}
  now={new Date('2026-11-16T12:00:00.000Z')} onOpenTask={()=>{}} onNavigateToFilter={()=>{}}/>);
 assert.doesNotMatch(nonAdmin,/Exibir ícones de movimentação das janelas/);
@@ -64,4 +65,14 @@ const rules=readFileSync('firestore.rules','utf8');
 assert.match(rules,/match \/flowtaskSettings\/dashboardLayout \{\s*allow read: if active\(\);\s*allow create,update: if admin\(\)/);
 const app=readFileSync('src/App.tsx','utf8');
 assert.ok(app.includes("isDashboardAdmin={currentUser.role === 'Administrador'}"));
+assert.match(app,/showMoveControls=\{dashboardMoveControls\}/,'O Dashboard recebe preferência externa controlada');
+assert.match(app,/title="Configurações da Dashboard"/,'A configuração fica no painel da engrenagem');
+assert.match(app,/checked=\{dashboardMoveControls\}/,'A configuração é um checkbox controlado');
+assert.match(app,/setDashboardMoveControls\(event.target.checked\)/,'A configuração pode ser alterada');
+assert.match(app,/dashboardSettingsOpen && currentView==='dashboard' && currentUser.role==='Administrador'/,
+ 'Somente o administrador pode editar os controles');
+const heading=readFileSync('src/components/NavigationPageHeader.tsx','utf8');
+assert.match(heading,/view==='dashboard'&&isAdmin&&onOpenDashboardSettings/,
+ 'A engrenagem só oferece a opção na Dashboard para administradores');
+
 console.log('Dashboard: setas de subir/descer em grade, 27 cartões, cadeados, permissões e posições fixas OK.');

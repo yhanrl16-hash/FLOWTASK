@@ -6,7 +6,7 @@ import type {SimulationTab} from '../utils/simulationNavigation';
 import {resolveNavigationHeading} from '../utils/navigationHeader';
 import {contextualSettingsForView} from '../utils/contextualSettings';
 
-export function NavigationPageHeader({view,dashboardTab,calendarTab,simulationTab,settingsTab,parameterSection,isAdmin=false,onOpenSettings}:{ 
+export function NavigationPageHeader({view,dashboardTab,calendarTab,simulationTab,settingsTab,parameterSection,isAdmin=false,onOpenSettings,onOpenDashboardSettings}:{ 
  view:NavView;
  dashboardTab?:'overview'|'reports';
  calendarTab:'calendar'|'notes';
@@ -15,6 +15,7 @@ export function NavigationPageHeader({view,dashboardTab,calendarTab,simulationTa
  parameterSection:ParameterSection;
  isAdmin?:boolean;
  onOpenSettings?:(section:ParameterSection)=>void;
+ onOpenDashboardSettings?:()=>void;
 }){
  const heading=resolveNavigationHeading(view,{dashboardTab,calendarTab,simulationTab,settingsTab,parameterSection});
  const [open,setOpen]=useState(false);
@@ -58,6 +59,13 @@ export function NavigationPageHeader({view,dashboardTab,calendarTab,simulationTa
       {open&&<div id="ft-contextual-settings-menu" role="menu" aria-label={`Configurações relacionadas a ${heading.title}`}
        className="absolute right-0 top-full z-50 mt-2 max-h-[65vh] w-[min(20rem,calc(100vw-3rem))] overflow-y-auto rounded-xl border border-cyan-400/40 bg-slate-950 p-2 text-slate-100 shadow-2xl">
        <p className="px-3 py-2 text-xs text-slate-300">Configurações desta aba</p>
+       {view==='dashboard'&&isAdmin&&onOpenDashboardSettings&&
+        <button type="button" role="menuitem"
+         onClick={()=>{setOpen(false);onOpenDashboardSettings();}}
+         className="block w-full rounded-lg px-3 py-2.5 text-left hover:bg-slate-800 focus-visible:outline focus-visible:outline-2 focus-visible:outline-cyan-300">
+         <span className="block text-sm font-semibold text-cyan-100">Organização da Dashboard</span>
+         <span className="mt-1 block text-xs leading-relaxed text-slate-300">Exibir ou ocultar os ícones de movimentação das janelas.</span>
+        </button>}
        {sections.map(section=><button key={section.id} type="button" role="menuitem"
         onClick={()=>{setOpen(false);onOpenSettings(section.id);}}
         className="block w-full rounded-lg px-3 py-2.5 text-left hover:bg-slate-800 focus-visible:outline focus-visible:outline-2 focus-visible:outline-cyan-300">

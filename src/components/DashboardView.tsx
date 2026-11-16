@@ -46,6 +46,7 @@ interface DashboardViewProps {
   onRestoreMockTasks?: () => void;
   currentUserId?:string;
   isDashboardAdmin?:boolean;
+  showMoveControls?:boolean;
 }
 
 export const DashboardView: React.FC<DashboardViewProps> = ({
@@ -60,9 +61,9 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
   onRestoreMockTasks,
   currentUserId='',
   isDashboardAdmin=false,
+  showMoveControls=true,
 }) => {
   const dashboardRootRef=React.useRef<HTMLDivElement>(null);
-  const [showMoveControls,setShowMoveControls]=useState(true);
   const [period,setPeriod] = useState<'week'|'month'|'year'>('month');
   const [cardColors,setCardColors] = useState<DashboardCardColors>(loadDashboardCardColors);
   const [showCardColorEditor,setShowCardColorEditor] = useState(false);
@@ -264,10 +265,6 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
   return (
     <div ref={dashboardRootRef} className="ft-glass-dashboard ft-theme-dashboard flex flex-col gap-6 pb-12">
       <DashboardWindowLayout rootRef={dashboardRootRef} isAdmin={isDashboardAdmin} userId={currentUserId} showControls={showMoveControls}/>
-      {isDashboardAdmin&&<div aria-label="Configuração de movimentação de janelas" style={{order:-200}} className="rounded-xl border border-cyan-400/40 bg-slate-950/85 p-3 text-white">
-        <label className="inline-flex cursor-pointer items-center gap-2 text-sm font-semibold"><input type="checkbox" checked={showMoveControls} onChange={e=>setShowMoveControls(e.target.checked)}/> Exibir ícones de movimentação das janelas</label>
-        <p className="mt-1 text-xs text-slate-300">Use as setas ↑ e ↓ para trocar janelas entre posições fixas da mesma linha ou grupo. O cadeado impede alterações. O layout é compartilhado com todos os usuários.</p>
-      </div>}
       <section data-dashboard-window="panel-chart" className="ft-glass-welcome-chart" aria-label="Evolução de novos processos">
                 <section {...cardColorProps('panel-chart')} className="ft-glass-card ft-glass-productivity ft-dashboard-color-card" aria-label="Gráfico de processos cadastrados">
                   <div className="ft-glass-title"><div><h2>Novos processos</h2><p>Distribuição por período de cadastro</p></div><div className="flex items-center gap-2"><div className="ft-glass-period" role="group" aria-label="Tipo de gráfico"><button type="button" aria-pressed={chartMode==='bars'} onClick={()=>setChartMode('bars')}>Barras</button><button type="button" aria-pressed={chartMode==='line'} onClick={()=>setChartMode('line')}>Linhas</button></div><TrendingUp size={19}/></div></div>
