@@ -11,7 +11,7 @@ export function registeredProcessFolder(task:Pick<ProcessTask,'customFields'|'cu
  }
  return '';
 }
-export function formatApprovalProcessSummary(task:Pick<ProcessTask,'id'|'category'|'priority'|'clientId'|'clientName'|'quadra'|'lote'|'loteamento'|'enterprise'|'customFields'|'customFieldLabels'>):string{
+export function formatApprovalProcessSummary(task:Pick<ProcessTask,'id'|'category'|'priority'|'clientId'|'clientName'|'quadra'|'lote'|'loteamento'|'enterprise'|'customFields'|'customFieldLabels'|'comments'>):string{
  const priority=task.priority==='normal'?'NORMAL':task.priority==='baixa'?'BAIXA':task.priority==='alta'?'ALTA':task.priority==='urgente'?'URGENTE':'NÃO INFORMADA';
  const fields=[
   task.clientId? 'ID: '+upper(task.clientId):'ID NÃO INFORMADO',
