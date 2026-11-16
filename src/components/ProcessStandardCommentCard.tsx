@@ -13,6 +13,7 @@ import type {AmountOrigin} from '../utils/financialAmountNavigation';
 
 type Props={
  task:ProcessTask;
+ purpose?:'standard'|'capys';
  currentUser?:User;
  onInsertCommentIntoTask?:(commentText:string)=>void;
  /** Compatibilidade: comentários automáticos já não são personalizados localmente. */
@@ -25,7 +26,7 @@ const originName:Record<CommentOrigin,string>={
 };
 /** Sem fonte paralela de dados: só cadastro, lançamentos e modelo nas Configurações. */
 export const ProcessStandardCommentCard:React.FC<Props>=({
- task,onInsertCommentIntoTask,onNavigateToSource
+ task,purpose='standard',onInsertCommentIntoTask,onNavigateToSource
 })=>{
  const [model,setModel]=useState('process');
  const [copied,setCopied]=useState(false);
@@ -61,20 +62,20 @@ export const ProcessStandardCommentCard:React.FC<Props>=({
  };
  return <section aria-label="Comentários gerados dos dados do processo" className="overflow-hidden rounded-xl border border-slate-300 bg-white shadow-sm">
   <div className="flex flex-wrap items-center justify-between gap-2 bg-gradient-to-r from-slate-950 to-indigo-950 px-4 py-4 text-white">
-   <div><h3 className="flex items-center gap-2 text-sm font-bold"><FileCheck2 className="h-4 w-4 text-emerald-300"/> Comentários vinculados ao processo</h3>
-    <p className="mt-1 text-xs text-indigo-100">Prévia gerada pelos dados atuais do cadastro, finanças, pagamentos e modelos configurados. Nenhum valor é digitado novamente aqui.</p>
+   <div><h3 className="flex items-center gap-2 text-sm font-bold"><FileCheck2 className="h-4 w-4 text-emerald-300"/> {purpose==='capys'?'Comentário oficial do processo — sugestão para CAPYS':'Comentários vinculados ao processo'}</h3>
+    <p className="mt-1 text-xs text-indigo-100">{purpose==='capys'?'Copie este texto para o CAPYS. Ele utiliza exatamente o mesmo comentário oficial gerado para este processo, sem criar uma versão diferente.':'Prévia gerada pelos dados atuais do cadastro, finanças, pagamentos e modelos configurados. Nenhum valor é digitado novamente aqui.'}</p>
    </div>
    <span className="inline-flex items-center gap-1 rounded-lg border border-emerald-400/40 bg-emerald-500/20 px-2.5 py-1.5 text-xs font-bold text-emerald-100"><ShieldCheck className="h-4 w-4"/> Fonte única: processo</span>
   </div>
   <div className="space-y-3 border-b border-slate-200 p-4">
-   <label className="block text-xs font-bold text-slate-800">Modelo de comentário
+   {purpose==='capys'?<p className="rounded-lg border border-cyan-200 bg-cyan-50 px-3 py-2 text-xs font-semibold text-cyan-950">Origem única: Comentário Oficial do Processo. Não edite nem reescreva o texto no CAPYS; utilize a cópia integral abaixo.</p>:<label className="block text-xs font-bold text-slate-800">Modelo de comentário
     <SearchableSelect id="comment-model-select" className="mt-1 w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900"
       value={model} onChange={event=>select(event.target.value)}>
      <option value="process">Comentário oficial do processo</option>
      <option value="payment">Pagamento / tesouraria</option>
      {FINANCIAL_COMMENT_TEMPLATES.map(item=><option key={item.id} value={'financial:'+item.id}>{item.title}</option>)}
     </SearchableSelect>
-   </label>
+   </label>}
    <div className="flex flex-wrap items-center gap-2 text-xs text-slate-700">
     <Coins className="h-4 w-4 text-indigo-700"/>
     <span>Processo <strong>{task.processNumber}</strong> · {task.category} · Titular {task.clientName||'não informado'}</span>
