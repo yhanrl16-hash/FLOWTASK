@@ -7,8 +7,8 @@ export type ProcessFieldGroup=
 export type DisplayField={key:string;label:string;value:string};
 
 export const normalizeProcessFieldLabel=(value:string)=>repairTextEncoding(value)
- .trim().normalize('NFD').replace(/[\\u0300-\\u036f]/g,'')
- .toUpperCase().replace(/[^A-Z0-9]+/g,' ').trim().replace(/\\s+/g,' ');
+ .trim().normalize('NFD').replace(/[\u0300-\u036f]/g,'')
+ .toUpperCase().replace(/[^A-Z0-9]+/g,' ').trim().replace(/\s+/g,' ');
 
 export function processFieldGroup(label:string):ProcessFieldGroup{
  const n=normalizeProcessFieldLabel(label);
