@@ -298,7 +298,7 @@ export const CancelamentoAdminTab: React.FC<CancelamentoAdminTabProps> = ({
   const [iptuOriginalPeriodAsOf,setIptuOriginalPeriodAsOf]=useSessionDraftState<string>(userId,draftScope,'iptuOriginalPeriodAsOf',initial?.iptuOriginalPeriodAsOf||'');
   const [saleDate,setSaleDate]=useSessionDraftState<string>(userId,draftScope,'saleDate',normalizeSaleDate(initial?.saleDate || task.customFields?.['Data da venda']));
   const [calculationDate, setCalculationDate] = useSessionDraftState<string>(userId,draftScope,'calculationDate',
-    initial.calculationDate || ''
+    task.processCalculationDate || initial.calculationDate || task.openedAt?.slice(0,10) || ''
   );
 
   // Estados para Comentário Oficial de Cancelamento (Inadimplência)
@@ -652,7 +652,7 @@ export const CancelamentoAdminTab: React.FC<CancelamentoAdminTabProps> = ({
       iptuOriginalPeriodAmount,iptuOriginalPeriodAsOf,saleDate,calculationDate,
       forwardingStatusText,
     };
-    const confirmed=await onUpdateAdminCancellation(data, { sublote, paymentAllocations, ...legacyProvisionedPayment(paymentAllocations) });
+    const confirmed=await onUpdateAdminCancellation(data, { processCalculationDate: calculationDate, sublote, paymentAllocations, ...legacyProvisionedPayment(paymentAllocations) });
     if(!confirmed){setSaveAdminError('O Firestore não confirmou os dados administrativos. As alterações continuam neste formulário. Confira o aviso de sincronização.');return;}
     clearSessionDraftScope(userId,draftScope);
     setSavedSuccess(true);
