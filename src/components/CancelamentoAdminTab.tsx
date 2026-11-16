@@ -80,6 +80,7 @@ export const DEFAULT_CONFERENCE_DOCUMENTS: AdminConferenceDocumentItem[] = [
   { id: 'doc-10', name: 'Notificação extrajudicial e retorno do cartório (certidão).', checked: false },
   { id: 'doc-11', name: 'Extrato de IPTU ou Certidão Negativa.', checked: false },
   { id: 'doc-12', name: 'Termo de rescisão contratual.', checked: false },
+  { id: 'doc-13', name: 'Comentário do CAPYS (igual ao Comentário Oficial do Processo).', checked: false },
 ];
 
 export const DEFAULT_CONFERENCE_RULES: AdminConferenceRuleItem[] = [
@@ -366,7 +367,9 @@ export const CancelamentoAdminTab: React.FC<CancelamentoAdminTabProps> = ({
   // Conferência do Processo de Cancelamento Administrativo
   const [conferenceDocs, setConferenceDocs] = useSessionDraftState<AdminConferenceDocumentItem[]>(userId,draftScope,'conferenceDocs',() => {
     if (initial.conferenceData?.documents && initial.conferenceData.documents.length > 0) {
-      return initial.conferenceData.documents.map(doc => doc.id === 'doc-10' ? {...doc,name:'Notificação extrajudicial e retorno do cartório (certidão).'} : doc);
+      const saved=initial.conferenceData.documents.map(doc => doc.id === 'doc-10' ? {...doc,name:'Notificação extrajudicial e retorno do cartório (certidão).'} : doc);
+      if(!saved.some(doc=>doc.id==='doc-13'))saved.push({id:'doc-13',name:'Comentário do CAPYS (igual ao Comentário Oficial do Processo).',checked:false});
+      return saved;
     }
     return DEFAULT_CONFERENCE_DOCUMENTS;
   });
