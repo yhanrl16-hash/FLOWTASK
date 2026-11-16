@@ -6,7 +6,7 @@ export function normalizeSlaWorkSchedule(value:unknown):SlaWorkSchedule{
  if(!value||typeof value!=='object')return DEFAULT_SLA_WORK_SCHEDULE;
  const raw=value as Partial<SlaWorkSchedule>;
  const workingDays=Array.isArray(raw.workingDays)?[...new Set(raw.workingDays.filter((d):d is number=>Number.isInteger(d)&&d>=0&&d<=6))]:[];
- const intervals=Array.isArray(raw.intervals)?raw.intervals.filter((v):v is {start:string;end:string}=>!!v&&typeof v.start==='string'&&typeof v.end==='string'&&/^([01]\d|2[0-3]):[0-5]\d$/.test(v.start)&&/^([01]\d|2[0-3]):[0-5]\d$/.test(v.end)&&v.start<v.end).sort((a,b)=>a.start.localeCompare(b.start)).slice(0,4):[];
+ const intervals=Array.isArray(raw.intervals)?raw.intervals.filter((v):v is {start:string;end:string}=>!!v&&typeof v.start==='string'&&typeof v.end==='string'&&/^(?:([01]\d|2[0-3]):[0-5]\d|24:00)$/.test(v.start)&&/^(?:([01]\d|2[0-3]):[0-5]\d|24:00)$/.test(v.end)&&v.start<v.end).sort((a,b)=>a.start.localeCompare(b.start)).slice(0,4):[];
  if(!workingDays.length||!intervals.length||intervals.some((v,i)=>i>0&&v.start<intervals[i-1].end))return DEFAULT_SLA_WORK_SCHEDULE;
  return {workingDays,intervals};
 }
