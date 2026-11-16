@@ -28,10 +28,10 @@ export function ProcessClientTab({task,onOpenEdit,onSaveCustomField,showCustomFi
  const cells:Cell[]=[
   {title:'Nome do titular',value:mergeValue(task.clientName,imported.clientName)},
   {title:'ID do cliente',value:mergeValue(task.clientId,imported.clientId)},
-  {title:'Empreendimento / Obra',value:mergeValue(task.enterprise,imported.enterprise)},
-  {title:'Loteamento',value:mergeValue(task.loteamento,imported.loteamento)},
   {title:'Identificação do imóvel',value:propertyValue},
   ...(task.sublote?.trim()?[{title:'Sublote / Etapa',value:task.sublote}]:[]),
+  {title:'Loteamento',value:mergeValue(task.loteamento,imported.loteamento)},
+  {title:'Empreendimento / Obra',value:mergeValue(task.enterprise,imported.enterprise)},
   {title:'SPE / Incorporadora',value:mergeValue(task.companySpe,imported.company)}
  ];
  return <section className="space-y-6" aria-label="Resumo e dados completos do cliente e do imóvel">
