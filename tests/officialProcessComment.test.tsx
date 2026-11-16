@@ -43,7 +43,7 @@ const noIptuComment=generateOfficialAdministrativeComment({
  ...admin,
  adminCancellationData:{...admin.adminCancellationData,iptuPendingAmount:0,iptuAndWasteTotalAmount:0,iptuRevenueItems:[]}
 } as ProcessTask);
-assert.match(noIptuComment,/PARA ESSE DISTRATO NÃO HÁ IPTU EM ABERTO\\./,'Informar explicitamente quando não houver IPTU em aberto');
+assert.match(noIptuComment,/PARA ESSE DISTRATO NÃO HÁ IPTU EM ABERTO\./,'Informar explicitamente quando não houver IPTU em aberto');
 
 
 // Cadastro novo: a presença de data não significa que a foto está anexada ao sistema.
