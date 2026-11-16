@@ -17,7 +17,7 @@ import {
   Briefcase,
   ChevronRight,
 } from 'lucide-react';
-import { SettlementAgreementData, ProcessTask, BankAccountDetails } from '../types';
+import { SettlementAgreementData, ProcessTask, BankAccountDetails, User } from '../types';
 import { calculateInstallmentsSchedule, formatBRL } from '../utils/processCalculations';
 import { ProcessStandardCommentCard } from './ProcessStandardCommentCard';
 
@@ -29,6 +29,8 @@ interface AcordoJuridicoTabProps {
   ) => void;
   canEdit?: boolean;
   onInsertCommentIntoTask?: (commentText: string) => void;
+  onSaveCustomComment?: (updatedTask:ProcessTask)=>boolean|void;
+  commentEditorUser?: User;
 }
 
 export const AcordoJuridicoTab: React.FC<AcordoJuridicoTabProps> = ({
@@ -36,6 +38,8 @@ export const AcordoJuridicoTab: React.FC<AcordoJuridicoTabProps> = ({
   onUpdateAgreement,
   canEdit = true,
   onInsertCommentIntoTask,
+  onSaveCustomComment,
+  commentEditorUser,
 }) => {
   const initial = task.agreementData || {
     agreementAmount: 120000,
@@ -1294,6 +1298,7 @@ export const AcordoJuridicoTab: React.FC<AcordoJuridicoTabProps> = ({
           },
         }}
         onInsertCommentIntoTask={onInsertCommentIntoTask}
+        currentUser={commentEditorUser} onSaveCustomComment={onSaveCustomComment}
       />
     </div>
   );
