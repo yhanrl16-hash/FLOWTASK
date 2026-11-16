@@ -165,7 +165,7 @@ const longCard=renderToStaticMarkup(<NoteCard note={{...editedNote,content:longB
 assert.match(longCard,/ft-note-long/);
 assert.match(longCard,/ft-note-continuation/);
 assert.match(longCard,/Linha 0[\s\S]*Linha 29/);
-assert.match(longCard,/Editar texto/);
+assert.match(longCard,/aria-label="Clique para editar o conteúdo da nota"/,'Clique no texto substitui o botão extra de edição');
 assert.doesNotMatch(mosaicCss,/column-span:\s*all/);
 assert.match(mosaicCss,/\.ft-note-tile-wide \{ grid-column:span 2;/);
 assert.match(mosaicCss,/columns: 2 14rem/);
