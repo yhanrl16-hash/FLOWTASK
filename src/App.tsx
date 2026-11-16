@@ -193,6 +193,8 @@ export function App() {
   const [currentView, setCurrentView] = useSessionDraftState<NavView>(currentUser.id,'app-navigation','currentView','dashboard');
   // Somente estado de navegação; Dashboard e Relatórios continuam usando tasks/stages canônicos.
   const [dashboardTab,setDashboardTab]=useSessionDraftState<'overview'|'reports'>(currentUser.id,'app-navigation','dashboardTab','overview');
+  const [dashboardMoveControls,setDashboardMoveControls]=useSessionDraftState<boolean>(currentUser.id,'dashboard-layout','showMoveControls',true);
+  const [dashboardSettingsOpen,setDashboardSettingsOpen]=useState(false);
   const [reportsVisited,setReportsVisited]=useState(false);
   useEffect(()=>{
     if(currentView==='reports'){
@@ -1526,8 +1528,14 @@ export function App() {
             simulationTab={resolveSimulationTab(currentView,simulationTab)}
             settingsTab={settingsTab} parameterSection={parameterSection}
             isAdmin={currentUser.role==='Administrador'}
+            onOpenDashboardSettings={()=>{
+              if(currentUser.role!=='Administrador'||currentView!=='dashboard')return;
+              setInlineSettingsOpen(false);
+              setDashboardSettingsOpen(true);
+            }}
             onOpenSettings={(section)=>{
               // Keep the operational tab and its filters mounted; only open its editor in place.
+              setDashboardSettingsOpen(false);
               setSettingsTab('parameters');
               setParameterSection(section);
               setInlineSettingsOpen(true);
@@ -1565,6 +1573,7 @@ export function App() {
                 <DashboardView
                   currentUserId={currentUser.id}
                   isDashboardAdmin={currentUser.role === 'Administrador'}
+                  showMoveControls={dashboardMoveControls}
                   tasks={tasks}
                   stages={stages}
                   users={users}
@@ -1742,6 +1751,30 @@ export function App() {
           </div>
         </main>
       </div>
+
+      {dashboardSettingsOpen && currentView==='dashboard' && currentUser.role==='Administrador' && (
+        <ContextualSettingsDrawer
+          title="Configurações da Dashboard"
+          onClose={()=>setDashboardSettingsOpen(false)}
+        >
+          <section aria-label="Organização da Dashboard" className="rounded-xl border border-slate-600 bg-slate-800 text-white">
+            <label htmlFor="dashboard-move-controls-setting"
+              className="flex cursor-pointer items-center justify-between gap-4 px-4 py-4 sm:px-5">
+              <span className="min-w-0">
+                <span className="block text-sm font-semibold text-white">Exibir ícones de movimentação das janelas</span>
+                <span className="mt-1 block text-xs leading-relaxed text-slate-300">
+                  Mostra as setas de subir e descer e os cadeados para organizar as janelas em posições fixas. Somente administradores podem alterar o layout.
+                </span>
+              </span>
+              <input id="dashboard-move-controls-setting" type="checkbox"
+                checked={dashboardMoveControls}
+                onChange={event=>setDashboardMoveControls(event.target.checked)}
+                className="h-5 w-5 shrink-0 cursor-pointer accent-cyan-400"
+              />
+            </label>
+          </section>
+        </ContextualSettingsDrawer>
+      )}
 
       {inlineSettingsOpen && !(['advanced_settings','rules_config','accounts','stage_config'] as NavView[]).includes(currentView) && (
         <ContextualSettingsDrawer
