@@ -1,7 +1,7 @@
 import {repairTextEncoding} from './textEncoding';
 
 export type ProcessFieldGroup=
- |'clientName'|'clientId'|'enterprise'|'loteamento'|'property'|'company'
+ |'clientName'|'clientId'|'enterprise'|'loteamento'|'property'|'quadra'|'lote'|'company'
  |'companyCode'|'sale'|'key'|'city'|null;
 
 export type DisplayField={key:string;label:string;value:string};
@@ -16,7 +16,9 @@ export function processFieldGroup(label:string):ProcessFieldGroup{
  if(/^(ID DO CLIENTE|ID CLIENTE|COD CLIENTE|CODIGO CLIENTE|COD CLIENTE)$/.test(n))return 'clientId';
  if(/^(EMPREENDIMENTO OBRA|EMPREENDIMENTO|OBRA|COD OBRA|CODIGO OBRA)$/.test(n))return 'enterprise';
  if(/^LOTEAMENTO( CADASTRADO)?$/.test(n))return 'loteamento';
- if(/^(IDENTIFICACAO DO IMOVEL|IDENTIFICADOR|QUADRA E LOTE|QUADRA|LOTE)$/.test(n))return 'property';
+ if(/^(IDENTIFICACAO DO IMOVEL|IDENTIFICADOR|QUADRA E LOTE)$/.test(n))return 'property';
+ if(n==='QUADRA')return 'quadra';
+ if(n==='LOTE')return 'lote';
  if(/^(EMPRESA|EMPRESA SPE|SPE INCORPORADORA|INCORPORADORA)$/.test(n))return 'company';
  if(/^COD(?:IGO)? EMPRESA(?: 2)?$/.test(n))return 'companyCode';
  if(/^(VENDA|NUMERO DA VENDA|NUMERO VENDA)$/.test(n))return 'sale';
@@ -25,7 +27,7 @@ export function processFieldGroup(label:string):ProcessFieldGroup{
  return null;
 }
 
-const summaryGroups:ProcessFieldGroup[]=['clientName','clientId','enterprise','loteamento','property','company'];
+const summaryGroups:ProcessFieldGroup[]=['clientName','clientId','enterprise','loteamento','property','quadra','lote','company'];
 
 export function getProcessSummaryFallback(fields?:Record<string,string>,labels?:Record<string,string>){
  const result:Partial<Record<Exclude<ProcessFieldGroup,null>,string>>={};
