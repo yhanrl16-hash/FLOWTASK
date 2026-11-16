@@ -1,3 +1,4 @@
+import {addWorkingMs} from '../utils/slaWorkSchedule';
 import {CsvColumnMappingPreview} from './CsvColumnMappingPreview';
 import {decodeCsvBytes,readAdministrativeCsv,csvHeaderCandidates} from '../utils/administrativeCsv';
 import {completeProcessRecord} from '../utils/processCompletion';
@@ -391,7 +392,7 @@ export const NewProcessModal: React.FC<NewProcessModalProps> = ({
     setFormError(null);
 
     const nowIso = new Date().toISOString();
-    const deadline48hIso = new Date(Date.now() + 48 * 3600 * 1000).toISOString();
+    const deadline48hIso = addWorkingMs(new Date(nowIso),48*60*60*1000).toISOString();
     const stageObj = stages.find((s) => s.id === currentStageId);
 
     // Monta Dados da Tela de Distrato
