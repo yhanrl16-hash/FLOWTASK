@@ -1,4 +1,5 @@
 import React,{useState} from 'react';
+import {HoloGlobe} from './holograms/HoloGlobe';
 import {strongUsernamePassword} from '../utils/usernameCredentials';
 
 /** The Firebase rules deny data access until the backend clears the initial-password claim. */
