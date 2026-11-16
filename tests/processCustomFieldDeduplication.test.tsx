@@ -59,7 +59,7 @@ const task={
 const html=renderToStaticMarkup(<ProcessClientTab task={task}/>);
 for(const value of ['LAURIANO CARDOSO PIMENTA','221357','B1E02','JARDIM DOS IPES (B1)','QUADRA 14 E LOTE 19','B1 EMPREENDIMENTOS IMOBILIARIOS LTDA','2288','Araporã','85','B1E022288']){
  const escaped=value.replace(/[.*+?^${}()|[\]\\]/g,'\\$&');
- const count=(html.match(new RegExp(escaped,'g'))||[]).length;
+ const count=(html.match(new RegExp('(?<![A-Z0-9])'+escaped+'(?![A-Z0-9])','g'))||[]).length;
  assert.equal(count,1,'O dado importado '+value+' deve aparecer uma única vez, inclusive no resumo canônico');
 }
 assert.ok(html.includes('VISTORIA COM FOTO'),'Campos específicos distintos continuam visíveis');
