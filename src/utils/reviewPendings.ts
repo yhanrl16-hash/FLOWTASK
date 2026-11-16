@@ -64,6 +64,7 @@ export function resolveReviewPendingInConference(
   return {
     ...conference,
     resolvedPendingIds:[...new Set([...(conference.resolvedPendingIds||[]),pendingIdValue])],
+    reopenedPendingIds:(conference.reopenedPendingIds||[]).filter(id=>id!==pendingIdValue),
   };
 }
 
@@ -74,6 +75,7 @@ export function synchronizeReviewPendings(
 ):PendingItem[]{
   const existing=task.pendings||[];
   const saved=new Map(existing.map(item=>[item.id,item]));
+  const reopened=new Set(conference.reopenedPendingIds||[]);
   const idSet=new Set<string>();
   const mapped:PendingItem[]=[];
   const deadline=task.currentStageDeadlineAt&&Number.isFinite(Date.parse(task.currentStageDeadlineAt))
@@ -84,6 +86,7 @@ export function synchronizeReviewPendings(
     const prior=saved.get(requirement.id);
     if(!prior&&(requirement.done||requirement.waived))continue;
     const status=requirement.waived?'cancelada':requirement.done?'concluida':
+      reopened.has(requirement.id)?'pendente':
       !prior||prior.status==='cancelada'?'pendente':prior.status;
     mapped.push({
       ...(prior||{
