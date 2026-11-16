@@ -58,7 +58,7 @@ const expired=row('expired','review',{currentStageStartedAt:past});
 const paused=row('paused','review',{currentStageStartedAt:past,
  slaPause:{pausedAt:'2026-11-03T07:00:00.000Z',totalPausedMs:0}});
 const latePaused=row('late-paused','review',{currentStageStartedAt:past,
- slaPause:{pausedAt:'2026-11-09T08:00:00.000Z',totalPausedMs:0}});
+ slaPause:{pausedAt:'2026-11-09T14:00:00.000Z',totalPausedMs:0}});
 const exempt=row('exempt','final',{currentStageStartedAt:past});
 assert.equal(isProcessOverdue(expired,stages,now),true);
 assert.equal(isProcessOverdue(paused,stages,now),false,'Pausa anterior ao vencimento não pode gerar alerta falso');
