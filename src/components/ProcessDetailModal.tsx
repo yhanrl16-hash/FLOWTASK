@@ -55,6 +55,8 @@ import {
   Printer,
   Copy,
   Check,
+  ArrowUp,
+  ArrowDown,
 } from 'lucide-react';
 import {
   ProcessTask,
@@ -147,6 +149,7 @@ export const ProcessDetailModal: React.FC<ProcessDetailModalProps> = ({
     | 'pagamento'
     | 'historico'
   >(currentUser.id,draftScope,'activeTab',task.category === 'Acordo Jurídico' ? 'acordo' : 'admin');
+  const [summaryGroupOrder,setSummaryGroupOrder]=useSessionDraftState<string[]>(currentUser.id,draftScope,'summaryGroupOrder',['sla','client','overview']);
   // Keep older per-user session tabs usable after the layout consolidation.
   // No task data or user drafts are rewritten by this display-only mapping.
   const visibleTab=activeTab==='cliente'?'resumo':activeTab==='historico'?'etapas':
@@ -952,7 +955,95 @@ export const ProcessDetailModal: React.FC<ProcessDetailModalProps> = ({
         )}
         {task.remittances?.length?<details className="mx-4 mt-3 rounded-lg border border-purple-200 bg-purple-50 p-3 text-xs"><summary className="cursor-pointer font-bold text-purple-950">Demandas encaminhadas ({task.remittances.length})</summary><ul className="mt-2 space-y-2">{task.remittances.map(row=><li key={row.id} className="rounded border bg-white p-2"><strong>{row.destination}</strong> · {formatDateTime(row.sentAt)} · {row.sentBy}<p className="mt-1 whitespace-pre-wrap">{row.notes||'Sem observações adicionais.'}</p></li>)}</ul></details>:null}
         {pdfExportError&&<p role="alert" className="mx-4 mt-3 rounded-lg bg-rose-50 p-3 text-sm text-rose-700">{pdfExportError}</p>}
-        <details className="ft-stage-sla-panel mx-4 mt-4 shrink-0 overflow-hidden rounded-xl border sm:mx-6"><summary className="cursor-pointer px-4 py-2 text-xs font-semibold">Etapa, SLA e ações do processo</summary>
+        
+
+        <div role="tablist" aria-label="Abas do processo" className="ft-process-tabs sticky top-0 z-30 mx-4 flex shrink-0 flex-wrap items-stretch justify-start gap-x-0 gap-y-1 rounded-xl border border-slate-400/70 bg-[#f5f7fb]/95 px-1 py-2 backdrop-blur-lg sm:mx-6">
+          {[
+            { id: 'maintenance', label: 'Manutenção de parcelas', icon: Calculator },
+            { id: 'resumo', label: 'Resumo e dados do cliente', icon: FileText },
+            { id: 'distrato', label: 'Distrato', icon: Calculator, isHighlight: true },
+            ...(task.category === 'Acordo Jurídico' || task.agreementData
+              ? [{ id: 'acordo', label: 'Acordo Jurídico', icon: Gavel }]
+              : []),
+            ...(task.category === 'Distrato Unilateral' ||
+            task.category === 'Distrato Bilateral' ||
+            task.adminCancellationData
+              ? [
+                  {
+                    id: 'admin',
+                    label: 'Cancelamento ADM',
+                    icon: Camera,
+                    hasAlert: task.category !== 'Distrato Bilateral' && task.adminCancellationData?.inspectionStatus === 'vencida',
+                  },
+                  { id: 'revisao', label: 'Revisão', icon: ShieldCheck },
+                ]
+              : []),
+            { id: 'etapas', label: 'Etapas, timers e histórico', icon: Clock },
+            {
+              id: 'comentarios',
+              label: `Comentários (${task.comments.length})`,
+              icon: MessageSquare,
+            },
+            {
+              id: 'pendencias',
+              label: `Pendências (${task.pendings.filter((p) => p.status !== 'concluida').length})`,
+              icon: ListTodo,
+            },
+            {
+              id: 'documentos',
+              label: `Documentos (${task.documents.length})`,
+              icon: Paperclip,
+            },
+            {
+              id: 'aprovacao',
+              label: 'Aprovação',
+              icon: CheckSquare,
+            },
+            {
+              id: 'pagamento',
+              label: 'Pagamento',
+              icon: CreditCard,
+            },
+          ].sort((a, b) => { const order = ['resumo', 'distrato', 'admin', 'revisao', 'documentos', 'etapas']; return (order.includes(a.id) ? order.indexOf(a.id) : 99) - (order.includes(b.id) ? order.indexOf(b.id) : 99); }).map((tab: any) => {
+            const Icon = tab.icon;
+            const isActive = visibleTab === tab.id;
+            return (
+              <button
+                key={tab.id}
+                type="button"
+                role="tab"
+                aria-selected={isActive}
+                onClick={() => { if (tab.id === 'admin') newFeatures?.dismiss('admin-layout-v1'); setActiveTab(tab.id as any); }}
+                className={`ft-navigation-tab inline-flex shrink-0 items-center justify-center gap-1.5 px-3 py-2 text-xs font-bold border-b-2 transition whitespace-nowrap cursor-pointer ${
+                  isActive
+                    ? 'border-blue-600 text-blue-700 bg-transparent'
+                    : 'border-transparent text-slate-500 hover:text-slate-900 hover:border-slate-300'
+                }`}
+              >
+                <Icon className={`w-3.5 h-3.5 ${isActive ? 'text-indigo-600' : 'text-slate-400'}`} />
+                <span>{tab.label}</span>{tab.id === 'admin' && <NewBadge inline feature="admin-layout-v1" label="Novo painel de cancelamento administrativo" />}
+                {tab.hasAlert && (
+                  <span className="w-2 h-2 rounded-full bg-red-500 animate-ping" title="Atenção: Vistoria Vencida!" />
+                )}
+              </button>
+            );
+          })}
+        </div>
+
+        <div className="shrink-0 p-4 sm:px-6 sm:py-4 bg-transparent">
+          {visibleTab === 'resumo' && (
+            <div className="space-y-5" aria-label="Resumo e dados do cliente">
+              {summaryGroupOrder.map((group,index)=>{
+                const move=(direction:-1|1)=>{
+                  const next=index+direction;
+                  if(next<0||next>=summaryGroupOrder.length)return;
+                  setSummaryGroupOrder(current=>{const updated=[...current];const [item]=updated.splice(index,1);updated.splice(next,0,item);return updated;});
+                };
+                const controls=<div className="flex items-center gap-1" aria-label="Alterar ordem do grupo">
+                  <button type="button" disabled={index===0} onClick={()=>move(-1)} title="Mover grupo para cima" aria-label="Mover grupo para cima" className="rounded p-1 text-slate-500 hover:bg-slate-100 disabled:opacity-30"><ArrowUp className="h-3.5 w-3.5"/></button>
+                  <button type="button" disabled={index===summaryGroupOrder.length-1} onClick={()=>move(1)} title="Mover grupo para baixo" aria-label="Mover grupo para baixo" className="rounded p-1 text-slate-500 hover:bg-slate-100 disabled:opacity-30"><ArrowDown className="h-3.5 w-3.5"/></button>
+                </div>;
+                if(group==='sla')return <section key={group} className="space-y-2"><div className="flex items-center justify-end">{controls}</div><details className="ft-stage-sla-panel mx-4 mt-4 shrink-0 overflow-hidden rounded-xl border sm:mx-6"><summary className="cursor-pointer px-4 py-2 text-sm font-extrabold tracking-wide">CONTROLE DE SLA (48 HORAS POR ETAPA)</summary>
         <div className="ft-stage-sla-content border-b p-4 sm:p-5 shrink-0">
           <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-4 items-center">
             <div>
@@ -961,7 +1052,7 @@ export const ProcessDetailModal: React.FC<ProcessDetailModalProps> = ({
               </div>
               <div className="mt-1">
                 <span
-                  className={`inline-block px-2.5 py-1 rounded-md text-xs font-bold border ${
+                  className={`inline-block px-2.5 py-1 rounded-md text-xs font-bold border \${
                     currentStage?.badgeBg || 'bg-slate-200 text-slate-800'
                   }`}
                 >
@@ -1011,7 +1102,7 @@ export const ProcessDetailModal: React.FC<ProcessDetailModalProps> = ({
                   <span className="text-xs font-bold text-slate-600">{isCompletedStage?'Etapa concluída':'SLA encerrado'}</span>
                 ) : (
                   <span
-                    className={`font-mono text-sm sm:text-base font-black px-2 py-0.5 rounded-md inline-block ${
+                    className={`font-mono text-sm sm:text-base font-black px-2 py-0.5 rounded-md inline-block \${
                       task.slaPause?.pausedAt
                         ? 'bg-sky-700 text-white border border-sky-400'
                         : sla.isOverdue
@@ -1034,7 +1125,7 @@ export const ProcessDetailModal: React.FC<ProcessDetailModalProps> = ({
                 STATUS DO SLA
               </div>
               <div className="mt-1">
-                <span className={`inline-block px-2 py-0.5 rounded text-[11px] border font-bold ${sla.badgeClass}`}>
+                <span className={`inline-block px-2 py-0.5 rounded text-[11px] border font-bold \${sla.badgeClass}`}>
                   {sla.statusLabel}
                 </span>
                 {sla.isOverdue && isSlaActive && (
@@ -1113,114 +1204,30 @@ export const ProcessDetailModal: React.FC<ProcessDetailModalProps> = ({
           </div>
         </div>
 
-        </details>
-
-        <div role="tablist" aria-label="Abas do processo" className="ft-process-tabs sticky top-0 z-30 mx-4 flex shrink-0 flex-wrap items-stretch justify-start gap-x-0 gap-y-1 rounded-xl border border-slate-400/70 bg-[#f5f7fb]/95 px-1 py-2 backdrop-blur-lg sm:mx-6">
-          {[
-            { id: 'maintenance', label: 'Manutenção de parcelas', icon: Calculator },
-            { id: 'resumo', label: 'Resumo e dados do cliente', icon: FileText },
-            { id: 'distrato', label: 'Distrato', icon: Calculator, isHighlight: true },
-            ...(task.category === 'Acordo Jurídico' || task.agreementData
-              ? [{ id: 'acordo', label: 'Acordo Jurídico', icon: Gavel }]
-              : []),
-            ...(task.category === 'Distrato Unilateral' ||
-            task.category === 'Distrato Bilateral' ||
-            task.adminCancellationData
-              ? [
-                  {
-                    id: 'admin',
-                    label: 'Cancelamento ADM',
-                    icon: Camera,
-                    hasAlert: task.category !== 'Distrato Bilateral' && task.adminCancellationData?.inspectionStatus === 'vencida',
-                  },
-                  { id: 'revisao', label: 'Revisão', icon: ShieldCheck },
-                ]
-              : []),
-            { id: 'etapas', label: 'Etapas, timers e histórico', icon: Clock },
-            {
-              id: 'comentarios',
-              label: `Comentários (${task.comments.length})`,
-              icon: MessageSquare,
-            },
-            {
-              id: 'pendencias',
-              label: `Pendências (${task.pendings.filter((p) => p.status !== 'concluida').length})`,
-              icon: ListTodo,
-            },
-            {
-              id: 'documentos',
-              label: `Documentos (${task.documents.length})`,
-              icon: Paperclip,
-            },
-            {
-              id: 'aprovacao',
-              label: 'Aprovação',
-              icon: CheckSquare,
-            },
-            {
-              id: 'pagamento',
-              label: 'Pagamento',
-              icon: CreditCard,
-            },
-          ].sort((a, b) => { const order = ['resumo', 'distrato', 'admin', 'revisao', 'documentos', 'etapas']; return (order.includes(a.id) ? order.indexOf(a.id) : 99) - (order.includes(b.id) ? order.indexOf(b.id) : 99); }).map((tab: any) => {
-            const Icon = tab.icon;
-            const isActive = visibleTab === tab.id;
-            return (
-              <button
-                key={tab.id}
-                type="button"
-                role="tab"
-                aria-selected={isActive}
-                onClick={() => { if (tab.id === 'admin') newFeatures?.dismiss('admin-layout-v1'); setActiveTab(tab.id as any); }}
-                className={`ft-navigation-tab inline-flex shrink-0 items-center justify-center gap-1.5 px-3 py-2 text-xs font-bold border-b-2 transition whitespace-nowrap cursor-pointer ${
-                  isActive
-                    ? 'border-blue-600 text-blue-700 bg-transparent'
-                    : 'border-transparent text-slate-500 hover:text-slate-900 hover:border-slate-300'
-                }`}
-              >
-                <Icon className={`w-3.5 h-3.5 ${isActive ? 'text-indigo-600' : 'text-slate-400'}`} />
-                <span>{tab.label}</span>{tab.id === 'admin' && <NewBadge inline feature="admin-layout-v1" label="Novo painel de cancelamento administrativo" />}
-                {tab.hasAlert && (
-                  <span className="w-2 h-2 rounded-full bg-red-500 animate-ping" title="Atenção: Vistoria Vencida!" />
-                )}
-              </button>
-            );
-          })}
-        </div>
-
-        <div className="shrink-0 p-4 sm:px-6 sm:py-4 bg-transparent">
-          {visibleTab === 'resumo' && (
-            <div className="space-y-5" aria-label="Resumo e dados do cliente">
-              <ProcessClientTab task={task} onOpenEdit={onOpenEdit}
-                onSaveCustomField={(key,oldValue,newValue)=>{
-                  if(!onOpenEdit){window.alert('Você não possui acesso à edição cadastral.');return false;}
-                  if(!(key in (task.customFields||{}))||task.customFields?.[key]!==oldValue){
-                    window.alert('O campo foi atualizado por outra sessão. Atualize o processo antes de salvar.');return false;
-                  }
-                  if(newValue===oldValue)return true;
-                  if(newValue.length>4000){window.alert('O campo excede o limite de 4.000 caracteres.');return false;}
-                  const nowIso=new Date().toISOString();
-                  return onUpdateTask({
-                    ...task,
-                    customFields:{...task.customFields,[key]:newValue},
-                    auditLogs:[{
-                      id:'audit-custom-'+crypto.randomUUID(),
-                      taskId:task.id,processNumber:task.processNumber,timestamp:nowIso,
-                      user:currentUser.name,action:'Edição de campo cadastral importado',
-                      previousValue:key+': '+oldValue,newValue:key+': '+newValue,
-                      details:'Alteração manual isolada do campo ProcessTask.customFields.'+key
-                    },...task.auditLogs]
-                  })!==false;
-                }}/>
-              <ProcessOverviewTab
-              task={task} stages={stages} now={now}
-              onNavigate={destination=>setActiveTab(destination)}
-              onExportFullPDF={handleExportFullPDF}
-              onExportCosts={task.category==='Distrato Unilateral'&&collectFormCharges(task).length>0
-                ?()=>{try{setPdfExportError('');exportAdministrativeCostsFormPDF(task,currentUser.name);}catch(error){console.error(error);setPdfExportError('Não foi possível gerar o formulário de baixa de custas.');}}
-                :undefined}
-              isExportingPdf={isExportingPdf}
-              />
+        </details></section>;
+                if(group==='client')return <section key={group} className="space-y-2"><div className="flex items-center justify-between"><h3 className="text-sm font-bold text-slate-800">Dados do cliente e informações específicas</h3>{controls}</div>
+                  <ProcessClientTab task={task} onOpenEdit={onOpenEdit}
+                    onSaveCustomField={(key,oldValue,newValue)=>{
+                      if(!onOpenEdit){window.alert('Você não possui acesso à edição cadastral.');return false;}
+                      if(!(key in (task.customFields||{}))||task.customFields?.[key]!==oldValue){window.alert('O campo foi atualizado por outra sessão. Atualize o processo antes de salvar.');return false;}
+                      if(newValue===oldValue)return true;
+                      if(newValue.length>4000){window.alert('O campo excede o limite de 4.000 caracteres.');return false;}
+                      const nowIso=new Date().toISOString();
+                      return onUpdateTask({...task,customFields:{...task.customFields,[key]:newValue},auditLogs:[{
+                        id:'audit-custom-'+crypto.randomUUID(),taskId:task.id,processNumber:task.processNumber,timestamp:nowIso,
+                        user:currentUser.name,action:'Edição de campo cadastral importado',previousValue:key+': '+oldValue,newValue:key+': '+newValue,
+                        details:'Alteração manual isolada do campo ProcessTask.customFields.'+key
+                      },...task.auditLogs]})!==false;
+                    }}/></section>;
+                if(group==='overview')return <section key={group} className="space-y-2"><div className="flex items-center justify-between"><h3 className="text-sm font-bold text-slate-800">Visão geral do processo</h3>{controls}</div>
+                  <ProcessOverviewTab task={task} stages={stages} now={now} onNavigate={destination=>setActiveTab(destination)}
+                    onExportFullPDF={handleExportFullPDF}
+                    onExportCosts={task.category==='Distrato Unilateral'&&collectFormCharges(task).length>0
+                      ?()=>{try{setPdfExportError('');exportAdministrativeCostsFormPDF(task,currentUser.name);}catch(error){console.error(error);setPdfExportError('Não foi possível gerar o formulário de baixa de custas.');}}
+                      :undefined}
+                    isExportingPdf={isExportingPdf}/></section>;
+                return null;
+              })}
             </div>
           )}
 
