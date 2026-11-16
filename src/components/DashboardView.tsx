@@ -66,6 +66,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
   useEffect(()=>{if(loadedDashboardUser!==currentUserId){setDashboardGroupOrder(loadDashboardGroupOrder(currentUserId));setLoadedDashboardUser(currentUserId);}},[currentUserId,loadedDashboardUser]);
   useEffect(()=>{if(loadedDashboardUser===currentUserId)saveDashboardGroupOrder(currentUserId,dashboardGroupOrder);},[currentUserId,loadedDashboardUser,dashboardGroupOrder]);
   const moveDashboardGroup=(group:DashboardGroupId,direction:-1|1)=>{if(!isDashboardAdmin)return;setDashboardGroupOrder(current=>reorderDashboardGroup(current,group,direction));};
+  const [showMoveControls,setShowMoveControls]=useState(false);
   const [period,setPeriod] = useState<'week'|'month'|'year'>('month');
   const [cardColors,setCardColors] = useState<DashboardCardColors>(loadDashboardCardColors);
   const [showCardColorEditor,setShowCardColorEditor] = useState(false);
@@ -293,7 +294,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
             <div className="flex items-center justify-between gap-2 mb-3">
               <h2 className="font-bold text-sm">{key==='heatmap'?'Mapa de calor':key==='stalled'?'Processos paralisados':'Índice de retrabalho'}</h2>
               <div className="flex gap-1">
-                <button type="button" aria-label={'Mover '+key+' para cima'} disabled={!isDashboardAdmin||Boolean(operationalLocks[key])||operationalOrder.indexOf(key)===0} onClick={()=>moveOperational(key,-1)} className="border rounded px-2 disabled:opacity-30">↑</button>
+                {showMoveControls&&<button type="button" aria-label={'Mover '+key+' para cima'} disabled={!isDashboardAdmin||Boolean(operationalLocks[key])||operationalOrder.indexOf(key)===0} onClick={()=>moveOperational(key,-1)} className="border rounded px-2 disabled:opacity-30">↑</button>
                 <button type="button" aria-label={'Mover '+key+' para baixo'} disabled={!isDashboardAdmin||Boolean(operationalLocks[key])||operationalOrder.indexOf(key)===operationalOrder.length-1} onClick={()=>moveOperational(key,1)} className="border rounded px-2 disabled:opacity-30">↓</button>
                 <button type="button" aria-label={operationalLocks[key]?'Desbloquear painel':'Bloquear painel'} aria-pressed={Boolean(operationalLocks[key])} disabled={!isDashboardAdmin} onClick={()=>toggleOperationalLock(key)} className="border rounded px-2">{operationalLocks[key]?'🔒':'🔓'}</button>
               </div>
@@ -333,6 +334,8 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
         ))}
       </section>
       <div className="ft-glass-head ft-glass-head-actions" aria-label="Ferramentas do Dashboard">
+        {isDashboardAdmin&&<label className="inline-flex items-center gap-2 text-xs font-semibold cursor-pointer rounded-lg border px-3 py-2"><input type="checkbox" checked={showMoveControls} onChange={e=>setShowMoveControls(e.target.checked)}/> Exibir ícones de movimentação</label>}
+
         <div className="ft-glass-actions">
           <div className="ft-glass-period" role="group" aria-label="Período dos gráficos">{(['week','month','year'] as const).map(p=><button key={p} type="button" aria-pressed={period===p} onClick={()=>{setPeriod(p);setSelectedChartBar(null);}}>{p==='week'?'Semana':p==='month'?'Mês':'Ano'}</button>)}</div>
           <button type="button" aria-expanded={showCardColorEditor}
