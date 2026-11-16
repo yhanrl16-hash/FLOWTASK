@@ -66,6 +66,28 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
   useEffect(()=>{if(loadedDashboardUser!==currentUserId){setDashboardGroupOrder(loadDashboardGroupOrder(currentUserId));setLoadedDashboardUser(currentUserId);}},[currentUserId,loadedDashboardUser]);
   useEffect(()=>{if(loadedDashboardUser===currentUserId)saveDashboardGroupOrder(currentUserId,dashboardGroupOrder);},[currentUserId,loadedDashboardUser,dashboardGroupOrder]);
   const moveDashboardGroup=(group:DashboardGroupId,direction:-1|1)=>{if(!isDashboardAdmin)return;setDashboardGroupOrder(current=>reorderDashboardGroup(current,group,direction));};
+  const [panelOrder,setPanelOrder]=useState<string[]>(['chart','operational','toolbar','sla','kpis','today','health','status','categories']);
+  const [draggedPanel,setDraggedPanel]=useState<string|null>(null);
+  const [panelLocks,setPanelLocks]=useState<Record<string,boolean>>({});
+  const panelProps=(id:string)=>({
+    'data-movable-panel':id,
+    draggable:Boolean(isDashboardAdmin&&showMoveControls&&!panelLocks[id]),
+    style:{order:panelOrder.indexOf(id)<0?99:panelOrder.indexOf(id)},
+    onDragStart:(event:React.DragEvent<HTMLElement>)=>{
+      if(!isDashboardAdmin||!showMoveControls||panelLocks[id]){event.preventDefault();return;}
+      setDraggedPanel(id);event.dataTransfer.effectAllowed='move';event.dataTransfer.setData('text/plain',id);
+    },
+    onDragOver:(event:React.DragEvent<HTMLElement>)=>{if(isDashboardAdmin&&showMoveControls&&!panelLocks[id])event.preventDefault();},
+    onDrop:(event:React.DragEvent<HTMLElement>)=>{
+      event.preventDefault();
+      const source=event.dataTransfer.getData('text/plain')||draggedPanel;
+      if(!isDashboardAdmin||!showMoveControls||!source||source===id||panelLocks[source]||panelLocks[id])return;
+      setPanelOrder(old=>{const next=[...old];const from=next.indexOf(source),to=next.indexOf(id);if(from<0||to<0)return old;next.splice(from,1);next.splice(to,0,source);return next;});
+      setDraggedPanel(null);
+    },
+    onDragEnd:()=>setDraggedPanel(null),
+  });
+  const panelControl=(id:string,label:string)=>isDashboardAdmin&&showMoveControls?<div className="flex items-center justify-between rounded-lg border border-cyan-400/50 bg-slate-900/90 text-white p-2 mb-2 text-xs" draggable={false}><span className="cursor-grab select-none">⠿ Arraste para mover: {label}</span><button type="button" aria-label={panelLocks[id]?'Desbloquear '+label:'Bloquear '+label} onClick={()=>setPanelLocks(old=>({...old,[id]:!old[id]}))}>{panelLocks[id]?'🔒':'🔓'}</button></div>:null;
   const [showMoveControls,setShowMoveControls]=useState(false);
   const [period,setPeriod] = useState<'week'|'month'|'year'>('month');
   const [cardColors,setCardColors] = useState<DashboardCardColors>(loadDashboardCardColors);
@@ -271,8 +293,8 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
   );
 
   return (
-    <div className="ft-glass-dashboard ft-theme-dashboard space-y-6 pb-12">
-      <section className="ft-glass-welcome-chart" aria-label="Evolução de novos processos">
+    <div className="ft-glass-dashboard ft-theme-dashboard flex flex-col gap-6 pb-12">
+      <section {...panelProps("chart")} className="ft-glass-welcome-chart" aria-label="Evolução de novos processos">{panelControl("chart","Novos processos")}
                 <section {...cardColorProps('panel-chart')} className="ft-glass-card ft-glass-productivity ft-dashboard-color-card" aria-label="Gráfico de processos cadastrados">
                   <div className="ft-glass-title"><div><h2>Novos processos</h2><p>Distribuição por período de cadastro</p></div><div className="flex items-center gap-2"><div className="ft-glass-period" role="group" aria-label="Tipo de gráfico"><button type="button" aria-pressed={chartMode==='bars'} onClick={()=>setChartMode('bars')}>Barras</button><button type="button" aria-pressed={chartMode==='line'} onClick={()=>setChartMode('line')}>Linhas</button></div><TrendingUp size={19}/></div></div>
                   {chartMode==='bars'?<div className="ft-glass-bars" role="group" aria-label="Barras do gráfico de processos">
@@ -288,7 +310,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
                 </section>
         
       </section>
-      <section aria-label="Indicadores operacionais" className="grid grid-cols-1 lg:grid-cols-3 gap-4">
+      <section {...panelProps("operational")} aria-label="Indicadores operacionais" className="grid grid-cols-1 lg:grid-cols-3 gap-4">
         {operationalOrder.map((key)=>(
           <article key={key} style={{order:operationalOrder.indexOf(key)}} className="ft-theme-panel rounded-2xl border border-slate-300 p-4 shadow-sm min-w-0">
             <div className="flex items-center justify-between gap-2 mb-3">
@@ -333,7 +355,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
           </article>
         ))}
       </section>
-      <div className="ft-glass-head ft-glass-head-actions" aria-label="Ferramentas do Dashboard">
+      <div {...panelProps("toolbar")} className="ft-glass-head ft-glass-head-actions" aria-label="Ferramentas do Dashboard">
         {isDashboardAdmin&&<label className="inline-flex items-center gap-2 text-xs font-semibold cursor-pointer rounded-lg border px-3 py-2"><input type="checkbox" checked={showMoveControls} onChange={e=>setShowMoveControls(e.target.checked)}/> Exibir ícones de movimentação</label>}
 
         <div className="ft-glass-actions">
@@ -444,7 +466,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
         </div>
       </div>
 
-      <div className="ft-glass-kpis">
+      <div {...panelProps("kpis")} className="ft-glass-kpis">{panelControl("kpis","Indicadores gerais")}
         {([
           {id:'kpi-total' as const,label:'Processos cadastrados',value:totalTasks,color:'#f2c46d',icon:Layers},
           {id:'kpi-active' as const,label:'Em andamento',value:activeCount,color:'#50d6af',icon:Clock},
@@ -452,13 +474,13 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
           {id:'kpi-overdue' as const,label:'SLA vencido',value:vencidos,color:'#a78bfa',icon:AlertOctagon}
         ]).map(card=><div className="ft-glass-kpi ft-dashboard-color-card" {...cardColorProps(card.id)} key={card.label}><div className="ft-glass-kpi-label"><card.icon size={20} color={card.color}/><span>{card.label}</span></div><strong>{card.value.toLocaleString('pt-BR')}</strong><span className="ft-glass-kpi-foot">Dados atuais dos processos</span></div>)}
       </div>
-      <div className="ft-glass-primary-grid">
+      <div {...panelProps("today")} className="ft-glass-primary-grid">{panelControl("today","Prioridades de hoje")}
         <section {...cardColorProps('panel-today')} className="ft-glass-card ft-glass-today ft-dashboard-color-card">
           <div className="ft-glass-title"><div><h2>Prioridades de hoje</h2><p>SLA das tarefas ativas</p></div><Clock size={19}/></div>
           {urgentTasks.length===0?<p className="ft-glass-empty">Nenhum processo urgente no momento.</p>:urgentTasks.slice(0,4).map(task=><button key={task.id} type="button" onClick={()=>onOpenTask(task)} className="ft-glass-activity"><span className="ft-glass-activity-indicator"/><span><strong>{task.taskName?taskNameWithSale(task):task.processNumber}</strong><small>{task.processNumber} · {calculateProcessSLA(task,stages,now).isOverdue?'Vencido':'Prazo próximo'}</small></span><ArrowRight size={15}/></button>)}
         </section>
       </div>
-      <div className="ft-glass-secondary-grid">
+      <div {...panelProps("health")} className="ft-glass-secondary-grid">{panelControl("health","Saúde dos prazos e distribuição por etapa")}
         <section {...cardColorProps('panel-gauge')} className="ft-glass-card ft-glass-gauge ft-dashboard-color-card" aria-label="Indicador semicircular de SLA">
           <h2>Saúde dos prazos</h2>
           <svg viewBox="0 0 240 145" role="img" aria-label={Math.round(100*(activeCount-vencidos)/Math.max(1,activeCount))+'% dos processos ativos dentro do SLA'}>
@@ -557,7 +579,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
 
       <div className="flex flex-col gap-6" aria-label="Grupos reorganizáveis do Dashboard">
       {/* PAINEL DE CATEGORIAS E VALORES FINANCEIROS */}
-      <div data-dashboard-group="categories" style={{order:dashboardGroupOrder.indexOf('categories')}} className="ft-theme-panel bg-white border border-slate-200 rounded-2xl p-5 shadow-xs space-y-4">
+      <div {...panelProps("categories")} data-dashboard-group="categories" className="ft-theme-panel bg-white border border-slate-200 rounded-2xl p-5 shadow-xs space-y-4">
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
           <div>
             <h2 className="text-sm font-bold text-slate-800 uppercase tracking-wider flex items-center gap-2">
@@ -662,7 +684,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
         </div>
       </div>
 
-      <section data-dashboard-group="status" style={{order:dashboardGroupOrder.indexOf('status')}} aria-label="Indicadores de processos" className="space-y-3"><div className="flex items-center justify-between"><h2 className="text-sm font-bold uppercase tracking-wider text-slate-800">Indicadores de processos</h2><div className="flex gap-1"><button type="button" aria-label="Mover indicadores de processos para cima" disabled={!isDashboardAdmin||dashboardGroupOrder.indexOf('status')===0} onClick={()=>moveDashboardGroup('status',-1)} className="rounded-md border px-2 py-1 text-xs">↑</button><button type="button" aria-label="Mover indicadores de processos para baixo" disabled={!isDashboardAdmin||dashboardGroupOrder.indexOf('status')===dashboardGroupOrder.length-1} onClick={()=>moveDashboardGroup('status',1)} className="rounded-md border px-2 py-1 text-xs">↓</button></div></div><div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-7 gap-3">
+      <section {...panelProps("status")} data-dashboard-group="status" aria-label="Indicadores de processos" className="space-y-3"><div className="flex items-center justify-between"><h2 className="text-sm font-bold uppercase tracking-wider text-slate-800">Indicadores de processos</h2><div className="flex gap-1"><button type="button" aria-label="Mover indicadores de processos para cima" disabled={!isDashboardAdmin||dashboardGroupOrder.indexOf('status')===0} onClick={()=>moveDashboardGroup('status',-1)} className="rounded-md border px-2 py-1 text-xs">↑</button><button type="button" aria-label="Mover indicadores de processos para baixo" disabled={!isDashboardAdmin||dashboardGroupOrder.indexOf('status')===dashboardGroupOrder.length-1} onClick={()=>moveDashboardGroup('status',1)} className="rounded-md border px-2 py-1 text-xs">↓</button></div></div><div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-7 gap-3">
         <div
           onClick={() => onNavigateToFilter('all', '')}
           {...cardColorProps('status-total')}
