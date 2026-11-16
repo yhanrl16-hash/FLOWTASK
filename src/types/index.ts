@@ -66,6 +66,10 @@ export interface CommentItem {
   authorRole: string;
   content: string;
   createdAt: string;
+  /** Última edição preserva a publicação original; alterações ficam no log de auditoria. */
+  editedAt?: string;
+  editedBy?: string;
+  editedById?: string;
   attachments?: AttachmentItem[];
   mentions?: string[];
   isResolved: boolean;
@@ -517,6 +521,8 @@ export interface ProcessTask {
   expectedEndAt: string;
   description: string;
   notes?: string;
+  /** Personalizações explícitas por modelo; não alteram os dados financeiros do processo. */
+  editedProcessComments?: Record<string,{content:string;baseText:string;updatedAt:string;updatedById:string;updatedByName:string}>;
   generatedProcessComment?: string; // Comentário padronizado do processo
   generatedPaymentComment?: string; // Comentário padronizado de pagamento (tesouraria)
   /** IDs de comentários/respostas excluídos; impede reaparecimento após sincronização. */
