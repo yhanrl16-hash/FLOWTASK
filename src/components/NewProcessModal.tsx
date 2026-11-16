@@ -994,7 +994,7 @@ render common distrato fields for bilateral too          {/* 3. TELA DE DISTRATO
             </div>
 
             {/* Slider de Retenção */}
-            <div className="bg-slate-50 p-3 rounded-lg border border-slate-200">
+            <div data-neon-stage="retention" className="ft-new-process-neon bg-slate-50 p-3 rounded-lg border border-slate-200">
               <div className="flex items-center justify-between mb-1">
                 <span className="text-xs font-bold text-slate-700">
                   Retenção de X% do Valor Pago:
