@@ -142,7 +142,7 @@ export const StageChangeModal: React.FC<StageChangeModalProps> = ({
                   {currentHasSla ? (sla.isOverdue ? `PRAZO VENCIDO (${sla.formattedDelay})` : sla.formattedRemaining) : 'Sem cobrança de SLA'}
                 </span>
                 <div className="text-[10px] text-slate-400 mt-0.5">
-                  Tempo total: {formatDuration(Date.now() - new Date(task.currentStageStartedAt).getTime())}
+                  Tempo útil: {sla.formattedElapsed}
                 </div>
               </div>
             </div>
@@ -171,13 +171,13 @@ export const StageChangeModal: React.FC<StageChangeModalProps> = ({
           </div>
 
           <p className="text-xs text-indigo-800">Você pode escolher qualquer etapa, inclusive retornar para uma anterior ou pular etapas. O processo será exibido nas abas configuradas para a etapa escolhida.</p>
-          {nextStageObj&&<div role="status" className="rounded-lg border border-indigo-200 bg-indigo-50 p-3 text-xs font-semibold text-indigo-900">Destino: {nextStageObj.name} · Aba: {nextStageObj.sidebarGroup||'Processos'} · SLA: {nextHasSla?'48 horas':'sem cobrança de SLA'}</div>}
+          {nextStageObj&&<div role="status" className="rounded-lg border border-indigo-200 bg-indigo-50 p-3 text-xs font-semibold text-indigo-900">Destino: {nextStageObj.name} · Aba: {nextStageObj.sidebarGroup||'Processos'} · SLA: {nextHasSla?'48 horas úteis':'sem cobrança de SLA'}</div>}
           <div className="p-3 bg-indigo-50/80 border border-indigo-200 rounded-xl text-xs text-indigo-900 flex items-start gap-2.5">
             <Clock className="w-4 h-4 text-indigo-600 shrink-0 mt-0.5" />
             <div className="text-[11px] leading-relaxed">
-              <strong>{nextHasSla ? 'Novo SLA de 48 horas:' : 'Registro de tempo da etapa:'}</strong> Ao confirmar, o tempo da etapa "{currentStage?.name}" será registrado
+              <strong>{nextHasSla ? 'Novo SLA de 48 horas úteis:' : 'Registro de tempo da etapa:'}</strong> Ao confirmar, o tempo da etapa "{currentStage?.name}" será registrado
               {currentHasSla ? (sla.isOverdue ? ' com atraso.' : ' dentro do prazo.') : ', sem aferição de vencimento.'}
-              {nextHasSla ? <> Uma contagem regressiva de <strong>48:00:00</strong> será iniciada para "{nextStageObj?.name}".</> : <> A etapa "{nextStageObj?.name}" terá seu tempo registrado, sem SLA nem vencimento automático.</>}
+              {nextHasSla ? <> Uma contagem regressiva de <strong>48 horas úteis</strong> será iniciada para "{nextStageObj?.name}".</> : <> A etapa "{nextStageObj?.name}" terá seu tempo registrado, sem SLA nem vencimento automático.</>}
             </div>
           </div>
 
