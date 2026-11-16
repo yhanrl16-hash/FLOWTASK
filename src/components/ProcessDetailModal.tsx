@@ -927,7 +927,6 @@ export const ProcessDetailModal: React.FC<ProcessDetailModalProps> = ({
           )}
           {isProcessHeaderExpanded && <div id="flowtask-process-header-details" className="space-y-2 pb-2">
             <ProcessIdentityEditor task={task}/>
-            <ProcessFolderPathEditor task={task} onUpdateTask={onUpdateTask}/>
             <ProcessCompletionButton task={task} stages={stages}/>
           <div className="mb-3 flex items-center gap-2 text-xs text-slate-500"><button onClick={onClose} className="hover:text-blue-700">Processos</button><ChevronRight className="h-3 w-3" /><span className="font-semibold">Detalhes do processo</span></div>
           <div className="flex flex-wrap items-start justify-between gap-4">
@@ -1729,6 +1728,7 @@ export const ProcessDetailModal: React.FC<ProcessDetailModalProps> = ({
 
           {activeTab === 'documentos' && (
             <div className="space-y-4">
+              <ProcessFolderPathEditor task={task} onUpdateTask={onUpdateTask}/>
               <div className="flex items-center justify-between bg-white p-4 rounded-xl border border-slate-200 shadow-2xs">
                 <div>
                   <h3 className="text-xs font-bold text-slate-800 uppercase tracking-wider flex items-center gap-1.5">
