@@ -14,7 +14,7 @@ export function loadDashboardGroupOrder(userId:string):DashboardGroupId[]{
 }
 export function saveDashboardGroupOrder(userId:string,order:DashboardGroupId[]):void{
  if(!userId||typeof window==='undefined')return;
- window.localStorage.setItem(storageKey(userId),JSON.stringify(normalizeDashboardGroupOrder(order)));
+ try{window.localStorage.setItem(storageKey(userId),JSON.stringify(normalizeDashboardGroupOrder(order)));}catch{/* Preferência local indisponível: manter a ordem em memória. */}
 }
 export function moveDashboardGroup(order:DashboardGroupId[],group:DashboardGroupId,direction:-1|1):DashboardGroupId[]{
  const current=normalizeDashboardGroupOrder(order),from=current.indexOf(group),to=from+direction;
