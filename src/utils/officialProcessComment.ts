@@ -127,7 +127,7 @@ export function generateOfficialAdministrativeComment(task:ProcessTask):string {
  if(short)parts.push(short);
  const subdivision=upper(task.sublote||a?.sublote),lot=upper(task.loteamento||task.enterprise).replace(/^LOTEAMENTO\s+/,'');
  if(lot)parts.push(`LOTEAMENTO ${lot}${subdivision?` (${subdivision})`:''}`);
- parts.push(upper(a?.forwardingStatusText)||'PROCESSO ENCAMINHADO PARA CONFERENCIA E APROVACAO');
+ // O comentário CAPYS/oficial descreve os fatos e valores; não inclui o status/etapa do processo.
  const charges=a?administrativeChargeSummary(a):undefined;
  // Mesma fonte das alocações financeiras: custas integram cartório,
  // custas IPTU, lixo, vistoria e demais lançamentos classificados como custos.
@@ -148,11 +148,12 @@ export function generateOfficialAdministrativeComment(task:ProcessTask):string {
  const openIptu=distratoValues?.iptu??Math.max(0,Math.round((charges?.iptuAmount||0)*100)-iptuCostCents-iptuAdminFeeCents)/100;
  const registeredOtherCents=(a?.additionalRevenues||[]).reduce((sum,item)=>
   sum+(!item.discountFromRefund?Math.round(Math.max(0,Number.isFinite(item.amount)?item.amount:0)*100):0),0);
+ const provisionedForComment=amount(refund)?Math.max(0,Math.round(refund*100)/100):undefined;
  const valueLines=[
   positive(costs)?`CUSTAS: ${money(costs)}`:'',
   positive(openIptu)?`IPTU EM ABERTO: ${money(openIptu)}`:'',
   registeredOtherCents>0?`OUTRAS RECEITAS: ${money(registeredOtherCents/100)} (VALOR REGISTRADO, SEM DESCONTO)`:'',
-  amount(refund)?`PROVISIONADO: ${money(refund)}`:imported?.provisionedStatus?`PROVISIONADO: ${imported.provisionedStatus}`:''
+  amount(refund)?`PROVISIONADO: ${money(provisionedForComment!)}`:imported?.provisionedStatus?`PROVISIONADO: ${imported.provisionedStatus}`:''
  ].filter(Boolean);
  if(valueLines.length)parts.push('VALORES',...valueLines);
  return parts.join('\n');
