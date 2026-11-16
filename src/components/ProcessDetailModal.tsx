@@ -83,6 +83,7 @@ import { AcordoJuridicoTab } from './AcordoJuridicoTab';
 import { CancelamentoAdminTab } from './CancelamentoAdminTab';
 import {adminDraftSourceVersion} from '../utils/adminDraftSourceVersion';
 import { formatBRL } from '../utils/processCalculations';
+import {addWorkingMs} from '../utils/slaWorkSchedule';
 import { exportProcessFullPDF, exportArchiveRemittancePDF } from '../utils/processPdfExport';
 import {downloadProcessDiagnosticLog} from '../utils/processDiagnosticLog';
 import {collectFormCharges,exportAdministrativeCostsFormPDF} from '../utils/administrativeCostsFormPdf';
@@ -243,7 +244,7 @@ export const ProcessDetailModal: React.FC<ProcessDetailModalProps> = ({
     }else{
       const duration=Math.max(0,Date.now()-new Date(task.slaPause.pausedAt).getTime());
       const total=(task.slaPause.totalPausedMs||0)+duration;
-      onUpdateTask({...task,slaPause:{totalPausedMs:total},currentStageDeadlineAt:new Date(new Date(task.currentStageStartedAt).getTime()+48*3600000+total).toISOString(),auditLogs:[{id:'aud-sla-resume-'+Date.now(),taskId:task.id,processNumber:task.processNumber,timestamp:stamp,user:currentUser.name,action:'SLA retomado',details:'Tempo pausado: '+Math.ceil(duration/60000)+' minuto(s)'},...task.auditLogs]});
+      onUpdateTask({...task,slaPause:{totalPausedMs:total},currentStageDeadlineAt:addWorkingMs(task.currentStageStartedAt||task.processCalculationDate||task.openedAt,48*3600000+total).toISOString(),auditLogs:[{id:'aud-sla-resume-'+Date.now(),taskId:task.id,processNumber:task.processNumber,timestamp:stamp,user:currentUser.name,action:'SLA retomado',details:'Tempo pausado: '+Math.ceil(duration/60000)+' minuto(s)'},...task.auditLogs]});
     }
   };
   const recordAudit = (action: string, previousValue?: string, newValue?: string, details?: string) => {
