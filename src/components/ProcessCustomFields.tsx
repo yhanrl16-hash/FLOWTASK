@@ -39,7 +39,7 @@ export function ProcessCustomFields({fields,labels,processType,onSaveField,onOpe
  const combinedKeys=new Set([quadra?.[0],lote?.[0]].filter(Boolean) as string[]);
  const renderField=(key:string,value:string)=>{
   const label=repairTextEncoding(labels?.[key]||key).trim(),kind=catalogField(label),protectedField=!kind&&protectedPattern.test(label);
-  return <div key={key} className="min-w-0 border-b border-slate-200/80 pb-3">
+  return <div key={key} className="min-w-0">
    <div className="flex items-center justify-between gap-2"><span className="text-[11px] font-bold uppercase tracking-wide text-slate-500">{label}</span>{(onSaveField||onOpenEdit)&&<button type="button" aria-label={'Editar campo '+label} title={protectedField?'Abrir edição completa para validar o campo':kind?'Selecionar opção do cadastro interno':'Editar este campo'} onClick={()=>startEdit(key)} className="inline-flex h-6 w-6 shrink-0 items-center justify-center rounded text-slate-500 hover:bg-slate-100 hover:text-indigo-700"><Pencil className="h-3.5 w-3.5"/></button>}</div>
    <strong className="mt-1 block break-words whitespace-pre-wrap text-sm font-semibold text-slate-900">{repairTextEncoding(value)||'Não informado'}</strong>{editControl(key)}
   </div>;
@@ -47,7 +47,7 @@ export function ProcessCustomFields({fields,labels,processType,onSaveField,onOpe
  return <section className="space-y-4" aria-label={'Todos os campos adicionais do cadastro: '+repairTextEncoding(processType)}>
   <h4 className="text-xs font-bold uppercase tracking-wide text-slate-600">Informações Específicas do Tipo de Processo ({repairTextEncoding(processType)})</h4>
   <div className="grid grid-cols-1 gap-x-8 gap-y-5 sm:grid-cols-2">
-   {quadra&&lote&&<div className="min-w-0 border-b border-slate-200/80 pb-3">
+   {quadra&&lote&&<div className="min-w-0">
     <span className="text-[11px] font-bold uppercase tracking-wide text-slate-500">Identificação do imóvel</span>
     <strong className="mt-1 block break-words text-sm font-semibold text-slate-900">QUADRA {quadra[1]||'—'} E LOTE {lote[1]||'—'}</strong>
     <div className="mt-2 flex flex-wrap gap-3 text-[11px]"><button type="button" onClick={()=>startEdit(quadra[0])} className="font-semibold text-indigo-700 hover:underline">Editar quadra</button><button type="button" onClick={()=>startEdit(lote[0])} className="font-semibold text-indigo-700 hover:underline">Editar lote</button></div>
