@@ -31,13 +31,17 @@ const client=renderToStaticMarkup(<ProcessClientTab task={task} onOpenEdit={()=>
 assert.ok(client.includes('Informações Específicas do Tipo de Processo'));
 assert.ok(client.includes('aria-label="Editar campo Cidade da obra"'));
 const detail=readFileSync('src/components/ProcessDetailModal.tsx','utf8');
-assert.match(detail,/onSaveCustomField=\{\(key,oldValue,newValue\)=>/,'Usa o fluxo canônico de atualização da tarefa');
-assert.match(detail,/customFields:\{\.\.\.task\.customFields,\[key\]:newValue\}/,'Só o campo selecionado é modificado no mapa');
-assert.match(detail,/Edição de campo cadastral importado/,'Grava registro de auditoria');
-assert.match(detail,/task\.customFields\?\.\[key\]!==oldValue/,'Impede sobrescrita de campo já alterado na sessão visível');
+const summarySection=detail.slice(detail.indexOf("{visibleTab === 'resumo'"),detail.indexOf("{activeTab === 'maintenance'"));
+assert.ok(summarySection.includes('aria-label="Editar todas as informações do resumo"'),'Editor do cadastro é acionado em botão único no Resumo');
+assert.equal((summarySection.match(/<Pencil/g)||[]).length,1,'Resumo não repete lápis a cada campo');
+assert.ok(summarySection.includes('<ProcessClientTab task={task} showCustomFields={false}/>'),'Resumo cadastral não mostra lápis individuais');
+assert.ok(!summarySection.includes('onSaveField='),'Campos específicos do resumo usam o editor único');
+
 const edit=readFileSync('src/components/EditProcessModal.tsx','utf8');
 assert.match(edit,/Editar campos importados \/ legados/,'Formulário completo expõe os campos de origem');
 assert.match(edit,/Object\.keys\(task\.customFields\|\|\{\}\)\.map/,'Inclui também chaves históricas não configuradas');
 assert.match(edit,/value=\{customValues\[key\]\?\?''\}/,'Edição mantém uma única fonte no rascunho cadastral');
 assert.match(edit,/customFields: \{\.\.\.task\.customFields,\.\.\.customValues\}/,'Salvamento usa o mecanismo atual de persistência');
-console.log('Campos importados: edição por lápis, validação para identidade/finanças, auditoria e chaves legadas preservadas.');
+assert.match(edit,/action: 'Edição Completa do Processo'/,'A edição única registra a alteração na auditoria');
+assert.match(edit,/if\(!onSaveTask\(updatedTask\)\)/,'Falhas de gravação são comunicadas ao usuário');
+console.log('Campos importados: lápis único no resumo, editor completo, auditoria e chaves legadas preservadas.');

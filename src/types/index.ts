@@ -320,6 +320,8 @@ export interface AdminConferenceRuleItem {
   title: string;
   description: string;
   checked: boolean;
+  /** Dispensa expressa: não gera pendência e não conta como item em aberto. */
+  notApplicable?: boolean;
   isPriority?: boolean; // ex: tela de distrato gravada no sistema (início prioritário)
   isAraguainaSpecific?: boolean;
   ruleCategory?: 'vendas_extratos' | 'vistoria' | 'inadimplencia' | 'iptu' | 'tela_distrato' | 'spe_comissao';
@@ -331,6 +333,8 @@ export interface AdminClientBlockItem {
   label: string;
   description: string;
   checked: boolean;
+  /** Dispensa expressa do item após análise da aplicabilidade. */
+  notApplicable?: boolean;
   status: 'bloqueado' | 'liberado' | 'nao_verificado';
   notes?: string;
 }

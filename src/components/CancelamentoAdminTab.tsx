@@ -445,8 +445,8 @@ export const CancelamentoAdminTab: React.FC<CancelamentoAdminTabProps> = ({
 
   // Contadores de Conferência
   const docsCheckedCount = conferenceDocs.filter((d) => isDocumentConforme(d) || d.notApplicable).length;
-  const rulesCheckedCount = conferenceRules.filter((r) => (task.category !== 'Distrato Bilateral' || r.ruleCategory !== 'vistoria') && r.checked).length;
-  const blocksCheckedCount = clientBlocks.filter((b) => b.checked).length;
+  const rulesCheckedCount = conferenceRules.filter((r) => (task.category !== 'Distrato Bilateral' || r.ruleCategory !== 'vistoria') && (r.checked||r.notApplicable)).length;
+  const blocksCheckedCount = clientBlocks.filter((b) => b.checked||b.notApplicable).length;
   const totalConferenceItems = conferenceDocs.length + conferenceRules.length + clientBlocks.length + 1;
   const totalCompletedItems =
     docsCheckedCount + rulesCheckedCount + blocksCheckedCount + (hasClientBlockChecked ? 1 : 0);
@@ -513,32 +513,45 @@ export const CancelamentoAdminTab: React.FC<CancelamentoAdminTabProps> = ({
   const handleToggleRule = (id: string) => {
     if (!canEdit) return;
     setConferenceRules((prev) =>
-      prev.map((r) => (r.id === id ? { ...r, checked: !r.checked } : r))
+      prev.map((r) => (r.id === id && !r.notApplicable ? { ...r, checked: !r.checked } : r))
     );
   };
 
   const handleToggleClientBlock = (code: string) => {
     if (!canEdit) return;
     setClientBlocks((prev) =>
-      prev.map((b) => (b.code === code ? { ...b, checked: !b.checked } : b))
+      prev.map((b) => (b.code === code && !b.notApplicable ? { ...b, checked: !b.checked } : b))
     );
   };
 
   const handleSetClientBlockStatus = (code: string, status: 'bloqueado' | 'liberado' | 'nao_verificado') => {
     if (!canEdit) return;
     setClientBlocks((prev) =>
-      prev.map((b) => (b.code === code ? { ...b, status, checked: true } : b))
+      prev.map((b) => (b.code === code && !b.notApplicable ? { ...b, status, checked: true } : b))
     );
   };
 
-  const handleMarkAllDocs = (checked: boolean) => {
+  const handleToggleRuleNotApplicable=(id:string)=>{
+    if(!canEdit)return;
+    setConferenceRules(prev=>prev.map(rule=>rule.id!==id?rule:{
+      ...rule,notApplicable:!rule.notApplicable,checked:false
+    }));
+  };
+  const handleToggleBlockNotApplicable=(code:string)=>{
+    if(!canEdit)return;
+    setClientBlocks(prev=>prev.map(block=>block.code!==code?block:{
+      ...block,notApplicable:!block.notApplicable,checked:false,
+      status:!block.notApplicable?'nao_verificado':block.status
+    }));
+  };
+    const handleMarkAllDocs = (checked: boolean) => {
     if (!canEdit) return;
-    setConferenceDocs((prev) => prev.map((d) => ({ ...d, checked: checked && d.id === 'doc-10' ? hasCartorioReturn : checked })));
+    setConferenceDocs((prev) => prev.map((d) => ({ ...d, checked: !d.notApplicable && checked && (d.id !== 'doc-10' || hasCartorioReturn) })));
   };
 
   const handleMarkAllRules = (checked: boolean) => {
     if (!canEdit) return;
-    setConferenceRules((prev) => prev.map((r) => ({ ...r, checked })));
+    setConferenceRules((prev) => prev.map((r) => ({ ...r, checked:checked&&!r.notApplicable })));
   };
 
   const generateConferenceSummaryText = () => {
@@ -557,7 +570,7 @@ export const CancelamentoAdminTab: React.FC<CancelamentoAdminTabProps> = ({
       `2. CONFERÊNCIAS DO PROCESSO (${rulesCheckedCount}/${conferenceRules.length} Conformes):`,
       ...conferenceRules.map(
         (r) =>
-          `  [${r.checked ? 'OK' : 'PENDENTE'}] ${r.title}`
+          `  [${r.notApplicable ? 'N/A' : r.checked ? 'OK' : 'PENDENTE'}] ${r.title}`
       ),
       ``,
       `3. VERIFICAÇÃO DE BLOQUEIOS DO CLIENTE:`,
@@ -1176,6 +1189,7 @@ export const CancelamentoAdminTab: React.FC<CancelamentoAdminTabProps> = ({
                 <div className="space-y-3">
                   {conferenceRules.filter(rule => task.category !== 'Distrato Bilateral' || rule.ruleCategory !== 'vistoria').map((rule, idx) => {
                     const isChecked = rule.checked;
+                    const isNotApplicable=Boolean(rule.notApplicable);
                     const isPriority = rule.isPriority;
 
                     return (
@@ -1196,7 +1210,7 @@ export const CancelamentoAdminTab: React.FC<CancelamentoAdminTabProps> = ({
                             <input
                               type="checkbox"
                               checked={isChecked}
-                              disabled={!canEdit}
+                              disabled={!canEdit || isNotApplicable}
                               onChange={() => handleToggleRule(rule.id)}
                               className={`h-4.5 w-4.5 rounded cursor-pointer ${
                                 isPriority
@@ -1233,7 +1247,7 @@ export const CancelamentoAdminTab: React.FC<CancelamentoAdminTabProps> = ({
                                       ? 'text-indigo-950'
                                       : 'text-slate-900'
                                   }`}
-                                  onClick={() => handleToggleRule(rule.id)}
+                                  onClick={() => !isNotApplicable && handleToggleRule(rule.id)}
                                 >
                                   {rule.title}
                                 </h5>
@@ -1241,18 +1255,22 @@ export const CancelamentoAdminTab: React.FC<CancelamentoAdminTabProps> = ({
 
                               <span
                                 className={`text-[10px] font-bold px-2.5 py-0.5 rounded-full shrink-0 ${
-                                  isChecked
+                                  isNotApplicable?'bg-slate-200 text-slate-600':isChecked
                                     ? 'bg-emerald-100 text-emerald-800 border border-emerald-200'
                                     : 'bg-rose-100 text-rose-800 border border-rose-200'
                                 }`}
                               >
-                                {isChecked ? 'Conferido OK' : 'A Conferir'}
+                                {isNotApplicable?'Dispensado':isChecked ? 'Conferido OK' : 'A Conferir'}
                               </span>
                             </div>
 
                             <p className="text-xs text-slate-600 leading-relaxed">
                               {rule.description}
                             </p>
+                            {canEdit&&<button type="button" onClick={()=>handleToggleRuleNotApplicable(rule.id)}
+                              className="mt-2 rounded px-2 py-1 text-[11px] font-semibold text-indigo-700 hover:bg-indigo-100">
+                              {isNotApplicable?'Tornar conferência obrigatória':'Dispensar conferência'}
+                            </button>}
 
                             {/* Detalhes Contextuais Integrados para Regras Específicas */}
                             {rule.id === 'conf-7' && (
@@ -1446,7 +1464,7 @@ export const CancelamentoAdminTab: React.FC<CancelamentoAdminTabProps> = ({
                             <input
                               type="checkbox"
                               checked={block.checked}
-                              disabled={!canEdit}
+                              disabled={!canEdit || block.notApplicable}
                               onChange={() => handleToggleClientBlock(block.code)}
                               className="h-4 w-4 rounded border-slate-300 text-purple-600 focus:ring-purple-500 cursor-pointer"
                               title="Marcar como verificado"
@@ -1456,8 +1474,13 @@ export const CancelamentoAdminTab: React.FC<CancelamentoAdminTabProps> = ({
                           <p className="text-xs text-slate-600 mb-2.5">
                             {block.description}
                           </p>
+                          {block.notApplicable&&<span className="text-[10px] font-bold text-slate-600">Dispensado</span>}
+                          {canEdit&&<button type="button" onClick={()=>handleToggleBlockNotApplicable(block.code)}
+                            className="mb-2 ml-2 rounded px-2 py-1 text-[11px] font-semibold text-indigo-700 hover:bg-indigo-100">
+                            {block.notApplicable?'Tornar bloqueio obrigatório':'Dispensar verificação'}
+                          </button>}
 
-                          {canEdit && (
+                          {canEdit && !block.notApplicable && (
                             <div className="flex items-center gap-2 pt-1 border-t border-slate-200/60">
                               <span className="text-[10px] font-semibold text-slate-500">Status:</span>
                               <button
