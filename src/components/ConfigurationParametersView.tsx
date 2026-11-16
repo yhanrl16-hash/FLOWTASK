@@ -7,7 +7,7 @@ import React, {useMemo,useState} from 'react';
  */
 export const PARAMETER_SECTIONS=[
  {id:'advanced',title:'Cadastros, modelos e integrações',description:'Obras/SPE, tipos de custas, bloqueios, campos, consultas, comentários, boletos, fórmulas editáveis e mapeamento de colunas Zoho.',source:'Configurações gerais',storage:'Neste navegador',admin:false},
- {id:'preferences',title:'Preferências e responsáveis',description:'Prazos sugeridos, checklist, retenção padrão, notificações, relatórios, auditoria e responsáveis por tipo de processo.',source:'Preferências administrativas',storage:'Firestore',admin:false},
+ {id:'preferences',title:'Preferências e responsáveis',description:'Prazos sugeridos, checklist, retenção padrão, notificações, relatórios, auditoria e responsáveis por função conforme a categoria de distrato.',source:'Preferências administrativas',storage:'Firestore',admin:false},
  {id:'rules',title:'Regras de negócio e cálculos',description:'Manual de fórmulas, bloqueios, arredondamento, regras financeiras, parâmetros de cálculo e marca dos relatórios.',source:'Regras e cálculos',storage:'Navegador e regras do código',admin:false},
  {id:'appearance',title:'Aparência, contraste e cores',description:'Tema, cores, fundo, transparência, tipografia e paleta de fluxogramas.',source:'Aparência e cores',storage:'Neste navegador',admin:false},
  {id:'general',title:'Identidade visual e ícone',description:'Personalização local da marca visual do menu, da tela de login e do ícone.',source:'Configurações gerais',storage:'Neste navegador',admin:false},
