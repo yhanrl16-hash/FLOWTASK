@@ -342,6 +342,8 @@ export interface AdminClientBlockItem {
 export interface AdminConferenceData {
   /** Pendências encerradas manualmente na aba Pendências, sem afirmar conferência documental automática. */
   resolvedPendingIds?: string[];
+  /** Pendências reabertas explicitamente na Revisão, para preservar a decisão nos próximos salvamentos. */
+  reopenedPendingIds?: string[];
   documents: AdminConferenceDocumentItem[];
   rules: AdminConferenceRuleItem[];
   clientBlocks: AdminClientBlockItem[];
