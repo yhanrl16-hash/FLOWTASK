@@ -49,7 +49,7 @@ export function ProcessClientTab({task,onOpenEdit,onSaveCustomField,showCustomFi
    </div>)}
   </div>
   {showCustomFields&&task.customFields&&Object.keys(task.customFields).length>0&&
-   <ProcessCustomFields fields={task.customFields} labels={task.customFieldLabels} processType={task.processType} onSaveField={onSaveCustomField} onOpenEdit={onOpenEdit?()=>onOpenEdit(task):undefined}/>
+   <ProcessCustomFields fields={task.customFields} labels={task.customFieldLabels} processType={task.processType} hideSummaryFields onSaveField={onSaveCustomField} onOpenEdit={onOpenEdit?()=>onOpenEdit(task):undefined}/>
   }
  </section>;
 }
