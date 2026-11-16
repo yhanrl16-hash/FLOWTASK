@@ -1,6 +1,9 @@
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
-import {CATEGORIES} from '../src/services/formCatalog';
+const catalog=readFileSync('src/services/formCatalog.ts','utf8');
+const categoryDeclaration=catalog.match(/export const CATEGORIES: ProcessCategory\[\] = \[(.*?)\];/s);
+assert.ok(categoryDeclaration,'O catálogo central de categorias deve existir.');
+const CATEGORIES=[...categoryDeclaration[1].matchAll(/'([^']+)'/g)].map(match=>match[1]);
 
 assert.equal(CATEGORIES.filter(c=>c==='Distrato Unilateral').length,1,'Unilateral must exist as exactly one process category');
 assert.equal(new Set(CATEGORIES).size,CATEGORIES.length,'Process category catalog must have no duplicates');
