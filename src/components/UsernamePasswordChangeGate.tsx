@@ -19,8 +19,9 @@ export function UsernamePasswordChangeGate({onComplete,onLogout}:{
   catch(e){setError(e instanceof Error?e.message:'Não foi possível alterar a senha.');}
   finally{setBusy(false);}
  };
- return <main className="flex min-h-screen items-center justify-center bg-[#102747] px-4 py-8">
-  <form className="w-full max-w-md space-y-4 rounded-xl bg-white p-6 shadow-xl" onSubmit={e=>void update(e)}>
+ return <main className="relative isolate flex min-h-screen items-center justify-center overflow-hidden bg-[#102747] px-4 py-8">
+  <div className="pointer-events-none absolute inset-0 z-0 flex items-center justify-center opacity-20" aria-hidden="true"><HoloGlobe size={520}/></div>
+  <form className="relative z-10 w-full max-w-md space-y-4 rounded-xl bg-white p-6 shadow-xl" onSubmit={e=>void update(e)}>
    <h1 className="text-xl font-extrabold text-blue-950">Crie sua senha definitiva</h1>
    <p className="text-sm text-slate-700">Por segurança, o acesso aos processos permanece bloqueado até você trocar a senha temporária. Depois, entre novamente com seu usuário e a nova senha.</p>
    <label className="block text-sm font-semibold">Nova senha<input type="password" autoComplete="new-password" required minLength={12} maxLength={128} value={password} onChange={e=>setPassword(e.target.value)} className="mt-1 w-full rounded-lg border p-3"/></label>
