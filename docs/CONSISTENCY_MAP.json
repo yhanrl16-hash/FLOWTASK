@@ -22,7 +22,8 @@
         "src/services/advancedSettings.ts",
         "src/utils/processPdfExport.ts",
         "src/components/ProcessClientTab.tsx",
-        "src/components/ProcessCustomFields.tsx"
+        "src/components/ProcessCustomFields.tsx",
+        "src/components/ProcessOverviewTab.tsx"
       ],
       "markers": [
         {
