@@ -10,7 +10,7 @@ import {
   AlertTriangle,
 } from 'lucide-react';
 import { ProcessTask, Stage, User as UserType } from '../types';
-import { calculateProcessSLA, isTaskSlaExempt, isStageAfterApproval, isTaskClosed, isStageSlaEnabled, formatDuration, formatDateTime } from '../utils/sla';
+import { calculateProcessSLA, isTaskSlaExempt, isStageAfterApproval, isTaskClosed, isStageSlaEnabled, formatDateTime } from '../utils/sla';
 
 interface StageChangeModalProps {
   task: ProcessTask;
