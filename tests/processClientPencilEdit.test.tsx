@@ -13,10 +13,10 @@ const task={
 } as ProcessTask;
 const render=(canEdit:boolean)=>renderToStaticMarkup(<ProcessClientTab task={task} {...(canEdit?{onOpenEdit:()=>{}}:{})}/>);
 const editable=render(true);
-for(const field of ['Nome do titular','ID do cliente','Empreendimento / Obra','Loteamento','Quadra','Lote','SPE / Incorporadora']){
+for(const field of ['Nome do titular','ID do cliente','Empreendimento / Obra','Loteamento','Identificação do imóvel','SPE / Incorporadora']){
  assert.ok(editable.includes('aria-label="Editar '+field+'"'),'Lápis individual para '+field);
 }
-assert.equal((editable.match(/aria-label="Editar /g)||[]).length,7,'Um botão pequeno por caixa');
+assert.equal((editable.match(/aria-label="Editar /g)||[]).length,6,'Um botão por informação consolidada; quadra e lote integram a identificação do imóvel');
 assert.doesNotMatch(editable,/Editar dados cadastrais/,'Cabeçalho não contém mais o botão grande');
 assert.match(editable,/Maria Souza/,'Valores continuam visíveis');
 assert.match(editable,/focus-visible:outline/,'Atalho de edição é acessível pelo teclado');
