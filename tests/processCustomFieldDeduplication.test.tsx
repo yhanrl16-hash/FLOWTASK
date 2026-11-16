@@ -46,7 +46,8 @@ const fallback=getProcessSummaryFallback(fields,labels);
 assert.equal(fallback.clientName,'LAURIANO CARDOSO PIMENTA');
 assert.equal(fallback.clientId,'221357');
 assert.equal(fallback.enterprise,'B1E02');
-assert.equal(fallback.loteamento,'JARDIM DOS IPES (B1)');
+assert.ok(fallback.loteamento?.includes('JARDIM DOS IPES (B1)'));
+assert.ok(fallback.loteamento?.includes('CARTEIRA DE RECEBIVEIS - JARDIM DOS IPES'),'Loteamentos importados divergentes permanecem visíveis no mesmo campo');
 assert.equal(fallback.company,'B1 EMPREENDIMENTOS IMOBILIARIOS LTDA');
 assert.equal(fallback.property,'QD 14 LT 19');
 
