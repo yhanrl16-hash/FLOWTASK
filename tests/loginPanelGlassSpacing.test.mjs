@@ -7,7 +7,7 @@ const globe=readFileSync('src/components/holograms/HoloGlobe.tsx','utf8');
 
 assert.match(access,/lg:pr-\[2%\]/,'Desktop login should move nearer to the right edge');
 assert.match(access,/lg:w-\[min\(440px,36vw\)\]/,'Responsive form should reserve icon space');
-assert.match(access,/left-\[34%\] top-1\/2 grid w-\[27%\]/,'Decorative icon grid must not run underneath the form');
+assert.doesNotMatch(access,/left-\[34%\] top-1\/2 grid w-\[27%\]/,'O grid decorativo antigo não deve reaparecer por trás do formulário');
 assert.match(access,/<HoloGlobe size=\{440\}/,'Existing large globe must remain');
 assert.match(globe,/flowtask-globo-rede-neural-loop\.webm/,'Keep rotating transparent hologram');
 
