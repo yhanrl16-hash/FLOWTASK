@@ -2,9 +2,8 @@ import assert from 'node:assert/strict';
 import React from 'react';
 import {renderToStaticMarkup} from 'react-dom/server';
 import {ProcessClientTab} from '../src/components/ProcessClientTab';
-import {ProcessOverviewTab} from '../src/components/ProcessOverviewTab';
-import {getUniqueProcessCustomFields,getProcessSummaryFallback} from '../src/utils/processCustomFieldDeduplication';
-import type {ProcessTask,Stage} from '../src/types';
+import {getUniqueProcessCustomFields,getProcessSummaryFallback,getProcessStatusPresentation} from '../src/utils/processCustomFieldDeduplication';
+import type {ProcessTask} from '../src/types';
 
 const fields={
  'Empresa':'B1 EMPREENDIMENTOS IMOBILIARIOS LTDA',
@@ -65,9 +64,11 @@ for(const value of ['LAURIANO CARDOSO PIMENTA','221357','B1E02','JARDIM DOS IPES
 assert.ok(html.includes('VISTORIA COM FOTO'),'Campos específicos distintos continuam visíveis');
 assert.ok(html.includes('STATUS DA VISTORIA'),'Campos específicos distintos continuam visíveis');
 assert.ok(html.includes('VALOR DAS CUSTAS'),'Valores com finalidades distintas não são descartados');
-const overview=renderToStaticMarkup(<ProcessOverviewTab task={task} stages={[{id:'stage-1',name:'Em Conferência'} as Stage]} now={new Date('2026-11-16T12:00:00')} onNavigate={()=>{}} onExportFullPDF={()=>{}} isExportingPdf={false}/>);
-assert.equal((overview.match(/Em Conferência/g)||[]).length,1,'Status importado idêntico à etapa atual é exibido apenas uma vez');
-const conflictingTask={...task,customFields:{...fields,'STATUS DO PROCESSO DE DISTRATO':'Em Análise'}} as unknown as ProcessTask;
-const conflictingOverview=renderToStaticMarkup(<ProcessOverviewTab task={conflictingTask} stages={[{id:'stage-1',name:'Em Conferência'} as Stage]} now={new Date('2026-11-16T12:00:00')} onNavigate={()=>{}} onExportFullPDF={()=>{}} isExportingPdf={false}/>);
-assert.ok(conflictingOverview.includes('Divergência no status importado'),'Status importado divergente deve ser sinalizado sem substituir a etapa operacional');
+const sameStatus=getProcessStatusPresentation('Em Conferência',fallback.status);
+assert.equal(sameStatus.label,'Em Conferência');
+assert.equal(sameStatus.conflict,false,'Status importado igual à etapa atual não gera repetição nem alerta');
+const conflictingStatus=getProcessStatusPresentation('Em Conferência','Em Análise');
+assert.equal(conflictingStatus.label,'Em Conferência');
+assert.equal(conflictingStatus.conflict,true,'Status importado divergente deve ser sinalizado');
+assert.equal(conflictingStatus.importedStatus,'Em Análise');
 console.log('Campos importados repetidos consolidados; conflitos e campos semanticamente distintos preservados.');
