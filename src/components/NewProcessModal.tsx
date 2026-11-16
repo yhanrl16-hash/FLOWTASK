@@ -1,5 +1,4 @@
-import { BilateralRegistrationFlowchart } from './BilateralRegistrationFlowchart';
-import {CsvColumnMappingPreview} from './CsvColumnMappingPreview';
+remove bilateral-only flowchart importimport {CsvColumnMappingPreview} from './CsvColumnMappingPreview';
 import {decodeCsvBytes,readAdministrativeCsv,csvHeaderCandidates} from '../utils/administrativeCsv';
 import {completeProcessRecord} from '../utils/processCompletion';
 import {SearchableSelect} from './SearchableSelect';
@@ -767,9 +766,7 @@ export const NewProcessModal: React.FC<NewProcessModalProps> = ({
             </div>
           </div>
 
-          {category === 'Distrato Bilateral' && <BilateralRegistrationFlowchart />}
-
-          {/* 2. DADOS OBRIGATÓRIOS PARA REVISÃO DO PROCESSO */}
+remove bilateral-only flowchart from registration          {/* 2. DADOS OBRIGATÓRIOS PARA REVISÃO DO PROCESSO */}
           <div data-neon-stage="client" className="ft-new-process-neon bg-white border border-slate-200 rounded-xl p-4 sm:p-5 space-y-4">
             <h3 className="text-xs font-bold text-slate-800 uppercase tracking-wider flex items-center gap-1.5 border-b border-slate-100 pb-2">
               <User className="w-4 h-4 text-indigo-600" />
@@ -903,8 +900,7 @@ export const NewProcessModal: React.FC<NewProcessModalProps> = ({
             </div>
           </div>
 
-          {category !== 'Distrato Bilateral' && (<> 
-          {/* 3. TELA DE DISTRATO (OBRIGATÓRIA PARA TODOS OS TIPOS) */}
+render common distrato fields for bilateral too          {/* 3. TELA DE DISTRATO (OBRIGATÓRIA PARA TODOS OS TIPOS) */}
           <div data-neon-stage="distrato" className="ft-new-process-neon bg-white border border-slate-200 rounded-xl p-4 sm:p-5 space-y-4">
             <div className="flex items-center justify-between border-b border-slate-100 pb-2">
               <h3 className="text-xs font-bold text-slate-800 uppercase tracking-wider flex items-center gap-1.5">
@@ -1033,13 +1029,7 @@ export const NewProcessModal: React.FC<NewProcessModalProps> = ({
             </div>
           </div>
 
-          </>)}
-          {category==='Distrato Bilateral'&&<div data-neon-stage="retention" className="ft-new-process-neon rounded-xl border border-slate-200 bg-white p-4">
-            <h3 className="mb-2 text-sm font-bold text-slate-900">Retenções contratuais — Distrato Bilateral</h3>
-            <RetentionPercentageInput value={retentionPct} onChange={value=>{if(Number.isFinite(totalRetentionPercent(value,retentionEntries)))setRetentionPct(value);}}/>
-            <AdditionalRetentionFields primary={retentionPct} entries={retentionEntries} onEntries={setRetentionEntries} totalPaid={distratoTotals.totalPaidAmount}/>
-          </div>}
-          {/* 4. ESPECÍFICO: SE ACORDO JURÍDICO (Cancelamento sob Acordo Judicial) */}
+remove duplicated bilateral-only retention block          {/* 4. ESPECÍFICO: SE ACORDO JURÍDICO (Cancelamento sob Acordo Judicial) */}
           {category === 'Acordo Jurídico' && (
             <div data-neon-stage="agreement" className="ft-new-process-neon bg-white border-2 border-blue-200 rounded-xl p-4 sm:p-5 space-y-4">
               <div className="flex items-center justify-between border-b border-blue-100 pb-2">
@@ -1239,7 +1229,7 @@ export const NewProcessModal: React.FC<NewProcessModalProps> = ({
           )}
 
           {/* 5. ESPECÍFICO: SE CANCELAMENTO ADMINISTRATIVO (Unilateral ou Bilateral) */}
-          {category === 'Distrato Unilateral' && (
+          {(category === 'Distrato Unilateral' || category === 'Distrato Bilateral') && (
             <div data-neon-stage="admin" className="ft-new-process-neon bg-white border-2 border-amber-200 rounded-xl p-4 sm:p-5 space-y-4">
               <div className="flex items-center justify-between border-b border-amber-100 pb-2">
                 <h3 className="text-xs font-bold text-amber-900 uppercase tracking-wider flex items-center gap-1.5">
@@ -1417,7 +1407,7 @@ export const NewProcessModal: React.FC<NewProcessModalProps> = ({
             </div>
           </div>
 
-          {category !== 'Distrato Bilateral' && <FinancialSummary source={financialSummarySource} paymentAllocations={paymentAllocations} onPaymentAllocationsChange={setPaymentAllocations}/>}
+          <FinancialSummary source={financialSummarySource} paymentAllocations={paymentAllocations} onPaymentAllocationsChange={setPaymentAllocations}/>
 
           {/* Footer Buttons */}
           <div className="flex flex-wrap items-center justify-end gap-3 pt-4 border-t border-slate-200">
