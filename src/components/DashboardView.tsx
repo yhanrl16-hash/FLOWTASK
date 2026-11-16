@@ -102,17 +102,30 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
     return values;
   },[tasks,now.getFullYear(),now.getMonth(),now.getDate(),period]);
   const [stalledHours,setStalledHours]=useState(48);
-  const [heatmapPeriod,setHeatmapPeriod]=useState(30);
+  const [heatmapMonth,setHeatmapMonth]=useState(()=>new Date(now.getFullYear(),now.getMonth(),1));
+  const [heatmapSelectedDate,setHeatmapSelectedDate]=useState<string|null>(null);
+  const [heatmapCategory,setHeatmapCategory]=useState('all');
+  const [heatmapStage,setHeatmapStage]=useState('all');
+  const [heatmapUser,setHeatmapUser]=useState('all');
   const [operationalLocks,setOperationalLocks]=useState<Record<string,boolean>>({});
   const [operationalOrder,setOperationalOrder]=useState<string[]>(['heatmap','stalled','rework']);
-  const heatmapEvents=React.useMemo(()=>{
-    const cutoff=now.getTime()-heatmapPeriod*86400000;
-    return tasks.flatMap(task=>(task.history||[]).map(entry=>({task,at:new Date(entry.timestamp)})))
-      .filter(entry=>Number.isFinite(entry.at.getTime())&&entry.at.getTime()>=cutoff&&entry.at.getTime()<=now.getTime());
-  },[tasks,now.getTime(),heatmapPeriod]);
-  const heatmapCells=React.useMemo(()=>Array.from({length:7},(_,day)=>Array.from({length:6},(_,slot)=>
-    heatmapEvents.filter(e=>(e.at.getDay()+6)%7===day&&e.at.getHours()>=8+slot*2&&e.at.getHours()<10+slot*2).length
-  )),[heatmapEvents]);
+  const heatmapEvents=React.useMemo(()=>tasks.flatMap(task=>(task.history||[]).map(entry=>({task,entry,at:new Date(entry.timestamp)})))
+    .filter(event=>Number.isFinite(event.at.getTime())&&event.at.getFullYear()===heatmapMonth.getFullYear()&&event.at.getMonth()===heatmapMonth.getMonth()
+      &&(heatmapCategory==='all'||event.task.category===heatmapCategory)
+      &&(heatmapStage==='all'||event.entry.newStageName===heatmapStage)
+      &&(heatmapUser==='all'||event.entry.user===heatmapUser)),[tasks,heatmapMonth,heatmapCategory,heatmapStage,heatmapUser]);
+  const heatmapDateKey=(date:Date)=>date.getFullYear()+'-'+String(date.getMonth()+1).padStart(2,'0')+'-'+String(date.getDate()).padStart(2,'0');
+  const heatmapDays=React.useMemo(()=>{
+    const first=new Date(heatmapMonth.getFullYear(),heatmapMonth.getMonth(),1);
+    const offset=(first.getDay()+6)%7;
+    return Array.from({length:Math.ceil((offset+new Date(first.getFullYear(),first.getMonth()+1,0).getDate())/7)*7},(_,i)=>{
+      const date=new Date(first.getFullYear(),first.getMonth(),i-offset+1);
+      const key=heatmapDateKey(date);
+      const events=heatmapEvents.filter(event=>heatmapDateKey(event.at)===key);
+      return {date,key,events,uniqueProcesses:new Set(events.map(event=>event.task.id)).size,inMonth:date.getMonth()===first.getMonth()};
+    });
+  },[heatmapMonth,heatmapEvents]);
+  const selectedHeatmapDay=heatmapDays.find(day=>day.key===heatmapSelectedDate);
   const stalledTasks=React.useMemo(()=>tasks.filter(t=>{
     if(isTaskCompletedOrFinal(t.currentStageId,stages)||isTaskCanceled(t.currentStageId,stages))return false;
     const dates=[t.currentStageStartedAt,...(t.history||[]).map(h=>h.timestamp)].map(d=>new Date(d).getTime()).filter(Number.isFinite);
@@ -286,9 +299,23 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
               </div>
             </div>
             {key==='heatmap'&&<div>
-              <label className="text-xs">Período <select aria-label="Período do mapa de calor" value={heatmapPeriod} onChange={e=>setHeatmapPeriod(Number(e.target.value))} className="border rounded p-1 ml-2 bg-transparent"><option value={7}>7 dias</option><option value={30}>30 dias</option><option value={90}>90 dias</option></select></label>
-              <div className="grid grid-cols-7 gap-1 mt-3">{['Seg','Ter','Qua','Qui','Sex','Sáb','Dom'].map((day,i)=><div key={day} className="min-w-0"><span className="text-[10px]">{day}</span>{heatmapCells[i].map((n,j)=><div key={j} title={day+' '+(8+j*2)+'h: '+n+' movimentações'} aria-label={day+' '+(8+j*2)+'h: '+n+' movimentações'} className="h-6 my-1 rounded-sm" style={{backgroundColor:n===0?'#e2e8f0':n<3?'#93c5fd':n<7?'#3b82f6':'#1e40af'}} />)}</div>)}</div>
-              <p className="text-xs mt-2">Movimentações registradas: {heatmapEvents.length}. Faixas de 2 horas, das 8h às 20h.</p>
+              <div className="flex items-center justify-between gap-2 mb-3">
+                <button type="button" className="border rounded px-2 py-1" aria-label="Mês anterior" onClick={()=>{setHeatmapMonth(m=>new Date(m.getFullYear(),m.getMonth()-1,1));setHeatmapSelectedDate(null);}}>‹</button>
+                <strong className="text-xs capitalize">{heatmapMonth.toLocaleDateString('pt-BR',{month:'long',year:'numeric'})}</strong>
+                <button type="button" className="border rounded px-2 py-1" aria-label="Próximo mês" onClick={()=>{setHeatmapMonth(m=>new Date(m.getFullYear(),m.getMonth()+1,1));setHeatmapSelectedDate(null);}}>›</button>
+              </div>
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-1 mb-3">
+                <select aria-label="Filtrar categoria do mapa de calor" value={heatmapCategory} onChange={e=>setHeatmapCategory(e.target.value)} className="border rounded p-1 text-xs bg-transparent"><option value="all">Categorias</option>{Array.from(new Set(tasks.map(t=>t.category))).map(category=><option key={category} value={category}>{category}</option>)}</select>
+                <select aria-label="Filtrar etapa do mapa de calor" value={heatmapStage} onChange={e=>setHeatmapStage(e.target.value)} className="border rounded p-1 text-xs bg-transparent"><option value="all">Etapas</option>{stages.map(stage=><option key={stage.id} value={stage.name}>{stage.name}</option>)}</select>
+                <select aria-label="Filtrar responsável do mapa de calor" value={heatmapUser} onChange={e=>setHeatmapUser(e.target.value)} className="border rounded p-1 text-xs bg-transparent"><option value="all">Responsáveis</option>{Array.from(new Set(heatmapEvents.map(e=>e.entry.user))).map(user=><option key={user} value={user}>{user}</option>)}</select>
+              </div>
+              <div className="grid grid-cols-7 gap-1 text-center text-[10px] mb-1">{['Seg','Ter','Qua','Qui','Sex','Sáb','Dom'].map(day=><span key={day}>{day}</span>)}</div>
+              <div className="grid grid-cols-7 gap-1">{heatmapDays.map(day=><button key={day.key} type="button" disabled={!day.inMonth} onClick={()=>setHeatmapSelectedDate(day.key)} aria-label={day.date.toLocaleDateString('pt-BR')+': '+day.uniqueProcesses+' processos, '+day.events.length+' movimentações'} aria-pressed={heatmapSelectedDate===day.key} title={day.events.length+' movimentações em '+day.date.toLocaleDateString('pt-BR')} className="min-h-11 rounded p-1 text-xs flex flex-col items-center justify-center disabled:opacity-20 border aria-pressed:ring-2 aria-pressed:ring-cyan-400" style={{backgroundColor:day.events.length===0?'#e2e8f0':day.events.length<3?'#93c5fd':day.events.length<7?'#3b82f6':'#1e40af',color:day.events.length>=7?'white':'#0f172a'}}><span>{day.date.getDate()}</span>{day.events.length>0&&<strong>{day.uniqueProcesses}</strong>}</button>)}</div>
+              <p className="text-xs mt-2">Total: {heatmapEvents.length} movimentações registradas. Os números no calendário indicam processos distintos.</p>
+              {selectedHeatmapDay&&<div className="mt-3 border-t pt-2">
+                <h3 className="text-xs font-bold mb-2">{selectedHeatmapDay.date.toLocaleDateString('pt-BR')} · {selectedHeatmapDay.uniqueProcesses} processos · {selectedHeatmapDay.events.length} movimentações</h3>
+                <div className="max-h-64 overflow-y-auto space-y-2">{selectedHeatmapDay.events.length===0?<p className="text-xs">Nenhuma movimentação registrada nesta data.</p>:selectedHeatmapDay.events.map((event,i)=><button key={event.entry.id||i} type="button" onClick={()=>onOpenTask(event.task)} className="block w-full text-left rounded border p-2 text-xs hover:border-cyan-500"><strong>{event.task.processNumber} — {event.task.clientName}</strong><span className="block">{event.task.category} · {event.task.enterprise}</span><span className="block">{event.entry.previousStageName} → {event.entry.newStageName}</span><span className="block">{event.entry.user} · {event.at.toLocaleTimeString('pt-BR',{hour:'2-digit',minute:'2-digit'})}</span></button>)}</div>
+              </div>}
             </div>}
             {key==='stalled'&&<div>
               <label className="text-xs">Sem movimentação por <select aria-label="Limite de paralisação" value={stalledHours} onChange={e=>setStalledHours(Number(e.target.value))} className="border rounded p-1 ml-2 bg-transparent"><option value={24}>24h</option><option value={48}>48h</option><option value={72}>72h</option></select></label>
