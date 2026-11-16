@@ -1,17 +1,49 @@
-import type {ProcessCategory,ProcessTask} from '../types';
+import type {ProcessCategory,ProcessTask,Stage} from '../types';
 import type {AccountProfile} from '../services/accessPolicy';
 
 export const PROCESS_ASSIGNEE_CATEGORIES: ProcessCategory[] = [
   'Distrato Unilateral', 'Distrato Bilateral', 'Acordo Jurídico',
 ];
-export type ProcessAssigneeRules = Partial<Record<ProcessCategory,string>>;
+/** Cada função segue a etapa de destino do fluxo, sem depender do nome da pessoa. */
+export const PROCESS_ASSIGNEE_FUNCTIONS=[
+  {id:'conferencia',label:'Conferência / Revisão'},
+  {id:'correcao',label:'Correção'},
+  {id:'aprovacao',label:'Aprovação'},
+  {id:'assinatura',label:'Assinatura'},
+  {id:'pagamento',label:'Pagamento'},
+] as const;
+export type ProcessAssigneeFunction=typeof PROCESS_ASSIGNEE_FUNCTIONS[number]['id'];
+export type ProcessAssigneeRules = Partial<Record<ProcessCategory,string>> & {
+  byFunction?:Partial<Record<ProcessCategory,Partial<Record<ProcessAssigneeFunction,string>>>>;
+};
+
+/** Indica a função pela etapa configurada, inclusive nomes personalizados. */
+export function processAssigneeFunctionForStage(stage:Pick<Stage,'name'|'isApprovalStage'|'isPaymentStage'|'isFinal'|'isCanceled'>|undefined):ProcessAssigneeFunction|null{
+ if(!stage||stage.isFinal||stage.isCanceled)return null;
+ if(stage.isPaymentStage)return 'pagamento';
+ if(stage.isApprovalStage)return 'aprovacao';
+ const name=(stage.name||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase();
+ if(/pagament|quitac|liquidac/.test(name))return 'pagamento';
+ if(/aprov|autoriza/.test(name))return 'aprovacao';
+ if(/assinatura|assinar/.test(name))return 'assinatura';
+ if(/correc|corrig|ajuste/.test(name))return 'correcao';
+ if(/confer|revis|analis/.test(name))return 'conferencia';
+ return null;
+}
 
 /** Somente IDs de contas ativas; não confiar em nomes digitados ou contas antigas. */
 export function selectConfiguredAssignee(
   category:ProcessCategory,
   rules:ProcessAssigneeRules,
   users:Pick<AccountProfile,'id'|'name'|'department'|'active'>[],
+  stage?:Pick<Stage,'name'|'isApprovalStage'|'isPaymentStage'|'isFinal'|'isCanceled'>,
 ){
+  const functionName=processAssigneeFunctionForStage(stage);
+  const preferred=functionName?rules.byFunction?.[category]?.[functionName]:undefined;
+  if(preferred){
+    const target=users.find(user=>user.id===preferred && user.active===true);
+    if(target)return target;
+  }
   const uid=rules[category];
   return typeof uid==='string' && uid
     ?users.find(user=>user.id===uid && user.active===true)||null:null;
@@ -26,8 +58,9 @@ export function applyProcessAssigneeRule(
   rules:ProcessAssigneeRules,
   users:Pick<AccountProfile,'id'|'name'|'department'|'active'>[],
   when:string,
+  stage?:Pick<Stage,'name'|'isApprovalStage'|'isPaymentStage'|'isFinal'|'isCanceled'>,
 ):ProcessTask{
-  const target=selectConfiguredAssignee(task.category,rules,users);
+  const target=selectConfiguredAssignee(task.category,rules,users,stage);
   if(!target || task.currentAssignee===target.name && task.department===target.department)return task;
   return {
     ...task,
@@ -42,12 +75,26 @@ export function validateProcessAssigneeRules(
   rules:ProcessAssigneeRules,
   users:Pick<AccountProfile,'id'|'name'|'department'|'active'>[],
 ):string|null{
-  const entries=Object.entries(rules);
+  const entries=Object.entries(rules).filter(([key])=>key!=='byFunction');
   if(entries.some(([key])=>!PROCESS_ASSIGNEE_CATEGORIES.includes(key as ProcessCategory)))return 'Tipo de processo inválido.';
   for(const [category,id] of entries){
     if(typeof id!=='string')return 'Identificador do responsável inválido para '+category+'.';
     if(id && !users.some(user=>user.id===id && user.active===true)){
       return 'Selecione uma conta ativa para '+category+'.';
+    }
+  }
+  const byFunction=rules.byFunction;
+  if(byFunction!==undefined){
+    if(!byFunction||typeof byFunction!=='object'||Array.isArray(byFunction))return 'Configuração de responsáveis por função inválida.';
+    for(const [category,assignments] of Object.entries(byFunction)){
+      if(!PROCESS_ASSIGNEE_CATEGORIES.includes(category as ProcessCategory)||!assignments||typeof assignments!=='object'||Array.isArray(assignments))
+        return 'Categoria de distrato inválida na configuração por função.';
+      for(const [role,id] of Object.entries(assignments)){
+        if(!PROCESS_ASSIGNEE_FUNCTIONS.some(item=>item.id===role)||typeof id!=='string')
+          return 'Função inválida para '+category+'.';
+        if(id&&!users.some(user=>user.id===id&&user.active===true))
+          return 'Selecione uma conta ativa para '+category+' — '+role+'.';
+      }
     }
   }
   return null;

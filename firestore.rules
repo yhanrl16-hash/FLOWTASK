@@ -266,11 +266,27 @@ service cloud.firestore {
     && request.resource.data.schedule.intervals.size()<=4;
    allow delete: if false;
   }
+  function validProcessFunctionAssignees(m) {
+   return m is map
+    && m.keys().hasOnly(['conferencia','correcao','aprovacao','assinatura','pagamento'])
+    && (!('conferencia' in m) || (m.conferencia is string && m.conferencia.size()<=128))
+    && (!('correcao' in m) || (m.correcao is string && m.correcao.size()<=128))
+    && (!('aprovacao' in m) || (m.aprovacao is string && m.aprovacao.size()<=128))
+    && (!('assinatura' in m) || (m.assinatura is string && m.assinatura.size()<=128))
+    && (!('pagamento' in m) || (m.pagamento is string && m.pagamento.size()<=128));
+  }
+  function validProcessCategoryFunctionAssignees(m) {
+   return m is map
+    && m.keys().hasOnly(['Distrato Unilateral','Distrato Bilateral','Acordo Jurídico'])
+    && (!('Distrato Unilateral' in m) || validProcessFunctionAssignees(m['Distrato Unilateral']))
+    && (!('Distrato Bilateral' in m) || validProcessFunctionAssignees(m['Distrato Bilateral']))
+    && (!('Acordo Jurídico' in m) || validProcessFunctionAssignees(m['Acordo Jurídico']));
+  }
   // Regras de responsáveis por tipo de processo. Somente administradores editam.
   match /flowtaskSettings/processAssignees {
    allow read: if active();
    allow create,update: if admin()
-    && request.resource.data.keys().hasOnly(['assignments','updatedAt','updatedBy'])
+    && request.resource.data.keys().hasOnly(['assignments','functionAssignments','updatedAt','updatedBy'])
     && request.resource.data.keys().hasAll(['assignments','updatedAt','updatedBy'])
     && request.resource.data.updatedBy==request.auth.uid
     && request.resource.data.updatedAt is string
@@ -282,7 +298,9 @@ service cloud.firestore {
     && request.resource.data.assignments['Acordo Jurídico'] is string
     && request.resource.data.assignments['Distrato Unilateral'].size()<=128
     && request.resource.data.assignments['Distrato Bilateral'].size()<=128
-    && request.resource.data.assignments['Acordo Jurídico'].size()<=128;
+    && request.resource.data.assignments['Acordo Jurídico'].size()<=128
+    && (!('functionAssignments' in request.resource.data) ||
+        validProcessCategoryFunctionAssignees(request.resource.data.functionAssignments));
    allow delete: if false;
   }
   match /flowtaskSettings/spreadsheets {

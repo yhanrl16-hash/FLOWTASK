@@ -34,7 +34,8 @@ assert.equal(applyProcessAssigneeRule(task,{},users,'2026-11-04T00:00:00Z'),task
 assert.equal(applyProcessAssigneeRule(task,{'Distrato Unilateral':'uid-expired'},users,'2026-11-04T00:00:00Z'),task);
 
 const view=renderToStaticMarkup(<ProcessAssigneeSettings actor={{...users[0],role:'Administrador'}} users={users}/>);
-assert.match(view,/Responsáveis por tipo de processo/);
+assert.match(view,/Responsáveis por função/);
+assert.match(view,/Configuração definida por categoria de distrato/);
 for(const category of PROCESS_ASSIGNEE_CATEGORIES)assert.ok(view.includes(category));
 assert.match(view,/Sem responsável padrão/);
 

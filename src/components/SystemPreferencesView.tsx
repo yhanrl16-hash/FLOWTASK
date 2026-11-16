@@ -21,7 +21,7 @@ const defaults:Options={
 };
 const groups=[
   {name:'Geral',description:'Preferências visuais e notificações',fields:['theme','notifications']},
-  {name:'Processos',description:'Prazos e validações sugeridos',fields:['slaHours','requireApproval']},
+  {name:'Processos',description:'Prazos, validações e responsáveis por função definidos por categoria de distrato',fields:['slaHours','requireApproval']},
   {name:'Financeiro',description:'Parâmetros padrão para novos cálculos',fields:['defaultDivisor','defaultRetention','administrativeRate']},
   {name:'Receitas e custas',description:'Catálogo de receitas',fields:['allowCustomRevenues']},
   {name:'Checklists',description:'Conferência documental',fields:['requireChecklist']},
