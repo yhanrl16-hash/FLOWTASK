@@ -12,7 +12,7 @@ export function ProcessClientTab({task,onOpenEdit,onSaveCustomField,showCustomFi
  const quadra=task.quadra?.trim()||imported.quadra||'';
  const lote=task.lote?.trim()||imported.lote||'';
  const importedIdentifier=imported.property||'';
- const parsedIdentifier=importedIdentifier.match(/(?:QD|QUADRA)\\s*([A-Z0-9-]+).*?(?:LT|LOTE)\\s*([A-Z0-9-]+)/i);
+ const parsedIdentifier=importedIdentifier.match(/(?:QD|QUADRA)\s*([A-Z0-9-]+).*?(?:LT|LOTE)\s*([A-Z0-9-]+)/i);
  const propertyValue=quadra||lote
   ?['QUADRA '+(quadra||'—'),'LOTE '+(lote||'—')].join(' E ')
   :parsedIdentifier?`QUADRA ${parsedIdentifier[1]} E LOTE ${parsedIdentifier[2]}`:display(importedIdentifier);
