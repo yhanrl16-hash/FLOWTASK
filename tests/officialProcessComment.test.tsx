@@ -33,12 +33,18 @@ for(const expected of [
  'VALORES','CUSTAS: R$ 154,29','R$ 2.287,74','PROVISIONADO: R$ 9.453,96'
  ])assert.ok(administrative.includes(expected),expected);
 assert.ok(!administrative.includes('PROCESSO ENCAMINHADO'),'O comentário oficial/CAPYS não deve conter o status do processo');
-assert.match(administrative,/PARA ESSE DISTRATO NÃO HÁ IPTU EM ABERTO\\./,'Informar explicitamente quando não houver IPTU em aberto');
+
 assert.ok(!administrative.includes('MONTANTE BRUTO HISTÓRICO'));
 assert.ok(!administrative.includes('RESUMO POR RECEITA'));
 assert.equal(administrative.match(/PROVISIONADO:/g)?.length,1);
 assert.equal(generateOfficialAdministrativeComment(admin),administrative);
 assert.ok(!administrative.includes('LIXO REF.'),'Não anunciar taxa de lixo sem lançamento de valor');
+const noIptuComment=generateOfficialAdministrativeComment({
+ ...admin,
+ adminCancellationData:{...admin.adminCancellationData,iptuPendingAmount:0,iptuAndWasteTotalAmount:0,iptuRevenueItems:[]}
+} as ProcessTask);
+assert.match(noIptuComment,/PARA ESSE DISTRATO NÃO HÁ IPTU EM ABERTO\\./,'Informar explicitamente quando não houver IPTU em aberto');
+
 
 // Cadastro novo: a presença de data não significa que a foto está anexada ao sistema.
 const photoMissing=generateOfficialAdministrativeComment({
