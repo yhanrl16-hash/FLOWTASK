@@ -60,6 +60,7 @@ import {
   AdministrativeCancellationData,
 } from '../types';
 import { SLA_MS } from '../utils/sla';
+import {addWorkingMs,calculateWorkingMsBetween} from '../utils/slaWorkSchedule';
 import {
   calculateDistratoTotals,
   calculateInstallmentsSchedule,
@@ -420,12 +421,12 @@ export const EditProcessModal: React.FC<EditProcessModalProps> = ({
     if (currentStageId !== task.currentStageId) {
       const oldStage = stages.find((s) => s.id === task.currentStageId);
       const newStage = stages.find((s) => s.id === currentStageId);
-      const newDeadlineIso = new Date(Date.now() + SLA_MS).toISOString();
+      const newDeadlineIso = addWorkingMs(new Date(nowIso),SLA_MS).toISOString();
       stageStartedAt = nowIso;
       stageDeadlineAt = newDeadlineIso;
 
-      const prevStarted = new Date(task.currentStageStartedAt).getTime();
-      const elapsedMs = Math.max(0, Date.now() - prevStarted);
+      const prevStarted = new Date(task.currentStageStartedAt||task.processCalculationDate||task.openedAt);
+      const elapsedMs = calculateWorkingMsBetween(prevStarted,new Date(nowIso));
       const wasOverdue = elapsedMs > SLA_MS;
 
       updatedTimers = task.timers.map((timer) => {
