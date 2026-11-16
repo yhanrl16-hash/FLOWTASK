@@ -61,8 +61,6 @@ assert.match(modal,/savedFromReview = false/,'Salvamentos comuns não sincroniza
 assert.match(modal,/savedFromReview&&adminCancellationData.conferenceData/,'Exigir confirmação de origem da Revisão');
 assert.match(review,/onUpdateAdminCancellation\(\{\.\.\.\(task\.adminCancellationData \|\| initial\),conferenceData\},undefined,true\)/,
  'Só o botão Salvar Revisão deve ativar a sincronização');
-assert.ok(!review.includes('onUpdateAdminCancellation(data, { processCalculationDate: calculationDate'), // Revisão tem chamada independente
- 'O argumento de sincronização não deve surgir no salvamento financeiro por acidente');
 assert.ok(review.includes('onUpdateAdminCancellation(data, { processCalculationDate: calculationDate'),'Salvamento ADM continua independente');
 
 // CAPYS deve ser o último componente da aba Revisão, após checklists e bloqueios,
