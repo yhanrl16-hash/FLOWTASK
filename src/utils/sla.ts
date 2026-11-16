@@ -1,4 +1,5 @@
 import type { SLAStatus, Stage, ProcessTask } from '../types';
+import {calculateWorkingMsBetween} from './slaWorkSchedule';
 
 export const SLA_HOURS = 48;
 export const SLA_MS = SLA_HOURS * 60 * 60 * 1000; // 172,800,000 ms
@@ -74,13 +75,15 @@ export function calculateSLA(
   pause?: {pausedAt?:string;totalPausedMs:number}
 ): SLACalculation {
   const rawStarted = startedAtISO ? new Date(startedAtISO).getTime() : Date.now();
-  const startedAt = isNaN(rawStarted) ? Date.now() : rawStarted;
-  const currentNow = now instanceof Date && !isNaN(now.getTime()) ? now.getTime() : Date.now();
+  const startedAt = Number.isNaN(rawStarted) ? Date.now() : rawStarted;
+  const currentNow = now instanceof Date && !Number.isNaN(now.getTime()) ? now.getTime() : Date.now();
   const pausedSince = pause?.pausedAt ? new Date(pause.pausedAt).getTime() : NaN;
   const effectiveNow = Number.isFinite(pausedSince) ? Math.min(currentNow,pausedSince) : currentNow;
   const accumulatedPause = Math.max(0,pause?.totalPausedMs||0);
-  const deadlineAt = startedAt + SLA_MS + accumulatedPause;
-  const elapsedMs = Math.max(0, effectiveNow - startedAt - accumulatedPause);
+  // Somente os intervalos de expediente configurados entram na contagem.
+  const elapsedMs = Math.max(0,calculateWorkingMsBetween(new Date(startedAt),new Date(effectiveNow))-accumulatedPause);
+  const remainingMs = SLA_MS-elapsedMs;
+
 
   if (isCompletedStage) {
     return {
@@ -98,7 +101,6 @@ export function calculateSLA(
     };
   }
 
-  const remainingMs = deadlineAt - effectiveNow;
   const isOverdue = remainingMs <= 0;
   const delayMs = isOverdue ? Math.abs(remainingMs) : 0;
 
@@ -148,13 +150,14 @@ export function calculateSLA(
  * decorrido permanece disponível em formattedElapsed.
  */
 export function calculateProcessSLA(
- task:Pick<ProcessTask,'approvals'|'currentStageId'|'completionRegistration'|'currentStageStartedAt'|'slaPause'>,
+ task:Pick<ProcessTask,'approvals'|'currentStageId'|'completionRegistration'|'currentStageStartedAt'|'slaPause'|'openedAt'|'processCalculationDate'>,
  stages:Stage[],
  now:Date=new Date()
 ):SLACalculation {
  const postApproval=isStageAfterApproval(task.currentStageId,stages);
  const disabledBySetting=!isStageSlaEnabled(task.currentStageId,stages);
- const base=calculateSLA(task.currentStageStartedAt,now,isTaskSlaExempt(task,stages),task.slaPause);
+ const slaStart=task.currentStageStartedAt||task.processCalculationDate||task.openedAt;
+ const base=calculateSLA(slaStart,now,isTaskSlaExempt(task,stages),task.slaPause);
  return postApproval||disabledBySetting ? {
   ...base,
   statusLabel:postApproval?'Sem SLA — após aprovação':'Sem SLA — etapa configurada',
