@@ -10,7 +10,7 @@ import {
   AlertTriangle,
 } from 'lucide-react';
 import { ProcessTask, Stage, User as UserType } from '../types';
-import { calculateProcessSLA, isTaskSlaExempt, isStageAfterApproval, isTaskClosed, formatDuration, formatDateTime } from '../utils/sla';
+import { calculateProcessSLA, isTaskSlaExempt, isStageAfterApproval, isTaskClosed, isStageSlaEnabled, formatDuration, formatDateTime } from '../utils/sla';
 
 interface StageChangeModalProps {
   task: ProcessTask;
@@ -60,7 +60,7 @@ export const StageChangeModal: React.FC<StageChangeModalProps> = ({
 
   const nextStageObj = stages.find((s) => s.id === selectedStageId);
   const requestPaymentDetails=needsPaymentStageDetails(task.currentStageId,nextStageObj);
-  const nextHasSla = !isStageAfterApproval(selectedStageId, stages) && !isTaskClosed(selectedStageId, stages);
+  const nextHasSla = isStageSlaEnabled(selectedStageId,stages) && !isStageAfterApproval(selectedStageId, stages) && !isTaskClosed(selectedStageId, stages);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
