@@ -4,6 +4,7 @@ import type {ProcessTask,Stage} from '../types';
 import {formatDateTime} from '../utils/sla';
 import {inspectionDeadlineApplies} from '../utils/processCompletion';
 import {validateInspectionPhotoDate} from '../utils/processCalculations';
+import {getProcessSummaryFallback,normalizeProcessFieldLabel} from '../utils/processCustomFieldDeduplication';
 import {WorkflowParticipantAssignments} from './WorkflowParticipantAssignments';
 
 type Destination='distrato'|'acordo'|'admin'|'etapas';
@@ -20,11 +21,13 @@ type Props={
 const show=(value:string|undefined)=>value?.trim()||'Não informado';
 export function ProcessOverviewTab({task,stages,now,onNavigate,onExportFullPDF,onExportCosts,isExportingPdf}:Props){
  const currentStage=stages.find(stage=>stage.id===task.currentStageId);
+ const importedStatus=getProcessSummaryFallback(task.customFields,task.customFieldLabels).status;
+ const statusConflict=Boolean(currentStage?.name&&importedStatus&&normalizeProcessFieldLabel(currentStage.name)!==normalizeProcessFieldLabel(importedStatus));
  const inspection=task.adminCancellationData&&inspectionDeadlineApplies(task,stages)
   ?validateInspectionPhotoDate(task.adminCancellationData.inspectionPhotoDate,now):null;
  const lastMovement=task.history?.slice().sort((a,b)=>Date.parse(b.timestamp)-Date.parse(a.timestamp))[0];
  const tiles=[
-  {label:'Etapa atual',value:currentStage?.name||'Não informada',style:'border-sky-300 bg-sky-50 text-sky-950'},
+  {label:'Etapa atual',value:currentStage?.name||importedStatus||'Não informada',style:'border-sky-300 bg-sky-50 text-sky-950'},
   {label:'Prioridade',value:task.priority,style:task.priority==='urgente'
     ?'border-rose-400 bg-rose-100 text-rose-950':task.priority==='alta'
     ?'border-orange-300 bg-orange-50 text-orange-950':task.priority==='normal'
@@ -39,6 +42,7 @@ export function ProcessOverviewTab({task,stages,now,onNavigate,onExportFullPDF,o
    <h3 className="text-base font-bold">Visão geral do processo</h3>
    <p className="mt-1 text-xs text-indigo-100">Identificação do cliente e do imóvel, acompanhamento, prazos, pendências e encaminhamentos reunidos nesta aba.</p>
   </div>
+  {statusConflict&&<div role="alert" className="rounded-lg border border-amber-300 bg-amber-50 p-3 text-xs text-amber-950"><strong>Divergência no status importado.</strong> A etapa atual do FLOWTASK é <strong>{currentStage?.name}</strong>, enquanto o dado importado informa <strong>{importedStatus}</strong>. A etapa do processo permanece como referência operacional.</div>}
   <div className="grid grid-cols-2 gap-3 md:grid-cols-3">
    {tiles.map(tile=><div key={tile.label} className={'rounded-xl border p-3 shadow-sm '+tile.style}>
     <span className="block text-[11px] font-bold uppercase tracking-wide opacity-80">{tile.label}</span>
