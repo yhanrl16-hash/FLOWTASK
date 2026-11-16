@@ -22,7 +22,7 @@ assert.ok(markup.includes('ft-note-continuation'),'As colunas visuais são prese
 assert.ok(!markup.includes('>Editar texto</button>'),'Não exigir botão separado para editar');
 assert.ok(!markup.includes('<textarea'),'Notas longas começam em leitura e só entram em edição ao clicar');
 const busy=renderToStaticMarkup(<NoteCard note={longNote} busy onChange={()=>{}} onDelete={()=>{}}/>);
-assert.match(busy,/aria-label="Clique para editar o conteúdo da nota"[^>]*disabled/,'Não abrir editor durante bloqueio de movimentação');
+assert.ok(busy.match(/<button[^>]*aria-label="Clique para editar o conteúdo da nota"[^>]*>/)?.[0].includes('disabled'),'Não abrir editor durante bloqueio de movimentação');
 
 const source=readFileSync('src/components/NotesView.tsx','utf8');
 assert.match(source,/onClick=\{\(\)=>setEditingLongNote\(true\)\}/,'Um único clique abre editor inline');
