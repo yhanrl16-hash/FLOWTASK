@@ -699,7 +699,7 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
       </div>
 
       {/* SEÇÃO DE PROCESSOS ARQUIVADOS & REMESSA PARA ARQUIVO GERAL E FINANCEIRO */}
-      <div className="ft-report-archive bg-white p-5 rounded-xl border border-slate-200 shadow-xs space-y-4">
+      <details className="ft-report-archive bg-white p-5 rounded-xl border border-slate-200 shadow-xs space-y-4"><summary className="cursor-pointer font-semibold text-sm text-purple-800 mb-3">Exibir processos encaminhados / arquivados ({tasks.filter(t=>t.isArchived||Boolean(t.remittances?.length)).length})</summary>
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-slate-100 pb-3">
           <div>
             <h3 className="text-sm font-bold text-slate-900 flex items-center gap-2">
@@ -771,9 +771,9 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
             Nenhum processo encaminhado ou arquivado no momento. Ao abrir os detalhes de um processo, clique em <strong>"Arquivar"</strong> para incluir nesta remessa oficial.
           </div>
         )}
-      </div>
+      </details>
 
-      <div className="bg-white p-5 rounded-xl border border-slate-200 shadow-xs space-y-4">
+      <details className="bg-white p-5 rounded-xl border border-slate-200 shadow-xs space-y-4"><summary className="cursor-pointer font-semibold text-sm text-rose-800 mb-3">Exibir processos com histórico de SLA vencido</summary>
         <div>
           <h3 className="text-sm font-bold text-slate-900 flex items-center gap-2">
             <AlertTriangle className="w-4 h-4 text-rose-600" />
@@ -833,7 +833,7 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
             </tbody>
           </table>
         </div>
-      </div>
+      </details>
     </div>
   );
 };
