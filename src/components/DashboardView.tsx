@@ -112,7 +112,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
     heatmapEvents.filter(e=>(e.at.getDay()+6)%7===day&&e.at.getHours()>=8+slot*2&&e.at.getHours()<10+slot*2).length
   )),[heatmapEvents]);
   const stalledTasks=React.useMemo(()=>tasks.filter(t=>{
-    if(isTaskCompletedOrFinal(t,stages)||isTaskCanceled(t,stages))return false;
+    if(isTaskCompletedOrFinal(t.currentStageId,stages)||isTaskCanceled(t.currentStageId,stages))return false;
     const dates=[t.currentStageStartedAt,...(t.history||[]).map(h=>h.timestamp)].map(d=>new Date(d).getTime()).filter(Number.isFinite);
     return dates.length>0&&now.getTime()-Math.max(...dates)>=stalledHours*3600000;
   }),[tasks,stages,now.getTime(),stalledHours]);
