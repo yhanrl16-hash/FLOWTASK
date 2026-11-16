@@ -255,7 +255,7 @@ export const NewProcessModal: React.FC<NewProcessModalProps> = ({
   const [iptuOriginalPeriodAmount,setIptuOriginalPeriodAmount]=useSessionDraftState<number|undefined>(currentUser.id,draftScope,'iptuOriginalPeriodAmount',undefined);
   const [iptuOriginalPeriodAsOf,setIptuOriginalPeriodAsOf]=useSessionDraftState<string>(currentUser.id,draftScope,'iptuOriginalPeriodAsOf','');
   const [saleDate,setSaleDate]=useSessionDraftState<string>(currentUser.id,draftScope,'saleDate','');
-  const [calculationDate, setCalculationDate] = useSessionDraftState<string>(currentUser.id,draftScope,'calculationDate','');
+  const [calculationDate, setCalculationDate] = useSessionDraftState<string>(currentUser.id,draftScope,'calculationDate',new Date().toISOString().slice(0,10));
   const [iptuStartDate, setIptuStartDate] = useSessionDraftState<string>(currentUser.id,draftScope,'iptuStartDate','');
   const [iptuRevenueItems, setIptuRevenueItems] = useSessionDraftState<AnnualRevenue[]>(currentUser.id,draftScope,'iptuRevenueItems',[]);
   const [costRevenueItems, setCostRevenueItems] = useSessionDraftState<AdditionalRevenue[]>(currentUser.id,draftScope,'costRevenueItems',[]);
@@ -516,6 +516,7 @@ export const NewProcessModal: React.FC<NewProcessModalProps> = ({
         openedAt && !isNaN(new Date(openedAt).getTime())
           ? new Date(openedAt).toISOString()
           : nowIso,
+      processCalculationDate: calculationDate || nowIso.slice(0,10),
       expectedEndAt:
         expectedEndAt && !isNaN(new Date(expectedEndAt).getTime())
           ? new Date(expectedEndAt).toISOString()
@@ -853,6 +854,11 @@ remove bilateral-only flowchart from registration          {/* 2. DADOS OBRIGAT�
                   className="w-full text-xs p-2.5 bg-slate-50 font-mono font-bold text-indigo-700 border border-slate-300 rounded-lg focus:bg-white"
                   required
                 />
+              </div>
+              <div>
+                <label className="block text-[11px] font-bold text-slate-700 mb-1">Data de Cálculo/Processo *</label>
+                <input type="date" value={calculationDate} onChange={e=>setCalculationDate(e.target.value)} required className="w-full text-xs p-2.5 bg-white border border-slate-300 rounded-lg font-semibold"/>
+                <p className="mt-1 text-[10px] text-slate-500">Data em que o processo foi gerado. Esta mesma data será usada como referência para o cálculo proporcional do IPTU.</p>
               </div>
 
               <CompanyWorkFields company={companySpe} work={enterprise} loteamento={loteamento}
