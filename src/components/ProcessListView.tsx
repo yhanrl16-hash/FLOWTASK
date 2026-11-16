@@ -333,6 +333,10 @@ export const ProcessListView: React.FC<ProcessListViewProps> = ({
               className="rounded-lg border border-cyan-200 px-3 py-2 text-xs font-bold text-white hover:bg-slate-800 disabled:opacity-50">Selecionar todos visíveis</button>
             <button type="button" disabled={!selectedIds.length} onClick={()=>setSelectedIds([])}
               className="rounded-lg border border-slate-400 px-3 py-2 text-xs font-bold text-white hover:bg-slate-800 disabled:opacity-50">Limpar seleção</button>
+            <button type="button" disabled={!tasks.length} onClick={()=>{
+              setApprovalSummaryText(generateApprovalProcessesSummary(tasks));
+              setApprovalSummaryOpen(true);setApprovalCopyStatus('');
+            }} className="rounded-lg border border-cyan-200 px-3 py-2 text-xs font-bold text-white hover:bg-slate-800 disabled:opacity-50">Gerar resumo de todos</button>
             <button type="button" disabled={!selectedVisibleProcesses(filteredTasks,selectedIds).length} onClick={()=>{
               const chosen=selectedVisibleProcesses(filteredTasks,selectedIds);
               setApprovalSummaryText(generateApprovalProcessesSummary(chosen));
