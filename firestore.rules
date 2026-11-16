@@ -154,7 +154,39 @@ service cloud.firestore {
    allow delete: if false;
   }
   // Shared process data. Only active verified accounts can read; writes require explicit process privileges.
-  function processWriter(action){return active() && action in ['create','edit','delete','approve','transfer','view_financial'];}
+  // Administrators retain full access. Legacy canEditProcesses grants only general editing,
+  // never approval, deletion, transfer, creation, or financial permissions.
+  function processWriter(action){
+   return active() && (
+    admin() ||
+    ('processPermissions' in member() && member().processPermissions is list && action in member().processPermissions) ||
+    (action=='edit' && 'canEditProcesses' in member() && member().canEditProcesses==true)
+   );
+  }
+  // Stage approval is a narrowly-scoped workflow update, not general process editing.
+  // It may update only transition metadata and the fields the stage handler legitimately
+  // changes (including payment details and automatic assignee routing).
+  function stageOnlyChange(){
+   let changed=request.resource.data.task.diff(resource.data.task).affectedKeys();
+   return changed.hasOnly([
+     'currentStageId','currentStageStartedAt','currentStageDeadlineAt','slaPause',
+     'isOverdueEver','timers','history','auditLogs','comments',
+     'paymentDate','paymentProcessNumber','currentAssignee','previousAssignee',
+     'assignedAt','department'
+    ])
+    && changed.hasAll(['currentStageId','currentStageStartedAt','currentStageDeadlineAt','slaPause','timers','history','auditLogs','comments'])
+    && request.resource.data.task.currentStageId is string
+    && request.resource.data.task.currentStageId!=resource.data.task.currentStageId
+    && request.resource.data.task.currentStageStartedAt is string
+    && request.resource.data.task.currentStageDeadlineAt is string
+    && request.resource.data.task.timers is list
+    && request.resource.data.task.timers.size()==resource.data.task.timers.size()+1
+    && request.resource.data.task.history is list
+    && request.resource.data.task.history.size()==resource.data.task.history.size()+1
+    && request.resource.data.task.auditLogs is list
+    && request.resource.data.task.auditLogs.size()==resource.data.task.auditLogs.size()+1
+    && request.resource.data.task.comments is list;
+  }
   // A transfer-only account may update assignment and its associated audit trail,
   // but cannot change financial, customer, or unrelated process fields.
   function transferOnlyChange(){
@@ -389,7 +421,7 @@ service cloud.firestore {
    allow create: if processWriter('create') && validProcess(request.resource.data,processId);
    allow update: if validProcessUpdate(request.resource.data,processId) &&
     request.resource.data.task.id==resource.data.task.id &&
-    (processWriter('edit') || (processWriter('transfer') && transferOnlyChange()));
+    (processWriter('edit') || (processWriter('approve') && stageOnlyChange()) || (processWriter('transfer') && transferOnlyChange()));
    allow delete: if processWriter('delete');
   }
   // Notas particulares sincronizadas entre dispositivos da MESMA conta.
