@@ -1252,7 +1252,7 @@ export const ProcessDetailModal: React.FC<ProcessDetailModalProps> = ({
                 Clique nos valores calculados para abrir a aba ou seção de origem.
               </p>
               <CancelamentoAdminTab stages={stages}
-                key={`admin:${task.id}:${adminDraftSourceVersion(task.adminCancellationData,task.distratoData,task.agreementData)}`}
+                key={`admin:${task.id}:${task.processCalculationDate||''}:${adminDraftSourceVersion(task.adminCancellationData,task.distratoData,task.agreementData)}`}
                 task={task} userId={currentUser.id} now={now}
                 onUpdateAdminCancellation={handleUpdateAdminCancellation}
                 canEdit={canEditAdmin}
