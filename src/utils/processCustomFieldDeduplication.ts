@@ -63,3 +63,14 @@ export function getUniqueProcessCustomFields(fields?:Record<string,string>,label
   value:values.length>1?'Divergência entre campos importados: '+values.join(' | '):(values[0]||field.value)
  }));
 }
+
+export function getProcessStatusPresentation(currentStageName?:string,importedStatus?:string){
+ const stage=currentStageName?.trim()||'';
+ const imported=importedStatus?.trim()||'';
+ const conflict=Boolean(stage&&imported&&normalizeProcessFieldLabel(stage)!==normalizeProcessFieldLabel(imported));
+ return {
+  label:stage||imported||'Não informada',
+  conflict,
+  importedStatus:conflict?imported:undefined
+ };
+}
