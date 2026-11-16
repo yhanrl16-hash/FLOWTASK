@@ -816,7 +816,7 @@ export function App() {
     const nextHasSla = isStageSlaEnabled(newStageId, stages) && !isStageAfterApproval(newStageId, stages) && !isTaskClosed(newStageId, stages);
 
     const prevStarted = new Date(task.currentStageStartedAt||task.processCalculationDate||task.openedAt).getTime();
-    const pausedMs=(task.slaPause?.totalPausedMs||0)+(task.slaPause?.pausedAt?Math.max(0,Date.now()-new Date(task.slaPause.pausedAt).getTime()):0);
+    const pausedMs=(task.slaPause?.totalPausedMs||0)+(task.slaPause?.pausedAt?calculateWorkingMsBetween(task.slaPause.pausedAt,nowIso):0);
     const elapsedMs = Math.max(0, calculateWorkingMsBetween(new Date(prevStarted),new Date(task.slaPause?.pausedAt||nowIso))-pausedMs);
     const wasOverdue = priorHadSla && elapsedMs > SLA_MS;
 
