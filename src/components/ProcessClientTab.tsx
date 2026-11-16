@@ -13,9 +13,19 @@ export function ProcessClientTab({task,onOpenEdit,onSaveCustomField,showCustomFi
  const lote=task.lote?.trim()||imported.lote||'';
  const importedIdentifier=imported.property||'';
  const parsedIdentifier=importedIdentifier.match(/(?:QD|QUADRA)\s*([A-Z0-9-]+).*?(?:LT|LOTE)\s*([A-Z0-9-]+)/i);
- const propertyValue=quadra||lote
-  ?['QUADRA '+(quadra||'—'),'LOTE '+(lote||'—')].join(' E ')
-  :parsedIdentifier?`QUADRA ${parsedIdentifier[1]} E LOTE ${parsedIdentifier[2]}`:display(importedIdentifier);
+ const importedPropertyValue=parsedIdentifier?`QUADRA ${parsedIdentifier[1]} E LOTE ${parsedIdentifier[2]}`:importedIdentifier;
+ const canonicalProperty=quadra||lote?['QUADRA '+(quadra||'—'),'LOTE '+(lote||'—')].join(' E '):'';
+ const mergeValue=(canonical:string|undefined,source:string|undefined)=>{
+  const current=canonical?.trim()||'';
+  const importedValue=source?.trim()||'';
+  if(!current)return importedValue||'Não informado';
+  if(!importedValue)return current;
+  const prefix='Divergência nos dados importados: ';
+  const sourceValues=importedValue.startsWith(prefix)?importedValue.slice(prefix.length).split(' | '):[importedValue];
+  const values=[current,...sourceValues].filter((value,index,array)=>value&&array.findIndex(item=>normalizeProcessFieldLabel(item)===normalizeProcessFieldLabel(value))===index);
+  return values.length>1?'Divergência no cadastro: '+values.join(' | '):values[0];
+ };
+ const propertyValue=mergeValue(canonicalProperty,importedPropertyValue);
  const cells:Cell[]=[
   {title:'Nome do titular',value:mergeValue(task.clientName,imported.clientName)},
   {title:'ID do cliente',value:mergeValue(task.clientId,imported.clientId)},
