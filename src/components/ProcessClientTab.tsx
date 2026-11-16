@@ -3,10 +3,10 @@ import {Pencil} from 'lucide-react';
 import type {ProcessTask} from '../types';
 import {ProcessCustomFields} from './ProcessCustomFields';
 
-type Props={task:ProcessTask;onOpenEdit?:(task:ProcessTask)=>void;onSaveCustomField?:(key:string,oldValue:string,newValue:string)=>boolean};
+type Props={task:ProcessTask;onOpenEdit?:(task:ProcessTask)=>void;onSaveCustomField?:(key:string,oldValue:string,newValue:string)=>boolean;showCustomFields?:boolean};
 const display=(value:string|undefined)=>value?.trim()||'Não informado';
 type Cell={title:string;value:string};
-export function ProcessClientTab({task,onOpenEdit,onSaveCustomField}:Props){
+export function ProcessClientTab({task,onOpenEdit,onSaveCustomField,showCustomFields=true}:Props){
  const cells:Cell[]=[
   {title:'Nome do titular',value:display(task.clientName)},
   {title:'ID do cliente',value:display(task.clientId)},
@@ -30,7 +30,7 @@ export function ProcessClientTab({task,onOpenEdit,onSaveCustomField}:Props){
     <strong className="mt-1 block break-words text-sm font-semibold text-slate-900">{item.value}</strong>
    </div>)}
   </div>
-  {task.customFields&&Object.keys(task.customFields).length>0&&
+  {showCustomFields&&task.customFields&&Object.keys(task.customFields).length>0&&
    <ProcessCustomFields fields={task.customFields} labels={task.customFieldLabels} processType={task.processType} onSaveField={onSaveCustomField} onOpenEdit={onOpenEdit?()=>onOpenEdit(task):undefined}/>
   }
  </section>;
