@@ -397,12 +397,18 @@ export const CancelamentoAdminTab: React.FC<CancelamentoAdminTabProps> = ({
   const [resolvedPendingIds,setResolvedPendingIds]=useSessionDraftState<string[]>(
     userId,draftScope,'resolvedPendingIds',initial.conferenceData?.resolvedPendingIds||[]
   );
+  const [reopenedPendingIds,setReopenedPendingIds]=useSessionDraftState<string[]>(
+    userId,draftScope,'reopenedPendingIds',initial.conferenceData?.reopenedPendingIds||[]
+  );
   const reviewPendingId=(kind:'doc'|'rule'|'block'|'consultation',id:string)=>
     'review-pending:'+kind+':'+encodeURIComponent(id);
   const isResolvedInPendings=(kind:'doc'|'rule'|'block'|'consultation',id:string)=>
     resolvedPendingIds.includes(reviewPendingId(kind,id));
-  const clearPendingResolution=(kind:'doc'|'rule'|'block'|'consultation',id:string)=>
-    setResolvedPendingIds(prev=>prev.filter(item=>item!==reviewPendingId(kind,id)));
+  const clearPendingResolution=(kind:'doc'|'rule'|'block'|'consultation',id:string)=>{
+    const ref=reviewPendingId(kind,id);
+    setResolvedPendingIds(prev=>prev.filter(item=>item!==ref));
+    setReopenedPendingIds(prev=>[...new Set([...prev,ref])]);
+  };
   const reopenFromReview=(kind:'doc'|'rule'|'block'|'consultation',id:string)=>
     clearPendingResolution(kind,id);
 
@@ -572,12 +578,14 @@ export const CancelamentoAdminTab: React.FC<CancelamentoAdminTabProps> = ({
     const handleMarkAllDocs = (checked: boolean) => {
     if (!canEdit) return;
     setResolvedPendingIds(prev=>prev.filter(item=>!item.startsWith('review-pending:doc:')));
+    setReopenedPendingIds(prev=>[...new Set([...prev,...conferenceDocs.map(doc=>reviewPendingId('doc',doc.id))])]);
     setConferenceDocs((prev) => prev.map((d) => ({ ...d, checked: !d.notApplicable && checked && (d.id !== 'doc-10' || hasCartorioReturn) })));
   };
 
   const handleMarkAllRules = (checked: boolean) => {
     if (!canEdit) return;
     setResolvedPendingIds(prev=>prev.filter(item=>!item.startsWith('review-pending:rule:')));
+    setReopenedPendingIds(prev=>[...new Set([...prev,...conferenceRules.map(rule=>reviewPendingId('rule',rule.id))])]);
     setConferenceRules((prev) => prev.map((r) => ({ ...r, checked:checked&&!r.notApplicable })));
   };
 
@@ -641,6 +649,7 @@ export const CancelamentoAdminTab: React.FC<CancelamentoAdminTabProps> = ({
 
     const conferenceData: AdminConferenceData = {
       resolvedPendingIds,
+      reopenedPendingIds,
       documents: conferenceDocs.map(doc => doc.id === 'doc-10' && !hasCartorioReturn ? {...doc,checked:false} : doc),
       rules: conferenceRules.filter(rule => task.category !== 'Distrato Bilateral' || rule.ruleCategory !== 'vistoria'),
       clientBlocks,
@@ -1581,7 +1590,7 @@ export const CancelamentoAdminTab: React.FC<CancelamentoAdminTabProps> = ({
                       <SearchableSelect
                         value={consultationResult}
                         disabled={!canEdit}
-                        onChange={(e) => setConsultationResult(e.target.value)}
+                        onChange={(e) => {clearPendingResolution('consultation','client-blocks');setConsultationResult(e.target.value);}}
                         className="w-full px-3 py-2 text-xs border border-slate-300 rounded-lg bg-white font-medium"
                       >
                         <option value="Sem bloqueios impeditivos identificados no cliente">
@@ -2433,6 +2442,7 @@ export const CancelamentoAdminTab: React.FC<CancelamentoAdminTabProps> = ({
                 hasConstruction,
                 conferenceData: {
                   resolvedPendingIds,
+                  reopenedPendingIds,
                   documents: conferenceDocs,
                   rules: conferenceRules.filter(rule => task.category !== 'Distrato Bilateral' || rule.ruleCategory !== 'vistoria'),
                   clientBlocks,
