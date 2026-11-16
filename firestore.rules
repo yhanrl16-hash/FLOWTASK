@@ -174,7 +174,7 @@ service cloud.firestore {
      'paymentDate','paymentProcessNumber','currentAssignee','previousAssignee',
      'assignedAt','department'
     ])
-    && changed.hasAll(['currentStageId','currentStageStartedAt','currentStageDeadlineAt','slaPause','timers','history','auditLogs','comments'])
+    && changed.hasAll(['currentStageId','currentStageStartedAt','currentStageDeadlineAt','timers','history','auditLogs','comments'])
     && request.resource.data.task.currentStageId is string
     && request.resource.data.task.currentStageId!=resource.data.task.currentStageId
     && request.resource.data.task.currentStageStartedAt is string
