@@ -30,9 +30,9 @@ for(const expected of [
  'TAXA DE IPTU REF. 2024 A 2026',
  'ID CLIENTE: 12345 QUADRA 48 LOTE 01',
  'LOTEAMENTO JARDIM TESTE II (A4)',
- 'PROCESSO ENCAMINHADO PARA CONFERENCIA E APROVACAO',
  'VALORES','CUSTAS: R$ 154,29','R$ 2.287,74','PROVISIONADO: R$ 9.453,96'
  ])assert.ok(administrative.includes(expected),expected);
+assert.ok(!administrative.includes('PROCESSO ENCAMINHADO'),'O comentário oficial/CAPYS não deve conter o status do processo');
 assert.ok(!administrative.includes('MONTANTE BRUTO HISTÓRICO'));
 assert.ok(!administrative.includes('RESUMO POR RECEITA'));
 assert.equal(administrative.match(/PROVISIONADO:/g)?.length,1);
@@ -133,6 +133,14 @@ assert.equal(costSummary.allocationRows[1].amount,472.27);
 assert.equal(costSummary.provisioned,1663.62);
 assert.ok(costComment.includes('CUSTAS: R$\u00a0472,27'),costComment);
 assert.ok(costComment.includes('PROVISIONADO: R$\u00a01.663,62'),costComment);
+
+const negativeProvisioned={...base,category:'Distrato Unilateral' as const,adminCancellationData:{
+ refundBaseAmount:100,cartorioCostsAmount:200
+}} as ProcessTask;
+const negativeProvisionedComment=generateOfficialAdministrativeComment(negativeProvisioned);
+assert.match(negativeProvisionedComment,/PROVISIONADO: R\\$\\s*0,00/,'Saldo negativo deve aparecer como provisionado zero');
+assert.doesNotMatch(negativeProvisionedComment,/PROVISIONADO: R\\$\\s*-/,'Nunca exibir provisionado negativo');
+assert.doesNotMatch(negativeProvisionedComment,/PROCESSO ENCAMINHADO|EM CONFERÊNCIA|CONFERENCIA E APROVACAO/i,'Não inserir status/etapa no comentário oficial');
 
 // Cost/revenue edits must update the displayed CAPYS preview without saving.
 const reactive={...base,category:'Distrato Unilateral' as const,generatedProcessComment:'VALORES\nCUSTAS: R$ 10,00\nPROVISIONADO: R$ 90,00\nOBSERVACAO MANUAL: MANTER',adminCancellationData:{refundBaseAmount:1000,cartorioCostsAmount:25,costRevenueItems:[{id:'c1',description:'Notificação',period:'2026',amount:45,discountFromRefund:false}],additionalRevenues:[{id:'r1',description:'Taxa avulsa',period:'2026',amount:30,discountFromRefund:true}]}} as ProcessTask;
