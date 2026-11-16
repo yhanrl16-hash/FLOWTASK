@@ -478,7 +478,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
               Classificação por Distrato Unilateral, Bilateral ou Acordo Jurídico com cálculo consolidado.
             </p>
           </div>
-          <div className="flex items-center gap-2"><span className="text-xs text-indigo-700 bg-indigo-50 border border-indigo-200 px-2.5 py-1 rounded-lg font-bold">3 Categorias Regulamentadas</span><div className="flex gap-1"><button type="button" aria-label="Mover categorias e valores para cima" onClick={()=>moveDashboardGroup('categories',-1)} className="rounded-md border px-2 py-1 text-xs">↑</button><button type="button" aria-label="Mover categorias e valores para baixo" onClick={()=>moveDashboardGroup('categories',1)} className="rounded-md border px-2 py-1 text-xs">↓</button></div></div>
+          <div className="flex items-center gap-2"><span className="text-xs text-indigo-700 bg-indigo-50 border border-indigo-200 px-2.5 py-1 rounded-lg font-bold">3 Categorias Regulamentadas</span><div className="flex gap-1"><button type="button" aria-label="Mover categorias e valores para cima" disabled={dashboardGroupOrder.indexOf('categories')===0} onClick={()=>moveDashboardGroup('categories',-1)} className="rounded-md border px-2 py-1 text-xs">↑</button><button type="button" aria-label="Mover categorias e valores para baixo" disabled={dashboardGroupOrder.indexOf('categories')===dashboardGroupOrder.length-1} onClick={()=>moveDashboardGroup('categories',1)} className="rounded-md border px-2 py-1 text-xs">↓</button></div></div>
         </div>
 
         <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
@@ -572,7 +572,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
         </div>
       </div>
 
-      <section data-dashboard-group="status" style={{order:dashboardGroupOrder.indexOf('status')}} aria-label="Indicadores de processos" className="space-y-3"><div className="flex items-center justify-between"><h2 className="text-sm font-bold uppercase tracking-wider text-slate-800">Indicadores de processos</h2><div className="flex gap-1"><button type="button" aria-label="Mover indicadores de processos para cima" onClick={()=>moveDashboardGroup('status',-1)} className="rounded-md border px-2 py-1 text-xs">↑</button><button type="button" aria-label="Mover indicadores de processos para baixo" onClick={()=>moveDashboardGroup('status',1)} className="rounded-md border px-2 py-1 text-xs">↓</button></div></div><div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-7 gap-3">
+      <section data-dashboard-group="status" style={{order:dashboardGroupOrder.indexOf('status')}} aria-label="Indicadores de processos" className="space-y-3"><div className="flex items-center justify-between"><h2 className="text-sm font-bold uppercase tracking-wider text-slate-800">Indicadores de processos</h2><div className="flex gap-1"><button type="button" aria-label="Mover indicadores de processos para cima" disabled={dashboardGroupOrder.indexOf('status')===0} onClick={()=>moveDashboardGroup('status',-1)} className="rounded-md border px-2 py-1 text-xs">↑</button><button type="button" aria-label="Mover indicadores de processos para baixo" disabled={dashboardGroupOrder.indexOf('status')===dashboardGroupOrder.length-1} onClick={()=>moveDashboardGroup('status',1)} className="rounded-md border px-2 py-1 text-xs">↓</button></div></div><div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-7 gap-3">
         <div
           onClick={() => onNavigateToFilter('all', '')}
           {...cardColorProps('status-total')}
