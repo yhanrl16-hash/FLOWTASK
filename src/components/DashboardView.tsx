@@ -374,7 +374,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
           onClose={()=>setShowCardColorEditor(false)}/>
       </div>}
       {colorSaveError&&<p role="alert" className="rounded-lg border border-rose-400 bg-rose-950 p-3 text-sm text-white">{colorSaveError}</p>}
-      <div>
+      <div {...panelProps("sla")}>{panelControl("sla","Controle de SLA")}
         <div className="flex items-center justify-between mb-3">
           <h2 className="text-sm font-bold text-slate-800 uppercase tracking-wider flex items-center gap-2">
             <Clock className="w-4 h-4 text-indigo-600" />
