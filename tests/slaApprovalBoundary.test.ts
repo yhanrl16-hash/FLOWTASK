@@ -1,6 +1,9 @@
 import assert from 'node:assert/strict';
 import type {ProcessTask,Stage} from '../src/types';
 import {calculateSLA,calculateProcessSLA,isStageAfterApproval,isTaskSlaExempt} from '../src/utils/sla';
+import {setActiveSlaWorkSchedule} from '../src/utils/slaWorkSchedule';
+// Este arquivo preserva os cenários históricos de pausa em relógio contínuo.
+setActiveSlaWorkSchedule({workingDays:[0,1,2,3,4,5,6],intervals:[{start:'00:00',end:'24:00'}]});
 
 const stages=[
  {id:'start',name:'Conferência',order:1},
