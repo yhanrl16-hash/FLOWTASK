@@ -874,7 +874,7 @@ export function App() {
     // Um único comentário de encaminhamento: usa o texto editado no formulário.
     const newComments = appendStageTransitionComment(task,newHistoryEntry.id,newStage.name,currentUser,nowIso,comment);
 
-    const assigned=applyProcessAssigneeRule(task,assigneeRulesReady?assigneeRules:{},users,nowIso);
+    const assigned=applyProcessAssigneeRule(task,assigneeRulesReady?assigneeRules:{},users,nowIso,newStage);
     const assignee=assigned.currentAssignee;
     const assigneeDept=assigned.department;
     const assigneeChanged=assigned.currentAssignee!==task.currentAssignee;
@@ -1029,7 +1029,8 @@ export function App() {
     if (!authorizeProcessAction(currentUser, 'create')) { window.alert('Você não possui permissão para esta operação. Solicite autorização ao administrador.'); return false; }
     if(!sharedReady||clearingShared.current){window.alert('Aguarde a conexão com o Firestore antes de cadastrar.');return false;}
     if(assigneeRulesPending){window.alert('Aguarde carregar os responsáveis por tipo de processo.');return false;}
-    newTask=applyProcessAssigneeRule(newTask,assigneeRulesReady?assigneeRules:{},users,new Date().toISOString());
+    newTask=applyProcessAssigneeRule(newTask,assigneeRulesReady?assigneeRules:{},users,new Date().toISOString(),
+      stages.find(stage=>stage.id===newTask.currentStageId));
     creatingIds.current.add(newTask.id);
     try {
       newTask=(await saveSharedProcess(newTask,false,currentUser.name))!;
@@ -1139,7 +1140,8 @@ export function App() {
     if(previousTask&&previousTask.currentStageId!==updatedTask.currentStageId&&assigneeRulesPending){window.alert('Aguarde carregar os responsáveis por tipo de processo antes de avançar.');return false;}
     // Também cobre o avanço disparado pelo painel de aprovação.
     if(previousTask&&previousTask.currentStageId!==updatedTask.currentStageId&&assigneeRulesReady){
-      updatedTask=applyProcessAssigneeRule(updatedTask,assigneeRules,users,new Date().toISOString());
+      updatedTask=applyProcessAssigneeRule(updatedTask,assigneeRules,users,new Date().toISOString(),
+        stages.find(stage=>stage.id===updatedTask.currentStageId));
     }
     const paymentDateChanged=Boolean(updatedTask.paymentDate && updatedTask.paymentDate!==previousTask?.paymentDate);
     const updated = tasks.map((t) => (t.id === updatedTask.id ? updatedTask : t));
