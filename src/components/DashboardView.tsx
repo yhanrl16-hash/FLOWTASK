@@ -1,7 +1,7 @@
 import {taskNameWithSale} from '../utils/processIdentity';
 import {inspectionDeadlineApplies} from '../utils/processCompletion';
 import React, {useEffect,useState} from 'react';
-import {loadDashboardGroupOrder,saveDashboardGroupOrder,moveDashboardGroup,type DashboardGroupId} from '../utils/dashboardGroupOrder';
+import {loadDashboardGroupOrder,saveDashboardGroupOrder,moveDashboardGroup as reorderDashboardGroup,type DashboardGroupId} from '../utils/dashboardGroupOrder';
 import {DashboardCardColorEditor} from './DashboardCardColorEditor';
 import {loadDashboardCardColors,saveDashboardCardColors,bestCardTextColor} from '../utils/dashboardCardColors';
 import type {DashboardCardColors,DashboardCardId} from '../utils/dashboardCardColors';
@@ -44,7 +44,7 @@ interface DashboardViewProps {
   onOpenNewTask?: () => void;
   onOpenGoogleSheets?: () => void;
   onRestoreMockTasks?: () => void;
-  currentUserId:string;
+  currentUserId?:string;
 }
 
 export const DashboardView: React.FC<DashboardViewProps> = ({
@@ -57,13 +57,13 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
   onOpenNewTask,
   onOpenGoogleSheets,
   onRestoreMockTasks,
-  currentUserId,
+  currentUserId='',
 }) => {
   const [dashboardGroupOrder,setDashboardGroupOrder]=useState<DashboardGroupId[]>(()=>loadDashboardGroupOrder(currentUserId));
   const [loadedDashboardUser,setLoadedDashboardUser]=useState(currentUserId);
   useEffect(()=>{if(loadedDashboardUser!==currentUserId){setDashboardGroupOrder(loadDashboardGroupOrder(currentUserId));setLoadedDashboardUser(currentUserId);}},[currentUserId,loadedDashboardUser]);
   useEffect(()=>{if(loadedDashboardUser===currentUserId)saveDashboardGroupOrder(currentUserId,dashboardGroupOrder);},[currentUserId,loadedDashboardUser,dashboardGroupOrder]);
-  const moveDashboardGroup=(group:DashboardGroupId,direction:-1|1)=>setDashboardGroupOrder(current=>moveDashboardGroup(current,group,direction));
+  const moveDashboardGroup=(group:DashboardGroupId,direction:-1|1)=>setDashboardGroupOrder(current=>reorderDashboardGroup(current,group,direction));
   const [period,setPeriod] = useState<'week'|'month'|'year'>('month');
   const [cardColors,setCardColors] = useState<DashboardCardColors>(loadDashboardCardColors);
   const [showCardColorEditor,setShowCardColorEditor] = useState(false);
