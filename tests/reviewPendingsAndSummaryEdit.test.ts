@@ -82,7 +82,7 @@ assert.ok(!synchronizeReviewPendings(bilateral,review,stamp).some(p=>p.id==='rev
 const blockedReview:AdminConferenceData={...review,clientBlocks:review.clientBlocks.map(block=>
  block.code==='11'?{...block,status:'bloqueado' as const,checked:true}:block),
  hasClientBlockChecked:true,consultationResult:'Cliente com pendência cadastral em análise'};
-const blockedList=synchronizeReviewPendings({...task,adminCancellationData:{...task.adminCancellationData,conferenceData:blockedReview}},blockedReview,stamp);
+const blockedList=synchronizeReviewPendings({...task,adminCancellationData:{...task.adminCancellationData,conferenceData:blockedReview}} as ProcessTask,blockedReview,stamp);
 assert.equal(blockedList.find(p=>p.id==='review-pending:block:11')?.status,'pendente','Bloqueio ativo ainda requer regularização mesmo depois de conferido');
 assert.equal(blockedList.find(p=>p.id==='review-pending:consultation:client-blocks')?.status,'pendente','Resultado de consulta com pendência deve permanecer na lista');
 const validReturn={...task,adminCancellationData:{...task.adminCancellationData,hadCartorioNotification:true,cartorioReturnDate:'2026-11-15',cartorioStatus:'Notificado e constituído em mora'}} as ProcessTask;
