@@ -1,7 +1,7 @@
 import {taskNameWithSale} from '../utils/processIdentity';
 import {inspectionDeadlineApplies} from '../utils/processCompletion';
-import React, {useEffect,useState} from 'react';
-import {loadDashboardGroupOrder,saveDashboardGroupOrder,moveDashboardGroup as reorderDashboardGroup,type DashboardGroupId} from '../utils/dashboardGroupOrder';
+import React, {useState} from 'react';
+import {DashboardWindowLayout} from './DashboardWindowLayout';
 import {DashboardCardColorEditor} from './DashboardCardColorEditor';
 import {loadDashboardCardColors,saveDashboardCardColors,bestCardTextColor} from '../utils/dashboardCardColors';
 import type {DashboardCardColors,DashboardCardId} from '../utils/dashboardCardColors';
@@ -45,6 +45,7 @@ interface DashboardViewProps {
   onOpenGoogleSheets?: () => void;
   onRestoreMockTasks?: () => void;
   currentUserId?:string;
+  isDashboardAdmin?:boolean;
 }
 
 export const DashboardView: React.FC<DashboardViewProps> = ({
@@ -58,12 +59,10 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
   onOpenGoogleSheets,
   onRestoreMockTasks,
   currentUserId='',
+  isDashboardAdmin=false,
 }) => {
-  const [dashboardGroupOrder,setDashboardGroupOrder]=useState<DashboardGroupId[]>(()=>loadDashboardGroupOrder(currentUserId));
-  const [loadedDashboardUser,setLoadedDashboardUser]=useState(currentUserId);
-  useEffect(()=>{if(loadedDashboardUser!==currentUserId){setDashboardGroupOrder(loadDashboardGroupOrder(currentUserId));setLoadedDashboardUser(currentUserId);}},[currentUserId,loadedDashboardUser]);
-  useEffect(()=>{if(loadedDashboardUser===currentUserId)saveDashboardGroupOrder(currentUserId,dashboardGroupOrder);},[currentUserId,loadedDashboardUser,dashboardGroupOrder]);
-  const moveDashboardGroup=(group:DashboardGroupId,direction:-1|1)=>setDashboardGroupOrder(current=>reorderDashboardGroup(current,group,direction));
+  const dashboardRootRef=React.useRef<HTMLDivElement>(null);
+  const [showMoveControls,setShowMoveControls]=useState(true);
   const [period,setPeriod] = useState<'week'|'month'|'year'>('month');
   const [cardColors,setCardColors] = useState<DashboardCardColors>(loadDashboardCardColors);
   const [showCardColorEditor,setShowCardColorEditor] = useState(false);
@@ -79,13 +78,16 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
   };
   const cardColorProps=(id:DashboardCardId)=>{
     const color=cardColors[id];
-    return color?{
-      'data-customized':'true' as const,
-      style:{
-        '--ft-dashboard-card-bg':color,
-        '--ft-dashboard-card-text':bestCardTextColor(color),
-      } as React.CSSProperties
-    }:{};
+    return {
+      'data-dashboard-window':id,
+      ...(color?{
+        'data-customized':'true' as const,
+        style:{
+          '--ft-dashboard-card-bg':color,
+          '--ft-dashboard-card-text':bestCardTextColor(color),
+        } as React.CSSProperties
+      }:{})
+    };
   };
   const chart = React.useMemo(()=>{
     const count=period==='week'?7:period==='month'?8:12;
@@ -100,17 +102,28 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
     return values;
   },[tasks,now.getFullYear(),now.getMonth(),now.getDate(),period]);
   const [stalledHours,setStalledHours]=useState(48);
-  const [heatmapPeriod,setHeatmapPeriod]=useState(30);
-  const [operationalLocks,setOperationalLocks]=useState<Record<string,boolean>>({});
-  const [operationalOrder,setOperationalOrder]=useState<string[]>(['heatmap','stalled','rework']);
-  const heatmapEvents=React.useMemo(()=>{
-    const cutoff=now.getTime()-heatmapPeriod*86400000;
-    return tasks.flatMap(task=>(task.history||[]).map(entry=>({task,at:new Date(entry.timestamp)})))
-      .filter(entry=>Number.isFinite(entry.at.getTime())&&entry.at.getTime()>=cutoff&&entry.at.getTime()<=now.getTime());
-  },[tasks,now.getTime(),heatmapPeriod]);
-  const heatmapCells=React.useMemo(()=>Array.from({length:7},(_,day)=>Array.from({length:6},(_,slot)=>
-    heatmapEvents.filter(e=>(e.at.getDay()+6)%7===day&&e.at.getHours()>=8+slot*2&&e.at.getHours()<10+slot*2).length
-  )),[heatmapEvents]);
+  const [heatmapMonth,setHeatmapMonth]=useState(()=>new Date(now.getFullYear(),now.getMonth(),1));
+  const [heatmapSelectedDate,setHeatmapSelectedDate]=useState<string|null>(null);
+  const [heatmapCategory,setHeatmapCategory]=useState('all');
+  const [heatmapStage,setHeatmapStage]=useState('all');
+  const [heatmapUser,setHeatmapUser]=useState('all');
+  const heatmapEvents=React.useMemo(()=>tasks.flatMap(task=>(task.history||[]).map(entry=>({task,entry,at:new Date(entry.timestamp)})))
+    .filter(event=>Number.isFinite(event.at.getTime())&&event.at.getFullYear()===heatmapMonth.getFullYear()&&event.at.getMonth()===heatmapMonth.getMonth()
+      &&(heatmapCategory==='all'||event.task.category===heatmapCategory)
+      &&(heatmapStage==='all'||event.entry.newStageName===heatmapStage)
+      &&(heatmapUser==='all'||event.entry.user===heatmapUser)),[tasks,heatmapMonth,heatmapCategory,heatmapStage,heatmapUser]);
+  const heatmapDateKey=(date:Date)=>date.getFullYear()+'-'+String(date.getMonth()+1).padStart(2,'0')+'-'+String(date.getDate()).padStart(2,'0');
+  const heatmapDays=React.useMemo(()=>{
+    const first=new Date(heatmapMonth.getFullYear(),heatmapMonth.getMonth(),1);
+    const offset=(first.getDay()+6)%7;
+    return Array.from({length:Math.ceil((offset+new Date(first.getFullYear(),first.getMonth()+1,0).getDate())/7)*7},(_,i)=>{
+      const date=new Date(first.getFullYear(),first.getMonth(),i-offset+1);
+      const key=heatmapDateKey(date);
+      const events=heatmapEvents.filter(event=>heatmapDateKey(event.at)===key);
+      return {date,key,events,uniqueProcesses:new Set(events.map(event=>event.task.id)).size,inMonth:date.getMonth()===first.getMonth()};
+    });
+  },[heatmapMonth,heatmapEvents]);
+  const selectedHeatmapDay=heatmapDays.find(day=>day.key===heatmapSelectedDate);
   const stalledTasks=React.useMemo(()=>tasks.filter(t=>{
     if(isTaskCompletedOrFinal(t.currentStageId,stages)||isTaskCanceled(t.currentStageId,stages))return false;
     const dates=[t.currentStageStartedAt,...(t.history||[]).map(h=>h.timestamp)].map(d=>new Date(d).getTime()).filter(Number.isFinite);
@@ -120,12 +133,6 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
     const sequence=(t.history||[]).map(h=>h.newStageName);
     return sequence.some((name,i)=>i>0&&sequence.slice(0,i).includes(name));
   }),[tasks]);
-  const toggleOperationalLock=(key:string)=>setOperationalLocks(old=>({...old,[key]:!old[key]}));
-  const moveOperational=(key:string,direction:-1|1)=>setOperationalOrder(old=>{
-    const next=[...old],i=next.indexOf(key),j=i+direction;
-    if(i<0||j<0||j>=next.length||operationalLocks[key]||operationalLocks[next[j]])return old;
-    [next[i],next[j]]=[next[j],next[i]];return next;
-  });
   const activeCount=tasks.filter(t=>!isTaskSlaExempt(t,stages)).length;
   const [selectedChartBar,setSelectedChartBar]=useState<number|null>(null);
   const [chartMode,setChartMode]=useState<'bars'|'line'>('bars');
@@ -255,7 +262,12 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
   );
 
   return (
-    <div className="ft-glass-dashboard ft-theme-dashboard space-y-6 pb-12">
+    <div ref={dashboardRootRef} className="ft-glass-dashboard ft-theme-dashboard flex flex-col gap-6 pb-12">
+      <DashboardWindowLayout rootRef={dashboardRootRef} isAdmin={isDashboardAdmin} userId={currentUserId} showControls={showMoveControls}/>
+      {isDashboardAdmin&&<div aria-label="Configuração de movimentação de janelas" className="rounded-xl border border-cyan-400/40 bg-slate-950/85 p-3 text-white">
+        <label className="inline-flex cursor-pointer items-center gap-2 text-sm font-semibold"><input type="checkbox" checked={showMoveControls} onChange={e=>setShowMoveControls(e.target.checked)}/> Exibir ícones de movimentação das janelas</label>
+        <p className="mt-1 text-xs text-slate-300">Arraste pelo ícone de pontos; use o cadeado para bloquear a posição. O layout é compartilhado com todos os usuários.</p>
+      </div>}
       <section className="ft-glass-welcome-chart" aria-label="Evolução de novos processos">
                 <section {...cardColorProps('panel-chart')} className="ft-glass-card ft-glass-productivity ft-dashboard-color-card" aria-label="Gráfico de processos cadastrados">
                   <div className="ft-glass-title"><div><h2>Novos processos</h2><p>Distribuição por período de cadastro</p></div><div className="flex items-center gap-2"><div className="ft-glass-period" role="group" aria-label="Tipo de gráfico"><button type="button" aria-pressed={chartMode==='bars'} onClick={()=>setChartMode('bars')}>Barras</button><button type="button" aria-pressed={chartMode==='line'} onClick={()=>setChartMode('line')}>Linhas</button></div><TrendingUp size={19}/></div></div>
@@ -273,20 +285,30 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
         
       </section>
       <section aria-label="Indicadores operacionais" className="grid grid-cols-1 lg:grid-cols-3 gap-4">
-        {operationalOrder.map((key)=>(
-          <article key={key} style={{order:operationalOrder.indexOf(key)}} className="ft-theme-panel rounded-2xl border border-slate-300 p-4 shadow-sm min-w-0">
+        {(['heatmap','stalled','rework'] as const).map((key)=>(
+          <article key={key} data-dashboard-window={'operational-'+key} className="ft-theme-panel rounded-2xl border border-slate-300 p-4 shadow-sm min-w-0">
             <div className="flex items-center justify-between gap-2 mb-3">
               <h2 className="font-bold text-sm">{key==='heatmap'?'Mapa de calor':key==='stalled'?'Processos paralisados':'Índice de retrabalho'}</h2>
-              <div className="flex gap-1">
-                <button type="button" aria-label={'Mover '+key+' para cima'} disabled={Boolean(operationalLocks[key])||operationalOrder.indexOf(key)===0} onClick={()=>moveOperational(key,-1)} className="border rounded px-2 disabled:opacity-30">↑</button>
-                <button type="button" aria-label={'Mover '+key+' para baixo'} disabled={Boolean(operationalLocks[key])||operationalOrder.indexOf(key)===operationalOrder.length-1} onClick={()=>moveOperational(key,1)} className="border rounded px-2 disabled:opacity-30">↓</button>
-                <button type="button" aria-label={operationalLocks[key]?'Desbloquear painel':'Bloquear painel'} aria-pressed={Boolean(operationalLocks[key])} onClick={()=>toggleOperationalLock(key)} className="border rounded px-2">{operationalLocks[key]?'🔒':'🔓'}</button>
-              </div>
+
             </div>
             {key==='heatmap'&&<div>
-              <label className="text-xs">Período <select aria-label="Período do mapa de calor" value={heatmapPeriod} onChange={e=>setHeatmapPeriod(Number(e.target.value))} className="border rounded p-1 ml-2 bg-transparent"><option value={7}>7 dias</option><option value={30}>30 dias</option><option value={90}>90 dias</option></select></label>
-              <div className="grid grid-cols-7 gap-1 mt-3">{['Seg','Ter','Qua','Qui','Sex','Sáb','Dom'].map((day,i)=><div key={day} className="min-w-0"><span className="text-[10px]">{day}</span>{heatmapCells[i].map((n,j)=><div key={j} title={day+' '+(8+j*2)+'h: '+n+' movimentações'} aria-label={day+' '+(8+j*2)+'h: '+n+' movimentações'} className="h-6 my-1 rounded-sm" style={{backgroundColor:n===0?'#e2e8f0':n<3?'#93c5fd':n<7?'#3b82f6':'#1e40af'}} />)}</div>)}</div>
-              <p className="text-xs mt-2">Movimentações registradas: {heatmapEvents.length}. Faixas de 2 horas, das 8h às 20h.</p>
+              <div className="flex items-center justify-between gap-2 mb-3">
+                <button type="button" className="border rounded px-2 py-1" aria-label="Mês anterior" onClick={()=>{setHeatmapMonth(m=>new Date(m.getFullYear(),m.getMonth()-1,1));setHeatmapSelectedDate(null);}}>‹</button>
+                <strong className="text-xs capitalize">{heatmapMonth.toLocaleDateString('pt-BR',{month:'long',year:'numeric'})}</strong>
+                <button type="button" className="border rounded px-2 py-1" aria-label="Próximo mês" onClick={()=>{setHeatmapMonth(m=>new Date(m.getFullYear(),m.getMonth()+1,1));setHeatmapSelectedDate(null);}}>›</button>
+              </div>
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-1 mb-3">
+                <select aria-label="Filtrar categoria do mapa de calor" value={heatmapCategory} onChange={e=>setHeatmapCategory(e.target.value)} className="border rounded p-1 text-xs bg-transparent"><option value="all">Categorias</option>{Array.from(new Set(tasks.map(t=>t.category))).map(category=><option key={category} value={category}>{category}</option>)}</select>
+                <select aria-label="Filtrar etapa do mapa de calor" value={heatmapStage} onChange={e=>setHeatmapStage(e.target.value)} className="border rounded p-1 text-xs bg-transparent"><option value="all">Etapas</option>{stages.map(stage=><option key={stage.id} value={stage.name}>{stage.name}</option>)}</select>
+                <select aria-label="Filtrar responsável do mapa de calor" value={heatmapUser} onChange={e=>setHeatmapUser(e.target.value)} className="border rounded p-1 text-xs bg-transparent"><option value="all">Responsáveis</option>{Array.from(new Set(heatmapEvents.map(e=>e.entry.user))).map(user=><option key={user} value={user}>{user}</option>)}</select>
+              </div>
+              <div className="grid grid-cols-7 gap-1 text-center text-[10px] mb-1">{['Seg','Ter','Qua','Qui','Sex','Sáb','Dom'].map(day=><span key={day}>{day}</span>)}</div>
+              <div className="grid grid-cols-7 gap-1">{heatmapDays.map(day=><button key={day.key} type="button" disabled={!day.inMonth} onClick={()=>setHeatmapSelectedDate(day.key)} aria-label={day.date.toLocaleDateString('pt-BR')+': '+day.uniqueProcesses+' processos, '+day.events.length+' movimentações'} aria-pressed={heatmapSelectedDate===day.key} title={day.events.length+' movimentações em '+day.date.toLocaleDateString('pt-BR')} className="min-h-11 rounded p-1 text-xs flex flex-col items-center justify-center disabled:opacity-20 border aria-pressed:ring-2 aria-pressed:ring-cyan-400" style={{backgroundColor:day.events.length===0?'#e2e8f0':day.events.length<3?'#93c5fd':day.events.length<7?'#3b82f6':'#1e40af',color:day.events.length>=7?'white':'#0f172a'}}><span>{day.date.getDate()}</span>{day.events.length>0&&<strong>{day.uniqueProcesses}</strong>}</button>)}</div>
+              <p className="text-xs mt-2">Total: {heatmapEvents.length} movimentações registradas. Os números no calendário indicam processos distintos.</p>
+              {selectedHeatmapDay&&<div className="mt-3 border-t pt-2">
+                <h3 className="text-xs font-bold mb-2">{selectedHeatmapDay.date.toLocaleDateString('pt-BR')} · {selectedHeatmapDay.uniqueProcesses} processos · {selectedHeatmapDay.events.length} movimentações</h3>
+                <div className="max-h-64 overflow-y-auto space-y-2">{selectedHeatmapDay.events.length===0?<p className="text-xs">Nenhuma movimentação registrada nesta data.</p>:selectedHeatmapDay.events.map((event,i)=><button key={event.entry.id||i} type="button" onClick={()=>onOpenTask(event.task)} className="block w-full text-left rounded border p-2 text-xs hover:border-cyan-500"><strong>{event.task.processNumber} — {event.task.clientName}</strong><span className="block">{event.task.category} · {event.task.enterprise}</span><span className="block">{event.entry.previousStageName} → {event.entry.newStageName}</span><span className="block">{event.entry.user} · {event.at.toLocaleTimeString('pt-BR',{hour:'2-digit',minute:'2-digit'})}</span></button>)}</div>
+              </div>}
             </div>}
             {key==='stalled'&&<div>
               <label className="text-xs">Sem movimentação por <select aria-label="Limite de paralisação" value={stalledHours} onChange={e=>setStalledHours(Number(e.target.value))} className="border rounded p-1 ml-2 bg-transparent"><option value={24}>24h</option><option value={48}>48h</option><option value={72}>72h</option></select></label>
@@ -304,7 +326,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
         ))}
       </section>
       <div className="ft-glass-head ft-glass-head-actions" aria-label="Ferramentas do Dashboard">
-        <div className="ft-glass-actions">
+<div className="ft-glass-actions">
           <div className="ft-glass-period" role="group" aria-label="Período dos gráficos">{(['week','month','year'] as const).map(p=><button key={p} type="button" aria-pressed={period===p} onClick={()=>{setPeriod(p);setSelectedChartBar(null);}}>{p==='week'?'Semana':p==='month'?'Mês':'Ano'}</button>)}</div>
           <button type="button" aria-expanded={showCardColorEditor}
             aria-controls="dashboard-card-colors-editor"
@@ -320,7 +342,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
           onClose={()=>setShowCardColorEditor(false)}/>
       </div>}
       {colorSaveError&&<p role="alert" className="rounded-lg border border-rose-400 bg-rose-950 p-3 text-sm text-white">{colorSaveError}</p>}
-      <div>
+      <div >
         <div className="flex items-center justify-between mb-3">
           <h2 className="text-sm font-bold text-slate-800 uppercase tracking-wider flex items-center gap-2">
             <Clock className="w-4 h-4 text-indigo-600" />
@@ -492,7 +514,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
 
       {/* ALERTA DE VISTORIAS VENCIDAS (>= 30 DIAS) */}
       {expiredInspections.length > 0 && (
-        <div className="bg-gradient-to-r from-red-600 via-rose-700 to-red-800 text-white rounded-2xl p-4 sm:p-5 shadow-lg border border-red-500 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
+        <div data-dashboard-window="inspection-alert" className="bg-gradient-to-r from-red-600 via-rose-700 to-red-800 text-white rounded-2xl p-4 sm:p-5 shadow-lg border border-red-500 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
           <div className="flex items-center gap-3">
             <div className="p-2.5 bg-white/20 rounded-xl backdrop-blur-xs shrink-0">
               <AlertOctagon className="w-6 h-6 text-white animate-pulse" />
@@ -525,7 +547,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
 
       <div className="flex flex-col gap-6" aria-label="Grupos reorganizáveis do Dashboard">
       {/* PAINEL DE CATEGORIAS E VALORES FINANCEIROS */}
-      <div data-dashboard-group="categories" style={{order:dashboardGroupOrder.indexOf('categories')}} className="ft-theme-panel bg-white border border-slate-200 rounded-2xl p-5 shadow-xs space-y-4">
+      <div data-dashboard-group="categories" className="ft-theme-panel bg-white border border-slate-200 rounded-2xl p-5 shadow-xs space-y-4">
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
           <div>
             <h2 className="text-sm font-bold text-slate-800 uppercase tracking-wider flex items-center gap-2">
@@ -536,7 +558,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
               Classificação por Distrato Unilateral, Bilateral ou Acordo Jurídico com cálculo consolidado.
             </p>
           </div>
-          <div className="flex items-center gap-2"><span className="text-xs text-indigo-700 bg-indigo-50 border border-indigo-200 px-2.5 py-1 rounded-lg font-bold">3 Categorias Regulamentadas</span><div className="flex gap-1"><button type="button" aria-label="Mover categorias e valores para cima" disabled={dashboardGroupOrder.indexOf('categories')===0} onClick={()=>moveDashboardGroup('categories',-1)} className="rounded-md border px-2 py-1 text-xs">↑</button><button type="button" aria-label="Mover categorias e valores para baixo" disabled={dashboardGroupOrder.indexOf('categories')===dashboardGroupOrder.length-1} onClick={()=>moveDashboardGroup('categories',1)} className="rounded-md border px-2 py-1 text-xs">↓</button></div></div>
+          <div className="flex items-center gap-2"><span className="text-xs text-indigo-700 bg-indigo-50 border border-indigo-200 px-2.5 py-1 rounded-lg font-bold">3 Categorias Regulamentadas</span></div>
         </div>
 
         <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
@@ -630,7 +652,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
         </div>
       </div>
 
-      <section data-dashboard-group="status" style={{order:dashboardGroupOrder.indexOf('status')}} aria-label="Indicadores de processos" className="space-y-3"><div className="flex items-center justify-between"><h2 className="text-sm font-bold uppercase tracking-wider text-slate-800">Indicadores de processos</h2><div className="flex gap-1"><button type="button" aria-label="Mover indicadores de processos para cima" disabled={dashboardGroupOrder.indexOf('status')===0} onClick={()=>moveDashboardGroup('status',-1)} className="rounded-md border px-2 py-1 text-xs">↑</button><button type="button" aria-label="Mover indicadores de processos para baixo" disabled={dashboardGroupOrder.indexOf('status')===dashboardGroupOrder.length-1} onClick={()=>moveDashboardGroup('status',1)} className="rounded-md border px-2 py-1 text-xs">↓</button></div></div><div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-7 gap-3">
+      <section data-dashboard-group="status" aria-label="Indicadores de processos" className="space-y-3"><h2 className="text-sm font-bold uppercase tracking-wider text-slate-800">Indicadores de processos</h2><div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-7 gap-3">
         <div
           onClick={() => onNavigateToFilter('all', '')}
           {...cardColorProps('status-total')}
@@ -704,7 +726,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
       </div>
 
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
-        <div className="ft-theme-panel lg:col-span-2 bg-white border border-slate-200 rounded-2xl shadow-xs p-5">
+        <div data-dashboard-window="attention" className="ft-theme-panel lg:col-span-2 bg-white border border-slate-200 rounded-2xl shadow-xs p-5">
           <div className="flex items-center justify-between mb-4">
             <div>
               <h3 className="text-base font-bold text-slate-800 flex items-center gap-2">
@@ -784,7 +806,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
           )}
         </div>
 
-        <div className="ft-theme-panel bg-white border border-slate-200 rounded-2xl shadow-xs p-5 flex flex-col justify-between">
+        <div data-dashboard-window="volume" className="ft-theme-panel bg-white border border-slate-200 rounded-2xl shadow-xs p-5 flex flex-col justify-between">
           <div>
             <h3 className="text-base font-bold text-slate-800 flex items-center gap-2 mb-1">
               <Layers className="w-5 h-5 text-indigo-600" />
@@ -828,7 +850,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
         </div>
       </div>
 
-      <div className="ft-theme-panel bg-white border border-slate-200 rounded-2xl shadow-xs p-5 overflow-hidden">
+      <div data-dashboard-window="productivity" className="ft-theme-panel bg-white border border-slate-200 rounded-2xl shadow-xs p-5 overflow-hidden">
         <div className="flex items-center justify-between mb-4">
           <div>
             <h3 className="text-base font-bold text-slate-800 flex items-center gap-2">

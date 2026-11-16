@@ -1550,9 +1550,21 @@ export function App() {
                 <p>Indicadores dos processos cadastrados · {now.toLocaleDateString('pt-BR')}</p>
               </header>
 
+              <nav role="tablist" aria-label="Painéis de Dashboard e Relatórios"
+                className="flex flex-wrap gap-2 rounded-xl border border-cyan-400/40 bg-slate-950/90 p-2 shadow-lg">
+                {([['overview','Visão geral'],['reports','Relatórios e gráficos']] as const).map(([tab,label])=>
+                  <button key={tab} type="button" role="tab" id={'dashboard-tab-'+tab}
+                    aria-controls={'dashboard-panel-'+tab} aria-selected={dashboardTab===tab}
+                    onClick={()=>{setDashboardTab(tab);if(tab==='reports')setReportsVisited(true);}}
+                    className={`ft-navigation-tab rounded-lg px-5 py-2.5 text-sm font-bold transition focus-visible:ring-2 focus-visible:ring-cyan-300 ${dashboardTab===tab?'bg-cyan-400 text-slate-950':'border border-slate-500 bg-slate-800 text-white hover:bg-slate-700'}`}>
+                    {label}
+                  </button>)}
+              </nav>
+
               <div role="tabpanel" id="dashboard-panel-overview" aria-labelledby="dashboard-tab-overview" hidden={dashboardTab!=='overview'}>
                 <DashboardView
                   currentUserId={currentUser.id}
+                  isDashboardAdmin={currentUser.role === 'Administrador'}
                   tasks={tasks}
                   stages={stages}
                   users={users}
@@ -1564,16 +1576,7 @@ export function App() {
                   onRestoreMockTasks={handleRestoreMockTasks}
                 />
               </div>
-              <nav role="tablist" aria-label="Painéis de Dashboard e Relatórios"
-                className="flex flex-wrap gap-2 rounded-xl border border-cyan-400/40 bg-slate-950/90 p-2 shadow-lg">
-                {([['overview','Visão geral'],['reports','Relatórios e gráficos']] as const).map(([tab,label])=>
-                  <button key={tab} type="button" role="tab" id={'dashboard-tab-'+tab}
-                    aria-controls={'dashboard-panel-'+tab} aria-selected={dashboardTab===tab}
-                    onClick={()=>{setDashboardTab(tab);if(tab==='reports')setReportsVisited(true);}}
-                    className={`ft-navigation-tab rounded-lg px-5 py-2.5 text-sm font-bold transition focus-visible:ring-2 focus-visible:ring-cyan-300 ${dashboardTab===tab?'bg-cyan-400 text-slate-950':'border border-slate-500 bg-slate-800 text-white hover:bg-slate-700'}`}>
-                    {label}
-                  </button>)}
-              </nav>
+
               {reportsVisited&&<div role="tabpanel" id="dashboard-panel-reports" aria-labelledby="dashboard-tab-reports" hidden={dashboardTab!=='reports'}>
                 <ReportsView tasks={tasks} stages={stages} users={users} now={now}/>
               </div>}
