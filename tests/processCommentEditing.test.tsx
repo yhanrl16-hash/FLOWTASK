@@ -7,9 +7,9 @@ import {ProcessStandardCommentCard} from '../src/components/ProcessStandardComme
 import {reconcileProcessComments,ProcessFieldConflictError} from '../src/utils/processFieldReconciliation';
 import type {ProcessTask,CommentItem,User} from '../src/types';
 
-const author={id:'u-1',name:'Ana',role:'Operador'} as User;
-const other={id:'u-2',name:'Beto',role:'Operador'} as User;
-const admin={id:'admin',name:'Admin',role:'Administrador'} as User;
+const author={id:'u-1',name:'Ana',role:'Responsável',department:'Distratos',email:'ana@example.com',avatar:''} as User;
+const other={id:'u-2',name:'Beto',role:'Responsável',department:'Distratos',email:'beto@example.com',avatar:''} as User;
+const admin={id:'admin',name:'Admin',role:'Administrador',department:'Administração',email:'admin@example.com',avatar:''} as User;
 const reply={id:'reply-1',authorName:'Beto',authorId:'u-2',authorRole:'Operador',
  content:'Resposta original',createdAt:'2026-11-10T10:00:00Z',isResolved:false} as CommentItem;
 const comment={id:'comment-1',authorName:'Ana',authorId:'u-1',authorRole:'Operador',
