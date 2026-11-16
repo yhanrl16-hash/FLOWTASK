@@ -114,8 +114,9 @@ export function synchronizeReviewPendings(
   ];
 }
 
-/** Também exibe pendências de revisões antigas antes de sua primeira gravação na versão nova. */
+/** A aba Pendências usa exclusivamente registros efetivamente salvos no processo.
+ * Não gerar itens a partir de rascunho, conferência antiga ou salvamento financeiro.
+ * A sincronização dos itens só ocorre em "Salvar Revisão". */
 export function pendingsWithSavedReview(task:ProcessTask):PendingItem[]{
- const conference=task.adminCancellationData?.conferenceData;
- return conference?synchronizeReviewPendings(task,conference):task.pendings||[];
+ return task.pendings||[];
 }

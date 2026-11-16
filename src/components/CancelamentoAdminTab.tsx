@@ -229,7 +229,8 @@ interface CancelamentoAdminTabProps {
   now?: Date;
   onUpdateAdminCancellation?: (
     data: AdministrativeCancellationData,
-    updatedTaskPartial?: Partial<ProcessTask>
+    updatedTaskPartial?: Partial<ProcessTask>,
+    savedFromReview?: boolean
   ) => Promise<boolean>;
   canEdit?: boolean;
   onInsertCommentIntoTask?: (commentText: string) => void;
@@ -675,7 +676,8 @@ export const CancelamentoAdminTab: React.FC<CancelamentoAdminTabProps> = ({
     if(mode==='review'){
       // Revisão independente: manter TODOS os valores financeiros do último processo
       // recebido por props, mesmo se Simulação ou outra sessão os alterou após abrir a aba.
-      const confirmed=await onUpdateAdminCancellation({...(task.adminCancellationData || initial),conferenceData});
+      // Este é o único fluxo que gera pendências do checklist.
+      const confirmed=await onUpdateAdminCancellation({...(task.adminCancellationData || initial),conferenceData},undefined,true);
       if(!confirmed){setSaveAdminError('O Firestore não confirmou a revisão. As alterações foram preservadas neste formulário. Confira permissões e sincronização.');return;}
       setSavedSuccess(true);
       return;
@@ -898,8 +900,6 @@ export const CancelamentoAdminTab: React.FC<CancelamentoAdminTabProps> = ({
       {/* ======================================================== */}
       {mode==='review' && (
         <div className="space-y-6">
-          <ProcessStandardCommentCard purpose="capys" task={task} onInsertCommentIntoTask={onInsertCommentIntoTask}
-            currentUser={commentEditorUser} onSaveCustomComment={onSaveCustomComment}/>
           {/* Card de Status Geral da Auditoria de Conferência */}
           <div className="bg-white rounded-xl border border-slate-200 p-5 shadow-xs">
             <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b border-slate-100 pb-4">
@@ -1658,6 +1658,9 @@ export const CancelamentoAdminTab: React.FC<CancelamentoAdminTabProps> = ({
               </div>
             )}
           </div>
+          {/* O comentário oficial/CAPYS encerra a Revisão, após todos os itens da conferência. */}
+          <ProcessStandardCommentCard purpose="capys" task={task} onInsertCommentIntoTask={onInsertCommentIntoTask}
+            currentUser={commentEditorUser} onSaveCustomComment={onSaveCustomComment}/>
         </div>
       )}
 
