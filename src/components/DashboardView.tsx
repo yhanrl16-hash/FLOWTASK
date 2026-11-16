@@ -99,6 +99,33 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
     });
     return values;
   },[tasks,now.getFullYear(),now.getMonth(),now.getDate(),period]);
+  const [stalledHours,setStalledHours]=useState(48);
+  const [heatmapPeriod,setHeatmapPeriod]=useState(30);
+  const [operationalLocks,setOperationalLocks]=useState<Record<string,boolean>>({});
+  const [operationalOrder,setOperationalOrder]=useState<string[]>(['heatmap','stalled','rework']);
+  const heatmapEvents=React.useMemo(()=>{
+    const cutoff=now.getTime()-heatmapPeriod*86400000;
+    return tasks.flatMap(task=>(task.history||[]).map(entry=>({task,at:new Date(entry.timestamp)})))
+      .filter(entry=>Number.isFinite(entry.at.getTime())&&entry.at.getTime()>=cutoff&&entry.at.getTime()<=now.getTime());
+  },[tasks,now.getTime(),heatmapPeriod]);
+  const heatmapCells=React.useMemo(()=>Array.from({length:7},(_,day)=>Array.from({length:6},(_,slot)=>
+    heatmapEvents.filter(e=>(e.at.getDay()+6)%7===day&&e.at.getHours()>=8+slot*2&&e.at.getHours()<10+slot*2).length
+  )),[heatmapEvents]);
+  const stalledTasks=React.useMemo(()=>tasks.filter(t=>{
+    if(isTaskCompletedOrFinal(t,stages)||isTaskCanceled(t,stages))return false;
+    const dates=[t.currentStageStartedAt,...(t.history||[]).map(h=>h.timestamp)].map(d=>new Date(d).getTime()).filter(Number.isFinite);
+    return dates.length>0&&now.getTime()-Math.max(...dates)>=stalledHours*3600000;
+  }),[tasks,stages,now.getTime(),stalledHours]);
+  const reworkedTasks=React.useMemo(()=>tasks.filter(t=>{
+    const sequence=(t.history||[]).map(h=>h.newStageName);
+    return sequence.some((name,i)=>i>0&&sequence.slice(0,i).includes(name));
+  }),[tasks]);
+  const toggleOperationalLock=(key:string)=>setOperationalLocks(old=>({...old,[key]:!old[key]}));
+  const moveOperational=(key:string,direction:-1|1)=>setOperationalOrder(old=>{
+    const next=[...old],i=next.indexOf(key),j=i+direction;
+    if(i<0||j<0||j>=next.length||operationalLocks[key]||operationalLocks[next[j]])return old;
+    [next[i],next[j]]=[next[j],next[i]];return next;
+  });
   const activeCount=tasks.filter(t=>!isTaskSlaExempt(t,stages)).length;
   const [selectedChartBar,setSelectedChartBar]=useState<number|null>(null);
   const [chartMode,setChartMode]=useState<'bars'|'line'>('bars');
@@ -244,6 +271,37 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
                   <p className="ft-glass-foot">{chart.length?chart[selectedChartBar??chart.length-1].label+': '+chart[selectedChartBar??chart.length-1].value+' processos':'Sem dados disponíveis'} · Selecione uma barra para consultar</p>
                 </section>
         
+      </section>
+      <section aria-label="Indicadores operacionais" className="grid grid-cols-1 lg:grid-cols-3 gap-4">
+        {operationalOrder.map((key)=>(
+          <article key={key} style={{order:operationalOrder.indexOf(key)}} className="ft-theme-panel rounded-2xl border border-slate-300 p-4 shadow-sm min-w-0">
+            <div className="flex items-center justify-between gap-2 mb-3">
+              <h2 className="font-bold text-sm">{key==='heatmap'?'Mapa de calor':key==='stalled'?'Processos paralisados':'Índice de retrabalho'}</h2>
+              <div className="flex gap-1">
+                <button type="button" aria-label={'Mover '+key+' para cima'} disabled={Boolean(operationalLocks[key])||operationalOrder.indexOf(key)===0} onClick={()=>moveOperational(key,-1)} className="border rounded px-2 disabled:opacity-30">↑</button>
+                <button type="button" aria-label={'Mover '+key+' para baixo'} disabled={Boolean(operationalLocks[key])||operationalOrder.indexOf(key)===operationalOrder.length-1} onClick={()=>moveOperational(key,1)} className="border rounded px-2 disabled:opacity-30">↓</button>
+                <button type="button" aria-label={operationalLocks[key]?'Desbloquear painel':'Bloquear painel'} aria-pressed={Boolean(operationalLocks[key])} onClick={()=>toggleOperationalLock(key)} className="border rounded px-2">{operationalLocks[key]?'🔒':'🔓'}</button>
+              </div>
+            </div>
+            {key==='heatmap'&&<div>
+              <label className="text-xs">Período <select aria-label="Período do mapa de calor" value={heatmapPeriod} onChange={e=>setHeatmapPeriod(Number(e.target.value))} className="border rounded p-1 ml-2 bg-transparent"><option value={7}>7 dias</option><option value={30}>30 dias</option><option value={90}>90 dias</option></select></label>
+              <div className="grid grid-cols-7 gap-1 mt-3">{['Seg','Ter','Qua','Qui','Sex','Sáb','Dom'].map((day,i)=><div key={day} className="min-w-0"><span className="text-[10px]">{day}</span>{heatmapCells[i].map((n,j)=><div key={j} title={day+' '+(8+j*2)+'h: '+n+' movimentações'} aria-label={day+' '+(8+j*2)+'h: '+n+' movimentações'} className="h-6 my-1 rounded-sm" style={{backgroundColor:n===0?'#e2e8f0':n<3?'#93c5fd':n<7?'#3b82f6':'#1e40af'}} />)}</div>)}</div>
+              <p className="text-xs mt-2">Movimentações registradas: {heatmapEvents.length}. Faixas de 2 horas, das 8h às 20h.</p>
+            </div>}
+            {key==='stalled'&&<div>
+              <label className="text-xs">Sem movimentação por <select aria-label="Limite de paralisação" value={stalledHours} onChange={e=>setStalledHours(Number(e.target.value))} className="border rounded p-1 ml-2 bg-transparent"><option value={24}>24h</option><option value={48}>48h</option><option value={72}>72h</option></select></label>
+              <p className="text-3xl font-bold mt-3">{stalledTasks.length}</p>
+              <p className="text-xs mb-2">Processos sem movimentação registrada</p>
+              <div className="max-h-40 overflow-y-auto space-y-1">{stalledTasks.slice(0,30).map(t=><button key={t.id} type="button" onClick={()=>onOpenTask(t)} className="block text-left text-xs underline w-full truncate">{t.processNumber} — {t.clientName}</button>)}</div>
+              {stalledTasks.length>30&&<p className="text-xs">Exibindo os primeiros 30 processos.</p>}
+            </div>}
+            {key==='rework'&&<div>
+              <p className="text-3xl font-bold">{tasks.length?(100*reworkedTasks.length/tasks.length).toFixed(1):'0,0'}%</p>
+              <p className="text-xs mb-2">{reworkedTasks.length} de {tasks.length} processos com retorno a uma etapa anterior registrada</p>
+              <div className="max-h-40 overflow-y-auto space-y-1">{reworkedTasks.slice(0,30).map(t=><button key={t.id} type="button" onClick={()=>onOpenTask(t)} className="block text-left text-xs underline w-full truncate">{t.processNumber} — {t.clientName}</button>)}</div>
+            </div>}
+          </article>
+        ))}
       </section>
       <div className="ft-glass-head ft-glass-head-actions" aria-label="Ferramentas do Dashboard">
         <div className="ft-glass-actions">
