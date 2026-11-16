@@ -3,6 +3,7 @@ import type {GoogleCalendarEntry} from './GoogleCalendarConnection';
 import React, { useMemo, useState } from 'react';
 import { CalendarDays, ChevronLeft, ChevronRight, Search } from 'lucide-react';
 import type { ProcessTask } from '../types';
+import type {SlaWorkSchedule} from '../utils/slaWorkSchedule';
 
 type CalendarEvent = { id: string; task: ProcessTask; date: string; label: string; amount?: number; paid?: boolean; kind: 'parcela' | 'prazo' | 'pagamento' };
 const validDay = (raw?: string): string | null => {
@@ -83,7 +84,17 @@ function readManualEvents(): PersonalCalendarEvent[] {
  } catch {return [];}
 }
 
-export function CalendarView({ tasks, onOpenTask }: { tasks: ProcessTask[]; onOpenTask: (task: ProcessTask) => void }) {
+export function CalendarView({ tasks, onOpenTask, slaWorkSchedule, canManageSlaSchedule=false, onSaveSlaWorkSchedule, slaScheduleReady=true, slaScheduleError='' }: { tasks: ProcessTask[]; onOpenTask: (task: ProcessTask) => void; slaWorkSchedule:SlaWorkSchedule; canManageSlaSchedule?:boolean; onSaveSlaWorkSchedule?:(schedule:SlaWorkSchedule)=>Promise<void>; slaScheduleReady?:boolean; slaScheduleError?:string }) {
+  const [scheduleDraft,setScheduleDraft]=useState<SlaWorkSchedule>(slaWorkSchedule);
+  const [scheduleOpen,setScheduleOpen]=useState(false);
+  const [scheduleSaving,setScheduleSaving]=useState(false);
+  const [scheduleMessage,setScheduleMessage]=useState('');
+  React.useEffect(()=>setScheduleDraft(slaWorkSchedule),[slaWorkSchedule]);
+  const workDays=[{id:1,label:'Seg'},{id:2,label:'Ter'},{id:3,label:'Qua'},{id:4,label:'Qui'},{id:5,label:'Sex'},{id:6,label:'Sáb'},{id:0,label:'Dom'}];
+  const toggleWorkDay=(day:number)=>setScheduleDraft(prev=>({...prev,workingDays:prev.workingDays.includes(day)?prev.workingDays.filter(v=>v!==day):[...prev.workingDays,day]}));
+  const updateInterval=(index:number,field:'start'|'end',value:string)=>setScheduleDraft(prev=>({...prev,intervals:prev.intervals.map((v,i)=>i===index?{...v,[field]:value}:v)}));
+  const saveSchedule=async()=>{if(!scheduleDraft.workingDays.length||!scheduleDraft.intervals.length||scheduleDraft.intervals.some(v=>!v.start||!v.end||v.start>=v.end)||scheduleDraft.intervals.some((v,i)=>i>0&&v.start<scheduleDraft.intervals[i-1].end)){setScheduleMessage('Revise os dias e horários. Os intervalos não podem se sobrepor.');return;}if(!onSaveSlaWorkSchedule)return;setScheduleSaving(true);setScheduleMessage('');try{await onSaveSlaWorkSchedule(scheduleDraft);setScheduleMessage('Expediente salvo. Os SLAs foram recalculados automaticamente.');}catch(e){setScheduleMessage(e instanceof Error?e.message:'Não foi possível salvar o expediente.');}finally{setScheduleSaving(false);}};
+
   const today = localDay(new Date());
   const [manualEvents,setManualEvents] = useState<PersonalCalendarEvent[]>(readManualEvents);
   const [googleEvents,setGoogleEvents] = useState<GoogleCalendarEntry[]>([]);
@@ -148,6 +159,16 @@ export function CalendarView({ tasks, onOpenTask }: { tasks: ProcessTask[]; onOp
   return <div className="mx-auto max-w-7xl space-y-5">
     <header><h1 className="flex items-center gap-2 text-2xl font-bold text-slate-900"><CalendarDays aria-hidden="true" className="h-6 w-6 text-blue-700"/> Calendário de vencimentos</h1><p className="mt-1 text-sm text-slate-600">Parcelas, restituições, datas de pagamento, liquidações e prazos vinculados aos processos. Atualizações nos processos refletem automaticamente aqui; datas não cadastradas não são estimadas.</p></header>
     <GoogleCalendarConnection year={year} month={month} onEvents={setGoogleEvents} manualEvents={manualEvents}/>
+    <section className="rounded-xl border border-indigo-200 bg-indigo-50/60 p-4 space-y-3">
+      <div className="flex flex-wrap items-center justify-between gap-2"><div><h2 className="font-bold text-indigo-950">Expediente para cálculo do SLA</h2><p className="text-xs text-indigo-800">Somente dias e horários configurados contam. Noites, intervalos e dias não trabalhados ficam fora do cronômetro.</p></div>{canManageSlaSchedule&&<button type="button" onClick={()=>setScheduleOpen(v=>!v)} className="rounded-lg border border-indigo-300 bg-white px-3 py-2 text-xs font-bold text-indigo-800">{scheduleOpen?"Fechar configuração":"Configurar expediente"}</button>}</div>
+      <p className="text-xs font-semibold text-indigo-900">{scheduleDraft.workingDays.length} dia(s) trabalhado(s) · {scheduleDraft.intervals.map(v=>v.start+"–"+v.end).join(" / ")} · SLA padrão: 48 horas úteis</p>
+      {scheduleOpen&&canManageSlaSchedule&&<div className="space-y-3 rounded-lg border border-indigo-200 bg-white p-3">
+        <div><h3 className="text-xs font-bold text-slate-800 mb-2">Dias trabalhados</h3><div className="flex flex-wrap gap-2">{workDays.map(day=><label key={day.id} className="flex items-center gap-1.5 rounded-lg border px-2.5 py-2 text-xs"><input type="checkbox" checked={scheduleDraft.workingDays.includes(day.id)} onChange={()=>toggleWorkDay(day.id)}/>{day.label}</label>)}</div></div>
+        <div><h3 className="text-xs font-bold text-slate-800 mb-2">Horários de expediente</h3><div className="grid gap-2 sm:grid-cols-2">{scheduleDraft.intervals.map((v,i)=><div key={i} className="rounded-lg border border-slate-200 p-2"><p className="text-[11px] font-semibold text-slate-600 mb-1">{i===0?"1º período":"2º período"}</p><div className="grid grid-cols-2 gap-2"><label className="text-[10px] text-slate-500">Início<input aria-label={"Início do período "+(i+1)} type="time" value={v.start} onChange={e=>updateInterval(i,"start",e.target.value)} className="mt-1 w-full rounded border p-2 text-sm"/></label><label className="text-[10px] text-slate-500">Fim<input aria-label={"Fim do período "+(i+1)} type="time" value={v.end} onChange={e=>updateInterval(i,"end",e.target.value)} className="mt-1 w-full rounded border p-2 text-sm"/></label></div></div>)}</div><p className="mt-1 text-[10px] text-slate-500">Padrão inicial: segunda a sexta, 08h–12h e 13h–18h.</p></div>
+        {scheduleMessage&&<p role="status" className="text-xs font-semibold text-indigo-800">{scheduleMessage}</p>}{slaScheduleError&&<p role="alert" className="text-xs text-rose-700">Falha ao carregar configuração compartilhada: {slaScheduleError}</p>}
+        <div className="flex justify-end"><button type="button" disabled={scheduleSaving||!slaScheduleReady} onClick={saveSchedule} className="rounded-lg bg-indigo-700 px-4 py-2 text-xs font-bold text-white disabled:opacity-50">{scheduleSaving?"Salvando…":"Salvar expediente e recalcular SLAs"}</button></div>
+      </div>}
+    </section>
     <div className="grid gap-3 sm:grid-cols-3">{[['Compromissos no mês', visible.length+manualVisible.length+googleVisible.length], ['Parcelas sem baixa confirmada', outstanding.length], ['Parcelas vencidas sem baixa', overdue.length]].map(([label, value]) => <div key={label} className="rounded-xl border border-slate-200 bg-white p-4"><p className="text-sm text-slate-600">{label}</p><strong className="text-2xl text-blue-950">{value}</strong></div>)}</div>
     <div className="flex flex-wrap items-center gap-3 rounded-xl border border-slate-200 bg-white p-4">
       <label className="relative min-w-48 flex-1"><span className="sr-only">Buscar processo ou cliente</span><Search aria-hidden="true" className="absolute left-3 top-2.5 h-4 w-4 text-slate-400"/><input value={search} onChange={e=>setSearch(e.target.value)} placeholder="Buscar processo, cliente ou evento" className="w-full rounded-lg border border-slate-300 py-2 pl-9 pr-3 text-sm"/></label>
