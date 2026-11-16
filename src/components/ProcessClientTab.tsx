@@ -21,7 +21,7 @@ export function ProcessClientTab({task,onOpenEdit,onSaveCustomField,showCustomFi
    <p className="mt-1 text-xs text-slate-500">Todos os dados do cliente, imóvel e cadastro complementar em uma única visão.</p>
   </div>
   <div className="grid grid-cols-1 gap-x-8 gap-y-5 sm:grid-cols-2">
-   {cells.map(item=><div key={item.title} className="min-w-0 border-b border-slate-200/80 pb-3">
+   {cells.map(item=><div key={item.title} className="min-w-0">
     <div className="flex items-center justify-between gap-2">
      <span className="text-[11px] font-bold uppercase tracking-wide text-slate-500">{item.title}</span>
      {onOpenEdit&&<button type="button" onClick={()=>onOpenEdit(task)} aria-label={'Editar '+item.title} title={'Editar '+item.title}
