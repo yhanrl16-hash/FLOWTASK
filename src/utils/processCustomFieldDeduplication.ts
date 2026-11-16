@@ -2,7 +2,7 @@ import {repairTextEncoding} from './textEncoding';
 
 export type ProcessFieldGroup=
  |'clientName'|'clientId'|'enterprise'|'loteamento'|'property'|'quadra'|'lote'|'company'
- |'companyCode'|'sale'|'key'|'city'|null;
+ |'companyCode'|'sale'|'key'|'city'|'status'|null;
 
 export type DisplayField={key:string;label:string;value:string};
 
@@ -24,10 +24,11 @@ export function processFieldGroup(label:string):ProcessFieldGroup{
  if(/^(VENDA|NUMERO DA VENDA|NUMERO VENDA)$/.test(n))return 'sale';
  if(/^CHAVE$/.test(n))return 'key';
  if(/^CIDADE DA (EMPRESA|OBRA)$/.test(n))return 'city';
+ if(/^(STATUS DO PROCESSO( DE DISTRATO)?|ETAPA ATUAL)$/.test(n))return 'status';
  return null;
 }
 
-const summaryGroups:ProcessFieldGroup[]=['clientName','clientId','enterprise','loteamento','property','quadra','lote','company'];
+const summaryGroups:ProcessFieldGroup[]=['clientName','clientId','enterprise','loteamento','property','quadra','lote','company','status'];
 
 export function getProcessSummaryFallback(fields?:Record<string,string>,labels?:Record<string,string>){
  const grouped=new Map<Exclude<ProcessFieldGroup,null>,string[]>();
