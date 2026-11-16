@@ -223,23 +223,6 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
 
   return (
     <div className="ft-glass-dashboard ft-theme-dashboard space-y-6 pb-12">
-      <div className="ft-glass-head ft-glass-head-actions" aria-label="Ferramentas do Dashboard">
-        <div className="ft-glass-actions">
-          <div className="ft-glass-period" role="group" aria-label="Período dos gráficos">{(['week','month','year'] as const).map(p=><button key={p} type="button" aria-pressed={period===p} onClick={()=>{setPeriod(p);setSelectedChartBar(null);}}>{p==='week'?'Semana':p==='month'?'Mês':'Ano'}</button>)}</div>
-          <button type="button" aria-expanded={showCardColorEditor}
-            aria-controls="dashboard-card-colors-editor"
-            onClick={()=>setShowCardColorEditor(open=>!open)}
-            className="ft-glass-create">
-            <Palette className="h-4 w-4"/> Editar cores das caixas
-          </button>
-          {onOpenNewTask&&<button type="button" onClick={onOpenNewTask} className="ft-glass-create"><Plus className="h-4 w-4"/> Novo processo</button>}
-        </div>
-      </div>
-      {showCardColorEditor&&<div id="dashboard-card-colors-editor">
-        <DashboardCardColorEditor colors={cardColors} onChange={changeCardColors}
-          onClose={()=>setShowCardColorEditor(false)}/>
-      </div>}
-      {colorSaveError&&<p role="alert" className="rounded-lg border border-rose-400 bg-rose-950 p-3 text-sm text-white">{colorSaveError}</p>}
       <section className="ft-glass-welcome-chart" aria-label="Evolução de novos processos">
         <div className="mb-3"><h2 className="text-lg font-bold text-white">Bem-vindo, {userName?.trim()||'usuário'}!</h2><p className="text-sm text-slate-300">Acompanhe a evolução dos processos cadastrados.</p></div>
                 <section {...cardColorProps('panel-chart')} className="ft-glass-card ft-glass-productivity ft-dashboard-color-card" aria-label="Gráfico de processos cadastrados">
@@ -257,6 +240,23 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
                 </section>
         
       </section>
+      <div className="ft-glass-head ft-glass-head-actions" aria-label="Ferramentas do Dashboard">
+        <div className="ft-glass-actions">
+          <div className="ft-glass-period" role="group" aria-label="Período dos gráficos">{(['week','month','year'] as const).map(p=><button key={p} type="button" aria-pressed={period===p} onClick={()=>{setPeriod(p);setSelectedChartBar(null);}}>{p==='week'?'Semana':p==='month'?'Mês':'Ano'}</button>)}</div>
+          <button type="button" aria-expanded={showCardColorEditor}
+            aria-controls="dashboard-card-colors-editor"
+            onClick={()=>setShowCardColorEditor(open=>!open)}
+            className="ft-glass-create">
+            <Palette className="h-4 w-4"/> Editar cores das caixas
+          </button>
+          {onOpenNewTask&&<button type="button" onClick={onOpenNewTask} className="ft-glass-create"><Plus className="h-4 w-4"/> Novo processo</button>}
+        </div>
+      </div>
+      {showCardColorEditor&&<div id="dashboard-card-colors-editor">
+        <DashboardCardColorEditor colors={cardColors} onChange={changeCardColors}
+          onClose={()=>setShowCardColorEditor(false)}/>
+      </div>}
+      {colorSaveError&&<p role="alert" className="rounded-lg border border-rose-400 bg-rose-950 p-3 text-sm text-white">{colorSaveError}</p>}
       <div className="ft-glass-kpis">
         {([
           {id:'kpi-total' as const,label:'Processos cadastrados',value:totalTasks,color:'#f2c46d',icon:Layers},
