@@ -1,6 +1,7 @@
 import React,{useEffect,useState} from 'react';
 import {Check,Pencil,X} from 'lucide-react';
 import {repairTextEncoding} from '../utils/textEncoding';
+import {getUniqueProcessCustomFields} from '../utils/processCustomFieldDeduplication';
 import {getCompanyWorks,COMPANY_WORKS_UPDATED_EVENT} from '../services/companyWorks';
 import type {CompanyWork} from '../services/companyWorks';
 type Props={fields?:Record<string,string>;labels?:Record<string,string>;processType:string;onSaveField?:(key:string,previousValue:string,nextValue:string)=>boolean;onOpenEdit?:()=>void};
@@ -33,7 +34,7 @@ export function ProcessCustomFields({fields,labels,processType,onSaveField,onOpe
    <div className="flex gap-2"><button type="button" onClick={()=>{if(!onSaveField)return;if((fields[key]||'')!==previous){setError('O valor mudou em outra sessão. Atualize a tela antes de salvar.');return;}if(onSaveField(key,previous,draft))cancel();else setError('Não foi possível salvar. Confira permissões e sincronização.');}} className="inline-flex items-center gap-1 rounded bg-indigo-700 px-2 py-1 font-bold text-white"><Check size={13}/> Salvar</button><button type="button" onClick={cancel} className="inline-flex items-center gap-1 rounded border border-slate-300 px-2 py-1 font-semibold"><X size={13}/> Cancelar</button></div>
   </div>;
  };
- const entries=Object.entries(fields);
+ const entries=getUniqueProcessCustomFields(fields,labels).map(({key,value})=>[key,value] as [string,string]);
  const quadra=entries.find(([key])=>/IDENTIFICADOR.*QUADRA|QUADRA.*IDENTIFICADOR/i.test(norm(labels?.[key]||key)));
  const lote=entries.find(([key])=>/IDENTIFICADOR.*LOTE|LOTE.*IDENTIFICADOR/i.test(norm(labels?.[key]||key)));
  const combinedKeys=new Set([quadra?.[0],lote?.[0]].filter(Boolean) as string[]);

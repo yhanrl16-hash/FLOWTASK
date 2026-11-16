@@ -2,19 +2,37 @@ import React from 'react';
 import {Pencil} from 'lucide-react';
 import type {ProcessTask} from '../types';
 import {ProcessCustomFields} from './ProcessCustomFields';
+import {getProcessSummaryFallback,normalizeProcessFieldLabel} from '../utils/processCustomFieldDeduplication';
 
 type Props={task:ProcessTask;onOpenEdit?:(task:ProcessTask)=>void;onSaveCustomField?:(key:string,oldValue:string,newValue:string)=>boolean;showCustomFields?:boolean};
-const display=(value:string|undefined)=>value?.trim()||'Não informado';
 type Cell={title:string;value:string};
 export function ProcessClientTab({task,onOpenEdit,onSaveCustomField,showCustomFields=true}:Props){
+ const imported=getProcessSummaryFallback(task.customFields,task.customFieldLabels);
+ const quadra=task.quadra?.trim()||imported.quadra||'';
+ const lote=task.lote?.trim()||imported.lote||'';
+ const importedIdentifier=imported.property||'';
+ const parsedIdentifier=importedIdentifier.match(/(?:QD|QUADRA)\s*([A-Z0-9-]+).*?(?:LT|LOTE)\s*([A-Z0-9-]+)/i);
+ const importedPropertyValue=parsedIdentifier?`QUADRA ${parsedIdentifier[1]} E LOTE ${parsedIdentifier[2]}`:importedIdentifier;
+ const canonicalProperty=quadra||lote?['QUADRA '+(quadra||'—'),'LOTE '+(lote||'—')].join(' E '):'';
+ const mergeValue=(canonical:string|undefined,source:string|undefined)=>{
+  const current=canonical?.trim()||'';
+  const importedValue=source?.trim()||'';
+  if(!current)return importedValue||'Não informado';
+  if(!importedValue)return current;
+  const prefix='Divergência nos dados importados: ';
+  const sourceValues=importedValue.startsWith(prefix)?importedValue.slice(prefix.length).split(' | '):[importedValue];
+  const values=[current,...sourceValues].filter((value,index,array)=>value&&array.findIndex(item=>normalizeProcessFieldLabel(item)===normalizeProcessFieldLabel(value))===index);
+  return values.length>1?'Divergência no cadastro: '+values.join(' | '):values[0];
+ };
+ const propertyValue=mergeValue(canonicalProperty,importedPropertyValue);
  const cells:Cell[]=[
-  {title:'Nome do titular',value:display(task.clientName)},
-  {title:'ID do cliente',value:display(task.clientId)},
-  {title:'Empreendimento / Obra',value:display(task.enterprise)},
-  {title:'Loteamento',value:display(task.loteamento)},
-  {title:'Identificação do imóvel',value:['QUADRA '+(task.quadra?.trim()||'—'),'LOTE '+(task.lote?.trim()||'—')].join(' E ')},
+  {title:'Nome do titular',value:mergeValue(task.clientName,imported.clientName)},
+  {title:'ID do cliente',value:mergeValue(task.clientId,imported.clientId)},
+  {title:'Empreendimento / Obra',value:mergeValue(task.enterprise,imported.enterprise)},
+  {title:'Loteamento',value:mergeValue(task.loteamento,imported.loteamento)},
+  {title:'Identificação do imóvel',value:propertyValue},
   ...(task.sublote?.trim()?[{title:'Sublote / Etapa',value:task.sublote}]:[]),
-  {title:'SPE / Incorporadora',value:display(task.companySpe)}
+  {title:'SPE / Incorporadora',value:mergeValue(task.companySpe,imported.company)}
  ];
  return <section className="space-y-6" aria-label="Resumo e dados completos do cliente e do imóvel">
   <div><h3 className="text-base font-bold text-slate-900">Resumo do cadastro</h3>

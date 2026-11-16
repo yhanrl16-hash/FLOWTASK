@@ -4,14 +4,16 @@ import React from 'react';
 import {renderToStaticMarkup} from 'react-dom/server';
 import {ProcessCustomFields} from '../src/components/ProcessCustomFields';
 import {ProcessClientTab} from '../src/components/ProcessClientTab';
+import {getUniqueProcessCustomFields} from '../src/utils/processCustomFieldDeduplication';
 import type {ProcessTask} from '../src/types';
 
 const fields={'VENDA':'2335','Venda':'2335','CHAVE':'B1E022335','Cidade da obra':'Araporã','INADIMPLENCIA DESDE':'23/04/2026','VALOR A SER PROVISIONADO':'R$ 0,00'};
-const labels={'Cidade da obra':'Cidade da obra'};
+const labels:Record<string,string>={'Cidade da obra':'Cidade da obra'};
 const markup=renderToStaticMarkup(<ProcessCustomFields fields={fields} labels={labels} processType="Distrato Unilateral"
   onSaveField={()=>true} onOpenEdit={()=>{}}/>);
-for(const key of Object.keys(fields))assert.ok(markup.includes('aria-label="Editar campo '+key+'"'),
- 'Cada campo tem um lápis independente: '+key);
+for(const field of getUniqueProcessCustomFields(fields,labels))assert.ok(markup.includes('aria-label="Editar campo '+(labels[field.key]||field.key)+'"'),
+ 'Cada informação única tem um lápis independente: '+field.label);
+assert.equal((markup.match(/2335/g)||[]).length,1,'Venda e VENDA não criam cartões de edição duplicados');
 assert.ok(markup.includes('2335'));
 assert.ok(markup.includes('B1E022335'));
 assert.ok(markup.includes('R$ 0,00'),'Zero informado permanece visível');
@@ -26,7 +28,7 @@ const task={
  quadra:'10',lote:'44',companySpe:'B1',customFields:fields,customFieldLabels:labels
 } as unknown as ProcessTask;
 const client=renderToStaticMarkup(<ProcessClientTab task={task} onOpenEdit={()=>{}} onSaveCustomField={()=>true}/>);
-assert.ok(client.includes('Outros campos de cadastro'));
+assert.ok(client.includes('Informações Específicas do Tipo de Processo'));
 assert.ok(client.includes('aria-label="Editar campo Cidade da obra"'));
 const detail=readFileSync('src/components/ProcessDetailModal.tsx','utf8');
 assert.match(detail,/onSaveCustomField=\{\(key,oldValue,newValue\)=>/,'Usa o fluxo canônico de atualização da tarefa');
