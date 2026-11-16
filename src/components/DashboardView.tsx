@@ -43,7 +43,6 @@ interface DashboardViewProps {
   onOpenNewTask?: () => void;
   onOpenGoogleSheets?: () => void;
   onRestoreMockTasks?: () => void;
-  userName?: string;
 }
 
 export const DashboardView: React.FC<DashboardViewProps> = ({
@@ -56,7 +55,6 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
   onOpenNewTask,
   onOpenGoogleSheets,
   onRestoreMockTasks,
-  userName,
 }) => {
   const [period,setPeriod] = useState<'week'|'month'|'year'>('month');
   const [cardColors,setCardColors] = useState<DashboardCardColors>(loadDashboardCardColors);
