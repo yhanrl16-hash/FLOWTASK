@@ -12,7 +12,8 @@ assert.ok(area.includes('<ProcessClientTab'),'Resumo deve incluir dados do clien
 assert.equal((area.match(/<ProcessClientTab/g)||[]).length,1,'Cadastro aparece uma única vez');
 assert.ok(!area.includes('<WorkflowParticipantAssignments'),'Equipe é gerenciada dentro do Resumo operacional');
 assert.ok(!area.includes('<ProcessStandardCommentCard'),'Gerador de comentários não deve duplicar no Resumo');
-assert.ok(!area.includes('<ProcessCustomFields'),'Campos cadastrais pertencem ao painel do cliente');
+assert.equal((area.match(/<ProcessCustomFields/g)||[]).length,1,'Campos específicos são apresentados uma vez, em grupo próprio do Resumo');
+assert.ok(area.includes('showCustomFields={false}'),'O painel do cliente não repete os campos específicos já exibidos no grupo próprio');
 assert.ok(!area.includes('formatCpfCnpj'),'Documentos pessoais não são duplicados no modal');
 assert.ok(!area.includes('CLI-0000'),'Não inventar identificação de cliente');
 
