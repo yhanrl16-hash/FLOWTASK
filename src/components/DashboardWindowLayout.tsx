@@ -1,7 +1,10 @@
 import React,{useCallback,useEffect,useRef,useState} from 'react';
 import {createPortal} from 'react-dom';
-import {Grip,LockKeyhole,LockKeyholeOpen} from 'lucide-react';
-import {normalizeDashboardWindowLayout,setDashboardWindowPosition,type DashboardWindowLayout} from '../utils/dashboardWindowLayout';
+import {ArrowUp,ArrowDown,LockKeyhole,LockKeyholeOpen} from 'lucide-react';
+import {
+ moveDashboardWindowInGrid,normalizeDashboardWindowLayout,
+ setDashboardWindowPosition,sortedDashboardSiblings,type DashboardWindowLayout
+} from '../utils/dashboardWindowLayout';
 import {watchSharedDashboardWindowLayout,saveSharedDashboardWindowLayout} from '../services/sharedDashboardWindowLayout';
 
 type Panel={id:string;element:HTMLElement};
@@ -11,8 +14,13 @@ type Props={
  userId:string;
  showControls:boolean;
 };
-
 const LABELS:Record<string,string>={
+ 'section-chart':'Novos processos','section-operational':'Indicadores operacionais',
+ 'section-sla':'Controle de SLA','section-kpis':'Indicadores gerais',
+ 'section-today':'Prioridades de hoje','section-health':'Saúde dos prazos e distribuição por etapa',
+ 'section-categories-status':'Categorias e indicadores de processos',
+ 'section-risk-volume':'Atenção imediata e volume por etapa',
+ 'section-categories':'Categorias e valores financeiros','section-status':'Indicadores de processos',
  'panel-chart':'Novos processos','panel-today':'Prioridades de hoje',
  'panel-gauge':'Saúde dos prazos','panel-stages':'Distribuição por etapa',
  'operational-heatmap':'Mapa de calor','operational-stalled':'Processos paralisados',
@@ -31,34 +39,33 @@ const LABELS:Record<string,string>={
  'finance-refunds':'Restituição líquida','finance-iptu':'IPTU retido'
 };
 
+/** Cada seta troca uma janela com a vizinha da mesma grade. Sem coordenadas livres. */
 export function DashboardWindowLayout({rootRef,isAdmin,userId,showControls}:Props){
  const [windows,setWindows]=useState<DashboardWindowLayout>({});
- const windowsRef=useRef(windows);
+ const windowsRef=useRef<DashboardWindowLayout>({});
  const [ready,setReady]=useState(false);
  const [error,setError]=useState('');
  const [panels,setPanels]=useState<Panel[]>([]);
- const [moving,setMoving]=useState<string|null>(null);
- const cancelDrag=useRef<null|(()=>void)>(null);
- const desktop=()=>typeof window!=='undefined'&&window.matchMedia('(min-width: 768px)').matches;
 
- useEffect(()=>{
-  return watchSharedDashboardWindowLayout(next=>{
-   if(cancelDrag.current)return; // não sobrescreve um arraste em curso
-   windowsRef.current=next;setWindows(next);setReady(true);setError('');
-  },err=>{
-   setReady(true);
-   setError('Não foi possível carregar o layout compartilhado: '+err.message);
-  });
- },[]);
+ useEffect(()=>watchSharedDashboardWindowLayout(next=>{
+  windowsRef.current=next;
+  setWindows(next);
+  setReady(true);
+  setError('');
+ },err=>{
+  setReady(true);
+  setError('Não foi possível carregar o layout compartilhado: '+err.message);
+ }),[]);
 
  useEffect(()=>{
   const root=rootRef.current;
   if(!root)return;
   const collect=()=>{
    const next=Array.from(root.querySelectorAll<HTMLElement>('[data-dashboard-window]'))
-     .map(element=>({id:element.dataset.dashboardWindow||'',element}))
-     .filter(({id})=>Boolean(id));
-   setPanels(previous=>previous.length===next.length&&previous.every((p,i)=>p.id===next[i].id&&p.element===next[i].element)?previous:next);
+    .map(element=>({id:element.dataset.dashboardWindow||'',element}))
+    .filter(panel=>Boolean(panel.id));
+   setPanels(previous=>previous.length===next.length&&
+    previous.every((panel,i)=>panel.id===next[i].id&&panel.element===next[i].element)?previous:next);
   };
   collect();
   const observer=new MutationObserver(collect);
@@ -67,108 +74,72 @@ export function DashboardWindowLayout({rootRef,isAdmin,userId,showControls}:Prop
  },[rootRef]);
 
  useEffect(()=>{
-  const apply=()=>{
-   for(const {id,element} of panels){
-    const position=windows[id];
-    const x=desktop()?position?.x||0:0;
-    const y=desktop()?position?.y||0:0;
-    element.style.position='relative';
-    element.style.translate=x||y?`${x}px ${y}px`:'';
-    element.style.zIndex=x||y?'2':'';
-   }
-  };
-  apply();
-  window.addEventListener('resize',apply);
-  return ()=>window.removeEventListener('resize',apply);
+  // As posições são sempre slots nativos da grade/flex: nunca alterar translate ou top/left.
+  for(const {id,element} of panels){
+   const siblings=panels.filter(panel=>panel.element.parentElement===element.parentElement);
+   const sorted=sortedDashboardSiblings(siblings.map(panel=>panel.id),windows);
+   element.style.position='relative';
+   element.style.translate='';
+   element.style.left='';
+   element.style.top='';
+   element.style.zIndex='';
+   element.style.order=String(sorted.indexOf(id));
+  }
  },[panels,windows]);
 
- useEffect(()=>()=>{cancelDrag.current?.();},[]);
-
- const persist=useCallback((id:string,patch:{x?:number;y?:number;locked?:boolean})=>{
+ const persist=useCallback((next:DashboardWindowLayout)=>{
   if(!isAdmin||!ready)return;
-  const updated=setDashboardWindowPosition(windowsRef.current,id,patch);
-  windowsRef.current=updated;
-  setWindows(updated);
-  setError('');
-  void saveSharedDashboardWindowLayout(updated,userId).catch(err=>{
-   setError('Não foi possível salvar a posição no Firebase: '+(err instanceof Error?err.message:String(err)));
+  const normalized=normalizeDashboardWindowLayout(next);
+  windowsRef.current=normalized;setWindows(normalized);setError('');
+  void saveSharedDashboardWindowLayout(normalized,userId).catch(err=>{
+   setError('Não foi possível salvar o layout no Firebase: '+(err instanceof Error?err.message:String(err)));
   });
  },[isAdmin,ready,userId]);
 
- const startDrag=(event:React.PointerEvent<HTMLButtonElement>,id:string,element:HTMLElement)=>{
-  event.stopPropagation();
-  if(!isAdmin||!ready||!showControls||windowsRef.current[id]?.locked||!desktop()||event.button!==0)return;
-  event.preventDefault();
-  cancelDrag.current?.();
-  const origin=windowsRef.current[id]||{x:0,y:0,locked:false};
-  const initialX=event.clientX,initialY=event.clientY;
-  let x=origin.x,y=origin.y;
-  setMoving(id);
-  element.style.zIndex='30';
-  const move=(e:PointerEvent)=>{
-   x=Math.max(-6000,Math.min(6000,Math.round(origin.x+e.clientX-initialX)));
-   y=Math.max(-6000,Math.min(6000,Math.round(origin.y+e.clientY-initialY)));
-   element.style.translate=`${x}px ${y}px`;
-  };
-  const cleanup=()=>{
-   window.removeEventListener('pointermove',move);
-   window.removeEventListener('pointerup',complete);
-   window.removeEventListener('pointercancel',cancel);
-   window.removeEventListener('blur',cancel);
-   cancelDrag.current=null;
-   setMoving(null);
-  };
-  const complete=()=>{
-   cleanup();
-   if(x!==origin.x||y!==origin.y)persist(id,{x,y});
-   else element.style.zIndex=origin.x||origin.y?'2':'';
-  };
-  const cancel=()=>{
-   cleanup();
-   element.style.translate=origin.x||origin.y?`${origin.x}px ${origin.y}px`:'';
-   element.style.zIndex=origin.x||origin.y?'2':'';
-  };
-  cancelDrag.current=cancel;
-  window.addEventListener('pointermove',move);
-  window.addEventListener('pointerup',complete,{once:true});
-  window.addEventListener('pointercancel',cancel,{once:true});
-  window.addEventListener('blur',cancel,{once:true});
+ const move=(id:string,direction:-1|1,ids:string[])=>{
+  if(!isAdmin||!showControls||!ready)return;
+  const updated=moveDashboardWindowInGrid(windowsRef.current,ids,id,direction);
+  if(updated!==windowsRef.current)persist(updated);
+ };
+ const toggleLock=(id:string)=>{
+  if(!isAdmin||!ready)return;
+  persist(setDashboardWindowPosition(windowsRef.current,id,{locked:!windowsRef.current[id]?.locked}));
  };
 
  if(!isAdmin||!showControls)return null;
  return <>
   {error&&<p role="alert" className="rounded-lg border border-rose-400 bg-rose-950 p-2 text-sm text-white">{error}</p>}
   {panels.map(({id,element})=>{
+   const siblings=panels.filter(panel=>panel.element.parentElement===element.parentElement);
+   const ids=siblings.map(panel=>panel.id);
+   const ordered=sortedDashboardSiblings(ids,windows);
+   const index=ordered.indexOf(id);
    const locked=Boolean(windows[id]?.locked);
    const label=LABELS[id]||id.replace(/-/g,' ');
+   const before=ordered[index-1],after=ordered[index+1];
    return createPortal(
     <div data-dashboard-movement-controls="true"
-      onClick={event=>event.stopPropagation()}
-      onPointerDown={event=>event.stopPropagation()}
-      className="absolute right-1 top-1 z-30 flex items-center gap-1 rounded-lg border border-slate-500 bg-slate-950/95 p-1 text-white shadow-lg"
-      style={{touchAction:'none'}}>
-      <button type="button" disabled={!ready||locked||!desktop()}
-       aria-label={'Arrastar janela '+label} title={locked?'Desbloqueie esta janela':'Arraste para mover '+label}
-       className="cursor-grab rounded p-1.5 hover:bg-slate-700 disabled:cursor-not-allowed disabled:opacity-40"
-       onPointerDown={event=>startDrag(event,id,element)}
-       onKeyDown={event=>{
-        const step=event.shiftKey?50:10;
-        const delta:Record<string,[number,number]>={ArrowUp:[0,-step],ArrowDown:[0,step],ArrowLeft:[-step,0],ArrowRight:[step,0]};
-        if(!delta[event.key]||locked||!desktop())return;
-        event.stopPropagation();event.preventDefault();
-        const position=windowsRef.current[id]||{x:0,y:0,locked:false};
-        persist(id,{x:position.x+delta[event.key][0],y:position.y+delta[event.key][1]});
-       }}>
-       <Grip size={15} aria-hidden="true"/>
+     onClick={event=>event.stopPropagation()}
+     onPointerDown={event=>event.stopPropagation()}
+     className="absolute right-1 top-1 z-30 flex items-center gap-1 rounded-md bg-slate-950/90 p-1 text-white shadow-md">
+      <button type="button" aria-label={'Mover '+label+' para cima'} title={'Mover '+label+' para posição anterior'}
+       disabled={!ready||locked||!before||Boolean(windows[before]?.locked)}
+       onClick={()=>move(id,-1,ids)}
+       className="flex h-6 w-5 items-center justify-center rounded-md border border-slate-400 text-white hover:bg-slate-700 disabled:cursor-not-allowed disabled:opacity-30">
+       <ArrowUp size={12} aria-hidden="true"/>
       </button>
-      <button type="button" disabled={!ready}
-       aria-label={(locked?'Desbloquear ':'Bloquear ')+label} title={locked?'Desbloquear posição':'Bloquear posição'}
-       aria-pressed={locked}
-       className="rounded p-1.5 hover:bg-slate-700 disabled:opacity-40"
-       onClick={()=>persist(id,{locked:!locked})}>
-       {locked?<LockKeyhole size={15} aria-hidden="true"/>:<LockKeyholeOpen size={15} aria-hidden="true"/>}
+      <button type="button" aria-label={'Mover '+label+' para baixo'} title={'Mover '+label+' para próxima posição'}
+       disabled={!ready||locked||!after||Boolean(windows[after]?.locked)}
+       onClick={()=>move(id,1,ids)}
+       className="flex h-6 w-5 items-center justify-center rounded-md border border-slate-400 text-white hover:bg-slate-700 disabled:cursor-not-allowed disabled:opacity-30">
+       <ArrowDown size={12} aria-hidden="true"/>
       </button>
-      {moving===id&&<span className="sr-only">Movendo {label}</span>}
+      <button type="button" aria-label={(locked?'Desbloquear ':'Bloquear ')+label}
+       title={locked?'Desbloquear posição':'Bloquear posição'} aria-pressed={locked} disabled={!ready}
+       onClick={()=>toggleLock(id)}
+       className="ml-1 flex h-6 w-5 items-center justify-center rounded-md border border-slate-400 text-white hover:bg-slate-700 disabled:opacity-30">
+       {locked?<LockKeyhole size={12} aria-hidden="true"/>:<LockKeyholeOpen size={12} aria-hidden="true"/>}
+      </button>
     </div>,element,id);
   })}
  </>;

@@ -79,7 +79,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
   const cardColorProps=(id:DashboardCardId)=>{
     const color=cardColors[id];
     return {
-      'data-dashboard-window':id,
+      'data-dashboard-window':id==='panel-chart'||id==='panel-today'?undefined:id,
       ...(color?{
         'data-customized':'true' as const,
         style:{
@@ -264,11 +264,11 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
   return (
     <div ref={dashboardRootRef} className="ft-glass-dashboard ft-theme-dashboard flex flex-col gap-6 pb-12">
       <DashboardWindowLayout rootRef={dashboardRootRef} isAdmin={isDashboardAdmin} userId={currentUserId} showControls={showMoveControls}/>
-      {isDashboardAdmin&&<div aria-label="Configuração de movimentação de janelas" className="rounded-xl border border-cyan-400/40 bg-slate-950/85 p-3 text-white">
+      {isDashboardAdmin&&<div aria-label="Configuração de movimentação de janelas" style={{order:-200}} className="rounded-xl border border-cyan-400/40 bg-slate-950/85 p-3 text-white">
         <label className="inline-flex cursor-pointer items-center gap-2 text-sm font-semibold"><input type="checkbox" checked={showMoveControls} onChange={e=>setShowMoveControls(e.target.checked)}/> Exibir ícones de movimentação das janelas</label>
-        <p className="mt-1 text-xs text-slate-300">Arraste pelo ícone de pontos; use o cadeado para bloquear a posição. O layout é compartilhado com todos os usuários.</p>
+        <p className="mt-1 text-xs text-slate-300">Use as setas ↑ e ↓ para trocar janelas entre posições fixas da mesma linha ou grupo. O cadeado impede alterações. O layout é compartilhado com todos os usuários.</p>
       </div>}
-      <section className="ft-glass-welcome-chart" aria-label="Evolução de novos processos">
+      <section data-dashboard-window="panel-chart" className="ft-glass-welcome-chart" aria-label="Evolução de novos processos">
                 <section {...cardColorProps('panel-chart')} className="ft-glass-card ft-glass-productivity ft-dashboard-color-card" aria-label="Gráfico de processos cadastrados">
                   <div className="ft-glass-title"><div><h2>Novos processos</h2><p>Distribuição por período de cadastro</p></div><div className="flex items-center gap-2"><div className="ft-glass-period" role="group" aria-label="Tipo de gráfico"><button type="button" aria-pressed={chartMode==='bars'} onClick={()=>setChartMode('bars')}>Barras</button><button type="button" aria-pressed={chartMode==='line'} onClick={()=>setChartMode('line')}>Linhas</button></div><TrendingUp size={19}/></div></div>
                   {chartMode==='bars'?<div className="ft-glass-bars" role="group" aria-label="Barras do gráfico de processos">
@@ -284,7 +284,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
                 </section>
         
       </section>
-      <section aria-label="Indicadores operacionais" className="grid grid-cols-1 lg:grid-cols-3 gap-4">
+      <section data-dashboard-window="section-operational" aria-label="Indicadores operacionais" className="grid grid-cols-1 lg:grid-cols-3 gap-4">
         {(['heatmap','stalled','rework'] as const).map((key)=>(
           <article key={key} data-dashboard-window={'operational-'+key} className="ft-theme-panel rounded-2xl border border-slate-300 p-4 shadow-sm min-w-0">
             <div className="flex items-center justify-between gap-2 mb-3">
@@ -325,7 +325,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
           </article>
         ))}
       </section>
-      <div className="ft-glass-head ft-glass-head-actions" aria-label="Ferramentas do Dashboard">
+      <div style={{order:-190}} className="ft-glass-head ft-glass-head-actions" aria-label="Ferramentas do Dashboard">
 <div className="ft-glass-actions">
           <div className="ft-glass-period" role="group" aria-label="Período dos gráficos">{(['week','month','year'] as const).map(p=><button key={p} type="button" aria-pressed={period===p} onClick={()=>{setPeriod(p);setSelectedChartBar(null);}}>{p==='week'?'Semana':p==='month'?'Mês':'Ano'}</button>)}</div>
           <button type="button" aria-expanded={showCardColorEditor}
@@ -337,12 +337,12 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
           {onOpenNewTask&&<button type="button" onClick={onOpenNewTask} className="ft-glass-create"><Plus className="h-4 w-4"/> Novo processo</button>}
         </div>
       </div>
-      {showCardColorEditor&&<div id="dashboard-card-colors-editor">
+      {showCardColorEditor&&<div id="dashboard-card-colors-editor" style={{order:-180}}>
         <DashboardCardColorEditor colors={cardColors} onChange={changeCardColors}
           onClose={()=>setShowCardColorEditor(false)}/>
       </div>}
-      {colorSaveError&&<p role="alert" className="rounded-lg border border-rose-400 bg-rose-950 p-3 text-sm text-white">{colorSaveError}</p>}
-      <div >
+      {colorSaveError&&<p style={{order:-170}} role="alert" className="rounded-lg border border-rose-400 bg-rose-950 p-3 text-sm text-white">{colorSaveError}</p>}
+      <div data-dashboard-window="section-sla">
         <div className="flex items-center justify-between mb-3">
           <h2 className="text-sm font-bold text-slate-800 uppercase tracking-wider flex items-center gap-2">
             <Clock className="w-4 h-4 text-indigo-600" />
@@ -434,7 +434,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
         </div>
       </div>
 
-      <div className="ft-glass-kpis">
+      <div data-dashboard-window="section-kpis" className="ft-glass-kpis">
         {([
           {id:'kpi-total' as const,label:'Processos cadastrados',value:totalTasks,color:'#f2c46d',icon:Layers},
           {id:'kpi-active' as const,label:'Em andamento',value:activeCount,color:'#50d6af',icon:Clock},
@@ -442,13 +442,13 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
           {id:'kpi-overdue' as const,label:'SLA vencido',value:vencidos,color:'#a78bfa',icon:AlertOctagon}
         ]).map(card=><div className="ft-glass-kpi ft-dashboard-color-card" {...cardColorProps(card.id)} key={card.label}><div className="ft-glass-kpi-label"><card.icon size={20} color={card.color}/><span>{card.label}</span></div><strong>{card.value.toLocaleString('pt-BR')}</strong><span className="ft-glass-kpi-foot">Dados atuais dos processos</span></div>)}
       </div>
-      <div className="ft-glass-primary-grid">
+      <div data-dashboard-window="panel-today" className="ft-glass-primary-grid">
         <section {...cardColorProps('panel-today')} className="ft-glass-card ft-glass-today ft-dashboard-color-card">
           <div className="ft-glass-title"><div><h2>Prioridades de hoje</h2><p>SLA das tarefas ativas</p></div><Clock size={19}/></div>
           {urgentTasks.length===0?<p className="ft-glass-empty">Nenhum processo urgente no momento.</p>:urgentTasks.slice(0,4).map(task=><button key={task.id} type="button" onClick={()=>onOpenTask(task)} className="ft-glass-activity"><span className="ft-glass-activity-indicator"/><span><strong>{task.taskName?taskNameWithSale(task):task.processNumber}</strong><small>{task.processNumber} · {calculateProcessSLA(task,stages,now).isOverdue?'Vencido':'Prazo próximo'}</small></span><ArrowRight size={15}/></button>)}
         </section>
       </div>
-      <div className="ft-glass-secondary-grid">
+      <div data-dashboard-window="section-health" className="ft-glass-secondary-grid">
         <section {...cardColorProps('panel-gauge')} className="ft-glass-card ft-glass-gauge ft-dashboard-color-card" aria-label="Indicador semicircular de SLA">
           <h2>Saúde dos prazos</h2>
           <svg viewBox="0 0 240 145" role="img" aria-label={Math.round(100*(activeCount-vencidos)/Math.max(1,activeCount))+'% dos processos ativos dentro do SLA'}>
@@ -461,7 +461,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
         <section {...cardColorProps('panel-stages')} className="ft-glass-card ft-glass-stages ft-dashboard-color-card"><h2>Distribuição por etapa</h2><div className="ft-glass-stage-list">{stageStats.filter(s=>s.count>0).length===0?<p className="ft-glass-empty">Nenhum processo cadastrado.</p>:stageStats.filter(s=>s.count>0).sort((a,b)=>b.count-a.count).slice(0,5).map(({stage,count})=><button key={stage.id} type="button" onClick={()=>onNavigateToFilter('stage',stage.id)}><span>{stage.name}</span><span>{count}</span><span className="ft-glass-stage-bar"><i style={{width:(100*count/Math.max(1,totalTasks))+'%',backgroundColor:stage.color||'#579bff'}}/></span></button>)}</div></section>
       </div>
       {totalTasks === 0 && (
-        <div className="bg-gradient-to-r from-emerald-50 via-teal-50 to-indigo-50 border-2 border-emerald-300/80 rounded-2xl p-6 sm:p-8 shadow-sm">
+        <div style={{order:-160}} className="bg-gradient-to-r from-emerald-50 via-teal-50 to-indigo-50 border-2 border-emerald-300/80 rounded-2xl p-6 sm:p-8 shadow-sm">
           <div className="max-w-3xl">
             <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-bold bg-emerald-100 text-emerald-800 border border-emerald-200 mb-3">
               <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600" />
@@ -545,9 +545,9 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
         </div>
       )}
 
-      <div className="flex flex-col gap-6" aria-label="Grupos reorganizáveis do Dashboard">
+      <div data-dashboard-window="section-categories-status" className="flex flex-col gap-6" aria-label="Grupos reorganizáveis do Dashboard">
       {/* PAINEL DE CATEGORIAS E VALORES FINANCEIROS */}
-      <div data-dashboard-group="categories" className="ft-theme-panel bg-white border border-slate-200 rounded-2xl p-5 shadow-xs space-y-4">
+      <div data-dashboard-window="section-categories" data-dashboard-group="categories" className="ft-theme-panel bg-white border border-slate-200 rounded-2xl p-5 shadow-xs space-y-4">
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
           <div>
             <h2 className="text-sm font-bold text-slate-800 uppercase tracking-wider flex items-center gap-2">
@@ -652,7 +652,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
         </div>
       </div>
 
-      <section data-dashboard-group="status" aria-label="Indicadores de processos" className="space-y-3"><h2 className="text-sm font-bold uppercase tracking-wider text-slate-800">Indicadores de processos</h2><div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-7 gap-3">
+      <section data-dashboard-window="section-status" data-dashboard-group="status" aria-label="Indicadores de processos" className="space-y-3"><h2 className="text-sm font-bold uppercase tracking-wider text-slate-800">Indicadores de processos</h2><div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-7 gap-3">
         <div
           onClick={() => onNavigateToFilter('all', '')}
           {...cardColorProps('status-total')}
@@ -725,7 +725,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
       </div></section>
       </div>
 
-      <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
+      <div data-dashboard-window="section-risk-volume" className="grid grid-cols-1 lg:grid-cols-3 gap-6">
         <div data-dashboard-window="attention" className="ft-theme-panel lg:col-span-2 bg-white border border-slate-200 rounded-2xl shadow-xs p-5">
           <div className="flex items-center justify-between mb-4">
             <div>
