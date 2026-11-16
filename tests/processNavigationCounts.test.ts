@@ -53,10 +53,10 @@ assert.equal(getProcessesInNavigationGroup([archive,remitted],stages,'payments')
 
 // Prazos: o painel deve usar exatamente o mesmo cálculo da lista e da lateral.
 const now=new Date('2026-11-09T21:00:00.000Z');
-const past='2026-11-06T07:00:00.000Z';
+const past='2026-11-02T07:00:00.000Z';
 const expired=row('expired','review',{currentStageStartedAt:past});
 const paused=row('paused','review',{currentStageStartedAt:past,
- slaPause:{pausedAt:'2026-11-07T07:00:00.000Z',totalPausedMs:0}});
+ slaPause:{pausedAt:'2026-11-03T07:00:00.000Z',totalPausedMs:0}});
 const latePaused=row('late-paused','review',{currentStageStartedAt:past,
  slaPause:{pausedAt:'2026-11-09T08:00:00.000Z',totalPausedMs:0}});
 const exempt=row('exempt','final',{currentStageStartedAt:past});
