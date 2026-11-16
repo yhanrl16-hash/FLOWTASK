@@ -2,7 +2,7 @@ import React from 'react';
 import {Pencil} from 'lucide-react';
 import type {ProcessTask} from '../types';
 import {ProcessCustomFields} from './ProcessCustomFields';
-import {getProcessSummaryFallback} from '../utils/processCustomFieldDeduplication';
+import {getProcessSummaryFallback,normalizeProcessFieldLabel} from '../utils/processCustomFieldDeduplication';
 
 type Props={task:ProcessTask;onOpenEdit?:(task:ProcessTask)=>void;onSaveCustomField?:(key:string,oldValue:string,newValue:string)=>boolean;showCustomFields?:boolean};
 const display=(value:string|undefined)=>value?.trim()||'Não informado';
@@ -17,13 +17,13 @@ export function ProcessClientTab({task,onOpenEdit,onSaveCustomField,showCustomFi
   ?['QUADRA '+(quadra||'—'),'LOTE '+(lote||'—')].join(' E ')
   :parsedIdentifier?`QUADRA ${parsedIdentifier[1]} E LOTE ${parsedIdentifier[2]}`:display(importedIdentifier);
  const cells:Cell[]=[
-  {title:'Nome do titular',value:display(task.clientName||imported.clientName)},
-  {title:'ID do cliente',value:display(task.clientId||imported.clientId)},
-  {title:'Empreendimento / Obra',value:display(task.enterprise||imported.enterprise)},
-  {title:'Loteamento',value:display(task.loteamento||imported.loteamento)},
+  {title:'Nome do titular',value:mergeValue(task.clientName,imported.clientName)},
+  {title:'ID do cliente',value:mergeValue(task.clientId,imported.clientId)},
+  {title:'Empreendimento / Obra',value:mergeValue(task.enterprise,imported.enterprise)},
+  {title:'Loteamento',value:mergeValue(task.loteamento,imported.loteamento)},
   {title:'Identificação do imóvel',value:propertyValue},
   ...(task.sublote?.trim()?[{title:'Sublote / Etapa',value:task.sublote}]:[]),
-  {title:'SPE / Incorporadora',value:display(task.companySpe||imported.company)}
+  {title:'SPE / Incorporadora',value:mergeValue(task.companySpe,imported.company)}
  ];
  return <section className="space-y-6" aria-label="Resumo e dados completos do cliente e do imóvel">
   <div><h3 className="text-base font-bold text-slate-900">Resumo do cadastro</h3>
