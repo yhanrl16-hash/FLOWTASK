@@ -1,4 +1,4 @@
-import type {Stage} from '../types';
+import type {Stage,User} from '../types';
 import {inspectionDeadlineApplies} from '../utils/processCompletion';
 import {SearchableSelect} from './SearchableSelect';
 import {importedProvisionedValue} from '../utils/importedFinancials';
@@ -233,6 +233,8 @@ interface CancelamentoAdminTabProps {
   ) => Promise<boolean>;
   canEdit?: boolean;
   onInsertCommentIntoTask?: (commentText: string) => void;
+  onSaveCustomComment?: (updatedTask:ProcessTask)=>boolean|void;
+  commentEditorUser?: User;
   onNavigateToSource?: (tab:FinancialSourceTab)=>void;
 }
 
@@ -245,6 +247,8 @@ export const CancelamentoAdminTab: React.FC<CancelamentoAdminTabProps> = ({
   onUpdateAdminCancellation,
   canEdit = true,
   onInsertCommentIntoTask,
+  onSaveCustomComment,
+  commentEditorUser,
   onNavigateToSource,
 }) => {
   const draftScope=`admin-cancellation:${task.id}:${adminDraftSourceVersion(task.adminCancellationData,task.distratoData,task.agreementData)}`;
@@ -835,7 +839,8 @@ export const CancelamentoAdminTab: React.FC<CancelamentoAdminTabProps> = ({
       {/* ======================================================== */}
       {mode==='review' && (
         <div className="space-y-6">
-          <ProcessStandardCommentCard purpose="capys" task={task} onInsertCommentIntoTask={onInsertCommentIntoTask}/>
+          <ProcessStandardCommentCard purpose="capys" task={task} onInsertCommentIntoTask={onInsertCommentIntoTask}
+            currentUser={commentEditorUser} onSaveCustomComment={onSaveCustomComment}/>
           {/* Card de Status Geral da Auditoria de Conferência */}
           <div className="bg-white rounded-xl border border-slate-200 p-5 shadow-xs">
             <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b border-slate-100 pb-4">
@@ -2408,6 +2413,7 @@ export const CancelamentoAdminTab: React.FC<CancelamentoAdminTabProps> = ({
               },
             }}
             onInsertCommentIntoTask={onInsertCommentIntoTask}
+            currentUser={commentEditorUser} onSaveCustomComment={onSaveCustomComment}
           />
         </div>
       )}

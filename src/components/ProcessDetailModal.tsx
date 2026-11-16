@@ -93,6 +93,7 @@ import { ProcessOverviewTab } from './ProcessOverviewTab';
 import { ProcessClientTab } from './ProcessClientTab';
 import { ProcessCustomFields } from './ProcessCustomFields';
 import {canDeleteProcessComment,deleteProcessComment} from '../utils/deleteProcessComment';
+import {canEditProcessComment,editProcessComment} from '../utils/editProcessComment';
 import {COMMISSION_SALE_CANCELLATION_OBSERVATION,COMMISSION_SALE_CANCELLATION_PREFIX,hasCommissionSaleCancellationObservation,shouldShowCommissionObservationInStage} from '../utils/commissionSaleCancellationObservation';
 
 interface ProcessDetailModalProps {
@@ -184,6 +185,13 @@ export const ProcessDetailModal: React.FC<ProcessDetailModalProps> = ({
   const [replyingToCommentId, setReplyingToCommentId] = useSessionDraftState<string | null>(currentUser.id,draftScope,'replyingToCommentId',null);
   const [replyText, setReplyText] = useSessionDraftState(currentUser.id,draftScope,'replyText','');
   const [commentDeletionError,setCommentDeletionError]=useState('');
+  const [editingComment,setEditingComment]=useState<{commentId:string;replyId?:string;original:string;draft:string}|null>(null);
+  const [commentEditError,setCommentEditError]=useState('');
+  const startCommentEdit=(commentId:string,original:string,replyId?:string)=>{
+    setCommentEditError('');
+    setEditingComment({commentId,replyId,original,draft:original});
+  };
+  const cancelCommentEdit=()=>{setEditingComment(null);setCommentEditError('');};
 
   const [showAddPendingModal, setShowAddPendingModal] = useSessionDraftState(currentUser.id,draftScope,'showAddPendingModal',false);
   const [newPendingDesc, setNewPendingDesc] = useSessionDraftState(currentUser.id,draftScope,'newPendingDesc','');
@@ -350,6 +358,39 @@ export const ProcessDetailModal: React.FC<ProcessDetailModalProps> = ({
     onUpdateTask(updatedTask);
     setReplyingToCommentId(null);
     setReplyText('');
+  };
+
+  const handleEditComment=()=>{
+    if(!editingComment)return;
+    try{
+      const updated=editProcessComment(
+        task,editingComment.commentId,currentUser,editingComment.original,
+        editingComment.draft,editingComment.replyId
+      );
+      if(updated!==task && onUpdateTask(updated)===false){
+        setCommentEditError('Não foi possível salvar. Confira sua permissão e a sincronização.');
+        return;
+      }
+      cancelCommentEdit();
+    }catch(error){
+      setCommentEditError(error instanceof Error?error.message:'Falha ao editar comentário.');
+    }
+  };
+  const renderCommentEditor=(commentId:string,replyId?:string)=>{
+    if(!editingComment||editingComment.commentId!==commentId||editingComment.replyId!==replyId)return null;
+    return <div className="mt-2 space-y-2" data-collab-field={replyId?'comments.reply.edit':'comments.comment.edit'}>
+      <textarea aria-label={replyId?'Editar texto da resposta':'Editar texto do comentário'}
+        maxLength={4000} rows={4} value={editingComment.draft}
+        onChange={event=>setEditingComment(previous=>previous?{...previous,draft:event.target.value}:previous)}
+        className="w-full rounded-lg border border-indigo-300 bg-white p-3 text-xs text-slate-900 focus:outline-none focus:ring-2 focus:ring-indigo-500"/>
+      {commentEditError&&<p role="alert" className="text-xs font-semibold text-rose-700">{commentEditError}</p>}
+      <div className="flex flex-wrap gap-2">
+        <button type="button" onClick={handleEditComment} disabled={!editingComment.draft.trim()||editingComment.draft.trim()===editingComment.original}
+          className="rounded-md bg-indigo-700 px-3 py-1.5 text-xs font-bold text-white disabled:opacity-40">Salvar alteração</button>
+        <button type="button" onClick={cancelCommentEdit}
+          className="rounded-md border border-slate-300 px-3 py-1.5 text-xs font-semibold text-slate-700">Cancelar</button>
+      </div>
+    </div>;
   };
 
   const handleDeleteComment=(commentId:string,replyId?:string)=>{
@@ -839,6 +880,17 @@ export const ProcessDetailModal: React.FC<ProcessDetailModalProps> = ({
     onUpdateTask(updatedTask);
   };
 
+  const handleSaveCustomComment=(updatedTask:ProcessTask):boolean=>{
+    if(!canEditAdmin)return false;
+    // Persistir apenas o texto revisado e a trilha de auditoria; não lançar
+    // valores temporários das abas financeiras que ainda não foram salvos.
+    return onUpdateTask({
+      ...task,
+      editedProcessComments:updatedTask.editedProcessComments,
+      auditLogs:updatedTask.auditLogs
+    })!==false;
+  };
+
   // Funções de Exportação PDF e Arquivamento
   const [showArchiveModal, setShowArchiveModal] = useState(false);
   const [archiveDestination, setArchiveDestination] = useSessionDraftState<
@@ -1268,6 +1320,8 @@ export const ProcessDetailModal: React.FC<ProcessDetailModalProps> = ({
               task={task}
               onUpdateAgreement={handleUpdateAgreement}
               onInsertCommentIntoTask={handleInsertStandardComment}
+              commentEditorUser={canEditAdmin?currentUser:undefined}
+              onSaveCustomComment={canEditAdmin?handleSaveCustomComment:undefined}
               canEdit={true}
             />
           )}
@@ -1285,6 +1339,8 @@ export const ProcessDetailModal: React.FC<ProcessDetailModalProps> = ({
                 onUpdateAdminCancellation={handleUpdateAdminCancellation}
                 canEdit={canEditAdmin}
                 onInsertCommentIntoTask={handleInsertStandardComment}
+                commentEditorUser={canEditAdmin?currentUser:undefined}
+                onSaveCustomComment={canEditAdmin?handleSaveCustomComment:undefined}
                 onNavigateToSource={tab=>setActiveTab(tab)}
                 />
             </div>
@@ -1300,6 +1356,8 @@ export const ProcessDetailModal: React.FC<ProcessDetailModalProps> = ({
                 onUpdateAdminCancellation={handleUpdateAdminCancellation}
                 canEdit={canEditAdmin}
                 onInsertCommentIntoTask={handleInsertStandardComment}
+                commentEditorUser={canEditAdmin?currentUser:undefined}
+                onSaveCustomComment={canEditAdmin?handleSaveCustomComment:undefined}
               />
             </section>
           )}
@@ -1517,6 +1575,12 @@ export const ProcessDetailModal: React.FC<ProcessDetailModalProps> = ({
                         </div>
 
                         <div className="flex flex-wrap items-center gap-2">
+                          {canEditProcessComment(comment,currentUser)&&<button type="button"
+                            aria-label={'Editar comentário de '+comment.authorName}
+                            onClick={()=>startCommentEdit(comment.id,comment.content)}
+                            className="inline-flex items-center gap-1 rounded px-2 py-1 text-[11px] font-semibold text-indigo-700 hover:bg-indigo-50">
+                            <Pencil className="h-3.5 w-3.5"/> Editar
+                          </button>}
                           {canDeleteProcessComment(comment,currentUser)&&<button type="button"
                             aria-label={'Excluir comentário de '+comment.authorName}
                             onClick={()=>handleDeleteComment(comment.id)}
@@ -1536,9 +1600,12 @@ export const ProcessDetailModal: React.FC<ProcessDetailModalProps> = ({
                         </div>
                       </div>
 
-                      <p className="text-xs text-slate-800 leading-relaxed whitespace-pre-line pl-9">
-                        {comment.content}
-                      </p>
+                      {editingComment?.commentId===comment.id&&!editingComment.replyId
+                        ?<div className="pl-9">{renderCommentEditor(comment.id)}</div>
+                        :<p className="text-xs text-slate-800 leading-relaxed whitespace-pre-line pl-9">
+                          {comment.content}
+                          {comment.editedAt&&<span className="ml-2 text-[10px] text-slate-500">(editado em {formatDateTime(comment.editedAt)})</span>}
+                        </p>}
 
                       {comment.replies && comment.replies.length > 0 && (
                         <div className="pl-9 pt-2 space-y-2 border-t border-slate-100">
@@ -1550,6 +1617,12 @@ export const ProcessDetailModal: React.FC<ProcessDetailModalProps> = ({
                                   <span className="text-slate-400 font-mono text-[10px]">
                                     {formatDateTime(reply.createdAt)}
                                   </span>
+                                  {canEditProcessComment(comment,currentUser,reply.id)&&<button type="button"
+                                    aria-label={'Editar resposta de '+reply.authorName}
+                                    onClick={()=>startCommentEdit(comment.id,reply.content,reply.id)}
+                                    className="inline-flex items-center gap-1 rounded px-2 py-1 font-semibold text-indigo-700 hover:bg-indigo-100">
+                                    <Pencil className="h-3 w-3"/> Editar
+                                  </button>}
                                   {canDeleteProcessComment(comment,currentUser,reply.id)&&<button type="button"
                                     aria-label={'Excluir resposta de '+reply.authorName}
                                     onClick={()=>handleDeleteComment(comment.id,reply.id)}
@@ -1558,7 +1631,12 @@ export const ProcessDetailModal: React.FC<ProcessDetailModalProps> = ({
                                   </button>}
                                 </div>
                               </div>
-                              <p className="text-xs text-slate-700 leading-relaxed">{reply.content}</p>
+                              {editingComment?.commentId===comment.id&&editingComment.replyId===reply.id
+                                ?renderCommentEditor(comment.id,reply.id)
+                                :<p className="text-xs text-slate-700 leading-relaxed whitespace-pre-wrap">
+                                  {reply.content}
+                                  {reply.editedAt&&<span className="ml-2 text-[10px] text-slate-500">(editado em {formatDateTime(reply.editedAt)})</span>}
+                                </p>}
                             </div>
                           ))}
                         </div>
