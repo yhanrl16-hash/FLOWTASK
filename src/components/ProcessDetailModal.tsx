@@ -92,7 +92,7 @@ import {collectFormCharges,exportAdministrativeCostsFormPDF} from '../utils/admi
 import { ProcessOverviewTab } from './ProcessOverviewTab';
 import { ProcessClientTab } from './ProcessClientTab';
 import { ProcessCustomFields } from './ProcessCustomFields';
-import {pendingsWithSavedReview,synchronizeReviewPendings} from '../utils/reviewPendings';
+import {pendingsWithSavedReview,synchronizeReviewPendings,resolveReviewPendingInConference} from '../utils/reviewPendings';
 import {canDeleteProcessComment,deleteProcessComment} from '../utils/deleteProcessComment';
 import {canEditProcessComment,editProcessComment} from '../utils/editProcessComment';
 import {COMMISSION_SALE_CANCELLATION_OBSERVATION,COMMISSION_SALE_CANCELLATION_PREFIX,hasCommissionSaleCancellationObservation,shouldShowCommissionObservationInStage} from '../utils/commissionSaleCancellationObservation';
@@ -238,7 +238,7 @@ export const ProcessDetailModal: React.FC<ProcessDetailModalProps> = ({
   const [showDeleteModal, setShowDeleteModal] = useState(false);
 
   const currentStage = stages.find((s) => s.id === task.currentStageId);
-  const visiblePendings=pendingsWithSavedReview(task).filter(pending=>pending.status!=='cancelada');
+  const visiblePendings=pendingsWithSavedReview(task).filter(pending=>pending.status==='pendente'||pending.status==='em_andamento');
   const approvalNextStage=stages.find(s=>s.order>(currentStage?.order||0))||
     stages.find(s=>s.id==='stage-7')||stages.find(s=>s.id==='stage-8');
   const approvalRequiresPaymentDetails=approvalDecision==='aprovado'&&
@@ -474,22 +474,28 @@ export const ProcessDetailModal: React.FC<ProcessDetailModalProps> = ({
   };
 
   const handleUpdatePendingStatus = (pendingId: string, status: PendingStatus) => {
-    const updatedPendings = pendingsWithSavedReview(task).map((p) => {
-      if (p.id === pendingId) {
-        return {
-          ...p,
-          status,
-          completedAt: status === 'concluida' ? new Date().toISOString() : undefined,
-        };
-      }
-      return p;
-    });
-
+    const pending=pendingsWithSavedReview(task).find(item=>item.id===pendingId);
+    if(!pending){window.alert('Pendência não encontrada. Atualize o processo.');return;}
+    const conference=task.adminCancellationData?.conferenceData;
+    let nextConference=conference;
+    if(status==='concluida'&&pendingId.startsWith('review-pending:')){
+      if(!conference){window.alert('Revisão não encontrada. Atualize o processo.');return;}
+      try{nextConference=resolveReviewPendingInConference(conference,pendingId);}
+      catch(error){window.alert(error instanceof Error?error.message:'Falha ao identificar a pendência da revisão.');return;}
+    }
+    const updatedPendings = pendingsWithSavedReview(task).map(p=>p.id===pendingId
+      ?{...p,status,completedAt:status==='concluida'?new Date().toISOString():undefined}
+      :p);
     const updatedTask: ProcessTask = {
       ...task,
-      pendings: updatedPendings,
-      auditLogs: [
-        recordAudit('Atualização de Pendência', undefined, `Status alterado para ${status}`),
+      ...(nextConference!==conference&&nextConference?{
+        adminCancellationData:{...task.adminCancellationData!,conferenceData:nextConference}
+      }:{}),
+      pendings:updatedPendings,
+      auditLogs:[
+        recordAudit('Atualização de Pendência',pending.status,status,
+          pendingId.startsWith('review-pending:')
+            ?'Conclusão sincronizada também com a Revisão; sem alteração de documentos ou comprovantes.':undefined),
         ...task.auditLogs,
       ],
     };

@@ -394,6 +394,30 @@ export const CancelamentoAdminTab: React.FC<CancelamentoAdminTabProps> = ({
     return DEFAULT_CONFERENCE_BLOCKS;
   });
 
+  const [resolvedPendingIds,setResolvedPendingIds]=useSessionDraftState<string[]>(
+    userId,draftScope,'resolvedPendingIds',()=>[
+      ...new Set([
+        ...(initial.conferenceData?.resolvedPendingIds||[]),
+        ...(task.pendings||[]).filter(p=>p.id.startsWith('review-pending:')&&p.status==='concluida'&&
+          !(initial.conferenceData?.reopenedPendingIds||[]).includes(p.id)).map(p=>p.id),
+      ]),
+    ]
+  );
+  const [reopenedPendingIds,setReopenedPendingIds]=useSessionDraftState<string[]>(
+    userId,draftScope,'reopenedPendingIds',initial.conferenceData?.reopenedPendingIds||[]
+  );
+  const reviewPendingId=(kind:'doc'|'rule'|'block'|'consultation',id:string)=>
+    'review-pending:'+kind+':'+encodeURIComponent(id);
+  const isResolvedInPendings=(kind:'doc'|'rule'|'block'|'consultation',id:string)=>
+    resolvedPendingIds.includes(reviewPendingId(kind,id));
+  const clearPendingResolution=(kind:'doc'|'rule'|'block'|'consultation',id:string)=>{
+    const ref=reviewPendingId(kind,id);
+    setResolvedPendingIds(prev=>prev.filter(item=>item!==ref));
+    setReopenedPendingIds(prev=>[...new Set([...prev,ref])]);
+  };
+  const reopenFromReview=(kind:'doc'|'rule'|'block'|'consultation',id:string)=>
+    clearPendingResolution(kind,id);
+
   const [hasClientBlockChecked, setHasClientBlockChecked] = useSessionDraftState<boolean>(userId,draftScope,'hasClientBlockChecked',
     initial.conferenceData?.hasClientBlockChecked ?? false
   );
@@ -444,13 +468,20 @@ export const CancelamentoAdminTab: React.FC<CancelamentoAdminTabProps> = ({
   const isDocumentConforme = (doc:AdminConferenceDocumentItem) => Boolean(doc.checked && (doc.id !== 'doc-10' || hasCartorioReturn));
 
   // Contadores de Conferência
-  const docsCheckedCount = conferenceDocs.filter((d) => isDocumentConforme(d) || d.notApplicable).length;
-  const rulesCheckedCount = conferenceRules.filter((r) => (task.category !== 'Distrato Bilateral' || r.ruleCategory !== 'vistoria') && (r.checked||r.notApplicable)).length;
-  const blocksCheckedCount = clientBlocks.filter((b) => b.checked||b.notApplicable).length;
+  const docsCheckedCount = conferenceDocs.filter(d=>isDocumentConforme(d)||d.notApplicable||isResolvedInPendings('doc',d.id)).length;
+  const rulesCheckedCount = conferenceRules.filter(r=>(r.checked||r.notApplicable||isResolvedInPendings('rule',r.id))).length;
+  const blocksCheckedCount = clientBlocks.filter(b=>b.checked||b.notApplicable||isResolvedInPendings('block',b.code)).length;
   const totalConferenceItems = conferenceDocs.length + conferenceRules.length + clientBlocks.length + 1;
   const totalCompletedItems =
-    docsCheckedCount + rulesCheckedCount + blocksCheckedCount + (hasClientBlockChecked ? 1 : 0);
+    docsCheckedCount + rulesCheckedCount + blocksCheckedCount + (hasClientBlockChecked||isResolvedInPendings('consultation','client-blocks') ? 1 : 0);
   const isConferenceFullyCompleted = totalCompletedItems === totalConferenceItems;
+  // Pendência encerrada não equivale à conferência documental formal.
+  // Evita declarar "conforme" na ausência de comprovação.
+  const isConferenceFullyVerified = conferenceDocs.every(doc=>isDocumentConforme(doc)||doc.notApplicable)
+    &&conferenceRules.every(rule=>rule.checked||rule.notApplicable)
+    &&clientBlocks.every(block=>block.notApplicable||(block.checked&&block.status!=='bloqueado'))
+    &&Boolean(hasClientBlockChecked&&consultationResult.trim()&&
+      !/pend[eê]ncia|bloqueio identificado/i.test(consultationResult));
 
   // Cálculo proporcional do IPTU (Considerando 01/01 do ano vigente e data de cálculo fornecida)
   const datePropCalc = optionalIptuPeriod(calculationDate, iptuBase, iptuRate, iptuStartDate, allowedCostItems(iptuRevenueItems,task.category),iptuDivisor,saleDate);
@@ -489,6 +520,7 @@ export const CancelamentoAdminTab: React.FC<CancelamentoAdminTabProps> = ({
 
   const handleToggleDoc = (id: string) => {
     if (!canEdit || (id === 'doc-10' && !hasCartorioReturn)) return;
+    clearPendingResolution('doc',id);
     setConferenceDocs((prev) =>
       prev.map((d) => (d.id === id ? { ...d, checked: !d.checked } : d))
     );
@@ -496,6 +528,7 @@ export const CancelamentoAdminTab: React.FC<CancelamentoAdminTabProps> = ({
 
   const handleToggleDocNotApplicable = (id: string) => {
     if (!canEdit) return;
+    clearPendingResolution('doc',id);
     setConferenceDocs((prev) =>
       prev.map((d) => {
         if (d.id !== id) return d;
@@ -512,6 +545,7 @@ export const CancelamentoAdminTab: React.FC<CancelamentoAdminTabProps> = ({
 
   const handleToggleRule = (id: string) => {
     if (!canEdit) return;
+    clearPendingResolution('rule',id);
     setConferenceRules((prev) =>
       prev.map((r) => (r.id === id && !r.notApplicable ? { ...r, checked: !r.checked } : r))
     );
@@ -519,6 +553,7 @@ export const CancelamentoAdminTab: React.FC<CancelamentoAdminTabProps> = ({
 
   const handleToggleClientBlock = (code: string) => {
     if (!canEdit) return;
+    clearPendingResolution('block',code);
     setClientBlocks((prev) =>
       prev.map((b) => (b.code === code && !b.notApplicable ? { ...b, checked: !b.checked } : b))
     );
@@ -526,6 +561,7 @@ export const CancelamentoAdminTab: React.FC<CancelamentoAdminTabProps> = ({
 
   const handleSetClientBlockStatus = (code: string, status: 'bloqueado' | 'liberado' | 'nao_verificado') => {
     if (!canEdit) return;
+    clearPendingResolution('block',code);
     setClientBlocks((prev) =>
       prev.map((b) => (b.code === code && !b.notApplicable ? { ...b, status, checked: true } : b))
     );
@@ -533,12 +569,14 @@ export const CancelamentoAdminTab: React.FC<CancelamentoAdminTabProps> = ({
 
   const handleToggleRuleNotApplicable=(id:string)=>{
     if(!canEdit)return;
+    clearPendingResolution('rule',id);
     setConferenceRules(prev=>prev.map(rule=>rule.id!==id?rule:{
       ...rule,notApplicable:!rule.notApplicable,checked:false
     }));
   };
   const handleToggleBlockNotApplicable=(code:string)=>{
     if(!canEdit)return;
+    clearPendingResolution('block',code);
     setClientBlocks(prev=>prev.map(block=>block.code!==code?block:{
       ...block,notApplicable:!block.notApplicable,checked:false,
       status:!block.notApplicable?'nao_verificado':block.status
@@ -546,11 +584,15 @@ export const CancelamentoAdminTab: React.FC<CancelamentoAdminTabProps> = ({
   };
     const handleMarkAllDocs = (checked: boolean) => {
     if (!canEdit) return;
+    setResolvedPendingIds(prev=>prev.filter(item=>!item.startsWith('review-pending:doc:')));
+    setReopenedPendingIds(prev=>[...new Set([...prev,...conferenceDocs.map(doc=>reviewPendingId('doc',doc.id))])]);
     setConferenceDocs((prev) => prev.map((d) => ({ ...d, checked: !d.notApplicable && checked && (d.id !== 'doc-10' || hasCartorioReturn) })));
   };
 
   const handleMarkAllRules = (checked: boolean) => {
     if (!canEdit) return;
+    setResolvedPendingIds(prev=>prev.filter(item=>!item.startsWith('review-pending:rule:')));
+    setReopenedPendingIds(prev=>[...new Set([...prev,...conferenceRules.map(rule=>reviewPendingId('rule',rule.id))])]);
     setConferenceRules((prev) => prev.map((r) => ({ ...r, checked:checked&&!r.notApplicable })));
   };
 
@@ -564,7 +606,7 @@ export const CancelamentoAdminTab: React.FC<CancelamentoAdminTabProps> = ({
       `1. DOCUMENTOS QUE DEVEM COMPOR O PROCESSO (${docsCheckedCount}/${conferenceDocs.length} Conformes):`,
       ...conferenceDocs.map(
         (d) =>
-          `  [${isDocumentConforme(d) ? 'OK' : d.notApplicable ? 'N/A' : 'PENDENTE'}] ${d.name}${d.notApplicable ? ' (Não aplicável)' : ''}`
+          `  [${isDocumentConforme(d) ? 'OK' : d.notApplicable ? 'N/A' : isResolvedInPendings('doc',d.id)?'RESOLVIDO NA ABA PENDÊNCIAS':'PENDENTE'}] ${d.name}${d.notApplicable ? ' (Não aplicável)' : ''}`
       ),
       ``,
       `2. CONFERÊNCIAS DO PROCESSO (${rulesCheckedCount}/${conferenceRules.length} Conformes):`,
@@ -613,6 +655,8 @@ export const CancelamentoAdminTab: React.FC<CancelamentoAdminTabProps> = ({
     try{
 
     const conferenceData: AdminConferenceData = {
+      resolvedPendingIds,
+      reopenedPendingIds,
       documents: conferenceDocs.map(doc => doc.id === 'doc-10' && !hasCartorioReturn ? {...doc,checked:false} : doc),
       rules: conferenceRules.filter(rule => task.category !== 'Distrato Bilateral' || rule.ruleCategory !== 'vistoria'),
       clientBlocks,
@@ -623,7 +667,9 @@ export const CancelamentoAdminTab: React.FC<CancelamentoAdminTabProps> = ({
       blockForwardedNotes,
       conferidoPor: task.currentAssignee || 'Conferente',
       conferidoEm: new Date().toISOString(),
-      statusGeral: isConferenceFullyCompleted ? 'conforme' : 'em_conferencia',
+      statusGeral: isConferenceFullyCompleted
+        ?(isConferenceFullyVerified?'conforme':'com_ressalvas')
+        :'em_conferencia',
     };
 
     if(mode==='review'){
@@ -879,7 +925,7 @@ export const CancelamentoAdminTab: React.FC<CancelamentoAdminTabProps> = ({
                 {isConferenceFullyCompleted ? (
                   <span className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-extrabold bg-emerald-100 text-emerald-800 border border-emerald-300 shadow-2xs">
                     <CheckCircle2 className="w-4 h-4 text-emerald-600" />
-                    CONFORME (100% AUDITADO)
+                    {isConferenceFullyVerified?'CONFORME (100% AUDITADO)':'PENDÊNCIAS ENCERRADAS — COM RESSALVAS'}
                   </span>
                 ) : (
                   <span className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-bold bg-amber-100 text-amber-800 border border-amber-300 shadow-2xs">
@@ -1006,6 +1052,7 @@ export const CancelamentoAdminTab: React.FC<CancelamentoAdminTabProps> = ({
                   {conferenceDocs.map((doc, idx) => {
                     const isChecked = isDocumentConforme(doc);
                     const isNotApp = doc.notApplicable;
+                    const isResolvedViaPendings=isResolvedInPendings('doc',doc.id);
                     return (
                       <div
                         key={doc.id}
@@ -1055,6 +1102,10 @@ export const CancelamentoAdminTab: React.FC<CancelamentoAdminTabProps> = ({
                                 <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-slate-200 text-slate-600">
                                   N/A (Dispensado)
                                 </span>
+                              ) : isResolvedViaPendings ? (
+                                <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-sky-100 text-sky-800 border border-sky-200">
+                                  Resolvido em Pendências
+                                </span>
                               ) : (
                                 <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-rose-100 text-rose-800 border border-rose-200">
                                   Pendente
@@ -1063,6 +1114,8 @@ export const CancelamentoAdminTab: React.FC<CancelamentoAdminTabProps> = ({
                             </div>
                           </div>
 
+                          {isResolvedViaPendings&&canEdit&&<button type="button" onClick={()=>reopenFromReview('doc',doc.id)}
+                            className="mt-2 text-[11px] font-semibold text-indigo-700 hover:underline">Reabrir pendência</button>}
                           {/* Seção Condicional / Botão N/A */}
                           <div className="mt-1.5 flex flex-wrap items-center justify-between gap-2">
                             {doc.applicableCondition && (
@@ -1190,6 +1243,7 @@ export const CancelamentoAdminTab: React.FC<CancelamentoAdminTabProps> = ({
                   {conferenceRules.filter(rule => task.category !== 'Distrato Bilateral' || rule.ruleCategory !== 'vistoria').map((rule, idx) => {
                     const isChecked = rule.checked;
                     const isNotApplicable=Boolean(rule.notApplicable);
+                    const isResolvedViaPendings=isResolvedInPendings('rule',rule.id);
                     const isPriority = rule.isPriority;
 
                     return (
@@ -1257,16 +1311,19 @@ export const CancelamentoAdminTab: React.FC<CancelamentoAdminTabProps> = ({
                                 className={`text-[10px] font-bold px-2.5 py-0.5 rounded-full shrink-0 ${
                                   isNotApplicable?'bg-slate-200 text-slate-600':isChecked
                                     ? 'bg-emerald-100 text-emerald-800 border border-emerald-200'
+                                    :isResolvedViaPendings?'bg-sky-100 text-sky-800 border border-sky-200'
                                     : 'bg-rose-100 text-rose-800 border border-rose-200'
                                 }`}
                               >
-                                {isNotApplicable?'Dispensado':isChecked ? 'Conferido OK' : 'A Conferir'}
+                                {isNotApplicable?'Dispensado':isChecked ? 'Conferido OK' : isResolvedViaPendings?'Resolvido em Pendências':'A Conferir'}
                               </span>
                             </div>
 
                             <p className="text-xs text-slate-600 leading-relaxed">
                               {rule.description}
                             </p>
+                            {isResolvedViaPendings&&canEdit&&<button type="button" onClick={()=>reopenFromReview('rule',rule.id)}
+                              className="mt-2 text-[11px] font-semibold text-indigo-700 hover:underline">Reabrir pendência</button>}
                             {canEdit&&<button type="button" onClick={()=>handleToggleRuleNotApplicable(rule.id)}
                               className="mt-2 rounded px-2 py-1 text-[11px] font-semibold text-indigo-700 hover:bg-indigo-100">
                               {isNotApplicable?'Tornar conferência obrigatória':'Dispensar conferência'}
@@ -1402,7 +1459,7 @@ export const CancelamentoAdminTab: React.FC<CancelamentoAdminTabProps> = ({
                       id="check-consultation"
                       checked={hasClientBlockChecked}
                       disabled={!canEdit}
-                      onChange={() => setHasClientBlockChecked(!hasClientBlockChecked)}
+                      onChange={() => {clearPendingResolution('consultation','client-blocks');setHasClientBlockChecked(!hasClientBlockChecked);}}
                       className="mt-1 h-5 w-5 rounded border-purple-400 text-purple-600 focus:ring-purple-500 cursor-pointer"
                     />
                     <div>
@@ -1425,10 +1482,13 @@ export const CancelamentoAdminTab: React.FC<CancelamentoAdminTabProps> = ({
                         : 'bg-rose-100 text-rose-800 border border-rose-200'
                     }`}
                   >
-                    {hasClientBlockChecked ? '✅ Consulta Realizada' : '⚠️ Consulta Pendente'}
+                    {hasClientBlockChecked ? '✅ Consulta Realizada' : isResolvedInPendings('consultation','client-blocks')?'Resolvido em Pendências':'⚠️ Consulta Pendente'}
                   </span>
                 </div>
 
+                {isResolvedInPendings('consultation','client-blocks')&&canEdit&&<button type="button"
+                  onClick={()=>reopenFromReview('consultation','client-blocks')}
+                  className="text-[11px] font-semibold text-indigo-700 hover:underline">Reabrir pendência da consulta</button>}
                 {/* Grade dos 4 Códigos Específicos */}
                 <div className="space-y-2">
                   <span className="text-xs font-bold text-slate-700 uppercase tracking-wider block">
@@ -1437,6 +1497,7 @@ export const CancelamentoAdminTab: React.FC<CancelamentoAdminTabProps> = ({
 
                   <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
                     {clientBlocks.map((block) => {
+                      const isResolvedViaPendings=isResolvedInPendings('block',block.code);
                       const isBloqueado = block.status === 'bloqueado';
                       const isLiberado = block.status === 'liberado';
 
@@ -1475,6 +1536,9 @@ export const CancelamentoAdminTab: React.FC<CancelamentoAdminTabProps> = ({
                             {block.description}
                           </p>
                           {block.notApplicable&&<span className="text-[10px] font-bold text-slate-600">Dispensado</span>}
+                          {isResolvedViaPendings&&<span className="text-[10px] font-bold text-sky-800">Resolvido em Pendências</span>}
+                          {isResolvedViaPendings&&canEdit&&<button type="button" onClick={()=>reopenFromReview('block',block.code)}
+                            className="ml-2 text-[11px] font-semibold text-indigo-700 hover:underline">Reabrir pendência</button>}
                           {canEdit&&<button type="button" onClick={()=>handleToggleBlockNotApplicable(block.code)}
                             className="mb-2 ml-2 rounded px-2 py-1 text-[11px] font-semibold text-indigo-700 hover:bg-indigo-100">
                             {block.notApplicable?'Tornar bloqueio obrigatório':'Dispensar verificação'}
@@ -1533,7 +1597,7 @@ export const CancelamentoAdminTab: React.FC<CancelamentoAdminTabProps> = ({
                       <SearchableSelect
                         value={consultationResult}
                         disabled={!canEdit}
-                        onChange={(e) => setConsultationResult(e.target.value)}
+                        onChange={(e) => {clearPendingResolution('consultation','client-blocks');setConsultationResult(e.target.value);}}
                         className="w-full px-3 py-2 text-xs border border-slate-300 rounded-lg bg-white font-medium"
                       >
                         <option value="Sem bloqueios impeditivos identificados no cliente">
@@ -2384,6 +2448,8 @@ export const CancelamentoAdminTab: React.FC<CancelamentoAdminTabProps> = ({
                 inspectionNotes: task.category !== 'Distrato Bilateral' ? inspectionNotes : '',
                 hasConstruction,
                 conferenceData: {
+                  resolvedPendingIds,
+                  reopenedPendingIds,
                   documents: conferenceDocs,
                   rules: conferenceRules.filter(rule => task.category !== 'Distrato Bilateral' || rule.ruleCategory !== 'vistoria'),
                   clientBlocks,
@@ -2394,7 +2460,9 @@ export const CancelamentoAdminTab: React.FC<CancelamentoAdminTabProps> = ({
                   blockForwardedNotes,
                   conferidoPor: task.currentAssignee || 'Conferente',
                   conferidoEm: new Date().toISOString(),
-                  statusGeral: isConferenceFullyCompleted ? 'conforme' : 'em_conferencia',
+                  statusGeral: isConferenceFullyCompleted
+        ?(isConferenceFullyVerified?'conforme':'com_ressalvas')
+        :'em_conferencia',
                 },
                 sistemaSBlocks: blocks,
                 hadCartorioNotification: hadCartorio,
