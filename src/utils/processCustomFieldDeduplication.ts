@@ -54,6 +54,7 @@ export function getUniqueProcessCustomFields(fields?:Record<string,string>,label
   const identity=group||'label:'+normalizeProcessFieldLabel(label);
   const existing=grouped.get(identity);
   if(!existing){grouped.set(identity,{key,label,value,values:value?[value]:[]});continue;}
+  if(value&&!existing.value){existing.key=key;existing.label=label;existing.value=value;}
   if(value&&!existing.values.some(item=>normalizeProcessFieldLabel(item)===normalizeProcessFieldLabel(value)))existing.values.push(value);
  }
  return [...grouped.values()].map(({values,...field})=>({
