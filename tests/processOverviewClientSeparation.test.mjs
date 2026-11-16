@@ -23,8 +23,8 @@ for(const word of ['task.clientName','task.clientId','task.enterprise','task.lot
  assert.ok(client.includes(word),'Cadastro deve conter '+word);
 for(const word of ['task.currentAssignee','task.priority','task.expectedEndAt','task.description','ProcessStandardCommentCard'])
  assert.ok(!client.includes(word),'Cadastro não deve conter informação operacional '+word);
-for(const color of ['border-sky-300','border-indigo-300','border-teal-300','border-emerald-300','border-violet-300'])
- assert.ok(client.includes(color),'Caixas do cadastro devem ter cores sugestivas: '+color);
+assert.ok(client.includes('grid grid-cols-1 gap-x-8 gap-y-5 sm:grid-cols-2'),'Dados cadastrais permanecem em grade simples e responsiva, sem cartões desnecessários');
+assert.ok(client.includes('aria-label={\'Editar \'+item.title}'),'Edição individual do cadastro continua acessível');
 for(const color of ['border-rose-400','border-orange-300','border-amber-300','border-emerald-300'])
  assert.ok(overview.includes(color),'Cores de prioridade devem refletir urgência: '+color);
 assert.ok(client.includes('onOpenEdit(task)'),'Edição cadastral continua disponível');
