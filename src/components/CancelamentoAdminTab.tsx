@@ -546,7 +546,7 @@ export const CancelamentoAdminTab: React.FC<CancelamentoAdminTabProps> = ({
   };
     const handleMarkAllDocs = (checked: boolean) => {
     if (!canEdit) return;
-    setConferenceDocs((prev) => prev.map((d) => ({ ...d, checked: checked && d.id === 'doc-10' ? hasCartorioReturn : checked })));
+    setConferenceDocs((prev) => prev.map((d) => ({ ...d, checked: !d.notApplicable && checked && (d.id !== 'doc-10' || hasCartorioReturn) })));
   };
 
   const handleMarkAllRules = (checked: boolean) => {
@@ -570,7 +570,7 @@ export const CancelamentoAdminTab: React.FC<CancelamentoAdminTabProps> = ({
       `2. CONFERÊNCIAS DO PROCESSO (${rulesCheckedCount}/${conferenceRules.length} Conformes):`,
       ...conferenceRules.map(
         (r) =>
-          `  [${r.checked ? 'OK' : 'PENDENTE'}] ${r.title}`
+          `  [${r.notApplicable ? 'N/A' : r.checked ? 'OK' : 'PENDENTE'}] ${r.title}`
       ),
       ``,
       `3. VERIFICAÇÃO DE BLOQUEIOS DO CLIENTE:`,
