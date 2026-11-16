@@ -463,6 +463,12 @@ export const CancelamentoAdminTab: React.FC<CancelamentoAdminTabProps> = ({
   const totalCompletedItems =
     docsCheckedCount + rulesCheckedCount + blocksCheckedCount + (hasClientBlockChecked||isResolvedInPendings('consultation','client-blocks') ? 1 : 0);
   const isConferenceFullyCompleted = totalCompletedItems === totalConferenceItems;
+  // Pendência encerrada não equivale à conferência documental formal.
+  // Evita declarar "conforme" na ausência de comprovação.
+  const isConferenceFullyVerified = conferenceDocs.every(doc=>isDocumentConforme(doc)||doc.notApplicable)
+    &&conferenceRules.every(rule=>rule.checked||rule.notApplicable)
+    &&clientBlocks.every(block=>block.checked||block.notApplicable)
+    &&Boolean(hasClientBlockChecked&&consultationResult.trim());
 
   // Cálculo proporcional do IPTU (Considerando 01/01 do ano vigente e data de cálculo fornecida)
   const datePropCalc = optionalIptuPeriod(calculationDate, iptuBase, iptuRate, iptuStartDate, allowedCostItems(iptuRevenueItems,task.category),iptuDivisor,saleDate);
@@ -645,7 +651,9 @@ export const CancelamentoAdminTab: React.FC<CancelamentoAdminTabProps> = ({
       blockForwardedNotes,
       conferidoPor: task.currentAssignee || 'Conferente',
       conferidoEm: new Date().toISOString(),
-      statusGeral: isConferenceFullyCompleted ? 'conforme' : 'em_conferencia',
+      statusGeral: isConferenceFullyCompleted
+        ?(isConferenceFullyVerified?'conforme':'com_ressalvas')
+        :'em_conferencia',
     };
 
     if(mode==='review'){
@@ -2435,7 +2443,9 @@ export const CancelamentoAdminTab: React.FC<CancelamentoAdminTabProps> = ({
                   blockForwardedNotes,
                   conferidoPor: task.currentAssignee || 'Conferente',
                   conferidoEm: new Date().toISOString(),
-                  statusGeral: isConferenceFullyCompleted ? 'conforme' : 'em_conferencia',
+                  statusGeral: isConferenceFullyCompleted
+        ?(isConferenceFullyVerified?'conforme':'com_ressalvas')
+        :'em_conferencia',
                 },
                 sistemaSBlocks: blocks,
                 hadCartorioNotification: hadCartorio,
