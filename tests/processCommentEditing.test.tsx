@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import {readFileSync} from 'node:fs';
 import React from 'react';
 import {renderToStaticMarkup} from 'react-dom/server';
 import {canEditProcessComment,editProcessComment} from '../src/utils/editProcessComment';
@@ -78,4 +79,14 @@ const capys=renderToStaticMarkup(<ProcessStandardCommentCard purpose="capys" tas
 assert.ok(capys.includes('Comentário oficial ajustado'),'CAPYS utiliza a mesma personalização salva');
 const readOnly=renderToStaticMarkup(<ProcessStandardCommentCard task={saved}/>);
 assert.ok(!readOnly.includes('>Editar comentário<'),'Sem permissão de escrita não há editor');
+const modalSource=readFileSync('src/components/ProcessDetailModal.tsx','utf8');
+const adminSource=readFileSync('src/components/CancelamentoAdminTab.tsx','utf8');
+const agreementSource=readFileSync('src/components/AcordoJuridicoTab.tsx','utf8');
+assert.ok(modalSource.includes("aria-label={'Editar comentário de '+comment.authorName}"),'Comentários publicados devem ter botão Editar');
+assert.ok(modalSource.includes("aria-label={'Editar resposta de '+reply.authorName}"),'Respostas publicadas devem ter botão Editar');
+assert.ok(modalSource.includes('onUpdateTask(updated)===false'),'Falha de gravação não deve ser silenciosa');
+assert.ok(modalSource.includes('onSaveCustomComment={canEditAdmin?handleSaveCustomComment:undefined}'),'Edição de comentários oficiais depende da permissão existente');
+assert.ok(adminSource.includes('purpose="capys" task={task}'),'Revisão CAPYS mantém a fonte oficial');
+assert.ok(adminSource.includes('currentUser={commentEditorUser} onSaveCustomComment={onSaveCustomComment}'),'Revisão e ADM permitem salvar o comentário');
+assert.ok(agreementSource.includes('currentUser={commentEditorUser} onSaveCustomComment={onSaveCustomComment}'),'Acordo jurídico permite salvar o comentário');
 console.log('Edição de comentários, respostas e texto CAPYS: permissões, histórico, conflitos, restauração e dados financeiros preservados.');
