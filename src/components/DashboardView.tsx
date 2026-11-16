@@ -60,8 +60,9 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
   currentUserId,
 }) => {
   const [dashboardGroupOrder,setDashboardGroupOrder]=useState<DashboardGroupId[]>(()=>loadDashboardGroupOrder(currentUserId));
-  useEffect(()=>{setDashboardGroupOrder(loadDashboardGroupOrder(currentUserId));},[currentUserId]);
-  useEffect(()=>{saveDashboardGroupOrder(currentUserId,dashboardGroupOrder);},[currentUserId,dashboardGroupOrder]);
+  const [loadedDashboardUser,setLoadedDashboardUser]=useState(currentUserId);
+  useEffect(()=>{if(loadedDashboardUser!==currentUserId){setDashboardGroupOrder(loadDashboardGroupOrder(currentUserId));setLoadedDashboardUser(currentUserId);}},[currentUserId,loadedDashboardUser]);
+  useEffect(()=>{if(loadedDashboardUser===currentUserId)saveDashboardGroupOrder(currentUserId,dashboardGroupOrder);},[currentUserId,loadedDashboardUser,dashboardGroupOrder]);
   const moveDashboardGroup=(group:DashboardGroupId,direction:-1|1)=>setDashboardGroupOrder(current=>moveDashboardGroup(current,group,direction));
   const [period,setPeriod] = useState<'week'|'month'|'year'>('month');
   const [cardColors,setCardColors] = useState<DashboardCardColors>(loadDashboardCardColors);
@@ -261,6 +262,98 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
           onClose={()=>setShowCardColorEditor(false)}/>
       </div>}
       {colorSaveError&&<p role="alert" className="rounded-lg border border-rose-400 bg-rose-950 p-3 text-sm text-white">{colorSaveError}</p>}
+      <div>
+        <div className="flex items-center justify-between mb-3">
+          <h2 className="text-sm font-bold text-slate-800 uppercase tracking-wider flex items-center gap-2">
+            <Clock className="w-4 h-4 text-indigo-600" />
+            Controle de SLA (48 Horas por Etapa)
+          </h2>
+          <span className="text-xs text-slate-500">
+            Contagem regressiva ininterrupta
+          </span>
+        </div>
+
+        <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3">
+          <div
+            onClick={() => onNavigateToFilter('sla', 'dentro_do_prazo')}
+            {...cardColorProps('sla-on-time')}
+          className="ft-dashboard-color-card ft-theme-panel bg-white border border-emerald-200 rounded-xl p-3.5 shadow-xs hover:border-emerald-400 hover:shadow-md transition cursor-pointer"
+          >
+            <div className="flex items-center justify-between text-xs text-emerald-700 font-semibold mb-1">
+              <span>No Prazo (&gt;12h)</span>
+              <CheckCircle2 className="w-4 h-4 text-emerald-600" />
+            </div>
+            <div className="text-2xl font-black text-emerald-800">{dentroDoPrazo}</div>
+            <div className="text-[11px] text-emerald-600 font-medium mt-1">Operando normal</div>
+          </div>
+
+          <div
+            onClick={() => onNavigateToFilter('sla', 'proximo_do_vencimento')}
+            {...cardColorProps('sla-near')}
+          className="ft-dashboard-color-card ft-theme-panel bg-white border border-amber-200 rounded-xl p-3.5 shadow-xs hover:border-amber-400 hover:shadow-md transition cursor-pointer"
+          >
+            <div className="flex items-center justify-between text-xs text-amber-700 font-semibold mb-1">
+              <span>Atenção (&lt;12h)</span>
+              <Hourglass className="w-4 h-4 text-amber-600" />
+            </div>
+            <div className="text-2xl font-black text-amber-800">{proximoVencimento}</div>
+            <div className="text-[11px] text-amber-600 font-medium mt-1">Requer agilidade</div>
+          </div>
+
+          <div
+            onClick={() => onNavigateToFilter('sla', 'vencendo')}
+            {...cardColorProps('sla-due')}
+          className="ft-dashboard-color-card ft-theme-panel bg-white border border-orange-200 rounded-xl p-3.5 shadow-xs hover:border-orange-400 hover:shadow-md transition cursor-pointer bg-orange-50/20"
+          >
+            <div className="flex items-center justify-between text-xs text-orange-700 font-bold mb-1">
+              <span>Vencendo (&lt;4h)</span>
+              <Flame className="w-4 h-4 text-orange-600 animate-bounce" />
+            </div>
+            <div className="text-2xl font-black text-orange-800">{vencendo}</div>
+            <div className="text-[11px] text-orange-600 font-semibold mt-1">Ação imediata</div>
+          </div>
+
+          <div
+            onClick={() => onNavigateToFilter('sla', 'prazo_vencido')}
+            {...cardColorProps('sla-overdue')}
+          className="ft-dashboard-color-card bg-rose-50/70 border border-rose-300 rounded-xl p-3.5 shadow-xs hover:border-rose-500 hover:shadow-md transition cursor-pointer"
+          >
+            <div className="flex items-center justify-between text-xs text-rose-800 font-black mb-1">
+              <span>VENCIDOS</span>
+              <AlertOctagon className="w-4 h-4 text-rose-600 animate-pulse" />
+            </div>
+            <div className="text-2xl font-black text-rose-700">{vencidos}</div>
+            <div className="text-[11px] text-rose-600 font-bold mt-1">SLA ultrapassado</div>
+          </div>
+
+          <div
+            onClick={() => onNavigateToFilter('sla', 'vencidos_24h')}
+            {...cardColorProps('sla-plus24')}
+          className="ft-dashboard-color-card bg-rose-100/60 border border-rose-400 rounded-xl p-3.5 shadow-xs hover:border-rose-600 hover:shadow-md transition cursor-pointer"
+          >
+            <div className="flex items-center justify-between text-xs text-rose-900 font-bold mb-1">
+              <span>Atraso &gt; 24h</span>
+              <AlertTriangle className="w-4 h-4 text-rose-700" />
+            </div>
+            <div className="text-2xl font-black text-rose-900">{vencidos24h}</div>
+            <div className="text-[11px] text-rose-700 font-medium mt-1">Alerta crítico</div>
+          </div>
+
+          <div
+            onClick={() => onNavigateToFilter('sla', 'vencidos_48h')}
+            {...cardColorProps('sla-plus48')}
+          className="ft-dashboard-color-card bg-red-900 text-white border border-red-700 rounded-xl p-3.5 shadow-md hover:bg-red-800 transition cursor-pointer"
+          >
+            <div className="flex items-center justify-between text-xs text-red-200 font-bold mb-1">
+              <span>Atraso &gt; 48h</span>
+              <ShieldAlert className="w-4 h-4 text-red-300" />
+            </div>
+            <div className="text-2xl font-black text-white">{vencidos48h}</div>
+            <div className="text-[11px] text-red-200 font-medium mt-1">Escalar gerência</div>
+          </div>
+        </div>
+      </div>
+
       <div className="ft-glass-kpis">
         {([
           {id:'kpi-total' as const,label:'Processos cadastrados',value:totalTasks,color:'#f2c46d',icon:Layers},
@@ -371,98 +464,6 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
           </button>
         </div>
       )}
-
-      <div>
-        <div className="flex items-center justify-between mb-3">
-          <h2 className="text-sm font-bold text-slate-800 uppercase tracking-wider flex items-center gap-2">
-            <Clock className="w-4 h-4 text-indigo-600" />
-            Controle de SLA (48 Horas por Etapa)
-          </h2>
-          <span className="text-xs text-slate-500">
-            Contagem regressiva ininterrupta
-          </span>
-        </div>
-
-        <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3">
-          <div
-            onClick={() => onNavigateToFilter('sla', 'dentro_do_prazo')}
-            {...cardColorProps('sla-on-time')}
-          className="ft-dashboard-color-card ft-theme-panel bg-white border border-emerald-200 rounded-xl p-3.5 shadow-xs hover:border-emerald-400 hover:shadow-md transition cursor-pointer"
-          >
-            <div className="flex items-center justify-between text-xs text-emerald-700 font-semibold mb-1">
-              <span>No Prazo (&gt;12h)</span>
-              <CheckCircle2 className="w-4 h-4 text-emerald-600" />
-            </div>
-            <div className="text-2xl font-black text-emerald-800">{dentroDoPrazo}</div>
-            <div className="text-[11px] text-emerald-600 font-medium mt-1">Operando normal</div>
-          </div>
-
-          <div
-            onClick={() => onNavigateToFilter('sla', 'proximo_do_vencimento')}
-            {...cardColorProps('sla-near')}
-          className="ft-dashboard-color-card ft-theme-panel bg-white border border-amber-200 rounded-xl p-3.5 shadow-xs hover:border-amber-400 hover:shadow-md transition cursor-pointer"
-          >
-            <div className="flex items-center justify-between text-xs text-amber-700 font-semibold mb-1">
-              <span>Atenção (&lt;12h)</span>
-              <Hourglass className="w-4 h-4 text-amber-600" />
-            </div>
-            <div className="text-2xl font-black text-amber-800">{proximoVencimento}</div>
-            <div className="text-[11px] text-amber-600 font-medium mt-1">Requer agilidade</div>
-          </div>
-
-          <div
-            onClick={() => onNavigateToFilter('sla', 'vencendo')}
-            {...cardColorProps('sla-due')}
-          className="ft-dashboard-color-card ft-theme-panel bg-white border border-orange-200 rounded-xl p-3.5 shadow-xs hover:border-orange-400 hover:shadow-md transition cursor-pointer bg-orange-50/20"
-          >
-            <div className="flex items-center justify-between text-xs text-orange-700 font-bold mb-1">
-              <span>Vencendo (&lt;4h)</span>
-              <Flame className="w-4 h-4 text-orange-600 animate-bounce" />
-            </div>
-            <div className="text-2xl font-black text-orange-800">{vencendo}</div>
-            <div className="text-[11px] text-orange-600 font-semibold mt-1">Ação imediata</div>
-          </div>
-
-          <div
-            onClick={() => onNavigateToFilter('sla', 'prazo_vencido')}
-            {...cardColorProps('sla-overdue')}
-          className="ft-dashboard-color-card bg-rose-50/70 border border-rose-300 rounded-xl p-3.5 shadow-xs hover:border-rose-500 hover:shadow-md transition cursor-pointer"
-          >
-            <div className="flex items-center justify-between text-xs text-rose-800 font-black mb-1">
-              <span>VENCIDOS</span>
-              <AlertOctagon className="w-4 h-4 text-rose-600 animate-pulse" />
-            </div>
-            <div className="text-2xl font-black text-rose-700">{vencidos}</div>
-            <div className="text-[11px] text-rose-600 font-bold mt-1">SLA ultrapassado</div>
-          </div>
-
-          <div
-            onClick={() => onNavigateToFilter('sla', 'vencidos_24h')}
-            {...cardColorProps('sla-plus24')}
-          className="ft-dashboard-color-card bg-rose-100/60 border border-rose-400 rounded-xl p-3.5 shadow-xs hover:border-rose-600 hover:shadow-md transition cursor-pointer"
-          >
-            <div className="flex items-center justify-between text-xs text-rose-900 font-bold mb-1">
-              <span>Atraso &gt; 24h</span>
-              <AlertTriangle className="w-4 h-4 text-rose-700" />
-            </div>
-            <div className="text-2xl font-black text-rose-900">{vencidos24h}</div>
-            <div className="text-[11px] text-rose-700 font-medium mt-1">Alerta crítico</div>
-          </div>
-
-          <div
-            onClick={() => onNavigateToFilter('sla', 'vencidos_48h')}
-            {...cardColorProps('sla-plus48')}
-          className="ft-dashboard-color-card bg-red-900 text-white border border-red-700 rounded-xl p-3.5 shadow-md hover:bg-red-800 transition cursor-pointer"
-          >
-            <div className="flex items-center justify-between text-xs text-red-200 font-bold mb-1">
-              <span>Atraso &gt; 48h</span>
-              <ShieldAlert className="w-4 h-4 text-red-300" />
-            </div>
-            <div className="text-2xl font-black text-white">{vencidos48h}</div>
-            <div className="text-[11px] text-red-200 font-medium mt-1">Escalar gerência</div>
-          </div>
-        </div>
-      </div>
 
       <div className="flex flex-col gap-6" aria-label="Grupos reorganizáveis do Dashboard">
       {/* PAINEL DE CATEGORIAS E VALORES FINANCEIROS */}
