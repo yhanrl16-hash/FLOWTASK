@@ -1223,7 +1223,7 @@ export const ProcessDetailModal: React.FC<ProcessDetailModalProps> = ({
                     }}/></section>;
                 if(group==='custom')return <section key={group} className="space-y-2"><div className="flex items-center justify-between"><h3 className="text-sm font-bold text-slate-800">Informações específicas do tipo de processo</h3>{controls}</div>
                   {task.customFields&&Object.keys(task.customFields).length>0
-                    ?<ProcessCustomFields fields={task.customFields} labels={task.customFieldLabels} processType={task.processType}
+                    ?<ProcessCustomFields fields={task.customFields} labels={task.customFieldLabels} processType={task.processType} hideSummaryFields
                       onOpenEdit={onOpenEdit?()=>onOpenEdit(task):undefined}
                       onSaveField={(key,oldValue,newValue)=>{
                         if(!onOpenEdit){window.alert('Você não possui acesso à edição cadastral.');return false;}
