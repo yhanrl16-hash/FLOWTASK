@@ -151,7 +151,7 @@ export function generateOfficialAdministrativeComment(task:ProcessTask):string {
  const provisionedForComment=amount(refund)?Math.max(0,Math.round(refund*100)/100):undefined;
  const valueLines=[
   positive(costs)?`CUSTAS: ${money(costs)}`:'',
-  positive(openIptu)?`IPTU EM ABERTO: ${money(openIptu)}`:'',
+  positive(openIptu)?`IPTU EM ABERTO: ${money(openIptu)}`:'PARA ESSE DISTRATO NÃO HÁ IPTU EM ABERTO.',
   registeredOtherCents>0?`OUTRAS RECEITAS: ${money(registeredOtherCents/100)} (VALOR REGISTRADO, SEM DESCONTO)`:'',
   amount(refund)?`PROVISIONADO: ${money(provisionedForComment!)}`:imported?.provisionedStatus?`PROVISIONADO: ${imported.provisionedStatus}`:''
  ].filter(Boolean);
@@ -170,7 +170,7 @@ export function resolveOfficialProcessComment(task:ProcessTask,generated:string)
 export function synchronizeAdministrativeCommentFinancials(task:ProcessTask,text:string):string {
  if(task.category!=='Distrato Unilateral'||!text.trim())return text;
  const official=generateOfficialAdministrativeComment(task);
- const isMoneyLine=(line:string)=>/^(?:CUSTAS|IPTU EM ABERTO|IPTU E LIXO(?:\s+REF[^:]*)?|OUTRAS RECEITAS|PROVISIONADO)\s*:/i.test(line.trim());
+ const isMoneyLine=(line:string)=>/^(?:(?:CUSTAS|IPTU EM ABERTO|IPTU E LIXO(?:\s+REF[^:]*)?|OUTRAS RECEITAS|PROVISIONADO)\s*:|PARA ESSE DISTRATO NÃO HÁ IPTU EM ABERTO\.?$)/i.test(line.trim());
  const moneyLines=official.split('\n').filter(isMoneyLine);
  const oldLines=text.split('\n').filter(line=>!isMoneyLine(line));
  if(!moneyLines.length)return oldLines.join('\n').trimEnd();
