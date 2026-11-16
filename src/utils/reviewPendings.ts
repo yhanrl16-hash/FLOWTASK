@@ -33,12 +33,15 @@ export function getReviewRequirements(
       })),
     {id:pendingId('consultation','client-blocks'),
       description:'Revisão — Realizar e registrar a consulta cadastral de bloqueios do cliente',
-      done:Boolean(conference.hasClientBlockChecked&&conference.consultationResult?.trim()),
+      // Uma consulta realizada que identificou pendência ainda exige providências.
+      done:Boolean(conference.hasClientBlockChecked&&conference.consultationResult?.trim()&&
+        !/pend[eê]ncia|bloqueio identificado/i.test(conference.consultationResult)),
       waived:false},
     ...(conference.clientBlocks||[]).map(block=>({
       id:pendingId('block',block.code),
       description:'Revisão — Bloqueio: '+block.label,
-      done:Boolean(block.checked),
+      // Bloqueio identificado continua pendente, mesmo depois de verificado.
+      done:Boolean(block.checked&&block.status!=='bloqueado'),
       waived:Boolean(block.notApplicable),
       notes:block.notes,
     })),
