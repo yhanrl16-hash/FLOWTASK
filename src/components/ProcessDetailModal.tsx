@@ -1043,7 +1043,7 @@ export const ProcessDetailModal: React.FC<ProcessDetailModalProps> = ({
                   <button type="button" disabled={index===0} onClick={()=>move(-1)} title="Mover grupo para cima" aria-label="Mover grupo para cima" className="rounded p-1 text-slate-500 hover:bg-slate-100 disabled:opacity-30"><ArrowUp className="h-3.5 w-3.5"/></button>
                   <button type="button" disabled={index===summaryGroupOrder.length-1} onClick={()=>move(1)} title="Mover grupo para baixo" aria-label="Mover grupo para baixo" className="rounded p-1 text-slate-500 hover:bg-slate-100 disabled:opacity-30"><ArrowDown className="h-3.5 w-3.5"/></button>
                 </div>;
-                if(group==='sla')return <section key={group} className="space-y-2"><div className="flex items-center justify-end">{controls}</div><details className="ft-stage-sla-panel mx-4 mt-4 shrink-0 overflow-hidden rounded-xl border sm:mx-6"><summary className="cursor-pointer px-4 py-2 text-sm font-extrabold tracking-wide">CONTROLE DE SLA (48 HORAS POR ETAPA)</summary>
+                if(group==='sla')return <section key={group} className="space-y-2"><div className="flex items-center justify-end">{controls}</div><details open className="ft-stage-sla-panel mx-0 mt-0 shrink-0 overflow-hidden rounded-xl border sm:mx-0"><summary className="cursor-pointer px-4 py-2 text-sm font-extrabold tracking-wide">CONTROLE DE SLA (48 HORAS POR ETAPA)</summary>
         <div className="ft-stage-sla-content border-b p-4 sm:p-5 shrink-0">
           <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-4 items-center">
             <div>
@@ -1052,7 +1052,7 @@ export const ProcessDetailModal: React.FC<ProcessDetailModalProps> = ({
               </div>
               <div className="mt-1">
                 <span
-                  className={`inline-block px-2.5 py-1 rounded-md text-xs font-bold border \${
+                  className={`inline-block px-2.5 py-1 rounded-md text-xs font-bold border ${
                     currentStage?.badgeBg || 'bg-slate-200 text-slate-800'
                   }`}
                 >
@@ -1102,7 +1102,7 @@ export const ProcessDetailModal: React.FC<ProcessDetailModalProps> = ({
                   <span className="text-xs font-bold text-slate-600">{isCompletedStage?'Etapa concluída':'SLA encerrado'}</span>
                 ) : (
                   <span
-                    className={`font-mono text-sm sm:text-base font-black px-2 py-0.5 rounded-md inline-block \${
+                    className={`font-mono text-sm sm:text-base font-black px-2 py-0.5 rounded-md inline-block ${
                       task.slaPause?.pausedAt
                         ? 'bg-sky-700 text-white border border-sky-400'
                         : sla.isOverdue
@@ -1125,7 +1125,7 @@ export const ProcessDetailModal: React.FC<ProcessDetailModalProps> = ({
                 STATUS DO SLA
               </div>
               <div className="mt-1">
-                <span className={`inline-block px-2 py-0.5 rounded text-[11px] border font-bold \${sla.badgeClass}`}>
+                <span className={`inline-block px-2 py-0.5 rounded text-[11px] border font-bold ${sla.badgeClass}`}>
                   {sla.statusLabel}
                 </span>
                 {sla.isOverdue && isSlaActive && (
