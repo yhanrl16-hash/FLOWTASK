@@ -92,6 +92,15 @@ export function NoteCard({note,onChange,onDelete,onVisibilityChange,busy=false}:
  const contentRef=useRef<HTMLTextAreaElement>(null);
  const [editingLongNote,setEditingLongNote]=useState(false);
  const longNote=isLongNote(note);
+ // Clicar no próprio texto (inclusive notas longas em colunas) ativa a
+ // edição, mantendo o salvamento automático existente no Firestore.
+ useLayoutEffect(()=>{
+  if(!editingLongNote||!longNote)return;
+  const textarea=contentRef.current;
+  if(!textarea)return;
+  textarea.focus();
+  textarea.setSelectionRange(textarea.value.length,textarea.value.length);
+ },[editingLongNote,longNote]);
  // O conteúdo define a altura real do cartão; não há rolagem interna.
  useEffect(()=>{
   const textarea=contentRef.current;
@@ -137,10 +146,13 @@ export function NoteCard({note,onChange,onDelete,onVisibilityChange,busy=false}:
     <option value="private">Privada · só eu</option>
    </select>
   </label>
-  {longNote&&!editingLongNote&&<div className="ft-note-continuation" aria-label="Conteúdo da nota">{note.content}</div>}
-  {longNote&&<button type="button" onClick={()=>setEditingLongNote(value=>!value)}
+  {longNote&&!editingLongNote&&<button type="button" disabled={busy}
+   aria-label="Clique para editar o conteúdo da nota" title="Clique dentro da nota para editar"
+   onClick={()=>setEditingLongNote(true)}
+   className="ft-note-continuation w-full cursor-text text-left focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-indigo-700">{note.content}</button>}
+  {longNote&&editingLongNote&&<button type="button" onClick={()=>setEditingLongNote(false)}
    className="self-start rounded-md border border-black/20 px-2 py-1 text-xs font-semibold text-slate-900">
-   {editingLongNote?'Ver em colunas':'Editar texto'}
+   Ver em colunas
   </button>}
   {(!longNote||editingLongNote)&&<textarea ref={contentRef} aria-label="Conteúdo da nota" placeholder="Escreva sua anotação..." value={note.content}
    onChange={e=>{setEditingLongNote(true);onChange({content:e.target.value});}} rows={2} maxLength={10000}
