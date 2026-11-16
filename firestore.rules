@@ -216,6 +216,24 @@ service cloud.firestore {
     && request.resource.data.updatedBy==request.auth.uid;
    allow delete: if false;
   }
+  // Expediente compartilhado que define o relógio de horas úteis do SLA.
+  match /flowtaskSettings/slaWorkSchedule {
+   allow read: if active();
+   allow create,update: if admin()
+    && request.resource.data.keys().hasOnly(['schedule','updatedAt','updatedBy'])
+    && request.resource.data.keys().hasAll(['schedule','updatedAt','updatedBy'])
+    && request.resource.data.updatedBy==request.auth.uid
+    && request.resource.data.updatedAt is string
+    && request.resource.data.schedule is map
+    && request.resource.data.schedule.keys().hasOnly(['workingDays','intervals'])
+    && request.resource.data.schedule.workingDays is list
+    && request.resource.data.schedule.workingDays.size()>=1
+    && request.resource.data.schedule.workingDays.size()<=7
+    && request.resource.data.schedule.intervals is list
+    && request.resource.data.schedule.intervals.size()>=1
+    && request.resource.data.schedule.intervals.size()<=4;
+   allow delete: if false;
+  }
   // Regras de responsáveis por tipo de processo. Somente administradores editam.
   match /flowtaskSettings/processAssignees {
    allow read: if active();
