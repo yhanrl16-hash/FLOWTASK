@@ -32,7 +32,7 @@ assert.throws(()=>validateImportedProcesses([{id:'only'}]),/incompleta/);
 assert.throws(()=>validateImportedProcesses([task,task]),/duplicado/);
 assert.throws(()=>validateImportedProcesses([{...task,adminCancellationData:{iptuPendingAmount:'texto'}}]),/financeiro inválido/);
 assert.throws(()=>validateImportedProcesses([{...task,customFields:{number:123}}]),/cadastrais inválidos/);
-const second={...task,id:'second',processNumber:'A5002'};
+const second={...task,id:'second',processNumber:'A5002',saleNumber:'00124',customFields:{...(task.customFields||{}),Venda:'00124'}};
 assert.deepEqual(planBackupImport([task,second],[task]),{duplicates:['A5001'],newTasks:[second]});
 const old=JSON.stringify(task),changed=restoreBackupStage(task,{...stage,id:'new-stage'},actor.name,'2026-10-26T20:00:00Z');
 assert.equal(changed.currentStageId,'new-stage');assert.equal(changed.currentStageDeadlineAt,'2026-10-28T20:00:00.000Z');assert.equal(changed.timers.at(-1)?.status,'em_andamento');assert.equal(changed.timers[0].status,'cancelado');assert.equal(changed.history.at(-1)?.user,actor.name);assert.equal(JSON.stringify(task),old);
