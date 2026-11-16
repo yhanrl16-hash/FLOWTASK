@@ -796,7 +796,39 @@ export function App() {
     if (!authorizeProcessAction(currentUser, 'approve')) throw new Error('Você não possui permissão para esta operação. Solicite autorização ao administrador.');
 
     if(assigneeRulesPending)throw new Error('Aguarde carregar os responsáveis por tipo de processo.');
-    const task = taskForStageChange;
+    // Concluir a fila anterior ANTES de montar a nova etapa. Em caso de falha,
+    // a edição permanece no mapa de pendências e pode ser reenviada com a mesma
+    // conciliação transacional (sem descartar nem sobrescrever dados de terceiros).
+    const stageTaskId=taskForStageChange.id;
+    await (processWriteQueues.current.get(stageTaskId)||Promise.resolve()).catch(()=>undefined);
+    const unsaved=pendingProcessWrites.current.get(stageTaskId);
+    if(unsaved){
+      const baseline=pendingProcessBases.current.get(stageTaskId)||
+        (remoteBaseline.current.get(stageTaskId)
+          ?JSON.parse(remoteBaseline.current.get(stageTaskId)!) as ProcessTask:undefined);
+      if(!baseline)throw new Error('Não foi possível recuperar a versão confirmada do processo. Reabra após sincronizar.');
+      try{
+        const recovered=await saveSharedProcess(unsaved,true,currentUser.name,baseline);
+        remoteBaseline.current.set(stageTaskId,JSON.stringify(recovered));
+        if(pendingProcessWrites.current.get(stageTaskId)!==unsaved)
+          throw new Error('Uma nova edição chegou durante a confirmação. Confira a sincronização antes de avançar.');
+        pendingProcessWrites.current.delete(stageTaskId);
+        pendingProcessBases.current.delete(stageTaskId);
+        setProcessSyncPending(pendingProcessWrites.current.size);
+        setSharedError('');
+      }catch(error){
+        const detail=error instanceof Error?error.message:String(error);
+        throw new Error('A edição anterior não pôde ser confirmada no Firestore: '+detail+
+          '. Os dados digitados foram preservados. Corrija a sincronização e tente novamente.');
+      }
+    }
+    const latestConfirmed=remoteBaseline.current.get(stageTaskId);
+    if(!latestConfirmed)throw new Error('Processo não confirmado na base Firestore. Reabra após a sincronização.');
+    const task=JSON.parse(latestConfirmed) as ProcessTask;
+    // Uma tela desatualizada não pode movimentar uma etapa diferente da vista
+    // originalmente pelo operador.
+    if(task.currentStageId!==taskForStageChange.currentStageId)
+      throw new Error('A etapa mudou em outra sessão. Reabra o processo para conferir antes de movimentar.');
     const currentStage = stages.find((s) => s.id === task.currentStageId);
     const newStage = stages.find((s) => s.id === newStageId);
     if(!newStage || newStageId===task.currentStageId)throw new Error('Escolha uma etapa de destino válida e diferente da etapa atual.');
@@ -904,11 +936,8 @@ export function App() {
     // os timers e o comentário de encaminhamento em uma transação Firestore.
     // A fila geral pode ter edições anteriores ainda pendentes neste processo.
     try {
-      await (processWriteQueues.current.get(task.id)||Promise.resolve()).catch(()=>undefined);
-      if(pendingProcessWrites.current.has(task.id))
-        throw new Error('Outra edição deste processo ainda aguarda confirmação do Firestore. Confira a sincronização antes de mudar a etapa.');
-      const latest=remoteBaseline.current.get(task.id);
-      if(!latest)throw new Error('Processo não confirmado na base Firestore. Reabra após a sincronização.');
+      // O reenvio de uma edição anterior ocorreu no início do fluxo; aqui
+      // confirmamos somente a movimentação baseada na última versão recebida.
       const committed=await saveSharedProcess(updatedTask,true,currentUser.name,task);
       if(committed.currentStageId!==newStageId)
         throw new Error('O servidor não confirmou a etapa solicitada. Reabra o processo para conferir.');
