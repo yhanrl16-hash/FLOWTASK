@@ -12,13 +12,14 @@ export function getReviewRequirements(
   conference:AdminConferenceData,
 ):Requirement[]{
   const admin=task.adminCancellationData;
+  const resolved=new Set(conference.resolvedPendingIds||[]);
   const cartorioReturned=Boolean(admin?.hadCartorioNotification&&admin.cartorioReturnDate&&
     admin.cartorioStatus?.trim()&&admin.cartorioStatus!=='Aguardando Cumprimento');
   return [
     ...(conference.documents||[]).map(doc=>({
       id:pendingId('doc',doc.id),
       description:'Revisão — Documento: '+doc.name,
-      done:Boolean(doc.checked&&(doc.id!=='doc-10'||cartorioReturned)),
+      done:resolved.has(pendingId('doc',doc.id))||Boolean(doc.checked&&(doc.id!=='doc-10'||cartorioReturned)),
       waived:Boolean(doc.notApplicable),
       notes:doc.notes,
     })),
@@ -27,25 +28,43 @@ export function getReviewRequirements(
       .map(rule=>({
         id:pendingId('rule',rule.id),
         description:'Revisão — Conferência: '+rule.title,
-        done:Boolean(rule.checked),
+        done:resolved.has(pendingId('rule',rule.id))||Boolean(rule.checked),
         waived:Boolean(rule.notApplicable),
         notes:rule.notes,
       })),
     {id:pendingId('consultation','client-blocks'),
       description:'Revisão — Realizar e registrar a consulta cadastral de bloqueios do cliente',
       // Uma consulta realizada que identificou pendência ainda exige providências.
-      done:Boolean(conference.hasClientBlockChecked&&conference.consultationResult?.trim()&&
+      done:resolved.has(pendingId('consultation','client-blocks'))||Boolean(conference.hasClientBlockChecked&&conference.consultationResult?.trim()&&
         !/pend[eê]ncia|bloqueio identificado/i.test(conference.consultationResult)),
       waived:false},
     ...(conference.clientBlocks||[]).map(block=>({
       id:pendingId('block',block.code),
       description:'Revisão — Bloqueio: '+block.label,
       // Bloqueio identificado continua pendente, mesmo depois de verificado.
-      done:Boolean(block.checked&&block.status!=='bloqueado'),
+      done:resolved.has(pendingId('block',block.code))||Boolean(block.checked&&block.status!=='bloqueado'),
       waived:Boolean(block.notApplicable),
       notes:block.notes,
     })),
   ];
+}
+
+/** Resolvida na aba Pendências: atualiza a própria Revisão sem simular comprovantes,
+ * retorno cartorário ou baixa de bloqueios. A identificação é vinculada ao processo. */
+export function resolveReviewPendingInConference(
+  conference:AdminConferenceData,pendingIdValue:string
+):AdminConferenceData{
+  const known=[
+    ...(conference.documents||[]).map(doc=>pendingId('doc',doc.id)),
+    ...(conference.rules||[]).map(rule=>pendingId('rule',rule.id)),
+    ...(conference.clientBlocks||[]).map(block=>pendingId('block',block.code)),
+    pendingId('consultation','client-blocks'),
+  ];
+  if(!known.includes(pendingIdValue))throw new Error('Pendência de revisão não encontrada. Atualize o processo.');
+  return {
+    ...conference,
+    resolvedPendingIds:[...new Set([...(conference.resolvedPendingIds||[]),pendingIdValue])],
+  };
 }
 
 /** Não recria pendências concluídas, não duplica e retira dispensadas da lista ativa. */
