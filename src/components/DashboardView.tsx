@@ -222,7 +222,6 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
   return (
     <div className="ft-glass-dashboard ft-theme-dashboard space-y-6 pb-12">
       <section className="ft-glass-welcome-chart" aria-label="Evolução de novos processos">
-        <div className="mb-3"><h2 className="text-lg font-bold text-white">Bem-vindo, {userName?.trim()||'usuário'}!</h2><p className="text-sm text-slate-300">Acompanhe a evolução dos processos cadastrados.</p></div>
                 <section {...cardColorProps('panel-chart')} className="ft-glass-card ft-glass-productivity ft-dashboard-color-card" aria-label="Gráfico de processos cadastrados">
                   <div className="ft-glass-title"><div><h2>Novos processos</h2><p>Distribuição por período de cadastro</p></div><div className="flex items-center gap-2"><div className="ft-glass-period" role="group" aria-label="Tipo de gráfico"><button type="button" aria-pressed={chartMode==='bars'} onClick={()=>setChartMode('bars')}>Barras</button><button type="button" aria-pressed={chartMode==='line'} onClick={()=>setChartMode('line')}>Linhas</button></div><TrendingUp size={19}/></div></div>
                   {chartMode==='bars'?<div className="ft-glass-bars" role="group" aria-label="Barras do gráfico de processos">
