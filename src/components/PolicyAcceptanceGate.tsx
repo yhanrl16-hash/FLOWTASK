@@ -19,8 +19,9 @@ interface Props {
 export function PolicyAcceptanceGate({ email, busy, error, onAccept, onDecline, onRetry }: Props) {
   const [acknowledged, setAcknowledged] = useState(false);
   return (
-    <main className="min-h-screen bg-[#081a30] px-4 py-6 text-white sm:py-10">
-      <div className="mx-auto max-w-3xl overflow-hidden rounded-2xl border border-white/15 bg-[#102747] shadow-2xl">
+    <main className="relative isolate min-h-screen overflow-hidden bg-[#081a30] px-4 py-6 text-white sm:py-10">
+      <div className="pointer-events-none absolute inset-0 z-0 flex items-center justify-center opacity-20" aria-hidden="true"><HoloGlobe size={520}/></div>
+      <div className="relative z-10 mx-auto max-w-3xl overflow-hidden rounded-2xl border border-white/15 bg-[#102747] shadow-2xl">
         <header className="border-b border-white/10 p-5 sm:p-7">
           <div className="flex items-center gap-3">
             <ShieldCheck className="h-8 w-8 shrink-0 text-sky-300" aria-hidden="true" />
