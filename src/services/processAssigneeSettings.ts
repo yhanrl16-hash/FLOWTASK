@@ -2,7 +2,7 @@ import {doc,onSnapshot,setDoc} from 'firebase/firestore';
 import {accessDb} from './accountAccess';
 import type {AccountProfile} from './accessPolicy';
 import {
- PROCESS_ASSIGNEE_CATEGORIES,validateProcessAssigneeRules,
+ PROCESS_ASSIGNEE_CATEGORIES,PROCESS_ASSIGNEE_FUNCTIONS,validateProcessAssigneeRules,
  type ProcessAssigneeRules,
 } from '../utils/processAssigneeRouting';
 
@@ -17,12 +17,18 @@ export function watchProcessAssigneeRules(
  return onSnapshot(ref,snapshot=>{
   if(!snapshot.exists()){onChange({});return;}
   const raw=snapshot.data().assignments;
+  const functions=snapshot.data().functionAssignments||{};
+  const allowedFunctions=new Set<string>(PROCESS_ASSIGNEE_FUNCTIONS.map(item=>item.id));
   if(!raw||typeof raw!=='object'||Array.isArray(raw)||
-     Object.entries(raw).some(([category,uid])=>!allowed.has(category)||typeof uid!=='string'||uid.length>128)){
+     Object.entries(raw).some(([category,uid])=>!allowed.has(category)||typeof uid!=='string'||uid.length>128)||
+     !functions||typeof functions!=='object'||Array.isArray(functions)||
+     Object.entries(functions).some(([category,assignments])=>
+       !allowed.has(category)||!assignments||typeof assignments!=='object'||Array.isArray(assignments)||
+       Object.entries(assignments).some(([role,uid])=>!allowedFunctions.has(role)||typeof uid!=='string'||uid.length>128))){
    onError(new Error('Configuração de responsáveis inválida. Mantenha as atribuições atuais até corrigir o cadastro.'));
    return;
   }
-  onChange(raw as ProcessAssigneeRules);
+  onChange({...raw as ProcessAssigneeRules,byFunction:functions as ProcessAssigneeRules['byFunction']});
  },onError);
 }
 
@@ -38,5 +44,10 @@ export async function saveProcessAssigneeRules(
  const assignments=Object.fromEntries(
    PROCESS_ASSIGNEE_CATEGORIES.map(category=>[category,rules[category]||'']),
  );
- await setDoc(ref,{assignments,updatedAt:new Date().toISOString(),updatedBy:actor.id});
+ const functionAssignments=Object.fromEntries(PROCESS_ASSIGNEE_CATEGORIES.map(category=>[
+   category,Object.fromEntries(PROCESS_ASSIGNEE_FUNCTIONS.map(role=>[
+     role.id,rules.byFunction?.[category]?.[role.id]||''
+   ])),
+ ]));
+ await setDoc(ref,{assignments,functionAssignments,updatedAt:new Date().toISOString(),updatedBy:actor.id});
 }
