@@ -147,7 +147,6 @@ const negativeProvisioned={...base,category:'Distrato Unilateral' as const,admin
 const negativeProvisionedComment=generateOfficialAdministrativeComment(negativeProvisioned);
 assert.match(negativeProvisionedComment,/PROVISIONADO: R\$\s*0,00/,'Saldo negativo deve aparecer como provisionado zero');
 assert.doesNotMatch(negativeProvisionedComment,/PROVISIONADO: R\$\s*-/,'Nunca exibir provisionado negativo');
-assert.doesNotMatch(negativeProvisionedComment,/PROVISIONADO: R\$\s*-/,'Nunca exibir provisionado negativo');
 
 // Cost/revenue edits must update the displayed CAPYS preview without saving.
 const reactive={...base,category:'Distrato Unilateral' as const,generatedProcessComment:'VALORES\nCUSTAS: R$ 10,00\nPROVISIONADO: R$ 90,00\nOBSERVACAO MANUAL: MANTER',adminCancellationData:{refundBaseAmount:1000,cartorioCostsAmount:25,costRevenueItems:[{id:'c1',description:'Notificação',period:'2026',amount:45,discountFromRefund:false}],additionalRevenues:[{id:'r1',description:'Taxa avulsa',period:'2026',amount:30,discountFromRefund:true}]}} as ProcessTask;
