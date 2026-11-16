@@ -523,8 +523,8 @@ export interface ProcessTask {
   deletedCommentIds?: string[];
   generatedFinancialComments?: Record<string,string>; // Comentários contábeis personalizados por modelo; preservados sem regeneração
   currentStageId: string;
-  currentStageStartedAt: string; // ISO - marks the 48h timer start!
-  currentStageDeadlineAt: string; // ISO - exact 48h mark!
+  currentStageStartedAt: string; // ISO - início do relógio de 48 horas úteis
+  currentStageDeadlineAt: string; // ISO - prazo calculado pelo expediente configurado
   slaPause?: {pausedAt?:string;totalPausedMs:number;reason?:string};
   isOverdueEver: boolean;
   hasPayment?: boolean;
