@@ -85,7 +85,7 @@ const app=readFileSync('src/App.tsx','utf8');
 assert.match(modal,/key=\{`admin:\$\{task\.id\}:\$\{task\.processCalculationDate\|\|''\}:\$\{adminDraftSourceVersion\(task\.adminCancellationData,task\.distratoData,task\.agreementData\)\}`\}/,
  'Alterar o distrato deve atualizar também os campos do ADM já aberto');
 assert.match(modal,/key=\{`distrato:\$\{task\.id\}:\$\{adminDraftSourceVersion\(undefined,task\.distratoData\)\}`\}/);
-assert.match(adminView,/onUpdateAdminCancellation\(\{\.\.\.\(task\.adminCancellationData \|\| initial\),conferenceData\}\)/,
+assert.match(adminView,/onUpdateAdminCancellation\(\{\.\.\.\(task\.adminCancellationData \|\| initial\),conferenceData\},undefined,true\)/,
  'Salvar a revisão não pode trazer valores financeiros antigos');
 assert.match(service,/reconcileProcessFields\(baseline,editingPayload,current\)/,
  'Gravação deve ser reconciliada dentro da transação Firestore');
