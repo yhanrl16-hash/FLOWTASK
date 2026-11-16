@@ -4,7 +4,7 @@ import type {ProcessTask} from '../types';
 const upper=(value:unknown)=>String(value??'').trim().toLocaleUpperCase('pt-BR');
 const pathKeys=new Set(['CAMINHO','CAMINHO DA PASTA','CAMINHO DO PROCESSO','PASTA DO PROCESSO','DIRETORIO DO PROCESSO','CAMINHO REDE']);
 const normalize=(value:string)=>upper(value).normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/\s+/g,' ');
-export function registeredProcessFolder(task:Pick<ProcessTask,'customFields'|'customFieldLabels'>):string{
+export function registeredProcessFolder(task:Pick<ProcessTask,'customFields'|'customFieldLabels'|'comments'>):string{
  for(const [key,value] of Object.entries(task.customFields||{})){
   const label=task.customFieldLabels?.[key]||'';
   if((pathKeys.has(normalize(key))||pathKeys.has(normalize(label)))&&typeof value==='string'&&value.trim())return value.trim();
@@ -20,7 +20,8 @@ export function formatApprovalProcessSummary(task:Pick<ProcessTask,'id'|'categor
   task.lote?'LT '+upper(task.lote):'',
   upper(task.loteamento||task.enterprise),
  ].filter(Boolean);
- const folder=registeredProcessFolder(task);
+ const commentPath=('comments' in task ? (task.comments||[]).find(comment=>comment.content.startsWith('Caminho do processo: '))?.content.slice('Caminho do processo: '.length) : '')||'';
+ const folder=commentPath||registeredProcessFolder(task);
  return ['PROCESSO DE '+upper(task.category),'PRIORIDADE '+priority,fields.join(' - '),'','CAMINHO: '+(folder?upper(folder):'NÃO CADASTRADO')].join('\n');
 }
 /** Uma entrada por ID de processo, na ordem recebida da aba oficial. */
