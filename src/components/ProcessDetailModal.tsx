@@ -92,6 +92,7 @@ import {collectFormCharges,exportAdministrativeCostsFormPDF} from '../utils/admi
 import { ProcessOverviewTab } from './ProcessOverviewTab';
 import { ProcessClientTab } from './ProcessClientTab';
 import { ProcessCustomFields } from './ProcessCustomFields';
+import {pendingsWithSavedReview,synchronizeReviewPendings} from '../utils/reviewPendings';
 import {canDeleteProcessComment,deleteProcessComment} from '../utils/deleteProcessComment';
 import {canEditProcessComment,editProcessComment} from '../utils/editProcessComment';
 import {COMMISSION_SALE_CANCELLATION_OBSERVATION,COMMISSION_SALE_CANCELLATION_PREFIX,hasCommissionSaleCancellationObservation,shouldShowCommissionObservationInStage} from '../utils/commissionSaleCancellationObservation';
@@ -237,6 +238,7 @@ export const ProcessDetailModal: React.FC<ProcessDetailModalProps> = ({
   const [showDeleteModal, setShowDeleteModal] = useState(false);
 
   const currentStage = stages.find((s) => s.id === task.currentStageId);
+  const visiblePendings=pendingsWithSavedReview(task).filter(pending=>pending.status!=='cancelada');
   const approvalNextStage=stages.find(s=>s.order>(currentStage?.order||0))||
     stages.find(s=>s.id==='stage-7')||stages.find(s=>s.id==='stage-8');
   const approvalRequiresPaymentDetails=approvalDecision==='aprovado'&&
@@ -458,7 +460,7 @@ export const ProcessDetailModal: React.FC<ProcessDetailModalProps> = ({
 
     const updatedTask: ProcessTask = {
       ...task,
-      pendings: [...task.pendings, newPending],
+      pendings: [...pendingsWithSavedReview(task), newPending],
       auditLogs: [
         recordAudit('Pendência Criada', undefined, newPendingDesc.trim()),
         ...task.auditLogs,
@@ -472,7 +474,7 @@ export const ProcessDetailModal: React.FC<ProcessDetailModalProps> = ({
   };
 
   const handleUpdatePendingStatus = (pendingId: string, status: PendingStatus) => {
-    const updatedPendings = task.pendings.map((p) => {
+    const updatedPendings = pendingsWithSavedReview(task).map((p) => {
       if (p.id === pendingId) {
         return {
           ...p,
@@ -847,6 +849,7 @@ export const ProcessDetailModal: React.FC<ProcessDetailModalProps> = ({
       ...task,
       ...updatedTaskPartial,
       adminCancellationData,
+      ...(adminCancellationData.conferenceData?{pendings:synchronizeReviewPendings({...task,adminCancellationData},adminCancellationData.conferenceData)}:{}),
       auditLogs: [
         recordAudit(
           'Dados Administrativos Atualizados',
@@ -1040,7 +1043,7 @@ export const ProcessDetailModal: React.FC<ProcessDetailModalProps> = ({
             },
             {
               id: 'pendencias',
-              label: `Pendências (${task.pendings.filter((p) => p.status !== 'concluida').length})`,
+              label: `Pendências (${visiblePendings.filter(p=>p.status!=='concluida').length})`,
               icon: ListTodo,
             },
             {
@@ -1087,6 +1090,14 @@ export const ProcessDetailModal: React.FC<ProcessDetailModalProps> = ({
         <div className="shrink-0 p-4 sm:px-6 sm:py-4 bg-transparent">
           {visibleTab === 'resumo' && (
             <div className="space-y-5" aria-label="Resumo e dados do cliente">
+              {onOpenEdit&&<div className="flex justify-end">
+                <button type="button" onClick={()=>onOpenEdit(task)}
+                  aria-label="Editar todas as informações do resumo"
+                  title="Editar todas as informações do resumo"
+                  className="inline-flex h-9 w-9 items-center justify-center rounded-lg border border-indigo-200 bg-white text-indigo-700 shadow-sm hover:bg-indigo-50 focus-visible:outline focus-visible:outline-2 focus-visible:outline-indigo-600">
+                  <Pencil className="h-4 w-4"/>
+                </button>
+              </div>}
               {summaryOrder.map((group,index)=>{
                 const move=(direction:-1|1)=>{
                   const next=index+direction;
@@ -1207,16 +1218,6 @@ export const ProcessDetailModal: React.FC<ProcessDetailModalProps> = ({
                 <ArrowRightLeft className="w-3.5 h-3.5" />
                 Transferir Responsável
               </button>
-              {onOpenEdit && (
-                <button
-                  onClick={() => onOpenEdit(task)}
-                  className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-bold bg-amber-500 hover:bg-amber-600 text-white shadow-2xs transition active:scale-95 cursor-pointer"
-                  title="Editar dados e informações do processo"
-                >
-                  <Pencil className="w-3.5 h-3.5" />
-                  Editar Informações
-                </button>
-              )}
               <button type="button" onClick={()=>{try{downloadProcessDiagnosticLog(task,stages);setPdfExportError('');}catch(error){setPdfExportError('Falha ao gerar log de diagnóstico: '+(error instanceof Error?error.message:String(error)));}}}
                 className="inline-flex items-center gap-1.5 rounded-lg border border-emerald-500 bg-emerald-950 px-3 py-1.5 text-xs font-bold text-emerald-50 hover:bg-emerald-900"
                 title="Baixar todos os dados do processo, cálculos, fontes e diferenças para conferência. Contém dados pessoais.">
@@ -1260,35 +1261,10 @@ export const ProcessDetailModal: React.FC<ProcessDetailModalProps> = ({
 
         </details></section>;
                 if(group==='client')return <section key={group} className="space-y-2"><div className="flex items-center justify-between"><h3 className="text-sm font-bold text-slate-800">Dados do cliente e informações específicas</h3>{controls}</div>
-                  <ProcessClientTab task={task} showCustomFields={false} onOpenEdit={onOpenEdit}
-                    onSaveCustomField={(key,oldValue,newValue)=>{
-                      if(!onOpenEdit){window.alert('Você não possui acesso à edição cadastral.');return false;}
-                      if(!(key in (task.customFields||{}))||task.customFields?.[key]!==oldValue){window.alert('O campo foi atualizado por outra sessão. Atualize o processo antes de salvar.');return false;}
-                      if(newValue===oldValue)return true;
-                      if(newValue.length>4000){window.alert('O campo excede o limite de 4.000 caracteres.');return false;}
-                      const nowIso=new Date().toISOString();
-                      return onUpdateTask({...task,customFields:{...task.customFields,[key]:newValue},auditLogs:[{
-                        id:'audit-custom-'+crypto.randomUUID(),taskId:task.id,processNumber:task.processNumber,timestamp:nowIso,
-                        user:currentUser.name,action:'Edição de campo cadastral importado',previousValue:key+': '+oldValue,newValue:key+': '+newValue,
-                        details:'Alteração manual isolada do campo ProcessTask.customFields.'+key
-                      },...task.auditLogs]})!==false;
-                    }}/></section>;
+                  <ProcessClientTab task={task} showCustomFields={false}/></section>;
                 if(group==='custom')return <section key={group} className="space-y-2"><div className="flex items-center justify-between"><h3 className="text-sm font-bold text-slate-800">Informações específicas do tipo de processo</h3>{controls}</div>
                   {task.customFields&&Object.keys(task.customFields).length>0
-                    ?<ProcessCustomFields fields={task.customFields} labels={task.customFieldLabels} processType={task.processType} hideSummaryFields
-                      onOpenEdit={onOpenEdit?()=>onOpenEdit(task):undefined}
-                      onSaveField={(key,oldValue,newValue)=>{
-                        if(!onOpenEdit){window.alert('Você não possui acesso à edição cadastral.');return false;}
-                        if(!(key in (task.customFields||{}))||task.customFields?.[key]!==oldValue){window.alert('O campo foi atualizado por outra sessão. Atualize o processo antes de salvar.');return false;}
-                        if(newValue===oldValue)return true;
-                        if(newValue.length>4000){window.alert('O campo excede o limite de 4.000 caracteres.');return false;}
-                        const nowIso=new Date().toISOString();
-                        return onUpdateTask({...task,customFields:{...task.customFields,[key]:newValue},auditLogs:[{
-                          id:'audit-custom-'+crypto.randomUUID(),taskId:task.id,processNumber:task.processNumber,timestamp:nowIso,
-                          user:currentUser.name,action:'Edição de campo cadastral importado',previousValue:key+': '+oldValue,newValue:key+': '+newValue,
-                          details:'Alteração manual isolada do campo ProcessTask.customFields.'+key
-                        },...task.auditLogs]})!==false;
-                      }}/>
+                    ?<ProcessCustomFields fields={task.customFields} labels={task.customFieldLabels} processType={task.processType} hideSummaryFields/>
                     :<p className="text-xs text-slate-500">Nenhum campo específico cadastrado.</p>}
                   </section>;
                 if(group==='overview')return <section key={group} className="space-y-2"><div className="flex items-center justify-between"><h3 className="text-sm font-bold text-slate-800">Visão geral do processo</h3>{controls}</div>
@@ -1780,12 +1756,12 @@ export const ProcessDetailModal: React.FC<ProcessDetailModalProps> = ({
               )}
 
               <div className="space-y-2.5">
-                {task.pendings.length === 0 ? (
+                {visiblePendings.length === 0 ? (
                   <div className="p-8 text-center bg-white rounded-xl border border-slate-200 text-xs text-slate-400">
                     Nenhuma pendência cadastrada neste processo.
                   </div>
                 ) : (
-                  task.pendings.map((p) => (
+                  visiblePendings.map((p) => (
                     <div
                       key={p.id}
                       className={`p-3.5 rounded-xl border bg-white shadow-2xs flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 ${
