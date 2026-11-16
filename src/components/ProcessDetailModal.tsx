@@ -880,6 +880,17 @@ export const ProcessDetailModal: React.FC<ProcessDetailModalProps> = ({
     onUpdateTask(updatedTask);
   };
 
+  const handleSaveCustomComment=(updatedTask:ProcessTask):boolean=>{
+    if(!canEditAdmin)return false;
+    // Persistir apenas o texto revisado e a trilha de auditoria; não lançar
+    // valores temporários das abas financeiras que ainda não foram salvos.
+    return onUpdateTask({
+      ...task,
+      editedProcessComments:updatedTask.editedProcessComments,
+      auditLogs:updatedTask.auditLogs
+    })!==false;
+  };
+
   // Funções de Exportação PDF e Arquivamento
   const [showArchiveModal, setShowArchiveModal] = useState(false);
   const [archiveDestination, setArchiveDestination] = useSessionDraftState<
@@ -1309,6 +1320,8 @@ export const ProcessDetailModal: React.FC<ProcessDetailModalProps> = ({
               task={task}
               onUpdateAgreement={handleUpdateAgreement}
               onInsertCommentIntoTask={handleInsertStandardComment}
+              commentEditorUser={canEditAdmin?currentUser:undefined}
+              onSaveCustomComment={canEditAdmin?handleSaveCustomComment:undefined}
               canEdit={true}
             />
           )}
@@ -1326,6 +1339,8 @@ export const ProcessDetailModal: React.FC<ProcessDetailModalProps> = ({
                 onUpdateAdminCancellation={handleUpdateAdminCancellation}
                 canEdit={canEditAdmin}
                 onInsertCommentIntoTask={handleInsertStandardComment}
+                commentEditorUser={canEditAdmin?currentUser:undefined}
+                onSaveCustomComment={canEditAdmin?handleSaveCustomComment:undefined}
                 onNavigateToSource={tab=>setActiveTab(tab)}
                 />
             </div>
@@ -1341,6 +1356,8 @@ export const ProcessDetailModal: React.FC<ProcessDetailModalProps> = ({
                 onUpdateAdminCancellation={handleUpdateAdminCancellation}
                 canEdit={canEditAdmin}
                 onInsertCommentIntoTask={handleInsertStandardComment}
+                commentEditorUser={canEditAdmin?currentUser:undefined}
+                onSaveCustomComment={canEditAdmin?handleSaveCustomComment:undefined}
               />
             </section>
           )}
