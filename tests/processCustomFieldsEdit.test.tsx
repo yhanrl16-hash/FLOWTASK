@@ -8,7 +8,7 @@ import {getUniqueProcessCustomFields} from '../src/utils/processCustomFieldDedup
 import type {ProcessTask} from '../src/types';
 
 const fields={'VENDA':'2335','Venda':'2335','CHAVE':'B1E022335','Cidade da obra':'Araporã','INADIMPLENCIA DESDE':'23/04/2026','VALOR A SER PROVISIONADO':'R$ 0,00'};
-const labels={'Cidade da obra':'Cidade da obra'};
+const labels:Record<string,string>={'Cidade da obra':'Cidade da obra'};
 const markup=renderToStaticMarkup(<ProcessCustomFields fields={fields} labels={labels} processType="Distrato Unilateral"
   onSaveField={()=>true} onOpenEdit={()=>{}}/>);
 for(const field of getUniqueProcessCustomFields(fields,labels))assert.ok(markup.includes('aria-label="Editar campo '+(labels[field.key]||field.key)+'"'),
