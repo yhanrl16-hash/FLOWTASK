@@ -1524,7 +1524,6 @@ export function App() {
                   tasks={tasks}
                   stages={stages}
                   users={users}
-                  userName={currentUser.name}
                   now={now}
                   onOpenTask={(task) => setSelectedTask(task)}
                   onNavigateToFilter={handleNavigateToFilter}
