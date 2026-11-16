@@ -1,4 +1,5 @@
 import React, { useState } from 'react';
+import {HoloGlobe} from './holograms/HoloGlobe';
 import { ChevronDown, FileText, LockKeyhole, ShieldCheck, LogOut } from 'lucide-react';
 import {
   FLOWTASK_POLICIES,
