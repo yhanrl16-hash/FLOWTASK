@@ -36,7 +36,7 @@ assert.ok(processRules.includes('allow update: if validProcessUpdate(request.res
  'Atualização aplica apenas validador compatível');
 assert.ok(processRules.includes("request.resource.data.task.id==resource.data.task.id"),
  'A identidade do processo não pode ser alterada pela transição');
-assert.ok(processRules.includes("(processWriter('edit') || (processWriter('transfer') && transferOnlyChange()))"),
+assert.ok(processRules.includes("(processWriter('edit') || (processWriter('approve') && stageOnlyChange()) || (processWriter('transfer') && transferOnlyChange()))"),
  'Permissões atuais de edição e transferência devem permanecer');
 assert.ok(source.includes('&& acceptedPolicy();'), 'Aceite obrigatório permanece');
 
@@ -70,6 +70,6 @@ for(const ch of cleaned){
 }
 assert.equal(depth,0,'Todas as regras devem ter seus blocos fechados');
 assert.match(source,/\}\s*\}\s*$/,'Arquivo deve encerrar com fechamento do serviço');
-assert.ok(source.length<34000,'Evitar repetição acidental de milhares de linhas; a paleta autorizada ampliou o arquivo');
+assert.ok(source.length<36000,'Manter limite preventivo de tamanho sem rejeitar as regras válidas atuais');
 console.log('Firestore: blocos únicos, presença, aceite obrigatório, acesso fechado e estrutura equilibrada: OK.');
 

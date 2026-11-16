@@ -82,7 +82,7 @@ const modal=readFileSync('src/components/ProcessDetailModal.tsx','utf8');
 const adminView=readFileSync('src/components/CancelamentoAdminTab.tsx','utf8');
 const service=readFileSync('src/services/sharedProcesses.ts','utf8');
 const app=readFileSync('src/App.tsx','utf8');
-assert.match(modal,/key=\{`admin:\$\{task\.id\}:\$\{adminDraftSourceVersion\(task\.adminCancellationData,task\.distratoData,task\.agreementData\)\}`\}/,
+assert.match(modal,/key=\{`admin:\$\{task\.id\}:\$\{task\.processCalculationDate\|\|''\}:\$\{adminDraftSourceVersion\(task\.adminCancellationData,task\.distratoData,task\.agreementData\)\}`\}/,
  'Alterar o distrato deve atualizar também os campos do ADM já aberto');
 assert.match(modal,/key=\{`distrato:\$\{task\.id\}:\$\{adminDraftSourceVersion\(undefined,task\.distratoData\)\}`\}/);
 assert.match(adminView,/onUpdateAdminCancellation\(\{\.\.\.\(task\.adminCancellationData \|\| initial\),conferenceData\}\)/,

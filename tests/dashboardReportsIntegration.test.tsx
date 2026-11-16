@@ -11,10 +11,10 @@ const charts=readFileSync('src/components/OperationalCharts.tsx','utf8');
 assert.ok(app.includes("useSessionDraftState<'overview'|'reports'>"),
  'A subaba selecionada persiste sem criar um novo estado dos processos');
 assert.ok(app.includes('aria-label="Painéis de Dashboard e Relatórios"'));
-assert.ok(app.includes('ft-dashboard-unified-welcome'),'Saudação compartilhada deve ser exibida também na guia de relatórios');
-assert.ok(app.indexOf('Bem-vindo ao seu painel')<app.indexOf('aria-label="Painéis de Dashboard e Relatórios"'),
+assert.ok(app.includes('Bem-vindo, {currentUser.name}!'),'Saudação compartilhada deve identificar o usuário autenticado');
+assert.ok(app.indexOf('Bem-vindo, {currentUser.name}!')<app.indexOf('aria-label="Painéis de Dashboard e Relatórios"'),
  'As guias ficam imediatamente abaixo da saudação');
-assert.equal((app.match(/Bem-vindo ao seu painel/g)||[]).length,1,'A saudação não pode se duplicar');
+assert.equal((app.match(/Bem-vindo, \{currentUser.name\}!/g)||[]).length,1,'A saudação não pode se duplicar');
 assert.ok(!dashboard.includes('Bem-vindo ao seu painel'),'O cabeçalho não fica escondido pela guia ativa');
 assert.ok(dashboard.includes('ft-glass-head-actions'),'Ferramentas aparecem depois das guias, dentro da visão geral');
 assert.ok(dashboard.includes('aria-label="Período dos gráficos"'));

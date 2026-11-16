@@ -12,7 +12,8 @@ assert.ok(area.includes('<ProcessClientTab'),'Resumo deve incluir dados do clien
 assert.equal((area.match(/<ProcessClientTab/g)||[]).length,1,'Cadastro aparece uma única vez');
 assert.ok(!area.includes('<WorkflowParticipantAssignments'),'Equipe é gerenciada dentro do Resumo operacional');
 assert.ok(!area.includes('<ProcessStandardCommentCard'),'Gerador de comentários não deve duplicar no Resumo');
-assert.ok(!area.includes('<ProcessCustomFields'),'Campos cadastrais pertencem ao painel do cliente');
+assert.equal((area.match(/<ProcessCustomFields/g)||[]).length,1,'Campos específicos são apresentados uma vez, em grupo próprio do Resumo');
+assert.ok(area.includes('showCustomFields={false}'),'O painel do cliente não repete os campos específicos já exibidos no grupo próprio');
 assert.ok(!area.includes('formatCpfCnpj'),'Documentos pessoais não são duplicados no modal');
 assert.ok(!area.includes('CLI-0000'),'Não inventar identificação de cliente');
 
@@ -22,8 +23,8 @@ for(const word of ['task.clientName','task.clientId','task.enterprise','task.lot
  assert.ok(client.includes(word),'Cadastro deve conter '+word);
 for(const word of ['task.currentAssignee','task.priority','task.expectedEndAt','task.description','ProcessStandardCommentCard'])
  assert.ok(!client.includes(word),'Cadastro não deve conter informação operacional '+word);
-for(const color of ['border-sky-300','border-indigo-300','border-teal-300','border-emerald-300','border-violet-300'])
- assert.ok(client.includes(color),'Caixas do cadastro devem ter cores sugestivas: '+color);
+assert.ok(client.includes('grid grid-cols-1 gap-x-8 gap-y-5 sm:grid-cols-2'),'Dados cadastrais permanecem em grade simples e responsiva, sem cartões desnecessários');
+assert.ok(client.includes('aria-label={\'Editar \'+item.title}'),'Edição individual do cadastro continua acessível');
 for(const color of ['border-rose-400','border-orange-300','border-amber-300','border-emerald-300'])
  assert.ok(overview.includes(color),'Cores de prioridade devem refletir urgência: '+color);
 assert.ok(client.includes('onOpenEdit(task)'),'Edição cadastral continua disponível');

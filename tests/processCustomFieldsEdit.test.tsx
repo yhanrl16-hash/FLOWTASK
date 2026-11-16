@@ -13,7 +13,7 @@ const markup=renderToStaticMarkup(<ProcessCustomFields fields={fields} labels={l
   onSaveField={()=>true} onOpenEdit={()=>{}}/>);
 for(const field of getUniqueProcessCustomFields(fields,labels))assert.ok(markup.includes('aria-label="Editar campo '+(labels[field.key]||field.key)+'"'),
  'Cada informação única tem um lápis independente: '+field.label);
-assert.equal((markup.match(/2335/g)||[]).length,1,'Venda e VENDA não criam cartões de edição duplicados');
+assert.equal((markup.match(/(?<![A-Z0-9])2335(?![A-Z0-9])/g)||[]).length,1,'Venda e VENDA não criam cartões de edição duplicados; a chave composta continua preservada');
 assert.ok(markup.includes('2335'));
 assert.ok(markup.includes('B1E022335'));
 assert.ok(markup.includes('R$ 0,00'),'Zero informado permanece visível');

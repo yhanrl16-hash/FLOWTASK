@@ -4,7 +4,7 @@ import {repairTextEncoding} from '../utils/textEncoding';
 import {getUniqueProcessCustomFields} from '../utils/processCustomFieldDeduplication';
 import {getCompanyWorks,COMPANY_WORKS_UPDATED_EVENT} from '../services/companyWorks';
 import type {CompanyWork} from '../services/companyWorks';
-type Props={fields?:Record<string,string>;labels?:Record<string,string>;processType:string;onSaveField?:(key:string,previousValue:string,nextValue:string)=>boolean;onOpenEdit?:()=>void};
+type Props={fields?:Record<string,string>;labels?:Record<string,string>;processType:string;hideSummaryFields?:boolean;onSaveField?:(key:string,previousValue:string,nextValue:string)=>boolean;onOpenEdit?:()=>void};
 const protectedPattern=/^(?:VENDA|N[ÚU]MERO DA VENDA|CHAVE|C[ÓO]D(?:IGO)?[. ]*(?:OBRA|EMPRESA|CLIENTE)|CNPJ DA EMPRESA|CPF|CNPJ|VALOR|IPTU|LIXO|CIP|PROVISIONADO|RETEN[ÇC][ÃA]O)/i;
 type CatalogField='company'|'companyCode'|'workCode'|'city'|'loteamento';
 const norm=(s:string)=>repairTextEncoding(s).trim().normalize('NFD').replace(/[\u0300-\u036f]/g,'').toUpperCase();
@@ -18,7 +18,7 @@ function catalogField(label:string):CatalogField|null{
  return null;
 }
 const optionsFor=(kind:CatalogField,rows:CompanyWork[])=>[...new Set(rows.map(row=>row[kind]||'').map(v=>v.trim()).filter(Boolean))].sort((a,b)=>a.localeCompare(b,'pt-BR'));
-export function ProcessCustomFields({fields,labels,processType,onSaveField,onOpenEdit}:Props){
+export function ProcessCustomFields({fields,labels,processType,hideSummaryFields=false,onSaveField,onOpenEdit}:Props){
  const [editing,setEditing]=useState<string|null>(null),[draft,setDraft]=useState(''),[previous,setPrevious]=useState(''),[error,setError]=useState('');
  const [companyWorks,setCompanyWorks]=useState<CompanyWork[]>(getCompanyWorks);
  useEffect(()=>{const refresh=()=>setCompanyWorks(getCompanyWorks());window.addEventListener(COMPANY_WORKS_UPDATED_EVENT,refresh);window.addEventListener('storage',refresh);return()=>{window.removeEventListener(COMPANY_WORKS_UPDATED_EVENT,refresh);window.removeEventListener('storage',refresh);};},[]);
@@ -34,7 +34,7 @@ export function ProcessCustomFields({fields,labels,processType,onSaveField,onOpe
    <div className="flex gap-2"><button type="button" onClick={()=>{if(!onSaveField)return;if((fields[key]||'')!==previous){setError('O valor mudou em outra sessão. Atualize a tela antes de salvar.');return;}if(onSaveField(key,previous,draft))cancel();else setError('Não foi possível salvar. Confira permissões e sincronização.');}} className="inline-flex items-center gap-1 rounded bg-indigo-700 px-2 py-1 font-bold text-white"><Check size={13}/> Salvar</button><button type="button" onClick={cancel} className="inline-flex items-center gap-1 rounded border border-slate-300 px-2 py-1 font-semibold"><X size={13}/> Cancelar</button></div>
   </div>;
  };
- const entries=getUniqueProcessCustomFields(fields,labels).map(({key,value})=>[key,value] as [string,string]);
+ const entries=getUniqueProcessCustomFields(fields,labels,hideSummaryFields).map(({key,value})=>[key,value] as [string,string]);
  const quadra=entries.find(([key])=>/IDENTIFICADOR.*QUADRA|QUADRA.*IDENTIFICADOR/i.test(norm(labels?.[key]||key)));
  const lote=entries.find(([key])=>/IDENTIFICADOR.*LOTE|LOTE.*IDENTIFICADOR/i.test(norm(labels?.[key]||key)));
  const combinedKeys=new Set([quadra?.[0],lote?.[0]].filter(Boolean) as string[]);

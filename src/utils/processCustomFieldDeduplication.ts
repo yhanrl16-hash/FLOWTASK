@@ -45,12 +45,12 @@ export function getProcessSummaryFallback(fields?:Record<string,string>,labels?:
  ])) as Partial<Record<Exclude<ProcessFieldGroup,null>,string>>;
 }
 
-export function getUniqueProcessCustomFields(fields?:Record<string,string>,labels?:Record<string,string>):DisplayField[]{
+export function getUniqueProcessCustomFields(fields?:Record<string,string>,labels?:Record<string,string>,hideSummaryFields=true):DisplayField[]{
  const grouped=new Map<string,DisplayField & {values:string[]}>();
  for(const [key,rawValue] of Object.entries(fields||{})){
   const label=repairTextEncoding(labels?.[key]||key).trim()||key;
   const group=processFieldGroup(label);
-  if(group&&summaryGroups.includes(group))continue;
+  if(hideSummaryFields&&group&&summaryGroups.includes(group))continue;
   const value=repairTextEncoding(rawValue||'').trim();
   const identity=group||'label:'+normalizeProcessFieldLabel(label);
   const existing=grouped.get(identity);

@@ -1521,6 +1521,7 @@ export function App() {
 
               <div role="tabpanel" id="dashboard-panel-overview" aria-labelledby="dashboard-tab-overview" hidden={dashboardTab!=='overview'}>
                 <DashboardView
+                  currentUserId={currentUser.id}
                   tasks={tasks}
                   stages={stages}
                   users={users}
