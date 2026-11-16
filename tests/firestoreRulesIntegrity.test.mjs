@@ -36,7 +36,7 @@ assert.ok(processRules.includes('allow update: if validProcessUpdate(request.res
  'Atualização aplica apenas validador compatível');
 assert.ok(processRules.includes("request.resource.data.task.id==resource.data.task.id"),
  'A identidade do processo não pode ser alterada pela transição');
-assert.ok(processRules.includes("(processWriter('edit') || (processWriter('transfer') && transferOnlyChange()))"),
+assert.ok(processRules.includes("(processWriter('edit') || (processWriter('approve') && stageOnlyChange()) || (processWriter('transfer') && transferOnlyChange()))"),
  'Permissões atuais de edição e transferência devem permanecer');
 assert.ok(source.includes('&& acceptedPolicy();'), 'Aceite obrigatório permanece');
 
