@@ -79,6 +79,12 @@ assert.equal(manualCompleted.find(p=>p.id===manualDone.id)?.completedAt,stamp);
 
 const bilateral={...task,category:'Distrato Bilateral'} as ProcessTask;
 assert.ok(!synchronizeReviewPendings(bilateral,review,stamp).some(p=>p.id==='review-pending:rule:conf-3'),'Não incluir regra de vistoria inaplicável ao bilateral');
+const blockedReview:AdminConferenceData={...review,clientBlocks:review.clientBlocks.map(block=>
+ block.code==='11'?{...block,status:'bloqueado' as const,checked:true}:block),
+ hasClientBlockChecked:true,consultationResult:'Cliente com pendência cadastral em análise'};
+const blockedList=synchronizeReviewPendings({...task,adminCancellationData:{...task.adminCancellationData,conferenceData:blockedReview}},blockedReview,stamp);
+assert.equal(blockedList.find(p=>p.id==='review-pending:block:11')?.status,'pendente','Bloqueio ativo ainda requer regularização mesmo depois de conferido');
+assert.equal(blockedList.find(p=>p.id==='review-pending:consultation:client-blocks')?.status,'pendente','Resultado de consulta com pendência deve permanecer na lista');
 const validReturn={...task,adminCancellationData:{...task.adminCancellationData,hadCartorioNotification:true,cartorioReturnDate:'2026-11-15',cartorioStatus:'Notificado e constituído em mora'}} as ProcessTask;
 assert.equal(synchronizeReviewPendings(validReturn,review,stamp).find(p=>p.id==='review-pending:doc:doc-10'),undefined,'Retorno válido conferido não vira pendência');
 
