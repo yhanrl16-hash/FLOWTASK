@@ -1,8 +1,7 @@
 import {taskNameWithSale} from '../utils/processIdentity';
 import {inspectionDeadlineApplies} from '../utils/processCompletion';
-import React, {useEffect,useState} from 'react';
+import React, {useState} from 'react';
 import {DashboardWindowLayout} from './DashboardWindowLayout';
-import {loadDashboardGroupOrder,saveDashboardGroupOrder,moveDashboardGroup as reorderDashboardGroup,type DashboardGroupId} from '../utils/dashboardGroupOrder';
 import {DashboardCardColorEditor} from './DashboardCardColorEditor';
 import {loadDashboardCardColors,saveDashboardCardColors,bestCardTextColor} from '../utils/dashboardCardColors';
 import type {DashboardCardColors,DashboardCardId} from '../utils/dashboardCardColors';
@@ -62,11 +61,6 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
   currentUserId='',
   isDashboardAdmin=false,
 }) => {
-  const [dashboardGroupOrder,setDashboardGroupOrder]=useState<DashboardGroupId[]>(()=>loadDashboardGroupOrder(currentUserId));
-  const [loadedDashboardUser,setLoadedDashboardUser]=useState(currentUserId);
-  useEffect(()=>{if(loadedDashboardUser!==currentUserId){setDashboardGroupOrder(loadDashboardGroupOrder(currentUserId));setLoadedDashboardUser(currentUserId);}},[currentUserId,loadedDashboardUser]);
-  useEffect(()=>{if(loadedDashboardUser===currentUserId)saveDashboardGroupOrder(currentUserId,dashboardGroupOrder);},[currentUserId,loadedDashboardUser,dashboardGroupOrder]);
-  const moveDashboardGroup=(group:DashboardGroupId,direction:-1|1)=>{if(!isDashboardAdmin)return;setDashboardGroupOrder(current=>reorderDashboardGroup(current,group,direction));};
   const dashboardRootRef=React.useRef<HTMLDivElement>(null);
   const [showMoveControls,setShowMoveControls]=useState(true);
   const [period,setPeriod] = useState<'week'|'month'|'year'>('month');
@@ -553,7 +547,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
 
       <div className="flex flex-col gap-6" aria-label="Grupos reorganizáveis do Dashboard">
       {/* PAINEL DE CATEGORIAS E VALORES FINANCEIROS */}
-      <div data-dashboard-group="categories" style={{order:dashboardGroupOrder.indexOf('categories')}} className="ft-theme-panel bg-white border border-slate-200 rounded-2xl p-5 shadow-xs space-y-4">
+      <div data-dashboard-group="categories" className="ft-theme-panel bg-white border border-slate-200 rounded-2xl p-5 shadow-xs space-y-4">
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
           <div>
             <h2 className="text-sm font-bold text-slate-800 uppercase tracking-wider flex items-center gap-2">
@@ -564,7 +558,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
               Classificação por Distrato Unilateral, Bilateral ou Acordo Jurídico com cálculo consolidado.
             </p>
           </div>
-          <div className="flex items-center gap-2"><span className="text-xs text-indigo-700 bg-indigo-50 border border-indigo-200 px-2.5 py-1 rounded-lg font-bold">3 Categorias Regulamentadas</span><div className="flex gap-1"><button type="button" aria-label="Mover categorias e valores para cima" disabled={!isDashboardAdmin||dashboardGroupOrder.indexOf('categories')===0} onClick={()=>moveDashboardGroup('categories',-1)} className="rounded-md border px-2 py-1 text-xs">↑</button><button type="button" aria-label="Mover categorias e valores para baixo" disabled={!isDashboardAdmin||dashboardGroupOrder.indexOf('categories')===dashboardGroupOrder.length-1} onClick={()=>moveDashboardGroup('categories',1)} className="rounded-md border px-2 py-1 text-xs">↓</button></div></div>
+          <div className="flex items-center gap-2"><span className="text-xs text-indigo-700 bg-indigo-50 border border-indigo-200 px-2.5 py-1 rounded-lg font-bold">3 Categorias Regulamentadas</span></div>
         </div>
 
         <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
@@ -658,7 +652,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
         </div>
       </div>
 
-      <section data-dashboard-group="status" style={{order:dashboardGroupOrder.indexOf('status')}} aria-label="Indicadores de processos" className="space-y-3"><div className="flex items-center justify-between"><h2 className="text-sm font-bold uppercase tracking-wider text-slate-800">Indicadores de processos</h2><div className="flex gap-1"><button type="button" aria-label="Mover indicadores de processos para cima" disabled={!isDashboardAdmin||dashboardGroupOrder.indexOf('status')===0} onClick={()=>moveDashboardGroup('status',-1)} className="rounded-md border px-2 py-1 text-xs">↑</button><button type="button" aria-label="Mover indicadores de processos para baixo" disabled={!isDashboardAdmin||dashboardGroupOrder.indexOf('status')===dashboardGroupOrder.length-1} onClick={()=>moveDashboardGroup('status',1)} className="rounded-md border px-2 py-1 text-xs">↓</button></div></div><div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-7 gap-3">
+      <section data-dashboard-group="status" aria-label="Indicadores de processos" className="space-y-3"><h2 className="text-sm font-bold uppercase tracking-wider text-slate-800">Indicadores de processos</h2><div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-7 gap-3">
         <div
           onClick={() => onNavigateToFilter('all', '')}
           {...cardColorProps('status-total')}
