@@ -849,13 +849,18 @@ export const ProcessDetailModal: React.FC<ProcessDetailModalProps> = ({
 
   const handleUpdateAdminCancellation = (
     adminCancellationData: AdministrativeCancellationData,
-    updatedTaskPartial?: Partial<ProcessTask>
+    updatedTaskPartial?: Partial<ProcessTask>,
+    savedFromReview = false
   ) => {
     const updatedTask: ProcessTask = {
       ...task,
       ...updatedTaskPartial,
       adminCancellationData,
-      ...(adminCancellationData.conferenceData?{pendings:synchronizeReviewPendings({...task,adminCancellationData},adminCancellationData.conferenceData)}:{}),
+      // Somente o salvamento confirmado da aba Revisão pode criar, concluir ou
+      // dispensar pendências do checklist. Salvar ADM não gera pendências.
+      ...(savedFromReview&&adminCancellationData.conferenceData
+        ?{pendings:synchronizeReviewPendings({...task,adminCancellationData},adminCancellationData.conferenceData)}
+        :{}),
       auditLogs: [
         recordAudit(
           'Dados Administrativos Atualizados',
