@@ -60,7 +60,7 @@ assert.equal((app.match(/enableArchiveReport/g)||[]).length,1,'A opção consoli
 assert.ok(archivePanel.includes("scope==='selected'?visibleSelection:filteredTasks"),'Respeitar filtros e seleções visíveis');
 assert.ok(archivePanel.includes('Gerar relatório do Arquivo (PDF)'));
 assert.ok(archivePanel.includes('Relatório dos selecionados'));
-assert.ok(archivePanel.includes('const canSelect=Boolean(onForwardProcesses||onBulkStageAdvance||enableArchiveReport)'));
+assert.ok(archivePanel.includes('const canSelect=Boolean(onForwardProcesses||onBulkStageAdvance||enableArchiveReport||enableApprovalSummary)'));
 assert.ok(archivePanel.includes("disabled={filteredTasks.length===0}"));
 assert.ok(archivePanel.includes("disabled={visibleSelection.length===0}"));
 console.log('Relatório consolidado do Arquivo: PDF válido, filtros e seleção, estados distintos, datas, privacidade e paginação OK.');
