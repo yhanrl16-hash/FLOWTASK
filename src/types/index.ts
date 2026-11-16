@@ -512,6 +512,8 @@ export interface ProcessTask {
   department: string;
   priority: Priority;
   openedAt: string;
+  /** Data de geração do processo; referência oficial do cálculo proporcional do IPTU. */
+  processCalculationDate?: string;
   expectedEndAt: string;
   description: string;
   notes?: string;
