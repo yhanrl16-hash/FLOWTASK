@@ -490,7 +490,16 @@ export const CancelamentoAdminTab: React.FC<CancelamentoAdminTabProps> = ({
   const handleToggleDocNotApplicable = (id: string) => {
     if (!canEdit) return;
     setConferenceDocs((prev) =>
-      prev.map((d) => (d.id === id ? { ...d, notApplicable: !d.notApplicable } : d))
+      prev.map((d) => {
+        if (d.id !== id) return d;
+        const willBeNotApplicable = !d.notApplicable;
+        return {
+          ...d,
+          notApplicable: willBeNotApplicable,
+          // Um documento dispensado não pode permanecer simultaneamente como conferido.
+          checked: willBeNotApplicable ? false : d.checked,
+        };
+      })
     );
   };
 
@@ -1040,7 +1049,7 @@ export const CancelamentoAdminTab: React.FC<CancelamentoAdminTabProps> = ({
                               </span>
                             )}
 
-                            {doc.applicableCondition && canEdit && (
+                            {canEdit && (
                               <button
                                 type="button"
                                 onClick={() => handleToggleDocNotApplicable(doc.id)}
@@ -1050,7 +1059,7 @@ export const CancelamentoAdminTab: React.FC<CancelamentoAdminTabProps> = ({
                                     : 'text-slate-500 hover:text-slate-800 hover:bg-slate-100'
                                 }`}
                               >
-                                {isNotApp ? 'Desmarcar N/A (Tornar Obrigatório)' : 'Dispensar (Não aplicável)'}
+                                {isNotApp ? 'Tornar obrigatório' : 'Dispensar documento'}
                               </button>
                             )}
                           </div>
