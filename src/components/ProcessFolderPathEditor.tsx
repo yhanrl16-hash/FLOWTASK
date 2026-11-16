@@ -4,21 +4,32 @@ import {useAccess} from './AccessGate';
 import {canEditProcess} from '../services/accessPolicy';
 
 const PATH_KEY='CAMINHO DO PROCESSO';
+const COMMENT_PREFIX='Caminho do processo: ';
 
 export function ProcessFolderPathEditor({task,onUpdateTask}:{task:ProcessTask;onUpdateTask:(task:ProcessTask)=>boolean|void}){
  const {profile}=useAccess();
- const [path,setPath]=useState(task.customFields?.[PATH_KEY]||'');
+ const savedPath=()=>task.comments?.find(comment=>comment.content.startsWith(COMMENT_PREFIX))?.content.slice(COMMENT_PREFIX.length)||task.customFields?.[PATH_KEY]||'';
+ const [path,setPath]=useState(savedPath());
  const [message,setMessage]=useState('');
  const [busy,setBusy]=useState(false);
- useEffect(()=>{setPath(task.customFields?.[PATH_KEY]||'');setMessage('');},[task.id,task.customFields?.[PATH_KEY]]);
+ useEffect(()=>{setPath(savedPath());setMessage('');},[task.id,task.customFields?.[PATH_KEY],task.comments]);
  const save=()=>{
   if(!canEditProcess(profile)||busy)return;
   const value=path.trim();
   setBusy(true);setMessage('');
-  const previous=task.customFields?.[PATH_KEY]||'';
+  const previous=savedPath();
   const stamp=new Date().toISOString();
+  const existingPathComment=task.comments?.find(comment=>comment.content.startsWith(COMMENT_PREFIX));
+  const pathComment={
+   id:existingPathComment?.id||'comm-folder-path-'+Date.now(),
+   authorName:profile?.name||'Usuário',authorId:profile?.id,authorRole:profile?.role||'Usuário',
+   content:COMMENT_PREFIX+value,createdAt:stamp,isResolved:false
+  };
   const updated:ProcessTask={
    ...task,
+   comments:existingPathComment
+    ?task.comments.map(comment=>comment.id===existingPathComment.id?pathComment:comment)
+    :[pathComment,...(task.comments||[])],
    customFields:{...(task.customFields||{}),[PATH_KEY]:value},
    customFieldLabels:{...(task.customFieldLabels||{}),[PATH_KEY]:'Caminho do processo'},
    auditLogs:[{
