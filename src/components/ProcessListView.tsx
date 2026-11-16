@@ -130,7 +130,7 @@ export const ProcessListView: React.FC<ProcessListViewProps> = ({
     const stop=()=>{window.removeEventListener('pointermove',move);window.removeEventListener('pointerup',stop);window.removeEventListener('pointercancel',stop);document.body.style.cursor='';document.body.style.userSelect='';dragCleanup.current=null;};
     window.addEventListener('pointermove',move);window.addEventListener('pointerup',stop);window.addEventListener('pointercancel',stop);document.body.style.cursor='col-resize';document.body.style.userSelect='none';dragCleanup.current=stop;
   };
-  const canSelect=Boolean(onForwardProcesses||onBulkStageAdvance||enableArchiveReport);
+  const canSelect=Boolean(onForwardProcesses||onBulkStageAdvance||enableArchiveReport||enableApprovalSummary);
   const totalTableWidth=TABLE_COLS.reduce((n,c)=>n+widths[c.id],canSelect?48:0);
   const renderHead=(c:(typeof TABLE_COLS)[number])=><th key={c.id} className="relative px-3 py-3" scope="col" title={c.label}>
    <span className="block truncate pr-2">{c.label}</span>
@@ -326,12 +326,19 @@ export const ProcessListView: React.FC<ProcessListViewProps> = ({
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div>
             <h2 className="text-base font-bold text-white">Resumo dos Processos Aguardando Aprovação</h2>
-            <p className="text-xs text-slate-200">Todos os {new Set(tasks.map(t=>t.id)).size} processos desta aba, mesmo com filtros de visualização. Sem valores financeiros.</p>
+            <p className="text-xs text-slate-200">{selectedVisibleProcesses(filteredTasks,selectedIds).length} processo(s) selecionado(s) para o resumo. Marque os processos na tabela ou no Kanban; a seleção respeita os filtros atuais.</p>
           </div>
-          <button type="button" disabled={!tasks.length} onClick={()=>{
-            setApprovalSummaryText(generateApprovalProcessesSummary(tasks));
-            setApprovalSummaryOpen(true);setApprovalCopyStatus('');
-          }} className="rounded-lg bg-cyan-400 px-4 py-2 text-sm font-bold text-slate-950 hover:bg-cyan-300 disabled:opacity-50">Gerar resumo de todos</button>
+          <div className="flex flex-wrap items-center gap-2">
+            <button type="button" disabled={!filteredTasks.length} onClick={()=>setSelectedIds(old=>Array.from(new Set([...old,...filteredTasks.map(task=>task.id)])))}
+              className="rounded-lg border border-cyan-200 px-3 py-2 text-xs font-bold text-white hover:bg-slate-800 disabled:opacity-50">Selecionar todos visíveis</button>
+            <button type="button" disabled={!selectedIds.length} onClick={()=>setSelectedIds([])}
+              className="rounded-lg border border-slate-400 px-3 py-2 text-xs font-bold text-white hover:bg-slate-800 disabled:opacity-50">Limpar seleção</button>
+            <button type="button" disabled={!selectedVisibleProcesses(filteredTasks,selectedIds).length} onClick={()=>{
+              const chosen=selectedVisibleProcesses(filteredTasks,selectedIds);
+              setApprovalSummaryText(generateApprovalProcessesSummary(chosen));
+              setApprovalSummaryOpen(true);setApprovalCopyStatus('');
+            }} className="rounded-lg bg-cyan-400 px-4 py-2 text-sm font-bold text-slate-950 hover:bg-cyan-300 disabled:opacity-50">Gerar resumo dos selecionados</button>
+          </div>
         </div>
         {approvalSummaryOpen&&<div className="space-y-2">
           <label htmlFor="ft-approval-summary-text" className="block text-xs font-semibold text-white">Texto consolidado — edite antes de copiar, se necessário. A edição não altera os processos.</label>
