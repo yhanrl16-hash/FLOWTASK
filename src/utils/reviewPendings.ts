@@ -1,0 +1,96 @@
+import type {AdminConferenceData,PendingItem,ProcessTask} from '../types';
+
+/** Os IDs estáveis mantêm cada exigência de revisão ligada a uma só pendência. */
+const pendingId=(kind:'doc'|'rule'|'block'|'consultation',id:string)=>
+  'review-pending:'+kind+':'+encodeURIComponent(id);
+
+type Requirement={id:string;description:string;done:boolean;waived:boolean;notes?:string};
+
+/** Todas as obrigações registradas na revisão, inclusive bloqueios e consulta. */
+export function getReviewRequirements(
+  task:Pick<ProcessTask,'category'|'adminCancellationData'>,
+  conference:AdminConferenceData,
+):Requirement[]{
+  const admin=task.adminCancellationData;
+  const cartorioReturned=Boolean(admin?.hadCartorioNotification&&admin.cartorioReturnDate&&
+    admin.cartorioStatus?.trim()&&admin.cartorioStatus!=='Aguardando Cumprimento');
+  return [
+    ...(conference.documents||[]).map(doc=>({
+      id:pendingId('doc',doc.id),
+      description:'Revisão — Documento: '+doc.name,
+      done:Boolean(doc.checked&&(doc.id!=='doc-10'||cartorioReturned)),
+      waived:Boolean(doc.notApplicable),
+      notes:doc.notes,
+    })),
+    ...(conference.rules||[])
+      .filter(rule=>task.category!=='Distrato Bilateral'||rule.ruleCategory!=='vistoria')
+      .map(rule=>({
+        id:pendingId('rule',rule.id),
+        description:'Revisão — Conferência: '+rule.title,
+        done:Boolean(rule.checked),
+        waived:Boolean(rule.notApplicable),
+        notes:rule.notes,
+      })),
+    {id:pendingId('consultation','client-blocks'),
+      description:'Revisão — Realizar e registrar a consulta cadastral de bloqueios do cliente',
+      done:Boolean(conference.hasClientBlockChecked&&conference.consultationResult?.trim()),
+      waived:false},
+    ...(conference.clientBlocks||[]).map(block=>({
+      id:pendingId('block',block.code),
+      description:'Revisão — Bloqueio: '+block.label,
+      done:Boolean(block.checked),
+      waived:Boolean(block.notApplicable),
+      notes:block.notes,
+    })),
+  ];
+}
+
+/** Não recria pendências concluídas, não duplica e retira dispensadas da lista ativa. */
+export function synchronizeReviewPendings(
+  task:ProcessTask,conference:AdminConferenceData,
+  now=new Date().toISOString()
+):PendingItem[]{
+  const existing=task.pendings||[];
+  const saved=new Map(existing.map(item=>[item.id,item]));
+  const idSet=new Set<string>();
+  const mapped:PendingItem[]=[];
+  const deadline=task.currentStageDeadlineAt&&Number.isFinite(Date.parse(task.currentStageDeadlineAt))
+    ?task.currentStageDeadlineAt
+    :new Date(Date.parse(now)+48*60*60*1000).toISOString();
+  for(const requirement of getReviewRequirements(task,conference)){
+    idSet.add(requirement.id);
+    const prior=saved.get(requirement.id);
+    if(!prior&&(requirement.done||requirement.waived))continue;
+    const status=requirement.waived?'cancelada':requirement.done?'concluida':
+      !prior||prior.status==='cancelada'?'pendente':prior.status;
+    mapped.push({
+      ...(prior||{
+        id:requirement.id,
+        description:requirement.description,
+        assignee:task.currentAssignee||'A definir',
+        createdAt:now,
+        deadline,
+        stageId:task.currentStageId,
+        stageName:'Revisão',
+      }),
+      description:requirement.description,
+      status,
+      completedAt:status==='concluida'?(prior?.completedAt||now):undefined,
+      notes:requirement.notes||prior?.notes,
+    });
+  }
+  // Se uma regra deixou de se aplicar (ex.: distrato bilateral sem vistoria),
+  // a pendência anterior é cancelada, preservando o registro para auditoria.
+  return [
+    ...existing.filter(item=>!item.id.startsWith('review-pending:')),
+    ...mapped,
+    ...existing.filter(item=>item.id.startsWith('review-pending:')&&!idSet.has(item.id))
+      .map(item=>({...item,status:'cancelada' as const,completedAt:undefined})),
+  ];
+}
+
+/** Também exibe pendências de revisões antigas antes de sua primeira gravação na versão nova. */
+export function pendingsWithSavedReview(task:ProcessTask):PendingItem[]{
+ const conference=task.adminCancellationData?.conferenceData;
+ return conference?synchronizeReviewPendings(task,conference):task.pendings||[];
+}
