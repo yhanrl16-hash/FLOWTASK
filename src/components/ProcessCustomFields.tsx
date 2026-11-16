@@ -45,7 +45,7 @@ export function ProcessCustomFields({fields,labels,processType,onSaveField,onOpe
   </div>;
  };
  return <section className="space-y-4" aria-label={'Todos os campos adicionais do cadastro: '+repairTextEncoding(processType)}>
-  <h4 className="text-xs font-bold uppercase tracking-wide text-slate-600">Demais informações do cadastro</h4>
+  <h4 className="text-xs font-bold uppercase tracking-wide text-slate-600">Informações Específicas do Tipo de Processo ({repairTextEncoding(processType)})</h4>
   <div className="grid grid-cols-1 gap-x-8 gap-y-5 sm:grid-cols-2">
    {quadra&&lote&&<div className="min-w-0 border-b border-slate-200/80 pb-3">
     <span className="text-[11px] font-bold uppercase tracking-wide text-slate-500">Identificação do imóvel</span>
