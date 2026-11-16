@@ -395,7 +395,13 @@ export const CancelamentoAdminTab: React.FC<CancelamentoAdminTabProps> = ({
   });
 
   const [resolvedPendingIds,setResolvedPendingIds]=useSessionDraftState<string[]>(
-    userId,draftScope,'resolvedPendingIds',initial.conferenceData?.resolvedPendingIds||[]
+    userId,draftScope,'resolvedPendingIds',()=>[
+      ...new Set([
+        ...(initial.conferenceData?.resolvedPendingIds||[]),
+        ...(task.pendings||[]).filter(p=>p.id.startsWith('review-pending:')&&p.status==='concluida'&&
+          !(initial.conferenceData?.reopenedPendingIds||[]).includes(p.id)).map(p=>p.id),
+      ]),
+    ]
   );
   const [reopenedPendingIds,setReopenedPendingIds]=useSessionDraftState<string[]>(
     userId,draftScope,'reopenedPendingIds',initial.conferenceData?.reopenedPendingIds||[]
@@ -473,8 +479,9 @@ export const CancelamentoAdminTab: React.FC<CancelamentoAdminTabProps> = ({
   // Evita declarar "conforme" na ausência de comprovação.
   const isConferenceFullyVerified = conferenceDocs.every(doc=>isDocumentConforme(doc)||doc.notApplicable)
     &&conferenceRules.every(rule=>rule.checked||rule.notApplicable)
-    &&clientBlocks.every(block=>block.checked||block.notApplicable)
-    &&Boolean(hasClientBlockChecked&&consultationResult.trim());
+    &&clientBlocks.every(block=>block.notApplicable||(block.checked&&block.status!=='bloqueado'))
+    &&Boolean(hasClientBlockChecked&&consultationResult.trim()&&
+      !/pend[eê]ncia|bloqueio identificado/i.test(consultationResult));
 
   // Cálculo proporcional do IPTU (Considerando 01/01 do ano vigente e data de cálculo fornecida)
   const datePropCalc = optionalIptuPeriod(calculationDate, iptuBase, iptuRate, iptuStartDate, allowedCostItems(iptuRevenueItems,task.category),iptuDivisor,saleDate);
@@ -918,7 +925,7 @@ export const CancelamentoAdminTab: React.FC<CancelamentoAdminTabProps> = ({
                 {isConferenceFullyCompleted ? (
                   <span className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-extrabold bg-emerald-100 text-emerald-800 border border-emerald-300 shadow-2xs">
                     <CheckCircle2 className="w-4 h-4 text-emerald-600" />
-                    CONFORME (100% AUDITADO)
+                    {isConferenceFullyVerified?'CONFORME (100% AUDITADO)':'PENDÊNCIAS ENCERRADAS — COM RESSALVAS'}
                   </span>
                 ) : (
                   <span className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-bold bg-amber-100 text-amber-800 border border-amber-300 shadow-2xs">
