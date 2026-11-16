@@ -20,7 +20,7 @@ export function processFieldGroup(label:string):ProcessFieldGroup{
  if(n==='QUADRA')return 'quadra';
  if(n==='LOTE')return 'lote';
  if(/^(EMPRESA|EMPRESA SPE|SPE INCORPORADORA|INCORPORADORA)$/.test(n))return 'company';
- if(/^COD(?:IGO)? EMPRESA(?: 2)?$/.test(n))return 'companyCode';
+ if(/^COD(?:IGO)? EMPRESA ?2?$/.test(n))return 'companyCode';
  if(/^(VENDA|NUMERO DA VENDA|NUMERO VENDA)$/.test(n))return 'sale';
  if(/^CHAVE$/.test(n))return 'key';
  if(/^CIDADE DA (EMPRESA|OBRA)$/.test(n))return 'city';
