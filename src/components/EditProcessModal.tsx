@@ -317,7 +317,7 @@ export const EditProcessModal: React.FC<EditProcessModalProps> = ({
   const [iptuOriginalPeriodAmount,setIptuOriginalPeriodAmount]=useSessionDraftState<number|undefined>(currentUser.id,draftScope,'iptuOriginalPeriodAmount',initAdmin.iptuOriginalPeriodAmount);
   const [iptuOriginalPeriodAsOf,setIptuOriginalPeriodAsOf]=useSessionDraftState<string>(currentUser.id,draftScope,'iptuOriginalPeriodAsOf',initAdmin.iptuOriginalPeriodAsOf||'');
   const [saleDate,setSaleDate]=useSessionDraftState<string>(currentUser.id,draftScope,'saleDate',normalizeSaleDate(task.adminCancellationData?.saleDate || task.customFields?.['Data da venda']));
-  const [calculationDate, setCalculationDate] = useSessionDraftState<string>(currentUser.id,draftScope,'calculationDate',initAdmin.calculationDate || '');
+  const [calculationDate, setCalculationDate] = useSessionDraftState<string>(currentUser.id,draftScope,'calculationDate',task.processCalculationDate || initAdmin.calculationDate || safeIsoSlice(task.openedAt));
   const [iptuStartDate, setIptuStartDate] = useSessionDraftState<string>(currentUser.id,draftScope,'iptuStartDate',initAdmin.iptuStartDate || '');
   const [iptuRevenueItems, setIptuRevenueItems] = useSessionDraftState<AnnualRevenue[]>(currentUser.id,draftScope,'iptuRevenueItems',initAdmin.iptuRevenueItems || []);
   const [costRevenueItems, setCostRevenueItems] = useSessionDraftState<AdditionalRevenue[]>(currentUser.id,draftScope,'costRevenueItems',initAdmin.costRevenueItems || []);
@@ -613,6 +613,7 @@ export const EditProcessModal: React.FC<EditProcessModalProps> = ({
       department,
       priority,
       openedAt: openedAt ? new Date(openedAt).toISOString() : task.openedAt,
+      processCalculationDate: calculationDate || task.processCalculationDate || safeIsoSlice(task.openedAt),
       expectedEndAt: expectedEndAt ? new Date(expectedEndAt).toISOString() : task.expectedEndAt,
       description: description.trim(),
       notes: notes.trim() || undefined,
@@ -827,6 +828,12 @@ export const EditProcessModal: React.FC<EditProcessModalProps> = ({
                     className="w-full text-xs p-2.5 bg-slate-50 font-mono font-bold text-indigo-700 border border-slate-300 rounded-lg"
                     required
                   />
+                </div>
+
+                <div>
+                  <label className="block text-[11px] font-bold text-slate-700 mb-1">Data de Cálculo/Processo</label>
+                  <input type="date" value={calculationDate} onChange={e=>setCalculationDate(e.target.value)} className="w-full text-xs p-2.5 bg-slate-50 border border-slate-300 rounded-lg font-semibold"/>
+                  <p className="mt-1 text-[10px] text-slate-500">Data de geração do processo e referência do cálculo proporcional do IPTU.</p>
                 </div>
 
                 <div>
