@@ -1,6 +1,7 @@
 import {standardTaskName,taskNameWithSale} from '../utils/processIdentity';
 import {findDuplicateReviewPairs} from '../utils/processDuplicateReview';
 import {generateApprovalProcessesSummary} from '../utils/approvalProcessSummary';
+import {filterArchiveSummaryProcesses,generateArchiveProcessesSummary} from '../utils/archiveProcessSummary';
 import {orderProcesses,PROCESS_ORDER_OPTIONS,type ProcessOrder} from '../utils/processOrder';
 import {inspectionDeadlineApplies} from '../utils/processCompletion';
 import {SearchableSelect} from './SearchableSelect';
@@ -73,6 +74,8 @@ interface ProcessListViewProps {
   enableArchiveReport?: boolean;
   /** Resumo textual de todos os processos da aba Aguardando Aprovação. */
   enableApprovalSummary?: boolean;
+  /** Resumo textual de processos encaminhados ou arquivados na aba Arquivo. */
+  enableArchiveSummary?: boolean;
   /** Ativado somente em Todos os Processos. */
   enableDuplicateReview?: boolean;
 }
@@ -97,6 +100,7 @@ export const ProcessListView: React.FC<ProcessListViewProps> = ({
   defaultFilter,
   enableArchiveReport=false,
   enableApprovalSummary=false,
+  enableArchiveSummary=false,
   enableDuplicateReview=false,
 }) => {
   const [identityBusy,setIdentityBusy]=useState(false),[identityMessage,setIdentityMessage]=useState('');
@@ -130,7 +134,7 @@ export const ProcessListView: React.FC<ProcessListViewProps> = ({
     const stop=()=>{window.removeEventListener('pointermove',move);window.removeEventListener('pointerup',stop);window.removeEventListener('pointercancel',stop);document.body.style.cursor='';document.body.style.userSelect='';dragCleanup.current=null;};
     window.addEventListener('pointermove',move);window.addEventListener('pointerup',stop);window.addEventListener('pointercancel',stop);document.body.style.cursor='col-resize';document.body.style.userSelect='none';dragCleanup.current=stop;
   };
-  const canSelect=Boolean(onForwardProcesses||onBulkStageAdvance||enableArchiveReport||enableApprovalSummary);
+  const canSelect=Boolean(onForwardProcesses||onBulkStageAdvance||enableArchiveReport||enableApprovalSummary||enableArchiveSummary);
   const totalTableWidth=TABLE_COLS.reduce((n,c)=>n+widths[c.id],canSelect?48:0);
   const renderHead=(c:(typeof TABLE_COLS)[number])=><th key={c.id} className="relative px-3 py-3" scope="col" title={c.label}>
    <span className="block truncate pr-2">{c.label}</span>
@@ -282,6 +286,13 @@ export const ProcessListView: React.FC<ProcessListViewProps> = ({
     task,name:standardTaskName(task).trim()
   })).filter(row=>row.name&&row.name!==row.task.taskName):[],[onRestoreNamesAll,tasks]);
   const visibleSelection=selectedVisibleProcesses(filteredTasks,selectedIds);
+  // O Arquivo unifica processos finalizados para navegação, mas o resumo de
+  // encaminhamentos não deve atribuir remessa a processos apenas concluídos.
+  const summaryAll=enableArchiveSummary?filterArchiveSummaryProcesses(tasks,stages):tasks;
+  const summaryVisible=enableArchiveSummary?filterArchiveSummaryProcesses(filteredTasks,stages):filteredTasks;
+  const summarySelected=enableArchiveSummary?filterArchiveSummaryProcesses(visibleSelection,stages):visibleSelection;
+  const generateTextSummary=(rows:ProcessTask[])=>enableArchiveSummary
+    ?generateArchiveProcessesSummary(rows,stages):generateApprovalProcessesSummary(rows);
   const generateArchiveReport=(scope:ArchiveReportScope)=>{
     const candidates=scope==='selected'?visibleSelection:filteredTasks;
     if(!candidates.length){setArchiveReportStatus('Nenhum processo disponível para o relatório.');return;}
@@ -322,31 +333,30 @@ export const ProcessListView: React.FC<ProcessListViewProps> = ({
           </div>
         </div>}
       </section>}
-      {enableApprovalSummary&&<section className="rounded-xl border border-cyan-400 bg-slate-900 p-4 text-white space-y-3" aria-label="Resumo textual de processos aguardando aprovação">
+      {(enableApprovalSummary||enableArchiveSummary)&&<section className="rounded-xl border border-cyan-400 bg-slate-900 p-4 text-white space-y-3" aria-label={enableArchiveSummary?'Resumo textual de processos encaminhados para o arquivo':'Resumo textual de processos aguardando aprovação'}>
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div>
-            <h2 className="text-base font-bold text-white">Resumo dos Processos Aguardando Aprovação</h2>
-            <p className="text-xs text-slate-200">{selectedVisibleProcesses(filteredTasks,selectedIds).length} processo(s) selecionado(s) para o resumo. Marque os processos na tabela ou no Kanban; a seleção respeita os filtros atuais.</p>
+            <h2 className="text-base font-bold text-white">{enableArchiveSummary?'Resumo dos Processos Encaminhados para o Arquivo':'Resumo dos Processos Aguardando Aprovação'}</h2>
+            <p className="text-xs text-slate-200">{summarySelected.length} processo(s) selecionado(s) para o resumo. Marque os processos na tabela ou no Kanban; a seleção respeita os filtros atuais.{enableArchiveSummary?' Somente processos encaminhados ao Arquivo, arquivados ou na etapa do Arquivo são incluídos; processos apenas finalizados não são tratados como encaminhados.':''}</p>
           </div>
           <div className="flex flex-wrap items-center gap-2">
-            <button type="button" disabled={!filteredTasks.length} onClick={()=>setSelectedIds(old=>Array.from(new Set([...old,...filteredTasks.map(task=>task.id)])))}
+            <button type="button" disabled={!summaryVisible.length} onClick={()=>setSelectedIds(old=>Array.from(new Set([...old,...summaryVisible.map(task=>task.id)])))}
               className="rounded-lg border border-cyan-200 px-3 py-2 text-xs font-bold text-white hover:bg-slate-800 disabled:opacity-50">Selecionar todos visíveis</button>
             <button type="button" disabled={!selectedIds.length} onClick={()=>setSelectedIds([])}
               className="rounded-lg border border-slate-400 px-3 py-2 text-xs font-bold text-white hover:bg-slate-800 disabled:opacity-50">Limpar seleção</button>
-            <button type="button" disabled={!tasks.length} onClick={()=>{
-              setApprovalSummaryText(generateApprovalProcessesSummary(tasks));
+            <button type="button" disabled={!summaryAll.length} onClick={()=>{
+              setApprovalSummaryText(generateTextSummary(summaryAll));
               setApprovalSummaryOpen(true);setApprovalCopyStatus('');
             }} className="rounded-lg border border-cyan-200 px-3 py-2 text-xs font-bold text-white hover:bg-slate-800 disabled:opacity-50">Gerar resumo de todos</button>
-            <button type="button" disabled={!selectedVisibleProcesses(filteredTasks,selectedIds).length} onClick={()=>{
-              const chosen=selectedVisibleProcesses(filteredTasks,selectedIds);
-              setApprovalSummaryText(generateApprovalProcessesSummary(chosen));
+            <button type="button" disabled={!summarySelected.length} onClick={()=>{
+              setApprovalSummaryText(generateTextSummary(summarySelected));
               setApprovalSummaryOpen(true);setApprovalCopyStatus('');
             }} className="rounded-lg bg-cyan-400 px-4 py-2 text-sm font-bold text-slate-950 hover:bg-cyan-300 disabled:opacity-50">Gerar resumo dos selecionados</button>
           </div>
         </div>
         {approvalSummaryOpen&&<div className="space-y-2">
-          <label htmlFor="ft-approval-summary-text" className="block text-xs font-semibold text-white">Texto consolidado — edite antes de copiar, se necessário. A edição não altera os processos.</label>
-          <textarea id="ft-approval-summary-text" aria-label="Resumo textual de todos os processos aguardando aprovação" value={approvalSummaryText} onChange={e=>setApprovalSummaryText(e.target.value)}
+          <label htmlFor={enableArchiveSummary?'ft-archive-summary-text':'ft-approval-summary-text'} className="block text-xs font-semibold text-white">Texto consolidado — edite antes de copiar, se necessário. A edição não altera os processos.</label>
+          <textarea id={enableArchiveSummary?'ft-archive-summary-text':'ft-approval-summary-text'} aria-label={enableArchiveSummary?'Resumo textual de processos encaminhados para o arquivo':'Resumo textual de todos os processos aguardando aprovação'} value={approvalSummaryText} onChange={e=>setApprovalSummaryText(e.target.value)}
             rows={Math.min(22,Math.max(8,approvalSummaryText.split('\n').length+1))} className="w-full rounded-lg border border-cyan-200 bg-white p-3 font-mono text-xs leading-relaxed text-slate-950" spellCheck={false}/>
           <div className="flex flex-wrap gap-2">
             <button type="button" disabled={!approvalSummaryText} onClick={async()=>{
