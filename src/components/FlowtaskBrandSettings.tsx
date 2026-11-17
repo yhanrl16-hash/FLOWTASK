@@ -1,3 +1,4 @@
+import {WindowGlobe} from './holograms/WindowGlobe';
 import React,{useEffect,useId,useRef,useState} from 'react';
 import {clearBrandImage,prepareBrandImage,readBrandImage,saveBrandImage} from '../utils/brandImage';
 import {FlowtaskBrandMark} from './FlowtaskBrandMark';
@@ -38,7 +39,8 @@ export function FlowtaskBrandSettings({onClose}:{onClose:()=>void}){
   catch(e){setError(e instanceof Error?e.message:'Não foi possível restaurar o ícone.');}
  };
  return <div className="fixed inset-0 z-[100] flex items-center justify-center bg-slate-950/75 px-4 py-6" role="presentation">
-  <section role="dialog" aria-modal="true" aria-labelledby="flowtask-brand-settings-title" aria-describedby="flowtask-brand-settings-description" className="max-h-[90vh] w-full max-w-md overflow-auto rounded-2xl bg-white p-5 shadow-2xl sm:p-6">
+  <section role="dialog" aria-modal="true" aria-labelledby="flowtask-brand-settings-title" aria-describedby="flowtask-brand-settings-description" className="ft-globe-shell max-h-[90vh] w-full max-w-md overflow-auto rounded-2xl bg-white p-5 shadow-2xl sm:p-6">
+   <WindowGlobe/>
    <div className="mb-4 flex items-start justify-between gap-3">
     <div>
      <h2 id="flowtask-brand-settings-title" className="text-lg font-bold text-blue-950">Personalizar ícone do FLOWTASK</h2>
