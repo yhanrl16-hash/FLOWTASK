@@ -65,6 +65,7 @@ interface ProcessListViewProps {
   onOpenTransfer: (task: ProcessTask) => void;
   onOpenEdit?: (task: ProcessTask) => void;
   onDeleteTask?: (taskId: string) => void;
+  onDeleteDuplicateTask?: (taskId:string, retainedId:string)=>Promise<void>;
   onOpenNewTask?: () => void;
   onOpenGoogleSheets?: () => void;
   onRestoreMockTasks?: () => void;
@@ -93,6 +94,7 @@ export const ProcessListView: React.FC<ProcessListViewProps> = ({
   onOpenTransfer,
   onOpenEdit,
   onDeleteTask,
+  onDeleteDuplicateTask,
   onOpenNewTask,
   onOpenGoogleSheets,
   onRestoreMockTasks,
@@ -143,6 +145,10 @@ export const ProcessListView: React.FC<ProcessListViewProps> = ({
 
   const [showAdvancedFilters, setShowAdvancedFilters] = useState(false);
   const [taskToDelete, setTaskToDelete] = useState<ProcessTask | null>(null);
+  const [duplicateDeletion,setDuplicateDeletion]=useState<{retainedId:string;retainedNumber:string}|null>(null);
+  const [deleteTyped,setDeleteTyped]=useState('');
+  const [deleteError,setDeleteError]=useState('');
+  const [deleteBusy,setDeleteBusy]=useState(false);
 
   const [searchQuery, setSearchQuery] = useState('');
   const [filterCategory, setFilterCategory] = useState<string>(
@@ -310,7 +316,7 @@ export const ProcessListView: React.FC<ProcessListViewProps> = ({
       {enableDuplicateReview&&<section aria-label="Revisão de possíveis processos duplicados" className="space-y-3 rounded-xl border border-amber-300 bg-white p-4 text-slate-900">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div><h2 className="text-base font-bold text-slate-950">Revisão de possíveis duplicidades</h2>
-           <p className="text-xs text-slate-700">Conferir todos os processos, independentemente dos filtros. Nenhum registro será excluído, mesclado ou alterado.</p></div>
+           <p className="text-xs text-slate-700">Conferir todos os processos, independentemente dos filtros. Exclusão individual disponível com confirmação e preservação do histórico.</p></div>
           <button type="button" onClick={()=>setDuplicateReviewOpen(value=>!value)}
            className="rounded-lg border border-amber-500 bg-amber-100 px-4 py-2 text-sm font-bold text-amber-950">
            {duplicateReviewOpen?'Ocultar revisão':'Revisar duplicidades'}
@@ -353,7 +359,20 @@ export const ProcessListView: React.FC<ProcessListViewProps> = ({
                   <p className="text-xs font-bold text-slate-950">{task.processNumber} — {task.clientName||'Titular não informado'} — {task.enterprise||task.loteamento||'Obra não informada'} — QD {task.quadra||'—'} / LT {task.lote||'—'}</p>
                   {preferred&&<p className="mt-1 text-xs font-extrabold text-emerald-900">Prioridade de preservação — histórico operacional mais consistente</p>}
                  </div>
-                 <button type="button" onClick={()=>onOpenTask(task)} className="rounded border border-blue-300 bg-white px-3 py-1 text-xs font-bold text-blue-900">Abrir processo</button>
+                 <div className="flex flex-wrap items-center gap-2">
+                  <button type="button" onClick={()=>onOpenTask(task)} className="rounded border border-blue-300 bg-white px-3 py-1 text-xs font-bold text-blue-900">Abrir processo</button>
+                  {preferred?<span className="rounded border border-emerald-300 bg-emerald-100 px-2 py-1 text-xs font-bold text-emerald-900">Preservar</span>:
+                   onDeleteDuplicateTask&&<button type="button"
+                    aria-label={'Excluir duplicado '+task.processNumber}
+                    onClick={()=>{
+                     const retained=position===0?pair.second:pair.first;
+                     setDuplicateDeletion({retainedId:retained.id,retainedNumber:retained.processNumber});
+                     setDeleteTyped('');setDeleteError('');setTaskToDelete(task);
+                    }}
+                    className="rounded border border-rose-400 bg-rose-50 px-3 py-1 text-xs font-bold text-rose-800 hover:bg-rose-100">
+                    Excluir duplicado
+                   </button>}
+                 </div>
                 </div>
                 <p className="text-xs font-semibold text-slate-800">Histórico de movimentações: {movement.score} pontos operacionais · {movement.categories} tipo(s) de evidência</p>
                 <p className="text-xs text-slate-800">{movement.reasons.length?movement.reasons.join(' · '):'Somente registros iniciais ou nenhuma movimentação comprovada'}</p>
@@ -1024,7 +1043,7 @@ export const ProcessListView: React.FC<ProcessListViewProps> = ({
                             </button>
                             {onDeleteTask && (
                               <button
-                                onClick={() => setTaskToDelete(task)}
+                                onClick={() => {setDuplicateDeletion(null);setDeleteTyped('');setDeleteError('');setTaskToDelete(task);}}
                                 className="p-1.5 text-rose-500 hover:text-rose-700 hover:bg-rose-50 rounded-md transition cursor-pointer"
                                 title="Excluir Processo"
                               >
@@ -1186,24 +1205,53 @@ export const ProcessListView: React.FC<ProcessListViewProps> = ({
               <strong className="font-mono text-indigo-700 font-bold">{taskToDelete.processNumber}</strong>{' '}
               ("{taskToDelete.taskName}")? Esta ação não pode ser desfeita.
             </p>
+            {duplicateDeletion&&<>
+              <p className="text-xs font-semibold text-emerald-800">
+                Processo que será preservado: {duplicateDeletion.retainedNumber}.
+              </p>
+              <p className="text-xs text-rose-700">
+                A exclusão depende da Auditoria Geral ativada para arquivar o histórico original no Firestore.
+              </p>
+              <label className="block text-xs font-semibold text-slate-900" htmlFor="confirm-duplicate-deletion">
+                Para confirmar, digite exatamente {taskToDelete.processNumber}:
+              </label>
+              <input id="confirm-duplicate-deletion" type="text" value={deleteTyped}
+                onChange={event=>setDeleteTyped(event.target.value)}
+                autoComplete="off" className="w-full rounded-lg border border-slate-400 px-3 py-2 text-xs text-slate-900" />
+              {deleteError&&<p role="alert" className="text-xs font-bold text-rose-800">{deleteError}</p>}
+            </>}
+            <p className="sr-only">
+            </p>
 
             <div className="flex items-center justify-end gap-2 pt-2">
               <button
                 type="button"
-                onClick={() => setTaskToDelete(null)}
+                disabled={deleteBusy}
+                onClick={() => {setTaskToDelete(null);setDuplicateDeletion(null);setDeleteTyped('');setDeleteError('');}}
                 className="px-3.5 py-2 text-xs font-semibold text-slate-600 hover:text-slate-900 cursor-pointer"
               >
                 Cancelar
               </button>
               <button
                 type="button"
-                onClick={() => {
-                  if (onDeleteTask && taskToDelete) {
-                    onDeleteTask(taskToDelete.id);
+                disabled={deleteBusy||Boolean(duplicateDeletion&&deleteTyped.trim()!==taskToDelete.processNumber)}
+                onClick={async () => {
+                  if(!taskToDelete)return;
+                  if(duplicateDeletion){
+                    if(!onDeleteDuplicateTask||deleteTyped.trim()!==taskToDelete.processNumber)return;
+                    setDeleteBusy(true);setDeleteError('');
+                    try{
+                      await onDeleteDuplicateTask(taskToDelete.id,duplicateDeletion.retainedId);
+                      setTaskToDelete(null);setDuplicateDeletion(null);setDeleteTyped('');
+                    }catch(error){
+                      setDeleteError(error instanceof Error?error.message:String(error));
+                    }finally{setDeleteBusy(false);}
+                  }else{
+                    onDeleteTask?.(taskToDelete.id);
+                    setTaskToDelete(null);
                   }
-                  setTaskToDelete(null);
                 }}
-                className="px-4 py-2 text-xs font-bold bg-rose-600 hover:bg-rose-700 text-white rounded-lg shadow-md cursor-pointer"
+                className="px-4 py-2 text-xs font-bold bg-rose-600 hover:bg-rose-700 text-white rounded-lg shadow-md cursor-pointer disabled:cursor-not-allowed disabled:opacity-50"
               >
                 Sim, Excluir Processo
               </button>
