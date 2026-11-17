@@ -1,6 +1,8 @@
 import {exitAccount} from '../services/accountAccess';
 import {auth} from '../services/googleAuth';
 import {usernameFromAuthEmail} from '../utils/usernameCredentials';
+import {clearExportFile} from '../utils/exportDownload';
+import type {ExportFile} from '../utils/exportDownload';
 import {UsernamePasswordModal} from './UsernamePasswordModal';
 import { OnlineUsersPanel } from './OnlineUsersPanel';
 import type { PresenceLocation } from '../utils/presenceLocation';
@@ -19,6 +21,7 @@ import {
   X,
   ExternalLink,
   FileSpreadsheet,
+  Download,
 } from 'lucide-react';
 import { User, NotificationItem, ProcessTask } from '../types';
 
@@ -27,6 +30,7 @@ interface NavbarProps {
   presenceLocation: PresenceLocation;
   users: User[];
   notifications: NotificationItem[];
+  exportFile?: ExportFile | null;
   onMarkNotificationAsRead: (id: string) => void;
   onClearAllNotifications: () => void;
   onOpenNewTask: () => void;
@@ -43,6 +47,7 @@ export const Navbar: React.FC<NavbarProps> = ({
   presenceLocation,
   users,
   notifications,
+  exportFile,
   onMarkNotificationAsRead,
   onClearAllNotifications,
   onOpenNewTask,
@@ -77,7 +82,10 @@ export const Navbar: React.FC<NavbarProps> = ({
     };
   }, [showNotifications]);
 
-  const unreadCount = notifications.filter((n) => !n.read).length;
+  // Avisos críticos permanecem visíveis e não podem ser marcados como
+  // resolvidos somente por um clique em "Marcar lidas".
+  const unreadCount = notifications.filter(n=>!n.read).length+(exportFile?1:0);
+  const acknowledgeableUnreadCount=notifications.filter(n=>!n.read&&!n.pinned).length;
 
   const filteredQuickTasks = searchQuery.trim()
     ? tasks.filter((t) => {
@@ -238,7 +246,7 @@ export const Navbar: React.FC<NavbarProps> = ({
                       <Bell className="w-4 h-4 text-indigo-600" />
                       <span className="ft-notification-heading text-sm font-bold text-slate-900">Alertas de SLA & Notificações</span>
                     </div>
-                    {unreadCount > 0 && (
+                    {acknowledgeableUnreadCount > 0 && (
                       <button
                         onClick={onClearAllNotifications}
                         className="ft-notification-link text-xs text-indigo-700 hover:text-indigo-900 font-medium cursor-pointer"
@@ -249,7 +257,33 @@ export const Navbar: React.FC<NavbarProps> = ({
                   </div>
 
                   <div className="max-h-80 overflow-y-auto divide-y divide-slate-100">
-                    {notifications.length === 0 ? (
+                    {exportFile && (
+                      <div className="ft-notification-item flex gap-3 bg-blue-50 p-3" role="status" aria-label="Relatório pronto para baixar">
+                        <Download className="mt-0.5 h-4 w-4 shrink-0 text-blue-700"/>
+                        <div className="min-w-0 flex-1 space-y-1.5 text-xs">
+                          <div className="flex items-center justify-between gap-2">
+                            <strong className="ft-notification-title text-blue-950">Relatório pronto</strong>
+                            <button type="button" aria-label="Fechar aviso de exportação" onClick={clearExportFile}
+                              className="ft-notification-read rounded p-1 hover:bg-blue-100"><X className="h-3.5 w-3.5"/></button>
+                          </div>
+                          <p className="ft-notification-message break-all">{exportFile.name}</p>
+                          <p className="ft-notification-message">Se o download não iniciou, utilize os links abaixo.</p>
+                          <div className="flex flex-wrap gap-3">
+                            <a href={exportFile.url} download={exportFile.name}
+                              className="ft-notification-link inline-flex items-center gap-1 font-bold">
+                              <Download className="h-3.5 w-3.5"/> Baixar arquivo
+                            </a>
+                            {exportFile.type==='application/pdf'&&(
+                              <a href={exportFile.url} target="_blank" rel="noopener noreferrer"
+                                className="ft-notification-link inline-flex items-center gap-1 font-bold">
+                                <ExternalLink className="h-3.5 w-3.5"/> Abrir PDF
+                              </a>
+                            )}
+                          </div>
+                        </div>
+                      </div>
+                    )}
+                    {notifications.length === 0&&!exportFile ? (
                       <div className="p-6 text-center text-sm text-slate-700">Nenhuma notificação no momento.</div>
                     ) : (
                       notifications.map((n) => {
@@ -278,7 +312,10 @@ export const Navbar: React.FC<NavbarProps> = ({
                                 <span className={`ft-notification-title font-semibold ${n.severity === 'error' ? 'text-rose-800' : 'text-slate-900'}`}>
                                   {n.title}
                                 </span>
-                                {!n.read && (
+                                {n.pinned ? (
+                                  <span title="Alerta ativo até a correção do problema"
+                                    className="ft-notification-active text-[10px] font-extrabold text-rose-800">Ativo</span>
+                                ) : !n.read && (
                                   <button
                                     onClick={() => onMarkNotificationAsRead(n.id)}
                                     className="ft-notification-read text-[10px] text-slate-600 hover:text-slate-900 cursor-pointer"

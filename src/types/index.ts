@@ -204,6 +204,8 @@ export interface NotificationItem {
   createdAt: string;
   read: boolean;
   severity: 'info' | 'warning' | 'error' | 'success';
+  /** Aviso operacional atual; não pode ser dispensado antes de resolver a causa. */
+  pinned?: boolean;
 }
 
 // ==========================================

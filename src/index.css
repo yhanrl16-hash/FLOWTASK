@@ -2729,3 +2729,23 @@ body { margin: 0; }
   color:#cbd5e1 !important;
   -webkit-text-fill-color:#cbd5e1 !important;
 }
+
+
+/* Contrato de contraste: incidentes ativos da Central nunca herdam cor
+   apagada do controle "Lida". Mantém fundo e textos da âncora UI-NOTIF. */
+.flowtask-app .ft-notification-panel .ft-notification-active {
+  color:#9f1239 !important;
+  -webkit-text-fill-color:#9f1239 !important;
+  background-color:#ffe4e6 !important;
+  border:1px solid #fda4af !important;
+  border-radius:9999px;
+  padding:2px 7px;
+}
+
+/* Mensagens de sincronização podem incluir caminhos técnicos longos
+   (ex.: adminCancellationData.conferenceData.documents). Não cortar detalhes. */
+.flowtask-app .ft-notification-panel .ft-notification-message {
+  overflow-wrap:anywhere;
+  word-break:break-word;
+  white-space:pre-wrap;
+}

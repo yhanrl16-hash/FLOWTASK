@@ -27,7 +27,9 @@ assert.ok(app.includes("applyProcessAssigneeRule(task,assigneeRulesReady?assigne
 assert.ok(app.includes("authorizeProcessAction(currentUser, 'approve')"), 'Permissão de etapa permanece obrigatória');
 assert.ok(app.includes("recordProcessAudit(task,'Mudança de Etapa'"), 'O registro de auditoria continua');
 assert.ok(app.includes('assigneeRoutingNote'), 'Falha de configuração deixa observação no histórico');
-assert.ok(app.includes('assigneeRulesUnavailable&&<div role="alert"'), 'Exibe o aviso');
+assert.ok(app.includes('assigneeUnavailable:assigneeRulesUnavailable'), 'Exibe o aviso pela Central de Notificações');
+assert.ok(app.includes('buildGlobalStatusNotices('), 'Os estados globais são encaminhados à Central');
+assert.ok(!app.includes('assigneeRulesUnavailable&&<div role="alert"'), 'Não duplicar o aviso na página');
 assert.ok(app.includes('assigneeRulesWarning={assigneeRulesUnavailable'), 'Envia o aviso ao modal');
 assert.ok(modal.includes('assigneeRulesWarning&&<p role="alert"'), 'Modal mostra aviso');
 assert.match(rules,/match \/flowtaskSettings\/processAssignees\s*\{\s*allow read: if active\(\);/,'A regra do repositório permite leitura para contas ativas');
