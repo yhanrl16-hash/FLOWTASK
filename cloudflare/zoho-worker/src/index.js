@@ -2,7 +2,7 @@
 // Secrets: ZOHO_CLIENT_ID, ZOHO_CLIENT_SECRET, ZOHO_TOKEN_ENCRYPTION_KEY,
 // ZOHO_REDIRECT_URI, ZOHO_APP_RETURN_URL. D1 binding: ZOHO_DB.
 const PROJECT = 'flowtask-81d5f';
-const WORKER_RELEASE = 'zoho-first-empty-row-2026-11-10-v3';
+const WORKER_RELEASE = 'zoho-link-audit-2026-11-17-v1';
 const ORIGIN = 'https://flowtask241.yhanrl16.workers.dev';
 const BASE = 'https://flowtask-zoho-api.yhanrl16.workers.dev';
 const REGIONS = {
@@ -222,6 +222,33 @@ async function api(request,env,path) {
     await fetch('https://'+conn.accounts_host+'/oauth/v2/revoke/token',{method:'POST',body:new URLSearchParams({token:refresh})});
    }catch{/* Local credential removal remains authoritative. */}
    return json({connected:false});
+ }
+ // Descoberta SOMENTE LEITURA para vincular pelo link, sem escolher uma aba arbitrária.
+ if(path==='/api/worksheets') {
+   let input;
+   try{input=await request.json();}catch{throw error(400,'Informe o link da planilha.');}
+   const resourceId=String(input?.resourceId||'').trim();
+   if(!/^[A-Za-z0-9_-]{8,128}$/.test(resourceId))throw error(400,'Identificador da planilha inválido.');
+   const conn=await env.ZOHO_DB.prepare('SELECT * FROM zoho_connections WHERE uid=?').bind(uid).first();
+   if(!conn||!REGIONS[conn.accounts_host])throw error(401,'Autorize sua conta Zoho antes de vincular a planilha.');
+   const token=await accessToken(env,uid,conn);
+   const response=await fetch('https://'+REGIONS[conn.accounts_host]+'/api/v2/'+encodeURIComponent(resourceId),{
+     method:'POST',
+     headers:{Authorization:'Zoho-oauthtoken '+token,'Content-Type':'application/x-www-form-urlencoded'},
+     body:new URLSearchParams({method:'worksheet.list'}),redirect:'manual'
+   });
+   if(!response.ok)throw error(502,'Falha HTTP '+response.status+' ao listar as abas da Zoho.');
+   const raw=await response.text();
+   if(raw.length>200000)throw error(413,'Resposta de abas muito grande.');
+   let payload;try{payload=JSON.parse(raw);}catch{throw error(502,'Lista de abas inválida.');}
+   if(payload.status!=='success'||!Array.isArray(payload.worksheets))
+     throw error(502,'A Zoho não confirmou a lista de abas. Confira se o link e a autorização estão corretos.');
+   const names=payload.worksheets.map(item=>typeof item==='string'?item:
+     item&&typeof item==='object'?item.worksheet_name||item.name:'')
+     .filter(name=>typeof name==='string'&&name.trim().length>0&&name.length<=100);
+   if(!names.length||names.length!==payload.worksheets.length||new Set(names).size!==names.length)
+     throw error(409,'Não foi possível identificar as abas de forma única. Confira o arquivo no Zoho.');
+   return json({resourceId,worksheets:names});
  }
  // Busca pontual e read-only: a mesma Chave Obra+Venda usada para gravar a etapa.
  // Não percorre os 5.000 primeiros registros, não cria linhas e não traz dados de outra venda.
@@ -859,7 +886,7 @@ export default {
   const url=new URL(request.url);
   try{
    if(url.pathname==='/health'&&request.method==='GET'){
-     const response=json({ok:true,service:'flowtask-zoho-api',apiVersion:'2026-11-09',release:WORKER_RELEASE,routes:['/api/lookup-key','/api/update-stage','/api/update-fields','/api/insert-process']});
+     const response=json({ok:true,service:'flowtask-zoho-api',apiVersion:'2026-11-09',release:WORKER_RELEASE,routes:['/api/worksheets','/api/records','/api/lookup-key','/api/update-stage','/api/update-fields','/api/insert-process']});
      return request.headers.get('origin')===ORIGIN?withCors(response):response;
     }
    if(url.pathname==='/callback'&&request.method==='GET')return callback(request,env);
