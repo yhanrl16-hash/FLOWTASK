@@ -116,7 +116,7 @@ export function renderProcessFinancialComment(
   prepared=prepared.replace(/SALDO DESTINADO AO TITULAR:\s*\[PARCELAS DESTINADAS AO TITULAR\],?\s*/gi,'');
  }
  if(absent('QUANTIDADE')){
-  prepared=prepared.replace(/,\s*EM \[QUANTIDADE\]\s*\(\[QUANTIDADE POR EXTENSO\]\)\s*PARCELA\(S\),?\s*COM OS VENCIMENTOS:\s*\[DESCRIÇÃO DAS PARCELAS\]\.?/gi,'.');
+  prepared=prepared.replace(/,?\s*EM \[QUANTIDADE\]\s*\(\[QUANTIDADE POR EXTENSO\]\)\s*PARCELA\(S\),?\s*COM OS VENCIMENTOS:\s*\[DESCRIÇÃO DAS PARCELAS\]\.?/gi,'.');
   prepared=prepared.replace(/,?\s*EM \[QUANTIDADE\]\s*\(\[QUANTIDADE POR EXTENSO\]\)\s*PARCELA\(S\)\.?/gi,'.');
   omitted.push('Parcelamento não cadastrado');
  }else if(absent('DESCRIÇÃO DAS PARCELAS')){
