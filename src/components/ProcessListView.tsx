@@ -320,7 +320,7 @@ export const ProcessListView: React.FC<ProcessListViewProps> = ({
           <p role="status" className="text-sm font-semibold text-slate-800">
            {duplicateReview.length?duplicateReview.length+' par(es) para conferência.':'Nenhuma coincidência identificada pelos critérios disponíveis.'}
           </p>
-          {duplicateReview.length>0&&<p className="text-xs text-amber-900">O índice de semelhança cadastral não é probabilidade estatística. A indicação de qual processo preservar é independente: prioriza movimentações reais de etapas, SLA, comentários, documentos, pendências e aprovações, sem contar a criação automática como progresso. **Nenhum processo é excluído, substituído ou mesclado automaticamente.**</p>}
+          {duplicateReview.length>0&&<p className="text-xs text-amber-900">O índice de semelhança cadastral não é probabilidade estatística. A indicação de qual processo preservar é independente: prioriza movimentações reais de etapas, SLA, comentários, documentos, pendências e aprovações, sem contar a criação automática como progresso. Nenhum processo é excluído, substituído ou mesclado automaticamente.</p>}
           <div className="max-h-96 space-y-2 overflow-auto">
            {duplicateReview.map((pair,index)=><article key={pair.first.id+'::'+pair.second.id+'::'+index}
              className="rounded-lg border border-amber-200 bg-amber-50 p-3 text-sm">
