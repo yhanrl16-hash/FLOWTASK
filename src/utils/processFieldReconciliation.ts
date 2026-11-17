@@ -23,9 +23,34 @@ export class ProcessFieldConflictError extends Error {
   this.name='ProcessFieldConflictError';
  }
 }
+/**
+ * IDs de resolução/reabertura na revisão: união de alterações por pertencimento.
+ * Uma ação remove somente IDs que já existiam na sua versão de origem; não
+ * elimina a resolução recém-registrada por outra sessão.
+ */
+function reconcileReviewPendingIds(
+ previous:unknown,edited:unknown,server:unknown,path:string[],
+):string[]{
+ const parse=(value:unknown):string[]=>{
+  if(value===undefined)return [];
+  if(!Array.isArray(value)||value.some(id=>typeof id!=='string'||!id.trim())||
+     new Set(value).size!==value.length)
+   throw new ProcessFieldConflictError(path.join('.'));
+  return value as string[];
+ };
+ const original=new Set(parse(previous)),incoming=new Set(parse(edited));
+ const result=new Set(parse(server));
+ for(const id of original)if(!incoming.has(id))result.delete(id);
+ for(const id of incoming)if(!original.has(id))result.add(id);
+ return [...result];
+}
 function reconcile(previous:unknown,edited:unknown,server:unknown,path:string[]):unknown{
  if(equal(previous,edited))return server;
  if(equal(server,previous)||equal(server,edited))return edited;
+ if(path.length===3&&path[0]==='adminCancellationData'&&
+    path[1]==='conferenceData'&&
+    (path[2]==='resolvedPendingIds'||path[2]==='reopenedPendingIds'))
+  return reconcileReviewPendingIds(previous,edited,server,path);
  if(object(previous)&&object(edited)&&object(server)){
   const result:Record<string,unknown>={...server};
   for(const key of new Set([...Object.keys(previous),...Object.keys(edited)])){
