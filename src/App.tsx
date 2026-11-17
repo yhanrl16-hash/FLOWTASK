@@ -1703,6 +1703,7 @@ export function App() {
 
           {currentView === 'archive' && (
             <ProcessListView
+              enableArchiveSummary
               enableArchiveReport
               onForwardProcesses={canEditProcess(currentUser)?handleForwardProcesses:undefined}
               tasks={getUnifiedArchiveProcesses(tasks,stages)}
