@@ -1,4 +1,4 @@
-import type {AdminConferenceRuleItem} from '../types';
+import type {AdminConferenceRuleItem,AdminConferenceDocumentItem} from '../types';
 
 /**
  * Liga os dez critérios já existentes em "2. Conferências do Processo"
@@ -25,4 +25,22 @@ export function reviewRulesForDocument(
 ):AdminConferenceRuleItem[]{
   const allowed=new Set(REVIEW_RULE_IDS_BY_DOCUMENT[docId]||[]);
   return rules.filter(rule=>allowed.has(rule.id));
+}
+
+/** Cada dispensa é independente. Não propagar N/A do documento aos seus
+ * critérios, nem uma regra a documentos ou regras vizinhos. */
+export function toggleReviewDocumentWaiver(
+  documents:readonly AdminConferenceDocumentItem[],id:string,
+):AdminConferenceDocumentItem[]{
+  return documents.map(doc=>doc.id!==id?doc:{
+    ...doc,notApplicable:!doc.notApplicable,
+    checked:doc.notApplicable?doc.checked:false,
+  });
+}
+export function toggleReviewRuleWaiver(
+  rules:readonly AdminConferenceRuleItem[],id:string,
+):AdminConferenceRuleItem[]{
+  return rules.map(rule=>rule.id!==id?rule:{
+    ...rule,notApplicable:!rule.notApplicable,checked:false,
+  });
 }
