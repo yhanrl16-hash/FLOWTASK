@@ -73,6 +73,9 @@ assert.match(locked,/Nota automática bloqueada: Processos prontos para aprovaç
 assert.match(locked,/bloqueada para edição/);
 assert.match(locked,/aria-label="Imprimir nota automática/);
 assert.match(locked,/1\. PROCESSO DE DISTRATO UNILATERAL/);
+assert.match(locked,/<details class="ft-system-note-details/,'Resumo é acessível ao expandir');
+assert.doesNotMatch(locked,/<details[^>]*\\sopen(?:\\s|=|>)/,
+ 'Resumos extensos iniciam recolhidos para evitar cartões de altura desproporcional');
 assert.doesNotMatch(locked,/<textarea\b|<input\b|contenteditable|aria-label="Excluir|aria-label="Cor /i,
  'Os resumos do sistema nunca recebem controles de alteração');
 assert.doesNotMatch(locked,/Remover prioridade|Nova nota|Excluir nota/);
@@ -90,7 +93,12 @@ const view=readFileSync('src/components/NotesView.tsx','utf8');
 const app=readFileSync('src/App.tsx','utf8');
 assert.match(view,/processDataReady\?buildSystemApprovalNotes\(tasks,stages\):\[\]/,
  'Sem confirmação da fonte, não exibir resumos potencialmente obsoletos');
-assert.match(view,/systemNotes\.map\(note=><SystemApprovalNoteCard/);
+assert.match(view,/systemNotes\\.map\\(note=><SystemNoteTile/,'Notas automáticas no mesmo mosaico das manuais');
+assert.match(view,/notes\\.map\\(note=><NoteTile/,'Notas manuais mantêm o fluxo original');
+assert.match(view,/observer\\.observe\\(card\\)/,'Mosaico ajusta a altura após expandir uma nota');
+assert.match(view,/className="ft-note-tile ft-system-note-tile"/,'Notas automáticas usam medição de altura do mosaico');
+assert.doesNotMatch(view,/grid grid-cols-1 items-start gap-3 lg:grid-cols-2/,
+ 'Não criar uma linha separada com altura fixa pela maior das notas automáticas');
 assert.match(view,/visiblePrintNotes:readonly \(UserNote\|SystemApprovalNote\)\[\]/);
 assert.match(view,/onClick=\{\(\)=>printUserNotes\(visiblePrintNotes,true\)\}/);
 assert.match(app,/processDataReady=\{sharedReady&&sharedStagesReady&&!sharedError&&!sharedStagesError&&processSyncPending===0\}/,
