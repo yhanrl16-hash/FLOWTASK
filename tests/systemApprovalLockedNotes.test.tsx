@@ -60,7 +60,7 @@ assert.equal(buildSystemApprovalNotes([],INITIAL_STAGES)[0].count,0);
 assert.match(buildSystemApprovalNotes([],INITIAL_STAGES)[0].content,/Nenhum processo nesta situação/);
 
 // Classificação por catálogo real, não por IDs fixos nem por prazos fictícios.
-const custom:Stage[]={...INITIAL_STAGES,{
+const custom:Stage[]=[...INITIAL_STAGES,{
  id:'aprov-custom',name:'Conferência de Aprovação',order:20,
  color:'#000000',badgeBg:'',badgeText:'',sidebarGroup:'approvals',
 } as Stage];
