@@ -67,11 +67,11 @@ assert.match(nav,/document.addEventListener\('keydown', closeOnEscape\)/);
 assert.match(nav,/notificationContainerRef.current\?\.contains\(event.target\)/);
 
 const reviewSection=review.slice(review.indexOf("{mode==='review' && ("),review.indexOf('{/* MÓDULOS DE VISTORIA & CARTÓRIO'));
-const docBlock=reviewSection.slice(reviewSection.indexOf('OK 1. DOCUMENTOS'),reviewSection.indexOf('OK 2.'));
+const docBlock=reviewSection.slice(reviewSection.indexOf('OK 1. DOCUMENTOS'),reviewSection.indexOf('OK 2. VERIFICAÇÃO'));
 assert.match(docBlock,/regularConferenceDocs.map/,'CAPYS não deve aparecer junto dos documentos');
-assert.match(reviewSection,/4\. CAPYS — Comentário Oficial e Conferência Final/);
+assert.match(reviewSection,/3\. CAPYS — Comentário Oficial e Conferência Final/);
 assert.match(reviewSection,/aria-label="Confirmar comentário do CAPYS"/);
-assert.ok(reviewSection.indexOf('4. CAPYS — Comentário Oficial e Conferência Final')>
+assert.ok(reviewSection.indexOf('3. CAPYS — Comentário Oficial e Conferência Final')>
   reviewSection.indexOf('Registro do Resultado e Encaminhamento Obrigatório'),'CAPYS vem após os bloqueios');
 assert.equal((reviewSection.match(/purpose="capys"/g)||[]).length,1);
 assert.match(review,/documentPendingIds/,'Marcar Todos não altera a etapa CAPYS');
