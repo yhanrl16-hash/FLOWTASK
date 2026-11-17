@@ -1,7 +1,8 @@
 import {auditProcessTarget} from '../utils/auditProcessTarget';
 import {SearchableSelect} from './SearchableSelect';
 import React, { useState } from 'react';
-import { ShieldCheck, Search } from 'lucide-react';
+import { ShieldCheck, Search, AlertTriangle, RotateCcw, BellOff } from 'lucide-react';
+import type {DuplicateAuditSnapshot} from '../utils/periodicDuplicateAudit';
 import type {AuditEvent,ArchivedProcess} from '../services/sharedAudit';
 import { ProcessTask, AuditLogEntry } from '../types';
 import { formatDateTime } from '../utils/sla';
@@ -11,9 +12,19 @@ interface AuditLogViewProps {
   sharedEvents?: AuditEvent[];
   archivedProcesses?: ArchivedProcess[];
   onOpenTask?: (task:ProcessTask)=>void;
+  duplicateAuditEnabled?:boolean;
+  duplicateAuditSnapshot?:DuplicateAuditSnapshot|null;
+  duplicateAuditDismissed?:string;
+  onRunDuplicateAudit?:()=>void;
+  onToggleDuplicateAudit?:(enabled:boolean)=>void;
+  onDismissDuplicateAudit?:()=>void;
 }
 
-export const AuditLogView: React.FC<AuditLogViewProps> = ({ tasks, sharedEvents=[], archivedProcesses=[], onOpenTask }) => {
+export const AuditLogView: React.FC<AuditLogViewProps> = ({
+ tasks,sharedEvents=[],archivedProcesses=[],onOpenTask,
+ duplicateAuditEnabled=false,duplicateAuditSnapshot=null,duplicateAuditDismissed='',
+ onRunDuplicateAudit,onToggleDuplicateAudit,onDismissDuplicateAudit
+}) => {
   const [searchQuery, setSearchQuery] = useState('');
   const [filterAction, setFilterAction] = useState('');
   const [tab,setTab]=useState<'events'|'deleted'>('events');
@@ -53,6 +64,56 @@ export const AuditLogView: React.FC<AuditLogViewProps> = ({ tasks, sharedEvents=
 
   return (
     <div className="space-y-4 pb-12">
+      <section aria-label="Auditoria periódica de duplicidades"
+        className="space-y-3 rounded-xl border border-indigo-200 bg-white p-4 text-slate-900 shadow-sm">
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <div>
+            <h2 className="text-sm font-bold text-slate-950">Conferência automática de possíveis duplicidades</h2>
+            <p className="text-xs text-slate-700">
+              {duplicateAuditEnabled?'Ativa: conferência ao abrir a base e a cada 30 minutos enquanto o FLOWTASK estiver aberto.':
+               'Verificação automática cancelada neste navegador. A conferência manual permanece disponível.'}
+            </p>
+          </div>
+          <div className="flex flex-wrap gap-2">
+            <button type="button" onClick={()=>onRunDuplicateAudit?.()}
+              disabled={!onRunDuplicateAudit} className="inline-flex items-center gap-1 rounded-lg border border-indigo-300 bg-white px-3 py-2 text-xs font-bold text-indigo-800 disabled:opacity-50">
+              <RotateCcw className="h-4 w-4"/> Conferir agora
+            </button>
+            <button type="button" onClick={()=>onToggleDuplicateAudit?.(!duplicateAuditEnabled)}
+              disabled={!onToggleDuplicateAudit}
+              className="inline-flex items-center gap-1 rounded-lg border border-slate-300 bg-slate-100 px-3 py-2 text-xs font-bold text-slate-900 disabled:opacity-50">
+              <BellOff className="h-4 w-4"/> {duplicateAuditEnabled?'Cancelar auditoria automática':'Reativar auditoria automática'}
+            </button>
+          </div>
+        </div>
+        <p className="text-xs text-slate-700">
+          {duplicateAuditSnapshot
+            ?'Última conferência: '+formatDateTime(duplicateAuditSnapshot.checkedAt)+' · '+duplicateAuditSnapshot.pairCount+
+              ' par(es) suspeito(s), '+duplicateAuditSnapshot.veryHighCount+' com índice muito alto.'
+            :'Nenhuma conferência automática realizada neste navegador.'}
+        </p>
+        {duplicateAuditSnapshot&&duplicateAuditSnapshot.pairCount>0&&
+         duplicateAuditDismissed!==duplicateAuditSnapshot.fingerprint&&
+         <div role="status" className="rounded-lg border border-amber-400 bg-amber-50 p-3 text-amber-950">
+          <div className="flex flex-wrap items-start justify-between gap-3">
+            <div className="min-w-0">
+              <p className="flex items-center gap-2 text-sm font-extrabold">
+                <AlertTriangle className="h-4 w-4"/> Notificação de auditoria: {duplicateAuditSnapshot.pairCount} par(es) para revisão
+              </p>
+              <p className="mt-1 text-xs">
+                Processos envolvidos: {duplicateAuditSnapshot.affectedProcessNumbers.slice(0,24).join(', ')}
+                {duplicateAuditSnapshot.affectedProcessNumbers.length>24?' e outros.':''}
+              </p>
+              <p className="mt-1 text-xs">Abra Processos → Revisão de possíveis duplicidades para comparar e excluir individualmente após confirmação.</p>
+            </div>
+            <button type="button" onClick={()=>onDismissDuplicateAudit?.()}
+              className="rounded border border-amber-400 bg-white px-3 py-1 text-xs font-bold text-amber-950">
+              Dispensar aviso
+            </button>
+          </div>
+         </div>}
+        <p className="text-[11px] text-slate-600">O cancelamento interrompe novas conferências automáticas, sem excluir processos, relatórios ou o resultado da última análise. Não há execução quando o aplicativo estiver fechado.</p>
+      </section>
       <div className="flex flex-wrap gap-2"><button onClick={()=>setTab('events')} className={`rounded-lg px-4 py-2 text-sm font-bold ${tab==='events'?'bg-indigo-700 text-white':'bg-white border'}`}>Histórico de auditoria</button><button onClick={()=>setTab('deleted')} className={`rounded-lg px-4 py-2 text-sm font-bold ${tab==='deleted'?'bg-indigo-700 text-white':'bg-white border'}`}>Processos excluídos ({archivedProcesses.length})</button></div>
       {tab==='deleted' ? <div className="space-y-3"><p className="text-sm text-slate-600">Registros preservados após a exclusão da base oficial. Exemplos de demonstração não são arquivados.</p>{archivedProcesses.length===0&&<div className="rounded-xl border bg-white p-6 text-sm text-slate-500">Nenhum processo excluído arquivado. Somente exclusões feitas com a auditoria ativada são preservadas.</div>}{[...archivedProcesses].sort((a,b)=>b.deletedAt.localeCompare(a.deletedAt)).map(item=><article key={item.id} className="rounded-xl border bg-white p-5 shadow-sm"><div className="flex flex-wrap items-center justify-between gap-3"><div><p className="font-bold text-indigo-700">{item.task.processNumber}</p><p className="text-sm">{item.task.taskName} · {item.task.clientName||'Cliente não informado'}</p><p className="mt-1 text-xs text-slate-500">Excluído por {item.deletedBy} em {formatDateTime(item.deletedAt)}</p></div><button onClick={()=>setOpened(opened===item.id?null:item.id)} className="rounded-lg border border-indigo-200 px-4 py-2 text-sm font-semibold text-indigo-700">{opened===item.id?'Ocultar':'Visualizar registro'}</button></div>{opened===item.id&&<div className="mt-4 grid gap-3 border-t pt-4 text-sm sm:grid-cols-2"><p><strong>Cliente:</strong> {item.task.clientName||'-'}</p><p><strong>CPF/CNPJ:</strong> {item.task.clientDoc||'-'}</p><p><strong>ID do cliente:</strong> {item.task.clientId||'-'}</p><p><strong>Tipo:</strong> {item.task.processType||'-'}</p><p><strong>Quadra/Lote:</strong> {item.task.quadra||'-'} / {item.task.lote||'-'}</p><p><strong>Loteamento:</strong> {item.task.loteamento||'-'}</p><p><strong>Responsável:</strong> {item.task.currentAssignee||'-'}</p><p><strong>Etapa:</strong> {item.task.currentStageId||'-'}</p><p className="sm:col-span-2"><strong>Descrição:</strong> {item.task.description||'-'}</p><p className="sm:col-span-2"><strong>Observações:</strong> {item.task.notes||'-'}</p><p className="sm:col-span-2 text-xs text-slate-500">Registro somente para consulta. Nenhum dado é restaurado ou alterado.</p></div>}</article>)}</div> : <>
       <div className="bg-white p-5 rounded-2xl border border-slate-200 shadow-xs">
