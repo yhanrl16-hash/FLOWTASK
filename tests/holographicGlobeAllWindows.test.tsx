@@ -35,7 +35,7 @@ const windows=[
  ['src/components/GoogleSheetsModal.tsx','ft-globe-shell','<WindowGlobe/>'],
  ['src/components/FlowtaskBrandSettings.tsx','ft-globe-shell','<WindowGlobe/>'],
  ['src/components/ContextualSettingsDrawer.tsx','ft-globe-shell','<WindowGlobe/>'],
- ['src/components/NavigationPageHeader.tsx','ft-page-location-header','<WindowGlobe/>'],
+ ['src/components/NavigationPageHeader.tsx','ft-page-location-header',"view!=='dashboard'&&<WindowGlobe/>"],
 ] as const;
 for(const [path,shell,globe] of windows){
  const source=readFileSync(path,'utf8');
@@ -61,7 +61,7 @@ const app=readFileSync('src/App.tsx','utf8');
 assert.ok(app.includes('ft-app-hologram-background pointer-events-none fixed'),'Restaurar globo central grande atrás das janelas, sem interceptar campos');
 assert.ok(app.includes('<HoloGlobe size={620}/>'),'A posição original utiliza o globo animado de 620px');
 assert.ok(app.indexOf('ft-app-hologram-background')<app.indexOf('ft-app-foreground'),'Plano de fundo precede todas as janelas');
-assert.ok(app.includes('<NavigationPageHeader'),'Cada página usa cabeçalho com globo visível');
+assert.ok(app.includes('<NavigationPageHeader'),'Cabeçalho global é mantido, sem globo pequeno na Dashboard');
 
 const css=readFileSync('src/index.css','utf8');
 const definitions=css.slice(css.indexOf('/* In every window the hologram'));
