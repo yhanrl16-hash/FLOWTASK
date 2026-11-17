@@ -18,6 +18,10 @@ for(const view of mainViews){
  assert.ok(markup.includes('aria-label="Caminho de navegação"'));
  assert.ok(markup.includes('text-white'),'Cabeçalho mantém contraste no Glassy');
  assert.ok(markup.includes(heading.title.replace(/&/g,'&amp;')),'O título deve ser correspondente à aba: '+view);
+ if(view==='dashboard')
+  assert.ok(!markup.includes('ft-window-globe'),'Não mostrar globo pequeno no cabeçalho da Dashboard');
+ else
+  assert.ok(markup.includes('ft-window-globe'),'Globo das outras páginas deve permanecer: '+view);
 }
 assert.equal(resolveNavigationHeading('calendar',{calendarTab:'notes'}).title,'Notas');
 assert.equal(resolveNavigationHeading('calendar',{calendarTab:'calendar'}).title,'Calendário');
