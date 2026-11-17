@@ -19,8 +19,12 @@ assert.ok(pairs.some(p=>[p.first.id,p.second.id].sort().join(',')==='a,b'&&p.rea
  'Mesmo negócio em IDs diferentes deve aparecer na revisão');
 assert.ok(!pairs.some(p=>[p.first.id,p.second.id].includes('c')&&[p.first.id,p.second.id].includes('a')),
  'Vendas diferentes não são duplicidade por titular/lote');
-assert.ok(!pairs.some(p=>[p.first.id,p.second.id].includes('d')&&[p.first.id,p.second.id].includes('a')),
- 'Obras distintas não são duplicadas apenas por venda');
+const crossWork=pairs.find(p=>[p.first.id,p.second.id].sort().join(',')==='a,d');
+assert.ok(crossWork,'Mesmo cliente, unidade e venda deve ser revisado mesmo com obra diferente');
+assert.equal(crossWork.requiresBlock,false,'Conflito de obra exige conferência, não bloqueio');
+assert.ok(crossWork.differences.includes('Obras diferentes'));
+assert.ok(!findDuplicateReviewPairs([first,{...otherWork,id:'d2',quadra:'99',lote:'98'}]).length,
+ 'Mesma pessoa e venda em unidade distinta não bastam para confundir obras diferentes');
 assert.ok(pairs.some(p=>[p.first.id,p.second.id].sort().join(',')==='e,f'),
  'Mesma obra/titular/quadra/lote sem venda definida deve ser conferida');
 assert.equal(findDuplicateReviewPairs([first]).length,0);
@@ -30,6 +34,10 @@ assert.ok(findDuplicateReviewPairs([first,{...otherSale,processNumber:'PROC-1'}]
 const importCheck=importedDuplicateReview([sameSale,otherSale],[first]);
 assert.equal(importCheck.blockedIds.has('b'),true,'Processo existente é protegido');
 assert.equal(importCheck.blockedIds.has('c'),false,'Venda válida diferente não é bloqueada');
+const crossWorkImport=importedDuplicateReview([otherWork],[first]);
+assert.equal(crossWorkImport.blockedIds.size,0,
+ 'Divergência de obra deve aparecer para revisão, sem impedir automaticamente o CSV');
+assert.ok(crossWorkImport.details.some(message=>message.startsWith('Conferir:')));
 const inBatch=importedDuplicateReview([first,sameSale],[]);
 assert.equal(inBatch.blockedIds.size,2,'Ambas as ocorrências repetidas do lote são bloqueadas');
 
