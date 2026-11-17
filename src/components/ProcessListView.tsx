@@ -320,7 +320,7 @@ export const ProcessListView: React.FC<ProcessListViewProps> = ({
           <p role="status" className="text-sm font-semibold text-slate-800">
            {duplicateReview.length?duplicateReview.length+' par(es) para conferência.':'Nenhuma coincidência identificada pelos critérios disponíveis.'}
           </p>
-          {duplicateReview.length>0&&<p className="text-xs text-amber-900">Índice de semelhança baseado em dados cadastrais coincidentes (não é probabilidade estatística). Quanto mais informações específicas coincidirem, maior a prioridade da análise. Uma coincidência não comprova duplicidade. Confira documentos, contratos e histórico.</p>}
+          {duplicateReview.length>0&&<p className="text-xs text-amber-900">O índice de semelhança cadastral não é probabilidade estatística. A indicação de qual processo preservar é independente: prioriza movimentações reais de etapas, SLA, comentários, documentos, pendências e aprovações, sem contar a criação automática como progresso. **Nenhum processo é excluído, substituído ou mesclado automaticamente.**</p>}
           <div className="max-h-96 space-y-2 overflow-auto">
            {duplicateReview.map((pair,index)=><article key={pair.first.id+'::'+pair.second.id+'::'+index}
              className="rounded-lg border border-amber-200 bg-amber-50 p-3 text-sm">
@@ -336,10 +336,29 @@ export const ProcessListView: React.FC<ProcessListViewProps> = ({
              </div>
              <p className="mt-2 text-xs font-semibold text-amber-950">Coincidências: {pair.reasons.join(' · ')}</p>
              {pair.differences.length>0&&<p className="mt-1 text-xs font-semibold text-rose-900">Divergências a conferir: {pair.differences.join(' · ')}</p>}
-             {[pair.first,pair.second].map(task=><div key={task.id} className="mt-2 flex flex-wrap items-center justify-between gap-2 rounded-md border border-amber-100 bg-white p-2">
-               <span className="text-xs text-slate-900">{task.processNumber} — {task.clientName||'Titular não informado'} — {task.enterprise||task.loteamento||'Obra não informada'} — QD {task.quadra||'—'} / LT {task.lote||'—'}</span>
-               <button type="button" onClick={()=>onOpenTask(task)} className="rounded border border-blue-300 bg-white px-3 py-1 text-xs font-bold text-blue-900">Abrir processo</button>
-             </div>)}
+             <section className={`mt-3 rounded-lg border p-3 ${pair.preservation.status==='priorizar'?'border-emerald-400 bg-emerald-50':'border-amber-300 bg-white'}`}
+               aria-label="Prioridade de preservação dos processos">
+               <p className={`text-xs font-extrabold ${pair.preservation.status==='priorizar'?'text-emerald-950':'text-amber-950'}`}>
+                {pair.preservation.status==='priorizar'?'Priorizar preservação do processo com mais movimentações':'Preservação exige análise manual'}
+               </p>
+               <p className="mt-1 text-xs text-slate-900">{pair.preservation.rationale}</p>
+               <p className="mt-1 text-[11px] font-semibold text-slate-800">A recomendação não remove, arquiva, substitui nem transfere histórico entre processos.</p>
+             </section>
+             {[pair.first,pair.second].map((task,position)=>{
+               const movement=position===0?pair.preservation.first:pair.preservation.second;
+               const preferred=pair.preservation.recommendedId===task.id;
+               return <div key={task.id} className={`mt-2 space-y-1 rounded-md border p-2 ${preferred?'border-emerald-400 bg-emerald-50':'border-amber-100 bg-white'}`}>
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                 <div className="min-w-0">
+                  <p className="text-xs font-bold text-slate-950">{task.processNumber} — {task.clientName||'Titular não informado'} — {task.enterprise||task.loteamento||'Obra não informada'} — QD {task.quadra||'—'} / LT {task.lote||'—'}</p>
+                  {preferred&&<p className="mt-1 text-xs font-extrabold text-emerald-900">Prioridade de preservação — histórico operacional mais consistente</p>}
+                 </div>
+                 <button type="button" onClick={()=>onOpenTask(task)} className="rounded border border-blue-300 bg-white px-3 py-1 text-xs font-bold text-blue-900">Abrir processo</button>
+                </div>
+                <p className="text-xs font-semibold text-slate-800">Histórico de movimentações: {movement.score} pontos operacionais · {movement.categories} tipo(s) de evidência</p>
+                <p className="text-xs text-slate-800">{movement.reasons.length?movement.reasons.join(' · '):'Somente registros iniciais ou nenhuma movimentação comprovada'}</p>
+               </div>;
+             })}
            </article>)}
           </div>
         </div>}
