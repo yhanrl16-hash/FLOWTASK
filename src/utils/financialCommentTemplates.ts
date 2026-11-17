@@ -96,6 +96,25 @@ export function renderProcessFinancialComment(
  let prepared=template;
  const omitted:string[]=[];
  const absent=(key:string)=>!values[key]?.trim();
+ // O histórico judicial dos modelos não exige nº de processo para existir:
+ // acrescentar a referência apenas quando ela está confirmada no cadastro.
+ if(absent('NÚMERO DO PROCESSO JUDICIAL')&&absent('NÚMERO DO PROCESSO')){
+  const before=prepared;
+  prepared=prepared.replace(/\s*(?:REFERENTE AO\s+)?PROCESSO JUDICIAL Nº \[(?:NÚMERO DO PROCESSO JUDICIAL|NÚMERO DO PROCESSO)\]\./gi,'');
+  if(before!==prepared)omitted.push('Número do processo judicial não cadastrado');
+ }
+ // Evitar a frase "via boleto" sem parcelas efetivamente destinadas ao IPTU.
+ if(absent('PARCELAS DESTINADAS AO IPTU/TAXAS')){
+  prepared=prepared.replace(/\s*PARCELAS DESTINADAS AO IPTU\/TAXAS:\s*\[PARCELAS DESTINADAS AO IPTU\/TAXAS\],?\s*REF\.\s*ANO\s*\[ANO\/PERÍODO\],?\s*VIA BOLETO\(S\)\./gi,'');
+  prepared=prepared.replace(/\s*REF\.\s*IPTU\/TAXAS ANO\s*\[ANO\/PERÍODO\]\.\s*PARCELAS DESTINADAS AO IPTU\/TAXAS:\s*\[PARCELAS DESTINADAS AO IPTU\/TAXAS\]\./gi,'');
+ }
+ // O comentário pode afirmar que a restituição depende de solicitação sem
+ // inventar a divisão das parcelas ou atribuir todo o saldo a duas rubricas.
+ if(absent('PARCELAS DESTINADAS AO TITULAR')){
+  prepared=prepared.replace(/SALDO DESTINADO AO TITULAR:\s*\[PARCELAS DESTINADAS AO TITULAR\],\s*A SER RESTITUÍDO APÓS SOLICITAÇÃO DO CLIENTE\./gi,
+   'A RESTITUIÇÃO SERÁ EFETUADA APÓS SOLICITAÇÃO DO CLIENTE.');
+  prepared=prepared.replace(/SALDO DESTINADO AO TITULAR:\s*\[PARCELAS DESTINADAS AO TITULAR\],?\s*/gi,'');
+ }
  if(absent('QUANTIDADE')){
   prepared=prepared.replace(/,\s*EM \[QUANTIDADE\]\s*\(\[QUANTIDADE POR EXTENSO\]\)\s*PARCELA\(S\),?\s*COM OS VENCIMENTOS:\s*\[DESCRIÇÃO DAS PARCELAS\]\.?/gi,'.');
   prepared=prepared.replace(/,?\s*EM \[QUANTIDADE\]\s*\(\[QUANTIDADE POR EXTENSO\]\)\s*PARCELA\(S\)\.?/gi,'.');
