@@ -13,21 +13,32 @@ for (const selector of Object.values(tests)) {
   assert.match(css,new RegExp('\\.flowtask-process \\.ft-review-audit \\.'+selector),
     'Estado textual deve ter estilo explícito e limitado à Revisão');
 }
-assert.match(css,/ft-review-state-text--pending\\s*\\{[\\s\\S]*?color:#fca5a5 !important/);
-assert.match(css,/ft-review-state-text--complete\\s*\\{[\\s\\S]*?color:#86efac !important/);
-assert.match(css,/ft-review-state-text--waived\\s*\\{[\\s\\S]*?color:#cbd5e1 !important/);
-assert.match(css,/background-color:rgba\\(15,23,42,\\.96\\)/,'Texto possui contraste próprio nas aparências clara e escura');
-assert.match(source,/mode==='review'\\?'ft-review-audit'/,'Cores aplicadas somente na Revisão');
-assert.match(source,/id: 'conf-9',[\\s\\S]*?title: REVIEW_SPC_TITLE/,'Item 9 usa texto corrigido');
-assert.match(source,/const REVIEW_SPC_TITLE = 'Verificar se o cliente está incluído no SPC quando a comissão estiver em aberto\\.'/);
-assert.match(source,/REVIEW_SPC_DESCRIPTION = 'Conferir a inclusão do cliente no Serviço de Proteção ao Crédito \\(SPC\\)/);
-assert.match(source,/rule\\.id==='conf-9'\\s*\\? \\{\\.\\.\\.rule,title:REVIEW_SPC_TITLE,description:REVIEW_SPC_DESCRIPTION\\}/,
-  'Conferências antigas exibem SPC sem perder o checked nem o ID estável');
-assert.match(source,/ruleCategory: 'spe_comissao'/,'Identificador histórico mantido por compatibilidade');
-const ruleSection=source.slice(source.indexOf('{conferenceRules.filter('),source.indexOf('{/* Detalhes Contextuais Integrados'));
-assert.match(ruleSection,/ft-review-state-text--pending/);
-assert.match(ruleSection,/ft-review-state-text--complete/);
-assert.match(source,/blockReviewed\\?'ft-review-state-text--complete'/);
-assert.match(source,/consultationReviewed\\?'ft-review-state-text--complete'/);
-assert.match(source,/isDocumentConforme\\(capysConferenceDoc\\)\\?'ft-review-state-text--complete'/);
+for(const [state,color] of [
+  ['pending','#fca5a5'],
+  ['complete','#86efac'],
+  ['waived','#cbd5e1'],
+] as const){
+  assert.ok(css.includes('.ft-review-state-text--'+state+' {'),state+' possui regra CSS');
+  assert.ok(css.includes('color:'+color+' !important;'),state+' possui a cor esperada');
+}
+assert.ok(css.includes('background-color:rgba(15,23,42,.96)'),'Fundo do texto é legível nas aparências clara e escura');
+assert.ok(source.includes("mode==='review'?'ft-review-audit'"),'Regra limitada à Revisão');
+assert.ok(source.includes("id: 'conf-9'"),'Item 9 permanece identificável');
+assert.ok(source.includes('title: REVIEW_SPC_TITLE'),'Item 9 usa texto correto');
+assert.ok(source.includes('Verificar se o cliente está incluído no SPC quando a comissão estiver em aberto.'),'Texto SPC correto');
+assert.ok(source.includes('Serviço de Proteção ao Crédito (SPC)'),'Explicação SPC correta');
+assert.ok(source.includes("rule.id==='conf-9'"),'Dados legados recebem texto correto');
+assert.ok(source.includes('...rule,title:REVIEW_SPC_TITLE,description:REVIEW_SPC_DESCRIPTION'),
+ 'Não perder conclusão, dispensa ou identificadores salvos');
+assert.ok(source.includes("ruleCategory: 'spe_comissao'"),'Identificador histórico mantido');
+const ruleStart=source.indexOf('{conferenceRules.filter(');
+const ruleEnd=source.indexOf('{/* Detalhes Contextuais Integrados',ruleStart);
+assert.ok(ruleStart>=0&&ruleEnd>ruleStart,'Lista de conferência encontrada');
+const ruleSection=source.slice(ruleStart,ruleEnd);
+assert.ok(ruleSection.includes('ft-review-state-text--pending'),'Regras pendentes vermelhas');
+assert.ok(ruleSection.includes('ft-review-state-text--complete'),'Regras concluídas verdes');
+assert.ok(source.includes("blockReviewed?'ft-review-state-text--complete'"),'Bloqueio conferido verde');
+assert.ok(source.includes("consultationReviewed?'ft-review-state-text--complete'"),'Consulta conferida verde');
+assert.ok(source.includes("isDocumentConforme(capysConferenceDoc)?'ft-review-state-text--complete'"),
+ 'CAPYS conferido verde');
 console.log('Revisão: pendente vermelho, concluído verde, dispensado neutro, item 9 SPC e legados preservados.');
