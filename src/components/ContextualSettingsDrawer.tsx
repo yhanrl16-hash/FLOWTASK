@@ -1,3 +1,4 @@
+import {WindowGlobe} from './holograms/WindowGlobe';
 import React, {useEffect,useRef} from 'react';
 import {createPortal} from 'react-dom';
 import {X} from 'lucide-react';
@@ -27,7 +28,8 @@ export function ContextualSettingsDrawer({title,onClose,children}:ContextualSett
    <button type="button" aria-label="Fechar configurações desta aba" tabIndex={-1}
     className="absolute inset-0 cursor-default" onClick={onClose}/>
    <aside role="dialog" aria-modal="true" aria-labelledby="ft-contextual-settings-title"
-    className="relative flex h-full w-full max-w-[920px] flex-col overflow-hidden border-l border-cyan-400/40 bg-slate-900 shadow-2xl">
+    className="ft-globe-shell relative flex h-full w-full max-w-[920px] flex-col overflow-hidden border-l border-cyan-400/40 bg-slate-900 shadow-2xl">
+    <WindowGlobe/>
     <header className="flex shrink-0 items-start justify-between gap-4 border-b border-cyan-400/30 bg-slate-950 p-4 sm:px-6">
      <div>
       <p className="text-xs font-bold uppercase tracking-wide text-cyan-300">Configurações desta aba</p>

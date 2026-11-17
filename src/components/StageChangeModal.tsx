@@ -1,3 +1,4 @@
+import {WindowGlobe} from './holograms/WindowGlobe';
 import {stageTransitionSuggestion,isApprovalDestination} from '../utils/stageTransitionComment';
 import {SearchableSelect} from './SearchableSelect';
 import {PaymentStageFields} from './PaymentStageFields';
@@ -101,7 +102,8 @@ export const StageChangeModal: React.FC<StageChangeModalProps> = ({
 
   return (
     <div className="fixed inset-0 z-50 bg-slate-900/80 backdrop-blur-xs flex items-center justify-center p-3 sm:p-4 overflow-y-auto">
-      <div className="ft-stage-change-modal bg-white rounded-2xl shadow-2xl border border-slate-200 w-full max-w-xl overflow-hidden my-auto">
+      <div className="ft-stage-change-modal ft-globe-shell bg-white rounded-2xl shadow-2xl border border-slate-200 w-full max-w-xl overflow-hidden my-auto">
+        <WindowGlobe/>
         <div className="p-4 sm:p-5 border-b border-slate-200 bg-slate-900 text-white flex items-center justify-between">
           <div className="flex items-center gap-2.5">
             <div className="w-8 h-8 rounded-lg bg-indigo-600 flex items-center justify-center">
