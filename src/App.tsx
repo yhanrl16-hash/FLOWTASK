@@ -824,7 +824,7 @@ export function App() {
         setSharedError('');
       }catch(error){
         const detail=error instanceof Error?error.message:String(error);
-        const normalized=detail.replace(/[.\\s]+$/,'');
+        const normalized=detail.replace(/[.\s]+$/,'');
         throw new Error('A edição anterior não pôde ser confirmada no Firestore: '+normalized+
           '. Os dados digitados foram preservados. Se a mesma pendência foi alterada por outra sessão, confira o item na aba Pendências antes de tentar novamente.');
       }
