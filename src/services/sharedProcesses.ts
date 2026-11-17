@@ -3,7 +3,7 @@ import {createProcessesWithIdentity} from './processIdentity';
 import {appendProcessRemittance,validateRemittance} from '../utils/processRemittance';
 import {canEditProcess} from './accessPolicy';
 import {mergeDeletedProcessComments} from '../utils/deleteProcessComment';
-import {reconcileProcessFields,reconcileProcessComments,reconcileProcessWorkflowEntries} from '../utils/processFieldReconciliation';
+import {reconcileProcessFields,reconcileProcessComments,reconcileProcessWorkflowEntries,reconcileProcessPendings} from '../utils/processFieldReconciliation';
 import type {AccountProfile} from './accessPolicy';
 import type {ProcessRemittance,RemittanceDestination} from '../types';
 import {collection,deleteDoc,doc,getDocs,getDocsFromServer,onSnapshot,writeBatch,runTransaction} from 'firebase/firestore';
@@ -53,6 +53,11 @@ export async function saveSharedProcess(task:ProcessTask, existing=false, actor=
     ...payload.task,history:baseline.history,timers:baseline.timers,
    }:payload.task;
    const reconciled=baseline?reconcileProcessFields(baseline,editingPayload,current):payload.task;
+   // Não tratar toda a lista de pendências como um só campo. Preservar inclusões,
+   // conclusões e edições independentes confirmadas por outras sessões.
+   const pendingEntries=baseline?reconcileProcessPendings(
+    baseline.pendings||[],payload.task.pendings||[],current.pendings||[]
+   ):payload.task.pendings;
    const deletedCommentIds=[...new Set([...(current.deletedCommentIds||[]),...(payload.task.deletedCommentIds||[])])];
    const incomingComments=baseline
     ?{...payload.task,comments:reconcileProcessComments(
@@ -68,6 +73,7 @@ export async function saveSharedProcess(task:ProcessTask, existing=false, actor=
    const auditLogs=[...(payload.task.auditLogs||[]),...(current.auditLogs||[])]
     .filter(row=>{if(seenAudits.has(row.id))return false;seenAudits.add(row.id);return true;});
    const result=clean({...reconciled,...workflowEntries,...preserveCompletion,
+    ...(pendingEntries!==undefined?{pendings:pendingEntries}:{}),
     taskName:current.taskName,processNumber:current.processNumber,
     standardProcessNumber:current.standardProcessNumber,workflowParticipants:current.workflowParticipants,
     ...(serverRemittances.length?{remittances:serverRemittances}:{}),
