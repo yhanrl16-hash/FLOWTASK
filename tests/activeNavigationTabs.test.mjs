@@ -52,7 +52,7 @@ assert.ok((admin.match(/ft-navigation-tab flex items-center/g)||[]).length>=4);
 assert.doesNotMatch(admin,/aria-selected=\{activeSubTab === 'conferencia'\}/,
  'A conferência não pode permanecer como subaba duplicada de Cancelamento ADM');
 shouldContain(details,[
- /id: 'revisao', label: 'Revisão', icon: ShieldCheck/,
+ /id: 'revisao',\s*label: 'Revisão',\s*icon: ShieldCheck/,
  /activeTab === 'revisao'/,
  /mode="review"/,
 ], 'Roteiro movido para a aba Revisão dos detalhes');
