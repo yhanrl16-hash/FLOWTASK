@@ -1672,7 +1672,7 @@ export const CancelamentoAdminTab: React.FC<CancelamentoAdminTabProps> = ({
           {task.category !== 'Distrato Bilateral' && (<>
           {/* ALERTA CRÍTICO: VALIDAÇÃO DA DATA DE VISTORIA */}
           {inspectionDeadlineApplies(task,stages)?(validation.isExpired ? (
-            <div className="p-4 rounded-xl border-2 border-red-500 bg-red-50 text-red-900 shadow-sm animate-pulse-once">
+            <div className="ft-vistoria-alert ft-vistoria-alert--expired p-4 rounded-xl border-2 border-red-500 bg-red-50 text-red-900 shadow-sm animate-pulse-once">
               <div className="flex items-start gap-3">
                 <div className="w-10 h-10 rounded-full bg-red-600 text-white flex items-center justify-center shrink-0 shadow-md">
                   <AlertOctagon className="w-6 h-6" />
@@ -1682,7 +1682,7 @@ export const CancelamentoAdminTab: React.FC<CancelamentoAdminTabProps> = ({
                     <h4 className="text-base font-extrabold text-red-800 uppercase tracking-wide flex items-center gap-2">
                       ⚠️ VISTORIA VENCIDA (≥ 30 DIAS)
                     </h4>
-                    <span className="text-xs px-2.5 py-1 rounded-full font-bold bg-red-200 text-red-900 border border-red-300">
+                    <span className="ft-vistoria-alert__badge text-xs px-2.5 py-1 rounded-full font-bold bg-red-200 text-red-900 border border-red-300">
                       {validation.daysSincePhoto} dias desde a foto
                     </span>
                   </div>
@@ -1691,7 +1691,7 @@ export const CancelamentoAdminTab: React.FC<CancelamentoAdminTabProps> = ({
                     <strong>{new Date(photoDate + 'T00:00:00').toLocaleDateString('pt-BR')}</strong> (há {validation.daysSincePhoto} dias). De acordo com a norma regulamentar de cancelamentos administrativos, vistorias com 30 dias ou mais são consideradas <strong>VENCIDAS</strong> e exigem a realização de nova vistoria presencial no lote antes da conclusão do processo.
                   </p>
                   <div className="mt-3 flex items-center gap-3">
-                    <span className="text-[11px] font-semibold text-red-700 bg-red-100 px-2 py-0.5 rounded border border-red-200">
+                    <span className="ft-vistoria-alert__action text-[11px] font-semibold text-red-700 bg-red-100 px-2 py-0.5 rounded border border-red-200">
                       Ação necessária: Solicitar nova vistoria fotográfica
                     </span>
                   </div>
@@ -1699,7 +1699,7 @@ export const CancelamentoAdminTab: React.FC<CancelamentoAdminTabProps> = ({
               </div>
             </div>
           ) : (
-            <div className="p-4 rounded-xl border border-emerald-300 bg-emerald-50 text-emerald-900 shadow-sm">
+            <div className="ft-vistoria-alert ft-vistoria-alert--valid p-4 rounded-xl border border-emerald-300 bg-emerald-50 text-emerald-900 shadow-sm">
               <div className="flex items-center gap-3">
                 <div className="w-9 h-9 rounded-full bg-emerald-600 text-white flex items-center justify-center shrink-0">
                   <CheckCircle2 className="w-5 h-5" />
@@ -1709,7 +1709,7 @@ export const CancelamentoAdminTab: React.FC<CancelamentoAdminTabProps> = ({
                     <h4 className="text-sm font-bold text-emerald-800 uppercase tracking-wide">
                       ✅ Vistoria Válida
                     </h4>
-                    <span className="text-xs px-2.5 py-0.5 rounded-full font-semibold bg-emerald-200 text-emerald-800 border border-emerald-300">
+                    <span className="ft-vistoria-alert__badge text-xs px-2.5 py-0.5 rounded-full font-semibold bg-emerald-200 text-emerald-800 border border-emerald-300">
                       {validation.daysRemaining} dias restantes
                     </span>
                   </div>
