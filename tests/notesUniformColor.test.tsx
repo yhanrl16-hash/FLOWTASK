@@ -119,7 +119,7 @@ const source=readFileSync('src/components/NotesView.tsx','utf8');
 assert.match(source,/const colors=NOTE_COLORS/,'Usar uma paleta compartilhada entre interface e serviço');
 
 assert.match(source,/aria-label="Imprimir todas as notas"/,'Botão de impressão em lote no cabeçalho');
-assert.ok(source.includes('onClick={()=>printUserNotes(notes,true)}'),'Botão utiliza as notas compartilhadas já carregadas');
+assert.ok(source.includes('onClick={()=>printUserNotes(visiblePrintNotes,true)}'),'Botão imprime as notas manuais e os resumos automáticos visíveis');
 
 assert.doesNotMatch(source,/style=\{\{backgroundColor:validColor\(note.color\)/,
  'Título, textarea e lixeira não recebem cores de fundo independentes');
