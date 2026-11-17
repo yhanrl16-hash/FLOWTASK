@@ -9,6 +9,7 @@ import type {Stage,User} from '../src/types';
 const headers=CSV_ASSOCIATIONS.map(([h])=>h);
 const values=['A5','A53754','LOTEAMENTO JARDIM DOS IPÃŠS III','3754','QUADRA 122 LOTE 45','72115','WILSON DIAS ROCHA','30215765168','R$ 6.099,92','R$ 1.234,65','2025 E 2026','10/07/2025','','','','','','','','','SIM','UNILATERAL COM PROVISÃƒO','R$ 0,00','R$ 0,00','','13/10/26 14:00','13/10/2026 17:00','DISTRATO PRONTO/ ENCAMINHADO PARA CONFERÃŠNCIA','13/10/26 14:00','','829 DEVOLUÃ‡ÃƒO DE VENDAS CANCELADAS','','','','','LOTEAMENTO JARDIM DOS IPÃŠS III'];
 assert.equal(values.length,headers.length);
+values[headers.indexOf('STATUS DO PROCESSO')]='Aguardando Conferência'; // Origem real da etapa da linha
 const encode=(rows:string[][],delimiter=',')=>rows.map(row=>row.map(v=>'"'+v.replace(/"/g,'""')+'"').join(delimiter)).join('\r\n');
 const csv=encode([headers,values]);
 const stage:Stage={id:'conference',name:'Aguardando Conferência',order:1,color:'',badgeBg:'',badgeText:'',isInitial:true};
@@ -75,7 +76,7 @@ assert.match(html,/Associação do CSV administrativo/);assert.match(html,/Signi
 assert.match(html,/Etapa atual informada na planilha/);
 assert.match(html,/Etapa FLOWTASK correspondente a/);
 assert.match(html,/Preservar os valores do arquivo, sem recalcular/);
-assert.match(html,/Confirmar associação e importar \\(0\\)/,'Valor de etapa não identificado exige associação em vez de etapa inicial presumida');
+assert.match(html,/Confirmar associação e importar \(1\)/,'Etapa identificada na própria planilha habilita o processo correto');
 const native=encode([[...SHEETS_COLUMNS,'Dados completos JSON (parte 1)'],[task.processNumber,...Array.from({length:24},()=>''),JSON.stringify(task)]]);
 assert.deepEqual(importProcessCsv(native,[stage],actor.name),[task],'CSV nativo conserva objeto completo');
 assert.throws(()=>importProcessCsv(csv,[stage],actor.name),/não reconhecido/,'CSV administrativo não cai no importador posicional');
