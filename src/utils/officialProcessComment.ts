@@ -147,9 +147,14 @@ export function generateOfficialAdministrativeComment(task:ProcessTask):string {
  // Essa alocação já considera encargos confirmados, sem somar a taxa novamente.
  // Não substituir pelo IPTU sem taxa nem pelo valor legado da Tela de Distrato.
  const firstInstallmentIptu=financial?.allocationRows.find(row=>row.number===1)?.amount;
+ // Uma ficha que contém somente "custas de IPTU" não comprova IPTU em
+ // aberto. Não transformar essa custa em tributo, mesmo se o demonstrativo
+ // legado a houver incluído indevidamente na primeira alocação.
+ const confirmedTaxPrincipalCents=Math.max(0,
+  Math.round((charges?.iptuAmount||0)*100)-iptuCostCents-iptuAdminFeeCents);
  const openIptu=amount(firstInstallmentIptu)
-  ?Math.max(0,Math.round(firstInstallmentIptu*100))/100
-  :distratoValues?.iptu??Math.max(0,Math.round((charges?.iptuAmount||0)*100))/100;
+  ?confirmedTaxPrincipalCents>0?Math.max(0,Math.round(firstInstallmentIptu*100))/100:0
+  :distratoValues?.iptu??confirmedTaxPrincipalCents/100;
  const registeredOtherCents=(a?.additionalRevenues||[]).reduce((sum,item)=>
   sum+(!item.discountFromRefund?Math.round(Math.max(0,Number.isFinite(item.amount)?item.amount:0)*100):0),0);
  const provisionedForComment=amount(refund)?Math.max(0,Math.round(refund*100)/100):undefined;
