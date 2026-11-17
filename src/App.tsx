@@ -96,6 +96,9 @@ import { syncAllTasksToSpreadsheet } from './services/googleSheets';
 import { GoogleSheetsModal } from './components/GoogleSheetsModal';
 import {ZohoSheetPanel} from './components/ZohoSheetPanel';
 import {watchSharedZohoConfigs,cacheSharedZohoConfigs} from './services/sharedZohoConfigs';
+import {auditSavedZohoSheets,ZOHO_SHEET_AUDIT_INTERVAL_MS,ZOHO_SHEET_AUDIT_ENABLED_KEY} from './services/zohoSheetAudit';
+import type {ZohoAuditTarget} from './services/zohoSheetAudit';
+import type {ZohoAuditSnapshot} from './utils/zohoSheetAudit';
 import { synchronizeSafely,preserveFirestoreWorkflowState } from './services/safeSheetSync';
 import {watchSharedStages,saveSharedStages} from './services/sharedStages';
 
@@ -232,9 +235,10 @@ export function App() {
   }, []);
   const [zohoSyncStatus,setZohoSyncStatus]=useState<Record<string,ZohoSyncStatus>>({});
   const [zohoConfigError,setZohoConfigError]=useState('');
+  const [zohoConfigRevision,setZohoConfigRevision]=useState(0);
   useEffect(()=>watchSharedZohoConfigs(
     configs=>{
-      try{cacheSharedZohoConfigs(configs);setZohoConfigError('');}
+      try{cacheSharedZohoConfigs(configs);setZohoConfigError('');setZohoConfigRevision(revision=>revision+1);}
       catch(error){setZohoConfigError('Não foi possível carregar os vínculos Zoho: '+(error instanceof Error?error.message:String(error)));}
     },
     error=>setZohoConfigError('Configurações Zoho compartilhadas indisponíveis: '+error.message),
@@ -313,6 +317,45 @@ export function App() {
   // The Firestore listener is authoritative. Local data is retained separately until an admin imports it.
   const [sharedReady,setSharedReady]=useState(false);
   const [sharedError,setSharedError]=useState('');
+  const [zohoAudit,setZohoAudit]=useState<ZohoAuditSnapshot|null>(null);
+  const [zohoAuditBusy,setZohoAuditBusy]=useState(false);
+  const [zohoAuditAutomatic,setZohoAuditAutomatic]=useState(()=>localStorage.getItem(ZOHO_SHEET_AUDIT_ENABLED_KEY)!=='false');
+  const [zohoAuditDismissed,setZohoAuditDismissed]=useState('');
+  const zohoAuditRunning=useRef(false);
+  const zohoAuditTasks=useRef(tasks);
+  const zohoAuditStages=useRef(stages);
+  zohoAuditTasks.current=tasks;
+  zohoAuditStages.current=stages;
+  const runZohoAudit=async()=>{
+   if(currentUser.role!=='Administrador'||!sharedReady||sharedError||!sharedStagesReady||zohoAuditRunning.current)return;
+   zohoAuditRunning.current=true;
+   setZohoAuditBusy(true);
+   try{
+    let targets:ZohoAuditTarget[]=[];
+    try{
+     const stored:unknown=JSON.parse(localStorage.getItem('flowtask_zoho_targets_v1')||'[]');
+     if(Array.isArray(stored))targets=stored.filter((item):item is ZohoAuditTarget=>
+       Boolean(item&&typeof item.category==='string'&&typeof item.link==='string'&&typeof item.worksheet==='string'&&item.worksheet));
+    }catch{/* Cache ilegível: consulta sem vínculos, nunca usa outra planilha. */}
+    setZohoAudit(await auditSavedZohoSheets(zohoAuditTasks.current,zohoAuditStages.current,targets));
+   }catch(error){
+    setZohoAudit({checkedAt:new Date().toISOString(),connection:'error',sections:[],
+     message:'Falha na conferência: '+(error instanceof Error?error.message:String(error)),fingerprint:'error'});
+   }finally{zohoAuditRunning.current=false;setZohoAuditBusy(false);}
+  };
+  const toggleZohoAudit=(enabled:boolean)=>{
+   setZohoAuditAutomatic(enabled);
+   try{localStorage.setItem(ZOHO_SHEET_AUDIT_ENABLED_KEY,String(enabled));}catch{/* browser sem armazenamento */}
+   if(enabled)void runZohoAudit();
+  };
+  const dismissZohoAudit=()=>setZohoAuditDismissed(zohoAudit?.fingerprint||'');
+  useEffect(()=>{
+   if(!zohoAuditAutomatic||!sharedReady||sharedError||!sharedStagesReady||currentUser.role!=='Administrador')return;
+   void runZohoAudit();
+   const timer=window.setInterval(()=>void runZohoAudit(),ZOHO_SHEET_AUDIT_INTERVAL_MS);
+   return ()=>window.clearInterval(timer);
+  },[zohoAuditAutomatic,sharedReady,sharedError,sharedStagesReady,currentUser.id,currentUser.role,zohoConfigRevision]);
+
   useEffect(()=>{
    if(!duplicateAuditEnabled||!sharedReady||sharedError)return;
    const maybeRun=()=>{
@@ -1595,8 +1638,6 @@ export function App() {
         onSearchChange={setSearchQuery}
         tasks={tasks}
         onOpenTask={(task) => setSelectedTask(task)}
-        onOpenGoogleSheets={currentUser.role === 'Administrador' ? () => {setCurrentView('advanced_settings');setSettingsTab('parameters');setParameterSection('imports');} : undefined}
-        linkedSpreadsheetId={linkedSpreadsheetId}
       />
 
       {/* Avisos globais, conflitos e arquivos de exportação são exibidos
@@ -1881,6 +1922,13 @@ export function App() {
               onRunDuplicateAudit={()=>runDuplicateAudit(tasks)}
               onToggleDuplicateAudit={toggleDuplicateAudit}
               onDismissDuplicateAudit={dismissDuplicateAudit}
+              sheetAudit={currentUser.role==='Administrador'?zohoAudit:null}
+              sheetAuditBusy={zohoAuditBusy}
+              sheetAuditAutomatic={zohoAuditAutomatic}
+              sheetAuditDismissed={zohoAuditDismissed}
+              onRunSheetAudit={currentUser.role==='Administrador'?()=>{void runZohoAudit();}:undefined}
+              onToggleSheetAudit={currentUser.role==='Administrador'?toggleZohoAudit:undefined}
+              onDismissSheetAudit={dismissZohoAudit}
             />
           )}
           </div>

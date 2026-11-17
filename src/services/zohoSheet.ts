@@ -3,12 +3,12 @@ import {auth} from './googleAuth';
 export type ZohoRecord = Record<string,string|number|boolean>;
 export type ZohoRecords = {records:ZohoRecord[];columns?:string[];truncated:boolean;resourceId:string;worksheet:string;headerRow?:number;diagnostic?:string};
 const ZOHO_WORKER='https://flowtask-zoho-api.yhanrl16.workers.dev';
-export const ZOHO_REQUIRED_RELEASE='zoho-reliability-audit-2026-11-09-v1';
+export const ZOHO_REQUIRED_RELEASE='zoho-link-audit-2026-11-17-v1';
 // Implantação independente: as duas versões preservam o protocolo de escrita e OAuth.
 // A correção de consulta por Chave só funciona depois de publicar o Worker novo.
 export const ZOHO_KEY_LOOKUP_RELEASE='zoho-key-lookup-2026-11-09-v2';
 export const ZOHO_FIRST_EMPTY_ROW_RELEASE='zoho-first-empty-row-2026-11-10-v3';
-const ZOHO_COMPATIBLE_RELEASES=new Set([ZOHO_REQUIRED_RELEASE,ZOHO_KEY_LOOKUP_RELEASE,ZOHO_FIRST_EMPTY_ROW_RELEASE]);
+const ZOHO_COMPATIBLE_RELEASES=new Set([ZOHO_REQUIRED_RELEASE,ZOHO_KEY_LOOKUP_RELEASE,ZOHO_FIRST_EMPTY_ROW_RELEASE,'zoho-reliability-audit-2026-11-09-v1']);
 export type ZohoWorkerHealth={ok:boolean;service:string;release?:string;apiVersion?:string;routes?:string[]};
 
 export async function checkZohoWorkerHealth():Promise<ZohoWorkerHealth>{
@@ -30,7 +30,7 @@ async function ensureWorkerReady(path:string):Promise<void>{
  // A consulta por Chave precisa do fallback 2895. Versões anteriores devolvem
  // apenas o erro "A Zoho recusou a busca exata" e não devem ser anunciadas como aptas.
  if(isLookup){
-  if(!new Set([ZOHO_KEY_LOOKUP_RELEASE,ZOHO_FIRST_EMPTY_ROW_RELEASE]).has(health.release||''))
+  if(!new Set([ZOHO_REQUIRED_RELEASE,ZOHO_KEY_LOOKUP_RELEASE,ZOHO_FIRST_EMPTY_ROW_RELEASE]).has(health.release||''))
    throw new Error('A API Zoho publicada não contém a busca alternativa por Chave (release '+(health.release||'desconhecida')+'). Publique o Worker Zoho da branch main. Nenhum dado da planilha foi confirmado; o cadastro manual permanece disponível.');
   if(!health.routes?.includes(path))
    throw new Error('A API Zoho não anuncia a rota de consulta por Chave. Verifique o Worker publicado antes de buscar.');
@@ -76,7 +76,7 @@ async function call<Input,Output>(path:string,data:Input):Promise<Output>{
   // a busca exata. Verificação pública somente leitura, sem repetir a operação.
   if(path==='/api/lookup-key'&&/A Zoho recusou a busca exata pela Chave/i.test(message)){
    const health=await checkZohoWorkerHealth().catch(()=>null);
-   if(health?.release&&!new Set([ZOHO_KEY_LOOKUP_RELEASE,ZOHO_FIRST_EMPTY_ROW_RELEASE]).has(health.release))
+   if(health?.release&&!new Set([ZOHO_REQUIRED_RELEASE,ZOHO_KEY_LOOKUP_RELEASE,ZOHO_FIRST_EMPTY_ROW_RELEASE]).has(health.release))
     throw new Error('O Worker Zoho publicado não contém a busca alternativa de Chave (versão '+health.release+'). Publique a versão aprovada do Worker antes de consultar. Nenhum cadastro foi preenchido.');
   }
   if(response.status===404&&/rota desconhecida/i.test(message))
@@ -104,6 +104,10 @@ export function extractZohoResourceId(value:string):string{
 }
 export const startZohoSheet=()=>call<Record<string,never>,{url:string}>('/api/connect',{});
 export const zohoSheetStatus=()=>call<Record<string,never>,{connected:boolean;connectedAt:string|null}>('/api/status',{});
+/** Descobre os nomes das abas com autorização existente. Não pede credenciais nem altera células. */
+export const listZohoWorksheets=(resourceId:string)=>
+ call<{resourceId:string},{resourceId:string;worksheets:string[]}>('/api/worksheets',{resourceId:extractZohoResourceId(resourceId)});
+
 export const disconnectZohoSheet=()=>call<Record<string,never>,{connected:boolean}>('/api/disconnect',{});
 export const readZohoSheet=(resourceId:string,worksheet:string,headerRow=1)=>
  call<{resourceId:string;worksheet:string;headerRow:number},ZohoRecords>('/api/records',{resourceId:extractZohoResourceId(resourceId),worksheet:worksheet.trim(),headerRow});
