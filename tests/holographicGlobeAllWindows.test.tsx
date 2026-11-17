@@ -26,7 +26,6 @@ for(const gradient of gradients)assert.ok(multiple.includes('url(#'+gradient+')'
 assert.ok(readFileSync('src/components/holograms/HoloGlobe.tsx','utf8').includes('useId()'));
 
 const windows=[
- ['src/components/ProcessDetailModal.tsx','ft-process-window-shell','<WindowGlobe prominent/>'],
  ['src/components/NewProcessModal.tsx','ft-new-process-modal ft-globe-shell','<WindowGlobe/>'],
  ['src/components/EditProcessModal.tsx','ft-globe-shell','<WindowGlobe/>'],
  ['src/components/StageChangeModal.tsx','ft-stage-change-modal ft-globe-shell','<WindowGlobe/>'],
@@ -49,11 +48,11 @@ for(const [path,shell,globe] of windows){
 }
 const detail=readFileSync('src/components/ProcessDetailModal.tsx','utf8');
 const fromHeader=detail.indexOf('<header className="shrink-0');
-const processGlobe=detail.indexOf('<WindowGlobe prominent/>');
 const tabbar=detail.indexOf('role="tablist" aria-label="Abas do processo"');
-assert.ok(processGlobe>fromHeader&&processGlobe<tabbar,'Globo da visualização fica no cabeçalho antes das abas');
-assert.equal((detail.match(/<WindowGlobe/g)||[]).length,3,'Visualização, exclusão e arquivamento incluem globos');
-assert.ok(!detail.includes('        <WindowGlobe prominent/>\n        <CollaborativeProcessScope'),'Globo menor não flutua sobre as abas');
+const header=detail.slice(fromHeader,tabbar);
+assert.doesNotMatch(header,/<WindowGlobe/,'Globo removido exclusivamente do cabeçalho do processo');
+assert.equal((detail.match(/<WindowGlobe/g)||[]).length,2,'Globos de exclusão e arquivamento preservados');
+assert.ok(!detail.includes('<WindowGlobe prominent/>'),'Não exibir globo em destaque nesta visualização');
 assert.match(detail,/ft-process-ambient-globe pointer-events-none absolute inset-0/,'Visualização tem o globo grande na mesma posição do Workspace');
 assert.ok(detail.indexOf('ft-process-ambient-globe')<detail.indexOf('ft-process-window-shell'),'Globo central do processo fica atrás de todos os painéis');
 assert.ok(detail.includes('<HoloGlobe size={620}/>'),'Globo do processo conserva o mesmo tamanho do Workspace');

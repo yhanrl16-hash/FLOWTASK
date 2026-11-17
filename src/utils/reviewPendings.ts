@@ -15,14 +15,16 @@ export function getReviewRequirements(
   const resolved=new Set(conference.resolvedPendingIds||[]);
   const cartorioReturned=Boolean(admin?.hadCartorioNotification&&admin.cartorioReturnDate&&
     admin.cartorioStatus?.trim()&&admin.cartorioStatus!=='Aguardando Cumprimento');
+  const toDocumentRequirement=(doc:NonNullable<AdminConferenceData['documents']>[number]):Requirement=>({
+    id:pendingId('doc',doc.id),
+    description:'Revisão — Documento: '+doc.name,
+    done:resolved.has(pendingId('doc',doc.id))||Boolean(doc.checked&&(doc.id!=='doc-10'||cartorioReturned)),
+    waived:Boolean(doc.notApplicable),
+    notes:doc.notes,
+  });
+  const documents=conference.documents||[];
   return [
-    ...(conference.documents||[]).map(doc=>({
-      id:pendingId('doc',doc.id),
-      description:'Revisão — Documento: '+doc.name,
-      done:resolved.has(pendingId('doc',doc.id))||Boolean(doc.checked&&(doc.id!=='doc-10'||cartorioReturned)),
-      waived:Boolean(doc.notApplicable),
-      notes:doc.notes,
-    })),
+    ...documents.filter(doc=>doc.id!=='doc-13').map(toDocumentRequirement),
     ...(conference.rules||[])
       .filter(rule=>task.category!=='Distrato Bilateral'||rule.ruleCategory!=='vistoria')
       .map(rule=>({
@@ -46,6 +48,9 @@ export function getReviewRequirements(
       waived:Boolean(block.notApplicable),
       notes:block.notes,
     })),
+    // CAPYS encerra a conferência também na sequência de Pendências.
+    // Preservar doc-13 mantém todos os IDs e as conclusões anteriores.
+    ...documents.filter(doc=>doc.id==='doc-13').map(toDocumentRequirement),
   ];
 }
 

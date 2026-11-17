@@ -2689,3 +2689,43 @@ body { margin: 0; }
   color:#881337 !important;
   -webkit-text-fill-color:#881337 !important;
 }
+
+/* Indicador de pendência nas abas Revisão e Cancelamento ADM.
+   O efeito fica somente na luz; respeita redução de movimento. */
+.flowtask-app .ft-navigation-tab .ft-pending-review-light {
+  background-color:#ef4444 !important;
+  box-shadow:0 0 0 2px rgba(239,68,68,.18),0 0 8px #ef4444,0 0 14px rgba(239,68,68,.75);
+  animation:ft-pending-review-blink 1.05s ease-in-out infinite !important;
+}
+@keyframes ft-pending-review-blink {
+  0%,100% {opacity:1;box-shadow:0 0 0 2px rgba(239,68,68,.20),0 0 12px #ef4444;}
+  50% {opacity:.32;box-shadow:0 0 0 0 rgba(239,68,68,0),0 0 2px rgba(239,68,68,.4);}
+}
+@media(prefers-reduced-motion:reduce) {
+  .flowtask-app .ft-navigation-tab .ft-pending-review-light {animation:none !important;opacity:1 !important;}
+}
+
+
+/* Revisão: texto de cada requisito muda com a confirmação do checklist.
+   O fundo escuro isolado garante contraste nas aparências clara e Glassy,
+   inclusive quando classes genéricas tentam forçar tinta branca. */
+.flowtask-app .flowtask-process .ft-review-audit .ft-review-state-text {
+  background-color:rgba(15,23,42,.96) !important;
+  box-decoration-break:clone;
+  -webkit-box-decoration-break:clone;
+  border-radius:4px;
+  padding:1px 4px;
+  opacity:1 !important;
+}
+.flowtask-app .flowtask-process .ft-review-audit .ft-review-state-text--pending {
+  color:#fca5a5 !important;
+  -webkit-text-fill-color:#fca5a5 !important;
+}
+.flowtask-app .flowtask-process .ft-review-audit .ft-review-state-text--complete {
+  color:#86efac !important;
+  -webkit-text-fill-color:#86efac !important;
+}
+.flowtask-app .flowtask-process .ft-review-audit .ft-review-state-text--waived {
+  color:#cbd5e1 !important;
+  -webkit-text-fill-color:#cbd5e1 !important;
+}

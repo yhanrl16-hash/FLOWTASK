@@ -56,7 +56,26 @@ export const Navbar: React.FC<NavbarProps> = ({
   const [showUserMenu, setShowUserMenu] = useState(false);
   const [showPasswordChange,setShowPasswordChange]=useState(false);
   const [showNotifications, setShowNotifications] = useState(false);
+  const notificationContainerRef = React.useRef<HTMLDivElement>(null);
   const [showSearchDropdown, setShowSearchDropdown] = useState(false);
+
+  React.useEffect(() => {
+    if (!showNotifications) return;
+    const closeOutside = (event: PointerEvent) => {
+      if (event.target instanceof Node && !notificationContainerRef.current?.contains(event.target)) {
+        setShowNotifications(false);
+      }
+    };
+    const closeOnEscape = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') setShowNotifications(false);
+    };
+    document.addEventListener('pointerdown', closeOutside, true);
+    document.addEventListener('keydown', closeOnEscape);
+    return () => {
+      document.removeEventListener('pointerdown', closeOutside, true);
+      document.removeEventListener('keydown', closeOnEscape);
+    };
+  }, [showNotifications]);
 
   const unreadCount = notifications.filter((n) => !n.read).length;
 
@@ -195,8 +214,11 @@ export const Navbar: React.FC<NavbarProps> = ({
 
             <OnlineUsersPanel currentUser={currentUser} location={presenceLocation} />
 
-            <div className="relative">
+            <div ref={notificationContainerRef} className="relative">
               <button
+                type="button"
+                aria-label="Abrir ou fechar Central de Notificações"
+                aria-expanded={showNotifications}
                 onClick={() => setShowNotifications(!showNotifications)}
                 className="relative p-2 rounded-lg text-slate-600 hover:text-blue-700 hover:bg-blue-50 transition cursor-pointer"
                 title="Notificações e Alertas"

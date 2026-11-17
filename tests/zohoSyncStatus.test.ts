@@ -18,7 +18,9 @@ assert.ok(app.includes('const committed=await saveSharedProcess(candidate,existi
 assert.match(app,/state:'blocked'/,'Falha Firestore deve bloquear Zoho, sem atribuir erro externo falso');
 assert.match(app,/Zoho não foi acionada para esta alteração/,'Nenhuma sincronização externa sem confirmação do Firestore');
 assert.ok(app.includes("prev[candidate.id]?.state==='blocked'"),'Bloqueio anterior é limpo após gravação válida');
-assert.match(modal,/Gravação Firestore pendente de confirmação/,'Diagnóstico acessível após recolher aviso');
+assert.match(modal,/onProcessNotification/,'Diagnóstico acessível pela Central de Notificações');
+assert.match(app,/onProcessNotification=\{handleProcessNotification\}/,'A Central recebe os estados do Zoho');
+assert.doesNotMatch(modal,/Consultar avisos do processo/,'Sem aviso inline duplicado');
 
 assert.match(modal,/zohoStatusLabel\(zohoStatus\)/);
 assert.match(modal,/zohoStatus\?\.confirmedAt/);

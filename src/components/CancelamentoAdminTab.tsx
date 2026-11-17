@@ -83,6 +83,11 @@ export const DEFAULT_CONFERENCE_DOCUMENTS: AdminConferenceDocumentItem[] = [
   { id: 'doc-13', name: 'Comentário do CAPYS (igual ao Comentário Oficial do Processo).', checked: false },
 ];
 
+// Texto atual do item 9; o identificador conf-9 e a categoria histórica
+// continuam estáveis para preservar processos e pendências existentes.
+const REVIEW_SPC_TITLE = 'Verificar se o cliente está incluído no SPC quando a comissão estiver em aberto.';
+const REVIEW_SPC_DESCRIPTION = 'Conferir a inclusão do cliente no Serviço de Proteção ao Crédito (SPC) quando a comissão estiver em aberto.';
+
 export const DEFAULT_CONFERENCE_RULES: AdminConferenceRuleItem[] = [
   {
     id: 'conf-7',
@@ -144,8 +149,8 @@ export const DEFAULT_CONFERENCE_RULES: AdminConferenceRuleItem[] = [
   },
   {
     id: 'conf-9',
-    title: 'Verificar se o cliente está incluído na SPE quando a comissão estiver em aberto.',
-    description: 'Confirmação cadastral de vínculo à Sociedade de Propósito Específico perante comissão ainda não liquidada.',
+    title: REVIEW_SPC_TITLE,
+    description: REVIEW_SPC_DESCRIPTION,
     checked: false,
     ruleCategory: 'spe_comissao',
   },
@@ -386,7 +391,18 @@ export const CancelamentoAdminTab: React.FC<CancelamentoAdminTabProps> = ({
     return DEFAULT_CONFERENCE_RULES;
   });
 
-  const conferenceRules = allConferenceRules.filter(rule => task.category !== 'Distrato Bilateral' || rule.ruleCategory !== 'vistoria');
+  const conferenceRules = allConferenceRules
+    .filter(rule=>task.category!=='Distrato Bilateral'||rule.ruleCategory!=='vistoria')
+    // Processos antigos têm o texto da SPE salvo. Corrigir a visualização e o
+    // próximo salvamento sem redefinir checked, notApplicable ou o ID conf-9.
+    .map(rule=>rule.id==='conf-9'
+      ? {...rule,title:REVIEW_SPC_TITLE,description:REVIEW_SPC_DESCRIPTION}
+      : rule);
+  // CAPYS é o encerramento da Revisão, e não mais um documento do primeiro bloco.
+  // Mantém o mesmo ID (doc-13) para preservar dados antigos e pendências.
+  const regularConferenceDocs = conferenceDocs.filter(doc=>doc.id!=='doc-13');
+  const capysConferenceDoc = conferenceDocs.find(doc=>doc.id==='doc-13');
+
 
   const [clientBlocks, setClientBlocks] = useSessionDraftState<AdminClientBlockItem[]>(userId,draftScope,'clientBlocks',() => {
     if (initial.conferenceData?.clientBlocks && initial.conferenceData.clientBlocks.length > 0) {
@@ -469,12 +485,16 @@ export const CancelamentoAdminTab: React.FC<CancelamentoAdminTabProps> = ({
   const isDocumentConforme = (doc:AdminConferenceDocumentItem) => Boolean(doc.checked && (doc.id !== 'doc-10' || hasCartorioReturn));
 
   // Contadores de Conferência
-  const docsCheckedCount = conferenceDocs.filter(d=>isDocumentConforme(d)||d.notApplicable||isResolvedInPendings('doc',d.id)).length;
+  const docsCheckedCount = regularConferenceDocs.filter(d=>isDocumentConforme(d)||d.notApplicable||isResolvedInPendings('doc',d.id)).length;
+  const capysCheckedCount = capysConferenceDoc && (isDocumentConforme(capysConferenceDoc)||capysConferenceDoc.notApplicable||
+    isResolvedInPendings('doc',capysConferenceDoc.id)) ? 1 : 0;
   const rulesCheckedCount = conferenceRules.filter(r=>(r.checked||r.notApplicable||isResolvedInPendings('rule',r.id))).length;
   const blocksCheckedCount = clientBlocks.filter(b=>b.checked||b.notApplicable||isResolvedInPendings('block',b.code)).length;
   const totalConferenceItems = conferenceDocs.length + conferenceRules.length + clientBlocks.length + 1;
   const totalCompletedItems =
-    docsCheckedCount + rulesCheckedCount + blocksCheckedCount + (hasClientBlockChecked||isResolvedInPendings('consultation','client-blocks') ? 1 : 0);
+    docsCheckedCount + capysCheckedCount + rulesCheckedCount + blocksCheckedCount + (hasClientBlockChecked||isResolvedInPendings('consultation','client-blocks') ? 1 : 0);
+  const consultationReviewed = Boolean(hasClientBlockChecked&&consultationResult.trim()&&
+    !/pend[eê]ncia|bloqueio identificado/i.test(consultationResult));
   const isConferenceFullyCompleted = totalCompletedItems === totalConferenceItems;
   // Pendência encerrada não equivale à conferência documental formal.
   // Evita declarar "conforme" na ausência de comprovação.
@@ -585,9 +605,14 @@ export const CancelamentoAdminTab: React.FC<CancelamentoAdminTabProps> = ({
   };
     const handleMarkAllDocs = (checked: boolean) => {
     if (!canEdit) return;
-    setResolvedPendingIds(prev=>prev.filter(item=>!item.startsWith('review-pending:doc:')));
-    setReopenedPendingIds(prev=>[...new Set([...prev,...conferenceDocs.map(doc=>reviewPendingId('doc',doc.id))])]);
-    setConferenceDocs((prev) => prev.map((d) => ({ ...d, checked: !d.notApplicable && checked && (d.id !== 'doc-10' || hasCartorioReturn) })));
+    // A ação em massa cobre apenas os 12 documentos: CAPYS é a última etapa individual.
+    const documentIds=new Set(regularConferenceDocs.map(doc=>doc.id));
+    const documentPendingIds=new Set(regularConferenceDocs.map(doc=>reviewPendingId('doc',doc.id)));
+    setResolvedPendingIds(prev=>prev.filter(item=>!documentPendingIds.has(item)));
+    setReopenedPendingIds(prev=>[...new Set([...prev,...documentPendingIds])]);
+    setConferenceDocs((prev) => prev.map((d) =>
+      !documentIds.has(d.id)?d:{...d,checked:!d.notApplicable&&checked&&(d.id!=='doc-10'||hasCartorioReturn)}
+    ));
   };
 
   const handleMarkAllRules = (checked: boolean) => {
@@ -604,8 +629,8 @@ export const CancelamentoAdminTab: React.FC<CancelamentoAdminTabProps> = ({
       `Imóvel: ${task.enterprise || 'Loteamento'} - Quadra ${task.quadra || '-'} Lote ${task.lote || '-'}`,
       `Data da Conferência: ${new Date().toLocaleDateString('pt-BR')} às ${new Date().toLocaleTimeString('pt-BR')}`,
       ``,
-      `1. DOCUMENTOS QUE DEVEM COMPOR O PROCESSO (${docsCheckedCount}/${conferenceDocs.length} Conformes):`,
-      ...conferenceDocs.map(
+      `1. DOCUMENTOS QUE DEVEM COMPOR O PROCESSO (${docsCheckedCount}/${regularConferenceDocs.length} Conformes):`,
+      ...regularConferenceDocs.map(
         (d) =>
           `  [${isDocumentConforme(d) ? 'OK' : d.notApplicable ? 'N/A' : isResolvedInPendings('doc',d.id)?'RESOLVIDO NA ABA PENDÊNCIAS':'PENDENTE'}] ${d.name}${d.notApplicable ? ' (Não aplicável)' : ''}`
       ),
@@ -625,6 +650,9 @@ export const CancelamentoAdminTab: React.FC<CancelamentoAdminTabProps> = ({
       `  Resultado da Consulta: ${consultationResult}`,
       blockForwardedToArea ? `  Bloqueio Encaminhado para: ${blockForwardedToArea} (Protocolo: ${blockProtocol || 'S/N'})` : `  Sem encaminhamento de bloqueio pendente`,
       blockForwardedNotes ? `  Observações: ${blockForwardedNotes}` : '',
+      ``,
+      `4. CAPYS — ETAPA FINAL (${capysCheckedCount}/1 Conforme):`,
+      capysConferenceDoc ? `  [${isDocumentConforme(capysConferenceDoc)?'OK':capysConferenceDoc.notApplicable?'N/A':isResolvedInPendings('doc',capysConferenceDoc.id)?'RESOLVIDO NA ABA PENDÊNCIAS':'PENDENTE'}] ${capysConferenceDoc.name}` : '  [PENDENTE] Comentário do CAPYS',
       `============================================================`,
     ];
     return lines.filter(Boolean).join('\n');
@@ -739,7 +767,7 @@ export const CancelamentoAdminTab: React.FC<CancelamentoAdminTabProps> = ({
   };
 
   return (
-    <div className="space-y-6">
+    <div className={`space-y-6 ${mode==='review'?'ft-review-audit':''}`}>
       {/* Banner Principal */}
       <div className="bg-gradient-to-r from-slate-900 to-amber-950 text-white rounded-xl p-5 shadow-sm border border-slate-800">
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
@@ -917,7 +945,7 @@ export const CancelamentoAdminTab: React.FC<CancelamentoAdminTabProps> = ({
                   Roteiro de Conferência Obrigatória do Processo
                 </h3>
                 <p className="text-xs text-slate-600 mt-0.5 max-w-3xl">
-                  Checklist e validações mandatórias divididas nos 3 blocos normativos: <strong>1. Documentos</strong>, <strong>2. Conferências de Regras</strong> e <strong>3. Verificação de Bloqueios</strong> com registro obrigatório antes de prosseguir.
+                  Checklist e validações em quatro etapas: <strong>1. Documentos</strong>, <strong>2. Regras</strong>, <strong>3. Bloqueios</strong> e <strong>4. CAPYS (conferência final)</strong>.
                 </p>
               </div>
 
@@ -939,19 +967,19 @@ export const CancelamentoAdminTab: React.FC<CancelamentoAdminTabProps> = ({
               </div>
             </div>
 
-            {/* Barra de Progresso Tríplice */}
-            <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 pt-4">
+            {/* Barra de Progresso: CAPYS sempre por último */}
+            <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-3 pt-4">
               <div className="p-3 rounded-lg bg-slate-50 border border-slate-200">
                 <div className="flex items-center justify-between text-xs mb-1.5">
                   <span className="font-bold text-slate-700">1. Documentos</span>
                   <span className="font-mono font-bold text-slate-900">
-                    {docsCheckedCount}/{conferenceDocs.length}
+                    {docsCheckedCount}/{regularConferenceDocs.length}
                   </span>
                 </div>
                 <div className="w-full bg-slate-200 h-2 rounded-full overflow-hidden">
                   <div
                     className="bg-emerald-600 h-2 transition-all duration-300"
-                    style={{ width: `${(docsCheckedCount / conferenceDocs.length) * 100}%` }}
+                    style={{ width: `${(docsCheckedCount / Math.max(1,regularConferenceDocs.length)) * 100}%` }}
                   />
                 </div>
               </div>
@@ -991,6 +1019,16 @@ export const CancelamentoAdminTab: React.FC<CancelamentoAdminTabProps> = ({
                   />
                 </div>
               </div>
+              <div className="p-3 rounded-lg bg-slate-50 border border-slate-200">
+                <div className="flex items-center justify-between text-xs mb-1.5">
+                  <span className="font-bold text-slate-700">4. CAPYS (final)</span>
+                  <span className="font-mono font-bold text-slate-900">{capysCheckedCount}/1</span>
+                </div>
+                <div className="h-2 overflow-hidden rounded-full bg-slate-200">
+                  <div className="h-2 bg-emerald-600 transition-all duration-300"
+                    style={{width:`${capysCheckedCount*100}%`}}/>
+                </div>
+              </div>
             </div>
           </div>
 
@@ -1007,14 +1045,14 @@ export const CancelamentoAdminTab: React.FC<CancelamentoAdminTabProps> = ({
                     1. DOCUMENTOS QUE DEVEM COMPOR O PROCESSO
                   </h4>
                   <p className="text-xs text-slate-500 mt-0.5">
-                    Verifique se os 12 documentos obrigatórios e condicionais estão devidamente anexados e válidos.
+                    Verifique os documentos obrigatórios e condicionais. O comentário do CAPYS é conferido na última etapa.
                   </p>
                 </div>
               </div>
 
               <div className="flex items-center gap-2">
                 <span className="text-xs font-bold px-2.5 py-1 rounded-full bg-emerald-100 text-emerald-800 border border-emerald-200">
-                  {docsCheckedCount} / {conferenceDocs.length} Conformes
+                  {docsCheckedCount} / {regularConferenceDocs.length} Conformes
                 </span>
 
                 {canEdit && (
@@ -1049,7 +1087,7 @@ export const CancelamentoAdminTab: React.FC<CancelamentoAdminTabProps> = ({
             {openDocsSection && (
               <div className="p-4 sm:p-5">
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
-                  {conferenceDocs.map((doc, idx) => {
+                  {regularConferenceDocs.map((doc, idx) => {
                     const isChecked = isDocumentConforme(doc);
                     const isNotApp = doc.notApplicable;
                     const isResolvedViaPendings=isResolvedInPendings('doc',doc.id);
@@ -1077,12 +1115,10 @@ export const CancelamentoAdminTab: React.FC<CancelamentoAdminTabProps> = ({
                         <div className="flex-1 min-w-0">
                           <div className="flex items-start justify-between gap-2">
                             <span
-                              className={`text-xs font-semibold leading-snug cursor-pointer select-none ${
-                                isChecked
-                                  ? 'text-slate-900 font-bold'
-                                  : isNotApp
-                                  ? 'text-slate-500 line-through'
-                                  : 'text-slate-800'
+                              className={`ft-review-state-text text-xs font-semibold leading-snug cursor-pointer select-none ${
+                                isNotApp?'ft-review-state-text--waived line-through':
+                                isChecked?'ft-review-state-text--complete font-bold':
+                                'ft-review-state-text--pending'
                               }`}
                               onClick={() => !isNotApp && handleToggleDoc(doc.id)}
                             >
@@ -1294,12 +1330,10 @@ export const CancelamentoAdminTab: React.FC<CancelamentoAdminTabProps> = ({
                                 )}
 
                                 <h5
-                                  className={`text-xs sm:text-sm font-extrabold cursor-pointer select-none ${
-                                    isPriority
-                                      ? 'text-amber-950'
-                                      : isChecked
-                                      ? 'text-indigo-950'
-                                      : 'text-slate-900'
+                                  className={`ft-review-state-text text-xs sm:text-sm font-extrabold cursor-pointer select-none ${
+                                    isNotApplicable?'ft-review-state-text--waived':
+                                    isChecked?'ft-review-state-text--complete':
+                                    'ft-review-state-text--pending'
                                   }`}
                                   onClick={() => !isNotApplicable && handleToggleRule(rule.id)}
                                 >
@@ -1319,8 +1353,11 @@ export const CancelamentoAdminTab: React.FC<CancelamentoAdminTabProps> = ({
                               </span>
                             </div>
 
-                            <p className="text-xs text-slate-600 leading-relaxed">
-                              {rule.description}
+                            <p className="text-xs leading-relaxed">
+                              <span className={`ft-review-state-text ${isNotApplicable?'ft-review-state-text--waived':
+                                isChecked?'ft-review-state-text--complete':'ft-review-state-text--pending'}`}>
+                                {rule.description}
+                              </span>
                             </p>
                             {isResolvedViaPendings&&canEdit&&<button type="button" onClick={()=>reopenFromReview('rule',rule.id)}
                               className="mt-2 text-[11px] font-semibold text-indigo-700 hover:underline">Reabrir pendência</button>}
@@ -1465,12 +1502,15 @@ export const CancelamentoAdminTab: React.FC<CancelamentoAdminTabProps> = ({
                     <div>
                       <label
                         htmlFor="check-consultation"
-                        className="text-xs sm:text-sm font-extrabold text-purple-950 cursor-pointer block"
+                        className={`ft-review-state-text text-xs sm:text-sm font-extrabold cursor-pointer block ${
+                          consultationReviewed?'ft-review-state-text--complete':'ft-review-state-text--pending'}`}
                       >
                         Consultar se há bloqueio cadastral ou operacional para o cliente *
                       </label>
-                      <p className="text-xs text-purple-800 mt-0.5">
-                        Varredura compulsória no sistema interno (ERP / Sistema S) antes de qualquer validação financeira ou minuta de rescisão.
+                      <p className="text-xs mt-0.5">
+                        <span className={`ft-review-state-text ${consultationReviewed?'ft-review-state-text--complete':'ft-review-state-text--pending'}`}>
+                          Varredura compulsória no sistema interno (ERP / Sistema S) antes de qualquer validação financeira ou minuta de rescisão.
+                        </span>
                       </p>
                     </div>
                   </div>
@@ -1500,6 +1540,7 @@ export const CancelamentoAdminTab: React.FC<CancelamentoAdminTabProps> = ({
                       const isResolvedViaPendings=isResolvedInPendings('block',block.code);
                       const isBloqueado = block.status === 'bloqueado';
                       const isLiberado = block.status === 'liberado';
+                      const blockReviewed = Boolean(block.checked&&block.status!=='bloqueado');
 
                       return (
                         <div
@@ -1517,7 +1558,8 @@ export const CancelamentoAdminTab: React.FC<CancelamentoAdminTabProps> = ({
                               <span className="px-2 py-0.5 rounded bg-purple-700 text-white font-mono text-xs font-black shadow-2xs">
                                 {block.code}
                               </span>
-                              <span className="text-xs font-extrabold text-slate-900">
+                              <span className={`ft-review-state-text text-xs font-extrabold ${block.notApplicable?'ft-review-state-text--waived':
+                                blockReviewed?'ft-review-state-text--complete':'ft-review-state-text--pending'}`}>
                                 {block.label}
                               </span>
                             </div>
@@ -1532,8 +1574,11 @@ export const CancelamentoAdminTab: React.FC<CancelamentoAdminTabProps> = ({
                             />
                           </div>
 
-                          <p className="text-xs text-slate-600 mb-2.5">
-                            {block.description}
+                          <p className="text-xs mb-2.5">
+                            <span className={`ft-review-state-text ${block.notApplicable?'ft-review-state-text--waived':
+                              blockReviewed?'ft-review-state-text--complete':'ft-review-state-text--pending'}`}>
+                              {block.description}
+                            </span>
                           </p>
                           {block.notApplicable&&<span className="text-[10px] font-bold text-slate-600">Dispensado</span>}
                           {isResolvedViaPendings&&<span className="text-[10px] font-bold text-sky-800">Resolvido em Pendências</span>}
@@ -1658,9 +1703,44 @@ export const CancelamentoAdminTab: React.FC<CancelamentoAdminTabProps> = ({
               </div>
             )}
           </div>
-          {/* O comentário oficial/CAPYS encerra a Revisão, após todos os itens da conferência. */}
-          <ProcessStandardCommentCard purpose="capys" task={task} onInsertCommentIntoTask={onInsertCommentIntoTask}
-            currentUser={commentEditorUser} onSaveCustomComment={onSaveCustomComment}/>
+          {/* CAPYS é a última etapa, após documentos, regras, consulta e bloqueios. */}
+          <section aria-label="Etapa final CAPYS" className="space-y-3 rounded-xl border border-indigo-300 bg-slate-900/90 p-4 sm:p-5">
+            <h4 className={`ft-review-state-text text-sm font-extrabold ${
+              capysConferenceDoc?.notApplicable?'ft-review-state-text--waived':
+              capysConferenceDoc&&isDocumentConforme(capysConferenceDoc)?'ft-review-state-text--complete':
+              'ft-review-state-text--pending'
+            }`}>4. CAPYS — Comentário Oficial e Conferência Final</h4>
+            <p className="text-xs text-slate-200">Revise o comentário oficial do processo antes de concluir esta última verificação.</p>
+            <ProcessStandardCommentCard purpose="capys" task={task} onInsertCommentIntoTask={onInsertCommentIntoTask}
+              currentUser={commentEditorUser} onSaveCustomComment={onSaveCustomComment}/>
+            {capysConferenceDoc && (
+              <div className="flex flex-wrap items-start gap-3 rounded-lg border border-indigo-300/70 bg-slate-800 p-3 text-white">
+                <input type="checkbox" aria-label="Confirmar comentário do CAPYS"
+                  checked={isDocumentConforme(capysConferenceDoc)} disabled={!canEdit || capysConferenceDoc.notApplicable}
+                  onChange={()=>handleToggleDoc(capysConferenceDoc.id)}
+                  className="mt-0.5 h-4 w-4 accent-emerald-500"/>
+                <div className="min-w-0 flex-1 space-y-1">
+                  <p className={`ft-review-state-text text-xs font-bold ${capysConferenceDoc.notApplicable?'ft-review-state-text--waived':
+                    isDocumentConforme(capysConferenceDoc)?'ft-review-state-text--complete':'ft-review-state-text--pending'}`}>
+                    {capysConferenceDoc.name}
+                  </p>
+                  <p className={`ft-review-state-text text-xs ${capysConferenceDoc.notApplicable?'ft-review-state-text--waived':
+                    isDocumentConforme(capysConferenceDoc)?'ft-review-state-text--complete':'ft-review-state-text--pending'}`}>
+                    {isDocumentConforme(capysConferenceDoc)?'Conferido OK':
+                      capysConferenceDoc.notApplicable?'Dispensado':
+                      isResolvedInPendings('doc',capysConferenceDoc.id)?'Resolvido em Pendências':'Pendente de conferência'}
+                  </p>
+                  {isResolvedInPendings('doc',capysConferenceDoc.id)&&canEdit&&
+                    <button type="button" onClick={()=>reopenFromReview('doc',capysConferenceDoc.id)}
+                      className="text-xs font-semibold text-sky-200 underline">Reabrir pendência CAPYS</button>}
+                </div>
+                {canEdit&&<button type="button" onClick={()=>handleToggleDocNotApplicable(capysConferenceDoc.id)}
+                  className="rounded border border-slate-400 px-2 py-1 text-xs text-white hover:bg-slate-700">
+                  {capysConferenceDoc.notApplicable?'Tornar obrigatório':'Dispensar verificação'}
+                </button>}
+              </div>
+            )}
+          </section>
         </div>
       )}
 
