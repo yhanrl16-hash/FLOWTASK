@@ -32,19 +32,26 @@ export function buildUserNotesPrintHtml(notes:readonly UserNote[],all=false):str
   const title=escapePrintHtml(note.title.trim()||'Nota sem título');
   const content=escapePrintHtml(note.content);
   const lastEdit=escapePrintHtml(noteLastEditLabel(note));
-  return `<article style="background-color:${color}"><h2>${title}</h2><div class="content">${content}</div><footer>${lastEdit}</footer></article>`;
+  // A regra antiga "break-inside:avoid" movia a primeira nota extensa
+  // para a página seguinte, deixando a página inicial praticamente vazia.
+  const lines=note.content.split(/\r?\n/).length;
+  const noteSize=note.content.length>360||lines>12?'note-long':'note-short';
+  return `<article class="${noteSize}" style="background-color:${color}"><h2>${title}</h2><div class="content">${content}</div><footer>${lastEdit}</footer></article>`;
  }).join('');
  const title=all?'Todas as notas - FLOWTASK':(notes[0]?.title.trim()||'Nota sem título')+' - FLOWTASK';
  return `<!doctype html><html lang="pt-BR"><head><meta charset="utf-8"/>
  <title>${escapePrintHtml(title)}</title>
  <style>
-  @page{size:A4;margin:18mm}
-  body{font-family:Arial,sans-serif;color:#172033;margin:0}
-  h1{font-size:22px;margin:0 0 20px}
-  article{padding:20px;border:1px solid #b1b5bd;border-radius:8px;margin-bottom:16px;break-inside:avoid;page-break-inside:avoid;print-color-adjust:exact;-webkit-print-color-adjust:exact}
-  h2{font-size:20px;margin:0 0 16px;overflow-wrap:anywhere}
-  .content{white-space:pre-wrap;overflow-wrap:anywhere;line-height:1.5;font-size:14px;min-height:70px}
-  footer{font-size:11px;margin-top:18px;border-top:1px solid #88909c;padding-top:10px}
+  @page{size:A4;margin:12mm}
+  html,body{margin:0;padding:0}
+  body{font-family:Arial,sans-serif;color:#172033;font-size:12px}
+  h1{font-size:16px;margin:0 0 10px;break-after:avoid;page-break-after:avoid}
+  article{box-sizing:border-box;padding:12px;border:1px solid #b1b5bd;border-radius:6px;margin:0 0 10px;break-inside:auto;page-break-inside:auto;print-color-adjust:exact;-webkit-print-color-adjust:exact}
+  article.note-short{break-inside:avoid;page-break-inside:avoid}
+  article.note-long{break-inside:auto;page-break-inside:auto}
+  h2{font-size:15px;margin:0 0 8px;overflow-wrap:anywhere;break-after:avoid;page-break-after:avoid}
+  .content{white-space:pre-wrap;overflow-wrap:anywhere;line-height:1.32;font-size:12px;orphans:3;widows:3}
+  footer{font-size:10px;margin-top:10px;border-top:1px solid #88909c;padding-top:6px;break-inside:avoid;page-break-inside:avoid}
  </style></head><body>${all?'<h1>Notas do FLOWTASK ('+notes.length+')</h1>':''}${articles}</body></html>`;
 }
 
