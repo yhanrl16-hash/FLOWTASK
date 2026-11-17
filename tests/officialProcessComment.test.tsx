@@ -151,7 +151,7 @@ assert.doesNotMatch(negativeProvisionedComment,/PROVISIONADO: R\$\s*-/,'Nunca ex
 // Cost/revenue edits must update the displayed CAPYS preview without saving.
 const reactive={...base,category:'Distrato Unilateral' as const,generatedProcessComment:'VALORES\nCUSTAS: R$ 10,00\nPROVISIONADO: R$ 90,00\nOBSERVACAO MANUAL: MANTER',adminCancellationData:{refundBaseAmount:1000,cartorioCostsAmount:25,costRevenueItems:[{id:'c1',description:'Notificação',period:'2026',amount:45,discountFromRefund:false}],additionalRevenues:[{id:'r1',description:'Taxa avulsa',period:'2026',amount:30,discountFromRefund:true}]}} as ProcessTask;
 const updatedText=synchronizeAdministrativeCommentFinancials(reactive,reactive.generatedProcessComment!);
-assert.match(updatedText,/CUSTAS: R\$\s*100,00/);
+assert.match(updatedText,/CUSTAS: R\$\s*70,00/);
 assert.doesNotMatch(updatedText,/OUTRAS RECEITAS:/,'Receita marcada para desconto integra custos, sem linha duplicada');
 assert.match(updatedText,/PROVISIONADO: R\$\s*900,00/);
 assert.match(updatedText,/OBSERVACAO MANUAL: MANTER/);
@@ -164,14 +164,14 @@ assert.doesNotMatch(customHtml,/COMENTÁRIO REVISADO PARA CAPYS/,
  'Texto antigo não substitui a prévia recalculada');
 assert.doesNotMatch(customHtml,/CUSTAS: R\$ 10,00/,
  'Custas antigas não podem ser exibidas como valor atual');
-assert.match(customHtml,/CUSTAS: R\$\s*100,00/,
+assert.match(customHtml,/CUSTAS: R\$\s*70,00/,
  'O valor calculado com o processo deve prevalecer');
 assert.match(customHtml,/Textos personalizados antigos permanecem armazenados/,
  'Texto legado permanece guardado, mas não é a fonte de dados');
 // Sem edição salva, os valores continuam atualizando automaticamente.
 const noSaved={...reactive,generatedProcessComment:undefined};
 const liveHtml=renderToStaticMarkup(<ProcessStandardCommentCard task={noSaved}/>);
-assert.match(liveHtml,/CUSTAS: R\$\s*100,00/);
+assert.match(liveHtml,/CUSTAS: R\$\s*70,00/);
 assert.doesNotMatch(liveHtml,/OUTRAS RECEITAS:/);
 assert.match(liveHtml,/PROVISIONADO: R\$\s*900,00/);
 // O processo conserva as versões personalizadas de tesouraria e contabilidade.
@@ -191,7 +191,7 @@ const expenseSample={
  }
 } as ProcessTask;
 const expenseComment=generateOfficialAdministrativeComment(expenseSample);
-assert.match(expenseComment,/CUSTAS: R\$\s*1\.184,52/,'Custas reunidas em um só valor');
+assert.match(expenseComment,/CUSTAS: R\$\s*501,70/,'Custas reproduzem somente a 2ª alocação; receita avulsa com desconto não vira custa');
 assert.match(expenseComment,/IPTU EM ABERTO: R\$\s*602,11/,'IPTU é exclusivamente o saldo confirmado');
 assert.doesNotMatch(expenseComment,/OUTRAS RECEITAS:/,'Valor já incluído em custas não pode aparecer duplicado');
 assert.match(expenseComment,/PROVISIONADO: R\$\s*6\.017,01/,'Restituição não sofre uma segunda dedução na apresentação');
@@ -203,7 +203,7 @@ const iptuCostsInLedger={...expenseSample,adminCancellationData:{
  additionalRevenues:[]
 }} as ProcessTask;
 const feeComment=generateOfficialAdministrativeComment(iptuCostsInLedger);
-assert.match(feeComment,/CUSTAS: R\$\s*537,17/,'Custas IPTU em ficha tributária somam às demais custas');
+assert.match(feeComment,/CUSTAS: R\$\s*501,70/,'Custas reproduzem somente a 2ª alocação; lançamento na ficha IPTU não é somado outra vez');
 assert.doesNotMatch(feeComment,/IPTU EM ABERTO:/,'A custa IPTU sozinha não representa IPTU em aberto');
 
 const withAdministrativeFee={...expenseSample,adminCancellationData:{
@@ -215,7 +215,7 @@ const withAdministrativeFee={...expenseSample,adminCancellationData:{
  additionalRevenues:[]
 }} as ProcessTask;
 const withFeeComment=generateOfficialAdministrativeComment(withAdministrativeFee);
-assert.match(withFeeComment,/CUSTAS: R\$\s*561,70/,'Taxa administrativa de IPTU deve integrar a soma de custas');
+assert.match(withFeeComment,/CUSTAS: R\$\s*501,70/,'Taxa administrativa pertence à 1ª parcela de IPTU, não à 2ª de custas');
 assert.equal(buildFinancialSummary(withAdministrativeFee).allocationRows[0].amount,660,'Primeira parcela integra IPTU e taxa administrativa');
 assert.match(withFeeComment,/IPTU EM ABERTO: R\$\s*660,00/,'IPTU do comentário coincide com a 1ª parcela, incluindo a taxa');
 
@@ -243,11 +243,11 @@ const screenSource={...expenseSample,
  }
 } as ProcessTask;
 const screenComment=generateOfficialAdministrativeComment(screenSource);
-assert.match(screenComment,/CUSTAS: R\$\s*1\.184,54/,'Custas idênticas à Tela de Distrato');
+assert.match(screenComment,/CUSTAS: R\$\s*1\.239,26/,'Custas idênticas à 2ª parcela vigente, mesmo com valor anterior diferente na Tela de Distrato');
 assert.equal(buildFinancialSummary(screenSource).allocationRows[0].amount,547.37,'Primeira parcela do demonstrativo representa a fonte vigente');
 assert.match(screenComment,/IPTU EM ABERTO: R\$\s*547,37/,'Priorizar a 1ª parcela financeira mesmo quando a Tela de Distrato tem valor antigo diferente');
 assert.match(screenComment,/PROVISIONADO: R\$\s*6\.698,84/,'Não descontar a receita novamente na prévia');
-assert.doesNotMatch(screenComment,/CUSTAS: R\$\s*1\.239,26/);
+assert.doesNotMatch(screenComment,/CUSTAS: R\$\s*1\.184,54/,'A Tela de Distrato antiga não prevalece sobre a alocação financeira atual');
 const staleScreen={...screenSource,distratoData:{...screenSource.distratoData!,totalToReceive:6698.90}} as ProcessTask;
 assert.doesNotMatch(generateOfficialAdministrativeComment(staleScreen),/PROVISIONADO: R\$\s*6\.698,90/,'Saldo incoerente da tela não pode ser afirmado como confirmado');
 

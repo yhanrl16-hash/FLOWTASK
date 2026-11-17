@@ -129,19 +129,23 @@ export function generateOfficialAdministrativeComment(task:ProcessTask):string {
  if(lot)parts.push(`LOTEAMENTO ${lot}${subdivision?` (${subdivision})`:''}`);
  // O comentário CAPYS/oficial descreve os fatos e valores; não inclui o status/etapa do processo.
  const charges=a?administrativeChargeSummary(a):undefined;
- // Mesma fonte das alocações financeiras: custas integram cartório,
- // custas IPTU, lixo, vistoria e demais lançamentos classificados como custos.
- // Receitas avulsas com desconto explícito também compõem o encargo do
- // distrato, mas receitas apenas registradas não são apresentadas como custas.
- const costCents=Math.round(((imported?imported.costs:financial?.allocationRows.find(row=>row.number===2)?.amount)??0)*100);
- const deductedOtherCents=imported?0:Math.round((financial?.discountedRevenueTotal||0)*100);
- // Custas de IPTU lançadas na ficha tributária são integrais, mas nunca
- // devem aparecer no valor indicado como IPTU em aberto.
+ // Igual à 1ª parcela (IPTU), a linha CUSTAS espelha SOMENTE a
+ // 2ª parcela — Soma das custas — do mesmo demonstrativo financeiro.
+ // Não somar novamente taxa administrativa de IPTU (já na 1ª parcela),
+ // despesas do grupo tributário nem receitas avulsas: isso inventava um
+ // valor diferente daquele calculado e salvo no processo.
+ // Em importações confirmadas, preservar exatamente o valor informado,
+ // inclusive quando estiver ausente. Em processos apenas com Tela de
+ // Distrato, usar a fonte confirmada somente quando não houver alocação.
+ const secondInstallmentCosts=financial?.allocationRows.find(row=>row.number===2)?.amount;
+ const costs=imported?imported.costs:
+  amount(secondInstallmentCosts)?secondInstallmentCosts:distratoValues?.costs;
+ // O valor "Custas de IPTU" lançado na ficha tributária não comprova
+ // IPTU em aberto, portanto segue separado da verificação do principal.
  const iptuCostCents=imported?0:(charges?.iptu.itemResults||[]).reduce((sum,item)=>
   sum+(item.costTypeId==='iptu-cost'||/^CUSTAS? (?:DE |DO )?IPTU\b/i.test(item.description||'')
    ?Math.round(item.calculatedAmount*100):0),0);
  const iptuAdminFeeCents=imported?0:Math.round((charges?.iptu.adminFeeAmount||0)*100);
- const costs=distratoValues?.costs??(costCents+deductedOtherCents+iptuCostCents+iptuAdminFeeCents)/100;
  // O comentário oficial deve espelhar EXATAMENTE a primeira parcela do
  // demonstrativo "Parcelamento do distrato" (IPTU com taxa administrativa).
  // Essa alocação já considera encargos confirmados, sem somar a taxa novamente.
