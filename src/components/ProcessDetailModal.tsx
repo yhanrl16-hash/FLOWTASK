@@ -958,7 +958,7 @@ export const ProcessDetailModal: React.FC<ProcessDetailModalProps> = ({
   return (
     <div className="flowtask-process fixed bottom-0 left-16 right-0 top-16 z-20 flex bg-[#f5f7fb] lg:left-56">
       {/* Mesma posição central do globo do Workspace, abaixo dos painéis do processo. */}
-      <div className="ft-process-ambient-globe pointer-events-none fixed inset-y-16 right-0 left-16 z-0 flex items-center justify-center overflow-hidden lg:left-56" aria-hidden="true">
+      <div className="ft-process-ambient-globe pointer-events-none absolute inset-0 z-0 flex items-center justify-center overflow-hidden" aria-hidden="true">
         <div className="w-[min(620px,75vw)] translate-x-[7%] opacity-30">
           <HoloGlobe size={620}/>
         </div>
