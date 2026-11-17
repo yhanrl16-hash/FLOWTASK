@@ -1432,7 +1432,8 @@ export const EditProcessModal: React.FC<EditProcessModalProps> = ({
         {/* Modal de confirmação de exclusão */}
         {showDeleteConfirm && (
           <div className="fixed inset-0 z-60 bg-slate-900/80 backdrop-blur-xs flex items-center justify-center p-4">
-            <div className="bg-white rounded-xl p-5 max-w-md w-full shadow-2xl border border-slate-200 text-center space-y-4">
+            <div className="ft-globe-shell bg-white rounded-xl p-5 max-w-md w-full shadow-2xl border border-slate-200 text-center space-y-4">
+              <div className="flex justify-end"><WindowGlobe/></div>
               <div className="w-12 h-12 rounded-full bg-rose-100 text-rose-600 mx-auto flex items-center justify-center">
                 <Trash2 className="w-6 h-6" />
               </div>
