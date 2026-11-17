@@ -9,11 +9,13 @@
  * Arrays são tratados como unidades atômicas (ex.: parcelas e receitas).
  * Nunca tentar conciliar dinheiro por índice sem chave e regra de negócio.
  */
+import type {PendingItem} from '../types';
+
 const equal=(left:unknown,right:unknown)=>JSON.stringify(left)===JSON.stringify(right);
 const object=(v:unknown):v is Record<string,unknown>=>Boolean(v)&&typeof v==='object'&&!Array.isArray(v);
 const rootProtected=new Set([
  'id','taskName','processNumber','standardProcessNumber','workflowParticipants',
- 'remittances','auditLogs','comments','deletedCommentIds',
+ 'remittances','auditLogs','comments','deletedCommentIds','pendings',
 ]);
 export class ProcessFieldConflictError extends Error {
  constructor(public readonly field:string){
@@ -106,4 +108,58 @@ export function reconcileProcessComments<T extends {id:string}>(
   output.push(reconcile(old,incoming,current,['comments',entry.id]) as T);
  }
  return output;
+}
+
+
+/**
+ * As pendências têm IDs estáveis, portanto não são um array atômico.
+ * Cada sessão pode criar/concluir/editar itens distintos sem invalidar as
+ * alterações que outra sessão acabou de confirmar no Firestore.
+ *
+ * Não funde conflitos de status ou notas do MESMO item. Remoções explícitas
+ * não apagam uma edição concorrente e inclusões com ID repetido são validadas.
+ */
+export function reconcileProcessPendings(
+ previous:readonly PendingItem[],edited:readonly PendingItem[],server:readonly PendingItem[],
+):PendingItem[]{
+ const index=(rows:readonly PendingItem[])=>{
+  const map=new Map(rows.map(row=>[row.id,row]));
+  if(map.size!==rows.length||rows.some(row=>!row.id))throw new ProcessFieldConflictError('pendings.id');
+  return map;
+ };
+ const before=index(previous),submitted=index(edited),current=index(server);
+ const merged=new Map(current);
+ for(const [id,old] of before){
+  const local=submitted.get(id),remote=current.get(id);
+  if(!local){
+   // O usuário removeu o item. Só remover se o servidor não o modificou.
+   if(remote&&!equal(old,remote))throw new ProcessFieldConflictError('pendings.'+id);
+   merged.delete(id);
+   continue;
+  }
+  if(!remote){
+   // Excluído em outra sessão: nunca recriar a partir de uma cópia antiga.
+   if(!equal(old,local))throw new ProcessFieldConflictError('pendings.'+id);
+   merged.delete(id);
+   continue;
+  }
+  if(equal(old,local))continue;
+  // Se ambas as sessões CONCLUÍRAM o mesmo item, preservar a primeira
+  // data confirmada pelo Firestore, sem aceitar outros conflitos de campos.
+  const normalized=old.status!=='concluida'&&local.status==='concluida'&&
+    remote.status==='concluida'&&local.completedAt&&remote.completedAt
+    ?{...local,completedAt:remote.completedAt}:local;
+  merged.set(id,reconcile(old,normalized,remote,['pendings',id]) as PendingItem);
+ }
+ for(const [id,local] of submitted){
+  if(before.has(id))continue;
+  const remote=current.get(id);
+  if(remote&&!equal(local,remote))throw new ProcessFieldConflictError('pendings.'+id);
+  merged.set(id,remote||local);
+ }
+ // A ordem do servidor é mantida; inclusões locais são anexadas. Jamais duplica.
+ const ids=[...server.map(row=>row.id),...edited.map(row=>row.id)];
+ const seen=new Set<string>();
+ return ids.filter(id=>{if(seen.has(id)||!merged.has(id))return false;seen.add(id);return true;})
+  .map(id=>merged.get(id)!);
 }
