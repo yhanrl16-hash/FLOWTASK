@@ -1,7 +1,7 @@
 import type {AdminConferenceRuleItem,AdminConferenceDocumentItem} from '../types';
 
 /**
- * Liga os dez critérios já existentes em "2. Conferências do Processo"
+ * Liga os dez critérios históricos da revisão
  * ao documento onde sua checagem fica mais contextualizada.
  *
  * A ligação altera apenas a apresentação. Não duplica dados e utiliza o
