@@ -4,7 +4,7 @@ import {canonicalKeyPart} from './zohoSyncKey';
 import {compareZohoSheetRows,zohoAuditFingerprint} from '../utils/zohoSheetAudit';
 import type {ZohoAuditSnapshot,ZohoAuditSection} from '../utils/zohoSheetAudit';
 
-export type ZohoAuditTarget={category:string;link:string;worksheet:string;headerRow?:number};
+export type ZohoAuditTarget={category:string;link:string;worksheet:string;headerRow?:number;statusColumn?:string};
 export const ZOHO_SHEET_AUDIT_INTERVAL_MS=30*60*1000;
 export const ZOHO_SHEET_AUDIT_ENABLED_KEY='flowtask_zoho_sheet_audit_enabled_v1';
 
@@ -30,7 +30,7 @@ export async function auditSavedZohoSheets(
    if(!headers.some(name=>canonicalKeyPart(name)===canonicalKeyPart('Chave')))
     return {category:target.category,worksheet:target.worksheet,checkedRows:result.records.length,truncated:result.truncated,state:'error' as const,
      message:'Coluna Chave ausente. Não é seguro relacionar os processos.',differences:[]};
-   const differences=compareZohoSheetRows(target.category,tasks,stages,result.records,result.truncated);
+   const differences=compareZohoSheetRows(target.category,tasks,stages,result.records,result.truncated,target.statusColumn||'STATUS DO PROCESSO');
    return {category:target.category,worksheet:target.worksheet,checkedRows:result.records.length,truncated:result.truncated,
     state:'checked' as const,message:result.truncated?'Consulta limitada a 5.000 registros: ausências no sistema e divergências só foram verificadas nas linhas retornadas.':'',differences};
   }catch(error){
