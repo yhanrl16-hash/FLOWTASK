@@ -55,12 +55,12 @@ clearExportFile();
 
 const archivePanel=readFileSync('src/components/ProcessListView.tsx','utf8');
 const app=readFileSync('src/App.tsx','utf8');
-assert.match(app,/currentView === 'archive'[\s\S]*?<ProcessListView\s+enableArchiveReport/);
+assert.match(app,/currentView === 'archive'[\s\S]*?<ProcessListView\s+enableArchiveSummary\s+enableArchiveReport/);
 assert.equal((app.match(/enableArchiveReport/g)||[]).length,1,'A opção consolidada é exclusiva da aba Arquivo');
 assert.ok(archivePanel.includes("scope==='selected'?visibleSelection:filteredTasks"),'Respeitar filtros e seleções visíveis');
 assert.ok(archivePanel.includes('Gerar relatório do Arquivo (PDF)'));
 assert.ok(archivePanel.includes('Relatório dos selecionados'));
-assert.ok(archivePanel.includes('const canSelect=Boolean(onForwardProcesses||onBulkStageAdvance||enableArchiveReport||enableApprovalSummary)'));
+assert.ok(archivePanel.includes('const canSelect=Boolean(onForwardProcesses||onBulkStageAdvance||enableArchiveReport||enableApprovalSummary||enableArchiveSummary)'),'Resumo textual do Arquivo também habilita seleção na tabela e no Kanban');
 assert.ok(archivePanel.includes("disabled={filteredTasks.length===0}"));
 assert.ok(archivePanel.includes("disabled={visibleSelection.length===0}"));
 console.log('Relatório consolidado do Arquivo: PDF válido, filtros e seleção, estados distintos, datas, privacidade e paginação OK.');
