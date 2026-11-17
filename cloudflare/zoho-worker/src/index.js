@@ -241,12 +241,12 @@ async function api(request,env,path) {
    const raw=await response.text();
    if(raw.length>200000)throw error(413,'Resposta de abas muito grande.');
    let payload;try{payload=JSON.parse(raw);}catch{throw error(502,'Lista de abas inválida.');}
-   if(payload.status!=='success'||!Array.isArray(payload.worksheets))
+   if(payload.status!=='success'||!Array.isArray(payload.worksheet_names))
      throw error(502,'A Zoho não confirmou a lista de abas. Confira se o link e a autorização estão corretos.');
-   const names=payload.worksheets.map(item=>typeof item==='string'?item:
+   const names=payload.worksheet_names.map(item=>typeof item==='string'?item:
      item&&typeof item==='object'?item.worksheet_name||item.name:'')
      .filter(name=>typeof name==='string'&&name.trim().length>0&&name.length<=100);
-   if(!names.length||names.length!==payload.worksheets.length||new Set(names).size!==names.length)
+   if(!names.length||names.length!==payload.worksheet_names.length||new Set(names).size!==names.length)
      throw error(409,'Não foi possível identificar as abas de forma única. Confira o arquivo no Zoho.');
    return json({resourceId,worksheets:names});
  }
