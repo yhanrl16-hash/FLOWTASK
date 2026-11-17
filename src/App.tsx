@@ -180,6 +180,17 @@ export function App() {
     recordAuditEvent({taskId:task.id,processNumber:task.processNumber,user:currentUser.name,action,previousValue,newValue,timestamp:new Date().toISOString(),details}).catch(e=>{setAuditError(e.message);window.alert('Falha ao registrar auditoria: '+e.message);});
   };
   const [notifications, setNotifications] = useState<NotificationItem[]>([]);
+  // Notificações do mesmo processo não se repetem a cada abertura.
+  const handleProcessNotification = React.useCallback((incoming:NotificationItem) => {
+    setNotifications(previous => {
+      const existing = previous.find(item => item.id === incoming.id);
+      if (existing && existing.title === incoming.title &&
+          existing.message === incoming.message && existing.severity === incoming.severity) {
+        return previous;
+      }
+      return [incoming, ...previous.filter(item => item.id !== incoming.id)];
+    });
+  }, []);
   const [zohoSyncStatus,setZohoSyncStatus]=useState<Record<string,ZohoSyncStatus>>({});
   const [zohoConfigError,setZohoConfigError]=useState('');
   useEffect(()=>watchSharedZohoConfigs(
@@ -1808,6 +1819,7 @@ export function App() {
           onSaveAdminTaskConfirmed={handleUpdateAdminTaskConfirmed}
           canEditAdmin={canEditProcess(currentUser)}
           zohoStatus={zohoSyncStatus[selectedTask.id]}
+          onProcessNotification={handleProcessNotification}
           onOpenEdit={(t) => { if (canEditProcess(currentUser)) setTaskForEdit(tasks.find(row=>row.id===t.id)||t); else window.alert('Edição restrita. Solicite permissão ao administrador.'); }}
           onDeleteTask={handleDeleteTask}
         />
