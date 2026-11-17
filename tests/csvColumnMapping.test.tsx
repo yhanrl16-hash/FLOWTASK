@@ -61,4 +61,7 @@ assert.match(screen,/Categoria de destino do CSV/);
 assert.match(screen,/Coluna do CSV para NOME DO CLIENTE/);
 assert.match(screen,/PESSOA/);
 assert.match(screen,/Não associar/);
+assert.match(screen,/Coluna do CSV com a etapa do processo/);
+assert.match(screen,/Não foi possível identificar com segurança a coluna da etapa/);
+assert.match(screen,/Selecione a coluna que informa a etapa/);
 console.log('Mapeamento de CSV com 32 cabeçalhos diferentes, categoria manual, prévia, validações e auditoria do arquivo original: OK.');

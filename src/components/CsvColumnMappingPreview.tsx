@@ -1,6 +1,7 @@
 import {SearchableSelect} from './SearchableSelect';
 import {AdministrativeCsvPreview} from './AdministrativeCsvPreview';
 import React,{useMemo,useState} from 'react';
+import {detectCsvStageColumn} from '../utils/csvStageMapping';
 import type {ProcessTask,Stage,User} from '../types';
 import {
  CSV_ASSOCIATIONS,csvHeaderKey,readAdministrativeCsv,repairCsvText,
@@ -22,8 +23,10 @@ type Props={
 export function CsvColumnMappingPreview({text,separator,stages,actor,existing,onImport,onCancel}:Props){
  const rows=useMemo(()=>readAdministrativeCsv(text,separator),[text,separator]);
  const initialLine=useMemo(()=>suggestCsvHeaderLine(rows),[rows]);
- const [selection,setSelection]=useState<{line:number;mapping:CsvColumnMapping}>(()=>({
-  line:initialLine,mapping:defaultCsvColumnMapping(rows[initialLine-1]||[])
+ const [selection,setSelection]=useState<{line:number;mapping:CsvColumnMapping;stageColumn:number|null}>(()=>({
+  line:initialLine,
+  mapping:defaultCsvColumnMapping(rows[initialLine-1]||[]),
+  stageColumn:detectCsvStageColumn(rows[initialLine-1]||[],rows.slice(initialLine))
  }));
  const [category,setCategory]=useState<'auto'|CsvImportCategory>('auto');
  const [locked,setLocked]=useState(false),[importing,setImporting]=useState(false);
@@ -35,7 +38,7 @@ export function CsvColumnMappingPreview({text,separator,stages,actor,existing,on
   try{return {preview:inspectAdministrativeCsv(text,separator,{headerLine:selection.line,mapping:selection.mapping}),error:''};}
   catch(error){return {preview:null,error:error instanceof Error?error.message:String(error)};}
  },[text,separator,selection]);
- const resetMapping=()=>setSelection(current=>({...current,mapping:defaultCsvColumnMapping(headers)}));
+ const resetMapping=()=>setSelection(current=>({...current,mapping:defaultCsvColumnMapping(headers),stageColumn:detectCsvStageColumn(headers,rows.slice(current.line))}));
  const importMapped=async(tasks:ProcessTask[])=>{
   setImporting(true);
   try{
@@ -44,7 +47,7 @@ export function CsvColumnMappingPreview({text,separator,stages,actor,existing,on
    return count;
   }finally{setImporting(false);}
  };
- const key=String(selection.line)+'|'+category+'|'+Object.entries(selection.mapping).sort(([a],[b])=>a.localeCompare(b)).map(([field,index])=>field+':'+index).join('|');
+ const key=String(selection.line)+'|'+category+'|'+String(selection.stageColumn)+'|'+Object.entries(selection.mapping).sort(([a],[b])=>a.localeCompare(b)).map(([field,index])=>field+':'+index).join('|');
  return <section aria-label="Relacionar colunas do CSV aos campos do FLOWTASK" className="space-y-4 rounded-xl border border-indigo-200 bg-white p-4">
   <header>
    <h3 className="font-bold text-indigo-950">Relacionar colunas da planilha ao FLOWTASK</h3>
@@ -54,7 +57,8 @@ export function CsvColumnMappingPreview({text,separator,stages,actor,existing,on
    <label className="block text-sm font-semibold">Linha que contém os cabeçalhos
     <SearchableSelect aria-label="Linha de cabeçalhos do CSV" className="mt-1 w-full rounded border p-2" disabled={locked||importing} value={selection.line} onChange={event=>{
      const line=Number(event.target.value);
-     setSelection({line,mapping:defaultCsvColumnMapping(rows[line-1]||[])});
+     setSelection({line,mapping:defaultCsvColumnMapping(rows[line-1]||[]),
+      stageColumn:detectCsvStageColumn(rows[line-1]||[],rows.slice(line))});
     }}>
      {headerOptions.map(line=><option key={line} value={line}>Linha {line}: {(rows[line-1]||[]).filter(Boolean).slice(0,3).map(repairCsvText).join(' · ').slice(0,110)}</option>)}
     </SearchableSelect>
@@ -68,6 +72,27 @@ export function CsvColumnMappingPreview({text,separator,stages,actor,existing,on
    </label>
   </div>
   <p className="text-xs text-slate-600">Arquivo: {headers.length} coluna(s) identificada(s). {associated} campo(s) associados automaticamente ou manualmente. {effectiveCategory?'A categoria escolhida será aplicada a todos os registros importados.':'Sem categoria manual, o tipo precisa estar identificado no arquivo.'}</p>
+  <div className={`space-y-2 rounded-lg border p-3 ${selection.stageColumn===null?'border-amber-400 bg-amber-50':'border-emerald-300 bg-emerald-50'}`}>
+   <label className="block text-sm font-bold text-slate-900">
+    Coluna que contém a etapa atual do processo no CSV *
+    <SearchableSelect aria-label="Coluna do CSV com a etapa do processo" className="mt-1 w-full rounded border border-slate-300 bg-white p-2 text-slate-900"
+     disabled={locked||importing} value={selection.stageColumn===null?'':String(selection.stageColumn)}
+     onChange={event=>setSelection(previous=>({...previous,stageColumn:event.target.value===''?null:Number(event.target.value)}))}>
+     <option value="">Selecione a coluna que informa a etapa</option>
+     {headers.map((header,index)=><option key={index} value={index}>{index+1}. {repairCsvText(header)||'Coluna sem título'}</option>)}
+    </SearchableSelect>
+   </label>
+   {selection.stageColumn===null?(
+    <p role="alert" className="text-xs font-bold text-amber-950">
+     Não foi possível identificar com segurança a coluna da etapa. Selecione acima a coluna correspondente da planilha para habilitar a importação.
+    </p>
+   ):(
+    <p role="status" className="text-xs font-semibold text-emerald-950">
+     Etapa obtida da coluna {selection.stageColumn+1}: {repairCsvText(headers[selection.stageColumn])||'Sem título'}.
+     Cada linha será vinculada à sua própria etapa. Valores desconhecidos devem ser associados a uma etapa do FLOWTASK na prévia.
+    </p>
+   )}
+  </div>
   {locked&&<p role="status" className="text-xs font-semibold text-emerald-800">Já houve importação com esta associação. Para evitar inconsistências nos lotes, a escolha foi bloqueada; envie o arquivo novamente para criar outra associação.</p>}
   <div className="max-h-80 overflow-auto rounded-lg border border-slate-300">
    <table className="w-full table-fixed text-left text-xs">
@@ -95,6 +120,6 @@ export function CsvColumnMappingPreview({text,separator,stages,actor,existing,on
   </div>
   <button type="button" disabled={locked||importing} onClick={resetMapping} className="rounded border border-slate-300 px-3 py-2 text-xs font-semibold text-slate-700 disabled:opacity-40">Restaurar associações automáticas</button>
   {state.error&&<p role="alert" className="text-sm font-semibold text-red-700">{state.error}</p>}
-  {state.preview&&<AdministrativeCsvPreview key={key} preview={state.preview} stages={stages} actor={actor} existing={existing} onImport={importMapped} onCancel={onCancel} categoryOverride={effectiveCategory}/>}
+  {state.preview&&<AdministrativeCsvPreview key={key} preview={state.preview} stages={stages} actor={actor} existing={existing} onImport={importMapped} onCancel={onCancel} categoryOverride={effectiveCategory} stageColumnIndex={selection.stageColumn}/>}
  </section>;
 }

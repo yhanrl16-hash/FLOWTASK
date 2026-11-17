@@ -71,7 +71,11 @@ const existingDifferentKey=renderToStaticMarkup(<AdministrativeCsvPreview previe
 assert.match(existingDifferentKey,/Confirmar associação e importar \(0\)/,'A prévia exclui negócios já presentes no FLOWTASK');
 
 const html=renderToStaticMarkup(<AdministrativeCsvPreview preview={preview} stages={[stage]} actor={actor} existing={[]} onImport={async()=>1} onCancel={()=>{}}/>);
-assert.match(html,/Associação do CSV administrativo/);assert.match(html,/Significado do valor do distrato/);assert.match(html,/Etapa de entrada da importação/);assert.match(html,/Preservar os valores do arquivo, sem recalcular/);assert.match(html,/Confirmar associação e importar \(1\)/);
+assert.match(html,/Associação do CSV administrativo/);assert.match(html,/Significado do valor do distrato/);
+assert.match(html,/Etapa atual informada na planilha/);
+assert.match(html,/Etapa FLOWTASK correspondente a/);
+assert.match(html,/Preservar os valores do arquivo, sem recalcular/);
+assert.match(html,/Confirmar associação e importar \\(0\\)/,'Valor de etapa não identificado exige associação em vez de etapa inicial presumida');
 const native=encode([[...SHEETS_COLUMNS,'Dados completos JSON (parte 1)'],[task.processNumber,...Array.from({length:24},()=>''),JSON.stringify(task)]]);
 assert.deepEqual(importProcessCsv(native,[stage],actor.name),[task],'CSV nativo conserva objeto completo');
 assert.throws(()=>importProcessCsv(csv,[stage],actor.name),/não reconhecido/,'CSV administrativo não cai no importador posicional');
