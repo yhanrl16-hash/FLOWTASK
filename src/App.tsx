@@ -1587,7 +1587,7 @@ export function App() {
             <div className="flex flex-wrap items-center gap-2" role="tablist" aria-label="Calendário e Notas">
               {([['calendar','Calendário'],['notes','Notas']] as const).map(([tab,label])=><button key={tab} type="button" role="tab" aria-selected={calendarTab===tab} onClick={()=>setCalendarTab(tab)} className={`ft-navigation-tab rounded-lg px-5 py-2.5 text-sm font-semibold transition ${calendarTab===tab?'ft-settings-tab-active bg-indigo-700 text-white':'ft-settings-tab-inactive border border-slate-200 bg-white text-slate-700 hover:bg-slate-50'}`}>{label}</button>)}
             </div>
-            <div role="tabpanel">{calendarTab==='calendar'?<CalendarView tasks={tasks} onOpenTask={task=>setSelectedTask(task)} slaWorkSchedule={slaWorkSchedule} canManageSlaSchedule={currentUser.role==='Administrador'} onSaveSlaWorkSchedule={handleSaveSlaSchedule} slaScheduleReady={slaScheduleReady} slaScheduleError={slaScheduleError}/>:<NotesView uid={currentUser.id}/>}</div>
+            <div role="tabpanel">{calendarTab==='calendar'?<CalendarView tasks={tasks} onOpenTask={task=>setSelectedTask(task)} slaWorkSchedule={slaWorkSchedule} canManageSlaSchedule={currentUser.role==='Administrador'} onSaveSlaWorkSchedule={handleSaveSlaSchedule} slaScheduleReady={slaScheduleReady} slaScheduleError={slaScheduleError}/>:<NotesView uid={currentUser.id} tasks={tasks} stages={stages} processDataReady={sharedReady&&sharedStagesReady&&!sharedError&&!sharedStagesError&&processSyncPending===0}/>}</div>
           </div>}
           {currentView === 'flowcharts' && <FlowchartsView tasks={tasks} stages={stages} user={currentUser} onOpenTask={task=>setSelectedTask(task)}/>}
           {currentView === 'dashboard' && (

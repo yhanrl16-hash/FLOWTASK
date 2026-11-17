@@ -1,6 +1,8 @@
 import React,{useEffect,useLayoutEffect,useRef,useState} from 'react';
 import {useAccess} from './AccessGate';
-import {Plus,Trash2,Printer,Pin,StickyNote,Cloud,CloudOff,RefreshCw} from 'lucide-react';
+import {Plus,Trash2,Printer,Pin,StickyNote,Cloud,CloudOff,RefreshCw,LockKeyhole} from 'lucide-react';
+import type {ProcessTask,Stage} from '../types';
+import {buildSystemApprovalNotes,type SystemApprovalNote} from '../utils/systemApprovalNotes';
 import {
  createUserNote,deleteUserNote,importLegacyNotesForUser,legacyNotesFromBrowser,
  moveUserNote,newUserNote,noteMigrationDone,patchUserNote,watchUserNotes,NOTE_COLORS
@@ -12,11 +14,14 @@ const visibilityOf=(note:UserNote):NoteVisibility=>note.visibility??'public';
 const noteKey=(note:UserNote)=>visibilityOf(note)+':'+note.id;
 const validColor=(v:string)=>colors.some(c=>c.value===v)?v:colors[0].value;
 export const sortNotes=(notes:UserNote[])=>notes.sort((a,b)=>Number(b.priority===true)-Number(a.priority===true)||b.updatedAt.localeCompare(a.updatedAt)||a.id.localeCompare(b.id));
-export function noteLastEditLabel(note:UserNote):string {
+export function noteLastEditLabel(note:UserNote|SystemApprovalNote):string {
+ if('systemGenerated' in note&&note.systemGenerated)
+  return 'Gerada automaticamente pelo FLOWTASK · dados do processo, somente leitura';
  const time=note.updatedAt&&Number.isFinite(Date.parse(note.updatedAt))
   ?new Intl.DateTimeFormat('pt-BR',{dateStyle:'short',timeStyle:'short',timeZone:'America/Araguaina'}).format(new Date(note.updatedAt))
   :'Data não confirmada';
- return `Última alteração: ${note.updatedByName?.trim()||'Usuário não identificado'} · ${time}`;
+ const userAuthor='updatedByName' in note?note.updatedByName:undefined;
+ return `Última alteração: ${userAuthor?.trim()||'Usuário não identificado'} · ${time}`;
 }
 
 const escapePrintHtml=(value:string)=>value.replace(/[&<>"']/g,char=>({
@@ -26,7 +31,7 @@ const escapePrintHtml=(value:string)=>value.replace(/[&<>"']/g,char=>({
 /** A impressão reúne apenas as notas já acessíveis na tela, sem consultar
  * outra fonte nem alterar o Firestore. As cores e a autoria são preservadas.
  */
-export function buildUserNotesPrintHtml(notes:readonly UserNote[],all=false):string{
+export function buildUserNotesPrintHtml(notes:readonly (UserNote|SystemApprovalNote)[],all=false):string{
  const articles=notes.map(note=>{
   const color=validColor(note.color);
   const title=escapePrintHtml(note.title.trim()||'Nota sem título');
@@ -55,7 +60,7 @@ export function buildUserNotesPrintHtml(notes:readonly UserNote[],all=false):str
  </style></head><body>${all?'<h1>Notas do FLOWTASK ('+notes.length+')</h1>':''}${articles}</body></html>`;
 }
 
-export function printUserNotes(notes:readonly UserNote[],all=false):void{
+export function printUserNotes(notes:readonly (UserNote|SystemApprovalNote)[],all=false):void{
  if(!notes.length)return;
  const popup=window.open('','_blank','width=800,height=700');
  if(!popup){window.alert('Permita janelas pop-up para imprimir as notas.');return;}
@@ -66,7 +71,7 @@ export function printUserNotes(notes:readonly UserNote[],all=false):void{
  popup.print();
 }
 
-export function printUserNote(note:UserNote):void{
+export function printUserNote(note:UserNote|SystemApprovalNote):void{
  printUserNotes([note]);
 }
 
@@ -183,13 +188,51 @@ export function NoteCard({note,onChange,onDelete,onVisibilityChange,busy=false}:
   <p className="ft-note-last-edit mt-auto text-xs font-medium text-slate-800" aria-label="Informações da última alteração">{noteLastEditLabel(note)}</p>
  </article>;
 }
+
+/** Nota bloqueada: renderizada somente a partir de processos confirmados.
+ * Não há campos de edição nem operações de escrita, exclusão ou mudança de cor.
+ */
+export function SystemApprovalNoteCard({note}:{note:SystemApprovalNote}){
+ return <article className="ft-color-note ft-system-note flex flex-col gap-3 rounded-2xl border-2 border-slate-700 p-4 shadow-sm"
+  aria-label={'Nota automática bloqueada: '+note.title}
+  style={{'--ft-note-color':note.color,backgroundColor:note.color,color:'#172033'} as React.CSSProperties}>
+  <header className="flex flex-wrap items-start justify-between gap-2">
+   <div className="min-w-0 space-y-1">
+    <h3 className="text-sm font-extrabold text-slate-950">{note.title}</h3>
+    <p className="inline-flex items-center gap-1.5 text-xs font-bold text-slate-800">
+     <LockKeyhole size={14} aria-hidden="true"/> Nota gerada pelo sistema · bloqueada para edição
+    </p>
+   </div>
+   <button type="button" aria-label={'Imprimir nota automática '+note.title}
+    onClick={()=>printUserNote(note)} className="ft-note-print rounded-md p-1.5 text-slate-950 hover:bg-white/40"
+    title="Imprimir nota automática"><Printer size={16}/></button>
+  </header>
+  <p className="text-xs font-semibold text-slate-900">{note.count} processo(s) nesta situação</p>
+  <details className="rounded-lg border border-slate-600/35 bg-white/35 p-3" open={note.count>0&&note.count<=5}>
+   <summary className="cursor-pointer text-xs font-bold text-slate-950">
+    Visualizar resumo numerado dos processos
+   </summary>
+   <pre className="mt-3 whitespace-pre-wrap break-words font-mono text-[11px] leading-relaxed text-slate-900">
+    {note.content}
+   </pre>
+  </details>
+  <p className="text-[11px] font-semibold text-slate-800">
+   Atualização automática conforme a etapa cadastrada. Não é possível alterar, excluir ou dispensar esta nota.
+  </p>
+ </article>;
+}
+
 type Draft={note:UserNote;patch:NotePatch;revision:number;timer?:ReturnType<typeof setTimeout>};
-export function NotesView({uid}:{uid:string}){
+export function NotesView({uid,tasks=[],stages=[],processDataReady=false}:{uid:string;tasks?:readonly ProcessTask[];stages?:readonly Stage[];processDataReady?:boolean}){
  const {profile}=useAccess();
  const actorName=profile.name;
  const actorNameRef=useRef(actorName);
  actorNameRef.current=actorName;
+ // Notas virtuais: nenhuma gravação no Firestore, sempre recalculadas a
+ // partir dos mesmos processos e etapas da aba Aprovações.
+ const systemNotes=processDataReady?buildSystemApprovalNotes(tasks,stages):[];
  const [notes,setNotes]=useState<UserNote[]>([]);
+ const visiblePrintNotes:readonly (UserNote|SystemApprovalNote)[]=[...systemNotes,...notes];
  const [ready,setReady]=useState(false);
  const [error,setError]=useState('');
  const [online,setOnline]=useState(false);
@@ -358,10 +401,10 @@ export function NotesView({uid}:{uid:string}){
     <p className="text-xs opacity-75">Notas públicas da equipe e notas privadas da sua conta.</p>
    </div>
    <div className="flex flex-wrap items-center gap-2">
-    <button type="button" disabled={!ready||notes.length===0} onClick={()=>printUserNotes(notes,true)}
+    <button type="button" disabled={!visiblePrintNotes.length} onClick={()=>printUserNotes(visiblePrintNotes,true)}
      aria-label="Imprimir todas as notas" title="Imprimir todas as notas em um único documento"
      className="flex items-center gap-2 rounded-lg border border-indigo-300 bg-white px-4 py-2 text-sm font-semibold text-indigo-900 hover:bg-indigo-50 disabled:opacity-50">
-     <Printer size={16}/>Imprimir todas ({notes.length})
+     <Printer size={16}/>Imprimir todas ({visiblePrintNotes.length})
     </button>
     <button type="button" disabled={!ready||!online} onClick={()=>add('public')}
      className="flex items-center gap-2 rounded-lg bg-indigo-700 px-4 py-2 text-sm font-semibold text-white disabled:opacity-50">
@@ -388,14 +431,31 @@ export function NotesView({uid}:{uid:string}){
     {importing?'Importando...':'Compartilhar notas antigas deste navegador'}
    </button>
   </aside>}
-  {ready&&!notes.length&&!error&&<p className="rounded-xl border border-dashed p-8 text-center text-sm opacity-75"><StickyNote className="mx-auto mb-2"/>Adicione um bloco colorido para começar.</p>}
-  <div className="ft-notes-board rounded-2xl border border-slate-400/60 bg-slate-900/35 p-3 shadow-lg sm:p-4" aria-label="Quadro delimitado de notas">
+  {ready&&!notes.length&&!error&&!systemNotes.length&&<p className="rounded-xl border border-dashed p-8 text-center text-sm opacity-75"><StickyNote className="mx-auto mb-2"/>Adicione um bloco colorido para começar.</p>}
+  <div className="ft-notes-board space-y-4 rounded-2xl border border-slate-400/60 bg-slate-900/35 p-3 shadow-lg sm:p-4" aria-label="Quadro delimitado de notas">
+   <section aria-label="Notas automáticas do sistema" className="space-y-3">
+    <div className="flex flex-wrap items-center justify-between gap-2 text-white">
+     <h3 className="flex items-center gap-2 text-sm font-bold">
+      <LockKeyhole size={16}/> Notas automáticas de conferência e aprovação
+     </h3>
+     <span className="text-xs text-slate-200">Somente leitura · geradas pelos processos</span>
+    </div>
+    {processDataReady?(
+     <div className="grid grid-cols-1 items-start gap-3 lg:grid-cols-2">
+      {systemNotes.map(note=><SystemApprovalNoteCard key={note.id} note={note}/>)}
+     </div>
+    ):(
+     <p role="status" className="rounded-lg border border-amber-400/50 bg-slate-950/80 p-3 text-xs text-amber-100">
+      Aguardando confirmação dos processos e das etapas no Firestore. Não serão apresentados resumos de informações não confirmadas.
+     </p>
+    )}
+   </section>
   <div className="ft-notes-mosaic" aria-label="Mosaico de notas">
    {notes.map(note=><NoteTile key={noteKey(note)} note={note} busy={movingNote===noteKey(note)}
     onChange={patch=>edit(noteKey(note),patch)} onDelete={()=>remove(noteKey(note))}
     onVisibilityChange={online?visibility=>void changeVisibility(note,visibility):undefined}/>)}
   </div>
   </div>
-  <p className="text-xs opacity-70">Usuários ativos podem editar e excluir notas públicas. Somente sua conta tem acesso às suas notas privadas.</p>
+  <p className="text-xs opacity-70">Notas manuais públicas podem ser editadas e excluídas pelos usuários ativos; notas privadas pertencem à sua conta. Os dois resumos automáticos são somente leitura e não podem ser editados ou excluídos.</p>
  </section>;
 }

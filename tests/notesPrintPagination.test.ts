@@ -39,7 +39,7 @@ assert.match(escaped,/Nota &lt;importante&gt;/);
 assert.match(escaped,/&lt;script&gt;alert\(&quot;oi&quot;\)&lt;\/script&gt; &amp; informação/);
 
 const src=readFileSync('src/components/NotesView.tsx','utf8');
-assert.ok(src.includes('onClick={()=>printUserNotes(notes,true)}'),
+assert.ok(src.includes('onClick={()=>printUserNotes(visiblePrintNotes,true)}'),
  'O botão Imprimir todas segue usando o mesmo documento corrigido');
 assert.ok(src.includes('printUserNotes([note])'),
  'O botão Imprimir nota também recebe o ajuste de paginação');

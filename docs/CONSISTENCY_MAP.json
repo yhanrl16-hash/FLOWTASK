@@ -86,10 +86,14 @@
         },
         {
           "path": "src/App.tsx",
-          "contains": "<NotesView uid={currentUser.id}/>"
+          "contains": "<NotesView uid={currentUser.id} tasks={tasks} stages={stages}"
+        },
+        {
+          "path": "src/utils/systemApprovalNotes.ts",
+          "contains": "buildSystemApprovalNotes"
         }
       ],
-      "instructions": "Notas de equipe compartilhadas em tempo real apenas entre membros ativos. As notas privadas antigas permanecem restritas ao respectivo UID. Importação exige consentimento explícito e edições preservam rascunhos e histórico de sincronização."
+      "instructions": "Notas de equipe compartilhadas em tempo real apenas entre membros ativos. Notas privadas antigas permanecem restritas ao UID. Importação exige consentimento e rascunhos são preservados. Resumos automáticos de conferência/aprovação vêm da lista confirmada de processos, são virtuais e não possuem mutações ou gravações na coleção de notas."
     },
     {
       "id": "visual-contrast",

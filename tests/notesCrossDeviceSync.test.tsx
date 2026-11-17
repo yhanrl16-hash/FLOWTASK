@@ -52,7 +52,7 @@ assert.match(service,/auth.currentUser\?\.uid!==uid/,'Operações devem exigir a
 
 const view=readFileSync('src/components/NotesView.tsx','utf8');
 const app=readFileSync('src/App.tsx','utf8');
-assert.match(app,/<NotesView uid=\{currentUser.id\}\/>/);
+assert.match(app,/<NotesView uid=\{currentUser.id\} tasks=\{tasks\} stages=\{stages\}/,'Notas recebem lista oficial de processos e etapas');
 assert.match(view,/for\(const \[id,draft\] of drafts.current\)/,'Texto digitado não pode ser sobrescrito por snapshot antigo');
 assert.match(view,/const previous=queue.current.get\(id\)\|\|Promise.resolve\(\)/,'Edições devem ser sequenciadas por nota');
 assert.match(view,/onChange=\{patch=>edit\(noteKey\(note\),patch\)\}/);
