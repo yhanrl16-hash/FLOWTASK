@@ -2,22 +2,27 @@ import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 
 const app=readFileSync('src/App.tsx','utf8');
+const nav=readFileSync('src/components/NavigationPageHeader.tsx','utf8');
 const css=readFileSync('src/index.css','utf8');
 const globe=readFileSync('src/components/holograms/HoloGlobe.tsx','utf8');
+const detail=readFileSync('src/components/ProcessDetailModal.tsx','utf8');
 const start=app.indexOf('<main className={`ft-unified-main');
-const bg=app.indexOf('ft-app-hologram-background',start);
-const fg=app.indexOf('ft-app-foreground',bg);
+const fg=app.indexOf('ft-app-foreground',start);
 const end=app.indexOf('</main>',fg);
-assert.ok(start>=0&&bg>start&&fg>bg&&end>fg,'Globe must render before workspace content inside the main element');
-assert.match(app,/pointer-events-none fixed inset-y-16/,'Animated background may never intercept clicks');
-assert.match(app,/aria-hidden="true"[\s\S]*?<HoloGlobe size=\{620\}/,'Use the existing animated hologram behind content');
-assert.ok(app.includes('opacity-30'),'Globe opacity must not compete with foreground text');
-assert.match(css,/\.ft-app-foreground[\s\S]*?z-index:1;/,'Workspace windows stay in front of hologram');
-assert.match(css,/\.ft-app-foreground \.ft-glass-dashboard \{[\s\S]*?background-image:none !important;/,
- 'Dashboard photo must not hide the backdrop hologram');
-assert.match(css,/prefers-reduced-motion:reduce[\s\S]*?\.ft-app-hologram-background \{[\s\S]*?display:none;/,
- 'Ambient decoration must respect reduced motion');
-assert.match(globe,/flowtask-globo-rede-neural-loop\.webm/,'Reuse real transparency');
-assert.match(globe,/autoPlay[\s\S]*?loop[\s\S]*?muted[\s\S]*?playsInline/,'Keep continuous silent rotation');
-assert.equal((app.match(/<HoloGlobe size=\{620\}/g)||[]).length,1,'Exactly one ambient globe');
-console.log('Globo do ambiente: camada atrás das janelas, interação segura, transparência e loop OK.');
+assert.ok(start>=0&&fg>start&&end>fg,'Conteúdo das páginas permanece na camada principal');
+assert.ok(!app.includes('ft-app-hologram-background pointer-events-none fixed'),
+ 'Globo gigante não pode mais ficar atravessando cartões e tabelas');
+assert.ok(!app.includes('<HoloGlobe size={620}/>'),'Não duplicar vídeo gigante sob os painéis');
+assert.ok(nav.includes('<WindowGlobe/>'),'Todas as páginas exibem o globo no cabeçalho');
+assert.ok(nav.indexOf('<WindowGlobe/>')>nav.indexOf('<header className='),'Ícone aparece dentro do cabeçalho');
+assert.ok(detail.includes('<WindowGlobe prominent/>'),'Visualização do processo mantém a variante animada');
+assert.ok(detail.indexOf('<WindowGlobe prominent/>')>detail.indexOf('<header className='),'Processo reserva área de cabeçalho para o globo');
+assert.match(css,/\.ft-window-globe\s*\{[\s\S]*?position:\s*relative;/,'Globo acompanha o layout');
+assert.match(css,/flex:\s*0 0 64px;/,'Área física reservada no cabeçalho');
+assert.match(css,/pointer-events:\s*none !important;/,'Globo não captura cliques');
+assert.match(css,/background:\s*radial-gradient/,'Globo não desaparece sobre cabeçalhos claros');
+assert.ok(!css.includes('.ft-globe-shell > .ft-window-globe'),'Remover o antigo z-index de sobreposição');
+assert.match(globe,/flowtask-globo-rede-neural-loop\.webm/,'Preservar o globo animado original');
+assert.match(globe,/autoPlay[\s\S]*?loop[\s\S]*?muted[\s\S]*?playsInline/,'Rotação silenciosa preservada');
+assert.match(globe,/useId\(\)/,'Instâncias de globo usam filtros SVG independentes');
+console.log('Globo de ambiente: visível no cabeçalho, sem sobreposição de janelas e com SVG exclusivo OK.');
