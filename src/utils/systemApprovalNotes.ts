@@ -1,0 +1,63 @@
+import type {ProcessTask,Stage} from '../types';
+import {generateApprovalProcessesSummary} from './approvalProcessSummary';
+import {getProcessesInNavigationGroup} from './processNavigationCounts';
+
+/**
+ * Notas virtuais produzidas exclusivamente da lista de processos sincronizada.
+ * Não pertencem às coleções editáveis flowtaskSharedNotes/flowtaskUserNotes.
+ */
+export type SystemApprovalNote={
+  readonly id:'system-approvals-ready'|'system-approvals-conference';
+  readonly kind:'ready'|'conference';
+  readonly systemGenerated:true;
+  readonly title:string;
+  readonly content:string;
+  readonly color:string;
+  readonly count:number;
+  readonly updatedAt:'';
+};
+
+const normalize=(value:string)=>value.normalize('NFD').replace(/[\u0300-\u036f]/g,'').trim().toLowerCase();
+
+const isConferenceStage=(task:ProcessTask,stages:readonly Stage[]):boolean=>{
+  const current=stages.find(stage=>stage.id===task.currentStageId);
+  // Nome atual do catálogo: "Em Conferência", incluindo variações de acento.
+  // "Aguardando Conferência" não significa que a conferência já começou.
+  return Boolean(current&&/\bem conferencia\b/.test(normalize(current.name)));
+};
+
+function asSystemNote(
+  kind:SystemApprovalNote['kind'],tasks:readonly ProcessTask[],
+):SystemApprovalNote{
+  const ready=kind==='ready';
+  const title=ready?'Processos prontos para aprovação':'Processos em conferência';
+  const heading=ready?'RESUMO DOS PROCESSOS AGUARDANDO APROVAÇÃO':
+    'RESUMO DOS PROCESSOS EM CONFERÊNCIA — AGUARDANDO APROVAÇÃO';
+  const generated=generateApprovalProcessesSummary(tasks);
+  return {
+    id:ready?'system-approvals-ready':'system-approvals-conference',
+    kind,systemGenerated:true,title,count:new Set(tasks.map(task=>task.id)).size,
+    color:ready?'#a7f3d0':'#bfdbfe',updatedAt:'',
+    content:generated
+      ?generated.replace(/^RESUMO DOS PROCESSOS AGUARDANDO APROVAÇÃO/,heading)
+      :heading+'\n\nNenhum processo nesta situação.',
+  };
+}
+
+/**
+ * A lista "prontos" vem da mesma fonte oficial da aba Aprovações.
+ * Os processos cuja etapa vigente é "Em Conferência" formam uma segunda
+ * nota, sem alterar suas etapas nem presumir uma aprovação já concluída.
+ * Os itens são deduplicados e numerados pelo resumo canônico (1., 2., ...).
+ */
+export function buildSystemApprovalNotes(
+  tasks:readonly ProcessTask[],stages:readonly Stage[],
+):readonly SystemApprovalNote[]{
+  const unique=[...new Map(tasks.filter(task=>task.id&&!task.isArchived)
+    .map(task=>[task.id,task] as const)).values()];
+  const conference=unique.filter(task=>isConferenceStage(task,stages));
+  const conferenceIds=new Set(conference.map(task=>task.id));
+  const ready=getProcessesInNavigationGroup(unique,stages,'approvals')
+    .filter(task=>!conferenceIds.has(task.id));
+  return [asSystemNote('ready',ready),asSystemNote('conference',conference)];
+}
