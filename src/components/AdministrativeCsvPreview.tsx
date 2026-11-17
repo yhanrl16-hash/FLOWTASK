@@ -3,7 +3,7 @@ import React,{useState} from 'react';
 import type {ProcessTask,Stage,User} from '../types';
 import {withAdministrativeCsvProvenance,associatedCsvTask,csvDuplicateKeys,csvRepeatedWorkSaleKeys,csvNumericValue,csvHeaderKey,csvImportRowErrors,type CsvImportCategory,type AdministrativeCsvPreview as Preview,type CsvAmountMeaning} from '../utils/administrativeCsv';
 import {getAdministrativeRefund} from '../utils/refundDeductions';
-import {csvStageLabel,csvStageLabelKey,detectCsvStageColumn,resolveCsvStageLabel} from '../utils/csvStageMapping';
+import {csvStageLabel,csvStageLabelKey,detectCsvStageColumn,resolveCsvStageLabel,resolveCsvRowStage} from '../utils/csvStageMapping';
 import {importedDuplicateReview} from '../utils/processDuplicateReview';
 const brl=(n:number)=>n.toLocaleString('pt-BR',{style:'currency',currency:'BRL'});
 type Props={preview:Preview;stages:Stage[];actor:User;existing:ProcessTask[];onImport:(tasks:ProcessTask[])=>Promise<number>;onCancel:()=>void;categoryOverride?:CsvImportCategory|null;stageColumnIndex?:number|null};
@@ -16,13 +16,8 @@ export function AdministrativeCsvPreview({preview,stages,actor,existing,onImport
  const [stageOverrides,setStageOverrides]=useState<Record<string,string>>({});
  const [choices,setChoices]=useState<Record<string,number>>({});
  const [busy,setBusy]=useState(false),[error,setError]=useState(''),[imported,setImported]=useState<number[]>([]);
- const stageForRow=(row:Preview['rows'][number]):Stage|undefined=>{
-  if(stageColumn===null)return undefined;
-  const stageText=csvStageLabel(row.raw,stageColumn);
-  const override=stageOverrides[csvStageLabelKey(stageText)];
-  return override!==undefined?stages.find(stage=>stage.id===override):
-   resolveCsvStageLabel(stageText,stages)||undefined;
- };
+ const stageForRow=(row:Preview['rows'][number]):Stage|undefined=>
+  resolveCsvRowStage(row.raw,stageColumn,stages,stageOverrides)||undefined;
  const groups=new Map<string,typeof preview.rows>();
  for(const row of preview.rows){const key=csvHeaderKey(row.key);groups.set(key,[...(groups.get(key)||[]),row]);}
  const selected=preview.rows.filter(row=>!csvImportRowErrors(row,categoryOverride).length&&!imported.includes(row.line)&&((groups.get(csvHeaderKey(row.key))?.length||0)===1||choices[csvHeaderKey(row.key)]===row.line));
