@@ -25,7 +25,7 @@ const compare=(left:string,right:string,field:string)=>field==='ID do cliente'||
 const hasData=(row:Record<string,unknown>)=>Object.entries(row).some(([k,v])=>!['row_index','row_num','record_id','__rowid'].includes(k.toLowerCase())&&String(v??'').trim()!=='');
 export function compareZohoSheetRows(
  category:string,tasks:readonly ProcessTask[],stages:readonly Pick<Stage,'id'|'name'>[],
- records:readonly Record<string,unknown>[],truncated=false
+ records:readonly Record<string,unknown>[],truncated=false,statusColumn='STATUS DO PROCESSO'
 ):ZohoAuditDifference[]{
  const result:ZohoAuditDifference[]=[];
  const taskRows=tasks.filter(t=>t.category===category);
@@ -68,7 +68,7 @@ export function compareZohoSheetRows(
    ['Loteamento',task.loteamento,sheetValue(row,['LOTEAMENTO'])],
    ['Quadra',task.quadra,sheetValue(row,['QUADRA'])||property.quadra],
    ['Lote',task.lote,sheetValue(row,['LOTE'])||property.lote],
-   ['Etapa',stage?.name||'',sheetValue(row,['STATUS DO PROCESSO','STATUS DO PROCESSO DE DISTRATO'])],
+   ['Etapa',stage?.name||'',sheetValue(row,[statusColumn])],
   ];
   for(const [field,systemValue,sheetValueText] of fields){
    // Uma coluna não cadastrada não autoriza comparação: evita falsos alertas.
@@ -77,7 +77,7 @@ export function compareZohoSheetRows(
     field==='Loteamento'?['LOTEAMENTO']:
     field==='Quadra'?['QUADRA','IDENTIFICADOR','QUADRA E LOTE']:
     field==='Lote'?['LOTE','IDENTIFICADOR','QUADRA E LOTE']:
-    ['STATUS DO PROCESSO','STATUS DO PROCESSO DE DISTRATO'];
+    [statusColumn];
    if(!relevantHeaders.some(name=>Object.keys(row).some(header=>canonicalKeyPart(header)===canonicalKeyPart(name))))continue;
    if(!compare(systemValue,sheetValueText,field)){
     result.push({category,key,kind:'different-field',field,systemValue, sheetValue:sheetValueText,
