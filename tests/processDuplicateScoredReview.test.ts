@@ -47,8 +47,32 @@ const anotherLot=task('005',{quadra:'070',lote:'004',customFields:{}});
 assert.equal(assessProcessDuplicate(a,anotherLot),null,
  'Mesmo titular e CPF não bastam em outro lote sem contrato comum');
 const otherWork=task('006',{enterprise:'B1',loteamento:'JARDIM DOS IPÊS (B1)'});
-assert.equal(assessProcessDuplicate(a,otherWork),null,
- 'Empreendimentos diferentes não são a mesma venda');
+const differentWorkReview=assessProcessDuplicate(a,otherWork)!;
+assert.ok(differentWorkReview,
+ 'Cliente, CPF, venda, quadra e lote coincidentes precisam gerar alerta entre obras');
+assert.equal(differentWorkReview.requiresBlock,false,
+ 'Obras divergentes exigem conferência e nunca bloqueiam automaticamente');
+assert.ok(differentWorkReview.differences.includes('Obras diferentes'));
+assert.equal(findDuplicateProcesses(a,[otherWork]).length,0);
+assert.equal(findDuplicateReviewPairs([a,otherWork]).length,1);
+const missingDoc=task('137',{
+ enterprise:'PG2 EMPREENDIMENTOS IMOBILIÁRIOS',
+ loteamento:'LOTEAMENTO JARDIM DOS IPÊS III',
+ clientDoc:'',customFields:{Venda:'5606'},
+});
+const missingDocReview=findDuplicateReviewPairs([a,missingDoc]);
+assert.equal(missingDocReview.length,1,
+ 'Registros antigos sem CPF devem ser comparados por ID, nome, quadra e lote');
+assert.equal(missingDocReview[0].requiresBlock,false);
+assert.ok(duplicateReviewKeys(missingDoc).some(key=>key.startsWith('review-client-parcel:')));
+assert.equal(importedDuplicateReview([missingDoc],[a]).blockedIds.size,0);
+assert.equal(processRegistrationIdentity({...a,enterprise:'A5 EMPREENDIMENTOS IMOBILIARIOS'}).work,'A5');
+const unrelated=task('141',{
+ enterprise:'PG2',clientId:'98765',clientName:'OUTRO CLIENTE',
+ clientDoc:'',customFields:{Venda:'5606'},quadra:'70',lote:'04',
+});
+assert.equal(assessProcessDuplicate(a,unrelated),null,
+ 'Mesma venda sem o mesmo cliente e imóvel não é suficiente entre obras');
 assert.equal(assessProcessDuplicate(a,task('007',{clientId:'0',clientName:'',
  clientDoc:'',customFields:{},quadra:'0',lote:'-'})),null,
  'Dados em branco ou placeholders não são evidências');

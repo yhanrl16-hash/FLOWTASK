@@ -51,7 +51,11 @@ export function processRegistrationIdentity(candidate:ProcessIdentityFields){
  const rawWork=candidate.enterprise||candidate.loteamento||
   field(candidate.customFields,'Obra','Código obra','Codigo da obra','Empreendimento');
  // SPE sozinha não identifica obra: uma incorporadora pode possuir vários lotes.
- const work=lookupWorkCode(rawWork)||key(rawWork);
+ // Empresas podem vir como "A5 EMPREENDIMENTOS IMOBILIARIOS", enquanto
+ // outros registros trazem apenas "A5". Normalizar o prefixo cadastrado.
+ const companyPrefix=/^([A-Z0-9]{1,12})\s+EMPREENDIMENTOS?\b/.exec(normalized(rawWork))?.[1]||'';
+ const work=lookupWorkCode(rawWork)||
+  (companyPrefix?lookupWorkCode(companyPrefix):'')||key(rawWork);
  const rawAddress=field(candidate.customFields,'Identificador','Identificação do imóvel',
   'Identificacao do imovel','Quadra e Lote');
  const address=parseQuadraLote(rawAddress);
@@ -85,15 +89,23 @@ function compare(left:Identity,right:Identity){
  const saleConflict=different(left.sale,right.sale);
  const sublotConflict=different(left.sublote,right.sublote);
  const sameParcel=equal(left.quadra,right.quadra)&&equal(left.lote,right.lote)&&!sublotConflict;
- const sameSale=sameWork&&equal(left.sale,right.sale);
+ const sameSaleIdentifier=equal(left.sale,right.sale);
+ const sameSale=sameWork&&sameSaleIdentifier;
  const sameContract=sameWork&&equal(left.contract,right.contract);
  const sameRegistry=sameWork&&equal(left.registry,right.registry);
  const sameId=equal(left.clientId,right.clientId);
  const sameDoc=equal(left.clientDoc,right.clientDoc);
  const sameName=equal(left.clientName,right.clientName);
- // Venda e obra conhecidas e diferentes significam contratos distintos;
- // preservar colisões de número como auditoria, não confirmar outro negócio.
- if((!sameWork||saleConflict)&&!sameNumber)return null;
+ // A obra pode ter sido importada incorretamente (ex.: PG2 em lugar de A5).
+ // Apenas cliente + unidade com evidência adicional autorizam um alerta
+ // entre obras diferentes. NUNCA autoriza bloqueio automático.
+ const crossWorkReview=!sameWork&&sameParcel&&(
+  (sameId&&(sameName||sameDoc||sameSaleIdentifier))||
+  (sameDoc&&sameName)
+ );
+ // Vendas diferentes na mesma obra continuam sendo contratações distintas.
+ // Divergência de obra sem evidência forte também não gera falso positivo.
+ if(!sameNumber&&(saleConflict||(!sameWork&&!crossWorkReview)))return null;
  // Lotes diferentes de uma mesma pessoa não geram alerta somente pelo titular.
  if(sameWork&&!sameParcel&&!sameSale&&!sameContract&&!sameRegistry&&!sameNumber)return null;
  if(sublotConflict&&!sameNumber&&!sameSale&&!sameContract&&!sameRegistry)return null;
@@ -112,6 +124,7 @@ function compare(left:Identity,right:Identity){
  add(sameNumber,70,'Mesmo número de processo');
  add(sameWork,12,'Mesma Obra');
  add(sameSale,44,'Mesma Venda e Obra');
+ add(!sameWork&&sameSaleIdentifier,22,'Mesmo número da venda, mas obras divergentes');
  add(sameParcel,25,'Mesma Quadra e Lote');
  add(sameId,19,'Mesmo ID do cliente');
  add(sameDoc,22,'Mesmo CPF/CNPJ do cliente');
@@ -128,6 +141,8 @@ function compare(left:Identity,right:Identity){
   reasons.push('Mesmo ID do titular, Quadra, Lote e Empreendimento');
  if(sameWork&&sameParcel&&sameName)
   reasons.push('Mesmo titular, Quadra, Lote e Empreendimento');
+ if(crossWorkReview)
+  reasons.push('Identidade do cliente e unidade coincidentes: conferir código da obra');
  const requiresBlock=Boolean(sameWork&&!saleConflict&&(
    sameSale||sameParcel&&(sameId||sameName||sameDoc)
  ));
@@ -155,11 +170,19 @@ export function duplicateIdentityKeys(candidate:ProcessIdentityFields):string[]{
  if(x.quadra&&x.lote&&x.clientName)keys.push(['client-name',x.work,x.quadra,x.lote,x.clientName].join(':'));
  return [...new Set(keys)];
 }
-/** Chaves mais amplas só indexam candidatos à revisão; NÃO autorizam bloqueio. */
+/** Chaves amplas, inclusive entre obras divergentes, indexam revisão;
+ * NÃO autorizam bloqueio sem a avaliação completa da identidade. */
 export function duplicateReviewKeys(candidate:ProcessIdentityFields):string[]{
  const x=processRegistrationIdentity(candidate);
  const keys=duplicateIdentityKeys(candidate);
  if(x.number)keys.push('process-number:'+x.number);
+ // Indexação adicional INDEPENDENTE da obra, restrita a cliente + unidade.
+ // A comparação posterior exige mais dados antes de recomendar revisão.
+ if(x.quadra&&x.lote){
+  if(x.clientId)keys.push(['review-client-parcel',x.clientId,x.quadra,x.lote].join(':'));
+  if(x.clientDoc)keys.push(['review-doc-parcel',x.clientDoc,x.quadra,x.lote].join(':'));
+  if(x.clientName)keys.push(['review-name-parcel',x.clientName,x.quadra,x.lote].join(':'));
+ }
  if(!x.work)return [...new Set(keys)];
  if(x.quadra&&x.lote)
   keys.push(['review-parcel',x.work,x.quadra,x.lote].join(':'));
