@@ -387,6 +387,11 @@ export const CancelamentoAdminTab: React.FC<CancelamentoAdminTabProps> = ({
   });
 
   const conferenceRules = allConferenceRules.filter(rule => task.category !== 'Distrato Bilateral' || rule.ruleCategory !== 'vistoria');
+  // CAPYS é o encerramento da Revisão, e não mais um documento do primeiro bloco.
+  // Mantém o mesmo ID (doc-13) para preservar dados antigos e pendências.
+  const regularConferenceDocs = conferenceDocs.filter(doc=>doc.id!=='doc-13');
+  const capysConferenceDoc = conferenceDocs.find(doc=>doc.id==='doc-13');
+
 
   const [clientBlocks, setClientBlocks] = useSessionDraftState<AdminClientBlockItem[]>(userId,draftScope,'clientBlocks',() => {
     if (initial.conferenceData?.clientBlocks && initial.conferenceData.clientBlocks.length > 0) {
@@ -469,12 +474,14 @@ export const CancelamentoAdminTab: React.FC<CancelamentoAdminTabProps> = ({
   const isDocumentConforme = (doc:AdminConferenceDocumentItem) => Boolean(doc.checked && (doc.id !== 'doc-10' || hasCartorioReturn));
 
   // Contadores de Conferência
-  const docsCheckedCount = conferenceDocs.filter(d=>isDocumentConforme(d)||d.notApplicable||isResolvedInPendings('doc',d.id)).length;
+  const docsCheckedCount = regularConferenceDocs.filter(d=>isDocumentConforme(d)||d.notApplicable||isResolvedInPendings('doc',d.id)).length;
+  const capysCheckedCount = capysConferenceDoc && (isDocumentConforme(capysConferenceDoc)||capysConferenceDoc.notApplicable||
+    isResolvedInPendings('doc',capysConferenceDoc.id)) ? 1 : 0;
   const rulesCheckedCount = conferenceRules.filter(r=>(r.checked||r.notApplicable||isResolvedInPendings('rule',r.id))).length;
   const blocksCheckedCount = clientBlocks.filter(b=>b.checked||b.notApplicable||isResolvedInPendings('block',b.code)).length;
   const totalConferenceItems = conferenceDocs.length + conferenceRules.length + clientBlocks.length + 1;
   const totalCompletedItems =
-    docsCheckedCount + rulesCheckedCount + blocksCheckedCount + (hasClientBlockChecked||isResolvedInPendings('consultation','client-blocks') ? 1 : 0);
+    docsCheckedCount + capysCheckedCount + rulesCheckedCount + blocksCheckedCount + (hasClientBlockChecked||isResolvedInPendings('consultation','client-blocks') ? 1 : 0);
   const isConferenceFullyCompleted = totalCompletedItems === totalConferenceItems;
   // Pendência encerrada não equivale à conferência documental formal.
   // Evita declarar "conforme" na ausência de comprovação.
@@ -585,9 +592,13 @@ export const CancelamentoAdminTab: React.FC<CancelamentoAdminTabProps> = ({
   };
     const handleMarkAllDocs = (checked: boolean) => {
     if (!canEdit) return;
-    setResolvedPendingIds(prev=>prev.filter(item=>!item.startsWith('review-pending:doc:')));
-    setReopenedPendingIds(prev=>[...new Set([...prev,...conferenceDocs.map(doc=>reviewPendingId('doc',doc.id))])]);
-    setConferenceDocs((prev) => prev.map((d) => ({ ...d, checked: !d.notApplicable && checked && (d.id !== 'doc-10' || hasCartorioReturn) })));
+    // A ação em massa cobre apenas os 12 documentos: CAPYS é a última etapa individual.
+    const documentIds=new Set(regularConferenceDocs.map(doc=>doc.id));
+    setResolvedPendingIds(prev=>prev.filter(item=>!documentIds.has(decodeURIComponent(item.split(':').pop()||''))));
+    setReopenedPendingIds(prev=>[...new Set([...prev,...regularConferenceDocs.map(doc=>reviewPendingId('doc',doc.id))])]);
+    setConferenceDocs((prev) => prev.map((d) =>
+      !documentIds.has(d.id)?d:{...d,checked:!d.notApplicable&&checked&&(d.id!=='doc-10'||hasCartorioReturn)}
+    ));
   };
 
   const handleMarkAllRules = (checked: boolean) => {
@@ -604,8 +615,8 @@ export const CancelamentoAdminTab: React.FC<CancelamentoAdminTabProps> = ({
       `Imóvel: ${task.enterprise || 'Loteamento'} - Quadra ${task.quadra || '-'} Lote ${task.lote || '-'}`,
       `Data da Conferência: ${new Date().toLocaleDateString('pt-BR')} às ${new Date().toLocaleTimeString('pt-BR')}`,
       ``,
-      `1. DOCUMENTOS QUE DEVEM COMPOR O PROCESSO (${docsCheckedCount}/${conferenceDocs.length} Conformes):`,
-      ...conferenceDocs.map(
+      `1. DOCUMENTOS QUE DEVEM COMPOR O PROCESSO (${docsCheckedCount}/${regularConferenceDocs.length} Conformes):`,
+      ...regularConferenceDocs.map(
         (d) =>
           `  [${isDocumentConforme(d) ? 'OK' : d.notApplicable ? 'N/A' : isResolvedInPendings('doc',d.id)?'RESOLVIDO NA ABA PENDÊNCIAS':'PENDENTE'}] ${d.name}${d.notApplicable ? ' (Não aplicável)' : ''}`
       ),
@@ -625,6 +636,9 @@ export const CancelamentoAdminTab: React.FC<CancelamentoAdminTabProps> = ({
       `  Resultado da Consulta: ${consultationResult}`,
       blockForwardedToArea ? `  Bloqueio Encaminhado para: ${blockForwardedToArea} (Protocolo: ${blockProtocol || 'S/N'})` : `  Sem encaminhamento de bloqueio pendente`,
       blockForwardedNotes ? `  Observações: ${blockForwardedNotes}` : '',
+      ``,
+      `4. CAPYS — ETAPA FINAL (${capysCheckedCount}/1 Conforme):`,
+      capysConferenceDoc ? `  [${isDocumentConforme(capysConferenceDoc)?'OK':capysConferenceDoc.notApplicable?'N/A':isResolvedInPendings('doc',capysConferenceDoc.id)?'RESOLVIDO NA ABA PENDÊNCIAS':'PENDENTE'}] ${capysConferenceDoc.name}` : '  [PENDENTE] Comentário do CAPYS',
       `============================================================`,
     ];
     return lines.filter(Boolean).join('\n');
@@ -1007,14 +1021,14 @@ export const CancelamentoAdminTab: React.FC<CancelamentoAdminTabProps> = ({
                     1. DOCUMENTOS QUE DEVEM COMPOR O PROCESSO
                   </h4>
                   <p className="text-xs text-slate-500 mt-0.5">
-                    Verifique se os 12 documentos obrigatórios e condicionais estão devidamente anexados e válidos.
+                    Verifique os documentos obrigatórios e condicionais. O comentário do CAPYS é conferido na última etapa.
                   </p>
                 </div>
               </div>
 
               <div className="flex items-center gap-2">
                 <span className="text-xs font-bold px-2.5 py-1 rounded-full bg-emerald-100 text-emerald-800 border border-emerald-200">
-                  {docsCheckedCount} / {conferenceDocs.length} Conformes
+                  {docsCheckedCount} / {regularConferenceDocs.length} Conformes
                 </span>
 
                 {canEdit && (
@@ -1049,7 +1063,7 @@ export const CancelamentoAdminTab: React.FC<CancelamentoAdminTabProps> = ({
             {openDocsSection && (
               <div className="p-4 sm:p-5">
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
-                  {conferenceDocs.map((doc, idx) => {
+                  {regularConferenceDocs.map((doc, idx) => {
                     const isChecked = isDocumentConforme(doc);
                     const isNotApp = doc.notApplicable;
                     const isResolvedViaPendings=isResolvedInPendings('doc',doc.id);
@@ -1658,9 +1672,36 @@ export const CancelamentoAdminTab: React.FC<CancelamentoAdminTabProps> = ({
               </div>
             )}
           </div>
-          {/* O comentário oficial/CAPYS encerra a Revisão, após todos os itens da conferência. */}
-          <ProcessStandardCommentCard purpose="capys" task={task} onInsertCommentIntoTask={onInsertCommentIntoTask}
-            currentUser={commentEditorUser} onSaveCustomComment={onSaveCustomComment}/>
+          {/* CAPYS é a última etapa, após documentos, regras, consulta e bloqueios. */}
+          <section aria-label="Etapa final CAPYS" className="space-y-3 rounded-xl border border-indigo-300 bg-slate-900/90 p-4 sm:p-5">
+            <h4 className="text-sm font-extrabold text-white">4. CAPYS — Comentário Oficial e Conferência Final</h4>
+            <p className="text-xs text-slate-200">Revise o comentário oficial do processo antes de concluir esta última verificação.</p>
+            <ProcessStandardCommentCard purpose="capys" task={task} onInsertCommentIntoTask={onInsertCommentIntoTask}
+              currentUser={commentEditorUser} onSaveCustomComment={onSaveCustomComment}/>
+            {capysConferenceDoc && (
+              <div className="flex flex-wrap items-start gap-3 rounded-lg border border-indigo-300/70 bg-slate-800 p-3 text-white">
+                <input type="checkbox" aria-label="Confirmar comentário do CAPYS"
+                  checked={isDocumentConforme(capysConferenceDoc)} disabled={!canEdit || capysConferenceDoc.notApplicable}
+                  onChange={()=>handleToggleDoc(capysConferenceDoc.id)}
+                  className="mt-0.5 h-4 w-4 accent-emerald-500"/>
+                <div className="min-w-0 flex-1 space-y-1">
+                  <p className="text-xs font-bold text-white">{capysConferenceDoc.name}</p>
+                  <p className="text-xs text-slate-200">
+                    {isDocumentConforme(capysConferenceDoc)?'Conferido OK':
+                      capysConferenceDoc.notApplicable?'Dispensado':
+                      isResolvedInPendings('doc',capysConferenceDoc.id)?'Resolvido em Pendências':'Pendente de conferência'}
+                  </p>
+                  {isResolvedInPendings('doc',capysConferenceDoc.id)&&canEdit&&
+                    <button type="button" onClick={()=>reopenFromReview('doc',capysConferenceDoc.id)}
+                      className="text-xs font-semibold text-sky-200 underline">Reabrir pendência CAPYS</button>}
+                </div>
+                {canEdit&&<button type="button" onClick={()=>handleToggleDocNotApplicable(capysConferenceDoc.id)}
+                  className="rounded border border-slate-400 px-2 py-1 text-xs text-white hover:bg-slate-700">
+                  {capysConferenceDoc.notApplicable?'Tornar obrigatório':'Dispensar verificação'}
+                </button>}
+              </div>
+            )}
+          </section>
         </div>
       )}
 
