@@ -96,6 +96,7 @@ import { ProcessOverviewTab } from './ProcessOverviewTab';
 import { ProcessClientTab } from './ProcessClientTab';
 import { ProcessCustomFields } from './ProcessCustomFields';
 import {pendingsWithSavedReview,synchronizeReviewPendings,resolveReviewPendingInConference} from '../utils/reviewPendings';
+import {isAdministrativeCancellationComplete,isAdministrativeReviewComplete} from '../utils/administrativeTabCompletion';
 import {canDeleteProcessComment,deleteProcessComment} from '../utils/deleteProcessComment';
 import {canEditProcessComment,editProcessComment} from '../utils/editProcessComment';
 import {COMMISSION_SALE_CANCELLATION_OBSERVATION,COMMISSION_SALE_CANCELLATION_PREFIX,hasCommissionSaleCancellationObservation,shouldShowCommissionObservationInStage} from '../utils/commissionSaleCancellationObservation';
@@ -236,6 +237,8 @@ export const ProcessDetailModal: React.FC<ProcessDetailModalProps> = ({
   const isSlaActive = !isTaskSlaExempt(task, stages);
   const sla = calculateProcessSLA(task, stages, now);
   const showCommissionSaleCancellationObservation = shouldShowCommissionObservationInStage(task, stages);
+  const adminTabPending = !isAdministrativeCancellationComplete(task);
+  const reviewTabPending = !isAdministrativeReviewComplete(task);
 
   // A Central de Notificações é a única superfície de avisos do processo.
   // O identificador estável evita repetição e preserva a marcação de leitura.
@@ -1037,9 +1040,16 @@ export const ProcessDetailModal: React.FC<ProcessDetailModalProps> = ({
                     id: 'admin',
                     label: 'Cancelamento ADM',
                     icon: Camera,
-                    hasAlert: task.category !== 'Distrato Bilateral' && task.adminCancellationData?.inspectionStatus === 'vencida',
+                    hasAlert: adminTabPending,
+                    alertTitle: 'Cancelamento administrativo pendente de conclusão',
                   },
-                  { id: 'revisao', label: 'Revisão', icon: ShieldCheck },
+                  {
+                    id: 'revisao',
+                    label: 'Revisão',
+                    icon: ShieldCheck,
+                    hasAlert: reviewTabPending,
+                    alertTitle: 'Revisão pendente de conclusão',
+                  },
                 ]
               : []),
             { id: 'etapas', label: 'Etapas, timers e histórico', icon: Clock },
@@ -1087,7 +1097,8 @@ export const ProcessDetailModal: React.FC<ProcessDetailModalProps> = ({
                 <Icon className={`w-3.5 h-3.5 ${isActive ? 'text-indigo-600' : 'text-slate-400'}`} />
                 <span>{tab.label}</span>{tab.id === 'admin' && <NewBadge inline feature="admin-layout-v1" label="Novo painel de cancelamento administrativo" />}
                 {tab.hasAlert && (
-                  <span className="w-2 h-2 rounded-full bg-red-500 animate-ping" title="Atenção: Vistoria Vencida!" />
+                  <span role="img" aria-label={tab.alertTitle} title={tab.alertTitle}
+                    className="ft-pending-review-light inline-block h-2.5 w-2.5 shrink-0 rounded-full bg-red-500 animate-pulse" />
                 )}
               </button>
             );
