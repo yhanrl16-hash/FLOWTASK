@@ -69,7 +69,7 @@ const conference={
 } as AdminConferenceData;
 const task={id:'t-review',category:'Distrato Unilateral',
  currentStageId:'review',currentAssignee:'Revisor',adminCancellationData:{conferenceData:conference},pendings:[],
-} as ProcessTask;
+} as unknown as ProcessTask;
 const requirements=getReviewRequirements(task,conference);
 assert.equal(requirements.find(item=>item.id==='review-pending:doc:doc-3')?.waived,true);
 assert.equal(requirements.find(item=>item.id==='review-pending:rule:conf-9')?.waived,true);
