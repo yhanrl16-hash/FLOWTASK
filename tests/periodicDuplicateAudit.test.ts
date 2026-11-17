@@ -34,7 +34,7 @@ assert.equal(validateDuplicateDeletion([old,newer],old.id,newer.id).allowed,fals
 assert.equal(validateDuplicateDeletion([old,newer],newer.id,'inexistente').allowed,false);
 assert.equal(validateDuplicateDeletion([old,newer],newer.id,newer.id).allowed,false);
 assert.equal(buildDuplicateAuditSnapshot([old]).pairCount,0);
-const otherLot=task('other',{quadra:'123',lote:'99'});
+const otherLot=task('other',{quadra:'123',lote:'99',customFields:{Venda:'9999'}});
 assert.equal(buildDuplicateAuditSnapshot([old,otherLot]).pairCount,0,
  'Unidade diferente não deve gerar aviso de duplicidade');
 
