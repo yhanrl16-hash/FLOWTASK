@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import type {ProcessTask,AdminConferenceData} from '../src/types';
 import {isAdministrativeCancellationComplete,isAdministrativeReviewComplete} from '../src/utils/administrativeTabCompletion';
+import {getReviewRequirements,synchronizeReviewPendings} from '../src/utils/reviewPendings';
 
 const detail=readFileSync('src/components/ProcessDetailModal.tsx','utf8');
 const review=readFileSync('src/components/CancelamentoAdminTab.tsx','utf8');
@@ -39,6 +40,15 @@ assert.equal(isAdministrativeReviewComplete(task('Distrato Unilateral',
 assert.equal(isAdministrativeReviewComplete(task('Distrato Unilateral',
   {conferenceData:{...verified,clientBlocks:[{...verified.clientBlocks[0],status:'bloqueado'}]}} as any)),false,
   'Bloqueio ativo não pode ser considerado concluído');
+const reviewTask={
+  ...task('Distrato Unilateral',{conferenceData:conference} as any),
+  id:'capys-last-test',processNumber:'P-123',currentStageId:'review',pendings:[],currentAssignee:'Conferente',
+} as ProcessTask;
+const requirementIds=getReviewRequirements(reviewTask,conference).map(item=>item.id);
+assert.equal(requirementIds.at(-1),'review-pending:doc:doc-13','CAPYS deve ser o último requisito');
+const pendingIds=synchronizeReviewPendings(reviewTask,conference,'2026-11-17T12:00:00Z')
+  .filter(item=>item.status==='pendente').map(item=>item.id);
+assert.equal(pendingIds.at(-1),'review-pending:doc:doc-13','CAPYS deve ser a última pendência ativa');
 
 assert.match(detail,/adminTabPending = !isAdministrativeCancellationComplete\(task\)/);
 assert.match(detail,/reviewTabPending = !isAdministrativeReviewComplete\(task\)/);
