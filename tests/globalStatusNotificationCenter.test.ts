@@ -64,7 +64,7 @@ for(const id of ['system-status:assignee-rules','system-status:stages-error','sy
 }
 
 const app=readFileSync('src/App.tsx','utf8');
-const navbar=readFileSync('src/components/Navbar.tsx','utf8');
+const nav=readFileSync('src/components/Navbar.tsx','utf8');
 const typeSource=readFileSync('src/types/index.ts','utf8');
 assert.match(app,/buildGlobalStatusNotices\(/);
 assert.match(app,/reconcileGlobalStatusNotices\(previous,active\)/);
