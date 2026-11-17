@@ -216,7 +216,8 @@ const withAdministrativeFee={...expenseSample,adminCancellationData:{
 }} as ProcessTask;
 const withFeeComment=generateOfficialAdministrativeComment(withAdministrativeFee);
 assert.match(withFeeComment,/CUSTAS: R\$\s*561,70/,'Taxa administrativa de IPTU deve integrar a soma de custas');
-assert.match(withFeeComment,/IPTU EM ABERTO: R\$\s*600,00/,'IPTU não inclui taxa administrativa');
+assert.equal(buildFinancialSummary(withAdministrativeFee).allocationRows[0].amount,660,'Primeira parcela integra IPTU e taxa administrativa');
+assert.match(withFeeComment,/IPTU EM ABERTO: R\$\s*660,00/,'IPTU do comentário coincide com a 1ª parcela, incluindo a taxa');
 
 const onlyRegistered={...expenseSample,adminCancellationData:{
  ...expenseSample.adminCancellationData!,
@@ -243,7 +244,8 @@ const screenSource={...expenseSample,
 } as ProcessTask;
 const screenComment=generateOfficialAdministrativeComment(screenSource);
 assert.match(screenComment,/CUSTAS: R\$\s*1\.184,54/,'Custas idênticas à Tela de Distrato');
-assert.match(screenComment,/IPTU EM ABERTO: R\$\s*602,10/,'IPTU idêntico à Tela de Distrato');
+assert.equal(buildFinancialSummary(screenSource).allocationRows[0].amount,547.37,'Primeira parcela do demonstrativo representa a fonte vigente');
+assert.match(screenComment,/IPTU EM ABERTO: R\$\s*547,37/,'Priorizar a 1ª parcela financeira mesmo quando a Tela de Distrato tem valor antigo diferente');
 assert.match(screenComment,/PROVISIONADO: R\$\s*6\.698,84/,'Não descontar a receita novamente na prévia');
 assert.doesNotMatch(screenComment,/CUSTAS: R\$\s*1\.239,26/);
 const staleScreen={...screenSource,distratoData:{...screenSource.distratoData!,totalToReceive:6698.90}} as ProcessTask;
