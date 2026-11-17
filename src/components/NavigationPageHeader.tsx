@@ -50,7 +50,7 @@ export function NavigationPageHeader({view,dashboardTab,calendarTab,simulationTa
      <p className="mt-1 text-xs leading-relaxed text-slate-200 sm:text-sm">{heading.description}</p>
     </div>
     <div className="flex shrink-0 items-center gap-2 sm:gap-3">
-     <WindowGlobe/>
+     {view!=='dashboard'&&<WindowGlobe/>}
     {onOpenSettings&&sections.length>0&&
      <div ref={menuRef} className="relative shrink-0">
       <button type="button" aria-label={`Configurações da aba ${heading.title}`} title="Configurações desta aba"
