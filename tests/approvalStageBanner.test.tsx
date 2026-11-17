@@ -31,7 +31,9 @@ assert.equal(shouldShowCommissionObservationInStage({currentStageId:'stage-5'},s
 const details=readFileSync('src/components/ProcessDetailModal.tsx','utf8');
 const manager=readFileSync('src/components/StageManagerModal.tsx','utf8');
 assert.match(details,/showCommissionSaleCancellationObservation = shouldShowCommissionObservationInStage\(task, stages\)/);
-assert.match(details,/\{showCommissionSaleCancellationObservation && showCommissionNotice && \(/);
+assert.match(details,/if\(!showCommissionSaleCancellationObservation\|\|!onProcessNotification\)return/,'Observação é enviada somente na etapa configurada');
+assert.match(details,/process-commission-observation-/,'Observação disponível pela Central de Notificações');
+assert.doesNotMatch(details,/showCommissionNotice/,'Aviso não deve ocupar espaço fixo no processo');
 assert.doesNotMatch(details,/showCommissionSaleCancellationObservation = hasCurrentProcessApproval\(/);
 assert.match(manager,/onChange=\{event=>setApprovalStage\(stage\.id,event\.target\.checked\)\}/);
 assert.match(manager,/onUpdateStages\(updated\)/);
