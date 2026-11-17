@@ -320,11 +320,22 @@ export const ProcessListView: React.FC<ProcessListViewProps> = ({
           <p role="status" className="text-sm font-semibold text-slate-800">
            {duplicateReview.length?duplicateReview.length+' par(es) para conferência.':'Nenhuma coincidência identificada pelos critérios disponíveis.'}
           </p>
-          {duplicateReview.length>0&&<p className="text-xs text-amber-900">Coincidência não significa necessariamente que os processos são iguais. Confira documentos e histórico antes de qualquer decisão.</p>}
+          {duplicateReview.length>0&&<p className="text-xs text-amber-900">Índice de semelhança baseado em dados cadastrais coincidentes (não é probabilidade estatística). Quanto mais informações específicas coincidirem, maior a prioridade da análise. Uma coincidência não comprova duplicidade. Confira documentos, contratos e histórico.</p>}
           <div className="max-h-96 space-y-2 overflow-auto">
            {duplicateReview.map((pair,index)=><article key={pair.first.id+'::'+pair.second.id+'::'+index}
              className="rounded-lg border border-amber-200 bg-amber-50 p-3 text-sm">
-             <p className="font-semibold text-amber-950">{pair.reasons.join(' · ')}</p>
+             <div className="flex flex-wrap items-center justify-between gap-2">
+               <p className="font-extrabold text-amber-950">Semelhança: {pair.score}/100 · {pair.confidence} · {pair.matchedFields} dado(s) coincidentes</p>
+               <span className={`rounded-md border px-2 py-1 text-xs font-bold ${pair.requiresBlock?'border-rose-300 bg-rose-100 text-rose-900':'border-amber-400 bg-amber-50 text-amber-950'}`}>
+                 {pair.requiresBlock?'Identidade forte — revisar duplicidade':'Possível duplicidade — conferir'}
+               </span>
+             </div>
+             <div className="mt-2 h-2 overflow-hidden rounded-full bg-slate-200" role="meter"
+               aria-label="Índice de semelhança" aria-valuenow={pair.score} aria-valuemin={0} aria-valuemax={100}>
+               <div className="h-full rounded-full bg-amber-600" style={{width:`${pair.score}%`}}/>
+             </div>
+             <p className="mt-2 text-xs font-semibold text-amber-950">Coincidências: {pair.reasons.join(' · ')}</p>
+             {pair.differences.length>0&&<p className="mt-1 text-xs font-semibold text-rose-900">Divergências a conferir: {pair.differences.join(' · ')}</p>}
              {[pair.first,pair.second].map(task=><div key={task.id} className="mt-2 flex flex-wrap items-center justify-between gap-2 rounded-md border border-amber-100 bg-white p-2">
                <span className="text-xs text-slate-900">{task.processNumber} — {task.clientName||'Titular não informado'} — {task.enterprise||task.loteamento||'Obra não informada'} — QD {task.quadra||'—'} / LT {task.lote||'—'}</span>
                <button type="button" onClick={()=>onOpenTask(task)} className="rounded border border-blue-300 bg-white px-3 py-1 text-xs font-bold text-blue-900">Abrir processo</button>
