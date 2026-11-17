@@ -21,7 +21,7 @@ import type { RefundDeduction } from '../types';
 import React, { useState } from 'react';
 import {useSessionDraftState,clearSessionDraftScope} from '../hooks/useSessionDraftState';
 import {adminDraftSourceVersion} from '../utils/adminDraftSourceVersion';
-import {reviewRulesForDocument} from '../utils/reviewDocumentChecks';
+import {reviewRulesForDocument,toggleReviewDocumentWaiver,toggleReviewRuleWaiver} from '../utils/reviewDocumentChecks';
 import {
   Camera,
   AlertTriangle,
@@ -463,7 +463,6 @@ export const CancelamentoAdminTab: React.FC<CancelamentoAdminTabProps> = ({
   };
   const [copiedConferenceSummary, setCopiedConferenceSummary] = useState(false);
   const [openDocsSection, setOpenDocsSection] = useSessionDraftState(userId,draftScope,'openDocsSection',true);
-  const [openRulesSection, setOpenRulesSection] = useSessionDraftState(userId,draftScope,'openRulesSection',true);
   const [openBlocksSection, setOpenBlocksSection] = useSessionDraftState(userId,draftScope,'openBlocksSection',true);
 
   const [savedSuccess, setSavedSuccess] = useState(false);
@@ -551,18 +550,7 @@ export const CancelamentoAdminTab: React.FC<CancelamentoAdminTabProps> = ({
   const handleToggleDocNotApplicable = (id: string) => {
     if (!canEdit) return;
     clearPendingResolution('doc',id);
-    setConferenceDocs((prev) =>
-      prev.map((d) => {
-        if (d.id !== id) return d;
-        const willBeNotApplicable = !d.notApplicable;
-        return {
-          ...d,
-          notApplicable: willBeNotApplicable,
-          // Um documento dispensado não pode permanecer simultaneamente como conferido.
-          checked: willBeNotApplicable ? false : d.checked,
-        };
-      })
-    );
+    setConferenceDocs(prev=>toggleReviewDocumentWaiver(prev,id));
   };
 
   const handleToggleRule = (id: string) => {
@@ -592,9 +580,7 @@ export const CancelamentoAdminTab: React.FC<CancelamentoAdminTabProps> = ({
   const handleToggleRuleNotApplicable=(id:string)=>{
     if(!canEdit)return;
     clearPendingResolution('rule',id);
-    setConferenceRules(prev=>prev.map(rule=>rule.id!==id?rule:{
-      ...rule,notApplicable:!rule.notApplicable,checked:false
-    }));
+    setConferenceRules(prev=>toggleReviewRuleWaiver(prev,id));
   };
   const handleToggleBlockNotApplicable=(code:string)=>{
     if(!canEdit)return;
@@ -616,13 +602,6 @@ export const CancelamentoAdminTab: React.FC<CancelamentoAdminTabProps> = ({
     ));
   };
 
-  const handleMarkAllRules = (checked: boolean) => {
-    if (!canEdit) return;
-    setResolvedPendingIds(prev=>prev.filter(item=>!item.startsWith('review-pending:rule:')));
-    setReopenedPendingIds(prev=>[...new Set([...prev,...conferenceRules.map(rule=>reviewPendingId('rule',rule.id))])]);
-    setConferenceRules((prev) => prev.map((r) => ({ ...r, checked:checked&&!r.notApplicable })));
-  };
-
   const generateConferenceSummaryText = () => {
     const lines = [
       `=== RESUMO DE CONFERÊNCIA DE CANCELAMENTO ADMINISTRATIVO ===`,
@@ -630,19 +609,15 @@ export const CancelamentoAdminTab: React.FC<CancelamentoAdminTabProps> = ({
       `Imóvel: ${task.enterprise || 'Loteamento'} - Quadra ${task.quadra || '-'} Lote ${task.lote || '-'}`,
       `Data da Conferência: ${new Date().toLocaleDateString('pt-BR')} às ${new Date().toLocaleTimeString('pt-BR')}`,
       ``,
-      `1. DOCUMENTOS QUE DEVEM COMPOR O PROCESSO (${docsCheckedCount}/${regularConferenceDocs.length} Conformes):`,
-      ...regularConferenceDocs.map(
-        (d) =>
-          `  [${isDocumentConforme(d) ? 'OK' : d.notApplicable ? 'N/A' : isResolvedInPendings('doc',d.id)?'RESOLVIDO NA ABA PENDÊNCIAS':'PENDENTE'}] ${d.name}${d.notApplicable ? ' (Não aplicável)' : ''}`
-      ),
+      `1. DOCUMENTOS E CONFERÊNCIAS INDIVIDUAIS (${docsCheckedCount+rulesCheckedCount}/${regularConferenceDocs.length+conferenceRules.length} itens):`,
+      ...regularConferenceDocs.flatMap(d=>[
+        `  [${isDocumentConforme(d)?'OK':d.notApplicable?'N/A':isResolvedInPendings('doc',d.id)?'RESOLVIDO NA ABA PENDÊNCIAS':'PENDENTE'}] ${d.name}`,
+        ...reviewRulesForDocument(d.id,conferenceRules).map(r=>
+          `    [${r.notApplicable?'N/A':r.checked?'OK':isResolvedInPendings('rule',r.id)?'RESOLVIDO NA ABA PENDÊNCIAS':'PENDENTE'}] ${r.title}`
+        ),
+      ]),
       ``,
-      `2. CONFERÊNCIAS DO PROCESSO (${rulesCheckedCount}/${conferenceRules.length} Conformes):`,
-      ...conferenceRules.map(
-        (r) =>
-          `  [${r.notApplicable ? 'N/A' : r.checked ? 'OK' : 'PENDENTE'}] ${r.title}`
-      ),
-      ``,
-      `3. VERIFICAÇÃO DE BLOQUEIOS DO CLIENTE:`,
+      `2. VERIFICAÇÃO DE BLOQUEIOS DO CLIENTE:`,
       `  Consulta realizada: ${hasClientBlockChecked ? 'SIM' : 'NÃO'}`,
       ...clientBlocks.map(
         (b) =>
@@ -652,7 +627,7 @@ export const CancelamentoAdminTab: React.FC<CancelamentoAdminTabProps> = ({
       blockForwardedToArea ? `  Bloqueio Encaminhado para: ${blockForwardedToArea} (Protocolo: ${blockProtocol || 'S/N'})` : `  Sem encaminhamento de bloqueio pendente`,
       blockForwardedNotes ? `  Observações: ${blockForwardedNotes}` : '',
       ``,
-      `4. CAPYS — ETAPA FINAL (${capysCheckedCount}/1 Conforme):`,
+      `3. CAPYS — ETAPA FINAL (${capysCheckedCount}/1 Conforme):`,
       capysConferenceDoc ? `  [${isDocumentConforme(capysConferenceDoc)?'OK':capysConferenceDoc.notApplicable?'N/A':isResolvedInPendings('doc',capysConferenceDoc.id)?'RESOLVIDO NA ABA PENDÊNCIAS':'PENDENTE'}] ${capysConferenceDoc.name}` : '  [PENDENTE] Comentário do CAPYS',
       `============================================================`,
     ];
@@ -946,7 +921,7 @@ export const CancelamentoAdminTab: React.FC<CancelamentoAdminTabProps> = ({
                   Roteiro de Conferência Obrigatória do Processo
                 </h3>
                 <p className="text-xs text-slate-600 mt-0.5 max-w-3xl">
-                  Checklist e validações em quatro etapas: <strong>1. Documentos</strong>, <strong>2. Regras</strong>, <strong>3. Bloqueios</strong> e <strong>4. CAPYS (conferência final)</strong>.
+                  Checklist em três etapas: <strong>1. Documentos com conferências individuais</strong>, <strong>2. Bloqueios</strong> e <strong>3. CAPYS (conferência final)</strong>. Cada dispensa vale somente para o item selecionado.
                 </p>
               </div>
 
@@ -969,40 +944,25 @@ export const CancelamentoAdminTab: React.FC<CancelamentoAdminTabProps> = ({
             </div>
 
             {/* Barra de Progresso: CAPYS sempre por último */}
-            <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-3 pt-4">
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 pt-4">
               <div className="p-3 rounded-lg bg-slate-50 border border-slate-200">
                 <div className="flex items-center justify-between text-xs mb-1.5">
-                  <span className="font-bold text-slate-700">1. Documentos</span>
+                  <span className="font-bold text-slate-700">1. Documentos e itens</span>
                   <span className="font-mono font-bold text-slate-900">
-                    {docsCheckedCount}/{regularConferenceDocs.length}
+                    {docsCheckedCount + rulesCheckedCount}/{regularConferenceDocs.length + conferenceRules.length}
                   </span>
                 </div>
                 <div className="w-full bg-slate-200 h-2 rounded-full overflow-hidden">
                   <div
                     className="bg-emerald-600 h-2 transition-all duration-300"
-                    style={{ width: `${(docsCheckedCount / Math.max(1,regularConferenceDocs.length)) * 100}%` }}
+                    style={{ width: `${((docsCheckedCount + rulesCheckedCount) / Math.max(1,regularConferenceDocs.length + conferenceRules.length)) * 100}%` }}
                   />
                 </div>
               </div>
 
               <div className="p-3 rounded-lg bg-slate-50 border border-slate-200">
                 <div className="flex items-center justify-between text-xs mb-1.5">
-                  <span className="font-bold text-slate-700">2. Conferências</span>
-                  <span className="font-mono font-bold text-slate-900">
-                    {rulesCheckedCount}/{conferenceRules.length}
-                  </span>
-                </div>
-                <div className="w-full bg-slate-200 h-2 rounded-full overflow-hidden">
-                  <div
-                    className="bg-indigo-600 h-2 transition-all duration-300"
-                    style={{ width: `${(rulesCheckedCount / conferenceRules.length) * 100}%` }}
-                  />
-                </div>
-              </div>
-
-              <div className="p-3 rounded-lg bg-slate-50 border border-slate-200">
-                <div className="flex items-center justify-between text-xs mb-1.5">
-                  <span className="font-bold text-slate-700">3. Bloqueios</span>
+                  <span className="font-bold text-slate-700">2. Bloqueios</span>
                   <span className="font-mono font-bold text-slate-900">
                     {blocksCheckedCount + (hasClientBlockChecked ? 1 : 0)}/{clientBlocks.length + 1}
                   </span>
@@ -1022,7 +982,7 @@ export const CancelamentoAdminTab: React.FC<CancelamentoAdminTabProps> = ({
               </div>
               <div className="p-3 rounded-lg bg-slate-50 border border-slate-200">
                 <div className="flex items-center justify-between text-xs mb-1.5">
-                  <span className="font-bold text-slate-700">4. CAPYS (final)</span>
+                  <span className="font-bold text-slate-700">3. CAPYS (final)</span>
                   <span className="font-mono font-bold text-slate-900">{capysCheckedCount}/1</span>
                 </div>
                 <div className="h-2 overflow-hidden rounded-full bg-slate-200">
@@ -1046,14 +1006,14 @@ export const CancelamentoAdminTab: React.FC<CancelamentoAdminTabProps> = ({
                     1. DOCUMENTOS QUE DEVEM COMPOR O PROCESSO
                   </h4>
                   <p className="text-xs text-slate-500 mt-0.5">
-                    Confira os itens específicos dentro de cada documento. As verificações relacionadas usam as mesmas marcações do bloco 2; o CAPYS permanece na etapa final.
+                    Confira cada documento e seus itens internos. Cada caixa pode ser dispensada individualmente, sem alterar outras verificações. O CAPYS permanece na etapa final.
                   </p>
                 </div>
               </div>
 
               <div className="flex items-center gap-2">
                 <span className="text-xs font-bold px-2.5 py-1 rounded-full bg-emerald-100 text-emerald-800 border border-emerald-200">
-                  {docsCheckedCount} / {regularConferenceDocs.length} Conformes
+                  {docsCheckedCount + rulesCheckedCount} / {regularConferenceDocs.length + conferenceRules.length} itens concluídos
                 </span>
 
                 {canEdit && (
@@ -1144,75 +1104,120 @@ export const CancelamentoAdminTab: React.FC<CancelamentoAdminTabProps> = ({
 
                           {isResolvedViaPendings&&canEdit&&<button type="button" onClick={()=>reopenFromReview('doc',doc.id)}
                             className="mt-2 text-[11px] font-semibold text-indigo-700 hover:underline">Reabrir pendência</button>}
-                          {/* Seção Condicional / Botão N/A */}
-                          <div className="mt-1.5 flex flex-wrap items-center justify-between gap-2">
-                            {doc.applicableCondition && (
-                              <span className="text-[10px] text-amber-700 bg-amber-50 px-2 py-0.5 rounded border border-amber-200/60 font-medium">
-                                Condição: {doc.applicableCondition}
-                              </span>
-                            )}
-
-                            {canEdit && (
-                              <button
-                                type="button"
-                                onClick={() => handleToggleDocNotApplicable(doc.id)}
-                                className={`text-[10px] font-semibold px-2 py-0.5 rounded transition cursor-pointer ${
-                                  isNotApp
-                                    ? 'bg-indigo-100 text-indigo-700 hover:bg-indigo-200'
-                                    : 'text-slate-500 hover:text-slate-800 hover:bg-slate-100'
-                                }`}
-                              >
-                                {isNotApp ? 'Tornar obrigatório' : 'Dispensar documento'}
-                              </button>
-                            )}
-                          </div>
-                          {/* Conferências incorporadas ao cartão: todos os controles
-                              usam os mesmos IDs e estados do bloco 2. */}
+                          {doc.applicableCondition && (
+                            <p className="mt-1.5 text-[10px] text-amber-700 bg-amber-50 px-2 py-0.5 rounded border border-amber-200/60 font-medium">
+                              Condição: {doc.applicableCondition}
+                            </p>
+                          )}
+                          {/* Os controles independentes preservam o ID original de
+                              cada documento e regra, inclusive pendências antigas. */}
                           <fieldset className="mt-3 min-w-0 space-y-2 rounded-lg border border-slate-600 bg-slate-900 p-3">
                             <legend className="px-1 text-[11px] font-bold text-slate-100">
                               Itens a conferir neste documento
                             </legend>
-                            <label className="flex cursor-pointer items-start gap-2.5">
-                              <input
-                                type="checkbox"
-                                aria-label={`Confirmar conferência do documento ${doc.name}`}
-                                checked={isChecked}
-                                disabled={!canEdit || isNotApp || (doc.id==='doc-10'&&!hasCartorioReturn)}
-                                onChange={()=>handleToggleDoc(doc.id)}
-                                className="mt-0.5 h-4 w-4 shrink-0 rounded border-slate-300 accent-emerald-500 disabled:opacity-40"
-                              />
-                              <span className={`ft-review-state-text text-xs font-semibold leading-snug ${
-                                isNotApp?'ft-review-state-text--waived':isChecked
-                                  ?'ft-review-state-text--complete':'ft-review-state-text--pending'
-                              }`}>
-                                Documento recebido, identificado e conferido
-                              </span>
-                            </label>
+                            <div className="flex flex-wrap items-start justify-between gap-2">
+                              <label className="flex min-w-0 flex-1 cursor-pointer items-start gap-2.5">
+                                <input
+                                  type="checkbox"
+                                  aria-label={`Confirmar conferência do documento ${doc.name}`}
+                                  checked={isChecked}
+                                  disabled={!canEdit || isNotApp || (doc.id==='doc-10'&&!hasCartorioReturn)}
+                                  onChange={()=>handleToggleDoc(doc.id)}
+                                  className="mt-0.5 h-4 w-4 shrink-0 rounded border-slate-300 accent-emerald-500 disabled:opacity-40"
+                                />
+                                <span className={`ft-review-state-text text-xs font-semibold leading-snug ${
+                                  isNotApp?'ft-review-state-text--waived':isChecked
+                                    ?'ft-review-state-text--complete':'ft-review-state-text--pending'
+                                }`}>
+                                  Documento recebido, identificado e conferido
+                                </span>
+                              </label>
+                              {canEdit&&(
+                                <button type="button" aria-pressed={Boolean(isNotApp)}
+                                  aria-label={`${isNotApp?'Reativar':'Dispensar'} somente o documento ${doc.name}`}
+                                  onClick={()=>handleToggleDocNotApplicable(doc.id)}
+                                  className="shrink-0 rounded-md border border-slate-400 px-2 py-1 text-[10px] font-bold text-slate-100 hover:bg-slate-700">
+                                  {isNotApp?'Reativar documento':'Dispensar documento'}
+                                </button>
+                              )}
+                            </div>
                             {relatedRules.map(rule=>{
                               const resolvedRule=isResolvedInPendings('rule',rule.id);
                               return (
                                 <div key={rule.id} className="border-t border-slate-600/70 pt-2">
-                                  <label className="flex cursor-pointer items-start gap-2.5">
-                                    <input
-                                      type="checkbox"
-                                      aria-label={`Conferir ${rule.id} no documento ${doc.name}`}
-                                      checked={Boolean(rule.checked)}
-                                      disabled={!canEdit || Boolean(rule.notApplicable) || Boolean(isNotApp)}
-                                      onChange={()=>handleToggleRule(rule.id)}
-                                      className="mt-0.5 h-4 w-4 shrink-0 rounded border-slate-300 accent-emerald-500 disabled:opacity-40"
-                                    />
-                                    <span className="min-w-0 flex-1">
-                                      <span className={`ft-review-state-text text-xs font-semibold leading-relaxed ${
-                                        rule.notApplicable?'ft-review-state-text--waived':
-                                        rule.checked?'ft-review-state-text--complete':'ft-review-state-text--pending'
-                                      }`}>{rule.title}</span>
-                                      <span className="mt-1 block text-[10px] font-medium text-slate-200">
-                                        {rule.notApplicable?'Não aplicável':
-                                          rule.checked?'Conferido':
-                                          resolvedRule?'Resolvido em Pendências':'Pendente — mesma conferência do bloco 2'}
+                                  <div className="flex flex-wrap items-start justify-between gap-2">
+                                    <label className="flex min-w-0 flex-1 cursor-pointer items-start gap-2.5">
+                                      <input
+                                        type="checkbox"
+                                        aria-label={`Conferir ${rule.id} no documento ${doc.name}`}
+                                        checked={Boolean(rule.checked)}
+                                        disabled={!canEdit || Boolean(rule.notApplicable)}
+                                        onChange={()=>handleToggleRule(rule.id)}
+                                        className="mt-0.5 h-4 w-4 shrink-0 rounded border-slate-300 accent-emerald-500 disabled:opacity-40"
+                                      />
+                                      <span className="min-w-0 flex-1">
+                                        <span className={`ft-review-state-text text-xs font-semibold leading-relaxed ${
+                                          rule.notApplicable?'ft-review-state-text--waived':
+                                          rule.checked?'ft-review-state-text--complete':'ft-review-state-text--pending'
+                                        }`}>{rule.title}</span>
+                                        <span className="mt-1 block text-[10px] font-medium text-slate-200">
+                                          {rule.notApplicable?'Dispensado individualmente':
+                                            rule.checked?'Conferido':
+                                            resolvedRule?'Resolvido em Pendências':'Pendente de conferência'}
+                                        </span>
                                       </span>
-                                    </span>
-                                  </label>
+                                    </label>
+                                    {canEdit&&(
+                                      <button type="button" aria-pressed={Boolean(rule.notApplicable)}
+                                        aria-label={`${rule.notApplicable?'Reativar':'Dispensar'} somente ${rule.title}`}
+                                        onClick={()=>handleToggleRuleNotApplicable(rule.id)}
+                                        className="shrink-0 rounded-md border border-slate-400 px-2 py-1 text-[10px] font-bold text-slate-100 hover:bg-slate-700">
+                                        {rule.notApplicable?'Reativar item':'Dispensar item'}
+                                      </button>
+                                    )}
+                                  </div>
+                                  <p className="mt-1.5 text-[11px] leading-relaxed text-slate-200">
+                                    {rule.description}
+                                  </p>
+                                  {rule.isPriority&&(
+                                    <p className="mt-1 text-[10px] font-bold text-amber-200">
+                                      Prioridade: comece pela conferência da tela do distrato.
+                                    </p>
+                                  )}
+                                  {rule.isAraguainaSpecific&&isAraguaina&&(
+                                    <p className="mt-1 text-[10px] font-bold text-amber-200">
+                                      Regra Araguaína: conferir notificação administrativa e extrajudicial.
+                                    </p>
+                                  )}
+                                  {rule.id==='conf-3'&&(
+                                    <p className="mt-1 text-[10px] font-bold text-slate-200">
+                                      Vistoria: {inspectionDeadlineApplies(task,stages)
+                                        ?validation.isExpired?`Vencida há ${validation.daysSincePhoto} dias — exige nova foto.`
+                                          :`Válida: ${validation.daysSincePhoto} dias decorridos, restam ${validation.daysRemaining} dias.`
+                                        :'Prazo não exigido na etapa atual'}
+                                    </p>
+                                  )}
+                                  {rule.id==='conf-5'&&(
+                                    <p className="mt-1 text-[10px] font-bold text-amber-200">
+                                      Administrativa: ≥ 1 parcela em aberto · Extrajudicial: ≥ 2 em atraso
+                                    </p>
+                                  )}
+                                  {rule.id==='conf-6'&&(
+                                    <p className="mt-1 text-[10px] font-bold text-sky-200">
+                                      IPTU confirmado no cálculo: {formatBRL(confirmedIptu)}
+                                    </p>
+                                  )}
+                                  {rule.id==='conf-8'&&(
+                                    <p className="mt-1 text-[10px] font-bold text-slate-200">
+                                      Discriminar: Principal · Juros contratuais · Correção monetária · Acréscimo · Desconto
+                                    </p>
+                                  )}
+                                  {resolvedRule&&canEdit&&!rule.notApplicable&&(
+                                    <button type="button" onClick={()=>reopenFromReview('rule',rule.id)}
+                                      className="mt-1 text-[10px] font-semibold text-sky-200 underline">
+                                      Reabrir pendência desta conferência
+                                    </button>
+                                  )}
                                 </div>
                               );
                             })}
@@ -1222,7 +1227,7 @@ export const CancelamentoAdminTab: React.FC<CancelamentoAdminTabProps> = ({
                               </p>
                             )}
                             {isNotApp&&<p className="text-[10px] text-slate-300">
-                              Documento dispensado: as conferências vinculadas continuam disponíveis no bloco 2.
+                              Documento dispensado: os itens internos continuam independentes. Confira ou dispense cada item separadamente.
                             </p>}
                           </fieldset>
                           {doc.id === 'doc-10' && (
@@ -1256,265 +1261,17 @@ export const CancelamentoAdminTab: React.FC<CancelamentoAdminTabProps> = ({
             )}
           </div>
 
-          {/* OK 2. CONFERÊNCIAS DO PROCESSO */}
-          <div className="bg-white rounded-xl border border-slate-200 shadow-xs overflow-hidden">
-            <div className="p-4 sm:p-5 bg-gradient-to-r from-slate-50 to-indigo-50/30 border-b border-slate-200 flex flex-wrap items-center justify-between gap-3">
-              <div className="flex items-center gap-3">
-                <span className="px-2.5 py-1 rounded-md text-xs font-black bg-indigo-700 text-white shadow-2xs">
-                  OK 2
-                </span>
-                <div>
-                  <h4 className="text-sm sm:text-base font-extrabold text-slate-900 flex items-center gap-2">
-                    <CheckSquare className="w-4 h-4 text-indigo-600" />
-                    2. CONFERÊNCIAS DO PROCESSO
-                  </h4>
-                  <p className="text-xs text-slate-500 mt-0.5">
-                    Resumo das mesmas verificações que aparecem dentro dos documentos, sem duplicar marcações ou pendências.
-                  </p>
-                </div>
-              </div>
-
-              <div className="flex items-center gap-2">
-                <span className="text-xs font-bold px-2.5 py-1 rounded-full bg-indigo-100 text-indigo-800 border border-indigo-200">
-                  {rulesCheckedCount} / {conferenceRules.length} Conferidas
-                </span>
-
-                {canEdit && (
-                  <div className="flex items-center gap-1.5 ml-2">
-                    <button
-                      type="button"
-                      onClick={() => handleMarkAllRules(true)}
-                      className="text-[11px] font-semibold text-indigo-700 hover:text-indigo-900 bg-indigo-50 hover:bg-indigo-100 px-2.5 py-1 rounded border border-indigo-200 transition cursor-pointer"
-                    >
-                      Marcar Todas
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => handleMarkAllRules(false)}
-                      className="text-[11px] font-semibold text-slate-600 hover:text-slate-800 bg-slate-100 hover:bg-slate-200 px-2.5 py-1 rounded border border-slate-200 transition cursor-pointer"
-                    >
-                      Desmarcar
-                    </button>
-                  </div>
-                )}
-
-                <button
-                  type="button"
-                  onClick={() => setOpenRulesSection(!openRulesSection)}
-                  className="p-1 rounded-lg text-slate-400 hover:text-slate-600 hover:bg-slate-200/60 transition cursor-pointer"
-                >
-                  {openRulesSection ? <ChevronUp className="w-4 h-4" /> : <ChevronDown className="w-4 h-4" />}
-                </button>
-              </div>
-            </div>
-
-            {openRulesSection && (
-              <div className="p-4 sm:p-5 space-y-3.5">
-                {/* Banner de Empreendimento de Araguaína (se detectado) */}
-                {isAraguaina && (
-                  <div className="p-3.5 bg-amber-500/10 border-2 border-amber-500/40 rounded-xl flex items-start gap-3 text-amber-900">
-                    <MapPin className="w-5 h-5 text-amber-600 shrink-0 mt-0.5" />
-                    <div className="flex-1 text-xs">
-                      <strong className="font-extrabold text-amber-900 block text-xs sm:text-sm">
-                        📍 EMPREENDIMENTO LOCALIZADO EM ARAGUAÍNA ({task.enterprise || task.loteamento})
-                      </strong>
-                      <p className="mt-0.5 text-amber-800">
-                        Atenção redobrada para a regra nº 4: para empreendimentos de Araguaína, é <strong>obrigatório</strong> verificar conjuntamente a <strong>notificação administrativa</strong> e a <strong>notificação extrajudicial</strong> conforme o procedimento operacional aplicável.
-                      </p>
-                    </div>
-                  </div>
-                )}
-
-                {/* Lista Completa das 10 Conferências */}
-                <div className="space-y-3">
-                  {conferenceRules.filter(rule => task.category !== 'Distrato Bilateral' || rule.ruleCategory !== 'vistoria').map((rule, idx) => {
-                    const isChecked = rule.checked;
-                    const isNotApplicable=Boolean(rule.notApplicable);
-                    const isResolvedViaPendings=isResolvedInPendings('rule',rule.id);
-                    const isPriority = rule.isPriority;
-
-                    return (
-                      <div
-                        key={rule.id}
-                        className={`p-4 rounded-xl border transition ${
-                          isPriority
-                            ? isChecked
-                              ? 'bg-amber-50/70 border-amber-300 shadow-xs ring-1 ring-amber-300'
-                              : 'bg-amber-50 border-amber-400 shadow-sm ring-2 ring-amber-400 animate-pulse-once'
-                            : isChecked
-                            ? 'bg-indigo-50/30 border-indigo-200 shadow-2xs'
-                            : 'bg-white border-slate-200 hover:border-slate-300'
-                        }`}
-                      >
-                        <div className="flex items-start gap-3">
-                          <div className="pt-0.5">
-                            <input
-                              type="checkbox"
-                              checked={isChecked}
-                              disabled={!canEdit || isNotApplicable}
-                              onChange={() => handleToggleRule(rule.id)}
-                              className={`h-4.5 w-4.5 rounded cursor-pointer ${
-                                isPriority
-                                  ? 'border-amber-400 text-amber-600 focus:ring-amber-500'
-                                  : 'border-slate-300 text-indigo-600 focus:ring-indigo-500'
-                              }`}
-                            />
-                          </div>
-
-                          <div className="flex-1 min-w-0">
-                            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-1.5 mb-1">
-                              <div className="flex items-center gap-2 flex-wrap">
-                                <span className="font-mono text-xs font-extrabold text-slate-500">
-                                  #{idx + 1}
-                                </span>
-
-                                {isPriority && (
-                                  <span className="px-2 py-0.5 rounded text-[10px] font-black uppercase tracking-wider bg-amber-600 text-white shadow-2xs animate-pulse">
-                                    ⭐ ITEM PRIORITÁRIO Nº 1 (COMEÇAR POR AQUI)
-                                  </span>
-                                )}
-
-                                {rule.isAraguainaSpecific && (
-                                  <span className="px-2 py-0.5 rounded text-[10px] font-black uppercase tracking-wider bg-amber-100 text-amber-800 border border-amber-300">
-                                    Regra Araguaína
-                                  </span>
-                                )}
-
-                                <h5
-                                  className={`ft-review-state-text text-xs sm:text-sm font-extrabold cursor-pointer select-none ${
-                                    isNotApplicable?'ft-review-state-text--waived':
-                                    isChecked?'ft-review-state-text--complete':
-                                    'ft-review-state-text--pending'
-                                  }`}
-                                  onClick={() => !isNotApplicable && handleToggleRule(rule.id)}
-                                >
-                                  {rule.title}
-                                </h5>
-                              </div>
-
-                              <span
-                                className={`text-[10px] font-bold px-2.5 py-0.5 rounded-full shrink-0 ${
-                                  isNotApplicable?'bg-slate-200 text-slate-600':isChecked
-                                    ? 'bg-emerald-100 text-emerald-800 border border-emerald-200'
-                                    :isResolvedViaPendings?'bg-sky-100 text-sky-800 border border-sky-200'
-                                    : 'bg-rose-100 text-rose-800 border border-rose-200'
-                                }`}
-                              >
-                                {isNotApplicable?'Dispensado':isChecked ? 'Conferido OK' : isResolvedViaPendings?'Resolvido em Pendências':'A Conferir'}
-                              </span>
-                            </div>
-
-                            <p className="text-xs leading-relaxed">
-                              <span className={`ft-review-state-text ${isNotApplicable?'ft-review-state-text--waived':
-                                isChecked?'ft-review-state-text--complete':'ft-review-state-text--pending'}`}>
-                                {rule.description}
-                              </span>
-                            </p>
-                            {isResolvedViaPendings&&canEdit&&<button type="button" onClick={()=>reopenFromReview('rule',rule.id)}
-                              className="mt-2 text-[11px] font-semibold text-indigo-700 hover:underline">Reabrir pendência</button>}
-                            {canEdit&&<button type="button" onClick={()=>handleToggleRuleNotApplicable(rule.id)}
-                              className="mt-2 rounded px-2 py-1 text-[11px] font-semibold text-indigo-700 hover:bg-indigo-100">
-                              {isNotApplicable?'Tornar conferência obrigatória':'Dispensar conferência'}
-                            </button>}
-
-                            {/* Detalhes Contextuais Integrados para Regras Específicas */}
-                            {rule.id === 'conf-7' && (
-                              <div className="mt-2.5 p-2.5 rounded-lg bg-amber-100/60 border border-amber-300 text-xs text-amber-950 flex flex-wrap items-center justify-between gap-2">
-                                <div className="flex items-center gap-2">
-                                  <Info className="w-4 h-4 text-amber-700 shrink-0" />
-                                  <span>
-                                    A conferência deve começar por este item: validar se a tela de distrato e valores constam no sistema.
-                                  </span>
-                                </div>
-                                {task.distratoData?.totalPaidAmount ? (
-                                  <span className="px-2 py-0.5 rounded bg-emerald-700 text-white font-bold text-[11px]">
-                                    Gravada: R$ {task.distratoData.totalPaidAmount.toLocaleString('pt-BR', { minimumFractionDigits: 2 })}
-                                  </span>
-                                ) : (
-                                  <span className="px-2 py-0.5 rounded bg-amber-700 text-white font-bold text-[11px]">
-                                    Pendente de Gravação
-                                  </span>
-                                )}
-                              </div>
-                            )}
-
-                            {rule.id === 'conf-3' && (
-                              <div className="mt-2 flex flex-wrap items-center gap-2 text-xs">
-                                <span className="text-slate-500 font-medium">Status da Foto:</span>
-                                {inspectionDeadlineApplies(task,stages)?(validation.isExpired ? (
-                                  <span className="inline-flex items-center gap-1 font-bold text-red-700 bg-red-100 px-2 py-0.5 rounded border border-red-300">
-                                    <AlertTriangle className="w-3.5 h-3.5" />
-                                    Vistoria Vencida ({validation.daysSincePhoto} dias) — Exige nova foto in loco!
-                                  </span>
-                                ) : (
-                                  <span className="inline-flex items-center gap-1 font-bold text-emerald-700 bg-emerald-100 px-2 py-0.5 rounded border border-emerald-300">
-                                    <CheckCircle2 className="w-3.5 h-3.5" />
-                                    Vistoria Válida ({validation.daysSincePhoto} dias decorridos, restam {validation.daysRemaining} dias)
-                                  </span>
-                                )):(<span className="text-xs text-slate-600">Sem contagem de prazo — processo concluído</span>)}
-                              </div>
-                            )}
-
-                            {rule.id === 'conf-5' && (
-                              <div className="mt-2 flex flex-wrap items-center gap-2">
-                                <span className="text-[11px] font-semibold text-indigo-800 bg-indigo-50 px-2.5 py-0.5 rounded border border-indigo-200">
-                                  Notificação Administrativa: ≥ 1 parcela em aberto
-                                </span>
-                                <span className="text-[11px] font-semibold text-purple-800 bg-purple-50 px-2.5 py-0.5 rounded border border-purple-200">
-                                  Notificação Extrajudicial: ≥ 2 parcelas em atraso
-                                </span>
-                              </div>
-                            )}
-
-                            {rule.id === 'conf-6' && (
-                              <div className="mt-2 flex flex-wrap items-center gap-2 text-xs text-emerald-900">
-                                <span className="text-slate-500 font-medium">Cálculo no Sistema:</span>
-                                <strong className="font-mono bg-emerald-100 text-emerald-950 px-2 py-0.5 rounded border border-emerald-200">
-                                  IPTU confirmado no cálculo: {formatBRL(confirmedIptu)}{!calculationDate&&!iptuRevenueItems.length&&legacyIptuAmount>0&&!legacyIptuConfirmed?' · agregado antigo não confirmado excluído':''}
-                                </strong>
-                              </div>
-                            )}
-
-                            {rule.id === 'conf-8' && (
-                              <div className="mt-2 flex flex-wrap items-center gap-1.5">
-                                <span className="text-[10px] font-bold px-2 py-0.5 rounded bg-slate-100 text-slate-700 border border-slate-200">
-                                  1. Principal
-                                </span>
-                                <span className="text-[10px] font-bold px-2 py-0.5 rounded bg-slate-100 text-slate-700 border border-slate-200">
-                                  2. Juros Contratuais
-                                </span>
-                                <span className="text-[10px] font-bold px-2 py-0.5 rounded bg-slate-100 text-slate-700 border border-slate-200">
-                                  3. Correção Monetária
-                                </span>
-                                <span className="text-[10px] font-bold px-2 py-0.5 rounded bg-slate-100 text-slate-700 border border-slate-200">
-                                  4. Acréscimo
-                                </span>
-                                <span className="text-[10px] font-bold px-2 py-0.5 rounded bg-slate-100 text-slate-700 border border-slate-200">
-                                  5. Desconto
-                                </span>
-                              </div>
-                            )}
-                          </div>
-                        </div>
-                      </div>
-                    );
-                  })}
-                </div>
-              </div>
-            )}
-          </div>
-
-          {/* OK 3. VERIFICAÇÃO DE BLOQUEIOS DO CLIENTE */}
+          {/* OK 2. VERIFICAÇÃO DE BLOQUEIOS DO CLIENTE */}
           <div className="bg-white rounded-xl border border-slate-200 shadow-xs overflow-hidden">
             <div className="p-4 sm:p-5 bg-gradient-to-r from-slate-50 to-purple-50/30 border-b border-slate-200 flex flex-wrap items-center justify-between gap-3">
               <div className="flex items-center gap-3">
                 <span className="px-2.5 py-1 rounded-md text-xs font-black bg-purple-700 text-white shadow-2xs">
-                  OK 3
+                  OK 2
                 </span>
                 <div>
                   <h4 className="text-sm sm:text-base font-extrabold text-slate-900 flex items-center gap-2">
                     <ShieldCheck className="w-4 h-4 text-purple-600" />
-                    3. VERIFICAÇÃO DE BLOQUEIOS DO CLIENTE
+                    2. VERIFICAÇÃO DE BLOQUEIOS DO CLIENTE
                   </h4>
                   <p className="text-xs text-slate-500 mt-0.5">
                     Consulta cadastral e operacional dos códigos 11, 05, 06 e 12 com registro e encaminhamento obrigatório.
@@ -1754,13 +1511,13 @@ export const CancelamentoAdminTab: React.FC<CancelamentoAdminTabProps> = ({
               </div>
             )}
           </div>
-          {/* CAPYS é a última etapa, após documentos, regras, consulta e bloqueios. */}
+          {/* CAPYS é a última etapa, após documentos, conferências individuais e bloqueios. */}
           <section aria-label="Etapa final CAPYS" className="space-y-3 rounded-xl border border-indigo-300 bg-slate-900/90 p-4 sm:p-5">
             <h4 className={`ft-review-state-text text-sm font-extrabold ${
               capysConferenceDoc?.notApplicable?'ft-review-state-text--waived':
               capysConferenceDoc&&isDocumentConforme(capysConferenceDoc)?'ft-review-state-text--complete':
               'ft-review-state-text--pending'
-            }`}>4. CAPYS — Comentário Oficial e Conferência Final</h4>
+            }`}>3. CAPYS — Comentário Oficial e Conferência Final</h4>
             <p className="text-xs text-slate-200">Revise o comentário oficial do processo antes de concluir esta última verificação.</p>
             <ProcessStandardCommentCard purpose="capys" task={task} onInsertCommentIntoTask={onInsertCommentIntoTask}
               currentUser={commentEditorUser} onSaveCustomComment={onSaveCustomComment}/>

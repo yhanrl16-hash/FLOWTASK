@@ -1,53 +1,82 @@
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import {DEFAULT_CONFERENCE_DOCUMENTS,DEFAULT_CONFERENCE_RULES} from '../src/components/CancelamentoAdminTab';
-import {REVIEW_RULE_IDS_BY_DOCUMENT,reviewRulesForDocument} from '../src/utils/reviewDocumentChecks';
+import {
+  REVIEW_RULE_IDS_BY_DOCUMENT,reviewRulesForDocument,
+  toggleReviewDocumentWaiver,toggleReviewRuleWaiver,
+} from '../src/utils/reviewDocumentChecks';
+import type {ProcessTask,AdminConferenceData} from '../src/types';
+import {getReviewRequirements,synchronizeReviewPendings} from '../src/utils/reviewPendings';
 
-const docs=DEFAULT_CONFERENCE_DOCUMENTS.filter(doc=>doc.id!=='doc-13');
+const docs=DEFAULT_CONFERENCE_DOCUMENTS.filter(item=>item.id!=='doc-13');
 const rules=DEFAULT_CONFERENCE_RULES;
 const assigned=docs.flatMap(doc=>reviewRulesForDocument(doc.id,rules).map(rule=>rule.id));
-
-assert.equal(docs.length,12,'Mantém os 12 documentos comuns; CAPYS continua separado');
-assert.equal(assigned.length,rules.length,'Todos os 10 critérios do bloco 2 estão vinculados a documentos');
+assert.equal(docs.length,12,'Mantém documentos em duas colunas e CAPYS ao final');
+assert.equal(assigned.length,rules.length,'Todos os 10 critérios continuam incorporados aos documentos');
 assert.deepEqual([...new Set(assigned)].sort(),rules.map(rule=>rule.id).sort(),
-  'Cada conferência deve manter um único vínculo para não duplicar a checagem');
-assert.ok(!REVIEW_RULE_IDS_BY_DOCUMENT['doc-13'],'CAPYS não deve deixar a etapa final');
-assert.deepEqual(reviewRulesForDocument('doc-2',rules).map(rule=>rule.id),['conf-7','conf-8'],
-  'Tela do distrato deve conferir gravação e rubricas');
-assert.deepEqual(reviewRulesForDocument('doc-3',rules).map(rule=>rule.id),['conf-1','conf-9'],
-  'Extrato da comissão deve conferir venda e SPC');
-assert.equal(reviewRulesForDocument('doc-6',rules).length,0,
-  'Documento sem regra específica continua com a confirmação documental individual');
-assert.equal(reviewRulesForDocument('doc-1',rules.filter(rule=>rule.id!=='conf-10')).length,0,
-  'Critérios não registrados nunca devem ser inventados');
-assert.equal(reviewRulesForDocument('doc-5',rules.filter(rule=>rule.ruleCategory!=='vistoria')).length,0,
-  'Não expor regra de vistoria quando inaplicável ao processo bilateral');
+  'Cada critério aparece em um único documento, sem duplicação');
+assert.ok(!REVIEW_RULE_IDS_BY_DOCUMENT['doc-13'],'CAPYS permanece na última etapa');
+assert.deepEqual(reviewRulesForDocument('doc-2',rules).map(rule=>rule.id),['conf-7','conf-8']);
+assert.deepEqual(reviewRulesForDocument('doc-3',rules).map(rule=>rule.id),['conf-1','conf-9']);
+assert.equal(reviewRulesForDocument('doc-6',rules).length,0);
+assert.equal(reviewRulesForDocument('doc-5',rules.filter(rule=>rule.ruleCategory!=='vistoria')).length,0);
 
 const source=readFileSync('src/components/CancelamentoAdminTab.tsx','utf8');
 const from=source.indexOf('{regularConferenceDocs.map((doc, idx) => {');
-const until=source.indexOf('{/* OK 2. CONFERÊNCIAS DO PROCESSO */}',from);
-const section=source.slice(from,until);
-assert.ok(from>=0&&until>from,'Seção documental deve existir');
-assert.match(source,/grid grid-cols-1 md:grid-cols-2 gap-3/,
-  'Os documentos precisam permanecer distribuídos em duas colunas');
-assert.match(section,/const relatedRules=reviewRulesForDocument\(doc.id,conferenceRules\)/,
-  'Critérios vinculados aos mesmos dados do bloco 2');
-assert.match(section,/<fieldset className="mt-3/,
-  'Cada cartão documental tem uma área de verificações');
+const end=source.indexOf('{/* OK 2. VERIFICAÇÃO DE BLOQUEIOS DO CLIENTE */}',from);
+assert.ok(from>=0&&end>from,'Conferências continuam em cada cartão de documento');
+const section=source.slice(from,end);
+assert.match(source,/grid grid-cols-1 md:grid-cols-2 gap-3/,'Documentos distribuídos em duas colunas');
+assert.match(section,/const relatedRules=reviewRulesForDocument\(doc.id,conferenceRules\)/);
 assert.match(section,/Itens a conferir neste documento/);
-assert.match(section,/aria-label=\{`Confirmar conferência do documento \$\{doc.name\}`\}/);
-assert.match(section,/checked=\{isChecked\}/,
-  'Marcação original do documento permanece sincronizada');
-assert.match(section,/onChange=\{\(\)=>handleToggleDoc\(doc.id\)\}/);
 assert.match(section,/relatedRules.map\(rule=>\{/);
-assert.match(section,/checked=\{Boolean\(rule.checked\)\}/,
-  'Marcar no documento reflete a mesma regra salva em conferenceData.rules');
-assert.match(section,/onChange=\{\(\)=>handleToggleRule\(rule.id\)\}/,
-  'Mesma ação do bloco 2, sem novo campo financeiro ou administrativo');
-assert.match(section,/disabled=\{!canEdit \|\| Boolean\(rule.notApplicable\) \|\| Boolean\(isNotApp\)\}/,
-  'Respeitar visualização e documentos/regras dispensados');
-assert.match(source,/<ProcessStandardCommentCard purpose="capys"/,
-  'Comentário CAPYS preservado como etapa final');
-assert.equal((source.match(/Itens a conferir neste documento/g)||[]).length,1,
-  'Utilizar modelo único de checklist dentro de cada cartão, sem duplicar código');
-console.log('Revisão: 12 cartões em 2 colunas, 10 regras vinculadas, estados únicos, dispensas e CAPYS OK.');
+assert.match(section,/checked=\{Boolean\(rule.checked\)\}/);
+assert.match(section,/onChange=\{\(\)=>handleToggleRule\(rule.id\)\}/);
+assert.match(section,/onClick=\{\(\)=>handleToggleRuleNotApplicable\(rule.id\)\}/);
+assert.match(section,/onClick=\{\(\)=>handleToggleDocNotApplicable\(doc.id\)\}/);
+assert.match(section,/disabled=\{!canEdit \|\| Boolean\(rule.notApplicable\)\}/,
+  'Dispensar documento não bloqueia indevidamente os critérios filhos');
+assert.ok(section.includes('Dispensar item')&&section.includes('Reativar item'));
+assert.ok(section.includes('Dispensar documento')&&section.includes('Reativar documento'));
+assert.ok(section.includes('rule.description'),'Conferências mantêm descrições na ficha');
+assert.ok(section.includes('Reabrir pendência desta conferência'));
+assert.doesNotMatch(source,/2\. CONFERÊNCIAS DO PROCESSO/,'A seção separada deve desaparecer');
+assert.match(source,/2\. VERIFICAÇÃO DE BLOQUEIOS DO CLIENTE/);
+assert.match(source,/3\. CAPYS — Comentário Oficial e Conferência Final/);
+
+const originalDocs=docs.map(item=>({...item,checked:item.id==='doc-3'}));
+const waivedDoc=toggleReviewDocumentWaiver(originalDocs,'doc-3');
+assert.equal(waivedDoc.find(item=>item.id==='doc-3')?.notApplicable,true);
+assert.equal(waivedDoc.find(item=>item.id==='doc-3')?.checked,false);
+assert.equal(waivedDoc.find(item=>item.id==='doc-2'),originalDocs.find(item=>item.id==='doc-2'),
+  'Outros documentos preservados por identidade');
+assert.equal(originalDocs.find(item=>item.id==='doc-3')?.notApplicable,undefined);
+const restoredDoc=toggleReviewDocumentWaiver(waivedDoc,'doc-3');
+assert.equal(restoredDoc.find(item=>item.id==='doc-3')?.notApplicable,false);
+
+const originalRules=rules.map(item=>({...item,checked:item.id==='conf-9'}));
+const waivedRule=toggleReviewRuleWaiver(originalRules,'conf-9');
+assert.equal(waivedRule.find(item=>item.id==='conf-9')?.notApplicable,true);
+assert.equal(waivedRule.find(item=>item.id==='conf-9')?.checked,false);
+assert.equal(waivedRule.find(item=>item.id==='conf-1'),originalRules.find(item=>item.id==='conf-1'),
+  'Dispensa isolada não interfere em outros checkboxes');
+assert.equal(originalRules.find(item=>item.id==='conf-9')?.notApplicable,undefined);
+assert.equal(toggleReviewRuleWaiver(waivedRule,'conf-9')
+  .find(item=>item.id==='conf-9')?.notApplicable,false);
+const conference={
+ documents:waivedDoc,rules:waivedRule,
+ clientBlocks:[],hasClientBlockChecked:true,consultationResult:'Sem bloqueios impeditivos',
+} as AdminConferenceData;
+const task={id:'t-review',category:'Distrato Unilateral',
+ currentStageId:'review',currentAssignee:'Revisor',adminCancellationData:{conferenceData:conference},pendings:[],
+} as unknown as ProcessTask;
+const requirements=getReviewRequirements(task,conference);
+assert.equal(requirements.find(item=>item.id==='review-pending:doc:doc-3')?.waived,true);
+assert.equal(requirements.find(item=>item.id==='review-pending:rule:conf-9')?.waived,true);
+assert.equal(requirements.find(item=>item.id==='review-pending:doc:doc-2')?.waived,false);
+assert.equal(requirements.find(item=>item.id==='review-pending:rule:conf-1')?.waived,false);
+const synced=synchronizeReviewPendings(task,conference,'2026-11-17T20:00:00.000Z');
+assert.ok(!synced.some(item=>item.status==='pendente'&&item.id==='review-pending:doc:doc-3'));
+assert.ok(!synced.some(item=>item.status==='pendente'&&item.id==='review-pending:rule:conf-9'));
+assert.ok(synced.some(item=>item.status==='pendente'&&item.id==='review-pending:doc:doc-2'));
+console.log('Revisão: dispensas por checkbox, sem efeito em outros documentos e sem bloco redundante OK.');
