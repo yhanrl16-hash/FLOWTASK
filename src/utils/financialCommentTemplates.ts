@@ -96,50 +96,51 @@ export function renderProcessFinancialComment(
  let prepared=template;
  const omitted:string[]=[];
  const absent=(key:string)=>!values[key]?.trim();
+ const uses=(key:string)=>template.includes('['+key+']');
  // O histórico judicial dos modelos não exige nº de processo para existir:
  // acrescentar a referência apenas quando ela está confirmada no cadastro.
- if(absent('NÚMERO DO PROCESSO JUDICIAL')&&absent('NÚMERO DO PROCESSO')){
+ if((uses('NÚMERO DO PROCESSO JUDICIAL')||uses('NÚMERO DO PROCESSO'))&&absent('NÚMERO DO PROCESSO JUDICIAL')&&absent('NÚMERO DO PROCESSO')){
   const before=prepared;
   prepared=prepared.replace(/\s*(?:REFERENTE AO\s+)?PROCESSO JUDICIAL Nº \[(?:NÚMERO DO PROCESSO JUDICIAL|NÚMERO DO PROCESSO)\]\./gi,'');
   if(before!==prepared)omitted.push('Número do processo judicial não cadastrado');
  }
  // Evitar a frase "via boleto" sem parcelas efetivamente destinadas ao IPTU.
- if(absent('PARCELAS DESTINADAS AO IPTU/TAXAS')){
+ if(uses('PARCELAS DESTINADAS AO IPTU/TAXAS')&&absent('PARCELAS DESTINADAS AO IPTU/TAXAS')){
   prepared=prepared.replace(/\s*PARCELAS DESTINADAS AO IPTU\/TAXAS:\s*\[PARCELAS DESTINADAS AO IPTU\/TAXAS\],?\s*REF\.\s*ANO\s*\[ANO\/PERÍODO\],?\s*VIA BOLETO\(S\)\./gi,'');
   prepared=prepared.replace(/\s*REF\.\s*IPTU\/TAXAS ANO\s*\[ANO\/PERÍODO\]\.\s*PARCELAS DESTINADAS AO IPTU\/TAXAS:\s*\[PARCELAS DESTINADAS AO IPTU\/TAXAS\]\./gi,'');
  }
  // O comentário pode afirmar que a restituição depende de solicitação sem
  // inventar a divisão das parcelas ou atribuir todo o saldo a duas rubricas.
- if(absent('PARCELAS DESTINADAS AO TITULAR')){
+ if(uses('PARCELAS DESTINADAS AO TITULAR')&&absent('PARCELAS DESTINADAS AO TITULAR')){
   prepared=prepared.replace(/SALDO DESTINADO AO TITULAR:\s*\[PARCELAS DESTINADAS AO TITULAR\],\s*A SER RESTITUÍDO APÓS SOLICITAÇÃO DO CLIENTE\./gi,
    'A RESTITUIÇÃO SERÁ EFETUADA APÓS SOLICITAÇÃO DO CLIENTE.');
   prepared=prepared.replace(/SALDO DESTINADO AO TITULAR:\s*\[PARCELAS DESTINADAS AO TITULAR\],?\s*/gi,'');
  }
- if(absent('QUANTIDADE')){
+ if(uses('QUANTIDADE')&&absent('QUANTIDADE')){
   prepared=prepared.replace(/,?\s*EM \[QUANTIDADE\]\s*\(\[QUANTIDADE POR EXTENSO\]\)\s*PARCELA\(S\),?\s*COM OS VENCIMENTOS:\s*\[DESCRIÇÃO DAS PARCELAS\]\.?/gi,'.');
   prepared=prepared.replace(/,?\s*EM \[QUANTIDADE\]\s*\(\[QUANTIDADE POR EXTENSO\]\)\s*PARCELA\(S\)\.?/gi,'.');
   omitted.push('Parcelamento não cadastrado');
- }else if(absent('DESCRIÇÃO DAS PARCELAS')){
+ }else if(uses('QUANTIDADE')&&uses('DESCRIÇÃO DAS PARCELAS')&&absent('DESCRIÇÃO DAS PARCELAS')){
   prepared=prepared.replace(/,?\s*COM OS VENCIMENTOS:\s*\[DESCRIÇÃO DAS PARCELAS\]/gi,'');
   omitted.push('Datas ou valores das parcelas não cadastrados');
- }else if(options.hasDueDates===false){
+ }else if(uses('DESCRIÇÃO DAS PARCELAS')&&options.hasDueDates===false){
   prepared=prepared.replace(/COM OS VENCIMENTOS:/gi,'COM OS VALORES POR PARCELA:');
   omitted.push('Vencimentos ainda não registrados; preservados apenas os valores das parcelas');
  }
- if(absent('ANO/PERÍODO')){
+ if(uses('ANO/PERÍODO')&&absent('ANO/PERÍODO')){
   prepared=prepared.replace(/\s*ANO\s*\[ANO\/PERÍODO\]/gi,'');
   prepared=prepared.replace(/\s*,?\s*REF\.\s*ANO\s*\[ANO\/PERÍODO\]/gi,'');
   omitted.push('Exercício de IPTU não informado');
  }
- if(absent('PARCELAS DESTINADAS AO IPTU/TAXAS')){
+ if(uses('PARCELAS DESTINADAS AO IPTU/TAXAS')&&absent('PARCELAS DESTINADAS AO IPTU/TAXAS')){
   prepared=prepared.replace(/\s*,?\s*PARCELAS DESTINADAS AO IPTU\/TAXAS:\s*\[PARCELAS DESTINADAS AO IPTU\/TAXAS\][,.]?/gi,'.');
   omitted.push('Destinação ao IPTU sem valor calculado');
  }
- if(absent('PARCELAS DESTINADAS AO TITULAR')){
+ if(uses('PARCELAS DESTINADAS AO TITULAR')&&absent('PARCELAS DESTINADAS AO TITULAR')){
   prepared=prepared.replace(/\s*(?:(?:AS DEMAIS PARCELAS|SALDO DESTINADO AO TITULAR):\s*\[PARCELAS DESTINADAS AO TITULAR\][,]?\s*(?:SERÃO|A SER) [^.!?]+[.!?]|PARCELAS DESTINADAS AO TITULAR:\s*\[PARCELAS DESTINADAS AO TITULAR\][.!?]?)/gi,'');
   omitted.push('Destinação ao titular ainda não calculada');
  }
- if(absent('PARCELAS DESTINADAS À AMORTIZAÇÃO')){
+ if(uses('PARCELAS DESTINADAS À AMORTIZAÇÃO')&&absent('PARCELAS DESTINADAS À AMORTIZAÇÃO')){
   prepared=prepared.replace(/(?:AS DEMAIS PARCELAS|SALDO DESTINADO À AMORTIZAÇÃO):\s*\[PARCELAS DESTINADAS À AMORTIZAÇÃO\],?\s*(?:SERÃO|A SER) [^.!?]+[.!?]/gi,'');
  }
  prepared=prepared.replace(/\.{2,}/g,'.').replace(/\s+([,.])/g,'$1').replace(/,\s*\./g,'.');
