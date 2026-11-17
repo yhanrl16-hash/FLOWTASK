@@ -1,17 +1,21 @@
 import type {ProcessTask,Stage} from '../types';
-import {duplicateIdentityKeys,findDuplicateProcesses} from './processDuplicateGuard';
+import {assessProcessDuplicate,duplicateReviewKeys,findDuplicateProcesses,findSimilarProcesses} from './processDuplicateGuard';
 
-/** Revisão somente de leitura: nunca remove, mescla ou modifica registros. */
+/** Revisão somente leitura, ordenada por força de evidência. */
 export type DuplicateReviewPair={
  first:ProcessTask;
  second:ProcessTask;
  reasons:string[];
+ differences:string[];
+ score:number;
+ matchedFields:number;
+ confidence:'muito alta'|'alta'|'moderada';
+ requiresBlock:boolean;
 };
 
-const processNumberKey=(value:string)=>value.trim().toUpperCase();
-
-/** Usa a mesma regra de identidade do cadastro em vez de criar critérios paralelos.
- * Indexa candidatos por identidade para evitar comparar todos contra todos.
+/** Índice por venda, contrato/CCI, matrícula, obra+quadra/lote e processo.
+ * Evita comparações quadráticas entre processos sem relação plausível.
+ * Apenas correspondências fortes impedem importação; suspeitas são informativas.
  */
 export function findDuplicateReviewPairs(
  tasks:readonly ProcessTask[],
@@ -21,10 +25,7 @@ export function findDuplicateReviewPairs(
  const pairs:DuplicateReviewPair[]=[];
  const checked=new Set<string>();
  for(const task of tasks){
-  const keys=[
-   ...duplicateIdentityKeys(task),
-   ...(task.processNumber?.trim()?['process-number:'+processNumberKey(task.processNumber)]:[])
-  ];
+  const keys=duplicateReviewKeys(task);
   const candidates=new Map<string,ProcessTask>();
   for(const key of keys)for(const previous of byKey.get(key)||[])candidates.set(previous.id,previous);
   for(const previous of candidates.values()){
@@ -32,17 +33,23 @@ export function findDuplicateReviewPairs(
    const pairKey=[previous.id,task.id].sort().join('\u0000');
    if(checked.has(pairKey))continue;
    checked.add(pairKey);
-   const reasons=findDuplicateProcesses(task,[previous],stages)[0]?.reasons||[];
-   if(task.processNumber?.trim()&&processNumberKey(task.processNumber)===processNumberKey(previous.processNumber))
-    reasons.push('Mesmo número de processo');
-   if(reasons.length)pairs.push({first:previous,second:task,reasons:[...new Set(reasons)]});
+   const assessment=assessProcessDuplicate(task,previous);
+   if(!assessment)continue;
+   const sameNumber=Boolean(task.processNumber?.trim()&&previous.processNumber?.trim()&&
+    task.processNumber.trim().toUpperCase()===previous.processNumber.trim().toUpperCase());
+   pairs.push({first:previous,second:task,...assessment,
+    requiresBlock:assessment.requiresBlock||sameNumber});
   }
   for(const key of keys)byKey.set(key,[...(byKey.get(key)||[]),task]);
  }
- return pairs.sort((a,b)=>a.first.processNumber.localeCompare(b.first.processNumber)||
-  a.second.processNumber.localeCompare(b.second.processNumber));
+ return pairs.sort((a,b)=>b.score-a.score||
+  b.matchedFields-a.matchedFields||
+  (a.first.processNumber||'').localeCompare(b.first.processNumber||'')||
+  (a.second.processNumber||'').localeCompare(b.second.processNumber||''));
 }
 
+/** Evita importar identidades já confirmadas. Suspeitas parciais são exibidas
+ * na prévia sem bloquear todo o lote nem alterar registros existentes. */
 export function importedDuplicateReview(
  incoming:readonly ProcessTask[],
  existing:readonly ProcessTask[]
@@ -50,16 +57,19 @@ export function importedDuplicateReview(
  const blockedIds=new Set<string>();
  const details:string[]=[];
  for(const task of incoming){
-  const match=findDuplicateProcesses(task,existing)[0];
-  if(match){
-   blockedIds.add(task.id);
-   details.push(task.processNumber+' coincide com '+match.task.processNumber+': '+match.reasons.join(', '));
+  const matched=findSimilarProcesses(task,existing);
+  for(const match of matched.slice(0,5)){
+   if(match.requiresBlock)blockedIds.add(task.id);
+   details.push((match.requiresBlock?'Bloqueado':'Conferir')+': '+
+    task.processNumber+' / '+match.task.processNumber+' — índice '+
+    match.score+'/100, '+match.matchedFields+' dados coincidentes: '+match.reasons.join(', '));
   }
  }
  for(const pair of findDuplicateReviewPairs(incoming)){
-  blockedIds.add(pair.first.id);
-  blockedIds.add(pair.second.id);
-  details.push(pair.first.processNumber+' / '+pair.second.processNumber+': '+pair.reasons.join(', '));
+  if(pair.requiresBlock){blockedIds.add(pair.first.id);blockedIds.add(pair.second.id);}
+  details.push((pair.requiresBlock?'Bloqueado':'Conferir')+': '+
+   pair.first.processNumber+' / '+pair.second.processNumber+' — índice '+
+   pair.score+'/100, '+pair.matchedFields+' dados coincidentes: '+pair.reasons.join(', '));
  }
  return {blockedIds,details:[...new Set(details)]};
 }
