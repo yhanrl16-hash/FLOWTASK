@@ -89,8 +89,8 @@ export const ProcessStandardCommentCard:React.FC<Props>=({
  };
  return <section aria-label="Comentários gerados dos dados do processo" className="overflow-hidden rounded-xl border border-slate-300 bg-white shadow-sm">
   <div className="flex flex-wrap items-center justify-between gap-2 bg-gradient-to-r from-slate-950 to-indigo-950 px-4 py-4 text-white">
-   <div><h3 className="flex items-center gap-2 text-sm font-bold"><FileCheck2 className="h-4 w-4 text-emerald-300"/> {purpose==='capys'?'Comentário oficial do processo — sugestão para CAPYS':'Comentários vinculados ao processo'}</h3>
-    <p className="mt-1 text-xs text-indigo-100">{purpose==='capys'?'Revise, edite e salve o comentário oficial no FLOWTASK antes de copiar. A mesma versão será usada para o CAPYS.':'Prévia gerada pelos dados atuais do cadastro, finanças, pagamentos e modelos configurados. Nenhum valor é digitado novamente aqui.'}</p>
+   <div><h3 className="flex items-center gap-2 text-sm font-bold"><FileCheck2 className="h-4 w-4 text-emerald-300"/> {purpose==='capys'?'Comentário oficial do processo — sugestão para CAPYS':'Gerador de Comentários — distratos e históricos contábeis'}</h3>
+    <p className="mt-1 text-xs text-indigo-100">{purpose==='capys'?'Revise, edite e salve o comentário oficial no FLOWTASK antes de copiar. A mesma versão será usada para o CAPYS.':'Modelos genéricos de restituição, IPTU, amortização, sentença e histórico contábil. Os textos são preenchidos com os dados do processo; nenhum valor é digitado novamente aqui.'}</p>
    </div>
    <span className="inline-flex items-center gap-1 rounded-lg border border-emerald-400/40 bg-emerald-500/20 px-2.5 py-1.5 text-xs font-bold text-emerald-100"><ShieldCheck className="h-4 w-4"/> Fonte única: processo</span>
   </div>
@@ -103,6 +103,13 @@ export const ProcessStandardCommentCard:React.FC<Props>=({
      {FINANCIAL_COMMENT_TEMPLATES.map(item=><option key={item.id} value={'financial:'+item.id}>{item.title}</option>)}
     </SearchableSelect>
    </label>}
+   {purpose!=='capys'&&<p className="text-xs text-slate-600">
+     {model==='process'
+      ?'Padrão oficial: identificação do cliente, situação do contrato, vistoria, benfeitorias, inadimplência, custas, IPTU e valor provisionado. É o mesmo comentário utilizado no CAPYS.'
+      :model==='payment'
+       ?'Pagamento / tesouraria: utilize apenas os lançamentos e o cronograma confirmados no processo.'
+       :'Modelo contábil genérico: mantém o texto padrão do distrato e substitui os campos variáveis por dados confirmados do processo. A ausência de dados obrigatórios é sinalizada abaixo.'}
+    </p>}
    <div className="flex flex-wrap items-center gap-2 text-xs text-slate-700">
     <Coins className="h-4 w-4 text-indigo-700"/>
     <span>Processo <strong>{task.processNumber}</strong> · {task.category} · Titular {task.clientName||'não informado'}</span>
