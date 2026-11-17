@@ -1,5 +1,6 @@
 import type {ProcessTask,Stage} from '../types';
 import {assessProcessDuplicate,duplicateReviewKeys,findDuplicateProcesses,findSimilarProcesses} from './processDuplicateGuard';
+import {adviseDuplicatePreservation,processMovementEvidence,type DuplicatePreservationAdvice} from './processDuplicatePreservation';
 
 /** Revisão somente leitura, ordenada por força de evidência. */
 export type DuplicateReviewPair={
@@ -11,6 +12,7 @@ export type DuplicateReviewPair={
  matchedFields:number;
  confidence:'muito alta'|'alta'|'moderada';
  requiresBlock:boolean;
+ preservation:DuplicatePreservationAdvice;
 };
 
 /** Índice por venda, contrato/CCI, matrícula, obra+quadra/lote e processo.
@@ -38,6 +40,7 @@ export function findDuplicateReviewPairs(
    const sameNumber=Boolean(task.processNumber?.trim()&&previous.processNumber?.trim()&&
     task.processNumber.trim().toUpperCase()===previous.processNumber.trim().toUpperCase());
    pairs.push({first:previous,second:task,...assessment,
+    preservation:adviseDuplicatePreservation(previous,task),
     requiresBlock:assessment.requiresBlock||sameNumber});
   }
   for(const key of keys)byKey.set(key,[...(byKey.get(key)||[]),task]);
@@ -60,16 +63,21 @@ export function importedDuplicateReview(
   const matched=findSimilarProcesses(task,existing);
   for(const match of matched.slice(0,5)){
    if(match.requiresBlock)blockedIds.add(task.id);
+   const retained=processMovementEvidence(match.task);
    details.push((match.requiresBlock?'Bloqueado':'Conferir')+': '+
     task.processNumber+' / '+match.task.processNumber+' — índice '+
-    match.score+'/100, '+match.matchedFields+' dados coincidentes: '+match.reasons.join(', '));
+    match.score+'/100, '+match.matchedFields+' dados coincidentes: '+match.reasons.join(', ')+
+    (retained.score>0?'. Preservar o histórico existente em '+match.task.processNumber+
+      ': '+retained.reasons.join('; '):'')+
+    '. Nunca substituir o processo existente por um registro importado sem revisão.');
   }
  }
  for(const pair of findDuplicateReviewPairs(incoming)){
   if(pair.requiresBlock){blockedIds.add(pair.first.id);blockedIds.add(pair.second.id);}
   details.push((pair.requiresBlock?'Bloqueado':'Conferir')+': '+
    pair.first.processNumber+' / '+pair.second.processNumber+' — índice '+
-   pair.score+'/100, '+pair.matchedFields+' dados coincidentes: '+pair.reasons.join(', '));
+   pair.score+'/100, '+pair.matchedFields+' dados coincidentes: '+pair.reasons.join(', ')+
+   '. '+pair.preservation.rationale);
  }
  return {blockedIds,details:[...new Set(details)]};
 }
