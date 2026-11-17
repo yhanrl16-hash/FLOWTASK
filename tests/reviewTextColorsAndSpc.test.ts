@@ -31,9 +31,9 @@ assert.ok(source.includes("rule.id==='conf-9'"),'Dados legados recebem texto cor
 assert.ok(source.includes('...rule,title:REVIEW_SPC_TITLE,description:REVIEW_SPC_DESCRIPTION'),
  'Não perder conclusão, dispensa ou identificadores salvos');
 assert.ok(source.includes("ruleCategory: 'spe_comissao'"),'Identificador histórico mantido');
-const ruleStart=source.indexOf('{conferenceRules.filter(');
-const ruleEnd=source.indexOf('{/* Detalhes Contextuais Integrados',ruleStart);
-assert.ok(ruleStart>=0&&ruleEnd>ruleStart,'Lista de conferência encontrada');
+const ruleStart=source.indexOf('{relatedRules.map(rule=>{');
+const ruleEnd=source.indexOf('{relatedRules.length===0',ruleStart);
+assert.ok(ruleStart>=0&&ruleEnd>ruleStart,'Conferências devem existir dentro de cada documento');
 const ruleSection=source.slice(ruleStart,ruleEnd);
 assert.ok(ruleSection.includes('ft-review-state-text--pending'),'Regras pendentes vermelhas');
 assert.ok(ruleSection.includes('ft-review-state-text--complete'),'Regras concluídas verdes');
