@@ -34,7 +34,9 @@ for(const [name,source] of [['cadastro',createModal],['edição',editModal]] as 
 }
 assert.ok(!createModal.includes('Informe a data da foto da vistoria antes de cadastrar o processo.'),'A foto de vistoria pode ficar pendente');
 assert.ok(createModal.includes('formatDuplicateProcessMessage'),'Proteção contra processos duplicados preservada');
-assert.ok(createModal.includes('const duplicateCandidates=findDuplicateProcesses('),'Proteção de duplicidade por Obra + Venda deve continuar ativa mesmo sem consulta externa');
+assert.ok(createModal.includes('const duplicateAssessments=findSimilarProcesses(')&&
+ createModal.includes('const duplicateCandidates=duplicateAssessments.filter(match=>match.requiresBlock)'),
+ 'Identidade forte (Obra + Venda) continua bloqueando mesmo sem consulta externa; semelhança fraca apenas alerta');
 assert.ok(createModal.includes("'Conferência da planilha': lookupConfirmed ? 'Confirmada' : 'Pendente'"),'Sem confirmação não atribuir identidade de planilha nem gravar Zoho automaticamente');
 assert.ok(createModal.includes('validateRetentionBreakdown(retentionPct,retentionEntries)'),'Proteção dos percentuais de retenção preservada');
 assert.ok(createModal.includes('distratoTotals.totalToReceive'),'O cadastro utiliza o total canônico de restituição');
