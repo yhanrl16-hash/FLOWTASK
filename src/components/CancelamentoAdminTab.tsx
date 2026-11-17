@@ -594,8 +594,9 @@ export const CancelamentoAdminTab: React.FC<CancelamentoAdminTabProps> = ({
     if (!canEdit) return;
     // A ação em massa cobre apenas os 12 documentos: CAPYS é a última etapa individual.
     const documentIds=new Set(regularConferenceDocs.map(doc=>doc.id));
-    setResolvedPendingIds(prev=>prev.filter(item=>!documentIds.has(decodeURIComponent(item.split(':').pop()||''))));
-    setReopenedPendingIds(prev=>[...new Set([...prev,...regularConferenceDocs.map(doc=>reviewPendingId('doc',doc.id))])]);
+    const documentPendingIds=new Set(regularConferenceDocs.map(doc=>reviewPendingId('doc',doc.id)));
+    setResolvedPendingIds(prev=>prev.filter(item=>!documentPendingIds.has(item)));
+    setReopenedPendingIds(prev=>[...new Set([...prev,...documentPendingIds])]);
     setConferenceDocs((prev) => prev.map((d) =>
       !documentIds.has(d.id)?d:{...d,checked:!d.notApplicable&&checked&&(d.id!=='doc-10'||hasCartorioReturn)}
     ));
@@ -931,7 +932,7 @@ export const CancelamentoAdminTab: React.FC<CancelamentoAdminTabProps> = ({
                   Roteiro de Conferência Obrigatória do Processo
                 </h3>
                 <p className="text-xs text-slate-600 mt-0.5 max-w-3xl">
-                  Checklist e validações mandatórias divididas nos 3 blocos normativos: <strong>1. Documentos</strong>, <strong>2. Conferências de Regras</strong> e <strong>3. Verificação de Bloqueios</strong> com registro obrigatório antes de prosseguir.
+                  Checklist e validações em quatro etapas: <strong>1. Documentos</strong>, <strong>2. Regras</strong>, <strong>3. Bloqueios</strong> e <strong>4. CAPYS (conferência final)</strong>.
                 </p>
               </div>
 
@@ -953,19 +954,19 @@ export const CancelamentoAdminTab: React.FC<CancelamentoAdminTabProps> = ({
               </div>
             </div>
 
-            {/* Barra de Progresso Tríplice */}
-            <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 pt-4">
+            {/* Barra de Progresso: CAPYS sempre por último */}
+            <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-3 pt-4">
               <div className="p-3 rounded-lg bg-slate-50 border border-slate-200">
                 <div className="flex items-center justify-between text-xs mb-1.5">
                   <span className="font-bold text-slate-700">1. Documentos</span>
                   <span className="font-mono font-bold text-slate-900">
-                    {docsCheckedCount}/{conferenceDocs.length}
+                    {docsCheckedCount}/{regularConferenceDocs.length}
                   </span>
                 </div>
                 <div className="w-full bg-slate-200 h-2 rounded-full overflow-hidden">
                   <div
                     className="bg-emerald-600 h-2 transition-all duration-300"
-                    style={{ width: `${(docsCheckedCount / conferenceDocs.length) * 100}%` }}
+                    style={{ width: `${(docsCheckedCount / Math.max(1,regularConferenceDocs.length)) * 100}%` }}
                   />
                 </div>
               </div>
@@ -1003,6 +1004,16 @@ export const CancelamentoAdminTab: React.FC<CancelamentoAdminTabProps> = ({
                       }%`,
                     }}
                   />
+                </div>
+              </div>
+              <div className="p-3 rounded-lg bg-slate-50 border border-slate-200">
+                <div className="flex items-center justify-between text-xs mb-1.5">
+                  <span className="font-bold text-slate-700">4. CAPYS (final)</span>
+                  <span className="font-mono font-bold text-slate-900">{capysCheckedCount}/1</span>
+                </div>
+                <div className="h-2 overflow-hidden rounded-full bg-slate-200">
+                  <div className="h-2 bg-emerald-600 transition-all duration-300"
+                    style={{width:`${capysCheckedCount*100}%`}}/>
                 </div>
               </div>
             </div>
