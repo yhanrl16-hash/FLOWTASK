@@ -55,7 +55,7 @@ clearExportFile();
 
 const archivePanel=readFileSync('src/components/ProcessListView.tsx','utf8');
 const app=readFileSync('src/App.tsx','utf8');
-assert.match(app,/currentView === 'archive'[\s\S]*?<ProcessListView\s+enableArchiveReport/);
+assert.match(app,/currentView === 'archive'[\s\S]*?<ProcessListView\s+enableArchiveSummary\s+enableArchiveReport/);
 assert.equal((app.match(/enableArchiveReport/g)||[]).length,1,'A opção consolidada é exclusiva da aba Arquivo');
 assert.ok(archivePanel.includes("scope==='selected'?visibleSelection:filteredTasks"),'Respeitar filtros e seleções visíveis');
 assert.ok(archivePanel.includes('Gerar relatório do Arquivo (PDF)'));
