@@ -158,8 +158,11 @@ export const ProcessDetailModal: React.FC<ProcessDetailModalProps> = ({
     | 'pagamento'
     | 'historico'
   >(currentUser.id,draftScope,'activeTab',task.category === 'Acordo Jurídico' ? 'acordo' : 'admin');
-  const [summaryGroupOrder,setSummaryGroupOrder]=useSessionDraftState<string[]>(currentUser.id,draftScope,'summaryGroupOrder',['sla','client','custom','overview']);
-  const summaryOrder=[...summaryGroupOrder.filter(group=>['sla','client','custom','overview'].includes(group)),...['sla','client','custom','overview'].filter(group=>!summaryGroupOrder.includes(group))];
+  // O SLA é compartilhado por todas as abas, portanto não participa mais
+  // da ordenação exclusiva dos grupos do Resumo. Entradas antigas "sla"
+  // no rascunho de ordem são ignoradas sem modificar os outros grupos.
+  const [summaryGroupOrder,setSummaryGroupOrder]=useSessionDraftState<string[]>(currentUser.id,draftScope,'summaryGroupOrder',['client','custom','overview']);
+  const summaryOrder=[...summaryGroupOrder.filter(group=>['client','custom','overview'].includes(group)),...['client','custom','overview'].filter(group=>!summaryGroupOrder.includes(group))];
   // Keep older per-user session tabs usable after the layout consolidation.
   // No task data or user drafts are rewritten by this display-only mapping.
   const visibleTab=activeTab==='cliente'?'resumo':activeTab==='historico'?'etapas':
@@ -1105,28 +1108,11 @@ export const ProcessDetailModal: React.FC<ProcessDetailModalProps> = ({
           })}
         </div>
 
-        <div className="shrink-0 p-4 sm:px-6 sm:py-4 bg-transparent">
-          {visibleTab === 'resumo' && (
-            <div className="space-y-5" aria-label="Resumo e dados do cliente">
-              {onOpenEdit&&<div className="flex justify-end">
-                <button type="button" onClick={()=>onOpenEdit(task)}
-                  aria-label="Editar todas as informações do resumo"
-                  title="Editar todas as informações do resumo"
-                  className="inline-flex h-9 w-9 items-center justify-center rounded-lg border border-indigo-200 bg-white text-indigo-700 shadow-sm hover:bg-indigo-50 focus-visible:outline focus-visible:outline-2 focus-visible:outline-indigo-600">
-                  <Pencil className="h-4 w-4"/>
-                </button>
-              </div>}
-              {summaryOrder.map((group,index)=>{
-                const move=(direction:-1|1)=>{
-                  const next=index+direction;
-                  if(next<0||next>=summaryOrder.length)return;
-                  setSummaryGroupOrder(current=>{const updated=[...summaryOrder];const [item]=updated.splice(index,1);updated.splice(next,0,item);return updated;});
-                };
-                const controls=<div className="flex items-center gap-1" aria-label="Alterar ordem do grupo">
-                  <button type="button" disabled={index===0} onClick={()=>move(-1)} title="Mover grupo para cima" aria-label="Mover grupo para cima" className="rounded p-1 text-slate-500 hover:bg-slate-100 disabled:opacity-30"><ArrowUp className="h-3.5 w-3.5"/></button>
-                  <button type="button" disabled={index===summaryOrder.length-1} onClick={()=>move(1)} title="Mover grupo para baixo" aria-label="Mover grupo para baixo" className="rounded p-1 text-slate-500 hover:bg-slate-100 disabled:opacity-30"><ArrowDown className="h-3.5 w-3.5"/></button>
-                </div>;
-                if(group==='sla')return <section key={group} className="space-y-2"><div className="flex items-center justify-end">{controls}</div><details open className="ft-stage-sla-panel mx-0 mt-0 shrink-0 overflow-hidden rounded-xl border sm:mx-0"><summary className="cursor-pointer px-4 py-2 text-sm font-extrabold tracking-wide">CONTROLE DE SLA (48 HORAS POR ETAPA)</summary>
+        {/* O painel vive fora das condições de aba: o MESMO controle
+            de 48 horas está visível em toda a consulta do processo. */}
+        <section className="ft-process-global-sla mx-4 mt-3 shrink-0 sm:mx-6"
+          aria-label="Controle de SLA disponível em todas as abas do processo">
+          <details open className="ft-stage-sla-panel mx-0 mt-0 shrink-0 overflow-hidden rounded-xl border sm:mx-0"><summary className="cursor-pointer px-4 py-2 text-sm font-extrabold tracking-wide">CONTROLE DE SLA (48 HORAS POR ETAPA)</summary>
         <div className="ft-stage-sla-content border-b p-4 sm:p-5 shrink-0">
           <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-4 items-center">
             <div>
@@ -1277,7 +1263,30 @@ export const ProcessDetailModal: React.FC<ProcessDetailModalProps> = ({
           </div>
         </div>
 
-        </details></section>;
+        </details>
+        </section>
+
+        <div className="shrink-0 p-4 sm:px-6 sm:py-4 bg-transparent">
+          {visibleTab === 'resumo' && (
+            <div className="space-y-5" aria-label="Resumo e dados do cliente">
+              {onOpenEdit&&<div className="flex justify-end">
+                <button type="button" onClick={()=>onOpenEdit(task)}
+                  aria-label="Editar todas as informações do resumo"
+                  title="Editar todas as informações do resumo"
+                  className="inline-flex h-9 w-9 items-center justify-center rounded-lg border border-indigo-200 bg-white text-indigo-700 shadow-sm hover:bg-indigo-50 focus-visible:outline focus-visible:outline-2 focus-visible:outline-indigo-600">
+                  <Pencil className="h-4 w-4"/>
+                </button>
+              </div>}
+              {summaryOrder.map((group,index)=>{
+                const move=(direction:-1|1)=>{
+                  const next=index+direction;
+                  if(next<0||next>=summaryOrder.length)return;
+                  setSummaryGroupOrder(current=>{const updated=[...summaryOrder];const [item]=updated.splice(index,1);updated.splice(next,0,item);return updated;});
+                };
+                const controls=<div className="flex items-center gap-1" aria-label="Alterar ordem do grupo">
+                  <button type="button" disabled={index===0} onClick={()=>move(-1)} title="Mover grupo para cima" aria-label="Mover grupo para cima" className="rounded p-1 text-slate-500 hover:bg-slate-100 disabled:opacity-30"><ArrowUp className="h-3.5 w-3.5"/></button>
+                  <button type="button" disabled={index===summaryOrder.length-1} onClick={()=>move(1)} title="Mover grupo para baixo" aria-label="Mover grupo para baixo" className="rounded p-1 text-slate-500 hover:bg-slate-100 disabled:opacity-30"><ArrowDown className="h-3.5 w-3.5"/></button>
+                </div>;
                 if(group==='client')return <section key={group} className="space-y-2"><div className="flex items-center justify-between"><h3 className="text-sm font-bold text-slate-800">Dados do cliente e informações específicas</h3>{controls}</div>
                   <ProcessClientTab task={task} showCustomFields={false}/></section>;
                 if(group==='custom')return <section key={group} className="space-y-2"><div className="flex items-center justify-between"><h3 className="text-sm font-bold text-slate-800">Informações específicas do tipo de processo</h3>{controls}</div>
