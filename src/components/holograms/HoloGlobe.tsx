@@ -1,4 +1,4 @@
-import React, {useState} from 'react';
+import React, {useId,useState} from 'react';
 
 interface HoloGlobeProps {
   size?: number;
@@ -12,6 +12,9 @@ export const HoloGlobe: React.FC<HoloGlobeProps> = ({ size = 260, className = ''
   // The original SVG is a real fallback while the optimized video loads or if media fails.
   const [videoReady, setVideoReady] = useState(false);
   const [videoUnavailable, setVideoUnavailable] = useState(false);
+  // Cada janela contém um SVG próprio: IDs repetidos fazem gradientes e filtros
+  // de uma janela interferirem no globo de outras.
+  const globeId=useId().replace(/:/g,'');
   return (
     <div 
       className={`relative flex items-center justify-center select-none ${className}`}
@@ -42,28 +45,28 @@ export const HoloGlobe: React.FC<HoloGlobeProps> = ({ size = 260, className = ''
       >
         <defs>
           {/* Radial cyan atmospheric glow */}
-          <radialGradient id="globeAtmosphere" cx="50%" cy="50%" r="50%">
+          <radialGradient id={`${globeId}-globeAtmosphere`} cx="50%" cy="50%" r="50%">
             <stop offset="0%" stopColor="#38bdf8" stopOpacity="0.32" />
             <stop offset="65%" stopColor="#0284c7" stopOpacity="0.15" />
             <stop offset="100%" stopColor="#0369a1" stopOpacity="0" />
           </radialGradient>
 
           {/* Core sphere gradient */}
-          <radialGradient id="globeCore" cx="40%" cy="35%" r="65%">
+          <radialGradient id={`${globeId}-globeCore`} cx="40%" cy="35%" r="65%">
             <stop offset="0%" stopColor="#7dd3fc" stopOpacity="0.25" />
             <stop offset="45%" stopColor="#0369a1" stopOpacity="0.12" />
             <stop offset="100%" stopColor="#0b132b" stopOpacity="0.7" />
           </radialGradient>
 
           {/* Ring stroke gradient */}
-          <linearGradient id="ringGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+          <linearGradient id={`${globeId}-ringGrad`} x1="0%" y1="0%" x2="100%" y2="100%">
             <stop offset="0%" stopColor="#67e8f9" stopOpacity="0.9" />
             <stop offset="50%" stopColor="#3b82f6" stopOpacity="0.4" />
             <stop offset="100%" stopColor="#6366f1" stopOpacity="0.85" />
           </linearGradient>
 
           {/* Intense holographic blur */}
-          <filter id="holoGlow" x="-20%" y="-20%" width="140%" height="140%">
+          <filter id={`${globeId}-holoGlow`} x="-20%" y="-20%" width="140%" height="140%">
             <feGaussianBlur stdDeviation="3.5" result="blur" />
             <feMerge>
               <feMergeNode in="blur" />
@@ -72,7 +75,7 @@ export const HoloGlobe: React.FC<HoloGlobeProps> = ({ size = 260, className = ''
           </filter>
 
           {/* Soft outer glow */}
-          <filter id="softGlow" x="-30%" y="-30%" width="160%" height="160%">
+          <filter id={`${globeId}-softGlow`} x="-30%" y="-30%" width="160%" height="160%">
             <feGaussianBlur stdDeviation="6" result="blur" />
             <feMerge>
               <feMergeNode in="blur" />
@@ -82,7 +85,7 @@ export const HoloGlobe: React.FC<HoloGlobeProps> = ({ size = 260, className = ''
         </defs>
 
         {/* Outer ambient glow circle */}
-        <circle cx="150" cy="150" r="110" fill="url(#globeAtmosphere)" />
+        <circle cx="150" cy="150" r="110" fill={`url(#${globeId}-globeAtmosphere)`} />
 
         {/* 1. Outermost Orbital Segmented Ring (Slow Counter-Clockwise Rotation) */}
         <g className="anim-spin-reverse-slow" style={{ transformOrigin: '150px 150px' }}>
@@ -107,7 +110,7 @@ export const HoloGlobe: React.FC<HoloGlobeProps> = ({ size = 260, className = ''
             strokeOpacity="0.3"
           />
           {/* Orbital Satellite Node */}
-          <circle cx="150" cy="6" r="3.5" fill="#67e8f9" filter="url(#holoGlow)" />
+          <circle cx="150" cy="6" r="3.5" fill="#67e8f9" filter={`url(#${globeId}-holoGlow)`} />
           <circle cx="150" cy="6" r="1.5" fill="#ffffff" />
         </g>
 
@@ -122,15 +125,15 @@ export const HoloGlobe: React.FC<HoloGlobeProps> = ({ size = 260, className = ''
             rx="130"
             ry="48"
             fill="none"
-            stroke="url(#ringGrad)"
+            stroke={`url(#${globeId}-ringGrad)`}
             strokeWidth="1.8"
             strokeDasharray="18 6 4 6"
             transform="rotate(-25 150 150)"
-            filter="url(#holoGlow)"
+            filter={`url(#${globeId}-holoGlow)`}
           />
           {/* Orbiting data marker */}
           <g transform="rotate(-25 150 150)">
-            <circle cx="280" cy="150" r="4" fill="#38bdf8" filter="url(#holoGlow)" />
+            <circle cx="280" cy="150" r="4" fill="#38bdf8" filter={`url(#${globeId}-holoGlow)`} />
             <circle cx="280" cy="150" r="2" fill="#ffffff" />
             <line x1="280" y1="144" x2="280" y2="132" stroke="#67e8f9" strokeWidth="1" strokeOpacity="0.7" />
             <circle cx="280" cy="132" r="1.5" fill="#67e8f9" />
@@ -154,7 +157,7 @@ export const HoloGlobe: React.FC<HoloGlobeProps> = ({ size = 260, className = ''
         </g>
 
         {/* Globe Base Sphere */}
-        <circle cx="150" cy="150" r="88" fill="url(#globeCore)" stroke="#38bdf8" strokeWidth="1.5" strokeOpacity="0.7" />
+        <circle cx="150" cy="150" r="88" fill={`url(#${globeId}-globeCore)`} stroke="#38bdf8" strokeWidth="1.5" strokeOpacity="0.7" />
 
         {/* 4. Globe Meridians & Parallels (Continuous 360° Rotation) */}
         <g className="anim-spin-slow" style={{ transformOrigin: '150px 150px' }}>
@@ -199,11 +202,11 @@ export const HoloGlobe: React.FC<HoloGlobeProps> = ({ size = 260, className = ''
             <line x1="112" y1="140" x2="125" y2="110" stroke="#38bdf8" strokeWidth="1" strokeOpacity="0.7" />
 
             {/* Pulsing luminous points on the globe surface */}
-            <circle cx="125" cy="110" r="3" fill="#ffffff" filter="url(#holoGlow)" className="anim-pulse-glow" />
-            <circle cx="160" cy="112" r="3.5" fill="#67e8f9" filter="url(#holoGlow)" />
-            <circle cx="185" cy="170" r="2.8" fill="#38bdf8" filter="url(#holoGlow)" className="anim-pulse-glow" />
-            <circle cx="140" cy="180" r="3.2" fill="#ffffff" filter="url(#holoGlow)" />
-            <circle cx="112" cy="140" r="3" fill="#67e8f9" filter="url(#holoGlow)" className="anim-pulse-glow" />
+            <circle cx="125" cy="110" r="3" fill="#ffffff" filter={`url(#${globeId}-holoGlow)`} className="anim-pulse-glow" />
+            <circle cx="160" cy="112" r="3.5" fill="#67e8f9" filter={`url(#${globeId}-holoGlow)`} />
+            <circle cx="185" cy="170" r="2.8" fill="#38bdf8" filter={`url(#${globeId}-holoGlow)`} className="anim-pulse-glow" />
+            <circle cx="140" cy="180" r="3.2" fill="#ffffff" filter={`url(#${globeId}-holoGlow)`} />
+            <circle cx="112" cy="140" r="3" fill="#67e8f9" filter={`url(#${globeId}-holoGlow)`} className="anim-pulse-glow" />
           </g>
         </g>
 
@@ -234,7 +237,7 @@ export const HoloGlobe: React.FC<HoloGlobeProps> = ({ size = 260, className = ''
             fill="none"
             stroke="#67e8f9"
             strokeWidth="3"
-            filter="url(#holoGlow)"
+            filter={`url(#${globeId}-holoGlow)`}
             className="animate-pulse"
           />
         )}
