@@ -12,6 +12,7 @@ import {SearchableSelect} from './SearchableSelect';
 import {uploadProcessAttachment} from '../services/driveAttachments';
 import {formatBoletoIptuFilename,normalizeAttachmentFilename} from '../utils/attachmentFilename';
 import {CollaborativeProcessScope} from './CollaborativeProcessScope';
+import {WindowGlobe} from './holograms/WindowGlobe';
 import {InstallmentMaintenanceView} from './InstallmentMaintenanceView';
 import { NewBadge, useNewFeatures } from './NewBadge';
 
@@ -955,7 +956,9 @@ export const ProcessDetailModal: React.FC<ProcessDetailModalProps> = ({
 
   return (
     <div className="flowtask-process fixed bottom-0 left-16 right-0 top-16 z-20 flex bg-[#f5f7fb] lg:left-56">
-      <div className="flex h-full min-w-0 w-full flex-col overflow-y-auto bg-[#f5f7fb]">
+      <div className="ft-process-window-shell ft-globe-shell flex h-full min-w-0 w-full flex-col overflow-y-auto bg-[#f5f7fb]">
+        {/* Globo persistente entre todas as abas do processo, atrás das ações. */}
+        <WindowGlobe prominent/>
         <CollaborativeProcessScope user={currentUser} processId={task.id}>
         <header className="shrink-0 px-4 pt-3 sm:px-6">
           <div className="mb-2 flex flex-wrap items-center justify-between gap-2 rounded-xl border border-slate-200 bg-white px-3 py-2">
@@ -2278,7 +2281,8 @@ export const ProcessDetailModal: React.FC<ProcessDetailModalProps> = ({
 
       {showDeleteModal && (
         <div className="fixed inset-0 z-60 bg-slate-900/80 backdrop-blur-xs flex items-center justify-center p-3">
-          <div className="bg-white rounded-2xl max-w-md w-full p-6 shadow-2xl border border-slate-200 space-y-4">
+          <div className="ft-globe-shell bg-white rounded-2xl max-w-md w-full p-6 shadow-2xl border border-slate-200 space-y-4">
+            <WindowGlobe/>
             <div className="flex items-center gap-3 text-rose-600">
               <div className="w-10 h-10 rounded-full bg-rose-100 flex items-center justify-center">
                 <AlertTriangle className="w-5 h-5" />
@@ -2324,7 +2328,8 @@ export const ProcessDetailModal: React.FC<ProcessDetailModalProps> = ({
       {/* MODAL DE ARQUIVAMENTO E EMISSÃO DE RELATÓRIO PARA ARQUIVO & FINANCEIRO */}
       {showArchiveModal && (
         <div className="fixed inset-0 z-60 bg-slate-900/80 backdrop-blur-xs flex items-center justify-center p-4">
-          <div className="bg-white rounded-2xl shadow-2xl border border-slate-200 max-w-lg w-full p-6 space-y-5">
+          <div className="ft-globe-shell bg-white rounded-2xl shadow-2xl border border-slate-200 max-w-lg w-full p-6 space-y-5">
+            <WindowGlobe/>
             <div className="flex items-center justify-between border-b border-slate-100 pb-3">
               <div className="flex items-center gap-2">
                 <div className="w-8 h-8 rounded-lg bg-purple-100 text-purple-700 flex items-center justify-center">
