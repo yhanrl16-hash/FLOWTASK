@@ -20,7 +20,6 @@ import {
   Info,
   X,
   ExternalLink,
-  FileSpreadsheet,
   Download,
 } from 'lucide-react';
 import { User, NotificationItem, ProcessTask } from '../types';
@@ -38,8 +37,6 @@ interface NavbarProps {
   onSearchChange: (query: string) => void;
   tasks: ProcessTask[];
   onOpenTask: (task: ProcessTask) => void;
-  onOpenGoogleSheets?: () => void;
-  linkedSpreadsheetId?: string | null;
 }
 
 export const Navbar: React.FC<NavbarProps> = ({
@@ -55,8 +52,6 @@ export const Navbar: React.FC<NavbarProps> = ({
   onSearchChange,
   tasks,
   onOpenTask,
-  onOpenGoogleSheets,
-  linkedSpreadsheetId,
 }) => {
   const [showUserMenu, setShowUserMenu] = useState(false);
   const [showPasswordChange,setShowPasswordChange]=useState(false);
@@ -197,21 +192,6 @@ export const Navbar: React.FC<NavbarProps> = ({
           </div>
 
           <div className="flex items-center gap-2.5">
-            {onOpenGoogleSheets && (
-              <button
-                type="button"
-                onClick={onOpenGoogleSheets}
-                className="flex items-center gap-1.5 px-3 py-2 text-xs font-bold rounded-lg bg-emerald-700/80 hover:bg-emerald-600 text-white border border-emerald-500/40 shadow-xs transition active:scale-95 cursor-pointer"
-                title="Importar CSV, restaurar backups e integrar Google Sheets" aria-label="Importar CSV e backups"
-              >
-                <FileSpreadsheet className="w-4 h-4 text-emerald-300" />
-                <span className="hidden sm:inline">Importar CSV / backup</span>
-                {linkedSpreadsheetId && (
-                  <span className="w-2 h-2 rounded-full bg-emerald-400 animate-pulse" title="Planilha vinculada" />
-                )}
-              </button>
-            )}
-
             <button
               onClick={onOpenNewTask}
               className="flex items-center gap-1.5 px-3.5 py-2 text-xs sm:text-sm font-semibold rounded-lg bg-indigo-600 hover:bg-indigo-500 text-white shadow-sm transition active:scale-95 cursor-pointer"
