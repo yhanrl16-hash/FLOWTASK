@@ -299,6 +299,8 @@ export function App() {
   };
   const zohoWriteQueues=useRef<Map<string,Promise<void>>>(new Map());
   const [processSyncPending,setProcessSyncPending]=useState(0);
+  const [sheetSyncStatus,setSheetSyncStatus]=useState('');
+  const [sheetHydrated,setSheetHydrated]=useState(false);
   // Fonte única dos avisos operacionais. Nenhum banner global é montado nas páginas.
   // O alerta de conflito permanece fixado na Central enquanto o erro estiver ativo.
   useEffect(()=>{
@@ -325,8 +327,6 @@ export function App() {
   const clearingShared=useRef(false);
   const syncGeneration=useRef(0);
   const syncBusy=useRef(false);
-  const [sheetSyncStatus,setSheetSyncStatus]=useState('');
-  const [sheetHydrated,setSheetHydrated]=useState(false);
   const deletedIds=useRef<Set<string>>(new Set());
   const creatingIds=useRef<Set<string>>(new Set());
   const initialLocal=useRef<ProcessTask[]>(tasks);
