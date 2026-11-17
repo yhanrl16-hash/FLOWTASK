@@ -41,3 +41,15 @@ export function resolveCsvStageLabel(raw:string,stages:readonly Stage[]):Stage|n
   normalizedStage(stage.id)===wanted);
  return found.length===1?found[0]:null;
 }
+
+/** Uma única origem para a etapa efetivamente atribuída à linha importada. */
+export function resolveCsvRowStage(
+ raw:readonly string[],column:number|null,stages:readonly Stage[],
+ selections:Readonly<Record<string,string>>={},
+):Stage|null{
+ if(column===null)return null;
+ const value=csvStageLabel([...raw],column);
+ const selected=selections[csvStageLabelKey(value)];
+ return selected!==undefined?stages.find(stage=>stage.id===selected)||null:
+  resolveCsvStageLabel(value,stages);
+}
