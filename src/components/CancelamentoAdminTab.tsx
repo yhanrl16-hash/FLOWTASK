@@ -21,6 +21,7 @@ import type { RefundDeduction } from '../types';
 import React, { useState } from 'react';
 import {useSessionDraftState,clearSessionDraftScope} from '../hooks/useSessionDraftState';
 import {adminDraftSourceVersion} from '../utils/adminDraftSourceVersion';
+import {reviewRulesForDocument} from '../utils/reviewDocumentChecks';
 import {
   Camera,
   AlertTriangle,
@@ -1045,7 +1046,7 @@ export const CancelamentoAdminTab: React.FC<CancelamentoAdminTabProps> = ({
                     1. DOCUMENTOS QUE DEVEM COMPOR O PROCESSO
                   </h4>
                   <p className="text-xs text-slate-500 mt-0.5">
-                    Verifique os documentos obrigatórios e condicionais. O comentário do CAPYS é conferido na última etapa.
+                    Confira os itens específicos dentro de cada documento. As verificações relacionadas usam as mesmas marcações do bloco 2; o CAPYS permanece na etapa final.
                   </p>
                 </div>
               </div>
@@ -1091,6 +1092,7 @@ export const CancelamentoAdminTab: React.FC<CancelamentoAdminTabProps> = ({
                     const isChecked = isDocumentConforme(doc);
                     const isNotApp = doc.notApplicable;
                     const isResolvedViaPendings=isResolvedInPendings('doc',doc.id);
+                    const relatedRules=reviewRulesForDocument(doc.id,conferenceRules);
                     return (
                       <div
                         key={doc.id}
@@ -1102,16 +1104,6 @@ export const CancelamentoAdminTab: React.FC<CancelamentoAdminTabProps> = ({
                             : 'bg-white border-slate-200 hover:border-slate-300 text-slate-800'
                         }`}
                       >
-                        <div className="pt-0.5">
-                          <input
-                            type="checkbox"
-                            checked={isChecked}
-                            disabled={!canEdit || isNotApp || (doc.id === 'doc-10' && !hasCartorioReturn)}
-                            onChange={() => handleToggleDoc(doc.id)}
-                            className="h-4 w-4 rounded border-slate-300 text-emerald-600 focus:ring-emerald-500 cursor-pointer disabled:opacity-40"
-                          />
-                        </div>
-
                         <div className="flex-1 min-w-0">
                           <div className="flex items-start justify-between gap-2">
                             <span
@@ -1174,6 +1166,65 @@ export const CancelamentoAdminTab: React.FC<CancelamentoAdminTabProps> = ({
                               </button>
                             )}
                           </div>
+                          {/* Conferências incorporadas ao cartão: todos os controles
+                              usam os mesmos IDs e estados do bloco 2. */}
+                          <fieldset className="mt-3 min-w-0 space-y-2 rounded-lg border border-slate-600 bg-slate-900 p-3">
+                            <legend className="px-1 text-[11px] font-bold text-slate-100">
+                              Itens a conferir neste documento
+                            </legend>
+                            <label className="flex cursor-pointer items-start gap-2.5">
+                              <input
+                                type="checkbox"
+                                aria-label={`Confirmar conferência do documento ${doc.name}`}
+                                checked={isChecked}
+                                disabled={!canEdit || isNotApp || (doc.id==='doc-10'&&!hasCartorioReturn)}
+                                onChange={()=>handleToggleDoc(doc.id)}
+                                className="mt-0.5 h-4 w-4 shrink-0 rounded border-slate-300 accent-emerald-500 disabled:opacity-40"
+                              />
+                              <span className={`ft-review-state-text text-xs font-semibold leading-snug ${
+                                isNotApp?'ft-review-state-text--waived':isChecked
+                                  ?'ft-review-state-text--complete':'ft-review-state-text--pending'
+                              }`}>
+                                Documento recebido, identificado e conferido
+                              </span>
+                            </label>
+                            {relatedRules.map(rule=>{
+                              const resolvedRule=isResolvedInPendings('rule',rule.id);
+                              return (
+                                <div key={rule.id} className="border-t border-slate-600/70 pt-2">
+                                  <label className="flex cursor-pointer items-start gap-2.5">
+                                    <input
+                                      type="checkbox"
+                                      aria-label={`Conferir ${rule.id} no documento ${doc.name}`}
+                                      checked={Boolean(rule.checked)}
+                                      disabled={!canEdit || Boolean(rule.notApplicable) || Boolean(isNotApp)}
+                                      onChange={()=>handleToggleRule(rule.id)}
+                                      className="mt-0.5 h-4 w-4 shrink-0 rounded border-slate-300 accent-emerald-500 disabled:opacity-40"
+                                    />
+                                    <span className="min-w-0 flex-1">
+                                      <span className={`ft-review-state-text text-xs font-semibold leading-relaxed ${
+                                        rule.notApplicable?'ft-review-state-text--waived':
+                                        rule.checked?'ft-review-state-text--complete':'ft-review-state-text--pending'
+                                      }`}>{rule.title}</span>
+                                      <span className="mt-1 block text-[10px] font-medium text-slate-200">
+                                        {rule.notApplicable?'Não aplicável':
+                                          rule.checked?'Conferido':
+                                          resolvedRule?'Resolvido em Pendências':'Pendente — mesma conferência do bloco 2'}
+                                      </span>
+                                    </span>
+                                  </label>
+                                </div>
+                              );
+                            })}
+                            {relatedRules.length===0&&(
+                              <p className="text-[10px] text-slate-300">
+                                Sem regra complementar vinculada. Utilize a caixa acima para confirmar este documento.
+                              </p>
+                            )}
+                            {isNotApp&&<p className="text-[10px] text-slate-300">
+                              Documento dispensado: as conferências vinculadas continuam disponíveis no bloco 2.
+                            </p>}
+                          </fieldset>
                           {doc.id === 'doc-10' && (
                             <div className="mt-3 rounded-lg border border-sky-500/40 bg-slate-900/70 p-3 text-xs text-slate-100">
                               <p className="mb-2 font-bold">Retorno do cartório — obrigatório para marcar Conforme</p>
@@ -1218,7 +1269,7 @@ export const CancelamentoAdminTab: React.FC<CancelamentoAdminTabProps> = ({
                     2. CONFERÊNCIAS DO PROCESSO
                   </h4>
                   <p className="text-xs text-slate-500 mt-0.5">
-                    Cruzamento financeiro, prazos normativos de vistoria, regra de Araguaína e requisitos de inadimplência.
+                    Resumo das mesmas verificações que aparecem dentro dos documentos, sem duplicar marcações ou pendências.
                   </p>
                 </div>
               </div>
