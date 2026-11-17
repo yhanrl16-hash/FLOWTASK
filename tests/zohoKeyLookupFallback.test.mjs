@@ -44,10 +44,10 @@ assert.match(client,/if\(!health\.routes\?\.includes\(path\)\)/,'Rota de lookup 
 assert.match(client,/O cadastro manual permanece disponível|cadastro manual permanece disponível/,'Falha de versão não impede cadastro manual');
 assert.match(client,/if\(path==='\/api\/lookup-key'&&\/A Zoho recusou a busca exata pela Chave/,
  'Frontend deve informar quando a falha ainda vem do Worker antigo');
-assert.match(client,/new Set\(\[ZOHO_KEY_LOOKUP_RELEASE,ZOHO_FIRST_EMPTY_ROW_RELEASE\]\)\.has\(health\.release\)/,
+assert.match(client,/new Set\(\[ZOHO_REQUIRED_RELEASE,ZOHO_KEY_LOOKUP_RELEASE,ZOHO_FIRST_EMPTY_ROW_RELEASE\]\)\.has\(health\.release\)/,
  'Versões v2 e v3 com busca alternativa não podem ser classificadas como Worker antigo');
 const workflow=readFileSync('.github/workflows/deploy-zoho-worker.yml','utf8');
 assert.match(workflow,/workflow_dispatch:/);
 assert.match(workflow,/PUBLICAR_FLOWTASK_ZOHO/);
-assert.match(workflow,/zoho-first-empty-row-2026-11-10-v3/);
+assert.match(workflow,/zoho-link-audit-2026-11-17-v1/);
 console.log('Zoho: erro 2895 diagnosticado; busca alternativa read-only, Chave única e linha física confirmada, sem preencher outra venda.');
