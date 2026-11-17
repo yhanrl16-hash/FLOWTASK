@@ -24,7 +24,7 @@ assert.ok(consolidated.startsWith('RESUMO DOS PROCESSOS AGUARDANDO APROVAÇÃO\n
 assert.equal(consolidated.split('RESUMO DOS PROCESSOS AGUARDANDO APROVAÇÃO').length-1,1,'Não repetir o título para cada processo');
 assert.equal(consolidated.split('PROCESSO DE ').length-1,2,'Um bloco por processo, não por aba/remessa');
 assert.ok(consolidated.includes('1. PROCESSO DE DISTRATO BILATERAL'),'O primeiro processo deve ser numerado');
-assert.ok(consolidated.includes('\\n\\n'+'.'.repeat(72)+'\\n\\n2. PROCESSO DE DISTRATO UNILATERAL'),'O segundo processo deve ser numerado após o separador');
+assert.ok(consolidated.includes('\n\n'+'.'.repeat(72)+'\n\n2. PROCESSO DE DISTRATO UNILATERAL'),'O segundo processo deve ser numerado após o separador');
 assert.doesNotMatch(consolidated,/3\\. PROCESSO DE/,'Deduplicação deve ocorrer antes da numeração');
 assert.ok(consolidated.includes('PRIORIDADE ALTA'));
 assert.ok(consolidated.includes('ID NÃO INFORMADO'));
