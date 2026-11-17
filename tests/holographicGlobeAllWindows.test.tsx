@@ -80,6 +80,8 @@ assert.match(occlusion,/\.ft-process-ambient-globe[\s\S]*?z-index:\s*0;/,'A anim
 assert.match(occlusion,/\.ft-process-window-shell\s*\{[\s\S]*?z-index:\s*1;/,'O processo permanece à frente do globo');
 assert.match(occlusion,/\.ft-app-foreground\s*\{[\s\S]*?z-index:\s*1;/,'O Workspace permanece à frente do globo');
 assert.match(occlusion,/rgba\(15,23,42,\.97\)/,'Painéis do processo não exibem globo sobre seus textos');
+assert.match(occlusion,/\.ft-dashboard-color-card\[data-customized="true"\]\s*\{[\s\S]*?background:\s*var\(--ft-dashboard-card-bg\) !important;/,
+ 'Preservar as cores personalizadas da Dashboard sem transparência do globo');
 assert.match(occlusion,/\.ft-process-tabs\s*\{[\s\S]*?rgba\(10,18,35,\.98\)/,'Abas protegidas contra a animação');
 assert.match(occlusion,/pointer-events:\s*none !important;/,'A animação não captura cliques');
 console.log('Globo holográfico central restaurado em todas as telas, janelas opacas, eventos protegidos e SVG isolado: OK.');
