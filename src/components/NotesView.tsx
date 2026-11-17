@@ -208,9 +208,9 @@ export function SystemApprovalNoteCard({note}:{note:SystemApprovalNote}){
     title="Imprimir nota automática"><Printer size={16}/></button>
   </header>
   <p className="text-xs font-semibold text-slate-900">{note.count} processo(s) nesta situação</p>
-  <details className="rounded-lg border border-slate-600/35 bg-white/35 p-3" open={note.count>0&&note.count<=5}>
+  <details className="ft-system-note-details rounded-lg border border-slate-600/35 bg-white/35 p-3">
    <summary className="cursor-pointer text-xs font-bold text-slate-950">
-    Visualizar resumo numerado dos processos
+    Visualizar resumo numerado dos processos (1., 2., 3.…)
    </summary>
    <pre className="mt-3 whitespace-pre-wrap break-words font-mono text-[11px] leading-relaxed text-slate-900">
     {note.content}
@@ -220,6 +220,30 @@ export function SystemApprovalNoteCard({note}:{note:SystemApprovalNote}){
    Atualização automática conforme a etapa cadastrada. Não é possível alterar, excluir ou dispensar esta nota.
   </p>
  </article>;
+}
+
+/** O mesmo mosaico deve medir as notas automáticas e as manuais.
+ * Uma nota extensa nunca cria uma linha vazia inteira sob a nota curta.
+ * ResizeObserver acompanha a abertura/fechamento nativa do <details>.
+ */
+function SystemNoteTile({note}:{note:SystemApprovalNote}){
+ const tileRef=useRef<HTMLDivElement>(null);
+ useLayoutEffect(()=>{
+  const tile=tileRef.current;
+  const card=tile?.firstElementChild;
+  if(!tile||!card||typeof ResizeObserver==='undefined')return;
+  const fit=()=>{
+   const spacing=parseFloat(getComputedStyle(tile).paddingBottom)||0;
+   tile.style.gridRowEnd='span '+Math.ceil(card.getBoundingClientRect().height+spacing);
+  };
+  fit();
+  const observer=new ResizeObserver(fit);
+  observer.observe(card);
+  return()=>observer.disconnect();
+ },[]);
+ return <div ref={tileRef} className="ft-note-tile ft-system-note-tile">
+  <SystemApprovalNoteCard note={note}/>
+ </div>;
 }
 
 type Draft={note:UserNote;patch:NotePatch;revision:number;timer?:ReturnType<typeof setTimeout>};
@@ -432,29 +456,26 @@ export function NotesView({uid,tasks=[],stages=[],processDataReady=false}:{uid:s
    </button>
   </aside>}
   {ready&&!notes.length&&!error&&!systemNotes.length&&<p className="rounded-xl border border-dashed p-8 text-center text-sm opacity-75"><StickyNote className="mx-auto mb-2"/>Adicione um bloco colorido para começar.</p>}
-  <div className="ft-notes-board space-y-4 rounded-2xl border border-slate-400/60 bg-slate-900/35 p-3 shadow-lg sm:p-4" aria-label="Quadro delimitado de notas">
-   <section aria-label="Notas automáticas do sistema" className="space-y-3">
-    <div className="flex flex-wrap items-center justify-between gap-2 text-white">
-     <h3 className="flex items-center gap-2 text-sm font-bold">
-      <LockKeyhole size={16}/> Notas automáticas de conferência e aprovação
-     </h3>
-     <span className="text-xs text-slate-200">Somente leitura · geradas pelos processos</span>
-    </div>
-    {processDataReady?(
-     <div className="grid grid-cols-1 items-start gap-3 lg:grid-cols-2">
-      {systemNotes.map(note=><SystemApprovalNoteCard key={note.id} note={note}/>)}
-     </div>
-    ):(
-     <p role="status" className="rounded-lg border border-amber-400/50 bg-slate-950/80 p-3 text-xs text-amber-100">
-      Aguardando confirmação dos processos e das etapas no Firestore. Não serão apresentados resumos de informações não confirmadas.
-     </p>
-    )}
-   </section>
-  <div className="ft-notes-mosaic" aria-label="Mosaico de notas">
-   {notes.map(note=><NoteTile key={noteKey(note)} note={note} busy={movingNote===noteKey(note)}
-    onChange={patch=>edit(noteKey(note),patch)} onDelete={()=>remove(noteKey(note))}
-    onVisibilityChange={online?visibility=>void changeVisibility(note,visibility):undefined}/>)}
-  </div>
+  <div className="ft-notes-board space-y-3 rounded-2xl border border-slate-400/60 bg-slate-900/35 p-3 shadow-lg sm:p-4" aria-label="Quadro delimitado de notas">
+   <div className="flex flex-wrap items-center justify-between gap-2 text-white">
+    <h3 className="flex items-center gap-2 text-sm font-bold">
+     <LockKeyhole size={16}/> Notas automáticas de conferência e aprovação
+    </h3>
+    <span className="text-xs text-slate-200">Somente leitura · geradas pelos processos</span>
+   </div>
+   {!processDataReady&&(
+    <p role="status" className="rounded-lg border border-amber-400/50 bg-slate-950/80 p-3 text-xs text-amber-100">
+     Aguardando confirmação dos processos e das etapas no Firestore. Não serão apresentados resumos de informações não confirmadas.
+    </p>
+   )}
+   {/* Um único mosaico compacta notas automáticas e manuais em colunas.
+       Cartões de tamanhos diferentes não reservam altura para vizinhos. */}
+   <div className="ft-notes-mosaic" aria-label="Mosaico único de notas automáticas e manuais">
+    {systemNotes.map(note=><SystemNoteTile key={note.id} note={note}/>)}
+    {notes.map(note=><NoteTile key={noteKey(note)} note={note} busy={movingNote===noteKey(note)}
+     onChange={patch=>edit(noteKey(note),patch)} onDelete={()=>remove(noteKey(note))}
+     onVisibilityChange={online?visibility=>void changeVisibility(note,visibility):undefined}/>)}
+   </div>
   </div>
   <p className="text-xs opacity-70">Notas manuais públicas podem ser editadas e excluídas pelos usuários ativos; notas privadas pertencem à sua conta. Os dois resumos automáticos são somente leitura e não podem ser editados ou excluídos.</p>
  </section>;

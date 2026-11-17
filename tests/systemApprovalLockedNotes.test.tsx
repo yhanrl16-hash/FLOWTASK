@@ -73,6 +73,9 @@ assert.match(locked,/Nota automática bloqueada: Processos prontos para aprovaç
 assert.match(locked,/bloqueada para edição/);
 assert.match(locked,/aria-label="Imprimir nota automática/);
 assert.match(locked,/1\. PROCESSO DE DISTRATO UNILATERAL/);
+assert.ok(locked.includes('<details class="ft-system-note-details'),'Resumo acessível ao expandir');
+assert.ok(!locked.includes(' open=""')&&!locked.includes(' open>'),
+ 'Resumos automáticos começam recolhidos e não tomam altura excessiva');
 assert.doesNotMatch(locked,/<textarea\b|<input\b|contenteditable|aria-label="Excluir|aria-label="Cor /i,
  'Os resumos do sistema nunca recebem controles de alteração');
 assert.doesNotMatch(locked,/Remover prioridade|Nova nota|Excluir nota/);
@@ -90,7 +93,12 @@ const view=readFileSync('src/components/NotesView.tsx','utf8');
 const app=readFileSync('src/App.tsx','utf8');
 assert.match(view,/processDataReady\?buildSystemApprovalNotes\(tasks,stages\):\[\]/,
  'Sem confirmação da fonte, não exibir resumos potencialmente obsoletos');
-assert.match(view,/systemNotes\.map\(note=><SystemApprovalNoteCard/);
+assert.ok(view.includes('systemNotes.map(note=><SystemNoteTile'),'Notas automáticas no mesmo mosaico');
+assert.ok(view.includes('notes.map(note=><NoteTile'),'Notas manuais continuam no mosaico');
+assert.ok(view.includes('observer.observe(card)'),'ResizeObserver reposiciona cartões após expandir');
+assert.ok(view.includes('className="ft-note-tile ft-system-note-tile"'),'Cartões automáticos usam grade de altura natural');
+assert.doesNotMatch(view,/grid grid-cols-1 items-start gap-3 lg:grid-cols-2/,
+ 'Não criar uma linha separada com altura fixa pela maior das notas automáticas');
 assert.match(view,/visiblePrintNotes:readonly \(UserNote\|SystemApprovalNote\)\[\]/);
 assert.match(view,/onClick=\{\(\)=>printUserNotes\(visiblePrintNotes,true\)\}/);
 assert.match(app,/processDataReady=\{sharedReady&&sharedStagesReady&&!sharedError&&!sharedStagesError&&processSyncPending===0\}/,
