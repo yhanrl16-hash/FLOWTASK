@@ -2704,3 +2704,28 @@ body { margin: 0; }
 @media(prefers-reduced-motion:reduce) {
   .flowtask-app .ft-navigation-tab .ft-pending-review-light {animation:none !important;opacity:1 !important;}
 }
+
+
+/* Revisão: texto de cada requisito muda com a confirmação do checklist.
+   O fundo escuro isolado garante contraste nas aparências clara e Glassy,
+   inclusive quando classes genéricas tentam forçar tinta branca. */
+.flowtask-app .flowtask-process .ft-review-audit .ft-review-state-text {
+  background-color:rgba(15,23,42,.96) !important;
+  box-decoration-break:clone;
+  -webkit-box-decoration-break:clone;
+  border-radius:4px;
+  padding:1px 4px;
+  opacity:1 !important;
+}
+.flowtask-app .flowtask-process .ft-review-audit .ft-review-state-text--pending {
+  color:#fca5a5 !important;
+  -webkit-text-fill-color:#fca5a5 !important;
+}
+.flowtask-app .flowtask-process .ft-review-audit .ft-review-state-text--complete {
+  color:#86efac !important;
+  -webkit-text-fill-color:#86efac !important;
+}
+.flowtask-app .flowtask-process .ft-review-audit .ft-review-state-text--waived {
+  color:#cbd5e1 !important;
+  -webkit-text-fill-color:#cbd5e1 !important;
+}
