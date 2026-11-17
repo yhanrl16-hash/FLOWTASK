@@ -25,7 +25,7 @@ assert.equal(hasCurrentProcessApproval(task([approved]),stages),true);
 assert.equal(hasCurrentProcessApproval(task([approved,correction]),stages),false,'Correção posterior suspende a observação');
 assert.equal(hasCurrentProcessApproval(task([correction,approved]),stages),false,'A última decisão no tempo prevalece, não a ordem do array');
 
-// O banner depende SOMENTE da etapa marcada na configuração, não do histórico.
+// A notificação depende SOMENTE da etapa marcada na configuração, não do histórico.
 const flaggedStages=[
  {id:'review',name:'Conferência de documentos',order:1,isApprovalStage:true},
  {id:'approved',name:'Processo Aprovado',order:2,isApprovalStage:false},
@@ -46,8 +46,10 @@ assert.equal(shouldShowCommissionObservationInStage(task([], 'unknown'),flaggedS
  'Etapa desconhecida não mostra aviso');
 
 const detailSource=(await import('node:fs')).readFileSync('src/components/ProcessDetailModal.tsx','utf8');
-assert.match(detailSource,/setTimeout\(\(\)=>setShowZohoNotice\(false\),10000\)/,'Aviso Zoho desaparece após dez segundos');
-assert.match(detailSource,/setTimeout\(\(\)=>setShowCommissionNotice\(false\),10000\)/,'Orientação desaparece após dez segundos');
-assert.match(detailSource,/Consultar avisos do processo/,'Avisos permanecem acessíveis depois do fechamento');
-assert.match(detailSource,/Falha Zoho pendente de verificação/,'Erro não é confundido com sucesso quando o aviso desaparece');
+assert.doesNotMatch(detailSource,/setTimeout\\(\\(\\)=>setShowZohoNotice/,'Avisos permanecem na Central sem temporizador de 10 segundos');
+assert.doesNotMatch(detailSource,/Consultar avisos do processo/,'Não duplicar painel de avisos');
+assert.match(detailSource,/onProcessNotification\\(\\{/,'Avisos usam a Central compartilhada');
+assert.match(detailSource,/process-commission-observation-/,'Observação encaminhada à Central');
+assert.match(detailSource,/COMMISSION_SALE_CANCELLATION_OBSERVATION\\+/,'Texto oficial da orientação preservado');
+assert.match(detailSource,/zohoStatusLabel\\(zohoStatus\\)/,'Estado de sincronização enviado à Central');
 console.log('Observação obrigatória pós-aprovação e prevenção de duplicidade: OK.');
