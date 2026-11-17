@@ -314,7 +314,7 @@ export const Navbar: React.FC<NavbarProps> = ({
                                 </span>
                                 {n.pinned ? (
                                   <span title="Alerta ativo até a correção do problema"
-                                    className="ft-notification-read text-[10px] font-extrabold text-rose-800">Ativo</span>
+                                    className="ft-notification-active text-[10px] font-extrabold text-rose-800">Ativo</span>
                                 ) : !n.read && (
                                   <button
                                     onClick={() => onMarkNotificationAsRead(n.id)}
