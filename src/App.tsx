@@ -196,20 +196,6 @@ export function App() {
    try{localStorage.setItem(DUPLICATE_AUDIT_SNAPSHOT_KEY,JSON.stringify(result));}catch{/* storage unavailable */}
    return result;
   };
-  useEffect(()=>{
-   if(!duplicateAuditEnabled||!sharedReady||sharedError)return;
-   const maybeRun=()=>{
-    let cached:DuplicateAuditSnapshot|null=null;
-    try{
-     const raw=localStorage.getItem(DUPLICATE_AUDIT_SNAPSHOT_KEY);
-     cached=raw?JSON.parse(raw) as DuplicateAuditSnapshot:null;
-    }catch{/* invalid cache; run */}
-    if(periodicDuplicateAuditDue(cached))runDuplicateAudit(tasks);
-   };
-   maybeRun();
-   const timer=window.setInterval(maybeRun,60*1000);
-   return ()=>window.clearInterval(timer);
-  },[duplicateAuditEnabled,sharedReady,sharedError,tasks]);
   const toggleDuplicateAudit=(enabled:boolean)=>{
    setDuplicateAuditEnabled(enabled);
    try{localStorage.setItem(DUPLICATE_AUDIT_ENABLED_KEY,String(enabled));}catch{/* storage unavailable */}
@@ -327,6 +313,21 @@ export function App() {
   // The Firestore listener is authoritative. Local data is retained separately until an admin imports it.
   const [sharedReady,setSharedReady]=useState(false);
   const [sharedError,setSharedError]=useState('');
+  useEffect(()=>{
+   if(!duplicateAuditEnabled||!sharedReady||sharedError)return;
+   const maybeRun=()=>{
+    let cached:DuplicateAuditSnapshot|null=null;
+    try{
+     const raw=localStorage.getItem(DUPLICATE_AUDIT_SNAPSHOT_KEY);
+     cached=raw?JSON.parse(raw) as DuplicateAuditSnapshot:null;
+    }catch{/* invalid cache; run */}
+    if(periodicDuplicateAuditDue(cached))runDuplicateAudit(tasks);
+   };
+   maybeRun();
+   const timer=window.setInterval(maybeRun,60*1000);
+   return ()=>window.clearInterval(timer);
+  },[duplicateAuditEnabled,sharedReady,sharedError,tasks]);
+
   const [migrationDone,setMigrationDone]=useState(false);
   const remoteBaseline=useRef<Map<string,string>>(new Map());
   const skipRemoteWrite=useRef(true);
