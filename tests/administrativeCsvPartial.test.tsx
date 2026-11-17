@@ -14,7 +14,7 @@ const headers=CSV_ASSOCIATIONS.map(([h])=>h);
 const stage={id:'review',name:'Conferência',isInitial:true} as Stage;
 const actor={id:'admin',name:'Operador',role:'Administrador'} as User;
 const row=(key:string,changes:Record<string,string>={})=>{
- const record:Record<string,string>={'CÓD. OBRA':'A5',CHAVE:key,VENDA:key.slice(2),LOTEAMENTO:'JARDIM DOS IPÃŠS','IDENTIFICADOR':'QUADRA 04A - LOTE 01','CÓD. CLIENTE':'001','NOME DO CLIENTE':'CLIENTE DE TESTE','CPF/CNPJ DO CLIENTE':'00123456789','TIPO DO DISTRATO':'UNILATERAL COM PROVISÃƒO',...changes};
+ const record:Record<string,string>={'CÓD. OBRA':'A5',CHAVE:key,VENDA:key.slice(2),LOTEAMENTO:'JARDIM DOS IPÃŠS','IDENTIFICADOR':'QUADRA 04A - LOTE 01','CÓD. CLIENTE':'001','NOME DO CLIENTE':'CLIENTE DE TESTE','CPF/CNPJ DO CLIENTE':'00123456789','TIPO DO DISTRATO':'UNILATERAL COM PROVISÃƒO','STATUS DO PROCESSO':'Conferência',...changes};
  return headers.map(h=>record[h]||'');
 };
 const banner=['COBRANÃ‡A ADMINISTRATIVA',...Array(25).fill(''),'Entregar até 17h','Responsavel: Janayna Aires'];

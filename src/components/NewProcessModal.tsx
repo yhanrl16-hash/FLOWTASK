@@ -5,7 +5,7 @@ import {decodeCsvBytes,readAdministrativeCsv,csvHeaderCandidates} from '../utils
 import {completeProcessRecord} from '../utils/processCompletion';
 import {SearchableSelect} from './SearchableSelect';
 import {standardTaskName} from '../utils/processIdentity';
-import {findDuplicateProcesses,formatDuplicateProcessMessage} from '../utils/processDuplicateGuard';
+import {findDuplicateProcesses,findSimilarProcesses,formatDuplicateProcessMessage} from '../utils/processDuplicateGuard';
 import {normalizeSaleDate} from '../utils/revenueResponsibility';
 import {RetentionPercentageInput,formatRetentionPercentage} from './RetentionPercentageInput';
 import {AdditionalRetentionFields} from './AdditionalRetentionFields';
@@ -365,12 +365,17 @@ export const NewProcessModal: React.FC<NewProcessModalProps> = ({
   const lookupConfirmed=Boolean(syncedMatch&&syncedMatch.key===lookupSignature&&!lookupLoading);
   // Mesmo sem resposta da Zoho, impedir duplicação no Firestore pela identidade
   // informada no formulário: Obra + Venda. A busca externa não é pré-requisito.
-  const duplicateCandidates=findDuplicateProcesses({
-    clientId,clientName,enterprise:lookupConfirmed?(enterprise||lookupWork):(lookupWork||enterprise),
-    loteamento,quadra,lote,companySpe,
+  const duplicateAssessmentInput={
+    clientId,clientName,clientDoc,enterprise:lookupConfirmed?(enterprise||lookupWork):(lookupWork||enterprise),
+    loteamento,quadra,lote,sublote,companySpe,category,
     customFields:{...(lookupConfirmed?registry||{}:{}),...customValues,Venda:saleNumber,Obra:lookupWork||enterprise},
     processNumber
-  },existingTasks,stages);
+  };
+  // Somente identidades fortes impedem novo cadastro; evidência parcial
+  // recebe alerta não bloqueante para conferência antes de prosseguir.
+  const duplicateAssessments=findSimilarProcesses(duplicateAssessmentInput,existingTasks,stages);
+  const duplicateCandidates=duplicateAssessments.filter(match=>match.requiresBlock);
+  const possibleDuplicates=duplicateAssessments.filter(match=>!match.requiresBlock);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -671,13 +676,24 @@ export const NewProcessModal: React.FC<NewProcessModalProps> = ({
         <form noValidate onSubmit={handleSubmit} className="ft-new-process-body flex-1 overflow-y-auto p-4 sm:p-6 space-y-6">
           {duplicateCandidates.length>0&&<section role="alert" aria-live="assertive" className="rounded-xl border-2 border-rose-500 bg-rose-50 p-4 text-rose-950 space-y-2">
             <div className="flex items-center gap-2 font-black text-sm"><AlertTriangle className="h-5 w-5" aria-hidden="true"/> Processo já cadastrado — novo cadastro bloqueado</div>
-            <p className="text-xs">Foi encontrada correspondência de Venda + Obra ou de titular + Quadra + Lote + Empreendimento. Confira o processo existente:</p>
+            <p className="text-xs">Identidade forte encontrada (ex.: Obra + Venda ou imóvel + titular). As coincidências adicionais aumentam o índice de semelhança, mas não são motivo de bloqueio isoladamente.</p>
             {duplicateCandidates.slice(0,4).map(match=><div key={match.task.id} className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-rose-200 bg-white/85 p-3 text-xs">
               <div><strong className="block text-sm">{match.task.processNumber} — Etapa: {match.stageName}</strong>
                 <span className="block mt-1">Titular: {match.task.clientName||'não informado'} · {match.task.loteamento||match.task.enterprise||'Empreendimento não informado'} · Quadra {match.task.quadra||'—'} · Lote {match.task.lote||'—'}</span>
-                <span className="block mt-1 font-semibold">{match.reasons.join(' · ')}</span>
+                <span className="block mt-1 font-semibold">Índice {match.score}/100 · {match.matchedFields} dados coincidentes · {match.reasons.join(' · ')}</span>
               </div>
               {onOpenExistingTask&&<button type="button" onClick={()=>onOpenExistingTask(match.task)} className="rounded-lg bg-rose-800 px-3 py-2 font-bold text-white hover:bg-rose-900">Abrir processo existente</button>}
+            </div>)}
+          </section>}
+          {possibleDuplicates.length>0&&<section role="status" aria-label="Possíveis processos semelhantes" className="space-y-2 rounded-xl border border-amber-400 bg-amber-50 p-4 text-amber-950">
+            <div className="flex items-center gap-2 text-sm font-extrabold"><AlertTriangle className="h-4 w-4" aria-hidden="true"/> Possível duplicidade — conferir sem bloqueio</div>
+            <p className="text-xs">Índice de semelhança calculado apenas com dados preenchidos. Quanto mais informações específicas se repetirem, maior a prioridade. Semelhança parcial não impede o cadastro.</p>
+            {possibleDuplicates.slice(0,3).map(match=><div key={match.task.id} className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-amber-300 bg-white p-3 text-xs">
+              <div className="min-w-0"><strong className="block">{match.task.processNumber} · {match.score}/100 ({match.confidence}) · {match.matchedFields} coincidências</strong>
+                <p className="mt-1">{match.reasons.join(' · ')}</p>
+                {match.differences.length>0&&<p className="mt-1 text-rose-800">Diferenças: {match.differences.join(' · ')}</p>}
+              </div>
+              {onOpenExistingTask&&<button type="button" onClick={()=>onOpenExistingTask(match.task)} className="shrink-0 rounded-md border border-amber-400 px-3 py-2 font-bold text-amber-950">Abrir processo</button>}
             </div>)}
           </section>}
           <section data-neon-stage="import" className="ft-new-process-neon rounded-xl border border-indigo-300 bg-indigo-50/70 p-4 space-y-3">
