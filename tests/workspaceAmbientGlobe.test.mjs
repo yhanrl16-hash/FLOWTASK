@@ -17,8 +17,10 @@ assert.ok(nav.includes("view!=='dashboard'&&<WindowGlobe/>"),
  'Somente o cabeçalho da Dashboard esconde o globo pequeno');
 assert.ok(nav.indexOf("view!=='dashboard'&&<WindowGlobe/>")>nav.indexOf('<header className='),
  'As demais páginas mantêm o globo no cabeçalho');
-assert.ok(detail.includes('<WindowGlobe prominent/>'),'Visualização do processo mantém a variante animada');
-assert.ok(detail.indexOf('<WindowGlobe prominent/>')>detail.indexOf('<header className='),'Processo reserva área de cabeçalho para o globo');
+const detailHeader=detail.slice(detail.indexOf('<header className='),detail.indexOf('</header>'));
+assert.doesNotMatch(detailHeader,/<WindowGlobe/,'Cabeçalho do processo não exibe globo');
+assert.equal((detail.match(/<WindowGlobe\/>/g)||[]).length,2,'Globos dos demais diálogos internos continuam ativos');
+assert.ok(detail.includes('<HoloGlobe size={620}/>'),'Globo ambiental do processo permanece onde já existia');
 assert.match(css,/\.ft-window-globe\s*\{[\s\S]*?position:\s*relative;/,'Globo acompanha o layout');
 assert.match(css,/flex:\s*0 0 64px;/,'Área física reservada no cabeçalho');
 assert.match(css,/pointer-events:\s*none !important;/,'Globo não captura cliques');
