@@ -817,11 +817,16 @@ export function App() {
         pendingProcessWrites.current.delete(stageTaskId);
         pendingProcessBases.current.delete(stageTaskId);
         setProcessSyncPending(pendingProcessWrites.current.size);
+        // Atualizar a tela com o resultado conciliado para não deixar um rascunho
+        // obsoleto recriar o mesmo conflito enquanto a etapa é confirmada.
+        skipRemoteWrite.current=true;
+        setTasks(previous=>previous.map(row=>row.id===stageTaskId?recovered:row));
         setSharedError('');
       }catch(error){
         const detail=error instanceof Error?error.message:String(error);
-        throw new Error('A edição anterior não pôde ser confirmada no Firestore: '+detail+
-          '. Os dados digitados foram preservados. Corrija a sincronização e tente novamente.');
+        const normalized=detail.replace(/[.\\s]+$/,'');
+        throw new Error('A edição anterior não pôde ser confirmada no Firestore: '+normalized+
+          '. Os dados digitados foram preservados. Se a mesma pendência foi alterada por outra sessão, confira o item na aba Pendências antes de tentar novamente.');
       }
     }
     const latestConfirmed=remoteBaseline.current.get(stageTaskId);
