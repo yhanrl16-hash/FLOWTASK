@@ -1873,7 +1873,7 @@ export function App() {
           )}
 
           {currentView === 'audit' && (
-            <AuditLogView
+            <AuditLogView onOpenTask={task=>{setCommentRequestedTab(undefined);setSelectedTask(tasks.find(current=>current.id===task.id)||task);}}
               tasks={tasks} sharedEvents={auditEvents} archivedProcesses={archivedProcesses}
               duplicateAuditEnabled={duplicateAuditEnabled}
               duplicateAuditSnapshot={duplicateAuditSnapshot}
@@ -1881,7 +1881,6 @@ export function App() {
               onRunDuplicateAudit={()=>runDuplicateAudit(tasks)}
               onToggleDuplicateAudit={toggleDuplicateAudit}
               onDismissDuplicateAudit={dismissDuplicateAudit}
-              onOpenTask={task=>{setCommentRequestedTab(undefined);setSelectedTask(tasks.find(current=>current.id===task.id)||task);}}
             />
           )}
           </div>
