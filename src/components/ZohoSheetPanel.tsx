@@ -302,7 +302,7 @@ export function ZohoSheetPanel({tasks=[],stages=[],currentUserId}:{tasks?:Proces
    <div className="flex flex-wrap gap-2">
     <button type="button" disabled={busy||!sharedReady||Boolean(sharedError)} onClick={()=>void saveTarget()} className="rounded-lg bg-indigo-700 px-3 py-2 text-xs font-bold text-white">Salvar vínculo</button>
     {targets.some(x=>x.category===activeCategory)&&<button type="button" disabled={busy||!sharedReady||Boolean(sharedError)} onClick={()=>void removeTarget()} className="rounded-lg border border-rose-300 px-3 py-2 text-xs font-semibold text-rose-700">Remover vínculo</button>}
-    {status==='connected'&&<button type="button" disabled={busy} onClick={()=>void consultSelected()} className="rounded-lg bg-emerald-700 px-3 py-2 text-xs font-bold text-white hover:bg-emerald-800 disabled:opacity-50">Consultar planilha vinculada</button>}
+    {status==='connected'&&<button type="button" disabled={busy} onClick={()=>void consultSelected()} className="rounded-lg bg-emerald-700 px-3 py-2 text-xs font-bold text-white hover:bg-emerald-800 disabled:opacity-50">Consultar registros da planilha vinculada</button>}
    </div>
    {status==='connected'&&targets.some(x=>x.category===activeCategory)&&<div className="rounded-lg border border-emerald-200 bg-emerald-50 p-3 space-y-2">
     <h4 className="text-sm font-bold text-emerald-950">Chave Obra + Venda · sincronização com o FLOWTASK</h4>
