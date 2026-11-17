@@ -20,7 +20,8 @@ export function noteLastEditLabel(note:UserNote|SystemApprovalNote):string {
  const time=note.updatedAt&&Number.isFinite(Date.parse(note.updatedAt))
   ?new Intl.DateTimeFormat('pt-BR',{dateStyle:'short',timeStyle:'short',timeZone:'America/Araguaina'}).format(new Date(note.updatedAt))
   :'Data não confirmada';
- return `Última alteração: ${note.updatedByName?.trim()||'Usuário não identificado'} · ${time}`;
+ const userAuthor='updatedByName' in note?note.updatedByName:undefined;
+ return `Última alteração: ${userAuthor?.trim()||'Usuário não identificado'} · ${time}`;
 }
 
 const escapePrintHtml=(value:string)=>value.replace(/[&<>"']/g,char=>({
