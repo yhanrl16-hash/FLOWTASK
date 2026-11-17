@@ -2595,3 +2595,59 @@ body { margin: 0; }
     animation: none !important;
   }
 }
+
+
+/* Ambient globe stays in its original central screen position, behind every
+   operational window. Window surfaces, not the globe, mask its overlap. */
+.flowtask-app main.ft-unified-main .ft-app-hologram-background,
+.flowtask-app .flowtask-process > .ft-process-ambient-globe {
+  pointer-events: none !important;
+  user-select: none !important;
+  z-index: 0;
+}
+.flowtask-app .flowtask-process > .ft-process-ambient-globe {
+  background: transparent !important;
+  background-image: none !important;
+}
+.flowtask-app .flowtask-process > .ft-process-window-shell {
+  position: relative;
+  z-index: 1;
+  background-color: transparent !important;
+  background-image: none !important;
+}
+.flowtask-app main.ft-unified-main > .ft-app-foreground {
+  position: relative;
+  z-index: 1;
+}
+/* Cards must be readable and visually opaque enough to hide the ambient
+   animation. The globe is visible only in the unused gaps and backdrop. */
+.flowtask-app main.ft-unified-main .ft-app-foreground .ft-glass-dashboard :is(.ft-glass-card,.ft-glass-kpi,.ft-theme-panel,div.bg-white,section.bg-white),
+.flowtask-app main.ft-unified-page .ft-app-foreground :is(.bg-white,.bg-slate-50,.bg-slate-100,.bg-slate-200,.bg-gray-50,.bg-gray-100):not(input):not(select):not(textarea):not(button):not([role="alert"]):not([role="status"]):not([role="dialog"]) {
+  background: rgba(15,23,42,.96) !important;
+  background-image: none !important;
+}
+/* A cor escolhida em "Editar cores das caixas" continua soberana.
+   O fundo personalizado já é opaco e não precisa da cobertura padrão. */
+.flowtask-app main.ft-unified-main .ft-app-foreground .ft-glass-dashboard .ft-dashboard-color-card[data-customized="true"] {
+  background: var(--ft-dashboard-card-bg) !important;
+  background-color: var(--ft-dashboard-card-bg) !important;
+  background-image: none !important;
+  border-color: var(--ft-dashboard-card-bg) !important;
+}
+.flowtask-app .flowtask-process > .ft-process-window-shell > .contents :is(.bg-white,.bg-slate-50,.bg-slate-100,.bg-slate-200,.bg-blue-50):not(input):not(textarea):not(select):not(button):not([role="alert"]):not([role="status"]):not([role="dialog"]) {
+  background: rgba(15,23,42,.97) !important;
+  background-image: none !important;
+}
+.flowtask-app .flowtask-process .ft-process-tabs {
+  background: rgba(10,18,35,.98) !important;
+}
+/* The form field itself is always opaque, including when a user reduces the
+   configurable card transparency. This preserves the original contrast. */
+.flowtask-app .flowtask-process :is(input,textarea,select):not([type="checkbox"]):not([type="radio"]) {
+  background: rgba(19,30,49,.98) !important;
+}
+@media (prefers-reduced-motion:reduce) {
+  .flowtask-app .flowtask-process > .ft-process-ambient-globe {
+    display: none;
+  }
+}

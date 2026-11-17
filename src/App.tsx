@@ -43,6 +43,7 @@ import {addWorkingMs,calculateWorkingMsBetween,type SlaWorkSchedule} from './uti
 import {watchSlaWorkSchedule,saveSlaWorkSchedule} from './services/slaWorkSchedule';
 import { Navbar } from './components/Navbar';
 import {NavigationPageHeader} from './components/NavigationPageHeader';
+import {HoloGlobe} from './components/holograms/HoloGlobe';
 import {ContextualSettingsDrawer} from './components/ContextualSettingsDrawer';
 import {PARAMETER_SECTIONS} from './components/ConfigurationParametersView';
 import { Sidebar, NavView } from './components/Sidebar';
@@ -1521,7 +1522,13 @@ export function App() {
         />
 
         <main className={`ft-unified-main relative isolate flex-1 p-4 sm:p-6 lg:p-8 overflow-y-auto min-w-0 ${currentView === 'dashboard' ? 'ft-unified-dashboard' : 'ft-unified-page'}`}>
-          {/* Globo fixo no cabeçalho de cada página; sem imagem sobre painéis operacionais. */}
+          {/* Globo holográfico central da versão original: permanece ATRÁS das janelas.
+              O detalhe do processo usa uma instância própria enquanto este plano fica oculto. */}
+          {!selectedTask && <div className="ft-app-hologram-background pointer-events-none fixed inset-y-16 right-0 left-16 z-0 flex items-center justify-center overflow-hidden lg:left-56" aria-hidden="true">
+            <div className="w-[min(620px,75vw)] translate-x-[7%] opacity-30">
+              <HoloGlobe size={620}/>
+            </div>
+          </div>}
           <div className="ft-app-foreground relative z-10">
           <NavigationPageHeader view={currentView} dashboardTab={dashboardTab} calendarTab={calendarTab}
             simulationTab={resolveSimulationTab(currentView,simulationTab)}

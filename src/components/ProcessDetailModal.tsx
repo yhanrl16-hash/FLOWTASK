@@ -13,6 +13,7 @@ import {uploadProcessAttachment} from '../services/driveAttachments';
 import {formatBoletoIptuFilename,normalizeAttachmentFilename} from '../utils/attachmentFilename';
 import {CollaborativeProcessScope} from './CollaborativeProcessScope';
 import {WindowGlobe} from './holograms/WindowGlobe';
+import {HoloGlobe} from './holograms/HoloGlobe';
 import {InstallmentMaintenanceView} from './InstallmentMaintenanceView';
 import { NewBadge, useNewFeatures } from './NewBadge';
 
@@ -956,7 +957,13 @@ export const ProcessDetailModal: React.FC<ProcessDetailModalProps> = ({
 
   return (
     <div className="flowtask-process fixed bottom-0 left-16 right-0 top-16 z-20 flex bg-[#f5f7fb] lg:left-56">
-      <div className="ft-process-window-shell ft-globe-shell flex h-full min-w-0 w-full flex-col overflow-y-auto bg-[#f5f7fb]">
+      {/* Mesma posição central do globo do Workspace, abaixo dos painéis do processo. */}
+      <div className="ft-process-ambient-globe pointer-events-none absolute inset-0 z-0 flex items-center justify-center overflow-hidden" aria-hidden="true">
+        <div className="w-[min(620px,75vw)] translate-x-[7%] opacity-30">
+          <HoloGlobe size={620}/>
+        </div>
+      </div>
+      <div className="ft-process-window-shell ft-globe-shell relative z-10 flex h-full min-w-0 w-full flex-col overflow-y-auto bg-[#f5f7fb]">
         <CollaborativeProcessScope user={currentUser} processId={task.id}>
         <header className="shrink-0 px-4 pt-3 sm:px-6">
           <div className="mb-2 flex flex-wrap items-center justify-between gap-2 rounded-xl border border-slate-200 bg-white px-3 py-2">

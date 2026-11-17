@@ -53,9 +53,14 @@ const processGlobe=detail.indexOf('<WindowGlobe prominent/>');
 const tabbar=detail.indexOf('role="tablist" aria-label="Abas do processo"');
 assert.ok(processGlobe>fromHeader&&processGlobe<tabbar,'Globo da visualização fica no cabeçalho antes das abas');
 assert.equal((detail.match(/<WindowGlobe/g)||[]).length,3,'Visualização, exclusão e arquivamento incluem globos');
-assert.ok(!detail.includes('        <WindowGlobe prominent/>\n        <CollaborativeProcessScope'),'Globo não flutua mais sobre as abas');
+assert.ok(!detail.includes('        <WindowGlobe prominent/>\n        <CollaborativeProcessScope'),'Globo menor não flutua sobre as abas');
+assert.match(detail,/ft-process-ambient-globe pointer-events-none absolute inset-0/,'Visualização tem o globo grande na mesma posição do Workspace');
+assert.ok(detail.indexOf('ft-process-ambient-globe')<detail.indexOf('ft-process-window-shell'),'Globo central do processo fica atrás de todos os painéis');
+assert.ok(detail.includes('<HoloGlobe size={620}/>'),'Globo do processo conserva o mesmo tamanho do Workspace');
 const app=readFileSync('src/App.tsx','utf8');
-assert.ok(!app.includes('ft-app-hologram-background pointer-events-none fixed'),'Remover globo gigante atrás dos campos');
+assert.ok(app.includes('ft-app-hologram-background pointer-events-none fixed'),'Restaurar globo central grande atrás das janelas, sem interceptar campos');
+assert.ok(app.includes('<HoloGlobe size={620}/>'),'A posição original utiliza o globo animado de 620px');
+assert.ok(app.indexOf('ft-app-hologram-background')<app.indexOf('ft-app-foreground'),'Plano de fundo precede todas as janelas');
 assert.ok(app.includes('<NavigationPageHeader'),'Cada página usa cabeçalho com globo visível');
 
 const css=readFileSync('src/index.css','utf8');
@@ -68,4 +73,15 @@ assert.match(definitions,/background:\s*radial-gradient/,'Visibilidade em cabeç
 assert.match(definitions,/@media\(max-width:640px\)/,'Tamanho adaptado à tela');
 assert.doesNotMatch(definitions,/\.ft-globe-shell > \.ft-window-globe/,'Proibir o seletor de camada sobreposta');
 assert.doesNotMatch(definitions,/\.ft-window-globe\s*\{[^}]*position:\s*(?:absolute|fixed)/,'Globo não flutua por cima de formulários');
-console.log('Globo holográfico em todas as páginas e janelas: cabeçalho reservado, sem sobreposição, SVG com IDs isolados e animação original OK.');
+
+const occlusion=css.slice(css.indexOf('/* Ambient globe stays in its original central screen position'));
+assert.ok(occlusion.length>0,'Regras de ocultação sobre janelas devem existir');
+assert.match(occlusion,/\.ft-process-ambient-globe[\s\S]*?z-index:\s*0;/,'A animação é camada de fundo');
+assert.match(occlusion,/\.ft-process-window-shell\s*\{[\s\S]*?z-index:\s*1;/,'O processo permanece à frente do globo');
+assert.match(occlusion,/\.ft-app-foreground\s*\{[\s\S]*?z-index:\s*1;/,'O Workspace permanece à frente do globo');
+assert.match(occlusion,/rgba\(15,23,42,\.97\)/,'Painéis do processo não exibem globo sobre seus textos');
+assert.match(occlusion,/\.ft-dashboard-color-card\[data-customized="true"\]\s*\{[\s\S]*?background:\s*var\(--ft-dashboard-card-bg\) !important;/,
+ 'Preservar as cores personalizadas da Dashboard sem transparência do globo');
+assert.match(occlusion,/\.ft-process-tabs\s*\{[\s\S]*?rgba\(10,18,35,\.98\)/,'Abas protegidas contra a animação');
+assert.match(occlusion,/pointer-events:\s*none !important;/,'A animação não captura cliques');
+console.log('Globo holográfico central restaurado em todas as telas, janelas opacas, eventos protegidos e SVG isolado: OK.');
