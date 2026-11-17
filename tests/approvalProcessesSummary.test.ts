@@ -34,8 +34,9 @@ assert.match(app,/enableApprovalSummary\s+title="Processos Aguardando Aprovaçã
  'Resumo deve aparecer na aba oficial de aprovação');
 assert.match(app,/tasks=\{getProcessesInNavigationGroup\(tasks,stages,'approvals'\)\}/,
  'Reutilizar a mesma fonte canônica do filtro de navegação');
-assert.ok(list.includes('generateApprovalProcessesSummary(tasks)'),
- 'Gerar resumo de todos os processos da aba, não apenas filtrados');
+assert.ok(list.includes('const summaryAll=enableArchiveSummary?filterArchiveSummaryProcesses(tasks,stages):tasks;')&&
+ list.includes('generateTextSummary(summaryAll)')&&list.includes(':generateApprovalProcessesSummary(rows)'),
+ 'Gerar resumo de todos os processos da aba Aprovação, sem limitar aos filtros');
 assert.ok(list.includes('Copiar resumo completo'));
 assert.ok(list.includes('onChange={e=>setApprovalSummaryText(e.target.value)}'),
  'Permitir ajustes de texto sem alterar dados do processo');
