@@ -39,15 +39,21 @@ const isSystemComment=(comment:CommentItem):boolean=>{
  return /\b(SISTEMA|SYSTEM|BOT|AUTOMACAO|AUTOMATICO)\b/.test(author)||
   /^ft-generated-/i.test(comment.id||'');
 };
-const authoredCommentCount=(comments:readonly CommentItem[]):number=>{
+const authoredCommentCount=(task:ProcessTask):number=>{
  let count=0;
  const walk=(items:readonly CommentItem[])=>{
   for(const comment of items){
-   if(nonempty(comment.content)&&!isSystemComment(comment))count++;
+   const autoRegistration=/^comm-(?:init|official)-/i.test(comment.id||'')||
+    /^processo cadastrado na categoria\b/i.test((comment.content||'').trim())||
+    Boolean(task.generatedProcessComment&&comment.content===task.generatedProcessComment);
+   // A criação grava dois comentários em nome de um usuário; somente suas
+   // edições efetivas ou comentários posteriores representam movimentação.
+   if(nonempty(comment.content)&&!isSystemComment(comment)&&
+     (!autoRegistration||Boolean(comment.editedAt)))count++;
    if(comment.replies?.length)walk(comment.replies);
   }
  };
- walk(comments);
+ walk(list(task.comments));
  return count;
 };
 const eventCount=(count:number,limit:number)=>Math.min(Math.max(count,0),limit);
@@ -68,7 +74,8 @@ export function processMovementEvidence(task:ProcessTask):ProcessMovementEvidenc
  const audits=list(task.auditLogs);
  const stageChanges=history.filter(item=>
   nonempty(item.previousStageName)&&nonempty(item.newStageName)&&
-  item.previousStageName.trim()!==item.newStageName.trim()
+  item.previousStageName.trim()!==item.newStageName.trim()&&
+  !/^(?:cria[cç][aã]o|abertura|cadastro)$/i.test(item.previousStageName.trim())
  ).length;
  // O timer em andamento criado no cadastro NÃO representa uma passagem.
  const completedSlaTimers=timers.filter(item=>
@@ -79,7 +86,7 @@ export function processMovementEvidence(task:ProcessTask):ProcessMovementEvidenc
  const slaInterruptions=(Number(task.slaPause?.totalPausedMs||0)>0||
   Boolean(task.slaPause?.pausedAt)?1:0)+
   history.filter(item=>/paus|retom/i.test(item.reason||'')).length;
- const authoredComments=authoredCommentCount(list(task.comments));
+ const authoredComments=authoredCommentCount(task);
  const documentEvents=documents.length+documents.reduce((sum,doc)=>
   sum+Math.max(0,list(doc.versionHistory).length-1),0);
  const pendingEvents=pendings.filter(item=>
