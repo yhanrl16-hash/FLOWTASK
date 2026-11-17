@@ -5,8 +5,10 @@ const app=readFileSync('src/App.tsx','utf8');
 const insert=readFileSync('src/services/zohoProcessInsert.ts','utf8');
 assert.doesNotMatch(form,/Confirme a consulta de Venda e Obra na planilha vinculada antes de cadastrar/,
  'Falha da Zoho não pode impedir criação manual');
-assert.match(form,/const duplicateCandidates=findDuplicateProcesses\(/,
- 'Cadastro manual ainda verifica duplicidade');
+assert.match(form,/const duplicateAssessments=findSimilarProcesses\(/,
+ 'Cadastro manual continua analisando duplicidade');
+assert.match(form,/const duplicateCandidates=duplicateAssessments\.filter\(match=>match\.requiresBlock\)/,
+ 'Cadastro manual só bloqueia identidade forte, sem depender de consulta Zoho');
 assert.match(form,/Conferência da planilha.*Pendente/,
  'Origem manual deve ficar marcada como pendente');
 assert.match(form,/clearPreviousSheetMatch\(\);setSaleNumber/,
