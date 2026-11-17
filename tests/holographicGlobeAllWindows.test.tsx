@@ -54,7 +54,7 @@ const tabbar=detail.indexOf('role="tablist" aria-label="Abas do processo"');
 assert.ok(processGlobe>fromHeader&&processGlobe<tabbar,'Globo da visualização fica no cabeçalho antes das abas');
 assert.equal((detail.match(/<WindowGlobe/g)||[]).length,3,'Visualização, exclusão e arquivamento incluem globos');
 assert.ok(!detail.includes('        <WindowGlobe prominent/>\n        <CollaborativeProcessScope'),'Globo menor não flutua sobre as abas');
-assert.match(detail,/ft-process-ambient-globe pointer-events-none fixed/,'Visualização tem o globo grande na mesma posição do Workspace');
+assert.match(detail,/ft-process-ambient-globe pointer-events-none absolute inset-0/,'Visualização tem o globo grande na mesma posição do Workspace');
 assert.ok(detail.indexOf('ft-process-ambient-globe')<detail.indexOf('ft-process-window-shell'),'Globo central do processo fica atrás de todos os painéis');
 assert.ok(detail.includes('<HoloGlobe size={620}/>'),'Globo do processo conserva o mesmo tamanho do Workspace');
 const app=readFileSync('src/App.tsx','utf8');
