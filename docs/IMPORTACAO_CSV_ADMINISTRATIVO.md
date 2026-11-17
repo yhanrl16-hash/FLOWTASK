@@ -68,7 +68,7 @@ As opções avançadas de recálculo (base antes de custas ou saldo final) perma
 | INSUMO IPTU | dado original |
 | DATA E HORA DA ASSISTENTE | data/hora externa original |
 | N° ASSISTENTE | dado original |
-| STATUS DO PROCESSO | status externo original; etapa interna escolhida na prévia |
+| STATUS DO PROCESSO | estado original preservado; pode ser usado como coluna da etapa quando selecionado ou identificado com segurança |
 | Coluna1 | dado original preservado |
 
 
@@ -81,3 +81,7 @@ Testes cobrem o padrão representativo fornecido, incluindo instruções, rodap�
 A faixa anterior ao cabeçalho é gravada em `csvImport.preamble` como uma lista de objetos `{row: string[]}`. Essa estrutura preserva cada célula e é compatível com o Firestore, que não aceita listas diretamente dentro de listas.
 
 Nome e número oficiais seguem [Identificação dos processos](IDENTIFICACAO_PROCESSOS.md): o CSV conserva a chave externa, mas a inclusão reserva a sequência PROC no Firestore. Publique a regra flowtaskProcessSequences antes de criar/importar pela nova versão.
+
+## Etapa por linha (17/11/2026)
+
+A etapa deve ser obtida do arquivo para **cada registro**, sem definir uma etapa global de entrada. A associação automática considera cabeçalhos como `ETAPA`, `ETAPA ATUAL`, `ETAPA DO PROCESSO`, `STATUS DO PROCESSO` e `STATUS DO PROCESSO DE DISTRATO`, preferindo a coluna com informações reais em vez de status vazio. **Se nenhuma coluna for detectada com segurança, mostrar uma seleção obrigatória com todas as colunas identificadas.** A prévia informa o texto original da etapa e a etapa final do FLOWTASK para cada linha. Descrições sem correspondência exata exigem associação manual por valor distinto; não inferir automaticamente que "encaminhado para conferência" é "em conferência", nem colocar todos na etapa inicial. Não liberar a confirmação enquanto houver etapa pendente; permitir apenas etapas cadastradas, inclusive as de aprovação e pagamento, se o arquivo informar essas etapas. Preservar a íntegra do CSV, a auditoria, a data de importação e as permissões existentes. Arquivos: `src/utils/csvStageMapping.ts`, `src/components/CsvColumnMappingPreview.tsx`, `src/components/AdministrativeCsvPreview.tsx`; teste: `tests/csvPerRowStageMapping.test.tsx`.
