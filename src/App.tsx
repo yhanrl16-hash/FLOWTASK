@@ -21,7 +21,9 @@ import {getProcessesInNavigationGroup,getUnifiedArchiveProcesses,getOverdueProce
 import { canEditProcess, authorizeProcessAction } from './services/accessPolicy';
 import {AccessGate,useAccess} from './components/AccessGate';
 import {AccountManagementView} from './components/AccountManagementView';
-import {ExportDownloadNotice} from './components/ExportDownloadNotice';
+import {getExportFile,subscribeExportFile} from './utils/exportDownload';
+import type {ExportFile} from './utils/exportDownload';
+import {buildGlobalStatusNotices,reconcileGlobalStatusNotices} from './utils/globalStatusNotifications';
 
 import { NewFeaturesProvider } from './components/NewBadge';
 import React, { useState, useEffect, useRef } from 'react';
@@ -180,6 +182,8 @@ export function App() {
     recordAuditEvent({taskId:task.id,processNumber:task.processNumber,user:currentUser.name,action,previousValue,newValue,timestamp:new Date().toISOString(),details}).catch(e=>{setAuditError(e.message);window.alert('Falha ao registrar auditoria: '+e.message);});
   };
   const [notifications, setNotifications] = useState<NotificationItem[]>([]);
+  const [exportFile,setExportFile]=useState<ExportFile|null>(getExportFile);
+  useEffect(()=>subscribeExportFile(setExportFile),[]);
   // Notificações do mesmo processo não se repetem a cada abertura.
   const handleProcessNotification = React.useCallback((incoming:NotificationItem) => {
     setNotifications(previous => {
@@ -295,6 +299,29 @@ export function App() {
   };
   const zohoWriteQueues=useRef<Map<string,Promise<void>>>(new Map());
   const [processSyncPending,setProcessSyncPending]=useState(0);
+  // Fonte única dos avisos operacionais. Nenhum banner global é montado nas páginas.
+  // O alerta de conflito permanece fixado na Central enquanto o erro estiver ativo.
+  useEffect(()=>{
+    const googleSheetsMessage=sheetSyncStatus||(
+      !accessToken?'Google Sheets: autorize a conta para carregar e sincronizar os processos.':
+      !linkedSpreadsheetId?'Google Sheets: vincule uma planilha de processos.':
+      !sheetReadAllowed||!sheetWriteAllowed?'Google Sheets: conceda permissão Consulta e edição para a planilha.':
+      'Aguardando carregamento inicial do Google Sheets...'
+    );
+    const active=buildGlobalStatusNotices({
+      firestoreError:sharedError,firestoreReady:sharedReady,pendingWrites:processSyncPending,
+      stageError:sharedStagesError,stagesReady:sharedStagesReady,
+      zohoConfigError,assigneeUnavailable:assigneeRulesUnavailable,
+      assigneeMessage:ASSIGNEE_CONFIG_UNAVAILABLE_NOTICE,
+      googleSheetsEnabled:autoSync&&currentUser.role==='Administrador',
+      googleSheetsMessage,auditError,
+    });
+    setNotifications(previous=>reconcileGlobalStatusNotices(previous,active));
+  },[
+    sharedError,sharedReady,processSyncPending,sharedStagesError,sharedStagesReady,
+    zohoConfigError,assigneeRulesUnavailable,autoSync,currentUser.role,
+    sheetSyncStatus,accessToken,linkedSpreadsheetId,sheetReadAllowed,sheetWriteAllowed,auditError,
+  ]);
   const clearingShared=useRef(false);
   const syncGeneration=useRef(0);
   const syncBusy=useRef(false);
@@ -1339,13 +1366,15 @@ export function App() {
   };
 
   const handleMarkNotificationAsRead = (id: string) => {
-    setNotifications(
-      notifications.map((n) => (n.id === id ? { ...n, read: true } : n))
-    );
+    setNotifications(previous=>previous.map(n=>
+      n.id===id&&!n.pinned?{...n,read:true}:n
+    ));
   };
 
   const handleClearAllNotifications = () => {
-    setNotifications(notifications.map((n) => ({ ...n, read: true })));
+    // Um incidente de gravação ou configuração não pode ser dispensado
+    // visualmente como resolvido antes da mudança real no estado do sistema.
+    setNotifications(previous=>previous.map(n=>n.pinned?n:{...n,read:true}));
   };
 
   const handleNavigateToFilter = (filterType: string, value: string) => {
@@ -1447,7 +1476,6 @@ export function App() {
                   <h2 className="text-lg font-semibold">Etapas dos processos</h2>
                   <p className="text-sm text-slate-600">Cadastre e organize as etapas e os fluxos dos processos. As alterações serão sincronizadas via Firestore.</p>
                   <p role="status" className="text-sm text-slate-600">{sharedStagesReady?(sharedStagesExists?'Etapas compartilhadas conectadas.':'Nenhum catálogo compartilhado. Publique as etapas já criadas neste dispositivo.'):'Conectando ao catálogo compartilhado...'}</p>
-                   {sharedStagesError&&<p role="alert" className="rounded-lg bg-rose-50 p-3 text-sm text-rose-800">{sharedStagesError} Confira se as regras atualizadas do Firestore foram publicadas.</p>}
                    <button type="button" disabled={!sharedStagesReady} onClick={handlePublishStages} className="mr-2 rounded-lg border border-indigo-600 px-4 py-2 text-sm font-semibold text-indigo-700 disabled:opacity-40">Publicar etapas deste dispositivo</button>
                    <button type="button" disabled={!sharedStagesReady} onClick={() => setShowStageManagerModal(true)}
                     className="rounded-lg bg-indigo-700 px-4 py-2 text-sm font-semibold text-white">Abrir gerenciador de etapas</button>
@@ -1474,6 +1502,7 @@ export function App() {
         })}
         users={users}
         notifications={notifications}
+        exportFile={exportFile}
         onMarkNotificationAsRead={handleMarkNotificationAsRead}
         onClearAllNotifications={handleClearAllNotifications}
         onOpenNewTask={() => { if (authorizeProcessAction(currentUser, 'create')) setShowNewTaskModal(true); else window.alert('Sem permissão para criar processos.'); }}
@@ -1485,12 +1514,9 @@ export function App() {
         linkedSpreadsheetId={linkedSpreadsheetId}
       />
 
-      <ExportDownloadNotice/>
-      {processSyncPending>0&&!sharedError&&<div role="status" className="mx-3 mt-2 rounded border border-amber-200 bg-amber-50 px-3 py-2 text-xs text-amber-900">Sincronizando {processSyncPending} processo(s) com o Firestore. Aguarde a confirmação antes de fechar esta página.</div>}
-      {sharedError&&<div role="alert" className="m-3 rounded border border-red-300 bg-red-50 p-3 text-sm text-red-800">{sharedError}</div>}
-      {!sharedReady&&!sharedError&&<div className="m-3 rounded bg-blue-50 p-3 text-sm">Conectando à base compartilhada de processos…</div>}
-      {!sharedStagesReady&&<div role={sharedStagesError?'alert':'status'} className="m-3 rounded border border-sky-300 bg-blue-50 p-3 text-sm text-slate-900">{sharedStagesError||'Confirmando catálogo compartilhado de etapas no Firestore…'}</div>}
-      
+      {/* Avisos globais, conflitos e arquivos de exportação são exibidos
+          exclusivamente na Central de Notificações da Navbar. */}
+
       <div className="flex-1 flex w-full pl-16 lg:pl-56">
         <Sidebar
           currentView={currentView}
@@ -1557,9 +1583,6 @@ export function App() {
               setParameterSection(section);
               setInlineSettingsOpen(true);
             }}/>
-          {zohoConfigError&&<div role="alert" className="mb-4 rounded-lg border border-amber-300 bg-amber-50 p-3 text-sm text-amber-900">{zohoConfigError}. A consulta Zoho pode estar desatualizada neste dispositivo; não utilize dados antigos como confirmação.</div>}
-          {assigneeRulesUnavailable&&<div role="alert" className="mb-4 rounded-lg border border-amber-300 bg-amber-50 p-3 text-sm font-medium text-amber-900">{ASSIGNEE_CONFIG_UNAVAILABLE_NOTICE} A autenticação e as permissões para alterar processos continuam obrigatórias.</div>}
-          {autoSync&&currentUser.role==='Administrador'&&<div role="status" className={`mb-4 rounded-lg border p-3 text-sm ${sheetSyncStatus.startsWith('Atenção')?'border-amber-300 bg-amber-50 text-amber-900':'border-blue-200 bg-blue-50 text-blue-900'}`}>{sheetSyncStatus||(!accessToken?'Google Sheets: autorize a conta para carregar e sincronizar os processos.':!linkedSpreadsheetId?'Google Sheets: vincule uma planilha de processos.':!sheetReadAllowed||!sheetWriteAllowed?'Google Sheets: conceda permissão Consulta e edição para a planilha.':'Aguardando carregamento inicial do Google Sheets...')}</div>}
           {currentView === 'calendar' && <div className="space-y-5">
             <div className="flex flex-wrap items-center gap-2" role="tablist" aria-label="Calendário e Notas">
               {([['calendar','Calendário'],['notes','Notas']] as const).map(([tab,label])=><button key={tab} type="button" role="tab" aria-selected={calendarTab===tab} onClick={()=>setCalendarTab(tab)} className={`ft-navigation-tab rounded-lg px-5 py-2.5 text-sm font-semibold transition ${calendarTab===tab?'ft-settings-tab-active bg-indigo-700 text-white':'ft-settings-tab-inactive border border-slate-200 bg-white text-slate-700 hover:bg-slate-50'}`}>{label}</button>)}
@@ -1650,7 +1673,7 @@ export function App() {
 
           {currentView === 'overdue' && (!sharedReady||!sharedStagesReady) && (
             <div role={sharedError||sharedStagesError?'alert':'status'} className="rounded-xl border border-sky-500/60 bg-slate-900 p-5 text-sm text-white">
-              {sharedError||sharedStagesError||'Confirmando processos e etapas no Firestore. A lista de vencidos será exibida após a confirmação, sem mostrar zero provisório.'}
+              {'Confirmando processos e etapas no Firestore. Consulte os detalhes de eventuais falhas na Central de Notificações; a lista de vencidos será exibida após a confirmação, sem mostrar zero provisório.'}
             </div>
           )}
           {currentView === 'overdue' && sharedReady && sharedStagesReady && (
