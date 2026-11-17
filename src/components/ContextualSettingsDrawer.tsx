@@ -29,13 +29,13 @@ export function ContextualSettingsDrawer({title,onClose,children}:ContextualSett
     className="absolute inset-0 cursor-default" onClick={onClose}/>
    <aside role="dialog" aria-modal="true" aria-labelledby="ft-contextual-settings-title"
     className="ft-globe-shell relative flex h-full w-full max-w-[920px] flex-col overflow-hidden border-l border-cyan-400/40 bg-slate-900 shadow-2xl">
-    <WindowGlobe/>
     <header className="flex shrink-0 items-start justify-between gap-4 border-b border-cyan-400/30 bg-slate-950 p-4 sm:px-6">
      <div>
       <p className="text-xs font-bold uppercase tracking-wide text-cyan-300">Configurações desta aba</p>
       <h2 id="ft-contextual-settings-title" className="mt-1 text-lg font-extrabold text-white">{title}</h2>
       <p className="mt-1 text-xs text-slate-300">Edite as opções aqui sem sair da aba atual.</p>
      </div>
+     <WindowGlobe/>
      <button ref={closeRef} type="button" onClick={onClose} aria-label="Fechar painel de configurações"
       className="rounded-lg border border-slate-500 p-2 text-white hover:bg-slate-800 focus-visible:outline focus-visible:outline-2 focus-visible:outline-cyan-300">
       <X aria-hidden="true" className="h-5 w-5"/>

@@ -1,5 +1,6 @@
 import React, {useEffect,useRef,useState} from 'react';
 import {Settings2} from 'lucide-react';
+import {WindowGlobe} from './holograms/WindowGlobe';
 import type {NavView} from './Sidebar';
 import {PARAMETER_SECTIONS,visibleParameterSections,type ParameterSection} from './ConfigurationParametersView';
 import type {SimulationTab} from '../utils/simulationNavigation';
@@ -48,6 +49,8 @@ export function NavigationPageHeader({view,dashboardTab,calendarTab,simulationTa
      <h1 className="break-words text-lg font-extrabold leading-tight text-white sm:text-xl">{heading.title}</h1>
      <p className="mt-1 text-xs leading-relaxed text-slate-200 sm:text-sm">{heading.description}</p>
     </div>
+    <div className="flex shrink-0 items-center gap-2 sm:gap-3">
+     <WindowGlobe/>
     {onOpenSettings&&sections.length>0&&
      <div ref={menuRef} className="relative shrink-0">
       <button type="button" aria-label={`Configurações da aba ${heading.title}`} title="Configurações desta aba"
@@ -74,6 +77,7 @@ export function NavigationPageHeader({view,dashboardTab,calendarTab,simulationTa
        </button>)}
       </div>}
      </div>}
+    </div>
    </div>
  </header>;
 }

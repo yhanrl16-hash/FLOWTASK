@@ -640,7 +640,6 @@ export const NewProcessModal: React.FC<NewProcessModalProps> = ({
   return (
     <div className="flowtask-form-overlay fixed inset-0 z-50 bg-slate-900/35 backdrop-blur-xs flex items-center justify-center p-3 sm:p-5 overflow-y-auto">
       <div className="ft-new-process-modal ft-globe-shell rounded-2xl shadow-2xl border w-full max-w-5xl max-h-[92vh] flex flex-col overflow-hidden my-auto">
-        <WindowGlobe/>
         {/* Top Header */}
         <div className="ft-new-process-header p-4 sm:p-5 border-b flex items-center justify-between shrink-0">
           <div>
@@ -660,6 +659,7 @@ export const NewProcessModal: React.FC<NewProcessModalProps> = ({
               </p>
             </div>
           </div>
+          <WindowGlobe/>
           <button
             onClick={onClose}
             className="p-1.5 rounded-lg text-slate-500 hover:text-blue-700 hover:bg-blue-50 transition cursor-pointer"

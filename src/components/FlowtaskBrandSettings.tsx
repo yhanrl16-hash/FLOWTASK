@@ -40,12 +40,12 @@ export function FlowtaskBrandSettings({onClose}:{onClose:()=>void}){
  };
  return <div className="fixed inset-0 z-[100] flex items-center justify-center bg-slate-950/75 px-4 py-6" role="presentation">
   <section role="dialog" aria-modal="true" aria-labelledby="flowtask-brand-settings-title" aria-describedby="flowtask-brand-settings-description" className="ft-globe-shell max-h-[90vh] w-full max-w-md overflow-auto rounded-2xl bg-white p-5 shadow-2xl sm:p-6">
-   <WindowGlobe/>
    <div className="mb-4 flex items-start justify-between gap-3">
     <div>
      <h2 id="flowtask-brand-settings-title" className="text-lg font-bold text-blue-950">Personalizar ícone do FLOWTASK</h2>
      <p id="flowtask-brand-settings-description" className="mt-1 text-sm text-slate-600">Selecione uma imagem do computador para usar no ícone da navegação e na tela de login deste navegador.</p>
     </div>
+    <WindowGlobe/>
     <button ref={closeButton} type="button" disabled={busy} onClick={onClose} aria-label="Fechar personalização do ícone" className="shrink-0 rounded-lg border px-3 py-1.5 text-sm font-bold text-slate-700">×</button>
    </div>
    <div className="flex items-center gap-4 rounded-xl bg-[#102747] p-4 text-white">

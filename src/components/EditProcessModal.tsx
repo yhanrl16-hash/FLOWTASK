@@ -648,7 +648,6 @@ export const EditProcessModal: React.FC<EditProcessModalProps> = ({
   return (
     <div className="flowtask-form-overlay fixed inset-0 z-50 bg-slate-900/35 backdrop-blur-xs flex items-center justify-center p-3 sm:p-5 overflow-y-auto">
       <div className="ft-globe-shell bg-white rounded-2xl shadow-2xl border border-slate-200 w-full max-w-5xl max-h-[92vh] flex flex-col overflow-hidden my-auto">
-        <WindowGlobe/>
         <CollaborativeProcessScope user={currentUser} processId={task.id}>
         {/* Header */}
         <div className="p-4 sm:p-5 border-b border-slate-200 bg-white text-slate-900 flex items-center justify-between shrink-0">
@@ -666,6 +665,7 @@ export const EditProcessModal: React.FC<EditProcessModalProps> = ({
               </p>
             </div>
           </div>
+          <WindowGlobe/>
           <div className="flex items-center gap-2">
           {onReloadFromShared&&<button type="button" onClick={()=>{
             if(window.confirm('Recarregar os dados atuais do processo? As alterações ainda não salvas neste editor serão descartadas, sem modificar os processos no Firestore.'))onReloadFromShared();
@@ -1432,7 +1432,8 @@ export const EditProcessModal: React.FC<EditProcessModalProps> = ({
         {/* Modal de confirmação de exclusão */}
         {showDeleteConfirm && (
           <div className="fixed inset-0 z-60 bg-slate-900/80 backdrop-blur-xs flex items-center justify-center p-4">
-            <div className="bg-white rounded-xl p-5 max-w-md w-full shadow-2xl border border-slate-200 text-center space-y-4">
+            <div className="ft-globe-shell bg-white rounded-xl p-5 max-w-md w-full shadow-2xl border border-slate-200 text-center space-y-4">
+              <div className="flex justify-end"><WindowGlobe/></div>
               <div className="w-12 h-12 rounded-full bg-rose-100 text-rose-600 mx-auto flex items-center justify-center">
                 <Trash2 className="w-6 h-6" />
               </div>
