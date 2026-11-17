@@ -355,7 +355,6 @@ export const GoogleSheetsModal: React.FC<GoogleSheetsModalProps> = ({
   return (
     <div className="fixed inset-0 z-50 bg-slate-900/80 backdrop-blur-xs flex items-center justify-center p-3 sm:p-5 overflow-y-auto">
       <div className="ft-globe-shell bg-white rounded-2xl shadow-2xl border border-slate-200 w-full max-w-2xl max-h-[92vh] flex flex-col overflow-hidden my-auto">
-        <WindowGlobe/>
         {/* Header */}
         <div className="p-4 sm:p-5 border-b border-slate-200 bg-emerald-800 text-white flex items-center justify-between shrink-0">
           <div className="flex items-center gap-3">
@@ -371,6 +370,7 @@ export const GoogleSheetsModal: React.FC<GoogleSheetsModalProps> = ({
               </p>
             </div>
           </div>
+          <WindowGlobe/>
           <button
             onClick={onClose}
             className="p-1.5 rounded-lg text-emerald-200 hover:text-white hover:bg-emerald-700 transition cursor-pointer"
