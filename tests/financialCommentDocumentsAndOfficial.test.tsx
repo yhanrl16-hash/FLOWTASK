@@ -124,8 +124,8 @@ PARA ESSE DISTRATO NÃO HÁ IPTU EM ABERTO.
 PROVISIONADO: R$ 7.354,15`;
 assert.equal(official,expected,'O comentário oficial precisa reproduzir integralmente a estrutura de referência');
 assert.equal(generateOfficialProcessComment(task),official,'O mesmo texto é usado no processo e no CAPYS');
-assert.equal(task.adminCancellationData.importedFinancials.provisioned,7354.15,'O texto não altera o provisionado');
-assert.equal(task.adminCancellationData.importedFinancials.costs,526.65,'O texto não altera as custas');
+assert.equal(task.adminCancellationData!.importedFinancials!.provisioned,7354.15,'O texto não altera o provisionado');
+assert.equal(task.adminCancellationData!.importedFinancials!.costs,526.65,'O texto não altera as custas');
 const preview=renderToStaticMarkup(<ProcessStandardCommentCard task={task}/>);
 assert.match(preview,/Gerador de Comentários — distratos e históricos contábeis/);
 assert.ok(preview.includes('Padrão oficial: identificação do cliente'));
