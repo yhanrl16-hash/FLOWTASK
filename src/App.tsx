@@ -24,6 +24,11 @@ import {AccountManagementView} from './components/AccountManagementView';
 import {getExportFile,subscribeExportFile} from './utils/exportDownload';
 import type {ExportFile} from './utils/exportDownload';
 import {buildGlobalStatusNotices,reconcileGlobalStatusNotices} from './utils/globalStatusNotifications';
+import {
+ buildDuplicateAuditSnapshot,periodicDuplicateAuditDue,validateDuplicateDeletion,
+ DUPLICATE_AUDIT_ENABLED_KEY,DUPLICATE_AUDIT_SNAPSHOT_KEY,DUPLICATE_AUDIT_DISMISSED_KEY,
+ type DuplicateAuditSnapshot,
+} from './utils/periodicDuplicateAudit';
 
 import { NewFeaturesProvider } from './components/NewBadge';
 import React, { useState, useEffect, useRef } from 'react';
@@ -171,6 +176,36 @@ export function App() {
   const [auditEvents,setAuditEvents]=useState<AuditEvent[]>([]);
   const [archivedProcesses,setArchivedProcesses]=useState<ArchivedProcess[]>([]);
   const [auditError,setAuditError]=useState('');
+  const [duplicateAuditEnabled,setDuplicateAuditEnabled]=useState(
+   ()=>localStorage.getItem(DUPLICATE_AUDIT_ENABLED_KEY)!=='false'
+  );
+  const [duplicateAuditSnapshot,setDuplicateAuditSnapshot]=useState<DuplicateAuditSnapshot|null>(()=>{
+   try{
+    const saved=localStorage.getItem(DUPLICATE_AUDIT_SNAPSHOT_KEY);
+    const parsed=saved?JSON.parse(saved) as DuplicateAuditSnapshot:null;
+    return parsed&&typeof parsed.checkedAt==='string'&&typeof parsed.fingerprint==='string'&&
+      typeof parsed.pairCount==='number'?parsed:null;
+   }catch{return null;}
+  });
+  const [duplicateAuditDismissed,setDuplicateAuditDismissed]=useState(
+   ()=>localStorage.getItem(DUPLICATE_AUDIT_DISMISSED_KEY)||''
+  );
+  const runDuplicateAudit=(items:ProcessTask[])=>{
+   const result=buildDuplicateAuditSnapshot(items);
+   setDuplicateAuditSnapshot(result);
+   try{localStorage.setItem(DUPLICATE_AUDIT_SNAPSHOT_KEY,JSON.stringify(result));}catch{/* storage unavailable */}
+   return result;
+  };
+  const toggleDuplicateAudit=(enabled:boolean)=>{
+   setDuplicateAuditEnabled(enabled);
+   try{localStorage.setItem(DUPLICATE_AUDIT_ENABLED_KEY,String(enabled));}catch{/* storage unavailable */}
+   if(enabled&&sharedReady&&!sharedError)runDuplicateAudit(tasks);
+  };
+  const dismissDuplicateAudit=()=>{
+   const fingerprint=duplicateAuditSnapshot?.fingerprint||'';
+   setDuplicateAuditDismissed(fingerprint);
+   try{localStorage.setItem(DUPLICATE_AUDIT_DISMISSED_KEY,fingerprint);}catch{/* storage unavailable */}
+  };
   useEffect(()=>{
     const stopSettings=watchAuditEnabled(setAuditEnabledState,e=>setAuditError(e.message));
     const stopEvents=watchAuditEvents(setAuditEvents,e=>setAuditError(e.message));
@@ -278,6 +313,21 @@ export function App() {
   // The Firestore listener is authoritative. Local data is retained separately until an admin imports it.
   const [sharedReady,setSharedReady]=useState(false);
   const [sharedError,setSharedError]=useState('');
+  useEffect(()=>{
+   if(!duplicateAuditEnabled||!sharedReady||sharedError)return;
+   const maybeRun=()=>{
+    let cached:DuplicateAuditSnapshot|null=null;
+    try{
+     const raw=localStorage.getItem(DUPLICATE_AUDIT_SNAPSHOT_KEY);
+     cached=raw?JSON.parse(raw) as DuplicateAuditSnapshot:null;
+    }catch{/* invalid cache; run */}
+    if(periodicDuplicateAuditDue(cached))runDuplicateAudit(tasks);
+   };
+   maybeRun();
+   const timer=window.setInterval(maybeRun,60*1000);
+   return ()=>window.clearInterval(timer);
+  },[duplicateAuditEnabled,sharedReady,sharedError,tasks]);
+
   const [migrationDone,setMigrationDone]=useState(false);
   const remoteBaseline=useRef<Map<string,string>>(new Map());
   const skipRemoteWrite=useRef(true);
@@ -750,6 +800,41 @@ export function App() {
       setSharedError('Falha ao restaurar processos de demonstração: '+(err instanceof Error?err.message:String(err)));
       window.alert('Os processos de demonstração não foram totalmente restaurados no Firestore: '+(err instanceof Error?err.message:String(err)));
     }
+  };
+
+  /** Exclusão individual de duplicidade confirmada: arquivar antes e preservar a outra ocorrência. */
+  const handleDeleteDuplicateTask=async (taskId:string,retainedId:string):Promise<void>=>{
+    if(!authorizeProcessAction(currentUser,'delete'))throw Error('Sem permissão para excluir processos.');
+    if(!auditEnabled)throw Error('Ative a Auditoria Geral do Sistema em Configurações antes de excluir: assim o registro ficará preservado no histórico de exclusões.');
+    if(!sharedReady||sharedError||clearingShared.current||processSyncPending>0)
+      throw Error('Aguarde a sincronização completa do Firestore antes de excluir.');
+    const validation=validateDuplicateDeletion(tasks,taskId,retainedId);
+    if(!validation.allowed)throw Error(validation.reason);
+    const original=tasks.find(task=>task.id===taskId);
+    const retained=tasks.find(task=>task.id===retainedId);
+    if(!original||!retained)throw Error('Processos não encontrados; atualize a conferência.');
+    await deleteSharedProcess(taskId,{
+      user:currentUser.name,timestamp:new Date().toISOString(),
+      excludeDemo:INITIAL_TASKS.some(task=>task.id===taskId)
+    });
+    deletedIds.current.add(taskId);
+    skipRemoteWrite.current=true;
+    const remaining=tasks.filter(task=>task.id!==taskId);
+    setTasks(previous=>previous.filter(task=>task.id!==taskId));
+    if(selectedTask?.id===taskId)setSelectedTask(null);
+    if(taskForEdit?.id===taskId)setTaskForEdit(null);
+    if(taskForStageChange?.id===taskId)setTaskForStageChange(null);
+    if(taskForTransfer?.id===taskId)setTaskForTransfer(null);
+    recordProcessAudit(original,'Exclusão de Processo',original.processNumber,'Excluído',
+      'Revisão de duplicidade: preservado '+retained.processNumber+'. Confirmado no Firestore.');
+    runDuplicateAudit(remaining);
+    setNotifications(previous=>[{
+      id:'duplicate-deleted-'+taskId+'-'+Date.now(),taskId:'',processNumber:original.processNumber,
+      type:'assignment',title:'Duplicidade excluída com confirmação',
+      message:'Processo '+original.processNumber+' removido; preservado '+retained.processNumber+
+       '. Registro de exclusão disponível na Auditoria.',
+      createdAt:new Date().toISOString(),read:false,severity:'success'
+    },...previous]);
   };
 
   const handleDeleteTask = (taskId: string) => {
@@ -1647,6 +1732,7 @@ export function App() {
               onOpenTransfer={(task) => { if (authorizeProcessAction(currentUser, 'transfer')) setTaskForTransfer(task); else window.alert('Sem permissão para transferir processos.'); }}
               onOpenEdit={(task) => setTaskForEdit(task)}
               onDeleteTask={handleDeleteTask}
+              onDeleteDuplicateTask={handleDeleteDuplicateTask}
               onOpenNewTask={() => setShowNewTaskModal(true)}
               onOpenGoogleSheets={currentUser.role === 'Administrador' ? () => setShowGoogleSheetsModal(true) : undefined}
               onRestoreMockTasks={handleRestoreMockTasks}
@@ -1787,7 +1873,16 @@ export function App() {
           )}
 
           {currentView === 'audit' && (
-            <AuditLogView tasks={tasks} sharedEvents={auditEvents} archivedProcesses={archivedProcesses} onOpenTask={task=>{setCommentRequestedTab(undefined);setSelectedTask(tasks.find(current=>current.id===task.id)||task);}} />
+            <AuditLogView
+              tasks={tasks} sharedEvents={auditEvents} archivedProcesses={archivedProcesses}
+              duplicateAuditEnabled={duplicateAuditEnabled}
+              duplicateAuditSnapshot={duplicateAuditSnapshot}
+              duplicateAuditDismissed={duplicateAuditDismissed}
+              onRunDuplicateAudit={()=>runDuplicateAudit(tasks)}
+              onToggleDuplicateAudit={toggleDuplicateAudit}
+              onDismissDuplicateAudit={dismissDuplicateAudit}
+              onOpenTask={task=>{setCommentRequestedTab(undefined);setSelectedTask(tasks.find(current=>current.id===task.id)||task);}}
+            />
           )}
           </div>
         </main>
