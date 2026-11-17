@@ -2621,7 +2621,7 @@ body { margin: 0; }
 }
 /* Cards must be readable and visually opaque enough to hide the ambient
    animation. The globe is visible only in the unused gaps and backdrop. */
-.flowtask-app main.ft-unified-main .ft-app-foreground .ft-glass-dashboard :is(.ft-glass-card,.ft-glass-kpi,div.bg-white),
+.flowtask-app main.ft-unified-main .ft-app-foreground .ft-glass-dashboard :is(.ft-glass-card,.ft-glass-kpi,.ft-theme-panel,div.bg-white,section.bg-white),
 .flowtask-app main.ft-unified-page .ft-app-foreground :is(.bg-white,.bg-slate-50,.bg-slate-100,.bg-slate-200,.bg-gray-50,.bg-gray-100):not(input):not(select):not(textarea):not(button):not([role="alert"]):not([role="status"]):not([role="dialog"]) {
   background: rgba(15,23,42,.96) !important;
   background-image: none !important;
