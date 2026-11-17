@@ -142,10 +142,14 @@ export function generateOfficialAdministrativeComment(task:ProcessTask):string {
    ?Math.round(item.calculatedAmount*100):0),0);
  const iptuAdminFeeCents=imported?0:Math.round((charges?.iptu.adminFeeAmount||0)*100);
  const costs=distratoValues?.costs??(costCents+deductedOtherCents+iptuCostCents+iptuAdminFeeCents)/100;
- // IPTU em aberto confirmado, sem incluir custas de IPTU, taxa administrativa
- // ou taxa de lixo separada. Taxa administrativa integra a linha única de custas.
- // Valor legado não confirmado continua fora da linha.
- const openIptu=distratoValues?.iptu??Math.max(0,Math.round((charges?.iptuAmount||0)*100)-iptuCostCents-iptuAdminFeeCents)/100;
+ // O comentário oficial deve espelhar EXATAMENTE a primeira parcela do
+ // demonstrativo "Parcelamento do distrato" (IPTU com taxa administrativa).
+ // Essa alocação já considera encargos confirmados, sem somar a taxa novamente.
+ // Não substituir pelo IPTU sem taxa nem pelo valor legado da Tela de Distrato.
+ const firstInstallmentIptu=financial?.allocationRows.find(row=>row.number===1)?.amount;
+ const openIptu=amount(firstInstallmentIptu)
+  ?Math.max(0,Math.round(firstInstallmentIptu*100))/100
+  :distratoValues?.iptu??Math.max(0,Math.round((charges?.iptuAmount||0)*100))/100;
  const registeredOtherCents=(a?.additionalRevenues||[]).reduce((sum,item)=>
   sum+(!item.discountFromRefund?Math.round(Math.max(0,Number.isFinite(item.amount)?item.amount:0)*100):0),0);
  const provisionedForComment=amount(refund)?Math.max(0,Math.round(refund*100)/100):undefined;
