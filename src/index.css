@@ -2741,3 +2741,11 @@ body { margin: 0; }
   border-radius:9999px;
   padding:2px 7px;
 }
+
+/* Mensagens de sincronização podem incluir caminhos técnicos longos
+   (ex.: adminCancellationData.conferenceData.documents). Não cortar detalhes. */
+.flowtask-app .ft-notification-panel .ft-notification-message {
+  overflow-wrap:anywhere;
+  word-break:break-word;
+  white-space:pre-wrap;
+}
