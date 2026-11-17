@@ -1,0 +1,102 @@
+import assert from 'node:assert/strict';
+import {readFileSync} from 'node:fs';
+import React from 'react';
+import {renderToStaticMarkup} from 'react-dom/server';
+import {INITIAL_STAGES} from '../src/data/mockData';
+import {buildSystemApprovalNotes} from '../src/utils/systemApprovalNotes';
+import {generateApprovalProcessesSummary} from '../src/utils/approvalProcessSummary';
+import {SystemApprovalNoteCard,buildUserNotesPrintHtml} from '../src/components/NotesView';
+import type {ProcessTask,Stage} from '../src/types';
+
+const process=(id:string,currentStageId:string,name:string,extras:Partial<ProcessTask>={})=>({
+ id,processNumber:'PROC-'+id,category:'Distrato Unilateral',priority:'normal',
+ clientId:id,clientName:name,quadra:'12',lote:'03',
+ loteamento:'Jardim dos Ipês',currentStageId,customFields:{},
+ ...extras,
+}) as ProcessTask;
+
+const tasks=[
+ process('1','stage-5','Ana Aprovacao'),
+ process('2','stage-6','Bruno Aprovacao'),
+ process('3','stage-2','Carla Conferencia'),
+ process('4','stage-2','Daniel Conferencia'),
+ process('5','stage-1','Espera Conferencia'),
+ process('6','stage-8','Pagamento'),
+ process('7','stage-2','Arquivado',{isArchived:true}),
+];
+const notes=buildSystemApprovalNotes(tasks,INITIAL_STAGES);
+assert.equal(notes.length,2,'Duas notas de sistema permanentes para os fluxos solicitados');
+const [ready,conference]=notes;
+assert.equal(ready.id,'system-approvals-ready');
+assert.equal(conference.id,'system-approvals-conference');
+assert.equal(ready.count,2);
+assert.equal(conference.count,2);
+assert.ok(notes.every(item=>item.systemGenerated===true));
+assert.ok(ready.content.startsWith('RESUMO DOS PROCESSOS AGUARDANDO APROVAÇÃO\n\n'));
+assert.ok(conference.content.startsWith('RESUMO DOS PROCESSOS EM CONFERÊNCIA — AGUARDANDO APROVAÇÃO\n\n'));
+assert.equal(ready.content,generateApprovalProcessesSummary(tasks.slice(0,2)),
+ 'Nota de aprovação usa exatamente a fonte e a numeração do resumo oficial');
+assert.match(ready.content,/1\. PROCESSO DE DISTRATO UNILATERAL/);
+assert.match(ready.content,/\n\n\.{72}\n\n2\. PROCESSO DE DISTRATO UNILATERAL/);
+assert.match(conference.content,/1\. PROCESSO DE DISTRATO UNILATERAL/);
+assert.match(conference.content,/\n\n\.{72}\n\n2\. PROCESSO DE DISTRATO UNILATERAL/);
+assert.ok(conference.content.includes('CARLA CONFERENCIA'));
+assert.ok(conference.content.includes('DANIEL CONFERENCIA'));
+assert.ok(!conference.content.includes('ESPERA CONFERENCIA'),'Aguardando conferência não é Em Conferência');
+assert.ok(!conference.content.includes('ARQUIVADO'),'Processos arquivados não aparecem como ativos');
+assert.ok(!ready.content.includes('PAGAMENTO'));
+assert.ok(!ready.content.includes('CARLA CONFERENCIA'));
+assert.ok(!ready.content.includes('R$'),'Não inventar valores financeiros');
+assert.ok(ready.content.includes('CAMINHO: NÃO CADASTRADO'),'Não inventar pasta ausente');
+
+// A UI é um resumo vivo; mudanças de etapa trocam os processos de nota.
+const transitioned=tasks.map(item=>item.id==='3'?{...item,currentStageId:'stage-5'}:item);
+const changed=buildSystemApprovalNotes(transitioned,INITIAL_STAGES);
+assert.equal(changed[0].count,3);
+assert.equal(changed[1].count,1);
+assert.match(changed[0].content,/3\. PROCESSO DE/);
+assert.ok(!changed[1].content.includes('CARLA CONFERENCIA'));
+assert.equal(buildSystemApprovalNotes([],INITIAL_STAGES)[0].count,0);
+assert.match(buildSystemApprovalNotes([],INITIAL_STAGES)[0].content,/Nenhum processo nesta situação/);
+
+// Classificação por catálogo real, não por IDs fixos nem por prazos fictícios.
+const custom:Stage[]={...INITIAL_STAGES,{
+ id:'aprov-custom',name:'Conferência de Aprovação',order:20,
+ color:'#000000',badgeBg:'',badgeText:'',sidebarGroup:'approvals',
+} as Stage];
+const withCustom=[process('30','aprov-custom','Outra Etapa')];
+assert.equal(buildSystemApprovalNotes(withCustom,custom)[0].count,1,
+ 'O grupo de aprovação usa a classificação de navegação configurada');
+
+const locked=renderToStaticMarkup(<SystemApprovalNoteCard note={ready}/>);
+assert.match(locked,/Nota automática bloqueada: Processos prontos para aprovação/);
+assert.match(locked,/bloqueada para edição/);
+assert.match(locked,/aria-label="Imprimir nota automática/);
+assert.match(locked,/1\. PROCESSO DE DISTRATO UNILATERAL/);
+assert.doesNotMatch(locked,/<textarea\b|<input\b|contenteditable|aria-label="Excluir|aria-label="Cor /i,
+ 'Os resumos do sistema nunca recebem controles de alteração');
+assert.doesNotMatch(locked,/Remover prioridade|Nova nota|Excluir nota/);
+
+const allPrint=buildUserNotesPrintHtml([...notes,{
+ id:'manual',title:'Nota manual',content:'Texto livre',
+ color:'#fde68a',updatedAt:'2026-11-17T18:00:00Z',
+}],true);
+assert.equal((allPrint.match(/<article\b/g)||[]).length,3,
+ 'Imprimir todas inclui as duas notas do sistema e as notas manuais');
+assert.ok(allPrint.includes('Gerada automaticamente pelo FLOWTASK'));
+assert.ok(allPrint.includes('Notas do FLOWTASK (3)'));
+
+const view=readFileSync('src/components/NotesView.tsx','utf8');
+const app=readFileSync('src/App.tsx','utf8');
+assert.match(view,/processDataReady\?buildSystemApprovalNotes\(tasks,stages\):\[\]/,
+ 'Sem confirmação da fonte, não exibir resumos potencialmente obsoletos');
+assert.match(view,/systemNotes\.map\(note=><SystemApprovalNoteCard/);
+assert.match(view,/visiblePrintNotes:readonly \(UserNote\|SystemApprovalNote\)\[\]/);
+assert.match(view,/onClick=\{\(\)=>printUserNotes\(visiblePrintNotes,true\)\}/);
+assert.match(app,/processDataReady=\{sharedReady&&sharedStagesReady&&!sharedError&&!sharedStagesError&&processSyncPending===0\}/,
+ 'Evitar exibir informações não confirmadas no Firestore');
+const helper=readFileSync('src/utils/systemApprovalNotes.ts','utf8');
+assert.doesNotMatch(helper,/setDoc|updateDoc|deleteDoc|patchUserNote|createUserNote|moveUserNote/,
+ 'Uma nota automática não pode ser persistida como se fosse editável');
+assert.match(view,/Somente leitura · geradas pelos processos/);
+console.log('Notas automáticas: numeração, fontes de etapas, atualização e bloqueio absoluto de edição OK.');
