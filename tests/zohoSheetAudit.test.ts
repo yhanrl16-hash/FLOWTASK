@@ -14,6 +14,10 @@ const compare=(tasks:ProcessTask[],records:Record<string,unknown>[],truncated=fa
  compareZohoSheetRows('Distrato Unilateral',tasks,stages,records,truncated);
 
 assert.deepEqual(compare([base],[row]),[],'Mesmo processo e mesmos dados não geram alerta');
+assert.equal(compareZohoSheetRows('Distrato Unilateral',[base],stages,
+ [{...row,'STATUS DO PROCESSO DE DISTRATO':'Aguardando Revisão'}],false,'STATUS DO PROCESSO').length,0,
+ 'Com duas colunas de status, comparar somente a configurada e não gerar falso alerta');
+
 const modified={...row,'NOME DO CLIENTE':'Maria Santos','STATUS DO PROCESSO':'Aguardando Aprovação'};
 const issues=compare([base],[modified]);
 assert.equal(issues.filter(issue=>issue.kind==='different-field').length,2);
