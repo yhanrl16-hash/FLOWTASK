@@ -10,11 +10,13 @@ const start=app.indexOf('<main className={`ft-unified-main');
 const fg=app.indexOf('ft-app-foreground',start);
 const end=app.indexOf('</main>',fg);
 assert.ok(start>=0&&fg>start&&end>fg,'Conteúdo das páginas permanece na camada principal');
-assert.ok(!app.includes('ft-app-hologram-background pointer-events-none fixed'),
- 'Globo gigante não pode mais ficar atravessando cartões e tabelas');
-assert.ok(!app.includes('<HoloGlobe size={620}/>'),'Não duplicar vídeo gigante sob os painéis');
-assert.ok(nav.includes('<WindowGlobe/>'),'Todas as páginas exibem o globo no cabeçalho');
-assert.ok(nav.indexOf('<WindowGlobe/>')>nav.indexOf('<header className='),'Ícone aparece dentro do cabeçalho');
+assert.ok(app.includes('ft-app-hologram-background pointer-events-none fixed'),
+ 'Globo central permanece atrás das janelas, sem cobrir o conteúdo');
+assert.ok(app.includes('<HoloGlobe size={620}/>'),'Globo grande do fundo global continua ativo');
+assert.ok(nav.includes("view!=='dashboard'&&<WindowGlobe/>"),
+ 'Somente o cabeçalho da Dashboard esconde o globo pequeno');
+assert.ok(nav.indexOf("view!=='dashboard'&&<WindowGlobe/>")>nav.indexOf('<header className='),
+ 'As demais páginas mantêm o globo no cabeçalho');
 assert.ok(detail.includes('<WindowGlobe prominent/>'),'Visualização do processo mantém a variante animada');
 assert.ok(detail.indexOf('<WindowGlobe prominent/>')>detail.indexOf('<header className='),'Processo reserva área de cabeçalho para o globo');
 assert.match(css,/\.ft-window-globe\s*\{[\s\S]*?position:\s*relative;/,'Globo acompanha o layout');
