@@ -21,7 +21,7 @@ import type { RefundDeduction } from '../types';
 import React, { useState } from 'react';
 import {useSessionDraftState,clearSessionDraftScope} from '../hooks/useSessionDraftState';
 import {adminDraftSourceVersion} from '../utils/adminDraftSourceVersion';
-import {reviewRulesForDocument} from '../utils/reviewDocumentChecks';
+import {reviewRulesForDocument,toggleReviewDocumentWaiver,toggleReviewRuleWaiver} from '../utils/reviewDocumentChecks';
 import {
   Camera,
   AlertTriangle,
@@ -550,18 +550,7 @@ export const CancelamentoAdminTab: React.FC<CancelamentoAdminTabProps> = ({
   const handleToggleDocNotApplicable = (id: string) => {
     if (!canEdit) return;
     clearPendingResolution('doc',id);
-    setConferenceDocs((prev) =>
-      prev.map((d) => {
-        if (d.id !== id) return d;
-        const willBeNotApplicable = !d.notApplicable;
-        return {
-          ...d,
-          notApplicable: willBeNotApplicable,
-          // Um documento dispensado não pode permanecer simultaneamente como conferido.
-          checked: willBeNotApplicable ? false : d.checked,
-        };
-      })
-    );
+    setConferenceDocs(prev=>toggleReviewDocumentWaiver(prev,id));
   };
 
   const handleToggleRule = (id: string) => {
@@ -591,9 +580,7 @@ export const CancelamentoAdminTab: React.FC<CancelamentoAdminTabProps> = ({
   const handleToggleRuleNotApplicable=(id:string)=>{
     if(!canEdit)return;
     clearPendingResolution('rule',id);
-    setConferenceRules(prev=>prev.map(rule=>rule.id!==id?rule:{
-      ...rule,notApplicable:!rule.notApplicable,checked:false
-    }));
+    setConferenceRules(prev=>toggleReviewRuleWaiver(prev,id));
   };
   const handleToggleBlockNotApplicable=(code:string)=>{
     if(!canEdit)return;
