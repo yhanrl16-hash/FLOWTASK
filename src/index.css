@@ -2626,6 +2626,14 @@ body { margin: 0; }
   background: rgba(15,23,42,.96) !important;
   background-image: none !important;
 }
+/* A cor escolhida em "Editar cores das caixas" continua soberana.
+   O fundo personalizado já é opaco e não precisa da cobertura padrão. */
+.flowtask-app main.ft-unified-main .ft-app-foreground .ft-glass-dashboard .ft-dashboard-color-card[data-customized="true"] {
+  background: var(--ft-dashboard-card-bg) !important;
+  background-color: var(--ft-dashboard-card-bg) !important;
+  background-image: none !important;
+  border-color: var(--ft-dashboard-card-bg) !important;
+}
 .flowtask-app .flowtask-process > .ft-process-window-shell > .contents :is(.bg-white,.bg-slate-50,.bg-slate-100,.bg-slate-200,.bg-blue-50):not(input):not(textarea):not(select):not(button):not([role="alert"]):not([role="status"]):not([role="dialog"]) {
   background: rgba(15,23,42,.97) !important;
   background-image: none !important;
