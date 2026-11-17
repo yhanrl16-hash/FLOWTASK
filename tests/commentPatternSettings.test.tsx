@@ -40,7 +40,7 @@ assert.ok(!withoutPayment.includes('PROC. DE PGTO')&&!withoutPayment.includes('D
 const values=financialCommentValues(sample);
 const rendered=renderFinancialComment(FINANCIAL_COMMENT_TEMPLATES[4].template,values);
 assert.match(rendered.text,/CLIENTE EXEMPLO/);
-assert.match(rendered.text,/QUADRA 22, LOTE 07/);
+assert.match(rendered.text,/QUADRA 22 LOTE 07/,'Os modelos contábeis seguem a redação do roteiro de distrato');
 assert.match(rendered.text,/R\$ 5\.775,28/);
 assert.match(rendered.text,/CINCO MIL|cinco mil/i);
 assert.doesNotMatch(rendered.text,/LEIDIANE|JARDIM EUROPA PORANGATU/);
