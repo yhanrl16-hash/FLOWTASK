@@ -2544,57 +2544,47 @@ body { margin: 0; }
 }
 
 
-/* Hologram shared by process details and every principal in-app window.
-   Decorative only: never blocks fields, tabs, menus, scrolling or buttons. */
+/* In every window the hologram has its own reserved header slot.
+   No position:fixed/absolute, z-index overlays or see-through fields. */
 .ft-globe-shell {
   position: relative;
   isolation: isolate;
 }
-.ft-globe-shell > :not(.ft-window-globe) {
+.ft-window-globe {
   position: relative;
-  z-index: 1;
-}
-.ft-globe-shell > .ft-window-globe {
-  position: absolute;
-  top: 50%;
-  right: clamp(4px, 3%, 30px);
-  width: min(270px, 54vw);
-  aspect-ratio: 1;
-  transform: translateY(-50%);
-  z-index: 2;
-  opacity: .19;
+  display: flex;
+  flex: 0 0 64px;
+  width: 64px;
+  height: 64px;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+  opacity: 1;
   pointer-events: none !important;
   user-select: none !important;
-  -webkit-mask-image: radial-gradient(circle at center, #000 47%, transparent 76%);
-  mask-image: radial-gradient(circle at center, #000 47%, transparent 76%);
 }
-.ft-globe-shell > .ft-window-globe :is(video,svg) {
+.ft-window-globe > div {
+  width: 100% !important;
+  height: 100% !important;
+}
+.ft-window-globe :is(video,svg) {
   pointer-events: none !important;
 }
-.flowtask-app .flowtask-process > .ft-process-window-shell > .ft-window-globe-prominent {
-  position: fixed;
-  top: 54%;
-  right: clamp(12px, 10vw, 220px);
-  width: min(620px, 65vw);
-  transform: translateY(-50%);
-  z-index: 0;
-  opacity: .46;
-}
-.flowtask-app .flowtask-process > .ft-process-window-shell {
-  /* Globe and wallpaper remain behind the process's translucent content. */
-  background-color: #0b1426 !important;
-  background-image: linear-gradient(115deg,rgba(7,13,25,.77),rgba(12,23,42,.76)),var(--ft-wallpaper,url('https://images.unsplash.com/photo-1497366754035-f200968a6e72?auto=format&fit=crop&w=2000&q=80')) !important;
+.ft-window-globe-prominent {
+  flex-basis: 120px;
+  width: 120px;
+  height: 120px;
 }
 @media(max-width:640px) {
-  .ft-globe-shell > .ft-window-globe:not(.ft-window-globe-prominent) {
-    width: min(185px, 47vw);
-    right: 2px;
-    opacity: .13;
+  .ft-window-globe:not(.ft-window-globe-prominent) {
+    flex-basis: 48px;
+    width: 48px;
+    height: 48px;
   }
-  .flowtask-app .flowtask-process > .ft-process-window-shell > .ft-window-globe-prominent {
-    width: min(420px, 83vw);
-    right: 1vw;
-    opacity: .25;
+  .ft-window-globe-prominent {
+    flex-basis: 80px;
+    width: 80px;
+    height: 80px;
   }
 }
 @media(prefers-reduced-motion:reduce) {
