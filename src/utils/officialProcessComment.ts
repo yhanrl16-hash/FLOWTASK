@@ -5,7 +5,7 @@ import {buildFinancialSummary} from './financialSummary';
 import {confirmedDistratoCommentValues} from './distratoCommentValues';
 
 /** Official standardized narratives only; this module does not alter accounting calculations. */
-const money=(value:number)=>new Intl.NumberFormat('pt-BR',{style:'currency',currency:'BRL'}).format(value);
+const money=(value:number)=>new Intl.NumberFormat('pt-BR',{style:'currency',currency:'BRL'}).format(value).replace(/\u00a0/g,' ');
 const amount=(v:unknown):v is number=>typeof v==='number'&&Number.isFinite(v);
 const positive=(v:unknown):v is number=>amount(v)&&Math.round(v*100)>0;
 const upper=(v:string|undefined)=>v?.trim().toLocaleUpperCase('pt-BR')||'';
