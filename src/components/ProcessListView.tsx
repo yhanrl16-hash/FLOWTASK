@@ -1220,9 +1220,6 @@ export const ProcessListView: React.FC<ProcessListViewProps> = ({
                 autoComplete="off" className="w-full rounded-lg border border-slate-400 px-3 py-2 text-xs text-slate-900" />
               {deleteError&&<p role="alert" className="text-xs font-bold text-rose-800">{deleteError}</p>}
             </>}
-            <p className="sr-only">
-            </p>
-
             <div className="flex items-center justify-end gap-2 pt-2">
               <button
                 type="button"
