@@ -30,7 +30,7 @@ export function generateApprovalProcessesSummary(tasks:readonly ProcessTask[]):s
  const sections=tasks.filter(task=>{
   if(!task.id||seen.has(task.id))return false;
   seen.add(task.id);return true;
- }).map(formatApprovalProcessSummary);
+ }).map((task,index)=>`${index+1}. ${formatApprovalProcessSummary(task)}`);
  // Separador textual para permanecer visível também ao copiar/editar o resumo.
  const separator='.'.repeat(72);
  return sections.length?'RESUMO DOS PROCESSOS AGUARDANDO APROVAÇÃO\n\n'+sections.join('\n\n'+separator+'\n\n'):'';
