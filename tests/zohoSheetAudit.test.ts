@@ -4,7 +4,7 @@ import {compareZohoSheetRows,zohoAuditFingerprint} from '../src/utils/zohoSheetA
 
 const base={id:'p-1',category:'Distrato Unilateral',processNumber:'PROC-2026-0001',
  enterprise:'A4',loteamento:'JARDIM EXEMPLO',clientId:'123',clientName:'Maria Souza',quadra:'06',lote:'03',
- customFields:{Venda:'5656'},currentStageId:'conferencia'} as ProcessTask;
+ customFields:{Venda:'5656'},currentStageId:'conferencia'} as unknown as ProcessTask;
 const stages=[{id:'conferencia',name:'Em Conferência'}] as Stage[];
 const row={'CHAVE':'A45656','CÓD. OBRA':'A4','VENDA':'5656',
  'CÓD. CLIENTE':'123','NOME DO CLIENTE':'MARIA SOUZA',
