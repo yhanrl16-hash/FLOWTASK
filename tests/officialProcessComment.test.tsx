@@ -30,7 +30,7 @@ for(const expected of [
  'TAXA DE IPTU REF. 2024 A 2026',
  'ID CLIENTE: 12345 QUADRA 48 LOTE 01',
  'LOTEAMENTO JARDIM TESTE II (A4)',
- 'VALORES','CUSTAS: R$ 154,29','R$ 2.287,74','PROVISIONADO: R$ 9.453,96'
+ 'VALORES','CUSTAS: R$ 154,29','R$ 2.287,74','PROVISIONADO: R$ 9.453,96'
  ])assert.ok(administrative.includes(expected),expected);
 assert.ok(!administrative.includes('PROCESSO ENCAMINHADO'),'O comentário oficial/CAPYS não deve conter o status do processo');
 
@@ -138,8 +138,8 @@ const costSummary=buildFinancialSummary(costConsistency);
 const costComment=generateOfficialAdministrativeComment(costConsistency);
 assert.equal(costSummary.allocationRows[1].amount,472.27);
 assert.equal(costSummary.provisioned,1663.62);
-assert.ok(costComment.includes('CUSTAS: R$\u00a0472,27'),costComment);
-assert.ok(costComment.includes('PROVISIONADO: R$\u00a01.663,62'),costComment);
+assert.ok(costComment.includes('CUSTAS: R$ 472,27'),costComment);
+assert.ok(costComment.includes('PROVISIONADO: R$ 1.663,62'),costComment);
 
 const negativeProvisioned={...base,category:'Distrato Unilateral' as const,adminCancellationData:{
  refundBaseAmount:100,cartorioCostsAmount:200
