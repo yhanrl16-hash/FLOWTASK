@@ -14,17 +14,17 @@ const task=(id:string,extra:Partial<ProcessTask>={}):ProcessTask=>({
  ...extra,
 } as ProcessTask);
 
-const openingHistory={
+const openingHistory:ProcessTask['history'][number]={
  id:'opening',timestamp:'2026-11-01T10:00:00.000Z',user:'Operador',
  previousStageName:'Criação',newStageName:'Aguardando Conferência',
  reason:'Abertura de processo: Distrato Unilateral',
 };
-const openingTimer={
+const openingTimer:ProcessTask['timers'][number]={
  id:'initial-sla',stageId:'aguardando',stageName:'Aguardando Conferência',
  startedAt:'2026-11-01T10:00:00.000Z',deadlineAt:'2026-11-03T10:00:00.000Z',
  status:'em_andamento',elapsedMs:0,
 };
-const openingComments=[
+const openingComments:ProcessTask['comments']=[
  {id:'comm-official-1',authorName:'Operador',authorRole:'Administrador',
   createdAt:'2026-11-01T10:00:00.000Z',content:'Comentário Oficial Gerado',
   isResolved:false},
