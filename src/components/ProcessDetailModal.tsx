@@ -957,8 +957,6 @@ export const ProcessDetailModal: React.FC<ProcessDetailModalProps> = ({
   return (
     <div className="flowtask-process fixed bottom-0 left-16 right-0 top-16 z-20 flex bg-[#f5f7fb] lg:left-56">
       <div className="ft-process-window-shell ft-globe-shell flex h-full min-w-0 w-full flex-col overflow-y-auto bg-[#f5f7fb]">
-        {/* Globo persistente entre todas as abas do processo, atrás das ações. */}
-        <WindowGlobe prominent/>
         <CollaborativeProcessScope user={currentUser} processId={task.id}>
         <header className="shrink-0 px-4 pt-3 sm:px-6">
           <div className="mb-2 flex flex-wrap items-center justify-between gap-2 rounded-xl border border-slate-200 bg-white px-3 py-2">
@@ -967,6 +965,7 @@ export const ProcessDetailModal: React.FC<ProcessDetailModalProps> = ({
               <span className="shrink-0 font-mono text-xs font-semibold text-indigo-700">{task.processNumber}</span>
               <span className="hidden text-xs text-slate-500 sm:inline">• {currentStage?.name || 'Etapa não informada'}</span>
             </div>
+            <WindowGlobe prominent/>
             <div className="flex flex-wrap items-center gap-2">
               <button type="button" onClick={() => onOpenStageChange(task)} className="inline-flex items-center gap-1.5 rounded-lg bg-indigo-600 px-3 py-1.5 text-xs font-bold text-white shadow-sm transition hover:bg-indigo-700" title="Mudar ou avançar a etapa do processo"><ChevronRight className="h-4 w-4" />Avançar etapa</button>
               <button type="button" aria-expanded={isProcessHeaderExpanded} aria-controls="flowtask-process-header-details" onClick={() => setIsProcessHeaderExpanded(v => !v)} className="rounded-lg border border-indigo-200 px-3 py-1.5 text-xs font-bold text-indigo-700 hover:bg-indigo-50">{isProcessHeaderExpanded ? 'Recolher informações' : 'Mostrar informações'} {isProcessHeaderExpanded ? '▴' : '▾'}</button>
