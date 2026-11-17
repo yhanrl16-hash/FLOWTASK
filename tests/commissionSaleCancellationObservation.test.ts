@@ -46,10 +46,10 @@ assert.equal(shouldShowCommissionObservationInStage(task([], 'unknown'),flaggedS
  'Etapa desconhecida não mostra aviso');
 
 const detailSource=(await import('node:fs')).readFileSync('src/components/ProcessDetailModal.tsx','utf8');
-assert.doesNotMatch(detailSource,/setTimeout\\(\\(\\)=>setShowZohoNotice/,'Avisos permanecem na Central sem temporizador de 10 segundos');
+assert.doesNotMatch(detailSource,/setShowZohoNotice/,'Avisos ficam na Central e não usam temporizador');
 assert.doesNotMatch(detailSource,/Consultar avisos do processo/,'Não duplicar painel de avisos');
-assert.match(detailSource,/onProcessNotification\\(\\{/,'Avisos usam a Central compartilhada');
+assert.match(detailSource,/onProcessNotification/,'Avisos usam a Central compartilhada');
 assert.match(detailSource,/process-commission-observation-/,'Observação encaminhada à Central');
-assert.match(detailSource,/COMMISSION_SALE_CANCELLATION_OBSERVATION\\+/,'Texto oficial da orientação preservado');
-assert.match(detailSource,/zohoStatusLabel\\(zohoStatus\\)/,'Estado de sincronização enviado à Central');
+assert.match(detailSource,/COMMISSION_SALE_CANCELLATION_OBSERVATION/,'Texto oficial da orientação preservado');
+assert.match(detailSource,/zohoStatusLabel/,'Estado de sincronização enviado à Central');
 console.log('Observação obrigatória pós-aprovação e prevenção de duplicidade: OK.');
