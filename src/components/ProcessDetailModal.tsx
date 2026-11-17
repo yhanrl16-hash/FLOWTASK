@@ -72,6 +72,7 @@ import {
   DistratoScreenData,
   SettlementAgreementData,
   AdministrativeCancellationData,
+  NotificationItem,
 } from '../types';
 import {
   calculateProcessSLA,
@@ -114,6 +115,7 @@ interface ProcessDetailModalProps {
   onSaveAdminTaskConfirmed?: (updatedTask: ProcessTask) => Promise<boolean>;
   canEditAdmin?: boolean;
   zohoStatus?:ZohoSyncStatus;
+  onProcessNotification?: (notification: NotificationItem) => void;
   onOpenEdit?: (task: ProcessTask) => void;
   onDeleteTask?: (taskId: string) => void;
 }
@@ -128,6 +130,7 @@ export const ProcessDetailModal: React.FC<ProcessDetailModalProps> = ({
   onClose,
   onOpenStageChange,
   zohoStatus,
+  onProcessNotification,
   onOpenTransfer,
   onUpdateTask,
   onSaveAdminTaskConfirmed,
@@ -163,23 +166,6 @@ export const ProcessDetailModal: React.FC<ProcessDetailModalProps> = ({
   React.useEffect(()=>{
     if(initialTab)setActiveTab(initialTab);
   },[task.id,initialTab]);
-
-  // Avisos são temporários na interface; o estado real de sincronização e
-  // a orientação administrativa continuam acessíveis sem alteração dos dados.
-  const [showZohoNotice,setShowZohoNotice]=useState(true);
-  const [showCommissionNotice,setShowCommissionNotice]=useState(true);
-  const [showNoticeDetails,setShowNoticeDetails]=useState(false);
-  React.useEffect(()=>{
-    setShowZohoNotice(true);
-    setShowNoticeDetails(false);
-    const timer=window.setTimeout(()=>setShowZohoNotice(false),10000);
-    return ()=>window.clearTimeout(timer);
-  },[task.id,zohoStatus?.state,zohoStatus?.message,zohoStatus?.key,zohoStatus?.confirmedAt]);
-  React.useEffect(()=>{
-    setShowCommissionNotice(true);
-    const timer=window.setTimeout(()=>setShowCommissionNotice(false),10000);
-    return ()=>window.clearTimeout(timer);
-  },[task.id,task.currentStageId]);
 
   const [isProcessHeaderExpanded, setIsProcessHeaderExpanded] = useSessionDraftState(currentUser.id,draftScope,'isProcessHeaderExpanded',false);
   const [commentText, setCommentText] = useSessionDraftState(currentUser.id,draftScope,'commentText','');
@@ -250,6 +236,48 @@ export const ProcessDetailModal: React.FC<ProcessDetailModalProps> = ({
   const isSlaActive = !isTaskSlaExempt(task, stages);
   const sla = calculateProcessSLA(task, stages, now);
   const showCommissionSaleCancellationObservation = shouldShowCommissionObservationInStage(task, stages);
+
+  // A Central de Notificações é a única superfície de avisos do processo.
+  // O identificador estável evita repetição e preserva a marcação de leitura.
+  React.useEffect(()=>{
+    if(!onProcessNotification)return;
+    const message=[
+      zohoStatus?.message || 'Sem verificação Zoho nesta sessão. Confira a coluna de status na planilha para confirmar alterações anteriores.',
+      zohoStatus?.key ? 'Chave: '+zohoStatus.key : '',
+      zohoStatus?.stage ? 'Etapa: '+zohoStatus.stage : '',
+      zohoStatus?.confirmedAt ? 'Confirmado em '+new Date(zohoStatus.confirmedAt).toLocaleString('pt-BR') : '',
+    ].filter(Boolean).join(' • ');
+    onProcessNotification({
+      id:'process-zoho-status-'+task.id,
+      taskId:task.id,
+      processNumber:task.processNumber,
+      type:'stage_change',
+      title:zohoStatusLabel(zohoStatus),
+      message,
+      createdAt:new Date().toISOString(),
+      read:false,
+      severity:zohoStatus?.state==='confirmed'?'success':
+        zohoStatus?.state==='error'?'error':zohoStatus?.state==='syncing'?'info':'warning',
+    });
+  },[onProcessNotification,task.id,task.processNumber,zohoStatus?.state,
+    zohoStatus?.message,zohoStatus?.key,zohoStatus?.stage,zohoStatus?.confirmedAt]);
+
+  React.useEffect(()=>{
+    if(!showCommissionSaleCancellationObservation||!onProcessNotification)return;
+    onProcessNotification({
+      id:'process-commission-observation-'+task.id+'-'+task.currentStageId,
+      taskId:task.id,
+      processNumber:task.processNumber,
+      type:'pending',
+      title:'Observação após aprovação',
+      message:COMMISSION_SALE_CANCELLATION_OBSERVATION+
+        ' Esta é uma orientação para conferência manual. O FLOWTASK não altera automaticamente o cadastro da venda.',
+      createdAt:new Date().toISOString(),
+      read:false,
+      severity:'warning',
+    });
+  },[onProcessNotification,task.id,task.processNumber,task.currentStageId,
+    showCommissionSaleCancellationObservation]);
 
   const toggleSlaPause = () => {
     if (!isSlaActive) return;
@@ -972,40 +1000,12 @@ export const ProcessDetailModal: React.FC<ProcessDetailModalProps> = ({
               <span className="shrink-0 font-mono text-xs font-semibold text-indigo-700">{task.processNumber}</span>
               <span className="hidden text-xs text-slate-500 sm:inline">• {currentStage?.name || 'Etapa não informada'}</span>
             </div>
-            <WindowGlobe prominent/>
             <div className="flex flex-wrap items-center gap-2">
               <button type="button" onClick={() => onOpenStageChange(task)} className="inline-flex items-center gap-1.5 rounded-lg bg-indigo-600 px-3 py-1.5 text-xs font-bold text-white shadow-sm transition hover:bg-indigo-700" title="Mudar ou avançar a etapa do processo"><ChevronRight className="h-4 w-4" />Avançar etapa</button>
               <button type="button" aria-expanded={isProcessHeaderExpanded} aria-controls="flowtask-process-header-details" onClick={() => setIsProcessHeaderExpanded(v => !v)} className="rounded-lg border border-indigo-200 px-3 py-1.5 text-xs font-bold text-indigo-700 hover:bg-indigo-50">{isProcessHeaderExpanded ? 'Recolher informações' : 'Mostrar informações'} {isProcessHeaderExpanded ? '▴' : '▾'}</button>
               <button type="button" onClick={onClose} aria-label="Fechar detalhes do processo" className="rounded-lg p-1.5 text-slate-500 hover:bg-slate-100"><X className="h-4 w-4" /></button>
             </div>
           </div>
-          {showZohoNotice && <div role="status" aria-live="polite" aria-label="Estado da sincronização do processo com Zoho" className={
-            'mb-2 rounded-lg border px-3 py-2 text-xs font-semibold '+
-            (zohoStatus?.state==='confirmed'?'border-emerald-300 bg-emerald-50 text-emerald-900':
-             zohoStatus?.state==='error'?'border-rose-300 bg-rose-50 text-rose-900':
-             'border-amber-300 bg-amber-50 text-amber-900')
-          }>
-           <strong>{zohoStatusLabel(zohoStatus)}</strong>
-           {zohoStatus?.key&&<span> · Chave: {zohoStatus.key}</span>}
-           {zohoStatus?.stage&&<span> · Etapa: {zohoStatus.stage}</span>}
-           {zohoStatus?.confirmedAt&&<span> · Confirmado em {new Date(zohoStatus.confirmedAt).toLocaleString('pt-BR')}</span>}
-           <p className="mt-1 font-normal">{zohoStatus?.message||'Sem verificação Zoho nesta sessão. Confira a coluna de status na planilha para confirmar alterações anteriores.'}</p>
-            <button type="button" onClick={()=>setShowZohoNotice(false)} aria-label="Dispensar aviso Zoho" className="mt-1 underline underline-offset-2">Dispensar aviso</button>
-          </div>}
-          {(!showZohoNotice || !showCommissionNotice) && (
-            <div className="mb-2 flex flex-wrap items-center gap-2 text-xs">
-              <button type="button" onClick={()=>setShowNoticeDetails(value=>!value)} aria-expanded={showNoticeDetails}
-                className="rounded border border-indigo-300 bg-indigo-50 px-2.5 py-1 font-semibold text-indigo-900">
-                {showNoticeDetails?'Ocultar avisos':'Consultar avisos do processo'}
-              </button>
-              {!showZohoNotice && zohoStatus?.state==='error' && <span className="font-semibold text-rose-800">Falha Zoho pendente de verificação</span>}
-              {!showZohoNotice && zohoStatus?.state==='blocked' && <span className="font-semibold text-amber-900">Gravação Firestore pendente de confirmação; Zoho não foi acionada</span>}
-              {showNoticeDetails && <div className="w-full space-y-2 rounded-lg border border-slate-300 bg-white p-3 text-slate-900">
-                <p><strong>{zohoStatusLabel(zohoStatus)}</strong> — {zohoStatus?.message||'Sem verificação Zoho nesta sessão.'}</p>
-                {showCommissionSaleCancellationObservation && <p><strong>Observação após aprovação:</strong> {COMMISSION_SALE_CANCELLATION_OBSERVATION}</p>}
-              </div>}
-            </div>
-          )}
           {isProcessHeaderExpanded && <div id="flowtask-process-header-details" className="space-y-2 pb-2">
             <ProcessIdentityEditor task={task}/>
             <ProcessCompletionButton task={task} stages={stages}/>
@@ -1017,19 +1017,6 @@ export const ProcessDetailModal: React.FC<ProcessDetailModalProps> = ({
           </div>}
         </header>
 
-        {showCommissionSaleCancellationObservation && showCommissionNotice && (
-          <aside role="note" aria-label="Observação após aprovação" className="mx-4 mt-3 rounded-xl border border-amber-400 bg-amber-50 px-4 py-3 text-amber-950 sm:mx-6">
-            <div className="flex items-start gap-2">
-              <AlertCircle className="mt-0.5 h-4 w-4 shrink-0 text-amber-800" />
-              <div className="min-w-0 flex-1">
-                <p className="text-xs font-extrabold uppercase tracking-wide text-amber-950">Observação após aprovação</p>
-                <p className="mt-1 text-sm font-bold text-amber-950">{COMMISSION_SALE_CANCELLATION_OBSERVATION}</p>
-                <p className="mt-1 text-xs text-amber-900">Esta é uma orientação para conferência manual. O FLOWTASK não altera automaticamente o cadastro da venda.</p>
-              </div>
-              <button type="button" aria-label="Dispensar observação após aprovação" onClick={()=>setShowCommissionNotice(false)} className="rounded p-1 text-amber-950 hover:bg-amber-100"><X size={16}/></button>
-            </div>
-          </aside>
-        )}
         {task.remittances?.length?<details className="mx-4 mt-3 rounded-lg border border-purple-200 bg-purple-50 p-3 text-xs"><summary className="cursor-pointer font-bold text-purple-950">Demandas encaminhadas ({task.remittances.length})</summary><ul className="mt-2 space-y-2">{task.remittances.map(row=><li key={row.id} className="rounded border bg-white p-2"><strong>{row.destination}</strong> · {formatDateTime(row.sentAt)} · {row.sentBy}<p className="mt-1 whitespace-pre-wrap">{row.notes||'Sem observações adicionais.'}</p></li>)}</ul></details>:null}
         {pdfExportError&&<p role="alert" className="mx-4 mt-3 rounded-lg bg-rose-50 p-3 text-sm text-rose-700">{pdfExportError}</p>}
         
