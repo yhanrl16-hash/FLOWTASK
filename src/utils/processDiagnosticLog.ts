@@ -71,6 +71,28 @@ export function buildProcessDiagnosticLog(task:ProcessTask,stages:readonly Stage
  if(fiscal.unverifiedLegacyIptu)caveats.push('IPTU legado não confirmado: '+money(fiscal.legacyIptuAmount)+'; não presumir débito do cliente.');
  if(fiscal.iptu.error)caveats.push('Cálculo IPTU: '+fiscal.iptu.error);
  if(s.importedFinancials)caveats.push('Valores financeiros importados do CSV: preservados sem recálculo no resumo oficial. Divergência com cálculo atual não prova erro.');
+ // Observações somente leitura: não alterar bases financeiras nem status persistidos.
+ if(!s.importedFinancials&&Math.round(s.provisioned*100)<0)
+  caveats.push('SALDO CONTÁBIL NEGATIVO: '+money(s.provisioned)+'. Não é pagamento negativo ao cliente; conferir base e descontos antes de autorizar pagamento.');
+ const started=Date.parse(snapshot.currentStageStartedAt||''),expected=Date.parse(snapshot.expectedEndAt||'');
+ if(Number.isFinite(started)&&Number.isFinite(expected)&&expected<started)
+  caveats.push('CRONOLOGIA: conclusão prevista '+snapshot.expectedEndAt+' é anterior ao início da etapa atual '+snapshot.currentStageStartedAt+'. Confirmar reprogramação e prioridade.');
+ const previousImport=snapshot.adminCancellationData?.importedFinancials?.provisioned;
+ if(!s.importedFinancials&&typeof previousImport==='number'&&Number.isFinite(previousImport)&&
+    Math.round(previousImport*100)!==Math.round(s.provisioned*100))
+  caveats.push('ORIGEM CSV: provisionado original '+money(previousImport)+'; saldo financeiro atual '+money(s.provisioned)+'. Comparar bases e alterações após importação.');
+ if(snapshot.paymentDate&&/^0+$/.test((snapshot.paymentProcessNumber||'').trim()))
+  caveats.push('PAGAMENTO: número de processo '+snapshot.paymentProcessNumber+' aparenta ser marcador temporário; conferir o número antes de liberar pagamento.');
+ const conference=snapshot.adminCancellationData?.conferenceData;
+ if(conference?.reopenedPendingIds?.length){
+  const checked=new Set([
+   ...(conference.documents||[]).filter(item=>item.checked).map(item=>'review-pending:doc:'+encodeURIComponent(item.id)),
+   ...(conference.rules||[]).filter(item=>item.checked).map(item=>'review-pending:rule:'+encodeURIComponent(item.id)),
+   ...(conference.clientBlocks||[]).filter(item=>item.checked).map(item=>'review-pending:block:'+encodeURIComponent(item.code)),
+  ]);
+  const mismatched=conference.reopenedPendingIds.filter(id=>checked.has(id));
+  if(mismatched.length)caveats.push('REVISÃO: '+mismatched.length+' item(ns) foram reabertos mas continuam marcados como conferidos: '+mismatched.join(', ')+'. Validar as pendências.');
+ }
  const reportData=[
   'NOME DA TAREFA: '+taskNameWithSale(snapshot)+'\n  Origem: ProcessTask.taskName e ProcessTask.customFields.Venda\n  Destino: cabeçalho do PDF, listas e detalhes.',
   'NOME PADRÃO SUGERIDO: '+standardTaskName(snapshot)+'\n  Origem: identificação, titular, quadra, lote e SPE/Obra.\n  Destino: ação de restauração manual; não substitui o título salvo.',
