@@ -301,9 +301,9 @@ export const ProcessListView: React.FC<ProcessListViewProps> = ({
   const visibleSelection=selectedVisibleProcesses(filteredTasks,selectedIds);
   // O Arquivo unifica processos finalizados para navegação, mas o resumo de
   // encaminhamentos não deve atribuir remessa a processos apenas concluídos.
-  const summaryAll=enableArchiveSummary?filterArchiveSummaryProcesses(tasks,stages):tasks;
-  const summaryVisible=enableArchiveSummary?filterArchiveSummaryProcesses(filteredTasks,stages):filteredTasks;
-  const summarySelected=enableArchiveSummary?filterArchiveSummaryProcesses(visibleSelection,stages):visibleSelection;
+  const summaryAll=enableArchiveSummary?filterArchiveSummaryProcesses(tasks,stages):enableApprovalSummary?tasks.filter(task=>missingApprovalForwardingDateTime(task,stages)):tasks;
+  const summaryVisible=enableArchiveSummary?filterArchiveSummaryProcesses(filteredTasks,stages):enableApprovalSummary?filteredTasks.filter(task=>missingApprovalForwardingDateTime(task,stages)):filteredTasks;
+  const summarySelected=enableArchiveSummary?filterArchiveSummaryProcesses(visibleSelection,stages):enableApprovalSummary?visibleSelection.filter(task=>missingApprovalForwardingDateTime(task,stages)):visibleSelection;
   const approvalForwardingMissing=enableApprovalSummary?summaryAll.filter(task=>
     missingApprovalForwardingDateTime(task,stages)):[];
   const generateTextSummary=(rows:ProcessTask[])=>enableArchiveSummary
@@ -422,8 +422,8 @@ export const ProcessListView: React.FC<ProcessListViewProps> = ({
          </div>
         </div>}
         {approvalSummaryOpen&&<div className="space-y-2">
-          <label htmlFor={enableArchiveSummary?'ft-archive-summary-text':'ft-approval-summary-text'} className="block text-xs font-semibold text-white">Texto consolidado — edite antes de copiar, se necessário. A edição não altera os processos.</label>
-          <textarea id={enableArchiveSummary?'ft-archive-summary-text':'ft-approval-summary-text'} aria-label={enableArchiveSummary?'Resumo textual de processos encaminhados para o arquivo':'Resumo textual de todos os processos aguardando aprovação'} value={approvalSummaryText} onChange={e=>setApprovalSummaryText(e.target.value)}
+          <label htmlFor={enableArchiveSummary?'ft-archive-summary-text':'ft-approval-summary-text'} className="block text-xs font-semibold text-white">Texto dos processos ainda sem data e hora de encaminhamento — edite antes de copiar, se necessário. A edição não altera os processos.</label>
+          <textarea id={enableArchiveSummary?'ft-archive-summary-text':'ft-approval-summary-text'} aria-label={enableArchiveSummary?'Resumo textual de processos encaminhados para o arquivo':'Resumo textual dos processos sem data e hora de encaminhamento para aprovação'} value={approvalSummaryText} onChange={e=>setApprovalSummaryText(e.target.value)}
             rows={Math.min(22,Math.max(8,approvalSummaryText.split('\n').length+1))} className="w-full rounded-lg border border-cyan-200 bg-white p-3 font-mono text-xs leading-relaxed text-slate-950" spellCheck={false}/>
           <div className="flex flex-wrap gap-2">
             <button type="button" disabled={!approvalSummaryText} onClick={async()=>{
