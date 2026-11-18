@@ -14,7 +14,7 @@ const source:FinancialSummarySource={
   calculationDate:'2026-11-17',
   iptuAdminRate:10,
   iptuRevenueItems:[{
-   id:'tax-2026',year:2026,description:'IPTU 2026',
+   id:'tax-2026',year:2026,period:'2026',description:'IPTU 2026',
    amount:476.69,calculationMode:'integral',useCalculationDate:false,
   }],
   cartorioCostsAmount:349.71,
