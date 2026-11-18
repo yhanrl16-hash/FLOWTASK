@@ -12,14 +12,13 @@ export function getReviewRequirements(
   task:Pick<ProcessTask,'category'|'adminCancellationData'>,
   conference:AdminConferenceData,
 ):Requirement[]{
-  const admin=task.adminCancellationData;
   const resolved=new Set(conference.resolvedPendingIds||[]);
-  const cartorioReturned=Boolean(admin?.hadCartorioNotification&&admin.cartorioReturnDate&&
-    admin.cartorioStatus?.trim()&&admin.cartorioStatus!=='Aguardando Cumprimento');
+  // A notificação (doc-10) é conferida pelo documento, não depende do
+  // retorno do cartório ou de data/status de certidão no cadastro ADM.
   const toDocumentRequirement=(doc:NonNullable<AdminConferenceData['documents']>[number]):Requirement=>({
     id:pendingId('doc',doc.id),
     description:'Revisão — Documento: '+doc.name,
-    done:resolved.has(pendingId('doc',doc.id))||Boolean(doc.checked&&(doc.id!=='doc-10'||cartorioReturned)),
+    done:resolved.has(pendingId('doc',doc.id))||Boolean(doc.checked&&!doc.notApplicable),
     waived:Boolean(doc.notApplicable),
     notes:doc.notes,
   });
