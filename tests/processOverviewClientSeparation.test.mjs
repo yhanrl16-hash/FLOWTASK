@@ -25,10 +25,12 @@ for(const word of ['task.currentAssignee','task.priority','task.expectedEndAt','
  assert.ok(!client.includes(word),'Cadastro não deve conter informação operacional '+word);
 assert.ok(client.includes('grid grid-cols-1 gap-x-8 gap-y-5 sm:grid-cols-2'),'Dados cadastrais permanecem em grade simples e responsiva, sem cartões desnecessários');
 assert.ok(client.includes('aria-label={\'Editar \'+item.title}'),'Edição individual do cadastro continua acessível');
-assert.ok(!overview.includes("label:'Prioridade'"),'Prioridade saiu da grade inferior e ficou no cabeçalho');
-assert.ok(modal.includes('data-testid="process-priority-header"'),'Prioridade deve constar no cabeçalho do processo');
+assert.ok(!overview.includes("label:'Prioridade'"),'Prioridade não deve reaparecer na grade inferior');
+assert.ok(modal.includes('data-testid="process-sla-priority"'),'Prioridade deve constar no painel global de SLA');
+assert.ok(modal.includes('data-testid="process-priority-select"'),'Prioridade deve poder ser alterada dentro do SLA');
+assert.ok(!modal.includes('data-testid="process-priority-header"'),'Remover duplicidade de prioridade no cabeçalho');
 for(const color of ['border-rose-400','border-orange-300','border-amber-300','border-emerald-300'])
- assert.ok(modal.includes(color),'Cores do indicador do cabeçalho devem refletir urgência: '+color);
+ assert.ok(modal.includes(color),'Cores da prioridade no SLA devem refletir urgência: '+color);
 assert.ok(client.includes('onOpenEdit(task)'),'Edição cadastral continua disponível');
 assert.ok(overview.includes("onNavigate('etapas')"),'Histórico completo acessível na aba unificada de etapas e timers');
 console.log('Resumo e Dados do cliente separados, sem informações redundantes, cartões semânticos e cadastro preservado.');
