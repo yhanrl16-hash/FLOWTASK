@@ -86,7 +86,7 @@ const before=generateApprovalProcessesSummary([first],stages,new Date(now));
 assert.match(before,/PENDÊNCIA: INFORMAR DATA E HORA DO ENCAMINHAMENTO PARA APROVAÇÃO/);
 const after=generateApprovalProcessesSummary([entered],stages,new Date(now));
 assert.doesNotMatch(after,/PENDÊNCIA: INFORMAR DATA E HORA/);
-assert.match(after,/PROC|PROCESSO DE/,'O processo continua normalmente no resumo');
+assert.equal(after,'','Processo com data e hora confirmadas deve sair somente do resumo textual; continua na aba Aprovação');
 const outside=generateApprovalProcessesSummary([base],stages,new Date(now));
 assert.doesNotMatch(outside,/PENDÊNCIA: INFORMAR DATA E HORA/);
 
@@ -99,7 +99,9 @@ assert.match(modal,/if\(missingApprovalForwardingDateTime\(task,stages\)\)/,
 assert.match(modal,/p\.id===APPROVAL_FORWARDING_PENDING_ID/,
  'Pendência possui atalho para informar data/hora, sem botão de conclusão manual');
 const list=readFileSync('src/components/ProcessListView.tsx','utf8');
-assert.match(list,/enableApprovalSummary\?summaryAll\.filter\(task=>/);
+assert.match(list,/enableApprovalSummary\?tasks\.filter\(task=>missingApprovalForwardingDateTime\(task,stages\)\)/,
+ 'Resumo da aba Aprovação inclui apenas processos com registro de data/hora pendente');
+assert.match(list,/approvalSummaryMembers/,'A prévia aberta deve atualizar quando o registro é concluído');
 assert.match(list,/approval-forwarding-pendings-summary/);
 assert.match(list,/\(onOpenApprovalPending\|\|onOpenTask\)\(task\)/,'Pendência do resumo abre o processo pela aba Aprovação');
 const app=readFileSync('src/App.tsx','utf8');
