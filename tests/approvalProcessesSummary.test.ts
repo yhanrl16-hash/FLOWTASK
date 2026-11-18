@@ -19,7 +19,9 @@ assert.equal(formatApprovalProcessSummary({...base,customFields:{}}).split('CAMI
  'Nunca inventar a pasta do processo');
 const second={...base,id:'p2',category:'Distrato Unilateral',priority:'alta',
  clientId:'',clientName:'Maria Souza',customFields:{},loteamento:'',enterprise:'Outra obra'} as ProcessTask;
-const consolidated=generateApprovalProcessesSummary([base,second,base]);
+const groupedBase={...base,priorityOverride:'alta'} as ProcessTask;
+const groupedSecond={...second,priorityOverride:'alta'} as ProcessTask;
+const consolidated=generateApprovalProcessesSummary([groupedBase,groupedSecond,groupedBase]);
 assert.ok(consolidated.startsWith('RESUMO DOS PROCESSOS AGUARDANDO APROVAÇÃO\n\n'), 'O título aparece uma só vez antes dos processos');
 assert.equal(consolidated.split('RESUMO DOS PROCESSOS AGUARDANDO APROVAÇÃO').length-1,1,'Não repetir o título para cada processo');
 assert.equal(consolidated.split('PROCESSO DE ').length-1,2,'Um bloco por processo, não por aba/remessa');
@@ -37,7 +39,7 @@ assert.match(app,/enableApprovalSummary\s+title="Processos Aguardando Aprovaçã
 assert.match(app,/tasks=\{getProcessesInNavigationGroup\(tasks,stages,'approvals'\)\}/,
  'Reutilizar a mesma fonte canônica do filtro de navegação');
 assert.ok(list.includes('const summaryAll=enableArchiveSummary?filterArchiveSummaryProcesses(tasks,stages):tasks;')&&
- list.includes('generateTextSummary(summaryAll)')&&list.includes(':generateApprovalProcessesSummary(rows)'),
+ list.includes('generateTextSummary(summaryAll)')&&list.includes(':generateApprovalProcessesSummary(rows,stages,now)'),
  'Gerar resumo de todos os processos da aba Aprovação, sem limitar aos filtros');
 assert.ok(list.includes('Copiar resumo completo'));
 assert.ok(list.includes('onChange={e=>setApprovalSummaryText(e.target.value)}'),
