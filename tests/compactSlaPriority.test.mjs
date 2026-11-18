@@ -1,0 +1,37 @@
+import assert from 'node:assert/strict';
+import {readFileSync} from 'node:fs';
+
+const modal=readFileSync('src/components/ProcessDetailModal.tsx','utf8');
+const start=modal.indexOf('data-testid="process-sla-priority"');
+const end=modal.indexOf('ft-stage-sla-actions',start);
+assert.ok(start>=0&&end>start,'Prioridade deve continuar dentro do controle global de SLA');
+const section=modal.slice(start,end);
+assert.match(section,/\{priorityBadge\.label\}/,
+ 'A etiqueta colorida deve mostrar a classificação efetiva');
+assert.match(section,/\{canEditAdmin && <ChevronDown/,
+ 'A própria etiqueta de prioridade deve oferecer indicador de seleção');
+assert.match(section,/data-testid="process-priority-select"/,
+ 'O seletor de prioridade deve continuar operante');
+assert.match(section,/className="absolute inset-0 h-full w-full cursor-pointer opacity-0/,
+ 'A seleção deve acontecer sobre a etiqueta, sem caixa separada');
+assert.match(section,/value=\{task\.priorityOverride\|\|'automatic'\}/,
+ 'Valor manual deve persistir e permitir retorno ao automático');
+assert.match(section,/onChange=\{event=>handlePriorityOverrideChange\(event\.target\.value\)\}/,
+ 'A alteração permanece vinculada ao salvamento oficial');
+assert.match(section,/disabled=\{!canEditAdmin\}/,
+ 'Sem permissão de edição a prioridade deve ficar bloqueada');
+for(const level of ['automatic','urgente','alta','normal','baixa'])
+ assert.ok(section.includes(`<option value="${level}">`),
+  'Todas as classificações e o retorno ao automático devem estar disponíveis');
+assert.doesNotMatch(section,/Automática sugerida:|Manual •|<p className=/,
+ 'Não mostrar explicações textuais de prazos nem instruções de prioridade');
+assert.ok(!modal.includes('priorityExplanation'),
+ 'A tela não precisa montar instruções extras para a prioridade');
+assert.match(modal,/lg:grid-cols-7 items-start gap-x-3 gap-y-3/,
+ 'Os indicadores do SLA devem alinhar pelo topo, sem espaçamento vazio vertical');
+assert.match(modal,/ft-stage-sla-content border-b p-3 sm:p-4/,
+ 'O espaçamento geral do painel deve ser compacto');
+assert.ok(!modal.includes('process-priority-header'),
+ 'Não duplicar a prioridade no cabeçalho do processo');
+
+console.log('Prioridade compacta: etiqueta seletora, sem instruções visíveis, permissões e SLA alinhados OK.');
