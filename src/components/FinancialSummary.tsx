@@ -29,9 +29,15 @@ function PaymentCells({id,label,allocations,calculatedAmount,onChange}:PaymentCe
  // positiva calculada pelos dados financeiros. Não usar números ilustrativos.
  const calculatedKnown=typeof calculatedAmount==='number'&&Number.isFinite(calculatedAmount)&&calculatedAmount>0;
  const displayedAmount=details.amount??(calculatedKnown?calculatedAmount:undefined);
- const update=(change:Partial<PaymentAllocationDetails>)=>onChange?.(updatePaymentAllocation(allocations,id,{...details,...change,scheduleConfirmed:false}));
+ // Ao registrar/confirmar a programação, persistir a origem real exibida
+ // no campo de valor, sem inventar montante nem alterar a restituição.
+ const update=(change:Partial<PaymentAllocationDetails>)=>onChange?.(updatePaymentAllocation(
+  allocations,id,{...details,amount:displayedAmount,...change,scheduleConfirmed:false},
+ ));
  const validDate=Boolean(details.paymentDate&&/^\d{4}-\d{2}-\d{2}$/.test(details.paymentDate)&&!Number.isNaN(Date.parse(details.paymentDate+'T12:00:00')));
- const confirm=()=>{if(!validDate)return;onChange?.(updatePaymentAllocation(allocations,id,{...details,scheduleConfirmed:true}));};
+ const confirm=()=>{if(!validDate)return;onChange?.(updatePaymentAllocation(
+  allocations,id,{...details,amount:displayedAmount,scheduleConfirmed:true},
+ ));};
  const dateLabel=`Data de pagamento da ${label}`;
  const processLabel=`Processo de pagamento da ${label}`;
  const inputClass='block w-full min-w-0 rounded-md border border-slate-200 bg-white px-2 py-1.5 text-xs font-normal text-slate-900 focus:border-indigo-500 focus:outline-none';
