@@ -78,7 +78,7 @@ export const DEFAULT_CONFERENCE_DOCUMENTS: AdminConferenceDocumentItem[] = [
   { id: 'doc-7', name: 'Notificação administrativa.', checked: false },
   { id: 'doc-8', name: 'Notificação de interpelação/protesto, se aplicável — confirmar nomenclatura e exigência no procedimento interno.', checked: false, applicableCondition: 'Se aplicável / procedimento interno' },
   { id: 'doc-9', name: 'Aviso de Recebimento (AR).', checked: false },
-  { id: 'doc-10', name: 'Notificação extrajudicial e retorno do cartório (certidão).', checked: false },
+  { id: 'doc-10', name: 'Notificação extrajudicial (quando aplicável).', checked: false, applicableCondition: 'Quando aplicável; retorno cartorário não obrigatório' },
   { id: 'doc-11', name: 'Extrato de IPTU ou Certidão Negativa.', checked: false },
   { id: 'doc-12', name: 'Termo de rescisão contratual.', checked: false },
   { id: 'doc-13', name: 'Comentário do CAPYS (igual ao Comentário Oficial do Processo).', checked: false },
@@ -381,7 +381,7 @@ export const CancelamentoAdminTab: React.FC<CancelamentoAdminTabProps> = ({
   // Conferência do Processo de Cancelamento Administrativo
   const [conferenceDocs, setConferenceDocs] = useSessionDraftState<AdminConferenceDocumentItem[]>(userId,draftScope,'conferenceDocs',() => {
     if (initial.conferenceData?.documents && initial.conferenceData.documents.length > 0) {
-      const saved=initial.conferenceData.documents.map(doc => doc.id === 'doc-10' ? {...doc,name:'Notificação extrajudicial e retorno do cartório (certidão).'} : doc);
+      const saved=initial.conferenceData.documents.map(doc => doc.id === 'doc-10' ? {...doc,name:'Notificação extrajudicial (quando aplicável).',applicableCondition:'Quando aplicável; retorno cartorário não obrigatório'} : doc);
       if(!saved.some(doc=>doc.id==='doc-13'))saved.push({id:'doc-13',name:'Comentário do CAPYS (igual ao Comentário Oficial do Processo).',checked:false});
       return saved;
     }
@@ -483,9 +483,8 @@ export const CancelamentoAdminTab: React.FC<CancelamentoAdminTabProps> = ({
   // Validação dinâmica da data da foto (Hoje - Data da Foto >= 30 dias -> VENCIDA)
   const validation = validateInspectionPhotoDate(photoDate, now);
 
-  // Retorno positivo ou negativo: exige data e status documentados, não apenas envio.
-  const hasCartorioReturn = hadCartorio && Boolean(cartorioReturnDate && cartorioStatus.trim() && cartorioStatus !== 'Aguardando Cumprimento');
-  const isDocumentConforme = (doc:AdminConferenceDocumentItem) => Boolean(doc.checked && (doc.id !== 'doc-10' || hasCartorioReturn));
+  // Conferência documental sem retorno cartorário obrigatório. Dados anteriores são opcionais.
+  const isDocumentConforme = (doc:AdminConferenceDocumentItem) => Boolean(doc.checked && !doc.notApplicable);
 
   // Contadores de Conferência
   const docsCheckedCount = regularConferenceDocs.filter(d=>isDocumentConforme(d)||d.notApplicable||isResolvedInPendings('doc',d.id)).length;
@@ -503,7 +502,7 @@ export const CancelamentoAdminTab: React.FC<CancelamentoAdminTabProps> = ({
   // Evita declarar "conforme" na ausência de comprovação.
   const isConferenceFullyVerified = conferenceDocs.every(doc=>isDocumentConforme(doc)||doc.notApplicable)
     &&conferenceRules.every(rule=>rule.checked||rule.notApplicable)
-    &&clientBlocks.every(block=>block.notApplicable||(block.checked&&block.status!=='bloqueado'))
+    &&clientBlocks.every(block=>block.notApplicable||(block.checked&&block.status==='liberado'))
     &&Boolean(hasClientBlockChecked&&consultationResult.trim()&&
       !/pend[eê]ncia|bloqueio identificado/i.test(consultationResult));
 
@@ -545,11 +544,14 @@ export const CancelamentoAdminTab: React.FC<CancelamentoAdminTabProps> = ({
   };
 
   const handleToggleDoc = (id: string) => {
-    if (!canEdit || (id === 'doc-10' && !hasCartorioReturn)) return;
+    if (!canEdit) return;
     clearPendingResolution('doc',id);
-    setConferenceDocs((prev) =>
-      prev.map((d) => (d.id === id ? { ...d, checked: !d.checked } : d))
-    );
+    setConferenceDocs(prev=>prev.map(doc=>{
+      if(doc.id!==id)return doc;
+      // A notificação dispensada pode ser reativada e marcada em um clique.
+      if(doc.id==='doc-10'&&doc.notApplicable)return {...doc,notApplicable:false,checked:true};
+      return doc.notApplicable?doc:{...doc,checked:!doc.checked};
+    }));
   };
 
   const handleToggleDocNotApplicable = (id: string) => {
@@ -603,7 +605,7 @@ export const CancelamentoAdminTab: React.FC<CancelamentoAdminTabProps> = ({
     setResolvedPendingIds(prev=>prev.filter(item=>!documentPendingIds.has(item)));
     setReopenedPendingIds(prev=>[...new Set([...prev,...documentPendingIds])]);
     setConferenceDocs((prev) => prev.map((d) =>
-      !documentIds.has(d.id)?d:{...d,checked:!d.notApplicable&&checked&&(d.id!=='doc-10'||hasCartorioReturn)}
+      !documentIds.has(d.id)?d:{...d,checked:!d.notApplicable&&checked}
     ));
   };
 
@@ -667,7 +669,7 @@ export const CancelamentoAdminTab: React.FC<CancelamentoAdminTabProps> = ({
     const conferenceData: AdminConferenceData = {
       resolvedPendingIds,
       reopenedPendingIds,
-      documents: conferenceDocs.map(doc => doc.id === 'doc-10' && !hasCartorioReturn ? {...doc,checked:false} : doc),
+      documents: conferenceDocs,
       rules: conferenceRules.filter(rule => task.category !== 'Distrato Bilateral' || rule.ruleCategory !== 'vistoria'),
       clientBlocks,
       hasClientBlockChecked,
@@ -1082,7 +1084,7 @@ export const CancelamentoAdminTab: React.FC<CancelamentoAdminTabProps> = ({
                                 isChecked?'ft-review-state-text--complete font-bold':
                                 'ft-review-state-text--pending'
                               }`}
-                              onClick={() => !isNotApp && handleToggleDoc(doc.id)}
+                              onClick={() => (!isNotApp || doc.id==='doc-10') && handleToggleDoc(doc.id)}
                             >
                               <span className="font-mono text-[10px] text-slate-400 mr-1.5">
                                 #{idx + 1}
@@ -1131,7 +1133,7 @@ export const CancelamentoAdminTab: React.FC<CancelamentoAdminTabProps> = ({
                                   type="checkbox"
                                   aria-label={`Confirmar conferência do documento ${doc.name}`}
                                   checked={isChecked}
-                                  disabled={!canEdit || isNotApp || (doc.id==='doc-10'&&!hasCartorioReturn)}
+                                  disabled={!canEdit || (isNotApp && doc.id!=='doc-10')}
                                   onChange={()=>handleToggleDoc(doc.id)}
                                   className="mt-0.5 h-4 w-4 shrink-0 rounded border-slate-300 accent-emerald-500 disabled:opacity-40"
                                 />
@@ -1240,28 +1242,6 @@ export const CancelamentoAdminTab: React.FC<CancelamentoAdminTabProps> = ({
                               Documento dispensado: os itens internos continuam independentes. Confira ou dispense cada item separadamente.
                             </p>}
                           </fieldset>
-                          {doc.id === 'doc-10' && (
-                            <div className="mt-3 rounded-lg border border-sky-500/40 bg-slate-900/70 p-3 text-xs text-slate-100">
-                              <p className="mb-2 font-bold">Retorno do cartório — obrigatório para marcar Conforme</p>
-                              <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
-                                <label className="font-medium">Data do retorno / certidão
-                                  <input aria-label="Data do retorno do cartório da notificação extrajudicial" type="date" value={cartorioReturnDate} disabled={!canEdit} onChange={e=>setCartorioReturnDate(e.target.value)} className="mt-1 w-full rounded border border-slate-500 bg-slate-800 p-2 text-white" />
-                                </label>
-                                <label className="font-medium">Resultado do retorno
-                                  <select aria-label="Resultado do retorno do cartório" value={cartorioStatus} disabled={!canEdit} onChange={e=>setCartorioStatus(e.target.value)} className="mt-1 w-full rounded border border-slate-500 bg-slate-800 p-2 text-white">
-                                    <option value="">Selecione o resultado</option>
-                                    <option value="Notificado e constituído em mora">Notificado e constituído em mora</option>
-                                    <option value="Notificado com Sucesso">Notificado com sucesso</option>
-                                    <option value="Devolvido sem Cumprimento (Não Localizado)">Devolvido sem cumprimento (não localizado)</option>
-                                    <option value="Edital de Notificação Publicado">Edital de notificação publicado</option>
-                                    <option value="Aguardando Cumprimento">Aguardando cumprimento</option>
-                                  </select>
-                                </label>
-                              </div>
-                              {!hadCartorio && <p className="mt-2 text-amber-200">Ative “Notificação Cartorária?” na aba Vistoria & Cartório para validar este documento.</p>}
-                              {!hasCartorioReturn && <p className="mt-2 text-amber-200">Pendente: registre a data, o resultado e confirme a notificação cartorária. O envio sozinho não é suficiente.</p>}
-                            </div>
-                          )}
                         </div>
                       </div>
                     );
@@ -1290,7 +1270,7 @@ export const CancelamentoAdminTab: React.FC<CancelamentoAdminTabProps> = ({
               </div>
 
               <div className="flex items-center gap-2">
-                <span className="text-xs font-bold px-2.5 py-1 rounded-full bg-purple-100 text-purple-800 border border-purple-200">
+                <span className={`text-xs font-bold px-2.5 py-1 rounded-full border ${blocksCheckedCount===clientBlocks.length?'bg-emerald-100 text-emerald-800 border-emerald-300':'bg-purple-100 text-purple-800 border-purple-200'}`}>
                   {blocksCheckedCount} / {clientBlocks.length} Códigos Verificados
                 </span>
 
@@ -1321,12 +1301,12 @@ export const CancelamentoAdminTab: React.FC<CancelamentoAdminTabProps> = ({
                       <label
                         htmlFor="check-consultation"
                         className={`ft-review-state-text text-xs sm:text-sm font-extrabold cursor-pointer block ${
-                          consultationReviewed?'ft-review-state-text--complete':'ft-review-state-text--pending'}`}
+                          hasClientBlockChecked?'ft-review-state-text--complete':'ft-review-state-text--pending'}`}
                       >
                         Consultar se há bloqueio cadastral ou operacional para o cliente *
                       </label>
                       <p className="text-xs mt-0.5">
-                        <span className={`ft-review-state-text ${consultationReviewed?'ft-review-state-text--complete':'ft-review-state-text--pending'}`}>
+                        <span className={`ft-review-state-text ${hasClientBlockChecked?'ft-review-state-text--complete':'ft-review-state-text--pending'}`}>
                           Varredura compulsória no sistema interno (ERP / Sistema S) antes de qualquer validação financeira ou minuta de rescisão.
                         </span>
                       </p>
@@ -1344,6 +1324,7 @@ export const CancelamentoAdminTab: React.FC<CancelamentoAdminTabProps> = ({
                   </span>
                 </div>
 
+                 {hasClientBlockChecked&&!consultationReviewed&&<span role="status" className="text-xs font-semibold text-amber-800">Consulta marcada. Resultado cadastral ainda pendente de conferência.</span>}
                 {isResolvedInPendings('consultation','client-blocks')&&canEdit&&<button type="button"
                   onClick={()=>reopenFromReview('consultation','client-blocks')}
                   className="text-[11px] font-semibold text-indigo-700 hover:underline">Reabrir pendência da consulta</button>}
@@ -1358,7 +1339,7 @@ export const CancelamentoAdminTab: React.FC<CancelamentoAdminTabProps> = ({
                       const isResolvedViaPendings=isResolvedInPendings('block',block.code);
                       const isBloqueado = block.status === 'bloqueado';
                       const isLiberado = block.status === 'liberado';
-                      const blockReviewed = Boolean(block.checked&&block.status!=='bloqueado');
+                      const blockReviewed = Boolean(block.checked&&!block.notApplicable);
 
                       return (
                         <div
@@ -1390,6 +1371,7 @@ export const CancelamentoAdminTab: React.FC<CancelamentoAdminTabProps> = ({
                               className="h-4 w-4 rounded border-slate-300 text-purple-600 focus:ring-purple-500 cursor-pointer"
                               title="Marcar como verificado"
                             />
+                            {blockReviewed&&<span className="rounded-full border border-emerald-300 bg-emerald-100 px-1.5 py-0.5 text-[10px] font-bold text-emerald-800">Verificado</span>}
                           </div>
 
                           <p className="text-xs mb-2.5">
@@ -1398,6 +1380,8 @@ export const CancelamentoAdminTab: React.FC<CancelamentoAdminTabProps> = ({
                               {block.description}
                             </span>
                           </p>
+                          {blockReviewed&&isBloqueado&&<p className="mb-2 text-[10px] font-semibold text-purple-800">Conferido — bloqueio ativo: exige regularização. Verificar não significa liberar.</p>}
+                          {blockReviewed&&!isBloqueado&&!isLiberado&&<p className="mb-2 text-[10px] font-semibold text-amber-700">Conferido — selecione o resultado do bloqueio para concluir.</p>}
                           {block.notApplicable&&<span className="text-[10px] font-bold text-slate-600">Dispensado</span>}
                           {isResolvedViaPendings&&<span className="text-[10px] font-bold text-sky-800">Resolvido em Pendências</span>}
                           {isResolvedViaPendings&&canEdit&&<button type="button" onClick={()=>reopenFromReview('block',block.code)}
@@ -1715,7 +1699,10 @@ export const CancelamentoAdminTab: React.FC<CancelamentoAdminTabProps> = ({
                 </label>
                 <button
                   type="button"
-                  onClick={() => setHadCartorio(!hadCartorio)}
+                  onClick={() => {if(canEdit)setHadCartorio(!hadCartorio);}}
+                   disabled={!canEdit}
+                   aria-pressed={hadCartorio}
+                   aria-label="Notificação cartorária realizada"
                   className={`relative inline-flex h-6 w-11 items-center rounded-full transition-colors ${
                     hadCartorio ? 'bg-indigo-600' : 'bg-slate-300'
                   }`}
@@ -1788,7 +1775,7 @@ export const CancelamentoAdminTab: React.FC<CancelamentoAdminTabProps> = ({
 
                 <div>
                   <label className="block text-xs font-semibold text-slate-700 mb-1">
-                    Data de Retorno / Certidão
+                    Data de Retorno / Certidão (opcional)
                   </label>
                   <input
                     type="date"
@@ -1800,7 +1787,7 @@ export const CancelamentoAdminTab: React.FC<CancelamentoAdminTabProps> = ({
 
                 <div>
                   <label className="block text-xs font-semibold text-slate-700 mb-1">
-                    Status da Notificação
+                    Status da Notificação (opcional)
                   </label>
                   <SearchableSelect
                     value={cartorioStatus}
