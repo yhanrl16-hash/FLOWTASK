@@ -17,15 +17,16 @@ const cleanPath=(value:string|undefined):string=>{
 /** Preserva caminhos já importados por campo/label e comentários de processos antigos.
  * Se o campo oficial foi apagado explicitamente, não ressuscita um comentário antigo. */
 export function savedProcessFolderPath(task:FolderTask):string{
+  // O comentário é a fonte legada, e o primeiro registro do prefixo é o ativo.
+  // Limpar o campo pela aba Documentos também substitui esse comentário por vazio.
+  const comment=task.comments?.find(row=>row.content.startsWith(PROCESS_FOLDER_PATH_COMMENT_PREFIX));
+  const commentPath=cleanPath(comment?.content.slice(PROCESS_FOLDER_PATH_COMMENT_PREFIX.length));
   if(Object.prototype.hasOwnProperty.call(task.customFields||{},PROCESS_FOLDER_PATH_KEY)){
     const value=task.customFields?.[PROCESS_FOLDER_PATH_KEY];
-    return typeof value==='string'?cleanPath(value):'';
+    return (typeof value==='string'?cleanPath(value):'')||commentPath;
   }
   const legacy=registeredProcessFolder(task);
-  if(legacy)return cleanPath(legacy);
-  const comment=task.comments?.find(row=>row.content.startsWith(PROCESS_FOLDER_PATH_COMMENT_PREFIX)&&
-    row.content.slice(PROCESS_FOLDER_PATH_COMMENT_PREFIX.length).trim());
-  return cleanPath(comment?.content.slice(PROCESS_FOLDER_PATH_COMMENT_PREFIX.length));
+  return cleanPath(legacy)||commentPath;
 }
 
 type PendingTask=Pick<ProcessTask,
