@@ -161,12 +161,14 @@ export function generateOfficialAdministrativeComment(task:ProcessTask):string {
   :distratoValues?.iptu??confirmedTaxPrincipalCents/100;
  const registeredOtherCents=(a?.additionalRevenues||[]).reduce((sum,item)=>
   sum+(!item.discountFromRefund?Math.round(Math.max(0,Number.isFinite(item.amount)?item.amount:0)*100):0),0);
- const provisionedForComment=amount(refund)?Math.max(0,Math.round(refund*100)/100):undefined;
+ // Preservar valor contábil negativo, sem apresentá-lo como pagamento ao cliente.
+ const provisionedForComment=amount(refund)?Math.round(refund*100)/100:undefined;
+ const negativeProvisioned=amount(provisionedForComment)&&provisionedForComment<0;
  const valueLines=[
   positive(costs)?`CUSTAS: ${money(costs)}`:'',
   positive(openIptu)?`IPTU EM ABERTO: ${money(openIptu)}`:'PARA ESSE DISTRATO NÃO HÁ IPTU EM ABERTO.',
   registeredOtherCents>0?`OUTRAS RECEITAS: ${money(registeredOtherCents/100)} (VALOR REGISTRADO, SEM DESCONTO)`:'',
-  amount(refund)?`PROVISIONADO: ${money(provisionedForComment!)}`:imported?.provisionedStatus?`PROVISIONADO: ${imported.provisionedStatus}`:''
+  amount(refund)?`PROVISIONADO: ${money(provisionedForComment!)}${negativeProvisioned?' (SALDO CONTÁBIL NEGATIVO — CONFERIR; NÃO REPRESENTA PAGAMENTO AO CLIENTE)':''}`:imported?.provisionedStatus?`PROVISIONADO: ${imported.provisionedStatus}`:''
  ].filter(Boolean);
  if(valueLines.length)parts.push('VALORES',...valueLines);
  return parts.join('\n');
