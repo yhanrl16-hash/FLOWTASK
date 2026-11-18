@@ -502,7 +502,7 @@ export const CancelamentoAdminTab: React.FC<CancelamentoAdminTabProps> = ({
   // Evita declarar "conforme" na ausência de comprovação.
   const isConferenceFullyVerified = conferenceDocs.every(doc=>isDocumentConforme(doc)||doc.notApplicable)
     &&conferenceRules.every(rule=>rule.checked||rule.notApplicable)
-    &&clientBlocks.every(block=>block.notApplicable||(block.checked&&block.status!=='bloqueado'))
+    &&clientBlocks.every(block=>block.notApplicable||(block.checked&&block.status==='liberado'))
     &&Boolean(hasClientBlockChecked&&consultationResult.trim()&&
       !/pend[eê]ncia|bloqueio identificado/i.test(consultationResult));
 
