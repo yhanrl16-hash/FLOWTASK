@@ -1,6 +1,7 @@
 import {standardTaskName,taskNameWithSale} from '../utils/processIdentity';
 import {findDuplicateReviewPairs} from '../utils/processDuplicateReview';
 import {generateApprovalProcessesSummary} from '../utils/approvalProcessSummary';
+import {missingApprovalForwardingDateTime} from '../utils/approvalForwardingPending';
 import {filterArchiveSummaryProcesses,generateArchiveProcessesSummary} from '../utils/archiveProcessSummary';
 import {orderProcesses,PROCESS_ORDER_OPTIONS,type ProcessOrder} from '../utils/processOrder';
 import {inspectionDeadlineApplies} from '../utils/processCompletion';
@@ -62,6 +63,7 @@ interface ProcessListViewProps {
   users: User[];
   now: Date;
   onOpenTask: (task: ProcessTask) => void;
+  onOpenApprovalPending?: (task: ProcessTask) => void;
   onOpenStageChange: (task: ProcessTask) => void;
   onOpenTransfer: (task: ProcessTask) => void;
   onOpenEdit?: (task: ProcessTask) => void;
@@ -91,6 +93,7 @@ export const ProcessListView: React.FC<ProcessListViewProps> = ({
   users,
   now,
   onOpenTask,
+  onOpenApprovalPending,
   onOpenStageChange,
   onOpenTransfer,
   onOpenEdit,
@@ -118,6 +121,7 @@ export const ProcessListView: React.FC<ProcessListViewProps> = ({
   const [approvalSummaryOpen,setApprovalSummaryOpen]=useState(false);
   const [duplicateReviewOpen,setDuplicateReviewOpen]=useState(false);
   const [approvalSummaryText,setApprovalSummaryText]=useState('');
+  const [approvalSummaryScope,setApprovalSummaryScope]=useState<'all'|'selected'|null>(null);
   const [approvalCopyStatus,setApprovalCopyStatus]=useState('');
   const [remittanceFilter,setRemittanceFilter]=useState('');
   const toggleSelected=(id:string)=>setSelectedIds(old=>old.includes(id)?old.filter(x=>x!==id):[...old,id]);
@@ -298,11 +302,22 @@ export const ProcessListView: React.FC<ProcessListViewProps> = ({
   const visibleSelection=selectedVisibleProcesses(filteredTasks,selectedIds);
   // O Arquivo unifica processos finalizados para navegação, mas o resumo de
   // encaminhamentos não deve atribuir remessa a processos apenas concluídos.
-  const summaryAll=enableArchiveSummary?filterArchiveSummaryProcesses(tasks,stages):tasks;
-  const summaryVisible=enableArchiveSummary?filterArchiveSummaryProcesses(filteredTasks,stages):filteredTasks;
-  const summarySelected=enableArchiveSummary?filterArchiveSummaryProcesses(visibleSelection,stages):visibleSelection;
+  const summaryAll=enableArchiveSummary?filterArchiveSummaryProcesses(tasks,stages):enableApprovalSummary?tasks.filter(task=>missingApprovalForwardingDateTime(task,stages)):tasks;
+  const summaryVisible=enableArchiveSummary?filterArchiveSummaryProcesses(filteredTasks,stages):enableApprovalSummary?filteredTasks.filter(task=>missingApprovalForwardingDateTime(task,stages)):filteredTasks;
+  const summarySelected=enableArchiveSummary?filterArchiveSummaryProcesses(visibleSelection,stages):enableApprovalSummary?visibleSelection.filter(task=>missingApprovalForwardingDateTime(task,stages)):visibleSelection;
+  const approvalForwardingMissing=enableApprovalSummary?summaryAll.filter(task=>
+    missingApprovalForwardingDateTime(task,stages)):[];
   const generateTextSummary=(rows:ProcessTask[])=>enableArchiveSummary
     ?generateArchiveProcessesSummary(rows,stages):generateApprovalProcessesSummary(rows,stages,now);
+  // Atualiza uma prévia que ficou aberta quando o processo teve sua pendência
+  // concluída em outra janela/sessão. Não altera a lista principal de Aprovação.
+  const approvalSummaryMembers=JSON.stringify(summaryAll.map(task=>task.id));
+  const approvalSelectedMembers=JSON.stringify(summarySelected.map(task=>task.id));
+  useEffect(()=>{
+    if(!enableApprovalSummary||!approvalSummaryOpen||!approvalSummaryScope)return;
+    setApprovalSummaryText(generateTextSummary(approvalSummaryScope==='all'?summaryAll:summarySelected));
+  },[enableApprovalSummary,approvalSummaryMembers,approvalSelectedMembers,approvalSummaryOpen,approvalSummaryScope]);
+
   const generateArchiveReport=(scope:ArchiveReportScope)=>{
     const candidates=scope==='selected'?visibleSelection:filteredTasks;
     if(!candidates.length){setArchiveReportStatus('Nenhum processo disponível para o relatório.');return;}
@@ -398,25 +413,34 @@ export const ProcessListView: React.FC<ProcessListViewProps> = ({
             <button type="button" disabled={!selectedIds.length} onClick={()=>setSelectedIds([])}
               className="rounded-lg border border-slate-400 px-3 py-2 text-xs font-bold text-white hover:bg-slate-800 disabled:opacity-50">Limpar seleção</button>
             <button type="button" disabled={!summaryAll.length} onClick={()=>{
-              setApprovalSummaryText(generateTextSummary(summaryAll));
+              setApprovalSummaryScope('all');setApprovalSummaryText(generateTextSummary(summaryAll));
               setApprovalSummaryOpen(true);setApprovalCopyStatus('');
             }} className="rounded-lg border border-cyan-200 px-3 py-2 text-xs font-bold text-white hover:bg-slate-800 disabled:opacity-50">Gerar resumo de todos</button>
             <button type="button" disabled={!summarySelected.length} onClick={()=>{
-              setApprovalSummaryText(generateTextSummary(summarySelected));
+              setApprovalSummaryScope('selected');setApprovalSummaryText(generateTextSummary(summarySelected));
               setApprovalSummaryOpen(true);setApprovalCopyStatus('');
             }} className="rounded-lg bg-cyan-400 px-4 py-2 text-sm font-bold text-slate-950 hover:bg-cyan-300 disabled:opacity-50">Gerar resumo dos selecionados</button>
           </div>
         </div>
+        {enableApprovalSummary&&approvalForwardingMissing.length>0&&<div data-testid="approval-forwarding-pendings-summary" className="rounded-lg border border-amber-400 bg-amber-50 p-3 text-xs text-amber-950">
+         <p className="font-bold">{approvalForwardingMissing.length} processo(s) com pendência: informar data e hora do encaminhamento para aprovação.</p>
+         <div className="mt-2 flex flex-wrap gap-2">
+          {approvalForwardingMissing.map(task=><button key={task.id} type="button" onClick={()=>(onOpenApprovalPending||onOpenTask)(task)}
+           className="rounded-md border border-amber-400 bg-white px-2.5 py-1 font-semibold text-amber-950 hover:bg-amber-100">
+            {task.processNumber||task.clientName||task.id} — Informar data e hora
+           </button>)}
+         </div>
+        </div>}
         {approvalSummaryOpen&&<div className="space-y-2">
-          <label htmlFor={enableArchiveSummary?'ft-archive-summary-text':'ft-approval-summary-text'} className="block text-xs font-semibold text-white">Texto consolidado — edite antes de copiar, se necessário. A edição não altera os processos.</label>
-          <textarea id={enableArchiveSummary?'ft-archive-summary-text':'ft-approval-summary-text'} aria-label={enableArchiveSummary?'Resumo textual de processos encaminhados para o arquivo':'Resumo textual de todos os processos aguardando aprovação'} value={approvalSummaryText} onChange={e=>setApprovalSummaryText(e.target.value)}
+          <label htmlFor={enableArchiveSummary?'ft-archive-summary-text':'ft-approval-summary-text'} className="block text-xs font-semibold text-white">Texto dos processos ainda sem data e hora de encaminhamento — edite antes de copiar, se necessário. A edição não altera os processos.</label>
+          <textarea id={enableArchiveSummary?'ft-archive-summary-text':'ft-approval-summary-text'} aria-label={enableArchiveSummary?'Resumo textual de processos encaminhados para o arquivo':'Resumo textual dos processos sem data e hora de encaminhamento para aprovação'} value={approvalSummaryText} onChange={e=>setApprovalSummaryText(e.target.value)}
             rows={Math.min(22,Math.max(8,approvalSummaryText.split('\n').length+1))} className="w-full rounded-lg border border-cyan-200 bg-white p-3 font-mono text-xs leading-relaxed text-slate-950" spellCheck={false}/>
           <div className="flex flex-wrap gap-2">
             <button type="button" disabled={!approvalSummaryText} onClick={async()=>{
               try {await navigator.clipboard.writeText(approvalSummaryText);setApprovalCopyStatus('Resumo copiado.');}
               catch {setApprovalCopyStatus('Não foi possível copiar automaticamente. Selecione o texto para copiar.');}
             }} className="rounded-lg bg-cyan-400 px-3 py-2 text-xs font-bold text-slate-950 disabled:opacity-50">Copiar resumo completo</button>
-            <button type="button" onClick={()=>{setApprovalSummaryOpen(false);setApprovalCopyStatus('');}} className="rounded-lg border border-slate-400 px-3 py-2 text-xs font-bold text-white">Fechar</button>
+            <button type="button" onClick={()=>{setApprovalSummaryOpen(false);setApprovalSummaryScope(null);setApprovalCopyStatus('');}} className="rounded-lg border border-slate-400 px-3 py-2 text-xs font-bold text-white">Fechar</button>
           </div>
           {approvalCopyStatus&&<p role="status" className="text-xs text-cyan-100">{approvalCopyStatus}</p>}
           <p className="text-xs text-slate-200">O CAMINHO é exibido somente quando existe um campo de pasta preenchido no próprio processo. Ausência aparece como NÃO CADASTRADO.</p>

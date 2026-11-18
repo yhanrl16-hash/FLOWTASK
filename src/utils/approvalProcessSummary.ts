@@ -1,5 +1,6 @@
 import type {Priority,ProcessTask,Stage} from '../types';
 import {resolveProcessPriority} from './processPriority';
+import {missingApprovalForwardingDateTime,hasApprovalForwardingDateTime,APPROVAL_FORWARDING_PENDING_LABEL} from './approvalForwardingPending';
 
 /** Resumo textual, sem informações financeiras ou caminhos presumidos. */
 const upper=(value:unknown)=>String(value??'').trim().toLocaleUpperCase('pt-BR');
@@ -43,6 +44,9 @@ export function generateApprovalProcessesSummary(
  );
  for(const task of tasks){
   if(!task.id||seen.has(task.id))continue;
+  // O processo continua na aba Aprovação, mas deixa SOMENTE o resumo textual
+  // quando a data e hora do encaminhamento foram registradas.
+  if(stages.length>0&&hasApprovalForwardingDateTime(task))continue;
   seen.add(task.id);
   const priority=resolveProcessPriority(task,stages,now).level;
   groups.get(priority)?.push(task);
@@ -52,8 +56,10 @@ export function generateApprovalProcessesSummary(
  const output=priorityOrder.flatMap(level=>{
   const rows=groups.get(level)||[];
   if(!rows.length)return [];
-  const bodies=rows.map(task=>
-   `${++processNumber}. ${formatApprovalProcessSummary(task,false)}`);
+  const bodies=rows.map(task=>{
+   const missing=missingApprovalForwardingDateTime(task,stages);
+   return `${++processNumber}. ${formatApprovalProcessSummary(task,false)}${missing?'\\n\\nPENDÊNCIA: '+APPROVAL_FORWARDING_PENDING_LABEL.toLocaleUpperCase('pt-BR'):''}`;
+  });
   return ['PRIORIDADE '+priorityHeading[level]+'\n\n'+bodies.join('\n\n'+separator+'\n\n')];
  });
  return output.length?'RESUMO DOS PROCESSOS AGUARDANDO APROVAÇÃO\n\n'+output.join('\n\n'+separator+'\n\n'):'';

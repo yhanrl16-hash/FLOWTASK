@@ -495,6 +495,11 @@ export interface ProcessTask {
   paymentDate?: string; // YYYY-MM-DD
   /** Referência ao processo administrativo de pagamento do provisionado. */
   paymentProcessNumber?: string;
+  /** Data/hora real informada do encaminhamento para aprovação (ISO 8601).
+   * Nunca preenchida por inferência do SLA ou da entrada na etapa. */
+  approvalForwardedAt?: string;
+  /** Usuário que registrou a data/hora; histórico da ação fica no auditLogs. */
+  approvalForwardedBy?: string;
   /** Bloqueios identificados para o titular; opções administradas nas configurações. */
   clientBlocks?: string[];
   installmentMaintenance?: InstallmentMaintenanceData;
