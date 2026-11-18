@@ -1785,7 +1785,6 @@ export function App() {
               users={users}
               now={now}
               onOpenTask={(task) => setSelectedTask(task)}
-              onOpenApprovalPending={task=>{setCommentRequestedTab('aprovacao');setSelectedTask(task);}}
               onOpenStageChange={(task) => { if (authorizeProcessAction(currentUser, 'approve')) setTaskForStageChange(task); else window.alert('Sem permissão para alterar etapas.'); }}
               onOpenTransfer={(task) => { if (authorizeProcessAction(currentUser, 'transfer')) setTaskForTransfer(task); else window.alert('Sem permissão para transferir processos.'); }}
               onOpenEdit={(task) => setTaskForEdit(task)}
@@ -1844,6 +1843,7 @@ export function App() {
               users={users}
               now={now}
               onOpenTask={(task) => setSelectedTask(task)}
+              onOpenApprovalPending={task=>{setCommentRequestedTab('aprovacao');setSelectedTask(task);}}
               onOpenStageChange={(task) => { if (authorizeProcessAction(currentUser, 'approve')) setTaskForStageChange(task); else window.alert('Sem permissão para alterar etapas.'); }}
               onOpenTransfer={(task) => { if (authorizeProcessAction(currentUser, 'transfer')) setTaskForTransfer(task); else window.alert('Sem permissão para transferir processos.'); }}
               onOpenEdit={(task) => setTaskForEdit(task)}
