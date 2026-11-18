@@ -5,6 +5,7 @@ import {buildFinancialSummary,FINANCIAL_SUMMARY_RULES,FinancialSummarySource} fr
 import {FinancialSummary} from '../src/components/FinancialSummary';
 import {resolvePaymentAllocations,updatePaymentAllocation,legacyProvisionedPayment} from '../src/utils/paymentAllocations';
 import {calculateDistratoTotals} from '../src/utils/processCalculations';
+import {importedFinancialBasis} from '../src/utils/importedFinancials';
 import {jsPDF} from 'jspdf';
 import {appendFinancialSummary} from '../src/utils/appendFinancialSummary';
 import {mkdirSync,writeFileSync} from 'node:fs';
@@ -25,10 +26,13 @@ const negative=buildFinancialSummary({...source,adminCancellationData:{refundBas
 const zero=buildFinancialSummary({...source,adminCancellationData:{refundBaseAmount:0}});
 assert.equal(zero.provisioned,0);
 assert.equal(zero.accountingBalance,0);
+const importedData={refundBaseAmount:0};
 const negativeImported=buildFinancialSummary({...source,adminCancellationData:{
- refundBaseAmount:0,importedFinancials:{basis:'',provisioned:-29.7},
+ ...importedData,importedFinancials:{basis:importedFinancialBasis(importedData),provisioned:-29.7},
 }});
 assert.equal(negativeImported.provisioned,0,'Importação não pode produzir pagamento negativo');
+assert.equal(negativeImported.accountingBalance,-29.7,'Valor original importado permanece rastreável');
+assert.equal(negativeImported.importedFinancials?.provisioned,-29.7);
 
 const html=renderToStaticMarkup(<FinancialSummary source={source}/>);assert.match(html,/9\.453,96/);assert.match(html,/PROVISIONADO/);assert.equal(FINANCIAL_SUMMARY_RULES.length,13);assert.ok(FINANCIAL_SUMMARY_RULES.some(rule=>rule.id==='sale-year'));
 const legacySource={...source,paymentDate:'2026-11-23',paymentProcessNumber:'PGTO-2026-0042'};
