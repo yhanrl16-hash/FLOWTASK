@@ -48,7 +48,7 @@ assert.equal(priority(withPayment,new Date('2026-11-18T12:00:00Z')).level,'alta'
 // Após quitação principal, IPTU/custas ainda pendentes mantêm sua prioridade.
 const paid=make({paymentDate:'2026-11-18',
   payment:{status:'pago',paidAt:'2026-11-18'} as ProcessTask['payment'],
-  paymentAllocations:{iptu:{paymentDate:'2026-11-19',paymentProcessNumber:'X',scheduleConfirmed:true}},
+  paymentAllocations:{iptu:{paymentDate:'2026-11-19',paymentProcessNumber:'X'}},
 });
 assert.equal(priority(paid).source,'pagamento');
 assert.equal(priority(paid).level,'urgente');
