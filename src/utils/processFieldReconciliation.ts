@@ -44,6 +44,54 @@ function reconcileReviewPendingIds(
  for(const id of incoming)if(!original.has(id))result.add(id);
  return [...result];
 }
+/**
+ * Conciliação por identificador estável de cada linha da revisão.
+ * Dois dispositivos podem alterar regras distintas (ou campos distintos da
+ * mesma regra) sem substituir a versão mais recente. O mesmo campo divergente
+ * continua bloqueado para conferência humana.
+ */
+function reconcileConferenceItems(
+ previous:unknown,edited:unknown,server:unknown,path:string[],idField:'id'|'code',
+):unknown[]{
+ const parse=(value:unknown):Map<string,Record<string,unknown>>=>{
+  if(value===undefined||value===null)return new Map();
+  if(!Array.isArray(value))throw new ProcessFieldConflictError(path.join('.'));
+  const result=new Map<string,Record<string,unknown>>();
+  for(const row of value){
+   if(!object(row)||typeof row[idField]!=='string'||!(row[idField] as string).trim()||result.has(row[idField] as string))
+    throw new ProcessFieldConflictError(path.join('.')+'.'+idField);
+   result.set(row[idField] as string,row);
+  }
+  return result;
+ };
+ const before=parse(previous),submitted=parse(edited),current=parse(server);
+ const merged=new Map(current);
+ for(const [id,old] of before){
+  const local=submitted.get(id),remote=current.get(id);
+  if(!local){
+   if(remote&&!equal(remote,old))throw new ProcessFieldConflictError([...path,id].join('.'));
+   merged.delete(id);
+   continue;
+  }
+  if(!remote){
+   if(!equal(old,local))throw new ProcessFieldConflictError([...path,id].join('.'));
+   merged.delete(id);
+   continue;
+  }
+  if(equal(old,local))continue;
+  merged.set(id,reconcile(old,local,remote,[...path,id]) as Record<string,unknown>);
+ }
+ for(const [id,local] of submitted){
+  if(before.has(id))continue;
+  const remote=current.get(id);
+  if(remote&&!equal(remote,local))throw new ProcessFieldConflictError([...path,id].join('.'));
+  merged.set(id,remote||local);
+ }
+ // A ordem mais recente do Firestore prevalece; itens locais novos são anexados.
+ const ids=[...current.keys(),...submitted.keys()];
+ return [...new Set(ids)].filter(id=>merged.has(id)).map(id=>merged.get(id)!);
+}
+
 function reconcile(previous:unknown,edited:unknown,server:unknown,path:string[]):unknown{
  if(equal(previous,edited))return server;
  if(equal(server,previous)||equal(server,edited))return edited;
@@ -51,6 +99,12 @@ function reconcile(previous:unknown,edited:unknown,server:unknown,path:string[])
     path[1]==='conferenceData'&&
     (path[2]==='resolvedPendingIds'||path[2]==='reopenedPendingIds'))
   return reconcileReviewPendingIds(previous,edited,server,path);
+ if(path.length===3&&path[0]==='adminCancellationData'&&path[1]==='conferenceData'){
+  if(path[2]==='rules'||path[2]==='documents')
+   return reconcileConferenceItems(previous,edited,server,path,'id');
+  if(path[2]==='clientBlocks')
+   return reconcileConferenceItems(previous,edited,server,path,'code');
+ }
  if(object(previous)&&object(edited)&&object(server)){
   const result:Record<string,unknown>={...server};
   for(const key of new Set([...Object.keys(previous),...Object.keys(edited)])){
