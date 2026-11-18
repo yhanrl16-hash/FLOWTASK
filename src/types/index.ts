@@ -525,6 +525,8 @@ export interface ProcessTask {
   assignedAt: string;
   department: string;
   priority: Priority;
+  /** Substituição manual: quando preenchida, prevalece sobre o cálculo de prazos até voltar ao automático. */
+  priorityOverride?: Priority;
   openedAt: string;
   /** Data de geração do processo; referência oficial do cálculo proporcional do IPTU. */
   processCalculationDate?: string;
