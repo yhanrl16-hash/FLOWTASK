@@ -4,6 +4,7 @@ import {generateApprovalProcessesSummary} from '../utils/approvalProcessSummary'
 import {filterArchiveSummaryProcesses,generateArchiveProcessesSummary} from '../utils/archiveProcessSummary';
 import {orderProcesses,PROCESS_ORDER_OPTIONS,type ProcessOrder} from '../utils/processOrder';
 import {inspectionDeadlineApplies} from '../utils/processCompletion';
+import {resolveProcessPriority} from '../utils/processPriority';
 import {SearchableSelect} from './SearchableSelect';
 import {BatchRemittancePanel} from './BatchRemittancePanel';
 import type {ForwardProcesses} from './BatchRemittancePanel';
@@ -251,7 +252,7 @@ export const ProcessListView: React.FC<ProcessListViewProps> = ({
     if (filterStage && task.currentStageId !== filterStage) return false;
     if (filterAssignee && task.currentAssignee.toLowerCase() !== filterAssignee.toLowerCase()) return false;
     if (filterDepartment && task.department.toLowerCase() !== filterDepartment.toLowerCase()) return false;
-    if (filterPriority && task.priority !== filterPriority) return false;
+    if (filterPriority && resolveProcessPriority(task,stages,now).level !== filterPriority) return false;
     if (filterEnterprise && task.enterprise !== filterEnterprise) return false;
     if (filterQuadra && !task.quadra.toLowerCase().includes(filterQuadra.toLowerCase())) return false;
     if (filterLote && !task.lote.toLowerCase().includes(filterLote.toLowerCase())) return false;
@@ -271,18 +272,21 @@ export const ProcessListView: React.FC<ProcessListViewProps> = ({
     }
 
     return true;
-  }),processOrder);
+  }),processOrder,stages,now);
 
-  const getPriorityBadge = (priority: string) => {
+  const getPriorityBadge = (task: ProcessTask) => {
+    const result=resolveProcessPriority(task,stages,now);
+    const priority=result.level;
+    const explanation=`Prioridade automática: ${result.reason}`;
     switch (priority) {
       case 'urgente':
-        return <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded text-[10px] font-bold bg-rose-100 text-rose-800 border border-rose-300">🔴 Urgente</span>;
+        return <span title={explanation} className="inline-flex items-center gap-1 px-2 py-0.5 rounded text-[10px] font-bold bg-rose-100 text-rose-800 border border-rose-300">🔴 Urgente</span>;
       case 'alta':
-        return <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded text-[10px] font-bold bg-orange-100 text-orange-800 border border-orange-300">🟠 Alta</span>;
+        return <span title={explanation} className="inline-flex items-center gap-1 px-2 py-0.5 rounded text-[10px] font-bold bg-orange-100 text-orange-800 border border-orange-300">🟠 Alta</span>;
       case 'normal':
-        return <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded text-[10px] font-medium bg-amber-50 text-amber-800 border border-amber-200">🟡 Normal</span>;
+        return <span title={explanation} className="inline-flex items-center gap-1 px-2 py-0.5 rounded text-[10px] font-medium bg-amber-50 text-amber-800 border border-amber-200">🟡 Normal</span>;
       default:
-        return <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded text-[10px] font-medium bg-blue-50 text-blue-700 border border-blue-200">🔵 Baixa</span>;
+        return <span title={explanation} className="inline-flex items-center gap-1 px-2 py-0.5 rounded text-[10px] font-medium bg-emerald-50 text-emerald-800 border border-emerald-200">🟢 Baixa</span>;
     }
   };
 
@@ -995,7 +999,7 @@ export const ProcessListView: React.FC<ProcessListViewProps> = ({
                         </td>
 
                         <td className="py-3 px-3.5 whitespace-nowrap text-center">
-                          {getPriorityBadge(task.priority)}
+                          {getPriorityBadge(task)}
                         </td>
 
                         <td className="py-3 px-3.5 whitespace-nowrap text-right">
@@ -1119,7 +1123,7 @@ export const ProcessListView: React.FC<ProcessListViewProps> = ({
                                 </span>
                               </div>
                               <div className="flex items-center gap-1">
-                                {getPriorityBadge(t.priority)}
+                                {getPriorityBadge(t)}
                                 <button
                                   type="button"
                                   onClick={(e) => {
