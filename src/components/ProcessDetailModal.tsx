@@ -134,6 +134,7 @@ interface ProcessDetailModalProps {
   onOpenTransfer: (task: ProcessTask) => void;
   onUpdateTask: (updatedTask: ProcessTask) => boolean | void;
   onSaveAdminTaskConfirmed?: (updatedTask: ProcessTask) => Promise<boolean>;
+  onSaveApprovalForwardingConfirmed?: (updatedTask: ProcessTask) => Promise<boolean>;
   canEditAdmin?: boolean;
   zohoStatus?:ZohoSyncStatus;
   onProcessNotification?: (notification: NotificationItem) => void;
@@ -155,6 +156,7 @@ export const ProcessDetailModal: React.FC<ProcessDetailModalProps> = ({
   onOpenTransfer,
   onUpdateTask,
   onSaveAdminTaskConfirmed,
+  onSaveApprovalForwardingConfirmed,
   canEditAdmin = false,
   onOpenEdit,
   onDeleteTask,
@@ -262,6 +264,7 @@ export const ProcessDetailModal: React.FC<ProcessDetailModalProps> = ({
   const [approvalForwardingInput,setApprovalForwardingInput]=useState(
    ()=>approvalIsoToLocalDateTime(task.approvalForwardedAt));
   const [approvalForwardingError,setApprovalForwardingError]=useState('');
+  const [approvalForwardingSaveState,setApprovalForwardingSaveState]=useState<'idle'|'saving'|'saved'>('idle');
   React.useEffect(()=>{
    setApprovalForwardingInput(approvalIsoToLocalDateTime(task.approvalForwardedAt));
    setApprovalForwardingError('');
@@ -678,25 +681,42 @@ export const ProcessDetailModal: React.FC<ProcessDetailModalProps> = ({
     setVersionNotes('');
   };
 
-  const saveApprovalForwardingDateTime=()=>{
+  const saveApprovalForwardingDateTime=async()=>{
+    if(approvalForwardingSaveState==='saving')return;
     setApprovalForwardingError('');
+    setApprovalForwardingSaveState('idle');
     if(!canEditAdmin){setApprovalForwardingError('Sem permissão para editar o processo.');return;}
     const iso=approvalLocalDateTimeToIso(approvalForwardingInput.trim());
     if(!iso){setApprovalForwardingError('Informe a data e a hora válidas do encaminhamento.');return;}
     if(Date.parse(iso)>Date.now()+60_000){
-     setApprovalForwardingError('A data e a hora de encaminhamento não podem estar no futuro.');
-     return;
+      setApprovalForwardingError('A data e a hora de encaminhamento não podem estar no futuro.');
+      return;
+    }
+    if(!onSaveApprovalForwardingConfirmed){
+      setApprovalForwardingError('Não foi possível confirmar a conexão para salvar.');
+      return;
     }
     const stamp=new Date().toISOString();
     const updated=synchronizeApprovalForwardingPending({
-     ...task,approvalForwardedAt:iso,approvalForwardedBy:currentUser.name,
+      ...task,approvalForwardedAt:iso,approvalForwardedBy:currentUser.name,
     },stages,stamp,task);
-    const result=onUpdateTask({...updated,auditLogs:[
-     recordAudit('Registro de Encaminhamento para Aprovação',
-      task.approvalForwardedAt||'Não informado',iso,'Data e hora informadas manualmente na aba Aprovação'),
-     ...(task.auditLogs||[]),
-    ]});
-    if(result===false)setApprovalForwardingError('Não foi possível salvar o registro do encaminhamento.');
+    setApprovalForwardingSaveState('saving');
+    try{
+      const confirmed=await onSaveApprovalForwardingConfirmed({...updated,auditLogs:[
+        recordAudit('Registro de Encaminhamento para Aprovação',
+          task.approvalForwardedAt||'Não informado',iso,'Data e hora informadas manualmente na aba Aprovação'),
+        ...(task.auditLogs||[]),
+      ]});
+      if(confirmed){
+        setApprovalForwardingSaveState('saved');
+      }else{
+        setApprovalForwardingSaveState('idle');
+        setApprovalForwardingError('O Firestore não confirmou o salvamento. Confira o registro antes de continuar.');
+      }
+    }catch(error){
+      setApprovalForwardingSaveState('idle');
+      setApprovalForwardingError('Falha ao salvar no Firestore: '+(error instanceof Error?error.message:String(error)));
+    }
   };
 
   const handleSubmitApproval = (e: React.FormEvent) => {
@@ -2203,15 +2223,17 @@ export const ProcessDetailModal: React.FC<ProcessDetailModalProps> = ({
                    Data e hora do envio
                    <input id={`approval-forwarding-at-${task.id}`} data-testid="approval-forwarding-datetime-input"
                     type="datetime-local" value={approvalForwardingInput}
-                    onChange={event=>{setApprovalForwardingInput(event.target.value);setApprovalForwardingError('');}}
+                    onChange={event=>{setApprovalForwardingInput(event.target.value);setApprovalForwardingError('');setApprovalForwardingSaveState('idle');}}
                     disabled={!canEditAdmin}
                     className="mt-1 block w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-950 disabled:opacity-60"/>
                   </label>
-                  <button type="button" onClick={saveApprovalForwardingDateTime} disabled={!canEditAdmin||!approvalForwardingInput.trim()}
+                  <button type="button" onClick={saveApprovalForwardingDateTime} disabled={!canEditAdmin||!approvalForwardingInput.trim()||approvalForwardingSaveState==='saving'}
                    className="rounded-lg bg-purple-700 px-4 py-2 text-xs font-bold text-white disabled:cursor-not-allowed disabled:opacity-50">
-                   Salvar data e hora
+                   {approvalForwardingSaveState==='saving'?'Salvando...':'Salvar data e hora'}
                   </button>
                  </div>
+                 {approvalForwardingSaveState==='saving'&&<p role="status" className="mt-2 text-xs font-bold text-slate-700">Aguardando confirmação do Firestore...</p>}
+                 {approvalForwardingSaveState==='saved'&&!approvalForwardingError&&<p role="status" data-testid="approval-forwarding-save-confirmed" className="mt-2 text-xs font-bold text-emerald-800">Data e hora salvas com sucesso no Firestore. A pendência foi retirada do resumo de aprovação.</p>}
                  {approvalForwardingError&&<p role="alert" className="mt-2 text-xs font-bold text-rose-700">{approvalForwardingError}</p>}
                 </section>}
 
