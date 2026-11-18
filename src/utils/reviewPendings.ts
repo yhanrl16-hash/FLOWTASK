@@ -1,4 +1,5 @@
 import type {AdminConferenceData,PendingItem,ProcessTask} from '../types';
+import {synchronizeFolderPathPending} from './processFolderPathPending';
 
 /** Os IDs estáveis mantêm cada exigência de revisão ligada a uma só pendência. */
 const pendingId=(kind:'doc'|'rule'|'block'|'consultation',id:string)=>
@@ -119,9 +120,9 @@ export function synchronizeReviewPendings(
   ];
 }
 
-/** A aba Pendências usa exclusivamente registros efetivamente salvos no processo.
- * Não gerar itens a partir de rascunho, conferência antiga ou salvamento financeiro.
- * A sincronização dos itens só ocorre em "Salvar Revisão". */
+/** Exibe os registros salvos e a exigência automática de caminho para processos
+ * legados ainda não editados. Não antecipa pendências de Revisão não salva.
+ * A ausência do caminho é conferida nos dados atuais do processo. */
 export function pendingsWithSavedReview(task:ProcessTask):PendingItem[]{
- return task.pendings||[];
+ return synchronizeFolderPathPending(task).pendings||[];
 }
