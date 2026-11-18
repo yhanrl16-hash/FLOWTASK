@@ -40,7 +40,7 @@ const task={
   item('review-pending:doc:doc-13','concluida',now),
   item('review-pending:rule:conf-1','concluida',now),
  ],
-} as ProcessTask;
+} as unknown as ProcessTask;
 const initial=structuredClone(task);
 assert.equal(getReviewRequirements(task,conference).find(r=>r.id==='review-pending:doc:doc-1')?.done,true);
 const updated=preserveSavedReviewPendingStateOnStageChange(task);
@@ -71,7 +71,7 @@ const reopenedConference:AdminConferenceData={
  documents:conference.documents.map(d=>d.id==='doc-1'?{...d,checked:false}:d),
  reopenedPendingIds:['review-pending:doc:doc-1'],
 };
-const reopened={...updated,adminCancellationData:{conferenceData:reopenedConference}};
+const reopened:ProcessTask={...updated,adminCancellationData:{...updated.adminCancellationData!,conferenceData:reopenedConference}};
 assert.equal(preserveSavedReviewPendingStateOnStageChange(reopened)
  .pendings.find(p=>p.id==='review-pending:doc:doc-1')?.status,'pendente',
  'Reabertura explicitamente salva não é concluída por engano');
