@@ -21,7 +21,15 @@ assert.equal(buildFinancialSummary({category:'Acordo Jurídico',agreementData:{n
 assert.equal(buildFinancialSummary({category:'Distrato Bilateral',adminCancellationData:{provisionedAmount:100,retainedAmount:50}}).provisioned,50);
 const fiscal=buildFinancialSummary({...source,adminCancellationData:{refundBaseAmount:1000,calculationDate:'2026-01-01',iptuAdminRate:10,iptuRevenueItems:[{id:'y1',description:'IPTU',period:'2025',year:2025,amount:100},{useCalculationDate:true,id:'y2',description:'IPTU',period:'2026',year:2026,amount:360}]}});
 assert.equal(fiscal.recordedTotal,111.1);assert.equal(fiscal.provisioned,888.9);
-const negative=buildFinancialSummary({...source,adminCancellationData:{refundBaseAmount:0,additionalRevenues:additional}});assert.equal(negative.provisioned,-0.3);
+const negative=buildFinancialSummary({...source,adminCancellationData:{refundBaseAmount:0,additionalRevenues:additional}});assert.equal(negative.provisioned,0);assert.equal(negative.accountingBalance,-0.3,'Diferença contábil preservada fora do valor a devolver');
+const zero=buildFinancialSummary({...source,adminCancellationData:{refundBaseAmount:0}});
+assert.equal(zero.provisioned,0);
+assert.equal(zero.accountingBalance,0);
+const negativeImported=buildFinancialSummary({...source,adminCancellationData:{
+ refundBaseAmount:0,importedFinancials:{basis:'',provisioned:-29.7},
+}});
+assert.equal(negativeImported.provisioned,0,'Importação não pode produzir pagamento negativo');
+
 const html=renderToStaticMarkup(<FinancialSummary source={source}/>);assert.match(html,/9\.453,96/);assert.match(html,/PROVISIONADO/);assert.equal(FINANCIAL_SUMMARY_RULES.length,13);assert.ok(FINANCIAL_SUMMARY_RULES.some(rule=>rule.id==='sale-year'));
 const legacySource={...source,paymentDate:'2026-11-23',paymentProcessNumber:'PGTO-2026-0042'};
 const legacy=resolvePaymentAllocations(legacySource);
@@ -52,8 +60,8 @@ assert.equal((formHtml.match(/Nº do processo/g)||[]).length,3,'três entradas d
 assert.equal(buildFinancialSummary(paymentSummary).provisioned,s.provisioned,'metadados de pagamento não alteram valores');
 assert.equal(buildFinancialSummary(paymentSummary).deductionsTotal,s.deductionsTotal);
 const pdfWithPayments=new jsPDF();appendFinancialSummary(pdfWithPayments,paymentSummary,20);
-const negativeHtml=renderToStaticMarkup(<FinancialSummary source={{...source,adminCancellationData:{refundBaseAmount:0,additionalRevenues:additional}}}/>);assert.match(negativeHtml,/role="alert"/);
-assert.match(negativeHtml,/Saldo negativo registrado/,'saldo negativo é sinalizado sem desautorizar a gravação');
+const negativeHtml=renderToStaticMarkup(<FinancialSummary source={{...source,adminCancellationData:{refundBaseAmount:0,additionalRevenues:additional}}}/>);assert.match(negativeHtml,/role="status"/);
+assert.match(negativeHtml,/Provisionado limitado a R\$ 0,00/,'Explicar regra do mínimo zero sem criar pagamento negativo');
 assert.doesNotMatch(negativeHtml,/Esse valor não pode ser salvo/,'saldo negativo não deve impedir o salvamento');
 const pdf=new jsPDF();appendFinancialSummary(pdf,source,20);mkdirSync('/tmp/flowtask-summary-tests',{recursive:true});writeFileSync('/tmp/flowtask-summary-tests/provisionado-summary.pdf',Buffer.from(pdf.output('arraybuffer')));
 console.log('Resumo validado: composição, retenção, parcelas, centavos, subtotais, registro sem desconto, base zero, legado, acordo, IPTU inclusivo, alerta negativo, renderização e PDF.');
