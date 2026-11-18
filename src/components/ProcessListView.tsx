@@ -121,6 +121,7 @@ export const ProcessListView: React.FC<ProcessListViewProps> = ({
   const [approvalSummaryOpen,setApprovalSummaryOpen]=useState(false);
   const [duplicateReviewOpen,setDuplicateReviewOpen]=useState(false);
   const [approvalSummaryText,setApprovalSummaryText]=useState('');
+  const [approvalSummaryScope,setApprovalSummaryScope]=useState<'all'|'selected'|null>(null);
   const [approvalCopyStatus,setApprovalCopyStatus]=useState('');
   const [remittanceFilter,setRemittanceFilter]=useState('');
   const toggleSelected=(id:string)=>setSelectedIds(old=>old.includes(id)?old.filter(x=>x!==id):[...old,id]);
@@ -308,6 +309,15 @@ export const ProcessListView: React.FC<ProcessListViewProps> = ({
     missingApprovalForwardingDateTime(task,stages)):[];
   const generateTextSummary=(rows:ProcessTask[])=>enableArchiveSummary
     ?generateArchiveProcessesSummary(rows,stages):generateApprovalProcessesSummary(rows,stages,now);
+  // Atualiza uma prévia que ficou aberta quando o processo teve sua pendência
+  // concluída em outra janela/sessão. Não altera a lista principal de Aprovação.
+  const approvalSummaryMembers=JSON.stringify(summaryAll.map(task=>task.id));
+  const approvalSelectedMembers=JSON.stringify(summarySelected.map(task=>task.id));
+  useEffect(()=>{
+    if(!enableApprovalSummary||!approvalSummaryOpen||!approvalSummaryScope)return;
+    setApprovalSummaryText(generateTextSummary(approvalSummaryScope==='all'?summaryAll:summarySelected));
+  },[enableApprovalSummary,approvalSummaryMembers,approvalSelectedMembers,approvalSummaryOpen,approvalSummaryScope]);
+
   const generateArchiveReport=(scope:ArchiveReportScope)=>{
     const candidates=scope==='selected'?visibleSelection:filteredTasks;
     if(!candidates.length){setArchiveReportStatus('Nenhum processo disponível para o relatório.');return;}
@@ -403,11 +413,11 @@ export const ProcessListView: React.FC<ProcessListViewProps> = ({
             <button type="button" disabled={!selectedIds.length} onClick={()=>setSelectedIds([])}
               className="rounded-lg border border-slate-400 px-3 py-2 text-xs font-bold text-white hover:bg-slate-800 disabled:opacity-50">Limpar seleção</button>
             <button type="button" disabled={!summaryAll.length} onClick={()=>{
-              setApprovalSummaryText(generateTextSummary(summaryAll));
+              setApprovalSummaryScope('all');setApprovalSummaryText(generateTextSummary(summaryAll));
               setApprovalSummaryOpen(true);setApprovalCopyStatus('');
             }} className="rounded-lg border border-cyan-200 px-3 py-2 text-xs font-bold text-white hover:bg-slate-800 disabled:opacity-50">Gerar resumo de todos</button>
             <button type="button" disabled={!summarySelected.length} onClick={()=>{
-              setApprovalSummaryText(generateTextSummary(summarySelected));
+              setApprovalSummaryScope('selected');setApprovalSummaryText(generateTextSummary(summarySelected));
               setApprovalSummaryOpen(true);setApprovalCopyStatus('');
             }} className="rounded-lg bg-cyan-400 px-4 py-2 text-sm font-bold text-slate-950 hover:bg-cyan-300 disabled:opacity-50">Gerar resumo dos selecionados</button>
           </div>
@@ -430,7 +440,7 @@ export const ProcessListView: React.FC<ProcessListViewProps> = ({
               try {await navigator.clipboard.writeText(approvalSummaryText);setApprovalCopyStatus('Resumo copiado.');}
               catch {setApprovalCopyStatus('Não foi possível copiar automaticamente. Selecione o texto para copiar.');}
             }} className="rounded-lg bg-cyan-400 px-3 py-2 text-xs font-bold text-slate-950 disabled:opacity-50">Copiar resumo completo</button>
-            <button type="button" onClick={()=>{setApprovalSummaryOpen(false);setApprovalCopyStatus('');}} className="rounded-lg border border-slate-400 px-3 py-2 text-xs font-bold text-white">Fechar</button>
+            <button type="button" onClick={()=>{setApprovalSummaryOpen(false);setApprovalSummaryScope(null);setApprovalCopyStatus('');}} className="rounded-lg border border-slate-400 px-3 py-2 text-xs font-bold text-white">Fechar</button>
           </div>
           {approvalCopyStatus&&<p role="status" className="text-xs text-cyan-100">{approvalCopyStatus}</p>}
           <p className="text-xs text-slate-200">O CAMINHO é exibido somente quando existe um campo de pasta preenchido no próprio processo. Ausência aparece como NÃO CADASTRADO.</p>
