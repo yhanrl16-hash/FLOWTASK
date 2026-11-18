@@ -47,8 +47,15 @@ export async function saveSharedProcess(task:ProcessTask, existing=false, actor=
    // atômicos: uma transferência/comentário de outra sessão não deve bloquear
    // um avanço legítimo nem desaparecer no snapshot que o usuário editou.
    // A origem da etapa já foi conferida transacionalmente acima.
+   // A mudança de etapa acrescenta um único novo evento; eventos anteriores
+   // são somente leitura e devem manter a versão confirmada no Firestore.
+   // Uma sincronização CSV simultânea não pode bloquear o avanço legítimo.
+   const stageChanged=Boolean(baseline&&payload.task.currentStageId!==baseline.currentStageId);
    const workflowEntries=baseline?{
-    history:reconcileProcessWorkflowEntries(baseline.history||[],payload.task.history||[],current.history||[],'history'),
+    history:reconcileProcessWorkflowEntries(
+     baseline.history||[],payload.task.history||[],current.history||[],'history',
+     {preserveExistingHistoryOnStageChange:stageChanged},
+    ),
     timers:reconcileProcessWorkflowEntries(baseline.timers||[],payload.task.timers||[],current.timers||[],'timers'),
    }:null;
    const editingPayload=baseline?{
@@ -81,7 +88,6 @@ export async function saveSharedProcess(task:ProcessTask, existing=false, actor=
     ...(serverRemittances.length?{remittances:serverRemittances}:{}),
     ...commentUpdates,auditLogs} as ProcessTask;
    // A movimentação só revalida pendências já salvas; não reabre o checklist.
-   const stageChanged=Boolean(baseline&&payload.task.currentStageId!==baseline.currentStageId);
    const result=clean(synchronizeFolderPathPending(stageChanged
      ?preserveSavedReviewPendingStateOnStageChange(mergedTask):mergedTask));
    tx.update(ref,{...payload,task:result});

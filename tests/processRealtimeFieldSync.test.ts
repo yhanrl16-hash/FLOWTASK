@@ -89,8 +89,8 @@ assert.match(adminView,/onUpdateAdminCancellation\(\{\.\.\.\(task\.adminCancella
  'Salvar a revisão não pode trazer valores financeiros antigos');
 assert.match(service,/reconcileProcessFields\(baseline,editingPayload,current\)/,
  'Gravação deve ser reconciliada dentro da transação Firestore');
-assert.ok(service.includes('reconcileProcessWorkflowEntries(baseline.history||[]'),
- 'Histórico deve ser conciliado por evento dentro da transação');
+assert.match(service,/history:reconcileProcessWorkflowEntries\(\s*baseline\.history\|\|\[\][\s\S]*?preserveExistingHistoryOnStageChange:stageChanged/,
+ 'Histórico deve ser conciliado por evento e preservar a versão do servidor na transição');
 assert.ok(service.includes('reconcileProcessWorkflowEntries(baseline.timers||[]'),
  'Timers devem ser conciliados por evento dentro da transação');
 assert.match(app,/pendingProcessBases\.current\.get\(task\.id\)/,

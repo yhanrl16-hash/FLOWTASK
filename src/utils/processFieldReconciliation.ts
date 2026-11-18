@@ -129,10 +129,13 @@ export function reconcileProcessFields<T extends object>(previous:T,edited:T,ser
  * Um mesmo evento alterado concorrentemente no mesmo campo continua em conflito.
  *
  * Histórico é append-only; timers existentes podem receber encerramento/SLA.
+ * Na movimentação de etapa o histórico existente é somente leitura, enquanto
+ * edições fora desse fluxo mantêm a validação estrita de conflitos.
  */
 export function reconcileProcessWorkflowEntries<T extends {id:string}>(
  previous:readonly T[],edited:readonly T[],server:readonly T[],
- field:'history'|'timers'
+ field:'history'|'timers',
+ options:{preserveExistingHistoryOnStageChange?:boolean}={}
 ):T[]{
  const before=new Map(previous.map(row=>[row.id,row]));
  const incoming=new Map(edited.map(row=>[row.id,row]));
@@ -145,6 +148,12 @@ export function reconcileProcessWorkflowEntries<T extends {id:string}>(
    throw new ProcessFieldConflictError(field+'.'+id);
   const submitted=incoming.get(id)!;
   const remote=current.get(id)!;
+  if(field==='history'&&options.preserveExistingHistoryOnStageChange){
+   // Uma movimentação apenas anexa evento. Histórico confirmado do servidor
+   // prevalece sobre cópias antigas normalizadas na importação do CSV.
+   result.set(id,remote);
+   continue;
+  }
   if(field==='history'&&!equal(old,submitted))
    throw new ProcessFieldConflictError(field+'.'+id);
   result.set(id,reconcile(old,submitted,remote,[field,id]) as T);
