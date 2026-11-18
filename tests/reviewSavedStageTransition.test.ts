@@ -94,6 +94,8 @@ assert.match(modal,/adminCancellationData:savedFromReview\?adminCancellationData
 const shared=readFileSync('src/services/sharedProcesses.ts','utf8');
 assert.match(shared,/stageChanged[\s\S]*?preserveSavedReviewPendingStateOnStageChange\(mergedTask\)/,
  'Transição individual concilia apenas pendências salvas');
-assert.match(shared,/task:clean\(preserveSavedReviewPendingStateOnStageChange\(updated\)\)/,
+assert.match(shared,/task:clean\(preserveSavedReviewPendingStateOnStageChange\(withApprovalPending\)\)/,
+ 'Em lote também preserva a pendência especial de encaminhamento sem recriar checklist');
+assert.match(shared,/synchronizeApprovalForwardingPending\(updated,stages,nowIso,task\)/,
  'Transição em lote preserva a mesma regra');
 console.log('Revisão salva, transição de etapa, reabertura explícita e escopos de rascunho: OK.');
