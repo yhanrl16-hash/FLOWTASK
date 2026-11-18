@@ -65,7 +65,10 @@ export function buildProcessDiagnosticLog(task:ProcessTask,stages:readonly Stage
   compare('Total pago',snapshot.distratoData?.totalPaidAmount,distrato.totalPaidAmount,'ProcessTask.distratoData.totalPaidAmount');
   compare('Retenção',snapshot.distratoData?.calculatedRetentionAmount,distrato.calculatedRetentionAmount,'ProcessTask.distratoData.calculatedRetentionAmount');
   compare('IPTU proporcional',snapshot.adminCancellationData?.iptuPendingAmount,fiscal.iptuAmount,'ProcessTask.adminCancellationData.iptuPendingAmount');
-  compare('Provisionado',snapshot.adminCancellationData?.provisionedRefundAmount,s.provisioned,'ProcessTask.adminCancellationData.provisionedRefundAmount');
+  const savedProvisioned=snapshot.adminCancellationData?.provisionedRefundAmount;
+  if(typeof savedProvisioned==='number'&&savedProvisioned<0&&s.provisioned===0)
+   caveats.push('PROVISIONADO LEGADO: valor histórico '+money(savedProvisioned)+', valor a devolver '+money(s.provisioned)+'. O dado salvo não foi sobrescrito.');
+  else compare('Provisionado',savedProvisioned,s.provisioned,'ProcessTask.adminCancellationData.provisionedRefundAmount');
  }
  if(s.unreconciledCostDifference>0)caveats.push('Custas do distrato excedem os lançamentos conciliados em '+money(s.unreconciledCostDifference)+'. A diferença permanece na base gravada. Confira o extrato.');
  if(fiscal.unverifiedLegacyIptu)caveats.push('IPTU legado não confirmado: '+money(fiscal.legacyIptuAmount)+'; não presumir débito do cliente.');
@@ -79,8 +82,8 @@ export function buildProcessDiagnosticLog(task:ProcessTask,stages:readonly Stage
   caveats.push('CRONOLOGIA: conclusão prevista '+snapshot.expectedEndAt+' é anterior ao início da etapa atual '+snapshot.currentStageStartedAt+'. Confirmar reprogramação e prioridade.');
  const previousImport=snapshot.adminCancellationData?.importedFinancials?.provisioned;
  if(!s.importedFinancials&&typeof previousImport==='number'&&Number.isFinite(previousImport)&&
-    Math.round(previousImport*100)!==Math.round(s.provisioned*100))
-  caveats.push('ORIGEM CSV: provisionado original '+money(previousImport)+'; saldo financeiro atual '+money(s.provisioned)+'. Comparar bases e alterações após importação.');
+    Math.round(previousImport*100)!==Math.round(s.accountingBalance*100))
+  caveats.push('ORIGEM CSV: provisionado original '+money(previousImport)+'; saldo contábil atual '+money(s.accountingBalance)+'; provisionado final '+money(s.provisioned)+'. Comparar bases e alterações após importação.');
  if(snapshot.paymentDate&&/^0+$/.test((snapshot.paymentProcessNumber||'').trim()))
   caveats.push('PAGAMENTO: número de processo '+snapshot.paymentProcessNumber+' aparenta ser marcador temporário; conferir o número antes de liberar pagamento.');
  const conference=snapshot.adminCancellationData?.conferenceData;
