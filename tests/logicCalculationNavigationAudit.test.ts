@@ -42,13 +42,14 @@ assert.equal(financial.period.daysElapsed,316,'Período inclusivo de IPTU');
 assert.equal(financial.period.proportionalAmount,482.66);
 assert.equal(financial.period.adminFeeAmount,48.27);
 assert.equal(financial.deductionsTotal,718.08);
-assert.equal(financial.provisioned,-718.08,'Saldo negativo é preservado contabilmente');
+assert.equal(financial.provisioned,0,'Valor a restituir nunca fica negativo');
+assert.equal(financial.accountingBalance,-718.08,'Saldo bruto continua disponível para auditoria');
 const comment=generateOfficialAdministrativeComment(task);
 assert.match(comment,/CLIENTE TEM VALOR A SER RESTITUIDO: NAO/);
-assert.match(comment,/PROVISIONADO:.*718,08.*SALDO CONTÁBIL NEGATIVO/,
- 'Comentário deve evidenciar o mesmo saldo negativo, sem falsificar restituição zero');
-assert.doesNotMatch(comment,/PROVISIONADO:\s*R\$\s*0,00/,
- 'Comentário antigo escondia o saldo negativo');
+assert.match(comment,/PROVISIONADO:\s*R\$\s*0,00/,
+ 'Comentário oficial deve mostrar zero quando base menos despesas é negativa');
+assert.doesNotMatch(comment,/PROVISIONADO:.*718,08/,
+ 'Saldo negativo bruto não pode aparecer como restituição ao cliente');
 const log=buildProcessDiagnosticLog(task,[{id:'finance',name:'Programação Financeira'} as Stage],stamp);
 for(const signal of [
  'SALDO CONTÁBIL NEGATIVO','CRONOLOGIA:','ORIGEM CSV:',
