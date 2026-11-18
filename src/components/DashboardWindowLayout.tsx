@@ -126,7 +126,7 @@ export function DashboardWindowLayout({rootRef,isAdmin,userId,showControls}:Prop
  };
  const switcher=(
   <nav aria-label="Alternar entre janelas da Dashboard"
-   className="flex flex-wrap items-center gap-2 rounded-lg border border-slate-500/50 bg-slate-900/80 px-3 py-2 text-xs text-white">
+   className="sticky top-0 z-40 order-[-1] flex flex-wrap items-center gap-2 rounded-lg border border-slate-500/50 bg-slate-900/95 px-3 py-2 text-xs text-white">
    <label htmlFor="dashboard-window-selector" className="font-bold">Ir para janela</label>
    <select id="dashboard-window-selector" aria-label="Alternar entre janelas da Dashboard"
     value={selectedWindowId} onChange={event=>switchWindow(event.target.value)}
