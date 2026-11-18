@@ -1,5 +1,5 @@
 import {exportAllProcessesBackup} from '../services/processBackup';
-import {useEffect,useMemo,useState} from 'react';
+import {useEffect,useMemo,useRef,useState} from 'react';
 import {checkZohoWorkerHealth,ZOHO_REQUIRED_RELEASE,disconnectZohoSheet,extractZohoResourceId,listZohoWorksheets,readZohoSheet,startZohoSheet,zohoSheetStatus} from '../services/zohoSheet';
 import type {ZohoRecords} from '../services/zohoSheet';
 import type {ProcessTask,Stage} from '../types';
@@ -8,7 +8,8 @@ import {taskZohoProcessKey} from '../services/zohoSyncKey';
 import {ZOHO_EDITABLE_FIELDS,ZOHO_FINANCIAL_FIELDS,getZohoEditSetting,saveZohoEditSetting,permittedZohoColumn,retryZohoMappedProcess} from '../services/zohoEditSync';
 import type {EditableProcessField,ZohoEditSetting} from '../services/zohoEditSync';
 import {useFormCatalog} from './ConfiguredProcessFields';
-import {watchSharedZohoConfigs,saveSharedZohoConfig,cacheSharedZohoConfigs} from '../services/sharedZohoConfigs';
+import {watchSharedZohoConfigs,saveSharedZohoConfig,saveSharedZohoTarget,saveSharedZohoMapping,cacheSharedZohoConfigs} from '../services/sharedZohoConfigs';
+import type {ZohoSharedConfig,ZohoCategory} from '../services/sharedZohoConfigs';
 
 type SheetTarget={category:string;link:string;worksheet:string;headerRow?:number;statusColumn?:'STATUS DO PROCESSO'|'STATUS DO PROCESSO DE DISTRATO'};
 const CATEGORY_OPTIONS=['Distrato Unilateral','Distrato Bilateral','Acordo Jurídico'];
@@ -33,9 +34,23 @@ export function ZohoSheetPanel({tasks=[],stages=[],currentUserId}:{tasks?:Proces
  const [sharedError,setSharedError]=useState('');
  const [editDirty,setEditDirty]=useState(false);
  const [targetDirty,setTargetDirty]=useState(false);
+ // Referências síncronas: nenhum snapshot externo pode substituir um rascunho digitado.
+ const editDirtyRef=useRef(editDirty);
+ const targetDirtyRef=useRef(targetDirty);
+ const savingRef=useRef(false);
+ const activeCategoryRef=useRef(CATEGORY_OPTIONS[0]);
+ const sharedConfigsRef=useRef<ZohoSharedConfig[]>([]);
+ editDirtyRef.current=editDirty;
+ targetDirtyRef.current=targetDirty;
+ const markEditDirty=()=>{editDirtyRef.current=true;setEditDirty(true);};
+ const markTargetDirty=()=>{targetDirtyRef.current=true;setTargetDirty(true);};
+ const clearEditDirty=()=>{editDirtyRef.current=false;setEditDirty(false);};
+ const clearTargetDirty=()=>{targetDirtyRef.current=false;setTargetDirty(false);};
+
  const formCatalog=useFormCatalog();
  const [editSetting,setEditSetting]=useState<ZohoEditSetting>(()=>getZohoEditSetting(CATEGORY_OPTIONS[0]));
  const [activeCategory,setActiveCategory]=useState(CATEGORY_OPTIONS[0]);
+ activeCategoryRef.current=activeCategory;
  const [targetLink,setTargetLink]=useState(()=>readTargets().find(x=>x.category===CATEGORY_OPTIONS[0])?.link||'');
  const [targetWorksheet,setTargetWorksheet]=useState(()=>readTargets().find(x=>x.category===CATEGORY_OPTIONS[0])?.worksheet||'');
  const [worksheetChoices,setWorksheetChoices]=useState<string[]>([]);
@@ -52,34 +67,47 @@ export function ZohoSheetPanel({tasks=[],stages=[],currentUserId}:{tasks?:Proces
  const [message,setMessage]=useState('');
  useEffect(()=>watchSharedZohoConfigs(configs=>{
   try{
+   sharedConfigsRef.current=configs;
    cacheSharedZohoConfigs(configs);
    const loadedTargets=readTargets();
    setTargets(loadedTargets);
-   if(!targetDirty){
-    const linked=loadedTargets.find(item=>item.category===activeCategory);
+   // Usar apenas a categoria selecionada e nunca descartar campos em edição ou durante o salvamento.
+   const category=activeCategoryRef.current;
+   const selected=configs.find(config=>config.category===category);
+   if(!targetDirtyRef.current&&!savingRef.current){
+    const linked=loadedTargets.find(item=>item.category===category);
     setTargetLink(linked?.link||'');setTargetWorksheet(linked?.worksheet||'');
     setHeaderRow(linked?.headerRow||2);setStatusColumn(linked?.statusColumn||'STATUS DO PROCESSO');
    }
-   if(!editDirty)setEditSetting(getZohoEditSetting(activeCategory));
+   if(!editDirtyRef.current&&!savingRef.current)
+    setEditSetting(selected?.setting||getZohoEditSetting(category));
    setSharedError('');setSharedReady(true);
   }catch(e){setSharedError(e instanceof Error?e.message:'Falha ao carregar vínculos Zoho.');}
- },error=>{setSharedError('Falha ao carregar as configurações compartilhadas: '+error.message);}),[activeCategory,editDirty,targetDirty]);
+ },error=>{setSharedError('Falha ao carregar as configurações compartilhadas: '+error.message);}),[]);
  const selectCategory=(category:string)=>{
+  if(busy)return;
   if((editDirty||targetDirty)&&!window.confirm('Há configurações Zoho não salvas. Deseja mudar de categoria e descartar essas alterações?'))return;
+  activeCategoryRef.current=category;
   setActiveCategory(category);
-  setEditDirty(false);setTargetDirty(false);
-  setEditSetting(getZohoEditSetting(category));
-  const existing=targets.find(x=>x.category===category);
-  setTargetLink(existing?.link||'');setTargetWorksheet(existing?.worksheet||'');setWorksheetChoices([]);setHeaderRow(existing?.headerRow||2);setStatusColumn(existing?.statusColumn||'STATUS DO PROCESSO');setRetryTaskId('');
-  
+  clearEditDirty();clearTargetDirty();
+  const shared=sharedConfigsRef.current.find(config=>config.category===category);
+  setEditSetting(shared?.setting||getZohoEditSetting(category));
+  const existing=shared?.target||targets.find(x=>x.category===category);
+  setTargetLink(existing?.link||'');setTargetWorksheet(existing?.worksheet||'');setWorksheetChoices([]);
+  setHeaderRow(existing?.headerRow||2);setStatusColumn(existing?.statusColumn||'STATUS DO PROCESSO');setRetryTaskId('');
  };
+ const normalizedSetting=():ZohoEditSetting=>({
+  ...editSetting,category:activeCategory,
+  columns:Object.fromEntries(Object.entries(editSetting.columns)
+   .filter(([,column])=>Boolean(column?.trim()))
+   .map(([field,column])=>[field,column!.trim()]))
+ });
  const saveTarget=async()=>{
   if(!sharedReady||sharedError)return;
-  setBusy(true);
+  savingRef.current=true;setBusy(true);
   try{
-   extractZohoResourceId(targetLink);
-   if(status!=='connected')throw Error('Autorize a Zoho antes de validar o link. Depois o sistema verificará a conexão sozinho.');
    const resourceId=extractZohoResourceId(targetLink);
+   if(status!=='connected')throw Error('Autorize a Zoho antes de validar o link. Depois o sistema verificará a conexão sozinho.');
    const found=await listZohoWorksheets(resourceId);
    if(!found.worksheets.length)throw Error('Nenhuma aba identificada na planilha vinculada.');
    const previous=targets.find(item=>item.category===activeCategory&&item.link===targetLink.trim());
@@ -89,61 +117,75 @@ export function ZohoSheetPanel({tasks=[],stages=[],currentUserId}:{tasks?:Proces
      found.worksheets.length===1?found.worksheets[0]:candidates.length===1?candidates[0]:'';
    const selected=automatic||(found.worksheets.includes(targetWorksheet)?targetWorksheet:'');
    if(!selected){
-     setWorksheetChoices(found.worksheets);setTargetWorksheet('');
-     throw Error('Esta planilha possui várias abas possíveis. Selecione a aba correta para evitar associação de processos de outra categoria.');
+    setWorksheetChoices(found.worksheets);setTargetWorksheet('');
+    throw Error('Esta planilha possui várias abas possíveis. Selecione a aba correta para evitar associação de processos de outra categoria.');
    }
    setWorksheetChoices([]);
    let inspected:null|Awaited<ReturnType<typeof readZohoSheet>>=null;
    const rows=previous?.worksheet===selected?[previous.headerRow||2]:[1,2,3];
    for(const candidate of rows){
-     const current=await readZohoSheet(resourceId,selected,candidate);
-     if(current.columns?.some(column=>normalizeColumn(column)==='CHAVE')){inspected=current;break;}
+    const current=await readZohoSheet(resourceId,selected,candidate);
+    if(current.columns?.some(column=>normalizeColumn(column)==='CHAVE')){inspected=current;break;}
    }
    if(!inspected)throw Error('A aba escolhida não contém a coluna Chave nas primeiras três linhas de cabeçalho. Vínculo não confirmado.');
    const detectedHeaderRow=inspected.headerRow||rows[0];
    const statusOptions=(['STATUS DO PROCESSO','STATUS DO PROCESSO DE DISTRATO'] as const)
-     .filter(column=>inspected?.columns?.some(name=>normalizeColumn(name)===column));
+    .filter(column=>inspected?.columns?.some(name=>normalizeColumn(name)===column));
    if(!statusOptions.length)throw Error('Nenhuma coluna de status reconhecida nesta aba. Vínculo não confirmado.');
    const detectedStatusColumn=previous&&statusOptions.includes(previous.statusColumn||'STATUS DO PROCESSO')?
-     previous.statusColumn||'STATUS DO PROCESSO':statusOptions.length===1?statusOptions[0]:'STATUS DO PROCESSO';
+    previous.statusColumn||'STATUS DO PROCESSO':statusOptions.length===1?statusOptions[0]:'STATUS DO PROCESSO';
    const target={category:activeCategory,link:targetLink.trim(),worksheet:selected,headerRow:detectedHeaderRow,statusColumn:detectedStatusColumn};
-   await saveSharedZohoConfig({category:activeCategory as 'Distrato Unilateral'|'Distrato Bilateral'|'Acordo Jurídico',target,setting:getZohoEditSetting(activeCategory)},currentUserId);
+   const setting=normalizedSetting();
+   // Se os dois editores foram alterados, salvar ambos no mesmo documento.
+   // Se apenas o vínculo mudou, preservar o mapeamento remoto mais recente.
+   const persistedSetting=editDirty
+    ?(await saveSharedZohoConfig({category:activeCategory as ZohoCategory,target,setting},currentUserId),setting)
+    :await saveSharedZohoTarget(activeCategory as ZohoCategory,target,currentUserId,setting);
+   saveZohoEditSetting(persistedSetting);
+   setEditSetting(persistedSetting);
    const next=[...targets.filter(x=>x.category!==activeCategory),target];
    localStorage.setItem(TARGETS_KEY,JSON.stringify(next));setTargets(next);
-   setTargetDirty(false);setTargetWorksheet(target.worksheet);setHeaderRow(target.headerRow);setStatusColumn(target.statusColumn);
-   setError('');setMessage('Vínculo de '+activeCategory+' confirmado no Firestore e disponível para outros dispositivos autorizados.');
-  }catch(e){setError(e instanceof Error?e.message:'Não foi possível salvar o vínculo compartilhado.');}
-  finally{setBusy(false);}
+   clearEditDirty();clearTargetDirty();
+   setTargetWorksheet(target.worksheet);setHeaderRow(target.headerRow);setStatusColumn(target.statusColumn);
+   setError('');setMessage('Vínculo e configurações preservados no Firestore para '+activeCategory+'. Os campos permanecerão ao trocar de aba.');
+  }catch(e){setError(e instanceof Error?e.message:'Não foi possível salvar o vínculo compartilhado. Os dados digitados foram preservados.');}
+  finally{savingRef.current=false;setBusy(false);}
  };
  const saveEditSettings=async()=>{
   if(!sharedReady||sharedError)return;
-  setBusy(true);
+  // Se o link também mudou, confirmar tudo junto; nunca trocar o link digitado pelo cache.
+  if(targetDirty){await saveTarget();return;}
+  savingRef.current=true;setBusy(true);
   try{
-   // Salvar mapeamentos não depende da disponibilidade atual do OAuth ou da planilha.
-   // A transmissão ainda exige vínculo, autenticação e Chave exclusiva na Zoho.
-   const invalid=Object.values(editSetting.columns).find(name=>name&&!permittedZohoColumn(name));
+   const setting=normalizedSetting();
+   const invalid=Object.values(setting.columns).find(name=>name&&!permittedZohoColumn(name));
    if(invalid)throw Error('A coluna '+invalid+' é protegida ou inválida.');
-   const setting={...editSetting,category:activeCategory,
-    columns:Object.fromEntries(Object.entries(editSetting.columns).filter(([,column])=>Boolean(column?.trim())).map(([field,column])=>[field,column!.trim()]))};
-   const savedTarget=targets.find(x=>x.category===activeCategory);
-   const target=savedTarget?{...savedTarget,headerRow:savedTarget.headerRow||2,statusColumn:savedTarget.statusColumn||'STATUS DO PROCESSO'}:null;
-   await saveSharedZohoConfig({category:activeCategory as 'Distrato Unilateral'|'Distrato Bilateral'|'Acordo Jurídico',target,setting},currentUserId);
-   saveZohoEditSetting(setting);setEditSetting(setting);setEditDirty(false);
-   setError('');setMessage('Mapeamento de '+activeCategory+' confirmado no Firestore.'+(editSetting.enabled&&(!target||status!=='connected')?' Sincronização configurada, porém pendente de vínculo e/ou autorização OAuth. Nenhum envio foi iniciado.':' Conexões OAuth permanecem individuais.'));
-  }catch(e){setError(e instanceof Error?e.message:'Não foi possível salvar a configuração compartilhada.');}
-  finally{setBusy(false);}
+   const savedTarget=await saveSharedZohoMapping(activeCategory as ZohoCategory,setting,currentUserId);
+   saveZohoEditSetting(setting);
+   setEditSetting(setting);
+   clearEditDirty();
+   const updatedTargets=targets.filter(x=>x.category!==activeCategory);
+   if(savedTarget)updatedTargets.push(savedTarget);
+   localStorage.setItem(TARGETS_KEY,JSON.stringify(updatedTargets));
+   setTargets(updatedTargets);
+   setError('');setMessage('Mapeamento de '+activeCategory+' confirmado no Firestore. '+(setting.enabled&&(!savedTarget||status!=='connected')?'Sincronização pendente de vínculo e/ou OAuth.':'Os dados foram preservados.'));
+  }catch(e){setError(e instanceof Error?e.message:'Não foi possível salvar a configuração. Os campos digitados continuam disponíveis.');}
+  finally{savingRef.current=false;setBusy(false);}
  };
  const removeTarget=async()=>{
   if(!sharedReady||sharedError)return;
-  setBusy(true);
+  if(editDirty){setError('Salve primeiro o mapeamento pendente. Remover o vínculo não deve descartar alterações digitadas.');return;}
+  savingRef.current=true;setBusy(true);
   try{
-   await saveSharedZohoConfig({category:activeCategory as 'Distrato Unilateral'|'Distrato Bilateral'|'Acordo Jurídico',target:null,setting:getZohoEditSetting(activeCategory)},currentUserId);
+   const persistedSetting=await saveSharedZohoTarget(activeCategory as ZohoCategory,null,currentUserId,normalizedSetting());
+   saveZohoEditSetting(persistedSetting);setEditSetting(persistedSetting);
    const next=targets.filter(x=>x.category!==activeCategory);
    localStorage.setItem(TARGETS_KEY,JSON.stringify(next));setTargets(next);
-   setTargetDirty(false);setTargetLink('');setTargetWorksheet('');setWorksheetChoices([]);setHeaderRow(2);setStatusColumn('STATUS DO PROCESSO');
-   setError('');setMessage('Vínculo compartilhado removido. Nenhuma linha Zoho foi excluída.');
+   clearTargetDirty();setTargetLink('');setTargetWorksheet('');setWorksheetChoices([]);
+   setHeaderRow(2);setStatusColumn('STATUS DO PROCESSO');
+   setError('');setMessage('Vínculo removido. Os mapeamentos cadastrados permanecem salvos no Firestore; nenhuma linha Zoho foi excluída.');
   }catch(e){setError(e instanceof Error?e.message:'Não foi possível remover o vínculo compartilhado.');}
-  finally{setBusy(false);}
+  finally{savingRef.current=false;setBusy(false);}
  };
  const columns=useMemo(()=>{if(!data)return [];const keys=data.columns?.length?data.columns:Array.from(new Set(data.records.flatMap(x=>Object.keys(x))));const requested=columnOrder.split(',').map(v=>v.trim()).filter(Boolean);const picked=new Set<string>();const prioritized=requested.map(name=>keys.find(key=>normalizeColumn(key)===normalizeColumn(name))).filter((key):key is string=>Boolean(key)).filter(key=>{if(picked.has(key))return false;picked.add(key);return true;});const ordered=[...prioritized,...keys.filter(key=>!picked.has(key))];return ordered.filter(x=>x.toLowerCase().includes(columnFilter.toLowerCase()));},[data,columnFilter,columnOrder]);
  const shownRows=useMemo(()=>data?.records.slice(previewPage*50,(previewPage+1)*50)||[],[data,previewPage]);
@@ -282,17 +324,17 @@ export function ZohoSheetPanel({tasks=[],stages=[],currentUserId}:{tasks?:Proces
    <h3 className="text-sm font-bold text-indigo-950">Planilhas por tipo de processo</h3>
    <p className="text-xs text-slate-700">Salve somente o link da planilha. O sistema identifica a aba e seus cabeçalhos, e a vinculação será compartilhada pelo Firestore. Nenhum dado é alterado pela conexão.</p>
    <label className="block text-sm font-semibold text-slate-800">Tipo de processo
-    <select value={activeCategory} onChange={e=>selectCategory(e.target.value)} className="mt-1 w-full rounded-lg border border-slate-300 bg-white p-2 text-sm">
+    <select value={activeCategory} disabled={busy} onChange={e=>selectCategory(e.target.value)} className="mt-1 w-full rounded-lg border border-slate-300 bg-white p-2 text-sm">
      {CATEGORY_OPTIONS.map(cat=><option key={cat} value={cat}>{cat}</option>)}
     </select>
    </label>
    <label className="block text-sm font-semibold text-slate-800">Link da planilha Zoho
-    <input value={targetLink} onChange={e=>{setTargetDirty(true);setTargetLink(e.target.value);setTargetWorksheet('');setWorksheetChoices([]);}}
+    <input value={targetLink} onChange={e=>{markTargetDirty();setTargetLink(e.target.value);setTargetWorksheet('');setWorksheetChoices([]);}}
       placeholder="https://sheet.zoho.com/sheet/open/..." className="mt-1 w-full rounded-lg border border-slate-300 bg-white p-2 text-sm"/>
     <span className="mt-1 block text-xs font-normal text-slate-600">Abas, cabeçalhos e coluna da etapa são identificados automaticamente pelo link. A primeira autorização Zoho exige sua confirmação.</span>
    </label>
    {worksheetChoices.length>1&&<label className="block text-sm font-semibold text-amber-900">Várias abas encontradas: escolha a correspondente a {activeCategory}
-     <select value={targetWorksheet} onChange={e=>{setTargetDirty(true);setTargetWorksheet(e.target.value);}}
+     <select value={targetWorksheet} onChange={e=>{markTargetDirty();setTargetWorksheet(e.target.value);}}
       className="mt-1 w-full rounded-lg border border-amber-400 bg-white p-2 text-sm">
       <option value="">Selecione a aba correta</option>
       {worksheetChoices.map(name=><option value={name} key={name}>{name}</option>)}
@@ -321,9 +363,9 @@ export function ZohoSheetPanel({tasks=[],stages=[],currentUserId}:{tasks?:Proces
      <h4 className="font-bold text-base">Sincronização automática de alterações — Sistema Corrente</h4>
      <p className="text-xs leading-5">Ao salvar qualquer alteração de processo, o FLOWTASK localiza a linha por <strong>Chave = Obra + Venda</strong> e escreve apenas os campos que você mapear aqui, depois que o Firestore confirmar o salvamento. A mudança de etapa também é sincronizada na coluna de status configurada. Nunca substitui linhas inteiras nem cria novas vendas.</p>
     </div>
-    {(editDirty||targetDirty)&&<p role="status" className="rounded border border-amber-300 bg-amber-50 p-2 text-xs font-semibold text-amber-950">Alterações não salvas. Clique em Salvar vínculo ou Salvar configuração de sincronização para confirmar no Firestore.</p>}
+    {(editDirty||targetDirty)&&<p role="status" className="rounded border border-amber-300 bg-amber-50 p-2 text-xs font-semibold text-amber-950">Alterações não salvas. Use Salvar vínculo ou Salvar configuração de sincronização; as informações serão gravadas juntas quando ambos tiverem mudanças.</p>}
     <label className="inline-flex items-center gap-2 text-sm font-bold">
-     <input type="checkbox" checked={editSetting.enabled} onChange={e=>{setEditDirty(true);setEditSetting(prev=>({...prev,enabled:e.target.checked}));}}/>
+     <input type="checkbox" checked={editSetting.enabled} onChange={e=>{markEditDirty();setEditSetting(prev=>({...prev,enabled:e.target.checked}));}}/>
      Ativar edição automática na Zoho para {activeCategory}
     </label>
     <p className="text-xs">Preencha os nomes <strong>exatos</strong> das colunas da planilha ou escolha uma coluna vista na prévia. Campos não mapeados nunca serão alterados. Colunas de identidade (Chave, Venda, Obra), dados pessoais e valores financeiros ficam protegidos até existir uma regra própria.</p>
@@ -336,7 +378,7 @@ export function ZohoSheetPanel({tasks=[],stages=[],currentUserId}:{tasks?:Proces
         ] as [EditableProcessField,string][]).map(([field,label])=><label key={field} className="text-xs font-semibold">
        {label} <span className="font-normal opacity-70">→ coluna Zoho</span>
        <input aria-label={'Coluna Zoho de '+label} list="zoho-editable-columns" value={editSetting.columns[field]||''}
-        onChange={e=>{setEditDirty(true);setEditSetting(prev=>({...prev,columns:{...prev.columns,[field]:e.target.value}}));}}
+        onChange={e=>{markEditDirty();setEditSetting(prev=>({...prev,columns:{...prev.columns,[field]:e.target.value}}));}}
         placeholder="Não sincronizar" maxLength={110}
         className="mt-1 block w-full rounded-lg border border-teal-300 bg-white p-2 text-sm text-slate-950"/>
       </label>)}
@@ -348,7 +390,7 @@ export function ZohoSheetPanel({tasks=[],stages=[],currentUserId}:{tasks?:Proces
        {(Object.entries(ZOHO_FINANCIAL_FIELDS) as [keyof typeof ZOHO_FINANCIAL_FIELDS,string][]).map(([field,label])=><label key={field} className="font-semibold">
         {label} <span className="font-normal">→ coluna Zoho</span>
         <input aria-label={'Coluna Zoho de '+label} list="zoho-all-columns" value={editSetting.financialColumns?.[field]||''}
-         onChange={e=>{setEditDirty(true);setEditSetting(prev=>({...prev,financialColumns:{...prev.financialColumns,[field]:e.target.value}}));}}
+         onChange={e=>{markEditDirty();setEditSetting(prev=>({...prev,financialColumns:{...prev.financialColumns,[field]:e.target.value}}));}}
          placeholder="Sem correspondência" maxLength={110}
          className="mt-1 block w-full rounded-lg border border-amber-400 bg-white p-2 text-sm text-slate-950"/>
        </label>)}
