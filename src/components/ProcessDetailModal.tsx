@@ -96,7 +96,6 @@ import {downloadProcessDiagnosticLog} from '../utils/processDiagnosticLog';
 import {collectFormCharges,exportAdministrativeCostsFormPDF} from '../utils/administrativeCostsFormPdf';
 import { ProcessOverviewTab } from './ProcessOverviewTab';
 import {resolveProcessPriority} from '../utils/processPriority';
-import {canEditProcess} from '../services/accessPolicy';
 import { ProcessClientTab } from './ProcessClientTab';
 import { ProcessCustomFields } from './ProcessCustomFields';
 import {pendingsWithSavedReview,synchronizeReviewPendings,resolveReviewPendingInConference} from '../utils/reviewPendings';
@@ -1031,7 +1030,7 @@ export const ProcessDetailModal: React.FC<ProcessDetailModalProps> = ({
   const priorityBadge = PRIORITY_BADGES[priorityResult.level];
   const priorityExplanation = `${priorityResult.overridden?'Prioridade manual':'Prioridade automática'}: ${priorityBadge.label}. ${priorityResult.reason}`;
   const handlePriorityOverrideChange = (choice:string)=>{
-    if(!canEditProcess(currentUser))return;
+    if(!canEditAdmin)return;
     const priorityOverride:Priority|undefined=choice==='automatic'?undefined:choice as Priority;
     if(priorityOverride===task.priorityOverride)return;
     const updated={...task,priorityOverride};
@@ -1270,7 +1269,7 @@ export const ProcessDetailModal: React.FC<ProcessDetailModalProps> = ({
                   aria-label="Editar prioridade do processo"
                   value={task.priorityOverride||'automatic'}
                   onChange={event=>handlePriorityOverrideChange(event.target.value)}
-                  disabled={!canEditProcess(currentUser)}
+                  disabled={!canEditAdmin}
                   title={priorityExplanation}
                   className="min-w-0 max-w-full rounded-lg border border-slate-300 bg-white px-2 py-1 text-xs font-bold text-slate-950 disabled:cursor-not-allowed disabled:opacity-60"
                 >
