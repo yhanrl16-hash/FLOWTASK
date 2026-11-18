@@ -44,7 +44,7 @@ export function getReviewRequirements(
       id:pendingId('block',block.code),
       description:'Revisão — Bloqueio: '+block.label,
       // Bloqueio identificado continua pendente, mesmo depois de verificado.
-      done:resolved.has(pendingId('block',block.code))||Boolean(block.checked&&block.status!=='bloqueado'),
+      done:resolved.has(pendingId('block',block.code))||Boolean(block.checked&&block.status==='liberado'),
       waived:Boolean(block.notApplicable),
       notes:block.notes,
     })),
