@@ -2,6 +2,7 @@ import React from 'react';
 import {paymentSourceTab,revenueSourceSection} from '../utils/financialSourceNavigation';
 import type {FinancialSourceTab,AdminFinancialSection} from '../utils/financialSourceNavigation';
 import {buildFinancialSummary,FinancialSummarySource,FINANCIAL_SUMMARY_RULES} from '../utils/financialSummary';
+import {auditRefundOrigin} from '../utils/financialSourceReconciliation';
 import {formatBRL} from '../utils/processCalculations';
 import {NewBadge} from './NewBadge';
 import {refundCostAlert} from '../utils/refundCostAlert';
@@ -76,6 +77,7 @@ export function FinancialSummary({source,paymentAllocations,onPaymentAllocations
  const baseOrigin:FinancialSourceTab=source.category==='Acordo Jurídico'?'acordo':
   typeof source.adminCancellationData?.refundBaseAmount==='number'?'admin':'distrato';
  const summary=buildFinancialSummary(source);
+  const sourceDifference=auditRefundOrigin(source);
  const iptuStatus=administrativeChargeSummary(source.adminCancellationData||{});
  const allocations=resolvePaymentAllocations({...source,paymentAllocations:paymentAllocations??source.paymentAllocations});
  const imported=summary.importedFinancials;
@@ -92,6 +94,16 @@ export function FinancialSummary({source,paymentAllocations,onPaymentAllocations
  const costAlert=refundCostAlert(summary);
  const visibleRevenueGroups=summary.revenueGroups.filter(g=>Math.round(g.amount*100)!==0);
  return <section className="space-y-4 rounded-xl border border-blue-200 bg-white p-4 shadow-sm" aria-label="Resumo final de receitas e provisionado"><h3 className="text-base font-bold text-blue-950">Resumo final de receitas e restituição<NewBadge feature="revenue-provisioned-summary-v1" label="Resumo por receita e provisionado"/></h3>
+  {sourceDifference&&<div role="alert" className="rounded-lg border-2 border-amber-400 bg-amber-50 p-3 text-sm text-amber-950">
+    <p className="font-bold">Divergência entre Tela de Distrato e cálculo financeiro. Conferir antes de autorizar pagamento.</p>
+    <p className="mt-1">Provisionado informado no distrato: <strong>{formatBRL(sourceDifference.sourceProvisioned)}</strong>.
+      Cálculo administrativo atual: <strong>{formatBRL(sourceDifference.calculatedProvisioned)}</strong>.
+      Diferença: <strong>{formatBRL(Math.abs(sourceDifference.difference))}</strong>.</p>
+    {sourceDifference.missingOriginalIptu&&<p className="mt-1 font-semibold">
+      IPTU registrado no distrato: {formatBRL(sourceDifference.originalIptu)}, porém a 1ª parcela do cálculo atual não contém IPTU.
+      O valor original não foi apagado nem abatido automaticamente.
+    </p>}
+  </div>
  {iptuStatus.unverifiedLegacyIptu&&<div role="alert" className="rounded-lg border border-amber-300 bg-amber-50 p-3 text-xs text-amber-950">
   IPTU histórico de {formatBRL(iptuStatus.legacyIptuAmount)} ainda sem discriminação e não confirmado. Não está incluído nos encargos calculados; confira em Cancelamento ADM.
  </div>}
