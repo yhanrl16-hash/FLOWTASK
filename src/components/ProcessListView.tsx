@@ -302,7 +302,7 @@ export const ProcessListView: React.FC<ProcessListViewProps> = ({
   const summaryVisible=enableArchiveSummary?filterArchiveSummaryProcesses(filteredTasks,stages):filteredTasks;
   const summarySelected=enableArchiveSummary?filterArchiveSummaryProcesses(visibleSelection,stages):visibleSelection;
   const generateTextSummary=(rows:ProcessTask[])=>enableArchiveSummary
-    ?generateArchiveProcessesSummary(rows,stages):generateApprovalProcessesSummary(rows);
+    ?generateArchiveProcessesSummary(rows,stages):generateApprovalProcessesSummary(rows,stages,now);
   const generateArchiveReport=(scope:ArchiveReportScope)=>{
     const candidates=scope==='selected'?visibleSelection:filteredTasks;
     if(!candidates.length){setArchiveReportStatus('Nenhum processo disponível para o relatório.');return;}
