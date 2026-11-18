@@ -147,7 +147,7 @@ export function FinancialSummary({source,paymentAllocations,onPaymentAllocations
      <td className="p-2 font-bold">Última parcela — PROVISIONADO do cliente
       {summary.finalDueDate&&<span className="mt-1 block text-[11px] font-normal">Vencimento: {summary.finalDueDate.split('-').reverse().join('/')}</span>}
      </td>
-     <PaymentCells id="provisioned" label="última parcela — Provisionado" allocations={allocations} onChange={onPaymentAllocationsChange}/>
+     <PaymentCells id="provisioned" label="última parcela — Provisionado" allocations={allocations} calculatedAmount={summary.provisioned} onChange={onPaymentAllocationsChange}/>
      <td className="p-2 text-right whitespace-nowrap text-xl font-extrabold">
       <output aria-label="Provisionado final">{amountLink(summary.provisioned,'Provisionado final','admin','comentario')}</output>
      </td>
