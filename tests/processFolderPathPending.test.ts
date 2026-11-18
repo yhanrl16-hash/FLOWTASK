@@ -47,12 +47,19 @@ assert.equal(removed.pendings[0].id,id);
 assert.equal(folder(removed).pendings.length,1);
 assert.equal(savedProcessFolderPath(removed),'',
  'Campo oficial vazio não pode ser compensado por comentário antigo');
-const withStaleComment=base({
+const withLegacyComment=base({
  customFields:{[PROCESS_FOLDER_PATH_KEY]:''},
- comments:[{content:'Caminho do processo: \\\\servidor\\Antigo'}] as ProcessTask['comments'],
+ comments:[{content:'Caminho do processo: \\servidor\Antigo'}] as ProcessTask['comments'],
 });
-assert.equal(savedProcessFolderPath(withStaleComment),'');
-assert.equal(folder(withStaleComment).pendings[0].status,'pendente');
+assert.equal(savedProcessFolderPath(withLegacyComment),'\\\\servidor\\Antigo'.replaceAll('\\\\','\\'),
+ 'Comentário de pasta salva é aceito mesmo com campo cadastral legado vazio');
+assert.equal(folder(withLegacyComment).pendings.length,0);
+const clearedComment=base({
+ customFields:{[PROCESS_FOLDER_PATH_KEY]:''},
+ comments:[{content:'Caminho do processo: '}] as ProcessTask['comments'],
+});
+assert.equal(savedProcessFolderPath(clearedComment),'');
+assert.equal(folder(clearedComment).pendings[0].status,'pendente');
 
 for(const placeholder of ['Não cadastrado','N/A','-','  PENDENTE  ']){
  const fake=base({customFields:{[PROCESS_FOLDER_PATH_KEY]:placeholder}});
