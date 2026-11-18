@@ -112,8 +112,9 @@ export function FinancialSummary({source,paymentAllocations,onPaymentAllocations
   <h3 className="font-bold text-blue-950">Valores informados no CSV</h3>
   <p className="text-xs text-slate-600">Importação sem recálculo. Campos ausentes não representam zero. Ao alterar os campos financeiros, o resumo passa a usar as regras do sistema.</p>
   <table className="w-full text-sm"><tbody>{[['Valor do distrato',imported.distrato],['Total das custas informado',imported.costs],['Provisionado informado (original CSV)',imported.provisioned],['Provisionado calculado (mínimo zero)',imported.provisioned===undefined?undefined:summary.provisioned]].map(([label,value])=><tr key={String(label)} className="border-b"><th className="p-2 text-left">{label}</th><td className="p-2 text-right"> {typeof value==='number'?amountLink(value,String(label),'admin','todos'):label==='Provisionado informado (original CSV)'?(imported.provisionedStatus||'Não informado'):'Não informado'}</td></tr>)}</tbody></table>
-  {(onPaymentAllocationsChange||Object.values(allocations).some(record=>record.paymentDate||record.paymentProcessNumber))&&<div className="overflow-x-auto"><table aria-label="Referências de pagamento dos valores importados" className="w-full min-w-[520px] text-xs"><thead><tr className="bg-slate-100 text-left"><th className="p-2">Pagamento</th><th className="p-2">Valor (R$)</th><th className="p-2">Data prevista</th><th className="p-2">Processo de pagamento</th><th className="p-2">Agendamento</th></tr></thead><tbody>{[{id:'iptu' as const,label:'1ª parcela — IPTU',charge:summary.allocationRows[0]?.amount||0},{id:'costs' as const,label:'2ª parcela — Custas',charge:summary.allocationRows[1]?.amount||0},{id:'provisioned' as const,label:'Provisionado',charge:summary.provisioned}].filter(entry=>entry.id==='provisioned'||Math.round(entry.charge*100)!==0||Boolean(typeof allocations[entry.id]?.amount==='number'||allocations[entry.id]?.paymentDate||allocations[entry.id]?.paymentProcessNumber)).map(entry=><tr key={entry.id} className="border-b"><td className="p-2">{entry.label}</td><PaymentCells id={entry.id} label={entry.label} allocations={allocations} onChange={onPaymentAllocationsChange}/></tr>)}</tbody></table></div>}
+  {(onPaymentAllocationsChange||Object.values(allocations).some(record=>record.paymentDate||record.paymentProcessNumber))&&<div className="overflow-x-auto"><table aria-label="Referências de pagamento dos valores importados" className="w-full min-w-[520px] text-xs"><thead><tr className="bg-slate-100 text-left"><th className="p-2">Pagamento</th><th className="p-2">Valor (R$)</th><th className="p-2">Data prevista</th><th className="p-2">Processo de pagamento</th><th className="p-2">Agendamento</th></tr></thead><tbody>{[{id:'iptu' as const,label:'1ª parcela — IPTU',charge:summary.allocationRows[0]?.amount||0},{id:'costs' as const,label:'2ª parcela — Custas',charge:summary.allocationRows[1]?.amount||0},{id:'provisioned' as const,label:'Provisionado',charge:summary.provisioned}].map(entry=><tr key={entry.id} className="border-b"><td className="p-2">{entry.label}</td><PaymentCells id={entry.id} label={entry.label} allocations={allocations} onChange={onPaymentAllocationsChange}/></tr>)}</tbody></table></div>}
 
+  {installmentTable}
  </section>;
  const costAlert=refundCostAlert(summary);
  const visibleRevenueGroups=summary.revenueGroups.filter(g=>Math.round(g.amount*100)!==0);
@@ -151,7 +152,7 @@ export function FinancialSummary({source,paymentAllocations,onPaymentAllocations
     </tr>
    </thead>
    <tbody>
-    {summary.allocationRows.slice(0,2).filter(item=>{const id=item.number===1?'iptu':'costs';return Math.round(item.amount*100)!==0||typeof allocations[id]?.amount==='number'||Boolean(allocations[id]?.paymentDate||allocations[id]?.paymentProcessNumber);}).map(item=>{
+    {summary.allocationRows.slice(0,2).map(item=>{
      const id:PaymentAllocationKey=item.number===1?'iptu':'costs';
      const label=item.number===1?'1ª parcela — IPTU':'2ª parcela — Custas';
      return <tr key={item.number} className="border-b border-slate-100">
@@ -164,7 +165,7 @@ export function FinancialSummary({source,paymentAllocations,onPaymentAllocations
      <td colSpan={5} className="p-2">Já abatido na base — não descontar novamente</td>
      <td className="p-2 text-right whitespace-nowrap">− {amountLink(summary.chargesAlreadyIncluded,'Custas já incluídas','admin','iptu_calculos')}</td>
     </tr>}
-    {summary.installments.filter(p=>Math.round(p.amount*100)!==0).map((p,i)=><tr key={p.id||i} className="border-b border-slate-100">
+    {summary.installments.map((p,i)=><tr key={p.id||i} className="border-b border-slate-100">
      <td className="p-2">{p.installment||`Parcela ${i+1}`}{p.includedInCharges&&<span className="block text-[10px]">Já incluída no IPTU/custas — não abate novamente</span>}</td>
      <td colSpan={4} className="p-2">{p.dueDate?'Vencimento: '+p.dueDate.split('-').reverse().join('/'):''}</td>
      <td className="p-2 text-right whitespace-nowrap">{formatBRL(p.amount)}</td>
@@ -191,6 +192,7 @@ export function FinancialSummary({source,paymentAllocations,onPaymentAllocations
    </tfoot>
   </table>
  </div>
+ {installmentTable}
  {onPaymentAllocationsChange&&<p className="text-[11px] text-slate-600">Preencha a data, clique em Confirmar agendamento na parcela e depois salve o processo no botão principal. Alterações posteriores exigem nova confirmação. Agendar não confirma quitação nem altera o cálculo financeiro.</p>}
  {summary.accountingBalance<0&&<p role="status" className="text-xs text-slate-600">Provisionado limitado a R$ 0,00 porque os abatimentos superam a base disponível. A diferença permanece separada para conferência contábil.</p>}
  <p className="text-xs text-slate-600">{FINANCIAL_SUMMARY_RULES.find(r=>r.id==='provisioned')?.formula} Consulte a memória completa em Regras e Cálculos.</p>
