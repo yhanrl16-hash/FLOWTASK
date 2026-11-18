@@ -82,9 +82,16 @@ export function FinancialSummary({source,paymentAllocations,onPaymentAllocations
  const iptuStatus=administrativeChargeSummary(source.adminCancellationData||{});
  const allocations=resolvePaymentAllocations({...source,paymentAllocations:paymentAllocations??source.paymentAllocations});
  const imported=summary.importedFinancials;
+ // O CSV pode conter a quantidade real quando o cadastro ADM continua em 0.
+ // Nunca supor quantidade a partir do valor da restituição.
+ const importedCountText=(source.customFields?.['Nº DE PARCELAS']||'').trim();
+ const importedCount=/^[1-9]\d*$/.test(importedCountText)?Number(importedCountText):undefined;
+ const registeredCount=source.adminCancellationData?.refundInstallmentsCount;
+ const usesImportedCount=!(typeof registeredCount==='number'&&registeredCount>0)&&
+  typeof importedCount==='number'&&importedCount>0;
  const installmentBreakdown=buildRefundInstallmentBreakdown({
   provisioned:summary.provisioned,
-  count:source.adminCancellationData?.refundInstallmentsCount,
+  count:usesImportedCount?importedCount:registeredCount,
   amountPerInstallment:source.adminCancellationData?.refundInstallmentAmount,
   firstDueDate:source.adminCancellationData?.refundFirstDueDate,
   finalDueDate:source.adminCancellationData?.refundFinalDueDate,
@@ -94,6 +101,7 @@ export function FinancialSummary({source,paymentAllocations,onPaymentAllocations
   (installmentBreakdown.rows.length>0||installmentBreakdown.warning)
   ?<div className="overflow-x-auto rounded-lg border border-slate-200 p-3">
    <h4 className="mb-2 text-xs font-bold text-slate-900">Parcelamento da restituição — valores calculados</h4>
+   {usesImportedCount&&<p className="mb-2 text-xs text-amber-800">Quantidade de parcelas informada na planilha: conferir a programação antes do pagamento.</p>}
    {installmentBreakdown.warning&&<p role="alert" className="mb-2 text-xs font-semibold text-amber-800">{installmentBreakdown.warning}</p>}
    {installmentBreakdown.rows.length>0&&<table aria-label="Todas as parcelas de restituição" className="w-full min-w-[360px] text-xs">
     <thead><tr className="bg-slate-100 text-left"><th className="p-2">Parcela</th><th className="p-2">Vencimento informado</th><th className="p-2 text-right">Valor calculado</th></tr></thead>
