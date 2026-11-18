@@ -33,7 +33,9 @@ function asSystemNote(
   const title=ready?'Processos prontos para aprovação':'Processos em conferência';
   const heading=ready?'RESUMO DOS PROCESSOS AGUARDANDO APROVAÇÃO':
     'RESUMO DOS PROCESSOS EM CONFERÊNCIA — AGUARDANDO APROVAÇÃO';
-  const generated=generateApprovalProcessesSummary(tasks);
+  const generated=generateApprovalProcessesSummary(tasks,[],new Date(),{
+    includeForwardingPending:false,excludeRecorded:false,
+  });
   return {
     id:ready?'system-approvals-ready':'system-approvals-conference',
     kind,systemGenerated:true,title,count:new Set(tasks.map(task=>task.id)).size,
