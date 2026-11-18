@@ -43,8 +43,8 @@ assert.equal(get('review-pending:block:11')?.done,false,
  'Bloqueio ativo verificado continua pendente de providências, nunca liberado automaticamente');
 assert.equal(get('review-pending:block:05')?.done,true,
  'Bloqueio com status liberado e marcado fica concluído');
-assert.equal(get('review-pending:block:06')?.done,true,
- 'Manter lógica de pendências legada quando verificado sem indicação de bloqueio ativo');
+assert.equal(get('review-pending:block:06')?.done,false,
+ 'Consulta marcada sem resultado explícito não pode concluir uma pendência de bloqueio');
 
 const existing:PendingItem[]=[{
  id:'review-pending:doc:doc-10',
