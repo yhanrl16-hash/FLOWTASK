@@ -1,4 +1,5 @@
-import type {ProcessTask} from '../types';
+import type {ProcessTask,Stage} from '../types';
+import {resolveProcessPriority} from './processPriority';
 export const PROCESS_ORDER_OPTIONS = [
  ['original','Ordem atual'],['newest','Mais recentes primeiro'],['oldest','Mais antigos primeiro'],
  ['name_asc','Nome: A → Z'],['name_desc','Nome: Z → A'],
@@ -8,7 +9,7 @@ export const PROCESS_ORDER_OPTIONS = [
 export type ProcessOrder = typeof PROCESS_ORDER_OPTIONS[number][0];
 const collator = new Intl.Collator('pt-BR',{numeric:true,sensitivity:'base'});
 /** Returns a copy; sorting never changes shared records or the source array. */
-export function orderProcesses(tasks:ProcessTask[],order:ProcessOrder):ProcessTask[]{
+export function orderProcesses(tasks:ProcessTask[],order:ProcessOrder,stages:Stage[]=[],now:Date=new Date()):ProcessTask[]{
  const result=[...tasks];
  if(order==='original')return result;
  const priority:Record<string,number>={urgente:0,alta:1,normal:2,baixa:3};
@@ -19,7 +20,12 @@ export function orderProcesses(tasks:ProcessTask[],order:ProcessOrder):ProcessTa
    if(x===null||y===null)return x===y?0:x===null?1:-1;
    return order==='newest'?y-x:x-y;
   }
-  if(order==='priority')return (priority[a.priority]??4)-(priority[b.priority]??4);
+  if(order==='priority'){
+    // Registros parciais usados por integrações antigas mantêm o valor legado.
+    const aLevel=a.category&&a.currentStageId?resolveProcessPriority(a,stages,now).level:a.priority;
+    const bLevel=b.category&&b.currentStageId?resolveProcessPriority(b,stages,now).level:b.priority;
+    return (priority[aLevel]??4)-(priority[bLevel]??4);
+   }
   const number=order.startsWith('number');
   const x=(number?a.processNumber:a.taskName)||'',y=(number?b.processNumber:b.taskName)||'';
   if(!x||!y)return x===y?0:!x?1:-1;
