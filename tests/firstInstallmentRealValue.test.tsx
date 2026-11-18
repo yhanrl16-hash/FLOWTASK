@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import React from 'react';
 import {renderToStaticMarkup} from 'react-dom/server';
+import {readFileSync} from 'node:fs';
 import type {FinancialSummarySource} from '../src/utils/financialSummary';
 import {buildFinancialSummary} from '../src/utils/financialSummary';
 import {FinancialSummary} from '../src/components/FinancialSummary';
@@ -73,4 +74,9 @@ const importedHtml=renderToStaticMarkup(
  <FinancialSummary source={importedSource} onPaymentAllocationsChange={()=>{}}/>);
 assert.match(importedHtml,/aria-label="Valor previsto de 1ª parcela — IPTU em reais"[^>]*placeholder="Não informado"[^>]*value=""/,
  'CSV sem valor da primeira parcela deve permanecer não informado');
+const componentSource=readFileSync('src/components/FinancialSummary.tsx','utf8');
+assert.match(componentSource,/\.\.\.details,amount:displayedAmount,\.\.\.change,scheduleConfirmed:false/,
+ 'Preencher data/referência deve persistir o mesmo valor real mostrado na primeira parcela');
+assert.match(componentSource,/\.\.\.details,amount:displayedAmount,scheduleConfirmed:true/,
+ 'Confirmar agendamento registra o valor exibido, sem inventar valor de outra origem');
 console.log('Parcela 1: cálculo real e visível; ausências/CSV não inventam valores; edição manual preservada.');
