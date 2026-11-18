@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import {renderToStaticMarkup} from 'react-dom/server';
+import {readFileSync} from 'node:fs';
 import React from 'react';
 import type {ProcessTask} from '../src/types';
 import {buildRefundInstallmentBreakdown} from '../src/utils/refundInstallmentsSchedule';
@@ -98,9 +99,7 @@ assert.doesNotMatch(comment,/PROVISIONADO:.*(?:DIVERGE|CONFERIR)/,
  'Avisos de auditoria não pertencem à linha de resultado financeiro');
 assert.doesNotMatch(comment,/^PROVISIONADO: R\$ 1\.445,73$/m,
  'Não substituir resultado pelo valor antigo importado ou da Tela de Distrato');
-import('node:fs').then(({readFileSync})=>{
- const component=readFileSync('src/components/CancelamentoAdminTab.tsx','utf8');
- assert.match(component,/refundBaseAmount,refundDeductions,refundFinalDueDate,refundInstallmentsCount,refundInstallmentAmount,refundFirstDueDate\}\};/,
-  'Prévia deve reagir a quantidade, valor por parcela e primeiro vencimento editados antes de salvar');
-});
+const component=readFileSync('src/components/CancelamentoAdminTab.tsx','utf8');
+assert.match(component,/refundBaseAmount,refundDeductions,refundFinalDueDate,refundInstallmentsCount,refundInstallmentAmount,refundFirstDueDate\}\};/,
+ 'Prévia deve reagir à quantidade, valor e primeiro vencimento editados antes de salvar');
 console.log('Parcelas completas e provisionado do comentário: valores reais, centavos, desconto único e nenhum vencimento fictício OK.');
