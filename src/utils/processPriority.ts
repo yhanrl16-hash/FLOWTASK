@@ -67,18 +67,20 @@ export function resolveProcessPriority(
     deadlines.push({source:'vistoria',name:'Vistoria',at:photoDay+30*DAY_MS});
   }
 
-  // Data prevista não prova quitação. Quando há pagamento efetivamente registrado,
-  // elimina-se o vencimento dessa obrigação do cálculo da prioridade.
-  const paid=task.payment?.status==='pago'||Boolean(task.payment?.paidAt);
-  if(!paid){
+  // Uma quitação comprovada elimina SOMENTE o pagamento correspondente.
+  // IPTU e custas ainda pendentes permanecem no cálculo, mesmo se o pagamento
+  // principal tiver sido realizado.
+  const mainPaymentPaid=task.payment?.status==='pago'||Boolean(task.payment?.paidAt);
+  if(!mainPaymentPaid){
     add('pagamento','Pagamento previsto',task.paymentDate);
     add('pagamento','Pagamento com vencimento',task.payment?.dueDate);
-    const allocations=task.paymentAllocations;
-    const labels={iptu:'Pagamento IPTU',costs:'Pagamento de custas',provisioned:'Pagamento provisionado'} as const;
-    for(const key of ['iptu','costs','provisioned'] as const){
-      const item=allocations?.[key];
-      if(item?.scheduleConfirmed) add('pagamento',labels[key],item.paymentDate);
-    }
+  }
+  const allocations=task.paymentAllocations;
+  const labels={iptu:'Pagamento IPTU',costs:'Pagamento de custas',provisioned:'Pagamento provisionado'} as const;
+  for(const key of ['iptu','costs','provisioned'] as const){
+    const item=allocations?.[key];
+    if(item?.scheduleConfirmed && !(key==='provisioned'&&mainPaymentPaid))
+      add('pagamento',labels[key],item.paymentDate);
   }
   add('conclusao','Conclusão prevista',task.expectedEndAt);
   if(!deadlines.length){
