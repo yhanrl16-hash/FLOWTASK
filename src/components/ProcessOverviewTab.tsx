@@ -28,10 +28,6 @@ export function ProcessOverviewTab({task,stages,now,onNavigate,onExportFullPDF,o
  const lastMovement=task.history?.slice().sort((a,b)=>Date.parse(b.timestamp)-Date.parse(a.timestamp))[0];
  const tiles=[
   {label:'Etapa atual',value:statusPresentation.label,style:'border-sky-300 bg-sky-50 text-sky-950'},
-  {label:'Prioridade',value:task.priority,style:task.priority==='urgente'
-    ?'border-rose-400 bg-rose-100 text-rose-950':task.priority==='alta'
-    ?'border-orange-300 bg-orange-50 text-orange-950':task.priority==='normal'
-    ?'border-amber-300 bg-amber-50 text-amber-950':'border-emerald-300 bg-emerald-50 text-emerald-950'},
   {label:'Responsável atual',value:show(task.currentAssignee),style:'border-indigo-300 bg-indigo-50 text-indigo-950'},
   {label:'Abertura',value:task.openedAt?formatDateTime(task.openedAt):'Não informada',style:'border-slate-300 bg-slate-100 text-slate-950'},
   {label:'Previsão de conclusão',value:task.expectedEndAt?formatDateTime(task.expectedEndAt):'Não informada',style:'border-violet-300 bg-violet-50 text-violet-950'},

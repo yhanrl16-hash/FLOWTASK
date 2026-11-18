@@ -101,6 +101,13 @@ import {canDeleteProcessComment,deleteProcessComment} from '../utils/deleteProce
 import {canEditProcessComment,editProcessComment} from '../utils/editProcessComment';
 import {COMMISSION_SALE_CANCELLATION_OBSERVATION,COMMISSION_SALE_CANCELLATION_PREFIX,hasCommissionSaleCancellationObservation,shouldShowCommissionObservationInStage} from '../utils/commissionSaleCancellationObservation';
 
+const PRIORITY_BADGES: Record<ProcessTask['priority'], {label: string; classes: string}> = {
+  urgente: {label: 'Urgente', classes: 'border-rose-400 bg-rose-100 text-rose-950'},
+  alta: {label: 'Alta', classes: 'border-orange-300 bg-orange-50 text-orange-950'},
+  normal: {label: 'Normal', classes: 'border-amber-300 bg-amber-50 text-amber-950'},
+  baixa: {label: 'Baixa', classes: 'border-emerald-300 bg-emerald-50 text-emerald-950'},
+};
+
 interface ProcessDetailModalProps {
   /** Aba de origem solicitada pelo gerador de comentários. */
   initialTab?: 'cliente'|'distrato'|'acordo'|'admin'|'revisao'|'pagamento'|'maintenance';
@@ -989,6 +996,8 @@ export const ProcessDetailModal: React.FC<ProcessDetailModalProps> = ({
     exportArchiveRemittancePDF([task], task.processNumber);
   };
 
+  const priorityBadge = PRIORITY_BADGES[task.priority] ?? PRIORITY_BADGES.normal;
+
   return (
     <div className="flowtask-process fixed bottom-0 left-16 right-0 top-16 z-20 flex bg-[#f5f7fb] lg:left-56">
       {/* Mesma posição central do globo do Workspace, abaixo dos painéis do processo. */}
@@ -1007,6 +1016,7 @@ export const ProcessDetailModal: React.FC<ProcessDetailModalProps> = ({
               <span className="hidden text-xs text-slate-500 sm:inline">• {currentStage?.name || 'Etapa não informada'}</span>
             </div>
             <div className="flex flex-wrap items-center gap-2">
+              {!isProcessHeaderExpanded && <span data-testid="process-priority-header" aria-label={`Prioridade ${priorityBadge.label}`} className={`rounded-md border px-2.5 py-1 text-[11px] font-extrabold uppercase tracking-wide ${priorityBadge.classes}`}>Prioridade: {priorityBadge.label}</span>}
               <button type="button" onClick={() => onOpenStageChange(task)} className="inline-flex items-center gap-1.5 rounded-lg bg-indigo-600 px-3 py-1.5 text-xs font-bold text-white shadow-sm transition hover:bg-indigo-700" title="Mudar ou avançar a etapa do processo"><ChevronRight className="h-4 w-4" />Avançar etapa</button>
               <button type="button" aria-expanded={isProcessHeaderExpanded} aria-controls="flowtask-process-header-details" onClick={() => setIsProcessHeaderExpanded(v => !v)} className="rounded-lg border border-indigo-200 px-3 py-1.5 text-xs font-bold text-indigo-700 hover:bg-indigo-50">{isProcessHeaderExpanded ? 'Recolher informações' : 'Mostrar informações'} {isProcessHeaderExpanded ? '▴' : '▾'}</button>
               <button type="button" onClick={onClose} aria-label="Fechar detalhes do processo" className="rounded-lg p-1.5 text-slate-500 hover:bg-slate-100"><X className="h-4 w-4" /></button>
@@ -1018,7 +1028,7 @@ export const ProcessDetailModal: React.FC<ProcessDetailModalProps> = ({
           <div className="mb-3 flex items-center gap-2 text-xs text-slate-500"><button onClick={onClose} className="hover:text-blue-700">Processos</button><ChevronRight className="h-3 w-3" /><span className="font-semibold">Detalhes do processo</span></div>
           <div className="flex flex-wrap items-start justify-between gap-4">
             <div><h2 className="text-2xl lg:text-3xl font-extrabold tracking-tight text-[#0c2447]">{task.category === 'Acordo Jurídico' ? 'Acordo Jurídico' : 'Cancelamento Administrativo'}</h2><div className="mt-2 flex flex-wrap items-center gap-3"><strong className="text-sm text-[#17365e]">{task.processNumber}</strong><span className="rounded-lg bg-blue-50 px-3 py-1 text-xs font-semibold text-blue-700">{task.category}</span><span className="rounded-lg bg-amber-50 px-3 py-1 text-xs font-semibold text-amber-700">{currentStage?.name || 'Etapa não informada'}</span></div></div>
-            <div className="flex flex-wrap items-center gap-6 text-xs"><div className="flex items-center gap-2"><User className="h-6 w-6 text-[#17365e]" /><div><span className="text-slate-500">Responsável</span><p className="font-bold text-slate-900">{task.currentAssignee || 'Não informado'}</p><span className="text-slate-500">{task.department}</span></div></div><div className="flex items-center gap-2"><Clock className="h-6 w-6 text-[#17365e]" /><div><span className="text-slate-500">Prazo do processo</span><p className="font-bold text-slate-900">{task.expectedEndAt ? formatDateTime(task.expectedEndAt) : 'Não informado'}</p></div></div><div className="rounded-xl border border-slate-200 bg-white px-4 py-3"><span className="text-slate-500">Situação atual</span><p className="flex items-center gap-2 font-bold text-slate-900"><span className="h-2.5 w-2.5 rounded-full bg-emerald-500" aria-hidden="true"/>{currentStage?.name || 'Não informada'}</p></div><button onClick={handleExportFullPDF} disabled={isExportingPdf} aria-label="Exportar relatório completo" className="rounded-lg p-2 text-blue-700 hover:bg-blue-50"><FileDown className="h-5 w-5" /></button><button onClick={() => setShowArchiveModal(true)} aria-label="Gerenciar arquivamento" className="rounded-lg p-2 text-slate-500 hover:bg-slate-200"><Archive className="h-5 w-5" /></button><button onClick={onClose} aria-label="Fechar detalhes do processo" className="rounded-lg p-2 text-slate-500 hover:bg-slate-200"><X className="h-5 w-5" /></button></div>
+            <div className="flex flex-wrap items-center gap-6 text-xs"><div className="flex items-center gap-2"><User className="h-6 w-6 text-[#17365e]" /><div><span className="text-slate-500">Responsável</span><p className="font-bold text-slate-900">{task.currentAssignee || 'Não informado'}</p><span className="text-slate-500">{task.department}</span></div></div><div className="flex items-center gap-2"><Clock className="h-6 w-6 text-[#17365e]" /><div><span className="text-slate-500">Prazo do processo</span><p className="font-bold text-slate-900">{task.expectedEndAt ? formatDateTime(task.expectedEndAt) : 'Não informado'}</p></div></div><div className="rounded-xl border border-slate-200 bg-white px-4 py-3"><span className="text-slate-500">Situação atual</span><p className="flex items-center gap-2 font-bold text-slate-900"><span className="h-2.5 w-2.5 rounded-full bg-emerald-500" aria-hidden="true"/>{currentStage?.name || 'Não informada'}</p></div><div data-testid="process-priority-header" aria-label={`Prioridade ${priorityBadge.label}`} className={`rounded-xl border px-4 py-3 ${priorityBadge.classes}`}><span className="block text-[10px] font-bold uppercase tracking-wide opacity-80">Prioridade</span><p className="mt-1 text-xs font-extrabold uppercase">{priorityBadge.label}</p></div><button onClick={handleExportFullPDF} disabled={isExportingPdf} aria-label="Exportar relatório completo" className="rounded-lg p-2 text-blue-700 hover:bg-blue-50"><FileDown className="h-5 w-5" /></button><button onClick={() => setShowArchiveModal(true)} aria-label="Gerenciar arquivamento" className="rounded-lg p-2 text-slate-500 hover:bg-slate-200"><Archive className="h-5 w-5" /></button><button onClick={onClose} aria-label="Fechar detalhes do processo" className="rounded-lg p-2 text-slate-500 hover:bg-slate-200"><X className="h-5 w-5" /></button></div>
           </div>
           </div>}
         </header>
