@@ -138,13 +138,17 @@ export function readZohoEditSettings():ZohoEditSettings{
 export function getZohoEditSetting(category:string):ZohoEditSetting{
  return readZohoEditSettings().find(x=>x.category===category)||{category,enabled:false,columns:{}};
 }
-export function saveZohoEditSetting(setting:ZohoEditSetting):void{
+/** Mesma validação da escrita local, também usada ANTES da confirmação remota. */
+export function validateZohoEditSetting(setting:ZohoEditSetting):void{
  if(!setting.category.trim())throw Error('Categoria inválida.');
  if(Object.entries(setting.columns).some(([field,col])=>!permittedZohoField(field)||typeof col!=='string'||!permittedZohoColumn(col)))
   throw Error('Há uma coluna inválida ou protegida. Chave, Venda, Obra, documentos e valores financeiros não podem ser editados automaticamente.');
  if(Object.entries(setting.financialColumns||{}).some(([field,column])=>!Object.hasOwn(ZOHO_FINANCIAL_FIELDS,field)||typeof column!=='string'||column.length>110||invalidFinancialColumnName(column)))throw Error('Coluna financeira de referência inválida.');
  const names=Object.values(setting.columns).map(x=>x!.trim().toUpperCase());
  if(new Set(names).size!==names.length)throw Error('Duas informações não podem apontar para a mesma coluna Zoho.');
+}
+export function saveZohoEditSetting(setting:ZohoEditSetting):void{
+ validateZohoEditSetting(setting);
  const updated=[...readZohoEditSettings().filter(x=>x.category!==setting.category),setting];
  localStorage.setItem(ZOHO_EDIT_SETTINGS_KEY,JSON.stringify(updated));
  if(typeof window!=='undefined'&&typeof CustomEvent!=='undefined')window.dispatchEvent(new CustomEvent('flowtask-zoho-edit-setting-changed',{detail:{category:setting.category}}));
