@@ -1,5 +1,6 @@
 import {taskNameWithSale} from '../utils/processIdentity';
 import {inspectionDeadlineApplies} from '../utils/processCompletion';
+import {pendingsWithSavedReview} from '../utils/reviewPendings';
 import React, {useState} from 'react';
 import {DashboardWindowLayout} from './DashboardWindowLayout';
 import {DashboardCardColorEditor} from './DashboardCardColorEditor';
@@ -202,7 +203,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
       } else if (!isCanceled) {
         // Após a aprovação o processo continua em andamento, porém sem SLA.
         emAndamentoCount++;
-        pendentesCount += t.pendings.filter((p) => p.status === 'pendente' || p.status === 'em_andamento').length;
+        pendentesCount += pendingsWithSavedReview(t).filter((p) => p.status === 'pendente' || p.status === 'em_andamento').length;
         if (slaActive && sla.isOverdue) vencidasCount++;
       }
     });

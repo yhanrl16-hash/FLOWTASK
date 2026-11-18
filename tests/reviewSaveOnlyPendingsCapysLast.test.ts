@@ -24,6 +24,7 @@ const conference:AdminConferenceData={
 const task={
   id:'proc',processNumber:'N-001',category:'Distrato Unilateral',
   currentStageId:'review',currentAssignee:'Responsável',
+  customFields:{'CAMINHO DO PROCESSO':'/servidor/processos/proc'},
   adminCancellationData:{conferenceData:conference},pendings:[],
 } as unknown as ProcessTask;
 

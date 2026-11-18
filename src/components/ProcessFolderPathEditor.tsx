@@ -2,13 +2,12 @@ import React,{useEffect,useState} from 'react';
 import type {ProcessTask} from '../types';
 import {useAccess} from './AccessGate';
 import {canEditProcess} from '../services/accessPolicy';
+import {PROCESS_FOLDER_PATH_KEY as PATH_KEY,PROCESS_FOLDER_PATH_COMMENT_PREFIX as COMMENT_PREFIX,savedProcessFolderPath,synchronizeFolderPathPending} from '../utils/processFolderPathPending';
 
-const PATH_KEY='CAMINHO DO PROCESSO';
-const COMMENT_PREFIX='Caminho do processo: ';
 
 export function ProcessFolderPathEditor({task,onUpdateTask}:{task:ProcessTask;onUpdateTask:(task:ProcessTask)=>boolean|void}){
  const {profile}=useAccess();
- const savedPath=()=>task.comments?.find(comment=>comment.content.startsWith(COMMENT_PREFIX))?.content.slice(COMMENT_PREFIX.length)||task.customFields?.[PATH_KEY]||'';
+ const savedPath=()=>savedProcessFolderPath(task);
  const [path,setPath]=useState(savedPath());
  const [message,setMessage]=useState('');
  const [busy,setBusy]=useState(false);
@@ -25,7 +24,7 @@ export function ProcessFolderPathEditor({task,onUpdateTask}:{task:ProcessTask;on
    authorName:profile?.name||'Usuário',authorId:profile?.id,authorRole:profile?.role||'Usuário',
    content:COMMENT_PREFIX+value,createdAt:stamp,isResolved:false
   };
-  const updated:ProcessTask={
+  const updated:ProcessTask=synchronizeFolderPathPending({
    ...task,
    comments:existingPathComment
     ?task.comments.map(comment=>comment.id===existingPathComment.id?pathComment:comment)
@@ -37,7 +36,7 @@ export function ProcessFolderPathEditor({task,onUpdateTask}:{task:ProcessTask;on
     timestamp:stamp,user:profile?.name||'Usuário',action:'Caminho do processo atualizado',
     previousValue:previous,newValue:value||'Não cadastrado'
    },...(task.auditLogs||[])]
-  };
+  },stamp);
   try{
    const result=onUpdateTask(updated);
    if(result===false){setMessage('Não foi possível salvar. Verifique suas permissões.');return;}

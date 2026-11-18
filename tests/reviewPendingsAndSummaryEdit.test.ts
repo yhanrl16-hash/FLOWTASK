@@ -28,6 +28,7 @@ const task={
  id:'proc-01',processNumber:'P-01',category:'Distrato Unilateral',
  currentAssignee:'Conferente',currentStageId:'stage-4',
  currentStageDeadlineAt:'2026-11-20T14:00:00.000Z',
+ customFields:{'CAMINHO DO PROCESSO':'/servidor/processos/proc-01'},
  adminCancellationData:{conferenceData:review,hadCartorioNotification:false},
  pendings:[{id:'manual-1',description:'Pendência manual preexistente',assignee:'Outro',createdAt:stamp,deadline:stamp,status:'em_andamento'}]
 } as unknown as ProcessTask;

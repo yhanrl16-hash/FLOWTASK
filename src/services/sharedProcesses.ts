@@ -4,6 +4,7 @@ import {appendProcessRemittance,validateRemittance} from '../utils/processRemitt
 import {canEditProcess} from './accessPolicy';
 import {mergeDeletedProcessComments} from '../utils/deleteProcessComment';
 import {reconcileProcessFields,reconcileProcessComments,reconcileProcessWorkflowEntries,reconcileProcessPendings} from '../utils/processFieldReconciliation';
+import {synchronizeFolderPathPending} from '../utils/processFolderPathPending';
 import type {AccountProfile} from './accessPolicy';
 import type {ProcessRemittance,RemittanceDestination} from '../types';
 import {collection,deleteDoc,doc,getDocs,getDocsFromServer,onSnapshot,writeBatch,runTransaction} from 'firebase/firestore';
@@ -72,17 +73,17 @@ export async function saveSharedProcess(task:ProcessTask, existing=false, actor=
    const seenAudits=new Set<string>();
    const auditLogs=[...(payload.task.auditLogs||[]),...(current.auditLogs||[])]
     .filter(row=>{if(seenAudits.has(row.id))return false;seenAudits.add(row.id);return true;});
-   const result=clean({...reconciled,...workflowEntries,...preserveCompletion,
+   const result=clean(synchronizeFolderPathPending({...reconciled,...workflowEntries,...preserveCompletion,
     ...(pendingEntries!==undefined?{pendings:pendingEntries}:{}),
     taskName:current.taskName,processNumber:current.processNumber,
     standardProcessNumber:current.standardProcessNumber,workflowParticipants:current.workflowParticipants,
     ...(serverRemittances.length?{remittances:serverRemittances}:{}),
-    ...commentUpdates,auditLogs});
+    ...commentUpdates,auditLogs}));
    tx.update(ref,{...payload,task:result});
    return result;
   });
  }else{
-  return (await createProcessesWithIdentity([task],actor,true))[0];
+  return (await createProcessesWithIdentity([synchronizeFolderPathPending(task)],actor,true))[0];
  }
 }
 export async function deleteSharedProcess(id:string,archive?:{user:string;timestamp:string;excludeDemo:boolean}){

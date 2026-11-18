@@ -14,6 +14,7 @@ const original:ProcessTask={
   id:'pr-1',processNumber:'PR-001',category:'Distrato Unilateral',
   currentStageId:'revisao',currentAssignee:'Conferente',
   adminCancellationData:{conferenceData:conference,hadCartorioNotification:false},
+  customFields:{'CAMINHO DO PROCESSO':'/servidor/processos/pr-1'},
   pendings:[],
 } as unknown as ProcessTask;
 const open=synchronizeReviewPendings(original,conference,timestamp);
