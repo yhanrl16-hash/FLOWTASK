@@ -23,6 +23,7 @@ function identifiedItems(
 }
 
 export function adminChangesConfirmed(before:unknown,requested:unknown,committed:unknown):boolean{
+ if(committed===null||committed===undefined)return false;
  if(same(before,requested))return true;
  if(record(requested)&&record(committed)){
   const old=record(before)?before:{};
