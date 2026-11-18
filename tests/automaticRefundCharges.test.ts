@@ -12,7 +12,9 @@ assert.equal(calc({...already,adminCancellationData:{...already.adminCancellatio
 assert.equal(calc({...source,adminCancellationData:{...source.adminCancellationData,inspectionCost:1000}}).finalAmount,9453.96);
 assert.equal(calc({...source,category:'Distrato Unilateral',adminCancellationData:{...source.adminCancellationData,inspectionCost:100}}).finalAmount,9353.96);
 assert.equal(calc({category:'Acordo Jurídico',agreementData:{netAmountToReceive:9000,iptuWithheldAmount:1000},adminCancellationData:{iptuPendingAmount:1000}}).finalAmount,9000);
-assert.equal(calc({...source,adminCancellationData:{...source.adminCancellationData,refundBaseAmount:0}}).finalAmount,-2442.03);
+const zeroRefund=calc({...source,adminCancellationData:{...source.adminCancellationData,refundBaseAmount:0}});
+assert.equal(zeroRefund.finalAmount,0,'Pagamento ao cliente tem mínimo zero');
+assert.equal(zeroRefund.accountingBalance,-2442.03,'Saldo bruto para auditoria permanece íntegro');
 assert.equal(calc(JSON.parse(JSON.stringify(source))).finalAmount,9453.96);
 console.log('Abatimentos automáticos: IPTU, custas, taxa, parcelas já incluídas, base líquida, complemento, vistoria bilateral, acordo, saldo negativo e persistência: OK.');
 const complete={category:'Distrato Bilateral' as const,adminCancellationData:{refundBaseAmount:11895.99,calculationDate:'2026-10-07',iptuYearDivisor:360,iptuAdminRate:10,iptuRevenueItems:[{id:'y26',description:'IPTU',period:'2026',year:2026,amount:691.92,useCalculationDate:true},{id:'y25',description:'IPTU',period:'2025',year:2025,amount:732.90},{id:'y24',description:'IPTU',period:'2024',year:2024,amount:713.93},{id:'y23',description:'IPTU',period:'2023',year:2023,amount:94.77}],cartorioCostsAmount:154.29,refundDeductions:[{id:'1',installment:'Parcela 1',dueDate:'2026-11-25',amount:2287.74},{id:'2',installment:'Parcela 2',dueDate:'2026-12-25',amount:154.29}]}};

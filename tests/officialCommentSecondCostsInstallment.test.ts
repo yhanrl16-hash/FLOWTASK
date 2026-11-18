@@ -26,7 +26,8 @@ const task={
 const summary=buildFinancialSummary(task);
 assert.equal(summary.allocationRows[0].amount,524.36,'IPTU com taxa da 1ª parcela');
 assert.equal(summary.allocationRows[1].amount,349.71,'Custas da 2ª parcela');
-assert.equal(summary.allocationRows[2].amount,-874.07,'Saldo calculado continua intacto');
+assert.equal(summary.allocationRows[2].amount,0,'Última parcela deve ser zero quando base é insuficiente');
+assert.equal(summary.accountingBalance,-874.07,'Diferença de débitos continua disponível para auditoria');
 const comment=generateOfficialAdministrativeComment(task);
 assert.match(comment,/CUSTAS: R\$ 349,71\b/,'Comentário utiliza diretamente a 2ª parcela');
 assert.match(comment,/IPTU EM ABERTO: R\$ 524,36\b/,'IPTU continua igual à 1ª parcela');

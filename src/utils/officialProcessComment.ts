@@ -64,9 +64,9 @@ const hasFinancialInput=(task:ProcessTask):boolean=>{
 const refundable=(task:ProcessTask):number|undefined=>{
  const a=task.adminCancellationData;
  const imported=activeImportedFinancials(a||{});
- if(imported)return imported.provisioned;
+ if(imported)return imported.provisioned===undefined?undefined:Math.max(0,Math.round(imported.provisioned*100)/100);
  // This field is the ALREADY CALCULATED final refund. Never subtract taxes/costs again.
- if(amount(a?.provisionedRefundAmount))return a.provisionedRefundAmount;
+ if(amount(a?.provisionedRefundAmount))return Math.max(0,Math.round(a.provisionedRefundAmount*100)/100);
  if(hasFinancialInput(task))return buildFinancialSummary(task).provisioned;
  return undefined;
 };
@@ -118,7 +118,8 @@ export function generateOfficialAdministrativeComment(task:ProcessTask):string {
    task.distratoData?.totalToReceive!==undefined||
    a?.provisionedAmount!==undefined||
    task.agreementData?.netAmountToReceive!==undefined;
- const refund=distratoValues?.provisioned??imported?.provisioned??(hasBase?financial?.provisioned:refundable(task));
+ const rawRefund=distratoValues?.provisioned??imported?.provisioned??(hasBase?financial?.provisioned:refundable(task));
+ const refund=amount(rawRefund)?Math.max(0,Math.round(rawRefund*100)/100):rawRefund;
  if(amount(refund))parts.push(`CLIENTE TEM VALOR A SER RESTITUIDO: ${Math.round(refund*100)>0?'SIM':'NAO'}`);
  if(a?.defaultingSinceDate)parts.push(`CLIENTE INADIMPLENTE DESDE: ${dateBR(a.defaultingSinceDate)}`);
  const period=taxPeriods(task);
@@ -161,14 +162,13 @@ export function generateOfficialAdministrativeComment(task:ProcessTask):string {
   :distratoValues?.iptu??confirmedTaxPrincipalCents/100;
  const registeredOtherCents=(a?.additionalRevenues||[]).reduce((sum,item)=>
   sum+(!item.discountFromRefund?Math.round(Math.max(0,Number.isFinite(item.amount)?item.amount:0)*100):0),0);
- // Preservar valor contábil negativo, sem apresentá-lo como pagamento ao cliente.
- const provisionedForComment=amount(refund)?Math.round(refund*100)/100:undefined;
- const negativeProvisioned=amount(provisionedForComment)&&provisionedForComment<0;
+ // O comentário de restituição usa o valor a devolver, nunca um saldo contábil negativo.
+ const provisionedForComment=amount(refund)?Math.max(0,Math.round(refund*100)/100):undefined;
  const valueLines=[
   positive(costs)?`CUSTAS: ${money(costs)}`:'',
   positive(openIptu)?`IPTU EM ABERTO: ${money(openIptu)}`:'PARA ESSE DISTRATO NÃO HÁ IPTU EM ABERTO.',
   registeredOtherCents>0?`OUTRAS RECEITAS: ${money(registeredOtherCents/100)} (VALOR REGISTRADO, SEM DESCONTO)`:'',
-  amount(refund)?`PROVISIONADO: ${money(provisionedForComment!)}${negativeProvisioned?' (SALDO CONTÁBIL NEGATIVO — CONFERIR; NÃO REPRESENTA PAGAMENTO AO CLIENTE)':''}`:imported?.provisionedStatus?`PROVISIONADO: ${imported.provisionedStatus}`:''
+  amount(refund)?`PROVISIONADO: ${money(provisionedForComment!)}`:imported?.provisionedStatus?`PROVISIONADO: ${imported.provisionedStatus}`:''
  ].filter(Boolean);
  if(valueLines.length)parts.push('VALORES',...valueLines);
  return parts.join('\n');

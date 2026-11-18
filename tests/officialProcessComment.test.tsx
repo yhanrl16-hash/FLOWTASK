@@ -145,9 +145,9 @@ const negativeProvisioned={...base,category:'Distrato Unilateral' as const,admin
  refundBaseAmount:100,cartorioCostsAmount:200
 }} as ProcessTask;
 const negativeProvisionedComment=generateOfficialAdministrativeComment(negativeProvisioned);
-assert.match(negativeProvisionedComment,/PROVISIONADO: [-−]R\$\s*100,00/,'Saldo negativo real deve ser exibido sem mascaramento');
-assert.match(negativeProvisionedComment,/SALDO CONTÁBIL NEGATIVO.*NÃO REPRESENTA PAGAMENTO AO CLIENTE/);
-assert.doesNotMatch(negativeProvisionedComment,/PROVISIONADO: R\$\s*0,00/,'Zero não pode esconder saldo contábil negativo');
+assert.match(negativeProvisionedComment,/PROVISIONADO: R\$\s*0,00/,'Provisionado não deve ser negativo');
+assert.doesNotMatch(negativeProvisionedComment,/PROVISIONADO: [-−]R\$/,'Não exibir pagamento negativo');
+assert.match(negativeProvisionedComment,/CLIENTE TEM VALOR A SER RESTITUIDO: NAO/,'Sem saldo positivo não há restituição');
 
 // Cost/revenue edits must update the displayed CAPYS preview without saving.
 const reactive={...base,category:'Distrato Unilateral' as const,generatedProcessComment:'VALORES\nCUSTAS: R$ 10,00\nPROVISIONADO: R$ 90,00\nOBSERVACAO MANUAL: MANTER',adminCancellationData:{refundBaseAmount:1000,cartorioCostsAmount:25,costRevenueItems:[{id:'c1',description:'Notificação',period:'2026',amount:45,discountFromRefund:false}],additionalRevenues:[{id:'r1',description:'Taxa avulsa',period:'2026',amount:30,discountFromRefund:true}]}} as ProcessTask;

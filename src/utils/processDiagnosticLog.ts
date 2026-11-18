@@ -65,22 +65,25 @@ export function buildProcessDiagnosticLog(task:ProcessTask,stages:readonly Stage
   compare('Total pago',snapshot.distratoData?.totalPaidAmount,distrato.totalPaidAmount,'ProcessTask.distratoData.totalPaidAmount');
   compare('Retenção',snapshot.distratoData?.calculatedRetentionAmount,distrato.calculatedRetentionAmount,'ProcessTask.distratoData.calculatedRetentionAmount');
   compare('IPTU proporcional',snapshot.adminCancellationData?.iptuPendingAmount,fiscal.iptuAmount,'ProcessTask.adminCancellationData.iptuPendingAmount');
-  compare('Provisionado',snapshot.adminCancellationData?.provisionedRefundAmount,s.provisioned,'ProcessTask.adminCancellationData.provisionedRefundAmount');
+  const savedProvisioned=snapshot.adminCancellationData?.provisionedRefundAmount;
+  if(typeof savedProvisioned==='number'&&savedProvisioned<0&&s.provisioned===0)
+   caveats.push('PROVISIONADO LEGADO: valor histórico '+money(savedProvisioned)+', valor a devolver '+money(s.provisioned)+'. O dado salvo não foi sobrescrito.');
+  else compare('Provisionado',savedProvisioned,s.provisioned,'ProcessTask.adminCancellationData.provisionedRefundAmount');
  }
  if(s.unreconciledCostDifference>0)caveats.push('Custas do distrato excedem os lançamentos conciliados em '+money(s.unreconciledCostDifference)+'. A diferença permanece na base gravada. Confira o extrato.');
  if(fiscal.unverifiedLegacyIptu)caveats.push('IPTU legado não confirmado: '+money(fiscal.legacyIptuAmount)+'; não presumir débito do cliente.');
  if(fiscal.iptu.error)caveats.push('Cálculo IPTU: '+fiscal.iptu.error);
  if(s.importedFinancials)caveats.push('Valores financeiros importados do CSV: preservados sem recálculo no resumo oficial. Divergência com cálculo atual não prova erro.');
  // Observações somente leitura: não alterar bases financeiras nem status persistidos.
- if(!s.importedFinancials&&Math.round(s.provisioned*100)<0)
-  caveats.push('SALDO CONTÁBIL NEGATIVO: '+money(s.provisioned)+'. Não é pagamento negativo ao cliente; conferir base e descontos antes de autorizar pagamento.');
+ if(Math.round(s.accountingBalance*100)<0)
+  caveats.push('SALDO CONTÁBIL NEGATIVO (AUDITORIA): '+money(s.accountingBalance)+'. Provisionado final limitado a '+money(s.provisioned)+'. O saldo negativo não representa pagamento ao cliente.');
  const started=Date.parse(snapshot.currentStageStartedAt||''),expected=Date.parse(snapshot.expectedEndAt||'');
  if(Number.isFinite(started)&&Number.isFinite(expected)&&expected<started)
   caveats.push('CRONOLOGIA: conclusão prevista '+snapshot.expectedEndAt+' é anterior ao início da etapa atual '+snapshot.currentStageStartedAt+'. Confirmar reprogramação e prioridade.');
  const previousImport=snapshot.adminCancellationData?.importedFinancials?.provisioned;
  if(!s.importedFinancials&&typeof previousImport==='number'&&Number.isFinite(previousImport)&&
-    Math.round(previousImport*100)!==Math.round(s.provisioned*100))
-  caveats.push('ORIGEM CSV: provisionado original '+money(previousImport)+'; saldo financeiro atual '+money(s.provisioned)+'. Comparar bases e alterações após importação.');
+    Math.round(previousImport*100)!==Math.round(s.accountingBalance*100))
+  caveats.push('ORIGEM CSV: provisionado original '+money(previousImport)+'; saldo contábil atual '+money(s.accountingBalance)+'; provisionado final '+money(s.provisioned)+'. Comparar bases e alterações após importação.');
  if(snapshot.paymentDate&&/^0+$/.test((snapshot.paymentProcessNumber||'').trim()))
   caveats.push('PAGAMENTO: número de processo '+snapshot.paymentProcessNumber+' aparenta ser marcador temporário; conferir o número antes de liberar pagamento.');
  const conference=snapshot.adminCancellationData?.conferenceData;
@@ -107,6 +110,7 @@ export function buildProcessDiagnosticLog(task:ProcessTask,stages:readonly Stage
   row('DÉBITOS JÁ INCLUÍDOS',s.chargesAlreadyIncluded,'getAdministrativeRefund: abatimentos já considerados na base original','Resumo final do PDF (não descontar duas vezes)'),
   row('TOTAL A DESCONTAR',s.deductionsTotal,'getAdministrativeRefund: descontos efetivos e encargos automáticos menos os já incluídos','Resumo final do PDF (quando diferente de zero)'),
   row('PROVISIONADO',s.provisioned,'getAdministrativeRefund / buildFinancialSummary; importação CSV preservada quando aplicável','Rodapé do Resumo final do PDF / comentários financeiros'),
+  ...(s.accountingBalance<0?[row('DIFERENÇA CONTÁBIL ANTES DO LIMITE ZERO',s.accountingBalance,'getAdministrativeRefund.accountingBalance; abatimentos reais preservados','Somente diagnóstico/auditoria, não integra valor a devolver')]:[]),
   row('IPTU COM TAXA',fiscal.iptuAmount,'administrativeChargeSummary: optionalIptuPeriod, responsabilidade por exercício e taxa administrativa','Detalhe IPTU e encargos do relatório'),
   row('CUSTAS DE CARTÓRIO E RECEITAS DE CUSTAS',fiscal.costsAmount,'administrativeChargeSummary: cartorioCostsAmount + costRevenueItems','Custas de cartório, demonstrativos do PDF')
  ];

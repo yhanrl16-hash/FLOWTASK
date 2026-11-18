@@ -7,7 +7,15 @@ const cents=(value=0)=>Math.round(Math.max(0,Number.isFinite(value)?value:0)*100
 export function calculateRefundBalance(base: number, deductions: RefundDeduction[], additionalRevenues: AdditionalRevenue[] = [],automaticCharges=0,saleDate='') {
   const baseCents = Math.round(base * 100);
   const deductionCents = deductions.filter(item=>!item.includedInCharges).reduce((sum, item) => sum + cents(item.amount), 0) + Math.round(additionalRevenueTotal(additionalRevenues, true,saleDate) * 100)+cents(automaticCharges);
-  return { deductionsTotal: deductionCents / 100, finalAmount: (baseCents - deductionCents) / 100 };
+  const rawBalanceCents=baseCents-deductionCents;
+  // Provisionado é o valor a RESTITUIR, portanto nunca pode ser negativo.
+  // Guardar o saldo contábil bruto separadamente para conferência, sem criar
+  // pagamento negativo nem apagar os abatimentos originais.
+  return {
+    deductionsTotal:deductionCents/100,
+    accountingBalance:rawBalanceCents/100,
+    finalAmount:Math.max(0,rawBalanceCents)/100,
+  };
 }
 export function getAdministrativeRefund(task: {category?:ProcessCategory;agreementData?:Partial<SettlementAgreementData>;distratoData?:Partial<DistratoScreenData>;adminCancellationData?:Partial<AdministrativeCancellationData>}) {
   const raw=task.adminCancellationData||{};
@@ -46,8 +54,9 @@ export function getAdministrativeRefund(task: {category?:ProcessCategory;agreeme
   const allocationRows=[{number:1,label:'IPTU com taxa administrativa',amount:grossIptu/100},{number:2,label:'Soma das custas',amount:grossCosts/100},{number:3,label:'Provisionado do cliente',amount:balance.finalAmount}];
   const imported=activeImportedFinancials(admin);
   if(imported){
-    const finalAmount=imported.provisioned??0;
-    return {base:imported.distrato??0,chargeItems,effectiveDeductions,allocationRows:[...allocationRows.slice(0,2),{number:3,label:imported.provisionedStatus||'Provisionado informado no CSV',amount:finalAmount}],allocationBase:imported.distrato??0,reconciledCosts:[] as AdditionalRevenue[],unreconciledCostDifference:0,chargesGross:grossCents/100,chargesAlreadyIncluded:0,automaticCharges:0,deductionsTotal:0,finalAmount,importedFinancials:imported};
+    const accountingBalance=imported.provisioned??0;
+    const finalAmount=Math.max(0,Math.round(accountingBalance*100))/100;
+    return {base:imported.distrato??0,chargeItems,effectiveDeductions,allocationRows:[...allocationRows.slice(0,2),{number:3,label:imported.provisionedStatus||'Provisionado informado no CSV',amount:finalAmount}],allocationBase:imported.distrato??0,reconciledCosts:[] as AdditionalRevenue[],unreconciledCostDifference:0,chargesGross:grossCents/100,chargesAlreadyIncluded:0,automaticCharges:0,deductionsTotal:0,accountingBalance,finalAmount,importedFinancials:imported};
   }
   return { base,chargeItems,effectiveDeductions,allocationRows,allocationBase:(cents(base)+alreadyIncludedCents)/100,reconciledCosts,unreconciledCostDifference,chargesGross:(grossIptu+grossCosts)/100,chargesAlreadyIncluded:alreadyIncludedCents/100,automaticCharges,...balance,importedFinancials:undefined };
 }
