@@ -131,12 +131,13 @@ export function preserveSavedReviewPendingStateOnStageChange(task:ProcessTask):P
  const original=task.pendings||[];
  if(!conference||!original.some(p=>p.id.startsWith('review-pending:')))return task;
  const requirements=new Map(getReviewRequirements(task,conference).map(item=>[item.id,item]));
+ const reopened=new Set(conference.reopenedPendingIds||[]);
  let changed=false;
  const pendings=original.map(p=>{
   if(!p.id.startsWith('review-pending:'))return p;
   const requirement=requirements.get(p.id);
   if(!requirement)return p;
-  const nextStatus:PendingItem['status']=requirement.waived?'cancelada':requirement.done?'concluida':p.status;
+  const nextStatus:PendingItem['status']=requirement.waived?'cancelada':requirement.done?'concluida':reopened.has(p.id)?'pendente':p.status;
   if(p.status===nextStatus)return p;
   changed=true;
   return {...p,status:nextStatus,
