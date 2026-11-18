@@ -1,0 +1,66 @@
+import type {PendingItem,ProcessTask} from '../types';
+import {registeredProcessFolder} from './approvalProcessSummary';
+
+/** Uma única pendência de pasta por processo, independente da etapa ou sessão. */
+export const PROCESS_FOLDER_PATH_PENDING_ID='process-folder-path:missing';
+export const PROCESS_FOLDER_PATH_KEY='CAMINHO DO PROCESSO';
+export const PROCESS_FOLDER_PATH_COMMENT_PREFIX='Caminho do processo: ';
+
+type FolderTask=Pick<ProcessTask,'customFields'|'customFieldLabels'|'comments'>;
+
+/** Preserva caminhos já importados por campo/label e comentários de processos antigos.
+ * Se o campo oficial foi apagado explicitamente, não ressuscita um comentário antigo. */
+export function savedProcessFolderPath(task:FolderTask):string{
+  if(Object.prototype.hasOwnProperty.call(task.customFields||{},PROCESS_FOLDER_PATH_KEY)){
+    const value=task.customFields?.[PROCESS_FOLDER_PATH_KEY];
+    return typeof value==='string'?value.trim():'';
+  }
+  const legacy=registeredProcessFolder(task);
+  if(legacy)return legacy;
+  const comment=task.comments?.find(row=>row.content.startsWith(PROCESS_FOLDER_PATH_COMMENT_PREFIX)&&
+    row.content.slice(PROCESS_FOLDER_PATH_COMMENT_PREFIX.length).trim());
+  return comment?.content.slice(PROCESS_FOLDER_PATH_COMMENT_PREFIX.length).trim()||'';
+}
+
+type PendingTask=Pick<ProcessTask,
+  'customFields'|'customFieldLabels'|'comments'|'pendings'|'currentAssignee'|'openedAt'|
+  'currentStageDeadlineAt'|'currentStageId'
+>;
+
+const validDate=(value:string|undefined):value is string=>Boolean(value&&Number.isFinite(Date.parse(value)));
+
+/** Reavalia a exigência no processo corrente, mantendo IDs, outras pendências e histórico.
+ * Não permite que "Concluir" substitua o cadastro efetivo do caminho. */
+export function synchronizeFolderPathPending<T extends PendingTask>(
+  task:T,now=new Date().toISOString()
+):T{
+  const prior=(task.pendings||[]).find(item=>item.id===PROCESS_FOLDER_PATH_PENDING_ID);
+  const hasPath=Boolean(savedProcessFolderPath(task));
+  if(!prior&&hasPath)return task;
+  const createdAt=validDate(task.openedAt)?task.openedAt:now;
+  const deadline=validDate(task.currentStageDeadlineAt)?task.currentStageDeadlineAt:createdAt;
+  const entry:PendingItem=prior||{
+    id:PROCESS_FOLDER_PATH_PENDING_ID,
+    description:'Informar o caminho da pasta / diretório do processo',
+    assignee:task.currentAssignee||'A definir',
+    createdAt,
+    deadline,
+    status:'pendente',
+    stageId:task.currentStageId,
+    stageName:'Documentos',
+  };
+  const status:PendingItem['status']=hasPath?'concluida':entry.status==='em_andamento'?'em_andamento':'pendente';
+  const updated:PendingItem={
+    ...entry,
+    description:'Informar o caminho da pasta / diretório do processo',
+    status,
+    completedAt:hasPath?(entry.completedAt||now):undefined,
+  };
+  const entries=task.pendings||[];
+  if(prior&&JSON.stringify(prior)===JSON.stringify(updated))return task;
+  return {
+    ...task,
+    pendings:prior?entries.map(item=>item.id===PROCESS_FOLDER_PATH_PENDING_ID?updated:item)
+      :[...entries,updated],
+  };
+}
