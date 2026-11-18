@@ -63,6 +63,7 @@ import {
 } from 'lucide-react';
 import {
   ProcessTask,
+  Priority,
   Stage,
   User as UserType,
   CommentItem,
@@ -95,6 +96,7 @@ import {downloadProcessDiagnosticLog} from '../utils/processDiagnosticLog';
 import {collectFormCharges,exportAdministrativeCostsFormPDF} from '../utils/administrativeCostsFormPdf';
 import { ProcessOverviewTab } from './ProcessOverviewTab';
 import {resolveProcessPriority} from '../utils/processPriority';
+import {canEditProcess} from '../services/accessPolicy';
 import { ProcessClientTab } from './ProcessClientTab';
 import { ProcessCustomFields } from './ProcessCustomFields';
 import {pendingsWithSavedReview,synchronizeReviewPendings,resolveReviewPendingInConference} from '../utils/reviewPendings';
@@ -1025,9 +1027,19 @@ export const ProcessDetailModal: React.FC<ProcessDetailModalProps> = ({
     exportArchiveRemittancePDF([task], task.processNumber);
   };
 
-  const automaticPriority = resolveProcessPriority(task,stages,now);
-  const priorityBadge = PRIORITY_BADGES[automaticPriority.level];
-  const priorityExplanation = `Prioridade automática: ${priorityBadge.label}. ${automaticPriority.reason}.`;
+  const priorityResult = resolveProcessPriority(task,stages,now);
+  const priorityBadge = PRIORITY_BADGES[priorityResult.level];
+  const priorityExplanation = `${priorityResult.overridden?'Prioridade manual':'Prioridade automática'}: ${priorityBadge.label}. ${priorityResult.reason}`;
+  const handlePriorityOverrideChange = (choice:string)=>{
+    if(!canEditProcess(currentUser))return;
+    const priorityOverride:Priority|undefined=choice==='automatic'?undefined:choice as Priority;
+    if(priorityOverride===task.priorityOverride)return;
+    const updated={...task,priorityOverride};
+    const effective=resolveProcessPriority(updated,stages,now);
+    onUpdateTask({...updated,priority:effective.level,
+      auditLogs:[recordAudit('Prioridade do Processo',task.priorityOverride||'Automática',
+        priorityOverride||'Automática',effective.reason),...task.auditLogs]});
+  };
 
   return (
     <div className="flowtask-process fixed bottom-0 left-16 right-0 top-16 z-20 flex bg-[#f5f7fb] lg:left-56">
@@ -1047,7 +1059,6 @@ export const ProcessDetailModal: React.FC<ProcessDetailModalProps> = ({
               <span className="hidden text-xs text-slate-500 sm:inline">• {currentStage?.name || 'Etapa não informada'}</span>
             </div>
             <div className="flex flex-wrap items-center gap-2">
-              {!isProcessHeaderExpanded && <span data-testid="process-priority-header" title={priorityExplanation} aria-label={priorityExplanation} className={`rounded-md border px-2.5 py-1 text-[11px] font-extrabold uppercase tracking-wide ${priorityBadge.classes}`}>Prioridade: {priorityBadge.label}</span>}
               <button type="button" onClick={() => onOpenStageChange(task)} className="inline-flex items-center gap-1.5 rounded-lg bg-indigo-600 px-3 py-1.5 text-xs font-bold text-white shadow-sm transition hover:bg-indigo-700" title="Mudar ou avançar a etapa do processo"><ChevronRight className="h-4 w-4" />Avançar etapa</button>
               <button type="button" aria-expanded={isProcessHeaderExpanded} aria-controls="flowtask-process-header-details" onClick={() => setIsProcessHeaderExpanded(v => !v)} className="rounded-lg border border-indigo-200 px-3 py-1.5 text-xs font-bold text-indigo-700 hover:bg-indigo-50">{isProcessHeaderExpanded ? 'Recolher informações' : 'Mostrar informações'} {isProcessHeaderExpanded ? '▴' : '▾'}</button>
               <button type="button" onClick={onClose} aria-label="Fechar detalhes do processo" className="rounded-lg p-1.5 text-slate-500 hover:bg-slate-100"><X className="h-4 w-4" /></button>
@@ -1059,7 +1070,7 @@ export const ProcessDetailModal: React.FC<ProcessDetailModalProps> = ({
           <div className="mb-3 flex items-center gap-2 text-xs text-slate-500"><button onClick={onClose} className="hover:text-blue-700">Processos</button><ChevronRight className="h-3 w-3" /><span className="font-semibold">Detalhes do processo</span></div>
           <div className="flex flex-wrap items-start justify-between gap-4">
             <div><h2 className="text-2xl lg:text-3xl font-extrabold tracking-tight text-[#0c2447]">{task.category === 'Acordo Jurídico' ? 'Acordo Jurídico' : 'Cancelamento Administrativo'}</h2><div className="mt-2 flex flex-wrap items-center gap-3"><strong className="text-sm text-[#17365e]">{task.processNumber}</strong><span className="rounded-lg bg-blue-50 px-3 py-1 text-xs font-semibold text-blue-700">{task.category}</span><span className="rounded-lg bg-amber-50 px-3 py-1 text-xs font-semibold text-amber-700">{currentStage?.name || 'Etapa não informada'}</span></div></div>
-            <div className="flex flex-wrap items-center gap-6 text-xs"><div className="flex items-center gap-2"><User className="h-6 w-6 text-[#17365e]" /><div><span className="text-slate-500">Responsável</span><p className="font-bold text-slate-900">{task.currentAssignee || 'Não informado'}</p><span className="text-slate-500">{task.department}</span></div></div><div className="flex items-center gap-2"><Clock className="h-6 w-6 text-[#17365e]" /><div><span className="text-slate-500">Prazo do processo</span><p className="font-bold text-slate-900">{task.expectedEndAt ? formatDateTime(task.expectedEndAt) : 'Não informado'}</p></div></div><div className="rounded-xl border border-slate-200 bg-white px-4 py-3"><span className="text-slate-500">Situação atual</span><p className="flex items-center gap-2 font-bold text-slate-900"><span className="h-2.5 w-2.5 rounded-full bg-emerald-500" aria-hidden="true"/>{currentStage?.name || 'Não informada'}</p></div><div data-testid="process-priority-header" title={priorityExplanation} aria-label={priorityExplanation} className={`rounded-xl border px-4 py-3 ${priorityBadge.classes}`}><span className="block text-[10px] font-bold uppercase tracking-wide opacity-80">Prioridade</span><p className="mt-1 text-xs font-extrabold uppercase">{priorityBadge.label}</p></div><button onClick={handleExportFullPDF} disabled={isExportingPdf} aria-label="Exportar relatório completo" className="rounded-lg p-2 text-blue-700 hover:bg-blue-50"><FileDown className="h-5 w-5" /></button><button onClick={() => setShowArchiveModal(true)} aria-label="Gerenciar arquivamento" className="rounded-lg p-2 text-slate-500 hover:bg-slate-200"><Archive className="h-5 w-5" /></button><button onClick={onClose} aria-label="Fechar detalhes do processo" className="rounded-lg p-2 text-slate-500 hover:bg-slate-200"><X className="h-5 w-5" /></button></div>
+            <div className="flex flex-wrap items-center gap-6 text-xs"><div className="flex items-center gap-2"><User className="h-6 w-6 text-[#17365e]" /><div><span className="text-slate-500">Responsável</span><p className="font-bold text-slate-900">{task.currentAssignee || 'Não informado'}</p><span className="text-slate-500">{task.department}</span></div></div><div className="flex items-center gap-2"><Clock className="h-6 w-6 text-[#17365e]" /><div><span className="text-slate-500">Prazo do processo</span><p className="font-bold text-slate-900">{task.expectedEndAt ? formatDateTime(task.expectedEndAt) : 'Não informado'}</p></div></div><div className="rounded-xl border border-slate-200 bg-white px-4 py-3"><span className="text-slate-500">Situação atual</span><p className="flex items-center gap-2 font-bold text-slate-900"><span className="h-2.5 w-2.5 rounded-full bg-emerald-500" aria-hidden="true"/>{currentStage?.name || 'Não informada'}</p></div><button onClick={handleExportFullPDF} disabled={isExportingPdf} aria-label="Exportar relatório completo" className="rounded-lg p-2 text-blue-700 hover:bg-blue-50"><FileDown className="h-5 w-5" /></button><button onClick={() => setShowArchiveModal(true)} aria-label="Gerenciar arquivamento" className="rounded-lg p-2 text-slate-500 hover:bg-slate-200"><Archive className="h-5 w-5" /></button><button onClick={onClose} aria-label="Fechar detalhes do processo" className="rounded-lg p-2 text-slate-500 hover:bg-slate-200"><X className="h-5 w-5" /></button></div>
           </div>
           </div>}
         </header>
@@ -1158,7 +1169,7 @@ export const ProcessDetailModal: React.FC<ProcessDetailModalProps> = ({
           aria-label="Controle de SLA disponível em todas as abas do processo">
           <details open className="ft-stage-sla-panel mx-0 mt-0 shrink-0 overflow-hidden rounded-xl border sm:mx-0"><summary className="cursor-pointer px-4 py-2 text-sm font-extrabold tracking-wide">CONTROLE DE SLA (48 HORAS POR ETAPA)</summary>
         <div className="ft-stage-sla-content border-b p-4 sm:p-5 shrink-0">
-          <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-4 items-center">
+          <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-7 gap-4 items-center">
             <div>
               <div className="text-[11px] font-bold text-slate-500 uppercase tracking-wider">
                 ETAPA ATUAL
@@ -1247,6 +1258,34 @@ export const ProcessDetailModal: React.FC<ProcessDetailModalProps> = ({
                   </div>
                 )}
               </div>
+            </div>
+            <div className="col-span-2 sm:col-span-1" data-testid="process-sla-priority">
+              <label htmlFor={`process-sla-priority-${task.id}`} className="block text-[11px] font-bold uppercase tracking-wider text-slate-500">
+                PRIORIDADE DO PROCESSO
+              </label>
+              <div className="mt-1 flex flex-wrap items-center gap-2">
+                <select
+                  id={`process-sla-priority-${task.id}`}
+                  data-testid="process-priority-select"
+                  aria-label="Editar prioridade do processo"
+                  value={task.priorityOverride||'automatic'}
+                  onChange={event=>handlePriorityOverrideChange(event.target.value)}
+                  disabled={!canEditProcess(currentUser)}
+                  title={priorityExplanation}
+                  className="min-w-0 max-w-full rounded-lg border border-slate-300 bg-white px-2 py-1 text-xs font-bold text-slate-950 disabled:cursor-not-allowed disabled:opacity-60"
+                >
+                  <option value="automatic">Automática ({PRIORITY_BADGES[priorityResult.automaticLevel].label})</option>
+                  <option value="urgente">Urgente</option>
+                  <option value="alta">Alta</option>
+                  <option value="normal">Normal</option>
+                  <option value="baixa">Baixa</option>
+                </select>
+                <span className={`inline-block rounded-md border px-2 py-1 text-[11px] font-bold uppercase ${priorityBadge.classes}`}>{priorityBadge.label}</span>
+              </div>
+              <p className="mt-1 text-[10px] leading-snug text-slate-600" title={priorityExplanation}>
+                {priorityResult.overridden?'Manual • ':''}{priorityResult.overridden?`Automática sugerida: ${PRIORITY_BADGES[priorityResult.automaticLevel].label}. `:''}
+                {priorityResult.overridden?resolveProcessPriority({...task,priorityOverride:undefined},stages,now).reason:priorityResult.reason}
+              </p>
             </div>
           </div>
 
