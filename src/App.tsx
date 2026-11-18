@@ -381,6 +381,7 @@ export function App() {
   const pendingProcessBases=useRef<Map<string,ProcessTask>>(new Map());
   const processWriteQueues=useRef<Map<string,Promise<void>>>(new Map());
   const adminSaveWaiters=useRef<Map<string,Array<{before:unknown;expected:unknown;resolve:(confirmed:boolean)=>void;reject:(error:Error)=>void}>>>(new Map());
+  const approvalForwardingSaveWaiters=useRef<Map<string,Array<{expected:string;resolve:(confirmed:boolean)=>void;reject:(error:Error)=>void}>>>(new Map());
   const resolveAdminSave=(id:string,confirmed:ProcessTask|null)=>{
     const waiters=adminSaveWaiters.current.get(id)||[];
     adminSaveWaiters.current.delete(id);
@@ -482,6 +483,13 @@ export function App() {
           },...prev]);
         }
         resolveAdminSave(candidate.id,committed||null);
+        const forwardingWaiters=approvalForwardingSaveWaiters.current.get(candidate.id)||[];
+        if(forwardingWaiters.length){
+          approvalForwardingSaveWaiters.current.delete(candidate.id);
+          for(const waiter of forwardingWaiters){
+            waiter.resolve(Boolean(committed&&committed.approvalForwardedAt===waiter.expected));
+          }
+        }
         if(committed){
           pendingProcessBases.current.set(task.id,committed);
           remoteBaseline.current.set(task.id,JSON.stringify(committed));
@@ -590,6 +598,9 @@ export function App() {
           createdAt:new Date().toISOString(),read:false,severity:'warning'
         },...prev]);
         rejectAdminSave(task.id,err);
+        const forwardingWaiters=approvalForwardingSaveWaiters.current.get(task.id)||[];
+        approvalForwardingSaveWaiters.current.delete(task.id);
+        for(const waiter of forwardingWaiters)waiter.reject(err instanceof Error?err:new Error(String(err)));
         const reviewAttempted=JSON.stringify(pendingProcessBases.current.get(task.id)?.adminCancellationData?.conferenceData||null)!==
           JSON.stringify(pendingProcessWrites.current.get(task.id)?.adminCancellationData?.conferenceData||null);
         if(reviewAttempted)setNotifications(prev=>[{
@@ -1385,6 +1396,22 @@ export function App() {
   };
 
 
+  /** Confirma o registro de encaminhamento somente após persistência no Firestore. */
+  const handleSaveApprovalForwardingConfirmed=(updatedTask:ProcessTask):Promise<boolean>=>{
+    if(!sharedReady||sharedError)return Promise.resolve(false);
+    const expected=updatedTask.approvalForwardedAt;
+    if(!expected)return Promise.resolve(false);
+    return new Promise<boolean>((resolve,reject)=>{
+      const previous=approvalForwardingSaveWaiters.current.get(updatedTask.id)||[];
+      approvalForwardingSaveWaiters.current.set(updatedTask.id,[...previous,{expected,resolve,reject}]);
+      if(!handleUpdateTask(updatedTask)){
+        approvalForwardingSaveWaiters.current.set(updatedTask.id,
+          (approvalForwardingSaveWaiters.current.get(updatedTask.id)||[]).filter(waiter=>waiter.resolve!==resolve));
+        resolve(false);
+      }
+    });
+  };
+
   /** Apenas para salvamentos administrativos: aguarda o Firestore e confere o
    * resultado reconciliado em vez de interpretar atualização local como sucesso.
    */
@@ -1999,6 +2026,7 @@ export function App() {
           onOpenTransfer={(task) => { if (authorizeProcessAction(currentUser, 'transfer')) setTaskForTransfer(task); else window.alert('Sem permissão para transferir processos.'); }}
           onUpdateTask={handleUpdateTask}
           onSaveAdminTaskConfirmed={handleUpdateAdminTaskConfirmed}
+          onSaveApprovalForwardingConfirmed={handleSaveApprovalForwardingConfirmed}
           canEditAdmin={canEditProcess(currentUser)}
           zohoStatus={zohoSyncStatus[selectedTask.id]}
           onProcessNotification={handleProcessNotification}
