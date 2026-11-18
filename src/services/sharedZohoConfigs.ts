@@ -1,4 +1,4 @@
-import {doc,onSnapshot,setDoc} from 'firebase/firestore';
+import {doc,onSnapshot,setDoc,runTransaction} from 'firebase/firestore';
 import {accessDb} from './accountAccess';
 import type {ZohoEditSetting} from './zohoEditSync';
 import {permittedZohoColumn,permittedZohoField,saveZohoEditSetting} from './zohoEditSync';
@@ -54,6 +54,60 @@ export async function saveSharedZohoConfig(config:ZohoSharedConfig,actorId:strin
   category:config.category,target:config.target,setting:config.setting,updatedBy:actorId,updatedAt:new Date().toISOString(),
  });
 }
+/** Guarda apenas a parte alterada, lendo primeiro a outra metade no Firestore.
+ * Nunca salva cache local desatualizado sobre um mapeamento confirmado em outro dispositivo. */
+function checkSavedMapping(category:ZohoCategory,setting:unknown):asserts setting is ZohoEditSetting{
+ if(!setting||typeof setting!=='object')throw Error('Mapeamento remoto indisponível. Não foi substituído.');
+ const current=setting as ZohoEditSetting;
+ if(current.category!==category||typeof current.enabled!=='boolean'||!current.columns||
+   typeof current.columns!=='object'||Array.isArray(current.columns)||
+   Object.entries(current.columns).some(([field,column])=>!permittedZohoField(field)||typeof column!=='string'||!permittedZohoColumn(column)))
+  throw Error('Mapeamento remoto inválido. Nenhuma informação existente foi substituída.');
+}
+
+export async function saveSharedZohoTarget(
+ category:ZohoCategory,target:ZohoSharedTarget|null,actorId:string,
+ fallbackSetting:ZohoEditSetting
+):Promise<ZohoEditSetting>{
+ if(!Object.hasOwn(SHARED_ZOHO_CATEGORIES,category)||!actorId.trim())throw Error('Categoria ou usuário inválido.');
+ checkSavedMapping(category,fallbackSetting);
+ if(target){
+  extractZohoResourceId(target.link);
+  if(target.category!==category||!target.worksheet.trim()||
+    !Number.isInteger(target.headerRow)||target.headerRow<1||target.headerRow>1000||
+    !['STATUS DO PROCESSO','STATUS DO PROCESSO DE DISTRATO'].includes(target.statusColumn))
+   throw Error('Vínculo de planilha inválido.');
+ }
+ const reference=doc(accessDb,'flowtaskZohoConfigs',SHARED_ZOHO_CATEGORIES[category]);
+ return runTransaction(accessDb,async transaction=>{
+  const current=await transaction.get(reference);
+  const setting:ZohoEditSetting=current.exists()?current.data().setting as ZohoEditSetting:fallbackSetting;
+  checkSavedMapping(category,setting);
+  transaction.set(reference,{category,target,setting,updatedBy:actorId,updatedAt:new Date().toISOString()});
+  return setting;
+ });
+}
+
+export async function saveSharedZohoMapping(
+ category:ZohoCategory,setting:ZohoEditSetting,actorId:string
+):Promise<ZohoSharedTarget|null>{
+ if(!Object.hasOwn(SHARED_ZOHO_CATEGORIES,category)||!actorId.trim())throw Error('Categoria ou usuário inválido.');
+ checkSavedMapping(category,setting);
+ const reference=doc(accessDb,'flowtaskZohoConfigs',SHARED_ZOHO_CATEGORIES[category]);
+ return runTransaction(accessDb,async transaction=>{
+  const current=await transaction.get(reference);
+  if(current.exists()&&current.data().category!==category)
+   throw Error('Categoria do vínculo remoto divergente. Nenhuma configuração foi substituída.');
+  const target=(current.exists()?current.data().target:null) as ZohoSharedTarget|null;
+  if(target){
+   if(target.category!==category||typeof target.link!=='string'||typeof target.worksheet!=='string')
+    throw Error('Vínculo remoto inválido. Nenhuma informação existente foi substituída.');
+  }
+  transaction.set(reference,{category,target,setting,updatedBy:actorId,updatedAt:new Date().toISOString()});
+  return target;
+ });
+}
+
 export function cacheSharedZohoConfigs(configs:ZohoSharedConfig[]){
  let targets:ZohoSharedTarget[]=[];
  try{
