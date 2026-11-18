@@ -11,8 +11,9 @@ export const isAwaitingApprovalForwarding=(task:ProcessTask,stages:readonly Stag
 /** Não tomar a data de entrada na etapa, histórico ou relógio SLA por comprovação. */
 export function hasApprovalForwardingDateTime(task:Pick<ProcessTask,'approvalForwardedAt'>):boolean{
  const value=task.approvalForwardedAt;
- return typeof value==='string'&&/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d+)?Z$/.test(value)&&
-  Number.isFinite(Date.parse(value))&&new Date(value).toISOString()===new Date(Date.parse(value)).toISOString();
+ if(typeof value!=='string'||!/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d+)?Z$/.test(value))return false;
+ const time=Date.parse(value);
+ return Number.isFinite(time)&&new Date(time).toISOString().slice(0,10)===value.slice(0,10);
 }
 export function missingApprovalForwardingDateTime(task:ProcessTask,stages:readonly Stage[]):boolean{
  return isAwaitingApprovalForwarding(task,stages)&&!hasApprovalForwardingDateTime(task);
