@@ -12,7 +12,7 @@ import type {PaymentAllocations} from '../utils/paymentAllocations';
 import type {FinancialSummarySource} from '../utils/financialSummary';
 import {allowedCostItems} from '../services/formCatalog';
 import { IptuPeriodFields, AdditionalRevenueFields } from './AdministrativeChargeFields';
-import { optionalIptuPeriod } from '../utils/administrativeCharges';
+import { normalizeIptuCalculationDay,optionalIptuPeriod } from '../utils/administrativeCharges';
 import {buildFinancialSummary} from '../utils/financialSummary';
 import type { AdditionalRevenue, AnnualRevenue } from '../types';
 import { NewBadge } from './NewBadge';
@@ -311,7 +311,9 @@ export const CancelamentoAdminTab: React.FC<CancelamentoAdminTabProps> = ({
   const [iptuOriginalPeriodAsOf,setIptuOriginalPeriodAsOf]=useSessionDraftState<string>(userId,draftScope,'iptuOriginalPeriodAsOf',initial?.iptuOriginalPeriodAsOf||'');
   const [saleDate,setSaleDate]=useSessionDraftState<string>(userId,draftScope,'saleDate',normalizeSaleDate(initial?.saleDate || task.customFields?.['Data da venda']));
   const [calculationDate, setCalculationDate] = useSessionDraftState<string>(userId,draftScope,'calculationDate',
-    task.processCalculationDate || initial.calculationDate || task.openedAt?.slice(0,10) || ''
+    normalizeIptuCalculationDay(task.processCalculationDate||'') ||
+    normalizeIptuCalculationDay(initial.calculationDate||'') ||
+    normalizeIptuCalculationDay(task.openedAt||'') || ''
   );
 
   // Estados para Comentário Oficial de Cancelamento (Inadimplência)
@@ -524,7 +526,9 @@ export const CancelamentoAdminTab: React.FC<CancelamentoAdminTabProps> = ({
     adminFeeAmount: datePropCalc.adminFeeAmount,
     // O agregado legado continua gravado em iptuPendingAmount, mas só é
     // cobrado quando houver confirmação expressa ou cálculo por exercício.
-    totalPendingAmount: calculationDate||iptuRevenueItems.length?datePropCalc.totalPendingAmount:legacyIptuAmount,
+    // Data isolada não cria IPTU: somente base anual ou lançamento por
+    // exercício justifica substituir o agregado legado no salvamento.
+    totalPendingAmount: iptuRevenueItems.length>0||iptuBase>0?datePropCalc.totalPendingAmount:legacyIptuAmount,
   };
 
   const financialSummarySource:FinancialSummarySource={...task,adminCancellationData:{...initial,iptuOriginalPeriodAmount,iptuOriginalPeriodAsOf,saleDate,calculationDate,iptuBaseValue:iptuBase,iptuAdminRate:iptuRate,iptuYearDivisor:iptuDivisor,iptuStartDate,iptuRevenueItems:allowedCostItems(iptuRevenueItems,task.category),costRevenueItems:allowedCostItems(costRevenueItems,task.category),additionalRevenues,cartorioCostsAmount:cartorioCosts,iptuCostsAmount:iptuCosts,iptuPendingAmount:iptuCalc.totalPendingAmount,legacyIptuConfirmed,inspectionCost:task.category==='Distrato Bilateral'?0:inspectionCost,wasteFeeProportionalAmount:wasteFeeProportional,refundBaseAmount,refundDeductions,refundFinalDueDate}};
@@ -532,7 +536,7 @@ export const CancelamentoAdminTab: React.FC<CancelamentoAdminTabProps> = ({
   const refundBalance=getAdministrativeRefund(financialSummarySource);
    const officialFinance=buildFinancialSummary(financialSummarySource);
    const confirmedIptu=refundBalance.allocationRows.find(item=>item.number===1)?.amount||0;
-  const invalidRefund=refundBalance.finalAmount<0;
+  const invalidRefund=refundBalance.accountingBalance<0;
 
   const handleToggleBlock = (code: string) => {
     setBlocks((prev) =>
@@ -717,7 +721,7 @@ export const CancelamentoAdminTab: React.FC<CancelamentoAdminTabProps> = ({
       iptuPendingAmount: iptuCalc.totalPendingAmount,
       provisionedRefundAmount: importedProvisionedValue(refundBalance.finalAmount,refundBalance.importedFinancials),
        wasteFeeAnnualAmount: wasteFeeAnnual,
-       wasteFeeProportionalAmount: wasteFeeCalc.proportionalAmount,
+       wasteFeeProportionalAmount: wasteFeeProportional,
       hasInspectionPhoto: task.category !== 'Distrato Bilateral' && hasInspectionPhoto,
       hasImprovements,
       defaultingSinceDate,
@@ -1957,9 +1961,9 @@ export const CancelamentoAdminTab: React.FC<CancelamentoAdminTabProps> = ({
               </div>
 
             </div>
-{!calculationDate&&!iptuRevenueItems.length&&legacyIptuAmount>0&&<div role="alert" className="space-y-2 rounded-lg border-2 border-amber-400 bg-amber-50 p-4 text-sm text-amber-950">
+{!iptuRevenueItems.length&&iptuBase<=0&&legacyIptuAmount>0&&<div role="alert" className="space-y-2 rounded-lg border-2 border-amber-400 bg-amber-50 p-4 text-sm text-amber-950">
   <strong>IPTU legado sem lançamento por exercício: {formatBRL(legacyIptuAmount)}</strong>
-  <p>Este valor está guardado em <code>iptuPendingAmount</code>{task.csvImport?' e pode ter vindo do CSV importado':''}. Não há receita anual ou data de cálculo que confirme sua composição. O registro original será preservado, mas não será abatido da restituição como IPTU até que seja conferido.</p>
+  <p>Este valor está guardado em <code>iptuPendingAmount</code>{task.csvImport?' e pode ter vindo do CSV importado':''}. Não há base anual nem lançamento por exercício que confirme sua composição; a data de cálculo isolada não comprova o débito. O registro original será preservado, mas não será abatido da restituição como IPTU até que seja conferido.</p>
   <label className="flex items-start gap-2 text-xs font-bold">
    <input type="checkbox" checked={legacyIptuConfirmed} disabled={!canEdit} onChange={e=>setLegacyIptuConfirmed(e.target.checked)} className="mt-0.5"/>
    Confirmo que este valor corresponde a um débito de IPTU existente e deve ser considerado no cálculo, mesmo sem discriminação anual.
@@ -2223,7 +2227,7 @@ export const CancelamentoAdminTab: React.FC<CancelamentoAdminTabProps> = ({
                 <button type="button" disabled={!canEdit} onClick={() => setRefundDeductions(items => [...items, { id: crypto.randomUUID(), installment: String(items.length + 1), dueDate: '', amount: 0 }])} className="rounded bg-indigo-600 px-3 py-2 text-xs font-bold text-white disabled:opacity-50">Adicionar parcela</button>
                 <p className="text-xs">Total das parcelas a descontar: <strong>{formatBRL(refundBalance.deductionsTotal)}</strong></p>
                 <p className="text-sm font-bold text-emerald-900">Provisionado — valor a devolver ao cliente: {formatBRL(refundBalance.finalAmount)}<NewBadge feature="refund-balance-v1" label="Saldo final de restituição" /></p>
-                {invalidRefund && <p role="alert" className="text-xs font-bold text-rose-700">Os abatimentos superam a base disponível. O saldo negativo será preservado; confira os valores lançados.</p>}
+                {invalidRefund && <p role="alert" className="text-xs font-bold text-rose-700">Os abatimentos superam a base disponível. O provisionado será R$ 0,00; a diferença contábil fica disponível somente para conferência.</p>}
               </section>
 
               <div>
@@ -2377,7 +2381,7 @@ export const CancelamentoAdminTab: React.FC<CancelamentoAdminTabProps> = ({
        legacyIptuConfirmed,
       provisionedRefundAmount: importedProvisionedValue(refundBalance.finalAmount,refundBalance.importedFinancials),
        wasteFeeAnnualAmount: wasteFeeAnnual,
-       wasteFeeProportionalAmount: wasteFeeCalc.proportionalAmount,
+       wasteFeeProportionalAmount: wasteFeeProportional,
                 hasInspectionPhoto: task.category !== 'Distrato Bilateral' && hasInspectionPhoto,
                 hasImprovements,
                 defaultingSinceDate,

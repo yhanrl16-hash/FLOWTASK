@@ -7,8 +7,19 @@ function utcDate(value: string): number | null {
   const ms = Date.parse(value + 'T00:00:00Z');
   return Number.isFinite(ms) && new Date(ms).toISOString().slice(0, 10) === value ? ms : null;
 }
+/** Reconhece a data civil de um campo date OU datetime-local sem converter fuso.
+ * O cálculo proporcional nunca deve usar o horário para alterar o dia. */
+export function normalizeIptuCalculationDay(input:string):string{
+ const date=input.trim();
+ if(!/^\d{4}-\d{2}-\d{2}(?:T\d{2}:\d{2}(?::\d{2}(?:\.\d{1,3})?)?(?:Z|[+-]\d{2}:\d{2})?)?$/.test(date))
+  return '';
+ if(date.length>10&&!Number.isFinite(Date.parse(date)))return '';
+ const day=date.slice(0,10);
+ return utcDate(day)!==null?day:'';
+}
 export function optionalIptuPeriod(date: string, annualBase = 0, rate = 0, _legacyStartDate = '', items: AnnualRevenue[] = [], divisor = 360, saleDate = '') {
-  const end = utcDate(date);
+  const calculationDay=normalizeIptuCalculationDay(date);
+  const end = utcDate(calculationDay);
   const year = end === null ? new Date().getFullYear() : new Date(end).getUTCFullYear();
   // O período proporcional começa sempre em 01/01 do ano da data de cálculo.
   const effectiveStart = `${year}-01-01`;
@@ -33,13 +44,16 @@ export function optionalIptuPeriod(date: string, annualBase = 0, rate = 0, _lega
   const proportionalAmount = items.length ? money(itemResults.reduce((sum, item) => sum + item.calculatedAmount, 0)) : (isOutsideClientResponsibility({year},saleDate)?0:money(positive(annualBase) * fractionOfYear));
   const adminFeeAmount = money(proportionalAmount * positive(rate) / 100);
   const br = (v: string) => v.split('-').reverse().join('/');
-  return { error, effectiveStart, startOfYearFormatted: br(effectiveStart), calcDateFormatted: end === null ? 'Não informada' : br(date), year, daysElapsed, daysInLastYear, totalDaysInYear, calculationYearDays, fractionOfYear, proportionalMonths: fractionOfYear * 12, proportionalAmount, adminFeeAmount, totalPendingAmount: money(proportionalAmount + adminFeeAmount), itemResults };
+  return { error, effectiveStart, startOfYearFormatted: br(effectiveStart), calcDateFormatted: end === null ? 'Não informada' : br(calculationDay), year, daysElapsed, daysInLastYear, totalDaysInYear, calculationYearDays, fractionOfYear, proportionalMonths: fractionOfYear * 12, proportionalAmount, adminFeeAmount, totalPendingAmount: money(proportionalAmount + adminFeeAmount), itemResults };
 }
 export const additionalRevenueTotal = (items: AdditionalRevenue[] = [], onlyDiscounts = false, saleDate = '') => items.reduce((sum, item) => sum + (isOutsideClientResponsibility(item,saleDate) || (onlyDiscounts && !item.discountFromRefund) ? 0 : Math.round(positive(item.amount) * 100)), 0) / 100;
 export const cartorioRevenueTotal = (base = 0, items: AdditionalRevenue[] = [], _saleDate = '') => money(positive(base) + items.reduce((total,item)=>total+Math.round(positive(item.amount)*100),0)/100);
 export function administrativeChargeSummary(admin: Partial<AdministrativeCancellationData>) {
   const iptu = optionalIptuPeriod(admin.calculationDate || '', admin.iptuBaseValue, admin.iptuAdminRate, admin.iptuStartDate, admin.iptuRevenueItems, admin.iptuYearDivisor,admin.saleDate);
-  const hasCalculatedSource=Boolean(admin.calculationDate || admin.iptuRevenueItems?.length);
+  // Uma data de referência sozinha NÃO comprova IPTU: exige base anual
+  // positiva ou receitas identificadas. Preservar agregado legado até conferência.
+  const hasCalculatedSource=Boolean((admin.iptuRevenueItems?.length||0)>0||
+    (positive(admin.iptuBaseValue||0)>0&&normalizeIptuCalculationDay(admin.calculationDate||'')));
   // Sem lançamentos anuais e sem data, o campo iptuPendingAmount pode conter
   // apenas um agregado antigo/CSV, sem comprovação por exercício.
   // Preservá-lo no processo, mas não lançá-lo automaticamente como débito.

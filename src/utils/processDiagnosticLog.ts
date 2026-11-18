@@ -1,6 +1,7 @@
 import type {ProcessTask,Stage} from '../types';
 import {taskNameWithSale,standardTaskName} from './processIdentity';
 import {buildFinancialSummary,FINANCIAL_SUMMARY_RULES} from './financialSummary';
+import {auditRefundOrigin} from './financialSourceReconciliation';
 import {administrativeChargeSummary} from './administrativeCharges';
 import {calculateDistratoTotals,formatBRL} from './processCalculations';
 import {resolvePaymentAllocations} from './paymentAllocations';
@@ -80,6 +81,34 @@ export function buildProcessDiagnosticLog(task:ProcessTask,stages:readonly Stage
  const started=Date.parse(snapshot.currentStageStartedAt||''),expected=Date.parse(snapshot.expectedEndAt||'');
  if(Number.isFinite(started)&&Number.isFinite(expected)&&expected<started)
   caveats.push('CRONOLOGIA: conclusão prevista '+snapshot.expectedEndAt+' é anterior ao início da etapa atual '+snapshot.currentStageStartedAt+'. Confirmar reprogramação e prioridade.');
+ const sourceReconciliation=auditRefundOrigin(snapshot);
+ if(sourceReconciliation){
+  caveats.push('DIVERGÊNCIA FINANCEIRA ENTRE TELAS: provisionado da Tela de Distrato '+
+   money(sourceReconciliation.sourceProvisioned)+'; provisionado do resumo administrativo '+
+   money(sourceReconciliation.calculatedProvisioned)+'; diferença de '+
+   money(Math.abs(sourceReconciliation.difference))+'. Conferir antes de autorizar pagamento.');
+  if(sourceReconciliation.missingOriginalIptu)
+   caveats.push('IPTU DE ORIGEM NÃO CONCILIADO: '+money(sourceReconciliation.originalIptu)+
+     ' registrado no distrato, mas zero na 1ª parcela atual. Valor preservado, não lançado automaticamente.');
+ }
+ const countText=snapshot.customFields?.['Nº DE PARCELAS'];
+ const countFromCsv=typeof countText==='string'&&/^\d+$/.test(countText.trim())?Number(countText):null;
+ const countSaved=snapshot.adminCancellationData?.refundInstallmentsCount;
+ if(countFromCsv!==null&&countFromCsv>0&&countSaved!==countFromCsv)
+  caveats.push('PARCELAMENTO: origem CSV informa '+countFromCsv+' parcela(s), formulário administrativo registra '+
+     (countSaved===undefined?'quantidade não informada':countSaved)+'. Não gerar parcelas/vencimentos fictícios.');
+ const codeFromSource=String(snapshot.customFields?.Obra||'').trim();
+ const codeRegistered=String(snapshot.customFields?.['Cód. obra']||'').trim();
+ if(codeFromSource&&codeRegistered&&codeFromSource!==codeRegistered)
+  caveats.push('OBRA: código da origem '+codeFromSource+' difere do cadastro atual '+codeRegistered+
+   '. Validar empreendimento/SPE antes de emitir documentos.');
+ const iptuPlanned=snapshot.adminCancellationData?.iptuPaymentAmount;
+ const iptuSource=snapshot.distratoData?.outstandingIptuAmount;
+ if(snapshot.adminCancellationData?.hasIptuPayment&&typeof iptuPlanned==='number'&&iptuPlanned>0&&
+    typeof iptuSource==='number'&&iptuSource>0&&
+    Math.round(iptuPlanned*100)!==Math.round(iptuSource*100))
+  caveats.push('IPTU: pagamento previsto '+money(iptuPlanned)+' difere do débito do distrato '+
+    money(iptuSource)+'. Pode ser pagamento parcial; conferir.');
  const previousImport=snapshot.adminCancellationData?.importedFinancials?.provisioned;
  if(!s.importedFinancials&&typeof previousImport==='number'&&Number.isFinite(previousImport)&&
     Math.round(previousImport*100)!==Math.round(s.accountingBalance*100))

@@ -160,15 +160,23 @@ export function generateOfficialAdministrativeComment(task:ProcessTask):string {
  const openIptu=amount(firstInstallmentIptu)
   ?confirmedTaxPrincipalCents>0?Math.max(0,Math.round(firstInstallmentIptu*100))/100:0
   :distratoValues?.iptu??confirmedTaxPrincipalCents/100;
+ // Uma primeira parcela administrativa igual a zero não prova inexistência
+ // de IPTU quando a Tela de Distrato já possui saldo internamente conciliado.
+ // Identificar a origem divergente, SEM transformar o legado em débito validado.
+ const sourceIptuNeedsReview=!imported&&!positive(openIptu)&&positive(distratoValues?.iptu);
+ const refundNeedsReview=!imported&&amount(financial?.provisioned)&&amount(distratoValues?.provisioned)&&
+  Math.round(financial!.provisioned*100)!==Math.round(distratoValues!.provisioned*100);
  const registeredOtherCents=(a?.additionalRevenues||[]).reduce((sum,item)=>
   sum+(!item.discountFromRefund?Math.round(Math.max(0,Number.isFinite(item.amount)?item.amount:0)*100):0),0);
  // O comentário de restituição usa o valor a devolver, nunca um saldo contábil negativo.
  const provisionedForComment=amount(refund)?Math.max(0,Math.round(refund*100)/100):undefined;
  const valueLines=[
   positive(costs)?`CUSTAS: ${money(costs)}`:'',
-  positive(openIptu)?`IPTU EM ABERTO: ${money(openIptu)}`:'PARA ESSE DISTRATO NÃO HÁ IPTU EM ABERTO.',
+  positive(openIptu)?`IPTU EM ABERTO: ${money(openIptu)}`:
+   sourceIptuNeedsReview?`IPTU INFORMADO NA TELA DE DISTRATO: ${money(distratoValues!.iptu)} (PENDENTE DE CONFERÊNCIA FINANCEIRA)`:
+   'PARA ESSE DISTRATO NÃO HÁ IPTU EM ABERTO.',
   registeredOtherCents>0?`OUTRAS RECEITAS: ${money(registeredOtherCents/100)} (VALOR REGISTRADO, SEM DESCONTO)`:'',
-  amount(refund)?`PROVISIONADO: ${money(provisionedForComment!)}`:imported?.provisionedStatus?`PROVISIONADO: ${imported.provisionedStatus}`:''
+  amount(refund)?`PROVISIONADO: ${money(provisionedForComment!)}${refundNeedsReview?' (DIVERGE DO RESUMO FINANCEIRO; CONFERIR ANTES DO PAGAMENTO)':''}`:imported?.provisionedStatus?`PROVISIONADO: ${imported.provisionedStatus}`:''
  ].filter(Boolean);
  if(valueLines.length)parts.push('VALORES',...valueLines);
  return parts.join('\n');
