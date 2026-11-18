@@ -63,6 +63,7 @@ interface ProcessListViewProps {
   users: User[];
   now: Date;
   onOpenTask: (task: ProcessTask) => void;
+  onOpenApprovalPending?: (task: ProcessTask) => void;
   onOpenStageChange: (task: ProcessTask) => void;
   onOpenTransfer: (task: ProcessTask) => void;
   onOpenEdit?: (task: ProcessTask) => void;
@@ -92,6 +93,7 @@ export const ProcessListView: React.FC<ProcessListViewProps> = ({
   users,
   now,
   onOpenTask,
+  onOpenApprovalPending,
   onOpenStageChange,
   onOpenTransfer,
   onOpenEdit,
@@ -413,7 +415,7 @@ export const ProcessListView: React.FC<ProcessListViewProps> = ({
         {enableApprovalSummary&&approvalForwardingMissing.length>0&&<div data-testid="approval-forwarding-pendings-summary" className="rounded-lg border border-amber-400 bg-amber-50 p-3 text-xs text-amber-950">
          <p className="font-bold">{approvalForwardingMissing.length} processo(s) com pendência: informar data e hora do encaminhamento para aprovação.</p>
          <div className="mt-2 flex flex-wrap gap-2">
-          {approvalForwardingMissing.map(task=><button key={task.id} type="button" onClick={()=>onOpenTask(task)}
+          {approvalForwardingMissing.map(task=><button key={task.id} type="button" onClick={()=>(onOpenApprovalPending||onOpenTask)(task)}
            className="rounded-md border border-amber-400 bg-white px-2.5 py-1 font-semibold text-amber-950 hover:bg-amber-100">
             {task.processNumber||task.clientName||task.id} — Informar data e hora
            </button>)}
