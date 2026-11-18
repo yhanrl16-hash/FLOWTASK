@@ -46,6 +46,7 @@ export function DashboardWindowLayout({rootRef,isAdmin,userId,showControls}:Prop
  const [ready,setReady]=useState(false);
  const [error,setError]=useState('');
  const [panels,setPanels]=useState<Panel[]>([]);
+ const [selectedWindowId,setSelectedWindowId]=useState('');
 
  useEffect(()=>watchSharedDashboardWindowLayout(next=>{
   windowsRef.current=next;
@@ -106,8 +107,43 @@ export function DashboardWindowLayout({rootRef,isAdmin,userId,showControls}:Prop
   persist(setDashboardWindowPosition(windowsRef.current,id,{locked:!windowsRef.current[id]?.locked}));
  };
 
- if(!isAdmin||!showControls)return null;
+ const switchWindow=(id:string)=>{
+  setSelectedWindowId(id);
+  const element=panels.find(panel=>panel.id===id)?.element;
+  if(!element)return;
+  // Navegação independente da permissão de alterar o layout compartilhado.
+  element.scrollIntoView({behavior:'smooth',block:'start'});
+  if(!element.hasAttribute('tabindex'))element.tabIndex=-1;
+  element.focus({preventScroll:true});
+ };
+ const unlockAll=()=>{
+  if(!isAdmin||!ready)return;
+  const current=windowsRef.current;
+  const next=normalizeDashboardWindowLayout(Object.fromEntries(
+   Object.entries(current).map(([id,value])=>[id,{...value,locked:false}])
+  ));
+  persist(next);
+ };
+ const switcher=(
+  <nav aria-label="Alternar entre janelas da Dashboard"
+   className="sticky top-0 z-40 order-[-1] flex flex-wrap items-center gap-2 rounded-lg border border-slate-500/50 bg-slate-900/95 px-3 py-2 text-xs text-white">
+   <label htmlFor="dashboard-window-selector" className="font-bold">Ir para janela</label>
+   <select id="dashboard-window-selector" aria-label="Alternar entre janelas da Dashboard"
+    value={selectedWindowId} onChange={event=>switchWindow(event.target.value)}
+    className="min-w-0 max-w-full flex-1 rounded border border-slate-500 bg-slate-950 px-2 py-1.5 text-white">
+    <option value="">Selecione uma janela</option>
+    {panels.map(panel=><option key={panel.id} value={panel.id}>{LABELS[panel.id]||panel.id.replace(/-/g,' ')}</option>)}
+   </select>
+   {isAdmin&&showControls&&Object.values(windows).some(item=>item.locked)&&
+    <button type="button" disabled={!ready} onClick={unlockAll}
+     className="rounded border border-cyan-400 px-2 py-1.5 font-semibold text-cyan-100 hover:bg-slate-700 disabled:opacity-50">
+     Desbloquear janelas
+    </button>}
+  </nav>
+ );
+ if(!isAdmin||!showControls)return switcher;
  return <>
+  {switcher}
   {error&&<p role="alert" className="rounded-lg border border-rose-400 bg-rose-950 p-2 text-sm text-white">{error}</p>}
   {panels.map(({id,element})=>{
    const siblings=panels.filter(panel=>panel.element.parentElement===element.parentElement);

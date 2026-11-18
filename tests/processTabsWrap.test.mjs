@@ -9,5 +9,7 @@ assert.match(line,/gap-x-0/,'Largura distribuída, sem deixar lacunas entre abas
 assert.match(readFileSync('src/index.css','utf8'),/flex:1 1 145px/,'Cada aba cresce para preencher a largura disponível');
 assert.doesNotMatch(line,/overflow-x-auto|space-x-1|flex-nowrap/,'Abas não devem ficar ocultas em rolagem horizontal');
 assert.match(source,/role="tab"\s+aria-selected=\{isActive\}/,'A seleção acessível da aba continua funcionando');
-assert.match(source,/setActiveTab\(tab.id as any\)/,'A navegação original de todas as abas é preservada');
+assert.match(source,/selectProcessTab\(tab.id as typeof activeTab\)/,'Seleção por clique continua funcional');
+assert.match(source,/setActiveTab\(next\)/,'Alternar aba atualiza o estado');
+assert.match(source,/handleProcessTabKeyDown/,'Teclado alterna entre abas');
 console.log('Abas do processo quebram e centralizam nas linhas disponíveis, sem perder seleção.');
