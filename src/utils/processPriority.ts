@@ -3,101 +3,111 @@ import {inspectionDeadlineApplies} from './processCompletion';
 import {isTaskClosed} from './sla';
 
 /**
- * Classificação operacional: prioridade é recalculada a partir dos dados,
- * sem reescrever processos no Firestore por causa da passagem do tempo.
+ * A prioridade operacional considera somente dois prazos:
+ * 1) vistoria: data da fotografia + 30 dias, quando exigível;
+ * 2) pagamento da primeira parcela, quando cadastrado; na ausência
+ *    de parcelamento, o pagamento único previsto pode ser utilizado.
+ *
+ * Datas de outras parcelas, IPTU, custas, conclusão geral e SLA da etapa
+ * não podem antecipar indevidamente a prioridade do processo.
  */
-type PriorityProcess = Pick<ProcessTask,'category'|'currentStageId'> & Partial<Pick<
-  ProcessTask,
-  'expectedEndAt'|'paymentDate'|'paymentAllocations'|'payment'|'approvals'|'completionRegistration'|'isArchived'
->> & {adminCancellationData?: {inspectionPhotoDate?:string} | null};
+type PriorityProcess=Pick<ProcessTask,'category'|'currentStageId'> & Partial<Pick<
+ ProcessTask,
+ 'adminCancellationData'|'agreementData'|'paymentDate'|'payment'|
+ 'priorityOverride'|'isArchived'|'completionRegistration'|'approvals'
+>>;
 
-export type ProcessPriorityResult = {
-  level:Priority;
-  reason:string;
-  deadline:string|null;
-  daysRemaining:number|null;
-  source:'vistoria'|'pagamento'|'conclusao'|null;
+export type ProcessPriorityResult={
+ level:Priority;
+ automaticLevel:Priority;
+ overridden:boolean;
+ reason:string;
+ deadline:string|null;
+ daysRemaining:number|null;
+ source:'vistoria'|'pagamento'|null;
 };
 
 const DAY_MS=24*60*60*1000;
 const ymd=/^(\d{4})-(\d{2})-(\d{2})$/;
+const priorities:Priority[]=['baixa','normal','alta','urgente'];
 
-/** Aceita YYYY-MM-DD ou datetime ISO. Rejeita datas impossíveis. */
-function calendarDay(value:string|undefined):number|null {
-  if(!value?.trim())return null;
-  const input=value.trim();
-  const match=ymd.exec(input);
-  if(match){
-    const year=Number(match[1]),month=Number(match[2]),day=Number(match[3]);
-    const date=new Date(Date.UTC(year,month-1,day));
-    if(date.getUTCFullYear()!==year||date.getUTCMonth()!==month-1||date.getUTCDate()!==day)return null;
-    return date.getTime();
-  }
-  if(!/^\d{4}-\d{2}-\d{2}T/.test(input))return null;
-  const date=new Date(input);
-  if(!Number.isFinite(date.getTime()))return null;
-  return Date.UTC(date.getFullYear(),date.getMonth(),date.getDate());
+function calendarDay(value:string|undefined):number|null{
+ if(!value?.trim())return null;
+ const candidate=value.trim();
+ if(!/^[0-9]{4}-[0-9]{2}-[0-9]{2}(?:T|$)/.test(candidate))return null;
+ const date=ymd.exec(candidate.slice(0,10));
+ if(!date)return null;
+ const year=Number(date[1]),month=Number(date[2]),day=Number(date[3]);
+ const instant=new Date(Date.UTC(year,month-1,day));
+ if(instant.getUTCFullYear()!==year||instant.getUTCMonth()!==month-1||instant.getUTCDate()!==day)
+  return null;
+ // Caso seja datetime, rejeitar entradas impossíveis em vez de gerar vencimento fictício.
+ if(candidate.length>10&&(!/^\d{4}-\d{2}-\d{2}T/.test(candidate)||Number.isNaN(Date.parse(candidate))))
+  return null;
+ return instant.getTime();
 }
-
-function todayDay(now:Date):number {
-  return Date.UTC(now.getFullYear(),now.getMonth(),now.getDate());
-}
-
 const levelForDays=(days:number):Priority=>days<=2?'urgente':days<=7?'alta':days<=15?'normal':'baixa';
+const priorityLabel:Record<Priority,string>={baixa:'Baixa',normal:'Normal',alta:'Alta',urgente:'Urgente'};
 
+export function resolveAutomaticProcessPriority(
+ task:PriorityProcess,stages:Stage[]=[],now:Date=new Date(),
+):ProcessPriorityResult{
+ if(isTaskClosed(task.currentStageId,stages)||task.isArchived){
+  return {level:'baixa',automaticLevel:'baixa',overridden:false,
+   reason:'Processo encerrado ou arquivado',deadline:null,daysRemaining:null,source:null};
+ }
+ const current=Number.isFinite(now.getTime())?now:new Date();
+ const today=Date.UTC(current.getFullYear(),current.getMonth(),current.getDate());
+ const choices:{source:'vistoria'|'pagamento';name:string;day:number}[]=[];
+ const add=(source:'vistoria'|'pagamento',name:string,value:string|undefined)=>{
+  const day=calendarDay(value);
+  if(day!==null)choices.push({source,name,day});
+ };
+
+ // A vistoria é controlada pela validade de 30 dias da fotografia.
+ const photo=calendarDay(task.adminCancellationData?.inspectionPhotoDate);
+ if(photo!==null&&photo<=today&&inspectionDeadlineApplies(task as ProcessTask,stages))
+  choices.push({source:'vistoria',name:'Prazo da vistoria (foto + 30 dias)',day:photo+30*DAY_MS});
+
+ const adminFirst=task.adminCancellationData?.refundFirstDueDate;
+ const agreement=task.agreementData;
+ const applicantFirst=agreement?.applicantInstallments?.find(row=>row.number===1)
+  ||agreement?.applicantInstallments?.[0];
+ const agreementFirst=agreement?.firstDueDate||applicantFirst?.dueDate;
+ // A primeira parcela já paga não deve permanecer vencida indefinidamente.
+ const paidFirst=applicantFirst?.status==='Pago';
+ const configuredFirst=task.category==='Acordo Jurídico'
+  ?Boolean(agreementFirst):Boolean(adminFirst);
+ if(task.category==='Acordo Jurídico'){
+  if(!paidFirst)add('pagamento','Pagamento da 1ª parcela do acordo',agreementFirst);
+ }else{
+  add('pagamento','Pagamento da 1ª parcela de restituição',adminFirst);
+ }
+ // Sem primeira parcela cadastrada, aceitar o pagamento único da obrigação.
+ // Não usar datas de IPTU, custas ou parcelas posteriores no cálculo.
+ if(!configuredFirst&&task.payment?.status!=='pago'&&!task.payment?.paidAt)
+  add('pagamento','Pagamento único previsto',task.paymentDate);
+ if(!choices.length)
+  return {level:'normal',automaticLevel:'normal',overridden:false,
+   reason:'Sem prazo de vistoria ou primeira parcela/pagamento válido',deadline:null,
+   daysRemaining:null,source:null};
+ choices.sort((a,b)=>a.day-b.day);
+ const closest=choices[0],days=Math.round((closest.day-today)/DAY_MS);
+ const when=days<0?`vencido há ${-days} dia(s)`:days===0?'vence hoje':`vence em ${days} dia(s)`;
+ const level=levelForDays(days);
+ return {level,automaticLevel:level,overridden:false,reason:`${closest.name}: ${when}`,
+  deadline:new Date(closest.day).toISOString().slice(0,10),
+  daysRemaining:days,source:closest.source};
+}
+
+/** A edição manual prevalece até o operador selecionar "Automática" no SLA. */
 export function resolveProcessPriority(
-  task:PriorityProcess,
-  stages:Stage[]=[],
-  now:Date=new Date(),
-):ProcessPriorityResult {
-  if(isTaskClosed(task.currentStageId,stages)||task.isArchived){
-    return {level:'baixa',reason:'Processo encerrado ou arquivado',deadline:null,daysRemaining:null,source:null};
-  }
-  const reference=Number.isFinite(now.getTime())?now:new Date();
-  const today=todayDay(reference);
-  const deadlines:{source:NonNullable<ProcessPriorityResult['source']>;name:string;at:number}[]=[];
-  const add=(source:NonNullable<ProcessPriorityResult['source']>,name:string,value:string|undefined)=>{
-    const at=calendarDay(value);
-    if(at!==null)deadlines.push({source,name,at});
-  };
-
-  // A foto tem validade de 30 dias. Sem data válida não se inventa vencimento.
-  const photoDay=calendarDay(task.adminCancellationData?.inspectionPhotoDate);
-  if(photoDay!==null&&photoDay<=today&&inspectionDeadlineApplies(task as ProcessTask,stages)){
-    deadlines.push({source:'vistoria',name:'Vistoria',at:photoDay+30*DAY_MS});
-  }
-
-  // Uma quitação comprovada elimina SOMENTE o pagamento correspondente.
-  // IPTU e custas ainda pendentes permanecem no cálculo, mesmo se o pagamento
-  // principal tiver sido realizado.
-  const mainPaymentPaid=task.payment?.status==='pago'||Boolean(task.payment?.paidAt);
-  if(!mainPaymentPaid){
-    add('pagamento','Pagamento previsto',task.paymentDate);
-    add('pagamento','Pagamento com vencimento',task.payment?.dueDate);
-  }
-  const allocations=task.paymentAllocations;
-  const labels={iptu:'Pagamento IPTU',costs:'Pagamento de custas',provisioned:'Pagamento provisionado'} as const;
-  for(const key of ['iptu','costs','provisioned'] as const){
-    const item=allocations?.[key];
-    // Data de pagamento informada é relevante mesmo antes da confirmação
-    // de agendamento (scheduleConfirmed controla apenas o calendário).
-    if(item?.paymentDate && !(key==='provisioned'&&mainPaymentPaid))
-      add('pagamento',labels[key],item.paymentDate);
-  }
-  add('conclusao','Conclusão prevista',task.expectedEndAt);
-  if(!deadlines.length){
-    return {level:'normal',reason:'Nenhum prazo válido informado para classificação automática',deadline:null,daysRemaining:null,source:null};
-  }
-
-  deadlines.sort((a,b)=>a.at-b.at);
-  const nearest=deadlines[0];
-  const days=Math.round((nearest.at-today)/DAY_MS);
-  const when=days<0?`vencido há ${-days} dia(s)`:days===0?'vence hoje':`vence em ${days} dia(s)`;
-  return {
-    level:levelForDays(days),
-    reason:`${nearest.name}: ${when}`,
-    deadline:new Date(nearest.at).toISOString().slice(0,10),
-    daysRemaining:days,
-    source:nearest.source,
-  };
+ task:PriorityProcess,stages:Stage[]=[],now:Date=new Date(),
+):ProcessPriorityResult{
+ const automatic=resolveAutomaticProcessPriority(task,stages,now);
+ const override=task.priorityOverride;
+ if(!override||!priorities.includes(override)||
+    isTaskClosed(task.currentStageId,stages)||task.isArchived)return automatic;
+ return {...automatic,level:override,overridden:true,
+  reason:`Ajustada manualmente para ${priorityLabel[override]}. Referência automática: ${automatic.reason}`};
 }
