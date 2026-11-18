@@ -10,8 +10,8 @@ type FolderTask=Pick<ProcessTask,'customFields'|'customFieldLabels'|'comments'>;
 
 const cleanPath=(value:string|undefined):string=>{
   const path=(value||'').trim();
-  const normalized=path.normalize('NFD').replace(/[\\u0300-\\u036f]/g,'').toUpperCase();
-  return /^(?:-|N\\/?A|NAO CADASTRADO|NAO INFORMADO|SEM CAMINHO|PENDENTE)$/.test(normalized)?'':path;
+  const normalized=path.normalize('NFD').replace(/[\u0300-\u036f]/g,'').toUpperCase();
+  return /^(?:-|N[/]?A|NAO CADASTRADO|NAO INFORMADO|SEM CAMINHO|PENDENTE)$/.test(normalized)?'':path;
 };
 
 /** Preserva caminhos já importados por campo/label e comentários de processos antigos.
