@@ -1,7 +1,7 @@
 import {doc,onSnapshot,setDoc,runTransaction} from 'firebase/firestore';
 import {accessDb} from './accountAccess';
 import type {ZohoEditSetting} from './zohoEditSync';
-import {permittedZohoColumn,permittedZohoField,saveZohoEditSetting} from './zohoEditSync';
+import {permittedZohoColumn,permittedZohoField,saveZohoEditSetting,validateZohoEditSetting} from './zohoEditSync';
 import {extractZohoResourceId} from './zohoSheet';
 
 export const SHARED_ZOHO_CATEGORIES={
@@ -45,6 +45,7 @@ export function watchSharedZohoConfigs(onChange:(configs:ZohoSharedConfig[])=>vo
 export async function saveSharedZohoConfig(config:ZohoSharedConfig,actorId:string){
  if(!Object.hasOwn(SHARED_ZOHO_CATEGORIES,config.category)||!actorId.trim())throw Error('Categoria ou usuário inválido.');
  if(config.setting.category!==config.category)throw Error('Categoria do mapeamento divergente.');
+ validateZohoEditSetting(config.setting);
  if(Object.entries(config.setting.columns).some(([field,column])=>!permittedZohoField(field)||typeof column!=='string'||!permittedZohoColumn(column)))throw Error('Mapeamento Zoho contém campos protegidos ou inválidos.');
  if(config.target){
   extractZohoResourceId(config.target.link);
@@ -63,6 +64,16 @@ function checkSavedMapping(category:ZohoCategory,setting:unknown):asserts settin
    typeof current.columns!=='object'||Array.isArray(current.columns)||
    Object.entries(current.columns).some(([field,column])=>!permittedZohoField(field)||typeof column!=='string'||!permittedZohoColumn(column)))
   throw Error('Mapeamento remoto inválido. Nenhuma informação existente foi substituída.');
+ validateZohoEditSetting(current);
+}
+
+/** Prefere a configuração confirmada no servidor ao cache do navegador. */
+export function resolveZohoMappingForTargetWrite(
+ category:ZohoCategory,remote:ZohoEditSetting|null,fallback:ZohoEditSetting
+):ZohoEditSetting{
+ const setting=remote??fallback;
+ checkSavedMapping(category,setting);
+ return setting;
 }
 
 export async function saveSharedZohoTarget(
@@ -81,8 +92,10 @@ export async function saveSharedZohoTarget(
  const reference=doc(accessDb,'flowtaskZohoConfigs',SHARED_ZOHO_CATEGORIES[category]);
  return runTransaction(accessDb,async transaction=>{
   const current=await transaction.get(reference);
-  const setting:ZohoEditSetting=current.exists()?current.data().setting as ZohoEditSetting:fallbackSetting;
-  checkSavedMapping(category,setting);
+  if(current.exists()&&current.data().category!==category)
+   throw Error('Categoria do vínculo remoto divergente. Nenhuma configuração foi substituída.');
+  const setting=resolveZohoMappingForTargetWrite(
+   category,current.exists()?current.data().setting as ZohoEditSetting:null,fallbackSetting);
   transaction.set(reference,{category,target,setting,updatedBy:actorId,updatedAt:new Date().toISOString()});
   return setting;
  });
