@@ -8,18 +8,24 @@ export const PROCESS_FOLDER_PATH_COMMENT_PREFIX='Caminho do processo: ';
 
 type FolderTask=Pick<ProcessTask,'customFields'|'customFieldLabels'|'comments'>;
 
+const cleanPath=(value:string|undefined):string=>{
+  const path=(value||'').trim();
+  const normalized=path.normalize('NFD').replace(/[\\u0300-\\u036f]/g,'').toUpperCase();
+  return /^(?:-|N\\/?A|NAO CADASTRADO|NAO INFORMADO|SEM CAMINHO|PENDENTE)$/.test(normalized)?'':path;
+};
+
 /** Preserva caminhos já importados por campo/label e comentários de processos antigos.
  * Se o campo oficial foi apagado explicitamente, não ressuscita um comentário antigo. */
 export function savedProcessFolderPath(task:FolderTask):string{
   if(Object.prototype.hasOwnProperty.call(task.customFields||{},PROCESS_FOLDER_PATH_KEY)){
     const value=task.customFields?.[PROCESS_FOLDER_PATH_KEY];
-    return typeof value==='string'?value.trim():'';
+    return typeof value==='string'?cleanPath(value):'';
   }
   const legacy=registeredProcessFolder(task);
-  if(legacy)return legacy;
+  if(legacy)return cleanPath(legacy);
   const comment=task.comments?.find(row=>row.content.startsWith(PROCESS_FOLDER_PATH_COMMENT_PREFIX)&&
     row.content.slice(PROCESS_FOLDER_PATH_COMMENT_PREFIX.length).trim());
-  return comment?.content.slice(PROCESS_FOLDER_PATH_COMMENT_PREFIX.length).trim()||'';
+  return cleanPath(comment?.content.slice(PROCESS_FOLDER_PATH_COMMENT_PREFIX.length));
 }
 
 type PendingTask=Pick<ProcessTask,
