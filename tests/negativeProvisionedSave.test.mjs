@@ -12,8 +12,8 @@ for(const [view,source] of [['cadastro',create],['edição',edit]]){
  assert.match(source,/buildFinancialSummary\(/,'Usar cálculo financeiro canônico em '+view);
  assert.match(source,/validateRetentionBreakdown\(/,'Manter validação de retenção em '+view);
 }
-assert.match(summary,/summary\.provisioned<0&&<p role="alert"/,'Exibir aviso para valores negativos');
-assert.match(summary,/Saldo negativo registrado/,'Não tratar como pagamento negativo');
+assert.match(summary,/summary\.accountingBalance<0&&<p role="status"/,'Aviso informativo sobre limite zero');
+assert.match(summary,/Provisionado limitado a R\$ 0,00/,'Restituição não deve apresentar saldo negativo');
 assert.doesNotMatch(summary,/Esse valor não pode ser salvo/);
-assert.match(rules,/Saldo negativo é permitido e preservado/,'Documentar comportamento contábil');
+assert.match(rules,/O provisionado final jamais é negativo/,'Documentar mínimo zero sem apagar saldo contábil');
 console.log('Saldo negativo: cadastro e edição sem bloqueio; cálculos e avisos preservados.');
