@@ -11,7 +11,7 @@ export function appendFinancialSummary(doc:jsPDF,source:FinancialSummarySource,y
   const original=s.importedFinancials;
   if(y>doc.internal.pageSize.getHeight()-60){doc.addPage();y=20;}
   doc.setFontSize(11);doc.text('Valores informados no CSV — sem recálculo',14,y);
-  autoTable(doc,{startY:y+5,head:[['Campo','Valor informado']],body:[['Valor do distrato',original.distrato===undefined?'Não informado':formatBRL(original.distrato)],['Total das custas',original.costs===undefined?'Não informado':formatBRL(original.costs)],['Provisionado informado (original CSV)',original.provisioned===undefined?(original.provisionedStatus||'Não informado'):formatBRL(original.provisioned)],['Provisionado final (mínimo zero)',formatBRL(s.provisioned)]],theme:'grid',styles:{fontSize:8,cellPadding:0.9},margin:{left:14,right:14}});
+  autoTable(doc,{startY:y+5,head:[['Campo','Valor informado']],body:[['Valor do distrato',original.distrato===undefined?'Não informado':formatBRL(original.distrato)],['Total das custas',original.costs===undefined?'Não informado':formatBRL(original.costs)],['Provisionado informado (original CSV)',original.provisioned===undefined?(original.provisionedStatus||'Não informado'):formatBRL(original.provisioned)],['Provisionado final (mínimo zero)',original.provisioned===undefined?'Não informado':formatBRL(s.provisioned)]],theme:'grid',styles:{fontSize:8,cellPadding:0.9},margin:{left:14,right:14}});
   return (doc as any).lastAutoTable.finalY+4;
  }
  const allocations=resolvePaymentAllocations(source);
