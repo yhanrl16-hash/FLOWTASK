@@ -247,7 +247,7 @@ const screenComment=generateOfficialAdministrativeComment(screenSource);
 assert.match(screenComment,/CUSTAS: R\$\s*1\.239,26/,'Custas idênticas à 2ª parcela vigente, mesmo com valor anterior diferente na Tela de Distrato');
 assert.equal(buildFinancialSummary(screenSource).allocationRows[0].amount,547.37,'Primeira parcela do demonstrativo representa a fonte vigente');
 assert.match(screenComment,/IPTU EM ABERTO: R\$\s*547,37/,'Priorizar a 1ª parcela financeira mesmo quando a Tela de Distrato tem valor antigo diferente');
-assert.match(screenComment,/PROVISIONADO: R\$\s*6\.698,84/,'Não descontar a receita novamente na prévia');
+assert.match(screenComment,/PROVISIONADO: R\$\s*5\.961,30/,'Comentário deve refletir o saldo final do demonstrativo depois dos abatimentos registrados, sem usar base antiga do distrato');
 assert.doesNotMatch(screenComment,/CUSTAS: R\$\s*1\.184,54/,'A Tela de Distrato antiga não prevalece sobre a alocação financeira atual');
 const staleScreen={...screenSource,distratoData:{...screenSource.distratoData!,totalToReceive:6698.90}} as ProcessTask;
 assert.doesNotMatch(generateOfficialAdministrativeComment(staleScreen),/PROVISIONADO: R\$\s*6\.698,90/,'Saldo incoerente da tela não pode ser afirmado como confirmado');
