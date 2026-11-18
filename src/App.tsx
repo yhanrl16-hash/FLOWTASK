@@ -18,6 +18,7 @@ import type {SimulationTab} from './utils/simulationNavigation';
 import { processNumberExists } from './utils/processNumber';
 import {getMyPendingTasks} from './utils/myPendingTasks';
 import {getProcessesInNavigationGroup,getUnifiedArchiveProcesses,getOverdueProcesses,type ProcessNavigationGroup} from './utils/processNavigationCounts';
+import {synchronizeApprovalForwardingPending} from './utils/approvalForwardingPending';
 import { canEditProcess, authorizeProcessAction } from './services/accessPolicy';
 import {AccessGate,useAccess} from './components/AccessGate';
 import {AccountManagementView} from './components/AccountManagementView';
@@ -1106,6 +1107,12 @@ export function App() {
       comments: newComments,
     };
 
+    // O encaminhamento cria pendência da data/hora sem presumir que o
+    // instante da mudança de etapa seja a confirmação solicitada ao operador.
+    const pendingApprovalTask=synchronizeApprovalForwardingPending(updatedTask,stages,nowIso,task);
+    updatedTask.pendings=pendingApprovalTask.pendings;
+    updatedTask.approvalForwardedAt=pendingApprovalTask.approvalForwardedAt;
+    updatedTask.approvalForwardedBy=pendingApprovalTask.approvalForwardedBy;
     updatedTask.priority=resolveProcessPriority(updatedTask,stages,new Date(nowIso)).level;
 
     // Nunca anunciar sucesso ou fechar o modal antes de confirmar a etapa,
@@ -1349,6 +1356,9 @@ export function App() {
       updatedTask=applyProcessAssigneeRule(updatedTask,assigneeRules,users,new Date().toISOString(),
         stages.find(stage=>stage.id===updatedTask.currentStageId));
     }
+    // Registro de encaminhamento confirma/cancela a pendência de modo atômico
+    // com a edição, evitando reaparecimento após a próxima etapa.
+    updatedTask=synchronizeApprovalForwardingPending(updatedTask,stages,new Date().toISOString(),previousTask);
     // Classificação é derivada do menor prazo aplicável a cada edição.
     updatedTask={...updatedTask,priority:resolveProcessPriority(updatedTask,stages,new Date()).level};
     const paymentDateChanged=Boolean(updatedTask.paymentDate && updatedTask.paymentDate!==previousTask?.paymentDate);
