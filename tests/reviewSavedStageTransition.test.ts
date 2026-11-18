@@ -1,0 +1,99 @@
+import assert from 'node:assert/strict';
+import {readFileSync} from 'node:fs';
+import type {AdminConferenceData,PendingItem,ProcessTask} from '../src/types';
+import {
+ getReviewRequirements,pendingsWithSavedReview,preserveSavedReviewPendingStateOnStageChange,
+ synchronizeReviewPendings,
+} from '../src/utils/reviewPendings';
+
+const now='2026-11-18T13:30:00.000Z';
+const conference:AdminConferenceData={
+ documents:[
+  {id:'doc-1',name:'Documentação recebida',checked:true},
+  {id:'doc-2',name:'Documento não entregue',checked:false},
+  {id:'doc-3',name:'Documento dispensado',checked:false,notApplicable:true},
+  {id:'doc-13',name:'Comentário CAPYS',checked:true},
+ ],
+ rules:[{id:'conf-1',title:'Conferência finalizada',description:'',checked:true}],
+ clientBlocks:[{code:'B-1',label:'Consulta liberada',description:'',checked:true,status:'liberado'}],
+ hasClientBlockChecked:true,consultationResult:'SEM RESTRIÇÕES',
+ resolvedPendingIds:[],reopenedPendingIds:[],statusGeral:'em_conferencia',conferidoEm:now,
+};
+const manual:PendingItem={
+ id:'manual-1',description:'Pendência operacional legítima',assignee:'Equipe',
+ createdAt:now,deadline:now,status:'pendente',
+};
+const item=(id:string,status:PendingItem['status'],completedAt?:string):PendingItem=>({
+ id,description:id,assignee:'Equipe de Revisão',
+ createdAt:now,deadline:now,status,completedAt,
+ stageId:'revisao',stageName:'Revisão',
+});
+const task={
+ id:'process-check',category:'Distrato Unilateral',currentStageId:'revisao',
+ currentAssignee:'Conferente',currentStageStartedAt:now,
+ adminCancellationData:{conferenceData:conference},
+ customFields:{'CAMINHO DO PROCESSO':'/servidor/processos/1'},
+ pendings:[
+  manual,item('review-pending:doc:doc-1','pendente'),
+  item('review-pending:doc:doc-2','pendente'),
+  item('review-pending:doc:doc-3','pendente'),
+  item('review-pending:doc:doc-13','concluida',now),
+  item('review-pending:rule:conf-1','concluida',now),
+ ],
+} as ProcessTask;
+const initial=structuredClone(task);
+assert.equal(getReviewRequirements(task,conference).find(r=>r.id==='review-pending:doc:doc-1')?.done,true);
+const updated=preserveSavedReviewPendingStateOnStageChange(task);
+assert.equal(updated.pendings.find(p=>p.id==='review-pending:doc:doc-1')?.status,'concluida',
+ 'Conferido no Firestore não volta para pendente no avanço');
+assert.equal(updated.pendings.find(p=>p.id==='review-pending:doc:doc-2')?.status,'pendente',
+ 'Documento não conferido continua pendente');
+assert.equal(updated.pendings.find(p=>p.id==='review-pending:doc:doc-3')?.status,'cancelada',
+ 'Dispensa expressa cancela a pendência');
+assert.equal(updated.pendings.find(p=>p.id==='review-pending:doc:doc-13')?.completedAt,now,
+ 'Data de conclusão do CAPYS não é apagada');
+assert.deepEqual(updated.pendings[0],manual,
+ 'Pendência manual não pode ser alterada pelo checklist');
+assert.deepEqual(task,initial,'Revalidar avanço não modifica o processo de origem');
+
+// A próxima etapa altera apenas dados operacionais; nunca recria o checklist.
+const stageMoved={...updated,currentStageId:'pagamento',currentStageStartedAt:'2026-11-18T14:30:00.000Z'};
+assert.strictEqual(preserveSavedReviewPendingStateOnStageChange(stageMoved),stageMoved,
+ 'Segunda navegação deve ser idempotente');
+assert.deepEqual(pendingsWithSavedReview(stageMoved).map(p=>p.status),updated.pendings.map(p=>p.status));
+const withoutPending={...task,pendings:[]};
+assert.strictEqual(preserveSavedReviewPendingStateOnStageChange(withoutPending),withoutPending,
+ 'Avançar etapa não cria checklist quando a Revisão não materializou pendências');
+
+// Reabertura legítima é mantida quando o checklist também está desmarcado.
+const reopenedConference:AdminConferenceData={
+ ...conference,
+ documents:conference.documents.map(d=>d.id==='doc-1'?{...d,checked:false}:d),
+ reopenedPendingIds:['review-pending:doc:doc-1'],
+};
+const reopened={...updated,adminCancellationData:{conferenceData:reopenedConference}};
+assert.equal(preserveSavedReviewPendingStateOnStageChange(reopened)
+ .pendings.find(p=>p.id==='review-pending:doc:doc-1')?.status,'pendente',
+ 'Reabertura explicitamente salva não é concluída por engano');
+const savedReopened=synchronizeReviewPendings(reopened,reopenedConference,now);
+assert.equal(savedReopened.find(p=>p.id==='review-pending:doc:doc-1')?.status,'pendente');
+
+// Regressões de fluxo: ADM não usa o checklist do próprio draft;
+// após confirmação, Revisão limpa apenas seu escopo de sessão.
+const form=readFileSync('src/components/CancelamentoAdminTab.tsx','utf8');
+assert.ok(form.includes('task.id}:${mode}:${adminDraftSourceVersion'),
+ 'Os rascunhos de Cancelamento ADM e Revisão precisam ser isolados');
+const reviewSave=form.slice(form.indexOf("if(mode==='review'){"),form.indexOf('const data: AdministrativeCancellationData'));
+assert.match(reviewSave,/clearSessionDraftScope\(userId,draftScope\)/,
+ 'Revisão salva não pode reidratar campos anteriores ao Firestore');
+assert.match(form,/conferenceData:task\.adminCancellationData\?\.conferenceData/,
+ 'Salvar ADM usa sempre a revisão confirmada no processo');
+const modal=readFileSync('src/components/ProcessDetailModal.tsx','utf8');
+assert.match(modal,/adminCancellationData:savedFromReview\?adminCancellationData:/,
+ 'Handler impede que Save ADM sobrescreva a Revisão');
+const shared=readFileSync('src/services/sharedProcesses.ts','utf8');
+assert.match(shared,/stageChanged[\s\S]*?preserveSavedReviewPendingStateOnStageChange\(mergedTask\)/,
+ 'Transição individual concilia apenas pendências salvas');
+assert.match(shared,/task:clean\(preserveSavedReviewPendingStateOnStageChange\(updated\)\)/,
+ 'Transição em lote preserva a mesma regra');
+console.log('Revisão salva, transição de etapa, reabertura explícita e escopos de rascunho: OK.');
