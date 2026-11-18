@@ -103,7 +103,7 @@ export function FinancialSummary({source,paymentAllocations,onPaymentAllocations
       IPTU registrado no distrato: {formatBRL(sourceDifference.originalIptu)}, porém a 1ª parcela do cálculo atual não contém IPTU.
       O valor original não foi apagado nem abatido automaticamente.
     </p>}
-  </div>
+  </div>}
  {iptuStatus.unverifiedLegacyIptu&&<div role="alert" className="rounded-lg border border-amber-300 bg-amber-50 p-3 text-xs text-amber-950">
   IPTU histórico de {formatBRL(iptuStatus.legacyIptuAmount)} ainda sem discriminação e não confirmado. Não está incluído nos encargos calculados; confira em Cancelamento ADM.
  </div>}
