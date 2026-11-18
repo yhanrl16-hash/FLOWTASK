@@ -72,8 +72,8 @@ export function buildProcessDiagnosticLog(task:ProcessTask,stages:readonly Stage
  if(fiscal.iptu.error)caveats.push('Cálculo IPTU: '+fiscal.iptu.error);
  if(s.importedFinancials)caveats.push('Valores financeiros importados do CSV: preservados sem recálculo no resumo oficial. Divergência com cálculo atual não prova erro.');
  // Observações somente leitura: não alterar bases financeiras nem status persistidos.
- if(!s.importedFinancials&&Math.round(s.provisioned*100)<0)
-  caveats.push('SALDO CONTÁBIL NEGATIVO: '+money(s.provisioned)+'. Não é pagamento negativo ao cliente; conferir base e descontos antes de autorizar pagamento.');
+ if(Math.round(s.accountingBalance*100)<0)
+  caveats.push('SALDO CONTÁBIL NEGATIVO (AUDITORIA): '+money(s.accountingBalance)+'. Provisionado final limitado a '+money(s.provisioned)+'. O saldo negativo não representa pagamento ao cliente.');
  const started=Date.parse(snapshot.currentStageStartedAt||''),expected=Date.parse(snapshot.expectedEndAt||'');
  if(Number.isFinite(started)&&Number.isFinite(expected)&&expected<started)
   caveats.push('CRONOLOGIA: conclusão prevista '+snapshot.expectedEndAt+' é anterior ao início da etapa atual '+snapshot.currentStageStartedAt+'. Confirmar reprogramação e prioridade.');
@@ -107,6 +107,7 @@ export function buildProcessDiagnosticLog(task:ProcessTask,stages:readonly Stage
   row('DÉBITOS JÁ INCLUÍDOS',s.chargesAlreadyIncluded,'getAdministrativeRefund: abatimentos já considerados na base original','Resumo final do PDF (não descontar duas vezes)'),
   row('TOTAL A DESCONTAR',s.deductionsTotal,'getAdministrativeRefund: descontos efetivos e encargos automáticos menos os já incluídos','Resumo final do PDF (quando diferente de zero)'),
   row('PROVISIONADO',s.provisioned,'getAdministrativeRefund / buildFinancialSummary; importação CSV preservada quando aplicável','Rodapé do Resumo final do PDF / comentários financeiros'),
+  ...(s.accountingBalance<0?[row('DIFERENÇA CONTÁBIL ANTES DO LIMITE ZERO',s.accountingBalance,'getAdministrativeRefund.accountingBalance; abatimentos reais preservados','Somente diagnóstico/auditoria, não integra valor a devolver')]:[]),
   row('IPTU COM TAXA',fiscal.iptuAmount,'administrativeChargeSummary: optionalIptuPeriod, responsabilidade por exercício e taxa administrativa','Detalhe IPTU e encargos do relatório'),
   row('CUSTAS DE CARTÓRIO E RECEITAS DE CUSTAS',fiscal.costsAmount,'administrativeChargeSummary: cartorioCostsAmount + costRevenueItems','Custas de cartório, demonstrativos do PDF')
  ];
