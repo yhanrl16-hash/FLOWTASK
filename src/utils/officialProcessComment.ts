@@ -118,7 +118,10 @@ export function generateOfficialAdministrativeComment(task:ProcessTask):string {
    task.distratoData?.totalToReceive!==undefined||
    a?.provisionedAmount!==undefined||
    task.agreementData?.netAmountToReceive!==undefined;
- const rawRefund=distratoValues?.provisioned??imported?.provisioned??(hasBase?financial?.provisioned:refundable(task));
+ // No comentário, PROVISIONADO é exclusivamente o saldo financeiro calculado
+ // após os abatimentos, não um saldo legado do distrato que diverge do resumo.
+ const rawRefund=hasBase?(financial?.provisioned??refundable(task)):
+  imported?.provisioned??refundable(task);
  const refund=amount(rawRefund)?Math.max(0,Math.round(rawRefund*100)/100):rawRefund;
  if(amount(refund))parts.push(`CLIENTE TEM VALOR A SER RESTITUIDO: ${Math.round(refund*100)>0?'SIM':'NAO'}`);
  if(a?.defaultingSinceDate)parts.push(`CLIENTE INADIMPLENTE DESDE: ${dateBR(a.defaultingSinceDate)}`);
@@ -164,8 +167,7 @@ export function generateOfficialAdministrativeComment(task:ProcessTask):string {
  // de IPTU quando a Tela de Distrato já possui saldo internamente conciliado.
  // Identificar a origem divergente, SEM transformar o legado em débito validado.
  const sourceIptuNeedsReview=!imported&&!positive(openIptu)&&positive(distratoValues?.iptu);
- const refundNeedsReview=!imported&&amount(financial?.provisioned)&&amount(distratoValues?.provisioned)&&
-  Math.round(financial!.provisioned*100)!==Math.round(distratoValues!.provisioned*100);
+
  const registeredOtherCents=(a?.additionalRevenues||[]).reduce((sum,item)=>
   sum+(!item.discountFromRefund?Math.round(Math.max(0,Number.isFinite(item.amount)?item.amount:0)*100):0),0);
  // O comentário de restituição usa o valor a devolver, nunca um saldo contábil negativo.
@@ -176,7 +178,7 @@ export function generateOfficialAdministrativeComment(task:ProcessTask):string {
    sourceIptuNeedsReview?`IPTU INFORMADO NA TELA DE DISTRATO: ${money(distratoValues!.iptu)} (PENDENTE DE CONFERÊNCIA FINANCEIRA)`:
    'PARA ESSE DISTRATO NÃO HÁ IPTU EM ABERTO.',
   registeredOtherCents>0?`OUTRAS RECEITAS: ${money(registeredOtherCents/100)} (VALOR REGISTRADO, SEM DESCONTO)`:'',
-  amount(refund)?`PROVISIONADO: ${money(provisionedForComment!)}${refundNeedsReview?' (DIVERGE DO RESUMO FINANCEIRO; CONFERIR ANTES DO PAGAMENTO)':''}`:imported?.provisionedStatus?`PROVISIONADO: ${imported.provisionedStatus}`:''
+  amount(refund)?`PROVISIONADO: ${money(provisionedForComment!)}`:imported?.provisionedStatus?`PROVISIONADO: ${imported.provisionedStatus}`:''
  ].filter(Boolean);
  if(valueLines.length)parts.push('VALORES',...valueLines);
  return parts.join('\n');

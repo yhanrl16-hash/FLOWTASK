@@ -80,7 +80,8 @@ assert.equal(task.adminCancellationData?.iptuPendingAmount,0,'Auditoria não mod
 const comment=generateOfficialAdministrativeComment(task);
 assert.match(comment,/IPTU INFORMADO NA TELA DE DISTRATO: R\$ 1\.441,90/);
 assert.doesNotMatch(comment,/PARA ESSE DISTRATO NÃO HÁ IPTU EM ABERTO/);
-assert.match(comment,/PROVISIONADO: R\$ 1\.445,73 \(DIVERGE DO RESUMO FINANCEIRO/);
+assert.match(comment,/^PROVISIONADO: R\$ 2\.887,63$/m,'Comentário usa somente saldo líquido calculado');
+assert.doesNotMatch(comment,/PROVISIONADO:.*DIVERGE/,'Divergências são apresentadas na auditoria, não no resultado do provisionado');
 
 const diagnostic=buildProcessDiagnosticLog(task);
 for(const expected of [
