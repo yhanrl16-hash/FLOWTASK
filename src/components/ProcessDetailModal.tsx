@@ -9,6 +9,15 @@ import type {PaymentStageDetails} from '../utils/paymentStageHandoff';
 import {ProcessIdentityEditor} from './ProcessIdentityEditor';
 import {ProcessFolderPathEditor} from './ProcessFolderPathEditor';
 import {PROCESS_FOLDER_PATH_PENDING_ID,savedProcessFolderPath} from '../utils/processFolderPathPending';
+import {
+ APPROVAL_FORWARDING_PENDING_ID,
+ approvalIsoToLocalDateTime,
+ approvalLocalDateTimeToIso,
+ isAwaitingApprovalForwarding,
+ missingApprovalForwardingDateTime,
+ synchronizeApprovalForwardingPending,
+ visibleApprovalForwardingPending,
+} from '../utils/approvalForwardingPending';
 import {SearchableSelect} from './SearchableSelect';
 import {uploadProcessAttachment} from '../services/driveAttachments';
 import {formatBoletoIptuFilename,normalizeAttachmentFilename} from '../utils/attachmentFilename';
@@ -250,6 +259,13 @@ export const ProcessDetailModal: React.FC<ProcessDetailModalProps> = ({
   const [approvalDecision, setApprovalDecision] = useSessionDraftState<ApprovalDecision>(currentUser.id,draftScope,'approvalDecision','aprovado');
   const [approvalJustification, setApprovalJustification] = useSessionDraftState(currentUser.id,draftScope,'approvalJustification','');
   const [approvalError, setApprovalError] = useState('');
+  const [approvalForwardingInput,setApprovalForwardingInput]=useState(
+   ()=>approvalIsoToLocalDateTime(task.approvalForwardedAt));
+  const [approvalForwardingError,setApprovalForwardingError]=useState('');
+  React.useEffect(()=>{
+   setApprovalForwardingInput(approvalIsoToLocalDateTime(task.approvalForwardedAt));
+   setApprovalForwardingError('');
+  },[task.id,task.approvalForwardedAt]);
   const [approvalPaymentDetails,setApprovalPaymentDetails]=useSessionDraftState<PaymentStageDetails>(
     currentUser.id,draftScope,'approvalPaymentDetails',
     {paymentDate:task.paymentDate||'',paymentProcessNumber:task.paymentProcessNumber||''}
@@ -259,7 +275,15 @@ export const ProcessDetailModal: React.FC<ProcessDetailModalProps> = ({
   const [showDeleteModal, setShowDeleteModal] = useState(false);
 
   const currentStage = stages.find((s) => s.id === task.currentStageId);
-  const visiblePendings=pendingsWithSavedReview(task).filter(pending=>pending.status==='pendente'||pending.status==='em_andamento');
+  const forwardingPending=visibleApprovalForwardingPending(task,stages);
+  const visiblePendings=[
+   ...pendingsWithSavedReview(task).filter(pending=>
+    pending.id!==APPROVAL_FORWARDING_PENDING_ID&&
+    (pending.status==='pendente'||pending.status==='em_andamento')),
+   ...(forwardingPending?[forwardingPending]:[]),
+  ];
+  const awaitingApproval=isAwaitingApprovalForwarding(task,stages);
+  const missingForwardingDate=missingApprovalForwardingDateTime(task,stages);
   const approvalNextStage=stages.find(s=>s.order>(currentStage?.order||0))||
     stages.find(s=>s.id==='stage-7')||stages.find(s=>s.id==='stage-8');
   const approvalRequiresPaymentDetails=approvalDecision==='aprovado'&&
@@ -539,6 +563,10 @@ export const ProcessDetailModal: React.FC<ProcessDetailModalProps> = ({
   };
 
   const handleUpdatePendingStatus = (pendingId: string, status: PendingStatus) => {
+    if(pendingId===APPROVAL_FORWARDING_PENDING_ID){
+     selectProcessTab('aprovacao');
+     return; // Só uma data/hora válida conclui esta pendência, não o botão Concluir.
+    }
     if(pendingId===PROCESS_FOLDER_PATH_PENDING_ID&&status==='concluida'&&!savedProcessFolderPath(task)){
       setActiveTab('documentos');
       return;
@@ -650,9 +678,34 @@ export const ProcessDetailModal: React.FC<ProcessDetailModalProps> = ({
     setVersionNotes('');
   };
 
+  const saveApprovalForwardingDateTime=()=>{
+    setApprovalForwardingError('');
+    if(!canEditAdmin){setApprovalForwardingError('Sem permissão para editar o processo.');return;}
+    const iso=approvalLocalDateTimeToIso(approvalForwardingInput.trim());
+    if(!iso){setApprovalForwardingError('Informe a data e a hora válidas do encaminhamento.');return;}
+    if(Date.parse(iso)>Date.now()+60_000){
+     setApprovalForwardingError('A data e a hora de encaminhamento não podem estar no futuro.');
+     return;
+    }
+    const stamp=new Date().toISOString();
+    const updated=synchronizeApprovalForwardingPending({
+     ...task,approvalForwardedAt:iso,approvalForwardedBy:currentUser.name,
+    },stages,stamp,task);
+    const result=onUpdateTask({...updated,auditLogs:[
+     recordAudit('Registro de Encaminhamento para Aprovação',
+      task.approvalForwardedAt||'Não informado',iso,'Data e hora informadas manualmente na aba Aprovação'),
+     ...(task.auditLogs||[]),
+    ]});
+    if(result===false)setApprovalForwardingError('Não foi possível salvar o registro do encaminhamento.');
+  };
+
   const handleSubmitApproval = (e: React.FormEvent) => {
     e.preventDefault();
     setApprovalError('');
+    if(missingApprovalForwardingDateTime(task,stages)){
+     setApprovalError('Pendência obrigatória: registre e salve a data e hora do encaminhamento para aprovação nesta aba antes de decidir.');
+     return;
+    }
 
     if (approvalDecision !== 'aprovado' && !approvalJustification.trim()) {
       setApprovalError('A justificativa é obrigatória para Reprovação ou Solicitação de Correção.');
@@ -1900,7 +1953,12 @@ export const ProcessDetailModal: React.FC<ProcessDetailModalProps> = ({
 
                       <div className="flex items-center gap-1.5 shrink-0 self-end sm:self-center">
                         {p.status !== 'concluida' && (
-                          p.id===PROCESS_FOLDER_PATH_PENDING_ID ? (
+                          p.id===APPROVAL_FORWARDING_PENDING_ID ? (
+                             <button type="button" onClick={()=>selectProcessTab('aprovacao')}
+                              className="rounded-lg bg-purple-700 px-2.5 py-1 text-xs font-bold text-white hover:bg-purple-800">
+                              Informar data e hora
+                             </button>
+                           ) : p.id===PROCESS_FOLDER_PATH_PENDING_ID ? (
                             <button type="button" onClick={() => setActiveTab('documentos')}
                               className="px-2.5 py-1 text-xs font-bold bg-cyan-700 hover:bg-cyan-800 text-white rounded-lg shadow-2xs transition cursor-pointer">
                               Inserir caminho
@@ -2128,6 +2186,34 @@ export const ProcessDetailModal: React.FC<ProcessDetailModalProps> = ({
                     Etapa Atual: {currentStage?.name}
                   </span>
                 </div>
+
+                {awaitingApproval&&<section data-testid="approval-forwarding-date-time" className={`rounded-xl border p-4 ${missingForwardingDate?'border-amber-400 bg-amber-50':'border-emerald-300 bg-emerald-50'}`}>
+                 <div className="flex flex-wrap items-start justify-between gap-2">
+                  <div>
+                   <h4 className="text-sm font-bold text-slate-950">Data e hora do encaminhamento para aprovação</h4>
+                   {missingForwardingDate&&<p role="alert" className="mt-1 text-xs font-bold text-amber-900">Pendência obrigatória: informe quando o processo foi encaminhado para aprovação.</p>}
+                   {!missingForwardingDate&&<p role="status" className="mt-1 text-xs font-bold text-emerald-800">Registro salvo — pendência concluída.</p>}
+                  </div>
+                  <span className={`rounded-full px-2 py-1 text-[11px] font-bold ${missingForwardingDate?'bg-amber-200 text-amber-950':'bg-emerald-200 text-emerald-950'}`}>
+                   {missingForwardingDate?'Pendente':'Registrado'}
+                  </span>
+                 </div>
+                 <div className="mt-3 flex flex-wrap items-end gap-3">
+                  <label htmlFor={`approval-forwarding-at-${task.id}`} className="min-w-[225px] flex-1 text-xs font-bold text-slate-800">
+                   Data e hora do envio
+                   <input id={`approval-forwarding-at-${task.id}`} data-testid="approval-forwarding-datetime-input"
+                    type="datetime-local" value={approvalForwardingInput}
+                    onChange={event=>{setApprovalForwardingInput(event.target.value);setApprovalForwardingError('');}}
+                    disabled={!canEditAdmin}
+                    className="mt-1 block w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-950 disabled:opacity-60"/>
+                  </label>
+                  <button type="button" onClick={saveApprovalForwardingDateTime} disabled={!canEditAdmin||!approvalForwardingInput.trim()}
+                   className="rounded-lg bg-purple-700 px-4 py-2 text-xs font-bold text-white disabled:cursor-not-allowed disabled:opacity-50">
+                   Salvar data e hora
+                  </button>
+                 </div>
+                 {approvalForwardingError&&<p role="alert" className="mt-2 text-xs font-bold text-rose-700">{approvalForwardingError}</p>}
+                </section>}
 
                 {approvalDecision==='aprovado' && (
                   <p className="rounded-lg border border-amber-300 bg-amber-50 p-3 text-xs font-semibold text-amber-950">
