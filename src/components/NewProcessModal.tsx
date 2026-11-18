@@ -1402,21 +1402,6 @@ remove duplicated bilateral-only retention block          {/* 4. ESPECÍFICO: SE
                 </SearchableSelect>
               </div>
 
-              <div>
-                <label className="block text-[11px] font-bold text-slate-700 mb-1">
-                  Prioridade automática
-                </label>
-                <div className="rounded-lg border border-indigo-200 bg-indigo-50 p-2.5 text-xs font-semibold text-indigo-900" aria-label="Prioridade calculada automaticamente">
-                  {(() => {
-                    const computed=resolveProcessPriority({
-                      category,currentStageId,expectedEndAt,
-                      adminCancellationData:category==='Distrato Bilateral'?undefined:{inspectionPhotoDate:photoDate},
-                    },stages);
-                    const names={baixa:'Baixa',normal:'Normal',alta:'Alta',urgente:'Urgente'};
-                    return <><strong>{names[computed.level]}</strong> — {computed.reason}</>;
-                  })()}
-                </div>
-              </div>
             </div>
 
             <div>
