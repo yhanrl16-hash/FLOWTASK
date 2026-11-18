@@ -123,7 +123,7 @@ const PRIORITY_BADGES: Record<ProcessTask['priority'], {label: string; classes: 
 
 interface ProcessDetailModalProps {
   /** Aba de origem solicitada pelo gerador de comentários. */
-  initialTab?: 'cliente'|'distrato'|'acordo'|'admin'|'revisao'|'pagamento'|'maintenance';
+  initialTab?: 'cliente'|'distrato'|'acordo'|'admin'|'revisao'|'pagamento'|'maintenance'|'aprovacao';
   task: ProcessTask;
   stages: Stage[];
   users: UserType[];
