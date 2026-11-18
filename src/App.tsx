@@ -663,7 +663,7 @@ export function App() {
   const [searchQuery, setSearchQuery] = useState('');
 
   const [selectedTask, setSelectedTask] = useState<ProcessTask | null>(null);
-  const [commentRequestedTab,setCommentRequestedTab]=useState<'cliente'|'distrato'|'acordo'|'admin'|'pagamento'|'maintenance'|undefined>();
+  const [commentRequestedTab,setCommentRequestedTab]=useState<'cliente'|'distrato'|'acordo'|'admin'|'pagamento'|'maintenance'|'aprovacao'|undefined>();
   const [taskForStageChange, setTaskForStageChange] = useState<ProcessTask | null>(null);
   const [taskForTransfer, setTaskForTransfer] = useState<ProcessTask | null>(null);
   const [taskForEdit, setTaskForEdit] = useState<ProcessTask | null>(null);
@@ -1785,6 +1785,7 @@ export function App() {
               users={users}
               now={now}
               onOpenTask={(task) => setSelectedTask(task)}
+              onOpenApprovalPending={task=>{setCommentRequestedTab('aprovacao');setSelectedTask(task);}}
               onOpenStageChange={(task) => { if (authorizeProcessAction(currentUser, 'approve')) setTaskForStageChange(task); else window.alert('Sem permissão para alterar etapas.'); }}
               onOpenTransfer={(task) => { if (authorizeProcessAction(currentUser, 'transfer')) setTaskForTransfer(task); else window.alert('Sem permissão para transferir processos.'); }}
               onOpenEdit={(task) => setTaskForEdit(task)}
