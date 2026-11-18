@@ -34,10 +34,10 @@ const task={
 } as unknown as ProcessTask;
 const generated=synchronizeReviewPendings(task,review,stamp);
 assert.equal(generated[0].id,'manual-1','Pendências manuais não podem ser alteradas');
+assert.equal(generated.some(p=>p.id==='review-pending:doc:doc-10'),false,'Notificação marcada não exige retorno cartorial');
 const open=generated.filter(p=>p.status==='pendente');
 assert.deepEqual(open.map(p=>p.id),[
  'review-pending:doc:doc-1',
- 'review-pending:doc:doc-10',
  'review-pending:rule:conf-1',
  'review-pending:rule:conf-3',
  'review-pending:consultation:client-blocks',
