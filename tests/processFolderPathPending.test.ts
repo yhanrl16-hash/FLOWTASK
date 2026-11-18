@@ -54,6 +54,12 @@ const withStaleComment=base({
 assert.equal(savedProcessFolderPath(withStaleComment),'');
 assert.equal(folder(withStaleComment).pendings[0].status,'pendente');
 
+for(const placeholder of ['Não cadastrado','N/A','-','  PENDENTE  ']){
+ const fake=base({customFields:{[PROCESS_FOLDER_PATH_KEY]:placeholder}});
+ assert.equal(savedProcessFolderPath(fake),'','Placeholder não substitui um caminho real');
+ assert.equal(folder(fake).pendings[0].status,'pendente');
+}
+
 const legacyComment=base({comments:[{
  content:'Caminho do processo: \\\\servidor\\Processo',
 }] as ProcessTask['comments']});
