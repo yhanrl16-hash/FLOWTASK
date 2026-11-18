@@ -53,13 +53,13 @@ import {
   ProcessTask,
   Stage,
   User as UserType,
-  Priority,
   PaymentMethod,
   ProcessCategory,
   DistratoScreenData,
   SettlementAgreementData,
   AdministrativeCancellationData,
 } from '../types';
+import {resolveProcessPriority} from '../utils/processPriority';
 import { SLA_MS } from '../utils/sla';
 import {addWorkingMs,calculateWorkingMsBetween} from '../utils/slaWorkSchedule';
 import {
@@ -125,7 +125,6 @@ export const EditProcessModal: React.FC<EditProcessModalProps> = ({
 
   const [currentAssignee, setCurrentAssignee] = useSessionDraftState(currentUser.id,draftScope,'currentAssignee',task.currentAssignee);
   const [department, setDepartment] = useSessionDraftState(currentUser.id,draftScope,'department',task.department);
-  const [priority, setPriority] = useSessionDraftState<Priority>(currentUser.id,draftScope,'priority',task.priority);
   const [currentStageId, setCurrentStageId] = useSessionDraftState(currentUser.id,draftScope,'currentStageId',task.currentStageId);
   const [openedAt, setOpenedAt] = useSessionDraftState(currentUser.id,draftScope,'openedAt',safeIsoSlice(task.openedAt));
   const [expectedEndAt, setExpectedEndAt] = useSessionDraftState(currentUser.id,draftScope,'expectedEndAt',safeIsoSlice(task.expectedEndAt));
@@ -613,7 +612,7 @@ export const EditProcessModal: React.FC<EditProcessModalProps> = ({
       companySpe: companySpe.trim(),
       currentAssignee,
       department,
-      priority,
+      priority: task.priority, // Valor transitório recalculado ao salvar.
       openedAt: openedAt ? new Date(openedAt).toISOString() : task.openedAt,
       processCalculationDate: calculationDate || task.processCalculationDate || safeIsoSlice(task.openedAt),
       expectedEndAt: expectedEndAt ? new Date(expectedEndAt).toISOString() : task.expectedEndAt,
@@ -637,6 +636,7 @@ export const EditProcessModal: React.FC<EditProcessModalProps> = ({
       try{const saved=await changeProcessIdentity(task.id,{taskName,processNumber,expectedName:identityBaseline.current.name,expectedNumber:identityBaseline.current.number},currentUser as AccountProfile);updatedTask.taskName=saved.taskName;updatedTask.processNumber=saved.processNumber;updatedTask.standardProcessNumber=saved.standardProcessNumber;}
       catch(error){setError(error instanceof Error?error.message:String(error));return;}finally{setIdentityBusy(false);}
     }
+    updatedTask.priority=resolveProcessPriority(updatedTask,stages).level;
     if(!onSaveTask(updatedTask)){
       setError('Não foi possível salvar as alterações. O rascunho foi mantido nesta aba.');
       return;
@@ -856,21 +856,6 @@ export const EditProcessModal: React.FC<EditProcessModalProps> = ({
                   </SearchableSelect>
                 </div>
 
-                <div>
-                  <label className="block text-[11px] font-bold text-slate-700 mb-1">
-                    Prioridade
-                  </label>
-                  <SearchableSelect data-collab-field="priority"
-                    value={priority}
-                    onChange={(e) => setPriority(e.target.value as Priority)}
-                    className="w-full text-xs p-2.5 bg-slate-50 border border-slate-300 rounded-lg font-bold"
-                  >
-                    <option value="baixa">Baixa</option>
-                    <option value="normal">Normal</option>
-                    <option value="alta">Alta</option>
-                    <option value="urgente">Urgente</option>
-                  </SearchableSelect>
-                </div>
 
                 <div>
                   <label className="block text-[11px] font-bold text-slate-700 mb-1">
