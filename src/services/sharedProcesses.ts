@@ -5,6 +5,7 @@ import {canEditProcess} from './accessPolicy';
 import {mergeDeletedProcessComments} from '../utils/deleteProcessComment';
 import {reconcileProcessFields,reconcileProcessComments,reconcileProcessWorkflowEntries,reconcileProcessPendings} from '../utils/processFieldReconciliation';
 import {synchronizeFolderPathPending} from '../utils/processFolderPathPending';
+import {preserveSavedReviewPendingStateOnStageChange} from '../utils/reviewPendings';
 import type {AccountProfile} from './accessPolicy';
 import type {ProcessRemittance,RemittanceDestination} from '../types';
 import {collection,deleteDoc,doc,getDocs,getDocsFromServer,onSnapshot,writeBatch,runTransaction} from 'firebase/firestore';
@@ -73,12 +74,16 @@ export async function saveSharedProcess(task:ProcessTask, existing=false, actor=
    const seenAudits=new Set<string>();
    const auditLogs=[...(payload.task.auditLogs||[]),...(current.auditLogs||[])]
     .filter(row=>{if(seenAudits.has(row.id))return false;seenAudits.add(row.id);return true;});
-   const result=clean(synchronizeFolderPathPending({...reconciled,...workflowEntries,...preserveCompletion,
+   const mergedTask={...reconciled,...workflowEntries,...preserveCompletion,
     ...(pendingEntries!==undefined?{pendings:pendingEntries}:{}),
     taskName:current.taskName,processNumber:current.processNumber,
     standardProcessNumber:current.standardProcessNumber,workflowParticipants:current.workflowParticipants,
     ...(serverRemittances.length?{remittances:serverRemittances}:{}),
-    ...commentUpdates,auditLogs}));
+    ...commentUpdates,auditLogs} as ProcessTask;
+   // A movimentação só revalida pendências já salvas; não reabre o checklist.
+   const stageChanged=Boolean(baseline&&payload.task.currentStageId!==baseline.currentStageId);
+   const result=clean(synchronizeFolderPathPending(stageChanged
+     ?preserveSavedReviewPendingStateOnStageChange(mergedTask):mergedTask));
    tx.update(ref,{...payload,task:result});
    return result;
   });
@@ -178,7 +183,7 @@ export async function advanceSharedProcesses(ids:string[],destination:Stage,stag
     const change={id:crypto.randomUUID(),timestamp:nowIso,user:actor.name,previousStageName:source.name,newStageName:destination.name,reason,previousTimerDurationMs:elapsed,completedOnTime:priorHadSla?!overdue:undefined,previousDeadline:priorHadSla?task.currentStageDeadlineAt:undefined,newDeadline:nextHasSla?deadline:undefined};
     const audit={id:crypto.randomUUID(),taskId:task.id,processNumber:task.processNumber,timestamp:nowIso,user:actor.name,action:'Mudança de Etapa',previousValue:source.name,newValue:destination.name,details:reason};
     const updated:ProcessTask={...task,currentStageId:destination.id,currentStageStartedAt:nowIso,currentStageDeadlineAt:deadline,isOverdueEver:task.isOverdueEver||overdue,timers,history:[change,...task.history],auditLogs:[audit,...task.auditLogs],comments:appendStageTransitionComment(task,change.id,destination.name,actor,nowIso)};
-    tx.update(ref,{task:clean(updated),updatedAt:nowIso});
+    tx.update(ref,{task:clean(preserveSavedReviewPendingStateOnStageChange(updated)),updatedAt:nowIso});
     return task.processNumber;
    });
    results.push({id,number,ok:true,message:'Etapa alterada'});
