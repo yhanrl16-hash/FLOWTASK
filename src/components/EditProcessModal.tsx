@@ -856,25 +856,6 @@ export const EditProcessModal: React.FC<EditProcessModalProps> = ({
                   </SearchableSelect>
                 </div>
 
-                <div>
-                  <label className="block text-[11px] font-bold text-slate-700 mb-1">
-                    Prioridade automática
-                  </label>
-                  <div className="rounded-lg border border-indigo-200 bg-indigo-50 p-2.5 text-xs font-semibold text-indigo-900" aria-label="Prioridade automática do processo">
-                    {(() => {
-                      const computed=resolveProcessPriority({
-                        ...task,category,currentStageId,
-                        expectedEndAt:expectedEndAt||task.expectedEndAt,
-                        adminCancellationData:task.adminCancellationData
-                          ? {...task.adminCancellationData,inspectionPhotoDate:photoDate}
-                          : undefined,
-                        paymentAllocations,
-                      },stages);
-                      const names={baixa:'Baixa',normal:'Normal',alta:'Alta',urgente:'Urgente'};
-                      return <><strong>{names[computed.level]}</strong> — {computed.reason}</>;
-                    })()}
-                  </div>
-                </div>
 
                 <div>
                   <label className="block text-[11px] font-bold text-slate-700 mb-1">
