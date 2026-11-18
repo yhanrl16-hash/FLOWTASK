@@ -64,6 +64,7 @@ import { CalendarView } from './components/CalendarView';
 import { NotesView } from './components/NotesView';
 import { ProcessListView } from './components/ProcessListView';
 import { ProcessDetailModal } from './components/ProcessDetailModal';
+import {resolveProcessPriority} from './utils/processPriority';
 import { NewProcessModal } from './components/NewProcessModal';
 import { StageChangeModal } from './components/StageChangeModal';
 import {watchProcessAssigneeRules} from './services/processAssigneeSettings';
@@ -1105,6 +1106,8 @@ export function App() {
       comments: newComments,
     };
 
+    updatedTask.priority=resolveProcessPriority(updatedTask,stages,new Date(nowIso)).level;
+
     // Nunca anunciar sucesso ou fechar o modal antes de confirmar a etapa,
     // os timers e o comentário de encaminhamento em uma transação Firestore.
     // A fila geral pode ter edições anteriores ainda pendentes neste processo.
@@ -1233,6 +1236,8 @@ export function App() {
     if(assigneeRulesPending){window.alert('Aguarde carregar os responsáveis por tipo de processo.');return false;}
     newTask=applyProcessAssigneeRule(newTask,assigneeRulesReady?assigneeRules:{},users,new Date().toISOString(),
       stages.find(stage=>stage.id===newTask.currentStageId));
+    // O menor vencimento aplicável determina a prioridade já no cadastro.
+    newTask={...newTask,priority:resolveProcessPriority(newTask,stages,new Date()).level};
     creatingIds.current.add(newTask.id);
     try {
       newTask=(await saveSharedProcess(newTask,false,currentUser.name))!;
@@ -1345,6 +1350,9 @@ export function App() {
       updatedTask=applyProcessAssigneeRule(updatedTask,assigneeRules,users,new Date().toISOString(),
         stages.find(stage=>stage.id===updatedTask.currentStageId));
     }
+    // Recalcula de imediato após qualquer alteração de vistoria, pagamento,
+    // conclusão, etapa ou quitação; a interface recebe o resultado no mesmo setTasks.
+    updatedTask={...updatedTask,priority:resolveProcessPriority(updatedTask,stages,new Date()).level};
     const paymentDateChanged=Boolean(updatedTask.paymentDate && updatedTask.paymentDate!==previousTask?.paymentDate);
     const updated = tasks.map((t) => (t.id === updatedTask.id ? updatedTask : t));
     setTasks(updated);
