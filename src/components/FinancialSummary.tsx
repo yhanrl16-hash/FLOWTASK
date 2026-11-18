@@ -3,6 +3,7 @@ import {paymentSourceTab,revenueSourceSection} from '../utils/financialSourceNav
 import type {FinancialSourceTab,AdminFinancialSection} from '../utils/financialSourceNavigation';
 import {buildFinancialSummary,FinancialSummarySource,FINANCIAL_SUMMARY_RULES} from '../utils/financialSummary';
 import {auditRefundOrigin} from '../utils/financialSourceReconciliation';
+import {buildRefundInstallmentBreakdown} from '../utils/refundInstallmentsSchedule';
 import {formatBRL} from '../utils/processCalculations';
 import {NewBadge} from './NewBadge';
 import {refundCostAlert} from '../utils/refundCostAlert';
@@ -81,6 +82,29 @@ export function FinancialSummary({source,paymentAllocations,onPaymentAllocations
  const iptuStatus=administrativeChargeSummary(source.adminCancellationData||{});
  const allocations=resolvePaymentAllocations({...source,paymentAllocations:paymentAllocations??source.paymentAllocations});
  const imported=summary.importedFinancials;
+ const installmentBreakdown=buildRefundInstallmentBreakdown({
+  provisioned:summary.provisioned,
+  count:source.adminCancellationData?.refundInstallmentsCount,
+  amountPerInstallment:source.adminCancellationData?.refundInstallmentAmount,
+  firstDueDate:source.adminCancellationData?.refundFirstDueDate,
+  finalDueDate:source.adminCancellationData?.refundFinalDueDate,
+ });
+ // Parcelas do provisionado não são descontos adicionais nem agendamentos.
+ const installmentTable=(!imported||imported.provisioned!==undefined)&&
+  (installmentBreakdown.rows.length>0||installmentBreakdown.warning)
+  ?<div className="overflow-x-auto rounded-lg border border-slate-200 p-3">
+   <h4 className="mb-2 text-xs font-bold text-slate-900">Parcelamento da restituição — valores calculados</h4>
+   {installmentBreakdown.warning&&<p role="alert" className="mb-2 text-xs font-semibold text-amber-800">{installmentBreakdown.warning}</p>}
+   {installmentBreakdown.rows.length>0&&<table aria-label="Todas as parcelas de restituição" className="w-full min-w-[360px] text-xs">
+    <thead><tr className="bg-slate-100 text-left"><th className="p-2">Parcela</th><th className="p-2">Vencimento informado</th><th className="p-2 text-right">Valor calculado</th></tr></thead>
+    <tbody>{installmentBreakdown.rows.map(row=><tr key={row.number} className="border-b border-slate-100">
+     <td className="p-2">{row.number}ª parcela</td>
+     <td className="p-2">{row.dueDate?row.dueDate.split('-').reverse().join('/'):'Não informado'}</td>
+     <td className="p-2 text-right tabular-nums">{formatBRL(row.amount)}</td>
+    </tr>)}</tbody>
+    <tfoot><tr className="font-bold"><td colSpan={2} className="p-2">Total da restituição (sem novo desconto)</td><td className="p-2 text-right">{formatBRL(installmentBreakdown.total)}</td></tr></tfoot>
+   </table>}
+  </div>:null;
  if(imported)return <section aria-label="Valores financeiros informados no CSV" className="space-y-3 rounded-xl border border-blue-200 bg-white p-4">
   {iptuStatus.unverifiedLegacyIptu&&<p role="alert" className="rounded-lg border border-amber-300 bg-amber-50 p-3 text-xs font-semibold text-amber-950">
    IPTU agregado antigo de {formatBRL(iptuStatus.legacyIptuAmount)} sem lançamentos anuais confirmados. Os valores originalmente importados estão preservados, mas precisam de conferência antes do pagamento.
