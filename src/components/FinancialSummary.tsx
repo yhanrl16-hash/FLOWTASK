@@ -19,21 +19,33 @@ type PaymentCellProps = {
  id:PaymentAllocationKey;
  label:string;
  allocations:PaymentAllocations;
+ /** Só usar o valor calculado a partir de rubricas reais e registradas. */
+ calculatedAmount?:number;
  onChange?:(allocations:PaymentAllocations)=>void;
 };
-function PaymentCells({id,label,allocations,onChange}:PaymentCellProps){
+function PaymentCells({id,label,allocations,calculatedAmount,onChange}:PaymentCellProps){
  const details:PaymentAllocationDetails=allocations[id]||{paymentDate:'',paymentProcessNumber:''};
- const update=(change:Partial<PaymentAllocationDetails>)=>onChange?.(updatePaymentAllocation(allocations,id,{...details,...change,scheduleConfirmed:false}));
+ // Priorizar o valor realmente salvo; sem registro, exibir somente a alocação
+ // positiva calculada pelos dados financeiros. Não usar números ilustrativos.
+ const calculatedKnown=typeof calculatedAmount==='number'&&Number.isFinite(calculatedAmount)&&calculatedAmount>0;
+ const displayedAmount=details.amount??(calculatedKnown?calculatedAmount:undefined);
+ // Ao registrar/confirmar a programação, persistir a origem real exibida
+ // no campo de valor, sem inventar montante nem alterar a restituição.
+ const update=(change:Partial<PaymentAllocationDetails>)=>onChange?.(updatePaymentAllocation(
+  allocations,id,{...details,amount:displayedAmount,...change,scheduleConfirmed:false},
+ ));
  const validDate=Boolean(details.paymentDate&&/^\d{4}-\d{2}-\d{2}$/.test(details.paymentDate)&&!Number.isNaN(Date.parse(details.paymentDate+'T12:00:00')));
- const confirm=()=>{if(!validDate)return;onChange?.(updatePaymentAllocation(allocations,id,{...details,scheduleConfirmed:true}));};
+ const confirm=()=>{if(!validDate)return;onChange?.(updatePaymentAllocation(
+  allocations,id,{...details,amount:displayedAmount,scheduleConfirmed:true},
+ ));};
  const dateLabel=`Data de pagamento da ${label}`;
  const processLabel=`Processo de pagamento da ${label}`;
  const inputClass='block w-full min-w-0 rounded-md border border-slate-200 bg-white px-2 py-1.5 text-xs font-normal text-slate-900 focus:border-indigo-500 focus:outline-none';
  return <>
   <td className="w-32 min-w-28 p-1.5">
    {onChange
-    ? <input data-collab-field={`paymentAllocations.${id}.amount`} aria-label={`Valor previsto de ${label} em reais`} type="number" min="0" step="0.01" value={details.amount??''} placeholder="R$ 0,00" onChange={e=>update({amount:e.target.value===''?undefined:Number(e.target.value)})} className={inputClass}/>
-    : <span data-collab-field={`paymentAllocations.${id}.amount`} className="text-xs">{details.amount!==undefined?formatBRL(details.amount):'—'}</span>}
+    ? <input data-collab-field={`paymentAllocations.${id}.amount`} aria-label={`Valor previsto de ${label} em reais`} type="number" min="0" step="0.01" value={displayedAmount??''} placeholder="Não informado" onChange={e=>update({amount:e.target.value===''?undefined:Number(e.target.value)})} className={inputClass}/>
+    : <span data-collab-field={`paymentAllocations.${id}.amount`} className="text-xs">{displayedAmount!==undefined?formatBRL(displayedAmount):'Não informado'}</span>}
   </td>
   <td className="w-36 min-w-32 p-1.5">
    {onChange
@@ -74,7 +86,7 @@ export function FinancialSummary({source,paymentAllocations,onPaymentAllocations
   <h3 className="font-bold text-blue-950">Valores informados no CSV</h3>
   <p className="text-xs text-slate-600">Importação sem recálculo. Campos ausentes não representam zero. Ao alterar os campos financeiros, o resumo passa a usar as regras do sistema.</p>
   <table className="w-full text-sm"><tbody>{[['Valor do distrato',imported.distrato],['Total das custas informado',imported.costs],['Provisionado informado (original CSV)',imported.provisioned],['Provisionado calculado (mínimo zero)',imported.provisioned===undefined?undefined:summary.provisioned]].map(([label,value])=><tr key={String(label)} className="border-b"><th className="p-2 text-left">{label}</th><td className="p-2 text-right"> {typeof value==='number'?amountLink(value,String(label),'admin','todos'):label==='Provisionado informado (original CSV)'?(imported.provisionedStatus||'Não informado'):'Não informado'}</td></tr>)}</tbody></table>
-  {(onPaymentAllocationsChange||Object.values(allocations).some(record=>record.paymentDate||record.paymentProcessNumber))&&<div className="overflow-x-auto"><table aria-label="Referências de pagamento dos valores importados" className="w-full min-w-[520px] text-xs"><thead><tr className="bg-slate-100 text-left"><th className="p-2">Pagamento</th><th className="p-2">Valor (R$)</th><th className="p-2">Data prevista</th><th className="p-2">Processo de pagamento</th><th className="p-2">Agendamento</th></tr></thead><tbody>{[{id:'iptu' as const,label:'1ª parcela — IPTU',charge:summary.allocationRows[0]?.amount||0},{id:'costs' as const,label:'2ª parcela — Custas',charge:summary.allocationRows[1]?.amount||0},{id:'provisioned' as const,label:'Provisionado',charge:summary.provisioned}].filter(entry=>entry.id==='provisioned'||Math.round(entry.charge*100)!==0||Boolean(allocations[entry.id]?.amount||allocations[entry.id]?.paymentDate||allocations[entry.id]?.paymentProcessNumber)).map(entry=><tr key={entry.id} className="border-b"><td className="p-2">{entry.label}</td><PaymentCells id={entry.id} label={entry.label} allocations={allocations} onChange={onPaymentAllocationsChange}/></tr>)}</tbody></table></div>}
+  {(onPaymentAllocationsChange||Object.values(allocations).some(record=>record.paymentDate||record.paymentProcessNumber))&&<div className="overflow-x-auto"><table aria-label="Referências de pagamento dos valores importados" className="w-full min-w-[520px] text-xs"><thead><tr className="bg-slate-100 text-left"><th className="p-2">Pagamento</th><th className="p-2">Valor (R$)</th><th className="p-2">Data prevista</th><th className="p-2">Processo de pagamento</th><th className="p-2">Agendamento</th></tr></thead><tbody>{[{id:'iptu' as const,label:'1ª parcela — IPTU',charge:summary.allocationRows[0]?.amount||0},{id:'costs' as const,label:'2ª parcela — Custas',charge:summary.allocationRows[1]?.amount||0},{id:'provisioned' as const,label:'Provisionado',charge:summary.provisioned}].filter(entry=>entry.id==='provisioned'||Math.round(entry.charge*100)!==0||Boolean(typeof allocations[entry.id]?.amount==='number'||allocations[entry.id]?.paymentDate||allocations[entry.id]?.paymentProcessNumber)).map(entry=><tr key={entry.id} className="border-b"><td className="p-2">{entry.label}</td><PaymentCells id={entry.id} label={entry.label} allocations={allocations} onChange={onPaymentAllocationsChange}/></tr>)}</tbody></table></div>}
 
  </section>;
  const costAlert=refundCostAlert(summary);
@@ -103,12 +115,12 @@ export function FinancialSummary({source,paymentAllocations,onPaymentAllocations
     </tr>
    </thead>
    <tbody>
-    {summary.allocationRows.slice(0,2).filter(item=>{const id=item.number===1?'iptu':'costs';return Math.round(item.amount*100)!==0||Boolean(allocations[id]?.paymentDate||allocations[id]?.paymentProcessNumber);}).map(item=>{
+    {summary.allocationRows.slice(0,2).filter(item=>{const id=item.number===1?'iptu':'costs';return Math.round(item.amount*100)!==0||typeof allocations[id]?.amount==='number'||Boolean(allocations[id]?.paymentDate||allocations[id]?.paymentProcessNumber);}).map(item=>{
      const id:PaymentAllocationKey=item.number===1?'iptu':'costs';
      const label=item.number===1?'1ª parcela — IPTU':'2ª parcela — Custas';
      return <tr key={item.number} className="border-b border-slate-100">
       <td className="p-2 font-semibold">{item.number}ª parcela — {item.label}</td>
-      <PaymentCells id={id} label={label} allocations={allocations} onChange={onPaymentAllocationsChange}/>
+      <PaymentCells id={id} label={label} allocations={allocations} calculatedAmount={item.amount} onChange={onPaymentAllocationsChange}/>
       <td className="p-2 text-right whitespace-nowrap tabular-nums">{formatBRL(item.amount)}</td>
      </tr>;
     })}
@@ -135,7 +147,7 @@ export function FinancialSummary({source,paymentAllocations,onPaymentAllocations
      <td className="p-2 font-bold">Última parcela — PROVISIONADO do cliente
       {summary.finalDueDate&&<span className="mt-1 block text-[11px] font-normal">Vencimento: {summary.finalDueDate.split('-').reverse().join('/')}</span>}
      </td>
-     <PaymentCells id="provisioned" label="última parcela — Provisionado" allocations={allocations} onChange={onPaymentAllocationsChange}/>
+     <PaymentCells id="provisioned" label="última parcela — Provisionado" allocations={allocations} calculatedAmount={summary.provisioned} onChange={onPaymentAllocationsChange}/>
      <td className="p-2 text-right whitespace-nowrap text-xl font-extrabold">
       <output aria-label="Provisionado final">{amountLink(summary.provisioned,'Provisionado final','admin','comentario')}</output>
      </td>
