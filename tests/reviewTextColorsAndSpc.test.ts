@@ -38,7 +38,7 @@ const ruleSection=source.slice(ruleStart,ruleEnd);
 assert.ok(ruleSection.includes('ft-review-state-text--pending'),'Regras pendentes vermelhas');
 assert.ok(ruleSection.includes('ft-review-state-text--complete'),'Regras concluídas verdes');
 assert.ok(source.includes("blockReviewed?'ft-review-state-text--complete'"),'Bloqueio conferido verde');
-assert.ok(source.includes("consultationReviewed?'ft-review-state-text--complete'"),'Consulta conferida verde');
+assert.ok(source.includes("hasClientBlockChecked?'ft-review-state-text--complete'"),'Consulta marcada verde, resultado pendente separado');
 assert.ok(source.includes("isDocumentConforme(capysConferenceDoc)?'ft-review-state-text--complete'"),
  'CAPYS conferido verde');
 console.log('Revisão: pendente vermelho, concluído verde, dispensado neutro, item 9 SPC e legados preservados.');
