@@ -5,7 +5,7 @@ import type {ProcessTask} from '../types';
  * Só usa a tela como fonte quando o saldo confere com o cálculo vigente,
  * evitando reutilizar uma simulação anterior à edição dos débitos.
  */
-export function confirmedDistratoCommentValues(task:ProcessTask):
+export function confirmedDistratoCommentValues(task:Pick<ProcessTask,'category'|'distratoData'>):
  {iptu:number;costs:number;provisioned:number}|undefined {
  const d=task.distratoData;
  if(!d||task.category!=='Distrato Unilateral')return undefined;
