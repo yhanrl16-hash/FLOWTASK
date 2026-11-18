@@ -176,6 +176,24 @@ export const ProcessDetailModal: React.FC<ProcessDetailModalProps> = ({
   // No task data or user drafts are rewritten by this display-only mapping.
   const visibleTab=activeTab==='cliente'?'resumo':activeTab==='historico'?'etapas':
     activeTab==='comentario-padrao'?'comentarios':activeTab;
+  // A navegação deve responder imediatamente e reposicionar o conteúdo,
+  // mesmo após o usuário ter rolado até o fim de outra janela.
+  const processTabsRef=React.useRef<HTMLDivElement>(null);
+  const selectProcessTab=(next:typeof activeTab)=>{
+    setActiveTab(next);
+    processTabsRef.current?.scrollIntoView({block:'start',behavior:'auto'});
+  };
+  const handleProcessTabKeyDown=(event:React.KeyboardEvent<HTMLDivElement>)=>{
+    if(!['ArrowRight','ArrowLeft','Home','End'].includes(event.key))return;
+    const buttons=Array.from(event.currentTarget.querySelectorAll<HTMLButtonElement>('button[role="tab"]'));
+    if(!buttons.length)return;
+    const index=buttons.indexOf(document.activeElement as HTMLButtonElement);
+    const target=event.key==='Home'?0:event.key==='End'?buttons.length-1:
+      (index+(event.key==='ArrowRight'?1:-1)+buttons.length)%buttons.length;
+    event.preventDefault();
+    buttons[target]?.focus();
+    buttons[target]?.click();
+  };
   React.useEffect(()=>{
     if(initialTab)setActiveTab(initialTab);
   },[task.id,initialTab]);
@@ -1045,7 +1063,7 @@ export const ProcessDetailModal: React.FC<ProcessDetailModalProps> = ({
         {pdfExportError&&<p role="alert" className="mx-4 mt-3 rounded-lg bg-rose-50 p-3 text-sm text-rose-700">{pdfExportError}</p>}
         
 
-        <div role="tablist" aria-label="Abas do processo" className="ft-process-tabs sticky top-0 z-30 mx-4 flex shrink-0 flex-wrap items-stretch justify-start gap-x-0 gap-y-1 rounded-xl border border-slate-400/70 bg-[#f5f7fb]/95 px-1 py-2 backdrop-blur-lg sm:mx-6">
+        <div ref={processTabsRef} role="tablist" aria-label="Abas do processo" onKeyDown={handleProcessTabKeyDown} className="ft-process-tabs sticky top-0 z-30 mx-4 flex shrink-0 flex-wrap items-stretch justify-start gap-x-0 gap-y-1 rounded-xl border border-slate-400/70 bg-[#f5f7fb]/95 px-1 py-2 backdrop-blur-lg sm:mx-6">
           {[
             { id: 'maintenance', label: 'Manutenção de parcelas', icon: Calculator },
             { id: 'resumo', label: 'Resumo e dados do cliente', icon: FileText },
@@ -1108,7 +1126,10 @@ export const ProcessDetailModal: React.FC<ProcessDetailModalProps> = ({
                 type="button"
                 role="tab"
                 aria-selected={isActive}
-                onClick={() => { if (tab.id === 'admin') newFeatures?.dismiss('admin-layout-v1'); setActiveTab(tab.id as any); }}
+                id={'flowtask-process-tab-'+tab.id}
+                aria-controls="flowtask-process-active-panel"
+                tabIndex={isActive?0:-1}
+                onClick={() => { if (tab.id === 'admin') newFeatures?.dismiss('admin-layout-v1'); selectProcessTab(tab.id as typeof activeTab); }}
                 className={`ft-navigation-tab inline-flex shrink-0 items-center justify-center gap-1.5 px-3 py-2 text-xs font-bold border-b-2 transition whitespace-nowrap cursor-pointer ${
                   isActive
                     ? 'border-blue-600 text-blue-700 bg-transparent'
@@ -1284,7 +1305,7 @@ export const ProcessDetailModal: React.FC<ProcessDetailModalProps> = ({
         </details>
         </section>
 
-        <div className="shrink-0 p-4 sm:px-6 sm:py-4 bg-transparent">
+        <div id="flowtask-process-active-panel" role="tabpanel" aria-labelledby={"flowtask-process-tab-"+visibleTab} tabIndex={0} className="shrink-0 scroll-mt-3 p-4 sm:px-6 sm:py-4 bg-transparent">
           {visibleTab === 'resumo' && (
             <div className="space-y-5" aria-label="Resumo e dados do cliente">
               {onOpenEdit&&<div className="flex justify-end">
