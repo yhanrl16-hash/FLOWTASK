@@ -8,6 +8,7 @@ import {needsPaymentStageDetails,validatePaymentStageDetails,paymentStageAuditDe
 import type {PaymentStageDetails} from '../utils/paymentStageHandoff';
 import {ProcessIdentityEditor} from './ProcessIdentityEditor';
 import {ProcessFolderPathEditor} from './ProcessFolderPathEditor';
+import {PROCESS_FOLDER_PATH_PENDING_ID,savedProcessFolderPath} from '../utils/processFolderPathPending';
 import {SearchableSelect} from './SearchableSelect';
 import {uploadProcessAttachment} from '../services/driveAttachments';
 import {formatBoletoIptuFilename,normalizeAttachmentFilename} from '../utils/attachmentFilename';
@@ -518,6 +519,10 @@ export const ProcessDetailModal: React.FC<ProcessDetailModalProps> = ({
   };
 
   const handleUpdatePendingStatus = (pendingId: string, status: PendingStatus) => {
+    if(pendingId===PROCESS_FOLDER_PATH_PENDING_ID&&status==='concluida'&&!savedProcessFolderPath(task)){
+      setActiveTab('documentos');
+      return;
+    }
     const pending=pendingsWithSavedReview(task).find(item=>item.id===pendingId);
     if(!pending){window.alert('Pendência não encontrada. Atualize o processo.');return;}
     const conference=task.adminCancellationData?.conferenceData;
@@ -1833,12 +1838,19 @@ export const ProcessDetailModal: React.FC<ProcessDetailModalProps> = ({
 
                       <div className="flex items-center gap-1.5 shrink-0 self-end sm:self-center">
                         {p.status !== 'concluida' && (
-                          <button
-                            onClick={() => handleUpdatePendingStatus(p.id, 'concluida')}
-                            className="px-2.5 py-1 text-xs font-bold bg-emerald-600 hover:bg-emerald-700 text-white rounded-lg shadow-2xs transition cursor-pointer"
-                          >
-                            Concluir
-                          </button>
+                          p.id===PROCESS_FOLDER_PATH_PENDING_ID ? (
+                            <button type="button" onClick={() => setActiveTab('documentos')}
+                              className="px-2.5 py-1 text-xs font-bold bg-cyan-700 hover:bg-cyan-800 text-white rounded-lg shadow-2xs transition cursor-pointer">
+                              Inserir caminho
+                            </button>
+                          ) : (
+                            <button
+                              onClick={() => handleUpdatePendingStatus(p.id, 'concluida')}
+                              className="px-2.5 py-1 text-xs font-bold bg-emerald-600 hover:bg-emerald-700 text-white rounded-lg shadow-2xs transition cursor-pointer"
+                            >
+                              Concluir
+                            </button>
+                          )
                         )}
                       </div>
                     </div>
