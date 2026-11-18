@@ -70,6 +70,7 @@ import {
   formatBRL,
 } from '../utils/processCalculations';
 import { getGeneratedCommentsForTask } from '../utils/processCommentGenerator';
+import {resolveProcessPriority} from '../utils/processPriority';
 import { type CadastroVenda, getCadastroSourceConfig } from '../services/cadastroSheets';
 
 interface NewProcessModalProps {
@@ -143,7 +144,6 @@ export const NewProcessModal: React.FC<NewProcessModalProps> = ({
   const [currentAssignee, setCurrentAssignee] = useSessionDraftState(currentUser.id,draftScope,'currentAssignee',currentUser.name);
   const categoryAssignee=assignedByCategory[category];
   const [department, setDepartment] = useSessionDraftState(currentUser.id,draftScope,'department',currentUser.department);
-  const [priority, setPriority] = useSessionDraftState<Priority>(currentUser.id,draftScope,'priority','normal');
   const [openedAt, setOpenedAt] = useSessionDraftState(currentUser.id,draftScope,'openedAt',new Date().toISOString().slice(0, 16));
   const [expectedEndAt, setExpectedEndAt] = useSessionDraftState(currentUser.id,draftScope,'expectedEndAt',
     new Date(Date.now() + 5 * 24 * 3600 * 1000).toISOString().slice(0, 16)
@@ -518,7 +518,7 @@ export const NewProcessModal: React.FC<NewProcessModalProps> = ({
       currentAssignee:categoryAssignee?.name||currentAssignee,
       assignedAt: nowIso,
       department:categoryAssignee?.department||department,
-      priority,
+      priority: 'normal', // Recalculada ao salvar.
       openedAt:
         openedAt && !isNaN(new Date(openedAt).getTime())
           ? new Date(openedAt).toISOString()
@@ -555,6 +555,8 @@ export const NewProcessModal: React.FC<NewProcessModalProps> = ({
       history: [],
       auditLogs: [],
     };
+
+    newTaskBase.priority=resolveProcessPriority(newTaskBase,stages,new Date(nowIso)).level;
 
     // Gera comentários padronizados iniciais
     const genComments = getGeneratedCommentsForTask(newTaskBase);
@@ -1403,18 +1405,18 @@ remove duplicated bilateral-only retention block          {/* 4. ESPECÍFICO: SE
 
               <div>
                 <label className="block text-[11px] font-bold text-slate-700 mb-1">
-                  Prioridade *
+                  Prioridade automática
                 </label>
-                <SearchableSelect
-                  value={priority}
-                  onChange={(e) => setPriority(e.target.value as Priority)}
-                  className="w-full text-xs p-2.5 bg-slate-50 border border-slate-300 rounded-lg focus:bg-white font-bold"
-                >
-                  <option value="baixa">Baixa</option>
-                  <option value="normal">Normal</option>
-                  <option value="alta">Alta</option>
-                  <option value="urgente">Urgente</option>
-                </SearchableSelect>
+                <div className="rounded-lg border border-indigo-200 bg-indigo-50 p-2.5 text-xs font-semibold text-indigo-900" aria-label="Prioridade calculada automaticamente">
+                  {(() => {
+                    const computed=resolveProcessPriority({
+                      category,currentStageId,expectedEndAt,
+                      adminCancellationData:category==='Distrato Bilateral'?undefined:{inspectionPhotoDate:photoDate},
+                    },stages);
+                    const names={baixa:'Baixa',normal:'Normal',alta:'Alta',urgente:'Urgente'};
+                    return <><strong>{names[computed.level]}</strong> — {computed.reason}</>;
+                  })()}
+                </div>
               </div>
             </div>
 
