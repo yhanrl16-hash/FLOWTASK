@@ -32,7 +32,7 @@ const task={
   outstandingIptuAmount:1441.90,outstandingSaleCostsAmount:153.9,
   totalToReceive:1445.73,
  },
-} as ProcessTask;
+} as unknown as ProcessTask;
 
 assert.equal(normalizeIptuCalculationDay('2026-11-14T12:03'),'2026-11-14');
 assert.equal(normalizeIptuCalculationDay('2026-11-14'),'2026-11-14');
