@@ -57,7 +57,6 @@ import {
   ProcessTask,
   Stage,
   User as UserType,
-  Priority,
   ProcessCategory,
   DistratoScreenData,
   SettlementAgreementData,
