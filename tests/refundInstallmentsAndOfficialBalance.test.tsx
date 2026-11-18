@@ -55,6 +55,16 @@ assert.deepEqual(source.adminCancellationData,{
  refundFirstDueDate:'2026-11-25',refundFinalDueDate:'2027-02-25',
 },'Renderizar o quadro não modifica base nem parcela gravada');
 
+const fromCsv=renderToStaticMarkup(<FinancialSummary source={{
+ category:'Distrato Unilateral',
+ adminCancellationData:{refundBaseAmount:1000,cartorioCostsAmount:153.90,refundInstallmentsCount:0},
+ customFields:{'Nº DE PARCELAS':'3'},
+}}/>);
+assert.match(fromCsv,/Todas as parcelas de restituição/,
+ 'A quantidade real importada precisa aparecer mesmo se o campo administrativo ainda está vazio');
+assert.match(fromCsv,/Quantidade de parcelas informada na planilha/,
+ 'Sinalizar a origem do número e necessidade de conferir a programação');
+assert.equal((fromCsv.match(/\dª parcela<\/td>/g)||[]).length,3);
 const noCount=renderToStaticMarkup(<FinancialSummary source={{
  category:'Distrato Unilateral',adminCancellationData:{refundBaseAmount:1000},
 }}/>);
