@@ -258,7 +258,8 @@ export const CancelamentoAdminTab: React.FC<CancelamentoAdminTabProps> = ({
   commentEditorUser,
   onNavigateToSource,
 }) => {
-  const draftScope=`admin-cancellation:${task.id}:${adminDraftSourceVersion(task.adminCancellationData,task.distratoData,task.agreementData)}`;
+  // Rascunhos de Cancelamento ADM e Revisão não podem sobrescrever um ao outro.
+  const draftScope=`admin-cancellation:${task.id}:${mode}:${adminDraftSourceVersion(task.adminCancellationData,task.distratoData,task.agreementData)}`;
   // Um processo novo inicia sem débitos, custas, vistorias ou notificações fictícias.
   const initial: AdministrativeCancellationData = task.adminCancellationData || {
     inspectionCost:0,inspectionPhotoDate:'',inspectionStatus:'valida',daysSincePhoto:0,
@@ -683,6 +684,9 @@ export const CancelamentoAdminTab: React.FC<CancelamentoAdminTabProps> = ({
       // Este é o único fluxo que gera pendências do checklist.
       const confirmed=await onUpdateAdminCancellation({...(task.adminCancellationData || initial),conferenceData},undefined,true);
       if(!confirmed){setSaveAdminError('O Firestore não confirmou a revisão. As alterações foram preservadas neste formulário. Confira permissões e sincronização.');return;}
+      // Limpar somente após a confirmação: não reidratar checklist antigo em
+      // nova aba ou etapa; se falhar, manter intacto o rascunho do operador.
+      clearSessionDraftScope(userId,draftScope);
       setSavedSuccess(true);
       return;
     }
@@ -695,7 +699,9 @@ export const CancelamentoAdminTab: React.FC<CancelamentoAdminTabProps> = ({
       daysSincePhoto: task.category==='Distrato Bilateral'?0:inspectionDeadlineApplies(task,stages)?validation.daysSincePhoto:(task.adminCancellationData?.daysSincePhoto||0),
       inspectionNotes: task.category !== 'Distrato Bilateral' ? inspectionNotes : '',
       hasConstruction,
-      conferenceData,
+      // O formulário ADM salva dados administrativos, nunca um checklist
+      // da Revisão retido em sessão (possivelmente de outra etapa).
+      conferenceData:task.adminCancellationData?.conferenceData,
       sistemaSBlocks: blocks,
       hadCartorioNotification: hadCartorio,
       cartorioName,

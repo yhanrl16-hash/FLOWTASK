@@ -922,7 +922,12 @@ export const ProcessDetailModal: React.FC<ProcessDetailModalProps> = ({
     const updatedTask: ProcessTask = {
       ...task,
       ...updatedTaskPartial,
-      adminCancellationData,
+      // Salvar Cancelamento ADM não pode substituir a revisão já confirmada:
+      // conferir regras/documentos só pelo botão Salvar Revisão.
+      adminCancellationData:savedFromReview?adminCancellationData:{
+        ...adminCancellationData,
+        conferenceData:task.adminCancellationData?.conferenceData,
+      },
       // Somente o salvamento confirmado da aba Revisão pode criar, concluir ou
       // dispensar pendências do checklist. Salvar ADM não gera pendências.
       ...(savedFromReview&&adminCancellationData.conferenceData
