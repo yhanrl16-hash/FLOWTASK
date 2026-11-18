@@ -120,6 +120,31 @@ export function synchronizeReviewPendings(
   ];
 }
 
+/**
+ * Mudança de etapa não representa uma nova conferência e NUNCA cria pendências.
+ * Apenas corrige pendências de revisão já existentes cuja conclusão/dispensa
+ * foi comprovada no checklist que está efetivamente salvo no processo.
+ * Pendências manualmente reabertas e itens ainda incompletos permanecem intactos.
+ */
+export function preserveSavedReviewPendingStateOnStageChange(task:ProcessTask):ProcessTask{
+ const conference=task.adminCancellationData?.conferenceData;
+ const original=task.pendings||[];
+ if(!conference||!original.some(p=>p.id.startsWith('review-pending:')))return task;
+ const requirements=new Map(getReviewRequirements(task,conference).map(item=>[item.id,item]));
+ let changed=false;
+ const pendings=original.map(p=>{
+  if(!p.id.startsWith('review-pending:'))return p;
+  const requirement=requirements.get(p.id);
+  if(!requirement)return p;
+  const nextStatus:PendingItem['status']=requirement.waived?'cancelada':requirement.done?'concluida':p.status;
+  if(p.status===nextStatus)return p;
+  changed=true;
+  return {...p,status:nextStatus,
+   completedAt:nextStatus==='concluida'?(p.completedAt||conference.conferidoEm||task.currentStageStartedAt||new Date().toISOString()):undefined};
+ });
+ return changed?{...task,pendings}:task;
+}
+
 /** Exibe os registros salvos e a exigência automática de caminho para processos
  * legados ainda não editados. Não antecipa pendências de Revisão não salva.
  * A ausência do caminho é conferida nos dados atuais do processo. */
