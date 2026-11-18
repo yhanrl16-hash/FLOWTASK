@@ -49,9 +49,9 @@ assert.equal(savedProcessFolderPath(removed),'',
  'Campo oficial vazio não pode ser compensado por comentário antigo');
 const withLegacyComment=base({
  customFields:{[PROCESS_FOLDER_PATH_KEY]:''},
- comments:[{content:'Caminho do processo: \\servidor\Antigo'}] as ProcessTask['comments'],
+ comments:[{content:'Caminho do processo: /servidor/Antigo'}] as ProcessTask['comments'],
 });
-assert.equal(savedProcessFolderPath(withLegacyComment),'\\\\servidor\\Antigo'.replaceAll('\\\\','\\'),
+assert.equal(savedProcessFolderPath(withLegacyComment),'/servidor/Antigo',
  'Comentário de pasta salva é aceito mesmo com campo cadastral legado vazio');
 assert.equal(folder(withLegacyComment).pendings.length,0);
 const clearedComment=base({
