@@ -53,7 +53,6 @@ import {
   ProcessTask,
   Stage,
   User as UserType,
-  Priority,
   PaymentMethod,
   ProcessCategory,
   DistratoScreenData,
