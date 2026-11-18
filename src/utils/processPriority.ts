@@ -79,7 +79,9 @@ export function resolveProcessPriority(
   const labels={iptu:'Pagamento IPTU',costs:'Pagamento de custas',provisioned:'Pagamento provisionado'} as const;
   for(const key of ['iptu','costs','provisioned'] as const){
     const item=allocations?.[key];
-    if(item?.scheduleConfirmed && !(key==='provisioned'&&mainPaymentPaid))
+    // Data de pagamento informada é relevante mesmo antes da confirmação
+    // de agendamento (scheduleConfirmed controla apenas o calendário).
+    if(item?.paymentDate && !(key==='provisioned'&&mainPaymentPaid))
       add('pagamento',labels[key],item.paymentDate);
   }
   add('conclusao','Conclusão prevista',task.expectedEndAt);
