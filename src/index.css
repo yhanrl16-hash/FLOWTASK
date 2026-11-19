@@ -2766,3 +2766,8 @@ body { margin: 0; }
   .ft-note-title-scrolling { animation: none; }
   .ft-note-title-viewport .ft-note-title { color: inherit !important; }
 }
+
+@media (prefers-reduced-motion: reduce) {
+  .ft-note-title-viewport h3.invisible { visibility: visible; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .ft-note-title-viewport .ft-note-title-marquee { visibility: hidden !important; }
+}
