@@ -59,6 +59,18 @@ const reopenedReview:AdminConferenceData={
 const reopened=synchronizeReviewPendings(saved,reopenedReview,timestamp);
 assert.equal(reopened.find(item=>item.id==='review-pending:rule:conf-2')?.status,'pendente','Reabrir na Revisão deve reativar a pendência');
 assert.equal(reopened.filter(item=>item.status==='pendente').length,1);
+const checkedAndReopened={...updatedConference,
+ documents:[{id:'doc-1',name:'Documento conferido anteriormente',checked:true}],
+ rules:[{id:'conf-1',title:'Regra conferida anteriormente',checked:true}],
+ clientBlocks:[{code:'11',label:'Bloqueio liberado anteriormente',checked:true,status:'liberado'}],
+ reopenedPendingIds:['review-pending:doc:doc-1','review-pending:rule:conf-1','review-pending:block:11'],
+};
+const reopenedWhenChecked=synchronizeReviewPendings(saved,checkedAndReopened as typeof updatedConference,timestamp);
+for(const id of checkedAndReopened.reopenedPendingIds){
+ assert.equal(reopenedWhenChecked.find(item=>item.id===id)?.status,'pendente',
+  'Item reaberto não deve ser concluído por checked histórico: '+id);
+}
+
 const finishedAgain=resolveReviewPendingInConference(reopenedReview,'review-pending:rule:conf-2');
 assert.ok(!finishedAgain.reopenedPendingIds?.includes('review-pending:rule:conf-2'),'A conclusão retira o indicador de reabertura');
 assert.equal(synchronizeReviewPendings({...saved,pendings:reopened},finishedAgain,timestamp)
