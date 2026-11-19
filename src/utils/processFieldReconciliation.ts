@@ -6,8 +6,8 @@
  * independentes em outros módulos permanecem intactas. O mesmo valor alterado
  * simultaneamente em dois dispositivos exige revisão humana.
  *
- * Arrays são tratados como unidades atômicas (ex.: parcelas e receitas).
- * Nunca tentar conciliar dinheiro por índice sem chave e regra de negócio.
+ * Arrays sem identificadores estáveis permanecem atômicos. Receitas com IDs
+ * estáveis são reconciliadas por lançamento, nunca por posição ou rateio.
  */
 import type {PendingItem} from '../types';
 
@@ -95,6 +95,12 @@ function reconcileConferenceItems(
 function reconcile(previous:unknown,edited:unknown,server:unknown,path:string[]):unknown{
  if(equal(previous,edited))return server;
  if(equal(server,previous)||equal(server,edited))return edited;
+ // Receitas/IPTU possuem IDs estáveis. Mesclar lançamentos distintos sem
+ // substituir o que outro dispositivo acabou de salvar; divergências no mesmo
+ // campo financeiro continuam bloqueadas para revisão.
+ if(path.length===2&&path[0]==='adminCancellationData'&&
+    (path[1]==='iptuRevenueItems'||path[1]==='costRevenueItems'||path[1]==='additionalRevenues'))
+  return reconcileConferenceItems(previous,edited,server,path,'id');
  if(path.length===3&&path[0]==='adminCancellationData'&&
     path[1]==='conferenceData'&&
     (path[2]==='resolvedPendingIds'||path[2]==='reopenedPendingIds'))
