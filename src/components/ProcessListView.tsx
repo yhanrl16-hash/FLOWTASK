@@ -305,8 +305,6 @@ export const ProcessListView: React.FC<ProcessListViewProps> = ({
   const summaryAll=enableArchiveSummary?filterArchiveSummaryProcesses(tasks,stages):enableApprovalSummary?tasks.filter(task=>missingApprovalForwardingDateTime(task,stages)):tasks;
   const summaryVisible=enableArchiveSummary?filterArchiveSummaryProcesses(filteredTasks,stages):enableApprovalSummary?filteredTasks.filter(task=>missingApprovalForwardingDateTime(task,stages)):filteredTasks;
   const summarySelected=enableArchiveSummary?filterArchiveSummaryProcesses(visibleSelection,stages):enableApprovalSummary?visibleSelection.filter(task=>missingApprovalForwardingDateTime(task,stages)):visibleSelection;
-  const approvalForwardingMissing=enableApprovalSummary?summaryAll.filter(task=>
-    missingApprovalForwardingDateTime(task,stages)):[];
   const generateTextSummary=(rows:ProcessTask[])=>enableArchiveSummary
     ?generateArchiveProcessesSummary(rows,stages):generateApprovalProcessesSummary(rows,stages,now);
   // Atualiza uma prévia que ficou aberta quando o processo teve sua pendência
@@ -422,15 +420,6 @@ export const ProcessListView: React.FC<ProcessListViewProps> = ({
             }} className="rounded-lg bg-cyan-400 px-4 py-2 text-sm font-bold text-slate-950 hover:bg-cyan-300 disabled:opacity-50">Gerar resumo dos selecionados</button>
           </div>
         </div>
-        {enableApprovalSummary&&approvalForwardingMissing.length>0&&<div data-testid="approval-forwarding-pendings-summary" className="rounded-lg border border-amber-400 bg-amber-50 p-3 text-xs text-amber-950">
-         <p className="font-bold">{approvalForwardingMissing.length} processo(s) com pendência: informar data e hora do encaminhamento para aprovação.</p>
-         <div className="mt-2 flex flex-wrap gap-2">
-          {approvalForwardingMissing.map(task=><button key={task.id} type="button" onClick={()=>(onOpenApprovalPending||onOpenTask)(task)}
-           className="rounded-md border border-amber-400 bg-white px-2.5 py-1 font-semibold text-amber-950 hover:bg-amber-100">
-            {task.processNumber||task.clientName||task.id} — Informar data e hora
-           </button>)}
-         </div>
-        </div>}
         {approvalSummaryOpen&&<div className="space-y-2">
           <label htmlFor={enableArchiveSummary?'ft-archive-summary-text':'ft-approval-summary-text'} className="block text-xs font-semibold text-white">Texto dos processos ainda sem data e hora de encaminhamento — edite antes de copiar, se necessário. A edição não altera os processos.</label>
           <textarea id={enableArchiveSummary?'ft-archive-summary-text':'ft-approval-summary-text'} aria-label={enableArchiveSummary?'Resumo textual de processos encaminhados para o arquivo':'Resumo textual dos processos sem data e hora de encaminhamento para aprovação'} value={approvalSummaryText} onChange={e=>setApprovalSummaryText(e.target.value)}
