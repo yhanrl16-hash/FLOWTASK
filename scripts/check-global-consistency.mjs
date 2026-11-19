@@ -8,6 +8,7 @@
 import {readFileSync,existsSync} from 'node:fs';
 import {resolve,relative,sep} from 'node:path';
 import {fileURLToPath} from 'node:url';
+import {checkKnownErrors} from './check-known-errors.mjs';
 
 export function checkGlobalConsistency(base=process.cwd()){
  const errors=[];
@@ -22,6 +23,8 @@ export function checkGlobalConsistency(base=process.cwd()){
   if(!existsSync(path)){errors.push('Arquivo ausente: '+name);return '';}
   try{return readFileSync(path,'utf8');}catch{errors.push('Não foi possível ler: '+name);return '';}
  };
+ const known=checkKnownErrors(base);
+ errors.push(...known.errors.map(message=>'Memória de erros: '+message));
  const manifestText=get('docs/CONSISTENCY_MAP.json');
  let manifest;
  try{manifest=JSON.parse(manifestText);}catch{errors.push('Mapa de consistência inválido.');return {errors,manifest:null};}
@@ -41,6 +44,7 @@ export function checkGlobalConsistency(base=process.cwd()){
  for(const path of ['AGENTS.md','CLAUDE.md','GEMINI.md','.github/copilot-instructions.md']){
   const instructions=get(path);
   if(!instructions.includes('MODO_CORRENTE.md'))errors.push('Ponteiro ao Sistema Corrente ausente em '+path);
+  if(!instructions.includes('REGISTRO_ERROS_LOGICA_CALCULO.md'))errors.push('Ponteiro à Memória de Erros ausente em '+path);
  }
  const notes=get('src/components/NotesView.tsx');
  if(/style=\{\{backgroundColor:validColor\(note\.color\)/.test(notes))
