@@ -147,3 +147,8 @@ Nunca apresentar um resultado fictício, um teste não executado, um commit inex
 Este arquivo se destina a assistentes que estejam **autorizados a atuar no projeto** e o utilizem como contexto. Não autoriza ações por conta própria nem prevalece sobre instruções explícitas do usuário ou regras superiores da ferramenta. Se uma plataforma não ler `AGENTS.md` automaticamente, o operador deve referenciá-lo ou integrá-lo nas configurações desse assistente.
 
 **Síntese do Sistema Castelo de Cartas:** _entenda as ligações, mova a menor peça possível, teste a estabilidade do conjunto e relate com precisão o que aconteceu._
+
+
+### Complemento: governança de mudanças e incidentes
+
+Antes de qualquer modificação, consultar também [protocolo de alteração segura](docs/ENGINEERING_GUARDRAILS.md) e, conforme a área, [catálogo de regras de negócio](docs/BUSINESS_RULES.md), [registro de incidentes](docs/INCIDENT_REGISTER.md) e [plano de release e rollback](docs/ROLLBACK_AND_RELEASE.md). Em pull requests, preencher o modelo de análise de impacto e validação. Esses documentos complementam, sem substituir, os modos Castelo de Cartas, Âncora e Corrente; instruções não são garantia de execução de testes nem de leitura automática por todas as ferramentas.
