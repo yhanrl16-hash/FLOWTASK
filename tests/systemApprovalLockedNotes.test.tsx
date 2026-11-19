@@ -34,8 +34,9 @@ assert.equal(conference.count,2);
 assert.ok(notes.every(item=>item.systemGenerated===true));
 assert.ok(ready.content.startsWith('RESUMO DOS PROCESSOS AGUARDANDO APROVAÇÃO\n\n'));
 assert.ok(conference.content.startsWith('RESUMO DOS PROCESSOS EM CONFERÊNCIA — AGUARDANDO APROVAÇÃO\n\n'));
-assert.equal(ready.content,generateApprovalProcessesSummary(tasks.slice(0,2)),
- 'Nota de aprovação usa exatamente a fonte e a numeração do resumo oficial');
+assert.equal(ready.content,generateApprovalProcessesSummary(tasks.slice(0,2),[],new Date(),{includeForwardingPending:false,excludeRecorded:false}),
+ 'Nota de aprovação preserva a fonte e numeração oficiais, sem pendência de encaminhamento nas notas');
+assert.ok(!ready.content.includes('PENDÊNCIA: INFORMAR DATA E HORA'),'A pendência pertence apenas ao resumo de aprovação, não às notas');
 assert.match(ready.content,/1\. PROCESSO DE DISTRATO UNILATERAL/);
 assert.match(ready.content,/\n\n\.{72}\n\n2\. PROCESSO DE DISTRATO UNILATERAL/);
 assert.match(conference.content,/1\. PROCESSO DE DISTRATO UNILATERAL/);
