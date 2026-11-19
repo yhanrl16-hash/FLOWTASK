@@ -13,12 +13,14 @@ export function getReviewRequirements(
   conference:AdminConferenceData,
 ):Requirement[]{
   const resolved=new Set(conference.resolvedPendingIds||[]);
+ const reopened=new Set(conference.reopenedPendingIds||[]);
+ const isDone=(id:string,checked:boolean)=>!reopened.has(id)&&(resolved.has(id)||checked);
   // A notificação (doc-10) é conferida pelo documento, não depende do
   // retorno do cartório ou de data/status de certidão no cadastro ADM.
   const toDocumentRequirement=(doc:NonNullable<AdminConferenceData['documents']>[number]):Requirement=>({
     id:pendingId('doc',doc.id),
     description:'Revisão — Documento: '+doc.name,
-    done:resolved.has(pendingId('doc',doc.id))||Boolean(doc.checked&&!doc.notApplicable),
+    done:isDone(pendingId('doc',doc.id),Boolean(doc.checked&&!doc.notApplicable)),
     waived:Boolean(doc.notApplicable),
     notes:doc.notes,
   });
@@ -30,21 +32,21 @@ export function getReviewRequirements(
       .map(rule=>({
         id:pendingId('rule',rule.id),
         description:'Revisão — Conferência: '+rule.title,
-        done:resolved.has(pendingId('rule',rule.id))||Boolean(rule.checked),
+        done:isDone(pendingId('rule',rule.id),Boolean(rule.checked)),
         waived:Boolean(rule.notApplicable),
         notes:rule.notes,
       })),
     {id:pendingId('consultation','client-blocks'),
       description:'Revisão — Realizar e registrar a consulta cadastral de bloqueios do cliente',
       // Uma consulta realizada que identificou pendência ainda exige providências.
-      done:resolved.has(pendingId('consultation','client-blocks'))||Boolean(conference.hasClientBlockChecked&&conference.consultationResult?.trim()&&
-        !/pend[eê]ncia|bloqueio identificado/i.test(conference.consultationResult)),
+      done:isDone(pendingId('consultation','client-blocks'),Boolean(conference.hasClientBlockChecked&&conference.consultationResult?.trim()&&
+        !/pend[eê]ncia|bloqueio identificado/i.test(conference.consultationResult))),
       waived:false},
     ...(conference.clientBlocks||[]).map(block=>({
       id:pendingId('block',block.code),
       description:'Revisão — Bloqueio: '+block.label,
       // Bloqueio identificado continua pendente, mesmo depois de verificado.
-      done:resolved.has(pendingId('block',block.code))||Boolean(block.checked&&block.status==='liberado'),
+      done:isDone(pendingId('block',block.code),Boolean(block.checked&&block.status==='liberado')),
       waived:Boolean(block.notApplicable),
       notes:block.notes,
     })),
