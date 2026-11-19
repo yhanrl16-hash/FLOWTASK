@@ -31,6 +31,7 @@ export function ProcessFolderPathEditor({task,onUpdateTask}:{task:ProcessTask;on
   const value=path.trim();
   setBusy(true);setMessage('');
   const previous=savedPath();
+  if(value===previous){setMessage('O caminho já está salvo. Nenhuma alteração foi necessária.');setBusy(false);return;}
   const stamp=new Date().toISOString();
   const existingPathComment=task.comments?.find(comment=>comment.content.startsWith(COMMENT_PREFIX));
   const pathComment={
