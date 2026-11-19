@@ -2750,24 +2750,15 @@ body { margin: 0; }
   white-space:pre-wrap;
 }
 
-/* Títulos extensos das notas percorrem apenas a distância não visível. */
+/* O próprio título automático desliza quando excede o cartão. */
 @keyframes ft-note-title-pan {
-  0%, 12% { transform: translateY(-50%) translateX(0); }
-  44%, 60% { transform: translateY(-50%) translateX(var(--ft-title-travel)); }
-  92%, 100% { transform: translateY(-50%) translateX(0); }
+  0%, 12% { transform: translateX(0); }
+  44%, 60% { transform: translateX(var(--ft-title-travel)); }
+  92%, 100% { transform: translateX(0); }
 }
-.ft-note-title-scrolling {
+.ft-note-system-title-scrolling {
   animation: ft-note-title-pan var(--ft-title-duration, 8s) ease-in-out infinite;
 }
-.ft-note-title-viewport:hover .ft-note-title-scrolling {
-  animation-play-state: paused;
-}
 @media (prefers-reduced-motion: reduce) {
-  .ft-note-title-scrolling { animation: none; }
-  .ft-note-title-viewport .ft-note-title { color: inherit !important; }
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .ft-note-title-viewport h3.invisible { visibility: visible; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-  .ft-note-title-viewport .ft-note-title-marquee { visibility: hidden !important; }
+  .ft-note-system-title-scrolling { animation: none; }
 }
