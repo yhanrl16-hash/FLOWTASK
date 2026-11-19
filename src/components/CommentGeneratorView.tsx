@@ -106,11 +106,11 @@ export const CommentGeneratorView:React.FC<Props>=({tasks,userId,isAdmin=false,o
    setSaveFeedback({type:'error',message:manualMode('comment')?'Confira o texto manual e substitua os campos entre colchetes antes de registrar.':'Complete os dados no processo ou ative a edição manual do comentário.'});
    return;
   }
-  if(!selected||!onSaveAllGeneratedComments||effectiveHistories.some(item=>!item.text.trim())){
-   setSaveFeedback({type:'error',message:'Selecione um processo e confira o comentário e os dois históricos. Você pode preencher os textos manualmente.'});
+  if(!selected||!onSaveAllGeneratedComments){
+   setSaveFeedback({type:'error',message:'Selecione um processo para registrar o comentário. Os históricos são opcionais.'});
    return;
   }
-  const entries=[{model:currentModel,content:effectiveOutput},...effectiveHistories.map(item=>({model:item.label,content:item.text}))];
+  const entries=[{model:currentModel,content:effectiveOutput},...effectiveHistories.filter(item=>item.text.trim()).map(item=>({model:item.label,content:item.text}))];
   try{
    const saved=onSaveAllGeneratedComments(selected.id,entries);
    setMessage('');
@@ -156,20 +156,20 @@ export const CommentGeneratorView:React.FC<Props>=({tasks,userId,isAdmin=false,o
       {onNavigateToProcess&&<button type="button" onClick={()=>onNavigateToProcess(selected,'maintenance')}
        className="mt-2 cursor-pointer rounded px-1 text-xs font-bold no-underline hover:bg-indigo-100 focus-visible:outline focus-visible:outline-2 focus-visible:outline-indigo-500">Abrir manutenção de parcelas</button>}
      </div>:<p role="status" className="rounded-lg border border-amber-200 bg-amber-50 p-3 text-xs font-semibold text-amber-900">Selecione um processo para vincular os comentários ao histórico. Depois, escolha edição automática ou manual.</p>}
-     {selected&&<ProcessSimulationFinancialEditor key={selected.id} task={selected} commentModel={model}
+     {selected&&!manualMode('comment')&&<ProcessSimulationFinancialEditor key={selected.id} task={selected} commentModel={model}
        canEdit={Boolean(onSaveFinancialSourceValue)}
        onSaveSourceValue={onSaveFinancialSourceValue}
        onAddSourceItem={onAddFinancialSourceItem}
        onNavigateToSource={onNavigateToProcess
          ?(task,tab)=>onNavigateToProcess(task,tab):undefined}
       />}
-     {selected&&financialWarnings.length>0&&<div role="status" className="rounded-xl border border-amber-300 bg-amber-50 p-3 text-xs font-semibold text-amber-950">
+     {selected&&!manualMode('comment')&&financialWarnings.length>0&&<div role="status" className="rounded-xl border border-amber-300 bg-amber-50 p-3 text-xs font-semibold text-amber-950">
       <strong>Conferência com o Resumo:</strong>{financialWarnings.map(item=><p key={item} className="mt-1">{item}</p>)}
      </div>}
-     {selected&&rendered.omitted.length>0&&<p role="status" className="rounded-lg border border-blue-200 bg-blue-50 p-3 text-xs text-blue-950">
+     {selected&&!manualMode('comment')&&rendered.omitted.length>0&&<p role="status" className="rounded-lg border border-blue-200 bg-blue-50 p-3 text-xs text-blue-950">
       Informações opcionais não cadastradas não impedem a geração: {rendered.omitted.join('; ')}. Não foram inventados vencimentos ou valores.
      </p>}
-     {selected&&missingUnique.length>0&&<section role="alert" className="rounded-xl border border-amber-300 bg-amber-50 p-3">
+     {selected&&!manualMode('comment')&&missingUnique.length>0&&<section role="alert" className="rounded-xl border border-amber-300 bg-amber-50 p-3">
       <h2 className="text-sm font-bold text-amber-950">Dados pendentes no processo ({missingUnique.length})</h2>
       <div className="mt-2 grid gap-2 md:grid-cols-2">{missingUnique.map(key=>{
        const target=commentFieldOrigin(key);
@@ -221,7 +221,7 @@ export const CommentGeneratorView:React.FC<Props>=({tasks,userId,isAdmin=false,o
       <button type="button" disabled={!complete} onClick={()=>void copy(effectiveOutput,'Comentário')}
        className="rounded-lg bg-indigo-700 px-4 py-2 text-sm font-bold text-white disabled:opacity-40">Copiar comentário</button>
       {selected&&<button type="button" disabled={!complete||!onSaveAllGeneratedComments||histories.some(item=>!item.text.trim())}
-       onClick={saveComment} className="rounded-lg border border-emerald-400 bg-emerald-800 px-4 py-2 text-sm font-bold text-white disabled:opacity-40">Salvar comentário e 2 históricos no processo</button>}
+       onClick={saveComment} className="rounded-lg border border-emerald-400 bg-emerald-800 px-4 py-2 text-sm font-bold text-white disabled:opacity-40">Salvar comentário e históricos preenchidos no processo</button>}
      </div>
      {message&&<p role="status" className="text-sm text-slate-600">{message}</p>}
      <CommentSaveNotice feedback={saveFeedback} onClose={()=>setSaveFeedback(null)}/>
