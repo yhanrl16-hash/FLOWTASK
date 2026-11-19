@@ -1,6 +1,7 @@
 import type {ProcessTask,Stage} from '../types';
 import {generateApprovalProcessesSummary} from './approvalProcessSummary';
 import {getProcessesInNavigationGroup} from './processNavigationCounts';
+import {hasApprovalForwardingDateTime} from './approvalForwardingPending';
 
 /**
  * Notas virtuais produzidas exclusivamente da lista de processos sincronizada.
@@ -34,7 +35,7 @@ function asSystemNote(
   const heading=ready?'RESUMO DOS PROCESSOS AGUARDANDO APROVAÇÃO':
     'RESUMO DOS PROCESSOS EM CONFERÊNCIA — AGUARDANDO APROVAÇÃO';
   const generated=generateApprovalProcessesSummary(tasks,[],new Date(),{
-    includeForwardingPending:false,excludeRecorded:false,
+    includeForwardingPending:false,excludeRecorded:true,
   });
   return {
     id:ready?'system-approvals-ready':'system-approvals-conference',
@@ -55,7 +56,9 @@ function asSystemNote(
 export function buildSystemApprovalNotes(
   tasks:readonly ProcessTask[],stages:readonly Stage[],
 ):readonly SystemApprovalNote[]{
-  const unique=[...new Map(tasks.filter(task=>task.id&&!task.isArchived)
+  // Usar a mesma regra de exclusão do resumo de Aprovação: após registrar
+  // data e hora, a entrada deixa ambas as notas, sem alterar o processo.
+  const unique=[...new Map(tasks.filter(task=>task.id&&!task.isArchived&&!hasApprovalForwardingDateTime(task))
     .map(task=>[task.id,task] as const)).values()];
   const conference=unique.filter(task=>isConferenceStage(task,stages));
   const conferenceIds=new Set(conference.map(task=>task.id));
