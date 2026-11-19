@@ -870,6 +870,10 @@ remove bilateral-only flowchart from registration          {/* 2. DADOS OBRIGAT�
                   {availableClientBlocks.map(block => <label key={block} className="flex items-start gap-2 text-xs text-slate-800"><input type="checkbox" checked={selectedClientBlocks.includes(block)} onChange={e => setSelectedClientBlocks(prev => e.target.checked ? [...prev,block] : prev.filter(x => x !== block))}/><span>{block}</span></label>)}
                 </div>
               </div>
+            </div>
+            {/* Colunas independentes: cartão alto de SPC não cria altura vazia sob os campos curtos. */}
+            <div className="grid grid-cols-1 items-start gap-3 lg:grid-cols-3">
+              <div className="min-w-0 lg:col-span-1">
               <div className="rounded-xl border border-sky-200 bg-sky-50/50 p-3 space-y-3">
                 <h3 className="text-xs font-bold text-sky-900">Verificação de inscrição no SPC — comissão em aberto</h3>
                 <p className="text-xs text-slate-600">Após a conferência de bloqueios no Sistema S, informe se há comissão em aberto. Se houver, registre o resultado da consulta sobre inscrição do cliente no SPC. A pendência de comissão não comprova, por si só, uma inscrição.</p>
@@ -892,6 +896,8 @@ remove bilateral-only flowchart from registration          {/* 2. DADOS OBRIGAT�
                   </label>
                 )}
               </div>
+              </div>
+              <div className="grid min-w-0 grid-cols-1 content-start gap-3 sm:grid-cols-2 lg:col-span-2">
               <div>
                 <label className="block text-[11px] font-bold text-slate-700 mb-1">
                   Identificador / Nº do Processo *
@@ -952,7 +958,7 @@ remove bilateral-only flowchart from registration          {/* 2. DADOS OBRIGAT�
                   />
                 </div>
               </div>
-
+              </div>
             </div>
           </div>
 
