@@ -18,18 +18,18 @@ export function checkKnownErrors(base=process.cwd()){
  if(!Array.isArray(registry.entries)||!registry.entries.length)errors.push('Nenhuma ocorrência registrada');
  const ids=new Set();
  for(const entry of registry.entries||[]){
-  if(!/^(CALC|LOGIC|SYNC)-\\d{3}$/.test(entry.id||''))errors.push('ID inválido: '+String(entry.id));
+  if(!/^(CALC|LOGIC|SYNC)-\d{3}$/.test(entry.id||''))errors.push('ID inválido: '+String(entry.id));
   if(ids.has(entry.id))errors.push('ID repetido: '+entry.id);ids.add(entry.id);
   if(!registry.statuses?.includes(entry.status))errors.push('Status inválido em '+entry.id);
   for(const field of ['domain','symptom','rootCause','expected','safety']){
-   if(typeof entry[field]!=='string'||entry[field].trim().length<12)errors.push('Campo insuficiente '+field+' em '+entry.id);
+   if(typeof entry[field]!=='string'||entry[field].trim().length<(field==='domain'?3:12))errors.push('Campo insuficiente '+field+' em '+entry.id);
   }
   for(const field of ['sources','tests']){
    if(!Array.isArray(entry[field])||entry[field].length===0)errors.push('Sem '+field+' em '+entry.id);
    for(const path of entry[field]||[])if(!safe(path))errors.push('Caminho ausente ou inseguro: '+entry.id+' '+path);
   }
   if(!Array.isArray(entry.relatedPRs)||entry.relatedPRs.some(n=>!Number.isInteger(n)||n<1))errors.push('PRs inválidos em '+entry.id);
-  if(/\\b(?:\\d{3}\\.\\d{3}\\.\\d{3}-\\d{2}|\\d{11}|sk-[A-Za-z0-9]{10,})\\b/.test(JSON.stringify(entry)))errors.push('Possível dado pessoal/segredo em '+entry.id);
+  if(/\b(?:\d{3}\.\d{3}\.\d{3}-\d{2}|\d{11}|sk-[A-Za-z0-9]{10,})\b/.test(JSON.stringify(entry)))errors.push('Possível dado pessoal/segredo em '+entry.id);
  }
  return {errors,registry};
 }
