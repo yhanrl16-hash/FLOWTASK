@@ -34,7 +34,7 @@ assert.equal(conference.count,2);
 assert.ok(notes.every(item=>item.systemGenerated===true));
 assert.ok(ready.content.startsWith('RESUMO DOS PROCESSOS AGUARDANDO APROVAÇÃO\n\n'));
 assert.ok(conference.content.startsWith('RESUMO DOS PROCESSOS EM CONFERÊNCIA — AGUARDANDO APROVAÇÃO\n\n'));
-assert.equal(ready.content,generateApprovalProcessesSummary(tasks.slice(0,2),[],new Date(),{includeForwardingPending:false,excludeRecorded:false}),
+assert.equal(ready.content,generateApprovalProcessesSummary(tasks.slice(0,2),[],new Date(),{includeForwardingPending:false,excludeRecorded:true}),
  'Nota de aprovação usa a fonte e numeração oficiais, sem pendência na nota');
 assert.ok(!ready.content.includes('PENDÊNCIA: INFORMAR DATA E HORA'),'Não exibir pendência de encaminhamento nas notas');
 assert.match(ready.content,/1\. PROCESSO DE DISTRATO UNILATERAL/);
@@ -49,6 +49,30 @@ assert.ok(!ready.content.includes('PAGAMENTO'));
 assert.ok(!ready.content.includes('CARLA CONFERENCIA'));
 assert.ok(!ready.content.includes('R$'),'Não inventar valores financeiros');
 assert.ok(ready.content.includes('CAMINHO: NÃO CADASTRADO'),'Não inventar pasta ausente');
+
+// Gravação confirmada de data e hora remove imediatamente os processos das
+// notas automáticas (inclusive da cópia/impressão), sem mudar a etapa.
+const dated='2026-11-19T15:30:00.000Z';
+const afterForwarding=buildSystemApprovalNotes(tasks.map(task=>
+ task.id==='1'?{...task,approvalForwardedAt:dated}:task
+),INITIAL_STAGES);
+assert.equal(afterForwarding[0].count,1,'Processo encaminhado não é contado na nota de aprovação');
+assert.ok(!afterForwarding[0].content.includes('ANA APROVACAO'),'Processo encaminhado desaparece da nota pronta');
+assert.ok(afterForwarding[0].content.includes('BRUNO APROVACAO'),'Outro processo permanece na nota');
+assert.match(afterForwarding[0].content,/1\\. PROCESSO DE/,'Numeração se ajusta após remoção');
+assert.equal(afterForwarding[1].count,2,'Notas de conferência sem encaminhamento permanecem');
+const allSent=buildSystemApprovalNotes(tasks.map(task=>
+ ['1','2'].includes(task.id)?{...task,approvalForwardedAt:dated}:task
+),INITIAL_STAGES);
+assert.equal(allSent[0].count,0);
+assert.match(allSent[0].content,/Nenhum processo nesta situação/);
+const updatedConference=buildSystemApprovalNotes(tasks.map(task=>
+ task.id==='3'?{...task,approvalForwardedAt:dated}:task
+),INITIAL_STAGES);
+assert.equal(updatedConference[1].count,1,'Registros datados não aparecem na nota de conferência');
+assert.ok(!updatedConference[1].content.includes('CARLA CONFERENCIA'));
+assert.equal(buildSystemApprovalNotes(tasks,INITIAL_STAGES)[0].count,2,
+ 'Data removida/restaurada permite exibir novamente quando o registro estiver ausente');
 
 // A UI é um resumo vivo; mudanças de etapa trocam os processos de nota.
 const transitioned=tasks.map(item=>item.id==='3'?{...item,currentStageId:'stage-5'}:item);
