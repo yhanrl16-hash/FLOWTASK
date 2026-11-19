@@ -66,10 +66,12 @@ assert.deepEqual(csvDuplicateKeys([{...sameSaleOtherKey,customFields:{Chave:'DIF
 const repeatedValues=[...values];repeatedValues[1]='A5-OTHER-KEY';
 const repeatedPreview=inspectAdministrativeCsv(encode([headers,values,repeatedValues]));
 const repeatedMarkup=renderToStaticMarkup(<AdministrativeCsvPreview preview={repeatedPreview} stages={[stage]} actor={actor} existing={[]} onImport={async()=>1} onCancel={()=>{}}/>);
-assert.match(repeatedMarkup,/Obra \+ Venda repetidas no arquivo/,'Prévia sinaliza repetição empresarial');
-assert.match(repeatedMarkup,/Confirmar associação e importar \(0\)/,'Prévia bloqueia ambas as ocorrências, mesmo com chaves diferentes');
+assert.match(repeatedMarkup,/2 repetido\(s\) excluído\(s\) da lista/,'Prévia omite ambas as ocorrências repetidas');
+assert.match(repeatedMarkup,/Confirmar associação e importar \(0\)/,'Não importar nenhuma ocorrência da venda repetida');
+assert.doesNotMatch(repeatedMarkup,/Linha \d+: A5-OTHER-KEY/,'Linha repetida não aparece na lista');
 const existingDifferentKey=renderToStaticMarkup(<AdministrativeCsvPreview preview={preview} stages={[stage]} actor={actor} existing={[sameSaleOtherKey]} onImport={async()=>1} onCancel={()=>{}}/>);
 assert.match(existingDifferentKey,/Confirmar associação e importar \(0\)/,'A prévia exclui negócios já presentes no FLOWTASK');
+assert.match(existingDifferentKey,/Nenhum processo novo encontrado neste CSV/,'Lista vazia para processos já cadastrados');
 
 const html=renderToStaticMarkup(<AdministrativeCsvPreview preview={preview} stages={[stage]} actor={actor} existing={[]} onImport={async()=>1} onCancel={()=>{}}/>);
 assert.match(html,/Associação do CSV administrativo/);assert.match(html,/Significado do valor do distrato/);
