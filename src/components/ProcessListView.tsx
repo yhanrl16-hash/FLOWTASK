@@ -1,7 +1,7 @@
 import {standardTaskName,taskNameWithSale} from '../utils/processIdentity';
 import {findDuplicateReviewPairs} from '../utils/processDuplicateReview';
 import {generateApprovalProcessesSummary} from '../utils/approvalProcessSummary';
-import {missingApprovalForwardingDateTime} from '../utils/approvalForwardingPending';
+import {hasApprovalForwardingDateTime,isAwaitingApprovalForwarding} from '../utils/approvalForwardingPending';
 import {filterArchiveSummaryProcesses,generateArchiveProcessesSummary} from '../utils/archiveProcessSummary';
 import {orderProcesses,PROCESS_ORDER_OPTIONS,type ProcessOrder} from '../utils/processOrder';
 import {inspectionDeadlineApplies} from '../utils/processCompletion';
@@ -301,9 +301,14 @@ export const ProcessListView: React.FC<ProcessListViewProps> = ({
   const visibleSelection=selectedVisibleProcesses(filteredTasks,selectedIds);
   // O Arquivo unifica processos finalizados para navegação, mas o resumo de
   // encaminhamentos não deve atribuir remessa a processos apenas concluídos.
-  const summaryAll=enableArchiveSummary?filterArchiveSummaryProcesses(tasks,stages):enableApprovalSummary?tasks.filter(task=>missingApprovalForwardingDateTime(task,stages)):tasks;
-  const summaryVisible=enableArchiveSummary?filterArchiveSummaryProcesses(filteredTasks,stages):enableApprovalSummary?filteredTasks.filter(task=>missingApprovalForwardingDateTime(task,stages)):filteredTasks;
-  const summarySelected=enableArchiveSummary?filterArchiveSummaryProcesses(visibleSelection,stages):enableApprovalSummary?visibleSelection.filter(task=>missingApprovalForwardingDateTime(task,stages)):visibleSelection;
+  // A gravação confirmada do timestamp retira o processo do resumo em todos os
+  // escopos (todos, filtrados e selecionados), sem retirá-lo da aba Aprovação.
+  // Não aguardar o carregamento completo de stages para reconhecer um registro salvo.
+  const approvalSummaryEligible=(task:ProcessTask)=>!hasApprovalForwardingDateTime(task)&&
+    (stages.length===0||isAwaitingApprovalForwarding(task,stages));
+  const summaryAll=enableArchiveSummary?filterArchiveSummaryProcesses(tasks,stages):enableApprovalSummary?tasks.filter(approvalSummaryEligible):tasks;
+  const summaryVisible=enableArchiveSummary?filterArchiveSummaryProcesses(filteredTasks,stages):enableApprovalSummary?filteredTasks.filter(approvalSummaryEligible):filteredTasks;
+  const summarySelected=enableArchiveSummary?filterArchiveSummaryProcesses(visibleSelection,stages):enableApprovalSummary?visibleSelection.filter(approvalSummaryEligible):visibleSelection;
   const generateTextSummary=(rows:ProcessTask[])=>enableArchiveSummary
     ?generateArchiveProcessesSummary(rows,stages):generateApprovalProcessesSummary(rows,stages,now);
   // Atualiza uma prévia que ficou aberta quando o processo teve sua pendência
