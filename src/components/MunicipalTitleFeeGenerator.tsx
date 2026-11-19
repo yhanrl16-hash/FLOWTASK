@@ -276,6 +276,7 @@ export function MunicipalTitleFeeGenerator({task,tasks=[],userId,onSaveAllGenera
     <button type="button" onClick={()=>void copy('IPTU/LIXO não recuperável',modelText('iptu',nonrecoverableText))} className="rounded-lg bg-rose-700 px-3 py-2 text-xs font-bold text-white hover:bg-rose-600">Copiar modelo IPTU/LIXO</button>
    </div>}
   </section>
+  <div className="grid gap-4 lg:grid-cols-2 items-start">
   <section data-preview-kind="boleto" aria-label="Renomeação de boletos integrada ao pagamento"
    className="ft-payment-comment-card min-w-0 space-y-3 rounded-xl p-4 shadow-sm">
    <div className="flex flex-wrap items-start justify-between gap-2">
@@ -292,36 +293,37 @@ export function MunicipalTitleFeeGenerator({task,tasks=[],userId,onSaveAllGenera
    {boletoResult.error
     ?<p role="alert" className="ft-payment-comment-caption text-xs leading-5">{boletoResult.error}</p>
     :<p className="ft-payment-comment-caption text-xs font-semibold">{boletoResult.name?'Nome pronto para conferência e cópia.':'Preencha os dados necessários para gerar o nome.'}</p>}
+   <label className="ft-payment-comment-heading block text-xs font-semibold">Informações manuais / OBS (opcional)
+    <textarea aria-label="Complemento do nome do boleto" rows={2} maxLength={80}
+     value={boletoFields.complemento} onChange={event=>updateBoleto('complemento',event.target.value)}
+     placeholder="Acrescente informação para o nome do boleto, como 2ª VIA ou PARCELA 03"
+     className="mt-1 block w-full min-w-0 rounded-lg border border-slate-300 bg-white p-2 text-sm font-normal text-slate-900"/>
+   </label>
    <details className="rounded-lg border border-white/20 p-3">
     <summary className="ft-payment-comment-heading cursor-pointer text-xs font-bold">Informações adicionais e critérios de renomeação</summary>
     <p className="ft-payment-comment-heading mt-2 text-xs font-semibold">Data utilizada no nome do boleto</p>
     <p className="ft-payment-comment-caption mt-2 text-xs leading-5">O nome utiliza a obra vinculada ao loteamento, a natureza da receita, o período, a quadra e o lote informados acima. A data utilizada é a mesma Data de pagamento, sem duplicar o preenchimento.</p>
-    <label className="ft-payment-comment-heading mt-3 block text-xs font-semibold">Complemento do nome do boleto (opcional)
-     <textarea aria-label="Complemento do nome do boleto" rows={2} maxLength={80}
-      value={boletoFields.complemento} onChange={event=>updateBoleto('complemento',event.target.value)}
-      placeholder="Ex.: 2ª VIA, PARCELA 03, BOLETO ATUALIZADO"
-      className="mt-1 block w-full min-w-0 rounded-lg border border-slate-300 bg-white p-2 text-sm font-normal text-slate-900"/>
-    </label>
     <p className="ft-payment-comment-caption mt-2 text-xs leading-5">O nome será incluído no salvamento conjunto quando válido. O anexo não é renomeado automaticamente; preserve sua extensão original (.pdf, por exemplo).</p>
    </details>
   </section>
   <section data-preview-kind="tributos" aria-label="Renomeação para Controle de Tributos"
    className="ft-payment-comment-card min-w-0 space-y-3 rounded-xl p-4 shadow-sm">
    <div className="flex flex-wrap items-start justify-between gap-2">
-    <h3 className="ft-payment-comment-heading text-sm font-bold">Renomeação para Controle de Tributos</h3>
+    <h3 className="ft-payment-comment-heading text-sm font-bold">Renomeação para Controle de Tributos{prefeitura?.codigo?` — CÓD. ${prefeitura.codigo}`:''}{task?.clientName?.trim()?` — ${task.clientName.trim()}`:''}</h3>
     <button type="button" disabled={!taxControlName}
      onClick={()=>void copy('Renomeação para Controle de Tributos',taxControlName)}
      className="ft-payment-comment-copy rounded-lg px-3 py-2 text-xs font-bold disabled:cursor-not-allowed disabled:opacity-40">Copiar nome</button>
    </div>
    <pre aria-label="Prévia da renomeação para Controle de Tributos"
     className="ft-payment-comment-preview min-h-16 whitespace-pre-wrap break-words rounded-lg border p-3 font-mono text-xs leading-6">{taxControlName||'Preencha o loteamento e a natureza do pagamento ou informe um nome manual.'}</pre>
-   <p className="ft-payment-comment-caption text-xs">Padrão: LOTEAMENTO - NATUREZA DO PAGAMENTO. Ex.: LOTEAMENTO LAGUNA I - HONORARIOS ADVOCATICIOS.</p>
-   <label className="ft-payment-comment-heading block text-xs font-semibold">Informação manual adicional ao nome (opcional)
-    <input type="text" maxLength={120} value={taxControlComplement}
+   <label className="ft-payment-comment-heading block text-xs font-semibold">Informações manuais / OBS (opcional)
+    <textarea aria-label="Informações manuais — Renomeação para Controle de Tributos"
+     rows={2} maxLength={120} value={taxControlComplement}
      onChange={event=>setTaxControlComplement(event.target.value)}
-     placeholder="Ex.: REFERÊNCIA 2026"
+     placeholder="Acrescente uma informação específica ao nome deste modelo"
      className="mt-1 block w-full min-w-0 rounded-lg border border-slate-300 bg-white p-2 text-sm font-normal text-slate-900"/>
    </label>
+   <p className="ft-payment-comment-caption text-xs">Padrão: LOTEAMENTO - NATUREZA DO PAGAMENTO. Ex.: LOTEAMENTO LAGUNA I - HONORARIOS ADVOCATICIOS.</p>
    <label className="ft-payment-comment-heading block text-xs font-semibold">Nome totalmente manual (opcional; substitui o sugerido)
     <input type="text" maxLength={220} value={taxControlCustomName}
      onChange={event=>setTaxControlCustomName(event.target.value)}
@@ -330,6 +332,7 @@ export function MunicipalTitleFeeGenerator({task,tasks=[],userId,onSaveAllGenera
    </label>
    <p className="ft-payment-comment-caption text-xs">Gera somente o nome para copiar e registrar no processo; não renomeia arquivos automaticamente.</p>
   </section>
+  </div>
   <p className="text-xs leading-5 text-slate-500">
    O nome gerado é apenas o texto para renomeação: mantenha a extensão original do arquivo (por exemplo, .pdf).
    Verifique os dados, a conferência financeira e a documentação antes de efetuar pagamentos; gerar um comentário não registra quitação.
