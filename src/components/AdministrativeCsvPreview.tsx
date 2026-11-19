@@ -1,7 +1,7 @@
 import {SearchableSelect} from './SearchableSelect';
 import React,{useState} from 'react';
 import type {ProcessTask,Stage,User} from '../types';
-import {withAdministrativeCsvProvenance,associatedCsvTask,csvDuplicateKeys,csvNumericValue,csvHeaderKey,csvImportRowErrors,type CsvImportCategory,type AdministrativeCsvPreview as Preview,type CsvAmountMeaning} from '../utils/administrativeCsv';
+import {withAdministrativeCsvProvenance,associatedCsvTask,csvDuplicateKeys,csvRepeatedWorkSaleKeys,csvWorkSaleIdentity,csvNumericValue,csvHeaderKey,csvImportRowErrors,type CsvImportCategory,type AdministrativeCsvPreview as Preview,type CsvAmountMeaning} from '../utils/administrativeCsv';
 import {getAdministrativeRefund} from '../utils/refundDeductions';
 import {csvStageLabel,csvStageLabelKey,detectCsvStageColumn,resolveCsvStageLabel,resolveCsvRowStage} from '../utils/csvStageMapping';
 import {findDuplicateProcesses,findSimilarProcesses} from '../utils/processDuplicateGuard';
@@ -21,42 +21,53 @@ export function AdministrativeCsvPreview({preview,stages,actor,existing,onImport
  // com a base e repetições dentro do próprio CSV, mantendo a primeira linha válida.
  const conversionErrors:string[]=[];
  const alreadyImported=new Set(imported);
- const accepted:ProcessTask[]=[];
- const includedRows:Preview['rows']=[];
- const skippedDuplicates=new Set<number>();
+ const candidates=new Map<number,ProcessTask>();
  const pendingRows:Preview['rows']=[];
+ const skippedDuplicates=new Set<number>();
  const similarityWarnings:string[]=[];
- const seenKeys=new Set<string>();
- const existingKeys=new Set(existing.flatMap(task=>[
-   task.csvImport?.key,task.processNumber
- ].filter((key):key is string=>Boolean(key)).map(csvHeaderKey)));
+ const importedKeys=new Set(preview.rows.filter(row=>alreadyImported.has(row.line)).map(row=>csvHeaderKey(row.key)));
+ const existingKeys=new Set(existing.flatMap(task=>[task.csvImport?.key,task.processNumber]
+  .filter((key):key is string=>Boolean(key)).map(csvHeaderKey)));
+ const keyCounts=new Map<string,number>();
  for(const row of preview.rows){
   if(alreadyImported.has(row.line))continue;
   const key=csvHeaderKey(row.key);
-  // Também filtra as chaves de processos que já foram importados anteriormente.
-  if(key&&(existingKeys.has(key)||seenKeys.has(key))){
-   skippedDuplicates.add(row.line);continue;
-  }
-  if(csvImportRowErrors(row,categoryOverride).length){
-   pendingRows.push(row);continue;
-  }
-  // A etapa provisória serve APENAS à identificação de duplicidades; se
-  // estiver ausente a linha continua impedida de ser efetivamente importada.
+  if(key)keyCounts.set(key,(keyCounts.get(key)||0)+1);
+  if(csvImportRowErrors(row,categoryOverride).length){pendingRows.push(row);continue;}
+  // A etapa provisória só permite comparar identidades, jamais salvar.
   const stage=stageForRow(row)||stages[0];
   if(!stage){pendingRows.push(row);continue;}
-  try{
-   const task=withAdministrativeCsvProvenance(associatedCsvTask(row,preview.headers,stage,actor,meaning,undefined,categoryOverride),preview,row);
-   if(csvDuplicateKeys([task],[...existing,...accepted]).length||
-      findDuplicateProcesses(task,[...existing,...accepted],stages).length){
-    skippedDuplicates.add(row.line);continue;
-   }
-   const similar=findSimilarProcesses(task,[...existing,...accepted],stages)
-    .filter(match=>!match.requiresBlock).slice(0,2);
-   if(similar.length)similarityWarnings.push('Linha '+row.line+': conferir possível semelhança com '+similar.map(match=>match.task.processNumber).join(', '));
-   seenKeys.add(key);accepted.push(task);includedRows.push(row);
-  }catch(e){conversionErrors.push((e as Error).message);pendingRows.push(row);}
+  try{candidates.set(row.line,withAdministrativeCsvProvenance(
+   associatedCsvTask(row,preview.headers,stage,actor,meaning,undefined,categoryOverride),preview,row));}
+  catch(e){conversionErrors.push((e as Error).message);pendingRows.push(row);}
  }
- const visibleRows=[...includedRows,...pendingRows].sort((a,b)=>a.line-b.line);
+ const saleCounts=new Map<string,number>();
+ for(const task of candidates.values()){
+  const sale=csvWorkSaleIdentity(task);
+  if(sale)saleCounts.set(sale,(saleCounts.get(sale)||0)+1);
+ }
+ const repeatedSales=new Set(csvRepeatedWorkSaleKeys([...candidates.values()]));
+ const accepted:ProcessTask[]=[];
+ const includedRows:Preview['rows']=[];
+ for(const row of preview.rows){
+  if(alreadyImported.has(row.line))continue;
+  const key=csvHeaderKey(row.key),task=candidates.get(row.line);
+  if(key&&(existingKeys.has(key)||importedKeys.has(key)||(keyCounts.get(key)||0)>1)){
+   skippedDuplicates.add(row.line);continue;
+  }
+  if(!task)continue;
+  const sale=csvWorkSaleIdentity(task);
+  if((sale&&(saleCounts.get(sale)||0)>1)||repeatedSales.has(task.processNumber)||
+     csvDuplicateKeys([task],existing).length||findDuplicateProcesses(task,existing,stages).length){
+   skippedDuplicates.add(row.line);continue;
+  }
+  const similar=findSimilarProcesses(task,existing,stages)
+   .filter(match=>!match.requiresBlock).slice(0,2);
+  if(similar.length)similarityWarnings.push('Linha '+row.line+': conferir possível semelhança com '+similar.map(match=>match.task.processNumber).join(', '));
+  accepted.push(task);includedRows.push(row);
+ }
+ const visibleRows=[...includedRows,...pendingRows.filter(row=>!skippedDuplicates.has(row.line))]
+  .sort((a,b)=>a.line-b.line);
  const selected=includedRows.filter(row=>Boolean(stageForRow(row)));
  const unresolvedRows=includedRows.filter(row=>!stageForRow(row));
  const stageLabels=[...new Map(visibleRows.map(row=>{
