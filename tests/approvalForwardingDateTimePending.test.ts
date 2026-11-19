@@ -80,10 +80,10 @@ assert.equal(newCycle.approvalForwardedAt,undefined,'Novo envio não reutiliza h
 assert.equal(newCycle.pendings.find(p=>p.id===APPROVAL_FORWARDING_PENDING_ID)?.status,'pendente');
 assert.equal(newCycle.pendings.filter(p=>p.id===APPROVAL_FORWARDING_PENDING_ID).length,1);
 
-// A exigência aparece somente no Resumo dos Processos Aguardando Aprovação,
-// nunca no resumo de processos de outras etapas, e desaparece após salvar.
+// O resumo textual não exibe pendências; a validação permanece na aba Aprovação.
+// O processo sai do resumo após a data e hora serem registradas.
 const before=generateApprovalProcessesSummary([first],stages,new Date(now));
-assert.match(before,/PENDÊNCIA: INFORMAR DATA E HORA DO ENCAMINHAMENTO PARA APROVAÇÃO/);
+assert.doesNotMatch(before,/PENDÊNCIA: INFORMAR DATA E HORA DO ENCAMINHAMENTO PARA APROVAÇÃO/);
 const after=generateApprovalProcessesSummary([entered],stages,new Date(now));
 assert.doesNotMatch(after,/PENDÊNCIA: INFORMAR DATA E HORA/);
 assert.equal(after,'','Processo com data e hora confirmadas deve sair somente do resumo textual; continua na aba Aprovação');
@@ -102,8 +102,8 @@ const list=readFileSync('src/components/ProcessListView.tsx','utf8');
 assert.match(list,/enableApprovalSummary\?tasks\.filter\(task=>missingApprovalForwardingDateTime\(task,stages\)\)/,
  'Resumo da aba Aprovação inclui apenas processos com registro de data/hora pendente');
 assert.match(list,/approvalSummaryMembers/,'A prévia aberta deve atualizar quando o registro é concluído');
-assert.match(list,/approval-forwarding-pendings-summary/);
-assert.match(list,/\(onOpenApprovalPending\|\|onOpenTask\)\(task\)/,'Pendência do resumo abre o processo pela aba Aprovação');
+assert.doesNotMatch(list,/approval-forwarding-pendings-summary/,'Não exibir painel de pendências dentro do resumo');
+assert.doesNotMatch(list,/processo\(s\) com pendência: informar data e hora/i,'Não exibir alerta de pendências no resumo');
 const app=readFileSync('src/App.tsx','utf8');
 assert.match(app,/onOpenApprovalPending=\{task=>\{setCommentRequestedTab\('aprovacao'\);setSelectedTask\(task\);\}\}/,'Resumo deve direcionar diretamente à aba Aprovação');
 assert.match(app,/synchronizeApprovalForwardingPending\(updatedTask,stages,nowIso,task\)/);
