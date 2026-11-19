@@ -41,6 +41,45 @@ assert.throws(()=>reconcileProcessFields(original,{
  ...original,adminCancellationData:{...original.adminCancellationData,iptuRevenueItems:[{id:'iptu-2026',year:2026,amount:95}]},
 }),/CONFLITO DE SINCRONIZAÇÃO/,'Receitas detalhadas concorrentes não podem fazer rateio por índice');
 
+// Dois dispositivos alteram exercícios distintos sem bloquear o salvamento.
+const annualBase={
+ ...original,adminCancellationData:{...original.adminCancellationData,
+  iptuRevenueItems:[
+   {id:'iptu-2025',year:2025,amount:80},
+   {id:'iptu-2026',year:2026,amount:100},
+  ],
+ },
+};
+const annualLocal={...annualBase,adminCancellationData:{...annualBase.adminCancellationData,
+ iptuRevenueItems:[
+  {id:'iptu-2025',year:2025,amount:85},
+  {id:'iptu-2026',year:2026,amount:100},
+ ]}};
+const annualRemote={...annualBase,adminCancellationData:{...annualBase.adminCancellationData,
+ iptuRevenueItems:[
+  {id:'iptu-2025',year:2025,amount:80},
+  {id:'iptu-2026',year:2026,amount:110},
+ ]}};
+const mergedAnnual=reconcileProcessFields(annualBase,annualLocal,annualRemote);
+assert.deepEqual(mergedAnnual.adminCancellationData.iptuRevenueItems.map(item=>item.amount),[85,110],
+ 'Salvar IPTU 2025 não apaga a edição simultânea do IPTU 2026');
+const addedAnnual=reconcileProcessFields(annualBase,
+ {...annualBase,adminCancellationData:{...annualBase.adminCancellationData,
+  iptuRevenueItems:[...annualBase.adminCancellationData.iptuRevenueItems,{id:'iptu-2027',year:2027,amount:50}]}},
+ annualRemote);
+assert.deepEqual(addedAnnual.adminCancellationData.iptuRevenueItems.map(item=>item.year),[2025,2026,2027],
+ 'Novos exercícios são anexados sem descartar os existentes');
+assert.throws(()=>reconcileProcessFields(annualBase,annualLocal,{
+ ...annualRemote,adminCancellationData:{...annualRemote.adminCancellationData,
+ iptuRevenueItems:[{id:'iptu-2025',year:2025,amount:95},{id:'iptu-2026',year:2026,amount:110}]}},
+),error=>error instanceof ProcessFieldConflictError&&
+ error.field==='adminCancellationData.iptuRevenueItems.iptu-2025.amount',
+ 'Conflito real no mesmo exercício e valor não pode ser sobrescrito');
+assert.throws(()=>reconcileProcessFields(annualBase,annualLocal,{
+ ...annualRemote,adminCancellationData:{...annualRemote.adminCancellationData,
+ iptuRevenueItems:[{id:'iptu-2026',year:2026,amount:110}]}},
+),/CONFLITO DE SINCRONIZAÇÃO/,'Exclusão remota de lançamento editado continua bloqueada');
+
 const priorComments=[{id:'c1',content:'Comentário original'}];
 const localComments=[{id:'c2',content:'Comentário do dispositivo B'},...priorComments];
 const remoteComments=[{id:'c3',content:'Comentário do dispositivo A'},...priorComments];
