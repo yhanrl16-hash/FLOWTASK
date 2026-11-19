@@ -93,7 +93,6 @@ export const ProcessListView: React.FC<ProcessListViewProps> = ({
   users,
   now,
   onOpenTask,
-  onOpenApprovalPending,
   onOpenStageChange,
   onOpenTransfer,
   onOpenEdit,
