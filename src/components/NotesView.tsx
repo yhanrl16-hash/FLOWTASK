@@ -75,6 +75,38 @@ export function printUserNote(note:UserNote|SystemApprovalNote):void{
  printUserNotes([note]);
 }
 
+/** Desloca apenas títulos que excedem a largura do cartão, sem alterar o valor salvo. */
+function NoteTitle({title,onChange}:{title:string;onChange?:(value:string)=>void}){
+ const viewportRef=useRef<HTMLDivElement>(null);
+ const textRef=useRef<HTMLSpanElement>(null);
+ const [overflow,setOverflow]=useState(0);
+ const [focused,setFocused]=useState(false);
+ useLayoutEffect(()=>{
+  const viewport=viewportRef.current;
+  const text=textRef.current;
+  if(!viewport||!text)return;
+  const measure=()=>setOverflow(Math.max(0,Math.ceil(text.getBoundingClientRect().width-viewport.clientWidth)));
+  measure();
+  if(typeof ResizeObserver==='undefined')return;
+  const observer=new ResizeObserver(measure);
+  observer.observe(viewport);
+  observer.observe(text);
+  return()=>observer.disconnect();
+ },[title]);
+ const scrolling=overflow>1&&!focused;
+ return <div ref={viewportRef} className="ft-note-title-viewport relative min-w-0 flex-1 overflow-hidden"
+  title={title||undefined} style={{'--ft-title-travel':`-${overflow}px`,'--ft-title-duration':`${Math.max(5,overflow/22+3)}s`} as React.CSSProperties}>
+  <span ref={textRef} aria-hidden="true"
+   className={'ft-note-title-marquee pointer-events-none absolute left-0 top-1/2 w-max max-w-none -translate-y-1/2 whitespace-nowrap text-sm font-bold '+(scrolling?'ft-note-title-scrolling':'')}
+   style={{visibility:scrolling?'visible':'hidden'}}>{title||'Título da nota'}</span>
+  {onChange?<input aria-label="Título da nota" maxLength={100} placeholder="Título da nota"
+    value={title} onChange={e=>onChange(e.target.value)}
+    onFocus={()=>setFocused(true)} onBlur={()=>setFocused(false)}
+    className={'ft-note-title w-full min-w-0 border-0 bg-transparent text-sm font-bold outline-none placeholder:text-slate-600 '+(scrolling?'text-transparent caret-slate-950':'')}/>:
+   <h3 className={'min-h-5 text-sm font-extrabold text-slate-950 '+(scrolling?'invisible':'truncate')}>{title}</h3>}
+ </div>;
+}
+
 const isLongNote=(note:UserNote)=>note.content.length>1000||note.content.split('\n').length>24;
 
 function NoteTile(props:React.ComponentProps<typeof NoteCard>){
@@ -136,9 +168,7 @@ export function NoteCard({note,onChange,onDelete,onVisibilityChange,busy=false}:
   style={{'--ft-note-color':validColor(note.color),backgroundColor:validColor(note.color),color:'#172033'} as React.CSSProperties}>
   <fieldset disabled={busy} className="flex min-w-0 flex-col gap-2.5">
   <div className="flex items-center justify-between gap-2">
-   <input aria-label="Título da nota" maxLength={100} placeholder="Título da nota"
-    value={note.title} onChange={e=>onChange({title:e.target.value})}
-    className="ft-note-title min-w-0 flex-1 border-0 bg-transparent text-sm font-bold outline-none placeholder:text-slate-600"/>
+   <NoteTitle title={note.title} onChange={title=>onChange({title})}/>
    <button type="button" aria-label={note.priority?'Remover prioridade da nota':'Fixar nota como prioritária'}
     title={note.priority?'Remover prioridade':'Prioridade: manter no topo'} aria-pressed={note.priority===true}
     onClick={()=>onChange({priority:!note.priority})}
@@ -197,8 +227,8 @@ export function SystemApprovalNoteCard({note}:{note:SystemApprovalNote}){
   aria-label={'Nota automática bloqueada: '+note.title}
   style={{'--ft-note-color':note.color,backgroundColor:note.color,color:'#172033'} as React.CSSProperties}>
   <header className="flex flex-wrap items-start justify-between gap-2">
-   <div className="min-w-0 space-y-1">
-    <h3 className="text-sm font-extrabold text-slate-950">{note.title}</h3>
+   <div className="min-w-0 flex-1 space-y-1">
+    <NoteTitle title={note.title}/>
     <p className="inline-flex items-center gap-1.5 text-xs font-bold text-slate-800">
      <LockKeyhole size={14} aria-hidden="true"/> Nota gerada pelo sistema · bloqueada para edição
     </p>
