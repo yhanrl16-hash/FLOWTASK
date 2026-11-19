@@ -267,6 +267,7 @@ export function MunicipalTitleFeeGenerator({task,tasks=[],userId,onSaveAllGenera
     :<p className="ft-payment-comment-caption text-xs font-semibold">{boletoResult.name?'Nome pronto para conferência e cópia.':'Preencha os dados necessários para gerar o nome.'}</p>}
    <details className="rounded-lg border border-white/20 p-3">
     <summary className="ft-payment-comment-heading cursor-pointer text-xs font-bold">Informações adicionais e critérios de renomeação</summary>
+    <p className="ft-payment-comment-heading mt-2 text-xs font-semibold">Data utilizada no nome do boleto</p>
     <p className="ft-payment-comment-caption mt-2 text-xs leading-5">O nome utiliza a obra vinculada ao loteamento, a natureza da receita, o período, a quadra e o lote informados acima. A data utilizada é a mesma Data de pagamento, sem duplicar o preenchimento.</p>
     <label className="ft-payment-comment-heading mt-3 block text-xs font-semibold">Complemento do nome do boleto (opcional)
      <textarea aria-label="Complemento do nome do boleto" rows={2} maxLength={80}
