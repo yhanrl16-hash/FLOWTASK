@@ -13,12 +13,12 @@ export function decodeCsvBytes(bytes:ArrayBuffer,encoding:'auto'|'utf-8'|'window
  try{return new TextDecoder('utf-8',{fatal:true}).decode(bytes);}catch{return new TextDecoder('windows-1252').decode(bytes);}
 }
 /** Strict quoted CSV, including delimiters/newlines inside quoted fields. */
-export function readAdministrativeCsv(text:string,separator:'auto'|','|';'='auto'):string[][] {
+export function readAdministrativeCsv(text:string,separator:'auto'|','|';'|'\t'='auto'):string[][] {
  text=text.replace(/^\uFEFF/,'');
  if(separator==='auto'){
-  const parsed:(readonly [','|';',string[][]])[]=[];
+  const parsed:(readonly [','|';'|'\t',string[][]])[]=[];
   const failures:Error[]=[];
-  for(const candidate of [',',';'] as const){
+  for(const candidate of [',',';','\t'] as const){
    try{parsed.push([candidate,readAdministrativeCsv(text,candidate)]);}
    catch(error){failures.push(error instanceof Error?error:new Error(String(error)));}
   }

@@ -101,9 +101,25 @@ export const NewProcessModal: React.FC<NewProcessModalProps> = ({
 }) => {
   const draftScope='new-process';
   const [csvSource,setCsvSource]=useState<string|null>(null);
+  const [csvPastedText,setCsvPastedText]=useState('');
   const [csvError,setCsvError]=useState('');
   const [csvImporting,setCsvImporting]=useState(false);
-  const readCsv=async(file:File|undefined)=>{if(!file)return;setCsvError('');setCsvSource(null);try{if(file.size>5*1024*1024)throw Error('O CSV deve ter até 5 MB.');const content=decodeCsvBytes(await file.arrayBuffer());const rows=readAdministrativeCsv(content);if(rows.length<2||!csvHeaderCandidates(rows).length)throw Error('CSV sem títulos e registros suficientes para associação.');setCsvSource(content);}catch(e){setCsvError(e instanceof Error?e.message:'Falha ao ler o CSV.');}};
+  const validateCsvSource=(content:string)=>{
+    setCsvError('');setCsvSource(null);
+    try{
+      if(!content.trim())throw Error('Cole o cabeçalho e pelo menos uma linha do CSV.');
+      if(new Blob([content]).size>5*1024*1024)throw Error('O CSV deve ter até 5 MB.');
+      const rows=readAdministrativeCsv(content);
+      if(rows.length<2||!csvHeaderCandidates(rows).length)throw Error('CSV sem títulos e registros suficientes para associação.');
+      setCsvSource(content);
+    }catch(e){setCsvError(e instanceof Error?e.message:'Falha ao interpretar o CSV.');}
+  };
+  const readCsv=async(file:File|undefined)=>{
+    if(!file)return;
+    if(file.size>5*1024*1024){setCsvError('O CSV deve ter até 5 MB.');setCsvSource(null);return;}
+    try{validateCsvSource(decodeCsvBytes(await file.arrayBuffer()));}
+    catch(e){setCsvError(e instanceof Error?e.message:'Falha ao ler o CSV.');setCsvSource(null);}
+  };
   const importCsv=async(batch:ProcessTask[]):Promise<number>=>{if(csvImporting)return 0;setCsvImporting(true);let done=0;const created:ProcessTask[]=[];try{for(const process of batch){const duplicates=findDuplicateProcesses(process,[...existingTasks,...created],stages);if(duplicates.length)throw Error(formatDuplicateProcessMessage(duplicates[0])+' '+done+' registro(s) incluído(s).');if(existingTasks.some(current=>current.processNumber===process.processNumber||current.csvImport?.key===process.csvImport?.key))throw Error('Processo já cadastrado: '+process.processNumber+'. '+done+' registro(s) incluído(s).');if(!await onCreateTask(process))throw Error('Não foi possível salvar '+process.processNumber+'. '+done+' registro(s) incluído(s).');created.push(process);done++;}return done;}finally{setCsvImporting(false);}};
   const [registerCompleted,setRegisterCompleted]=useSessionDraftState(currentUser.id,draftScope,'registerCompleted',false);
   const [processNumber] = useState(() => nextProcessNumber(existingTasks));
@@ -699,8 +715,22 @@ export const NewProcessModal: React.FC<NewProcessModalProps> = ({
           </section>}
           <section data-neon-stage="import" className="ft-new-process-neon rounded-xl border border-indigo-300 bg-indigo-50/70 p-4 space-y-3">
             <h3 className="text-sm font-bold text-indigo-950">Importar novos processos por CSV</h3>
-            <p className="text-xs text-indigo-800">Selecione um CSV e associe os cabeçalhos da planilha aos campos do FLOWTASK. Escolha a categoria de destino e revise os registros antes de cadastrar. Registros existentes não serão sobrescritos.</p>
-            <input type="file" accept=".csv,text/csv" aria-label="Selecionar arquivo CSV de novos processos" disabled={csvImporting||saving} onChange={e=>void readCsv(e.target.files?.[0])} className="block w-full rounded-lg border border-indigo-200 p-2 text-xs"/>
+            <p className="text-xs text-indigo-800">Selecione um arquivo CSV ou cole o conteúdo copiado da planilha (colunas separadas por ponto e vírgula, vírgula ou tabulação). Associe as colunas e revise os registros antes de cadastrar. Registros existentes não serão sobrescritos.</p>
+            <label className="block space-y-1 text-xs font-semibold text-indigo-950">
+              Importar arquivo CSV
+              <input type="file" accept=".csv,text/csv" aria-label="Selecionar arquivo CSV de novos processos" disabled={csvImporting||saving} onChange={e=>void readCsv(e.target.files?.[0])} className="block w-full rounded-lg border border-indigo-200 p-2 text-xs"/>
+            </label>
+            <div className="space-y-2">
+              <label htmlFor="ft-paste-process-csv" className="block text-xs font-semibold text-indigo-950">Ou cole os dados CSV diretamente</label>
+              <textarea id="ft-paste-process-csv" aria-label="Colar conteúdo CSV de novos processos"
+                rows={5} value={csvPastedText} disabled={csvImporting||saving}
+                onChange={e=>setCsvPastedText(e.target.value)}
+                placeholder={'CÓD. OBRA;CHAVE;VENDA;NOME DO CLIENTE;TIPO DO DISTRATO\\n9;EXEMPLO001;001;CLIENTE EXEMPLO;UNILATERAL'}
+                className="w-full min-w-0 rounded-lg border border-indigo-200 bg-white p-3 font-mono text-xs text-slate-900 placeholder:text-slate-500"/>
+              <button type="button" disabled={csvImporting||saving||!csvPastedText.trim()}
+                onClick={()=>validateCsvSource(csvPastedText)}
+                className="rounded-lg bg-indigo-700 px-3 py-2 text-xs font-bold text-white hover:bg-indigo-800 disabled:cursor-not-allowed disabled:opacity-40">Analisar CSV colado</button>
+            </div>
             {csvError&&<p role="alert" className="text-xs font-semibold text-rose-700">{csvError}</p>}
             {csvSource&&<CsvColumnMappingPreview text={csvSource} separator="auto" stages={stages} actor={currentUser} existing={existingTasks} onImport={importCsv} onCancel={()=>setCsvSource(null)}/>}
           </section>

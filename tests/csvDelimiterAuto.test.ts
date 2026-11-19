@@ -34,6 +34,13 @@ const commaText=[
 assert.equal(readAdministrativeCsv(commaText)[0].length,6);
 assert.equal(inspectAdministrativeCsv(commaText).rows.length,1);
 
+const pastedTsv=[
+ 'CÓD. OBRA\tCHAVE\tVENDA\tNOME DO CLIENTE\tTIPO DO DISTRATO',
+ 'A3\tA3002\t0002\tMARIA SILVA\tDistrato Bilateral',
+].join('\n');
+assert.equal(readAdministrativeCsv(pastedTsv)[0].length,5,'Colagem de células do Excel usa tabulação');
+assert.equal(inspectAdministrativeCsv(pastedTsv).rows[0].category,'Distrato Bilateral');
+
 const backupLike=[
  'Número do Processo;Cliente;Obra;Responsável',
  'P0001;Cliente Alpha;A3;Ana',
@@ -60,4 +67,9 @@ assert.doesNotMatch(uploader,/const rows = parseCSV\(text\)/,'A prévia não dev
 assert.match(uploader,/setCsvSource\(\{text,separator:csvSeparator\}\)/,'CSV com cabeçalhos diferentes deve abrir o mapeamento manual');
 assert.match(uploader,/CsvColumnMappingPreview/,'A importação deve apresentar os dois campos de associação');
 assert.doesNotMatch(uploader,/cabeçalhos não correspondem ao modelo administrativo ou ao backup FLOWTASK/,'Não rejeitar cabeçalhos externos conhecidos apenas por não serem do modelo');
+const newProcessForm=readFileSync('src/components/NewProcessModal.tsx','utf8');
+assert.match(newProcessForm,/Colar conteúdo CSV de novos processos/);
+assert.match(newProcessForm,/validateCsvSource\(csvPastedText\)/);
+assert.match(uploader,/Colar conteúdo CSV para importação/);
+assert.match(uploader,/previewCsvText\(csvPastedText\)/);
 console.log('CSV: autoidentificação de separador pelo cabeçalho real, preâmbulos, campos com vírgulas, backups, codificação e diagnóstico OK.');

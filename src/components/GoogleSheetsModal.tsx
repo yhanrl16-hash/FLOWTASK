@@ -91,6 +91,7 @@ export const GoogleSheetsModal: React.FC<GoogleSheetsModalProps> = ({
   const [csvSeparator,setCsvSeparator]=useState<'auto'|','|';'>('auto');
   const [csvEncoding,setCsvEncoding]=useState<'auto'|'utf-8'|'windows-1252'>('auto');
   const [csvSource,setCsvSource]=useState<{text:string;separator:'auto'|','|';'}|null>(null);
+  const [csvPastedText,setCsvPastedText]=useState('');
   const [existingInput, setExistingInput] = useState('');
   const [loading, setLoading] = useState(false);
   const [copiedTsv, setCopiedTsv] = useState(false);
@@ -278,6 +279,35 @@ export const GoogleSheetsModal: React.FC<GoogleSheetsModalProps> = ({
 
   const requireAdmin = () => { if (currentUser.role === 'Administrador') return true; setFeedback({type:'error',message:'Somente administradores podem importar, limpar ou restaurar dados.'}); return false; };
 
+  // Arquivos e conteúdo colado percorrem exatamente a mesma validação e prévia.
+  const previewCsvText=(text:string)=>{
+    if(!text.trim())throw Error('Cole um cabeçalho e pelo menos uma linha de dados.');
+    if(new Blob([text]).size>5*1024*1024)throw Error('O CSV deve ter até 5 MB.');
+    const parsedRows=readAdministrativeCsv(text,csvSeparator),headers=parsedRows[0]||[];
+    if(administrativeHeaderIndex(parsedRows)>=0){
+      setCsvSource({text,separator:csvSeparator});setFeedback(null);return;
+    }
+    if(parsedRows.length<=1)throw Error('O CSV está vazio ou não possui linhas de dados. Confira o conteúdo e o separador.');
+    let importedTasks:ProcessTask[];
+    try{importedTasks=importProcessCsv(text,stages,currentUser.name,csvSeparator);}
+    catch(error){
+      if(error instanceof Error&&error.message.includes('Formato CSV não reconhecido')){
+        setCsvSource({text,separator:csvSeparator});setFeedback(null);return;
+      }
+      throw error;
+    }
+    if(!importedTasks.length)throw Error('Nenhum processo válido encontrado no CSV.');
+    validateImportedProcesses(importedTasks,10000);
+    setBackupPreview({tasks:importedTasks,format:headers.some(h=>h.includes('Dados completos JSON'))?'CSV FLOWTASK completo':'CSV cadastral sem dados completos'});
+    setFeedback(null);
+  };
+  const handlePastedCsv=()=>{
+    if(!requireAdmin())return;
+    setCsvSource(null);setBackupPreview(null);
+    try{previewCsvText(csvPastedText);}
+    catch(error){setFeedback({type:'error',message:error instanceof Error?error.message:'Falha ao interpretar o CSV.',details:'Confira o cabeçalho, a separação de colunas e os registros antes de importar.'});}
+  };
+
   // Importar arquivo CSV do computador
   const handleFileUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
     if (!requireAdmin()) { e.target.value = ''; return; }
@@ -293,30 +323,7 @@ export const GoogleSheetsModal: React.FC<GoogleSheetsModalProps> = ({
         if(file.name.toLowerCase().endsWith('.json')){
           const backup=readProcessBackup(text);setBackupPreview({tasks:backup.processes,format:'JSON completo'});setFeedback(null);return;
         }
-        const parsedRows=readAdministrativeCsv(text,csvSeparator),headers=parsedRows[0]||[];
-        if(administrativeHeaderIndex(parsedRows)>=0){
-          setCsvSource({text,separator:csvSeparator});setFeedback(null);return;
-        }
-        if (parsedRows.length <= 1) {
-          throw new Error('O arquivo CSV está vazio ou não possui linhas de dados. Confira o conteúdo e o separador.');
-        }
-
-        let importedTasks:ProcessTask[];
-        try{
-          importedTasks=importProcessCsv(text, stages, currentUser.name,csvSeparator);
-        }catch(error){
-          if(error instanceof Error&&error.message.includes('Formato CSV não reconhecido')){
-            setCsvSource({text,separator:csvSeparator});setFeedback(null);return;
-          }
-          throw error;
-        }
-
-        if (importedTasks.length === 0) {
-          throw new Error('Nenhum processo válido encontrado no arquivo.');
-        }
-
-        validateImportedProcesses(importedTasks,10000);
-        setBackupPreview({tasks:importedTasks,format:headers.some(h=>h.includes('Dados completos JSON'))?'CSV FLOWTASK completo':'CSV cadastral sem dados completos'});setFeedback(null);
+        previewCsvText(text);
       } catch (err: any) {
         setFeedback({
           type: 'error',
@@ -455,6 +462,16 @@ export const GoogleSheetsModal: React.FC<GoogleSheetsModalProps> = ({
                   />
                 </label>
               </div>
+              {currentUser.role==='Administrador'&&<div className="mt-3 space-y-2 rounded-lg border border-indigo-200 bg-indigo-50 p-3">
+                <label htmlFor="ft-import-csv-paste" className="block text-xs font-bold text-indigo-950">Ou cole o conteúdo CSV diretamente (Ctrl+V)</label>
+                <textarea id="ft-import-csv-paste" aria-label="Colar conteúdo CSV para importação"
+                  value={csvPastedText} onChange={event=>setCsvPastedText(event.target.value)}
+                  rows={5} placeholder="Cole aqui os cabeçalhos e registros do CSV ou células copiadas do Excel."
+                  className="w-full rounded-lg border border-indigo-300 bg-white p-3 font-mono text-xs text-slate-900"/>
+                <button type="button" disabled={!csvPastedText.trim()} onClick={handlePastedCsv}
+                  className="rounded-lg bg-indigo-700 px-3 py-2 text-xs font-bold text-white hover:bg-indigo-800 disabled:opacity-50">Analisar CSV colado</button>
+                <p className="text-xs text-indigo-900">A colagem abre a mesma prévia, mapeamento de colunas, verificação de duplicidade e confirmação da importação usada por arquivos CSV. Nada é salvo antes da confirmação.</p>
+              </div>}
             </div>
           </section>
           {currentUser.role==='Administrador'&&onStandardizeProcesses&&<section aria-label="Padronizar identificação dos processos" className="rounded-xl border p-4 space-y-2">
