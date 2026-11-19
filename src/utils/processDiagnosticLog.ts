@@ -123,8 +123,27 @@ export function buildProcessDiagnosticLog(task:ProcessTask,stages:readonly Stage
    ...(conference.clientBlocks||[]).filter(item=>item.checked).map(item=>'review-pending:block:'+encodeURIComponent(item.code)),
   ]);
   const mismatched=conference.reopenedPendingIds.filter(id=>checked.has(id));
-  if(mismatched.length)caveats.push('REVISÃO: '+mismatched.length+' item(ns) foram reabertos mas continuam marcados como conferidos: '+mismatched.join(', ')+'. Validar as pendências.');
+  if(mismatched.length)caveats.push('REVISÃO: '+mismatched.length+' item(ns) foram reabertos manualmente e ainda possuem a marcação histórica de conferência. A reabertura prevalece e exige nova resolução: '+mismatched.join(', ')+'. Validar as pendências.');
  }
+ if(snapshot.generatedProcessComment&&snapshot.category==='Distrato Unilateral'){
+  const currentGenerated=finalCommentText(comments.processComment,true);
+  const amountLine=(text:string,label:string)=>text.split('\\n')
+   .find(line=>line.trim().toUpperCase().startsWith(label+':'))?.trim()||'';
+  const savedCosts=amountLine(snapshot.generatedProcessComment,'CUSTAS');
+  const currentCosts=amountLine(currentGenerated,'CUSTAS');
+  if(savedCosts!==currentCosts)
+   caveats.push('COMENTÁRIO OFICIAL: custas do texto salvo ('+(savedCosts||'não informado')+
+    ') diferem da prévia financeira atual ('+(currentCosts||'não informado')+
+    '). Texto histórico preservado; conferir antes de copiar ou encaminhar.');
+ }
+ if(s.base===0&&s.deductionsTotal>0&&!s.importedFinancials)
+  caveats.push('BASE DE RESTITUIÇÃO: R$ 0,00 com abatimentos de '+money(s.deductionsTotal)+
+   '. Verificar a Tela de Distrato; não presumir valor bruto ausente nem criar restituição automaticamente.');
+ const costs=(snapshot.adminCancellationData?.costRevenueItems||[]);
+ const mandatoryCosts=costs.filter(item=>item.discountFromRefund===false&&item.amount>0);
+ if(mandatoryCosts.length)
+  caveats.push('CUSTAS INTEGRAIS: '+mandatoryCosts.length+
+   ' lançamento(s) marcado(s) sem desconto avulso, mas computado(s) como custas obrigatórias pela regra financeira. Confirmar natureza das custas; não aplicar um segundo desconto.');
  const reportData=[
   'NOME DA TAREFA: '+taskNameWithSale(snapshot)+'\n  Origem: ProcessTask.taskName e ProcessTask.customFields.Venda\n  Destino: cabeçalho do PDF, listas e detalhes.',
   'NOME PADRÃO SUGERIDO: '+standardTaskName(snapshot)+'\n  Origem: identificação, titular, quadra, lote e SPE/Obra.\n  Destino: ação de restauração manual; não substitui o título salvo.',
