@@ -42,6 +42,12 @@ verifique quais âncoras são afetadas.
 - O Sistema Âncora é **um protocolo de revisão e testes**, não bloqueio técnico infalível.
   O teste automatizado cobre apenas as regras codificadas; políticas de branch e revisão humana são controles adicionais.
 
+### 2.3. MEMÓRIA DE ERROS — leitura e registro obrigatórios para manutenção
+
+**Antes de qualquer correção ou edição**, abra [docs/REGISTRO_ERROS_LOGICA_CALCULO.md](docs/REGISTRO_ERROS_LOGICA_CALCULO.md) e o catálogo `docs/KNOWN_LOGIC_CALCULATION_ERRORS.json`. Consulte erros anteriores relacionados aos arquivos e funções afetados, suas causas, riscos e testes de regressão. Ao descobrir uma falha nova, **registre uma ocorrência sanitizada** com ID, comportamento, causa ou hipótese, expectativa, arquivos, testes e PR, conforme o guia. Nunca registrar dados pessoais ou substituir o log original do processo por documentação do bug.
+
+A verificação `npm run check:consistency` confere a integridade do catálogo e a existência de testes vinculados; **não prova que o erro foi corrigido nem obriga agentes externos a ler arquivos**. Correções financeiras e concorrência exigem teste e revisão humana. Não marque correções como verificadas apenas porque há commit ou PR.
+
 ### 2.2. SISTEMA CORRENTE — uma única lógica, consistência global e correção de falhas similares
 
 **Leitura obrigatória de projeto para toda ferramenta que pretenda alterar o código:** antes de editar, consultar `docs/MODO_CORRENTE.md`, `docs/CONSISTENCY_MAP.json`, `docs/MODO_ANCORA.md` e `docs/ARQUITETURA_E_MODULOS.md`, além deste `AGENTS.md`.

@@ -1,0 +1,208 @@
+{
+  "schemaVersion": 1,
+  "title": "FLOWTASK — catálogo versionado de erros de lógica e cálculo",
+  "lastReviewed": "2026-11-19",
+  "notice": "Casos históricos e riscos conhecidos, não prova de erro ativo. Não inclui PII, registros de clientes nem logs brutos. CI valida estrutura e arquivos de testes; não garante ausência de regressão.",
+  "statuses": [
+    "observado",
+    "correcao_proposta",
+    "corrigido_verificado",
+    "em_investigacao"
+  ],
+  "entries": [
+    {
+      "id": "LOGIC-001",
+      "domain": "revisao",
+      "status": "correcao_proposta",
+      "symptom": "Pendência explicitamente reaberta continua marcada como conferida e pode ser concluída no avanço de etapa.",
+      "rootCause": "Verificação de checked/resolvedPendingIds sem priorizar reopenedPendingIds.",
+      "expected": "Uma reabertura explícita prevalece até nova resolução ou dispensa autorizada.",
+      "sources": [
+        "src/utils/reviewPendings.ts",
+        "src/components/CancelamentoAdminTab.tsx"
+      ],
+      "tests": [
+        "tests/reviewPendingResolutionSync.test.ts",
+        "tests/reviewSavedStageTransition.test.ts"
+      ],
+      "relatedPRs": [
+        244
+      ],
+      "safety": "Não criar comprovantes ou marcar documentos como conferidos automaticamente."
+    },
+    {
+      "id": "CALC-002",
+      "domain": "financeiro",
+      "status": "em_investigacao",
+      "symptom": "Custa integral aparece descontada mesmo com discountFromRefund=false na receita de custas.",
+      "rootCause": "CostRevenueItems usam regras obrigatórias de custas, diferentes de additionalRevenues; verificar o comportamento esperado antes de tratá-lo como defeito.",
+      "expected": "Desconto efetivo deve seguir o contrato da rubrica; resumo, diagnóstico e formulário devem explicar a distinção.",
+      "sources": [
+        "src/utils/financialSummary.ts",
+        "src/utils/refundDeductions.ts",
+        "src/utils/administrativeCharges.ts"
+      ],
+      "tests": [
+        "tests/financialSummary.test.tsx",
+        "tests/administrativeCharges.test.ts"
+      ],
+      "relatedPRs": [
+        244
+      ],
+      "safety": "Não mudar valores, encargos ou opção de desconto sem regra de negócio validada."
+    },
+    {
+      "id": "CALC-003",
+      "domain": "financeiro",
+      "status": "em_investigacao",
+      "symptom": "Base de restituição registrada como zero embora existam IPTU e custas.",
+      "rootCause": "Pode ser dado contratual legítimo ou ausência de preenchimento; o log sozinho não distingue.",
+      "expected": "Exibir advertência de conferência, sem inferir base de restituição nem criar pagamento.",
+      "sources": [
+        "src/utils/refundDeductions.ts",
+        "src/utils/processDiagnosticLog.ts"
+      ],
+      "tests": [
+        "tests/financialSummary.test.tsx",
+        "tests/processDiagnosticLog.test.ts"
+      ],
+      "relatedPRs": [
+        244
+      ],
+      "safety": "Provisionado não pode ser negativo nem assumir valor pago não registrado."
+    },
+    {
+      "id": "LOGIC-004",
+      "domain": "comentarios",
+      "status": "em_investigacao",
+      "symptom": "Comentário oficial salvo possui custas diferentes da composição financeira atual.",
+      "rootCause": "Texto salvo pode ser histórico/editado manualmente, enquanto a prévia reflete cálculo atual.",
+      "expected": "Alertar divergência, permitir revisão humana; comentários editados não devem ser sobrescritos silenciosamente.",
+      "sources": [
+        "src/utils/officialProcessComment.ts",
+        "src/utils/processDiagnosticLog.ts"
+      ],
+      "tests": [
+        "tests/officialCommentSecondCostsInstallment.test.ts",
+        "tests/commentFinancialConsistency.test.ts"
+      ],
+      "relatedPRs": [
+        244
+      ],
+      "safety": "Preservar autoria e trilha histórica."
+    },
+    {
+      "id": "LOGIC-005",
+      "domain": "auditoria",
+      "status": "correcao_proposta",
+      "symptom": "Salvar o mesmo caminho de pasta novamente gera log indicando alteração inexistente.",
+      "rootCause": "Operação cria entrada de auditoria sem comparar valor novo e anterior.",
+      "expected": "Nenhum evento de alteração se o valor persistido não mudou.",
+      "sources": [
+        "src/components/ProcessFolderPathEditor.tsx"
+      ],
+      "tests": [
+        "tests/processLogConsistencyGuards.test.mjs",
+        "tests/processFolderPathPending.test.ts"
+      ],
+      "relatedPRs": [
+        244
+      ],
+      "safety": "Não remover histórico antigo, somente evitar novos eventos redundantes."
+    },
+    {
+      "id": "SYNC-006",
+      "domain": "sincronizacao",
+      "status": "correcao_proposta",
+      "symptom": "Conflito de sincronização ao salvar receitas de IPTU em lançamentos diferentes.",
+      "rootCause": "Lista iptuRevenueItems conciliada como array atômico.",
+      "expected": "Mesclar linhas independentes por ID e bloquear edição concorrente incompatível do mesmo valor.",
+      "sources": [
+        "src/utils/processFieldReconciliation.ts",
+        "src/services/sharedProcesses.ts"
+      ],
+      "tests": [
+        "tests/processRealtimeFieldSync.test.ts"
+      ],
+      "relatedPRs": [
+        243
+      ],
+      "safety": "Jamais sobrescrever valores financeiros de outra sessão."
+    },
+    {
+      "id": "CALC-007",
+      "domain": "tributos",
+      "status": "observado",
+      "symptom": "Proporcional do IPTU e taxa de lixo precisa respeitar contagem inclusiva e divisor informado por processo.",
+      "rootCause": "Risco de usar divisor 365/366 ou converter dias para meses implicitamente.",
+      "expected": "Valor anual × dias inclusivos ÷ divisor configurado; arredondar em centavos conforme regra.",
+      "sources": [
+        "src/utils/administrativeCharges.ts",
+        "src/utils/financialSummary.ts"
+      ],
+      "tests": [
+        "tests/administrativeCharges.test.ts",
+        "tests/financialSummary.test.tsx"
+      ],
+      "relatedPRs": [],
+      "safety": "Não alterar divisor 360/365 ou responsabilidade pelo exercício da venda sem aprovação."
+    },
+    {
+      "id": "LOGIC-008",
+      "domain": "aprovacao",
+      "status": "observado",
+      "symptom": "Pendências do encaminhamento aparecem indevidamente no resumo público dos processos aguardando aprovação.",
+      "rootCause": "Resumo gerava alertas e texto de pendência fora da aba própria.",
+      "expected": "Resumo sem pendências; manter validação de data e hora na aba Aprovação.",
+      "sources": [
+        "src/utils/approvalProcessSummary.ts",
+        "src/components/ProcessListView.tsx"
+      ],
+      "tests": [
+        "tests/approvalForwardingDateTimePending.test.ts",
+        "tests/approvalProcessesSummary.test.ts"
+      ],
+      "relatedPRs": [
+        239
+      ],
+      "safety": "Não remover validação de origem nem registro de encaminhamento."
+    },
+    {
+      "id": "LOGIC-009",
+      "domain": "importacao",
+      "status": "correcao_proposta",
+      "symptom": "CSV pode apresentar/importar processos duplicados, inclusive dentro do próprio lote.",
+      "rootCause": "Identidades por chave, obra e venda ou informação do processo podem divergir.",
+      "expected": "Bloquear duplicados antes da prévia e preservar processos com histórico; não sobrescrever registros existentes.",
+      "sources": [
+        "src/components/AdministrativeCsvPreview.tsx",
+        "src/utils/administrativeCsv.ts"
+      ],
+      "tests": [
+        "tests/administrativeCsv.test.tsx",
+        "tests/processDuplicateReview.test.ts"
+      ],
+      "relatedPRs": [
+        241
+      ],
+      "safety": "Sem exclusão ou mesclagem destrutiva automática."
+    },
+    {
+      "id": "LOGIC-010",
+      "domain": "auditoria",
+      "status": "em_investigacao",
+      "symptom": "Abertura e criação podem ter timestamps diferentes.",
+      "rootCause": "Os campos podem representar eventos diferentes; é necessário conferir a semântica.",
+      "expected": "Não chamar de erro até verificar definição de cada campo; exibir valores e origem no diagnóstico.",
+      "sources": [
+        "src/utils/processDiagnosticLog.ts",
+        "src/App.tsx"
+      ],
+      "tests": [
+        "tests/processDiagnosticLog.test.ts"
+      ],
+      "relatedPRs": [],
+      "safety": "Não reescrever timestamps de eventos existentes."
+    }
+  ]
+}

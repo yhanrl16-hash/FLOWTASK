@@ -13,3 +13,7 @@ Para localizar módulos e testes, consulte também [docs/ARQUITETURA_E_MODULOS.m
 ## Sistema Corrente — consistência global
 
 **Antes de modificar qualquer módulo, leia também [docs/MODO_CORRENTE.md](docs/MODO_CORRENTE.md) e [docs/CONSISTENCY_MAP.json](docs/CONSISTENCY_MAP.json).** Localize a fonte canônica e os consumidores do campo, procure erros semelhantes em outras telas, preserve todos os sistemas e execute `npm run check:consistency` além dos testes. O sistema é um protocolo com verificações parciais, não IA autônoma.
+
+## Memória de erros de lógica e cálculo
+
+**Antes de editar, consulte [docs/REGISTRO_ERROS_LOGICA_CALCULO.md](docs/REGISTRO_ERROS_LOGICA_CALCULO.md) e `docs/KNOWN_LOGIC_CALCULATION_ERRORS.json`.** Compare o bug com as ocorrências já registradas e execute os testes vinculados. Ao corrigir ou descobrir falhas, atualize o catálogo com causa, comportamento e teste de regressão, sem dados de usuários; uma mudança no GitHub não comprova validação em produção.
