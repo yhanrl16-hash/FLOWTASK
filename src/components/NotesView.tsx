@@ -75,35 +75,54 @@ export function printUserNote(note:UserNote|SystemApprovalNote):void{
  printUserNotes([note]);
 }
 
-/** Desloca apenas títulos que excedem a largura do cartão, sem alterar o valor salvo. */
+/** Rola o próprio título existente, sem sobrepor outro texto ao campo editável. */
 function NoteTitle({title,onChange}:{title:string;onChange?:(value:string)=>void}){
- const viewportRef=useRef<HTMLDivElement>(null);
- const textRef=useRef<HTMLSpanElement>(null);
+ const inputRef=useRef<HTMLInputElement>(null);
+ const headingRef=useRef<HTMLHeadingElement>(null);
  const [overflow,setOverflow]=useState(0);
- const [focused,setFocused]=useState(false);
+ const [paused,setPaused]=useState(false);
+ const editable=Boolean(onChange);
  useLayoutEffect(()=>{
-  const viewport=viewportRef.current;
-  const text=textRef.current;
-  if(!viewport||!text)return;
-  const measure=()=>setOverflow(Math.max(0,Math.ceil(text.getBoundingClientRect().width-viewport.clientWidth)));
+  const element=editable?inputRef.current:headingRef.current;
+  if(!element)return;
+  const measure=()=>setOverflow(Math.max(0,Math.ceil(element.scrollWidth-element.clientWidth)));
   measure();
-  if(typeof ResizeObserver==='undefined')return;
-  const observer=new ResizeObserver(measure);
-  observer.observe(viewport);
-  observer.observe(text);
-  return()=>observer.disconnect();
- },[title]);
- const scrolling=overflow>1&&!focused;
- return <div ref={viewportRef} className="ft-note-title-viewport relative min-w-0 flex-1 overflow-hidden"
-  title={title||undefined} style={{'--ft-title-travel':`-${overflow}px`,'--ft-title-duration':`${Math.max(5,overflow/22+3)}s`} as React.CSSProperties}>
-  <span ref={textRef} aria-hidden="true"
-   className={'ft-note-title-marquee pointer-events-none absolute left-0 top-1/2 w-max max-w-none -translate-y-1/2 whitespace-nowrap text-sm font-bold '+(scrolling?'ft-note-title-scrolling':'')}
-   style={{visibility:scrolling?'visible':'hidden'}}>{title||'Título da nota'}</span>
-  {onChange?<input aria-label="Título da nota" maxLength={100} placeholder="Título da nota"
+  const observer=typeof ResizeObserver==='undefined'?null:new ResizeObserver(measure);
+  observer?.observe(element);
+  return()=>observer?.disconnect();
+ },[title,editable]);
+ useEffect(()=>{
+  const input=inputRef.current;
+  if(!input||overflow<=1||paused||window.matchMedia('(prefers-reduced-motion: reduce)').matches){
+   if(input&&!paused)input.scrollLeft=0;
+   return;
+  }
+  let frame=0;
+  let beginning:number|undefined;
+  // Pausa no começo e no fim; avança e retorna sem substituir o input.
+  const travel=Math.max(2600,overflow/24*1000);
+  const cycle=travel*2+1800;
+  const animate=(timestamp:number)=>{
+   if(beginning===undefined)beginning=timestamp;
+   const phase=(timestamp-beginning)%cycle;
+   let position=0;
+   if(phase>=700&&phase<700+travel)position=overflow*(phase-700)/travel;
+   else if(phase>=700+travel&&phase<1100+travel)position=overflow;
+   else if(phase>=1100+travel)position=overflow*(1-(phase-1100-travel)/travel);
+   input.scrollLeft=Math.max(0,Math.min(overflow,position));
+   frame=requestAnimationFrame(animate);
+  };
+  frame=requestAnimationFrame(animate);
+  return()=>{cancelAnimationFrame(frame);input.scrollLeft=0;};
+ },[overflow,paused,title]);
+ return <div className="ft-note-title-viewport min-w-0 flex-1 overflow-hidden" title={title||undefined}
+  onMouseEnter={()=>setPaused(true)} onMouseLeave={()=>setPaused(false)}>
+  {onChange?<input ref={inputRef} aria-label="Título da nota" maxLength={100} placeholder="Título da nota"
     value={title} onChange={e=>onChange(e.target.value)}
-    onFocus={()=>setFocused(true)} onBlur={()=>setFocused(false)}
-    className={'ft-note-title w-full min-w-0 border-0 bg-transparent text-sm font-bold outline-none placeholder:text-slate-600 '+(scrolling?'text-transparent caret-slate-950':'')}/>:
-   <h3 className={'min-h-5 text-sm font-extrabold text-slate-950 '+(scrolling?'invisible':'truncate')}>{title}</h3>}
+    onFocus={()=>setPaused(true)} onBlur={()=>setPaused(false)}
+    className="ft-note-title w-full min-w-0 border-0 bg-transparent text-sm font-bold outline-none placeholder:text-slate-600"/>:
+   <h3 ref={headingRef} className={'ft-note-system-title min-h-5 whitespace-nowrap text-sm font-extrabold text-slate-950 '+(overflow>1&&!paused?'ft-note-system-title-scrolling':'')}
+    style={{'--ft-title-travel':`-${overflow}px`,'--ft-title-duration':`${Math.max(5,overflow/22+3)}s`} as React.CSSProperties}>{title}</h3>}
  </div>;
 }
 
