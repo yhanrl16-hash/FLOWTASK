@@ -1,10 +1,10 @@
 import {SearchableSelect} from './SearchableSelect';
 import React,{useState} from 'react';
 import type {ProcessTask,Stage,User} from '../types';
-import {withAdministrativeCsvProvenance,associatedCsvTask,csvDuplicateKeys,csvRepeatedWorkSaleKeys,csvNumericValue,csvHeaderKey,csvImportRowErrors,type CsvImportCategory,type AdministrativeCsvPreview as Preview,type CsvAmountMeaning} from '../utils/administrativeCsv';
+import {withAdministrativeCsvProvenance,associatedCsvTask,csvDuplicateKeys,csvNumericValue,csvHeaderKey,csvImportRowErrors,type CsvImportCategory,type AdministrativeCsvPreview as Preview,type CsvAmountMeaning} from '../utils/administrativeCsv';
 import {getAdministrativeRefund} from '../utils/refundDeductions';
 import {csvStageLabel,csvStageLabelKey,detectCsvStageColumn,resolveCsvStageLabel,resolveCsvRowStage} from '../utils/csvStageMapping';
-import {importedDuplicateReview} from '../utils/processDuplicateReview';
+import {findDuplicateProcesses,findSimilarProcesses} from '../utils/processDuplicateGuard';
 const brl=(n:number)=>n.toLocaleString('pt-BR',{style:'currency',currency:'BRL'});
 type Props={preview:Preview;stages:Stage[];actor:User;existing:ProcessTask[];onImport:(tasks:ProcessTask[])=>Promise<number>;onCancel:()=>void;categoryOverride?:CsvImportCategory|null;stageColumnIndex?:number|null};
 export function AdministrativeCsvPreview({preview,stages,actor,existing,onImport,onCancel,categoryOverride=null,stageColumnIndex}:Props){
@@ -14,28 +14,57 @@ export function AdministrativeCsvPreview({preview,stages,actor,existing,onImport
  const stageColumn=stageColumnIndex===undefined
   ?detectCsvStageColumn(preview.headers,preview.rows.map(row=>row.raw)):stageColumnIndex;
  const [stageOverrides,setStageOverrides]=useState<Record<string,string>>({});
- const [choices,setChoices]=useState<Record<string,number>>({});
  const [busy,setBusy]=useState(false),[error,setError]=useState(''),[imported,setImported]=useState<number[]>([]);
  const stageForRow=(row:Preview['rows'][number]):Stage|undefined=>
   resolveCsvRowStage(row.raw,stageColumn,stages,stageOverrides)||undefined;
- const groups=new Map<string,typeof preview.rows>();
- for(const row of preview.rows){const key=csvHeaderKey(row.key);groups.set(key,[...(groups.get(key)||[]),row]);}
- const selected=preview.rows.filter(row=>!csvImportRowErrors(row,categoryOverride).length&&!imported.includes(row.line)&&((groups.get(csvHeaderKey(row.key))?.length||0)===1||choices[csvHeaderKey(row.key)]===row.line));
+ // A prévia é uma lista de novos registros: elimina correspondências fortes
+ // com a base e repetições dentro do próprio CSV, mantendo a primeira linha válida.
  const conversionErrors:string[]=[];
- const unresolvedRows=selected.filter(row=>!stageForRow(row));
- const stageLabels=[...new Map(preview.rows.filter(row=>!imported.includes(row.line))
-  .map(row=>{const label=csvStageLabel(row.raw,stageColumn);
-   return [csvStageLabelKey(label),label] as const;})).entries()];
- const tasks=selected.flatMap(row=>{
-  const stage=stageForRow(row);
-  if(!stage)return [];
-  try{return [withAdministrativeCsvProvenance(associatedCsvTask(row,preview.headers,stage,actor,meaning,undefined,categoryOverride),preview,row)];
-  }catch(e){conversionErrors.push((e as Error).message);return [];}
- });
- const duplicates=new Set(csvDuplicateKeys(tasks,existing));
- const repeatedWorkSales=new Set(csvRepeatedWorkSaleKeys(tasks));
- const duplicateReview=importedDuplicateReview(tasks,existing);
- const ready=tasks.filter(task=>!duplicates.has(task.processNumber)&&!repeatedWorkSales.has(task.processNumber)&&!duplicateReview.blockedIds.has(task.id));
+ const alreadyImported=new Set(imported);
+ const accepted:ProcessTask[]=[];
+ const includedRows:Preview['rows']=[];
+ const skippedDuplicates=new Set<number>();
+ const pendingRows:Preview['rows']=[];
+ const similarityWarnings:string[]=[];
+ const seenKeys=new Set<string>();
+ const existingKeys=new Set(existing.flatMap(task=>[
+   task.csvImport?.key,task.processNumber
+ ].filter((key):key is string=>Boolean(key)).map(csvHeaderKey)));
+ for(const row of preview.rows){
+  if(alreadyImported.has(row.line))continue;
+  const key=csvHeaderKey(row.key);
+  // Também filtra as chaves de processos que já foram importados anteriormente.
+  if(key&&(existingKeys.has(key)||seenKeys.has(key))){
+   skippedDuplicates.add(row.line);continue;
+  }
+  if(csvImportRowErrors(row,categoryOverride).length){
+   pendingRows.push(row);continue;
+  }
+  // A etapa provisória serve APENAS à identificação de duplicidades; se
+  // estiver ausente a linha continua impedida de ser efetivamente importada.
+  const stage=stageForRow(row)||stages[0];
+  if(!stage){pendingRows.push(row);continue;}
+  try{
+   const task=withAdministrativeCsvProvenance(associatedCsvTask(row,preview.headers,stage,actor,meaning,undefined,categoryOverride),preview,row);
+   if(csvDuplicateKeys([task],[...existing,...accepted]).length||
+      findDuplicateProcesses(task,[...existing,...accepted],stages).length){
+    skippedDuplicates.add(row.line);continue;
+   }
+   const similar=findSimilarProcesses(task,[...existing,...accepted],stages)
+    .filter(match=>!match.requiresBlock).slice(0,2);
+   if(similar.length)similarityWarnings.push('Linha '+row.line+': conferir possível semelhança com '+similar.map(match=>match.task.processNumber).join(', '));
+   seenKeys.add(key);accepted.push(task);includedRows.push(row);
+  }catch(e){conversionErrors.push((e as Error).message);pendingRows.push(row);}
+ }
+ const visibleRows=[...includedRows,...pendingRows].sort((a,b)=>a.line-b.line);
+ const selected=includedRows.filter(row=>Boolean(stageForRow(row)));
+ const unresolvedRows=includedRows.filter(row=>!stageForRow(row));
+ const stageLabels=[...new Map(visibleRows.map(row=>{
+  const label=csvStageLabel(row.raw,stageColumn);
+  return [csvStageLabelKey(label),label] as const;
+ })).entries()];
+ const tasks=accepted.filter(task=>selected.some(row=>row.line===task.csvImport?.line));
+ const ready=tasks;
  const negative=meaning==='sourceValues'?[]:ready.filter(task=>getAdministrativeRefund(task).finalAmount<0);
  const batch=ready.slice(0,100);
  const submit=async()=>{
@@ -44,7 +73,7 @@ export function AdministrativeCsvPreview({preview,stages,actor,existing,onImport
   try{const created=await onImport(batch);if(created!==batch.length)throw Error(`Importação parcial: ${created} de ${batch.length} registros informados como salvos. Confira antes de repetir.`);setImported(previous=>[...previous,...batch.map(t=>t.csvImport!.line!)]);}catch(e){setError(e instanceof Error?e.message:String(e));}finally{setBusy(false);}
  };
  const downloadReview=()=>{
-  const rows=[['Linha','Pendências',...preview.headers],...preview.rows.filter(r=>!imported.includes(r.line)).map(r=>[String(r.line),[
+  const rows=[['Linha','Pendências',...preview.headers],...visibleRows.map(r=>[String(r.line),[
     ...csvImportRowErrors(r,categoryOverride),
     ...(stageForRow(r)?[]:['Etapa do CSV não associada a uma etapa do FLOWTASK.']),
     ...r.warnings
@@ -55,7 +84,7 @@ export function AdministrativeCsvPreview({preview,stages,actor,existing,onImport
  return <section aria-label="Prévia de associação do CSV administrativo" className="space-y-3 rounded-xl border border-blue-200 bg-white p-4">
   <h3 className="font-bold text-blue-950">Associação do CSV administrativo</h3>
   <p className="text-xs text-slate-600">O número PROC do ano e sua sequência serão reservados ao confirmar no Firestore. A chave do CSV permanece como referência externa.</p>
-  <p className="text-sm">Cabeçalho identificado na linha {preview.headerLine}. {preview.rows.length} registro(s), {preview.skippedLines.length} linha(s) de modelo vazias ignoradas. {ready.length} pronto(s) para inclusão.</p>
+  <p className="text-sm">Cabeçalho identificado na linha {preview.headerLine}. {preview.rows.length} registro(s) analisado(s). {skippedDuplicates.size} repetido(s) excluído(s) da lista; {visibleRows.length} ainda não cadastrado(s), sendo {ready.length} pronto(s) para inclusão. {preview.skippedLines.length} linha(s) vazia(s) ignorada(s).</p>
   {!!preview.preamble.length&&<p className="text-xs text-slate-600">As instruções anteriores ao cabeçalho são preservadas como referência, sem criar processos nem alterar prazos ou responsáveis.</p>}
   <p className="text-xs text-slate-600">Somente dados disponíveis são aproveitados. Dados ausentes ou inválidos ficam pendentes. Não são criados pagamentos, aprovações, parcelas ou datas externas que não constem do arquivo.</p>
   <label className="block text-sm font-semibold">Tratamento dos valores<SearchableSelect aria-label="Significado do valor do distrato" disabled={busy} value={meaning} onChange={e=>setMeaning(e.target.value as CsvAmountMeaning)} className="mt-1 block w-full rounded border p-2"><option value="sourceValues">Preservar os valores do arquivo, sem recalcular</option><option value="beforeCharges">Recalcular: valor do distrato é base antes de IPTU/custas</option><option value="finalRefund">Recalcular: valor do distrato é saldo final</option></SearchableSelect></label>
@@ -90,9 +119,8 @@ export function AdministrativeCsvPreview({preview,stages,actor,existing,onImport
     </>
    )}
   </section>
-  {[...groups].filter(([,rows])=>rows.length>1).map(([key,rows])=><label key={key} className="block rounded border border-amber-200 bg-amber-50 p-2 text-xs">Chave repetida {rows[0].key}: escolha uma ocorrência (as outras ficam preservadas como referência)<SearchableSelect aria-label={`Ocorrência da chave ${rows[0].key}`} value={choices[key]||''} disabled={busy} onChange={e=>setChoices(previous=>({...previous,[key]:Number(e.target.value)}))} className="mt-1 block w-full rounded border p-2"><option value="">Não importar este grupo por enquanto</option>{rows.map(row=><option key={row.line} value={row.line} disabled={!!csvImportRowErrors(row,categoryOverride).length}>Linha {row.line} — {row.values[csvHeaderKey('NOME DO CLIENTE')]||'Cliente não informado'} — Provisionado: {row.values[csvHeaderKey('VALOR A SER PROVISIONADO')]||'não informado'}{csvImportRowErrors(row,categoryOverride).length?' — pendente':''}</option>)}</SearchableSelect></label>)}
   <details><summary className="cursor-pointer text-sm font-semibold text-blue-800">Ver associação de todas as colunas ({preview.associations.length})</summary><div className="max-h-64 overflow-auto"><table className="w-full text-left text-xs"><thead><tr><th className="p-2">Coluna do CSV</th><th className="p-2">Campo no FLOWTASK</th></tr></thead><tbody>{preview.associations.map((item,i)=><tr key={i} className="border-t"><td className="p-2">{item.header}</td><td className="p-2">{item.destination}</td></tr>)}</tbody></table></div></details>
-  <div className="max-h-96 space-y-2 overflow-auto">{preview.rows.slice(0,200).map(row=>{
+  <div className="max-h-96 space-y-2 overflow-auto">{visibleRows.slice(0,200).map(row=>{
    const get=(name:string)=>row.values[csvHeaderKey(name)]||'',task=tasks.find(t=>t.csvImport?.line===row.line),refund=task?getAdministrativeRefund(task):null;
    const effectiveErrors=csvImportRowErrors(row,categoryOverride);
    return <article key={row.line} className="rounded border p-3 text-xs"><p className="font-bold">Linha {row.line}: {row.key||'Sem chave'} · {get('NOME DO CLIENTE')||'Cliente não informado'} · Venda {get('VENDA')||'não informada'}</p><p>{get('TIPO DO DISTRATO')||'Tipo não informado'} · {get('LOTEAMENTO')} · {get('IDENTIFICADOR')}</p>
@@ -108,10 +136,10 @@ export function AdministrativeCsvPreview({preview,stages,actor,existing,onImport
     <ul className="list-disc pl-4 text-amber-900">{row.warnings.map((warning,i)=><li key={i}>{warning}</li>)}</ul>
    </article>;
   })}</div>
-  {preview.rows.length>200&&<p className="text-xs text-slate-600">Exibindo as primeiras 200 linhas na prévia; as demais seguem disponíveis nos lotes e no CSV de pendências.</p>}
-  {!!duplicates.size&&<p role="status" className="text-xs text-amber-900">Já existentes, preservados: {[...duplicates].join(', ')}. As demais chaves podem ser importadas.</p>}
-  {!!repeatedWorkSales.size&&<p role="alert" className="text-xs font-semibold text-amber-900">Obra + Venda repetidas no arquivo: {[...repeatedWorkSales].join(', ')}. Nenhuma dessas linhas será importada. Revise as ocorrências antes de continuar.</p>}
-  {!!duplicateReview.details.length&&<details className="rounded-lg border border-amber-300 bg-amber-50 p-3 text-xs text-amber-950"><summary className="cursor-pointer font-bold">Conferir processos possivelmente repetidos ({duplicateReview.details.length})</summary><ul className="mt-2 list-disc space-y-1 pl-4">{duplicateReview.details.map((detail,i)=><li key={i}>{detail}</li>)}</ul><p className="mt-2">{duplicateReview.blockedIds.size>0?`${duplicateReview.blockedIds.size} registro(s) com identidade forte bloqueado(s).`:'Nenhuma das semelhanças parciais foi bloqueada automaticamente.'} Confira obra, venda, imóvel e titular. O índice de semelhança é apenas apoio à revisão.</p></details>}
+  {visibleRows.length>200&&<p className="text-xs text-slate-600">Exibindo as primeiras 200 linhas na prévia; as demais seguem disponíveis nos lotes e no CSV de pendências.</p>}
+  {!!skippedDuplicates.size&&<p role="status" className="text-xs font-semibold text-emerald-900">{skippedDuplicates.size} processo(s) repetido(s) identificado(s) e omitido(s) automaticamente. Nenhum registro existente será sobrescrito.</p>}
+  {!!similarityWarnings.length&&<details className="rounded-lg border border-amber-300 bg-amber-50 p-3 text-xs text-amber-950"><summary className="cursor-pointer font-bold">Conferir possíveis semelhanças ({similarityWarnings.length})</summary><ul className="mt-2 list-disc pl-4">{similarityWarnings.map((message,index)=><li key={index}>{message}</li>)}</ul></details>}
+  {!visibleRows.length&&<p role="status" className="rounded-lg border border-emerald-200 bg-emerald-50 p-3 text-sm font-semibold text-emerald-900">Nenhum processo novo encontrado neste CSV.</p>}
   {!!conversionErrors.length&&<p role="alert" className="text-xs text-red-700">{conversionErrors.join(' ')}</p>}
   {!!negative.length&&<p role="alert" className="text-xs text-red-700">Há saldo recalculado negativo. Use preservar valores do arquivo ou confira os lançamentos.</p>}
   {!!imported.length&&<p role="status" className="font-semibold text-emerald-800">{imported.length} processo(s) adicionados à base compartilhada.</p>}
