@@ -15,5 +15,5 @@ assert.match(source,/content:effectiveOutput/);
 assert.match(source,/effectiveHistories\.filter\(item=>item\.text\.trim\(\)\)/);
 assert.match(source,/copy\(effectiveOutput,'Comentário'\)/);
 assert.doesNotMatch(source,/disabled=\{!complete\|\|!onSaveAllGeneratedComments\|\|histories\.some/);
-assert.match(source,/manualMode\('comment'\)\?unresolvedManualTokens\.length===0:missingUnique\.length===0/);
+assert.match(source,/manualOutputValid\?unresolvedManualTokens\.length===0:missingUnique\.length===0/);
 console.log('Gerador: textos manuais persistidos por modelo/processo, sem substituir os dados da origem, disponíveis para cópia e salvamento.');
