@@ -47,7 +47,7 @@ export function generateApprovalProcessesSummary(
   if(!task.id||seen.has(task.id))continue;
   // O processo continua na aba Aprovação, mas deixa SOMENTE o resumo textual
   // quando a data e hora do encaminhamento foram registradas.
-  if(options.excludeRecorded!==false&&stages.length>0&&hasApprovalForwardingDateTime(task))continue;
+  if(options.excludeRecorded!==false&&hasApprovalForwardingDateTime(task))continue;
   seen.add(task.id);
   const priority=resolveProcessPriority(task,stages,now).level;
   groups.get(priority)?.push(task);
