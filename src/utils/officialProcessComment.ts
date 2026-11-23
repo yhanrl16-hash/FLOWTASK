@@ -3,6 +3,7 @@ import type {ProcessTask,InstallmentSimulation} from '../types';
 import {administrativeChargeSummary} from './administrativeCharges';
 import {buildFinancialSummary} from './financialSummary';
 import {confirmedDistratoCommentValues} from './distratoCommentValues';
+import {confirmedImportedDistratoAllocation} from './confirmedImportedDistratoAllocation';
 
 /** Official standardized narratives only; this module does not alter accounting calculations. */
 const money=(value:number)=>new Intl.NumberFormat('pt-BR',{style:'currency',currency:'BRL'}).format(value).replace(/\u00a0/g,' ');
@@ -112,6 +113,7 @@ export function generateOfficialAdministrativeComment(task:ProcessTask):string {
  // Use the same accounting snapshot as the installment breakdown. A stored
  // provisionedRefundAmount may be stale after changing costs or municipal fees.
  const imported=activeImportedFinancials(a||{});
+ const importedDistrato=confirmedImportedDistratoAllocation(task);
  const financial=a?buildFinancialSummary(task):undefined;
  const distratoValues=financial?.reconciledCosts.length?undefined:confirmedDistratoCommentValues(task);
  const hasBase=a?.refundBaseAmount!==undefined||
@@ -120,8 +122,12 @@ export function generateOfficialAdministrativeComment(task:ProcessTask):string {
    task.agreementData?.netAmountToReceive!==undefined;
  // No comentário, PROVISIONADO é exclusivamente o saldo financeiro calculado
  // após os abatimentos, não um saldo legado do distrato que diverge do resumo.
- const rawRefund=hasBase?(financial?.provisioned??refundable(task)):
-  imported?.provisioned??refundable(task);
+ // Se o CSV tem uma composição do Distrato matematicamente fechada, a
+ // restituição do texto deve ser o saldo FINAL dessa composição, não o
+ // provisionado antigo importado que ignorava o IPTU do próprio Distrato.
+ // Preservar valores importados originais e indicar a divergência no quadro.
+ const rawRefund=importedDistrato?.provisioned??(hasBase?(financial?.provisioned??refundable(task)):
+  imported?.provisioned??refundable(task));
  const refund=amount(rawRefund)?Math.max(0,Math.round(rawRefund*100)/100):rawRefund;
  if(amount(refund))parts.push(`CLIENTE TEM VALOR A SER RESTITUIDO: ${Math.round(refund*100)>0?'SIM':'NAO'}`);
  if(a?.defaultingSinceDate)parts.push(`CLIENTE INADIMPLENTE DESDE: ${dateBR(a.defaultingSinceDate)}`);
@@ -133,8 +139,9 @@ export function generateOfficialAdministrativeComment(task:ProcessTask):string {
  if(lot)parts.push(`LOTEAMENTO ${lot}${subdivision?` (${subdivision})`:''}`);
  // O comentário CAPYS/oficial descreve os fatos e valores; não inclui o status/etapa do processo.
  const charges=a?administrativeChargeSummary(a):undefined;
- // Igual à 1ª parcela (IPTU), a linha CUSTAS espelha SOMENTE a
- // 2ª parcela — Soma das custas — do mesmo demonstrativo financeiro.
+ // Fora da conciliação de CSV, a linha CUSTAS espelha SOMENTE a
+ // alocação de custas do demonstrativo financeiro. Para CSV conciliado,
+ // corresponde à 1ª parcela da Tela de Distrato, sem inventar centavos.
  // Não somar novamente taxa administrativa de IPTU (já na 1ª parcela),
  // despesas do grupo tributário nem receitas avulsas: isso inventava um
  // valor diferente daquele calculado e salvo no processo.
@@ -142,16 +149,17 @@ export function generateOfficialAdministrativeComment(task:ProcessTask):string {
  // inclusive quando estiver ausente. Em processos apenas com Tela de
  // Distrato, usar a fonte confirmada somente quando não houver alocação.
  const secondInstallmentCosts=financial?.allocationRows.find(row=>row.number===2)?.amount;
- const costs=imported?imported.costs:
-  amount(secondInstallmentCosts)?secondInstallmentCosts:distratoValues?.costs;
+ const costs=importedDistrato?.costs??(imported?imported.costs:
+  amount(secondInstallmentCosts)?secondInstallmentCosts:distratoValues?.costs);
  // O valor "Custas de IPTU" lançado na ficha tributária não comprova
  // IPTU em aberto, portanto segue separado da verificação do principal.
  const iptuCostCents=imported?0:(charges?.iptu.itemResults||[]).reduce((sum,item)=>
   sum+(item.costTypeId==='iptu-cost'||/^CUSTAS? (?:DE |DO )?IPTU\b/i.test(item.description||'')
    ?Math.round(item.calculatedAmount*100):0),0);
  const iptuAdminFeeCents=imported?0:Math.round((charges?.iptu.adminFeeAmount||0)*100);
- // O comentário oficial deve espelhar EXATAMENTE a primeira parcela do
- // demonstrativo "Parcelamento do distrato" (IPTU com taxa administrativa).
+ // Fora do CSV conciliado, IPTU espelha a alocação tributária do resumo.
+ // No distrato importado conciliado, a 2ª parcela exibe IPTU da Tela de
+ // Distrato com saldo final conferido em centavos.
  // Essa alocação já considera encargos confirmados, sem somar a taxa novamente.
  // Não substituir pelo IPTU sem taxa nem pelo valor legado da Tela de Distrato.
  const firstInstallmentIptu=financial?.allocationRows.find(row=>row.number===1)?.amount;
@@ -160,9 +168,9 @@ export function generateOfficialAdministrativeComment(task:ProcessTask):string {
  // legado a houver incluído indevidamente na primeira alocação.
  const confirmedTaxPrincipalCents=Math.max(0,
   Math.round((charges?.iptuAmount||0)*100)-iptuCostCents-iptuAdminFeeCents);
- const openIptu=amount(firstInstallmentIptu)
+ const openIptu=importedDistrato?.iptu??(amount(firstInstallmentIptu)
   ?confirmedTaxPrincipalCents>0?Math.max(0,Math.round(firstInstallmentIptu*100))/100:0
-  :distratoValues?.iptu??confirmedTaxPrincipalCents/100;
+  :distratoValues?.iptu??confirmedTaxPrincipalCents/100);
  // Uma primeira parcela administrativa igual a zero não prova inexistência
  // de IPTU quando a Tela de Distrato já possui saldo internamente conciliado.
  // Identificar a origem divergente, SEM transformar o legado em débito validado.
