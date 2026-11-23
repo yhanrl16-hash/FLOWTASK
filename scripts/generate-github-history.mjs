@@ -36,11 +36,11 @@ export function parseGitLog(log){
  * Mantém um limite para não ultrapassar o tamanho máximo de documentos Firestore. */
 export function parseChangedFileLog(raw,limit=24){
  const records=new Map();
- for(const part of String(raw).split('\\x1e')){
-  const lines=part.split(/\\r?\\n/).map(line=>line.trim()).filter(Boolean);
+ for(const part of String(raw).split('\x1e')){
+  const lines=part.split(/\r?\n/).map(line=>line.trim()).filter(Boolean);
   const sha=lines.shift();
   if(!/^[0-9a-f]{40}$/i.test(sha||''))continue;
-  const paths=[...new Set(lines.filter(path=>path.length<=260&&!path.includes('\\0')&&!path.startsWith('/')&&!path.split('/').includes('..')))];
+  const paths=[...new Set(lines.filter(path=>path.length<=260&&!path.includes('\0')&&!path.startsWith('/')&&!path.split('/').includes('..')))];
   records.set(sha,{filesChanged:paths.length,changedPaths:paths.slice(0,limit),pathsTruncated:paths.length>limit});
  }
  return records;
