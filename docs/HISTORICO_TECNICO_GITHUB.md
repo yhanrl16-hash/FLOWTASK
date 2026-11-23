@@ -83,3 +83,21 @@ O workflow `.github/workflows/update-github-history.yml`, executado no push para
 Para uma execução local autenticada de geração, use credenciais em variável de ambiente; **nunca registre, cole ou faça commit de tokens ou chaves**.
 
 Uma falha de rede, permissão ou sincronização exibe erro na guia. O sistema **não substitui a falha por um histórico público desprotegido**.
+
+## Resumo de alterações e exportação para revisão (novembro de 2026)
+
+Na guia **Sobre o FLOWTASK → Histórico de alterações** existe também **Resumo do que foi alterado**, baseado nos títulos e datas de merge dos PRs do catálogo privado autorizado. A classificação de áreas vem dos caminhos de arquivos de cada mudança. Títulos e áreas são evidência de trabalho registrado no Git, **não equivalem a verificação funcional**.
+
+A área **Relatório de alterações e logs para o editor de código** oferece:
+
+- **Baixar relatório + logs (TXT):** relatório legível contendo resumo por PR, datas e autores, status aberto/mesclado/fechado, SHAs, arquivos, log de commits, referências do GitHub e um roteiro de conferência funcional, testes e integrações.
+- **Baixar logs estruturados (JSON):** dados exatos dos metadados de PRs e commits do mesmo catálogo, com proveniência e indicadores explícitos de lacunas de validação, para ferramentas de análise.
+- Escopo **Todo o catálogo disponível** (padrão) ou **Resultados dos filtros atuais**, incluindo PRs ligados aos commits quando identificados. A exportação inclui **todos** os registros do escopo, independentemente da paginação visual.
+
+Os arquivos são gerados **localmente no navegador de quem já possui leitura autorizada do histórico no Firestore**. Não são publicados em um link público e não devem conter tokens, e-mails ou corpos de PRs. O usuário decide com quem compartilhar; por se tratar de metadados de repositório privado, **encaminhar somente a editores autorizados**.
+
+Os "logs" incluídos são **logs de alterações do Git (commits/PRs)**. O catálogo atual **não inclui logs reais de execução do navegador, erros Firestore nem saída de GitHub Actions**. O documento deve identificá-los como **não anexados**; um editor deve consultar Actions e registrar testes, datas, resultado, ambiente, commit e implantação. Não inventar sucesso, nem afirmar que todas as funcionalidades foram testadas.
+
+Para investigar um processo específico, complementar com **Processo → Logs técnicos para editor → Baixar log da aba atual / todas as abas**, respeitando privacidade. Esse arquivo é distinto do histórico do repositório.
+
+Fontes e testes: `src/components/GitHistoryView.tsx`, `src/utils/githubHistoryEditorReport.ts`, `tests/githubHistoryEditorReport.test.ts`. O catálogo depende do workflow existente de publicação do Firestore, que pode apresentar atraso ou indisponibilidade. Nenhum arquivo é gerado se o catálogo não tiver sido carregado.

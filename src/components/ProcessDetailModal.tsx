@@ -104,6 +104,7 @@ import { formatBRL } from '../utils/processCalculations';
 import {addWorkingMs,calculateWorkingMsBetween} from '../utils/slaWorkSchedule';
 import { exportProcessFullPDF, exportArchiveRemittancePDF } from '../utils/processPdfExport';
 import {downloadProcessDiagnosticLog,downloadProcessTechnicalLog} from '../utils/processDiagnosticLog';
+import {appendStageTransitionComment} from '../utils/stageTransitionComment';
 import {synchronizeDistratoToAdministrative} from '../utils/canonicalDistratoAllocation';
 import {collectFormCharges,exportAdministrativeCostsFormPDF} from '../utils/administrativeCostsFormPdf';
 import { ProcessOverviewTab } from './ProcessOverviewTab';
@@ -1076,10 +1077,18 @@ export const ProcessDetailModal: React.FC<ProcessDetailModalProps> = ({
   };
 
   const handleToggleArchive = (shouldArchive: boolean) => {
+    const nowIso=new Date().toISOString();
+    // Registrar uma única sugestão automática quando o processo entra no
+    // arquivo pela ação do detalhe, sem duplicar ao editar arquivados.
+    const comments=shouldArchive&&!task.isArchived
+      ?appendStageTransitionComment(task,'archive-'+task.id+'-'+nowIso,
+       'Arquivo',{id:currentUser.id,name:currentUser.name,role:currentUser.role},nowIso)
+      :task.comments;
     const updatedTask: ProcessTask = {
       ...task,
+      comments,
       isArchived: shouldArchive,
-      archivedAt: shouldArchive ? new Date().toISOString() : undefined,
+      archivedAt: shouldArchive ? nowIso : undefined,
       archivedBy: shouldArchive ? currentUser.name : undefined,
       archiveDestination: shouldArchive ? archiveDestination : undefined,
       archiveNotes: shouldArchive ? archiveNotes : undefined,

@@ -48,6 +48,14 @@ verifique quais âncoras são afetadas.
 
 A verificação `npm run check:consistency` confere a integridade do catálogo e a existência de testes vinculados; **não prova que o erro foi corrigido nem obriga agentes externos a ler arquivos**. Correções financeiras e concorrência exigem teste e revisão humana. Não marque correções como verificadas apenas porque há commit ou PR.
 
+### 2.5. Relatório de alterações e logs Git para editores
+
+Ao receber `FLOWTASK_HISTORICO_TECNICO_*.txt` ou `FLOWTASK_HISTORICO_TECNICO_*.json`, utilize `docs/HISTORICO_TECNICO_GITHUB.md` como contrato. Leia o **resumo por PR, SHAs, arquivos alterados e mensagens de commits** e identifique as funcionalidades afetadas, seus consumidores e testes relacionados. **Não assumir que a lista de alterações prova funcionamento**: o relatório não contém, por si, logs de execução do navegador, Firestore, saídas de GitHub Actions, evidência de deploy ou testes manuais.
+
+Para cada área afetada, verificar as mudanças reais no código, rodar `npm run check:consistency`, `npm run lint`, os testes pertinentes e `npm run build`; conferir as execuções Actions dos **SHAs do relatório** e a implantação efetiva separadamente. Registrar **APROVADO, FALHOU, NÃO EXECUTADO ou SEM EVIDÊNCIA** por módulo e criar testes de regressão para defeitos reproduzidos com dados sintéticos. Não modificar automaticamente processos, valores, comentários históricos ou regras do Firestore para igualar dados divergentes.
+
+O relatório é privado. Compartilhar metadados de Git somente com editores autorizados; para falhas de processo anexar também o `FLOWTASK_LOG_TECNICO_*.txt` correspondente, com a proteção de dados do protocolo 2.4.
+
 ### 2.4. Logs de processo por aba — protocolo para editores de código
 
 Ao receber um arquivo `FLOWTASK_LOG_TECNICO_*.txt`, leia primeiro `docs/LOGS_DIAGNOSTICO_ABAS.md` e compare **cada aba** com os campos de origem, as fórmulas e o instantâneo das configurações registrados no arquivo. Não converta ausência em zero, não confunda configuração local com publicação no Firestore e não assuma quitação/obrigação tributária a partir de um planejamento de parcelas.

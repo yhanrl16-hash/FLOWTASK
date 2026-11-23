@@ -154,7 +154,14 @@ export async function forwardSharedProcesses(ids:string[],destination:Remittance
    if(!snap.exists()||!snap.data().task)throw Error('Um dos processos foi excluído. Atualize a lista antes de encaminhar.');
    const task=snap.data().task as ProcessTask;
    const entry:ProcessRemittance={id:batchId+'-'+task.id,batchId,destination,notes:notes.trim(),sentAt,sentById:actor.id,sentBy:actor.name};
-   return appendProcessRemittance(task,entry);
+   const remitted=appendProcessRemittance(task,entry);
+   // A remessa ao Arquivo é um evento real, distinto da simples mudança
+   // de etapa; o comentário acompanha a mesma transação no Firestore.
+   if(remitted===task||!['Arquivo Geral','Arquivo & Financeiro'].includes(destination))return remitted;
+   return {...remitted,comments:appendStageTransitionComment(
+    remitted,'remittance-'+entry.id,'Arquivo',
+    {id:actor.id,name:actor.name,role:actor.role||'Operador'},sentAt,
+   )};
   });
   for(let i=0;i<updated.length;i++)tx.update(snapshots[i].ref,{task:clean(updated[i]),updatedAt:sentAt});
   return updated;
