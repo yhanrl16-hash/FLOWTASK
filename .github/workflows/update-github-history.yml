@@ -42,11 +42,11 @@ jobs:
       # A suíte geral é executada e suas falhas ficam registradas no Actions,
       # mas defeitos de áreas independentes não devem bloquear o catálogo privado.
       - name: Auditar suíte geral sem ocultar falhas
-        id: global-suite
+        id: global_suite
         continue-on-error: true
         run: npm run check
       - name: Registrar falhas gerais preexistentes
-        if: steps.global-suite.outcome == 'failure'
+        if: steps.global_suite.outcome == 'failure'
         run: echo "::warning::Suíte geral apresentou falhas; conferir a execução. A publicação do histórico depende de validações independentes e não significa que a aplicação inteira passou."
       - name: Validar histórico, TypeScript e build (bloqueante)
         run: |
