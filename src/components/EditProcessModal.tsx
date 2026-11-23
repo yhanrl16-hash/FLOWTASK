@@ -13,6 +13,7 @@ import {totalRetentionPercent,validateRetentionBreakdown} from '../utils/retenti
 import type {RetentionEntry} from '../utils/retentionBreakdown';
 import {CompanyWorkFields} from './CompanyWorkFields';
 import {companyWorkMetadata} from '../services/companyWorks';
+import {invalidNewCompanyWorkLink} from '../utils/companyWorkAudit';
 import { CpfCnpjInput } from './CpfCnpjInput';
 import { loadClientBlockCatalog } from '../services/clientBlocks';
 import {CollaborativeProcessScope} from './CollaborativeProcessScope';
@@ -120,7 +121,6 @@ export const EditProcessModal: React.FC<EditProcessModalProps> = ({
   const [loteamento, setLoteamento] = useSessionDraftState(currentUser.id,draftScope,'loteamento',task.loteamento || task.enterprise);
   const [quadra, setQuadra] = useSessionDraftState(currentUser.id,draftScope,'quadra',task.quadra);
   const [lote, setLote] = useSessionDraftState(currentUser.id,draftScope,'lote',task.lote);
-  const [sublote, setSublote] = useSessionDraftState(currentUser.id,draftScope,'sublote',task.sublote || task.agreementData?.sublote || 'A5');
   const [companySpe, setCompanySpe] = useSessionDraftState(currentUser.id,draftScope,'companySpe',task.companySpe);
 
   const [currentAssignee, setCurrentAssignee] = useSessionDraftState(currentUser.id,draftScope,'currentAssignee',task.currentAssignee);
@@ -397,6 +397,8 @@ export const EditProcessModal: React.FC<EditProcessModalProps> = ({
     // Um processo antigo pode ter loteamento importado fora do catálogo:
     // preservá-lo não bloqueia a edição dos demais campos; alterações precisam
     // selecionar um loteamento padronizado ou previamente cadastrado.
+    const companyError=invalidNewCompanyWorkLink({enterprise,companySpe,loteamento},task);
+    if(companyError){setError(companyError);return;}
     if (loteamentoKey(loteamento) !== loteamentoKey(task.loteamento || '') && !isConfiguredLoteamento(loteamento)) {
       setError('Loteamento fora da lista. Escolha uma opção ou cadastre um novo nome em Configurações gerais → Cadastro e opções.');
       return;
@@ -608,7 +610,6 @@ export const EditProcessModal: React.FC<EditProcessModalProps> = ({
         : loteamento.trim(),
       quadra: quadra.trim(),
       lote: lote.trim(),
-      sublote: sublote.trim(),
       companySpe: companySpe.trim(),
       currentAssignee,
       department,
