@@ -24,6 +24,7 @@ import React, { useState } from 'react';
 import {useSessionDraftState,clearSessionDraftScope} from '../hooks/useSessionDraftState';
 import {adminDraftSourceVersion} from '../utils/adminDraftSourceVersion';
 import {reviewRulesForDocument,toggleReviewDocumentWaiver,toggleReviewRuleWaiver} from '../utils/reviewDocumentChecks';
+import {INSPECTION_PHOTO_DOCUMENT_ID,INSPECTION_PHOTO_REVIEW_DOCUMENT,findRegisteredInspectionPhoto,inspectionPhotoReviewSatisfied,visibleConferenceDocuments} from '../utils/reviewInspectionEvidence';
 import {
   Camera,
   AlertTriangle,
@@ -71,7 +72,6 @@ import {
 import { ProcessStandardCommentCard } from './ProcessStandardCommentCard';
 
 export const DEFAULT_CONFERENCE_DOCUMENTS: AdminConferenceDocumentItem[] = [
-  { id: 'doc-1', name: 'Checklist do processo de distrato.', checked: false },
   { id: 'doc-2', name: 'Tela do distrato (confirmar que está gravada no sistema).', checked: false },
   { id: 'doc-3', name: 'Extrato da comissão.', checked: false },
   { id: 'doc-4', name: 'Extrato da SPE, quando aplicável ao caso.', checked: false, applicableCondition: 'Quando aplicável ao caso' },
@@ -83,6 +83,7 @@ export const DEFAULT_CONFERENCE_DOCUMENTS: AdminConferenceDocumentItem[] = [
   { id: 'doc-10', name: 'Notificação extrajudicial (quando aplicável).', checked: false, applicableCondition: 'Quando aplicável; retorno cartorário não obrigatório' },
   { id: 'doc-11', name: 'Extrato de IPTU ou Certidão Negativa.', checked: false },
   { id: 'doc-12', name: 'Termo de rescisão contratual.', checked: false },
+  {...INSPECTION_PHOTO_REVIEW_DOCUMENT},
   { id: 'doc-13', name: 'Comentário do CAPYS (igual ao Comentário Oficial do Processo).', checked: false },
 ];
 
@@ -385,6 +386,10 @@ export const CancelamentoAdminTab: React.FC<CancelamentoAdminTabProps> = ({
     if (initial.conferenceData?.documents && initial.conferenceData.documents.length > 0) {
       const saved=initial.conferenceData.documents.map(doc => doc.id === 'doc-10' ? {...doc,name:'Notificação extrajudicial (quando aplicável).',applicableCondition:'Quando aplicável; retorno cartorário não obrigatório'} : doc);
       if(!saved.some(doc=>doc.id==='doc-13'))saved.push({id:'doc-13',name:'Comentário do CAPYS (igual ao Comentário Oficial do Processo).',checked:false});
+      // Não apagar o antigo doc-1 do registro de auditoria, mas nunca exibi-lo
+      // nem cobrá-lo. Nova foto é acrescentada com ID estável nos legados.
+      if(task.category!=='Distrato Bilateral'&&!saved.some(doc=>doc.id===INSPECTION_PHOTO_DOCUMENT_ID))
+        saved.splice(saved.findIndex(doc=>doc.id==='doc-13'),0,{...INSPECTION_PHOTO_REVIEW_DOCUMENT});
       return saved;
     }
     return DEFAULT_CONFERENCE_DOCUMENTS;
@@ -406,8 +411,9 @@ export const CancelamentoAdminTab: React.FC<CancelamentoAdminTabProps> = ({
       : rule);
   // CAPYS é o encerramento da Revisão, e não mais um documento do primeiro bloco.
   // Mantém o mesmo ID (doc-13) para preservar dados antigos e pendências.
-  const regularConferenceDocs = conferenceDocs.filter(doc=>doc.id!=='doc-13');
-  const capysConferenceDoc = conferenceDocs.find(doc=>doc.id==='doc-13');
+  const visibleConferenceDocs=visibleConferenceDocuments(conferenceDocs,task.category);
+  const regularConferenceDocs = visibleConferenceDocs.filter(doc=>doc.id!=='doc-13');
+  const capysConferenceDoc = visibleConferenceDocs.find(doc=>doc.id==='doc-13');
 
 
   const [clientBlocks, setClientBlocks] = useSessionDraftState<AdminClientBlockItem[]>(userId,draftScope,'clientBlocks',() => {
@@ -485,16 +491,20 @@ export const CancelamentoAdminTab: React.FC<CancelamentoAdminTabProps> = ({
   // Validação dinâmica da data da foto (Hoje - Data da Foto >= 30 dias -> VENCIDA)
   const validation = validateInspectionPhotoDate(photoDate, now);
 
-  // Conferência documental sem retorno cartorário obrigatório. Dados anteriores são opcionais.
-  const isDocumentConforme = (doc:AdminConferenceDocumentItem) => Boolean(doc.checked && !doc.notApplicable);
+  // Somente anexo identificado em Documentos comprova a existência da foto.
+  // Datas e o booleano hasInspectionPhoto NÃO comprovam upload.
+  const registeredInspectionPhoto=findRegisteredInspectionPhoto(task);
+  const isDocumentConforme = (doc:AdminConferenceDocumentItem) =>
+    doc.id===INSPECTION_PHOTO_DOCUMENT_ID?inspectionPhotoReviewSatisfied(task,doc):Boolean(doc.checked && !doc.notApplicable);
 
   // Contadores de Conferência
-  const docsCheckedCount = regularConferenceDocs.filter(d=>isDocumentConforme(d)||d.notApplicable||isResolvedInPendings('doc',d.id)).length;
+  const docsCheckedCount = regularConferenceDocs.filter(d=>isDocumentConforme(d)||
+    (d.id!==INSPECTION_PHOTO_DOCUMENT_ID&&(d.notApplicable||isResolvedInPendings('doc',d.id)))).length;
   const capysCheckedCount = capysConferenceDoc && (isDocumentConforme(capysConferenceDoc)||capysConferenceDoc.notApplicable||
     isResolvedInPendings('doc',capysConferenceDoc.id)) ? 1 : 0;
   const rulesCheckedCount = conferenceRules.filter(r=>(r.checked||r.notApplicable||isResolvedInPendings('rule',r.id))).length;
   const blocksCheckedCount = clientBlocks.filter(b=>b.checked||b.notApplicable||isResolvedInPendings('block',b.code)).length;
-  const totalConferenceItems = conferenceDocs.length + conferenceRules.length + clientBlocks.length + 1;
+  const totalConferenceItems = visibleConferenceDocs.length + conferenceRules.length + clientBlocks.length + 1;
   const totalCompletedItems =
     docsCheckedCount + capysCheckedCount + rulesCheckedCount + blocksCheckedCount + (hasClientBlockChecked||isResolvedInPendings('consultation','client-blocks') ? 1 : 0);
   const consultationReviewed = Boolean(hasClientBlockChecked&&consultationResult.trim()&&
@@ -502,7 +512,8 @@ export const CancelamentoAdminTab: React.FC<CancelamentoAdminTabProps> = ({
   const isConferenceFullyCompleted = totalCompletedItems === totalConferenceItems;
   // Pendência encerrada não equivale à conferência documental formal.
   // Evita declarar "conforme" na ausência de comprovação.
-  const isConferenceFullyVerified = conferenceDocs.every(doc=>isDocumentConforme(doc)||doc.notApplicable)
+  const isConferenceFullyVerified = visibleConferenceDocs.every(doc=>isDocumentConforme(doc)||
+    (doc.id!==INSPECTION_PHOTO_DOCUMENT_ID&&doc.notApplicable))
     &&conferenceRules.every(rule=>rule.checked||rule.notApplicable)
     &&clientBlocks.every(block=>block.notApplicable||(block.checked&&block.status==='liberado'))
     &&Boolean(hasClientBlockChecked&&consultationResult.trim()&&
@@ -548,7 +559,7 @@ export const CancelamentoAdminTab: React.FC<CancelamentoAdminTabProps> = ({
   };
 
   const handleToggleDoc = (id: string) => {
-    if (!canEdit) return;
+    if (!canEdit||id===INSPECTION_PHOTO_DOCUMENT_ID&&!registeredInspectionPhoto) return;
     clearPendingResolution('doc',id);
     setConferenceDocs(prev=>prev.map(doc=>{
       if(doc.id!==id)return doc;
@@ -559,7 +570,7 @@ export const CancelamentoAdminTab: React.FC<CancelamentoAdminTabProps> = ({
   };
 
   const handleToggleDocNotApplicable = (id: string) => {
-    if (!canEdit) return;
+    if (!canEdit||id===INSPECTION_PHOTO_DOCUMENT_ID) return;
     clearPendingResolution('doc',id);
     setConferenceDocs(prev=>toggleReviewDocumentWaiver(prev,id));
   };
@@ -603,8 +614,9 @@ export const CancelamentoAdminTab: React.FC<CancelamentoAdminTabProps> = ({
   };
     const handleMarkAllDocs = (checked: boolean) => {
     if (!canEdit) return;
-    // A ação em massa cobre apenas os 12 documentos: CAPYS é a última etapa individual.
-    const documentIds=new Set(regularConferenceDocs.map(doc=>doc.id));
+    // A foto exige confirmação individual depois da identificação do anexo;
+    // CAPYS também é conferido apenas na última etapa.
+    const documentIds=new Set(regularConferenceDocs.filter(doc=>doc.id!==INSPECTION_PHOTO_DOCUMENT_ID).map(doc=>doc.id));
     const documentPendingIds=new Set(regularConferenceDocs.map(doc=>reviewPendingId('doc',doc.id)));
     setResolvedPendingIds(prev=>prev.filter(item=>!documentPendingIds.has(item)));
     setReopenedPendingIds(prev=>[...new Set([...prev,...documentPendingIds])]);
