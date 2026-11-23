@@ -1,11 +1,15 @@
 import React,{useEffect,useMemo,useState} from 'react';
-import {GitCommitHorizontal,GitMerge,ExternalLink,RefreshCw,AlertTriangle} from 'lucide-react';
+import {GitCommitHorizontal,GitMerge,ExternalLink,RefreshCw,AlertTriangle,FileDown,FileJson} from 'lucide-react';
 import {fetchSecureGithubHistory} from '../services/githubHistory';
 import {classifyHistoryPaths,HISTORY_UNKNOWN_AREA} from '../utils/githubHistoryAreas';
+import {buildTechnicalHistoryEditorReport,buildTechnicalHistoryStructuredLogs,downloadHistoryEditorFile,summarizeTechnicalHistory}
+ from '../utils/githubHistoryEditorReport';
+import type {HistoryPullRequest,HistoryCommit,TechnicalHistoryCatalog,TechnicalHistorySelection}
+ from '../utils/githubHistoryEditorReport';
 
-type PR={number:number;title:string;state:'open'|'closed'|'merged'|'unknown';draft:boolean;createdAt:string|null;updatedAt:string|null;closedAt:string|null;mergedAt:string|null;author:string;base:string;head:string;headSha:string;mergeCommitSha:string;commits:number|null;files:number|null;additions:number|null;deletions:number|null;url:string;changedPaths?:string[];pathsTruncated?:boolean;scopeSource?:string};
-type Commit={sha:string;subject:string;author:string;committer:string;authoredAt:string|null;committedAt:string|null;parents:string[];prNumber:number|null;url:string;filesChanged?:number|null;changedPaths?:string[];pathsTruncated?:boolean};
-type History={schemaVersion:number;repository:string;generatedAt:string|null;coverage:{commitsComplete:boolean;pullRequestsComplete:boolean;commitsSource:string;pullRequestsSource:string;changeFilesComplete?:boolean;changeFilesSource?:string;note:string};commits:Commit[];pullRequests:PR[]};
+type PR=HistoryPullRequest;
+type Commit=HistoryCommit;
+type History=TechnicalHistoryCatalog;
 const PER_PAGE=18;
 const TZ='America/Araguaina';
 const dateFormatter=new Intl.DateTimeFormat('pt-BR',{dateStyle:'short',timeStyle:'medium',timeZone:TZ,hour12:false});
@@ -47,6 +51,8 @@ export function GitHistoryView(){
  const [to,setTo]=useState('');
  const [page,setPage]=useState(1);
  const [order,setOrder]=useState<'desc'|'asc'>('desc');
+ const [exportScope,setExportScope]=useState<'all'|'filtered'>('all');
+ const [downloadError,setDownloadError]=useState('');
  useEffect(()=>{
   let cancelled=false;
   setLoading(true);setError('');
@@ -96,6 +102,30 @@ export function GitHistoryView(){
    return (!from||(day!==''&&day>=from))&&(!to||(day!==''&&day<=to));
   }),order);
  },[history,category,search,status,area,from,to,order]);
+ const recentChanges=useMemo(()=>history?summarizeTechnicalHistory(history,6):[],[history]);
+ const selection=():TechnicalHistorySelection=>{
+  if(!history)return {pullRequests:[],commits:[],scope:exportScope};
+  if(exportScope==='all')return {pullRequests:history.pullRequests,commits:history.commits,scope:'all'};
+  if(category==='prs'){
+   const prs=filtered as PR[];
+   const references=new Set(prs.map(pr=>pr.number));
+   return {pullRequests:prs,commits:history.commits.filter(commit=>commit.prNumber!==null&&references.has(commit.prNumber)),scope:'filtered'};
+  }
+  const commits=filtered as Commit[];
+  const references=new Set(commits.map(commit=>commit.prNumber).filter((id):id is number=>id!==null));
+  return {pullRequests:history.pullRequests.filter(pr=>references.has(pr.number)),commits,scope:'filtered'};
+ };
+ const exportReport=(extension:'txt'|'json')=>{
+  if(!history)return;
+  try{
+   setDownloadError('');
+   const selected=selection();
+   const content=extension==='txt'?
+    buildTechnicalHistoryEditorReport(history,selected):
+    buildTechnicalHistoryStructuredLogs(history,selected);
+   downloadHistoryEditorFile(content,extension,selected.scope);
+  }catch(e){setDownloadError(e instanceof Error?e.message:'Não foi possível gerar o relatório do histórico.');}
+ };
  const pages=Math.max(1,Math.ceil(filtered.length/PER_PAGE));
  const currentPage=Math.min(page,pages);
  const visible=filtered.slice((currentPage-1)*PER_PAGE,currentPage*PER_PAGE);
@@ -144,6 +174,34 @@ export function GitHistoryView(){
    {!complete&&<p role="note" className="mt-3 flex items-start gap-2 rounded-lg border border-amber-700/50 bg-amber-950/30 p-3 text-xs text-amber-100"><AlertTriangle size={16} className="shrink-0"/>A coleta inicial não confirma todos os commits ou todos os metadados dos PRs. Dados ausentes aparecem como não informados até a sincronização completa.</p>}
    <p className="mt-3 text-xs leading-5 text-slate-400">Horários no fuso de Araguaína (UTC−3). Um PR mesclado, um commit e uma implantação em produção são eventos diferentes. O catálogo não comprova deploy.</p>
   </header>
+  <section aria-label="Resumo das últimas alterações" className="rounded-xl border border-slate-700 bg-slate-900 p-4 text-slate-100">
+   <h3 className="text-sm font-bold text-white">Resumo do que foi alterado</h3>
+   <p className="mt-1 text-xs text-slate-300">Síntese dos últimos PRs mesclados no catálogo privado. Os títulos descrevem as mudanças informadas, não comprovam funcionamento ou implantação.</p>
+   {recentChanges.length?<ol className="mt-3 grid gap-2 md:grid-cols-2">
+    {recentChanges.map(change=><li key={change.id} className="rounded-lg border border-slate-700 bg-slate-950 p-3 text-xs">
+      <a href={change.source} target="_blank" rel="noopener noreferrer" className="font-bold text-cyan-200 hover:underline">PR #{change.id} — {change.summary}</a>
+      <p className="mt-1 text-slate-400">Mesclado: {change.when}</p>
+      <p className="mt-1 text-slate-300">Áreas: {change.areas.join(', ')}</p>
+     </li>)}
+   </ol>:<p className="mt-3 text-xs text-slate-400">Nenhum PR mesclado está disponível neste catálogo.</p>}
+  </section>
+  <section aria-label="Exportar histórico técnico e logs" className="rounded-xl border border-indigo-700 bg-slate-900 p-4 text-slate-100">
+   <h3 className="text-sm font-bold text-white">Relatório de alterações e logs para o editor de código</h3>
+   <p className="mt-1 text-xs leading-5 text-slate-300">Reúne o resumo das modificações, PRs, commits, datas, SHAs, arquivos alterados e um roteiro de testes e revisão. Não contém logs de execução do navegador, Firestore ou GitHub Actions; esses devem ser anexados separadamente. Nenhum teste ou deploy é presumido.</p>
+   <div className="mt-3 flex flex-wrap items-end gap-3">
+    <label className="flex min-w-[180px] flex-col gap-1 text-xs font-semibold text-slate-100">Registros a incluir
+     <select aria-label="Abrangência do relatório técnico" value={exportScope} onChange={e=>setExportScope(e.target.value as 'all'|'filtered')}
+       className="rounded-lg border border-slate-500 bg-slate-950 px-3 py-2 text-sm text-white">
+      <option value="all">Todo o catálogo disponível</option>
+      <option value="filtered">Resultados dos filtros atuais</option>
+     </select>
+    </label>
+    <button type="button" onClick={()=>exportReport('txt')} className="inline-flex items-center gap-2 rounded-lg bg-indigo-600 px-4 py-2.5 text-xs font-bold text-white hover:bg-indigo-500"><FileDown size={16}/>Baixar relatório + logs (TXT)</button>
+    <button type="button" onClick={()=>exportReport('json')} className="inline-flex items-center gap-2 rounded-lg border border-slate-500 px-4 py-2.5 text-xs font-bold text-white hover:bg-slate-800"><FileJson size={16}/>Baixar logs estruturados (JSON)</button>
+   </div>
+   {downloadError&&<p role="alert" className="mt-2 text-xs font-semibold text-red-200">{downloadError}</p>}
+   <p className="mt-3 text-[11px] leading-5 text-slate-400">Inclui metadados de repositório privado; encaminhar somente a editores autorizados. Para analisar falhas de um processo específico, complemente com o Log técnico por aba do próprio processo.</p>
+  </section>
   <div role="tablist" aria-label="Tipo de registro" className="flex flex-wrap gap-2">
    <button type="button" role="tab" aria-selected={category==='prs'} onClick={()=>{setCategory('prs');setPage(1);}} className={'inline-flex items-center gap-2 rounded-lg px-4 py-2 text-sm font-semibold '+(category==='prs'?'bg-cyan-400 text-slate-950':'border border-slate-600 bg-slate-900 text-white')}><GitMerge size={16}/>PRs ({history.pullRequests.length})</button>
    <button type="button" role="tab" aria-selected={category==='commits'} onClick={()=>{setCategory('commits');setPage(1);}} className={'inline-flex items-center gap-2 rounded-lg px-4 py-2 text-sm font-semibold '+(category==='commits'?'bg-cyan-400 text-slate-950':'border border-slate-600 bg-slate-900 text-white')}><GitCommitHorizontal size={16}/>Commits ({history.commits.length})</button>
