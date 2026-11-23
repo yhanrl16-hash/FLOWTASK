@@ -28,6 +28,10 @@ export function maintenanceFinanceFingerprint(source:{
  adminCancellationData?:Partial<AdministrativeCancellationData>;
 }):string{
  const admin=source.adminCancellationData||{};
+ const number=(value:number|undefined)=>typeof value==='number'&&Number.isFinite(value)?value:0;
+ const list=<T,>(value:T[]|undefined)=>value||[];
+ const usesPeriod=number(admin.iptuBaseValue)>0||Boolean(admin.iptuRevenueItems?.length)||
+  number(admin.wasteFeeAnnualAmount)>0;
  return JSON.stringify({
   category:source.category,
   distrato:source.distratoData?{
@@ -46,23 +50,23 @@ export function maintenanceFinanceFingerprint(source:{
   }:undefined,
   admin:{
    refundBaseAmount:admin.refundBaseAmount,
-   refundDeductions:admin.refundDeductions,
-   iptuBaseValue:admin.iptuBaseValue,
-   iptuAdminRate:admin.iptuAdminRate,
-   iptuYearDivisor:admin.iptuYearDivisor,
-   iptuStartDate:admin.iptuStartDate,
-   iptuRevenueItems:admin.iptuRevenueItems,
-   iptuPendingAmount:admin.iptuPendingAmount,
-   legacyIptuConfirmed:admin.legacyIptuConfirmed,
-   iptuCostsAmount:admin.iptuCostsAmount,
-   costRevenueItems:admin.costRevenueItems,
-   cartorioCostsAmount:admin.cartorioCostsAmount,
-   inspectionCost:admin.inspectionCost,
-   wasteFeeAnnualAmount:admin.wasteFeeAnnualAmount,
-   wasteFeeProportionalAmount:admin.wasteFeeProportionalAmount,
-   additionalRevenues:admin.additionalRevenues,
-   saleDate:admin.saleDate,
-   calculationDate:admin.calculationDate,
+   refundDeductions:list(admin.refundDeductions),
+   iptuBaseValue:number(admin.iptuBaseValue),
+   iptuAdminRate:usesPeriod?number(admin.iptuAdminRate):0,
+   iptuYearDivisor:usesPeriod?(admin.iptuYearDivisor??360):360,
+   iptuStartDate:usesPeriod?(admin.iptuStartDate||''):'',
+   iptuRevenueItems:list(admin.iptuRevenueItems),
+   iptuPendingAmount:number(admin.iptuPendingAmount),
+   legacyIptuConfirmed:admin.legacyIptuConfirmed===true,
+   iptuCostsAmount:number(admin.iptuCostsAmount),
+   costRevenueItems:list(admin.costRevenueItems),
+   cartorioCostsAmount:number(admin.cartorioCostsAmount),
+   inspectionCost:number(admin.inspectionCost),
+   wasteFeeAnnualAmount:number(admin.wasteFeeAnnualAmount),
+   wasteFeeProportionalAmount:number(admin.wasteFeeProportionalAmount),
+   additionalRevenues:list(admin.additionalRevenues),
+   saleDate:admin.saleDate||'',
+   calculationDate:usesPeriod?(admin.calculationDate||''):'',
    importedFinancials:admin.importedFinancials,
   }
  });
