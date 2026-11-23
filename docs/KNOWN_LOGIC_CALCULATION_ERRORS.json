@@ -288,6 +288,30 @@
         256
       ],
       "safety": "Não confirmar automaticamente IPTU legado não discriminado; preservar valor importado, texto manual, cálculo da fonte, contagem de centavos, descontos e demais processos sem Distrato conciliado."
+    },
+    {
+      "id": "LOGIC-016",
+      "domain": "diagnostico",
+      "status": "correcao_proposta",
+      "symptom": "O log de processo apresentava todos os campos em lista única, mas sem organização 1:1 com as abas, seus cálculos e as configurações vigentes; editores podiam diagnosticar uma divergência isolada sem rastrear a função compartilhada.",
+      "rootCause": "O gerador exportava resumo, cálculos e campos brutos sem catálogo único de abas e sem capturar fórmulas oficiais e parametrizações ativas. O arquivo completo continha dados pessoais e não havia exportação técnica segregada.",
+      "expected": "O mesmo relatório deve identificar cada aba real, fontes, parâmetros, validações e diferenças; permitir exportação de apenas uma aba ou todas, omitindo dados pessoais; encaminhar instruções de correção generalizada com testes sintéticos e sem alterar dados na geração.",
+      "sources": [
+        "src/utils/processDiagnosticTabs.ts",
+        "src/utils/processDiagnosticLog.ts",
+        "src/utils/processDiagnosticConfig.ts",
+        "src/components/ProcessDetailModal.tsx",
+        "docs/LOGS_DIAGNOSTICO_ABAS.md",
+        "AGENTS.md"
+      ],
+      "tests": [
+        "tests/processDiagnosticLog.test.ts",
+        "tests/processDiagnosticTabs.test.tsx"
+      ],
+      "relatedPRs": [
+        260
+      ],
+      "safety": "Configurações locais não demonstram estado remoto; log técnico não deve conter CPF/CNPJ, nomes, textos ou credenciais. Não inferir dados ausentes, alterar histórico ou assumir sucesso de publicação."
     }
   ]
 }
