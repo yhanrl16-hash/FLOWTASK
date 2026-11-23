@@ -73,6 +73,23 @@ const refundable=(task:ProcessTask):number|undefined=>{
  if(hasFinancialInput(task))return buildFinancialSummary(task).provisioned;
  return undefined;
 };
+/** Para comentários, aceitar o saldo líquido da Tela de Distrato quando as três
+ * alocações de pagamento SALVAS conferem com ela, centavo a centavo.
+ * Isso impede que uma base administrativa legada reapareça como PROVISIONADO,
+ * sem alterar as parcelas, os cálculos ou os dados persistidos.
+ */
+function synchronizedDistratoRefund(task:ProcessTask):number|undefined{
+ if(task.category!=='Distrato Unilateral')return undefined;
+ const verified=confirmedDistratoCommentValues(task);
+ const allocations=task.paymentAllocations;
+ if(!verified||!allocations)return undefined;
+ const same=(value:number|undefined,expected:number)=>
+  amount(value)&&Math.round(value*100)===Math.round(expected*100);
+ return same(allocations.iptu?.amount,verified.iptu)&&
+  same(allocations.costs?.amount,verified.costs)&&
+  same(allocations.provisioned?.amount,verified.provisioned)
+  ?verified.provisioned:undefined;
+}
 function construction(task:ProcessTask){
  const value=task.agreementData?.hasConstruction??task.adminCancellationData?.hasConstruction;
  return typeof value==='boolean'?(value?'LOTE COM CONSTRUÇÃO.':'LOTE SEM CONSTRUÇÃO.'):'';
@@ -130,7 +147,7 @@ export function generateOfficialAdministrativeComment(task:ProcessTask):string {
  // restituição do texto deve ser o saldo FINAL dessa composição, não o
  // provisionado antigo importado que ignorava o IPTU do próprio Distrato.
  // Preservar valores importados originais e indicar a divergência no quadro.
- const rawRefund=canonical?.provisioned??(maintenanceLinked?maintenanceLinked.refundCents/100:undefined)??importedDistrato?.provisioned??(hasBase?(financial?.provisioned??refundable(task)):
+ const rawRefund=canonical?.provisioned??(maintenanceLinked?maintenanceLinked.refundCents/100:undefined)??synchronizedDistratoRefund(task)??importedDistrato?.provisioned??(hasBase?(financial?.provisioned??refundable(task)):
   imported?.provisioned??refundable(task));
  const refund=amount(rawRefund)?Math.max(0,Math.round(rawRefund*100)/100):rawRefund;
  if(amount(refund))parts.push(`CLIENTE TEM VALOR A SER RESTITUIDO: ${Math.round(refund*100)>0?'SIM':'NAO'}`);
