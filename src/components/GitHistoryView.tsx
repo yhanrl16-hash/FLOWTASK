@@ -1,5 +1,6 @@
 import React,{useEffect,useMemo,useState} from 'react';
 import {GitCommitHorizontal,GitMerge,ExternalLink,RefreshCw,AlertTriangle} from 'lucide-react';
+import {fetchSecureGithubHistory} from '../services/githubHistory';
 
 type PR={number:number;title:string;state:'open'|'closed'|'merged'|'unknown';draft:boolean;createdAt:string|null;updatedAt:string|null;closedAt:string|null;mergedAt:string|null;author:string;base:string;head:string;headSha:string;mergeCommitSha:string;commits:number|null;files:number|null;additions:number|null;deletions:number|null;url:string};
 type Commit={sha:string;subject:string;author:string;committer:string;authoredAt:string|null;committedAt:string|null;parents:string[];prNumber:number|null;url:string};
@@ -45,15 +46,16 @@ export function GitHistoryView(){
  const [page,setPage]=useState(1);
  const [order,setOrder]=useState<'desc'|'asc'>('desc');
  useEffect(()=>{
-  const controller=new AbortController();
+  let cancelled=false;
   setLoading(true);setError('');
-  fetch('/flowtask-history.json',{cache:'no-store',signal:controller.signal}).then(async response=>{
-   if(!response.ok)throw Error('Catálogo não publicado (HTTP '+response.status+').');
-   const payload:unknown=await response.json();
+  fetchSecureGithubHistory().then(payload=>{
+   if(cancelled)return;
    if(!validHistory(payload))throw Error('Formato do catálogo inválido.');
    setHistory(payload);setLoading(false);
-  }).catch(e=>{if(!controller.signal.aborted){setError(e instanceof Error?e.message:String(e));setLoading(false);}});
-  return ()=>controller.abort();
+  }).catch(e=>{
+   if(!cancelled){setError(e instanceof Error?e.message:String(e));setLoading(false);}
+  });
+  return ()=>{cancelled=true;};
  },[reload]);
  const filtered=useMemo(()=>{
   if(!history)return [];
@@ -141,6 +143,6 @@ export function GitHistoryView(){
     </article>)}
   </div>
   <nav aria-label="Paginação do histórico" className="flex items-center justify-center gap-3 text-sm text-white"><button type="button" disabled={currentPage===1} onClick={()=>setPage(p=>p-1)} className="rounded-lg border border-slate-600 px-3 py-2 disabled:opacity-40">Anterior</button><span>Página {currentPage} de {pages}</span><button type="button" disabled={currentPage>=pages} onClick={()=>setPage(p=>p+1)} className="rounded-lg border border-slate-600 px-3 py-2 disabled:opacity-40">Próxima</button></nav>
-  <p className="text-xs leading-5 text-slate-400">Fonte: Git e API do GitHub, coletados na compilação ou atualização programada. Por segurança, o catálogo exclui corpos completos dos PRs, diffs e e-mails. Recarregar lê apenas o catálogo publicado, não a API privada ao vivo.</p>
+  <p className="text-xs leading-5 text-slate-400">Fonte: Git e API do GitHub, sincronizados em blocos no Firestore com acesso exclusivo a contas autorizadas. O catálogo exclui corpos de PRs, diffs e e-mails. Recarregar consulta o índice mais recente armazenado; não utiliza tokens do GitHub no navegador.</p>
  </section>;
 }
