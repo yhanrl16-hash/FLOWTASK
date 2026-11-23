@@ -4,7 +4,7 @@ import {useSessionDraftState} from '../hooks/useSessionDraftState';
 import {configuredGeneratorTemplate,loadAdvancedSettings} from '../services/advancedSettings';
 import {generatorModelDefault} from '../utils/generatorCommentCatalog';
 import {financialCommentValues} from '../utils/financialCommentTemplates';
-import {buildStructuredComment,structuredCommentGroups,structuredCommentTemplate} from '../utils/structuredFinancialComments';
+import {buildStructuredComment,structuredCommentGroups,structuredCommentTemplate,structuredCommentFieldLabel} from '../utils/structuredFinancialComments';
 import type {StructuredInstallment} from '../utils/structuredFinancialComments';
 
 type Props={
@@ -81,14 +81,15 @@ export function StructuredFinancialCommentGenerator({model,modelLabel,userId,tas
      const value=controlled?preview.fields[key]||'':
       Object.hasOwn(edits,key)?edits[key]:preview.fields[key]||'';
      const id='ft-structured-'+groupIndex+'-'+index;
+     const fieldLabel=structuredCommentFieldLabel(key);
      return <label key={key} htmlFor={id} className={'min-w-0 text-xs font-semibold text-slate-800 '+(isMultiline(key)?'sm:col-span-2':'')}>
-      {key}
-      {isMultiline(key)?<textarea id={id} aria-label={key} rows={key==='DESCRIÇÃO DAS PARCELAS'?3:2}
+      {structuredCommentFieldLabel(key)}
+      {isMultiline(key)?<textarea id={id} aria-label={fieldLabel} rows={key==='DESCRIÇÃO DAS PARCELAS'?3:2}
         value={value} readOnly={controlled} maxLength={3000}
         onChange={event=>change(key,event.target.value)}
         placeholder={controlled?'Gerado a partir das parcelas abaixo':'Preencha esta informação do modelo'}
         className={inputClass+' resize-y'}/>:
-       <input id={id} aria-label={key} type="text" inputMode={isMoney(key)?'decimal':'text'}
+       <input id={id} aria-label={fieldLabel} type={key==='paymentDate'?'date':'text'} inputMode={isMoney(key)?'decimal':'text'}
         value={value} readOnly={controlled} maxLength={500}
         onChange={event=>change(key,event.target.value)}
         placeholder={isMoney(key)?'Ex.: 1.913,81':key==='ANO/PERÍODO'?'Ex.: 2025 A 2026':'Preencha esta informação'}
