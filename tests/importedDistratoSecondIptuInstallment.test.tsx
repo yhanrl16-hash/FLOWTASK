@@ -49,12 +49,12 @@ assert.equal(verified.csvProvisioned,1378.55,'Preservar o valor histórico do pr
 assert.equal(verified.legacyIptuUnverified,934.37,'Não trocar IPTU validado pelo agregado legado');
 
 const originalSummary=buildFinancialSummary(task);
-assert.equal(originalSummary.provisioned,1378.55,
- 'Não modificar o valor persistido/calculado do CSV ao gerar uma prévia');
+assert.equal(originalSummary.provisioned,459.95,
+ 'Resumo corrente deve refletir o saldo validado do Distrato, sem perder o CSV original');
 assert.equal(getAdministrativeRefund(task).importedFinancials?.provisioned,1378.55);
 const html=renderToStaticMarkup(<RefundAllocation source={task}/>);
-assert.match(html,/>1ª<\/td><td[^>]*>Soma das custas — Tela de Distrato<\/td>/);
-assert.match(html,/>2ª<\/td><td[^>]*>IPTU em aberto — Tela de Distrato<\/td>/);
+assert.match(html,/>1ª<\/td><td[^>]*>IPTU em aberto — Tela de Distrato<\/td>/);
+assert.match(html,/>2ª<\/td><td[^>]*>Soma das custas — Tela de Distrato<\/td>/);
 assert.match(html,/R\$\s*918,62/);
 assert.match(html,/R\$\s*459,95/);
 assert.match(html,/R\$\s*535,24/);
