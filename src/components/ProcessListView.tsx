@@ -1,5 +1,6 @@
 import {standardTaskName,taskNameWithSale} from '../utils/processIdentity';
 import {findDuplicateReviewPairs} from '../utils/processDuplicateReview';
+import {CompanyWorkAuditPanel} from './CompanyWorkAuditPanel';
 import {generateApprovalProcessesSummary} from '../utils/approvalProcessSummary';
 import {hasApprovalForwardingDateTime,isAwaitingApprovalForwarding} from '../utils/approvalForwardingPending';
 import {filterArchiveSummaryProcesses,generateArchiveProcessesSummary} from '../utils/archiveProcessSummary';
@@ -334,6 +335,7 @@ export const ProcessListView: React.FC<ProcessListViewProps> = ({
   useEffect(()=>{const visible=new Set<string>(JSON.parse(visibleIdsKey));setSelectedIds(old=>old.filter(id=>visible.has(id)));},[visibleIdsKey]);
   return (
     <div className="space-y-4 pb-12">
+      {enableDuplicateReview&&<CompanyWorkAuditPanel tasks={tasks} onOpenTask={onOpenTask}/>}
       {enableDuplicateReview&&<section aria-label="Revisão de possíveis processos duplicados" className="space-y-3 rounded-xl border border-amber-300 bg-white p-4 text-slate-900">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div><h2 className="text-base font-bold text-slate-950">Revisão de possíveis duplicidades</h2>
