@@ -312,6 +312,33 @@
         260
       ],
       "safety": "Configurações locais não demonstram estado remoto; log técnico não deve conter CPF/CNPJ, nomes, textos ou credenciais. Não inferir dados ausentes, alterar histórico ou assumir sucesso de publicação."
+    },
+    {
+      "id": "LOGIC-017",
+      "domain": "financeiro",
+      "status": "correcao_proposta",
+      "symptom": "Após salvar valores conferidos de IPTU, custas e restituição na Tela de Distrato, Cancelamento ADM e comprovantes de pagamento continuam exibindo parcela de IPTU zerada, custas antigas do CSV e saldo bruto não líquido.",
+      "rootCause": "getAdministrativeRefund priorizava snapshot CSV e espelho da Manutenção antes de validar composição financeira da Tela de Distrato. FinancialSummary ocultava a composição atual no ramo imported e PaymentCells priorizava o rascunho antigo de paymentAllocations. Salvar Distrato modificava apenas distratoData, não os montantes planejados dos outros módulos.",
+      "expected": "Para distrato unilateral/bilateral válido e fechado em centavos: parcela 1 = IPTU em aberto da origem, 2 = custas da origem, 3 = valor após retenção menos 1 e 2. O resumo, ADM, comentários, pagamentos e log compartilham a mesma fonte; salvar atualiza planejamento e invalida agendamentos cujos valores mudaram. CSV e itens fiscais originais permanecem auditáveis. Mudanças conflitantes na Manutenção são rejeitadas até conciliação.",
+      "sources": [
+        "src/utils/canonicalDistratoAllocation.ts",
+        "src/utils/refundDeductions.ts",
+        "src/components/CancelamentoAdminTab.tsx",
+        "src/components/FinancialSummary.tsx",
+        "src/components/ProcessDetailModal.tsx",
+        "src/components/RefundAllocation.tsx",
+        "src/utils/officialProcessComment.ts",
+        "src/utils/maintenanceAdminSynchronization.ts"
+      ],
+      "tests": [
+        "tests/canonicalDistratoAllocation.test.tsx",
+        "tests/importedDistratoSecondIptuInstallment.test.tsx",
+        "tests/maintenanceAdminSynchronization.test.tsx"
+      ],
+      "relatedPRs": [
+        262
+      ],
+      "safety": "Não inventar IPTU quando ausente, não confirmar débito tributário ou quitação, não apagar CSV, não sobrescrever documentos, comentários ou lançamentos de custas reais, não corrigir por código de processo nem remover revisão financeira em diferenças de centavos."
     }
   ]
 }
