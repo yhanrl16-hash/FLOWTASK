@@ -34,7 +34,7 @@ type Props={
 const origin:Record<CommentOrigin,string>={cliente:'Dados do cliente',distrato:'Distrato',acordo:'Acordo jurídico',admin:'Cancelamento ADM',pagamento:'Pagamentos'};
 export const CommentGeneratorView:React.FC<Props>=({tasks,userId,isAdmin=false,onSaveAllGeneratedComments,onNavigateToProcess,onSaveFinancialSourceValue,onAddFinancialSourceItem})=>{
  const [taskId,setTaskId]=useSessionDraftState(userId,'comment-generator','taskId','');
- const [model,setModel]=useSessionDraftState(userId,'comment-generator','model','official');
+ const [model,setModel]=useSessionDraftState(userId,'comment-generator','model','unilateral_with');
  const [manualModes,setManualModes]=useSessionDraftState<Record<string,boolean>>(userId,'comment-generator','manualModes',{});
  const [manualTexts,setManualTexts]=useSessionDraftState<Record<string,string>>(userId,'comment-generator','manualTexts',{});
  const [message,setMessage]=useState('');
@@ -132,7 +132,7 @@ export const CommentGeneratorView:React.FC<Props>=({tasks,userId,isAdmin=false,o
   </header>
   <section className="space-y-4 rounded-xl border border-slate-200 bg-white p-5">
    <div className="grid gap-3 md:grid-cols-2">
-    <label className="text-sm font-semibold">Processo
+    <label className="text-sm font-semibold">Processo (opcional)
      <SearchableSelect className="mt-1 block w-full rounded-lg border p-2" value={taskId}
       onChange={event=>{setTaskId(event.target.value);setSaveFeedback(null);}}>
       <option value="">Sem processo — preenchimento independente</option>
