@@ -50,6 +50,22 @@ export function structuredCommentGroups(template:string):{name:string;keys:strin
  const custom=keys.filter(key=>!mapped.has(key));
  return custom.length?[...known,{name:'Outros dados do modelo',keys:custom}]:known;
 }
+/** Rótulos de tela não modificam os tokens dos modelos originais. */
+const FIELD_LABELS:Record<string,string>={
+ 'paymentProcessNumber':'Número do processo de pagamento',
+ 'paymentDate':'Data de pagamento',
+ 'VALOR TOTAL':'Valor total (R$)',
+ 'VALOR POR EXTENSO':'Valor por extenso',
+ 'ANO/PERÍODO':'Ano ou período de referência',
+ 'QUANTIDADE':'Quantidade de parcelas',
+ 'QUANTIDADE POR EXTENSO':'Quantidade por extenso',
+ 'DESCRIÇÃO DAS PARCELAS':'Descrição das parcelas e vencimentos',
+ 'PARCELAS DESTINADAS AO IPTU/TAXAS':'Parcelas destinadas ao IPTU/taxas',
+ 'PARCELAS DESTINADAS AO TITULAR':'Parcelas destinadas ao titular',
+ 'PARCELAS DESTINADAS À AMORTIZAÇÃO':'Parcelas destinadas à amortização',
+ 'DADOS BANCÁRIOS':'Dados bancários do favorecido'
+};
+export const structuredCommentFieldLabel=(key:string):string=>FIELD_LABELS[key]||key;
 const money=(value:number)=>value.toLocaleString('pt-BR',{minimumFractionDigits:2,maximumFractionDigits:2});
 const cleanDate=(date:string)=>{
  if(!/^\d{4}-\d{2}-\d{2}$/.test(date))return '';
