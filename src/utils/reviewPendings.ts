@@ -1,5 +1,6 @@
 import type {AdminConferenceData,PendingItem,ProcessTask} from '../types';
 import {synchronizeFolderPathPending} from './processFolderPathPending';
+import {INSPECTION_PHOTO_REQUIREMENT_ID,RETIRED_DISTRATO_CHECKLIST_ID,inspectionPhotoReviewSatisfied,visibleConferenceDocuments} from './reviewInspectionEvidence';
 
 /** Os IDs estáveis mantêm cada exigência de revisão ligada a uma só pendência. */
 const pendingId=(kind:'doc'|'rule'|'block'|'consultation',id:string)=>
@@ -9,7 +10,7 @@ type Requirement={id:string;description:string;done:boolean;waived:boolean;notes
 
 /** Todas as obrigações registradas na revisão, inclusive bloqueios e consulta. */
 export function getReviewRequirements(
-  task:Pick<ProcessTask,'category'|'adminCancellationData'>,
+  task:Pick<ProcessTask,'category'|'adminCancellationData'>&Partial<Pick<ProcessTask,'documents'>>, 
   conference:AdminConferenceData,
 ):Requirement[]{
   const resolved=new Set(conference.resolvedPendingIds||[]);
@@ -20,11 +21,13 @@ export function getReviewRequirements(
   const toDocumentRequirement=(doc:NonNullable<AdminConferenceData['documents']>[number]):Requirement=>({
     id:pendingId('doc',doc.id),
     description:'Revisão — Documento: '+doc.name,
-    done:isDone(pendingId('doc',doc.id),Boolean(doc.checked&&!doc.notApplicable)),
-    waived:Boolean(doc.notApplicable),
+    done:doc.id==='doc-14'
+      ?inspectionPhotoReviewSatisfied({documents:task.documents||[]},doc)&&!reopened.has(pendingId('doc',doc.id))
+      :isDone(pendingId('doc',doc.id),Boolean(doc.checked&&!doc.notApplicable)),
+    waived:doc.id==='doc-14'?false:Boolean(doc.notApplicable),
     notes:doc.notes,
   });
-  const documents=conference.documents||[];
+  const documents=visibleConferenceDocuments(conference.documents||[],task.category);
   return [
     ...documents.filter(doc=>doc.id!=='doc-13').map(toDocumentRequirement),
     ...(conference.rules||[])
@@ -62,7 +65,7 @@ export function resolveReviewPendingInConference(
   conference:AdminConferenceData,pendingIdValue:string
 ):AdminConferenceData{
   const known=[
-    ...(conference.documents||[]).map(doc=>pendingId('doc',doc.id)),
+    ...(conference.documents||[]).filter(doc=>doc.id!==RETIRED_DISTRATO_CHECKLIST_ID).map(doc=>pendingId('doc',doc.id)), 
     ...(conference.rules||[]).map(rule=>pendingId('rule',rule.id)),
     ...(conference.clientBlocks||[]).map(block=>pendingId('block',block.code)),
     pendingId('consultation','client-blocks'),
@@ -93,6 +96,7 @@ export function synchronizeReviewPendings(
     const prior=saved.get(requirement.id);
     if(!prior&&(requirement.done||requirement.waived))continue;
     const status=requirement.waived?'cancelada':requirement.done?'concluida':
+      requirement.id===INSPECTION_PHOTO_REQUIREMENT_ID?'pendente':
       reopened.has(requirement.id)?'pendente':
       !prior||prior.status==='cancelada'?'pendente':prior.status;
     mapped.push({
@@ -117,7 +121,8 @@ export function synchronizeReviewPendings(
     ...existing.filter(item=>!item.id.startsWith('review-pending:')),
     ...mapped,
     ...existing.filter(item=>item.id.startsWith('review-pending:')&&!idSet.has(item.id))
-      .map(item=>({...item,status:'cancelada' as const,completedAt:undefined})),
+      .map(item=>item.id==='review-pending:doc:'+RETIRED_DISTRATO_CHECKLIST_ID&&item.status==='concluida'
+        ?item:{...item,status:'cancelada' as const,completedAt:undefined}),
   ];
 }
 
@@ -157,6 +162,11 @@ export function preserveSavedReviewPendingStateOnStageChange(task:ProcessTask):P
  let changed=false;
  const pendings=original.map(p=>{
   if(!p.id.startsWith('review-pending:'))return p;
+  if(p.id==='review-pending:doc:'+RETIRED_DISTRATO_CHECKLIST_ID){
+   if(p.status==='concluida'||p.status==='cancelada')return p;
+   changed=true;
+   return {...p,status:'cancelada' as const,completedAt:undefined};
+  }
   // Uma pendência finalizada na versão canônica só pode ser reaberta pela
   // ação explícita de salvar Revisão/Pendências. Avançar ou voltar etapa
   // não é autorização para invalidar essa decisão ou apagar completedAt.
@@ -178,5 +188,10 @@ export function preserveSavedReviewPendingStateOnStageChange(task:ProcessTask):P
  * legados ainda não editados. Não antecipa pendências de Revisão não salva.
  * A ausência do caminho é conferida nos dados atuais do processo. */
 export function pendingsWithSavedReview(task:ProcessTask):PendingItem[]{
- return synchronizeFolderPathPending(task).pendings||[];
+ // O checklist legado deixou de ser requisito: ocultá-lo da lista ativa antes
+ // mesmo de ocorrer um novo salvamento, preservando o registro no Firestore.
+ return (synchronizeFolderPathPending(task).pendings||[]).map(item=>
+  item.id==='review-pending:doc:'+RETIRED_DISTRATO_CHECKLIST_ID&&
+  (item.status==='pendente'||item.status==='em_andamento')
+   ?{...item,status:'cancelada' as const}:item);
 }
