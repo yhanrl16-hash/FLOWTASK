@@ -41,6 +41,12 @@ jobs:
         run: npm install --no-audit --no-fund
       - name: Validar consistência, TypeScript, testes e compilação
         run: npm run check
+      - name: Preparar Firebase Admin no ambiente de CI
+        run: npm --prefix functions install --no-audit --no-fund
+      - name: Publicar histórico protegido para usuários autorizados
+        env:
+          FIREBASE_SERVICE_ACCOUNT_FLOWTASK: ${{ secrets.FIREBASE_SERVICE_ACCOUNT_FLOWTASK }}
+        run: node scripts/publish-github-history-to-firestore.mjs
       - name: Persistir catálogo para o site
         run: |
           git add public/flowtask-history.json public/flowtask-history-status.json
