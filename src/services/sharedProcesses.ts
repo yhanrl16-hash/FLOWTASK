@@ -160,7 +160,7 @@ export async function forwardSharedProcesses(ids:string[],destination:Remittance
    if(remitted===task||!['Arquivo Geral','Arquivo & Financeiro'].includes(destination))return remitted;
    return {...remitted,comments:appendStageTransitionComment(
     remitted,'remittance-'+entry.id,'Arquivo',
-    {id:actor.id,name:actor.name,role:'Sistema'},sentAt,
+    {id:actor.id,name:actor.name,role:actor.role||'Operador'},sentAt,
    )};
   });
   for(let i=0;i<updated.length;i++)tx.update(snapshots[i].ref,{task:clean(updated[i]),updatedAt:sentAt});
