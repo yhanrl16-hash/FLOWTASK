@@ -970,16 +970,7 @@ export const EditProcessModal: React.FC<EditProcessModalProps> = ({
                       className="w-full text-xs p-2.5 bg-slate-50 border border-slate-300 rounded-lg font-bold"
                     />
                   </div>
-                  <div>
-                    <label className="block text-[11px] font-bold text-slate-700 mb-1">Sublote / Etapa</label>
-                    <input data-collab-field="sublote" list={catalogListId("sublote")}
-                      type="text"
-                      value={sublote}
-                      onChange={(e) => setSublote(e.target.value)}
-                      placeholder="Ex: A5, L6"
-                      className="w-full text-xs p-2.5 bg-slate-50 border border-slate-300 rounded-lg font-bold uppercase text-purple-700"
-                    />
-                  </div>
+                
                 </div>
 
 
