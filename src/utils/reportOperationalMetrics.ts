@@ -29,6 +29,7 @@ export function buildReportOperationalMetrics(tasks:readonly ProcessTask[],stage
  const durations:number[]=[];
  const stageTimes=new Map<string,number[]>();
  const stageCounts=new Map<string,number>();
+ const activeStageCounts=new Map<string,number>();
  const priorityCounts=new Map<string,number>();
  const priorityProcessRows:{task:ProcessTask;priority:string;reason:string;stageName:string}[]=[];
  const completedProcessDurations:number[]=[];
@@ -40,6 +41,7 @@ export function buildReportOperationalMetrics(tasks:readonly ProcessTask[],stage
   // Não utilizar o campo task.priority, que pode estar obsoleto após prazos
   // mudarem ou após o processo ser concluído/arquivado.
   if(isOpenPriorityProcess(task,stages)){
+   activeStageCounts.set(task.currentStageId,(activeStageCounts.get(task.currentStageId)||0)+1);
    const classification=resolveProcessPriority(task,[...stages],now);
    priorityCounts.set(classification.level,(priorityCounts.get(classification.level)||0)+1);
    priorityProcessRows.push({task,priority:classification.level,reason:classification.reason,
@@ -84,6 +86,11 @@ export function buildReportOperationalMetrics(tasks:readonly ProcessTask[],stage
   averageCompletionMs:average(completedProcessDurations),completionSamples:completedProcessDurations.length,
   measuredSla,withinSla,slaCompliancePercent:measuredSla?withinSla/measuredSla*100:null,
   reworkCount,
+  // Mesmo recorte utilizado pela rosca e pela categorização de prioridades.
+  // Indicadores históricos de stageRows permanecem inalterados.
+  activeStageRows:stages.map(stage=>({id:stage.id,name:stage.name,
+   current:activeStageCounts.get(stage.id)||0,
+  })).sort((a,b)=>b.current-a.current),
   stageRows:stages.map(stage=>({id:stage.id,name:stage.name,
    current:stageCounts.get(stage.id)||0,
    passages:stageTimes.get(stage.id)?.length||0,
