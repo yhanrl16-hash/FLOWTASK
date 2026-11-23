@@ -1,13 +1,13 @@
 import {totalRetentionPercent} from './retentionBreakdown';
 import {isOutsideClientResponsibility} from './revenueResponsibility';
-import type {AdministrativeCancellationData,DistratoScreenData,SettlementAgreementData,ProcessCategory} from '../types';
+import type {AdministrativeCancellationData,DistratoScreenData,SettlementAgreementData,ProcessCategory,InstallmentMaintenanceData} from '../types';
 import type { PaymentAllocations } from './paymentAllocations';
 import {administrativeChargeSummary} from './administrativeCharges';
 import {calculateDistratoTotals} from './processCalculations';
 import {getAdministrativeRefund} from './refundDeductions';
 import {allowedCostItems} from '../services/formCatalog';
 
-export type FinancialSummarySource={category:ProcessCategory;distratoData?:Partial<DistratoScreenData>;agreementData?:Partial<SettlementAgreementData>;adminCancellationData?:Partial<AdministrativeCancellationData>;customFields?:Record<string,string>;paymentDate?:string;paymentProcessNumber?:string;paymentAllocations?:PaymentAllocations;};
+export type FinancialSummarySource={category:ProcessCategory;distratoData?:Partial<DistratoScreenData>;agreementData?:Partial<SettlementAgreementData>;adminCancellationData?:Partial<AdministrativeCancellationData>;customFields?:Record<string,string>;paymentDate?:string;paymentProcessNumber?:string;paymentAllocations?:PaymentAllocations;installmentMaintenance?:InstallmentMaintenanceData;};
 export const FINANCIAL_SUMMARY_RULES=[
  {id:'paid',title:'Total pago',formula:'Principal + juros + correção + acréscimos − descontos concedidos + cessão de direitos.',detail:'O resumo utiliza os totais gravados no processo. As operações oficiais personalizadas continuam disponíveis em Configurar Cálculos e Textos.'},
  {id:'retention',title:'Retenção de 0% a 100%',formula:'Retenção = total pago × soma dos percentuais contratuais ÷ 100.',detail:'Cada percentual adicional incide sobre a mesma base original e a soma fica limitada a 100%. O total é calculado uma única vez, com arredondamento em centavos; processos antigos preservam seu percentual único.'},
