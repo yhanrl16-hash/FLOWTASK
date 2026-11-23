@@ -11,6 +11,7 @@ on:
       - 'src/components/CancelamentoAdminTab.tsx'
       - 'src/components/ProcessDetailModal.tsx'
       - 'tests/canonicalDistratoAllocation.test.tsx'
+      - 'tests/commentProvisionedFinalRefund.test.ts'
       - 'tests/importedDistratoSecondIptuInstallment.test.tsx'
       - '.github/workflows/verify-canonical-distrato.yml'
   workflow_dispatch:
@@ -35,6 +36,7 @@ jobs:
       - name: Rodar testes financeiros de compatibilidade
         run: |
           npx tsx tests/canonicalDistratoAllocation.test.tsx
+          npx tsx tests/commentProvisionedFinalRefund.test.ts
           npx tsx tests/importedDistratoSecondIptuInstallment.test.tsx
           npx tsx tests/financialSourceDiagnosticRegression.test.ts
           npx tsx tests/simulationCanonicalFinance.test.tsx

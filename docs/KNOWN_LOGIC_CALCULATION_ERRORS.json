@@ -339,6 +339,26 @@
         262
       ],
       "safety": "Não inventar IPTU quando ausente, não confirmar débito tributário ou quitação, não apagar CSV, não sobrescrever documentos, comentários ou lançamentos de custas reais, não corrigir por código de processo nem remover revisão financeira em diferenças de centavos."
+    },
+    {
+      "id": "LOGIC-018",
+      "domain": "comentarios",
+      "status": "correcao_proposta",
+      "symptom": "Com a terceira parcela do distrato já sincronizada entre as abas, o comentário oficial ainda podia exibir o valor bruto pós-retenção no campo PROVISIONADO, sem deduzir IPTU e custas.",
+      "rootCause": "Quando a Tela de Distrato não possuía os totais derivados persistidos, a via canônica estrita não era aplicada e a prévia do comentário podia priorizar o saldo administrativo legado, mesmo com as três alocações planejadas conferindo com o saldo líquido calculado.",
+      "expected": "Usar o valor da terceira parcela como PROVISIONADO somente quando o saldo da Tela de Distrato fecha em centavos e as três alocações salvas (IPTU, custas, titular) conferem exatamente. Preservar os cálculos, formulários, parcelas, sincronização, configurações, dados reais e comentários manuais já salvos.",
+      "sources": [
+        "src/utils/officialProcessComment.ts",
+        "src/utils/distratoCommentValues.ts",
+        "src/utils/canonicalDistratoAllocation.ts"
+      ],
+      "tests": [
+        "tests/commentProvisionedFinalRefund.test.ts",
+        "tests/officialProcessComment.test.tsx",
+        "tests/canonicalDistratoAllocation.test.tsx"
+      ],
+      "relatedPRs": [],
+      "safety": "Não usar o valor bruto ou a retenção como restituição; não corrigir por ID de cliente, não substituir a prévia quando as parcelas divergem, e não alterar registros financeiros ou comentários editados."
     }
   ]
 }
