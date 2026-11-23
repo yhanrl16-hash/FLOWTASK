@@ -1,6 +1,7 @@
 import {taskNameWithSale} from '../utils/processIdentity';
 import {totalRetentionPercent} from '../utils/retentionBreakdown';
 import {ProcessCompletionButton} from './ProcessCompletionButton';
+import {ConferenceWorkClock} from './ConferenceWorkClock';
 import {zohoStatusLabel} from '../services/zohoSyncStatus';
 import type {ZohoSyncStatus} from '../services/zohoSyncStatus';
 import {PaymentStageFields} from './PaymentStageFields';
@@ -139,6 +140,7 @@ interface ProcessDetailModalProps {
   onSaveAdminTaskConfirmed?: (updatedTask: ProcessTask) => Promise<boolean>;
   onSaveApprovalForwardingConfirmed?: (updatedTask: ProcessTask) => Promise<boolean>;
   canEditAdmin?: boolean;
+  clockCoveredByModal?: boolean;
   zohoStatus?:ZohoSyncStatus;
   onProcessNotification?: (notification: NotificationItem) => void;
   onOpenEdit?: (task: ProcessTask) => void;
@@ -161,6 +163,7 @@ export const ProcessDetailModal: React.FC<ProcessDetailModalProps> = ({
   onSaveAdminTaskConfirmed,
   onSaveApprovalForwardingConfirmed,
   canEditAdmin = false,
+  clockCoveredByModal = false,
   onOpenEdit,
   onDeleteTask,
 }) => {
@@ -1244,6 +1247,11 @@ export const ProcessDetailModal: React.FC<ProcessDetailModalProps> = ({
             );
           })}
         </div>
+
+        <ConferenceWorkClock key={task.id+':'+task.currentStageId+':'+(task.currentStageStartedAt||'')}
+          processId={task.id} stageId={task.currentStageId}
+          stageStartedAt={task.currentStageStartedAt} stage={currentStage}
+          userId={currentUser.id} activeTab={visibleTab} coveredByModal={clockCoveredByModal}/>
 
         {/* O painel vive fora das condições de aba: o MESMO controle
             de 48 horas está visível em toda a consulta do processo. */}
