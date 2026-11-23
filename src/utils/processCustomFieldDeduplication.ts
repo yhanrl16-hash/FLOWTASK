@@ -87,6 +87,8 @@ export function getUniqueProcessCustomFields(fields?:Record<string,string>,label
  const grouped=new Map<string,DisplayField & {values:string[]}>();
  for(const [key,rawValue] of Object.entries(fields||{})){
   const label=repairTextEncoding(labels?.[key]||key).trim()||key;
+  // Campo aposentado: manter apenas no registro legado, não na interface.
+  if(/^(?:SUBLOTE|SUBLOTE ETAPA)$/.test(normalizeProcessFieldLabel(label)))continue;
   const group=processFieldGroup(label);
   if(hideSummaryFields&&group&&summaryGroups.includes(group))continue;
   const value=repairTextEncoding(rawValue||'').trim();

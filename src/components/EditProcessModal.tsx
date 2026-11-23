@@ -13,6 +13,7 @@ import {totalRetentionPercent,validateRetentionBreakdown} from '../utils/retenti
 import type {RetentionEntry} from '../utils/retentionBreakdown';
 import {CompanyWorkFields} from './CompanyWorkFields';
 import {companyWorkMetadata} from '../services/companyWorks';
+import {invalidNewCompanyWorkLink} from '../utils/companyWorkAudit';
 import { CpfCnpjInput } from './CpfCnpjInput';
 import { loadClientBlockCatalog } from '../services/clientBlocks';
 import {CollaborativeProcessScope} from './CollaborativeProcessScope';
@@ -120,7 +121,6 @@ export const EditProcessModal: React.FC<EditProcessModalProps> = ({
   const [loteamento, setLoteamento] = useSessionDraftState(currentUser.id,draftScope,'loteamento',task.loteamento || task.enterprise);
   const [quadra, setQuadra] = useSessionDraftState(currentUser.id,draftScope,'quadra',task.quadra);
   const [lote, setLote] = useSessionDraftState(currentUser.id,draftScope,'lote',task.lote);
-  const [sublote, setSublote] = useSessionDraftState(currentUser.id,draftScope,'sublote',task.sublote || task.agreementData?.sublote || 'A5');
   const [companySpe, setCompanySpe] = useSessionDraftState(currentUser.id,draftScope,'companySpe',task.companySpe);
 
   const [currentAssignee, setCurrentAssignee] = useSessionDraftState(currentUser.id,draftScope,'currentAssignee',task.currentAssignee);
@@ -175,23 +175,23 @@ export const EditProcessModal: React.FC<EditProcessModalProps> = ({
   // ESTADOS DO ACORDO JURÍDICO
   // ==========================================
   const initAgreement = task.agreementData || {
-    agreementAmount: 100000,
-    iptuWithheldAmount: 4000,
-    iptuPeriod: 'Exercício 2023/2024',
-    netAmountToReceive: 96000,
-    installmentsCount: 6,
-    installmentAmount: 16000,
-    lastInstallmentAmount: 16000,
-    firstDueDate: new Date(Date.now() + 15 * 24 * 3600 * 1000).toISOString().split('T')[0],
-    hasLawyerFeesOutsideAgreement: true,
-    lawyerFeesAmount: 10000,
-    lawyerInstallmentsCount: 4,
-    lawyerFirstDueDate: new Date(Date.now() + 15 * 24 * 3600 * 1000).toISOString().split('T')[0],
+    agreementAmount: 0,
+    iptuWithheldAmount: 0,
+    iptuPeriod: '',
+    netAmountToReceive: 0,
+    installmentsCount: 0,
+    installmentAmount: 0,
+    lastInstallmentAmount: 0,
+    firstDueDate: '',
+    hasLawyerFeesOutsideAgreement: false,
+    lawyerFeesAmount: 0,
+    lawyerInstallmentsCount: 0,
+    lawyerFirstDueDate: '',
     hasConstruction: false,
-    hasIptuPayment: true,
-    iptuPaymentAmount: 4000,
-    iptuPaymentPeriod: '2023/2024',
-    terminationReason: 'Cancelamento sob Acordo Judicial',
+    hasIptuPayment: false,
+    iptuPaymentAmount: 0,
+    iptuPaymentPeriod: '',
+    terminationReason: '',
     hasAddendum: false,
     hasCompensation: false,
   };
@@ -252,46 +252,41 @@ export const EditProcessModal: React.FC<EditProcessModalProps> = ({
   );
 
   const netAgreementToReceive = Math.max(0, agreementAmount - iptuWithheldAmount);
-  const applicantSchedule = calculateInstallmentsSchedule(
-    netAgreementToReceive,
-    installmentsCount,
-    firstDueDate,
-    'Requerente'
-  );
-  const lawyerSchedule = calculateInstallmentsSchedule(
-    hasLawyerFees ? lawyerFeesAmount : 0,
-    lawyerInstallmentsCount,
-    lawyerFirstDueDate,
-    'Advogado'
-  );
+  // Sem data de vencimento informada, não inventar parcelas para hoje.
+  const applicantSchedule = firstDueDate&&installmentsCount>0
+   ?calculateInstallmentsSchedule(netAgreementToReceive,installmentsCount,firstDueDate,'Requerente')
+   :{baseInstallmentAmount:0,lastInstallmentAmount:0,schedule:[]};
+  const lawyerSchedule = hasLawyerFees&&lawyerFirstDueDate&&lawyerInstallmentsCount>0
+   ?calculateInstallmentsSchedule(lawyerFeesAmount,lawyerInstallmentsCount,lawyerFirstDueDate,'Advogado')
+   :{baseInstallmentAmount:0,lastInstallmentAmount:0,schedule:[]};
 
   // ==========================================
   // ESTADOS DO CANCELAMENTO ADMINISTRATIVO
   // ==========================================
   const initAdmin = task.adminCancellationData || {
-    inspectionCost: 350,
-    inspectionPhotoDate: new Date().toISOString().split('T')[0],
-    inspectionStatus: 'valida',
+    inspectionCost: 0,
+    inspectionPhotoDate: '',
+    inspectionStatus: 'vencida',
     daysSincePhoto: 0,
     inspectionNotes: '',
     hasConstruction: false,
-    hadCartorioNotification: true,
-    cartorioName: '1º Ofício de Notas',
-    cartorioNotificationNumber: 'NOT-0001',
+    hadCartorioNotification: false,
+    cartorioName: '',
+    cartorioNotificationNumber: '',
     cartorioSentDate: '',
     cartorioReturnDate: '',
-    cartorioStatus: 'Notificado',
-    cartorioCostsAmount: 300,
-    iptuCostsAmount: 150,
-    iptuBaseValue: 2400,
-    iptuAdminRate: 10,
-    iptuProportionalMonths: 6,
-    iptuPendingAmount: 1320,
+    cartorioStatus: '',
+    cartorioCostsAmount: 0,
+    iptuCostsAmount: 0,
+    iptuBaseValue: 0,
+    iptuAdminRate: 0,
+    iptuProportionalMonths: 0,
+    iptuPendingAmount: 0,
   };
 
   const [inspectionCost, setInspectionCost] = useSessionDraftState<number>(currentUser.id,draftScope,'inspectionCost',initAdmin.inspectionCost || 0);
   const [photoDate, setPhotoDate] = useSessionDraftState<string>(currentUser.id,draftScope,'photoDate',
-    initAdmin.inspectionPhotoDate || new Date().toISOString().split('T')[0]
+    initAdmin.inspectionPhotoDate || ''
   );
   const [defaultingSinceDate, setDefaultingSinceDate] = useSessionDraftState<string>(currentUser.id,draftScope,'defaultingSinceDate',initAdmin.defaultingSinceDate || '');
   const [inspectionNotes, setInspectionNotes] = useSessionDraftState<string>(currentUser.id,draftScope,'inspectionNotes',initAdmin.inspectionNotes || '');
@@ -305,7 +300,7 @@ export const EditProcessModal: React.FC<EditProcessModalProps> = ({
     initAdmin.cartorioReturnDate || ''
   );
   const [cartorioStatus, setCartorioStatus] = useSessionDraftState<string>(currentUser.id,draftScope,'cartorioStatus',
-    initAdmin.cartorioStatus || 'Notificado'
+    initAdmin.cartorioStatus || ''
   );
   const [cartorioCosts] = useSessionDraftState<number>(currentUser.id,draftScope,'cartorioCosts',initAdmin.cartorioCostsAmount || 0);
 
@@ -359,7 +354,7 @@ export const EditProcessModal: React.FC<EditProcessModalProps> = ({
     task.payment?.pixKey || ''
   );
   const [paymentDueDate, setPaymentDueDate] = useSessionDraftState(currentUser.id,draftScope,'paymentDueDate',
-    task.payment?.dueDate || new Date(Date.now() + 5 * 24 * 3600 * 1000).toISOString().split('T')[0]
+    task.payment?.dueDate || ''
   );
   const [paymentType, setPaymentType] = useSessionDraftState<PaymentMethod>(currentUser.id,draftScope,'paymentType',
     task.payment?.paymentType || 'Boleto'
@@ -397,6 +392,8 @@ export const EditProcessModal: React.FC<EditProcessModalProps> = ({
     // Um processo antigo pode ter loteamento importado fora do catálogo:
     // preservá-lo não bloqueia a edição dos demais campos; alterações precisam
     // selecionar um loteamento padronizado ou previamente cadastrado.
+    const companyError=invalidNewCompanyWorkLink({enterprise,companySpe,loteamento},task);
+    if(companyError){setError(companyError);return;}
     if (loteamentoKey(loteamento) !== loteamentoKey(task.loteamento || '') && !isConfiguredLoteamento(loteamento)) {
       setError('Loteamento fora da lista. Escolha uma opção ou cadastre um novo nome em Configurações gerais → Cadastro e opções.');
       return;
@@ -608,7 +605,6 @@ export const EditProcessModal: React.FC<EditProcessModalProps> = ({
         : loteamento.trim(),
       quadra: quadra.trim(),
       lote: lote.trim(),
-      sublote: sublote.trim(),
       companySpe: companySpe.trim(),
       currentAssignee,
       department,
@@ -969,16 +965,7 @@ export const EditProcessModal: React.FC<EditProcessModalProps> = ({
                       className="w-full text-xs p-2.5 bg-slate-50 border border-slate-300 rounded-lg font-bold"
                     />
                   </div>
-                  <div>
-                    <label className="block text-[11px] font-bold text-slate-700 mb-1">Sublote / Etapa</label>
-                    <input data-collab-field="sublote" list={catalogListId("sublote")}
-                      type="text"
-                      value={sublote}
-                      onChange={(e) => setSublote(e.target.value)}
-                      placeholder="Ex: A5, L6"
-                      className="w-full text-xs p-2.5 bg-slate-50 border border-slate-300 rounded-lg font-bold uppercase text-purple-700"
-                    />
-                  </div>
+                
                 </div>
 
 

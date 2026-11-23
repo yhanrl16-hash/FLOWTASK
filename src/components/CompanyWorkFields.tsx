@@ -23,10 +23,11 @@ export function CompanyWorkSelect({kind,value,onChange,className,ariaLabel}:Sele
 }
 /** Identifies an associated obra code from a configured lot name, e.g. JARDIM EUROPA (P4). */
 export function workForLoteamento(name:string):CompanyWork|undefined {
- const match=/\(([^()]*)\)\s*$/.exec(name.trim());
  const works=getCompanyWorks();
  const canonical=canonicalCompanyLoteamento(name);
- return works.find(row=>companyKey(row.loteamento||'')===companyKey(canonical))||(match?findCompanyWork(match[1],'workCode',works):undefined);
+ // Nunca selecionar SPE apenas pelo sufixo entre parênteses: a descrição
+ // inteira precisa corresponder a um loteamento cadastrado.
+ return works.find(row=>row.loteamento?.trim()&&companyKey(row.loteamento)===companyKey(canonical));
 }
 export function loteamentoForWork(code:string, options:string[]=getLoteamentoOptions()):string|undefined {
  const row=findCompanyWork(code,'workCode');
@@ -38,7 +39,7 @@ export function CompanyWorkFields({company,work,loteamento,onLoteamentoChange,on
  const workCode=lookupWorkCode(work);
  // Conferir vínculos cadastrados, sem mudar automaticamente valores históricos.
  const mismatch=Boolean(selected&&workCode&&companyKey(selected.workCode.replace(/[^A-Z0-9]/gi,''))!==companyKey(workCode)); 
- const displayLoteamento=loteamento||loteamentoForWork(work)||'';
+ const displayLoteamento=loteamento||'';
  const chooseLoteamento=(value:string)=>{
    onLoteamentoChange(value);
    const row=workForLoteamento(value);

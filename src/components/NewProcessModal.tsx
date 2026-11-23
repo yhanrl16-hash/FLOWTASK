@@ -13,6 +13,7 @@ import {totalRetentionPercent,validateRetentionBreakdown} from '../utils/retenti
 import type {RetentionEntry} from '../utils/retentionBreakdown';
 import {CompanyWorkFields} from './CompanyWorkFields';
 import {companyWorkMetadata,getCompanyWorks} from '../services/companyWorks';
+import {invalidNewCompanyWorkLink} from '../utils/companyWorkAudit';
 import {formatCpfCnpj} from '../utils/cpfCnpj';
 import { CpfCnpjInput } from './CpfCnpjInput';
 import { loadClientBlockCatalog } from '../services/clientBlocks';
@@ -153,7 +154,6 @@ export const NewProcessModal: React.FC<NewProcessModalProps> = ({
   const [loteamento, setLoteamento] = useSessionDraftState(currentUser.id,draftScope,'loteamento','');
   const [quadra, setQuadra] = useSessionDraftState(currentUser.id,draftScope,'quadra','');
   const [lote, setLote] = useSessionDraftState(currentUser.id,draftScope,'lote','');
-  const [sublote, setSublote] = useSessionDraftState(currentUser.id,draftScope,'sublote','');
   const [companySpe, setCompanySpe] = useSessionDraftState(currentUser.id,draftScope,'companySpe','');
 
   const [currentAssignee, setCurrentAssignee] = useSessionDraftState(currentUser.id,draftScope,'currentAssignee',currentUser.name);
@@ -161,7 +161,7 @@ export const NewProcessModal: React.FC<NewProcessModalProps> = ({
   const [department, setDepartment] = useSessionDraftState(currentUser.id,draftScope,'department',currentUser.department);
   const [openedAt, setOpenedAt] = useSessionDraftState(currentUser.id,draftScope,'openedAt',new Date().toISOString().slice(0, 16));
   const [expectedEndAt, setExpectedEndAt] = useSessionDraftState(currentUser.id,draftScope,'expectedEndAt',
-    new Date(Date.now() + 5 * 24 * 3600 * 1000).toISOString().slice(0, 16)
+    ''
   );
   const [currentStageId, setCurrentStageId] = useSessionDraftState(currentUser.id,draftScope,'currentStageId',stages[0]?.id || 'stage-1');
   const [description, setDescription] = useSessionDraftState(currentUser.id,draftScope,'description','');
@@ -200,23 +200,23 @@ export const NewProcessModal: React.FC<NewProcessModalProps> = ({
   const [iptuWithheldAmount, setIptuWithheldAmount] = useSessionDraftState<number>(currentUser.id,draftScope,'iptuWithheldAmount',0);
   const [iptuPeriod, setIptuPeriod] = useSessionDraftState<string>(currentUser.id,draftScope,'iptuPeriod','');
   const [hasConstruction, setHasConstruction] = useSessionDraftState<boolean>(currentUser.id,draftScope,'hasConstruction',false);
-  const [hasIptuPayment, setHasIptuPayment] = useSessionDraftState<boolean>(currentUser.id,draftScope,'hasIptuPayment',true);
+  const [hasIptuPayment, setHasIptuPayment] = useSessionDraftState<boolean>(currentUser.id,draftScope,'hasIptuPayment',false);
   const [iptuPaymentAmount, setIptuPaymentAmount] = useSessionDraftState<number>(currentUser.id,draftScope,'iptuPaymentAmount',0);
   const [iptuPaymentPeriod, setIptuPaymentPeriod] = useSessionDraftState<string>(currentUser.id,draftScope,'iptuPaymentPeriod','');
   const [terminationReason, setTerminationReason] = useSessionDraftState<string>(currentUser.id,draftScope,'terminationReason',
-    'Cancelamento sob Acordo Judicial'
+    ''
   );
-  const [installmentsCount, setInstallmentsCount] = useSessionDraftState<number>(currentUser.id,draftScope,'installmentsCount',6);
+  const [installmentsCount, setInstallmentsCount] = useSessionDraftState<number>(currentUser.id,draftScope,'installmentsCount',0);
   const [firstDueDate, setFirstDueDate] = useSessionDraftState<string>(currentUser.id,draftScope,'firstDueDate',
-    new Date(Date.now() + 15 * 24 * 3600 * 1000).toISOString().split('T')[0]
+    ''
   );
 
   // Advogado
-  const [hasLawyerFees, setHasLawyerFees] = useSessionDraftState<boolean>(currentUser.id,draftScope,'hasLawyerFees',true);
+  const [hasLawyerFees, setHasLawyerFees] = useSessionDraftState<boolean>(currentUser.id,draftScope,'hasLawyerFees',false);
   const [lawyerFeesAmount, setLawyerFeesAmount] = useSessionDraftState<number>(currentUser.id,draftScope,'lawyerFeesAmount',0);
-  const [lawyerInstallmentsCount, setLawyerInstallmentsCount] = useSessionDraftState<number>(currentUser.id,draftScope,'lawyerInstallmentsCount',4);
+  const [lawyerInstallmentsCount, setLawyerInstallmentsCount] = useSessionDraftState<number>(currentUser.id,draftScope,'lawyerInstallmentsCount',0);
   const [lawyerFirstDueDate, setLawyerFirstDueDate] = useSessionDraftState<string>(currentUser.id,draftScope,'lawyerFirstDueDate',
-    new Date(Date.now() + 15 * 24 * 3600 * 1000).toISOString().split('T')[0]
+    ''
   );
 
   // Aditivo e Indenização
@@ -231,32 +231,26 @@ export const NewProcessModal: React.FC<NewProcessModalProps> = ({
 
   // Cálculos do Acordo
   const netAgreementToReceive = Math.max(0, agreementAmount - iptuWithheldAmount);
-  const applicantSchedule = calculateInstallmentsSchedule(
-    netAgreementToReceive,
-    installmentsCount,
-    firstDueDate,
-    'Requerente'
-  );
-  const lawyerSchedule = calculateInstallmentsSchedule(
-    hasLawyerFees ? lawyerFeesAmount : 0,
-    lawyerInstallmentsCount,
-    lawyerFirstDueDate,
-    'Advogado'
-  );
+  const applicantSchedule = firstDueDate&&installmentsCount>0?calculateInstallmentsSchedule(
+    netAgreementToReceive,installmentsCount,firstDueDate,'Requerente'
+  ):{baseInstallmentAmount:0,lastInstallmentAmount:0,schedule:[]};
+  const lawyerSchedule = hasLawyerFees&&lawyerFirstDueDate&&lawyerInstallmentsCount>0
+   ?calculateInstallmentsSchedule(lawyerFeesAmount,lawyerInstallmentsCount,lawyerFirstDueDate,'Advogado')
+   :{baseInstallmentAmount:0,lastInstallmentAmount:0,schedule:[]};
 
   // ==========================================
   // ESTADOS DO CANCELAMENTO ADMINISTRATIVO (Vistoria / Cartório)
   // ==========================================
   const [photoDate, setPhotoDate] = useSessionDraftState<string>(currentUser.id,draftScope,'photoDate',
-    new Date().toISOString().split('T')[0]
+    ''
   );
   const [defaultingSinceDate, setDefaultingSinceDate] = useSessionDraftState<string>(currentUser.id,draftScope,'defaultingSinceDate','');
   const [inspectionNotes, setInspectionNotes] = useSessionDraftState<string>(currentUser.id,draftScope,'inspectionNotes','');
-  const [hadCartorio, setHadCartorio] = useSessionDraftState<boolean>(currentUser.id,draftScope,'hadCartorio',true);
+  const [hadCartorio, setHadCartorio] = useSessionDraftState<boolean>(currentUser.id,draftScope,'hadCartorio',false);
   const [cartorioName, setCartorioName] = useSessionDraftState<string>(currentUser.id,draftScope,'cartorioName','');
-  const [cartorioNumber, setCartorioNumber] = useSessionDraftState<string>(currentUser.id,draftScope,'cartorioNumber',`NOT-${processNumber}`);
+  const [cartorioNumber, setCartorioNumber] = useSessionDraftState<string>(currentUser.id,draftScope,'cartorioNumber','');
   const [cartorioSentDate, setCartorioSentDate] = useSessionDraftState<string>(currentUser.id,draftScope,'cartorioSentDate',
-    new Date().toISOString().split('T')[0]
+    ''
   );
   const [cartorioReturnDate, setCartorioReturnDate] = useSessionDraftState<string>(currentUser.id,draftScope,'cartorioReturnDate','');
   const [cartorioStatus, setCartorioStatus] = useSessionDraftState<string>(currentUser.id,draftScope,'cartorioStatus','');
@@ -382,7 +376,7 @@ export const NewProcessModal: React.FC<NewProcessModalProps> = ({
   // informada no formulário: Obra + Venda. A busca externa não é pré-requisito.
   const duplicateAssessmentInput={
     clientId,clientName,clientDoc,enterprise:lookupConfirmed?(enterprise||lookupWork):(lookupWork||enterprise),
-    loteamento,quadra,lote,sublote,companySpe,category,
+    loteamento,quadra,lote,companySpe,category,
     customFields:{...(lookupConfirmed?registry||{}:{}),...customValues,Venda:saleNumber,Obra:lookupWork||enterprise},
     processNumber
   };
@@ -398,6 +392,9 @@ export const NewProcessModal: React.FC<NewProcessModalProps> = ({
     const retentionIssue=validateRetentionBreakdown(retentionPct,retentionEntries);
     if(retentionIssue){setFormError(retentionIssue);return;}
     if(duplicateCandidates.length){setFormError(formatDuplicateProcessMessage(duplicateCandidates[0]));return;}
+    const companyError=invalidNewCompanyWorkLink({enterprise:enterprise||lookupWork,companySpe,loteamento,
+      customFields:{...(lookupConfirmed?registry||{}:{}),...customValues,Obra:lookupWork||enterprise}});
+    if(companyError){setFormError(companyError);return;}
     // O número é gerado automaticamente. Dados cadastrais incompletos não impedem
     // o registro; proteções de duplicidade, integridade financeira e acesso permanecem.
     if (!processNumber.trim()) {
@@ -493,8 +490,8 @@ export const NewProcessModal: React.FC<NewProcessModalProps> = ({
         additionalRevenues, iptuStartDate, iptuRevenueItems: allowedCostItems(iptuRevenueItems,category), costRevenueItems: allowedCostItems(costRevenueItems,category),
         iptuPendingAmount: iptuAdminCalc.totalPendingAmount,
         provisionedRefundAmount: finalSummary.provisioned,
-        hasInspectionPhoto: true,
-        hasImprovements: false,
+        hasInspectionPhoto: false,
+        hasImprovements: undefined,
         defaultingSinceDate,
         iptuYearsDescription: '',
         wasteFeeYearsDescription: '',
@@ -503,10 +500,6 @@ export const NewProcessModal: React.FC<NewProcessModalProps> = ({
         retainedAmount: distratoTotals.calculatedRetentionAmount,
         forwardingStatusText: 'PROCESSO ENCAMINHADO PARA CONFERENCIA E APROVACAO',
       };
-    }
-
-    if (agreementDataObj) {
-      agreementDataObj.sublote = sublote.trim();
     }
 
     // Saldo negativo é um resultado financeiro válido e permanece registrado sem ajuste artificial.
@@ -528,7 +521,6 @@ export const NewProcessModal: React.FC<NewProcessModalProps> = ({
       loteamento: resolveLoteamentoOption(loteamento),
       quadra: quadra.trim(),
       lote: lote.trim(),
-      sublote: sublote.trim(),
       companySpe: companySpe.trim(),
       currentAssignee:categoryAssignee?.name||currentAssignee,
       assignedAt: nowIso,
@@ -542,7 +534,7 @@ export const NewProcessModal: React.FC<NewProcessModalProps> = ({
       expectedEndAt:
         expectedEndAt && !isNaN(new Date(expectedEndAt).getTime())
           ? new Date(expectedEndAt).toISOString()
-          : new Date(Date.now() + 5 * 24 * 3600 * 1000).toISOString(),
+          : '',
       description: description.trim(),
       notes: notes.trim() || undefined,
       currentStageId,
@@ -945,18 +937,7 @@ remove bilateral-only flowchart from registration          {/* 2. DADOS OBRIGAT�
                     className="w-full text-xs p-2.5 bg-slate-50 border border-slate-300 rounded-lg font-bold text-indigo-700"
                   />
                 </div>
-                <div>
-                  <label className="block text-[11px] font-bold text-slate-700 mb-1">
-                    Sublote / Etapa
-                  </label>
-                  <input list={catalogListId("sublote")}
-                    type="text"
-                    value={sublote}
-                    onChange={(e) => setSublote(e.target.value)}
-                    placeholder="Ex: A5, L6"
-                    className="w-full text-xs p-2.5 bg-slate-50 border border-slate-300 rounded-lg font-bold uppercase text-purple-700"
-                  />
-                </div>
+                
               </div>
               </div>
             </div>

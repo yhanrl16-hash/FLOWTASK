@@ -630,6 +630,12 @@ export function App() {
     const backup=localStorage.getItem('gestaofluxo_tasks_pre_firestore_backup');
     const legacy:ProcessTask[]=backup?JSON.parse(backup):[];
     if(!legacy.length){window.alert('Não há processos locais para importar neste navegador.');return;}
+    // Um backup antigo pode conter as fixtures do projeto. Não permitir que
+    // o botão de importação as copie à base compartilhada, nem parcialmente.
+    if(legacy.some(row=>INITIAL_TASKS.some(example=>example.id===row.id))){
+      window.alert('Backup contém processos de demonstração. A importação integral foi bloqueada; verifique a origem dos registros antes de importar dados reais.');
+      return;
+    }
     if(!window.confirm('Importar '+legacy.length+' processos deste navegador para o Firestore? Os registros compartilhados existentes não serão substituídos.'))return;
     try{
       const result=await migrateLocalProcesses(legacy);
@@ -845,20 +851,8 @@ export function App() {
     }
   };
 
-  const handleRestoreMockTasks = async () => {
-    if (currentUser.role !== 'Administrador') { window.alert('Somente administradores podem restaurar dados de demonstração.'); return; }
-    if (!sharedReady || clearingShared.current || sharedError) { window.alert('Aguarde a conexão com o Firestore antes de restaurar os processos.'); return; }
-    if (!window.confirm('Adicionar os processos de demonstração ausentes ao Firestore? Os processos existentes não serão substituídos.')) return;
-    try {
-      const result = await migrateLocalProcesses(INITIAL_TASKS);
-      setStages(INITIAL_STAGES);
-      localStorage.setItem('gestaofluxo_stages', JSON.stringify(INITIAL_STAGES));
-      window.alert('Restauração confirmada no Firestore: '+result.added+' processos incluídos e '+result.skipped+' já existentes.');
-    } catch (err) {
-      setSharedError('Falha ao restaurar processos de demonstração: '+(err instanceof Error?err.message:String(err)));
-      window.alert('Os processos de demonstração não foram totalmente restaurados no Firestore: '+(err instanceof Error?err.message:String(err)));
-    }
-  };
+  // Dados de demonstração permanecem exclusivamente em fixtures e testes.
+  // Não existe operação de restauração de registros fictícios na interface.
 
   /** Exclusão individual de duplicidade confirmada: arquivar antes e preservar a outra ocorrência. */
   const handleDeleteDuplicateTask=async (taskId:string,retainedId:string):Promise<void>=>{
@@ -1794,7 +1788,6 @@ export function App() {
                   onNavigateToFilter={handleNavigateToFilter}
                   onOpenNewTask={() => setShowNewTaskModal(true)}
                   onOpenGoogleSheets={currentUser.role === 'Administrador' ? () => setShowGoogleSheetsModal(true) : undefined}
-                  onRestoreMockTasks={handleRestoreMockTasks}
                 />
               </div>
 
@@ -1822,7 +1815,6 @@ export function App() {
               onDeleteDuplicateTask={handleDeleteDuplicateTask}
               onOpenNewTask={() => setShowNewTaskModal(true)}
               onOpenGoogleSheets={currentUser.role === 'Administrador' ? () => setShowGoogleSheetsModal(true) : undefined}
-              onRestoreMockTasks={handleRestoreMockTasks}
               title="Todos os Processos e Tarefas"
               defaultFilter={customFilter}
             />
@@ -2155,7 +2147,7 @@ export function App() {
           onImportTasks={handleImportTasks}
           onSafeSync={handleSafeSync}
           onClearAllTasks={handleClearAllTasks}
-          onRestoreMockTasks={handleRestoreMockTasks}
+
         />
       )}
     </div>

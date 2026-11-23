@@ -1,5 +1,4 @@
 import type {ProcessTask} from '../types';
-import {findCompanyWork} from '../services/companyWorks';
 import {repairTextEncoding} from './textEncoding';
 const text=(value:unknown)=>repairTextEncoding(String(value||'')).trim().replace(/\s+/g,' ').toUpperCase();
 /** Venda integra o rótulo da tarefa, sem modificar o ID canônico no Firestore. */
@@ -17,7 +16,8 @@ export function taskNameWithSale(task:Pick<ProcessTask,'taskName'|'customFields'
  return name+' - VENDA: '+sale;
 }
 export function standardTaskName(task:Pick<ProcessTask,'clientId'|'clientName'|'quadra'|'lote'|'companySpe'|'enterprise'> & Partial<Pick<ProcessTask,'customFields'>>):string{
- const company=text(task.companySpe||findCompanyWork(task.enterprise||'','workCode')?.company||task.enterprise).replace(/\s+LTDA\.?$/,'');
+ // Não atribuir uma SPE automaticamente pelo código da obra.
+ const company=text(task.companySpe||task.enterprise).replace(/\s+LTDA\.?$/,'');
  const identity=[task.clientId&&`ID: ${text(task.clientId)}`,taskSaleNumber(task)&&`VENDA: ${text(taskSaleNumber(task))}`].filter(Boolean).join(' - ');
  return [identity,text(task.clientName),[task.quadra&&`QD ${text(task.quadra)}`,task.lote&&`LT ${text(task.lote)}`].filter(Boolean).join(' '),company].filter(Boolean).join(' - ');
 }
