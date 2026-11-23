@@ -4,6 +4,7 @@ import type {FinancialSourceTab,AdminFinancialSection} from '../utils/financialS
 import {buildFinancialSummary,FinancialSummarySource,FINANCIAL_SUMMARY_RULES} from '../utils/financialSummary';
 import {auditRefundOrigin} from '../utils/financialSourceReconciliation';
 import {buildRefundInstallmentBreakdown} from '../utils/refundInstallmentsSchedule';
+import {confirmedImportedDistratoAllocation} from '../utils/confirmedImportedDistratoAllocation';
 import {formatBRL} from '../utils/processCalculations';
 import {NewBadge} from './NewBadge';
 import {refundCostAlert} from '../utils/refundCostAlert';
@@ -82,6 +83,7 @@ export function FinancialSummary({source,paymentAllocations,onPaymentAllocations
  const iptuStatus=administrativeChargeSummary(source.adminCancellationData||{});
  const allocations=resolvePaymentAllocations({...source,paymentAllocations:paymentAllocations??source.paymentAllocations});
  const imported=summary.importedFinancials;
+ const verifiedImported=confirmedImportedDistratoAllocation(source);
  // O CSV pode conter a quantidade real quando o cadastro ADM continua em 0.
  // Nunca supor quantidade a partir do valor da restituição.
  const importedCountText=(source.customFields?.['Nº DE PARCELAS']||'').trim();
@@ -117,6 +119,12 @@ export function FinancialSummary({source,paymentAllocations,onPaymentAllocations
   {iptuStatus.unverifiedLegacyIptu&&<p role="alert" className="rounded-lg border border-amber-300 bg-amber-50 p-3 text-xs font-semibold text-amber-950">
    IPTU agregado antigo de {formatBRL(iptuStatus.legacyIptuAmount)} sem lançamentos anuais confirmados. Os valores originalmente importados estão preservados, mas precisam de conferência antes do pagamento.
   </p>}
+  {verifiedImported&&<div role="note" className="rounded-lg border border-indigo-200 bg-indigo-50 p-3 text-xs text-indigo-950">
+   <strong>Fechamento da Tela de Distrato conferido:</strong>
+   <p className="mt-1">1ª custas: {formatBRL(verifiedImported.costs)} · 2ª IPTU: {formatBRL(verifiedImported.iptu)} · Saldo final a restituir: <strong>{formatBRL(verifiedImported.provisioned)}</strong>.</p>
+   <p className="mt-1">O IPTU histórico agregado do CSV não foi convertido em débito. A composição acima fecha em centavos; os valores originais do CSV são exibidos abaixo e não foram alterados.</p>
+   {(verifiedImported.csvCosts!==verifiedImported.costs||verifiedImported.csvProvisioned!==verifiedImported.provisioned)&&<p className="mt-1 font-semibold text-amber-900">Divergência entre CSV e Tela de Distrato: conferir antes de autorizar pagamento.</p>}
+  </div>}
   <h3 className="font-bold text-blue-950">Valores informados no CSV</h3>
   <p className="text-xs text-slate-600">Importação sem recálculo. Campos ausentes não representam zero. Ao alterar os campos financeiros, o resumo passa a usar as regras do sistema.</p>
   <table className="w-full text-sm"><tbody>{[['Valor do distrato',imported.distrato],['Total das custas informado',imported.costs],['Provisionado informado (original CSV)',imported.provisioned],['Provisionado calculado (mínimo zero)',imported.provisioned===undefined?undefined:summary.provisioned]].map(([label,value])=><tr key={String(label)} className="border-b"><th className="p-2 text-left">{label}</th><td className="p-2 text-right"> {typeof value==='number'?amountLink(value,String(label),'admin','todos'):label==='Provisionado informado (original CSV)'?(imported.provisionedStatus||'Não informado'):'Não informado'}</td></tr>)}</tbody></table>
