@@ -161,7 +161,7 @@ export const NewProcessModal: React.FC<NewProcessModalProps> = ({
   const [department, setDepartment] = useSessionDraftState(currentUser.id,draftScope,'department',currentUser.department);
   const [openedAt, setOpenedAt] = useSessionDraftState(currentUser.id,draftScope,'openedAt',new Date().toISOString().slice(0, 16));
   const [expectedEndAt, setExpectedEndAt] = useSessionDraftState(currentUser.id,draftScope,'expectedEndAt',
-    new Date(Date.now() + 5 * 24 * 3600 * 1000).toISOString().slice(0, 16)
+    ''
   );
   const [currentStageId, setCurrentStageId] = useSessionDraftState(currentUser.id,draftScope,'currentStageId',stages[0]?.id || 'stage-1');
   const [description, setDescription] = useSessionDraftState(currentUser.id,draftScope,'description','');
@@ -942,18 +942,7 @@ remove bilateral-only flowchart from registration          {/* 2. DADOS OBRIGATÃ
                     className="w-full text-xs p-2.5 bg-slate-50 border border-slate-300 rounded-lg font-bold text-indigo-700"
                   />
                 </div>
-                <div>
-                  <label className="block text-[11px] font-bold text-slate-700 mb-1">
-                    Sublote / Etapa
-                  </label>
-                  <input list={catalogListId("sublote")}
-                    type="text"
-                    value={sublote}
-                    onChange={(e) => setSublote(e.target.value)}
-                    placeholder="Ex: A5, L6"
-                    className="w-full text-xs p-2.5 bg-slate-50 border border-slate-300 rounded-lg font-bold uppercase text-purple-700"
-                  />
-                </div>
+                
               </div>
               </div>
             </div>
