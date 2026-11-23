@@ -956,7 +956,7 @@ export const CancelamentoAdminTab: React.FC<CancelamentoAdminTabProps> = ({
                   Roteiro de Conferência Obrigatória do Processo
                 </h3>
                 <p className="text-xs text-slate-600 mt-0.5 max-w-3xl">
-                  Checklist em três etapas: <strong>1. Documentos com conferências individuais</strong>, <strong>2. Bloqueios</strong> e <strong>3. CAPYS (conferência final)</strong>. Cada dispensa vale somente para o item selecionado.
+                  Conferência em três etapas: <strong>1. Documentos com verificações individuais</strong>, <strong>2. Bloqueios</strong> e <strong>3. CAPYS (conferência final)</strong>. O antigo checklist do distrato foi descontinuado; a foto da vistoria deve constar nos anexos do processo.
                 </p>
               </div>
 
@@ -1085,8 +1085,9 @@ export const CancelamentoAdminTab: React.FC<CancelamentoAdminTabProps> = ({
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
                   {regularConferenceDocs.map((doc, idx) => {
                     const isChecked = isDocumentConforme(doc);
-                    const isNotApp = doc.notApplicable;
-                    const isResolvedViaPendings=isResolvedInPendings('doc',doc.id);
+                    const isNotApp = doc.id!==INSPECTION_PHOTO_DOCUMENT_ID&&doc.notApplicable;
+                    const isResolvedViaPendings=isResolvedInPendings('doc',doc.id)&&
+                      (doc.id!==INSPECTION_PHOTO_DOCUMENT_ID||Boolean(registeredInspectionPhoto));
                     const relatedRules=reviewRulesForDocument(doc.id,conferenceRules);
                     return (
                       <div
@@ -1107,7 +1108,8 @@ export const CancelamentoAdminTab: React.FC<CancelamentoAdminTabProps> = ({
                                 isChecked?'ft-review-state-text--complete font-bold':
                                 'ft-review-state-text--pending'
                               }`}
-                              onClick={() => (!isNotApp || doc.id==='doc-10') && handleToggleDoc(doc.id)}
+                              onClick={() => (!isNotApp || doc.id==='doc-10') &&
+                                (doc.id!==INSPECTION_PHOTO_DOCUMENT_ID||Boolean(registeredInspectionPhoto))&&handleToggleDoc(doc.id)}
                             >
                               <span className="font-mono text-[10px] text-slate-400 mr-1.5">
                                 #{idx + 1}
@@ -1139,6 +1141,13 @@ export const CancelamentoAdminTab: React.FC<CancelamentoAdminTabProps> = ({
 
                           {isResolvedViaPendings&&canEdit&&<button type="button" onClick={()=>reopenFromReview('doc',doc.id)}
                             className="mt-2 text-[11px] font-semibold text-indigo-700 hover:underline">Reabrir pendência</button>}
+                          {doc.id===INSPECTION_PHOTO_DOCUMENT_ID&&(
+                            <p className={`mt-2 rounded px-2 py-1.5 text-[11px] font-semibold ${registeredInspectionPhoto?'border border-emerald-600/40 bg-emerald-50 text-emerald-900':'border border-rose-400/40 bg-rose-50 text-rose-900'}`}>
+                              {registeredInspectionPhoto
+                                ?`Anexo identificado em Documentos: ${registeredInspectionPhoto.name}. Confira o conteúdo antes de confirmar.`
+                                :'Nenhuma foto da vistoria identificada entre os arquivos anexados na aba Documentos. A data e o indicador de vistoria não substituem o anexo.'}
+                            </p>
+                          )}
                           {doc.applicableCondition && (
                             <p className="mt-1.5 text-[10px] text-amber-700 bg-amber-50 px-2 py-0.5 rounded border border-amber-200/60 font-medium">
                               Condição: {doc.applicableCondition}
@@ -1156,7 +1165,8 @@ export const CancelamentoAdminTab: React.FC<CancelamentoAdminTabProps> = ({
                                   type="checkbox"
                                   aria-label={`Confirmar conferência do documento ${doc.name}`}
                                   checked={isChecked}
-                                  disabled={!canEdit || (isNotApp && doc.id!=='doc-10')}
+                                  disabled={!canEdit || (isNotApp && doc.id!=='doc-10') ||
+                                    (doc.id===INSPECTION_PHOTO_DOCUMENT_ID&&!registeredInspectionPhoto)}
                                   onChange={()=>handleToggleDoc(doc.id)}
                                   className="mt-0.5 h-4 w-4 shrink-0 rounded border-slate-300 accent-emerald-500 disabled:opacity-40"
                                 />
@@ -1164,10 +1174,12 @@ export const CancelamentoAdminTab: React.FC<CancelamentoAdminTabProps> = ({
                                   isNotApp?'ft-review-state-text--waived':isChecked
                                     ?'ft-review-state-text--complete':'ft-review-state-text--pending'
                                 }`}>
-                                  Documento recebido, identificado e conferido
+                                  {doc.id===INSPECTION_PHOTO_DOCUMENT_ID
+                                    ?'Confirme após localizar e conferir a foto anexada na aba Documentos'
+                                    :'Documento recebido, identificado e conferido'}
                                 </span>
                               </label>
-                              {canEdit&&(
+                              {canEdit&&doc.id!==INSPECTION_PHOTO_DOCUMENT_ID&&(
                                 <button type="button" aria-pressed={Boolean(isNotApp)}
                                   aria-label={`${isNotApp?'Reativar':'Dispensar'} somente o documento ${doc.name}`}
                                   onClick={()=>handleToggleDocNotApplicable(doc.id)}
