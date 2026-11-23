@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
   "repository": "yhanrl16-hash/FLOWTASK",
-  "generatedAt": "2026-11-23T09:47:18.708Z",
+  "generatedAt": "2026-11-23T09:47:49.898Z",
   "coverage": {
     "commitsComplete": true,
     "pullRequestsComplete": true,
@@ -10,6 +10,45 @@
     "note": "Commits presentes nas refs acessíveis; PRs abertos, fechados e mesclados. Merge/commit não comprova deploy."
   },
   "commits": [
+    {
+      "sha": "75ccd0c2e4b9d228c7d2bf99cacb035321dedac9",
+      "subject": "ci(history): commit status manifest alongside complete catalog",
+      "author": "yhanrl16-hash",
+      "authoredAt": "2026-11-23T09:47:38.000Z",
+      "committer": "yhanrl16-hash",
+      "committedAt": "2026-11-23T09:47:38.000Z",
+      "parents": [
+        "1b790df3ca7cdd6005ff368598bfaf3e591f02c6"
+      ],
+      "prNumber": null,
+      "url": "https://github.com/yhanrl16-hash/FLOWTASK/commit/75ccd0c2e4b9d228c7d2bf99cacb035321dedac9"
+    },
+    {
+      "sha": "1b790df3ca7cdd6005ff368598bfaf3e591f02c6",
+      "subject": "fix(history): ensure coverage manifest is valid JSON",
+      "author": "yhanrl16-hash",
+      "authoredAt": "2026-11-23T09:47:26.000Z",
+      "committer": "yhanrl16-hash",
+      "committedAt": "2026-11-23T09:47:26.000Z",
+      "parents": [
+        "eed245b20384b136f973cd5e8501551d6a8189e5"
+      ],
+      "prNumber": null,
+      "url": "https://github.com/yhanrl16-hash/FLOWTASK/commit/1b790df3ca7cdd6005ff368598bfaf3e591f02c6"
+    },
+    {
+      "sha": "eed245b20384b136f973cd5e8501551d6a8189e5",
+      "subject": "chore(history): atualizar PRs e commits a partir do GitHub [skip ci]",
+      "author": "github-actions[bot]",
+      "authoredAt": "2026-11-23T09:47:18.000Z",
+      "committer": "github-actions[bot]",
+      "committedAt": "2026-11-23T09:47:18.000Z",
+      "parents": [
+        "ba46c0e086803b347333018371fe74c7b0c72ea2"
+      ],
+      "prNumber": null,
+      "url": "https://github.com/yhanrl16-hash/FLOWTASK/commit/eed245b20384b136f973cd5e8501551d6a8189e5"
+    },
     {
       "sha": "ba46c0e086803b347333018371fe74c7b0c72ea2",
       "subject": "test(history): emit compact coverage manifest for audit and verification",
