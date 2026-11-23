@@ -104,6 +104,7 @@ import { formatBRL } from '../utils/processCalculations';
 import {addWorkingMs,calculateWorkingMsBetween} from '../utils/slaWorkSchedule';
 import { exportProcessFullPDF, exportArchiveRemittancePDF } from '../utils/processPdfExport';
 import {downloadProcessDiagnosticLog,downloadProcessTechnicalLog} from '../utils/processDiagnosticLog';
+import {synchronizeDistratoToAdministrative} from '../utils/canonicalDistratoAllocation';
 import {collectFormCharges,exportAdministrativeCostsFormPDF} from '../utils/administrativeCostsFormPdf';
 import { ProcessOverviewTab } from './ProcessOverviewTab';
 import {resolveProcessPriority} from '../utils/processPriority';
@@ -956,8 +957,7 @@ export const ProcessDetailModal: React.FC<ProcessDetailModalProps> = ({
 
   const handleUpdateDistrato = (distratoData: DistratoScreenData) => {
     const updatedTask: ProcessTask = {
-      ...task,
-      distratoData,
+      ...synchronizeDistratoToAdministrative(task,distratoData),
       auditLogs: [
         recordAudit(
           'Tela de Distrato Atualizada',
