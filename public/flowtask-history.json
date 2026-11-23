@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
   "repository": "yhanrl16-hash/FLOWTASK",
-  "generatedAt": "2026-11-23T09:49:39.286Z",
+  "generatedAt": "2026-11-23T09:50:43.494Z",
   "coverage": {
     "commitsComplete": true,
     "pullRequestsComplete": true,
@@ -10,6 +10,58 @@
     "note": "Commits presentes nas refs acessíveis; PRs abertos, fechados e mesclados. Merge/commit não comprova deploy."
   },
   "commits": [
+    {
+      "sha": "f8317d2a7378741c4383cc536c5bf7910883a2fd",
+      "subject": "fix(history): preserve verified PR provenance during builds without API token",
+      "author": "yhanrl16-hash",
+      "authoredAt": "2026-11-23T09:50:18.000Z",
+      "committer": "yhanrl16-hash",
+      "committedAt": "2026-11-23T09:50:18.000Z",
+      "parents": [
+        "5c1b3742eca649b4294abe1208aaf8d7ae901f86"
+      ],
+      "prNumber": null,
+      "url": "https://github.com/yhanrl16-hash/FLOWTASK/commit/f8317d2a7378741c4383cc536c5bf7910883a2fd"
+    },
+    {
+      "sha": "5c1b3742eca649b4294abe1208aaf8d7ae901f86",
+      "subject": "test(history): validate catalog coverage, chronology, unique IDs and private metadata exclusion",
+      "author": "yhanrl16-hash",
+      "authoredAt": "2026-11-23T09:49:54.000Z",
+      "committer": "yhanrl16-hash",
+      "committedAt": "2026-11-23T09:49:54.000Z",
+      "parents": [
+        "46aefc9b102cd4367b8f2dda1c846818287d538a"
+      ],
+      "prNumber": null,
+      "url": "https://github.com/yhanrl16-hash/FLOWTASK/commit/5c1b3742eca649b4294abe1208aaf8d7ae901f86"
+    },
+    {
+      "sha": "46aefc9b102cd4367b8f2dda1c846818287d538a",
+      "subject": "chore(history): atualizar PRs e commits a partir do GitHub [skip ci]",
+      "author": "github-actions[bot]",
+      "authoredAt": "2026-11-23T09:49:39.000Z",
+      "committer": "github-actions[bot]",
+      "committedAt": "2026-11-23T09:49:39.000Z",
+      "parents": [
+        "cd8e1ffb01cdf193199a64992dc7971c3d456a81"
+      ],
+      "prNumber": null,
+      "url": "https://github.com/yhanrl16-hash/FLOWTASK/commit/46aefc9b102cd4367b8f2dda1c846818287d538a"
+    },
+    {
+      "sha": "cd8e1ffb01cdf193199a64992dc7971c3d456a81",
+      "subject": "test(history): verify every reachable Git commit is catalogued",
+      "author": "yhanrl16-hash",
+      "authoredAt": "2026-11-23T09:49:31.000Z",
+      "committer": "yhanrl16-hash",
+      "committedAt": "2026-11-23T09:49:31.000Z",
+      "parents": [
+        "c702fac481196d7d068ee0da2d0dfb6194478d4b"
+      ],
+      "prNumber": null,
+      "url": "https://github.com/yhanrl16-hash/FLOWTASK/commit/cd8e1ffb01cdf193199a64992dc7971c3d456a81"
+    },
     {
       "sha": "c702fac481196d7d068ee0da2d0dfb6194478d4b",
       "subject": "feat(history): enrich each PR with exact dates, branches and change statistics",
