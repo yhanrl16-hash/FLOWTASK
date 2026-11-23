@@ -1,0 +1,38 @@
+name: Validar logs por abas e configuração do processo
+
+on:
+  pull_request:
+    paths:
+      - 'src/utils/processDiagnosticLog.ts'
+      - 'src/utils/processDiagnosticTabs.ts'
+      - 'src/utils/processDiagnosticConfig.ts'
+      - 'src/components/ProcessDetailModal.tsx'
+      - 'tests/processDiagnosticLog.test.ts'
+      - 'tests/processDiagnosticTabs.test.tsx'
+      - 'docs/LOGS_DIAGNOSTICO_ABAS.md'
+      - '.github/workflows/verify-process-diagnostic-tabs.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  process-diagnostic-tabs:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - name: Instalar dependências
+        run: npm install --no-audit --no-fund
+      - name: Verificar consistência e TypeScript
+        run: |
+          npm run check:consistency
+          npm run lint
+      - name: Validar log antigo e diagnóstico por abas
+        run: |
+          npx tsx tests/processDiagnosticLog.test.ts
+          npx tsx tests/processDiagnosticTabs.test.tsx
+      - name: Compilar aplicativo
+        run: npm run build
