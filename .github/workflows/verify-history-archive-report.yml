@@ -6,8 +6,11 @@ on:
       - 'src/components/GitHistoryView.tsx'
       - 'src/utils/githubHistoryEditorReport.ts'
       - 'src/utils/stageTransitionComment.ts'
+      - 'src/components/ProcessDetailModal.tsx'
+      - 'src/services/sharedProcesses.ts'
       - 'tests/githubHistoryEditorReport.test.ts'
       - 'tests/archiveStagePositiveValueComment.test.ts'
+      - 'tests/processRemittancePersistence.test.mjs'
       - 'docs/HISTORICO_TECNICO_GITHUB.md'
       - '.github/workflows/verify-history-archive-report.yml'
   workflow_dispatch:
@@ -37,5 +40,7 @@ jobs:
           node tests/githubHistoryCatalog.test.mjs
           npx tsx tests/stageTransitionComment.test.ts
           npx tsx tests/archiveProcessSummary.test.ts
+          npx tsx tests/processRemittance.test.tsx
+          node tests/processRemittancePersistence.test.mjs
       - name: Compilar aplicação
         run: npm run build
