@@ -122,27 +122,36 @@ export function synchronizeReviewPendings(
 }
 
 /**
- * Mudança de etapa não representa uma nova conferência e NUNCA cria pendências.
- * Apenas corrige pendências de revisão já existentes cuja conclusão/dispensa
- * foi comprovada no checklist que está efetivamente salvo no processo.
- * Pendências manualmente reabertas e itens ainda incompletos permanecem intactos.
+ * Mudança de etapa NUNCA reabre pendências de revisão já concluídas/dispensadas.
+ * A transição pode apenas ENCERRAR itens ainda ativos que foram conferidos
+ * ou dispensados no checklist salvo; não reproduz status "pendente" do
+ * checklist sobre uma decisão terminal já confirmada no Firestore.
+ *
+ * Uma reabertura intencional continua exclusiva do salvamento da Revisão ou
+ * da aba Pendências (synchronizeReviewPendings). A transição não inventa
+ * exigências, não altera histórico/auditoria nem listas de outros módulos.
  */
 export function preserveSavedReviewPendingStateOnStageChange(task:ProcessTask):ProcessTask{
  const conference=task.adminCancellationData?.conferenceData;
  const original=task.pendings||[];
  if(!conference||!original.some(p=>p.id.startsWith('review-pending:')))return task;
  const requirements=new Map(getReviewRequirements(task,conference).map(item=>[item.id,item]));
- const reopened=new Set(conference.reopenedPendingIds||[]);
  let changed=false;
  const pendings=original.map(p=>{
   if(!p.id.startsWith('review-pending:'))return p;
+  // Uma pendência finalizada na versão canônica só pode ser reaberta pela
+  // ação explícita de salvar Revisão/Pendências. Avançar ou voltar etapa
+  // não é autorização para invalidar essa decisão ou apagar completedAt.
+  if(p.status==='concluida'||p.status==='cancelada')return p;
   const requirement=requirements.get(p.id);
   if(!requirement)return p;
-  const nextStatus:PendingItem['status']=requirement.waived?'cancelada':requirement.done?'concluida':reopened.has(p.id)?'pendente':p.status;
+  const nextStatus:PendingItem['status']=requirement.waived?'cancelada':requirement.done?'concluida':p.status;
   if(p.status===nextStatus)return p;
   changed=true;
   return {...p,status:nextStatus,
-   completedAt:nextStatus==='concluida'?(p.completedAt||conference.conferidoEm||task.currentStageStartedAt||new Date().toISOString()):undefined};
+   completedAt:nextStatus==='concluida'
+    ?(p.completedAt||conference.conferidoEm||task.currentStageStartedAt||new Date().toISOString())
+    :undefined};
  });
  return changed?{...task,pendings}:task;
 }
