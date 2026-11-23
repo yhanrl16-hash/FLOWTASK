@@ -120,6 +120,14 @@ const missing={...task,distratoData:{...d,outstandingIptuAmount:undefined}} as P
 assert.equal(canonicalDistratoAllocation(missing),undefined,'Não inventar IPTU ausente');
 const noCategory={...task,category:'Acordo Jurídico'} as ProcessTask;
 assert.equal(canonicalDistratoAllocation(noCategory),undefined);
+const noItemizedCharges={...task,
+ adminCancellationData:{...adminBase},
+ distratoData:{...d,outstandingIptuAmount:0,outstandingSaleCostsAmount:0,totalToReceive:1800},
+} as ProcessTask;
+assert.equal(canonicalDistratoAllocation(noItemizedCharges),undefined,
+ 'Sem rubricas discriminadas no Distrato, o ADM pode conter custas próprias');
+assert.equal(buildFinancialSummary(noItemizedCharges).provisioned,1620.43,
+ 'Não apagar as custas válidas do ADM quando o Distrato está sem encargos');
 const zero={...task,distratoData:{
  ...d,outstandingIptuAmount:0,totalToReceive:1620.45,
 }} as ProcessTask;
