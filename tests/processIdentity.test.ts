@@ -16,7 +16,7 @@ assert.equal(taskNameWithSale({...withSale,taskName:'ID: 007 - VENDA: 4504 - CLI
 assert.equal(taskNameWithSale({...withSale,taskName:'TÍTULO PERSONALIZADO'}),'TÍTULO PERSONALIZADO - VENDA: 4504','Título personalizado preservado');
 assert.equal(taskNameWithSale({...withSale,customFields:{},taskName:'ID: 007 - CLIENTE DE TESTE'}),'ID: 007 - CLIENTE DE TESTE','Venda ausente não gera informação');
 assert.equal(withSale.id,'one','Identificador Firestore não é derivado da venda');
-assert.equal(standardTaskName({...base('one'),companySpe:'',clientId:'',quadra:'',lote:''}),'CLIENTE DE TESTE - A5 EMPREENDIMENTOS IMOBILIARIOS');
+assert.equal(standardTaskName({...base('one'),companySpe:'',clientId:'',quadra:'',lote:''}),'CLIENTE DE TESTE - A5','Não inferir empresa pelo código da obra sem confirmação no processo');
 assert.equal(officialProcessNumber(number(0)),false);
 assert.equal(allocateProcessIdentities([{...base('custom-backup'),taskName:'Título personalizado'}],[],0,year,'Operador',true).tasks[0].taskName,'Título personalizado','Criação/restauração preserva nome livre já informado');
 assert.equal(allocateProcessIdentities([base('new-year')],[base('last-year',`PROC-${year-1}-9999`)],0,year,'Operador',true).tasks[0].processNumber,number(1));
