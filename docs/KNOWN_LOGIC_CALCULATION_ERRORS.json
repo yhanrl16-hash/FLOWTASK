@@ -359,6 +359,26 @@
       ],
       "relatedPRs": [],
       "safety": "Não usar o valor bruto ou a retenção como restituição; não corrigir por ID de cliente, não substituir a prévia quando as parcelas divergem, e não alterar registros financeiros ou comentários editados."
+    },
+    {
+      "id": "LOGIC-019",
+      "domain": "sincronizacao",
+      "status": "correcao_proposta",
+      "symptom": "Ao tentar confirmar uma etapa de processo importado do CSV, a recuperação de edição anterior ainda pendente pode falhar com CONFLITO DE SINCRONIZAÇÃO: history.csv-adm-...-history, mesmo sem o operador tentar alterar o histórico original.",
+      "rootCause": "A proteção que preserva a versão histórica confirmada do servidor só era ativada quando a transação já continha mudança da etapa. A gravação pendente recuperada antes dessa transição passava pelo verificador append-only estrito e rejeitava o evento inicial do CSV normalizado no navegador.",
+      "expected": "No reenvio transacional explicitamente feito antes de uma mudança de etapa, preservar somente o registro histórico inicial do CSV comprovado por identidade e metadados de importação nas versões base, navegador e Firestore. Não alterar as demais entradas históricas, timers, pendências, campos financeiros, etapas ou comentários; manter bloqueio de divergência real e só confirmar avanço após commit do servidor.",
+      "sources": [
+        "src/utils/processFieldReconciliation.ts",
+        "src/services/sharedProcesses.ts",
+        "src/App.tsx"
+      ],
+      "tests": [
+        "tests/stageHistoryCsvConflict.test.ts",
+        "tests/processStagePersistence.test.ts",
+        "tests/processPendingsConcurrency.test.ts"
+      ],
+      "relatedPRs": [],
+      "safety": "Nenhum salvamento direto em processo real, sem ignorar conflitos de outros IDs, exclusões, duplicidades, concorrência do SLA, modificações de etapa ou alterações de pendência; não afrouxar regras Firestore nem descartar rascunhos."
     }
   ]
 }
