@@ -48,6 +48,14 @@ verifique quais âncoras são afetadas.
 
 A verificação `npm run check:consistency` confere a integridade do catálogo e a existência de testes vinculados; **não prova que o erro foi corrigido nem obriga agentes externos a ler arquivos**. Correções financeiras e concorrência exigem teste e revisão humana. Não marque correções como verificadas apenas porque há commit ou PR.
 
+### 2.4. Logs de processo por aba — protocolo para editores de código
+
+Ao receber um arquivo `FLOWTASK_LOG_TECNICO_*.txt`, leia primeiro `docs/LOGS_DIAGNOSTICO_ABAS.md` e compare **cada aba** com os campos de origem, as fórmulas e o instantâneo das configurações registrados no arquivo. Não converta ausência em zero, não confunda configuração local com publicação no Firestore e não assuma quitação/obrigação tributária a partir de um planejamento de parcelas.
+
+Localize a função compartilhada responsável pela divergência e identifique todos os consumidores (Resumo, Distrato, Cancelamento ADM, Revisão, Pagamento, Comentários, Manutenção, PDF e integrações). Corrija a **regra genérica**, com testes usando números **sintéticos diferentes do processo reportado** e mais de uma categoria; nunca introduza correções condicionadas ao ID do processo, valores do log ou nomes reais.
+
+O diagnóstico é **somente leitura**: não autoriza alterar dados do processo, histórico, CSV, documentos, regras Firestore ou publicar. Relate separadamente correção no código, testes, merge, confirmação da sincronização remota e implantação efetiva. Aplique o protocolo de confidencialidade e não copie conteúdo do log completo com dados pessoais para testes/issues.
+
 ### 2.2. SISTEMA CORRENTE — uma única lógica, consistência global e correção de falhas similares
 
 **Leitura obrigatória de projeto para toda ferramenta que pretenda alterar o código:** antes de editar, consultar `docs/MODO_CORRENTE.md`, `docs/CONSISTENCY_MAP.json`, `docs/MODO_ANCORA.md` e `docs/ARQUITETURA_E_MODULOS.md`, além deste `AGENTS.md`.
