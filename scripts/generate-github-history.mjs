@@ -12,6 +12,7 @@ import {fileURLToPath} from 'node:url';
 
 export const REPOSITORY='yhanrl16-hash/FLOWTASK';
 const OUTPUT='public/flowtask-history.json';
+const STATUS_OUTPUT='public/flowtask-history-status.json';
 const safeText=(value,limit=220)=>typeof value==='string'?value.replace(/[\r\n\t]+/g,' ').trim().slice(0,limit):'';
 const iso=(value)=>typeof value==='string'&&!Number.isNaN(Date.parse(value))?new Date(value).toISOString():null;
 export function prNumberFromSubject(message){
@@ -111,12 +112,29 @@ export async function generate({requireGithub=false}={}){
   },
   commits,pullRequests:prs
  };
+ const writeStatus=(source)=>{
+  const values={
+   repository:REPOSITORY,generatedAt:source.generatedAt,
+   commits:source.commits.length,pullRequests:source.pullRequests.length,
+   commitsComplete:source.coverage.commitsComplete,pullRequestsComplete:source.coverage.pullRequestsComplete,
+   oldestCommit:source.commits.at(-1)?.committedAt||null,
+   newestCommit:source.commits[0]?.committedAt||null,
+   oldestPrNumber:source.pullRequests.at(-1)?.number||null,
+   newestPrNumber:source.pullRequests[0]?.number||null
+  };
+  const path=resolve(STATUS_OUTPUT);
+  const data=JSON.stringify(values,null,2)+'\\n';
+  if(!existsSync(path)||readFileSync(path,'utf8')!==data){
+   mkdirSync(dirname(path),{recursive:true});writeFileSync(path,data,'utf8');
+  }
+ };
  // Não gera commits redundantes apenas pela passagem do tempo.
  const same=JSON.stringify(payload)===JSON.stringify({...previous,generatedAt:payload.generatedAt});
- if(same)return {changed:false,commits:commits.length,prs:prs.length,coverage:payload.coverage};
+ if(same){writeStatus(previous);return {changed:false,commits:commits.length,prs:prs.length,coverage:payload.coverage};}
  payload.generatedAt=new Date().toISOString();
  mkdirSync(dirname(location),{recursive:true});
  writeFileSync(location,JSON.stringify(payload,null,2)+'\n','utf8');
+ writeStatus(payload);
  return {changed:true,commits:commits.length,prs:prs.length,coverage:payload.coverage};
 }
 if(process.argv[1]&&resolve(process.argv[1])===fileURLToPath(import.meta.url)){
