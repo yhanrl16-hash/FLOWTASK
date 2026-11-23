@@ -10,7 +10,15 @@ new Function('module','exports',compile('src/utils/processFieldReconciliation.ts
 const commentDeletionModule={exports:{}};
 new Function('module','exports',compile('src/utils/deleteProcessComment.ts'))(commentDeletionModule,commentDeletionModule.exports);
 const stageCommentModule={exports:{}};
-new Function('module','exports',compile('src/utils/stageTransitionComment.ts'))(stageCommentModule,stageCommentModule.exports);
+const stageRequire=(id)=>{
+ if(id==='./refundDeductions')return {getAdministrativeRefund:task=>({
+  finalAmount:task.distratoData?.totalToReceive||0,allocationRows:[],
+ })};
+ if(id==='./paymentAllocations')return {resolvePaymentAllocations:task=>task.paymentAllocations||{}};
+ throw Error('Módulo de transição inesperado no teste: '+id);
+};
+new Function('module','exports','require',compile('src/utils/stageTransitionComment.ts'))(
+ stageCommentModule,stageCommentModule.exports,stageRequire);
 let rows=new Map(),writes=[],reads=0,failWrites=false;
 const fire={collection:()=>({}),doc:(_collection,id)=>({id}),runTransaction:async(_db,callback)=>{
  const staged=[];
@@ -61,4 +69,18 @@ assert.ok(rows.get('1').auditLogs.some(row=>row.action==='Demanda encaminhada'))
 reads=0;rows=new Map();writes=[];
 await assert.rejects(()=>mod.exports.saveSharedProcess(base('1'),true),/excluído/);
 assert.equal(writes.length,0,'Edição não recria processo excluído');
+// Encaminhamento real ao Arquivo também deve criar o comentário uma única
+// vez, no mesmo snapshot da remessa; não confundir com simples status.
+reads=0;writes=[];
+rows=new Map([['archive',{...base('archive'),comments:[],auditLogs:[],
+ distratoData:{totalToReceive:200}}]]);
+const forwarded=await mod.exports.forwardSharedProcesses(['archive'],'Arquivo Geral','Conferência',actor,'archive-batch');
+assert.equal(forwarded.length,1);
+assert.equal(forwarded[0].comments.length,1,'Remessa ao Arquivo cria comentário correspondente');
+assert.equal(forwarded[0].comments[0].id,'stage-auto-remittance-archive-batch-archive');
+assert.match(forwarded[0].comments[0].content,/PROCESSO ENCAMINHADO PARA ARQUIVO/);
+assert.equal(rows.get('archive').comments.length,1,'Comentário na mesma transação do registro de remessa');
+reads=0;
+await mod.exports.forwardSharedProcesses(['archive'],'Arquivo Geral','Conferência',actor,'archive-batch');
+assert.equal(rows.get('archive').comments.length,1,'Retry de remessa não duplica comentário');
 console.log('Remessa transacional: dados atuais, gravação atômica, ausência, falha, permissão e retry idempotente OK.');
