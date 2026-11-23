@@ -278,6 +278,9 @@ export const ProcessListView: React.FC<ProcessListViewProps> = ({
   }),processOrder,stages,now);
 
   const getPriorityBadge = (task: ProcessTask) => {
+    if(!isOpenPriorityProcess(task,stages))return <span
+      title="Processo encerrado, cancelado ou arquivado: não participa da priorização operacional."
+      className="inline-flex items-center rounded border border-slate-300 bg-slate-100 px-2 py-0.5 text-[10px] font-semibold text-slate-600">Sem prioridade ativa</span>;
     const result=resolveProcessPriority(task,stages,now);
     const priority=result.level;
     const explanation=`${result.overridden?'Prioridade manual':'Prioridade automática'}: ${result.reason}`;
