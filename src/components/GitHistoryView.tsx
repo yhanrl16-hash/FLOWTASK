@@ -79,7 +79,7 @@ export function GitHistoryView(){
  const visible=filtered.slice((currentPage-1)*PER_PAGE,currentPage*PER_PAGE);
  const clean=()=>{setSearch('');setStatus('all');setFrom('');setTo('');setOrder('desc');setPage(1);};
  if(loading)return <p role="status" className="rounded-xl border border-slate-700 bg-slate-900 p-5 text-sm text-slate-200">Carregando histórico do GitHub...</p>;
- if(error||!history)return <div role="alert" className="rounded-xl border border-amber-700 bg-slate-900 p-5 text-sm text-slate-200"><strong className="text-amber-200">Histórico indisponível.</strong><p className="mt-2">{error||'Não há dados.'} Nenhuma data ou mudança foi presumida.</p><button type="button" className="mt-3 rounded-lg bg-indigo-600 px-4 py-2 text-white" onClick={()=>setReload(n=>n+1)}>Tentar novamente</button></div>;
+ if(error||!history)return <div role="alert" className="rounded-xl border border-amber-700 bg-slate-900 p-5 text-sm text-slate-200"><strong className="text-amber-200">Histórico indisponível.</strong><p className="mt-2">{error||'Não há dados.'} Nenhuma data ou mudança foi presumida. A consulta exige que o histórico tenha sido sincronizado no Firestore e que as regras de leitura autorizada estejam publicadas.</p><button type="button" className="mt-3 rounded-lg bg-indigo-600 px-4 py-2 text-white" onClick={()=>setReload(n=>n+1)}>Tentar novamente</button></div>;
  const complete=history.coverage.pullRequestsComplete&&history.coverage.commitsComplete;
  return <section aria-label="Histórico de alterações técnicas" className="space-y-4">
   <header className="rounded-xl border border-slate-700 bg-slate-900 p-4 text-slate-100 sm:p-5">
