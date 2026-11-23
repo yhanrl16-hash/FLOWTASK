@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
   "repository": "yhanrl16-hash/FLOWTASK",
-  "generatedAt": "2026-11-23T09:47:49.898Z",
+  "generatedAt": "2026-11-23T09:49:39.286Z",
   "coverage": {
     "commitsComplete": true,
     "pullRequestsComplete": true,
@@ -10,6 +10,32 @@
     "note": "Commits presentes nas refs acessíveis; PRs abertos, fechados e mesclados. Merge/commit não comprova deploy."
   },
   "commits": [
+    {
+      "sha": "c702fac481196d7d068ee0da2d0dfb6194478d4b",
+      "subject": "feat(history): enrich each PR with exact dates, branches and change statistics",
+      "author": "yhanrl16-hash",
+      "authoredAt": "2026-11-23T09:49:08.000Z",
+      "committer": "yhanrl16-hash",
+      "committedAt": "2026-11-23T09:49:08.000Z",
+      "parents": [
+        "dcea998466726e6d51c15d48c641335c52520c4c"
+      ],
+      "prNumber": null,
+      "url": "https://github.com/yhanrl16-hash/FLOWTASK/commit/c702fac481196d7d068ee0da2d0dfb6194478d4b"
+    },
+    {
+      "sha": "dcea998466726e6d51c15d48c641335c52520c4c",
+      "subject": "chore(history): atualizar PRs e commits a partir do GitHub [skip ci]",
+      "author": "github-actions[bot]",
+      "authoredAt": "2026-11-23T09:47:49.000Z",
+      "committer": "github-actions[bot]",
+      "committedAt": "2026-11-23T09:47:49.000Z",
+      "parents": [
+        "75ccd0c2e4b9d228c7d2bf99cacb035321dedac9"
+      ],
+      "prNumber": null,
+      "url": "https://github.com/yhanrl16-hash/FLOWTASK/commit/dcea998466726e6d51c15d48c641335c52520c4c"
+    },
     {
       "sha": "75ccd0c2e4b9d228c7d2bf99cacb035321dedac9",
       "subject": "ci(history): commit status manifest alongside complete catalog",
@@ -42396,10 +42422,10 @@
       "head": "fix/approval-notes-hide-recorded-forwarding",
       "headSha": "3f783e53b9e7e55fdd15975bb09cce68259378c1",
       "mergeCommitSha": "5b515d979beda1fcd67ae7e38872dd2d576ecd93",
-      "commits": null,
-      "files": null,
-      "additions": null,
-      "deletions": null,
+      "commits": 2,
+      "files": 2,
+      "additions": 30,
+      "deletions": 3,
       "url": "https://github.com/yhanrl16-hash/FLOWTASK/pull/250"
     },
     {
@@ -42416,10 +42442,10 @@
       "head": "feat/comment-generator-manual-override",
       "headSha": "4f42fc9bda68e54e525ade2f933a301435fb19a1",
       "mergeCommitSha": "607e49cc00626b2178c70951f24640c6a2dd65d5",
-      "commits": null,
-      "files": null,
-      "additions": null,
-      "deletions": null,
+      "commits": 5,
+      "files": 3,
+      "additions": 96,
+      "deletions": 26,
       "url": "https://github.com/yhanrl16-hash/FLOWTASK/pull/249"
     },
     {
@@ -42436,10 +42462,10 @@
       "head": "fix/payment-rename-cards-two-column-layout",
       "headSha": "7ca723a496021071dd1b19b3ec1943a7711d55a0",
       "mergeCommitSha": "e92d03abd6b2641a28775a9ef3a80889c9964b79",
-      "commits": null,
-      "files": null,
-      "additions": null,
-      "deletions": null,
+      "commits": 2,
+      "files": 2,
+      "additions": 24,
+      "deletions": 11,
       "url": "https://github.com/yhanrl16-hash/FLOWTASK/pull/248"
     },
     {
@@ -42456,10 +42482,10 @@
       "head": "feat/manual-payment-comments-tax-control-name",
       "headSha": "baf4f94a79abb05aaf31a05023413f2d48291996",
       "mergeCommitSha": "cd5cc9b91e61bed938f1cb8f6cbab1d498fe5c26",
-      "commits": null,
-      "files": null,
-      "additions": null,
-      "deletions": null,
+      "commits": 3,
+      "files": 3,
+      "additions": 101,
+      "deletions": 8,
       "url": "https://github.com/yhanrl16-hash/FLOWTASK/pull/247"
     },
     {
@@ -42476,10 +42502,10 @@
       "head": "fix/approval-summary-remove-forwarded-on-save",
       "headSha": "426399330e7289bc65223567bdc5799f160ff015",
       "mergeCommitSha": "4cf3bbf12c5ea3920b7276f45f4ed9d3d0a3a9ca",
-      "commits": null,
-      "files": null,
-      "additions": null,
-      "deletions": null,
+      "commits": 3,
+      "files": 3,
+      "additions": 16,
+      "deletions": 7,
       "url": "https://github.com/yhanrl16-hash/FLOWTASK/pull/246"
     },
     {
@@ -42496,10 +42522,10 @@
       "head": "feat/persistent-logic-calculation-error-registry",
       "headSha": "69ef192ee42698e997ea8b04a38c8c0722b46059",
       "mergeCommitSha": "649be95f7c045d2fe158e09e70a9012f8a36732b",
-      "commits": null,
-      "files": null,
-      "additions": null,
-      "deletions": null,
+      "commits": 10,
+      "files": 9,
+      "additions": 316,
+      "deletions": 0,
       "url": "https://github.com/yhanrl16-hash/FLOWTASK/pull/245"
     },
     {
@@ -42516,10 +42542,10 @@
       "head": "fix/diag-0163-logic-consistency",
       "headSha": "283d75b666738c0798174e556906d2ecf2f3f3f6",
       "mergeCommitSha": "27e445b6c0f372e36f3139515c8f260ecc5af3ef",
-      "commits": null,
-      "files": null,
-      "additions": null,
-      "deletions": null,
+      "commits": 5,
+      "files": 5,
+      "additions": 49,
+      "deletions": 6,
       "url": "https://github.com/yhanrl16-hash/FLOWTASK/pull/244"
     },
     {
@@ -42536,10 +42562,10 @@
       "head": "fix/iptu-revenue-concurrent-save",
       "headSha": "af87fe403237cc7c20db4f9e1b8939129c0428ed",
       "mergeCommitSha": "0e4e6470c5d53e790519f6e2c2ce046f27197402",
-      "commits": null,
-      "files": null,
-      "additions": null,
-      "deletions": null,
+      "commits": 2,
+      "files": 2,
+      "additions": 47,
+      "deletions": 2,
       "url": "https://github.com/yhanrl16-hash/FLOWTASK/pull/243"
     },
     {
@@ -42556,10 +42582,10 @@
       "head": "fix/compact-new-process-registration-grid",
       "headSha": "361ee5784fab68204ede080dff18dfcde18a9aa5",
       "mergeCommitSha": "7b2482c0516346d77235117149d316037011b05e",
-      "commits": null,
-      "files": null,
-      "additions": null,
-      "deletions": null,
+      "commits": 2,
+      "files": 2,
+      "additions": 19,
+      "deletions": 1,
       "url": "https://github.com/yhanrl16-hash/FLOWTASK/pull/242"
     },
     {
@@ -42576,10 +42602,10 @@
       "head": "fix/csv-import-only-new-records",
       "headSha": "07e3408873db0d2c48cb4ea25f4ee370acce3990",
       "mergeCommitSha": "9c137e0376219594a493ecf4810bdcda07919577",
-      "commits": null,
-      "files": null,
-      "additions": null,
-      "deletions": null,
+      "commits": 3,
+      "files": 2,
+      "additions": 71,
+      "deletions": 30,
       "url": "https://github.com/yhanrl16-hash/FLOWTASK/pull/241"
     },
     {
@@ -42596,10 +42622,10 @@
       "head": "feat/paste-csv-new-processes",
       "headSha": "3ab34e3ca02b6398740c9a058fbfe030ad2d877d",
       "mergeCommitSha": "1f8344c340059f9fdde4c83c058c12dac8d3c7a3",
-      "commits": null,
-      "files": null,
-      "additions": null,
-      "deletions": null,
+      "commits": 4,
+      "files": 4,
+      "additions": 89,
+      "deletions": 30,
       "url": "https://github.com/yhanrl16-hash/FLOWTASK/pull/240"
     },
     {
@@ -42616,10 +42642,10 @@
       "head": "fix/hide-pendencies-approval-summary",
       "headSha": "0cdd44e637b6de02c2db857e6ab6f7f54ff5e46c",
       "mergeCommitSha": "242cfee89c961aa976b0a9b471a763883cdbf0d0",
-      "commits": null,
-      "files": null,
-      "additions": null,
-      "deletions": null,
+      "commits": 5,
+      "files": 3,
+      "additions": 7,
+      "deletions": 20,
       "url": "https://github.com/yhanrl16-hash/FLOWTASK/pull/239"
     },
     {
@@ -42636,10 +42662,10 @@
       "head": "fix/payment-boleto-build-tests-20261119",
       "headSha": "9ffafad7a2b3ce8a290cba02e08bc35a92406d70",
       "mergeCommitSha": "46d6c6e208ba0de64cd8abfc996c20c6a7da2cfa",
-      "commits": null,
-      "files": null,
-      "additions": null,
-      "deletions": null,
+      "commits": 2,
+      "files": 2,
+      "additions": 4,
+      "deletions": 2,
       "url": "https://github.com/yhanrl16-hash/FLOWTASK/pull/238"
     },
     {
@@ -42656,10 +42682,10 @@
       "head": "feat/boleto-preview-same-card-layout",
       "headSha": "8004da556fcd84991844287053ff5717f280dfbe",
       "mergeCommitSha": "e5941ebc50a0757b76c58e3d7a54ccb23301ae89",
-      "commits": null,
-      "files": null,
-      "additions": null,
-      "deletions": null,
+      "commits": 1,
+      "files": 1,
+      "additions": 25,
+      "deletions": 19,
       "url": "https://github.com/yhanrl16-hash/FLOWTASK/pull/237"
     },
     {
@@ -42676,10 +42702,10 @@
       "head": "fix/scroll-long-note-titles",
       "headSha": "247e10acc40f779219df5556ce3a56e9893dd182",
       "mergeCommitSha": "ca3761180a73556f07329ae5809c4931db0b08e4",
-      "commits": null,
-      "files": null,
-      "additions": null,
-      "deletions": null,
+      "commits": 3,
+      "files": 2,
+      "additions": 57,
+      "deletions": 5,
       "url": "https://github.com/yhanrl16-hash/FLOWTASK/pull/236"
     },
     {
@@ -42696,10 +42722,10 @@
       "head": "feat/clickable-process-folder-path-20261119",
       "headSha": "3cfdd66dcc08053c7170bb7a290a200528fd160c",
       "mergeCommitSha": "da615017158a52eed741ca1726274e3f39f14db0",
-      "commits": null,
-      "files": null,
-      "additions": null,
-      "deletions": null,
+      "commits": 3,
+      "files": 3,
+      "additions": 52,
+      "deletions": 0,
       "url": "https://github.com/yhanrl16-hash/FLOWTASK/pull/235"
     },
     {
@@ -42716,10 +42742,10 @@
       "head": "chore/engineering-safeguards-20261118",
       "headSha": "fca84de0ba9c2a27f06880f23b37eabdda043526",
       "mergeCommitSha": "924d787c97127a16bd2da51174a450a8cc48f5d6",
-      "commits": null,
-      "files": null,
-      "additions": null,
-      "deletions": null,
+      "commits": 6,
+      "files": 6,
+      "additions": 114,
+      "deletions": 0,
       "url": "https://github.com/yhanrl16-hash/FLOWTASK/pull/234"
     },
     {
@@ -42736,10 +42762,10 @@
       "head": "fix-approval-forwarding-notes-confirmation-20261118",
       "headSha": "8c07a1f7cdccde77a8cfb14b36b73913282213ab",
       "mergeCommitSha": "d26e00c1c23a20b520c1894affa415630172415c",
-      "commits": null,
-      "files": null,
-      "additions": null,
-      "deletions": null,
+      "commits": 4,
+      "files": 4,
+      "additions": 69,
+      "deletions": 16,
       "url": "https://github.com/yhanrl16-hash/FLOWTASK/pull/233"
     },
     {
@@ -42756,10 +42782,10 @@
       "head": "remove-historical-montante-inputs-20261118",
       "headSha": "0e258e4a6a8104360b1a5a52232b1dd88c6c0f31",
       "mergeCommitSha": "2a0405f9ae9c19bef7c04950abea6c1b58a8f4c3",
-      "commits": null,
-      "files": null,
-      "additions": null,
-      "deletions": null,
+      "commits": 1,
+      "files": 1,
+      "additions": 0,
+      "deletions": 27,
       "url": "https://github.com/yhanrl16-hash/FLOWTASK/pull/232"
     },
     {
@@ -42776,10 +42802,10 @@
       "head": "feat/pendencia-data-hora-encaminhamento-aprovacao-20261118",
       "headSha": "691aa86bff38cf6ac14a92b687c56150e0eb778a",
       "mergeCommitSha": "0d492cb94707e73b4a19848c4aaa0b320f480d5a",
-      "commits": null,
-      "files": null,
-      "additions": null,
-      "deletions": null,
+      "commits": 22,
+      "files": 12,
+      "additions": 357,
+      "deletions": 20,
       "url": "https://github.com/yhanrl16-hash/FLOWTASK/pull/231"
     },
     {
@@ -42796,10 +42822,10 @@
       "head": "fix/exibir-todas-parcelas-comentario-saldo-calculado-20261118",
       "headSha": "f1927d45972309b830bdfe390f93396bd944439b",
       "mergeCommitSha": "1d30148f5a200371f41fb6c4591bd0160cef9d59",
-      "commits": null,
-      "files": null,
-      "additions": null,
-      "deletions": null,
+      "commits": 15,
+      "files": 8,
+      "additions": 220,
+      "deletions": 11,
       "url": "https://github.com/yhanrl16-hash/FLOWTASK/pull/230"
     },
     {
@@ -42816,10 +42842,10 @@
       "head": "fix/revisao-cartorio-bloqueios-visuais-20261118",
       "headSha": "4fa12531511a2b03c3947d5c869691d27ba7688b",
       "mergeCommitSha": "224e1a293750deccc5d8356a040db6b3c0a70a13",
-      "commits": null,
-      "files": null,
-      "additions": null,
-      "deletions": null,
+      "commits": 8,
+      "files": 5,
+      "additions": 128,
+      "deletions": 50,
       "url": "https://github.com/yhanrl16-hash/FLOWTASK/pull/229"
     },
     {
@@ -42836,10 +42862,10 @@
       "head": "fix/auditoria-financeira-log-proc0126-20261118",
       "headSha": "0ced9ff73676d342b8bb955317b881fd0c3b000b",
       "mergeCommitSha": "012bea07a5b9641a62124d891234690016473659",
-      "commits": null,
-      "files": null,
-      "additions": null,
-      "deletions": null,
+      "commits": 11,
+      "files": 8,
+      "additions": 215,
+      "deletions": 15,
       "url": "https://github.com/yhanrl16-hash/FLOWTASK/pull/228"
     },
     {
@@ -42856,10 +42882,10 @@
       "head": "fix/valor-primeira-parcela-fonte-real-20261118",
       "headSha": "af62a4e190b00ec5f444297a514ff81659bdce6e",
       "mergeCommitSha": "93add8777c479c20f92cb6518b945da07646bea5",
-      "commits": null,
-      "files": null,
-      "additions": null,
-      "deletions": null,
+      "commits": 6,
+      "files": 2,
+      "additions": 103,
+      "deletions": 9,
       "url": "https://github.com/yhanrl16-hash/FLOWTASK/pull/227"
     },
     {
@@ -42876,10 +42902,10 @@
       "head": "feat/resumo-agrupado-por-prioridade-20261118",
       "headSha": "ca2dfc8a68396662d32e21511fc35bd247c40997",
       "mergeCommitSha": "73fc9816bb66cd23c395673fa157394b2e8c5688",
-      "commits": null,
-      "files": null,
-      "additions": null,
-      "deletions": null,
+      "commits": 5,
+      "files": 5,
+      "additions": 110,
+      "deletions": 15,
       "url": "https://github.com/yhanrl16-hash/FLOWTASK/pull/226"
     },
     {
@@ -42896,10 +42922,10 @@
       "head": "fix/sla-prioridade-compacta-20261118",
       "headSha": "623f721f16dc70e5e997f2ea25ca308e018d44eb",
       "mergeCommitSha": "f47d95d1b62cd889bccb7d1783e1d5b77e79bc19",
-      "commits": null,
-      "files": null,
-      "additions": null,
-      "deletions": null,
+      "commits": 2,
+      "files": 2,
+      "additions": 49,
+      "deletions": 14,
       "url": "https://github.com/yhanrl16-hash/FLOWTASK/pull/225"
     },
     {
@@ -42916,10 +42942,10 @@
       "head": "fix/conflito-historico-csv-ao-avancar-20261118",
       "headSha": "d972eb8a2823d57461869f8b7137b845ce2a607a",
       "mergeCommitSha": "9aad4e90b732f2dc60afab9757604607bbd51ecb",
-      "commits": null,
-      "files": null,
-      "additions": null,
-      "deletions": null,
+      "commits": 4,
+      "files": 4,
+      "additions": 107,
+      "deletions": 5,
       "url": "https://github.com/yhanrl16-hash/FLOWTASK/pull/224"
     },
     {
@@ -42936,10 +42962,10 @@
       "head": "feat/prioridade-editavel-no-sla-20261118",
       "headSha": "712fe866d70aed3a4223afe4a9b465b67c7f8d6a",
       "mergeCommitSha": "a268a8cada21033cc57098aeb2e8fd2bd30e8798",
-      "commits": null,
-      "files": null,
-      "additions": null,
-      "deletions": null,
+      "commits": 7,
+      "files": 6,
+      "additions": 229,
+      "deletions": 143,
       "url": "https://github.com/yhanrl16-hash/FLOWTASK/pull/223"
     },
     {
@@ -42956,10 +42982,10 @@
       "head": "fix/revisao-concluida-nao-reabrir-ao-avancar-20261118",
       "headSha": "66a8648e97ff25e2a4e71980f7780996414ef4e2",
       "mergeCommitSha": "b9dae32f0d4e937bc14c13662e33b41bcf5b4869",
-      "commits": null,
-      "files": null,
-      "additions": null,
-      "deletions": null,
+      "commits": 8,
+      "files": 6,
+      "additions": 148,
+      "deletions": 7,
       "url": "https://github.com/yhanrl16-hash/FLOWTASK/pull/222"
     },
     {
@@ -42976,10 +43002,10 @@
       "head": "fix/provisionado-nunca-negativo-20261118",
       "headSha": "c0a71635b0bc4670ed5362264d91e10fc808a202",
       "mergeCommitSha": "f8ed74b23d4de95f3b3814cf6a5cfb088649bb19",
-      "commits": null,
-      "files": null,
-      "additions": null,
-      "deletions": null,
+      "commits": 16,
+      "files": 12,
+      "additions": 66,
+      "deletions": 37,
       "url": "https://github.com/yhanrl16-hash/FLOWTASK/pull/221"
     },
     {
@@ -42996,10 +43022,10 @@
       "head": "fix/auditoria-financeira-navegacao-janelas-20261118",
       "headSha": "743dd5eebf17a7de4da4e2eaa67dc36394abb60a",
       "mergeCommitSha": "a9095ef5105fe8c368e51f3297104a5382cffb39",
-      "commits": null,
-      "files": null,
-      "additions": null,
-      "deletions": null,
+      "commits": 8,
+      "files": 7,
+      "additions": 168,
+      "deletions": 9,
       "url": "https://github.com/yhanrl16-hash/FLOWTASK/pull/220"
     },
     {
@@ -43016,10 +43042,10 @@
       "head": "feat/caminho-pendente-automatico-20261118",
       "headSha": "1d4da1f3919cb133f8cfa7baf464cff38df01155",
       "mergeCommitSha": "7a8b169a355598d8f9fd66af9ae50dbf426ea31f",
-      "commits": null,
-      "files": null,
-      "additions": null,
-      "deletions": null,
+      "commits": 18,
+      "files": 12,
+      "additions": 205,
+      "deletions": 22,
       "url": "https://github.com/yhanrl16-hash/FLOWTASK/pull/219"
     },
     {
@@ -43036,10 +43062,10 @@
       "head": "feat/prioridade-automatica-menor-prazo-20261118",
       "headSha": "54e67f11461ae76e89bfb5a2de3e46fa14e7da78",
       "mergeCommitSha": "0a22ef7693ccdb932ba6c623c132d82505a64a3b",
-      "commits": null,
-      "files": null,
-      "additions": null,
-      "deletions": null,
+      "commits": 10,
+      "files": 8,
+      "additions": 211,
+      "deletions": 51,
       "url": "https://github.com/yhanrl16-hash/FLOWTASK/pull/218"
     },
     {
@@ -43056,10 +43082,10 @@
       "head": "fix/revisao-regras-concorrentes-20261118",
       "headSha": "b785484de0ca7ab7c1bf6554c07240c326a3ae44",
       "mergeCommitSha": "20763c78ff1df99524af99bd51292c15ac0a102d",
-      "commits": null,
-      "files": null,
-      "additions": null,
-      "deletions": null,
+      "commits": 4,
+      "files": 3,
+      "additions": 176,
+      "deletions": 7,
       "url": "https://github.com/yhanrl16-hash/FLOWTASK/pull/217"
     },
     {
@@ -43076,10 +43102,10 @@
       "head": "feat/prioridade-no-cabecalho-20261118",
       "headSha": "4bbce7cfb4ee3e296bf0206f6b68da1de79327a2",
       "mergeCommitSha": "a412c783b62fedc1973077b533c6d29076383a77",
-      "commits": null,
-      "files": null,
-      "additions": null,
-      "deletions": null,
+      "commits": 2,
+      "files": 2,
+      "additions": 11,
+      "deletions": 5,
       "url": "https://github.com/yhanrl16-hash/FLOWTASK/pull/216"
     },
     {
@@ -43096,10 +43122,10 @@
       "head": "fix/zoho-mapping-persistence-20261118",
       "headSha": "18c52157d7ed9b2395c97bbba26db4a81a55659d",
       "mergeCommitSha": "0b7d847f3e0f5439d727f92371dde54bbc6814ce",
-      "commits": null,
-      "files": null,
-      "additions": null,
-      "deletions": null,
+      "commits": 5,
+      "files": 4,
+      "additions": 211,
+      "deletions": 53,
       "url": "https://github.com/yhanrl16-hash/FLOWTASK/pull/215"
     },
     {
@@ -43116,10 +43142,10 @@
       "head": "feat/zoho-link-auto-audit-20261117",
       "headSha": "659de5661796a637a9dd70e237276f5184fa7465",
       "mergeCommitSha": "9305e5bf7463949b2b917d35851de8efb4a94c81",
-      "commits": null,
-      "files": null,
-      "additions": null,
-      "deletions": null,
+      "commits": 19,
+      "files": 12,
+      "additions": 411,
+      "deletions": 95,
       "url": "https://github.com/yhanrl16-hash/FLOWTASK/pull/214"
     },
     {
@@ -43136,10 +43162,10 @@
       "head": "feat/auditoria-duplicidades-validacao-final-20261117",
       "headSha": "e1f96e02922968b7ba7a313b42b9fe748caf7795",
       "mergeCommitSha": "5928241cc42531690ab5b6cc2ec29c30940adec2",
-      "commits": null,
-      "files": null,
-      "additions": null,
-      "deletions": null,
+      "commits": 3,
+      "files": 2,
+      "additions": 2,
+      "deletions": 3,
       "url": "https://github.com/yhanrl16-hash/FLOWTASK/pull/213"
     },
     {
@@ -43156,10 +43182,10 @@
       "head": "feat/auditoria-periodica-duplicidades-20261117",
       "headSha": "d751e777fc8725dd9bde1a81362eee6ff37516b5",
       "mergeCommitSha": "0fc13e2bbd778a131803ac7afcefc8d59edcc012",
-      "commits": null,
-      "files": null,
-      "additions": null,
-      "deletions": null,
+      "commits": 7,
+      "files": 5,
+      "additions": 319,
+      "deletions": 13,
       "url": "https://github.com/yhanrl16-hash/FLOWTASK/pull/212"
     },
     {
@@ -43176,10 +43202,10 @@
       "head": "fix/detector-duplicidade-obra-divergente-20261117",
       "headSha": "280408c3c8cd678ac619dccb33d2bc48391d8786",
       "mergeCommitSha": "9fc92a663789e39b674598e484305a480f2071b0",
-      "commits": null,
-      "files": null,
-      "additions": null,
-      "deletions": null,
+      "commits": 4,
+      "files": 4,
+      "additions": 75,
+      "deletions": 12,
       "url": "https://github.com/yhanrl16-hash/FLOWTASK/pull/211"
     },
     {
@@ -43196,10 +43222,10 @@
       "head": "feat/duplicate-preserve-operational-history-20261117",
       "headSha": "216fdd1088790fc11859433de9a20c529763ae8c",
       "mergeCommitSha": "262349c12cf73e0dbc1f75c0801102707e1eec2c",
-      "commits": null,
-      "files": null,
-      "additions": null,
-      "deletions": null,
+      "commits": 8,
+      "files": 5,
+      "additions": 339,
+      "deletions": 7,
       "url": "https://github.com/yhanrl16-hash/FLOWTASK/pull/210"
     },
     {
@@ -43216,10 +43242,10 @@
       "head": "fix/duplicate-scores-regression-contracts-20261117",
       "headSha": "c923207e067d16a8753a873ed480037f0b7583e3",
       "mergeCommitSha": "e706fd4c7109c6db84c571a719ee514e5617b3ad",
-      "commits": null,
-      "files": null,
-      "additions": null,
-      "deletions": null,
+      "commits": 2,
+      "files": 2,
+      "additions": 7,
+      "deletions": 3,
       "url": "https://github.com/yhanrl16-hash/FLOWTASK/pull/209"
     },
     {
@@ -43236,10 +43262,10 @@
       "head": "feat/scored-duplicates-after-csv-20261117",
       "headSha": "1e344826e43ce7971af4532917f346cf9c2ee2a4",
       "mergeCommitSha": "4ee6ea539eeaccc16b319b68efdc26ab1ac8628c",
-      "commits": null,
-      "files": null,
-      "additions": null,
-      "deletions": null,
+      "commits": 9,
+      "files": 9,
+      "additions": 328,
+      "deletions": 86,
       "url": "https://github.com/yhanrl16-hash/FLOWTASK/pull/208"
     },
     {
@@ -43256,10 +43282,10 @@
       "head": "fix/csv-use-stage-column-per-row-20261117",
       "headSha": "5f3df786bc5fdd64aef181645d955d948cb27a2f",
       "mergeCommitSha": "757e57eeb83fa8c99a6d81c03f2692c5c020b30d",
-      "commits": null,
-      "files": null,
-      "additions": null,
-      "deletions": null,
+      "commits": 10,
+      "files": 8,
+      "additions": 251,
+      "deletions": 19,
       "url": "https://github.com/yhanrl16-hash/FLOWTASK/pull/207"
     },
     {
@@ -43276,10 +43302,10 @@
       "head": "fix/shared-sla-across-process-tabs-20261117",
       "headSha": "605d379e26d239e6d2837ba23fd029e20bad5498",
       "mergeCommitSha": "1edac570d40a3c5b369535c00e65e6af75ca86fd",
-      "commits": null,
-      "files": null,
-      "additions": null,
-      "deletions": null,
+      "commits": 3,
+      "files": 3,
+      "additions": 90,
+      "deletions": 25,
       "url": "https://github.com/yhanrl16-hash/FLOWTASK/pull/206"
     },
     {
@@ -43296,10 +43322,10 @@
       "head": "fix/compact-automatic-notes-masonry-20261117",
       "headSha": "0b7d418b8b85f9c85ab5a26787bb6396cf1e59b3",
       "mergeCommitSha": "cc313b5972a66d4203c6a8977ed959ffa1e9b996",
-      "commits": null,
-      "files": null,
-      "additions": null,
-      "deletions": null,
+      "commits": 4,
+      "files": 3,
+      "additions": 59,
+      "deletions": 26,
       "url": "https://github.com/yhanrl16-hash/FLOWTASK/pull/205"
     },
     {
@@ -43316,10 +43342,10 @@
       "head": "feat/automatic-locked-approval-notes-20261117",
       "headSha": "0dcbb10e55ce684fb0b9c88268fd46cb6874b7e7",
       "mergeCommitSha": "502ed8bbd6c9391c666cb9dc8652ad2f84a7ad22",
-      "commits": null,
-      "files": null,
-      "additions": null,
-      "deletions": null,
+      "commits": 12,
+      "files": 10,
+      "additions": 256,
+      "deletions": 19,
       "url": "https://github.com/yhanrl16-hash/FLOWTASK/pull/204"
     },
     {
@@ -43336,10 +43362,10 @@
       "head": "feat/approval-process-summary-numbering-20261117",
       "headSha": "e21e21ca117e9d31eacebf903b8fbb519cd84cbb",
       "mergeCommitSha": "d1758070d8c7dc5e679bb665c8667e0516587ca3",
-      "commits": null,
-      "files": null,
-      "additions": null,
-      "deletions": null,
+      "commits": 5,
+      "files": 3,
+      "additions": 9,
+      "deletions": 2,
       "url": "https://github.com/yhanrl16-hash/FLOWTASK/pull/203"
     },
     {
@@ -43356,10 +43382,10 @@
       "head": "feat/review-individual-waivers-no-rules-section-20261117",
       "headSha": "415cb7cc2854f1b1a2e18f4792dd540f784077ae",
       "mergeCommitSha": "5d5a964cf50f0b435b028eadd2200a40ac210884",
-      "commits": null,
-      "files": null,
-      "additions": null,
-      "deletions": null,
+      "commits": 10,
+      "files": 6,
+      "additions": 232,
+      "deletions": 424,
       "url": "https://github.com/yhanrl16-hash/FLOWTASK/pull/202"
     },
     {
@@ -43376,10 +43402,10 @@
       "head": "fix/official-costs-match-second-allocation-20261117",
       "headSha": "68b65a1773f6ede47f60afd8834f3574d5edf679",
       "mergeCommitSha": "6d4a8477f87ba37fc9bfc2bb4c03ce93dc8cb1ea",
-      "commits": null,
-      "files": null,
-      "additions": null,
-      "deletions": null,
+      "commits": 3,
+      "files": 3,
+      "additions": 83,
+      "deletions": 17,
       "url": "https://github.com/yhanrl16-hash/FLOWTASK/pull/201"
     },
     {
@@ -43396,10 +43422,10 @@
       "head": "feat/review-document-inline-checks-20261117",
       "headSha": "28cc13c4c01b19211fd1c9a5ddceb4e99457907a",
       "mergeCommitSha": "67e8f4d013b24c84f7f3b2282e14a2a945f41d18",
-      "commits": null,
-      "files": null,
-      "additions": null,
-      "deletions": null,
+      "commits": 3,
+      "files": 3,
+      "additions": 144,
+      "deletions": 12,
       "url": "https://github.com/yhanrl16-hash/FLOWTASK/pull/200"
     },
     {
@@ -43416,10 +43442,10 @@
       "head": "fix/centralize-global-status-banners-20261117",
       "headSha": "bf4721a924b3363a178c3eccd21029ac33a68d42",
       "mergeCommitSha": "15e8c78a4109dddb2f8cb16e9d8a3fde51c3b5f6",
-      "commits": null,
-      "files": null,
-      "additions": null,
-      "deletions": null,
+      "commits": 11,
+      "files": 7,
+      "additions": 294,
+      "deletions": 23,
       "url": "https://github.com/yhanrl16-hash/FLOWTASK/pull/199"
     },
     {
@@ -43436,10 +43462,10 @@
       "head": "fix/process-header-notification-center-20261117",
       "headSha": "27e6e52e36ccb271c346ad3eaaefd5a7ff69d5dd",
       "mergeCommitSha": "ef554d87a9e748236befcbda811597192fb84b3d",
-      "commits": null,
-      "files": null,
-      "additions": null,
-      "deletions": null,
+      "commits": 22,
+      "files": 15,
+      "additions": 446,
+      "deletions": 126,
       "url": "https://github.com/yhanrl16-hash/FLOWTASK/pull/198"
     },
     {
@@ -43456,10 +43482,10 @@
       "head": "fix/vistoria-contraste-20261117",
       "headSha": "e0afab5d7db51021c5d4c178c57befcd0116ce0a",
       "mergeCommitSha": "51cbbebfb6a7a632b6038b77f8c26c17f200eba1",
-      "commits": null,
-      "files": null,
-      "additions": null,
-      "deletions": null,
+      "commits": 3,
+      "files": 3,
+      "additions": 79,
+      "deletions": 5,
       "url": "https://github.com/yhanrl16-hash/FLOWTASK/pull/197"
     },
     {
@@ -43476,10 +43502,10 @@
       "head": "fix/notes-print-remove-blank-pages",
       "headSha": "160c25ba04d229b9cc1163d580a32c4fd5a8600c",
       "mergeCommitSha": "89654e2a1059ec3c53affe872e4bb9c688ba4bfc",
-      "commits": null,
-      "files": null,
-      "additions": null,
-      "deletions": null,
+      "commits": 2,
+      "files": 2,
+      "additions": 61,
+      "deletions": 8,
       "url": "https://github.com/yhanrl16-hash/FLOWTASK/pull/196"
     },
     {
@@ -43496,10 +43522,10 @@
       "head": "fix/official-iptu-match-first-installment",
       "headSha": "de5906a445776fc64be2bf00792ede73c2a0231f",
       "mergeCommitSha": "39c8557e04484409327da1b6e81707627f8f30c9",
-      "commits": null,
-      "files": null,
-      "additions": null,
-      "deletions": null,
+      "commits": 4,
+      "files": 3,
+      "additions": 79,
+      "deletions": 6,
       "url": "https://github.com/yhanrl16-hash/FLOWTASK/pull/195"
     },
     {
@@ -43516,10 +43542,10 @@
       "head": "fix/hide-globe-only-dashboard-header",
       "headSha": "5b6eb88fe4f909b955aded437be31d0bce3ff3ce",
       "mergeCommitSha": "497751269f35f9a3035b24aca435013ca3e55211",
-      "commits": null,
-      "files": null,
-      "additions": null,
-      "deletions": null,
+      "commits": 4,
+      "files": 4,
+      "additions": 14,
+      "deletions": 8,
       "url": "https://github.com/yhanrl16-hash/FLOWTASK/pull/194"
     },
     {
@@ -43536,10 +43562,10 @@
       "head": "fix/comment-generator-models-test-validation",
       "headSha": "ac313f52e36b2f6ddd99c64750a5d83ea40309fd",
       "mergeCommitSha": "5cb9ed2e1a33a43ea60f6e9bfebf813017958da3",
-      "commits": null,
-      "files": null,
-      "additions": null,
-      "deletions": null,
+      "commits": 4,
+      "files": 3,
+      "additions": 9,
+      "deletions": 9,
       "url": "https://github.com/yhanrl16-hash/FLOWTASK/pull/193"
     },
     {
@@ -43556,10 +43582,10 @@
       "head": "feat/align-comment-generator-to-financial-models-and-official",
       "headSha": "03e91b48b51fa9e90cb20855454e3665b43efe25",
       "mergeCommitSha": "6ea2354950c8bb70f1e410f06f27a1fcb297695c",
-      "commits": null,
-      "files": null,
-      "additions": null,
-      "deletions": null,
+      "commits": 7,
+      "files": 4,
+      "additions": 206,
+      "deletions": 67,
       "url": "https://github.com/yhanrl16-hash/FLOWTASK/pull/192"
     },
     {
@@ -43576,10 +43602,10 @@
       "head": "fix/restore-centered-ambient-globe-with-occlusion",
       "headSha": "4d06c4bb2c7d954c0213d0a8b2c346516a01da07",
       "mergeCommitSha": "37f830ed70c89d2a9941ceb153842f36671b7603",
-      "commits": null,
-      "files": null,
-      "additions": null,
-      "deletions": null,
+      "commits": 9,
+      "files": 4,
+      "additions": 91,
+      "deletions": 5,
       "url": "https://github.com/yhanrl16-hash/FLOWTASK/pull/191"
     },
     {
@@ -43596,10 +43622,10 @@
       "head": "fix/hologram-header-regression-test",
       "headSha": "c1038212943c88b99b990037f44e44967ba7a322",
       "mergeCommitSha": "9c56e318d0e75822ba1cf9de0307b3d2125b5f17",
-      "commits": null,
-      "files": null,
-      "additions": null,
-      "deletions": null,
+      "commits": 1,
+      "files": 1,
+      "additions": 20,
+      "deletions": 15,
       "url": "https://github.com/yhanrl16-hash/FLOWTASK/pull/190"
     },
     {
@@ -43616,10 +43642,10 @@
       "head": "fix/globe-visible-only-in-window-headers",
       "headSha": "fad900327214351141a1b62a584656ac783ac274",
       "mergeCommitSha": "57e1fd1500fa3b5f37a4f8ff5f92c24aec968d4c",
-      "commits": null,
-      "files": null,
-      "additions": null,
-      "deletions": null,
+      "commits": 18,
+      "files": 15,
+      "additions": 118,
+      "deletions": 105,
       "url": "https://github.com/yhanrl16-hash/FLOWTASK/pull/189"
     },
     {
@@ -43636,10 +43662,10 @@
       "head": "fix/firestore-merge-pendings-by-id",
       "headSha": "c7746987559d9e8554735ffcab998f315051ae97",
       "mergeCommitSha": "d8e3a2af864668be35f888abb97503ef93f6fed6",
-      "commits": null,
-      "files": null,
-      "additions": null,
-      "deletions": null,
+      "commits": 6,
+      "files": 4,
+      "additions": 185,
+      "deletions": 4,
       "url": "https://github.com/yhanrl16-hash/FLOWTASK/pull/188"
     },
     {
@@ -43656,10 +43682,10 @@
       "head": "feat/holographic-globe-in-all-windows",
       "headSha": "b20723f0d8914bde5052a8542304c8e04d538982",
       "mergeCommitSha": "3a1ee60d5665dcf9281a3a3e77516390b0856ebe",
-      "commits": null,
-      "files": null,
-      "additions": null,
-      "deletions": null,
+      "commits": 13,
+      "files": 13,
+      "additions": 162,
+      "deletions": 14,
       "url": "https://github.com/yhanrl16-hash/FLOWTASK/pull/187"
     },
     {
@@ -43676,10 +43702,10 @@
       "head": "feat/archive-process-text-summary",
       "headSha": "5cb6513e1a61514b22e56ebcf849eca0335acace",
       "mergeCommitSha": "4e40e9d0d0e4f7b87d2f650c370a52d6fd270d68",
-      "commits": null,
-      "files": null,
-      "additions": null,
-      "deletions": null,
+      "commits": 7,
+      "files": 6,
+      "additions": 141,
+      "deletions": 16,
       "url": "https://github.com/yhanrl16-hash/FLOWTASK/pull/186"
     },
     {
@@ -43696,10 +43722,10 @@
       "head": "fix/dashboard-move-toggle-in-settings-20261116",
       "headSha": "5878e46e131a6473e697e6f213cbd800e5bc3556",
       "mergeCommitSha": "f4282a573f77f79f76efd709e273ef8baaafcc4e",
-      "commits": null,
-      "files": null,
-      "additions": null,
-      "deletions": null,
+      "commits": 4,
+      "files": 4,
+      "additions": 56,
+      "deletions": 7,
       "url": "https://github.com/yhanrl16-hash/FLOWTASK/pull/185"
     },
     {
@@ -43716,10 +43742,10 @@
       "head": "fix/dashboard-snap-grid-arrows-20261116",
       "headSha": "90d883871bd1f435d05c292f446faa0c65da1699",
       "mergeCommitSha": "868856dbe588dfecbd20551157dad5dcf079d4ff",
-      "commits": null,
-      "files": null,
-      "additions": null,
-      "deletions": null,
+      "commits": 4,
+      "files": 4,
+      "additions": 175,
+      "deletions": 173,
       "url": "https://github.com/yhanrl16-hash/FLOWTASK/pull/184"
     },
     {
@@ -43736,10 +43762,10 @@
       "head": "feat/dashboard-operational-widgets-20261116",
       "headSha": "23e90948fdc1260a7ac755938f2b93d1f7e4b524",
       "mergeCommitSha": "556dcb376599417be636fa61a41cab7a6f344c4d",
-      "commits": null,
-      "files": null,
-      "additions": null,
-      "deletions": null,
+      "commits": 13,
+      "files": 7,
+      "additions": 374,
+      "deletions": 61,
       "url": "https://github.com/yhanrl16-hash/FLOWTASK/pull/183"
     },
     {
@@ -43756,10 +43782,10 @@
       "head": "feat/dashboard-operational-widgets-20261116",
       "headSha": "cb5423991c020b0e597ecec915611bbaa1667146",
       "mergeCommitSha": "433555be0b248c24ced176f90bbc11fdbcb102dd",
-      "commits": null,
-      "files": null,
-      "additions": null,
-      "deletions": null,
+      "commits": 3,
+      "files": 2,
+      "additions": 62,
+      "deletions": 4,
       "url": "https://github.com/yhanrl16-hash/FLOWTASK/pull/182"
     },
     {
@@ -43776,10 +43802,10 @@
       "head": "feat/assignees-per-function-by-distrato-category",
       "headSha": "05ed66e3fc2172f749d2d88c03b899849a5376af",
       "mergeCommitSha": "5cbf57db264d97ec2512525b48b622681d6abca6",
-      "commits": null,
-      "files": null,
-      "additions": null,
-      "deletions": null,
+      "commits": 10,
+      "files": 10,
+      "additions": 256,
+      "deletions": 40,
       "url": "https://github.com/yhanrl16-hash/FLOWTASK/pull/181"
     },
     {
@@ -43796,10 +43822,10 @@
       "head": "fix/stage-retry-pending-firestore-inline-note-click",
       "headSha": "3fac5867eabe3e0a621759110337e62ca87fdad7",
       "mergeCommitSha": "066aed5962d60e6eb3c6f28d8bee84b3c97fcf92",
-      "commits": null,
-      "files": null,
-      "additions": null,
-      "deletions": null,
+      "commits": 6,
+      "files": 5,
+      "additions": 102,
+      "deletions": 12,
       "url": "https://github.com/yhanrl16-hash/FLOWTASK/pull/180"
     },
     {
@@ -43816,10 +43842,10 @@
       "head": "fix/review-only-saved-pendings-capys-last",
       "headSha": "1858522ddf489023733782076e5aad6b90e05389",
       "mergeCommitSha": "f455d523b1681339f21162eea3fe1bf662a80a8c",
-      "commits": null,
-      "files": null,
-      "additions": null,
-      "deletions": null,
+      "commits": 8,
+      "files": 7,
+      "additions": 98,
+      "deletions": 13,
       "url": "https://github.com/yhanrl16-hash/FLOWTASK/pull/179"
     },
     {
@@ -43836,10 +43862,10 @@
       "head": "fix/bidirectional-review-pending-resolution",
       "headSha": "1c8129bae3c9fea705ce1bb7f745f345b9963f6d",
       "mergeCommitSha": "bba0cecf830963af40ee306243253d4fb0d249a5",
-      "commits": null,
-      "files": null,
-      "additions": null,
-      "deletions": null,
+      "commits": 10,
+      "files": 5,
+      "additions": 207,
+      "deletions": 32,
       "url": "https://github.com/yhanrl16-hash/FLOWTASK/pull/178"
     },
     {
@@ -43856,10 +43882,10 @@
       "head": "feat/review-pendings-single-summary-pencil",
       "headSha": "f5e87a7616f247386612b8761d3d828352d26692",
       "mergeCommitSha": "f4db2c885439794a7d17952beea4cc4e7fa1733c",
-      "commits": null,
-      "files": null,
-      "additions": null,
-      "deletions": null,
+      "commits": 10,
+      "files": 6,
+      "additions": 270,
+      "deletions": 62,
       "url": "https://github.com/yhanrl16-hash/FLOWTASK/pull/177"
     },
     {
@@ -43876,10 +43902,10 @@
       "head": "feat/edit-process-comments",
       "headSha": "fe2b0667c941295a000dd6c71052673ade0d7664",
       "mergeCommitSha": "df8e1eff650b1fd5735dc428bc121fc687219db9",
-      "commits": null,
-      "files": null,
-      "additions": null,
-      "deletions": null,
+      "commits": 11,
+      "files": 8,
+      "additions": 335,
+      "deletions": 14,
       "url": "https://github.com/yhanrl16-hash/FLOWTASK/pull/176"
     },
     {
@@ -43896,10 +43922,10 @@
       "head": "feat/priority-order-process-summary-fields",
       "headSha": "fbbddbf2da6e1ff5fa2858212fa638340fd5aff3",
       "mergeCommitSha": "30c86a3698bf89525750c2916e00b26b8695d15d",
-      "commits": null,
-      "files": null,
-      "additions": null,
-      "deletions": null,
+      "commits": 3,
+      "files": 3,
+      "additions": 129,
+      "deletions": 3,
       "url": "https://github.com/yhanrl16-hash/FLOWTASK/pull/175"
     },
     {
@@ -43916,10 +43942,10 @@
       "head": "fix/dashboard-order-and-ci-tests",
       "headSha": "e631f3275543a2a30f107ef3dc587b2730b72bac",
       "mergeCommitSha": "e9f30b1f119ac0b6592d0fdba9abe380d0f8a7ef",
-      "commits": null,
-      "files": null,
-      "additions": null,
-      "deletions": null,
+      "commits": 33,
+      "files": 22,
+      "additions": 195,
+      "deletions": 130,
       "url": "https://github.com/yhanrl16-hash/FLOWTASK/pull/174"
     },
     {
@@ -43936,10 +43962,10 @@
       "head": "fix/deduplicate-imported-process-fields",
       "headSha": "bd8443ac57f6f8883091c8f62eb3a064321277b8",
       "mergeCommitSha": "0610732d66aec0f8945ff303feeec81ecdd9ed1d",
-      "commits": null,
-      "files": null,
-      "additions": null,
-      "deletions": null,
+      "commits": 24,
+      "files": 7,
+      "additions": 200,
+      "deletions": 16,
       "url": "https://github.com/yhanrl16-hash/FLOWTASK/pull/173"
     },
     {
@@ -43956,10 +43982,10 @@
       "head": "fix/settings-gear-inline-editors",
       "headSha": "dbad3a6e1af9fb670fbbb13aa1631f968e6d9c7d",
       "mergeCommitSha": "071427218135af5915912f7ff38a8c14132d6801",
-      "commits": null,
-      "files": null,
-      "additions": null,
-      "deletions": null,
+      "commits": 7,
+      "files": 6,
+      "additions": 234,
+      "deletions": 97,
       "url": "https://github.com/yhanrl16-hash/FLOWTASK/pull/172"
     },
     {
@@ -43976,10 +44002,10 @@
       "head": "fix/unilateral-single-canonical-category",
       "headSha": "3018715759357916189d8b693f1604ff5aa63161",
       "mergeCommitSha": "af6e6ad11bcf425b78473df91f08bcc8264d1b6d",
-      "commits": null,
-      "files": null,
-      "additions": null,
-      "deletions": null,
+      "commits": 4,
+      "files": 4,
+      "additions": 62,
+      "deletions": 35,
       "url": "https://github.com/yhanrl16-hash/FLOWTASK/pull/171"
     },
     {
@@ -43996,10 +44022,10 @@
       "head": "fix/process-table-glassy-legible-text",
       "headSha": "6f034f131d60dbd90af21f8b1e2e9d37f925c8ad",
       "mergeCommitSha": "3fa8d822a7bf5296d93a035cb4202a5ee3577eda",
-      "commits": null,
-      "files": null,
-      "additions": null,
-      "deletions": null,
+      "commits": 4,
+      "files": 3,
+      "additions": 93,
+      "deletions": 0,
       "url": "https://github.com/yhanrl16-hash/FLOWTASK/pull/170"
     },
     {
@@ -44016,10 +44042,10 @@
       "head": "feat/app-background-holographic-globe",
       "headSha": "0e1ab944a16691846ee2efe97b35ab19ee7fa7e5",
       "mergeCommitSha": "2bf35a35ac5b827526c0d18685f448426a8bcfdf",
-      "commits": null,
-      "files": null,
-      "additions": null,
-      "deletions": null,
+      "commits": 4,
+      "files": 4,
+      "additions": 82,
+      "deletions": 1,
       "url": "https://github.com/yhanrl16-hash/FLOWTASK/pull/169"
     },
     {
@@ -44036,10 +44062,10 @@
       "head": "feat/contextual-settings-gear-by-tab",
       "headSha": "cf94c8e218b438734b7dfd9ee1006b89d21dbba2",
       "mergeCommitSha": "d5d70b7b08c1c310ebc14a6eaa433045ab7c6be8",
-      "commits": null,
-      "files": null,
-      "additions": null,
-      "deletions": null,
+      "commits": 5,
+      "files": 5,
+      "additions": 160,
+      "deletions": 13,
       "url": "https://github.com/yhanrl16-hash/FLOWTASK/pull/168"
     },
     {
@@ -44056,10 +44082,10 @@
       "head": "fix/login-panel-right-glass-spacing",
       "headSha": "f15ba96dd47ab0baa035e4a7b724eddc33bdb69c",
       "mergeCommitSha": "97d5b34da082f277291477f6dba8ee0f33f15401",
-      "commits": null,
-      "files": null,
-      "additions": null,
-      "deletions": null,
+      "commits": 4,
+      "files": 4,
+      "additions": 63,
+      "deletions": 11,
       "url": "https://github.com/yhanrl16-hash/FLOWTASK/pull/167"
     },
     {
@@ -44076,10 +44102,10 @@
       "head": "revert-165-feat/login-crystal-future-preserve-hologram",
       "headSha": "4073d017738a6e38452cb597e17c7d1b45e21c98",
       "mergeCommitSha": "0f7c6ce0e5f5362bfc6f2b49d8b8612d62f66315",
-      "commits": null,
-      "files": null,
-      "additions": null,
-      "deletions": null,
+      "commits": 1,
+      "files": 4,
+      "additions": 3,
+      "deletions": 122,
       "url": "https://github.com/yhanrl16-hash/FLOWTASK/pull/166"
     },
     {
@@ -44096,10 +44122,10 @@
       "head": "feat/login-crystal-future-preserve-hologram",
       "headSha": "a190563e40ad8da756d3d9be89d4578c797f28f0",
       "mergeCommitSha": "f582a97500c96ba64292547c4d146549311fc338",
-      "commits": null,
-      "files": null,
-      "additions": null,
-      "deletions": null,
+      "commits": 4,
+      "files": 4,
+      "additions": 122,
+      "deletions": 3,
       "url": "https://github.com/yhanrl16-hash/FLOWTASK/pull/165"
     },
     {
@@ -44116,10 +44142,10 @@
       "head": "fix/login-hologram-increase-size",
       "headSha": "a77179a699ecb81205a88d2f69f2f9deee72e08c",
       "mergeCommitSha": "ed7d44d98406d58c7f9488a85c5872f45a88cb24",
-      "commits": null,
-      "files": null,
-      "additions": null,
-      "deletions": null,
+      "commits": 3,
+      "files": 3,
+      "additions": 13,
+      "deletions": 2,
       "url": "https://github.com/yhanrl16-hash/FLOWTASK/pull/164"
     },
     {
@@ -44136,10 +44162,10 @@
       "head": "fix/login-hologram-transparent-environment",
       "headSha": "59ce4320249a2acbdf161185ad92a1d85e17dbe1",
       "mergeCommitSha": "fa4a4510bc961675d20b07ebc737a8b1ec3f2eb6",
-      "commits": null,
-      "files": null,
-      "additions": null,
-      "deletions": null,
+      "commits": 9,
+      "files": 6,
+      "additions": 70,
+      "deletions": 5,
       "url": "https://github.com/yhanrl16-hash/FLOWTASK/pull/163"
     },
     {
@@ -44156,10 +44182,10 @@
       "head": "feat/login-globo-rede-neural-video",
       "headSha": "02c287b1d281263332c4893751b872e5ed1a7d98",
       "mergeCommitSha": "b37ce4e352e9259fff1e1fca6899cd2e871c8b96",
-      "commits": null,
-      "files": null,
-      "additions": null,
-      "deletions": null,
+      "commits": 7,
+      "files": 5,
+      "additions": 213,
+      "deletions": 2,
       "url": "https://github.com/yhanrl16-hash/FLOWTASK/pull/162"
     },
     {
@@ -44176,10 +44202,10 @@
       "head": "fix/notes-dense-mosaic-44a1344",
       "headSha": "fcb605fbb8f4d3a30e0920eae0d7a8d32235159e",
       "mergeCommitSha": "7a6eef93a0d6fea6b581ff00978733137d7a6d00",
-      "commits": null,
-      "files": null,
-      "additions": null,
-      "deletions": null,
+      "commits": 1,
+      "files": 4,
+      "additions": 46,
+      "deletions": 30,
       "url": "https://github.com/yhanrl16-hash/FLOWTASK/pull/161"
     },
     {
@@ -44196,10 +44222,10 @@
       "head": "fix/note-visibility-contrast-63e1dbc",
       "headSha": "05ebbb23f13bb41557d86d6ab15613e33039601c",
       "mergeCommitSha": "9581e34795734b38e3b07556ece7816a65412fa2",
-      "commits": null,
-      "files": null,
-      "additions": null,
-      "deletions": null,
+      "commits": 1,
+      "files": 2,
+      "additions": 2,
+      "deletions": 2,
       "url": "https://github.com/yhanrl16-hash/FLOWTASK/pull/160"
     },
     {
@@ -44216,10 +44242,10 @@
       "head": "fix/financial-types-after-reconciliation",
       "headSha": "5ae2d31bdf23bd5515ee534ceaf7c6e031eb4429",
       "mergeCommitSha": "e6bb635e0d14e0702d402af372598e17694bffa2",
-      "commits": null,
-      "files": null,
-      "additions": null,
-      "deletions": null,
+      "commits": 1,
+      "files": 2,
+      "additions": 2,
+      "deletions": 2,
       "url": "https://github.com/yhanrl16-hash/FLOWTASK/pull/159"
     },
     {
@@ -44236,10 +44262,10 @@
       "head": "fix/notes-column-continuation-306f922",
       "headSha": "3a5194368ac69747504de837774349e3369d0190",
       "mergeCommitSha": "44a134447837d4378c9ba516455d480d75d3f948",
-      "commits": null,
-      "files": null,
-      "additions": null,
-      "deletions": null,
+      "commits": 6,
+      "files": 4,
+      "additions": 43,
+      "deletions": 6,
       "url": "https://github.com/yhanrl16-hash/FLOWTASK/pull/158"
     },
     {
@@ -44256,10 +44282,10 @@
       "head": "fix/refund-cost-reconciliation-306f922",
       "headSha": "73061f7db73494bf45e467dca00c2d0771570a48",
       "mergeCommitSha": "3dfba031ad4e635c4ea8ab326dfeaf695f47b51b",
-      "commits": null,
-      "files": null,
-      "additions": null,
-      "deletions": null,
+      "commits": 12,
+      "files": 7,
+      "additions": 58,
+      "deletions": 9,
       "url": "https://github.com/yhanrl16-hash/FLOWTASK/pull/157"
     },
     {
@@ -44276,10 +44302,10 @@
       "head": "feat/individual-note-visibility-306f922",
       "headSha": "c3f11466090036a3b0a3160a22ebe9e5a8aefed9",
       "mergeCommitSha": "63e1dbcc369ec0cd4c31699c743e36a5689ba8a2",
-      "commits": null,
-      "files": null,
-      "additions": null,
-      "deletions": null,
+      "commits": 8,
+      "files": 7,
+      "additions": 164,
+      "deletions": 79,
       "url": "https://github.com/yhanrl16-hash/FLOWTASK/pull/156"
     },
     {
@@ -44296,10 +44322,10 @@
       "head": "fix/stage-transition-unrelated-sync-error",
       "headSha": "e5cd25177d9568f33f4db677151c3dcd01672e62",
       "mergeCommitSha": "203f93595edcdf20d2a096274c990b9c8da2062e",
-      "commits": null,
-      "files": null,
-      "additions": null,
-      "deletions": null,
+      "commits": 2,
+      "files": 2,
+      "additions": 14,
+      "deletions": 8,
       "url": "https://github.com/yhanrl16-hash/FLOWTASK/pull/155"
     },
     {
@@ -44316,10 +44342,10 @@
       "head": "fix/stage-transition-retry-0023b802",
       "headSha": "349b1b56dfc3ca8d486188c4c9ff398acd7f9407",
       "mergeCommitSha": "306f922101fd50949be3ac96e5edf6081895d644",
-      "commits": null,
-      "files": null,
-      "additions": null,
-      "deletions": null,
+      "commits": 9,
+      "files": 9,
+      "additions": 70,
+      "deletions": 20,
       "url": "https://github.com/yhanrl16-hash/FLOWTASK/pull/154"
     },
     {
@@ -44336,10 +44362,10 @@
       "head": "feat/custom-fields-inline-edit-20261114",
       "headSha": "6a274f3327d3d534ca37bde8394026f158122d7a",
       "mergeCommitSha": "0023b802957fb99a430552856b90d169dfb918af",
-      "commits": null,
-      "files": null,
-      "additions": null,
-      "deletions": null,
+      "commits": 7,
+      "files": 6,
+      "additions": 135,
+      "deletions": 12,
       "url": "https://github.com/yhanrl16-hash/FLOWTASK/pull/153"
     },
     {
@@ -44356,10 +44382,10 @@
       "head": "fix/notes-mosaic-packed-frame-20261114",
       "headSha": "39fed57f3e4d210c7f8da67309945711192c94d0",
       "mergeCommitSha": "d500927fa05ac8f55f04c5c0426356e925f6133d",
-      "commits": null,
-      "files": null,
-      "additions": null,
-      "deletions": null,
+      "commits": 4,
+      "files": 4,
+      "additions": 34,
+      "deletions": 9,
       "url": "https://github.com/yhanrl16-hash/FLOWTASK/pull/152"
     },
     {
@@ -44376,10 +44402,10 @@
       "head": "feat/process-diagnostic-log-20261114",
       "headSha": "10d6d2ce8c40a46108b12098873dccbd86a898e0",
       "mergeCommitSha": "2bfff57c98900ef08c846316899db739e3414e1e",
-      "commits": null,
-      "files": null,
-      "additions": null,
-      "deletions": null,
+      "commits": 7,
+      "files": 4,
+      "additions": 220,
+      "deletions": 0,
       "url": "https://github.com/yhanrl16-hash/FLOWTASK/pull/151"
     },
     {
@@ -44396,10 +44422,10 @@
       "head": "fix/client-card-pencil-current-main-20261114",
       "headSha": "88f025198c2693f883fe6018d1a5e0efcf695b7b",
       "mergeCommitSha": "137198af7f8174efa904eb838cdf7716a1176ee0",
-      "commits": null,
-      "files": null,
-      "additions": null,
-      "deletions": null,
+      "commits": 3,
+      "files": 3,
+      "additions": 36,
+      "deletions": 4,
       "url": "https://github.com/yhanrl16-hash/FLOWTASK/pull/150"
     },
     {
@@ -44416,10 +44442,10 @@
       "head": "feat/process-list-settings-name-restore-20261114",
       "headSha": "d8862ad42f556eef21c770a572deb569125ac5c9",
       "mergeCommitSha": "30cd3f9d70530de6d7c957be331793ac74cf56ce",
-      "commits": null,
-      "files": null,
-      "additions": null,
-      "deletions": null,
+      "commits": 6,
+      "files": 5,
+      "additions": 207,
+      "deletions": 6,
       "url": "https://github.com/yhanrl16-hash/FLOWTASK/pull/149"
     },
     {
@@ -44436,10 +44462,10 @@
       "head": "fix/process-company-sync-detail-20261114",
       "headSha": "ad3dc67f4ebb94bf08c477ff2513d823eadaf8aa",
       "mergeCommitSha": "79d9b96e905797f5184a1859fdbb6f2c545a826a",
-      "commits": null,
-      "files": null,
-      "additions": null,
-      "deletions": null,
+      "commits": 8,
+      "files": 5,
+      "additions": 70,
+      "deletions": 5,
       "url": "https://github.com/yhanrl16-hash/FLOWTASK/pull/148"
     },
     {
@@ -44456,10 +44482,10 @@
       "head": "fix/client-cards-pencil-edit-20261114",
       "headSha": "cbc7ef2ff8617b76eeb0cec4eb5411d37a2e4983",
       "mergeCommitSha": "",
-      "commits": null,
-      "files": null,
-      "additions": null,
-      "deletions": null,
+      "commits": 4,
+      "files": 3,
+      "additions": 38,
+      "deletions": 4,
       "url": "https://github.com/yhanrl16-hash/FLOWTASK/pull/147"
     },
     {
@@ -44476,10 +44502,10 @@
       "head": "feat/process-duplicate-review-20261114",
       "headSha": "e61264038fcd5caa1098063fb9564d4eb4cea014",
       "mergeCommitSha": "cf7944e985d2d52dbb0ed17eae815c4a98bee1f7",
-      "commits": null,
-      "files": null,
-      "additions": null,
-      "deletions": null,
+      "commits": 7,
+      "files": 7,
+      "additions": 158,
+      "deletions": 3,
       "url": "https://github.com/yhanrl16-hash/FLOWTASK/pull/146"
     },
     {
@@ -44496,10 +44522,10 @@
       "head": "fix/flowtask-white-screen-fallback-20261114",
       "headSha": "05c130b85c35f7952c15d48c22d3d0c9b597c266",
       "mergeCommitSha": "e276e166ed2fccc79988f04471c1717d3ee8c00b",
-      "commits": null,
-      "files": null,
-      "additions": null,
-      "deletions": null,
+      "commits": 4,
+      "files": 4,
+      "additions": 48,
+      "deletions": 1,
       "url": "https://github.com/yhanrl16-hash/FLOWTASK/pull/145"
     },
     {
@@ -44516,10 +44542,10 @@
       "head": "fix/approval-summary-ts2355-20261114",
       "headSha": "44ac39b716963295a8f178fec51a95f85595f8a8",
       "mergeCommitSha": "34790488e2fcc57f9b1c7ae3d85a2625fb7400a5",
-      "commits": null,
-      "files": null,
-      "additions": null,
-      "deletions": null,
+      "commits": 2,
+      "files": 2,
+      "additions": 4,
+      "deletions": 2,
       "url": "https://github.com/yhanrl16-hash/FLOWTASK/pull/144"
     },
     {
@@ -44536,10 +44562,10 @@
       "head": "fix/csv-prevent-repeat-obra-venda-20261114",
       "headSha": "7b33f52e9df82af30020a108e189db864ce14cf3",
       "mergeCommitSha": "1bd3942a981cebf447067a8cbb4b808c504da955",
-      "commits": null,
-      "files": null,
-      "additions": null,
-      "deletions": null,
+      "commits": 7,
+      "files": 5,
+      "additions": 59,
+      "deletions": 7,
       "url": "https://github.com/yhanrl16-hash/FLOWTASK/pull/143"
     },
     {
@@ -44556,10 +44582,10 @@
       "head": "fix/approval-summary-dotted-separators-20261114",
       "headSha": "97d9459b38cafadfd31d030004770a0ebba71cb3",
       "mergeCommitSha": "ffb42fd2a4668a1da186e7524792308ce3182fcf",
-      "commits": null,
-      "files": null,
-      "additions": null,
-      "deletions": null,
+      "commits": 3,
+      "files": 3,
+      "additions": 27,
+      "deletions": 1,
       "url": "https://github.com/yhanrl16-hash/FLOWTASK/pull/142"
     },
     {
@@ -44576,10 +44602,10 @@
       "head": "fix/iptu-conditional-sheet-20261114",
       "headSha": "01f1d4f0a52b69715d35a16dd3181340519df8e7",
       "mergeCommitSha": "0d2d105d4444dcbb04e81cdaa175c54274735068",
-      "commits": null,
-      "files": null,
-      "additions": null,
-      "deletions": null,
+      "commits": 3,
+      "files": 3,
+      "additions": 37,
+      "deletions": 1,
       "url": "https://github.com/yhanrl16-hash/FLOWTASK/pull/141"
     },
     {
@@ -44596,10 +44622,10 @@
       "head": "fix/notes-priority-top-20261114",
       "headSha": "ada9fa44adc70387a14fee5abea76b4951ea58aa",
       "mergeCommitSha": "779e797a3cdde019d64e4b98e3b8b4a1c5699a22",
-      "commits": null,
-      "files": null,
-      "additions": null,
-      "deletions": null,
+      "commits": 6,
+      "files": 5,
+      "additions": 41,
+      "deletions": 14,
       "url": "https://github.com/yhanrl16-hash/FLOWTASK/pull/140"
     },
     {
@@ -44616,10 +44642,10 @@
       "head": "feat/process-detail-unified-sections-20261112",
       "headSha": "106d4260dcacc5b1ab7dcc5b0a11f19c39a5bc00",
       "mergeCommitSha": "ee1da7d58c15cb83df0c57937a66c580c2b66975",
-      "commits": null,
-      "files": null,
-      "additions": null,
-      "deletions": null,
+      "commits": 4,
+      "files": 4,
+      "additions": 63,
+      "deletions": 44,
       "url": "https://github.com/yhanrl16-hash/FLOWTASK/pull/139"
     },
     {
@@ -44636,10 +44662,10 @@
       "head": "fix/review-save-confirmation",
       "headSha": "ebb013ecf5e4f7ac956853d28b21557cc4c22eab",
       "mergeCommitSha": "229b8c85768319f274499013256b535d53d468b2",
-      "commits": null,
-      "files": null,
-      "additions": null,
-      "deletions": null,
+      "commits": 6,
+      "files": 5,
+      "additions": 57,
+      "deletions": 6,
       "url": "https://github.com/yhanrl16-hash/FLOWTASK/pull/138"
     },
     {
@@ -44656,10 +44682,10 @@
       "head": "fix/comment-match-distrato-source",
       "headSha": "c7d3edef439b7c5420b370794bae0a959f2c22ea",
       "mergeCommitSha": "3a03895c78ae818852df913a2def4cdfefa362b5",
-      "commits": null,
-      "files": null,
-      "additions": null,
-      "deletions": null,
+      "commits": 8,
+      "files": 5,
+      "additions": 65,
+      "deletions": 4,
       "url": "https://github.com/yhanrl16-hash/FLOWTASK/pull/137"
     },
     {
@@ -44676,10 +44702,10 @@
       "head": "fix/official-comment-ts2532-optional-costs",
       "headSha": "b8be90af152cbd174dfc3f655cd864cc484b7803",
       "mergeCommitSha": "",
-      "commits": null,
-      "files": null,
-      "additions": null,
-      "deletions": null,
+      "commits": 1,
+      "files": 1,
+      "additions": 1,
+      "deletions": 1,
       "url": "https://github.com/yhanrl16-hash/FLOWTASK/pull/136"
     },
     {
@@ -44696,10 +44722,10 @@
       "head": "fix/official-comment-unified-costs-iptu-open",
       "headSha": "21157e5405bc3c20d002640da32e772701c357b2",
       "mergeCommitSha": "ce4fc44c2772b5dd4664f57cdf258382c8c981d1",
-      "commits": null,
-      "files": null,
-      "additions": null,
-      "deletions": null,
+      "commits": 8,
+      "files": 3,
+      "additions": 76,
+      "deletions": 14,
       "url": "https://github.com/yhanrl16-hash/FLOWTASK/pull/135"
     },
     {
@@ -44716,10 +44742,10 @@
       "head": "fix/all-cost-types-no-period-required",
       "headSha": "09878ae97da3c277c9d07632a227c4ae372fb16c",
       "mergeCommitSha": "74fbc19b693c1cf871f5ba0b25b69b833990b81f",
-      "commits": null,
-      "files": null,
-      "additions": null,
-      "deletions": null,
+      "commits": 9,
+      "files": 9,
+      "additions": 113,
+      "deletions": 12,
       "url": "https://github.com/yhanrl16-hash/FLOWTASK/pull/134"
     },
     {
@@ -44736,10 +44762,10 @@
       "head": "feat/manual-process-when-zoho-unavailable",
       "headSha": "017c244820d5b34b651a8568b255a21c465568fe",
       "mergeCommitSha": "362be0ea76eb92c3f3b03d07586b7cfdf33f7f96",
-      "commits": null,
-      "files": null,
-      "additions": null,
-      "deletions": null,
+      "commits": 16,
+      "files": 14,
+      "additions": 93,
+      "deletions": 39,
       "url": "https://github.com/yhanrl16-hash/FLOWTASK/pull/133"
     },
     {
@@ -44756,10 +44782,10 @@
       "head": "fix/process-tabs-full-width-distribution",
       "headSha": "39e1a90bd492b3f2c2782d72da22d0e67cd7b6d6",
       "mergeCommitSha": "d130f398f4f036dd7198bb7ab834a155d4e4f53b",
-      "commits": null,
-      "files": null,
-      "additions": null,
-      "deletions": null,
+      "commits": 3,
+      "files": 3,
+      "additions": 6,
+      "deletions": 2,
       "url": "https://github.com/yhanrl16-hash/FLOWTASK/pull/132"
     },
     {
@@ -44776,10 +44802,10 @@
       "head": "feat/bordered-process-tab-section",
       "headSha": "7941f2a184ea733a8220e1b071c188d1ff221912",
       "mergeCommitSha": "35aa825f5b98de5c5bc1d7588b09c670a1a67459",
-      "commits": null,
-      "files": null,
-      "additions": null,
-      "deletions": null,
+      "commits": 4,
+      "files": 4,
+      "additions": 37,
+      "deletions": 1,
       "url": "https://github.com/yhanrl16-hash/FLOWTASK/pull/131"
     },
     {
@@ -44796,10 +44822,10 @@
       "head": "feat/single-archive-navigation",
       "headSha": "2c65f8b5c9430126c3df45e1bf690d0d57a3d794",
       "mergeCommitSha": "44f2e4edd90e175b0235a855cee1371887dafc5c",
-      "commits": null,
-      "files": null,
-      "additions": null,
-      "deletions": null,
+      "commits": 6,
+      "files": 6,
+      "additions": 33,
+      "deletions": 81,
       "url": "https://github.com/yhanrl16-hash/FLOWTASK/pull/130"
     },
     {
@@ -44816,10 +44842,10 @@
       "head": "fix/stage-change-reason-first",
       "headSha": "d1d2f9fd709725874ad4ece24f8ae4caab132766",
       "mergeCommitSha": "1413cdb2d724226386d940068eaad0a19b181ecd",
-      "commits": null,
-      "files": null,
-      "additions": null,
-      "deletions": null,
+      "commits": 1,
+      "files": 1,
+      "additions": 17,
+      "deletions": 17,
       "url": "https://github.com/yhanrl16-hash/FLOWTASK/pull/129"
     },
     {
@@ -44836,10 +44862,10 @@
       "head": "feat/process-tabs-wrap-centered",
       "headSha": "f66d93a3691d823cd05cefe7abe6708f3e06fba9",
       "mergeCommitSha": "21498a7589f3e626a6a767c4952ec05c66e99ef6",
-      "commits": null,
-      "files": null,
-      "additions": null,
-      "deletions": null,
+      "commits": 2,
+      "files": 2,
+      "additions": 14,
+      "deletions": 2,
       "url": "https://github.com/yhanrl16-hash/FLOWTASK/pull/128"
     },
     {
@@ -44856,10 +44882,10 @@
       "head": "fix/sla-pause-no-delay-growth",
       "headSha": "aec431a042d841b5d9e047b741b4b766d02999d2",
       "mergeCommitSha": "b15f6d00e6272bd7cb332dfd5f84a7265b582e4d",
-      "commits": null,
-      "files": null,
-      "additions": null,
-      "deletions": null,
+      "commits": 4,
+      "files": 4,
+      "additions": 38,
+      "deletions": 3,
       "url": "https://github.com/yhanrl16-hash/FLOWTASK/pull/127"
     },
     {
@@ -44876,10 +44902,10 @@
       "head": "fix/notes-test-invalid-character-ts1127",
       "headSha": "91fa12d830b287d95bcb9ba92ed89da60528d46b",
       "mergeCommitSha": "954d4659eeeadac8688891077001bf3ba76db371",
-      "commits": null,
-      "files": null,
-      "additions": null,
-      "deletions": null,
+      "commits": 1,
+      "files": 1,
+      "additions": 1,
+      "deletions": 1,
       "url": "https://github.com/yhanrl16-hash/FLOWTASK/pull/126"
     },
     {
@@ -44896,10 +44922,10 @@
       "head": "feat/temporary-process-notices",
       "headSha": "098cad85e9ffa77d67dac87513b78b372ee9e127",
       "mergeCommitSha": "de3a866153dd6872df45efcf3b2b1b4533882bca",
-      "commits": null,
-      "files": null,
-      "additions": null,
-      "deletions": null,
+      "commits": 2,
+      "files": 2,
+      "additions": 41,
+      "deletions": 4,
       "url": "https://github.com/yhanrl16-hash/FLOWTASK/pull/125"
     },
     {
@@ -44916,10 +44942,10 @@
       "head": "feat/configurable-sla-by-stage",
       "headSha": "ed80cdbd3d965ab171056e0d516f4a2df6b54670",
       "mergeCommitSha": "eac5408c37d46bc02245920529159b9431f430ed",
-      "commits": null,
-      "files": null,
-      "additions": null,
-      "deletions": null,
+      "commits": 8,
+      "files": 8,
+      "additions": 44,
+      "deletions": 11,
       "url": "https://github.com/yhanrl16-hash/FLOWTASK/pull/124"
     },
     {
@@ -44936,10 +44962,10 @@
       "head": "fix/zoho-b1e02-canonical-work-key",
       "headSha": "035b260827c525f6bb6e3f3673abba1144f9a53a",
       "mergeCommitSha": "026b6408c87c5ad981244f27375b343de4aeacaa",
-      "commits": null,
-      "files": null,
-      "additions": null,
-      "deletions": null,
+      "commits": 3,
+      "files": 3,
+      "additions": 8,
+      "deletions": 2,
       "url": "https://github.com/yhanrl16-hash/FLOWTASK/pull/123"
     },
     {
@@ -44956,10 +44982,10 @@
       "head": "feat/print-shared-notes",
       "headSha": "a5309770df39ce8ed2752dc64bad9934ff40a94f",
       "mergeCommitSha": "e68e6cbd1702e14e43f9c91f782a07b20aaea0f6",
-      "commits": null,
-      "files": null,
-      "additions": null,
-      "deletions": null,
+      "commits": 2,
+      "files": 2,
+      "additions": 31,
+      "deletions": 1,
       "url": "https://github.com/yhanrl16-hash/FLOWTASK/pull/122"
     },
     {
@@ -44976,10 +45002,10 @@
       "head": "fix/account-removal-partial-failure-20261111",
       "headSha": "7e83df4501352dc8badb7f387476b5a1f4a45b77",
       "mergeCommitSha": "48f120f219c02744be9e63581bb0456f565966a4",
-      "commits": null,
-      "files": null,
-      "additions": null,
-      "deletions": null,
+      "commits": 5,
+      "files": 5,
+      "additions": 24,
+      "deletions": 4,
       "url": "https://github.com/yhanrl16-hash/FLOWTASK/pull/121"
     },
     {
@@ -44996,10 +45022,10 @@
       "head": "fix/zoho-key-lookup-release-diagnostic-20261111",
       "headSha": "e97a696df8a7fbdbaa75b77de414881073eea074",
       "mergeCommitSha": "2ed70a17faf1674a02de9038715ad4615c34e40b",
-      "commits": null,
-      "files": null,
-      "additions": null,
-      "deletions": null,
+      "commits": 2,
+      "files": 2,
+      "additions": 4,
+      "deletions": 4,
       "url": "https://github.com/yhanrl16-hash/FLOWTASK/pull/120"
     },
     {
@@ -45016,10 +45042,10 @@
       "head": "fix/firestore-notes-permissions-syntax-20261111",
       "headSha": "af9ce6cb617c0de99226654466992935659d5e32",
       "mergeCommitSha": "e0ff7756f5cec0f5908bbba302e6b03bd36b9a28",
-      "commits": null,
-      "files": null,
-      "additions": null,
-      "deletions": null,
+      "commits": 3,
+      "files": 2,
+      "additions": 16,
+      "deletions": 8,
       "url": "https://github.com/yhanrl16-hash/FLOWTASK/pull/119"
     },
     {
@@ -45036,10 +45062,10 @@
       "head": "feat/notes-last-editor-20261111",
       "headSha": "b36c6295c29cd4eaf07c12a8a7dd0a897db72a79",
       "mergeCommitSha": "6171f92dec84aa208db2e3fc468b0c5e6f2152a8",
-      "commits": null,
-      "files": null,
-      "additions": null,
-      "deletions": null,
+      "commits": 5,
+      "files": 5,
+      "additions": 72,
+      "deletions": 14,
       "url": "https://github.com/yhanrl16-hash/FLOWTASK/pull/118"
     },
     {
@@ -45056,10 +45082,10 @@
       "head": "fix/account-edit-form-contrast-20261111",
       "headSha": "4d3bd5b36b2fa072d85d9cdbcf20749f9cae3f0c",
       "mergeCommitSha": "57e2e6b0d4c423fb89b1cb6406e3e3902fd9f6d3",
-      "commits": null,
-      "files": null,
-      "additions": null,
-      "deletions": null,
+      "commits": 4,
+      "files": 4,
+      "additions": 44,
+      "deletions": 2,
       "url": "https://github.com/yhanrl16-hash/FLOWTASK/pull/117"
     },
     {
@@ -45076,10 +45102,10 @@
       "head": "feat/group-finalized-sidebar-20261111",
       "headSha": "7a4a59ad9a0a8cfa6c1c7b3cc4136d73b4931218",
       "mergeCommitSha": "572e529d21a7aee502041c8698b286352dcfa030",
-      "commits": null,
-      "files": null,
-      "additions": null,
-      "deletions": null,
+      "commits": 1,
+      "files": 1,
+      "additions": 60,
+      "deletions": 1,
       "url": "https://github.com/yhanrl16-hash/FLOWTASK/pull/116"
     },
     {
@@ -45096,10 +45122,10 @@
       "head": "fix/optional-administrative-installments-20261111",
       "headSha": "964cba4532898c6792605fbcee4bf80dbc6f693d",
       "mergeCommitSha": "db1fe100df42d44c2d684a9753ad77b27bd00181",
-      "commits": null,
-      "files": null,
-      "additions": null,
-      "deletions": null,
+      "commits": 11,
+      "files": 6,
+      "additions": 45,
+      "deletions": 27,
       "url": "https://github.com/yhanrl16-hash/FLOWTASK/pull/115"
     },
     {
@@ -45116,10 +45142,10 @@
       "head": "feat/stage-config-comment-template-20261111",
       "headSha": "66c05cd2af1b7f6a8d0cf9a87ad36dcd525c8ecc",
       "mergeCommitSha": "d2b7abedcfef8e1e8ffb1f36e90eb5242bbd7a0c",
-      "commits": null,
-      "files": null,
-      "additions": null,
-      "deletions": null,
+      "commits": 6,
+      "files": 6,
+      "additions": 122,
+      "deletions": 7,
       "url": "https://github.com/yhanrl16-hash/FLOWTASK/pull/114"
     },
     {
@@ -45136,10 +45162,10 @@
       "head": "feat/approval-stage-editable-comment-20261111",
       "headSha": "65f17b85a6ce63cb314eca9bf7c50a786e984e20",
       "mergeCommitSha": "d7f407bff04636230b1286e3972f486af1b92a9d",
-      "commits": null,
-      "files": null,
-      "additions": null,
-      "deletions": null,
+      "commits": 6,
+      "files": 5,
+      "additions": 115,
+      "deletions": 33,
       "url": "https://github.com/yhanrl16-hash/FLOWTASK/pull/113"
     },
     {
@@ -45156,10 +45182,10 @@
       "head": "feat/zoho-first-empty-row-20261110",
       "headSha": "ef3d4cb21845e52d9cc42bcc1c55fc7e3a6b5f81",
       "mergeCommitSha": "c86c19898032624e3e843ffab3dea8bc9a0f45e4",
-      "commits": null,
-      "files": null,
-      "additions": null,
-      "deletions": null,
+      "commits": 19,
+      "files": 11,
+      "additions": 262,
+      "deletions": 28,
       "url": "https://github.com/yhanrl16-hash/FLOWTASK/pull/112"
     },
     {
@@ -45176,10 +45202,10 @@
       "head": "feat/audit-open-process-by-id-20261110",
       "headSha": "77847ce21acc438aa1f581d38f3b8e2e6af298d4",
       "mergeCommitSha": "dd79f14a4c5c5cb534e6ef1209e79cca3e8690bb",
-      "commits": null,
-      "files": null,
-      "additions": null,
-      "deletions": null,
+      "commits": 5,
+      "files": 5,
+      "additions": 66,
+      "deletions": 7,
       "url": "https://github.com/yhanrl16-hash/FLOWTASK/pull/111"
     },
     {
@@ -45196,10 +45222,10 @@
       "head": "feat/stage-transition-auto-comment-20261110",
       "headSha": "bcd6f945b308aed2e326401a986eddd49f705348",
       "mergeCommitSha": "27da648f0876765d9aea1159e7bcfc44235b6aaf",
-      "commits": null,
-      "files": null,
-      "additions": null,
-      "deletions": null,
+      "commits": 6,
+      "files": 6,
+      "additions": 67,
+      "deletions": 2,
       "url": "https://github.com/yhanrl16-hash/FLOWTASK/pull/110"
     },
     {
@@ -45216,10 +45242,10 @@
       "head": "feat/multiple-retention-percentages-20261110",
       "headSha": "d4178e0e2d2001c10813b2104de81eba4012d299",
       "mergeCommitSha": "5d70a3a7739334159f3be07a4877766851401f18",
-      "commits": null,
-      "files": null,
-      "additions": null,
-      "deletions": null,
+      "commits": 38,
+      "files": 15,
+      "additions": 188,
+      "deletions": 30,
       "url": "https://github.com/yhanrl16-hash/FLOWTASK/pull/109"
     },
     {
@@ -45236,10 +45262,10 @@
       "head": "fix/comment-refund-installment-remaining-balance-20261110",
       "headSha": "efd8de8949767c39b00408b9ceb9d3fc2ff2f076",
       "mergeCommitSha": "dffdd9787fd1e35ebec5cefc71dfda6fb60dbc90",
-      "commits": null,
-      "files": null,
-      "additions": null,
-      "deletions": null,
+      "commits": 7,
+      "files": 4,
+      "additions": 90,
+      "deletions": 12,
       "url": "https://github.com/yhanrl16-hash/FLOWTASK/pull/108"
     },
     {
@@ -45256,10 +45282,10 @@
       "head": "fix/unverified-legacy-iptu-phantom",
       "headSha": "5da41537c340d7fa0fd77d2bef11e49ef0c174a7",
       "mergeCommitSha": "46c8e52581c782880c4ed8a3a95856d6edc7a0b5",
-      "commits": null,
-      "files": null,
-      "additions": null,
-      "deletions": null,
+      "commits": 19,
+      "files": 12,
+      "additions": 182,
+      "deletions": 51,
       "url": "https://github.com/yhanrl16-hash/FLOWTASK/pull/107"
     },
     {
@@ -45276,10 +45302,10 @@
       "head": "fix/admin-draft-follows-process-revision",
       "headSha": "c8ca79dfc2b5cb15035bceb2852790a27c340f96",
       "mergeCommitSha": "5d059bc4e371188a6ba60891338eb12fa4be84b0",
-      "commits": null,
-      "files": null,
-      "additions": null,
-      "deletions": null,
+      "commits": 7,
+      "files": 4,
+      "additions": 42,
+      "deletions": 3,
       "url": "https://github.com/yhanrl16-hash/FLOWTASK/pull/106"
     },
     {
@@ -45296,10 +45322,10 @@
       "head": "fix/simulation-edit-single-source-and-build",
       "headSha": "543d88aa5790be8f29ddf95355eabfb2e9022413",
       "mergeCommitSha": "7fa4deb02dd833cd634328ea11b9ca967dfb6ead",
-      "commits": null,
-      "files": null,
-      "additions": null,
-      "deletions": null,
+      "commits": 9,
+      "files": 7,
+      "additions": 286,
+      "deletions": 10,
       "url": "https://github.com/yhanrl16-hash/FLOWTASK/pull/105"
     },
     {
@@ -45316,10 +45342,10 @@
       "head": "refactor/separate-summary-client-information",
       "headSha": "cbc4b276f57e6d4890c2ddc007bd1527e2fd3d34",
       "mergeCommitSha": "b40e4de9c443e45741a3a1c8e4468644fa4fdf96",
-      "commits": null,
-      "files": null,
-      "additions": null,
-      "deletions": null,
+      "commits": 8,
+      "files": 0,
+      "additions": 0,
+      "deletions": 0,
       "url": "https://github.com/yhanrl16-hash/FLOWTASK/pull/104"
     },
     {
@@ -45336,10 +45362,10 @@
       "head": "fix/no-phantom-iptu-costs-summary",
       "headSha": "5507a280f4595cfebf2c20e0531a1932ef8773a6",
       "mergeCommitSha": "7d0f3f893699196e68c54f18fa2233e038b5e748",
-      "commits": null,
-      "files": null,
-      "additions": null,
-      "deletions": null,
+      "commits": 1,
+      "files": 1,
+      "additions": 113,
+      "deletions": 0,
       "url": "https://github.com/yhanrl16-hash/FLOWTASK/pull/103"
     },
     {
@@ -45356,10 +45382,10 @@
       "head": "fix/comment-ci-121-of-123",
       "headSha": "c9e11deb4d2981d61fa8a8063a5b0d7fcc924f16",
       "mergeCommitSha": "e76024cdd9c053af2b3fc1425772c9931bc5049f",
-      "commits": null,
-      "files": null,
-      "additions": null,
-      "deletions": null,
+      "commits": 1,
+      "files": 1,
+      "additions": 2,
+      "deletions": 0,
       "url": "https://github.com/yhanrl16-hash/FLOWTASK/pull/102"
     },
     {
@@ -45376,10 +45402,10 @@
       "head": "fix/comment-financial-summary-parcel-sync",
       "headSha": "0381386f9ed8e773cae5ec32eea1cc7467152717",
       "mergeCommitSha": "63be795380e6b5faeda9bfe98e6b841be3e2c643",
-      "commits": null,
-      "files": null,
-      "additions": null,
-      "deletions": null,
+      "commits": 21,
+      "files": 12,
+      "additions": 383,
+      "deletions": 70,
       "url": "https://github.com/yhanrl16-hash/FLOWTASK/pull/101"
     },
     {
@@ -45396,10 +45422,10 @@
       "head": "fix/comment-generator-ci-after-tab-merge",
       "headSha": "61171e7073b571abb59c1c16e0db29df5460f8dc",
       "mergeCommitSha": "41b753e89ce42d4253a5c240be31a7d457435c3b",
-      "commits": null,
-      "files": null,
-      "additions": null,
-      "deletions": null,
+      "commits": 3,
+      "files": 6,
+      "additions": 49,
+      "deletions": 28,
       "url": "https://github.com/yhanrl16-hash/FLOWTASK/pull/100"
     },
     {
@@ -45416,10 +45442,10 @@
       "head": "fix/comments-single-process-source",
       "headSha": "6bc92828cc455d10af6b407e5e141d954a4b42c7",
       "mergeCommitSha": "7e3c1532a6a2852bed1fded7ffa0c9386e0d609e",
-      "commits": null,
-      "files": null,
-      "additions": null,
-      "deletions": null,
+      "commits": 8,
+      "files": 6,
+      "additions": 379,
+      "deletions": 722,
       "url": "https://github.com/yhanrl16-hash/FLOWTASK/pull/99"
     },
     {
@@ -45436,10 +45462,10 @@
       "head": "refactor/separate-summary-client-information",
       "headSha": "98c3cb5f715f48bc99d56d3d9d79d55b81d55342",
       "mergeCommitSha": "bbd3ad3625865be77232864ebfb204d4eb1839e6",
-      "commits": null,
-      "files": null,
-      "additions": null,
-      "deletions": null,
+      "commits": 7,
+      "files": 4,
+      "additions": 180,
+      "deletions": 288,
       "url": "https://github.com/yhanrl16-hash/FLOWTASK/pull/98"
     },
     {
@@ -45456,10 +45482,10 @@
       "head": "feat/unique-financial-entry-clickable-totals",
       "headSha": "4ede9177b81dcde11124e08fd615975e0ed38f7e",
       "mergeCommitSha": "072e088ca38dbee7e7d6635e51c5d43100f2cfe3",
-      "commits": null,
-      "files": null,
-      "additions": null,
-      "deletions": null,
+      "commits": 7,
+      "files": 5,
+      "additions": 107,
+      "deletions": 11,
       "url": "https://github.com/yhanrl16-hash/FLOWTASK/pull/97"
     },
     {
@@ -45476,10 +45502,10 @@
       "head": "fix/zoho-50-point-reliability-audit",
       "headSha": "cb4f105dc5ff248dfcb6b21d7a48feb497a46b3d",
       "mergeCommitSha": "7e835b69d5add40ad6b598a0996c45d80f7c42c1",
-      "commits": null,
-      "files": null,
-      "additions": null,
-      "deletions": null,
+      "commits": 24,
+      "files": 12,
+      "additions": 490,
+      "deletions": 55,
       "url": "https://github.com/yhanrl16-hash/FLOWTASK/pull/96"
     },
     {
@@ -45496,10 +45522,10 @@
       "head": "fix/zoho-update-stage-http-code-diagnostics",
       "headSha": "6568c6c2dce6959fa462a0805c530fc9be2c84a5",
       "mergeCommitSha": "ca50a7fbbd4ad0cc3006170dbb4706f73b361b55",
-      "commits": null,
-      "files": null,
-      "additions": null,
-      "deletions": null,
+      "commits": 2,
+      "files": 2,
+      "additions": 44,
+      "deletions": 3,
       "url": "https://github.com/yhanrl16-hash/FLOWTASK/pull/95"
     },
     {
@@ -45516,10 +45542,10 @@
       "head": "fix/zoho-2895-readonly-diagnostic",
       "headSha": "387de5ea99f2d157508d57e06da8386c5951f54b",
       "mergeCommitSha": "8c6e144923e58f79e29025748721302737073fa0",
-      "commits": null,
-      "files": null,
-      "additions": null,
-      "deletions": null,
+      "commits": 2,
+      "files": 2,
+      "additions": 45,
+      "deletions": 0,
       "url": "https://github.com/yhanrl16-hash/FLOWTASK/pull/94"
     },
     {
@@ -45536,10 +45562,10 @@
       "head": "fix/zoho-2895-header-criteria",
       "headSha": "567a567c550cefa5df903f4a83b6d7f95dccffa8",
       "mergeCommitSha": "c3ddb7e704e4531982d0286f43494d0ce836fb37",
-      "commits": null,
-      "files": null,
-      "additions": null,
-      "deletions": null,
+      "commits": 2,
+      "files": 2,
+      "additions": 31,
+      "deletions": 1,
       "url": "https://github.com/yhanrl16-hash/FLOWTASK/pull/93"
     },
     {
@@ -45556,10 +45582,10 @@
       "head": "fix/ci-four-regressions-nov09",
       "headSha": "f5c3775d2ee620d532b28ff2e307b07cc73991d4",
       "mergeCommitSha": "877efaed9c002a18da88c71a8b94a2c5f6eb9376",
-      "commits": null,
-      "files": null,
-      "additions": null,
-      "deletions": null,
+      "commits": 4,
+      "files": 4,
+      "additions": 19,
+      "deletions": 6,
       "url": "https://github.com/yhanrl16-hash/FLOWTASK/pull/92"
     },
     {
@@ -45576,10 +45602,10 @@
       "head": "fix/zoho-key-lookup-http-diagnostics",
       "headSha": "a9be1571b0eafd621b7586fa678aacd674f19ad9",
       "mergeCommitSha": "86c75efd47f7e1b1163198f478f28d3b07a6579b",
-      "commits": null,
-      "files": null,
-      "additions": null,
-      "deletions": null,
+      "commits": 2,
+      "files": 2,
+      "additions": 24,
+      "deletions": 1,
       "url": "https://github.com/yhanrl16-hash/FLOWTASK/pull/91"
     },
     {
@@ -45596,10 +45622,10 @@
       "head": "fix/zoho-worker-route-diagnostics",
       "headSha": "abfebb5716a488447e2ce74b67056fca2a41440c",
       "mergeCommitSha": "24fbac0c11a0e6498d23744dc798258d39a9deae",
-      "commits": null,
-      "files": null,
-      "additions": null,
-      "deletions": null,
+      "commits": 2,
+      "files": 2,
+      "additions": 4,
+      "deletions": 1,
       "url": "https://github.com/yhanrl16-hash/FLOWTASK/pull/90"
     },
     {
@@ -45616,10 +45642,10 @@
       "head": "feat/zoho-process-sync-status",
       "headSha": "c2c33a98eeff9e5d2e4aa49b372a28d55087dfd7",
       "mergeCommitSha": "29585b8e2ee6017373077c77a8cdf2b520a72230",
-      "commits": null,
-      "files": null,
-      "additions": null,
-      "deletions": null,
+      "commits": 5,
+      "files": 4,
+      "additions": 74,
+      "deletions": 2,
       "url": "https://github.com/yhanrl16-hash/FLOWTASK/pull/89"
     },
     {
@@ -45636,10 +45662,10 @@
       "head": "fix/iptu-comment-no-refund-conditional",
       "headSha": "28c8590394d5a73143b7981dc1ae1e4232a01635",
       "mergeCommitSha": "b9728537471e0134071c2aa836f718fb204bdacc",
-      "commits": null,
-      "files": null,
-      "additions": null,
-      "deletions": null,
+      "commits": 3,
+      "files": 3,
+      "additions": 39,
+      "deletions": 3,
       "url": "https://github.com/yhanrl16-hash/FLOWTASK/pull/88"
     },
     {
@@ -45656,10 +45682,10 @@
       "head": "fix/confirmation-toast-viewport-green-title",
       "headSha": "a75d719440dcdc61b7824ac74c8bd5501c0db5b2",
       "mergeCommitSha": "d14c0ca4059f20a84a30a3d8f094989a0755442a",
-      "commits": null,
-      "files": null,
-      "additions": null,
-      "deletions": null,
+      "commits": 2,
+      "files": 2,
+      "additions": 12,
+      "deletions": 4,
       "url": "https://github.com/yhanrl16-hash/FLOWTASK/pull/87"
     },
     {
@@ -45676,10 +45702,10 @@
       "head": "fix/shared-notes-reconnect-across-devices",
       "headSha": "fb039a541798579592969d6a6e9dedb1eef6833d",
       "mergeCommitSha": "5bc23933686b2a5c9cc4c531a30081b0fb430753",
-      "commits": null,
-      "files": null,
-      "additions": null,
-      "deletions": null,
+      "commits": 2,
+      "files": 2,
+      "additions": 18,
+      "deletions": 5,
       "url": "https://github.com/yhanrl16-hash/FLOWTASK/pull/86"
     },
     {
@@ -45696,10 +45722,10 @@
       "head": "fix/shared-notes-firestore-permissions",
       "headSha": "4cc39ee03e8e7a4f84bf4dbb823cbec122ca69de",
       "mergeCommitSha": "6f0d6d77b65dab467edf18559d5fbaba58c278d1",
-      "commits": null,
-      "files": null,
-      "additions": null,
-      "deletions": null,
+      "commits": 5,
+      "files": 3,
+      "additions": 21,
+      "deletions": 16,
       "url": "https://github.com/yhanrl16-hash/FLOWTASK/pull/85"
     },
     {
@@ -45716,10 +45742,10 @@
       "head": "fix/consistency-and-zoho-registration-mapping",
       "headSha": "30896d2ea24eac385893743a9bb0ace44af9137e",
       "mergeCommitSha": "fd257e49bbb4bc005c14a1a1d38e57d31e75fdb7",
-      "commits": null,
-      "files": null,
-      "additions": null,
-      "deletions": null,
+      "commits": 11,
+      "files": 5,
+      "additions": 165,
+      "deletions": 21,
       "url": "https://github.com/yhanrl16-hash/FLOWTASK/pull/84"
     },
     {
@@ -45736,10 +45762,10 @@
       "head": "feat/shared-notes-and-zoho-new-process",
       "headSha": "535cf8677fbe70ba282f59c01469ecb104db5b93",
       "mergeCommitSha": "2dde7ad339f6d4b6eda67210e39b052613fb0071",
-      "commits": null,
-      "files": null,
-      "additions": null,
-      "deletions": null,
+      "commits": 13,
+      "files": 11,
+      "additions": 181,
+      "deletions": 17,
       "url": "https://github.com/yhanrl16-hash/FLOWTASK/pull/83"
     },
     {
@@ -45756,10 +45782,10 @@
       "head": "fix/stage-category-destination",
       "headSha": "a33237346b7563893deafe4b59ec3a09786d065d",
       "mergeCommitSha": "ce5d8e06c8b420294f75daf85b06851abdbb034f",
-      "commits": null,
-      "files": null,
-      "additions": null,
-      "deletions": null,
+      "commits": 1,
+      "files": 1,
+      "additions": 10,
+      "deletions": 3,
       "url": "https://github.com/yhanrl16-hash/FLOWTASK/pull/82"
     },
     {
@@ -45776,10 +45802,10 @@
       "head": "fix/stage-settings-contrast",
       "headSha": "ce5d8e06c8b420294f75daf85b06851abdbb034f",
       "mergeCommitSha": "15f4c72d4ad2b480277505e8f1840b4f676fc993",
-      "commits": null,
-      "files": null,
-      "additions": null,
-      "deletions": null,
+      "commits": 4,
+      "files": 2,
+      "additions": 91,
+      "deletions": 9,
       "url": "https://github.com/yhanrl16-hash/FLOWTASK/pull/81"
     },
     {
@@ -45796,10 +45822,10 @@
       "head": "feat/stage-destination-selection",
       "headSha": "55ccb576acba2e138b869cca0362cb789e1a0cbb",
       "mergeCommitSha": "a2b0bd2f572aedebbf6c1ec1f9e63a2dbb169f0e",
-      "commits": null,
-      "files": null,
-      "additions": null,
-      "deletions": null,
+      "commits": 2,
+      "files": 2,
+      "additions": 12,
+      "deletions": 5,
       "url": "https://github.com/yhanrl16-hash/FLOWTASK/pull/80"
     },
     {
@@ -45816,10 +45842,10 @@
       "head": "fix/duplicate-registration-sale-identity",
       "headSha": "3e77ce807f4753ed7c42c9f36bd57ee0c93f3489",
       "mergeCommitSha": "3e77ce807f4753ed7c42c9f36bd57ee0c93f3489",
-      "commits": null,
-      "files": null,
-      "additions": null,
-      "deletions": null,
+      "commits": 4,
+      "files": 4,
+      "additions": 36,
+      "deletions": 2,
       "url": "https://github.com/yhanrl16-hash/FLOWTASK/pull/79"
     },
     {
@@ -45836,10 +45862,10 @@
       "head": "feat/dashboard-card-individual-colors-20261106",
       "headSha": "3549b2e55fad8484dd9492fd042d212d21ec75be",
       "mergeCommitSha": "f0c884df9a80fa76a997826a8620f9efda9dac98",
-      "commits": null,
-      "files": null,
-      "additions": null,
-      "deletions": null,
+      "commits": 8,
+      "files": 6,
+      "additions": 316,
+      "deletions": 29,
       "url": "https://github.com/yhanrl16-hash/FLOWTASK/pull/78"
     },
     {
@@ -45856,10 +45882,10 @@
       "head": "feat/save-all-generated-comments-20261106",
       "headSha": "6ab2b8cfd20d4c2f778ac0f9c4c31ca5b0e9431b",
       "mergeCommitSha": "4d6e92bc6da03e4863c2379eca540b588bf4b63f",
-      "commits": null,
-      "files": null,
-      "additions": null,
-      "deletions": null,
+      "commits": 12,
+      "files": 8,
+      "additions": 172,
+      "deletions": 20,
       "url": "https://github.com/yhanrl16-hash/FLOWTASK/pull/77"
     },
     {
@@ -45876,10 +45902,10 @@
       "head": "fix/approval-stage-only-commission-observation-20261106",
       "headSha": "7c43f9c294e7d4dfd762430bf290c921eb9e033b",
       "mergeCommitSha": "979683d72ec91b1d3fb79c34f07893e6c86cc0f1",
-      "commits": null,
-      "files": null,
-      "additions": null,
-      "deletions": null,
+      "commits": 5,
+      "files": 5,
+      "additions": 91,
+      "deletions": 2,
       "url": "https://github.com/yhanrl16-hash/FLOWTASK/pull/76"
     },
     {
@@ -45896,10 +45922,10 @@
       "head": "fix/workspace-text-only-active-navigation-20261106",
       "headSha": "ab2cd5ebfb52800f70a48c0fec90355b0e78e7d9",
       "mergeCommitSha": "342934f6cd76f3713ad3fa907e94a41d327a02b4",
-      "commits": null,
-      "files": null,
-      "additions": null,
-      "deletions": null,
+      "commits": 3,
+      "files": 3,
+      "additions": 97,
+      "deletions": 24,
       "url": "https://github.com/yhanrl16-hash/FLOWTASK/pull/75"
     },
     {
@@ -45916,10 +45942,10 @@
       "head": "feat/workspace-navigation-group-20261106",
       "headSha": "22ddabe76624e7abb5fa5d7b5ce252eb47379704",
       "mergeCommitSha": "b4f4654b162bd17ddd588abe0030de587917a5e6",
-      "commits": null,
-      "files": null,
-      "additions": null,
-      "deletions": null,
+      "commits": 5,
+      "files": 4,
+      "additions": 189,
+      "deletions": 8,
       "url": "https://github.com/yhanrl16-hash/FLOWTASK/pull/74"
     },
     {
@@ -45936,10 +45962,10 @@
       "head": "fix/comment-generator-visible-save-feedback-20261106",
       "headSha": "64586e026c5473ecfa02afcd57877e9820540ca1",
       "mergeCommitSha": "6aaa151d571b926264796ab3d7ad332a17579350",
-      "commits": null,
-      "files": null,
-      "additions": null,
-      "deletions": null,
+      "commits": 4,
+      "files": 4,
+      "additions": 124,
+      "deletions": 9,
       "url": "https://github.com/yhanrl16-hash/FLOWTASK/pull/73"
     },
     {
@@ -45956,10 +45982,10 @@
       "head": "fix/active-tabs-and-subtabs-visible-20261106",
       "headSha": "da478a383918aeb3c4a20a60a98c2218159868cc",
       "mergeCommitSha": "4793df95bca2bc5fec3d152323f708f39e17cf1d",
-      "commits": null,
-      "files": null,
-      "additions": null,
-      "deletions": null,
+      "commits": 15,
+      "files": 11,
+      "additions": 217,
+      "deletions": 23,
       "url": "https://github.com/yhanrl16-hash/FLOWTASK/pull/72"
     },
     {
@@ -45976,10 +46002,10 @@
       "head": "fix/csv-import-separator-detection-20261106",
       "headSha": "cbb4bf9ffb0e1c413508b2ec02d82ae7b601b2df",
       "mergeCommitSha": "78deddce7339f5c263c02c042a2ea09a38906411",
-      "commits": null,
-      "files": null,
-      "additions": null,
-      "deletions": null,
+      "commits": 3,
+      "files": 3,
+      "additions": 99,
+      "deletions": 7,
       "url": "https://github.com/yhanrl16-hash/FLOWTASK/pull/71"
     },
     {
@@ -45996,10 +46022,10 @@
       "head": "feat/central-enterprise-municipality-catalog-20261106",
       "headSha": "cb297ae73ddd83b7cf895975cddd7d4a2422e662",
       "mergeCommitSha": "4576a56b56a2024fcfcb37ad6c0728100d219271",
-      "commits": null,
-      "files": null,
-      "additions": null,
-      "deletions": null,
+      "commits": 26,
+      "files": 14,
+      "additions": 394,
+      "deletions": 165,
       "url": "https://github.com/yhanrl16-hash/FLOWTASK/pull/70"
     },
     {
@@ -46016,10 +46042,10 @@
       "head": "fix/municipal-loteamento-canonical-dedupe-20261106",
       "headSha": "79f537ce1866c9a51cf80ba847795cd093b31031",
       "mergeCommitSha": "b2ac57245d481378042e8cf64adbe5d6e1c0c92b",
-      "commits": null,
-      "files": null,
-      "additions": null,
-      "deletions": null,
+      "commits": 3,
+      "files": 3,
+      "additions": 133,
+      "deletions": 24,
       "url": "https://github.com/yhanrl16-hash/FLOWTASK/pull/69"
     },
     {
@@ -46036,10 +46062,10 @@
       "head": "fix/municipal-comment-loteamentos-by-prefeitura-20261106",
       "headSha": "ebfc07339ba29e92bee2bf7f34dd9595d6db4ad9",
       "mergeCommitSha": "f9498f03bf45774e8c599f795ca4ddf10852217f",
-      "commits": null,
-      "files": null,
-      "additions": null,
-      "deletions": null,
+      "commits": 8,
+      "files": 5,
+      "additions": 193,
+      "deletions": 9,
       "url": "https://github.com/yhanrl16-hash/FLOWTASK/pull/68"
     },
     {
@@ -46056,10 +46082,10 @@
       "head": "feat/configurable-boleto-receita-generator-20261106",
       "headSha": "4de0f8742f936d69b28b22ddd547c40ddf20a92d",
       "mergeCommitSha": "aa19d8a36d9b947360530a19094d57b0aa4a77fa",
-      "commits": null,
-      "files": null,
-      "additions": null,
-      "deletions": null,
+      "commits": 11,
+      "files": 9,
+      "additions": 302,
+      "deletions": 22,
       "url": "https://github.com/yhanrl16-hash/FLOWTASK/pull/67"
     },
     {
@@ -46076,10 +46102,10 @@
       "head": "feat/boleto-receita-select-existing-enterprise-20261106",
       "headSha": "1fb38c79812974aa0584001b3a57a2d50df222ee",
       "mergeCommitSha": "7d6bcb176b238978530e8b235f594d4e4c19c08e",
-      "commits": null,
-      "files": null,
-      "additions": null,
-      "deletions": null,
+      "commits": 7,
+      "files": 5,
+      "additions": 105,
+      "deletions": 17,
       "url": "https://github.com/yhanrl16-hash/FLOWTASK/pull/66"
     },
     {
@@ -46096,10 +46122,10 @@
       "head": "feat/comment-generator-boleto-receita-name",
       "headSha": "996f32682758853f764416a8de789d1ee4437393",
       "mergeCommitSha": "314627c7bbb1b45aca50343d9d30fff56747f7ec",
-      "commits": null,
-      "files": null,
-      "additions": null,
-      "deletions": null,
+      "commits": 4,
+      "files": 4,
+      "additions": 213,
+      "deletions": 2,
       "url": "https://github.com/yhanrl16-hash/FLOWTASK/pull/65"
     },
     {
@@ -46116,10 +46142,10 @@
       "head": "feat/archive-tab-consolidated-report-pdf",
       "headSha": "0afa530efac2a9c81e2d320995cd9308fa7a8caa",
       "mergeCommitSha": "0bda247c7c95be7ec949b955ce51ccf1c3356e60",
-      "commits": null,
-      "files": null,
-      "additions": null,
-      "deletions": null,
+      "commits": 4,
+      "files": 4,
+      "additions": 224,
+      "deletions": 6,
       "url": "https://github.com/yhanrl16-hash/FLOWTASK/pull/64"
     },
     {
@@ -46136,10 +46162,10 @@
       "head": "fix/quick-search-dropdown-dark-contrast-20261105",
       "headSha": "b72883ebf6508b0b8e76e9ed7515aa03d202ba46",
       "mergeCommitSha": "5baa17ebb93bc0e17f5b964594962365db304de7",
-      "commits": null,
-      "files": null,
-      "additions": null,
-      "deletions": null,
+      "commits": 3,
+      "files": 3,
+      "additions": 97,
+      "deletions": 10,
       "url": "https://github.com/yhanrl16-hash/FLOWTASK/pull/63"
     },
     {
@@ -46156,10 +46182,10 @@
       "head": "fix/firestore-rules-deploy-identify-service-account",
       "headSha": "f2cfc7abbdc088c4b06ff8ea3c08e31a846eef94",
       "mergeCommitSha": "f0a08463c43e832052d8d24533e56f66ce0c4089",
-      "commits": null,
-      "files": null,
-      "additions": null,
-      "deletions": null,
+      "commits": 1,
+      "files": 1,
+      "additions": 1,
+      "deletions": 1,
       "url": "https://github.com/yhanrl16-hash/FLOWTASK/pull/62"
     },
     {
@@ -46176,10 +46202,10 @@
       "head": "fix/assignee-permission-error-does-not-block-stage",
       "headSha": "fa7fe355370af8a3c7d4c3a378646b1d56a89690",
       "mergeCommitSha": "d981903451e12b95c8a6fa33a50de7a6d75c7746",
-      "commits": null,
-      "files": null,
-      "additions": null,
-      "deletions": null,
+      "commits": 7,
+      "files": 5,
+      "additions": 118,
+      "deletions": 9,
       "url": "https://github.com/yhanrl16-hash/FLOWTASK/pull/61"
     },
     {
@@ -46196,10 +46222,10 @@
       "head": "feat/delete-process-comments-with-audit-20261104",
       "headSha": "298099389cc7e8067b23b85625dd67da484b0750",
       "mergeCommitSha": "1ab41e9368aeda5a56c2bb19b5fd15bd9a661158",
-      "commits": null,
-      "files": null,
-      "additions": null,
-      "deletions": null,
+      "commits": 7,
+      "files": 5,
+      "additions": 139,
+      "deletions": 3,
       "url": "https://github.com/yhanrl16-hash/FLOWTASK/pull/60"
     },
     {
@@ -46216,10 +46242,10 @@
       "head": "feat/delete-process-comments-with-confirmation",
       "headSha": "f33e5d3cb496b34fb26ec13934c9d76163117bcf",
       "mergeCommitSha": "43528a1b5e3cda91eef041a1e5777da8cc31a482",
-      "commits": null,
-      "files": null,
-      "additions": null,
-      "deletions": null,
+      "commits": 13,
+      "files": 7,
+      "additions": 175,
+      "deletions": 24,
       "url": "https://github.com/yhanrl16-hash/FLOWTASK/pull/59"
     },
     {
@@ -46236,10 +46262,10 @@
       "head": "fix/live-financial-comments-from-current-process",
       "headSha": "b8fd416cfbcc000db6ae5be75c27fc0da5fcd571",
       "mergeCommitSha": "120b2723c62d84c7813426bcac2a2f10c1b66654",
-      "commits": null,
-      "files": null,
-      "additions": null,
-      "deletions": null,
+      "commits": 3,
+      "files": 3,
+      "additions": 51,
+      "deletions": 4,
       "url": "https://github.com/yhanrl16-hash/FLOWTASK/pull/58"
     },
     {
@@ -46256,10 +46282,10 @@
       "head": "feat/payment-stage-requires-schedule-process-ref-20261104",
       "headSha": "7f64d0ef06a768b8f634c207cbae4e47a105983b",
       "mergeCommitSha": "d17e16350522d788db1421455e3dc1e9c58cdabe",
-      "commits": null,
-      "files": null,
-      "additions": null,
-      "deletions": null,
+      "commits": 17,
+      "files": 13,
+      "additions": 498,
+      "deletions": 58,
       "url": "https://github.com/yhanrl16-hash/FLOWTASK/pull/57"
     },
     {
@@ -46276,10 +46302,10 @@
       "head": "fix/comment-amount-maintenance-consistency-20261104",
       "headSha": "5821c6a7d4bf56fe3294fc1ded57229693eb7d7d",
       "mergeCommitSha": "018b524bade31ea283da8c5707a551ae84b25578",
-      "commits": null,
-      "files": null,
-      "additions": null,
-      "deletions": null,
+      "commits": 10,
+      "files": 5,
+      "additions": 236,
+      "deletions": 39,
       "url": "https://github.com/yhanrl16-hash/FLOWTASK/pull/56"
     },
     {
@@ -46296,10 +46322,10 @@
       "head": "feat/iptu-boleto-filename-favicon-alternation",
       "headSha": "58bdb83de00a4c74ba6f71c0fcb70f14b84c80fc",
       "mergeCommitSha": "016eadfc0334c7c0bd52bcae5623f09bde8d8ea9",
-      "commits": null,
-      "files": null,
-      "additions": null,
-      "deletions": null,
+      "commits": 11,
+      "files": 9,
+      "additions": 250,
+      "deletions": 92,
       "url": "https://github.com/yhanrl16-hash/FLOWTASK/pull/55"
     },
     {
@@ -46316,10 +46342,10 @@
       "head": "fix/minhas-tarefas-pendentes-sem-duplicidade",
       "headSha": "62c51031cf40f1b0a44167bf4dd23ed5c2cc159c",
       "mergeCommitSha": "8d014edfd986dda1b25ddb8dc0af2846adb1c296",
-      "commits": null,
-      "files": null,
-      "additions": null,
-      "deletions": null,
+      "commits": 6,
+      "files": 4,
+      "additions": 136,
+      "deletions": 10,
       "url": "https://github.com/yhanrl16-hash/FLOWTASK/pull/54"
     },
     {
@@ -46336,10 +46362,10 @@
       "head": "security/access-shield-15-controls-20261104",
       "headSha": "0e0b8bbfbbed544d8097c88c5543cd3bd7064839",
       "mergeCommitSha": "0540c70996da6b35113684a9a599fa0530e1670f",
-      "commits": null,
-      "files": null,
-      "additions": null,
-      "deletions": null,
+      "commits": 4,
+      "files": 3,
+      "additions": 517,
+      "deletions": 0,
       "url": "https://github.com/yhanrl16-hash/FLOWTASK/pull/53"
     },
     {
@@ -46356,10 +46382,10 @@
       "head": "fix/glassy-contrast-legibility-20261103",
       "headSha": "f90884fca3d3b3dedfa175c60473fcbb63a90b2d",
       "mergeCommitSha": "ac260483ae0bc98f3eeae6eb31517dd4a1ebdbd9",
-      "commits": null,
-      "files": null,
-      "additions": null,
-      "deletions": null,
+      "commits": 8,
+      "files": 4,
+      "additions": 153,
+      "deletions": 24,
       "url": "https://github.com/yhanrl16-hash/FLOWTASK/pull/52"
     },
     {
@@ -46376,10 +46402,10 @@
       "head": "fix/glassy-contrast-legibility-20261103",
       "headSha": "b546e594f9bb571a7f0fc1da537a283a598c2451",
       "mergeCommitSha": "227aa3001bba47e309fabc1d66a86c4ae3520294",
-      "commits": null,
-      "files": null,
-      "additions": null,
-      "deletions": null,
+      "commits": 3,
+      "files": 1,
+      "additions": 137,
+      "deletions": 0,
       "url": "https://github.com/yhanrl16-hash/FLOWTASK/pull/51"
     },
     {
@@ -46396,10 +46422,10 @@
       "head": "feat/ordenacao-processos",
       "headSha": "f79edd499d72cd19b236cb632dfa7092fb811da0",
       "mergeCommitSha": "bc342bef557a5df1dfc77edfcda8ab66d75751a5",
-      "commits": null,
-      "files": null,
-      "additions": null,
-      "deletions": null,
+      "commits": 1,
+      "files": 3,
+      "additions": 57,
+      "deletions": 2,
       "url": "https://github.com/yhanrl16-hash/FLOWTASK/pull/50"
     },
     {
@@ -46416,10 +46442,10 @@
       "head": "fix/remover-aviso-admin-inicial",
       "headSha": "5022e98bfbfbd5ba0e4b8e15a2b494e590ee18d8",
       "mergeCommitSha": "dc8ff20d50b026842c69915474e2bbb5d17ec99c",
-      "commits": null,
-      "files": null,
-      "additions": null,
-      "deletions": null,
+      "commits": 1,
+      "files": 1,
+      "additions": 2,
+      "deletions": 2,
       "url": "https://github.com/yhanrl16-hash/FLOWTASK/pull/49"
     },
     {
@@ -46436,10 +46462,10 @@
       "head": "feat/identificacao-filtros-conclusao",
       "headSha": "d0a008dcdec5e00fcf4579f9bc707a70f140bbde",
       "mergeCommitSha": "755dd5d4844b0cf67fbdfb72dde3585b69c768b3",
-      "commits": null,
-      "files": null,
-      "additions": null,
-      "deletions": null,
+      "commits": 3,
+      "files": 42,
+      "additions": 613,
+      "deletions": 124,
       "url": "https://github.com/yhanrl16-hash/FLOWTASK/pull/48"
     },
     {
@@ -46456,10 +46482,10 @@
       "head": "fix/comentarios-somente-preenchidos",
       "headSha": "9731960a1843d03769975d511604bb0be62f4598",
       "mergeCommitSha": "9731960a1843d03769975d511604bb0be62f4598",
-      "commits": null,
-      "files": null,
-      "additions": null,
-      "deletions": null,
+      "commits": 2,
+      "files": 12,
+      "additions": 140,
+      "deletions": 59,
       "url": "https://github.com/yhanrl16-hash/FLOWTASK/pull/47"
     },
     {
@@ -46476,10 +46502,10 @@
       "head": "fix/modelo-pagamentos-sem-troca-titularidade",
       "headSha": "05d7feb1807dd344752bad9652a54993fa5fc03a",
       "mergeCommitSha": "32e45a7aeb54d7f838edf343f5006b6b923e065c",
-      "commits": null,
-      "files": null,
-      "additions": null,
-      "deletions": null,
+      "commits": 1,
+      "files": 5,
+      "additions": 17,
+      "deletions": 10,
       "url": "https://github.com/yhanrl16-hash/FLOWTASK/pull/46"
     },
     {
@@ -46496,10 +46522,10 @@
       "head": "feat/listas-pesquisaveis-formulario-compacto",
       "headSha": "ec4a94361d803b78bd71c83f7415ca8f0edd7fb4",
       "mergeCommitSha": "49219d0186da3b897b6fcfd92cb114104c0806d9",
-      "commits": null,
-      "files": null,
-      "additions": null,
-      "deletions": null,
+      "commits": 1,
+      "files": 39,
+      "additions": 302,
+      "deletions": 149,
       "url": "https://github.com/yhanrl16-hash/FLOWTASK/pull/45"
     },
     {
@@ -46516,10 +46542,10 @@
       "head": "fix/fornecedor-uf-opcional",
       "headSha": "dac7327094b3a5be7d8ca7272f4d072a2c33d8d0",
       "mergeCommitSha": "cce81906bb41faa3317df75a81bab651f5922ac7",
-      "commits": null,
-      "files": null,
-      "additions": null,
-      "deletions": null,
+      "commits": 1,
+      "files": 4,
+      "additions": 21,
+      "deletions": 7,
       "url": "https://github.com/yhanrl16-hash/FLOWTASK/pull/44"
     },
     {
@@ -46536,10 +46562,10 @@
       "head": "feat/adicionar-fornecedor-comentarios",
       "headSha": "6fbfc7d4f1d7183fac6c4686a624910be7b2a863",
       "mergeCommitSha": "38abcec90ad150ba3ad44bcadd57dc9bd77a21bb",
-      "commits": null,
-      "files": null,
-      "additions": null,
-      "deletions": null,
+      "commits": 1,
+      "files": 5,
+      "additions": 115,
+      "deletions": 16,
       "url": "https://github.com/yhanrl16-hash/FLOWTASK/pull/43"
     },
     {
@@ -46556,10 +46582,10 @@
       "head": "feat/identificacao-sequencial-relatorio-compacto",
       "headSha": "2ef37c9f9d9150fe7ab5633492cfb54bfd71d22f",
       "mergeCommitSha": "dc59cd8011f289e46d91c929860d174ea656fed2",
-      "commits": null,
-      "files": null,
-      "additions": null,
-      "deletions": null,
+      "commits": 1,
+      "files": 23,
+      "additions": 286,
+      "deletions": 120,
       "url": "https://github.com/yhanrl16-hash/FLOWTASK/pull/42"
     },
     {
@@ -46576,10 +46602,10 @@
       "head": "fix/csv-firestore-nested-arrays",
       "headSha": "c6f0857f36e51eace62f44a53d919d26f5bfb140",
       "mergeCommitSha": "5e6c01a782178e658cf6b3c36d1993a0b489f72c",
-      "commits": null,
-      "files": null,
-      "additions": null,
-      "deletions": null,
+      "commits": 1,
+      "files": 5,
+      "additions": 53,
+      "deletions": 4,
       "url": "https://github.com/yhanrl16-hash/FLOWTASK/pull/41"
     },
     {
@@ -46596,10 +46622,10 @@
       "head": "feat/csv-parcial-participantes-sem-login",
       "headSha": "393d0865d660375e8bef45e7711c2d1a93407f8c",
       "mergeCommitSha": "22a37662e2f1b0b13167c86e83d59f8cca0700b0",
-      "commits": null,
-      "files": null,
-      "additions": null,
-      "deletions": null,
+      "commits": 2,
+      "files": 33,
+      "additions": 627,
+      "deletions": 166,
       "url": "https://github.com/yhanrl16-hash/FLOWTASK/pull/40"
     },
     {
@@ -46616,10 +46642,10 @@
       "head": "feat/importacao-csv-administrativo",
       "headSha": "a5efaf615b2e1b2ba64486c7f1db8acf3c629863",
       "mergeCommitSha": "9f880ddd13544ef0bb53af0cedca3ee83fd1e57d",
-      "commits": null,
-      "files": null,
-      "additions": null,
-      "deletions": null,
+      "commits": 2,
+      "files": 22,
+      "additions": 804,
+      "deletions": 50,
       "url": "https://github.com/yhanrl16-hash/FLOWTASK/pull/39"
     },
     {
@@ -46636,10 +46662,10 @@
       "head": "fix/iptu-competencia-empresa-historica",
       "headSha": "6c992a2be904837180d62b6360904a7c2563396d",
       "mergeCommitSha": "3b239d0077c8da37ef1c11ef88a06ff6a202cbd8",
-      "commits": null,
-      "files": null,
-      "additions": null,
-      "deletions": null,
+      "commits": 1,
+      "files": 4,
+      "additions": 37,
+      "deletions": 24,
       "url": "https://github.com/yhanrl16-hash/FLOWTASK/pull/38"
     },
     {
@@ -46656,10 +46682,10 @@
       "head": "feat/iptu-valor-competencia",
       "headSha": "6663d83b08215961a970eb0617d25d9587372566",
       "mergeCommitSha": "c8953a199936ceb05e27c030bcba83e7a88c37ae",
-      "commits": null,
-      "files": null,
-      "additions": null,
-      "deletions": null,
+      "commits": 2,
+      "files": 18,
+      "additions": 580,
+      "deletions": 396,
       "url": "https://github.com/yhanrl16-hash/FLOWTASK/pull/37"
     },
     {
@@ -46676,10 +46702,10 @@
       "head": "feat/aba-simulacao",
       "headSha": "7bf51b96703220a15a6bfd48876149677cd4a4f2",
       "mergeCommitSha": "7bf51b96703220a15a6bfd48876149677cd4a4f2",
-      "commits": null,
-      "files": null,
-      "additions": null,
-      "deletions": null,
+      "commits": 1,
+      "files": 9,
+      "additions": 479,
+      "deletions": 381,
       "url": "https://github.com/yhanrl16-hash/FLOWTASK/pull/36"
     },
     {
@@ -46696,10 +46722,10 @@
       "head": "feat/remessas-custas-validacao",
       "headSha": "09b381d52d5207f3acb7ea825f4132044ad26b2f",
       "mergeCommitSha": "871c2f1abeface4522b5f27ebed90b42f7f3ca7b",
-      "commits": null,
-      "files": null,
-      "additions": null,
-      "deletions": null,
+      "commits": 2,
+      "files": 30,
+      "additions": 520,
+      "deletions": 160,
       "url": "https://github.com/yhanrl16-hash/FLOWTASK/pull/35"
     },
     {
@@ -46716,10 +46742,10 @@
       "head": "feat/responsabilidade-receitas-ano-venda",
       "headSha": "3607c1a3897cb6173bd91453f127b8644c517202",
       "mergeCommitSha": "3607c1a3897cb6173bd91453f127b8644c517202",
-      "commits": null,
-      "files": null,
-      "additions": null,
-      "deletions": null,
+      "commits": 1,
+      "files": 17,
+      "additions": 164,
+      "deletions": 61,
       "url": "https://github.com/yhanrl16-hash/FLOWTASK/pull/34"
     },
     {
@@ -46736,10 +46762,10 @@
       "head": "feat/empresas-obras-retencao-decimal",
       "headSha": "69692600f192b9870f8a5c25c28d3d5a52cbc973",
       "mergeCommitSha": "eaa4a519a0784140fd41caf6d31a42bc6604b876",
-      "commits": null,
-      "files": null,
-      "additions": null,
-      "deletions": null,
+      "commits": 1,
+      "files": 8,
+      "additions": 162,
+      "deletions": 42,
       "url": "https://github.com/yhanrl16-hash/FLOWTASK/pull/33"
     },
     {
@@ -46756,10 +46782,10 @@
       "head": "feat/zoho-worker-free-oauth",
       "headSha": "82a375cc6189d62c8f0557350acc4bbe78ad14d0",
       "mergeCommitSha": "7b2196f4bd674a52e69623af3f7fdd25254d8c0b",
-      "commits": null,
-      "files": null,
-      "additions": null,
-      "deletions": null,
+      "commits": 4,
+      "files": 4,
+      "additions": 332,
+      "deletions": 0,
       "url": "https://github.com/yhanrl16-hash/FLOWTASK/pull/32"
     },
     {
@@ -46776,10 +46802,10 @@
       "head": "feat/zoho-worker-free-oauth",
       "headSha": "c23af112e815b360c55e792511a899479d4ebdb8",
       "mergeCommitSha": "676d984420b98a9f33b82b5e21f17305ca3c002f",
-      "commits": null,
-      "files": null,
-      "additions": null,
-      "deletions": null,
+      "commits": 6,
+      "files": 6,
+      "additions": 463,
+      "deletions": 8,
       "url": "https://github.com/yhanrl16-hash/FLOWTASK/pull/31"
     },
     {
@@ -46796,10 +46822,10 @@
       "head": "feat/zoho-worker-free-oauth",
       "headSha": "f7ca372ac943d5dfa3545a42fbdedbbc27e147a6",
       "mergeCommitSha": "e4ae9be03d88b2983653d04b51eaf9c9a91e6ced",
-      "commits": null,
-      "files": null,
-      "additions": null,
-      "deletions": null,
+      "commits": 3,
+      "files": 3,
+      "additions": 159,
+      "deletions": 0,
       "url": "https://github.com/yhanrl16-hash/FLOWTASK/pull/30"
     },
     {
@@ -46816,10 +46842,10 @@
       "head": "feat/collaborative-field-presence",
       "headSha": "2a4ad8832ab620617d065530e4ebc3875e5faf06",
       "mergeCommitSha": "0f8773ac55233842fafd746916c3520e40826621",
-      "commits": null,
-      "files": null,
-      "additions": null,
-      "deletions": null,
+      "commits": 12,
+      "files": 14,
+      "additions": 464,
+      "deletions": 70,
       "url": "https://github.com/yhanrl16-hash/FLOWTASK/pull/29"
     },
     {
@@ -46836,10 +46862,10 @@
       "head": "fix/live-user-location",
       "headSha": "2186871a1c7badebe49618ca153ed810371f0937",
       "mergeCommitSha": "d6de44065ed203660be3ec816bdb96eed607dad1",
-      "commits": null,
-      "files": null,
-      "additions": null,
-      "deletions": null,
+      "commits": 1,
+      "files": 13,
+      "additions": 391,
+      "deletions": 27,
       "url": "https://github.com/yhanrl16-hash/FLOWTASK/pull/28"
     },
     {
@@ -46856,10 +46882,10 @@
       "head": "fix/active-navigation-indicator",
       "headSha": "1017327424b7a927b7c362c181a8a1454cad9681",
       "mergeCommitSha": "995de13238f2d2e2635bc9f452660f4e4c433c6a",
-      "commits": null,
-      "files": null,
-      "additions": null,
-      "deletions": null,
+      "commits": 1,
+      "files": 2,
+      "additions": 23,
+      "deletions": 4,
       "url": "https://github.com/yhanrl16-hash/FLOWTASK/pull/27"
     },
     {
@@ -46876,10 +46902,10 @@
       "head": "fix/free-admin-invitations-20261020",
       "headSha": "0b771b8e03c1b495a2838f8d9e14b9d7fedc99b3",
       "mergeCommitSha": "b2418ec3d6ef8f485c3800d1275a1c815780c39a",
-      "commits": null,
-      "files": null,
-      "additions": null,
-      "deletions": null,
+      "commits": 3,
+      "files": 3,
+      "additions": 6,
+      "deletions": 13,
       "url": "https://github.com/yhanrl16-hash/FLOWTASK/pull/26"
     },
     {
@@ -46896,10 +46922,10 @@
       "head": "feature/secure-email-invitations-20261020",
       "headSha": "4c4a6b69d78a80d4ef51583c587095f113fb5d83",
       "mergeCommitSha": "983cc24a0b5f4058c0cf49727c3ad97d56c966a0",
-      "commits": null,
-      "files": null,
-      "additions": null,
-      "deletions": null,
+      "commits": 5,
+      "files": 5,
+      "additions": 14,
+      "deletions": 9,
       "url": "https://github.com/yhanrl16-hash/FLOWTASK/pull/25"
     },
     {
@@ -46916,10 +46942,10 @@
       "head": "feature/secure-email-invitations-20261020",
       "headSha": "44099a706594fee0c7823912e19b2a36a822f1d5",
       "mergeCommitSha": "98416cfefd177c1426e01eb169012b08e26fa028",
-      "commits": null,
-      "files": null,
-      "additions": null,
-      "deletions": null,
+      "commits": 6,
+      "files": 4,
+      "additions": 117,
+      "deletions": 2,
       "url": "https://github.com/yhanrl16-hash/FLOWTASK/pull/24"
     },
     {
@@ -46936,10 +46962,10 @@
       "head": "fix/cartorio-custas-admin-sheets-20261020",
       "headSha": "cdf62eea0101fb043144a1726ee1f98abd17c8a5",
       "mergeCommitSha": "f73b69a986a046bebb09df3a83e12a7b3039aaa4",
-      "commits": null,
-      "files": null,
-      "additions": null,
-      "deletions": null,
+      "commits": 6,
+      "files": 5,
+      "additions": 45,
+      "deletions": 59,
       "url": "https://github.com/yhanrl16-hash/FLOWTASK/pull/23"
     },
     {
@@ -46956,10 +46982,10 @@
       "head": "feature/animated-access-validation",
       "headSha": "c7c3408cba4418a266f0ca1de558c27b9fd20648",
       "mergeCommitSha": "dbb9343d16709ef1ec87146e88788acfaef95c23",
-      "commits": null,
-      "files": null,
-      "additions": null,
-      "deletions": null,
+      "commits": 22,
+      "files": 15,
+      "additions": 1416,
+      "deletions": 6,
       "url": "https://github.com/yhanrl16-hash/FLOWTASK/pull/22"
     },
     {
@@ -46976,10 +47002,10 @@
       "head": "feature/automatic-semver-releases",
       "headSha": "f114e9649fc485c4ee2e443119b501bfad556855",
       "mergeCommitSha": "54e7c2dc77a7134bd49d6a1c177da3a725df9578",
-      "commits": null,
-      "files": null,
-      "additions": null,
-      "deletions": null,
+      "commits": 4,
+      "files": 3,
+      "additions": 65,
+      "deletions": 3,
       "url": "https://github.com/yhanrl16-hash/FLOWTASK/pull/21"
     },
     {
@@ -46996,10 +47022,10 @@
       "head": "fix/concise-payment-comments",
       "headSha": "b55c2c99b5714b1350b0d8902ccc4b9f753e0fe3",
       "mergeCommitSha": "972eff2ce345a03902c0468e17e6218049652371",
-      "commits": null,
-      "files": null,
-      "additions": null,
-      "deletions": null,
+      "commits": 1,
+      "files": 1,
+      "additions": 18,
+      "deletions": 2,
       "url": "https://github.com/yhanrl16-hash/FLOWTASK/pull/20"
     },
     {
@@ -47016,10 +47042,10 @@
       "head": "feature/collapsible-process-header",
       "headSha": "3d30f2dc7d29e5e0ffda331eb508de135781ce75",
       "mergeCommitSha": "fc7a0c43de7efaa8e92d4fa61ef6fda79aae3ad6",
-      "commits": null,
-      "files": null,
-      "additions": null,
-      "deletions": null,
+      "commits": 1,
+      "files": 1,
+      "additions": 15,
+      "deletions": 1,
       "url": "https://github.com/yhanrl16-hash/FLOWTASK/pull/19"
     },
     {
@@ -47036,10 +47062,10 @@
       "head": "feature/comment-comprehensive-variables",
       "headSha": "d4bdfb73fbaaf63ed305d895576262266a2a01cc",
       "mergeCommitSha": "bf458ec2516add1315d01123135601e1691d6149",
-      "commits": null,
-      "files": null,
-      "additions": null,
-      "deletions": null,
+      "commits": 2,
+      "files": 1,
+      "additions": 66,
+      "deletions": 2,
       "url": "https://github.com/yhanrl16-hash/FLOWTASK/pull/18"
     },
     {
@@ -47056,10 +47082,10 @@
       "head": "feature/app-governance-about-version",
       "headSha": "cf18c28dcdcc90d8410f991173467f771469be2b",
       "mergeCommitSha": "31c107f8df1120b9d23d5f721aecb5992bc11a80",
-      "commits": null,
-      "files": null,
-      "additions": null,
-      "deletions": null,
+      "commits": 7,
+      "files": 6,
+      "additions": 85,
+      "deletions": 30,
       "url": "https://github.com/yhanrl16-hash/FLOWTASK/pull/17"
     },
     {
@@ -47076,10 +47102,10 @@
       "head": "feature/sistema-s-client-blocks",
       "headSha": "8cfe1c35d871a9e17799922f6c847ddf280f445f",
       "mergeCommitSha": "28802f1c5c4eac1ee3c7a134b834145f26c68364",
-      "commits": null,
-      "files": null,
-      "additions": null,
-      "deletions": null,
+      "commits": 3,
+      "files": 3,
+      "additions": 22,
+      "deletions": 4,
       "url": "https://github.com/yhanrl16-hash/FLOWTASK/pull/16"
     },
     {
@@ -47096,10 +47122,10 @@
       "head": "feature/granular-process-permissions",
       "headSha": "79f014dad4688eab3529352626a41a697c84a2ec",
       "mergeCommitSha": "9fdf856b0b24286851a5a32c974fe6db2e46c011",
-      "commits": null,
-      "files": null,
-      "additions": null,
-      "deletions": null,
+      "commits": 5,
+      "files": 5,
+      "additions": 51,
+      "deletions": 31,
       "url": "https://github.com/yhanrl16-hash/FLOWTASK/pull/15"
     },
     {
@@ -47116,10 +47142,10 @@
       "head": "feature/unified-settings-hub",
       "headSha": "2364e1cfe776f3c93bee91b186b7d49ad4788275",
       "mergeCommitSha": "75f15943509430c20065873fa753d7680ed7b8a1",
-      "commits": null,
-      "files": null,
-      "additions": null,
-      "deletions": null,
+      "commits": 2,
+      "files": 2,
+      "additions": 38,
+      "deletions": 31,
       "url": "https://github.com/yhanrl16-hash/FLOWTASK/pull/14"
     },
     {
@@ -47136,10 +47162,10 @@
       "head": "fix/unique-proc-rebased-main",
       "headSha": "da155247f1f876bc92606e552c75ddd81fdaad11",
       "mergeCommitSha": "d7ab0ea52b19e638644d28ff2db6c302c714ad0d",
-      "commits": null,
-      "files": null,
-      "additions": null,
-      "deletions": null,
+      "commits": 3,
+      "files": 3,
+      "additions": 38,
+      "deletions": 3,
       "url": "https://github.com/yhanrl16-hash/FLOWTASK/pull/13"
     },
     {
@@ -47156,10 +47182,10 @@
       "head": "fix/automatic-unique-process-numbers",
       "headSha": "4acdb175c940461249b63e8953ecfa7e5f1ca28c",
       "mergeCommitSha": "",
-      "commits": null,
-      "files": null,
-      "additions": null,
-      "deletions": null,
+      "commits": 5,
+      "files": 3,
+      "additions": 42,
+      "deletions": 5,
       "url": "https://github.com/yhanrl16-hash/FLOWTASK/pull/12"
     },
     {
@@ -47176,10 +47202,10 @@
       "head": "feature/admin-process-edit-permissions",
       "headSha": "65119d25733840dfb900eb2270a01cc5912146e5",
       "mergeCommitSha": "3e5d2876244da97b212b79c6822b7d69c8d9b58a",
-      "commits": null,
-      "files": null,
-      "additions": null,
-      "deletions": null,
+      "commits": 5,
+      "files": 5,
+      "additions": 22,
+      "deletions": 15,
       "url": "https://github.com/yhanrl16-hash/FLOWTASK/pull/11"
     },
     {
@@ -47196,10 +47222,10 @@
       "head": "feature/feedback-version-history",
       "headSha": "82981e3bf17133c70d0f0a7fbb770281767a3417",
       "mergeCommitSha": "4c4a9d98657c88410ed5ea3cf62a26c2d3a9e44b",
-      "commits": null,
-      "files": null,
-      "additions": null,
-      "deletions": null,
+      "commits": 2,
+      "files": 2,
+      "additions": 37,
+      "deletions": 1,
       "url": "https://github.com/yhanrl16-hash/FLOWTASK/pull/10"
     },
     {
@@ -47216,10 +47242,10 @@
       "head": "feature/report-subtotals-client-blocks",
       "headSha": "c08b5d9d7ca4409656ada7ce684b08e30b331739",
       "mergeCommitSha": "69ad5ef70aa05f224d8e353aaed00a14a832c35e",
-      "commits": null,
-      "files": null,
-      "additions": null,
-      "deletions": null,
+      "commits": 5,
+      "files": 5,
+      "additions": 89,
+      "deletions": 0,
       "url": "https://github.com/yhanrl16-hash/FLOWTASK/pull/9"
     },
     {
@@ -47236,10 +47262,10 @@
       "head": "fix/feedback-email-from-main",
       "headSha": "1c147537abb7c19424b584e37b558b990e56f017",
       "mergeCommitSha": "bd4618743512b80d4012960087bcec8c78f0ca6d",
-      "commits": null,
-      "files": null,
-      "additions": null,
-      "deletions": null,
+      "commits": 1,
+      "files": 1,
+      "additions": 70,
+      "deletions": 89,
       "url": "https://github.com/yhanrl16-hash/FLOWTASK/pull/8"
     },
     {
@@ -47256,10 +47282,10 @@
       "head": "feature/feedback-admin-firestore",
       "headSha": "e36bbf1f27ce5fe7cfe8eb47a21b8d2ec5eeca77",
       "mergeCommitSha": "",
-      "commits": null,
-      "files": null,
-      "additions": null,
-      "deletions": null,
+      "commits": 5,
+      "files": 2,
+      "additions": 95,
+      "deletions": 69,
       "url": "https://github.com/yhanrl16-hash/FLOWTASK/pull/7"
     },
     {
@@ -47276,10 +47302,10 @@
       "head": "feature/feedback-admin-firestore",
       "headSha": "dfd19c01cbfca7c075d12981ecf6a18da5f30a06",
       "mergeCommitSha": "88781d6e8743540794017633dd93442fa66d75bb",
-      "commits": null,
-      "files": null,
-      "additions": null,
-      "deletions": null,
+      "commits": 2,
+      "files": 2,
+      "additions": 100,
+      "deletions": 55,
       "url": "https://github.com/yhanrl16-hash/FLOWTASK/pull/6"
     },
     {
@@ -47296,10 +47322,10 @@
       "head": "feat/parcelas-descontar-restituicao",
       "headSha": "158a5c388625c568d3d0884991429321c4824c10",
       "mergeCommitSha": "279d0bd263f6825b5c3f8c80c88e94015970cdf9",
-      "commits": null,
-      "files": null,
-      "additions": null,
-      "deletions": null,
+      "commits": 61,
+      "files": 2,
+      "additions": 4,
+      "deletions": 2,
       "url": "https://github.com/yhanrl16-hash/FLOWTASK/pull/5"
     },
     {
@@ -47316,10 +47342,10 @@
       "head": "feat/parcelas-descontar-restituicao",
       "headSha": "404a2dafe07235603125f335833835897aeb68f4",
       "mergeCommitSha": "12152ae46a2cc589a0d4396bc6bbf263a73d6baf",
-      "commits": null,
-      "files": null,
-      "additions": null,
-      "deletions": null,
+      "commits": 60,
+      "files": 2,
+      "additions": 9,
+      "deletions": 12,
       "url": "https://github.com/yhanrl16-hash/FLOWTASK/pull/4"
     },
     {
@@ -47336,10 +47362,10 @@
       "head": "feat/parcelas-descontar-restituicao",
       "headSha": "a3720afd3c4da4f6491469334a6149513daf6607",
       "mergeCommitSha": "1ec0b227f03adfdefda9f9cfcf37460d0c5055a0",
-      "commits": null,
-      "files": null,
-      "additions": null,
-      "deletions": null,
+      "commits": 59,
+      "files": 46,
+      "additions": 605,
+      "deletions": 156,
       "url": "https://github.com/yhanrl16-hash/FLOWTASK/pull/3"
     },
     {
@@ -47356,10 +47382,10 @@
       "head": "feat/parcelas-descontar-restituicao",
       "headSha": "c0c48a4e95bf19987cfa7e7d483ca0d213a86a1a",
       "mergeCommitSha": "eafd205b213babc24e6bf3cbd2d8135ca604d372",
-      "commits": null,
-      "files": null,
-      "additions": null,
-      "deletions": null,
+      "commits": 45,
+      "files": 35,
+      "additions": 1129,
+      "deletions": 494,
       "url": "https://github.com/yhanrl16-hash/FLOWTASK/pull/2"
     },
     {
@@ -47376,10 +47402,10 @@
       "head": "fix/dados-opcionais-sem-vistoria-bilateral",
       "headSha": "836ffd81bf6c3d45b8613f2612963c0aa85e4437",
       "mergeCommitSha": "9a85710017fa548954a6b583527d703dcd5195fd",
-      "commits": null,
-      "files": null,
-      "additions": null,
-      "deletions": null,
+      "commits": 9,
+      "files": 8,
+      "additions": 88,
+      "deletions": 104,
       "url": "https://github.com/yhanrl16-hash/FLOWTASK/pull/1"
     }
   ]
