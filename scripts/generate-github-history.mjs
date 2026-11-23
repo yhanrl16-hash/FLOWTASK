@@ -126,8 +126,8 @@ export async function generate({requireGithub=false}={}){
   coverage:{
    commitsComplete:git.complete||previous.coverage?.commitsComplete===true,
    pullRequestsComplete:token?true:previous.coverage?.pullRequestsComplete===true,
-   commitsSource:git.complete?'git-full':git.records.length?'git-shallow-plus-snapshot':'snapshot',
-   pullRequestsSource:token?'github-rest':'snapshot',
+   commitsSource:git.complete?'git-full':previous.coverage?.commitsSource||'snapshot',
+   pullRequestsSource:token?'github-rest':previous.coverage?.pullRequestsSource||'snapshot',
    note:'Commits presentes nas refs acessíveis; PRs abertos, fechados e mesclados. Merge/commit não comprova deploy.'
   },
   commits,pullRequests:prs
