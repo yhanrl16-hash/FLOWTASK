@@ -22,7 +22,7 @@ assert.match(editable,/Maria Souza/,'Valores continuam visíveis');
 assert.match(editable,/focus-visible:outline/,'Atalho de edição é acessível pelo teclado');
 assert.ok(!render(false).includes('aria-label="Editar '),'Sem rota de edição, não expor lápis inativo');
 const withSublote=renderToStaticMarkup(<ProcessClientTab task={{...task,sublote:'B1'}} onOpenEdit={()=>{}}/>);
-assert.ok(withSublote.includes('aria-label="Editar Sublote / Etapa"'),'Sublote recebe lápis quando cadastrado');
+assert.ok(!withSublote.includes('Sublote / Etapa'),'Sublote legado não aparece nem pode ser editado no resumo');
 const source=readFileSync('src/components/ProcessClientTab.tsx','utf8');
 assert.match(source,/onClick=\{\(\)=>onOpenEdit\(task\)\}/,'Lápis mantém fluxo de edição cadastral com validações existentes');
 console.log('Edição por lápis: controles individuais, dados visíveis e fluxo existente preservados.');
