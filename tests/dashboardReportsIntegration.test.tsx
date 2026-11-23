@@ -31,7 +31,7 @@ assert.equal(app.split('<DashboardView').length-1,1,
  'Visão geral preserva exatamente uma instância do DashboardView original');
 assert.equal(app.split('<ReportsView').length-1,1,
  'Relatórios preservam exatamente uma instância de ReportsView original');
-assert.ok(app.includes('<ReportsView tasks={tasks} stages={stages} users={users} now={now}/>'),
+assert.ok(app.includes('<ReportsView tasks={tasks} stages={stages} users={users} now={now} onOpenTask={task=>setSelectedTask(tasks.find(item=>item.id===task.id)||task)}/>'),
  'Ambos compartilham o estado canônico, sem duplicar processos ou cálculos');
 assert.ok(app.includes('tasks={tasks}\n                  stages={stages}\n                  users={users}\n                  now={now}'),
  'Dashboard também continua recebendo os mesmos processos, etapas, usuários e relógio');
@@ -45,9 +45,9 @@ assert.ok(app.includes("if(view==='reports')"),
  'Atalhos de Relatórios abrem o novo painel sem duplicar a página');
 assert.equal(resolveNavigationHeading('dashboard',{dashboardTab:'reports'}).title,'Relatórios e gráficos');
 assert.equal(resolveNavigationHeading('dashboard',{dashboardTab:'overview'}).title,'Dashboard');
-assert.ok(reports.includes('<OperationalCharts metrics={controlMetrics}/>'),
+assert.ok(reports.includes('<OperationalCharts metrics={controlMetrics} onOpenTask={onOpenTask}/>'),
  'Os gráficos permanecem alimentados pelo período selecionado no relatório');
-assert.ok(reports.indexOf('<OperationalCharts metrics={controlMetrics}/>')<
+assert.ok(reports.indexOf('<OperationalCharts metrics={controlMetrics} onOpenTask={onOpenTask}/>')<
  reports.indexOf('Tempo médio por passagem'),
  'Gráficos devem aparecer no topo do painel antes dos cards');
 assert.ok(charts.includes('Distribuição por prioridade'));

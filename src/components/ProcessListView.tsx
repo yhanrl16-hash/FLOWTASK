@@ -6,7 +6,7 @@ import {hasApprovalForwardingDateTime,isAwaitingApprovalForwarding} from '../uti
 import {filterArchiveSummaryProcesses,generateArchiveProcessesSummary} from '../utils/archiveProcessSummary';
 import {orderProcesses,PROCESS_ORDER_OPTIONS,type ProcessOrder} from '../utils/processOrder';
 import {inspectionDeadlineApplies} from '../utils/processCompletion';
-import {resolveProcessPriority} from '../utils/processPriority';
+import {isOpenPriorityProcess,resolveProcessPriority} from '../utils/processPriority';
 import {SearchableSelect} from './SearchableSelect';
 import {BatchRemittancePanel} from './BatchRemittancePanel';
 import type {ForwardProcesses} from './BatchRemittancePanel';
@@ -256,7 +256,7 @@ export const ProcessListView: React.FC<ProcessListViewProps> = ({
     if (filterStage && task.currentStageId !== filterStage) return false;
     if (filterAssignee && task.currentAssignee.toLowerCase() !== filterAssignee.toLowerCase()) return false;
     if (filterDepartment && task.department.toLowerCase() !== filterDepartment.toLowerCase()) return false;
-    if (filterPriority && resolveProcessPriority(task,stages,now).level !== filterPriority) return false;
+    if (filterPriority && (!isOpenPriorityProcess(task,stages)||resolveProcessPriority(task,stages,now).level !== filterPriority)) return false;
     if (filterEnterprise && task.enterprise !== filterEnterprise) return false;
     if (filterQuadra && !task.quadra.toLowerCase().includes(filterQuadra.toLowerCase())) return false;
     if (filterLote && !task.lote.toLowerCase().includes(filterLote.toLowerCase())) return false;

@@ -1792,7 +1792,7 @@ export function App() {
               </div>
 
               {reportsVisited&&<div role="tabpanel" id="dashboard-panel-reports" aria-labelledby="dashboard-tab-reports" hidden={dashboardTab!=='reports'}>
-                <ReportsView tasks={tasks} stages={stages} users={users} now={now}/>
+                <ReportsView tasks={tasks} stages={stages} users={users} now={now} onOpenTask={task=>setSelectedTask(tasks.find(item=>item.id===task.id)||task)}/>
               </div>}
             </section>
           )}

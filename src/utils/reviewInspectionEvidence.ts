@@ -24,7 +24,9 @@ export function findRegisteredInspectionPhoto(
  return (task.documents||[]).find(document=>{
   if(!document||!document.id||!document.name)return false;
   const name=normalized(document.name);
-  const details=normalized([document.name,document.notes||''].join(' '));
+  // Nomes de arquivos usam _ e - como separadores: VISTORIA_LOTE.jpeg
+  // também é uma foto da vistoria, sem aceitar laudo PDF genérico.
+  const details=normalized([document.name,document.notes||''].join(' ')).replace(/[._-]+/g,' ');
   const isVistoria=/\bvistoria\b/.test(details);
   const explicitPhoto=/\b(foto|fotos|fotografia|fotografias|imagem|imagens|photo|photos)\b/.test(details);
   const photoFile=/\.(jpe?g|png|webp|heic|heif|avif|gif)(?:$|[?#])/i.test(name)||
