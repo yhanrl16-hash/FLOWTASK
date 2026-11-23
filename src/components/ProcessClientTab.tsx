@@ -29,7 +29,6 @@ export function ProcessClientTab({task,onOpenEdit,onSaveCustomField,showCustomFi
   {title:'Nome do titular',value:mergeValue(task.clientName,imported.clientName)},
   {title:'ID do cliente',value:mergeValue(task.clientId,imported.clientId)},
   {title:'Identificação do imóvel',value:propertyValue},
-  ...(task.sublote?.trim()?[{title:'Sublote / Etapa',value:task.sublote}]:[]),
   {title:'Loteamento',value:mergeValue(task.loteamento,imported.loteamento)},
   {title:'Empreendimento / Obra',value:mergeValue(task.enterprise,imported.enterprise)},
   {title:'SPE / Incorporadora',value:mergeValue(task.companySpe,imported.company)}
