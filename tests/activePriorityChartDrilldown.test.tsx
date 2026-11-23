@@ -53,6 +53,14 @@ const metrics=buildReportOperationalMetrics(all,stages,now);
 const rows=Object.fromEntries(metrics.priorityRows);
 assert.deepEqual(rows,{urgente:1,baixa:1,alta:1,normal:1});
 assert.equal(metrics.priorityProcessRows.length,4);
+assert.equal(metrics.activeStageRows.reduce((sum,row)=>sum+row.current,0),4,
+ 'A distribuição por etapa deve contar somente os mesmos processos ativos da prioridade');
+assert.equal(metrics.activeStageRows.find(row=>row.id==='done')?.current,0);
+assert.equal(metrics.activeStageRows.find(row=>row.id==='archive-name')?.current,0);
+assert.equal(metrics.stageRows.find(row=>row.id==='done')?.current,1,
+ 'A base histórica dos outros indicadores continua preservada');
+assert.equal(metrics.activeStageRows.find(row=>row.id==='review')?.current,3);
+assert.equal(metrics.activeStageRows.find(row=>row.id==='forwarding')?.current,1);
 assert.deepEqual(metrics.priorityProcessRows.map(row=>row.task.id).sort(),
  ['AT-1','AT-2','EN-1','OLD-1'].sort());
 assert.equal(metrics.priorityRows.reduce((sum,[,count])=>sum+count,0),4);
@@ -62,6 +70,10 @@ assert.equal(recent.priorityProcessRows.length,3,'Aplicar também o período de 
 const html=renderToStaticMarkup(<OperationalCharts metrics={metrics} onOpenTask={()=>{}}/>);
 assert.match(html,/Gráfico de rosca com 4 processos/);
 assert.match(html,/Somente processos em andamento/);
+assert.match(html,/Somente processos em andamento · sem finalizados, concluídos ou arquivados/,
+ 'O gráfico de etapas explicita o recorte de processos ativos');
+assert.doesNotMatch(html,/Concluído<\/span>|Arquivado<\/span>|Finalizado<\/span>/,
+ 'Etapas encerradas não aparecem como barras de volume');
 assert.match(html,/AT-1/);
 assert.doesNotMatch(html,/FI-1|AR-1|FI-2|AR-2|CA-1|CO-1/);
 assert.match(html,/data-priority-level="urgente"/);
@@ -81,5 +93,7 @@ const empty=renderToStaticMarkup(<OperationalCharts
  onOpenTask={()=>{}}/>);
 assert.match(empty,/Nenhum processo ativo no período/);
 assert.match(empty,/Gráfico de rosca sem registros/);
+assert.doesNotMatch(empty,/Concluído<\/span>|Cancelado<\/span>/,
+ 'Gráfico de etapas não deve apresentar barras finais quando não há ativos');
 assert.ok(!empty.includes('NaN')&&!empty.includes('Infinity'));
 console.log('Gráfico interativo de prioridades: somente processos ativos, cálculo automático/manual, período e abertura de processo OK.');
