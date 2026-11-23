@@ -27,7 +27,7 @@ export function watchSharedProcesses(next:(tasks:ProcessTask[])=>void,fail:(erro
   }));
  },fail);
 }
-export async function saveSharedProcess(task:ProcessTask, existing=false, actor=task.currentAssignee||'Cadastro',baseline?:ProcessTask){
+export async function saveSharedProcess(task:ProcessTask, existing=false, actor=task.currentAssignee||'Cadastro',baseline?:ProcessTask,options:{recoverBeforeStageChange?:boolean}={}){
  const payload={task:clean(task),updatedAt:new Date().toISOString()};
  if(existing){
   // A stale editor cannot erase a remittance committed by another session.
@@ -52,10 +52,20 @@ export async function saveSharedProcess(task:ProcessTask, existing=false, actor=
    // são somente leitura e devem manter a versão confirmada no Firestore.
    // Uma sincronização CSV simultânea não pode bloquear o avanço legítimo.
    const stageChanged=Boolean(baseline&&payload.task.currentStageId!==baseline.currentStageId);
+   // A recuperação de uma edição pendente antes do avanço de etapa não pode
+   // regravar o evento INICIAL do CSV com cópia obsoleta. Aplicar a exceção
+   // somente a esse ID e somente a processos de importação confirmados nos
+   // três snapshots. Nenhum outro histórico/timer ganha essa exceção.
+   const importedCsvHistoryId=options.recoverBeforeStageChange&&!stageChanged&&baseline&&
+     baseline.id===current.id&&baseline.id.startsWith('csv-adm-')&&
+     baseline.csvImport?.source==='administrative-csv'&&
+     payload.task.csvImport?.source==='administrative-csv'&&
+     current.csvImport?.source==='administrative-csv'
+     ?baseline.id+'-history':undefined;
    const workflowEntries=baseline?{
     history:reconcileProcessWorkflowEntries(
      baseline.history||[],payload.task.history||[],current.history||[],'history',
-     {preserveExistingHistoryOnStageChange:stageChanged},
+     {preserveExistingHistoryOnStageChange:stageChanged,preserveImportedCsvHistoryId:importedCsvHistoryId},
     ),
     timers:reconcileProcessWorkflowEntries(baseline.timers||[],payload.task.timers||[],current.timers||[],'timers'),
    }:null;
