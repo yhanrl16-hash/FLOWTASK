@@ -30,6 +30,21 @@ assert.ok(generatorModelDefault('sentence_history').includes('NATUREZA DO ACORDO
 assert.ok(structuredCommentTemplate('iptu_lixo_nao_recuperavel').includes('IPTU E LIXO [ANO/PERÍODO]'));
 assert.doesNotMatch(structuredCommentTemplate('iptu_lixo_nao_recuperavel'),/IPTU E LIXO 2026/);
 
+const noRefundModel=buildStructuredComment({
+ template:structuredCommentTemplate('iptu_lixo_nao_recuperavel'),
+ edits:{'ANO/PERÍODO':'2023',paymentProcessNumber:'TESTE-PGTO-2026',paymentDate:'2026-11-23'},
+});
+assert.deepEqual(noRefundModel.missing,[]);
+assert.deepEqual(noRefundModel.issues,[]);
+assert.match(noRefundModel.text,/IPTU E LIXO 2023 NÃO RECUPERÁVEL/);
+assert.match(noRefundModel.text,/DATA DE PAGAMENTO 23\/11\/2026/);
+assert.match(noRefundModel.text,/PROC\. DE PGTO TESTE-PGTO-2026/);
+const invalidPaymentDate=buildStructuredComment({
+ template:structuredCommentTemplate('iptu_lixo_nao_recuperavel'),
+ edits:{'ANO/PERÍODO':'2023',paymentProcessNumber:'TESTE',paymentDate:'2026-02-30'},
+});
+assert.ok(invalidPaymentDate.issues.some(msg=>msg.includes('Data de pagamento inválida')));
+
 const rows=[
  ['2026-10-25','535,24'],['2026-10-25','318,59'],
  ['2026-11-25','615,78'],['2026-12-25','55,98'],['2028-12-25','388,22'],
@@ -73,7 +88,7 @@ const html=renderToStaticMarkup(<StructuredFinancialCommentGenerator model="refu
 assert.match(html,/Modo independente: nenhum processo vinculado/);
 assert.match(html,/aria-label="QUADRA"/);
 assert.match(html,/aria-label="NOME DO\(S\) TITULAR\(ES\)"/);
-assert.match(html,/aria-label="PARCELAS DESTINADAS AO IPTU\/TAXAS"/);
+assert.ok(html.includes('aria-label="Parcelas destinadas ao IPTU/taxas"'));
 assert.match(html,/Parcelas individuais — valor e vencimento/);
 assert.match(html,/>\+ Adicionar parcela<\/button>/);
 assert.match(html,/disabled=""[^>]*>Copiar comentário<\/button>/,'Só copiar texto completo');
