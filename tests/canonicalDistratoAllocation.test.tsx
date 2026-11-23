@@ -71,8 +71,12 @@ assert.match(summaryHtml,/Parcelas sincronizadas com a Tela de Distrato/);
 assert.match(summaryHtml,/Valores históricos do CSV preservados/);
 assert.match(summaryHtml,/1ª parcela — IPTU/);
 assert.match(summaryHtml,/2ª parcela — Custas/);
-assert.match(summaryHtml,/value="260.45"[^>]*readonly|value="260.45"[^>]*readOnly/i,
- 'O valor corrente da primeira parcela é exibido mesmo com rascunho 0');
+const inputStart=summaryHtml.indexOf('data-collab-field="paymentAllocations.iptu.amount"');
+assert.ok(inputStart>0,'Campo do IPTU deve existir no ADM');
+const iptuInput=summaryHtml.slice(inputStart,summaryHtml.indexOf('/>',inputStart));
+assert.match(iptuInput,/value="260.45"/,
+ 'O valor corrente da primeira parcela prevalece mesmo com rascunho 0');
+assert.match(iptuInput,/readOnly/,'Valor financeiro calculado não pode ser alterado em duplicidade no ADM');
 assert.match(summaryHtml,/value="179.55"/);
 assert.match(summaryHtml,/value="1360"/);
 
