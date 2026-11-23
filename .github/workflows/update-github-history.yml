@@ -47,9 +47,9 @@ jobs:
         env:
           FIREBASE_SERVICE_ACCOUNT_FLOWTASK: ${{ secrets.FIREBASE_SERVICE_ACCOUNT_FLOWTASK }}
         run: node scripts/publish-github-history-to-firestore.mjs
-      - name: Persistir catálogo para o site
+      - name: Persistir comprovante da sincronização privada
         run: |
-          git add public/flowtask-history.json public/flowtask-history-status.json
+          git add docs/GITHUB_HISTORY_STATUS.json
           if git diff --cached --quiet; then
             echo 'Histórico sem mudanças.'
             exit 0
