@@ -6,6 +6,8 @@ import {importedFinancialBasis} from '../src/utils/importedFinancials';
 import {canonicalDistratoAllocation,alignPaymentsWithDistrato,synchronizeDistratoToAdministrative}
  from '../src/utils/canonicalDistratoAllocation';
 import {getAdministrativeRefund} from '../src/utils/refundDeductions';
+import {simulateInstallmentMaintenance} from '../src/utils/installmentMaintenance';
+import {synchronizeMaintenanceToAdmin} from '../src/utils/maintenanceAdminSynchronization';
 import {buildFinancialSummary} from '../src/utils/financialSummary';
 import {generateOfficialAdministrativeComment} from '../src/utils/officialProcessComment';
 import {FinancialSummary} from '../src/components/FinancialSummary';
@@ -98,6 +100,17 @@ assert.equal(saved.adminCancellationData?.inspectionCost,179.57);
 assert.equal(saved.paymentAllocations?.iptu?.amount,260.45);
 assert.equal(saved.paymentAllocations?.provisioned?.amount,1360);
 
+const createPlan=(iptuCents:number,costsCents:number)=>{
+ const simulated=simulateInstallmentMaintenance(1800,3,{1:iptuCents,2:costsCents});
+ return {totalAmount:1800,count:3,fixedCents:{1:iptuCents,2:costsCents},
+  rows:simulated.rows,updatedAt:'2026-11-23T16:00:00.000Z'};
+};
+assert.equal(synchronizeMaintenanceToAdmin(task,createPlan(26045,17955))
+ .adminCancellationData?.provisionedRefundAmount,1360,
+ 'Manutenção com mesmos valores da origem pode ser salva normalmente');
+assert.throws(()=>synchronizeMaintenanceToAdmin(task,createPlan(26044,17955)),
+ /divergem da Tela de Distrato/,
+ 'Uma mudança conflitante na Manutenção não pode desfazer o fechamento do Distrato');
 const bilateral={...task,category:'Distrato Bilateral'} as ProcessTask;
 assert.equal(canonicalDistratoAllocation(bilateral)?.provisioned,1360,'Mesma lógica de parcelas no distrato bilateral');
 const impossible={...task,distratoData:{...d,totalToReceive:1360.01}} as ProcessTask;
