@@ -36,6 +36,8 @@ jobs:
         run: |
           npx tsx tests/canonicalDistratoAllocation.test.tsx
           npx tsx tests/importedDistratoSecondIptuInstallment.test.tsx
+          npx tsx tests/financialSourceDiagnosticRegression.test.ts
+          npx tsx tests/simulationCanonicalFinance.test.tsx
           npx tsx tests/maintenanceAdminSynchronization.test.tsx
           npx tsx tests/financialSummary.test.tsx
           npx tsx tests/refundInstallmentsAndOfficialBalance.test.tsx
