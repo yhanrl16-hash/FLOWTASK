@@ -175,23 +175,23 @@ export const EditProcessModal: React.FC<EditProcessModalProps> = ({
   // ESTADOS DO ACORDO JURÍDICO
   // ==========================================
   const initAgreement = task.agreementData || {
-    agreementAmount: 100000,
-    iptuWithheldAmount: 4000,
-    iptuPeriod: 'Exercício 2023/2024',
-    netAmountToReceive: 96000,
-    installmentsCount: 6,
-    installmentAmount: 16000,
-    lastInstallmentAmount: 16000,
-    firstDueDate: new Date(Date.now() + 15 * 24 * 3600 * 1000).toISOString().split('T')[0],
-    hasLawyerFeesOutsideAgreement: true,
-    lawyerFeesAmount: 10000,
-    lawyerInstallmentsCount: 4,
-    lawyerFirstDueDate: new Date(Date.now() + 15 * 24 * 3600 * 1000).toISOString().split('T')[0],
+    agreementAmount: 0,
+    iptuWithheldAmount: 0,
+    iptuPeriod: '',
+    netAmountToReceive: 0,
+    installmentsCount: 0,
+    installmentAmount: 0,
+    lastInstallmentAmount: 0,
+    firstDueDate: '',
+    hasLawyerFeesOutsideAgreement: false,
+    lawyerFeesAmount: 0,
+    lawyerInstallmentsCount: 0,
+    lawyerFirstDueDate: '',
     hasConstruction: false,
-    hasIptuPayment: true,
-    iptuPaymentAmount: 4000,
-    iptuPaymentPeriod: '2023/2024',
-    terminationReason: 'Cancelamento sob Acordo Judicial',
+    hasIptuPayment: false,
+    iptuPaymentAmount: 0,
+    iptuPaymentPeriod: '',
+    terminationReason: '',
     hasAddendum: false,
     hasCompensation: false,
   };
@@ -269,29 +269,29 @@ export const EditProcessModal: React.FC<EditProcessModalProps> = ({
   // ESTADOS DO CANCELAMENTO ADMINISTRATIVO
   // ==========================================
   const initAdmin = task.adminCancellationData || {
-    inspectionCost: 350,
-    inspectionPhotoDate: new Date().toISOString().split('T')[0],
-    inspectionStatus: 'valida',
+    inspectionCost: 0,
+    inspectionPhotoDate: '',
+    inspectionStatus: 'vencida',
     daysSincePhoto: 0,
     inspectionNotes: '',
     hasConstruction: false,
-    hadCartorioNotification: true,
-    cartorioName: '1º Ofício de Notas',
-    cartorioNotificationNumber: 'NOT-0001',
+    hadCartorioNotification: false,
+    cartorioName: '',
+    cartorioNotificationNumber: '',
     cartorioSentDate: '',
     cartorioReturnDate: '',
-    cartorioStatus: 'Notificado',
-    cartorioCostsAmount: 300,
-    iptuCostsAmount: 150,
-    iptuBaseValue: 2400,
-    iptuAdminRate: 10,
-    iptuProportionalMonths: 6,
-    iptuPendingAmount: 1320,
+    cartorioStatus: '',
+    cartorioCostsAmount: 0,
+    iptuCostsAmount: 0,
+    iptuBaseValue: 0,
+    iptuAdminRate: 0,
+    iptuProportionalMonths: 0,
+    iptuPendingAmount: 0,
   };
 
   const [inspectionCost, setInspectionCost] = useSessionDraftState<number>(currentUser.id,draftScope,'inspectionCost',initAdmin.inspectionCost || 0);
   const [photoDate, setPhotoDate] = useSessionDraftState<string>(currentUser.id,draftScope,'photoDate',
-    initAdmin.inspectionPhotoDate || new Date().toISOString().split('T')[0]
+    initAdmin.inspectionPhotoDate || ''
   );
   const [defaultingSinceDate, setDefaultingSinceDate] = useSessionDraftState<string>(currentUser.id,draftScope,'defaultingSinceDate',initAdmin.defaultingSinceDate || '');
   const [inspectionNotes, setInspectionNotes] = useSessionDraftState<string>(currentUser.id,draftScope,'inspectionNotes',initAdmin.inspectionNotes || '');
@@ -305,7 +305,7 @@ export const EditProcessModal: React.FC<EditProcessModalProps> = ({
     initAdmin.cartorioReturnDate || ''
   );
   const [cartorioStatus, setCartorioStatus] = useSessionDraftState<string>(currentUser.id,draftScope,'cartorioStatus',
-    initAdmin.cartorioStatus || 'Notificado'
+    initAdmin.cartorioStatus || ''
   );
   const [cartorioCosts] = useSessionDraftState<number>(currentUser.id,draftScope,'cartorioCosts',initAdmin.cartorioCostsAmount || 0);
 
@@ -359,7 +359,7 @@ export const EditProcessModal: React.FC<EditProcessModalProps> = ({
     task.payment?.pixKey || ''
   );
   const [paymentDueDate, setPaymentDueDate] = useSessionDraftState(currentUser.id,draftScope,'paymentDueDate',
-    task.payment?.dueDate || new Date(Date.now() + 5 * 24 * 3600 * 1000).toISOString().split('T')[0]
+    task.payment?.dueDate || ''
   );
   const [paymentType, setPaymentType] = useSessionDraftState<PaymentMethod>(currentUser.id,draftScope,'paymentType',
     task.payment?.paymentType || 'Boleto'
