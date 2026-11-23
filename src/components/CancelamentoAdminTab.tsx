@@ -395,6 +395,20 @@ export const CancelamentoAdminTab: React.FC<CancelamentoAdminTabProps> = ({
     return DEFAULT_CONFERENCE_DOCUMENTS;
   });
 
+  // Sessões de revisão antigas podem conter um rascunho anterior à nova foto.
+  // Acrescentar apenas o item novo sem redefinir checkboxes ou apagar o doc-1
+  // preservado em dados históricos, nem tocar no formulário administrativo.
+  React.useEffect(()=>{
+    if(mode!=='review'||task.category==='Distrato Bilateral')return;
+    setConferenceDocs(previous=>{
+      if(previous.some(doc=>doc.id===INSPECTION_PHOTO_DOCUMENT_ID))return previous;
+      const next=previous.slice();
+      const capys=next.findIndex(doc=>doc.id==='doc-13');
+      next.splice(capys<0?next.length:capys,0,{...INSPECTION_PHOTO_REVIEW_DOCUMENT});
+      return next;
+    });
+  },[mode,task.category,setConferenceDocs]);
+
   const [allConferenceRules, setConferenceRules] = useSessionDraftState<AdminConferenceRuleItem[]>(userId,draftScope,'allConferenceRules',() => {
     if (initial.conferenceData?.rules && initial.conferenceData.rules.length > 0) {
       return initial.conferenceData.rules;
@@ -1058,14 +1072,14 @@ export const CancelamentoAdminTab: React.FC<CancelamentoAdminTabProps> = ({
                       onClick={() => handleMarkAllDocs(true)}
                       className="text-[11px] font-semibold text-emerald-700 hover:text-emerald-900 bg-emerald-50 hover:bg-emerald-100 px-2.5 py-1 rounded border border-emerald-200 transition cursor-pointer"
                     >
-                      Marcar Todos
+                      Marcar documentos
                     </button>
                     <button
                       type="button"
                       onClick={() => handleMarkAllDocs(false)}
                       className="text-[11px] font-semibold text-slate-600 hover:text-slate-800 bg-slate-100 hover:bg-slate-200 px-2.5 py-1 rounded border border-slate-200 transition cursor-pointer"
                     >
-                      Desmarcar
+                      Desmarcar documentos
                     </button>
                   </div>
                 )}
