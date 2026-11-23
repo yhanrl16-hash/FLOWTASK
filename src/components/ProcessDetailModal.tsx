@@ -99,6 +99,7 @@ import { DistratoScreenTab } from './DistratoScreenTab';
 import { AcordoJuridicoTab } from './AcordoJuridicoTab';
 import { CancelamentoAdminTab } from './CancelamentoAdminTab';
 import {adminDraftSourceVersion} from '../utils/adminDraftSourceVersion';
+import {synchronizeMaintenanceToAdmin} from '../utils/maintenanceAdminSynchronization';
 import { formatBRL } from '../utils/processCalculations';
 import {addWorkingMs,calculateWorkingMsBetween} from '../utils/slaWorkSchedule';
 import { exportProcessFullPDF, exportArchiveRemittancePDF } from '../utils/processPdfExport';
@@ -1459,7 +1460,16 @@ export const ProcessDetailModal: React.FC<ProcessDetailModalProps> = ({
             </div>
           )}
 
-          {activeTab === 'maintenance' && <InstallmentMaintenanceView key={task.id} tasks={[task]} initialProcessId={task.id} onSave={(id,data)=>onUpdateTask({...task,installmentMaintenance:data})}/>}
+          {activeTab === 'maintenance' && <InstallmentMaintenanceView key={task.id} tasks={[task]} initialProcessId={task.id} onSave={(id,data)=>{
+             const updated=synchronizeMaintenanceToAdmin(task,data);
+             return onUpdateTask({...updated,auditLogs:[
+              recordAudit('Manutenção de parcelas salva e sincronizada',undefined,
+               updated.adminCancellationData?.maintenanceFinancialAllocation
+                ?'IPTU, custas e restituição planejados no Cancelamento ADM; divergências de origem permanecem auditáveis'
+                :'Simulação salva; sem identificação de duas parcelas fixadas de IPTU/custas'),
+              ...task.auditLogs,
+             ]});
+            }}/>} 
 
           {activeTab === 'distrato' && (
             <DistratoScreenTab
