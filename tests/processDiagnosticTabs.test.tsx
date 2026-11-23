@@ -108,6 +108,9 @@ const invalid=buildEditorProcessDiagnosticLog({...task,distratoData:{...task.dis
 assert.match(invalid,/FALHA DE AVALIAÇÃO/);
 assert.doesNotMatch(invalid,/NOME_RESTRITO_NAO_EXPORTAR/);
 const view=readFileSync('src/components/ProcessDetailModal.tsx','utf8');
+for(const tab of PROCESS_DIAGNOSTIC_TABS){
+ assert.ok(view.includes("id: '"+tab.id+"'"),'A aba '+tab.id+' deve existir no ProcessDetailModal e no catálogo do log');
+}
 assert.match(view,/downloadProcessTechnicalLog\(task,stages,activeTab\)/);
 assert.match(view,/downloadProcessTechnicalLog\(task,stages\)/);
 assert.match(view,/downloadProcessDiagnosticLog\(task,stages\)/);

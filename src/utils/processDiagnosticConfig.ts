@@ -21,6 +21,9 @@ export function captureProcessDiagnosticConfiguration(at=new Date()):ProcessDiag
  try{
   const advanced=loadAdvancedSettings();
   snapshot.advancedRuleIds=advanced.rules.map(rule=>rule.id).slice(0,100);
+  snapshot.advancedRules=advanced.rules.slice(0,100).map(rule=>({
+   id:rule.id,left:rule.left,operation:rule.operation,right:rule.right,
+  }));
   const ids=[
    ...Object.keys(advanced.financialTemplates||{}),
    ...Object.keys(advanced.generatorTemplates||{}),
@@ -29,8 +32,11 @@ export function captureProcessDiagnosticConfiguration(at=new Date()):ProcessDiag
   snapshot.customizedModelIds=[...new Set(ids)].slice(0,100);
  }catch{/* Configuração não informada, sem inventar valores. */}
  try{
-  snapshot.activeCostTypeIds=loadFormCatalog().costTypes
-   .filter(type=>type.active).map(type=>type.id).slice(0,150);
+  const active=loadFormCatalog().costTypes.filter(type=>type.active).slice(0,150);
+  snapshot.activeCostTypeIds=active.map(type=>type.id);
+  snapshot.activeCostTypes=active.map(type=>({
+   id:type.id,group:type.group,calculationMode:type.calculationMode,
+  }));
  }catch{/* Catálogo pode estar indisponível. */}
  try{
   const storage=typeof localStorage==='undefined'?null:localStorage.getItem('distratoflow_calc_settings');
