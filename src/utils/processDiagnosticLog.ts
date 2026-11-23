@@ -7,6 +7,7 @@ import {calculateDistratoTotals,formatBRL} from './processCalculations';
 import {resolvePaymentAllocations} from './paymentAllocations';
 import {getGeneratedCommentsForTask} from './processCommentGenerator';
 import {finalCommentText} from './finalCommentText';
+import {canonicalDistratoAllocation} from './canonicalDistratoAllocation';
 import {captureProcessDiagnosticConfiguration} from './processDiagnosticConfig';
 import {renderProcessTabDiagnostics,PROCESS_DIAGNOSTIC_TABS,isProcessDiagnosticTab} from './processDiagnosticTabs';
 import type {ProcessDiagnosticConfigurationSnapshot,ProcessDiagnosticTabId} from './processDiagnosticTabs';
@@ -84,6 +85,24 @@ export function buildProcessDiagnosticLog(task:ProcessTask,stages:readonly Stage
  const started=Date.parse(snapshot.currentStageStartedAt||''),expected=Date.parse(snapshot.expectedEndAt||'');
  if(Number.isFinite(started)&&Number.isFinite(expected)&&expected<started)
   caveats.push('CRONOLOGIA: conclusão prevista '+snapshot.expectedEndAt+' é anterior ao início da etapa atual '+snapshot.currentStageStartedAt+'. Confirmar reprogramação e prioridade.');
+ const closedDistrato=canonicalDistratoAllocation(snapshot);
+ if(closedDistrato){
+  // O saldo líquido do resumo já acompanha a origem; ainda é indispensável
+  // distinguir os lançamentos do ADM que não coincidem com a composição
+  // contratual, inclusive diferenças de centavos que exigem conferência.
+  const counted=(value:number)=>Math.round(value*100);
+  const adminCostTotal=s.revenueGroups.filter(group=>
+   group.key.startsWith('cost:')||group.key==='inspection'||group.key==='iptu:cost')
+   .reduce((sum,group)=>sum+counted(group.amount),0)/100;
+  if(counted(fiscal.iptuAmount)!==counted(closedDistrato.iptu))
+   caveats.push('IPTU ENTRE ABAS: Tela de Distrato '+money(closedDistrato.iptu)+
+    '; lançamentos calculados no Cancelamento ADM '+money(fiscal.iptuAmount)+
+    '. O pagamento usa o Distrato fechado; conferir a discriminação tributária sem presumir lançamento por exercício.');
+  if(counted(adminCostTotal)!==counted(closedDistrato.costs))
+   caveats.push('CUSTAS ENTRE ABAS: Tela de Distrato '+money(closedDistrato.costs)+
+    '; receitas/custas registradas no ADM '+money(adminCostTotal)+
+    '. Manter os recibos originais e conferir a diferença antes do pagamento.');
+ }
  const sourceReconciliation=auditRefundOrigin(snapshot);
  if(sourceReconciliation){
   caveats.push('DIVERGÊNCIA FINANCEIRA ENTRE TELAS: provisionado da Tela de Distrato '+
