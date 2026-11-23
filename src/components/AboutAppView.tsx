@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { ChevronDown, FileText, ShieldCheck, LockKeyhole, Scale, Users, ExternalLink, Layers3, Anchor } from 'lucide-react';
 import { FLOWTASK_POLICIES, POLICY_UPDATED_AT } from '../content/flowtaskPolicies';
+import {GitHistoryView} from './GitHistoryView';
 
 /**
  * Tela institucional: política integral por seções expansíveis.
@@ -9,6 +10,7 @@ import { FLOWTASK_POLICIES, POLICY_UPDATED_AT } from '../content/flowtaskPolicie
 export const AboutAppView: React.FC<{onDecline:()=>Promise<void>;confirmed:boolean;onConfirm:()=>void}> = ({onDecline,confirmed,onConfirm}) => {
   // Close immediately on acceptance, even if the parent is refreshed by auth data.
   const [acceptedHere,setAcceptedHere]=useState(false);
+  const [activeTab,setActiveTab]=useState<'info'|'history'>('info');
   const [busy,setBusy]=useState(false);
   const accept=()=>{
     if(busy)return;
@@ -44,6 +46,19 @@ export const AboutAppView: React.FC<{onDecline:()=>Promise<void>;confirmed:boole
         <ShieldCheck className="mt-1 h-6 w-6 shrink-0 text-indigo-300" aria-hidden="true" />
       </header>
 
+      <nav role="tablist" aria-label="Guias da página Sobre o FLOWTASK" className="mt-6 flex flex-wrap gap-2 border-b border-neutral-700 pb-3">
+        <button type="button" role="tab" id="about-tab-info" aria-controls="about-panel-info" aria-selected={activeTab==='info'} onClick={()=>setActiveTab('info')}
+          className={'rounded-lg px-4 py-2 text-sm font-semibold transition '+(activeTab==='info'?'bg-indigo-600 text-white':'border border-neutral-700 bg-neutral-900 text-neutral-200 hover:bg-neutral-800')}>
+          Informações e políticas
+        </button>
+        <button type="button" role="tab" id="about-tab-history" aria-controls="about-panel-history" aria-selected={activeTab==='history'} onClick={()=>setActiveTab('history')}
+          className={'rounded-lg px-4 py-2 text-sm font-semibold transition '+(activeTab==='history'?'bg-indigo-600 text-white':'border border-neutral-700 bg-neutral-900 text-neutral-200 hover:bg-neutral-800')}>
+          Histórico de alterações
+        </button>
+      </nav>
+      {activeTab==='history'
+        ? <div role="tabpanel" id="about-panel-history" aria-labelledby="about-tab-history" className="mt-6"><GitHistoryView/></div>
+        : <div role="tabpanel" id="about-panel-info" aria-labelledby="about-tab-info">
       <section aria-labelledby="authorship-heading" className="mt-7 rounded-xl border border-neutral-800 bg-neutral-900/50 p-4 sm:p-5">
         <h2 id="authorship-heading" className="text-base font-semibold text-white">Autoria e informações institucionais</h2>
         <p className="mt-2 text-sm leading-6 text-neutral-300">
@@ -193,6 +208,7 @@ export const AboutAppView: React.FC<{onDecline:()=>Promise<void>;confirmed:boole
           </a>
         </div>
       </footer>
+      </div>}
     </div>
   </main>
   );
