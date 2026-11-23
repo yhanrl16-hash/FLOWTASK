@@ -43,7 +43,7 @@ export const STRUCTURED_FIELD_GROUPS=[
 
 export function structuredCommentGroups(template:string):{name:string;keys:string[]}[]{
  const keys=structuredCommentKeys(template);
- const mapped=new Set(STRUCTURED_FIELD_GROUPS.flatMap(group=>[...group.keys]));
+ const mapped=new Set<string>(STRUCTURED_FIELD_GROUPS.flatMap(group=>[...group.keys]));
  const known=STRUCTURED_FIELD_GROUPS.map(group=>({
   name:group.name,keys:keys.filter(key=>(group.keys as readonly string[]).includes(key))
  })).filter(group=>group.keys.length>0);
