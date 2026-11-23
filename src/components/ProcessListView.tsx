@@ -280,6 +280,7 @@ export const ProcessListView: React.FC<ProcessListViewProps> = ({
 
   const getPriorityBadge = (task: ProcessTask) => {
     const result=resolveProcessPriority(task,stages,now);
+    if(!isOpenPriorityProcess(task,stages))return <span
     const priority=result.level;
     const explanation=`${result.overridden?'Prioridade manual':'Prioridade automática'}: ${result.reason}`;
     switch (priority) {

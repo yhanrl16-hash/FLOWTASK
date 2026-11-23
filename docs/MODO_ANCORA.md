@@ -379,6 +379,11 @@ As contagens, cores e lista de processos da rosca reutilizam `buildReportOperati
 
 Fonte e testes: `src/utils/processPriority.ts`, `src/utils/reportOperationalMetrics.ts`, `src/components/OperationalCharts.tsx`, `src/components/ReportsView.tsx`, `src/components/ProcessListView.tsx`, `src/App.tsx`, `tests/activePriorityChartDrilldown.test.tsx` e workflow `verify-active-priority-chart.yml`. Conferir responsável, prioridade manual, em andamento, arquivado e conclusão efetiva após publicação. CI/merge não garantem deploy.
 
+
+### PRIORITY-CHART-ACTIVE-DRILLDOWN — complemento gráfico de etapas (23/11/2026)
+
+O gráfico **Etapas · processos atuais**, quando em modo Volume, compartilha o mesmo predicado `isOpenPriorityProcess` usado na distribuição por prioridades, no detalhamento por clique e na categorização automática/manual. Não conta processos concluídos, finalizados, arquivados, cancelados ou com registro de conclusão. O gráfico de **Tempo médio de passagens** mantém o histórico de etapas encerradas, assim como `stageRows` usado por outros relatórios; `activeStageRows` é um recorte somente visual para o volume do gráfico. Não alterar dados persistidos, classificações manuais, regras Firestore ou indicadores históricos. Testes: `tests/activePriorityChartDrilldown.test.tsx`, `tests/reportOperationalMetrics.test.tsx`, workflow `verify-active-priority-chart.yml`, TypeScript e build. Validar a publicação separadamente do merge.
+
 ## PROCESS-COMPANY-REAL-DATA-AUDIT — Empresa real, sem sublote presumido ou dados fictícios (23/11/2026)
 
 O **cadastro, edição e resumo** deixam de oferecer Sublote/Etapa. Processos antigos mantêm a propriedade persistida para auditoria, mas nenhum novo formulário a preenche ou apresenta, e campos importados com esse rótulo não surgem como campo adicional. O código não apaga registros antigos.
