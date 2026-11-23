@@ -334,3 +334,13 @@ Datas, números de pagamento, itens de cartório/vistoria e competência tribut�
 
 Se o Distrato estiver incompleto, os campos salvos não fecharem ou houver erro numérico, não inventar o resultado: conservar o fallback anterior e sinalizar revisão. Testes: `tests/canonicalDistratoAllocation.test.tsx`, `tests/importedDistratoSecondIptuInstallment.test.tsx`, `tests/maintenanceAdminSynchronization.test.tsx`. Arquivos canônicos: `src/utils/canonicalDistratoAllocation.ts`, `src/utils/refundDeductions.ts`, `src/components/CancelamentoAdminTab.tsx`, `src/components/FinancialSummary.tsx`.
 
+
+## ARCHIVE-STAGE-POSITIVE-SUGGESTION — comentário editável para envio ao Arquivo
+
+Para transição efetiva à etapa de Arquivo (incluindo Arquivo Geral e Arquivo & Financeiro), **preservar o comentário já editado manualmente ou o modelo configurado pelo administrador**. Na ausência de ambos, sugerir `PROCESSO ENCAMINHADO PARA ARQUIVO`. Se houver **saldo positivo de restituição calculado no processo**, acrescentar a identificação do tipo, código/titular, quadra, lote, empreendimento e município **somente quando cadastrados**.
+
+Quando também houver **IPTU ou custas positivos**, incluir informação de pagamento a partir de `paymentAllocations.iptu` e/ou `paymentAllocations.costs`. A frase conjunta `PAGAMENTO DE IPTU E TAXAS PARA O DIA DD/MM/AAAA PROC'S DE PGTO ...` só pode ser usada se ambas as rubricas têm **a mesma data e o mesmo número de processo de pagamento**; caso contrário gerar linhas separadas. Informação ausente deve ser identificada como pendente, **sem inventar data, agendamento, quitação, débito tributário nem número de pagamento**. O município é lido dos campos cadastrados, não inferido pelo loteamento.
+
+O fluxo individual utiliza a própria caixa editável de `StageChangeModal`; o fluxo em lote utiliza `appendStageTransitionComment` com a mesma sugestão. O ID do histórico conserva a deduplicação; comentários passados nunca são reescritos.
+
+Arquivos: `src/utils/stageTransitionComment.ts`, `src/components/StageChangeModal.tsx`, `src/services/sharedProcesses.ts`. Testes: `tests/archiveStagePositiveValueComment.test.ts` e `tests/stageTransitionComment.test.ts`. Integração ou implantação só podem ser declaradas quando verificadas.
