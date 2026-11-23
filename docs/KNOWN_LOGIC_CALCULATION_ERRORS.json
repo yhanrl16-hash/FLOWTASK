@@ -242,6 +242,29 @@
       ],
       "relatedPRs": [],
       "safety": "Não modificar fundo único da nota, notas de sistema, visibilidade pública/privada, regras Firestore, salvamento, conteúdo ou opção de excluir."
+    },
+    {
+      "id": "LOGIC-013",
+      "domain": "historico",
+      "status": "correcao_proposta",
+      "symptom": "A aba Histórico de alterações fica indisponível sem manifest no Firestore embora o GitHub contenha PRs e commits.",
+      "rootCause": "O workflow publicador só avança depois do npm run check de toda a aplicação; testes de funcionalidades independentes bloquearam o catálogo privado.",
+      "expected": "Coletar todos os commits e PRs acessíveis, validar autoria e escopo comprovados, sinalizar limites e publicar em coleção com acesso autorizado após testes específicos e build; registrar separadamente as falhas da suíte geral.",
+      "sources": [
+        ".github/workflows/update-github-history.yml",
+        "src/components/GitHistoryView.tsx",
+        "src/services/githubHistory.ts",
+        "scripts/generate-github-history.mjs"
+      ],
+      "tests": [
+        "tests/githubHistoryFileScope.test.mjs",
+        "tests/githubHistoryAccess.test.mjs",
+        "tests/githubHistoryCatalog.test.mjs"
+      ],
+      "relatedPRs": [
+        255
+      ],
+      "safety": "Jamais expor histórico de repositório privado em assets públicos, frontend ou token de navegador; não presumir deploy, datas, escopo ou publicação Firestore."
     }
   ]
 }
