@@ -2147,7 +2147,7 @@ export function App() {
           onImportTasks={handleImportTasks}
           onSafeSync={handleSafeSync}
           onClearAllTasks={handleClearAllTasks}
-          onRestoreMockTasks={handleRestoreMockTasks}
+
         />
       )}
     </div>
