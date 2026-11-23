@@ -78,7 +78,7 @@ export function OperationalCharts({metrics,onOpenTask}: {metrics:Metrics;onOpenT
      </button>
      <div className="grid min-w-0 grid-cols-1 gap-1.5">
       {priorities.map(([priority,count])=><button key={priority} type="button"
-       aria-pressed={priority===selectedLevel} onClick={()=>setSelectedPriority(priority)}
+       data-priority-level={priority} aria-pressed={priority===selectedLevel} onClick={()=>setSelectedPriority(priority)}
        className={`flex items-center justify-between gap-2 rounded-lg border px-2.5 py-2 text-left text-xs transition ${priority===selectedLevel?'border-indigo-300 bg-indigo-900/80':'border-slate-700 bg-slate-900 hover:border-indigo-400 hover:bg-slate-800'}`}>
        <span className="flex items-center gap-2 font-semibold text-slate-100"><span className="h-3 w-3 shrink-0 rounded-sm" style={{backgroundColor:priorityColors[priority]||COLORS.violet}}/>{priority.toLocaleUpperCase('pt-BR')}</span>
        <strong className="shrink-0 font-mono text-white">{count} · {Math.round(count/priorityTotal*100)}%</strong>
