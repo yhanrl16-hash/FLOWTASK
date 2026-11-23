@@ -223,6 +223,25 @@
         252
       ],
       "safety": "Preservar edição, foco, contraste, redução de movimento, impressão, autoria, cores, privacidade e sincronização das notas."
+    },
+    {
+      "id": "LOGIC-012",
+      "domain": "notas",
+      "status": "correcao_proposta",
+      "symptom": "Ícones e rótulos das configurações de notas ficam ilegíveis sobre barras pretas no tema escuro/Glassy.",
+      "rootCause": "Regras globais de contraste e fundo do tema com !important interferem nos botões, seletores e painel claro dentro de notas coloridas.",
+      "expected": "Configurações têm superfície clara real com controles e ícones escuros legíveis, cor de exclusão distinta, seletor claro e paleta intacta em todos os temas.",
+      "sources": [
+        "src/components/NotesView.tsx",
+        "src/index.css"
+      ],
+      "tests": [
+        "tests/noteSettingsContrast.test.tsx",
+        "tests/notesUniformColor.test.tsx",
+        "tests/notesUnifiedSettingsTitle.test.tsx"
+      ],
+      "relatedPRs": [],
+      "safety": "Não modificar fundo único da nota, notas de sistema, visibilidade pública/privada, regras Firestore, salvamento, conteúdo ou opção de excluir."
     }
   ]
 }
