@@ -1,0 +1,47 @@
+name: Validar parcelas canônicas do Distrato
+
+on:
+  pull_request:
+    paths:
+      - 'src/utils/canonicalDistratoAllocation.ts'
+      - 'src/utils/refundDeductions.ts'
+      - 'src/utils/officialProcessComment.ts'
+      - 'src/components/RefundAllocation.tsx'
+      - 'src/components/FinancialSummary.tsx'
+      - 'src/components/CancelamentoAdminTab.tsx'
+      - 'src/components/ProcessDetailModal.tsx'
+      - 'tests/canonicalDistratoAllocation.test.tsx'
+      - 'tests/importedDistratoSecondIptuInstallment.test.tsx'
+      - '.github/workflows/verify-canonical-distrato.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  financial-synchronization:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - name: Instalar dependências
+        run: npm install --no-audit --no-fund
+      - name: Conferir consistência e TypeScript
+        run: |
+          npm run check:consistency
+          npm run lint
+      - name: Rodar testes financeiros de compatibilidade
+        run: |
+          npx tsx tests/canonicalDistratoAllocation.test.tsx
+          npx tsx tests/importedDistratoSecondIptuInstallment.test.tsx
+          npx tsx tests/financialSourceDiagnosticRegression.test.ts
+          npx tsx tests/simulationCanonicalFinance.test.tsx
+          npx tsx tests/maintenanceAdminSynchronization.test.tsx
+          npx tsx tests/financialSummary.test.tsx
+          npx tsx tests/refundInstallmentsAndOfficialBalance.test.tsx
+          npx tsx tests/officialCommentFirstIptuInstallment.test.ts
+          npx tsx tests/officialCommentSecondCostsInstallment.test.ts
+      - name: Compilar aplicativo
+        run: npm run build

@@ -6,6 +6,7 @@ import {importedProvisionedValue} from '../utils/importedFinancials';
 import {normalizeSaleDate} from '../utils/revenueResponsibility';
 import {RefundAllocation} from './RefundAllocation';
 import {resolveMaintenanceFinancialAllocation,withoutStaleMaintenanceAllocation} from '../utils/maintenanceAdminSynchronization';
+import {canonicalDistratoAllocation,alignPaymentsWithDistrato} from '../utils/canonicalDistratoAllocation';
 import {FinancialSummary} from './FinancialSummary';
 import type {FinancialSourceTab,AdminFinancialSection} from '../utils/financialSourceNavigation';
 import {legacyProvisionedPayment,resolvePaymentAllocations} from '../utils/paymentAllocations';
@@ -533,7 +534,8 @@ export const CancelamentoAdminTab: React.FC<CancelamentoAdminTabProps> = ({
 
   const financialSummarySource:FinancialSummarySource={...task,adminCancellationData:{...initial,iptuOriginalPeriodAmount,iptuOriginalPeriodAsOf,saleDate,calculationDate,iptuBaseValue:iptuBase,iptuAdminRate:iptuRate,iptuYearDivisor:iptuDivisor,iptuStartDate,iptuRevenueItems:allowedCostItems(iptuRevenueItems,task.category),costRevenueItems:allowedCostItems(costRevenueItems,task.category),additionalRevenues,cartorioCostsAmount:cartorioCosts,iptuCostsAmount:iptuCosts,iptuPendingAmount:iptuCalc.totalPendingAmount,legacyIptuConfirmed,inspectionCost:task.category==='Distrato Bilateral'?0:inspectionCost,wasteFeeProportionalAmount:wasteFeeProportional,refundBaseAmount,refundDeductions,refundFinalDueDate,refundInstallmentsCount,refundInstallmentAmount,refundFirstDueDate}};
 
-  const maintenanceLinked=resolveMaintenanceFinancialAllocation(financialSummarySource);
+  const canonicalDistrato=canonicalDistratoAllocation(financialSummarySource);
+  const maintenanceLinked=canonicalDistrato?undefined:resolveMaintenanceFinancialAllocation(financialSummarySource);
   const refundBalance=getAdministrativeRefund(financialSummarySource);
    const officialFinance=buildFinancialSummary(financialSummarySource);
    const confirmedIptu=refundBalance.allocationRows.find(item=>item.number===1)?.amount||0;
@@ -723,7 +725,7 @@ export const CancelamentoAdminTab: React.FC<CancelamentoAdminTabProps> = ({
       iptuAdminRate: iptuRate, iptuYearDivisor:iptuDivisor,
       iptuProportionalMonths: datePropCalc.proportionalMonths,
       iptuPendingAmount: iptuCalc.totalPendingAmount,
-      provisionedRefundAmount: maintenanceLinked?maintenanceLinked.refundCents/100:importedProvisionedValue(refundBalance.finalAmount,refundBalance.importedFinancials),
+      provisionedRefundAmount: canonicalDistrato?.provisioned??(maintenanceLinked?maintenanceLinked.refundCents/100:importedProvisionedValue(refundBalance.finalAmount,refundBalance.importedFinancials)),
        wasteFeeAnnualAmount: wasteFeeAnnual,
        wasteFeeProportionalAmount: wasteFeeProportional,
       hasInspectionPhoto: task.category !== 'Distrato Bilateral' && hasInspectionPhoto,
@@ -735,7 +737,7 @@ export const CancelamentoAdminTab: React.FC<CancelamentoAdminTabProps> = ({
       provisionedAmount,
       retainedAmount,
       additionalRevenues, iptuStartDate, iptuRevenueItems: allowedCostItems(iptuRevenueItems,task.category), costRevenueItems: allowedCostItems(costRevenueItems,task.category),
-      refundBaseAmount,
+      refundBaseAmount:canonicalDistrato?.base??refundBaseAmount,
       refundDeductions,
       refundFinalDueDate,
       refundInstallmentsCount,
@@ -750,7 +752,11 @@ export const CancelamentoAdminTab: React.FC<CancelamentoAdminTabProps> = ({
     const checkedData=withoutStaleMaintenanceAllocation(task,data);
     // Não perpetuar espelho de parcelas se as rubricas-base foram editadas no ADM.
     // A fonte real dos lançamentos é preservada para revisão sem sobrescrever CSV.
-    const confirmed=await onUpdateAdminCancellation(checkedData, { processCalculationDate: calculationDate, sublote, paymentAllocations, ...legacyProvisionedPayment(paymentAllocations) });
+    const scheduled=canonicalDistrato?alignPaymentsWithDistrato(paymentAllocations,canonicalDistrato):paymentAllocations;
+    const confirmed=await onUpdateAdminCancellation(checkedData, {
+      processCalculationDate:calculationDate,sublote,paymentAllocations:scheduled,
+      ...legacyProvisionedPayment(scheduled),
+    });
     if(!confirmed){setSaveAdminError('O Firestore não confirmou os dados administrativos. As alterações continuam neste formulário. Confira o aviso de sincronização.');return;}
     clearSessionDraftScope(userId,draftScope);
     setSavedSuccess(true);
@@ -2174,9 +2180,9 @@ export const CancelamentoAdminTab: React.FC<CancelamentoAdminTabProps> = ({
               <section className="sm:col-span-2 lg:col-span-3 space-y-3 rounded-xl border border-emerald-200 bg-emerald-50/40 p-4">
                 <h4 className="text-sm font-bold text-slate-800">Parcelas a descontar da restituição<NewBadge feature="refund-deductions-v1" label="Parcelas a descontar" /></h4>
                 <label className="block text-xs font-semibold">Valor a restituir antes das parcelas (R$)
-                  <input aria-label="Valor a restituir antes das parcelas" type="number" min="0" step="0.01" value={refundBaseAmount} disabled={!canEdit} onChange={e => setRefundBaseAmount(Math.max(0, Number(e.target.value) || 0))} className="mt-1 block w-full rounded border p-2" />
+                  <input aria-label="Valor a restituir antes das parcelas" type="number" min="0" step="0.01" value={canonicalDistrato?.base??refundBaseAmount} disabled={!canEdit} readOnly={Boolean(canonicalDistrato)} title={canonicalDistrato?'Base após retenção calculada na Tela de Distrato. Altere o Distrato para atualizar.':undefined} onChange={e => setRefundBaseAmount(Math.max(0, Number(e.target.value) || 0))} className="mt-1 block w-full rounded border p-2" />
                 </label>
-                <p className="text-xs text-slate-600">IPTU e custas são abatidos automaticamente; marque Já incluída no IPTU/custas quando a parcela apenas discrimina esses valores. O saldo final é calculado automaticamente. Parcela e vencimento são opcionais.</p>
+                <p className="text-xs text-slate-600">Quando a Tela de Distrato fecha em centavos, a base e os valores da 1ª parcela (IPTU), 2ª (custas) e 3ª (cliente) são calculados exclusivamente naquela origem, sem descontos duplicados. Se não houver fechamento válido, aplicam-se as regras administrativas e a conferência manual. Parcela e vencimento são opcionais.</p>
                 <div className="overflow-x-auto">
                   <table className="w-full text-xs">
                     <thead><tr><th className="p-2 text-left">Parcela</th><th className="p-2 text-left">Dt. de vencimento</th><th className="p-2 text-left">Valor (R$)</th><th className="p-2">Ações</th></tr></thead>
@@ -2344,7 +2350,7 @@ export const CancelamentoAdminTab: React.FC<CancelamentoAdminTabProps> = ({
                 iptuProportionalMonths: datePropCalc.proportionalMonths,
                 iptuPendingAmount: iptuCalc.totalPendingAmount,
        legacyIptuConfirmed,
-      provisionedRefundAmount: importedProvisionedValue(refundBalance.finalAmount,refundBalance.importedFinancials),
+      provisionedRefundAmount: canonicalDistrato?.provisioned??importedProvisionedValue(refundBalance.finalAmount,refundBalance.importedFinancials),
        wasteFeeAnnualAmount: wasteFeeAnnual,
        wasteFeeProportionalAmount: wasteFeeProportional,
                 hasInspectionPhoto: task.category !== 'Distrato Bilateral' && hasInspectionPhoto,
@@ -2356,7 +2362,7 @@ export const CancelamentoAdminTab: React.FC<CancelamentoAdminTabProps> = ({
                 provisionedAmount,
                 retainedAmount,
                 additionalRevenues, iptuStartDate, iptuRevenueItems: allowedCostItems(iptuRevenueItems,task.category), costRevenueItems: allowedCostItems(costRevenueItems,task.category),
-      refundBaseAmount,
+      refundBaseAmount:canonicalDistrato?.base??refundBaseAmount,
                 refundDeductions,
                 refundFinalDueDate,
                 refundInstallmentsCount,
@@ -2380,7 +2386,7 @@ export const CancelamentoAdminTab: React.FC<CancelamentoAdminTabProps> = ({
         <p className="mt-1">Total conferido: {formatBRL(maintenanceLinked.totalCents/100)}. Estes valores correspondem ao planejamento salvo, sem criar lançamentos de IPTU por exercício nem alterar recibos de custas ou o CSV original.</p>
         {Math.round(officialFinance.recordedTotal*100)!==maintenanceLinked.costsCents+maintenanceLinked.iptuCents&&<p role="alert" className="mt-2 font-semibold text-amber-900">Conferência necessária: os lançamentos de receitas/custas do processo totalizam {formatBRL(officialFinance.recordedTotal)} e podem não corresponder às parcelas planejadas. Confira as rubricas antes do pagamento.</p>}
       </div>}
-      {mode==='admin'&&task.adminCancellationData?.maintenanceFinancialAllocation&&!maintenanceLinked&&<p role="alert" className="rounded-lg border border-amber-400 bg-amber-50 p-3 text-xs font-semibold text-amber-950">As parcelas da Manutenção foram alteradas ou as fontes financeiras mudaram. A sincronização do Cancelamento ADM precisa de nova conferência antes de utilizar esses valores.</p>}
+      {mode==='admin'&&!canonicalDistrato&&task.adminCancellationData?.maintenanceFinancialAllocation&&!maintenanceLinked&&<p role="alert" className="rounded-lg border border-amber-400 bg-amber-50 p-3 text-xs font-semibold text-amber-950">As parcelas da Manutenção foram alteradas ou as fontes financeiras mudaram. A sincronização do Cancelamento ADM precisa de nova conferência antes de utilizar esses valores.</p>}
       {mode==='admin'&&<RefundAllocation source={financialSummarySource}/>}
     {mode==='admin'&&<FinancialSummary source={financialSummarySource}
       paymentAllocations={paymentAllocations}

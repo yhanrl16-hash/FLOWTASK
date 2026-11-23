@@ -4,6 +4,7 @@ import {administrativeChargeSummary} from './administrativeCharges';
 import {buildFinancialSummary} from './financialSummary';
 import {confirmedDistratoCommentValues} from './distratoCommentValues';
 import {confirmedImportedDistratoAllocation} from './confirmedImportedDistratoAllocation';
+import {canonicalDistratoAllocation} from './canonicalDistratoAllocation';
 import {resolveMaintenanceFinancialAllocation} from './maintenanceAdminSynchronization';
 
 /** Official standardized narratives only; this module does not alter accounting calculations. */
@@ -114,8 +115,9 @@ export function generateOfficialAdministrativeComment(task:ProcessTask):string {
  // Use the same accounting snapshot as the installment breakdown. A stored
  // provisionedRefundAmount may be stale after changing costs or municipal fees.
  const imported=activeImportedFinancials(a||{});
- const maintenanceLinked=resolveMaintenanceFinancialAllocation(task);
- const importedDistrato=maintenanceLinked?undefined:confirmedImportedDistratoAllocation(task);
+ const canonical=canonicalDistratoAllocation(task);
+ const maintenanceLinked=canonical?undefined:resolveMaintenanceFinancialAllocation(task);
+ const importedDistrato=canonical||maintenanceLinked?undefined:confirmedImportedDistratoAllocation(task);
  const financial=a?buildFinancialSummary(task):undefined;
  const distratoValues=financial?.reconciledCosts.length?undefined:confirmedDistratoCommentValues(task);
  const hasBase=a?.refundBaseAmount!==undefined||
@@ -128,7 +130,7 @@ export function generateOfficialAdministrativeComment(task:ProcessTask):string {
  // restituição do texto deve ser o saldo FINAL dessa composição, não o
  // provisionado antigo importado que ignorava o IPTU do próprio Distrato.
  // Preservar valores importados originais e indicar a divergência no quadro.
- const rawRefund=(maintenanceLinked?maintenanceLinked.refundCents/100:undefined)??importedDistrato?.provisioned??(hasBase?(financial?.provisioned??refundable(task)):
+ const rawRefund=canonical?.provisioned??(maintenanceLinked?maintenanceLinked.refundCents/100:undefined)??importedDistrato?.provisioned??(hasBase?(financial?.provisioned??refundable(task)):
   imported?.provisioned??refundable(task));
  const refund=amount(rawRefund)?Math.max(0,Math.round(rawRefund*100)/100):rawRefund;
  if(amount(refund))parts.push(`CLIENTE TEM VALOR A SER RESTITUIDO: ${Math.round(refund*100)>0?'SIM':'NAO'}`);
@@ -151,7 +153,7 @@ export function generateOfficialAdministrativeComment(task:ProcessTask):string {
  // inclusive quando estiver ausente. Em processos apenas com Tela de
  // Distrato, usar a fonte confirmada somente quando não houver alocação.
  const secondInstallmentCosts=financial?.allocationRows.find(row=>row.number===2)?.amount;
- const costs=(maintenanceLinked?maintenanceLinked.costsCents/100:undefined)??importedDistrato?.costs??(imported?imported.costs:
+ const costs=canonical?.costs??(maintenanceLinked?maintenanceLinked.costsCents/100:undefined)??importedDistrato?.costs??(imported?imported.costs:
   amount(secondInstallmentCosts)?secondInstallmentCosts:distratoValues?.costs);
  // O valor "Custas de IPTU" lançado na ficha tributária não comprova
  // IPTU em aberto, portanto segue separado da verificação do principal.
@@ -170,13 +172,13 @@ export function generateOfficialAdministrativeComment(task:ProcessTask):string {
  // legado a houver incluído indevidamente na primeira alocação.
  const confirmedTaxPrincipalCents=Math.max(0,
   Math.round((charges?.iptuAmount||0)*100)-iptuCostCents-iptuAdminFeeCents);
- const openIptu=(maintenanceLinked?maintenanceLinked.iptuCents/100:undefined)??importedDistrato?.iptu??(amount(firstInstallmentIptu)
+ const openIptu=canonical?.iptu??(maintenanceLinked?maintenanceLinked.iptuCents/100:undefined)??importedDistrato?.iptu??(amount(firstInstallmentIptu)
   ?confirmedTaxPrincipalCents>0?Math.max(0,Math.round(firstInstallmentIptu*100))/100:0
   :distratoValues?.iptu??confirmedTaxPrincipalCents/100);
  // Uma primeira parcela administrativa igual a zero não prova inexistência
  // de IPTU quando a Tela de Distrato já possui saldo internamente conciliado.
  // Identificar a origem divergente, SEM transformar o legado em débito validado.
- const sourceIptuNeedsReview=!imported&&!positive(openIptu)&&positive(distratoValues?.iptu);
+ const sourceIptuNeedsReview=!canonical&&!imported&&!positive(openIptu)&&positive(distratoValues?.iptu);
 
  const registeredOtherCents=(a?.additionalRevenues||[]).reduce((sum,item)=>
   sum+(!item.discountFromRefund?Math.round(Math.max(0,Number.isFinite(item.amount)?item.amount:0)*100):0),0);

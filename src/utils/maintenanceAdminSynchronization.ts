@@ -1,6 +1,7 @@
 import type {AdministrativeCancellationData,DistratoScreenData,SettlementAgreementData,InstallmentMaintenanceData,ProcessTask} from '../types';
 import {simulateInstallmentMaintenance} from './installmentMaintenance';
 import {resolvePaymentAllocations,updatePaymentAllocation} from './paymentAllocations';
+import {canonicalDistratoAllocation} from './canonicalDistratoAllocation';
 
 /**
  * Alocação planejada, oriunda da Manutenção de parcelas.
@@ -120,6 +121,15 @@ export function synchronizeMaintenanceToAdmin(task:ProcessTask,data:InstallmentM
    row.isFixed!==valid.rows[i].isFixed))throw new Error('As parcelas salvas não conferem com a distribuição calculada.');
  const updated:ProcessTask={...task,installmentMaintenance:data};
  const parts=getMaintenanceFinancialParts(data);
+ const canonical=canonicalDistratoAllocation(task);
+ if(canonical&&parts&&(
+   parts.totalCents!==cents(canonical.base)||
+   parts.iptuCents!==cents(canonical.iptu)||
+   parts.costsCents!==cents(canonical.costs)||
+   parts.refundCents!==cents(canonical.provisioned)
+  )){
+  throw new Error('As parcelas da Manutenção divergem da Tela de Distrato salva. A 1ª deve ser o IPTU, a 2ª as custas e o saldo restante a restituição. Confira e atualize os valores na origem antes de salvar.');
+ }
  if((task.category!=='Distrato Unilateral'&&task.category!=='Distrato Bilateral')||!parts){
   // Se a distribuição deixar de identificar as rubricas, o espelho anterior
   // não pode continuar aparentando estar atualizado.
