@@ -65,23 +65,40 @@ export function dedupeSortPrs(records){
  for(const row of records){const pr=normalizePr(row);if(pr)map.set(pr.number,pr);}
  return Array.from(map.values()).sort((a,b)=>b.number-a.number);
 }
-async function githubPullRequests(token){
- const all=[];
- for(let page=1;page<=1000;page++){
-  const url='https://api.github.com/repos/'+REPOSITORY+'/pulls?state=all&per_page=100&page='+page;
-  const response=await fetch(url,{headers:{
+async function githubJson(token,path){
+ const response=await fetch('https://api.github.com/repos/'+REPOSITORY+'/'+path,{
+  headers:{
    Accept:'application/vnd.github+json',
    Authorization:'Bearer '+token,
    'X-GitHub-Api-Version':'2022-11-28',
    'User-Agent':'FLOWTASK-history-generator'
-  }});
-  if(!response.ok)throw new Error('GitHub PRs HTTP '+response.status+' na página '+page);
-  const items=await response.json();
-  if(!Array.isArray(items))throw new Error('Formato inesperado da API de PRs');
+  }
+ });
+ if(!response.ok)throw new Error('GitHub HTTP '+response.status+' ao consultar '+path);
+ return response.json();
+}
+async function githubPullRequests(token){
+ const all=[];
+ for(let page=1;page<=1000;page++){
+  const items=await githubJson(token,'pulls?state=all&per_page=100&page='+page);
+  if(!Array.isArray(items))throw new Error('Formato inesperado da lista de PRs');
   all.push(...items);
-  if(items.length<100)return dedupeSortPrs(all);
+  if(items.length<100)break;
+  if(page===1000)throw new Error('Paginação de PRs excedeu 1000 páginas.');
  }
- throw new Error('Paginação GitHub excedeu o limite de segurança (1000 páginas).');
+ // O endpoint de listagem omite estatísticas detalhadas. Consultar cada PR
+ // individualmente para não exibir número de arquivos ou alterações fictício.
+ const detailed=[];
+ for(let offset=0;offset<all.length;offset+=8){
+  const batch=all.slice(offset,offset+8);
+  const rows=await Promise.all(batch.map(async item=>{
+   if(!Number.isSafeInteger(item.number)||item.number<1)throw new Error('Número de PR inválido.');
+   return githubJson(token,'pulls/'+item.number);
+  }));
+  detailed.push(...rows);
+ }
+ if(detailed.length!==all.length)throw new Error('Alguns PRs não foram detalhados.');
+ return dedupeSortPrs(detailed);
 }
 function readGitLog(){
  try{
@@ -120,7 +137,12 @@ export async function generate({requireGithub=false}={}){
    oldestCommit:source.commits.at(-1)?.committedAt||null,
    newestCommit:source.commits[0]?.committedAt||null,
    oldestPrNumber:source.pullRequests.at(-1)?.number||null,
-   newestPrNumber:source.pullRequests[0]?.number||null
+   newestPrNumber:source.pullRequests[0]?.number||null,
+   prsWithCreationDate:source.pullRequests.filter(p=>Boolean(p.createdAt)).length,
+   prsWithFileCounts:source.pullRequests.filter(p=>p.files!==null).length,
+   prsMerged:source.pullRequests.filter(p=>p.state==='merged').length,
+   prsOpen:source.pullRequests.filter(p=>p.state==='open').length,
+   prsClosedWithoutMerge:source.pullRequests.filter(p=>p.state==='closed').length
   };
   const path=resolve(STATUS_OUTPUT);
   const data=JSON.stringify(values,null,2)+'\n';
