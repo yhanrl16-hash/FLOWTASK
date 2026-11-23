@@ -6,7 +6,7 @@ import type {ProcessTask,AdminConferenceData} from '../src/types';
 const stamp='2026-11-16T10:00:00.000Z';
 const review:AdminConferenceData={
  documents:[
-  {id:'doc-1',name:'Checklist',checked:false},
+  {id:'doc-12',name:'Checklist',checked:false},
   {id:'doc-2',name:'Documento dispensado',checked:false,notApplicable:true},
   {id:'doc-3',name:'Documento conferido',checked:true},
   {id:'doc-10',name:'Retorno do cartório',checked:true},
@@ -37,7 +37,7 @@ assert.equal(generated[0].id,'manual-1','Pendências manuais não podem ser alte
 assert.equal(generated.some(p=>p.id==='review-pending:doc:doc-10'),false,'Notificação marcada não exige retorno cartorial');
 const open=generated.filter(p=>p.status==='pendente');
 assert.deepEqual(open.map(p=>p.id),[
- 'review-pending:doc:doc-1',
+ 'review-pending:doc:doc-12',
  'review-pending:rule:conf-1',
  'review-pending:rule:conf-3',
  'review-pending:consultation:client-blocks',
@@ -57,13 +57,13 @@ assert.ok(getReviewRequirements(task,review).some(r=>r.description.includes('Con
 
 const completedReview:AdminConferenceData={
  ...review,
- documents:review.documents.map(doc=>doc.id==='doc-1'?{...doc,checked:true}:doc),
+ documents:review.documents.map(doc=>doc.id==='doc-12'?{...doc,checked:true}:doc),
  rules:review.rules.map(rule=>rule.id==='conf-1'?{...rule,checked:true}:rule),
  clientBlocks:review.clientBlocks.map(block=>block.code==='11'?{...block,notApplicable:true}:block),
  hasClientBlockChecked:true,consultationResult:'Sem bloqueios impeditivos'
 };
 const resolved=synchronizeReviewPendings({...task,pendings:generated},completedReview,stamp);
-assert.equal(resolved.find(p=>p.id==='review-pending:doc:doc-1')?.status,'concluida');
+assert.equal(resolved.find(p=>p.id==='review-pending:doc:doc-12')?.status,'concluida');
 assert.equal(resolved.find(p=>p.id==='review-pending:rule:conf-1')?.status,'concluida');
 assert.equal(resolved.find(p=>p.id==='review-pending:consultation:client-blocks')?.status,'concluida');
 assert.equal(resolved.find(p=>p.id==='review-pending:block:11')?.status,'cancelada');
@@ -72,7 +72,7 @@ const reopened=synchronizeReviewPendings({...task,pendings:resolved},review,stam
 assert.equal(reopened.find(p=>p.id==='review-pending:block:11')?.status,'pendente','Item dispensado que voltou a ser obrigatório reabre a pendência');
 assert.equal(reopened.filter(p=>p.id==='review-pending:block:11').length,1);
 const manualDone={
- ...generated.find(p=>p.id==='review-pending:doc:doc-1')!,
+ ...generated.find(p=>p.id==='review-pending:doc:doc-12')!,
  status:'concluida' as const,completedAt:stamp
 };
 const manualCompleted=synchronizeReviewPendings({...task,pendings:generated.map(p=>p.id===manualDone.id?manualDone:p)},review,stamp);
