@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import {readFileSync} from 'node:fs';
 import type {ProcessTask,Stage} from '../src/types';
 import {calculateDistratoTotals} from '../src/utils/processCalculations';
 import {appendStageTransitionComment,isArchiveDestination,archiveStageComment,
@@ -68,4 +69,10 @@ assert.doesNotMatch(noCity,/PORTO NACIONAL/,'Cidade ausente não é inferida');
 const nonArchive=stageTransitionSuggestion({name:'Pagamento'},task);
 assert.equal(nonArchive,'PROCESSO ENCAMINHADO PARA PAGAMENTO.');
 assert.deepEqual(task.comments,[],'A geração não modifica comentários persistidos');
+const detailSource=readFileSync('src/components/ProcessDetailModal.tsx','utf8');
+assert.match(detailSource,/appendStageTransitionComment\\(task,'archive-'/,
+ 'A ação Arquivar no detalhe usa a mesma sugestão financeira e salva comentários');
+const sharedSource=readFileSync('src/services/sharedProcesses.ts','utf8');
+assert.match(sharedSource,/appendStageTransitionComment\\(\\s*remitted,'remittance-'/,
+ 'Remessa ao Arquivo persiste comentário dentro da transação');
 console.log('Arquivo: valor positivo, IPTU/taxas, datas reais, identificação, edição manual, lote e idempotência OK.');
