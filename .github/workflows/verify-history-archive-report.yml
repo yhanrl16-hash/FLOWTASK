@@ -1,0 +1,41 @@
+name: Validar histórico técnico e comentários de arquivo
+
+on:
+  pull_request:
+    paths:
+      - 'src/components/GitHistoryView.tsx'
+      - 'src/utils/githubHistoryEditorReport.ts'
+      - 'src/utils/stageTransitionComment.ts'
+      - 'tests/githubHistoryEditorReport.test.ts'
+      - 'tests/archiveStagePositiveValueComment.test.ts'
+      - 'docs/HISTORICO_TECNICO_GITHUB.md'
+      - '.github/workflows/verify-history-archive-report.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  editor-reports-archive:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - name: Instalar dependências
+        run: npm install --no-audit --no-fund
+      - name: Validar consistência e TypeScript
+        run: |
+          npm run check:consistency
+          npm run lint
+      - name: Executar testes do histórico e transição de etapas
+        run: |
+          npx tsx tests/githubHistoryEditorReport.test.ts
+          npx tsx tests/archiveStagePositiveValueComment.test.ts
+          node tests/githubHistory.test.mjs
+          node tests/githubHistoryCatalog.test.mjs
+          npx tsx tests/stageTransitionComment.test.ts
+          npx tsx tests/archiveProcessSummary.test.ts
+      - name: Compilar aplicação
+        run: npm run build
