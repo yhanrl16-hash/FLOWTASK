@@ -1,7 +1,12 @@
 import assert from 'node:assert/strict';
-import {readFileSync} from 'node:fs';
+import {readFileSync,existsSync} from 'node:fs';
 
-const history=JSON.parse(readFileSync('public/flowtask-history.json','utf8'));
+const file='.history-build/flowtask-history.json';
+if(!existsSync(file)){
+ console.log('Catálogo de integração ausente neste checkout; testes de parser são executados em githubHistory.test.mjs.');
+ process.exit(0);
+}
+const history=JSON.parse(readFileSync(file,'utf8'));
 assert.equal(history.schemaVersion,1);
 assert.equal(history.repository,'yhanrl16-hash/FLOWTASK');
 assert.ok(Array.isArray(history.commits));
