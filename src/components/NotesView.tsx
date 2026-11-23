@@ -171,6 +171,7 @@ export function NoteCard({note,onChange,onDelete,onVisibilityChange,busy=false}:
  const contentRef=useRef<HTMLTextAreaElement>(null);
  const [editingLongNote,setEditingLongNote]=useState(false);
  const [settingsOpen,setSettingsOpen]=useState(false);
+ const settingsId=React.useId();
  const longNote=isLongNote(note);
  // Clicar no próprio texto (inclusive notas longas em colunas) ativa a
  // edição, mantendo o salvamento automático existente no Firestore.
@@ -207,13 +208,13 @@ export function NoteCard({note,onChange,onDelete,onVisibilityChange,busy=false}:
   <div className="flex min-w-0 items-center justify-between gap-2">
    <NoteTitle title={note.title} onChange={title=>onChange({title})}/>
    <button type="button" aria-label="Configurações da nota" title="Configurações da nota"
-    aria-expanded={settingsOpen} aria-controls={`ft-note-settings-${note.id}`}
+    aria-expanded={settingsOpen} aria-controls={settingsId}
     onClick={()=>setSettingsOpen(value=>!value)}
     className="ft-note-settings-toggle shrink-0 rounded-md p-1.5 text-slate-800 hover:bg-black/10 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-indigo-700">
     <Settings2 size={17}/>
    </button>
   </div>
-  <section id={`ft-note-settings-${note.id}`} aria-label="Configurações da nota"
+  <section id={settingsId} aria-label="Configurações da nota"
    hidden={!settingsOpen} className="ft-note-settings-panel min-w-0 space-y-3 rounded-xl border border-black/15 bg-white/30 p-3">
    <div className="flex flex-wrap items-center gap-2">
     <button type="button" aria-label={note.priority?'Remover prioridade da nota':'Fixar nota como prioritária'}
