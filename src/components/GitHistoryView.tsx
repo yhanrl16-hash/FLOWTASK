@@ -42,6 +42,7 @@ export function GitHistoryView(){
  const [from,setFrom]=useState('');
  const [to,setTo]=useState('');
  const [page,setPage]=useState(1);
+ const [order,setOrder]=useState<'desc'|'asc'>('desc');
  useEffect(()=>{
   const controller=new AbortController();
   setLoading(true);setError('');
@@ -62,18 +63,18 @@ export function GitHistoryView(){
    if(query&&!haystack.includes(query))return false;
    const day=dayKey(p.createdAt||p.mergedAt||p.updatedAt);
    return (!from||(day!==''&&day>=from))&&(!to||(day!==''&&day<=to));
-  });
+  }).slice()[order==='asc'?'reverse':'slice']();
   return history.commits.filter(c=>{
    const haystack=[c.sha,c.subject,c.author,c.committer,c.prNumber||''].join(' ').toLocaleLowerCase('pt-BR');
    if(query&&!haystack.includes(query))return false;
    const day=dayKey(c.committedAt);
    return (!from||(day!==''&&day>=from))&&(!to||(day!==''&&day<=to));
-  });
- },[history,category,search,status,from,to]);
+  }).slice()[order==='asc'?'reverse':'slice']();
+ },[history,category,search,status,from,to,order]);
  const pages=Math.max(1,Math.ceil(filtered.length/PER_PAGE));
  const currentPage=Math.min(page,pages);
  const visible=filtered.slice((currentPage-1)*PER_PAGE,currentPage*PER_PAGE);
- const clean=()=>{setSearch('');setStatus('all');setFrom('');setTo('');setPage(1);};
+ const clean=()=>{setSearch('');setStatus('all');setFrom('');setTo('');setOrder('desc');setPage(1);};
  if(loading)return <p role="status" className="rounded-xl border border-slate-700 bg-slate-900 p-5 text-sm text-slate-200">Carregando histórico do GitHub...</p>;
  if(error||!history)return <div role="alert" className="rounded-xl border border-amber-700 bg-slate-900 p-5 text-sm text-slate-200"><strong className="text-amber-200">Histórico indisponível.</strong><p className="mt-2">{error||'Não há dados.'} Nenhuma data ou mudança foi presumida.</p><button type="button" className="mt-3 rounded-lg bg-indigo-600 px-4 py-2 text-white" onClick={()=>setReload(n=>n+1)}>Tentar novamente</button></div>;
  const complete=history.coverage.pullRequestsComplete&&history.coverage.commitsComplete;
@@ -100,6 +101,7 @@ export function GitHistoryView(){
    {category==='prs'?<label className="flex flex-col gap-1">Estado<select value={status} onChange={e=>{setStatus(e.target.value);setPage(1);}} className="rounded-lg border border-slate-500 bg-slate-950 p-2.5 text-sm"><option value="all">Todos os estados</option><option value="merged">Mesclados</option><option value="open">Abertos</option><option value="closed">Fechados sem merge</option><option value="unknown">Não informados</option></select></label>:<span className="hidden xl:block"/>}
    <label className="flex flex-col gap-1">A partir de<input value={from} type="date" onChange={e=>{setFrom(e.target.value);setPage(1);}} className="rounded-lg border border-slate-500 bg-slate-950 p-2.5 text-sm text-white"/></label>
    <label className="flex flex-col gap-1">Até<input value={to} type="date" min={from||undefined} onChange={e=>{setTo(e.target.value);setPage(1);}} className="rounded-lg border border-slate-500 bg-slate-950 p-2.5 text-sm text-white"/></label>
+   <label className="flex flex-col gap-1">Ordem<select value={order} onChange={e=>{setOrder(e.target.value as 'desc'|'asc');setPage(1);}} className="rounded-lg border border-slate-500 bg-slate-950 p-2.5 text-sm"><option value="desc">Mais recentes primeiro</option><option value="asc">Mais antigos primeiro</option></select></label>
   </div>
   <div className="flex flex-wrap justify-between gap-3 text-xs text-slate-300"><span>Registros: {visible.length?((currentPage-1)*PER_PAGE+1):0}–{Math.min(currentPage*PER_PAGE,filtered.length)} de {filtered.length}</span><button type="button" onClick={clean} className="underline hover:text-white">Limpar filtros</button></div>
   <div role="tabpanel" className="space-y-3 text-slate-200">
