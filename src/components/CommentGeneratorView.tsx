@@ -226,7 +226,7 @@ export const CommentGeneratorView:React.FC<Props>=({tasks,userId,isAdmin=false,o
      <div className="flex flex-wrap gap-2">
       <button type="button" disabled={!complete} onClick={()=>void copy(effectiveOutput,'Comentário')}
        className="rounded-lg bg-indigo-700 px-4 py-2 text-sm font-bold text-white disabled:opacity-40">Copiar comentário</button>
-      {selected&&<button type="button" disabled={!complete||!onSaveAllGeneratedComments||histories.some(item=>!item.text.trim())}
+      {selected&&<button type="button" disabled={!complete||!onSaveAllGeneratedComments}
        onClick={saveComment} className="rounded-lg border border-emerald-400 bg-emerald-800 px-4 py-2 text-sm font-bold text-white disabled:opacity-40">Salvar comentário e históricos preenchidos no processo</button>}
      </div>
      {message&&<p role="status" className="text-sm text-slate-600">{message}</p>}
