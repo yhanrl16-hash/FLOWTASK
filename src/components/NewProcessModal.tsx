@@ -13,6 +13,7 @@ import {totalRetentionPercent,validateRetentionBreakdown} from '../utils/retenti
 import type {RetentionEntry} from '../utils/retentionBreakdown';
 import {CompanyWorkFields} from './CompanyWorkFields';
 import {companyWorkMetadata,getCompanyWorks} from '../services/companyWorks';
+import {invalidNewCompanyWorkLink} from '../utils/companyWorkAudit';
 import {formatCpfCnpj} from '../utils/cpfCnpj';
 import { CpfCnpjInput } from './CpfCnpjInput';
 import { loadClientBlockCatalog } from '../services/clientBlocks';
@@ -153,7 +154,6 @@ export const NewProcessModal: React.FC<NewProcessModalProps> = ({
   const [loteamento, setLoteamento] = useSessionDraftState(currentUser.id,draftScope,'loteamento','');
   const [quadra, setQuadra] = useSessionDraftState(currentUser.id,draftScope,'quadra','');
   const [lote, setLote] = useSessionDraftState(currentUser.id,draftScope,'lote','');
-  const [sublote, setSublote] = useSessionDraftState(currentUser.id,draftScope,'sublote','');
   const [companySpe, setCompanySpe] = useSessionDraftState(currentUser.id,draftScope,'companySpe','');
 
   const [currentAssignee, setCurrentAssignee] = useSessionDraftState(currentUser.id,draftScope,'currentAssignee',currentUser.name);
@@ -382,7 +382,7 @@ export const NewProcessModal: React.FC<NewProcessModalProps> = ({
   // informada no formulário: Obra + Venda. A busca externa não é pré-requisito.
   const duplicateAssessmentInput={
     clientId,clientName,clientDoc,enterprise:lookupConfirmed?(enterprise||lookupWork):(lookupWork||enterprise),
-    loteamento,quadra,lote,sublote,companySpe,category,
+    loteamento,quadra,lote,companySpe,category,
     customFields:{...(lookupConfirmed?registry||{}:{}),...customValues,Venda:saleNumber,Obra:lookupWork||enterprise},
     processNumber
   };
@@ -398,6 +398,8 @@ export const NewProcessModal: React.FC<NewProcessModalProps> = ({
     const retentionIssue=validateRetentionBreakdown(retentionPct,retentionEntries);
     if(retentionIssue){setFormError(retentionIssue);return;}
     if(duplicateCandidates.length){setFormError(formatDuplicateProcessMessage(duplicateCandidates[0]));return;}
+    const companyError=invalidNewCompanyWorkLink({enterprise:enterprise||lookupWork,companySpe,loteamento});
+    if(companyError){setFormError(companyError);return;}
     // O número é gerado automaticamente. Dados cadastrais incompletos não impedem
     // o registro; proteções de duplicidade, integridade financeira e acesso permanecem.
     if (!processNumber.trim()) {
@@ -493,8 +495,8 @@ export const NewProcessModal: React.FC<NewProcessModalProps> = ({
         additionalRevenues, iptuStartDate, iptuRevenueItems: allowedCostItems(iptuRevenueItems,category), costRevenueItems: allowedCostItems(costRevenueItems,category),
         iptuPendingAmount: iptuAdminCalc.totalPendingAmount,
         provisionedRefundAmount: finalSummary.provisioned,
-        hasInspectionPhoto: true,
-        hasImprovements: false,
+        hasInspectionPhoto: false,
+        hasImprovements: undefined,
         defaultingSinceDate,
         iptuYearsDescription: '',
         wasteFeeYearsDescription: '',
@@ -503,10 +505,6 @@ export const NewProcessModal: React.FC<NewProcessModalProps> = ({
         retainedAmount: distratoTotals.calculatedRetentionAmount,
         forwardingStatusText: 'PROCESSO ENCAMINHADO PARA CONFERENCIA E APROVACAO',
       };
-    }
-
-    if (agreementDataObj) {
-      agreementDataObj.sublote = sublote.trim();
     }
 
     // Saldo negativo é um resultado financeiro válido e permanece registrado sem ajuste artificial.
@@ -528,7 +526,6 @@ export const NewProcessModal: React.FC<NewProcessModalProps> = ({
       loteamento: resolveLoteamentoOption(loteamento),
       quadra: quadra.trim(),
       lote: lote.trim(),
-      sublote: sublote.trim(),
       companySpe: companySpe.trim(),
       currentAssignee:categoryAssignee?.name||currentAssignee,
       assignedAt: nowIso,
@@ -542,7 +539,7 @@ export const NewProcessModal: React.FC<NewProcessModalProps> = ({
       expectedEndAt:
         expectedEndAt && !isNaN(new Date(expectedEndAt).getTime())
           ? new Date(expectedEndAt).toISOString()
-          : new Date(Date.now() + 5 * 24 * 3600 * 1000).toISOString(),
+          : '',
       description: description.trim(),
       notes: notes.trim() || undefined,
       currentStageId,
