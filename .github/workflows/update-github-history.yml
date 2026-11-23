@@ -1,0 +1,51 @@
+name: Atualizar histórico técnico FLOWTASK
+
+on:
+  push:
+    branches: [main]
+    paths-ignore:
+      - 'public/flowtask-history.json'
+  schedule:
+    - cron: '37 7 * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+  pull-requests: read
+
+concurrency:
+  group: flowtask-historico-prs
+  cancel-in-progress: false
+
+jobs:
+  update-history:
+    if: github.actor != 'github-actions[bot]'
+    runs-on: ubuntu-latest
+    steps:
+      - name: Obter todas as referências e commits
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          persist-credentials: true
+      - name: Node.js 24
+        uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - name: Consultar todas as páginas de PRs e gerar histórico
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          git fetch --prune origin '+refs/heads/*:refs/remotes/origin/*'
+          node scripts/generate-github-history.mjs --require-github
+      - name: Persistir catálogo para o site
+        run: |
+          if git diff --quiet -- public/flowtask-history.json; then
+            echo 'Histórico sem mudanças.'
+            exit 0
+          fi
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git add public/flowtask-history.json
+          git commit -m "chore(history): atualizar PRs e commits a partir do GitHub [skip ci]"
+          git pull --rebase origin main
+          git push origin HEAD:main
