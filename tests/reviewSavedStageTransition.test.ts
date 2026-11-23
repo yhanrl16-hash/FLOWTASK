@@ -10,7 +10,7 @@ import {
 const now='2026-11-18T13:30:00.000Z';
 const conference:AdminConferenceData={
  documents:[
-  {id:'doc-1',name:'Documentação recebida',checked:true},
+  {id:'doc-12',name:'Documentação recebida',checked:true},
   {id:'doc-2',name:'Documento não entregue',checked:false},
   {id:'doc-3',name:'Documento dispensado',checked:false,notApplicable:true},
   {id:'doc-13',name:'Comentário CAPYS',checked:true},
@@ -35,7 +35,7 @@ const task={
  adminCancellationData:{conferenceData:conference},
  customFields:{'CAMINHO DO PROCESSO':'/servidor/processos/1'},
  pendings:[
-  manual,item('review-pending:doc:doc-1','pendente'),
+  manual,item('review-pending:doc:doc-12','pendente'),
   item('review-pending:doc:doc-2','pendente'),
   item('review-pending:doc:doc-3','pendente'),
   item('review-pending:doc:doc-13','concluida',now),
@@ -43,9 +43,9 @@ const task={
  ],
 } as unknown as ProcessTask;
 const initial=structuredClone(task);
-assert.equal(getReviewRequirements(task,conference).find(r=>r.id==='review-pending:doc:doc-1')?.done,true);
+assert.equal(getReviewRequirements(task,conference).find(r=>r.id==='review-pending:doc:doc-12')?.done,true);
 const updated=preserveSavedReviewPendingStateOnStageChange(task);
-assert.equal(updated.pendings.find(p=>p.id==='review-pending:doc:doc-1')?.status,'concluida',
+assert.equal(updated.pendings.find(p=>p.id==='review-pending:doc:doc-12')?.status,'concluida',
  'Conferido no Firestore não volta para pendente no avanço');
 assert.equal(updated.pendings.find(p=>p.id==='review-pending:doc:doc-2')?.status,'pendente',
  'Documento não conferido continua pendente');
@@ -69,26 +69,26 @@ assert.strictEqual(preserveSavedReviewPendingStateOnStageChange(withoutPending),
 // Reabertura legítima é mantida quando o checklist também está desmarcado.
 const reopenedConference:AdminConferenceData={
  ...conference,
- documents:conference.documents.map(d=>d.id==='doc-1'?{...d,checked:false}:d),
- reopenedPendingIds:['review-pending:doc:doc-1'],
+ documents:conference.documents.map(d=>d.id==='doc-12'?{...d,checked:false}:d),
+ reopenedPendingIds:['review-pending:doc:doc-12'],
 };
 const reopened:ProcessTask={...updated,adminCancellationData:{...updated.adminCancellationData!,conferenceData:reopenedConference}};
 assert.equal(preserveSavedReviewPendingStateOnStageChange(reopened)
- .pendings.find(p=>p.id==='review-pending:doc:doc-1')?.status,'concluida',
+ .pendings.find(p=>p.id==='review-pending:doc:doc-12')?.status,'concluida',
  'Trocar etapa não aplica reabertura do checklist sobre pendência já concluída');
 const savedReopened=synchronizeReviewPendings(reopened,reopenedConference,now);
-assert.equal(savedReopened.find(p=>p.id==='review-pending:doc:doc-1')?.status,'pendente',
+assert.equal(savedReopened.find(p=>p.id==='review-pending:doc:doc-12')?.status,'pendente',
  'Salvar Revisão explicitamente é a operação que autoriza reabrir');
 const movedAfterReopen=preserveSavedReviewPendingStateOnStageChange({
  ...reopened,pendings:savedReopened,
 });
-assert.equal(movedAfterReopen.pendings.find(p=>p.id==='review-pending:doc:doc-1')?.status,'pendente',
+assert.equal(movedAfterReopen.pendings.find(p=>p.id==='review-pending:doc:doc-12')?.status,'pendente',
  'Trocar etapa também não encerra uma reabertura já salva');
 
 // Múltiplas movimentações não devem recriar pendências terminadas mesmo que
 // um checklist antigo ou outra sessão ainda tenha indicadores divergentes.
 const terminalEntries=[
- item('review-pending:doc:doc-1','concluida',now),
+ item('review-pending:doc:doc-12','concluida',now),
  item('review-pending:doc:doc-3','cancelada'),
  item('review-pending:doc:doc-13','concluida',now),
  item('review-pending:rule:conf-1','concluida',now),
@@ -131,7 +131,7 @@ assert.deepEqual(preserveSavedReviewPendingStateOnStageChange({
 // Mesmo que o navegador retorne status obsoleto ao mudar a etapa,
 // a versão terminal já confirmada no Firestore prevalece na transação.
 const confirmedOnServer=[
- item('review-pending:doc:doc-1','concluida',now),
+ item('review-pending:doc:doc-12','concluida',now),
  item('review-pending:doc:doc-3','cancelada'),
  item('review-pending:doc:doc-2','pendente'),
  manual,
@@ -149,9 +149,9 @@ assert.equal(protectedEntries[0].notes,'Nota atualizada sem reabertura','Conserv
 assert.equal(protectedEntries[1].status,'cancelada','Dispensa no servidor não reabre por status local antigo');
 assert.equal(protectedEntries[2].status,'pendente','Itens realmente pendentes não são descartados');
 assert.equal(protectedEntries[3].status,'concluida','Pendências manuais não são alteradas');
-assert.deepEqual(confirmedOnServer[0],item('review-pending:doc:doc-1','concluida',now));
+assert.deepEqual(confirmedOnServer[0],item('review-pending:doc:doc-12','concluida',now));
 assert.equal(protectedEntries.length,confirmedOnServer.length,'Não gerar novas pendências');
-const newlyReopenedOnServer=confirmedOnServer.map(p=>p.id==='review-pending:doc:doc-1'
+const newlyReopenedOnServer=confirmedOnServer.map(p=>p.id==='review-pending:doc:doc-12'
  ?{...p,status:'pendente' as const,completedAt:undefined}:p);
 assert.equal(preserveTerminalReviewPendingStatusesOnStageChange(newlyReopenedOnServer,staleIncoming)[0].status,'pendente',
  'Reabertura que já foi confirmada no servidor permanece válida');
