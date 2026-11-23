@@ -1,0 +1,48 @@
+name: Validar histórico privado e auditoria Git do FLOWTASK
+
+on:
+  pull_request:
+    paths:
+      - 'src/components/GitHistoryView.tsx'
+      - 'src/utils/githubHistoryAreas.ts'
+      - 'src/services/githubHistory.ts'
+      - 'scripts/generate-github-history.mjs'
+      - 'scripts/publish-github-history-to-firestore.mjs'
+      - 'tests/githubHistory*.mjs'
+      - 'docs/HISTORICO_TECNICO_GITHUB.md'
+      - '.github/workflows/update-github-history.yml'
+      - '.github/workflows/verify-github-history.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  verify-history:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Obter Git completo para revisão de todos os commits alcançáveis
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Node.js 24
+        uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - name: Instalar dependências
+        run: npm install --no-audit --no-fund
+      - name: Verificar consistência e TypeScript
+        run: |
+          npm run check:consistency
+          npm run lint
+      - name: Auditar arquivos reais do Git sem consultar PRs privados
+        run: node scripts/generate-github-history.mjs
+      - name: Validar parser, catálogo, arquivos e proteção privada
+        run: |
+          node tests/githubHistory.test.mjs
+          node tests/githubHistoryCatalog.test.mjs
+          node tests/githubHistoryAccess.test.mjs
+          node tests/githubHistoryFileScope.test.mjs
+      - name: Compilar frontend
+        run: npm run build

@@ -32,6 +32,20 @@ export function parseGitLog(log){
   };
  }).filter(Boolean);
 }
+/** Lista privada de arquivos por commit, derivada do Git (não de texto de PR).
+ * Mantém um limite para não ultrapassar o tamanho máximo de documentos Firestore. */
+export function parseChangedFileLog(raw,limit=24){
+ const records=new Map();
+ for(const part of String(raw).split('\x1e')){
+  const lines=part.split(/\r?\n/).map(line=>line.trim()).filter(Boolean);
+  const sha=lines.shift();
+  if(!/^[0-9a-f]{40}$/i.test(sha||''))continue;
+  const paths=[...new Set(lines.filter(path=>path.length<=260&&!path.includes('\0')&&!path.startsWith('/')&&!path.split('/').includes('..')))];
+  records.set(sha,{filesChanged:paths.length,changedPaths:paths.slice(0,limit),pathsTruncated:paths.length>limit});
+ }
+ return records;
+}
+
 export function normalizePr(p){
  const number=Number(p.number);
  if(!Number.isSafeInteger(number)||number<1)return null;
@@ -107,7 +121,20 @@ function readGitLog(){
   const records=dedupeSortCommits(parseGitLog(raw));
   const expected=Number(execFileSync('git',['rev-list','--count','--all'],{encoding:'utf8'}).trim());
   if(!Number.isSafeInteger(expected)||records.length!==expected)throw new Error('Divergência: git rev-list='+expected+' e registros válidos='+records.length);
-  return {records,complete:!shallow,shallow};
+  // Auditoria de escopo: lista os caminhos realmente modificados por commit,
+  // inclusive merges pelo primeiro pai e commit inicial. Nunca coleta diffs.
+  let fileMap=new Map(),filesComplete=false;
+  try{
+   const changedRaw=execFileSync('git',[
+    'log','--all','--root','--diff-merges=first-parent','--no-renames',
+    '--name-only','--format=%x1e%H'
+   ],{encoding:'utf8',maxBuffer:128*1024*1024});
+   fileMap=parseChangedFileLog(changedRaw);
+   filesComplete=records.every(item=>fileMap.has(item.sha));
+  }catch{/* A coleta de escopo pode ficar parcial; nunca inventar caminhos. */}
+  return {records:records.map(item=>({...item,...(fileMap.get(item.sha)||{
+   filesChanged:null,changedPaths:[],pathsTruncated:false
+  })})),complete:!shallow,shallow,filesComplete};
  }catch(error){return {records:[],complete:false,shallow:true,error:String(error)};}
 }
 export async function generate({requireGithub=false}={}){
@@ -120,6 +147,19 @@ export async function generate({requireGithub=false}={}){
  if(requireGithub&&!token)throw new Error('GITHUB_TOKEN obrigatório para histórico completo de PRs.');
  const prs=token?await githubPullRequests(token):dedupeSortPrs(previous.pullRequests||[]);
  const commits=git.complete?git.records:dedupeSortCommits([...(previous.commits||[]),...git.records]);
+ const mergedPathsBySha=new Map(commits.map(item=>[item.sha,item]));
+ const prsWithScope=prs.map(pr=>{
+  // PRs não mesclados não possuem caminhos confirmados no grafo Git;
+  // metadados oficiais do GitHub (contagem etc.) continuam disponíveis.
+  const references=commits.filter(commit=>commit.prNumber===pr.number);
+  const merge=mergedPathsBySha.get(pr.mergeCommitSha);
+  if(merge&&!references.some(commit=>commit.sha===merge.sha))references.push(merge);
+  const found=[...new Set(references.flatMap(item=>item.changedPaths||[]))];
+  return {...pr,changedPaths:found.slice(0,24),
+   pathsTruncated:found.length>24||references.some(item=>item.pathsTruncated===true)||
+    (Boolean(found.length)&&typeof pr.files==='number'&&pr.files>found.length),
+   scopeSource:found.length?'git-commit':'not-confirmed'};
+ });
  const payload={
   schemaVersion:1,repository:REPOSITORY,
   generatedAt:typeof previous.generatedAt==='string'?previous.generatedAt:null,
@@ -128,15 +168,20 @@ export async function generate({requireGithub=false}={}){
    pullRequestsComplete:token?true:previous.coverage?.pullRequestsComplete===true,
    commitsSource:git.complete?'git-full':previous.coverage?.commitsSource||'snapshot',
    pullRequestsSource:token?'github-rest':previous.coverage?.pullRequestsSource||'snapshot',
+   changeFilesComplete:git.filesComplete===true,
+   changeFilesSource:git.filesComplete?'git-changed-paths':'partial-or-unavailable',
    note:'Commits presentes nas refs acessíveis; PRs abertos, fechados e mesclados. Merge/commit não comprova deploy.'
   },
-  commits,pullRequests:prs
+  commits,pullRequests:prsWithScope
  };
  const writeStatus=(source)=>{
   const values={
    repository:REPOSITORY,generatedAt:source.generatedAt,
    commits:source.commits.length,pullRequests:source.pullRequests.length,
    commitsComplete:source.coverage.commitsComplete,pullRequestsComplete:source.coverage.pullRequestsComplete,
+   changeFilesComplete:source.coverage.changeFilesComplete,
+   commitsWithFileScope:source.commits.filter(item=>item.filesChanged!==null).length,
+   prsWithConfirmedFileScope:source.pullRequests.filter(item=>item.scopeSource==='git-commit').length,
    oldestCommit:source.commits.at(-1)?.committedAt||null,
    newestCommit:source.commits[0]?.committedAt||null,
    oldestPrNumber:source.pullRequests.at(-1)?.number||null,
