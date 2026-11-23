@@ -43,7 +43,7 @@ const edits={
 const complete=buildStructuredComment({template,edits,installments:rows});
 assert.deepEqual(complete.missing,[],'Comentários sem processo devem ser gerados a partir de campos preenchidos');
 assert.deepEqual(complete.issues,[],'Parcelas que fecham com o total não geram alertas');
-assert.match(complete.text,/NO VALOR DE R\$ 1\.913,81 \(UM MIL NOVECENTOS E TREZE REAIS E OITENTA E UM CENTAVOS\)/);
+assert.match(complete.text,/NO VALOR DE R\$ 1\.913,81 \(MIL NOVECENTOS E TREZE REAIS E OITENTA E UM CENTAVOS\)/);
 assert.match(complete.text,/EM 5 \(CINCO\) PARCELA\(S\)/);
 assert.match(complete.text,/Parc\. 1: 25\/10\/2026 de 535,24/);
 assert.match(complete.text,/Parc\. 5: 25\/12\/2028 de 388,22/);
