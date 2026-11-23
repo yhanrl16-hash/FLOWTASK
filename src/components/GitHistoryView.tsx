@@ -28,6 +28,7 @@ function stateLabel(state:PR['state']){
 function statusStyle(state:PR['state']){
  return state==='merged'?'border-emerald-700 bg-emerald-950 text-emerald-200':state==='open'?'border-blue-700 bg-blue-950 text-blue-200':'border-slate-600 bg-slate-800 text-slate-300';
 }
+function applyOrder<T>(items:T[],order:'asc'|'desc'):T[]{return order==='asc'?items.slice().reverse():items;}
 function safeLink(kind:'pull'|'commit',id:string){
  return 'https://github.com/yhanrl16-hash/FLOWTASK/'+kind+'/'+id;
 }
@@ -57,19 +58,19 @@ export function GitHistoryView(){
  const filtered=useMemo(()=>{
   if(!history)return [];
   const query=search.toLocaleLowerCase('pt-BR').trim();
-  if(category==='prs')return history.pullRequests.filter(p=>{
+  if(category==='prs')return applyOrder(history.pullRequests.filter(p=>{
    if(status!=='all'&&p.state!==status)return false;
    const haystack=[p.number,p.title,p.author,p.head,p.base,p.headSha,p.mergeCommitSha].join(' ').toLocaleLowerCase('pt-BR');
    if(query&&!haystack.includes(query))return false;
    const day=dayKey(p.createdAt||p.mergedAt||p.updatedAt);
    return (!from||(day!==''&&day>=from))&&(!to||(day!==''&&day<=to));
-  }).slice()[order==='asc'?'reverse':'slice']();
-  return history.commits.filter(c=>{
+  }),order);
+  return applyOrder(history.commits.filter(c=>{
    const haystack=[c.sha,c.subject,c.author,c.committer,c.prNumber||''].join(' ').toLocaleLowerCase('pt-BR');
    if(query&&!haystack.includes(query))return false;
    const day=dayKey(c.committedAt);
    return (!from||(day!==''&&day>=from))&&(!to||(day!==''&&day<=to));
-  }).slice()[order==='asc'?'reverse':'slice']();
+  }),order);
  },[history,category,search,status,from,to,order]);
  const pages=Math.max(1,Math.ceil(filtered.length/PER_PAGE));
  const currentPage=Math.min(page,pages);
