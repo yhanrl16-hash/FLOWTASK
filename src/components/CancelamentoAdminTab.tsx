@@ -723,7 +723,7 @@ export const CancelamentoAdminTab: React.FC<CancelamentoAdminTabProps> = ({
       iptuAdminRate: iptuRate, iptuYearDivisor:iptuDivisor,
       iptuProportionalMonths: datePropCalc.proportionalMonths,
       iptuPendingAmount: iptuCalc.totalPendingAmount,
-      provisionedRefundAmount: importedProvisionedValue(refundBalance.finalAmount,refundBalance.importedFinancials),
+      provisionedRefundAmount: maintenanceLinked?maintenanceLinked.refundCents/100:importedProvisionedValue(refundBalance.finalAmount,refundBalance.importedFinancials),
        wasteFeeAnnualAmount: wasteFeeAnnual,
        wasteFeeProportionalAmount: wasteFeeProportional,
       hasInspectionPhoto: task.category !== 'Distrato Bilateral' && hasInspectionPhoto,
