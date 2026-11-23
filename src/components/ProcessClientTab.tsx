@@ -33,7 +33,7 @@ export function ProcessClientTab({task,onOpenEdit,onSaveCustomField,showCustomFi
   {title:'Identificação do imóvel',value:propertyValue},
   {title:'Loteamento',value:mergeValue(task.loteamento,imported.loteamento)},
   {title:'Empreendimento / Obra',value:mergeValue(task.enterprise,imported.enterprise)},
-  {title:'SPE / Incorporadora',value:task.companySpe?.trim()||'Não confirmada no cadastro'}
+  {title:'SPE / Incorporadora',value:task.companySpe?.trim()||(imported.company||'Não confirmada no cadastro')}
  ];
  return <section className="space-y-6" aria-label="Resumo e dados completos do cliente e do imóvel">
   <div><h3 className="text-base font-bold text-slate-900">Resumo do cadastro</h3>
@@ -51,9 +51,8 @@ export function ProcessClientTab({task,onOpenEdit,onSaveCustomField,showCustomFi
   </div>
   {companyAudit.status!=='conforme'&&<div role="status" className="rounded-lg border border-amber-400 bg-amber-50 p-3 text-xs text-amber-950">
     <strong>Auditoria do vínculo Obra/SPE: {companyAudit.status==='divergente'?'DIVERGÊNCIA':'CONFERÊNCIA NECESSÁRIA'}</strong>
-    <p className="mt-1">{companyAudit.issues.join(' ')}</p>
-    {companyAudit.configured&&<p className="mt-1">Cadastro local: {companyAudit.configured.workCode} — {companyAudit.configured.company}. Nenhum dado será alterado automaticamente.</p>}
-    {imported.company&&!task.companySpe?.trim()&&<p className="mt-1">Valor importado não confirmado: {imported.company}. Não utilizado como SPE do processo.</p>}
+    <p className="mt-1">Há {companyAudit.issues.length} item(ns) a verificar. Confira as fontes e os valores esperados em Todos os Processos → Auditoria de empresas e obras. Nenhuma atribuição automática será realizada.</p>
+    {imported.company&&!task.companySpe?.trim()&&<p className="mt-1">Valor importado não confirmado. A empresa exibida no resumo é informativa e não substitui o cadastro validado.</p>}
   </div>}
   {showCustomFields&&task.customFields&&Object.keys(task.customFields).length>0&&
    <ProcessCustomFields fields={task.customFields} labels={task.customFieldLabels} processType={task.processType} hideSummaryFields onSaveField={onSaveCustomField} onOpenEdit={onOpenEdit?()=>onOpenEdit(task):undefined}/>
