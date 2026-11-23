@@ -88,7 +88,7 @@ const html=renderToStaticMarkup(<StructuredFinancialCommentGenerator model="refu
 assert.match(html,/Modo independente: nenhum processo vinculado/);
 assert.match(html,/aria-label="QUADRA"/);
 assert.match(html,/aria-label="NOME DO\(S\) TITULAR\(ES\)"/);
-assert.match(html,/aria-label="Parcelas destinadas ao IPTU\\/taxas"/);
+assert.ok(html.includes('aria-label="Parcelas destinadas ao IPTU/taxas"'));
 assert.match(html,/Parcelas individuais — valor e vencimento/);
 assert.match(html,/>\+ Adicionar parcela<\/button>/);
 assert.match(html,/disabled=""[^>]*>Copiar comentário<\/button>/,'Só copiar texto completo');
