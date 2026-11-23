@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import React from 'react';
 import {renderToStaticMarkup} from 'react-dom/server';
+import {readFileSync} from 'node:fs';
 import {ConferenceWorkClock} from '../src/components/ConferenceWorkClock';
 import {
  addConferenceWorkTime,conferenceModeForTab,conferenceWorkStorageKey,
@@ -52,4 +53,15 @@ assert.equal(renderToStaticMarkup(<ConferenceWorkClock
  processId="p1" stageId="s1" userId="u1" activeTab="resumo" stage={conference}/>),'');
 assert.equal(renderToStaticMarkup(<ConferenceWorkClock
  processId="p1" stageId="s1" userId="u1" activeTab="revisao" stage={{name:'Aguardando Conferência'}}/>),'');
+assert.equal(renderToStaticMarkup(<ConferenceWorkClock
+ processId="p1" stageId="s1" userId="u1" activeTab="revisao"
+ stage={conference} workAllowed={false}/>),'',
+ 'Usuário sem permissão de edição não marca tempo');
+const detail=readFileSync('src/components/ProcessDetailModal.tsx','utf8');
+const app=readFileSync('src/App.tsx','utf8');
+assert.match(detail,/<ConferenceWorkClock key=\{task\.id/,'O cronômetro acompanha o detalhe do processo');
+assert.match(detail,/activeTab=\{visibleTab\}/,'A guia ativa governa o modo de contagem');
+assert.match(detail,/workAllowed=\{canEditAdmin\}/,'A contagem exige permissão de edição');
+assert.match(app,/clockCoveredByModal=\{Boolean\(taskForEdit\|\|taskForStageChange\|\|taskForTransfer\)\}/,
+ 'Sobreposição por edição, transferência ou etapa suspende a contagem');
 console.log('Cronômetro da conferência: modo, visibilidade, foco, contagem e escopo por usuário/processo OK.');
