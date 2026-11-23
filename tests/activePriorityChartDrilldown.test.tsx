@@ -88,6 +88,9 @@ assert.match(reports,/<OperationalCharts metrics=\{controlMetrics\} onOpenTask=\
 assert.match(app,/<ReportsView tasks=\{tasks\} stages=\{stages\} users=\{users\} now=\{now\} onOpenTask=/);
 assert.match(listing,/filterPriority && \(!isOpenPriorityProcess\(task,stages\)/,
  'Filtro por prioridade também exclui etapas encerradas');
+assert.match(listing,/if\(!isOpenPriorityProcess\(task,stages\)\)return <span/,
+ 'Badge da tabela não deve classificar processos encerrados como baixa prioridade');
+assert.match(listing,/Sem prioridade ativa/);
 const empty=renderToStaticMarkup(<OperationalCharts
  metrics={buildReportOperationalMetrics([archived,final,canceled],stages,now)}
  onOpenTask={()=>{}}/>);
