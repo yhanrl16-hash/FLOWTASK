@@ -91,6 +91,19 @@ service cloud.firestore {
     && request.resource.data.acceptedAt==request.time;
    allow update,delete: if false;
   }
+  // Última versão lida por usuário: nunca permite ler ou escrever dados de terceiros.
+  match /flowtaskReleaseAcknowledgements/{uid} {
+   allow get: if active() && uid == request.auth.uid;
+   allow list, delete: if false;
+   allow create, update: if active() && uid == request.auth.uid
+    && request.resource.data.keys().hasOnly(['uid','version','seenAt'])
+    && request.resource.data.keys().hasAll(['uid','version','seenAt'])
+    && request.resource.data.uid == request.auth.uid
+    && request.resource.data.version is string
+    && request.resource.data.version.size() > 0
+    && request.resource.data.version.size() <= 32
+    && request.resource.data.seenAt == request.time;
+  }
   match /flowtaskAccounts/{uid} {
    allow get: if verified() && (uid==request.auth.uid || admin() || (active() && resource.data.active==true && resource.data.departmentId==member().departmentId));
    allow list: if admin() || (active() && resource.data.active==true);
