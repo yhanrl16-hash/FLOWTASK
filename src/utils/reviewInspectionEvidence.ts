@@ -33,21 +33,17 @@ export function findRegisteredInspectionPhoto(
  });
 }
 
-/** Compatibilidade com processos antigos: preservar o doc-1 em memória para
- * auditoria, mas nunca voltar a exibi-lo ou cobrá-lo como requisito.
- * Um bilateral continua sem obrigatoriedade de foto de vistoria.
+/** Exibir apenas itens ativos, sem eliminar os dados antigos armazenados.
+ * A inicialização do formulário (não este leitor de dados persistidos) insere
+ * doc-14 nos processos legados para evitar gerar pendências retroativas.
+ * Bilateral continua dispensado da exigência de foto.
  */
 export function visibleConferenceDocuments(
  documents:readonly AdminConferenceDocumentItem[],
  category:ProcessTask['category'],
 ):AdminConferenceDocumentItem[]{
- const relevant=documents.filter(doc=>doc.id!==RETIRED_DISTRATO_CHECKLIST_ID&&
+ return documents.filter(doc=>doc.id!==RETIRED_DISTRATO_CHECKLIST_ID&&
   (category!=='Distrato Bilateral'||doc.id!==INSPECTION_PHOTO_DOCUMENT_ID));
- if(category==='Distrato Bilateral'||relevant.some(doc=>doc.id===INSPECTION_PHOTO_DOCUMENT_ID))return relevant.slice();
- const capys=relevant.findIndex(doc=>doc.id==='doc-13');
- const result=relevant.slice();
- result.splice(capys<0?result.length:capys,0,{...INSPECTION_PHOTO_REVIEW_DOCUMENT});
- return result;
 }
 
 export function inspectionPhotoReviewSatisfied(
