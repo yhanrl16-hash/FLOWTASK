@@ -104,7 +104,10 @@ function readGitLog(){
  try{
   const shallow=execFileSync('git',['rev-parse','--is-shallow-repository'],{encoding:'utf8'}).trim()==='true';
   const raw=execFileSync('git',['log','--all','--format=%H%x1f%P%x1f%an%x1f%aI%x1f%cn%x1f%cI%x1f%s%x1e'],{encoding:'utf8',maxBuffer:128*1024*1024});
-  return {records:dedupeSortCommits(parseGitLog(raw)),complete:!shallow,shallow};
+  const records=dedupeSortCommits(parseGitLog(raw));
+  const expected=Number(execFileSync('git',['rev-list','--count','--all'],{encoding:'utf8'}).trim());
+  if(!Number.isSafeInteger(expected)||records.length!==expected)throw new Error('Divergência: git rev-list='+expected+' e registros válidos='+records.length);
+  return {records,complete:!shallow,shallow};
  }catch(error){return {records:[],complete:false,shallow:true,error:String(error)};}
 }
 export async function generate({requireGithub=false}={}){
