@@ -39,13 +39,13 @@ jobs:
           node scripts/generate-github-history.mjs --require-github
       - name: Persistir catálogo para o site
         run: |
-          if git diff --quiet -- public/flowtask-history.json; then
+          git add public/flowtask-history.json public/flowtask-history-status.json
+          if git diff --cached --quiet; then
             echo 'Histórico sem mudanças.'
             exit 0
           fi
           git config user.name 'github-actions[bot]'
           git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
-          git add public/flowtask-history.json
           git commit -m "chore(history): atualizar PRs e commits a partir do GitHub [skip ci]"
           git pull --rebase origin main
           git push origin HEAD:main
