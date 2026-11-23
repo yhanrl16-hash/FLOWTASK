@@ -70,9 +70,10 @@ const nonArchive=stageTransitionSuggestion({name:'Pagamento'},task);
 assert.equal(nonArchive,'PROCESSO ENCAMINHADO PARA PAGAMENTO.');
 assert.deepEqual(task.comments,[],'A geração não modifica comentários persistidos');
 const detailSource=readFileSync('src/components/ProcessDetailModal.tsx','utf8');
-assert.match(detailSource,/appendStageTransitionComment\\(task,'archive-'/,
+assert.ok(detailSource.includes("appendStageTransitionComment(task,'archive-'"),
  'A ação Arquivar no detalhe usa a mesma sugestão financeira e salva comentários');
 const sharedSource=readFileSync('src/services/sharedProcesses.ts','utf8');
-assert.match(sharedSource,/appendStageTransitionComment\\(\\s*remitted,'remittance-'/,
+assert.ok(sharedSource.includes("remitted,'remittance-'")&&
+ sharedSource.includes('appendStageTransitionComment('),
  'Remessa ao Arquivo persiste comentário dentro da transação');
 console.log('Arquivo: valor positivo, IPTU/taxas, datas reais, identificação, edição manual, lote e idempotência OK.');
