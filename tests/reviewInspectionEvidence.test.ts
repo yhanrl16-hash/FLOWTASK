@@ -111,7 +111,6 @@ assert.match(form,/id===INSPECTION_PHOTO_DOCUMENT_ID&&!registeredInspectionPhoto
  'Marcação não deve ser possível sem arquivo');
 assert.match(form,/doc\.id!==INSPECTION_PHOTO_DOCUMENT_ID&&\(/,
  'Não oferecer dispensa manual da foto obrigatória');
-assert.match(modal,/pendingId===INSPECTION_PHOTO_REQUIREMENT_ID&&status==='concluida'&&
-  !findRegisteredInspectionPhoto\(task\)/,
+assert.match(modal,/pendingId===INSPECTION_PHOTO_REQUIREMENT_ID&&status==='concluida'&&\s*!findRegisteredInspectionPhoto\(task\)/,
  'A aba Pendências também impede conclusão sem arquivo');
 console.log('Revisão: foto realmente anexada, ausência de falsa evidência e checklist legado descontinuado OK.');
