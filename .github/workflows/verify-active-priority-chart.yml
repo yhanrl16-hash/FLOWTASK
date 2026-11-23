@@ -1,0 +1,45 @@
+name: Validar gráfico interativo de prioridades ativas
+
+on:
+  pull_request:
+    paths:
+      - 'src/utils/processPriority.ts'
+      - 'src/utils/reportOperationalMetrics.ts'
+      - 'src/components/OperationalCharts.tsx'
+      - 'src/components/ReportsView.tsx'
+      - 'src/components/ProcessListView.tsx'
+      - 'src/App.tsx'
+      - 'tests/activePriorityChartDrilldown.test.tsx'
+      - 'tests/reportOperationalMetrics.test.tsx'
+      - 'tests/reportOperationalCharts.test.tsx'
+      - 'tests/dashboardReportsIntegration.test.tsx'
+      - '.github/workflows/verify-active-priority-chart.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  priorities:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - name: Instalar dependências
+        run: npm install --no-audit --no-fund
+      - name: Conferir consistência e TypeScript
+        run: |
+          npm run check:consistency
+          npm run lint
+      - name: Regressão de prioridades e navegação
+        run: |
+          node --import tsx tests/activePriorityChartDrilldown.test.tsx
+          node --import tsx tests/processPriorityAuto.test.ts
+          node --import tsx tests/reportOperationalMetrics.test.tsx
+          node --import tsx tests/reportOperationalCharts.test.tsx
+          node --import tsx tests/dashboardReportsIntegration.test.tsx
+          node --import tsx tests/compactSlaPriority.test.mjs
+      - name: Compilar aplicativo
+        run: npm run build
