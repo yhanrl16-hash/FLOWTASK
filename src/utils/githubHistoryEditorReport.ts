@@ -23,6 +23,30 @@ export type TechnicalHistorySelection={
  scope:'all'|'filtered';
 };
 export const HISTORY_REPOSITORY='yhanrl16-hash/FLOWTASK';
+export const FLOWTASK_FUNCTIONAL_REVIEW_MATRIX=[
+ ['Contas e acesso','Login, senha/usuário, perfis, permissões e aceites das políticas'],
+ ['Cadastro de processos','Criação, alteração, campos por tipo, identificação, pesquisa e filtros'],
+ ['Importação CSV e duplicidades','Importação por arquivo ou texto, mapeamento, repetidos e idempotência'],
+ ['Distrato e retenções','Juros, descontos, cálculos, IPTU, custas e saldo em centavos'],
+ ['Cancelamento ADM','Receitas, custos, históricos, dados importados e validação de divergências'],
+ ['Manutenção e parcelas','Distribuição, parcelas fixas, sincronização ADM e saldo final'],
+ ['Revisão e pendências','Checklist, dispensas, bloqueios, persistência e alertas'],
+ ['Documentos e caminhos','Anexos, caminhos, acesso, dispensas e links'],
+ ['Etapas e SLA','Transições, histórico, expediente, prazos, pausas e tempos'],
+ ['Aprovação','Encaminhamento, data/hora manual, notas, confirmações e permissões'],
+ ['Pagamento e contabilidade','Alocações, datas, protocolos, agendamento, histórico e comprovantes'],
+ ['Comentários e modelos','CAPYS, oficial, contábeis, campos manuais e preservação das edições'],
+ ['Arquivo e remessas','Arquivamento, remessas em lote, idempotência, guias e comentários'],
+ ['Notas','Visibilidade pública/privada, layout, salvar, impressão e movimentação'],
+ ['Dashboard e Analytics','Indicadores, BI, gráficos, atualização, filtros e personalização'],
+ ['Relatórios e exportações','PDF, CSV, Excel, resumos, paginação, datas e fontes corretas'],
+ ['Auditoria e logs','Rastreamento por abas, duplicidades, alterações e diagnóstico de erros'],
+ ['Zoho e planilhas','OAuth, importação, chaves únicas, sincronização, conflitos e auditoria'],
+ ['Firestore e segurança','Regras de acesso, persistência concorrente, contas e publicação'],
+ ['Configurações e catálogos','Fórmulas, etapas, tipos de custo, modelos e parâmetros financeiros'],
+ ['Interface e acessibilidade','Contraste, navegação, responsividade, carregamento e teclado'],
+] as const;
+
 const orNA=(text:string|number|null|undefined)=>text===null||text===undefined||text===''?'[NÃO INFORMADO]':String(text);
 const date=(text:string|null|undefined)=>{
  if(!text)return '[NÃO INFORMADO]';
@@ -147,7 +171,14 @@ export function buildTechnicalHistoryEditorReport(
   '[ ] Documentar falhas, testes que faltam, pontos não verificados e PRs corretivos; distinguir resultados de código, CI e produção.',
   'STATUS DA INSPEÇÃO FUNCIONAL: NÃO EXECUTADA POR ESTA EXPORTAÇÃO.',
   '',
-  '========== 6. COMO COMPLEMENTAR COM LOGS DO PROCESSO ==========',
+  '========== 6. MATRIZ GERAL DE VALIDAÇÃO FUNCIONAL (A SER EXECUTADA) ==========',
+  'Cada linha exige teste do comportamento real, confronto com o código atual e evidência do ambiente. Sem execução, o estado é NÃO VERIFICADO.',
+  ...FLOWTASK_FUNCTIONAL_REVIEW_MATRIX.map(([name,checks],index)=>
+   String(index+1).padStart(2,'0')+'. [NÃO VERIFICADO] '+name+' — '+checks+
+    ' | Resultado: APROVADO / FALHOU / NÃO EXECUTADO / SEM EVIDÊNCIA | Evidência: __________________'),
+  'Observação: esta é uma matriz orientadora ampla; novas funcionalidades e integrações devem ser adicionadas pelo editor ao revisar o código.',
+  '',
+  '========== 7. COMO COMPLEMENTAR COM LOGS DO PROCESSO ==========',
   'Para uma divergência de processo, anexar o LOG TÉCNICO POR ABA obtido no detalhe do processo no FLOWTASK.',
   'Esse log é separado do histórico de Git e deve omitir dados pessoais antes de ser compartilhado fora das pessoas autorizadas.',
   'Os logs de execução GitHub Actions e de produção devem ser obtidos nas ferramentas correspondentes, com privilégios apropriados.',
