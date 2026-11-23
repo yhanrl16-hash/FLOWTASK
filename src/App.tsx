@@ -851,11 +851,8 @@ export function App() {
     }
   };
 
-  // A base de produção não oferece restauração de registros fictícios.
-  // Manter exemplos somente em fixtures/testes, fora das transações Firestore.
-  const handleRestoreMockTasks = async () => {
-    window.alert('A criação de processos de demonstração está desabilitada na base real.');
-  };
+  // Dados de demonstração permanecem exclusivamente em fixtures e testes.
+  // Não existe operação de restauração de registros fictícios na interface.
 
   /** Exclusão individual de duplicidade confirmada: arquivar antes e preservar a outra ocorrência. */
   const handleDeleteDuplicateTask=async (taskId:string,retainedId:string):Promise<void>=>{
