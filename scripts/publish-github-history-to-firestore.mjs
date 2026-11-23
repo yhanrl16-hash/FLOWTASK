@@ -11,8 +11,9 @@ const require=createRequire(new URL('../functions/index.js',import.meta.url));
 const admin=require('firebase-admin');
 const REPO='yhanrl16-hash/FLOWTASK';
 const COLLECTION='flowtaskGithubHistory';
-const statusPath='public/flowtask-history-status.json';
-const sourcePath='public/flowtask-history.json';
+const statusPath='docs/GITHUB_HISTORY_STATUS.json';
+const sourceStatusPath='.history-build/flowtask-history-status.json';
+const sourcePath='.history-build/flowtask-history.json';
 
 const raw=readFileSync(sourcePath,'utf8');
 const history=JSON.parse(raw);
@@ -68,7 +69,7 @@ if(last?.generation!==generation){
   await batch.commit();
  }
 }
-const status=JSON.parse(readFileSync(statusPath,'utf8'));
+const status=JSON.parse(readFileSync(sourceStatusPath,'utf8'));
 status.firestorePublished=true;
 status.firebaseProject='flowtask-81d5f';
 status.firestoreGeneration=generation;
