@@ -27,10 +27,11 @@ export function ConferenceWorkClock({
  processId,stageId,stageStartedAt,stage,userId,activeTab,coveredByModal=false,
 }:Props){
  const storageKey=conferenceWorkStorageKey(userId,processId,stageId,stageStartedAt);
- const totalsRef=React.useRef(
-  typeof window!=='undefined'
-   ?parseConferenceWorkTotals(window.localStorage.getItem(storageKey))
-   :parseConferenceWorkTotals(null));
+ const totalsRef=React.useRef((()=>{
+  if(typeof window==='undefined')return parseConferenceWorkTotals(null);
+  try{return parseConferenceWorkTotals(window.localStorage.getItem(storageKey));}
+  catch{return parseConferenceWorkTotals(null);}
+ })());
  const startedRef=React.useRef<{mode:ConferenceWorkMode;startedAt:number}|null>(null);
  const [tick,setTick]=React.useState(0);
  const [windowAvailable,setWindowAvailable]=React.useState(false);
