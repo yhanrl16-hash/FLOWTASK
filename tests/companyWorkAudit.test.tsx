@@ -74,7 +74,7 @@ assert.equal(mapSyncedSale({'Cód. obra':'A5',Venda:'100'},
 
 const blank=renderToStaticMarkup(<ProcessClientTab task={process('6',{companySpe:'',
  customFields:{Empresa:pg2.company}})} showCustomFields={false}/>);
-assert.match(blank,/Não confirmada no cadastro/);
+assert.match(blank,/Valor importado não confirmado/);
 assert.match(blank,/Valor importado não confirmado/);
 assert.match(blank,/PG2/);
 const auditView=renderToStaticMarkup(<CompanyWorkAuditPanel tasks={[valid,wrong]} onOpenTask={()=>{}}/>);
