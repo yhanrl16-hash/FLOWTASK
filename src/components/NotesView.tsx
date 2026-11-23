@@ -1,6 +1,6 @@
 import React,{useEffect,useLayoutEffect,useRef,useState} from 'react';
 import {useAccess} from './AccessGate';
-import {Plus,Trash2,Printer,Pin,StickyNote,Cloud,CloudOff,RefreshCw,LockKeyhole} from 'lucide-react';
+import {Plus,Trash2,Printer,Pin,Settings2,StickyNote,Cloud,CloudOff,RefreshCw,LockKeyhole} from 'lucide-react';
 import type {ProcessTask,Stage} from '../types';
 import {buildSystemApprovalNotes,type SystemApprovalNote} from '../utils/systemApprovalNotes';
 import {
@@ -75,35 +75,70 @@ export function printUserNote(note:UserNote|SystemApprovalNote):void{
  printUserNotes([note]);
 }
 
-/** Desloca apenas títulos que excedem a largura do cartão, sem alterar o valor salvo. */
+/** Um único título visível: o próprio input rola internamente e o h3 não editável anima. */
 function NoteTitle({title,onChange}:{title:string;onChange?:(value:string)=>void}){
  const viewportRef=useRef<HTMLDivElement>(null);
- const textRef=useRef<HTMLSpanElement>(null);
+ const inputRef=useRef<HTMLInputElement>(null);
+ const headingRef=useRef<HTMLHeadingElement>(null);
  const [overflow,setOverflow]=useState(0);
  const [focused,setFocused]=useState(false);
+ const [hovered,setHovered]=useState(false);
  useLayoutEffect(()=>{
   const viewport=viewportRef.current;
-  const text=textRef.current;
-  if(!viewport||!text)return;
-  const measure=()=>setOverflow(Math.max(0,Math.ceil(text.getBoundingClientRect().width-viewport.clientWidth)));
+  const element=inputRef.current||headingRef.current;
+  if(!viewport||!element)return;
+  const measure=()=>{
+   let width=element.scrollWidth;
+   if(inputRef.current){
+    // O scrollWidth de um input não inclui necessariamente o texto inteiro.
+    // Medir a fonte real, sem criar outra cópia visível ou invisível do título.
+    const style=getComputedStyle(element);
+    const canvas=document.createElement('canvas');
+    const ctx=canvas.getContext('2d');
+    if(ctx){
+     ctx.font=style.font||`${style.fontWeight} ${style.fontSize} ${style.fontFamily}`;
+     const spacing=parseFloat(style.letterSpacing);
+     width=ctx.measureText(title||'Título da nota').width+
+      (Number.isFinite(spacing)?Math.max(0,title.length-1)*spacing:0)+6;
+    }
+   }
+   setOverflow(Math.max(0,Math.ceil(width-viewport.clientWidth)));
+  };
   measure();
   if(typeof ResizeObserver==='undefined')return;
   const observer=new ResizeObserver(measure);
   observer.observe(viewport);
-  observer.observe(text);
   return()=>observer.disconnect();
- },[title]);
- const scrolling=overflow>1&&!focused;
+ },[title,onChange]);
+ const scrolling=overflow>1&&!focused&&!hovered;
+ useEffect(()=>{
+  const input=inputRef.current;
+  if(!input)return;
+  if(!scrolling||window.matchMedia?.('(prefers-reduced-motion: reduce)').matches){
+   input.scrollLeft=0;
+   return;
+  }
+  let frame=0,start:number|undefined;
+  const duration=Math.max(6000,overflow/22*1000+3000);
+  const animate=(now:number)=>{
+   if(start===undefined)start=now;
+   const phase=((now-start)%duration)/duration;
+   const position=phase<.12?0:phase<.44?(phase-.12)/.32:
+    phase<.60?1:phase<.92?1-(phase-.60)/.32:0;
+   input.scrollLeft=Math.round(Math.max(0,position)*overflow);
+   frame=requestAnimationFrame(animate);
+  };
+  frame=requestAnimationFrame(animate);
+  return()=>{cancelAnimationFrame(frame);input.scrollLeft=0;};
+ },[scrolling,overflow,title]);
  return <div ref={viewportRef} className="ft-note-title-viewport relative min-w-0 flex-1 overflow-hidden"
+  onMouseEnter={()=>setHovered(true)} onMouseLeave={()=>setHovered(false)}
   title={title||undefined} style={{'--ft-title-travel':`-${overflow}px`,'--ft-title-duration':`${Math.max(5,overflow/22+3)}s`} as React.CSSProperties}>
-  <span ref={textRef} aria-hidden="true"
-   className={'ft-note-title-marquee pointer-events-none absolute left-0 top-1/2 w-max max-w-none -translate-y-1/2 whitespace-nowrap text-sm font-bold '+(scrolling?'ft-note-title-scrolling':'')}
-   style={{visibility:scrolling?'visible':'hidden'}}>{title||'Título da nota'}</span>
-  {onChange?<input aria-label="Título da nota" maxLength={100} placeholder="Título da nota"
+  {onChange?<input ref={inputRef} aria-label="Título da nota" maxLength={100} placeholder="Título da nota"
     value={title} onChange={e=>onChange(e.target.value)}
     onFocus={()=>setFocused(true)} onBlur={()=>setFocused(false)}
-    className={'ft-note-title w-full min-w-0 border-0 bg-transparent text-sm font-bold outline-none placeholder:text-slate-600 '+(scrolling?'text-transparent caret-slate-950':'')}/>:
-   <h3 className={'min-h-5 text-sm font-extrabold text-slate-950 '+(scrolling?'invisible':'truncate')}>{title}</h3>}
+    className="ft-note-title w-full min-w-0 border-0 bg-transparent text-sm font-bold outline-none placeholder:text-slate-600"/>:
+   <h3 ref={headingRef} className={'ft-note-title-static min-h-5 w-max max-w-none whitespace-nowrap text-sm font-extrabold text-slate-950 '+(scrolling?'ft-note-title-scrolling':'')}>{title}</h3>}
  </div>;
 }
 
@@ -135,6 +170,8 @@ export function NoteCard({note,onChange,onDelete,onVisibilityChange,busy=false}:
 }){
  const contentRef=useRef<HTMLTextAreaElement>(null);
  const [editingLongNote,setEditingLongNote]=useState(false);
+ const [settingsOpen,setSettingsOpen]=useState(false);
+ const settingsId=React.useId();
  const longNote=isLongNote(note);
  // Clicar no próprio texto (inclusive notas longas em colunas) ativa a
  // edição, mantendo o salvamento automático existente no Firestore.
@@ -167,38 +204,43 @@ export function NoteCard({note,onChange,onDelete,onVisibilityChange,busy=false}:
  return <article className={"ft-color-note flex flex-col gap-2.5 rounded-2xl border border-black/10 p-4 shadow-sm"+(longNote?" ft-note-long":"")}
   style={{'--ft-note-color':validColor(note.color),backgroundColor:validColor(note.color),color:'#172033'} as React.CSSProperties}>
   <fieldset disabled={busy} className="flex min-w-0 flex-col gap-2.5">
-  <div className="flex items-center justify-between gap-2">
+
+  <div className="flex min-w-0 items-center justify-between gap-2">
    <NoteTitle title={note.title} onChange={title=>onChange({title})}/>
-   <button type="button" aria-label={note.priority?'Remover prioridade da nota':'Fixar nota como prioritária'}
-    title={note.priority?'Remover prioridade':'Prioridade: manter no topo'} aria-pressed={note.priority===true}
-    onClick={()=>onChange({priority:!note.priority})}
-    className={'ft-note-priority rounded-md p-1.5 '+(note.priority?'text-indigo-800':'text-slate-700')}>
-    <Pin size={16} fill={note.priority?'currentColor':'none'}/>
+   <button type="button" aria-label="Configurações da nota" title="Configurações da nota"
+    aria-expanded={settingsOpen} aria-controls={settingsId}
+    onClick={()=>setSettingsOpen(value=>!value)}
+    className="ft-note-settings-toggle shrink-0 rounded-md p-1.5 text-slate-800 hover:bg-black/10 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-indigo-700">
+    <Settings2 size={17}/>
    </button>
-   <button type="button" aria-label="Imprimir nota" title="Imprimir nota" onClick={()=>printUserNote(note)}
-    className="ft-note-print rounded-md p-1.5"><Printer size={16}/></button>
-   <button type="button" aria-label="Excluir nota" title="Excluir nota" onClick={onDelete}
-    className="ft-note-delete rounded-md p-1.5"><Trash2 size={16}/></button>
   </div>
-  <label className="flex flex-wrap items-center gap-2 text-xs font-semibold text-slate-900">
-   Visibilidade
-   <select aria-label="Visibilidade da nota" className="ft-light-input rounded-md border border-slate-400 bg-white px-2 py-1 text-slate-900"
-    value={visibilityOf(note)} disabled={!onVisibilityChange} onChange={event=>onVisibilityChange?.(event.target.value==='private'?'private':'public')}>
-    <option value="public">Pública · equipe</option>
-    <option value="private">Privada · só eu</option>
-   </select>
-  </label>
-  {longNote&&!editingLongNote&&<button type="button" disabled={busy}
-   aria-label="Clique para editar o conteúdo da nota" title="Clique dentro da nota para editar"
-   onClick={()=>setEditingLongNote(true)}
-   className="ft-note-continuation w-full cursor-text text-left focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-indigo-700">{note.content}</button>}
-  {longNote&&editingLongNote&&<button type="button" onClick={()=>setEditingLongNote(false)}
-   className="self-start rounded-md border border-black/20 px-2 py-1 text-xs font-semibold text-slate-900">
-   Ver em colunas
-  </button>}
-  {(!longNote||editingLongNote)&&<textarea ref={contentRef} aria-label="Conteúdo da nota" placeholder="Escreva sua anotação..." value={note.content}
-   onChange={e=>{setEditingLongNote(true);onChange({content:e.target.value});}} rows={2} maxLength={10000}
-   className="ft-note-content w-full min-h-12 resize-none overflow-hidden border-none bg-transparent text-sm outline-none placeholder:text-slate-600"/>}
+  <section id={settingsId} aria-label="Configurações da nota"
+   hidden={!settingsOpen} className="ft-note-settings-panel min-w-0 space-y-3 rounded-xl border border-black/15 bg-white/30 p-3">
+   <div className="flex flex-wrap items-center gap-2">
+    <button type="button" aria-label={note.priority?'Remover prioridade da nota':'Fixar nota como prioritária'}
+     title={note.priority?'Remover prioridade':'Prioridade: manter no topo'} aria-pressed={note.priority===true}
+     onClick={()=>onChange({priority:!note.priority})}
+     className={'ft-note-priority inline-flex items-center gap-1 rounded-md border border-black/20 px-2 py-1.5 text-xs font-semibold '+(note.priority?'text-indigo-800':'text-slate-800')}>
+     <Pin size={16} fill={note.priority?'currentColor':'none'}/>{note.priority?'Desfixar':'Fixar'}
+    </button>
+    <button type="button" aria-label="Imprimir nota" title="Imprimir nota" onClick={()=>printUserNote(note)}
+     className="ft-note-print inline-flex items-center gap-1 rounded-md border border-black/20 px-2 py-1.5 text-xs font-semibold text-slate-800">
+     <Printer size={16}/>Imprimir
+    </button>
+    <button type="button" aria-label="Excluir nota" title="Excluir nota" onClick={onDelete}
+     className="ft-note-delete inline-flex items-center gap-1 rounded-md border border-black/20 px-2 py-1.5 text-xs font-semibold">
+     <Trash2 size={16}/>Excluir
+    </button>
+   </div>
+   <label className="flex flex-wrap items-center gap-2 text-xs font-semibold text-slate-900">
+    Visibilidade
+    <select aria-label="Visibilidade da nota" className="ft-light-input min-w-0 rounded-md border border-slate-400 bg-white px-2 py-1 text-slate-900"
+     value={visibilityOf(note)} disabled={!onVisibilityChange}
+     onChange={event=>onVisibilityChange?.(event.target.value==='private'?'private':'public')}>
+     <option value="public">Pública · equipe</option>
+     <option value="private">Privada · só eu</option>
+    </select>
+   </label>
   <details className="ft-note-color-details min-w-0 rounded-lg border border-black/15 bg-white/25">
    <summary className="flex cursor-pointer list-none items-center gap-2 rounded-lg px-3 py-2 text-xs font-semibold text-slate-900 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-indigo-700 [&::-webkit-details-marker]:hidden">
     <span className="inline-block h-4 w-4 shrink-0 rounded-full border border-black/25" style={{backgroundColor:"var(--ft-note-color)"}} aria-hidden="true"/>
@@ -214,6 +256,19 @@ export function NoteCard({note,onChange,onDelete,onVisibilityChange,busy=false}:
      style={{backgroundColor:c.value}}/>)}
    </div>
   </details>
+  </section>
+  {longNote&&!editingLongNote&&<button type="button" disabled={busy}
+   aria-label="Clique para editar o conteúdo da nota" title="Clique dentro da nota para editar"
+   onClick={()=>setEditingLongNote(true)}
+   className="ft-note-continuation w-full cursor-text text-left focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-indigo-700">{note.content}</button>}
+  {longNote&&editingLongNote&&<button type="button" onClick={()=>setEditingLongNote(false)}
+   className="self-start rounded-md border border-black/20 px-2 py-1 text-xs font-semibold text-slate-900">
+   Ver em colunas
+  </button>}
+  {(!longNote||editingLongNote)&&<textarea ref={contentRef} aria-label="Conteúdo da nota" placeholder="Escreva sua anotação..." value={note.content}
+   onChange={e=>{setEditingLongNote(true);onChange({content:e.target.value});}} rows={2} maxLength={10000}
+   className="ft-note-content w-full min-h-12 resize-none overflow-hidden border-none bg-transparent text-sm outline-none placeholder:text-slate-600"/>}
+
   </fieldset>
   <p className="ft-note-last-edit mt-auto text-xs font-medium text-slate-800" aria-label="Informações da última alteração">{noteLastEditLabel(note)}</p>
  </article>;
