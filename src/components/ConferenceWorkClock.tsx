@@ -16,6 +16,8 @@ type Props={
  activeTab:string;
  /** Modais de edição, transferência e mudança de etapa suspendem a medição. */
  coveredByModal?:boolean;
+ /** Visualização sem permissão de edição não é tempo de trabalho. */
+ workAllowed?:boolean;
 };
 
 /** Cronômetro local do usuário: mede apenas tempo com a guia do processo
@@ -24,7 +26,7 @@ type Props={
  * ser um apontamento auditável ou compartilhado entre dispositivos.
  */
 export function ConferenceWorkClock({
- processId,stageId,stageStartedAt,stage,userId,activeTab,coveredByModal=false,
+ processId,stageId,stageStartedAt,stage,userId,activeTab,coveredByModal=false,workAllowed=true,
 }:Props){
  const storageKey=conferenceWorkStorageKey(userId,processId,stageId,stageStartedAt);
  const totalsRef=React.useRef((()=>{
@@ -54,7 +56,7 @@ export function ConferenceWorkClock({
 
  const selectedMode=conferenceModeForTab(activeTab);
  const running=isConferenceClockRunning(
-  stage,activeTab,windowAvailable,windowAvailable,coveredByModal);
+  stage,activeTab,windowAvailable,windowAvailable,coveredByModal||!workAllowed);
  const activeMode=running?selectedMode:null;
 
  React.useEffect(()=>{
@@ -98,7 +100,7 @@ export function ConferenceWorkClock({
   window.addEventListener('storage',onStorage);
   return ()=>window.removeEventListener('storage',onStorage);
  },[storageKey]);
- if(!isConferenceStage(stage)||!selectedMode)return null;
+ if(!isConferenceStage(stage)||!selectedMode||!workAllowed)return null;
  const active=startedRef.current;
  const liveElapsed=active&&activeMode===active.mode?Math.max(0,Date.now()-active.startedAt):0;
  const editingMs=totalsRef.current.editingMs+(activeMode==='editing'?liveElapsed:0);
