@@ -90,6 +90,7 @@ export function buildReportOperationalMetrics(tasks:readonly ProcessTask[],stage
   // Indicadores históricos de stageRows permanecem inalterados.
   activeStageRows:stages.map(stage=>({id:stage.id,name:stage.name,
    current:activeStageCounts.get(stage.id)||0,
+   averageMs:null as number|null,
   })).sort((a,b)=>b.current-a.current),
   stageRows:stages.map(stage=>({id:stage.id,name:stage.name,
    current:stageCounts.get(stage.id)||0,
