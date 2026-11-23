@@ -15,6 +15,39 @@ Os horários da guia são convertidos para **America/Araguaina (UTC−3)**. Merg
 
 Referências Git já apagadas e mudanças fora do Git são impossíveis de reconstruir a partir deste repositório. O escopo confirmado é `yhanrl16-hash/FLOWTASK`.
 
+## Revisão abrangente das alterações técnicas
+
+O catálogo agora permite auditar **todas as referências acessíveis no Git** e os **PRs retornados pela paginação completa da API GitHub**, incluindo:
+- número e título do PR; estado (aberto, fechado, mesclado), autor, branch de origem/destino, SHA, número de commits, arquivos e alterações de linhas quando informados oficialmente;
+- datas/horas reais de criação, atualização, fechamento e mesclagem de PRs (quando aplicáveis);
+- SHA, mensagem, autor, committer, datas de autoria/commit e pais de cada commit;
+- **quantidade de caminhos modificados por commit** e exemplos dos caminhos, extraídos por `git log --all --root --diff-merges=first-parent --name-only`. Commits de merge usam diferença do primeiro pai, sem inventar mudanças;
+- vinculação de caminhos aos PRs apenas quando há evidência no grafo do Git (commit com referência ao PR ou SHA de merge). Para PRs sem vínculo confirmado, indicar **escopo não identificado**, ainda que as contagens de arquivos da API existam;
+- busca por descrição/SHA/caminho, filtros por data, situação de PR e **área técnica classificada pelos caminhos de arquivos**.
+
+**Precisão:** os caminhos exibidos são limitados aos 24 primeiros por registro para respeitar o limite do Firestore. As contagens completas de arquivos são mantidas quando disponíveis; uma lista resumida **não** significa que só 24 arquivos mudaram. A classificação por nome de arquivo é informativa e **não comprova a correção funcional**. Metadados de GitHub não equivalem à revisão de cada linha do diff. A UI indica ausência ou incompletude de evidência.
+
+**Limite histórico:** alterações locais nunca enviadas, referências apagadas sem commits alcançáveis e eventos externos ao Git não podem ser reconstruídos. A coleta integral significa somente todas as referências do clone e todos os PRs devolvidos pela API autorizada no momento da geração.
+
+## Recuperação de atualização bloqueada
+
+O workflow de histórico estava exigindo `npm run check` como condição única antes de publicar o catálogo. Esse comando também inclui testes de módulos independentes (processos, CSV, comentários, regras). As falhas gerais podem persistir sem afetar a coleta de metadados, deixando o histórico inteiro sem publicação.
+
+O workflow agora **continua executando `npm run check` e sinaliza suas falhas**, mas exige separadamente, como condição **bloqueante** para a publicação do histórico:
+1. consistência global;
+2. TypeScript;
+3. testes de parser, catálogo, autorização e escopo de arquivos do histórico;
+4. build do frontend.
+
+Assim, uma falha de outro módulo continua visível no CI e **não é apresentada como sucesso de build geral**, mas deixa de impedir a publicação de metadados auditáveis que passaram nas próprias verificações. Se alguma validação obrigatória, credencial ou permissão falhar, a publicação permanece bloqueada.
+
+### Condições externas que ainda precisam ser cumpridas
+
+- O segredo `FIREBASE_SERVICE_ACCOUNT_FLOWTASK` deve existir e autorizar escrita no projeto Firebase correto; este documento **não** permite inferir se o segredo está configurado.
+- A regra `match /flowtaskGithubHistory/{documentId}` com `allow get: if active();` deve estar **publicada**, não somente presente no repositório.
+- É necessário concluir o workflow do histórico em `main` (push, agenda ou acionamento manual) e confirmar o arquivo `docs/GITHUB_HISTORY_STATUS.json` gerado após sucesso.
+- A ausência de comprovante ou de índice no Firestore deve permanecer visível como indisponibilidade — **nunca servir o histórico privado como asset estático público ou consultar API GitHub privada diretamente do frontend**.
+
 ## Segurança da distribuição
 
 O repositório GitHub é **privado**. Nenhuma credencial GitHub ou Firebase entra no frontend; textos completos dos PRs, diffs e e-mails não são copiados para o catálogo.
@@ -32,7 +65,7 @@ Se uma versão anterior do site já publicou o arquivo estático, exclua-o do de
 O workflow `.github/workflows/update-github-history.yml`, executado no push para `main`, diariamente ou manualmente:
 
 1. Obtém o histórico completo do Git e consulta o GitHub com `secrets.GITHUB_TOKEN`.
-2. Gera `.history-build/flowtask-history.json` e valida consistência, TypeScript, testes e build usando `npm run check`.
+2. Gera `.history-build/flowtask-history.json`, **executa a suíte geral e registra eventuais falhas**. A publicação só prossegue se as validações obrigatórias do histórico (consistência, TypeScript, testes específicos e build) forem aprovadas.
 3. Instala o Firebase Admin SDK no diretório `functions/`.
 4. Publica o catálogo na coleção `flowtaskGithubHistory` com `secrets.FIREBASE_SERVICE_ACCOUNT_FLOWTASK`, cuja conta deve ter acesso de escrita ao Firestore do projeto **flowtask-81d5f**.
 5. Somente após sucesso registra as contagens e a geração confirmada em `docs/GITHUB_HISTORY_STATUS.json`. Não envia conteúdo privado do catálogo ao GitHub como asset público.
