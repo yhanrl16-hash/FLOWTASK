@@ -11,8 +11,8 @@ import {resolve,dirname} from 'node:path';
 import {fileURLToPath} from 'node:url';
 
 export const REPOSITORY='yhanrl16-hash/FLOWTASK';
-const OUTPUT='public/flowtask-history.json';
-const STATUS_OUTPUT='public/flowtask-history-status.json';
+const OUTPUT='.history-build/flowtask-history.json';
+const STATUS_OUTPUT='.history-build/flowtask-history-status.json';
 const safeText=(value,limit=220)=>typeof value==='string'?value.replace(/[\r\n\t]+/g,' ').trim().slice(0,limit):'';
 const iso=(value)=>typeof value==='string'&&!Number.isNaN(Date.parse(value))?new Date(value).toISOString():null;
 export function prNumberFromSubject(message){
