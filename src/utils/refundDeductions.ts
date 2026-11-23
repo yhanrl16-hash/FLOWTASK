@@ -1,8 +1,9 @@
 import {isOutsideClientResponsibility} from './revenueResponsibility';
 import {activeImportedFinancials} from './importedFinancials';
+import {resolveMaintenanceFinancialAllocation} from './maintenanceAdminSynchronization';
 import { additionalRevenueTotal,administrativeChargeSummary } from './administrativeCharges';
 import {allowedCostItems} from '../services/formCatalog';
-import type { RefundDeduction, AdditionalRevenue, AdministrativeCancellationData, DistratoScreenData, SettlementAgreementData, ProcessCategory } from '../types';
+import type { RefundDeduction, AdditionalRevenue, AdministrativeCancellationData, DistratoScreenData, SettlementAgreementData, ProcessCategory, InstallmentMaintenanceData } from '../types';
 const cents=(value=0)=>Math.round(Math.max(0,Number.isFinite(value)?value:0)*100);
 export function calculateRefundBalance(base: number, deductions: RefundDeduction[], additionalRevenues: AdditionalRevenue[] = [],automaticCharges=0,saleDate='') {
   const baseCents = Math.round(base * 100);
@@ -17,7 +18,7 @@ export function calculateRefundBalance(base: number, deductions: RefundDeduction
     finalAmount:Math.max(0,rawBalanceCents)/100,
   };
 }
-export function getAdministrativeRefund(task: {category?:ProcessCategory;agreementData?:Partial<SettlementAgreementData>;distratoData?:Partial<DistratoScreenData>;adminCancellationData?:Partial<AdministrativeCancellationData>}) {
+export function getAdministrativeRefund(task: {category?:ProcessCategory;agreementData?:Partial<SettlementAgreementData>;distratoData?:Partial<DistratoScreenData>;adminCancellationData?:Partial<AdministrativeCancellationData>;installmentMaintenance?:InstallmentMaintenanceData}) {
   const raw=task.adminCancellationData||{};
   const admin={...raw,costRevenueItems:task.category?allowedCostItems(raw.costRevenueItems||[],task.category):raw.costRevenueItems||[],iptuRevenueItems:task.category?allowedCostItems(raw.iptuRevenueItems||[],task.category):raw.iptuRevenueItems||[]};
   const base = admin.refundBaseAmount ?? (task.category==='Acordo Jurídico' ? task.agreementData?.netAmountToReceive : undefined) ?? task.distratoData?.totalToReceive ?? Math.max(0, (admin.provisionedAmount || 0) - (admin.retainedAmount || 0));
@@ -52,6 +53,25 @@ export function getAdministrativeRefund(task: {category?:ProcessCategory;agreeme
   const effectiveDeductions=(admin.refundDeductions||[]).map((item,index)=>({...item,includedInCharges:item.includedInCharges||((index===0&&grossIptu>0&&cents(item.amount)===grossIptu)||(index===1&&grossCosts>0&&cents(item.amount)===grossCosts))}));
   const balance=calculateRefundBalance(base,effectiveDeductions,otherRevenues.filter(item=>!reconciledCosts.includes(item)),automaticCharges,admin.saleDate);
   const allocationRows=[{number:1,label:'IPTU com taxa administrativa',amount:grossIptu/100},{number:2,label:'Soma das custas',amount:grossCosts/100},{number:3,label:'Provisionado do cliente',amount:balance.finalAmount}];
+  const linked=resolveMaintenanceFinancialAllocation(task);
+  if(linked){
+    // A Manutenção controla o PLANEJAMENTO de pagamentos. Não cria
+    // IPTU por competência nem substitui o comprovante original de custas.
+    // A soma é validada em centavos contra todas as parcelas salvas.
+    const amount=(n:number)=>n/100;
+    const rows=[
+      {number:1,label:'IPTU previsto — Manutenção de parcelas',amount:amount(linked.iptuCents)},
+      {number:2,label:'Custas previstas — Manutenção de parcelas',amount:amount(linked.costsCents)},
+      {number:3,label:'Provisionado do cliente — Manutenção de parcelas',amount:amount(linked.refundCents)},
+    ];
+    return {base:amount(linked.totalCents),chargeItems,effectiveDeductions,
+      allocationRows:rows,allocationBase:amount(linked.totalCents),
+      reconciledCosts:[] as AdditionalRevenue[],unreconciledCostDifference:0,
+      chargesGross:grossCents/100,chargesAlreadyIncluded:0,
+      automaticCharges:0,deductionsTotal:amount(linked.iptuCents+linked.costsCents),
+      accountingBalance:amount(linked.refundCents),finalAmount:amount(linked.refundCents),
+      importedFinancials:activeImportedFinancials(admin)};
+  }
   const imported=activeImportedFinancials(admin);
   if(imported){
     const accountingBalance=imported.provisioned??0;
