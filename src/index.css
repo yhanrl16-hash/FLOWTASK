@@ -2770,3 +2770,126 @@ body { margin: 0; }
   .ft-note-title-scrolling { animation: none !important; }
   .ft-note-title-static { max-width: 100%; overflow: hidden; text-overflow: ellipsis; }
 }
+
+
+/* NOTES-SETTINGS-LEGIBILITY: settings is a deliberate LIGHT surface inside
+ * the coloured note. Glassy/global inputs and dark-panel overrides must not
+ * erase icon labels, control backgrounds, selected states or colour swatches.
+ * Scope excludes system notes and the note body/title. */
+.flowtask-app main.ft-unified-page article.ft-color-note .ft-note-settings-toggle,
+.flowtask-app article.ft-color-note .ft-note-settings-toggle {
+  background:#ffffff !important;
+  background-color:#ffffff !important;
+  background-image:none !important;
+  color:#172033 !important;
+  -webkit-text-fill-color:#172033 !important;
+  border:1px solid #64748b !important;
+  opacity:1 !important;
+}
+.flowtask-app main.ft-unified-page article.ft-color-note .ft-note-settings-toggle:hover,
+.flowtask-app article.ft-color-note .ft-note-settings-toggle:hover,
+.flowtask-app main.ft-unified-page article.ft-color-note .ft-note-settings-toggle[aria-expanded="true"] {
+  background:#dbeafe !important;
+  background-color:#dbeafe !important;
+  border-color:#1d4ed8 !important;
+}
+.flowtask-app main.ft-unified-page article.ft-color-note .ft-note-settings-panel,
+.flowtask-app article.ft-color-note .ft-note-settings-panel {
+  background:#ffffff !important;
+  background-color:#ffffff !important;
+  background-image:none !important;
+  color:#172033 !important;
+  -webkit-text-fill-color:#172033 !important;
+  border:1px solid #94a3b8 !important;
+  opacity:1 !important;
+  color-scheme:light !important;
+  box-shadow:0 2px 10px rgba(23,32,51,.09) !important;
+}
+.flowtask-app main.ft-unified-page article.ft-color-note .ft-note-settings-panel :is(button.ft-note-priority,button.ft-note-print,button.ft-note-delete),
+.flowtask-app article.ft-color-note .ft-note-settings-panel :is(button.ft-note-priority,button.ft-note-print,button.ft-note-delete) {
+  background:#f8fafc !important;
+  background-color:#f8fafc !important;
+  background-image:none !important;
+  color:#172033 !important;
+  -webkit-text-fill-color:#172033 !important;
+  border:1px solid #94a3b8 !important;
+  opacity:1 !important;
+  box-shadow:none !important;
+  color-scheme:light !important;
+}
+.flowtask-app main.ft-unified-page article.ft-color-note .ft-note-settings-panel :is(button.ft-note-priority,button.ft-note-print):hover,
+.flowtask-app article.ft-color-note .ft-note-settings-panel :is(button.ft-note-priority,button.ft-note-print):hover {
+  background:#dbeafe !important;
+  background-color:#dbeafe !important;
+  border-color:#2563eb !important;
+}
+.flowtask-app main.ft-unified-page article.ft-color-note .ft-note-settings-panel button.ft-note-priority[aria-pressed="true"],
+.flowtask-app article.ft-color-note .ft-note-settings-panel button.ft-note-priority[aria-pressed="true"] {
+  background:#dbeafe !important;
+  background-color:#dbeafe !important;
+  color:#1e3a8a !important;
+  -webkit-text-fill-color:#1e3a8a !important;
+  border-color:#2563eb !important;
+}
+.flowtask-app main.ft-unified-page article.ft-color-note .ft-note-settings-panel button.ft-note-delete,
+.flowtask-app article.ft-color-note .ft-note-settings-panel button.ft-note-delete {
+  background:#fff1f2 !important;
+  background-color:#fff1f2 !important;
+  color:#9f1239 !important;
+  -webkit-text-fill-color:#9f1239 !important;
+  border-color:#fda4af !important;
+}
+.flowtask-app main.ft-unified-page article.ft-color-note .ft-note-settings-panel button.ft-note-delete:hover,
+.flowtask-app article.ft-color-note .ft-note-settings-panel button.ft-note-delete:hover {
+  background:#ffe4e6 !important;
+  background-color:#ffe4e6 !important;
+  border-color:#be123c !important;
+}
+.flowtask-app main.ft-unified-page article.ft-color-note .ft-note-settings-panel label,
+.flowtask-app article.ft-color-note .ft-note-settings-panel label,
+.flowtask-app main.ft-unified-page article.ft-color-note .ft-note-settings-panel .ft-note-color-details :is(summary,span),
+.flowtask-app article.ft-color-note .ft-note-settings-panel .ft-note-color-details :is(summary,span) {
+  color:#172033 !important;
+  -webkit-text-fill-color:#172033 !important;
+  opacity:1 !important;
+}
+.flowtask-app main.ft-unified-page article.ft-color-note .ft-note-settings-panel select.ft-light-input,
+.flowtask-app article.ft-color-note .ft-note-settings-panel select.ft-light-input {
+  background:#ffffff !important;
+  background-color:#ffffff !important;
+  background-image:none !important;
+  color:#172033 !important;
+  -webkit-text-fill-color:#172033 !important;
+  border:1px solid #64748b !important;
+  color-scheme:light !important;
+  opacity:1 !important;
+}
+.flowtask-app main.ft-unified-page article.ft-color-note .ft-note-settings-panel select.ft-light-input option,
+.flowtask-app article.ft-color-note .ft-note-settings-panel select.ft-light-input option {
+  background:#ffffff !important;
+  color:#172033 !important;
+  -webkit-text-fill-color:#172033 !important;
+}
+.flowtask-app main.ft-unified-page article.ft-color-note .ft-note-settings-panel .ft-note-color-details,
+.flowtask-app article.ft-color-note .ft-note-settings-panel .ft-note-color-details,
+.flowtask-app main.ft-unified-page article.ft-color-note .ft-note-settings-panel .ft-note-color-details > summary,
+.flowtask-app article.ft-color-note .ft-note-settings-panel .ft-note-color-details > summary {
+  background:#f8fafc !important;
+  background-color:#f8fafc !important;
+  background-image:none !important;
+  color:#172033 !important;
+  -webkit-text-fill-color:#172033 !important;
+  border-color:#cbd5e1 !important;
+  opacity:1 !important;
+}
+.flowtask-app main.ft-unified-page article.ft-color-note .ft-note-settings-panel .ft-note-color-details button[aria-label^="Cor "],
+.flowtask-app article.ft-color-note .ft-note-settings-panel .ft-note-color-details button[aria-label^="Cor "] {
+  border:1px solid #475569 !important;
+  opacity:1 !important;
+  filter:none !important;
+}
+/* White-ring visibility on every note paper; use the actual button focus. */
+.flowtask-app article.ft-color-note :is(.ft-note-settings-toggle,.ft-note-settings-panel button,.ft-note-settings-panel select):focus-visible {
+  outline:2px solid #1d4ed8 !important;
+  outline-offset:2px !important;
+}
