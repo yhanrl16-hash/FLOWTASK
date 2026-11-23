@@ -9,7 +9,8 @@ type ChartMode='volume'|'tempo';
 export function OperationalCharts({metrics,onOpenTask}: {metrics:Metrics;onOpenTask?:(task:Metrics['priorityProcessRows'][number]['task'])=>void}){
  const [mode,setMode]=useState<ChartMode>('volume');
  const [selectedPriority,setSelectedPriority]=useState<string|null>(null);
- const stages=metrics.stageRows.filter(row=>mode==='volume'?row.current>0:row.averageMs!==null).slice(0,8);
+ const stages=(mode==='volume'?metrics.activeStageRows:metrics.stageRows)
+  .filter(row=>mode==='volume'?row.current>0:'averageMs' in row&&row.averageMs!==null).slice(0,8);
  const largest=Math.max(1,...stages.map(row=>mode==='volume'?row.current:row.averageMs||0));
  const priorities=metrics.priorityRows.filter(([,count])=>count>0);
  const priorityTotal=priorities.reduce((sum,[,count])=>sum+count,0);
@@ -45,7 +46,7 @@ export function OperationalCharts({metrics,onOpenTask}: {metrics:Metrics;onOpenT
   <div className="grid gap-4 xl:grid-cols-2">
    <div className="min-w-0 rounded-xl border border-cyan-300 bg-slate-950 p-4 text-white shadow-lg">
     <h4 className="text-sm font-extrabold text-white">Etapas · {mode==='volume'?'processos atuais':'tempo médio de passagens'}</h4>
-    <p className="mb-4 mt-1 text-[11px] text-slate-300">{mode==='tempo'?'Somente etapas encerradas com início e fim válidos':'Quantidade de processos em cada etapa'}</p>
+    <p className="mb-4 mt-1 text-[11px] text-slate-300">{mode==='tempo'?'Somente etapas encerradas com início e fim válidos':'Somente processos em andamento · sem finalizados, concluídos ou arquivados'}</p>
     <div className="space-y-3" role="img" aria-label={mode==='volume'?'Gráfico de barras de processos por etapa':'Gráfico de barras de tempo médio por etapa'}>
      {stages.map(row=>{
       const value=mode==='volume'?row.current:row.averageMs||0;
