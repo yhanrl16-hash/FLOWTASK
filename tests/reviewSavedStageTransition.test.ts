@@ -3,6 +3,7 @@ import {readFileSync} from 'node:fs';
 import type {AdminConferenceData,PendingItem,ProcessTask} from '../src/types';
 import {
  getReviewRequirements,pendingsWithSavedReview,preserveSavedReviewPendingStateOnStageChange,
+ preserveTerminalReviewPendingStatusesOnStageChange,
  synchronizeReviewPendings,
 } from '../src/utils/reviewPendings';
 
@@ -73,10 +74,93 @@ const reopenedConference:AdminConferenceData={
 };
 const reopened:ProcessTask={...updated,adminCancellationData:{...updated.adminCancellationData!,conferenceData:reopenedConference}};
 assert.equal(preserveSavedReviewPendingStateOnStageChange(reopened)
- .pendings.find(p=>p.id==='review-pending:doc:doc-1')?.status,'pendente',
- 'Reabertura explicitamente salva não é concluída por engano');
+ .pendings.find(p=>p.id==='review-pending:doc:doc-1')?.status,'concluida',
+ 'Trocar etapa não aplica reabertura do checklist sobre pendência já concluída');
 const savedReopened=synchronizeReviewPendings(reopened,reopenedConference,now);
-assert.equal(savedReopened.find(p=>p.id==='review-pending:doc:doc-1')?.status,'pendente');
+assert.equal(savedReopened.find(p=>p.id==='review-pending:doc:doc-1')?.status,'pendente',
+ 'Salvar Revisão explicitamente é a operação que autoriza reabrir');
+const movedAfterReopen=preserveSavedReviewPendingStateOnStageChange({
+ ...reopened,pendings:savedReopened,
+});
+assert.equal(movedAfterReopen.pendings.find(p=>p.id==='review-pending:doc:doc-1')?.status,'pendente',
+ 'Trocar etapa também não encerra uma reabertura já salva');
+
+// Múltiplas movimentações não devem recriar pendências terminadas mesmo que
+// um checklist antigo ou outra sessão ainda tenha indicadores divergentes.
+const terminalEntries=[
+ item('review-pending:doc:doc-1','concluida',now),
+ item('review-pending:doc:doc-3','cancelada'),
+ item('review-pending:doc:doc-13','concluida',now),
+ item('review-pending:rule:conf-1','concluida',now),
+];
+const staleConference:AdminConferenceData={
+ ...conference,
+ documents:conference.documents.map(doc=>({...doc,checked:false,notApplicable:false})),
+ rules:conference.rules.map(rule=>({...rule,checked:false,notApplicable:false})),
+ reopenedPendingIds:terminalEntries.map(p=>p.id),
+ resolvedPendingIds:[],
+};
+const completedTask={...task,
+ adminCancellationData:{...task.adminCancellationData!,conferenceData:staleConference},
+ pendings:[manual,...terminalEntries],
+};
+const beforeTransition=structuredClone(completedTask);
+const firstTransition=preserveSavedReviewPendingStateOnStageChange({
+ ...completedTask,currentStageId:'em-pagamento',
+});
+const secondTransition=preserveSavedReviewPendingStateOnStageChange({
+ ...firstTransition,currentStageId:'arquivo',
+});
+assert.deepEqual(firstTransition.pendings,completedTask.pendings,
+ 'Não voltar status de revisão encerrada ao alterar a etapa');
+assert.deepEqual(secondTransition.pendings,completedTask.pendings,
+ 'Alterações sucessivas não materializam ou reabrem itens');
+assert.deepEqual(completedTask,beforeTransition,'Não modificar o estado de origem');
+assert.ok(firstTransition.pendings.every(p=>p.id!=='review-pending:doc:doc-2'),
+ 'Nenhuma pendência ausente é recriada pela troca de etapa');
+for(const category of ['Distrato Unilateral','Distrato Bilateral'] as const){
+ const selected={...completedTask,category};
+ assert.deepEqual(preserveSavedReviewPendingStateOnStageChange(selected).pendings,
+  selected.pendings,'Não reabrir pendências encerradas para '+category);
+}
+assert.deepEqual(preserveSavedReviewPendingStateOnStageChange({
+ ...completedTask,adminCancellationData:undefined,
+}).pendings,completedTask.pendings,
+ 'A ausência de checklist não pode resetar pendências que já foram concluídas');
+
+// Mesmo que o navegador retorne status obsoleto ao mudar a etapa,
+// a versão terminal já confirmada no Firestore prevalece na transação.
+const confirmedOnServer=[
+ item('review-pending:doc:doc-1','concluida',now),
+ item('review-pending:doc:doc-3','cancelada'),
+ item('review-pending:doc:doc-2','pendente'),
+ manual,
+];
+const staleIncoming=[
+ {...confirmedOnServer[0],status:'pendente' as const,completedAt:undefined,notes:'Nota atualizada sem reabertura'},
+ {...confirmedOnServer[1],status:'pendente' as const},
+ confirmedOnServer[2],
+ {...manual,status:'concluida' as const,completedAt:now},
+];
+const protectedEntries=preserveTerminalReviewPendingStatusesOnStageChange(confirmedOnServer,staleIncoming);
+assert.equal(protectedEntries[0].status,'concluida','Concluir no servidor é definitivo durante avanço');
+assert.equal(protectedEntries[0].completedAt,now,'Manter a data de conclusão confirmada');
+assert.equal(protectedEntries[0].notes,'Nota atualizada sem reabertura','Conservar edição legítima de outro campo');
+assert.equal(protectedEntries[1].status,'cancelada','Dispensa no servidor não reabre por status local antigo');
+assert.equal(protectedEntries[2].status,'pendente','Itens realmente pendentes não são descartados');
+assert.equal(protectedEntries[3].status,'concluida','Pendências manuais não são alteradas');
+assert.deepEqual(confirmedOnServer[0],item('review-pending:doc:doc-1','concluida',now));
+assert.equal(protectedEntries.length,confirmedOnServer.length,'Não gerar novas pendências');
+const newlyReopenedOnServer=confirmedOnServer.map(p=>p.id==='review-pending:doc:doc-1'
+ ?{...p,status:'pendente' as const,completedAt:undefined}:p);
+assert.equal(preserveTerminalReviewPendingStatusesOnStageChange(newlyReopenedOnServer,staleIncoming)[0].status,'pendente',
+ 'Reabertura que já foi confirmada no servidor permanece válida');
+
+const sharedSource=readFileSync('src/services/sharedProcesses.ts','utf8');
+assert.match(sharedSource,/preserveTerminalReviewPendingStatusesOnStageChange\(current\.pendings\|\|\[\],reconciledPendings\|\|\[\]\)/,
+ 'Conferir estados terminais contra snapshot Firestore dentro da transação');
+assert.match(sharedSource,/preserveSavedReviewPendingStateOnStageChange\(mergedTask\)/,
+ 'Salvar mudança de etapa continua usando proteção reutilizável da revisão');
 
 // Regressões de fluxo: ADM não usa o checklist do próprio draft;
 // após confirmação, Revisão limpa apenas seu escopo de sessão.

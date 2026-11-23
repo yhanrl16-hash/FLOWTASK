@@ -1,0 +1,41 @@
+name: Validar pendências ao mudar etapa
+
+on:
+  pull_request:
+    paths:
+      - 'src/utils/reviewPendings.ts'
+      - 'src/services/sharedProcesses.ts'
+      - 'src/components/ProcessDetailModal.tsx'
+      - 'tests/reviewSavedStageTransition.test.ts'
+      - '.github/workflows/verify-pendings-stage-change.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  pendings-stage-change:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - name: Instalar dependências
+        run: npm install --no-audit --no-fund
+      - name: Conferir consistência e TypeScript
+        run: |
+          npm run check:consistency
+          npm run lint
+      - name: Testar pendências, revisão e etapas
+        run: |
+          node --import tsx tests/reviewSavedStageTransition.test.ts
+          node --import tsx tests/reviewPendingResolutionSync.test.ts
+          node --import tsx tests/reviewPendingsAndSummaryEdit.test.ts
+          node --import tsx tests/reviewSaveOnlyPendingsCapysLast.test.ts
+          node --import tsx tests/processPendingsConcurrency.test.ts
+          node --import tsx tests/processStagePersistence.test.ts
+          node --import tsx tests/approvalForwardingDateTimePending.test.ts
+          node --import tsx tests/processFolderPathPending.test.ts
+      - name: Compilar aplicativo
+        run: npm run build

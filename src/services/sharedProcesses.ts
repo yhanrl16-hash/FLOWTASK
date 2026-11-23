@@ -5,7 +5,7 @@ import {canEditProcess} from './accessPolicy';
 import {mergeDeletedProcessComments} from '../utils/deleteProcessComment';
 import {reconcileProcessFields,reconcileProcessComments,reconcileProcessWorkflowEntries,reconcileProcessPendings} from '../utils/processFieldReconciliation';
 import {synchronizeFolderPathPending} from '../utils/processFolderPathPending';
-import {preserveSavedReviewPendingStateOnStageChange} from '../utils/reviewPendings';
+import {preserveSavedReviewPendingStateOnStageChange,preserveTerminalReviewPendingStatusesOnStageChange} from '../utils/reviewPendings';
 import {synchronizeApprovalForwardingPending} from '../utils/approvalForwardingPending';
 import type {AccountProfile} from './accessPolicy';
 import type {ProcessRemittance,RemittanceDestination} from '../types';
@@ -75,9 +75,16 @@ export async function saveSharedProcess(task:ProcessTask, existing=false, actor=
    const reconciled=baseline?reconcileProcessFields(baseline,editingPayload,current):payload.task;
    // Não tratar toda a lista de pendências como um só campo. Preservar inclusões,
    // conclusões e edições independentes confirmadas por outras sessões.
-   const pendingEntries=baseline?reconcileProcessPendings(
+   const reconciledPendings=baseline?reconcileProcessPendings(
     baseline.pendings||[],payload.task.pendings||[],current.pendings||[]
    ):payload.task.pendings;
+   // A mudança de etapa não é uma ação de reabertura: se uma sessão antiga
+   // trouxe status pendente, a conclusão/dispensa do Firestore prevalece.
+   // A conciliação por ID continua responsável por novos registros, exclusões
+   // intencionais e conflitos reais entre edições simultâneas.
+   const pendingEntries=stageChanged
+    ?preserveTerminalReviewPendingStatusesOnStageChange(current.pendings||[],reconciledPendings||[])
+    :reconciledPendings;
    const deletedCommentIds=[...new Set([...(current.deletedCommentIds||[]),...(payload.task.deletedCommentIds||[])])];
    const incomingComments=baseline
     ?{...payload.task,comments:reconcileProcessComments(
