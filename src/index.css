@@ -2750,11 +2750,12 @@ body { margin: 0; }
   white-space:pre-wrap;
 }
 
-/* Títulos extensos das notas percorrem apenas a distância não visível. */
+/* Uma única camada de título: o input move seu próprio scrollLeft;
+   as notas bloqueadas animam somente o h3 original. Nunca duplicar o texto. */
 @keyframes ft-note-title-pan {
-  0%, 12% { transform: translateY(-50%) translateX(0); }
-  44%, 60% { transform: translateY(-50%) translateX(var(--ft-title-travel)); }
-  92%, 100% { transform: translateY(-50%) translateX(0); }
+  0%, 12% { transform: translateX(0); }
+  44%, 60% { transform: translateX(var(--ft-title-travel)); }
+  92%, 100% { transform: translateX(0); }
 }
 .ft-note-title-scrolling {
   animation: ft-note-title-pan var(--ft-title-duration, 8s) ease-in-out infinite;
@@ -2762,12 +2763,10 @@ body { margin: 0; }
 .ft-note-title-viewport:hover .ft-note-title-scrolling {
   animation-play-state: paused;
 }
-@media (prefers-reduced-motion: reduce) {
-  .ft-note-title-scrolling { animation: none; }
-  .ft-note-title-viewport .ft-note-title { color: inherit !important; }
+.flowtask-app .ft-note-settings-panel[hidden] {
+  display: none !important;
 }
-
 @media (prefers-reduced-motion: reduce) {
-  .ft-note-title-viewport h3.invisible { visibility: visible; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-  .ft-note-title-viewport .ft-note-title-marquee { visibility: hidden !important; }
+  .ft-note-title-scrolling { animation: none !important; }
+  .ft-note-title-static { max-width: 100%; overflow: hidden; text-overflow: ellipsis; }
 }
