@@ -2031,6 +2031,7 @@ export function App() {
           onSaveAdminTaskConfirmed={handleUpdateAdminTaskConfirmed}
           onSaveApprovalForwardingConfirmed={handleSaveApprovalForwardingConfirmed}
           canEditAdmin={canEditProcess(currentUser)}
+          clockCoveredByModal={Boolean(taskForEdit||taskForStageChange||taskForTransfer)}
           zohoStatus={zohoSyncStatus[selectedTask.id]}
           onProcessNotification={handleProcessNotification}
           onOpenEdit={(t) => { if (canEditProcess(currentUser)) setTaskForEdit(tasks.find(row=>row.id===t.id)||t); else window.alert('Edição restrita. Solicite permissão ao administrador.'); }}
