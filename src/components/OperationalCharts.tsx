@@ -6,12 +6,21 @@ type Metrics=ReturnType<typeof buildReportOperationalMetrics>;
 const COLORS={cyan:'#22d3ee',violet:'#a78bfa',green:'#34d399',amber:'#fbbf24',rose:'#fb7185',blue:'#60a5fa',muted:'#64748b'};
 const priorityColors:Record<string,string>={urgente:COLORS.rose,alta:COLORS.amber,normal:COLORS.blue,baixa:COLORS.green};
 type ChartMode='volume'|'tempo';
-export function OperationalCharts({metrics}: {metrics:Metrics}){
+export function OperationalCharts({metrics,onOpenTask}: {metrics:Metrics;onOpenTask?:(task:Metrics['priorityProcessRows'][number]['task'])=>void}){
  const [mode,setMode]=useState<ChartMode>('volume');
+ const [selectedPriority,setSelectedPriority]=useState<string|null>(null);
  const stages=metrics.stageRows.filter(row=>mode==='volume'?row.current>0:row.averageMs!==null).slice(0,8);
  const largest=Math.max(1,...stages.map(row=>mode==='volume'?row.current:row.averageMs||0));
  const priorities=metrics.priorityRows.filter(([,count])=>count>0);
  const priorityTotal=priorities.reduce((sum,[,count])=>sum+count,0);
+ const selectedLevel=priorities.some(([name])=>name===selectedPriority)
+  ?selectedPriority:priorities[0]?.[0]||null;
+ const selectedProcesses=metrics.priorityProcessRows.filter(row=>row.priority===selectedLevel);
+ const cyclePriority=()=>{
+  if(!priorities.length)return;
+  const index=priorities.findIndex(([value])=>value===selectedLevel);
+  setSelectedPriority(priorities[(index+1)%priorities.length][0]);
+ };
  let cumulative=0;
  const stops=priorities.map(([priority,count])=>{
   const start=cumulative;
@@ -52,26 +61,50 @@ export function OperationalCharts({metrics}: {metrics:Metrics}){
      {!stages.length&&<p className="rounded-lg border border-slate-600 px-3 py-6 text-center text-sm text-slate-300">Sem registros para este gráfico.</p>}
     </div>
    </div>
-   <div className="rounded-xl border border-indigo-300 bg-slate-950 p-4 text-white shadow-lg">
+   <div className="min-w-0 self-start rounded-xl border border-indigo-300 bg-slate-950 p-4 text-white shadow-lg">
     <h4 className="text-sm font-extrabold text-white">Distribuição por prioridade</h4>
-    <p className="mt-1 text-[11px] text-slate-300">Total por prioridade registrada, sem pesos arbitrários.</p>
-    <div className="mt-4 flex flex-wrap items-center justify-center gap-6">
-     <div role="img" aria-label={priorityTotal?`Gráfico de rosca com ${priorityTotal} processos por prioridade`:'Gráfico de rosca sem registros'}
-      className="flex h-40 w-40 shrink-0 items-center justify-center rounded-full"
+    <p className="mt-1 text-[11px] text-slate-300">Somente processos em andamento · classificação automática atualizada pelos prazos. Clique em uma prioridade para ver os processos.</p>
+    <div className="mt-3 grid grid-cols-1 items-center gap-3 sm:grid-cols-[auto_minmax(0,1fr)]">
+     <button type="button" onClick={cyclePriority} disabled={!priorityTotal}
+      aria-label={priorityTotal?`Alternar prioridade no gráfico de rosca com ${priorityTotal} processos por prioridade`:'Gráfico de rosca sem registros'}
+      title="Clique para alternar entre prioridades"
+      className="mx-auto flex h-32 w-32 shrink-0 items-center justify-center rounded-full transition hover:brightness-110 disabled:cursor-default disabled:hover:brightness-100"
       style={{background:priorityTotal?`conic-gradient(${stops.join(',')})`:'conic-gradient(#475569 0% 100%)'}}>
-      <div className="flex h-27 w-27 flex-col items-center justify-center rounded-full bg-slate-950 text-white">
-       <strong className="text-3xl font-extrabold">{priorityTotal}</strong>
-       <span className="text-[11px] text-slate-300">processos</span>
-      </div>
-     </div>
-     <div className="min-w-36 flex-1 space-y-2">
-      {priorities.map(([priority,count])=><div key={priority} className="flex items-center justify-between gap-3 text-xs">
+      <span role="img" aria-label={priorityTotal?`Gráfico de rosca com ${priorityTotal} processos por prioridade`:'Gráfico de rosca sem registros'}
+       className="flex h-[90px] w-[90px] flex-col items-center justify-center rounded-full bg-slate-950 text-white">
+       <strong className="text-2xl font-extrabold">{priorityTotal}</strong>
+       <span className="text-[10px] text-slate-300">ativos</span>
+      </span>
+     </button>
+     <div className="grid min-w-0 grid-cols-1 gap-1.5">
+      {priorities.map(([priority,count])=><button key={priority} type="button"
+       aria-pressed={priority===selectedLevel} onClick={()=>setSelectedPriority(priority)}
+       className={`flex items-center justify-between gap-2 rounded-lg border px-2.5 py-2 text-left text-xs transition ${priority===selectedLevel?'border-indigo-300 bg-indigo-900/80':'border-slate-700 bg-slate-900 hover:border-indigo-400 hover:bg-slate-800'}`}>
        <span className="flex items-center gap-2 font-semibold text-slate-100"><span className="h-3 w-3 shrink-0 rounded-sm" style={{backgroundColor:priorityColors[priority]||COLORS.violet}}/>{priority.toLocaleUpperCase('pt-BR')}</span>
-       <strong className="font-mono text-white">{count} · {Math.round(count/priorityTotal*100)}%</strong>
-      </div>)}
-      {!priorityTotal&&<p className="text-xs text-slate-300">Sem registros.</p>}
+       <strong className="shrink-0 font-mono text-white">{count} · {Math.round(count/priorityTotal*100)}%</strong>
+      </button>)}
+      {!priorityTotal&&<p className="text-xs text-slate-300">Nenhum processo ativo no período.</p>}
      </div>
     </div>
+    {selectedLevel&&<div className="mt-3 rounded-lg border border-slate-700 bg-slate-900/70 p-2.5">
+     <div className="mb-2 flex items-center justify-between gap-2">
+      <h5 className="text-xs font-extrabold text-white">{selectedLevel.toLocaleUpperCase('pt-BR')} · {selectedProcesses.length} processo(s)</h5>
+      <span className="text-[10px] text-slate-300">Clique para abrir</span>
+     </div>
+     <div className="max-h-52 space-y-1 overflow-y-auto pr-1" aria-label={`Processos com prioridade ${selectedLevel}`}>
+      {selectedProcesses.map(({task,stageName,reason})=><button key={task.id} type="button"
+        onClick={()=>onOpenTask?.(task)} disabled={!onOpenTask}
+        title={reason}
+        className="flex w-full items-start justify-between gap-3 rounded-md border border-slate-700 bg-slate-950 p-2 text-left text-xs transition hover:border-cyan-400 hover:bg-slate-800 disabled:cursor-default">
+        <span className="min-w-0">
+         <strong className="block truncate text-cyan-200">{task.processNumber}</strong>
+         <span className="block truncate text-slate-100">{task.clientName||task.taskName||'Cliente não informado'}</span>
+         <span className="block truncate text-[10px] text-slate-400">{stageName} · {task.currentAssignee||'Sem responsável'}</span>
+        </span>
+        <span aria-hidden="true" className="shrink-0 text-cyan-300">›</span>
+       </button>)}
+     </div>
+    </div>}
    </div>
    <div className="rounded-xl border border-emerald-300 bg-slate-950 p-4 text-white xl:col-span-2">
     <h4 className="text-sm font-extrabold text-white">Cumprimento de SLA nas passagens aferidas</h4>
