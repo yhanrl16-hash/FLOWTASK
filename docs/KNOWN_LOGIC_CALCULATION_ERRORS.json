@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
   "title": "FLOWTASK — catálogo versionado de erros de lógica e cálculo",
-  "lastReviewed": "2026-11-19",
+  "lastReviewed": "2026-11-23",
   "notice": "Casos históricos e riscos conhecidos, não prova de erro ativo. Não inclui PII, registros de clientes nem logs brutos. CI valida estrutura e arquivos de testes; não garante ausência de regressão.",
   "statuses": [
     "observado",
@@ -203,6 +203,26 @@
       ],
       "relatedPRs": [],
       "safety": "Não reescrever timestamps de eventos existentes."
+    },
+    {
+      "id": "LOGIC-011",
+      "domain": "notas",
+      "status": "correcao_proposta",
+      "symptom": "Título longo de nota aparecia duplicado e sobreposto; controles de fixar, imprimir, excluir, visibilidade e cor estavam distribuídos em locais diferentes no cartão.",
+      "rootCause": "O componente renderizava span animado além do input/h3; o CSS de contraste podia tornar os dois títulos visíveis simultaneamente.",
+      "expected": "Apenas o título real, em negrito, deve deslocar-se horizontalmente quando exceder a largura; configurações reunidas num único painel acessível.",
+      "sources": [
+        "src/components/NotesView.tsx",
+        "src/index.css"
+      ],
+      "tests": [
+        "tests/notesUnifiedSettingsTitle.test.tsx",
+        "tests/notesUniformColor.test.tsx"
+      ],
+      "relatedPRs": [
+        252
+      ],
+      "safety": "Preservar edição, foco, contraste, redução de movimento, impressão, autoria, cores, privacidade e sincronização das notas."
     }
   ]
 }
