@@ -1,0 +1,110 @@
+import assert from 'node:assert/strict';
+import React from 'react';
+import {renderToStaticMarkup} from 'react-dom/server';
+import type {ProcessTask} from '../src/types';
+import {importedFinancialBasis} from '../src/utils/importedFinancials';
+import {canonicalDistratoAllocation,alignPaymentsWithDistrato,synchronizeDistratoToAdministrative}
+ from '../src/utils/canonicalDistratoAllocation';
+import {getAdministrativeRefund} from '../src/utils/refundDeductions';
+import {buildFinancialSummary} from '../src/utils/financialSummary';
+import {generateOfficialAdministrativeComment} from '../src/utils/officialProcessComment';
+import {FinancialSummary} from '../src/components/FinancialSummary';
+import {RefundAllocation} from '../src/components/RefundAllocation';
+
+const d={
+ paidPrincipalAmount:2050,contractInterestAmount:360,monetaryCorrectionAmount:0,
+ additionAmount:0,discountAmount:10,assignmentOfRightsAmount:0,
+ retentionPercentage:25,totalPaidAmount:2400,calculatedRetentionAmount:600,
+ outstandingIptuAmount:260.45,outstandingSaleCostsAmount:179.55,
+ totalToReceive:1360,
+};
+const adminBase={
+ refundBaseAmount:1800,iptuPendingAmount:321.54,legacyIptuConfirmed:false,
+ iptuBaseValue:0,iptuAdminRate:0,inspectionCost:179.57,
+};
+const task={
+ id:'test-unique-distrato-split',processNumber:'TEST-SPLIT',
+ taskName:'EXEMPLO',clientName:'CLIENTE FICTÍCIO',clientId:'TEST',
+ quadra:'01',lote:'03',loteamento:'LOTE TESTE',
+ category:'Distrato Unilateral',
+ distratoData:d,
+ adminCancellationData:{...adminBase,importedFinancials:{
+  basis:importedFinancialBasis(adminBase),distrato:1800,costs:179.57,provisioned:1620.43,
+ }},
+ paymentAllocations:{
+  iptu:{paymentDate:'2026-12-11',paymentProcessNumber:'IP-01',amount:0,scheduleConfirmed:true},
+  costs:{paymentDate:'2026-12-12',paymentProcessNumber:'CU-01',amount:179.57,scheduleConfirmed:true},
+  provisioned:{paymentDate:'2026-12-13',paymentProcessNumber:'PR-01',amount:1620.43,scheduleConfirmed:true},
+ },
+} as unknown as ProcessTask;
+
+const before=JSON.stringify(task);
+assert.deepEqual(canonicalDistratoAllocation(task),{base:1800,iptu:260.45,costs:179.55,provisioned:1360});
+const current=getAdministrativeRefund(task);
+assert.deepEqual(current.allocationRows.map(x=>[x.number,x.amount]),[[1,260.45],[2,179.55],[3,1360]]);
+assert.equal(current.finalAmount,1360);
+assert.equal(current.base,1800);
+assert.equal(current.deductionsTotal,440);
+assert.equal(buildFinancialSummary(task).provisioned,1360);
+assert.equal(buildFinancialSummary(task).recordedTotal,179.57,'Custas originais não são reescritas');
+assert.equal(current.importedFinancials?.provisioned,1620.43,'CSV original permanece no snapshot');
+assert.equal(task.adminCancellationData?.iptuPendingAmount,321.54,'IPTU antigo não confirmado preservado');
+assert.equal(Math.round(current.allocationRows.reduce((n,p)=>n+p.amount,0)*100),180000);
+const official=generateOfficialAdministrativeComment(task);
+assert.match(official,/^CUSTAS: R\$ 179,55$/m);
+assert.match(official,/^IPTU EM ABERTO: R\$ 260,45$/m);
+assert.match(official,/^PROVISIONADO: R\$ 1\.360,00$/m);
+assert.doesNotMatch(official,/^PROVISIONADO: R\$ 1\.620,43$/m);
+
+const allocationHtml=renderToStaticMarkup(<RefundAllocation source={task}/>);
+assert.ok(allocationHtml.indexOf('IPTU em aberto — Tela de Distrato')<
+ allocationHtml.indexOf('Soma das custas — Tela de Distrato'),'A ordem de parcelas é IPTU antes de custas');
+assert.match(allocationHtml,/1ª/);
+assert.match(allocationHtml,/2ª/);
+assert.match(allocationHtml,/R\$\s*260,45/);
+assert.match(allocationHtml,/R\$\s*179,55/);
+assert.match(allocationHtml,/R\$\s*1\.360,00/);
+assert.match(allocationHtml,/R\$\s*179,57/,'Divergência de dois centavos fica visível');
+const summaryHtml=renderToStaticMarkup(<FinancialSummary source={task}
+ paymentAllocations={task.paymentAllocations} onPaymentAllocationsChange={()=>{}}/>);
+assert.match(summaryHtml,/Parcelas sincronizadas com a Tela de Distrato/);
+assert.match(summaryHtml,/Valores históricos do CSV preservados/);
+assert.match(summaryHtml,/1ª parcela — IPTU/);
+assert.match(summaryHtml,/2ª parcela — Custas/);
+assert.match(summaryHtml,/value="260.45"[^>]*readonly|value="260.45"[^>]*readOnly/i,
+ 'O valor corrente da primeira parcela é exibido mesmo com rascunho 0');
+assert.match(summaryHtml,/value="179.55"/);
+assert.match(summaryHtml,/value="1360"/);
+
+const aligned=alignPaymentsWithDistrato(task.paymentAllocations,canonicalDistratoAllocation(task)!);
+assert.deepEqual([aligned.iptu?.amount,aligned.costs?.amount,aligned.provisioned?.amount],
+ [260.45,179.55,1360]);
+assert.equal(aligned.iptu?.paymentDate,'2026-12-11');
+assert.equal(aligned.costs?.paymentProcessNumber,'CU-01');
+assert.equal(aligned.provisioned?.paymentDate,'2026-12-13');
+assert.equal(aligned.costs?.scheduleConfirmed,false,'Valor alterado invalida confirmação anterior');
+assert.equal(aligned.provisioned?.scheduleConfirmed,false);
+assert.equal(JSON.stringify(task),before,'Não mutar processo ou CSV durante cálculos');
+
+const saved=synchronizeDistratoToAdministrative(task,d);
+assert.equal(saved.adminCancellationData?.refundBaseAmount,1800);
+assert.equal(saved.adminCancellationData?.provisionedRefundAmount,1360);
+assert.equal(saved.adminCancellationData?.importedFinancials?.provisioned,1620.43);
+assert.equal(saved.adminCancellationData?.inspectionCost,179.57);
+assert.equal(saved.paymentAllocations?.iptu?.amount,260.45);
+assert.equal(saved.paymentAllocations?.provisioned?.amount,1360);
+
+const bilateral={...task,category:'Distrato Bilateral'} as ProcessTask;
+assert.equal(canonicalDistratoAllocation(bilateral)?.provisioned,1360,'Mesma lógica de parcelas no distrato bilateral');
+const impossible={...task,distratoData:{...d,totalToReceive:1360.01}} as ProcessTask;
+assert.equal(canonicalDistratoAllocation(impossible),undefined,
+ 'Não sincronizar saldo não conciliado ou alterar valor para forçar fechamento');
+const missing={...task,distratoData:{...d,outstandingIptuAmount:undefined}} as ProcessTask;
+assert.equal(canonicalDistratoAllocation(missing),undefined,'Não inventar IPTU ausente');
+const noCategory={...task,category:'Acordo Jurídico'} as ProcessTask;
+assert.equal(canonicalDistratoAllocation(noCategory),undefined);
+const zero={...task,distratoData:{
+ ...d,outstandingIptuAmount:0,totalToReceive:1620.45,
+}} as ProcessTask;
+assert.equal(canonicalDistratoAllocation(zero)?.iptu,0,'IPTU zero explicitamente informado é válido');
+console.log('Distrato único: parcelas 1/2/3, cálculos, CSV, agendamentos e ambos os tipos de distrato conferidos.');
