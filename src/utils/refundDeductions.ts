@@ -1,6 +1,7 @@
 import {isOutsideClientResponsibility} from './revenueResponsibility';
 import {activeImportedFinancials} from './importedFinancials';
 import {resolveMaintenanceFinancialAllocation} from './maintenanceAdminSynchronization';
+import {canonicalDistratoAllocation} from './canonicalDistratoAllocation';
 import { additionalRevenueTotal,administrativeChargeSummary } from './administrativeCharges';
 import {allowedCostItems} from '../services/formCatalog';
 import type { RefundDeduction, AdditionalRevenue, AdministrativeCancellationData, DistratoScreenData, SettlementAgreementData, ProcessCategory, InstallmentMaintenanceData } from '../types';
@@ -53,6 +54,29 @@ export function getAdministrativeRefund(task: {category?:ProcessCategory;agreeme
   const effectiveDeductions=(admin.refundDeductions||[]).map((item,index)=>({...item,includedInCharges:item.includedInCharges||((index===0&&grossIptu>0&&cents(item.amount)===grossIptu)||(index===1&&grossCosts>0&&cents(item.amount)===grossCosts))}));
   const balance=calculateRefundBalance(base,effectiveDeductions,otherRevenues.filter(item=>!reconciledCosts.includes(item)),automaticCharges,admin.saleDate);
   const allocationRows=[{number:1,label:'IPTU com taxa administrativa',amount:grossIptu/100},{number:2,label:'Soma das custas',amount:grossCosts/100},{number:3,label:'Provisionado do cliente',amount:balance.finalAmount}];
+  const canonical=canonicalDistratoAllocation(task);
+  if(canonical){
+    // A Tela de Distrato contém a base após retenção e desconta exatamente
+    // uma vez o IPTU e as custas declarados. Essa distribuição prevalece
+    // sobre valores históricos do CSV e rascunhos da Manutenção; o snapshot
+    // original continua em admin.importedFinancials para auditoria.
+    return {
+      base:canonical.base,chargeItems,effectiveDeductions,
+      allocationRows:[
+       {number:1,label:'IPTU em aberto — Tela de Distrato',amount:canonical.iptu},
+       {number:2,label:'Soma das custas — Tela de Distrato',amount:canonical.costs},
+       {number:3,label:'Provisionado do cliente — Tela de Distrato',amount:canonical.provisioned},
+      ],
+      allocationBase:canonical.base,reconciledCosts:[] as AdditionalRevenue[],
+      unreconciledCostDifference:0,
+      chargesGross:grossCents/100,
+      chargesAlreadyIncluded:(cents(canonical.iptu)+cents(canonical.costs))/100,
+      automaticCharges:0,
+      deductionsTotal:(cents(canonical.iptu)+cents(canonical.costs))/100,
+      accountingBalance:canonical.provisioned,finalAmount:canonical.provisioned,
+      importedFinancials:activeImportedFinancials(admin),
+    };
+  }
   const linked=resolveMaintenanceFinancialAllocation(task);
   if(linked){
     // A Manutenção controla o PLANEJAMENTO de pagamentos. Não cria
