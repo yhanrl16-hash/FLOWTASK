@@ -41,7 +41,10 @@ assert.equal(values.reworkCount,1,'Visita repetida à mesma etapa conta um únic
 assert.equal(values.completionSamples,1);
 assert.equal(values.averageCompletionMs,94*3600000);
 assert.equal(values.closed,0,'Registro de conclusão não implica encerramento se a etapa não é final');
-assert.deepEqual(Object.fromEntries(values.priorityRows),{baixa:1,alta:1,urgente:1});
+assert.deepEqual(Object.fromEntries(values.priorityRows),{normal:2},
+ 'Indicador usa prioridade recalculada, não valor estático; conclusão confirmada fora de etapa final fica fora do gráfico');
+assert.deepEqual(values.priorityProcessRows.map(row=>row.task.id),['p1','p3']);
+assert.equal(values.priorityProcessRows.length,values.priorityRows.reduce((total,[,count])=>total+count,0));
 assert.equal(values.oldestPending.length,3);
 assert.ok(values.oldestPending.every(item=>item.durationMs===12*3600000),'Permanência usa início da etapa e não abertura do processo');
 assert.equal(formatReportElapsed(null),'Sem registros','Nunca inventar média quando não há amostra');

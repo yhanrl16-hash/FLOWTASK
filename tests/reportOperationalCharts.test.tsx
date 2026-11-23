@@ -11,7 +11,7 @@ const stages=[
  {id:'approved',name:'Aprovado',order:2,isApprovalStage:true},
 ] as Stage[];
 const make=(id:string,priority:ProcessTask['priority'],stageId:string):ProcessTask=>({
- id,processNumber:id,priority,currentStageId:stageId,openedAt:'2026-11-12T00:00:00Z',
+ id,processNumber:id,priority,priorityOverride:priority,currentStageId:stageId,openedAt:'2026-11-12T00:00:00Z',
  currentStageStartedAt:'2026-11-12T00:00:00Z',timers:[],approvals:[],
 } as unknown as ProcessTask);
 const now=new Date('2026-11-13T00:00:00Z');
@@ -22,6 +22,9 @@ assert.match(markup,/Distribuição por prioridade/);
 assert.match(markup,/Cumprimento de SLA nas passagens aferidas/);
 assert.match(markup,/Conferência/);
 assert.match(markup,/Gráfico de rosca com 3 processos/);
+assert.match(markup,/Processos com prioridade/);
+assert.match(markup,/data-priority-level=/);
+assert.match(markup,/P-1/,'Abre a lista de processos na prioridade selecionada');
 assert.match(markup,/Sem passagens com aferição de SLA/);
 assert.match(markup,/aria-pressed="true"/);
 assert.match(markup,/role="img"/);
@@ -33,6 +36,6 @@ assert.match(empty,/Gráfico de rosca sem registros/);
 assert.match(empty,/Sem passagens com aferição de SLA/);
 assert.ok(!empty.includes('NaN'));
 const code=readFileSync('src/components/ReportsView.tsx','utf8');
-assert.ok(code.includes('<OperationalCharts metrics={controlMetrics}/>'),'Gráficos usam a mesma fonte do período selecionado');
+assert.ok(code.includes('<OperationalCharts metrics={controlMetrics} onOpenTask={onOpenTask}/>'),'Gráficos usam a mesma fonte do período selecionado e abrem processo');
 assert.ok(!code.includes('Math.random()'),'Não gerar dados fictícios');
 console.log('Gráficos de Relatórios: etapas, prioridades, SLA, período, contraste, acessibilidade e ausência de dados OK.');

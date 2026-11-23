@@ -1,5 +1,6 @@
 import type {ProcessTask,Stage} from '../types';
 import {calculateProcessSLA,isTaskClosed,isTaskSlaExempt,isStageSlaEnabled,isStageAfterApproval} from './sla';
+import {isOpenPriorityProcess,resolveProcessPriority} from './processPriority';
 
 const duration=(start:unknown,end:unknown):number|null=>{
  const a=typeof start==='string'?Date.parse(start):NaN;
@@ -29,12 +30,21 @@ export function buildReportOperationalMetrics(tasks:readonly ProcessTask[],stage
  const stageTimes=new Map<string,number[]>();
  const stageCounts=new Map<string,number>();
  const priorityCounts=new Map<string,number>();
+ const priorityProcessRows:{task:ProcessTask;priority:string;reason:string;stageName:string}[]=[];
  const completedProcessDurations:number[]=[];
  let measuredSla=0,withinSla=0,reworkCount=0;
  const aged:{id:string;processNumber:string;stage:string;assignee:string;durationMs:number;status:string}[]=[];
  for(const task of tasks){
   stageCounts.set(task.currentStageId,(stageCounts.get(task.currentStageId)||0)+1);
-  priorityCounts.set(task.priority||'não informada',(priorityCounts.get(task.priority||'não informada')||0)+1);
+  // A mesma fonte resolve a contagem, o agrupamento e o clique do gráfico.
+  // Não utilizar o campo task.priority, que pode estar obsoleto após prazos
+  // mudarem ou após o processo ser concluído/arquivado.
+  if(isOpenPriorityProcess(task,stages)){
+   const classification=resolveProcessPriority(task,[...stages],now);
+   priorityCounts.set(classification.level,(priorityCounts.get(classification.level)||0)+1);
+   priorityProcessRows.push({task,priority:classification.level,reason:classification.reason,
+    stageName:stageMap.get(task.currentStageId)?.name||'Etapa não localizada'});
+  }
   if(task.completionRegistration?.registeredAt){
    const span=duration(task.openedAt,task.completionRegistration.registeredAt);
    if(span!==null)completedProcessDurations.push(span);
@@ -81,6 +91,11 @@ export function buildReportOperationalMetrics(tasks:readonly ProcessTask[],stage
    medianMs:median(stageTimes.get(stage.id)||[]),
   })).sort((a,b)=>b.current-a.current||(b.averageMs??0)-(a.averageMs??0)),
   priorityRows:[...priorityCounts.entries()].sort((a,b)=>b[1]-a[1]),
+  priorityProcessRows:priorityProcessRows.sort((a,b)=>{
+   const order=['urgente','alta','normal','baixa'];
+   return order.indexOf(a.priority)-order.indexOf(b.priority)||
+    a.task.processNumber.localeCompare(b.task.processNumber,'pt-BR');
+  }),
   oldestPending:aged.sort((a,b)=>b.durationMs-a.durationMs).slice(0,8),
  };
 }

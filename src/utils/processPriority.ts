@@ -27,6 +27,23 @@ export type ProcessPriorityResult={
  source:'vistoria'|'pagamento'|null;
 };
 
+/**
+ * A prioridade operacional só tem significado para processos em andamento.
+ * Etapas realmente finais, canceladas e arquivadas não integram a
+ * categorização automática nem os gráficos, mesmo com prazo vencido ou
+ * override manual. Remessa pendente para Arquivo NÃO é arquivamento.
+ * Não depende da aba de navegação, pois "Finalizados" pode agrupá-los
+ * sem que tenham sido efetivamente concluídos.
+ */
+export function isOpenPriorityProcess(task:PriorityProcess,stages:readonly Stage[]=[]):boolean{
+ if(task.isArchived||isTaskClosed(task.currentStageId,[...stages]))return false;
+ if(task.completionRegistration?.stageId===task.currentStageId)return false;
+ const stage=stages.find(item=>item.id===task.currentStageId);
+ if(!stage)return true;
+ const name=stage.name.normalize('NFD').replace(/[\u0300-\u036f]/g,'').trim().toLowerCase();
+ return !/^(?:processo\s+)?(?:concluido|concluida|concluidos|concluidas|finalizado|finalizada|finalizados|finalizadas|arquivado|arquivada|arquivados|arquivadas|arquivo|encerrado|encerrada|cancelado|cancelada)(?:\s|$)/.test(name);
+}
+
 const DAY_MS=24*60*60*1000;
 const ymd=/^(\d{4})-(\d{2})-(\d{2})$/;
 const priorities:Priority[]=['baixa','normal','alta','urgente'];
@@ -52,7 +69,7 @@ const priorityLabel:Record<Priority,string>={baixa:'Baixa',normal:'Normal',alta:
 export function resolveAutomaticProcessPriority(
  task:PriorityProcess,stages:Stage[]=[],now:Date=new Date(),
 ):ProcessPriorityResult{
- if(isTaskClosed(task.currentStageId,stages)||task.isArchived){
+ if(!isOpenPriorityProcess(task,stages)){
   return {level:'baixa',automaticLevel:'baixa',overridden:false,
    reason:'Processo encerrado ou arquivado',deadline:null,daysRemaining:null,source:null};
  }
@@ -107,7 +124,7 @@ export function resolveProcessPriority(
  const automatic=resolveAutomaticProcessPriority(task,stages,now);
  const override=task.priorityOverride;
  if(!override||!priorities.includes(override)||
-    isTaskClosed(task.currentStageId,stages)||task.isArchived)return automatic;
+    !isOpenPriorityProcess(task,stages))return automatic;
  return {...automatic,level:override,overridden:true,
   reason:`Ajustada manualmente para ${priorityLabel[override]}. Referência automática: ${automatic.reason}`};
 }
