@@ -1,0 +1,85 @@
+import {calculateDistratoTotals} from './processCalculations';
+import {resolvePaymentAllocations,updatePaymentAllocation} from './paymentAllocations';
+import type {ProcessTask,DistratoScreenData} from '../types';
+import type {PaymentAllocations} from './paymentAllocations';
+
+const cents=(value:number)=>Math.round(value*100);
+const finiteNonnegative=(value:unknown):value is number=>
+ typeof value==='number'&&Number.isFinite(value)&&value>=0;
+
+export type CanonicalDistratoAllocation={
+ base:number;
+ iptu:number;
+ costs:number;
+ provisioned:number;
+};
+
+/** Distribuição única do distrato: 1ª IPTU, 2ª custas, 3ª saldo.
+ * Só considera um fechamento SALVO e internamente consistente em centavos.
+ * Não calcula IPTU de períodos, não certifica dívida nem usa o CSV legado.
+ */
+export function canonicalDistratoAllocation(
+ source:Pick<ProcessTask,'category'> & {distratoData?:Partial<DistratoScreenData>}
+):CanonicalDistratoAllocation|undefined{
+ if(source.category!=='Distrato Unilateral'&&source.category!=='Distrato Bilateral')return undefined;
+ const d=source.distratoData;
+ if(!d||![d.totalPaidAmount,d.calculatedRetentionAmount,
+  d.outstandingIptuAmount,d.outstandingSaleCostsAmount,d.totalToReceive]
+  .every(finiteNonnegative))return undefined;
+ try{
+  const totals=calculateDistratoTotals(d);
+  const paid=cents(d.totalPaidAmount!);
+  const retained=cents(d.calculatedRetentionAmount!);
+  if(paid!==cents(totals.totalPaidAmount)||retained!==cents(totals.calculatedRetentionAmount))return undefined;
+  const base=paid-retained;
+  const iptu=cents(d.outstandingIptuAmount!);
+  const costs=cents(d.outstandingSaleCostsAmount!);
+  const final=base-iptu-costs;
+  if(base<0||final<0||final!==cents(d.totalToReceive!))return undefined;
+  return {base:base/100,iptu:iptu/100,costs:costs/100,provisioned:final/100};
+ }catch{return undefined;}
+}
+
+/** Valores planejados refletem sempre as parcelas do Distrato; datas e
+ * números de processos de pagamento são preservados. Mudanças em quantias
+ * cancelam confirmações antigas, sem confirmar pagamento automaticamente.
+ */
+export function alignPaymentsWithDistrato(
+ allocations:PaymentAllocations|undefined,split:CanonicalDistratoAllocation
+):PaymentAllocations{
+ let aligned=allocations||{};
+ for(const [key,amount] of [
+  ['iptu',split.iptu],['costs',split.costs],['provisioned',split.provisioned]
+ ] as const){
+  const previous=aligned[key];
+  aligned=updatePaymentAllocation(aligned,key,{
+   paymentDate:previous?.paymentDate||'',
+   paymentProcessNumber:previous?.paymentProcessNumber||'',
+   amount,
+   scheduleConfirmed:previous?.scheduleConfirmed===true&&
+    finiteNonnegative(previous.amount)&&cents(previous.amount)===cents(amount),
+  });
+ }
+ return aligned;
+}
+
+/** Salva a mudança de Distrato e seu planejamento financeiro NO MESMO
+ * ProcessTask. Nunca sobrescreve linhas originais de custas, exercícios de
+ * IPTU ou snapshot CSV. A base e o saldo ADM acompanham o distrato validado.
+ */
+export function synchronizeDistratoToAdministrative(
+ task:ProcessTask,distratoData:DistratoScreenData
+):ProcessTask{
+ const updated={...task,distratoData};
+ const split=canonicalDistratoAllocation(updated);
+ if(!split)return updated;
+ const admin={...task.adminCancellationData};
+ // A origem importada é mantida em importedFinancials para auditoria;
+ // refundBaseAmount é o valor corrente após retenção, ANTES dos débitos.
+ admin.refundBaseAmount=split.base;
+ admin.provisionedRefundAmount=split.provisioned;
+ // Espelho anterior da Manutenção não pode sobrepor um Distrato alterado.
+ if(admin.maintenanceFinancialAllocation)delete admin.maintenanceFinancialAllocation;
+ const planned=alignPaymentsWithDistrato(resolvePaymentAllocations(task),split);
+ return {...updated,adminCancellationData:admin,paymentAllocations:planned};
+}
