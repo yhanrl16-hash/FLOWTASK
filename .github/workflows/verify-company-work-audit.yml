@@ -1,0 +1,52 @@
+name: Validar auditoria de empresa sem dados fictícios
+
+on:
+  pull_request:
+    paths:
+      - 'src/components/CompanyWorkAuditPanel.tsx'
+      - 'src/components/CompanyWorkFields.tsx'
+      - 'src/components/NewProcessModal.tsx'
+      - 'src/components/EditProcessModal.tsx'
+      - 'src/components/ProcessListView.tsx'
+      - 'src/components/ProcessClientTab.tsx'
+      - 'src/utils/companyWorkAudit.ts'
+      - 'src/utils/processIdentity.ts'
+      - 'src/utils/processCustomFieldDeduplication.ts'
+      - 'src/services/syncedSaleLookup.ts'
+      - 'src/App.tsx'
+      - 'tests/companyWorkAudit.test.tsx'
+      - 'tests/noFictitiousProcessDefaults.test.mjs'
+      - '.github/workflows/verify-company-work-audit.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  company-work-audit:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - name: Instalar dependências
+        run: npm install --no-audit --no-fund
+      - name: Verificar consistência e TypeScript
+        run: |
+          npm run check:consistency
+          npm run lint
+      - name: Testar cadastros e auditoria
+        run: |
+          node --import tsx tests/companyWorkAudit.test.tsx
+          node --import tsx tests/noFictitiousProcessDefaults.test.mjs
+          node --import tsx tests/companyWorks.test.tsx
+          node --import tsx tests/processCompanyDisplaySync.test.tsx
+          node --import tsx tests/companyWorksSettings.test.tsx
+          node --import tsx tests/processClientPencilEdit.test.tsx
+          node --import tsx tests/processIdentity.test.ts
+          node --import tsx tests/formCatalog.test.tsx
+          node --import tsx tests/manualProcessWithoutZoho.test.mjs
+          node --import tsx tests/newProcessCompactLayout.test.mjs
+      - name: Compilar aplicação
+        run: npm run build
