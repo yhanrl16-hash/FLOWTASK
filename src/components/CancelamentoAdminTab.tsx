@@ -24,6 +24,7 @@ import React, { useState } from 'react';
 import {useSessionDraftState,clearSessionDraftScope} from '../hooks/useSessionDraftState';
 import {adminDraftSourceVersion} from '../utils/adminDraftSourceVersion';
 import {reviewRulesForDocument,toggleReviewDocumentWaiver,toggleReviewRuleWaiver} from '../utils/reviewDocumentChecks';
+import {INSPECTION_PHOTO_DOCUMENT_ID,INSPECTION_PHOTO_REVIEW_DOCUMENT,findRegisteredInspectionPhoto,inspectionPhotoReviewSatisfied,visibleConferenceDocuments} from '../utils/reviewInspectionEvidence';
 import {
   Camera,
   AlertTriangle,
@@ -71,7 +72,6 @@ import {
 import { ProcessStandardCommentCard } from './ProcessStandardCommentCard';
 
 export const DEFAULT_CONFERENCE_DOCUMENTS: AdminConferenceDocumentItem[] = [
-  { id: 'doc-1', name: 'Checklist do processo de distrato.', checked: false },
   { id: 'doc-2', name: 'Tela do distrato (confirmar que está gravada no sistema).', checked: false },
   { id: 'doc-3', name: 'Extrato da comissão.', checked: false },
   { id: 'doc-4', name: 'Extrato da SPE, quando aplicável ao caso.', checked: false, applicableCondition: 'Quando aplicável ao caso' },
@@ -83,6 +83,7 @@ export const DEFAULT_CONFERENCE_DOCUMENTS: AdminConferenceDocumentItem[] = [
   { id: 'doc-10', name: 'Notificação extrajudicial (quando aplicável).', checked: false, applicableCondition: 'Quando aplicável; retorno cartorário não obrigatório' },
   { id: 'doc-11', name: 'Extrato de IPTU ou Certidão Negativa.', checked: false },
   { id: 'doc-12', name: 'Termo de rescisão contratual.', checked: false },
+  {...INSPECTION_PHOTO_REVIEW_DOCUMENT},
   { id: 'doc-13', name: 'Comentário do CAPYS (igual ao Comentário Oficial do Processo).', checked: false },
 ];
 
@@ -385,10 +386,28 @@ export const CancelamentoAdminTab: React.FC<CancelamentoAdminTabProps> = ({
     if (initial.conferenceData?.documents && initial.conferenceData.documents.length > 0) {
       const saved=initial.conferenceData.documents.map(doc => doc.id === 'doc-10' ? {...doc,name:'Notificação extrajudicial (quando aplicável).',applicableCondition:'Quando aplicável; retorno cartorário não obrigatório'} : doc);
       if(!saved.some(doc=>doc.id==='doc-13'))saved.push({id:'doc-13',name:'Comentário do CAPYS (igual ao Comentário Oficial do Processo).',checked:false});
+      // Não apagar o antigo doc-1 do registro de auditoria, mas nunca exibi-lo
+      // nem cobrá-lo. Nova foto é acrescentada com ID estável nos legados.
+      if(task.category!=='Distrato Bilateral'&&!saved.some(doc=>doc.id===INSPECTION_PHOTO_DOCUMENT_ID))
+        saved.splice(saved.findIndex(doc=>doc.id==='doc-13'),0,{...INSPECTION_PHOTO_REVIEW_DOCUMENT});
       return saved;
     }
     return DEFAULT_CONFERENCE_DOCUMENTS;
   });
+
+  // Sessões de revisão antigas podem conter um rascunho anterior à nova foto.
+  // Acrescentar apenas o item novo sem redefinir checkboxes ou apagar o doc-1
+  // preservado em dados históricos, nem tocar no formulário administrativo.
+  React.useEffect(()=>{
+    if(mode!=='review'||task.category==='Distrato Bilateral')return;
+    setConferenceDocs(previous=>{
+      if(previous.some(doc=>doc.id===INSPECTION_PHOTO_DOCUMENT_ID))return previous;
+      const next=previous.slice();
+      const capys=next.findIndex(doc=>doc.id==='doc-13');
+      next.splice(capys<0?next.length:capys,0,{...INSPECTION_PHOTO_REVIEW_DOCUMENT});
+      return next;
+    });
+  },[mode,task.category,setConferenceDocs]);
 
   const [allConferenceRules, setConferenceRules] = useSessionDraftState<AdminConferenceRuleItem[]>(userId,draftScope,'allConferenceRules',() => {
     if (initial.conferenceData?.rules && initial.conferenceData.rules.length > 0) {
@@ -406,8 +425,9 @@ export const CancelamentoAdminTab: React.FC<CancelamentoAdminTabProps> = ({
       : rule);
   // CAPYS é o encerramento da Revisão, e não mais um documento do primeiro bloco.
   // Mantém o mesmo ID (doc-13) para preservar dados antigos e pendências.
-  const regularConferenceDocs = conferenceDocs.filter(doc=>doc.id!=='doc-13');
-  const capysConferenceDoc = conferenceDocs.find(doc=>doc.id==='doc-13');
+  const visibleConferenceDocs=visibleConferenceDocuments(conferenceDocs,task.category);
+  const regularConferenceDocs = visibleConferenceDocs.filter(doc=>doc.id!=='doc-13');
+  const capysConferenceDoc = visibleConferenceDocs.find(doc=>doc.id==='doc-13');
 
 
   const [clientBlocks, setClientBlocks] = useSessionDraftState<AdminClientBlockItem[]>(userId,draftScope,'clientBlocks',() => {
@@ -485,16 +505,20 @@ export const CancelamentoAdminTab: React.FC<CancelamentoAdminTabProps> = ({
   // Validação dinâmica da data da foto (Hoje - Data da Foto >= 30 dias -> VENCIDA)
   const validation = validateInspectionPhotoDate(photoDate, now);
 
-  // Conferência documental sem retorno cartorário obrigatório. Dados anteriores são opcionais.
-  const isDocumentConforme = (doc:AdminConferenceDocumentItem) => Boolean(doc.checked && !doc.notApplicable);
+  // Somente anexo identificado em Documentos comprova a existência da foto.
+  // Datas e o booleano hasInspectionPhoto NÃO comprovam upload.
+  const registeredInspectionPhoto=findRegisteredInspectionPhoto(task);
+  const isDocumentConforme = (doc:AdminConferenceDocumentItem) =>
+    doc.id===INSPECTION_PHOTO_DOCUMENT_ID?inspectionPhotoReviewSatisfied(task,doc):Boolean(doc.checked && !doc.notApplicable);
 
   // Contadores de Conferência
-  const docsCheckedCount = regularConferenceDocs.filter(d=>isDocumentConforme(d)||d.notApplicable||isResolvedInPendings('doc',d.id)).length;
+  const docsCheckedCount = regularConferenceDocs.filter(d=>isDocumentConforme(d)||
+    (d.id!==INSPECTION_PHOTO_DOCUMENT_ID&&(d.notApplicable||isResolvedInPendings('doc',d.id)))).length;
   const capysCheckedCount = capysConferenceDoc && (isDocumentConforme(capysConferenceDoc)||capysConferenceDoc.notApplicable||
     isResolvedInPendings('doc',capysConferenceDoc.id)) ? 1 : 0;
   const rulesCheckedCount = conferenceRules.filter(r=>(r.checked||r.notApplicable||isResolvedInPendings('rule',r.id))).length;
   const blocksCheckedCount = clientBlocks.filter(b=>b.checked||b.notApplicable||isResolvedInPendings('block',b.code)).length;
-  const totalConferenceItems = conferenceDocs.length + conferenceRules.length + clientBlocks.length + 1;
+  const totalConferenceItems = visibleConferenceDocs.length + conferenceRules.length + clientBlocks.length + 1;
   const totalCompletedItems =
     docsCheckedCount + capysCheckedCount + rulesCheckedCount + blocksCheckedCount + (hasClientBlockChecked||isResolvedInPendings('consultation','client-blocks') ? 1 : 0);
   const consultationReviewed = Boolean(hasClientBlockChecked&&consultationResult.trim()&&
@@ -502,7 +526,8 @@ export const CancelamentoAdminTab: React.FC<CancelamentoAdminTabProps> = ({
   const isConferenceFullyCompleted = totalCompletedItems === totalConferenceItems;
   // Pendência encerrada não equivale à conferência documental formal.
   // Evita declarar "conforme" na ausência de comprovação.
-  const isConferenceFullyVerified = conferenceDocs.every(doc=>isDocumentConforme(doc)||doc.notApplicable)
+  const isConferenceFullyVerified = visibleConferenceDocs.every(doc=>isDocumentConforme(doc)||
+    (doc.id!==INSPECTION_PHOTO_DOCUMENT_ID&&doc.notApplicable))
     &&conferenceRules.every(rule=>rule.checked||rule.notApplicable)
     &&clientBlocks.every(block=>block.notApplicable||(block.checked&&block.status==='liberado'))
     &&Boolean(hasClientBlockChecked&&consultationResult.trim()&&
@@ -548,7 +573,7 @@ export const CancelamentoAdminTab: React.FC<CancelamentoAdminTabProps> = ({
   };
 
   const handleToggleDoc = (id: string) => {
-    if (!canEdit) return;
+    if (!canEdit||id===INSPECTION_PHOTO_DOCUMENT_ID&&!registeredInspectionPhoto) return;
     clearPendingResolution('doc',id);
     setConferenceDocs(prev=>prev.map(doc=>{
       if(doc.id!==id)return doc;
@@ -559,7 +584,7 @@ export const CancelamentoAdminTab: React.FC<CancelamentoAdminTabProps> = ({
   };
 
   const handleToggleDocNotApplicable = (id: string) => {
-    if (!canEdit) return;
+    if (!canEdit||id===INSPECTION_PHOTO_DOCUMENT_ID) return;
     clearPendingResolution('doc',id);
     setConferenceDocs(prev=>toggleReviewDocumentWaiver(prev,id));
   };
@@ -603,8 +628,9 @@ export const CancelamentoAdminTab: React.FC<CancelamentoAdminTabProps> = ({
   };
     const handleMarkAllDocs = (checked: boolean) => {
     if (!canEdit) return;
-    // A ação em massa cobre apenas os 12 documentos: CAPYS é a última etapa individual.
-    const documentIds=new Set(regularConferenceDocs.map(doc=>doc.id));
+    // A foto exige confirmação individual depois da identificação do anexo;
+    // CAPYS também é conferido apenas na última etapa.
+    const documentIds=new Set(regularConferenceDocs.filter(doc=>doc.id!==INSPECTION_PHOTO_DOCUMENT_ID).map(doc=>doc.id));
     const documentPendingIds=new Set(regularConferenceDocs.map(doc=>reviewPendingId('doc',doc.id)));
     setResolvedPendingIds(prev=>prev.filter(item=>!documentPendingIds.has(item)));
     setReopenedPendingIds(prev=>[...new Set([...prev,...documentPendingIds])]);
@@ -944,7 +970,7 @@ export const CancelamentoAdminTab: React.FC<CancelamentoAdminTabProps> = ({
                   Roteiro de Conferência Obrigatória do Processo
                 </h3>
                 <p className="text-xs text-slate-600 mt-0.5 max-w-3xl">
-                  Checklist em três etapas: <strong>1. Documentos com conferências individuais</strong>, <strong>2. Bloqueios</strong> e <strong>3. CAPYS (conferência final)</strong>. Cada dispensa vale somente para o item selecionado.
+                  Conferência em três etapas: <strong>1. Documentos com verificações individuais</strong>, <strong>2. Bloqueios</strong> e <strong>3. CAPYS (conferência final)</strong>. O antigo checklist do distrato foi descontinuado; a foto da vistoria deve constar nos anexos do processo.
                 </p>
               </div>
 
@@ -1046,14 +1072,14 @@ export const CancelamentoAdminTab: React.FC<CancelamentoAdminTabProps> = ({
                       onClick={() => handleMarkAllDocs(true)}
                       className="text-[11px] font-semibold text-emerald-700 hover:text-emerald-900 bg-emerald-50 hover:bg-emerald-100 px-2.5 py-1 rounded border border-emerald-200 transition cursor-pointer"
                     >
-                      Marcar Todos
+                      Marcar documentos
                     </button>
                     <button
                       type="button"
                       onClick={() => handleMarkAllDocs(false)}
                       className="text-[11px] font-semibold text-slate-600 hover:text-slate-800 bg-slate-100 hover:bg-slate-200 px-2.5 py-1 rounded border border-slate-200 transition cursor-pointer"
                     >
-                      Desmarcar
+                      Desmarcar documentos
                     </button>
                   </div>
                 )}
@@ -1073,8 +1099,9 @@ export const CancelamentoAdminTab: React.FC<CancelamentoAdminTabProps> = ({
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
                   {regularConferenceDocs.map((doc, idx) => {
                     const isChecked = isDocumentConforme(doc);
-                    const isNotApp = doc.notApplicable;
-                    const isResolvedViaPendings=isResolvedInPendings('doc',doc.id);
+                    const isNotApp = doc.id!==INSPECTION_PHOTO_DOCUMENT_ID&&doc.notApplicable;
+                    const isResolvedViaPendings=isResolvedInPendings('doc',doc.id)&&
+                      (doc.id!==INSPECTION_PHOTO_DOCUMENT_ID||Boolean(registeredInspectionPhoto));
                     const relatedRules=reviewRulesForDocument(doc.id,conferenceRules);
                     return (
                       <div
@@ -1095,7 +1122,8 @@ export const CancelamentoAdminTab: React.FC<CancelamentoAdminTabProps> = ({
                                 isChecked?'ft-review-state-text--complete font-bold':
                                 'ft-review-state-text--pending'
                               }`}
-                              onClick={() => (!isNotApp || doc.id==='doc-10') && handleToggleDoc(doc.id)}
+                              onClick={() => (!isNotApp || doc.id==='doc-10') &&
+                                (doc.id!==INSPECTION_PHOTO_DOCUMENT_ID||Boolean(registeredInspectionPhoto))&&handleToggleDoc(doc.id)}
                             >
                               <span className="font-mono text-[10px] text-slate-400 mr-1.5">
                                 #{idx + 1}
@@ -1127,6 +1155,13 @@ export const CancelamentoAdminTab: React.FC<CancelamentoAdminTabProps> = ({
 
                           {isResolvedViaPendings&&canEdit&&<button type="button" onClick={()=>reopenFromReview('doc',doc.id)}
                             className="mt-2 text-[11px] font-semibold text-indigo-700 hover:underline">Reabrir pendência</button>}
+                          {doc.id===INSPECTION_PHOTO_DOCUMENT_ID&&(
+                            <p className={`mt-2 rounded px-2 py-1.5 text-[11px] font-semibold ${registeredInspectionPhoto?'border border-emerald-600/40 bg-emerald-50 text-emerald-900':'border border-rose-400/40 bg-rose-50 text-rose-900'}`}>
+                              {registeredInspectionPhoto
+                                ?`Anexo identificado em Documentos: ${registeredInspectionPhoto.name}. Confira o conteúdo antes de confirmar.`
+                                :'Nenhuma foto da vistoria identificada entre os arquivos anexados na aba Documentos. A data e o indicador de vistoria não substituem o anexo.'}
+                            </p>
+                          )}
                           {doc.applicableCondition && (
                             <p className="mt-1.5 text-[10px] text-amber-700 bg-amber-50 px-2 py-0.5 rounded border border-amber-200/60 font-medium">
                               Condição: {doc.applicableCondition}
@@ -1144,7 +1179,8 @@ export const CancelamentoAdminTab: React.FC<CancelamentoAdminTabProps> = ({
                                   type="checkbox"
                                   aria-label={`Confirmar conferência do documento ${doc.name}`}
                                   checked={isChecked}
-                                  disabled={!canEdit || (isNotApp && doc.id!=='doc-10')}
+                                  disabled={!canEdit || (isNotApp && doc.id!=='doc-10') ||
+                                    (doc.id===INSPECTION_PHOTO_DOCUMENT_ID&&!registeredInspectionPhoto)}
                                   onChange={()=>handleToggleDoc(doc.id)}
                                   className="mt-0.5 h-4 w-4 shrink-0 rounded border-slate-300 accent-emerald-500 disabled:opacity-40"
                                 />
@@ -1152,10 +1188,12 @@ export const CancelamentoAdminTab: React.FC<CancelamentoAdminTabProps> = ({
                                   isNotApp?'ft-review-state-text--waived':isChecked
                                     ?'ft-review-state-text--complete':'ft-review-state-text--pending'
                                 }`}>
-                                  Documento recebido, identificado e conferido
+                                  {doc.id===INSPECTION_PHOTO_DOCUMENT_ID
+                                    ?'Confirme após localizar e conferir a foto anexada na aba Documentos'
+                                    :'Documento recebido, identificado e conferido'}
                                 </span>
                               </label>
-                              {canEdit&&(
+                              {canEdit&&doc.id!==INSPECTION_PHOTO_DOCUMENT_ID&&(
                                 <button type="button" aria-pressed={Boolean(isNotApp)}
                                   aria-label={`${isNotApp?'Reativar':'Dispensar'} somente o documento ${doc.name}`}
                                   onClick={()=>handleToggleDocNotApplicable(doc.id)}

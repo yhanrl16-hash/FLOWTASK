@@ -9,8 +9,7 @@ import type {AdminConferenceRuleItem,AdminConferenceDocumentItem} from '../types
  * Todos os documentos continuam tendo sua confirmação documental própria.
  */
 export const REVIEW_RULE_IDS_BY_DOCUMENT:Readonly<Record<string,readonly string[]>>={
-  'doc-1':['conf-10'],       // Checklist: parcelas em aberto e espelho financeiro
-  'doc-2':['conf-7','conf-8'], // Tela de distrato: gravação e discriminação
+  'doc-2':['conf-7','conf-8','conf-10'], // Tela de distrato: gravação, rubricas e parcelas do sistema
   'doc-3':['conf-1','conf-9'], // Extrato da comissão: cruzamento de venda e SPC
   'doc-4':['conf-2'],        // Extrato SPE: lançamentos, cliente e contrato
   'doc-5':['conf-3'],        // Laudo de avaliação: prazo da foto de vistoria
