@@ -19,7 +19,7 @@ export type CanonicalDistratoAllocation={
  * Não calcula IPTU de períodos, não certifica dívida nem usa o CSV legado.
  */
 export function canonicalDistratoAllocation(
- source:Pick<ProcessTask,'category'> & {distratoData?:Partial<DistratoScreenData>}
+ source:{category?:ProcessTask['category'];distratoData?:Partial<DistratoScreenData>}
 ):CanonicalDistratoAllocation|undefined{
  if(source.category!=='Distrato Unilateral'&&source.category!=='Distrato Bilateral')return undefined;
  const d=source.distratoData;
@@ -73,7 +73,7 @@ export function synchronizeDistratoToAdministrative(
  const updated={...task,distratoData};
  const split=canonicalDistratoAllocation(updated);
  if(!split)return updated;
- const admin={...task.adminCancellationData};
+ const admin={...task.adminCancellationData} as NonNullable<ProcessTask['adminCancellationData']>;
  // A origem importada é mantida em importedFinancials para auditoria;
  // refundBaseAmount é o valor corrente após retenção, ANTES dos débitos.
  admin.refundBaseAmount=split.base;
