@@ -3,6 +3,7 @@ import {readFileSync} from 'node:fs';
 import type {AdminConferenceData,PendingItem,ProcessTask} from '../src/types';
 import {
  getReviewRequirements,pendingsWithSavedReview,preserveSavedReviewPendingStateOnStageChange,
+ preserveTerminalReviewPendingStatusesOnStageChange,
  synchronizeReviewPendings,
 } from '../src/utils/reviewPendings';
 
@@ -126,6 +127,40 @@ assert.deepEqual(preserveSavedReviewPendingStateOnStageChange({
  ...completedTask,adminCancellationData:undefined,
 }).pendings,completedTask.pendings,
  'A ausência de checklist não pode resetar pendências que já foram concluídas');
+
+// Mesmo que o navegador retorne status obsoleto ao mudar a etapa,
+// a versão terminal já confirmada no Firestore prevalece na transação.
+const confirmedOnServer=[
+ item('review-pending:doc:doc-1','concluida',now),
+ item('review-pending:doc:doc-3','cancelada'),
+ item('review-pending:doc:doc-2','pendente'),
+ manual,
+];
+const staleIncoming=[
+ {...confirmedOnServer[0],status:'pendente' as const,completedAt:undefined,notes:'Nota atualizada sem reabertura'},
+ {...confirmedOnServer[1],status:'pendente' as const},
+ confirmedOnServer[2],
+ {...manual,status:'concluida' as const,completedAt:now},
+];
+const protectedEntries=preserveTerminalReviewPendingStatusesOnStageChange(confirmedOnServer,staleIncoming);
+assert.equal(protectedEntries[0].status,'concluida','Concluir no servidor é definitivo durante avanço');
+assert.equal(protectedEntries[0].completedAt,now,'Manter a data de conclusão confirmada');
+assert.equal(protectedEntries[0].notes,'Nota atualizada sem reabertura','Conservar edição legítima de outro campo');
+assert.equal(protectedEntries[1].status,'cancelada','Dispensa no servidor não reabre por status local antigo');
+assert.equal(protectedEntries[2].status,'pendente','Itens realmente pendentes não são descartados');
+assert.equal(protectedEntries[3].status,'concluida','Pendências manuais não são alteradas');
+assert.deepEqual(confirmedOnServer[0],item('review-pending:doc:doc-1','concluida',now));
+assert.equal(protectedEntries.length,confirmedOnServer.length,'Não gerar novas pendências');
+const newlyReopenedOnServer=confirmedOnServer.map(p=>p.id==='review-pending:doc:doc-1'
+ ?{...p,status:'pendente' as const,completedAt:undefined}:p);
+assert.equal(preserveTerminalReviewPendingStatusesOnStageChange(newlyReopenedOnServer,staleIncoming)[0].status,'pendente',
+ 'Reabertura que já foi confirmada no servidor permanece válida');
+
+const sharedSource=readFileSync('src/services/sharedProcesses.ts','utf8');
+assert.match(sharedSource,/preserveTerminalReviewPendingStatusesOnStageChange\(current\.pendings\|\|\[\],reconciledPendings\|\|\[\]\)/,
+ 'Conferir estados terminais contra snapshot Firestore dentro da transação');
+assert.match(sharedSource,/preserveSavedReviewPendingStateOnStageChange\(mergedTask\)/,
+ 'Salvar mudança de etapa continua usando proteção reutilizável da revisão');
 
 // Regressões de fluxo: ADM não usa o checklist do próprio draft;
 // após confirmação, Revisão limpa apenas seu escopo de sessão.
