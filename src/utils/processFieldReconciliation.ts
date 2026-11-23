@@ -141,7 +141,7 @@ export function reconcileProcessFields<T extends object>(previous:T,edited:T,ser
 export function reconcileProcessWorkflowEntries<T extends {id:string}>(
  previous:readonly T[],edited:readonly T[],server:readonly T[],
  field:'history'|'timers',
- options:{preserveExistingHistoryOnStageChange?:boolean}={}
+ options:{preserveExistingHistoryOnStageChange?:boolean;preserveImportedCsvHistoryId?:string}={}
 ):T[]{
  const before=new Map(previous.map(row=>[row.id,row]));
  const incoming=new Map(edited.map(row=>[row.id,row]));
@@ -154,9 +154,11 @@ export function reconcileProcessWorkflowEntries<T extends {id:string}>(
    throw new ProcessFieldConflictError(field+'.'+id);
   const submitted=incoming.get(id)!;
   const remote=current.get(id)!;
-  if(field==='history'&&options.preserveExistingHistoryOnStageChange){
+  if(field==='history'&&(options.preserveExistingHistoryOnStageChange||id===options.preserveImportedCsvHistoryId)){
    // Uma movimentação apenas anexa evento. Histórico confirmado do servidor
    // prevalece sobre cópias antigas normalizadas na importação do CSV.
+   // A recuperação pré-etapa só protege o registro CSV inicial explicitamente
+   // identificado; todos os demais históricos continuam append-only estritos.
    result.set(id,remote);
    continue;
   }

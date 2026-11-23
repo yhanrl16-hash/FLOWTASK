@@ -82,7 +82,7 @@ assert.ok(service.includes('reconcileProcessPendings('),'A transação mescla po
 assert.ok(service.includes('baseline.pendings||[],payload.task.pendings||[],current.pendings||[]'));
 assert.ok(service.includes('pendingEntries!==undefined?{pendings:pendingEntries}'));
 assert.ok(service.includes('runTransaction(accessDb,async tx=>'));
-assert.ok(app.includes('saveSharedProcess(unsaved,true,currentUser.name,baseline)'),'Recuperação usa transação');
+assert.ok(app.includes('saveSharedProcess(unsaved,true,currentUser.name,baseline,{recoverBeforeStageChange:true})'),'Recuperação usa transação');
 assert.ok(app.includes('setTasks(previous=>previous.map(row=>row.id===stageTaskId?recovered:row))'),'Exibir versão conciliada');
 assert.ok(app.includes('saveSharedProcess(updatedTask,true,currentUser.name,task)'),'Etapa baseada na versão confirmada');
 assert.ok(app.includes('pendingProcessWrites.current.get(stageTaskId)!==unsaved'),'Nova edição concorrente não é descartada');

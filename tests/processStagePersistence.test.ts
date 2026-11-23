@@ -69,7 +69,7 @@ assert.ok(app.includes('remoteBaseline.current=new Map(remote.map'), 'Firestore 
 assert.ok(app.includes("if(!sharedReady){"), 'Somente indisponibilidade real da lista compartilhada bloqueia a transição');
 // Outros comandos administrativos podem exigir sharedError; a transição é validada isoladamente abaixo.
 assert.ok(app.includes('const unsaved=pendingProcessWrites.current.get(stageTaskId);'), 'Detectar a edição anterior não confirmada do mesmo processo');
-assert.ok(app.includes('saveSharedProcess(unsaved,true,currentUser.name,baseline)'), 'Antes de avançar, confirmar a edição anterior preservada com conciliação');
+assert.ok(app.includes('saveSharedProcess(unsaved,true,currentUser.name,baseline,{recoverBeforeStageChange:true})'), 'Antes de avançar, confirmar a edição anterior preservada com conciliação');
 assert.ok(app.includes("throw new Error('Você não possui permissão para esta operação."), 'Falha de permissão deve aparecer no modal');
 assert.ok(app.includes("if(!newStage || newStageId===task.currentStageId)throw new Error("), 'Destino inválido fornece motivo explícito');
 const transition=app.slice(app.indexOf('const handleConfirmStageChange'),app.indexOf('const handleConfirmTransfer',app.indexOf('const handleConfirmStageChange')));

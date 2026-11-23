@@ -991,7 +991,7 @@ export function App() {
           ?JSON.parse(remoteBaseline.current.get(stageTaskId)!) as ProcessTask:undefined);
       if(!baseline)throw new Error('Não foi possível recuperar a versão confirmada do processo. Reabra após sincronizar.');
       try{
-        const recovered=await saveSharedProcess(unsaved,true,currentUser.name,baseline);
+        const recovered=await saveSharedProcess(unsaved,true,currentUser.name,baseline,{recoverBeforeStageChange:true});
         remoteBaseline.current.set(stageTaskId,JSON.stringify(recovered));
         if(pendingProcessWrites.current.get(stageTaskId)!==unsaved)
           throw new Error('Uma nova edição chegou durante a confirmação. Confira a sincronização antes de avançar.');

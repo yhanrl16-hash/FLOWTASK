@@ -1,0 +1,41 @@
+name: Validar recuperação de histórico CSV na mudança de etapa
+
+on:
+  pull_request:
+    paths:
+      - 'src/App.tsx'
+      - 'src/services/sharedProcesses.ts'
+      - 'src/utils/processFieldReconciliation.ts'
+      - 'tests/stageHistoryCsvConflict.test.ts'
+      - 'tests/processStagePersistence.test.ts'
+      - 'tests/processPendingsConcurrency.test.ts'
+      - '.github/workflows/verify-stage-csv-recovery.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  stage-csv-recovery:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Obter código
+        uses: actions/checkout@v4
+      - name: Configurar Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - name: Instalar dependências
+        run: npm install --no-audit --no-fund
+      - name: Conferir consistência e TypeScript
+        run: |
+          npm run check:consistency
+          npm run lint
+      - name: Regressões de histórico, pendências e etapa
+        run: |
+          node --import tsx tests/stageHistoryCsvConflict.test.ts
+          node --import tsx tests/processStagePersistence.test.ts
+          node --import tsx tests/processPendingsConcurrency.test.ts
+          node --import tsx tests/processRealtimeFieldSync.test.ts
+      - name: Compilar aplicação
+        run: npm run build

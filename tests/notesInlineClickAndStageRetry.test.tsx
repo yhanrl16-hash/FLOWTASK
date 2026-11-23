@@ -34,7 +34,7 @@ const app=readFileSync('src/App.tsx','utf8');
 const handler=app.slice(app.indexOf('const handleConfirmStageChange ='),app.indexOf('const handleConfirmTransfer ='));
 assert.ok(handler.includes('await (processWriteQueues.current.get(stageTaskId)||Promise.resolve())'),'Aguardar gravação anterior da mesma tarefa');
 assert.ok(handler.includes('const unsaved=pendingProcessWrites.current.get(stageTaskId);'),'Detectar edição realmente não confirmada');
-assert.ok(handler.includes('saveSharedProcess(unsaved,true,currentUser.name,baseline)'),'Reenviar edição pendente com conciliação Firestore');
+assert.ok(handler.includes('saveSharedProcess(unsaved,true,currentUser.name,baseline,{recoverBeforeStageChange:true})'),'Reenviar edição pendente com conciliação Firestore');
 assert.ok(handler.includes('pendingProcessBases.current.delete(stageTaskId)'),'Limpar referência após confirmação');
 assert.ok(handler.includes('pendingProcessWrites.current.delete(stageTaskId)'),'Limpar bloqueio indevido após confirmação');
 assert.ok(handler.includes('const task=JSON.parse(latestConfirmed) as ProcessTask;'),'Montar a etapa com a versão reconciliada');
