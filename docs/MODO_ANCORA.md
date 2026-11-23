@@ -344,3 +344,10 @@ Quando também houver **IPTU ou custas positivos**, incluir informação de paga
 O fluxo individual utiliza a própria caixa editável de `StageChangeModal`; o fluxo em lote utiliza `appendStageTransitionComment` com a mesma sugestão. O ID do histórico conserva a deduplicação; comentários passados nunca são reescritos.
 
 Arquivos: `src/utils/stageTransitionComment.ts`, `src/components/StageChangeModal.tsx`, `src/services/sharedProcesses.ts`. Testes: `tests/archiveStagePositiveValueComment.test.ts` e `tests/stageTransitionComment.test.ts`. Integração ou implantação só podem ser declaradas quando verificadas.
+
+
+## PROCESS-CONFERENCE-ACTIVE-CLOCK — tempo da conferência na guia ativa (23/11/2026)
+
+Durante uma etapa cujo nome seja **Conferência** ou **Em Conferência** (nunca **Aguardando Conferência**, aprovação ou etapa encerrada), o processo exibe um cronômetro local apenas nas guias **Cancelamento ADM** (modo editando) e **Revisão** (modo revisando), exclusivamente a usuários autorizados a editar. A contagem soma as durações desses modos apenas com o documento do navegador visível, janela em foco e nenhum modal de edição, transferência ou etapa sobreposto. Pausa ao navegar para outra aba/guia, minimizar, perder foco, fechar o detalhe, abrir modal ou mudar de etapa. A entrada na etapa é parte da chave da sessão; reentradas não herdam duração de passagem anterior.
+
+A contagem fica armazenada apenas no armazenamento local por usuário/processo/passagem, sem tocar `ProcessTask`, Firestore, histórico, ações de etapa, relatórios, cálculos, tempo do SLA ou logs auditáveis. **Não declarar duração compartilhada entre dispositivos nem tempo efetivo de digitação.** Falhas de armazenamento local devem ser informadas no painel. Arquivos: `src/utils/conferenceWorkClock.ts`, `src/components/ConferenceWorkClock.tsx`, `src/components/ProcessDetailModal.tsx`, `src/App.tsx`. Teste: `tests/conferenceWorkClock.test.tsx` e workflow `verify-conference-work-clock.yml`. Revisar visualmente os estados e validar em navegador; commit, build e publicação são eventos distintos.
