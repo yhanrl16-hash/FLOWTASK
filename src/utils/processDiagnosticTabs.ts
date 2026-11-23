@@ -129,7 +129,7 @@ export function buildProcessTabSections(
   'CSV importado: '+(task.csvImport?'SIM; linha '+(task.csvImport.line??'[NÃO INFORMADA]'):'NÃO'),
   'Status financeiro: base '+num(summary.base)+' | provisionado '+num(summary.provisioned),
  ],checks:[
-  task.processNumber.trim()?checked('Número de processo registrado'):review('Número de processo não informado.'),
+  task.processNumber?.trim()?checked('Número de processo registrado'):review('Número de processo não informado.'),
   task.clientId?.trim()?checked('Código de cliente presente (valor omitido)'):absent('Código de cliente ausente'),
  ]},
  {id:'distrato' as const,rows:[
@@ -179,22 +179,22 @@ export function buildProcessTabSections(
   'Pendências reabertas manualmente: '+(admin?.conferenceData?.reopenedPendingIds?.length??0),
  ],checks:admin?.conferenceData?[checked('Checklist da revisão presente; conferir dispensas, pendências reabertas e assinatura de confirmação.')]:[absent('Checklist da revisão ainda não cadastrado')]},
  {id:'documentos' as const,rows:[
-  'Documentos anexados: '+task.documents.length,
-  'Arquivos sem identificação: '+task.documents.filter(doc=>!doc.id).length,
+  'Documentos anexados: '+(task.documents||[]).length,
+  'Arquivos sem identificação: '+(task.documents||[]).filter(doc=>!doc.id).length,
   'Metadados de arquivos não são copiados para o log técnico.',
- ],checks:task.documents.every(d=>Boolean(d.id))?[checked('Identificadores de documentos presentes.')]:[review('Há documento sem ID; conferir vínculos/duplicidade')]},
+ ],checks:(task.documents||[]).every(d=>Boolean(d.id))?[checked('Identificadores de documentos presentes.')]:[review('Há documento sem ID; conferir vínculos/duplicidade')]},
  {id:'etapas' as const,rows:[
   field('currentStageId',task.currentStageId),
   'Etapa do catálogo atual: '+(activeStage?.name||'[NÃO IDENTIFICADA]'),
   field('currentStageStartedAt',task.currentStageStartedAt),
   field('currentStageDeadlineAt',task.currentStageDeadlineAt),
-  'Movimentações históricas: '+task.history.length,
-  'Timers registrados: '+task.timers.length,
-  'Logs de auditoria: '+task.auditLogs.length,
+  'Movimentações históricas: '+(task.history||[]).length,
+  'Timers registrados: '+(task.timers||[]).length,
+  'Logs de auditoria: '+(task.auditLogs||[]).length,
   field('slaPause.totalPausedMs',task.slaPause?.totalPausedMs),
  ],checks:stageChecks},
  {id:'comentarios' as const,rows:[
-  'Comentários no processo: '+task.comments.length,
+  'Comentários no processo: '+(task.comments||[]).length,
   'Modelos financeiros gerados/salvos: '+Object.keys(task.generatedFinancialComments||{}).length,
   'Comentário oficial salvo: '+Boolean(task.generatedProcessComment),
   'Comentário de pagamento salvo: '+Boolean(task.generatedPaymentComment),
@@ -202,12 +202,12 @@ export function buildProcessTabSections(
   'Textos originais omitidos no log técnico para evitar divulgação pessoal.',
  ],checks:[checked('Textos históricos não foram regenerados nem alterados pela exportação')]},
  {id:'pendencias' as const,rows:[
-  'Pendências cadastradas: '+task.pendings.length,
+  'Pendências cadastradas: '+(task.pendings||[]).length,
   'Quantidade por situação: '+JSON.stringify(statusCounts(task.pendings)),
   'Descrições e nomes dos responsáveis omitidos.',
  ],checks:[checked('Status de pendência lido somente do registro salvo, sem inferir conclusão por nota')]},
  {id:'aprovacao' as const,rows:[
-  'Decisões de aprovação registradas: '+task.approvals.length,
+  'Decisões de aprovação registradas: '+(task.approvals||[]).length,
   'Encaminhamento informado: '+pickDate(task.approvalForwardedAt),
   'Campo data de encaminhamento tem origem manual, nunca no prazo calculado pelo SLA.',
  ],checks:[task.approvalForwardedAt?checked('Existe data/hora explícita de encaminhamento.'):absent('Sem data/hora de encaminhamento registrada')]},
