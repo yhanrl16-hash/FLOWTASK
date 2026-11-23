@@ -3,11 +3,13 @@ import {Pencil} from 'lucide-react';
 import type {ProcessTask} from '../types';
 import {ProcessCustomFields} from './ProcessCustomFields';
 import {getProcessSummaryFallback,normalizeProcessFieldLabel} from '../utils/processCustomFieldDeduplication';
+import {auditProcessCompanyWork} from '../utils/companyWorkAudit';
 
 type Props={task:ProcessTask;onOpenEdit?:(task:ProcessTask)=>void;onSaveCustomField?:(key:string,oldValue:string,newValue:string)=>boolean;showCustomFields?:boolean};
 type Cell={title:string;value:string};
 export function ProcessClientTab({task,onOpenEdit,onSaveCustomField,showCustomFields=true}:Props){
  const imported=getProcessSummaryFallback(task.customFields,task.customFieldLabels);
+ const companyAudit=auditProcessCompanyWork(task);
  const quadra=task.quadra?.trim()||imported.quadra||'';
  const lote=task.lote?.trim()||imported.lote||'';
  const importedIdentifier=imported.property||'';
@@ -31,7 +33,7 @@ export function ProcessClientTab({task,onOpenEdit,onSaveCustomField,showCustomFi
   {title:'Identificação do imóvel',value:propertyValue},
   {title:'Loteamento',value:mergeValue(task.loteamento,imported.loteamento)},
   {title:'Empreendimento / Obra',value:mergeValue(task.enterprise,imported.enterprise)},
-  {title:'SPE / Incorporadora',value:mergeValue(task.companySpe,imported.company)}
+  {title:'SPE / Incorporadora',value:task.companySpe?.trim()||'Não confirmada no cadastro'}
  ];
  return <section className="space-y-6" aria-label="Resumo e dados completos do cliente e do imóvel">
   <div><h3 className="text-base font-bold text-slate-900">Resumo do cadastro</h3>
@@ -47,6 +49,12 @@ export function ProcessClientTab({task,onOpenEdit,onSaveCustomField,showCustomFi
     <strong className="mt-1 block break-words text-sm font-semibold text-slate-900">{item.value}</strong>
    </div>)}
   </div>
+  {companyAudit.status!=='conforme'&&<div role="status" className="rounded-lg border border-amber-400 bg-amber-50 p-3 text-xs text-amber-950">
+    <strong>Auditoria do vínculo Obra/SPE: {companyAudit.status==='divergente'?'DIVERGÊNCIA':'CONFERÊNCIA NECESSÁRIA'}</strong>
+    <p className="mt-1">{companyAudit.issues.join(' ')}</p>
+    {companyAudit.configured&&<p className="mt-1">Cadastro local: {companyAudit.configured.workCode} — {companyAudit.configured.company}. Nenhum dado será alterado automaticamente.</p>}
+    {imported.company&&!task.companySpe?.trim()&&<p className="mt-1">Valor importado não confirmado: {imported.company}. Não utilizado como SPE do processo.</p>}
+  </div>}
   {showCustomFields&&task.customFields&&Object.keys(task.customFields).length>0&&
    <ProcessCustomFields fields={task.customFields} labels={task.customFieldLabels} processType={task.processType} hideSummaryFields onSaveField={onSaveCustomField} onOpenEdit={onOpenEdit?()=>onOpenEdit(task):undefined}/>
   }
