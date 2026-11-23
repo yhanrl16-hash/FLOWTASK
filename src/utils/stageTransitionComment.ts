@@ -153,7 +153,8 @@ export function renderStageCommentTemplate(
   QUADRA:safe(task.quadra),LOTE:safe(task.lote),
   EMPREENDIMENTO:project.toLocaleUpperCase('pt-BR'),
   CAMINHO:safe(saved)||safe(localDocument),IDENTIFICACAO:identity,
-  PAGAMENTO_IPTU_TAXAS:archiveStageComment(task).split('\n\n').find(line=>line.startsWith('PAGAMENTO DE '))||''
+  PAGAMENTO_IPTU_TAXAS:archiveStageComment(task).split('\n\n')
+   .filter(line=>line.startsWith('PAGAMENTO DE ')).join('\n')
  };
  const allowed=new Set([...STAGE_COMMENT_TOKENS,'ENCAMINHAMENTO']);
  return template.split(/\r?\n/).map(line=>{
