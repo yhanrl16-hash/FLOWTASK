@@ -6,7 +6,7 @@ import type {ProcessTask,AdminConferenceData} from '../src/types';
 const now='2026-11-16T19:00:00.000Z';
 const conference:AdminConferenceData={
   documents:[
-    {id:'doc-1',name:'Documento pendente',checked:false},
+    {id:'doc-12',name:'Documento pendente',checked:false},
     {id:'doc-2',name:'Documento conferido',checked:true},
     {id:'doc-3',name:'Documento dispensado',checked:false,notApplicable:true},
   ],
