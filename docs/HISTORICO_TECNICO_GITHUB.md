@@ -1,39 +1,52 @@
-# Histórico técnico do FLOWTASK — PRs, commits e rastreabilidade
+# Histórico técnico do FLOWTASK — rastreabilidade privada
 
 ## Onde consultar
 
-**Sobre o FLOWTASK → Histórico de alterações**. A aba original **Informações e políticas** continua intacta, inclusive a verificação de ciência das políticas. O histórico técnico não substitui o registro oficial de versões de src/services/releaseNotes.ts.
+**Sobre o FLOWTASK → Histórico de alterações**. A guia preserva a área original de **Informações e políticas**, inclusive o fluxo de aceite. Não substitui o versionamento de `src/services/releaseNotes.ts`.
 
-## Fonte de verdade e precisão
+## Coleta desde o início e fonte dos dados
 
-O catálogo `public/flowtask-history.json` reúne:
-- **Pull requests** abertos, fechados sem mesclagem e mesclados, paginando a API GitHub para não parar nos primeiros 100. Para cada PR consulta também o endpoint individual, que possui data/hora de criação, atualização, fechamento e merge, autor, branches, SHAs, quantidade de commits, arquivos alterados, linhas adicionadas e removidas. Não infere um merge a partir de uma simples data de fechamento.
-- **Commits** de todas as referências Git disponibilizadas no clone, via `git log --all`: SHA, assunto, autor, committer, data/hora de autoria e de commit, pais e eventual número de PR citado na mensagem. O gerador compara a quantidade de registros válidos com `git rev-list --count --all`.
-- **Cobertura** da coleta: o arquivo informa se a cópia Git não é rasa e se a API retornou todas as páginas de PRs. Dados incompletos são explicitamente marcados, nunca substituídos por valores imaginados.
+O índice privado é composto de:
+- **Pull requests:** todos os PRs retornados por paginação completa da API GitHub, incluindo abertos, fechados e mesclados. Cada PR é consultado individualmente para obter número, título, autor, datas/horas de criação, atualização, fechamento e merge, base/head, SHA, número de commits, total de arquivos e linhas adicionadas/removidas.
+- **Commits:** `git log --all` de todas as referências disponíveis no checkout, com SHA, título, autor, committer, datas/horas de autoria e commit, pais e PR citado na mensagem. O total é confrontado com `git rev-list --count --all`.
+- **Cobertura:** marca explícita quando o checkout é raso ou quando a consulta à API do GitHub não foi completada; nenhuma data ausente é inventada.
 
-A guia aplica **America/Araguaina (UTC−3)** nas datas/hora. A data de criação de PR, a data de merge, o registro de commit, a revisão, a aprovação de CI e a **publicação no Cloudflare** são eventos diferentes. Nenhuma data de PR/commit comprova que a mudança esteja ativa em produção.
+Os horários da guia são convertidos para **America/Araguaina (UTC−3)**. Merge, commit, revisão, build e **deploy** não são eventos equivalentes. O histórico não demonstra que um recurso foi implantado no Cloudflare.
 
-> Uma alteração feita fora do Git, um commit de referência já apagada ou um histórico de outro repositório não podem ser recuperados apenas a partir deste catálogo. O escopo é o repositório conectado `yhanrl16-hash/FLOWTASK`.
+Referências Git já apagadas e mudanças fora do Git são impossíveis de reconstruir a partir deste repositório. O escopo confirmado é `yhanrl16-hash/FLOWTASK`.
 
-## Geração e atualização
+## Segurança da distribuição
 
-1. **Toda compilação** chama `node scripts/generate-github-history.mjs` antes do Vite. Sem token, preserva o catálogo de PRs verificado anteriormente e lê o histórico Git disponível localmente, informando eventual limitação de profundidade.
-2. O workflow `.github/workflows/update-github-history.yml` roda em atualizações de **main**, diariamente e manualmente. Ele busca todos os branches acessíveis, consulta os PRs com o `GITHUB_TOKEN` do GitHub Actions e executa `npm run check` antes de persistir o catálogo atualizado.
-3. O workflow grava `public/flowtask-history-status.json` com contagens, cobertura e extremos cronológicos para auditoria rápida. A atualização por bot não dispara um ciclo infinito de workflows.
+O repositório GitHub é **privado**. Nenhuma credencial GitHub ou Firebase entra no frontend; textos completos dos PRs, diffs e e-mails não são copiados para o catálogo.
 
-Execução local autenticada para diagnóstico, sem publicar tokens ou dados no log:
+**O histórico é entregue por documentos do Firestore protegidos por `active()` nas regras**, com somente `get` autorizado a contas FLOWTASK validadas, ativas, de departamento ativo e com política aceita. Não há permissão para `list` ou mutação do catálogo pelo navegador. O Firebase Admin SDK, em CI, publica as atualizações após autenticação com segredo de serviço.
 
-```bash
-GITHUB_TOKEN=SEU_TOKEN_AUTORIZADO node scripts/generate-github-history.mjs --require-github
-node tests/githubHistory.test.mjs
-node tests/githubHistoryCatalog.test.mjs
-npm run check
-```
+O carregamento usa um **índice de geração** e blocos imutáveis de PRs/commits. Os blocos são escritos antes de publicar o índice, evitando leituras que misturam gerações diferentes. Uma geração anterior é retida temporariamente para leitores concorrentes.
 
-Nunca versionar a credencial. **GitHub Actions aprovado não significa publicação do site**; o responsável deve verificar a implantação no Cloudflare.
+**Nunca publique `flowtask-history.json` nem `flowtask-history-status.json` em `public/` ou `dist/`.** A página de login não protege recursos estáticos. Os dados temporários de geração ficam em `.history-build/`, que é ignorada pelo Git.
 
-## Segurança e limitação da distribuição
+Se uma versão anterior do site já publicou o arquivo estático, exclua-o do deploy e invalide eventuais caches CDN antes de considerar a informação inacessível a terceiros. O controle por Firestore não apaga cópias públicas anteriores.
 
-O GitHub informa que o repositório é **privado**. Por isso, o catálogo exportado evita corpos de PRs, diffs, e-mails, tokens e conteúdos de arquivos; para revisão integral, o usuário deve abrir o PR ou commit com as permissões necessárias no GitHub.
+## Atualização automática e requisitos
 
-**Atenção:** o arquivo em `public/` é um recurso estático do frontend e **pode ser acessado diretamente sem login**, mesmo que a guia só apareça após autenticação. Títulos de PRs, mensagens de commits, autores e nomes de branches são metadados técnicos e devem ser revisados quanto à confidencialidade antes da publicação. Se for necessário restringir inclusive esses metadados, esta distribuição por arquivo público **não deve ser implantada** sem substituir a entrega por um endpoint autenticado que valide o usuário no servidor. A autenticação visual do React não protege um JSON estático.
+O workflow `.github/workflows/update-github-history.yml`, executado no push para `main`, diariamente ou manualmente:
+
+1. Obtém o histórico completo do Git e consulta o GitHub com `secrets.GITHUB_TOKEN`.
+2. Gera `.history-build/flowtask-history.json` e valida consistência, TypeScript, testes e build usando `npm run check`.
+3. Instala o Firebase Admin SDK no diretório `functions/`.
+4. Publica o catálogo na coleção `flowtaskGithubHistory` com `secrets.FIREBASE_SERVICE_ACCOUNT_FLOWTASK`, cuja conta deve ter acesso de escrita ao Firestore do projeto **flowtask-81d5f**.
+5. Somente após sucesso registra as contagens e a geração confirmada em `docs/GITHUB_HISTORY_STATUS.json`. Não envia conteúdo privado do catálogo ao GitHub como asset público.
+
+**Publicação obrigatória:** as regras de `firestore.rules` que autorizam leitura da coleção devem ser efetivamente publicadas no projeto Firebase antes de os usuários acessarem a guia. O projeto utiliza workflow separado para publicação das regras, e edição no GitHub não equivale a deploy.
+
+**Auditoria:** o comprovante de sincronização registra contagens, cobertura, estados de PRs, carimbo de publicação, projeto Firebase e identificador da geração. Se estiver ausente ou desatualizado, não presuma que o banco foi sincronizado.
+
+## Testes
+
+- `node tests/githubHistory.test.mjs`: parser, datas/timezones, estados dos PRs e remoção de duplicatas.
+- `node tests/githubHistoryCatalog.test.mjs`: validade do catálogo gerado, cobertura, links, datas, unicidade e ausência de corpos de PRs/diffs.
+- `npm run check`: consistência, TypeScript, toda a suíte automatizada e compilação.
+
+Para uma execução local autenticada de geração, use credenciais em variável de ambiente; **nunca registre, cole ou faça commit de tokens ou chaves**.
+
+Uma falha de rede, permissão ou sincronização exibe erro na guia. O sistema **não substitui a falha por um histórico público desprotegido**.
