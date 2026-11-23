@@ -1,0 +1,193 @@
+import {classifyHistoryPaths,HISTORY_UNKNOWN_AREA} from './githubHistoryAreas';
+
+export type HistoryPullRequest={
+ number:number;title:string;state:'open'|'closed'|'merged'|'unknown';draft:boolean;
+ createdAt:string|null;updatedAt:string|null;closedAt:string|null;mergedAt:string|null;
+ author:string;base:string;head:string;headSha:string;mergeCommitSha:string;
+ commits:number|null;files:number|null;additions:number|null;deletions:number|null;
+ url:string;changedPaths?:string[];pathsTruncated?:boolean;scopeSource?:string;
+};
+export type HistoryCommit={
+ sha:string;subject:string;author:string;committer:string;authoredAt:string|null;committedAt:string|null;
+ parents:string[];prNumber:number|null;url:string;filesChanged?:number|null;
+ changedPaths?:string[];pathsTruncated?:boolean;
+};
+export type TechnicalHistoryCatalog={
+ schemaVersion:number;repository:string;generatedAt:string|null;
+ coverage:{commitsComplete:boolean;pullRequestsComplete:boolean;commitsSource:string;
+  pullRequestsSource:string;changeFilesComplete?:boolean;changeFilesSource?:string;note:string};
+ commits:HistoryCommit[];pullRequests:HistoryPullRequest[];
+};
+export type TechnicalHistorySelection={
+ pullRequests:readonly HistoryPullRequest[];commits:readonly HistoryCommit[];
+ scope:'all'|'filtered';
+};
+export const HISTORY_REPOSITORY='yhanrl16-hash/FLOWTASK';
+const orNA=(text:string|number|null|undefined)=>text===null||text===undefined||text===''?'[NÃO INFORMADO]':String(text);
+const date=(text:string|null|undefined)=>{
+ if(!text)return '[NÃO INFORMADO]';
+ const d=new Date(text);
+ return Number.isNaN(d.valueOf())?'[DATA INVÁLIDA]':d.toLocaleString('pt-BR',{timeZone:'America/Sao_Paulo',hour12:false});
+};
+export function summarizeTechnicalHistory(history:TechnicalHistoryCatalog,limit=8){
+ return history.pullRequests.filter(p=>p.state==='merged')
+ .slice().sort((a,b)=>
+  (Date.parse(b.mergedAt||b.updatedAt||'')||0)-(Date.parse(a.mergedAt||a.updatedAt||'')||0))
+ .slice(0,Math.max(0,limit))
+ .map(pr=>({
+  id:pr.number,
+  summary:pr.title?.trim()||'Alteração sem título cadastrado',
+  when:date(pr.mergedAt),
+  areas:classifyHistoryPaths(pr.changedPaths),
+  source:'https://github.com/'+HISTORY_REPOSITORY+'/pull/'+pr.number,
+ }));
+}
+export function technicalHistoryAreaTotals(pullRequests:readonly HistoryPullRequest[]){
+ const counts=new Map<string,number>();
+ for(const pr of pullRequests){
+  for(const area of classifyHistoryPaths(pr.changedPaths)){
+   if(area!==HISTORY_UNKNOWN_AREA)counts.set(area,(counts.get(area)||0)+1);
+  }
+ }
+ return [...counts.entries()].sort((a,b)=>b[1]-a[1]||a[0].localeCompare(b[0],'pt-BR'));
+}
+export function buildTechnicalHistoryEditorReport(
+ history:TechnicalHistoryCatalog,selection:TechnicalHistorySelection,
+ issuedAt=new Date(),
+):string{
+ if(history.repository!==HISTORY_REPOSITORY)throw Error('Histórico não corresponde ao repositório autorizado.');
+ const {pullRequests,commits,scope}=selection;
+ const complete=history.coverage.pullRequestsComplete&&history.coverage.commitsComplete;
+ const areas=technicalHistoryAreaTotals(pullRequests);
+ const changedTests=[...new Set([
+  ...pullRequests.flatMap(pr=>pr.changedPaths||[]),
+  ...commits.flatMap(commit=>commit.changedPaths||[]),
+ ].filter(p=>/^tests\/|^\.github\/workflows\//.test(p)))].sort();
+ const lines=[
+  'FLOWTASK — RELATÓRIO TÉCNICO DE ALTERAÇÕES E LOGS PARA REVISÃO DE CÓDIGO',
+  'Gerado em: '+date(issuedAt.toISOString()),
+  'Repositório: '+HISTORY_REPOSITORY,
+  'Fonte: catálogo privado de metadados do Git e da API GitHub, autorizado no Firestore.',
+  'Instantâneo do catálogo: '+date(history.generatedAt),
+  'Escopo da exportação: '+(scope==='all'?'todo o catálogo disponível':'registros correspondentes aos filtros da tela'),
+  'Cobertura do Git: '+(history.coverage.commitsComplete?'declarada completa':'PARCIAL / NÃO CONFIRMADA'),
+  'Cobertura dos PRs: '+(history.coverage.pullRequestsComplete?'declarada completa':'PARCIAL / NÃO CONFIRMADA'),
+  'Arquivos alterados: '+(history.coverage.changeFilesComplete?'índice declarado completo (listagens por registro podem estar truncadas)':'metadados parciais / incompletos'),
+  'Observação de cobertura: '+orNA(history.coverage.note),
+  'ATENÇÃO: um commit ou PR mesclado NÃO confirma compilação, testes, implantação ou funcionamento em produção.',
+  'Logs de execução do navegador, Firestore e GitHub Actions NÃO acompanham este catálogo. Para esses resultados, consultar as fontes autorizadas e anexá-los separadamente.',
+  '',
+  '========== 1. RESUMO EXECUTIVO DO QUE FOI ALTERADO ==========',
+  'Pull requests selecionados: '+pullRequests.length,
+  '  Mesclados: '+pullRequests.filter(x=>x.state==='merged').length,
+  '  Abertos: '+pullRequests.filter(x=>x.state==='open').length,
+  '  Fechados sem merge: '+pullRequests.filter(x=>x.state==='closed').length,
+  '  Estado não informado: '+pullRequests.filter(x=>x.state==='unknown').length,
+  'Commits selecionados: '+commits.length,
+  'Áreas identificadas pelos arquivos Git:',
+  ...(areas.length?areas.map(([area,count])=>'  - '+area+': '+count+' PR(s)'):['  [NÃO IDENTIFICADAS]']),
+  'Resumo de cada mudança (títulos cadastrados no GitHub, sem interpretação ou garantia funcional):',
+  ...(pullRequests.length?pullRequests.map(pr=>
+   '  PR #'+pr.number+' ['+pr.state.toUpperCase()+'] '+(pr.title||'[SEM TÍTULO]')+
+   ' | áreas: '+classifyHistoryPaths(pr.changedPaths).join(', ')+
+   ' | merge: '+date(pr.mergedAt)):['  [SEM PRs NO ESCOPO]']),
+  '',
+  '========== 2. LOGS DE ALTERAÇÕES — PULL REQUESTS ==========',
+ ];
+ for(const pr of pullRequests){
+  lines.push(
+   '',
+   'PR #'+pr.number+' — '+orNA(pr.title),
+   'Estado: '+pr.state+(pr.draft?' (rascunho)':''),
+   'Resumo informado no PR: '+orNA(pr.title),
+   'Área(s) potencialmente afetada(s): '+classifyHistoryPaths(pr.changedPaths).join(', '),
+   'Autor: '+orNA(pr.author),
+   'Criação: '+date(pr.createdAt)+' | Atualização: '+date(pr.updatedAt),
+   'Fechamento: '+date(pr.closedAt)+' | Mesclagem: '+date(pr.mergedAt),
+   'Branch: '+orNA(pr.head)+' → '+orNA(pr.base),
+   'SHA da branch: '+orNA(pr.headSha)+' | SHA do merge: '+orNA(pr.mergeCommitSha),
+   'Commits: '+orNA(pr.commits)+' | Arquivos: '+orNA(pr.files)+
+    ' | Linhas +'+orNA(pr.additions)+' / -'+orNA(pr.deletions),
+   'Caminhos identificados: '+(pr.changedPaths?.length?pr.changedPaths.join(', '):'[NÃO INFORMADOS]'),
+   'Escopo do PR: '+(pr.pathsTruncated?'LISTA RESUMIDA / TRUNCADA':'conforme metadados disponíveis'),
+   'Fonte para conferir diff, comentários e revisões: https://github.com/'+HISTORY_REPOSITORY+'/pull/'+pr.number,
+   'Resultado dos testes e da implantação deste PR: [NÃO INCLUÍDO NO CATÁLOGO; VERIFICAR CI / DEPLOY]',
+  );
+ }
+ lines.push('','========== 3. LOGS DE COMMITS / GIT ===========');
+ if(!commits.length)lines.push('[NENHUM COMMIT NO ESCOPO]');
+ for(const commit of commits){
+  lines.push('',
+   'COMMIT '+orNA(commit.sha),
+   'Alteração registrada: '+orNA(commit.subject),
+   'Autor: '+orNA(commit.author)+' | Committer: '+orNA(commit.committer),
+   'Autoria: '+date(commit.authoredAt)+' | Commit: '+date(commit.committedAt),
+   'Pais: '+(commit.parents?.join(', ')||'[NÃO INFORMADOS]')+
+   ' | PR relacionado: '+orNA(commit.prNumber),
+   'Arquivos identificados: '+(commit.changedPaths?.join(', ')||'[NÃO INFORMADOS]')+
+    (commit.pathsTruncated?' [LISTA TRUNCADA]':''),
+   'Fonte: https://github.com/'+HISTORY_REPOSITORY+'/commit/'+commit.sha,
+  );
+ }
+ lines.push('','========== 4. ARQUIVOS DE TESTE E AUTOMAÇÃO IDENTIFICADOS ==========',
+  ...(changedTests.length?changedTests.map(path=>'  - '+path):[
+   '  Nenhum caminho de teste informado neste recorte; isso NÃO significa que não existam testes.',
+  ]),
+  'ATENÇÃO: caminhos identificados são referências para execução pelo editor, não resultados de testes.',
+  '',
+  '========== 5. ROTEIRO OBRIGATÓRIO PARA O EDITOR DE CÓDIGO ==========',
+  '[ ] Ler AGENTS.md, docs/MODO_CORRENTE.md, docs/MODO_ANCORA.md e docs/CONSISTENCY_MAP.json.',
+  '[ ] Revisar os PRs e arquivos alterados, com dependências das áreas envolvidas.',
+  '[ ] Conferir comportamento real de cada funcionalidade afetada: cadastro, persistência, permissões, sincronização, telas, relatórios, comentários e fluxos dependentes.',
+  '[ ] Executar npm run check:consistency, npm run lint, testes afetados e npm run build; registrar comandos, datas e resultados.',
+  '[ ] Conferir GitHub Actions para PR, commit e branch exatos: https://github.com/'+HISTORY_REPOSITORY+'/actions',
+  '[ ] Validar permissões do Firestore e resultado de sincronização nos dispositivos autorizados quando aplicável.',
+  '[ ] Verificar implantação no Cloudflare e a versão realmente servida; NÃO assumir publicação por haver merge.',
+  '[ ] Reproduzir cada defeito com dados sintéticos e corrigir funções compartilhadas sem alterar históricos, CSV ou processos reais.',
+  '[ ] Documentar falhas, testes que faltam, pontos não verificados e PRs corretivos; distinguir resultados de código, CI e produção.',
+  'STATUS DA INSPEÇÃO FUNCIONAL: NÃO EXECUTADA POR ESTA EXPORTAÇÃO.',
+  '',
+  '========== 6. COMO COMPLEMENTAR COM LOGS DO PROCESSO ==========',
+  'Para uma divergência de processo, anexar o LOG TÉCNICO POR ABA obtido no detalhe do processo no FLOWTASK.',
+  'Esse log é separado do histórico de Git e deve omitir dados pessoais antes de ser compartilhado fora das pessoas autorizadas.',
+  'Os logs de execução GitHub Actions e de produção devem ser obtidos nas ferramentas correspondentes, com privilégios apropriados.',
+  'Documento confidencial: contém metadados de um repositório privado. Compartilhar apenas com editores autorizados.',
+  'FIM DO RELATÓRIO.'
+ );
+ if(!complete)lines.push('AVISO FINAL: cobertura parcial — não afirmar que este relatório contém todo o histórico do projeto.');
+ return lines.join('\n');
+}
+export function buildTechnicalHistoryStructuredLogs(
+ history:TechnicalHistoryCatalog,selection:TechnicalHistorySelection,issuedAt=new Date(),
+):string{
+ if(history.repository!==HISTORY_REPOSITORY)throw Error('Histórico não corresponde ao repositório autorizado.');
+ return JSON.stringify({
+  reportType:'flowtask-technical-git-audit',
+  schemaVersion:1,
+  generatedAt:issuedAt.toISOString(),
+  repository:HISTORY_REPOSITORY,
+  sourceCatalogGeneratedAt:history.generatedAt,
+  coverage:history.coverage,
+  scope:selection.scope,
+  verification:{
+   source:'git-metadata-only',tests:'not-attached',ci:'not-attached',
+   deployment:'not-confirmed',runtime:'not-attached',
+  },
+  summary:{
+   pullRequests:selection.pullRequests.length,
+   commits:selection.commits.length,
+   changedAreas:technicalHistoryAreaTotals(selection.pullRequests),
+  },
+  pullRequests:selection.pullRequests,
+  commits:selection.commits,
+ },null,2);
+}
+export function downloadHistoryEditorFile(content:string,extension:'txt'|'json',scope:'all'|'filtered'){
+ const stamp=new Date().toISOString().slice(0,10);
+ const name='FLOWTASK_HISTORICO_TECNICO_'+(scope==='all'?'COMPLETO':'FILTRADO')+'_'+stamp+'.'+extension;
+ const blob=new Blob(['\uFEFF',content],{type:extension==='json'?'application/json;charset=utf-8':'text/plain;charset=utf-8'});
+ const url=URL.createObjectURL(blob),a=document.createElement('a');
+ try{
+  a.href=url;a.download=name;document.body.appendChild(a);a.click();
+ }finally{a.remove();URL.revokeObjectURL(url);}
+}
