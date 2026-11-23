@@ -8,6 +8,8 @@ import {CommentSaveNotice,commentSaveFeedback,type CommentSaveFeedback} from './
 import {useSessionDraftState} from '../hooks/useSessionDraftState';
 import {loadAdvancedSettings,renderConfiguredTemplate,configuredGeneratorTemplate,configuredComment} from '../services/advancedSettings';
 import {GENERATOR_COMMENT_MODELS,generatorModelDefault} from '../utils/generatorCommentCatalog';
+import {isStructuredCommentModel} from '../utils/structuredFinancialComments';
+import {StructuredFinancialCommentGenerator} from './StructuredFinancialCommentGenerator';
 import {financialCommentValues,renderProcessFinancialComment} from '../utils/financialCommentTemplates';
 import {generateOfficialProcessComment} from '../utils/officialProcessComment';
 import {generatePaymentComment} from '../utils/processCommentGenerator';
@@ -126,14 +128,14 @@ export const CommentGeneratorView:React.FC<Props>=({tasks,userId,isAdmin=false,o
  };
  return <div className="max-w-5xl space-y-5 pb-12">
   <header><h1 className="text-2xl font-bold text-slate-900">Gerador de Comentários</h1>
-   <p className="mt-1 text-sm text-slate-600">Os modelos podem ser preenchidos automaticamente ou editados manualmente, com valores, datas e observações independentes do cadastro. Edições manuais alteram somente o texto do comentário, não os dados financeiros do processo.</p>
+   <p className="mt-1 text-sm text-slate-600">Os modelos do documento de referência possuem campos independentes para nomes, imóveis, valores, IPTU, parcelas, vencimentos e pagamento. Você pode preencher e copiar sem vincular um processo. Vincular um processo é opcional e não altera os valores cadastrados.</p>
   </header>
   <section className="space-y-4 rounded-xl border border-slate-200 bg-white p-5">
    <div className="grid gap-3 md:grid-cols-2">
     <label className="text-sm font-semibold">Processo
      <SearchableSelect className="mt-1 block w-full rounded-lg border p-2" value={taskId}
       onChange={event=>{setTaskId(event.target.value);setSaveFeedback(null);}}>
-      <option value="">Selecione um processo</option>
+      <option value="">Sem processo — preenchimento independente</option>
       {tasks.map(task=><option key={task.id} value={task.id}>{task.processNumber} — {task.clientName}</option>)}
      </SearchableSelect>
     </label>
@@ -147,6 +149,10 @@ export const CommentGeneratorView:React.FC<Props>=({tasks,userId,isAdmin=false,o
    {model==='advanced_filter'?<AdvancedFilterGenerator userId={userId}/>:
     model==='boleto_receita'?<BoletoReceitaRenamer task={selected} tasks={tasks} userId={userId} isAdmin={isAdmin}/>:
     model==='municipal_title_fee'?<MunicipalTitleFeeGenerator key={taskId||'sem-processo'} task={selected} tasks={tasks} userId={userId}
+      onSaveAllGeneratedComments={onSaveAllGeneratedComments}/>:
+    isStructuredCommentModel(model)?<StructuredFinancialCommentGenerator
+      key={(selected?.id||'sem-processo')+':'+model}
+      model={model} modelLabel={currentModel} userId={userId} task={selected}
       onSaveAllGeneratedComments={onSaveAllGeneratedComments}/>:
     <>
      {selected?<div className="rounded-xl border border-indigo-200 bg-indigo-50 p-3 text-sm text-indigo-950">
