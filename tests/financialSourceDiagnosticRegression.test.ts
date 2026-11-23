@@ -60,32 +60,29 @@ assert.equal(administrativeChargeSummary({
 const financial=buildFinancialSummary(task);
 assert.equal(financial.totalPaid,6083.06);
 assert.equal(financial.retained,3041.53);
-assert.equal(financial.provisioned,2887.63,
- 'Não alterar valor persistido/calculado automaticamente apenas por detectar origem divergente');
-assert.equal(financial.allocationRows[0].amount,0,'IPTU de origem permanece sem confirmação');
+assert.equal(financial.provisioned,1445.73,
+ 'Distribuição atual usa o fechamento validado do Distrato sem apagar lançamentos antigos');
+assert.equal(financial.allocationRows[0].amount,1441.90,'Primeira parcela usa IPTU discriminado no Distrato fechado');
 const sourceNet=confirmedDistratoCommentValues(task);
 assert.equal(sourceNet?.provisioned,1445.73,
  'Fonte de distrato possui cálculo internamente consistente');
 assert.equal(sourceNet?.iptu,1441.90);
 const diff=auditRefundOrigin(task);
-assert.equal(diff?.sourceProvisioned,1445.73);
-assert.equal(diff?.calculatedProvisioned,2887.63);
-assert.equal(diff?.difference,1441.90);
-assert.equal(diff?.missingOriginalIptu,true);
+assert.equal(diff,null,'O saldo final do resumo e do Distrato devem coincidir; diferenças nas rubricas permanecem no log');
 assert.equal(auditRefundOrigin({
  ...task,distratoData:{...task.distratoData!,totalToReceive:200},
 }),null,'Origem incoerente não pode ser apresentada como referência confiável');
 assert.equal(task.adminCancellationData?.iptuPendingAmount,0,'Auditoria não modifica campos originais');
 
 const comment=generateOfficialAdministrativeComment(task);
-assert.match(comment,/IPTU INFORMADO NA TELA DE DISTRATO: R\$ 1\.441,90/);
+assert.match(comment,/IPTU EM ABERTO: R\$ 1\.441,90/);
 assert.doesNotMatch(comment,/PARA ESSE DISTRATO NÃO HÁ IPTU EM ABERTO/);
-assert.match(comment,/^PROVISIONADO: R\$ 2\.887,63$/m,'Comentário usa somente saldo líquido calculado');
+assert.match(comment,/^PROVISIONADO: R\$ 1\.445,73$/m,'Comentário segue o saldo líquido fechado da origem');
 assert.doesNotMatch(comment,/PROVISIONADO:.*DIVERGE/,'Divergências são apresentadas na auditoria, não no resultado do provisionado');
 
 const diagnostic=buildProcessDiagnosticLog(task);
 for(const expected of [
- 'DIVERGÊNCIA FINANCEIRA ENTRE TELAS','IPTU DE ORIGEM NÃO CONCILIADO',
+ 'IPTU ENTRE ABAS',
  'PARCELAMENTO: origem CSV informa 3 parcela(s)',
  'OBRA: código da origem P2 difere do cadastro atual PG2',
  'IPTU: pagamento previsto','Contagem IPTU: 318 dias corridos',
