@@ -1,0 +1,46 @@
+name: Validar sincronização da manutenção com ADM
+
+on:
+  pull_request:
+    paths:
+      - 'src/utils/maintenanceAdminSynchronization.ts'
+      - 'src/utils/refundDeductions.ts'
+      - 'src/utils/financialSummary.ts'
+      - 'src/utils/officialProcessComment.ts'
+      - 'src/components/ProcessDetailModal.tsx'
+      - 'src/components/CancelamentoAdminTab.tsx'
+      - 'src/components/RefundAllocation.tsx'
+      - 'src/components/InstallmentMaintenanceView.tsx'
+      - 'src/App.tsx'
+      - 'src/types/index.ts'
+      - 'tests/maintenanceAdminSynchronization.test.tsx'
+      - '.github/workflows/verify-maintenance-admin.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  maintenance-admin-sync:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - name: Instalar dependências
+        run: npm install --no-audit --no-fund
+      - name: Conferir consistência e TypeScript
+        run: |
+          npm run check:consistency
+          npm run lint
+      - name: Executar testes de cálculos e sincronização financeira
+        run: |
+          npx tsx tests/maintenanceAdminSynchronization.test.tsx
+          npx tsx tests/installmentMaintenance.test.ts
+          npx tsx tests/refundInstallmentsAndOfficialBalance.test.tsx
+          npx tsx tests/officialCommentFirstIptuInstallment.test.ts
+          npx tsx tests/officialCommentSecondCostsInstallment.test.ts
+          npx tsx tests/importedDistratoSecondIptuInstallment.test.tsx
+      - name: Compilar aplicativo
+        run: npm run build
