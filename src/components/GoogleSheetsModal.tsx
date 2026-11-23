@@ -55,7 +55,7 @@ interface GoogleSheetsModalProps {
   onImportBackupTasks: (tasks:ProcessTask[]) => Promise<number>;
   onSafeSync: () => Promise<number>;
   onClearAllTasks: () => Promise<boolean>;
-  onRestoreMockTasks: () => void;
+
   sheetReadAllowed: boolean;
   sheetWriteAllowed: boolean;
 }
@@ -80,7 +80,7 @@ export const GoogleSheetsModal: React.FC<GoogleSheetsModalProps> = ({
   onStandardizeProcesses,
   onSafeSync,
   onClearAllTasks,
-  onRestoreMockTasks,
+
   sheetReadAllowed,
   sheetWriteAllowed,
 }) => {
@@ -732,18 +732,6 @@ export const GoogleSheetsModal: React.FC<GoogleSheetsModalProps> = ({
                   <Trash2 className="w-3.5 h-3.5" />
                   Limpar Dados e Começar do Zero (0)
                 </button>
-
-                {tasks.length === 0 && (
-                  <button
-                    type="button"
-                    disabled={currentUser.role !== 'Administrador'}
-                     onClick={() => {if(requireAdmin())onRestoreMockTasks();}}
-                    className="flex items-center gap-1.5 px-3.5 py-2 rounded-lg text-xs font-semibold bg-white hover:bg-slate-100 text-slate-700 border border-slate-300 shadow-2xs transition cursor-pointer"
-                  >
-                    <RotateCcw className="w-3.5 h-3.5" />
-                    Restaurar Dados de Demonstração
-                  </button>
-                )}
               </div>
             ) : (
               <div className="p-3 bg-white border border-rose-200 rounded-lg space-y-2">
