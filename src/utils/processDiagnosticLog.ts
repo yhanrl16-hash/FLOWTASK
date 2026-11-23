@@ -7,6 +7,9 @@ import {calculateDistratoTotals,formatBRL} from './processCalculations';
 import {resolvePaymentAllocations} from './paymentAllocations';
 import {getGeneratedCommentsForTask} from './processCommentGenerator';
 import {finalCommentText} from './finalCommentText';
+import {captureProcessDiagnosticConfiguration} from './processDiagnosticConfig';
+import {renderProcessTabDiagnostics,PROCESS_DIAGNOSTIC_TABS,isProcessDiagnosticTab} from './processDiagnosticTabs';
+import type {ProcessDiagnosticConfigurationSnapshot,ProcessDiagnosticTabId} from './processDiagnosticTabs';
 
 /** Um instantâneo de diagnóstico, somente leitura e por usuário autorizado.
  * Não reinterpreta fórmulas nem persiste o conteúdo exportado.
@@ -45,7 +48,7 @@ function walk(value:unknown,path:string,out:string[],depth=0){
 function row(label:string,amount:number,source:string,consumer:string){
  return label+': '+money(amount)+'\n  Origem: '+source+'\n  Destino: '+consumer;
 }
-export function buildProcessDiagnosticLog(task:ProcessTask,stages:readonly Stage[]=[],issuedAt=new Date()):string{
+export function buildProcessDiagnosticLog(task:ProcessTask,stages:readonly Stage[]=[],issuedAt=new Date(),config?:ProcessDiagnosticConfigurationSnapshot):string{
  const snapshot:ProcessTask=JSON.parse(JSON.stringify(task));
  const raw:string[]=[];
  walk(snapshot,'ProcessTask',raw);
@@ -209,7 +212,11 @@ export function buildProcessDiagnosticLog(task:ProcessTask,stages:readonly Stage
  '========== 5. ALERTAS DE CONFERÊNCIA (NÃO ALTERAM DADOS) ==========',
  ...(caveats.length?caveats:['Nenhuma divergência detectada pelas verificações disponíveis. Isso não comprova que todos os valores estejam corretos.']),
  '',
- '========== 6. TODOS OS CAMPOS PERSISTIDOS POR CAMINHO ==========',
+ '========== 6. REVISÃO TÉCNICA POR ABA E CONFIGURAÇÃO VIGENTE ==========',
+ renderProcessTabDiagnostics(snapshot,stages,config),
+ '',
+ '========== 7. TODOS OS CAMPOS PERSISTIDOS POR CAMINHO ==========',
+
  ...raw,
  '',
  'FIM DO LOG. Diferenças devem ser investigadas com os dados de origem e os contratos vigentes antes de qualquer correção.'
@@ -221,12 +228,60 @@ export function buildProcessDiagnosticLog(task:ProcessTask,stages:readonly Stage
    'Falha ao avaliar os valores derivados: '+(error instanceof Error?error.message:String(error)),
    'Os dados abaixo permanecem intactos. Não presumir resultado numérico enquanto existir essa falha.',
    'Este arquivo contém dados pessoais/financeiros. Compartilhamento restrito e conforme LGPD.',
+   'ABA COM ERRO: a avaliação das regras financeiras não foi concluída; as informações originais ainda podem ser conferidas por aba.',
+   ...PROCESS_DIAGNOSTIC_TABS.map(tab=>'ABA '+tab.label+' ['+tab.id+']: cálculo indisponível; validar dados salvos e configurações da fonte '+tab.source+'.'),
    '========== TODOS OS CAMPOS PERSISTIDOS POR CAMINHO ==========',
+
    ...raw);
  }
 }
+/** Exportação técnica por aba sem nomes/documentos/comentários ou campos
+ * textuais particulares; adequada para anexar a um issue de desenvolvimento.
+ * Não substitui o log completo, que requer tratamento confidencial.
+ */
+export function buildEditorProcessDiagnosticLog(
+ task:ProcessTask,stages:readonly Stage[]=[],issuedAt=new Date(),
+ config?:ProcessDiagnosticConfigurationSnapshot,tab?:ProcessDiagnosticTabId
+):string{
+ const selected=tab&&isProcessDiagnosticTab(tab)?tab:undefined;
+ let body:string;
+ try{body=renderProcessTabDiagnostics(task,stages,config,selected);}
+ catch(error){
+  body='[FALHA DE AVALIAÇÃO] A composição financeira não pôde ser concluída. '+(error instanceof Error?error.name:'Erro desconhecido')+
+   '. Verifique os campos e as regras; não inferir valores ausentes.\n'+
+   PROCESS_DIAGNOSTIC_TABS.filter(item=>!selected||item.id===selected).map(item=>
+    'ABA '+item.label+': revisar '+item.source).join('\n');
+ }
+ return lines(
+  'FLOWTASK — DIAGNÓSTICO TÉCNICO POR ABA PARA EDITOR DE CÓDIGO',
+  'Emissão: '+stamp(issuedAt),
+  'Referência: '+task.processNumber.replace(/[^A-Za-z0-9_-]/g,'').slice(0,60),
+  'Aba: '+(selected||'TODAS AS ABAS'),
+  'Omitidos: nomes, CPF/CNPJ, descrições, comentários, conteúdo de anexos, caminhos e credenciais pessoais.',
+  'Fonte: snapshot disponível na tela, não confirmação independente de persistência no Firestore.',
+  'Configuração: parâmetros capturados no navegador, não necessariamente iguais aos de outros dispositivos.',
+  'OBJETIVO PARA O EDITOR: comparar para cada aba os valores, fontes e fórmulas com as configurações vigentes; identificar a CAUSA do erro no código e aplicar correção genérica com testes de regressão para todos os processos compatíveis.',
+  'RESTRIÇÕES: não adaptar números a este processo, não sobrescrever o CSV original, não inventar IPTU ou competência fiscal, não alterar pagamentos, regras Firestore ou registros históricos sem autorização.',
+  'RESULTADO ESPERADO: correção reutilizável, referência ao arquivo/função, testes e confirmação separada de TypeScript, build, CI e publicação.',
+  '',
+  body,
+  'FIM DO LOG TÉCNICO — nenhuma alteração foi executada na geração.'
+ );
+}
+export function downloadProcessTechnicalLog(task:ProcessTask,stages:readonly Stage[]=[],tab?:string):void{
+ const chosen=tab&&isProcessDiagnosticTab(tab)?tab:undefined;
+ const text=buildEditorProcessDiagnosticLog(task,stages,new Date(),captureProcessDiagnosticConfiguration(),chosen);
+ const blob=new Blob(['\uFEFF',text],{type:'text/plain;charset=utf-8'});
+ const url=URL.createObjectURL(blob);
+ const anchor=document.createElement('a');
+ anchor.href=url;
+ anchor.download='FLOWTASK_LOG_TECNICO_'+(task.processNumber||task.id).replace(/[^A-Za-z0-9_-]/g,'_')+
+  '_'+(chosen||'todas_abas')+'_'+new Date().toISOString().slice(0,10)+'.txt';
+ try{document.body.appendChild(anchor);anchor.click();}
+ finally{anchor.remove();URL.revokeObjectURL(url);}
+}
 export function downloadProcessDiagnosticLog(task:ProcessTask,stages:readonly Stage[]=[]):void{
- const text=buildProcessDiagnosticLog(task,stages);
+ const text=buildProcessDiagnosticLog(task,stages,new Date(),captureProcessDiagnosticConfiguration());
  const blob=new Blob(['\uFEFF',text],{type:'text/plain;charset=utf-8'});
  const url=URL.createObjectURL(blob);
  const anchor=document.createElement('a');
