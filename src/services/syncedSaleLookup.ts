@@ -69,15 +69,9 @@ export function mapSyncedSale(row:CadastroVenda,source:SyncedSaleMatch['source']
    ') e o cadastro da obra '+work+' ('+linkedWork.company+
    '). Confira as configurações antes de preencher o processo.');
  const company=linkedWork&&importedCompany?importedCompany:'';
+ // Preservar exatamente o loteamento fornecido pela planilha; não
+ // sobrescrevê-lo por nome de outra fonte sem a conferência do operador.
  const lot=getField(fields,'Loteamento');
- if(lot&&linkedWork?.loteamento){
-  const configured=linkedWork.loteamento;
-  const catalog=companyKey(lot).replace(/^(LOTEAMENTO|LOT\.)\s+/,'');
-  const official=companyKey(configured).replace(/^(LOTEAMENTO|LOT\.)\s+/,'');
-  // Nomes ligeiramente diferentes são mantidos no dado original para a
-  // auditoria; não ocultar a origem substituindo pelo nome do catálogo.
-  if(catalog!==official){/* preservar original: a auditoria verifica lotes reconhecidos */}
- }
  return {
   source,fields,sale:getField(fields,'Venda','Chave')||requestedSale,
   work:work,
