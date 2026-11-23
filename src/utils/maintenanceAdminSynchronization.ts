@@ -1,4 +1,4 @@
-import type {AdministrativeCancellationData,InstallmentMaintenanceData,ProcessTask} from '../types';
+import type {AdministrativeCancellationData,DistratoScreenData,SettlementAgreementData,InstallmentMaintenanceData,ProcessTask} from '../types';
 import {simulateInstallmentMaintenance} from './installmentMaintenance';
 import {resolvePaymentAllocations,updatePaymentAllocation} from './paymentAllocations';
 
@@ -23,8 +23,8 @@ export type MaintenanceFinancialAllocation={
  * para que seu próprio armazenamento não invalide a confirmação de origem. */
 export function maintenanceFinanceFingerprint(source:{
  category?:ProcessTask['category'];
- distratoData?:ProcessTask['distratoData'];
- agreementData?:ProcessTask['agreementData'];
+ distratoData?:Partial<DistratoScreenData>;
+ agreementData?:Partial<SettlementAgreementData>;
  adminCancellationData?:Partial<AdministrativeCancellationData>;
 }):string{
  const admin=source.adminCancellationData||{};
@@ -87,8 +87,8 @@ export function getMaintenanceFinancialParts(data:InstallmentMaintenanceData){
 }
 export function resolveMaintenanceFinancialAllocation(source:{
  category?:ProcessTask['category'];
- distratoData?:ProcessTask['distratoData'];
- agreementData?:ProcessTask['agreementData'];
+ distratoData?:Partial<DistratoScreenData>;
+ agreementData?:Partial<SettlementAgreementData>;
  adminCancellationData?:Partial<AdministrativeCancellationData>;
  installmentMaintenance?:InstallmentMaintenanceData;
 }):MaintenanceFinancialAllocation|undefined{
