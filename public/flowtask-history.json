@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
   "repository": "yhanrl16-hash/FLOWTASK",
-  "generatedAt": "2026-11-23T09:45:52.566Z",
+  "generatedAt": "2026-11-23T09:47:18.708Z",
   "coverage": {
     "commitsComplete": true,
     "pullRequestsComplete": true,
@@ -10,6 +10,32 @@
     "note": "Commits presentes nas refs acessíveis; PRs abertos, fechados e mesclados. Merge/commit não comprova deploy."
   },
   "commits": [
+    {
+      "sha": "ba46c0e086803b347333018371fe74c7b0c72ea2",
+      "subject": "test(history): emit compact coverage manifest for audit and verification",
+      "author": "yhanrl16-hash",
+      "authoredAt": "2026-11-23T09:47:06.000Z",
+      "committer": "yhanrl16-hash",
+      "committedAt": "2026-11-23T09:47:06.000Z",
+      "parents": [
+        "28b85c8afb1dbbc537e6a3a1e994c91b61fe9569"
+      ],
+      "prNumber": null,
+      "url": "https://github.com/yhanrl16-hash/FLOWTASK/commit/ba46c0e086803b347333018371fe74c7b0c72ea2"
+    },
+    {
+      "sha": "28b85c8afb1dbbc537e6a3a1e994c91b61fe9569",
+      "subject": "chore(history): atualizar PRs e commits a partir do GitHub [skip ci]",
+      "author": "github-actions[bot]",
+      "authoredAt": "2026-11-23T09:45:52.000Z",
+      "committer": "github-actions[bot]",
+      "committedAt": "2026-11-23T09:45:52.000Z",
+      "parents": [
+        "1709e1c562caf1fe3e19695da2bf0accdd8b5cb5"
+      ],
+      "prNumber": null,
+      "url": "https://github.com/yhanrl16-hash/FLOWTASK/commit/28b85c8afb1dbbc537e6a3a1e994c91b61fe9569"
+    },
     {
       "sha": "1709e1c562caf1fe3e19695da2bf0accdd8b5cb5",
       "subject": "ci(history): continuously backfill full PR metadata and Git history",
