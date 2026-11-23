@@ -123,7 +123,7 @@ export async function generate({requireGithub=false}={}){
    newestPrNumber:source.pullRequests[0]?.number||null
   };
   const path=resolve(STATUS_OUTPUT);
-  const data=JSON.stringify(values,null,2)+'\\n';
+  const data=JSON.stringify(values,null,2)+'\n';
   if(!existsSync(path)||readFileSync(path,'utf8')!==data){
    mkdirSync(dirname(path),{recursive:true});writeFileSync(path,data,'utf8');
   }
