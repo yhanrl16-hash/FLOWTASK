@@ -1251,7 +1251,8 @@ export const ProcessDetailModal: React.FC<ProcessDetailModalProps> = ({
         <ConferenceWorkClock key={task.id+':'+task.currentStageId+':'+(task.currentStageStartedAt||'')}
           processId={task.id} stageId={task.currentStageId}
           stageStartedAt={task.currentStageStartedAt} stage={currentStage}
-          userId={currentUser.id} activeTab={visibleTab} coveredByModal={clockCoveredByModal}/>
+          userId={currentUser.id} activeTab={visibleTab} coveredByModal={clockCoveredByModal}
+          workAllowed={canEditAdmin}/>
 
         {/* O painel vive fora das condições de aba: o MESMO controle
             de 48 horas está visível em toda a consulta do processo. */}
