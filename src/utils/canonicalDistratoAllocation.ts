@@ -34,6 +34,11 @@ export function canonicalDistratoAllocation(
   const base=paid-retained;
   const iptu=cents(d.outstandingIptuAmount!);
   const costs=cents(d.outstandingSaleCostsAmount!);
+  // Sem nenhum encargo discriminado na tela de origem, os lançamentos
+  // posteriores do Cancelamento ADM continuam participando do cálculo.
+  // A existência de um saldo fechado em zero encargos não pode apagar
+  // custas cadastradas na área administrativa ou na Simulação.
+  if(iptu===0&&costs===0)return undefined;
   const final=base-iptu-costs;
   if(base<0||final<0||final!==cents(d.totalToReceive!))return undefined;
   return {base:base/100,iptu:iptu/100,costs:costs/100,provisioned:final/100};
