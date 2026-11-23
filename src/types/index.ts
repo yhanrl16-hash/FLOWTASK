@@ -392,6 +392,8 @@ export interface AdditionalRevenue {
 export interface ImportedFinancialSnapshot {distrato?:number;costs?:number;provisioned?:number;provisionedStatus?:string;basis:string;}
 
 export interface AdministrativeCancellationData {
+  /** Espelho auditável da Manutenção. Não confirma débito tributário nem altera lançamentos de origem. */
+  maintenanceFinancialAllocation?:import('../utils/maintenanceAdminSynchronization').MaintenanceFinancialAllocation;
   /** Valores do CSV preservados até alteração explícita dos campos financeiros. */
   importedFinancials?:ImportedFinancialSnapshot;
   /** Valor original do extrato para o mesmo período: comparação informativa. */
