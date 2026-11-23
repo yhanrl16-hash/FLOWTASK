@@ -5,6 +5,7 @@ import {buildFinancialSummary,FinancialSummarySource,FINANCIAL_SUMMARY_RULES} fr
 import {auditRefundOrigin} from '../utils/financialSourceReconciliation';
 import {buildRefundInstallmentBreakdown} from '../utils/refundInstallmentsSchedule';
 import {confirmedImportedDistratoAllocation} from '../utils/confirmedImportedDistratoAllocation';
+import {resolveMaintenanceFinancialAllocation} from '../utils/maintenanceAdminSynchronization';
 import {formatBRL} from '../utils/processCalculations';
 import {NewBadge} from './NewBadge';
 import {refundCostAlert} from '../utils/refundCostAlert';
@@ -83,7 +84,8 @@ export function FinancialSummary({source,paymentAllocations,onPaymentAllocations
  const iptuStatus=administrativeChargeSummary(source.adminCancellationData||{});
  const allocations=resolvePaymentAllocations({...source,paymentAllocations:paymentAllocations??source.paymentAllocations});
  const imported=summary.importedFinancials;
- const verifiedImported=confirmedImportedDistratoAllocation(source);
+ const maintenanceLinked=resolveMaintenanceFinancialAllocation(source);
+ const verifiedImported=maintenanceLinked?undefined:confirmedImportedDistratoAllocation(source);
  // O CSV pode conter a quantidade real quando o cadastro ADM continua em 0.
  // Nunca supor quantidade a partir do valor da restituição.
  const importedCountText=(source.customFields?.['Nº DE PARCELAS']||'').trim();

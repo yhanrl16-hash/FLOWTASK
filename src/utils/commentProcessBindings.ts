@@ -1,6 +1,7 @@
 import type {ProcessTask} from '../types';
 import {buildFinancialSummary} from './financialSummary';
 import {confirmedDistratoCommentValues} from './distratoCommentValues';
+import {resolveMaintenanceFinancialAllocation} from './maintenanceAdminSynchronization';
 import {resolvePaymentAllocations} from './paymentAllocations';
 import {integerExtenso} from './commentInstallments';
 import {simulateInstallmentMaintenance} from './installmentMaintenance';
@@ -37,6 +38,10 @@ const relevantSummary=(task:ProcessTask):boolean=>task.category==='Acordo Juríd
  * valor de pagamento isolado que contradiga o saldo do processo.
  */
 export function canonicalCommentRefund(task:ProcessTask):number|undefined{
+ const linked=resolveMaintenanceFinancialAllocation(task);
+ // A Manutenção confirmada controla o planejamento do saldo; a Tela de
+ // Distrato preserva o histórico contratual, sem substituir esse plano.
+ if(linked)return linked.refundCents/100;
  const verified=confirmedDistratoCommentValues(task);
  if(verified)return verified.provisioned;
  if(relevantSummary(task)){
@@ -118,7 +123,7 @@ export function commentFinancialDiscrepancies(task:ProcessTask):string[]{
  if(validMoney(paymentAmount)&&asCents(paymentAmount)!==asCents(amount))
   issues.push('Pagamento registrado: R$ '+brl(paymentAmount)+'; restituição calculada no Resumo: R$ '+brl(amount)+'. O comentário utiliza o valor do Resumo.');
  const summary=buildFinancialSummary(task);
- const verified=confirmedDistratoCommentValues(task);
+ const verified=resolveMaintenanceFinancialAllocation(task)?undefined:confirmedDistratoCommentValues(task);
  if(verified){
   const cents=(value:number)=>Math.round(value*100);
   const bookedIptu=summary.allocationRows.find(row=>row.number===1)?.amount??0;
