@@ -6,3 +6,6 @@ coverage/
 *.log
 .env*
 !.env.example
+
+# Catálogo privado gerado no CI; nunca distribuir pelo frontend.
+.history-build/
