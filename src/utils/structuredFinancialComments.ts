@@ -127,8 +127,7 @@ export function buildStructuredComment(input:{
  if(keys.includes('paymentDate')&&values.paymentDate?.trim()){
   const formatted=cleanDate(values.paymentDate);
   if(formatted)values.paymentDate=formatted;
-  else if(!/^\\d{2}\\/\\d{2}\\/\\d{4}$/.test(values.paymentDate))
-   issues.push('Data de pagamento inválida: informe uma data no calendário.');
+  else issues.push('Data de pagamento inválida: informe uma data no calendário.');
  }
  const result=renderFinancialComment(template,values);
  return {text:result.text,fields:values,missing:result.missing,issues};
