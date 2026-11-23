@@ -16,7 +16,8 @@ assert.equal(assigned.length,rules.length,'Todos os 10 critérios continuam inco
 assert.deepEqual([...new Set(assigned)].sort(),rules.map(rule=>rule.id).sort(),
   'Cada critério aparece em um único documento, sem duplicação');
 assert.ok(!REVIEW_RULE_IDS_BY_DOCUMENT['doc-13'],'CAPYS permanece na última etapa');
-assert.deepEqual(reviewRulesForDocument('doc-2',rules).map(rule=>rule.id),['conf-7','conf-8']);
+assert.deepEqual(reviewRulesForDocument('doc-2',rules).map(rule=>rule.id),['conf-7','conf-8','conf-10'],
+ 'Regra de parcelas do checklist extinto permanece junto da Tela do Distrato');
 assert.deepEqual(reviewRulesForDocument('doc-3',rules).map(rule=>rule.id),['conf-1','conf-9']);
 assert.equal(reviewRulesForDocument('doc-6',rules).length,0);
 assert.equal(reviewRulesForDocument('doc-5',rules.filter(rule=>rule.ruleCategory!=='vistoria')).length,0);
