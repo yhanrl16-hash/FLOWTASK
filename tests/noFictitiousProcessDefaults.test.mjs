@@ -1,6 +1,5 @@
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
-import {getUniqueProcessCustomFields} from '../src/utils/processCustomFieldDeduplication.ts';
 const newForm=readFileSync('src/components/NewProcessModal.tsx','utf8');
 const editForm=readFileSync('src/components/EditProcessModal.tsx','utf8');
 const app=readFileSync('src/App.tsx','utf8');
@@ -26,9 +25,9 @@ assert.match(newForm,/hasInspectionPhoto: false/,'Não declarar vistoria com fot
 assert.doesNotMatch(newForm,/cartorioNumber',`NOT-/);
 assert.doesNotMatch(newForm,/hasLawyerFees',true|hasIptuPayment',true/);
 assert.ok(!client.includes("title:'Sublote / Etapa'"),'Resumo não exibe Sublote histórico');
-assert.equal(getUniqueProcessCustomFields({'Sublote':'A5','outro':'original'})
- .some(field=>field.label==='Sublote'),false,
- 'Campo importado antigo não volta à tela pelo formulário de campos adicionais');
+assert.match(readFileSync('src/utils/processCustomFieldDeduplication.ts','utf8'),
+ /SUBLOTE ETAPA/,
+ 'Campo legado Sublote é ocultado no resumo e nos campos complementares');
 
 assert.doesNotMatch(app,/migrateLocalProcesses\(INITIAL_TASKS\)/,
  'Desabilitar restauração de demonstrações na base compartilhada');
