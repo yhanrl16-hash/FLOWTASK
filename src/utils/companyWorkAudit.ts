@@ -105,7 +105,7 @@ export function auditCompanyWorkProcesses(
  * incompatível. Legados antigos não são corrigidos por edição de outro campo.
  */
 export function invalidNewCompanyWorkLink(
- draft:Pick<ProcessTask,'enterprise'|'companySpe'|'loteamento'>,
+ draft:Pick<ProcessTask,'enterprise'|'companySpe'|'loteamento'> & Partial<Pick<ProcessTask,'customFields'>>, 
  previous?:Pick<ProcessTask,'enterprise'|'companySpe'|'loteamento'>,
  works:readonly CompanyWork[]=getCompanyWorks(),
 ):string|null{
