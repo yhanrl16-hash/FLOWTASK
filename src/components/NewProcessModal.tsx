@@ -398,7 +398,8 @@ export const NewProcessModal: React.FC<NewProcessModalProps> = ({
     const retentionIssue=validateRetentionBreakdown(retentionPct,retentionEntries);
     if(retentionIssue){setFormError(retentionIssue);return;}
     if(duplicateCandidates.length){setFormError(formatDuplicateProcessMessage(duplicateCandidates[0]));return;}
-    const companyError=invalidNewCompanyWorkLink({enterprise:enterprise||lookupWork,companySpe,loteamento});
+    const companyError=invalidNewCompanyWorkLink({enterprise:enterprise||lookupWork,companySpe,loteamento,
+      customFields:{...(lookupConfirmed?registry||{}:{}),...customValues,Obra:lookupWork||enterprise}});
     if(companyError){setFormError(companyError);return;}
     // O número é gerado automaticamente. Dados cadastrais incompletos não impedem
     // o registro; proteções de duplicidade, integridade financeira e acesso permanecem.
