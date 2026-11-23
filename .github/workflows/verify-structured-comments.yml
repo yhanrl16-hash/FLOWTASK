@@ -1,0 +1,41 @@
+name: Validar modelos de comentários por campos
+
+on:
+  pull_request:
+    paths:
+      - 'src/components/CommentGeneratorView.tsx'
+      - 'src/components/StructuredFinancialCommentGenerator.tsx'
+      - 'src/utils/structuredFinancialComments.ts'
+      - 'src/utils/financialCommentTemplates.ts'
+      - 'src/utils/generatorCommentCatalog.ts'
+      - 'tests/structuredFinancialCommentGenerator.test.tsx'
+      - '.github/workflows/verify-structured-comments.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  structured-comment-models:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Obter código
+        uses: actions/checkout@v4
+      - name: Configurar Node.js 24
+        uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - name: Instalar dependências
+        run: npm install --no-audit --no-fund
+      - name: Verificar consistência e TypeScript
+        run: |
+          npm run check:consistency
+          npm run lint
+      - name: Validar modelos RTF, campos, parcela e independência do processo
+        run: |
+          npx tsx tests/structuredFinancialCommentGenerator.test.tsx
+          npx tsx tests/reactiveFinancialComments.test.ts
+          npx tsx tests/commentSingleProcessSource.test.tsx
+          node tests/commentGeneratorManualOverrides.test.mjs
+      - name: Compilar aplicação
+        run: npm run build
