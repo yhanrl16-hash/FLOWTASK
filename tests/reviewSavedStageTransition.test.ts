@@ -73,10 +73,59 @@ const reopenedConference:AdminConferenceData={
 };
 const reopened:ProcessTask={...updated,adminCancellationData:{...updated.adminCancellationData!,conferenceData:reopenedConference}};
 assert.equal(preserveSavedReviewPendingStateOnStageChange(reopened)
- .pendings.find(p=>p.id==='review-pending:doc:doc-1')?.status,'pendente',
- 'Reabertura explicitamente salva não é concluída por engano');
+ .pendings.find(p=>p.id==='review-pending:doc:doc-1')?.status,'concluida',
+ 'Trocar etapa não aplica reabertura do checklist sobre pendência já concluída');
 const savedReopened=synchronizeReviewPendings(reopened,reopenedConference,now);
-assert.equal(savedReopened.find(p=>p.id==='review-pending:doc:doc-1')?.status,'pendente');
+assert.equal(savedReopened.find(p=>p.id==='review-pending:doc:doc-1')?.status,'pendente',
+ 'Salvar Revisão explicitamente é a operação que autoriza reabrir');
+const movedAfterReopen=preserveSavedReviewPendingStateOnStageChange({
+ ...reopened,pendings:savedReopened,
+});
+assert.equal(movedAfterReopen.pendings.find(p=>p.id==='review-pending:doc:doc-1')?.status,'pendente',
+ 'Trocar etapa também não encerra uma reabertura já salva');
+
+// Múltiplas movimentações não devem recriar pendências terminadas mesmo que
+// um checklist antigo ou outra sessão ainda tenha indicadores divergentes.
+const terminalEntries=[
+ item('review-pending:doc:doc-1','concluida',now),
+ item('review-pending:doc:doc-3','cancelada'),
+ item('review-pending:doc:doc-13','concluida',now),
+ item('review-pending:rule:conf-1','concluida',now),
+];
+const staleConference:AdminConferenceData={
+ ...conference,
+ documents:conference.documents.map(doc=>({...doc,checked:false,notApplicable:false})),
+ rules:conference.rules.map(rule=>({...rule,checked:false,notApplicable:false})),
+ reopenedPendingIds:terminalEntries.map(p=>p.id),
+ resolvedPendingIds:[],
+};
+const completedTask={...task,
+ adminCancellationData:{...task.adminCancellationData!,conferenceData:staleConference},
+ pendings:[manual,...terminalEntries],
+};
+const beforeTransition=structuredClone(completedTask);
+const firstTransition=preserveSavedReviewPendingStateOnStageChange({
+ ...completedTask,currentStageId:'em-pagamento',
+});
+const secondTransition=preserveSavedReviewPendingStateOnStageChange({
+ ...firstTransition,currentStageId:'arquivo',
+});
+assert.deepEqual(firstTransition.pendings,completedTask.pendings,
+ 'Não voltar status de revisão encerrada ao alterar a etapa');
+assert.deepEqual(secondTransition.pendings,completedTask.pendings,
+ 'Alterações sucessivas não materializam ou reabrem itens');
+assert.deepEqual(completedTask,beforeTransition,'Não modificar o estado de origem');
+assert.ok(firstTransition.pendings.every(p=>p.id!=='review-pending:doc:doc-2'),
+ 'Nenhuma pendência ausente é recriada pela troca de etapa');
+for(const category of ['Distrato Unilateral','Distrato Bilateral'] as const){
+ const selected={...completedTask,category};
+ assert.deepEqual(preserveSavedReviewPendingStateOnStageChange(selected).pendings,
+  selected.pendings,'Não reabrir pendências encerradas para '+category);
+}
+assert.deepEqual(preserveSavedReviewPendingStateOnStageChange({
+ ...completedTask,adminCancellationData:undefined,
+}).pendings,completedTask.pendings,
+ 'A ausência de checklist não pode resetar pendências que já foram concluídas');
 
 // Regressões de fluxo: ADM não usa o checklist do próprio draft;
 // após confirmação, Revisão limpa apenas seu escopo de sessão.
