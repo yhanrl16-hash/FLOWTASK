@@ -200,23 +200,23 @@ export const NewProcessModal: React.FC<NewProcessModalProps> = ({
   const [iptuWithheldAmount, setIptuWithheldAmount] = useSessionDraftState<number>(currentUser.id,draftScope,'iptuWithheldAmount',0);
   const [iptuPeriod, setIptuPeriod] = useSessionDraftState<string>(currentUser.id,draftScope,'iptuPeriod','');
   const [hasConstruction, setHasConstruction] = useSessionDraftState<boolean>(currentUser.id,draftScope,'hasConstruction',false);
-  const [hasIptuPayment, setHasIptuPayment] = useSessionDraftState<boolean>(currentUser.id,draftScope,'hasIptuPayment',true);
+  const [hasIptuPayment, setHasIptuPayment] = useSessionDraftState<boolean>(currentUser.id,draftScope,'hasIptuPayment',false);
   const [iptuPaymentAmount, setIptuPaymentAmount] = useSessionDraftState<number>(currentUser.id,draftScope,'iptuPaymentAmount',0);
   const [iptuPaymentPeriod, setIptuPaymentPeriod] = useSessionDraftState<string>(currentUser.id,draftScope,'iptuPaymentPeriod','');
   const [terminationReason, setTerminationReason] = useSessionDraftState<string>(currentUser.id,draftScope,'terminationReason',
-    'Cancelamento sob Acordo Judicial'
+    ''
   );
-  const [installmentsCount, setInstallmentsCount] = useSessionDraftState<number>(currentUser.id,draftScope,'installmentsCount',6);
+  const [installmentsCount, setInstallmentsCount] = useSessionDraftState<number>(currentUser.id,draftScope,'installmentsCount',0);
   const [firstDueDate, setFirstDueDate] = useSessionDraftState<string>(currentUser.id,draftScope,'firstDueDate',
-    new Date(Date.now() + 15 * 24 * 3600 * 1000).toISOString().split('T')[0]
+    ''
   );
 
   // Advogado
-  const [hasLawyerFees, setHasLawyerFees] = useSessionDraftState<boolean>(currentUser.id,draftScope,'hasLawyerFees',true);
+  const [hasLawyerFees, setHasLawyerFees] = useSessionDraftState<boolean>(currentUser.id,draftScope,'hasLawyerFees',false);
   const [lawyerFeesAmount, setLawyerFeesAmount] = useSessionDraftState<number>(currentUser.id,draftScope,'lawyerFeesAmount',0);
-  const [lawyerInstallmentsCount, setLawyerInstallmentsCount] = useSessionDraftState<number>(currentUser.id,draftScope,'lawyerInstallmentsCount',4);
+  const [lawyerInstallmentsCount, setLawyerInstallmentsCount] = useSessionDraftState<number>(currentUser.id,draftScope,'lawyerInstallmentsCount',0);
   const [lawyerFirstDueDate, setLawyerFirstDueDate] = useSessionDraftState<string>(currentUser.id,draftScope,'lawyerFirstDueDate',
-    new Date(Date.now() + 15 * 24 * 3600 * 1000).toISOString().split('T')[0]
+    ''
   );
 
   // Aditivo e Indenização
@@ -231,32 +231,26 @@ export const NewProcessModal: React.FC<NewProcessModalProps> = ({
 
   // Cálculos do Acordo
   const netAgreementToReceive = Math.max(0, agreementAmount - iptuWithheldAmount);
-  const applicantSchedule = calculateInstallmentsSchedule(
-    netAgreementToReceive,
-    installmentsCount,
-    firstDueDate,
-    'Requerente'
-  );
-  const lawyerSchedule = calculateInstallmentsSchedule(
-    hasLawyerFees ? lawyerFeesAmount : 0,
-    lawyerInstallmentsCount,
-    lawyerFirstDueDate,
-    'Advogado'
-  );
+  const applicantSchedule = firstDueDate&&installmentsCount>0?calculateInstallmentsSchedule(
+    netAgreementToReceive,installmentsCount,firstDueDate,'Requerente'
+  ):{baseInstallmentAmount:0,lastInstallmentAmount:0,schedule:[]};
+  const lawyerSchedule = hasLawyerFees&&lawyerFirstDueDate&&lawyerInstallmentsCount>0
+   ?calculateInstallmentsSchedule(lawyerFeesAmount,lawyerInstallmentsCount,lawyerFirstDueDate,'Advogado')
+   :{baseInstallmentAmount:0,lastInstallmentAmount:0,schedule:[]};
 
   // ==========================================
   // ESTADOS DO CANCELAMENTO ADMINISTRATIVO (Vistoria / Cartório)
   // ==========================================
   const [photoDate, setPhotoDate] = useSessionDraftState<string>(currentUser.id,draftScope,'photoDate',
-    new Date().toISOString().split('T')[0]
+    ''
   );
   const [defaultingSinceDate, setDefaultingSinceDate] = useSessionDraftState<string>(currentUser.id,draftScope,'defaultingSinceDate','');
   const [inspectionNotes, setInspectionNotes] = useSessionDraftState<string>(currentUser.id,draftScope,'inspectionNotes','');
-  const [hadCartorio, setHadCartorio] = useSessionDraftState<boolean>(currentUser.id,draftScope,'hadCartorio',true);
+  const [hadCartorio, setHadCartorio] = useSessionDraftState<boolean>(currentUser.id,draftScope,'hadCartorio',false);
   const [cartorioName, setCartorioName] = useSessionDraftState<string>(currentUser.id,draftScope,'cartorioName','');
-  const [cartorioNumber, setCartorioNumber] = useSessionDraftState<string>(currentUser.id,draftScope,'cartorioNumber',`NOT-${processNumber}`);
+  const [cartorioNumber, setCartorioNumber] = useSessionDraftState<string>(currentUser.id,draftScope,'cartorioNumber','');
   const [cartorioSentDate, setCartorioSentDate] = useSessionDraftState<string>(currentUser.id,draftScope,'cartorioSentDate',
-    new Date().toISOString().split('T')[0]
+    ''
   );
   const [cartorioReturnDate, setCartorioReturnDate] = useSessionDraftState<string>(currentUser.id,draftScope,'cartorioReturnDate','');
   const [cartorioStatus, setCartorioStatus] = useSessionDraftState<string>(currentUser.id,draftScope,'cartorioStatus','');
