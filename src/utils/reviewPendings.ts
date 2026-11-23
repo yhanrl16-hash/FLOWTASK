@@ -1,6 +1,6 @@
 import type {AdminConferenceData,PendingItem,ProcessTask} from '../types';
 import {synchronizeFolderPathPending} from './processFolderPathPending';
-import {INSPECTION_PHOTO_REQUIREMENT_ID,RETIRED_DISTRATO_CHECKLIST_ID,inspectionPhotoReviewSatisfied,visibleConferenceDocuments} from './reviewInspectionEvidence';
+import {INSPECTION_PHOTO_REQUIREMENT_ID,RETIRED_DISTRATO_CHECKLIST_ID,findRegisteredInspectionPhoto,visibleConferenceDocuments} from './reviewInspectionEvidence';
 
 /** Os IDs estáveis mantêm cada exigência de revisão ligada a uma só pendência. */
 const pendingId=(kind:'doc'|'rule'|'block'|'consultation',id:string)=>
@@ -22,7 +22,9 @@ export function getReviewRequirements(
     id:pendingId('doc',doc.id),
     description:'Revisão — Documento: '+doc.name,
     done:doc.id==='doc-14'
-      ?inspectionPhotoReviewSatisfied({documents:task.documents||[]},doc)&&!reopened.has(pendingId('doc',doc.id))
+      ?Boolean(findRegisteredInspectionPhoto({documents:task.documents||[]}))&&
+        !doc.notApplicable&&!reopened.has(pendingId('doc',doc.id))&&
+        (doc.checked||resolved.has(pendingId('doc',doc.id)))
       :isDone(pendingId('doc',doc.id),Boolean(doc.checked&&!doc.notApplicable)),
     waived:doc.id==='doc-14'?false:Boolean(doc.notApplicable),
     notes:doc.notes,
