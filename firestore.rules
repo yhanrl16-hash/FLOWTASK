@@ -104,6 +104,13 @@ service cloud.firestore {
     && request.resource.data.version.size() <= 32
     && request.resource.data.seenAt == request.time;
   }
+  // Histórico privado do repositório: somente contas FLOWTASK efetivamente autorizadas.
+  // Publicação é exclusiva do Firebase Admin SDK (CI); clientes não podem escrever,
+  // enumerar documentos nem alterar evidências do GitHub.
+  match /flowtaskGithubHistory/{documentId} {
+   allow get: if active();
+   allow list, create, update, delete: if false;
+  }
   match /flowtaskAccounts/{uid} {
    allow get: if verified() && (uid==request.auth.uid || admin() || (active() && resource.data.active==true && resource.data.departmentId==member().departmentId));
    allow list: if admin() || (active() && resource.data.active==true);
