@@ -252,18 +252,13 @@ export const EditProcessModal: React.FC<EditProcessModalProps> = ({
   );
 
   const netAgreementToReceive = Math.max(0, agreementAmount - iptuWithheldAmount);
-  const applicantSchedule = calculateInstallmentsSchedule(
-    netAgreementToReceive,
-    installmentsCount,
-    firstDueDate,
-    'Requerente'
-  );
-  const lawyerSchedule = calculateInstallmentsSchedule(
-    hasLawyerFees ? lawyerFeesAmount : 0,
-    lawyerInstallmentsCount,
-    lawyerFirstDueDate,
-    'Advogado'
-  );
+  // Sem data de vencimento informada, não inventar parcelas para hoje.
+  const applicantSchedule = firstDueDate&&installmentsCount>0
+   ?calculateInstallmentsSchedule(netAgreementToReceive,installmentsCount,firstDueDate,'Requerente')
+   :{baseInstallmentAmount:0,lastInstallmentAmount:0,schedule:[]};
+  const lawyerSchedule = hasLawyerFees&&lawyerFirstDueDate&&lawyerInstallmentsCount>0
+   ?calculateInstallmentsSchedule(lawyerFeesAmount,lawyerInstallmentsCount,lawyerFirstDueDate,'Advogado')
+   :{baseInstallmentAmount:0,lastInstallmentAmount:0,schedule:[]};
 
   // ==========================================
   // ESTADOS DO CANCELAMENTO ADMINISTRATIVO
