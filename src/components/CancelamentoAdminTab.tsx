@@ -2180,9 +2180,9 @@ export const CancelamentoAdminTab: React.FC<CancelamentoAdminTabProps> = ({
               <section className="sm:col-span-2 lg:col-span-3 space-y-3 rounded-xl border border-emerald-200 bg-emerald-50/40 p-4">
                 <h4 className="text-sm font-bold text-slate-800">Parcelas a descontar da restituição<NewBadge feature="refund-deductions-v1" label="Parcelas a descontar" /></h4>
                 <label className="block text-xs font-semibold">Valor a restituir antes das parcelas (R$)
-                  <input aria-label="Valor a restituir antes das parcelas" type="number" min="0" step="0.01" value={refundBaseAmount} disabled={!canEdit} onChange={e => setRefundBaseAmount(Math.max(0, Number(e.target.value) || 0))} className="mt-1 block w-full rounded border p-2" />
+                  <input aria-label="Valor a restituir antes das parcelas" type="number" min="0" step="0.01" value={canonicalDistrato?.base??refundBaseAmount} disabled={!canEdit} readOnly={Boolean(canonicalDistrato)} title={canonicalDistrato?'Base após retenção calculada na Tela de Distrato. Altere o Distrato para atualizar.':undefined} onChange={e => setRefundBaseAmount(Math.max(0, Number(e.target.value) || 0))} className="mt-1 block w-full rounded border p-2" />
                 </label>
-                <p className="text-xs text-slate-600">IPTU e custas são abatidos automaticamente; marque Já incluída no IPTU/custas quando a parcela apenas discrimina esses valores. O saldo final é calculado automaticamente. Parcela e vencimento são opcionais.</p>
+                <p className="text-xs text-slate-600">Quando a Tela de Distrato fecha em centavos, a base e os valores da 1ª parcela (IPTU), 2ª (custas) e 3ª (cliente) são calculados exclusivamente naquela origem, sem descontos duplicados. Se não houver fechamento válido, aplicam-se as regras administrativas e a conferência manual. Parcela e vencimento são opcionais.</p>
                 <div className="overflow-x-auto">
                   <table className="w-full text-xs">
                     <thead><tr><th className="p-2 text-left">Parcela</th><th className="p-2 text-left">Dt. de vencimento</th><th className="p-2 text-left">Valor (R$)</th><th className="p-2">Ações</th></tr></thead>
