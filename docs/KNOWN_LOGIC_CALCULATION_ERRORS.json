@@ -265,6 +265,29 @@
         255
       ],
       "safety": "Jamais expor histórico de repositório privado em assets públicos, frontend ou token de navegador; não presumir deploy, datas, escopo ou publicação Firestore."
+    },
+    {
+      "id": "LOGIC-014",
+      "domain": "financeiro",
+      "status": "correcao_proposta",
+      "symptom": "Em distrato importado, o quadro mostra só a parcela de custas e esconde a segunda parcela de IPTU registrada na Tela de Distrato; comentário usa provisionado do CSV mesmo quando o saldo da Tela de Distrato fecha matematicamente.",
+      "rootCause": "Quadro filtra alocação de IPTU administrativo zerada, sem consultar o fechamento da Tela de Distrato; renumera custos como primeira parcela. Gerador do comentário oficial privilegia o saldo importado independentemente de haver fechamento alternativo consistente.",
+      "expected": "Usar a discriminação da Tela de Distrato somente quando a base do CSV e o saldo do Distrato fecharem em centavos: 1ª custas, 2ª IPTU, última parcela saldo final. Preservar valores e IPTU histórico agregado do CSV, marcar diferenças, não criar novos lançamentos.",
+      "sources": [
+        "src/components/RefundAllocation.tsx",
+        "src/utils/confirmedImportedDistratoAllocation.ts",
+        "src/utils/officialProcessComment.ts",
+        "src/components/FinancialSummary.tsx"
+      ],
+      "tests": [
+        "tests/importedDistratoSecondIptuInstallment.test.tsx",
+        "tests/officialCommentFirstIptuInstallment.test.ts",
+        "tests/importedFinancialReview.test.tsx"
+      ],
+      "relatedPRs": [
+        256
+      ],
+      "safety": "Não confirmar automaticamente IPTU legado não discriminado; preservar valor importado, texto manual, cálculo da fonte, contagem de centavos, descontos e demais processos sem Distrato conciliado."
     }
   ]
 }
