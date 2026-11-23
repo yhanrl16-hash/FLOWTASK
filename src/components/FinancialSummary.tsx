@@ -6,6 +6,7 @@ import {auditRefundOrigin} from '../utils/financialSourceReconciliation';
 import {buildRefundInstallmentBreakdown} from '../utils/refundInstallmentsSchedule';
 import {confirmedImportedDistratoAllocation} from '../utils/confirmedImportedDistratoAllocation';
 import {resolveMaintenanceFinancialAllocation} from '../utils/maintenanceAdminSynchronization';
+import {canonicalDistratoAllocation} from '../utils/canonicalDistratoAllocation';
 import {formatBRL} from '../utils/processCalculations';
 import {NewBadge} from './NewBadge';
 import {refundCostAlert} from '../utils/refundCostAlert';
@@ -25,14 +26,19 @@ type PaymentCellProps = {
  allocations:PaymentAllocations;
  /** Só usar o valor calculado a partir de rubricas reais e registradas. */
  calculatedAmount?:number;
+ lockedAmount?:boolean;
  onChange?:(allocations:PaymentAllocations)=>void;
 };
-function PaymentCells({id,label,allocations,calculatedAmount,onChange}:PaymentCellProps){
+function PaymentCells({id,label,allocations,calculatedAmount,lockedAmount=false,onChange}:PaymentCellProps){
  const details:PaymentAllocationDetails=allocations[id]||{paymentDate:'',paymentProcessNumber:''};
  // Priorizar o valor realmente salvo; sem registro, exibir somente a alocação
  // positiva calculada pelos dados financeiros. Não usar números ilustrativos.
  const calculatedKnown=typeof calculatedAmount==='number'&&Number.isFinite(calculatedAmount)&&calculatedAmount>0;
- const displayedAmount=details.amount??(calculatedKnown?calculatedAmount:undefined);
+ const displayedAmount=lockedAmount?calculatedAmount:
+   details.amount??(calculatedKnown?calculatedAmount:undefined);
+ const aligned=(!lockedAmount||typeof details.amount==='number'&&
+   Math.round(details.amount*100)===Math.round((calculatedAmount??0)*100));
+ const scheduleConfirmed=details.scheduleConfirmed===true&&aligned;
  // Ao registrar/confirmar a programação, persistir a origem real exibida
  // no campo de valor, sem inventar montante nem alterar a restituição.
  const update=(change:Partial<PaymentAllocationDetails>)=>onChange?.(updatePaymentAllocation(
@@ -48,7 +54,7 @@ function PaymentCells({id,label,allocations,calculatedAmount,onChange}:PaymentCe
  return <>
   <td className="w-32 min-w-28 p-1.5">
    {onChange
-    ? <input data-collab-field={`paymentAllocations.${id}.amount`} aria-label={`Valor previsto de ${label} em reais`} type="number" min="0" step="0.01" value={displayedAmount??''} placeholder="Não informado" onChange={e=>update({amount:e.target.value===''?undefined:Number(e.target.value)})} className={inputClass}/>
+    ? <input data-collab-field={`paymentAllocations.${id}.amount`} aria-label={`Valor previsto de ${label} em reais`} type="number" min="0" step="0.01" value={displayedAmount??''} placeholder="Não informado" readOnly={lockedAmount} title={lockedAmount?'Valor calculado e vinculado à Tela de Distrato. Altere na origem.':undefined} onChange={e=>update({amount:e.target.value===''?undefined:Number(e.target.value)})} className={inputClass}/>
     : <span data-collab-field={`paymentAllocations.${id}.amount`} className="text-xs">{displayedAmount!==undefined?formatBRL(displayedAmount):'Não informado'}</span>}
   </td>
   <td className="w-36 min-w-32 p-1.5">
@@ -62,8 +68,8 @@ function PaymentCells({id,label,allocations,calculatedAmount,onChange}:PaymentCe
     : <span data-collab-field={`paymentAllocations.${id}.paymentProcessNumber`} aria-label={processLabel} className="break-words text-xs">{details.paymentProcessNumber||''}</span>}
   </td>
   <td className="min-w-40 p-1.5">
-   {onChange ? <button type="button" disabled={!validDate||details.scheduleConfirmed===true} onClick={confirm} aria-label={`Confirmar agendamento de ${label}`} className="w-full rounded-md bg-indigo-600 px-2 py-2 text-xs font-bold text-white disabled:cursor-not-allowed disabled:bg-slate-400">{details.scheduleConfirmed===true?'Agendamento confirmado':'Confirmar agendamento'}</button>
-   : <span className={details.scheduleConfirmed===true?'text-xs font-semibold text-emerald-700':'text-xs text-slate-500'}>{details.scheduleConfirmed===true?'Agendado':'Não agendado'}</span>}
+   {onChange ? <button type="button" disabled={!validDate||scheduleConfirmed} onClick={confirm} aria-label={`Confirmar agendamento de ${label}`} className="w-full rounded-md bg-indigo-600 px-2 py-2 text-xs font-bold text-white disabled:cursor-not-allowed disabled:bg-slate-400">{scheduleConfirmed?'Agendamento confirmado':'Confirmar agendamento'}</button>
+   : <span className={scheduleConfirmed?'text-xs font-semibold text-emerald-700':'text-xs text-slate-500'}>{scheduleConfirmed?'Agendado':'Não agendado'}</span>}
   </td>
  </>;
 }
@@ -84,8 +90,9 @@ export function FinancialSummary({source,paymentAllocations,onPaymentAllocations
  const iptuStatus=administrativeChargeSummary(source.adminCancellationData||{});
  const allocations=resolvePaymentAllocations({...source,paymentAllocations:paymentAllocations??source.paymentAllocations});
  const imported=summary.importedFinancials;
- const maintenanceLinked=resolveMaintenanceFinancialAllocation(source);
- const verifiedImported=maintenanceLinked?undefined:confirmedImportedDistratoAllocation(source);
+ const canonical=canonicalDistratoAllocation(source);
+ const maintenanceLinked=canonical?undefined:resolveMaintenanceFinancialAllocation(source);
+ const verifiedImported=canonical||maintenanceLinked?undefined:confirmedImportedDistratoAllocation(source);
  // O CSV pode conter a quantidade real quando o cadastro ADM continua em 0.
  // Nunca supor quantidade a partir do valor da restituição.
  const importedCountText=(source.customFields?.['Nº DE PARCELAS']||'').trim();
@@ -117,13 +124,13 @@ export function FinancialSummary({source,paymentAllocations,onPaymentAllocations
     <tfoot><tr className="font-bold"><td colSpan={2} className="p-2">Total da restituição (sem novo desconto)</td><td className="p-2 text-right">{formatBRL(installmentBreakdown.total)}</td></tr></tfoot>
    </table>}
   </div>:null;
- if(imported)return <section aria-label="Valores financeiros informados no CSV" className="space-y-3 rounded-xl border border-blue-200 bg-white p-4">
+ if(imported&&!canonical)return <section aria-label="Valores financeiros informados no CSV" className="space-y-3 rounded-xl border border-blue-200 bg-white p-4">
   {iptuStatus.unverifiedLegacyIptu&&<p role="alert" className="rounded-lg border border-amber-300 bg-amber-50 p-3 text-xs font-semibold text-amber-950">
    IPTU agregado antigo de {formatBRL(iptuStatus.legacyIptuAmount)} sem lançamentos anuais confirmados. Os valores originalmente importados estão preservados, mas precisam de conferência antes do pagamento.
   </p>}
   {verifiedImported&&<div role="note" className="rounded-lg border border-indigo-200 bg-indigo-50 p-3 text-xs text-indigo-950">
    <strong>Fechamento da Tela de Distrato conferido:</strong>
-   <p className="mt-1">1ª custas: {formatBRL(verifiedImported.costs)} · 2ª IPTU: {formatBRL(verifiedImported.iptu)} · Saldo final a restituir: <strong>{formatBRL(verifiedImported.provisioned)}</strong>.</p>
+   <p className="mt-1">1ª IPTU: {formatBRL(verifiedImported.iptu)} · 2ª custas: {formatBRL(verifiedImported.costs)} · Saldo final a restituir: <strong>{formatBRL(verifiedImported.provisioned)}</strong>.</p>
    <p className="mt-1">O IPTU histórico agregado do CSV não foi convertido em débito. A composição acima fecha em centavos; os valores originais do CSV são exibidos abaixo e não foram alterados.</p>
    {(verifiedImported.csvCosts!==verifiedImported.costs||verifiedImported.csvProvisioned!==verifiedImported.provisioned)&&<p className="mt-1 font-semibold text-amber-900">Divergência entre CSV e Tela de Distrato: conferir antes de autorizar pagamento.</p>}
   </div>}
@@ -139,7 +146,17 @@ export function FinancialSummary({source,paymentAllocations,onPaymentAllocations
  </section>;
  const costAlert=refundCostAlert(summary);
  const visibleRevenueGroups=summary.revenueGroups.filter(g=>Math.round(g.amount*100)!==0);
- return <section className="space-y-4 rounded-xl border border-blue-200 bg-white p-4 shadow-sm" aria-label="Resumo final de receitas e provisionado"><h3 className="text-base font-bold text-blue-950">Resumo final de receitas e restituição<NewBadge feature="revenue-provisioned-summary-v1" label="Resumo por receita e provisionado"/></h3>
+ return <section className="space-y-4 rounded-xl border border-blue-200 bg-white p-4 shadow-sm" aria-label="Resumo final de receitas e provisionado">
+ {canonical&&<div role="status" className="rounded-lg border border-indigo-300 bg-indigo-50 p-3 text-xs text-indigo-950">
+  <strong>Parcelas sincronizadas com a Tela de Distrato:</strong>
+  <p className="mt-1">1ª IPTU {formatBRL(canonical.iptu)} · 2ª custas {formatBRL(canonical.costs)} · 3ª cliente {formatBRL(canonical.provisioned)} · Base {formatBRL(canonical.base)}.</p>
+  <p className="mt-1">As parcelas são componentes da base após retenção e não devem ser descontadas novamente. Valores planejados são atualizados ao salvar o Distrato; as datas e referências de pagamento continuam editáveis.</p>
+ </div>}
+ {imported&&canonical&&<div role="alert" className="rounded-lg border border-amber-300 bg-amber-50 p-3 text-xs text-amber-950">
+  <strong>Valores históricos do CSV preservados para conferência.</strong>
+  <p className="mt-1">Custas originais: {typeof imported.costs==='number'?formatBRL(imported.costs):'não informadas'} · Provisionado original: {typeof imported.provisioned==='number'?formatBRL(imported.provisioned):'não informado'}. A composição vigente é a da Tela de Distrato validada; não modificamos os itens originais nem o IPTU histórico não confirmado.</p>
+ </div>}
+ <h3 className="text-base font-bold text-blue-950">Resumo final de receitas e restituição<NewBadge feature="revenue-provisioned-summary-v1" label="Resumo por receita e provisionado"/></h3>
   {sourceDifference&&<div role="alert" className="rounded-lg border-2 border-amber-400 bg-amber-50 p-3 text-sm text-amber-950">
     <p className="font-bold">Divergência entre Tela de Distrato e cálculo financeiro. Conferir antes de autorizar pagamento.</p>
     <p className="mt-1">Provisionado informado no distrato: <strong>{formatBRL(sourceDifference.sourceProvisioned)}</strong>.
@@ -183,7 +200,7 @@ export function FinancialSummary({source,paymentAllocations,onPaymentAllocations
      const label=item.number===1?'1ª parcela — IPTU':'2ª parcela — Custas';
      return <tr key={item.number} className="border-b border-slate-100">
       <td className="p-2 font-semibold">{item.number}ª parcela — {item.label}</td>
-      <PaymentCells id={id} label={label} allocations={allocations} calculatedAmount={item.amount} onChange={onPaymentAllocationsChange}/>
+      <PaymentCells id={id} label={label} allocations={allocations} calculatedAmount={item.amount} lockedAmount={Boolean(canonical)} onChange={onPaymentAllocationsChange}/>
       <td className="p-2 text-right whitespace-nowrap tabular-nums">{formatBRL(item.amount)}</td>
      </tr>;
     })}
@@ -210,7 +227,7 @@ export function FinancialSummary({source,paymentAllocations,onPaymentAllocations
      <td className="p-2 font-bold">Última parcela — PROVISIONADO do cliente
       {summary.finalDueDate&&<span className="mt-1 block text-[11px] font-normal">Vencimento: {summary.finalDueDate.split('-').reverse().join('/')}</span>}
      </td>
-     <PaymentCells id="provisioned" label="última parcela — Provisionado" allocations={allocations} calculatedAmount={summary.provisioned} onChange={onPaymentAllocationsChange}/>
+     <PaymentCells id="provisioned" label="última parcela — Provisionado" allocations={allocations} calculatedAmount={summary.provisioned} lockedAmount={Boolean(canonical)} onChange={onPaymentAllocationsChange}/>
      <td className="p-2 text-right whitespace-nowrap text-xl font-extrabold">
       <output aria-label="Provisionado final">{amountLink(summary.provisioned,'Provisionado final','admin','comentario')}</output>
      </td>
