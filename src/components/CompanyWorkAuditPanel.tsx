@@ -94,7 +94,7 @@ export function CompanyWorkAuditPanel({tasks,onOpenTask}:{
       <span className={`rounded px-2 py-1 font-bold ${row.status==='conforme'?'bg-emerald-100 text-emerald-900':row.status==='divergente'?'bg-rose-100 text-rose-900':'bg-amber-100 text-amber-900'}`}>
        {labels[row.status]}
       </span>
-      <button type="button" onClick={()=>onOpenTask(row.task)}
+      <button type="button" onClick={()=>{const current=tasks.find(task=>task.id===row.task.id);if(current)onOpenTask(current);}}
        className="rounded border border-indigo-400 bg-white px-3 py-1.5 font-bold text-indigo-900 hover:bg-indigo-50">Abrir processo</button>
      </div>
      <p className="mt-1 text-slate-800"><strong>Processo:</strong> {row.task.enterprise||'Obra não informada'} · {row.task.companySpe||'Empresa não informada'}</p>
