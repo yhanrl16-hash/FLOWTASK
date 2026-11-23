@@ -37,6 +37,10 @@ jobs:
         run: |
           git fetch --prune origin '+refs/heads/*:refs/remotes/origin/*'
           node scripts/generate-github-history.mjs --require-github
+      - name: Instalar dependências
+        run: npm install --no-audit --no-fund
+      - name: Validar consistência, TypeScript, testes e compilação
+        run: npm run check
       - name: Persistir catálogo para o site
         run: |
           git add public/flowtask-history.json public/flowtask-history-status.json
