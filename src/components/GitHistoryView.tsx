@@ -1,10 +1,11 @@
 import React,{useEffect,useMemo,useState} from 'react';
 import {GitCommitHorizontal,GitMerge,ExternalLink,RefreshCw,AlertTriangle} from 'lucide-react';
 import {fetchSecureGithubHistory} from '../services/githubHistory';
+import {classifyHistoryPaths,HISTORY_UNKNOWN_AREA} from '../utils/githubHistoryAreas';
 
-type PR={number:number;title:string;state:'open'|'closed'|'merged'|'unknown';draft:boolean;createdAt:string|null;updatedAt:string|null;closedAt:string|null;mergedAt:string|null;author:string;base:string;head:string;headSha:string;mergeCommitSha:string;commits:number|null;files:number|null;additions:number|null;deletions:number|null;url:string};
-type Commit={sha:string;subject:string;author:string;committer:string;authoredAt:string|null;committedAt:string|null;parents:string[];prNumber:number|null;url:string};
-type History={schemaVersion:number;repository:string;generatedAt:string|null;coverage:{commitsComplete:boolean;pullRequestsComplete:boolean;commitsSource:string;pullRequestsSource:string;note:string};commits:Commit[];pullRequests:PR[]};
+type PR={number:number;title:string;state:'open'|'closed'|'merged'|'unknown';draft:boolean;createdAt:string|null;updatedAt:string|null;closedAt:string|null;mergedAt:string|null;author:string;base:string;head:string;headSha:string;mergeCommitSha:string;commits:number|null;files:number|null;additions:number|null;deletions:number|null;url:string;changedPaths?:string[];pathsTruncated?:boolean;scopeSource?:string};
+type Commit={sha:string;subject:string;author:string;committer:string;authoredAt:string|null;committedAt:string|null;parents:string[];prNumber:number|null;url:string;filesChanged?:number|null;changedPaths?:string[];pathsTruncated?:boolean};
+type History={schemaVersion:number;repository:string;generatedAt:string|null;coverage:{commitsComplete:boolean;pullRequestsComplete:boolean;commitsSource:string;pullRequestsSource:string;changeFilesComplete?:boolean;changeFilesSource?:string;note:string};commits:Commit[];pullRequests:PR[]};
 const PER_PAGE=18;
 const TZ='America/Araguaina';
 const dateFormatter=new Intl.DateTimeFormat('pt-BR',{dateStyle:'short',timeStyle:'medium',timeZone:TZ,hour12:false});
@@ -41,6 +42,7 @@ export function GitHistoryView(){
  const [category,setCategory]=useState<'prs'|'commits'>('prs');
  const [search,setSearch]=useState('');
  const [status,setStatus]=useState('all');
+ const [area,setArea]=useState('all');
  const [from,setFrom]=useState('');
  const [to,setTo]=useState('');
  const [page,setPage]=useState(1);
@@ -57,29 +59,54 @@ export function GitHistoryView(){
   });
   return ()=>{cancelled=true;};
  },[reload]);
+ const areasAvailable=useMemo(()=>{
+  if(!history)return [];
+  return [...new Set([
+   ...history.commits.flatMap(commit=>classifyHistoryPaths(commit.changedPaths)),
+   ...history.pullRequests.flatMap(pr=>classifyHistoryPaths(pr.changedPaths)),
+  ])].sort((a,b)=>a.localeCompare(b,'pt-BR'));
+ },[history]);
+ const areaReview=useMemo(()=>{
+  if(!history)return [];
+  const counts=new Map<string,number>();
+  for(const commit of history.commits){
+   for(const name of classifyHistoryPaths(commit.changedPaths)){
+    if(name===HISTORY_UNKNOWN_AREA)continue;
+    counts.set(name,(counts.get(name)||0)+1);
+   }
+  }
+  return [...counts.entries()].sort((a,b)=>b[1]-a[1]||a[0].localeCompare(b[0],'pt-BR'));
+ },[history]);
  const filtered=useMemo(()=>{
   if(!history)return [];
   const query=search.toLocaleLowerCase('pt-BR').trim();
   if(category==='prs')return applyOrder(history.pullRequests.filter(p=>{
    if(status!=='all'&&p.state!==status)return false;
-   const haystack=[p.number,p.title,p.author,p.head,p.base,p.headSha,p.mergeCommitSha].join(' ').toLocaleLowerCase('pt-BR');
+   if(area!=='all'&&!classifyHistoryPaths(p.changedPaths).includes(area))return false;
+   const haystack=[p.number,p.title,p.author,p.head,p.base,p.headSha,p.mergeCommitSha,...(p.changedPaths||[])].join(' ').toLocaleLowerCase('pt-BR');
    if(query&&!haystack.includes(query))return false;
    const day=dayKey(p.createdAt||p.mergedAt||p.updatedAt);
    return (!from||(day!==''&&day>=from))&&(!to||(day!==''&&day<=to));
   }),order);
   return applyOrder(history.commits.filter(c=>{
-   const haystack=[c.sha,c.subject,c.author,c.committer,c.prNumber||''].join(' ').toLocaleLowerCase('pt-BR');
+   if(area!=='all'&&!classifyHistoryPaths(c.changedPaths).includes(area))return false;
+   const haystack=[c.sha,c.subject,c.author,c.committer,c.prNumber||'',...(c.changedPaths||[])].join(' ').toLocaleLowerCase('pt-BR');
    if(query&&!haystack.includes(query))return false;
    const day=dayKey(c.committedAt);
    return (!from||(day!==''&&day>=from))&&(!to||(day!==''&&day<=to));
   }),order);
- },[history,category,search,status,from,to,order]);
+ },[history,category,search,status,area,from,to,order]);
  const pages=Math.max(1,Math.ceil(filtered.length/PER_PAGE));
  const currentPage=Math.min(page,pages);
  const visible=filtered.slice((currentPage-1)*PER_PAGE,currentPage*PER_PAGE);
- const clean=()=>{setSearch('');setStatus('all');setFrom('');setTo('');setOrder('desc');setPage(1);};
+ const clean=()=>{setSearch('');setStatus('all');setArea('all');setFrom('');setTo('');setOrder('desc');setPage(1);};
  if(loading)return <p role="status" className="rounded-xl border border-slate-700 bg-slate-900 p-5 text-sm text-slate-200">Carregando histórico do GitHub...</p>;
- if(error||!history)return <div role="alert" className="rounded-xl border border-amber-700 bg-slate-900 p-5 text-sm text-slate-200"><strong className="text-amber-200">Histórico indisponível.</strong><p className="mt-2">{error||'Não há dados.'} Nenhuma data ou mudança foi presumida. A consulta exige que o histórico tenha sido sincronizado no Firestore e que as regras de leitura autorizada estejam publicadas.</p><button type="button" className="mt-3 rounded-lg bg-indigo-600 px-4 py-2 text-white" onClick={()=>setReload(n=>n+1)}>Tentar novamente</button></div>;
+ if(error||!history)return <div role="alert" className="rounded-xl border border-amber-700 bg-slate-900 p-5 text-sm text-slate-200">
+  <strong className="text-amber-200">Histórico técnico ainda não disponível neste ambiente.</strong>
+  <p className="mt-2">{error||'Catálogo ainda não sincronizado.'} Nenhuma data ou alteração foi presumida.</p>
+  <p className="mt-2 text-xs leading-5 text-slate-300">A importação é feita pelo workflow privado do GitHub Actions, que consulta commits e PRs e publica o catálogo protegido no Firestore. É necessário que a execução tenha concluído e que as regras de leitura estejam efetivamente publicadas. A aba não expõe o histórico privado por uma URL pública.</p>
+  <button type="button" className="mt-3 rounded-lg bg-indigo-600 px-4 py-2 text-white" onClick={()=>setReload(n=>n+1)}>Verificar novamente</button>
+ </div>;
  const complete=history.coverage.pullRequestsComplete&&history.coverage.commitsComplete;
  return <section aria-label="Histórico de alterações técnicas" className="space-y-4">
   <header className="rounded-xl border border-slate-700 bg-slate-900 p-4 text-slate-100 sm:p-5">
@@ -92,6 +119,28 @@ export function GitHistoryView(){
     <div className="rounded-lg border border-slate-700 bg-slate-950 p-3"><strong className="block text-2xl text-cyan-200">{numberText(history.commits.length)}</strong><span className="text-xs text-slate-400">Commits catalogados</span></div>
     <div className="col-span-2 rounded-lg border border-slate-700 bg-slate-950 p-3 sm:col-span-1"><strong className="block text-sm text-white">{complete?'Coleta integral concluída':'Cobertura parcial'}</strong><span className="mt-1 block text-xs text-slate-400">Catálogo: {dateText(history.generatedAt)}</span></div>
    </div>
+   <div className="mt-3 grid gap-3 sm:grid-cols-2">
+    <div className="rounded-lg border border-slate-700 bg-slate-950 p-3 text-xs">
+     <strong className="block text-sm text-white">Auditoria dos caminhos de código</strong>
+     <span className="mt-1 block text-slate-300">{history.coverage.changeFilesComplete?'Caminhos coletados de todos os commits acessíveis.':'Caminhos incompletos ou ainda não verificados.'}</span>
+     <span className="mt-1 block text-slate-400">Listas de arquivos limitadas a 24 por registro; contagens completas quando disponíveis.</span>
+    </div>
+    <div className="rounded-lg border border-slate-700 bg-slate-950 p-3 text-xs">
+     <strong className="block text-sm text-white">Período coberto por commits</strong>
+     <span className="mt-1 block text-slate-300">Primeiro registro: {dateText(history.commits.at(-1)?.committedAt)}</span>
+     <span className="mt-1 block text-slate-300">Mais recente: {dateText(history.commits[0]?.committedAt)}</span>
+    </div>
+   </div>
+   {!!areaReview.length&&<div className="mt-3 rounded-lg border border-slate-700 bg-slate-950 p-3">
+    <h3 className="text-xs font-bold text-white">Áreas com alterações identificadas nos arquivos Git</h3>
+    <div className="mt-2 flex flex-wrap gap-2">
+     {areaReview.map(([name,count])=><button type="button" key={name}
+       onClick={()=>{setArea(name);setPage(1);}}
+       className="rounded-full border border-slate-600 bg-slate-800 px-2.5 py-1 text-[11px] text-slate-100 hover:bg-slate-700"
+       title="Filtrar registros por arquivos classificados nesta área">{name}: {numberText(count)} commits</button>)}
+    </div>
+    <p className="mt-2 text-[11px] text-slate-400">Classificação automática pelo caminho dos arquivos, não comprovação funcional de cada mudança. Os mesmos commits podem aparecer em múltiplas áreas.</p>
+   </div>}
    {!complete&&<p role="note" className="mt-3 flex items-start gap-2 rounded-lg border border-amber-700/50 bg-amber-950/30 p-3 text-xs text-amber-100"><AlertTriangle size={16} className="shrink-0"/>A coleta inicial não confirma todos os commits ou todos os metadados dos PRs. Dados ausentes aparecem como não informados até a sincronização completa.</p>}
    <p className="mt-3 text-xs leading-5 text-slate-400">Horários no fuso de Araguaína (UTC−3). Um PR mesclado, um commit e uma implantação em produção são eventos diferentes. O catálogo não comprova deploy.</p>
   </header>
@@ -99,8 +148,9 @@ export function GitHistoryView(){
    <button type="button" role="tab" aria-selected={category==='prs'} onClick={()=>{setCategory('prs');setPage(1);}} className={'inline-flex items-center gap-2 rounded-lg px-4 py-2 text-sm font-semibold '+(category==='prs'?'bg-cyan-400 text-slate-950':'border border-slate-600 bg-slate-900 text-white')}><GitMerge size={16}/>PRs ({history.pullRequests.length})</button>
    <button type="button" role="tab" aria-selected={category==='commits'} onClick={()=>{setCategory('commits');setPage(1);}} className={'inline-flex items-center gap-2 rounded-lg px-4 py-2 text-sm font-semibold '+(category==='commits'?'bg-cyan-400 text-slate-950':'border border-slate-600 bg-slate-900 text-white')}><GitCommitHorizontal size={16}/>Commits ({history.commits.length})</button>
   </div>
-  <div className="grid gap-3 rounded-xl border border-slate-700 bg-slate-900 p-4 text-xs text-white sm:grid-cols-2 xl:grid-cols-4">
+  <div className="grid gap-3 rounded-xl border border-slate-700 bg-slate-900 p-4 text-xs text-white sm:grid-cols-2 xl:grid-cols-5">
    <label className="flex flex-col gap-1">Pesquisar<input value={search} type="search" onChange={e=>{setSearch(e.target.value);setPage(1);}} placeholder="PR, descrição, autor, SHA" className="rounded-lg border border-slate-500 bg-slate-950 p-2.5 text-sm text-white placeholder:text-slate-500"/></label>
+   <label className="flex flex-col gap-1">Área técnica<select aria-label="Filtrar por área técnica" value={area} onChange={e=>{setArea(e.target.value);setPage(1);}} className="rounded-lg border border-slate-500 bg-slate-950 p-2.5 text-sm"><option value="all">Todas as áreas</option>{areasAvailable.map(name=><option key={name} value={name}>{name}</option>)}</select></label>
    {category==='prs'?<label className="flex flex-col gap-1">Estado<select value={status} onChange={e=>{setStatus(e.target.value);setPage(1);}} className="rounded-lg border border-slate-500 bg-slate-950 p-2.5 text-sm"><option value="all">Todos os estados</option><option value="merged">Mesclados</option><option value="open">Abertos</option><option value="closed">Fechados sem merge</option><option value="unknown">Não informados</option></select></label>:<span className="hidden xl:block"/>}
    <label className="flex flex-col gap-1">A partir de<input value={from} type="date" onChange={e=>{setFrom(e.target.value);setPage(1);}} className="rounded-lg border border-slate-500 bg-slate-950 p-2.5 text-sm text-white"/></label>
    <label className="flex flex-col gap-1">Até<input value={to} type="date" min={from||undefined} onChange={e=>{setTo(e.target.value);setPage(1);}} className="rounded-lg border border-slate-500 bg-slate-950 p-2.5 text-sm text-white"/></label>
@@ -113,6 +163,9 @@ export function GitHistoryView(){
      <div className="flex flex-wrap items-start justify-between gap-2">
       <h3 className="min-w-0 flex-1 break-words text-sm font-bold"><a href={safeLink('pull',String(p.number))} target="_blank" rel="noopener noreferrer" className="text-cyan-200 hover:underline">PR #{p.number} · {p.title||'Sem título'} <ExternalLink size={12} className="inline"/></a></h3>
       <span className={'rounded-full border px-2 py-1 text-[11px] font-semibold '+statusStyle(p.state)}>{stateLabel(p.state)}{p.draft?' · Rascunho':''}</span>
+     </div>
+     <div className="mt-2 flex flex-wrap gap-1.5" aria-label="Áreas afetadas identificadas">
+      {classifyHistoryPaths(p.changedPaths).map(name=><span key={name} className="rounded border border-slate-600 bg-slate-800 px-2 py-1 text-[11px] text-slate-200">{name}</span>)}
      </div>
      <p className="mt-2 text-xs">Autor: <strong>{p.author||'Não informado'}</strong> · Criação: <strong>{dateText(p.createdAt)}</strong></p>
      <p className="mt-1 text-xs text-slate-400">{p.mergedAt?'Mesclagem: '+dateText(p.mergedAt):p.closedAt?'Fechamento: '+dateText(p.closedAt):'Última alteração: '+dateText(p.updatedAt)}</p>
@@ -128,21 +181,32 @@ export function GitHistoryView(){
        <div><dt className="text-slate-400">SHA do merge</dt><dd className="break-all font-mono">{p.mergeCommitSha||'Não informado'}</dd></div>
        <div className="sm:col-span-2"><dt className="text-slate-400">SHA da branch</dt><dd className="break-all font-mono">{p.headSha||'Não informado'}</dd></div>
       </dl>
+      <div className="mt-3 border-t border-slate-700 pt-3">
+       <dt className="font-semibold text-slate-200">Arquivos identificados no Git</dt>
+       {p.changedPaths?.length?<ul className="mt-2 list-disc space-y-1 pl-4 font-mono text-[11px] text-slate-300">{p.changedPaths.map(path=><li key={path} className="break-all">{path}</li>)}</ul>:
+        <p className="mt-1 text-slate-400">Caminhos não confirmados no Git para este PR; confira o diff pelo link do GitHub.</p>}
+       {!!p.pathsTruncated&&<p className="mt-2 text-amber-200">Lista resumida: alguns caminhos não foram exibidos.</p>}
+      </div>
       <p className="mt-3 text-slate-400">Descrição integral, revisões e diffs podem ser consultados no GitHub por usuários com acesso ao repositório.</p>
      </details>
     </article>):(visible as Commit[]).map(c=><article key={c.sha} className="rounded-xl border border-slate-700 bg-slate-900 p-4 sm:p-5">
      <h3 className="break-words text-sm font-semibold">{c.subject||'Sem mensagem'}</h3>
+     <div className="mt-2 flex flex-wrap gap-1.5" aria-label="Áreas afetadas identificadas">{classifyHistoryPaths(c.changedPaths).map(name=><span key={name} className="rounded border border-slate-600 bg-slate-800 px-2 py-1 text-[11px] text-slate-200">{name}</span>)}</div>
      <a href={safeLink('commit',c.sha)} target="_blank" rel="noopener noreferrer" className="mt-2 inline-block font-mono text-xs text-cyan-200 underline">{c.sha.slice(0,12)} <ExternalLink size={12} className="inline"/></a>
      <p className="mt-2 text-xs">Data do commit: <strong>{dateText(c.committedAt)}</strong> · Autor: {c.author||'Não informado'}</p>
      <details className="mt-3 border-t border-slate-700 pt-3 text-xs"><summary className="cursor-pointer font-semibold text-indigo-200">Detalhes do commit</summary>
       <p className="mt-2">Autoria: {dateText(c.authoredAt)}</p><p className="mt-1">Committer: {c.committer||'Não informado'}</p>
       <p className="mt-1 break-all">SHA completo: <span className="font-mono">{c.sha}</span></p>
       <p className="mt-1">Commits pais: {c.parents?.length?c.parents.map(s=>s.slice(0,10)).join(', '):'Não informados'}</p>
+      <p className="mt-2">Arquivos modificados identificados: {numberText(c.filesChanged)}</p>
+      {c.changedPaths?.length?<ul className="mt-2 list-disc space-y-1 pl-4 font-mono text-[11px]">{c.changedPaths.map(path=><li key={path} className="break-all">{path}</li>)}</ul>:
+       <p className="mt-2 text-slate-400">Sem arquivos identificados ou dados de escopo não disponíveis.</p>}
+      {!!c.pathsTruncated&&<p className="mt-2 text-amber-200">Lista resumida de caminhos (limite de 24 arquivos).</p>}
       {!!c.prNumber&&<p className="mt-2">PR citado na mensagem: <a href={safeLink('pull',String(c.prNumber))} target="_blank" rel="noopener noreferrer" className="text-cyan-200 underline">#{c.prNumber}</a></p>}
      </details>
     </article>)}
   </div>
   <nav aria-label="Paginação do histórico" className="flex items-center justify-center gap-3 text-sm text-white"><button type="button" disabled={currentPage===1} onClick={()=>setPage(p=>p-1)} className="rounded-lg border border-slate-600 px-3 py-2 disabled:opacity-40">Anterior</button><span>Página {currentPage} de {pages}</span><button type="button" disabled={currentPage>=pages} onClick={()=>setPage(p=>p+1)} className="rounded-lg border border-slate-600 px-3 py-2 disabled:opacity-40">Próxima</button></nav>
-  <p className="text-xs leading-5 text-slate-400">Fonte: Git e API do GitHub, sincronizados em blocos no Firestore com acesso exclusivo a contas autorizadas. O catálogo exclui corpos de PRs, diffs e e-mails. Recarregar consulta o índice mais recente armazenado; não utiliza tokens do GitHub no navegador.</p>
+  <p className="text-xs leading-5 text-slate-400">Fonte: Git e API do GitHub, sincronizados em blocos no Firestore com acesso exclusivo a contas autorizadas. A revisão automática enumera commits, PRs e arquivos rastreáveis, sem abrir nem validar manualmente cada diferença do código. O catálogo exclui corpos de PRs, conteúdo de diffs e e-mails. Recarregar consulta o índice mais recente armazenado; não utiliza tokens do GitHub no navegador.</p>
  </section>;
 }
