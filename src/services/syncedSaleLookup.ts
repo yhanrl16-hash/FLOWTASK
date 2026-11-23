@@ -53,18 +53,38 @@ export function getZohoSaleTarget(category:string):ZohoTarget|null {
 /** Cabeçalhos conhecidos são opcionais; campos não identificados permanecem apenas no registro de origem. */
 export function mapSyncedSale(row:CadastroVenda,source:SyncedSaleMatch['source'],requestedWork:string,requestedSale:string):SyncedSaleMatch{
  const fields=safeSheetFields(row);
- const work=lookupWorkCode(getField(fields,'Cód. obra','CÓD. OBRA','Obra'))||lookupWorkCode(requestedWork);
- const linkedWork=findCompanyWork(work,'workCode')||findCompanyWork(requestedWork,'workCode');
- const lot=getField(fields,'Loteamento')||linkedWork?.loteamento||'';
- const configuredLot=linkedWork?.loteamento||'';
- const company=getField(fields,'Empresa','SPE')||linkedWork?.company||'';
+ const originalCode=getField(fields,'Cód. obra','CÓD. OBRA','Obra');
+ const expectedCode=lookupWorkCode(requestedWork);
+ const recordCode=originalCode?lookupWorkCode(originalCode):'';
+ if(originalCode&&(!recordCode||saleWorkKey(recordCode)!==saleWorkKey(expectedCode)))
+  throw Error('A obra da linha retornada pela planilha ('+originalCode+
+   ') não corresponde à obra consultada ('+requestedWork+'). Nenhum cadastro foi preenchido.');
+ const work=recordCode||expectedCode;
+ const linkedWork=findCompanyWork(work,'workCode');
+ const importedCompany=getField(fields,'Empresa','SPE');
+ // A planilha não pode determinar uma SPE de outra obra (ex.: PG2 para A5).
+ // E o catálogo, isoladamente, não comprova a empresa de uma venda.
+ if(importedCompany&&linkedWork&&companyKey(importedCompany)!==companyKey(linkedWork.company))
+  throw Error('Divergência entre a empresa da planilha ('+importedCompany+
+   ') e o cadastro da obra '+work+' ('+linkedWork.company+
+   '). Confira as configurações antes de preencher o processo.');
+ const company=linkedWork&&importedCompany?importedCompany:'';
+ const lot=getField(fields,'Loteamento');
+ if(lot&&linkedWork?.loteamento){
+  const configured=linkedWork.loteamento;
+  const catalog=companyKey(lot).replace(/^(LOTEAMENTO|LOT\.)\s+/,'');
+  const official=companyKey(configured).replace(/^(LOTEAMENTO|LOT\.)\s+/,'');
+  // Nomes ligeiramente diferentes são mantidos no dado original para a
+  // auditoria; não ocultar a origem substituindo pelo nome do catálogo.
+  if(catalog!==official){/* preservar original: a auditoria verifica lotes reconhecidos */}
+ }
  return {
   source,fields,sale:getField(fields,'Venda','Chave')||requestedSale,
-  work:linkedWork?.workCode||work,
+  work:work,
   clientId:getField(fields,'Cód. cliente','CÓD. CLIENTE','Código do cliente'),
   clientName:getField(fields,'Nome do cliente','NOME DO CLIENTE','Cliente'),
   company,
-  loteamento:configuredLot||lot,
+  loteamento:lot,
   // Não deduzir quadra/lote de Logradouro ou Identificador: podem representar outra coisa.
   quadra:getField(fields,'Quadra','QD'),
   lote:getField(fields,'Lote','LT'),
