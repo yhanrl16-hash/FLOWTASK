@@ -5,6 +5,7 @@ import {importedProvisionedValue} from '../utils/importedFinancials';
 
 import {normalizeSaleDate} from '../utils/revenueResponsibility';
 import {RefundAllocation} from './RefundAllocation';
+import {resolveMaintenanceFinancialAllocation,withoutStaleMaintenanceAllocation} from '../utils/maintenanceAdminSynchronization';
 import {FinancialSummary} from './FinancialSummary';
 import type {FinancialSourceTab,AdminFinancialSection} from '../utils/financialSourceNavigation';
 import {legacyProvisionedPayment,resolvePaymentAllocations} from '../utils/paymentAllocations';
@@ -532,6 +533,7 @@ export const CancelamentoAdminTab: React.FC<CancelamentoAdminTabProps> = ({
 
   const financialSummarySource:FinancialSummarySource={...task,adminCancellationData:{...initial,iptuOriginalPeriodAmount,iptuOriginalPeriodAsOf,saleDate,calculationDate,iptuBaseValue:iptuBase,iptuAdminRate:iptuRate,iptuYearDivisor:iptuDivisor,iptuStartDate,iptuRevenueItems:allowedCostItems(iptuRevenueItems,task.category),costRevenueItems:allowedCostItems(costRevenueItems,task.category),additionalRevenues,cartorioCostsAmount:cartorioCosts,iptuCostsAmount:iptuCosts,iptuPendingAmount:iptuCalc.totalPendingAmount,legacyIptuConfirmed,inspectionCost:task.category==='Distrato Bilateral'?0:inspectionCost,wasteFeeProportionalAmount:wasteFeeProportional,refundBaseAmount,refundDeductions,refundFinalDueDate,refundInstallmentsCount,refundInstallmentAmount,refundFirstDueDate}};
 
+  const maintenanceLinked=resolveMaintenanceFinancialAllocation(financialSummarySource);
   const refundBalance=getAdministrativeRefund(financialSummarySource);
    const officialFinance=buildFinancialSummary(financialSummarySource);
    const confirmedIptu=refundBalance.allocationRows.find(item=>item.number===1)?.amount||0;
@@ -745,7 +747,10 @@ export const CancelamentoAdminTab: React.FC<CancelamentoAdminTabProps> = ({
       iptuOriginalPeriodAmount,iptuOriginalPeriodAsOf,saleDate,calculationDate,
       forwardingStatusText,
     };
-    const confirmed=await onUpdateAdminCancellation(data, { processCalculationDate: calculationDate, sublote, paymentAllocations, ...legacyProvisionedPayment(paymentAllocations) });
+    const checkedData=withoutStaleMaintenanceAllocation(task,data);
+    // Não perpetuar espelho de parcelas se as rubricas-base foram editadas no ADM.
+    // A fonte real dos lançamentos é preservada para revisão sem sobrescrever CSV.
+    const confirmed=await onUpdateAdminCancellation(checkedData, { processCalculationDate: calculationDate, sublote, paymentAllocations, ...legacyProvisionedPayment(paymentAllocations) });
     if(!confirmed){setSaveAdminError('O Firestore não confirmou os dados administrativos. As alterações continuam neste formulário. Confira o aviso de sincronização.');return;}
     clearSessionDraftScope(userId,draftScope);
     setSavedSuccess(true);
@@ -2369,6 +2374,13 @@ export const CancelamentoAdminTab: React.FC<CancelamentoAdminTabProps> = ({
           />
         </div>
       )}
+      {mode==='admin'&&maintenanceLinked&&<div role="status" className="rounded-xl border border-indigo-300 bg-indigo-50 p-4 text-xs text-indigo-950">
+        <strong>Parcelas sincronizadas com a Manutenção</strong>
+        <p className="mt-1">1ª parcela — IPTU previsto: {formatBRL(maintenanceLinked.iptuCents/100)} · 2ª parcela — custas previstas: {formatBRL(maintenanceLinked.costsCents/100)} · saldo final ao titular: {formatBRL(maintenanceLinked.refundCents/100)}.</p>
+        <p className="mt-1">Total conferido: {formatBRL(maintenanceLinked.totalCents/100)}. Estes valores correspondem ao planejamento salvo, sem criar lançamentos de IPTU por exercício nem alterar recibos de custas ou o CSV original.</p>
+        {Math.round(officialFinance.recordedTotal*100)!==maintenanceLinked.costsCents+maintenanceLinked.iptuCents&&<p role="alert" className="mt-2 font-semibold text-amber-900">Conferência necessária: os lançamentos de receitas/custas do processo totalizam {formatBRL(officialFinance.recordedTotal)} e podem não corresponder às parcelas planejadas. Confira as rubricas antes do pagamento.</p>}
+      </div>}
+      {mode==='admin'&&task.adminCancellationData?.maintenanceFinancialAllocation&&!maintenanceLinked&&<p role="alert" className="rounded-lg border border-amber-400 bg-amber-50 p-3 text-xs font-semibold text-amber-950">As parcelas da Manutenção foram alteradas ou as fontes financeiras mudaram. A sincronização do Cancelamento ADM precisa de nova conferência antes de utilizar esses valores.</p>}
       {mode==='admin'&&<RefundAllocation source={financialSummarySource}/>}
     {mode==='admin'&&<FinancialSummary source={financialSummarySource}
       paymentAllocations={paymentAllocations}
