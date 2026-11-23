@@ -81,4 +81,5 @@ assert.doesNotMatch(html,/>Salvar comentário no processo<\/button>/,'Sem víncu
 assert.doesNotMatch(html,/Texto manual do comentário selecionado/,'Não substituir formulário por editor integral');
 const selector=renderToStaticMarkup(<CommentGeneratorView userId="test-struct" tasks={[]}/>);
 assert.match(selector,/Sem processo — preenchimento independente/);
+assert.match(selector,/Formulário estruturado do comentário/,'O modo independente deve aparecer por padrão para usuários novos');
 console.log('11 modelos RTF + IPTU/LIXO: campos isolados, sem vínculo, extenso, datas, parcelas, soma e segurança OK.');
