@@ -1,3 +1,4 @@
+import {synchronizeMaintenanceToAdmin} from './utils/maintenanceAdminSynchronization';
 import {adminChangesConfirmed} from './utils/adminSaveConfirmation';
 import {appendStageTransitionComment} from './utils/stageTransitionComment';
 import {watchWorkflowParticipants} from './services/workflowParticipants';
@@ -1951,7 +1952,7 @@ export function App() {
             />;
           })()}
 
-          {(['simulation','comment_generator','installment_maintenance'] as NavView[]).includes(currentView)&&<SimulationView tasks={tasks} userId={currentUser.id} onSaveAllGeneratedComments={handleSaveAllGeneratedComments} isAdmin={currentUser.role==='Administrador'} tab={resolveSimulationTab(currentView,simulationTab)} onTabChange={tab=>{setSimulationTab(tab);setCurrentView('simulation');}} onSaveInstallments={(id,data)=>{const updated=tasks.map(t=>t.id===id?{...t,installmentMaintenance:data}:t);setTasks(updated);triggerAutoSyncIfEnabled(updated);}} onSaveGeneratedComment={handleSaveGeneratedComment} onSaveFinancialSourceValue={handleSaveSimulationSource} onAddFinancialSourceItem={handleAddSimulationSource} onNavigateToProcess={(task,tab)=>{setCommentRequestedTab(tab);setSelectedTask(tasks.find(current=>current.id===task.id)||task);}}/>}
+          {(['simulation','comment_generator','installment_maintenance'] as NavView[]).includes(currentView)&&<SimulationView tasks={tasks} userId={currentUser.id} onSaveAllGeneratedComments={handleSaveAllGeneratedComments} isAdmin={currentUser.role==='Administrador'} tab={resolveSimulationTab(currentView,simulationTab)} onTabChange={tab=>{setSimulationTab(tab);setCurrentView('simulation');}} onSaveInstallments={(id,data)=>{const updated=tasks.map(t=>t.id===id?synchronizeMaintenanceToAdmin(t,data):t);setTasks(updated);triggerAutoSyncIfEnabled(updated);}} onSaveGeneratedComment={handleSaveGeneratedComment} onSaveFinancialSourceValue={handleSaveSimulationSource} onAddFinancialSourceItem={handleAddSimulationSource} onNavigateToProcess={(task,tab)=>{setCommentRequestedTab(tab);setSelectedTask(tasks.find(current=>current.id===task.id)||task);}}/>}
 
           {(['advanced_settings', 'rules_config', 'accounts', 'stage_config'] as NavView[]).includes(currentView) && renderSettingsEditors()}
 
