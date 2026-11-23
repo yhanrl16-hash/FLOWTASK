@@ -210,31 +210,31 @@ export function NoteCard({note,onChange,onDelete,onVisibilityChange,busy=false}:
    <button type="button" aria-label="Configurações da nota" title="Configurações da nota"
     aria-expanded={settingsOpen} aria-controls={settingsId}
     onClick={()=>setSettingsOpen(value=>!value)}
-    className="ft-note-settings-toggle shrink-0 rounded-md p-1.5 text-slate-800 hover:bg-black/10 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-indigo-700">
+    className="ft-note-settings-toggle inline-flex min-h-9 min-w-9 shrink-0 items-center justify-center rounded-lg border p-2 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-indigo-700">
     <Settings2 size={17}/>
    </button>
   </div>
   <section id={settingsId} aria-label="Configurações da nota"
-   hidden={!settingsOpen} className="ft-note-settings-panel min-w-0 space-y-3 rounded-xl border border-black/15 bg-white/30 p-3">
+   hidden={!settingsOpen} className="ft-note-settings-panel min-w-0 space-y-3 rounded-xl border p-3">
    <div className="flex flex-wrap items-center gap-2">
     <button type="button" aria-label={note.priority?'Remover prioridade da nota':'Fixar nota como prioritária'}
      title={note.priority?'Remover prioridade':'Prioridade: manter no topo'} aria-pressed={note.priority===true}
      onClick={()=>onChange({priority:!note.priority})}
-     className={'ft-note-priority inline-flex items-center gap-1 rounded-md border border-black/20 px-2 py-1.5 text-xs font-semibold '+(note.priority?'text-indigo-800':'text-slate-800')}>
-     <Pin size={16} fill={note.priority?'currentColor':'none'}/>{note.priority?'Desfixar':'Fixar'}
+     className="ft-note-priority inline-flex min-h-9 items-center justify-center gap-2 rounded-lg border px-3 py-2 text-sm font-semibold">
+     <Pin size={18} fill={note.priority?'currentColor':'none'}/>{note.priority?'Desfixar':'Fixar'}
     </button>
     <button type="button" aria-label="Imprimir nota" title="Imprimir nota" onClick={()=>printUserNote(note)}
-     className="ft-note-print inline-flex items-center gap-1 rounded-md border border-black/20 px-2 py-1.5 text-xs font-semibold text-slate-800">
-     <Printer size={16}/>Imprimir
+     className="ft-note-print inline-flex min-h-9 items-center justify-center gap-2 rounded-lg border px-3 py-2 text-sm font-semibold">
+     <Printer size={18}/>Imprimir
     </button>
     <button type="button" aria-label="Excluir nota" title="Excluir nota" onClick={onDelete}
-     className="ft-note-delete inline-flex items-center gap-1 rounded-md border border-black/20 px-2 py-1.5 text-xs font-semibold">
-     <Trash2 size={16}/>Excluir
+     className="ft-note-delete inline-flex min-h-9 items-center justify-center gap-2 rounded-lg border px-3 py-2 text-sm font-semibold">
+     <Trash2 size={18}/>Excluir
     </button>
    </div>
    <label className="flex flex-wrap items-center gap-2 text-xs font-semibold text-slate-900">
     Visibilidade
-    <select aria-label="Visibilidade da nota" className="ft-light-input min-w-0 rounded-md border border-slate-400 bg-white px-2 py-1 text-slate-900"
+    <select aria-label="Visibilidade da nota" className="ft-light-input min-h-9 min-w-0 rounded-lg border px-3 py-2 text-sm font-semibold"
      value={visibilityOf(note)} disabled={!onVisibilityChange}
      onChange={event=>onVisibilityChange?.(event.target.value==='private'?'private':'public')}>
      <option value="public">Pública · equipe</option>
