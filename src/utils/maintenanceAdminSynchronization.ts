@@ -1,0 +1,168 @@
+import type {AdministrativeCancellationData,InstallmentMaintenanceData,ProcessTask} from '../types';
+import {simulateInstallmentMaintenance} from './installmentMaintenance';
+import {resolvePaymentAllocations,updatePaymentAllocation} from './paymentAllocations';
+
+/**
+ * Alocação planejada, oriunda da Manutenção de parcelas.
+ *
+ * 1ª parcela = IPTU previsto; 2ª = custas previstas; demais = restituição.
+ * A classificação só é permitida com as duas primeiras parcelas FIXADAS;
+ * sem isso a manutenção é uma simulação genérica (não é prova de IPTU).
+ * Não altera lançamentos por exercício, custas de cartório, CSV ou obrigações.
+ */
+export type MaintenanceFinancialAllocation={
+ maintenanceUpdatedAt:string;
+ sourceFingerprint:string;
+ totalCents:number;
+ iptuCents:number;
+ costsCents:number;
+ refundCents:number;
+};
+
+/** Identidade dos lançamentos que afetam os cálculos. Não inclui o espelho
+ * para que seu próprio armazenamento não invalide a confirmação de origem. */
+export function maintenanceFinanceFingerprint(source:{
+ category?:ProcessTask['category'];
+ distratoData?:ProcessTask['distratoData'];
+ agreementData?:ProcessTask['agreementData'];
+ adminCancellationData?:Partial<AdministrativeCancellationData>;
+}):string{
+ const admin=source.adminCancellationData||{};
+ return JSON.stringify({
+  category:source.category,
+  distrato:source.distratoData?{
+   paidPrincipalAmount:source.distratoData.paidPrincipalAmount,
+   totalPaidAmount:source.distratoData.totalPaidAmount,
+   retentionPercentage:source.distratoData.retentionPercentage,
+   retentionEntries:source.distratoData.retentionEntries,
+   calculatedRetentionAmount:source.distratoData.calculatedRetentionAmount,
+   outstandingIptuAmount:source.distratoData.outstandingIptuAmount,
+   outstandingSaleCostsAmount:source.distratoData.outstandingSaleCostsAmount,
+   totalToReceive:source.distratoData.totalToReceive,
+  }:undefined,
+  agreement:source.agreementData?{
+   netAmountToReceive:source.agreementData.netAmountToReceive,
+   iptuWithheldAmount:source.agreementData.iptuWithheldAmount,
+  }:undefined,
+  admin:{
+   refundBaseAmount:admin.refundBaseAmount,
+   refundDeductions:admin.refundDeductions,
+   iptuBaseValue:admin.iptuBaseValue,
+   iptuAdminRate:admin.iptuAdminRate,
+   iptuYearDivisor:admin.iptuYearDivisor,
+   iptuStartDate:admin.iptuStartDate,
+   iptuRevenueItems:admin.iptuRevenueItems,
+   iptuPendingAmount:admin.iptuPendingAmount,
+   legacyIptuConfirmed:admin.legacyIptuConfirmed,
+   iptuCostsAmount:admin.iptuCostsAmount,
+   costRevenueItems:admin.costRevenueItems,
+   cartorioCostsAmount:admin.cartorioCostsAmount,
+   inspectionCost:admin.inspectionCost,
+   wasteFeeAnnualAmount:admin.wasteFeeAnnualAmount,
+   wasteFeeProportionalAmount:admin.wasteFeeProportionalAmount,
+   additionalRevenues:admin.additionalRevenues,
+   saleDate:admin.saleDate,
+   calculationDate:admin.calculationDate,
+   importedFinancials:admin.importedFinancials,
+  }
+ });
+}
+const cents=(value:number)=>Math.round(value*100);
+
+/** Recalcula e verifica TODAS as linhas, inclusive as parcelas livres. */
+export function getMaintenanceFinancialParts(data:InstallmentMaintenanceData){
+ if(!data||data.count<3||!data.fixedCents||
+  !Object.hasOwn(data.fixedCents,1)||!Object.hasOwn(data.fixedCents,2))return undefined;
+ const checked=simulateInstallmentMaintenance(data.totalAmount,data.count,data.fixedCents);
+ if(checked.sumCents!==checked.totalCents||data.rows?.length!==checked.rows.length)return undefined;
+ for(let i=0;i<checked.rows.length;i++){
+  const actual=data.rows[i],expected=checked.rows[i];
+  if(!actual||actual.number!==expected.number||
+   actual.amountCents!==expected.amountCents||actual.isFixed!==expected.isFixed)return undefined;
+ }
+ const first=checked.rows[0].amountCents,second=checked.rows[1].amountCents;
+ const rest=checked.totalCents-first-second;
+ if(rest<0)return undefined;
+ return {totalCents:checked.totalCents,iptuCents:first,costsCents:second,refundCents:rest};
+}
+export function resolveMaintenanceFinancialAllocation(source:{
+ category?:ProcessTask['category'];
+ distratoData?:ProcessTask['distratoData'];
+ agreementData?:ProcessTask['agreementData'];
+ adminCancellationData?:Partial<AdministrativeCancellationData>;
+ installmentMaintenance?:InstallmentMaintenanceData;
+}):MaintenanceFinancialAllocation|undefined{
+ if(source.category!=='Distrato Unilateral'&&source.category!=='Distrato Bilateral')return undefined;
+ const saved=source.adminCancellationData?.maintenanceFinancialAllocation;
+ const maintenance=source.installmentMaintenance;
+ if(!saved||!maintenance||maintenance.updatedAt!==saved.maintenanceUpdatedAt||
+   maintenanceFinanceFingerprint(source)!==saved.sourceFingerprint)return undefined;
+ try{
+  const live=getMaintenanceFinancialParts(maintenance);
+  if(!live||Object.entries(live).some(([key,value])=>saved[key as keyof typeof live]!==value))return undefined;
+  return saved;
+ }catch{return undefined;}
+}
+
+/**
+ * Sincronização atômica: a manutenção e o espelho ADM são salvos em um único
+ * ProcessTask, sem lançamento financeiro adicional. Os montantes planejados
+ * em Pagamentos são metadados, NÃO representam agendamento confirmado.
+ */
+export function synchronizeMaintenanceToAdmin(task:ProcessTask,data:InstallmentMaintenanceData):ProcessTask{
+ const valid=simulateInstallmentMaintenance(data.totalAmount,data.count,data.fixedCents);
+ if(data.rows?.length!==valid.rows.length||data.rows.some((row,i)=>
+  row.number!==valid.rows[i].number||row.amountCents!==valid.rows[i].amountCents||
+   row.isFixed!==valid.rows[i].isFixed))throw new Error('As parcelas salvas não conferem com a distribuição calculada.');
+ const updated:ProcessTask={...task,installmentMaintenance:data};
+ const parts=getMaintenanceFinancialParts(data);
+ if((task.category!=='Distrato Unilateral'&&task.category!=='Distrato Bilateral')||!parts){
+  // Se a distribuição deixar de identificar as rubricas, o espelho anterior
+  // não pode continuar aparentando estar atualizado.
+  if(task.adminCancellationData?.maintenanceFinancialAllocation){
+   updated.adminCancellationData={...task.adminCancellationData};
+   delete updated.adminCancellationData.maintenanceFinancialAllocation;
+  }
+  return updated;
+ }
+ const admin={...task.adminCancellationData} as AdministrativeCancellationData;
+ admin.refundBaseAmount=parts.totalCents/100;
+ admin.provisionedRefundAmount=parts.refundCents/100;
+ admin.maintenanceFinancialAllocation={
+  ...parts,
+  maintenanceUpdatedAt:data.updatedAt,
+  sourceFingerprint:maintenanceFinanceFingerprint({...task,adminCancellationData:admin}),
+ };
+ updated.adminCancellationData=admin;
+ const allocations=resolvePaymentAllocations(task);
+ const entries=[
+  ['iptu',parts.iptuCents],['costs',parts.costsCents],['provisioned',parts.refundCents]
+ ] as const;
+ let planned=allocations;
+ for(const [key,value] of entries){
+  const previous=allocations[key];
+  planned=updatePaymentAllocation(planned,key,{
+   paymentDate:previous?.paymentDate||'',
+   paymentProcessNumber:previous?.paymentProcessNumber||'',
+   amount:value/100,
+   // Valores editados invalidam a aprovação de programação anterior.
+   scheduleConfirmed:previous?.scheduleConfirmed===true&&cents(previous.amount??-1)===value,
+  });
+ }
+ updated.paymentAllocations=planned;
+ return updated;
+}
+
+/** Editar os lançamentos da aba ADM invalida o planejamento anterior até
+ * nova conferência das parcelas. Nunca apaga o arquivo original do CSV. */
+export function withoutStaleMaintenanceAllocation(
+ task:Pick<ProcessTask,'category'|'distratoData'|'agreementData'|'installmentMaintenance'>,
+ admin:AdministrativeCancellationData
+):AdministrativeCancellationData{
+ if(!admin.maintenanceFinancialAllocation)return admin;
+ const fingerprint=maintenanceFinanceFingerprint({...task,adminCancellationData:admin});
+ if(fingerprint===admin.maintenanceFinancialAllocation.sourceFingerprint)return admin;
+ const updated={...admin};
+ delete updated.maintenanceFinancialAllocation;
+ return updated;
+}
