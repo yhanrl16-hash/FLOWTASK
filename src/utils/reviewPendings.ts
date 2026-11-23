@@ -122,6 +122,24 @@ export function synchronizeReviewPendings(
 }
 
 /**
+ * Proteção transacional: mudar etapa nunca pode rebaixar uma pendência de
+ * revisão terminal já confirmada pelo servidor, mesmo se a cópia do navegador
+ * estiver obsoleta. Só protege status/completedAt do item, preservando outros
+ * campos reconciliados, outros IDs e eventuais reaberturas SALVAS previamente.
+ */
+export function preserveTerminalReviewPendingStatusesOnStageChange(
+ confirmed:readonly PendingItem[],proposed:readonly PendingItem[],
+):PendingItem[]{
+ const protectedIds=new Map(confirmed.filter(item=>item.id.startsWith('review-pending:')&&
+   (item.status==='concluida'||item.status==='cancelada')).map(item=>[item.id,item]));
+ return proposed.map(item=>{
+  const saved=protectedIds.get(item.id);
+  if(!saved||item.status===saved.status&&item.completedAt===saved.completedAt)return item;
+  return {...item,status:saved.status,completedAt:saved.completedAt};
+ });
+}
+
+/**
  * Mudança de etapa NUNCA reabre pendências de revisão já concluídas/dispensadas.
  * A transição pode apenas ENCERRAR itens ainda ativos que foram conferidos
  * ou dispensados no checklist salvo; não reproduz status "pendente" do
