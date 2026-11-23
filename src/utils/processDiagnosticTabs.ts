@@ -33,8 +33,10 @@ export type ProcessDiagnosticConfigurationSnapshot={
  officialFormulas?:Pick<OfficialFormula,'id'|'steps'>[];
  calcSettings?:Pick<SystemCalcSettings,'defaultRetentionPercentage'|'defaultIptuAdminRate'|'maxInspectionDays'|'residualCentInstallmentRule'>;
  advancedRuleIds?:string[];
+ advancedRules?:{id:string;left:string;operation:'+'|'-'|'*'|'/';right:string}[];
  customizedModelIds?:string[];
  activeCostTypeIds?:string[];
+ activeCostTypes?:{id:string;group:'iptu'|'custas';calculationMode:'annual_proportional'|'integral'}[];
  };
 type DiagnosticSection={id:ProcessDiagnosticTabId;label:string;source:string;rows:string[];checks:string[]};
 const checked=(message:string)=>'[OK] '+message;
@@ -85,12 +87,18 @@ const configLines=(config:ProcessDiagnosticConfigurationSnapshot|undefined,id:Pr
  }
  if(['admin','revisao'].includes(id)){
   lines.push('Tipos ativos de custas do catálogo local: '+(config.activeCostTypeIds?.join(', ')||'[NÃO CAPTURADO]'));
+  for(const cost of config.activeCostTypes||[])lines.push(
+   'Tipo de custa '+cost.id+' | grupo '+cost.group+' | modo '+cost.calculationMode);
   lines.push('IPTU divisor específico do processo: '+(task.adminCancellationData?.iptuYearDivisor??360));
   lines.push('IPTU taxa efetiva salva no processo: '+(task.adminCancellationData?.iptuAdminRate??'[AUSENTE]'));
  }
  if(id==='comentarios')lines.push('IDs dos modelos com personalização local: '+(config.customizedModelIds?.join(', ')||'[NENHUM IDENTIFICADO]'));
  if(id==='etapas'||id==='revisao')lines.push('Limite de vistoria configurado localmente: '+(config.calcSettings?.maxInspectionDays??'[NÃO CAPTURADO]')+' dias');
- if(id==='resumo')lines.push('IDs das regras avançadas: '+(config.advancedRuleIds?.join(', ')||'[NENHUMA IDENTIFICADA]'));
+ if(id==='resumo'){
+  lines.push('IDs das regras avançadas: '+(config.advancedRuleIds?.join(', ')||'[NENHUMA IDENTIFICADA]'));
+  for(const rule of config.advancedRules||[])lines.push(
+   'Regra avançada '+rule.id+': '+rule.left+' '+rule.operation+' '+rule.right);
+ }
  return lines;
 };
 
