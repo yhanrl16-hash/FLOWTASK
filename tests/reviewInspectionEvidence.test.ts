@@ -71,9 +71,9 @@ assert.equal(getReviewRequirements(task([photo]),{
 const pending:PendingItem={id:'review-pending:doc:doc-1',status:'pendente',
  description:'Checklist antigo',assignee:'Conferente',createdAt:stamp,deadline:stamp};
 const oldDone:PendingItem={...pending,status:'concluida',completedAt:stamp};
-const simulated={...task(),pendings:[pending],
+const simulated:ProcessTask={...task(),pendings:[pending],
  adminCancellationData:{...task().adminCancellationData,conferenceData:conference},
-};
+} as ProcessTask;
 assert.equal(pendingsWithSavedReview(simulated).find(p=>p.id===pending.id)?.status,'cancelada',
  'A leitura não deve voltar a mostrar checklist como pendência ativa');
 assert.equal(simulated.pendings[0].status,'pendente','Não regravar registro real durante a leitura');
