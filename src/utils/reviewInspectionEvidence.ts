@@ -20,7 +20,9 @@ const normalized=(value:string)=>value.normalize('NFD')
  */
 export function findRegisteredInspectionPhoto(
  task:Pick<ProcessTask,'documents'>,
+ evidenceDocumentId?:string,
 ):DocumentItem|undefined{
+ if(evidenceDocumentId)return (task.documents||[]).find(d=>d.id===evidenceDocumentId&&Boolean(d.name));
  return (task.documents||[]).find(document=>{
   if(!document||!document.id||!document.name)return false;
   const name=normalized(document.name);
@@ -52,5 +54,5 @@ export function inspectionPhotoReviewSatisfied(
  task:Pick<ProcessTask,'documents'>,
  doc:AdminConferenceDocumentItem,
 ):boolean{
- return doc.checked&&!doc.notApplicable&&Boolean(findRegisteredInspectionPhoto(task));
+ return doc.checked&&!doc.notApplicable&&Boolean(findRegisteredInspectionPhoto(task,doc.evidenceDocumentId));
 }
