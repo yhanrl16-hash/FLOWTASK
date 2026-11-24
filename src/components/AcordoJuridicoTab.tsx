@@ -1,3 +1,4 @@
+import {simulateInstallmentMaintenance} from '../utils/installmentMaintenance';
 import {SearchableSelect} from './SearchableSelect';
 import {CpfCnpjInput} from './CpfCnpjInput';
 import React, { useState } from 'react';
@@ -201,15 +202,43 @@ export const AcordoJuridicoTab: React.FC<AcordoJuridicoTabProps> = ({
   const sumRows=(rows:typeof applicantRows)=>rows.reduce((sum,row)=>sum+cents(row.amount),0);
   const applicantDiff=cents(netAmountToReceive)-sumRows(applicantCalc.schedule);
   const lawyerDiff=hasLawyerFees?cents(lawyerFeesAmount)-sumRows(lawyerCalc.schedule):0;
-  const scheduleEditor=(label:string,manual:boolean,setManual:(value:boolean)=>void,rows:typeof applicantRows,setRows:(value:typeof applicantRows)=>void,auto:typeof applicantAuto,diff:number,beneficiaryType:'Requerente'|'Advogado')=><div className="space-y-2 border rounded-lg p-3">
-    <label className="flex gap-2 text-sm font-semibold"><input type="checkbox" disabled={!canEdit} checked={manual} onChange={e=>{if(e.target.checked&&!rows.length)setRows(auto.schedule);setManual(e.target.checked);}}/>{label} — valores e vencimentos manuais</label>
-    {manual&&<>{rows.map((row,i)=><div key={i} className="flex flex-wrap gap-2 items-center">
-      <span>{i+1}ª</span><input aria-label={label+' vencimento '+(i+1)} type="date" disabled={!canEdit} value={row.dueDate} onChange={e=>setRows(rows.map((r,j)=>i===j?{...r,dueDate:e.target.value}:r))}/>
-      <input aria-label={label+' valor '+(i+1)} type="number" min="0" step="0.01" disabled={!canEdit} value={row.amount} onChange={e=>setRows(rows.map((r,j)=>i===j?{...r,amount:Number(e.target.value)}:r))}/>
-      <button type="button" disabled={!canEdit} onClick={()=>setRows(rows.filter((_,j)=>i!==j).map((r,j)=>({...r,number:j+1})))}>Remover</button>
-    </div>)}<button type="button" disabled={!canEdit} onClick={()=>setRows([...rows,{number:rows.length+1,amount:0,dueDate:'',beneficiaryType}])}>+ Adicionar parcela</button></>}
-    {diff!==0&&<p role="alert" className="text-amber-700">Divergência entre valor declarado e parcelas: {formatBRL(diff/100)}. Confira o acordo; os valores manuais não serão ajustados.</p>}
-  </div>;
+  const [scheduleErrors,setScheduleErrors]=useState<Record<string,string>>({});
+  const scheduleEditor=(label:string,manual:boolean,setManual:(value:boolean)=>void,rows:typeof applicantRows,setRows:(value:typeof applicantRows)=>void,auto:typeof applicantAuto,diff:number,beneficiaryType:'Requerente'|'Advogado')=>{
+    const total=beneficiaryType==='Requerente'?netAmountToReceive:lawyerFeesAmount;
+    const distribute=(next:typeof applicantRows)=>{
+      try{
+        const fixed:Record<number,number>={};
+        next.forEach((row,i)=>{if(row.isFixed)fixed[i+1]=cents(row.amount);});
+        const result=simulateInstallmentMaintenance(total,next.length,fixed);
+        setRows(next.map((row,i)=>({...row,number:i+1,amount:result.rows[i].amountCents/100,isFixed:result.rows[i].isFixed})));
+        setScheduleErrors(old=>({...old,[label]:''}));
+        return true;
+      }catch(error){setScheduleErrors(old=>({...old,[label]:error instanceof Error?error.message:'Confira os valores das parcelas.'}));return false;}
+    };
+    return <div className="space-y-2 border rounded-lg p-3">
+      <label className="flex gap-2 text-sm font-semibold"><input type="checkbox" disabled={!canEdit} checked={manual} onChange={e=>{if(e.target.checked&&!rows.length)setRows(auto.schedule);setManual(e.target.checked);setScheduleErrors(old=>({...old,[label]:''}));}}/>{label} — valores e vencimentos manuais</label>
+      {manual&&<>
+        <p className="text-xs">Edite e confirme com Enter ou ao sair do campo. O valor ficará fixado e o saldo será redistribuído entre as parcelas livres, com ajuste de centavos na última parcela livre.</p>
+        <button type="button" disabled={!canEdit||!rows.length} onClick={()=>distribute(rows.map(r=>({...r,isFixed:false})))}>Recalcular todas</button>
+        {rows.map((row,i)=><div key={i} className="flex flex-wrap gap-2 items-center">
+          <span>{i+1}ª {row.isFixed?'· Fixada':''}</span>
+          <input aria-label={label+' vencimento '+(i+1)} type="date" disabled={!canEdit} value={row.dueDate} onChange={e=>setRows(rows.map((r,j)=>i===j?{...r,dueDate:e.target.value}:r))}/>
+          <input key={row.amount} aria-label={label+' valor '+(i+1)} type="number" min="0" step="0.01" disabled={!canEdit} defaultValue={row.amount} onKeyDown={e=>{if(e.key==='Enter'){e.preventDefault();e.currentTarget.blur();}}} onBlur={e=>{
+            const raw=e.currentTarget.value;const value=Number(raw);
+            if(!raw.trim()||!Number.isFinite(value)||value<0){e.currentTarget.value=String(row.amount);setScheduleErrors(old=>({...old,[label]:'Informe um valor válido.'}));return;}
+            if(cents(value)===cents(row.amount))return;
+            if(!distribute(rows.map((r,j)=>i===j?{...r,amount:value,isFixed:true}:r)))e.currentTarget.value=String(row.amount);
+          }}/>
+          {row.isFixed&&<button type="button" disabled={!canEdit} onClick={()=>distribute(rows.map((r,j)=>i===j?{...r,isFixed:false}:r))}>Liberar</button>}
+          <button type="button" disabled={!canEdit||rows.length<=1} onClick={()=>distribute(rows.filter((_,j)=>i!==j))}>Remover</button>
+        </div>)}
+        <button type="button" disabled={!canEdit||rows.length>=1000} onClick={()=>distribute([...rows,{number:rows.length+1,amount:0,dueDate:'',beneficiaryType,isFixed:false}])}>+ Adicionar parcela</button>
+      </>}
+      {manual&&scheduleErrors[label]&&<p role="alert" className="text-amber-700">{scheduleErrors[label]}</p>}
+      <p className="text-xs">Total distribuído: {formatBRL((cents(total)-diff)/100)} · Diferença: {formatBRL(diff/100)}</p>
+      {diff!==0&&<p role="alert" className="text-amber-700">Divergência entre valor declarado e parcelas: {formatBRL(diff/100)}. Confira os valores ou utilize Recalcular todas.</p>}
+    </div>;
+  };
   const handleSave = () => {
     if (!onUpdateAgreement||!canEdit) return;
     if(iptuWithheldAmount+(includedFees&&hasLawyerFees?lawyerFeesAmount:0)>agreementAmount){window.alert('Retenções e honorários internos superam o acordo.');return;}
@@ -1255,7 +1284,7 @@ export const AcordoJuridicoTab: React.FC<AcordoJuridicoTabProps> = ({
             iptuWithheldAmount,
             iptuPeriod,
             netAmountToReceive,
-            installmentsCount,
+            installmentsCount:applicantCalc.schedule.length,
             installmentAmount: applicantCalc.baseInstallmentAmount,
             lastInstallmentAmount: applicantCalc.lastInstallmentAmount,
             firstDueDate,
