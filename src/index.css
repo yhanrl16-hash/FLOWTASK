@@ -2921,3 +2921,22 @@ tr.ft-revenue-responsibility-row > th[scope="row"] {
   box-shadow:inset 4px 0 var(--ft-revenue-row-accent);
 }
 .ft-revenue-responsibility-label {font-weight:600;}
+
+
+/* SLA compartilhado: dimensões proporcionais, sem sete colunas rígidas.
+   A linha de indicadores se adapta à largura do modal, não à janela. */
+.ft-stage-sla-metrics > .ft-sla-metric {
+  flex: 1 1 118px;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.ft-stage-sla-metrics > .ft-sla-timing {
+  flex: 2 1 240px;
+}
+.ft-stage-sla-metrics > .ft-sla-priority {
+  flex: 1 1 94px;
+}
+.ft-stage-sla-metrics .ft-sla-timing .font-mono {
+  font-variant-numeric: tabular-nums;
+}
+.ft-stage-sla-actions > div:empty { display:none; }
