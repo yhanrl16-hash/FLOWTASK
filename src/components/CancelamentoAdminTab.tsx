@@ -1,3 +1,4 @@
+import {normalizeReviewReopenMarkers} from '../utils/reviewPendings';
 import type {Stage,User} from '../types';
 import {inspectionDeadlineApplies} from '../utils/processCompletion';
 import {SearchableSelect} from './SearchableSelect';
@@ -458,8 +459,13 @@ export const CancelamentoAdminTab: React.FC<CancelamentoAdminTabProps> = ({
     setResolvedPendingIds(prev=>prev.filter(item=>item!==ref));
     setReopenedPendingIds(prev=>[...new Set([...prev,ref])]);
   };
-  const reopenFromReview=(kind:'doc'|'rule'|'block'|'consultation',id:string)=>
+  const reopenFromReview=(kind:'doc'|'rule'|'block'|'consultation',id:string)=>{
     clearPendingResolution(kind,id);
+    if(kind==='doc')setConferenceDocs(prev=>prev.map(d=>d.id===id?{...d,checked:false,notApplicable:false}:d));
+    if(kind==='rule')setConferenceRules(prev=>prev.map(r=>r.id===id?{...r,checked:false,notApplicable:false}:r));
+    if(kind==='block')setClientBlocks(prev=>prev.map(r=>r.code===id?{...r,checked:false,notApplicable:false}:r));
+    if(kind==='consultation')setHasClientBlockChecked(false);
+  };
 
   const [hasClientBlockChecked, setHasClientBlockChecked] = useSessionDraftState<boolean>(userId,draftScope,'hasClientBlockChecked',
     initial.conferenceData?.hasClientBlockChecked ?? false
@@ -719,7 +725,7 @@ export const CancelamentoAdminTab: React.FC<CancelamentoAdminTabProps> = ({
       // Revisão independente: manter TODOS os valores financeiros do último processo
       // recebido por props, mesmo se Simulação ou outra sessão os alterou após abrir a aba.
       // Este é o único fluxo que gera pendências do checklist.
-      const confirmed=await onUpdateAdminCancellation({...(task.adminCancellationData || initial),conferenceData},undefined,true);
+      const confirmed=await onUpdateAdminCancellation({...(task.adminCancellationData || initial),conferenceData:normalizeReviewReopenMarkers(task,conferenceData)},undefined,true);
       if(!confirmed){setSaveAdminError('O Firestore não confirmou a revisão. As alterações foram preservadas neste formulário. Confira permissões e sincronização.');return;}
       // Limpar somente após a confirmação: não reidratar checklist antigo em
       // nova aba ou etapa; se falhar, manter intacto o rascunho do operador.
