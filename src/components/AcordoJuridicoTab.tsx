@@ -214,6 +214,15 @@ export const AcordoJuridicoTab: React.FC<AcordoJuridicoTabProps> = ({
   const applicantDiff=cents(netAmountToReceive)-sumRows(applicantCalc.schedule);
   const lawyerDiff=hasLawyerFees?cents(lawyerFeesAmount)-sumRows(lawyerCalc.schedule):0;
   const [scheduleErrors,setScheduleErrors]=useState<Record<string,string>>({});
+  // Mantém o dia de referência, limitando-o ao último dia de meses mais curtos.
+  const monthlyDueDate=(date:string,offset:number)=>{
+    const match=/^(\d{4})-(\d{2})-(\d{2})$/.exec(date);
+    if(!match)return '';
+    const year=Number(match[1]),month=Number(match[2])-1,day=Number(match[3]);
+    const target=new Date(Date.UTC(year,month+offset,1));
+    const last=new Date(Date.UTC(target.getUTCFullYear(),target.getUTCMonth()+1,0)).getUTCDate();
+    return target.toISOString().slice(0,7)+'-'+String(Math.min(day,last)).padStart(2,'0');
+  };
   const scheduleEditor=(label:string,manual:boolean,setManual:(value:boolean)=>void,rows:typeof applicantRows,setRows:(value:typeof applicantRows)=>void,auto:typeof applicantAuto,diff:number,beneficiaryType:'Requerente'|'Advogado')=>{
     const total=beneficiaryType==='Requerente'?netAmountToReceive:lawyerFeesAmount;
     const distribute=(next:typeof applicantRows)=>{
@@ -229,11 +238,11 @@ export const AcordoJuridicoTab: React.FC<AcordoJuridicoTabProps> = ({
     return <div className="space-y-2 border rounded-lg p-3">
       <label className="flex gap-2 text-sm font-semibold"><input type="checkbox" disabled={!canEdit} checked={manual} onChange={e=>{if(e.target.checked&&!rows.length)setRows(auto.schedule);setManual(e.target.checked);setScheduleErrors(old=>({...old,[label]:''}));}}/>{label} — valores e vencimentos manuais</label>
       {manual&&<>
-        <p className="text-xs">Edite e confirme com Enter ou ao sair do campo. O valor ficará fixado e o saldo será redistribuído entre as parcelas livres, com ajuste de centavos na última parcela livre.</p>
+        <p className="text-xs">Ao informar um vencimento, as parcelas seguintes assumem o mesmo dia nos meses subsequentes. Edite e confirme com Enter ou ao sair do campo. O valor ficará fixado e o saldo será redistribuído entre as parcelas livres, com ajuste de centavos na última parcela livre.</p>
         <button type="button" disabled={!canEdit||!rows.length} onClick={()=>distribute(rows.map(r=>({...r,isFixed:false})))}>Recalcular todas</button>
         {rows.map((row,i)=><div key={i} className="flex flex-wrap gap-2 items-center">
           <span>{i+1}ª {row.isFixed?'· Fixada':''}</span>
-          <input aria-label={label+' vencimento '+(i+1)} type="date" disabled={!canEdit} value={row.dueDate} onChange={e=>setRows(rows.map((r,j)=>i===j?{...r,dueDate:e.target.value}:r))}/>
+          <input aria-label={label+' vencimento '+(i+1)} type="date" disabled={!canEdit} value={row.dueDate} onChange={e=>{const date=e.target.value;setRows(rows.map((r,j)=>j===i?{...r,dueDate:date}:j>i&&date?{...r,dueDate:monthlyDueDate(date,j-i)}:r));}}/>
           <input key={row.amount} aria-label={label+' valor '+(i+1)} type="number" min="0" step="0.01" disabled={!canEdit} defaultValue={row.amount} onKeyDown={e=>{if(e.key==='Enter'){e.preventDefault();e.currentTarget.blur();}}} onBlur={e=>{
             const raw=e.currentTarget.value;const value=Number(raw);
             if(!raw.trim()||!Number.isFinite(value)||value<0){e.currentTarget.value=String(row.amount);setScheduleErrors(old=>({...old,[label]:'Informe um valor válido.'}));return;}
@@ -243,7 +252,7 @@ export const AcordoJuridicoTab: React.FC<AcordoJuridicoTabProps> = ({
           {row.isFixed&&<button type="button" disabled={!canEdit} onClick={()=>distribute(rows.map((r,j)=>i===j?{...r,isFixed:false}:r))}>Liberar</button>}
           <button type="button" disabled={!canEdit||rows.length<=1} onClick={()=>distribute(rows.filter((_,j)=>i!==j))}>Remover</button>
         </div>)}
-        <button type="button" disabled={!canEdit||rows.length>=1000} onClick={()=>distribute([...rows,{number:rows.length+1,amount:0,dueDate:'',beneficiaryType,isFixed:false}])}>+ Adicionar parcela</button>
+        <button type="button" disabled={!canEdit||rows.length>=1000} onClick={()=>distribute([...rows,{number:rows.length+1,amount:0,dueDate:(()=>{for(let i=rows.length-1;i>=0;i--)if(rows[i].dueDate)return monthlyDueDate(rows[i].dueDate,rows.length-i);return '';})(),beneficiaryType,isFixed:false}])}>+ Adicionar parcela</button>
       </>}
       {manual&&scheduleErrors[label]&&<p role="alert" className="text-amber-700">{scheduleErrors[label]}</p>}
       <p className="text-xs">Total distribuído: {formatBRL((cents(total)-diff)/100)} · Diferença: {formatBRL(diff/100)}</p>
