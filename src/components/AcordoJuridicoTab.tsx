@@ -19,7 +19,7 @@ import {
   ChevronRight,
 } from 'lucide-react';
 import { SettlementAgreementData, ProcessTask, BankAccountDetails, User } from '../types';
-import { calculateInstallmentsSchedule, formatBRL } from '../utils/processCalculations';
+import { calculateInstallmentsSchedule, formatBRL, calculateJudicialAgreementComposition } from '../utils/processCalculations';
 import { ProcessStandardCommentCard } from './ProcessStandardCommentCard';
 
 interface AcordoJuridicoTabProps {
@@ -81,8 +81,6 @@ export const AcordoJuridicoTab: React.FC<AcordoJuridicoTabProps> = ({
   const [addendumDate, setAddendumDate] = useState<string>(initial.addendumDate || '');
   const [addendumNotes, setAddendumNotes] = useState<string>(initial.addendumNotes || '');
 
-  const [hasCompensation, setHasCompensation] = useState<boolean>(Boolean(initial.hasCompensation));
-  const [compensationAmount, setCompensationAmount] = useState<number>(initial.compensationAmount || 0);
   const [compensationNotes, setCompensationNotes] = useState<string>(initial.compensationNotes || '');
 
   // Sublote e Dados Bancários / Favorecidos (Processo de Pagamento)
@@ -177,7 +175,10 @@ export const AcordoJuridicoTab: React.FC<AcordoJuridicoTabProps> = ({
   const [lawyerRows,setLawyerRows]=useState(initial.lawyerInstallments||[]);
   const cents=(n:number)=>Math.round(n*100);
   const subtotal=task.distratoData?.totalToReceive;
-  const financialAddendumAmount=subtotal===undefined?undefined:Math.max(0,cents(agreementAmount)-cents(subtotal))/100;
+  const composition=calculateJudicialAgreementComposition(task.distratoData?.totalPaidAmount,subtotal,agreementAmount);
+  const financialAddendumAmount=composition?.addendumAmount;
+  const compensationAmount=composition?.compensationAmount??initial.compensationAmount??0;
+  const hasCompensation=composition?compensationAmount>0:Boolean(initial.hasCompensation);
   const distributableCents=Math.max(0,cents(agreementAmount)-cents(iptuWithheldAmount));
   const allocatedLawyerCents=hasLawyerFees?cents(lawyerFeesAmount):0;
   const netAmountToReceive=Math.max(0,distributableCents-(includedFees?allocatedLawyerCents:0))/100;
@@ -571,7 +572,11 @@ export const AcordoJuridicoTab: React.FC<AcordoJuridicoTabProps> = ({
       <div className="space-y-3 rounded-xl border border-slate-200 p-4">
         <h4 className="font-semibold">Conciliação do acordo judicial</h4>
         <p>Subtotal do distrato: {subtotal===undefined?'Não informado':formatBRL(subtotal)}</p>
-        <p>Aditivo financeiro: {financialAddendumAmount===undefined?'Aguardando subtotal':formatBRL(financialAddendumAmount)}</p>
+        <p>Total nominal pago: {composition?formatBRL(composition.nominalPaid):'Não informado'}</p>
+        <p>Aditivo financeiro: {financialAddendumAmount===undefined?'Aguardando dados do distrato':formatBRL(financialAddendumAmount)}</p>
+        <p>Subtotal com aditivo: {composition?formatBRL(composition.baseAmount):'Não informado'}</p>
+        <p>Indenização: {composition?formatBRL(composition.compensationAmount):'Aguardando dados do distrato'}</p>
+        {composition&&composition.shortfallAmount>0&&<p role="alert">O acordo está abaixo da base nominal recomposta em {formatBRL(composition.shortfallAmount)}. Confira a composição; nenhum valor do acordo será alterado automaticamente.</p>}
         {subtotal!==undefined&&cents(subtotal)>cents(agreementAmount)&&<p role="alert">Acordo inferior ao subtotal do distrato: {formatBRL((cents(subtotal)-cents(agreementAmount))/100)}.</p>}
         <p className="font-bold">Total a distribuir após retenções: {formatBRL(distributableCents/100)}</p>
         <label className="block text-sm font-semibold">Destinação do montante
@@ -958,11 +963,11 @@ export const AcordoJuridicoTab: React.FC<AcordoJuridicoTabProps> = ({
                 type="checkbox"
                 id="hasCompensationCheck"
                 checked={hasCompensation}
-                onChange={(e) => setHasCompensation(e.target.checked)}
+                disabled
                 className="rounded text-rose-600 focus:ring-rose-500 h-4 w-4"
               />
               <label htmlFor="hasCompensationCheck" className="text-xs font-semibold text-slate-700">
-                Possui Indenização
+                Possui indenização calculada
               </label>
             </div>
           </div>
@@ -978,7 +983,7 @@ export const AcordoJuridicoTab: React.FC<AcordoJuridicoTabProps> = ({
                   step="0.01"
                   min="0"
                   value={compensationAmount}
-                  onChange={(e) => setCompensationAmount(parseFloat(e.target.value) || 0)}
+                  readOnly
                   className="w-full px-3 py-1.5 text-xs border border-slate-300 rounded-lg font-bold text-rose-700"
                 />
               </div>
@@ -997,7 +1002,7 @@ export const AcordoJuridicoTab: React.FC<AcordoJuridicoTabProps> = ({
             </div>
           ) : (
             <p className="text-xs text-slate-400 py-2">
-              Não há valores indenizatórios previstos no termo judicial.
+              {composition?'Não há diferença positiva a classificar como indenização.':'Informe os valores do distrato para calcular a indenização.'}
             </p>
           )}
         </div>
