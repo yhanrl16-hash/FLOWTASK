@@ -96,7 +96,6 @@ import {
   formatDateTime,
   formatDuration,
   formatCurrency,
-  isTaskClosed,
 } from '../utils/sla';
 import { DistratoScreenTab } from './DistratoScreenTab';
 import { AcordoJuridicoTab } from './AcordoJuridicoTab';
@@ -300,7 +299,6 @@ export const ProcessDetailModal: React.FC<ProcessDetailModalProps> = ({
     stages.find(s=>s.id==='stage-7')||stages.find(s=>s.id==='stage-8');
   const approvalRequiresPaymentDetails=approvalDecision==='aprovado'&&
     needsPaymentStageDetails(task.currentStageId,approvalNextStage);
-  const isCompletedStage = isTaskClosed(task.currentStageId, stages);
   const postApprovalStage = isStageAfterApproval(task.currentStageId, stages);
   const isSlaActive = !isTaskSlaExempt(task, stages);
   const sla = calculateProcessSLA(task, stages, now);
@@ -1274,9 +1272,9 @@ export const ProcessDetailModal: React.FC<ProcessDetailModalProps> = ({
         <section className="ft-process-global-sla mx-4 mt-3 shrink-0 sm:mx-6"
           aria-label="Controle de SLA disponível em todas as abas do processo">
           <details open className="ft-stage-sla-panel mx-0 mt-0 shrink-0 overflow-hidden rounded-xl border sm:mx-0"><summary className="cursor-pointer px-4 py-2 text-sm font-extrabold tracking-wide">CONTROLE DE SLA (48 HORAS POR ETAPA)</summary>
-        <div className="ft-stage-sla-content border-b p-3 sm:p-4 shrink-0">
-          <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-7 items-start gap-x-3 gap-y-3">
-            <div>
+        <div className="ft-stage-sla-content p-3 shrink-0">
+          <div className="ft-stage-sla-metrics flex flex-wrap items-start gap-x-3 gap-y-2">
+            <div className="ft-sla-metric">
               <div className="text-[11px] font-bold text-slate-500 uppercase tracking-wider">
                 ETAPA ATUAL
               </div>
@@ -1291,18 +1289,18 @@ export const ProcessDetailModal: React.FC<ProcessDetailModalProps> = ({
               </div>
             </div>
 
-            <div>
+            <div className="ft-sla-metric">
               <div className="text-[11px] font-bold text-slate-500 uppercase tracking-wider">
                 RESPONSÁVEL
               </div>
               <div className="mt-1 text-xs font-bold text-slate-900 flex items-center gap-1.5">
                 <User className="w-3.5 h-3.5 text-indigo-600" />
-                <span className="truncate">{task.currentAssignee}</span>
+                <span className="break-words min-w-0">{task.currentAssignee}</span>
               </div>
-              <div className="text-[10px] text-slate-500 truncate">{task.department}</div>
+              <div className="text-[10px] text-slate-500 break-words">{task.department}</div>
             </div>
 
-            <div>
+            <div className="ft-sla-metric">
               <div className="text-[11px] font-bold text-slate-500 uppercase tracking-wider">
                 INÍCIO DA ETAPA
               </div>
@@ -1311,61 +1309,41 @@ export const ProcessDetailModal: React.FC<ProcessDetailModalProps> = ({
               </div>
             </div>
 
-            <div>
+            <div className="ft-sla-metric">
               <div className="text-[11px] font-bold text-slate-500 uppercase tracking-wider">
-                {!isSlaActive ? 'PRAZO DO SLA' : 'PRAZO FINAL (48H)'}
+                {!isSlaActive ? 'PRAZO DO SLA' : 'PRAZO FINAL'}
               </div>
               <div className="mt-1 text-xs font-mono font-semibold text-slate-800">
-                {postApprovalStage ? 'Não aplicável após aprovação' : !isSlaActive ? 'Não aplicável nesta etapa' : task.slaPause?.pausedAt ? 'Pausado — prazo ajustado ao retomar' : formatDateTime(task.currentStageDeadlineAt)}
+                {postApprovalStage ? 'Não aplicável após aprovação' : !isSlaActive ? 'Não aplicável nesta etapa' : task.slaPause?.pausedAt ? 'Ajustado ao retomar' : formatDateTime(task.currentStageDeadlineAt)}
               </div>
             </div>
 
-            <div className="col-span-2 sm:col-span-1">
-              <div className="text-[11px] font-bold text-slate-500 uppercase tracking-wider flex items-center gap-1">
-                <Clock className="w-3.5 h-3.5 text-indigo-600" />
+            <div className="ft-sla-metric ft-sla-timing">
+              <div className="flex items-center gap-1 text-[11px] font-bold uppercase tracking-wider text-slate-500">
+                <Clock className="h-3.5 w-3.5 shrink-0 text-indigo-600" />
                 {!isSlaActive ? 'TEMPO NESTA ETAPA' : 'TEMPO RESTANTE'}
               </div>
-              <div className="mt-1">
+              <div className="mt-1 flex flex-wrap items-center gap-1.5">
+                <span aria-label="STATUS DO SLA" className={`inline-flex rounded border px-2 py-0.5 text-[11px] font-bold ${sla.badgeClass}`}>
+                  {sla.statusLabel}
+                </span>
                 {!isSlaActive ? (
-                  <span className="rounded-md border border-sky-400 bg-sky-950 px-2 py-1 font-mono text-sm font-bold text-sky-100">{formatDuration(Math.max(0,now.getTime()-new Date(task.currentStageStartedAt).getTime()))}</span>
-                ) : !isSlaActive ? (
-                  <span className="text-xs font-bold text-slate-600">{isCompletedStage?'Etapa concluída':'SLA encerrado'}</span>
-                ) : (
-                  <span
-                    className={`font-mono text-sm sm:text-base font-black px-2 py-0.5 rounded-md inline-block ${
-                      task.slaPause?.pausedAt
-                        ? 'bg-sky-700 text-white border border-sky-400'
-                        : sla.isOverdue
-                        ? 'bg-rose-600 text-white animate-pulse shadow-xs'
-                        : sla.remainingMs < 4 * 3600 * 1000
-                        ? 'bg-orange-500 text-white'
-                        : sla.remainingMs < 12 * 3600 * 1000
-                        ? 'bg-amber-100 text-amber-900 border border-amber-300'
-                        : 'bg-indigo-100 text-indigo-900 border border-indigo-200'
-                    }`}
-                  >
-                    {sla.formattedRemaining}
+                  <span className="font-mono text-xs font-semibold tabular-nums text-slate-800">
+                    {formatDuration(Math.max(0,now.getTime()-new Date(task.currentStageStartedAt).getTime()))}
+                  </span>
+                ) : !task.slaPause?.pausedAt && (
+                  <span className={`inline-flex whitespace-nowrap rounded-md px-2 py-0.5 font-mono text-xs font-bold tabular-nums ${
+                    sla.isOverdue ? 'bg-rose-600 text-white' :
+                    sla.remainingMs < 4 * 3600 * 1000 ? 'bg-orange-500 text-white' :
+                    sla.remainingMs < 12 * 3600 * 1000 ? 'border border-amber-300 bg-amber-100 text-amber-900' :
+                    'border border-indigo-200 bg-indigo-100 text-indigo-900'
+                  }`} title={sla.isOverdue?'Tempo de atraso':'Tempo restante'}>
+                    {sla.formattedRemaining.replace(/^Atrasado: -/,'-')}
                   </span>
                 )}
               </div>
             </div>
-
-            <div>
-              <div className="text-[11px] font-bold text-slate-500 uppercase tracking-wider">
-                STATUS DO SLA
-              </div>
-              <div className="mt-1">
-                <span className={`inline-block px-2 py-0.5 rounded text-[11px] border font-bold ${sla.badgeClass}`}>
-                  {sla.statusLabel}
-                </span>
-                {sla.isOverdue && isSlaActive && (
-                  <div className="text-[10px] text-rose-700 font-bold mt-0.5">
-                    Atraso: {sla.formattedDelay}
-                  </div>
-                )}
-              </div>
-            </div>
-            <div className="col-span-2 sm:col-span-1" data-testid="process-sla-priority">
+            <div className="ft-sla-metric ft-sla-priority" data-testid="process-sla-priority">
               <label htmlFor={`process-sla-priority-${task.id}`} className="block text-[11px] font-bold uppercase tracking-wider text-slate-500">
                 PRIORIDADE
               </label>
@@ -1393,14 +1371,14 @@ export const ProcessDetailModal: React.FC<ProcessDetailModalProps> = ({
             </div>
           </div>
 
-          <div className="ft-stage-sla-actions mt-3 pt-2 border-t flex flex-wrap items-center justify-between gap-2">
+          <div className="ft-stage-sla-actions mt-2 pt-2 border-t flex flex-wrap items-center gap-2">
             <div className="flex flex-wrap items-center gap-2">
               <button
                 onClick={() => onOpenStageChange(task)}
                 className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-bold bg-indigo-600 hover:bg-indigo-700 text-white shadow-xs transition active:scale-95 cursor-pointer"
               >
                 <ChevronRight className="w-3.5 h-3.5" />
-                {isSlaActive ? 'Mudar / Avançar Etapa (Timer 48h)' : 'Mudar / Avançar Etapa'}
+                Mudar / Avançar Etapa
               </button>
               <button
                 onClick={() => onOpenTransfer(task)}
