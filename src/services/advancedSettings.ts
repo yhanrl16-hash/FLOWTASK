@@ -6,6 +6,7 @@ export type CommentKind = 'process' | 'payment';
 export type MathOperation = '+' | '-' | '*' | '/';
 export interface CalculationRule { id: string; name: string; left: string; operation: MathOperation; right: string; }
 export interface EditableSettings {
+ iptuAdminRate?:number;
  queryPatterns?:AdvancedFilterPattern[];
  rules:CalculationRule[];
  templates:Record<ProcessKind,Record<CommentKind,string>>;
@@ -38,6 +39,7 @@ export const VARIABLES: { key: string; label: string; numeric?: boolean }[] = [
   { key: 'agreementData.agreementAmount', label: 'Valor do acordo', numeric: true },
 ];
 export const DEFAULT_ADVANCED_SETTINGS: EditableSettings = {
+  iptuAdminRate:10,
   rules: [],
   queryPatterns: DEFAULT_FILTER_PATTERNS,
   financialTemplates:{},generatorTemplates:{},municipalTemplates:{},
@@ -69,6 +71,7 @@ export function loadAdvancedSettings(): EditableSettings {
     const raw = JSON.parse(localStorage.getItem(SETTINGS_KEY) || 'null');
     if (!raw || !Array.isArray(raw.rules) || !raw.templates) return structuredClone(DEFAULT_ADVANCED_SETTINGS);
     return {
+      iptuAdminRate:validIptuAdminRate(raw.iptuAdminRate),
       queryPatterns:Array.isArray(raw.queryPatterns)?raw.queryPatterns:structuredClone(DEFAULT_FILTER_PATTERNS),
       rules: raw.rules.filter((r: CalculationRule) => r && typeof r.id === 'string'),
       financialTemplates:validCommentOverrides(raw.financialTemplates),
@@ -131,3 +134,7 @@ export function configuredComment(task: ProcessTask, kind: CommentKind, fallback
   const template = settings.templates[task.category]?.[kind];
   return template?.trim() ? renderConfiguredTemplate(template, task, settings) : fallback;
 }
+
+/** Percentual central; configurações antigas recebem o padrão de 10%. */
+export function validIptuAdminRate(value:unknown):number{return typeof value==='number'&&Number.isFinite(value)&&value>=0&&value<=100?Math.round(value*100)/100:10;}
+export function configuredIptuAdminRate():number{return validIptuAdminRate(loadAdvancedSettings().iptuAdminRate);}

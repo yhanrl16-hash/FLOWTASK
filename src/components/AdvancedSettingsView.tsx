@@ -25,7 +25,7 @@ const EXISTING_CALCULATIONS = [
   { group: 'Pagamento', title: 'Parcelamento', formula: 'Total do acordo ÷ Quantidade de parcelas', details: 'As parcelas-base são truncadas em centavos; a última absorve o resíduo.', fields: ['agreementData.agreementAmount'] },
   { group: 'IPTU', title: 'Dias proporcionais', formula: 'Data informada − 01/01 do ano da data informada + 1 dia', details: 'Contagem de dias corridos inclusivos; divisor editável por processo, com padrão 360 dias.', fields: ['adminCancellationData.calculationDate'] },
   { group: 'IPTU', title: 'IPTU proporcional', formula: '(IPTU anual ÷ divisor informado) × Dias proporcionais', details: 'Arredondamento para 2 casas decimais.', fields: ['adminCancellationData.iptuBaseValue'] },
-  { group: 'IPTU', title: 'Taxa administrativa e total', formula: 'Taxa = IPTU proporcional × (Percentual administrativo ÷ 100); Total = IPTU proporcional + Taxa', details: 'O percentual não é presumido: utiliza o informado no processo.', fields: ['adminCancellationData.iptuAdminRate'] },
+  { group: 'IPTU', title: 'Taxa administrativa e total', formula: 'Taxa = IPTU proporcional × (Percentual administrativo ÷ 100); Total = IPTU proporcional + Taxa', details: 'O percentual é definido nas Configurações; padrão de 10%. O processo salva o percentual aplicado para auditoria.', fields: ['adminCancellationData.iptuAdminRate'] },
 ] as const;
 
 const OPERATIONS = ['+', '-', '*', '/'] as const;
@@ -34,6 +34,8 @@ const empty = () => JSON.parse(JSON.stringify(DEFAULT_ADVANCED_SETTINGS)) as Edi
 
 export const AdvancedSettingsView: React.FC<{ tasks: ProcessTask[]; isAdmin: boolean; accessToken?: string | null }> = ({ tasks, isAdmin, accessToken }) => {
   const [settings, setSettings] = useState<EditableSettings>(loadAdvancedSettings);
+  const [rateDraft,setRateDraft]=useState(String(settings.iptuAdminRate??10));
+  const [rateNotice,setRateNotice]=useState('');
   const [blockOptions, setBlockOptions] = useState<string[]>(loadClientBlockCatalog);
   const [newBlockOption, setNewBlockOption] = useState('');
   const [blockNotice, setBlockNotice] = useState('');
@@ -127,6 +129,15 @@ export const AdvancedSettingsView: React.FC<{ tasks: ProcessTask[]; isAdmin: boo
     </section>
     <CompanyWorksSettings isAdmin={isAdmin}/>
     <FormCatalogSettings isAdmin={isAdmin}/>
+    <section className="bg-white border rounded-xl p-4 space-y-3">
+      <h2 className="font-bold text-lg">IPTU — Taxa administrativa</h2>
+      <p className="text-sm">Padrão de 10%. Alteração exclusiva do administrador nas configurações. Aplica-se aos próximos cálculos e salvamentos; não regrava processos históricos automaticamente.</p>
+      <label className="block text-sm">Taxa administrativa (%)
+        <input aria-label="Configurar taxa administrativa do IPTU" type="number" min="0" max="100" step="0.01" disabled={!isAdmin} value={rateDraft} onChange={e=>setRateDraft(e.target.value)} className="block rounded border p-2"/>
+      </label>
+      <button type="button" disabled={!isAdmin} onClick={()=>{const rate=Number(rateDraft);if(!rateDraft.trim()||!Number.isFinite(rate)||rate<0||rate>100){setRateNotice('Informe um percentual entre 0 e 100.');return;}try{const iptuAdminRate=Math.round(rate*100)/100;localStorage.setItem(SETTINGS_KEY,JSON.stringify({...loadAdvancedSettings(),iptuAdminRate}));setSettings(old=>({...old,iptuAdminRate}));setRateNotice('Taxa salva neste navegador.');}catch{setRateNotice('Não foi possível salvar a taxa.');}}} className="rounded bg-indigo-700 px-3 py-2 text-white">Salvar taxa administrativa</button>
+      {rateNotice&&<p role="status">{rateNotice}</p>}
+    </section>
     <BoletoReceitaTemplateSettings isAdmin={isAdmin}/>
     <section className="bg-white border rounded-xl p-4 space-y-4">
       <div><h2 className="font-bold text-lg">1. Operações oficiais editáveis</h2>
