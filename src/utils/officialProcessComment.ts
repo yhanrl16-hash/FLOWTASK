@@ -1,3 +1,4 @@
+import {confirmedMaintenanceGroups} from './confirmedMaintenanceGroups';
 import {activeImportedFinancials} from './importedFinancials';
 import type {ProcessTask,InstallmentSimulation} from '../types';
 import {administrativeChargeSummary} from './administrativeCharges';
@@ -317,7 +318,12 @@ export function withAdministrativeDefaultingDate(task:ProcessTask, text:string):
 }
 
 export function generateOfficialProcessComment(task:ProcessTask):string {
- if(task.category==='Acordo Jurídico')return generateOfficialJudicialComment(task);
- if(task.category==='Distrato Bilateral')return generateOfficialBilateralComment(task);
- return generateOfficialAdministrativeComment(task);
+ const original=task.category==='Acordo Jurídico'?generateOfficialJudicialComment(task):task.category==='Distrato Bilateral'?generateOfficialBilateralComment(task):generateOfficialAdministrativeComment(task);
+ const groups=confirmedMaintenanceGroups(task);
+ if(!groups.length)return original;
+ const details=groups.map(g=>{
+  const rows:InstallmentSimulation[]=g.simulation.rows.map(r=>({number:r.number,amount:r.amountCents/100,dueDate:g.dueDates?.[r.number]||(r.number===1?g.firstDueDate:'')}));
+  return upper(g.recipient)+' — '+upper(g.purpose)+': '+money(g.simulation.totalAmount)+'.\n'+judicialRowsText(rows,rows.length,undefined,undefined,true);
+ });
+ return original+'\n\nCRONOGRAMA DE MANUTENÇÃO CONFIRMADO (DISCRIMINAÇÃO DO PLANEJAMENTO; NÃO SOMAR NOVAMENTE AO ACORDO):\n\n'+details.join('\n\n');
 }
