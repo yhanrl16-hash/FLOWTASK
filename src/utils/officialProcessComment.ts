@@ -234,33 +234,58 @@ export function synchronizeAdministrativeCommentFinancials(task:ProcessTask,text
  return oldLines.join('\n').trimEnd();
 }
 
+/** Agrupar somente parcelas iguais e com vencimentos mensais efetivamente cadastrados. */
+function judicialRowsText(rows:InstallmentSimulation[],count:number,regular:number|undefined,due:string|undefined){
+ if(rows.length>1&&rows.length===count&&rows.every((r,i)=>{
+  const first=rows[0];
+  const match=/^(\d{4})-(\d{2})-(\d{2})$/.exec(first.dueDate||'');
+  if(!match)return false;
+  const month=Number(match[1])*12+Number(match[2])-1+i;
+  const expected=`${Math.floor(month/12)}-${String(month%12+1).padStart(2,'0')}-${match[3]}`;
+  return r.number===i+1&&Math.round(r.amount*100)===Math.round(first.amount*100)&&r.dueDate===expected;
+ })){
+  return `${count} PARCELAS DE ${money(rows[0].amount)}, COM VENCIMENTO EM ${dateBR(rows[0].dueDate)} E AS DEMAIS PARCELAS NO MESMO DIA DOS MESES SUBSEQUENTES.`;
+ }
+ return rowsText(rows,count,regular,due);
+}
 export function generateOfficialJudicialComment(task:ProcessTask):string {
  const a=task.agreementData;
  const lines=['AUTORIZADO CANCELAMENTO DESTE CONTRATO - CONFORME ACORDO JUDICIAL.'];
- if(!a)return lines.join('\n');
- const gross=positive(a.agreementAmount)?a.agreementAmount:undefined;
+ if(!a)return lines.join('\n\n');
+ const gross=amount(a.agreementAmount)?a.agreementAmount:undefined;
  const withheld=positive(a.iptuWithheldAmount)?a.iptuWithheldAmount:undefined;
  const net=amount(a.netAmountToReceive)?a.netAmountToReceive:
   amount(gross)?Math.max(0,Math.round((gross-(withheld||0))*100)/100):undefined;
- if(amount(gross))lines.push(`O CLIENTE POSSUI ${money(gross)} A SEREM RESTITUIDOS.`);
- if(withheld)lines.push(`DESSE MONTANTE, FOI RETIDO O VALOR DE ${money(withheld)}${a.iptuPeriod?`, REFERENTE AO IPTU DE ${upper(a.iptuPeriod)}`:''}, JA QUITADO PELA EMPRESA.`);
- if(amount(net))lines.push(`DESSA FORMA, O VALOR LIQUIDO A SER DEVOLVIDO AO CLIENTE E DE ${money(net)}.`);
+ const grossText=amount(gross)?`O CLIENTE POSSUI ${money(gross)} A SEREM RESTITUIDOS.`:'';
+ const retention=withheld?`DESSE MONTANTE, FOI RETIDO O VALOR DE ${money(withheld)}${a.iptuPeriod?`, REFERENTE AO IPTU DE ${upper(a.iptuPeriod)}`:''}, JA QUITADO PELA EMPRESA.`:'';
+ if(grossText||retention)lines.push([grossText,retention].filter(Boolean).join(' '));
  const applicant=validRows(a.applicantInstallments);
  const count=a.installmentsCount||applicant.length;
- const installment=rowsText(applicant,count,a.installmentAmount,a.firstDueDate);
- if(installment&&amount(net)&&net>0)lines.push(`O PAGAMENTO SERA REALIZADO EM ${count} ${count===1?'PARCELA':'PARCELAS'}, SENDO:\n${installment}`);
+ const installment=judicialRowsText(applicant,count,a.installmentAmount,a.firstDueDate);
+ if(amount(net)){
+  const netText=`DESSA FORMA, O VALOR LIQUIDO A SER DEVOLVIDO AO CLIENTE E DE ${money(net)}`;
+  lines.push(installment&&net>0&&count>0?`${netText}, A SER PAGO EM ${String(count).padStart(2,'0')} ${count===1?'PARCELA':'PARCELAS'}, SENDO:`:`${netText}.`);
+  if(installment&&net>0&&count>0)lines.push(installment);
+ }
  const legalFees=positive(a.lawyerFeesAmount)?a.lawyerFeesAmount:undefined;
  if(legalFees){
   lines.push('PARA ESSE DISTRATO HAVERA PAGAMENTO DE HONORARIOS ADVOCATICIOS, SENDO:');
   const lawyer=validRows(a.lawyerInstallments);
-  const lawyerCount=a.lawyerInstallmentsCount||lawyer.length||1;
-  const feeText=rowsText(lawyer,lawyerCount,a.lawyerInstallmentAmount||
+  const lawyerCount=a.lawyerInstallmentsCount||lawyer.length;
+  const feeText=judicialRowsText(lawyer,lawyerCount,a.lawyerInstallmentAmount||
     (lawyerCount===1?legalFees:undefined),a.lawyerFirstDueDate);
   if(feeText)lines.push(feeText);
   else lines.push(`HONORARIOS: ${money(legalFees)}.`);
  }
- for(const item of [construction(task),iptuPayment(task),addReason(task),property(task)])if(item)lines.push(item);
- return lines.join('\n');
+ const quadra=cleanPart(task.quadra,'QUADRA|QD\\.?');
+ const lote=cleanPart(task.lote,'LOTE|LT\\.?');
+ const lot=upper(task.loteamento||task.enterprise).replace(/^LOTEAMENTO\s+/,'');
+ const identification=[upper(task.clientId)&&`ID DO CLIENTE: ${upper(task.clientId)}`,upper(task.clientName),
+  [quadra&&`QUADRA ${quadra}`,lote&&`LOTE ${lote}`].filter(Boolean).join(' '),
+  task.loteamento&&upper(task.enterprise)!==upper(task.loteamento)?upper(task.enterprise):'',
+  lot&&`LOTEAMENTO ${lot}`].filter(Boolean).join(' - ');
+ for(const item of [construction(task),iptuPayment(task),addReason(task),identification&&identification+'.'])if(item)lines.push(item);
+ return lines.join('\n\n');
 }
 export function generateOfficialBilateralComment(task:ProcessTask):string {
  const refund=refundable(task),lines=['AUTORIZADO CANCELAMENTO DESTE CONTRATO.'];
