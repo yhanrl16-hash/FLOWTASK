@@ -144,6 +144,8 @@ export function buildProcessTabSections(
  ],checks:district&&calc?[
   checkPair('Total pago',district.totalPaidAmount,calc.totalPaidAmount),
   checkPair('Retenção',district.calculatedRetentionAmount,calc.calculatedRetentionAmount),
+  checkPair('Saldo líquido salvo versus cálculo após débitos',district.totalToReceive,calc.totalToReceive),
+  checkPair('Débitos salvos versus cálculo',district.outstandingDebtAmount,calc.outstandingDebtAmount),
   checkPair('Saldo de origem do Distrato versus resumo atual',district.totalToReceive,summary.provisioned),
  ]:[absent('Tela de Distrato sem valores cadastrados para conferir')]},
  {id:'acordo' as const,rows:[
@@ -170,7 +172,7 @@ export function buildProcessTabSections(
  ],checks:[
   fiscal.unverifiedLegacyIptu?review('IPTU histórico sem exercício e sem confirmação; não atribuir automaticamente ao titular.'):checked('Nenhum IPTU histórico não confirmado identificado.'),
   ...(admin?.importedFinancials?[review('CSV importado é uma origem histórica, não deve ser reescrito para igualar valores de outro módulo.')]:[]),
-  ...(!admin?.importedFinancials?[checkPair('Provisionado salvo versus resumo',admin?.provisionedRefundAmount,summary.provisioned)]:[]),
+  checkPair('Provisionado salvo versus resumo',admin?.provisionedRefundAmount,summary.provisioned),
  ]},
  {id:'revisao' as const,rows:[
   'Documentos conferidos: '+(admin?.conferenceData?.documents?.filter(x=>x.checked).length??0)+'/'+(admin?.conferenceData?.documents?.length??0),
