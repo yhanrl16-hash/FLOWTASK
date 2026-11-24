@@ -1,4 +1,4 @@
-import {isOutsideClientResponsibility} from '../utils/revenueResponsibility';
+import {isOutsideClientResponsibility,normalizeSaleDate} from '../utils/revenueResponsibility';
 import React from 'react';
 import type {AnnualRevenue} from '../types';
 import {classifyMunicipalRevenue,MUNICIPAL_REVENUE_COLUMNS,updateMunicipalRevenue} from '../utils/iptuRevenueMatrix';
@@ -30,8 +30,10 @@ export function IptuRevenueMatrix({saleDate='',items,currentYear,annualBase,onCh
   <div className="max-h-96 overflow-auto rounded border border-slate-300">
    <table className="w-full min-w-[560px] border-collapse bg-white text-xs">
     <thead className="sticky top-0 bg-slate-200"><tr><th scope="col" className="border p-2 text-left">Ano / exercício</th>{MUNICIPAL_REVENUE_COLUMNS.map(c=><th scope="col" key={c.kind} className="border p-2 text-center">{c.label} (R$)</th>)}</tr></thead>
-    <tbody>{years.map(year=><tr key={year} className={year===currentYear?'bg-blue-50':''}>
-     <th scope="row" className="border p-2 text-left">{year}{isOutsideClientResponsibility({year},saleDate)&&<span className="block text-[10px] text-amber-800">Fora da responsabilidade do cliente</span>}{year===currentYear&&<span className="block text-[10px] text-blue-800">Ano de cálculo</span>}</th>
+    <tbody>{years.map(year=>{
+     const responsibility=!normalizeSaleDate(saleDate)?'unknown':isOutsideClientResponsibility({year},saleDate)?'outside':'client';
+     return <tr key={year} className="ft-revenue-responsibility-row" data-responsibility={responsibility} data-calculation-year={year===currentYear?'true':undefined}>
+     <th scope="row" className="border p-2 text-left">{year}<span className="block text-[10px] ft-revenue-responsibility-label">{responsibility==='outside'?'Fora da responsabilidade do cliente':responsibility==='client'?'De responsabilidade do cliente':'Responsabilidade não definida — informe a data da venda'}</span>{year===currentYear&&<span className="block text-[10px]">Ano de cálculo</span>}</th>
      {MUNICIPAL_REVENUE_COLUMNS.map(({kind,label})=>{
       const rows=items.filter(i=>(i.year??currentYear)===year&&classifyMunicipalRevenue(i)===kind);
       const showLegacy=kind==='iptu'&&year===currentYear&&!items.length&&annualBase>0;
@@ -46,7 +48,7 @@ export function IptuRevenueMatrix({saleDate='',items,currentYear,annualBase,onCh
        </div>)}
       </td>;
      })}
-    </tr>)}</tbody>
+    </tr>;})}</tbody>
    </table>
   </div>
  </section>;
