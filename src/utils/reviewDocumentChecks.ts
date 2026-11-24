@@ -43,3 +43,11 @@ export function toggleReviewRuleWaiver(
     ...rule,notApplicable:!rule.notApplicable,checked:false,
   });
 }
+
+/** Cessão informada exige consultar a comissão da venda anterior no UAU.
+ * Apenas orientação contextual: não altera a conferência nem seus estados.
+ */
+export function reviewAssignmentOfRightsAlert(ruleId:string,amount:unknown):string|null{
+  if(ruleId!=='conf-1'||typeof amount!=='number'||!Number.isFinite(amount)||amount<=0)return null;
+  return 'Cessão de direito identificada. Neste caso, não haverá comissão vinculada à venda do titular atual no UAU. Consulte a venda anterior, localize o respectivo extrato da comissão e confira se a venda identificada corresponde à origem registrada no extrato da SPE, considerando a cessão de direito.';
+}
