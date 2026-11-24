@@ -1,3 +1,4 @@
+import {canonicalDistratoAllocation,synchronizeDistratoToAdministrative} from './canonicalDistratoAllocation';
 import type {AdministrativeCancellationData,DistratoScreenData,ProcessTask} from '../types';
 import {calculateDistratoTotals} from './processCalculations';
 
@@ -44,7 +45,7 @@ export function simulationValueSources(task:ProcessTask):SimulationValueSource[]
   entries.push({id:'admin.'+taxField,label:usesPeriod?'Base anual do IPTU':a.legacyIptuConfirmed===true?'IPTU legado confirmado':'IPTU histórico sem discriminação (aguardando conferência)',
    section:'Cancelamento ADM',amount:money(a[taxField]),origin:'adminCancellationData.'+taxField});
   for(const [key,label] of fieldsA){
-   if(key==='refundBaseAmount'&&a.refundBaseAmount===undefined)continue;
+   if(key==='refundBaseAmount'&&(a.refundBaseAmount===undefined||canonicalDistratoAllocation(task)))continue;
    if(task.category==='Distrato Bilateral'&&key==='inspectionCost')continue;
    entries.push({id:'admin.'+key,label,section:'Cancelamento ADM',amount:money(a[key]),origin:'adminCancellationData.'+key,
     unit:key==='iptuAdminRate'?'%':'R$'});
@@ -84,6 +85,8 @@ export function applySimulationSourceValue(task:ProcessTask,id:string,value:numb
   const previous=task.distratoData;
   const updated={...previous,[key]:amount};
   const calculated=calculateDistratoTotals(updated);
+  const synced=synchronizeDistratoToAdministrative(task,{...updated,...calculated});
+  if(canonicalDistratoAllocation(synced))return synced;
   const previousTotals=calculateDistratoTotals(previous);
   const originalAdmin=task.adminCancellationData;
   // Quando a base administrativa era explicitamente vinculada à restituição

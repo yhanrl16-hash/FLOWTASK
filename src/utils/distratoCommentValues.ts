@@ -1,3 +1,4 @@
+import {canonicalDistratoAllocation} from './canonicalDistratoAllocation';
 import {calculateDistratoTotals} from './processCalculations';
 import type {ProcessTask} from '../types';
 
@@ -7,6 +8,8 @@ import type {ProcessTask} from '../types';
  */
 export function confirmedDistratoCommentValues(task:Pick<ProcessTask,'category'> & {distratoData?:Partial<NonNullable<ProcessTask['distratoData']>>}):
  {iptu:number;costs:number;provisioned:number}|undefined {
+ const canonical=canonicalDistratoAllocation(task);
+ if(canonical)return {iptu:canonical.iptu,costs:canonical.costs,provisioned:canonical.provisioned};
  const d=task.distratoData;
  if(!d||task.category!=='Distrato Unilateral')return undefined;
  const values=[d.outstandingIptuAmount,d.outstandingSaleCostsAmount,d.totalToReceive];

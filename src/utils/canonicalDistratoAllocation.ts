@@ -15,7 +15,8 @@ export type CanonicalDistratoAllocation={
 };
 
 /** Distribuição única do distrato: 1ª IPTU, 2ª custas, 3ª saldo.
- * Só considera um fechamento SALVO e internamente consistente em centavos.
+ * Aceita fechamento consistente ou o erro legado identificável: saldo salvo igual
+ * à base antes dos débitos, com todos os insumos e totais conferidos.
  * Não calcula IPTU de períodos, não certifica dívida nem usa o CSV legado.
  */
 export function canonicalDistratoAllocation(
@@ -40,7 +41,15 @@ export function canonicalDistratoAllocation(
   // custas cadastradas na área administrativa ou na Simulação.
   if(iptu===0&&costs===0)return undefined;
   const final=base-iptu-costs;
-  if(base<0||final<0||final!==cents(d.totalToReceive!))return undefined;
+  if(base<0||final<0)return undefined;
+  // Não aceitar divergências arbitrárias nem fórmulas personalizadas que
+  // não correspondam à distribuição em três destinos.
+  if(cents(totals.outstandingDebtAmount)!==iptu+costs||cents(totals.totalToReceive)!==final)return undefined;
+  const saved=cents(d.totalToReceive!);
+  const hasInputs=[d.paidPrincipalAmount,d.contractInterestAmount,d.monetaryCorrectionAmount,
+    d.additionAmount,d.discountAmount,d.assignmentOfRightsAmount,d.retentionPercentage].every(finiteNonnegative);
+  if(saved!==final&&!(saved===base&&hasInputs&&
+    (d.outstandingDebtAmount===undefined||cents(d.outstandingDebtAmount)===iptu+costs)))return undefined;
   return {base:base/100,iptu:iptu/100,costs:costs/100,provisioned:final/100};
  }catch{return undefined;}
 }
@@ -86,5 +95,5 @@ export function synchronizeDistratoToAdministrative(
  // Espelho anterior da Manutenção não pode sobrepor um Distrato alterado.
  if(admin.maintenanceFinancialAllocation)delete admin.maintenanceFinancialAllocation;
  const planned=alignPaymentsWithDistrato(resolvePaymentAllocations(task),split);
- return {...updated,adminCancellationData:admin,paymentAllocations:planned};
+ return {...updated,distratoData:{...distratoData,totalToReceive:split.provisioned,outstandingDebtAmount:(cents(split.iptu)+cents(split.costs))/100},adminCancellationData:admin,paymentAllocations:planned};
 }

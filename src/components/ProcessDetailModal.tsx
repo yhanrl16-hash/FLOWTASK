@@ -1030,7 +1030,11 @@ export const ProcessDetailModal: React.FC<ProcessDetailModalProps> = ({
         ...task.auditLogs,
       ],
     };
-    return onSaveAdminTaskConfirmed ? onSaveAdminTaskConfirmed(updatedTask) : Promise.resolve(false);
+    // Salvar ADM reconcilia o saldo líquido conhecido sem alterar a revisão,
+    // os lançamentos originais ou os metadados dos pagamentos.
+    const reconciledTask=!savedFromReview&&updatedTask.distratoData
+      ?synchronizeDistratoToAdministrative(updatedTask,updatedTask.distratoData):updatedTask;
+    return onSaveAdminTaskConfirmed ? onSaveAdminTaskConfirmed(reconciledTask) : Promise.resolve(false);
   };
 
   const handleInsertStandardComment = (commentContent: string) => {
