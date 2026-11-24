@@ -1,3 +1,4 @@
+import {ConfirmedMaintenancePanel} from './ConfirmedMaintenancePanel';
 import {ProcessNotesPanel} from './ProcessNotesPanel';
 import {taskNameWithSale} from '../utils/processIdentity';
 import {totalRetentionPercent} from '../utils/retentionBreakdown';
@@ -2408,6 +2409,7 @@ export const ProcessDetailModal: React.FC<ProcessDetailModalProps> = ({
             </div>
           )}
 
+          {(visibleTab === 'resumo'||activeTab === 'pagamento')&&<ConfirmedMaintenancePanel task={task} onEdit={()=>setActiveTab('maintenance')}/>}
           {activeTab === 'pagamento' && (
             <div className="space-y-6">
               {task.payment ? (
