@@ -1,7 +1,7 @@
 import {simulateInstallmentMaintenance} from '../utils/installmentMaintenance';
 import {SearchableSelect} from './SearchableSelect';
 import {CpfCnpjInput} from './CpfCnpjInput';
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import {
   Gavel,
   Calendar,
@@ -214,6 +214,28 @@ export const AcordoJuridicoTab: React.FC<AcordoJuridicoTabProps> = ({
   const applicantDiff=cents(netAmountToReceive)-sumRows(applicantCalc.schedule);
   const lawyerDiff=hasLawyerFees?cents(lawyerFeesAmount)-sumRows(lawyerCalc.schedule):0;
   const [scheduleErrors,setScheduleErrors]=useState<Record<string,string>>({});
+  // Reequilibrar quando o montante do beneficiário muda, preservando valores fixos.
+  useEffect(()=>{
+    if(!manualApplicant||netAmountToReceive<=0||!applicantRows.length)return;
+    try{
+      const fixed:Record<number,number>={};
+      applicantRows.forEach((r,i)=>{if(r.isFixed)fixed[i+1]=Math.round(r.amount*100);});
+      const result=simulateInstallmentMaintenance(netAmountToReceive,applicantRows.length,fixed);
+      setApplicantRows(rows=>rows.map((r,i)=>({...r,amount:result.rows[i].amountCents/100})));
+      setScheduleErrors(old=>({...old,Cliente:''}));
+    }catch(error){setScheduleErrors(old=>({...old,Cliente:error instanceof Error?error.message:'Confira as parcelas fixadas.'}));}
+  },[netAmountToReceive,manualApplicant]);
+  useEffect(()=>{
+    if(!hasLawyerFees||!manualLawyer||lawyerFeesAmount<=0||!lawyerRows.length)return;
+    try{
+      const fixed:Record<number,number>={};
+      lawyerRows.forEach((r,i)=>{if(r.isFixed)fixed[i+1]=Math.round(r.amount*100);});
+      const result=simulateInstallmentMaintenance(lawyerFeesAmount,lawyerRows.length,fixed);
+      setLawyerRows(rows=>rows.map((r,i)=>({...r,amount:result.rows[i].amountCents/100})));
+      setScheduleErrors(old=>({...old,Advogado:''}));
+    }catch(error){setScheduleErrors(old=>({...old,Advogado:error instanceof Error?error.message:'Confira as parcelas fixadas.'}));}
+  },[lawyerFeesAmount,manualLawyer,hasLawyerFees]);
+
   // Mantém o dia de referência, limitando-o ao último dia de meses mais curtos.
   const monthlyDueDate=(date:string,offset:number)=>{
     const match=/^(\d{4})-(\d{2})-(\d{2})$/.exec(date);
@@ -261,6 +283,7 @@ export const AcordoJuridicoTab: React.FC<AcordoJuridicoTabProps> = ({
   };
   const handleSave = () => {
     if (!onUpdateAgreement||!canEdit) return;
+    if(applicantDiff!==0||lawyerDiff!==0){window.alert('A soma das parcelas deve corresponder ao valor de cada beneficiário. Confira a distribuição antes de salvar.');return;}
     if(iptuWithheldAmount+(includedFees&&hasLawyerFees?lawyerFeesAmount:0)>agreementAmount){window.alert('Retenções e honorários internos superam o acordo.');return;}
     if((netAmountToReceive>0&&manualApplicant&&applicantRows.some(r=>!r.dueDate||!Number.isFinite(r.amount)||r.amount<=0))||(hasLawyerFees&&lawyerFeesAmount>0&&manualLawyer&&lawyerRows.some(r=>!r.dueDate||!Number.isFinite(r.amount)||r.amount<=0))){window.alert('Informe valor positivo e vencimento para cada parcela manual.');return;}
     const clientBankDetails: BankAccountDetails = {
