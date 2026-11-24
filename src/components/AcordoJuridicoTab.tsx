@@ -170,7 +170,7 @@ export const AcordoJuridicoTab: React.FC<AcordoJuridicoTabProps> = ({
 
   const [savedSuccess, setSavedSuccess] = useState(false);
 
-  const [includedFees,setIncludedFees]=useState(initial.lawyerFeesIncludedInAgreement??false);
+  const [includedFees,setIncludedFees]=useState(initial.lawyerFeesIncludedInAgreement??!initial.hasLawyerFeesOutsideAgreement);
   const [manualApplicant,setManualApplicant]=useState(initial.manualApplicantSchedule??false);
   const [manualLawyer,setManualLawyer]=useState(initial.manualLawyerSchedule??false);
   const [applicantRows,setApplicantRows]=useState(initial.applicantInstallments||[]);
@@ -178,7 +178,17 @@ export const AcordoJuridicoTab: React.FC<AcordoJuridicoTabProps> = ({
   const cents=(n:number)=>Math.round(n*100);
   const subtotal=task.distratoData?.totalToReceive;
   const financialAddendumAmount=subtotal===undefined?undefined:Math.max(0,cents(agreementAmount)-cents(subtotal))/100;
-  const netAmountToReceive = Math.max(0,cents(agreementAmount)-cents(iptuWithheldAmount)-(includedFees&&hasLawyerFees?cents(lawyerFeesAmount):0))/100;
+  const distributableCents=Math.max(0,cents(agreementAmount)-cents(iptuWithheldAmount));
+  const allocatedLawyerCents=hasLawyerFees?cents(lawyerFeesAmount):0;
+  const netAmountToReceive=Math.max(0,distributableCents-(includedFees?allocatedLawyerCents:0))/100;
+  const globalPayableCents=distributableCents+(includedFees?0:allocatedLawyerCents);
+  const allocateLawyer=(value:number)=>{setLawyerFeesAmount(value);setHasLawyerFees(value>0);};
+  const selectAllocation=(mode:string)=>{
+    setIncludedFees(true);
+    if(mode==='client'){allocateLawyer(0);setManualLawyer(false);}
+    else if(mode==='lawyer'){allocateLawyer(distributableCents/100);setManualApplicant(false);}
+    else {setHasLawyerFees(true);}
+  };
 
   // Simulação Requerente
   const applicantAuto = calculateInstallmentsSchedule(
@@ -197,8 +207,8 @@ export const AcordoJuridicoTab: React.FC<AcordoJuridicoTabProps> = ({
   );
 
   const manualCalc=(auto:typeof applicantAuto,rows:typeof applicantRows)=>({...auto,schedule:rows,baseInstallmentAmount:rows[0]?.amount||0,lastInstallmentAmount:rows[rows.length-1]?.amount||0});
-  const applicantCalc=manualApplicant?manualCalc(applicantAuto,applicantRows):applicantAuto;
-  const lawyerCalc=manualLawyer?manualCalc(lawyerAuto,lawyerRows):lawyerAuto;
+  const applicantCalc=netAmountToReceive===0?manualCalc(applicantAuto,[]):manualApplicant?manualCalc(applicantAuto,applicantRows):applicantAuto;
+  const lawyerCalc=!hasLawyerFees||lawyerFeesAmount===0?manualCalc(lawyerAuto,[]):manualLawyer?manualCalc(lawyerAuto,lawyerRows):lawyerAuto;
   const sumRows=(rows:typeof applicantRows)=>rows.reduce((sum,row)=>sum+cents(row.amount),0);
   const applicantDiff=cents(netAmountToReceive)-sumRows(applicantCalc.schedule);
   const lawyerDiff=hasLawyerFees?cents(lawyerFeesAmount)-sumRows(lawyerCalc.schedule):0;
@@ -242,7 +252,7 @@ export const AcordoJuridicoTab: React.FC<AcordoJuridicoTabProps> = ({
   const handleSave = () => {
     if (!onUpdateAgreement||!canEdit) return;
     if(iptuWithheldAmount+(includedFees&&hasLawyerFees?lawyerFeesAmount:0)>agreementAmount){window.alert('Retenções e honorários internos superam o acordo.');return;}
-    if((manualApplicant&&applicantRows.some(r=>!r.dueDate||!Number.isFinite(r.amount)||r.amount<=0))||(hasLawyerFees&&manualLawyer&&lawyerRows.some(r=>!r.dueDate||!Number.isFinite(r.amount)||r.amount<=0))){window.alert('Informe valor positivo e vencimento para cada parcela manual.');return;}
+    if((netAmountToReceive>0&&manualApplicant&&applicantRows.some(r=>!r.dueDate||!Number.isFinite(r.amount)||r.amount<=0))||(hasLawyerFees&&lawyerFeesAmount>0&&manualLawyer&&lawyerRows.some(r=>!r.dueDate||!Number.isFinite(r.amount)||r.amount<=0))){window.alert('Informe valor positivo e vencimento para cada parcela manual.');return;}
     const clientBankDetails: BankAccountDetails = {
       beneficiaryName: clientBeneficiary,
       cpfCnpj: clientCpf,
@@ -290,7 +300,7 @@ export const AcordoJuridicoTab: React.FC<AcordoJuridicoTabProps> = ({
       lastInstallmentAmount: applicantCalc.lastInstallmentAmount,
       firstDueDate,
       applicantInstallments: applicantCalc.schedule,
-      hasLawyerFeesOutsideAgreement: hasLawyerFees,
+      hasLawyerFeesOutsideAgreement: hasLawyerFees&&!includedFees,
       lawyerFeesAmount: hasLawyerFees ? lawyerFeesAmount : 0,
       lawyerInstallmentsCount: hasLawyerFees ? lawyerCalc.schedule.length : 0,
       lawyerInstallmentAmount: lawyerCalc.baseInstallmentAmount,
@@ -563,10 +573,22 @@ export const AcordoJuridicoTab: React.FC<AcordoJuridicoTabProps> = ({
         <p>Subtotal do distrato: {subtotal===undefined?'Não informado':formatBRL(subtotal)}</p>
         <p>Aditivo financeiro: {financialAddendumAmount===undefined?'Aguardando subtotal':formatBRL(financialAddendumAmount)}</p>
         {subtotal!==undefined&&cents(subtotal)>cents(agreementAmount)&&<p role="alert">Acordo inferior ao subtotal do distrato: {formatBRL((cents(subtotal)-cents(agreementAmount))/100)}.</p>}
-        <label className="flex gap-2"><input type="checkbox" disabled={!canEdit} checked={includedFees} onChange={e=>setIncludedFees(e.target.checked)}/> Honorários incluídos no valor total do acordo</label>
-        <p>Valor destinado ao cliente: {formatBRL(netAmountToReceive)}</p>
-        {scheduleEditor('Cliente',manualApplicant,setManualApplicant,applicantRows,setApplicantRows,applicantAuto,applicantDiff,'Requerente')}
-        {hasLawyerFees&&scheduleEditor('Advogado',manualLawyer,setManualLawyer,lawyerRows,setLawyerRows,lawyerAuto,lawyerDiff,'Advogado')}
+        <p className="font-bold">Total a distribuir após retenções: {formatBRL(distributableCents/100)}</p>
+        <label className="block text-sm font-semibold">Destinação do montante
+          <select className="block w-full rounded border p-2" disabled={!canEdit} value={!includedFees&&hasLawyerFees?'outside':!hasLawyerFees?'client':allocatedLawyerCents===distributableCents&&distributableCents>0?'lawyer':'both'} onChange={e=>{if(e.target.value==='outside'){setIncludedFees(false);setHasLawyerFees(true);}else selectAllocation(e.target.value);}}>
+            <option value="client">Somente titular</option><option value="lawyer">Somente advogado</option><option value="both">Titular e advogado — mesmo montante</option><option value="outside">Titular e honorários adicionais fora do acordo</option>
+          </select>
+        </label>
+        {hasLawyerFees&&<label className="block text-sm">Valor destinado ao advogado (R$)
+          <input className="block w-full rounded border p-2" type="number" min="0" max={includedFees?distributableCents/100:undefined} step="0.01" disabled={!canEdit} value={lawyerFeesAmount} onChange={e=>setLawyerFeesAmount(Math.max(0,Number(e.target.value)||0))}/>
+        </label>}
+        <p>Valor destinado ao titular: <strong>{formatBRL(netAmountToReceive)}</strong></p>
+        <p>Valor destinado ao advogado: <strong>{formatBRL(allocatedLawyerCents/100)}</strong></p>
+        <p>Total a pagar aos beneficiários: <strong>{formatBRL(globalPayableCents/100)}</strong></p>
+        {includedFees&&allocatedLawyerCents>distributableCents&&<p role="alert">O valor do advogado supera o saldo disponível do acordo.</p>}
+        {netAmountToReceive>0&&scheduleEditor('Cliente',manualApplicant,setManualApplicant,applicantRows,setApplicantRows,applicantAuto,applicantDiff,'Requerente')}
+        {hasLawyerFees&&lawyerFeesAmount>0&&scheduleEditor('Advogado',manualLawyer,setManualLawyer,lawyerRows,setLawyerRows,lawyerAuto,lawyerDiff,'Advogado')}
+        <p>Saldo global não distribuído nas parcelas: <strong>{formatBRL((globalPayableCents-sumRows(applicantCalc.schedule)-sumRows(lawyerCalc.schedule))/100)}</strong></p>
       </div>
       {/* Parcelamento do Requerente & Simulação */}
       <div className="bg-white rounded-xl border border-slate-200 p-5 shadow-xs space-y-4">
@@ -725,7 +747,7 @@ export const AcordoJuridicoTab: React.FC<AcordoJuridicoTabProps> = ({
 
           <div className="flex items-center gap-2">
             <label className="text-xs font-semibold text-slate-700">
-              Honorários fora do acordo?
+              Haverá pagamento ao advogado?
             </label>
             <button
               type="button"
@@ -1289,7 +1311,7 @@ export const AcordoJuridicoTab: React.FC<AcordoJuridicoTabProps> = ({
             lastInstallmentAmount: applicantCalc.lastInstallmentAmount,
             firstDueDate,
             applicantInstallments: applicantCalc.schedule,
-            hasLawyerFeesOutsideAgreement: hasLawyerFees,
+            hasLawyerFeesOutsideAgreement: hasLawyerFees&&!includedFees,
             lawyerFeesAmount: hasLawyerFees ? lawyerFeesAmount : 0,
             lawyerInstallmentsCount: hasLawyerFees ? lawyerCalc.schedule.length : 0,
             lawyerInstallmentAmount: lawyerCalc.baseInstallmentAmount,
