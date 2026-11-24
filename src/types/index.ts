@@ -215,6 +215,7 @@ export interface NotificationItem {
 export type ProcessCategory = 'Distrato Unilateral' | 'Distrato Bilateral' | 'Acordo Jurídico';
 
 export interface InstallmentSimulation {
+  isFixed?: boolean; // Valor fixado manualmente na distribuição judicial
   number: number;
   dueDate: string; // YYYY-MM-DD
   amount: number;
