@@ -11,7 +11,16 @@
  */
 import type {PendingItem} from '../types';
 
-const equal=(left:unknown,right:unknown)=>JSON.stringify(left)===JSON.stringify(right);
+// Firestore pode retornar os campos de um mapa em ordem diferente do navegador.
+const comparable=(value:unknown):unknown=>{
+ if(Array.isArray(value))return value.map(comparable);
+ if(value!==null&&typeof value==='object'){
+  const entry=value as Record<string,unknown>;
+  return Object.fromEntries(Object.keys(entry).sort().filter(key=>entry[key]!==undefined).map(key=>[key,comparable(entry[key])]));
+ }
+ return value;
+};
+const equal=(left:unknown,right:unknown)=>JSON.stringify(comparable(left))===JSON.stringify(comparable(right));
 const object=(v:unknown):v is Record<string,unknown>=>Boolean(v)&&typeof v==='object'&&!Array.isArray(v);
 const rootProtected=new Set([
  'id','taskName','processNumber','standardProcessNumber','workflowParticipants',
@@ -141,7 +150,7 @@ export function reconcileProcessFields<T extends object>(previous:T,edited:T,ser
 export function reconcileProcessWorkflowEntries<T extends {id:string}>(
  previous:readonly T[],edited:readonly T[],server:readonly T[],
  field:'history'|'timers',
- options:{preserveExistingHistoryOnStageChange?:boolean;preserveImportedCsvHistoryId?:string}={}
+ options:{preserveExistingHistoryOnStageChange?:boolean;preserveImportedCsvHistoryId?:string;preserveExistingHistoryOnRecovery?:boolean}={}
 ):T[]{
  const before=new Map(previous.map(row=>[row.id,row]));
  const incoming=new Map(edited.map(row=>[row.id,row]));
@@ -154,11 +163,11 @@ export function reconcileProcessWorkflowEntries<T extends {id:string}>(
    throw new ProcessFieldConflictError(field+'.'+id);
   const submitted=incoming.get(id)!;
   const remote=current.get(id)!;
-  if(field==='history'&&(options.preserveExistingHistoryOnStageChange||id===options.preserveImportedCsvHistoryId)){
+  if(field==='history'&&(options.preserveExistingHistoryOnStageChange||options.preserveExistingHistoryOnRecovery||id===options.preserveImportedCsvHistoryId)){
    // Uma movimentação apenas anexa evento. Histórico confirmado do servidor
    // prevalece sobre cópias antigas normalizadas na importação do CSV.
-   // A recuperação pré-etapa só protege o registro CSV inicial explicitamente
-   // identificado; todos os demais históricos continuam append-only estritos.
+   // Na recuperação pré-etapa, eventos confirmados também são somente leitura.
+   // Exclusões e colisões de novos IDs continuam bloqueadas.
    result.set(id,remote);
    continue;
   }
