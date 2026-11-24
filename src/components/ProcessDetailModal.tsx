@@ -579,7 +579,7 @@ export const ProcessDetailModal: React.FC<ProcessDetailModalProps> = ({
      selectProcessTab('aprovacao');
      return; // Só uma data/hora válida conclui esta pendência, não o botão Concluir.
     }
-    if(pendingId===INSPECTION_PHOTO_REQUIREMENT_ID&&status==='concluida'&&!findRegisteredInspectionPhoto(task)){
+    if(pendingId===INSPECTION_PHOTO_REQUIREMENT_ID&&status==='concluida'&&!findRegisteredInspectionPhoto(task,task.adminCancellationData?.conferenceData?.documents?.find(d=>d.id==='doc-14')?.evidenceDocumentId)){
       selectProcessTab('documentos');
       window.alert('Anexe uma foto da vistoria identificada na aba Documentos antes de concluir esta verificação.');
       return;
