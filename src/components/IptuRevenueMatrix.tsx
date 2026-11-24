@@ -36,7 +36,8 @@ export function IptuRevenueMatrix({saleDate='',items,currentYear,annualBase,onCh
       const rows=items.filter(i=>(i.year??currentYear)===year&&classifyMunicipalRevenue(i)===kind);
       const showLegacy=kind==='iptu'&&year===currentYear&&!items.length&&annualBase>0;
       return <td key={kind} className="border p-1 align-top">
-       {(rows.length?rows:[null]).map((item,i)=><div key={item?.id||kind+year+i} className="mb-1">
+       {/* A primeira célula existe antes de receber ID. Sua chave deve permanecer estável após a primeira digitação. */}
+       {(rows.length?rows:[null]).map((item,i)=><div key={i===0?'primary-'+kind+'-'+year:item?.id||kind+year+i} className="mb-1">
         {rows.length>1&&<span className="text-[10px] text-slate-500">{item?.description||label} {i+1}</span>}
         <QuickSumInput><input aria-label={`${label} ${year}${rows.length>1?' lançamento '+(i+1):''}`} type="number" inputMode="decimal" step="0.01" min="0" disabled={disabled||!onChange} placeholder="—" value={item?.amount??(showLegacy?annualBase:'')} onChange={e=>{
          const value=e.target.value===''?0:Number(e.target.value);
