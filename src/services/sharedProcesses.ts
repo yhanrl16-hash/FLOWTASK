@@ -62,10 +62,13 @@ export async function saveSharedProcess(task:ProcessTask, existing=false, actor=
      payload.task.csvImport?.source==='administrative-csv'&&
      current.csvImport?.source==='administrative-csv'
      ?baseline.id+'-history':undefined;
+   // Na recuperação de uma edição comum, a etapa deve continuar a mesma.
+   // Histórico existente não é um campo editável: manter o evento do servidor.
+   const preserveExistingHistoryOnRecovery=Boolean(options.recoverBeforeStageChange&&!stageChanged&&baseline&&baseline.id===current.id&&baseline.currentStageId===current.currentStageId);
    const workflowEntries=baseline?{
     history:reconcileProcessWorkflowEntries(
      baseline.history||[],payload.task.history||[],current.history||[],'history',
-     {preserveExistingHistoryOnStageChange:stageChanged,preserveImportedCsvHistoryId:importedCsvHistoryId},
+     {preserveExistingHistoryOnStageChange:stageChanged,preserveImportedCsvHistoryId:importedCsvHistoryId,preserveExistingHistoryOnRecovery},
     ),
     timers:reconcileProcessWorkflowEntries(baseline.timers||[],payload.task.timers||[],current.timers||[],'timers'),
    }:null;
