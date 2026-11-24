@@ -309,3 +309,12 @@ export function calculateProportionalFromDates(
 }
 
 
+
+/** Composição judicial: o aditivo recompõe o nominal pago, não o acordo. */
+export function calculateJudicialAgreementComposition(nominalPaid:number|undefined,subtotal:number|undefined,agreement:number|undefined){
+ if(typeof nominalPaid!=='number'||typeof subtotal!=='number'||typeof agreement!=='number'||![nominalPaid,subtotal,agreement].every(v=>Number.isFinite(v)&&v>=0))return undefined;
+ const nominal=Math.round(nominalPaid*100),refund=Math.round(subtotal*100),target=Math.round(agreement*100);
+ const addendum=Math.max(0,nominal-refund);
+ const base=refund+addendum;
+ return {nominalPaid:nominal/100,subtotal:refund/100,addendumAmount:addendum/100,baseAmount:base/100,compensationAmount:Math.max(0,target-base)/100,shortfallAmount:Math.max(0,base-target)/100};
+}
