@@ -580,14 +580,14 @@ export const AcordoJuridicoTab: React.FC<AcordoJuridicoTabProps> = ({
 
       <div className="space-y-3 rounded-xl border border-slate-200 p-4">
         <h4 className="font-semibold">Conciliação do acordo judicial</h4>
-        <p>Subtotal do distrato: {subtotal===undefined?'Não informado':formatBRL(subtotal)}</p>
-        <p>Total nominal pago: {composition?formatBRL(composition.nominalPaid):'Não informado'}</p>
-        <p>Aditivo financeiro: {financialAddendumAmount===undefined?'Aguardando dados do distrato':formatBRL(financialAddendumAmount)}</p>
-        <p>Subtotal com aditivo: {composition?formatBRL(composition.baseAmount):'Não informado'}</p>
-        <p>Indenização: {composition?formatBRL(composition.compensationAmount):'Aguardando dados do distrato'}</p>
+        <p className="font-semibold" style={{color:'#60a5fa'}}>Subtotal do distrato: {subtotal===undefined?'Não informado':formatBRL(subtotal)}</p>
+        <p className="font-semibold" style={{color:'#94a3b8'}}>Total nominal pago: {composition?formatBRL(composition.nominalPaid):'Não informado'}</p>
+        <p className="font-semibold" style={{color:'#22c55e'}}>Aditivo financeiro: {financialAddendumAmount===undefined?'Aguardando dados do distrato':formatBRL(financialAddendumAmount)}</p>
+        <p className="font-semibold" style={{color:'#06b6d4'}}>Subtotal com aditivo: {composition?formatBRL(composition.baseAmount):'Não informado'}</p>
+        <p className="font-semibold" style={{color:'#f472b6'}}>Indenização: {composition?formatBRL(composition.compensationAmount):'Aguardando dados do distrato'}</p>
         {composition&&composition.shortfallAmount>0&&<p role="alert">O acordo está abaixo da base nominal recomposta em {formatBRL(composition.shortfallAmount)}. Confira a composição; nenhum valor do acordo será alterado automaticamente.</p>}
         {subtotal!==undefined&&cents(subtotal)>cents(agreementAmount)&&<p role="alert">Acordo inferior ao subtotal do distrato: {formatBRL((cents(subtotal)-cents(agreementAmount))/100)}.</p>}
-        <p className="font-bold">Total a distribuir após retenções: {formatBRL(distributableCents/100)}</p>
+        <p className="font-bold" style={{color:'#eab308'}}>Total a distribuir após retenções: {formatBRL(distributableCents/100)}</p>
         <label className="block text-sm font-semibold">Destinação do montante
           <select className="block w-full rounded border p-2" disabled={!canEdit} value={!includedFees&&hasLawyerFees?'outside':!hasLawyerFees?'client':allocatedLawyerCents===distributableCents&&distributableCents>0?'lawyer':'both'} onChange={e=>{if(e.target.value==='outside'){setIncludedFees(false);setHasLawyerFees(true);}else selectAllocation(e.target.value);}}>
             <option value="client">Somente titular</option><option value="lawyer">Somente advogado</option><option value="both">Titular e advogado — mesmo montante</option><option value="outside">Titular e honorários adicionais fora do acordo</option>
