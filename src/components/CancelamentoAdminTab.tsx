@@ -25,7 +25,7 @@ import type { RefundDeduction } from '../types';
 import React, { useState } from 'react';
 import {useSessionDraftState,clearSessionDraftScope} from '../hooks/useSessionDraftState';
 import {adminDraftSourceVersion} from '../utils/adminDraftSourceVersion';
-import {reviewRulesForDocument,toggleReviewDocumentWaiver,toggleReviewRuleWaiver} from '../utils/reviewDocumentChecks';
+import {reviewRulesForDocument,toggleReviewDocumentWaiver,toggleReviewRuleWaiver,reviewAssignmentOfRightsAlert} from '../utils/reviewDocumentChecks';
 import {INSPECTION_PHOTO_DOCUMENT_ID,INSPECTION_PHOTO_REVIEW_DOCUMENT,findRegisteredInspectionPhoto,inspectionPhotoReviewSatisfied,visibleConferenceDocuments} from '../utils/reviewInspectionEvidence';
 import {
   Camera,
@@ -1225,6 +1225,7 @@ export const CancelamentoAdminTab: React.FC<CancelamentoAdminTabProps> = ({
                             </div>
                             {relatedRules.map(rule=>{
                               const resolvedRule=isResolvedInPendings('rule',rule.id);
+                              const assignmentAlert=reviewAssignmentOfRightsAlert(rule.id,task.distratoData?.assignmentOfRightsAmount);
                               return (
                                 <div key={rule.id} className="border-t border-slate-600/70 pt-2">
                                   <div className="flex flex-wrap items-start justify-between gap-2">
@@ -1261,6 +1262,12 @@ export const CancelamentoAdminTab: React.FC<CancelamentoAdminTabProps> = ({
                                   <p className="mt-1.5 text-[11px] leading-relaxed text-slate-200">
                                     {rule.description}
                                   </p>
+                                  {assignmentAlert&&(
+                                    <div role="note" className="mt-2 flex items-start gap-2 rounded-md border border-amber-500 bg-amber-950/70 p-2 text-xs leading-relaxed text-amber-100">
+                                      <AlertTriangle aria-hidden="true" className="mt-0.5 h-4 w-4 shrink-0 text-amber-300"/>
+                                      <div><strong className="block">Atenção — Cessão de direito ({formatBRL(task.distratoData?.assignmentOfRightsAmount??0)})</strong>{assignmentAlert}</div>
+                                    </div>
+                                  )}
                                   {rule.isPriority&&(
                                     <p className="mt-1 text-[10px] font-bold text-amber-200">
                                       Prioridade: comece pela conferência da tela do distrato.
