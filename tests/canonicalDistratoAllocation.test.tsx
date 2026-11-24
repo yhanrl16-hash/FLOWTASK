@@ -133,3 +133,26 @@ const zero={...task,distratoData:{
 }} as ProcessTask;
 assert.equal(canonicalDistratoAllocation(zero)?.iptu,0,'IPTU zero explicitamente informado é válido');
 console.log('Distrato único: parcelas 1/2/3, cálculos, CSV, agendamentos e ambos os tipos de distrato conferidos.');
+
+ // Regressão anonimizada do PROC-2026-0125: saldo bruto gravado no campo líquido.
+ const legacyDistrato={...d,paidPrincipalAmount:8110.08,contractInterestAmount:2644.92,
+ monetaryCorrectionAmount:611.89,additionAmount:1.31,discountAmount:18.58,assignmentOfRightsAmount:0,
+ totalPaidAmount:11349.62,calculatedRetentionAmount:5674.81,retentionPercentage:50,
+ outstandingIptuAmount:1563.74,outstandingSaleCostsAmount:534,outstandingDebtAmount:2097.74,totalToReceive:5674.81};
+ const legacyTask={...task,distratoData:legacyDistrato,adminCancellationData:{...task.adminCancellationData!,
+ refundBaseAmount:5674.81,provisionedRefundAmount:5674.81},paymentAllocations:{
+ provisioned:{paymentDate:'',paymentProcessNumber:'',amount:3577.07,scheduleConfirmed:false}}};
+ const legacyBefore=JSON.stringify(legacyTask);
+ assert.deepEqual(canonicalDistratoAllocation(legacyTask),{base:5674.81,iptu:1563.74,costs:534,provisioned:3577.07});
+ assert.equal(getAdministrativeRefund(legacyTask).finalAmount,3577.07);
+ assert.equal(buildFinancialSummary(legacyTask).provisioned,3577.07);
+ assert.match(generateOfficialAdministrativeComment(legacyTask),/^PROVISIONADO: R\$ 3\.577,07$/m);
+ const repaired=synchronizeDistratoToAdministrative(legacyTask,legacyDistrato);
+ assert.equal(repaired.distratoData?.totalToReceive,3577.07);
+ assert.equal(repaired.adminCancellationData?.refundBaseAmount,5674.81);
+ assert.equal(repaired.adminCancellationData?.provisionedRefundAmount,3577.07);
+ assert.equal(repaired.paymentAllocations?.provisioned?.amount,3577.07);
+ assert.deepEqual(repaired.adminCancellationData?.importedFinancials,legacyTask.adminCancellationData?.importedFinancials);
+ assert.equal(JSON.stringify(legacyTask),legacyBefore);
+ assert.equal(canonicalDistratoAllocation({...legacyTask,distratoData:{...legacyDistrato,totalToReceive:5000}}),undefined);
+ assert.equal(canonicalDistratoAllocation({...legacyTask,distratoData:{...legacyDistrato,outstandingIptuAmount:undefined}}),undefined);
