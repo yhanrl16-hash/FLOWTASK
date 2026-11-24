@@ -1198,6 +1198,9 @@ export const ProcessDetailModal: React.FC<ProcessDetailModalProps> = ({
                   },
                 ]
               : []),
+            ...(task.category === 'Acordo Jurídico' && !task.adminCancellationData
+              ? [{ id: 'revisao', label: 'Revisão', icon: ShieldCheck, hasAlert: reviewTabPending, alertTitle: 'Revisão pendente de conclusão' }]
+              : []),
             { id: 'etapas', label: 'Etapas, timers e histórico', icon: Clock },
             {
               id: 'comentarios',
