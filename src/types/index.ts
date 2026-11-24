@@ -316,6 +316,7 @@ export interface SistemaSBlockCategory {
 }
 
 export interface AdminConferenceDocumentItem {
+  evidenceDocumentId?: string;
   id: string;
   name: string;
   checked: boolean;

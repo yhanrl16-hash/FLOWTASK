@@ -22,7 +22,7 @@ export function getReviewRequirements(
     id:pendingId('doc',doc.id),
     description:'Revisão — Documento: '+doc.name,
     done:doc.id==='doc-14'
-      ?Boolean(findRegisteredInspectionPhoto({documents:task.documents||[]}))&&
+      ?Boolean(findRegisteredInspectionPhoto({documents:task.documents||[]},doc.evidenceDocumentId))&&
         !doc.notApplicable&&!reopened.has(pendingId('doc',doc.id))&&
         (doc.checked||resolved.has(pendingId('doc',doc.id)))
       :isDone(pendingId('doc',doc.id),Boolean(doc.checked&&!doc.notApplicable)),
