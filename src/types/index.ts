@@ -225,6 +225,10 @@ export interface InstallmentSimulation {
 export interface SettlementAgreementData {
   // Acordo Jurídico (Cancelamento sob Acordo Judicial)
   agreementAmount: number; // Valor do Acordo
+  financialAddendumAmount?: number;
+  lawyerFeesIncludedInAgreement?: boolean;
+  manualApplicantSchedule?: boolean;
+  manualLawyerSchedule?: boolean;
   iptuWithheldAmount: number; // Valor retido de IPTU caso haja
   iptuPeriod?: string; // Período do IPTU (ex: Jan/2023 - Dez/2024)
   netAmountToReceive: number; // Valor Líquido a Receber do Processo (Acordo - IPTU retido)
@@ -290,6 +294,8 @@ export interface DistratoScreenData {
   assignmentOfRightsAmount: number; // Cessão de Direito
   totalPaidAmount: number; // Total Pago pelo cliente (calculado)
   retentionPercentage: number; // Percentual contratual original (legado)
+  retentionMode?: 'percentage' | 'fixed';
+  fixedRetentionAmount?: number;
   retentionEntries?: import('../utils/retentionBreakdown').RetentionEntry[]; // Retenções adicionais sobre a mesma base
   calculatedRetentionAmount: number; // Valor da retenção calculado
   totalToReceive: number; // Total a receber / restituir após retenção
