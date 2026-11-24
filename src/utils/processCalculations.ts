@@ -153,10 +153,10 @@ export function calculateDistratoTotals(
   const discount = Number(data.discountAmount) || 0;
   const cession = Number(data.assignmentOfRightsAmount) || 0;
   const retentionPct = totalRetentionPercent(data.retentionPercentage??0,data.retentionEntries);
-  if(!Number.isFinite(retentionPct))throw new Error('Retenção inválida: soma dos percentuais deve ser de 0% a 100%.');
+  if(data.retentionMode!=='fixed'&&!Number.isFinite(retentionPct))throw new Error('Retenção inválida: soma dos percentuais deve ser de 0% a 100%.');
 
   const totalPaid = Math.max(0, evaluateOfficialFormula('totalPaid', { principal, interest, correction, addition, discount, cession }) ?? 0);
-  const retentionVal = evaluateOfficialFormula('retention', { totalPaid, retentionFraction: retentionPct / 100 }) ?? 0;
+  const retentionVal = data.retentionMode==='fixed' ? Math.round(Math.min(totalPaid,Math.max(0,Number(data.fixedRetentionAmount)||0))*100)/100 : (evaluateOfficialFormula('retention', { totalPaid, retentionFraction: retentionPct / 100 }) ?? 0);
   const iptu = Math.max(0, Number(data.outstandingIptuAmount) || 0);
   const saleCosts = Math.max(0, Number(data.outstandingSaleCostsAmount) || 0);
   const outstandingDebtAmount = evaluateOfficialFormula('debt', { iptu, saleCosts }) ?? 0;
