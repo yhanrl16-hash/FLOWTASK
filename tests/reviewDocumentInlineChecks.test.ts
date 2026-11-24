@@ -20,6 +20,8 @@ assert.deepEqual(reviewRulesForDocument('doc-2',rules).map(rule=>rule.id),['conf
  'Regra de parcelas do checklist extinto permanece junto da Tela do Distrato');
 assert.deepEqual(reviewRulesForDocument('doc-3',rules).map(rule=>rule.id),['conf-1','conf-9']);
 assert.equal(reviewRulesForDocument('doc-6',rules).length,0);
+assert.deepEqual(reviewRulesForDocument('doc-7',rules).map(rule=>rule.id),['conf-4']);
+assert.deepEqual(reviewRulesForDocument('doc-10',rules).map(rule=>rule.id),['conf-5']);
 assert.equal(reviewRulesForDocument('doc-5',rules.filter(rule=>rule.ruleCategory!=='vistoria')).length,0);
 
 const source=readFileSync('src/components/CancelamentoAdminTab.tsx','utf8');
