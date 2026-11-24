@@ -480,7 +480,11 @@ export interface AdministrativeCancellationData {
   forwardingStatusText?: string; // ex: "PROCESSO ENCAMINHADO PARA CONFERENCIA E APROVACAO"
 }
 
+export interface ProcessNote {id:string;category:string;title:string;content:string;priority:boolean;author:string;createdAt:string;updatedAt:string;}
+export interface InstallmentMaintenanceGroup {id:string;title:string;recipient:string;purpose:string;confirmed:boolean;firstDueDate:string;dueDates?:Record<number,string>;simulation:InstallmentMaintenanceData;}
 export interface InstallmentMaintenanceData {
+  groups?: InstallmentMaintenanceGroup[];
+  groupsOnly?: boolean;
   totalAmount: number;
   count: number;
   fixedCents: Record<number, number>;
@@ -511,6 +515,8 @@ export interface ProcessTask {
   /** Bloqueios identificados para o titular; opções administradas nas configurações. */
   clientBlocks?: string[];
   installmentMaintenance?: InstallmentMaintenanceData;
+  installmentMaintenanceGroups?: InstallmentMaintenanceGroup[];
+  processNotes?: ProcessNote[];
   customFieldLabels?: Record<string, string>;
   /** Colunas originais da aba Dados Cadastrais do Google Sheets. */
   customFields?: Record<string, string>;
