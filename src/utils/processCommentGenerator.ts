@@ -192,8 +192,9 @@ export function generatePaymentComment(task: ProcessTask): string {
   const refType = agreement?.agreementReferenceType || (task.category === 'Acordo Jurídico' ? 'ACORDO JUDICIAL' : 'DISTRATO');
 
   // Valor da Indenização e Parcelas
-  const knownCompensation = agreement?.compensationAmount ?? agreement?.netAmountToReceive ?? agreement?.agreementAmount ?? task.distratoData?.totalToReceive;
-  const indemnizacaoVal = agreement?.compensationAmount || agreement?.netAmountToReceive || agreement?.agreementAmount || task.distratoData?.totalToReceive || 0;
+  const judicialComposition=task.category==='Acordo Jurídico'&&agreement?.financialAddendumAmount!==undefined;
+  const knownCompensation = judicialComposition?(agreement?.netAmountToReceive ?? agreement?.agreementAmount):agreement?.compensationAmount ?? agreement?.netAmountToReceive ?? agreement?.agreementAmount ?? task.distratoData?.totalToReceive;
+  const indemnizacaoVal = judicialComposition?(knownCompensation??0):(agreement?.compensationAmount || agreement?.netAmountToReceive || agreement?.agreementAmount || task.distratoData?.totalToReceive || 0);
   const extensoIndenizacao = currencyInWordsBRL(indemnizacaoVal);
   const clientParcCount = agreement?.installmentsCount || (agreement?.applicantInstallments?.length || 1);
   const clientParcWord = countWithWord(clientParcCount);
@@ -275,7 +276,7 @@ export function generatePaymentComment(task: ProcessTask): string {
 
   const propertyText=[quadraStr&&`QUADRA ${quadraStr}`,loteStr&&`LOTE ${loteStr}`,loteamentoNorm&&`LOTEAMENTO ${loteamentoNorm}`].filter(Boolean).join(' ');
   const knownCount=Boolean(agreement?.installmentsCount||agreement?.applicantInstallments?.length);
-  const compensationText=knownCompensation!==undefined?` (PARA ESSE ACORDO HAVERA IDENIZACAO DE R$ ${formatDecimalBRL(indemnizacaoVal)} (${extensoIndenizacao})${knownCount?` EM ${clientParcWord} PARCELA(S)`:''}${scheduleText?` COM O VENCIMENTO. ${scheduleText}`:''}`:'';
+  const compensationText=knownCompensation!==undefined?` (PARA ESSE ACORDO HAVERA ${judicialComposition?'PAGAMENTO AO TITULAR':'IDENIZACAO'} DE R$ ${formatDecimalBRL(indemnizacaoVal)} (${extensoIndenizacao})${knownCount?` EM ${clientParcWord} PARCELA(S)`:''}${scheduleText?` COM O VENCIMENTO. ${scheduleText}`:''}`:'';
   const comment = `COMENTÁRIO PROC DE PAGAMENTO
 ${clientName?`PGTO DE ${clientName}`:'PGTO'}${clientCpf?`, INSCRITO NO CPF/MF SOB O Nº ${clientCpf}`:''} - REF ${refType}${propertyText?' '+propertyText:''}${compensationText}${lawyerBlock}${secondBlock}`;
 
