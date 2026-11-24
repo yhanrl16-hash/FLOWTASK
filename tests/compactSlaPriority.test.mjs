@@ -27,11 +27,16 @@ assert.doesNotMatch(section,/Automática sugerida:|Manual •|<p className=/,
  'Não mostrar explicações textuais de prazos nem instruções de prioridade');
 assert.ok(!modal.includes('priorityExplanation'),
  'A tela não precisa montar instruções extras para a prioridade');
-assert.match(modal,/lg:grid-cols-7 items-start gap-x-3 gap-y-3/,
+assert.match(modal,/ft-stage-sla-metrics flex flex-wrap items-start gap-x-3 gap-y-2/,
  'Os indicadores do SLA devem alinhar pelo topo, sem espaçamento vazio vertical');
-assert.match(modal,/ft-stage-sla-content border-b p-3 sm:p-4/,
+assert.match(modal,/ft-stage-sla-content p-3 shrink-0/,
  'O espaçamento geral do painel deve ser compacto');
 assert.ok(!modal.includes('process-priority-header'),
  'Não duplicar a prioridade no cabeçalho do processo');
 
+const timing=modal.slice(modal.indexOf('ft-sla-metric ft-sla-timing'),start);
+assert.ok(timing.includes('sla.statusLabel')&&timing.includes('sla.formattedRemaining'),'Status e tempo juntos');
+assert.doesNotMatch(timing,/sla\.formattedDelay|animate-pulse/,'Não repetir atraso ou animar a caixa');
+const styles=readFileSync('src/index.css','utf8');
+assert.match(styles,/\.ft-stage-sla-metrics > \.ft-sla-timing\s*\{\s*flex: 2 1 240px/);
 console.log('Prioridade compacta: etiqueta seletora, sem instruções visíveis, permissões e SLA alinhados OK.');
