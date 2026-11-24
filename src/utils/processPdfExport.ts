@@ -203,7 +203,7 @@ export function exportProcessFullPDF(task: ProcessTask, stages: Stage[] = []) {
       [
         'Regra de Indenização:',
         composition?formatBRL(composition.compensationAmount):'Não informado',
-        'Aditivo Contratual':, a.hasAddendum ? `Aditivo nº ${a.addendumNumber || 'S/N'}` : 'Sem Aditivo',
+        'Aditivo Contratual:', a.hasAddendum ? `Aditivo nº ${a.addendumNumber || 'S/N'}` : 'Sem Aditivo',
       ],
     ];
 
