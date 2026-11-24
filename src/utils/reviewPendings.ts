@@ -15,7 +15,7 @@ export function getReviewRequirements(
 ):Requirement[]{
   const resolved=new Set(conference.resolvedPendingIds||[]);
  const reopened=new Set(conference.reopenedPendingIds||[]);
- const isDone=(id:string,checked:boolean)=>!reopened.has(id)&&(resolved.has(id)||checked);
+ const isDone=(id:string,checked:boolean)=>checked||(!reopened.has(id)&&resolved.has(id));
   // A notificação (doc-10) é conferida pelo documento, não depende do
   // retorno do cartório ou de data/status de certidão no cadastro ADM.
   const toDocumentRequirement=(doc:NonNullable<AdminConferenceData['documents']>[number]):Requirement=>({
@@ -23,8 +23,7 @@ export function getReviewRequirements(
     description:'Revisão — Documento: '+doc.name,
     done:doc.id==='doc-14'
       ?Boolean(findRegisteredInspectionPhoto({documents:task.documents||[]},doc.evidenceDocumentId))&&
-        !doc.notApplicable&&!reopened.has(pendingId('doc',doc.id))&&
-        (doc.checked||resolved.has(pendingId('doc',doc.id)))
+        !doc.notApplicable&&isDone(pendingId('doc',doc.id),doc.checked)
       :isDone(pendingId('doc',doc.id),Boolean(doc.checked&&!doc.notApplicable)),
     waived:doc.id==='doc-14'?false:Boolean(doc.notApplicable),
     notes:doc.notes,
@@ -196,4 +195,12 @@ export function pendingsWithSavedReview(task:ProcessTask):PendingItem[]{
   item.id==='review-pending:doc:'+RETIRED_DISTRATO_CHECKLIST_ID&&
   (item.status==='pendente'||item.status==='em_andamento')
    ?{...item,status:'cancelada' as const}:item);
+}
+
+/** Uma confirmação ou dispensa explícita prevalece sobre um marcador antigo de reabertura.
+ * Mantém reaberturas de itens efetivamente desmarcados e não cria evidências.
+ */
+export function normalizeReviewReopenMarkers(task:ProcessTask,conference:AdminConferenceData):AdminConferenceData{
+ const settled=new Set(getReviewRequirements(task,conference).filter(r=>r.done||r.waived).map(r=>r.id));
+ return {...conference,reopenedPendingIds:(conference.reopenedPendingIds||[]).filter(id=>!settled.has(id))};
 }
