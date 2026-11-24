@@ -35,9 +35,10 @@ const priorityOrder:Priority[]=['urgente','alta','normal','baixa'];
 const priorityHeading:Record<Priority,string>={
  urgente:'URGENTE',alta:'ALTA',normal:'NORMAL',baixa:'BAIXA',
 };
+const priorityEmoji:Record<Priority,string>={urgente:'🔴',alta:'🟠',normal:'🔵',baixa:'🟢'};
 export function generateApprovalProcessesSummary(
  tasks:readonly ProcessTask[],stages:Stage[]=[],now:Date=new Date(),
- options:{includeForwardingPending?:boolean;excludeRecorded?:boolean}={},
+ options:{includeForwardingPending?:boolean;excludeRecorded?:boolean;includePriorityEmoji?:boolean}={},
 ):string{
  const seen=new Set<string>();
  const groups=new Map<Priority,ProcessTask[]>(
@@ -60,7 +61,7 @@ export function generateApprovalProcessesSummary(
   const bodies=rows.map(task=>{
    return `${++processNumber}. ${formatApprovalProcessSummary(task,false)}`;
   });
-  return ['PRIORIDADE '+priorityHeading[level]+'\n\n'+bodies.join('\n\n'+separator+'\n\n')];
+  return [(options.includePriorityEmoji?priorityEmoji[level]+' ':'')+'PRIORIDADE '+priorityHeading[level]+'\n\n'+bodies.join('\n\n'+separator+'\n\n')];
  });
  return output.length?'RESUMO DOS PROCESSOS AGUARDANDO APROVAÇÃO\n\n'+output.join('\n\n'+separator+'\n\n'):'';
 }
