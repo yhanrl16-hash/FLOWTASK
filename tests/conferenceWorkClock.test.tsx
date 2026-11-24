@@ -6,7 +6,7 @@ import {ConferenceWorkClock} from '../src/components/ConferenceWorkClock';
 import {
  addConferenceWorkTime,conferenceModeForTab,conferenceWorkStorageKey,
  formatConferenceWorkTime,isConferenceClockRunning,isConferenceStage,
- parseConferenceWorkTotals,
+ parseConferenceWorkTotals,summarizeReviewWork,
 } from '../src/utils/conferenceWorkClock';
 
 const conference={name:'Em Conferência'};
@@ -65,3 +65,20 @@ assert.match(detail,/workAllowed=\{canEditAdmin\}/,'A contagem exige permissão 
 assert.match(app,/clockCoveredByModal=\{Boolean\(taskForEdit\|\|taskForStageChange\|\|taskForTransfer\)\}/,
  'Sobreposição por edição, transferência ou etapa suspende a contagem');
 console.log('Cronômetro da conferência: modo, visibilidade, foco, contagem e escopo por usuário/processo OK.');
+
+const entries=new Map<string,string>([
+ [conferenceWorkStorageKey('u','p1','conf','2026-11-23'),JSON.stringify({editingMs:90000,reviewingMs:60000})],
+ [conferenceWorkStorageKey('u','p1','conf','2026-11-24'),JSON.stringify({editingMs:60000,reviewingMs:120000})],
+ [conferenceWorkStorageKey('u','p2','conf','2026-11-24'),JSON.stringify({editingMs:0,reviewingMs:90000})],
+ [conferenceWorkStorageKey('u','p3','conf','2026-11-24'),JSON.stringify({editingMs:50000,reviewingMs:0})],
+ [conferenceWorkStorageKey('other','p1','conf','2026-11-24'),JSON.stringify({editingMs:0,reviewingMs:100000})],
+]);
+const storage={length:entries.size,key:(i:number)=>[...entries.keys()][i]??null,getItem:(key:string)=>entries.get(key)??null};
+const summary=summarizeReviewWork(storage,'u',['p1','p2','p3']);
+assert.equal(summary.averageMs,90000);
+assert.equal(summary.averagePerProcessMs,135000);
+assert.equal(summary.visits,3);
+assert.equal(summary.processCount,2);
+assert.equal(summary.totalMs,270000);
+assert.equal(summarizeReviewWork(storage,'u',['p3']).averageMs,null);
+assert.equal(summarizeReviewWork(storage,'u',['p2']).totalMs,90000);
