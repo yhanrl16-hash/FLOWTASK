@@ -16,7 +16,7 @@ import { drawReportHeader } from './reportBranding';
 import { jsPDF } from 'jspdf';
 import autoTable from 'jspdf-autotable';
 import { ProcessTask, Stage } from '../types';
-import { formatBRL, validateInspectionPhotoDate, calculateCompensationAmount } from './processCalculations';
+import { formatBRL, validateInspectionPhotoDate, calculateJudicialAgreementComposition } from './processCalculations';
 import { formatDateTime, calculateProcessSLA, isStageAfterApproval } from './sla';
 import { getGeneratedCommentsForTask } from './processCommentGenerator';
 
@@ -172,15 +172,10 @@ export function exportProcessFullPDF(task: ProcessTask, stages: Stage[] = []) {
 
     currentY += 4;
 
-    // Cálculo da Indenização: se tela distrato + aditivo < valor acordo
-    const distratoVal = task.distratoData?.totalToReceive || 0;
-    const compensationCalc = calculateCompensationAmount(
-      a.agreementAmount,
-      distratoVal,
-      a.compensationAmount || 0
-    );
-
+    const composition=calculateJudicialAgreementComposition(task.distratoData?.totalPaidAmount,task.distratoData?.totalToReceive,task.agreementData?.agreementAmount);
     const acordoRows = [
+      ['Total nominal pago:',composition?formatBRL(composition.nominalPaid):'Não informado','Subtotal distrato:',composition?formatBRL(composition.subtotal):'Não informado'],
+      ['Aditivo financeiro:',composition?formatBRL(composition.addendumAmount):'Não informado','Subtotal com aditivo:',composition?formatBRL(composition.baseAmount):'Não informado'],
       [
         'Valor Total do Acordo:', formatBRL(a.agreementAmount),
         'Valor Retido de IPTU:', hasPostedAmount(a.iptuWithheldAmount)?formatBRL(a.iptuWithheldAmount):'',
@@ -207,10 +202,8 @@ export function exportProcessFullPDF(task: ProcessTask, stages: Stage[] = []) {
       ],
       [
         'Regra de Indenização:',
-        compensationCalc.isCompensationTriggered
-          ? `INDENIZAÇÃO APLICADA: ${formatBRL(compensationCalc.compensationAmount)} (Distrato+Aditivo < Acordo)`
-          : 'SEM INDENIZAÇÃO COMPLEMENTAR (Distrato cobre acordo)',
-        'Aditivo Contratual:', a.hasAddendum ? `Aditivo nº ${a.addendumNumber || 'S/N'}` : 'Sem Aditivo',
+        composition?formatBRL(composition.compensationAmount):'Não informado',
+        'Aditivo Contratual':, a.hasAddendum ? `Aditivo nº ${a.addendumNumber || 'S/N'}` : 'Sem Aditivo',
       ],
     ];
 
@@ -229,6 +222,14 @@ export function exportProcessFullPDF(task: ProcessTask, stages: Stage[] = []) {
     });
 
     currentY = (doc as any).lastAutoTable.finalY + 4;
+  }
+
+  const judicialRows=task.category==='Acordo Jurídico'?[...(task.agreementData?.applicantInstallments||[]).map(r=>['Titular',String(r.number),r.dueDate,formatBRL(r.amount)]),...(task.agreementData?.lawyerInstallments||[]).map(r=>['Advogado',String(r.number),r.dueDate,formatBRL(r.amount)])]:[];
+  const groupRows=(task.installmentMaintenanceGroups||[]).filter(g=>g.confirmed).flatMap(g=>g.simulation.rows.map(r=>[g.recipient+' — '+g.purpose,String(r.number),g.dueDates?.[r.number]||(r.number===1?g.firstDueDate:''),formatBRL(r.amountCents/100)]));
+  for(const [heading,rows] of [['Cronograma judicial',judicialRows],['Grupos de manutenção confirmados (planejamento independente)',groupRows]] as const){
+    if(!rows.length)continue;
+    autoTable(doc,{startY:currentY,head:[[heading,'Parcela','Vencimento','Valor']],body:rows,styles:{fontSize:8},margin:{left:14,right:14}});
+    currentY=(doc as any).lastAutoTable.finalY+4;
   }
 
   // 4. CANCELAMENTO ADMINISTRATIVO (VISTORIA, CARTÓRIO, IPTU E BLOQUEIOS SISTEMA S)
