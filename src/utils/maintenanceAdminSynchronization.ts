@@ -115,6 +115,12 @@ export function resolveMaintenanceFinancialAllocation(source:{
  * em Pagamentos são metadados, NÃO representam agendamento confirmado.
  */
 export function synchronizeMaintenanceToAdmin(task:ProcessTask,data:InstallmentMaintenanceData):ProcessTask{
+ if(data.groupsOnly){
+  const groups=data.groups||[];
+  if(new Set(groups.map(g=>g.id)).size!==groups.length)throw Error('Identificadores de simulação duplicados.');
+  for(const g of groups){const s=g.simulation;const v=simulateInstallmentMaintenance(s.totalAmount,s.count,s.fixedCents);if(!g.title.trim()||!g.recipient.trim()||!g.purpose.trim()||s.rows.length!==v.rows.length||s.rows.some((r,i)=>r.number!==v.rows[i].number||r.amountCents!==v.rows[i].amountCents||r.isFixed!==v.rows[i].isFixed))throw Error('Grupo de manutenção inválido.');}
+  return {...task,installmentMaintenanceGroups:groups};
+ }
  const valid=simulateInstallmentMaintenance(data.totalAmount,data.count,data.fixedCents);
  if(data.rows?.length!==valid.rows.length||data.rows.some((row,i)=>
   row.number!==valid.rows[i].number||row.amountCents!==valid.rows[i].amountCents||
