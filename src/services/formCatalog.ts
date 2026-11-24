@@ -52,6 +52,7 @@ export function isConfiguredLoteamento(value:string,catalog:Pick<FormCatalog,'op
 }
 
 export const FORM_OPTION_FIELDS: Record<string, string> = {
+  processNoteCategory: 'Categorias de notas dos processos',
   enterprise: 'Obra / empreendimento', lookupWork: 'Código / nome da obra para consulta', loteamento: 'Loteamento', companySpe: 'Empresa / SPE', department: 'Departamento', terminationReason: 'Motivo do cancelamento', taskName: 'Nome da tarefa / processo', quadra: 'Quadra', lote: 'Lote', sublote: 'Sublote / etapa', cartorioName: 'Cartório',cartorioNumber:'Número da notificação', cartorioStatus: 'Situação da notificação', clientId: 'Código do cliente', clientName: 'Nome do cliente', clientDoc: 'CPF / CNPJ', saleNumber: 'Número da venda', processNumber: 'Número do processo', iptuPeriod: 'Período do IPTU no acordo'
 };
 export const DEFAULT_FORM_CATALOG: FormCatalog = { options: {}, fields: [], costTypes: [
@@ -83,3 +84,9 @@ export const allowedCostItems=<T extends {costTypeId?:string;description?:string
 export const allowedCostTypes=(group: CostType['group'],category?:ProcessCategory,catalog=loadFormCatalog())=>catalog.costTypes.filter(t=>t.active&&t.group===group&&(category!=='Distrato Bilateral'||!costIsInspection({costTypeId:t.id,description:t.label},catalog)));
 export function snapshotFieldLabels(catalog=loadFormCatalog()): Record<string,string> {return Object.fromEntries(catalog.fields.map(f=>['extra:'+f.id,f.label]));}
 export const catalogListId=(key:string)=>'flowtask-option-'+key;
+
+export const DEFAULT_PROCESS_NOTE_CATEGORIES=['Dúvidas','Observações','Pendências','Jurídico','Financeiro','Conferência de cálculos','Tributário','Documentação','Orientações','Acompanhamento','Inconsistências','Deliberações','Lembretes','Atendimento'];
+export function processNoteCategories(catalog=loadFormCatalog()):string[]{
+ const values=catalog.options.processNoteCategory??DEFAULT_PROCESS_NOTE_CATEGORIES;
+ const seen=new Set<string>();return values.map(v=>v.trim()).filter(v=>{const k=loteamentoKey(v);if(!k||seen.has(k))return false;seen.add(k);return true;});
+}
