@@ -1,3 +1,4 @@
+import {summarizeReviewWork,formatConferenceWorkTime} from '../utils/conferenceWorkClock';
 import {taskNameWithSale} from '../utils/processIdentity';
 import {inspectionDeadlineApplies} from '../utils/processCompletion';
 import {pendingsWithSavedReview} from '../utils/reviewPendings';
@@ -65,6 +66,20 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
   showMoveControls=true,
 }) => {
   const dashboardRootRef=React.useRef<HTMLDivElement>(null);
+  const [reviewClockVersion,setReviewClockVersion]=useState(0);
+  React.useEffect(()=>{
+    const refresh=()=>setReviewClockVersion(v=>v+1);
+    const interval=window.setInterval(refresh,5000);
+    window.addEventListener('storage',refresh);
+    window.addEventListener('focus',refresh);
+    return ()=>{window.clearInterval(interval);window.removeEventListener('storage',refresh);window.removeEventListener('focus',refresh);};
+  },[]);
+  const reviewWork=React.useMemo(()=>{
+    try{return summarizeReviewWork(window.localStorage,currentUserId,tasks.map(t=>t.id));}
+    catch{return summarizeReviewWork({length:0,key:()=>null,getItem:()=>null},currentUserId,[]);}
+  },[tasks,currentUserId,reviewClockVersion]);
+  const [showReviewDetails,setShowReviewDetails]=useState(false);
+
   const [period,setPeriod] = useState<'week'|'month'|'year'>('month');
   const [cardColors,setCardColors] = useState<DashboardCardColors>(loadDashboardCardColors);
   const [showCardColorEditor,setShowCardColorEditor] = useState(false);
@@ -281,6 +296,21 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
                   <p className="ft-glass-foot">{chart.length?chart[selectedChartBar??chart.length-1].label+': '+chart[selectedChartBar??chart.length-1].value+' processos':'Sem dados disponíveis'} · Selecione uma barra para consultar</p>
                 </section>
         
+      </section>
+      <section data-dashboard-window="review-work-average" className="ft-theme-panel rounded-2xl border border-slate-300 p-4 shadow-sm" aria-label="Tempo médio de revisão">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div><h2 className="font-bold flex items-center gap-2"><Clock size={18}/> Tempo médio de revisão</h2><p className="text-xs">Tempo ativo registrado na guia Revisão · usuário atual, neste navegador.</p></div>
+          <button type="button" aria-expanded={showReviewDetails} onClick={()=>setShowReviewDetails(v=>!v)} className="rounded border px-3 py-1 text-xs font-semibold">{showReviewDetails?'Ocultar detalhes':'Ver processos'}</button>
+        </div>
+        <div className="mt-3 grid grid-cols-2 lg:grid-cols-4 gap-3">
+          <div><p className="text-xs">Média por revisão (entrada na etapa)</p><strong className="text-xl tabular-nums">{reviewWork.averageMs===null?'—':formatConferenceWorkTime(reviewWork.averageMs)}</strong></div>
+          <div><p className="text-xs">Média acumulada por processo</p><strong className="text-xl tabular-nums">{reviewWork.averagePerProcessMs===null?'—':formatConferenceWorkTime(reviewWork.averagePerProcessMs)}</strong></div>
+          <div><p className="text-xs">Tempo total de revisão</p><strong className="text-xl tabular-nums">{reviewWork.visits?formatConferenceWorkTime(reviewWork.totalMs):'—'}</strong></div>
+          <div><p className="text-xs">Amostra</p><strong className="text-xl">{reviewWork.visits}</strong><p className="text-xs">{reviewWork.processCount} processos medidos</p></div>
+        </div>
+        {!reviewWork.visits&&<p className="mt-2 text-xs">Nenhum tempo de revisão registrado neste navegador.</p>}
+        {showReviewDetails&&reviewWork.visits>0&&<div className="mt-3 overflow-auto max-h-80"><table className="w-full text-xs"><thead><tr><th className="p-2 text-left">Processo</th><th>Revisões registradas</th><th>Tempo acumulado</th><th>Média por revisão</th></tr></thead><tbody>{reviewWork.rows.map(row=>{const task=tasks.find(t=>t.id===row.processId);return <tr key={row.processId} className="border-t"><td className="p-2">{task&&<button type="button" className="text-left underline" onClick={()=>onOpenTask(task)}>{task.processNumber} — {task.clientName||task.taskName}</button>}</td><td className="text-center">{row.visits}</td><td className="text-center tabular-nums">{formatConferenceWorkTime(row.reviewingMs)}</td><td className="text-center tabular-nums">{formatConferenceWorkTime(row.reviewingMs/row.visits)}</td></tr>;})}</tbody></table></div>}
+        <p className="mt-2 text-xs opacity-70">Inclui revisões em andamento com tempo medido e passagens anteriores; não contabiliza edição ADM nem SLA.</p>
       </section>
       <section data-dashboard-window="section-operational" aria-label="Indicadores operacionais" className="grid grid-cols-1 lg:grid-cols-3 gap-4">
         {(['heatmap','stalled','rework'] as const).map((key)=>(
