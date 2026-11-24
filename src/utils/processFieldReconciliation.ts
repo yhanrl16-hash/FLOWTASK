@@ -107,6 +107,8 @@ function reconcile(previous:unknown,edited:unknown,server:unknown,path:string[])
  // Receitas/IPTU possuem IDs estáveis. Mesclar lançamentos distintos sem
  // substituir o que outro dispositivo acabou de salvar; divergências no mesmo
  // campo financeiro continuam bloqueadas para revisão.
+ if(path.length===1&&(path[0]==='processNotes'||path[0]==='installmentMaintenanceGroups'))
+  return reconcileConferenceItems(previous,edited,server,path,'id');
  if(path.length===2&&path[0]==='adminCancellationData'&&
     (path[1]==='iptuRevenueItems'||path[1]==='costRevenueItems'||path[1]==='additionalRevenues'))
   return reconcileConferenceItems(previous,edited,server,path,'id');
