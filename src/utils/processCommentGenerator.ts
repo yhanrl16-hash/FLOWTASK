@@ -1,3 +1,5 @@
+import {canonicalDistratoAllocation} from './canonicalDistratoAllocation';
+import {getAdministrativeRefund} from './refundDeductions';
 import {finalCommentText} from './finalCommentText';
 import {generateOfficialAdministrativeComment,generateOfficialProcessComment} from './officialProcessComment';
 import { ProcessTask } from '../types';
@@ -194,7 +196,9 @@ export function generatePaymentComment(task: ProcessTask): string {
   // Valor da Indenização e Parcelas
   const judicialComposition=task.category==='Acordo Jurídico'&&agreement?.financialAddendumAmount!==undefined;
   const knownCompensation = judicialComposition?(agreement?.netAmountToReceive ?? agreement?.agreementAmount):agreement?.compensationAmount ?? agreement?.netAmountToReceive ?? agreement?.agreementAmount ?? task.distratoData?.totalToReceive;
-  const indemnizacaoVal = judicialComposition?(knownCompensation??0):(agreement?.compensationAmount || agreement?.netAmountToReceive || agreement?.agreementAmount || task.distratoData?.totalToReceive || 0);
+  const fallbackIndemnizacaoVal = judicialComposition?(knownCompensation??0):(agreement?.compensationAmount || agreement?.netAmountToReceive || agreement?.agreementAmount || task.distratoData?.totalToReceive || 0);
+  const administrative=task.category==='Distrato Unilateral'||task.category==='Distrato Bilateral';
+  const indemnizacaoVal=administrative?(canonicalDistratoAllocation(task)?.provisioned??getAdministrativeRefund(task).finalAmount):fallbackIndemnizacaoVal;
   const extensoIndenizacao = currencyInWordsBRL(indemnizacaoVal);
   const clientParcCount = agreement?.installmentsCount || (agreement?.applicantInstallments?.length || 1);
   const clientParcWord = countWithWord(clientParcCount);
