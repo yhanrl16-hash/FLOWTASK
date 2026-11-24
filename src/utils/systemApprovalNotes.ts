@@ -35,7 +35,7 @@ function asSystemNote(
   const heading=ready?'RESUMO DOS PROCESSOS AGUARDANDO APROVAÇÃO':
     'RESUMO DOS PROCESSOS EM CONFERÊNCIA — AGUARDANDO APROVAÇÃO';
   const generated=generateApprovalProcessesSummary(tasks,[],new Date(),{
-    includeForwardingPending:false,excludeRecorded:true,
+    includeForwardingPending:false,excludeRecorded:true,includePriorityEmoji:ready,
   });
   return {
     id:ready?'system-approvals-ready':'system-approvals-conference',
