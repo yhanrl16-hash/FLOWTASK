@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import React from 'react';
+import {IptuRevenueMatrix} from '../src/components/IptuRevenueMatrix';
 import {renderToStaticMarkup} from 'react-dom/server';
 import {normalizeSaleDate,revenueYear,isOutsideClientResponsibility} from '../src/utils/revenueResponsibility';
 import {optionalIptuPeriod,additionalRevenueTotal,administrativeChargeSummary} from '../src/utils/administrativeCharges';
@@ -44,3 +45,12 @@ assert.match(html,/aria-label="Data da venda"/);assert.match(html,/2024 \(inclus
 const extraHtml=renderToStaticMarkup(<AdditionalRevenueFields saleDate={saleDate} items={costs} onChange={()=>{}}/>);
 assert.match(extraHtml,/Ano da receita 1/);assert.match(extraHtml,/não descontada/);
 console.log('Responsabilidade: antes/igual/depois da venda, períodos ambíguos, legado, taxa, custas, restituição e UI OK.');
+
+const matrix=renderToStaticMarkup(<IptuRevenueMatrix saleDate="2023-07-15" items={[]} currentYear={2026} annualBase={0}/>);
+assert.equal((matrix.match(/data-responsibility="client"/g)||[]).length,3);
+assert.equal((matrix.match(/data-responsibility="outside"/g)||[]).length,3);
+assert.match(matrix,/data-responsibility="client" data-calculation-year="true"/);
+assert.match(matrix,/data-responsibility="outside"[^>]*><th[^>]*>2023/);
+const unknownMatrix=renderToStaticMarkup(<IptuRevenueMatrix items={[]} currentYear={2026} annualBase={0}/>);
+assert.equal((unknownMatrix.match(/data-responsibility="unknown"/g)||[]).length,6);
+assert.doesNotMatch(unknownMatrix,/data-responsibility="client"/);

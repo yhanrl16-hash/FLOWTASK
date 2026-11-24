@@ -2893,3 +2893,31 @@ body { margin: 0; }
   outline:2px solid #1d4ed8 !important;
   outline-offset:2px !important;
 }
+
+
+/* Receitas municipais: o fundo semântico cobre as quatro células da linha.
+   Tons translúcidos preservam contraste sobre os temas claro e escuro. */
+.ft-revenue-responsibility-row[data-responsibility="outside"] {
+  --ft-revenue-row-tint:rgba(220,38,38,.19);
+  --ft-revenue-row-accent:#ef4444;
+}
+.ft-revenue-responsibility-row[data-responsibility="client"] {
+  --ft-revenue-row-tint:rgba(22,163,74,.19);
+  --ft-revenue-row-accent:#22c55e;
+}
+.ft-revenue-responsibility-row[data-responsibility="unknown"] {
+  --ft-revenue-row-tint:transparent;
+  --ft-revenue-row-accent:#94a3b8;
+}
+.flowtask-app .flowtask-process tr.ft-revenue-responsibility-row,
+tr.ft-revenue-responsibility-row {
+  background:var(--ft-revenue-row-tint) !important;
+}
+.flowtask-app .flowtask-process tr.ft-revenue-responsibility-row > :is(th,td),
+tr.ft-revenue-responsibility-row > :is(th,td) {
+  background-color:transparent !important;
+}
+tr.ft-revenue-responsibility-row > th[scope="row"] {
+  box-shadow:inset 4px 0 var(--ft-revenue-row-accent);
+}
+.ft-revenue-responsibility-label {font-weight:600;}
