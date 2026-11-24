@@ -4,7 +4,7 @@ import type {AdminConferenceData,PendingItem,ProcessTask} from '../src/types';
 import {
  getReviewRequirements,pendingsWithSavedReview,preserveSavedReviewPendingStateOnStageChange,
  preserveTerminalReviewPendingStatusesOnStageChange,
- synchronizeReviewPendings,
+ synchronizeReviewPendings,normalizeReviewReopenMarkers,
 } from '../src/utils/reviewPendings';
 
 const now='2026-11-18T13:30:00.000Z';
@@ -183,3 +183,12 @@ assert.match(shared,/task:clean\(preserveSavedReviewPendingStateOnStageChange\(w
 assert.match(shared,/synchronizeApprovalForwardingPending\(updated,stages,nowIso,task\)/,
  'Transição em lote preserva a mesma regra');
 console.log('Revisão salva, transição de etapa, reabertura explícita e escopos de rascunho: OK.');
+
+const conflictingMarkers={...conference,reopenedPendingIds:['review-pending:doc:doc-12','review-pending:rule:conf-1','review-pending:doc:doc-2','review-pending:doc:doc-3']};
+const normalized=normalizeReviewReopenMarkers(task,conflictingMarkers);
+assert.deepEqual(normalized.reopenedPendingIds,['review-pending:doc:doc-2']);
+const saved=synchronizeReviewPendings(task,normalized,now);
+assert.equal(saved.find(p=>p.id==='review-pending:doc:doc-12')?.status,'concluida');
+assert.equal(saved.find(p=>p.id==='review-pending:doc:doc-3')?.status,'cancelada');
+assert.equal(saved.find(p=>p.id==='review-pending:doc:doc-2')?.status,'pendente');
+assert.match(sharedSource,/conferenceData:current\.adminCancellationData\?\.conferenceData/);
