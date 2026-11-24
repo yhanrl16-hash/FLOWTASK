@@ -1,6 +1,6 @@
 import type {AdminConferenceData,PendingItem,ProcessTask} from '../types';
 import {synchronizeFolderPathPending} from './processFolderPathPending';
-import {INSPECTION_PHOTO_REQUIREMENT_ID,RETIRED_DISTRATO_CHECKLIST_ID,findRegisteredInspectionPhoto,visibleConferenceDocuments} from './reviewInspectionEvidence';
+import {INSPECTION_PHOTO_REQUIREMENT_ID,RETIRED_DISTRATO_CHECKLIST_ID,visibleConferenceDocuments} from './reviewInspectionEvidence';
 
 /** Os IDs estáveis mantêm cada exigência de revisão ligada a uma só pendência. */
 const pendingId=(kind:'doc'|'rule'|'block'|'consultation',id:string)=>
@@ -22,8 +22,7 @@ export function getReviewRequirements(
     id:pendingId('doc',doc.id),
     description:'Revisão — Documento: '+doc.name,
     done:doc.id==='doc-14'
-      ?Boolean(findRegisteredInspectionPhoto({documents:task.documents||[]},doc.evidenceDocumentId))&&
-        !doc.notApplicable&&isDone(pendingId('doc',doc.id),doc.checked)
+      ?!doc.notApplicable&&isDone(pendingId('doc',doc.id),doc.checked)
       :isDone(pendingId('doc',doc.id),Boolean(doc.checked&&!doc.notApplicable)),
     waived:doc.id==='doc-14'?false:Boolean(doc.notApplicable),
     notes:doc.notes,
@@ -74,6 +73,7 @@ export function resolveReviewPendingInConference(
   if(!known.includes(pendingIdValue))throw new Error('Pendência de revisão não encontrada. Atualize o processo.');
   return {
     ...conference,
+    ...(pendingIdValue===INSPECTION_PHOTO_REQUIREMENT_ID?{documents:(conference.documents||[]).map(doc=>doc.id==='doc-14'?{...doc,checked:true,notApplicable:false}:doc)}:{}),
     resolvedPendingIds:[...new Set([...(conference.resolvedPendingIds||[]),pendingIdValue])],
     reopenedPendingIds:(conference.reopenedPendingIds||[]).filter(id=>id!==pendingIdValue),
   };
