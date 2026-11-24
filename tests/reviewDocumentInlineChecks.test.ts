@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import {DEFAULT_CONFERENCE_DOCUMENTS,DEFAULT_CONFERENCE_RULES} from '../src/components/CancelamentoAdminTab';
 import {
-  REVIEW_RULE_IDS_BY_DOCUMENT,reviewRulesForDocument,
+  REVIEW_RULE_IDS_BY_DOCUMENT,reviewRulesForDocument,reviewAssignmentOfRightsAlert,
   toggleReviewDocumentWaiver,toggleReviewRuleWaiver,
 } from '../src/utils/reviewDocumentChecks';
 import type {ProcessTask,AdminConferenceData} from '../src/types';
@@ -83,3 +83,9 @@ assert.ok(!synced.some(item=>item.status==='pendente'&&item.id==='review-pending
 assert.ok(!synced.some(item=>item.status==='pendente'&&item.id==='review-pending:rule:conf-9'));
 assert.ok(synced.some(item=>item.status==='pendente'&&item.id==='review-pending:doc:doc-2'));
 console.log('Revisão: dispensas por checkbox, sem efeito em outros documentos e sem bloco redundante OK.');
+
+assert.match(reviewAssignmentOfRightsAlert('conf-1',150)??'',/venda anterior/);
+assert.match(reviewAssignmentOfRightsAlert('conf-1',150)??'',/titular atual no UAU/);
+for(const amount of [0,-1,undefined,null,NaN,Infinity])assert.equal(reviewAssignmentOfRightsAlert('conf-1',amount),null);
+assert.equal(reviewAssignmentOfRightsAlert('conf-9',150),null);
+assert.ok(section.includes('reviewAssignmentOfRightsAlert(rule.id,task.distratoData?.assignmentOfRightsAmount)'));
