@@ -114,7 +114,6 @@ import {resolveProcessPriority} from '../utils/processPriority';
 import { ProcessClientTab } from './ProcessClientTab';
 import { ProcessCustomFields } from './ProcessCustomFields';
 import {pendingsWithSavedReview,synchronizeReviewPendings,resolveReviewPendingInConference} from '../utils/reviewPendings';
-import {INSPECTION_PHOTO_REQUIREMENT_ID,findRegisteredInspectionPhoto} from '../utils/reviewInspectionEvidence';
 import {isAdministrativeCancellationComplete,isAdministrativeReviewComplete} from '../utils/administrativeTabCompletion';
 import {canDeleteProcessComment,deleteProcessComment} from '../utils/deleteProcessComment';
 import {canEditProcessComment,editProcessComment} from '../utils/editProcessComment';
@@ -576,11 +575,6 @@ export const ProcessDetailModal: React.FC<ProcessDetailModalProps> = ({
     if(pendingId===APPROVAL_FORWARDING_PENDING_ID){
      selectProcessTab('aprovacao');
      return; // Só uma data/hora válida conclui esta pendência, não o botão Concluir.
-    }
-    if(pendingId===INSPECTION_PHOTO_REQUIREMENT_ID&&status==='concluida'&&!findRegisteredInspectionPhoto(task,task.adminCancellationData?.conferenceData?.documents?.find(d=>d.id==='doc-14')?.evidenceDocumentId)){
-      selectProcessTab('documentos');
-      window.alert('Anexe uma foto da vistoria identificada na aba Documentos antes de concluir esta verificação.');
-      return;
     }
     if(pendingId===PROCESS_FOLDER_PATH_PENDING_ID&&status==='concluida'&&!savedProcessFolderPath(task)){
       setActiveTab('documentos');
