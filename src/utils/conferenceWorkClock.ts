@@ -62,3 +62,28 @@ export function parseConferenceWorkTotals(raw:string|null):ConferenceWorkTotals{
   return {editingMs:valid(row.editingMs),reviewingMs:valid(row.reviewingMs)};
  }catch{return {...EMPTY_CONFERENCE_WORK_TOTALS};}
 }
+
+/** Agrega apenas o tempo real registrado na guia Revisão, por usuário e passagem.
+ * Não inclui edição ADM, SLA, processos sem medição ou registros de outros usuários.
+ */
+export function summarizeReviewWork(storage:Pick<Storage,'length'|'key'|'getItem'>,userId:string,processIds:readonly string[]){
+ const allowed=new Set(processIds);
+ const byProcess=new Map<string,{processId:string;reviewingMs:number;visits:number}>();
+ let totalMs=0,visits=0;
+ if(userId)for(let i=0;i<storage.length;i++){
+  const key=storage.key(i);
+  if(!key?.startsWith('flowtask_conference_clock_v1:'))continue;
+  const parts=key.slice('flowtask_conference_clock_v1:'.length).split(':');
+  if(parts.length!==4)continue;
+  try{
+   const [uid,processId]=parts.map(decodeURIComponent);
+   if(uid!==userId||!allowed.has(processId))continue;
+   const ms=parseConferenceWorkTotals(storage.getItem(key)).reviewingMs;
+   if(ms<=0)continue;
+   const row=byProcess.get(processId)||{processId,reviewingMs:0,visits:0};
+   row.reviewingMs+=ms;row.visits++;byProcess.set(processId,row);totalMs+=ms;visits++;
+  }catch{/* registro local inválido */}
+ }
+ const rows=[...byProcess.values()].sort((a,b)=>b.reviewingMs-a.reviewingMs||a.processId.localeCompare(b.processId));
+ return {rows,totalMs,visits,processCount:rows.length,averageMs:visits?totalMs/visits:null,averagePerProcessMs:rows.length?totalMs/rows.length:null};
+}
