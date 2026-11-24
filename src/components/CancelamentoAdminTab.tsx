@@ -1,3 +1,4 @@
+import {configuredIptuAdminRate} from '../services/advancedSettings';
 import type {Stage,User} from '../types';
 import {inspectionDeadlineApplies} from '../utils/processCompletion';
 import {SearchableSelect} from './SearchableSelect';
@@ -307,7 +308,7 @@ export const CancelamentoAdminTab: React.FC<CancelamentoAdminTabProps> = ({
   const [legacyIptuConfirmed,setLegacyIptuConfirmed]=useSessionDraftState<boolean>(userId,draftScope,'legacyIptuConfirmed',initial.legacyIptuConfirmed===true);
   const [iptuBase, setIptuBase] = useSessionDraftState<number>(userId,draftScope,'iptuBase',initial.iptuBaseValue || 0);
   const [iptuDivisor,setIptuDivisor]=useSessionDraftState<number>(userId,draftScope,'iptuDivisor',initial.iptuYearDivisor ?? 360);
-  const [iptuRate, setIptuRate] = useSessionDraftState<number>(userId,draftScope,'iptuRate',initial.iptuAdminRate ?? 10);
+  const iptuRate = configuredIptuAdminRate();
   const [wasteFeeAnnual, setWasteFeeAnnual] = useSessionDraftState<number>(userId,draftScope,'wasteFeeAnnual',initial.wasteFeeAnnualAmount ?? 0);
   const [ignoreHistoricalWaste,setIgnoreHistoricalWaste]=useSessionDraftState<boolean>(userId,draftScope,'ignoreHistoricalWaste',false);
   const [iptuOriginalPeriodAmount,setIptuOriginalPeriodAmount]=useSessionDraftState<number|undefined>(userId,draftScope,'iptuOriginalPeriodAmount',initial?.iptuOriginalPeriodAmount);
@@ -2039,7 +2040,7 @@ export const CancelamentoAdminTab: React.FC<CancelamentoAdminTabProps> = ({
                   Este processo contém informações de IPTU. Elas permanecem no financeiro; escolha “Sim” para conferir ou editar a ficha.
                 </p>}
             </div>
-            {iptuSheetChoice==='yes'&&<IptuPeriodFields originalPeriodAmount={iptuOriginalPeriodAmount} originalPeriodAsOf={iptuOriginalPeriodAsOf} onOriginalPeriod={(amount,asOf)=>{setIptuOriginalPeriodAmount(amount);setIptuOriginalPeriodAsOf(asOf);}} saleDate={saleDate} onSaleDate={setSaleDate} divisor={iptuDivisor} onDivisor={setIptuDivisor} category={task.category} startDate={iptuStartDate} items={iptuRevenueItems} onStartDate={setIptuStartDate} onItems={setIptuRevenueItems} date={calculationDate} annualBase={iptuBase} rate={iptuRate} onDate={setCalculationDate} onBase={setIptuBase} onRate={setIptuRate} disabled={!canEdit} />}
+            {iptuSheetChoice==='yes'&&<IptuPeriodFields originalPeriodAmount={iptuOriginalPeriodAmount} originalPeriodAsOf={iptuOriginalPeriodAsOf} onOriginalPeriod={(amount,asOf)=>{setIptuOriginalPeriodAmount(amount);setIptuOriginalPeriodAsOf(asOf);}} saleDate={saleDate} onSaleDate={setSaleDate} divisor={iptuDivisor} onDivisor={setIptuDivisor} category={task.category} startDate={iptuStartDate} items={iptuRevenueItems} onStartDate={setIptuStartDate} onItems={setIptuRevenueItems} date={calculationDate} annualBase={iptuBase} rate={iptuRate} onDate={setCalculationDate} onBase={setIptuBase} onRate={()=>{}} disabled={!canEdit} />}
             {/* A taxa de lixo por exercício é cadastrada no quadro de receitas acima.
                 Um valor antigo separado NÃO pode ser apagado ou tornado invisível:
                 manter edição excepcional recolhida, somente quando há dado legado. */}
