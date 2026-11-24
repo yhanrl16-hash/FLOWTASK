@@ -1,3 +1,4 @@
+import {synchronizeDistratoToAdministrative} from '../utils/canonicalDistratoAllocation';
 import {appendStageTransitionComment} from '../utils/stageTransitionComment';
 import {createProcessesWithIdentity} from './processIdentity';
 import {appendProcessRemittance,validateRemittance} from '../utils/processRemittance';
@@ -116,8 +117,18 @@ export async function saveSharedProcess(task:ProcessTask, existing=false, actor=
     ...(serverRemittances.length?{remittances:serverRemittances}:{}),
     ...commentUpdates,auditLogs} as ProcessTask;
    // A movimentação só revalida pendências já salvas; não reabre o checklist.
+   // Depois da conciliação por campo, validar novamente a distribuição.
+   // Uma gravação financeira pode ter reunido valores de duas sessões.
+   // Não recalcular por movimentação, comentário ou revisão isolada.
+   const financialChanged=Boolean(baseline&&!stageChanged&&(
+    JSON.stringify(baseline.distratoData)!==JSON.stringify(payload.task.distratoData)||
+    baseline.adminCancellationData?.refundBaseAmount!==payload.task.adminCancellationData?.refundBaseAmount||
+    baseline.adminCancellationData?.provisionedRefundAmount!==payload.task.adminCancellationData?.provisionedRefundAmount
+   ));
+   const financialTask=financialChanged&&mergedTask.distratoData
+    ?synchronizeDistratoToAdministrative(mergedTask,mergedTask.distratoData):mergedTask;
    const result=clean(synchronizeFolderPathPending(stageChanged
-     ?preserveSavedReviewPendingStateOnStageChange(mergedTask):mergedTask));
+     ?preserveSavedReviewPendingStateOnStageChange(mergedTask):financialTask));
    tx.update(ref,{...payload,task:result});
    return result;
   });
