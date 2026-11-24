@@ -9,7 +9,7 @@ import {
 } from '../src/utils/reviewInspectionEvidence';
 import {
  getReviewRequirements,pendingsWithSavedReview,synchronizeReviewPendings,
- preserveSavedReviewPendingStateOnStageChange,
+ preserveSavedReviewPendingStateOnStageChange,resolveReviewPendingInConference,
 } from '../src/utils/reviewPendings';
 import {reviewRulesForDocument} from '../src/utils/reviewDocumentChecks';
 
@@ -56,11 +56,11 @@ assert.deepEqual(visibleConferenceDocuments(conference.documents,'Distrato Bilat
 
 const withPhoto=task([photo]);
 assert.equal(inspectionPhotoReviewSatisfied(withPhoto,photoReview),true);
-assert.equal(inspectionPhotoReviewSatisfied(task(),photoReview),false);
+assert.equal(inspectionPhotoReviewSatisfied(task(),photoReview),true);
 const needsPhoto=getReviewRequirements(task(),conference);
 assert.equal(needsPhoto.some(req=>req.id==='review-pending:doc:doc-1'),false,
  'Documento aposentado não pode gerar pendência');
-assert.equal(needsPhoto.find(req=>req.id===INSPECTION_PHOTO_REQUIREMENT_ID)?.done,false);
+assert.equal(needsPhoto.find(req=>req.id===INSPECTION_PHOTO_REQUIREMENT_ID)?.done,true);
 assert.equal(getReviewRequirements(withPhoto,conference)
  .find(req=>req.id===INSPECTION_PHOTO_REQUIREMENT_ID)?.done,true);
 assert.equal(getReviewRequirements(task([photo]),{
@@ -86,14 +86,20 @@ assert.equal(synchronizeReviewPendings({...simulated,pendings:[oldDone]},confere
  .find(p=>p.id===pending.id)?.completedAt,stamp,
  'Conclusão histórica não pode perder data original');
 
-const missingPhoto=synchronizeReviewPendings({...simulated,pendings:[]},conference,stamp);
+const uncheckedConference={...conference,documents:conference.documents.map(d=>d.id===INSPECTION_PHOTO_DOCUMENT_ID?{...d,checked:false}:d)};
+const missingPhoto=synchronizeReviewPendings({...simulated,pendings:[]},uncheckedConference,stamp);
 assert.equal(missingPhoto.find(p=>p.id===INSPECTION_PHOTO_REQUIREMENT_ID)?.status,'pendente');
-const confirmedPhoto=synchronizeReviewPendings({...simulated,documents:[photo],pendings:missingPhoto},conference,stamp);
+const confirmedPhoto=synchronizeReviewPendings({...simulated,documents:[],pendings:missingPhoto},conference,stamp);
 assert.equal(confirmedPhoto.find(p=>p.id===INSPECTION_PHOTO_REQUIREMENT_ID)?.status,'concluida');
 const removedPhoto=synchronizeReviewPendings({...simulated,pendings:confirmedPhoto},conference,stamp);
-assert.equal(removedPhoto.find(p=>p.id===INSPECTION_PHOTO_REQUIREMENT_ID)?.status,'pendente',
- 'Salvar revisão sem anexo não pode perpetuar conclusão da foto');
-assert.equal(removedPhoto.find(p=>p.id===INSPECTION_PHOTO_REQUIREMENT_ID)?.completedAt,undefined);
+assert.equal(removedPhoto.find(p=>p.id===INSPECTION_PHOTO_REQUIREMENT_ID)?.status,'concluida',
+ 'Conferência externa continua válida sem anexo local');
+assert.equal(removedPhoto.find(p=>p.id===INSPECTION_PHOTO_REQUIREMENT_ID)?.completedAt,stamp);
+const resolved=resolveReviewPendingInConference(uncheckedConference,INSPECTION_PHOTO_REQUIREMENT_ID);
+assert.equal(resolved.documents.find(d=>d.id===INSPECTION_PHOTO_DOCUMENT_ID)?.checked,true);
+assert.equal(getReviewRequirements(task(),resolved).find(r=>r.id===INSPECTION_PHOTO_REQUIREMENT_ID)?.done,true);
+const uncheckedAgain={...uncheckedConference,reopenedPendingIds:[INSPECTION_PHOTO_REQUIREMENT_ID]};
+assert.equal(synchronizeReviewPendings({...simulated,pendings:confirmedPhoto},uncheckedAgain,stamp).find(p=>p.id===INSPECTION_PHOTO_REQUIREMENT_ID)?.status,'pendente');
 
 const oldSavedWithoutNewItem:AdminConferenceData={
  ...conference,documents:[oldChecklist,{id:'doc-13',name:'CAPYS',checked:true}],
@@ -106,18 +112,17 @@ assert.equal(getReviewRequirements(task([], 'Distrato Bilateral'),conference)
 
 const form=readFileSync('src/components/CancelamentoAdminTab.tsx','utf8');
 const modal=readFileSync('src/components/ProcessDetailModal.tsx','utf8');
-assert.match(form,/registeredInspectionPhoto=findRegisteredInspectionPhoto\(task,inspectionEvidenceId\)/);
-assert.match(form,/id===INSPECTION_PHOTO_DOCUMENT_ID&&!registeredInspectionPhoto/,
- 'Marcação não deve ser possível sem arquivo');
+assert.doesNotMatch(form,/registeredInspectionPhoto|Selecionar anexo da foto da vistoria/);
+assert.match(form,/Confirme após localizar e conferir a foto da vistoria no sistema de origem/);
 assert.match(form,/doc\.id!==INSPECTION_PHOTO_DOCUMENT_ID&&\(/,
  'Não oferecer dispensa manual da foto obrigatória');
-assert.match(modal,/pendingId===INSPECTION_PHOTO_REQUIREMENT_ID&&status==='concluida'&&\s*!findRegisteredInspectionPhoto\(task,task\.adminCancellationData/,
- 'A aba Pendências também impede conclusão sem arquivo');
-console.log('Revisão: foto realmente anexada, ausência de falsa evidência e checklist legado descontinuado OK.');
+assert.doesNotMatch(modal,/Anexe uma foto da vistoria identificada/);
+assert.equal(visibleConferenceDocuments(conference.documents,'Distrato Unilateral')[0].name,'Foto da vistoria conferida no sistema de origem.');
+console.log('Revisão: conferência externa manual sem anexo e checklist legado descontinuado OK.');
 
 const generic=document('IMG_20261124.jpg');
 const selected={...photoReview,evidenceDocumentId:generic.id};
 assert.equal(inspectionPhotoReviewSatisfied(task([generic]),selected),true);
-assert.equal(inspectionPhotoReviewSatisfied(task([]),selected),false);
+assert.equal(inspectionPhotoReviewSatisfied(task([]),selected),true);
 assert.equal(inspectionPhotoReviewSatisfied(task([generic]),{...selected,checked:false}),false);
 assert.equal(getReviewRequirements(task([generic]),{...conference,documents:[selected]}).find(r=>r.id===INSPECTION_PHOTO_REQUIREMENT_ID)?.done,true);

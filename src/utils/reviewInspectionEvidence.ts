@@ -2,13 +2,13 @@ import type {AdminConferenceDocumentItem,DocumentItem,ProcessTask} from '../type
 
 /** Item de checklist documental aposentado: não deve mais ser obrigatório. */
 export const RETIRED_DISTRATO_CHECKLIST_ID='doc-1';
-/** Novo controle: exige foto registrada entre os documentos reais do processo. */
+/** Confirmação manual da foto no sistema de origem, sem upload obrigatório. */
 export const INSPECTION_PHOTO_DOCUMENT_ID='doc-14';
 export const INSPECTION_PHOTO_REQUIREMENT_ID='review-pending:doc:'+INSPECTION_PHOTO_DOCUMENT_ID;
 
 export const INSPECTION_PHOTO_REVIEW_DOCUMENT:AdminConferenceDocumentItem={
  id:INSPECTION_PHOTO_DOCUMENT_ID,
- name:'Foto da vistoria anexada ao sistema.',
+ name:'Foto da vistoria conferida no sistema de origem.',
  checked:false,
 };
 
@@ -47,12 +47,13 @@ export function visibleConferenceDocuments(
  category:ProcessTask['category'],
 ):AdminConferenceDocumentItem[]{
  return documents.filter(doc=>doc.id!==RETIRED_DISTRATO_CHECKLIST_ID&&
-  (category!=='Distrato Bilateral'||doc.id!==INSPECTION_PHOTO_DOCUMENT_ID));
+  (category!=='Distrato Bilateral'||doc.id!==INSPECTION_PHOTO_DOCUMENT_ID))
+  .map(doc=>doc.id===INSPECTION_PHOTO_DOCUMENT_ID?{...doc,name:INSPECTION_PHOTO_REVIEW_DOCUMENT.name}:doc);
 }
 
 export function inspectionPhotoReviewSatisfied(
- task:Pick<ProcessTask,'documents'>,
+ _task:Pick<ProcessTask,'documents'>,
  doc:AdminConferenceDocumentItem,
 ):boolean{
- return doc.checked&&!doc.notApplicable&&Boolean(findRegisteredInspectionPhoto(task,doc.evidenceDocumentId));
+ return Boolean(doc.checked&&!doc.notApplicable);
 }

@@ -26,7 +26,7 @@ import React, { useState } from 'react';
 import {useSessionDraftState,clearSessionDraftScope} from '../hooks/useSessionDraftState';
 import {adminDraftSourceVersion} from '../utils/adminDraftSourceVersion';
 import {reviewRulesForDocument,toggleReviewDocumentWaiver,toggleReviewRuleWaiver,reviewAssignmentOfRightsAlert} from '../utils/reviewDocumentChecks';
-import {INSPECTION_PHOTO_DOCUMENT_ID,INSPECTION_PHOTO_REVIEW_DOCUMENT,findRegisteredInspectionPhoto,inspectionPhotoReviewSatisfied,visibleConferenceDocuments} from '../utils/reviewInspectionEvidence';
+import {INSPECTION_PHOTO_DOCUMENT_ID,INSPECTION_PHOTO_REVIEW_DOCUMENT,inspectionPhotoReviewSatisfied,visibleConferenceDocuments} from '../utils/reviewInspectionEvidence';
 import {
   Camera,
   AlertTriangle,
@@ -512,10 +512,7 @@ export const CancelamentoAdminTab: React.FC<CancelamentoAdminTabProps> = ({
   // Validação dinâmica da data da foto (Hoje - Data da Foto >= 30 dias -> VENCIDA)
   const validation = validateInspectionPhotoDate(photoDate, now);
 
-  // Somente anexo identificado em Documentos comprova a existência da foto.
-  // Datas e o booleano hasInspectionPhoto NÃO comprovam upload.
-  const inspectionEvidenceId=conferenceDocs.find(d=>d.id===INSPECTION_PHOTO_DOCUMENT_ID)?.evidenceDocumentId;
-  const registeredInspectionPhoto=findRegisteredInspectionPhoto(task,inspectionEvidenceId);
+  // A foto é conferida manualmente no sistema de origem, sem depender de upload.
   const isDocumentConforme = (doc:AdminConferenceDocumentItem) =>
     doc.id===INSPECTION_PHOTO_DOCUMENT_ID?inspectionPhotoReviewSatisfied(task,doc):Boolean(doc.checked && !doc.notApplicable);
 
@@ -581,12 +578,12 @@ export const CancelamentoAdminTab: React.FC<CancelamentoAdminTabProps> = ({
   };
 
   const handleToggleDoc = (id: string) => {
-    if (!canEdit||id===INSPECTION_PHOTO_DOCUMENT_ID&&!registeredInspectionPhoto) return;
+    if (!canEdit) return;
     clearPendingResolution('doc',id);
     setConferenceDocs(prev=>prev.map(doc=>{
       if(doc.id!==id)return doc;
       // A notificação dispensada pode ser reativada e marcada em um clique.
-      if(doc.id==='doc-10'&&doc.notApplicable)return {...doc,notApplicable:false,checked:true};
+      if((doc.id==='doc-10'||doc.id===INSPECTION_PHOTO_DOCUMENT_ID)&&doc.notApplicable)return {...doc,notApplicable:false,checked:true};
       return doc.notApplicable?doc:{...doc,checked:!doc.checked};
     }));
   };
@@ -636,7 +633,7 @@ export const CancelamentoAdminTab: React.FC<CancelamentoAdminTabProps> = ({
   };
     const handleMarkAllDocs = (checked: boolean) => {
     if (!canEdit) return;
-    // A foto exige confirmação individual depois da identificação do anexo;
+    // A foto exige confirmação individual após conferência no sistema de origem;
     // CAPYS também é conferido apenas na última etapa.
     const documentIds=new Set(regularConferenceDocs.filter(doc=>doc.id!==INSPECTION_PHOTO_DOCUMENT_ID).map(doc=>doc.id));
     const documentPendingIds=new Set(regularConferenceDocs.map(doc=>reviewPendingId('doc',doc.id)));
@@ -707,7 +704,7 @@ export const CancelamentoAdminTab: React.FC<CancelamentoAdminTabProps> = ({
     const conferenceData: AdminConferenceData = {
       resolvedPendingIds,
       reopenedPendingIds,
-      documents: conferenceDocs,
+      documents: conferenceDocs.map(doc=>doc.id===INSPECTION_PHOTO_DOCUMENT_ID?{...doc,name:INSPECTION_PHOTO_REVIEW_DOCUMENT.name}:doc),
       rules: conferenceRules.filter(rule => task.category !== 'Distrato Bilateral' || rule.ruleCategory !== 'vistoria'),
       clientBlocks,
       hasClientBlockChecked,
@@ -978,7 +975,7 @@ export const CancelamentoAdminTab: React.FC<CancelamentoAdminTabProps> = ({
                   Roteiro de Conferência Obrigatória do Processo
                 </h3>
                 <p className="text-xs text-slate-600 mt-0.5 max-w-3xl">
-                  Conferência em três etapas: <strong>1. Documentos com verificações individuais</strong>, <strong>2. Bloqueios</strong> e <strong>3. CAPYS (conferência final)</strong>. O antigo checklist do distrato foi descontinuado; a foto da vistoria deve constar nos anexos do processo.
+                  Conferência em três etapas: <strong>1. Documentos com verificações individuais</strong>, <strong>2. Bloqueios</strong> e <strong>3. CAPYS (conferência final)</strong>. O antigo checklist do distrato foi descontinuado; a foto da vistoria deve ser conferida no sistema de origem, sem necessidade de anexo no FLOWTASK.
                 </p>
               </div>
 
@@ -1108,8 +1105,7 @@ export const CancelamentoAdminTab: React.FC<CancelamentoAdminTabProps> = ({
                   {regularConferenceDocs.map((doc, idx) => {
                     const isChecked = isDocumentConforme(doc);
                     const isNotApp = doc.id!==INSPECTION_PHOTO_DOCUMENT_ID&&doc.notApplicable;
-                    const isResolvedViaPendings=isResolvedInPendings('doc',doc.id)&&
-                      (doc.id!==INSPECTION_PHOTO_DOCUMENT_ID||Boolean(registeredInspectionPhoto));
+                    const isResolvedViaPendings=isResolvedInPendings('doc',doc.id);
                     const relatedRules=reviewRulesForDocument(doc.id,conferenceRules);
                     return (
                       <div
@@ -1130,8 +1126,7 @@ export const CancelamentoAdminTab: React.FC<CancelamentoAdminTabProps> = ({
                                 isChecked?'ft-review-state-text--complete font-bold':
                                 'ft-review-state-text--pending'
                               }`}
-                              onClick={() => (!isNotApp || doc.id==='doc-10') &&
-                                (doc.id!==INSPECTION_PHOTO_DOCUMENT_ID||Boolean(registeredInspectionPhoto))&&handleToggleDoc(doc.id)}
+                              onClick={() => (!isNotApp || doc.id==='doc-10') && handleToggleDoc(doc.id)}
                             >
                               <span className="font-mono text-[10px] text-slate-400 mr-1.5">
                                 #{idx + 1}
@@ -1164,25 +1159,10 @@ export const CancelamentoAdminTab: React.FC<CancelamentoAdminTabProps> = ({
                           {isResolvedViaPendings&&canEdit&&<button type="button" onClick={()=>reopenFromReview('doc',doc.id)}
                             className="mt-2 text-[11px] font-semibold text-indigo-700 hover:underline">Reabrir pendência</button>}
                           {doc.id===INSPECTION_PHOTO_DOCUMENT_ID&&(
-                            <p className={`mt-2 rounded px-2 py-1.5 text-[11px] font-semibold ${registeredInspectionPhoto?'border border-emerald-600/40 bg-emerald-50 text-emerald-900':'border border-rose-400/40 bg-rose-50 text-rose-900'}`}>
-                              {registeredInspectionPhoto
-                                ?`Anexo identificado em Documentos: ${registeredInspectionPhoto.name}. Confira o conteúdo antes de confirmar.`
-                                :'Nenhuma foto da vistoria identificada entre os arquivos anexados na aba Documentos. A data e o indicador de vistoria não substituem o anexo.'}
+                            <p className="mt-2 text-[11px] text-slate-200">
+                              Confira a foto no sistema de origem. Não é necessário anexá-la ao FLOWTASK. A marcação registra sua conferência manual.
                             </p>
                           )}
-                          {doc.id===INSPECTION_PHOTO_DOCUMENT_ID&&<div className="mt-2 space-y-1">
-                            <label className="block text-xs font-semibold">Identificar manualmente a foto da vistoria
-                              <select aria-label="Selecionar anexo da foto da vistoria" className="mt-1 block w-full rounded border p-2" disabled={!canEdit||!task.documents?.length} value={doc.evidenceDocumentId||''} onChange={e=>{
-                                const evidenceDocumentId=e.target.value;
-                                clearPendingResolution('doc',doc.id);
-                                setConferenceDocs(prev=>prev.map(d=>d.id===doc.id?{...d,evidenceDocumentId,checked:false}:d));
-                              }}>
-                                <option value="">Identificação automática</option>
-                                {(task.documents||[]).map(file=><option key={file.id} value={file.id}>{file.name}</option>)}
-                              </select>
-                            </label>
-                            <p className="text-[11px]">Selecione somente o anexo que contém a foto efetivamente conferida. Depois marque a caixa para confirmar.</p>
-                          </div>}
                           {doc.applicableCondition && (
                             <p className="mt-1.5 text-[10px] text-amber-700 bg-amber-50 px-2 py-0.5 rounded border border-amber-200/60 font-medium">
                               Condição: {doc.applicableCondition}
@@ -1200,8 +1180,7 @@ export const CancelamentoAdminTab: React.FC<CancelamentoAdminTabProps> = ({
                                   type="checkbox"
                                   aria-label={`Confirmar conferência do documento ${doc.name}`}
                                   checked={isChecked}
-                                  disabled={!canEdit || (isNotApp && doc.id!=='doc-10') ||
-                                    (doc.id===INSPECTION_PHOTO_DOCUMENT_ID&&!registeredInspectionPhoto)}
+                                  disabled={!canEdit || (isNotApp && doc.id!=='doc-10')}
                                   onChange={()=>handleToggleDoc(doc.id)}
                                   className="mt-0.5 h-4 w-4 shrink-0 rounded border-slate-300 accent-emerald-500 disabled:opacity-40"
                                 />
@@ -1210,7 +1189,7 @@ export const CancelamentoAdminTab: React.FC<CancelamentoAdminTabProps> = ({
                                     ?'ft-review-state-text--complete':'ft-review-state-text--pending'
                                 }`}>
                                   {doc.id===INSPECTION_PHOTO_DOCUMENT_ID
-                                    ?'Confirme após localizar e conferir a foto anexada na aba Documentos'
+                                    ?'Confirme após localizar e conferir a foto da vistoria no sistema de origem'
                                     :'Documento recebido, identificado e conferido'}
                                 </span>
                               </label>
@@ -2388,7 +2367,7 @@ export const CancelamentoAdminTab: React.FC<CancelamentoAdminTabProps> = ({
                 conferenceData: {
                   resolvedPendingIds,
                   reopenedPendingIds,
-                  documents: conferenceDocs,
+                  documents: conferenceDocs.map(doc=>doc.id===INSPECTION_PHOTO_DOCUMENT_ID?{...doc,name:INSPECTION_PHOTO_REVIEW_DOCUMENT.name}:doc),
                   rules: conferenceRules.filter(rule => task.category !== 'Distrato Bilateral' || rule.ruleCategory !== 'vistoria'),
                   clientBlocks,
                   hasClientBlockChecked,
