@@ -2409,7 +2409,7 @@ export const ProcessDetailModal: React.FC<ProcessDetailModalProps> = ({
             </div>
           )}
 
-          {(visibleTab === 'resumo'||activeTab === 'pagamento')&&<ConfirmedMaintenancePanel task={task} onEdit={()=>setActiveTab('maintenance')}/>}
+          {(visibleTab === 'resumo'||activeTab === 'pagamento')&&<ConfirmedMaintenancePanel key={task.id} task={task} onEdit={()=>setActiveTab('maintenance')} actor={currentUser.name} onSave={activeTab==='pagamento'&&canEditAdmin?records=>onUpdateTask({...task,maintenancePayments:records,auditLogs:[recordAudit('Registro de pagamento de parcela alterado',JSON.stringify(task.maintenancePayments||[]),JSON.stringify(records)),...task.auditLogs]}):undefined}/>}
           {activeTab === 'pagamento' && (
             <div className="space-y-6">
               {task.payment ? (
