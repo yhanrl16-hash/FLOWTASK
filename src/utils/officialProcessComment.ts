@@ -234,19 +234,24 @@ export function synchronizeAdministrativeCommentFinancials(task:ProcessTask,text
  return oldLines.join('\n').trimEnd();
 }
 
-/** Agrupar somente parcelas iguais e com vencimentos mensais efetivamente cadastrados. */
-function judicialRowsText(rows:InstallmentSimulation[],count:number,regular:number|undefined,due:string|undefined){
- if(rows.length>1&&rows.length===count&&rows.every((r,i)=>{
-  const first=rows[0];
-  const match=/^(\d{4})-(\d{2})-(\d{2})$/.exec(first.dueDate||'');
-  if(!match)return false;
-  const month=Number(match[1])*12+Number(match[2])-1+i;
-  const expected=`${Math.floor(month/12)}-${String(month%12+1).padStart(2,'0')}-${match[3]}`;
-  return r.number===i+1&&Math.round(r.amount*100)===Math.round(first.amount*100)&&r.dueDate===expected;
- })){
-  return `${count} PARCELAS DE ${money(rows[0].amount)}, COM VENCIMENTO EM ${dateBR(rows[0].dueDate)} E AS DEMAIS PARCELAS NO MESMO DIA DOS MESES SUBSEQUENTES.`;
+/** Agrupa apenas valores iguais com vencimentos mensais consecutivos reais. */
+function judicialRowsText(rows:InstallmentSimulation[],count:number,regular:number|undefined,due:string|undefined,numbered=false){
+ if(!rows.length)return rowsText(rows,count,regular,due);
+ const sorted=[...rows].sort((a,b)=>a.dueDate.localeCompare(b.dueDate)||a.number-b.number);
+ const monthIndex=(date:string)=>{const m=/^(\d{4})-(\d{2})-(\d{2})$/.exec(date);return m?Number(m[1])*12+Number(m[2])-1:NaN;};
+ const groups:InstallmentSimulation[][]=[];
+ for(const row of sorted){
+  const group=groups.find(g=>Math.round(g[0].amount*100)===Math.round(row.amount*100)&&
+   Boolean(g[0].dueDate&&row.dueDate)&&row.dueDate.slice(8)===g[0].dueDate.slice(8)&&
+   monthIndex(row.dueDate)===monthIndex(g[0].dueDate)+g.length);
+  if(group)group.push(row);else groups.push([row]);
  }
- return rowsText(rows,count,regular,due);
+ return groups.map(g=>{
+  const first=g[0];
+  const prefix=g.length>1?String(g.length).padStart(2,'0')+' PARCELAS':numbered?'PARCELA '+first.number:'01 PARCELA';
+  return prefix+' DE '+money(first.amount)+(first.dueDate?', COM VENCIMENTO EM '+dateBR(first.dueDate):', COM VENCIMENTO NÃO INFORMADO')+
+   (g.length>1?' E AS DEMAIS PARCELAS NO MESMO DIA DOS MESES SUBSEQUENTES':'');
+ }).join(';\n\n')+'.';
 }
 export function generateOfficialJudicialComment(task:ProcessTask):string {
  const a=task.agreementData;
@@ -254,37 +259,37 @@ export function generateOfficialJudicialComment(task:ProcessTask):string {
  if(!a)return lines.join('\n\n');
  const gross=amount(a.agreementAmount)?a.agreementAmount:undefined;
  const withheld=positive(a.iptuWithheldAmount)?a.iptuWithheldAmount:undefined;
+ const legalFees=positive(a.lawyerFeesAmount)?a.lawyerFeesAmount:undefined;
  const net=amount(a.netAmountToReceive)?a.netAmountToReceive:
-  amount(gross)?Math.max(0,Math.round((gross-(withheld||0))*100)/100):undefined;
- const grossText=amount(gross)?`O CLIENTE POSSUI ${money(gross)} A SEREM RESTITUIDOS.`:'';
- const retention=withheld?`DESSE MONTANTE, FOI RETIDO O VALOR DE ${money(withheld)}${a.iptuPeriod?`, REFERENTE AO IPTU DE ${upper(a.iptuPeriod)}`:''}, JA QUITADO PELA EMPRESA.`:'';
- if(grossText||retention)lines.push([grossText,retention].filter(Boolean).join(' '));
+  amount(gross)?Math.max(0,Math.round((gross-(withheld||0)-(a.lawyerFeesIncludedInAgreement?(legalFees||0):0))*100)/100):undefined;
+ const grossText=amount(gross)?(a.lawyerFeesIncludedInAgreement&&legalFees?`O VALOR TOTAL DO ACORDO É DE ${money(gross)}.`:`O CLIENTE POSSUI ${money(gross)} A SEREM RESTITUIDOS.`):'VALOR DO ACORDO NÃO INFORMADO.';
+ const retention=withheld?`DESSE MONTANTE, FOI RETIDO O VALOR DE ${money(withheld)}${a.iptuPeriod?`, REFERENTE AO IPTU DE ${upper(a.iptuPeriod)}`:''}, JA QUITADO PELA EMPRESA.`:'DESSE MONTANTE, NÃO HOUVE RETENÇÃO DE IPTU.';
+ lines.push(grossText+' '+retention);
+ if(a.lawyerFeesIncludedInAgreement&&legalFees)lines.push(`DO MONTANTE DO ACORDO, ${money(legalFees)} DESTINAM-SE A HONORÁRIOS ADVOCATÍCIOS.`);
  const applicant=validRows(a.applicantInstallments);
- const count=a.installmentsCount||applicant.length;
- const installment=judicialRowsText(applicant,count,a.installmentAmount,a.firstDueDate);
+ const count=applicant.length||a.installmentsCount||0;
+ const installment=judicialRowsText(applicant,count,a.installmentAmount,a.firstDueDate,true);
  if(amount(net)){
-  const netText=`DESSA FORMA, O VALOR LIQUIDO A SER DEVOLVIDO AO CLIENTE E DE ${money(net)}`;
+  const netText=`DESSA FORMA, O VALOR LÍQUIDO A SER DEVOLVIDO AO CLIENTE É DE ${money(net)}`;
   lines.push(installment&&net>0&&count>0?`${netText}, A SER PAGO EM ${String(count).padStart(2,'0')} ${count===1?'PARCELA':'PARCELAS'}, SENDO:`:`${netText}.`);
   if(installment&&net>0&&count>0)lines.push(installment);
- }
- const legalFees=positive(a.lawyerFeesAmount)?a.lawyerFeesAmount:undefined;
+ }else lines.push('VALOR LÍQUIDO A SER DEVOLVIDO AO CLIENTE NÃO INFORMADO.');
  if(legalFees){
-  lines.push('PARA ESSE DISTRATO HAVERA PAGAMENTO DE HONORARIOS ADVOCATICIOS, SENDO:');
   const lawyer=validRows(a.lawyerInstallments);
-  const lawyerCount=a.lawyerInstallmentsCount||lawyer.length;
-  const feeText=judicialRowsText(lawyer,lawyerCount,a.lawyerInstallmentAmount||
-    (lawyerCount===1?legalFees:undefined),a.lawyerFirstDueDate);
-  if(feeText)lines.push(feeText);
-  else lines.push(`HONORARIOS: ${money(legalFees)}.`);
- }
+  const lawyerCount=lawyer.length||a.lawyerInstallmentsCount||0;
+  lines.push('PARA ESSE DISTRATO HAVERA PAGAMENTO DE HONORARIOS ADVOCATICIOS'+(lawyerCount>0?`, A SER PAGO EM ${String(lawyerCount).padStart(2,'0')} ${lawyerCount===1?'PARCELA':'PARCELAS'}, SENDO:`:'.'));
+  const feeText=judicialRowsText(lawyer,lawyerCount,a.lawyerInstallmentAmount||(lawyerCount===1?legalFees:undefined),a.lawyerFirstDueDate,true);
+  if(feeText)lines.push(feeText);else lines.push(`HONORARIOS: ${money(legalFees)}.`);
+ }else lines.push('PARA ESSE DISTRATO NÃO HAVERÁ PAGAMENTO DE HONORÁRIOS ADVOCATÍCIOS.');
  const quadra=cleanPart(task.quadra,'QUADRA|QD\\.?');
  const lote=cleanPart(task.lote,'LOTE|LT\\.?');
- const lot=upper(task.loteamento||task.enterprise).replace(/^LOTEAMENTO\s+/,'');
- const identification=[upper(task.clientId)&&`ID DO CLIENTE: ${upper(task.clientId)}`,upper(task.clientName),
-  [quadra&&`QUADRA ${quadra}`,lote&&`LOTE ${lote}`].filter(Boolean).join(' '),
-  task.loteamento&&upper(task.enterprise)!==upper(task.loteamento)?upper(task.enterprise):'',
-  lot&&`LOTEAMENTO ${lot}`].filter(Boolean).join(' - ');
- for(const item of [construction(task),iptuPayment(task),addReason(task),identification&&identification+'.'])if(item)lines.push(item);
+ const identification=[upper(task.clientId)&&`ID: ${upper(task.clientId)}`,upper(task.clientName),
+  [quadra&&`QD ${quadra}`,lote&&`LT ${lote}`].filter(Boolean).join(' '),
+  upper(task.companySpe||task.enterprise||task.loteamento)].filter(Boolean).join(' - ');
+ lines.push(construction(task)||'SITUAÇÃO DA CONSTRUÇÃO NÃO INFORMADA.');
+ lines.push(iptuPayment(task)||'PAGAMENTO DE IPTU NÃO INFORMADO.');
+ lines.push(addReason(task)||'MOTIVO DO CANCELAMENTO NÃO INFORMADO.');
+ if(identification)lines.push(identification+'.');
  return lines.join('\n\n');
 }
 export function generateOfficialBilateralComment(task:ProcessTask):string {
