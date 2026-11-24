@@ -138,3 +138,19 @@ assert.match(service,/preserveImportedCsvHistoryId:importedCsvHistoryId/,
  'Somente o identificador histórico inicial do CSV é preservado');
 assert.match(service,/runTransaction\(accessDb,async tx=>/);
 console.log('Histórico CSV concorrente e novo evento de etapa conciliados, sem apagar histórico ou SLA: OK.');
+
+ // Regressão para processos criados manualmente: recuperar a edição pendente
+ // sem alterar o histórico inicial confirmado e sem perder eventos novos.
+ const manualRecovery=reconcileProcessWorkflowEntries(
+ [previousManual],[editedManual,added],[{...previousManual,comment:'Servidor'},concurrent],
+ 'history',{preserveExistingHistoryOnRecovery:true});
+ assert.equal(manualRecovery.find(row=>row.id===anotherId)?.comment,'Servidor');
+ assert.ok(manualRecovery.some(row=>row.id===added.id));
+ assert.ok(manualRecovery.some(row=>row.id===concurrent.id));
+ assert.throws(()=>reconcileProcessWorkflowEntries([previousManual],[],[previousManual],
+ 'history',{preserveExistingHistoryOnRecovery:true}),ProcessFieldConflictError);
+ assert.throws(()=>reconcileProcessWorkflowEntries([previousManual],[previousManual,added],
+ [previousManual,{...added,comment:'Colisão'}],'history',{preserveExistingHistoryOnRecovery:true}),ProcessFieldConflictError);
+ const reordered:History={newStageName:prior.newStageName,user:prior.user,timestamp:prior.timestamp,id:prior.id,comment:prior.comment};
+ assert.deepEqual(reconcileProcessWorkflowEntries([prior],[reordered],[prior],'history'),[prior]);
+ assert.match(service,/preserveExistingHistoryOnRecovery=Boolean\(options\.recoverBeforeStageChange&&!stageChanged&&baseline&&baseline\.id===current\.id&&baseline\.currentStageId===current\.currentStageId\)/);
