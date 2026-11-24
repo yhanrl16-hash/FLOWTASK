@@ -106,11 +106,18 @@ assert.equal(getReviewRequirements(task([], 'Distrato Bilateral'),conference)
 
 const form=readFileSync('src/components/CancelamentoAdminTab.tsx','utf8');
 const modal=readFileSync('src/components/ProcessDetailModal.tsx','utf8');
-assert.match(form,/registeredInspectionPhoto=findRegisteredInspectionPhoto\(task\)/);
+assert.match(form,/registeredInspectionPhoto=findRegisteredInspectionPhoto\(task,inspectionEvidenceId\)/);
 assert.match(form,/id===INSPECTION_PHOTO_DOCUMENT_ID&&!registeredInspectionPhoto/,
  'Marcação não deve ser possível sem arquivo');
 assert.match(form,/doc\.id!==INSPECTION_PHOTO_DOCUMENT_ID&&\(/,
  'Não oferecer dispensa manual da foto obrigatória');
-assert.match(modal,/pendingId===INSPECTION_PHOTO_REQUIREMENT_ID&&status==='concluida'&&\s*!findRegisteredInspectionPhoto\(task\)/,
+assert.match(modal,/pendingId===INSPECTION_PHOTO_REQUIREMENT_ID&&status==='concluida'&&\s*!findRegisteredInspectionPhoto\(task,task\.adminCancellationData/,
  'A aba Pendências também impede conclusão sem arquivo');
 console.log('Revisão: foto realmente anexada, ausência de falsa evidência e checklist legado descontinuado OK.');
+
+const generic=document('IMG_20261124.jpg');
+const selected={...photoReview,evidenceDocumentId:generic.id};
+assert.equal(inspectionPhotoReviewSatisfied(task([generic]),selected),true);
+assert.equal(inspectionPhotoReviewSatisfied(task([]),selected),false);
+assert.equal(inspectionPhotoReviewSatisfied(task([generic]),{...selected,checked:false}),false);
+assert.equal(getReviewRequirements(task([generic]),{...conference,documents:[selected]}).find(r=>r.id===INSPECTION_PHOTO_REQUIREMENT_ID)?.done,true);
