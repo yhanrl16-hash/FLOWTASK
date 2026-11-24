@@ -1,3 +1,4 @@
+import {validateConfirmedGroup} from './confirmedMaintenanceGroups';
 import type {AdministrativeCancellationData,DistratoScreenData,SettlementAgreementData,InstallmentMaintenanceData,ProcessTask} from '../types';
 import {simulateInstallmentMaintenance} from './installmentMaintenance';
 import {resolvePaymentAllocations,updatePaymentAllocation} from './paymentAllocations';
@@ -118,7 +119,7 @@ export function synchronizeMaintenanceToAdmin(task:ProcessTask,data:InstallmentM
  if(data.groupsOnly){
   const groups=data.groups||[];
   if(new Set(groups.map(g=>g.id)).size!==groups.length)throw Error('Identificadores de simulação duplicados.');
-  for(const g of groups){const s=g.simulation;const v=simulateInstallmentMaintenance(s.totalAmount,s.count,s.fixedCents);if(!g.title.trim()||!g.recipient.trim()||!g.purpose.trim()||s.rows.length!==v.rows.length||s.rows.some((r,i)=>r.number!==v.rows[i].number||r.amountCents!==v.rows[i].amountCents||r.isFixed!==v.rows[i].isFixed))throw Error('Grupo de manutenção inválido.');}
+  for(const g of groups){validateConfirmedGroup(g);const s=g.simulation;const v=simulateInstallmentMaintenance(s.totalAmount,s.count,s.fixedCents);if(!g.title.trim()||!g.recipient.trim()||!g.purpose.trim()||s.rows.length!==v.rows.length||s.rows.some((r,i)=>r.number!==v.rows[i].number||r.amountCents!==v.rows[i].amountCents||r.isFixed!==v.rows[i].isFixed))throw Error('Grupo de manutenção inválido.');}
   return {...task,installmentMaintenanceGroups:groups};
  }
  const valid=simulateInstallmentMaintenance(data.totalAmount,data.count,data.fixedCents);
