@@ -1,4 +1,7 @@
 import React, { useState } from 'react';
+import {calculateMoneyExpression} from '../utils/moneyFieldTools';
+import {parseBRL} from '../utils/commentInstallments';
+
 import {
   DollarSign,
   PieChart,
@@ -16,6 +19,32 @@ import { calculateDistratoTotals, formatBRL } from '../utils/processCalculations
 import {AdditionalRetentionFields} from './AdditionalRetentionFields';
 import {totalRetentionPercent} from '../utils/retentionBreakdown';
 import type {RetentionEntry} from '../utils/retentionBreakdown';
+
+/** Calculadora local: só altera o campo após confirmação explícita. */
+function DistratoMoneyField({label,value,onChange,disabled,max,className}:{label:string;value:number;onChange:(v:number)=>void;disabled:boolean;max?:number;className?:string}){
+ const [open,setOpen]=useState(false);
+ const [expression,setExpression]=useState('');
+ const [error,setError]=useState('');
+ const apply=()=>{
+  if(disabled)return;
+  try{
+   const result=parseBRL(calculateMoneyExpression(expression));
+   if(result===null||result<0||(max!==undefined&&result>max))throw Error('Resultado fora do limite permitido para este campo.');
+   onChange(result);setOpen(false);setError('');
+  }catch(e){setError(e instanceof Error?e.message:'Confira a operação.');}
+ };
+ return <div className="min-w-0 space-y-1">
+  <div className="flex items-stretch gap-1">
+   <input aria-label={label} type="number" min="0" max={max} step="0.01" disabled={disabled} value={value} onChange={e=>onChange(Math.max(0,Number(e.target.value)||0))} className={className||'min-w-0 w-full rounded-lg border border-slate-300 p-2 text-sm'}/>
+   <button type="button" disabled={disabled} aria-label={'Abrir calculadora de '+label} title={'Calcular '+label} aria-expanded={open&&!disabled} onClick={()=>{setOpen(v=>!v);setExpression(value.toLocaleString('pt-BR',{useGrouping:false,maximumFractionDigits:2}));setError('');}} className="shrink-0 rounded-lg border border-cyan-500/60 px-2 text-cyan-600 hover:bg-cyan-500/10 disabled:opacity-50"><Calculator size={16}/></button>
+  </div>
+  {open&&!disabled&&<div className="space-y-2 rounded-lg border border-cyan-500/40 p-2 text-xs">
+   <input aria-label={'Operação de '+label} autoFocus value={expression} onChange={e=>setExpression(e.target.value)} onKeyDown={e=>{if(e.key==='Enter'){e.preventDefault();apply();}else if(e.key==='Escape'){e.preventDefault();setOpen(false);}}} placeholder="Ex.: (100,50 + 20) / 2" className="w-full rounded border p-2"/>
+   {error&&<p role="alert" className="text-rose-500">{error}</p>}
+   <div className="flex flex-wrap gap-2"><button type="button" onClick={apply} className="rounded bg-emerald-700 px-2 py-1 text-white">Aplicar resultado</button><button type="button" onClick={()=>setOpen(false)} className="rounded border px-2 py-1">Cancelar</button></div>
+  </div>}
+ </div>;
+}
 
 interface DistratoScreenTabProps {
   task: ProcessTask;
@@ -272,14 +301,7 @@ export const DistratoScreenTab: React.FC<DistratoScreenTabProps> = ({
               <label className="block text-xs font-semibold text-slate-700 mb-1">
                 Valor Principal (R$) *
               </label>
-              <input
-                type="number"
-                step="0.01"
-                min="0"
-                value={principal}
-                onChange={(e) => setPrincipal(parseFloat(e.target.value) || 0)}
-                className="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg focus:ring-2 focus:ring-indigo-500 focus:outline-hidden"
-              />
+              <DistratoMoneyField label="Valor Principal" value={principal} onChange={setPrincipal} disabled={!canEdit}/> 
               <span className="text-[10px] text-slate-400">Total do montante base amortizado</span>
             </div>
 
@@ -287,14 +309,7 @@ export const DistratoScreenTab: React.FC<DistratoScreenTabProps> = ({
               <label className="block text-xs font-semibold text-slate-700 mb-1">
                 Juros Contratuais (R$)
               </label>
-              <input
-                type="number"
-                step="0.01"
-                min="0"
-                value={interest}
-                onChange={(e) => setInterest(parseFloat(e.target.value) || 0)}
-                className="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg focus:ring-2 focus:ring-indigo-500 focus:outline-hidden"
-              />
+              <DistratoMoneyField label="Juros Contratuais" value={interest} onChange={setInterest} disabled={!canEdit}/> 
               <span className="text-[10px] text-slate-400">Juros remuneratórios ou moratórios</span>
             </div>
 
@@ -302,14 +317,7 @@ export const DistratoScreenTab: React.FC<DistratoScreenTabProps> = ({
               <label className="block text-xs font-semibold text-slate-700 mb-1">
                 Correção Monetária (R$)
               </label>
-              <input
-                type="number"
-                step="0.01"
-                min="0"
-                value={correction}
-                onChange={(e) => setCorrection(parseFloat(e.target.value) || 0)}
-                className="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg focus:ring-2 focus:ring-indigo-500 focus:outline-hidden"
-              />
+              <DistratoMoneyField label="Correção Monetária" value={correction} onChange={setCorrection} disabled={!canEdit}/> 
               <span className="text-[10px] text-slate-400">Atualização por índices (IPCA/INCC)</span>
             </div>
 
@@ -317,14 +325,7 @@ export const DistratoScreenTab: React.FC<DistratoScreenTabProps> = ({
               <label className="block text-xs font-semibold text-slate-700 mb-1">
                 Acréscimos / Multas (R$)
               </label>
-              <input
-                type="number"
-                step="0.01"
-                min="0"
-                value={addition}
-                onChange={(e) => setAddition(parseFloat(e.target.value) || 0)}
-                className="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg focus:ring-2 focus:ring-indigo-500 focus:outline-hidden"
-              />
+              <DistratoMoneyField label="Acréscimos / Multas" value={addition} onChange={setAddition} disabled={!canEdit}/> 
               <span className="text-[10px] text-slate-400">Outros acréscimos recebidos</span>
             </div>
 
@@ -332,14 +333,7 @@ export const DistratoScreenTab: React.FC<DistratoScreenTabProps> = ({
               <label className="block text-xs font-semibold text-slate-700 mb-1">
                 Descontos Concedidos (R$)
               </label>
-              <input
-                type="number"
-                step="0.01"
-                min="0"
-                value={discount}
-                onChange={(e) => setDiscount(parseFloat(e.target.value) || 0)}
-                className="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg focus:ring-2 focus:ring-indigo-500 focus:outline-hidden"
-              />
+              <DistratoMoneyField label="Descontos Concedidos" value={discount} onChange={setDiscount} disabled={!canEdit}/> 
               <span className="text-[10px] text-slate-400">Descontos a subtrair do cálculo</span>
             </div>
 
@@ -347,14 +341,7 @@ export const DistratoScreenTab: React.FC<DistratoScreenTabProps> = ({
               <label className="block text-xs font-semibold text-slate-700 mb-1">
                 Cessão de Direito (R$)
               </label>
-              <input
-                type="number"
-                step="0.01"
-                min="0"
-                value={cession}
-                onChange={(e) => setCession(parseFloat(e.target.value) || 0)}
-                className="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg focus:ring-2 focus:ring-indigo-500 focus:outline-hidden"
-              />
+              <DistratoMoneyField label="Cessão de Direito" value={cession} onChange={setCession} disabled={!canEdit}/> 
               <span className="text-[10px] text-slate-400">Taxa de cessão ou transferência</span>
             </div>
           </div>
@@ -371,7 +358,7 @@ export const DistratoScreenTab: React.FC<DistratoScreenTabProps> = ({
             <select className="block w-full border rounded p-2" disabled={!canEdit} value={retentionMode} onChange={e=>setRetentionMode(e.target.value as 'percentage'|'fixed')}><option value="percentage">Percentual</option><option value="fixed">Valor fixo (R$)</option></select>
           </label>}
           {fixedMode?<label className="block text-xs font-semibold">Valor fixo da retenção (R$)
-            <input className="block w-full border rounded p-2" type="number" min="0" max={totals.totalPaidAmount} step="0.01" disabled={!canEdit} value={fixedRetention} onChange={e=>setFixedRetention(Number(e.target.value))}/>
+            <DistratoMoneyField label="Valor fixo da retenção" value={fixedRetention} onChange={setFixedRetention} disabled={!canEdit} max={totals.totalPaidAmount}/> 
             {fixedRetention>totals.totalPaidAmount&&<span role="alert">Valor superior ao total pago.</span>}
           </label>:<><div>
             <div className="flex items-center justify-between mb-1.5">
@@ -417,14 +404,10 @@ export const DistratoScreenTab: React.FC<DistratoScreenTabProps> = ({
           <AdditionalRetentionFields primary={retentionPct} entries={retentionEntries} onEntries={setRetentionEntries} totalPaid={totals.totalPaidAmount} disabled={!canEdit}/></>}
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <label id={'distrato-iptu-'+task.id} tabIndex={-1} className="scroll-mt-24 text-xs font-semibold text-slate-700">IPTU em aberto (R$)
-              <input type="number" min="0" step="0.01" value={outstandingIptu}
-                onChange={e => setOutstandingIptu(Math.max(0, Number(e.target.value) || 0))}
-                className="mt-1 w-full rounded-lg border border-slate-300 p-2" />
+              <DistratoMoneyField label="IPTU em aberto" value={outstandingIptu} onChange={setOutstandingIptu} disabled={!canEdit}/> 
             </label>
             <label id={'distrato-costs-'+task.id} tabIndex={-1} className="scroll-mt-24 text-xs font-semibold text-slate-700">Custas da venda em aberto (R$)
-              <input type="number" min="0" step="0.01" value={outstandingSaleCosts}
-                onChange={e => setOutstandingSaleCosts(Math.max(0, Number(e.target.value) || 0))}
-                className="mt-1 w-full rounded-lg border border-slate-300 p-2" />
+              <DistratoMoneyField label="Custas da venda em aberto" value={outstandingSaleCosts} onChange={setOutstandingSaleCosts} disabled={!canEdit}/> 
             </label>
           </div>
           <div id={'distrato-balance-'+task.id} tabIndex={-1} className="scroll-mt-24 bg-slate-50 rounded-lg p-3 border border-slate-200 text-xs space-y-1.5">
