@@ -96,7 +96,6 @@ import {
   formatDateTime,
   formatDuration,
   formatCurrency,
-  isTaskClosed,
 } from '../utils/sla';
 import { DistratoScreenTab } from './DistratoScreenTab';
 import { AcordoJuridicoTab } from './AcordoJuridicoTab';
