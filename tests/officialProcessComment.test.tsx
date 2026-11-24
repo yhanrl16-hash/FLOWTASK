@@ -80,7 +80,7 @@ const judicial=generateOfficialProcessComment(agreement);
 for(const expected of [
  'AUTORIZADO CANCELAMENTO DESTE CONTRATO - CONFORME ACORDO JUDICIAL.',
  'R$ 10.762,19','R$ 3.063,04','IPTU DE 2012 A 2022','R$ 7.699,15',
- 'O PAGAMENTO SERA REALIZADO EM 4 PARCELAS','PARCELA 4 DE R$ 1.924,78 COM VENCIMENTO EM 15/01/2027',
+ 'A SER PAGO EM 04 PARCELAS','PARCELA 4 DE R$ 1.924,78 COM VENCIMENTO EM 15/01/2027',
  'HONORARIOS ADVOCATICIOS','R$ 769,91','LOTE SEM CONSTRUÇÃO.',
  'PARA ESSE DISTRATO NAO HAVERA PAGAMENTO DE IPTU.',
  'MOTIVO DO CANCELAMENTO RELATADO PELO CLIENTE: 69 - JR - DESISTENCIA DO LOTE.',
@@ -90,6 +90,9 @@ assert.ok(!judicial.includes('COMENTÁRIO PROC DE PAGAMENTO'),'The official judi
 assert.notEqual(judicial,generatePaymentComment(agreement));
 assert.equal(getGeneratedCommentsForTask(agreement).processComment,judicial);
 assert.equal(generateOfficialJudicialComment(agreement),judicial);
+const equalJudicial=generateOfficialJudicialComment({...agreement,agreementData:{...agreement.agreementData,applicantInstallments:agreement.agreementData.applicantInstallments!.map(row=>({...row,amount:1924.79}))}});
+assert.ok(equalJudicial.includes('4 PARCELAS DE R$ 1.924,79, COM VENCIMENTO EM 15/10/2026 E AS DEMAIS PARCELAS NO MESMO DIA DOS MESES SUBSEQUENTES.'));
+assert.ok(equalJudicial.includes('R$ 7.699,15'),'Não alterar o valor líquido cadastrado para ajustar centavos');
 assert.equal(judicial.match(/PROVISIONADO:/g),null);
 const rendered=renderToStaticMarkup(<ProcessStandardCommentCard task={agreement}/>);
 assert.ok(rendered.includes('Acordo Jurídico'),'Comentário exibe a categoria real do processo');
