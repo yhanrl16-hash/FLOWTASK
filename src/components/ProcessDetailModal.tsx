@@ -1,3 +1,4 @@
+import {ProcessNotesPanel} from './ProcessNotesPanel';
 import {taskNameWithSale} from '../utils/processIdentity';
 import {totalRetentionPercent} from '../utils/retentionBreakdown';
 import {ProcessCompletionButton} from './ProcessCompletionButton';
@@ -1506,10 +1507,11 @@ export const ProcessDetailModal: React.FC<ProcessDetailModalProps> = ({
           )}
 
           {activeTab === 'maintenance' && <InstallmentMaintenanceView key={task.id} tasks={[task]} initialProcessId={task.id} onSave={(id,data)=>{
+             if(!canEditAdmin)return false;
              const updated=synchronizeMaintenanceToAdmin(task,data);
              return onUpdateTask({...updated,auditLogs:[
-              recordAudit('Manutenção de parcelas salva e sincronizada',undefined,
-               updated.adminCancellationData?.maintenanceFinancialAllocation
+              recordAudit(data.groupsOnly?'Grupos de manutenção alterados':'Manutenção de parcelas salva e sincronizada',data.groupsOnly?JSON.stringify(task.installmentMaintenanceGroups||[]):undefined,
+               data.groupsOnly?JSON.stringify(data.groups||[]):updated.adminCancellationData?.maintenanceFinancialAllocation
                 ?'IPTU, custas e restituição planejados no Cancelamento ADM; divergências de origem permanecem auditáveis'
                 :'Simulação salva; sem identificação de duas parcelas fixadas de IPTU/custas'),
               ...task.auditLogs,
@@ -1695,6 +1697,7 @@ export const ProcessDetailModal: React.FC<ProcessDetailModalProps> = ({
             </div>
           )}
 
+          {activeTab === 'comentarios' && <ProcessNotesPanel key={task.id} task={task} author={currentUser.name} canEdit={canEditAdmin} onSave={notes=>onUpdateTask({...task,processNotes:notes,auditLogs:[recordAudit('Notas do processo alteradas',JSON.stringify(task.processNotes||[]),JSON.stringify(notes)),...task.auditLogs]})}/>}
           {activeTab === 'comentarios' && (
             <div className="space-y-4">
               <form onSubmit={handleAddComment} className="bg-white p-4 rounded-xl border border-slate-200 shadow-2xs space-y-3">
