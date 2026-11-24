@@ -507,7 +507,8 @@ export const CancelamentoAdminTab: React.FC<CancelamentoAdminTabProps> = ({
 
   // Somente anexo identificado em Documentos comprova a existência da foto.
   // Datas e o booleano hasInspectionPhoto NÃO comprovam upload.
-  const registeredInspectionPhoto=findRegisteredInspectionPhoto(task);
+  const inspectionEvidenceId=conferenceDocs.find(d=>d.id===INSPECTION_PHOTO_DOCUMENT_ID)?.evidenceDocumentId;
+  const registeredInspectionPhoto=findRegisteredInspectionPhoto(task,inspectionEvidenceId);
   const isDocumentConforme = (doc:AdminConferenceDocumentItem) =>
     doc.id===INSPECTION_PHOTO_DOCUMENT_ID?inspectionPhotoReviewSatisfied(task,doc):Boolean(doc.checked && !doc.notApplicable);
 
@@ -1162,6 +1163,19 @@ export const CancelamentoAdminTab: React.FC<CancelamentoAdminTabProps> = ({
                                 :'Nenhuma foto da vistoria identificada entre os arquivos anexados na aba Documentos. A data e o indicador de vistoria não substituem o anexo.'}
                             </p>
                           )}
+                          {doc.id===INSPECTION_PHOTO_DOCUMENT_ID&&<div className="mt-2 space-y-1">
+                            <label className="block text-xs font-semibold">Identificar manualmente a foto da vistoria
+                              <select aria-label="Selecionar anexo da foto da vistoria" className="mt-1 block w-full rounded border p-2" disabled={!canEdit||!task.documents?.length} value={doc.evidenceDocumentId||''} onChange={e=>{
+                                const evidenceDocumentId=e.target.value;
+                                clearPendingResolution('doc',doc.id);
+                                setConferenceDocs(prev=>prev.map(d=>d.id===doc.id?{...d,evidenceDocumentId,checked:false}:d));
+                              }}>
+                                <option value="">Identificação automática</option>
+                                {(task.documents||[]).map(file=><option key={file.id} value={file.id}>{file.name}</option>)}
+                              </select>
+                            </label>
+                            <p className="text-[11px]">Selecione somente o anexo que contém a foto efetivamente conferida. Depois marque a caixa para confirmar.</p>
+                          </div>}
                           {doc.applicableCondition && (
                             <p className="mt-1.5 text-[10px] text-amber-700 bg-amber-50 px-2 py-0.5 rounded border border-amber-200/60 font-medium">
                               Condição: {doc.applicableCondition}
