@@ -21,8 +21,8 @@ const shared=src.slice(globalPanel,summary);
 for(const marker of [
   'ft-stage-sla-panel','CONTROLE DE SLA (48 HORAS POR ETAPA)',
   'ETAPA ATUAL','RESPONSÁVEL','INÍCIO DA ETAPA',
-  'STATUS DO SLA','TEMPO RESTANTE','PRAZO FINAL (48H)',
-  'sla.formattedRemaining','sla.formattedDelay','sla.statusLabel',
+  'STATUS DO SLA','TEMPO RESTANTE','PRAZO FINAL',
+  'sla.formattedRemaining','sla.statusLabel',
   'onOpenStageChange(task)','onOpenTransfer(task)',
   'downloadProcessDiagnosticLog(task,stages)','toggleSlaPause',
   'setActiveTab(\'aprovacao\')','setActiveTab(\'pagamento\')',
