@@ -74,6 +74,12 @@ export async function saveSharedProcess(task:ProcessTask, existing=false, actor=
    }:null;
    const editingPayload=baseline?{
     ...payload.task,history:baseline.history,timers:baseline.timers,
+    // Uma transição de etapa não é edição de Revisão. Excluir o checklist
+    // da diferença local e manter a versão canônica dentro da transação.
+    ...(stageChanged?{adminCancellationData:payload.task.adminCancellationData||baseline.adminCancellationData?{
+      ...payload.task.adminCancellationData,
+      conferenceData:baseline.adminCancellationData?.conferenceData,
+    } as ProcessTask['adminCancellationData']:undefined}:{}),
    }:payload.task;
    const reconciled=baseline?reconcileProcessFields(baseline,editingPayload,current):payload.task;
    // Não tratar toda a lista de pendências como um só campo. Preservar inclusões,
@@ -103,6 +109,7 @@ export async function saveSharedProcess(task:ProcessTask, existing=false, actor=
    const auditLogs=[...(payload.task.auditLogs||[]),...(current.auditLogs||[])]
     .filter(row=>{if(seenAudits.has(row.id))return false;seenAudits.add(row.id);return true;});
    const mergedTask={...reconciled,...workflowEntries,...preserveCompletion,
+    ...(stageChanged&&reconciled.adminCancellationData?{adminCancellationData:{...reconciled.adminCancellationData,conferenceData:current.adminCancellationData?.conferenceData}}:{}),
     ...(pendingEntries!==undefined?{pendings:pendingEntries}:{}),
     taskName:current.taskName,processNumber:current.processNumber,
     standardProcessNumber:current.standardProcessNumber,workflowParticipants:current.workflowParticipants,
