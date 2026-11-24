@@ -34,7 +34,7 @@ assert.equal(conference.count,2);
 assert.ok(notes.every(item=>item.systemGenerated===true));
 assert.ok(ready.content.startsWith('RESUMO DOS PROCESSOS AGUARDANDO APROVAÇÃO\n\n'));
 assert.ok(conference.content.startsWith('RESUMO DOS PROCESSOS EM CONFERÊNCIA — AGUARDANDO APROVAÇÃO\n\n'));
-assert.equal(ready.content,generateApprovalProcessesSummary(tasks.slice(0,2),[],new Date(),{includeForwardingPending:false,excludeRecorded:true}),
+assert.equal(ready.content,generateApprovalProcessesSummary(tasks.slice(0,2),[],new Date(),{includeForwardingPending:false,excludeRecorded:true,includePriorityEmoji:true}),
  'Nota de aprovação usa a fonte e numeração oficiais, sem pendência na nota');
 assert.ok(!ready.content.includes('PENDÊNCIA: INFORMAR DATA E HORA'),'Não exibir pendência de encaminhamento nas notas');
 assert.match(ready.content,/1\. PROCESSO DE DISTRATO UNILATERAL/);
@@ -93,6 +93,15 @@ const withCustom=[process('30','aprov-custom','Outra Etapa')];
 assert.equal(buildSystemApprovalNotes(withCustom,custom)[0].count,1,
  'O grupo de aprovação usa a classificação de navegação configurada');
 
+// Apenas a nota de processos prontos recebe emojis nos títulos agrupados.
+const levels=['urgente','alta','normal','baixa'] as const;
+const prioritized=levels.map((priorityOverride,i)=>process('emoji-'+i,'stage-5','Cliente '+i,{priorityOverride}));
+const emojiNotes=buildSystemApprovalNotes([...prioritized,...prioritized.map(t=>({...t,id:'conf-'+t.id,currentStageId:'stage-2'}))],INITIAL_STAGES);
+assert.deepEqual(emojiNotes[0].content.split('\n').filter(s=>s.includes('PRIORIDADE ')),
+ ['🔴 PRIORIDADE URGENTE','🟠 PRIORIDADE ALTA','🔵 PRIORIDADE NORMAL','🟢 PRIORIDADE BAIXA']);
+assert.deepEqual(emojiNotes[1].content.split('\n').filter(s=>s.includes('PRIORIDADE ')),
+ ['PRIORIDADE URGENTE','PRIORIDADE ALTA','PRIORIDADE NORMAL','PRIORIDADE BAIXA']);
+assert.equal((emojiNotes[0].content.match(/^\d+\. PROCESSO/gm)||[]).length,4);
 const locked=renderToStaticMarkup(<SystemApprovalNoteCard note={ready}/>);
 assert.match(locked,/Nota automática bloqueada: Processos prontos para aprovação/);
 assert.match(locked,/bloqueada para edição/);
