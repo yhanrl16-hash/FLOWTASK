@@ -482,6 +482,7 @@ export interface AdministrativeCancellationData {
 }
 
 export interface ProcessNote {id:string;category:string;title:string;content:string;priority:boolean;author:string;createdAt:string;updatedAt:string;}
+export interface MaintenancePaymentRecord {id:string;groupId:string;number:number;amountCents:number;dueDate:string;status:'pendente'|'programado'|'encaminhado'|'pago'|'cancelado';processNumber:string;plannedDate:string;paidDate:string;proof:string;updatedAt:string;updatedBy:string;}
 export interface InstallmentMaintenanceGroup {id:string;title:string;recipient:string;purpose:string;confirmed:boolean;firstDueDate:string;dueDates?:Record<number,string>;simulation:InstallmentMaintenanceData;}
 export interface InstallmentMaintenanceData {
   groups?: InstallmentMaintenanceGroup[];
@@ -517,6 +518,7 @@ export interface ProcessTask {
   clientBlocks?: string[];
   installmentMaintenance?: InstallmentMaintenanceData;
   installmentMaintenanceGroups?: InstallmentMaintenanceGroup[];
+  maintenancePayments?: MaintenancePaymentRecord[];
   processNotes?: ProcessNote[];
   customFieldLabels?: Record<string, string>;
   /** Colunas originais da aba Dados Cadastrais do Google Sheets. */
