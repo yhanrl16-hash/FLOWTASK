@@ -50,7 +50,11 @@ export const DistratoScreenTab: React.FC<DistratoScreenTabProps> = ({
   const [cession, setCession] = useState<number>(initial.assignmentOfRightsAmount || 0);
   const [retentionPct, setRetentionPct] = useState<number>(initial.retentionPercentage ?? 0);
   const [retentionEntries,setRetentionEntries]=useState<RetentionEntry[]>(initial.retentionEntries||[]);
-  const retentionTotalPct=totalRetentionPercent(retentionPct,retentionEntries);
+  const [retentionMode,setRetentionMode]=useState<'percentage'|'fixed'>(task.distratoData?.retentionMode||'percentage');
+  const [fixedRetention,setFixedRetention]=useState(task.distratoData?.fixedRetentionAmount??0);
+  const fixedMode=task.category==='Acordo Jurídico'&&retentionMode==='fixed';
+  const paidBase=Math.max(0,principal+interest+correction+addition-discount+cession);
+  const retentionTotalPct=fixedMode?(paidBase?Math.round(Math.min(fixedRetention,paidBase)/paidBase*10000)/100:0):totalRetentionPercent(retentionPct,retentionEntries);
   const updatePrimaryRetention=(percent:number)=>{
     if(Number.isFinite(totalRetentionPercent(percent,retentionEntries)))setRetentionPct(percent);
   };
@@ -69,12 +73,14 @@ export const DistratoScreenTab: React.FC<DistratoScreenTabProps> = ({
     assignmentOfRightsAmount: cession,
     retentionPercentage: retentionPct,
     retentionEntries,
+    ...(task.category==='Acordo Jurídico'?{retentionMode,fixedRetentionAmount:fixedRetention}:{}),
     outstandingIptuAmount: outstandingIptu,
     outstandingSaleCostsAmount: outstandingSaleCosts,
   });
 
   const handleSave = () => {
     if (!onUpdateDistrato) return;
+    if(fixedMode&&(!Number.isFinite(fixedRetention)||fixedRetention<0||fixedRetention>totals.totalPaidAmount)){window.alert('Retenção fixa deve estar entre zero e o total pago.');return;}
     const updated: DistratoScreenData = {
       paidPrincipalAmount: principal,
       contractInterestAmount: interest,
@@ -85,6 +91,7 @@ export const DistratoScreenTab: React.FC<DistratoScreenTabProps> = ({
       totalPaidAmount: totals.totalPaidAmount,
       retentionPercentage: retentionPct,
     retentionEntries,
+    ...(task.category==='Acordo Jurídico'?{retentionMode,fixedRetentionAmount:fixedRetention}:{}),
       outstandingIptuAmount: outstandingIptu,
       outstandingSaleCostsAmount: outstandingSaleCosts,
       outstandingDebtAmount: totals.outstandingDebtAmount,
@@ -184,7 +191,7 @@ export const DistratoScreenTab: React.FC<DistratoScreenTabProps> = ({
         <div className="bg-white rounded-xl border border-amber-200 p-4 shadow-xs bg-gradient-to-br from-amber-50/40 to-white">
           <div className="flex items-center justify-between mb-2">
             <span className="text-xs font-medium text-amber-800 uppercase tracking-wider">
-              Retenção ({retentionTotalPct}%)
+              Retenção ({fixedMode?'valor fixo':retentionTotalPct+'%'})
             </span>
             <div className="w-8 h-8 rounded-lg bg-amber-100 text-amber-700 flex items-center justify-center">
               <Percent className="w-4 h-4" />
@@ -194,7 +201,7 @@ export const DistratoScreenTab: React.FC<DistratoScreenTabProps> = ({
             {clickable(totals.calculatedRetentionAmount,'retenção','retention','- ')}
           </div>
           <p className="text-xs text-amber-700/80 mt-1">
-            Retenção de {retentionTotalPct}% aplicada sobre o total pago
+            {fixedMode?'Retenção por valor fixo informado':`Retenção de ${retentionTotalPct}% aplicada sobre o total pago`}
           </p>
         </div>
 
@@ -230,7 +237,7 @@ export const DistratoScreenTab: React.FC<DistratoScreenTabProps> = ({
         <div className="h-4 w-full bg-slate-100 rounded-full overflow-hidden flex shadow-inner">
           <div
             className="bg-emerald-500 transition-all duration-300 relative group"
-            style={{ width: `${Math.max(0, 100 - retentionPct)}%` }}
+            style={{ width: `${Math.max(0, 100 - retentionTotalPct)}%` }}
             title={`Restituição: ${formatBRL(totals.totalToReceive)}`}
           />
           <div
@@ -360,7 +367,13 @@ export const DistratoScreenTab: React.FC<DistratoScreenTabProps> = ({
             Parâmetros de Retenção Contratual
           </h4>
 
-          <div>
+          {task.category==='Acordo Jurídico'&&<label className="block text-xs font-semibold">Modalidade de retenção
+            <select className="block w-full border rounded p-2" disabled={!canEdit} value={retentionMode} onChange={e=>setRetentionMode(e.target.value as 'percentage'|'fixed')}><option value="percentage">Percentual</option><option value="fixed">Valor fixo (R$)</option></select>
+          </label>}
+          {fixedMode?<label className="block text-xs font-semibold">Valor fixo da retenção (R$)
+            <input className="block w-full border rounded p-2" type="number" min="0" max={totals.totalPaidAmount} step="0.01" disabled={!canEdit} value={fixedRetention} onChange={e=>setFixedRetention(Number(e.target.value))}/>
+            {fixedRetention>totals.totalPaidAmount&&<span role="alert">Valor superior ao total pago.</span>}
+          </label>:<><div>
             <div className="flex items-center justify-between mb-1.5">
               <label className="text-xs font-semibold text-slate-700">
                 Percentual de Retenção (X% do valor pago)
@@ -401,7 +414,7 @@ export const DistratoScreenTab: React.FC<DistratoScreenTabProps> = ({
             </div>
           </div>
 
-          <AdditionalRetentionFields primary={retentionPct} entries={retentionEntries} onEntries={setRetentionEntries} totalPaid={totals.totalPaidAmount} disabled={!canEdit}/>
+          <AdditionalRetentionFields primary={retentionPct} entries={retentionEntries} onEntries={setRetentionEntries} totalPaid={totals.totalPaidAmount} disabled={!canEdit}/></>}
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <label id={'distrato-iptu-'+task.id} tabIndex={-1} className="scroll-mt-24 text-xs font-semibold text-slate-700">IPTU em aberto (R$)
               <input type="number" min="0" step="0.01" value={outstandingIptu}
