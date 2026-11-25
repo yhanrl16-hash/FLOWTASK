@@ -1,3 +1,4 @@
+import {PaymentEntriesSummary} from './components/ProcessPaymentEntries';
 import {synchronizeMaintenanceToAdmin} from './utils/maintenanceAdminSynchronization';
 import {adminChangesConfirmed} from './utils/adminSaveConfirmation';
 import {appendStageTransitionComment} from './utils/stageTransitionComment';
@@ -1411,6 +1412,17 @@ export function App() {
   /** Apenas para salvamentos administrativos: aguarda o Firestore e confere o
    * resultado reconciliado em vez de interpretar atualização local como sucesso.
    */
+  const handleSavePaymentEntriesConfirmed=async(updatedTask:ProcessTask):Promise<boolean>=>{
+    if(!sharedReady||sharedError||!canEditProcess(currentUser)||pendingProcessWrites.current.has(updatedTask.id))return false;
+    const baseline=tasks.find(item=>item.id===updatedTask.id);
+    if(!baseline)return false;
+    try{
+      const committed=await saveSharedProcess(updatedTask,true,currentUser.name,baseline);
+      if(!committed)return false;
+      setTasks(previous=>previous.map(item=>item.id===committed.id?committed:item));
+      return JSON.stringify(committed.paymentEntries||[])===JSON.stringify(updatedTask.paymentEntries||[]);
+    }catch(error){console.error('Falha no salvamento de pagamentos',error);return false;}
+  };
   const handleUpdateAdminTaskConfirmed=(updatedTask:ProcessTask):Promise<boolean>=>{
     if(!sharedReady){
       window.alert('A conexão com os processos compartilhados ainda não está pronta. O rascunho administrativo foi preservado.');
@@ -1876,6 +1888,8 @@ export function App() {
           )}
 
           {currentView === 'payments' && (
+            <>
+            <PaymentEntriesSummary tasks={tasks} onOpen={task=>{setCommentRequestedTab('pagamento');setSelectedTask(task);}}/>
             <ProcessListView
               onForwardProcesses={canEditProcess(currentUser)?handleForwardProcesses:undefined}
               tasks={getProcessesInNavigationGroup(tasks,stages,'payments')}
@@ -1889,6 +1903,7 @@ export function App() {
               onDeleteTask={handleDeleteTask}
               title="Controle de Pagamento & Liquidação"
             />
+            </>
           )}
 
           {currentView === 'completed' && (
@@ -2020,6 +2035,7 @@ export function App() {
           onOpenStageChange={(task) => { if (authorizeProcessAction(currentUser, 'approve')) setTaskForStageChange(task); else window.alert('Sem permissão para alterar etapas.'); }}
           onOpenTransfer={(task) => { if (authorizeProcessAction(currentUser, 'transfer')) setTaskForTransfer(task); else window.alert('Sem permissão para transferir processos.'); }}
           onUpdateTask={handleUpdateTask}
+          onSavePaymentEntriesConfirmed={handleSavePaymentEntriesConfirmed}
           onSaveAdminTaskConfirmed={handleUpdateAdminTaskConfirmed}
           onSaveApprovalForwardingConfirmed={handleSaveApprovalForwardingConfirmed}
           canEditAdmin={canEditProcess(currentUser)}

@@ -497,7 +497,22 @@ export interface InstallmentMaintenanceData {
 
 export type RemittanceDestination='Arquivo Geral'|'Depto Financeiro'|'Arquivo & Financeiro';
 export interface ProcessRemittance {id:string;batchId:string;destination:RemittanceDestination;notes:string;sentAt:string;sentById:string;sentBy:string;}
+export interface ProcessPaymentEntry {
+  id:string;
+  parcel:string;
+  purpose:string;
+  amountCents:number;
+  plannedDate:string;
+  processNumber:string;
+  status:'programado'|'pago'|'cancelado';
+  paidDate:string;
+  proof:string;
+  updatedAt:string;
+  updatedBy:string;
+}
 export interface ProcessTask {
+  /** Registros explícitos de pagamentos; não são parcelas calculadas do distrato. */
+  paymentEntries?: ProcessPaymentEntry[];
   completionRegistration?:{registeredAt:string;registeredBy:string;registeredById:string;stageId:string};
   standardProcessNumber?: string;
   workflowParticipants?: import('../utils/workflowParticipants').ParticipantSelection;
