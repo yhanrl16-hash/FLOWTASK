@@ -10,6 +10,6 @@ createRoot(document.getElementById('root')!).render(<AppErrorBoundary><App /></A
 const stopContrastGuard=startGlobalContrastGuard();
 if(import.meta.hot)import.meta.hot.dispose(stopContrastGuard);
 
-import {startFaviconAnimation} from './utils/faviconAnimation';
-const stopFaviconAnimation = startFaviconAnimation();
-if (import.meta.hot) import.meta.hot.dispose(stopFaviconAnimation);
+import {syncBrandFavicon} from './utils/faviconAnimation';
+const stopBrandFavicon = syncBrandFavicon();
+if (import.meta.hot) import.meta.hot.dispose(stopBrandFavicon);
