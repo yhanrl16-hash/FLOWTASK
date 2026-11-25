@@ -97,7 +97,16 @@ export function CalendarView({ tasks, onOpenTask, slaWorkSchedule, canManageSlaS
   const removeInterval=(index:number)=>setScheduleDraft(prev=>({...prev,intervals:prev.intervals.filter((_,i)=>i!==index)}));
   const saveSchedule=async()=>{if(!scheduleDraft.workingDays.length||!scheduleDraft.intervals.length||scheduleDraft.intervals.some(v=>!v.start||!v.end||v.start>=v.end)||scheduleDraft.intervals.some((v,i)=>i>0&&v.start<scheduleDraft.intervals[i-1].end)){setScheduleMessage('Revise os dias e horários. Os intervalos não podem se sobrepor.');return;}if(!onSaveSlaWorkSchedule)return;setScheduleSaving(true);setScheduleMessage('');try{await onSaveSlaWorkSchedule(scheduleDraft);setScheduleMessage('Expediente salvo. Os SLAs foram recalculados automaticamente.');}catch(e){setScheduleMessage(e instanceof Error?e.message:'Não foi possível salvar o expediente.');}finally{setScheduleSaving(false);}};
 
-  const today = localDay(new Date());
+  const [today,setToday] = useState(() => localDay(new Date()));
+  React.useEffect(() => {
+    const refreshToday=()=>setToday(localDay(new Date()));
+    const timer=window.setInterval(refreshToday,60_000);
+    document.addEventListener('visibilitychange',refreshToday);
+    return ()=>{
+      window.clearInterval(timer);
+      document.removeEventListener('visibilitychange',refreshToday);
+    };
+  },[]);
   const [manualEvents,setManualEvents] = useState<PersonalCalendarEvent[]>(readManualEvents);
   const [googleEvents,setGoogleEvents] = useState<GoogleCalendarEntry[]>([]);
   const [editing,setEditing] = useState<string | null>(null);
@@ -180,9 +189,53 @@ export function CalendarView({ tasks, onOpenTask, slaWorkSchedule, canManageSlaS
       <button className="rounded-lg border border-slate-300 px-3 py-2 text-sm" onClick={()=>{const now = new Date();setMonth(now.getMonth());setYear(now.getFullYear());setSelected(null);}}>Hoje</button>
     </div>
     <section className="overflow-hidden rounded-xl border border-slate-200 bg-white" aria-label="Calendário mensal">
-      <div className="flex items-center justify-between border-b border-slate-200 p-4"><button aria-label="Mês anterior" className="rounded-lg p-2 hover:bg-slate-100" onClick={()=>changeMonth(-1)}><ChevronLeft/></button><h2 className="text-lg font-bold capitalize text-blue-950">{displayMonth}</h2><button aria-label="Próximo mês" className="rounded-lg p-2 hover:bg-slate-100" onClick={()=>changeMonth(1)}><ChevronRight/></button></div>
+      <div className="flex items-center justify-between border-b border-slate-200 p-4"><button aria-label="Mês anterior" className="rounded-lg p-2 hover:bg-slate-100" onClick={()=>changeMonth(-1)}><ChevronLeft/></button><div className="text-center">
+        <h2 className="text-lg font-bold capitalize text-blue-950">{displayMonth}</h2>
+        <button type="button" className="text-sm font-semibold text-blue-700 underline" onClick={()=>{
+          const now=new Date();
+          const currentDay=localDay(now);
+          setToday(currentDay);
+          setYear(now.getFullYear());
+          setMonth(now.getMonth());
+          setSelected(currentDay);
+        }}>Hoje</button>
+      </div><button aria-label="Próximo mês" className="rounded-lg p-2 hover:bg-slate-100" onClick={()=>changeMonth(1)}><ChevronRight/></button></div>
       <div className="ft-calendar-weekdays grid grid-cols-7 border-b bg-slate-50 text-center text-xs font-bold text-slate-600">{(weekStart === 'monday' ? ['Seg','Ter','Qua','Qui','Sex','Sáb','Dom'] : ['Dom','Seg','Ter','Qua','Qui','Sex','Sáb']).map(day=><div key={day} className={'p-2 '+(['Sáb','Dom'].includes(day)?'ft-calendar-weekend-heading bg-amber-100 text-amber-900':'')}>{day}</div>)}</div>
-      <div className="ft-calendar-grid grid grid-cols-7">{Array.from({length: Math.ceil((offset + lastDay)/7)*7}, (_,i) => {const day=i-offset+1;const date=prefix+String(day).padStart(2,'0');const events=visible.filter(event=>event.date===date);const manualCount=manualVisible.filter(event=>event.date===date).length+googleVisible.filter(event=>event.date===date).length;const weekend=day>=1&&day<=lastDay&&[0,6].includes(new Date(year,month,day).getDay());return day<1||day>lastDay?<div key={i} className="ft-calendar-outside min-h-20 border-b border-r bg-slate-50/70"/>:<button key={date} type="button" aria-label={dateLabel(date)+', '+(events.length+manualCount)+' compromissos'} aria-pressed={selected===date} onClick={()=>setSelected(selected===date?null:date)} className={'min-h-20 border-b border-r p-1.5 text-left align-top hover:bg-blue-50 focus-visible:outline focus-visible:outline-2 focus-visible:outline-blue-600 '+(selected===date?'ft-calendar-selected bg-blue-100':weekend?'ft-calendar-weekend bg-amber-50 border-amber-200':'')}><span className={'inline-flex h-7 w-7 items-center justify-center rounded-full text-sm '+(date===today?'bg-blue-700 text-white':'text-slate-800')}>{day}</span>{weekend&&<span className="block text-[10px] font-semibold text-amber-800">Fim de semana</span>}{(events.length+manualCount)>0&&<span className="mt-1 block rounded bg-indigo-100 px-1 py-0.5 text-center text-xs font-semibold text-indigo-800">{events.length+manualCount} evento(s)</span>}<span className="mt-1 flex flex-wrap gap-1" aria-hidden="true">{events.slice(0,5).map(e=><span key={e.id} className="h-2 w-2 rounded-full" style={{backgroundColor:safeEventColor(eventColors[e.id] || (e.kind==='pagamento'?'#16a34a':DEFAULT_EVENT_COLOR))}}/>)}{manualVisible.filter(e=>e.date===date).slice(0,5).map(e=><span key={e.id} className="h-2 w-2 rounded-full" style={{backgroundColor:safeEventColor(e.color)}}/>)}</span>{events.some(e=>!e.paid&&e.kind==='parcela'&&e.date<today)&&<span className="mt-1 block text-center text-[10px] font-bold text-rose-700">Vencidas</span>}</button>;})}</div>
+      <div className="ft-calendar-grid grid grid-cols-7">
+        {Array.from({length:Math.ceil((offset+lastDay)/7)*7},(_,i)=>{
+          const day=i-offset+1;
+          if(day<1||day>lastDay)return <div key={i} className="ft-calendar-outside min-h-20 border-b border-r bg-slate-50/70"/>;
+          const date=prefix+String(day).padStart(2,'0');
+          const events=visible.filter(event=>event.date===date);
+          const manual=manualVisible.filter(event=>event.date===date);
+          const googleCount=googleVisible.filter(event=>event.date===date).length;
+          const count=events.length+manual.length+googleCount;
+          const isToday=date===today;
+          const weekend=[0,6].includes(new Date(year,month,day).getDay());
+          const colors=[...new Set([
+            ...events.map(event=>safeEventColor(eventColors[event.id]||(event.kind==='pagamento'?'#16a34a':DEFAULT_EVENT_COLOR))),
+            ...manual.map(event=>safeEventColor(event.color)),
+            ...(googleCount?['#0d9488']:[]),
+          ])];
+          const bands=colors.map((color,index)=>
+            `${color}40 ${index/colors.length*100}% ${(index+1)/colors.length*100}%`);
+          return <button key={date} type="button" aria-current={isToday?'date':undefined}
+            aria-label={dateLabel(date)+(isToday?', hoje':'')+', '+count+' compromissos'}
+            aria-pressed={selected===date} onClick={()=>setSelected(selected===date?null:date)}
+            style={{
+              backgroundImage:bands.length?`linear-gradient(90deg, ${bands.length===1?colors[0]+'40, '+colors[0]+'40':bands.join(', ')})`:undefined,
+              boxShadow:isToday?'inset 0 0 0 2px #3b82f6':selected===date?'inset 0 0 0 2px #818cf8':undefined,
+            }}
+            className={'min-h-20 min-w-0 border-b border-r p-1.5 text-left align-top hover:bg-blue-50 focus-visible:outline focus-visible:outline-2 focus-visible:outline-blue-600 '+
+              (selected===date?'ft-calendar-selected bg-blue-100':weekend?'ft-calendar-weekend bg-amber-50 border-amber-200':'')}>
+            <span className={'inline-flex min-h-7 min-w-7 items-center justify-center rounded-md text-sm '+(isToday?'bg-blue-700 px-1 font-bold text-white':'text-slate-800')}>{day}</span>
+            {isToday&&<span className="ml-1 text-[10px] font-bold text-blue-700">Hoje</span>}
+            {weekend&&<span className="block text-[10px] font-semibold text-amber-800">Fim de semana</span>}
+            {count>0&&<span className="mt-1 block rounded px-1 py-0.5 text-center text-xs font-semibold text-slate-800">{count} evento(s)</span>}
+            {events.some(event=>!event.paid&&event.kind==='parcela'&&event.date<today)&&<span className="mt-1 block text-center text-[10px] font-bold text-rose-700">Vencidas</span>}
+          </button>;
+        })}
+      </div>
     </section>
     <section className="space-y-3"><div className="flex items-center justify-between"><h2 className="text-lg font-bold text-blue-950">{selected?'Eventos em '+dateLabel(selected):'Compromissos do mês'}</h2>{selected&&<button className="text-sm font-semibold text-blue-700 underline" onClick={()=>setSelected(null)}>Mostrar o mês inteiro</button>}</div>{shown.length===0&&manualShown.length===0&&googleShown.length===0?<p className="rounded-lg border border-dashed border-slate-300 p-6 text-sm text-slate-600">Nenhum compromisso com data cadastrada para este período e filtro.</p>:shown.map(event=><div key={event.id} className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-slate-200 bg-white p-4" style={{borderLeftWidth:5,borderLeftColor:safeEventColor(eventColors[event.id])}}><div><p className="text-xs font-semibold text-blue-700">{dateLabel(event.date)} · {event.kind==='parcela'?'Parcela':event.kind==='prazo'?'Prazo':'Pagamento'}</p><p className="font-semibold text-slate-900">{event.label}</p><p className="text-sm text-slate-600">{event.task.processNumber} · {event.task.clientName} · {event.task.taskName}</p>{event.amount!==undefined&&<p className="text-sm font-semibold text-slate-800">{money(event.amount)}</p>}{event.paid?<p className="text-xs font-semibold text-emerald-700">Pagamento confirmado</p>:event.kind==='parcela'&&event.date<today?<p className="text-xs font-semibold text-rose-700">Vencida · sem baixa confirmada</p>:null}</div><div className="flex flex-wrap items-center gap-2">{colorPicker(eventColors[event.id]||DEFAULT_EVENT_COLOR,c=>setCalendarColor(event.id,c),'Cor do evento')}<button className="rounded-lg bg-blue-700 px-4 py-2 text-sm font-semibold text-white hover:bg-blue-800" onClick={()=>onOpenTask(event.task)}>Abrir processo</button></div></div>)}</section>
     {googleShown.map(event=><article key={'google-'+event.id} className="rounded-lg border border-emerald-200 bg-emerald-50 p-4"><p className="text-xs font-semibold text-emerald-800">{dateLabel(event.date)} {event.time&&'· '+event.time} · Google Calendar (somente leitura)</p><h3 className="font-semibold text-slate-900">{event.title}</h3>{event.description&&<p className="whitespace-pre-wrap text-sm text-slate-700">{event.description}</p>}{event.url&&<a href={event.url} target="_blank" rel="noopener noreferrer" className="text-xs font-semibold text-blue-700 underline">Abrir no Google Calendar</a>}</article>)}
