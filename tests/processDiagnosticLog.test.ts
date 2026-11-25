@@ -47,7 +47,7 @@ assert.ok(!secure.includes('deveria ser omitido'),'Campos de credenciais não s�
 assert.match(secure,/CREDENCIAL OMITIDA/);
 const detail=readFileSync('src/components/ProcessDetailModal.tsx','utf8');
 assert.match(detail,/Baixar log de diagnóstico/);
-assert.match(detail,/downloadProcessDiagnosticLog\(task,stages\)/);
+assert.match(detail,/downloadProcessDiagnosticLog\(task,stages,/);
 console.log('Log completo: fontes, cálculos, relatório, zero, ausência, LGPD, sem mutação dos dados.');
 
 const amountsLog=buildProcessDiagnosticLog({

@@ -17,8 +17,8 @@ export const PROCESS_DIAGNOSTIC_TABS=[
  {id:'etapas',label:'Etapas, timers e histórico',source:'ProcessTask.history, timers, auditLogs e catálogo Stage'},
  {id:'comentarios',label:'Comentários',source:'ProcessTask.comments, generatedProcessComment e src/utils/officialProcessComment.ts'},
  {id:'pendencias',label:'Pendências',source:'ProcessTask.pendings e src/utils/reviewPendings.ts'},
- {id:'aprovacao',label:'Aprovação',source:'ProcessTask.approvals, approvalForwardedAt e src/utils/approvalForwarding.ts'},
- {id:'pagamento',label:'Pagamento',source:'ProcessTask.payment, paymentAllocations e src/utils/paymentAllocations.ts'},
+ {id:'aprovacao',label:'Aprovação',source:'ProcessTask.approvals, approvalForwardedAt e src/utils/approvalForwardingPending.ts'},
+ {id:'pagamento',label:'Pagamento',source:'ProcessTask.paymentEntries, paymentAllocations e src/components/ProcessPaymentEntries.tsx'},
  {id:'maintenance',label:'Manutenção de parcelas',source:'ProcessTask.installmentMaintenance e src/utils/installmentMaintenance.ts'},
 ] as const;
 export type ProcessDiagnosticTabId=typeof PROCESS_DIAGNOSTIC_TABS[number]['id'];
@@ -56,7 +56,11 @@ const statusCounts=(items:ReadonlyArray<{status?:string}>|undefined)=>
  (items||[]).reduce<Record<string,number>>((acc,item)=>{
   const status=(item.status||'não informado').slice(0,40);acc[status]=(acc[status]||0)+1;return acc;
  },{});
-const pickDate=(v:string|undefined)=>v||'[AUSENTE]';
+const pickDate=(value:string|undefined)=>{
+ if(!value)return '[AUSENTE]';
+ return /^\d{4}-\d{2}-\d{2}(?:T\d{2}:\d{2}:\d{2}(?:\.\d+)?Z)?$/.test(value)&&Number.isFinite(Date.parse(value))
+  ?value:'[DATA INVÁLIDA — CONTEÚDO OMITIDO]';
+};
 const checkPair=(label:string,left:number|undefined,right:number|undefined):string=>{
  const a=ct(left),b=ct(right);
  if(a===undefined||b===undefined)return absent(label+': fontes numéricas insuficientes; não comparar como zero');
@@ -115,6 +119,8 @@ export function buildProcessTabSections(
  const calc=district?calculateDistratoTotals(district):undefined;
  const admin=task.adminCancellationData;
  const alloc=resolvePaymentAllocations(task);
+ const entries=task.paymentEntries||[];
+ const invalidEntries=entries.filter(entry=>!Number.isSafeInteger(entry.amountCents)||entry.amountCents<0);
  const activeStage=stages.find(s=>s.id===task.currentStageId);
  const stageChecks=[
   activeStage?checked('Etapa atual corresponde ao catálogo carregado.'):absent('Etapa atual não localizada no catálogo fornecido; carregar etapas compartilhadas.'),
@@ -214,7 +220,23 @@ export function buildProcessTabSections(
   'Campo data de encaminhamento tem origem manual, nunca no prazo calculado pelo SLA.',
  ],checks:[task.approvalForwardedAt?checked('Existe data/hora explícita de encaminhamento.'):absent('Sem data/hora de encaminhamento registrada')]},
  {id:'pagamento' as const,rows:[
-  'Registros de pagamento: '+(task.payment?'SIM':'NÃO'),
+  'Registro legado de pagamento: '+(task.payment?'SIM':'NÃO'),
+  field('ProcessTask.paymentEntries.length',entries.length),
+  ...entries.flatMap((entry,index)=>{
+   const path='paymentEntries['+index+']';
+   const status=['programado','pago','cancelado'].includes(entry.status)?entry.status:'[INVÁLIDO]';
+   return [
+    field(path+'.amountCents',entry.amountCents),
+    field(path+'.status',status),
+    path+'.plannedDate = '+pickDate(entry.plannedDate),
+    path+'.paidDate = '+pickDate(entry.paidDate),
+    path+'.updatedAt = '+pickDate(entry.updatedAt),
+    field(path+'.sourceId presente',Boolean(entry.sourceId)),
+    field(path+'.processNumber presente',Boolean(entry.processNumber)),
+    field(path+'.proof presente',Boolean(entry.proof)),
+    field(path+'.notes presente',Boolean(entry.notes)),
+   ];
+  }),
   'Data prevista de pagamento: '+pickDate(task.paymentDate),
   'Referência de pagamento presente: '+Boolean(task.paymentProcessNumber),
   ...(['iptu','costs','provisioned'] as const).flatMap(key=>[
@@ -227,6 +249,7 @@ export function buildProcessTabSections(
    'Planejado versus alocação calculada: '+key,alloc[key]?.amount,
    i===2?summary.provisioned:summary.allocationRows[i]?.amount
   )),
+  ...(invalidEntries.length?[review(invalidEntries.length+' lançamento(s) com valor em centavos inválido.')]:[]),
   checked('Data prevista não confirma pagamento nem baixa contábil.') ]},
  {id:'maintenance' as const,rows:[
   'Quantidade informada: '+(task.installmentMaintenance?.count??'[AUSENTE]'),
