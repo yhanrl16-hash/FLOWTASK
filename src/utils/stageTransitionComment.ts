@@ -1,3 +1,4 @@
+import {stageRecordedContext} from './stageRecordedContext';
 import type {CommentItem,ProcessTask,Stage} from '../types';
 import {getAdministrativeRefund} from './refundDeductions';
 import {resolvePaymentAllocations} from './paymentAllocations';
@@ -125,7 +126,7 @@ export const APPROVAL_STAGE_COMMENT_TEMPLATE=[
  'CAMINHO: "{CAMINHO}"'
 ].join('\n');
 type StageCommentContext=Parameters<typeof stageApprovalTechnicalSuggestion>[0] &
- Partial<Pick<ProcessTask,'distratoData'|'adminCancellationData'|'agreementData'|'paymentAllocations'|'paymentDate'|'paymentProcessNumber'|'installmentMaintenance'>>;
+ Partial<Pick<ProcessTask,'distratoData'|'adminCancellationData'|'agreementData'|'paymentAllocations'|'paymentDate'|'paymentProcessNumber'|'installmentMaintenance'|'paymentEntries'|'maintenancePayments'|'payment'|'pendings'|'approvals'|'approvalForwardedAt'>>;
 export function renderStageCommentTemplate(
  template:string,
  stage:Pick<Stage,'name'>,
@@ -170,9 +171,9 @@ export function stageTransitionSuggestion(
  if(!stage?.name.trim())return '';
  // Campo ausente ou vazio mantém o comportamento padrão já aceito.
  const custom=stage.commentSuggestionTemplate?.trim();
- if(!custom&&isArchiveDestination(stage.name))return archiveStageComment(task);
+ if(!custom&&isArchiveDestination(stage.name))return [archiveStageComment(task),stageRecordedContext(stage,task)].filter(Boolean).join('\n\n');
  const template=custom||(isApprovalDestination(stage)?APPROVAL_STAGE_COMMENT_TEMPLATE:DEFAULT_STAGE_COMMENT_TEMPLATE);
- return renderStageCommentTemplate(template,stage,task)||stageTransitionCommentText(stage.name);
+ return [renderStageCommentTemplate(template,stage,task)||stageTransitionCommentText(stage.name),stageRecordedContext(stage,task)].filter(Boolean).join('\n\n');
 }
 
 export function automaticStageTransitionComment(
@@ -188,7 +189,7 @@ export function appendStageTransitionComment(
  task:Pick<ProcessTask,'comments'> & Partial<ProcessTask>,
  historyId:string,stageName:string,actor:{id:string;name:string;role:string},timestamp:string,content?:string,
 ):CommentItem[]{
- const suggestion=!content&&isArchiveDestination(stageName)?archiveStageComment(task):undefined;
+ const suggestion=!content?[isArchiveDestination(stageName)?archiveStageComment(task):stageTransitionCommentText(stageName),stageRecordedContext({name:stageName},task)].filter(Boolean).join('\n\n'):undefined;
  const automatic=automaticStageTransitionComment(historyId,stageName,actor,timestamp,content||suggestion);
  const previous=task.comments||[];
  return previous.some(entry=>entry.id===automatic.id)?previous:[automatic,...previous];
