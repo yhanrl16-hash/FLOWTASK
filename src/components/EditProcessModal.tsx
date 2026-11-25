@@ -12,7 +12,8 @@ import {AdditionalRetentionFields} from './AdditionalRetentionFields';
 import {totalRetentionPercent,validateRetentionBreakdown} from '../utils/retentionBreakdown';
 import type {RetentionEntry} from '../utils/retentionBreakdown';
 import {CompanyWorkFields} from './CompanyWorkFields';
-import {companyWorkMetadata} from '../services/companyWorks';
+import {companyWorkMetadata,lookupWorkCode} from '../services/companyWorks';
+import {companyCorrectionConflictsWithSale} from '../utils/companyWorkCorrection';
 import {invalidNewCompanyWorkLink} from '../utils/companyWorkAudit';
 import { CpfCnpjInput } from './CpfCnpjInput';
 import { loadClientBlockCatalog } from '../services/clientBlocks';
@@ -392,6 +393,11 @@ export const EditProcessModal: React.FC<EditProcessModalProps> = ({
     // Um processo antigo pode ter loteamento importado fora do catálogo:
     // preservá-lo não bloqueia a edição dos demais campos; alterações precisam
     // selecionar um loteamento padronizado ou previamente cadastrado.
+    if(lookupWorkCode(enterprise)!==lookupWorkCode(task.enterprise)&&
+      companyCorrectionConflictsWithSale(task.customFields||{},enterprise)){
+      setError('A obra identificada pelo loteamento diverge da chave de venda registrada. Confira a origem da venda antes de alterar a obra.');
+      return;
+    }
     const companyError=invalidNewCompanyWorkLink({enterprise,companySpe,loteamento},task);
     if(companyError){setError(companyError);return;}
     if (loteamentoKey(loteamento) !== loteamentoKey(task.loteamento || '') && !isConfiguredLoteamento(loteamento)) {

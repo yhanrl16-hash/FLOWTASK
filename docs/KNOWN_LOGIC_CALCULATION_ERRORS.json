@@ -379,6 +379,24 @@
       ],
       "relatedPRs": [],
       "safety": "Nenhum salvamento direto em processo real, sem ignorar conflitos de outros IDs, exclusões, duplicidades, concorrência do SLA, modificações de etapa ou alterações de pendência; não afrouxar regras Firestore nem descartar rascunhos."
+    },
+    {
+      "id": "LOGIC-032",
+      "domain": "cadastro",
+      "status": "correcao_proposta",
+      "symptom": "Loteamento legado identificado por uma descrição alternativa continua associado a uma SPE divergente.",
+      "rootCause": "A resolução anterior dependia do código de obra ou de um nome de loteamento idêntico ao catálogo.",
+      "expected": "Resolver o loteamento inequívoco antes da obra e permitir correção com prévia e auditoria.",
+      "sources": [
+        "src/services/companyWorks.ts",
+        "src/utils/companyWorkCorrection.ts",
+        "src/services/companyWorkCorrection.ts"
+      ],
+      "tests": [
+        "tests/companyWorkCorrection.test.ts"
+      ],
+      "relatedPRs": [293],
+      "safety": "Manter casos ambíguos ou com conflito de chave de venda em revisão, sem gravar por similaridade."
     }
   ]
 }

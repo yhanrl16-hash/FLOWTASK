@@ -118,11 +118,27 @@ export function lookupWorkCode(value:unknown,rows:readonly CompanyWork[]=getComp
  if(/^[A-Z0-9_-]{1,16}$/.test(input))return input.replace(/[^A-Z0-9]/g,'');
  return '';
 }
+/** Resolve a descrição inteira. O código entre parênteses só confirma um nome conhecido. */
+export function findCompanyWorkByLoteamento(value:string,rows:readonly CompanyWork[]=getCompanyWorks()):CompanyWork|undefined{
+ const suffix=/\s*\(([^()]*)\)\s*$/;
+ const lotName=(name:string)=>{
+  const key=canonical(name.replace(suffix,''));
+  return key==='CAMPO BELLO LUZIMANGUES'?'CAMPO BELLO LUZ':key;
+ };
+ const key=lotName(value);
+ if(!key)return undefined;
+ const code=companyKey(value.match(suffix)?.[1]||'');
+ const selected=rows.filter(row=>row.loteamento&&lotName(row.loteamento)===key&&
+  (!code||[row.workCode,companyWorkAlias(row)].some(alias=>companyKey(alias)===code)));
+ return selected.length===1?selected[0]:undefined;
+}
 /** Convert legacy descriptions into the configured canonical name only when unambiguous. */
 export function canonicalCompanyLoteamento(value:string,workCode=''):string{
  const raw=clean(value).replace(/^(?:(?:LOTEAMENTO|LOT\.)\s+)+/gi,'');
  if(!raw)return '';
  const rows=getCompanyWorks().filter(row=>row.loteamento);
+ const verified=findCompanyWorkByLoteamento(raw,rows);
+ if(verified?.loteamento)return verified.loteamento;
  const key=canonical(raw);
  const exact=rows.find(row=>canonical(row.loteamento||'')===key);
  if(exact)return exact.loteamento||raw;

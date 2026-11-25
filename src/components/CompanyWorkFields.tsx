@@ -1,6 +1,6 @@
 import {SearchableSelect} from './SearchableSelect';
 import React from 'react';
-import {canonicalCompanyLoteamento,companyKey,findCompanyWork,getCompanyWorks,lookupWorkCode} from '../services/companyWorks';
+import {canonicalCompanyLoteamento,companyKey,findCompanyWork,findCompanyWorkByLoteamento,getCompanyWorks,lookupWorkCode} from '../services/companyWorks';
 import type {CompanyWork} from '../services/companyWorks';
 import {useFormCatalog} from './ConfiguredProcessFields';
 import {formatCpfCnpj} from '../utils/cpfCnpj';
@@ -23,11 +23,7 @@ export function CompanyWorkSelect({kind,value,onChange,className,ariaLabel}:Sele
 }
 /** Identifies an associated obra code from a configured lot name, e.g. JARDIM EUROPA (P4). */
 export function workForLoteamento(name:string):CompanyWork|undefined {
- const works=getCompanyWorks();
- const canonical=canonicalCompanyLoteamento(name);
- // Nunca selecionar SPE apenas pelo sufixo entre parênteses: a descrição
- // inteira precisa corresponder a um loteamento cadastrado.
- return works.find(row=>row.loteamento?.trim()&&companyKey(row.loteamento)===companyKey(canonical));
+ return findCompanyWorkByLoteamento(name);
 }
 export function loteamentoForWork(code:string, options:string[]=getLoteamentoOptions()):string|undefined {
  const row=findCompanyWork(code,'workCode');
@@ -37,12 +33,14 @@ export function loteamentoForWork(code:string, options:string[]=getLoteamentoOpt
 export function CompanyWorkFields({company,work,loteamento,onLoteamentoChange,onCompanyChange,onWorkChange,onSelect}:{company:string;work:string;loteamento:string;onLoteamentoChange:(value:string)=>void;onCompanyChange:(value:string)=>void;onWorkChange:(value:string)=>void;onSelect:(row:CompanyWork)=>void}){
  const selected=findCompanyWork(company,'company');
  const workCode=lookupWorkCode(work);
+ const lotWork=workForLoteamento(loteamento);
+ const canCorrect=Boolean(lotWork&&(lotWork.workCode!==work||lotWork.company!==company||lotWork.loteamento!==loteamento));
  // Conferir vínculos cadastrados, sem mudar automaticamente valores históricos.
  const mismatch=Boolean(selected&&workCode&&companyKey(selected.workCode.replace(/[^A-Z0-9]/gi,''))!==companyKey(workCode)); 
  const displayLoteamento=loteamento||'';
  const chooseLoteamento=(value:string)=>{
-   onLoteamentoChange(value);
    const row=workForLoteamento(value);
+   onLoteamentoChange(row?.loteamento||value);
    if(row)onSelect(row);
    // Preserve existing code/empresa for custom loteamentos that lack a verified mapping.
  };
@@ -61,7 +59,10 @@ export function CompanyWorkFields({company,work,loteamento,onLoteamentoChange,on
   <label className="block text-[11px] font-bold text-slate-700">Empresa / SPE
    <CompanyWorkSelect kind="company" value={company} onChange={chooseCompany} className="ft-dark-entity-select w-full rounded-lg border border-slate-500 bg-slate-900 p-2 text-xs text-white"/>
   </label>
-  {mismatch&&<p role="alert" className="rounded-lg border border-amber-400 bg-amber-50 p-2 text-xs font-semibold text-amber-950">
+  {canCorrect&&lotWork&&<button type="button" onClick={()=>chooseLoteamento(loteamento)} className="rounded border border-indigo-400 bg-indigo-50 px-3 py-1.5 text-xs font-bold text-indigo-950">
+   Corrigir automaticamente pelo loteamento · {lotWork.workCode} — {lotWork.company}
+  </button>}
+  {mismatch&&!canCorrect&&<p role="alert" className="rounded-lg border border-amber-400 bg-amber-50 p-2 text-xs font-semibold text-amber-950">
     A Obra informada ({work}) não corresponde à SPE selecionada ({company}). Confira o vínculo antes de salvar; os valores não serão trocados automaticamente.
   </p>}
   {selected&&<p className="text-[11px] text-slate-600">{selected.city}/{selected.uf} · {selected.loteamento} · Cód. empresa: {selected.companyCode} · Cód. obra: {selected.workCode} · CNPJ: {formatCpfCnpj(selected.cnpj,'cnpj')}</p>}
