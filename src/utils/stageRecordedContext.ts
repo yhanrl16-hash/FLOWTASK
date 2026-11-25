@@ -10,7 +10,7 @@ export function savedPaymentContext(task:Partial<ProcessTask>):string{
  const rows:string[]=[];
  const add=(parts:string[])=>{const line=parts.filter(Boolean).join(' | ');if(line&&!rows.includes(line))rows.push(line);};
  const entries=(task.paymentEntries||[]).filter(r=>r.status!=='cancelado');
- for(const r of entries)add([r.purpose,'Parcela '+r.parcel,amount(r.amountCents/100),r.plannedDate?'Previsto: '+date(r.plannedDate):'',r.processNumber?'Proc. '+r.processNumber:'',r.status==='pago'?'Pago conforme registro'+(r.paidDate?' em '+date(r.paidDate):''):'Programado']);
+ for(const r of entries)add([r.purpose,'Parcela '+r.parcel,amount(r.amountCents/100),r.plannedDate?'Previsto: '+date(r.plannedDate):'',r.processNumber?'Proc. '+r.processNumber:'',r.status==='pago'?'Pago conforme registro'+(r.paidDate?' em '+date(r.paidDate):''):'Programado',clean(r.notes)?'Observações: '+clean(r.notes):'']);
  for(const r of task.maintenancePayments||[])if(r.status!=='cancelado'&&(r.processNumber||r.plannedDate)&&!entries.some(e=>e.processNumber===r.processNumber&&e.amountCents===r.amountCents&&e.plannedDate===r.plannedDate))add(['Manutenção — parcela '+r.number,amount(r.amountCents/100),r.plannedDate?'Previsto: '+date(r.plannedDate):'',r.processNumber?'Proc. '+r.processNumber:'',r.status==='pago'?'Pago conforme registro'+(r.paidDate?' em '+date(r.paidDate):''):r.status]);
  const allocations=resolvePaymentAllocations(task);
  for(const [key,label] of [['iptu','IPTU'],['costs','Custas'],['provisioned','Provisionado']] as const){

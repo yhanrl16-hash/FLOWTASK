@@ -498,6 +498,7 @@ export interface InstallmentMaintenanceData {
 export type RemittanceDestination='Arquivo Geral'|'Depto Financeiro'|'Arquivo & Financeiro';
 export interface ProcessRemittance {id:string;batchId:string;destination:RemittanceDestination;notes:string;sentAt:string;sentById:string;sentBy:string;}
 export interface ProcessPaymentEntry {
+  notes?:string;
   id:string;
   sourceId?:string; // Identificador estável da parcela financeira de origem
   parcel:string;
