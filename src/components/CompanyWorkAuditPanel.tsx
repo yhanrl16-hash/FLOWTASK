@@ -101,6 +101,7 @@ export function CompanyWorkAuditPanel({tasks,onOpenTask,onCorrect}:{
      {!preview.length&&<p>Nenhuma correção pôde ser identificada pelo catálogo atual.</p>}
      <ul className="max-h-52 space-y-1 overflow-y-auto" aria-label="Prévia das alterações de loteamento, obra e SPE">
       {preview.map(row=><li key={row.id}><strong>{row.processNumber}</strong> · {row.before.loteamento||'Sem loteamento'} / {row.before.enterprise||'Sem obra'} / {row.before.companySpe||'Sem SPE'} → {row.after.loteamento||'Sem loteamento'} / {row.after.enterprise} / {row.after.companySpe}
+       {row.before.taskName!==row.after.taskName&&<div>Nome da tarefa: {row.before.taskName||'Sem nome'} → {row.after.taskName}</div>}
        {row.blocked&&<strong> · Revisar chave de venda</strong>}</li>)}
      </ul>
      <div className="flex flex-wrap gap-2">

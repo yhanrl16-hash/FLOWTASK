@@ -1,4 +1,5 @@
 import type {ProcessTask} from '../types';
+import {standardTaskName} from './processIdentity';
 import {companyKey,companyWorkAlias,companyWorkMetadata,findCompanyWorkByLoteamento,type CompanyWork} from '../services/companyWorks';
 import {canonicalKeyPart,taskZohoProcessKey,zohoProcessKey} from '../services/zohoSyncKey';
 
@@ -28,14 +29,15 @@ export function companyCorrectionForTask(task:ProcessTask,catalog:readonly Compa
  if(!row)return null;
  const metadata=Object.fromEntries(Object.entries(companyWorkMetadata(row)).filter(([,value])=>value));
  if('CÓD. OBRA' in fields)metadata['CÓD. OBRA']=row.workCode;
- const after={enterprise:row.workCode,companySpe:row.company,loteamento:row.loteamento||task.loteamento||''};
- const previous={enterprise:task.enterprise,companySpe:task.companySpe,loteamento:task.loteamento};
+ const corrected={enterprise:row.workCode,companySpe:row.company,loteamento:row.loteamento||task.loteamento||''};
+ const taskName=standardTaskName({...task,...corrected});
+ const after={...corrected,taskName};
+ const previous={enterprise:task.enterprise,companySpe:task.companySpe,loteamento:task.loteamento,taskName:task.taskName};
  if(Object.keys(after).every(key=>after[key as keyof typeof after]===previous[key as keyof typeof previous])&&
   Object.entries(metadata).every(([key,value])=>!value||fields[key]===value))return null;
 
- const sourceKey=fields['Chave']||fields['CHAVE']||'';
  const sale=fields['Venda']||fields['VENDA']||fields['Número da venda'];
- const blocked=Boolean(sourceKey)&&companyCorrectionConflictsWithSale(fields,row.workCode);
+ const blocked=companyCorrectionConflictsWithSale(fields,row.workCode);
  const before={...previous,sourceKey:fields['Chave']||fields['CHAVE']||'',sale:sale||'',metadata:Object.fromEntries(Object.keys(metadata).map(key=>[key,fields[key]??null]))};
  return {before,after,metadata,blocked};
 }

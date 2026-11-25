@@ -10,11 +10,14 @@ assert.equal(findCompanyWorkByLoteamento('CAMPO BELLO LUZIMANGUES (PG2)'),undefi
 assert.equal(findCompanyWorkByLoteamento('JARDIM DOS IPES'),undefined);
 assert.equal(findCompanyWorkByLoteamento('CAMPO BELLO LUZIMANGUES',[expected,{...expected,workCode:'OUTRA'}]),undefined);
 
-const task={id:'test',processNumber:'PROC-TEST',enterprise:'PG2',companySpe:'PG2',loteamento:lot,
+const task={id:'test',processNumber:'PROC-TEST',enterprise:'PG2',companySpe:'PG2',loteamento:lot,taskName:'TITULAR - PG2',
+ clientId:'10',clientName:'Titular de teste',quadra:'02',lote:'17',
  customFields:{Venda:'12345',Observação:'Preservar'}} as unknown as ProcessTask;
 const [correction]=planCompanyWorkCorrections([task],COMPANY_WORKS);
 assert.equal(correction.after.enterprise,'CBLUZ');
 assert.equal(correction.after.companySpe,expected.company);
+assert.equal(correction.after.taskName,'ID: 10 - VENDA: 12345 - TITULAR DE TESTE - QD 02 LT 17 - U2 EMPREENDIMENTOS IMOBILIARIOS');
+assert.equal(correction.before.taskName,'TITULAR - PG2');
 assert.equal(correction.after.loteamento,expected.loteamento);
 assert.equal(correction.metadata['Cidade da obra'],'Porto Nacional');
 assert.equal(correction.blocked,false);
@@ -25,5 +28,6 @@ assert.equal(planCompanyWorkCorrections([{...task,loteamento:'CAMPO BELLO LUZIMA
 assert.equal(planCompanyWorkCorrections([{...task,customFields:{Venda:'12345',Chave:'PG212345'}}],COMPANY_WORKS)[0].blocked,true);
 const other={...task,id:'other',...correction.after,customFields:{...task.customFields,...correction.metadata}};
 assert.equal(planCompanyWorkCorrections([other],COMPANY_WORKS).length,0);
+assert.equal(planCompanyWorkCorrections([{...other,taskName:task.taskName}],COMPANY_WORKS)[0].after.taskName,correction.after.taskName);
 assert.equal(planCompanyWorkCorrections([task,other],COMPANY_WORKS)[0].blocked,true);
 console.log('Correção Obra/SPE: prioridade do loteamento, alias, ambiguidade, idempotência e proteção da chave verificadas.');

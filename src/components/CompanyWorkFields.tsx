@@ -30,11 +30,11 @@ export function loteamentoForWork(code:string, options:string[]=getLoteamentoOpt
  if(!row)return undefined;
  return options.find(name=>companyKey(canonicalCompanyLoteamento(name))===companyKey(row.loteamento||''));
 }
-export function CompanyWorkFields({company,work,loteamento,onLoteamentoChange,onCompanyChange,onWorkChange,onSelect}:{company:string;work:string;loteamento:string;onLoteamentoChange:(value:string)=>void;onCompanyChange:(value:string)=>void;onWorkChange:(value:string)=>void;onSelect:(row:CompanyWork)=>void}){
+export function CompanyWorkFields({company,work,loteamento,onLoteamentoChange,onCompanyChange,onWorkChange,onSelect,onCorrect}:{company:string;work:string;loteamento:string;onLoteamentoChange:(value:string)=>void;onCompanyChange:(value:string)=>void;onWorkChange:(value:string)=>void;onSelect:(row:CompanyWork)=>void;onCorrect?:(row:CompanyWork)=>void}){
  const selected=findCompanyWork(company,'company');
  const workCode=lookupWorkCode(work);
  const lotWork=workForLoteamento(loteamento||work);
- const canCorrect=Boolean(lotWork&&(lotWork.workCode!==work||lotWork.company!==company||lotWork.loteamento!==loteamento));
+ const canCorrect=Boolean(lotWork&&(lotWork.workCode!==work||lotWork.company!==company||lotWork.loteamento!==loteamento||onCorrect));
  // Conferir vínculos cadastrados, sem mudar automaticamente valores históricos.
  const mismatch=Boolean(selected&&workCode&&companyKey(selected.workCode.replace(/[^A-Z0-9]/gi,''))!==companyKey(workCode)); 
  const displayLoteamento=loteamento||'';
@@ -60,7 +60,11 @@ export function CompanyWorkFields({company,work,loteamento,onLoteamentoChange,on
    <CompanyWorkSelect kind="company" value={company} onChange={chooseCompany} className="ft-dark-entity-select w-full rounded-lg border border-slate-500 bg-slate-900 p-2 text-xs text-white"/>
   </label>
   <div className="space-y-1">
-   <button type="button" disabled={!canCorrect} onClick={()=>chooseLoteamento(loteamento||work)}
+   <button type="button" disabled={!canCorrect} onClick={()=>{
+    if(!lotWork)return;
+    chooseLoteamento(loteamento||work);
+    onCorrect?.(lotWork);
+   }}
     className="rounded border border-indigo-400 bg-indigo-50 px-3 py-2 text-xs font-bold text-indigo-950 disabled:cursor-not-allowed disabled:opacity-60">
     Corrigir automaticamente pelo loteamento
    </button>
