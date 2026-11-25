@@ -588,8 +588,8 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
           </div>
         </div>
         <div className="rounded-lg border border-slate-200 bg-slate-50 px-3 py-3">
-          <h3 className="mb-2 text-sm font-bold text-slate-950">Prioridades dos processos ativos no período</h3>
-          <div className="flex flex-wrap gap-2">{controlMetrics.priorityRows.map(([priority,count])=><button key={priority} type="button" onClick={()=>{const button=document.querySelector<HTMLButtonElement>('button[data-priority-level="'+priority+'"]');button?.click();button?.scrollIntoView({behavior:'smooth',block:'center'});}} className="rounded-full border border-indigo-200 bg-white px-3 py-1 text-xs font-bold text-slate-800 hover:border-indigo-600 hover:bg-indigo-50" title="Visualizar processos ativos nesta prioridade">{priority.toUpperCase()}: {count}</button>)}</div>
+          <h3 className="mb-2 text-sm font-bold text-slate-950">Prioridades antes da aprovação</h3>
+          <div className="flex flex-wrap gap-2">{controlMetrics.priorityRows.map(([priority,count])=><button key={priority} type="button" onClick={()=>{const button=document.querySelector<HTMLButtonElement>('button[data-priority-level="'+priority+'"]');button?.click();button?.scrollIntoView({behavior:'smooth',block:'center'});}} className="rounded-full border border-indigo-200 bg-white px-3 py-1 text-xs font-bold text-slate-800 hover:border-indigo-600 hover:bg-indigo-50" title="Visualizar processos anteriores à aprovação nesta prioridade">{priority.toUpperCase()}: {count}</button>)}</div>
           {!controlMetrics.priorityRows.length&&<p className="text-xs text-slate-600">Sem registros neste período.</p>}
         </div>
         <p className="ft-report-methodology rounded-lg border border-slate-500/60 px-3 py-3 text-xs leading-relaxed"><strong>Metodologia:</strong> tempos por etapa usam início e fim gravados em timers encerrados. SLA considera somente passagens efetivamente aferidas e etapas com SLA aplicável. Tramitação e permanência em etapas sem SLA continuam visíveis, mas não contam como violação de prazo. O tempo total de conclusão requer abertura e conclusão registradas.</p>

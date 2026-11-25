@@ -24,6 +24,11 @@ export function reportPeriodTasks(tasks:readonly ProcessTask[],now:Date,period:R
 }
 export function buildReportOperationalMetrics(tasks:readonly ProcessTask[],stages:readonly Stage[],now:Date){
  const stageMap=new Map(stages.map(s=>[s.id,s]));
+ const configuredApprovalStages=stages.filter(stage=>stage.isApprovalStage||
+  stage.sidebarGroup==='approvals'||stage.sidebarGroups?.includes('approvals'));
+ const approvalStages=configuredApprovalStages.length?configuredApprovalStages:
+  stages.filter(stage=>/^(?:(?:aguardando|em)\s+)?aprova[çc][ãa]o\b/i.test(stage.name.trim()));
+ const firstApprovalOrder=Math.min(...approvalStages.map(stage=>stage.order).filter(Number.isFinite));
  const closed=tasks.filter(t=>isTaskClosed(t.currentStageId,[...stages]));
  const pending=tasks.filter(t=>!isTaskClosed(t.currentStageId,[...stages]));
  const durations:number[]=[];
@@ -37,15 +42,16 @@ export function buildReportOperationalMetrics(tasks:readonly ProcessTask[],stage
  const aged:{id:string;processNumber:string;stage:string;assignee:string;durationMs:number;status:string}[]=[];
  for(const task of tasks){
   stageCounts.set(task.currentStageId,(stageCounts.get(task.currentStageId)||0)+1);
-  // A mesma fonte resolve a contagem, o agrupamento e o clique do gráfico.
-  // Não utilizar o campo task.priority, que pode estar obsoleto após prazos
-  // mudarem ou após o processo ser concluído/arquivado.
-  if(isOpenPriorityProcess(task,stages)){
-   activeStageCounts.set(task.currentStageId,(activeStageCounts.get(task.currentStageId)||0)+1);
+  const currentStage=stageMap.get(task.currentStageId);
+  const active=isOpenPriorityProcess(task,stages);
+  if(active)activeStageCounts.set(task.currentStageId,(activeStageCounts.get(task.currentStageId)||0)+1);
+  // A rosca e sua lista usam o mesmo recorte anterior à primeira aprovação.
+  if(active&&currentStage&&Number.isFinite(firstApprovalOrder)&&currentStage.order<firstApprovalOrder&&
+   !currentStage.isPaymentStage&&currentStage.sidebarGroup!=='payments'&&!currentStage.sidebarGroups?.includes('payments')){
    const classification=resolveProcessPriority(task,[...stages],now);
    priorityCounts.set(classification.level,(priorityCounts.get(classification.level)||0)+1);
    priorityProcessRows.push({task,priority:classification.level,reason:classification.reason,
-    stageName:stageMap.get(task.currentStageId)?.name||'Etapa não localizada'});
+    stageName:currentStage.name});
   }
   if(task.completionRegistration?.registeredAt){
    const span=duration(task.openedAt,task.completionRegistration.registeredAt);
@@ -86,8 +92,7 @@ export function buildReportOperationalMetrics(tasks:readonly ProcessTask[],stage
   averageCompletionMs:average(completedProcessDurations),completionSamples:completedProcessDurations.length,
   measuredSla,withinSla,slaCompliancePercent:measuredSla?withinSla/measuredSla*100:null,
   reworkCount,
-  // Mesmo recorte utilizado pela rosca e pela categorização de prioridades.
-  // Indicadores históricos de stageRows permanecem inalterados.
+  // Volume de todas as etapas com processos ativos.
   activeStageRows:stages.map(stage=>({id:stage.id,name:stage.name,
    current:activeStageCounts.get(stage.id)||0,
    averageMs:null as number|null,

@@ -64,7 +64,7 @@ export function OperationalCharts({metrics,onOpenTask}: {metrics:Metrics;onOpenT
    </div>
    <div className="min-w-0 self-start rounded-xl border border-indigo-300 bg-slate-950 p-4 text-white shadow-lg">
     <h4 className="text-sm font-extrabold text-white">Distribuição por prioridade</h4>
-    <p className="mt-1 text-[11px] text-slate-300">Somente processos em andamento · classificação automática atualizada pelos prazos. Clique em uma prioridade para ver os processos.</p>
+    <p className="mt-1 text-[11px] text-slate-300">Somente etapas anteriores à aprovação · classificação automática atualizada pelos prazos. Clique em uma prioridade para ver os processos.</p>
     <div className="mt-3 grid grid-cols-1 items-center gap-3 sm:grid-cols-[auto_minmax(0,1fr)]">
      <button type="button" onClick={cyclePriority} disabled={!priorityTotal}
       aria-label={priorityTotal?`Alternar prioridade no gráfico de rosca com ${priorityTotal} processos por prioridade`:'Gráfico de rosca sem registros'}
@@ -74,7 +74,7 @@ export function OperationalCharts({metrics,onOpenTask}: {metrics:Metrics;onOpenT
       <span role="img" aria-label={priorityTotal?`Gráfico de rosca com ${priorityTotal} processos por prioridade`:'Gráfico de rosca sem registros'}
        className="flex h-[90px] w-[90px] flex-col items-center justify-center rounded-full bg-slate-950 text-white">
        <strong className="text-2xl font-extrabold">{priorityTotal}</strong>
-       <span className="text-[10px] text-slate-300">ativos</span>
+       <span className="text-[10px] text-slate-300">pré-aprovação</span>
       </span>
      </button>
      <div className="grid min-w-0 grid-cols-1 gap-1.5">
@@ -84,7 +84,7 @@ export function OperationalCharts({metrics,onOpenTask}: {metrics:Metrics;onOpenT
        <span className="flex items-center gap-2 font-semibold text-slate-100"><span className="h-3 w-3 shrink-0 rounded-sm" style={{backgroundColor:priorityColors[priority]||COLORS.violet}}/>{priority.toLocaleUpperCase('pt-BR')}</span>
        <strong className="shrink-0 font-mono text-white">{count} · {Math.round(count/priorityTotal*100)}%</strong>
       </button>)}
-      {!priorityTotal&&<p className="text-xs text-slate-300">Nenhum processo ativo no período.</p>}
+      {!priorityTotal&&<p className="text-xs text-slate-300">Nenhum processo em etapa anterior à aprovação no período.</p>}
      </div>
     </div>
     {selectedLevel&&<div className="mt-3 rounded-lg border border-slate-700 bg-slate-900/70 p-2.5">
