@@ -1444,8 +1444,9 @@ export const ProcessDetailModal: React.FC<ProcessDetailModalProps> = ({
                 <button type="button" onClick={()=>onOpenEdit(task)}
                   aria-label="Editar todas as informações do resumo"
                   title="Editar todas as informações do resumo"
-                  className="inline-flex h-9 w-9 items-center justify-center rounded-lg border border-indigo-200 bg-white text-indigo-700 shadow-sm hover:bg-indigo-50 focus-visible:outline focus-visible:outline-2 focus-visible:outline-indigo-600">
+                  className="inline-flex min-h-9 items-center justify-center gap-2 rounded-lg border border-indigo-200 bg-white px-3 text-xs font-semibold text-indigo-700 shadow-sm hover:bg-indigo-50 focus-visible:outline focus-visible:outline-2 focus-visible:outline-indigo-600">
                   <Pencil className="h-4 w-4"/>
+                  Editar cadastro e corrigir Obra/SPE
                 </button>
               </div>}
               {summaryOrder.map((group,index)=>{

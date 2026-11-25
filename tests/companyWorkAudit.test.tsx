@@ -80,4 +80,7 @@ assert.match(blank,/PG2/);
 const auditView=renderToStaticMarkup(<CompanyWorkAuditPanel tasks={[valid,wrong]} onOpenTask={()=>{}}/>);
 assert.match(auditView,/Auditoria de empresas e obras/);
 assert.match(auditView,/Auditar vínculos/);
+const adminAudit=renderToStaticMarkup(<CompanyWorkAuditPanel tasks={[valid,wrong]} onOpenTask={()=>{}} onCorrect={async()=>0}/>);
+assert.match(adminAudit,/Prévia da correção forçada/,'A prévia está visível antes de expandir a auditoria');
+assert.doesNotMatch(auditView,/Prévia da correção forçada/);
 console.log('Auditoria Obra/SPE: comparação por empresa real, PG2 divergente, sem preenchimento inventado e leitura sem alterações OK.');

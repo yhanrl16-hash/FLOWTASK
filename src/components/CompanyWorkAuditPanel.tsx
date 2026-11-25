@@ -60,10 +60,17 @@ export function CompanyWorkAuditPanel({tasks,onOpenTask,onCorrect}:{
     <h2 className="text-base font-extrabold text-slate-950">Auditoria de empresas e obras</h2>
     <p className="text-xs text-slate-700">Confere loteamento, obra e SPE com o catálogo de empresas e obras.</p>
    </div>
-   <button type="button" onClick={()=>setOpen(old=>!old)}
-    className="rounded-lg border border-indigo-400 bg-indigo-50 px-4 py-2 text-sm font-bold text-indigo-950">
-    {open?'Ocultar auditoria':'Auditar vínculos'}
-   </button>
+   <div className="flex flex-wrap gap-2">
+    <button type="button" onClick={()=>setOpen(old=>!old)}
+     className="rounded-lg border border-indigo-400 bg-indigo-50 px-4 py-2 text-sm font-bold text-indigo-950">
+     {open?'Ocultar auditoria':'Auditar vínculos'}
+    </button>
+    {onCorrect&&<button type="button" disabled={busy} onClick={()=>{
+     setOpen(true);
+     setResult('');
+     setPreview(planCompanyWorkCorrections(tasks,catalog));
+    }} className="rounded-lg bg-indigo-700 px-4 py-2 text-sm font-bold text-white disabled:opacity-50">Prévia da correção forçada</button>}
+   </div>
   </div>
   {open&&<>
    <p role="status" className="text-sm font-semibold text-slate-900">
@@ -88,9 +95,7 @@ export function CompanyWorkAuditPanel({tasks,onOpenTask,onCorrect}:{
     <button type="button" disabled={!visible.length} onClick={exportRows}
      className="rounded border border-indigo-400 bg-indigo-700 px-3 py-2 text-xs font-bold text-white disabled:opacity-50">Exportar auditoria CSV</button>
    </div>
-   {onCorrect&&<div className="space-y-2 rounded-lg border border-indigo-300 bg-indigo-50 p-3 text-xs text-indigo-950">
-    <button type="button" disabled={busy} onClick={()=>{setResult('');setPreview(planCompanyWorkCorrections(tasks,catalog));}}
-     className="rounded bg-indigo-700 px-3 py-2 font-bold text-white disabled:opacity-50">Prévia da correção forçada</button>
+   {onCorrect&&(preview||result)&&<div className="space-y-2 rounded-lg border border-indigo-300 bg-indigo-50 p-3 text-xs text-indigo-950">
     {preview&&<>
      <p><strong>{applicable.length} correção(ões) disponível(is)</strong> · {preview.length-applicable.length} com chave de venda conflitante. A prévia considera todos os processos carregados.</p>
      {!preview.length&&<p>Nenhuma correção pôde ser identificada pelo catálogo atual.</p>}

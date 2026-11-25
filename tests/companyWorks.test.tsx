@@ -47,4 +47,11 @@ children[0].props.children[1].props.onChange('LOTEAMENTO LEGADO');
 assert.equal(loteamento,'LOTEAMENTO LEGADO');
 children[1].props.children[1].props.onChange('EMPRESA LEGADA');
 assert.equal(company,'EMPRESA LEGADA');
+const correctionButton = (values: {work:string;company:string;loteamento:string}) => renderToStaticMarkup(
+ <CompanyWorkFields {...values} onCompanyChange={()=>{}} onWorkChange={()=>{}} onLoteamentoChange={()=>{}} onSelect={()=>{}}/>,
+).match(/<button[^>]*>\s*Corrigir automaticamente pelo loteamento\s*<\/button>/)?.[0];
+const legacy={work:'PG2',company:'PG2',loteamento:'LOTEAMENTO CAMPO BELLO LUZIMANGUES'};
+assert.ok(correctionButton(legacy));
+assert.doesNotMatch(correctionButton(legacy)!,/disabled=""/);
+assert.match(correctionButton({...legacy,loteamento:'LOTEAMENTO DESCONHECIDO'})!,/disabled=""/);
 console.log('16 empresas/obras, metadados, zeros de CNPJ, seletores vinculados e valores legados: OK');
