@@ -33,7 +33,7 @@ export function loteamentoForWork(code:string, options:string[]=getLoteamentoOpt
 export function CompanyWorkFields({company,work,loteamento,onLoteamentoChange,onCompanyChange,onWorkChange,onSelect}:{company:string;work:string;loteamento:string;onLoteamentoChange:(value:string)=>void;onCompanyChange:(value:string)=>void;onWorkChange:(value:string)=>void;onSelect:(row:CompanyWork)=>void}){
  const selected=findCompanyWork(company,'company');
  const workCode=lookupWorkCode(work);
- const lotWork=workForLoteamento(loteamento);
+ const lotWork=workForLoteamento(loteamento||work);
  const canCorrect=Boolean(lotWork&&(lotWork.workCode!==work||lotWork.company!==company||lotWork.loteamento!==loteamento));
  // Conferir vínculos cadastrados, sem mudar automaticamente valores históricos.
  const mismatch=Boolean(selected&&workCode&&companyKey(selected.workCode.replace(/[^A-Z0-9]/gi,''))!==companyKey(workCode)); 
@@ -59,9 +59,19 @@ export function CompanyWorkFields({company,work,loteamento,onLoteamentoChange,on
   <label className="block text-[11px] font-bold text-slate-700">Empresa / SPE
    <CompanyWorkSelect kind="company" value={company} onChange={chooseCompany} className="ft-dark-entity-select w-full rounded-lg border border-slate-500 bg-slate-900 p-2 text-xs text-white"/>
   </label>
-  {canCorrect&&lotWork&&<button type="button" onClick={()=>chooseLoteamento(loteamento)} className="rounded border border-indigo-400 bg-indigo-50 px-3 py-1.5 text-xs font-bold text-indigo-950">
-   Corrigir automaticamente pelo loteamento · {lotWork.workCode} — {lotWork.company}
-  </button>}
+  <div className="space-y-1">
+   <button type="button" disabled={!canCorrect} onClick={()=>chooseLoteamento(loteamento||work)}
+    className="rounded border border-indigo-400 bg-indigo-50 px-3 py-2 text-xs font-bold text-indigo-950 disabled:cursor-not-allowed disabled:opacity-60">
+    Corrigir automaticamente pelo loteamento
+   </button>
+   <p className="text-[11px] text-slate-600" role="status">
+    {lotWork
+      ? canCorrect
+        ? `Vínculo encontrado: ${lotWork.workCode} — ${lotWork.company}. Aplique a correção e salve o processo.`
+        : 'Loteamento, obra e SPE já estão de acordo com o catálogo.'
+      : 'Selecione um loteamento vinculado a uma obra em Configurações gerais para habilitar a correção.'}
+   </p>
+  </div>
   {mismatch&&!canCorrect&&<p role="alert" className="rounded-lg border border-amber-400 bg-amber-50 p-2 text-xs font-semibold text-amber-950">
     A Obra informada ({work}) não corresponde à SPE selecionada ({company}). Confira o vínculo antes de salvar; os valores não serão trocados automaticamente.
   </p>}
