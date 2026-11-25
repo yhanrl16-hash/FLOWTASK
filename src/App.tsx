@@ -1,3 +1,4 @@
+import {PaymentEntriesSummary} from './components/ProcessPaymentEntries';
 import {synchronizeMaintenanceToAdmin} from './utils/maintenanceAdminSynchronization';
 import {adminChangesConfirmed} from './utils/adminSaveConfirmation';
 import {appendStageTransitionComment} from './utils/stageTransitionComment';
@@ -1876,6 +1877,8 @@ export function App() {
           )}
 
           {currentView === 'payments' && (
+            <>
+            <PaymentEntriesSummary tasks={tasks} onOpen={task=>{setCommentRequestedTab('pagamento');setSelectedTask(task);}}/>
             <ProcessListView
               onForwardProcesses={canEditProcess(currentUser)?handleForwardProcesses:undefined}
               tasks={getProcessesInNavigationGroup(tasks,stages,'payments')}
@@ -1889,6 +1892,7 @@ export function App() {
               onDeleteTask={handleDeleteTask}
               title="Controle de Pagamento & Liquidação"
             />
+            </>
           )}
 
           {currentView === 'completed' && (
