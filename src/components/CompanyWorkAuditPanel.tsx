@@ -4,19 +4,20 @@ import {
  COMPANY_WORKS_UPDATED_EVENT,getCompanyWorks,
 } from '../services/companyWorks';
 import {auditCompanyWorkProcesses,type CompanyAuditStatus} from '../utils/companyWorkAudit';
+import {planCompanyWorkCorrections,type CompanyWorkCorrection} from '../utils/companyWorkCorrection';
 import {downloadExport} from '../utils/exportDownload';
 
-/** Auditoria somente leitura de todos os processos visíveis ao usuário,
- * comparados com as configurações de obra/SPE deste navegador.
- * Não gera dados de cliente, SPE, CNPJ ou correções automáticas.
- */
-export function CompanyWorkAuditPanel({tasks,onOpenTask}:{
+export function CompanyWorkAuditPanel({tasks,onOpenTask,onCorrect}:{
  tasks:readonly ProcessTask[];
  onOpenTask:(task:ProcessTask)=>void;
+ onCorrect?:(preview:readonly CompanyWorkCorrection[])=>Promise<number>;
 }){
  const [open,setOpen]=useState(false);
  const [filter,setFilter]=useState<'todos'|'problemas'>('problemas');
  const [search,setSearch]=useState('');
+ const [preview,setPreview]=useState<CompanyWorkCorrection[]|null>(null);
+ const [busy,setBusy]=useState(false);
+ const [result,setResult]=useState('');
  const [catalog,setCatalog]=useState(getCompanyWorks);
  useEffect(()=>{
   const update=()=>setCatalog(getCompanyWorks());
@@ -28,6 +29,7 @@ export function CompanyWorkAuditPanel({tasks,onOpenTask}:{
   };
  },[]);
  const rows=useMemo(()=>auditCompanyWorkProcesses(tasks,catalog),[tasks,catalog]);
+ const applicable=preview?.filter(row=>!row.blocked)||[];
  const affected=rows.filter(row=>row.status!=='conforme');
  const visible=rows.filter(row=>(filter==='todos'||row.status!=='conforme')&&
   (!search.trim()||[
@@ -56,7 +58,7 @@ export function CompanyWorkAuditPanel({tasks,onOpenTask}:{
   <div className="flex flex-wrap items-center justify-between gap-3">
    <div>
     <h2 className="text-base font-extrabold text-slate-950">Auditoria de empresas e obras</h2>
-    <p className="text-xs text-slate-700">Confere vínculos entre processos e configurações; não altera nenhum registro.</p>
+    <p className="text-xs text-slate-700">Confere loteamento, obra e SPE com o catálogo de empresas e obras.</p>
    </div>
    <button type="button" onClick={()=>setOpen(old=>!old)}
     className="rounded-lg border border-indigo-400 bg-indigo-50 px-4 py-2 text-sm font-bold text-indigo-950">
@@ -86,6 +88,28 @@ export function CompanyWorkAuditPanel({tasks,onOpenTask}:{
     <button type="button" disabled={!visible.length} onClick={exportRows}
      className="rounded border border-indigo-400 bg-indigo-700 px-3 py-2 text-xs font-bold text-white disabled:opacity-50">Exportar auditoria CSV</button>
    </div>
+   {onCorrect&&<div className="space-y-2 rounded-lg border border-indigo-300 bg-indigo-50 p-3 text-xs text-indigo-950">
+    <button type="button" disabled={busy} onClick={()=>{setResult('');setPreview(planCompanyWorkCorrections(tasks,catalog));}}
+     className="rounded bg-indigo-700 px-3 py-2 font-bold text-white disabled:opacity-50">Prévia da correção forçada</button>
+    {preview&&<>
+     <p><strong>{applicable.length} correção(ões) disponível(is)</strong> · {preview.length-applicable.length} com chave de venda conflitante. A prévia considera todos os processos carregados.</p>
+     {!preview.length&&<p>Nenhuma correção pôde ser identificada pelo catálogo atual.</p>}
+     <ul className="max-h-52 space-y-1 overflow-y-auto" aria-label="Prévia das alterações de loteamento, obra e SPE">
+      {preview.map(row=><li key={row.id}><strong>{row.processNumber}</strong> · {row.before.loteamento||'Sem loteamento'} / {row.before.enterprise||'Sem obra'} / {row.before.companySpe||'Sem SPE'} → {row.after.loteamento||'Sem loteamento'} / {row.after.enterprise} / {row.after.companySpe}
+       {row.blocked&&<strong> · Revisar chave de venda</strong>}</li>)}
+     </ul>
+     <div className="flex flex-wrap gap-2">
+      <button type="button" disabled={busy||!applicable.length} className="rounded bg-indigo-700 px-3 py-2 font-bold text-white disabled:opacity-50" onClick={async()=>{
+       setBusy(true);
+       try{setResult((await onCorrect(applicable))+' processo(s) corrigido(s).');}
+       catch(error){setResult(error instanceof Error?error.message:'Falha ao corrigir os cadastros.');}
+       finally{setBusy(false);setPreview(null);}
+      }}>Confirmar correção de {applicable.length} processo(s)</button>
+      <button type="button" disabled={busy} onClick={()=>setPreview(null)} className="rounded border border-indigo-400 px-3 py-2 font-bold">Cancelar</button>
+     </div>
+    </>}
+    {result&&<p role="status">{result}</p>}
+   </div>}
    <div className="max-h-[28rem] space-y-2 overflow-y-auto" aria-label="Resultados da auditoria de empresas">
     {visible.map(row=><article key={row.task.id}
      className="rounded-lg border border-slate-200 bg-slate-50 p-3 text-xs">

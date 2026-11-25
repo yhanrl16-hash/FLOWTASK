@@ -5,6 +5,7 @@ import {appendStageTransitionComment} from './utils/stageTransitionComment';
 import {watchWorkflowParticipants} from './services/workflowParticipants';
 import type {WorkflowParticipant} from './utils/workflowParticipants';
 import {SearchableSelect} from './components/SearchableSelect';
+import {correctCompanyWorkRecords} from './services/companyWorkCorrection';
 import {restoreStandardTaskNames,standardizeExistingProcesses} from './services/processIdentity';
 import {syncProcessStageToZoho} from './services/zohoStageSync';
 import {syncNewProcessToZoho} from './services/zohoProcessInsert';
@@ -1801,6 +1802,10 @@ export function App() {
             <ProcessListView
               enableDuplicateReview
               onBulkStageAdvance={authorizeProcessAction(currentUser,'approve')?handleBulkStageAdvance:undefined}
+              onCorrectCompanyWork={currentUser.role==='Administrador'?async rows=>{
+                if(!sharedReady||sharedError||processSyncPending>0)throw Error('Aguarde a confirmação da base compartilhada e das gravações pendentes.');
+                return correctCompanyWorkRecords(rows,currentUser);
+              }:undefined}
               onRestoreNamesAll={currentUser.role==='Administrador'?async rows=>{if(!sharedReady||sharedError||processSyncPending>0)throw Error('Aguarde a confirmação da base compartilhada e das gravações pendentes.');return restoreStandardTaskNames(rows,currentUser);}:undefined}
               onForwardProcesses={canEditProcess(currentUser)?handleForwardProcesses:undefined}
               tasks={tasks}

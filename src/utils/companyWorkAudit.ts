@@ -1,5 +1,5 @@
 import type {ProcessTask} from '../types';
-import {companyKey,findCompanyWork,getCompanyWorks,type CompanyWork} from '../services/companyWorks';
+import {companyKey,findCompanyWork,findCompanyWorkByLoteamento,getCompanyWorks,type CompanyWork} from '../services/companyWorks';
 
 /** Somente leitura: conflitos não autorizam atribuir a SPE de outra obra. */
 type ProcessIdentity=Pick<ProcessTask,'id'|'processNumber'|'enterprise'|'companySpe'|'loteamento'> &
@@ -29,16 +29,17 @@ export function auditProcessCompanyWork(
   ['Código da obra importado',source(task,'Cód. obra')],
  ];
  const codes=codeSources.filter(([,value])=>Boolean(value));
- const located=codes.map(([field,value])=>({field,value,work:findCompanyWork(value,'workCode',works)}));
+ const located=codes.map(([field,value])=>({field,value,work:findCompanyWork(value,'workCode',works)||findCompanyWorkByLoteamento(value,works)}));
  const verified=located.filter((item):item is typeof item&{work:CompanyWork}=>Boolean(item.work));
  const identities=unique(verified.map(item=>item.work.workCode));
  if(identities.length>1)issues.push('Divergência entre os códigos de obra do cadastro e da importação.');
  const unrecognized=located.filter(item=>!item.work);
  if(unrecognized.length)issues.push('Código ou identificação de obra sem correspondência inequívoca no catálogo: '+
    unrecognized.map(item=>item.field+' = '+item.value).join(' | ')+'.');
- // Um loteamento sozinho não autoriza adivinhar empresa; serve para
- // comparação com a obra explicitamente identificada.
- const configured=identities.length===1&&!unrecognized.length?verified[0]?.work:undefined;
+ const lotWork=findCompanyWorkByLoteamento(explicit(task.loteamento),works);
+ const configured=lotWork||(identities.length===1&&!unrecognized.length?verified[0]?.work:undefined);
+ if(lotWork&&identities.some(code=>code!==norm(lotWork.workCode)))
+  issues.push('O loteamento cadastrado pertence a outra obra do catálogo.');
  const officialCompany=explicit(task.companySpe);
  const importedCompany=source(task,'Empresa');
  const importedCode=source(task,'Cód. empresa')||source(task,'Cód. empresa2');
@@ -62,8 +63,7 @@ export function auditProcessCompanyWork(
    issues.push('UF da obra importada difere do cadastro configurado.');
   // Nomes incompletos podem ser legítimos. Só acusar erro se ambos são nomes
   // exatos de obras diferentes do próprio catálogo.
-  const catalogLots=[lot,importedLot].filter(Boolean).map(value=>works.find(row=>row.loteamento&&
-   norm(row.loteamento)===norm(value)));
+  const catalogLots=[lot,importedLot].filter(Boolean).map(value=>findCompanyWorkByLoteamento(value,works));
   if(catalogLots.some(row=>row&&norm(row.workCode)!==norm(configured.workCode)))
    issues.push('Loteamento informado pertence a outra obra registrada nas configurações.');
  }
