@@ -1,8 +1,6 @@
 import {WindowGlobe} from './holograms/WindowGlobe';
 import {stageTransitionSuggestion,isApprovalDestination} from '../utils/stageTransitionComment';
 import {SearchableSelect} from './SearchableSelect';
-import {PaymentStageFields} from './PaymentStageFields';
-import {needsPaymentStageDetails,validatePaymentStageDetails} from '../utils/paymentStageHandoff';
 import type {PaymentStageDetails} from '../utils/paymentStageHandoff';
 import React, { useState } from 'react';
 import {
@@ -54,13 +52,8 @@ export const StageChangeModal: React.FC<StageChangeModalProps> = ({
   });
   const [error, setError] = useState<{ message: string; transitionFailed?: boolean } | null>(null);
   const [saving,setSaving]=useState(false);
-  const [paymentDetails,setPaymentDetails]=useState<PaymentStageDetails>({
-    paymentDate:task.paymentDate||'',
-    paymentProcessNumber:task.paymentProcessNumber||'',
-  });
 
   const nextStageObj = stages.find((s) => s.id === selectedStageId);
-  const requestPaymentDetails=needsPaymentStageDetails(task.currentStageId,nextStageObj);
   const nextHasSla = isStageSlaEnabled(selectedStageId,stages) && !isStageAfterApproval(selectedStageId, stages) && !isTaskClosed(selectedStageId, stages);
 
   const handleSubmit = async (e: React.FormEvent) => {
@@ -74,18 +67,13 @@ export const StageChangeModal: React.FC<StageChangeModalProps> = ({
       setError({ message: 'Informe o comentário de encaminhamento ou edite o texto sugerido.' });
       return;
     }
-    if(requestPaymentDetails){
-      const validationError=validatePaymentStageDetails(paymentDetails);
-      if(validationError){setError({ message: validationError });return;}
-    }
     setError(null);
     setSaving(true);
     try {
       const confirmed=await onConfirmStageChange(
         selectedStageId,
         comment.trim(),
-        comment.trim(),
-        requestPaymentDetails?paymentDetails:undefined
+        comment.trim()
       );
       if(confirmed)onClose();
       else setError({
@@ -183,7 +171,6 @@ export const StageChangeModal: React.FC<StageChangeModalProps> = ({
             </div>
           </div>
 
-          {requestPaymentDetails&&<PaymentStageFields value={paymentDetails} onChange={value=>{setPaymentDetails(value);setError(null);}}/>}
 
           <div>
             <label className="block text-xs font-bold text-slate-700 mb-1">
@@ -193,12 +180,12 @@ export const StageChangeModal: React.FC<StageChangeModalProps> = ({
               value={comment}
               onChange={(e) => {setComment(e.target.value);setCommentEdited(true);setError(null);}}
               placeholder="Comentário sugerido para encaminhamento, podendo acrescentar observações técnicas."
-              rows={isApprovalDestination(nextStageObj)?8:3}
+              rows={isApprovalDestination(nextStageObj)?10:8}
               required
               className="ft-stage-change-field w-full text-xs p-2.5 bg-white border border-slate-300 rounded-lg text-slate-900 placeholder:text-slate-500"
             />
             {commentEdited&&<button type="button" className="mt-2 rounded border border-indigo-200 px-2 py-1 text-xs font-semibold text-indigo-800 hover:bg-indigo-50" onClick={()=>{setComment(stageTransitionSuggestion(nextStageObj,task));setCommentEdited(false);setError(null);}}>Restaurar sugestão da etapa</button>}
-            <p className="mt-1 text-[11px] text-slate-600">A sugestão aparece nesta caixa e pode ser editada. Na aprovação, categoria, prioridade, identificação e caminho (quando cadastrado) são sugeridos como observação técnica opcional.</p>
+            <p className="mt-1 text-[11px] text-slate-600">A sugestão aparece nesta caixa e pode ser editada. Os dados registrados são sugeridos conforme a etapa; pagamentos devem ser mantidos na aba Pagamento.</p>
           </div>
 
           {assigneeRulesWarning&&<p role="alert" className="rounded-lg border border-amber-300 bg-amber-50 p-3 text-xs font-semibold text-amber-900">{assigneeRulesWarning}</p>}
