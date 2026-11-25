@@ -18,15 +18,15 @@ type Props={
  coveredByModal?:boolean;
  /** Visualização sem permissão de edição não é tempo de trabalho. */
  workAllowed?:boolean;
+ onWorkStarted?:(startedAt:string)=>Promise<void>;
 };
 
 /** Cronômetro local do usuário: mede apenas tempo com a guia do processo
- * visível e focada. Não altera ProcessTask, histórico, SLA ou dados financeiros.
- * Os totais locais sobrevivem à recarga deste navegador, sem pretender
- * ser um apontamento auditável ou compartilhado entre dispositivos.
+ * visível e focada. Os totais ficam neste navegador. O início real da contagem
+ * também pode ser comunicado ao processo para compor seu histórico de comentários.
  */
 export function ConferenceWorkClock({
- processId,stageId,stageStartedAt,stage,userId,activeTab,coveredByModal=false,workAllowed=true,
+ processId,stageId,stageStartedAt,stage,userId,activeTab,coveredByModal=false,workAllowed=true,onWorkStarted,
 }:Props){
  const storageKey=conferenceWorkStorageKey(userId,processId,stageId,stageStartedAt);
  const totalsRef=React.useRef((()=>{
@@ -35,6 +35,21 @@ export function ConferenceWorkClock({
   catch{return parseConferenceWorkTotals(null);}
  })());
  const startedRef=React.useRef<{mode:ConferenceWorkMode;startedAt:number}|null>(null);
+ const workStartedAt=React.useRef<string|null>(null);
+ const startCallback=React.useRef(onWorkStarted);
+ startCallback.current=onWorkStarted;
+ const startSave=React.useRef<'idle'|'saving'|'saved'>('idle');
+ const [startSaveError,setStartSaveError]=React.useState(false);
+ const saveStart=React.useCallback(()=>{
+  const startedAt=workStartedAt.current,save=startCallback.current;
+  if(!startedAt||!save||startSave.current!=='idle')return;
+  startSave.current='saving';
+  setStartSaveError(false);
+  void save(startedAt).then(()=>{startSave.current='saved';},()=>{
+   startSave.current='idle';
+   setStartSaveError(true);
+  });
+ },[]);
  const [tick,setTick]=React.useState(0);
  const [windowAvailable,setWindowAvailable]=React.useState(false);
  const [storageAvailable,setStorageAvailable]=React.useState(true);
@@ -61,7 +76,10 @@ export function ConferenceWorkClock({
 
  React.useEffect(()=>{
   if(!activeMode)return;
-  startedRef.current={mode:activeMode,startedAt:Date.now()};
+  const startedAt=Date.now();
+  startedRef.current={mode:activeMode,startedAt};
+  workStartedAt.current??=new Date(startedAt).toISOString();
+  saveStart();
   const commit=()=>{
    const active=startedRef.current;
    if(!active||active.mode!==activeMode)return;
@@ -84,7 +102,7 @@ export function ConferenceWorkClock({
    commit();
    startedRef.current=null;
   };
- },[activeMode,storageKey]);
+ },[activeMode,storageKey,saveStart]);
  // Se o registro mudar em outra aba do mesmo navegador, reter os maiores
  // totais já confirmados em vez de restaurar um snapshot local antigo.
  React.useEffect(()=>{
@@ -119,6 +137,10 @@ export function ConferenceWorkClock({
    <span className={selectedMode==='editing'?'font-bold':''}>Editando: {formatConferenceWorkTime(editingMs)}</span>
    <span className={selectedMode==='reviewing'?'font-bold':''}>Revisando: {formatConferenceWorkTime(reviewingMs)}</span>
   </div>
+  {startSaveError&&<p role="alert" className="mt-1 text-xs">
+   Falha ao registrar o início da análise.{' '}
+   <button type="button" className="font-bold underline" onClick={saveStart}>Tentar novamente</button>
+  </p>}
   <p className="mt-1 text-[10px] text-indigo-700">Conta somente com esta guia e janela ativas; pausa ao sair. Registro local por usuário, independente do SLA.{!storageAvailable?' O navegador bloqueou a gravação local deste tempo.':''}</p>
  </section>;
 }

@@ -1,4 +1,20 @@
-import type {Stage} from '../types';
+import type {CommentItem,ProcessTask,Stage} from '../types';
+
+export const ANALYSIS_START_COMMENT_ID='system-analysis-start';
+
+export function appendAnalysisStartComment(task:ProcessTask,startedAt:string,operator:string):ProcessTask{
+ if((task.comments||[]).some(comment=>comment.id===ANALYSIS_START_COMMENT_ID)||
+    task.deletedCommentIds?.includes(ANALYSIS_START_COMMENT_ID))return task;
+ const instant=new Date(startedAt);
+ if(!Number.isFinite(instant.getTime()))return task;
+ const dateTime=new Intl.DateTimeFormat('pt-BR',{dateStyle:'short',timeStyle:'medium',timeZone:'America/Sao_Paulo'}).format(instant);
+ const comment:CommentItem={
+  id:ANALYSIS_START_COMMENT_ID,authorName:'Sistema',authorRole:'Sistema',
+  content:`Análise do processo iniciada em ${dateTime} (horário de Brasília) por ${operator}.`,
+  createdAt:instant.toISOString(),isResolved:false,
+ };
+ return {...task,comments:[...(task.comments||[]),comment]};
+}
 
 /**
  * Tempo de permanência com a janela ativa nas guias operacionais do processo.
