@@ -1,3 +1,4 @@
+import {ProcessPaymentEntries} from './ProcessPaymentEntries';
 import {ConfirmedMaintenancePanel} from './ConfirmedMaintenancePanel';
 import {ProcessNotesPanel} from './ProcessNotesPanel';
 import {taskNameWithSale} from '../utils/processIdentity';
@@ -2388,6 +2389,8 @@ export const ProcessDetailModal: React.FC<ProcessDetailModalProps> = ({
           {(visibleTab === 'resumo'||activeTab === 'pagamento')&&<ConfirmedMaintenancePanel key={task.id} task={task} onEdit={()=>setActiveTab('maintenance')} actor={currentUser.name} onSave={activeTab==='pagamento'&&canEditAdmin?records=>onUpdateTask({...task,maintenancePayments:records,auditLogs:[recordAudit('Registro de pagamento de parcela alterado',JSON.stringify(task.maintenancePayments||[]),JSON.stringify(records)),...task.auditLogs]}):undefined}/>}
           {activeTab === 'pagamento' && (
             <div className="space-y-6">
+              <ProcessPaymentEntries key={task.id} task={task} actor={currentUser.name}
+                onSave={canEditAdmin&&onSaveAdminTaskConfirmed?entries=>onSaveAdminTaskConfirmed({...task,paymentEntries:entries,auditLogs:[recordAudit('Cadastro de pagamento alterado',JSON.stringify(task.paymentEntries||[]),JSON.stringify(entries)),...task.auditLogs]}):undefined}/>
               {task.payment ? (
                 <div className="bg-white p-5 rounded-xl border border-slate-200 shadow-2xs space-y-5">
                   <div className="flex items-center justify-between border-b border-slate-100 pb-3">
