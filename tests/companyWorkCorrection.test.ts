@@ -18,6 +18,7 @@ assert.equal(correction.after.companySpe,expected.company);
 assert.equal(correction.after.loteamento,expected.loteamento);
 assert.equal(correction.metadata['Cidade da obra'],'Porto Nacional');
 assert.equal(correction.blocked,false);
+assert.equal(planCompanyWorkCorrections([{...task,loteamento:'',enterprise:lot}],COMPANY_WORKS)[0].after.enterprise,'CBLUZ');
 assert.equal(task.enterprise,'PG2');
 assert.equal(task.customFields?.Observação,'Preservar');
 assert.equal(planCompanyWorkCorrections([{...task,loteamento:'CAMPO BELLO LUZIMANGUE'}],COMPANY_WORKS).length,0);

@@ -17,10 +17,14 @@ export function companyCorrectionConflictsWithSale(fields:Record<string,string>,
 
 export function companyCorrectionForTask(task:ProcessTask,catalog:readonly CompanyWork[]){
  const fields=task.customFields||{};
- const lot=(task.loteamento||fields['Loteamento cadastrado']||'').trim();
- const code=companyKey(task.enterprise||'');
+ const lot=(task.loteamento||'').trim();
+ const enterprise=task.enterprise||'';
+ const code=companyKey(enterprise);
  const matches=catalog.filter(row=>code&&[row.workCode,companyWorkAlias(row)].some(value=>companyKey(value)===code));
- const row=lot?findCompanyWorkByLoteamento(lot,catalog):matches.length===1?matches[0]:undefined;
+ const row=lot?findCompanyWorkByLoteamento(lot,catalog):
+  findCompanyWorkByLoteamento(enterprise,catalog)||
+  findCompanyWorkByLoteamento(fields['Loteamento cadastrado']||'',catalog)||
+  (matches.length===1?matches[0]:undefined);
  if(!row)return null;
  const metadata=Object.fromEntries(Object.entries(companyWorkMetadata(row)).filter(([,value])=>value));
  if('CÓD. OBRA' in fields)metadata['CÓD. OBRA']=row.workCode;

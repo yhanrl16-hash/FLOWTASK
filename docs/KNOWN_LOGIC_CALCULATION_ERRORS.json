@@ -395,7 +395,7 @@
       "tests": [
         "tests/companyWorkCorrection.test.ts"
       ],
-      "relatedPRs": [],
+      "relatedPRs": [293],
       "safety": "Manter casos ambíguos ou com conflito de chave de venda em revisão, sem gravar por similaridade."
     }
   ]
