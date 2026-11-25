@@ -7,9 +7,8 @@ import {ProcessCompletionButton} from './ProcessCompletionButton';
 import {ConferenceWorkClock} from './ConferenceWorkClock';
 import {zohoStatusLabel} from '../services/zohoSyncStatus';
 import type {ZohoSyncStatus} from '../services/zohoSyncStatus';
-import {PaymentStageFields} from './PaymentStageFields';
-import {needsPaymentStageDetails,validatePaymentStageDetails,paymentStageAuditDetails} from '../utils/paymentStageHandoff';
-import type {PaymentStageDetails} from '../utils/paymentStageHandoff';
+import {isPaymentSchedulingStage} from '../utils/paymentStageHandoff';
+import {savedPaymentContext} from '../utils/stageRecordedContext';
 import {ProcessIdentityEditor} from './ProcessIdentityEditor';
 import {ProcessFolderPathEditor} from './ProcessFolderPathEditor';
 import {PROCESS_FOLDER_PATH_PENDING_ID,savedProcessFolderPath} from '../utils/processFolderPathPending';
@@ -279,10 +278,6 @@ export const ProcessDetailModal: React.FC<ProcessDetailModalProps> = ({
    setApprovalForwardingInput(approvalIsoToLocalDateTime(task.approvalForwardedAt));
    setApprovalForwardingError('');
   },[task.id,task.approvalForwardedAt]);
-  const [approvalPaymentDetails,setApprovalPaymentDetails]=useSessionDraftState<PaymentStageDetails>(
-    currentUser.id,draftScope,'approvalPaymentDetails',
-    {paymentDate:task.paymentDate||'',paymentProcessNumber:task.paymentProcessNumber||''}
-  );
 
   const [paymentReceiptName, setPaymentReceiptName] = useSessionDraftState(currentUser.id,draftScope,'paymentReceiptName','');
   const [showDeleteModal, setShowDeleteModal] = useState(false);
@@ -299,8 +294,7 @@ export const ProcessDetailModal: React.FC<ProcessDetailModalProps> = ({
   const missingForwardingDate=missingApprovalForwardingDateTime(task,stages);
   const approvalNextStage=stages.find(s=>s.order>(currentStage?.order||0))||
     stages.find(s=>s.id==='stage-7')||stages.find(s=>s.id==='stage-8');
-  const approvalRequiresPaymentDetails=approvalDecision==='aprovado'&&
-    needsPaymentStageDetails(task.currentStageId,approvalNextStage);
+  const approvalRequiresPaymentDetails=approvalDecision==='aprovado'&&isPaymentSchedulingStage(approvalNextStage);
   const postApprovalStage = isStageAfterApproval(task.currentStageId, stages);
   const isSlaActive = !isTaskSlaExempt(task, stages);
   const sla = calculateProcessSLA(task, stages, now);
@@ -740,11 +734,7 @@ export const ProcessDetailModal: React.FC<ProcessDetailModalProps> = ({
       setApprovalError('A justificativa é obrigatória para Reprovação ou Solicitação de Correção.');
       return;
     }
-    if(approvalRequiresPaymentDetails){
-      const error=validatePaymentStageDetails(approvalPaymentDetails);
-      if(error){setApprovalError(error);return;}
-    }
-    const paymentNote=approvalRequiresPaymentDetails?paymentStageAuditDetails(approvalPaymentDetails):'';
+    const paymentNote=approvalRequiresPaymentDetails?savedPaymentContext(task):'';
 
     const newApprovalAction = {
       id: `appr-${Date.now()}`,
@@ -821,21 +811,22 @@ export const ProcessDetailModal: React.FC<ProcessDetailModalProps> = ({
       isResolved:false,
     };
 
+    const approvalHistoryId='hist-'+Date.now();
+    const approvalContext={...task,approvals:[newApprovalAction,...task.approvals]};
+    const approvalComments=targetStageId!==task.currentStageId
+      ?appendStageTransitionComment(approvalContext,approvalHistoryId,targetStageName,currentUser,timerStartedAt)
+      :task.comments;
     const updatedTask: ProcessTask = {
       ...task,
-      ...(approvalRequiresPaymentDetails?{
-        paymentDate:approvalPaymentDetails.paymentDate.trim(),
-        paymentProcessNumber:approvalPaymentDetails.paymentProcessNumber.trim(),
-      }:{}),
       currentStageId: targetStageId,
       currentStageStartedAt: timerStartedAt,
       currentStageDeadlineAt: timerDeadlineAt,
       approvals: [newApprovalAction, ...task.approvals],
-      comments: shouldRegisterCommissionObservation ? [commissionObservationComment,...(task.comments||[])] : task.comments,
+      comments: shouldRegisterCommissionObservation ? [commissionObservationComment,...(approvalComments||[])] : approvalComments,
       timers: updatedTimers,
       history: [
         {
-          id: `hist-${Date.now()}`,
+          id: approvalHistoryId,
           timestamp: timerStartedAt,
           user: currentUser.name,
           previousStageName: currentStage?.name || '',
@@ -2354,7 +2345,7 @@ export const ProcessDetailModal: React.FC<ProcessDetailModalProps> = ({
                     </div>
                   </div>
 
-                  {approvalRequiresPaymentDetails&&<PaymentStageFields value={approvalPaymentDetails} onChange={setApprovalPaymentDetails}/>}
+                  {approvalRequiresPaymentDetails&&<pre className="whitespace-pre-wrap text-xs">{savedPaymentContext(task)}</pre>}
 
                   <div>
                     <label className="block text-xs font-bold text-slate-700 mb-1">
