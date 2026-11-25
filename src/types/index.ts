@@ -499,6 +499,7 @@ export type RemittanceDestination='Arquivo Geral'|'Depto Financeiro'|'Arquivo & 
 export interface ProcessRemittance {id:string;batchId:string;destination:RemittanceDestination;notes:string;sentAt:string;sentById:string;sentBy:string;}
 export interface ProcessPaymentEntry {
   id:string;
+  sourceId?:string; // Identificador estável da parcela financeira de origem
   parcel:string;
   purpose:string;
   amountCents:number;

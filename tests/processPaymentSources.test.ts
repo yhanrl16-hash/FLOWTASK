@@ -1,0 +1,14 @@
+import assert from 'node:assert/strict';
+import {processPaymentSources} from '../src/utils/processPaymentSources';
+import type {ProcessTask} from '../src/types';
+const task={category:'Acordo Jurídico',agreementData:{netAmountToReceive:46200,installmentsCount:6,firstDueDate:'2026-12-10',financialAddendumAmount:1000,compensationAmount:2000,lawyerFeesAmount:0}} as ProcessTask;
+const rows=processPaymentSources(task);
+assert.equal(rows.length,6);
+assert.equal(rows.reduce((s,r)=>s+r.amountCents,0),4620000);
+assert.equal(rows[5].dueDate,'2027-05-10');
+assert.equal(rows[0].amountCents,770000);
+const noDate={...task,agreementData:{...task.agreementData!,firstDueDate:''}};
+assert.equal(processPaymentSources(noDate).length,0);
+const manual={...task,agreementData:{...task.agreementData!,applicantInstallments:[{number:1,amount:123.45,dueDate:'2027-01-20'}]}};
+assert.equal(processPaymentSources(manual)[0].amountCents,12345);
+console.log('processPaymentSources: OK');
