@@ -2954,3 +2954,13 @@ tr.ft-revenue-responsibility-row > th[scope="row"] {
   font-variant-numeric: tabular-nums;
 }
 .ft-stage-sla-actions > div:empty { display:none; }
+
+/* Flowtask wordmark, drawn in URW Bookman Demi. */
+.ft-brand-wordmark {
+  display: inline-block;
+  width: 4.66em;
+  max-width: 100%;
+  height: .77em;
+  background-color: currentColor;
+  mask: url('/flowtask-wordmark.svg') left center / contain no-repeat;
+}

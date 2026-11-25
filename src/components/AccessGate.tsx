@@ -152,7 +152,7 @@ export function AccessGate({children}:{children:React.ReactNode}){
  <section className="ft-login-panel ft-auth-glass relative z-10 w-full max-w-md space-y-4 rounded-2xl p-7 shadow-xl lg:w-[min(440px,36vw)] lg:max-w-none" style={{animation:'ftLoginEntrance .65s ease-out both'}}>
  <div className="flex items-center gap-2.5">
  <FlowtaskBrandMark size="lg"/>
- <h1 className="text-2xl font-extrabold text-blue-950">FLOWTASK</h1>
+ <h1 className="text-2xl text-blue-950"><span className="sr-only">Flowtask</span><span className="ft-brand-wordmark" aria-hidden="true"/></h1>
  </div><p className="text-xs font-medium text-slate-500">Gestão inteligente de processos <span className="ml-1 text-indigo-500">v{APP_VERSION}</span></p><h2 className="text-lg font-bold text-slate-800">{auth.currentUser?'Validação de acesso':'Entrar no sistema'}</h2><p className="text-xs text-slate-500">Use sua conta Google para acessar o Flowtask.</p>
 
  {!auth.currentUser&&<label className="flex items-start gap-2 text-xs leading-5 text-slate-700">

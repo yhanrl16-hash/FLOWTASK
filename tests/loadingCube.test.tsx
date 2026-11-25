@@ -6,7 +6,7 @@ import {FlowtaskLoading} from '../src/components/FlowtaskLoading';
 
 const markup=renderToStaticMarkup(<FlowtaskLoading/>);
 assert.match(markup,/FLOWTASK — carregando/);
-assert.match(markup,/flowtask-brand-mark[\s\S]*<span>Flowtask<\/span>[\s\S]*flowtask-globo-rede-neural-loop/);
+assert.match(markup,/flowtask-brand-mark[\s\S]*ft-brand-wordmark[\s\S]*flowtask-globo-rede-neural-loop/);
 assert.match(markup,/Globo holográfico com rede neural em rotação contínua/);
 assert.match(markup,/flowtask-globo-rede-neural-loop\.webm/);
 assert.doesNotMatch(markup,/canvas|cube-fallback|width="129"/i);
