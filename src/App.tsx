@@ -1854,6 +1854,7 @@ export function App() {
               onOpenEdit={(task) => setTaskForEdit(task)}
               onDeleteTask={handleDeleteTask}
               title="Processos com Prazo de 48h Vencido"
+              enableOverdueOrder
             />
           )}
 
