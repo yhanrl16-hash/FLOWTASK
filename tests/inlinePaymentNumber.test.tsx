@@ -1,0 +1,17 @@
+import assert from 'node:assert/strict';
+import {readFileSync} from 'node:fs';
+import React from 'react';
+import {renderToStaticMarkup} from 'react-dom/server';
+import {InlinePaymentNumber} from '../src/components/InlinePaymentNumber';
+import {savedPaymentContext} from '../src/utils/stageRecordedContext';
+import type {ProcessTask} from '../src/types';
+const html=renderToStaticMarkup(<InlinePaymentNumber value="12345" disabled={false} label="Editar número" onSave={async()=>true}/>);
+assert.match(html,/12345/);
+assert.match(html,/Editar número/);
+const source=readFileSync('src/components/ProcessPaymentEntries.tsx','utf8');
+assert.match(source,/Nº do processo de pagamento/);
+assert.match(source,/Observações do pagamento/);
+assert.match(source,/saveInlineNumber/);
+const task={paymentEntries:[{id:'1',parcel:'1',purpose:'Aditivo',amountCents:100,plannedDate:'2026-12-10',processNumber:'12345',status:'programado',paidDate:'',proof:'',updatedAt:'',updatedBy:'',notes:'Conferir comprovante'}]} as Partial<ProcessTask>;
+assert.match(savedPaymentContext(task),/Observações: Conferir comprovante/);
+console.log('inline payment numbers and notes: OK');
