@@ -219,7 +219,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
         <FlowtaskBrandMark size="sm"/>
        </button>
        <span className="hidden h-10 min-w-0 flex-col justify-center text-white lg:flex" aria-label={`FLOWTASK, versão ${APP_VERSION}`}>
-        <span className="whitespace-nowrap text-[25px] leading-[26px] font-black tracking-[-0.06em]">FLOWTASK</span>
+        <span className="ft-brand-wordmark text-[25px]" aria-hidden="true"/>
         <span className="text-[10px] leading-[12px] font-semibold text-blue-200">v{APP_VERSION}</span>
        </span>
       </div>
