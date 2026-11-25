@@ -1,3 +1,4 @@
+import {appendAnalysisStartComment} from '../utils/conferenceWorkClock';
 import {synchronizeDistratoToAdministrative} from '../utils/canonicalDistratoAllocation';
 import {appendStageTransitionComment} from '../utils/stageTransitionComment';
 import {createProcessesWithIdentity} from './processIdentity';
@@ -136,6 +137,24 @@ export async function saveSharedProcess(task:ProcessTask, existing=false, actor=
   return (await createProcessesWithIdentity([synchronizeFolderPathPending(task)],actor,true))[0];
  }
 }
+/** Registra uma vez o início real da análise, mesmo com duas sessões abertas. */
+export async function recordSharedAnalysisStart(
+ expected:Pick<ProcessTask,'id'|'currentStageId'|'currentStageStartedAt'>,
+ startedAt:string,actor:AccountProfile|null,
+):Promise<void>{
+ if(!actor||!canEditProcess(actor))throw Error('Sem permissão para registrar a análise.');
+ const ref=doc(processes,expected.id);
+ await runTransaction(accessDb,async tx=>{
+  const snapshot=await tx.get(ref);
+  if(!snapshot.exists())throw Error('O processo foi excluído.');
+  const task=snapshot.data().task as ProcessTask;
+  if(task.currentStageId!==expected.currentStageId||task.currentStageStartedAt!==expected.currentStageStartedAt)
+   throw Error('A etapa do processo mudou. Atualize a consulta.');
+  const updated=appendAnalysisStartComment(task,startedAt,actor.name);
+  if(updated!==task)tx.update(ref,{'task.comments':updated.comments,updatedAt:new Date().toISOString()});
+ });
+}
+
 export async function deleteSharedProcess(id:string,archive?:{user:string;timestamp:string;excludeDemo:boolean}){
  const ref=doc(processes,id);
  if(!archive||archive.excludeDemo){await deleteDoc(ref);return;}

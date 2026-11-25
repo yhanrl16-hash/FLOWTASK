@@ -7,6 +7,7 @@ import {
  isAwaitingApprovalForwarding,missingApprovalForwardingDateTime,
  synchronizeApprovalForwardingPending,visibleApprovalForwardingPending,
 } from '../src/utils/approvalForwardingPending';
+import {reconcileProcessFields} from '../src/utils/processFieldReconciliation';
 import {generateApprovalProcessesSummary} from '../src/utils/approvalProcessSummary';
 
 const stages=[
@@ -64,6 +65,17 @@ assert.equal(visibleApprovalForwardingPending(entered,stages),null,
 assert.equal(missingApprovalForwardingDateTime(entered,stages),false);
 assert.equal(entered.approvalForwardedAt,iso);
 assert.equal(entered.pendings.length,1,'Pendência concluída preserva auditoria');
+const removed=synchronizeApprovalForwardingPending({
+ ...entered,approvalForwardedAt:undefined,approvalForwardedBy:undefined,
+},stages,now,entered);
+assert.equal(removed.approvalForwardedAt,undefined);
+assert.equal(removed.approvalForwardedBy,undefined);
+assert.equal(removed.pendings.find(p=>p.id===APPROVAL_FORWARDING_PENDING_ID)?.status,'pendente');
+assert.equal(removed.pendings.find(p=>p.id===APPROVAL_FORWARDING_PENDING_ID)?.completedAt,undefined);
+const serializedRemoval=JSON.parse(JSON.stringify(removed)) as ProcessTask;
+assert.equal(reconcileProcessFields(entered,serializedRemoval,entered).approvalForwardedAt,undefined);
+assert.throws(()=>reconcileProcessFields(entered,serializedRemoval,
+ {...entered,approvalForwardedAt:'2026-11-18T13:12:00.000Z'}),/CONFLITO DE SINCRONIZAÇÃO/);
 const closing=synchronizeApprovalForwardingPending({
  ...first,currentStageId:'finance',approvalForwardedAt:undefined,
 },stages,now,first);
@@ -95,6 +107,7 @@ assert.doesNotMatch(outside,/PENDÊNCIA: INFORMAR DATA E HORA/);
 const modal=readFileSync('src/components/ProcessDetailModal.tsx','utf8');
 assert.match(modal,/data-testid="approval-forwarding-datetime-input"/);
 assert.match(modal,/type="datetime-local"/);
+assert.match(modal,/Apagar data e hora/);
 assert.match(modal,/saveApprovalForwardingDateTime/);
 assert.match(modal,/if\(missingApprovalForwardingDateTime\(task,stages\)\)/,
  'Não permitir decisão de aprovação enquanto falta data/hora');

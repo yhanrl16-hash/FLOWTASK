@@ -37,7 +37,7 @@ import {
 import { NewFeaturesProvider } from './components/NewBadge';
 import {LatestUpdateNotice} from './components/LatestUpdateNotice';
 import React, { useState, useEffect, useRef } from 'react';
-import {watchSharedProcesses,advanceSharedProcesses,forwardSharedProcesses,saveSharedProcess,deleteSharedProcess,migrateLocalProcesses,clearSharedProcesses} from './services/sharedProcesses';
+import {recordSharedAnalysisStart,watchSharedProcesses,advanceSharedProcesses,forwardSharedProcesses,saveSharedProcess,deleteSharedProcess,migrateLocalProcesses,clearSharedProcesses} from './services/sharedProcesses';
 import {
   ProcessTask,
   Stage,
@@ -386,7 +386,7 @@ export function App() {
   const pendingProcessBases=useRef<Map<string,ProcessTask>>(new Map());
   const processWriteQueues=useRef<Map<string,Promise<void>>>(new Map());
   const adminSaveWaiters=useRef<Map<string,Array<{before:unknown;expected:unknown;resolve:(confirmed:boolean)=>void;reject:(error:Error)=>void}>>>(new Map());
-  const approvalForwardingSaveWaiters=useRef<Map<string,Array<{expected:string;resolve:(confirmed:boolean)=>void;reject:(error:Error)=>void}>>>(new Map());
+  const approvalForwardingSaveWaiters=useRef<Map<string,Array<{expected:string|undefined;resolve:(confirmed:boolean)=>void;reject:(error:Error)=>void}>>>(new Map());
   const resolveAdminSave=(id:string,confirmed:ProcessTask|null)=>{
     const waiters=adminSaveWaiters.current.get(id)||[];
     adminSaveWaiters.current.delete(id);
@@ -1386,7 +1386,6 @@ export function App() {
   const handleSaveApprovalForwardingConfirmed=(updatedTask:ProcessTask):Promise<boolean>=>{
     if(!sharedReady||sharedError)return Promise.resolve(false);
     const expected=updatedTask.approvalForwardedAt;
-    if(!expected)return Promise.resolve(false);
     return new Promise<boolean>((resolve,reject)=>{
       const previous=approvalForwardingSaveWaiters.current.get(updatedTask.id)||[];
       approvalForwardingSaveWaiters.current.set(updatedTask.id,[...previous,{expected,resolve,reject}]);
@@ -2032,6 +2031,7 @@ export function App() {
           onSavePaymentEntriesConfirmed={handleSavePaymentEntriesConfirmed}
           onSaveAdminTaskConfirmed={handleUpdateAdminTaskConfirmed}
           onSaveApprovalForwardingConfirmed={handleSaveApprovalForwardingConfirmed}
+          onRecordAnalysisStart={(task,startedAt)=>recordSharedAnalysisStart(task,startedAt,currentUser)}
           canEditAdmin={canEditProcess(currentUser)}
           clockCoveredByModal={Boolean(taskForEdit||taskForStageChange||taskForTransfer)}
           zohoStatus={zohoSyncStatus[selectedTask.id]}

@@ -395,3 +395,8 @@ Em **Todos os Processos → Auditoria de empresas e obras**, a leitura comparati
 O formulário não oferece restauração de processos de demonstração no Firestore; importação de backup antigo que inclua IDs reconhecidos das fixtures do projeto é bloqueada até segregação. Novos cadastros não devem presumir vistoria com foto, cartório notificado, número de notificação, data da foto, datas de pagamento/parcelas ou dados e valores fictícios. A edição de processos sem dados antigos não deve preencher automaticamente exemplos como acordo de R$ 100.000,00, custas de R$ 350,00 ou o campo Sublote `A5`. Defaults monetários de zero representam formulário inicial não confirmado, não validação documental; dados reais anteriores continuam intocados.
 
 Validar segurança, persistência e interoperabilidade em duas sessões após a publicação; testes locais/CI não comprovam que os registros existentes foram corrigidos ou que o catálogo local é idêntico em todas as contas. Testes: `companyWorkAudit.test.tsx`, `noFictitiousProcessDefaults.test.mjs`, `processClientPencilEdit.test.tsx`, `processIdentity.test.ts`; workflow `verify-company-work-audit.yml`.
+
+
+## Início de análise e data de encaminhamento
+
+O início real da contagem nas guias de conferência cria um comentário do Sistema por processo, com data e hora e identificação do operador. O registro usa transação e ID estável, sem alterar a data de entrada na etapa nem os totais locais do cronômetro. Apagar a data/hora manual do encaminhamento limpa o registro e reabre a pendência obrigatória enquanto o processo estiver aguardando aprovação. Editar ou apagar exige confirmação da persistência e fica na auditoria. Regressões: `tests/analysisStartComment.test.ts` e `tests/approvalForwardingDateTimePending.test.ts`.
