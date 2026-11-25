@@ -1,0 +1,13 @@
+import assert from 'node:assert/strict';
+import {savedPaymentContext,activePendingContext,stageRecordedContext} from '../src/utils/stageRecordedContext';
+import type {ProcessTask} from '../src/types';
+const task={pendings:[{id:'1',description:'Conferir IPTU',notes:'Extrato atualizado',status:'pendente'},{id:'2',description:'Item concluído',status:'concluida'},{id:'3',description:'Item dispensado',status:'cancelada'}],paymentEntries:[{id:'a',parcel:'1/2',purpose:'Aditivo',amountCents:12345,plannedDate:'2026-12-10',processNumber:'PG-1',status:'programado'},{id:'b',parcel:'1/2',purpose:'Indenização',amountCents:10000,plannedDate:'2026-12-10',processNumber:'PG-2',status:'programado'},{id:'c',purpose:'Cancelado',status:'cancelado'}]} as Partial<ProcessTask>;
+assert.match(activePendingContext(task),/Conferir IPTU — Extrato atualizado/);
+assert.doesNotMatch(activePendingContext(task),/Item concluído|Item dispensado/);
+assert.match(savedPaymentContext(task),/PG-1/);
+assert.match(savedPaymentContext(task),/PG-2/);
+assert.doesNotMatch(savedPaymentContext(task),/Cancelado/);
+assert.match(savedPaymentContext({}),/NENHUM DADO/);
+assert.match(stageRecordedContext({name:'Correção'},task),/Conferir IPTU/);
+assert.match(stageRecordedContext({name:'Tesouraria'},task),/PG-2/);
+console.log('stageRecordedContext: OK');
