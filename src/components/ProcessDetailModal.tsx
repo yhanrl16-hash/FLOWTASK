@@ -139,6 +139,7 @@ interface ProcessDetailModalProps {
   onOpenStageChange: (task: ProcessTask) => void;
   onOpenTransfer: (task: ProcessTask) => void;
   onUpdateTask: (updatedTask: ProcessTask) => boolean | void;
+  onSavePaymentEntriesConfirmed?: (updatedTask: ProcessTask) => Promise<boolean>;
   onSaveAdminTaskConfirmed?: (updatedTask: ProcessTask) => Promise<boolean>;
   onSaveApprovalForwardingConfirmed?: (updatedTask: ProcessTask) => Promise<boolean>;
   canEditAdmin?: boolean;
@@ -162,6 +163,7 @@ export const ProcessDetailModal: React.FC<ProcessDetailModalProps> = ({
   onProcessNotification,
   onOpenTransfer,
   onUpdateTask,
+  onSavePaymentEntriesConfirmed,
   onSaveAdminTaskConfirmed,
   onSaveApprovalForwardingConfirmed,
   canEditAdmin = false,
@@ -2390,7 +2392,7 @@ export const ProcessDetailModal: React.FC<ProcessDetailModalProps> = ({
           {activeTab === 'pagamento' && (
             <div className="space-y-6">
               <ProcessPaymentEntries key={task.id} task={task} actor={currentUser.name}
-                onSave={canEditAdmin&&onSaveAdminTaskConfirmed?entries=>onSaveAdminTaskConfirmed({...task,paymentEntries:entries,auditLogs:[recordAudit('Cadastro de pagamento alterado',JSON.stringify(task.paymentEntries||[]),JSON.stringify(entries)),...task.auditLogs]}):undefined}/>
+                onSave={canEditAdmin&&onSavePaymentEntriesConfirmed?entries=>onSavePaymentEntriesConfirmed({...task,paymentEntries:entries,auditLogs:[recordAudit('Cadastro de pagamento alterado',JSON.stringify(task.paymentEntries||[]),JSON.stringify(entries)),...task.auditLogs]}):undefined}/>
               {task.payment ? (
                 <div className="bg-white p-5 rounded-xl border border-slate-200 shadow-2xs space-y-5">
                   <div className="flex items-center justify-between border-b border-slate-100 pb-3">
