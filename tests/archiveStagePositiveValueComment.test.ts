@@ -33,11 +33,11 @@ assert.match(archive,/^PROCESSO ENCAMINHADO PARA ARQUIVO/);
 assert.match(archive,/PAGAMENTO DE IPTU E TAXAS PARA O DIA 18\/12\/2026 PROC'S DE PGTO PROC-TESTE-040/);
 assert.match(archive,/PROCESSO DE DISTRATO UNILATERAL/);
 assert.match(archive,/ID: 12345 - PESSOA FICTÍCIA - QD 04A - LT 01 - LOTEAMENTO CAMPO BELLO EXEMPLO - PORTO NACIONAL/);
-assert.equal(stageTransitionSuggestion({name:'Arquivo Geral'},task),archive);
+assert.ok(stageTransitionSuggestion({name:'Arquivo Geral'},task).startsWith(archive));
 assert.equal(stageTransitionSuggestion({name:'Aguardando Aprovação'},task).includes('PROCESSO DE DISTRATO UNILATERAL'),true);
 const actor={id:'admin',name:'Operador',role:'Administrador'};
 const comment=appendStageTransitionComment(task,'history-archive-1','Arquivo Geral',actor,'2026-11-23T13:00:00Z');
-assert.equal(comment[0].content,archive);
+assert.ok(comment[0].content.startsWith(archive));
 assert.equal(appendStageTransitionComment({...task,comments:comment},'history-archive-1','Arquivo Geral',actor,'2026-11-23T13:00:00Z').length,1,
  'Não duplicar comentário ao reprocessar mesma movimentação');
 const edited=appendStageTransitionComment(task,'history-archive-2','Arquivo Geral',actor,
@@ -67,7 +67,8 @@ assert.match(template,/PAGAMENTO DE IPTU E TAXAS PARA O DIA/);
 const noCity=archiveStageComment({...task,customFields:{}} as ProcessTask);
 assert.doesNotMatch(noCity,/PORTO NACIONAL/,'Cidade ausente não é inferida');
 const nonArchive=stageTransitionSuggestion({name:'Pagamento'},task);
-assert.equal(nonArchive,'PROCESSO ENCAMINHADO PARA PAGAMENTO.');
+assert.ok(nonArchive.startsWith('PROCESSO ENCAMINHADO PARA PAGAMENTO.'));
+assert.match(nonArchive,/PAGAMENTOS REGISTRADOS/);
 assert.deepEqual(task.comments,[],'A geração não modifica comentários persistidos');
 const detailSource=readFileSync('src/components/ProcessDetailModal.tsx','utf8');
 assert.ok(detailSource.includes("appendStageTransitionComment(task,'archive-'"),

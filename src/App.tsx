@@ -75,7 +75,8 @@ import {watchProcessAssigneeRules} from './services/processAssigneeSettings';
 import {applyProcessAssigneeRule,PROCESS_ASSIGNEE_CATEGORIES,selectConfiguredAssignee} from './utils/processAssigneeRouting';
 import type {ProcessAssigneeRules} from './utils/processAssigneeRouting';
 import {ASSIGNEE_CONFIG_UNAVAILABLE_NOTICE,isAssigneeConfigPending,isAssigneeConfigUnavailable} from './utils/assigneeRulesAvailability';
-import {isPaymentSchedulingStage,needsPaymentStageDetails,paymentStageAuditDetails,validatePaymentStageDetails} from './utils/paymentStageHandoff';
+import {isPaymentSchedulingStage} from './utils/paymentStageHandoff';
+import {savedPaymentContext} from './utils/stageRecordedContext';
 import type {PaymentStageDetails} from './utils/paymentStageHandoff';
 import { TransferModal } from './components/TransferModal';
 import { StageManagerModal } from './components/StageManagerModal';
@@ -1015,15 +1016,7 @@ export function App() {
     const currentStage = stages.find((s) => s.id === task.currentStageId);
     const newStage = stages.find((s) => s.id === newStageId);
     if(!newStage || newStageId===task.currentStageId)throw new Error('Escolha uma etapa de destino válida e diferente da etapa atual.');
-    const requiresPaymentDetails=needsPaymentStageDetails(task.currentStageId,newStage);
-    const paymentInformation=requiresPaymentDetails
-      ?{paymentDate:paymentDetails?.paymentDate?.trim()||'',paymentProcessNumber:paymentDetails?.paymentProcessNumber?.trim()||''}
-      :undefined;
-    if(paymentInformation){
-      const error=validatePaymentStageDetails(paymentInformation);
-      if(error)throw new Error(error);
-    }
-    const paymentNote=paymentInformation?paymentStageAuditDetails(paymentInformation):'';
+    const paymentNote=isPaymentSchedulingStage(newStage)?savedPaymentContext(task):'';
 
     const nowIso = new Date().toISOString();
     const newDeadlineIso = addWorkingMs(new Date(nowIso), SLA_MS).toISOString();
@@ -1096,10 +1089,6 @@ export function App() {
 
     const updatedTask: ProcessTask = {
       ...task,
-      ...(paymentInformation?{
-        paymentDate:paymentInformation.paymentDate,
-        paymentProcessNumber:paymentInformation.paymentProcessNumber,
-      }:{}),
       currentStageId: newStageId,
       slaPause: {totalPausedMs:0},
       currentStageStartedAt: nowIso,
@@ -1313,7 +1302,6 @@ export function App() {
     if(!authorizeProcessAction(currentUser,'approve'))throw Error('Sem permissão para mudar etapas.');
     const destination=stages.find(stage=>stage.id===stageId);
     if(!destination)throw Error('Etapa de destino não encontrada.');
-    if(isPaymentSchedulingStage(destination))throw Error('Para encaminhar à etapa de pagamento, altere cada processo individualmente e informe a data prevista e o número do processo de pagamento.');
     if(assigneeRulesPending)throw Error('Aguarde carregar a configuração de responsáveis.');
     if(assigneeRulesReady&&ids.some(id=>{const task=tasks.find(item=>item.id===id);return Boolean(task&&selectConfiguredAssignee(task.category,assigneeRules,users));}))throw Error('Para aplicar o responsável definido por tipo, movimente estes processos individualmente.');
     const results=await advanceSharedProcesses(ids,destination,stages,currentUser,reason);
