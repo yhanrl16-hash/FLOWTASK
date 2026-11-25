@@ -111,7 +111,21 @@ const view=readFileSync('src/components/ProcessDetailModal.tsx','utf8');
 for(const tab of PROCESS_DIAGNOSTIC_TABS){
  assert.ok(view.includes("id: '"+tab.id+"'"),'A aba '+tab.id+' deve existir no ProcessDetailModal e no catálogo do log');
 }
-assert.match(view,/downloadProcessTechnicalLog\(task,stages,activeTab\)/);
-assert.match(view,/downloadProcessTechnicalLog\(task,stages\)/);
-assert.match(view,/downloadProcessDiagnosticLog\(task,stages\)/);
+assert.match(view,/downloadProcessTechnicalLog\(task,stages,visibleTab,/);
+assert.match(view,/downloadProcessTechnicalLog\(task,stages,undefined,/);
+assert.match(view,/downloadProcessDiagnosticLog\(task,stages,/);
 console.log('Logs técnicos: correspondência com abas, configuração vigente, validação global, versão confidencial e proteção de dados OK.');
+
+const paymentLog=buildEditorProcessDiagnosticLog({
+ ...task,paymentEntries:[{
+  id:'ID_INTERNO_PRIVADO',parcel:'PARCELA_PRIVADA',purpose:'DESCRICAO_PRIVADA',
+  amountCents:12550,plannedDate:'2026-11-25',paidDate:'',processNumber:'REFERENCIA_PRIVADA',
+  status:'programado',proof:'COMPROVANTE_PRIVADO',notes:'OBSERVACAO_PRIVADA',
+  updatedAt:'2026-11-24T15:30:00.000Z',updatedBy:'AUTOR_PRIVADO',
+ }],
+},stages,undefined,config,'pagamento',{activeTab:'pagamento',syncState:'pendente'});
+assert.match(paymentLog,/Formato do log: 2/);
+assert.match(paymentLog,/sincronização: pendente/);
+assert.match(paymentLog,/paymentEntries\[0\]\.amountCents = 12550/);
+assert.match(paymentLog,/paymentEntries\[0\]\.plannedDate = 2026-11-25/);
+assert.doesNotMatch(paymentLog,/_PRIVAD[AO]/);

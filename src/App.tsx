@@ -2030,6 +2030,7 @@ export function App() {
           onUpdateTask={handleUpdateTask}
           onSavePaymentEntriesConfirmed={handleSavePaymentEntriesConfirmed}
           onSaveAdminTaskConfirmed={handleUpdateAdminTaskConfirmed}
+          diagnosticSyncState={!sharedReady||sharedError?'indisponível':pendingProcessWrites.current.has(selectedTask.id)?'pendente':'confirmado'}
           onSaveApprovalForwardingConfirmed={handleSaveApprovalForwardingConfirmed}
           onRecordAnalysisStart={(task,startedAt)=>recordSharedAnalysisStart(task,startedAt,currentUser)}
           canEditAdmin={canEditProcess(currentUser)}

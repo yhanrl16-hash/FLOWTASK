@@ -1,3 +1,4 @@
+import {APP_VERSION} from '../services/releaseNotes';
 import type {ProcessTask,Stage} from '../types';
 import {taskNameWithSale,standardTaskName} from './processIdentity';
 import {buildFinancialSummary,FINANCIAL_SUMMARY_RULES} from './financialSummary';
@@ -49,7 +50,21 @@ function walk(value:unknown,path:string,out:string[],depth=0){
 function row(label:string,amount:number,source:string,consumer:string){
  return label+': '+money(amount)+'\n  Origem: '+source+'\n  Destino: '+consumer;
 }
-export function buildProcessDiagnosticLog(task:ProcessTask,stages:readonly Stage[]=[],issuedAt=new Date(),config?:ProcessDiagnosticConfigurationSnapshot):string{
+export type ProcessDiagnosticContext={
+ activeTab?:string;
+ syncState?:'confirmado'|'pendente'|'indisponível';
+};
+
+function diagnosticContextLines(context?:ProcessDiagnosticContext):string[]{
+ const tab=context?.activeTab;
+ return [
+  'Formato do log: 2 | Versão do aplicativo: '+APP_VERSION,
+  'Aba aberta na captura: '+(tab&&isProcessDiagnosticTab(tab)?tab:'[NÃO INFORMADA]'),
+  'Estado observado da sincronização: '+(context?.syncState??'[NÃO CAPTURADO]'),
+ ];
+}
+
+export function buildProcessDiagnosticLog(task:ProcessTask,stages:readonly Stage[]=[],issuedAt=new Date(),config?:ProcessDiagnosticConfigurationSnapshot,context?:ProcessDiagnosticContext):string{
  const snapshot:ProcessTask=JSON.parse(JSON.stringify(task));
  const raw:string[]=[];
  walk(snapshot,'ProcessTask',raw);
@@ -211,6 +226,7 @@ export function buildProcessDiagnosticLog(task:ProcessTask,stages:readonly Stage
  return lines(
  'FLOWTASK — LOG DE DIAGNÓSTICO DE PROCESSO (SOMENTE LEITURA)',
  'Emissão: '+stamp(issuedAt),
+ ...diagnosticContextLines(context),
  'Processo: '+snapshot.processNumber+' | ID interno: '+snapshot.id,
  'Este arquivo pode conter dados pessoais, financeiros e comentários. Uso restrito a pessoas autorizadas; armazenar e compartilhar conforme LGPD.',
  'Fonte: instantâneo do ProcessTask autorizado que está visível na tela. Não é prova de confirmação de novo snapshot do servidor.',
@@ -243,6 +259,7 @@ export function buildProcessDiagnosticLog(task:ProcessTask,stages:readonly Stage
  }catch(error){
   return lines('FLOWTASK — LOG DE DIAGNÓSTICO (CÁLCULO NÃO CONCLUÍDO)',
    'Emissão: '+stamp(issuedAt),
+   ...diagnosticContextLines(context),
    'Processo: '+snapshot.processNumber+' | ID interno: '+snapshot.id,
    'Falha ao avaliar os valores derivados: '+(error instanceof Error?error.message:String(error)),
    'Os dados abaixo permanecem intactos. Não presumir resultado numérico enquanto existir essa falha.',
@@ -260,7 +277,7 @@ export function buildProcessDiagnosticLog(task:ProcessTask,stages:readonly Stage
  */
 export function buildEditorProcessDiagnosticLog(
  task:ProcessTask,stages:readonly Stage[]=[],issuedAt=new Date(),
- config?:ProcessDiagnosticConfigurationSnapshot,tab?:ProcessDiagnosticTabId
+ config?:ProcessDiagnosticConfigurationSnapshot,tab?:ProcessDiagnosticTabId,context?:ProcessDiagnosticContext
 ):string{
  const selected=tab&&isProcessDiagnosticTab(tab)?tab:undefined;
  let body:string;
@@ -274,7 +291,8 @@ export function buildEditorProcessDiagnosticLog(
  return lines(
   'FLOWTASK — DIAGNÓSTICO TÉCNICO POR ABA PARA EDITOR DE CÓDIGO',
   'Emissão: '+stamp(issuedAt),
-  'Referência: '+task.processNumber.replace(/[^A-Za-z0-9_-]/g,'').slice(0,60),
+  ...diagnosticContextLines(context),
+  'Referência do processo: '+(task.processNumber?'[CADASTRADA — OMITIDA]':'[AUSENTE]'),
   'Aba: '+(selected||'TODAS AS ABAS'),
   'Omitidos: nomes, CPF/CNPJ, descrições, comentários, conteúdo de anexos, caminhos e credenciais pessoais.',
   'Fonte: snapshot disponível na tela, não confirmação independente de persistência no Firestore.',
@@ -287,20 +305,19 @@ export function buildEditorProcessDiagnosticLog(
   'FIM DO LOG TÉCNICO — nenhuma alteração foi executada na geração.'
  );
 }
-export function downloadProcessTechnicalLog(task:ProcessTask,stages:readonly Stage[]=[],tab?:string):void{
+export function downloadProcessTechnicalLog(task:ProcessTask,stages:readonly Stage[]=[],tab?:string,context?:ProcessDiagnosticContext):void{
  const chosen=tab&&isProcessDiagnosticTab(tab)?tab:undefined;
- const text=buildEditorProcessDiagnosticLog(task,stages,new Date(),captureProcessDiagnosticConfiguration(),chosen);
+ const text=buildEditorProcessDiagnosticLog(task,stages,new Date(),captureProcessDiagnosticConfiguration(),chosen,context);
  const blob=new Blob(['\uFEFF',text],{type:'text/plain;charset=utf-8'});
  const url=URL.createObjectURL(blob);
  const anchor=document.createElement('a');
  anchor.href=url;
- anchor.download='FLOWTASK_LOG_TECNICO_'+(task.processNumber||task.id).replace(/[^A-Za-z0-9_-]/g,'_')+
-  '_'+(chosen||'todas_abas')+'_'+new Date().toISOString().slice(0,10)+'.txt';
+ anchor.download='FLOWTASK_LOG_TECNICO_'+(chosen||'todas_abas')+'_'+new Date().toISOString().slice(0,10)+'.txt';
  try{document.body.appendChild(anchor);anchor.click();}
  finally{anchor.remove();URL.revokeObjectURL(url);}
 }
-export function downloadProcessDiagnosticLog(task:ProcessTask,stages:readonly Stage[]=[]):void{
- const text=buildProcessDiagnosticLog(task,stages,new Date(),captureProcessDiagnosticConfiguration());
+export function downloadProcessDiagnosticLog(task:ProcessTask,stages:readonly Stage[]=[],context?:ProcessDiagnosticContext):void{
+ const text=buildProcessDiagnosticLog(task,stages,new Date(),captureProcessDiagnosticConfiguration(),context);
  const blob=new Blob(['\uFEFF',text],{type:'text/plain;charset=utf-8'});
  const url=URL.createObjectURL(blob);
  const anchor=document.createElement('a');

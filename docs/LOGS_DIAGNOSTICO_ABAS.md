@@ -66,3 +66,8 @@ O log técnico tem **limites**: é uma ferramenta de diagnóstico, não uma prov
 - `tests/processDiagnosticLog.test.ts`: contrato anterior, ausência/zero, segurança e fallback de cálculo.
 - `tests/processDiagnosticTabs.test.tsx`: mapeamento 1:1 com as abas, configurações locais, diagnóstico selecionado, divergências e omissão de conteúdo pessoal.
 - Pipeline independente: `.github/workflows/verify-process-diagnostic-tabs.yml`.
+
+
+### Contexto para reprodução no editor
+
+O formato 2 inclui versão do aplicativo, aba aberta e estado observado da sincronização na tela. Na aba Pagamento, a exportação técnica detalha centavos, situação e datas dos lançamentos, com indicadores de presença para comprovante, número, vínculo e observação. O identificador do processo fica restrito ao arquivo completo. Compare o resultado esperado com a saída da função indicada no log. Registre os passos e a evidência que estiverem faltando antes de propor uma correção.
