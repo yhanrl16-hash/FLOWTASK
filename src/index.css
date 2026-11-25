@@ -2082,6 +2082,20 @@ body { margin: 0; }
 }
 
 
+@media (max-width: 767px) {
+  .flowtask-app .ft-process-tabs {
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    overscroll-behavior-x: contain;
+    padding-block: 2px;
+  }
+
+  .flowtask-app .ft-process-tabs > button.ft-navigation-tab {
+    flex: 0 0 auto;
+    min-height: 44px;
+  }
+}
+
 /* Cadastro de processo: cada etapa tem contorno neon próprio.
    Escopo exclusivo às seções identificadas, sem pintar alertas, inputs,
    texto ou outras telas. Sobrescreve apenas a borda dos cards Glassy. */
