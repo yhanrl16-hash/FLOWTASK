@@ -4,7 +4,7 @@ import {CompanyWorkAuditPanel} from './CompanyWorkAuditPanel';
 import {generateApprovalProcessesSummary} from '../utils/approvalProcessSummary';
 import {hasApprovalForwardingDateTime,isAwaitingApprovalForwarding} from '../utils/approvalForwardingPending';
 import {filterArchiveSummaryProcesses,generateArchiveProcessesSummary} from '../utils/archiveProcessSummary';
-import {orderProcesses,PROCESS_ORDER_OPTIONS,type ProcessOrder} from '../utils/processOrder';
+import {orderProcesses,PROCESS_ORDER_OPTIONS,OVERDUE_ORDER_OPTIONS,type ProcessOrder} from '../utils/processOrder';
 import {inspectionDeadlineApplies} from '../utils/processCompletion';
 import {isOpenPriorityProcess,resolveProcessPriority} from '../utils/processPriority';
 import {SearchableSelect} from './SearchableSelect';
@@ -77,6 +77,7 @@ interface ProcessListViewProps {
   defaultFilter?: { key: string; value: string };
   /** Permite gerar relatório consolidado, exclusivamente na aba Arquivo. */
   enableArchiveReport?: boolean;
+  enableOverdueOrder?: boolean;
   /** Resumo textual de todos os processos da aba Aguardando Aprovação. */
   enableApprovalSummary?: boolean;
   /** Resumo textual de processos encaminhados ou arquivados na aba Arquivo. */
@@ -105,6 +106,7 @@ export const ProcessListView: React.FC<ProcessListViewProps> = ({
   title = 'Todos os Processos e Tarefas',
   defaultFilter,
   enableArchiveReport=false,
+  enableOverdueOrder=false,
   enableApprovalSummary=false,
   enableArchiveSummary=false,
   enableDuplicateReview=false,
@@ -577,7 +579,7 @@ export const ProcessListView: React.FC<ProcessListViewProps> = ({
         <label className="flex flex-wrap items-center gap-2 text-xs font-bold text-slate-600">
           Ordenar por
           <SearchableSelect aria-label="Ordenar processos" value={processOrder} onChange={e=>setProcessOrder(e.target.value as ProcessOrder)} className="w-full sm:w-60 rounded-lg border border-slate-200 bg-white p-2 text-sm font-normal text-slate-900">
-            {PROCESS_ORDER_OPTIONS.map(([value,label])=><option key={value} value={value}>{label}</option>)}
+            {(enableOverdueOrder ? [...OVERDUE_ORDER_OPTIONS, ...PROCESS_ORDER_OPTIONS] : PROCESS_ORDER_OPTIONS).map(([value,label])=><option key={value} value={value}>{label}</option>)}
           </SearchableSelect>
         </label>
         {/* Category Filter Pills */}
