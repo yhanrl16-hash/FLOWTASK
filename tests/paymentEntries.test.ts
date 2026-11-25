@@ -1,0 +1,18 @@
+import assert from 'node:assert/strict';
+import {summarizePaymentEntries,validatePaymentEntry,validPaymentDay} from '../src/utils/paymentEntries';
+import type {ProcessPaymentEntry} from '../src/types';
+const row=(other:Partial<ProcessPaymentEntry>={}):ProcessPaymentEntry=>({id:'a',parcel:'1',purpose:'IPTU',amountCents:101,plannedDate:'2026-12-10',processNumber:'123',status:'programado',paidDate:'',proof:'',updatedAt:'',updatedBy:'',...other});
+assert.equal(validatePaymentEntry(row(),[]),null);
+assert.ok(validatePaymentEntry(row({amountCents:0}),[]));
+assert.ok(validatePaymentEntry(row({plannedDate:'2026-02-30'}),[]));
+assert.ok(validatePaymentEntry(row({status:'pago'}),[]));
+assert.equal(validatePaymentEntry(row({status:'pago',paidDate:'2026-12-11',proof:'recibo'}),[]),null);
+assert.ok(validatePaymentEntry(row({id:'b'}),[row()]));
+assert.equal(validPaymentDay('2028-02-29'),true);
+const groups=summarizePaymentEntries([row(),row({id:'b',amountCents:202,status:'pago'}),row({id:'c',status:'cancelado'}),row({id:'d',plannedDate:'2026-12-12',amountCents:333})]);
+assert.equal(groups.length,2);
+assert.equal(groups[0].totalCents,303);
+assert.equal(groups[0].paidCents,202);
+assert.equal(groups[0].pendingCents,101);
+assert.equal(groups[1].totalCents,333);
+console.log('paymentEntries: OK');
