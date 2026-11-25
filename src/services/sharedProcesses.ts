@@ -1,3 +1,4 @@
+import {standardTaskName} from '../utils/processIdentity';
 import {appendAnalysisStartComment} from '../utils/conferenceWorkClock';
 import {synchronizeDistratoToAdministrative} from '../utils/canonicalDistratoAllocation';
 import {appendStageTransitionComment} from '../utils/stageTransitionComment';
@@ -29,7 +30,7 @@ export function watchSharedProcesses(next:(tasks:ProcessTask[])=>void,fail:(erro
   }));
  },fail);
 }
-export async function saveSharedProcess(task:ProcessTask, existing=false, actor=task.currentAssignee||'Cadastro',baseline?:ProcessTask,options:{recoverBeforeStageChange?:boolean}={}){
+export async function saveSharedProcess(task:ProcessTask, existing=false, actor=task.currentAssignee||'Cadastro',baseline?:ProcessTask,options:{recoverBeforeStageChange?:boolean;expectedCorrectionName?:string}={}){
  const payload={task:clean(task),updatedAt:new Date().toISOString()};
  if(existing){
   // A stale editor cannot erase a remittance committed by another session.
@@ -84,6 +85,11 @@ export async function saveSharedProcess(task:ProcessTask, existing=false, actor=
     } as ProcessTask['adminCancellationData']:undefined}:{}),
    }:payload.task;
    const reconciled=baseline?reconcileProcessFields(baseline,editingPayload,current):payload.task;
+   const rename=options.expectedCorrectionName!==undefined;
+   if(rename&&current.taskName!==options.expectedCorrectionName)throw Error('O nome da tarefa mudou em outra sessão. Recarregue o cadastro.');
+   const savedTaskName=rename?standardTaskName(reconciled):current.taskName;
+   if(rename&&(!savedTaskName||savedTaskName.length>500||savedTaskName!==payload.task.taskName))
+    throw Error('O nome calculado mudou ou é inválido. Confira os dados cadastrais e tente novamente.');
    // Não tratar toda a lista de pendências como um só campo. Preservar inclusões,
    // conclusões e edições independentes confirmadas por outras sessões.
    const reconciledPendings=baseline?reconcileProcessPendings(
@@ -113,7 +119,7 @@ export async function saveSharedProcess(task:ProcessTask, existing=false, actor=
    const mergedTask={...reconciled,...workflowEntries,...preserveCompletion,
     ...(stageChanged&&reconciled.adminCancellationData?{adminCancellationData:{...reconciled.adminCancellationData,conferenceData:current.adminCancellationData?.conferenceData}}:{}),
     ...(pendingEntries!==undefined?{pendings:pendingEntries}:{}),
-    taskName:current.taskName,processNumber:current.processNumber,
+    taskName:savedTaskName,processNumber:current.processNumber,
     standardProcessNumber:current.standardProcessNumber,workflowParticipants:current.workflowParticipants,
     ...(serverRemittances.length?{remittances:serverRemittances}:{}),
     ...commentUpdates,auditLogs} as ProcessTask;

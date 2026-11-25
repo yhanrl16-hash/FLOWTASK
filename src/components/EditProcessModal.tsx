@@ -77,7 +77,7 @@ interface EditProcessModalProps {
   users: UserType[];
   currentUser: UserType;
   onClose: () => void;
-  onSaveTask: (updatedTask: ProcessTask) => boolean;
+  onSaveTask: (updatedTask: ProcessTask, expectedCorrectionName?: string) => boolean|Promise<boolean>;
   onReloadFromShared?:()=>void;
   onDeleteTask?: (taskId: string) => void;
 }
@@ -107,6 +107,7 @@ export const EditProcessModal: React.FC<EditProcessModalProps> = ({
   const [paymentAllocations, setPaymentAllocations] = useSessionDraftState<PaymentAllocations>(currentUser.id,draftScope,'paymentAllocations',()=>resolvePaymentAllocations(task));
   const [processNumber,setProcessNumber]=useSessionDraftState(currentUser.id,draftScope,'editableProcessNumber',task.processNumber);
   const [taskName,setTaskName]=useSessionDraftState(currentUser.id,draftScope,'editableTaskName',task.taskName);
+  const [renameWithCompany,setRenameWithCompany]=useSessionDraftState(currentUser.id,draftScope,'renameWithCompany',false);
   const [identityBusy,setIdentityBusy]=React.useState(false);
   const identityBaseline=React.useRef({name:task.taskName,number:task.processNumber});
   const [category, setCategory] = useSessionDraftState<ProcessCategory>(currentUser.id,draftScope,'category',
@@ -378,6 +379,7 @@ export const EditProcessModal: React.FC<EditProcessModalProps> = ({
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    if(identityBusy)return;
     setError('');
     const retentionIssue=validateRetentionBreakdown(retentionPct,retentionEntries);
     if(retentionIssue){setError(retentionIssue);return;}
@@ -405,8 +407,11 @@ export const EditProcessModal: React.FC<EditProcessModalProps> = ({
       return;
     }
 
+    const savedTaskName=renameWithCompany
+      ?standardTaskName({clientId,clientName,quadra,lote,enterprise,companySpe,customFields:{...task.customFields,...customValues}})
+      :taskName.trim();
     const changedFields: string[] = [];
-    if (taskName !== task.taskName) changedFields.push(`Nome: "${task.taskName}" → "${taskName}"`);
+    if (savedTaskName !== task.taskName) changedFields.push(`Nome: "${task.taskName}" → "${savedTaskName}"`);
     if (category !== task.category) changedFields.push(`Categoria: "${task.category}" → "${category}"`);
     if (clientId !== task.clientId) changedFields.push(`ID Cliente: "${task.clientId}" → "${clientId}"`);
     if (clientName !== task.clientName) changedFields.push(`Cliente: "${task.clientName}" → "${clientName}"`);
@@ -599,7 +604,7 @@ export const EditProcessModal: React.FC<EditProcessModalProps> = ({
       customFields: {...task.customFields,...customValues},
       clientBlocks: selectedClientBlocks,
       customFieldLabels: {...snapshotFieldLabels(),...task.customFieldLabels},
-      taskName: taskName.trim(),
+      taskName: savedTaskName,
       category,
       clientId: clientId.trim(),
       clientName: clientName.trim(),
@@ -633,16 +638,22 @@ export const EditProcessModal: React.FC<EditProcessModalProps> = ({
       auditLogs: [auditEntry, ...task.auditLogs],
     };
 
-    if(taskName.trim()!==identityBaseline.current.name||processNumber.trim().toUpperCase()!==identityBaseline.current.number){
+    if((!renameWithCompany&&taskName.trim()!==identityBaseline.current.name)||processNumber.trim().toUpperCase()!==identityBaseline.current.number){
       if(identityBusy)return;setIdentityBusy(true);
-      try{const saved=await changeProcessIdentity(task.id,{taskName,processNumber,expectedName:identityBaseline.current.name,expectedNumber:identityBaseline.current.number},currentUser as AccountProfile);updatedTask.taskName=saved.taskName;updatedTask.processNumber=saved.processNumber;updatedTask.standardProcessNumber=saved.standardProcessNumber;}
+      try{const saved=await changeProcessIdentity(task.id,{taskName:renameWithCompany?identityBaseline.current.name:taskName,processNumber,expectedName:identityBaseline.current.name,expectedNumber:identityBaseline.current.number},currentUser as AccountProfile);if(!renameWithCompany)updatedTask.taskName=saved.taskName;updatedTask.processNumber=saved.processNumber;updatedTask.standardProcessNumber=saved.standardProcessNumber;identityBaseline.current={name:saved.taskName,number:saved.processNumber};}
       catch(error){setError(error instanceof Error?error.message:String(error));return;}finally{setIdentityBusy(false);}
     }
     updatedTask.priority=resolveProcessPriority(updatedTask,stages).level;
-    if(!onSaveTask(updatedTask)){
-      setError('Não foi possível salvar as alterações. O rascunho foi mantido nesta aba.');
+    setIdentityBusy(true);
+    try{
+      if(!await onSaveTask(updatedTask,renameWithCompany?identityBaseline.current.name:undefined)){
+        setError('Não foi possível salvar as alterações. O rascunho foi mantido nesta aba.');
+        return;
+      }
+    }catch(error){
+      setError(error instanceof Error?error.message:String(error));
       return;
-    }
+    }finally{setIdentityBusy(false);}
     clearSessionDraftScope(currentUser.id,draftScope);
     onClose();
   };
@@ -816,7 +827,7 @@ export const EditProcessModal: React.FC<EditProcessModalProps> = ({
                   <input data-collab-field="taskName" list={catalogListId("taskName")}
                     type="text"
                     value={taskName}
-                    onChange={e=>setTaskName(e.target.value)}
+                    onChange={e=>{setRenameWithCompany(false);setTaskName(e.target.value);}}
                     className="w-full text-xs p-2.5 bg-slate-50 border border-slate-300 rounded-lg focus:bg-white font-semibold"
                     required
                   />
@@ -950,6 +961,10 @@ export const EditProcessModal: React.FC<EditProcessModalProps> = ({
                 <CompanyWorkFields company={companySpe} work={enterprise} loteamento={loteamento}
                   onLoteamentoChange={setLoteamento}
                   onCompanyChange={setCompanySpe} onWorkChange={setEnterprise}
+                  onCorrect={row=>{
+                    setRenameWithCompany(true);
+                    setTaskName(standardTaskName({clientId,clientName,quadra,lote,enterprise:row.workCode,companySpe:row.company,customFields:customValues}));
+                  }}
                   onSelect={row=>{setCompanySpe(row.company);setEnterprise(row.workCode);setCustomValues(prev=>({...prev,...companyWorkMetadata(row)}));}} />
 
                 <div className="grid grid-cols-3 gap-2">

@@ -36,13 +36,14 @@ export async function correctCompanyWorkRecords(
       throw Error('O processo '+row.processNumber+' mudou em outra sessão. Gere nova prévia.');
      const stamp=new Date().toISOString();
      tx.update(refs[i],{
+      'task.taskName':row.after.taskName,
       'task.enterprise':row.after.enterprise,
       'task.companySpe':row.after.companySpe,
       'task.loteamento':row.after.loteamento,
       'task.customFields':{...task.customFields,...row.metadata},
       'task.auditLogs':[...(task.auditLogs||[]),{
        id:'company-work-'+crypto.randomUUID(),taskId:task.id,processNumber:task.processNumber,
-       timestamp:stamp,user:actor.name,action:'Padronização de loteamento, obra e SPE',
+       timestamp:stamp,user:actor.name,action:'Padronização de loteamento, obra, SPE e nome da tarefa',
        previousValue:JSON.stringify(row.before),
        newValue:JSON.stringify({...row.after,metadata:row.metadata}),
        details:'Correção em lote confirmada na Auditoria de empresas e obras.'

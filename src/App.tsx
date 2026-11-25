@@ -2072,7 +2072,7 @@ export function App() {
             setTaskForEdit(latest);
             setEditDraftRevision(value=>value+1);
           }}
-          onSaveTask={(updatedTask) => {
+          onSaveTask={async(updatedTask,expectedCorrectionName) => {
             // Não gravar um editor baseado em Obra/SPE desatualizadas de outra sessão.
             const latest=tasks.find(row=>row.id===updatedTask.id);
             if(!latest){window.alert('Processo não encontrado na base compartilhada. Reabra a lista antes de editar.');return false;}
@@ -2082,7 +2082,16 @@ export function App() {
               window.alert('Os dados cadastrais deste processo foram alterados em outra sessão. Use “Recarregar cadastro atual” para conferir a Obra, a SPE e os demais campos antes de salvar. O rascunho não foi enviado.');
               return false;
             }
-            if(!handleUpdateTask(updatedTask))return false;
+            if(expectedCorrectionName!==undefined){
+              if(!sharedReady||sharedError||!canEditProcess(currentUser)||pendingProcessWrites.current.has(updatedTask.id))
+                throw Error('Aguarde a sincronização anterior para salvar a correção.');
+              const committed=await saveSharedProcess(updatedTask,true,currentUser.name,latest,{expectedCorrectionName});
+              remoteBaseline.current.set(committed.id,JSON.stringify(committed));
+              skipRemoteWrite.current=true;
+              setTasks(previous=>previous.map(row=>row.id===committed.id?committed:row));
+              updatedTask=committed;
+              triggerAutoSyncIfEnabled(tasks.map(row=>row.id===committed.id?committed:row));
+            }else if(!handleUpdateTask(updatedTask))return false;
             setTaskForEdit(null);
             if (selectedTask?.id === updatedTask.id) {
               setSelectedTask(updatedTask);
