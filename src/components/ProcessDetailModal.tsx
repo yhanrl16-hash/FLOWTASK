@@ -204,6 +204,15 @@ export const ProcessDetailModal: React.FC<ProcessDetailModalProps> = ({
   // A navegação deve responder imediatamente e reposicionar o conteúdo,
   // mesmo após o usuário ter rolado até o fim de outra janela.
   const processTabsRef=React.useRef<HTMLDivElement>(null);
+  React.useEffect(()=>{
+    const tabs=processTabsRef.current;
+    const selected=tabs?.querySelector<HTMLButtonElement>('button[aria-selected="true"]');
+    if(!tabs||!selected||tabs.scrollWidth<=tabs.clientWidth)return;
+    const viewport=tabs.getBoundingClientRect();
+    const button=selected.getBoundingClientRect();
+    if(button.left<viewport.left)tabs.scrollLeft+=button.left-viewport.left;
+    else if(button.right>viewport.right)tabs.scrollLeft+=button.right-viewport.right;
+  },[task.id,visibleTab]);
   const selectProcessTab=(next:typeof activeTab)=>{
     setActiveTab(next);
     processTabsRef.current?.scrollIntoView({block:'start',behavior:'auto'});
@@ -1445,7 +1454,7 @@ export const ProcessDetailModal: React.FC<ProcessDetailModalProps> = ({
         </details>
         </section>
 
-        <div id="flowtask-process-active-panel" role="tabpanel" aria-labelledby={"flowtask-process-tab-"+visibleTab} tabIndex={0} className="shrink-0 scroll-mt-3 p-4 sm:px-6 sm:py-4 bg-transparent">
+        <div id="flowtask-process-active-panel" role="tabpanel" aria-labelledby={"flowtask-process-tab-"+visibleTab} tabIndex={0} className="min-w-0 shrink-0 scroll-mt-3 p-4 sm:px-6 sm:py-4 bg-transparent">
           {visibleTab === 'resumo' && (
             <div className="space-y-5" aria-label="Resumo e dados do cliente">
               {onOpenEdit&&<div className="flex justify-end">
