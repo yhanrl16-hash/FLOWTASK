@@ -8,7 +8,7 @@ const conference:AdminConferenceData={
   documents:[{id:'doc-12',name:'Comprovante',checked:false},{id:'doc-10',name:'Certidão do cartório',checked:false}],
   rules:[{id:'conf-2',title:'Conferir cliente',description:'Conferir contrato',checked:false}],
   clientBlocks:[{code:'11',label:'Bloqueio de cadastro',description:'Verificar bloqueio ativo',checked:true,status:'bloqueado'}],
-  hasClientBlockChecked:true,consultationResult:'Cliente com pendência cadastral em análise',
+  hasClientBlockChecked:false,
 };
 const original:ProcessTask={
   id:'pr-1',processNumber:'PR-001',category:'Distrato Unilateral',
@@ -25,6 +25,9 @@ assert.ok(open.some(p=>p.id==='review-pending:rule:conf-2'));
 assert.ok(open.some(p=>p.id==='review-pending:block:11'));
 assert.ok(open.some(p=>p.id==='review-pending:consultation:client-blocks'));
 
+assert.ok(!synchronizeReviewPendings(original,{...conference,hasClientBlockChecked:true},timestamp)
+ .some(item=>item.id==='review-pending:consultation:client-blocks'&&item.status==='pendente'));
+assert.ok(open.some(item=>item.id==='review-pending:block:11'&&item.status==='pendente'));
 const pendingIds=open.map(p=>p.id);
 let updatedConference=conference;
 for(const id of pendingIds)updatedConference=resolveReviewPendingInConference(updatedConference,id);

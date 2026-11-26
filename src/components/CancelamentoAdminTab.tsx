@@ -47,7 +47,6 @@ import {
   FileText,
   CheckSquare,
   Square,
-  UserCheck,
   MapPin,
   AlertCircle,
   Info,
@@ -466,16 +465,16 @@ export const CancelamentoAdminTab: React.FC<CancelamentoAdminTabProps> = ({
   const [hasClientBlockChecked, setHasClientBlockChecked] = useSessionDraftState<boolean>(userId,draftScope,'hasClientBlockChecked',
     initial.conferenceData?.hasClientBlockChecked ?? false
   );
-  const [consultationResult, setConsultationResult] = useSessionDraftState<string>(userId,draftScope,'consultationResult',
+  const [consultationResult] = useSessionDraftState<string>(userId,draftScope,'consultationResult',
     initial.conferenceData?.consultationResult || ''
   );
-  const [blockForwardedToArea, setBlockForwardedToArea] = useSessionDraftState<string>(userId,draftScope,'blockForwardedToArea',
+  const [blockForwardedToArea] = useSessionDraftState<string>(userId,draftScope,'blockForwardedToArea',
     initial.conferenceData?.blockForwardedToArea || ''
   );
-  const [blockProtocol, setBlockProtocol] = useSessionDraftState<string>(userId,draftScope,'blockProtocol',
+  const [blockProtocol] = useSessionDraftState<string>(userId,draftScope,'blockProtocol',
     initial.conferenceData?.blockProtocol || ''
   );
-  const [blockForwardedNotes, setBlockForwardedNotes] = useSessionDraftState<string>(userId,draftScope,'blockForwardedNotes',
+  const [blockForwardedNotes] = useSessionDraftState<string>(userId,draftScope,'blockForwardedNotes',
     initial.conferenceData?.blockForwardedNotes || ''
   );
 
@@ -521,8 +520,6 @@ export const CancelamentoAdminTab: React.FC<CancelamentoAdminTabProps> = ({
   const totalConferenceItems = visibleConferenceDocs.length + conferenceRules.length + clientBlocks.length + 1;
   const totalCompletedItems =
     docsCheckedCount + capysCheckedCount + rulesCheckedCount + blocksCheckedCount + (hasClientBlockChecked||isResolvedInPendings('consultation','client-blocks') ? 1 : 0);
-  const consultationReviewed = Boolean(hasClientBlockChecked&&consultationResult.trim()&&
-    !/pend[eê]ncia|bloqueio identificado/i.test(consultationResult));
   const isConferenceFullyCompleted = totalCompletedItems === totalConferenceItems;
   // Pendência encerrada não equivale à conferência documental formal.
   // Evita declarar "conforme" na ausência de comprovação.
@@ -530,8 +527,7 @@ export const CancelamentoAdminTab: React.FC<CancelamentoAdminTabProps> = ({
     (doc.id!==INSPECTION_PHOTO_DOCUMENT_ID&&doc.notApplicable))
     &&conferenceRules.every(rule=>rule.checked||rule.notApplicable)
     &&clientBlocks.every(block=>block.notApplicable||(block.checked&&block.status==='liberado'))
-    &&Boolean(hasClientBlockChecked&&consultationResult.trim()&&
-      !/pend[eê]ncia|bloqueio identificado/i.test(consultationResult));
+    &&hasClientBlockChecked;
 
   // Cálculo proporcional do IPTU (Considerando 01/01 do ano vigente e data de cálculo fornecida)
   const datePropCalc = optionalIptuPeriod(calculationDate, iptuBase, iptuRate, iptuStartDate, allowedCostItems(iptuRevenueItems,task.category),iptuDivisor,saleDate);
@@ -1375,7 +1371,6 @@ export const CancelamentoAdminTab: React.FC<CancelamentoAdminTabProps> = ({
                   </span>
                 </div>
 
-                 {hasClientBlockChecked&&!consultationReviewed&&<span role="status" className="text-xs font-semibold text-amber-800">Consulta marcada. Resultado cadastral ainda pendente de conferência.</span>}
                 {isResolvedInPendings('consultation','client-blocks')&&canEdit&&<button type="button"
                   onClick={()=>reopenFromReview('consultation','client-blocks')}
                   className="text-[11px] font-semibold text-indigo-700 hover:underline">Reabrir pendência da consulta</button>}
@@ -1475,84 +1470,7 @@ export const CancelamentoAdminTab: React.FC<CancelamentoAdminTabProps> = ({
                   </div>
                 </div>
 
-                {/* Registro do Resultado e Encaminhamento Obrigatório */}
-                <div className="p-4 rounded-xl border border-slate-200 bg-slate-50 space-y-3">
-                  <div className="flex items-center gap-2">
-                    <UserCheck className="w-4 h-4 text-purple-600" />
-                    <h5 className="text-xs font-bold text-slate-900 uppercase tracking-wider">
-                      Registrar Resultado da Consulta & Encaminhamento à Área Responsável
-                    </h5>
-                  </div>
-                  <p className="text-xs text-slate-500">
-                    Conforme o procedimento: <em>"Registrar o resultado da consulta e encaminhar eventual bloqueio para a área responsável antes de prosseguir."</em>
-                  </p>
 
-                  <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
-                    <div>
-                      <label className="block text-xs font-semibold text-slate-700 mb-1">
-                        Resultado da Consulta Cadastral *
-                      </label>
-                      <SearchableSelect
-                        value={consultationResult}
-                        disabled={!canEdit}
-                        onChange={(e) => {clearPendingResolution('consultation','client-blocks');setConsultationResult(e.target.value);}}
-                        className="w-full px-3 py-2 text-xs border border-slate-300 rounded-lg bg-white font-medium"
-                      >
-                        <option value="Sem bloqueios impeditivos identificados no cliente">
-                          Sem bloqueios impeditivos (Liberado)
-                        </option>
-                        <option value="Bloqueio identificado — Encaminhado para regularização antes do prosseguimento">
-                          Bloqueio identificado (Encaminhado para área)
-                        </option>
-                        <option value="Cliente com pendência cadastral em análise">
-                          Cliente com pendência cadastral em análise
-                        </option>
-                      </SearchableSelect>
-                    </div>
-
-                    <div>
-                      <label className="block text-xs font-semibold text-slate-700 mb-1">
-                        Área Responsável Encaminhada
-                      </label>
-                      <input
-                        type="text"
-                        value={blockForwardedToArea}
-                        disabled={!canEdit}
-                        onChange={(e) => setBlockForwardedToArea(e.target.value)}
-                        placeholder="Ex: Setor de Cobrança / Jurídico / Contratos"
-                        className="w-full px-3 py-2 text-xs border border-slate-300 rounded-lg bg-white font-medium"
-                      />
-                    </div>
-
-                    <div>
-                      <label className="block text-xs font-semibold text-slate-700 mb-1">
-                        Protocolo do Chamado / Despacho
-                      </label>
-                      <input
-                        type="text"
-                        value={blockProtocol}
-                        disabled={!canEdit}
-                        onChange={(e) => setBlockProtocol(e.target.value)}
-                        placeholder="Ex: CHAM-2026/8940"
-                        className="w-full px-3 py-2 text-xs border border-slate-300 rounded-lg bg-white font-mono"
-                      />
-                    </div>
-
-                    <div className="sm:col-span-2 lg:col-span-3">
-                      <label className="block text-xs font-semibold text-slate-700 mb-1">
-                        Observações e Despacho de Bloqueio
-                      </label>
-                      <textarea
-                        rows={2}
-                        value={blockForwardedNotes}
-                        disabled={!canEdit}
-                        onChange={(e) => setBlockForwardedNotes(e.target.value)}
-                        placeholder="Descreva detalhes do bloqueio identificado, providências solicitadas e resposta da área antes de concluir o distrato..."
-                        className="w-full px-3 py-2 text-xs border border-slate-300 rounded-lg bg-white"
-                      />
-                    </div>
-                  </div>
-                </div>
               </div>
             )}
           </div>

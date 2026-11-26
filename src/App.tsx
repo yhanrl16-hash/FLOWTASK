@@ -1,7 +1,7 @@
 import {PaymentEntriesSummary} from './components/ProcessPaymentEntries';
 import {synchronizeMaintenanceToAdmin} from './utils/maintenanceAdminSynchronization';
 import {adminChangesConfirmed} from './utils/adminSaveConfirmation';
-import {appendStageTransitionComment} from './utils/stageTransitionComment';
+import {appendStageTransitionComment,stageTransitionSuggestion} from './utils/stageTransitionComment';
 import {watchWorkflowParticipants} from './services/workflowParticipants';
 import type {WorkflowParticipant} from './utils/workflowParticipants';
 import {SearchableSelect} from './components/SearchableSelect';
@@ -687,7 +687,6 @@ export function App() {
 
   const [selectedTask, setSelectedTask] = useState<ProcessTask | null>(null);
   const [commentRequestedTab,setCommentRequestedTab]=useState<'cliente'|'distrato'|'acordo'|'admin'|'pagamento'|'maintenance'|'aprovacao'|undefined>();
-  const [reviewForwardingPreset,setReviewForwardingPreset]=useState<{taskId:string;stageId:string}|null>(null);
   const [taskForStageChange, setTaskForStageChange] = useState<ProcessTask | null>(null);
   const [taskForTransfer, setTaskForTransfer] = useState<ProcessTask | null>(null);
   const [taskForEdit, setTaskForEdit] = useState<ProcessTask | null>(null);
@@ -967,9 +966,10 @@ export function App() {
     newStageId: string,
     reason: string,
     comment: string,
-    paymentDetails?: PaymentStageDetails
+    paymentDetails?: PaymentStageDetails,
+    sourceTask=taskForStageChange
   ):Promise<boolean> => {
-    if (!taskForStageChange) throw new Error('O processo selecionado não está mais disponível. Reabra o processo e tente novamente.');
+    if (!sourceTask) throw new Error('O processo selecionado não está mais disponível. Reabra o processo e tente novamente.');
     if(!sharedReady){
       throw new Error('Sem conexão confirmada com a lista de processos do Firestore. Nenhuma etapa foi alterada. Confira a sincronização.');
     }
@@ -981,7 +981,7 @@ export function App() {
     // Concluir a fila anterior ANTES de montar a nova etapa. Em caso de falha,
     // a edição permanece no mapa de pendências e pode ser reenviada com a mesma
     // conciliação transacional (sem descartar nem sobrescrever dados de terceiros).
-    const stageTaskId=taskForStageChange.id;
+    const stageTaskId=sourceTask.id;
     await (processWriteQueues.current.get(stageTaskId)||Promise.resolve()).catch(()=>undefined);
     const unsaved=pendingProcessWrites.current.get(stageTaskId);
     if(unsaved){
@@ -1014,7 +1014,7 @@ export function App() {
     const task=JSON.parse(latestConfirmed) as ProcessTask;
     // Uma tela desatualizada não pode movimentar uma etapa diferente da vista
     // originalmente pelo operador.
-    if(task.currentStageId!==taskForStageChange.currentStageId)
+    if(task.currentStageId!==sourceTask.currentStageId)
       throw new Error('A etapa mudou em outra sessão. Reabra o processo para conferir antes de movimentar.');
     const currentStage = stages.find((s) => s.id === task.currentStageId);
     const newStage = stages.find((s) => s.id === newStageId);
@@ -1170,7 +1170,6 @@ export function App() {
     const targetGroup = newStage?.sidebarGroup || (newStage?.isFinal?'completed':newStage?.isPaymentStage?'payments':newStage?.isApprovalStage?'approvals':'processes');
     const targetView: NavView = targetGroup==='processes'?'all_tasks':(['payments','approvals','completed','archive'].includes(targetGroup)?targetGroup as NavView:`category:${encodeURIComponent(targetGroup)}` as NavView);
     setCurrentView(targetView);
-    setReviewForwardingPreset(null);
     setTaskForStageChange(null);
     return true;
   };
@@ -2038,10 +2037,9 @@ export function App() {
           onUpdateTask={handleUpdateTask}
           onSavePaymentEntriesConfirmed={handleSavePaymentEntriesConfirmed}
           onSaveAdminTaskConfirmed={handleUpdateAdminTaskConfirmed}
-          onForwardSavedReview={authorizeProcessAction(currentUser,'approve')?(task,stageId)=>{
-            setReviewForwardingPreset({taskId:task.id,stageId});
-            setTaskForStageChange(task);
-          }:undefined}
+          onForwardSavedReview={authorizeProcessAction(currentUser,'approve')?(task,stageId)=>
+            handleConfirmStageChange(stageId,'Encaminhado para aprovação após salvar a revisão',
+              stageTransitionSuggestion(stages.find(stage=>stage.id===stageId),task),undefined,task):undefined}
           diagnosticSyncState={!sharedReady||sharedError?'indisponível':pendingProcessWrites.current.has(selectedTask.id)?'pendente':'confirmado'}
           onSaveApprovalForwardingConfirmed={handleSaveApprovalForwardingConfirmed}
           onRecordAnalysisStart={(task,startedAt)=>recordSharedAnalysisStart(task,startedAt,currentUser)}
@@ -2118,11 +2116,10 @@ export function App() {
       {taskForStageChange && (
         <StageChangeModal
           task={taskForStageChange}
-          initialDestinationStageId={reviewForwardingPreset?.taskId===taskForStageChange.id?reviewForwardingPreset.stageId:undefined}
           stages={stages}
           currentUser={currentUser}
           now={now}
-          onClose={() => {setReviewForwardingPreset(null);setTaskForStageChange(null);}}
+          onClose={() => setTaskForStageChange(null)}
           assigneeRulesWarning={assigneeRulesUnavailable?ASSIGNEE_CONFIG_UNAVAILABLE_NOTICE:undefined}
           onConfirmStageChange={handleConfirmStageChange}
         />
