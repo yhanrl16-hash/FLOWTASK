@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import React from 'react';
 import {renderToStaticMarkup} from 'react-dom/server';
 import {parseRetentionPercentage,formatRetentionPercentage,RetentionPercentageInput} from '../src/components/RetentionPercentageInput';
-import {calculateDistratoTotals} from '../src/utils/processCalculations';
+import {calculateDistratoTotals,calculateRetentionForTarget} from '../src/utils/processCalculations';
 assert.equal(parseRetentionPercentage('47,25'),47.25);
 assert.equal(parseRetentionPercentage('47.25%'),47.25);
 assert.equal(parseRetentionPercentage('0,01'),0.01);
@@ -29,3 +29,13 @@ const totals=calculateDistratoTotals({paidPrincipalAmount:5272.77,retentionPerce
 assert.equal(Number(totals.calculatedRetentionAmount.toFixed(2)),2491.38);
 assert.equal(Number(totals.totalToReceive.toFixed(2)),2781.39);
 console.log('Retenção decimal: vírgula, ponto, centésimos, limites, campo editável e cálculo monetário OK.');
+
+const data={paidPrincipalAmount:2589.25,outstandingIptuAmount:893.95,outstandingSaleCostsAmount:638.56};
+const zero=calculateRetentionForTarget(data,0);
+assert.equal(zero?.retentionAmount,1056.74);
+assert.equal(zero?.balance,0);
+assert.ok(Math.abs(zero!.percentage-40.8126)<0.0001);
+assert.equal(calculateRetentionForTarget(data,500)?.balance,500);
+assert.equal(calculateRetentionForTarget(data,2000),null);
+const withAdditional=calculateRetentionForTarget({...data,retentionEntries:[{id:'a',label:'Adicional',percentage:10}]},0);
+assert.ok(Math.abs(withAdditional!.percentage-zero!.percentage+10)<1e-9);
