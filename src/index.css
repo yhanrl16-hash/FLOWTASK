@@ -3005,3 +3005,24 @@ tr.ft-revenue-responsibility-row > th[scope="row"] {
   color:var(--ft-process-tab-label,#93c5fd) !important;
   -webkit-text-fill-color:currentColor !important;
 }
+
+/* Narrow rainbow sweep for task identification titles only. */
+@supports ((background-clip: text) or (-webkit-background-clip: text)) {
+  .ft-task-id-sweep {
+    --ft-sweep-width: 14ch;
+    background-image: linear-gradient(90deg, transparent, #ef4444, #f59e0b, #eab308, #22c55e, #0ea5e9, #a855f7, transparent), linear-gradient(currentColor, currentColor);
+    background-repeat: no-repeat;
+    background-size: var(--ft-sweep-width) 100%, 100% 100%;
+    background-clip: text;
+    -webkit-background-clip: text;
+    -webkit-text-fill-color: transparent;
+    animation: ft-task-id-sweep 5s linear infinite;
+  }
+  @keyframes ft-task-id-sweep {
+    from { background-position: calc(-1 * var(--ft-sweep-width)) 0, 0 0; }
+    to { background-position: calc(100% + var(--ft-sweep-width)) 0, 0 0; }
+  }
+  @media (prefers-reduced-motion: reduce), print {
+    .ft-task-id-sweep { animation: none; background-image: none; -webkit-text-fill-color: currentColor; }
+  }
+}
