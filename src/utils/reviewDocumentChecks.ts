@@ -1,4 +1,14 @@
-import type {AdminConferenceRuleItem,AdminConferenceDocumentItem} from '../types';
+import {companyKey,findCompanyWork,findCompanyWorkByLoteamento} from '../services/companyWorks';
+import {INSPECTION_PHOTO_DOCUMENT_ID} from './reviewInspectionEvidence';
+import type {ProcessTask,AdminConferenceRuleItem,AdminConferenceDocumentItem} from '../types';
+
+export const ARAGUAINA_NOTICE_RULE_ID='conf-4';
+
+export function isAraguainaReviewProcess(task:Partial<Pick<ProcessTask,'enterprise'|'loteamento'>>):boolean{
+ const work=findCompanyWorkByLoteamento(task.loteamento||'')||findCompanyWork(task.enterprise||'','workCode');
+ if(work)return companyKey(work.city)==='ARAGUAINA';
+ return [task.enterprise,task.loteamento].some(value=>/\bARAGUAINA\b/.test(companyKey(value||'')));
+}
 
 export const RETIRED_OPEN_INSTALLMENTS_RULE_ID='conf-10';
 export const RECENT_SALE_RECEIPTS_RULE:AdminConferenceRuleItem={
@@ -27,7 +37,7 @@ export const REVIEW_RULE_IDS_BY_DOCUMENT:Readonly<Record<string,readonly string[
   'doc-2':['conf-7','conf-8'], // Tela de distrato: gravação e rubricas
   'doc-3':['conf-1','conf-9'], // Extrato da comissão: cruzamento de venda e SPC
   'doc-4':['conf-2',RECENT_SALE_RECEIPTS_RULE.id],        // Extrato SPE: lançamentos, cliente e contrato
-  'doc-5':['conf-3'],        // Laudo de avaliação: prazo da foto de vistoria
+  [INSPECTION_PHOTO_DOCUMENT_ID]:['conf-3'], // Item de foto da vistoria
   'doc-7':['conf-4'],        // Notificação administrativa: regra Araguaína
   'doc-10':['conf-5'],       // Notificação extrajudicial: inadimplência
   'doc-11':['conf-6'],       // Extrato de IPTU: valor e taxa administrativa
