@@ -173,6 +173,27 @@ export function calculateDistratoTotals(
   };
 }
 
+/** Sugere a retenção principal para um saldo líquido exato em centavos. */
+export function calculateRetentionForTarget(
+  data: Partial<DistratoScreenData>,
+  target: number,
+): {percentage:number;retentionAmount:number;balance:number}|null {
+  if(!Number.isFinite(target)||target<0||data.retentionMode==='fixed')return null;
+  const base={...data,retentionPercentage:0,retentionEntries:[]};
+  const totals=calculateDistratoTotals(base);
+  if(totals.totalPaidAmount<=0)return null;
+  const cents=(value:number)=>Math.round(value*100);
+  const wanted=cents(target);
+  const additional=totalRetentionPercent(0,data.retentionEntries);
+  const totalPercentage=(cents(totals.totalPaidAmount)-cents(totals.outstandingDebtAmount)-wanted)/cents(totals.totalPaidAmount)*100;
+  const percentage=Math.max(0,totalPercentage-additional);
+  if(!Number.isFinite(totalRetentionPercent(percentage,data.retentionEntries)))return null;
+  const result=calculateDistratoTotals({...data,retentionPercentage:percentage});
+  if(cents(result.totalToReceive)!==wanted||cents(result.balanceDueAmount)>0)return null;
+  // Para saldo zero, também confira o saldo assinado quando a fórmula arredonda em centavos.
+  return {percentage,retentionAmount:result.calculatedRetentionAmount,balance:result.totalToReceive};
+}
+
 /**
  * Cálculos de IPTU Administrativo e Proporcional
  */

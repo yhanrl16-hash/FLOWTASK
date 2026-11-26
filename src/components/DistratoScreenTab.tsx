@@ -15,8 +15,8 @@ import {
   Save,
 } from 'lucide-react';
 import { DistratoScreenData, ProcessTask } from '../types';
-import { calculateDistratoTotals, formatBRL } from '../utils/processCalculations';
-import {RetentionPercentageInput} from './RetentionPercentageInput';
+import { calculateDistratoTotals, calculateRetentionForTarget, formatBRL } from '../utils/processCalculations';
+import {RetentionPercentageInput,formatRetentionPercentage} from './RetentionPercentageInput';
 import {AdditionalRetentionFields} from './AdditionalRetentionFields';
 import {totalRetentionPercent} from '../utils/retentionBreakdown';
 import type {RetentionEntry} from '../utils/retentionBreakdown';
@@ -92,9 +92,11 @@ export const DistratoScreenTab: React.FC<DistratoScreenTabProps> = ({
   const [outstandingSaleCosts, setOutstandingSaleCosts] = useState<number>(initial.outstandingSaleCostsAmount ?? 0);
   const [notes, setNotes] = useState<string>(initial.distratoNotes || '');
   const [savedSuccess, setSavedSuccess] = useState(false);
+  const [retentionCalculatorOpen,setRetentionCalculatorOpen]=useState(false);
+  const [targetRefund,setTargetRefund]=useState('0,00');
 
   // Recálculo dinâmico
-  const totals = calculateDistratoTotals({
+  const calculationData: Partial<DistratoScreenData> = {
     paidPrincipalAmount: principal,
     contractInterestAmount: interest,
     monetaryCorrectionAmount: correction,
@@ -106,7 +108,10 @@ export const DistratoScreenTab: React.FC<DistratoScreenTabProps> = ({
     ...(task.category==='Acordo Jurídico'?{retentionMode,fixedRetentionAmount:fixedRetention}:{}),
     outstandingIptuAmount: outstandingIptu,
     outstandingSaleCostsAmount: outstandingSaleCosts,
-  });
+  };
+  const totals=calculateDistratoTotals(calculationData);
+  const target=targetRefund.trim()?parseBRL(targetRefund):null;
+  const suggestion=retentionCalculatorOpen&&target!==null?calculateRetentionForTarget(calculationData,target):null;
 
   const handleSave = () => {
     if (!onUpdateDistrato) return;
@@ -404,6 +409,28 @@ export const DistratoScreenTab: React.FC<DistratoScreenTabProps> = ({
             </div>
           </div>
 
+          <button type="button" aria-expanded={retentionCalculatorOpen} aria-controls="ft-retention-calculator"
+            className="inline-flex items-center gap-2 rounded-lg border border-indigo-400 px-3 py-2 text-xs font-semibold"
+            onClick={()=>setRetentionCalculatorOpen(open=>!open)}>
+            <Calculator className="h-4 w-4" aria-hidden="true"/> Calcular percentual de retenção
+          </button>
+          {retentionCalculatorOpen&&<section id="ft-retention-calculator" className="space-y-2 rounded-lg border border-indigo-300 p-3 text-xs">
+            <label className="block space-y-1">
+              <span className="font-semibold">Saldo desejado a restituir (R$)</span>
+              <input type="text" inputMode="decimal" value={targetRefund} onChange={event=>setTargetRefund(event.target.value)}
+                className="block w-full max-w-48 rounded-lg border px-2 py-1.5"/>
+            </label>
+            <div role="status">
+              {suggestion?<p>Retenção principal sugerida: <strong>{formatRetentionPercentage(suggestion.percentage)}%</strong>
+                {' · '}Retenção total: {formatBRL(suggestion.retentionAmount)}{' · '}Saldo: {formatBRL(suggestion.balance)}</p>:
+                <p>{target===null||target<0?'Informe um saldo válido a partir de zero.':
+                  'Não foi possível atingir esse saldo com a base, os débitos e as retenções atuais.'}</p>}
+            </div>
+            <button type="button" disabled={!canEdit||!suggestion}
+              className="rounded-lg bg-indigo-700 px-3 py-2 font-semibold text-white disabled:opacity-50" onClick={()=>{
+                if(suggestion)updatePrimaryRetention(suggestion.percentage);
+              }}>Aplicar percentual ao formulário</button>
+          </section>}
           <AdditionalRetentionFields primary={retentionPct} entries={retentionEntries} onEntries={setRetentionEntries} totalPaid={totals.totalPaidAmount} disabled={!canEdit}/></>}
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <label id={'distrato-iptu-'+task.id} tabIndex={-1} className="scroll-mt-24 text-xs font-semibold text-slate-700">IPTU em aberto (R$)
