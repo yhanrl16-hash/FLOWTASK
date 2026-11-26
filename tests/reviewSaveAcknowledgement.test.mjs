@@ -7,8 +7,10 @@ const review=tab.slice(tab.indexOf("if(mode==='review'){"),tab.indexOf("const da
 assert.match(review,/const confirmed=await onUpdateAdminCancellation/,'Revisão aguarda o Firestore');
 assert.match(review,/if\(!confirmed\)/,'Rejeição de gravação deve apresentar erro');
 assert.match(review,/setSavedSuccess\(true\)/,'Sucesso só aparece depois da confirmação');
-assert.match(modal,/return onSaveAdminTaskConfirmed \? onSaveAdminTaskConfirmed\(updatedTask\)/,
+assert.match(modal,/return onSaveAdminTaskConfirmed \? onSaveAdminTaskConfirmed\(reconciledTask\)/,
  'A revisão usa o callback que aguarda o Firestore');
+assert.match(modal,/Revisão salva\. O resumo foi registrado em Comentários/);
+assert.ok(app.includes('confirmed.comments.some(comment=>comment.id===waiter.reviewCommentId)'));
 assert.match(app,/const committed=await saveSharedProcess/,'A persistência é aguardada');
 assert.match(app,/resolveAdminSave\(candidate.id,committed\|\|null\)/,'Resultado é comunicado após confirmação');
 assert.match(app,/rejectAdminSave\(task.id,err\)/,'Erro real da transação é repassado ao formulário administrativo');

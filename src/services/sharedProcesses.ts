@@ -134,8 +134,10 @@ export async function saveSharedProcess(task:ProcessTask, existing=false, actor=
    ));
    const financialTask=financialChanged&&mergedTask.distratoData
     ?synchronizeDistratoToAdministrative(mergedTask,mergedTask.distratoData):mergedTask;
-   const result=clean(synchronizeFolderPathPending(stageChanged
-     ?preserveSavedReviewPendingStateOnStageChange(mergedTask):financialTask));
+   const reviewSaved=!stageChanged&&mergedTask.comments.some(comment=>comment.id.startsWith('review-saved-')&&
+     !(current.comments||[]).some(saved=>saved.id===comment.id));
+   const result=clean(synchronizeFolderPathPending(stageChanged||reviewSaved
+     ?preserveSavedReviewPendingStateOnStageChange(financialTask):financialTask));
    tx.update(ref,{...payload,task:result});
    return result;
   });

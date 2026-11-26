@@ -15,7 +15,7 @@ export function getReviewRequirements(
 ):Requirement[]{
   const resolved=new Set(conference.resolvedPendingIds||[]);
  const reopened=new Set(conference.reopenedPendingIds||[]);
- const isDone=(id:string,checked:boolean)=>checked||(!reopened.has(id)&&resolved.has(id));
+ const isDone=(id:string,checked:boolean)=>!reopened.has(id)&&(checked||resolved.has(id));
   // A notificação (doc-10) é conferida pelo documento, não depende do
   // retorno do cartório ou de data/status de certidão no cadastro ADM.
   const toDocumentRequirement=(doc:NonNullable<AdminConferenceData['documents']>[number]):Requirement=>({
@@ -191,7 +191,7 @@ export function preserveSavedReviewPendingStateOnStageChange(task:ProcessTask):P
 export function pendingsWithSavedReview(task:ProcessTask):PendingItem[]{
  // O checklist legado deixou de ser requisito: ocultá-lo da lista ativa antes
  // mesmo de ocorrer um novo salvamento, preservando o registro no Firestore.
- return (synchronizeFolderPathPending(task).pendings||[]).map(item=>
+ return (synchronizeFolderPathPending(preserveSavedReviewPendingStateOnStageChange(task)).pendings||[]).map(item=>
   item.id==='review-pending:doc:'+RETIRED_DISTRATO_CHECKLIST_ID&&
   (item.status==='pendente'||item.status==='em_andamento')
    ?{...item,status:'cancelada' as const}:item);
@@ -201,6 +201,6 @@ export function pendingsWithSavedReview(task:ProcessTask):PendingItem[]{
  * Mantém reaberturas de itens efetivamente desmarcados e não cria evidências.
  */
 export function normalizeReviewReopenMarkers(task:ProcessTask,conference:AdminConferenceData):AdminConferenceData{
- const settled=new Set(getReviewRequirements(task,conference).filter(r=>r.done||r.waived).map(r=>r.id));
+ const settled=new Set(getReviewRequirements(task,{...conference,reopenedPendingIds:[]}).filter(r=>r.done||r.waived).map(r=>r.id));
  return {...conference,reopenedPendingIds:(conference.reopenedPendingIds||[]).filter(id=>!settled.has(id))};
 }

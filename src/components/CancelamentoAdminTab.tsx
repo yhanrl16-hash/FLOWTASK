@@ -241,7 +241,8 @@ interface CancelamentoAdminTabProps {
   onUpdateAdminCancellation?: (
     data: AdministrativeCancellationData,
     updatedTaskPartial?: Partial<ProcessTask>,
-    savedFromReview?: boolean
+    savedFromReview?: boolean,
+    reviewComment?: string
   ) => Promise<boolean>;
   canEdit?: boolean;
   onInsertCommentIntoTask?: (commentText: string) => void;
@@ -723,7 +724,7 @@ export const CancelamentoAdminTab: React.FC<CancelamentoAdminTabProps> = ({
       // Revisão independente: manter TODOS os valores financeiros do último processo
       // recebido por props, mesmo se Simulação ou outra sessão os alterou após abrir a aba.
       // Este é o único fluxo que gera pendências do checklist.
-      const confirmed=await onUpdateAdminCancellation({...(task.adminCancellationData || initial),conferenceData:normalizeReviewReopenMarkers(task,conferenceData)},undefined,true);
+      const confirmed=await onUpdateAdminCancellation({...(task.adminCancellationData || initial),conferenceData:normalizeReviewReopenMarkers(task,conferenceData)},undefined,true,generateConferenceSummaryText());
       if(!confirmed){setSaveAdminError('O Firestore não confirmou a revisão. As alterações foram preservadas neste formulário. Confira permissões e sincronização.');return;}
       // Limpar somente após a confirmação: não reidratar checklist antigo em
       // nova aba ou etapa; se falhar, manter intacto o rascunho do operador.

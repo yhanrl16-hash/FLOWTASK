@@ -385,12 +385,13 @@ export function App() {
   // Snapshot que o editor realmente viu antes da alteração (não o snapshot mais recente).
   const pendingProcessBases=useRef<Map<string,ProcessTask>>(new Map());
   const processWriteQueues=useRef<Map<string,Promise<void>>>(new Map());
-  const adminSaveWaiters=useRef<Map<string,Array<{before:unknown;expected:unknown;resolve:(confirmed:boolean)=>void;reject:(error:Error)=>void}>>>(new Map());
+  const adminSaveWaiters=useRef<Map<string,Array<{before:unknown;expected:unknown;reviewCommentId?:string;resolve:(confirmed:boolean)=>void;reject:(error:Error)=>void}>>>(new Map());
   const approvalForwardingSaveWaiters=useRef<Map<string,Array<{expected:string|undefined;resolve:(confirmed:boolean)=>void;reject:(error:Error)=>void}>>>(new Map());
   const resolveAdminSave=(id:string,confirmed:ProcessTask|null)=>{
     const waiters=adminSaveWaiters.current.get(id)||[];
     adminSaveWaiters.current.delete(id);
-    for(const waiter of waiters)waiter.resolve(Boolean(confirmed&&adminChangesConfirmed(waiter.before,waiter.expected,confirmed.adminCancellationData||null)));
+    for(const waiter of waiters)waiter.resolve(Boolean(confirmed&&adminChangesConfirmed(waiter.before,waiter.expected,confirmed.adminCancellationData||null)&&
+      (!waiter.reviewCommentId||confirmed.comments.some(comment=>comment.id===waiter.reviewCommentId))));
   };
   const rejectAdminSave=(id:string,cause:unknown)=>{
     const error=cause instanceof Error?cause:new Error(String(cause));
@@ -1421,7 +1422,10 @@ export function App() {
       const expected=updatedTask.adminCancellationData||null;
       const before=tasks.find(item=>item.id===updatedTask.id)?.adminCancellationData||null;
       const waiters=adminSaveWaiters.current.get(updatedTask.id)||[];
-      adminSaveWaiters.current.set(updatedTask.id,[...waiters,{before,expected,resolve,reject}]);
+      const previousComments=tasks.find(item=>item.id===updatedTask.id)?.comments||[];
+      const reviewCommentId=updatedTask.comments.find(comment=>comment.id.startsWith('review-saved-')&&
+        !previousComments.some(previous=>previous.id===comment.id))?.id;
+      adminSaveWaiters.current.set(updatedTask.id,[...waiters,{before,expected,reviewCommentId,resolve,reject}]);
       if(!handleUpdateTask(updatedTask)){
         const remaining=adminSaveWaiters.current.get(updatedTask.id)||[];
         adminSaveWaiters.current.set(updatedTask.id,remaining.filter(waiter=>waiter.resolve!==resolve));
