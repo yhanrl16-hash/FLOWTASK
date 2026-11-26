@@ -1,5 +1,6 @@
 import type { SLAStatus, Stage, ProcessTask } from '../types';
-import {calculateWorkingMsBetween} from './slaWorkSchedule';
+import {hasApprovalForwardingDateTime,isApprovalSlaStage} from './approvalSlaStart';
+import {addWorkingMs,calculateWorkingMsBetween} from './slaWorkSchedule';
 
 export const SLA_HOURS = 48;
 export const SLA_MS = SLA_HOURS * 60 * 60 * 1000; // 172,800,000 ms
@@ -64,8 +65,8 @@ export function isStageAfterApproval(stageId:string,stages:Stage[]=[]):boolean {
 export function isStageSlaEnabled(stageId:string,stages:Stage[]=[]):boolean {
  return stages.find(stage=>stage.id===stageId)?.countsSla!==false;
 }
-export function isTaskSlaExempt(task:Pick<ProcessTask,'approvals'|'currentStageId'|'completionRegistration'>,stages:Stage[]=[]):boolean {
- return !isStageSlaEnabled(task.currentStageId,stages)||isTaskClosed(task.currentStageId,stages)||isStageAfterApproval(task.currentStageId,stages)||isTaskApproved(task,stages);
+export function isTaskSlaExempt(task:Pick<ProcessTask,'approvals'|'currentStageId'|'completionRegistration'|'approvalForwardedAt'>,stages:Stage[]=[]):boolean {
+ return (isApprovalSlaStage(task.currentStageId,stages)&&!hasApprovalForwardingDateTime(task))||!isStageSlaEnabled(task.currentStageId,stages)||isTaskClosed(task.currentStageId,stages)||isStageAfterApproval(task.currentStageId,stages)||isTaskApproved(task,stages);
 }
 
 export function calculateSLA(
@@ -149,18 +150,26 @@ export function calculateSLA(
  * Nas etapas depois da aprovação não existe prazo nem atraso, mas o tempo
  * decorrido permanece disponível em formattedElapsed.
  */
+export function processSlaDeadline(task:Pick<ProcessTask,'currentStageId'|'currentStageDeadlineAt'|'approvalForwardedAt'|'slaPause'>,stages:readonly Stage[]):string{
+ if(!isApprovalSlaStage(task.currentStageId,stages))return task.currentStageDeadlineAt;
+ if(!hasApprovalForwardingDateTime(task))return '';
+ return addWorkingMs(task.approvalForwardedAt!,SLA_MS+(task.slaPause?.totalPausedMs||0)).toISOString();
+}
+
 export function calculateProcessSLA(
- task:Pick<ProcessTask,'approvals'|'currentStageId'|'completionRegistration'|'currentStageStartedAt'|'slaPause'|'openedAt'|'processCalculationDate'>,
+ task:Pick<ProcessTask,'approvals'|'currentStageId'|'completionRegistration'|'currentStageStartedAt'|'slaPause'|'openedAt'|'processCalculationDate'|'approvalForwardedAt'>,
  stages:Stage[],
  now:Date=new Date()
 ):SLACalculation {
  const postApproval=isStageAfterApproval(task.currentStageId,stages);
  const disabledBySetting=!isStageSlaEnabled(task.currentStageId,stages);
- const slaStart=task.currentStageStartedAt||task.processCalculationDate||task.openedAt;
- const base=calculateSLA(slaStart,now,isTaskSlaExempt(task,stages),task.slaPause);
- return postApproval||disabledBySetting ? {
+ const approvalStage=isApprovalSlaStage(task.currentStageId,stages);
+ const waiting=approvalStage&&!hasApprovalForwardingDateTime(task);
+ const slaStart=approvalStage&&task.approvalForwardedAt?task.approvalForwardedAt:task.currentStageStartedAt||task.processCalculationDate||task.openedAt;
+ const base=calculateSLA(waiting?now.toISOString():slaStart,now,isTaskSlaExempt(task,stages),waiting?undefined:task.slaPause);
+ return waiting||postApproval||disabledBySetting ? {
   ...base,
-  statusLabel:postApproval?'Sem SLA — após aprovação':'Sem SLA — etapa configurada',
+  statusLabel:waiting?'SLA aguardando data de encaminhamento':postApproval?'Sem SLA — após aprovação':'Sem SLA — etapa configurada',
   formattedRemaining:'Sem SLA',
   badgeClass:'bg-sky-100 text-sky-900 border-sky-300 font-semibold',
  } : base;

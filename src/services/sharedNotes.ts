@@ -5,8 +5,8 @@ import {auth} from './googleAuth';
 export const LEGACY_NOTES_KEY='flowtask_calendar_notes_v1';
 export const NOTES_MIGRATION_PREFIX='flowtask_notes_migrated_uid_';
 export type NoteVisibility='public'|'private';
-export type UserNote={visibility?:NoteVisibility;id:string;title:string;content:string;color:string;priority?:boolean;updatedAt:string;updatedById?:string;updatedByName?:string};
-export type NotePatch=Partial<Pick<UserNote,'title'|'content'|'color'|'priority'>>;
+export type UserNote={visibility?:NoteVisibility;category?:string;id:string;title:string;content:string;color:string;priority?:boolean;updatedAt:string;updatedById?:string;updatedByName?:string};
+export type NotePatch=Partial<Pick<UserNote,'title'|'content'|'color'|'priority'|'category'>>;
 /** Paleta única do frontend. Espelhar os hexadecimais em firestore.rules antes de publicar. */
 export const NOTE_COLORS=[
  {name:'Amarelo',value:'#fde68a'},
@@ -74,6 +74,7 @@ export function watchUserNotes(uid:string,onData:(notes:UserNote[],confirmed:boo
     const item:UserNote={
      id:entry.id,visibility,title:data.title,content:data.content,color:data.color,
      priority:data.priority===true,
+     ...(typeof data.category==='string'?{category:data.category}:{}),
      updatedAt:typeof data.updatedAt?.toDate==='function'?data.updatedAt.toDate().toISOString():'',
      updatedById:typeof data.updatedById==='string'?data.updatedById:undefined,
      updatedByName:typeof data.updatedByName==='string'?data.updatedByName:undefined,
@@ -110,11 +111,12 @@ export async function patchUserNote(uid:string,id:string,patch:NotePatch,actorNa
  ensureOwner(uid);
  if(!ID_PATTERN.test(id))throw Error('Nota inválida.');
  const allowed=Object.keys(patch);
- if(!allowed.length||allowed.some(key=>!['title','content','color','priority'].includes(key)))throw Error('Campos de nota inválidos.');
+ if(!allowed.length||allowed.some(key=>!['title','content','color','priority','category'].includes(key)))throw Error('Campos de nota inválidos.');
  if('title'in patch&&(typeof patch.title!=='string'||patch.title.length>100)||
     'content'in patch&&(typeof patch.content!=='string'||patch.content.length>10000)||
     'color'in patch&&(typeof patch.color!=='string'||!COLORS.includes(patch.color))||
-    'priority'in patch&&typeof patch.priority!=='boolean')
+    'priority'in patch&&typeof patch.priority!=='boolean'||
+    'category'in patch&&(typeof patch.category!=='string'||patch.category.length>100))
    throw Error('Nota excede os limites permitidos.');
  await updateDoc(noteRef(uid,id,visibility),{...patch,updatedAt:serverTimestamp(),updatedById:uid,updatedByName:actorName});
 }
@@ -136,6 +138,7 @@ export async function moveUserNote(uid:string,id:string,from:NoteVisibility,to:N
   const data=current.data();
   tx.set(destination,{
    title:data.title,content:data.content,color:data.color,priority:data.priority===true,
+   ...(typeof data.category==='string'?{category:data.category}:{}),
    createdAt:serverTimestamp(),updatedAt:serverTimestamp(),updatedById:uid,updatedByName:actorName,
   });
   tx.delete(source);
