@@ -1217,7 +1217,7 @@ export const ProcessDetailModal: React.FC<ProcessDetailModalProps> = ({
         <header className="shrink-0 px-4 pt-3 sm:px-6">
           <div className="mb-2 flex flex-wrap items-center justify-between gap-2 rounded-xl border border-slate-200 bg-white px-3 py-2">
             <div className="min-w-0 w-full space-y-1 text-sm">
-              <h1 ref={processIdentityRef} tabIndex={0} className="overflow-x-auto whitespace-nowrap select-text font-extrabold text-[#0c2447] focus-visible:outline focus-visible:outline-sky-400" title={taskIdentity} aria-label={`Nome da tarefa: ${taskIdentity}`}>{taskIdentity}</h1>
+              <h1 ref={processIdentityRef} tabIndex={0} className="overflow-x-auto whitespace-nowrap select-text font-extrabold text-[#0c2447] focus-visible:outline focus-visible:outline-sky-400" title={taskIdentity} aria-label={`Nome da tarefa: ${taskIdentity}`}><span className="ft-task-id-sweep ft-task-id-header-text">{taskIdentity}</span></h1>
               <div className="flex flex-wrap items-center gap-2">
                 <span className="font-mono text-xs font-semibold text-indigo-700">{task.processNumber}</span>
                 <span className="text-xs text-slate-500">• {currentStage?.name || 'Etapa não informada'}</span>
