@@ -1,10 +1,15 @@
 import React,{useState} from 'react';
 
-export const formatRetentionPercentage=(value:number)=>value.toLocaleString('pt-BR',{minimumFractionDigits:2,maximumFractionDigits:6});
+export const formatRetentionPercentage=(value:number)=>{
+ const [mantissa,exponent]=String(value).split('e-');
+ const [whole,fraction='']=mantissa.split('.');
+ if(exponent)return '0,'+'0'.repeat(Number(exponent)-1)+whole+fraction;
+ return whole+','+fraction.padEnd(2,'0');
+};
 /** Aceita vírgula ou ponto decimal; mantém o intervalo contratual de 0 a 100. */
 export function parseRetentionPercentage(text:string):number|null{
  const value=text.trim().replace(/%$/,'').trim();
- if(!/^\d{0,3}(?:[.,]\d{0,3})?$/.test(value))return null;
+ if(!/^\d{0,3}(?:[.,]\d*)?$/.test(value))return null;
  const number=Number(value.replace(',','.'));
  return Number.isFinite(number)?Math.min(100,Math.max(0,number)):null;
 }
@@ -15,7 +20,7 @@ export function RetentionPercentageInput({value,onChange,fieldKey='distrato.rete
    value={draft??formatRetentionPercentage(value)} disabled={disabled}
    onChange={e=>{const next=e.target.value;const parsed=parseRetentionPercentage(next);if(parsed!==null){setDraft(next);onChange(parsed);}}}
    onBlur={()=>setDraft(null)}
-   className="w-16 bg-transparent text-right outline-none focus:ring-2 focus:ring-indigo-500"/>
+   className="w-[clamp(4rem,24vw,10rem)] bg-transparent text-right outline-none focus:ring-2 focus:ring-indigo-500"/>
   <span aria-hidden="true">%</span>
  </label>;
 }

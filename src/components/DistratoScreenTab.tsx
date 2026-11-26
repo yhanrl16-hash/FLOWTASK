@@ -16,6 +16,7 @@ import {
 } from 'lucide-react';
 import { DistratoScreenData, ProcessTask } from '../types';
 import { calculateDistratoTotals, formatBRL } from '../utils/processCalculations';
+import {RetentionPercentageInput} from './RetentionPercentageInput';
 import {AdditionalRetentionFields} from './AdditionalRetentionFields';
 import {totalRetentionPercent} from '../utils/retentionBreakdown';
 import type {RetentionEntry} from '../utils/retentionBreakdown';
@@ -365,20 +366,21 @@ export const DistratoScreenTab: React.FC<DistratoScreenTabProps> = ({
               <label className="text-xs font-semibold text-slate-700">
                 Percentual de Retenção (X% do valor pago)
               </label>
-              <span className="text-sm font-bold text-indigo-700 bg-indigo-50 px-2 py-0.5 rounded border border-indigo-200">
-                {retentionPct}%
-              </span>
+              <RetentionPercentageInput value={retentionPct} onChange={updatePrimaryRetention} disabled={!canEdit}/>
             </div>
 
             {/* Slider */}
             <input
               type="range"
+              aria-label="Ajustar percentual de retenção pela barra"
+              disabled={!canEdit}
               min="0"
               max="100"
-              step="0.001"
+              step="any"
               value={retentionPct}
               onChange={(e) => updatePrimaryRetention(parseFloat(e.target.value) || 0)}
-              className="w-full h-2 bg-slate-200 rounded-lg appearance-none cursor-pointer accent-indigo-600"
+              className="ft-retention-slider w-full cursor-pointer disabled:cursor-default"
+              style={{'--ft-retention-fill':`${retentionPct}%`} as React.CSSProperties}
             />
 
             {/* Botões rápidos */}
@@ -388,6 +390,7 @@ export const DistratoScreenTab: React.FC<DistratoScreenTabProps> = ({
                 <button
                   key={pct}
                   type="button"
+                  disabled={!canEdit}
                   onClick={() => updatePrimaryRetention(pct)}
                   className={`px-2.5 py-1 text-xs rounded-md font-medium border transition ${
                     retentionPct === pct

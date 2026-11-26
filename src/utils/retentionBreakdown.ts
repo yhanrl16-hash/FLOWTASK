@@ -13,12 +13,16 @@ export function totalRetentionPercent(primary:number,entries:readonly RetentionE
  if(percentages.some(value=>!Number.isFinite(retentionPercent(value))))return NaN;
  const ids=(entries||[]).map(e=>e.id);
  if(ids.some(id=>!id||typeof id!=='string')||new Set(ids).size!==ids.length)return NaN;
- const thousandths=percentages.map(v=>Math.round(v*1000));
- if(percentages.some((value,i)=>Math.abs(value*1000-thousandths[i])>0.000001))return NaN;
- const combined=primary+thousandths.reduce((sum,value)=>sum+value,0)/1000;
- return combined<=100+1e-9?combined:NaN;
+ const values=[primary,...percentages].map(value=>{
+  const [mantissa,exponent='0']=String(value).split('e');
+  const [whole,fraction='']=mantissa.split('.');
+  return {digits:BigInt(whole+fraction),scale:fraction.length-Number(exponent)};
+ });
+ const scale=Math.max(...values.map(value=>value.scale));
+ const sum=values.reduce((total,value)=>total+value.digits*10n**BigInt(scale-value.scale),0n);
+ return sum<=100n*10n**BigInt(scale)?Number(sum.toString()+'e-'+scale):NaN;
 }
 export function validateRetentionBreakdown(primary:number,entries:readonly RetentionEntry[]|undefined):string|undefined{
- if(!Number.isFinite(totalRetentionPercent(primary,entries)))return 'A soma dos percentuais de retenção deve estar entre 0% e 100%, com até três casas decimais e identificadores únicos.';
+ if(!Number.isFinite(totalRetentionPercent(primary,entries)))return 'A soma dos percentuais de retenção deve estar entre 0% e 100% e os identificadores devem ser únicos.';
  return undefined;
 }
