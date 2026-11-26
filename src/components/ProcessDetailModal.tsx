@@ -138,7 +138,7 @@ interface ProcessDetailModalProps {
   now: Date;
   onClose: () => void;
   onOpenStageChange: (task: ProcessTask) => void;
-  onForwardSavedReview?: (task: ProcessTask, stageId: string) => void;
+  onForwardSavedReview?: (task: ProcessTask, stageId: string) => Promise<boolean>;
   onOpenTransfer: (task: ProcessTask) => void;
   onUpdateTask: (updatedTask: ProcessTask) => boolean | void;
   onSavePaymentEntriesConfirmed?: (updatedTask: ProcessTask) => Promise<boolean>;
@@ -1037,6 +1037,8 @@ export const ProcessDetailModal: React.FC<ProcessDetailModalProps> = ({
     onUpdateTask(updatedTask);
   };
 
+  const [reviewForwarding,setReviewForwarding]=React.useState(false);
+  const [reviewForwardError,setReviewForwardError]=React.useState('');
   const [reviewOffer,setReviewOffer]=React.useState<string>();
   const reviewDestination=reviewForwardingStage(stages);
   const [reviewSaveFeedback,setReviewSaveFeedback]=React.useState<{taskId:string;state:'saving'|'saved'|'error';message?:string}>();
@@ -1075,6 +1077,7 @@ export const ProcessDetailModal: React.FC<ProcessDetailModalProps> = ({
       ?synchronizeDistratoToAdministrative(updatedTask,updatedTask.distratoData):updatedTask;
     if(!savedFromReview)return onSaveAdminTaskConfirmed ? onSaveAdminTaskConfirmed(reconciledTask) : false;
     setReviewOffer(undefined);
+    setReviewForwardError('');
     setReviewSaveFeedback({taskId:task.id,state:'saving'});
     try{
       const confirmed=await onSaveAdminTaskConfirmed?.(reconciledTask);
@@ -1619,15 +1622,22 @@ export const ProcessDetailModal: React.FC<ProcessDetailModalProps> = ({
               )}
               {reviewOffer===task.id&&reviewDestination&&reviewDestination.id!==task.currentStageId&&onForwardSavedReview&&(
                 <div className="rounded-lg border border-indigo-300 bg-white p-3 text-sm text-slate-900">
-                  <p className="font-semibold">Deseja encaminhar o processo para revisão?</p>
+                  <p className="font-semibold">Deseja encaminhar o processo para aprovação?</p>
                   <p className="mt-1">Etapa de destino: {reviewDestination.name}</p>
                   <div className="mt-2 flex flex-wrap gap-2">
-                    <button type="button" className="rounded-lg bg-indigo-700 px-3 py-2 font-semibold text-white" onClick={()=>{
-                      setReviewOffer(undefined);
-                      onForwardSavedReview(task,reviewDestination.id);
-                    }}>Encaminhar para revisão</button>
-                    <button type="button" className="rounded-lg border px-3 py-2" onClick={()=>setReviewOffer(undefined)}>Agora não</button>
+                    <button type="button" className="rounded-lg bg-indigo-700 px-3 py-2 font-semibold text-white" disabled={reviewForwarding} onClick={async()=>{
+                      setReviewForwarding(true);
+                      setReviewForwardError('');
+                      try{
+                        if(await onForwardSavedReview(task,reviewDestination.id))setReviewOffer(undefined);
+                        else setReviewForwardError('O encaminhamento ainda não foi confirmado.');
+                      }catch(error){
+                        setReviewForwardError(error instanceof Error?error.message:'Falha ao encaminhar para aprovação.');
+                      }finally{setReviewForwarding(false);}
+                    }}>{reviewForwarding?'Encaminhando…':'Encaminhar para aprovação'}</button>
+                    <button type="button" className="rounded-lg border px-3 py-2" disabled={reviewForwarding} onClick={()=>setReviewOffer(undefined)}>Agora não</button>
                   </div>
+                  {reviewForwardError&&<p role="alert" className="mt-2 text-sm font-semibold text-rose-700">{reviewForwardError}</p>}
                 </div>
               )}
               <CancelamentoAdminTab

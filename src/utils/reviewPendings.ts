@@ -41,10 +41,8 @@ export function getReviewRequirements(
         notes:rule.notes,
       })),
     {id:pendingId('consultation','client-blocks'),
-      description:'Revisão — Realizar e registrar a consulta cadastral de bloqueios do cliente',
-      // Uma consulta realizada que identificou pendência ainda exige providências.
-      done:isDone(pendingId('consultation','client-blocks'),Boolean(conference.hasClientBlockChecked&&conference.consultationResult?.trim()&&
-        !/pend[eê]ncia|bloqueio identificado/i.test(conference.consultationResult))),
+      description:'Revisão — Realizar a consulta cadastral de bloqueios do cliente',
+      done:isDone(pendingId('consultation','client-blocks'),Boolean(conference.hasClientBlockChecked)),
       waived:false},
     ...(conference.clientBlocks||[]).map(block=>({
       id:pendingId('block',block.code),

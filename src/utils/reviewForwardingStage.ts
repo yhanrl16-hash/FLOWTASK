@@ -1,6 +1,6 @@
 import type {Stage} from '../types';
 
-const reviewQueueNames=['aguardando revisao','aguardando conferencia','revisao'];
+const reviewQueueNames=['aguardando aprovacao'];
 export function reviewForwardingStage(stages:readonly Stage[]):Stage|undefined{
  const normalized=(name:string)=>name.trim().toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'');
  for(const name of reviewQueueNames){
