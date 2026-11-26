@@ -1,4 +1,5 @@
 import type {AdminConferenceData,PendingItem,ProcessTask} from '../types';
+import {RETIRED_OPEN_INSTALLMENTS_RULE_ID} from './reviewDocumentChecks';
 import {synchronizeFolderPathPending} from './processFolderPathPending';
 import {INSPECTION_PHOTO_REQUIREMENT_ID,RETIRED_DISTRATO_CHECKLIST_ID,visibleConferenceDocuments} from './reviewInspectionEvidence';
 
@@ -31,7 +32,7 @@ export function getReviewRequirements(
   return [
     ...documents.filter(doc=>doc.id!=='doc-13').map(toDocumentRequirement),
     ...(conference.rules||[])
-      .filter(rule=>task.category!=='Distrato Bilateral'||rule.ruleCategory!=='vistoria')
+      .filter(rule=>rule.id!==RETIRED_OPEN_INSTALLMENTS_RULE_ID&&(task.category!=='Distrato Bilateral'||rule.ruleCategory!=='vistoria'))
       .map(rule=>({
         id:pendingId('rule',rule.id),
         description:'Revisão — Conferência: '+rule.title,
@@ -66,7 +67,7 @@ export function resolveReviewPendingInConference(
 ):AdminConferenceData{
   const known=[
     ...(conference.documents||[]).filter(doc=>doc.id!==RETIRED_DISTRATO_CHECKLIST_ID).map(doc=>pendingId('doc',doc.id)), 
-    ...(conference.rules||[]).map(rule=>pendingId('rule',rule.id)),
+    ...(conference.rules||[]).filter(rule=>rule.id!==RETIRED_OPEN_INSTALLMENTS_RULE_ID).map(rule=>pendingId('rule',rule.id)),
     ...(conference.clientBlocks||[]).map(block=>pendingId('block',block.code)),
     pendingId('consultation','client-blocks'),
   ];
@@ -163,7 +164,7 @@ export function preserveSavedReviewPendingStateOnStageChange(task:ProcessTask):P
  let changed=false;
  const pendings=original.map(p=>{
   if(!p.id.startsWith('review-pending:'))return p;
-  if(p.id==='review-pending:doc:'+RETIRED_DISTRATO_CHECKLIST_ID){
+  if(p.id==='review-pending:doc:'+RETIRED_DISTRATO_CHECKLIST_ID||p.id===pendingId('rule',RETIRED_OPEN_INSTALLMENTS_RULE_ID)){
    if(p.status==='concluida'||p.status==='cancelada')return p;
    changed=true;
    return {...p,status:'cancelada' as const,completedAt:undefined};
@@ -192,7 +193,7 @@ export function pendingsWithSavedReview(task:ProcessTask):PendingItem[]{
  // O checklist legado deixou de ser requisito: ocultá-lo da lista ativa antes
  // mesmo de ocorrer um novo salvamento, preservando o registro no Firestore.
  return (synchronizeFolderPathPending(preserveSavedReviewPendingStateOnStageChange(task)).pendings||[]).map(item=>
-  item.id==='review-pending:doc:'+RETIRED_DISTRATO_CHECKLIST_ID&&
+  (item.id==='review-pending:doc:'+RETIRED_DISTRATO_CHECKLIST_ID||item.id===pendingId('rule',RETIRED_OPEN_INSTALLMENTS_RULE_ID))&&
   (item.status==='pendente'||item.status==='em_andamento')
    ?{...item,status:'cancelada' as const}:item);
 }

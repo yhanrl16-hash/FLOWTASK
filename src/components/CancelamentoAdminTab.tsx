@@ -25,7 +25,7 @@ import type { RefundDeduction } from '../types';
 import React, { useState } from 'react';
 import {useSessionDraftState,clearSessionDraftScope} from '../hooks/useSessionDraftState';
 import {adminDraftSourceVersion} from '../utils/adminDraftSourceVersion';
-import {reviewRulesForDocument,toggleReviewDocumentWaiver,toggleReviewRuleWaiver,reviewAssignmentOfRightsAlert} from '../utils/reviewDocumentChecks';
+import {activeReviewRules,RECENT_SALE_RECEIPTS_RULE,reviewRulesForDocument,toggleReviewDocumentWaiver,toggleReviewRuleWaiver,reviewAssignmentOfRightsAlert} from '../utils/reviewDocumentChecks';
 import {INSPECTION_PHOTO_DOCUMENT_ID,INSPECTION_PHOTO_REVIEW_DOCUMENT,inspectionPhotoReviewSatisfied,visibleConferenceDocuments} from '../utils/reviewInspectionEvidence';
 import {
   Camera,
@@ -160,13 +160,7 @@ export const DEFAULT_CONFERENCE_RULES: AdminConferenceRuleItem[] = [
     checked: false,
     ruleCategory: 'spe_comissao',
   },
-  {
-    id: 'conf-10',
-    title: 'Se houver parcelas em aberto, conferir se as parcelas indicadas são as mesmas que constam no sistema/extratos.',
-    description: 'Auditoria de paridade entre as parcelas inadimplidas informadas no processo e o espelho financeiro do sistema.',
-    checked: false,
-    ruleCategory: 'vendas_extratos',
-  },
+  RECENT_SALE_RECEIPTS_RULE,
 ];
 
 export const DEFAULT_CONFERENCE_BLOCKS: AdminClientBlockItem[] = [
@@ -419,7 +413,7 @@ export const CancelamentoAdminTab: React.FC<CancelamentoAdminTabProps> = ({
     return DEFAULT_CONFERENCE_RULES;
   });
 
-  const conferenceRules = allConferenceRules
+  const conferenceRules = activeReviewRules(allConferenceRules)
     .filter(rule=>task.category!=='Distrato Bilateral'||rule.ruleCategory!=='vistoria')
     // Processos antigos têm o texto da SPE salvo. Corrigir a visualização e o
     // próximo salvamento sem redefinir checked, notApplicable ou o ID conf-9.
@@ -464,7 +458,7 @@ export const CancelamentoAdminTab: React.FC<CancelamentoAdminTabProps> = ({
   const reopenFromReview=(kind:'doc'|'rule'|'block'|'consultation',id:string)=>{
     clearPendingResolution(kind,id);
     if(kind==='doc')setConferenceDocs(prev=>prev.map(d=>d.id===id?{...d,checked:false,notApplicable:false}:d));
-    if(kind==='rule')setConferenceRules(prev=>prev.map(r=>r.id===id?{...r,checked:false,notApplicable:false}:r));
+    if(kind==='rule')setConferenceRules(prev=>activeReviewRules(prev).map(r=>r.id===id?{...r,checked:false,notApplicable:false}:r));
     if(kind==='block')setClientBlocks(prev=>prev.map(r=>r.code===id?{...r,checked:false,notApplicable:false}:r));
     if(kind==='consultation')setHasClientBlockChecked(false);
   };
@@ -599,7 +593,7 @@ export const CancelamentoAdminTab: React.FC<CancelamentoAdminTabProps> = ({
     if (!canEdit) return;
     clearPendingResolution('rule',id);
     setConferenceRules((prev) =>
-      prev.map((r) => (r.id === id && !r.notApplicable ? { ...r, checked: !r.checked } : r))
+      activeReviewRules(prev).map((r) => (r.id === id && !r.notApplicable ? { ...r, checked: !r.checked } : r))
     );
   };
 
@@ -622,7 +616,7 @@ export const CancelamentoAdminTab: React.FC<CancelamentoAdminTabProps> = ({
   const handleToggleRuleNotApplicable=(id:string)=>{
     if(!canEdit)return;
     clearPendingResolution('rule',id);
-    setConferenceRules(prev=>toggleReviewRuleWaiver(prev,id));
+    setConferenceRules(prev=>toggleReviewRuleWaiver(activeReviewRules(prev),id));
   };
   const handleToggleBlockNotApplicable=(code:string)=>{
     if(!canEdit)return;

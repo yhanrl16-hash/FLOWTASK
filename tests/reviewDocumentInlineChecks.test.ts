@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import {DEFAULT_CONFERENCE_DOCUMENTS,DEFAULT_CONFERENCE_RULES} from '../src/components/CancelamentoAdminTab';
 import {
-  REVIEW_RULE_IDS_BY_DOCUMENT,reviewRulesForDocument,reviewAssignmentOfRightsAlert,
+  activeReviewRules,RECENT_SALE_RECEIPTS_RULE,REVIEW_RULE_IDS_BY_DOCUMENT,reviewRulesForDocument,reviewAssignmentOfRightsAlert,
   toggleReviewDocumentWaiver,toggleReviewRuleWaiver,
 } from '../src/utils/reviewDocumentChecks';
 import type {ProcessTask,AdminConferenceData} from '../src/types';
@@ -10,14 +10,19 @@ import {getReviewRequirements,synchronizeReviewPendings} from '../src/utils/revi
 
 const docs=DEFAULT_CONFERENCE_DOCUMENTS.filter(item=>item.id!=='doc-13');
 const rules=DEFAULT_CONFERENCE_RULES;
+const legacy=[{...RECENT_SALE_RECEIPTS_RULE,id:'conf-10',checked:true}];
+const refreshed=activeReviewRules(legacy);
+assert.deepEqual(reviewRulesForDocument('doc-4',refreshed).map(rule=>rule.id),[RECENT_SALE_RECEIPTS_RULE.id]);
+assert.equal(refreshed[0].checked,false,'A conferência antiga não confirma recebimentos recentes');
+assert.equal(activeReviewRules([{...refreshed[0],checked:true}])[0].checked,true);
 const assigned=docs.flatMap(doc=>reviewRulesForDocument(doc.id,rules).map(rule=>rule.id));
 assert.equal(docs.length,12,'Mantém documentos em duas colunas e CAPYS ao final');
 assert.equal(assigned.length,rules.length,'Todos os 10 critérios continuam incorporados aos documentos');
 assert.deepEqual([...new Set(assigned)].sort(),rules.map(rule=>rule.id).sort(),
   'Cada critério aparece em um único documento, sem duplicação');
 assert.ok(!REVIEW_RULE_IDS_BY_DOCUMENT['doc-13'],'CAPYS permanece na última etapa');
-assert.deepEqual(reviewRulesForDocument('doc-2',rules).map(rule=>rule.id),['conf-7','conf-8','conf-10'],
- 'Regra de parcelas do checklist extinto permanece junto da Tela do Distrato');
+assert.deepEqual(reviewRulesForDocument('doc-2',rules).map(rule=>rule.id),['conf-7','conf-8'],
+ 'A Tela do Distrato mantém os critérios de gravação e rubricas');
 assert.deepEqual(reviewRulesForDocument('doc-3',rules).map(rule=>rule.id),['conf-1','conf-9']);
 assert.equal(reviewRulesForDocument('doc-6',rules).length,0);
 assert.deepEqual(reviewRulesForDocument('doc-7',rules).map(rule=>rule.id),['conf-4']);
