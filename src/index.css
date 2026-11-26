@@ -3006,30 +3006,49 @@ tr.ft-revenue-responsibility-row > th[scope="row"] {
   -webkit-text-fill-color:currentColor !important;
 }
 
-/* Narrow rainbow sweep for task identification titles only.
-   Explicitly override the theme's forced solid text fill and background. */
+/* Real title stays opaque; only the decorative duplicate is clipped. */
+.flowtask-app .ft-task-id-sweep.ft-task-id-sweep {
+  position: relative;
+  -webkit-text-fill-color: currentColor !important;
+}
+.flowtask-app .ft-task-id-header-text {
+  display: inline-block;
+  width: max-content;
+  color: inherit !important;
+  -webkit-text-fill-color: currentColor !important;
+}
 @supports ((background-clip: text) or (-webkit-background-clip: text)) {
-  .flowtask-app .ft-task-id-sweep.ft-task-id-sweep,
-  .flowtask-app .ft-task-id-sweep.ft-task-id-sweep.ft-task-id-header-text {
-    --ft-sweep-width: 14ch;
-    background-image: linear-gradient(90deg, transparent, #ff4545, #ff9c32, #ffe34a, #4ade80, #38bdf8, #c084fc, transparent), linear-gradient(currentColor, currentColor) !important;
+  .flowtask-app .ft-task-id-sweep[data-sweep-text]::after {
+    content: attr(data-sweep-text);
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+    user-select: none;
+    font: inherit;
+    letter-spacing: inherit;
+    white-space: inherit;
+    overflow-wrap: inherit;
+    word-break: inherit;
+    text-align: inherit;
+    background-image: linear-gradient(90deg, transparent, #ff4545, #ff9c32, #ffe34a, #4ade80, #38bdf8, #c084fc, transparent) !important;
     background-repeat: no-repeat !important;
-    background-size: var(--ft-sweep-width) 100%, 100% 100% !important;
+    background-size: 14ch 100% !important;
     background-clip: text !important;
     -webkit-background-clip: text !important;
+    color: transparent !important;
     -webkit-text-fill-color: transparent !important;
     animation: ft-task-id-sweep 5s linear infinite;
   }
-  .flowtask-app .ft-task-id-header-text { display: inline-block; width: max-content; }
   @keyframes ft-task-id-sweep {
-    from { background-position: calc(-1 * var(--ft-sweep-width)) 0, 0 0; }
-    to { background-position: calc(100% + var(--ft-sweep-width)) 0, 0 0; }
+    from { background-position: -14ch 0; }
+    to { background-position: calc(100% + 14ch) 0; }
   }
   @media (prefers-reduced-motion: reduce), print {
-    .flowtask-app .ft-task-id-sweep.ft-task-id-sweep,
-    .flowtask-app .ft-task-id-sweep.ft-task-id-sweep.ft-task-id-header-text {
-      animation: none !important; background-image: none !important; -webkit-text-fill-color: currentColor !important;
+    .flowtask-app .ft-task-id-sweep[data-sweep-text]::after {
+      content: none;
+      animation: none;
     }
   }
 }
+
 
