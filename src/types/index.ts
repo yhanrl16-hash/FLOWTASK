@@ -301,6 +301,7 @@ export interface DistratoScreenData {
   calculatedRetentionAmount: number; // Valor da retenção calculado
   totalToReceive: number; // Total a receber / restituir após retenção
   outstandingIptuAmount?: number;
+  outstandingIptuSource?: 'manual' | 'calculated';
   outstandingSaleCostsAmount?: number;
   outstandingDebtAmount?: number;
   balanceDueAmount?: number;
