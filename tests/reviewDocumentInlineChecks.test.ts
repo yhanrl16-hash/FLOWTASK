@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import {DEFAULT_CONFERENCE_DOCUMENTS,DEFAULT_CONFERENCE_RULES} from '../src/components/CancelamentoAdminTab';
 import {
-  activeReviewRules,RECENT_SALE_RECEIPTS_RULE,REVIEW_RULE_IDS_BY_DOCUMENT,reviewRulesForDocument,reviewAssignmentOfRightsAlert,
+  activeReviewRules,isAraguainaReviewProcess,RECENT_SALE_RECEIPTS_RULE,REVIEW_RULE_IDS_BY_DOCUMENT,reviewRulesForDocument,reviewAssignmentOfRightsAlert,
   toggleReviewDocumentWaiver,toggleReviewRuleWaiver,
 } from '../src/utils/reviewDocumentChecks';
 import type {ProcessTask,AdminConferenceData} from '../src/types';
@@ -15,6 +15,11 @@ const refreshed=activeReviewRules(legacy);
 assert.deepEqual(reviewRulesForDocument('doc-4',refreshed).map(rule=>rule.id),[RECENT_SALE_RECEIPTS_RULE.id]);
 assert.equal(refreshed[0].checked,false,'A conferência antiga não confirma recebimentos recentes');
 assert.equal(activeReviewRules([{...refreshed[0],checked:true}])[0].checked,true);
+assert.deepEqual(reviewRulesForDocument('doc-14',rules).map(rule=>rule.id),['conf-3']);
+assert.equal(reviewRulesForDocument('doc-5',rules).length,0);
+assert.equal(isAraguainaReviewProcess({enterprise:'A5'}),true);
+assert.equal(isAraguainaReviewProcess({enterprise:'PG2'}),false);
+assert.equal(isAraguainaReviewProcess({enterprise:'A5',loteamento:'CAMPO BELLO LUZIMANGUES'}),false);
 const assigned=docs.flatMap(doc=>reviewRulesForDocument(doc.id,rules).map(rule=>rule.id));
 assert.equal(docs.length,12,'Mantém documentos em duas colunas e CAPYS ao final');
 assert.equal(assigned.length,rules.length,'Todos os 10 critérios continuam incorporados aos documentos');

@@ -1,5 +1,5 @@
 import type {AdminConferenceData,PendingItem,ProcessTask} from '../types';
-import {RETIRED_OPEN_INSTALLMENTS_RULE_ID} from './reviewDocumentChecks';
+import {ARAGUAINA_NOTICE_RULE_ID,isAraguainaReviewProcess,RETIRED_OPEN_INSTALLMENTS_RULE_ID} from './reviewDocumentChecks';
 import {synchronizeFolderPathPending} from './processFolderPathPending';
 import {INSPECTION_PHOTO_REQUIREMENT_ID,RETIRED_DISTRATO_CHECKLIST_ID,visibleConferenceDocuments} from './reviewInspectionEvidence';
 
@@ -11,7 +11,7 @@ type Requirement={id:string;description:string;done:boolean;waived:boolean;notes
 
 /** Todas as obrigações registradas na revisão, inclusive bloqueios e consulta. */
 export function getReviewRequirements(
-  task:Pick<ProcessTask,'category'|'adminCancellationData'>&Partial<Pick<ProcessTask,'documents'>>, 
+  task:Pick<ProcessTask,'category'|'adminCancellationData'>&Partial<Pick<ProcessTask,'documents'|'enterprise'|'loteamento'>>, 
   conference:AdminConferenceData,
 ):Requirement[]{
   const resolved=new Set(conference.resolvedPendingIds||[]);
@@ -32,7 +32,7 @@ export function getReviewRequirements(
   return [
     ...documents.filter(doc=>doc.id!=='doc-13').map(toDocumentRequirement),
     ...(conference.rules||[])
-      .filter(rule=>rule.id!==RETIRED_OPEN_INSTALLMENTS_RULE_ID&&(task.category!=='Distrato Bilateral'||rule.ruleCategory!=='vistoria'))
+      .filter(rule=>rule.id!==RETIRED_OPEN_INSTALLMENTS_RULE_ID&&(rule.id!==ARAGUAINA_NOTICE_RULE_ID||isAraguainaReviewProcess(task))&&(task.category!=='Distrato Bilateral'||rule.ruleCategory!=='vistoria'))
       .map(rule=>({
         id:pendingId('rule',rule.id),
         description:'Revisão — Conferência: '+rule.title,
@@ -191,7 +191,8 @@ export function pendingsWithSavedReview(task:ProcessTask):PendingItem[]{
  // O checklist legado deixou de ser requisito: ocultá-lo da lista ativa antes
  // mesmo de ocorrer um novo salvamento, preservando o registro no Firestore.
  return (synchronizeFolderPathPending(preserveSavedReviewPendingStateOnStageChange(task)).pendings||[]).map(item=>
-  (item.id==='review-pending:doc:'+RETIRED_DISTRATO_CHECKLIST_ID||item.id===pendingId('rule',RETIRED_OPEN_INSTALLMENTS_RULE_ID))&&
+  (item.id==='review-pending:doc:'+RETIRED_DISTRATO_CHECKLIST_ID||item.id===pendingId('rule',RETIRED_OPEN_INSTALLMENTS_RULE_ID)||
+   (item.id===pendingId('rule',ARAGUAINA_NOTICE_RULE_ID)&&!isAraguainaReviewProcess(task)))&&
   (item.status==='pendente'||item.status==='em_andamento')
    ?{...item,status:'cancelada' as const}:item);
 }

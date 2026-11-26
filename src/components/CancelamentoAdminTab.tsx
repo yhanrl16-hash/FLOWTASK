@@ -25,7 +25,7 @@ import type { RefundDeduction } from '../types';
 import React, { useState } from 'react';
 import {useSessionDraftState,clearSessionDraftScope} from '../hooks/useSessionDraftState';
 import {adminDraftSourceVersion} from '../utils/adminDraftSourceVersion';
-import {activeReviewRules,RECENT_SALE_RECEIPTS_RULE,reviewRulesForDocument,toggleReviewDocumentWaiver,toggleReviewRuleWaiver,reviewAssignmentOfRightsAlert} from '../utils/reviewDocumentChecks';
+import {ARAGUAINA_NOTICE_RULE_ID,isAraguainaReviewProcess,activeReviewRules,RECENT_SALE_RECEIPTS_RULE,reviewRulesForDocument,toggleReviewDocumentWaiver,toggleReviewRuleWaiver,reviewAssignmentOfRightsAlert} from '../utils/reviewDocumentChecks';
 import {INSPECTION_PHOTO_DOCUMENT_ID,INSPECTION_PHOTO_REVIEW_DOCUMENT,inspectionPhotoReviewSatisfied,visibleConferenceDocuments} from '../utils/reviewInspectionEvidence';
 import {
   Camera,
@@ -412,7 +412,9 @@ export const CancelamentoAdminTab: React.FC<CancelamentoAdminTabProps> = ({
     return DEFAULT_CONFERENCE_RULES;
   });
 
+  const isAraguaina=isAraguainaReviewProcess(task);
   const conferenceRules = activeReviewRules(allConferenceRules)
+    .filter(rule=>rule.id!==ARAGUAINA_NOTICE_RULE_ID||isAraguaina)
     .filter(rule=>task.category!=='Distrato Bilateral'||rule.ruleCategory!=='vistoria')
     // Processos antigos têm o texto da SPE salvo. Corrigir a visualização e o
     // próximo salvamento sem redefinir checked, notApplicable ou o ID conf-9.
@@ -494,14 +496,6 @@ export const CancelamentoAdminTab: React.FC<CancelamentoAdminTabProps> = ({
   const [savedSuccess, setSavedSuccess] = useState(false);
   const [savingAdmin,setSavingAdmin]=useState(false);
   const [saveAdminError,setSaveAdminError]=useState('');
-
-  // Detecção de Empreendimentos de Araguaína
-  const isAraguaina = Boolean(
-    task.enterprise?.toLowerCase().includes('araguaína') ||
-    task.enterprise?.toLowerCase().includes('araguaina') ||
-    task.loteamento?.toLowerCase().includes('araguaína') ||
-    task.loteamento?.toLowerCase().includes('araguaina')
-  );
 
   // Validação dinâmica da data da foto (Hoje - Data da Foto >= 30 dias -> VENCIDA)
   const validation = validateInspectionPhotoDate(photoDate, now);
@@ -696,7 +690,7 @@ export const CancelamentoAdminTab: React.FC<CancelamentoAdminTabProps> = ({
       resolvedPendingIds,
       reopenedPendingIds,
       documents: conferenceDocs.map(doc=>doc.id===INSPECTION_PHOTO_DOCUMENT_ID?{...doc,name:INSPECTION_PHOTO_REVIEW_DOCUMENT.name}:doc),
-      rules: conferenceRules.filter(rule => task.category !== 'Distrato Bilateral' || rule.ruleCategory !== 'vistoria'),
+      rules: [...conferenceRules,...(!isAraguaina?allConferenceRules.filter(rule=>rule.id===ARAGUAINA_NOTICE_RULE_ID):[])],
       clientBlocks,
       hasClientBlockChecked,
       consultationResult,
@@ -2281,7 +2275,7 @@ export const CancelamentoAdminTab: React.FC<CancelamentoAdminTabProps> = ({
                   resolvedPendingIds,
                   reopenedPendingIds,
                   documents: conferenceDocs.map(doc=>doc.id===INSPECTION_PHOTO_DOCUMENT_ID?{...doc,name:INSPECTION_PHOTO_REVIEW_DOCUMENT.name}:doc),
-                  rules: conferenceRules.filter(rule => task.category !== 'Distrato Bilateral' || rule.ruleCategory !== 'vistoria'),
+                  rules: [...conferenceRules,...(!isAraguaina?allConferenceRules.filter(rule=>rule.id===ARAGUAINA_NOTICE_RULE_ID):[])],
                   clientBlocks,
                   hasClientBlockChecked,
                   consultationResult,
