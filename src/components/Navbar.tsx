@@ -22,7 +22,7 @@ import {
   ExternalLink,
   Download,
 } from 'lucide-react';
-import { User, NotificationItem, ProcessTask } from '../types';
+import { User, NotificationItem, ProcessTask, Stage } from '../types';
 
 interface NavbarProps {
   currentUser: User;
@@ -36,6 +36,7 @@ interface NavbarProps {
   searchQuery: string;
   onSearchChange: (query: string) => void;
   tasks: ProcessTask[];
+  stages: Stage[];
   onOpenTask: (task: ProcessTask) => void;
 }
 
@@ -51,6 +52,7 @@ export const Navbar: React.FC<NavbarProps> = ({
   searchQuery,
   onSearchChange,
   tasks,
+  stages,
   onOpenTask,
 }) => {
   const [showUserMenu, setShowUserMenu] = useState(false);
@@ -77,6 +79,29 @@ export const Navbar: React.FC<NavbarProps> = ({
     };
   }, [showNotifications]);
 
+  const searchContainerRef=React.useRef<HTMLDivElement>(null);
+  const [searchHistory,setSearchHistory]=useState<string[]>([]);
+  React.useEffect(()=>setSearchHistory([]),[currentUser.id]);
+  const rememberSearch=React.useCallback((value:string)=>{
+    const query=value.trim();
+    if(!query)return;
+    setSearchHistory(previous=>[query,...previous.filter(item=>
+      item.toLocaleLowerCase('pt-BR')!==query.toLocaleLowerCase('pt-BR'))].slice(0,3));
+  },[]);
+  const closeSearch=React.useCallback(()=>{
+    rememberSearch(searchQuery);
+    setShowSearchDropdown(false);
+  },[rememberSearch,searchQuery]);
+  React.useEffect(()=>{
+    if(!showSearchDropdown)return;
+    const closeOutside=(event:PointerEvent)=>{
+      if(event.target instanceof Node&&!searchContainerRef.current?.contains(event.target))closeSearch();
+    };
+    document.addEventListener('pointerdown',closeOutside,true);
+    return ()=>document.removeEventListener('pointerdown',closeOutside,true);
+  },[showSearchDropdown,closeSearch]);
+  const stageNames=new Map(stages.map(stage=>[stage.id,stage.name]));
+
   // Avisos críticos permanecem visíveis e não podem ser marcados como
   // resolvidos somente por um clique em "Marcar lidas".
   const unreadCount = notifications.filter(n=>!n.read).length+(exportFile?1:0);
@@ -84,9 +109,10 @@ export const Navbar: React.FC<NavbarProps> = ({
 
   const filteredQuickTasks = searchQuery.trim()
     ? tasks.filter((t) => {
-        const q = searchQuery.toLowerCase();
+        const q = searchQuery.trim().toLowerCase();
         return (
           t.processNumber.toLowerCase().includes(q) ||
+          (t.clientId||'').toLowerCase().includes(q) ||
           t.clientName.toLowerCase().includes(q) ||
           t.clientDoc.toLowerCase().includes(q) ||
           t.quadra.toLowerCase().includes(q) ||
@@ -116,7 +142,8 @@ export const Navbar: React.FC<NavbarProps> = ({
     <header className="flowtask-topbar sticky top-0 z-30 ml-16 lg:ml-56 bg-white/95 border-b border-slate-200 text-slate-800 shadow-sm">
       <div className="w-full px-4 sm:px-6">
         <div className="flex items-center justify-between h-16 gap-4">
-          <div className="relative flex-1 max-w-xl hidden md:block">
+          <div ref={searchContainerRef} className="relative flex-1 max-w-xl hidden md:block"
+            onKeyDown={event=>{if(event.key==='Escape'&&showSearchDropdown){event.stopPropagation();closeSearch();}}}>
             <div className="relative">
               <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400" />
               <input
@@ -127,14 +154,16 @@ export const Navbar: React.FC<NavbarProps> = ({
                   setShowSearchDropdown(true);
                 }}
                 onFocus={() => setShowSearchDropdown(true)}
+                onKeyDown={event=>{if(event.key==='Enter')rememberSearch(searchQuery);}}
                 placeholder="Pesquisar processos, clientes, obras ou documentos..."
                 className="w-full pl-9 pr-8 py-2 text-sm bg-white border border-slate-200 rounded-lg text-slate-800 placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:border-transparent transition"
               />
               {searchQuery && (
                 <button
                   onClick={() => {
+                    rememberSearch(searchQuery);
                     onSearchChange('');
-                    setShowSearchDropdown(false);
+                    setShowSearchDropdown(true);
                   }}
                   className="absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-white"
                 >
@@ -143,19 +172,28 @@ export const Navbar: React.FC<NavbarProps> = ({
               )}
             </div>
 
-            {showSearchDropdown && searchQuery.trim() && (
+            {showSearchDropdown && (searchQuery.trim()||searchHistory.length>0) && (
               <div className="ft-quick-search-panel absolute top-full left-0 right-0 mt-1 rounded-lg shadow-xl z-50 overflow-hidden" role="region" aria-label="Resultados da pesquisa instantânea">
                 <div className="ft-quick-search-header px-3 py-2 text-xs font-semibold border-b flex justify-between items-center">
-                  <span>Resultados instantâneos ({filteredQuickTasks.length})</span>
+                  <span>{searchQuery.trim()?`Resultados instantâneos (${filteredQuickTasks.length})`:'Pesquisa instantânea'}</span>
                   <button
                     type="button"
-                    onClick={() => setShowSearchDropdown(false)}
+                    onClick={closeSearch}
                     className="ft-quick-search-close"
                   >
                     Fechar
                   </button>
                 </div>
-                {filteredQuickTasks.length === 0 ? (
+                {searchHistory.length>0&&<div className="ft-quick-search-meta border-b border-slate-600 px-3 py-2 text-xs">
+                  <p className="mb-1 font-semibold">Últimas pesquisas</p>
+                  <ul className="flex flex-wrap gap-1">
+                    {searchHistory.map(query=><li key={query} className="min-w-0 max-w-full">
+                      <button type="button" className="ft-quick-search-close max-w-full truncate rounded border border-slate-500 px-2 py-1"
+                        title={query} onClick={()=>{rememberSearch(query);onSearchChange(query);}}>{query}</button>
+                    </li>)}
+                  </ul>
+                </div>}
+                {searchQuery.trim()&&(filteredQuickTasks.length === 0 ? (
                   <div className="ft-quick-search-empty p-4 text-xs text-center">
                     Nenhum processo encontrado para "{searchQuery}"
                   </div>
@@ -167,17 +205,18 @@ export const Navbar: React.FC<NavbarProps> = ({
                         type="button"
                         onClick={() => {
                           onOpenTask(t);
-                          setShowSearchDropdown(false);
+                          closeSearch();
                         }}
                         className="ft-quick-search-task w-full text-left p-3 transition flex items-start justify-between gap-3"
                       >
-                        <div>
-                          <div className="flex items-center gap-2">
-                            <span className="ft-quick-search-process-id text-xs font-mono font-bold">{t.processNumber}</span>
-                            <span className="ft-quick-search-taskname text-xs font-medium line-clamp-1">{t.taskName}</span>
+                        <div className="min-w-0">
+                          <div className="flex min-w-0 items-baseline gap-2">
+                            <span className="ft-quick-search-process-id shrink-0 whitespace-nowrap text-xs font-mono font-bold">{t.processNumber}</span>
+                            <span className="ft-quick-search-taskname min-w-0 truncate text-xs font-medium">{t.taskName}</span>
                           </div>
                           <p className="ft-quick-search-meta text-xs mt-0.5">
                             {t.clientName} • {t.enterprise} ({t.quadra}/{t.lote})
+                            <br/>Etapa: <strong>{stageNames.get(t.currentStageId)||'Etapa não localizada'}</strong>
                           </p>
                         </div>
                         <span className="ft-quick-search-assignee text-[11px] px-2 py-0.5 rounded shrink-0">
@@ -186,7 +225,7 @@ export const Navbar: React.FC<NavbarProps> = ({
                       </button>
                     ))}
                   </div>
-                )}
+                ))}
               </div>
             )}
           </div>
