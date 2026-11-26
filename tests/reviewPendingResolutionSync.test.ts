@@ -35,6 +35,12 @@ assert.deepEqual(updatedConference.clientBlocks,conference.clientBlocks,'A concl
 assert.equal(updatedConference.hasClientBlockChecked,conference.hasClientBlockChecked);
 assert.equal(updatedConference.consultationResult,conference.consultationResult);
 assert.equal(conference.resolvedPendingIds,undefined,'A origem é preservada');
+const checkedTask={...original,pendings:open,adminCancellationData:{...original.adminCancellationData!,
+ conferenceData:{...conference,documents:conference.documents!.map(doc=>({...doc,checked:true}))}}};
+const visible=pendingsWithSavedReview(checkedTask);
+assert.equal(visible.find(item=>item.id==='review-pending:doc:doc-12')?.status,'concluida');
+assert.equal(visible.find(item=>item.id==='review-pending:block:11')?.status,'pendente');
+assert.equal(open.find(item=>item.id==='review-pending:doc:doc-12')?.status,'pendente','A visualização preserva o registro original');
 const completed=open.map(p=>({...p,status:'concluida' as const,completedAt:timestamp}));
 const saved={
  ...original,

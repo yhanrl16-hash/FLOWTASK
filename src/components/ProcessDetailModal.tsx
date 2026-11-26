@@ -989,9 +989,14 @@ export const ProcessDetailModal: React.FC<ProcessDetailModalProps> = ({
     agreementData: SettlementAgreementData,
     updatedTaskPartial?: Partial<ProcessTask>
   ) => {
+    if(savedFromReview&&reviewSaveFeedback?.taskId===task.id&&reviewSaveFeedback.state==='saving')return false;
     const updatedTask: ProcessTask = {
       ...task,
       ...updatedTaskPartial,
+      ...(savedFromReview&&reviewComment?{comments:[{
+        id:'review-saved-'+crypto.randomUUID(),authorName:currentUser.name,authorId:currentUser.id,authorRole:currentUser.role,
+        content:reviewComment,createdAt:new Date().toISOString(),isResolved:false,
+      },...task.comments]}:{}),
       agreementData,
       auditLogs: [
         recordAudit(
@@ -1005,10 +1010,12 @@ export const ProcessDetailModal: React.FC<ProcessDetailModalProps> = ({
     onUpdateTask(updatedTask);
   };
 
-  const handleUpdateAdminCancellation = (
+  const [reviewSaveFeedback,setReviewSaveFeedback]=React.useState<{taskId:string;state:'saving'|'saved'|'error';message?:string}>();
+  const handleUpdateAdminCancellation = async (
     adminCancellationData: AdministrativeCancellationData,
     updatedTaskPartial?: Partial<ProcessTask>,
-    savedFromReview = false
+    savedFromReview = false,
+    reviewComment?:string
   ) => {
     const updatedTask: ProcessTask = {
       ...task,
@@ -1026,7 +1033,7 @@ export const ProcessDetailModal: React.FC<ProcessDetailModalProps> = ({
         :{}),
       auditLogs: [
         recordAudit(
-          'Dados Administrativos Atualizados',
+          savedFromReview?'Revisão salva':'Dados Administrativos Atualizados',
           undefined,
           `Data da foto: ${adminCancellationData.inspectionPhotoDate}`
         ),
@@ -1037,7 +1044,16 @@ export const ProcessDetailModal: React.FC<ProcessDetailModalProps> = ({
     // os lançamentos originais ou os metadados dos pagamentos.
     const reconciledTask=!savedFromReview&&updatedTask.distratoData
       ?synchronizeDistratoToAdministrative(updatedTask,updatedTask.distratoData):updatedTask;
-    return onSaveAdminTaskConfirmed ? onSaveAdminTaskConfirmed(reconciledTask) : Promise.resolve(false);
+    if(!savedFromReview)return onSaveAdminTaskConfirmed ? onSaveAdminTaskConfirmed(reconciledTask) : false;
+    setReviewSaveFeedback({taskId:task.id,state:'saving'});
+    try{
+      const confirmed=await onSaveAdminTaskConfirmed?.(reconciledTask);
+      setReviewSaveFeedback({taskId:task.id,state:confirmed?'saved':'error'});
+      return confirmed===true;
+    }catch(error){
+      setReviewSaveFeedback({taskId:task.id,state:'error',message:error instanceof Error?error.message:undefined});
+      throw error;
+    }
   };
 
   const handleInsertStandardComment = (commentContent: string) => {
@@ -1552,6 +1568,13 @@ export const ProcessDetailModal: React.FC<ProcessDetailModalProps> = ({
 
           {activeTab === 'revisao' && (
             <section aria-label="Revisão obrigatória do processo" className="space-y-4">
+              {reviewSaveFeedback?.taskId===task.id&&(
+                <p role={reviewSaveFeedback.state==='error'?'alert':'status'} className="rounded-lg border border-slate-300 bg-white p-3 text-sm font-semibold text-slate-900">
+                  {reviewSaveFeedback.state==='saved'?'Revisão salva. O resumo foi registrado em Comentários.':
+                   reviewSaveFeedback.state==='saving'?'Confirmando a revisão no Firestore…':
+                   reviewSaveFeedback.message||'A revisão ainda não foi confirmada. Confira a sincronização.'}
+                </p>
+              )}
               <CancelamentoAdminTab
                 mode="review"
                 stages={stages}

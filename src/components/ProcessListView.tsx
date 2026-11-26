@@ -129,7 +129,7 @@ export const ProcessListView: React.FC<ProcessListViewProps> = ({
   const [approvalCopyStatus,setApprovalCopyStatus]=useState('');
   const [remittanceFilter,setRemittanceFilter]=useState('');
   const toggleSelected=(id:string)=>setSelectedIds(old=>old.includes(id)?old.filter(x=>x!==id):[...old,id]);
-  const [processOrder,setProcessOrder]=useState<ProcessOrder>('original');
+  const [processOrder,setProcessOrder]=useState<ProcessOrder>(enableOverdueOrder?'delay_desc':'original');
   const [viewMode, setViewMode] = useState<'table' | 'kanban'>('table');
   const [widths,setWidths]=useState<Record<TableColId,number>>(loadWidths);
   const [showWidths,setShowWidths]=useState(false);
