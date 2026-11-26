@@ -60,6 +60,7 @@ interface ProcessListViewProps {
   onRestoreNamesAll?:(expected:{id:string;name:string;processNumber:string;proposedName?:string}[])=>Promise<number>;
   onForwardProcesses?:ForwardProcesses;
   onBulkStageAdvance?:(ids:string[],stageId:string,reason:string)=>Promise<{id:string;number:string;ok:boolean;message:string}[]>;
+  onBulkApprovalForwarding?:(ids:string[],localDateTime:string)=>Promise<{id:string;number:string;ok:boolean;message:string}[]>;
   tasks: ProcessTask[];
   stages: Stage[];
   users: User[];
@@ -91,6 +92,7 @@ export const ProcessListView: React.FC<ProcessListViewProps> = ({
   tasks,
   onForwardProcesses,
   onBulkStageAdvance,
+  onBulkApprovalForwarding,
   onRestoreNamesAll,
   onCorrectCompanyWork,
   stages,
@@ -121,6 +123,9 @@ export const ProcessListView: React.FC<ProcessListViewProps> = ({
   const [bulkReason,setBulkReason]=useState('');
   const [bulkBusy,setBulkBusy]=useState(false);
   const [bulkResult,setBulkResult]=useState('');
+  const [bulkApprovalDate,setBulkApprovalDate]=useState('');
+  const [bulkApprovalBusy,setBulkApprovalBusy]=useState(false);
+  const [bulkApprovalResult,setBulkApprovalResult]=useState('');
   const [archiveReportStatus,setArchiveReportStatus]=useState('');
   const [approvalSummaryOpen,setApprovalSummaryOpen]=useState(false);
   const [duplicateReviewOpen,setDuplicateReviewOpen]=useState(false);
@@ -448,6 +453,25 @@ export const ProcessListView: React.FC<ProcessListViewProps> = ({
           {approvalCopyStatus&&<p role="status" className="text-xs text-cyan-100">{approvalCopyStatus}</p>}
           <p className="text-xs text-slate-200">O CAMINHO é exibido somente quando existe um campo de pasta preenchido no próprio processo. Ausência aparece como NÃO CADASTRADO.</p>
         </div>}
+      </section>}
+      {enableApprovalSummary&&onBulkApprovalForwarding&&<section className="rounded-xl border border-cyan-400 bg-slate-900 p-4 text-white space-y-2" aria-label="Registrar envio para aprovação em lote">
+        <h2 className="text-base font-bold text-white">Data e hora de envio para aprovação em lote</h2>
+        <p className="text-xs text-slate-200">Selecione os processos sem registro na tabela ou no Kanban. A mesma data e hora será aplicada aos {summarySelected.length} selecionados elegíveis. Registros anteriores não serão substituídos.</p>
+        <div className="flex flex-wrap items-end gap-3">
+          <label className="text-xs font-semibold text-white">Data e hora do envio<input type="datetime-local" aria-label="Data e hora do envio para aprovação em lote" value={bulkApprovalDate} disabled={bulkApprovalBusy} onChange={e=>setBulkApprovalDate(e.target.value)} className="mt-1 block rounded-lg border border-slate-400 bg-white p-2 text-slate-900"/></label>
+          <button type="button" disabled={bulkApprovalBusy||!summarySelected.length||!bulkApprovalDate} onClick={async()=>{
+            if(!window.confirm('Registrar a mesma data e hora para '+summarySelected.length+' processo(s) selecionado(s)?'))return;
+            setBulkApprovalBusy(true);setBulkApprovalResult('');
+            try{
+              const result=await onBulkApprovalForwarding(summarySelected.map(t=>t.id),bulkApprovalDate);
+              const success=result.filter(x=>x.ok),failed=result.filter(x=>!x.ok);
+              setSelectedIds(old=>old.filter(id=>!success.some(x=>x.id===id)));
+              setBulkApprovalResult(success.length+' registro(s) confirmado(s). '+failed.length+' falha(s).'+(failed.length?' '+failed.map(x=>x.number+': '+x.message).join(' | '):''));
+            }catch(error){setBulkApprovalResult(error instanceof Error?error.message:String(error));}
+            finally{setBulkApprovalBusy(false);}
+          }} className="rounded-lg bg-cyan-400 px-4 py-2 text-sm font-bold text-slate-950 disabled:opacity-50">{bulkApprovalBusy?'Salvando...':'Salvar data e hora dos selecionados'}</button>
+        </div>
+        {bulkApprovalResult&&<p role="status" className="text-xs text-white">{bulkApprovalResult}</p>}
       </section>}
       {onBulkStageAdvance&&<section className="rounded-xl border border-blue-200 bg-white p-4 space-y-3" aria-label="Avançar etapas de processos selecionados">
         <div className="flex flex-wrap items-center justify-between gap-2"><h2 className="font-bold text-blue-950">Avançar etapa em lote</h2><span className="text-xs font-semibold text-slate-600">{visibleSelection.length} processo(s) selecionado(s)</span></div>
