@@ -25,6 +25,7 @@ import {
 } from 'lucide-react';
 import { User, ProcessTask, Stage } from '../types';
 import { getOverdueProcesses,getProcessesInNavigationGroup,getUnifiedArchiveProcesses } from '../utils/processNavigationCounts';
+import {orderSidebarItems, type SidebarOrder} from '../utils/sidebarOrder';
 import {getMyPendingTasks} from '../utils/myPendingTasks';
 
 export type WorkspaceItem = 'calendar' | 'flowcharts' | 'notes';
@@ -52,66 +53,18 @@ export type NavView =
   | 'about'
   | 'advanced_settings';
 
-interface SidebarProps {
-  currentView: NavView;
-  onSelectView: (view: NavView) => void;
-  calendarTab?: 'calendar' | 'notes';
-  onSelectWorkspaceItem?: (item: WorkspaceItem) => void;
-  currentUser: User;
-  tasks: ProcessTask[];
-  now: Date;
-  stages?: Stage[];
-  /** Contadores só refletem dados confirmados do Firestore. */
-  processDataReady?: boolean;
-  onOpenGoogleSheets?: () => void;
-  linkedSpreadsheetId?: string | null;
-  onEditBrandImage?: () => void;
-}
-
-export const Sidebar: React.FC<SidebarProps> = ({
-  currentView,
-  onSelectView,
-  calendarTab = 'calendar',
-  onSelectWorkspaceItem,
-  currentUser,
-  tasks,
-  now,
-  stages = [],
-  processDataReady=true,
-  onOpenGoogleSheets,
-  linkedSpreadsheetId,
-  onEditBrandImage,
-}) => {
-  const activeView = ['accounts', 'rules_config', 'stage_config'].includes(currentView)
-    ? 'advanced_settings'
-    : ['simulation','comment_generator','installment_maintenance'].includes(currentView)?'simulation':currentView;
-  const workspaceActive = currentView === 'calendar' || currentView === 'flowcharts';
-  const [workspaceOpen, setWorkspaceOpen] = React.useState(() => workspaceActive);
-  React.useEffect(() => {
-    if (workspaceActive) setWorkspaceOpen(true);
-  }, [currentView]);
-  const workspaceItems = [
+export const workspaceItems = [
     {id:'calendar',label:'Calendário',icon:CalendarDays},
     {id:'flowcharts',label:'Fluxogramas',icon:GitBranch},
     {id:'notes',label:'Notas',icon:NotebookPen},
   ] as const;
-  const allCount = tasks.length;
-  const myTasksCount = getMyPendingTasks(tasks, currentUser.name, stages).length;
 
-  // As abas, o dashboard e as listas usam exatamente a mesma classificação.
-  // Agrupamento de etapa não é equivalente a conclusão financeira ou aprovação.
-  const overdueCount = getOverdueProcesses(tasks,stages,now).length;
-  const approvalsCount = getProcessesInNavigationGroup(tasks,stages,'approvals').length;
-  const paymentsCount = getProcessesInNavigationGroup(tasks,stages,'payments').length;
-  const archiveCount = getUnifiedArchiveProcesses(tasks,stages).length;
-
+export function getSidebarItems(stages: Stage[]) {
   const navItems: {
     id: NavView | 'workspace';
     label: string;
     icon: React.ElementType;
-    badge?: number;
     badgeVariant?: 'red' | 'amber' | 'blue' | 'gray';
-    requiresAdmin?: boolean;
   }[] = [
     {
       id: 'dashboard',
@@ -127,42 +80,36 @@ export const Sidebar: React.FC<SidebarProps> = ({
       id: 'all_tasks',
       label: 'Processos',
       icon: Layers,
-      badge: allCount,
       badgeVariant: 'gray',
     },
     {
       id: 'my_tasks',
       label: 'Minhas Tarefas',
       icon: UserCheck,
-      badge: myTasksCount,
       badgeVariant: 'blue',
     },
     {
       id: 'overdue',
       label: 'Processos Vencidos',
       icon: AlertOctagon,
-      badge: overdueCount,
       badgeVariant: 'red',
     },
     {
       id: 'approvals',
       label: 'Aguardando Aprovação',
       icon: CheckSquare,
-      badge: approvalsCount,
       badgeVariant: 'amber',
     },
     {
       id: 'payments',
       label: 'Controle de Pagamento',
       icon: CreditCard,
-      badge: paymentsCount,
       badgeVariant: 'blue',
     },
     {
       id: 'archive',
       label: 'Arquivo',
       icon: Archive,
-      badge: archiveCount,
       badgeVariant: 'gray',
     },
     {
@@ -193,10 +140,68 @@ export const Sidebar: React.FC<SidebarProps> = ({
       id: `category:${encodeURIComponent(category)}` as NavView,
       label: category,
       icon: Layers,
-      badge: tasks.filter(t=>(()=>{const st=stages.find(stage=>stage.id===t.currentStageId);return st?.sidebarGroups?.length?st.sidebarGroups.includes(category):st?.sidebarGroup===category})()).length,
       badgeVariant: 'gray'
     });
   }
+  const order = ['dashboard', 'workspace', 'all_tasks', 'simulation', 'audit', 'advanced_settings'];
+  return orderSidebarItems(navItems, order);
+}
+
+interface SidebarProps {
+  order?: SidebarOrder;
+  currentView: NavView;
+  onSelectView: (view: NavView) => void;
+  calendarTab?: 'calendar' | 'notes';
+  onSelectWorkspaceItem?: (item: WorkspaceItem) => void;
+  currentUser: User;
+  tasks: ProcessTask[];
+  now: Date;
+  stages?: Stage[];
+  /** Contadores só refletem dados confirmados do Firestore. */
+  processDataReady?: boolean;
+  onOpenGoogleSheets?: () => void;
+  linkedSpreadsheetId?: string | null;
+  onEditBrandImage?: () => void;
+}
+
+export const Sidebar: React.FC<SidebarProps> = ({
+  currentView,
+  onSelectView,
+  calendarTab = 'calendar',
+  onSelectWorkspaceItem,
+  currentUser,
+  tasks,
+  now,
+  stages = [],
+  processDataReady=true,
+  onOpenGoogleSheets,
+  linkedSpreadsheetId,
+  onEditBrandImage,
+  order = {},
+}) => {
+  const activeView = ['accounts', 'rules_config', 'stage_config'].includes(currentView)
+    ? 'advanced_settings'
+    : ['simulation','comment_generator','installment_maintenance'].includes(currentView)?'simulation':currentView;
+  const workspaceActive = currentView === 'calendar' || currentView === 'flowcharts';
+  const [workspaceOpen, setWorkspaceOpen] = React.useState(() => workspaceActive);
+  React.useEffect(() => {
+    if (workspaceActive) setWorkspaceOpen(true);
+  }, [currentView]);
+  const allCount = tasks.length;
+  const myTasksCount = getMyPendingTasks(tasks, currentUser.name, stages).length;
+
+  // As abas, o dashboard e as listas usam exatamente a mesma classificação.
+  // Agrupamento de etapa não é equivalente a conclusão financeira ou aprovação.
+  const overdueCount = getOverdueProcesses(tasks,stages,now).length;
+  const approvalsCount = getProcessesInNavigationGroup(tasks,stages,'approvals').length;
+  const paymentsCount = getProcessesInNavigationGroup(tasks,stages,'payments').length;
+  const archiveCount = getUnifiedArchiveProcesses(tasks,stages).length;
+
+  const navItems = orderSidebarItems(getSidebarItems(stages), order.main);
+  const badges: Partial<Record<string, number>> = {
+    all_tasks: allCount, my_tasks: myTasksCount, overdue: overdueCount,
+    approvals: approvalsCount, payments: paymentsCount, archive: archiveCount,
+  };
   const getBadgeStyle = (variant?: string) => {
     switch (variant) {
       case 'red':
@@ -227,7 +232,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
         <div className="hidden lg:block text-[10px] font-bold text-slate-400 uppercase tracking-wider px-3 py-1">
           Navegação
         </div>
-        {navItems.sort((a, b) => { const order = ['dashboard', 'workspace', 'all_tasks', 'reports', 'simulation', 'audit', 'advanced_settings']; return (order.includes(a.id) ? order.indexOf(a.id) : 99) - (order.includes(b.id) ? order.indexOf(b.id) : 99); }).map((item) => {
+        {navItems.map((item) => {
           if (item.id === 'workspace') {
             return (
               <div key="workspace" className="ft-workspace-group space-y-1">
@@ -251,7 +256,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
                 </button>
                 {workspaceOpen && (
                   <div id="workspace-menu" role="group" aria-label="Ferramentas do Workspace" className="space-y-1 pl-1.5 lg:ml-4">
-                    {workspaceItems.map(child => {
+                    {orderSidebarItems(workspaceItems, order.workspace).map(child => {
                       const ChildIcon = child.icon;
                       const selected = child.id === 'flowcharts'
                         ? currentView === 'flowcharts'
@@ -284,6 +289,10 @@ export const Sidebar: React.FC<SidebarProps> = ({
           const route = item.id as NavView;
           const isActive = activeView === route;
           const Icon = item.icon;
+          const badge = badges[item.id] ?? (item.id.startsWith('category:') ? tasks.filter(task => {
+            const stage = stages.find(candidate => candidate.id === task.currentStageId);
+            return stage?.sidebarGroups?.length ? stage.sidebarGroups.includes(item.label) : stage?.sidebarGroup === item.label;
+          }).length : 0);
           return (
             <button
               key={item.id}
@@ -301,13 +310,13 @@ export const Sidebar: React.FC<SidebarProps> = ({
               {isActive && (
                 <span className="sr-only">Seção atual</span>
               )}
-              {processDataReady && item.badge !== undefined && item.badge > 0 && (
+              {processDataReady && badge > 0 && (
                 <span
                   className={`hidden lg:inline text-[11px] px-2 py-0.5 rounded-full shrink-0 ${
                     getBadgeStyle(item.badgeVariant)
                   }`}
                 >
-                  {item.badge}
+                  {badge}
                 </span>
               )}
             </button>

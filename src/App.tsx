@@ -59,6 +59,8 @@ import {HoloGlobe} from './components/holograms/HoloGlobe';
 import {ContextualSettingsDrawer} from './components/ContextualSettingsDrawer';
 import {PARAMETER_SECTIONS} from './components/ConfigurationParametersView';
 import { Sidebar, NavView } from './components/Sidebar';
+import { SidebarOrderSettings } from './components/SidebarOrderSettings';
+import { readSidebarOrder, sidebarOrderKey, type SidebarOrder } from './utils/sidebarOrder';
 import {FlowchartsView} from './components/FlowchartsView';
 import {FlowtaskBrandSettings} from './components/FlowtaskBrandSettings';
 import { resolvePresenceLocation } from './utils/presenceLocation';
@@ -251,6 +253,20 @@ export function App() {
     error=>setZohoConfigError('Configurações Zoho compartilhadas indisponíveis: '+error.message),
   ),[]);
 
+  const [savedSidebarOrder, setSavedSidebarOrder] = useState(() => ({
+    userId: currentUser.id, order: readSidebarOrder(currentUser.id),
+  }));
+  const sidebarOrder = savedSidebarOrder.userId === currentUser.id
+    ? savedSidebarOrder.order : readSidebarOrder(currentUser.id);
+  const updateSidebarOrder = (order: SidebarOrder) => {
+    try {
+      localStorage.setItem(sidebarOrderKey(currentUser.id), JSON.stringify(order));
+      setSavedSidebarOrder({userId: currentUser.id, order});
+      return true;
+    } catch {
+      return false;
+    }
+  };
   const [currentView, setCurrentView] = useSessionDraftState<NavView>(currentUser.id,'app-navigation','currentView','dashboard');
   // Somente estado de navegação; Dashboard e Relatórios continuam usando tasks/stages canônicos.
   const [dashboardTab,setDashboardTab]=useSessionDraftState<'overview'|'reports'>(currentUser.id,'app-navigation','dashboardTab','overview');
@@ -1626,7 +1642,10 @@ export function App() {
                 </div>
               </div>}
               {effectiveSettingsTab === 'audit' && <div className="rounded-xl border bg-white p-5 space-y-4"><h2 className="text-lg font-semibold">Auditoria de processos</h2><p className="text-sm text-slate-600">Quando ativada, registra movimentações e exclusões em uma coleção separada no Firestore, preservando os registros após excluir processos.</p><label className="flex items-center gap-3"><input type="checkbox" checked={auditEnabled} disabled={currentUser.role!=='Administrador'} onChange={async e=>{try{await setAuditEnabled(e.target.checked);}catch(err){setAuditError(String(err));}}}/><span className="font-semibold">Ativar auditoria compartilhada</span></label>{auditError&&<p className="text-sm text-red-600">{auditError}</p>}</div>}
-              {effectiveSettingsTab === 'appearance' && <LayoutThemeSettings value={layoutColors} onChange={updateLayoutColors} />}
+              {effectiveSettingsTab === 'appearance' && <>
+                <SidebarOrderSettings stages={stages} order={sidebarOrder} onChange={updateSidebarOrder} />
+                <LayoutThemeSettings value={layoutColors} onChange={updateLayoutColors} />
+              </>}
                {effectiveSettingsTab === 'preferences' && <SystemPreferencesView isAdmin={currentUser.role === 'Administrador'} actor={currentUser} users={users} />}
               {effectiveSettingsTab === 'report_templates' && <BlankReportTemplateSettings />}
               {effectiveSettingsTab === 'general' && <>
@@ -1692,6 +1711,7 @@ export function App() {
 
       <div className="flex-1 flex w-full pl-16 lg:pl-56">
         <Sidebar
+          order={sidebarOrder}
           currentView={currentView}
           calendarTab={calendarTab}
           onSelectWorkspaceItem={item => {
