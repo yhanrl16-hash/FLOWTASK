@@ -206,6 +206,30 @@ export const ProcessDetailModal: React.FC<ProcessDetailModalProps> = ({
   // A navegação deve responder imediatamente e reposicionar o conteúdo,
   // mesmo após o usuário ter rolado até o fim de outra janela.
   const processTabsRef=React.useRef<HTMLDivElement>(null);
+  const processScrollRef=React.useRef<HTMLDivElement>(null);
+  const processIdentityRef=React.useRef<HTMLHeadingElement>(null);
+  const [showFloatingIdentity,setShowFloatingIdentity]=React.useState(false);
+  const [identityCopyStatus,setIdentityCopyStatus]=React.useState('');
+  const taskIdentity=taskNameWithSale(task);
+  React.useEffect(()=>{
+    setShowFloatingIdentity(false);
+    setIdentityCopyStatus('');
+    const root=processScrollRef.current,target=processIdentityRef.current;
+    if(!root||!target||typeof IntersectionObserver==='undefined')return;
+    const observer=new IntersectionObserver(([entry])=>{
+      if(entry)setShowFloatingIdentity(!entry.isIntersecting&&entry.boundingClientRect.bottom<=(entry.rootBounds?.top??root.getBoundingClientRect().top));
+    },{root});
+    observer.observe(target);
+    return ()=>observer.disconnect();
+  },[task.id]);
+  const copyFloatingIdentity=async()=>{
+    try{
+      await navigator.clipboard.writeText(taskIdentity);
+      setIdentityCopyStatus('Identificação da tarefa copiada.');
+    }catch{
+      setIdentityCopyStatus('Não foi possível copiar automaticamente. Selecione o texto para copiar.');
+    }
+  };
   React.useEffect(()=>{
     const tabs=processTabsRef.current;
     const selected=tabs?.querySelector<HTMLButtonElement>('button[aria-selected="true"]');
@@ -1159,18 +1183,27 @@ export const ProcessDetailModal: React.FC<ProcessDetailModalProps> = ({
 
   return (
     <div className="flowtask-process fixed bottom-0 left-16 right-0 top-16 z-20 flex bg-[#f5f7fb] lg:left-56">
+      {showFloatingIdentity&&<aside aria-label="Identificação da tarefa"
+        className="absolute bottom-3 right-3 z-40 flex max-w-[calc(100%-1.5rem)] items-center gap-2 rounded-lg border border-slate-500 bg-slate-950/90 px-2 py-1 text-xs text-white shadow-lg transition-colors hover:bg-transparent hover:shadow-none focus-within:ring-2 focus-within:ring-sky-400">
+        <span className="min-w-0 cursor-text select-text truncate font-semibold [text-shadow:0_1px_3px_#020617]" title={taskIdentity}>{taskIdentity}</span>
+        <button type="button" aria-label="Copiar identificação completa da tarefa" title="Copiar identificação completa da tarefa"
+          onClick={()=>void copyFloatingIdentity()} className="shrink-0 rounded p-1 hover:bg-slate-800 focus-visible:outline focus-visible:outline-sky-400">
+          <Copy aria-hidden="true" className="h-4 w-4"/>
+        </button>
+        <span role="status" className="sr-only">{identityCopyStatus}</span>
+      </aside>}
       {/* Mesma posição central do globo do Workspace, abaixo dos painéis do processo. */}
       <div className="ft-process-ambient-globe pointer-events-none absolute inset-0 z-0 flex items-center justify-center overflow-hidden" aria-hidden="true">
         <div className="w-[min(620px,75vw)] translate-x-[7%] opacity-30">
           <HoloGlobe size={620}/>
         </div>
       </div>
-      <div className="ft-process-window-shell ft-globe-shell relative z-10 flex h-full min-w-0 w-full flex-col overflow-y-auto bg-[#f5f7fb]">
+      <div ref={processScrollRef} className="ft-process-window-shell ft-globe-shell relative z-10 flex h-full min-w-0 w-full flex-col overflow-y-auto bg-[#f5f7fb]">
         <CollaborativeProcessScope user={currentUser} processId={task.id}>
         <header className="shrink-0 px-4 pt-3 sm:px-6">
           <div className="mb-2 flex flex-wrap items-center justify-between gap-2 rounded-xl border border-slate-200 bg-white px-3 py-2">
             <div className="flex min-w-0 items-center gap-2 text-sm">
-              <h1 className="min-w-0 max-w-[65vw] whitespace-normal break-words font-extrabold text-[#0c2447] sm:max-w-md lg:max-w-2xl" title={taskNameWithSale(task)} aria-label={`Nome da tarefa: ${taskNameWithSale(task)}`}>{taskNameWithSale(task)}</h1>
+              <h1 ref={processIdentityRef} className="min-w-0 max-w-[65vw] whitespace-normal break-words font-extrabold text-[#0c2447] sm:max-w-md lg:max-w-2xl" title={taskNameWithSale(task)} aria-label={`Nome da tarefa: ${taskNameWithSale(task)}`}>{taskNameWithSale(task)}</h1>
               <span className="shrink-0 font-mono text-xs font-semibold text-indigo-700">{task.processNumber}</span>
               <span className="hidden text-xs text-slate-500 sm:inline">• {currentStage?.name || 'Etapa não informada'}</span>
             </div>
