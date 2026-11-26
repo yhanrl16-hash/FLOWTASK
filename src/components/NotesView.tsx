@@ -1,4 +1,5 @@
 import React,{useEffect,useLayoutEffect,useRef,useState} from 'react';
+import {processNoteCategories} from '../services/formCatalog';
 import {useAccess} from './AccessGate';
 import {Plus,Trash2,Printer,Pin,Settings2,StickyNote,Cloud,CloudOff,RefreshCw,LockKeyhole} from 'lucide-react';
 import type {ProcessTask,Stage} from '../types';
@@ -233,6 +234,15 @@ export function NoteCard({note,onChange,onDelete,onVisibilityChange,busy=false}:
     </button>
    </div>
    <label className="flex flex-wrap items-center gap-2 text-xs font-semibold text-slate-900">
+    Categoria
+    <select className="ft-light-input min-h-9 min-w-0 rounded-lg border px-3 py-2" value={note.category||''}
+     onChange={event=>onChange({category:event.target.value})}>
+     <option value="">Sem categoria</option>
+     {[...new Set([...processNoteCategories(),...(note.category?[note.category]:[])])].map(category=>
+      <option key={category} value={category}>{category}</option>)}
+    </select>
+   </label>
+   <label className="flex flex-wrap items-center gap-2 text-xs font-semibold text-slate-900">
     Visibilidade
     <select aria-label="Visibilidade da nota" className="ft-light-input min-h-9 min-w-0 rounded-lg border px-3 py-2 text-sm font-semibold"
      value={visibilityOf(note)} disabled={!onVisibilityChange}
@@ -341,6 +351,7 @@ export function NotesView({uid,tasks=[],stages=[],processDataReady=false}:{uid:s
  // partir dos mesmos processos e etapas da aba Aprovações.
  const systemNotes=processDataReady?buildSystemApprovalNotes(tasks,stages):[];
  const [notes,setNotes]=useState<UserNote[]>([]);
+ const [categoryFilter,setCategoryFilter]=useState('');
  const visiblePrintNotes:readonly (UserNote|SystemApprovalNote)[]=[...systemNotes,...notes];
  const [ready,setReady]=useState(false);
  const [error,setError]=useState('');
@@ -525,6 +536,13 @@ export function NotesView({uid,tasks=[],stages=[],processDataReady=false}:{uid:s
     </button>
    </div>
   </div>
+  <label className="flex items-center gap-2 text-sm font-semibold">Filtrar categoria
+   <select className="ft-light-input rounded-lg border px-3 py-2" value={categoryFilter} onChange={event=>setCategoryFilter(event.target.value)}>
+    <option value="">Todas</option>
+    {[...new Set([...processNoteCategories(),...notes.flatMap(note=>note.category?[note.category]:[])])].map(category=>
+     <option key={category} value={category}>{category}</option>)}
+   </select>
+  </label>
   <div role="status" aria-live="polite" className="flex flex-wrap items-center gap-3 text-xs">
    {online?<span className="inline-flex items-center gap-1 text-emerald-700"><Cloud size={15}/>Sincronização ativa</span>:
     <span className="inline-flex items-center gap-1 text-amber-700"><CloudOff size={15}/>{ready?'Sincronização indisponível':'Carregando notas da conta...'}</span>}
@@ -557,7 +575,7 @@ export function NotesView({uid,tasks=[],stages=[],processDataReady=false}:{uid:s
        Cartões de tamanhos diferentes não reservam altura para vizinhos. */}
    <div className="ft-notes-mosaic" aria-label="Mosaico único de notas automáticas e manuais">
     {systemNotes.map(note=><SystemNoteTile key={note.id} note={note}/>)}
-    {notes.map(note=><NoteTile key={noteKey(note)} note={note} busy={movingNote===noteKey(note)}
+    {notes.filter(note=>!categoryFilter||note.category===categoryFilter).map(note=><NoteTile key={noteKey(note)} note={note} busy={movingNote===noteKey(note)}
      onChange={patch=>edit(noteKey(note),patch)} onDelete={()=>remove(noteKey(note))}
      onVisibilityChange={online?visibility=>void changeVisibility(note,visibility):undefined}/>)}
    </div>

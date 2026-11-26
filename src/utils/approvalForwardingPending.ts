@@ -1,20 +1,17 @@
 import type {PendingItem,ProcessTask,Stage} from '../types';
-import {isProcessInNavigationGroup} from './processNavigationCounts';
+import {hasApprovalForwardingDateTime,isApprovalSlaStage} from './approvalSlaStart';
+import {SLA_MS} from './sla';
+import {addWorkingMs} from './slaWorkSchedule';
+export {hasApprovalForwardingDateTime} from './approvalSlaStart';
 
 export const APPROVAL_FORWARDING_PENDING_ID='approval-forwarding:date-time';
 export const APPROVAL_FORWARDING_PENDING_LABEL='Informar data e hora do encaminhamento para aprovação';
 
 /** Apenas os processos da aba oficial Aguardando Aprovação exigem a informação. */
 export const isAwaitingApprovalForwarding=(task:ProcessTask,stages:readonly Stage[]):boolean=>
- isProcessInNavigationGroup(task,stages,'approvals');
+ isApprovalSlaStage(task.currentStageId,stages);
 
 /** Não tomar a data de entrada na etapa, histórico ou relógio SLA por comprovação. */
-export function hasApprovalForwardingDateTime(task:Pick<ProcessTask,'approvalForwardedAt'>):boolean{
- const value=task.approvalForwardedAt;
- if(typeof value!=='string'||!/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d+)?Z$/.test(value))return false;
- const time=Date.parse(value);
- return Number.isFinite(time)&&new Date(time).toISOString().slice(0,10)===value.slice(0,10);
-}
 export function missingApprovalForwardingDateTime(task:ProcessTask,stages:readonly Stage[]):boolean{
  return isAwaitingApprovalForwarding(task,stages)&&!hasApprovalForwardingDateTime(task);
 }
@@ -66,9 +63,14 @@ export function synchronizeApprovalForwardingPending(
  const inApproval=isAwaitingApprovalForwarding(task,stages);
  const entering=Boolean(previous&&inApproval&&!isAwaitingApprovalForwarding(previous,stages));
  // Novo encaminhamento: não aceitar a data de uma rodada de aprovação anterior.
- const normalized=entering?{...task,approvalForwardedAt:undefined,approvalForwardedBy:undefined}:task;
+ let normalized=entering?{...task,approvalForwardedAt:undefined,approvalForwardedBy:undefined}:task;
  const present=(normalized.pendings||[]).find(p=>p.id===APPROVAL_FORWARDING_PENDING_ID);
  const valid=hasApprovalForwardingDateTime(normalized);
+ if(inApproval&&normalized.approvalForwardedAt!==previous?.approvalForwardedAt){
+  normalized={...normalized,slaPause:undefined,
+   currentStageDeadlineAt:valid?addWorkingMs(normalized.approvalForwardedAt!,SLA_MS).toISOString():''};
+ }
+ if(inApproval&&entering&&!valid)normalized={...normalized,currentStageDeadlineAt:''};
  if(!inApproval){
   if(!present||present.status==='concluida'||present.status==='cancelada')return normalized;
   return {...normalized,pendings:(normalized.pendings||[]).map(p=>

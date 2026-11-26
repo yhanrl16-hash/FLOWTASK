@@ -21,7 +21,7 @@ import type {SimulationTab} from './utils/simulationNavigation';
 import { processNumberExists } from './utils/processNumber';
 import {getMyPendingTasks} from './utils/myPendingTasks';
 import {getProcessesInNavigationGroup,getUnifiedArchiveProcesses,getOverdueProcesses,type ProcessNavigationGroup} from './utils/processNavigationCounts';
-import {synchronizeApprovalForwardingPending} from './utils/approvalForwardingPending';
+import {isAwaitingApprovalForwarding,synchronizeApprovalForwardingPending} from './utils/approvalForwardingPending';
 import { canEditProcess, authorizeProcessAction } from './services/accessPolicy';
 import {AccessGate,useAccess} from './components/AccessGate';
 import {AccountManagementView} from './components/AccountManagementView';
@@ -50,7 +50,7 @@ import {
   INITIAL_TASKS,
   INITIAL_NOTIFICATIONS,
 } from './data/mockData';
-import { SLA_MS, isTaskSlaExempt, isStageAfterApproval, isTaskClosed, isStageSlaEnabled } from './utils/sla';
+import { calculateProcessSLA, SLA_MS, isTaskSlaExempt, isStageAfterApproval, isTaskClosed, isStageSlaEnabled } from './utils/sla';
 import {addWorkingMs,calculateWorkingMsBetween,type SlaWorkSchedule} from './utils/slaWorkSchedule';
 import {watchSlaWorkSchedule,saveSlaWorkSchedule} from './services/slaWorkSchedule';
 import { Navbar } from './components/Navbar';
@@ -1026,7 +1026,7 @@ export function App() {
 
     const prevStarted = new Date(task.currentStageStartedAt||task.processCalculationDate||task.openedAt).getTime();
     const pausedMs=(task.slaPause?.totalPausedMs||0)+(task.slaPause?.pausedAt?calculateWorkingMsBetween(task.slaPause.pausedAt,nowIso):0);
-    const elapsedMs = Math.max(0, calculateWorkingMsBetween(new Date(prevStarted),new Date(task.slaPause?.pausedAt||nowIso))-pausedMs);
+    const elapsedMs = isAwaitingApprovalForwarding(task,stages)?calculateProcessSLA(task,stages,new Date(nowIso)).elapsedMs:Math.max(0, calculateWorkingMsBetween(new Date(prevStarted),new Date(task.slaPause?.pausedAt||nowIso))-pausedMs);
     const wasOverdue = priorHadSla && elapsedMs > SLA_MS;
 
     const updatedTimers = task.timers.map((timer) => {
@@ -1109,6 +1109,7 @@ export function App() {
     // instante da mudança de etapa seja a confirmação solicitada ao operador.
     const pendingApprovalTask=synchronizeApprovalForwardingPending(updatedTask,stages,nowIso,task);
     updatedTask.pendings=pendingApprovalTask.pendings;
+    updatedTask.currentStageDeadlineAt=pendingApprovalTask.currentStageDeadlineAt;
     updatedTask.approvalForwardedAt=pendingApprovalTask.approvalForwardedAt;
     updatedTask.approvalForwardedBy=pendingApprovalTask.approvalForwardedBy;
     updatedTask.priority=resolveProcessPriority(updatedTask,stages,new Date(nowIso)).level;

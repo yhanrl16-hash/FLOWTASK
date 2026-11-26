@@ -9,13 +9,13 @@ import {mergeDeletedProcessComments} from '../utils/deleteProcessComment';
 import {reconcileProcessFields,reconcileProcessComments,reconcileProcessWorkflowEntries,reconcileProcessPendings} from '../utils/processFieldReconciliation';
 import {synchronizeFolderPathPending} from '../utils/processFolderPathPending';
 import {preserveSavedReviewPendingStateOnStageChange,preserveTerminalReviewPendingStatusesOnStageChange} from '../utils/reviewPendings';
-import {synchronizeApprovalForwardingPending} from '../utils/approvalForwardingPending';
+import {isAwaitingApprovalForwarding,synchronizeApprovalForwardingPending} from '../utils/approvalForwardingPending';
 import type {AccountProfile} from './accessPolicy';
 import type {ProcessRemittance,RemittanceDestination} from '../types';
 import {collection,deleteDoc,doc,getDocs,getDocsFromServer,onSnapshot,writeBatch,runTransaction} from 'firebase/firestore';
 import {accessDb} from './accountAccess';
 import type {ProcessTask,Stage,User} from '../types';
-import {SLA_MS,isTaskSlaExempt,isStageAfterApproval,isTaskClosed} from '../utils/sla';
+import {calculateProcessSLA,SLA_MS,isTaskSlaExempt,isStageAfterApproval,isTaskClosed} from '../utils/sla';
 
 const processes=collection(accessDb,'flowtaskProcesses');
 const clean=(task:ProcessTask):ProcessTask=>JSON.parse(JSON.stringify(task));
@@ -251,7 +251,8 @@ export async function advanceSharedProcesses(ids:string[],destination:Stage,stag
     if(!source)throw Error('Etapa atual não cadastrada.');
     const now=new Date(),nowIso=now.toISOString();
     const deadline=new Date(now.getTime()+SLA_MS).toISOString();
-    const elapsed=Math.max(0,now.getTime()-new Date(task.currentStageStartedAt).getTime());
+    const elapsed=isAwaitingApprovalForwarding(task,stages)?calculateProcessSLA(task,stages,now).elapsedMs:
+     Math.max(0,now.getTime()-new Date(task.currentStageStartedAt).getTime());
     const priorHadSla=!isTaskSlaExempt(task,stages);
     const nextHasSla=!isStageAfterApproval(destination.id,stages)&&!isTaskClosed(destination.id,stages);
     const overdue=priorHadSla&&elapsed>SLA_MS;
