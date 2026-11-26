@@ -52,9 +52,11 @@ export function visibleConferenceDocuments(
 }
 
 export const IMPROVEMENT_AUTHORIZATION_DOCUMENT_ID='doc-6';
+export const IMPROVEMENT_APPRAISAL_DOCUMENT_ID='doc-5';
 
 export function reviewDocumentApplies(task:Pick<ProcessTask,'adminCancellationData'>,documentId:string):boolean{
  const data=task.adminCancellationData;
+ if(documentId===IMPROVEMENT_APPRAISAL_DOCUMENT_ID)return data?.hasImprovements===true;
  return documentId!==IMPROVEMENT_AUTHORIZATION_DOCUMENT_ID||Boolean(data?.hasImprovements??data?.hasConstruction);
 }
 
