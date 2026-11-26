@@ -19,8 +19,8 @@ export function IptuRevenueMatrix({saleDate='',items,currentYear,annualBase,onCh
  const historic=items.map(i=>i.year).filter((y):y is number=>Number.isInteger(y)&&y!==undefined&&y<currentYear);
  const years=[...new Set([currentYear,...Array.from({length:5},(_,i)=>currentYear-i-1),...historic,...extraYears])].filter(y=>y>=1900).sort((a,b)=>b-a);
  return <section aria-label="Tabela de receitas municipais por exercício" className="space-y-2">
-  <h5 className="font-bold text-slate-800">Receitas por exercício — IPTU, lixo e CIP</h5>
-  <p className="text-xs text-slate-600">O exercício atual permite proporcional por dias; exercícios anteriores entram integralmente, exceto os anos até o da venda, quando informada. Valores adicionais e legados continuam disponíveis no detalhamento abaixo.</p>
+  <h5 className="font-bold text-slate-800">Receitas por exercício — IPTU, lixo, CIP e honorários</h5>
+  <p className="text-xs text-slate-600">O exercício atual permite proporcional por dias para IPTU, lixo e CIP; honorários são lançados integralmente. Exercícios anteriores entram integralmente, exceto os anos até o da venda, quando informada. Valores adicionais e legados continuam disponíveis no detalhamento abaixo.</p>
   <div className="flex flex-wrap items-end gap-2">
    <label className="text-xs text-slate-700">Outro exercício (se necessário)
     <input type="number" aria-label="Adicionar exercício à tabela de receitas" min="1900" max={currentYear-1} step="1" value={yearDraft} onChange={e=>setYearDraft(e.target.value)} className="ml-2 w-24 rounded border p-1.5 text-xs"/>
@@ -28,7 +28,7 @@ export function IptuRevenueMatrix({saleDate='',items,currentYear,annualBase,onCh
    <button type="button" disabled={disabled||!/^\\d{4}$/.test(yearDraft)||Number(yearDraft)<1900||Number(yearDraft)>=currentYear} onClick={()=>{setExtraYears(old=>[...new Set([...old,Number(yearDraft)])]);setYearDraft('');}} className="rounded border border-blue-300 px-3 py-1.5 text-xs font-semibold text-blue-700 disabled:opacity-50">Adicionar exercício</button>
   </div>
   <div className="max-h-96 overflow-auto rounded border border-slate-300">
-   <table className="w-full min-w-[560px] border-collapse bg-white text-xs">
+   <table className="w-full min-w-[740px] border-collapse bg-white text-xs">
     <thead className="sticky top-0 bg-slate-200"><tr><th scope="col" className="border p-2 text-left">Ano / exercício</th>{MUNICIPAL_REVENUE_COLUMNS.map(c=><th scope="col" key={c.kind} className="border p-2 text-center">{c.label} (R$)</th>)}</tr></thead>
     <tbody>{years.map(year=>{
      const responsibility=!normalizeSaleDate(saleDate)?'unknown':isOutsideClientResponsibility({year},saleDate)?'outside':'client';
