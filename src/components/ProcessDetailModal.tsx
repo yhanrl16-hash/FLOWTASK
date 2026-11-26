@@ -109,7 +109,7 @@ import {addWorkingMs,calculateWorkingMsBetween} from '../utils/slaWorkSchedule';
 import { exportProcessFullPDF, exportArchiveRemittancePDF } from '../utils/processPdfExport';
 import {downloadProcessDiagnosticLog,downloadProcessTechnicalLog,type ProcessDiagnosticContext} from '../utils/processDiagnosticLog';
 import {appendStageTransitionComment} from '../utils/stageTransitionComment';
-import {synchronizeDistratoToAdministrative} from '../utils/canonicalDistratoAllocation';
+import {distratoIptuSync,synchronizeDistratoToAdministrative} from '../utils/canonicalDistratoAllocation';
 import {collectFormCharges,exportAdministrativeCostsFormPDF} from '../utils/administrativeCostsFormPdf';
 import { ProcessOverviewTab } from './ProcessOverviewTab';
 import {resolveProcessPriority} from '../utils/processPriority';
@@ -1574,6 +1574,10 @@ export const ProcessDetailModal: React.FC<ProcessDetailModalProps> = ({
              ]});
             }}/>} 
 
+          {(activeTab==='admin'||activeTab==='revisao')&&(task.category==='Distrato Unilateral'||task.category==='Distrato Bilateral')&&(()=>{
+            const sync=distratoIptuSync(task,task.distratoData);
+            return sync.difference>0?<div role="alert" className="rounded-lg border border-amber-500 p-3 text-sm font-semibold text-amber-600">Divergência de IPTU: calculado com taxa administrativa {formatBRL(sync.calculated!)} · informado no distrato {formatBRL(sync.amount)} · diferença {formatBRL(sync.difference)}. Confira os dois valores.</div>:null;
+          })()}
           {activeTab === 'distrato' && (
             <DistratoScreenTab
               key={`distrato:${task.id}:${adminDraftSourceVersion(undefined,task.distratoData)}`}
