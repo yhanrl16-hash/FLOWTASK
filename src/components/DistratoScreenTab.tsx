@@ -1,4 +1,5 @@
 import React, { useState } from 'react';
+import {distratoIptuSync} from '../utils/canonicalDistratoAllocation';
 import {calculateMoneyExpression} from '../utils/moneyFieldTools';
 import {parseBRL} from '../utils/commentInstallments';
 
@@ -88,7 +89,11 @@ export const DistratoScreenTab: React.FC<DistratoScreenTabProps> = ({
   const updatePrimaryRetention=(percent:number)=>{
     if(Number.isFinite(totalRetentionPercent(percent,retentionEntries)))setRetentionPct(percent);
   };
-  const [outstandingIptu, setOutstandingIptu] = useState<number>(initial.outstandingIptuAmount ?? 0);
+  const [iptuDraft,setIptuDraft]=useState<Partial<DistratoScreenData>>({outstandingIptuAmount:initial.outstandingIptuAmount,outstandingIptuSource:task.distratoData?.outstandingIptuSource});
+  const linkedIptu=task.category==='Distrato Unilateral'||task.category==='Distrato Bilateral';
+  const sync=distratoIptuSync(task,iptuDraft);
+  const outstandingIptu=linkedIptu?sync.amount:iptuDraft.outstandingIptuAmount??0;
+  const setOutstandingIptu=(value:number)=>setIptuDraft({outstandingIptuAmount:value,outstandingIptuSource:'manual'});
   const [outstandingSaleCosts, setOutstandingSaleCosts] = useState<number>(initial.outstandingSaleCostsAmount ?? 0);
   const [notes, setNotes] = useState<string>(initial.distratoNotes || '');
   const [savedSuccess, setSavedSuccess] = useState(false);
@@ -128,6 +133,7 @@ export const DistratoScreenTab: React.FC<DistratoScreenTabProps> = ({
     retentionEntries,
     ...(task.category==='Acordo Jurídico'?{retentionMode,fixedRetentionAmount:fixedRetention}:{}),
       outstandingIptuAmount: outstandingIptu,
+      ...(linkedIptu&&sync.source?{outstandingIptuSource:sync.source}:{}),
       outstandingSaleCostsAmount: outstandingSaleCosts,
       outstandingDebtAmount: totals.outstandingDebtAmount,
       balanceDueAmount: totals.balanceDueAmount,
@@ -434,7 +440,10 @@ export const DistratoScreenTab: React.FC<DistratoScreenTabProps> = ({
           <AdditionalRetentionFields primary={retentionPct} entries={retentionEntries} onEntries={setRetentionEntries} totalPaid={totals.totalPaidAmount} disabled={!canEdit}/></>}
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <label id={'distrato-iptu-'+task.id} tabIndex={-1} className="scroll-mt-24 text-xs font-semibold text-slate-700">IPTU em aberto (R$)
-              <DistratoMoneyField label="IPTU em aberto" value={outstandingIptu} onChange={setOutstandingIptu} disabled={!canEdit}/> 
+              <DistratoMoneyField label="IPTU em aberto" value={outstandingIptu} onChange={setOutstandingIptu} disabled={!canEdit}/>
+              {linkedIptu&&sync.source==='calculated'&&<span className="block text-xs">Preenchido pelo cálculo de IPTU com taxa administrativa.</span>}
+              {linkedIptu&&sync.difference>0&&<span role="alert" className="block text-xs font-bold text-amber-600">Divergência de IPTU: calculado {formatBRL(sync.calculated!)} · distrato {formatBRL(outstandingIptu)} · diferença {formatBRL(sync.difference)}.</span>}
+              {linkedIptu&&canEdit&&sync.source==='manual'&&<button type="button" className="mt-1 text-xs underline" onClick={()=>setIptuDraft({})}>Usar cálculo de IPTU</button>}
             </label>
             <label id={'distrato-costs-'+task.id} tabIndex={-1} className="scroll-mt-24 text-xs font-semibold text-slate-700">Custas da venda em aberto (R$)
               <DistratoMoneyField label="Custas da venda em aberto" value={outstandingSaleCosts} onChange={setOutstandingSaleCosts} disabled={!canEdit}/> 
