@@ -21,7 +21,7 @@ import type {SimulationTab} from './utils/simulationNavigation';
 import { processNumberExists } from './utils/processNumber';
 import {getMyPendingTasks} from './utils/myPendingTasks';
 import {getProcessesInNavigationGroup,getUnifiedArchiveProcesses,getOverdueProcesses,type ProcessNavigationGroup} from './utils/processNavigationCounts';
-import {isAwaitingApprovalForwarding,synchronizeApprovalForwardingPending} from './utils/approvalForwardingPending';
+import {approvalLocalDateTimeToIso,hasApprovalForwardingDateTime,isAwaitingApprovalForwarding,synchronizeApprovalForwardingPending} from './utils/approvalForwardingPending';
 import { canEditProcess, authorizeProcessAction } from './services/accessPolicy';
 import {AccessGate,useAccess} from './components/AccessGate';
 import {AccountManagementView} from './components/AccountManagementView';
@@ -1351,6 +1351,35 @@ export function App() {
     }
     return results;
   };
+  const handleBulkApprovalForwarding=async(ids:string[],localDateTime:string)=>{
+    if(!sharedReady||sharedError)throw Error('Aguarde a conexão com a base compartilhada.');
+    if(!canEditProcess(currentUser))throw Error('Sem permissão para editar processos.');
+    const iso=approvalLocalDateTimeToIso(localDateTime.trim());
+    if(!iso||Date.parse(iso)>Date.now()+60_000)throw Error('Informe uma data e hora válidas, não futuras.');
+    const results:{id:string;number:string;ok:boolean;message:string}[]=[];
+    for(const id of new Set(ids)){
+      const baselineJson=remoteBaseline.current.get(id);
+      const task=baselineJson?JSON.parse(baselineJson) as ProcessTask:undefined;
+      const number=task?.processNumber||id;
+      try{
+        if(!task||pendingProcessWrites.current.has(id))throw Error('Processo indisponível ou com edição pendente.');
+        if(!isAwaitingApprovalForwarding(task,stages)||hasApprovalForwardingDateTime(task))throw Error('Processo fora da aprovação ou com envio já registrado.');
+        const stamp=new Date().toISOString();
+        const updated=synchronizeApprovalForwardingPending({...task,approvalForwardedAt:iso,approvalForwardedBy:currentUser.name},stages,stamp,task);
+        const candidate={...updated,priority:resolveProcessPriority(updated,stages,new Date()).level,auditLogs:[{
+          id:'audit-approval-bulk-'+crypto.randomUUID(),taskId:id,processNumber:number,timestamp:stamp,user:currentUser.name,
+          action:'Registro de Encaminhamento para Aprovação',previousValue:'Não informado',newValue:iso,details:'Registro em lote na aba Aguardando Aprovação'
+        },...(task.auditLogs||[])]};
+        const committed=await saveSharedProcess(candidate,true,currentUser.name,task);
+        if(!committed||committed.approvalForwardedAt!==iso)throw Error('O Firestore não confirmou a data informada.');
+        remoteBaseline.current.set(id,JSON.stringify(committed));
+        setTasks(previous=>previous.map(item=>item.id===id&&!pendingProcessWrites.current.has(id)?committed:item));
+        setSelectedTask(previous=>previous?.id===id&&!pendingProcessWrites.current.has(id)?committed:previous);
+        results.push({id,number,ok:true,message:'Registro confirmado.'});
+      }catch(error){results.push({id,number,ok:false,message:error instanceof Error?error.message:String(error)});}
+    }
+    return results;
+  };
   const handleForwardProcesses:import('./components/BatchRemittancePanel').ForwardProcesses=async(ids,destination,notes,batchId)=>{
     if(!sharedReady)throw Error('Aguarde a conexão com a base compartilhada.');
     if(!canEditProcess(currentUser))throw Error('Você não possui permissão para encaminhar demandas.');
@@ -1903,6 +1932,7 @@ export function App() {
               onOpenEdit={(task) => setTaskForEdit(task)}
               onDeleteTask={handleDeleteTask}
               enableApprovalSummary
+              onBulkApprovalForwarding={canEditProcess(currentUser)?handleBulkApprovalForwarding:undefined}
               title="Processos Aguardando Aprovação"
             />
           )}
