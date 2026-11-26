@@ -2987,3 +2987,21 @@ tr.ft-revenue-responsibility-row > th[scope="row"] {
   border-radius: 50%;
   background-color: #6366f1;
 }
+
+/* Cores exclusivas dos rótulos das guias ativas do processo. */
+#flowtask-process-tab-resumo { --ft-process-tab-label: #7dd3fc; }
+#flowtask-process-tab-distrato { --ft-process-tab-label: #fcd34d; }
+#flowtask-process-tab-admin { --ft-process-tab-label: #fdba74; }
+#flowtask-process-tab-revisao { --ft-process-tab-label: #c4b5fd; }
+#flowtask-process-tab-documentos { --ft-process-tab-label: #a5b4fc; }
+#flowtask-process-tab-etapas { --ft-process-tab-label: #99f6e4; }
+#flowtask-process-tab-maintenance { --ft-process-tab-label: #bef264; }
+#flowtask-process-tab-comentarios { --ft-process-tab-label: #f9a8d4; }
+#flowtask-process-tab-pendencias { --ft-process-tab-label: #fca5a5; }
+#flowtask-process-tab-aprovacao { --ft-process-tab-label: #86efac; }
+#flowtask-process-tab-pagamento { --ft-process-tab-label: #67e8f9; }
+#flowtask-process-tab-acordo { --ft-process-tab-label: #f0abfc; }
+.flowtask-app .ft-process-tabs > button[aria-selected="true"] > .ft-process-tab-label {
+  color:var(--ft-process-tab-label,#93c5fd) !important;
+  -webkit-text-fill-color:currentColor !important;
+}
