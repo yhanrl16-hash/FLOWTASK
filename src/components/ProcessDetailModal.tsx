@@ -1317,7 +1317,7 @@ export const ProcessDetailModal: React.FC<ProcessDetailModalProps> = ({
                 }`}
               >
                 <Icon className={`w-3.5 h-3.5 ${isActive ? 'text-indigo-600' : 'text-slate-400'}`} />
-                <span>{tab.label}</span>{tab.id === 'admin' && <NewBadge inline feature="admin-layout-v1" label="Novo painel de cancelamento administrativo" />}
+                <span className="ft-process-tab-label">{tab.label}</span>{tab.id === 'admin' && <NewBadge inline feature="admin-layout-v1" label="Novo painel de cancelamento administrativo" />}
                 {tab.hasAlert && (
                   <span role="img" aria-label={tab.alertTitle} title={tab.alertTitle}
                     className="ft-pending-review-light inline-block h-2.5 w-2.5 shrink-0 rounded-full bg-red-500 animate-pulse" />
