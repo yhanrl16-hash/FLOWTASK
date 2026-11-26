@@ -2964,3 +2964,26 @@ tr.ft-revenue-responsibility-row > th[scope="row"] {
   background-color: currentColor;
   mask: url('/flowtask-wordmark.svg') left center / contain no-repeat;
 }
+
+/* Keep the retention track visible in both light and dark themes. */
+.flowtask-app .flowtask-process input.ft-retention-slider,
+.flowtask-app input.ft-retention-slider {
+  height: 24px;
+  appearance: none;
+  accent-color: #6366f1;
+  background: linear-gradient(to right, #6366f1 var(--ft-retention-fill), #64748b var(--ft-retention-fill)) center / 100% 6px no-repeat !important;
+}
+.ft-retention-slider::-webkit-slider-thumb {
+  appearance: none;
+  width: 16px;
+  height: 16px;
+  border-radius: 50%;
+  background-color: #6366f1;
+}
+.ft-retention-slider::-moz-range-thumb {
+  width: 16px;
+  height: 16px;
+  border: 0;
+  border-radius: 50%;
+  background-color: #6366f1;
+}

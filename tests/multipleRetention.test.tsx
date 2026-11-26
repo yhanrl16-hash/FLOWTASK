@@ -16,7 +16,8 @@ const rows=[
 assert.equal(totalRetentionPercent(20,rows),35);
 assert.ok(Math.abs(totalRetentionPercent(25.506,[{id:'extra-3dp',label:'Adicional',percentage:1.234}])-26.74)<1e-9,'Tolerância apenas para representação binária do percentual; centavos permanecem exatos');
 assert.equal(totalRetentionPercent(0,[{id:'fraction',label:'Fração',percentage:25.506}]),25.506);
-assert.ok(validateRetentionBreakdown(10,[{id:'excess-precision',label:'Inválido',percentage:1.2345}]));
+assert.equal(validateRetentionBreakdown(10,[{id:'precision',label:'Adicional',percentage:1.23456789}]),undefined);
+assert.ok(validateRetentionBreakdown(100,[{id:'above-limit',label:'Adicional',percentage:1e-12}]));
 assert.equal(validateRetentionBreakdown(75,[{id:'limit',label:'Limite',percentage:25.001}])!==undefined,true);
 assert.equal(validateRetentionBreakdown(20,rows),undefined);
 const initial={paidPrincipalAmount:1000,retentionPercentage:20};
@@ -46,5 +47,6 @@ const detailTask={id:'retention-process',processNumber:'RET-2026-1',category:'Di
 } as unknown as ProcessTask;
 const detailHtml=renderToStaticMarkup(<DistratoScreenTab task={detailTask} canEdit={true} onUpdateDistrato={()=>{}}/>);
 assert.match(detailHtml,/Adicionar percentual de retenção/,'Dedicated process screen must keep editing extra percentages');
+assert.match(detailHtml,/ft-retention-slider/);
 assert.match(detailHtml,/Retenção \(35%\)/,'Dedicated process screen shows combined rate, not the old primary rate');
 console.log('Retenção múltipla: compatibilidade, percentuais distintos, centavos, limites e campos OK.');
