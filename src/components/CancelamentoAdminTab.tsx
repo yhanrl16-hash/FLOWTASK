@@ -26,7 +26,7 @@ import React, { useState } from 'react';
 import {useSessionDraftState,clearSessionDraftScope} from '../hooks/useSessionDraftState';
 import {adminDraftSourceVersion} from '../utils/adminDraftSourceVersion';
 import {ARAGUAINA_NOTICE_RULE_ID,isAraguainaReviewProcess,activeReviewRules,RECENT_SALE_RECEIPTS_RULE,reviewRulesForDocument,toggleReviewDocumentWaiver,toggleReviewRuleWaiver,reviewAssignmentOfRightsAlert} from '../utils/reviewDocumentChecks';
-import {INSPECTION_PHOTO_DOCUMENT_ID,INSPECTION_PHOTO_REVIEW_DOCUMENT,inspectionPhotoReviewSatisfied,visibleConferenceDocuments} from '../utils/reviewInspectionEvidence';
+import {INSPECTION_PHOTO_DOCUMENT_ID,INSPECTION_PHOTO_REVIEW_DOCUMENT,inspectionPhotoReviewSatisfied,reviewDocumentApplies,visibleConferenceDocuments} from '../utils/reviewInspectionEvidence';
 import {
   Camera,
   AlertTriangle,
@@ -423,7 +423,9 @@ export const CancelamentoAdminTab: React.FC<CancelamentoAdminTabProps> = ({
       : rule);
   // CAPYS é o encerramento da Revisão, e não mais um documento do primeiro bloco.
   // Mantém o mesmo ID (doc-13) para preservar dados antigos e pendências.
-  const visibleConferenceDocs=visibleConferenceDocuments(conferenceDocs,task.category);
+  const numberedConferenceDocs=visibleConferenceDocuments(conferenceDocs,task.category);
+  const documentNumbers=new Map(numberedConferenceDocs.filter(doc=>doc.id!=='doc-13').map((doc,index)=>[doc.id,index+1]));
+  const visibleConferenceDocs=numberedConferenceDocs.filter(doc=>reviewDocumentApplies(task,doc.id));
   const regularConferenceDocs = visibleConferenceDocs.filter(doc=>doc.id!=='doc-13');
   const capysConferenceDoc = visibleConferenceDocs.find(doc=>doc.id==='doc-13');
 
@@ -1087,7 +1089,7 @@ export const CancelamentoAdminTab: React.FC<CancelamentoAdminTabProps> = ({
             {openDocsSection && (
               <div className="p-4 sm:p-5">
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
-                  {regularConferenceDocs.map((doc, idx) => {
+                  {regularConferenceDocs.map(doc => {
                     const isChecked = isDocumentConforme(doc);
                     const isNotApp = doc.id!==INSPECTION_PHOTO_DOCUMENT_ID&&doc.notApplicable;
                     const isResolvedViaPendings=isResolvedInPendings('doc',doc.id);
@@ -1114,7 +1116,7 @@ export const CancelamentoAdminTab: React.FC<CancelamentoAdminTabProps> = ({
                               onClick={() => (!isNotApp || doc.id==='doc-10') && handleToggleDoc(doc.id)}
                             >
                               <span className="font-mono text-[10px] text-slate-400 mr-1.5">
-                                #{idx + 1}
+                                #{documentNumbers.get(doc.id)}
                               </span>
                               {doc.name}
                             </span>
