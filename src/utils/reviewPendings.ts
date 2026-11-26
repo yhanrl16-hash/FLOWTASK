@@ -1,7 +1,7 @@
 import type {AdminConferenceData,PendingItem,ProcessTask} from '../types';
 import {ARAGUAINA_NOTICE_RULE_ID,isAraguainaReviewProcess,RETIRED_OPEN_INSTALLMENTS_RULE_ID} from './reviewDocumentChecks';
 import {synchronizeFolderPathPending} from './processFolderPathPending';
-import {IMPROVEMENT_AUTHORIZATION_DOCUMENT_ID,INSPECTION_PHOTO_REQUIREMENT_ID,RETIRED_DISTRATO_CHECKLIST_ID,reviewDocumentApplies,visibleConferenceDocuments} from './reviewInspectionEvidence';
+import {IMPROVEMENT_APPRAISAL_DOCUMENT_ID,IMPROVEMENT_AUTHORIZATION_DOCUMENT_ID,INSPECTION_PHOTO_REQUIREMENT_ID,RETIRED_DISTRATO_CHECKLIST_ID,reviewDocumentApplies,visibleConferenceDocuments} from './reviewInspectionEvidence';
 
 /** Os IDs estáveis mantêm cada exigência de revisão ligada a uma só pendência. */
 const pendingId=(kind:'doc'|'rule'|'block'|'consultation',id:string)=>
@@ -193,6 +193,7 @@ export function pendingsWithSavedReview(task:ProcessTask):PendingItem[]{
  return (synchronizeFolderPathPending(preserveSavedReviewPendingStateOnStageChange(task)).pendings||[]).map(item=>
   (item.id==='review-pending:doc:'+RETIRED_DISTRATO_CHECKLIST_ID||item.id===pendingId('rule',RETIRED_OPEN_INSTALLMENTS_RULE_ID)||
    (item.id===pendingId('doc',IMPROVEMENT_AUTHORIZATION_DOCUMENT_ID)&&!reviewDocumentApplies(task,IMPROVEMENT_AUTHORIZATION_DOCUMENT_ID))||
+   (item.id===pendingId('doc',IMPROVEMENT_APPRAISAL_DOCUMENT_ID)&&!reviewDocumentApplies(task,IMPROVEMENT_APPRAISAL_DOCUMENT_ID))||
    (item.id===pendingId('rule',ARAGUAINA_NOTICE_RULE_ID)&&!isAraguainaReviewProcess(task)))&&
   (item.status==='pendente'||item.status==='em_andamento')
    ?{...item,status:'cancelada' as const}:item);
