@@ -1,4 +1,4 @@
-import {standardTaskName,taskNameWithSale} from '../utils/processIdentity';
+import {standardTaskName,taskNameWithSale,taskNameLoteamento,taskNameUsesLegacyCompany} from '../utils/processIdentity';
 import {findDuplicateReviewPairs} from '../utils/processDuplicateReview';
 import {CompanyWorkAuditPanel} from './CompanyWorkAuditPanel';
 import {generateApprovalProcessesSummary} from '../utils/approvalProcessSummary';
@@ -57,7 +57,7 @@ const loadWidths=():Record<TableColId,number>=>{
 
 interface ProcessListViewProps {
   onCorrectCompanyWork?: React.ComponentProps<typeof CompanyWorkAuditPanel>['onCorrect'];
-  onRestoreNamesAll?:(expected:{id:string;name:string;processNumber:string}[])=>Promise<number>;
+  onRestoreNamesAll?:(expected:{id:string;name:string;processNumber:string;proposedName?:string}[])=>Promise<number>;
   onForwardProcesses?:ForwardProcesses;
   onBulkStageAdvance?:(ids:string[],stageId:string,reason:string)=>Promise<{id:string;number:string;ok:boolean;message:string}[]>;
   tasks: ProcessTask[];
@@ -303,9 +303,10 @@ export const ProcessListView: React.FC<ProcessListViewProps> = ({
 
   // A auditoria só é calculada após a solicitação do usuário e consulta a lista completa.
   const duplicateReview=React.useMemo(()=>duplicateReviewOpen&&enableDuplicateReview?findDuplicateReviewPairs(tasks,stages):[],[duplicateReviewOpen,enableDuplicateReview,tasks,stages]);
+  const [restoreOnlyCompanyNames,setRestoreOnlyCompanyNames]=React.useState(true);
   const restorePreview=React.useMemo(()=>onRestoreNamesAll?tasks.map(task=>({
     task,name:standardTaskName(task).trim()
-  })).filter(row=>row.name&&row.name!==row.task.taskName):[],[onRestoreNamesAll,tasks]);
+  })).filter(row=>row.name&&row.name!==row.task.taskName&&(!restoreOnlyCompanyNames||(taskNameLoteamento(row.task)&&taskNameUsesLegacyCompany(row.task)))):[],[onRestoreNamesAll,tasks,restoreOnlyCompanyNames]);
   const visibleSelection=selectedVisibleProcesses(filteredTasks,selectedIds);
   // O Arquivo unifica processos finalizados para navegação, mas o resumo de
   // encaminhamentos não deve atribuir remessa a processos apenas concluídos.
@@ -537,15 +538,19 @@ export const ProcessListView: React.FC<ProcessListViewProps> = ({
               className="rounded-lg border border-amber-300 bg-amber-50 px-3 py-2 text-xs font-bold text-amber-950">Revisar duplicidades</button>
           </div>
           {onRestoreNamesAll&&<section aria-label="Restauração de nomes das tarefas" className="space-y-3 rounded-lg border border-indigo-200 bg-indigo-50 p-3">
-            <h3 className="text-sm font-bold text-indigo-950">Restaurar o padrão dos nomes de todas as tarefas</h3>
-            <p className="text-xs text-indigo-950">Esta ação usa os dados cadastrais existentes para reconstruir os nomes, inclusive nomes alterados manualmente. Não muda identificadores, Obra, Venda, SPE, comentários, etapas nem valores financeiros.</p>
+            <h3 className="text-sm font-bold text-indigo-950">Corrigir nomes de tarefas em lote</h3>
+            <p className="text-xs text-indigo-950">A prévia usa o loteamento cadastrado para substituir a empresa no nome da tarefa. O número do processo é preservado.</p>
             <button type="button" onClick={()=>setNamePreviewOpen(value=>!value)} disabled={identityBusy}
               className="rounded-lg border border-indigo-400 bg-white px-3 py-2 text-xs font-bold text-indigo-950">
               {namePreviewOpen?'Ocultar prévia':'Conferir nomes antes de restaurar'}
             </button>
             {namePreviewOpen&&<div className="space-y-2">
+              <label className="flex items-center gap-2 text-xs font-semibold text-indigo-950">
+                <input type="checkbox" checked={restoreOnlyCompanyNames} disabled={identityBusy} onChange={event=>setRestoreOnlyCompanyNames(event.target.checked)}/>
+                Somente nomes com empresa ou código da obra e loteamento cadastrado
+              </label>
               <p role="status" className="text-xs font-semibold text-indigo-950">
-                {restorePreview.length} de {tasks.length} processo(s) possuem nomes diferentes do padrão calculado. A conferência considera todos, mesmo fora dos filtros.
+                {restorePreview.length} de {tasks.length} processo(s) na prévia. A conferência considera todos, mesmo fora dos filtros.
               </p>
               {restorePreview.length>0&&<div className="max-h-48 space-y-2 overflow-y-auto">
                 {restorePreview.slice(0,12).map(({task,name})=><div key={task.id} className="rounded border border-indigo-200 bg-white p-2 text-xs text-slate-950">
@@ -558,10 +563,10 @@ export const ProcessListView: React.FC<ProcessListViewProps> = ({
               <button type="button" disabled={identityBusy||!restorePreview.length}
                 onClick={async()=>{
                   if(!onRestoreNamesAll||!restorePreview.length)return;
-                  if(!window.confirm('Restaurar o padrão de nome em '+restorePreview.length+' processo(s), incluindo nomes manuais? Os números e demais dados não serão alterados. Esta operação será registrada em auditoria e não possui desfazer automático.'))return;
+                  if(!window.confirm('Restaurar o padrão de nome em '+restorePreview.length+' processo(s)'+(restoreOnlyCompanyNames?'?':', incluindo nomes manuais?')+' A alteração do nome será registrada em auditoria.'))return;
                   setIdentityBusy(true);setIdentityMessage('');
                   try{
-                    const count=await onRestoreNamesAll(restorePreview.map(({task})=>({id:task.id,name:task.taskName,processNumber:task.processNumber})));
+                    const count=await onRestoreNamesAll(restorePreview.map(({task,name})=>({id:task.id,name:task.taskName,processNumber:task.processNumber,proposedName:name})));
                     setIdentityMessage(count+' nome(s) restaurado(s), confirmados pelo Firestore.');
                     setNamePreviewOpen(false);
                   }catch(error){setIdentityMessage(error instanceof Error?error.message:String(error));}

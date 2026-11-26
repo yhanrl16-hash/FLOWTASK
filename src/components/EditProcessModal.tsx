@@ -408,7 +408,7 @@ export const EditProcessModal: React.FC<EditProcessModalProps> = ({
     }
 
     const savedTaskName=renameWithCompany
-      ?standardTaskName({clientId,clientName,quadra,lote,enterprise,companySpe,customFields:{...task.customFields,...customValues}})
+      ?standardTaskName({clientId,clientName,quadra,lote,loteamento,customFields:{...task.customFields,...customValues}})
       :taskName.trim();
     const changedFields: string[] = [];
     if (savedTaskName !== task.taskName) changedFields.push(`Nome: "${task.taskName}" → "${savedTaskName}"`);
@@ -963,7 +963,7 @@ export const EditProcessModal: React.FC<EditProcessModalProps> = ({
                   onCompanyChange={setCompanySpe} onWorkChange={setEnterprise}
                   onCorrect={row=>{
                     setRenameWithCompany(true);
-                    setTaskName(standardTaskName({clientId,clientName,quadra,lote,enterprise:row.workCode,companySpe:row.company,customFields:customValues}));
+                    setTaskName(standardTaskName({clientId,clientName,quadra,lote,loteamento:row.loteamento||loteamento,customFields:customValues}));
                   }}
                   onSelect={row=>{setCompanySpe(row.company);setEnterprise(row.workCode);setCustomValues(prev=>({...prev,...companyWorkMetadata(row)}));}} />
 

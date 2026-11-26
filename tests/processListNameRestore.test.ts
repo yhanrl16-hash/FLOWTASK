@@ -7,7 +7,7 @@ import type {ProcessTask} from '../src/types';
 const task={
  id:'p-1',processNumber:'PROC-2026-0113',taskName:'Nome manual',
  clientId:'224745',clientName:'ITAMAR VAZ CARDOSO NETO',enterprise:'PG2',
- companySpe:'PG2 EMPREENDIMENTOS IMOBILIARIOS LTDA',quadra:'10',lote:'44',
+ companySpe:'PG2 EMPREENDIMENTOS IMOBILIARIOS LTDA',loteamento:'Loteamento de teste',quadra:'10',lote:'44',
  customFields:{Venda:'2335'},auditLogs:[],comments:[{id:'c1',text:'Histórico'}],
  adminCancellationData:{iptuPendingAmount:123.45},history:[],currentStageId:'conferencia'
 } as unknown as ProcessTask;
@@ -51,6 +51,7 @@ const expected=[{id:task.id,name:task.taskName,processNumber:task.processNumber}
 assert.equal(await restore(expected,admin),1);
 const updated=rows.get('flowtaskProcesses/p-1')!.task;
 assert.equal(updated.taskName,standardTaskName(task));
+assert.match(updated.taskName,/LOTEAMENTO DE TESTE$/);
 assert.equal(updated.processNumber,task.processNumber,'Número permanece o mesmo');
 assert.deepEqual(updated.customFields,task.customFields,'Venda permanece a mesma');
 assert.deepEqual(updated.comments,task.comments,'Comentários permanecem intocados');

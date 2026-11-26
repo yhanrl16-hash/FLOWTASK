@@ -16,7 +16,7 @@ const task={id:'test',processNumber:'PROC-TEST',enterprise:'PG2',companySpe:'PG2
 const [correction]=planCompanyWorkCorrections([task],COMPANY_WORKS);
 assert.equal(correction.after.enterprise,'CBLUZ');
 assert.equal(correction.after.companySpe,expected.company);
-assert.equal(correction.after.taskName,'ID: 10 - VENDA: 12345 - TITULAR DE TESTE - QD 02 LT 17 - U2 EMPREENDIMENTOS IMOBILIARIOS');
+assert.equal(correction.after.taskName,'ID: 10 - VENDA: 12345 - TITULAR DE TESTE - QD 02 LT 17 - CAMPO BELLO LUZ (CBLUZ)');
 assert.equal(correction.before.taskName,'TITULAR - PG2');
 assert.equal(correction.after.loteamento,expected.loteamento);
 assert.equal(correction.metadata['Cidade da obra'],'Porto Nacional');
