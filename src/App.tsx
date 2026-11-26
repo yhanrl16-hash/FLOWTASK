@@ -1682,6 +1682,7 @@ export function App() {
         searchQuery={searchQuery}
         onSearchChange={setSearchQuery}
         tasks={tasks}
+        stages={stages}
         onOpenTask={(task) => setSelectedTask(task)}
       />
 
