@@ -473,7 +473,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
       <div data-dashboard-window="panel-today" className="ft-glass-primary-grid">
         <section {...cardColorProps('panel-today')} className="ft-glass-card ft-glass-today ft-dashboard-color-card">
           <div className="ft-glass-title"><div><h2>Prioridades de hoje</h2><p>SLA das tarefas ativas</p></div><Clock size={19}/></div>
-          {urgentTasks.length===0?<p className="ft-glass-empty">Nenhum processo urgente no momento.</p>:urgentTasks.slice(0,4).map(task=><button key={task.id} type="button" onClick={()=>onOpenTask(task)} className="ft-glass-activity"><span className="ft-glass-activity-indicator"/><span><strong>{task.taskName?taskNameWithSale(task):task.processNumber}</strong><small>{task.processNumber} · {calculateProcessSLA(task,stages,now).isOverdue?'Vencido':'Prazo próximo'}</small></span><ArrowRight size={15}/></button>)}
+          {urgentTasks.length===0?<p className="ft-glass-empty">Nenhum processo urgente no momento.</p>:urgentTasks.slice(0,4).map(task=><button key={task.id} type="button" onClick={()=>onOpenTask(task)} className="ft-glass-activity"><span className="ft-glass-activity-indicator"/><span><strong className={task.taskName?"ft-task-id-sweep":undefined}>{task.taskName?taskNameWithSale(task):task.processNumber}</strong><small>{task.processNumber} · {calculateProcessSLA(task,stages,now).isOverdue?'Vencido':'Prazo próximo'}</small></span><ArrowRight size={15}/></button>)}
         </section>
       </div>
       <div data-dashboard-window="section-health" className="ft-glass-secondary-grid">
@@ -791,7 +791,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
                         <span className="font-mono text-xs font-bold text-indigo-700 bg-indigo-50 px-2 py-0.5 rounded border border-indigo-200">
                           {t.processNumber}
                         </span>
-                        <span className="text-xs font-bold text-slate-900">{taskNameWithSale(t)}</span>
+                        <span className="ft-task-id-sweep text-xs font-bold text-slate-900">{taskNameWithSale(t)}</span>
                         <span
                           className={`text-[10px] font-bold px-2 py-0.5 rounded border ${
                             t.priority === 'urgente'
