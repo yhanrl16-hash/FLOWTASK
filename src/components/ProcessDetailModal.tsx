@@ -1209,10 +1209,12 @@ export const ProcessDetailModal: React.FC<ProcessDetailModalProps> = ({
         <CollaborativeProcessScope user={currentUser} processId={task.id}>
         <header className="shrink-0 px-4 pt-3 sm:px-6">
           <div className="mb-2 flex flex-wrap items-center justify-between gap-2 rounded-xl border border-slate-200 bg-white px-3 py-2">
-            <div className="flex min-w-0 items-center gap-2 text-sm">
-              <h1 ref={processIdentityRef} className="min-w-0 max-w-[65vw] whitespace-normal break-words font-extrabold text-[#0c2447] sm:max-w-md lg:max-w-2xl" title={taskNameWithSale(task)} aria-label={`Nome da tarefa: ${taskNameWithSale(task)}`}>{taskNameWithSale(task)}</h1>
-              <span className="shrink-0 font-mono text-xs font-semibold text-indigo-700">{task.processNumber}</span>
-              <span className="hidden text-xs text-slate-500 sm:inline">• {currentStage?.name || 'Etapa não informada'}</span>
+            <div className="min-w-0 w-full space-y-1 text-sm">
+              <h1 ref={processIdentityRef} tabIndex={0} className="overflow-x-auto whitespace-nowrap select-text font-extrabold text-[#0c2447] focus-visible:outline focus-visible:outline-sky-400" title={taskIdentity} aria-label={`Nome da tarefa: ${taskIdentity}`}>{taskIdentity}</h1>
+              <div className="flex flex-wrap items-center gap-2">
+                <span className="font-mono text-xs font-semibold text-indigo-700">{task.processNumber}</span>
+                <span className="text-xs text-slate-500">• {currentStage?.name || 'Etapa não informada'}</span>
+              </div>
             </div>
             <div className="flex flex-wrap items-center gap-2">
               <button type="button" onClick={() => onOpenStageChange(task)} className="inline-flex items-center gap-1.5 rounded-lg bg-indigo-600 px-3 py-1.5 text-xs font-bold text-white shadow-sm transition hover:bg-indigo-700" title="Mudar ou avançar a etapa do processo"><ChevronRight className="h-4 w-4" />Avançar etapa</button>
