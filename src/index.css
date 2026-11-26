@@ -3006,23 +3006,30 @@ tr.ft-revenue-responsibility-row > th[scope="row"] {
   -webkit-text-fill-color:currentColor !important;
 }
 
-/* Narrow rainbow sweep for task identification titles only. */
+/* Narrow rainbow sweep for task identification titles only.
+   Explicitly override the theme's forced solid text fill and background. */
 @supports ((background-clip: text) or (-webkit-background-clip: text)) {
-  .ft-task-id-sweep {
+  .flowtask-app .ft-task-id-sweep.ft-task-id-sweep,
+  .flowtask-app .ft-task-id-sweep.ft-task-id-sweep.ft-task-id-header-text {
     --ft-sweep-width: 14ch;
-    background-image: linear-gradient(90deg, transparent, #ef4444, #f59e0b, #eab308, #22c55e, #0ea5e9, #a855f7, transparent), linear-gradient(currentColor, currentColor);
-    background-repeat: no-repeat;
-    background-size: var(--ft-sweep-width) 100%, 100% 100%;
-    background-clip: text;
-    -webkit-background-clip: text;
-    -webkit-text-fill-color: transparent;
+    background-image: linear-gradient(90deg, transparent, #ff4545, #ff9c32, #ffe34a, #4ade80, #38bdf8, #c084fc, transparent), linear-gradient(currentColor, currentColor) !important;
+    background-repeat: no-repeat !important;
+    background-size: var(--ft-sweep-width) 100%, 100% 100% !important;
+    background-clip: text !important;
+    -webkit-background-clip: text !important;
+    -webkit-text-fill-color: transparent !important;
     animation: ft-task-id-sweep 5s linear infinite;
   }
+  .flowtask-app .ft-task-id-header-text { display: inline-block; width: max-content; }
   @keyframes ft-task-id-sweep {
     from { background-position: calc(-1 * var(--ft-sweep-width)) 0, 0 0; }
     to { background-position: calc(100% + var(--ft-sweep-width)) 0, 0 0; }
   }
   @media (prefers-reduced-motion: reduce), print {
-    .ft-task-id-sweep { animation: none; background-image: none; -webkit-text-fill-color: currentColor; }
+    .flowtask-app .ft-task-id-sweep.ft-task-id-sweep,
+    .flowtask-app .ft-task-id-sweep.ft-task-id-sweep.ft-task-id-header-text {
+      animation: none !important; background-image: none !important; -webkit-text-fill-color: currentColor !important;
+    }
   }
 }
+
