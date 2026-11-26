@@ -687,6 +687,7 @@ export function App() {
 
   const [selectedTask, setSelectedTask] = useState<ProcessTask | null>(null);
   const [commentRequestedTab,setCommentRequestedTab]=useState<'cliente'|'distrato'|'acordo'|'admin'|'pagamento'|'maintenance'|'aprovacao'|undefined>();
+  const [reviewForwardingPreset,setReviewForwardingPreset]=useState<{taskId:string;stageId:string}|null>(null);
   const [taskForStageChange, setTaskForStageChange] = useState<ProcessTask | null>(null);
   const [taskForTransfer, setTaskForTransfer] = useState<ProcessTask | null>(null);
   const [taskForEdit, setTaskForEdit] = useState<ProcessTask | null>(null);
@@ -1169,6 +1170,7 @@ export function App() {
     const targetGroup = newStage?.sidebarGroup || (newStage?.isFinal?'completed':newStage?.isPaymentStage?'payments':newStage?.isApprovalStage?'approvals':'processes');
     const targetView: NavView = targetGroup==='processes'?'all_tasks':(['payments','approvals','completed','archive'].includes(targetGroup)?targetGroup as NavView:`category:${encodeURIComponent(targetGroup)}` as NavView);
     setCurrentView(targetView);
+    setReviewForwardingPreset(null);
     setTaskForStageChange(null);
     return true;
   };
@@ -2036,6 +2038,10 @@ export function App() {
           onUpdateTask={handleUpdateTask}
           onSavePaymentEntriesConfirmed={handleSavePaymentEntriesConfirmed}
           onSaveAdminTaskConfirmed={handleUpdateAdminTaskConfirmed}
+          onForwardSavedReview={authorizeProcessAction(currentUser,'approve')?(task,stageId)=>{
+            setReviewForwardingPreset({taskId:task.id,stageId});
+            setTaskForStageChange(task);
+          }:undefined}
           diagnosticSyncState={!sharedReady||sharedError?'indisponível':pendingProcessWrites.current.has(selectedTask.id)?'pendente':'confirmado'}
           onSaveApprovalForwardingConfirmed={handleSaveApprovalForwardingConfirmed}
           onRecordAnalysisStart={(task,startedAt)=>recordSharedAnalysisStart(task,startedAt,currentUser)}
@@ -2112,10 +2118,11 @@ export function App() {
       {taskForStageChange && (
         <StageChangeModal
           task={taskForStageChange}
+          initialDestinationStageId={reviewForwardingPreset?.taskId===taskForStageChange.id?reviewForwardingPreset.stageId:undefined}
           stages={stages}
           currentUser={currentUser}
           now={now}
-          onClose={() => setTaskForStageChange(null)}
+          onClose={() => {setReviewForwardingPreset(null);setTaskForStageChange(null);}}
           assigneeRulesWarning={assigneeRulesUnavailable?ASSIGNEE_CONFIG_UNAVAILABLE_NOTICE:undefined}
           onConfirmStageChange={handleConfirmStageChange}
         />

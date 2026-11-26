@@ -1,5 +1,6 @@
 import {ProcessPaymentEntries} from './ProcessPaymentEntries';
 import {ConfirmedMaintenancePanel} from './ConfirmedMaintenancePanel';
+import {reviewForwardingStage} from '../utils/reviewForwardingStage';
 import {taskNameWithSale} from '../utils/processIdentity';
 import {totalRetentionPercent} from '../utils/retentionBreakdown';
 import {ProcessCompletionButton} from './ProcessCompletionButton';
@@ -137,6 +138,7 @@ interface ProcessDetailModalProps {
   now: Date;
   onClose: () => void;
   onOpenStageChange: (task: ProcessTask) => void;
+  onForwardSavedReview?: (task: ProcessTask, stageId: string) => void;
   onOpenTransfer: (task: ProcessTask) => void;
   onUpdateTask: (updatedTask: ProcessTask) => boolean | void;
   onSavePaymentEntriesConfirmed?: (updatedTask: ProcessTask) => Promise<boolean>;
@@ -161,6 +163,7 @@ export const ProcessDetailModal: React.FC<ProcessDetailModalProps> = ({
   now,
   onClose,
   onOpenStageChange,
+  onForwardSavedReview,
   zohoStatus,
   onProcessNotification,
   onOpenTransfer,
@@ -1034,6 +1037,8 @@ export const ProcessDetailModal: React.FC<ProcessDetailModalProps> = ({
     onUpdateTask(updatedTask);
   };
 
+  const [reviewOffer,setReviewOffer]=React.useState<string>();
+  const reviewDestination=reviewForwardingStage(stages);
   const [reviewSaveFeedback,setReviewSaveFeedback]=React.useState<{taskId:string;state:'saving'|'saved'|'error';message?:string}>();
   const handleUpdateAdminCancellation = async (
     adminCancellationData: AdministrativeCancellationData,
@@ -1069,10 +1074,12 @@ export const ProcessDetailModal: React.FC<ProcessDetailModalProps> = ({
     const reconciledTask=!savedFromReview&&updatedTask.distratoData
       ?synchronizeDistratoToAdministrative(updatedTask,updatedTask.distratoData):updatedTask;
     if(!savedFromReview)return onSaveAdminTaskConfirmed ? onSaveAdminTaskConfirmed(reconciledTask) : false;
+    setReviewOffer(undefined);
     setReviewSaveFeedback({taskId:task.id,state:'saving'});
     try{
       const confirmed=await onSaveAdminTaskConfirmed?.(reconciledTask);
       setReviewSaveFeedback({taskId:task.id,state:confirmed?'saved':'error'});
+      if(confirmed&&onForwardSavedReview&&reviewDestination&&reviewDestination.id!==task.currentStageId)setReviewOffer(task.id);
       return confirmed===true;
     }catch(error){
       setReviewSaveFeedback({taskId:task.id,state:'error',message:error instanceof Error?error.message:undefined});
@@ -1607,6 +1614,19 @@ export const ProcessDetailModal: React.FC<ProcessDetailModalProps> = ({
                    reviewSaveFeedback.state==='saving'?'Confirmando a revisão no Firestore…':
                    reviewSaveFeedback.message||'A revisão ainda não foi confirmada. Confira a sincronização.'}
                 </p>
+              )}
+              {reviewOffer===task.id&&reviewDestination&&reviewDestination.id!==task.currentStageId&&onForwardSavedReview&&(
+                <div className="rounded-lg border border-indigo-300 bg-white p-3 text-sm text-slate-900">
+                  <p className="font-semibold">Deseja encaminhar o processo para revisão?</p>
+                  <p className="mt-1">Etapa de destino: {reviewDestination.name}</p>
+                  <div className="mt-2 flex flex-wrap gap-2">
+                    <button type="button" className="rounded-lg bg-indigo-700 px-3 py-2 font-semibold text-white" onClick={()=>{
+                      setReviewOffer(undefined);
+                      onForwardSavedReview(task,reviewDestination.id);
+                    }}>Encaminhar para revisão</button>
+                    <button type="button" className="rounded-lg border px-3 py-2" onClick={()=>setReviewOffer(undefined)}>Agora não</button>
+                  </div>
+                </div>
               )}
               <CancelamentoAdminTab
                 mode="review"
