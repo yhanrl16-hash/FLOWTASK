@@ -1,14 +1,16 @@
 import type {AnnualRevenue} from '../types';
-export type MunicipalRevenueKind='iptu'|'lixo'|'cip';
+export type MunicipalRevenueKind='iptu'|'lixo'|'cip'|'honorarios';
 export const MUNICIPAL_REVENUE_COLUMNS:ReadonlyArray<{kind:MunicipalRevenueKind;label:string}>=[
- {kind:'iptu',label:'IPTU'}, {kind:'lixo',label:'LIXO'}, {kind:'cip',label:'CIP'}
+ {kind:'iptu',label:'IPTU'}, {kind:'lixo',label:'LIXO'}, {kind:'cip',label:'CIP'}, {kind:'honorarios',label:'HONORÁRIOS'}
 ];
 export function classifyMunicipalRevenue(item:AnnualRevenue):MunicipalRevenueKind|null{
  const key=(item.costTypeId||'').toLocaleLowerCase('pt-BR');
+ const desc=(item.description||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLocaleUpperCase('pt-BR');
+ if(/honor[aá]ri/i.test(key)||/\bHONORARIOS?\b/.test(desc))return 'honorarios';
  if(key==='iptu'||key==='iptu-base')return 'iptu';
  if(['lixo','taxa-lixo','waste','waste-fee'].includes(key))return 'lixo';
  if(['cip','iluminacao-publica','contribuicao-iluminacao'].includes(key))return 'cip';
- const desc=(item.description||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLocaleUpperCase('pt-BR');
+
  if(/\bCIP\b|ILUMINACAO PUBLICA/.test(desc))return 'cip';
  if(/\bLIXO\b|RESIDUOS SOLIDOS/.test(desc))return 'lixo';
  if(/\bIPTU\b|\bITU\b/.test(desc))return 'iptu';
@@ -26,6 +28,6 @@ export function updateMunicipalRevenue(
  const next=[...items];
  if(!next.length&&annualBase>0&&!(year===currentYear&&kind==='iptu'))
   next.push({id:crypto.randomUUID(),costTypeId:'iptu',description:'IPTU',period:String(currentYear),year:currentYear,amount:annualBase,calculationMode:'annual_proportional',useCalculationDate:true});
- next.push({id:crypto.randomUUID(),costTypeId:kind,description:kind==='lixo'?'Taxa de lixo':kind==='cip'?'CIP':'IPTU',period:String(year),year,amount:rounded,calculationMode:year===currentYear?'annual_proportional':'integral',useCalculationDate:year===currentYear});
+ next.push({id:crypto.randomUUID(),costTypeId:kind,description:kind==='lixo'?'Taxa de lixo':kind==='cip'?'CIP':kind==='honorarios'?'Honorários':'IPTU',period:String(year),year,amount:rounded,calculationMode:kind!=='honorarios'&&year===currentYear?'annual_proportional':'integral',useCalculationDate:kind!=='honorarios'&&year===currentYear});
  return next;
 }
