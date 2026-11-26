@@ -1,7 +1,22 @@
 import type {AdminConferenceRuleItem,AdminConferenceDocumentItem} from '../types';
 
+export const RETIRED_OPEN_INSTALLMENTS_RULE_ID='conf-10';
+export const RECENT_SALE_RECEIPTS_RULE:AdminConferenceRuleItem={
+ id:'conf-recebimentos-recentes',
+ title:'Verificar se houve recebimentos recentes no extrato da venda/SPE.',
+ description:'Conferir os recebimentos mais recentes registrados no extrato da venda.',
+ checked:false,
+ ruleCategory:'vendas_extratos',
+};
+
+export function activeReviewRules(rules:readonly AdminConferenceRuleItem[]):AdminConferenceRuleItem[]{
+ const active=rules.filter(rule=>rule.id!==RETIRED_OPEN_INSTALLMENTS_RULE_ID);
+ if(!active.some(rule=>rule.id===RECENT_SALE_RECEIPTS_RULE.id))active.push({...RECENT_SALE_RECEIPTS_RULE});
+ return active;
+}
+
 /**
- * Liga os dez critérios históricos da revisão
+ * Liga os critérios da revisão
  * ao documento onde sua checagem fica mais contextualizada.
  *
  * A ligação altera apenas a apresentação. Não duplica dados e utiliza o
@@ -9,9 +24,9 @@ import type {AdminConferenceRuleItem,AdminConferenceDocumentItem} from '../types
  * Todos os documentos continuam tendo sua confirmação documental própria.
  */
 export const REVIEW_RULE_IDS_BY_DOCUMENT:Readonly<Record<string,readonly string[]>>={
-  'doc-2':['conf-7','conf-8','conf-10'], // Tela de distrato: gravação, rubricas e parcelas do sistema
+  'doc-2':['conf-7','conf-8'], // Tela de distrato: gravação e rubricas
   'doc-3':['conf-1','conf-9'], // Extrato da comissão: cruzamento de venda e SPC
-  'doc-4':['conf-2'],        // Extrato SPE: lançamentos, cliente e contrato
+  'doc-4':['conf-2',RECENT_SALE_RECEIPTS_RULE.id],        // Extrato SPE: lançamentos, cliente e contrato
   'doc-5':['conf-3'],        // Laudo de avaliação: prazo da foto de vistoria
   'doc-7':['conf-4'],        // Notificação administrativa: regra Araguaína
   'doc-10':['conf-5'],       // Notificação extrajudicial: inadimplência
