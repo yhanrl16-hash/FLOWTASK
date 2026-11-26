@@ -16,6 +16,7 @@ interface StageChangeModalProps {
   stages: Stage[];
   currentUser: UserType;
   now: Date;
+  initialDestinationStageId?:string;
   assigneeRulesWarning?: string;
   onClose: () => void;
   onConfirmStageChange: (
@@ -31,6 +32,7 @@ export const StageChangeModal: React.FC<StageChangeModalProps> = ({
   stages,
   currentUser,
   now,
+  initialDestinationStageId,
   assigneeRulesWarning,
   onClose,
   onConfirmStageChange,
@@ -39,17 +41,13 @@ export const StageChangeModal: React.FC<StageChangeModalProps> = ({
   const sla = calculateProcessSLA(task, stages, now);
   const currentHasSla = !isTaskSlaExempt(task, stages);
 
-  const [selectedStageId, setSelectedStageId] = useState<string>(
-    [...stages].sort((a,b)=>a.order-b.order).find((s) => s.order > (currentStage?.order || 0))?.id ||
-    stages.find(s=>s.id!==task.currentStageId)?.id || ''
-  );
-  // A mensagem fica no próprio campo editável. Alterações manuais não são sobrescritas.
+  const initialStage=stages.find(stage=>stage.id===initialDestinationStageId&&stage.id!==task.currentStageId)
+    ||[...stages].sort((a,b)=>a.order-b.order).find(stage=>stage.order>(currentStage?.order||0))
+    ||stages.find(stage=>stage.id!==task.currentStageId);
+  const [selectedStageId,setSelectedStageId]=useState(initialStage?.id||'');
+  // A sugestão fica editável e acompanha o destino inicial.
   const [commentEdited,setCommentEdited]=useState(false);
-  const [comment, setComment] = useState(() => {
-    const initialStage=[...stages].sort((a,b)=>a.order-b.order).find(stage=>stage.order>(currentStage?.order||0))
-      ||stages.find(stage=>stage.id!==task.currentStageId);
-    return stageTransitionSuggestion(initialStage,task);
-  });
+  const [comment,setComment]=useState(()=>stageTransitionSuggestion(initialStage,task));
   const [error, setError] = useState<{ message: string; transitionFailed?: boolean } | null>(null);
   const [saving,setSaving]=useState(false);
 
