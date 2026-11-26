@@ -51,6 +51,13 @@ export function visibleConferenceDocuments(
   .map(doc=>doc.id===INSPECTION_PHOTO_DOCUMENT_ID?{...doc,name:INSPECTION_PHOTO_REVIEW_DOCUMENT.name}:doc);
 }
 
+export const IMPROVEMENT_AUTHORIZATION_DOCUMENT_ID='doc-6';
+
+export function reviewDocumentApplies(task:Pick<ProcessTask,'adminCancellationData'>,documentId:string):boolean{
+ const data=task.adminCancellationData;
+ return documentId!==IMPROVEMENT_AUTHORIZATION_DOCUMENT_ID||Boolean(data?.hasImprovements??data?.hasConstruction);
+}
+
 export function inspectionPhotoReviewSatisfied(
  _task:Pick<ProcessTask,'documents'>,
  doc:AdminConferenceDocumentItem,

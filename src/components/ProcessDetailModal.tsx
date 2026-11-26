@@ -115,6 +115,7 @@ import { ProcessOverviewTab } from './ProcessOverviewTab';
 import {resolveProcessPriority} from '../utils/processPriority';
 import { ProcessClientTab } from './ProcessClientTab';
 import { ProcessCustomFields } from './ProcessCustomFields';
+import {INSPECTION_PHOTO_DOCUMENT_ID,inspectionPhotoReviewSatisfied} from '../utils/reviewInspectionEvidence';
 import {pendingsWithSavedReview,synchronizeReviewPendings,resolveReviewPendingInConference} from '../utils/reviewPendings';
 import {isAdministrativeCancellationComplete,isAdministrativeReviewComplete} from '../utils/administrativeTabCompletion';
 import {canDeleteProcessComment,deleteProcessComment} from '../utils/deleteProcessComment';
@@ -1016,14 +1017,9 @@ export const ProcessDetailModal: React.FC<ProcessDetailModalProps> = ({
     agreementData: SettlementAgreementData,
     updatedTaskPartial?: Partial<ProcessTask>
   ) => {
-    if(savedFromReview&&reviewSaveFeedback?.taskId===task.id&&reviewSaveFeedback.state==='saving')return false;
     const updatedTask: ProcessTask = {
       ...task,
       ...updatedTaskPartial,
-      ...(savedFromReview&&reviewComment?{comments:[{
-        id:'review-saved-'+crypto.randomUUID(),authorName:currentUser.name,authorId:currentUser.id,authorRole:currentUser.role,
-        content:reviewComment,createdAt:new Date().toISOString(),isResolved:false,
-      },...task.comments]}:{}),
       agreementData,
       auditLogs: [
         recordAudit(
@@ -1048,9 +1044,17 @@ export const ProcessDetailModal: React.FC<ProcessDetailModalProps> = ({
     savedFromReview = false,
     reviewComment?:string
   ) => {
+    if(savedFromReview&&reviewSaveFeedback?.taskId===task.id&&reviewSaveFeedback.state==='saving')return false;
+    const photoReview=adminCancellationData.conferenceData?.documents?.find(doc=>doc.id===INSPECTION_PHOTO_DOCUMENT_ID);
+    const confirmPhoto=savedFromReview&&task.category!=='Distrato Bilateral'&&photoReview&&inspectionPhotoReviewSatisfied(task,photoReview);
     const updatedTask: ProcessTask = {
       ...task,
       ...updatedTaskPartial,
+      ...(confirmPhoto?{customFields:{...task.customFields,...updatedTaskPartial?.customFields,'Foto da vistoria no sistema':'Sim'}}:{}),
+      ...(savedFromReview&&reviewComment?{comments:[{
+        id:'review-saved-'+crypto.randomUUID(),authorName:currentUser.name,authorId:currentUser.id,authorRole:currentUser.role,
+        content:reviewComment,createdAt:new Date().toISOString(),isResolved:false,
+      },...task.comments]}:{}),
       // Salvar Cancelamento ADM não pode substituir a revisão já confirmada:
       // conferir regras/documentos só pelo botão Salvar Revisão.
       adminCancellationData:savedFromReview?adminCancellationData:{
