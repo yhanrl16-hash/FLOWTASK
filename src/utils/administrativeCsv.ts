@@ -224,9 +224,10 @@ export function associatedCsvTask(row:AdministrativeCsvRow,headers:string[],stag
  const missingFields=headers.filter((header,index)=>{const value=repairCsvText(row.raw[index]||'');return !value||/^[-–—]+$/.test(value)||moneyFields.some(f=>csvHeaderKey(f)===csvHeaderKey(header))&&csvNumericValue(value)===undefined;});
  const customFields=Object.fromEntries(headers.map((header,i)=>[repairCsvText(header),repairCsvText(row.raw[i]||'')]).filter(([,value])=>value&&!/^(?:R\$\s*)?[-–—]+$/.test(value)));
  const deadline=new Date(new Date(now).getTime()+SLA_MS).toISOString();
- return {id,processNumber:row.key,taskName:standardTaskName({clientId:get('CÓD. CLIENTE'),clientName:get('NOME DO CLIENTE'),quadra:property?.[1]||'',lote:property?.[2]||'',companySpe:work?.company||'',enterprise:get('CÓD. OBRA')}),processType:categoryOverride||get('TIPO DO DISTRATO'),category,
+ const loteamento=get('LOTEAMENTO')||get('Coluna1');
+ return {id,processNumber:row.key,taskName:standardTaskName({clientId:get('CÓD. CLIENTE'),clientName:get('NOME DO CLIENTE'),quadra:property?.[1]||'',lote:property?.[2]||'',loteamento:loteamento||work?.loteamento,customFields:{Venda:get('VENDA')}}),processType:categoryOverride||get('TIPO DO DISTRATO'),category,
   clientId:get('CÓD. CLIENTE'),clientName:get('NOME DO CLIENTE'),clientDoc:get('CPF/CNPJ DO CLIENTE').replace(/\D/g,''),enterprise:get('CÓD. OBRA'),companySpe:work?.company||'',
-  loteamento:get('LOTEAMENTO')||get('Coluna1'),quadra:property?.[1]||'',lote:property?.[2]||'',
+  loteamento,quadra:property?.[1]||'',lote:property?.[2]||'',
   customFields:{...(work?companyWorkMetadata(work):{}),...customFields,...(get('VENDA')?{Venda:get('VENDA')}:{}),Chave:row.key},
   csvImport:{source:'administrative-csv',key:row.key,importedAt:now,importedBy:actor.name,amountMeaning:meaning,headers:[...headers],row:[...row.raw],line:row.line,missingFields,issues:[...row.warnings,...(categoryOverride&&row.category!==categoryOverride?[`Categoria original: ${row.category||'não identificada'}; destino: ${categoryOverride}.`]:[])],...(categoryOverride?{categoryOverride}:{})},
   adminCancellationData:admin,currentAssignee:actor.name,assignedAt:now,department:'Administrativo',priority:'normal',openedAt:now,expectedEndAt:deadline,

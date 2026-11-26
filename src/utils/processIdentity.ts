@@ -15,11 +15,23 @@ export function taskNameWithSale(task:Pick<ProcessTask,'taskName'|'customFields'
  if(match)return match[1].trim()+' - VENDA: '+sale+(match[2].trim()? ' - '+name.slice(match[0].length):'');
  return name+' - VENDA: '+sale;
 }
-export function standardTaskName(task:Pick<ProcessTask,'clientId'|'clientName'|'quadra'|'lote'|'companySpe'|'enterprise'> & Partial<Pick<ProcessTask,'customFields'>>):string{
- // Não atribuir uma SPE automaticamente pelo código da obra.
- const company=text(task.companySpe||task.enterprise).replace(/\s+LTDA\.?$/,'');
+type TaskNameSource=Pick<ProcessTask,'clientId'|'clientName'|'quadra'|'lote'> &
+ Partial<Pick<ProcessTask,'loteamento'|'customFields'>>;
+
+export function taskNameLoteamento(task:Pick<TaskNameSource,'loteamento'|'customFields'>):string{
+ return text(task.loteamento)||text(task.customFields?.['Loteamento cadastrado']);
+}
+
+export function taskNameUsesLegacyCompany(task:Pick<ProcessTask,'taskName'|'companySpe'|'enterprise'>):boolean{
+ const name=text(task.taskName).replace(/\s+LTDA\.?$/,'');
+ const suffixes=[task.companySpe,task.enterprise].map(value=>text(value).replace(/\s+LTDA\.?$/,'')).filter(Boolean);
+ return suffixes.some(suffix=>name===suffix||name.endsWith(' - '+suffix));
+}
+
+export function standardTaskName(task:TaskNameSource):string{
+ const loteamento=taskNameLoteamento(task);
  const identity=[task.clientId&&`ID: ${text(task.clientId)}`,taskSaleNumber(task)&&`VENDA: ${text(taskSaleNumber(task))}`].filter(Boolean).join(' - ');
- return [identity,text(task.clientName),[task.quadra&&`QD ${text(task.quadra)}`,task.lote&&`LT ${text(task.lote)}`].filter(Boolean).join(' '),company].filter(Boolean).join(' - ');
+ return [identity,text(task.clientName),[task.quadra&&`QD ${text(task.quadra)}`,task.lote&&`LT ${text(task.lote)}`].filter(Boolean).join(' '),loteamento].filter(Boolean).join(' - ');
 }
 export const officialProcessNumber=(value:string)=>{const match=value.trim().toUpperCase().match(/^PROC-\d{4}-(\d{4,})$/);return !!match&&Number.isSafeInteger(Number(match[1]))&&Number(match[1])>0;};
 export function sequenceMaximum(tasks:Pick<ProcessTask,'processNumber'>[],year:number):number{

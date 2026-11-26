@@ -369,7 +369,7 @@ export const NewProcessModal: React.FC<NewProcessModalProps> = ({
   };
 
   // Nome padronizado e atualizado automaticamente conforme os dados do cadastro.
-  const taskName = standardTaskName({clientId,clientName,quadra,lote,companySpe,enterprise,customFields:{Venda:saleNumber}});
+  const taskName = standardTaskName({clientId,clientName,quadra,lote,loteamento,customFields:{...customValues,Venda:saleNumber}});
   // Duplicidade de Obra + Venda é obrigatória mesmo com Zoho indisponível.
   const lookupConfirmed=Boolean(syncedMatch&&syncedMatch.key===lookupSignature&&!lookupLoading);
   // Mesmo sem resposta da Zoho, impedir duplicação no Firestore pela identidade

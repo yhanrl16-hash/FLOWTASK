@@ -52,7 +52,7 @@ export async function standardizeExistingProcesses(actor:{name:string;role:strin
  * A transação atualiza apenas nome, auditoria e carimbo da linha.
  */
 export async function restoreStandardTaskNames(
- expected:readonly {id:string;name:string;processNumber:string}[],
+ expected:readonly {id:string;name:string;processNumber:string;proposedName?:string}[],
  actor:{name:string;role:string}
 ):Promise<number>{
  if(actor.role!=='Administrador')throw Error('Somente administradores podem restaurar nomes de processos.');
@@ -75,6 +75,8 @@ export async function restoreStandardTaskNames(
      if(current.taskName!==baseline.name||current.processNumber!==baseline.processNumber)
       throw Error('O processo '+baseline.processNumber+' foi alterado em outra sessão. Atualize a lista e revise novamente.');
      const name=standardTaskName(current).trim();
+     if(baseline.proposedName!==undefined&&name!==baseline.proposedName)
+      throw Error('O cadastro do processo '+baseline.processNumber+' mudou desde a prévia. Atualize a lista.');
      if(!name||name.length>500)continue; // Dados insuficientes não autorizam nomes presumidos.
      if(name===current.taskName)continue;
      const stamp=new Date().toISOString();
