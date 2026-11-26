@@ -934,7 +934,7 @@ export const ProcessListView: React.FC<ProcessListViewProps> = ({
                         </td>
 
                         <td className="py-3 px-3.5 max-w-[200px]">
-                          <div className="ft-task-id-sweep font-bold text-slate-900 whitespace-normal break-words" title={taskNameWithSale(task)}>
+                          <div className="ft-task-id-sweep font-bold text-slate-900 whitespace-normal break-words" data-sweep-text={taskNameWithSale(task)} title={taskNameWithSale(task)}>
                             {taskNameWithSale(task)}
                           </div>
                           {/* Verificação e Alerta de Vistoria */}
@@ -1182,7 +1182,7 @@ export const ProcessListView: React.FC<ProcessListViewProps> = ({
                             </div>
 
                             <div>
-                              <h4 className="ft-task-id-sweep text-xs font-bold text-slate-900 whitespace-normal break-words">{taskNameWithSale(t)}</h4>
+                              <h4 className="ft-task-id-sweep text-xs font-bold text-slate-900 whitespace-normal break-words" data-sweep-text={taskNameWithSale(t)}>{taskNameWithSale(t)}</h4>
                               <p className="text-[11px] text-slate-500 mt-0.5 line-clamp-1">
                                 {t.clientName} ({t.clientId || 'CLI'}) • {t.enterprise} ({t.quadra}/{t.lote})
                               </p>
