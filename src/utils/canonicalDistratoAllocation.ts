@@ -1,11 +1,26 @@
 import {calculateDistratoTotals} from './processCalculations';
 import {resolvePaymentAllocations,updatePaymentAllocation} from './paymentAllocations';
 import type {ProcessTask,DistratoScreenData} from '../types';
+import {administrativeChargeSummary} from './administrativeCharges';
+import {allowedCostItems} from '../services/formCatalog';
 import type {PaymentAllocations} from './paymentAllocations';
 
 const cents=(value:number)=>Math.round(value*100);
 const finiteNonnegative=(value:unknown):value is number=>
  typeof value==='number'&&Number.isFinite(value)&&value>=0;
+
+/** A ficha tributária é somente leitura para o distrato. Valores manuais têm precedência. */
+export function distratoIptuSync(task: Pick<ProcessTask,'category'|'adminCancellationData'>, data?: Partial<DistratoScreenData>){
+ const admin=task.adminCancellationData;
+ const fiscal=admin&&administrativeChargeSummary({...admin,iptuRevenueItems:allowedCostItems(admin.iptuRevenueItems||[],task.category)});
+ const calculated=fiscal?.hasCalculatedSource?fiscal.iptuAmount:undefined;
+ const stored=data?.outstandingIptuAmount??0;
+ const manual=data?.outstandingIptuSource==='manual'||(data?.outstandingIptuSource!=='calculated'&&stored>0);
+ const source=manual?'manual' as const:calculated!==undefined||data?.outstandingIptuSource==='calculated'?'calculated' as const:undefined;
+ const amount=manual?stored:calculated??(source==='calculated'?0:stored);
+ const difference=manual&&calculated!==undefined?Math.abs(cents(stored)-cents(calculated))/100:0;
+ return {amount,source,calculated,difference};
+}
 
 export type CanonicalDistratoAllocation={
  base:number;
@@ -84,6 +99,12 @@ export function alignPaymentsWithDistrato(
 export function synchronizeDistratoToAdministrative(
  task:ProcessTask,distratoData:DistratoScreenData
 ):ProcessTask{
+ const sync=distratoIptuSync(task,distratoData);
+ if((task.category==='Distrato Unilateral'||task.category==='Distrato Bilateral')&&sync.source==='calculated'){
+  const data={...distratoData,outstandingIptuAmount:sync.amount,outstandingIptuSource:sync.source};
+  const totals=calculateDistratoTotals(data);
+  distratoData={...data,totalToReceive:totals.totalToReceive,outstandingDebtAmount:totals.outstandingDebtAmount,balanceDueAmount:totals.balanceDueAmount};
+ }
  const updated={...task,distratoData};
  const split=canonicalDistratoAllocation(updated);
  if(!split)return updated;
