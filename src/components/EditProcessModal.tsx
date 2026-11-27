@@ -1,4 +1,4 @@
-import {matchesLegacyIllustrativeDistrato} from '../utils/legacyIllustrativeDistrato';
+import {matchesLegacyIllustrativeDistrato,hasLegacyIllustrativeDraft,legacyDistratoDraftKey} from '../utils/legacyIllustrativeDistrato';
 import {WindowGlobe} from './holograms/WindowGlobe';
 import {inspectionDeadlineApplies} from '../utils/processCompletion';
 import {changeProcessIdentity} from '../services/processIdentity';
@@ -154,13 +154,14 @@ export const EditProcessModal: React.FC<EditProcessModalProps> = ({
 
   // Um rascunho antigo pode conter o preenchimento automático já removido.
   // Isolar somente a combinação conhecida sem fonte salva, mantendo outros campos e o rascunho antigo até decisão do operador.
-  const [legacyDraftSuspect]=useState(()=>!task.distratoData&&matchesLegacyIllustrativeDistrato({paidPrincipalAmount:readSessionDraft(currentUser.id,draftScope,draftFinancialKey('principal'),0),contractInterestAmount:readSessionDraft(currentUser.id,draftScope,draftFinancialKey('interest'),0),monetaryCorrectionAmount:readSessionDraft(currentUser.id,draftScope,draftFinancialKey('correction'),0)}));
+  // Ler as chaves originais primeiro: a escolha das chaves isoladas depende deste resultado.
+  const [legacyDraftSuspect]=useState(()=>hasLegacyIllustrativeDraft(task.distratoData,field=>readSessionDraft(currentUser.id,draftScope,field,0)));
   const [legacyValuesReviewed,setLegacyValuesReviewed]=useState(false);
   const legacySavedSuspect=matchesLegacyIllustrativeDistrato(task.distratoData);
-  const draftFinancialKey=(field:string)=>legacyDraftSuspect?field+'-without-example-v2':field;
-  const [principal, setPrincipal] = useSessionDraftState<number>(currentUser.id,draftScope,'principal',initDistrato.paidPrincipalAmount || 0);
-  const [interest, setInterest] = useSessionDraftState<number>(currentUser.id,draftScope,'interest',initDistrato.contractInterestAmount || 0);
-  const [correction, setCorrection] = useSessionDraftState<number>(currentUser.id,draftScope,'correction',initDistrato.monetaryCorrectionAmount || 0);
+  const draftFinancialKey=(field:string)=>legacyDistratoDraftKey(field,legacyDraftSuspect);
+  const [principal, setPrincipal] = useSessionDraftState<number>(currentUser.id,draftScope,draftFinancialKey('principal'),initDistrato.paidPrincipalAmount || 0);
+  const [interest, setInterest] = useSessionDraftState<number>(currentUser.id,draftScope,draftFinancialKey('interest'),initDistrato.contractInterestAmount || 0);
+  const [correction, setCorrection] = useSessionDraftState<number>(currentUser.id,draftScope,draftFinancialKey('correction'),initDistrato.monetaryCorrectionAmount || 0);
   const [addition, setAddition] = useSessionDraftState<number>(currentUser.id,draftScope,'addition',initDistrato.additionAmount || 0);
   const [discount, setDiscount] = useSessionDraftState<number>(currentUser.id,draftScope,'discount',initDistrato.discountAmount || 0);
   const [cession, setCession] = useSessionDraftState<number>(currentUser.id,draftScope,'cession',initDistrato.assignmentOfRightsAmount || 0);

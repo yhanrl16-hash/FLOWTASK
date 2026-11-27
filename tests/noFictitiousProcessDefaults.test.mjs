@@ -57,3 +57,9 @@ assert.doesNotMatch(agreement,/initial\.(?:lawyerFirstDueDate|firstDueDate) \|\|
 assert.doesNotMatch(admin,/initial\.cartorioStatus \|\| 'Notificado com Sucesso'/);
 assert.doesNotMatch(simulator,/useState<number>\((?:50000|3200|1800|500|2000|55000|4000|2400)\)|11895\.99|2287\.74|154\.29/);
 assert.match(calc,/!validPaymentDay\(firstDueDate\)/);
+
+// Inicializador síncrono do React: a detecção não pode depender de uma função
+// declarada depois do useState nem da própria flag que está sendo inicializada.
+assert.match(editForm,/const \[legacyDraftSuspect\]=useState\(\(\)=>hasLegacyIllustrativeDraft\(task\.distratoData,field=>readSessionDraft\(currentUser\.id,draftScope,field,0\)\)\)/);
+assert.ok(editForm.indexOf('const [legacyDraftSuspect]')<editForm.indexOf('const draftFinancialKey='));
+for(const key of ['principal','interest','correction','retentionPct'])assert.ok(editForm.includes("draftFinancialKey('"+key+"')"),'Isolar chave financeira '+key);
