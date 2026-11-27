@@ -19,9 +19,18 @@ export const RECENT_SALE_RECEIPTS_RULE:AdminConferenceRuleItem={
  ruleCategory:'vendas_extratos',
 };
 
+export const EXTRAJUDICIAL_PROPERTY_RULE:AdminConferenceRuleItem={
+ id:'conf-notificacao-imovel',
+ title:'Conferir se a quadra, o lote e a obra da notificação extrajudicial correspondem aos dados do processo.',
+ description:'Comparar a identificação do imóvel na notificação extrajudicial com a quadra, o lote e a obra cadastrados no processo. Marcar somente após confirmar os três dados.',
+ checked:false,
+ ruleCategory:'inadimplencia',
+};
+
 export function activeReviewRules(rules:readonly AdminConferenceRuleItem[]):AdminConferenceRuleItem[]{
  const active=rules.filter(rule=>rule.id!==RETIRED_OPEN_INSTALLMENTS_RULE_ID);
  if(!active.some(rule=>rule.id===RECENT_SALE_RECEIPTS_RULE.id))active.push({...RECENT_SALE_RECEIPTS_RULE});
+ if(!active.some(rule=>rule.id===EXTRAJUDICIAL_PROPERTY_RULE.id))active.push({...EXTRAJUDICIAL_PROPERTY_RULE});
  return active;
 }
 
@@ -39,7 +48,7 @@ export const REVIEW_RULE_IDS_BY_DOCUMENT:Readonly<Record<string,readonly string[
   'doc-4':['conf-2',RECENT_SALE_RECEIPTS_RULE.id],        // Extrato SPE: lançamentos, cliente e contrato
   [INSPECTION_PHOTO_DOCUMENT_ID]:['conf-3'], // Item de foto da vistoria
   'doc-7':['conf-4'],        // Notificação administrativa: regra Araguaína
-  'doc-10':['conf-5'],       // Notificação extrajudicial: inadimplência
+  'doc-10':['conf-5',EXTRAJUDICIAL_PROPERTY_RULE.id], // Notificação extrajudicial: inadimplência e imóvel
   'doc-11':['conf-6'],       // Extrato de IPTU: valor e taxa administrativa
 };
 

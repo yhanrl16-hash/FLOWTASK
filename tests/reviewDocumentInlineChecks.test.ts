@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import {DEFAULT_CONFERENCE_DOCUMENTS,DEFAULT_CONFERENCE_RULES} from '../src/components/CancelamentoAdminTab';
 import {
-  activeReviewRules,isAraguainaReviewProcess,RECENT_SALE_RECEIPTS_RULE,REVIEW_RULE_IDS_BY_DOCUMENT,reviewRulesForDocument,reviewAssignmentOfRightsAlert,
+  activeReviewRules,isAraguainaReviewProcess,RECENT_SALE_RECEIPTS_RULE,EXTRAJUDICIAL_PROPERTY_RULE,REVIEW_RULE_IDS_BY_DOCUMENT,reviewRulesForDocument,reviewAssignmentOfRightsAlert,
   toggleReviewDocumentWaiver,toggleReviewRuleWaiver,
 } from '../src/utils/reviewDocumentChecks';
 import type {ProcessTask,AdminConferenceData} from '../src/types';
@@ -22,7 +22,7 @@ assert.equal(isAraguainaReviewProcess({enterprise:'PG2'}),false);
 assert.equal(isAraguainaReviewProcess({enterprise:'A5',loteamento:'CAMPO BELLO LUZIMANGUES'}),false);
 const assigned=docs.flatMap(doc=>reviewRulesForDocument(doc.id,rules).map(rule=>rule.id));
 assert.equal(docs.length,12,'Mantém documentos em duas colunas e CAPYS ao final');
-assert.equal(assigned.length,rules.length,'Todos os 10 critérios continuam incorporados aos documentos');
+assert.equal(assigned.length,rules.length,'Todos os critérios continuam incorporados aos documentos');
 assert.deepEqual([...new Set(assigned)].sort(),rules.map(rule=>rule.id).sort(),
   'Cada critério aparece em um único documento, sem duplicação');
 assert.ok(!REVIEW_RULE_IDS_BY_DOCUMENT['doc-13'],'CAPYS permanece na última etapa');
@@ -31,11 +31,14 @@ assert.deepEqual(reviewRulesForDocument('doc-2',rules).map(rule=>rule.id),['conf
 assert.deepEqual(reviewRulesForDocument('doc-3',rules).map(rule=>rule.id),['conf-1','conf-9']);
 assert.equal(reviewRulesForDocument('doc-6',rules).length,0);
 assert.deepEqual(reviewRulesForDocument('doc-7',rules).map(rule=>rule.id),['conf-4']);
-assert.deepEqual(reviewRulesForDocument('doc-10',rules).map(rule=>rule.id),['conf-5']);
+assert.deepEqual(reviewRulesForDocument('doc-10',rules).map(rule=>rule.id),['conf-5',EXTRAJUDICIAL_PROPERTY_RULE.id]);
+assert.equal(refreshed.find(rule=>rule.id===EXTRAJUDICIAL_PROPERTY_RULE.id)?.checked,false);
+assert.equal(activeReviewRules([...legacy,{...EXTRAJUDICIAL_PROPERTY_RULE,checked:true}]).find(rule=>rule.id===EXTRAJUDICIAL_PROPERTY_RULE.id)?.checked,true);
+assert.equal(activeReviewRules(activeReviewRules(legacy)).filter(rule=>rule.id===EXTRAJUDICIAL_PROPERTY_RULE.id).length,1);
 assert.equal(reviewRulesForDocument('doc-5',rules.filter(rule=>rule.ruleCategory!=='vistoria')).length,0);
 
 const source=readFileSync('src/components/CancelamentoAdminTab.tsx','utf8');
-const from=source.indexOf('{regularConferenceDocs.map((doc, idx) => {');
+const from=source.indexOf('{regularConferenceDocs.map(doc => {');
 const end=source.indexOf('{/* OK 2. VERIFICAÇÃO DE BLOQUEIOS DO CLIENTE */}',from);
 assert.ok(from>=0&&end>from,'Conferências continuam em cada cartão de documento');
 const section=source.slice(from,end);
@@ -99,3 +102,18 @@ assert.match(reviewAssignmentOfRightsAlert('conf-1',150)??'',/titular atual no U
 for(const amount of [0,-1,undefined,null,NaN,Infinity])assert.equal(reviewAssignmentOfRightsAlert('conf-1',amount),null);
 assert.equal(reviewAssignmentOfRightsAlert('conf-9',150),null);
 assert.ok(section.includes('reviewAssignmentOfRightsAlert(rule.id,task.distratoData?.assignmentOfRightsAmount)'));
+
+const propertyId='review-pending:rule:'+EXTRAJUDICIAL_PROPERTY_RULE.id;
+const oldConference={...conference,rules:conference.rules.filter(rule=>rule.id!==EXTRAJUDICIAL_PROPERTY_RULE.id)};
+assert.ok(!getReviewRequirements(task,oldConference).some(r=>r.id===propertyId),'Sem pendência retroativa antes de salvar Revisão');
+const newlySaved={...oldConference,rules:activeReviewRules(oldConference.rules)};
+const stamp='2026-11-27T14:00:00Z';
+const pending=synchronizeReviewPendings(task,newlySaved,stamp);
+assert.equal(pending.find(p=>p.id===propertyId)?.status,'pendente');
+const verified={...newlySaved,rules:newlySaved.rules.map(rule=>rule.id===EXTRAJUDICIAL_PROPERTY_RULE.id?{...rule,checked:true}:rule)};
+assert.equal(synchronizeReviewPendings({...task,pendings:pending},verified,stamp).find(p=>p.id===propertyId)?.status,'concluida');
+const waived={...newlySaved,rules:toggleReviewRuleWaiver(newlySaved.rules,EXTRAJUDICIAL_PROPERTY_RULE.id)};
+assert.equal(synchronizeReviewPendings({...task,pendings:pending},waived,stamp).find(p=>p.id===propertyId)?.status,'cancelada');
+assert.match(section,/Dados cadastrados para comparação: Obra:/);
+assert.match(section,/task\.quadra\?\.trim\(\)/);
+assert.match(section,/task\.lote\?\.trim\(\)/);
