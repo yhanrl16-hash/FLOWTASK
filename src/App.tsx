@@ -16,7 +16,7 @@ import {SimulationView} from './components/SimulationView';
 import {applySimulationSourceValue,addSimulationSourceItem,simulationValueSources} from './utils/simulationValueSources';
 import type {SimulationNewItem} from './utils/simulationValueSources';
 import {appendGeneratedCommentBatch} from './utils/generatedCommentBatch';
-import {resolveSimulationTab} from './utils/simulationNavigation';
+import {resolveSimulationTab,isSimulationView} from './utils/simulationNavigation';
 import type {SimulationTab} from './utils/simulationNavigation';
 import { processNumberExists } from './utils/processNumber';
 import {getMyPendingTasks} from './utils/myPendingTasks';
@@ -1743,8 +1743,10 @@ export function App() {
           currentView={currentView}
           calendarTab={calendarTab}
           onSelectWorkspaceItem={item => {
+            setInlineSettingsOpen(false);
             setSelectedTask(null);
             setCustomFilter(undefined);
+            if(item==='simulation'){setCurrentView('simulation');return;}
             setCalendarTab(item === 'notes' ? 'notes' : 'calendar');
             setCurrentView('calendar');
           }}
@@ -1800,11 +1802,18 @@ export function App() {
               setParameterSection(section);
               setInlineSettingsOpen(true);
             }}/>
+          {(currentView==='calendar'||isSimulationView(currentView))&&<nav className="mb-5 flex flex-wrap items-center gap-2" aria-label="Ferramentas do Workspace">
+            {([['calendar','Calendário'],['notes','Notas'],['simulation','Simulação']] as const).map(([tab,label])=>{
+              const selected=tab==='simulation'?isSimulationView(currentView):currentView==='calendar'&&calendarTab===tab;
+              return <button key={tab} type="button" aria-current={selected?'page':undefined} onClick={()=>{
+                setInlineSettingsOpen(false);
+                if(tab==='simulation')setCurrentView('simulation');
+                else {setCalendarTab(tab);setCurrentView('calendar');}
+              }} className={`ft-navigation-tab rounded-lg px-5 py-2.5 text-sm font-semibold transition ${selected?'ft-settings-tab-active bg-indigo-700 text-white':'ft-settings-tab-inactive border border-slate-200 bg-white text-slate-700 hover:bg-slate-50'}`}>{label}</button>;
+            })}
+          </nav>}
           {currentView === 'calendar' && <div className="space-y-5">
-            <div className="flex flex-wrap items-center gap-2" role="tablist" aria-label="Calendário e Notas">
-              {([['calendar','Calendário'],['notes','Notas']] as const).map(([tab,label])=><button key={tab} type="button" role="tab" aria-selected={calendarTab===tab} onClick={()=>setCalendarTab(tab)} className={`ft-navigation-tab rounded-lg px-5 py-2.5 text-sm font-semibold transition ${calendarTab===tab?'ft-settings-tab-active bg-indigo-700 text-white':'ft-settings-tab-inactive border border-slate-200 bg-white text-slate-700 hover:bg-slate-50'}`}>{label}</button>)}
-            </div>
-            <div role="tabpanel">{calendarTab==='calendar'?<CalendarView tasks={tasks} onOpenTask={task=>setSelectedTask(task)} slaWorkSchedule={slaWorkSchedule} canManageSlaSchedule={currentUser.role==='Administrador'} onSaveSlaWorkSchedule={handleSaveSlaSchedule} slaScheduleReady={slaScheduleReady} slaScheduleError={slaScheduleError}/>:<NotesView uid={currentUser.id} tasks={tasks} stages={stages} processDataReady={sharedReady&&sharedStagesReady&&!sharedError&&!sharedStagesError&&processSyncPending===0}/>}</div>
+            <div>{calendarTab==='calendar'?<CalendarView tasks={tasks} onOpenTask={task=>setSelectedTask(task)} slaWorkSchedule={slaWorkSchedule} canManageSlaSchedule={currentUser.role==='Administrador'} onSaveSlaWorkSchedule={handleSaveSlaSchedule} slaScheduleReady={slaScheduleReady} slaScheduleError={slaScheduleError}/>:<NotesView uid={currentUser.id} tasks={tasks} stages={stages} processDataReady={sharedReady&&sharedStagesReady&&!sharedError&&!sharedStagesError&&processSyncPending===0}/>}</div>
           </div>}
           {currentView === 'dashboard' && (
             <section className="ft-dashboard-unified-layout space-y-5" aria-label="Dashboard e Relatórios integrados">
@@ -2003,7 +2012,7 @@ export function App() {
             />;
           })()}
 
-          {(['simulation','comment_generator','installment_maintenance'] as NavView[]).includes(currentView)&&<SimulationView tasks={tasks} userId={currentUser.id} onSaveAllGeneratedComments={handleSaveAllGeneratedComments} isAdmin={currentUser.role==='Administrador'} tab={resolveSimulationTab(currentView,simulationTab)} onTabChange={tab=>{setSimulationTab(tab);setCurrentView('simulation');}} onSaveInstallments={(id,data)=>{const current=tasks.find(t=>t.id===id);return current?handleUpdateTask(synchronizeMaintenanceToAdmin(current,data)):false;}} onSaveGeneratedComment={handleSaveGeneratedComment} onSaveFinancialSourceValue={handleSaveSimulationSource} onAddFinancialSourceItem={handleAddSimulationSource} onNavigateToProcess={(task,tab)=>{setCommentRequestedTab(tab);setSelectedTask(tasks.find(current=>current.id===task.id)||task);}}/>}
+          {isSimulationView(currentView)&&<SimulationView tasks={tasks} userId={currentUser.id} onSaveAllGeneratedComments={handleSaveAllGeneratedComments} isAdmin={currentUser.role==='Administrador'} tab={resolveSimulationTab(currentView,simulationTab)} onTabChange={tab=>{setSimulationTab(tab);setCurrentView('simulation');}} onSaveInstallments={(id,data)=>{const current=tasks.find(t=>t.id===id);return current?handleUpdateTask(synchronizeMaintenanceToAdmin(current,data)):false;}} onSaveGeneratedComment={handleSaveGeneratedComment} onSaveFinancialSourceValue={handleSaveSimulationSource} onAddFinancialSourceItem={handleAddSimulationSource} onNavigateToProcess={(task,tab)=>{setCommentRequestedTab(tab);setSelectedTask(tasks.find(current=>current.id===task.id)||task);}}/>}
 
           {(['advanced_settings', 'rules_config', 'accounts', 'stage_config'] as NavView[]).includes(currentView) && renderSettingsEditors()}
 

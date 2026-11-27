@@ -10,3 +10,6 @@ export function resolveSimulationTab(view:string,saved:unknown):SimulationTab{
  if(view==='installment_maintenance')return 'installments';
  return isSimulationTab(saved)?saved:'comments';
 }
+
+/** Rotas atuais e legadas da mesma ferramenta do Workspace. */
+export const isSimulationView=(view:string):boolean=>['simulation','comment_generator','installment_maintenance'].includes(view);

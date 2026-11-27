@@ -44,6 +44,7 @@ export function NavigationPageHeader({view,dashboardTab,calendarTab,simulationTa
       <span>FLOWTASK</span>
       <span aria-hidden="true">›</span>
       <span>{heading.section}</span>
+      {heading.parent&&heading.parent!==heading.title&&<><span aria-hidden="true">›</span><span>{heading.parent}</span></>}
       {heading.title!==heading.section&&<><span aria-hidden="true">›</span><span aria-current="page" className="text-white">{heading.title}</span></>}
      </nav>
      <h1 className="break-words text-lg font-extrabold leading-tight text-white sm:text-xl">{heading.title}</h1>

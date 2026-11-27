@@ -1,8 +1,8 @@
 import type {NavView} from '../components/Sidebar';
 import {PARAMETER_SECTIONS,type ParameterSection} from '../components/ConfigurationParametersView';
-import {SIMULATION_TABS,type SimulationTab} from './simulationNavigation';
+import {SIMULATION_TABS,isSimulationView,type SimulationTab} from './simulationNavigation';
 
-export type NavigationHeading={section:string;title:string;description:string};
+export type NavigationHeading={section:string;parent?:string;title:string;description:string};
 const views:Partial<Record<NavView,NavigationHeading>>={
  dashboard:{section:'Início',title:'Dashboard',description:'Visão geral dos processos e das atividades.'},
  all_tasks:{section:'Processos',title:'Todos os processos',description:'Cadastro e acompanhamento dos processos registrados.'},
@@ -34,10 +34,10 @@ export function resolveNavigationHeading(
  if(view==='reports')return {section:'Dashboard',title:'Relatórios e gráficos',description:'Indicadores operacionais e relatórios do FLOWTASK.'};
  if(view==='calendar'&&options.calendarTab==='notes')
   return {section:'Workspace',title:'Notas',description:'Anotações e registros compartilhados.'};
- if(view==='simulation'||view==='comment_generator'||view==='installment_maintenance'){
+ if(isSimulationView(view)){
   const active=view==='comment_generator'?'comments':view==='installment_maintenance'?'installments':options.simulationTab||'comments';
   const tab=SIMULATION_TABS.find(item=>item.id===active);
-  return {section:'Simulação',title:tab?.label||'Simulação',description:'Ferramentas de simulação do FLOWTASK.'};
+  return {section:'Workspace',parent:'Simulação',title:tab?.label||'Simulação',description:'Ferramentas de simulação do FLOWTASK.'};
  }
  if(['advanced_settings','rules_config','accounts','stage_config'].includes(view)){
   const tab=view==='accounts'?'accounts':view==='rules_config'?'rules':view==='stage_config'?'stages':options.settingsTab||'parameters';
