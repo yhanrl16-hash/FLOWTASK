@@ -1,3 +1,4 @@
+import {isReviewBlockChecked} from '../utils/reviewPendings';
 import {normalizeReviewReopenMarkers} from '../utils/reviewPendings';
 import type {Stage,User} from '../types';
 import {inspectionDeadlineApplies} from '../utils/processCompletion';
@@ -512,7 +513,7 @@ export const CancelamentoAdminTab: React.FC<CancelamentoAdminTabProps> = ({
   const capysCheckedCount = capysConferenceDoc && (isDocumentConforme(capysConferenceDoc)||capysConferenceDoc.notApplicable||
     isResolvedInPendings('doc',capysConferenceDoc.id)) ? 1 : 0;
   const rulesCheckedCount = conferenceRules.filter(r=>(r.checked||r.notApplicable||isResolvedInPendings('rule',r.id))).length;
-  const blocksCheckedCount = clientBlocks.filter(b=>b.checked||b.notApplicable||isResolvedInPendings('block',b.code)).length;
+  const blocksCheckedCount = clientBlocks.filter(b=>isReviewBlockChecked(b)||b.notApplicable||isResolvedInPendings('block',b.code)).length;
   const totalConferenceItems = visibleConferenceDocs.length + conferenceRules.length + clientBlocks.length + 1;
   const totalCompletedItems =
     docsCheckedCount + capysCheckedCount + rulesCheckedCount + blocksCheckedCount + (hasClientBlockChecked||isResolvedInPendings('consultation','client-blocks') ? 1 : 0);
@@ -650,7 +651,7 @@ export const CancelamentoAdminTab: React.FC<CancelamentoAdminTabProps> = ({
       `  Consulta realizada: ${hasClientBlockChecked ? 'SIM' : 'NÃO'}`,
       ...clientBlocks.map(
         (b) =>
-          `  - ${b.label}: ${b.status === 'bloqueado' ? 'BLOQUEADO' : b.status === 'liberado' ? 'LIBERADO/SEM BLOQUEIO' : 'NÃO VERIFICADO'}`
+          `  - ${b.label}: ${b.notApplicable?'DISPENSADO':b.status === 'bloqueado' ? 'BLOQUEADO' : b.status === 'liberado' ? 'LIBERADO/SEM BLOQUEIO' : b.checked?'CONFERIDO — RESULTADO CADASTRAL NÃO INFORMADO':'NÃO VERIFICADO'}`
       ),
       `  Resultado da Consulta: ${consultationResult}`,
       blockForwardedToArea ? `  Bloqueio Encaminhado para: ${blockForwardedToArea} (Protocolo: ${blockProtocol || 'S/N'})` : `  Sem encaminhamento de bloqueio pendente`,
@@ -1314,7 +1315,7 @@ export const CancelamentoAdminTab: React.FC<CancelamentoAdminTabProps> = ({
 
               <div className="flex items-center gap-2">
                 <span className={`text-xs font-bold px-2.5 py-1 rounded-full border ${blocksCheckedCount===clientBlocks.length?'bg-emerald-100 text-emerald-800 border-emerald-300':'bg-purple-100 text-purple-800 border-purple-200'}`}>
-                  {blocksCheckedCount} / {clientBlocks.length} Códigos Verificados
+                  {blocksCheckedCount} / {clientBlocks.length} Códigos sem pendência
                 </span>
 
                 <button
@@ -1413,7 +1414,7 @@ export const CancelamentoAdminTab: React.FC<CancelamentoAdminTabProps> = ({
                               className="h-4 w-4 rounded border-slate-300 text-purple-600 focus:ring-purple-500 cursor-pointer"
                               title="Marcar como verificado"
                             />
-                            {blockReviewed&&<span className="rounded-full border border-emerald-300 bg-emerald-100 px-1.5 py-0.5 text-[10px] font-bold text-emerald-800">Verificado</span>}
+                            {blockReviewed&&<span className="rounded-full border border-emerald-300 bg-emerald-100 px-1.5 py-0.5 text-[10px] font-bold text-emerald-800">{isBloqueado?'Conferido · regularização pendente':'Verificado'}</span>}
                           </div>
 
                           <p className="text-xs mb-2.5">
@@ -1423,7 +1424,7 @@ export const CancelamentoAdminTab: React.FC<CancelamentoAdminTabProps> = ({
                             </span>
                           </p>
                           {blockReviewed&&isBloqueado&&<p className="mb-2 text-[10px] font-semibold text-purple-800">Conferido — bloqueio ativo: exige regularização. Verificar não significa liberar.</p>}
-                          {blockReviewed&&!isBloqueado&&!isLiberado&&<p className="mb-2 text-[10px] font-semibold text-amber-700">Conferido — selecione o resultado do bloqueio para concluir.</p>}
+                          {blockReviewed&&!isBloqueado&&!isLiberado&&<p className="mb-2 text-[10px] font-semibold text-amber-700">Conferido — encerra a pendência de verificação ao salvar. Resultado cadastral não informado; não equivale à liberação.</p>}
                           {block.notApplicable&&<span className="text-[10px] font-bold text-slate-600">Dispensado</span>}
                           {isResolvedViaPendings&&<span className="text-[10px] font-bold text-sky-800">Resolvido em Pendências</span>}
                           {isResolvedViaPendings&&canEdit&&<button type="button" onClick={()=>reopenFromReview('block',block.code)}

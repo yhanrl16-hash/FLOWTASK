@@ -61,7 +61,6 @@ import {PARAMETER_SECTIONS} from './components/ConfigurationParametersView';
 import { Sidebar, NavView } from './components/Sidebar';
 import { SidebarOrderSettings } from './components/SidebarOrderSettings';
 import { readSidebarOrder, sidebarOrderKey, type SidebarOrder } from './utils/sidebarOrder';
-import {FlowchartsView} from './components/FlowchartsView';
 import {FlowtaskBrandSettings} from './components/FlowtaskBrandSettings';
 import { resolvePresenceLocation } from './utils/presenceLocation';
 import { DashboardView } from './components/DashboardView';
@@ -1746,12 +1745,8 @@ export function App() {
           onSelectWorkspaceItem={item => {
             setSelectedTask(null);
             setCustomFilter(undefined);
-            if (item === 'flowcharts') {
-              setCurrentView('flowcharts');
-            } else {
-              setCalendarTab(item === 'notes' ? 'notes' : 'calendar');
-              setCurrentView('calendar');
-            }
+            setCalendarTab(item === 'notes' ? 'notes' : 'calendar');
+            setCurrentView('calendar');
           }}
           onSelectView={(view) => {
             setInlineSettingsOpen(false);
@@ -1811,7 +1806,6 @@ export function App() {
             </div>
             <div role="tabpanel">{calendarTab==='calendar'?<CalendarView tasks={tasks} onOpenTask={task=>setSelectedTask(task)} slaWorkSchedule={slaWorkSchedule} canManageSlaSchedule={currentUser.role==='Administrador'} onSaveSlaWorkSchedule={handleSaveSlaSchedule} slaScheduleReady={slaScheduleReady} slaScheduleError={slaScheduleError}/>:<NotesView uid={currentUser.id} tasks={tasks} stages={stages} processDataReady={sharedReady&&sharedStagesReady&&!sharedError&&!sharedStagesError&&processSyncPending===0}/>}</div>
           </div>}
-          {currentView === 'flowcharts' && <FlowchartsView tasks={tasks} stages={stages} user={currentUser} onOpenTask={task=>setSelectedTask(task)}/>}
           {currentView === 'dashboard' && (
             <section className="ft-dashboard-unified-layout space-y-5" aria-label="Dashboard e Relatórios integrados">
               <header className="ft-dashboard-unified-welcome">
