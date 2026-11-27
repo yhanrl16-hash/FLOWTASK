@@ -74,11 +74,11 @@ const dashboard=readFileSync('src/components/DashboardView.tsx','utf8');
 const sidebar=readFileSync('src/components/Sidebar.tsx','utf8');
 const app=readFileSync('src/App.tsx','utf8');
 for(const group of ['approvals','payments','completed'] as const){
- assert.ok(dashboard.includes(`getProcessesInNavigationGroup(tasks,stages,'${group}').length`),
+ assert.ok(dashboard.includes(group==='approvals'?'approvalNavigationCount(tasks,stages,now)':`getProcessesInNavigationGroup(tasks,stages,'${group}').length`),
   'Dashboard deve usar o grupo real: '+group);
- assert.ok(group==='completed'||sidebar.includes(`getProcessesInNavigationGroup(tasks,stages,'${group}').length`),
+ assert.ok(group==='completed'||sidebar.includes(group==='approvals'?'approvalNavigationCount(tasks,stages,now)':`getProcessesInNavigationGroup(tasks,stages,'${group}').length`),
   'Menu deve contar o mesmo grupo: '+group);
- assert.ok(app.includes(`tasks={getProcessesInNavigationGroup(tasks,stages,'${group}')}`),
+ assert.ok(app.includes(group==='approvals'?'tasks={buckets[approvalTab]}':`tasks={getProcessesInNavigationGroup(tasks,stages,'${group}')}`),
   'Clique no menu deve abrir o mesmo conjunto: '+group);
  assert.ok(dashboard.includes(`onNavigateToFilter('group', '${group==='completed'?'archive':group}')`),
   'Clique no card deve abrir a lista visual correta: '+group);

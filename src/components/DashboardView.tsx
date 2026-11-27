@@ -1,3 +1,4 @@
+import {approvalNavigationCount} from '../utils/approvalNavigation';
 import {isOperationallyActive,dashboardSlaBucket,matchesDashboardSla,matchesDashboardStage,hasRepeatedStage,isStalled,completionDuration,openingBuckets,inspectionState} from '../utils/dashboardMetrics';
 import {dashboardFinancialTotals} from '../utils/dashboardFinancialMetrics';
 import {resolveProcessPriority,isOpenPriorityProcess} from '../utils/processPriority';
@@ -144,7 +145,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
   const emConferenciaCount = tasks.filter(t=>matchesDashboardStage(t,stages,'__conferencia',now)).length;
   // Os KPIs de grupos contam os mesmos processos das abas laterais e listas,
   // inclusive etapas personalizadas ou associadas a mais de uma aba.
-  const emAprovacaoCount = getProcessesInNavigationGroup(tasks,stages,'approvals').length;
+  const emAprovacaoCount = approvalNavigationCount(tasks,stages,now);
   const aguardandoPagamentoCount = getProcessesInNavigationGroup(tasks,stages,'payments').length;
   const pagamentoEmAndamentoCount = tasks.filter(t=>matchesDashboardStage(t,stages,'__pagamento_andamento',now)).length;
   const finalizadosCount = getProcessesInNavigationGroup(tasks,stages,'completed').length;
@@ -670,9 +671,9 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
           {...cardColorProps('status-approval')}
           className="ft-dashboard-color-card ft-theme-panel bg-white border border-purple-200 rounded-xl p-3.5 shadow-xs cursor-pointer hover:border-purple-400 transition"
         >
-          <div className="text-xs text-purple-700 font-medium">Em Aprovação</div>
+          <div className="text-xs text-purple-700 font-medium">Aprovação</div>
           <div className="text-xl font-bold text-purple-800 mt-1">{emAprovacaoCount}</div>
-          <div className="text-[10px] text-purple-600/70 mt-0.5">Aguardando parecer</div>
+          <div className="text-[10px] text-purple-600/70 mt-0.5">Pendentes, enviados e aprovados ativos</div>
         </div>
 
         <div

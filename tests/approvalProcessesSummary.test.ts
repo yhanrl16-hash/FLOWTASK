@@ -34,9 +34,9 @@ assert.ok(!consolidated.includes('R$'),'Não mostrar valores');
 assert.equal(generateApprovalProcessesSummary([]),'');
 const app=readFileSync('src/App.tsx','utf8');
 const list=readFileSync('src/components/ProcessListView.tsx','utf8');
-assert.match(app,/enableApprovalSummary\s+title="Processos Aguardando Aprovação"/,
+assert.match(app,/enableApprovalSummary=\{approvalTab===\x27pending\x27\}/,
  'Resumo deve aparecer na aba oficial de aprovação');
-assert.match(app,/tasks=\{getProcessesInNavigationGroup\(tasks,stages,'approvals'\)\}/,
+assert.match(app,/tasks=\{buckets\[approvalTab\]\}/,
  'Reutilizar a mesma fonte canônica do filtro de navegação');
 assert.ok(list.includes('const summaryAll=enableArchiveSummary?filterArchiveSummaryProcesses(tasks,stages):enableApprovalSummary?tasks.filter(approvalSummaryEligible):tasks;')&&
  list.includes('generateTextSummary(summaryAll)')&&list.includes(':generateApprovalProcessesSummary(rows,stages,now)'),

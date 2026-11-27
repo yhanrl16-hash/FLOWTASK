@@ -1,6 +1,6 @@
 import type {ProcessTask,Stage} from '../types';
 import {generateApprovalProcessesSummary} from './approvalProcessSummary';
-import {getProcessesInNavigationGroup} from './processNavigationCounts';
+import {getApprovalNavigationBuckets} from './approvalNavigation';
 import {hasApprovalForwardingDateTime} from './approvalForwardingPending';
 
 /**
@@ -62,7 +62,7 @@ export function buildSystemApprovalNotes(
     .map(task=>[task.id,task] as const)).values()];
   const conference=unique.filter(task=>isConferenceStage(task,stages));
   const conferenceIds=new Set(conference.map(task=>task.id));
-  const ready=getProcessesInNavigationGroup(unique,stages,'approvals')
+  const ready=getApprovalNavigationBuckets(unique,[...stages],new Date()).pending
     .filter(task=>!conferenceIds.has(task.id));
   return [asSystemNote('ready',ready),asSystemNote('conference',conference)];
 }

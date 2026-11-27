@@ -1,3 +1,4 @@
+import {APPROVAL_NAVIGATION_TABS,getApprovalNavigationBuckets,type ApprovalNavigationTab} from './utils/approvalNavigation';
 import {PaymentEntriesSummary} from './components/ProcessPaymentEntries';
 import {synchronizeMaintenanceToAdmin} from './utils/maintenanceAdminSynchronization';
 import {adminChangesConfirmed} from './utils/adminSaveConfirmation';
@@ -267,6 +268,8 @@ export function App() {
     }
   };
   const [currentView, setCurrentView] = useSessionDraftState<NavView>(currentUser.id,'app-navigation','currentView','dashboard');
+  const [approvalNavigationTab,setApprovalNavigationTab]=useSessionDraftState<ApprovalNavigationTab>(currentUser.id,'app-navigation','approvalNavigationTab','pending');
+  const approvalTab=APPROVAL_NAVIGATION_TABS.some(tab=>tab.id===approvalNavigationTab)?approvalNavigationTab:'pending';
   // Somente estado de navegação; Dashboard e Relatórios continuam usando tasks/stages canônicos.
   const [dashboardTab,setDashboardTab]=useSessionDraftState<'overview'|'reports'>(currentUser.id,'app-navigation','dashboardTab','overview');
   const [dashboardMoveControls,setDashboardMoveControls]=useSessionDraftState<boolean>(currentUser.id,'dashboard-layout','showMoveControls',true);
@@ -1934,10 +1937,21 @@ export function App() {
             />
           )}
 
-          {currentView === 'approvals' && (
-            <ProcessListView
+          {currentView === 'approvals' && (!sharedReady||!sharedStagesReady) && <p role="status" className="text-sm text-slate-300">Aguardando confirmação dos processos e etapas.</p>}
+          {currentView === 'approvals' && sharedReady && sharedStagesReady && (()=>{
+            const buckets=getApprovalNavigationBuckets(tasks,stages,now);
+            return <>
+              <nav aria-label="Subguias de Aprovação" className="mb-5 flex flex-wrap gap-2">
+                {APPROVAL_NAVIGATION_TABS.map(tab=><button key={tab.id} type="button" aria-current={approvalTab===tab.id?'page':undefined}
+                  onClick={()=>setApprovalNavigationTab(tab.id)}
+                  className={'ft-navigation-tab rounded-lg px-5 py-2.5 text-sm font-semibold '+(approvalTab===tab.id?'ft-settings-tab-active bg-indigo-700 text-white':'ft-settings-tab-inactive border border-slate-200 bg-white text-slate-700')}>
+                  {tab.label} <span className="ml-2 rounded-full bg-slate-500/20 px-2 py-0.5 tabular-nums">{buckets[tab.id].length}</span>
+                </button>)}
+              </nav>
+              <p className="mb-3 text-xs text-slate-400">Pendentes: sem envio registrado. Enviados: envio registrado, sem aprovação. Aprovados: aprovação registrada ou etapa explicitamente aprovada, inclusive etapas posteriores ativas. Encerrados e arquivados ficam fora deste controle.</p>
+            <ProcessListView key={approvalTab}
               onForwardProcesses={canEditProcess(currentUser)?handleForwardProcesses:undefined}
-              tasks={getProcessesInNavigationGroup(tasks,stages,'approvals')}
+              tasks={buckets[approvalTab]}
               stages={stages}
               users={users}
               now={now}
@@ -1947,11 +1961,12 @@ export function App() {
               onOpenTransfer={(task) => { if (authorizeProcessAction(currentUser, 'transfer')) setTaskForTransfer(task); else window.alert('Sem permissão para transferir processos.'); }}
               onOpenEdit={(task) => setTaskForEdit(task)}
               onDeleteTask={handleDeleteTask}
-              enableApprovalSummary
-              onBulkApprovalForwarding={canEditProcess(currentUser)?handleBulkApprovalForwarding:undefined}
-              title="Processos Aguardando Aprovação"
+              enableApprovalSummary={approvalTab==='pending'}
+              onBulkApprovalForwarding={approvalTab==='pending'&&canEditProcess(currentUser)?handleBulkApprovalForwarding:undefined}
+              title={APPROVAL_NAVIGATION_TABS.find(tab=>tab.id===approvalTab)!.label}
             />
-          )}
+            </>;
+          })()}
 
           {currentView === 'payments' && (
             <>
