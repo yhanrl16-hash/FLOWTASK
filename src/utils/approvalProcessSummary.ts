@@ -13,7 +13,7 @@ export function registeredProcessFolder(task:Pick<ProcessTask,'customFields'|'cu
  }
  return '';
 }
-export function formatApprovalProcessSummary(task:Pick<ProcessTask,'id'|'category'|'priority'|'clientId'|'clientName'|'quadra'|'lote'|'loteamento'|'enterprise'|'customFields'|'customFieldLabels'|'comments'>,includePriority=true):string{
+export function formatApprovalProcessSummary(task:Pick<ProcessTask,'id'|'category'|'priority'|'clientId'|'clientName'|'quadra'|'lote'|'loteamento'|'enterprise'|'customFields'|'customFieldLabels'|'comments'>,includePriority=true,includeCategory=true):string{
  const priority=task.priority==='normal'?'NORMAL':task.priority==='baixa'?'BAIXA':task.priority==='alta'?'ALTA':task.priority==='urgente'?'URGENTE':'NÃO INFORMADA';
  const fields=[
   task.clientId? 'ID: '+upper(task.clientId):'ID NÃO INFORMADO',
@@ -24,12 +24,13 @@ export function formatApprovalProcessSummary(task:Pick<ProcessTask,'id'|'categor
  ].filter(Boolean);
  const commentPath=('comments' in task ? (task.comments||[]).find(comment=>comment.content.startsWith('Caminho do processo: '))?.content.slice('Caminho do processo: '.length) : '')||'';
  const folder=commentPath||registeredProcessFolder(task);
- return ['PROCESSO DE '+upper(task.category),...(includePriority?['PRIORIDADE '+priority]:[]),fields.join(' - '),'','CAMINHO: '+(folder?upper(folder):'NÃO CADASTRADO')].join('\n');
+ return [...(includeCategory?['PROCESSO DE '+upper(task.category)]:[]),...(includePriority?['PRIORIDADE '+priority]:[]),fields.join(' - '),'','CAMINHO: '+(folder?upper(folder):'NÃO CADASTRADO')].join('\n');
 }
 /**
  * Prioridades agrupadas uma única vez, da maior urgência para a menor.
  * A numeração continua sequencial entre os grupos; a ordem original dos
- * processos dentro de cada prioridade é preservada e IDs duplicados são ignorados.
+ * processos dentro de cada tipo é preservada e IDs duplicados são ignorados.
+ * Os tipos são agrupados dentro de cada prioridade, na ordem da primeira ocorrência.
  */
 const priorityOrder:Priority[]=['urgente','alta','normal','baixa'];
 const priorityHeading:Record<Priority,string>={
@@ -58,8 +59,15 @@ export function generateApprovalProcessesSummary(
  const output=priorityOrder.flatMap(level=>{
   const rows=groups.get(level)||[];
   if(!rows.length)return [];
-  const bodies=rows.map(task=>{
-   return `${++processNumber}. ${formatApprovalProcessSummary(task,false)}`;
+  const types=new Map<string,ProcessTask[]>();
+  for(const task of rows){
+   const type=upper(task.category)||'TIPO NÃO INFORMADO';
+   const list=types.get(type)||[];
+   list.push(task);types.set(type,list);
+  }
+  const bodies=[...types].map(([type,items])=>{
+   const heading=type==='TIPO NÃO INFORMADO'?type:'PROCESSO DE '+type;
+   return heading+'\n\n'+items.map(task=>`${++processNumber}. ${formatApprovalProcessSummary(task,false,false)}`).join('\n\n'+separator+'\n\n');
   });
   return [(options.includePriorityEmoji?priorityEmoji[level]+' ':'')+'PRIORIDADE '+priorityHeading[level]+'\n\n'+bodies.join('\n\n'+separator+'\n\n')];
  });

@@ -25,9 +25,9 @@ const consolidated=generateApprovalProcessesSummary([groupedBase,groupedSecond,g
 assert.ok(consolidated.startsWith('RESUMO DOS PROCESSOS AGUARDANDO APROVAÇÃO\n\n'), 'O título aparece uma só vez antes dos processos');
 assert.equal(consolidated.split('RESUMO DOS PROCESSOS AGUARDANDO APROVAÇÃO').length-1,1,'Não repetir o título para cada processo');
 assert.equal(consolidated.split('PROCESSO DE ').length-1,2,'Um bloco por processo, não por aba/remessa');
-assert.ok(consolidated.includes('1. PROCESSO DE DISTRATO BILATERAL'),'O primeiro processo deve ser numerado');
-assert.ok(consolidated.includes('\n\n'+'.'.repeat(72)+'\n\n2. PROCESSO DE DISTRATO UNILATERAL'),'O segundo processo deve ser numerado após o separador');
-assert.doesNotMatch(consolidated,/3\\. PROCESSO DE/,'Deduplicação deve ocorrer antes da numeração');
+assert.ok(consolidated.includes('PROCESSO DE DISTRATO BILATERAL\n\n1. ID:'),'O primeiro processo deve ser numerado');
+assert.ok(consolidated.includes('\n\n'+'.'.repeat(72)+'\n\nPROCESSO DE DISTRATO UNILATERAL\n\n2. ID NÃO INFORMADO'),'O segundo processo deve ser numerado após o separador');
+assert.doesNotMatch(consolidated,/3\. ID/,'Deduplicação deve ocorrer antes da numeração');
 assert.ok(consolidated.includes('PRIORIDADE ALTA'));
 assert.ok(consolidated.includes('ID NÃO INFORMADO'));
 assert.ok(!consolidated.includes('R$'),'Não mostrar valores');
@@ -38,7 +38,7 @@ assert.match(app,/enableApprovalSummary\s+title="Processos Aguardando Aprovaçã
  'Resumo deve aparecer na aba oficial de aprovação');
 assert.match(app,/tasks=\{getProcessesInNavigationGroup\(tasks,stages,'approvals'\)\}/,
  'Reutilizar a mesma fonte canônica do filtro de navegação');
-assert.ok(list.includes('const summaryAll=enableArchiveSummary?filterArchiveSummaryProcesses(tasks,stages):enableApprovalSummary?tasks.filter(task=>missingApprovalForwardingDateTime(task,stages)):tasks;')&&
+assert.ok(list.includes('const summaryAll=enableArchiveSummary?filterArchiveSummaryProcesses(tasks,stages):enableApprovalSummary?tasks.filter(approvalSummaryEligible):tasks;')&&
  list.includes('generateTextSummary(summaryAll)')&&list.includes(':generateApprovalProcessesSummary(rows,stages,now)'),
  'Gerar resumo de todos os processos com data e hora pendentes, sem limitar aos filtros visuais');
 assert.ok(list.includes('Copiar resumo completo'));
