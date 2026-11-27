@@ -284,19 +284,7 @@ export const CancelamentoAdminTab: React.FC<CancelamentoAdminTabProps> = ({
     return DEFAULT_SISTEMA_S_BLOCKS;
   });
 
-  // Cartório
-  const [hadCartorio, setHadCartorio] = useSessionDraftState<boolean>(userId,draftScope,'hadCartorio',Boolean(initial.hadCartorioNotification));
-  const [cartorioName, setCartorioName] = useSessionDraftState<string>(userId,draftScope,'cartorioName',initial.cartorioName || '');
-  const [cartorioNumber, setCartorioNumber] = useSessionDraftState<string>(userId,draftScope,'cartorioNumber',
-    initial.cartorioNotificationNumber || ''
-  );
-  const [cartorioSentDate, setCartorioSentDate] = useSessionDraftState<string>(userId,draftScope,'cartorioSentDate',initial.cartorioSentDate || '');
-  const [cartorioReturnDate, setCartorioReturnDate] = useSessionDraftState<string>(userId,draftScope,'cartorioReturnDate',
-    initial.cartorioReturnDate || ''
-  );
-  const [cartorioStatus, setCartorioStatus] = useSessionDraftState<string>(userId,draftScope,'cartorioStatus',
-    initial.cartorioStatus || ''
-  );
+  // Manter a base financeira legada no módulo de custas, sem editar metadados da notificação.
   const [cartorioCosts, setCartorioCosts] = useSessionDraftState<number>(userId,draftScope,'cartorioCosts',initial.cartorioCostsAmount || 0);
 
   // IPTU
@@ -487,10 +475,10 @@ export const CancelamentoAdminTab: React.FC<CancelamentoAdminTabProps> = ({
 
   const [activeSubTab, setActiveSubTab] = useSessionDraftState<'conferencia' | 'vistoria_cartorio' | 'iptu_calculos' | 'comentario' | 'todos'>(userId,draftScope,'activeSubTab','vistoria_cartorio');
   // Sessões anteriores podem manter a subaba conferência, agora movida para Revisão.
-  React.useEffect(()=>{if(mode==='admin'&&activeSubTab==='conferencia')setActiveSubTab('vistoria_cartorio');},[mode,activeSubTab,setActiveSubTab]);
+  React.useEffect(()=>{if(mode==='admin'&&(activeSubTab==='conferencia'||(task.category==='Distrato Bilateral'&&activeSubTab==='vistoria_cartorio')))setActiveSubTab(task.category==='Distrato Bilateral'?'iptu_calculos':'vistoria_cartorio');},[mode,activeSubTab,setActiveSubTab,task.category]);
   const openFinancialSource=(tab:FinancialSourceTab,section?:AdminFinancialSection)=>{
     if(tab!=='admin'){onNavigateToSource?.(tab);return;}
-    setActiveSubTab(section||'todos');
+    setActiveSubTab(task.category==='Distrato Bilateral'&&section==='vistoria_cartorio'?'iptu_calculos':section||'todos');
     requestAnimationFrame(()=>document.getElementById('admin-financial-sections-'+task.id)
       ?.scrollIntoView({behavior:'smooth',block:'start'}));
   };
@@ -735,12 +723,6 @@ export const CancelamentoAdminTab: React.FC<CancelamentoAdminTabProps> = ({
       // da Revisão retido em sessão (possivelmente de outra etapa).
       conferenceData:task.adminCancellationData?.conferenceData,
       sistemaSBlocks: blocks,
-      hadCartorioNotification: hadCartorio,
-      cartorioName,
-      cartorioNotificationNumber: cartorioNumber,
-      cartorioSentDate,
-      cartorioReturnDate,
-      cartorioStatus,
       cartorioCostsAmount: cartorioCosts,
       iptuCostsAmount: iptuCosts,
       iptuBaseValue: iptuBase,
@@ -806,10 +788,10 @@ export const CancelamentoAdminTab: React.FC<CancelamentoAdminTabProps> = ({
             </div>
             <h3 className="text-lg font-bold text-white flex items-center gap-2">
               {mode==='review'?<ListChecks className="w-5 h-5 text-amber-400"/>:<Camera className="w-5 h-5 text-amber-400" />}
-              {mode==='review'?'Roteiro de Conferência Obrigatória do Processo':'Notificação via Cartório e Custas Administrativas'}
+              {mode==='review'?'Roteiro de Conferência Obrigatória do Processo':'Vistoria e Custas Administrativas'}
             </h3>
             <p className="text-xs text-slate-300 mt-1 max-w-2xl">
-              {mode==='review'?'Conferência dos documentos, regras e bloqueios. O salvamento desta aba não altera lançamentos financeiros.':'Controle rigoroso do prazo limite de 30 dias para foto de vistoria, certidão cartorária de notificação e cálculo proporcional de IPTU com taxa administrativa.'}
+              {mode==='review'?'Conferência dos documentos, regras e bloqueios. O salvamento desta aba não altera lançamentos financeiros.':'Controle do prazo de 30 dias da foto de vistoria, custas administrativas e cálculo proporcional de IPTU com taxa administrativa.'}
             </p>
           </div>
 
@@ -838,7 +820,7 @@ export const CancelamentoAdminTab: React.FC<CancelamentoAdminTabProps> = ({
       {/* Barra de Navegação de Módulos da Aba Administrativa */}
       <div id={'admin-financial-sections-'+task.id} className="scroll-mt-20 bg-white rounded-xl border border-slate-200 p-2 shadow-xs flex flex-wrap items-center justify-between gap-2">
         {mode==='admin'&&<div role="tablist" aria-label="Seções do cancelamento administrativo" className="ft-admin-subtabs flex flex-wrap items-center gap-1.5">
-          <button
+          {task.category!=='Distrato Bilateral'&&<button
             type="button"
             role="tab"
             aria-selected={activeSubTab === 'vistoria_cartorio'}
@@ -850,7 +832,7 @@ export const CancelamentoAdminTab: React.FC<CancelamentoAdminTabProps> = ({
             }`}
           >
             <Camera className="w-4 h-4" />
-            <span>{task.category === 'Distrato Bilateral' ? 'Cartório' : 'Vistoria & Cartório'}</span>
+            <span>Vistoria</span>
             {inspectionDeadlineApplies(task,stages)?(validation.isExpired ? (
               <span className="text-[10px] px-1.5 py-0.5 rounded-full font-bold bg-rose-500 text-white">
                 Vencida ({validation.daysSincePhoto}d)
@@ -860,7 +842,7 @@ export const CancelamentoAdminTab: React.FC<CancelamentoAdminTabProps> = ({
                 OK (30d)
               </span>
             )):(<span className="text-xs text-slate-600">Sem contagem de prazo — processo concluído</span>)}
-          </button>
+          </button>}
 
           <button
             type="button"
@@ -1521,9 +1503,9 @@ export const CancelamentoAdminTab: React.FC<CancelamentoAdminTabProps> = ({
       )}
 
       {/* ======================================================== */}
-      {/* MÓDULOS DE VISTORIA & CARTÓRIO (30 DIAS) */}
+      {/* MÓDULO DE VISTORIA (30 DIAS) */}
       {/* ======================================================== */}
-      {mode==='admin'&&(activeSubTab === 'vistoria_cartorio' || activeSubTab === 'todos') && (
+      {mode==='admin'&&task.category!=='Distrato Bilateral'&&(activeSubTab === 'vistoria_cartorio' || activeSubTab === 'todos') && (
         <div className="space-y-6">
           {task.category !== 'Distrato Bilateral' && (<>
           {/* ALERTA CRÍTICO: VALIDAÇÃO DA DATA DE VISTORIA */}
@@ -1660,135 +1642,7 @@ export const CancelamentoAdminTab: React.FC<CancelamentoAdminTabProps> = ({
           </div>
 
           </>)}
-          {/* Seção 2: Notificação via Cartório */}
-          <div className="bg-white rounded-xl border border-slate-200 p-5 shadow-xs space-y-4">
-            <div className="flex items-center justify-between border-b border-slate-100 pb-2">
-              <h4 className="text-sm font-bold text-slate-800 flex items-center gap-2">
-                <FileCheck className="w-4 h-4 text-indigo-600" />
-                Notificação via Cartório (Interpelação Cartorária)
-              </h4>
-              <div className="flex items-center gap-2">
-                <label className="text-xs font-semibold text-slate-700">
-                  Notificação Cartorária?
-                </label>
-                <button
-                  type="button"
-                  onClick={() => {if(canEdit)setHadCartorio(!hadCartorio);}}
-                   disabled={!canEdit}
-                   aria-pressed={hadCartorio}
-                   aria-label="Notificação cartorária realizada"
-                  className={`relative inline-flex h-6 w-11 items-center rounded-full transition-colors ${
-                    hadCartorio ? 'bg-indigo-600' : 'bg-slate-300'
-                  }`}
-                >
-                  <span
-                    className={`inline-block h-4 w-4 transform rounded-full bg-white transition-transform ${
-                      hadCartorio ? 'translate-x-6' : 'translate-x-1'
-                    }`}
-                  />
-                </button>
-                <span className="text-xs font-bold text-slate-700 ml-1">
-                  {hadCartorio ? 'SIM' : 'NÃO'}
-                </span>
-              </div>
-            </div>
 
-            {hadCartorio ? (
-              <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-                <div>
-                  <label className="block text-xs font-semibold text-slate-700 mb-1">
-                    Nome do Cartório / Comarca
-                  </label>
-                  <input
-                    type="text"
-                    value={cartorioName}
-                    onChange={(e) => setCartorioName(e.target.value)}
-                    placeholder="Ex: 1º Ofício de Registro de Títulos"
-                    className="w-full px-3 py-2 text-xs border border-slate-300 rounded-lg"
-                  />
-                </div>
-
-                <div>
-                  <label className="block text-xs font-semibold text-slate-700 mb-1">
-                    Nº Notificação / Prenotação
-                  </label>
-                  <input
-                    type="text"
-                    value={cartorioNumber}
-                    onChange={(e) => setCartorioNumber(e.target.value)}
-                    placeholder="Ex: NOT-2026/8940"
-                    className="w-full px-3 py-2 text-xs border border-slate-300 rounded-lg"
-                  />
-                </div>
-
-                <div>
-                  <label className="block text-xs font-semibold text-slate-700 mb-1">
-                    Custas de Cartório (R$)
-                  </label>
-                  <input
-                    type="number"
-                    step="0.01"
-                    min="0"
-                    value={cartorioCosts}
-                    onChange={(e) => setCartorioCosts(parseFloat(e.target.value) || 0)}
-                    className="w-full px-3 py-2 text-xs border border-slate-300 rounded-lg font-semibold"
-                  />
-                </div>
-
-                <div>
-                  <label className="block text-xs font-semibold text-slate-700 mb-1">
-                    Data de Envio ao Cartório
-                  </label>
-                  <input
-                    type="date"
-                    value={cartorioSentDate}
-                    onChange={(e) => setCartorioSentDate(e.target.value)}
-                    className="w-full px-3 py-2 text-xs border border-slate-300 rounded-lg"
-                  />
-                </div>
-
-                <div>
-                  <label className="block text-xs font-semibold text-slate-700 mb-1">
-                    Data de Retorno / Certidão (opcional)
-                  </label>
-                  <input
-                    type="date"
-                    value={cartorioReturnDate}
-                    onChange={(e) => setCartorioReturnDate(e.target.value)}
-                    className="w-full px-3 py-2 text-xs border border-slate-300 rounded-lg"
-                  />
-                </div>
-
-                <div>
-                  <label className="block text-xs font-semibold text-slate-700 mb-1">
-                    Status da Notificação (opcional)
-                  </label>
-                  <SearchableSelect
-                    value={cartorioStatus}
-                    onChange={(e) => setCartorioStatus(e.target.value)}
-                    className="w-full px-3 py-2 text-xs border border-slate-300 rounded-lg bg-white font-medium"
-                  >
-                    <option value="">Não informado</option>
-                    <option value="Notificado e constituído em mora">
-                      Notificado e constituído em mora
-                    </option>
-                    <option value="Notificado com Sucesso">Notificado com Sucesso</option>
-                    <option value="Aguardando Cumprimento">Aguardando Cumprimento</option>
-                    <option value="Devolvido sem Cumprimento (Não Localizado)">
-                      Devolvido sem Cumprimento (Não Localizado)
-                    </option>
-                    <option value="Edital de Notificação Publicado">
-                      Edital de Notificação Publicado
-                    </option>
-                  </SearchableSelect>
-                </div>
-              </div>
-            ) : (
-              <p className="text-xs text-slate-400 py-1">
-                Cancelamento administrativo sem exigência de notificação cartorária prévia.
-              </p>
-            )}
-          </div>
         </div>
       )}
 
@@ -1890,7 +1744,15 @@ export const CancelamentoAdminTab: React.FC<CancelamentoAdminTabProps> = ({
             </div>
           </div>
 
-          <AdditionalRevenueFields saleDate={saleDate} title="Notificação via cartório e demais custas (exceto IPTU)" costsOnly category={task.category} base={cartorioCosts} items={costRevenueItems} onChange={setCostRevenueItems} disabled={!canEdit} onAddIptuType={type=>setIptuRevenueItems(current=>[...current,{
+          {(initial.cartorioCostsAmount>0||cartorioCosts>0)&&<div className="rounded-xl border border-slate-200 bg-white p-4 space-y-2">
+            <label className="block text-xs font-semibold text-slate-700">Custas de cartório — valor avulso anterior (R$)
+              <input type="number" min="0" step="0.01" value={cartorioCosts} disabled={!canEdit}
+                onChange={e=>setCartorioCosts(Math.max(0,Number(e.target.value)||0))}
+                className="mt-1 block w-full max-w-xs rounded-lg border border-slate-300 px-3 py-2 text-sm"/>
+            </label>
+            <p className="text-xs text-slate-500">Valor já registrado na base financeira. Não lance a mesma custa novamente na lista abaixo.</p>
+          </div>}
+          <AdditionalRevenueFields saleDate={saleDate} title="Custas administrativas e de cartório (exceto IPTU)" costsOnly category={task.category} base={cartorioCosts} items={costRevenueItems} onChange={setCostRevenueItems} disabled={!canEdit} onAddIptuType={type=>setIptuRevenueItems(current=>[...current,{
  id:crypto.randomUUID(),costTypeId:type.id,description:type.label,
  calculationMode:type.calculationMode,useCalculationDate:false,period:'',amount:0
 }])} />
@@ -2301,12 +2163,6 @@ export const CancelamentoAdminTab: React.FC<CancelamentoAdminTabProps> = ({
         :'em_conferencia',
                 },
                 sistemaSBlocks: blocks,
-                hadCartorioNotification: hadCartorio,
-                cartorioName,
-                cartorioNotificationNumber: cartorioNumber,
-                cartorioSentDate,
-                cartorioReturnDate,
-                cartorioStatus,
                 cartorioCostsAmount: cartorioCosts,
                 iptuCostsAmount: iptuCosts,
                 iptuBaseValue: iptuBase,

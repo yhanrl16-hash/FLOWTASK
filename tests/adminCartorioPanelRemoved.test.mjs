@@ -1,0 +1,11 @@
+import assert from 'node:assert/strict';
+import {readFileSync} from 'node:fs';
+const form=readFileSync('src/components/CancelamentoAdminTab.tsx','utf8');
+for(const retired of ['Notificação via Cartório (Interpelação Cartorária)','Nome do Cartório / Comarca','Nº Notificação / Prenotação','Data de Envio ao Cartório','Status da Notificação (opcional)','setHadCartorio','setCartorioStatus','hadCartorioNotification: hadCartorio'])assert.ok(!form.includes(retired),'Controle aposentado: '+retired);
+assert.match(form,/const data: AdministrativeCancellationData = \{\s*\.\.\.initial,/);
+assert.match(form,/cartorioCostsAmount: cartorioCosts,/);
+assert.match(form,/base=\{cartorioCosts\} items=\{costRevenueItems\}/);
+assert.match(form,/Custas de cartório — valor avulso anterior/);
+assert.match(form,/task.category==='Distrato Bilateral'\?'iptu_calculos':'vistoria_cartorio'/);
+assert.match(form,/Notificação extrajudicial \(quando aplicável\)/);
+console.log('Painel cartorário removido; custos, metadados salvos e Revisão preservados.');
