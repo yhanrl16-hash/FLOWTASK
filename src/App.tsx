@@ -1859,6 +1859,8 @@ export function App() {
           {currentView === 'all_tasks' && (
             <ProcessListView
               enableDuplicateReview
+              enableProcessSpreadsheet
+              processSpreadsheetReady={sharedReady&&sharedStagesReady&&!sharedError&&!sharedStagesError&&processSyncPending===0}
               onBulkStageAdvance={authorizeProcessAction(currentUser,'approve')?handleBulkStageAdvance:undefined}
               onCorrectCompanyWork={currentUser.role==='Administrador'?async rows=>{
                 if(!sharedReady||sharedError||processSyncPending>0)throw Error('Aguarde a confirmação da base compartilhada e das gravações pendentes.');

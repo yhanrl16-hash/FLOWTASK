@@ -41,6 +41,7 @@ import { isTaskSlaExempt, isStageAfterApproval, calculateProcessSLA, formatDurat
 import { validateInspectionPhotoDate, formatBRL } from '../utils/processCalculations';
 import { exportProcessFullPDF } from '../utils/processPdfExport';
 import {exportArchiveReportPdf,type ArchiveReportScope} from '../utils/archiveReport';
+import {exportAllProcessesSpreadsheet} from '../utils/processSpreadsheet';
 
 const TABLE_COLS=[{"id":"process","label":"Processo","width":200},{"id":"task","label":"Tarefa","width":370},{"id":"client","label":"Cliente","width":280},{"id":"enterprise","label":"Unidade / Empreendimento","width":320},{"id":"stage","label":"Etapa","width":220},{"id":"assignee","label":"Responsável","width":230},{"id":"start","label":"Início Etapa","width":170},{"id":"deadline","label":"Prazo SLA","width":170},{"id":"timer","label":"Timer 48h","width":160},{"id":"status","label":"Status","width":180},{"id":"priority","label":"Prioridade","width":150},{"id":"actions","label":"Ações","width":125}] as const;
 type TableColId=(typeof TABLE_COLS)[number]['id'];
@@ -87,6 +88,9 @@ interface ProcessListViewProps {
   enableArchiveSummary?: boolean;
   /** Ativado somente em Todos os Processos. */
   enableDuplicateReview?: boolean;
+  /** Exportação do snapshot autorizado integral; exclusiva de Todos os Processos. */
+  enableProcessSpreadsheet?: boolean;
+  processSpreadsheetReady?: boolean;
 }
 
 export const ProcessListView: React.FC<ProcessListViewProps> = ({
@@ -115,7 +119,18 @@ export const ProcessListView: React.FC<ProcessListViewProps> = ({
   enableApprovalSummary=false,
   enableArchiveSummary=false,
   enableDuplicateReview=false,
+  enableProcessSpreadsheet=false,
+  processSpreadsheetReady=false,
 }) => {
+  const [spreadsheetStatus,setSpreadsheetStatus]=useState('');
+  const exportSpreadsheet=()=>{
+    if(!enableProcessSpreadsheet||!processSpreadsheetReady||!tasks.length)return;
+    if(!window.confirm('Exportar todos os processos cadastrados, inclusive arquivados, independentemente dos filtros? O arquivo contém dados pessoais. Mantenha-o protegido e compartilhe somente com pessoas autorizadas.'))return;
+    try{
+      const result=exportAllProcessesSpreadsheet(tasks,stages,now);
+      setSpreadsheetStatus(result.count+' processo(s) exportado(s). Se o download não iniciar, use o link na Central de Notificações. Importe as colunas de identificação como texto no Excel para preservar zeros à esquerda.');
+    }catch(error){setSpreadsheetStatus('Não foi possível gerar a planilha: '+(error instanceof Error?error.message:String(error)));}
+  };
   const [identityBusy,setIdentityBusy]=useState(false),[identityMessage,setIdentityMessage]=useState('');
   const [settingsOpen,setSettingsOpen]=useState(false);
   const [namePreviewOpen,setNamePreviewOpen]=useState(false);
@@ -485,7 +500,12 @@ export const ProcessListView: React.FC<ProcessListViewProps> = ({
           </p>
         </div>
 
-        <div className="flex items-center gap-2 self-end sm:self-auto">
+        <div className="flex flex-wrap items-center gap-2 self-end sm:self-auto">
+          {enableProcessSpreadsheet&&<button type="button" disabled={!processSpreadsheetReady||tasks.length===0} onClick={exportSpreadsheet}
+            title={processSpreadsheetReady?"Exportar todos os processos, inclusive arquivados, em CSV compatível com Excel":"Aguarde a confirmação dos processos e etapas pelo servidor"}
+            className="inline-flex items-center gap-2 rounded-lg bg-emerald-700 px-3.5 py-2 text-xs font-bold text-white hover:bg-emerald-600 disabled:opacity-50 disabled:cursor-not-allowed">
+            <FileSpreadsheet className="h-4 w-4"/> Exportar planilha de todos ({tasks.length})
+          </button>}
           {enableDuplicateReview&&<button type="button" aria-label="Configurações dos processos" title="Configurações dos processos"
             aria-expanded={settingsOpen} aria-controls="process-list-settings-panel"
             onClick={()=>setSettingsOpen(value=>!value)}
@@ -534,6 +554,7 @@ export const ProcessListView: React.FC<ProcessListViewProps> = ({
         </div>
       </div>
 
+      {enableProcessSpreadsheet&&<div className="text-xs text-slate-500" aria-live="polite">CSV compatível com Excel · Todos os processos, inclusive arquivados, sem aplicar filtros · Datas e horas de Brasília (Tocantins). {!processSpreadsheetReady&&"Aguardando confirmação da base compartilhada."}{spreadsheetStatus&&<p role="status" className="mt-1 font-semibold text-slate-700">{spreadsheetStatus}</p>}</div>}
       {enableDuplicateReview&&settingsOpen&&<section className="rounded-xl border border-indigo-300 bg-white p-4 text-slate-950" aria-label="Configurações da aba Todos os Processos">
         {settingsOpen&&<div><h2 className="text-sm font-bold">Configurações dos processos</h2>
           <p className="text-xs text-slate-700">Organização da lista e padronização dos nomes sem alterar o número dos processos.</p></div>}
