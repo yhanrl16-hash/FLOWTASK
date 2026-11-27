@@ -1,6 +1,6 @@
 import {matchesLegacyIllustrativeDistrato} from '../utils/legacyIllustrativeDistrato';
 import React, { useState } from 'react';
-import {distratoIptuSync} from '../utils/canonicalDistratoAllocation';
+import {distratoIptuSync,distratoCostsSync} from '../utils/canonicalDistratoAllocation';
 import {calculateMoneyExpression} from '../utils/moneyFieldTools';
 import {parseBRL} from '../utils/commentInstallments';
 
@@ -95,7 +95,10 @@ export const DistratoScreenTab: React.FC<DistratoScreenTabProps> = ({
   const sync=distratoIptuSync(task,iptuDraft);
   const outstandingIptu=linkedIptu?sync.amount:iptuDraft.outstandingIptuAmount??0;
   const setOutstandingIptu=(value:number)=>setIptuDraft({outstandingIptuAmount:value,outstandingIptuSource:'manual'});
-  const [outstandingSaleCosts, setOutstandingSaleCosts] = useState<number>(initial.outstandingSaleCostsAmount ?? 0);
+  const [costsDraft,setCostsDraft]=useState<Partial<DistratoScreenData>>({outstandingSaleCostsAmount:initial.outstandingSaleCostsAmount,outstandingSaleCostsSource:task.distratoData?.outstandingSaleCostsSource});
+  const costSync=distratoCostsSync(task,costsDraft);
+  const outstandingSaleCosts=linkedIptu?costSync.amount:costsDraft.outstandingSaleCostsAmount??0;
+  const setOutstandingSaleCosts=(value:number)=>setCostsDraft({outstandingSaleCostsAmount:value,outstandingSaleCostsSource:'manual'});
   const [notes, setNotes] = useState<string>(initial.distratoNotes || '');
   const [savedSuccess, setSavedSuccess] = useState(false);
   const [retentionCalculatorOpen,setRetentionCalculatorOpen]=useState(false);
@@ -136,6 +139,7 @@ export const DistratoScreenTab: React.FC<DistratoScreenTabProps> = ({
       outstandingIptuAmount: outstandingIptu,
       ...(linkedIptu&&sync.source?{outstandingIptuSource:sync.source}:{}),
       outstandingSaleCostsAmount: outstandingSaleCosts,
+      ...(linkedIptu&&costSync.source?{outstandingSaleCostsSource:costSync.source}:{}),
       outstandingDebtAmount: totals.outstandingDebtAmount,
       balanceDueAmount: totals.balanceDueAmount,
       calculatedRetentionAmount: totals.calculatedRetentionAmount,
@@ -447,7 +451,11 @@ export const DistratoScreenTab: React.FC<DistratoScreenTabProps> = ({
               {linkedIptu&&canEdit&&sync.source==='manual'&&<button type="button" className="mt-1 text-xs underline" onClick={()=>setIptuDraft({})}>Usar cálculo de IPTU</button>}
             </label>
             <label id={'distrato-costs-'+task.id} tabIndex={-1} className="scroll-mt-24 text-xs font-semibold text-slate-700">Custas da venda em aberto (R$)
-              <DistratoMoneyField label="Custas da venda em aberto" value={outstandingSaleCosts} onChange={setOutstandingSaleCosts} disabled={!canEdit}/> 
+              <DistratoMoneyField label="Custas da venda em aberto" value={outstandingSaleCosts} onChange={setOutstandingSaleCosts} disabled={!canEdit}/>
+              {linkedIptu&&costSync.source==='calculated'&&<span className="block text-xs">Preenchido pela soma das custas registradas em Cancelamento ADM.</span>}
+              {linkedIptu&&costSync.items.length>0&&<span className="block text-xs font-normal mt-1">{costSync.items.map(item=><span key={item.label} className="block">{item.label}: {formatBRL(item.amount)}</span>)}</span>}
+              {linkedIptu&&costSync.difference>0&&<span role="alert" className="block text-xs font-bold text-amber-600">Divergência de custas: ADM {formatBRL(costSync.calculated!)} · distrato {formatBRL(outstandingSaleCosts)} · diferença {formatBRL(costSync.difference)}.</span>}
+              {linkedIptu&&canEdit&&costSync.source==='manual'&&costSync.calculated!==undefined&&<button type="button" className="mt-1 text-xs underline" onClick={()=>setCostsDraft({outstandingSaleCostsSource:'calculated'})}>Usar soma das custas do Cancelamento ADM</button>}
             </label>
           </div>
           <div id={'distrato-balance-'+task.id} tabIndex={-1} className="scroll-mt-24 bg-slate-50 rounded-lg p-3 border border-slate-200 text-xs space-y-1.5">

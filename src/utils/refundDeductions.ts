@@ -2,7 +2,7 @@ import {isOutsideClientResponsibility} from './revenueResponsibility';
 import {activeImportedFinancials} from './importedFinancials';
 import {resolveMaintenanceFinancialAllocation} from './maintenanceAdminSynchronization';
 import {canonicalDistratoAllocation} from './canonicalDistratoAllocation';
-import { additionalRevenueTotal,administrativeChargeSummary } from './administrativeCharges';
+import { additionalRevenueTotal,administrativeChargeSummary,administrativeCostItems } from './administrativeCharges';
 import {allowedCostItems} from '../services/formCatalog';
 import type { RefundDeduction, AdditionalRevenue, AdministrativeCancellationData, DistratoScreenData, SettlementAgreementData, ProcessCategory, InstallmentMaintenanceData } from '../types';
 const cents=(value=0)=>Math.round(Math.max(0,Number.isFinite(value)?value:0)*100);
@@ -24,7 +24,7 @@ export function getAdministrativeRefund(task: {category?:ProcessCategory;agreeme
   const admin={...raw,costRevenueItems:task.category?allowedCostItems(raw.costRevenueItems||[],task.category):raw.costRevenueItems||[],iptuRevenueItems:task.category?allowedCostItems(raw.iptuRevenueItems||[],task.category):raw.iptuRevenueItems||[]};
   const base = admin.refundBaseAmount ?? (task.category==='Acordo Jurídico' ? task.agreementData?.netAmountToReceive : undefined) ?? task.distratoData?.totalToReceive ?? Math.max(0, (admin.provisionedAmount || 0) - (admin.retainedAmount || 0));
   const fiscal=administrativeChargeSummary(admin);
-  const chargeItems=[{label:'IPTU calculado com taxa administrativa',amount:fiscal.iptuAmount},{label:'Custas de cartório e demais custas',amount:fiscal.costsAmount},{label:'Custas de IPTU',amount:admin.iptuCostsAmount||0},{label:'Taxa de lixo',amount:admin.wasteFeeProportionalAmount||0},{label:'Taxa de vistoria',amount:task.category==='Distrato Bilateral'?0:admin.inspectionCost||0}].map(item=>({...item,amount:cents(item.amount)/100})).filter(item=>item.amount>0);
+  const chargeItems=[{label:'IPTU calculado com taxa administrativa',amount:cents(fiscal.iptuAmount)/100},...administrativeCostItems(admin,task.category)].filter(item=>item.amount>0);
   const grossCents=chargeItems.reduce((sum,item)=>sum+cents(item.amount),0);
   // A base vinda do distrato/acordo já pode conter débitos: abatemos apenas o complemento.
   const fromDistrato=task.category!=='Acordo Jurídico'&&task.distratoData?.totalToReceive!==undefined&&(admin.refundBaseAmount===undefined||cents(base)===cents(task.distratoData.totalToReceive));

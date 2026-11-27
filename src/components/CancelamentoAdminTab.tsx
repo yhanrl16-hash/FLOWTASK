@@ -9,7 +9,7 @@ import {configuredIptuAdminRate} from '../services/advancedSettings';
 import {normalizeSaleDate} from '../utils/revenueResponsibility';
 import {RefundAllocation} from './RefundAllocation';
 import {resolveMaintenanceFinancialAllocation,withoutStaleMaintenanceAllocation} from '../utils/maintenanceAdminSynchronization';
-import {canonicalDistratoAllocation,alignPaymentsWithDistrato} from '../utils/canonicalDistratoAllocation';
+import {canonicalDistratoAllocation,alignPaymentsWithDistrato,withLinkedDistratoCosts} from '../utils/canonicalDistratoAllocation';
 import {FinancialSummary} from './FinancialSummary';
 import type {FinancialSourceTab,AdminFinancialSection} from '../utils/financialSourceNavigation';
 import {legacyProvisionedPayment,resolvePaymentAllocations} from '../utils/paymentAllocations';
@@ -552,6 +552,7 @@ export const CancelamentoAdminTab: React.FC<CancelamentoAdminTabProps> = ({
 
   const financialSummarySource:FinancialSummarySource={...task,adminCancellationData:{...initial,iptuOriginalPeriodAmount,iptuOriginalPeriodAsOf,saleDate,calculationDate,iptuBaseValue:iptuBase,iptuAdminRate:iptuRate,iptuYearDivisor:iptuDivisor,iptuStartDate,iptuRevenueItems:allowedCostItems(iptuRevenueItems,task.category),costRevenueItems:allowedCostItems(costRevenueItems,task.category),additionalRevenues,cartorioCostsAmount:cartorioCosts,iptuCostsAmount:iptuCosts,iptuPendingAmount:iptuCalc.totalPendingAmount,legacyIptuConfirmed,inspectionCost:task.category==='Distrato Bilateral'?0:inspectionCost,wasteFeeProportionalAmount:wasteFeeProportional,refundBaseAmount,refundDeductions,refundFinalDueDate,refundInstallmentsCount,refundInstallmentAmount,refundFirstDueDate}};
 
+  if(mode==='admin'&&financialSummarySource.distratoData)financialSummarySource.distratoData=withLinkedDistratoCosts(financialSummarySource,financialSummarySource.distratoData);
   const canonicalDistrato=canonicalDistratoAllocation(financialSummarySource);
   const maintenanceLinked=canonicalDistrato?undefined:resolveMaintenanceFinancialAllocation(financialSummarySource);
   const refundBalance=getAdministrativeRefund(financialSummarySource);

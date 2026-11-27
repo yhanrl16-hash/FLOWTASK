@@ -484,6 +484,30 @@
       ],
       "relatedPRs": [],
       "safety": "Preservar dados salvos, rascunhos originais, autenticação e regras financeiras. Não presumir que erro minificado foi integralmente resolvido sem teste da versão publicada."
+    },
+    {
+      "id": "LOGIC-037",
+      "domain": "sincronização de custas",
+      "status": "correcao_proposta",
+      "symptom": "Custas registradas em Cancelamento ADM não preenchem automaticamente Custas da venda em aberto na Tela de Distrato.",
+      "rootCause": "Somente IPTU possuía vínculo de origem; custas eram estado manual independente da soma da segunda parcela.",
+      "expected": "Reutilizar soma canônica das custas, atualizar saldo e planejamento uma vez, preservar divergências manuais com aviso e excluir duplicação de IPTU.",
+      "sources": [
+        "src/types/index.ts",
+        "src/utils/administrativeCharges.ts",
+        "src/utils/refundDeductions.ts",
+        "src/utils/canonicalDistratoAllocation.ts",
+        "src/components/DistratoScreenTab.tsx",
+        "src/components/CancelamentoAdminTab.tsx",
+        "src/services/sharedProcesses.ts",
+        "src/utils/simulationValueSources.ts"
+      ],
+      "tests": [
+        "tests/distratoCostsSync.test.ts",
+        "tests/canonicalDistratoAllocation.test.tsx"
+      ],
+      "relatedPRs": [],
+      "safety": "Não apagar lançamentos reais nem CSV, não substituir divergência manual sem escolha, manter exclusão bilateral de vistoria e regras de receitas avulsas."
     }
   ]
 }

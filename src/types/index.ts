@@ -303,6 +303,7 @@ export interface DistratoScreenData {
   outstandingIptuAmount?: number;
   outstandingIptuSource?: 'manual' | 'calculated';
   outstandingSaleCostsAmount?: number;
+  outstandingSaleCostsSource?: 'manual' | 'calculated';
   outstandingDebtAmount?: number;
   balanceDueAmount?: number;
   distratoNotes?: string;

@@ -1,7 +1,7 @@
 import {calculateDistratoTotals} from './processCalculations';
 import {resolvePaymentAllocations,updatePaymentAllocation} from './paymentAllocations';
-import type {ProcessTask,DistratoScreenData} from '../types';
-import {administrativeChargeSummary} from './administrativeCharges';
+import type {ProcessTask,DistratoScreenData,AdministrativeCancellationData} from '../types';
+import {administrativeChargeSummary,administrativeCostItems,additionalRevenueTotal} from './administrativeCharges';
 import {allowedCostItems} from '../services/formCatalog';
 import type {PaymentAllocations} from './paymentAllocations';
 
@@ -22,6 +22,38 @@ export function distratoIptuSync(task: Pick<ProcessTask,'category'|'adminCancell
  return {amount,source,calculated,difference};
 }
 
+type LinkedChargesSource={category?:ProcessTask['category'];adminCancellationData?:Partial<AdministrativeCancellationData>};
+/** Soma da segunda parcela; sem usar previsão, CSV agregado ou saldo do próprio Distrato. */
+export function distratoCostsSync(task:LinkedChargesSource,data?:Partial<DistratoScreenData>){
+ const admin=task.adminCancellationData;
+ const linked=task.category==='Distrato Unilateral'||task.category==='Distrato Bilateral';
+ const items=linked&&admin?administrativeCostItems({...admin,costRevenueItems:allowedCostItems(admin.costRevenueItems||[],task.category!)},task.category):[];
+ const total=items.reduce((sum,item)=>sum+cents(item.amount),0)/100;
+ const calculated=total>0||data?.outstandingSaleCostsSource==='calculated'&&linked?total:undefined;
+ const stored=data?.outstandingSaleCostsAmount??0;
+ // Preservar valores manuais/legados positivos. Um legado igual ao total pode
+ // adotar o vínculo sem mudar o valor; divergências requerem escolha explícita.
+ const manual=data?.outstandingSaleCostsSource==='manual'||(data?.outstandingSaleCostsSource!=='calculated'&&stored>0&&(calculated===undefined||cents(stored)!==cents(calculated)));
+ const source=manual?'manual' as const:calculated!==undefined?'calculated' as const:undefined;
+ const amount=manual?stored:calculated??stored;
+ return {amount,source,calculated,difference:manual&&calculated!==undefined?Math.abs(cents(stored)-cents(calculated))/100:0,items};
+}
+
+/** Aplicar somente a fonte vinculada, mantendo os insumos originais e a fórmula oficial. */
+export function withLinkedDistratoCosts<T extends Partial<DistratoScreenData>>(task:LinkedChargesSource,data:T):T{
+ const sync=distratoCostsSync(task,data);
+ if(sync.source!=='calculated')return data;
+ if(data.outstandingSaleCostsSource==='calculated'&&data.outstandingSaleCostsAmount===sync.amount)return data;
+ const next={...data,outstandingSaleCostsAmount:sync.amount,outstandingSaleCostsSource:'calculated' as const};
+ // Não fabricar composição financeira ausente nem fechar uma base divergente.
+ if(!finiteNonnegative(data.totalPaidAmount)||!finiteNonnegative(data.calculatedRetentionAmount)||!finiteNonnegative(data.totalToReceive))return next;
+ const previous=calculateDistratoTotals(data);
+ if(cents(previous.totalPaidAmount)!==cents(data.totalPaidAmount)||cents(previous.calculatedRetentionAmount)!==cents(data.calculatedRetentionAmount)||
+  (cents(previous.totalToReceive)!==cents(data.totalToReceive)&&cents(data.totalPaidAmount)-cents(data.calculatedRetentionAmount)!==cents(data.totalToReceive)))return data;
+ const totals=calculateDistratoTotals(next);
+ return {...next,totalToReceive:totals.totalToReceive,outstandingDebtAmount:totals.outstandingDebtAmount,balanceDueAmount:totals.balanceDueAmount};
+}
+
 export type CanonicalDistratoAllocation={
  base:number;
  iptu:number;
@@ -35,7 +67,7 @@ export type CanonicalDistratoAllocation={
  * Não calcula IPTU de períodos, não certifica dívida nem usa o CSV legado.
  */
 export function canonicalDistratoAllocation(
- source:{category?:ProcessTask['category'];distratoData?:Partial<DistratoScreenData>}
+ source:LinkedChargesSource&{distratoData?:Partial<DistratoScreenData>}
 ):CanonicalDistratoAllocation|undefined{
  if(source.category!=='Distrato Unilateral'&&source.category!=='Distrato Bilateral')return undefined;
  const d=source.distratoData;
@@ -54,7 +86,12 @@ export function canonicalDistratoAllocation(
   // posteriores do Cancelamento ADM continuam participando do cálculo.
   // A existência de um saldo fechado em zero encargos não pode apagar
   // custas cadastradas na área administrativa ou na Simulação.
-  if(iptu===0&&costs===0)return undefined;
+  if(iptu===0&&costs===0){
+   const admin=source.adminCancellationData;
+   // Zero vinculado é válido após a remoção das custas, mas não pode ocultar
+   // IPTU ou outros descontos administrativos ainda existentes.
+   if(d.outstandingSaleCostsSource!=='calculated'||!admin||administrativeChargeSummary(admin).iptuAmount>0||administrativeCostItems({...admin,costRevenueItems:allowedCostItems(admin.costRevenueItems||[],source.category!)},source.category).length||additionalRevenueTotal(admin.additionalRevenues,true,admin.saleDate)>0||(admin.refundDeductions||[]).some(item=>!item.includedInCharges&&item.amount>0))return undefined;
+  }
   const final=base-iptu-costs;
   if(base<0||final<0)return undefined;
   // Não aceitar divergências arbitrárias nem fórmulas personalizadas que
@@ -105,6 +142,7 @@ export function synchronizeDistratoToAdministrative(
   const totals=calculateDistratoTotals(data);
   distratoData={...data,totalToReceive:totals.totalToReceive,outstandingDebtAmount:totals.outstandingDebtAmount,balanceDueAmount:totals.balanceDueAmount};
  }
+ distratoData=withLinkedDistratoCosts(task,distratoData);
  const updated={...task,distratoData};
  const split=canonicalDistratoAllocation(updated);
  if(!split)return updated;
