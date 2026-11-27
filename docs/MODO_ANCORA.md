@@ -448,3 +448,7 @@ Renomear a navegação Aguardando Aprovação para Aprovação, preservando a ro
 
 ## ADMIN-REMOVE-CARTORIO-PANEL — retirada do painel de notificação cartorária (27/11/2026)
 Remover da interface Cancelamento ADM o painel Notificação via Cartório (Interpelação Cartorária), seus controles de status, nome, número e datas. Preservar metadados já gravados via spread da fonte administrativa canônica, sem reescrevê-los com rascunhos ocultos, excluir dados, criar notificações ou modificar a Revisão extrajudicial. Custas de cartório já cadastradas permanecem na mesma rubrica e no cálculo; valor avulso legado ajustável no módulo de custas, novos lançamentos na lista existente, sem duplicação. Subguia visível Vistoria (identificador legado vistoria_cartorio mantido); bilateral sem vistoria abre IPTU Proporcional & Taxas, inclusive por atalho. Sem alteração de fórmula, histórico, permissões ou Firestore. Teste tests/adminCartorioPanelRemoved.test.mjs; validar CI e publicação separadamente.
+
+
+## ADMIN-IPTU-COST-QUICK-SUM — calculadora no campo Custas de IPTU (27/11/2026)
+No Cancelamento ADM, envolver o campo avulso `iptuCosts` com o componente compartilhado QuickSumInput, preservando valor, callback, centavos e fluxo de salvamento. A calculadora soma valores informados com + ou ; e insere somente neste campo; respeitar canEdit no campo e botão. Sem criar lançamentos extras, fórmulas paralelas ou gravação automática. Teste `tests/quickSumAndMatrix.test.tsx`. Validar CI e publicação separadamente.
