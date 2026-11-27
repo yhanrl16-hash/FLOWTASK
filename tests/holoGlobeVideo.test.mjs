@@ -26,3 +26,11 @@ if (existsSync(alphaVideoPath)) {
   assert.ok(readFileSync(alphaVideoPath).length > 1024, 'The transparent WebM must not be empty');
 }
 console.log('HoloGlobe alpha WebM, MP4/SVG fallback, and seamless loop contracts OK');
+
+// Both video formats use the same display-only tint; fallback has an explicit green palette.
+assert.match(component,/filter: "grayscale\(1\) sepia\(1\) saturate\(3\) hue-rotate\(75deg\)"/);
+for(const color of ['#34d399','#a7f3d0','#22c55e','#047857'])assert.ok(component.includes(color),'Green SVG palette: '+color);
+assert.doesNotMatch(component,/#38bdf8|#67e8f9|#6366f1|#3b82f6/i,'No legacy blue/purple SVG colors');
+const globeCss=readFileSync('src/index.css','utf8').match(/\.ft-window-globe\s*\{[^}]+\}/)?.[0];
+assert.ok(globeCss?.includes('rgba(7,55,34,.98)'),'Green header halo');
+assert.ok(globeCss?.includes('rgba(52,211,153,.12)'),'Green header glow');
