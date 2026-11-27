@@ -35,3 +35,7 @@ Os eventos manuais continuam sendo armazenados no navegador e as preferências d
 - O backend pode retornar um **access token de curta duração** ao cliente autenticado, usado para acessar a API Google Calendar. O refresh token permanece cifrado no servidor.
 - O refresh token pode ser revogado, expirar por política do Google ou exigir novo consentimento. Nessas situações o usuário verá erro e precisará reconectar.
 - **Não presuma publicação** por existir commit: verificar Functions, Cloudflare, consent screen e execução real é obrigatório.
+
+## Diagnóstico de `internal [0]`
+
+O erro genérico não identifica sozinho a causa. No Firebase Console / Google Cloud Logging, confira a revisão ativa e os registros das funções `calendarOAuthStart`, `calendarOAuthStatus`, `calendarOAuthCallback` e `calendarOAuthToken`. A mensagem estruturada `Google Calendar OAuth failure` contém somente operação, etapa e código do SDK. Se não houver registro, examine a inicialização da revisão Cloud Run, a publicação e o acesso da conta de serviço aos secrets. A chave de criptografia precisa ser válida antes do consentimento. Nunca copie valores dos secrets, tokens, código OAuth ou parâmetros de callback para logs, tickets ou chat. Publique as funções e o frontend separadamente; uma correção de interface não configura as credenciais nem substitui um teste OAuth real.
