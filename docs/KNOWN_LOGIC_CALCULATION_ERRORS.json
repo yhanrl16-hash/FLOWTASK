@@ -466,6 +466,24 @@
         325
       ],
       "safety": "Não apagar valores salvos por coincidência numérica; manter rascunhos antigos isolados, exigir conferência humana, não alterar fórmulas monetárias nem dados Firestore."
+    },
+    {
+      "id": "LOGIC-036",
+      "domain": "inicialização do editor",
+      "status": "correcao_proposta",
+      "symptom": "Abertura do editor pode falhar em processo sem composição de distrato; incidente de interface apresenta erro de acesso antes da inicialização.",
+      "rootCause": "O inicializador síncrono de legacyDraftSuspect consulta draftFinancialKey antes de sua declaração; a função também depende da flag em inicialização. Os três campos principais ainda liam as chaves originais.",
+      "expected": "Detectar nas chaves originais sem dependência circular; usar chaves isoladas para os quatro campos quando a combinação legada for identificada; abrir editor sem erro.",
+      "sources": [
+        "src/components/EditProcessModal.tsx",
+        "src/utils/legacyIllustrativeDistrato.ts"
+      ],
+      "tests": [
+        "tests/noFictitiousProcessDefaults.test.mjs",
+        "tests/noInventedInstallmentSchedule.test.ts"
+      ],
+      "relatedPRs": [],
+      "safety": "Preservar dados salvos, rascunhos originais, autenticação e regras financeiras. Não presumir que erro minificado foi integralmente resolvido sem teste da versão publicada."
     }
   ]
 }
