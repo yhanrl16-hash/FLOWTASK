@@ -83,7 +83,7 @@ export function applySimulationSourceValue(task:ProcessTask,id:string,value:numb
   const key=id.slice(9) as keyof DistratoScreenData;
   if(!task.distratoData)throw new Error('Os dados do distrato não estão cadastrados.');
   const previous=task.distratoData;
-  const updated={...previous,[key]:amount};
+  const updated={...previous,[key]:amount,...(key==='outstandingSaleCostsAmount'?{outstandingSaleCostsSource:'manual' as const}:{})};
   const calculated=calculateDistratoTotals(updated);
   const synced=synchronizeDistratoToAdministrative(task,{...updated,...calculated});
   if(canonicalDistratoAllocation(synced))return synced;
@@ -94,7 +94,7 @@ export function applySimulationSourceValue(task:ProcessTask,id:string,value:numb
   // podem ser sobrescritas por esta operação.
   const shouldFollow=originalAdmin?.refundBaseAmount!==undefined&&
    Math.round(originalAdmin.refundBaseAmount*100)===Math.round(previousTotals.totalToReceive*100);
-  return {...task,distratoData:{...updated,...calculated},...shouldFollow&&originalAdmin?{
+  return {...task,distratoData:synced.distratoData,...shouldFollow&&originalAdmin?{
    adminCancellationData:{...originalAdmin,refundBaseAmount:calculated.totalToReceive}
   }:{}};
  }

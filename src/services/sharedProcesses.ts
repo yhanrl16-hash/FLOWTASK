@@ -1,7 +1,7 @@
 import {validateEffectiveApprovalTime} from '../utils/approvalEffectiveTime';
 import {standardTaskName} from '../utils/processIdentity';
 import {appendAnalysisStartComment} from '../utils/conferenceWorkClock';
-import {synchronizeDistratoToAdministrative} from '../utils/canonicalDistratoAllocation';
+import {synchronizeDistratoToAdministrative,distratoCostsSync} from '../utils/canonicalDistratoAllocation';
 import {appendStageTransitionComment} from '../utils/stageTransitionComment';
 import {createProcessesWithIdentity} from './processIdentity';
 import {appendProcessRemittance,validateRemittance} from '../utils/processRemittance';
@@ -130,6 +130,7 @@ export async function saveSharedProcess(task:ProcessTask, existing=false, actor=
    // Não recalcular por movimentação, comentário ou revisão isolada.
    const financialChanged=Boolean(baseline&&!stageChanged&&(
     JSON.stringify(baseline.distratoData)!==JSON.stringify(payload.task.distratoData)||
+    distratoCostsSync(baseline,baseline.distratoData).calculated!==distratoCostsSync(payload.task,payload.task.distratoData).calculated||
     baseline.adminCancellationData?.refundBaseAmount!==payload.task.adminCancellationData?.refundBaseAmount||
     baseline.adminCancellationData?.provisionedRefundAmount!==payload.task.adminCancellationData?.provisionedRefundAmount
    ));

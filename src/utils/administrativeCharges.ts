@@ -72,3 +72,16 @@ export function calculationDateFromDays(year:number,days:number):string {
  if(!Number.isInteger(days)||days<1||days>limit)throw new Error(`Informe uma quantidade inteira de 1 a ${limit} dias para ${year}.`);
  return new Date(start+(days-1)*86400000).toISOString().slice(0,10);
 }
+
+/** Encargos da segunda parcela, já separados do IPTU calculado. As custas
+ * lançadas na ficha IPTU que integram fiscal.iptuAmount não são somadas novamente.
+ * O chamador aplica o catálogo por categoria antes desta função. */
+export function administrativeCostItems(admin:Partial<AdministrativeCancellationData>,category?:string){
+ const items=[
+  {label:'Custas de cartório e demais custas',amount:cartorioRevenueTotal(admin.cartorioCostsAmount,admin.costRevenueItems,admin.saleDate)},
+  {label:'Custas de IPTU',amount:admin.iptuCostsAmount||0},
+  {label:'Taxa de lixo',amount:admin.wasteFeeProportionalAmount||0},
+  {label:'Taxa de vistoria',amount:category==='Distrato Bilateral'?0:admin.inspectionCost||0},
+ ];
+ return items.map(item=>({...item,amount:Math.round(positive(item.amount)*100)/100})).filter(item=>item.amount>0);
+}
