@@ -18,6 +18,7 @@ for(const currentView of ['simulation','comment_generator','installment_maintena
  const html=renderToStaticMarkup(<Sidebar currentView={currentView} onSelectView={()=>{}} currentUser={user} tasks={[]} now={new Date()} stages={[]}/>);
  assert.match(html,/Simulação/);assert.ok(!html.includes('Gerador de Comentários'));assert.ok(!html.includes('Manutenção de parcelas'));
  assert.match(html,/aria-current="page"/);
+ assert.match(html,/role="group" aria-label="Ferramentas do Workspace"/);
 }
 for(const tab of SIMULATION_TABS){
  const html=renderToStaticMarkup(<SimulationView tasks={[]} userId="u" tab={tab.id} onTabChange={()=>{}}/>);
@@ -38,7 +39,7 @@ assert.equal(resolvePresenceLocation({currentView:'simulation',settingsTab:'gene
 assert.equal(resolvePresenceLocation({currentView:'simulation',settingsTab:'general',simulationTab:'realtime'}),'settings_rules');
 assert.equal(resolvePresenceLocation({currentView:'simulation',settingsTab:'general',simulationTab:'realtime',editingTask:true}),'task_edit');
 const live=renderToStaticMarkup(<RealTimeSimulatorView/>);
-for(const amount of ['53.500,00','10.700,00','42.800,00'])assert.ok(live.includes(amount),`Cálculo existente preservado: ${amount}`);
+for(const amount of ['53.500,00','10.700,00','42.800,00'])assert.ok(!live.includes(amount),`Não reintroduzir valores de demonstração: ${amount}`);
 assert.match(live,/aria-label="Data da venda"/);
 assert.ok(!live.includes('Identidade visual dos relatórios PDF'),'Simulador não expõe configurações administrativas');
 const settings=renderToStaticMarkup(<RulesAndCalcConfigView/>);

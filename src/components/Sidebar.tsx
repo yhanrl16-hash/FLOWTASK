@@ -26,8 +26,9 @@ import { User, ProcessTask, Stage } from '../types';
 import { getOverdueProcesses,getProcessesInNavigationGroup,getUnifiedArchiveProcesses } from '../utils/processNavigationCounts';
 import {orderSidebarItems, type SidebarOrder} from '../utils/sidebarOrder';
 import {getMyPendingTasks} from '../utils/myPendingTasks';
+import {isSimulationView} from '../utils/simulationNavigation';
 
-export type WorkspaceItem = 'calendar' | 'notes';
+export type WorkspaceItem = 'calendar' | 'notes' | 'simulation';
 
 export type NavView =
   | 'accounts'
@@ -55,6 +56,7 @@ export type NavView =
 export const workspaceItems = [
     {id:'calendar',label:'Calendário',icon:CalendarDays},
     {id:'notes',label:'Notas',icon:NotebookPen},
+    {id:'simulation',label:'Simulação',icon:Calculator},
   ] as const;
 
 export function getSidebarItems(stages: Stage[]) {
@@ -111,11 +113,6 @@ export function getSidebarItems(stages: Stage[]) {
       badgeVariant: 'gray',
     },
     {
-      id: 'simulation',
-      label: 'Simulação',
-      icon: Calculator,
-    },
-    {
       id: 'advanced_settings',
       label: 'Configurações',
       icon: Settings2,
@@ -134,14 +131,14 @@ export function getSidebarItems(stages: Stage[]) {
 
   const builtinGroups = new Set(['processes','payments','approvals','completed','archive']);
   for (const category of Array.from(new Set(stages.flatMap(s=>[s.sidebarGroup,...(s.sidebarGroups||[])]).filter((x):x is string=>Boolean(x)&&!builtinGroups.has(x!)&&x!.normalize('NFD').replace(/[\u0300-\u036f]/g,'').trim().toLowerCase()!=='concluido')))) {
-    navItems.splice(navItems.findIndex(item=>item.id==='simulation'),0,{
+    navItems.splice(navItems.findIndex(item=>item.id==='advanced_settings'),0,{
       id: `category:${encodeURIComponent(category)}` as NavView,
       label: category,
       icon: Layers,
       badgeVariant: 'gray'
     });
   }
-  const order = ['dashboard', 'workspace', 'all_tasks', 'simulation', 'audit', 'advanced_settings'];
+  const order = ['dashboard', 'workspace', 'all_tasks', 'audit', 'advanced_settings'];
   return orderSidebarItems(navItems, order);
 }
 
@@ -179,8 +176,9 @@ export const Sidebar: React.FC<SidebarProps> = ({
 }) => {
   const activeView = ['accounts', 'rules_config', 'stage_config'].includes(currentView)
     ? 'advanced_settings'
-    : ['simulation','comment_generator','installment_maintenance'].includes(currentView)?'simulation':currentView;
-  const workspaceActive = currentView === 'calendar';
+    : currentView;
+  const simulationActive=isSimulationView(currentView);
+  const workspaceActive = currentView === 'calendar'||simulationActive;
   const [workspaceOpen, setWorkspaceOpen] = React.useState(() => workspaceActive);
   React.useEffect(() => {
     if (workspaceActive) setWorkspaceOpen(true);
@@ -256,7 +254,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
                   <div id="workspace-menu" role="group" aria-label="Ferramentas do Workspace" className="space-y-1 pl-1.5 lg:ml-4">
                     {orderSidebarItems(workspaceItems, order.workspace).map(child => {
                       const ChildIcon = child.icon;
-                      const selected = currentView === 'calendar' && (child.id === 'notes' ? calendarTab === 'notes' : calendarTab !== 'notes');
+                      const selected = child.id==='simulation'?simulationActive:currentView==='calendar'&&calendarTab===child.id;
                       return (
                         <button
                           key={child.id}

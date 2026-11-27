@@ -37,8 +37,8 @@ assert.ok(app.includes('tasks={tasks}\n                  stages={stages}\n      
  'Dashboard também continua recebendo os mesmos processos, etapas, usuários e relógio');
 assert.ok(!sidebar.includes("id: 'reports',\n      label: 'Relatórios'"),
  'Não criar duas guias independentes para o mesmo relatório');
-assert.ok(sidebar.includes("navItems.findIndex(item=>item.id==='simulation')"),
- 'Categorias personalizadas continuam posicionadas antes da Simulação');
+assert.ok(sidebar.includes("navItems.findIndex(item=>item.id==='advanced_settings')"),
+ 'Categorias personalizadas permanecem no menu principal antes das configurações');
 assert.ok(app.includes("if(currentView==='reports')"),
  'A navegação anterior de Relatórios permanece acessível como rota legada');
 assert.ok(app.includes("if(view==='reports')"),

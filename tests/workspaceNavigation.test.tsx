@@ -2,14 +2,14 @@ import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import React from 'react';
 import {renderToStaticMarkup} from 'react-dom/server';
-import {Sidebar} from '../src/components/Sidebar';
+import {Sidebar,getSidebarItems,workspaceItems,type NavView} from '../src/components/Sidebar';
 import type {User} from '../src/types';
 
 const user:User={
  id:'workspace-test',name:'Usuário de Teste',role:'Administrador',
  department:'Administração',email:'',avatar:'',
 };
-const render=(currentView:'calendar'|'dashboard',calendarTab:'calendar'|'notes'='calendar')=>
+const render=(currentView:NavView,calendarTab:'calendar'|'notes'='calendar')=>
  renderToStaticMarkup(<Sidebar
   currentView={currentView} calendarTab={calendarTab}
   onSelectView={()=>{}} onSelectWorkspaceItem={()=>{}}
@@ -34,7 +34,17 @@ const notes=render('calendar','notes');
 assert.match(buttonByLabel(notes,'Notas'),/aria-current="page"/);
 assert.doesNotMatch(buttonByLabel(notes,'Calendário'),/aria-current="page"/);
 assert.equal((notes.match(/aria-current="page"/g)||[]).length,1);
-assert.doesNotMatch(buttonByLabel(flowcharts,'Notas'),/aria-current="page"/);
+for(const route of ['simulation','comment_generator','installment_maintenance'] as const){
+ const markup=render(route);
+ assert.match(buttonByLabel(markup,'Simulação'),/aria-current="page"/);
+ assert.doesNotMatch(buttonByLabel(markup,'Calendário'),/aria-current="page"/);
+ assert.doesNotMatch(buttonByLabel(markup,'Notas'),/aria-current="page"/);
+ assert.equal((markup.match(/aria-label="Simulação"/g)||[]).length,1);
+ assert.equal((markup.match(/aria-current="page"/g)||[]).length,1);
+ assert.match(markup,/aria-expanded="true"/);
+}
+assert.ok(!getSidebarItems([]).some(item=>item.id==='simulation'),'Simulação não é item principal');
+assert.deepEqual(workspaceItems.map(item=>item.id),['calendar','notes','simulation']);
 const dashboard=render('dashboard');
 assert.match(dashboard,/aria-expanded="false"/);
 assert.doesNotMatch(dashboard,/role="group" aria-label="Ferramentas do Workspace"/);
@@ -56,6 +66,9 @@ assert.match(app,/onSelectWorkspaceItem=\{item => \{/);
 assert.match(app,/setCalendarTab\(item === 'notes' \? 'notes' : 'calendar'\)/);
 assert.doesNotMatch(app,/setCurrentView\('flowcharts'\)/);
 assert.match(app,/setCurrentView\('calendar'\)/);
+assert.match(app,/if\(item==='simulation'\)\{setCurrentView\('simulation'\);return;\}/);
+assert.match(app,/\['simulation','Simulação'\]/);
+assert.match(app,/isSimulationView\(currentView\)&&<SimulationView/);
 assert.match(app,/<NotesView uid=\{currentUser.id\} tasks=\{tasks\} stages=\{stages\}/,'Notas recebem os processos confirmados para gerar resumos bloqueados');
 assert.match(app,/<CalendarView tasks=\{tasks\}/);
 assert.doesNotMatch(app,/<FlowchartsView/);
