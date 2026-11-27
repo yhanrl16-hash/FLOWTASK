@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import {readFileSync} from 'node:fs';
 import React from 'react';
 import {renderToStaticMarkup} from 'react-dom/server';
 import {sumEnteredValues} from '../src/utils/sumEnteredValues';
@@ -31,3 +32,9 @@ assert.ok(html.includes('2024')&&html.includes('2025')&&html.includes('2026'));
 const calc=renderToStaticMarkup(<QuickSumInput><input type="number" value={0} onChange={()=>{}}/></QuickSumInput>);
 assert.ok(calc.includes('Abrir calculadora para este campo'));
 console.log('Calculadora e tabela IPTU/LIXO/CIP: parse, centavos, anos e renderização OK.');
+
+// O campo avulso de custas de IPTU usa a mesma calculadora e respeita edição.
+const adminSource=readFileSync('src/components/CancelamentoAdminTab.tsx','utf8');
+assert.match(adminSource,/<QuickSumInput><input\s+aria-label="Custas de IPTU \(R\$\)"[\s\S]*?value=\{iptuCosts\}\s+disabled=\{!canEdit\}\s+onChange=\{\(e\) => setIptuCosts\(parseFloat\(e.target.value\) \|\| 0\)\}[\s\S]*?\/><\/QuickSumInput>/);
+const readonlyCalc=renderToStaticMarkup(<QuickSumInput><input type="number" value={0} disabled onChange={()=>{}}/></QuickSumInput>);
+assert.match(readonlyCalc,/<button[^>]*aria-label="Abrir calculadora para este campo"[^>]*disabled/);
