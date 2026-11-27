@@ -1,3 +1,4 @@
+import {effectiveApprovalTime} from './approvalEffectiveTime';
 import type {ProcessTask,Stage} from '../types';
 import {getProcessSummaryFallback,normalizeProcessFieldLabel} from './processCustomFieldDeduplication';
 import {taskSaleNumber} from './processIdentity';
@@ -38,12 +39,13 @@ export function buildAllProcessesSpreadsheet(tasks:readonly ProcessTask[],stages
  const stageList=[...new Map(stages.map(s=>[s.id,s])).values()].sort((a,b)=>a.order-b.order||a.id.localeCompare(b.id));
  const stageNames=new Map(stageList.map(s=>[s.id,s.name]));
  const ids=new Set<string>();
- const headers=['ID interno do processo','Número do processo','Nome da tarefa','Tipo de processo','Categoria','ID do cliente','Nome do titular','CPF/CNPJ','Venda','Chave cadastrada','Obra','Loteamento','Quadra','Lote','Identificação do imóvel (importada)','SPE','Cidade cadastrada (importada)','UF cadastrada (importada)','CCI/inscrição imobiliária cadastrada','Etapa atual','ID da etapa atual','Responsável atual','Departamento','Prioridade operacional','Situação do SLA','Data de abertura','Hora de abertura','Data de início da etapa atual','Hora de início da etapa atual','Data de encaminhamento para aprovação','Hora de encaminhamento para aprovação','Conclusão formal registrada','Data de conclusão formal','Hora de conclusão formal','Registrado por','Etapa da conclusão formal','Arquivado','Data de arquivamento','Hora de arquivamento','Destino do arquivo',...stageList.flatMap(s=>['Último encerramento — '+s.name+' ['+s.id+'] — Data','Último encerramento — '+s.name+' ['+s.id+'] — Hora'])];
+ const headers=['ID interno do processo','Número do processo','Nome da tarefa','Tipo de processo','Categoria','ID do cliente','Nome do titular','CPF/CNPJ','Venda','Chave cadastrada','Obra','Loteamento','Quadra','Lote','Identificação do imóvel (importada)','SPE','Cidade cadastrada (importada)','UF cadastrada (importada)','CCI/inscrição imobiliária cadastrada','Etapa atual','ID da etapa atual','Responsável atual','Departamento','Prioridade operacional','Situação do SLA','Data de abertura','Hora de abertura','Data de início da etapa atual','Hora de início da etapa atual','Data de encaminhamento para aprovação','Hora de encaminhamento para aprovação','Data da aprovação efetiva','Hora da aprovação efetiva','Fonte da aprovação','Registrado por (aprovação)','Conclusão formal registrada','Data de conclusão formal','Hora de conclusão formal','Registrado por','Etapa da conclusão formal','Arquivado','Data de arquivamento','Hora de arquivamento','Destino do arquivo',...stageList.flatMap(s=>['Último encerramento — '+s.name+' ['+s.id+'] — Data','Último encerramento — '+s.name+' ['+s.id+'] — Hora'])];
  const rows=tasks.map(task=>{
   // Não ocultar registros divergentes nem produzir uma planilha aparentemente completa.
   if(!task.id||ids.has(task.id))throw Error('A base contém identificadores internos ausentes ou duplicados. Confira os processos antes de exportar.');
   ids.add(task.id);
   const imported=getProcessSummaryFallback(task.customFields,task.customFieldLabels);
+  const approval=effectiveApprovalTime(task,stages,now);
   const completion=task.completionRegistration;
   const completionValid=instant(completion?.registeredAt)!==null;
   const lastEnds=new Map<string,string>();
@@ -60,7 +62,7 @@ export function buildAllProcessesSpreadsheet(tasks:readonly ProcessTask[],stages
    taskSaleNumber(task)||imported.sale,imported.key,task.enterprise,task.loteamento,task.quadra,task.lote,imported.property,task.companySpe,
    importedValue(task,/^(CIDADE DA OBRA|CIDADE DA EMPRESA|MUNICIPIO DA OBRA|CIDADE)$/),importedValue(task,/^(UF DA OBRA|UF DA EMPRESA|ESTADO DA OBRA|UF)$/),importedValue(task,/^(CCI|CCI2|INSCRICAO IMOBILIARIA|CADASTRO IMOBILIARIO)$/),
    stageNames.get(task.currentStageId)||'',task.currentStageId,task.currentAssignee,task.department,priority,labels[bucket]||bucket,
-   ...dateTime(task.openedAt),...dateTime(task.currentStageStartedAt),...dateTime(task.approvalForwardedAt),
+   ...dateTime(task.openedAt),...dateTime(task.currentStageStartedAt),...dateTime(task.approvalForwardedAt),...dateTime(approval?.at),approval?.source,approval?.actor,
    completionValid?'Sim':completion?'Registro sem data/hora válida':'Não',...dateTime(completion?.registeredAt),completion?.registeredBy,stageNames.get(completion?.stageId||'')||completion?.stageId,
    task.isArchived?'Sim':'Não',...dateTime(task.archivedAt),task.archiveDestination,
    ...stageList.flatMap(stage=>dateTime(lastEnds.get(stage.id)))];

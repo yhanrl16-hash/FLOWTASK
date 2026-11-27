@@ -21,6 +21,9 @@ export function preserveFirestoreWorkflowState(
     timers:firestoreTask.timers,
     history:firestoreTask.history,
     approvals:firestoreTask.approvals,
+    approvalForwardedAt:firestoreTask.approvalForwardedAt,
+    approvalForwardedBy:firestoreTask.approvalForwardedBy,
+    approvalEffectiveRegistration:firestoreTask.approvalEffectiveRegistration,
     isOverdueEver:firestoreTask.isOverdueEver,
     completionRegistration:firestoreTask.completionRegistration,
   };
