@@ -2574,8 +2574,8 @@ body { margin: 0; }
   justify-content: center;
   overflow: hidden;
   border-radius: 50%;
-  background: radial-gradient(circle, rgba(12,38,72,.98) 0%, rgba(7,21,43,.96) 62%, rgba(8,22,42,.45) 85%, transparent 100%);
-  box-shadow: inset 0 0 18px rgba(56,189,248,.12), 0 0 17px rgba(14,165,233,.19);
+  background: radial-gradient(circle, rgba(7,55,34,.98) 0%, rgba(5,30,20,.96) 62%, rgba(6,31,21,.45) 85%, transparent 100%);
+  box-shadow: inset 0 0 18px rgba(52,211,153,.12), 0 0 17px rgba(16,185,129,.19);
   opacity: 1;
   pointer-events: none !important;
   user-select: none !important;
