@@ -26,7 +26,7 @@ import type { RefundDeduction } from '../types';
 import React, { useState } from 'react';
 import {useSessionDraftState,clearSessionDraftScope} from '../hooks/useSessionDraftState';
 import {adminDraftSourceVersion} from '../utils/adminDraftSourceVersion';
-import {ARAGUAINA_NOTICE_RULE_ID,isAraguainaReviewProcess,activeReviewRules,RECENT_SALE_RECEIPTS_RULE,reviewRulesForDocument,toggleReviewDocumentWaiver,toggleReviewRuleWaiver,reviewAssignmentOfRightsAlert} from '../utils/reviewDocumentChecks';
+import {ARAGUAINA_NOTICE_RULE_ID,isAraguainaReviewProcess,activeReviewRules,RECENT_SALE_RECEIPTS_RULE,EXTRAJUDICIAL_PROPERTY_RULE,reviewRulesForDocument,toggleReviewDocumentWaiver,toggleReviewRuleWaiver,reviewAssignmentOfRightsAlert} from '../utils/reviewDocumentChecks';
 import {INSPECTION_PHOTO_DOCUMENT_ID,INSPECTION_PHOTO_REVIEW_DOCUMENT,inspectionPhotoReviewSatisfied,reviewDocumentApplies,visibleConferenceDocuments} from '../utils/reviewInspectionEvidence';
 import {
   Camera,
@@ -161,6 +161,7 @@ export const DEFAULT_CONFERENCE_RULES: AdminConferenceRuleItem[] = [
     ruleCategory: 'spe_comissao',
   },
   RECENT_SALE_RECEIPTS_RULE,
+  EXTRAJUDICIAL_PROPERTY_RULE,
 ];
 
 export const DEFAULT_CONFERENCE_BLOCKS: AdminClientBlockItem[] = [
@@ -415,6 +416,7 @@ export const CancelamentoAdminTab: React.FC<CancelamentoAdminTabProps> = ({
 
   const isAraguaina=isAraguainaReviewProcess(task);
   const conferenceRules = activeReviewRules(allConferenceRules)
+    .filter(rule=>rule.id!==EXTRAJUDICIAL_PROPERTY_RULE.id||conferenceDocs.some(doc=>doc.id==='doc-10'))
     .filter(rule=>rule.id!==ARAGUAINA_NOTICE_RULE_ID||isAraguaina)
     .filter(rule=>task.category!=='Distrato Bilateral'||rule.ruleCategory!=='vistoria')
     // Processos antigos têm o texto da SPE salvo. Corrigir a visualização e o
@@ -1257,6 +1259,11 @@ export const CancelamentoAdminTab: React.FC<CancelamentoAdminTabProps> = ({
                                   {rule.id==='conf-5'&&(
                                     <p className="mt-1 text-[10px] font-bold text-amber-200">
                                       Administrativa: ≥ 1 parcela em aberto · Extrajudicial: ≥ 2 em atraso
+                                    </p>
+                                  )}
+                                  {rule.id===EXTRAJUDICIAL_PROPERTY_RULE.id&&(
+                                    <p className="mt-2 rounded-md border border-slate-600 bg-slate-800 p-2 text-[11px] font-medium text-slate-100">
+                                      Dados cadastrados para comparação: Obra: {task.enterprise?.trim()||'Não informada'} · Quadra: {task.quadra?.trim()||'Não informada'} · Lote: {task.lote?.trim()||'Não informado'}
                                     </p>
                                   )}
                                   {rule.id==='conf-6'&&(
