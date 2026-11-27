@@ -8,7 +8,7 @@ const views:Partial<Record<NavView,NavigationHeading>>={
  all_tasks:{section:'Processos',title:'Todos os processos',description:'Cadastro e acompanhamento dos processos registrados.'},
  my_tasks:{section:'Processos',title:'Minhas Tarefas',description:'Processos pendentes atribuídos a você.'},
  overdue:{section:'Processos',title:'Processos Vencidos',description:'Acompanhamento dos prazos e das etapas com SLA vencido.'},
- approvals:{section:'Processos',title:'Aguardando Aprovação',description:'Processos encaminhados para análise e aprovação.'},
+ approvals:{section:'Processos',title:'Aprovação',description:'Acompanhe os processos pendentes de envio, enviados e aprovados.'},
  payments:{section:'Processos',title:'Controle de Pagamento',description:'Acompanhamento dos processos e pagamentos.'},
  completed:{section:'Processos',title:'Concluídos',description:'Acompanhamento de processos concluídos.'},
  archive:{section:'Processos',title:'Arquivo',description:'Consulta ao arquivo unificado dos processos.'},

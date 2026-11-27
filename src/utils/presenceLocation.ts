@@ -9,7 +9,7 @@ export const PRESENCE_LOCATIONS = {
   all_tasks: 'Processos',
   my_tasks: 'Minhas tarefas',
   overdue: 'Processos vencidos',
-  approvals: 'Aguardando aprovação',
+  approvals: 'Aprovação',
   payments: 'Controle de pagamento',
   completed: 'Finalizados',
   reports: 'Relatórios',

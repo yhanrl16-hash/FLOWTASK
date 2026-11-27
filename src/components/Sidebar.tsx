@@ -1,3 +1,4 @@
+import {approvalNavigationCount} from '../utils/approvalNavigation';
 import { APP_VERSION } from '../services/releaseNotes';
 import {FlowtaskBrandMark} from './FlowtaskBrandMark';
 import React from 'react';
@@ -96,7 +97,7 @@ export function getSidebarItems(stages: Stage[]) {
     },
     {
       id: 'approvals',
-      label: 'Aguardando Aprovação',
+      label: 'Aprovação',
       icon: CheckSquare,
       badgeVariant: 'amber',
     },
@@ -189,7 +190,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
   // As abas, o dashboard e as listas usam exatamente a mesma classificação.
   // Agrupamento de etapa não é equivalente a conclusão financeira ou aprovação.
   const overdueCount = getOverdueProcesses(tasks,stages,now).length;
-  const approvalsCount = getProcessesInNavigationGroup(tasks,stages,'approvals').length;
+  const approvalsCount = approvalNavigationCount(tasks,stages,now);
   const paymentsCount = getProcessesInNavigationGroup(tasks,stages,'payments').length;
   const archiveCount = getUnifiedArchiveProcesses(tasks,stages).length;
 
