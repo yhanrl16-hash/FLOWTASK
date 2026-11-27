@@ -452,3 +452,7 @@ Remover da interface Cancelamento ADM o painel Notificação via Cartório (Inte
 
 ## ADMIN-IPTU-COST-QUICK-SUM — calculadora no campo Custas de IPTU (27/11/2026)
 No Cancelamento ADM, envolver o campo avulso `iptuCosts` com o componente compartilhado QuickSumInput, preservando valor, callback, centavos e fluxo de salvamento. A calculadora soma valores informados com + ou ; e insere somente neste campo; respeitar canEdit no campo e botão. Sem criar lançamentos extras, fórmulas paralelas ou gravação automática. Teste `tests/quickSumAndMatrix.test.tsx`. Validar CI e publicação separadamente.
+
+
+## GOOGLE-CALENDAR-OAUTH-DIAGNOSTICS — diagnóstico de conexão (27/11/2026)
+Não exibir internal [0] sem orientação. Start, Status, Token e Disconnect usam tratamento de HttpsError preservado e diagnóstico sanitizado de operação/etapa/código; callback retorna somente etapa conhecida, sem parâmetros sensíveis. Validar chave AES antes do consentimento, distinguir erro OAuth de IAM/indisponibilidade e mostrar falhas de restauração na interface. Não mudar escopos, regras Firestore, UID, criptografia, consentimento ou sincronização de eventos. Configuração/implantação Firebase e publicação Cloudflare exigem confirmação separada. Teste tests/googleCalendarOAuthDiagnostics.test.mjs.

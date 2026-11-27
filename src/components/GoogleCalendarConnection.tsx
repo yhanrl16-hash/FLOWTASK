@@ -19,7 +19,7 @@ function calendarError(e:unknown):string{
  if(code.includes('permission-denied'))return 'Sua conta não possui permissão ativa para esta integração.';
  if(code.includes('failed-precondition'))return error.message||'Credenciais OAuth do Google Calendar não configuradas ou autorização revogada.';
  if(code.includes('unavailable')||code.includes('deadline-exceeded'))return 'O Firebase está indisponível ou demorou a responder. Verifique a implantação e tente novamente.';
- if(code.includes('internal')||/internal\s*\[0\]/i.test(String(error?.message||'')))return 'Erro interno da função Firebase. Confira os logs de calendarOAuthStart/calendarOAuthStatus e a configuração de secrets e IAM no Firebase.';
+ if(code.includes('internal')||/internal\s*\[0\]/i.test(String(error?.message||'')))return /^Falha interna no Google Calendar \(calendarOAuth(?:Start|Status|Token|Disconnect) \/ [a-z-]+\)\./.test(String(error?.message||''))?String(error.message):'Erro interno da função Firebase. Confira a publicação de calendarOAuthStart/calendarOAuthStatus, os secrets e as permissões IAM no Firebase.';
  return error?.message||'Falha na conexão com o Google Calendar. Confira os logs do Firebase.';
 }
 async function googleGet(path:string,token:string){
@@ -116,9 +116,9 @@ export function GoogleCalendarConnection({year,month,onEvents,manualEvents}:{yea
    if(!active)return;
    setConnected(r.data.connected);
    if(r.data.connected){
-    try{await loadCalendars();}catch(e){if(active){setConnected(false);console.warn('Google Calendar: não foi possível restaurar a conexão.',calendarError(e));}}
+    try{await loadCalendars();}catch(e){if(active){setConnected(false);setError(calendarError(e));}}
    }
-  }).catch(e=>{if(active){setConnected(false);console.warn('Google Calendar: verificação de conexão indisponível.',calendarError(e));}})
+  }).catch(e=>{if(active){setConnected(false);setError(calendarError(e));}})
    .finally(()=>{if(active){restoring.current=false;setChecking(false);}});
   return()=>{active=false;};
  },[lastUid,loadCalendars,onEvents]);
@@ -126,8 +126,12 @@ export function GoogleCalendarConnection({year,month,onEvents,manualEvents}:{yea
   const params=new URLSearchParams(window.location.search);
   const status=params.get('calendar');
   if(status==='connected'||status==='error'){
-   if(status==='error')console.warn('Google Calendar: autorização não concluída.');
-   params.delete('calendar');
+   if(status==='error'){
+    const reason=params.get('calendar_reason');
+    const reasons:Record<string,string>={'configuration':'Confira as credenciais e URLs OAuth no Firebase.','oauth-state':'A tentativa expirou ou não foi confirmada. Inicie novamente.','consent':'A autorização no Google não foi concluída.','authorization':'Confira a sessão e a permissão ativa no FLOWTASK.','token-exchange':'O Google não confirmou a autorização. Confira o cliente OAuth e o consentimento.','credential-storage':'Não foi possível guardar a autorização no Firebase. Verifique os secrets e IAM.'};
+    setError('Google Calendar: '+(reason&&Object.hasOwn(reasons,reason)?reasons[reason]:'autorização não concluída. Consulte os logs da função.'));
+   }
+   params.delete('calendar');params.delete('calendar_reason');
    window.history.replaceState(window.history.state,'',window.location.pathname+(params.toString()?'?'+params.toString():'')+window.location.hash);
   }
  },[]);
@@ -139,7 +143,7 @@ export function GoogleCalendarConnection({year,month,onEvents,manualEvents}:{yea
    const url=new URL(data.url);
    if(url.protocol!=='https:'||url.hostname!=='accounts.google.com')throw Error('Endereço de autorização inválido.');
    window.location.assign(url.toString());
-  }catch(e){setError(e instanceof Error?e.message:String(e));setBusy(false);}
+  }catch(e){setError(calendarError(e));setBusy(false);}
  };
  const syncToGoogle=async(confirm=true)=>{
   if(!connected||syncLock.current)return;
@@ -189,7 +193,7 @@ export function GoogleCalendarConnection({year,month,onEvents,manualEvents}:{yea
   try{
    await oauthDisconnect({});
    token.current='';expires.current=0;setConnected(false);setCalendars([]);setCount(0);onEvents([]);
-  }catch(e){setError(e instanceof Error?e.message:String(e));}
+  }catch(e){setError(calendarError(e));}
   finally{setBusy(false);}
  };
  const updateAutomatic=(checked:boolean)=>{
