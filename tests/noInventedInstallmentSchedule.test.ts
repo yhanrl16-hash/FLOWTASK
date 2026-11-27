@@ -1,0 +1,11 @@
+import assert from 'node:assert/strict';
+import {calculateInstallmentsSchedule} from '../src/utils/processCalculations';
+import {matchesLegacyIllustrativeDistrato} from '../src/utils/legacyIllustrativeDistrato';
+for(const date of ['', '2026-02-30','inválida']) assert.equal(calculateInstallmentsSchedule(123.47,2,date).schedule.length,0);
+assert.equal(calculateInstallmentsSchedule(123.47,0,'2026-01-31').schedule.length,0);
+const rows=calculateInstallmentsSchedule(123.47,2,'2026-01-31').schedule;
+assert.deepEqual(rows.map(r=>r.dueDate),['2026-01-31','2026-02-28']);
+assert.equal(Math.round(rows.reduce((sum,r)=>sum+r.amount,0)*100),12347);
+assert.equal(matchesLegacyIllustrativeDistrato(undefined),false);
+assert.equal(matchesLegacyIllustrativeDistrato({paidPrincipalAmount:80000,contractInterestAmount:5000,monetaryCorrectionAmount:3000}),true);
+assert.equal(matchesLegacyIllustrativeDistrato({paidPrincipalAmount:80001,contractInterestAmount:5000,monetaryCorrectionAmount:3000}),false);

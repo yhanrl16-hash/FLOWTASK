@@ -11,36 +11,37 @@ export function RealTimeSimulatorView(){
   try{return JSON.parse(localStorage.getItem('distratoflow_calc_settings')||'null')||{};}catch{return {};}
  });
   // Estados do Simulador Interativo
-  const [simPrincipal, setSimPrincipal] = useState<number>(50000);
-  const [simInterest, setSimInterest] = useState<number>(3200);
-  const [simCorrection, setSimCorrection] = useState<number>(1800);
-  const [simAddition, setSimAddition] = useState<number>(500);
-  const [simDiscount, setSimDiscount] = useState<number>(2000);
+  const [simPrincipal, setSimPrincipal] = useState<number>(0);
+  const [simInterest, setSimInterest] = useState<number>(0);
+  const [simCorrection, setSimCorrection] = useState<number>(0);
+  const [simAddition, setSimAddition] = useState<number>(0);
+  const [simDiscount, setSimDiscount] = useState<number>(0);
   const [simCession, setSimCession] = useState<number>(0);
-  const [simRetentionPct, setSimRetentionPct] = useState<number>(settings.defaultRetentionPercentage ?? 20);
+  const [simRetentionPct, setSimRetentionPct] = useState<number>(settings.defaultRetentionPercentage ?? 0);
   const [simOutstandingIptu, setSimOutstandingIptu] = useState<number>(0);
   const [simOutstandingCosts, setSimOutstandingCosts] = useState<number>(0);
 
   // Acordo & Indenização
-  const [simAgreementAmount, setSimAgreementAmount] = useState<number>(55000);
-  const [simAddendumAmount, setSimAddendumAmount] = useState<number>(4000);
-  const [simInstallmentsCount, setSimInstallmentsCount] = useState<number>(5);
+  const [simAgreementAmount, setSimAgreementAmount] = useState<number>(0);
+  const [simAddendumAmount, setSimAddendumAmount] = useState<number>(0);
+  const [simInstallmentsCount, setSimInstallmentsCount] = useState<number>(0);
   const [simFirstDueDate, setSimFirstDueDate] = useState<string>(
-    new Date(Date.now() + 15 * 24 * 3600 * 1000).toISOString().split('T')[0]
+    ''
   );
 
   // Vistoria e IPTU
-  const [simPhotoDaysAgo, setSimPhotoDaysAgo] = useState<number>(32);
-  const [simIptuBase, setSimIptuBase] = useState<number>(2400);
+  const [simPhotoDate,setSimPhotoDate]=useState('');
+  const [simIptuBase, setSimIptuBase] = useState<number>(0);
   const [simOriginalPeriodAmount,setSimOriginalPeriodAmount]=useState<number|undefined>(undefined);
   const [simOriginalPeriodAsOf,setSimOriginalPeriodAsOf]=useState('');
   const [simSaleDate,setSimSaleDate]=useState('');
   const [simIptuDate,setSimIptuDate]=useState('');
   const [simIptuItems,setSimIptuItems]=useState<AnnualRevenue[]>([]);
-  const [simDiscountOne,setSimDiscountOne]=useState(2287.74);
-  const [simDiscountTwo,setSimDiscountTwo]=useState(154.29);
+  const [simRefundBase,setSimRefundBase]=useState(0);
+  const [simDiscountOne,setSimDiscountOne]=useState(0);
+  const [simDiscountTwo,setSimDiscountTwo]=useState(0);
   const [simIptuDivisor,setSimIptuDivisor]=useState(360);
-  const [simIptuRate, setSimIptuRate] = useState<number>(settings.defaultIptuAdminRate || 10);
+  const [simIptuRate, setSimIptuRate] = useState<number>(settings.defaultIptuAdminRate ?? 0);
 
   // Cálculos do Simulador
   const distratoTotals = calculateDistratoTotals({
@@ -67,7 +68,6 @@ export function RealTimeSimulatorView(){
     simFirstDueDate
   );
 
-  const simPhotoDate = new Date(Date.now() - simPhotoDaysAgo * 24 * 3600 * 1000).toISOString().split('T')[0];
   const inspectionVal = validateInspectionPhotoDate(simPhotoDate);
 
 
@@ -246,6 +246,7 @@ export function RealTimeSimulatorView(){
                 </div>
               </div>
 
+              <label className="text-xs">Vencimento da primeira parcela<input type="date" value={simFirstDueDate} onChange={e=>setSimFirstDueDate(e.target.value)} className="block rounded border p-2"/></label>
               {/* Resultado Indenização */}
               <div className="p-4 bg-blue-50/60 rounded-xl border border-blue-200 space-y-3">
                 <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
@@ -297,7 +298,7 @@ export function RealTimeSimulatorView(){
               </div>
             </div>
 
-            <section className="space-y-3 border-t pt-4"><h3 className="text-sm font-bold">Exemplo de Provisionado — base R$ 11.895,99</h3><div className="grid gap-3 sm:grid-cols-2"><label className="text-xs">Parcela 1 a descontar<input aria-label="Simular primeiro desconto" type="number" min="0" step="0.01" value={simDiscountOne} onChange={e=>setSimDiscountOne(Math.max(0,Number(e.target.value)||0))} className="mt-1 w-full rounded border p-2"/></label><label className="text-xs">Parcela 2 a descontar<input aria-label="Simular segundo desconto" type="number" min="0" step="0.01" value={simDiscountTwo} onChange={e=>setSimDiscountTwo(Math.max(0,Number(e.target.value)||0))} className="mt-1 w-full rounded border p-2"/></label></div><FinancialSummary source={{category:'Distrato Bilateral',distratoData:{paidPrincipalAmount:17751.4,contractInterestAmount:4251.78,monetaryCorrectionAmount:2504.72,additionAmount:1.13,discountAmount:717.04,assignmentOfRightsAmount:0,totalPaidAmount:23791.99,retentionPercentage:50,calculatedRetentionAmount:11896,totalToReceive:11895.99},adminCancellationData:{refundBaseAmount:11895.99,refundDeductions:[{id:'one',installment:'Parcela 1',dueDate:'2026-11-25',amount:simDiscountOne},{id:'two',installment:'Parcela 2',dueDate:'2026-12-25',amount:simDiscountTwo}],refundFinalDueDate:'2028-12-29'}}}/></section>
+            <section className="space-y-3 border-t pt-4"><h3 className="text-sm font-bold">Simulação de Provisionado</h3><div className="grid gap-3 sm:grid-cols-3"><label className="text-xs">Base informada (R$)<input type="number" min="0" step="0.01" value={simRefundBase} onChange={e=>setSimRefundBase(Math.max(0,Number(e.target.value)||0))} className="mt-1 w-full rounded border p-2"/></label><label className="text-xs">Primeiro desconto<input aria-label="Simular primeiro desconto" type="number" min="0" step="0.01" value={simDiscountOne} onChange={e=>setSimDiscountOne(Math.max(0,Number(e.target.value)||0))} className="mt-1 w-full rounded border p-2"/></label><label className="text-xs">Segundo desconto<input aria-label="Simular segundo desconto" type="number" min="0" step="0.01" value={simDiscountTwo} onChange={e=>setSimDiscountTwo(Math.max(0,Number(e.target.value)||0))} className="mt-1 w-full rounded border p-2"/></label></div><FinancialSummary source={{category:'Distrato Bilateral',adminCancellationData:{refundBaseAmount:simRefundBase,refundDeductions:[{id:'one',installment:'Parcela 1',dueDate:'',amount:simDiscountOne},{id:'two',installment:'Parcela 2',dueDate:'',amount:simDiscountTwo}]}}}/></section>
             <IptuPeriodFields originalPeriodAmount={simOriginalPeriodAmount} originalPeriodAsOf={simOriginalPeriodAsOf} onOriginalPeriod={(amount,asOf)=>{setSimOriginalPeriodAmount(amount);setSimOriginalPeriodAsOf(asOf);}} saleDate={simSaleDate} onSaleDate={setSimSaleDate} divisor={simIptuDivisor} onDivisor={setSimIptuDivisor} items={simIptuItems} onItems={setSimIptuItems} category="Distrato Bilateral" date={simIptuDate} annualBase={simIptuBase} rate={simIptuRate} onDate={setSimIptuDate} onBase={setSimIptuBase} onRate={setSimIptuRate}/>
             {/* Simulação 3: Vistoria (30 dias) */}
             <div className="space-y-3 pt-4 border-t border-slate-100">
@@ -309,14 +310,12 @@ export function RealTimeSimulatorView(){
               <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 items-center">
                 <div>
                   <label className="block text-[11px] font-semibold text-slate-700 mb-1">
-                    Dias desde que a foto foi tirada: {simPhotoDaysAgo} dias
+                    Data da foto informada
                   </label>
                   <input
-                    type="range"
-                    min="1"
-                    max="60"
-                    value={simPhotoDaysAgo}
-                    onChange={(e) => setSimPhotoDaysAgo(parseInt(e.target.value) || 1)}
+                    type="date"
+                    value={simPhotoDate}
+                    onChange={(e) => setSimPhotoDate(e.target.value)}
                     className="w-full accent-amber-600 cursor-pointer"
                   />
                 </div>
@@ -337,7 +336,7 @@ export function RealTimeSimulatorView(){
                     <div>
                       <div>{inspectionVal.message}</div>
                       <div className="text-[10px] opacity-80 mt-0.5">
-                        Data Simulada da Foto: {simPhotoDate} | Referência Limite: 30 dias
+                        Data informada: {simPhotoDate||'Não informada'} | Referência Limite: 30 dias
                       </div>
                     </div>
                   </div>

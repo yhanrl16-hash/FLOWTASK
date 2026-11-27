@@ -43,7 +43,7 @@ export const AcordoJuridicoTab: React.FC<AcordoJuridicoTabProps> = ({
   commentEditorUser,
 }) => {
   const initial: SettlementAgreementData = task.agreementData || {
-    agreementAmount:0,iptuWithheldAmount:0,netAmountToReceive:0,installmentsCount:1,
+    agreementAmount:0,iptuWithheldAmount:0,netAmountToReceive:0,installmentsCount:0,
     installmentAmount:0,lastInstallmentAmount:0,firstDueDate:'',
     hasLawyerFeesOutsideAgreement:false,hasConstruction:false,hasIptuPayment:false,terminationReason:'',
   };
@@ -51,9 +51,9 @@ export const AcordoJuridicoTab: React.FC<AcordoJuridicoTabProps> = ({
   const [agreementAmount, setAgreementAmount] = useState<number>(initial.agreementAmount || 0);
   const [iptuWithheldAmount, setIptuWithheldAmount] = useState<number>(initial.iptuWithheldAmount || 0);
   const [iptuPeriod, setIptuPeriod] = useState<string>(initial.iptuPeriod || '');
-  const [installmentsCount, setInstallmentsCount] = useState<number>(initial.installmentsCount || 1);
+  const [installmentsCount, setInstallmentsCount] = useState<number>(initial.installmentsCount || 0);
   const [firstDueDate, setFirstDueDate] = useState<string>(
-    initial.firstDueDate || new Date().toISOString().split('T')[0]
+    initial.firstDueDate || ''
   );
 
   // Advogado
@@ -62,10 +62,10 @@ export const AcordoJuridicoTab: React.FC<AcordoJuridicoTabProps> = ({
   );
   const [lawyerFeesAmount, setLawyerFeesAmount] = useState<number>(initial.lawyerFeesAmount || 0);
   const [lawyerInstallmentsCount, setLawyerInstallmentsCount] = useState<number>(
-    initial.lawyerInstallmentsCount || 1
+    initial.lawyerInstallmentsCount || 0
   );
   const [lawyerFirstDueDate, setLawyerFirstDueDate] = useState<string>(
-    initial.lawyerFirstDueDate || new Date().toISOString().split('T')[0]
+    initial.lawyerFirstDueDate || ''
   );
 
   // Características

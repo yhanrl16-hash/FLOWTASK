@@ -1,3 +1,4 @@
+import {validPaymentDay} from './paymentEntries';
 import {totalRetentionPercent} from './retentionBreakdown';
 import { evaluateOfficialFormula } from '../services/officialFormulaSettings';
 import {
@@ -21,10 +22,10 @@ export function calculateInstallmentsSchedule(
   lastInstallmentAmount: number;
   schedule: InstallmentSimulation[];
 } {
-  const count = Math.max(1, Math.floor(installmentsCount || 1));
+  const count = installmentsCount;
   const total = Math.max(0, Number(totalAmount) || 0);
 
-  if (total <= 0 || count <= 0) {
+  if (!Number.isFinite(total)||total <= 0 || !Number.isInteger(count)||count <= 0||count>240||!validPaymentDay(firstDueDate)) {
     return {
       baseInstallmentAmount: 0,
       lastInstallmentAmount: 0,
@@ -40,11 +41,8 @@ export function calculateInstallmentsSchedule(
 
   const schedule: InstallmentSimulation[] = [];
 
-  // Parse primeira data ou hoje se inválido
-  let initialDate = new Date(firstDueDate);
-  if (isNaN(initialDate.getTime())) {
-    initialDate = new Date();
-  }
+  // Nunca gerar vencimento presumido: a data civil já foi validada.
+  const initialDate = new Date(firstDueDate+'T00:00:00Z');
 
   const initialDay = initialDate.getUTCDate();
   const initialMonth = initialDate.getUTCMonth();

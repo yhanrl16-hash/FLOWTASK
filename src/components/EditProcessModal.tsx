@@ -1,3 +1,4 @@
+import {matchesLegacyIllustrativeDistrato} from '../utils/legacyIllustrativeDistrato';
 import {WindowGlobe} from './holograms/WindowGlobe';
 import {inspectionDeadlineApplies} from '../utils/processCompletion';
 import {changeProcessIdentity} from '../services/processIdentity';
@@ -32,7 +33,7 @@ import { optionalIptuPeriod, additionalRevenueTotal } from '../utils/administrat
 import type { AdditionalRevenue, AnnualRevenue } from '../types';
 import { NewBadge } from './NewBadge';
 import React, { useState } from 'react';
-import { useSessionDraftState, clearSessionDraftScope } from '../hooks/useSessionDraftState';
+import { useSessionDraftState, clearSessionDraftScope, readSessionDraft } from '../hooks/useSessionDraftState';
 import {
   X,
   Save,
@@ -138,26 +139,32 @@ export const EditProcessModal: React.FC<EditProcessModalProps> = ({
   // ESTADOS DA TELA DE DISTRATO
   // ==========================================
   const initDistrato = task.distratoData || {
-    paidPrincipalAmount: 80000,
-    contractInterestAmount: 5000,
-    monetaryCorrectionAmount: 3000,
+    paidPrincipalAmount: 0,
+    contractInterestAmount: 0,
+    monetaryCorrectionAmount: 0,
     additionAmount: 0,
     discountAmount: 0,
     assignmentOfRightsAmount: 0,
-    totalPaidAmount: 88000,
-    retentionPercentage: 20,
-    calculatedRetentionAmount: 17600,
-    totalToReceive: 70400,
+    totalPaidAmount: 0,
+    retentionPercentage: 0,
+    calculatedRetentionAmount: 0,
+    totalToReceive: 0,
     distratoNotes: '',
   };
 
+  // Um rascunho antigo pode conter o preenchimento automático já removido.
+  // Isolar somente a combinação conhecida sem fonte salva, mantendo outros campos e o rascunho antigo até decisão do operador.
+  const [legacyDraftSuspect]=useState(()=>!task.distratoData&&matchesLegacyIllustrativeDistrato({paidPrincipalAmount:readSessionDraft(currentUser.id,draftScope,draftFinancialKey('principal'),0),contractInterestAmount:readSessionDraft(currentUser.id,draftScope,draftFinancialKey('interest'),0),monetaryCorrectionAmount:readSessionDraft(currentUser.id,draftScope,draftFinancialKey('correction'),0)}));
+  const [legacyValuesReviewed,setLegacyValuesReviewed]=useState(false);
+  const legacySavedSuspect=matchesLegacyIllustrativeDistrato(task.distratoData);
+  const draftFinancialKey=(field:string)=>legacyDraftSuspect?field+'-without-example-v2':field;
   const [principal, setPrincipal] = useSessionDraftState<number>(currentUser.id,draftScope,'principal',initDistrato.paidPrincipalAmount || 0);
   const [interest, setInterest] = useSessionDraftState<number>(currentUser.id,draftScope,'interest',initDistrato.contractInterestAmount || 0);
   const [correction, setCorrection] = useSessionDraftState<number>(currentUser.id,draftScope,'correction',initDistrato.monetaryCorrectionAmount || 0);
   const [addition, setAddition] = useSessionDraftState<number>(currentUser.id,draftScope,'addition',initDistrato.additionAmount || 0);
   const [discount, setDiscount] = useSessionDraftState<number>(currentUser.id,draftScope,'discount',initDistrato.discountAmount || 0);
   const [cession, setCession] = useSessionDraftState<number>(currentUser.id,draftScope,'cession',initDistrato.assignmentOfRightsAmount || 0);
-  const [retentionPct, setRetentionPct] = useSessionDraftState<number>(currentUser.id,draftScope,'retentionPct',initDistrato.retentionPercentage ?? 20);
+  const [retentionPct, setRetentionPct] = useSessionDraftState<number>(currentUser.id,draftScope,draftFinancialKey('retentionPct'),initDistrato.retentionPercentage ?? 0);
   const [retentionEntries,setRetentionEntries] = useSessionDraftState<RetentionEntry[]>(currentUser.id,draftScope,'retentionEntries',initDistrato.retentionEntries||[]);
   const retentionTotalPct=totalRetentionPercent(retentionPct,retentionEntries);
   const [distratoNotes, setDistratoNotes] = useSessionDraftState<string>(currentUser.id,draftScope,'distratoNotes',initDistrato.distratoNotes || '');
@@ -216,13 +223,13 @@ export const EditProcessModal: React.FC<EditProcessModalProps> = ({
     initAgreement.iptuPaymentPeriod || ''
   );
   const [terminationReason, setTerminationReason] = useSessionDraftState<string>(currentUser.id,draftScope,'terminationReason',
-    initAgreement.terminationReason || 'Cancelamento sob Acordo Judicial'
+    initAgreement.terminationReason || ''
   );
   const [installmentsCount, setInstallmentsCount] = useSessionDraftState<number>(currentUser.id,draftScope,'installmentsCount',
-    initAgreement.installmentsCount || 6
+    initAgreement.installmentsCount || 0
   );
   const [firstDueDate, setFirstDueDate] = useSessionDraftState<string>(currentUser.id,draftScope,'firstDueDate',
-    initAgreement.firstDueDate || new Date().toISOString().split('T')[0]
+    initAgreement.firstDueDate || ''
   );
 
   const [hasLawyerFees, setHasLawyerFees] = useSessionDraftState<boolean>(currentUser.id,draftScope,'hasLawyerFees',
@@ -232,10 +239,10 @@ export const EditProcessModal: React.FC<EditProcessModalProps> = ({
     initAgreement.lawyerFeesAmount || 0
   );
   const [lawyerInstallmentsCount, setLawyerInstallmentsCount] = useSessionDraftState<number>(currentUser.id,draftScope,'lawyerInstallmentsCount',
-    initAgreement.lawyerInstallmentsCount || 1
+    initAgreement.lawyerInstallmentsCount || 0
   );
   const [lawyerFirstDueDate, setLawyerFirstDueDate] = useSessionDraftState<string>(currentUser.id,draftScope,'lawyerFirstDueDate',
-    initAgreement.lawyerFirstDueDate || new Date().toISOString().split('T')[0]
+    initAgreement.lawyerFirstDueDate || ''
   );
 
   const [hasAddendum, setHasAddendum] = useSessionDraftState<boolean>(currentUser.id,draftScope,'hasAddendum',Boolean(initAgreement.hasAddendum));
@@ -311,7 +318,7 @@ export const EditProcessModal: React.FC<EditProcessModalProps> = ({
   const [iptuCosts, setIptuCosts] = useSessionDraftState<number>(currentUser.id,draftScope,'iptuCosts',initAdmin.iptuCostsAmount || 0);
   const [iptuBase, setIptuBase] = useSessionDraftState<number>(currentUser.id,draftScope,'iptuBase',initAdmin.iptuBaseValue || 0);
   const [iptuDivisor,setIptuDivisor]=useSessionDraftState<number>(currentUser.id,draftScope,'iptuDivisor',initAdmin.iptuYearDivisor ?? 360);
-  const [iptuRate, setIptuRate] = useSessionDraftState<number>(currentUser.id,draftScope,'iptuRate',initAdmin.iptuAdminRate ?? 10);
+  const [iptuRate, setIptuRate] = useSessionDraftState<number>(currentUser.id,draftScope,'iptuRate',initAdmin.iptuAdminRate ?? 0);
   const [iptuOriginalPeriodAmount,setIptuOriginalPeriodAmount]=useSessionDraftState<number|undefined>(currentUser.id,draftScope,'iptuOriginalPeriodAmount',initAdmin.iptuOriginalPeriodAmount);
   const [iptuOriginalPeriodAsOf,setIptuOriginalPeriodAsOf]=useSessionDraftState<string>(currentUser.id,draftScope,'iptuOriginalPeriodAsOf',initAdmin.iptuOriginalPeriodAsOf||'');
   const [saleDate,setSaleDate]=useSessionDraftState<string>(currentUser.id,draftScope,'saleDate',normalizeSaleDate(task.adminCancellationData?.saleDate || task.customFields?.['Data da venda']));
@@ -381,6 +388,7 @@ export const EditProcessModal: React.FC<EditProcessModalProps> = ({
     e.preventDefault();
     if(identityBusy)return;
     setError('');
+    if((legacySavedSuspect||legacyDraftSuspect)&&!legacyValuesReviewed){setError('Confira a composição financeira na aba Distrato e confirme os valores antes de salvar.');return;}
     const retentionIssue=validateRetentionBreakdown(retentionPct,retentionEntries);
     if(retentionIssue){setError(retentionIssue);return;}
 
@@ -732,6 +740,7 @@ export const EditProcessModal: React.FC<EditProcessModalProps> = ({
 
         {/* Form Body */}
         <form onSubmit={handleSubmit} className="flex-1 overflow-y-auto p-4 sm:p-6 space-y-4">
+          {(legacySavedSuspect||legacyDraftSuspect)&&<div role="alert" className="rounded border border-amber-500 p-3 text-sm"><strong>Conferência obrigatória da composição financeira</strong><p>{legacySavedSuspect?'Os valores salvos coincidem com um antigo preenchimento automático. Isso não prova que são fictícios; compare com o documento original.':'Um rascunho antigo coincidia com o preenchimento de demonstração. Os campos afetados iniciam sem esse exemplo; confira e informe os valores reais.'}</p><label className="flex gap-2 items-center mt-2"><input type="checkbox" checked={legacyValuesReviewed} onChange={ev=>setLegacyValuesReviewed(ev.target.checked)}/> Conferi a composição financeira com a fonte real.</label></div>}
           <ConfiguredDataLists/>
           <label className="block text-xs font-semibold text-slate-700">Departamento<input data-collab-field="department" list={catalogListId("department")} aria-label="Departamento" value={department} onChange={e=>setDepartment(e.target.value)} className="mt-1 w-full rounded border border-slate-300 p-2 text-sm"/></label>
           <ConfiguredProcessFields category={category} values={customValues} onChange={setCustomValues}/>
