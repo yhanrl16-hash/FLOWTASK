@@ -1,3 +1,4 @@
+import {effectiveApprovalTime,validateEffectiveApprovalTime} from '../utils/approvalEffectiveTime';
 import {stageResidence,formatStageResidence} from '../utils/stageResidence';
 import {ProcessPaymentEntries} from './ProcessPaymentEntries';
 import {ConfirmedMaintenancePanel} from './ConfirmedMaintenancePanel';
@@ -148,6 +149,7 @@ interface ProcessDetailModalProps {
   diagnosticSyncState?:ProcessDiagnosticContext['syncState'];
   onRecordAnalysisStart?:(task:ProcessTask,startedAt:string)=>Promise<void>;
   onSaveApprovalForwardingConfirmed?: (updatedTask: ProcessTask) => Promise<boolean>;
+  onSaveEffectiveApprovalTime?: (expected:ProcessTask,approvedAt:string|undefined)=>Promise<boolean>;
   canEditAdmin?: boolean;
   clockCoveredByModal?: boolean;
   zohoStatus?:ZohoSyncStatus;
@@ -173,6 +175,7 @@ export const ProcessDetailModal: React.FC<ProcessDetailModalProps> = ({
   onSavePaymentEntriesConfirmed,
   onSaveAdminTaskConfirmed,
   onSaveApprovalForwardingConfirmed,
+  onSaveEffectiveApprovalTime,
   onRecordAnalysisStart,
   diagnosticSyncState,
   canEditAdmin = false,
@@ -321,6 +324,12 @@ export const ProcessDetailModal: React.FC<ProcessDetailModalProps> = ({
    setApprovalForwardingInput(approvalIsoToLocalDateTime(task.approvalForwardedAt));
    setApprovalForwardingError('');
   },[task.id,task.approvalForwardedAt]);
+  const effectiveApproval=effectiveApprovalTime(task,stages,now);
+  const [effectiveApprovalInput,setEffectiveApprovalInput]=useState(()=>approvalIsoToLocalDateTime(task.approvalEffectiveRegistration?.approvedAt||effectiveApproval?.at));
+  const [effectiveApprovalBusy,setEffectiveApprovalBusy]=useState(false);
+  const [effectiveApprovalMessage,setEffectiveApprovalMessage]=useState('');
+  React.useEffect(()=>{setEffectiveApprovalInput(approvalIsoToLocalDateTime(task.approvalEffectiveRegistration?.approvedAt||effectiveApproval?.at));},[task.id,task.approvalEffectiveRegistration?.approvedAt,effectiveApproval?.at]);
+  React.useEffect(()=>{setEffectiveApprovalMessage('');},[task.id]);
 
   const [paymentReceiptName, setPaymentReceiptName] = useSessionDraftState(currentUser.id,draftScope,'paymentReceiptName','');
   const [showDeleteModal, setShowDeleteModal] = useState(false);
@@ -728,7 +737,7 @@ export const ProcessDetailModal: React.FC<ProcessDetailModalProps> = ({
   };
 
   const saveApprovalForwardingDateTime=async(remove=false)=>{
-    if(approvalForwardingSaveState==='saving')return;
+    if(approvalForwardingSaveState==='saving'||effectiveApprovalBusy)return;
     setApprovalForwardingError('');
     setApprovalForwardingSaveState('idle');
     if(!canEditAdmin){setApprovalForwardingError('Sem permissão para editar o processo.');return;}
@@ -738,6 +747,7 @@ export const ProcessDetailModal: React.FC<ProcessDetailModalProps> = ({
       setApprovalForwardingError('A data e a hora de encaminhamento não podem estar no futuro.');
       return;
     }
+    if(iso&&task.approvalEffectiveRegistration&&Date.parse(iso)>Date.parse(task.approvalEffectiveRegistration.approvedAt)){setApprovalForwardingError('O envio não pode ser posterior à aprovação efetiva registrada.');return;}
     if(!onSaveApprovalForwardingConfirmed){
       setApprovalForwardingError('Não foi possível confirmar a conexão para salvar.');
       return;
@@ -767,10 +777,24 @@ export const ProcessDetailModal: React.FC<ProcessDetailModalProps> = ({
     }
   };
 
+  const saveEffectiveApproval=async(remove=false)=>{
+    if(!canEditAdmin||!onSaveEffectiveApprovalTime||effectiveApprovalBusy)return;
+    const iso=remove?undefined:approvalLocalDateTimeToIso(effectiveApprovalInput.trim())||undefined;
+    const error=remove?'':!iso?'Informe data e hora válidas da aprovação.':validateEffectiveApprovalTime(task,iso,new Date());
+    if(error){setEffectiveApprovalMessage(error);return;}
+    if(remove&&!window.confirm('Remover a data e hora informadas manualmente? O histórico de decisões permanece intacto.'))return;
+    setEffectiveApprovalBusy(true);setEffectiveApprovalMessage('');
+    try{
+      const ok=await onSaveEffectiveApprovalTime(task,iso);
+      setEffectiveApprovalMessage(ok?(remove?'Registro manual removido.':'Data e hora da aprovação salvas no Firestore.'):'O Firestore não confirmou a gravação.');
+    }catch(error){setEffectiveApprovalMessage(error instanceof Error?error.message:String(error));}
+    finally{setEffectiveApprovalBusy(false);}
+  };
+
   const handleSubmitApproval = (e: React.FormEvent) => {
     e.preventDefault();
     setApprovalError('');
-    if(approvalForwardingSaveState==='saving')return;
+    if(approvalForwardingSaveState==='saving'||effectiveApprovalBusy)return;
     if(missingApprovalForwardingDateTime(task,stages)){
      setApprovalError('Pendência obrigatória: registre e salve a data e hora do encaminhamento para aprovação nesta aba antes de decidir.');
      return;
@@ -2396,6 +2420,20 @@ export const ProcessDetailModal: React.FC<ProcessDetailModalProps> = ({
                  {approvalForwardingSaveState==='saved'&&!approvalForwardingError&&<p role="status" data-testid="approval-forwarding-save-confirmed" className="mt-2 text-xs font-bold text-emerald-800">Data e hora salvas com sucesso no Firestore.{awaitingApproval?' A pendência foi retirada do resumo de aprovação.':''}</p>}
                  {approvalForwardingError&&<p role="alert" className="mt-2 text-xs font-bold text-rose-700">{approvalForwardingError}</p>}
                 </section>}
+
+                <section data-testid="approval-effective-date-time" className="rounded-xl border border-emerald-300 bg-emerald-50 p-4 space-y-3">
+                  <h4 className="text-sm font-bold text-slate-950">Data e hora da aprovação efetiva</h4>
+                  <p className="text-xs text-slate-700">Informe quando o processo foi realmente aprovado, inclusive fora do FLOWTASK. Salvar este registro não aprova, movimenta ou altera o SLA do processo.</p>
+                  {effectiveApproval&&<p className="text-xs font-semibold text-emerald-900">Registrado: {formatDateTime(effectiveApproval.at)} · {effectiveApproval.source}</p>}
+                  <div className="flex flex-wrap items-end gap-3">
+                    <label className="min-w-[225px] flex-1 text-xs font-bold text-slate-800">Data e hora da aprovação
+                      <input type="datetime-local" aria-label="Data e hora da aprovação efetiva" value={effectiveApprovalInput} disabled={!canEditAdmin||effectiveApprovalBusy||approvalForwardingSaveState==='saving'} onChange={e=>{setEffectiveApprovalInput(e.target.value);setEffectiveApprovalMessage('');}} className="mt-1 block w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-950"/>
+                    </label>
+                    <button type="button" disabled={!canEditAdmin||!onSaveEffectiveApprovalTime||!effectiveApprovalInput||effectiveApprovalBusy||approvalForwardingSaveState==='saving'} onClick={()=>void saveEffectiveApproval()} className="rounded-lg bg-emerald-700 px-4 py-2 text-xs font-bold text-white disabled:opacity-50">{effectiveApprovalBusy?'Salvando...':'Salvar data e hora da aprovação'}</button>
+                    {canEditAdmin&&task.approvalEffectiveRegistration&&<button type="button" disabled={effectiveApprovalBusy} onClick={()=>void saveEffectiveApproval(true)} className="rounded-lg border border-rose-300 px-4 py-2 text-xs font-bold text-rose-800">Remover registro manual</button>}
+                  </div>
+                  {effectiveApprovalMessage&&<p role="status" className="text-xs font-semibold text-slate-900">{effectiveApprovalMessage}</p>}
+                </section>
 
                 {approvalDecision==='aprovado' && (
                   <p className="rounded-lg border border-amber-300 bg-amber-50 p-3 text-xs font-semibold text-amber-950">

@@ -533,6 +533,8 @@ export interface ProcessTask {
   approvalForwardedAt?: string;
   /** Usuário que registrou a data/hora; histórico da ação fica no auditLogs. */
   approvalForwardedBy?: string;
+  /** Registro informado da aprovação efetiva, distinto da decisão e da transição de etapa. */
+  approvalEffectiveRegistration?: {approvedAt:string;registeredAt:string;registeredBy:string;registeredById:string};
   /** Bloqueios identificados para o titular; opções administradas nas configurações. */
   clientBlocks?: string[];
   installmentMaintenance?: InstallmentMaintenanceData;

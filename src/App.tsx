@@ -37,7 +37,7 @@ import {
 import { NewFeaturesProvider } from './components/NewBadge';
 import {LatestUpdateNotice} from './components/LatestUpdateNotice';
 import React, { useState, useEffect, useRef } from 'react';
-import {recordSharedAnalysisStart,watchSharedProcesses,advanceSharedProcesses,forwardSharedProcesses,saveSharedProcess,deleteSharedProcess,migrateLocalProcesses,clearSharedProcesses} from './services/sharedProcesses';
+import {recordSharedEffectiveApproval,recordSharedAnalysisStart,watchSharedProcesses,advanceSharedProcesses,forwardSharedProcesses,saveSharedProcess,deleteSharedProcess,migrateLocalProcesses,clearSharedProcesses} from './services/sharedProcesses';
 import {
   ProcessTask,
   Stage,
@@ -1129,6 +1129,7 @@ export function App() {
     updatedTask.currentStageDeadlineAt=pendingApprovalTask.currentStageDeadlineAt;
     updatedTask.approvalForwardedAt=pendingApprovalTask.approvalForwardedAt;
     updatedTask.approvalForwardedBy=pendingApprovalTask.approvalForwardedBy;
+    updatedTask.approvalEffectiveRegistration=pendingApprovalTask.approvalEffectiveRegistration;
     updatedTask.priority=resolveProcessPriority(updatedTask,stages,new Date(nowIso)).level;
 
     // Nunca anunciar sucesso ou fechar o modal antes de confirmar a etapa,
@@ -1363,6 +1364,7 @@ export function App() {
       try{
         if(!task||pendingProcessWrites.current.has(id))throw Error('Processo indisponível ou com edição pendente.');
         if(!isAwaitingApprovalForwarding(task,stages)||hasApprovalForwardingDateTime(task))throw Error('Processo fora da aprovação ou com envio já registrado.');
+        if(task.approvalEffectiveRegistration&&Date.parse(iso)>Date.parse(task.approvalEffectiveRegistration.approvedAt))throw Error('O envio não pode ser posterior à aprovação efetiva registrada.');
         const stamp=new Date().toISOString();
         const updated=synchronizeApprovalForwardingPending({...task,approvalForwardedAt:iso,approvalForwardedBy:currentUser.name},stages,stamp,task);
         const candidate={...updated,priority:resolveProcessPriority(updated,stages,new Date()).level,auditLogs:[{
@@ -1428,6 +1430,15 @@ export function App() {
     return true;
   };
 
+
+  const handleSaveEffectiveApprovalTime=async(expected:ProcessTask,approvedAt:string|undefined):Promise<boolean>=>{
+    if(!sharedReady||sharedError||!canEditProcess(currentUser)||pendingProcessWrites.current.has(expected.id))return false;
+    const committed=await recordSharedEffectiveApproval(expected,approvedAt,currentUser);
+    remoteBaseline.current.set(committed.id,JSON.stringify(committed));
+    setTasks(previous=>previous.map(item=>item.id===committed.id&&!pendingProcessWrites.current.has(item.id)?committed:item));
+    setSelectedTask(previous=>previous?.id===committed.id&&!pendingProcessWrites.current.has(committed.id)?committed:previous);
+    return committed.approvalEffectiveRegistration?.approvedAt===approvedAt;
+  };
 
   /** Confirma o registro de encaminhamento somente após persistência no Firestore. */
   const handleSaveApprovalForwardingConfirmed=(updatedTask:ProcessTask):Promise<boolean>=>{
@@ -2097,6 +2108,7 @@ export function App() {
               stageTransitionSuggestion(stages.find(stage=>stage.id===stageId),task),undefined,task):undefined}
           diagnosticSyncState={!sharedReady||sharedError?'indisponível':pendingProcessWrites.current.has(selectedTask.id)?'pendente':'confirmado'}
           onSaveApprovalForwardingConfirmed={handleSaveApprovalForwardingConfirmed}
+          onSaveEffectiveApprovalTime={handleSaveEffectiveApprovalTime}
           onRecordAnalysisStart={(task,startedAt)=>recordSharedAnalysisStart(task,startedAt,currentUser)}
           canEditAdmin={canEditProcess(currentUser)}
           clockCoveredByModal={Boolean(taskForEdit||taskForStageChange||taskForTransfer)}

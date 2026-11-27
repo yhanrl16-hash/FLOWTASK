@@ -63,7 +63,7 @@ export function synchronizeApprovalForwardingPending(
  const inApproval=isAwaitingApprovalForwarding(task,stages);
  const entering=Boolean(previous&&inApproval&&!isAwaitingApprovalForwarding(previous,stages));
  // Novo encaminhamento: não aceitar a data de uma rodada de aprovação anterior.
- let normalized=entering?{...task,approvalForwardedAt:undefined,approvalForwardedBy:undefined}:task;
+ let normalized=entering?{...task,approvalForwardedAt:undefined,approvalForwardedBy:undefined,approvalEffectiveRegistration:undefined}:task;
  const present=(normalized.pendings||[]).find(p=>p.id===APPROVAL_FORWARDING_PENDING_ID);
  const valid=hasApprovalForwardingDateTime(normalized);
  if(inApproval&&normalized.approvalForwardedAt!==previous?.approvalForwardedAt){
