@@ -26,6 +26,10 @@ for(const view of mainViews){
 assert.equal(resolveNavigationHeading('calendar',{calendarTab:'notes'}).title,'Notas');
 assert.equal(resolveNavigationHeading('calendar',{calendarTab:'calendar'}).title,'Calendário');
 assert.equal(resolveNavigationHeading('simulation',{simulationTab:'realtime'}).title,'Simulador em tempo real');
+for(const route of ['simulation','comment_generator','installment_maintenance'] as const){
+ const heading=resolveNavigationHeading(route);
+ assert.equal(heading.section,'Workspace');assert.equal(heading.parent,'Simulação');
+}
 assert.equal(resolveNavigationHeading('simulation',{simulationTab:'installments'}).title,'Manutenção de parcelas');
 assert.equal(resolveNavigationHeading('advanced_settings',{settingsTab:'parameters',parameterSection:'stages'}).title,'Etapas e fluxos');
 assert.equal(resolveNavigationHeading('advanced_settings',{settingsTab:'appearance'}).title,'Aparência, contraste e cores');

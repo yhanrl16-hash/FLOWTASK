@@ -20,7 +20,7 @@ const shouldContain=(source,expressions,context)=>{
 
 shouldContain(sidebar,[/ft-navigation-tab/,/aria-current=\{isActive \? 'page' : undefined\}/], 'Menu principal');
 shouldContain(app,[
- /aria-selected=\{calendarTab===tab\}/,
+ /aria-current=\{selected\?'page':undefined\}/,
  /aria-current=\{settingsTab === tab \? 'page' : undefined\}/,
  /ft-navigation-tab rounded-lg px-5 py-2\.5/,
  /ft-navigation-tab rounded-lg px-4 py-2/,
