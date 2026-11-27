@@ -44,3 +44,16 @@ assert.doesNotMatch(companyFields,/\(match\?findCompanyWork\(match\[1\]/,
 assert.match(catalog,/COMPANY_WORKS_SETTINGS_KEY/,
  'Auditoria compara com mesma configuração usada pelo cadastro');
 console.log('Sem dados fictícios: exemplos não restaurados, Sublote omitido, campos vazios, empresa verificada e auditoria disponível.');
+
+const calc=readFileSync('src/utils/processCalculations.ts','utf8');
+const simulator=readFileSync('src/components/RealTimeSimulatorView.tsx','utf8');
+const agreement=readFileSync('src/components/AcordoJuridicoTab.tsx','utf8');
+const admin=readFileSync('src/components/CancelamentoAdminTab.tsx','utf8');
+assert.doesNotMatch(editForm,/paidPrincipalAmount:\s*80000|contractInterestAmount:\s*5000|monetaryCorrectionAmount:\s*3000|totalPaidAmount:\s*88000|totalToReceive:\s*70400/);
+assert.match(editForm,/legacyDraftSuspect/);
+assert.match(editForm,/legacyValuesReviewed/);
+assert.doesNotMatch(editForm,/initAgreement\.(?:lawyerFirstDueDate|firstDueDate) \|\| new Date/);
+assert.doesNotMatch(agreement,/initial\.(?:lawyerFirstDueDate|firstDueDate) \|\| new Date/);
+assert.doesNotMatch(admin,/initial\.cartorioStatus \|\| 'Notificado com Sucesso'/);
+assert.doesNotMatch(simulator,/useState<number>\((?:50000|3200|1800|500|2000|55000|4000|2400)\)|11895\.99|2287\.74|154\.29/);
+assert.match(calc,/!validPaymentDay\(firstDueDate\)/);

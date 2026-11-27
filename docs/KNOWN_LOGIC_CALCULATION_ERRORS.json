@@ -421,6 +421,29 @@
         324
       ],
       "safety": "Não alterar valores históricos, registros de pagamento, permissões ou regras de cálculo financeiro; revisão humana e CI antes de publicar."
+    },
+    {
+      "id": "LOGIC-034",
+      "domain": "integridade financeira",
+      "status": "correcao_proposta",
+      "symptom": "Processo sem composição financeira abre edição com valores e retenção exemplificativos; simulações e vencimentos presumidos podem induzir registros errados.",
+      "rootCause": "Fallback literal na edição, rascunho local persistente e função de parcelas que adotava data atual quando inválida.",
+      "expected": "Iniciar campos sem valores exemplificativos; não gerar parcelas sem data civil e quantidade válidas; sinalizar coincidências históricas para conferência.",
+      "sources": [
+        "src/components/EditProcessModal.tsx",
+        "src/components/AcordoJuridicoTab.tsx",
+        "src/components/CancelamentoAdminTab.tsx",
+        "src/components/RealTimeSimulatorView.tsx",
+        "src/utils/processCalculations.ts",
+        "src/components/DistratoScreenTab.tsx",
+        "src/utils/legacyIllustrativeDistrato.ts"
+      ],
+      "tests": [
+        "tests/noFictitiousProcessDefaults.test.mjs",
+        "tests/noInventedInstallmentSchedule.test.ts"
+      ],
+      "relatedPRs": [],
+      "safety": "Não apagar valores salvos por coincidência numérica; manter rascunhos antigos isolados, exigir conferência humana, não alterar fórmulas monetárias nem dados Firestore."
     }
   ]
 }

@@ -1,3 +1,4 @@
+import {matchesLegacyIllustrativeDistrato} from '../utils/legacyIllustrativeDistrato';
 import React, { useState } from 'react';
 import {distratoIptuSync} from '../utils/canonicalDistratoAllocation';
 import {calculateMoneyExpression} from '../utils/moneyFieldTools';
@@ -182,7 +183,7 @@ export const DistratoScreenTab: React.FC<DistratoScreenTabProps> = ({
             </div>
             <h3 className="text-lg font-bold text-white flex items-center gap-2">
               <Calculator className="w-5 h-5 text-indigo-400" />
-              Demonstrativo Financeiro do Distrato Contratual
+              Demonstrativo Financeiro do Distrato Contratual{matchesLegacyIllustrativeDistrato(task.distratoData)&&<span role="alert" className="block text-amber-500 text-xs">A composição coincide com um antigo exemplo automático. Confira os documentos; nenhum valor salvo foi apagado.</span>}
             </h3>
             <p className="text-xs text-slate-300 mt-1 max-w-2xl">
               Cálculo completo do valor total pago pelo cliente, juros, correção monetária, acréscimos, deduções e aplicação da alíquota de retenção contratual.

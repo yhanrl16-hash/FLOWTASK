@@ -293,7 +293,7 @@ export const CancelamentoAdminTab: React.FC<CancelamentoAdminTabProps> = ({
     initial.cartorioReturnDate || ''
   );
   const [cartorioStatus, setCartorioStatus] = useSessionDraftState<string>(userId,draftScope,'cartorioStatus',
-    initial.cartorioStatus || 'Notificado com Sucesso'
+    initial.cartorioStatus || ''
   );
   const [cartorioCosts, setCartorioCosts] = useSessionDraftState<number>(userId,draftScope,'cartorioCosts',initial.cartorioCostsAmount || 0);
 
@@ -325,7 +325,7 @@ export const CancelamentoAdminTab: React.FC<CancelamentoAdminTabProps> = ({
     initial.hasImprovements !== undefined ? initial.hasImprovements : Boolean(initial.hasConstruction)
   );
   const [defaultingSinceDate, setDefaultingSinceDate] = useSessionDraftState<string>(userId,draftScope,'defaultingSinceDate',
-    initial.defaultingSinceDate || (task.csvImport ? '' : task.openedAt ? task.openedAt.slice(0, 10) : '')
+    initial.defaultingSinceDate || ''
   );
   const [iptuYearsDescription, setIptuYearsDescription] = useSessionDraftState<string>(userId,draftScope,'iptuYearsDescription',
     initial.iptuYearsDescription || ''
@@ -1759,6 +1759,7 @@ export const CancelamentoAdminTab: React.FC<CancelamentoAdminTabProps> = ({
                     onChange={(e) => setCartorioStatus(e.target.value)}
                     className="w-full px-3 py-2 text-xs border border-slate-300 rounded-lg bg-white font-medium"
                   >
+                    <option value="">Não informado</option>
                     <option value="Notificado e constituído em mora">
                       Notificado e constituído em mora
                     </option>

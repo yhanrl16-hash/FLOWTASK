@@ -400,3 +400,7 @@ Validar segurança, persistência e interoperabilidade em duas sessões após a 
 ## Início de análise e data de encaminhamento
 
 O início real da contagem nas guias de conferência cria um comentário do Sistema por processo, com data e hora e identificação do operador. O registro usa transação e ID estável, sem alterar a data de entrada na etapa nem os totais locais do cronômetro. Apagar a data/hora manual do encaminhamento limpa o registro e reabre a pendência obrigatória enquanto o processo estiver aguardando aprovação. Editar ou apagar exige confirmação da persistência e fica na auditoria. Regressões: `tests/analysisStartComment.test.ts` e `tests/approvalForwardingDateTimePending.test.ts`.
+
+
+## PROCESS-NO-ILLUSTRATIVE-FINANCIAL-DEFAULTS — 27/11/2026
+Edição e simulação não devem carregar valores de demonstração, retenção contratual presumida, datas de vencimento ou quantidade de parcelas sem fonte. A função de parcelamento retorna lista vazia quando data civil ou quantidade são inválidas. Coincidência com antigos defaults em dados gravados exige conferência, jamais exclusão automática. Rascunho sem fonte que coincide integralmente com o exemplo antigo é isolado nos campos afetados. Defaults técnicos de zero não comprovam ausência de débito; parâmetros de cálculo oficiais permanecem. Testes: `tests/noFictitiousProcessDefaults.test.mjs`, `tests/noInventedInstallmentSchedule.test.ts`.
