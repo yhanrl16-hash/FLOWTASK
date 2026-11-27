@@ -5,14 +5,14 @@ export const DASHBOARD_CARD_GROUPS=[
  {name:'Indicadores principais',items:[
   {id:'kpi-total',label:'Processos cadastrados',defaultColor:'#243754'},
   {id:'kpi-active',label:'Em andamento',defaultColor:'#1c514d'},
-  {id:'kpi-completed',label:'Concluídos',defaultColor:'#244875'},
-  {id:'kpi-overdue',label:'SLA vencido',defaultColor:'#4a3265'},
+  {id:'kpi-completed',label:'Em etapa final',defaultColor:'#244875'},
+  {id:'kpi-overdue',label:'Ativos sem SLA em curso',defaultColor:'#4a3265'},
  ]},
  {name:'Painéis e gráficos',items:[
   {id:'panel-chart',label:'Novos processos',defaultColor:'#1d2e47'},
-  {id:'panel-today',label:'Prioridades de hoje',defaultColor:'#1d2e47'},
+  {id:'panel-today',label:'Prioridades operacionais',defaultColor:'#1d2e47'},
   {id:'panel-gauge',label:'Saúde dos prazos',defaultColor:'#1d2e47'},
-  {id:'panel-stages',label:'Distribuição por etapa',defaultColor:'#1d2e47'},
+  {id:'panel-stages',label:'5 etapas com maior volume',defaultColor:'#1d2e47'},
  ]},
  {name:'Tipos de processo',items:[
   {id:'category-unilateral',label:'Distrato Unilateral',defaultColor:'#fff2d6'},
@@ -22,7 +22,7 @@ export const DASHBOARD_CARD_GROUPS=[
  {name:'Indicadores financeiros',items:[
   {id:'finance-agreements',label:'Total Acordos Judiciais',defaultColor:'#f8fafc'},
   {id:'finance-refunds',label:'Restituição Líquida',defaultColor:'#f8fafc'},
-  {id:'finance-iptu',label:'IPTU Retido / Proporcional',defaultColor:'#f8fafc'},
+  {id:'finance-iptu',label:'IPTU administrativo calculado',defaultColor:'#f8fafc'},
  ]},
  {name:'Controle de SLA',items:[
   {id:'sla-on-time',label:'No Prazo',defaultColor:'#e8fff0'},
@@ -33,12 +33,12 @@ export const DASHBOARD_CARD_GROUPS=[
   {id:'sla-plus48',label:'Atraso >48h',defaultColor:'#7f1d1d'},
  ]},
  {name:'Resumo de processos',items:[
-  {id:'status-total',label:'Total Geral',defaultColor:'#f8fafc'},
+  {id:'status-total',label:'Etapa não localizada',defaultColor:'#f8fafc'},
   {id:'status-review',label:'Em Conferência',defaultColor:'#eff6ff'},
   {id:'status-approval',label:'Em Aprovação',defaultColor:'#f5f3ff'},
-  {id:'status-awaiting-payment',label:'Aguardando Pagamento',defaultColor:'#f0f9ff'},
+  {id:'status-awaiting-payment',label:'Controle de Pagamento',defaultColor:'#f0f9ff'},
   {id:'status-payment',label:'Em Pagamento',defaultColor:'#e0f2fe'},
-  {id:'status-done',label:'Finalizados',defaultColor:'#ecfdf5'},
+  {id:'status-done',label:'Arquivo',defaultColor:'#ecfdf5'},
   {id:'status-canceled',label:'Cancelados',defaultColor:'#f1f5f9'},
  ]},
 ] as const;

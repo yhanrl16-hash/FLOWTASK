@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
   "title": "FLOWTASK — catálogo versionado de erros de lógica e cálculo",
-  "lastReviewed": "2026-11-23",
+  "lastReviewed": "2026-11-27",
   "notice": "Casos históricos e riscos conhecidos, não prova de erro ativo. Não inclui PII, registros de clientes nem logs brutos. CI valida estrutura e arquivos de testes; não garante ausência de regressão.",
   "statuses": [
     "observado",
@@ -395,8 +395,30 @@
       "tests": [
         "tests/companyWorkCorrection.test.ts"
       ],
-      "relatedPRs": [293],
+      "relatedPRs": [
+        293
+      ],
       "safety": "Manter casos ambíguos ou com conflito de chave de venda em revisão, sem gravar por similaridade."
+    },
+    {
+      "id": "LOGIC-033",
+      "domain": "dashboard",
+      "status": "correcao_proposta",
+      "symptom": "Indicadores ativos e SLA misturados, atalhos divergentes, médias sem conclusão registrada e agregados financeiros com fontes sobrepostas.",
+      "rootCause": "Agregação isolada na Dashboard, filtros independentes, datas por intervalos fixos e soma de campos sem reconciliação.",
+      "expected": "Compartilhar critérios de SLA e filtros, usar datas civis e registros válidos; manter rubricas financeiras separadas e cálculo canônico de provisionado.",
+      "sources": [
+        "src/components/DashboardView.tsx",
+        "src/components/ProcessListView.tsx",
+        "src/components/ReportsView.tsx",
+        "src/utils/dashboardMetrics.ts",
+        "src/utils/dashboardFinancialMetrics.ts"
+      ],
+      "tests": [
+        "tests/dashboardIntegrity.test.ts"
+      ],
+      "relatedPRs": [],
+      "safety": "Não alterar valores históricos, registros de pagamento, permissões ou regras de cálculo financeiro; revisão humana e CI antes de publicar."
     }
   ]
 }

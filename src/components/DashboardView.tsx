@@ -1,6 +1,8 @@
+import {isOperationallyActive,dashboardSlaBucket,matchesDashboardSla,matchesDashboardStage,hasRepeatedStage,isStalled,completionDuration,openingBuckets,inspectionState} from '../utils/dashboardMetrics';
+import {dashboardFinancialTotals} from '../utils/dashboardFinancialMetrics';
+import {resolveProcessPriority,isOpenPriorityProcess} from '../utils/processPriority';
 import {summarizeReviewWork,formatConferenceWorkTime} from '../utils/conferenceWorkClock';
 import {taskNameWithSale} from '../utils/processIdentity';
-import {inspectionDeadlineApplies} from '../utils/processCompletion';
 import {pendingsWithSavedReview} from '../utils/reviewPendings';
 import React, {useState} from 'react';
 import {DashboardWindowLayout} from './DashboardWindowLayout';
@@ -28,11 +30,10 @@ import {
   Palette,
 } from 'lucide-react';
 import { ProcessTask, Stage, User } from '../types';
-import { isTaskSlaExempt, calculateProcessSLA, formatDuration, isTaskCompletedOrFinal, isTaskCanceled } from '../utils/sla';
+import { calculateProcessSLA, formatDuration, isTaskCompletedOrFinal, isTaskCanceled } from '../utils/sla';
 import {getProcessesInNavigationGroup,getUnifiedArchiveProcesses} from '../utils/processNavigationCounts';
 import { Plus, FileSpreadsheet, RotateCcw } from 'lucide-react';
 import {
-  validateInspectionPhotoDate,
   formatBRL,
 } from '../utils/processCalculations';
 
@@ -107,16 +108,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
     };
   };
   const chart = React.useMemo(()=>{
-    const count=period==='week'?7:period==='month'?8:12;
-    const stepDays=period==='week'?1:period==='month'?4:30;
-    const start=new Date(now.getFullYear(),now.getMonth(),now.getDate());
-    const values=Array.from({length:count},(_,i)=>{
-      const end=new Date(start.getFullYear(),start.getMonth(),start.getDate()-(count-1-i)*stepDays+1);
-      const begin=new Date(end.getFullYear(),end.getMonth(),end.getDate()-stepDays);
-      const total=tasks.filter(task=>{const dt=new Date(task.openedAt);return Number.isFinite(dt.getTime())&&dt>=begin&&dt<end;}).length;
-      return {label:period==='week'?begin.toLocaleDateString('pt-BR',{weekday:'short'}):period==='year'?begin.toLocaleDateString('pt-BR',{month:'short'}):begin.toLocaleDateString('pt-BR',{day:'2-digit',month:'2-digit'}),value:total};
-    });
-    return values;
+    return openingBuckets(tasks,now,period);
   },[tasks,now.getFullYear(),now.getMonth(),now.getDate(),period]);
   const [stalledHours,setStalledHours]=useState(48);
   const [heatmapMonth,setHeatmapMonth]=useState(()=>new Date(now.getFullYear(),now.getMonth(),1));
@@ -141,16 +133,11 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
     });
   },[heatmapMonth,heatmapEvents]);
   const selectedHeatmapDay=heatmapDays.find(day=>day.key===heatmapSelectedDate);
-  const stalledTasks=React.useMemo(()=>tasks.filter(t=>{
-    if(isTaskCompletedOrFinal(t.currentStageId,stages)||isTaskCanceled(t.currentStageId,stages))return false;
-    const dates=[t.currentStageStartedAt,...(t.history||[]).map(h=>h.timestamp)].map(d=>new Date(d).getTime()).filter(Number.isFinite);
-    return dates.length>0&&now.getTime()-Math.max(...dates)>=stalledHours*3600000;
-  }),[tasks,stages,now.getTime(),stalledHours]);
-  const reworkedTasks=React.useMemo(()=>tasks.filter(t=>{
-    const sequence=(t.history||[]).map(h=>h.newStageName);
-    return sequence.some((name,i)=>i>0&&sequence.slice(0,i).includes(name));
-  }),[tasks]);
-  const activeCount=tasks.filter(t=>!isTaskSlaExempt(t,stages)).length;
+  const stalledTasks=React.useMemo(()=>tasks.filter(t=>isStalled(t,stages,now,stalledHours)),[tasks,stages,now.getTime(),stalledHours]);
+  const reworkedTasks=React.useMemo(()=>tasks.filter(hasRepeatedStage),[tasks]);
+  const activeCount=tasks.filter(t=>isOperationallyActive(t,stages)).length;
+  const slaCount=tasks.filter(t=>!['sem_sla','pausado'].includes(dashboardSlaBucket(t,stages,now))).length;
+  const pausedCount=tasks.filter(t=>dashboardSlaBucket(t,stages,now)==='pausado').length;
   const [selectedChartBar,setSelectedChartBar]=useState<number|null>(null);
   const [chartMode,setChartMode]=useState<'bars'|'line'>('bars');
   const totalTasks = tasks.length;
@@ -172,27 +159,20 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
   let vencidos24h = 0;
   let vencidos48h = 0;
 
-  tasks.forEach((t) => {
-    const isCompleted = isTaskSlaExempt(t, stages);
-    if (isCompleted) return;
-
-    const sla = calculateProcessSLA(t, stages, now);
-    if (sla.isOverdue) {
+  tasks.forEach(t=>{
+    const bucket=dashboardSlaBucket(t,stages,now);
+    if(bucket==='prazo_vencido'){
       vencidos++;
-      if (sla.delayMs >= 24 * 60 * 60 * 1000) vencidos24h++;
-      if (sla.delayMs >= 48 * 60 * 60 * 1000) vencidos48h++;
-    } else if (sla.remainingMs < 4 * 60 * 60 * 1000) {
-      vencendo++;
-    } else if (sla.remainingMs < 12 * 60 * 60 * 1000) {
-      proximoVencimento++;
-    } else {
-      dentroDoPrazo++;
-    }
+      if(matchesDashboardSla(t,stages,now,'vencidos_24h'))vencidos24h++;
+      if(matchesDashboardSla(t,stages,now,'vencidos_48h'))vencidos48h++;
+    }else if(bucket==='vencendo')vencendo++;
+    else if(bucket==='proximo_do_vencimento')proximoVencimento++;
+    else if(bucket==='dentro_do_prazo')dentroDoPrazo++;
   });
-
+  const priorityTasks=tasks.filter(t=>isOpenPriorityProcess(t,stages)).map(task=>({task,priority:resolveProcessPriority(task,stages,now)})).filter(row=>['alta','urgente'].includes(row.priority.level)).sort((a,b)=>(a.priority.level==='urgente'?0:1)-(b.priority.level==='urgente'?0:1)||(a.priority.daysRemaining??Infinity)-(b.priority.daysRemaining??Infinity));
   const responsibleStats = users.map((user) => {
     const userTasks = tasks.filter(
-      (t) => t.currentAssignee.toLowerCase() === user.name.toLowerCase()
+      (t) => (t.currentAssignee||'').trim().toLowerCase() === user.name.trim().toLowerCase()
     );
 
     let pendentesCount = 0;
@@ -204,18 +184,14 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
 
     userTasks.forEach((t) => {
       const isCompleted = isTaskCompletedOrFinal(t.currentStageId, stages);
-      const isCanceled = isTaskCanceled(t.currentStageId, stages);
-      const slaActive = !isTaskSlaExempt(t,stages);
+      const slaActive = dashboardSlaBucket(t,stages,now)==='prazo_vencido';
       const sla = calculateProcessSLA(t, stages, now);
 
       if (isCompleted) {
         finalizadasCount++;
-        if(!t.completionRegistration){
-        const dur = Math.max(0, new Date(t.currentStageStartedAt).getTime() - new Date(t.openedAt).getTime());
-        totalCompletedDurationMs += dur;
-        completedItemsCount++;
-        }
-      } else if (!isCanceled) {
+        const dur=completionDuration(t);
+        if(dur!==null){totalCompletedDurationMs+=dur;completedItemsCount++;}
+      } else if (isOperationallyActive(t,stages)) {
         // Após a aprovação o processo continua em andamento, porém sem SLA.
         emAndamentoCount++;
         pendentesCount += pendingsWithSavedReview(t).filter((p) => p.status === 'pendente' || p.status === 'em_andamento').length;
@@ -239,10 +215,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
 
   const urgentTasks = tasks
     .filter((t) => {
-      const isCompleted = isTaskSlaExempt(t, stages);
-      if (isCompleted) return false;
-      const sla = calculateProcessSLA(t, stages, now);
-      return sla.isOverdue || sla.remainingMs < 4 * 60 * 60 * 1000;
+      return ['prazo_vencido','vencendo'].includes(dashboardSlaBucket(t,stages,now));
     })
     .sort((a, b) => {
       const slaA = calculateProcessSLA(a, stages, now);
@@ -261,29 +234,16 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
   const acordoCount = tasks.filter((t) => t.category === 'Acordo Jurídico').length;
 
   // Vistorias com mais de 30 dias (Vencidas)
-  const expiredInspections = tasks.filter((t) => {
-    if (!inspectionDeadlineApplies(t,stages)||!t.adminCancellationData?.inspectionPhotoDate) return false;
-    const v = validateInspectionPhotoDate(t.adminCancellationData.inspectionPhotoDate, now);
-    return v.isExpired;
-  });
-
-  // Totais Financeiros dos Acordos e Distratos
-  const totalValorAcordos = tasks.reduce((acc, t) => acc + (t.agreementData?.agreementAmount || 0), 0);
-  const totalRestituicaoDistrato = tasks.reduce((acc, t) => acc + (t.distratoData?.totalToReceive || 0), 0);
-  const totalIptuRetido = tasks.reduce(
-    (acc, t) =>
-      acc +
-      (t.agreementData?.iptuWithheldAmount || 0) +
-      (t.adminCancellationData?.iptuPendingAmount || 0),
-    0
-  );
-
+  const expiredInspections=tasks.filter(t=>inspectionState(t,stages,now)==='vencida');
+  const pendingInspections=tasks.filter(t=>['ausente','invalida'].includes(inspectionState(t,stages,now)));
+  const finance=React.useMemo(()=>dashboardFinancialTotals(tasks),[tasks]);
+  const showMoney=(m:{cents:number;samples:number})=>m.samples?formatBRL(m.cents/100):'Sem registros';
   return (
     <div ref={dashboardRootRef} className="ft-glass-dashboard ft-theme-dashboard flex flex-col gap-6 pb-12">
       <DashboardWindowLayout rootRef={dashboardRootRef} isAdmin={isDashboardAdmin} userId={currentUserId} showControls={showMoveControls}/>
       <section data-dashboard-window="panel-chart" className="ft-glass-welcome-chart" aria-label="Evolução de novos processos">
                 <section {...cardColorProps('panel-chart')} className="ft-glass-card ft-glass-productivity ft-dashboard-color-card" aria-label="Gráfico de processos cadastrados">
-                  <div className="ft-glass-title"><div><h2>Novos processos</h2><p>Distribuição por período de cadastro</p></div><div className="flex items-center gap-2"><div className="ft-glass-period" role="group" aria-label="Tipo de gráfico"><button type="button" aria-pressed={chartMode==='bars'} onClick={()=>setChartMode('bars')}>Barras</button><button type="button" aria-pressed={chartMode==='line'} onClick={()=>setChartMode('line')}>Linhas</button></div><TrendingUp size={19}/></div></div>
+                  <div className="ft-glass-title"><div><h2>Novos processos</h2><p>Últimos 7/30 dias ou 12 meses de calendário</p></div><div className="flex items-center gap-2"><div className="ft-glass-period" role="group" aria-label="Tipo de gráfico"><button type="button" aria-pressed={chartMode==='bars'} onClick={()=>setChartMode('bars')}>Barras</button><button type="button" aria-pressed={chartMode==='line'} onClick={()=>setChartMode('line')}>Linhas</button></div><TrendingUp size={19}/></div></div>
                   {chartMode==='bars'?<div className="ft-glass-bars" role="group" aria-label="Barras do gráfico de processos">
                     {chart.map((bar,i)=>{const height=chart.every(p=>p.value===0)?0:Math.round(100*bar.value/Math.max(...chart.map(p=>p.value),1));return <button type="button" className="ft-glass-bar-unit" key={i} aria-label={bar.label+': '+bar.value+' processos'} title={bar.label+': '+bar.value+' processos'} onClick={()=>setSelectedChartBar(i)}><span className="ft-glass-bar-track"><span className="ft-glass-bar-value" style={{bottom:'calc('+height+'% + 5px)'}}>{bar.value}</span><span className={i===(selectedChartBar??chart.length-1)?'ft-glass-bar ft-glass-bar-active':'ft-glass-bar'} style={{height:height+'%'}}/></span><span className="ft-glass-axis">{bar.label}</span></button>;})}
                   </div>:<div className="w-full px-2 pt-4" role="group" aria-label="Gráfico de linhas de novos processos">
@@ -328,7 +288,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
               <div className="grid grid-cols-1 sm:grid-cols-3 gap-1 mb-3">
                 <select aria-label="Filtrar categoria do mapa de calor" value={heatmapCategory} onChange={e=>setHeatmapCategory(e.target.value)} className="border rounded p-1 text-xs bg-transparent"><option value="all">Categorias</option>{Array.from(new Set(tasks.map(t=>t.category))).map(category=><option key={category} value={category}>{category}</option>)}</select>
                 <select aria-label="Filtrar etapa do mapa de calor" value={heatmapStage} onChange={e=>setHeatmapStage(e.target.value)} className="border rounded p-1 text-xs bg-transparent"><option value="all">Etapas</option>{stages.map(stage=><option key={stage.id} value={stage.name}>{stage.name}</option>)}</select>
-                <select aria-label="Filtrar responsável do mapa de calor" value={heatmapUser} onChange={e=>setHeatmapUser(e.target.value)} className="border rounded p-1 text-xs bg-transparent"><option value="all">Responsáveis</option>{Array.from(new Set(heatmapEvents.map(e=>e.entry.user))).map(user=><option key={user} value={user}>{user}</option>)}</select>
+                <select aria-label="Filtrar responsável do mapa de calor" value={heatmapUser} onChange={e=>setHeatmapUser(e.target.value)} className="border rounded p-1 text-xs bg-transparent"><option value="all">Responsáveis</option>{Array.from(new Set(tasks.flatMap(t=>(t.history||[]).map(e=>e.user)))).map(user=><option key={user} value={user}>{user}</option>)}</select>
               </div>
               <div className="grid grid-cols-7 gap-1 text-center text-[10px] mb-1">{['Seg','Ter','Qua','Qui','Sex','Sáb','Dom'].map(day=><span key={day}>{day}</span>)}</div>
               <div className="grid grid-cols-7 gap-1">{heatmapDays.map(day=><button key={day.key} type="button" disabled={!day.inMonth} onClick={()=>setHeatmapSelectedDate(day.key)} aria-label={day.date.toLocaleDateString('pt-BR')+': '+day.uniqueProcesses+' processos, '+day.events.length+' movimentações'} aria-pressed={heatmapSelectedDate===day.key} title={day.events.length+' movimentações em '+day.date.toLocaleDateString('pt-BR')} className="min-h-11 rounded p-1 text-xs flex flex-col items-center justify-center disabled:opacity-20 border aria-pressed:ring-2 aria-pressed:ring-cyan-400" style={{backgroundColor:day.events.length===0?'#e2e8f0':day.events.length<3?'#93c5fd':day.events.length<7?'#3b82f6':'#1e40af',color:day.events.length>=7?'white':'#0f172a'}}><span>{day.date.getDate()}</span>{day.events.length>0&&<strong>{day.uniqueProcesses}</strong>}</button>)}</div>
@@ -339,15 +299,15 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
               </div>}
             </div>}
             {key==='stalled'&&<div>
-              <label className="text-xs">Sem movimentação por <select aria-label="Limite de paralisação" value={stalledHours} onChange={e=>setStalledHours(Number(e.target.value))} className="border rounded p-1 ml-2 bg-transparent"><option value={24}>24h</option><option value={48}>48h</option><option value={72}>72h</option></select></label>
+              <label className="text-xs">Sem movimentação registrada (horas de expediente) por <select aria-label="Limite de paralisação" value={stalledHours} onChange={e=>setStalledHours(Number(e.target.value))} className="border rounded p-1 ml-2 bg-transparent"><option value={24}>24h</option><option value={48}>48h</option><option value={72}>72h</option></select></label>
               <p className="text-3xl font-bold mt-3">{stalledTasks.length}</p>
               <p className="text-xs mb-2">Processos sem movimentação registrada</p>
               <div className="max-h-40 overflow-y-auto space-y-1">{stalledTasks.slice(0,30).map(t=><button key={t.id} type="button" onClick={()=>onOpenTask(t)} className="block text-left text-xs underline w-full truncate">{t.processNumber} — {t.clientName}</button>)}</div>
               {stalledTasks.length>30&&<p className="text-xs">Exibindo os primeiros 30 processos.</p>}
             </div>}
             {key==='rework'&&<div>
-              <p className="text-3xl font-bold">{tasks.length?(100*reworkedTasks.length/tasks.length).toFixed(1):'0,0'}%</p>
-              <p className="text-xs mb-2">{reworkedTasks.length} de {tasks.length} processos com retorno a uma etapa anterior registrada</p>
+              <p className="text-3xl font-bold">{tasks.length?(100*reworkedTasks.length/tasks.length).toLocaleString('pt-BR',{maximumFractionDigits:1}):'0,0'}%</p>
+              <p className="text-xs mb-2">{reworkedTasks.length} de {tasks.length} processos com etapa repetida nos timers</p>
               <div className="max-h-40 overflow-y-auto space-y-1">{reworkedTasks.slice(0,30).map(t=><button key={t.id} type="button" onClick={()=>onOpenTask(t)} className="block text-left text-xs underline w-full truncate">{t.processNumber} — {t.clientName}</button>)}</div>
             </div>}
           </article>
@@ -377,7 +337,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
             Controle de SLA (48 Horas por Etapa)
           </h2>
           <span className="text-xs text-slate-500">
-            Contagem regressiva ininterrupta
+            48 horas de expediente · {pausedCount} pausados
           </span>
         </div>
 
@@ -388,7 +348,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
           className="ft-dashboard-color-card ft-theme-panel bg-white border border-emerald-200 rounded-xl p-3.5 shadow-xs hover:border-emerald-400 hover:shadow-md transition cursor-pointer"
           >
             <div className="flex items-center justify-between text-xs text-emerald-700 font-semibold mb-1">
-              <span>No Prazo (&gt;12h)</span>
+              <span>No Prazo (≥12h)</span>
               <CheckCircle2 className="w-4 h-4 text-emerald-600" />
             </div>
             <div className="text-2xl font-black text-emerald-800">{dentroDoPrazo}</div>
@@ -401,7 +361,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
           className="ft-dashboard-color-card ft-theme-panel bg-white border border-amber-200 rounded-xl p-3.5 shadow-xs hover:border-amber-400 hover:shadow-md transition cursor-pointer"
           >
             <div className="flex items-center justify-between text-xs text-amber-700 font-semibold mb-1">
-              <span>Atenção (&lt;12h)</span>
+              <span>Atenção (4–12h)</span>
               <Hourglass className="w-4 h-4 text-amber-600" />
             </div>
             <div className="text-2xl font-black text-amber-800">{proximoVencimento}</div>
@@ -440,7 +400,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
           className="ft-dashboard-color-card bg-rose-100/60 border border-rose-400 rounded-xl p-3.5 shadow-xs hover:border-rose-600 hover:shadow-md transition cursor-pointer"
           >
             <div className="flex items-center justify-between text-xs text-rose-900 font-bold mb-1">
-              <span>Atraso &gt; 24h</span>
+              <span>Atraso ≥ 24h</span>
               <AlertTriangle className="w-4 h-4 text-rose-700" />
             </div>
             <div className="text-2xl font-black text-rose-900">{vencidos24h}</div>
@@ -453,7 +413,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
           className="ft-dashboard-color-card bg-red-900 text-white border border-red-700 rounded-xl p-3.5 shadow-md hover:bg-red-800 transition cursor-pointer"
           >
             <div className="flex items-center justify-between text-xs text-red-200 font-bold mb-1">
-              <span>Atraso &gt; 48h</span>
+              <span>Atraso ≥ 48h</span>
               <ShieldAlert className="w-4 h-4 text-red-300" />
             </div>
             <div className="text-2xl font-black text-white">{vencidos48h}</div>
@@ -466,27 +426,27 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
         {([
           {id:'kpi-total' as const,label:'Processos cadastrados',value:totalTasks,color:'#f2c46d',icon:Layers},
           {id:'kpi-active' as const,label:'Em andamento',value:activeCount,color:'#50d6af',icon:Clock},
-          {id:'kpi-completed' as const,label:'Na aba Finalizados',value:finalizadosCount,color:'#579bff',icon:CheckCircle2},
-          {id:'kpi-overdue' as const,label:'SLA vencido',value:vencidos,color:'#a78bfa',icon:AlertOctagon}
+          {id:'kpi-completed' as const,label:'Em etapa final',value:emEtapaFinalCount,color:'#579bff',icon:CheckCircle2},
+          {id:'kpi-overdue' as const,label:'Ativos sem SLA em curso',value:Math.max(0,activeCount-slaCount),color:'#a78bfa',icon:AlertOctagon}
         ]).map(card=><div className="ft-glass-kpi ft-dashboard-color-card" {...cardColorProps(card.id)} key={card.label}><div className="ft-glass-kpi-label"><card.icon size={20} color={card.color}/><span>{card.label}</span></div><strong>{card.value.toLocaleString('pt-BR')}</strong><span className="ft-glass-kpi-foot">Dados atuais dos processos</span></div>)}
       </div>
       <div data-dashboard-window="panel-today" className="ft-glass-primary-grid">
         <section {...cardColorProps('panel-today')} className="ft-glass-card ft-glass-today ft-dashboard-color-card">
-          <div className="ft-glass-title"><div><h2>Prioridades de hoje</h2><p>SLA das tarefas ativas</p></div><Clock size={19}/></div>
-          {urgentTasks.length===0?<p className="ft-glass-empty">Nenhum processo urgente no momento.</p>:urgentTasks.slice(0,4).map(task=><button key={task.id} type="button" onClick={()=>onOpenTask(task)} className="ft-glass-activity"><span className="ft-glass-activity-indicator"/><span><strong>{task.taskName?taskNameWithSale(task):task.processNumber}</strong><small>{task.processNumber} · {calculateProcessSLA(task,stages,now).isOverdue?'Vencido':'Prazo próximo'}</small></span><ArrowRight size={15}/></button>)}
+          <div className="ft-glass-title"><div><h2>Prioridades operacionais</h2><p>Vistoria, primeira parcela e ajuste manual</p></div><Clock size={19}/></div>
+          {priorityTasks.length===0?<p className="ft-glass-empty">Nenhum processo com prioridade alta ou urgente.</p>:priorityTasks.slice(0,4).map(({task,priority})=><button key={task.id} type="button" onClick={()=>onOpenTask(task)} className="ft-glass-activity"><span className="ft-glass-activity-indicator"/><span><strong>{task.taskName?taskNameWithSale(task):task.processNumber}</strong><small>{task.processNumber} · {priority.level.toUpperCase()} · {priority.reason}</small></span><ArrowRight size={15}/></button>)}
         </section>
       </div>
       <div data-dashboard-window="section-health" className="ft-glass-secondary-grid">
         <section {...cardColorProps('panel-gauge')} className="ft-glass-card ft-glass-gauge ft-dashboard-color-card" aria-label="Indicador semicircular de SLA">
           <h2>Saúde dos prazos</h2>
-          <svg viewBox="0 0 240 145" role="img" aria-label={Math.round(100*(activeCount-vencidos)/Math.max(1,activeCount))+'% dos processos ativos dentro do SLA'}>
+          <svg viewBox="0 0 240 145" role="img" aria-label={slaCount?Math.round(100*(slaCount-vencidos)/slaCount)+'% dos processos com SLA em curso no prazo':'Sem SLA em curso'}>
             <path d="M30 125 A90 90 0 0 1 210 125" fill="none" stroke="#ffffff23" strokeWidth="22" strokeLinecap="round"/>
-            <path d="M30 125 A90 90 0 0 1 210 125" fill="none" stroke="#50d6af" strokeWidth="22" strokeLinecap="round" pathLength="100" strokeDasharray={Math.max(0,Math.min(100,Math.round(100*(activeCount-vencidos)/Math.max(1,activeCount))))+' 100'}/>
-            <text x="120" y="103" textAnchor="middle" fill="#f8fafc" fontSize="34" fontWeight="700">{activeCount>0?Math.round(100*(activeCount-vencidos)/activeCount):0}%</text>
-            <text x="120" y="124" textAnchor="middle" fill="#a7abb7" fontSize="12">no prazo</text>
+            <path d="M30 125 A90 90 0 0 1 210 125" fill="none" stroke="#50d6af" strokeWidth="22" strokeLinecap="round" pathLength="100" strokeDasharray={Math.max(0,Math.min(100,Math.round(100*(slaCount-vencidos)/Math.max(1,slaCount))))+' 100'}/>
+            <text x="120" y="103" textAnchor="middle" fill="#f8fafc" fontSize="34" fontWeight="700">{slaCount?Math.round(100*(slaCount-vencidos)/slaCount)+'%':'—'}</text>
+            <text x="120" y="124" textAnchor="middle" fill="#a7abb7" fontSize="12">{slaCount?'no prazo':'Sem amostra'}</text>
           </svg><p>{vencidos} processo(s) com SLA vencido</p>
         </section>
-        <section {...cardColorProps('panel-stages')} className="ft-glass-card ft-glass-stages ft-dashboard-color-card"><h2>Distribuição por etapa</h2><div className="ft-glass-stage-list">{stageStats.filter(s=>s.count>0).length===0?<p className="ft-glass-empty">Nenhum processo cadastrado.</p>:stageStats.filter(s=>s.count>0).sort((a,b)=>b.count-a.count).slice(0,5).map(({stage,count})=><button key={stage.id} type="button" onClick={()=>onNavigateToFilter('stage',stage.id)}><span>{stage.name}</span><span>{count}</span><span className="ft-glass-stage-bar"><i style={{width:(100*count/Math.max(1,totalTasks))+'%',backgroundColor:stage.color||'#579bff'}}/></span></button>)}</div></section>
+        <section {...cardColorProps('panel-stages')} className="ft-glass-card ft-glass-stages ft-dashboard-color-card"><h2>5 etapas com maior volume</h2><div className="ft-glass-stage-list">{stageStats.filter(s=>s.count>0).length===0?<p className="ft-glass-empty">Nenhum processo cadastrado.</p>:stageStats.filter(s=>s.count>0).sort((a,b)=>b.count-a.count).slice(0,5).map(({stage,count})=><button key={stage.id} type="button" onClick={()=>onNavigateToFilter('stage',stage.id)}><span>{stage.name}</span><span>{count}</span><span className="ft-glass-stage-bar"><i style={{width:(100*count/Math.max(1,totalTasks))+'%',backgroundColor:stage.color||'#579bff'}}/></span></button>)}</div></section>
       </div>
       {totalTasks === 0 && (
         <div style={{order:-160}} className="bg-gradient-to-r from-emerald-50 via-teal-50 to-indigo-50 border-2 border-emerald-300/80 rounded-2xl p-6 sm:p-8 shadow-sm">
@@ -560,12 +520,12 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
                 {expiredInspections.length} Processo(s) com Vistoria Vencida
               </h3>
               <p className="text-xs text-red-100 mt-0.5">
-                Fotos de vistoria têm validade máxima de 30 dias. Conforme regra do sistema, nova vistoria técnica in loco deve ser realizada antes de prosseguir com distrato unilateral/bilateral.
+                Fotos de vistoria têm validade máxima de 30 dias. Conforme regra do sistema, nova vistoria técnica in loco deve ser realizada antes de prosseguir nos processos sujeitos à vistoria.
               </p>
             </div>
           </div>
           <button
-            onClick={() => onNavigateToFilter('category', 'Distrato Unilateral')}
+            onClick={() => onNavigateToFilter('stage', '__vistoria_vencida')}
             className="px-4 py-2 bg-white hover:bg-red-50 text-red-800 font-black text-xs rounded-xl shadow-md transition active:scale-95 shrink-0 cursor-pointer"
           >
             Filtrar Processos Afetados
@@ -573,6 +533,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
         </div>
       )}
 
+      {pendingInspections.length>0&&<button type="button" className="text-left rounded border p-3" onClick={()=>onNavigateToFilter('stage','__vistoria_pendente')}>{pendingInspections.length} processos com data de vistoria ausente ou inválida — conferir</button>}
       <div data-dashboard-window="section-categories-status" className="flex flex-col gap-6" aria-label="Grupos reorganizáveis do Dashboard">
       {/* PAINEL DE CATEGORIAS E VALORES FINANCEIROS */}
       <div data-dashboard-window="section-categories" data-dashboard-group="categories" className="ft-theme-panel bg-white border border-slate-200 rounded-2xl p-5 shadow-xs space-y-4">
@@ -657,38 +618,41 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
           </div>
         </div>
 
+        <p className="text-xs">Valores registrados no histórico completo, não representam quitação. Rubricas podem se sobrepor e não devem ser somadas entre si.</p>
         {/* Resumo Financeiro Consolidado */}
         <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 pt-1">
           <div {...cardColorProps('finance-agreements')}
             className="ft-dashboard-color-card bg-slate-50 border border-slate-200 p-3 rounded-xl">
             <span className="text-[10px] font-bold uppercase text-slate-500 block">Total Acordos Judiciais</span>
-            <strong className="text-sm font-mono text-blue-800 font-extrabold">{formatBRL(totalValorAcordos)}</strong>
+            <strong className="text-sm font-mono text-blue-800 font-extrabold">{showMoney(finance.agreements)}</strong>
             <span className="text-[10px] text-slate-400 block mt-0.5">Valor bruto acordado</span>
           </div>
           <div {...cardColorProps('finance-refunds')}
             className="ft-dashboard-color-card bg-slate-50 border border-slate-200 p-3 rounded-xl">
             <span className="text-[10px] font-bold uppercase text-slate-500 block">Restituição Líquida (Distratos)</span>
-            <strong className="text-sm font-mono text-emerald-800 font-extrabold">{formatBRL(totalRestituicaoDistrato)}</strong>
-            <span className="text-[10px] text-slate-400 block mt-0.5">Total a restituir pós-retenção</span>
+            <strong className="text-sm font-mono text-emerald-800 font-extrabold">{showMoney(finance.refunds)}</strong>
+            <span className="text-[10px] text-slate-400 block mt-0.5">Provisionado final calculado</span>
           </div>
           <div {...cardColorProps('finance-iptu')}
             className="ft-dashboard-color-card bg-slate-50 border border-slate-200 p-3 rounded-xl">
-            <span className="text-[10px] font-bold uppercase text-slate-500 block">IPTU Retido / Proporcional</span>
-            <strong className="text-sm font-mono text-amber-800 font-extrabold">{formatBRL(totalIptuRetido)}</strong>
-            <span className="text-[10px] text-slate-400 block mt-0.5">Retenções e IPTU proporcional</span>
+            <span className="text-[10px] font-bold uppercase text-slate-500 block">IPTU administrativo calculado</span>
+            <strong className="text-sm font-mono text-amber-800 font-extrabold">{showMoney(finance.iptu)}</strong>
+            <span className="text-[10px] text-slate-400 block mt-0.5">Sem somar retenção judicial</span>
           </div>
+          {([['IPTU retido em acordos',finance.withheld],['Custas administrativas',finance.costs],['Honorários registrados',finance.lawyer],['Pagamento registrado pendente',finance.planned],['Pagamento registrado com comprovação',finance.paid]] as const).map(([label,value])=><div key={label} className="ft-theme-panel rounded border p-3"><span className="text-xs block">{label}</span><strong>{showMoney(value)}</strong><p className="text-xs">{value.samples} registros válidos</p></div>)}
         </div>
+        {(finance.unverified>0||finance.invalidPayments>0)&&<p className="text-xs font-semibold">Ocorrências financeiras sem fonte confirmada: {finance.unverified} · Registros de pagamento inválidos/duplicados: {finance.invalidPayments}. Excluídos dos respectivos totais.</p>}
       </div>
 
       <section data-dashboard-window="section-status" data-dashboard-group="status" aria-label="Indicadores de processos" className="space-y-3"><h2 className="text-sm font-bold uppercase tracking-wider text-slate-800">Indicadores de processos</h2><div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-7 gap-3">
         <div
-          onClick={() => onNavigateToFilter('all', '')}
+          onClick={() => onNavigateToFilter('stage', '__sem_etapa')}
           {...cardColorProps('status-total')}
           className="ft-dashboard-color-card ft-theme-panel bg-white border border-slate-200 rounded-xl p-3.5 shadow-xs cursor-pointer hover:border-indigo-400 transition"
         >
-          <div className="text-xs text-slate-500 font-medium">Total Geral</div>
-          <div className="text-xl font-bold text-slate-800 mt-1">{totalTasks}</div>
-          <div className="text-[10px] text-slate-400 mt-0.5">Processos cadastrados</div>
+          <div className="text-xs text-slate-500 font-medium">Etapa não localizada</div>
+          <div className="text-xl font-bold text-slate-800 mt-1">{tasks.filter(t=>matchesDashboardStage(t,stages,'__sem_etapa',now)).length}</div>
+          <div className="text-[10px] text-slate-400 mt-0.5">Requer conferência</div>
         </div>
 
         <div
@@ -738,11 +702,11 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
         >
           <div className="text-xs text-emerald-700 font-medium">Arquivo</div>
           <div className="text-xl font-bold text-emerald-800 mt-1">{getUnifiedArchiveProcesses(tasks,stages).length}</div>
-          <div className="text-[10px] text-emerald-600/70 mt-0.5">{'Concluídos efetivos: '+emEtapaFinalCount}</div>
+          <div className="text-[10px] text-emerald-600/70 mt-0.5">{'Grupo Finalizados: '+finalizadosCount+' · em etapa final: '+emEtapaFinalCount}</div>
         </div>
 
         <div
-          onClick={() => onNavigateToFilter('stage', 'stage-12')}
+          onClick={() => onNavigateToFilter('stage', '__cancelados')}
           {...cardColorProps('status-canceled')}
           className="ft-dashboard-color-card ft-theme-panel bg-white border border-slate-300 rounded-xl p-3.5 shadow-xs cursor-pointer hover:border-slate-400 transition"
         >
@@ -897,11 +861,11 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
               <tr className="border-b border-slate-200 bg-slate-50/80 text-slate-600 font-bold uppercase tracking-wider text-[11px]">
                 <th className="py-3 px-4">Responsável</th>
                 <th className="py-3 px-4">Departamento</th>
-                <th className="py-3 px-4 text-center">Pendentes</th>
+                <th className="py-3 px-4 text-center">Itens pendentes</th>
                 <th className="py-3 px-4 text-center">Em Andamento</th>
                 <th className="py-3 px-4 text-center">Vencidas</th>
                 <th className="py-3 px-4 text-center">Finalizadas</th>
-                <th className="py-3 px-4 text-center">Tempo Médio</th>
+                <th className="py-3 px-4 text-center">Tempo Médio (conclusões registradas)</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-100">

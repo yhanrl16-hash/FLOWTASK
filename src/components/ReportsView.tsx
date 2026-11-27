@@ -1,3 +1,4 @@
+import {isOperationallyActive,dashboardSlaBucket} from '../utils/dashboardMetrics';
 import {downloadPdf,downloadExport} from '../utils/exportDownload';
 import { NewBadge } from './NewBadge';
 import { drawReportHeader } from '../utils/reportBranding';
@@ -46,11 +47,9 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
   const fullMetrics=buildReportOperationalMetrics(tasks,stages,now);
 
   const completedTasks = tasks.filter((t) => isTaskCompletedOrFinal(t.currentStageId, stages));
-  const activeTasks = tasks.filter((t) => !isTaskSlaExempt(t, stages));
+  const activeTasks = tasks.filter(t=>isOperationallyActive(t,stages));
   const overdueTasks = tasks.filter((t) => {
-    if (isTaskSlaExempt(t, stages)) return false;
-    const sla = calculateProcessSLA(t, stages, now);
-    return sla.isOverdue;
+    return dashboardSlaBucket(t,stages,now)==='prazo_vencido';
   });
   const tasksBreachedAnytime = tasks.filter((t) => t.isOverdueEver);
 
@@ -64,26 +63,9 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
     typeCounts[t.processType] = (typeCounts[t.processType] || 0) + 1;
   });
 
-  const stageAverages = stages.map((stage) => {
-    let totalMs = 0;
-    let count = 0;
-
-    tasks.forEach((t) => {
-      (t.timers||[]).forEach((timer) => {
-        if (timer.stageId === stage.id && timer.elapsedMs > 0) {
-          totalMs += timer.elapsedMs;
-          count++;
-        }
-      });
-    });
-
-    const avgMs = count > 0 ? totalMs / count : 0;
-    return {
-      stage,
-      count,
-      avgFormatted: avgMs > 0 ? formatDuration(avgMs) : '0h (sem registros)',
-      avgMs,
-    };
+  const stageAverages=stages.map(stage=>{
+    const row=fullMetrics.stageRows.find(r=>r.id===stage.id);
+    return {stage,count:row?.passages??0,avgFormatted:formatReportElapsed(row?.averageMs??null),avgMs:row?.averageMs??0};
   });
 
   const blockCounts: Record<string, number> = {};
@@ -276,12 +258,11 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
 
         userTasks.forEach((t) => {
           const isCompleted = isTaskCompletedOrFinal(t.currentStageId, stages);
-          const sla = calculateProcessSLA(t, stages, now);
           if (isCompleted) {
             finalizadas++;
-          } else {
+          } else if(isOperationallyActive(t,stages)) {
             emAndamento++;
-            if (sla.isOverdue) vencidas++;
+            if (dashboardSlaBucket(t,stages,now)==='prazo_vencido') vencidas++;
           }
         });
 
@@ -378,7 +359,7 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
         doc.setFontSize(7.5);
         doc.setTextColor(148, 163, 184); // slate-400
         doc.text(
-          `GestãoFluxo • Relatório de SLA 48h • Página ${i} de ${totalPages}`,
+          `FLOWTASK • Relatório de SLA 48h • Página ${i} de ${totalPages}`,
           pageWidth / 2,
           doc.internal.pageSize.getHeight() - 8,
           { align: 'center' }
@@ -601,7 +582,7 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
             Total Concluídos
           </div>
           <div className="text-2xl font-black text-emerald-700 mt-1">{completedTasks.length}</div>
-          <div className="text-[11px] text-slate-400 mt-0.5">Finalizados com sucesso</div>
+          <div className="text-[11px] text-slate-400 mt-0.5">Em etapa final registrada</div>
         </div>
 
         <div className="bg-white p-4 rounded-xl border border-slate-200 shadow-xs">
@@ -609,7 +590,7 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
             Processos Pendentes
           </div>
           <div className="text-2xl font-black text-indigo-700 mt-1">{activeTasks.length}</div>
-          <div className="text-[11px] text-slate-400 mt-0.5">Em trâmite na esteira</div>
+          <div className="text-[11px] text-slate-400 mt-0.5">Ativos, inclusive sem SLA</div>
         </div>
 
         <div className="bg-white p-4 rounded-xl border border-rose-200 bg-rose-50/20 shadow-xs">

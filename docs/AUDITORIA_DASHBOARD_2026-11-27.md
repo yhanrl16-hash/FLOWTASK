@@ -1,0 +1,5 @@
+# Auditoria da Dashboard — 27/11/2026
+
+Correção proposta LOGIC-033. Escopo exclusivamente de leitura. Indicadores ativos separados de SLA; pausa fora dos alertas, filtros com mesma classificação; datas de vistoria ausentes/inválidas separadas; calendário 7/30 dias e 12 meses; médias de conclusão formal; repetição de etapa em timers conforme Âncora; valores financeiros em centavos com provisionado canônico e retenção judicial separada. Pagamentos somente entradas registradas e validadas, sem inferir quitação de alocações ou remessa.
+
+Preservar contratos: Arquivo unificado, filtro de abertura restrito ao painel operacional e PDF de histórico completo; tempo de revisão local explicitamente rotulado (sincronização remota não implementada), horas de permanência no relatório distintas de SLA e paralisação em expediente. Não alterar histórico, dados financeiros, Firestore, importações ou permissões. Não remover cards/IDs de personalização protegidos; alterar redundâncias por distinção semântica. Testes de regressão adicionados; execução de CI, build, revisão visual e reconciliação de produção pendentes.

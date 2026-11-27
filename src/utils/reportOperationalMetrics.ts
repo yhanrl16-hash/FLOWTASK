@@ -1,3 +1,4 @@
+import {hasRepeatedStage,completionDuration} from './dashboardMetrics';
 import type {ProcessTask,Stage} from '../types';
 import {calculateProcessSLA,isTaskClosed,isTaskSlaExempt,isStageSlaEnabled,isStageAfterApproval} from './sla';
 import {isOpenPriorityProcess,resolveProcessPriority} from './processPriority';
@@ -54,14 +55,11 @@ export function buildReportOperationalMetrics(tasks:readonly ProcessTask[],stage
     stageName:currentStage.name});
   }
   if(task.completionRegistration?.registeredAt){
-   const span=duration(task.openedAt,task.completionRegistration.registeredAt);
+   const span=completionDuration(task);
    if(span!==null)completedProcessDurations.push(span);
   }
-  const visited=new Set<string>();
-  let repeated=false;
+  const repeated=hasRepeatedStage(task);
   for(const timer of task.timers||[]){
-   if(visited.has(timer.stageId))repeated=true;
-   visited.add(timer.stageId);
    if(!timer.endedAt||timer.status==='em_andamento'||timer.status==='cancelado')continue;
    const ms=duration(timer.startedAt,timer.endedAt);
    if(ms===null)continue;
