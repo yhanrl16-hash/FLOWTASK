@@ -400,3 +400,7 @@ Validar segurança, persistência e interoperabilidade em duas sessões após a 
 ## Início de análise e data de encaminhamento
 
 O início real da contagem nas guias de conferência cria um comentário do Sistema por processo, com data e hora e identificação do operador. O registro usa transação e ID estável, sem alterar a data de entrada na etapa nem os totais locais do cronômetro. Apagar a data/hora manual do encaminhamento limpa o registro e reabre a pendência obrigatória enquanto o processo estiver aguardando aprovação. Editar ou apagar exige confirmação da persistência e fica na auditoria. Regressões: `tests/analysisStartComment.test.ts` e `tests/approvalForwardingDateTimePending.test.ts`.
+
+
+## APPROVALS-SUMMARY-GROUPED-TYPE — 27/11/2026
+No resumo coletivo de aprovação e nas notas automáticas que reutilizam o gerador, exibir cada tipo de processo uma única vez dentro de sua prioridade efetiva. Ordem de prioridades permanece urgente, alta, normal, baixa; tipos seguem primeira ocorrência dentro da prioridade; processos preservam ordem relativa dentro do tipo. Numerar os registros de modo contínuo a partir do ID do cliente, sem repetir o cabeçalho de tipo. Preservar separador pontilhado entre registros, caminhos reais, deduplicação, critérios de inclusão, edição/cópia e formato individual usado pelo Arquivo. Testes: `tests/approvalProcessesSummary.test.ts`, `tests/approvalSummarySeparator.test.ts`, `tests/approvalSummaryGroupedPriority.test.ts`, `tests/systemApprovalLockedNotes.test.tsx`.
