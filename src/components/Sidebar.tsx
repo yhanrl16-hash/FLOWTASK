@@ -4,7 +4,6 @@ import React from 'react';
 import {
   LayoutDashboard,
   CalendarDays,
-  GitBranch,
   NotebookPen,
   PanelsTopLeft,
   ChevronDown,
@@ -28,7 +27,7 @@ import { getOverdueProcesses,getProcessesInNavigationGroup,getUnifiedArchiveProc
 import {orderSidebarItems, type SidebarOrder} from '../utils/sidebarOrder';
 import {getMyPendingTasks} from '../utils/myPendingTasks';
 
-export type WorkspaceItem = 'calendar' | 'flowcharts' | 'notes';
+export type WorkspaceItem = 'calendar' | 'notes';
 
 export type NavView =
   | 'accounts'
@@ -55,7 +54,6 @@ export type NavView =
 
 export const workspaceItems = [
     {id:'calendar',label:'Calendário',icon:CalendarDays},
-    {id:'flowcharts',label:'Fluxogramas',icon:GitBranch},
     {id:'notes',label:'Notas',icon:NotebookPen},
   ] as const;
 
@@ -182,7 +180,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
   const activeView = ['accounts', 'rules_config', 'stage_config'].includes(currentView)
     ? 'advanced_settings'
     : ['simulation','comment_generator','installment_maintenance'].includes(currentView)?'simulation':currentView;
-  const workspaceActive = currentView === 'calendar' || currentView === 'flowcharts';
+  const workspaceActive = currentView === 'calendar';
   const [workspaceOpen, setWorkspaceOpen] = React.useState(() => workspaceActive);
   React.useEffect(() => {
     if (workspaceActive) setWorkspaceOpen(true);
@@ -258,9 +256,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
                   <div id="workspace-menu" role="group" aria-label="Ferramentas do Workspace" className="space-y-1 pl-1.5 lg:ml-4">
                     {orderSidebarItems(workspaceItems, order.workspace).map(child => {
                       const ChildIcon = child.icon;
-                      const selected = child.id === 'flowcharts'
-                        ? currentView === 'flowcharts'
-                        : currentView === 'calendar' && (child.id === 'notes' ? calendarTab === 'notes' : calendarTab !== 'notes');
+                      const selected = currentView === 'calendar' && (child.id === 'notes' ? calendarTab === 'notes' : calendarTab !== 'notes');
                       return (
                         <button
                           key={child.id}
