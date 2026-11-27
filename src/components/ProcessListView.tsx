@@ -1,3 +1,4 @@
+import {matchesDashboardSla,matchesDashboardStage} from '../utils/dashboardMetrics';
 import {standardTaskName,taskNameWithSale,taskNameLoteamento,taskNameUsesLegacyCompany} from '../utils/processIdentity';
 import {findDuplicateReviewPairs} from '../utils/processDuplicateReview';
 import {CompanyWorkAuditPanel} from './CompanyWorkAuditPanel';
@@ -262,7 +263,7 @@ export const ProcessListView: React.FC<ProcessListViewProps> = ({
     }
 
     if (filterCategory && task.category !== filterCategory) return false;
-    if (filterStage && task.currentStageId !== filterStage) return false;
+    if (filterStage && !matchesDashboardStage(task,stages,filterStage,now)) return false;
     if (filterAssignee && task.currentAssignee.toLowerCase() !== filterAssignee.toLowerCase()) return false;
     if (filterDepartment && task.department.toLowerCase() !== filterDepartment.toLowerCase()) return false;
     if (filterPriority && (!isOpenPriorityProcess(task,stages)||resolveProcessPriority(task,stages,now).level !== filterPriority)) return false;
@@ -271,18 +272,7 @@ export const ProcessListView: React.FC<ProcessListViewProps> = ({
     if (filterLote && !task.lote.toLowerCase().includes(filterLote.toLowerCase())) return false;
     if (filterSpe && task.companySpe !== filterSpe) return false;
 
-    if (filterSLA) {
-      const isCompleted = isTaskSlaExempt(task, stages);
-      if (isCompleted) return false;
-      const sla = calculateProcessSLA(task, stages, now);
-
-      if (filterSLA === 'dentro_do_prazo' && (sla.isOverdue || sla.remainingMs < 12 * 3600 * 1000)) return false;
-      if (filterSLA === 'proximo_do_vencimento' && (sla.isOverdue || sla.remainingMs >= 12 * 3600 * 1000 || sla.remainingMs < 4 * 3600 * 1000)) return false;
-      if (filterSLA === 'vencendo' && (sla.isOverdue || sla.remainingMs >= 4 * 3600 * 1000)) return false;
-      if (filterSLA === 'prazo_vencido' && !sla.isOverdue) return false;
-      if (filterSLA === 'vencidos_24h' && (!sla.isOverdue || sla.delayMs < 24 * 3600 * 1000)) return false;
-      if (filterSLA === 'vencidos_48h' && (!sla.isOverdue || sla.delayMs < 48 * 3600 * 1000)) return false;
-    }
+    if (filterSLA && !matchesDashboardSla(task,stages,now,filterSLA)) return false;
 
     return true;
   }),processOrder,stages,now);
@@ -685,7 +675,7 @@ export const ProcessListView: React.FC<ProcessListViewProps> = ({
               onChange={(e) => setFilterStage(e.target.value)}
               className="w-full py-2 px-3 text-xs bg-slate-50 border border-slate-300 rounded-lg text-slate-900 focus:bg-white focus:outline-none focus:ring-2 focus:ring-indigo-500"
             >
-              <option value="">Todas as Etapas</option>
+              <option value="">Todas as Etapas</option><option value="__conferencia">Em conferência (etapas reconhecidas)</option><option value="__pagamento_andamento">Pagamento em andamento (etapas reconhecidas)</option><option value="__cancelados">Cancelados (todas as etapas)</option><option value="__vistoria_vencida">Vistoria vencida</option><option value="__vistoria_pendente">Vistoria ausente ou inválida</option><option value="__sem_etapa">Etapa não localizada</option>
               {stages.map((s) => (
                 <option key={s.id} value={s.id}>
                   {s.order}. {s.name}
@@ -715,13 +705,13 @@ export const ProcessListView: React.FC<ProcessListViewProps> = ({
               onChange={(e) => setFilterSLA(e.target.value)}
               className="w-full py-2 px-3 text-xs bg-slate-50 border border-slate-300 rounded-lg text-slate-900 focus:bg-white focus:outline-none focus:ring-2 focus:ring-indigo-500 font-semibold"
             >
-              <option value="">Status SLA (Todos)</option>
-              <option value="dentro_do_prazo">🟢 No Prazo (&gt; 12h)</option>
-              <option value="proximo_do_vencimento">🟡 Próximo do Vencimento (&lt; 12h)</option>
+              <option value="">Status SLA (Todos)</option><option value="pausado">SLA pausado</option><option value="sem_sla">Sem SLA aferível</option>
+              <option value="dentro_do_prazo">🟢 No Prazo (≥12h)</option>
+              <option value="proximo_do_vencimento">🟡 Próximo do Vencimento (4–12h)</option>
               <option value="vencendo">🟠 Vencendo (&lt; 4h)</option>
               <option value="prazo_vencido">🔴 PRAZO VENCIDO (Total)</option>
-              <option value="vencidos_24h">⛔ Vencidos há mais de 24h</option>
-              <option value="vencidos_48h">🔥 Vencidos há mais de 48h</option>
+              <option value="vencidos_24h">⛔ Vencidos há 24h ou mais</option>
+              <option value="vencidos_48h">🔥 Vencidos há 48h ou mais</option>
             </SearchableSelect>
           </div>
         </div>

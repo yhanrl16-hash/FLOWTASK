@@ -1,3 +1,4 @@
+import {dashboardSlaBucket} from './dashboardMetrics';
 import type {ProcessTask,Stage} from '../types';
 import {calculateProcessSLA,isTaskCompletedOrFinal,isTaskSlaExempt} from './sla';
 import {isRoutedTo} from './myPendingTasks';
@@ -41,7 +42,7 @@ export function getUnifiedArchiveProcesses(tasks:readonly ProcessTask[],stages:r
 
 /** O indicador de vencimento e a lista filtrada consultam o mesmo SLA real. */
 export function isProcessOverdue(task:ProcessTask,stages:Stage[],now:Date):boolean {
- return !isTaskSlaExempt(task,stages)&&calculateProcessSLA(task,stages,now).isOverdue;
+ return dashboardSlaBucket(task,stages,now)==='prazo_vencido';
 }
 
 export function getOverdueProcesses(

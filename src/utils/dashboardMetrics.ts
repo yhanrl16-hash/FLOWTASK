@@ -1,0 +1,76 @@
+import type {ProcessTask,Stage} from '../types';
+import {isTaskClosed,isTaskSlaExempt,calculateProcessSLA,isTaskCanceled} from './sla';
+import {inspectionDeadlineApplies} from './processCompletion';
+import {normalizeIptuCalculationDay} from './administrativeCharges';
+import {calculateWorkingMsBetween} from './slaWorkSchedule';
+import {isApprovalSlaStage} from './approvalSlaStart';
+
+export function isOperationallyActive(task:ProcessTask,stages:Stage[]):boolean{
+ return !task.isArchived&&!isTaskClosed(task.currentStageId,stages);
+}
+export function hasMeasuredSla(task:ProcessTask,stages:Stage[]):boolean{
+ if(!isOperationallyActive(task,stages)||isTaskSlaExempt(task,stages)||!stages.some(s=>s.id===task.currentStageId))return false;
+ const start=isApprovalSlaStage(task.currentStageId,stages)?task.approvalForwardedAt:task.currentStageStartedAt||task.processCalculationDate||task.openedAt;
+ return Number.isFinite(Date.parse(start||''));
+}
+export function dashboardSlaBucket(task:ProcessTask,stages:Stage[],now:Date):string{
+ if(!hasMeasuredSla(task,stages))return 'sem_sla';
+ if(task.slaPause?.pausedAt&&Number.isFinite(Date.parse(task.slaPause.pausedAt)))return 'pausado';
+ const sla=calculateProcessSLA(task,stages,now);
+ return sla.status;
+}
+export function matchesDashboardSla(task:ProcessTask,stages:Stage[],now:Date,filter:string):boolean{
+ const bucket=dashboardSlaBucket(task,stages,now);
+ if(filter==='vencidos_24h'||filter==='vencidos_48h')return bucket==='prazo_vencido'&&calculateProcessSLA(task,stages,now).delayMs>=(filter==='vencidos_24h'?24:48)*3600000;
+ return bucket===filter;
+}
+export function inspectionState(task:ProcessTask,stages:Stage[],now:Date):'dispensada'|'ausente'|'invalida'|'vencida'|'valida'{
+ if(task.isArchived||!inspectionDeadlineApplies(task,stages))return 'dispensada';
+ const raw=task.adminCancellationData?.inspectionPhotoDate;
+ if(!raw)return 'ausente';
+ const day=normalizeIptuCalculationDay(raw);
+ const today=Date.UTC(now.getFullYear(),now.getMonth(),now.getDate());
+ const photo=Date.parse(day+'T00:00:00Z');
+ if(!Number.isFinite(photo)||photo>today)return 'invalida';
+ return today-photo>=30*86400000?'vencida':'valida';
+}
+export function matchesDashboardStage(task:ProcessTask,stages:Stage[],filter:string,now:Date):boolean{
+ const stage=stages.find(s=>s.id===task.currentStageId);
+ const name=(stage?.name||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').trim().toLowerCase();
+ if(filter==='__conferencia')return task.currentStageId==='stage-2'||/^(em conferencia|conferencia(?: tecnica)?|em revisao|revisao tecnica)$/.test(name);
+ if(filter==='__pagamento_andamento')return task.currentStageId==='stage-9'||/^(em pagamento|pagamento em andamento|remessa bancaria)$/.test(name);
+ if(filter==='__cancelados')return isTaskCanceled(task.currentStageId,stages);
+ if(filter==='__vistoria_vencida')return inspectionState(task,stages,now)==='vencida';
+ if(filter==='__vistoria_pendente')return ['ausente','invalida'].includes(inspectionState(task,stages,now));
+ if(filter==='__sem_etapa')return !stages.some(s=>s.id===task.currentStageId);
+ return task.currentStageId===filter;
+}
+export function hasRepeatedStage(task:ProcessTask):boolean{
+ const seen=new Set<string>(),timerIds=new Set<string>();
+ for(const timer of task.timers||[]){
+  if(!timer.stageId||(timer.id&&timerIds.has(timer.id)))continue;
+  if(timer.id)timerIds.add(timer.id);
+  if(seen.has(timer.stageId))return true;
+  seen.add(timer.stageId);
+ }
+ return false;
+}
+export function isStalled(task:ProcessTask,stages:Stage[],now:Date,hours:number):boolean{
+ if(!isOperationallyActive(task,stages))return false;
+ const dates=[task.currentStageStartedAt,...(task.history||[]).map(h=>h.timestamp)].map(d=>Date.parse(d)).filter(d=>Number.isFinite(d)&&d<=now.getTime());
+ return dates.length>0&&calculateWorkingMsBetween(new Date(Math.max(...dates)),now)>=hours*3600000;
+}
+export function completionDuration(task:ProcessTask):number|null{
+ const a=Date.parse(task.openedAt),b=Date.parse(task.completionRegistration?.registeredAt||'');
+ return Number.isFinite(a)&&Number.isFinite(b)&&b>=a?b-a:null;
+}
+export function openingBuckets(tasks:ProcessTask[],now:Date,period:'week'|'month'|'year'){
+ const day=new Date(now.getFullYear(),now.getMonth(),now.getDate());
+ const count=period==='week'?7:period==='month'?30:12;
+ return Array.from({length:count},(_,i)=>{
+  const begin=period==='year'?new Date(day.getFullYear(),day.getMonth()-count+1+i,1):new Date(day.getFullYear(),day.getMonth(),day.getDate()-count+1+i);
+  const end=period==='year'?new Date(begin.getFullYear(),begin.getMonth()+1,1):new Date(begin.getFullYear(),begin.getMonth(),begin.getDate()+1);
+  const value=tasks.filter(t=>{const d=Date.parse(t.openedAt);return Number.isFinite(d)&&d>=begin.getTime()&&d<end.getTime()&&d<=now.getTime();}).length;
+  return {label:period==='year'?begin.toLocaleDateString('pt-BR',{month:'short',year:'2-digit'}):begin.toLocaleDateString('pt-BR',{day:'2-digit',month:'2-digit'}),value};
+ });
+}
