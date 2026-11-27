@@ -417,7 +417,9 @@
       "tests": [
         "tests/dashboardIntegrity.test.ts"
       ],
-      "relatedPRs": [],
+      "relatedPRs": [
+        324
+      ],
       "safety": "Não alterar valores históricos, registros de pagamento, permissões ou regras de cálculo financeiro; revisão humana e CI antes de publicar."
     }
   ]

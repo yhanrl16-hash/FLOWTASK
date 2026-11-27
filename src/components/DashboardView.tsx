@@ -141,12 +141,12 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
   const [selectedChartBar,setSelectedChartBar]=useState<number|null>(null);
   const [chartMode,setChartMode]=useState<'bars'|'line'>('bars');
   const totalTasks = tasks.length;
-  const emConferenciaCount = tasks.filter((t) => t.currentStageId === 'stage-2').length;
+  const emConferenciaCount = tasks.filter(t=>matchesDashboardStage(t,stages,'__conferencia',now)).length;
   // Os KPIs de grupos contam os mesmos processos das abas laterais e listas,
   // inclusive etapas personalizadas ou associadas a mais de uma aba.
   const emAprovacaoCount = getProcessesInNavigationGroup(tasks,stages,'approvals').length;
   const aguardandoPagamentoCount = getProcessesInNavigationGroup(tasks,stages,'payments').length;
-  const pagamentoEmAndamentoCount = tasks.filter((t) => t.currentStageId === 'stage-9').length;
+  const pagamentoEmAndamentoCount = tasks.filter(t=>matchesDashboardStage(t,stages,'__pagamento_andamento',now)).length;
   const finalizadosCount = getProcessesInNavigationGroup(tasks,stages,'completed').length;
   // Participar da aba Finalizados não equivale necessariamente a estar concluído.
   const emEtapaFinalCount=tasks.filter(t=>isTaskCompletedOrFinal(t.currentStageId,stages)).length;
@@ -244,7 +244,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
       <section data-dashboard-window="panel-chart" className="ft-glass-welcome-chart" aria-label="Evolução de novos processos">
                 <section {...cardColorProps('panel-chart')} className="ft-glass-card ft-glass-productivity ft-dashboard-color-card" aria-label="Gráfico de processos cadastrados">
                   <div className="ft-glass-title"><div><h2>Novos processos</h2><p>Últimos 7/30 dias ou 12 meses de calendário</p></div><div className="flex items-center gap-2"><div className="ft-glass-period" role="group" aria-label="Tipo de gráfico"><button type="button" aria-pressed={chartMode==='bars'} onClick={()=>setChartMode('bars')}>Barras</button><button type="button" aria-pressed={chartMode==='line'} onClick={()=>setChartMode('line')}>Linhas</button></div><TrendingUp size={19}/></div></div>
-                  {chartMode==='bars'?<div className="ft-glass-bars" role="group" aria-label="Barras do gráfico de processos">
+                  {chartMode==='bars'?<div className="ft-glass-bars overflow-x-auto" role="group" aria-label="Barras do gráfico de processos">
                     {chart.map((bar,i)=>{const height=chart.every(p=>p.value===0)?0:Math.round(100*bar.value/Math.max(...chart.map(p=>p.value),1));return <button type="button" className="ft-glass-bar-unit" key={i} aria-label={bar.label+': '+bar.value+' processos'} title={bar.label+': '+bar.value+' processos'} onClick={()=>setSelectedChartBar(i)}><span className="ft-glass-bar-track"><span className="ft-glass-bar-value" style={{bottom:'calc('+height+'% + 5px)'}}>{bar.value}</span><span className={i===(selectedChartBar??chart.length-1)?'ft-glass-bar ft-glass-bar-active':'ft-glass-bar'} style={{height:height+'%'}}/></span><span className="ft-glass-axis">{bar.label}</span></button>;})}
                   </div>:<div className="w-full px-2 pt-4" role="group" aria-label="Gráfico de linhas de novos processos">
                     <svg viewBox="0 0 720 230" className="w-full" role="img" aria-label="Quantidade de novos processos por período">
@@ -656,7 +656,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
         </div>
 
         <div
-          onClick={() => onNavigateToFilter('stage', 'stage-2')}
+          onClick={() => onNavigateToFilter('stage', '__conferencia')}
           {...cardColorProps('status-review')}
           className="ft-dashboard-color-card ft-theme-panel bg-white border border-blue-200 rounded-xl p-3.5 shadow-xs cursor-pointer hover:border-blue-400 transition"
         >
@@ -686,7 +686,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
         </div>
 
         <div
-          onClick={() => onNavigateToFilter('stage', 'stage-9')}
+          onClick={() => onNavigateToFilter('stage', '__pagamento_andamento')}
           {...cardColorProps('status-payment')}
           className="ft-dashboard-color-card ft-theme-panel bg-white border border-sky-300 rounded-xl p-3.5 shadow-xs cursor-pointer hover:border-sky-500 transition"
         >

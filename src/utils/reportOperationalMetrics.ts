@@ -1,4 +1,4 @@
-import {hasRepeatedStage,completionDuration} from './dashboardMetrics';
+import {hasRepeatedStage,completionDuration,isOperationallyActive,dashboardSlaBucket} from './dashboardMetrics';
 import type {ProcessTask,Stage} from '../types';
 import {calculateProcessSLA,isTaskClosed,isTaskSlaExempt,isStageSlaEnabled,isStageAfterApproval} from './sla';
 import {isOpenPriorityProcess,resolveProcessPriority} from './processPriority';
@@ -30,8 +30,8 @@ export function buildReportOperationalMetrics(tasks:readonly ProcessTask[],stage
  const approvalStages=configuredApprovalStages.length?configuredApprovalStages:
   stages.filter(stage=>/^(?:(?:aguardando|em)\s+)?aprova[çc][ãa]o\b/i.test(stage.name.trim()));
  const firstApprovalOrder=Math.min(...approvalStages.map(stage=>stage.order).filter(Number.isFinite));
- const closed=tasks.filter(t=>isTaskClosed(t.currentStageId,[...stages]));
- const pending=tasks.filter(t=>!isTaskClosed(t.currentStageId,[...stages]));
+ const pending=tasks.filter(t=>isOperationallyActive(t,[...stages]));
+ const closed=tasks.filter(t=>!isOperationallyActive(t,[...stages]));
  const durations:number[]=[];
  const stageTimes=new Map<string,number[]>();
  const stageCounts=new Map<string,number>();
@@ -74,10 +74,11 @@ export function buildReportOperationalMetrics(tasks:readonly ProcessTask[],stage
    }
   }
   if(repeated)reworkCount++;
-  if(!isTaskClosed(task.currentStageId,[...stages])){
+  if(isOperationallyActive(task,[...stages])){
    const ms=duration(task.currentStageStartedAt,now.toISOString());
    if(ms!==null){
-    const sla=isTaskSlaExempt(task,[...stages])?'Sem SLA':calculateProcessSLA(task,[...stages],now).statusLabel;
+    const bucket=dashboardSlaBucket(task,[...stages],now);
+    const sla=bucket==='sem_sla'?'Sem SLA':calculateProcessSLA(task,[...stages],now).statusLabel;
     aged.push({id:task.id,processNumber:task.processNumber,stage:stageMap.get(task.currentStageId)?.name||'Etapa não localizada',
       assignee:task.currentAssignee||'Não informado',durationMs:ms,status:sla});
    }

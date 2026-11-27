@@ -3,13 +3,15 @@ import {isTaskClosed,isTaskSlaExempt,calculateProcessSLA,isTaskCanceled} from '.
 import {inspectionDeadlineApplies} from './processCompletion';
 import {normalizeIptuCalculationDay} from './administrativeCharges';
 import {calculateWorkingMsBetween} from './slaWorkSchedule';
+import {isApprovalSlaStage} from './approvalSlaStart';
 
 export function isOperationallyActive(task:ProcessTask,stages:Stage[]):boolean{
- return !task.isArchived&&!isTaskClosed(task.currentStageId,stages)&&task.completionRegistration?.stageId!==task.currentStageId;
+ return !task.isArchived&&!isTaskClosed(task.currentStageId,stages);
 }
 export function hasMeasuredSla(task:ProcessTask,stages:Stage[]):boolean{
- if(!isOperationallyActive(task,stages)||isTaskSlaExempt(task,stages))return false;
- return Number.isFinite(Date.parse(task.approvalForwardedAt||task.currentStageStartedAt||task.processCalculationDate||task.openedAt));
+ if(!isOperationallyActive(task,stages)||isTaskSlaExempt(task,stages)||!stages.some(s=>s.id===task.currentStageId))return false;
+ const start=isApprovalSlaStage(task.currentStageId,stages)?task.approvalForwardedAt:task.currentStageStartedAt||task.processCalculationDate||task.openedAt;
+ return Number.isFinite(Date.parse(start||''));
 }
 export function dashboardSlaBucket(task:ProcessTask,stages:Stage[],now:Date):string{
  if(!hasMeasuredSla(task,stages))return 'sem_sla';
@@ -33,6 +35,10 @@ export function inspectionState(task:ProcessTask,stages:Stage[],now:Date):'dispe
  return today-photo>=30*86400000?'vencida':'valida';
 }
 export function matchesDashboardStage(task:ProcessTask,stages:Stage[],filter:string,now:Date):boolean{
+ const stage=stages.find(s=>s.id===task.currentStageId);
+ const name=(stage?.name||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').trim().toLowerCase();
+ if(filter==='__conferencia')return task.currentStageId==='stage-2'||/^(em conferencia|conferencia(?: tecnica)?|em revisao|revisao tecnica)$/.test(name);
+ if(filter==='__pagamento_andamento')return task.currentStageId==='stage-9'||/^(em pagamento|pagamento em andamento|remessa bancaria)$/.test(name);
  if(filter==='__cancelados')return isTaskCanceled(task.currentStageId,stages);
  if(filter==='__vistoria_vencida')return inspectionState(task,stages,now)==='vencida';
  if(filter==='__vistoria_pendente')return ['ausente','invalida'].includes(inspectionState(task,stages,now));
@@ -40,9 +46,11 @@ export function matchesDashboardStage(task:ProcessTask,stages:Stage[],filter:str
  return task.currentStageId===filter;
 }
 export function hasRepeatedStage(task:ProcessTask):boolean{
- const seen=new Set<string>();
+ const seen=new Set<string>(),timerIds=new Set<string>();
  for(const timer of task.timers||[]){
-  if(!timer.stageId||seen.has(timer.stageId)) {if(timer.stageId)return true;continue;}
+  if(!timer.stageId||(timer.id&&timerIds.has(timer.id)))continue;
+  if(timer.id)timerIds.add(timer.id);
+  if(seen.has(timer.stageId))return true;
   seen.add(timer.stageId);
  }
  return false;

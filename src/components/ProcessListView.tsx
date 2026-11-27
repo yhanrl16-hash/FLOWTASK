@@ -675,7 +675,7 @@ export const ProcessListView: React.FC<ProcessListViewProps> = ({
               onChange={(e) => setFilterStage(e.target.value)}
               className="w-full py-2 px-3 text-xs bg-slate-50 border border-slate-300 rounded-lg text-slate-900 focus:bg-white focus:outline-none focus:ring-2 focus:ring-indigo-500"
             >
-              <option value="">Todas as Etapas</option><option value="__cancelados">Cancelados (todas as etapas)</option><option value="__vistoria_vencida">Vistoria vencida</option><option value="__vistoria_pendente">Vistoria ausente ou inválida</option><option value="__sem_etapa">Etapa não localizada</option>
+              <option value="">Todas as Etapas</option><option value="__conferencia">Em conferência (etapas reconhecidas)</option><option value="__pagamento_andamento">Pagamento em andamento (etapas reconhecidas)</option><option value="__cancelados">Cancelados (todas as etapas)</option><option value="__vistoria_vencida">Vistoria vencida</option><option value="__vistoria_pendente">Vistoria ausente ou inválida</option><option value="__sem_etapa">Etapa não localizada</option>
               {stages.map((s) => (
                 <option key={s.id} value={s.id}>
                   {s.order}. {s.name}

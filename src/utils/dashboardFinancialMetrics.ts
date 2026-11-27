@@ -11,15 +11,17 @@ export function dashboardFinancialTotals(tasks:ProcessTask[]){
  let unverified=0,invalidPayments=0;
  for(const task of tasks){
   const a=task.agreementData,d=task.distratoData,adm=task.adminCancellationData;
+  let summary:ReturnType<typeof buildFinancialSummary>|undefined;
+  if(adm||d){try{summary=buildFinancialSummary(task);}catch{unverified++;}}
   if(task.category==='Acordo Jurídico'){
    add(agreements,a?.agreementAmount);add(withheld,a?.iptuWithheldAmount);add(lawyer,a?.lawyerFeesAmount);
   }else if(task.category==='Distrato Unilateral'||task.category==='Distrato Bilateral'){
    if(valid(adm?.refundBaseAmount)||valid(d?.totalToReceive)||valid(adm?.provisionedAmount)){
-    const s=buildFinancialSummary(task);add(refunds,s.provisioned);
+    if(summary)add(refunds,summary.provisioned);else unverified++;
    }else unverified++;
   }
-  if(adm){
-   const s=buildFinancialSummary(task);
+  if(adm&&summary){
+   const s=summary;
    const iptuEvidence=Boolean(adm.iptuRevenueItems?.length||adm.legacyIptuConfirmed||(valid(adm.iptuBaseValue)&&adm.calculationDate));
    if(iptuEvidence&&!s.period.error)add(iptu,s.allocationRows.find(r=>r.number===1)?.amount);
    else if(valid(adm.iptuPendingAmount)&&adm.iptuPendingAmount>0)unverified++;
@@ -30,7 +32,10 @@ export function dashboardFinancialTotals(tasks:ProcessTask[]){
   const seen=new Set<string>();
   for(const entry of entries){
    if(entry.status==='cancelado')continue;
-   if(seen.has(entry.id)||validatePaymentEntry(entry,entries)){invalidPayments++;continue;}
+   if(seen.has(entry.id)){invalidPayments++;continue;}
+   let error:string|null;
+   try{error=validatePaymentEntry(entry,entries);}catch{error='Registro incompleto';}
+   if(error){invalidPayments++;continue;}
    seen.add(entry.id);
    if(entry.status==='pago')add(paid,entry.amountCents/100);
    else add(planned,entry.amountCents/100);

@@ -183,7 +183,7 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
       const overdueTableRows = tasks
         .filter((t) => {
           const sla = calculateProcessSLA(t, stages, now);
-          return sla.isOverdue || t.isOverdueEver;
+          return dashboardSlaBucket(t,stages,now)==='prazo_vencido' || t.isOverdueEver;
         })
         .map((t) => {
           const sla = calculateProcessSLA(t, stages, now);
@@ -538,8 +538,8 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
             {label:'Mediana por passagem',value:formatReportElapsed(controlMetrics.medianCompletedStageMs),sub:'Reduz distorção de casos extremos'},
             {label:'Conclusão do processo',value:formatReportElapsed(controlMetrics.averageCompletionMs),sub:`${controlMetrics.completionSamples} conclusões com datas válidas`},
             {label:'SLA cumprido',value:controlMetrics.slaCompliancePercent===null?'Sem registros':controlMetrics.slaCompliancePercent.toLocaleString('pt-BR',{maximumFractionDigits:1})+'%',sub:`${controlMetrics.withinSla}/${controlMetrics.measuredSla} passagens aferidas`},
-            {label:'Em andamento',value:String(controlMetrics.pending),sub:'Não concluídos nem cancelados'},
-            {label:'Concluídos / encerrados',value:String(controlMetrics.closed),sub:'Etapa encerrada segundo o fluxo'},
+            {label:'Em andamento',value:String(controlMetrics.pending),sub:'Não concluídos, cancelados nem arquivados'},
+            {label:'Concluídos / encerrados',value:String(controlMetrics.closed),sub:'Etapa encerrada ou arquivamento registrado'},
             {label:'Processos com retrabalho',value:String(controlMetrics.reworkCount),sub:'Etapas repetidas no histórico de timers'},
             {label:'Total no período',value:String(controlMetrics.total),sub:'Processos com abertura no intervalo'},
           ].map(item=><div key={item.label} className="rounded-xl border border-slate-300 bg-slate-50 p-3">
@@ -785,7 +785,7 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
               {tasks
                 .filter((t) => {
                   const sla = calculateProcessSLA(t, stages, now);
-                  return sla.isOverdue || t.isOverdueEver;
+                  return dashboardSlaBucket(t,stages,now)==='prazo_vencido' || t.isOverdueEver;
                 })
                 .map((t) => {
                   const sla = calculateProcessSLA(t, stages, now);

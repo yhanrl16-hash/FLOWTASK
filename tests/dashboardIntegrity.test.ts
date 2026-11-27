@@ -10,12 +10,15 @@ assert.equal(dashboardSlaBucket(row({currentStageId:'payment'}),stages,now),'sem
 assert.equal(isOperationallyActive(row({isArchived:true}),stages),false);
 assert.equal(dashboardSlaBucket(row({slaPause:{pausedAt:new Date(2026,10,23,10).toISOString(),totalPausedMs:0}}),stages,now),'pausado');
 assert.equal(matchesDashboardStage(row({currentStageId:'cancel-custom'}),stages,'__cancelados',now),true);
+assert.equal(matchesDashboardStage(row(),stages,'__conferencia',now),true);
+assert.equal(dashboardSlaBucket(row({currentStageId:'missing'}),stages,now),'sem_sla');
 assert.equal(matchesDashboardStage(row({currentStageId:'missing'}),stages,'__sem_etapa',now),true);
 assert.equal(inspectionState(row(),stages,now),'ausente');
 assert.equal(inspectionState(row({adminCancellationData:{inspectionPhotoDate:'2026-10-28'} as ProcessTask['adminCancellationData']}),stages,now),'vencida');
 assert.equal(inspectionState(row({adminCancellationData:{inspectionPhotoDate:'2026-12-01'} as ProcessTask['adminCancellationData']}),stages,now),'invalida');
 assert.equal(inspectionState(row({category:'Distrato Bilateral'}),stages,now),'dispensada');
 assert.equal(hasRepeatedStage(row({timers:[{stageId:'review'},{stageId:'payment'},{stageId:'review'}] as ProcessTask['timers']})),true);
+assert.equal(hasRepeatedStage(row({timers:[{id:'same',stageId:'review'},{id:'same',stageId:'review'}] as ProcessTask['timers']})),false);
 assert.equal(completionDuration(row()),null);
 assert.equal(openingBuckets([row()],now,'month').length,30);
 assert.equal(openingBuckets([row()],now,'year').reduce((s,b)=>s+b.value,0),1);
