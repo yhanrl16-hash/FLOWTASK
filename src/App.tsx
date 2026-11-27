@@ -52,8 +52,8 @@ import {
   INITIAL_NOTIFICATIONS,
 } from './data/mockData';
 import { calculateProcessSLA, SLA_MS, isTaskSlaExempt, isStageAfterApproval, isTaskClosed, isStageSlaEnabled } from './utils/sla';
-import {addWorkingMs,calculateWorkingMsBetween,type SlaWorkSchedule} from './utils/slaWorkSchedule';
-import {watchSlaWorkSchedule,saveSlaWorkSchedule} from './services/slaWorkSchedule';
+import {addWorkingMs,calculateWorkingMsBetween,saturdayAccessKey,setSlaSaturdayAccesses,type SlaWorkSchedule} from './utils/slaWorkSchedule';
+import {watchSlaWorkSchedule,saveSlaWorkSchedule,watchSlaSaturdayAccesses,registerSlaSaturdayAccess} from './services/slaWorkSchedule';
 import { Navbar } from './components/Navbar';
 import {NavigationPageHeader} from './components/NavigationPageHeader';
 import {HoloGlobe} from './components/holograms/HoloGlobe';
@@ -180,6 +180,26 @@ export function App() {
   const assigneeRulesUnavailable=isAssigneeConfigUnavailable(assigneeRulesReady,assigneeRulesError);
   const assigneeRoutingNote=assigneeRulesUnavailable?'Configuração de responsáveis indisponível; responsável atual preservado.':'';
   const currentUser=access.profile;
+  const [saturdayAccessRevision,setSaturdayAccessRevision]=useState(0);
+  const [saturdayAccessError,setSaturdayAccessError]=useState('');
+  useEffect(()=>{
+    let active=true,registeredDay:string|null=null,posting=false;
+    setSlaSaturdayAccesses([]);
+    const stop=watchSlaSaturdayAccesses(()=>{if(active){setSaturdayAccessRevision(v=>v+1);setSaturdayAccessError('');}},error=>{if(active)setSaturdayAccessError('Expediente excepcional não confirmado: '+error.message);});
+    const register=async()=>{
+      if(!active||posting||!navigator.onLine||document.visibilityState!=='visible'||auth.currentUser?.uid!==currentUser.id)return;
+      const now=new Date(),day=saturdayAccessKey(now);
+      if(!day||registeredDay===day)return;
+      posting=true;
+      try{await registerSlaSaturdayAccess(currentUser.id,now);registeredDay=day;}
+      catch(error){if(active)setSaturdayAccessError('Não foi possível registrar o acesso de sábado. Confira as regras do Firestore e a conexão.');}
+      finally{posting=false;}
+    };
+    const check=()=>{void register();};
+    check();const timer=window.setInterval(check,60_000);
+    window.addEventListener('online',check);document.addEventListener('visibilitychange',check);
+    return()=>{active=false;stop();window.clearInterval(timer);window.removeEventListener('online',check);document.removeEventListener('visibilitychange',check);};
+  },[currentUser.id]);
   const assignedByCategory=Object.fromEntries(PROCESS_ASSIGNEE_CATEGORIES.flatMap(category=>{
     const target=assigneeRulesReady?selectConfiguredAssignee(category,assigneeRules,users):null;
     return target?[[category,{name:target.name,department:target.department}]]:[];
@@ -1827,7 +1847,7 @@ export function App() {
             })}
           </nav>}
           {currentView === 'calendar' && <div className="space-y-5">
-            <div>{calendarTab==='calendar'?<CalendarView tasks={tasks} onOpenTask={task=>setSelectedTask(task)} slaWorkSchedule={slaWorkSchedule} canManageSlaSchedule={currentUser.role==='Administrador'} onSaveSlaWorkSchedule={handleSaveSlaSchedule} slaScheduleReady={slaScheduleReady} slaScheduleError={slaScheduleError}/>:<NotesView uid={currentUser.id} tasks={tasks} stages={stages} processDataReady={sharedReady&&sharedStagesReady&&!sharedError&&!sharedStagesError&&processSyncPending===0}/>}</div>
+            <div>{calendarTab==='calendar'?<CalendarView tasks={tasks} onOpenTask={task=>setSelectedTask(task)} slaWorkSchedule={slaWorkSchedule} canManageSlaSchedule={currentUser.role==='Administrador'} onSaveSlaWorkSchedule={handleSaveSlaSchedule} slaScheduleReady={slaScheduleReady} slaScheduleError={slaScheduleError} saturdayAccessRevision={saturdayAccessRevision} saturdayAccessError={saturdayAccessError}/>:<NotesView uid={currentUser.id} tasks={tasks} stages={stages} processDataReady={sharedReady&&sharedStagesReady&&!sharedError&&!sharedStagesError&&processSyncPending===0}/>}</div>
           </div>}
           {currentView === 'dashboard' && (
             <section className="ft-dashboard-unified-layout space-y-5" aria-label="Dashboard e Relatórios integrados">

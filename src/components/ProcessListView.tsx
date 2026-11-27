@@ -37,7 +37,7 @@ import {
   Settings2,
 } from 'lucide-react';
 import { ProcessTask, Stage, User, ProcessCategory } from '../types';
-import { isTaskSlaExempt, isStageAfterApproval, calculateProcessSLA, formatDuration, formatShortDateTime, formatShortTimer, isTaskClosed } from '../utils/sla';
+import { isTaskSlaExempt, isStageAfterApproval, calculateProcessSLA, processSlaDeadline, formatDuration, formatShortDateTime, formatShortTimer, isTaskClosed } from '../utils/sla';
 import { validateInspectionPhotoDate, formatBRL } from '../utils/processCalculations';
 import { exportProcessFullPDF } from '../utils/processPdfExport';
 import {exportArchiveReportPdf,type ArchiveReportScope} from '../utils/archiveReport';
@@ -1033,7 +1033,7 @@ export const ProcessListView: React.FC<ProcessListViewProps> = ({
                         </td>
 
                         <td className="py-3 px-3.5 whitespace-nowrap font-mono text-[11px] text-slate-600">
-                          {postApprovalStage?'Sem SLA':formatShortDateTime(task.currentStageDeadlineAt)}
+                          {postApprovalStage?'Sem SLA':formatShortDateTime(processSlaDeadline(task,stages))}
                         </td>
 
                         <td className="py-3 px-3.5 whitespace-nowrap text-center">

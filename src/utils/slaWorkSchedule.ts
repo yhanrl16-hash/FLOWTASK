@@ -12,17 +12,48 @@ export function normalizeSlaWorkSchedule(value:unknown):SlaWorkSchedule{
 }
 export function setActiveSlaWorkSchedule(value:unknown){activeSchedule=normalizeSlaWorkSchedule(value);return activeSchedule;}
 export function getActiveSlaWorkSchedule(){return activeSchedule;}
-const mins=(s:string)=>Number(s.slice(0,2))*60+Number(s.slice(3,5));
-function intervalsFor(day:Date,s:SlaWorkSchedule){
- if(!s.workingDays.includes(day.getDay()))return [];
- return s.intervals.map(v=>({start:new Date(day.getFullYear(),day.getMonth(),day.getDate(),Math.floor(mins(v.start)/60),mins(v.start)%60).getTime(),end:new Date(day.getFullYear(),day.getMonth(),day.getDate(),Math.floor(mins(v.end)/60),mins(v.end)%60).getTime()}));
+// Registros confirmados pelo servidor: um primeiro acesso por sábado civil em Tocantins.
+export interface SlaSaturdayAccess { day:string; firstAccessAt:number; }
+let saturdayAccesses:ReadonlyMap<string,number>=new Map();
+const civilKey=(day:Date)=>[day.getFullYear(),day.getMonth()+1,day.getDate()].join('-');
+export function saturdayAccessKey(date:Date):string|null{
+ if(!Number.isFinite(date.getTime()))return null;
+ const local=new Date(date.getTime()-3*3600000);
+ return local.getUTCDay()===6?[local.getUTCFullYear(),local.getUTCMonth()+1,local.getUTCDate()].join('-'):null;
 }
-export function calculateWorkingMsBetween(start:Date|string,end:Date|string,schedule=getActiveSlaWorkSchedule()):number{
+export function setSlaSaturdayAccesses(records:readonly SlaSaturdayAccess[]){
+ const next=new Map<string,number>();
+ for(const record of records){
+  if(saturdayAccessKey(new Date(record.firstAccessAt))!==record.day)continue;
+  next.set(record.day,Math.min(next.get(record.day)??Infinity,record.firstAccessAt));
+ }
+ saturdayAccesses=next;
+}
+export function getSlaSaturdayAccess(day:Date):number|undefined{
+ const key=saturdayAccessKey(day);
+ return key?saturdayAccesses.get(key):undefined;
+}
+const mins=(s:string)=>Number(s.slice(0,2))*60+Number(s.slice(3,5));
+function intervalsFor(day:Date,s:SlaWorkSchedule,includeExceptional=true){
+ const regular=s.workingDays.includes(day.getDay());
+ const exceptional=includeExceptional&&day.getDay()===6?saturdayAccesses.get(civilKey(day)):undefined;
+ if(!regular&&exceptional===undefined)return [];
+ return s.intervals.map(v=>({start:Math.max(new Date(day.getFullYear(),day.getMonth(),day.getDate(),Math.floor(mins(v.start)/60),mins(v.start)%60).getTime(),regular?-Infinity:exceptional!),end:new Date(day.getFullYear(),day.getMonth(),day.getDate(),Math.floor(mins(v.end)/60),mins(v.end)%60).getTime()})).filter(v=>v.end>v.start);
+}
+export function calculateWorkingMsBetween(start:Date|string,end:Date|string,schedule=getActiveSlaWorkSchedule(),includeExceptional=true):number{
  const a=typeof start==='string'?new Date(start):start,b=typeof end==='string'?new Date(end):end;
  if(!Number.isFinite(a.getTime())||!Number.isFinite(b.getTime())||b<=a)return 0;
  let total=0;const day=new Date(a.getFullYear(),a.getMonth(),a.getDate()),last=new Date(b.getFullYear(),b.getMonth(),b.getDate());
- while(day<=last){for(const span of intervalsFor(day,schedule)){const from=Math.max(a.getTime(),span.start),to=Math.min(b.getTime(),span.end);if(to>from)total+=to-from;}day.setDate(day.getDate()+1);}
+ while(day<=last){for(const span of intervalsFor(day,schedule,includeExceptional)){const from=Math.max(a.getTime(),span.start),to=Math.min(b.getTime(),span.end);if(to>from)total+=to-from;}day.setDate(day.getDate()+1);}
  return total;
+}
+/** Only replace a stored deadline when a newly recognized Saturday contributes
+ * within the original window. Do not rewrite task history or unrelated deadlines. */
+export function hasExceptionalSaturdayBetween(start:Date|string,end:Date|string,schedule=getActiveSlaWorkSchedule()):boolean{
+ if(schedule.workingDays.includes(6))return false;
+ const a=new Date(start instanceof Date?start.getTime():start),b=new Date(end instanceof Date?end.getTime():end);
+ if(!Number.isFinite(a.getTime())||!Number.isFinite(b.getTime())||b<=a)return false;
+ return calculateWorkingMsBetween(a,b,schedule)>calculateWorkingMsBetween(a,b,schedule,false);
 }
 export function addWorkingMs(start:Date|string,durationMs:number,schedule=getActiveSlaWorkSchedule()):Date{
  let cursor=typeof start==='string'?new Date(start):new Date(start.getTime());let remaining=Math.max(0,durationMs);

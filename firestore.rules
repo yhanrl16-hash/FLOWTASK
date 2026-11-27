@@ -280,6 +280,20 @@ service cloud.firestore {
     && request.resource.data.updatedBy==request.auth.uid;
    allow delete: if false;
   }
+  // Acesso excepcional: registro imutável, um por sábado civil em Tocantins (UTC-3).
+  // A data e o instante devem corresponder ao relógio do servidor, nunca ao cliente.
+  function saturdayCivilTime(){ return request.time - duration.value(3,'h'); }
+  match /flowtaskSlaSaturdayAccesses/{day} {
+   allow read: if active();
+   allow create: if active()
+    && saturdayCivilTime().dayOfWeek()==6
+    && day==string(saturdayCivilTime().year())+'-'+string(saturdayCivilTime().month())+'-'+string(saturdayCivilTime().day())
+    && request.resource.data.keys().hasOnly(['firstAccessAt','registeredBy'])
+    && request.resource.data.keys().hasAll(['firstAccessAt','registeredBy'])
+    && request.resource.data.firstAccessAt==request.time
+    && request.resource.data.registeredBy==request.auth.uid;
+   allow update,delete: if false;
+  }
   // Expediente compartilhado que define o relógio de horas úteis do SLA.
   match /flowtaskSettings/slaWorkSchedule {
    allow read: if active();
