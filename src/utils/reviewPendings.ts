@@ -1,4 +1,4 @@
-import type {AdminConferenceData,PendingItem,ProcessTask} from '../types';
+import type {AdminClientBlockItem,AdminConferenceData,PendingItem,ProcessTask} from '../types';
 import {ARAGUAINA_NOTICE_RULE_ID,isAraguainaReviewProcess,RETIRED_OPEN_INSTALLMENTS_RULE_ID} from './reviewDocumentChecks';
 import {synchronizeFolderPathPending} from './processFolderPathPending';
 import {IMPROVEMENT_APPRAISAL_DOCUMENT_ID,IMPROVEMENT_AUTHORIZATION_DOCUMENT_ID,INSPECTION_PHOTO_REQUIREMENT_ID,RETIRED_DISTRATO_CHECKLIST_ID,reviewDocumentApplies,visibleConferenceDocuments} from './reviewInspectionEvidence';
@@ -8,6 +8,13 @@ const pendingId=(kind:'doc'|'rule'|'block'|'consultation',id:string)=>
   'review-pending:'+kind+':'+encodeURIComponent(id);
 
 type Requirement={id:string;description:string;done:boolean;waived:boolean;notes?:string};
+
+/** Conferir o código é uma obrigação de revisão, não uma declaração de baixa.
+ * O checkbox explicitamente marcado encerra a conferência; somente um bloqueio
+ * identificado como ativo mantém uma pendência de regularização. */
+export function isReviewBlockChecked(block:AdminClientBlockItem):boolean{
+ return Boolean(block.checked&&block.status!=='bloqueado');
+}
 
 /** Todas as obrigações registradas na revisão, inclusive bloqueios e consulta. */
 export function getReviewRequirements(
@@ -47,8 +54,9 @@ export function getReviewRequirements(
     ...(conference.clientBlocks||[]).map(block=>({
       id:pendingId('block',block.code),
       description:'Revisão — Bloqueio: '+block.label,
-      // Bloqueio identificado continua pendente, mesmo depois de verificado.
-      done:isDone(pendingId('block',block.code),Boolean(block.checked&&block.status==='liberado')),
+      // Não exigir baixa fictícia para encerrar o item marcado.
+      // Bloqueio explicitamente ativo continua pendente de regularização.
+      done:isDone(pendingId('block',block.code),isReviewBlockChecked(block)),
       waived:Boolean(block.notApplicable),
       notes:block.notes,
     })),
