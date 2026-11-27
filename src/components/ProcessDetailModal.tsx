@@ -1,3 +1,4 @@
+import {stageResidence,formatStageResidence} from '../utils/stageResidence';
 import {ProcessPaymentEntries} from './ProcessPaymentEntries';
 import {ConfirmedMaintenancePanel} from './ConfirmedMaintenancePanel';
 import {reviewForwardingStage} from '../utils/reviewForwardingStage';
@@ -1668,10 +1669,12 @@ export const ProcessDetailModal: React.FC<ProcessDetailModalProps> = ({
                 <h3 className="text-xs font-bold text-slate-500 uppercase tracking-wider mb-4">
                   Fluxo Geral de Etapas
                 </h3>
+                <p className="mb-3 text-[11px] text-slate-500">Tempo de permanência em horas corridas, somando as passagens registradas. Não corresponde ao SLA de horas úteis.</p>
                 <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-2">
                   {stages.map((stage) => {
                     const isCurrent = stage.id === task.currentStageId;
-                    const isPassed = stage.order < (currentStage?.order || 1);
+                    const residence = stageResidence(task,stage.id,stages,now);
+                    const isPassed = !isCurrent && residence.hasCompletedPassage;
                     return (
                       <div
                         key={stage.id}
@@ -1695,6 +1698,12 @@ export const ProcessDetailModal: React.FC<ProcessDetailModalProps> = ({
                           )}
                         </div>
                         <div className="mt-1 font-semibold truncate">{stage.name}</div>
+                        <div className="mt-2 flex flex-wrap items-center gap-1.5 border-t border-current/10 pt-1.5" data-testid={`stage-residence-${stage.id}`}>
+                          <Clock className="h-3 w-3 shrink-0" aria-hidden="true"/>
+                          <span className="font-mono font-semibold tabular-nums" aria-label={`Tempo de permanência: ${formatStageResidence(residence)}`}>{formatStageResidence(residence)}</span>
+                          {residence.running&&<span className="text-[10px]">· Em andamento</span>}
+                          {residence.partial&&residence.ms!==null&&<span className="text-[10px]" title="Existem passagens sem datas válidas; somente o tempo confirmado foi somado.">· Parcial</span>}
+                        </div>
                       </div>
                     );
                   })}
