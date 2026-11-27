@@ -1,0 +1,43 @@
+import assert from 'node:assert/strict';
+import {readFileSync} from 'node:fs';
+import type {AdminConferenceData,ProcessTask} from '../src/types';
+import {getReviewRequirements,synchronizeReviewPendings,pendingsWithSavedReview,normalizeReviewReopenMarkers,preserveSavedReviewPendingStateOnStageChange} from '../src/utils/reviewPendings';
+import {isAdministrativeReviewComplete} from '../src/utils/administrativeTabCompletion';
+
+const now='2026-11-27T12:00:00Z';
+const codes=['05','06','11','12'];
+const ids=codes.map(code=>'review-pending:block:'+code);
+const conference:AdminConferenceData={documents:[{id:'doc-13',name:'CAPYS',checked:true}],rules:[],clientBlocks:codes.map(code=>({code,label:'Código '+code,description:'Conferência individual',checked:false,status:'nao_verificado'})),hasClientBlockChecked:true,consultationResult:'',conferidoEm:now,statusGeral:'em_conferencia'};
+for(const category of ['Distrato Unilateral','Distrato Bilateral','Acordo Jurídico'] as const){
+ const task={id:'synthetic',category,currentStageId:'review',currentAssignee:'Conferente',customFields:{'CAMINHO DO PROCESSO':'/processos/teste'},adminCancellationData:{conferenceData:conference},pendings:[]} as unknown as ProcessTask;
+ const open=synchronizeReviewPendings(task,conference,now);
+ assert.deepEqual(open.filter(p=>p.status==='pendente').map(p=>p.id),ids);
+ const checked:AdminConferenceData={...conference,clientBlocks:conference.clientBlocks.map(b=>({...b,checked:true})),reopenedPendingIds:ids,statusGeral:'com_ressalvas'};
+ const normalized=normalizeReviewReopenMarkers(task,checked);
+ assert.deepEqual(normalized.reopenedPendingIds,[]);
+ const updated=synchronizeReviewPendings({...task,pendings:open},normalized,now);
+ assert.equal(updated.filter(p=>p.status==='pendente').length,0);
+ assert.deepEqual(updated.map(p=>p.status),codes.map(()=> 'concluida'));
+ assert.ok(normalized.clientBlocks.every(b=>b.status==='nao_verificado'),'Não inventar liberação');
+ const saved={...task,pendings:updated,adminCancellationData:{...task.adminCancellationData!,conferenceData:normalized}};
+ assert.equal(isAdministrativeReviewComplete(saved),true);
+ assert.equal(pendingsWithSavedReview(saved).filter(p=>p.status==='pendente').length,0);
+ assert.equal(synchronizeReviewPendings(saved,normalized,now).length,4,'Idempotente');
+ const legacy={...saved,pendings:open};
+ assert.equal(preserveSavedReviewPendingStateOnStageChange(legacy).pendings.filter(p=>p.status==='pendente').length,0,'Reconciliar visualização de pendências anteriores com revisão já salva');
+ const explicitlyActive:AdminConferenceData={...normalized,clientBlocks:normalized.clientBlocks.map(b=>b.code==='11'?{...b,status:'bloqueado'}:b),reopenedPendingIds:['review-pending:block:11']};
+ const active=normalizeReviewReopenMarkers(saved,explicitlyActive);
+ assert.deepEqual(active.reopenedPendingIds,['review-pending:block:11']);
+ assert.equal(synchronizeReviewPendings(saved,active,now).filter(p=>p.status==='pendente').length,1);
+ assert.equal(isAdministrativeReviewComplete({...saved,adminCancellationData:{...saved.adminCancellationData,conferenceData:active}}),false);
+ const reopened:AdminConferenceData={...normalized,clientBlocks:normalized.clientBlocks.map(b=>b.code==='05'?{...b,checked:false}:b),reopenedPendingIds:['review-pending:block:05']};
+ assert.equal(synchronizeReviewPendings(saved,normalizeReviewReopenMarkers(saved,reopened),now).find(p=>p.id===ids[0])?.status,'pendente');
+ const waived:AdminConferenceData={...normalized,clientBlocks:normalized.clientBlocks.map(b=>b.code==='06'?{...b,checked:false,notApplicable:true}:b)};
+ assert.equal(synchronizeReviewPendings(saved,waived,now).find(p=>p.id===ids[1])?.status,'cancelada');
+ assert.equal(getReviewRequirements(saved,normalized).filter(r=>ids.includes(r.id)&&r.done).length,4);
+}
+const ui=readFileSync('src/components/CancelamentoAdminTab.tsx','utf8');
+assert.match(ui,/clientBlocks.filter\(b=>isReviewBlockChecked\(b\)/);
+assert.match(ui,/normalizeReviewReopenMarkers\(task,conferenceData\)/);
+assert.match(ui,/RESULTADO CADASTRAL NÃO INFORMADO/);
+console.log('Revisão: códigos marcados encerram conferência salva, sem liberar bloqueio automaticamente; reabertura, dispensa, status ativo e idempotência preservados.');

@@ -421,6 +421,26 @@
         324
       ],
       "safety": "Não alterar valores históricos, registros de pagamento, permissões ou regras de cálculo financeiro; revisão humana e CI antes de publicar."
+    },
+    {
+      "id": "LOGIC-035",
+      "domain": "revisao",
+      "status": "correcao_proposta",
+      "symptom": "Códigos 05, 06, 11 e 12 marcados na revisão permanecem pendentes após o salvamento.",
+      "rootCause": "O contador aceitava checked mas o requisito de pendências exigia checked e status liberado, mesmo sem resultado cadastral informado.",
+      "expected": "Checkbox salvo encerra a exigência de conferência sem presumir liberação; status explicitamente bloqueado mantém regularização; reabertura e dispensa individuais permanecem.",
+      "sources": [
+        "src/utils/reviewPendings.ts",
+        "src/components/CancelamentoAdminTab.tsx",
+        "src/utils/administrativeTabCompletion.ts"
+      ],
+      "tests": [
+        "tests/reviewCheckedBlocks.test.ts",
+        "tests/reviewPendingResolutionSync.test.ts",
+        "tests/processReviewTabAlerts.test.ts"
+      ],
+      "relatedPRs": [],
+      "safety": "Não modificar a baixa cadastral, evidências, dados financeiros, permissões ou pendências não relacionadas."
     }
   ]
 }
