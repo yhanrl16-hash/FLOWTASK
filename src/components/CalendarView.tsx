@@ -192,7 +192,7 @@ export function CalendarView({ tasks, onOpenTask, slaWorkSchedule, canManageSlaS
     <div className="flex flex-wrap items-center gap-3 rounded-xl border border-slate-200 bg-white p-4">
       <label className="relative min-w-48 flex-1"><span className="sr-only">Buscar processo ou cliente</span><Search aria-hidden="true" className="absolute left-3 top-2.5 h-4 w-4 text-slate-400"/><input value={search} onChange={e=>setSearch(e.target.value)} placeholder="Buscar processo, cliente ou evento" className="w-full rounded-lg border border-slate-300 py-2 pl-9 pr-3 text-sm"/></label>
       <label className="text-sm text-slate-600">Tipo <select value={kind} onChange={e=>setKind(e.target.value)} className="ml-2 rounded-lg border border-slate-300 bg-white p-2"><option value="todos">Todos</option><option value="manual">Eventos manuais</option><option value="google">Google Calendar</option><option value="parcela">Parcelas</option><option value="pagamento">Pagamentos</option><option value="prazo">Prazos</option></select></label>
-      <button type="button" onClick={()=>startForm()} className="rounded-lg bg-blue-700 px-4 py-2 text-sm font-bold text-white">+ Novo evento</button>
+      <button type="button" onClick={()=>startForm()} className="rounded-lg bg-emerald-700 px-4 py-2 text-sm font-bold text-white hover:bg-emerald-800">+ Novo evento</button>
       <div ref={setGoogleRefreshTarget} className="contents"/>
       <button className="rounded-lg border border-slate-300 px-3 py-2 text-sm" onClick={()=>{const now = new Date();setMonth(now.getMonth());setYear(now.getFullYear());setSelected(null);}}>Hoje</button>
     </div>
