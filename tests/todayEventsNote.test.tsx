@@ -33,7 +33,7 @@ console.log('Nota global: eventos reais do dia, vínculo, deduplicação e ausê
 assert.match(calendar,/settingsOpen=\{settingsOpen\}/);
 assert.ok(calendar.indexOf('<GoogleCalendarConnection')<calendar.indexOf('hidden={!calendarVisible}'));
 
-assert.match(calendar,/kind==='todos'\?unlinkedGoogleEvents\(manualEvents,googleEvents\):googleEvents/);
+assert.match(calendar,/kind==='todos'\?unlinkedGoogleEvents\(manualEvents,googleEvents,all\):googleEvents/);
 assert.match(calendar,/Sincronizado com Google Calendar/);
 assert.match(readFileSync('src/index.css','utf8'),/\.ft-calendar-source-card[^\n]+color:#1e293b !important/);
 
@@ -52,3 +52,13 @@ assert.match(googleConnection,/Última atualização:/);
 assert.match(googleConnection,/setLastRefresh\(Date.now\(\)\);setConnectionError\(''\)/);
 assert.match(googleConnection,/setConnectionError\(calendarError\(e\)\)/);
 assert.doesNotMatch(googleConnection,/catch\(e\)\{if\(isCurrent\(\)\)\{onEvents\(\[\]\)/);
+
+const processCopy={id:'google-process',title:'Prazo',date:day,time:'',description:'',url:'',processEventId:'p'};
+assert.deepEqual(unlinkedGoogleEvents(manual,[processCopy],[{id:'p'}]),[]);
+assert.equal(unlinkedGoogleEvents(manual,[processCopy],[]).length,1);
+assert.equal(buildTodayEvents(day,[{id:'p',task,date:day,label:'Prazo',kind:'prazo'}],manual,[processCopy]).filter(e=>e.title==='Prazo').length,1);
+assert.match(googleConnection,/flowtaskProcessEventId/);
+assert.match(googleConnection,/processEnabled\?processEvents\.map/);
+assert.match(googleConnection,/processGoogleId\(event.id\)/);
+assert.match(googleConnection,/response.status===409/);
+assert.match(calendar,/processEvents=\{processEvents\}/);
