@@ -85,7 +85,7 @@ function readManualEvents(): PersonalCalendarEvent[] {
  } catch {return [];}
 }
 
-export function CalendarView({ tasks, onOpenTask, slaWorkSchedule, canManageSlaSchedule=false, onSaveSlaWorkSchedule, slaScheduleReady=true, slaScheduleError='', visible:calendarVisible=true, userId='', saturdayAccessRevision=0, saturdayAccessError='' }: { visible?:boolean; saturdayAccessRevision?:number; saturdayAccessError?:string; userId?:string; tasks: ProcessTask[]; onOpenTask: (task: ProcessTask) => void; slaWorkSchedule:SlaWorkSchedule; canManageSlaSchedule?:boolean; onSaveSlaWorkSchedule?:(schedule:SlaWorkSchedule)=>Promise<void>; slaScheduleReady?:boolean; slaScheduleError?:string }) {
+export function CalendarView({ tasks, onOpenTask, slaWorkSchedule, canManageSlaSchedule=false, onSaveSlaWorkSchedule, slaScheduleReady=true, slaScheduleError='', visible:calendarVisible=true, userId='', settingsOpen=false, onCloseSettings, saturdayAccessRevision=0, saturdayAccessError='' }: { visible?:boolean; settingsOpen?:boolean; onCloseSettings?:()=>void; saturdayAccessRevision?:number; saturdayAccessError?:string; userId?:string; tasks: ProcessTask[]; onOpenTask: (task: ProcessTask) => void; slaWorkSchedule:SlaWorkSchedule; canManageSlaSchedule?:boolean; onSaveSlaWorkSchedule?:(schedule:SlaWorkSchedule)=>Promise<void>; slaScheduleReady?:boolean; slaScheduleError?:string }) {
   const saturdayAccess=useMemo(()=>getSlaSaturdayAccess(new Date()),[saturdayAccessRevision]);
   const [scheduleDraft,setScheduleDraft]=useState<SlaWorkSchedule>(slaWorkSchedule);
   const [scheduleOpen,setScheduleOpen]=useState(false);
@@ -172,9 +172,7 @@ export function CalendarView({ tasks, onOpenTask, slaWorkSchedule, canManageSlaS
   const todayEvents=useMemo(()=>buildTodayEvents(today,all,manualEvents,googleEvents),[today,all,manualEvents,googleEvents]);
   return <>
     <TodayEventsNote key={userId} day={today} userId={userId} events={todayEvents} tasks={tasks} onOpenTask={onOpenTask}/>
-    <div className="mx-auto max-w-7xl space-y-5" hidden={!calendarVisible} style={!calendarVisible?{display:'none'}:undefined}>
-    <header><h1 className="flex items-center gap-2 text-2xl font-bold text-slate-900"><CalendarDays aria-hidden="true" className="h-6 w-6 text-blue-700"/> Calendário de vencimentos</h1><p className="mt-1 text-sm text-slate-600">Parcelas, restituições, datas de pagamento, liquidações e prazos vinculados aos processos. Atualizações nos processos refletem automaticamente aqui; datas não cadastradas não são estimadas.</p></header>
-    <GoogleCalendarConnection year={year} month={month} onEvents={setGoogleEvents} manualEvents={manualEvents} active={calendarVisible} today={today}/>
+    <GoogleCalendarConnection year={year} month={month} onEvents={setGoogleEvents} manualEvents={manualEvents} active={calendarVisible} today={today} settingsOpen={settingsOpen} onCloseSettings={onCloseSettings}>
     <section className="rounded-xl border border-indigo-200 bg-indigo-50/60 p-4 space-y-3">
       <div className="flex flex-wrap items-center justify-between gap-2"><div><h2 className="font-bold text-indigo-950">Expediente para cálculo do SLA</h2><p className="text-xs text-indigo-800">Somente dias e horários configurados contam. Noites, intervalos e dias não trabalhados ficam fora do cronômetro.</p></div>{canManageSlaSchedule&&<button type="button" onClick={()=>setScheduleOpen(v=>!v)} className="rounded-lg border border-indigo-300 bg-white px-3 py-2 text-xs font-bold text-indigo-800">{scheduleOpen?"Fechar configuração":"Configurar expediente"}</button>}</div>
       <p className="text-xs font-semibold text-indigo-900">{scheduleDraft.workingDays.length} dia(s) trabalhado(s) · {scheduleDraft.intervals.map(v=>v.start+"–"+v.end).join(" / ")} · SLA padrão: 48 horas úteis</p>
@@ -187,6 +185,9 @@ export function CalendarView({ tasks, onOpenTask, slaWorkSchedule, canManageSlaS
         <div className="flex justify-end"><button type="button" disabled={scheduleSaving||!slaScheduleReady} onClick={saveSchedule} className="rounded-lg bg-indigo-700 px-4 py-2 text-xs font-bold text-white disabled:opacity-50">{scheduleSaving?"Salvando…":"Salvar expediente e recalcular SLAs"}</button></div>
       </div>}
     </section>
+    </GoogleCalendarConnection>
+    <div className="mx-auto max-w-7xl space-y-5" hidden={!calendarVisible} style={!calendarVisible?{display:'none'}:undefined}>
+    <header><h1 className="flex items-center gap-2 text-2xl font-bold text-slate-900"><CalendarDays aria-hidden="true" className="h-6 w-6 text-blue-700"/> Calendário de vencimentos</h1><p className="mt-1 text-sm text-slate-600">Parcelas, restituições, datas de pagamento, liquidações e prazos vinculados aos processos. Atualizações nos processos refletem automaticamente aqui; datas não cadastradas não são estimadas.</p></header>
     <div className="grid gap-3 sm:grid-cols-3">{[['Compromissos no mês', visible.length+manualVisible.length+googleVisible.length], ['Parcelas sem baixa confirmada', outstanding.length], ['Parcelas vencidas sem baixa', overdue.length]].map(([label, value]) => <div key={label} className="rounded-xl border border-slate-200 bg-white p-4"><p className="text-sm text-slate-600">{label}</p><strong className="text-2xl text-blue-950">{value}</strong></div>)}</div>
     <div className="flex flex-wrap items-center gap-3 rounded-xl border border-slate-200 bg-white p-4">
       <label className="relative min-w-48 flex-1"><span className="sr-only">Buscar processo ou cliente</span><Search aria-hidden="true" className="absolute left-3 top-2.5 h-4 w-4 text-slate-400"/><input value={search} onChange={e=>setSearch(e.target.value)} placeholder="Buscar processo, cliente ou evento" className="w-full rounded-lg border border-slate-300 py-2 pl-9 pr-3 text-sm"/></label>

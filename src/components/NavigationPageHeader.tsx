@@ -7,7 +7,7 @@ import type {SimulationTab} from '../utils/simulationNavigation';
 import {resolveNavigationHeading} from '../utils/navigationHeader';
 import {contextualSettingsForView} from '../utils/contextualSettings';
 
-export function NavigationPageHeader({view,dashboardTab,calendarTab,simulationTab,settingsTab,parameterSection,isAdmin=false,onOpenSettings,onOpenDashboardSettings}:{ 
+export function NavigationPageHeader({view,dashboardTab,calendarTab,simulationTab,settingsTab,parameterSection,isAdmin=false,onOpenSettings,onOpenDashboardSettings,onOpenCalendarSettings}:{ 
  view:NavView;
  dashboardTab?:'overview'|'reports';
  calendarTab:'calendar'|'notes';
@@ -17,9 +17,11 @@ export function NavigationPageHeader({view,dashboardTab,calendarTab,simulationTa
  isAdmin?:boolean;
  onOpenSettings?:(section:ParameterSection)=>void;
  onOpenDashboardSettings?:()=>void;
+ onOpenCalendarSettings?:()=>void;
 }){
  const heading=resolveNavigationHeading(view,{dashboardTab,calendarTab,simulationTab,settingsTab,parameterSection});
  const [open,setOpen]=useState(false);
+ const calendarSettings=view==='calendar'&&calendarTab==='calendar'&&Boolean(onOpenCalendarSettings);
  const menuRef=useRef<HTMLDivElement>(null);
  const available=new Set(visibleParameterSections(isAdmin).map(s=>s.id));
  const sections=contextualSettingsForView(view,{dashboardTab,calendarTab})
@@ -52,7 +54,7 @@ export function NavigationPageHeader({view,dashboardTab,calendarTab,simulationTa
     </div>
     <div className="flex shrink-0 items-center gap-2 sm:gap-3">
      {view!=='dashboard'&&<WindowGlobe/>}
-    {onOpenSettings&&sections.length>0&&
+    {((onOpenSettings&&sections.length>0)||calendarSettings)&&
      <div ref={menuRef} className="relative shrink-0">
       <button type="button" aria-label={`Configurações da aba ${heading.title}`} title="Configurações desta aba"
        aria-haspopup="menu" aria-expanded={open} aria-controls="ft-contextual-settings-menu"
@@ -70,7 +72,8 @@ export function NavigationPageHeader({view,dashboardTab,calendarTab,simulationTa
          <span className="block text-sm font-semibold text-cyan-100">Organização da Dashboard</span>
          <span className="mt-1 block text-xs leading-relaxed text-slate-300">Exibir ou ocultar os ícones de movimentação das janelas.</span>
         </button>}
-       {sections.map(section=><button key={section.id} type="button" role="menuitem"
+       {calendarSettings&&<button type="button" role="menuitem" onClick={()=>{setOpen(false);onOpenCalendarSettings?.();}} className="block w-full rounded-lg px-3 py-2.5 text-left hover:bg-slate-800"><span className="block text-sm font-semibold text-cyan-100">Google Calendar e expediente SLA</span><span className="mt-1 block text-xs text-slate-300">Conexão, sincronização, dias e horários de trabalho.</span></button>}
+       {onOpenSettings&&sections.map(section=><button key={section.id} type="button" role="menuitem"
         onClick={()=>{setOpen(false);onOpenSettings(section.id);}}
         className="block w-full rounded-lg px-3 py-2.5 text-left hover:bg-slate-800 focus-visible:outline focus-visible:outline-2 focus-visible:outline-cyan-300">
         <span className="block text-sm font-semibold text-cyan-100">{section.title}</span>
