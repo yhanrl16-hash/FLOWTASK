@@ -3015,3 +3015,65 @@ tr.ft-revenue-responsibility-row > th[scope="row"] {
 .flowtask-app main .ft-calendar-source-card a.text-blue-700{color:#1d4ed8 !important;}
 .flowtask-app main .ft-calendar-google-card .text-emerald-800{color:#065f46 !important;}
 .flowtask-app main .ft-calendar-manual-card .text-cyan-800{color:#155e75 !important;}
+
+
+/* Calendário: o tema global não pode apagar a cor semântica dos eventos.
+   As faixas sólidas são independentes da intensidade do fundo e de seleção/hover. */
+.flowtask-app main.ft-unified-page .ft-calendar-grid > button.ft-calendar-day {
+  background-image: var(--ft-calendar-day-fill, none) !important;
+  background-size: 100% 100% !important;
+  background-repeat: no-repeat !important;
+  vertical-align: top;
+}
+.flowtask-app main.ft-unified-page .ft-calendar-grid > button.ft-calendar-day[aria-current="date"],
+.flowtask-app main.ft-unified-page .ft-calendar-grid > button.ft-calendar-day[aria-pressed="true"] {
+  outline: 2px solid var(--ft-primary,#3b82f6);
+  outline-offset: -2px;
+  z-index: 1;
+}
+.flowtask-app main.ft-unified-page .ft-calendar-grid .ft-calendar-category-strip {
+  display: flex !important;
+  background: transparent !important;
+  gap: 2px;
+  height: 6px;
+  margin: 5px 0 2px;
+  overflow: hidden;
+  border-radius: 4px;
+}
+.flowtask-app main.ft-unified-page .ft-calendar-grid .ft-calendar-category-band {
+  flex: 1 1 0;
+  min-width: 0;
+  display: block;
+  background: var(--ft-calendar-category-color) !important;
+  border-radius: 2px;
+}
+.flowtask-app main.ft-unified-page .ft-calendar-category-swatch {
+  display: inline-block;
+  flex: 0 0 auto;
+  background: var(--ft-calendar-category-color) !important;
+}
+.flowtask-app main.ft-unified-page .ft-calendar-grid .ft-calendar-holiday-label {
+  background: color-mix(in srgb,var(--ft-calendar-category-color) 45%,#111827) !important;
+  color: #fff !important;
+  -webkit-text-fill-color: #fff !important;
+  border-left: 3px solid var(--ft-calendar-category-color) !important;
+}
+.flowtask-app main.ft-unified-page .ft-calendar-event-card {
+  border-left: 5px solid var(--ft-calendar-category-color) !important;
+  background: #172033 !important;
+  color: #f8fafc !important;
+}
+.flowtask-app main.ft-unified-page .ft-calendar-event-card :is(h3,.text-slate-900,.text-slate-800,.text-slate-700,.text-slate-600) {
+  color: #f1f5f9 !important;
+  -webkit-text-fill-color: #f1f5f9 !important;
+}
+.flowtask-app main.ft-unified-page .ft-calendar-event-card :is(.text-blue-700,.text-cyan-800) {
+  color: #93c5fd !important;
+  -webkit-text-fill-color: #93c5fd !important;
+}
+.flowtask-app main.ft-unified-page .ft-calendar-event-card .text-emerald-700 {
+  color: #6ee7b7 !important;
+}
+.flowtask-app main.ft-unified-page .ft-calendar-event-card .text-rose-700 {
+  color: #fda4af !important;
+}
