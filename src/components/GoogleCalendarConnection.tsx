@@ -22,6 +22,8 @@ const oauthStatus=(_:Record<string,never>)=>workerCall<{connected:boolean}>('sta
 const oauthToken=(_:Record<string,never>)=>workerCall<{accessToken:string}>('token');
 const oauthDisconnect=(_:Record<string,never>)=>workerCall<{connected:boolean}>('disconnect');
 const calendarApi='https://www.googleapis.com/calendar/v3';
+const AUTO_REFRESH_MS=5*60*1000;
+const RETURN_REFRESH_MIN_MS=30*1000;
 function calendarError(e:unknown):string{return e instanceof Error?e.message:'Falha no Google Calendar. Verifique o Worker no Cloudflare.';}
 async function googleGet(path:string,token:string){
  const response=await fetch(calendarApi+path,{headers:{Authorization:'Bearer '+token}});
@@ -43,6 +45,11 @@ export function GoogleCalendarConnection({year,month,onEvents,manualEvents,activ
  const alive=useRef(true);
  const [connected,setConnected]=useState(false);
  const [checking,setChecking]=useState(true);
+ const [lastRefresh,setLastRefresh]=useState<number|null>(null);
+ const [connectionError,setConnectionError]=useState('');
+ const [restoreAttempt,setRestoreAttempt]=useState(0);
+ const lastAttempt=useRef(0);
+ const reading=useRef(false);
  const [calendars,setCalendars]=useState<GoogleCalendar[]>([]);
  const [calendar,setCalendar]=useState('primary');
  const [busy,setBusy]=useState(false);
@@ -94,7 +101,8 @@ export function GoogleCalendarConnection({year,month,onEvents,manualEvents,activ
   const request=++requestSequence.current;
   const uid=auth.currentUser?.uid;
   const isCurrent=()=>alive.current&&request===requestSequence.current&&auth.currentUser?.uid===uid;
-  setBusy(true);setError('');
+  lastAttempt.current=Date.now();reading.current=true;
+  setBusy(true);if(showError)setError('');
   try{
    const accessToken=await access();
    const entries=await fetchEvents(accessToken,id,y,m);
@@ -102,13 +110,20 @@ export function GoogleCalendarConnection({year,month,onEvents,manualEvents,activ
    const cy=current.getFullYear(),cm=current.getMonth();
    // Keep today's events available when another month is displayed.
    const extra=y===cy&&m===cm?[]:await fetchEvents(accessToken,id,cy,cm);
-   if(isCurrent()){onEvents([...new Map([...entries,...extra].map(e=>[e.id,e])).values()]);setCount(entries.length);}
-  }catch(e){if(isCurrent()){onEvents([]);setCount(0);if(showError)setError(calendarError(e));}}
-  finally{if(isCurrent())setBusy(false);}
+   if(isCurrent()){onEvents([...new Map([...entries,...extra].map(e=>[e.id,e])).values()]);setCount(entries.length);setLastRefresh(Date.now());setConnectionError('');}
+  }catch(e){if(isCurrent()){token.current='';expires.current=0;setConnectionError(calendarError(e));}}
+  finally{if(isCurrent()){reading.current=false;setBusy(false);}}
  },[access,connected,fetchEvents,onEvents]);
  useEffect(()=>{void refresh(token.current,calendar,year,month);},[year,month,calendar,refresh,today]);
  // Read-only refresh is independent of opt-in outbound synchronization.
- useEffect(()=>{if(!connected)return;const check=()=>{const {calendar,year,month}=latest.current;if(!syncLock.current)void refresh(token.current,calendar,year,month);};const timer=window.setInterval(check,5*60*1000);return()=>window.clearInterval(timer);},[connected,refresh]);
+ useEffect(()=>{
+  if(!connected)return;
+  const check=()=>{const {calendar,year,month}=latest.current;if(!syncLock.current&&!reading.current)void refresh(token.current,calendar,year,month);};
+  const onReturn=()=>{if(document.visibilityState==='visible'&&Date.now()-lastAttempt.current>=RETURN_REFRESH_MIN_MS)check();};
+  const timer=window.setInterval(check,AUTO_REFRESH_MS);
+  window.addEventListener('focus',onReturn);window.addEventListener('online',check);document.addEventListener('visibilitychange',onReturn);
+  return()=>{window.clearInterval(timer);window.removeEventListener('focus',onReturn);window.removeEventListener('online',check);document.removeEventListener('visibilitychange',onReturn);};
+ },[connected,refresh]);
  useEffect(()=>{alive.current=true;return()=>{alive.current=false;};},[]);
  const loadCalendars=useCallback(async()=>{
   const accessToken=await access();
@@ -125,20 +140,26 @@ export function GoogleCalendarConnection({year,month,onEvents,manualEvents,activ
   return onAuthStateChanged(auth,user=>{setLastUid(user?.uid||null);});
  },[]);
  useEffect(()=>{
-  requestSequence.current++;token.current='';expires.current=0;onEvents([]);setCount(0);setConnected(false);
+  requestSequence.current++;reading.current=false;lastAttempt.current=0;token.current='';expires.current=0;onEvents([]);setCount(0);setConnected(false);setLastRefresh(null);setConnectionError('');setBusy(false);
   if(!lastUid){setChecking(false);return;}
   let active=true;
   setChecking(true);restoring.current=true;
   oauthStatus({}).then(async r=>{
    if(!active)return;
-   setConnected(r.data.connected);
    if(r.data.connected){
-    try{await loadCalendars();}catch(e){if(active){setConnected(false);setError(calendarError(e));}}
+    try{await loadCalendars();if(active)setConnected(true);}catch(e){if(active){setConnected(false);setError(calendarError(e));setConnectionError(calendarError(e));}}
    }
-  }).catch(e=>{if(active){setConnected(false);setError(calendarError(e));}})
+  }).catch(e=>{if(active){setConnected(false);setError(calendarError(e));setConnectionError(calendarError(e));}})
    .finally(()=>{if(active){restoring.current=false;setChecking(false);}});
   return()=>{active=false;};
- },[lastUid,loadCalendars,onEvents]);
+ },[lastUid,loadCalendars,onEvents,restoreAttempt]);
+ useEffect(()=>{
+  if(!lastUid||connected||checking||!connectionError)return;
+  const retry=()=>setRestoreAttempt(n=>n+1);
+  const timer=window.setTimeout(retry,AUTO_REFRESH_MS);
+  window.addEventListener('online',retry);
+  return()=>{window.clearTimeout(timer);window.removeEventListener('online',retry);};
+ },[lastUid,connected,checking,connectionError]);
  useEffect(()=>{
   const params=new URLSearchParams(window.location.search);
   const status=params.get('calendar');
@@ -209,7 +230,7 @@ export function GoogleCalendarConnection({year,month,onEvents,manualEvents,activ
   setBusy(true);setError('');
   try{
    await oauthDisconnect({});
-   requestSequence.current++;token.current='';expires.current=0;setConnected(false);setCalendars([]);setCount(0);onEvents([]);
+   requestSequence.current++;reading.current=false;lastAttempt.current=0;token.current='';expires.current=0;setConnected(false);setCalendars([]);setCount(0);setLastRefresh(null);setConnectionError('');onEvents([]);
   }catch(e){setError(calendarError(e));}
   finally{setBusy(false);}
  };
@@ -218,17 +239,19 @@ export function GoogleCalendarConnection({year,month,onEvents,manualEvents,activ
   try{localStorage.setItem('flowtask_calendar_auto_sync',String(checked));}catch{/* Somente sessão atual. */}
  };
  const updateCalendar=(id:string)=>{
-  setCalendar(id);
+  setCalendar(id);setLastRefresh(null);setConnectionError('');
   try{localStorage.setItem('flowtask_calendar_selected',id);}catch{/* Somente sessão atual. */}
  };
- const refreshControl=active&&connected&&refreshTarget?createPortal(<><button type="button" disabled={busy||checking} aria-busy={busy} onClick={()=>void refresh(token.current,calendar,year,month,true)} className="inline-flex items-center gap-2 rounded-lg border border-slate-300 px-3 py-2 text-sm font-semibold disabled:opacity-50"><RefreshCw aria-hidden="true" className={'h-4 w-4'+(busy?' animate-spin':'')}/>{busy?'Atualizando...':'Atualizar'}</button>{!settingsOpen&&error&&<p role="alert" className="basis-full text-xs font-semibold text-rose-400">{error}</p>}</>,refreshTarget):null;
+ const statusText=checking?'Verificando conexão...':connectionError?'Falha na conexão':!connected?'Desconectado':busy||!lastRefresh?'Atualizando...':'Conectado';
+ const statusColor=checking||(!connectionError&&connected&&(busy||!lastRefresh))?'#facc15':connectionError?'#f87171':connected?'#4ade80':'#94a3b8';
+ const refreshControl=active&&refreshTarget?createPortal(<><div role="status" aria-live="polite" className="inline-flex flex-wrap items-center gap-x-2 gap-y-1 rounded-lg border border-slate-500 px-3 py-2 text-xs" style={{backgroundColor:'#172033',color:'#f1f5f9'}}><span className="inline-block h-2.5 w-2.5 rounded-full" aria-hidden="true" style={{backgroundColor:statusColor}}/><span className="font-semibold">Google Calendar: {statusText}</span>{connected&&<span style={{color:'#cbd5e1'}}> · Automático a cada 5 min</span>}{lastRefresh!==null&&<span style={{color:'#cbd5e1'}}> · Última atualização: {new Date(lastRefresh).toLocaleString('pt-BR',{day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit',second:'2-digit'})}</span>}</div>{(connected||connectionError)&&<button type="button" disabled={busy||checking} aria-busy={busy||checking} onClick={()=>{if(connected)void refresh(token.current,calendar,year,month,true);else setRestoreAttempt(n=>n+1);}} className="inline-flex items-center gap-2 rounded-lg border border-slate-300 px-3 py-2 text-sm font-semibold disabled:opacity-50"><RefreshCw aria-hidden="true" className={'h-4 w-4'+(busy||checking?' animate-spin':'')}/>{busy||checking?'Atualizando...':'Atualizar'}</button>}{!settingsOpen&&(connectionError||error)&&<p role="alert" className="basis-full text-xs font-semibold text-rose-400">{connectionError||error}</p>}</>,refreshTarget):null;
  if(!settingsOpen)return refreshControl;
  const panel=<section className="rounded-xl border border-blue-200 bg-white p-4" aria-label="Integração Google Calendar">
   <div className="flex flex-wrap items-center justify-between gap-3"><div><h2 className="font-bold text-blue-950">Google Calendar · Integração bidirecional</h2><p className="text-xs text-slate-600">Google → FLOWTASK: consulta automática a cada 5 minutos. FLOWTASK → Google: envio de eventos manuais com opção de sincronização automática.</p></div><div className="flex flex-wrap gap-2">{connected?<><button type="button" onClick={()=>void disconnect()} className="rounded-lg border border-rose-300 px-3 py-2 text-xs text-rose-700">Desconectar</button></>:<button type="button" onClick={()=>void connect()} disabled={busy||checking} className="rounded-lg bg-blue-700 px-3 py-2 text-xs font-semibold text-white disabled:opacity-50">Conectar Google Calendar</button>}</div></div>
   {connected&&<div className="mt-3 flex flex-wrap items-center gap-3"><label className="text-xs text-slate-700">Agenda <select value={calendar} onChange={e=>updateCalendar(e.target.value)} className="ml-2 rounded border p-2">{calendars.map(c=><option key={c.id} value={c.id}>{c.summary||c.id}</option>)}</select></label><span className="text-xs text-slate-600">{busy?'Consultando agenda...':count+' eventos neste mês'}</span></div>}
   {connected&&<div className="mt-3 space-y-2 rounded-lg border border-slate-200 p-3"><p className="text-xs font-semibold text-slate-800">Enviar eventos manuais do FLOWTASK ao Google</p><p className="text-xs text-slate-600">Só eventos manuais do FLOWTASK são enviados. Prazos e pagamentos não são publicados automaticamente. Exclusões no FLOWTASK não excluem eventos no Google.</p><label className="flex items-center gap-2 text-xs font-semibold text-slate-700"><input type="checkbox" checked={automatic} onChange={e=>updateAutomatic(e.target.checked)}/>Sincronização automática nesta sessão (até 5 minutos)</label><button type="button" disabled={busy||!manualEvents.length} onClick={()=>void syncToGoogle()} className="rounded-lg bg-emerald-700 px-3 py-2 text-xs font-semibold text-white disabled:opacity-50">Enviar / atualizar eventos manuais</button>{syncMessage&&<p role="status" className="text-xs text-emerald-800">{syncMessage}</p>}</div>}
   {checking&&<p role="status" className="mt-2 text-xs text-slate-600">Restaurando conexão do Google Calendar...</p>}
-  {error&&<p role="alert" className="mt-2 text-xs font-semibold text-rose-700">{error}</p>}
+  {(connectionError||error)&&<p role="alert" className="mt-2 text-xs font-semibold text-rose-700">{connectionError||error}</p>}
   <p className="mt-2 text-xs text-slate-500">A conexão é restaurada pelo Cloudflare após recarregar. O token de longa duração permanece criptografado no servidor. A sincronização automática funciona com o FLOWTASK aberto.</p>
  </section>;
  return <>{refreshControl}{onCloseSettings?<ContextualSettingsDrawer title="Configurações do Calendário" onClose={onCloseSettings}><div className="space-y-4">{panel}{children}</div></ContextualSettingsDrawer>:panel}</>;

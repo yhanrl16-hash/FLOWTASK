@@ -42,5 +42,13 @@ const googleConnection=readFileSync('src/components/GoogleCalendarConnection.tsx
 assert.match(calendar,/refreshTarget=\{googleRefreshTarget\}/);
 assert.match(calendar,/<div ref=\{setGoogleRefreshTarget\}/);
 assert.match(googleConnection,/if\(!settingsOpen\)return refreshControl;/);
-assert.match(googleConnection,/active&&connected&&refreshTarget\?createPortal/);
+assert.match(googleConnection,/active&&refreshTarget\?createPortal/);
 assert.doesNotMatch(googleConnection.slice(googleConnection.indexOf('const panel=')),/onClick=\{\(\)=>void refresh\(/);
+
+assert.match(googleConnection,/const AUTO_REFRESH_MS=5\*60\*1000/);
+assert.match(googleConnection,/window.setInterval\(check,AUTO_REFRESH_MS\)/);
+assert.match(googleConnection,/window.addEventListener\('online',check\)/);
+assert.match(googleConnection,/Última atualização:/);
+assert.match(googleConnection,/setLastRefresh\(Date.now\(\)\);setConnectionError\(''\)/);
+assert.match(googleConnection,/setConnectionError\(calendarError\(e\)\)/);
+assert.doesNotMatch(googleConnection,/catch\(e\)\{if\(isCurrent\(\)\)\{onEvents\(\[\]\)/);
