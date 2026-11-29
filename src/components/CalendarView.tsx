@@ -111,6 +111,7 @@ export function CalendarView({ tasks, onOpenTask, slaWorkSchedule, canManageSlaS
   },[]);
   const [manualEvents,setManualEvents] = useState<PersonalCalendarEvent[]>(readManualEvents);
   const [googleEvents,setGoogleEvents] = useState<GoogleCalendarEntry[]>([]);
+  const [googleRefreshTarget,setGoogleRefreshTarget] = useState<HTMLDivElement|null>(null);
   const [editing,setEditing] = useState<string | null>(null);
   const [formOpen,setFormOpen] = useState(false);
   const [title,setTitle] = useState('');
@@ -171,7 +172,7 @@ export function CalendarView({ tasks, onOpenTask, slaWorkSchedule, canManageSlaS
   const todayEvents=useMemo(()=>buildTodayEvents(today,all,manualEvents,googleEvents),[today,all,manualEvents,googleEvents]);
   return <>
     <TodayEventsNote key={userId} day={today} userId={userId} events={todayEvents} tasks={tasks} onOpenTask={onOpenTask}/>
-    <GoogleCalendarConnection year={year} month={month} onEvents={setGoogleEvents} manualEvents={manualEvents} active={calendarVisible} today={today} settingsOpen={settingsOpen} onCloseSettings={onCloseSettings}>
+    <GoogleCalendarConnection year={year} month={month} onEvents={setGoogleEvents} manualEvents={manualEvents} active={calendarVisible} today={today} refreshTarget={googleRefreshTarget} settingsOpen={settingsOpen} onCloseSettings={onCloseSettings}>
     <section className="rounded-xl border border-indigo-200 bg-indigo-50/60 p-4 space-y-3">
       <div className="flex flex-wrap items-center justify-between gap-2"><div><h2 className="font-bold text-indigo-950">Expediente para cálculo do SLA</h2><p className="text-xs text-indigo-800">Somente dias e horários configurados contam. Noites, intervalos e dias não trabalhados ficam fora do cronômetro.</p></div>{canManageSlaSchedule&&<button type="button" onClick={()=>setScheduleOpen(v=>!v)} className="rounded-lg border border-indigo-300 bg-white px-3 py-2 text-xs font-bold text-indigo-800">{scheduleOpen?"Fechar configuração":"Configurar expediente"}</button>}</div>
       <p className="text-xs font-semibold text-indigo-900">{scheduleDraft.workingDays.length} dia(s) trabalhado(s) · {scheduleDraft.intervals.map(v=>v.start+"–"+v.end).join(" / ")} · SLA padrão: 48 horas úteis</p>
@@ -192,6 +193,7 @@ export function CalendarView({ tasks, onOpenTask, slaWorkSchedule, canManageSlaS
       <label className="relative min-w-48 flex-1"><span className="sr-only">Buscar processo ou cliente</span><Search aria-hidden="true" className="absolute left-3 top-2.5 h-4 w-4 text-slate-400"/><input value={search} onChange={e=>setSearch(e.target.value)} placeholder="Buscar processo, cliente ou evento" className="w-full rounded-lg border border-slate-300 py-2 pl-9 pr-3 text-sm"/></label>
       <label className="text-sm text-slate-600">Tipo <select value={kind} onChange={e=>setKind(e.target.value)} className="ml-2 rounded-lg border border-slate-300 bg-white p-2"><option value="todos">Todos</option><option value="manual">Eventos manuais</option><option value="google">Google Calendar</option><option value="parcela">Parcelas</option><option value="pagamento">Pagamentos</option><option value="prazo">Prazos</option></select></label>
       <button type="button" onClick={()=>startForm()} className="rounded-lg bg-blue-700 px-4 py-2 text-sm font-bold text-white">+ Novo evento</button>
+      <div ref={setGoogleRefreshTarget} className="contents"/>
       <button className="rounded-lg border border-slate-300 px-3 py-2 text-sm" onClick={()=>{const now = new Date();setMonth(now.getMonth());setYear(now.getFullYear());setSelected(null);}}>Hoje</button>
     </div>
     <section className="overflow-hidden rounded-xl border border-slate-200 bg-white" aria-label="Calendário mensal">
