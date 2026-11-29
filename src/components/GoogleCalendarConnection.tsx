@@ -6,7 +6,9 @@ import {RefreshCw} from 'lucide-react';
 import {auth} from '../services/googleAuth';
 import type {PersonalCalendarEvent} from './CalendarView';
 
-export type GoogleCalendarEntry={id:string;date:string;time:string;title:string;description:string;url:string;manualId?:string};
+export type GoogleCalendarEntry={id:string;date:string;time:string;title:string;description:string;url:string;manualId?:string;processEventId?:string};
+export type ProcessSyncEvent={id:string;date:string;time:string;title:string;description:string};
+type SyncEvent=ProcessSyncEvent & {source:'manual'|'process'};
 const workerBase='https://flowtask-calendar-api.yhanrl16.workers.dev';
 async function workerCall<T>(path:string):Promise<{data:T}>{
  const user=auth.currentUser;if(!user)throw Error('Entre novamente no FLOWTASK.');
@@ -34,10 +36,11 @@ type GoogleCalendar={id:string;summary?:string;primary?:boolean;accessRole?:stri
 type LinkedEvent={id:string;calendarId:string;googleId:string;fingerprint:string};
 const linkKey='flowtask_google_event_links_v1';
 const readLinks=():LinkedEvent[]=>{try{const value:unknown=JSON.parse(localStorage.getItem(linkKey)||'[]');return Array.isArray(value)?value.filter((v):v is LinkedEvent=>isRecord(v)&&typeof v.id==='string'&&typeof v.calendarId==='string'&&typeof v.googleId==='string'&&typeof v.fingerprint==='string'):[];}catch{return [];}};
-const eventFingerprint=(e:PersonalCalendarEvent)=>JSON.stringify([e.title,e.date,e.time,e.description]);
-const eventPayload=(e:PersonalCalendarEvent)=>{const endDate=new Date(e.date+'T12:00:00');endDate.setDate(endDate.getDate()+1);const nextDate=[endDate.getFullYear(),String(endDate.getMonth()+1).padStart(2,'0'),String(endDate.getDate()).padStart(2,'0')].join('-');return{summary:e.title,description:e.description,start:e.time?{dateTime:new Date(e.date+'T'+e.time+':00').toISOString()}:{date:e.date},end:e.time?{dateTime:new Date(new Date(e.date+'T'+e.time+':00').getTime()+60*60000).toISOString()}:{date:nextDate},extendedProperties:{private:{flowtaskManualId:e.id}}};};
+const eventFingerprint=(e:ProcessSyncEvent)=>JSON.stringify([e.title,e.date,e.time,e.description]);
+const eventPayload=(e:SyncEvent)=>{const endDate=new Date(e.date+'T12:00:00');endDate.setDate(endDate.getDate()+1);const nextDate=[endDate.getFullYear(),String(endDate.getMonth()+1).padStart(2,'0'),String(endDate.getDate()).padStart(2,'0')].join('-');return{summary:e.title,description:e.description,start:e.time?{dateTime:new Date(e.date+'T'+e.time+':00').toISOString()}:{date:e.date},end:e.time?{dateTime:new Date(new Date(e.date+'T'+e.time+':00').getTime()+60*60000).toISOString()}:{date:nextDate},extendedProperties:{private:e.source==='process'?{flowtaskProcessEventId:e.id}:{flowtaskManualId:e.id}}};};
+const processGoogleId=async(id:string)=>'ft'+Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',new TextEncoder().encode(id))),b=>b.toString(16).padStart(2,'0')).join('');
 const isRecord=(x:unknown):x is Record<string,unknown>=>typeof x==='object'&&x!==null;
-export function GoogleCalendarConnection({year,month,onEvents,manualEvents,active=true,today,settingsOpen=true,onCloseSettings,children,refreshTarget}:{ refreshTarget?:HTMLElement|null; settingsOpen?:boolean; onCloseSettings?:()=>void; children?:React.ReactNode;year:number;month:number;onEvents:(events:GoogleCalendarEntry[])=>void;manualEvents:PersonalCalendarEvent[];active?:boolean;today?:string}){
+export function GoogleCalendarConnection({year,month,onEvents,manualEvents,processEvents=[],active=true,today,settingsOpen=true,onCloseSettings,children,refreshTarget}:{ refreshTarget?:HTMLElement|null; settingsOpen?:boolean; onCloseSettings?:()=>void; children?:React.ReactNode;year:number;month:number;onEvents:(events:GoogleCalendarEntry[])=>void;manualEvents:PersonalCalendarEvent[];processEvents?:ProcessSyncEvent[];active?:boolean;today?:string}){
  const token=useRef('');
  const requestSequence=useRef(0);
  const restoring=useRef(false);
@@ -59,9 +62,13 @@ export function GoogleCalendarConnection({year,month,onEvents,manualEvents,activ
  const [syncMessage,setSyncMessage]=useState('');
  const [automatic,setAutomatic]=useState(()=>{try{return localStorage.getItem('flowtask_calendar_auto_sync')==='true';}catch{return false;}});
  const [lastUid,setLastUid]=useState<string|null>(null);
+ const [processSharing,setProcessSharing]=useState<Record<string,boolean>>(()=>{try{const raw=JSON.parse(localStorage.getItem('flowtask_google_process_sharing_v1')||'{}');return raw&&typeof raw==='object'&&!Array.isArray(raw)?raw:{};}catch{return {};}});
+ const processSharingKey=JSON.stringify([lastUid,calendar]);
+ const processEnabled=!!lastUid&&processSharing[processSharingKey]===true;
+ const updateProcessSharing=(checked:boolean)=>{if(!lastUid)return;const next={...processSharing,[processSharingKey]:checked};setProcessSharing(next);try{localStorage.setItem('flowtask_google_process_sharing_v1',JSON.stringify(next));}catch{}};
  const syncLock=useRef(false);
- const latest=useRef({manualEvents,calendar,calendars,links,year,month});
- latest.current={manualEvents,calendar,calendars,links,year,month};
+ const latest=useRef({manualEvents,processEvents,processEnabled,calendar,calendars,links,year,month,lastUid});
+ latest.current={manualEvents,processEvents,processEnabled,calendar,calendars,links,year,month,lastUid};
  const access=useCallback(async()=>{
   if(!auth.currentUser)throw Error('Entre no FLOWTASK para acessar o Google Calendar.');
   if(token.current && Date.now()<expires.current-120000)return token.current;
@@ -89,7 +96,7 @@ export function GoogleCalendarConnection({year,month,onEvents,manualEvents,activ
     const time=allDay?'':new Date(dateRaw).toLocaleTimeString('pt-BR',{hour:'2-digit',minute:'2-digit'});
     if(!/^\d{4}-\d{2}-\d{2}$/.test(day))continue;
     const privateProperties=isRecord(item.extendedProperties)&&isRecord(item.extendedProperties.private)?item.extendedProperties.private:undefined;
-    entries.push({manualId:typeof privateProperties?.flowtaskManualId==='string'?privateProperties.flowtaskManualId:undefined,id:item.id,date:day,time,title:typeof item.summary==='string'?item.summary:'Sem título',description:typeof item.description==='string'?item.description:'',url:typeof item.htmlLink==='string'?item.htmlLink:''});
+    entries.push({processEventId:typeof privateProperties?.flowtaskProcessEventId==='string'?privateProperties.flowtaskProcessEventId:undefined,manualId:typeof privateProperties?.flowtaskManualId==='string'?privateProperties.flowtaskManualId:undefined,id:item.id,date:day,time,title:typeof item.summary==='string'?item.summary:'Sem título',description:typeof item.description==='string'?item.description:'',url:typeof item.htmlLink==='string'?item.htmlLink:''});
    }
    page=typeof raw.nextPageToken==='string'?raw.nextPageToken:'';
    if(!page)break;
@@ -185,24 +192,36 @@ export function GoogleCalendarConnection({year,month,onEvents,manualEvents,activ
  };
  const syncToGoogle=async(confirm=true)=>{
   if(!connected||syncLock.current)return;
-  const {manualEvents,calendar,calendars,links,year,month}=latest.current;
+  const {manualEvents,processEvents,processEnabled,calendar,calendars,links,year,month,lastUid}=latest.current;
   const current=calendars.find(c=>c.id===calendar);
   if(current?.accessRole==='reader'||current?.accessRole==='freeBusyReader'){setError('Essa agenda não permite gravação. Selecione uma agenda com permissão de edição.');return;}
-  const pending=manualEvents.filter(e=>{const link=links.find(l=>l.id===e.id&&l.calendarId===calendar);return !link||link.fingerprint!==eventFingerprint(e);});
-  if(!pending.length){setSyncMessage('Os eventos manuais já estão sincronizados nesta agenda.');return;}
-  if(confirm&&!window.confirm('Enviar '+pending.length+' evento(s) manual(is) do FLOWTASK para a agenda selecionada? Eventos existentes vinculados serão atualizados.'))return;
+  if(!lastUid||auth.currentUser?.uid!==lastUid)return;
+  const linkId=(e:SyncEvent)=>e.source==='process'?JSON.stringify(['process',lastUid,e.id]):e.id;
+  const candidates:SyncEvent[]=[...manualEvents.map(e=>({...e,source:'manual' as const})),...(processEnabled?processEvents.map(e=>({...e,source:'process' as const})):[])];
+  const pending=candidates.filter(e=>{const link=links.find(l=>l.id===linkId(e)&&l.calendarId===calendar);return !link||link.fingerprint!==eventFingerprint(e);});
+  if(!pending.length){setSyncMessage('Os eventos selecionados já estão sincronizados nesta agenda.');return;}
+  if(confirm&&!window.confirm('Enviar '+pending.length+' evento(s) do FLOWTASK para a agenda selecionada (incluindo '+pending.filter(e=>e.source==='process').length+' compromisso(s) de processos)? Eventos vinculados serão atualizados.'))return;
   syncLock.current=true;setBusy(true);setError('');setSyncMessage('');
   let next=[...links];let success=0;
   try{
    for(const event of pending){
-    const link=next.find(l=>l.id===event.id&&l.calendarId===calendar);
-    const url=calendarApi+'/calendars/'+encodeURIComponent(calendar)+'/events'+(link?'/'+encodeURIComponent(link.googleId):'');
-    const response=await fetch(url,{method:link?'PATCH':'POST',headers:{Authorization:'Bearer '+await access(),'Content-Type':'application/json'},body:JSON.stringify(eventPayload(event))});
+    if(auth.currentUser?.uid!==lastUid)throw Error('A sessão mudou. Envio interrompido.');
+    if(event.source==='process'&&(!latest.current.processEnabled||latest.current.calendar!==calendar))throw Error('A agenda ou autorização de envio mudou. Envio interrompido.');
+    const key=linkId(event);
+    const link=next.find(l=>l.id===key&&l.calendarId===calendar);
+    const base=calendarApi+'/calendars/'+encodeURIComponent(calendar)+'/events';
+    const stableId=event.source==='process'?await processGoogleId(event.id):undefined;
+    const googleId=stableId||link?.googleId;
+    const payload=eventPayload(event);
+    const send=async(method:string,url:string,body:unknown)=>fetch(url,{method,headers:{Authorization:'Bearer '+await access(),'Content-Type':'application/json'},body:JSON.stringify(body)});
+    const itemUrl=googleId?base+'/'+encodeURIComponent(googleId):base;
+    let response=await send(googleId?'PATCH':'POST',itemUrl,payload);
+    if(stableId&&response.status===404){response=await send('POST',base,{...payload,id:stableId});if(response.status===409)response=await send('PATCH',itemUrl,payload);}
     if(!response.ok)throw new Error('Falha ao enviar "'+event.title+'" (HTTP '+response.status+'). Os eventos já enviados foram preservados.');
     const result=await response.json() as {id?:string};
     if(!result.id)throw Error('Google não retornou um ID de evento.');
-    next=next.filter(l=>!(l.id===event.id&&l.calendarId===calendar));
-    next.push({id:event.id,calendarId:calendar,googleId:result.id,fingerprint:eventFingerprint(event)});
+    next=next.filter(l=>!(l.id===key&&l.calendarId===calendar));
+    next.push({id:key,calendarId:calendar,googleId:result.id,fingerprint:eventFingerprint(event)});
     localStorage.setItem(linkKey,JSON.stringify(next));setLinks([...next]);success++;
    }
    setSyncMessage(success+' evento(s) enviado(s) ao Google Calendar.');
@@ -224,7 +243,7 @@ export function GoogleCalendarConnection({year,month,onEvents,manualEvents,activ
   // A edição de eventos manuais dispara o envio, com pequeno intervalo para agrupar alterações.
   const timer=window.setTimeout(()=>{if(!syncLock.current)void syncToGoogle(false);},1400);
   return()=>window.clearTimeout(timer);
- },[active,manualEvents,automatic,connected]);
+ },[active,manualEvents,processEvents,processEnabled,calendar,automatic,connected]);
  const disconnect=async()=>{
   if(!window.confirm('Desconectar o Google Calendar deste usuário?'))return;
   setBusy(true);setError('');
@@ -247,9 +266,9 @@ export function GoogleCalendarConnection({year,month,onEvents,manualEvents,activ
  const refreshControl=active&&refreshTarget?createPortal(<><div role="status" aria-live="polite" className="inline-flex flex-wrap items-center gap-x-2 gap-y-1 rounded-lg border border-slate-500 px-3 py-2 text-xs" style={{backgroundColor:'#172033',color:'#f1f5f9'}}><span className="inline-block h-2.5 w-2.5 rounded-full" aria-hidden="true" style={{backgroundColor:statusColor}}/><span className="font-semibold">Google Calendar: {statusText}</span>{connected&&<span style={{color:'#cbd5e1'}}> · Automático a cada 5 min</span>}{lastRefresh!==null&&<span style={{color:'#cbd5e1'}}> · Última atualização: {new Date(lastRefresh).toLocaleString('pt-BR',{day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit',second:'2-digit'})}</span>}</div>{(connected||connectionError)&&<button type="button" disabled={busy||checking} aria-busy={busy||checking} onClick={()=>{if(connected)void refresh(token.current,calendar,year,month,true);else setRestoreAttempt(n=>n+1);}} className="inline-flex items-center gap-2 rounded-lg border border-slate-300 px-3 py-2 text-sm font-semibold disabled:opacity-50"><RefreshCw aria-hidden="true" className={'h-4 w-4'+(busy||checking?' animate-spin':'')}/>{busy||checking?'Atualizando...':'Atualizar'}</button>}{!settingsOpen&&(connectionError||error)&&<p role="alert" className="basis-full text-xs font-semibold text-rose-400">{connectionError||error}</p>}</>,refreshTarget):null;
  if(!settingsOpen)return refreshControl;
  const panel=<section className="rounded-xl border border-blue-200 bg-white p-4" aria-label="Integração Google Calendar">
-  <div className="flex flex-wrap items-center justify-between gap-3"><div><h2 className="font-bold text-blue-950">Google Calendar · Integração bidirecional</h2><p className="text-xs text-slate-600">Google → FLOWTASK: consulta automática a cada 5 minutos. FLOWTASK → Google: envio de eventos manuais com opção de sincronização automática.</p></div><div className="flex flex-wrap gap-2">{connected?<><button type="button" onClick={()=>void disconnect()} className="rounded-lg border border-rose-300 px-3 py-2 text-xs text-rose-700">Desconectar</button></>:<button type="button" onClick={()=>void connect()} disabled={busy||checking} className="rounded-lg bg-blue-700 px-3 py-2 text-xs font-semibold text-white disabled:opacity-50">Conectar Google Calendar</button>}</div></div>
+  <div className="flex flex-wrap items-center justify-between gap-3"><div><h2 className="font-bold text-blue-950">Google Calendar · Integração bidirecional</h2><p className="text-xs text-slate-600">Google → FLOWTASK: consulta automática a cada 5 minutos. FLOWTASK → Google: eventos manuais e compromissos de processos autorizados, com opção de sincronização automática.</p></div><div className="flex flex-wrap gap-2">{connected?<><button type="button" onClick={()=>void disconnect()} className="rounded-lg border border-rose-300 px-3 py-2 text-xs text-rose-700">Desconectar</button></>:<button type="button" onClick={()=>void connect()} disabled={busy||checking} className="rounded-lg bg-blue-700 px-3 py-2 text-xs font-semibold text-white disabled:opacity-50">Conectar Google Calendar</button>}</div></div>
   {connected&&<div className="mt-3 flex flex-wrap items-center gap-3"><label className="text-xs text-slate-700">Agenda <select value={calendar} onChange={e=>updateCalendar(e.target.value)} className="ml-2 rounded border p-2">{calendars.map(c=><option key={c.id} value={c.id}>{c.summary||c.id}</option>)}</select></label><span className="text-xs text-slate-600">{busy?'Consultando agenda...':count+' eventos neste mês'}</span></div>}
-  {connected&&<div className="mt-3 space-y-2 rounded-lg border border-slate-200 p-3"><p className="text-xs font-semibold text-slate-800">Enviar eventos manuais do FLOWTASK ao Google</p><p className="text-xs text-slate-600">Só eventos manuais do FLOWTASK são enviados. Prazos e pagamentos não são publicados automaticamente. Exclusões no FLOWTASK não excluem eventos no Google.</p><label className="flex items-center gap-2 text-xs font-semibold text-slate-700"><input type="checkbox" checked={automatic} onChange={e=>updateAutomatic(e.target.checked)}/>Sincronização automática nesta sessão (até 5 minutos)</label><button type="button" disabled={busy||!manualEvents.length} onClick={()=>void syncToGoogle()} className="rounded-lg bg-emerald-700 px-3 py-2 text-xs font-semibold text-white disabled:opacity-50">Enviar / atualizar eventos manuais</button>{syncMessage&&<p role="status" className="text-xs text-emerald-800">{syncMessage}</p>}</div>}
+  {connected&&<div className="mt-3 space-y-2 rounded-lg border border-slate-200 p-3"><p className="text-xs font-semibold text-slate-800">Enviar eventos do FLOWTASK ao Google</p><p className="text-xs text-slate-600">Exclusões no FLOWTASK não excluem eventos no Google. Ative os compromissos de processos apenas em uma agenda autorizada para informações de trabalho.</p><label className="flex items-center gap-2 text-xs font-semibold text-slate-700"><input type="checkbox" checked={processEnabled} onChange={e=>updateProcessSharing(e.target.checked)}/>Incluir compromissos dos processos ({processEvents.length})</label><p className="text-xs text-slate-600">Envia datas cadastradas, tipo de compromisso e referência do processo, sem nome de cliente ou valores financeiros.</p><label className="flex items-center gap-2 text-xs font-semibold text-slate-700"><input type="checkbox" checked={automatic} onChange={e=>updateAutomatic(e.target.checked)}/>Sincronização automática nesta sessão (até 5 minutos)</label><button type="button" disabled={busy||(!manualEvents.length&&!(processEnabled&&processEvents.length))} onClick={()=>void syncToGoogle()} className="rounded-lg bg-emerald-700 px-3 py-2 text-xs font-semibold text-white disabled:opacity-50">Enviar / atualizar eventos</button>{syncMessage&&<p role="status" className="text-xs text-emerald-800">{syncMessage}</p>}</div>}
   {checking&&<p role="status" className="mt-2 text-xs text-slate-600">Restaurando conexão do Google Calendar...</p>}
   {(connectionError||error)&&<p role="alert" className="mt-2 text-xs font-semibold text-rose-700">{connectionError||error}</p>}
   <p className="mt-2 text-xs text-slate-500">A conexão é restaurada pelo Cloudflare após recarregar. O token de longa duração permanece criptografado no servidor. A sincronização automática funciona com o FLOWTASK aberto.</p>
