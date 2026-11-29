@@ -530,6 +530,25 @@
       ],
       "relatedPRs": [],
       "safety": "Não usar cache como confirmação, ignorar falhas de gravação, alterar regras Firestore ou simular SLA. Confirmar CI e produção separadamente."
+    },
+    {
+      "id": "SYNC-039",
+      "domain": "Google Calendar / feriados",
+      "status": "correcao_proposta",
+      "symptom": "Feriados visíveis na conta Google vinculada não aparecem no calendário FLOWTASK.",
+      "rootCause": "A leitura consultava somente o ID da agenda selecionada, sem agregar as agendas de feriados assinadas; a lista de agendas não tinha paginação.",
+      "expected": "Consultar agenda selecionada e agendas de feriados detectadas na lista autorizada, sem duplicar feriados por data e título; manter importação somente leitura, atualizar mês visível e mês atual, sinalizar falhas parciais sem suprimir outros eventos.",
+      "sources": [
+        "src/components/GoogleCalendarConnection.tsx",
+        "src/components/CalendarView.tsx",
+        "src/components/TodayEventsNote.tsx",
+        "src/utils/calendarCategories.ts"
+      ],
+      "tests": [
+        "tests/calendarHolidaysCategoryColors.test.ts"
+      ],
+      "relatedPRs": [],
+      "safety": "Não adicionar feriados fictícios, alterar regras SLA, autorizar escopos extras ou enviar dados para agenda de feriados. A publicação e o acesso real à conta exigem confirmação."
     }
   ]
 }
