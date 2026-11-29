@@ -152,12 +152,10 @@ export function CalendarView({ tasks, onOpenTask, slaWorkSchedule, canManageSlaS
     catch {window.alert('Não foi possível salvar a cor neste navegador.');}
   };
   const colorPicker=(value:string,onChange:(color:string)=>void,label:string)=> <label className="inline-flex items-center gap-2 text-xs font-semibold text-slate-600">{label}<select aria-label={label} value={safeEventColor(value)} onChange={e=>onChange(e.target.value)} className="rounded-lg border border-slate-300 bg-white px-2 py-1.5 text-xs">{EVENT_COLORS.map(c=><option key={c.value} value={c.value}>{c.label}</option>)}</select><span aria-hidden="true" className="h-4 w-4 rounded-full border border-slate-300" style={{backgroundColor:safeEventColor(value)}}/></label>;
-  const [weekStart, setWeekStart] = useState<'monday' | 'sunday'>(() => { try { return localStorage.getItem('flowtask_calendar_week_start') === 'sunday' ? 'sunday' : 'monday'; } catch { return 'monday'; } });
-  const changeWeekStart = (value: 'monday' | 'sunday') => { setWeekStart(value); try { localStorage.setItem('flowtask_calendar_week_start', value); } catch { /* Preferência apenas nesta sessão se armazenamento indisponível. */ } };
   const all = useMemo(() => buildProcessCalendarEvents(tasks), [tasks]);
   const filtered = useMemo(() => all.filter(event => (kind === 'todos' || event.kind === kind) && [event.task.processNumber, event.task.clientName, event.task.taskName, event.label].some(value => value.toLocaleLowerCase('pt-BR').includes(search.toLocaleLowerCase('pt-BR')))), [all, kind, search]);
   const changeMonth = (delta: number) => { const next = new Date(year, month + delta, 1); setYear(next.getFullYear()); setMonth(next.getMonth()); setSelected(null); };
-  const offset = (new Date(year, month, 1).getDay() + (weekStart === 'monday' ? 6 : 0)) % 7;
+  const offset = new Date(year, month, 1).getDay();
   const lastDay = new Date(year, month + 1, 0).getDate();
   const prefix = year + '-' + String(month + 1).padStart(2, '0') + '-';
   const visible = filtered.filter(event => event.date.startsWith(prefix));
@@ -192,7 +190,6 @@ export function CalendarView({ tasks, onOpenTask, slaWorkSchedule, canManageSlaS
     <div className="flex flex-wrap items-center gap-3 rounded-xl border border-slate-200 bg-white p-4">
       <label className="relative min-w-48 flex-1"><span className="sr-only">Buscar processo ou cliente</span><Search aria-hidden="true" className="absolute left-3 top-2.5 h-4 w-4 text-slate-400"/><input value={search} onChange={e=>setSearch(e.target.value)} placeholder="Buscar processo, cliente ou evento" className="w-full rounded-lg border border-slate-300 py-2 pl-9 pr-3 text-sm"/></label>
       <label className="text-sm text-slate-600">Tipo <select value={kind} onChange={e=>setKind(e.target.value)} className="ml-2 rounded-lg border border-slate-300 bg-white p-2"><option value="todos">Todos</option><option value="manual">Eventos manuais</option><option value="google">Google Calendar</option><option value="parcela">Parcelas</option><option value="pagamento">Pagamentos</option><option value="prazo">Prazos</option></select></label>
-      <label className="text-sm text-slate-600">Início da semana <select value={weekStart} onChange={e=>changeWeekStart(e.target.value as 'monday' | 'sunday')} className="ml-2 rounded-lg border border-slate-300 bg-white p-2"><option value="monday">Segunda-feira</option><option value="sunday">Domingo</option></select></label>
       <button type="button" onClick={()=>startForm()} className="rounded-lg bg-blue-700 px-4 py-2 text-sm font-bold text-white">+ Novo evento</button>
       <button className="rounded-lg border border-slate-300 px-3 py-2 text-sm" onClick={()=>{const now = new Date();setMonth(now.getMonth());setYear(now.getFullYear());setSelected(null);}}>Hoje</button>
     </div>
@@ -208,7 +205,7 @@ export function CalendarView({ tasks, onOpenTask, slaWorkSchedule, canManageSlaS
           setSelected(currentDay);
         }}>Hoje</button>
       </div><button aria-label="Próximo mês" className="rounded-lg p-2 hover:bg-slate-100" onClick={()=>changeMonth(1)}><ChevronRight/></button></div>
-      <div className="ft-calendar-weekdays grid grid-cols-7 border-b bg-slate-50 text-center text-xs font-bold text-slate-600">{(weekStart === 'monday' ? ['Seg','Ter','Qua','Qui','Sex','Sáb','Dom'] : ['Dom','Seg','Ter','Qua','Qui','Sex','Sáb']).map(day=><div key={day} className={'p-2 '+(['Sáb','Dom'].includes(day)?'ft-calendar-weekend-heading bg-amber-100 text-amber-900':'')}>{day}</div>)}</div>
+      <div className="ft-calendar-weekdays grid grid-cols-7 border-b bg-slate-50 text-center text-xs font-bold text-slate-600">{['Dom','Seg','Ter','Qua','Qui','Sex','Sáb'].map(day=><div key={day} className={'p-2 '+(['Sáb','Dom'].includes(day)?'ft-calendar-weekend-heading bg-amber-100 text-amber-900':'')}>{day}</div>)}</div>
       <div className="ft-calendar-grid grid grid-cols-7">
         {Array.from({length:Math.ceil((offset+lastDay)/7)*7},(_,i)=>{
           const day=i-offset+1;
