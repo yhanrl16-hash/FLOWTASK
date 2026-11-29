@@ -9,7 +9,7 @@ import {contextualSettingsForView} from '../utils/contextualSettings';
 
 export function NavigationPageHeader({view,dashboardTab,calendarTab,simulationTab,settingsTab,parameterSection,isAdmin=false,onOpenSettings,onOpenDashboardSettings,onOpenCalendarSettings}:{ 
  view:NavView;
- dashboardTab?:'overview'|'reports';
+ dashboardTab?:'overview'|'reports'|'intelligence';
  calendarTab:'calendar'|'notes';
  simulationTab:SimulationTab;
  settingsTab:string;
