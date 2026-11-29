@@ -4,7 +4,7 @@ import {onAuthStateChanged} from 'firebase/auth';
 import {auth} from '../services/googleAuth';
 import type {PersonalCalendarEvent} from './CalendarView';
 
-export type GoogleCalendarEntry={id:string;date:string;time:string;title:string;description:string;url:string};
+export type GoogleCalendarEntry={id:string;date:string;time:string;title:string;description:string;url:string;manualId?:string};
 const functions=getFunctions(auth.app);
 const oauthStart=httpsCallable<Record<string,never>,{url:string}>(functions,'calendarOAuthStart');
 const oauthStatus=httpsCallable<Record<string,never>,{connected:boolean}>(functions,'calendarOAuthStatus');
@@ -34,8 +34,9 @@ const readLinks=():LinkedEvent[]=>{try{const value:unknown=JSON.parse(localStora
 const eventFingerprint=(e:PersonalCalendarEvent)=>JSON.stringify([e.title,e.date,e.time,e.description]);
 const eventPayload=(e:PersonalCalendarEvent)=>{const endDate=new Date(e.date+'T12:00:00');endDate.setDate(endDate.getDate()+1);const nextDate=[endDate.getFullYear(),String(endDate.getMonth()+1).padStart(2,'0'),String(endDate.getDate()).padStart(2,'0')].join('-');return{summary:e.title,description:e.description,start:e.time?{dateTime:new Date(e.date+'T'+e.time+':00').toISOString()}:{date:e.date},end:e.time?{dateTime:new Date(new Date(e.date+'T'+e.time+':00').getTime()+60*60000).toISOString()}:{date:nextDate},extendedProperties:{private:{flowtaskManualId:e.id}}};};
 const isRecord=(x:unknown):x is Record<string,unknown>=>typeof x==='object'&&x!==null;
-export function GoogleCalendarConnection({year,month,onEvents,manualEvents}:{year:number;month:number;onEvents:(events:GoogleCalendarEntry[])=>void;manualEvents:PersonalCalendarEvent[]}){
+export function GoogleCalendarConnection({year,month,onEvents,manualEvents,active=true,today}:{year:number;month:number;onEvents:(events:GoogleCalendarEntry[])=>void;manualEvents:PersonalCalendarEvent[];active?:boolean;today?:string}){
  const token=useRef('');
+ const requestSequence=useRef(0);
  const restoring=useRef(false);
  const expires=useRef(0);
  const alive=useRef(true);
@@ -79,20 +80,34 @@ export function GoogleCalendarConnection({year,month,onEvents,manualEvents}:{yea
     const day=typeof local==='string'?local:[local.getFullYear(),String(local.getMonth()+1).padStart(2,'0'),String(local.getDate()).padStart(2,'0')].join('-');
     const time=allDay?'':new Date(dateRaw).toLocaleTimeString('pt-BR',{hour:'2-digit',minute:'2-digit'});
     if(!/^\d{4}-\d{2}-\d{2}$/.test(day))continue;
-    entries.push({id:item.id,date:day,time,title:typeof item.summary==='string'?item.summary:'Sem título',description:typeof item.description==='string'?item.description:'',url:typeof item.htmlLink==='string'?item.htmlLink:''});
+    const privateProperties=isRecord(item.extendedProperties)&&isRecord(item.extendedProperties.private)?item.extendedProperties.private:undefined;
+    entries.push({manualId:typeof privateProperties?.flowtaskManualId==='string'?privateProperties.flowtaskManualId:undefined,id:item.id,date:day,time,title:typeof item.summary==='string'?item.summary:'Sem título',description:typeof item.description==='string'?item.description:'',url:typeof item.htmlLink==='string'?item.htmlLink:''});
    }
    page=typeof raw.nextPageToken==='string'?raw.nextPageToken:'';
    if(!page)break;
   }
-  if(alive.current){onEvents(entries);setCount(entries.length);}
- },[onEvents]);
+  return entries;
+ },[]);
  const refresh=useCallback(async(accessToken:string,id:string,y:number,m:number,showError=false)=>{
   if(!connected)return;
+  const request=++requestSequence.current;
+  const uid=auth.currentUser?.uid;
+  const isCurrent=()=>alive.current&&request===requestSequence.current&&auth.currentUser?.uid===uid;
   setBusy(true);setError('');
-  try{await fetchEvents(await access(),id,y,m);}catch(e){if(alive.current){onEvents([]);setCount(0);if(showError)setError(calendarError(e));}}
-  finally{if(alive.current)setBusy(false);}
+  try{
+   const accessToken=await access();
+   const entries=await fetchEvents(accessToken,id,y,m);
+   const current=new Date();
+   const cy=current.getFullYear(),cm=current.getMonth();
+   // Keep today's events available when another month is displayed.
+   const extra=y===cy&&m===cm?[]:await fetchEvents(accessToken,id,cy,cm);
+   if(isCurrent()){onEvents([...new Map([...entries,...extra].map(e=>[e.id,e])).values()]);setCount(entries.length);}
+  }catch(e){if(isCurrent()){onEvents([]);setCount(0);if(showError)setError(calendarError(e));}}
+  finally{if(isCurrent())setBusy(false);}
  },[access,connected,fetchEvents,onEvents]);
- useEffect(()=>{void refresh(token.current,calendar,year,month);},[year,month,calendar,refresh]);
+ useEffect(()=>{void refresh(token.current,calendar,year,month);},[year,month,calendar,refresh,today]);
+ // Read-only refresh is independent of opt-in outbound synchronization.
+ useEffect(()=>{if(!connected)return;const check=()=>{const {calendar,year,month}=latest.current;if(!syncLock.current)void refresh(token.current,calendar,year,month);};const timer=window.setInterval(check,5*60*1000);return()=>window.clearInterval(timer);},[connected,refresh]);
  useEffect(()=>{alive.current=true;return()=>{alive.current=false;};},[]);
  const loadCalendars=useCallback(async()=>{
   const accessToken=await access();
@@ -109,7 +124,8 @@ export function GoogleCalendarConnection({year,month,onEvents,manualEvents}:{yea
   return onAuthStateChanged(auth,user=>{setLastUid(user?.uid||null);});
  },[]);
  useEffect(()=>{
-  if(!lastUid){setChecking(false);setConnected(false);token.current='';onEvents([]);return;}
+  requestSequence.current++;token.current='';expires.current=0;onEvents([]);setCount(0);setConnected(false);
+  if(!lastUid){setChecking(false);return;}
   let active=true;
   setChecking(true);restoring.current=true;
   oauthStatus({}).then(async r=>{
@@ -174,25 +190,25 @@ export function GoogleCalendarConnection({year,month,onEvents,manualEvents}:{yea
  };
  // Sincronização automática somente durante a sessão conectada: sem credenciais persistentes.
  useEffect(()=>{
-  if(!automatic||!connected)return;
+  if(!active||!automatic||!connected)return;
   const check=()=>{if(document.visibilityState==='visible'&&!syncLock.current)void syncToGoogle(false);};
-  const timer=window.setInterval(()=>{check();const {calendar,year,month}=latest.current;if(!syncLock.current)void refresh(token.current,calendar,year,month);},5*60*1000);
+  const timer=window.setInterval(check,5*60*1000);
   const changed=()=>check();
   document.addEventListener('visibilitychange',changed);
   return()=>{window.clearInterval(timer);document.removeEventListener('visibilitychange',changed);};
- },[automatic,connected]);
+ },[active,automatic,connected]);
  useEffect(()=>{
-  if(!automatic||!connected)return;
+  if(!active||!automatic||!connected)return;
   // A edição de eventos manuais dispara o envio, com pequeno intervalo para agrupar alterações.
   const timer=window.setTimeout(()=>{if(!syncLock.current)void syncToGoogle(false);},1400);
   return()=>window.clearTimeout(timer);
- },[manualEvents,automatic,connected]);
+ },[active,manualEvents,automatic,connected]);
  const disconnect=async()=>{
   if(!window.confirm('Desconectar o Google Calendar deste usuário?'))return;
   setBusy(true);setError('');
   try{
    await oauthDisconnect({});
-   token.current='';expires.current=0;setConnected(false);setCalendars([]);setCount(0);onEvents([]);
+   requestSequence.current++;token.current='';expires.current=0;setConnected(false);setCalendars([]);setCount(0);onEvents([]);
   }catch(e){setError(calendarError(e));}
   finally{setBusy(false);}
  };
