@@ -1,6 +1,8 @@
 import {ContextualSettingsDrawer} from './ContextualSettingsDrawer';
 import React,{useCallback,useEffect,useRef,useState} from 'react';
 import {onAuthStateChanged} from 'firebase/auth';
+import {createPortal} from 'react-dom';
+import {RefreshCw} from 'lucide-react';
 import {auth} from '../services/googleAuth';
 import type {PersonalCalendarEvent} from './CalendarView';
 
@@ -33,7 +35,7 @@ const readLinks=():LinkedEvent[]=>{try{const value:unknown=JSON.parse(localStora
 const eventFingerprint=(e:PersonalCalendarEvent)=>JSON.stringify([e.title,e.date,e.time,e.description]);
 const eventPayload=(e:PersonalCalendarEvent)=>{const endDate=new Date(e.date+'T12:00:00');endDate.setDate(endDate.getDate()+1);const nextDate=[endDate.getFullYear(),String(endDate.getMonth()+1).padStart(2,'0'),String(endDate.getDate()).padStart(2,'0')].join('-');return{summary:e.title,description:e.description,start:e.time?{dateTime:new Date(e.date+'T'+e.time+':00').toISOString()}:{date:e.date},end:e.time?{dateTime:new Date(new Date(e.date+'T'+e.time+':00').getTime()+60*60000).toISOString()}:{date:nextDate},extendedProperties:{private:{flowtaskManualId:e.id}}};};
 const isRecord=(x:unknown):x is Record<string,unknown>=>typeof x==='object'&&x!==null;
-export function GoogleCalendarConnection({year,month,onEvents,manualEvents,active=true,today,settingsOpen=true,onCloseSettings,children}:{ settingsOpen?:boolean; onCloseSettings?:()=>void; children?:React.ReactNode;year:number;month:number;onEvents:(events:GoogleCalendarEntry[])=>void;manualEvents:PersonalCalendarEvent[];active?:boolean;today?:string}){
+export function GoogleCalendarConnection({year,month,onEvents,manualEvents,active=true,today,settingsOpen=true,onCloseSettings,children,refreshTarget}:{ refreshTarget?:HTMLElement|null; settingsOpen?:boolean; onCloseSettings?:()=>void; children?:React.ReactNode;year:number;month:number;onEvents:(events:GoogleCalendarEntry[])=>void;manualEvents:PersonalCalendarEvent[];active?:boolean;today?:string}){
  const token=useRef('');
  const requestSequence=useRef(0);
  const restoring=useRef(false);
@@ -219,14 +221,15 @@ export function GoogleCalendarConnection({year,month,onEvents,manualEvents,activ
   setCalendar(id);
   try{localStorage.setItem('flowtask_calendar_selected',id);}catch{/* Somente sessão atual. */}
  };
- if(!settingsOpen)return null;
+ const refreshControl=active&&connected&&refreshTarget?createPortal(<><button type="button" disabled={busy||checking} aria-busy={busy} onClick={()=>void refresh(token.current,calendar,year,month,true)} className="inline-flex items-center gap-2 rounded-lg border border-slate-300 px-3 py-2 text-sm font-semibold disabled:opacity-50"><RefreshCw aria-hidden="true" className={'h-4 w-4'+(busy?' animate-spin':'')}/>{busy?'Atualizando...':'Atualizar'}</button>{!settingsOpen&&error&&<p role="alert" className="basis-full text-xs font-semibold text-rose-400">{error}</p>}</>,refreshTarget):null;
+ if(!settingsOpen)return refreshControl;
  const panel=<section className="rounded-xl border border-blue-200 bg-white p-4" aria-label="Integração Google Calendar">
-  <div className="flex flex-wrap items-center justify-between gap-3"><div><h2 className="font-bold text-blue-950">Google Calendar · Integração bidirecional</h2><p className="text-xs text-slate-600">Google → FLOWTASK: consulta automática a cada 5 minutos. FLOWTASK → Google: envio de eventos manuais com opção de sincronização automática.</p></div><div className="flex flex-wrap gap-2">{connected?<><button type="button" disabled={busy} onClick={()=>void refresh(token.current,calendar,year,month,true)} className="rounded-lg border px-3 py-2 text-xs font-semibold">Atualizar</button><button type="button" onClick={()=>void disconnect()} className="rounded-lg border border-rose-300 px-3 py-2 text-xs text-rose-700">Desconectar</button></>:<button type="button" onClick={()=>void connect()} disabled={busy||checking} className="rounded-lg bg-blue-700 px-3 py-2 text-xs font-semibold text-white disabled:opacity-50">Conectar Google Calendar</button>}</div></div>
+  <div className="flex flex-wrap items-center justify-between gap-3"><div><h2 className="font-bold text-blue-950">Google Calendar · Integração bidirecional</h2><p className="text-xs text-slate-600">Google → FLOWTASK: consulta automática a cada 5 minutos. FLOWTASK → Google: envio de eventos manuais com opção de sincronização automática.</p></div><div className="flex flex-wrap gap-2">{connected?<><button type="button" onClick={()=>void disconnect()} className="rounded-lg border border-rose-300 px-3 py-2 text-xs text-rose-700">Desconectar</button></>:<button type="button" onClick={()=>void connect()} disabled={busy||checking} className="rounded-lg bg-blue-700 px-3 py-2 text-xs font-semibold text-white disabled:opacity-50">Conectar Google Calendar</button>}</div></div>
   {connected&&<div className="mt-3 flex flex-wrap items-center gap-3"><label className="text-xs text-slate-700">Agenda <select value={calendar} onChange={e=>updateCalendar(e.target.value)} className="ml-2 rounded border p-2">{calendars.map(c=><option key={c.id} value={c.id}>{c.summary||c.id}</option>)}</select></label><span className="text-xs text-slate-600">{busy?'Consultando agenda...':count+' eventos neste mês'}</span></div>}
   {connected&&<div className="mt-3 space-y-2 rounded-lg border border-slate-200 p-3"><p className="text-xs font-semibold text-slate-800">Enviar eventos manuais do FLOWTASK ao Google</p><p className="text-xs text-slate-600">Só eventos manuais do FLOWTASK são enviados. Prazos e pagamentos não são publicados automaticamente. Exclusões no FLOWTASK não excluem eventos no Google.</p><label className="flex items-center gap-2 text-xs font-semibold text-slate-700"><input type="checkbox" checked={automatic} onChange={e=>updateAutomatic(e.target.checked)}/>Sincronização automática nesta sessão (até 5 minutos)</label><button type="button" disabled={busy||!manualEvents.length} onClick={()=>void syncToGoogle()} className="rounded-lg bg-emerald-700 px-3 py-2 text-xs font-semibold text-white disabled:opacity-50">Enviar / atualizar eventos manuais</button>{syncMessage&&<p role="status" className="text-xs text-emerald-800">{syncMessage}</p>}</div>}
   {checking&&<p role="status" className="mt-2 text-xs text-slate-600">Restaurando conexão do Google Calendar...</p>}
   {error&&<p role="alert" className="mt-2 text-xs font-semibold text-rose-700">{error}</p>}
   <p className="mt-2 text-xs text-slate-500">A conexão é restaurada pelo Cloudflare após recarregar. O token de longa duração permanece criptografado no servidor. A sincronização automática funciona com o FLOWTASK aberto.</p>
  </section>;
- return onCloseSettings?<ContextualSettingsDrawer title="Configurações do Calendário" onClose={onCloseSettings}><div className="space-y-4">{panel}{children}</div></ContextualSettingsDrawer>:panel;
+ return <>{refreshControl}{onCloseSettings?<ContextualSettingsDrawer title="Configurações do Calendário" onClose={onCloseSettings}><div className="space-y-4">{panel}{children}</div></ContextualSettingsDrawer>:panel}</>;
 }
