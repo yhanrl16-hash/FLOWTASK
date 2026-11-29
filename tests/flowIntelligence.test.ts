@@ -3,8 +3,12 @@ import type {ProcessTask,Stage} from '../src/types';
 import {buildFlowIntelligence,buildFlowTimeline,buildAdvancedFlowAnalytics} from '../src/utils/flowIntelligence';
 const now=new Date('2026-11-25T18:00:00-03:00');
 const stage:Stage={id:'review',name:'Revisão',order:1,color:'',badgeBg:'',badgeText:''};
-const final:Stage={...stage,id:'finished',name:'Concluído',order:2,isFinal:true};
-const stages=[stage,final];
+const waiting:Stage={...stage,id:'waiting',name:'Aguardando Aprovação',order:2,isApprovalStage:true};
+const approval:Stage={...stage,id:'approval',name:'Em Aprovação',order:3,isApprovalStage:true};
+const signature:Stage={...stage,id:'signature',name:'Aguardando Assinatura',order:4};
+const payment:Stage={...stage,id:'payment',name:'Aguardando Pagamento',order:5,isPaymentStage:true};
+const final:Stage={...stage,id:'finished',name:'Concluído',order:6,isFinal:true};
+const stages=[stage,waiting,approval,signature,payment,final];
 function task(id:string,changes:Partial<ProcessTask>={}):ProcessTask{
  return {id,taskName:'Teste '+id,processNumber:'TESTE-'+id,processType:'Distrato',category:'Distrato Bilateral',clientId:id,clientName:'Cliente sintético '+id,clientDoc:'',enterprise:'Obra '+id,loteamento:'Loteamento '+id,quadra:id,lote:id,companySpe:'SPE',currentAssignee:'Operador',assignedAt:'2026-11-20T12:00:00Z',department:'Teste',priority:'normal',openedAt:'2026-11-20T12:00:00Z',expectedEndAt:'',description:'',currentStageId:'review',currentStageStartedAt:'2026-11-24T12:00:00Z',currentStageDeadlineAt:'2026-12-01T12:00:00Z',isOverdueEver:false,timers:[],comments:[],pendings:[],documents:[],approvals:[],history:[],auditLogs:[],...changes};
 }
@@ -42,3 +46,19 @@ assert.equal(partial.queue.length,1);
 assert.ok(partial.risks.some(r=>r.kind==='pending'));
 assert.ok(!partial.risks.some(r=>r.kind==='sla'||r.kind==='stalled'));
 assert.equal(buildAdvancedFlowAnalytics([approved],stages,now,false).averageApprovalWait,3*3600000);
+
+const waitingTask=task('waiting-task',{currentStageId:waiting.id});
+const inApproval=task('approval-task',{currentStageId:approval.id});
+const approvedInStage=task('approved-in-stage',{currentStageId:approval.id,approvals:[decision]});
+const signed=task('signature-task',{currentStageId:signature.id,pendings:[pending]});
+const paying=task('payment-task',{currentStageId:payment.id,pendings:[pending]});
+const unknown=task('unknown-stage',{currentStageId:'unknown'});
+const boundary=buildFlowIntelligence([active,waitingTask,inApproval,approvedInStage,signed,paying,unknown,archived,closed],stages,now);
+assert.deepEqual(boundary.queue.map(row=>row.task.id).sort(),['a','approval-task','waiting-task']);
+assert.equal(boundary.activeCount,7);
+assert.ok(boundary.risks.some(r=>r.taskId===signed.id&&r.kind==='pending'));
+assert.ok(boundary.risks.some(r=>r.taskId===paying.id&&r.kind==='pending'));
+const noBoundary=buildFlowIntelligence([active],[stage,final],now);
+assert.equal(noBoundary.approvalBoundaryKnown,false);
+assert.equal(noBoundary.queue.length,0);
+assert.ok(noBoundary.risks.some(r=>r.kind==='pending'));
