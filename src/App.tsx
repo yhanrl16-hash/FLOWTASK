@@ -185,9 +185,9 @@ export function App() {
   const currentUser=access.profile;
   const [saturdayAccessRevision,setSaturdayAccessRevision]=useState(0);
   const [saturdayAccessError,setSaturdayAccessError]=useState('');
+  useEffect(()=>{setSlaSaturdayAccesses([]);},[currentUser.id]);
   useEffect(()=>{
     let active=true,registeredDay:string|null=null,posting=false;
-    setSlaSaturdayAccesses([]);
     setSaturdayAccessReady(false);
     const stop=watchSlaSaturdayAccesses(()=>{if(active){setSaturdayAccessRevision(v=>v+1);setSaturdayAccessReady(true);setSaturdayAccessError('');}},error=>{if(active){setSaturdayAccessReady(false);setSaturdayAccessError('Expediente excepcional não confirmado: '+error.message);}});
     const register=async()=>{
