@@ -35,3 +35,10 @@ assert.ok(timeline.some(row=>row.source==='Decisão'));
 assert.ok(timeline.some(row=>row.source==='Aprovação efetiva'));
 assert.ok(timeline.every(row=>Date.parse(row.at)<=now.getTime()));
 console.log('Flow Intelligence: base real, exclusões, SLA pausado, amostras históricas e timeline verificáveis.');
+
+// A ausência de expediente não impede riscos que independem do relógio.
+const partial=buildFlowIntelligence([task('partial',{pendings:[pending],currentStageStartedAt:'2026-10-01T12:00:00Z'})],stages,now,48,false);
+assert.equal(partial.queue.length,1);
+assert.ok(partial.risks.some(r=>r.kind==='pending'));
+assert.ok(!partial.risks.some(r=>r.kind==='sla'||r.kind==='stalled'));
+assert.equal(buildAdvancedFlowAnalytics([approved],stages,now,false).averageApprovalWait,3*3600000);
