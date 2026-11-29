@@ -62,11 +62,12 @@ export function buildFlowIntelligence(tasks:readonly ProcessTask[],stages:Stage[
  const approvalBoundaryKnown=stages.some(stage=>Number.isFinite(stage.order)&&(stage.isApprovalStage||/aprova[çc][aã]o/i.test(stage.name)));
  // O limite é a última etapa de aprovação configurada, não o ID nem a prioridade.
  // Sem catálogo/limite reconhecido não presumir que um processo ainda está antes da aprovação.
- const eligible=active.filter(task=>{
+ const classified=active.filter(task=>{
   const stage=stages.find(s=>s.id===task.currentStageId);
-  return approvalBoundaryKnown&&Boolean(stage&&Number.isFinite(stage.order))&&!isStageAfterApproval(task.currentStageId,stages)&&!isTaskApproved(task,stages)&&approvalNavigationBucket(task,stages,now)!=='approved';
+  return approvalBoundaryKnown&&Boolean(stage&&Number.isFinite(stage.order));
  });
- const queue=eligible.map(task=>{
+ const afterApprovalIds=new Set(classified.filter(task=>isStageAfterApproval(task.currentStageId,stages)||isTaskApproved(task,stages)||approvalNavigationBucket(task,stages,now)==='approved').map(task=>task.id));
+ const ordered=classified.map(task=>{
   const priority=resolveProcessPriority(task,stages,now);
   const taskRisks=riskByTask.get(task.id)||[];
   const severity=Math.max(0,...taskRisks.map(r=>levelRank[r.level]));
@@ -75,7 +76,9 @@ export function buildFlowIntelligence(tasks:readonly ProcessTask[],stages:Stage[
   const projected=samples.length>=5&&Number.isFinite(start)&&start<=now.getTime()?start+median(samples):null;
   return {task,priority,risks:taskRisks,severity,samples:samples.length,projected};
  }).sort((a,b)=>b.severity-a.severity||priorityRank[b.priority.level]-priorityRank[a.priority.level]||b.risks.length-a.risks.length||a.task.id.localeCompare(b.task.id));
- return {risks:risks.sort((a,b)=>levelRank[b.level]-levelRank[a.level]),queue,activeCount:active.length,approvalBoundaryKnown};
+ const queue=ordered.filter(row=>!afterApprovalIds.has(row.task.id));
+ const afterApprovalQueue=ordered.filter(row=>afterApprovalIds.has(row.task.id));
+ return {risks:risks.sort((a,b)=>levelRank[b.level]-levelRank[a.level]),queue,afterApprovalQueue,unclassifiedCount:active.length-classified.length,activeCount:active.length,approvalBoundaryKnown};
 }
 
 export function buildFlowTimeline(task:ProcessTask,now:Date){
