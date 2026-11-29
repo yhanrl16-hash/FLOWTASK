@@ -4,7 +4,7 @@ import type {GoogleCalendarEntry} from './GoogleCalendarConnection';
 import React, { useMemo, useState } from 'react';
 import { CalendarDays, ChevronLeft, ChevronRight, Search } from 'lucide-react';
 import type { ProcessTask } from '../types';
-import type {SlaWorkSchedule} from '../utils/slaWorkSchedule';
+import {getSlaSaturdayAccess,type SlaWorkSchedule} from '../utils/slaWorkSchedule';
 
 type CalendarEvent = { id: string; task: ProcessTask; date: string; label: string; amount?: number; paid?: boolean; kind: 'parcela' | 'prazo' | 'pagamento' };
 const validDay = (raw?: string): string | null => {
@@ -85,7 +85,8 @@ function readManualEvents(): PersonalCalendarEvent[] {
  } catch {return [];}
 }
 
-export function CalendarView({ tasks, onOpenTask, slaWorkSchedule, canManageSlaSchedule=false, onSaveSlaWorkSchedule, slaScheduleReady=true, slaScheduleError='', visible=true, userId='' }: { visible?:boolean; userId?:string; tasks: ProcessTask[]; onOpenTask: (task: ProcessTask) => void; slaWorkSchedule:SlaWorkSchedule; canManageSlaSchedule?:boolean; onSaveSlaWorkSchedule?:(schedule:SlaWorkSchedule)=>Promise<void>; slaScheduleReady?:boolean; slaScheduleError?:string }) {
+export function CalendarView({ tasks, onOpenTask, slaWorkSchedule, canManageSlaSchedule=false, onSaveSlaWorkSchedule, slaScheduleReady=true, slaScheduleError='', visible:calendarVisible=true, userId='', saturdayAccessRevision=0, saturdayAccessError='' }: { visible?:boolean; saturdayAccessRevision?:number; saturdayAccessError?:string; userId?:string; tasks: ProcessTask[]; onOpenTask: (task: ProcessTask) => void; slaWorkSchedule:SlaWorkSchedule; canManageSlaSchedule?:boolean; onSaveSlaWorkSchedule?:(schedule:SlaWorkSchedule)=>Promise<void>; slaScheduleReady?:boolean; slaScheduleError?:string }) {
+  const saturdayAccess=useMemo(()=>getSlaSaturdayAccess(new Date()),[saturdayAccessRevision]);
   const [scheduleDraft,setScheduleDraft]=useState<SlaWorkSchedule>(slaWorkSchedule);
   const [scheduleOpen,setScheduleOpen]=useState(false);
   const [scheduleSaving,setScheduleSaving]=useState(false);
@@ -171,12 +172,14 @@ export function CalendarView({ tasks, onOpenTask, slaWorkSchedule, canManageSlaS
   const todayEvents=useMemo(()=>buildTodayEvents(today,all,manualEvents,googleEvents),[today,all,manualEvents,googleEvents]);
   return <>
     <TodayEventsNote key={userId} day={today} userId={userId} events={todayEvents} tasks={tasks} onOpenTask={onOpenTask}/>
-    <div className="mx-auto max-w-7xl space-y-5" hidden={!visible} style={!visible?{display:'none'}:undefined}>
+    <div className="mx-auto max-w-7xl space-y-5" hidden={!calendarVisible} style={!calendarVisible?{display:'none'}:undefined}>
     <header><h1 className="flex items-center gap-2 text-2xl font-bold text-slate-900"><CalendarDays aria-hidden="true" className="h-6 w-6 text-blue-700"/> Calendário de vencimentos</h1><p className="mt-1 text-sm text-slate-600">Parcelas, restituições, datas de pagamento, liquidações e prazos vinculados aos processos. Atualizações nos processos refletem automaticamente aqui; datas não cadastradas não são estimadas.</p></header>
-    <GoogleCalendarConnection year={year} month={month} onEvents={setGoogleEvents} manualEvents={manualEvents} active={visible} today={today}/>
+    <GoogleCalendarConnection year={year} month={month} onEvents={setGoogleEvents} manualEvents={manualEvents} active={calendarVisible} today={today}/>
     <section className="rounded-xl border border-indigo-200 bg-indigo-50/60 p-4 space-y-3">
       <div className="flex flex-wrap items-center justify-between gap-2"><div><h2 className="font-bold text-indigo-950">Expediente para cálculo do SLA</h2><p className="text-xs text-indigo-800">Somente dias e horários configurados contam. Noites, intervalos e dias não trabalhados ficam fora do cronômetro.</p></div>{canManageSlaSchedule&&<button type="button" onClick={()=>setScheduleOpen(v=>!v)} className="rounded-lg border border-indigo-300 bg-white px-3 py-2 text-xs font-bold text-indigo-800">{scheduleOpen?"Fechar configuração":"Configurar expediente"}</button>}</div>
       <p className="text-xs font-semibold text-indigo-900">{scheduleDraft.workingDays.length} dia(s) trabalhado(s) · {scheduleDraft.intervals.map(v=>v.start+"–"+v.end).join(" / ")} · SLA padrão: 48 horas úteis</p>
+      <p className="text-xs font-semibold text-indigo-900">{saturdayAccess!==undefined?'Sábado de expediente confirmado: '+new Date(saturdayAccess).toLocaleString('pt-BR',{timeZone:'America/Araguaina'}):'Sábado excepcional: ativação automática pelo primeiro acesso confirmado.'}</p>
+      {saturdayAccessError&&<p role="alert" className="text-xs text-rose-700">{saturdayAccessError}</p>}
       {scheduleOpen&&canManageSlaSchedule&&<div className="space-y-3 rounded-lg border border-indigo-200 bg-white p-3">
         <div><h3 className="text-xs font-bold text-slate-800 mb-2">Dias trabalhados</h3><div className="flex flex-wrap gap-2">{workDays.map(day=><label key={day.id} className="flex items-center gap-1.5 rounded-lg border px-2.5 py-2 text-xs"><input type="checkbox" checked={scheduleDraft.workingDays.includes(day.id)} onChange={()=>toggleWorkDay(day.id)}/>{day.label}</label>)}</div></div>
         <div><div className="mb-2 flex items-center justify-between"><h3 className="text-xs font-bold text-slate-800">Horários de expediente</h3><button type="button" disabled={scheduleDraft.intervals.length>=4} onClick={addInterval} className="text-[11px] font-bold text-indigo-700 disabled:opacity-40">+ Adicionar período</button></div><div className="grid gap-2 sm:grid-cols-2">{scheduleDraft.intervals.map((v,i)=><div key={i} className="rounded-lg border border-slate-200 p-2"><div className="mb-1 flex items-center justify-between"><p className="text-[11px] font-semibold text-slate-600">{i+1}º período</p><button type="button" disabled={scheduleDraft.intervals.length===1} onClick={()=>removeInterval(i)} className="text-[10px] font-semibold text-rose-600 disabled:opacity-40">Remover</button></div><div className="grid grid-cols-2 gap-2"><label className="text-[10px] text-slate-500">Início<input aria-label={"Início do período "+(i+1)} type="time" value={v.start} onChange={e=>updateInterval(i,"start",e.target.value)} className="mt-1 w-full rounded border p-2 text-sm"/></label><label className="text-[10px] text-slate-500">Fim<input aria-label={"Fim do período "+(i+1)} type="time" value={v.end} onChange={e=>updateInterval(i,"end",e.target.value)} className="mt-1 w-full rounded border p-2 text-sm"/></label></div></div>)}</div><p className="mt-1 text-[10px] text-slate-500">Padrão inicial: segunda a sexta, 08h–12h e 13h–18h.</p></div>

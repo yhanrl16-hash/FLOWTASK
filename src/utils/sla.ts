@@ -1,6 +1,6 @@
 import type { SLAStatus, Stage, ProcessTask } from '../types';
 import {hasApprovalForwardingDateTime,isApprovalSlaStage} from './approvalSlaStart';
-import {addWorkingMs,calculateWorkingMsBetween} from './slaWorkSchedule';
+import {addWorkingMs,calculateWorkingMsBetween,hasExceptionalSaturdayBetween} from './slaWorkSchedule';
 
 export const SLA_HOURS = 48;
 export const SLA_MS = SLA_HOURS * 60 * 60 * 1000; // 172,800,000 ms
@@ -150,8 +150,11 @@ export function calculateSLA(
  * Nas etapas depois da aprovação não existe prazo nem atraso, mas o tempo
  * decorrido permanece disponível em formattedElapsed.
  */
-export function processSlaDeadline(task:Pick<ProcessTask,'currentStageId'|'currentStageDeadlineAt'|'approvalForwardedAt'|'slaPause'>,stages:readonly Stage[]):string{
- if(!isApprovalSlaStage(task.currentStageId,stages))return task.currentStageDeadlineAt;
+export function processSlaDeadline(task:Pick<ProcessTask,'currentStageId'|'currentStageDeadlineAt'|'currentStageStartedAt'|'approvalForwardedAt'|'slaPause'>,stages:readonly Stage[]):string{
+ if(!isApprovalSlaStage(task.currentStageId,stages)){
+  if(task.currentStageStartedAt&&hasExceptionalSaturdayBetween(task.currentStageStartedAt,task.currentStageDeadlineAt))return addWorkingMs(task.currentStageStartedAt,SLA_MS+(task.slaPause?.totalPausedMs||0)).toISOString();
+  return task.currentStageDeadlineAt;
+ }
  if(!hasApprovalForwardingDateTime(task))return '';
  return addWorkingMs(task.approvalForwardedAt!,SLA_MS+(task.slaPause?.totalPausedMs||0)).toISOString();
 }
