@@ -110,6 +110,7 @@ import { formatBRL } from '../utils/processCalculations';
 import {addWorkingMs,calculateWorkingMsBetween} from '../utils/slaWorkSchedule';
 import { exportProcessFullPDF, exportArchiveRemittancePDF } from '../utils/processPdfExport';
 import {downloadProcessDiagnosticLog,downloadProcessTechnicalLog,type ProcessDiagnosticContext} from '../utils/processDiagnosticLog';
+import {ProcessCommentTimeline} from './ProcessCommentTimeline';
 import {appendStageTransitionComment} from '../utils/stageTransitionComment';
 import {distratoIptuSync,synchronizeDistratoToAdministrative} from '../utils/canonicalDistratoAllocation';
 import {collectFormCharges,exportAdministrativeCostsFormPDF} from '../utils/administrativeCostsFormPdf';
@@ -1817,8 +1818,9 @@ export const ProcessDetailModal: React.FC<ProcessDetailModalProps> = ({
             </div>
           )}
 
-          {activeTab === 'comentarios' && (
+          {visibleTab === 'comentarios' && (
             <div className="space-y-4">
+              <ProcessCommentTimeline task={task} now={now} syncState={diagnosticSyncState}/>
               <form onSubmit={handleAddComment} className="bg-white p-4 rounded-xl border border-slate-200 shadow-2xs space-y-3">
                 <span className="text-xs font-bold text-slate-700 flex items-center gap-1.5">
                   <MessageSquare className="w-4 h-4 text-indigo-600" />
