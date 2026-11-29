@@ -84,7 +84,7 @@ function config(env){
  if(env.GOOGLE_CALENDAR_REDIRECT_URI!==BASE+'/callback'||env.GOOGLE_CALENDAR_RETURN_URL!==ORIGIN+'/')throw error(503,'URLs OAuth do Cloudflare não conferem.');
 }
 async function exchange(env,fields){
- const r=await fetch('https://oauth2.googleapis.com/token',{method:'POST',redirect:'error',headers:{'Content-Type':'application/x-www-form-urlencoded'},body:new URLSearchParams({...fields,client_id:env.GOOGLE_CALENDAR_CLIENT_ID,client_secret:env.GOOGLE_CALENDAR_CLIENT_SECRET})});
+ let r;try{r=await fetch('https://oauth2.googleapis.com/token',{method:'POST',redirect:'error',headers:{'Content-Type':'application/x-www-form-urlencoded'},body:new URLSearchParams({...fields,client_id:env.GOOGLE_CALENDAR_CLIENT_ID,client_secret:env.GOOGLE_CALENDAR_CLIENT_SECRET}).toString()});}catch{throw Object.assign(error(502,'Falha de comunicação com o serviço OAuth do Google.'),{oauthReason:'token-network'});}
  let d;try{d=await r.json();}catch{throw Object.assign(error(502,'Resposta inválida do Google OAuth.'),{oauthReason:'token-response-invalid'});}
  if(!r.ok||!d?.access_token){
   const reasons={invalid_client:'token-invalid-client',unauthorized_client:'token-unauthorized-client',invalid_grant:'token-invalid-grant',invalid_request:'token-invalid-request',redirect_uri_mismatch:'token-redirect-mismatch',invalid_scope:'token-invalid-scope',access_denied:'token-access-denied',server_error:'token-google-unavailable',temporarily_unavailable:'token-google-unavailable'};
@@ -135,8 +135,10 @@ async function callback(req,env){
   const row=await env.CALENDAR_DB.prepare('DELETE FROM calendar_states WHERE state_hash=? AND expires_at>? RETURNING uid,verifier').bind(await digest(state),Date.now()).first();
   if(!row)throw error(400,'Estado expirado.');
   step='consent';if(u.searchParams.has('error')||!code||code.length>2048)throw error(400,'Consentimento não concluído.');
+  step='pkce-decrypt';
+  const verifier=await unseal(env,row.uid,row.verifier);
   step='token-exchange';
-  const next=await exchange(env,{grant_type:'authorization_code',code,redirect_uri:env.GOOGLE_CALENDAR_REDIRECT_URI,code_verifier:await unseal(env,row.uid,row.verifier)});
+  const next=await exchange(env,{grant_type:'authorization_code',code,redirect_uri:env.GOOGLE_CALENDAR_REDIRECT_URI,code_verifier:verifier});
   if(!next.refresh_token)throw Object.assign(error(409,'Refresh token ausente.'),{oauthReason:'token-refresh-missing'});
   step='credential-storage';
   await env.CALENDAR_DB.prepare('INSERT INTO calendar_connections(uid,refresh_cipher,access_cipher,expires_at) VALUES(?,?,?,?) ON CONFLICT(uid) DO UPDATE SET refresh_cipher=excluded.refresh_cipher,access_cipher=excluded.access_cipher,expires_at=excluded.expires_at').bind(row.uid,await seal(env,row.uid,next.refresh_token),await seal(env,row.uid,next.access_token),Date.now()+Math.max(60,Number(next.expires_in)||3500)*1000).run();
