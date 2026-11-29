@@ -1,5 +1,5 @@
 # Flow Intelligence — primeira entrega
-Dashboard → Flow Intelligence: fila sugerida, Flow Risk, linha do tempo, indicadores e automações da sessão.
+Navegação: Processos → Fila inteligente; Processos Vencidos → Flow Risk (todos os ativos, inclusive riscos preventivos); detalhe do processo → Comentários → Linha do tempo (expansível, sem seletor global); Dashboard → Analytics avançado e Automações. Visão geral, Relatórios e gráficos, lista normal e histórico técnico de etapas permanecem. As seções reutilizam os dados e diagnóstico de sincronização canônicos; o antigo identificador de sessão `intelligence` abre Analytics avançado.
 - Fonte canônica: ProcessTask, Stage e relógio compartilhado. Não grava processos nem altera Firestore, calendário, regras de aprovação, cálculos ou comentários.
 - Riscos: SLA existente (inclui pausa e expediente), vistoria, prazo prioritário, pendências, etapa sem movimentação, integridade, reconciliação financeira somente leitura e suspeitas de duplicidade.
 - Regras pessoais da sessão (armazenamento existente com validade de 8 horas): condição por categoria/gravidade, sinalizar ou promover na fila. Sem execução remota ou monitoramento quando a central está fechada.

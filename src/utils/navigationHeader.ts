@@ -27,10 +27,13 @@ const settingsLabels:Record<string,string>={
 };
 export function resolveNavigationHeading(
  view:NavView,
- options:{dashboardTab?:'overview'|'reports'|'intelligence';calendarTab?:'calendar'|'notes';simulationTab?:SimulationTab;settingsTab?:string;parameterSection?:ParameterSection}={}
+ options:{dashboardTab?:'overview'|'reports'|'intelligence'|'automation';processTab?:'list'|'queue';overdueTab?:'list'|'risk';calendarTab?:'calendar'|'notes';simulationTab?:SimulationTab;settingsTab?:string;parameterSection?:ParameterSection}={}
 ):NavigationHeading{
  if(view==='dashboard'&&options.dashboardTab==='intelligence')
-  return {section:'Dashboard',title:'Flow Intelligence',description:'Fila inteligente, riscos, histórico, automações e indicadores operacionais.'};
+  return {section:'Dashboard',title:'Analytics avançado',description:'Indicadores históricos de qualidade, retrabalho, aprovação e SLA.'};
+ if(view==='dashboard'&&options.dashboardTab==='automation')return {section:'Dashboard',title:'Automações',description:'Regras pessoais de destaque e sinalização operacional.'};
+ if(view==='all_tasks'&&options.processTab==='queue')return {section:'Processos',parent:'Todos os processos',title:'Fila inteligente',description:'Ordem sugerida de trabalho e previsão de conclusão.'};
+ if(view==='overdue'&&options.overdueTab==='risk')return {section:'Processos',parent:'Processos Vencidos',title:'Flow Risk',description:'Riscos dos processos ativos, inclusive antes do vencimento.'};
  if(view==='dashboard'&&options.dashboardTab==='reports')
   return {section:'Dashboard',title:'Relatórios e gráficos',description:'Indicadores operacionais, gráficos, análises e exportações dos processos.'};
  if(view==='reports')return {section:'Dashboard',title:'Relatórios e gráficos',description:'Indicadores operacionais e relatórios do FLOWTASK.'};

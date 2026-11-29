@@ -7,9 +7,11 @@ import type {SimulationTab} from '../utils/simulationNavigation';
 import {resolveNavigationHeading} from '../utils/navigationHeader';
 import {contextualSettingsForView} from '../utils/contextualSettings';
 
-export function NavigationPageHeader({view,dashboardTab,calendarTab,simulationTab,settingsTab,parameterSection,isAdmin=false,onOpenSettings,onOpenDashboardSettings,onOpenCalendarSettings}:{ 
+export function NavigationPageHeader({view,dashboardTab,processTab,overdueTab,calendarTab,simulationTab,settingsTab,parameterSection,isAdmin=false,onOpenSettings,onOpenDashboardSettings,onOpenCalendarSettings}:{ 
  view:NavView;
- dashboardTab?:'overview'|'reports'|'intelligence';
+ dashboardTab?:'overview'|'reports'|'intelligence'|'automation';
+ processTab?:'list'|'queue';
+ overdueTab?:'list'|'risk';
  calendarTab:'calendar'|'notes';
  simulationTab:SimulationTab;
  settingsTab:string;
@@ -19,7 +21,7 @@ export function NavigationPageHeader({view,dashboardTab,calendarTab,simulationTa
  onOpenDashboardSettings?:()=>void;
  onOpenCalendarSettings?:()=>void;
 }){
- const heading=resolveNavigationHeading(view,{dashboardTab,calendarTab,simulationTab,settingsTab,parameterSection});
+ const heading=resolveNavigationHeading(view,{dashboardTab,processTab,overdueTab,calendarTab,simulationTab,settingsTab,parameterSection});
  const [open,setOpen]=useState(false);
  const calendarSettings=view==='calendar'&&calendarTab==='calendar'&&Boolean(onOpenCalendarSettings);
  const menuRef=useRef<HTMLDivElement>(null);
