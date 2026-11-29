@@ -7,7 +7,7 @@ import type {ParameterSection} from '../components/ConfigurationParametersView';
  */
 export function contextualSettingsForView(
   view:NavView,
-  options:{dashboardTab?:'overview'|'reports';calendarTab?:'calendar'|'notes'}={},
+  options:{dashboardTab?:'overview'|'reports'|'intelligence';calendarTab?:'calendar'|'notes'}={},
 ):readonly ParameterSection[]{
   if(view==='advanced_settings'||view==='accounts'||view==='stage_config'||view==='rules_config')return [];
   if(view==='dashboard')return options.dashboardTab==='reports'
