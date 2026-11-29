@@ -1,7 +1,7 @@
 // Google Calendar OAuth on Workers Free; Firebase Spark identity, D1 encrypted storage.
 const PROJECT='flowtask-81d5f';
 const BASE='https://flowtask-calendar-api.yhanrl16.workers.dev';
-const ORIGIN='https://flowtask241.yhanrl16.workers.dev';
+const ORIGIN='https://flowtask.yhanrl16.workers.dev';
 const encoder = new TextEncoder();
 const decode = value => JSON.parse(new TextDecoder().decode(Uint8Array.from(atob(value.replace(/-/g,'+').replace(/_/g,'/')),c=>c.charCodeAt(0))));
 const hex = data => [...new Uint8Array(data)].map(x=>x.toString(16).padStart(2,'0')).join('');
