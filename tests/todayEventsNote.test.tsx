@@ -1,0 +1,24 @@
+import assert from 'node:assert/strict';
+import {readFileSync} from 'node:fs';
+import React from 'react';
+import {renderToStaticMarkup} from 'react-dom/server';
+import {buildTodayEvents,TodayEventsNote} from '../src/components/TodayEventsNote';
+import type {ProcessTask} from '../src/types';
+
+const day='2026-11-29';
+const task={id:'test',processNumber:'TEST-1',clientName:'Cliente fictício'} as ProcessTask;
+const manual=[{id:'m',title:'Reunião',date:day,time:'09:00',description:'',processId:'test'},{id:'old',title:'Ontem',date:'2026-11-28',time:'',description:'',processId:''}];
+const google=[{id:'g',title:'Google',date:day,time:'10:00',description:'',url:''},{id:'linked',title:'Reunião',date:day,time:'09:00',description:'',url:'',manualId:'m'}];
+const events=buildTodayEvents(day,[{id:'p',task,date:day,label:'Prazo',kind:'prazo'}],manual,google);
+assert.deepEqual(events.map(e=>e.title),['Prazo','Reunião','Google']);
+const render=(entries:typeof events)=>renderToStaticMarkup(<TodayEventsNote day={day} userId="test" events={entries} tasks={[task]} onOpenTask={()=>{}}/>);
+assert.match(render(events),/Eventos de hoje/);
+assert.match(render(events),/Fechar nota de eventos de hoje/);
+assert.match(render(events),/29\/11\/2026/);
+assert.match(render(events),/Abrir processo/);
+assert.equal(render([]),'');
+const app=readFileSync('src/App.tsx','utf8');
+assert.match(app,/<CalendarView tasks=\{tasks\} visible=\{currentView==='calendar'&&calendarTab==='calendar'\}/);
+const calendar=readFileSync('src/components/CalendarView.tsx','utf8');
+assert.ok(calendar.indexOf('<TodayEventsNote')<calendar.indexOf('hidden={!visible}'));
+console.log('Nota global: eventos reais do dia, vínculo, deduplicação e ausência de eventos.');
