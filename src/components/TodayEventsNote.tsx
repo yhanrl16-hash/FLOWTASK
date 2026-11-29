@@ -7,12 +7,16 @@ import type {GoogleCalendarEntry} from './GoogleCalendarConnection';
 
 type ProcessEvent=ReturnType<typeof buildProcessCalendarEvents>[number];
 export type TodayEvent={id:string;title:string;time:string;detail?:string;processId?:string;source:'Processo'|'Manual'|'Google Calendar'};
+export function unlinkedGoogleEvents(manual:PersonalCalendarEvent[],google:GoogleCalendarEntry[]):GoogleCalendarEntry[]{
+ const ids=new Set(manual.map(e=>e.id));
+ return google.filter(e=>!e.manualId||!ids.has(e.manualId));
+}
 export function buildTodayEvents(day:string,processes:ProcessEvent[],manual:PersonalCalendarEvent[],google:GoogleCalendarEntry[]):TodayEvent[]{
  const local=manual.filter(e=>e.date===day);
  const entries:TodayEvent[]=[
   ...processes.filter(e=>e.date===day).map(e=>({id:'process-'+e.id,title:e.label,time:'',detail:e.task.processNumber+' · '+e.task.clientName,processId:e.task.id,source:'Processo' as const})),
   ...local.map(e=>({id:'manual-'+e.id,title:e.title,time:e.time,detail:e.description,processId:e.processId,source:'Manual' as const})),
-  ...google.filter(e=>e.date===day&&!local.some(m=>m.id===e.manualId)).map(e=>({id:'google-'+e.id,title:e.title,time:e.time,detail:e.description,source:'Google Calendar' as const})),
+  ...unlinkedGoogleEvents(manual,google).filter(e=>e.date===day).map(e=>({id:'google-'+e.id,title:e.title,time:e.time,detail:e.description,source:'Google Calendar' as const})),
  ];
  return [...new Map(entries.map(e=>[e.id,e])).values()].sort((a,b)=>a.time.localeCompare(b.time)||a.title.localeCompare(b.title,'pt-BR'));
 }
