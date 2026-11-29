@@ -85,8 +85,12 @@ function config(env){
 }
 async function exchange(env,fields){
  const r=await fetch('https://oauth2.googleapis.com/token',{method:'POST',redirect:'error',headers:{'Content-Type':'application/x-www-form-urlencoded'},body:new URLSearchParams({...fields,client_id:env.GOOGLE_CALENDAR_CLIENT_ID,client_secret:env.GOOGLE_CALENDAR_CLIENT_SECRET})});
- const d=await r.json();
- if(!r.ok||!d.access_token)throw error(409,d.error==='invalid_grant'?'Autorização expirada ou revogada. Reconecte o Google Calendar.':'O Google recusou a autorização. Confira o cliente OAuth.');
+ let d;try{d=await r.json();}catch{throw Object.assign(error(502,'Resposta inválida do Google OAuth.'),{oauthReason:'token-response-invalid'});}
+ if(!r.ok||!d?.access_token){
+  const reasons={invalid_client:'token-invalid-client',unauthorized_client:'token-unauthorized-client',invalid_grant:'token-invalid-grant',invalid_request:'token-invalid-request',redirect_uri_mismatch:'token-redirect-mismatch',invalid_scope:'token-invalid-scope',access_denied:'token-access-denied',server_error:'token-google-unavailable',temporarily_unavailable:'token-google-unavailable'};
+  const reason=typeof d?.error==='string'&&Object.hasOwn(reasons,d.error)?reasons[d.error]:'token-rejected';
+  throw Object.assign(error(409,reason==='token-invalid-grant'?'Autorização expirada ou revogada. Reconecte o Google Calendar.':'O Google recusou a autorização. Confira o cliente OAuth.'),{oauthReason:reason});
+ }
  return d;
 }
 async function api(req,env,path){
@@ -133,11 +137,11 @@ async function callback(req,env){
   step='consent';if(u.searchParams.has('error')||!code||code.length>2048)throw error(400,'Consentimento não concluído.');
   step='token-exchange';
   const next=await exchange(env,{grant_type:'authorization_code',code,redirect_uri:env.GOOGLE_CALENDAR_REDIRECT_URI,code_verifier:await unseal(env,row.uid,row.verifier)});
-  if(!next.refresh_token)throw error(409,'Refresh token ausente.');
+  if(!next.refresh_token)throw Object.assign(error(409,'Refresh token ausente.'),{oauthReason:'token-refresh-missing'});
   step='credential-storage';
   await env.CALENDAR_DB.prepare('INSERT INTO calendar_connections(uid,refresh_cipher,access_cipher,expires_at) VALUES(?,?,?,?) ON CONFLICT(uid) DO UPDATE SET refresh_cipher=excluded.refresh_cipher,access_cipher=excluded.access_cipher,expires_at=excluded.expires_at').bind(row.uid,await seal(env,row.uid,next.refresh_token),await seal(env,row.uid,next.access_token),Date.now()+Math.max(60,Number(next.expires_in)||3500)*1000).run();
   home.searchParams.set('calendar','connected');
- }catch{home.searchParams.set('calendar','error');home.searchParams.set('calendar_reason',step);}
+ }catch(e){const reason=step==='token-exchange'&&e?.oauthReason?e.oauthReason:step;console.warn('calendar_oauth_callback_failed',{reason});home.searchParams.set('calendar','error');home.searchParams.set('calendar_reason',reason);}
  return new Response(null,{status:303,headers:{Location:home.toString(),'Cache-Control':'no-store','Referrer-Policy':'no-referrer'}});
 }
 export default {async fetch(req,env){
