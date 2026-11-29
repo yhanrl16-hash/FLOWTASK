@@ -26,3 +26,12 @@ assert.ok(!view.includes('eventColors[event.id]'));
 assert.ok(connection.includes('calendarReadSources(id,list)'));
 assert.ok(connection.includes('Promise.allSettled(sources.slice(1).map(load))'));
 console.log('Holiday calendars and common category palette verified.');
+
+const css=readFileSync('src/index.css','utf8');
+assert.ok(view.includes("'--ft-calendar-day-fill':bands.length"));
+assert.ok(view.includes('ft-calendar-category-strip'));
+assert.ok(view.includes('ft-calendar-category-band'));
+assert.ok(view.includes('ft-calendar-holiday-label'));
+assert.ok(css.includes('background-image: var(--ft-calendar-day-fill, none) !important'));
+assert.ok(css.includes('background: var(--ft-calendar-category-color) !important'));
+assert.ok(css.includes('border-left: 5px solid var(--ft-calendar-category-color) !important'));
