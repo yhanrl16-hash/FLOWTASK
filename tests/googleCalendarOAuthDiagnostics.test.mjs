@@ -29,4 +29,6 @@ assert.ok(!JSON.stringify(logs).includes('test-uid'));
 assert.match(ui,/catch\(e\)\{setError\(calendarError\(e\)\);setBusy\(false\);\}/);
 assert.match(ui,/setConnected\(false\);setError\(calendarError\(e\)\);/);
 assert.match(source,/const statusOptions=\{timeoutSeconds:30\}/);
+assert.match(ui,/flowtask-calendar-api/);
+assert.doesNotMatch(ui,/httpsCallable|getFunctions/);
 console.log('Calendar OAuth: configuração, IAM, erros sanitizados e diagnóstico de restauração.');

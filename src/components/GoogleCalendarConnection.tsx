@@ -1,28 +1,26 @@
 import {ContextualSettingsDrawer} from './ContextualSettingsDrawer';
 import React,{useCallback,useEffect,useRef,useState} from 'react';
-import {getFunctions,httpsCallable} from 'firebase/functions';
 import {onAuthStateChanged} from 'firebase/auth';
 import {auth} from '../services/googleAuth';
 import type {PersonalCalendarEvent} from './CalendarView';
 
 export type GoogleCalendarEntry={id:string;date:string;time:string;title:string;description:string;url:string;manualId?:string};
-const functions=getFunctions(auth.app);
-const oauthStart=httpsCallable<Record<string,never>,{url:string}>(functions,'calendarOAuthStart');
-const oauthStatus=httpsCallable<Record<string,never>,{connected:boolean}>(functions,'calendarOAuthStatus');
-const oauthToken=httpsCallable<Record<string,never>,{accessToken:string}>(functions,'calendarOAuthToken');
-const oauthDisconnect=httpsCallable<Record<string,never>,{connected:boolean}>(functions,'calendarOAuthDisconnect');
-const calendarApi='https://www.googleapis.com/calendar/v3';
-function calendarError(e:unknown):string{
- const error=e as {code?:string;message?:string;details?:unknown};
- const code=String(error?.code||'');
- if(code.includes('not-found'))return 'A função de conexão do Google Calendar não está publicada no Firebase. Publique as Cloud Functions.';
- if(code.includes('unauthenticated'))return 'Sua sessão do FLOWTASK expirou. Entre novamente e tente conectar.';
- if(code.includes('permission-denied'))return 'Sua conta não possui permissão ativa para esta integração.';
- if(code.includes('failed-precondition'))return error.message||'Credenciais OAuth do Google Calendar não configuradas ou autorização revogada.';
- if(code.includes('unavailable')||code.includes('deadline-exceeded'))return 'O Firebase está indisponível ou demorou a responder. Verifique a implantação e tente novamente.';
- if(code.includes('internal')||/internal\s*\[0\]/i.test(String(error?.message||'')))return /^Falha interna no Google Calendar \(calendarOAuth(?:Start|Status|Token|Disconnect) \/ [a-z-]+\)\./.test(String(error?.message||''))?String(error.message):'Erro interno da função Firebase. Confira a publicação de calendarOAuthStart/calendarOAuthStatus, os secrets e as permissões IAM no Firebase.';
- return error?.message||'Falha na conexão com o Google Calendar. Confira os logs do Firebase.';
+const workerBase='https://flowtask-calendar-api.yhanrl16.workers.dev';
+async function workerCall<T>(path:string):Promise<{data:T}>{
+ const user=auth.currentUser;if(!user)throw Error('Entre novamente no FLOWTASK.');
+ const token=await user.getIdToken();
+ let response:Response;
+ try{response=await fetch(workerBase+'/api/'+path,{method:'POST',headers:{Authorization:'Bearer '+token,'Content-Type':'application/json'},body:'{}'});}catch{throw Error('Worker Google Calendar indisponível. Confira a publicação no Cloudflare.');}
+ const data=await response.json().catch(()=>null);
+ if(!response.ok||!data)throw Error(data?.message||'Worker Google Calendar retornou HTTP '+response.status+'.');
+ return {data:data as T};
 }
+const oauthStart=(_:Record<string,never>)=>workerCall<{url:string}>('connect');
+const oauthStatus=(_:Record<string,never>)=>workerCall<{connected:boolean}>('status');
+const oauthToken=(_:Record<string,never>)=>workerCall<{accessToken:string}>('token');
+const oauthDisconnect=(_:Record<string,never>)=>workerCall<{connected:boolean}>('disconnect');
+const calendarApi='https://www.googleapis.com/calendar/v3';
+function calendarError(e:unknown):string{return e instanceof Error?e.message:'Falha no Google Calendar. Verifique o Worker no Cloudflare.';}
 async function googleGet(path:string,token:string){
  const response=await fetch(calendarApi+path,{headers:{Authorization:'Bearer '+token}});
  if(!response.ok){if(response.status===401)throw Error('Autorização expirada. Conecte novamente.');throw Error('Google Calendar retornou erro HTTP '+response.status+'. Verifique a permissão da API.');}
@@ -145,7 +143,7 @@ export function GoogleCalendarConnection({year,month,onEvents,manualEvents,activ
   if(status==='connected'||status==='error'){
    if(status==='error'){
     const reason=params.get('calendar_reason');
-    const reasons:Record<string,string>={'configuration':'Confira as credenciais e URLs OAuth no Firebase.','oauth-state':'A tentativa expirou ou não foi confirmada. Inicie novamente.','consent':'A autorização no Google não foi concluída.','authorization':'Confira a sessão e a permissão ativa no FLOWTASK.','token-exchange':'O Google não confirmou a autorização. Confira o cliente OAuth e o consentimento.','credential-storage':'Não foi possível guardar a autorização no Firebase. Verifique os secrets e IAM.'};
+    const reasons:Record<string,string>={'configuration':'Confira as credenciais e URLs OAuth no Cloudflare.','oauth-state':'A tentativa expirou ou não foi confirmada. Inicie novamente.','consent':'A autorização no Google não foi concluída.','authorization':'Confira a sessão e a permissão ativa no FLOWTASK.','token-exchange':'O Google não confirmou a autorização. Confira o cliente OAuth e o consentimento.','credential-storage':'Não foi possível guardar a autorização no Cloudflare. Verifique os secrets e D1.'};
     setError('Google Calendar: '+(reason&&Object.hasOwn(reasons,reason)?reasons[reason]:'autorização não concluída. Consulte os logs da função.'));
    }
    params.delete('calendar');params.delete('calendar_reason');
@@ -228,7 +226,7 @@ export function GoogleCalendarConnection({year,month,onEvents,manualEvents,activ
   {connected&&<div className="mt-3 space-y-2 rounded-lg border border-slate-200 p-3"><p className="text-xs font-semibold text-slate-800">Enviar eventos manuais do FLOWTASK ao Google</p><p className="text-xs text-slate-600">Só eventos manuais do FLOWTASK são enviados. Prazos e pagamentos não são publicados automaticamente. Exclusões no FLOWTASK não excluem eventos no Google.</p><label className="flex items-center gap-2 text-xs font-semibold text-slate-700"><input type="checkbox" checked={automatic} onChange={e=>updateAutomatic(e.target.checked)}/>Sincronização automática nesta sessão (até 5 minutos)</label><button type="button" disabled={busy||!manualEvents.length} onClick={()=>void syncToGoogle()} className="rounded-lg bg-emerald-700 px-3 py-2 text-xs font-semibold text-white disabled:opacity-50">Enviar / atualizar eventos manuais</button>{syncMessage&&<p role="status" className="text-xs text-emerald-800">{syncMessage}</p>}</div>}
   {checking&&<p role="status" className="mt-2 text-xs text-slate-600">Restaurando conexão do Google Calendar...</p>}
   {error&&<p role="alert" className="mt-2 text-xs font-semibold text-rose-700">{error}</p>}
-  <p className="mt-2 text-xs text-slate-500">A conexão é restaurada pelo Firebase após recarregar. O token de longa duração permanece criptografado no servidor. A sincronização automática funciona com o FLOWTASK aberto.</p>
+  <p className="mt-2 text-xs text-slate-500">A conexão é restaurada pelo Cloudflare após recarregar. O token de longa duração permanece criptografado no servidor. A sincronização automática funciona com o FLOWTASK aberto.</p>
  </section>;
  return onCloseSettings?<ContextualSettingsDrawer title="Configurações do Calendário" onClose={onCloseSettings}><div className="space-y-4">{panel}{children}</div></ContextualSettingsDrawer>:panel;
 }

@@ -1,0 +1,6 @@
+name = "flowtask-calendar-api"
+main = "src/index.js"
+compatibility_date = "2026-10-24"
+workers_dev = true
+keep_vars = true
+# Binding CALENDAR_DB: configure o UUID real do D1 antes do deploy.
