@@ -3009,3 +3009,9 @@ tr.ft-revenue-responsibility-row > th[scope="row"] {
 
 
 
+
+/* Calendar source cards deliberately retain their light surfaces under the glass theme. */
+.flowtask-app main .ft-calendar-source-card :is(h3,.text-slate-900,.text-slate-700,.text-slate-600){color:#1e293b !important;}
+.flowtask-app main .ft-calendar-source-card a.text-blue-700{color:#1d4ed8 !important;}
+.flowtask-app main .ft-calendar-google-card .text-emerald-800{color:#065f46 !important;}
+.flowtask-app main .ft-calendar-manual-card .text-cyan-800{color:#155e75 !important;}

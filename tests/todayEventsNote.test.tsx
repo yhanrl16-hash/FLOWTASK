@@ -2,13 +2,17 @@ import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import React from 'react';
 import {renderToStaticMarkup} from 'react-dom/server';
-import {buildTodayEvents,TodayEventsNote} from '../src/components/TodayEventsNote';
+import {buildTodayEvents,TodayEventsNote,unlinkedGoogleEvents} from '../src/components/TodayEventsNote';
 import type {ProcessTask} from '../src/types';
 
 const day='2026-11-29';
 const task={id:'test',processNumber:'TEST-1',clientName:'Cliente fictício'} as ProcessTask;
 const manual=[{id:'m',title:'Reunião',date:day,time:'09:00',description:'',processId:'test'},{id:'old',title:'Ontem',date:'2026-11-28',time:'',description:'',processId:''}];
 const google=[{id:'g',title:'Google',date:day,time:'10:00',description:'',url:''},{id:'linked',title:'Reunião',date:day,time:'09:00',description:'',url:'',manualId:'m'}];
+assert.deepEqual(unlinkedGoogleEvents(manual,google).map(e=>e.id),['g']);
+assert.equal(unlinkedGoogleEvents([],google).length,2);
+assert.equal(unlinkedGoogleEvents(manual,[{...google[1],manualId:undefined}]).length,1); // identical text alone is not a link
+assert.deepEqual(unlinkedGoogleEvents(manual,[{...google[1],date:'2026-12-01'}]),[]); // local record is authoritative while linked
 const events=buildTodayEvents(day,[{id:'p',task,date:day,label:'Prazo',kind:'prazo'}],manual,google);
 assert.deepEqual(events.map(e=>e.title),['Prazo','Reunião','Google']);
 const render=(entries:typeof events)=>renderToStaticMarkup(<TodayEventsNote day={day} userId="test" events={entries} tasks={[task]} onOpenTask={()=>{}}/>);
@@ -28,3 +32,7 @@ console.log('Nota global: eventos reais do dia, vínculo, deduplicação e ausê
 
 assert.match(calendar,/settingsOpen=\{settingsOpen\}/);
 assert.ok(calendar.indexOf('<GoogleCalendarConnection')<calendar.indexOf('hidden={!calendarVisible}'));
+
+assert.match(calendar,/kind==='todos'\?unlinkedGoogleEvents\(manualEvents,googleEvents\):googleEvents/);
+assert.match(calendar,/Sincronizado com Google Calendar/);
+assert.match(readFileSync('src/index.css','utf8'),/\.ft-calendar-source-card[^\n]+color:#1e293b !important/);
