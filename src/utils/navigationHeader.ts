@@ -27,8 +27,10 @@ const settingsLabels:Record<string,string>={
 };
 export function resolveNavigationHeading(
  view:NavView,
- options:{dashboardTab?:'overview'|'reports';calendarTab?:'calendar'|'notes';simulationTab?:SimulationTab;settingsTab?:string;parameterSection?:ParameterSection}={}
+ options:{dashboardTab?:'overview'|'reports'|'intelligence';calendarTab?:'calendar'|'notes';simulationTab?:SimulationTab;settingsTab?:string;parameterSection?:ParameterSection}={}
 ):NavigationHeading{
+ if(view==='dashboard'&&options.dashboardTab==='intelligence')
+  return {section:'Dashboard',title:'Flow Intelligence',description:'Fila inteligente, riscos, histórico, automações e indicadores operacionais.'};
  if(view==='dashboard'&&options.dashboardTab==='reports')
   return {section:'Dashboard',title:'Relatórios e gráficos',description:'Indicadores operacionais, gráficos, análises e exportações dos processos.'};
  if(view==='reports')return {section:'Dashboard',title:'Relatórios e gráficos',description:'Indicadores operacionais e relatórios do FLOWTASK.'};
