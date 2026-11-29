@@ -116,8 +116,10 @@ export function App() {
   const [layoutColors,setLayoutColors] = useState<LayoutColors>(loadLayoutColors);
   const [slaWorkSchedule,setSlaWorkSchedule]=useState<SlaWorkSchedule>({workingDays:[1,2,3,4,5],intervals:[{start:'08:00',end:'12:00'},{start:'13:00',end:'18:00'}]});
   const [slaScheduleReady,setSlaScheduleReady]=useState(false);
+  const [flowScheduleRetry,setFlowScheduleRetry]=useState(0);
+  const [saturdayAccessReady,setSaturdayAccessReady]=useState(false);
   const [slaScheduleError,setSlaScheduleError]=useState('');
-  useEffect(()=>watchSlaWorkSchedule(value=>{setSlaWorkSchedule(value);setSlaScheduleReady(true);setSlaScheduleError('');},error=>{setSlaScheduleError(error.message);setSlaScheduleReady(false);}),[]);
+  useEffect(()=>watchSlaWorkSchedule(value=>{setSlaWorkSchedule(value);setSlaScheduleReady(true);setSlaScheduleError('');},error=>{setSlaScheduleError(error.message);setSlaScheduleReady(false);}),[flowScheduleRetry]);
   const handleSaveSlaSchedule=async(value:SlaWorkSchedule)=>{await saveSlaWorkSchedule(value,currentUser.id);setSlaWorkSchedule(value);};
   const updateLayoutColors = (colors: LayoutColors) => {setLayoutColors(colors);try{localStorage.setItem(LAYOUT_COLORS_KEY,JSON.stringify(colors));}catch{/* Mantém o tema nesta sessão. */}};
   const access=useAccess();
@@ -186,7 +188,8 @@ export function App() {
   useEffect(()=>{
     let active=true,registeredDay:string|null=null,posting=false;
     setSlaSaturdayAccesses([]);
-    const stop=watchSlaSaturdayAccesses(()=>{if(active){setSaturdayAccessRevision(v=>v+1);setSaturdayAccessError('');}},error=>{if(active)setSaturdayAccessError('Expediente excepcional não confirmado: '+error.message);});
+    setSaturdayAccessReady(false);
+    const stop=watchSlaSaturdayAccesses(()=>{if(active){setSaturdayAccessRevision(v=>v+1);setSaturdayAccessReady(true);setSaturdayAccessError('');}},error=>{if(active){setSaturdayAccessReady(false);setSaturdayAccessError('Expediente excepcional não confirmado: '+error.message);}});
     const register=async()=>{
       if(!active||posting||!navigator.onLine||document.visibilityState!=='visible'||auth.currentUser?.uid!==currentUser.id)return;
       const now=new Date(),day=saturdayAccessKey(now);
@@ -200,7 +203,7 @@ export function App() {
     check();const timer=window.setInterval(check,60_000);
     window.addEventListener('online',check);document.addEventListener('visibilitychange',check);
     return()=>{active=false;stop();window.clearInterval(timer);window.removeEventListener('online',check);document.removeEventListener('visibilitychange',check);};
-  },[currentUser.id]);
+  },[currentUser.id,flowScheduleRetry]);
   const assignedByCategory=Object.fromEntries(PROCESS_ASSIGNEE_CATEGORIES.flatMap(category=>{
     const target=assigneeRulesReady?selectConfiguredAssignee(category,assigneeRules,users):null;
     return target?[[category,{name:target.name,department:target.department}]]:[];
@@ -1886,7 +1889,7 @@ export function App() {
                 />
               </div>
 
-              {dashboardTab==='intelligence'&&<div role="tabpanel" id="dashboard-panel-intelligence" aria-labelledby="dashboard-tab-intelligence"><FlowIntelligenceView uid={currentUser.id} tasks={tasks} stages={stages} now={now} ready={sharedReady&&sharedStagesReady&&slaScheduleReady&&!sharedError&&!sharedStagesError&&!slaScheduleError&&!saturdayAccessError&&processSyncPending===0} onOpenTask={task=>setSelectedTask(task)}/></div>}
+              {dashboardTab==='intelligence'&&<div role="tabpanel" id="dashboard-panel-intelligence" aria-labelledby="dashboard-tab-intelligence"><FlowIntelligenceView uid={currentUser.id} tasks={tasks} stages={stages} now={now} sync={{processesReady:sharedReady,processError:sharedError,stagesReady:sharedStagesReady,stageError:sharedStagesError,pendingWrites:processSyncPending,scheduleReady:slaScheduleReady,scheduleError:slaScheduleError,saturdayReady:saturdayAccessReady,saturdayError:saturdayAccessError}} onRetryClock={()=>{setSlaScheduleReady(false);setSaturdayAccessReady(false);setSlaScheduleError('');setSaturdayAccessError('');setFlowScheduleRetry(v=>v+1);}} onOpenTask={task=>setSelectedTask(task)}/></div>}
               {reportsVisited&&<div role="tabpanel" id="dashboard-panel-reports" aria-labelledby="dashboard-tab-reports" hidden={dashboardTab!=='reports'}>
                 <ReportsView tasks={tasks} stages={stages} users={users} now={now} onOpenTask={task=>setSelectedTask(tasks.find(item=>item.id===task.id)||task)}/>
               </div>}
