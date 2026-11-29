@@ -36,3 +36,11 @@ assert.ok(calendar.indexOf('<GoogleCalendarConnection')<calendar.indexOf('hidden
 assert.match(calendar,/kind==='todos'\?unlinkedGoogleEvents\(manualEvents,googleEvents\):googleEvents/);
 assert.match(calendar,/Sincronizado com Google Calendar/);
 assert.match(readFileSync('src/index.css','utf8'),/\.ft-calendar-source-card[^\n]+color:#1e293b !important/);
+
+// The Calendar refresh action lives in the page toolbar even when settings are closed.
+const googleConnection=readFileSync('src/components/GoogleCalendarConnection.tsx','utf8');
+assert.match(calendar,/refreshTarget=\{googleRefreshTarget\}/);
+assert.match(calendar,/<div ref=\{setGoogleRefreshTarget\}/);
+assert.match(googleConnection,/if\(!settingsOpen\)return refreshControl;/);
+assert.match(googleConnection,/active&&connected&&refreshTarget\?createPortal/);
+assert.doesNotMatch(googleConnection.slice(googleConnection.indexOf('const panel=')),/onClick=\{\(\)=>void refresh\(/);
