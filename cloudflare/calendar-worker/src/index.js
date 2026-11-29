@@ -84,7 +84,8 @@ function config(env){
  if(env.GOOGLE_CALENDAR_REDIRECT_URI!==BASE+'/callback'||env.GOOGLE_CALENDAR_RETURN_URL!==ORIGIN+'/')throw error(503,'URLs OAuth do Cloudflare não conferem.');
 }
 async function exchange(env,fields){
- let r;try{r=await fetch('https://oauth2.googleapis.com/token',{method:'POST',redirect:'error',headers:{'Content-Type':'application/x-www-form-urlencoded'},body:new URLSearchParams({...fields,client_id:env.GOOGLE_CALENDAR_CLIENT_ID,client_secret:env.GOOGLE_CALENDAR_CLIENT_SECRET}).toString()});}catch{throw Object.assign(error(502,'Falha de comunicação com o serviço OAuth do Google.'),{oauthReason:'token-network'});}
+ let r;try{r=await fetch('https://oauth2.googleapis.com/token',{method:'POST',redirect:'manual',headers:{'Content-Type':'application/x-www-form-urlencoded'},body:new URLSearchParams({...fields,client_id:env.GOOGLE_CALENDAR_CLIENT_ID,client_secret:env.GOOGLE_CALENDAR_CLIENT_SECRET}).toString()});}catch{throw Object.assign(error(502,'Falha de comunicação com o serviço OAuth do Google.'),{oauthReason:'token-network'});}
+ if(r.status>=300&&r.status<400)throw Object.assign(error(502,'Redirecionamento inesperado do servidor OAuth do Google.'),{oauthReason:'token-rejected'});
  let d;try{d=await r.json();}catch{throw Object.assign(error(502,'Resposta inválida do Google OAuth.'),{oauthReason:'token-response-invalid'});}
  if(!r.ok||!d?.access_token){
   const reasons={invalid_client:'token-invalid-client',unauthorized_client:'token-unauthorized-client',invalid_grant:'token-invalid-grant',invalid_request:'token-invalid-request',redirect_uri_mismatch:'token-redirect-mismatch',invalid_scope:'token-invalid-scope',access_denied:'token-access-denied',server_error:'token-google-unavailable',temporarily_unavailable:'token-google-unavailable'};
