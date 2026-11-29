@@ -1,13 +1,13 @@
 import React,{useMemo,useState} from 'react';
 import {flowAvailability,flowSyncChecks,type FlowSyncState} from '../utils/flowAvailability';
 import type {ProcessTask,Stage} from '../types';
-import {buildFlowIntelligence,buildFlowTimeline,buildAdvancedFlowAnalytics,RISK_LABELS,type RiskKind,type RiskLevel} from '../utils/flowIntelligence';
+import {buildFlowIntelligence,buildAdvancedFlowAnalytics,RISK_LABELS,type RiskKind,type RiskLevel} from '../utils/flowIntelligence';
 import {formatReportElapsed} from '../utils/reportOperationalMetrics';
 import {useSessionDraftState} from '../hooks/useSessionDraftState';
 
-type Tab='queue'|'risk'|'timeline'|'analytics'|'rules';
+export type FlowIntelligenceSection='queue'|'risk'|'analytics'|'rules';
 type Rule={id:string;kind:RiskKind;min:RiskLevel;action:'alert'|'queue';enabled:boolean};
-const tabs:readonly [Tab,string][]=[['queue','Fila inteligente'],['risk','Flow Risk'],['timeline','Linha do tempo'],['analytics','Analytics avançado'],['rules','Automações']];
+const sectionLabels:Record<FlowIntelligenceSection,string>={queue:'Fila inteligente',risk:'Flow Risk',analytics:'Analytics avançado',rules:'Automações'};
 const rank:Record<RiskLevel,number>={critical:3,high:2,moderate:1};
 const severity:Record<RiskLevel,string>={critical:'Crítico',high:'Alto',moderate:'Moderado'};
 const priority={urgente:'Urgente',alta:'Alta',normal:'Normal',baixa:'Baixa'};
@@ -19,11 +19,10 @@ const button='rounded-lg border border-slate-300 px-3 py-2 text-sm font-semibold
 function Metric({label,value,detail}:{label:string;value:React.ReactNode;detail:string}){
  return <div className={panel}><div className="text-xs font-semibold text-slate-600">{label}</div><div className="mt-2 text-xl font-bold tabular-nums">{value}</div><p className="mt-1 text-xs text-slate-600">{detail}</p></div>;
 }
-export function FlowIntelligenceView({tasks,stages,now,uid,sync,onRetryClock,onOpenTask}:{tasks:ProcessTask[];stages:Stage[];now:Date;uid:string;sync:FlowSyncState;onRetryClock:()=>void;onOpenTask:(task:ProcessTask)=>void}){
- const [tab,setTab]=useState<Tab>('queue');
+export function FlowIntelligenceView({tasks,stages,now,uid,sync,onRetryClock,onOpenTask,section}:{tasks:ProcessTask[];stages:Stage[];now:Date;uid:string;section:FlowIntelligenceSection;sync:FlowSyncState;onRetryClock:()=>void;onOpenTask:(task:ProcessTask)=>void}){
+ const tab=section;
  const [kind,setKind]=useState<RiskKind|'all'>('all');
  const [query,setQuery]=useState('');
- const [selected,setSelected]=useState('');
  const [ruleKind,setRuleKind]=useState<RiskKind>('sla');
  const [ruleLevel,setRuleLevel]=useState<RiskLevel>('high');
  const [ruleAction,setRuleAction]=useState<Rule['action']>('alert');
@@ -37,14 +36,13 @@ export function FlowIntelligenceView({tasks,stages,now,uid,sync,onRetryClock,onO
  const minute=Math.floor(now.getTime()/60000)*60000;
  const model=useMemo(()=>ready?buildFlowIntelligence(tasks,stages,new Date(minute),[24,48,72,96].includes(stalledHours)?stalledHours:48,clockReady):null,[tasks,stages,minute,ready,stalledHours,clockReady]);
  const analytics=useMemo(()=>ready&&tab==='analytics'?buildAdvancedFlowAnalytics(tasks,stages,new Date(minute),clockReady):null,[tasks,stages,minute,ready,tab,clockReady]);
- if(!ready||!model)return <section className="space-y-4" aria-label="Flow Intelligence"><header className={panel}><h2 className="text-xl font-bold">Flow Intelligence</h2></header>{syncPanel}</section>;
+ if(!ready||!model)return <section className="space-y-4" aria-label={sectionLabels[section]}><header className={panel}><h2 className="text-xl font-bold">{sectionLabels[section]}</h2></header>{syncPanel}</section>;
  const byId=new Map(tasks.map(t=>[t.id,t]));
  const matches=(task:ProcessTask)=>!query.trim()||[task.processNumber,task.clientName,task.enterprise,task.currentAssignee].some(v=>v?.toLocaleLowerCase('pt-BR').includes(query.trim().toLocaleLowerCase('pt-BR')));
  const automated=model.risks.flatMap(r=>rules.filter(rule=>rule.enabled&&rule.kind===r.kind&&rank[r.level]>=rank[rule.min]).map(rule=>({risk:r,rule})));
  const promoted=new Set(automated.filter(a=>a.rule.action==='queue').map(a=>a.risk.taskId));
  const alerted=new Set(automated.map(a=>a.risk.taskId));
  const queue=[...model.queue].sort((a,b)=>Number(promoted.has(b.task.id))-Number(promoted.has(a.task.id)));
- const selectedTask=byId.get(selected);
  const open=(id:string)=>{const task=byId.get(id);if(task)onOpenTask(task);};
  const visibleRisk=model.risks.filter(r=>(kind==='all'||kind===r.kind)&&(!onlyAutomated||alerted.has(r.taskId))&&byId.has(r.taskId)&&matches(byId.get(r.taskId)!));
  const displayQueue=queue.filter(row=>matches(row.task)&&(!onlyAutomated||alerted.has(row.task.id)));
@@ -52,18 +50,16 @@ export function FlowIntelligenceView({tasks,stages,now,uid,sync,onRetryClock,onO
   if(rules.some(r=>r.kind===ruleKind&&r.min===ruleLevel&&r.action===ruleAction))return;
   setRules([...rules,{id:crypto.randomUUID(),kind:ruleKind,min:ruleLevel,action:ruleAction,enabled:true}]);
  };
- return <section className="space-y-4" aria-label="Flow Intelligence">
-  <header className={panel}><h2 className="text-xl font-bold">Flow Intelligence</h2><p className="mt-1 text-sm text-slate-600">Auditoria operacional somente leitura, com regras compartilhadas do sistema e atualização por minuto enquanto esta central estiver aberta. Nenhum processo é alterado.</p></header>
+ return <section className="space-y-4" aria-label={sectionLabels[section]}>
+  <header className={panel}><h2 className="text-xl font-bold">{sectionLabels[section]}</h2><p className="mt-1 text-sm text-slate-600">Auditoria operacional somente leitura, com regras compartilhadas do sistema e atualização por minuto enquanto esta central estiver aberta. Nenhum processo é alterado.</p></header>
   {syncPanel}
-  <nav className="flex flex-wrap gap-2" aria-label="Ferramentas de inteligência">{tabs.map(([id,label])=><button key={id} type="button" aria-current={tab===id?'page':undefined} className={tab===id?'rounded-lg bg-indigo-700 px-3 py-2 text-sm font-bold text-white':button} onClick={()=>setTab(id)}>{label}</button>)}</nav>
   <div className="grid gap-3 sm:grid-cols-3"><Metric label="Processos em andamento" value={model.queue.length} detail="Exclui encerrados e arquivados"/><Metric label={clockReady?"Processos com risco crítico":"Riscos críticos identificados (parcial)"} value={new Set(model.risks.filter(r=>r.level==='critical').map(r=>r.taskId)).size} detail={clockReady?"Processos únicos, não alertas":"Sem aferição de SLA atual"}/><Metric label="Automações com correspondência" value={alerted.size} detail="Processos que atendem às regras da sessão"/></div>
-  {(tab==='queue'||tab==='risk'||tab==='timeline')&&<label className="block text-sm font-semibold">Pesquisar processo <input className={'mt-1 block w-full '+field} value={query} onChange={e=>setQuery(e.target.value)} placeholder="Número, titular, obra ou responsável"/></label>}
+  {(tab==='queue'||tab==='risk')&&<label className="block text-sm font-semibold">Pesquisar processo <input className={'mt-1 block w-full '+field} value={query} onChange={e=>setQuery(e.target.value)} placeholder="Número, titular, obra ou responsável"/></label>}
   {(tab==='queue'||tab==='risk')&&<label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={onlyAutomated} onChange={e=>setOnlyAutomated(e.target.checked)}/>Somente processos correspondentes a automações</label>}
   {tab==='queue'&&<div className={panel}><h3 className="font-bold">Ordem sugerida de trabalho{!clockReady?' (sem SLA atual)':''}</h3><p className="text-xs text-slate-600">Risco, prioridade oficial e regras de destaque. Previsão pela mediana do tempo corrido entre abertura e conclusão registrada da mesma categoria, mínimo de cinco casos.</p>
    <div className="mt-3 divide-y divide-slate-200">{displayQueue.map(row=><div key={row.task.id} className="flex flex-wrap items-center justify-between gap-2 py-3"><div className="min-w-0"><strong>{row.task.processNumber} · {row.task.clientName}</strong><p className="text-xs text-slate-600">{row.task.currentAssignee||'Responsável não informado'} · {priority[row.priority.level]} · {row.risks.length} risco(s){promoted.has(row.task.id)?' · Destaque automático':''}</p><p className="text-xs text-slate-600">{row.projected===null?'Previsão indisponível':row.projected<now.getTime()?'Acima da duração histórica mediana':'Estimativa: '+date(row.projected)} · {row.samples} caso(s) históricos</p></div><button type="button" className={button} onClick={()=>open(row.task.id)}>Abrir processo</button></div>)}{!displayQueue.length&&<p className="py-3 text-sm">Nenhum processo corresponde ao filtro.</p>}</div>
   </div>}
   {tab==='risk'&&<div className={panel}><div className="flex flex-wrap items-center justify-between gap-2"><h3 className="font-bold">Central de riscos</h3><select aria-label="Categoria do risco" className={field} value={kind} onChange={e=>setKind(e.target.value as RiskKind|'all')}><option value="all">Todos os riscos</option>{Object.entries(RISK_LABELS).map(([id,label])=><option key={id} value={id}>{label}</option>)}</select></div><div className="mt-3 divide-y divide-slate-200">{visibleRisk.map((risk,i)=><div key={risk.taskId+':'+risk.kind+':'+i} className="flex flex-wrap items-center justify-between gap-2 py-3"><div><p className="text-xs font-bold text-slate-600">{severity[risk.level]} · {RISK_LABELS[risk.kind]}</p><strong>{byId.get(risk.taskId)?.processNumber}</strong><p className="text-sm">{risk.detail}</p></div><button type="button" className={button} onClick={()=>open(risk.taskId)}>Conferir processo</button></div>)}{!visibleRisk.length&&<p className="py-3 text-sm">Nenhum risco identificado neste filtro pelas regras disponíveis.</p>}</div></div>}
-  {tab==='timeline'&&<div className={panel}><h3 className="font-bold">Histórico registrado</h3><select aria-label="Selecionar processo para linha do tempo" className={'mt-3 w-full '+field} value={selected} onChange={e=>setSelected(e.target.value)}><option value="">Selecione o processo</option>{tasks.filter(matches).map(t=><option value={t.id} key={t.id}>{t.processNumber} · {t.clientName}</option>)}</select>{selectedTask&&<><div className="my-3 flex justify-end"><button className={button} type="button" onClick={()=>open(selectedTask.id)}>Abrir processo</button></div><ol className="space-y-2 border-l-2 border-indigo-200 pl-4">{buildFlowTimeline(selectedTask,now).map(event=><li className="rounded border border-slate-200 p-3" key={event.id}><p className="text-xs text-slate-600">{date(event.at)} · {event.source}{event.actor?' · '+event.actor:''}</p><p className="break-words text-sm font-medium">{event.detail}</p></li>)}</ol><p className="mt-3 text-xs text-slate-600">Exibe os registros existentes no processo; não reconstrói eventos que nunca foram registrados. Fontes distintas podem descrever a mesma movimentação.</p></>}</div>}
   {tab==='analytics'&&analytics&&<div className="space-y-3"><div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
    <Metric label="Aprovação na primeira decisão" value={percent(analytics.firstPass,analytics.decisionSamples)} detail={analytics.decisionSamples+' processos com decisão registrada'}/>
    <Metric label="Processos com etapa repetida" value={percent(analytics.rework,analytics.processSamples)} detail={analytics.rework+' de '+analytics.processSamples+' processos; indicador de possível retrabalho'}/>
