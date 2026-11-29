@@ -321,6 +321,7 @@ export function App() {
   const [showBrandSettings,setShowBrandSettings]=useState(false);
   const [calendarTab,setCalendarTab]=useSessionDraftState<'calendar'|'notes'>(currentUser.id,'app-navigation','calendarTab','calendar');
   const [inlineSettingsOpen,setInlineSettingsOpen]=useState(false);
+  const [calendarSettingsOpen,setCalendarSettingsOpen]=useState(false);
   const [settingsTab, setSettingsTab] = useSessionDraftState<'parameters' | 'general' | 'appearance' | 'accounts' | 'rules' | 'stages' | 'audit' | 'imports' | 'preferences' | 'report_templates'>(currentUser.id,'app-navigation','settingsTab','parameters');
   // A navegação legada continua válida, mas Parâmetros reúne os mesmos editores.
   // A migração altera apenas o endereço da interface, jamais os registros locais ou Firestore.
@@ -1777,7 +1778,7 @@ export function App() {
           currentView={currentView}
           calendarTab={calendarTab}
           onSelectWorkspaceItem={item => {
-            setInlineSettingsOpen(false);
+            setInlineSettingsOpen(false);setCalendarSettingsOpen(false);
             setSelectedTask(null);
             setCustomFilter(undefined);
             if(item==='simulation'){setCurrentView('simulation');return;}
@@ -1785,7 +1786,7 @@ export function App() {
             setCurrentView('calendar');
           }}
           onSelectView={(view) => {
-            setInlineSettingsOpen(false);
+            setInlineSettingsOpen(false);setCalendarSettingsOpen(false);
             setSelectedTask(null);
             // Entradas antigas do menu agora abrem o mesmo editor dentro de Parâmetros.
             // A origem do dado e as permissões permanecem intactas.
@@ -1824,9 +1825,10 @@ export function App() {
             simulationTab={resolveSimulationTab(currentView,simulationTab)}
             settingsTab={settingsTab} parameterSection={parameterSection}
             isAdmin={currentUser.role==='Administrador'}
+            onOpenCalendarSettings={()=>{setInlineSettingsOpen(false);setCalendarSettingsOpen(true);}}
             onOpenDashboardSettings={()=>{
               if(currentUser.role!=='Administrador'||currentView!=='dashboard')return;
-              setInlineSettingsOpen(false);
+              setInlineSettingsOpen(false);setCalendarSettingsOpen(false);
               setDashboardSettingsOpen(true);
             }}
             onOpenSettings={(section)=>{
@@ -1834,19 +1836,19 @@ export function App() {
               setDashboardSettingsOpen(false);
               setSettingsTab('parameters');
               setParameterSection(section);
-              setInlineSettingsOpen(true);
+              setCalendarSettingsOpen(false);setInlineSettingsOpen(true);
             }}/>
           {(currentView==='calendar'||isSimulationView(currentView))&&<nav className="mb-5 flex flex-wrap items-center gap-2" aria-label="Ferramentas do Workspace">
             {([['calendar','Calendário'],['notes','Notas'],['simulation','Simulação']] as const).map(([tab,label])=>{
               const selected=tab==='simulation'?isSimulationView(currentView):currentView==='calendar'&&calendarTab===tab;
               return <button key={tab} type="button" aria-current={selected?'page':undefined} onClick={()=>{
-                setInlineSettingsOpen(false);
+                setInlineSettingsOpen(false);setCalendarSettingsOpen(false);
                 if(tab==='simulation')setCurrentView('simulation');
                 else {setCalendarTab(tab);setCurrentView('calendar');}
               }} className={`ft-navigation-tab rounded-lg px-5 py-2.5 text-sm font-semibold transition ${selected?'ft-settings-tab-active bg-indigo-700 text-white':'ft-settings-tab-inactive border border-slate-200 bg-white text-slate-700 hover:bg-slate-50'}`}>{label}</button>;
             })}
           </nav>}
-          <CalendarView tasks={tasks} visible={currentView==='calendar'&&calendarTab==='calendar'} userId={currentUser.id} onOpenTask={task=>setSelectedTask(task)} slaWorkSchedule={slaWorkSchedule} canManageSlaSchedule={currentUser.role==='Administrador'} onSaveSlaWorkSchedule={handleSaveSlaSchedule} slaScheduleReady={slaScheduleReady} slaScheduleError={slaScheduleError} saturdayAccessRevision={saturdayAccessRevision} saturdayAccessError={saturdayAccessError}/>
+          <CalendarView tasks={tasks} visible={currentView==='calendar'&&calendarTab==='calendar'} settingsOpen={calendarSettingsOpen&&currentView==='calendar'&&calendarTab==='calendar'} onCloseSettings={()=>setCalendarSettingsOpen(false)} userId={currentUser.id} onOpenTask={task=>setSelectedTask(task)} slaWorkSchedule={slaWorkSchedule} canManageSlaSchedule={currentUser.role==='Administrador'} onSaveSlaWorkSchedule={handleSaveSlaSchedule} slaScheduleReady={slaScheduleReady} slaScheduleError={slaScheduleError} saturdayAccessRevision={saturdayAccessRevision} saturdayAccessError={saturdayAccessError}/>
           {currentView==='calendar'&&calendarTab==='notes'&&<div className="space-y-5"><NotesView uid={currentUser.id} tasks={tasks} stages={stages} processDataReady={sharedReady&&sharedStagesReady&&!sharedError&&!sharedStagesError&&processSyncPending===0}/></div>}
           {currentView === 'dashboard' && (
             <section className="ft-dashboard-unified-layout space-y-5" aria-label="Dashboard e Relatórios integrados">

@@ -16,9 +16,15 @@ assert.match(render(events),/Eventos de hoje/);
 assert.match(render(events),/Fechar nota de eventos de hoje/);
 assert.match(render(events),/29\/11\/2026/);
 assert.match(render(events),/Abrir processo/);
+assert.match(render(events),/fixed right-4 top-20/);
+assert.match(render(events),/Recolher eventos/);
+assert.match(render(events),/background-color:#111827/);
 assert.equal(render([]),'');
 const app=readFileSync('src/App.tsx','utf8');
 assert.match(app,/<CalendarView tasks=\{tasks\} visible=\{currentView==='calendar'&&calendarTab==='calendar'\}/);
 const calendar=readFileSync('src/components/CalendarView.tsx','utf8');
-assert.ok(calendar.indexOf('<TodayEventsNote')<calendar.indexOf('hidden={!visible}'));
+assert.ok(calendar.indexOf('<TodayEventsNote')<calendar.indexOf('hidden={!calendarVisible}'));
 console.log('Nota global: eventos reais do dia, vínculo, deduplicação e ausência de eventos.');
+
+assert.match(calendar,/settingsOpen=\{settingsOpen\}/);
+assert.ok(calendar.indexOf('<GoogleCalendarConnection')<calendar.indexOf('hidden={!calendarVisible}'));
