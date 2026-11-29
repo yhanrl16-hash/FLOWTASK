@@ -65,7 +65,7 @@ import { readSidebarOrder, sidebarOrderKey, type SidebarOrder } from './utils/si
 import {FlowtaskBrandSettings} from './components/FlowtaskBrandSettings';
 import { resolvePresenceLocation } from './utils/presenceLocation';
 import { DashboardView } from './components/DashboardView';
-import {FlowIntelligenceView} from './components/FlowIntelligenceView';
+import {FlowIntelligenceView,type FlowIntelligenceSection} from './components/FlowIntelligenceView';
 import {LayoutThemeSettings,loadLayoutColors,LAYOUT_COLORS_KEY} from './components/LayoutThemeSettings';
 import type {LayoutColors} from './components/LayoutThemeSettings';
 import { CalendarView } from './components/CalendarView';
@@ -295,7 +295,9 @@ export function App() {
   const [approvalNavigationTab,setApprovalNavigationTab]=useSessionDraftState<ApprovalNavigationTab>(currentUser.id,'app-navigation','approvalNavigationTab','pending');
   const approvalTab=APPROVAL_NAVIGATION_TABS.some(tab=>tab.id===approvalNavigationTab)?approvalNavigationTab:'pending';
   // Somente estado de navegação; Dashboard e Relatórios continuam usando tasks/stages canônicos.
-  const [dashboardTab,setDashboardTab]=useSessionDraftState<'overview'|'reports'|'intelligence'>(currentUser.id,'app-navigation','dashboardTab','overview');
+  const [dashboardTab,setDashboardTab]=useSessionDraftState<'overview'|'reports'|'intelligence'|'automation'>(currentUser.id,'app-navigation','dashboardTab','overview');
+  const [processTab,setProcessTab]=useSessionDraftState<'list'|'queue'>(currentUser.id,'app-navigation','processTab','list');
+  const [overdueTab,setOverdueTab]=useSessionDraftState<'list'|'risk'>(currentUser.id,'app-navigation','overdueTab','list');
   const [dashboardMoveControls,setDashboardMoveControls]=useSessionDraftState<boolean>(currentUser.id,'dashboard-layout','showMoveControls',true);
   const [dashboardSettingsOpen,setDashboardSettingsOpen]=useState(false);
   const [reportsVisited,setReportsVisited]=useState(false);
@@ -1634,6 +1636,7 @@ export function App() {
   };
 
   const handleNavigateToFilter = (filterType: string, value: string) => {
+    setProcessTab('list');
     // Cards agregados abrem exatamente a mesma aba/coleção dos badges laterais.
     if (filterType === 'group' && ['approvals','payments','completed','archive'].includes(value)) {
       setCustomFilter(undefined);
@@ -1655,6 +1658,7 @@ export function App() {
 
   // Both the full Settings page and the contextual overlay render the exact same
   // original editors; no duplicated persistence or independent settings state.
+  const renderFlowSection=(section:FlowIntelligenceSection)=><FlowIntelligenceView key={section} section={section} uid={currentUser.id} tasks={tasks} stages={stages} now={now} sync={{processesReady:sharedReady,processError:sharedError,stagesReady:sharedStagesReady,stageError:sharedStagesError,pendingWrites:processSyncPending,scheduleReady:slaScheduleReady,scheduleError:slaScheduleError,saturdayReady:saturdayAccessReady,saturdayError:saturdayAccessError}} onRetryClock={()=>{setSlaScheduleReady(false);setSaturdayAccessReady(false);setSlaScheduleError('');setSaturdayAccessError('');setFlowScheduleRetry(v=>v+1);}} onOpenTask={task=>setSelectedTask(task)}/>;
   const renderSettingsEditors=(inline=false)=> (
 <section className="space-y-5">
 
@@ -1803,6 +1807,8 @@ export function App() {
               setCurrentView('dashboard');
             }else{
               if(view==='dashboard')setDashboardTab('overview');
+              if(view==='all_tasks')setProcessTab('list');
+              if(view==='overdue')setOverdueTab('list');
               setCurrentView(['accounts', 'rules_config', 'stage_config'].includes(view) ? 'advanced_settings' : view);
             }
           }}
@@ -1825,7 +1831,7 @@ export function App() {
             </div>
           </div>}
           <div className="ft-app-foreground relative z-10">
-          <NavigationPageHeader view={currentView} dashboardTab={dashboardTab} calendarTab={calendarTab}
+          <NavigationPageHeader view={currentView} dashboardTab={dashboardTab} processTab={processTab} overdueTab={overdueTab} calendarTab={calendarTab}
             simulationTab={resolveSimulationTab(currentView,simulationTab)}
             settingsTab={settingsTab} parameterSection={parameterSection}
             isAdmin={currentUser.role==='Administrador'}
@@ -1864,7 +1870,7 @@ export function App() {
 
               <nav role="tablist" aria-label="Painéis de Dashboard e Relatórios"
                 className="flex flex-wrap gap-2 rounded-xl border border-cyan-400/40 bg-slate-950/90 p-2 shadow-lg">
-                {([['overview','Visão geral'],['reports','Relatórios e gráficos'],['intelligence','Flow Intelligence']] as const).map(([tab,label])=>
+                {([['overview','Visão geral'],['reports','Relatórios e gráficos'],['intelligence','Analytics avançado'],['automation','Automações']] as const).map(([tab,label])=>
                   <button key={tab} type="button" role="tab" id={'dashboard-tab-'+tab}
                     aria-controls={'dashboard-panel-'+tab} aria-selected={dashboardTab===tab}
                     onClick={()=>{setDashboardTab(tab);if(tab==='reports')setReportsVisited(true);}}
@@ -1889,14 +1895,17 @@ export function App() {
                 />
               </div>
 
-              {dashboardTab==='intelligence'&&<div role="tabpanel" id="dashboard-panel-intelligence" aria-labelledby="dashboard-tab-intelligence"><FlowIntelligenceView uid={currentUser.id} tasks={tasks} stages={stages} now={now} sync={{processesReady:sharedReady,processError:sharedError,stagesReady:sharedStagesReady,stageError:sharedStagesError,pendingWrites:processSyncPending,scheduleReady:slaScheduleReady,scheduleError:slaScheduleError,saturdayReady:saturdayAccessReady,saturdayError:saturdayAccessError}} onRetryClock={()=>{setSlaScheduleReady(false);setSaturdayAccessReady(false);setSlaScheduleError('');setSaturdayAccessError('');setFlowScheduleRetry(v=>v+1);}} onOpenTask={task=>setSelectedTask(task)}/></div>}
+              {dashboardTab==='intelligence'&&<div role="tabpanel" id="dashboard-panel-intelligence" aria-labelledby="dashboard-tab-intelligence">{renderFlowSection('analytics')}</div>}
+              {dashboardTab==='automation'&&<div role="tabpanel" id="dashboard-panel-automation" aria-labelledby="dashboard-tab-automation">{renderFlowSection('rules')}</div>}
               {reportsVisited&&<div role="tabpanel" id="dashboard-panel-reports" aria-labelledby="dashboard-tab-reports" hidden={dashboardTab!=='reports'}>
                 <ReportsView tasks={tasks} stages={stages} users={users} now={now} onOpenTask={task=>setSelectedTask(tasks.find(item=>item.id===task.id)||task)}/>
               </div>}
             </section>
           )}
 
-          {currentView === 'all_tasks' && (
+          {currentView==='all_tasks'&&<nav aria-label="Subabas de Processos" className="mb-5 flex flex-wrap gap-2">{([['list','Todos os processos'],['queue','Fila inteligente']] as const).map(([id,label])=><button type="button" key={id} aria-current={processTab===id?'page':undefined} onClick={()=>setProcessTab(id)} className={'ft-navigation-tab rounded-lg px-5 py-2.5 text-sm font-semibold '+(processTab===id?'ft-settings-tab-active bg-indigo-700 text-white':'ft-settings-tab-inactive border border-slate-200 bg-white text-slate-700')}>{label}</button>)}</nav>}
+          {currentView==='all_tasks'&&processTab==='queue'&&renderFlowSection('queue')}
+          {currentView === 'all_tasks' && processTab!=='queue' && (
             <ProcessListView
               enableDuplicateReview
               enableProcessSpreadsheet
@@ -1941,12 +1950,14 @@ export function App() {
             />
           )}
 
-          {currentView === 'overdue' && (!sharedReady||!sharedStagesReady) && (
+          {currentView==='overdue'&&<nav aria-label="Subabas de Processos Vencidos" className="mb-5 flex flex-wrap gap-2">{([['list','Processos vencidos'],['risk','Flow Risk']] as const).map(([id,label])=><button type="button" key={id} aria-current={overdueTab===id?'page':undefined} onClick={()=>setOverdueTab(id)} className={'ft-navigation-tab rounded-lg px-5 py-2.5 text-sm font-semibold '+(overdueTab===id?'ft-settings-tab-active bg-indigo-700 text-white':'ft-settings-tab-inactive border border-slate-200 bg-white text-slate-700')}>{label}</button>)}</nav>}
+          {currentView==='overdue'&&overdueTab==='risk'&&renderFlowSection('risk')}
+          {currentView === 'overdue' && overdueTab!=='risk' && (!sharedReady||!sharedStagesReady) && (
             <div role={sharedError||sharedStagesError?'alert':'status'} className="rounded-xl border border-sky-500/60 bg-slate-900 p-5 text-sm text-white">
               {'Confirmando processos e etapas no Firestore. Consulte os detalhes de eventuais falhas na Central de Notificações; a lista de vencidos será exibida após a confirmação, sem mostrar zero provisório.'}
             </div>
           )}
-          {currentView === 'overdue' && sharedReady && sharedStagesReady && (
+          {currentView === 'overdue' && overdueTab!=='risk' && sharedReady && sharedStagesReady && (
             <ProcessListView
               onForwardProcesses={canEditProcess(currentUser)?handleForwardProcesses:undefined}
               tasks={getOverdueProcesses(tasks,stages,now)}
