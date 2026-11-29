@@ -65,6 +65,7 @@ import { readSidebarOrder, sidebarOrderKey, type SidebarOrder } from './utils/si
 import {FlowtaskBrandSettings} from './components/FlowtaskBrandSettings';
 import { resolvePresenceLocation } from './utils/presenceLocation';
 import { DashboardView } from './components/DashboardView';
+import {FlowIntelligenceView} from './components/FlowIntelligenceView';
 import {LayoutThemeSettings,loadLayoutColors,LAYOUT_COLORS_KEY} from './components/LayoutThemeSettings';
 import type {LayoutColors} from './components/LayoutThemeSettings';
 import { CalendarView } from './components/CalendarView';
@@ -291,7 +292,7 @@ export function App() {
   const [approvalNavigationTab,setApprovalNavigationTab]=useSessionDraftState<ApprovalNavigationTab>(currentUser.id,'app-navigation','approvalNavigationTab','pending');
   const approvalTab=APPROVAL_NAVIGATION_TABS.some(tab=>tab.id===approvalNavigationTab)?approvalNavigationTab:'pending';
   // Somente estado de navegação; Dashboard e Relatórios continuam usando tasks/stages canônicos.
-  const [dashboardTab,setDashboardTab]=useSessionDraftState<'overview'|'reports'>(currentUser.id,'app-navigation','dashboardTab','overview');
+  const [dashboardTab,setDashboardTab]=useSessionDraftState<'overview'|'reports'|'intelligence'>(currentUser.id,'app-navigation','dashboardTab','overview');
   const [dashboardMoveControls,setDashboardMoveControls]=useSessionDraftState<boolean>(currentUser.id,'dashboard-layout','showMoveControls',true);
   const [dashboardSettingsOpen,setDashboardSettingsOpen]=useState(false);
   const [reportsVisited,setReportsVisited]=useState(false);
@@ -1860,7 +1861,7 @@ export function App() {
 
               <nav role="tablist" aria-label="Painéis de Dashboard e Relatórios"
                 className="flex flex-wrap gap-2 rounded-xl border border-cyan-400/40 bg-slate-950/90 p-2 shadow-lg">
-                {([['overview','Visão geral'],['reports','Relatórios e gráficos']] as const).map(([tab,label])=>
+                {([['overview','Visão geral'],['reports','Relatórios e gráficos'],['intelligence','Flow Intelligence']] as const).map(([tab,label])=>
                   <button key={tab} type="button" role="tab" id={'dashboard-tab-'+tab}
                     aria-controls={'dashboard-panel-'+tab} aria-selected={dashboardTab===tab}
                     onClick={()=>{setDashboardTab(tab);if(tab==='reports')setReportsVisited(true);}}
@@ -1885,6 +1886,7 @@ export function App() {
                 />
               </div>
 
+              {dashboardTab==='intelligence'&&<div role="tabpanel" id="dashboard-panel-intelligence" aria-labelledby="dashboard-tab-intelligence"><FlowIntelligenceView uid={currentUser.id} tasks={tasks} stages={stages} now={now} ready={sharedReady&&sharedStagesReady&&slaScheduleReady&&!sharedError&&!sharedStagesError&&!slaScheduleError&&!saturdayAccessError&&processSyncPending===0} onOpenTask={task=>setSelectedTask(task)}/></div>}
               {reportsVisited&&<div role="tabpanel" id="dashboard-panel-reports" aria-labelledby="dashboard-tab-reports" hidden={dashboardTab!=='reports'}>
                 <ReportsView tasks={tasks} stages={stages} users={users} now={now} onOpenTask={task=>setSelectedTask(tasks.find(item=>item.id===task.id)||task)}/>
               </div>}
