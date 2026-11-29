@@ -16,13 +16,13 @@ const validStamp=(v:unknown)=>typeof v==='string'&&v.trim()?Date.parse(v):NaN;
 const uniqueTasks=(tasks:readonly ProcessTask[])=>[...new Map(tasks.filter(t=>t.id).map(t=>[t.id,t])).values()];
 const activePending=(task:ProcessTask)=>(task.pendings||[]).filter(p=>p.status==='pendente'||p.status==='em_andamento');
 const median=(items:number[])=>{const v=[...items].sort((a,b)=>a-b);const m=Math.floor(v.length/2);return v.length%2?v[m]:(v[m-1]+v[m])/2;};
-export function buildFlowIntelligence(tasks:readonly ProcessTask[],stages:Stage[],now:Date,stalledHours=48){
+export function buildFlowIntelligence(tasks:readonly ProcessTask[],stages:Stage[],now:Date,stalledHours=48,clockReady=true){
  const all=uniqueTasks(tasks),active=all.filter(t=>isOpenPriorityProcess(t,stages));
  const risks:FlowRisk[]=[];
  const add=(taskId:string,kind:RiskKind,level:RiskLevel,detail:string)=>risks.push({taskId,kind,level,detail});
  const stageIds=new Set(stages.map(s=>s.id));
  for(const task of active){
-  const sla=dashboardSlaBucket(task,stages,now);
+  const sla=clockReady?dashboardSlaBucket(task,stages,now):null;
   if(sla==='prazo_vencido')add(task.id,'sla','critical','SLA vencido na etapa atual.');
   else if(sla==='vencendo'||sla==='proximo_do_vencimento')add(task.id,'sla','high','SLA próximo do vencimento.');
   const inspection=inspectionState(task,stages,now);
@@ -35,7 +35,7 @@ export function buildFlowIntelligence(tasks:readonly ProcessTask[],stages:Stage[
   }
   const pending=activePending(task);
   if(pending.length)add(task.id,'pending','high',pending.length+' pendência(s) ativa(s).');
-  if(!task.slaPause?.pausedAt&&isStalled(task,stages,now,stalledHours))add(task.id,'stalled','moderate','Sem movimentação de etapa há pelo menos '+stalledHours+' horas úteis.');
+  if(clockReady&&!task.slaPause?.pausedAt&&isStalled(task,stages,now,stalledHours))add(task.id,'stalled','moderate','Sem movimentação de etapa há pelo menos '+stalledHours+' horas úteis.');
   if(!stageIds.has(task.currentStageId))add(task.id,'integrity','high','Etapa atual não localizada no catálogo.');
   if(!task.processNumber?.trim()||!task.enterprise?.trim()||!task.currentAssignee?.trim())add(task.id,'integrity','moderate','Identificação, obra ou responsável ausente.');
   try{
@@ -86,9 +86,9 @@ export function buildFlowTimeline(task:ProcessTask,now:Date){
  return [...new Map(rows.map(row=>[row.id,row])).values()].sort((a,b)=>validStamp(b.at)-validStamp(a.at));
 }
 
-export function buildAdvancedFlowAnalytics(tasks:readonly ProcessTask[],stages:Stage[],now:Date){
+export function buildAdvancedFlowAnalytics(tasks:readonly ProcessTask[],stages:Stage[],now:Date,clockReady=true){
  const all=uniqueTasks(tasks);
- const metrics=buildReportOperationalMetrics(all,stages,now);
+ const metrics=buildReportOperationalMetrics(all,stages,now,clockReady);
  const pendingReasons=new Map<string,number>(),responsibles=new Map<string,number>();
  const approvalWaits:number[]=[];
  let firstPass=0,decisionSamples=0,rework=0;

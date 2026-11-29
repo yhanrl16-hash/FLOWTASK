@@ -23,7 +23,7 @@ export function reportPeriodTasks(tasks:readonly ProcessTask[],now:Date,period:R
   return Number.isFinite(opened)&&opened>=start&&opened<=now.getTime();
  });
 }
-export function buildReportOperationalMetrics(tasks:readonly ProcessTask[],stages:readonly Stage[],now:Date){
+export function buildReportOperationalMetrics(tasks:readonly ProcessTask[],stages:readonly Stage[],now:Date,includeLiveSla=true){
  const stageMap=new Map(stages.map(s=>[s.id,s]));
  const configuredApprovalStages=stages.filter(stage=>stage.isApprovalStage||
   stage.sidebarGroup==='approvals'||stage.sidebarGroups?.includes('approvals'));
@@ -74,7 +74,7 @@ export function buildReportOperationalMetrics(tasks:readonly ProcessTask[],stage
    }
   }
   if(repeated)reworkCount++;
-  if(isOperationallyActive(task,[...stages])){
+  if(includeLiveSla&&isOperationallyActive(task,[...stages])){
    const ms=duration(task.currentStageStartedAt,now.toISOString());
    if(ms!==null){
     const bucket=dashboardSlaBucket(task,[...stages],now);

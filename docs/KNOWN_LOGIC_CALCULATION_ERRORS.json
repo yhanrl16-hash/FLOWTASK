@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
   "title": "FLOWTASK — catálogo versionado de erros de lógica e cálculo",
-  "lastReviewed": "2026-11-27",
+  "lastReviewed": "2026-11-29",
   "notice": "Casos históricos e riscos conhecidos, não prova de erro ativo. Não inclui PII, registros de clientes nem logs brutos. CI valida estrutura e arquivos de testes; não garante ausência de regressão.",
   "statuses": [
     "observado",
@@ -508,6 +508,28 @@
       ],
       "relatedPRs": [],
       "safety": "Não apagar lançamentos reais nem CSV, não substituir divergência manual sem escolha, manter exclusão bilateral de vistoria e regras de receitas avulsas."
+    },
+    {
+      "id": "SYNC-038",
+      "domain": "Flow Intelligence / disponibilidade",
+      "status": "correcao_proposta",
+      "symptom": "Central permanece na mensagem genérica de confirmação e não exibe indicadores.",
+      "rootCause": "O único booleano de disponibilidade exige a confirmação simultânea de processos, etapas, gravações e expediente; a dependência específica em produção ainda não está confirmada.",
+      "expected": "Separar dados confirmados da disponibilidade do relógio SLA; informar o estado de cada fonte, manter riscos não temporais e históricos disponíveis, suspender apenas aferições de horas úteis e permitir reconectar expediente sem descartar edições.",
+      "sources": [
+        "src/App.tsx",
+        "src/components/FlowIntelligenceView.tsx",
+        "src/utils/flowAvailability.ts",
+        "src/utils/flowIntelligence.ts",
+        "src/utils/reportOperationalMetrics.ts",
+        "src/services/slaWorkSchedule.ts"
+      ],
+      "tests": [
+        "tests/flowAvailability.test.ts",
+        "tests/flowIntelligence.test.ts"
+      ],
+      "relatedPRs": [],
+      "safety": "Não usar cache como confirmação, ignorar falhas de gravação, alterar regras Firestore ou simular SLA. Confirmar CI e produção separadamente."
     }
   ]
 }
