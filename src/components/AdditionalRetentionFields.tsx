@@ -1,3 +1,4 @@
+import {CurrencyInput} from './CurrencyInput';
 import React,{useState} from 'react';
 import type {RetentionEntry} from '../utils/retentionBreakdown';
 import {totalRetentionPercent,validateMixedRetention,fixedEntryAmount,retentionEquivalentPercent} from '../utils/retentionBreakdown';
@@ -29,7 +30,7 @@ export function AdditionalRetentionFields({primary,entries,onEntries,totalPaid,d
     <div className="grid gap-2 sm:grid-cols-3">
      <label className="text-xs">Modalidade<select aria-label={`Modalidade do desconto ${index+2}`} disabled={disabled} value={fixed?'fixed':'percentage'} onChange={e=>{if(e.target.value==='fixed')update(index,{...entry,mode:'fixed',fixedAmount:rowAmount});else if(rowPct!==null)update(index,{id:entry.id,label:entry.label,mode:'percentage',percentage:rowPct});else setError('Informe o total pago antes de converter para percentual.');}} className="block w-full rounded border p-2"><option value="percentage">Percentual</option><option value="fixed">Valor fixo (R$)</option></select></label>
      <div className="text-xs">Percentual<div>{fixed?<output>{rowPct===null?'Sem base':rowPct.toLocaleString('pt-BR',{maximumFractionDigits:6})+'%'}</output>:<RetentionPercentageInput value={entry.percentage} fieldKey={`distrato.retentionEntries.${entry.id}.percentage`} label={`Porcentagem da retenção ${index+2}`} disabled={disabled} onChange={percentage=>update(index,{...entry,percentage})}/>}</div></div>
-     <label className="text-xs">Valor (R$){fixed?<input aria-label={`Valor fixo do desconto ${index+2}`} type="number" min="0" step="0.01" disabled={disabled} value={entry.fixedAmount??0} onChange={e=>update(index,{...entry,fixedAmount:Math.round(Math.max(0,Number(e.target.value)||0)*100)/100})} className="block w-full rounded border p-2"/>:<output className="block font-semibold">{money(rowAmount)}</output>}</label>
+     <label className="text-xs">Valor (R$){fixed?<CurrencyInput aria-label={`Valor fixo do desconto ${index+2}`} type="number" min="0" step="0.01" disabled={disabled} value={entry.fixedAmount??0} onChange={e=>update(index,{...entry,fixedAmount:Math.round(Math.max(0,Number(e.target.value)||0)*100)/100})} className="block w-full rounded border p-2"/>:<output className="block font-semibold">{money(rowAmount)}</output>}</label>
     </div>
    </div>;
   })}
