@@ -1,3 +1,4 @@
+import {CurrencyInput} from './CurrencyInput';
 import {reviewSpeReferences} from '../utils/reviewSpeReferences';
 import {isReviewBlockChecked} from '../utils/reviewPendings';
 import {normalizeReviewReopenMarkers} from '../utils/reviewPendings';
@@ -1625,7 +1626,7 @@ export const CancelamentoAdminTab: React.FC<CancelamentoAdminTabProps> = ({
                 <label className="block text-xs font-semibold text-slate-700 mb-1">
                   Custo da Vistoria (R$) *
                 </label>
-                <input
+                <CurrencyInput
                   type="number"
                   step="0.01"
                   min="0"
@@ -1776,7 +1777,7 @@ export const CancelamentoAdminTab: React.FC<CancelamentoAdminTabProps> = ({
 
           {(initial.cartorioCostsAmount>0||cartorioCosts>0)&&<div className="rounded-xl border border-slate-200 bg-white p-4 space-y-2">
             <label className="block text-xs font-semibold text-slate-700">Custas de cartório — valor avulso anterior (R$)
-              <input type="number" min="0" step="0.01" value={cartorioCosts} disabled={!canEdit}
+              <CurrencyInput type="number" min="0" step="0.01" value={cartorioCosts} disabled={!canEdit}
                 onChange={e=>setCartorioCosts(Math.max(0,Number(e.target.value)||0))}
                 className="mt-1 block w-full max-w-xs rounded-lg border border-slate-300 px-3 py-2 text-sm"/>
             </label>
@@ -1862,7 +1863,7 @@ export const CancelamentoAdminTab: React.FC<CancelamentoAdminTabProps> = ({
                   </p>
                   <label className="block text-xs font-semibold text-amber-950">
                     Valor anual legado de lixo (R$)
-                    <input type="number" min="0" step="0.01" value={wasteFeeAnnual}
+                    <CurrencyInput type="number" min="0" step="0.01" value={wasteFeeAnnual}
                       disabled={!canEdit}
                       onChange={(event)=>setWasteFeeAnnual(Math.max(0,Number(event.target.value)||0))}
                       className="mt-1 w-full rounded-lg border border-amber-400 bg-white p-2 text-sm text-slate-950"/>
@@ -2021,7 +2022,7 @@ export const CancelamentoAdminTab: React.FC<CancelamentoAdminTabProps> = ({
                 <label className="block text-xs font-semibold text-slate-700 mb-1">
                   Referência histórica IPTU/Lixo (R$) — não altera os cálculos
                 </label>
-                <input
+                <CurrencyInput
                   type="number"
                   step="0.01"
                   min="0"
@@ -2038,7 +2039,7 @@ export const CancelamentoAdminTab: React.FC<CancelamentoAdminTabProps> = ({
               <section className="sm:col-span-2 lg:col-span-3 space-y-3 rounded-xl border border-emerald-200 bg-emerald-50/40 p-4">
                 <h4 className="text-sm font-bold text-slate-800">Parcelas a descontar da restituição<NewBadge feature="refund-deductions-v1" label="Parcelas a descontar" /></h4>
                 <label className="block text-xs font-semibold">Valor a restituir antes das parcelas (R$)
-                  <input aria-label="Valor a restituir antes das parcelas" type="number" min="0" step="0.01" value={canonicalDistrato?.base??refundBaseAmount} disabled={!canEdit} readOnly={Boolean(canonicalDistrato)} title={canonicalDistrato?'Base após retenção calculada na Tela de Distrato. Altere o Distrato para atualizar.':undefined} onChange={e => setRefundBaseAmount(Math.max(0, Number(e.target.value) || 0))} className="mt-1 block w-full rounded border p-2" />
+                  <CurrencyInput aria-label="Valor a restituir antes das parcelas" type="number" min="0" step="0.01" value={canonicalDistrato?.base??refundBaseAmount} disabled={!canEdit} readOnly={Boolean(canonicalDistrato)} title={canonicalDistrato?'Base após retenção calculada na Tela de Distrato. Altere o Distrato para atualizar.':undefined} onChange={e => setRefundBaseAmount(Math.max(0, Number(e.target.value) || 0))} className="mt-1 block w-full rounded border p-2" />
                 </label>
                 <p className="text-xs text-slate-600">Quando a Tela de Distrato fecha em centavos, a base e os valores da 1ª parcela (IPTU), 2ª (custas) e 3ª (cliente) são calculados exclusivamente naquela origem, sem descontos duplicados. Se não houver fechamento válido, aplicam-se as regras administrativas e a conferência manual. Parcela e vencimento são opcionais.</p>
                 <div className="overflow-x-auto">
@@ -2047,7 +2048,7 @@ export const CancelamentoAdminTab: React.FC<CancelamentoAdminTabProps> = ({
                     <tbody>{refundDeductions.map((item, index) => <tr key={item.id}>
                       <td className="p-1"><input aria-label={`Parcela ${index + 1}`} value={item.installment} disabled={!canEdit} onChange={e => updateRefundDeduction(item.id, { installment: e.target.value })} className="w-full rounded border p-2" /><label className="mt-1 flex items-center gap-1 text-[10px]"><input type="checkbox" disabled={!canEdit} checked={Boolean(item.includedInCharges)} onChange={e=>updateRefundDeduction(item.id,{includedInCharges:e.target.checked})}/>Já incluída no IPTU/custas</label></td>
                       <td className="p-1"><input aria-label={`Vencimento da parcela ${index + 1}`} type="date" value={item.dueDate} disabled={!canEdit} onChange={e => updateRefundDeduction(item.id, { dueDate: e.target.value })} className="w-full rounded border p-2" /></td>
-                      <td className="p-1"><input aria-label={`Valor da parcela ${index + 1}`} type="number" min="0" step="0.01" value={item.amount} disabled={!canEdit} onChange={e => updateRefundDeduction(item.id, { amount: Math.max(0, Number(e.target.value) || 0) })} className="w-full rounded border p-2" /></td>
+                      <td className="p-1"><CurrencyInput aria-label={`Valor da parcela ${index + 1}`} type="number" min="0" step="0.01" value={item.amount} disabled={!canEdit} onChange={e => updateRefundDeduction(item.id, { amount: Math.max(0, Number(e.target.value) || 0) })} className="w-full rounded border p-2" /></td>
                       <td className="p-1"><button type="button" disabled={!canEdit} onClick={() => setRefundDeductions(items => items.filter(row => row.id !== item.id))} className="text-rose-700">Remover</button></td>
                     </tr>)}</tbody>
                     <tfoot><tr className="font-bold text-emerald-900"><td className="p-2">Provisionado</td><td className="p-1"><input aria-label="Vencimento do saldo final" type="date" value={refundFinalDueDate} disabled={!canEdit} onChange={e => setRefundFinalDueDate(e.target.value)} className="w-full rounded border p-2" /></td><td className="p-2" colSpan={2}>{formatBRL(refundBalance.finalAmount)}</td></tr></tfoot>
@@ -2083,7 +2084,7 @@ export const CancelamentoAdminTab: React.FC<CancelamentoAdminTabProps> = ({
                 <label className="block text-xs font-semibold text-slate-700 mb-1">
                   Valor de Cada Parcela (R$)
                 </label>
-                <input
+                <CurrencyInput
                   type="number"
                   step="0.01"
                   min="0"
@@ -2125,7 +2126,7 @@ export const CancelamentoAdminTab: React.FC<CancelamentoAdminTabProps> = ({
                   <label className="block text-xs font-semibold text-slate-700 mb-1">
                     Valor do IPTU a ser Pago (R$)
                   </label>
-                  <input
+                  <CurrencyInput
                     type="number"
                     step="0.01"
                     min="0"
