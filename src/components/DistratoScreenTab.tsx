@@ -20,7 +20,7 @@ import { DistratoScreenData, ProcessTask } from '../types';
 import { calculateDistratoTotals, calculateRetentionForTarget, formatBRL } from '../utils/processCalculations';
 import {RetentionPercentageInput,formatRetentionPercentage} from './RetentionPercentageInput';
 import {AdditionalRetentionFields} from './AdditionalRetentionFields';
-import {totalRetentionPercent} from '../utils/retentionBreakdown';
+import {totalRetentionPercent,retentionEquivalentPercent,validateFixedRetention,primaryForEquivalentRetention} from '../utils/retentionBreakdown';
 import type {RetentionEntry} from '../utils/retentionBreakdown';
 
 /** Calculadora local: só altera o campo após confirmação explícita. */
@@ -84,9 +84,8 @@ export const DistratoScreenTab: React.FC<DistratoScreenTabProps> = ({
   const [retentionEntries,setRetentionEntries]=useState<RetentionEntry[]>(initial.retentionEntries||[]);
   const [retentionMode,setRetentionMode]=useState<'percentage'|'fixed'>(task.distratoData?.retentionMode||'percentage');
   const [fixedRetention,setFixedRetention]=useState(task.distratoData?.fixedRetentionAmount??0);
-  const fixedMode=task.category==='Acordo Jurídico'&&retentionMode==='fixed';
-  const paidBase=Math.max(0,principal+interest+correction+addition-discount+cession);
-  const retentionTotalPct=fixedMode?(paidBase?Math.round(Math.min(fixedRetention,paidBase)/paidBase*10000)/100:0):totalRetentionPercent(retentionPct,retentionEntries);
+  const fixedMode=retentionMode==='fixed';
+  const [retentionModeError,setRetentionModeError]=useState('');
   const updatePrimaryRetention=(percent:number)=>{
     if(Number.isFinite(totalRetentionPercent(percent,retentionEntries)))setRetentionPct(percent);
   };
@@ -114,17 +113,30 @@ export const DistratoScreenTab: React.FC<DistratoScreenTabProps> = ({
     assignmentOfRightsAmount: cession,
     retentionPercentage: retentionPct,
     retentionEntries,
-    ...(task.category==='Acordo Jurídico'?{retentionMode,fixedRetentionAmount:fixedRetention}:{}),
+    retentionMode,fixedRetentionAmount:fixedRetention,
     outstandingIptuAmount: outstandingIptu,
     outstandingSaleCostsAmount: outstandingSaleCosts,
   };
   const totals=calculateDistratoTotals(calculationData);
+  const equivalentPct=retentionEquivalentPercent(totals.totalPaidAmount,totals.calculatedRetentionAmount);
+  const retentionTotalPct=fixedMode?(equivalentPct??0):totalRetentionPercent(retentionPct,retentionEntries);
+  const switchRetentionMode=(mode:'percentage'|'fixed')=>{
+    if(mode===retentionMode)return;
+    if(mode==='fixed'){setFixedRetention(totals.calculatedRetentionAmount);}
+    else {
+      if(validateFixedRetention(totals.totalPaidAmount,fixedRetention)){setRetentionModeError('Corrija o valor fixo antes de converter.');return;}
+      const primary=primaryForEquivalentRetention(totals.totalPaidAmount,fixedRetention,retentionEntries);
+      if(primary===null){setRetentionModeError('Não é possível manter o mesmo valor com as retenções adicionais existentes. Ajuste o valor fixo ou a base.');return;}
+      setRetentionPct(primary);
+    }
+    setRetentionModeError('');setRetentionMode(mode);
+  };
   const target=targetRefund.trim()?parseBRL(targetRefund):null;
   const suggestion=retentionCalculatorOpen&&target!==null?calculateRetentionForTarget(calculationData,target):null;
 
   const handleSave = () => {
     if (!onUpdateDistrato) return;
-    if(fixedMode&&(!Number.isFinite(fixedRetention)||fixedRetention<0||fixedRetention>totals.totalPaidAmount)){window.alert('Retenção fixa deve estar entre zero e o total pago.');return;}
+    if(fixedMode){const issue=validateFixedRetention(totals.totalPaidAmount,fixedRetention);if(issue){window.alert(issue);return;}}
     const updated: DistratoScreenData = {
       paidPrincipalAmount: principal,
       contractInterestAmount: interest,
@@ -133,9 +145,9 @@ export const DistratoScreenTab: React.FC<DistratoScreenTabProps> = ({
       discountAmount: discount,
       assignmentOfRightsAmount: cession,
       totalPaidAmount: totals.totalPaidAmount,
-      retentionPercentage: retentionPct,
-    retentionEntries,
-    ...(task.category==='Acordo Jurídico'?{retentionMode,fixedRetentionAmount:fixedRetention}:{}),
+      retentionPercentage: fixedMode?(equivalentPct??0):retentionPct,
+      retentionEntries,
+      retentionMode,fixedRetentionAmount:totals.calculatedRetentionAmount,
       outstandingIptuAmount: outstandingIptu,
       ...(linkedIptu&&sync.source?{outstandingIptuSource:sync.source}:{}),
       outstandingSaleCostsAmount: outstandingSaleCosts,
@@ -247,7 +259,7 @@ export const DistratoScreenTab: React.FC<DistratoScreenTabProps> = ({
             {clickable(totals.calculatedRetentionAmount,'retenção','retention','- ')}
           </div>
           <p className="text-xs text-amber-700/80 mt-1">
-            {fixedMode?'Retenção por valor fixo informado':`Retenção de ${retentionTotalPct}% aplicada sobre o total pago`}
+            {fixedMode?'Retenção por valor fixo informado · '+(equivalentPct===null?'sem base':equivalentPct.toLocaleString('pt-BR',{maximumFractionDigits:6})+'%'):`Retenção de ${retentionTotalPct}% aplicada sobre o total pago`}
           </p>
         </div>
 
@@ -371,13 +383,21 @@ export const DistratoScreenTab: React.FC<DistratoScreenTabProps> = ({
             Parâmetros de Retenção Contratual
           </h4>
 
-          {task.category==='Acordo Jurídico'&&<label className="block text-xs font-semibold">Modalidade de retenção
-            <select className="block w-full border rounded p-2" disabled={!canEdit} value={retentionMode} onChange={e=>setRetentionMode(e.target.value as 'percentage'|'fixed')}><option value="percentage">Percentual</option><option value="fixed">Valor fixo (R$)</option></select>
+          {<label className="block text-xs font-semibold">Modalidade de retenção
+            <select className="block w-full border rounded p-2" disabled={!canEdit} value={retentionMode} onChange={e=>switchRetentionMode(e.target.value as 'percentage'|'fixed')}><option value="percentage">Percentual</option><option value="fixed">Valor fixo (R$)</option></select>
           </label>}
-          {fixedMode?<label className="block text-xs font-semibold">Valor fixo da retenção (R$)
-            <DistratoMoneyField label="Valor fixo da retenção" value={fixedRetention} onChange={setFixedRetention} disabled={!canEdit} max={totals.totalPaidAmount}/> 
-            {fixedRetention>totals.totalPaidAmount&&<span role="alert">Valor superior ao total pago.</span>}
-          </label>:<><div>
+          {retentionModeError&&<p role="alert" className="text-xs font-semibold text-rose-600">{retentionModeError}</p>}
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <label className="block text-xs font-semibold">Valor total da retenção (R$)
+              <DistratoMoneyField label="Valor total da retenção" value={fixedMode?fixedRetention:totals.calculatedRetentionAmount} onChange={v=>{setFixedRetention(v);setRetentionModeError('');setRetentionMode('fixed');}} disabled={!canEdit} max={totals.totalPaidAmount}/>
+            </label>
+            <div className="text-xs font-semibold">Percentual total equivalente
+              <output className="mt-1 block rounded border p-2 text-sm">{equivalentPct===null?'Sem base para cálculo':equivalentPct.toLocaleString('pt-BR',{maximumFractionDigits:6})+'%'}</output>
+            </div>
+          </div>
+          {fixedMode&&validateFixedRetention(totals.totalPaidAmount,fixedRetention)&&<p role="alert" className="text-xs text-rose-600">Valor superior ao total pago ou inválido.</p>}
+          <p className="text-xs">Edite o valor em reais ou escolha Percentual para informar a alíquota. O valor equivalente é recalculado sobre o total pago, sem duplicar descontos.</p>
+          {fixedMode?<p className="text-xs">{retentionEntries.length?'Retenções adicionais preservadas, mas não somadas ao valor fixo total.':'O valor fixo é a retenção total.'}</p>:<><div>
             <div className="flex items-center justify-between mb-1.5">
               <label className="text-xs font-semibold text-slate-700">
                 Percentual de Retenção (X% do valor pago)
