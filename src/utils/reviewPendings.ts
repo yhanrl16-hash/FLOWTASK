@@ -1,3 +1,4 @@
+import {bilateralReviewRuleApplies} from './bilateralReviewChecklist';
 import type {AdminClientBlockItem,AdminConferenceData,PendingItem,ProcessTask} from '../types';
 import {ARAGUAINA_NOTICE_RULE_ID,isAraguainaReviewProcess,RETIRED_OPEN_INSTALLMENTS_RULE_ID} from './reviewDocumentChecks';
 import {synchronizeFolderPathPending} from './processFolderPathPending';
@@ -39,7 +40,7 @@ export function getReviewRequirements(
   return [
     ...documents.filter(doc=>doc.id!=='doc-13'&&reviewDocumentApplies(task,doc.id)).map(toDocumentRequirement),
     ...(conference.rules||[])
-      .filter(rule=>rule.id!==RETIRED_OPEN_INSTALLMENTS_RULE_ID&&(rule.id!==ARAGUAINA_NOTICE_RULE_ID||isAraguainaReviewProcess(task))&&(task.category!=='Distrato Bilateral'||rule.ruleCategory!=='vistoria'))
+      .filter(rule=>bilateralReviewRuleApplies(rule,task.category,conference.documents||[])&&rule.id!==RETIRED_OPEN_INSTALLMENTS_RULE_ID&&(rule.id!==ARAGUAINA_NOTICE_RULE_ID||isAraguainaReviewProcess(task))&&(task.category!=='Distrato Bilateral'||rule.ruleCategory!=='vistoria'))
       .map(rule=>({
         id:pendingId('rule',rule.id),
         description:'Revisão — Conferência: '+rule.title,

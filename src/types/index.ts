@@ -286,9 +286,6 @@ export interface BankAccountDetails {
 }
 
 export interface DistratoScreenData {
-  /** Dados exclusivamente da rescisão bilateral; ausência preserva registros legados. */
-  bilateralContractValue?: number;
-  bilateralEnjoymentRetention?: number;
   // Tela de Distrato: Valor pago pelo cliente de onde deverá calcular
   paidPrincipalAmount: number; // Valor Principal
   contractInterestAmount: number; // Juros Contratual
@@ -299,6 +296,8 @@ export interface DistratoScreenData {
   totalPaidAmount: number; // Total Pago pelo cliente (calculado)
   retentionPercentage: number; // Percentual contratual original (legado)
   retentionMode?: 'percentage' | 'fixed';
+  /** Explicitly informed only for bilateral cancellations; legacy records keep their original basis until reviewed. */
+  bilateralRetention?: {contractAmount:number;fruitionAmount:number};
   fixedRetentionAmount?: number;
   retentionEntries?: import('../utils/retentionBreakdown').RetentionEntry[]; // Retenções adicionais sobre a mesma base
   calculatedRetentionAmount: number; // Valor da retenção calculado

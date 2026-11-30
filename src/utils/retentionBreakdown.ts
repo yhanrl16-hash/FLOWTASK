@@ -67,3 +67,20 @@ export function validateMixedRetention(totalPaid:number,primary:number,entries:r
  const pct=totalRetentionPercent(primary,entries);
  if(Math.round(totalPaid*pct)+Math.round(fixed*100)>Math.round(totalPaid*100))return 'A soma dos descontos não pode ultrapassar o total pago.';
 }
+
+type BilateralRetentionData={bilateralRetention?:{contractAmount:number;fruitionAmount:number}};
+export function distratoRetentionBase(data:BilateralRetentionData,totalPaid:number):number{
+ return data.bilateralRetention?Math.max(0,Number(data.bilateralRetention.contractAmount)||0):totalPaid;
+}
+export function distratoFruition(data:BilateralRetentionData):number{
+ return data.bilateralRetention?Math.round(Math.max(0,Number(data.bilateralRetention.fruitionAmount)||0)*100)/100:0;
+}
+export function contractualRetentionAmount(data:BilateralRetentionData,totalRetention:number):number{
+ return Math.round((totalRetention-distratoFruition(data))*100)/100;
+}
+export function validateBilateralRetention(data:BilateralRetentionData):string|undefined{
+ if(!data.bilateralRetention)return;
+ const {contractAmount,fruitionAmount}=data.bilateralRetention;
+ if(!Number.isFinite(contractAmount)||contractAmount<=0)return 'Informe o valor do contrato para calcular a retenção bilateral.';
+ if(!Number.isFinite(fruitionAmount)||fruitionAmount<0)return 'Informe um valor de fruição válido e não negativo.';
+}

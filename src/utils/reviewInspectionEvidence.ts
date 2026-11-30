@@ -1,3 +1,4 @@
+import {bilateralVisibleDocuments} from './bilateralReviewChecklist';
 import type {AdminConferenceDocumentItem,DocumentItem,ProcessTask} from '../types';
 
 /** Item de checklist documental aposentado: não deve mais ser obrigatório. */
@@ -46,7 +47,7 @@ export function visibleConferenceDocuments(
  documents:readonly AdminConferenceDocumentItem[],
  category:ProcessTask['category'],
 ):AdminConferenceDocumentItem[]{
- return documents.filter(doc=>doc.id!==RETIRED_DISTRATO_CHECKLIST_ID&&
+ return bilateralVisibleDocuments(documents,category).filter(doc=>doc.id!==RETIRED_DISTRATO_CHECKLIST_ID&&
   (category!=='Distrato Bilateral'||doc.id!==INSPECTION_PHOTO_DOCUMENT_ID))
   .map(doc=>doc.id===INSPECTION_PHOTO_DOCUMENT_ID?{...doc,name:INSPECTION_PHOTO_REVIEW_DOCUMENT.name}:doc);
 }

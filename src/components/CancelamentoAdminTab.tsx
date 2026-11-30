@@ -1,4 +1,4 @@
-import {bilateralReviewDocuments} from '../utils/bilateralDocuments';
+import {mergeBilateralDocuments,bilateralDocumentGroup,bilateralReviewRuleApplies,BILATERAL_FILE_ORDER} from '../utils/bilateralReviewChecklist';
 import {CurrencyInput} from './CurrencyInput';
 import {reviewSpeReferences} from '../utils/reviewSpeReferences';
 import {isReviewBlockChecked} from '../utils/reviewPendings';
@@ -377,7 +377,6 @@ export const CancelamentoAdminTab: React.FC<CancelamentoAdminTabProps> = ({
   const [clientIncludedInSpc,setClientIncludedInSpc]=useSessionDraftState<'sim'|'nao'|''>(userId,draftScope,'clientIncludedInSpc',initial.conferenceData?.clientIncludedInSpc??'');
   const [commissionSaleNumber,setCommissionSaleNumber]=useSessionDraftState<string>(userId,draftScope,'commissionSaleNumber',initial.conferenceData?.commissionSaleNumber||'');
   const [conferenceDocs, setConferenceDocs] = useSessionDraftState<AdminConferenceDocumentItem[]>(userId,draftScope,'conferenceDocs',() => {
-    if(task.category==='Distrato Bilateral')return bilateralReviewDocuments(initial.conferenceData?.documents);
     if (initial.conferenceData?.documents && initial.conferenceData.documents.length > 0) {
       const saved=initial.conferenceData.documents.map(doc => doc.id === 'doc-10' ? {...doc,name:'Notificação extrajudicial (quando aplicável).',applicableCondition:'Quando aplicável; retorno cartorário não obrigatório'} : doc);
       if(!saved.some(doc=>doc.id==='doc-13'))saved.push({id:'doc-13',name:'Comentário do CAPYS (igual ao Comentário Oficial do Processo).',checked:false});
@@ -385,16 +384,20 @@ export const CancelamentoAdminTab: React.FC<CancelamentoAdminTabProps> = ({
       // nem cobrá-lo. Nova foto é acrescentada com ID estável nos legados.
       if(task.category!=='Distrato Bilateral'&&!saved.some(doc=>doc.id===INSPECTION_PHOTO_DOCUMENT_ID))
         saved.splice(saved.findIndex(doc=>doc.id==='doc-13'),0,{...INSPECTION_PHOTO_REVIEW_DOCUMENT});
-      return saved;
+      return task.category==='Distrato Bilateral'&&mode==='review'?mergeBilateralDocuments(saved):saved;
     }
-    return DEFAULT_CONFERENCE_DOCUMENTS;
+    return task.category==='Distrato Bilateral'&&mode==='review'?mergeBilateralDocuments([]):DEFAULT_CONFERENCE_DOCUMENTS;
   });
 
   // Sessões de revisão antigas podem conter um rascunho anterior à nova foto.
   // Acrescentar apenas o item novo sem redefinir checkboxes ou apagar o doc-1
   // preservado em dados históricos, nem tocar no formulário administrativo.
   React.useEffect(()=>{
-    if(mode!=='review'||task.category==='Distrato Bilateral')return;
+    if(mode!=='review')return;
+    if(task.category==='Distrato Bilateral'){
+      setConferenceDocs(previous=>{const next=mergeBilateralDocuments(previous);return JSON.stringify(next)===JSON.stringify(previous)?previous:next;});
+      return;
+    }
     setConferenceDocs(previous=>{
       if(previous.some(doc=>doc.id===INSPECTION_PHOTO_DOCUMENT_ID))return previous;
       const next=previous.slice();
@@ -413,6 +416,7 @@ export const CancelamentoAdminTab: React.FC<CancelamentoAdminTabProps> = ({
 
   const isAraguaina=isAraguainaReviewProcess(task);
   const conferenceRules = activeReviewRules(allConferenceRules)
+    .filter(rule=>bilateralReviewRuleApplies(rule,task.category,conferenceDocs))
     .filter(rule=>rule.id!==EXTRAJUDICIAL_PROPERTY_RULE.id||conferenceDocs.some(doc=>doc.id==='doc-10'))
     .filter(rule=>rule.id!==IPTU_PROPERTY_RULE.id||conferenceDocs.some(doc=>doc.id==='doc-11'))
     .filter(rule=>rule.id!==ARAGUAINA_NOTICE_RULE_ID||isAraguaina)
@@ -635,7 +639,7 @@ export const CancelamentoAdminTab: React.FC<CancelamentoAdminTabProps> = ({
 
   const generateConferenceSummaryText = () => {
     const lines = [
-      `=== RESUMO DE CONFERÊNCIA DE CANCELAMENTO ADMINISTRATIVO ===`,
+      task.category==='Distrato Bilateral'?'=== RESUMO DE CONFERÊNCIA DE RESCISÃO BILATERAL ===':'=== RESUMO DE CONFERÊNCIA DE CANCELAMENTO ADMINISTRATIVO ===',
       `Processo: ${task.processNumber} | Cliente: ${task.clientName || 'N/A'}`,
       `Imóvel: ${task.enterprise || 'Loteamento'} - Quadra ${task.quadra || '-'} Lote ${task.lote || '-'}`,
       `Data da Conferência: ${new Date().toLocaleDateString('pt-BR')} às ${new Date().toLocaleTimeString('pt-BR')}`,
@@ -698,7 +702,7 @@ export const CancelamentoAdminTab: React.FC<CancelamentoAdminTabProps> = ({
       resolvedPendingIds,
       reopenedPendingIds,
       documents: conferenceDocs.map(doc=>doc.id===INSPECTION_PHOTO_DOCUMENT_ID?{...doc,name:INSPECTION_PHOTO_REVIEW_DOCUMENT.name}:doc),
-      rules: [...conferenceRules,...(!isAraguaina?allConferenceRules.filter(rule=>rule.id===ARAGUAINA_NOTICE_RULE_ID):[])],
+      rules: [...conferenceRules,...allConferenceRules.filter(rule=>!conferenceRules.some(active=>active.id===rule.id)&&(task.category==='Distrato Bilateral'||(!isAraguaina&&rule.id===ARAGUAINA_NOTICE_RULE_ID)))],
       clientBlocks,
       hasClientBlockChecked,
       consultationResult,
@@ -1089,12 +1093,15 @@ export const CancelamentoAdminTab: React.FC<CancelamentoAdminTabProps> = ({
             {openDocsSection && (
               <div className="p-4 sm:p-5">
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
-                  {regularConferenceDocs.map(doc => {
+                  {regularConferenceDocs.map((doc,docIndex) => {
                     const isChecked = isDocumentConforme(doc);
                     const isNotApp = doc.id!==INSPECTION_PHOTO_DOCUMENT_ID&&doc.notApplicable;
                     const isResolvedViaPendings=isResolvedInPendings('doc',doc.id);
                     const relatedRules=reviewRulesForDocument(doc.id,conferenceRules);
+                    const group=task.category==='Distrato Bilateral'?bilateralDocumentGroup(doc.id):undefined;
                     return (
+                      <React.Fragment key={doc.id}>
+                      {group&&(docIndex===0||bilateralDocumentGroup(regularConferenceDocs[docIndex-1].id)!==group)&&<h4 className="md:col-span-2 mt-2 border-b border-slate-500 pb-2 text-sm font-bold">{group}</h4>}
                       <div
                         key={doc.id}
                         className={`p-3.5 rounded-xl border transition flex items-start gap-3 ${
@@ -1150,6 +1157,7 @@ export const CancelamentoAdminTab: React.FC<CancelamentoAdminTabProps> = ({
                               Confira a foto no sistema de origem. Não é necessário anexá-la ao FLOWTASK. A marcação registra sua conferência manual.
                             </p>
                           )}
+                          {task.category==='Distrato Bilateral'&&(doc.id==='bilateral-names'||doc.id==='bilateral-pdf')&&<div className="mt-2 space-y-1 rounded border border-slate-500 p-3 text-xs"><p><strong>Nome da pasta:</strong> {task.clientName||'Nome completo do cliente'}</p><p className="font-bold">Ordem dos documentos — exemplos de nomenclatura:</p><ol className="list-decimal space-y-1 pl-5">{BILATERAL_FILE_ORDER.map(name=><li key={name}>{name}</li>)}</ol><p>Substitua os exemplos de venda e obra pelas referências reais de cada documento. Não use a venda atual para documentos de outra venda.</p><p><strong>PDF final:</strong> {task.clientName||'NOME DO CLIENTE'} – {speReferences.saleNumber} – {task.enterprise||'OBRA'}.pdf</p><p>Conferência manual: reunir os arquivos na ordem indicada, convertendo os documentos Word para PDF. Itens condicionais somente quando aplicáveis.</p></div>}
                           {doc.applicableCondition && (
                             <p className="mt-1.5 text-[10px] text-amber-700 bg-amber-50 px-2 py-0.5 rounded border border-amber-200/60 font-medium">
                               Condição: {doc.applicableCondition}
@@ -1313,6 +1321,7 @@ export const CancelamentoAdminTab: React.FC<CancelamentoAdminTabProps> = ({
                           </fieldset>
                         </div>
                       </div>
+                      </React.Fragment>
                     );
                   })}
                 </div>
