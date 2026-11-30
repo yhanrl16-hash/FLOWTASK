@@ -1,3 +1,4 @@
+import {CurrencyInput} from './CurrencyInput';
 import {simulateInstallmentMaintenance} from '../utils/installmentMaintenance';
 import {SearchableSelect} from './SearchableSelect';
 import {CpfCnpjInput} from './CpfCnpjInput';
@@ -265,7 +266,7 @@ export const AcordoJuridicoTab: React.FC<AcordoJuridicoTabProps> = ({
         {rows.map((row,i)=><div key={i} className="flex flex-wrap gap-2 items-center">
           <span>{i+1}ª {row.isFixed?'· Fixada':''}</span>
           <input aria-label={label+' vencimento '+(i+1)} type="date" disabled={!canEdit} value={row.dueDate} onChange={e=>{const date=e.target.value;setRows(rows.map((r,j)=>j===i?{...r,dueDate:date}:j>i&&date?{...r,dueDate:monthlyDueDate(date,j-i)}:r));}}/>
-          <input key={row.amount} aria-label={label+' valor '+(i+1)} type="number" min="0" step="0.01" disabled={!canEdit} defaultValue={row.amount} onKeyDown={e=>{if(e.key==='Enter'){e.preventDefault();e.currentTarget.blur();}}} onBlur={e=>{
+          <CurrencyInput key={row.amount} aria-label={label+' valor '+(i+1)} type="number" min="0" step="0.01" disabled={!canEdit} defaultValue={row.amount} onKeyDown={e=>{if(e.key==='Enter'){e.preventDefault();e.currentTarget.blur();}}} onBlur={e=>{
             const raw=e.currentTarget.value;const value=Number(raw);
             if(!raw.trim()||!Number.isFinite(value)||value<0){e.currentTarget.value=String(row.amount);setScheduleErrors(old=>({...old,[label]:'Informe um valor válido.'}));return;}
             if(cents(value)===cents(row.amount))return;
@@ -474,7 +475,7 @@ export const AcordoJuridicoTab: React.FC<AcordoJuridicoTabProps> = ({
             <label className="block text-xs font-semibold text-slate-700 mb-1">
               Valor total do acordo judicial (R$) *
             </label>
-            <input
+            <CurrencyInput
               type="number"
               step="0.01"
               min="0"
@@ -488,7 +489,7 @@ export const AcordoJuridicoTab: React.FC<AcordoJuridicoTabProps> = ({
             <label className="block text-xs font-semibold text-slate-700 mb-1">
               Valor Retido de IPTU (R$)
             </label>
-            <input
+            <CurrencyInput
               type="number"
               step="0.01"
               min="0"
@@ -576,7 +577,7 @@ export const AcordoJuridicoTab: React.FC<AcordoJuridicoTabProps> = ({
               <label className="block text-xs font-semibold text-blue-900 mb-1">
                 Valor do IPTU a Pagar (R$)
               </label>
-              <input
+              <CurrencyInput
                 type="number"
                 step="0.01"
                 min="0"
@@ -617,7 +618,7 @@ export const AcordoJuridicoTab: React.FC<AcordoJuridicoTabProps> = ({
           </select>
         </label>
         {hasLawyerFees&&<label className="block text-sm">Valor destinado ao advogado (R$)
-          <input className="block w-full rounded border p-2" type="number" min="0" max={includedFees?distributableCents/100:undefined} step="0.01" disabled={!canEdit} value={lawyerFeesAmount} onChange={e=>setLawyerFeesAmount(Math.max(0,Number(e.target.value)||0))}/>
+          <CurrencyInput className="block w-full rounded border p-2" type="number" min="0" max={includedFees?distributableCents/100:undefined} step="0.01" disabled={!canEdit} value={lawyerFeesAmount} onChange={e=>setLawyerFeesAmount(Math.max(0,Number(e.target.value)||0))}/>
         </label>}
         <p>Valor destinado ao titular: <strong>{formatBRL(netAmountToReceive)}</strong></p>
         <p>Valor destinado ao advogado: <strong>{formatBRL(allocatedLawyerCents/100)}</strong></p>
@@ -812,7 +813,7 @@ export const AcordoJuridicoTab: React.FC<AcordoJuridicoTabProps> = ({
                 <label className="block text-xs font-semibold text-slate-700 mb-1">
                   Valor dos Honorários (R$) *
                 </label>
-                <input
+                <CurrencyInput
                   type="number"
                   step="0.01"
                   min="0"
@@ -1010,7 +1011,7 @@ export const AcordoJuridicoTab: React.FC<AcordoJuridicoTabProps> = ({
                 <label className="block text-xs font-semibold text-slate-700 mb-1">
                   Valor da Indenização (R$)
                 </label>
-                <input
+                <CurrencyInput
                   type="number"
                   step="0.01"
                   min="0"
