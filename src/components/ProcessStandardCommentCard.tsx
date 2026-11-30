@@ -10,6 +10,7 @@ import {generateOfficialProcessComment} from '../utils/officialProcessComment';
 import {finalCommentText} from '../utils/finalCommentText';
 import {canonicalCommentRefund,commentFinancialDiscrepancies,deriveProcessCommentSchedule,commentFieldOrigin,type CommentOrigin} from '../utils/commentProcessBindings';
 import {ClickableFinancialText} from './ClickableFinancialText';
+import {judicialCommentParts,judicialCommentHtml} from '../utils/judicialCommentFormatting';
 import type {AmountOrigin} from '../utils/financialAmountNavigation';
 
 type Props={
@@ -31,6 +32,7 @@ export const ProcessStandardCommentCard:React.FC<Props>=({
 })=>{
  const [model,setModel]=useState('process');
  const [copied,setCopied]=useState(false);
+ const [plainCopy,setPlainCopy]=useState(false);
  const [inserted,setInserted]=useState(false);
  const [error,setError]=useState('');
  const [editingModel,setEditingModel]=useState<string|null>(null);
@@ -54,6 +56,7 @@ export const ProcessStandardCommentCard:React.FC<Props>=({
  const customized=task.editedProcessComments?.[model];
  const output=customized?.content??automaticText;
  const complete=Boolean(output.trim())&&missing.length===0;
+ const formatJudicial=task.category==='Acordo Jurídico'&&model==='process';
  const editedFromOutdatedSource=Boolean(customized&&customized.baseText!==automaticText);
  const hasLegacyText=Boolean(task.generatedProcessComment!==undefined||
   task.generatedPaymentComment!==undefined||Object.keys(task.generatedFinancialComments||{}).length);
@@ -79,8 +82,14 @@ export const ProcessStandardCommentCard:React.FC<Props>=({
  };
  const copy=async()=>{
   if(!complete)return;
-  try{await navigator.clipboard.writeText(output);setCopied(true);setError('');}
-  catch{setError('Não foi possível copiar. Verifique as permissões da área de transferência.');}
+  try{
+   setPlainCopy(false);
+   if(formatJudicial&&typeof ClipboardItem!=='undefined'&&navigator.clipboard.write){
+    try{await navigator.clipboard.write([new ClipboardItem({'text/plain':new Blob([output],{type:'text/plain'}),'text/html':new Blob([judicialCommentHtml(output)],{type:'text/html'})})]);}
+    catch{await navigator.clipboard.writeText(output);setPlainCopy(true);}
+   }else{await navigator.clipboard.writeText(output);setPlainCopy(formatJudicial);}
+   setCopied(true);setError('');
+  }catch{setError('Não foi possível copiar. Verifique as permissões da área de transferência.');}
  };
  const insert=()=>{
   if(!complete||!onInsertCommentIntoTask)return;
@@ -173,7 +182,9 @@ export const ProcessStandardCommentCard:React.FC<Props>=({
        <button type="button" onClick={cancelEdit} className="rounded-md border border-slate-300 px-3 py-2 text-xs font-bold text-slate-700">Cancelar</button>
      </div>
    </div>}
-   <pre className="min-h-28 whitespace-pre-wrap break-words rounded-xl border border-slate-800 bg-slate-950 p-4 font-mono text-xs leading-relaxed text-emerald-200"><ClickableFinancialText text={output||'Nenhum comentário disponível para este processo.'} task={task} onNavigate={onNavigateToSource}/></pre>
+   {formatJudicial&&<p className="text-xs text-slate-600">Vermelho e negrito: informações decisivas. Negrito: informações complementares relevantes. A cópia mantém a formatação quando o destino aceita texto rico.</p>}
+   {formatJudicial&&copied&&plainCopy&&<p role="status" className="text-xs font-semibold text-amber-600">Copiado como texto simples. O navegador não disponibilizou a formatação rica.</p>}
+   {formatJudicial&&output?<div className="ft-judicial-comment-preview min-h-28 whitespace-pre-wrap break-words rounded-xl border p-4 text-sm leading-relaxed" aria-label="Prévia formatada do comentário jurídico">{judicialCommentParts(output).map((part,index,all)=>{const child=<ClickableFinancialText text={part.text} task={task} onNavigate={onNavigateToSource} precedingText={all.slice(0,index).map(p=>p.text).join('').slice(-100)}/>;return part.level==='normal'?<React.Fragment key={index}>{child}</React.Fragment>:<strong key={index} className={part.level==='critical'?'ft-judicial-critical':'ft-judicial-important'}>{child}</strong>;})}</div>:<pre className="min-h-28 whitespace-pre-wrap break-words rounded-xl border border-slate-800 bg-slate-950 p-4 font-mono text-xs leading-relaxed text-emerald-200"><ClickableFinancialText text={output||'Nenhum comentário disponível para este processo.'} task={task} onNavigate={onNavigateToSource}/></pre>}
    {!complete&&<p className="text-xs font-semibold text-amber-900">Copiar e registrar ficam bloqueados até que os dados necessários estejam cadastrados no processo.</p>}
   </div>
  </section>;
