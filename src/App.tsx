@@ -53,6 +53,7 @@ import {
 } from './data/mockData';
 import { calculateProcessSLA, SLA_MS, isTaskSlaExempt, isStageAfterApproval, isTaskClosed, isStageSlaEnabled } from './utils/sla';
 import {addWorkingMs,calculateWorkingMsBetween,saturdayAccessKey,setSlaSaturdayAccesses,type SlaWorkSchedule} from './utils/slaWorkSchedule';
+import {saturdayAccessFailure} from './utils/flowAvailability';
 import {watchSlaWorkSchedule,saveSlaWorkSchedule,watchSlaSaturdayAccesses,registerSlaSaturdayAccess} from './services/slaWorkSchedule';
 import { Navbar } from './components/Navbar';
 import {NavigationPageHeader} from './components/NavigationPageHeader';
@@ -189,14 +190,14 @@ export function App() {
   useEffect(()=>{
     let active=true,registeredDay:string|null=null,posting=false;
     setSaturdayAccessReady(false);
-    const stop=watchSlaSaturdayAccesses(()=>{if(active){setSaturdayAccessRevision(v=>v+1);setSaturdayAccessReady(true);setSaturdayAccessError('');}},error=>{if(active){setSaturdayAccessReady(false);setSaturdayAccessError('Expediente excepcional não confirmado: '+error.message);}});
+    const stop=watchSlaSaturdayAccesses(()=>{if(active){setSaturdayAccessRevision(v=>v+1);setSaturdayAccessReady(true);setSaturdayAccessError('');}},error=>{if(active){setSaturdayAccessReady(false);setSaturdayAccessError(saturdayAccessFailure(error,'read'));}});
     const register=async()=>{
       if(!active||posting||!navigator.onLine||document.visibilityState!=='visible'||auth.currentUser?.uid!==currentUser.id)return;
       const now=new Date(),day=saturdayAccessKey(now);
       if(!day||registeredDay===day)return;
       posting=true;
       try{await registerSlaSaturdayAccess(currentUser.id,now);registeredDay=day;}
-      catch(error){if(active)setSaturdayAccessError('Não foi possível registrar o acesso de sábado. Confira as regras do Firestore e a conexão.');}
+      catch(error){if(active){setSaturdayAccessReady(false);setSaturdayAccessError(saturdayAccessFailure(error,'register'));}}
       finally{posting=false;}
     };
     const check=()=>{void register();};
