@@ -79,6 +79,11 @@ export const CSV_ASSOCIATIONS=[
  ['STATUS DO PROCESSO','Status original; etapa escolhida na prévia'],['Coluna1','Coluna original preservada'],
 ] as const;
 const fields=new Map(CSV_ASSOCIATIONS.map(([label,destination])=>[csvHeaderKey(label),destination]));
+const headerAliases:Readonly<Record<string,readonly string[]>>={CODOBRA:['OBRA'],TAXACARTORIO:['TAXADECARTORIO']};
+const headerIndexFor=(headers:string[],label:string)=>{
+ const key=csvHeaderKey(label),exact=headers.findIndex(h=>csvHeaderKey(h)===key);
+ return exact>=0?exact:headers.findIndex(h=>(headerAliases[key]||[]).includes(csvHeaderKey(h)));
+};
 /** Chave normalizada do campo do FLOWTASK => índice da coluna do CSV. */
 export type CsvColumnMapping=Record<string,number>;
 export type CsvImportCategory='Distrato Unilateral'|'Distrato Bilateral';
@@ -86,7 +91,7 @@ export const CSV_CATEGORY_ERROR='Tipo do distrato não informado ou não reconhe
 export function defaultCsvColumnMapping(headers:string[]):CsvColumnMapping{
  const mapping:CsvColumnMapping={};
  for(const [label] of CSV_ASSOCIATIONS){
-  const index=headers.findIndex(header=>csvHeaderKey(header)===csvHeaderKey(label));
+  const index=headerIndexFor(headers,label);
   if(index>=0)mapping[csvHeaderKey(label)]=index;
  }
  return mapping;
@@ -102,7 +107,7 @@ export function suggestCsvHeaderLine(rows:string[][]):number{
  if(!options.length)throw Error('Não foi possível identificar uma linha de títulos com duas ou mais colunas.');
  const ranking=options.map(line=>{
   const names=rows[line-1].map(csvHeaderKey).filter(Boolean);
-  const exact=CSV_ASSOCIATIONS.filter(([label])=>names.includes(csvHeaderKey(label))).length;
+  const exact=CSV_ASSOCIATIONS.filter(([label])=>headerIndexFor(rows[line-1],label)>=0).length;
   return {line,score:exact*1000+Math.min(names.length,60)*2+new Set(names).size};
  });
  ranking.sort((a,b)=>b.score-a.score||a.line-b.line);
@@ -112,7 +117,7 @@ export function csvImportRowErrors(row:AdministrativeCsvRow,categoryOverride:Csv
  return categoryOverride?row.errors.filter(error=>error!==CSV_CATEGORY_ERROR):row.errors;
 }
 const required=['CÓD. OBRA','CHAVE','VENDA','NOME DO CLIENTE','TIPO DO DISTRATO'];
-export function isAdministrativeCsv(headers:string[]):boolean{return required.every(h=>headers.some(v=>csvHeaderKey(v)===csvHeaderKey(h)));}
+export function isAdministrativeCsv(headers:string[]):boolean{return required.every(h=>headerIndexFor(headers,h)>=0);}
 export function csvMoney(raw:string,label:string):number|undefined {
  const text=repairCsvText(raw).replace(/R\$/gi,'').replace(/[\s\u00a0]/g,'');
  if(!text||/^[-–—]+$/.test(text))return undefined;
@@ -144,6 +149,9 @@ export function inspectAdministrativeCsv(text:string,separator:'auto'|','|';'='a
  for(let index=0;index<data.length;index++){
   const raw=data[index],line=headerIndex+index+2;
   const values:Record<string,string>=Object.fromEntries(keys.map((key,i)=>[key,repairCsvText(raw[i]||'')]));
+  if(!options.mapping){
+   for(const [label] of CSV_ASSOCIATIONS){const index=headerIndexFor(headers,label);if(index>=0)values[csvHeaderKey(label)]=repairCsvText(raw[index]||'');}
+  }
   if(options.mapping){
    for(const [label] of CSV_ASSOCIATIONS){
     const index=options.mapping[csvHeaderKey(label)];
