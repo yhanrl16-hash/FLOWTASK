@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import {DEFAULT_CONFERENCE_DOCUMENTS,DEFAULT_CONFERENCE_RULES} from '../src/components/CancelamentoAdminTab';
 import {
-  activeReviewRules,isAraguainaReviewProcess,RECENT_SALE_RECEIPTS_RULE,EXTRAJUDICIAL_PROPERTY_RULE,REVIEW_RULE_IDS_BY_DOCUMENT,reviewRulesForDocument,reviewAssignmentOfRightsAlert,
+  activeReviewRules,isAraguainaReviewProcess,RECENT_SALE_RECEIPTS_RULE,EXTRAJUDICIAL_PROPERTY_RULE,IPTU_PROPERTY_RULE,REVIEW_RULE_IDS_BY_DOCUMENT,reviewRulesForDocument,reviewAssignmentOfRightsAlert,
   toggleReviewDocumentWaiver,toggleReviewRuleWaiver,
 } from '../src/utils/reviewDocumentChecks';
 import type {ProcessTask,AdminConferenceData} from '../src/types';
@@ -117,3 +117,19 @@ assert.equal(synchronizeReviewPendings({...task,pendings:pending},waived,stamp).
 assert.match(section,/Dados cadastrados para comparação: Obra:/);
 assert.match(section,/task\.quadra\?\.trim\(\)/);
 assert.match(section,/task\.lote\?\.trim\(\)/);
+
+const iptuPropertyId='review-pending:rule:'+IPTU_PROPERTY_RULE.id;
+assert.deepEqual(reviewRulesForDocument('doc-11',rules).map(rule=>rule.id),['conf-6',IPTU_PROPERTY_RULE.id]);
+assert.equal(activeReviewRules([]).find(rule=>rule.id===IPTU_PROPERTY_RULE.id)?.checked,false);
+assert.equal(activeReviewRules(activeReviewRules([])).filter(rule=>rule.id===IPTU_PROPERTY_RULE.id).length,1);
+assert.equal(activeReviewRules([{...IPTU_PROPERTY_RULE,checked:true}]).find(rule=>rule.id===IPTU_PROPERTY_RULE.id)?.checked,true);
+const oldIptuConference={...conference,rules:conference.rules.filter(rule=>rule.id!==IPTU_PROPERTY_RULE.id)};
+assert.ok(!getReviewRequirements(task,oldIptuConference).some(rule=>rule.id===iptuPropertyId));
+const newIptuConference={...oldIptuConference,rules:activeReviewRules(oldIptuConference.rules)};
+const iptuPendings=synchronizeReviewPendings(task,newIptuConference,stamp);
+assert.equal(iptuPendings.find(p=>p.id===iptuPropertyId)?.status,'pendente');
+const checkedIptu={...newIptuConference,rules:newIptuConference.rules.map(rule=>rule.id===IPTU_PROPERTY_RULE.id?{...rule,checked:true}:rule)};
+assert.equal(synchronizeReviewPendings({...task,pendings:iptuPendings},checkedIptu,stamp).find(p=>p.id===iptuPropertyId)?.status,'concluida');
+const waivedIptu={...newIptuConference,rules:toggleReviewRuleWaiver(newIptuConference.rules,IPTU_PROPERTY_RULE.id)};
+assert.equal(synchronizeReviewPendings({...task,pendings:iptuPendings},waivedIptu,stamp).find(p=>p.id===iptuPropertyId)?.status,'cancelada');
+assert.ok(section.includes('rule.id===IPTU_PROPERTY_RULE.id'));
