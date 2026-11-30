@@ -13,9 +13,9 @@ const severity:Record<RiskLevel,string>={critical:'Crítico',high:'Alto',moderat
 const priority={urgente:'Urgente',alta:'Alta',normal:'Normal',baixa:'Baixa'};
 const percent=(n:number,d:number)=>d?(100*n/d).toLocaleString('pt-BR',{maximumFractionDigits:1})+'%':'Sem registros';
 const date=(v:string|number)=>new Date(v).toLocaleString('pt-BR');
-const field='rounded-lg border border-slate-400 bg-white p-2 text-sm text-slate-900';
-const panel='rounded-xl border border-slate-300 bg-white p-4 text-slate-900 shadow-sm';
-const button='rounded-lg border border-slate-300 px-3 py-2 text-sm font-semibold text-indigo-700 hover:bg-indigo-50';
+const field='ft-intelligence-field rounded-lg border p-2 text-sm';
+const panel='ft-intelligence-panel rounded-xl border p-4 shadow-sm';
+const button='ft-intelligence-button rounded-lg border px-3 py-2 text-sm font-semibold';
 function Metric({label,value,detail}:{label:string;value:React.ReactNode;detail:string}){
  return <div className={panel}><div className="text-xs font-semibold text-slate-600">{label}</div><div className="mt-2 text-xl font-bold tabular-nums">{value}</div><p className="mt-1 text-xs text-slate-600">{detail}</p></div>;
 }
@@ -34,11 +34,11 @@ export function FlowIntelligenceView({tasks,stages,now,uid,sync,onRetryClock,onO
  // Minute precision avoids rerunning expensive duplicate and financial checks every tick.
  const {dataReady:ready,clockReady}=flowAvailability(sync);
  const checks=flowSyncChecks(sync);
- const syncPanel=(!ready||!clockReady)&&<div role="status" className={panel}><h3 className="font-bold">{ready?'Expediente SLA ainda não confirmado':'Sincronização da base de processos'}</h3><p className="mt-1 text-sm">{ready?'Os dados confirmados estão disponíveis. Somente riscos de SLA e inatividade em horas úteis ficam temporariamente suspensos.':'Os dados dos processos ainda não estão confirmados. Nenhum indicador provisório será exibido.'}</p><div className="mt-3 space-y-2">{checks.map(check=><div key={check.label} className="border-b border-slate-200 pb-2 text-sm"><strong>{check.label}: {check.status}</strong>{check.detail&&<p className="break-words text-xs text-slate-600">{check.detail}</p>}</div>)}</div>{!clockReady&&<button type="button" className={button+' mt-3'} onClick={onRetryClock}>Reconectar expediente</button>}{!ready&&<p className="mt-2 text-xs text-slate-600">Consulte a Central de Notificações para resolver falhas de gravação. Não recarregue a página enquanto houver alterações pendentes.</p>}</div>;
+ const syncPanel=(!ready||!clockReady)&&<div role="status" className={panel}><h3 className="font-bold">{ready?'Expediente SLA ainda não confirmado':'Sincronização da base de processos'}</h3><p className="mt-1 text-sm">{ready?'Os dados confirmados estão disponíveis. Somente riscos de SLA e inatividade em horas úteis ficam temporariamente suspensos.':'Os dados dos processos ainda não estão confirmados. Nenhum indicador provisório será exibido.'}</p><div className="mt-3 space-y-2">{checks.map(check=><div key={check.label} className="border-b border-slate-200 pb-2 text-sm"><strong className={check.status==='Falha'?'ft-intelligence-failed':check.status==='Confirmado'||check.status==='Sem pendências'?'ft-intelligence-confirmed':'ft-intelligence-waiting'}>{check.label}: {check.status}</strong>{check.detail&&<p className="break-words text-xs text-slate-600">{check.detail}</p>}</div>)}</div>{!clockReady&&<button type="button" className={button+' mt-3'} onClick={onRetryClock}>Tentar sincronizar novamente</button>}{!ready&&<p className="mt-2 text-xs text-slate-600">Consulte a Central de Notificações para resolver falhas de gravação. Não recarregue a página enquanto houver alterações pendentes.</p>}</div>;
  const minute=Math.floor(now.getTime()/60000)*60000;
  const model=useMemo(()=>ready?buildFlowIntelligence(tasks,stages,new Date(minute),[24,48,72,96].includes(stalledHours)?stalledHours:48,clockReady):null,[tasks,stages,minute,ready,stalledHours,clockReady]);
  const analytics=useMemo(()=>ready&&tab==='analytics'?buildAdvancedFlowAnalytics(tasks,stages,new Date(minute),clockReady):null,[tasks,stages,minute,ready,tab,clockReady]);
- if(!ready||!model)return <section className="space-y-4" aria-label={sectionLabels[section]}><header className={panel}><h2 className="text-xl font-bold">{sectionLabels[section]}</h2></header>{syncPanel}</section>;
+ if(!ready||!model)return <section className="ft-intelligence-view space-y-4" aria-label={sectionLabels[section]}><header className={panel}><h2 className="text-xl font-bold">{sectionLabels[section]}</h2></header>{syncPanel}</section>;
  const byId=new Map(tasks.map(t=>[t.id,t]));
  const matches=(task:ProcessTask)=>!query.trim()||[task.processNumber,task.clientName,task.enterprise,task.currentAssignee].some(v=>v?.toLocaleLowerCase('pt-BR').includes(query.trim().toLocaleLowerCase('pt-BR')));
  const automated=model.risks.flatMap(r=>rules.filter(rule=>rule.enabled&&rule.kind===r.kind&&rank[r.level]>=rank[rule.min]).map(rule=>({risk:r,rule})));
@@ -55,7 +55,7 @@ export function FlowIntelligenceView({tasks,stages,now,uid,sync,onRetryClock,onO
   if(rules.some(r=>r.kind===ruleKind&&r.min===ruleLevel&&r.action===ruleAction))return;
   setRules([...rules,{id:crypto.randomUUID(),kind:ruleKind,min:ruleLevel,action:ruleAction,enabled:true}]);
  };
- return <section className="space-y-4" aria-label={sectionLabels[section]}>
+ return <section className="ft-intelligence-view space-y-4" aria-label={sectionLabels[section]}>
   <header className={panel}><h2 className="text-xl font-bold">{sectionLabels[section]}</h2><p className="mt-1 text-sm text-slate-600">Auditoria operacional somente leitura, com regras compartilhadas do sistema e atualização por minuto enquanto esta central estiver aberta. Nenhum processo é alterado.</p></header>
   {syncPanel}
   {tab==='queue'&&<nav className="flex flex-wrap gap-2" aria-label="Fases da fila inteligente">{([['before','Até a aprovação',model.queue.length],['after','Pós-aprovação',model.afterApprovalQueue.length]] as const).map(([id,label,count])=><button key={id} type="button" aria-pressed={queuePhase===id} onClick={()=>setQueuePhase(id)} className={'rounded-lg px-4 py-2 text-sm font-bold '+(queuePhase===id?'bg-indigo-700 text-white':'border border-slate-300 bg-white text-slate-700')}>{label}{model.approvalBoundaryKnown?' ('+count+')':''}</button>)}</nav>}
