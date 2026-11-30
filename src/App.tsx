@@ -1,3 +1,4 @@
+import {savedReviewForwardingOffer} from './utils/reviewForwardingStage';
 import {APPROVAL_NAVIGATION_TABS,getApprovalNavigationBuckets,type ApprovalNavigationTab} from './utils/approvalNavigation';
 import {PaymentEntriesSummary} from './components/ProcessPaymentEntries';
 import {synchronizeMaintenanceToAdmin} from './utils/maintenanceAdminSynchronization';
@@ -2156,9 +2157,15 @@ export function App() {
           onUpdateTask={handleUpdateTask}
           onSavePaymentEntriesConfirmed={handleSavePaymentEntriesConfirmed}
           onSaveAdminTaskConfirmed={handleUpdateAdminTaskConfirmed}
-          onForwardSavedReview={authorizeProcessAction(currentUser,'approve')?(task,stageId)=>
-            handleConfirmStageChange(stageId,'Encaminhado para aprovação após salvar a revisão',
-              stageTransitionSuggestion(stages.find(stage=>stage.id===stageId),task),undefined,task):undefined}
+          onForwardSavedReview={authorizeProcessAction(currentUser,'approve')?(task,stageId)=>{
+            const confirmed=remoteBaseline.current.get(task.id);
+            if(!confirmed||pendingProcessWrites.current.has(task.id))return Promise.reject(Error('Aguarde a confirmação da revisão antes de encaminhar.'));
+            const latest=JSON.parse(confirmed) as ProcessTask;
+            const offer=savedReviewForwardingOffer(latest,stages);
+            if(offer.destination?.id!==stageId)return Promise.reject(Error('As pendências ou a etapa de destino mudaram. Confira novamente a revisão.'));
+            return handleConfirmStageChange(stageId,offer.kind==='correction'?'Encaminhado para correção após salvar a revisão':'Encaminhado para aprovação após salvar a revisão',
+              stageTransitionSuggestion(stages.find(stage=>stage.id===stageId),latest),undefined,task);
+          }:undefined}
           diagnosticSyncState={!sharedReady||sharedError?'indisponível':pendingProcessWrites.current.has(selectedTask.id)?'pendente':'confirmado'}
           onSaveApprovalForwardingConfirmed={handleSaveApprovalForwardingConfirmed}
           onSaveEffectiveApprovalTime={handleSaveEffectiveApprovalTime}
