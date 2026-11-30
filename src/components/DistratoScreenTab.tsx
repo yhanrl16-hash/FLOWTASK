@@ -1,3 +1,4 @@
+import {DistratoPaidDistributionChart} from './DistratoPaidDistributionChart';
 import {adminRetentionSuggestion} from '../utils/adminRetentionSuggestion';
 import {CurrencyInput} from './CurrencyInput';
 import {matchesLegacyIllustrativeDistrato} from '../utils/legacyIllustrativeDistrato';
@@ -286,40 +287,6 @@ export const DistratoScreenTab: React.FC<DistratoScreenTabProps> = ({
         </div>
       </div>
 
-      {/* Barra Visual de Proporção (Total Restituir vs Retenção) */}
-      <div className="bg-white rounded-xl border border-slate-200 p-4 shadow-xs">
-        <div className="flex items-center justify-between text-xs font-semibold text-slate-700 mb-2">
-          <span>Distribuição Financeira do Distrato</span>
-          <span>
-            {totals.totalPaidAmount > 0
-              ? `${(100 - retentionTotalPct).toFixed(1)}% Restituir / ${retentionTotalPct}% Retenção`
-              : 'Sem valores'}
-          </span>
-        </div>
-        <div className="h-4 w-full bg-slate-100 rounded-full overflow-hidden flex shadow-inner">
-          <div
-            className="bg-emerald-500 transition-all duration-300 relative group"
-            style={{ width: `${Math.max(0, 100 - retentionTotalPct)}%` }}
-            title={`Restituição: ${formatBRL(totals.totalToReceive)}`}
-          />
-          <div
-            className="bg-amber-500 transition-all duration-300 relative group"
-            style={{ width: `${Math.min(100, retentionTotalPct)}%` }}
-            title={`Retenção: ${formatBRL(totals.calculatedRetentionAmount)}`}
-          />
-        </div>
-        <div className="flex items-center gap-6 mt-3 text-xs text-slate-600">
-          <div className="flex items-center gap-1.5">
-            <div className="w-3 h-3 rounded-sm bg-emerald-500" />
-            <span>Restituição Líquida ({clickable(totals.totalToReceive,'restituição líquida','net')})</span>
-          </div>
-          <div className="flex items-center gap-1.5">
-            <div className="w-3 h-3 rounded-sm bg-amber-500" />
-            <span>Retenção Retida ({clickable(totals.calculatedRetentionAmount,'retenção','retention')})</span>
-          </div>
-        </div>
-      </div>
-
       {/* Formulário Interativo de Valores e Retenção */}
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
         {/* Painel Esquerdo: Composição dos Pagamentos */}
@@ -378,6 +345,7 @@ export const DistratoScreenTab: React.FC<DistratoScreenTabProps> = ({
               <span className="text-[10px] text-slate-400">Taxa de cessão ou transferência</span>
             </div>
           </div>
+          <DistratoPaidDistributionChart totals={totals} iptu={outstandingIptu} costs={outstandingSaleCosts} onNavigate={openAmountOrigin}/>
         </div>
 
         {/* Painel Direito: Parâmetros de Retenção & Notas */}
