@@ -271,7 +271,7 @@ export const DistratoScreenTab: React.FC<DistratoScreenTabProps> = ({
             {clickable(totals.calculatedRetentionAmount,'retenção','retention','- ')}
           </div>
           <p className="text-xs text-amber-700/80 mt-1">
-            {fixedMode?'Retenção por valor fixo informado · '+(equivalentPct===null?'sem base':equivalentPct.toLocaleString('pt-BR',{maximumFractionDigits:6})+'%'):`Retenção de ${retentionTotalPct}% aplicada sobre ${bilateral?'o valor do contrato':'o total pago'}`}
+            {fixedMode?'Retenção contratual por valor fixo informado · '+(equivalentPct===null?'sem base':equivalentPct.toLocaleString('pt-BR',{maximumFractionDigits:6})+'%'):`Retenção de ${retentionTotalPct}% aplicada sobre ${bilateral?'o valor do contrato':'o total pago'}`}
           </p>
         </div>
 
@@ -352,7 +352,7 @@ export const DistratoScreenTab: React.FC<DistratoScreenTabProps> = ({
               <span className="text-[10px] text-slate-400">Taxa de cessão ou transferência</span>
             </div>
           </div>
-          <DistratoPaidDistributionChart totals={totals} iptu={outstandingIptu} costs={outstandingSaleCosts} onNavigate={openAmountOrigin} fruition={bilateral?fruitionAmount:undefined} />
+          {(!bilateral||contractAmount>0)?<DistratoPaidDistributionChart totals={totals} iptu={outstandingIptu} costs={outstandingSaleCosts} onNavigate={openAmountOrigin} fruition={bilateral?fruitionAmount:undefined} />:<p role="status" className="text-xs font-semibold text-amber-500">Informe o valor do contrato para visualizar a distribuição bilateral.</p>}
         </div>
 
         {/* Painel Direito: Parâmetros de Retenção & Notas */}
