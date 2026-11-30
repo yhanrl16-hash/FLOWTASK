@@ -29,3 +29,15 @@ assert.ok(view.indexOf('<DistratoPaidDistributionChart totals={totals}')>view.in
 assert.ok(view.indexOf('<DistratoPaidDistributionChart totals={totals}')<view.indexOf('Painel Direito: Parâmetros'));
 assert.ok(!view.includes('Barra Visual de Proporção'));
 console.log('Distrato distribution uses canonical totals, actual amounts, percentages, deficit and zero base.');
+
+const chartAt=view.indexOf('<DistratoPaidDistributionChart totals={totals}');
+const notesAt=view.indexOf('Observações / Justificativa da Tela de Distrato');
+assert.ok(notesAt>chartAt&&notesAt<view.indexOf('Painel Direito: Parâmetros'));
+assert.ok(!view.includes('Total Base Calculado:'));
+assert.equal((view.match(/value=\{notes\}/g)||[]).length,1);
+assert.ok(view.includes('distratoNotes: notes'));
+assert.ok(view.indexOf("id={'distrato-balance-'+task.id}")<chartAt);
+assert.ok(view.slice(notesAt,view.indexOf('Painel Direito: Parâmetros')).includes('disabled={!canEdit}'));
+const chartSource=readFileSync('src/components/DistratoPaidDistributionChart.tsx','utf8');
+assert.ok(chartSource.includes('Percentuais sobre o total pago. Atualização conforme os valores da tela, inclusive alterações ainda não salvas.'));
+assert.ok(chartSource.includes('totals.balanceDueAmount>0'));

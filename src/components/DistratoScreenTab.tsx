@@ -345,10 +345,25 @@ export const DistratoScreenTab: React.FC<DistratoScreenTabProps> = ({
               <span className="text-[10px] text-slate-400">Taxa de cessão ou transferência</span>
             </div>
           </div>
-          <DistratoPaidDistributionChart totals={totals} iptu={outstandingIptu} costs={outstandingSaleCosts} onNavigate={openAmountOrigin}/>
+          <div id={'distrato-balance-'+task.id} tabIndex={-1} className="scroll-mt-24">
+            <DistratoPaidDistributionChart totals={totals} iptu={outstandingIptu} costs={outstandingSaleCosts} onNavigate={openAmountOrigin}/>
+          </div>
+          <div>
+            <label className="block text-xs font-semibold text-slate-700 mb-1">
+              Observações / Justificativa da Tela de Distrato
+            </label>
+            <textarea
+              rows={3}
+              value={notes}
+              disabled={!canEdit}
+              onChange={(e) => setNotes(e.target.value)}
+              placeholder="Descreva detalhes específicos da retenção, deduções ou particularidades acordadas..."
+              className="w-full px-3 py-2 text-xs border border-slate-300 rounded-lg focus:ring-2 focus:ring-indigo-500 focus:outline-hidden"
+            />
+          </div>
         </div>
 
-        {/* Painel Direito: Parâmetros de Retenção & Notas */}
+        {/* Painel Direito: Parâmetros de Retenção */}
         <div id={'distrato-retention-'+task.id} tabIndex={-1} className="scroll-mt-24 bg-white rounded-xl border border-slate-200 p-5 shadow-xs space-y-4">
           <h4 className="text-sm font-bold text-slate-800 flex items-center gap-2 border-b border-slate-100 pb-2">
             <Percent className="w-4 h-4 text-amber-600" />
@@ -464,36 +479,7 @@ export const DistratoScreenTab: React.FC<DistratoScreenTabProps> = ({
               {linkedIptu&&canEdit&&costSync.source==='manual'&&costSync.calculated!==undefined&&<button type="button" className="mt-1 text-xs underline" onClick={()=>setCostsDraft({outstandingSaleCostsSource:'calculated'})}>Usar soma das custas do Cancelamento ADM</button>}
             </label>
           </div>
-          <div id={'distrato-balance-'+task.id} tabIndex={-1} className="scroll-mt-24 bg-slate-50 rounded-lg p-3 border border-slate-200 text-xs space-y-1.5">
-            <div className="flex justify-between text-slate-600">
-              <span>Total Base Calculado:</span>
-              <span className="font-semibold">{clickable(totals.totalPaidAmount,'total pago','paid')}</span>
-            </div>
-            <div className="flex justify-between text-amber-700 font-medium">
-              <span>Retenção ({retentionTotalPct}%):</span>
-              <span>{clickable(totals.calculatedRetentionAmount,'retenção','retention','- ')}</span>
-            </div>
-            <div className="flex justify-between text-rose-700"><span>IPTU em aberto:</span><span>{clickable(outstandingIptu,'IPTU em aberto','iptu','- ')}</span></div>
-            <div className="flex justify-between text-rose-700"><span>Custas da venda em aberto:</span><span>{clickable(outstandingSaleCosts,'custas da venda','costs','- ')}</span></div>
-            {totals.balanceDueAmount > 0 && <p className="text-rose-700 font-bold">Saldo devedor para análise: {clickable(totals.balanceDueAmount,'saldo devedor','net')}</p>}
-            <div className="pt-1.5 border-t border-slate-200 flex justify-between text-emerald-700 font-bold text-sm">
-              <span>Saldo a Restituir ao Titular:</span>
-              <span>{clickable(totals.totalToReceive,'restituição líquida','net')}</span>
-            </div>
-          </div>
 
-          <div>
-            <label className="block text-xs font-semibold text-slate-700 mb-1">
-              Observações / Justificativa da Tela de Distrato
-            </label>
-            <textarea
-              rows={3}
-              value={notes}
-              onChange={(e) => setNotes(e.target.value)}
-              placeholder="Descreva detalhes específicos da retenção, deduções ou particularidades acordadas..."
-              className="w-full px-3 py-2 text-xs border border-slate-300 rounded-lg focus:ring-2 focus:ring-indigo-500 focus:outline-hidden"
-            />
-          </div>
         </div>
       </div>
     </div>
