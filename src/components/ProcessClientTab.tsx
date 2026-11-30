@@ -3,10 +3,11 @@ import {Pencil} from 'lucide-react';
 import type {ProcessTask} from '../types';
 import {ProcessCustomFields} from './ProcessCustomFields';
 import {getProcessSummaryFallback,normalizeProcessFieldLabel} from '../utils/processCustomFieldDeduplication';
+import {spcReviewStatusLabel} from '../utils/spcReviewStatus';
 import {auditProcessCompanyWork} from '../utils/companyWorkAudit';
 
 type Props={task:ProcessTask;onOpenEdit?:(task:ProcessTask)=>void;onSaveCustomField?:(key:string,oldValue:string,newValue:string)=>boolean;showCustomFields?:boolean};
-type Cell={title:string;value:string};
+type Cell={title:string;value:string;readOnly?:boolean};
 export function ProcessClientTab({task,onOpenEdit,onSaveCustomField,showCustomFields=true}:Props){
  const imported=getProcessSummaryFallback(task.customFields,task.customFieldLabels);
  const companyAudit=auditProcessCompanyWork(task);
@@ -33,7 +34,8 @@ export function ProcessClientTab({task,onOpenEdit,onSaveCustomField,showCustomFi
   {title:'Identificação do imóvel',value:propertyValue},
   {title:'Loteamento',value:mergeValue(task.loteamento,imported.loteamento)},
   {title:'Empreendimento / Obra',value:mergeValue(task.enterprise,imported.enterprise)},
-  {title:'SPE / Incorporadora',value:task.companySpe?.trim()||(imported.company||'Não confirmada no cadastro')}
+  {title:'SPE / Incorporadora',value:task.companySpe?.trim()||(imported.company||'Não confirmada no cadastro')},
+  {title:'Cliente incluído no SPC (Revisão)',value:spcReviewStatusLabel(task),readOnly:true}
  ];
  return <section className="space-y-6" aria-label="Resumo e dados completos do cliente e do imóvel">
   <div><h3 className="text-base font-bold text-slate-900">Resumo do cadastro</h3>
@@ -43,7 +45,7 @@ export function ProcessClientTab({task,onOpenEdit,onSaveCustomField,showCustomFi
    {cells.map(item=><div key={item.title} className="min-w-0">
     <div className="flex items-center justify-between gap-2">
      <span className="text-[11px] font-bold uppercase tracking-wide text-slate-500">{item.title}</span>
-     {onOpenEdit&&<button type="button" onClick={()=>onOpenEdit(task)} aria-label={'Editar '+item.title} title={'Editar '+item.title}
+     {onOpenEdit&&!item.readOnly&&<button type="button" onClick={()=>onOpenEdit(task)} aria-label={'Editar '+item.title} title={'Editar '+item.title}
       className="inline-flex h-6 w-6 shrink-0 items-center justify-center rounded text-slate-500 transition hover:bg-slate-100 hover:text-indigo-700 focus-visible:outline focus-visible:outline-2 focus-visible:outline-indigo-600"><Pencil className="h-3.5 w-3.5"/></button>}
     </div>
     <strong className="mt-1 block break-words text-sm font-semibold text-slate-900">{item.value}</strong>

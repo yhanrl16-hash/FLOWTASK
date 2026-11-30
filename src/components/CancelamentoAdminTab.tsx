@@ -371,6 +371,7 @@ export const CancelamentoAdminTab: React.FC<CancelamentoAdminTabProps> = ({
 
   // Conferência do Processo de Cancelamento Administrativo
   const speReferences=reviewSpeReferences(task);
+  const [clientIncludedInSpc,setClientIncludedInSpc]=useSessionDraftState<'sim'|'nao'|''>(userId,draftScope,'clientIncludedInSpc',initial.conferenceData?.clientIncludedInSpc??'');
   const [commissionSaleNumber,setCommissionSaleNumber]=useSessionDraftState<string>(userId,draftScope,'commissionSaleNumber',initial.conferenceData?.commissionSaleNumber||'');
   const [conferenceDocs, setConferenceDocs] = useSessionDraftState<AdminConferenceDocumentItem[]>(userId,draftScope,'conferenceDocs',() => {
     if (initial.conferenceData?.documents && initial.conferenceData.documents.length > 0) {
@@ -638,6 +639,7 @@ export const CancelamentoAdminTab: React.FC<CancelamentoAdminTabProps> = ({
       ...regularConferenceDocs.flatMap(d=>[
         `  [${isDocumentConforme(d)?'OK':d.notApplicable?'N/A':isResolvedInPendings('doc',d.id)?'RESOLVIDO NA ABA PENDÊNCIAS':'PENDENTE'}] ${d.name}`,
         ...(d.id==='doc-3'&&commissionSaleNumber.trim()?[`    Número da venda referente à comissão: ${commissionSaleNumber.trim()}`]:[]),
+        ...(d.id==='doc-3'&&clientIncludedInSpc?[`    Cliente incluído no SPC: ${clientIncludedInSpc==='sim'?'SIM':'NÃO'}`]:[]),
         ...reviewRulesForDocument(d.id,conferenceRules).map(r=>
           `    [${r.notApplicable?'N/A':r.checked?'OK':isResolvedInPendings('rule',r.id)?'RESOLVIDO NA ABA PENDÊNCIAS':'PENDENTE'}] ${r.title}`
         ),
@@ -687,6 +689,7 @@ export const CancelamentoAdminTab: React.FC<CancelamentoAdminTabProps> = ({
 
     const conferenceData: AdminConferenceData = {
       commissionSaleNumber:commissionSaleNumber.trim(),
+      clientIncludedInSpc,
       resolvedPendingIds,
       reopenedPendingIds,
       documents: conferenceDocs.map(doc=>doc.id===INSPECTION_PHOTO_DOCUMENT_ID?{...doc,name:INSPECTION_PHOTO_REVIEW_DOCUMENT.name}:doc),
@@ -1233,6 +1236,14 @@ export const CancelamentoAdminTab: React.FC<CancelamentoAdminTabProps> = ({
                                   <p className="mt-1.5 text-[11px] leading-relaxed text-slate-200">
                                     {rule.description}
                                   </p>
+                                  {rule.id==='conf-9'&&<fieldset className="mt-2 rounded-md border border-slate-600 bg-slate-800 p-3 text-slate-100" disabled={!canEdit||Boolean(rule.notApplicable)}>
+                                    <legend className="px-1 text-xs font-bold text-slate-100">Cliente incluído no SPC?</legend>
+                                    <div className="flex flex-wrap items-center gap-3">
+                                      {(['sim','nao'] as const).map(value=><label key={value} className="inline-flex cursor-pointer items-center gap-2 rounded border border-slate-500 px-3 py-2 text-xs font-bold text-slate-100"><input type="radio" name={`spc-status-${task.id}`} value={value} checked={clientIncludedInSpc===value} onChange={()=>setClientIncludedInSpc(value)} className="accent-indigo-500"/>{value==='sim'?'Sim':'Não'}</label>)}
+                                      {!clientIncludedInSpc&&<span className="text-[11px] text-slate-200">Não informado</span>}
+                                    </div>
+                                    <p className="mt-2 text-[11px] text-slate-200">O resultado será registrado nos dados do processo ao salvar a revisão. A conferência continua independente desta resposta.</p>
+                                  </fieldset>}
                                   {assignmentAlert&&(
                                     <div role="note" className="mt-2 flex items-start gap-2 rounded-md border border-amber-500 bg-amber-950/70 p-2 text-xs leading-relaxed text-amber-100">
                                       <AlertTriangle aria-hidden="true" className="mt-0.5 h-4 w-4 shrink-0 text-amber-300"/>

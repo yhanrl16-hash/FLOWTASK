@@ -352,6 +352,8 @@ export interface AdminClientBlockItem {
 }
 
 export interface AdminConferenceData {
+  /** Resultado manual da consulta ao SPC; ausência significa não informado, nunca Não. */
+  clientIncludedInSpc?: 'sim' | 'nao' | '';
   /** Número da venda identificado manualmente no extrato da comissão, inclusive venda anterior por cessão. */
   commissionSaleNumber?: string;
   /** Pendências encerradas manualmente na aba Pendências, sem afirmar conferência documental automática. */
