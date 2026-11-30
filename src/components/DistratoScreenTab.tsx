@@ -400,7 +400,7 @@ export const DistratoScreenTab: React.FC<DistratoScreenTabProps> = ({
           {fixedMode?<p className="text-xs">{retentionEntries.length?'Retenções adicionais preservadas, mas não somadas ao valor fixo total. Para combinar descontos, escolha Percentual e descontos adicionais.':'O valor fixo é a retenção total. Para combinar descontos, escolha Percentual e descontos adicionais.'}</p>:<><div>
             <div className="flex items-center justify-between mb-1.5">
               <label className="text-xs font-semibold text-slate-700">
-                Percentual de Retenção (X% do valor pago)
+                Desconto 1 · Percentual de retenção (X% do valor pago)
               </label>
               <RetentionPercentageInput value={retentionPct} onChange={updatePrimaryRetention} disabled={!canEdit}/>
             </div>
