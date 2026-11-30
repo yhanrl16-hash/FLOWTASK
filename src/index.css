@@ -3125,3 +3125,37 @@ tr.ft-revenue-responsibility-row > th[scope="row"] {
  background: #202e43;
  color: #e2e8f0;
 }
+
+
+/* Comentário jurídico: hierarquia documental, independente da paleta global. */
+.flowtask-app .ft-judicial-comment-preview,
+.ft-judicial-comment-preview {
+ background: #ffffff !important;
+ color: #171717 !important;
+ -webkit-text-fill-color: currentColor !important;
+ border-color: #a9b5c6 !important;
+ font-family: Arial, sans-serif;
+}
+.flowtask-app .ft-judicial-comment-preview .ft-judicial-important,
+.ft-judicial-comment-preview .ft-judicial-important {
+ color: #171717 !important;
+ -webkit-text-fill-color: currentColor !important;
+ font-weight: 700 !important;
+}
+.flowtask-app .ft-judicial-comment-preview .ft-judicial-critical,
+.ft-judicial-comment-preview .ft-judicial-critical {
+ color: #c00000 !important;
+ -webkit-text-fill-color: currentColor !important;
+ font-weight: 700 !important;
+}
+.flowtask-app .ft-judicial-comment-preview button,
+.ft-judicial-comment-preview button {
+ color: inherit !important;
+ -webkit-text-fill-color: currentColor !important;
+ font: inherit !important;
+ background: transparent !important;
+ text-decoration: none !important;
+}
+.flowtask-app .ft-judicial-comment-preview button:hover {
+ background: #e5e7eb !important;
+}
