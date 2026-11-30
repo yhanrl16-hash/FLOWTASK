@@ -564,7 +564,8 @@ export const CancelamentoAdminTab: React.FC<CancelamentoAdminTabProps> = ({
    const officialFinance=buildFinancialSummary(financialSummarySource);
    // Revisão consulta somente receitas confirmadas no processo, não rascunhos do ADM.
    const reviewRevenueSummary=mode==='review'&&task.category==='Distrato Unilateral'?buildFinancialSummary(task):null;
-   const reviewRevenueRows=reviewRevenueSummary?.revenueGroups.flatMap(group=>group.items.filter(item=>Math.round(item.amount*100)!==0))??[];
+   const reviewRevenueRows=reviewRevenueSummary?.revenueGroups.filter(group=>group.key.startsWith('cost:')||group.key==='iptu:cost'||group.key==='iptu:iptu-cost'||group.key==='inspection'||group.key==='waste').flatMap(group=>group.items.filter(item=>Math.round(item.amount*100)!==0))??[];
+   const reviewCostFormTotal=reviewRevenueRows.reduce((sum,item)=>sum+Math.round(item.amount*100),0)/100;
    const confirmedIptu=refundBalance.allocationRows.find(item=>item.number===1)?.amount||0;
   const invalidRefund=refundBalance.accountingBalance<0;
 
@@ -1164,13 +1165,13 @@ export const CancelamentoAdminTab: React.FC<CancelamentoAdminTabProps> = ({
                           {task.category==='Distrato Bilateral'&&(doc.id==='bilateral-names'||doc.id==='bilateral-pdf')&&<div className="mt-2 space-y-1 rounded border border-slate-500 p-3 text-xs"><p><strong>Nome da pasta:</strong> {task.clientName||'Nome completo do cliente'}</p><p className="font-bold">Ordem dos documentos — exemplos de nomenclatura:</p><ol className="list-decimal space-y-1 pl-5">{BILATERAL_FILE_ORDER.map(name=><li key={name}>{name}</li>)}</ol><p>Substitua os exemplos de venda e obra pelas referências reais de cada documento. Não use a venda atual para documentos de outra venda.</p><p><strong>PDF final:</strong> {task.clientName||'NOME DO CLIENTE'} – {speReferences.saleNumber} – {task.enterprise||'OBRA'}.pdf</p><p>Conferência manual: reunir os arquivos na ordem indicada, convertendo os documentos Word para PDF. Itens condicionais somente quando aplicáveis.</p></div>}
                           {task.category==='Distrato Unilateral'&&doc.id===ADMIN_COST_FORM_DOCUMENT_ID&&reviewRevenueSummary&&(
                             <section aria-label="Descritivo das receitas e custas" className="mt-2 rounded-lg border border-slate-600 bg-slate-900 p-3 text-xs text-slate-100">
-                              <h5 className="font-bold">Descritivo das receitas e custas registradas</h5>
+                              <h5 className="font-bold">Descritivo das custas registradas</h5>
                               {reviewRevenueRows.length>0?<div className="mt-2 space-y-2">
                                 {reviewRevenueRows.map((item,index)=><div key={index} className="flex items-start justify-between gap-2 border-b border-slate-600 pb-1.5">
                                   <div className="min-w-0 break-words"><strong>{item.label}</strong>{item.period&&<span className="block text-[11px]">{item.period}</span>}<span className="block text-[10px]">{item.deduct?'Abate a restituição':'Somente registro'}</span></div>
                                   <span className="shrink-0 font-semibold tabular-nums">{formatBRL(item.amount)}</span>
                                 </div>)}
-                                <div className="flex justify-between gap-2 font-bold"><span>Total de receitas e custas registradas</span><span className="shrink-0 tabular-nums">{formatBRL(reviewRevenueSummary.recordedTotal)}</span></div>
+                                <div className="flex justify-between gap-2 font-bold"><span>Total das custas (sem IPTU em aberto)</span><span className="shrink-0 tabular-nums">{formatBRL(reviewCostFormTotal)}</span></div>
                               </div>:<p className="mt-2">Nenhuma receita ou custa discriminada nos lançamentos salvos. Confira a origem das custas na Tela de Distrato.</p>}
                               <p className="mt-2 text-[10px]">Dados salvos do processo, somente para conferência. A exibição não confirma o documento automaticamente.</p>
                             </section>
