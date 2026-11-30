@@ -1,3 +1,4 @@
+import {distratoCostsSync} from './canonicalDistratoAllocation';
 import {bilateralVisibleDocuments} from './bilateralReviewChecklist';
 import type {AdminConferenceDocumentItem,DocumentItem,ProcessTask} from '../types';
 
@@ -52,10 +53,33 @@ export function visibleConferenceDocuments(
   .map(doc=>doc.id===INSPECTION_PHOTO_DOCUMENT_ID?{...doc,name:INSPECTION_PHOTO_REVIEW_DOCUMENT.name}:doc);
 }
 
+export const ADMIN_AR_DOCUMENT_ID='doc-9';
+export const ADMIN_COST_FORM_DOCUMENT_ID='doc-admin-cost-form';
+export const ADMIN_COST_FORM_DOCUMENT:AdminConferenceDocumentItem={
+ id:ADMIN_COST_FORM_DOCUMENT_ID,name:'Formulário de Custas.',checked:false,
+ applicableCondition:'Obrigatório quando houver custas informadas em aberto.',
+};
+type ReviewDocumentSource=Pick<ProcessTask,'adminCancellationData'>&Partial<Pick<ProcessTask,'category'|'distratoData'>>;
+export function adminCostFormApplies(task:ReviewDocumentSource):boolean{
+ if(task.category!=='Distrato Unilateral')return false;
+ const costs=distratoCostsSync(task,task.distratoData);
+ return costs.amount>0||(costs.calculated??0)>0;
+}
+export function mergeAdminReviewDocuments(documents:AdminConferenceDocumentItem[],task:ReviewDocumentSource):AdminConferenceDocumentItem[]{
+ if(task.category!=='Distrato Unilateral')return documents;
+ // Keep historical AR records; applicability excludes them from active review.
+ if(!adminCostFormApplies(task)||documents.some(doc=>doc.id===ADMIN_COST_FORM_DOCUMENT_ID))return documents;
+ const next=documents.slice();
+ const capys=next.findIndex(doc=>doc.id==='doc-13');
+ next.splice(capys<0?next.length:capys,0,{...ADMIN_COST_FORM_DOCUMENT});
+ return next;
+}
 export const IMPROVEMENT_AUTHORIZATION_DOCUMENT_ID='doc-6';
 export const IMPROVEMENT_APPRAISAL_DOCUMENT_ID='doc-5';
 
-export function reviewDocumentApplies(task:Pick<ProcessTask,'adminCancellationData'>,documentId:string):boolean{
+export function reviewDocumentApplies(task:ReviewDocumentSource,documentId:string):boolean{
+ if(documentId===ADMIN_AR_DOCUMENT_ID&&task.category==='Distrato Unilateral')return false;
+ if(documentId===ADMIN_COST_FORM_DOCUMENT_ID)return adminCostFormApplies(task);
  const data=task.adminCancellationData;
  if(documentId===IMPROVEMENT_APPRAISAL_DOCUMENT_ID)return data?.hasImprovements===true;
  return documentId!==IMPROVEMENT_AUTHORIZATION_DOCUMENT_ID||Boolean(data?.hasImprovements??data?.hasConstruction);

@@ -31,7 +31,7 @@ import React, { useState } from 'react';
 import {useSessionDraftState,clearSessionDraftScope} from '../hooks/useSessionDraftState';
 import {adminDraftSourceVersion} from '../utils/adminDraftSourceVersion';
 import {ARAGUAINA_NOTICE_RULE_ID,isAraguainaReviewProcess,activeReviewRules,RECENT_SALE_RECEIPTS_RULE,EXTRAJUDICIAL_PROPERTY_RULE,IPTU_PROPERTY_RULE,reviewRulesForDocument,toggleReviewDocumentWaiver,toggleReviewRuleWaiver,reviewAssignmentOfRightsAlert} from '../utils/reviewDocumentChecks';
-import {INSPECTION_PHOTO_DOCUMENT_ID,INSPECTION_PHOTO_REVIEW_DOCUMENT,inspectionPhotoReviewSatisfied,reviewDocumentApplies,visibleConferenceDocuments} from '../utils/reviewInspectionEvidence';
+import {INSPECTION_PHOTO_DOCUMENT_ID,INSPECTION_PHOTO_REVIEW_DOCUMENT,inspectionPhotoReviewSatisfied,reviewDocumentApplies,visibleConferenceDocuments,mergeAdminReviewDocuments,ADMIN_AR_DOCUMENT_ID} from '../utils/reviewInspectionEvidence';
 import {
   Camera,
   AlertTriangle,
@@ -384,9 +384,9 @@ export const CancelamentoAdminTab: React.FC<CancelamentoAdminTabProps> = ({
       // nem cobrá-lo. Nova foto é acrescentada com ID estável nos legados.
       if(task.category!=='Distrato Bilateral'&&!saved.some(doc=>doc.id===INSPECTION_PHOTO_DOCUMENT_ID))
         saved.splice(saved.findIndex(doc=>doc.id==='doc-13'),0,{...INSPECTION_PHOTO_REVIEW_DOCUMENT});
-      return task.category==='Distrato Bilateral'&&mode==='review'?mergeBilateralDocuments(saved):saved;
+      return task.category==='Distrato Bilateral'&&mode==='review'?mergeBilateralDocuments(saved):mergeAdminReviewDocuments(saved,task);
     }
-    return task.category==='Distrato Bilateral'&&mode==='review'?mergeBilateralDocuments([]):DEFAULT_CONFERENCE_DOCUMENTS;
+    return task.category==='Distrato Bilateral'&&mode==='review'?mergeBilateralDocuments([]):mergeAdminReviewDocuments(DEFAULT_CONFERENCE_DOCUMENTS,task);
   });
 
   // Sessões de revisão antigas podem conter um rascunho anterior à nova foto.
@@ -399,13 +399,14 @@ export const CancelamentoAdminTab: React.FC<CancelamentoAdminTabProps> = ({
       return;
     }
     setConferenceDocs(previous=>{
-      if(previous.some(doc=>doc.id===INSPECTION_PHOTO_DOCUMENT_ID))return previous;
-      const next=previous.slice();
+      const documents=mergeAdminReviewDocuments(previous,task);
+      if(documents.some(doc=>doc.id===INSPECTION_PHOTO_DOCUMENT_ID))return documents;
+      const next=documents.slice();
       const capys=next.findIndex(doc=>doc.id==='doc-13');
       next.splice(capys<0?next.length:capys,0,{...INSPECTION_PHOTO_REVIEW_DOCUMENT});
       return next;
     });
-  },[mode,task.category,setConferenceDocs]);
+  },[mode,task.category,task.adminCancellationData,task.distratoData,setConferenceDocs]);
 
   const [allConferenceRules, setConferenceRules] = useSessionDraftState<AdminConferenceRuleItem[]>(userId,draftScope,'allConferenceRules',() => {
     if (initial.conferenceData?.rules && initial.conferenceData.rules.length > 0) {
@@ -428,7 +429,7 @@ export const CancelamentoAdminTab: React.FC<CancelamentoAdminTabProps> = ({
       : rule);
   // CAPYS é o encerramento da Revisão, e não mais um documento do primeiro bloco.
   // Mantém o mesmo ID (doc-13) para preservar dados antigos e pendências.
-  const numberedConferenceDocs=visibleConferenceDocuments(conferenceDocs,task.category);
+  const numberedConferenceDocs=visibleConferenceDocuments(conferenceDocs,task.category).filter(doc=>doc.id!==ADMIN_AR_DOCUMENT_ID||task.category!=='Distrato Unilateral');
   const documentNumbers=new Map(numberedConferenceDocs.filter(doc=>doc.id!=='doc-13').map((doc,index)=>[doc.id,index+1]));
   const visibleConferenceDocs=numberedConferenceDocs.filter(doc=>reviewDocumentApplies(task,doc.id));
   const regularConferenceDocs = visibleConferenceDocs.filter(doc=>doc.id!=='doc-13');
@@ -701,7 +702,7 @@ export const CancelamentoAdminTab: React.FC<CancelamentoAdminTabProps> = ({
       clientIncludedInSpc,
       resolvedPendingIds,
       reopenedPendingIds,
-      documents: conferenceDocs.map(doc=>doc.id===INSPECTION_PHOTO_DOCUMENT_ID?{...doc,name:INSPECTION_PHOTO_REVIEW_DOCUMENT.name}:doc),
+      documents: mergeAdminReviewDocuments(conferenceDocs,task).map(doc=>doc.id===INSPECTION_PHOTO_DOCUMENT_ID?{...doc,name:INSPECTION_PHOTO_REVIEW_DOCUMENT.name}:doc),
       rules: [...conferenceRules,...allConferenceRules.filter(rule=>!conferenceRules.some(active=>active.id===rule.id)&&(task.category==='Distrato Bilateral'||(!isAraguaina&&rule.id===ARAGUAINA_NOTICE_RULE_ID)))],
       clientBlocks,
       hasClientBlockChecked,

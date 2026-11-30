@@ -2,7 +2,7 @@ import {bilateralReviewRuleApplies} from './bilateralReviewChecklist';
 import type {AdminClientBlockItem,AdminConferenceData,PendingItem,ProcessTask} from '../types';
 import {ARAGUAINA_NOTICE_RULE_ID,isAraguainaReviewProcess,RETIRED_OPEN_INSTALLMENTS_RULE_ID} from './reviewDocumentChecks';
 import {synchronizeFolderPathPending} from './processFolderPathPending';
-import {IMPROVEMENT_APPRAISAL_DOCUMENT_ID,IMPROVEMENT_AUTHORIZATION_DOCUMENT_ID,INSPECTION_PHOTO_REQUIREMENT_ID,RETIRED_DISTRATO_CHECKLIST_ID,reviewDocumentApplies,visibleConferenceDocuments} from './reviewInspectionEvidence';
+import {IMPROVEMENT_APPRAISAL_DOCUMENT_ID,IMPROVEMENT_AUTHORIZATION_DOCUMENT_ID,INSPECTION_PHOTO_REQUIREMENT_ID,RETIRED_DISTRATO_CHECKLIST_ID,reviewDocumentApplies,visibleConferenceDocuments,ADMIN_AR_DOCUMENT_ID,ADMIN_COST_FORM_DOCUMENT_ID} from './reviewInspectionEvidence';
 
 /** Os IDs estáveis mantêm cada exigência de revisão ligada a uma só pendência. */
 const pendingId=(kind:'doc'|'rule'|'block'|'consultation',id:string)=>
@@ -19,7 +19,7 @@ export function isReviewBlockChecked(block:AdminClientBlockItem):boolean{
 
 /** Todas as obrigações registradas na revisão, inclusive bloqueios e consulta. */
 export function getReviewRequirements(
-  task:Pick<ProcessTask,'category'|'adminCancellationData'>&Partial<Pick<ProcessTask,'documents'|'enterprise'|'loteamento'>>, 
+  task:Pick<ProcessTask,'category'|'adminCancellationData'>&Partial<Pick<ProcessTask,'documents'|'enterprise'|'loteamento'|'distratoData'>>, 
   conference:AdminConferenceData,
 ):Requirement[]{
   const resolved=new Set(conference.resolvedPendingIds||[]);
@@ -130,7 +130,7 @@ export function synchronizeReviewPendings(
     ...existing.filter(item=>!item.id.startsWith('review-pending:')),
     ...mapped,
     ...existing.filter(item=>item.id.startsWith('review-pending:')&&!idSet.has(item.id))
-      .map(item=>item.id==='review-pending:doc:'+RETIRED_DISTRATO_CHECKLIST_ID&&item.status==='concluida'
+      .map(item=>(item.id==='review-pending:doc:'+RETIRED_DISTRATO_CHECKLIST_ID||item.id===pendingId('doc',ADMIN_AR_DOCUMENT_ID)||item.id===pendingId('doc',ADMIN_COST_FORM_DOCUMENT_ID))&&item.status==='concluida'
         ?item:{...item,status:'cancelada' as const,completedAt:undefined}),
   ];
 }
@@ -171,7 +171,7 @@ export function preserveSavedReviewPendingStateOnStageChange(task:ProcessTask):P
  let changed=false;
  const pendings=original.map(p=>{
   if(!p.id.startsWith('review-pending:'))return p;
-  if(p.id==='review-pending:doc:'+RETIRED_DISTRATO_CHECKLIST_ID||p.id===pendingId('rule',RETIRED_OPEN_INSTALLMENTS_RULE_ID)){
+  if(p.id==='review-pending:doc:'+RETIRED_DISTRATO_CHECKLIST_ID||p.id===pendingId('rule',RETIRED_OPEN_INSTALLMENTS_RULE_ID)||([ADMIN_AR_DOCUMENT_ID,ADMIN_COST_FORM_DOCUMENT_ID].some(id=>p.id===pendingId('doc',id)&&!reviewDocumentApplies(task,id)))){
    if(p.status==='concluida'||p.status==='cancelada')return p;
    changed=true;
    return {...p,status:'cancelada' as const,completedAt:undefined};
@@ -201,6 +201,7 @@ export function pendingsWithSavedReview(task:ProcessTask):PendingItem[]{
  // mesmo de ocorrer um novo salvamento, preservando o registro no Firestore.
  return (synchronizeFolderPathPending(preserveSavedReviewPendingStateOnStageChange(task)).pendings||[]).map(item=>
   (item.id==='review-pending:doc:'+RETIRED_DISTRATO_CHECKLIST_ID||item.id===pendingId('rule',RETIRED_OPEN_INSTALLMENTS_RULE_ID)||
+   [ADMIN_AR_DOCUMENT_ID,ADMIN_COST_FORM_DOCUMENT_ID].some(id=>item.id===pendingId('doc',id)&&!reviewDocumentApplies(task,id))||
    (item.id===pendingId('doc',IMPROVEMENT_AUTHORIZATION_DOCUMENT_ID)&&!reviewDocumentApplies(task,IMPROVEMENT_AUTHORIZATION_DOCUMENT_ID))||
    (item.id===pendingId('doc',IMPROVEMENT_APPRAISAL_DOCUMENT_ID)&&!reviewDocumentApplies(task,IMPROVEMENT_APPRAISAL_DOCUMENT_ID))||
    (item.id===pendingId('rule',ARAGUAINA_NOTICE_RULE_ID)&&!isAraguainaReviewProcess(task)))&&
