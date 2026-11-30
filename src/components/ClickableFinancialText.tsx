@@ -6,8 +6,8 @@ import type {AmountOrigin} from '../utils/financialAmountNavigation';
 /** Os valores exibidos seguem idênticos ao texto copiado; apenas a visualização
  * permite abrir a aba que originou o cálculo. Não usa sublinhado.
  */
-export function ClickableFinancialText({text,task,onNavigate}:{
- text:string;task:ProcessTask;onNavigate?:(tab:AmountOrigin)=>void
+export function ClickableFinancialText({text,task,onNavigate,precedingText=''}:{
+ text:string;task:ProcessTask;onNavigate?:(tab:AmountOrigin)=>void;precedingText?:string
 }){
  const fragments:React.ReactNode[]=[];
  let previous=0;let i=0;
@@ -15,7 +15,7 @@ export function ClickableFinancialText({text,task,onNavigate}:{
   const index=match.index??0;
   if(index>previous)fragments.push(text.slice(previous,index));
   const raw=match[0],amount=parseBrazilianCurrency(raw);
-  const source=financialAmountOrigin(task,amount,text.slice(Math.max(0,index-100),index));
+  const source=financialAmountOrigin(task,amount,(precedingText+text.slice(0,index)).slice(-100));
   fragments.push(onNavigate&&Number.isFinite(amount)
    ?<button key={i++} type="button" onClick={()=>onNavigate(source.tab)}
      aria-label={'Abrir origem de '+raw+': '+source.label} title={'Abrir '+source.label}
