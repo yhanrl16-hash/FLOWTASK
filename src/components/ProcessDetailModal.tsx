@@ -7,6 +7,7 @@ import {taskNameWithSale} from '../utils/processIdentity';
 import {effectiveRetentionPercent,contractualRetentionAmount,retentionEquivalentPercent} from '../utils/retentionBreakdown';
 import {ProcessCompletionButton} from './ProcessCompletionButton';
 import {ConferenceWorkClock} from './ConferenceWorkClock';
+import { forecastProcessCompletion } from '../utils/processCompletionForecast';
 import {ANALYSIS_START_COMMENT_ID} from '../utils/conferenceWorkClock';
 import {zohoStatusLabel} from '../services/zohoSyncStatus';
 import type {ZohoSyncStatus} from '../services/zohoSyncStatus';
@@ -137,6 +138,7 @@ interface ProcessDetailModalProps {
   /** Aba de origem solicitada pelo gerador de comentários. */
   initialTab?: 'cliente'|'distrato'|'acordo'|'admin'|'revisao'|'pagamento'|'maintenance'|'aprovacao';
   task: ProcessTask;
+  completionHistory?: readonly ProcessTask[];
   stages: Stage[];
   users: UserType[];
   currentUser: UserType;
@@ -162,6 +164,7 @@ interface ProcessDetailModalProps {
 
 export const ProcessDetailModal: React.FC<ProcessDetailModalProps> = ({
   task,
+  completionHistory,
   initialTab,
   stages,
   users,
@@ -352,6 +355,8 @@ export const ProcessDetailModal: React.FC<ProcessDetailModalProps> = ({
   const postApprovalStage = isStageAfterApproval(task.currentStageId, stages);
   const isSlaActive = !isTaskSlaExempt(task, stages);
   const sla = calculateProcessSLA(task, stages, now);
+  const forecast = forecastProcessCompletion(task, completionHistory, now, ANALYSIS_START_COMMENT_ID);
+  const formatForecastDate = (date: number) => formatDateTime(new Date(date).toISOString());
   const showCommissionSaleCancellationObservation = shouldShowCommissionObservationInStage(task, stages);
   const adminTabPending = !isAdministrativeCancellationComplete(task);
   const reviewTabPending = !isAdministrativeReviewComplete(task);
@@ -1550,6 +1555,36 @@ export const ProcessDetailModal: React.FC<ProcessDetailModalProps> = ({
 
         </details>
         </section>
+
+        <details className="mx-4 mt-3 shrink-0 rounded-xl border border-slate-600 bg-slate-900 px-3 py-2 text-sm text-white sm:mx-6">
+          <summary className="cursor-pointer">
+            <strong>Previsão de conclusão</strong>
+            <span className="ml-2">
+              {forecast.status === 'forecast' ? formatForecastDate(forecast.medianAt) :
+                forecast.status === 'completed' ? 'Concluído em ' + formatForecastDate(forecast.at) :
+                forecast.status === 'archived' ? 'Processo arquivado' :
+                forecast.status === 'missing-stage' ? 'Datas da etapa indisponíveis' :
+                forecast.status === 'unavailable' ? 'Histórico indisponível' :
+                'Histórico comparável insuficiente'}
+            </span>
+          </summary>
+          {forecast.status === 'forecast' && (
+            <div className="space-y-2 pt-2 text-xs">
+              <dl className="flex flex-wrap gap-x-6 gap-y-2">
+                <div><dt>Cenário rápido (P25)</dt><dd className="font-semibold">{formatForecastDate(forecast.optimisticAt)}</dd></div>
+                <div><dt>Estimativa central (P50)</dt><dd className="font-semibold">{formatForecastDate(forecast.medianAt)}</dd></div>
+                <div><dt>Cenário conservador (P80)</dt><dd className="font-semibold">{formatForecastDate(forecast.conservativeAt)}</dd></div>
+              </dl>
+              <p>Base de cálculo: {forecast.count} processos concluídos do mesmo tipo. Critérios: {forecast.criteria.toLowerCase()}.</p>
+              <p>Entrada em {formatForecastDate(forecast.openedAt)} · {formatDuration(forecast.stageAge)} nesta etapa
+                {forecast.milestone && ' · ' + forecast.milestone}{forecast.pending && ' · Pendência aberta'}</p>
+              <p>Os cenários usam o tempo corrido restante observado no histórico, incluindo as esperas registradas.</p>
+            </div>
+          )}
+          {forecast.status === 'insufficient' && (
+            <p className="pt-2 text-xs">{forecast.count} de {forecast.minimum} processos comparáveis necessários para estimar uma data.</p>
+          )}
+        </details>
 
         <div id="flowtask-process-active-panel" role="tabpanel" aria-labelledby={"flowtask-process-tab-"+visibleTab} tabIndex={0} className="min-w-0 shrink-0 scroll-mt-3 p-4 sm:px-6 sm:py-4 bg-transparent">
           {visibleTab === 'resumo' && (
