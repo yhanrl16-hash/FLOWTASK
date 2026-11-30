@@ -9,7 +9,7 @@ import {findDuplicateProcesses,findSimilarProcesses,formatDuplicateProcessMessag
 import {normalizeSaleDate} from '../utils/revenueResponsibility';
 import {RetentionPercentageInput,formatRetentionPercentage} from './RetentionPercentageInput';
 import {AdditionalRetentionFields} from './AdditionalRetentionFields';
-import {totalRetentionPercent,validateRetentionBreakdown,retentionEquivalentPercent,validateFixedRetention,primaryForEquivalentRetention,validateMixedRetention} from '../utils/retentionBreakdown';
+import {totalRetentionPercent,retentionEquivalentPercent,validateFixedRetention,primaryForEquivalentRetention,validateMixedRetention} from '../utils/retentionBreakdown';
 import type {RetentionEntry} from '../utils/retentionBreakdown';
 import {CompanyWorkFields} from './CompanyWorkFields';
 import {companyWorkMetadata,getCompanyWorks} from '../services/companyWorks';
@@ -1059,7 +1059,7 @@ render common distrato fields for bilateral too          {/* 3. TELA DE DISTRATO
               {fixedMode&&validateFixedRetention(distratoTotals.totalPaidAmount,fixedRetention)&&<p role="alert" className="text-xs text-rose-600">Valor fixo superior ao total pago ou inválido.</p>}
               {fixedMode?<p className="text-xs">Retenções adicionais preservadas, mas não somadas ao valor fixo total. Para combinar descontos, escolha Percentual e descontos adicionais.</p>:<><div className="flex items-center justify-between mb-1">
                 <span className="text-xs font-bold text-slate-700">
-                  Retenção de X% do Valor Pago:
+                  Desconto 1 · Retenção de X% do Valor Pago:
                 </span>
                 <RetentionPercentageInput value={retentionPct} onChange={value=>{if(!validateMixedRetention(distratoTotals.totalPaidAmount,value,retentionEntries)){setRetentionPct(value);setRetentionModeError('');}else setRetentionModeError('A soma dos descontos não pode ultrapassar o total pago.');}}/>
               </div>
