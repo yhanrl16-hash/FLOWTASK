@@ -9,7 +9,7 @@ import {findDuplicateProcesses,findSimilarProcesses,formatDuplicateProcessMessag
 import {normalizeSaleDate} from '../utils/revenueResponsibility';
 import {RetentionPercentageInput,formatRetentionPercentage} from './RetentionPercentageInput';
 import {AdditionalRetentionFields} from './AdditionalRetentionFields';
-import {totalRetentionPercent,validateRetentionBreakdown} from '../utils/retentionBreakdown';
+import {totalRetentionPercent,validateRetentionBreakdown,retentionEquivalentPercent,validateFixedRetention,primaryForEquivalentRetention} from '../utils/retentionBreakdown';
 import type {RetentionEntry} from '../utils/retentionBreakdown';
 import {CompanyWorkFields} from './CompanyWorkFields';
 import {companyWorkMetadata,getCompanyWorks} from '../services/companyWorks';
@@ -179,7 +179,10 @@ export const NewProcessModal: React.FC<NewProcessModalProps> = ({
   const [cession, setCession] = useSessionDraftState<number>(currentUser.id,draftScope,'cession',0);
   const [retentionPct, setRetentionPct] = useSessionDraftState<number>(currentUser.id,draftScope,'retentionPct',0);
   const [retentionEntries,setRetentionEntries] = useSessionDraftState<RetentionEntry[]>(currentUser.id,draftScope,'retentionEntries',[]);
-  const retentionTotalPct=totalRetentionPercent(retentionPct,retentionEntries);
+  const [retentionMode,setRetentionMode]=useSessionDraftState<'percentage'|'fixed'>(currentUser.id,draftScope,'retentionMode','percentage');
+  const [fixedRetention,setFixedRetention]=useSessionDraftState<number>(currentUser.id,draftScope,'fixedRetention',0);
+  const [retentionModeError,setRetentionModeError]=useState('');
+  const fixedMode=retentionMode==='fixed';
   const [distratoNotes, setDistratoNotes] = useSessionDraftState<string>(currentUser.id,draftScope,'distratoNotes','');
 
   const distratoTotals = calculateDistratoTotals({
@@ -190,8 +193,21 @@ export const NewProcessModal: React.FC<NewProcessModalProps> = ({
     discountAmount: discount,
     assignmentOfRightsAmount: cession,
     retentionPercentage: retentionPct,
-    retentionEntries,
+    retentionEntries,retentionMode,fixedRetentionAmount:fixedRetention,
   });
+  const equivalentPct=retentionEquivalentPercent(distratoTotals.totalPaidAmount,distratoTotals.calculatedRetentionAmount);
+  const retentionTotalPct=fixedMode?(equivalentPct??0):totalRetentionPercent(retentionPct,retentionEntries);
+  const persistedRetention={retentionPercentage:fixedMode?(equivalentPct??0):retentionPct,retentionEntries,retentionMode,fixedRetentionAmount:distratoTotals.calculatedRetentionAmount};
+  const switchRetentionMode=(mode:'percentage'|'fixed')=>{
+    if(mode===retentionMode)return;
+    if(mode==='fixed')setFixedRetention(distratoTotals.calculatedRetentionAmount);
+    else {
+      const primary=primaryForEquivalentRetention(distratoTotals.totalPaidAmount,fixedRetention,retentionEntries);
+      if(primary===null||validateFixedRetention(distratoTotals.totalPaidAmount,fixedRetention)){setRetentionModeError('Ajuste o valor fixo ou a base para converter sem duplicar retenções adicionais.');return;}
+      setRetentionPct(primary);
+    }
+    setRetentionModeError('');setRetentionMode(mode);
+  };
 
   // ==========================================
   // ESTADOS DO ACORDO JURÍDICO
@@ -275,7 +291,7 @@ export const NewProcessModal: React.FC<NewProcessModalProps> = ({
   // Validação em tempo real da vistoria (>= 30 dias considerada VENCIDA)
   const inspectionValidation = validateInspectionPhotoDate(photoDate);
   const iptuAdminCalc = optionalIptuPeriod(calculationDate, iptuBase, iptuRate, iptuStartDate, allowedCostItems(iptuRevenueItems,category),iptuDivisor,saleDate);
-  const financialSummarySource:FinancialSummarySource={category,distratoData:{paidPrincipalAmount:principal,contractInterestAmount:interest,monetaryCorrectionAmount:correction,additionAmount:addition,discountAmount:discount,assignmentOfRightsAmount:cession,retentionPercentage:retentionPct,retentionEntries,...distratoTotals},agreementData:{agreementAmount,iptuWithheldAmount,netAmountToReceive:netAgreementToReceive},adminCancellationData:category==='Acordo Jurídico'?undefined:{iptuOriginalPeriodAmount,iptuOriginalPeriodAsOf,saleDate,calculationDate,iptuBaseValue:iptuBase,iptuAdminRate:iptuRate,iptuYearDivisor:iptuDivisor,iptuStartDate,iptuRevenueItems:allowedCostItems(iptuRevenueItems,category),costRevenueItems:allowedCostItems(costRevenueItems,category),additionalRevenues,cartorioCostsAmount:cartorioCosts,iptuCostsAmount:iptuCosts,iptuPendingAmount:iptuAdminCalc.totalPendingAmount}};
+  const financialSummarySource:FinancialSummarySource={category,distratoData:{paidPrincipalAmount:principal,contractInterestAmount:interest,monetaryCorrectionAmount:correction,additionAmount:addition,discountAmount:discount,assignmentOfRightsAmount:cession,...persistedRetention,...distratoTotals},agreementData:{agreementAmount,iptuWithheldAmount,netAmountToReceive:netAgreementToReceive},adminCancellationData:category==='Acordo Jurídico'?undefined:{iptuOriginalPeriodAmount,iptuOriginalPeriodAsOf,saleDate,calculationDate,iptuBaseValue:iptuBase,iptuAdminRate:iptuRate,iptuYearDivisor:iptuDivisor,iptuStartDate,iptuRevenueItems:allowedCostItems(iptuRevenueItems,category),costRevenueItems:allowedCostItems(costRevenueItems,category),additionalRevenues,cartorioCostsAmount:cartorioCosts,iptuCostsAmount:iptuCosts,iptuPendingAmount:iptuAdminCalc.totalPendingAmount}};
   const finalSummary=buildFinancialSummary(financialSummarySource);
   const costAlert=refundCostAlert(finalSummary);
 
@@ -389,7 +405,7 @@ export const NewProcessModal: React.FC<NewProcessModalProps> = ({
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     if(saving)return;
-    const retentionIssue=validateRetentionBreakdown(retentionPct,retentionEntries);
+    const retentionIssue=fixedMode?validateFixedRetention(distratoTotals.totalPaidAmount,fixedRetention):validateRetentionBreakdown(retentionPct,retentionEntries);
     if(retentionIssue){setFormError(retentionIssue);return;}
     if(duplicateCandidates.length){setFormError(formatDuplicateProcessMessage(duplicateCandidates[0]));return;}
     const companyError=invalidNewCompanyWorkLink({enterprise:enterprise||lookupWork,companySpe,loteamento,
@@ -422,8 +438,7 @@ export const NewProcessModal: React.FC<NewProcessModalProps> = ({
       discountAmount: discount,
       assignmentOfRightsAmount: cession,
       totalPaidAmount: distratoTotals.totalPaidAmount,
-      retentionPercentage: retentionPct,
-    retentionEntries,
+      ...persistedRetention,
       calculatedRetentionAmount: distratoTotals.calculatedRetentionAmount,
       totalToReceive: distratoTotals.totalToReceive,
       distratoNotes,
@@ -1038,7 +1053,11 @@ render common distrato fields for bilateral too          {/* 3. TELA DE DISTRATO
 
             {/* Slider de Retenção */}
             <div data-neon-stage="retention" className="ft-new-process-neon bg-slate-50 p-3 rounded-lg border border-slate-200">
-              <div className="flex items-center justify-between mb-1">
+              <label className="block text-xs font-bold">Modalidade de retenção<select className="block w-full rounded border p-2" value={retentionMode} onChange={e=>switchRetentionMode(e.target.value as 'percentage'|'fixed')}><option value="percentage">Percentual</option><option value="fixed">Valor fixo (R$)</option></select></label>
+              {retentionModeError&&<p role="alert" className="text-xs text-rose-600">{retentionModeError}</p>}
+              <div className="my-3 grid grid-cols-2 gap-3"><label className="text-xs font-bold">Valor total da retenção (R$)<input type="number" min="0" step="0.01" value={fixedMode?fixedRetention:distratoTotals.calculatedRetentionAmount} onChange={e=>{setFixedRetention(Math.max(0,Number(e.target.value)||0));setRetentionModeError('');setRetentionMode('fixed');}} className="block w-full rounded border p-2"/></label><div className="text-xs font-bold">Percentual total equivalente<output className="block rounded border p-2">{equivalentPct===null?'Sem base para cálculo':equivalentPct.toLocaleString('pt-BR',{maximumFractionDigits:6})+'%'}</output></div></div>
+              {fixedMode&&validateFixedRetention(distratoTotals.totalPaidAmount,fixedRetention)&&<p role="alert" className="text-xs text-rose-600">Valor fixo superior ao total pago ou inválido.</p>}
+              {fixedMode?<p className="text-xs">Retenções adicionais preservadas, mas não somadas ao valor fixo total.</p>:<><div className="flex items-center justify-between mb-1">
                 <span className="text-xs font-bold text-slate-700">
                   Retenção de X% do Valor Pago:
                 </span>
@@ -1054,7 +1073,7 @@ render common distrato fields for bilateral too          {/* 3. TELA DE DISTRATO
                 onChange={(e) => {const value=parseFloat(e.target.value)||0;if(Number.isFinite(totalRetentionPercent(value,retentionEntries)))setRetentionPct(value);}}
                 className="w-full h-2 bg-slate-200 rounded-lg appearance-none cursor-pointer accent-indigo-600"
               />
-              <AdditionalRetentionFields primary={retentionPct} entries={retentionEntries} onEntries={setRetentionEntries} totalPaid={distratoTotals.totalPaidAmount}/>
+              <AdditionalRetentionFields primary={retentionPct} entries={retentionEntries} onEntries={setRetentionEntries} totalPaid={distratoTotals.totalPaidAmount}/></>}
               <div className="grid grid-cols-1 sm:grid-cols-3 gap-2 mt-3 pt-2 border-t border-slate-200 text-xs">
                 <div>
                   <span className="text-slate-500">Total Pago:</span>

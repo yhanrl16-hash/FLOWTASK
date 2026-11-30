@@ -4,7 +4,7 @@ import {ProcessPaymentEntries} from './ProcessPaymentEntries';
 import {ConfirmedMaintenancePanel} from './ConfirmedMaintenancePanel';
 import {reviewForwardingStage} from '../utils/reviewForwardingStage';
 import {taskNameWithSale} from '../utils/processIdentity';
-import {totalRetentionPercent} from '../utils/retentionBreakdown';
+import {effectiveRetentionPercent} from '../utils/retentionBreakdown';
 import {ProcessCompletionButton} from './ProcessCompletionButton';
 import {ConferenceWorkClock} from './ConferenceWorkClock';
 import {ANALYSIS_START_COMMENT_ID} from '../utils/conferenceWorkClock';
@@ -1031,7 +1031,7 @@ export const ProcessDetailModal: React.FC<ProcessDetailModalProps> = ({
         recordAudit(
           'Tela de Distrato Atualizada',
           undefined,
-          `Total pago: ${distratoData.totalPaidAmount}, Retenção total: ${totalRetentionPercent(distratoData.retentionPercentage,distratoData.retentionEntries)}% (${distratoData.retentionEntries?.length||0} adicionais)`
+          `Total pago: ${distratoData.totalPaidAmount}, Retenção total: ${effectiveRetentionPercent(distratoData)?.toLocaleString('pt-BR',{maximumFractionDigits:6})??'Sem base'}% · R$ ${distratoData.calculatedRetentionAmount} (${distratoData.retentionMode==='fixed'?'valor fixo; adicionais não somados':(distratoData.retentionEntries?.length||0)+' adicionais'})`
         ),
         ...task.auditLogs,
       ],
