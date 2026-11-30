@@ -18,3 +18,11 @@ export function flowSyncChecks(s:FlowSyncState){
   {label:'Acessos de sábado',status:status(s.saturdayReady,s.saturdayError),detail:s.saturdayError},
  ];
 }
+
+/** Preserve denied access as a real failure; do not replace it with an empty confirmed collection. */
+export function saturdayAccessFailure(error:unknown,operation:'read'|'register'='read'):string{
+ const e=error as {code?:unknown;message?:unknown}|null;
+ const denied=e?.code==='permission-denied'||e?.code==='firestore/permission-denied'||(typeof e?.message==='string'&&/missing or insufficient permissions/i.test(e.message));
+ if(denied)return 'Firestore recusou '+(operation==='read'?'a leitura':'o registro')+' de flowtaskSlaSaturdayAccesses (permission-denied). O administrador deve conferir se as regras atuais do repositório foram publicadas no projeto Firebase correto e se a conta permanece ativa. Reconectar não concede permissões.';
+ return 'Não foi possível '+(operation==='read'?'confirmar':'registrar')+' o acesso excepcional de sábado. '+(typeof e?.message==='string'?e.message:'Confira a conexão e tente novamente.');
+}
