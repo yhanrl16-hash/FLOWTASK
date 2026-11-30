@@ -286,6 +286,9 @@ export interface BankAccountDetails {
 }
 
 export interface DistratoScreenData {
+  /** Dados exclusivamente da rescisão bilateral; ausência preserva registros legados. */
+  bilateralContractValue?: number;
+  bilateralEnjoymentRetention?: number;
   // Tela de Distrato: Valor pago pelo cliente de onde deverá calcular
   paidPrincipalAmount: number; // Valor Principal
   contractInterestAmount: number; // Juros Contratual
