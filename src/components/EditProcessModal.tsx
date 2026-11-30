@@ -1,3 +1,4 @@
+import {BilateralRetentionFields} from './BilateralRetentionFields';
 import {CurrencyInput} from './CurrencyInput';
 import {matchesLegacyIllustrativeDistrato,hasLegacyIllustrativeDraft,legacyDistratoDraftKey} from '../utils/legacyIllustrativeDistrato';
 import {WindowGlobe} from './holograms/WindowGlobe';
@@ -11,7 +12,7 @@ import {preserveImportedIptu} from '../utils/administrativeCsv';
 import {normalizeSaleDate} from '../utils/revenueResponsibility';
 import {RetentionPercentageInput,formatRetentionPercentage} from './RetentionPercentageInput';
 import {AdditionalRetentionFields} from './AdditionalRetentionFields';
-import {totalRetentionPercent,retentionEquivalentPercent,validateFixedRetention,primaryForEquivalentRetention,validateMixedRetention} from '../utils/retentionBreakdown';
+import {totalRetentionPercent,retentionEquivalentPercent,validateFixedRetention,primaryForEquivalentRetention,validateMixedRetention,distratoRetentionBase,contractualRetentionAmount,validateBilateralRetention} from '../utils/retentionBreakdown';
 import type {RetentionEntry} from '../utils/retentionBreakdown';
 import {CompanyWorkFields} from './CompanyWorkFields';
 import {companyWorkMetadata,lookupWorkCode} from '../services/companyWorks';
@@ -172,6 +173,10 @@ export const EditProcessModal: React.FC<EditProcessModalProps> = ({
   const [fixedRetention,setFixedRetention]=useSessionDraftState<number>(currentUser.id,draftScope,'fixedRetention',task.distratoData?.fixedRetentionAmount??0);
   const [retentionModeError,setRetentionModeError]=useState('');
   const fixedMode=retentionMode==='fixed';
+  const [contractAmount,setContractAmount]=useSessionDraftState<number>(currentUser.id,draftScope,'bilateralContractAmount',task.distratoData?.bilateralRetention?.contractAmount??0);
+  const [fruitionAmount,setFruitionAmount]=useSessionDraftState<number>(currentUser.id,draftScope,'bilateralFruitionAmount',task.distratoData?.bilateralRetention?.fruitionAmount??0);
+  const bilateral=category==='Distrato Bilateral';
+  const bilateralFields=bilateral?{bilateralRetention:{contractAmount,fruitionAmount}}:{};
   const [distratoNotes, setDistratoNotes] = useSessionDraftState<string>(currentUser.id,draftScope,'distratoNotes',initDistrato.distratoNotes || '');
 
   const distratoTotals = calculateDistratoTotals({
@@ -182,15 +187,17 @@ export const EditProcessModal: React.FC<EditProcessModalProps> = ({
     discountAmount: discount,
     assignmentOfRightsAmount: cession,
     retentionPercentage: retentionPct,
-    retentionEntries,retentionMode,fixedRetentionAmount:fixedRetention,
+    retentionEntries,retentionMode,fixedRetentionAmount:fixedRetention,...bilateralFields,
   });
-  const equivalentPct=retentionEquivalentPercent(distratoTotals.totalPaidAmount,distratoTotals.calculatedRetentionAmount);
+  const retentionBase=distratoRetentionBase(bilateralFields,distratoTotals.totalPaidAmount);
+  const contractualAmount=contractualRetentionAmount(bilateralFields,distratoTotals.calculatedRetentionAmount);
+  const equivalentPct=retentionEquivalentPercent(retentionBase,contractualAmount);
   const retentionTotalPct=fixedMode||retentionEntries.some(e=>e.mode==='fixed')?(equivalentPct??0):totalRetentionPercent(retentionPct,retentionEntries);
-  const persistedRetention={retentionPercentage:fixedMode?(equivalentPct??0):retentionPct,retentionEntries,retentionMode,fixedRetentionAmount:distratoTotals.calculatedRetentionAmount};
+  const persistedRetention={retentionPercentage:fixedMode?(equivalentPct??0):retentionPct,retentionEntries,retentionMode,fixedRetentionAmount:contractualAmount,...bilateralFields};
   const switchRetentionMode=(mode:'percentage'|'fixed')=>{
     if(mode===retentionMode)return;
-    if(mode==='fixed')setFixedRetention(distratoTotals.calculatedRetentionAmount);
-    else {const primary=primaryForEquivalentRetention(distratoTotals.totalPaidAmount,fixedRetention,retentionEntries);if(primary===null||validateFixedRetention(distratoTotals.totalPaidAmount,fixedRetention)){setRetentionModeError('Ajuste o valor fixo ou a base para converter sem duplicar descontos.');return;}setRetentionPct(primary);}
+    if(mode==='fixed')setFixedRetention(contractualAmount);
+    else {const primary=primaryForEquivalentRetention(retentionBase,fixedRetention,retentionEntries);if(primary===null||validateFixedRetention(retentionBase,fixedRetention)){setRetentionModeError('Ajuste o valor fixo ou a base para converter sem duplicar descontos.');return;}setRetentionPct(primary);}
     setRetentionModeError('');setRetentionMode(mode);
   };
 
@@ -403,7 +410,7 @@ export const EditProcessModal: React.FC<EditProcessModalProps> = ({
     if(identityBusy)return;
     setError('');
     if((legacySavedSuspect||legacyDraftSuspect)&&!legacyValuesReviewed){setError('Confira a composição financeira na aba Distrato e confirme os valores antes de salvar.');return;}
-    const retentionIssue=fixedMode?validateFixedRetention(distratoTotals.totalPaidAmount,fixedRetention):validateMixedRetention(distratoTotals.totalPaidAmount,retentionPct,retentionEntries);
+    const retentionIssue=validateBilateralRetention(bilateralFields)||(fixedMode?validateFixedRetention(retentionBase,fixedRetention):validateMixedRetention(retentionBase,retentionPct,retentionEntries));
     if(retentionIssue){setError(retentionIssue);return;}
 
     if (!taskName.trim() || !processNumber.trim()) {
@@ -1090,13 +1097,14 @@ export const EditProcessModal: React.FC<EditProcessModalProps> = ({
 
               {/* Slider de Retenção */}
               <div className="bg-slate-50 p-4 rounded-xl border border-slate-200 space-y-2">
-                <label className="block text-xs font-bold">Modalidade de retenção<select className="block w-full rounded border p-2" value={retentionMode} onChange={e=>switchRetentionMode(e.target.value as 'percentage'|'fixed')}><option value="percentage">Percentual e descontos adicionais</option><option value="fixed">Valor fixo total (R$)</option></select></label>
+                {bilateral&&<BilateralRetentionFields contractAmount={contractAmount} fruitionAmount={fruitionAmount} onContract={setContractAmount} onFruition={setFruitionAmount} legacy={!task.distratoData?.bilateralRetention}/>}
+          <label className="block text-xs font-bold">Modalidade de retenção<select className="block w-full rounded border p-2" value={retentionMode} onChange={e=>switchRetentionMode(e.target.value as 'percentage'|'fixed')}><option value="percentage">Percentual e descontos adicionais</option><option value="fixed">Valor fixo total (R$)</option></select></label>
                 {retentionModeError&&<p role="alert" className="text-xs text-rose-600">{retentionModeError}</p>}
                 {fixedMode?<div className="space-y-2"><label className="text-xs font-bold">Valor fixo total (R$)<CurrencyInput type="number" min="0" step="0.01" value={fixedRetention} onChange={e=>setFixedRetention(Math.round(Math.max(0,Number(e.target.value)||0)*100)/100)} className="block w-full rounded border p-2"/></label><p className="text-xs">Percentual equivalente: {equivalentPct===null?'Sem base':equivalentPct.toLocaleString('pt-BR',{maximumFractionDigits:6})+'%'}. Para combinar descontos, escolha Percentual e descontos adicionais.</p></div>:<><div className="flex items-center justify-between">
                   <span className="text-xs font-bold text-slate-800">
-                    Desconto 1 · Retenção de X% do Valor Pago:
+                    Desconto 1 · Retenção sobre {bilateral?'o valor do contrato':'o valor pago'}:
                   </span>
-                  <RetentionPercentageInput value={retentionPct} onChange={value=>{if(!validateMixedRetention(distratoTotals.totalPaidAmount,value,retentionEntries)){setRetentionPct(value);setRetentionModeError('');}else setRetentionModeError('A soma dos descontos não pode ultrapassar o total pago.');}}/>
+                  <RetentionPercentageInput value={retentionPct} onChange={value=>{if(!validateMixedRetention(retentionBase,value,retentionEntries)){setRetentionPct(value);setRetentionModeError('');}else setRetentionModeError('A soma das retenções contratuais não pode ultrapassar a base da retenção.');}}/>
                 </div>
                 <input data-collab-field="distrato.retentionPercentage"
                   type="range"
@@ -1105,10 +1113,10 @@ export const EditProcessModal: React.FC<EditProcessModalProps> = ({
                   step="0.001"
                   aria-label="Ajustar porcentagem de retenção"
                   value={retentionPct}
-                  onChange={(e) => {const value=parseFloat(e.target.value)||0;if(!validateMixedRetention(distratoTotals.totalPaidAmount,value,retentionEntries)){setRetentionPct(value);setRetentionModeError('');}else setRetentionModeError('A soma dos descontos não pode ultrapassar o total pago.');}}
+                  onChange={(e) => {const value=parseFloat(e.target.value)||0;if(!validateMixedRetention(retentionBase,value,retentionEntries)){setRetentionPct(value);setRetentionModeError('');}else setRetentionModeError('A soma das retenções contratuais não pode ultrapassar a base da retenção.');}}
                   className="w-full h-2 bg-slate-200 rounded-lg appearance-none cursor-pointer accent-indigo-600"
                 />
-                <AdditionalRetentionFields primary={retentionPct} entries={retentionEntries} onEntries={setRetentionEntries} totalPaid={distratoTotals.totalPaidAmount} calculatedTotal={distratoTotals.calculatedRetentionAmount}/></>}
+                <AdditionalRetentionFields primary={retentionPct} entries={retentionEntries} onEntries={setRetentionEntries} totalPaid={retentionBase} calculatedTotal={contractualAmount} contractBase={bilateral} paidAmount={distratoTotals.totalPaidAmount}/></>}
                 <div className="grid grid-cols-1 sm:grid-cols-3 gap-2 pt-2 border-t border-slate-200 text-xs">
                   <div>
                     <span className="text-slate-500">Total Pago pelo Cliente:</span>
