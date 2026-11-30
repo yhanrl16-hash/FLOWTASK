@@ -3077,3 +3077,51 @@ tr.ft-revenue-responsibility-row > th[scope="row"] {
 .flowtask-app main.ft-unified-page .ft-calendar-event-card .text-rose-700 {
   color: #fda4af !important;
 }
+
+
+/* Flow Intelligence: explicitly readable under Glassy and legacy Tailwind surfaces. */
+.flowtask-app main.ft-unified-page .ft-intelligence-view,
+.flowtask-app main.ft-unified-page .ft-intelligence-view .ft-intelligence-panel {
+ color: #f1f5f9 !important;
+ -webkit-text-fill-color: currentColor !important;
+}
+.flowtask-app main.ft-unified-page .ft-intelligence-view .ft-intelligence-panel {
+ background: #192638 !important;
+ border-color: #52647e !important;
+}
+.flowtask-app main.ft-unified-page .ft-intelligence-view :is(h2,h3,strong,p,label,.text-slate-900,.text-slate-800,.text-slate-700) {
+ color: #f1f5f9 !important;
+ -webkit-text-fill-color: currentColor !important;
+}
+.flowtask-app main.ft-unified-page .ft-intelligence-view :is(.text-slate-600,.text-slate-500) {
+ color: #cbd5e1 !important;
+ -webkit-text-fill-color: currentColor !important;
+}
+.flowtask-app main.ft-unified-page .ft-intelligence-view .ft-intelligence-confirmed {
+ color: #86efac !important;
+ -webkit-text-fill-color: currentColor !important;
+}
+.flowtask-app main.ft-unified-page .ft-intelligence-view .ft-intelligence-failed {
+ color: #fda4af !important;
+ -webkit-text-fill-color: currentColor !important;
+}
+.flowtask-app main.ft-unified-page .ft-intelligence-view .ft-intelligence-waiting {
+ color: #fde68a !important;
+ -webkit-text-fill-color: currentColor !important;
+}
+.flowtask-app main.ft-unified-page .ft-intelligence-view :is(.border-slate-200,.divide-slate-200 > :not(:last-child)) {
+ border-color: #40516b !important;
+}
+.flowtask-app main.ft-unified-page .ft-intelligence-view :is(.ft-intelligence-field,.ft-intelligence-button) {
+ background: #202e43 !important;
+ color: #e2e8f0 !important;
+ -webkit-text-fill-color: currentColor !important;
+ border-color: #607594 !important;
+}
+.flowtask-app main.ft-unified-page .ft-intelligence-view .ft-intelligence-button:hover {
+ background: #304761 !important;
+}
+.flowtask-app main.ft-unified-page .ft-intelligence-view .ft-intelligence-field option {
+ background: #202e43;
+ color: #e2e8f0;
+}
