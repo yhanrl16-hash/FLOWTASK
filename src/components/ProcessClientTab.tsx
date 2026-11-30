@@ -3,6 +3,7 @@ import {Pencil} from 'lucide-react';
 import type {ProcessTask} from '../types';
 import {ProcessCustomFields} from './ProcessCustomFields';
 import {getProcessSummaryFallback,normalizeProcessFieldLabel} from '../utils/processCustomFieldDeduplication';
+import {spcReviewStatusLabel} from '../utils/spcReviewStatus';
 import {auditProcessCompanyWork} from '../utils/companyWorkAudit';
 
 type Props={task:ProcessTask;onOpenEdit?:(task:ProcessTask)=>void;onSaveCustomField?:(key:string,oldValue:string,newValue:string)=>boolean;showCustomFields?:boolean};
@@ -33,7 +34,8 @@ export function ProcessClientTab({task,onOpenEdit,onSaveCustomField,showCustomFi
   {title:'Identificação do imóvel',value:propertyValue},
   {title:'Loteamento',value:mergeValue(task.loteamento,imported.loteamento)},
   {title:'Empreendimento / Obra',value:mergeValue(task.enterprise,imported.enterprise)},
-  {title:'SPE / Incorporadora',value:task.companySpe?.trim()||(imported.company||'Não confirmada no cadastro')}
+  {title:'SPE / Incorporadora',value:task.companySpe?.trim()||(imported.company||'Não confirmada no cadastro')},
+  {title:'Cliente incluído no SPC (Revisão)',value:spcReviewStatusLabel(task)}
  ];
  return <section className="space-y-6" aria-label="Resumo e dados completos do cliente e do imóvel">
   <div><h3 className="text-base font-bold text-slate-900">Resumo do cadastro</h3>
