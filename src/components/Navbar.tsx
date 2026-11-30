@@ -25,6 +25,7 @@ import {
 import { User, NotificationItem, ProcessTask, Stage } from '../types';
 
 interface NavbarProps {
+  seasonSymbol?: string;
   currentUser: User;
   presenceLocation: PresenceLocation;
   users: User[];
@@ -42,6 +43,7 @@ interface NavbarProps {
 
 export const Navbar: React.FC<NavbarProps> = ({
   currentUser,
+  seasonSymbol,
   presenceLocation,
   users,
   notifications,
@@ -237,6 +239,7 @@ export const Navbar: React.FC<NavbarProps> = ({
             >
               <Plus className="w-4 h-4" />
               <span className="hidden sm:inline">Nova Tarefa</span>
+              {seasonSymbol && <span aria-hidden="true" className="ft-season-task-decoration">{seasonSymbol}</span>}
             </button>
 
             <OnlineUsersPanel currentUser={currentUser} location={presenceLocation} />
