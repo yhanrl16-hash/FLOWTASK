@@ -4,7 +4,7 @@ import {ProcessPaymentEntries} from './ProcessPaymentEntries';
 import {ConfirmedMaintenancePanel} from './ConfirmedMaintenancePanel';
 import {savedReviewForwardingOffer} from '../utils/reviewForwardingStage';
 import {taskNameWithSale} from '../utils/processIdentity';
-import {effectiveRetentionPercent} from '../utils/retentionBreakdown';
+import {effectiveRetentionPercent,contractualRetentionAmount,retentionEquivalentPercent} from '../utils/retentionBreakdown';
 import {ProcessCompletionButton} from './ProcessCompletionButton';
 import {ConferenceWorkClock} from './ConferenceWorkClock';
 import {ANALYSIS_START_COMMENT_ID} from '../utils/conferenceWorkClock';
@@ -1031,6 +1031,7 @@ export const ProcessDetailModal: React.FC<ProcessDetailModalProps> = ({
         recordAudit(
           'Tela de Distrato Atualizada',
           undefined,
+          distratoData.bilateralRetention?`Total pago: ${distratoData.totalPaidAmount}, Valor do contrato: ${distratoData.bilateralRetention.contractAmount}, Retenção contratual: R$ ${contractualRetentionAmount(distratoData,distratoData.calculatedRetentionAmount)} (${retentionEquivalentPercent(distratoData.bilateralRetention.contractAmount,contractualRetentionAmount(distratoData,distratoData.calculatedRetentionAmount))?.toLocaleString('pt-BR',{maximumFractionDigits:6})??'Sem base'}% do contrato), Fruição: R$ ${distratoData.bilateralRetention.fruitionAmount}, Total retido: R$ ${distratoData.calculatedRetentionAmount}`:
           `Total pago: ${distratoData.totalPaidAmount}, Retenção total: ${effectiveRetentionPercent(distratoData)?.toLocaleString('pt-BR',{maximumFractionDigits:6})??'Sem base'}% · R$ ${distratoData.calculatedRetentionAmount} (${distratoData.retentionMode==='fixed'?'valor fixo; adicionais não somados':(distratoData.retentionEntries?.length||0)+' adicionais'})`
         ),
         ...task.auditLogs,
