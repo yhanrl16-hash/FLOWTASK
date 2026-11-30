@@ -2,14 +2,25 @@
  * saldo já reduzido nem acumular arredondamentos de cada linha no total.
  * A coluna retentionPercentage permanece compatível com processos antigos.
  */
-export type RetentionEntry={id:string;label:string;percentage:number;mode?:'percentage'|'fixed';fixedAmount?:number};
+export type RetentionEntry={id:string;label:string;percentage:number;mode?:'percentage'|'fixed';fixedAmount?:number;coefficient?:number};
 export const retentionPercent=(value:unknown):number =>
  typeof value==='number'&&Number.isFinite(value)&&value>=0&&value<=100?value:NaN;
+/** Coeficiente padrão 1 preserva todos os descontos legados.
+ * A multiplicação decimal precede o arredondamento monetário do total. */
+export function retentionEntryPercent(entry:RetentionEntry):number{
+ if(entry.mode==='fixed')return 0;
+ const coefficient=entry.coefficient??1;
+ if(!Number.isSafeInteger(coefficient)||coefficient<1||!Number.isFinite(retentionPercent(entry.percentage)))return NaN;
+ const [mantissa,exponent='0']=String(entry.percentage).split('e');
+ const [whole,fraction='']=mantissa.split('.');
+ const scale=fraction.length-Number(exponent);
+ return Number((BigInt(whole+fraction)*BigInt(coefficient)).toString()+'e'+String(-scale));
+}
 export function totalRetentionPercent(primary:number,entries:readonly RetentionEntry[]|undefined):number{
  // The original field may contain legacy precision beyond three decimal
  // places (e.g. 33.333%). Never invalidate or silently round these records.
  if(!Number.isFinite(retentionPercent(primary)))return NaN;
- const percentages=(entries||[]).map(e=>e.mode==='fixed'?0:e.percentage);
+ const percentages=(entries||[]).map(retentionEntryPercent);
  if(percentages.some(value=>!Number.isFinite(retentionPercent(value))))return NaN;
  const ids=(entries||[]).map(e=>e.id);
  if(ids.some(id=>!id||typeof id!=='string')||new Set(ids).size!==ids.length)return NaN;
