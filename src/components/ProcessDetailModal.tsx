@@ -2,7 +2,7 @@ import {effectiveApprovalTime,validateEffectiveApprovalTime} from '../utils/appr
 import {stageResidence,formatStageResidence} from '../utils/stageResidence';
 import {ProcessPaymentEntries} from './ProcessPaymentEntries';
 import {ConfirmedMaintenancePanel} from './ConfirmedMaintenancePanel';
-import {reviewForwardingStage} from '../utils/reviewForwardingStage';
+import {savedReviewForwardingOffer} from '../utils/reviewForwardingStage';
 import {taskNameWithSale} from '../utils/processIdentity';
 import {effectiveRetentionPercent} from '../utils/retentionBreakdown';
 import {ProcessCompletionButton} from './ProcessCompletionButton';
@@ -1062,7 +1062,9 @@ export const ProcessDetailModal: React.FC<ProcessDetailModalProps> = ({
   const [reviewForwarding,setReviewForwarding]=React.useState(false);
   const [reviewForwardError,setReviewForwardError]=React.useState('');
   const [reviewOffer,setReviewOffer]=React.useState<string>();
-  const reviewDestination=reviewForwardingStage(stages);
+  const reviewDecision=savedReviewForwardingOffer(task,stages);
+  const reviewDestination=reviewDecision.destination;
+  const reviewForCorrection=reviewDecision.kind==='correction';
   const [reviewSaveFeedback,setReviewSaveFeedback]=React.useState<{taskId:string;state:'saving'|'saved'|'error';message?:string}>();
   const handleUpdateAdminCancellation = async (
     adminCancellationData: AdministrativeCancellationData,
@@ -1112,7 +1114,7 @@ export const ProcessDetailModal: React.FC<ProcessDetailModalProps> = ({
     try{
       const confirmed=await onSaveAdminTaskConfirmed?.(reconciledTask);
       setReviewSaveFeedback({taskId:task.id,state:confirmed?'saved':'error'});
-      if(confirmed&&onForwardSavedReview&&reviewDestination&&reviewDestination.id!==task.currentStageId)setReviewOffer(task.id);
+      if(confirmed&&onForwardSavedReview)setReviewOffer(task.id);
       return confirmed===true;
     }catch(error){
       setReviewSaveFeedback({taskId:task.id,state:'error',message:error instanceof Error?error.message:undefined});
@@ -1654,9 +1656,11 @@ export const ProcessDetailModal: React.FC<ProcessDetailModalProps> = ({
                    reviewSaveFeedback.message||'A revisão ainda não foi confirmada. Confira a sincronização.'}
                 </p>
               )}
+              {reviewOffer===task.id&&!reviewDestination&&onForwardSavedReview&&<p role="alert" className="rounded-lg border border-amber-400 p-3 text-sm">Não foi possível identificar unicamente a etapa {reviewForCorrection?'Aguardando Correção':'Aguardando Aprovação'} no catálogo. Confira as etapas configuradas.</p>}
               {reviewOffer===task.id&&reviewDestination&&reviewDestination.id!==task.currentStageId&&onForwardSavedReview&&(
                 <div className="rounded-lg border border-indigo-300 bg-white p-3 text-sm text-slate-900">
-                  <p className="font-semibold">Deseja encaminhar o processo para aprovação?</p>
+                  <p className="font-semibold">{reviewForCorrection?'Deseja encaminhar o processo para correção?':'Deseja encaminhar o processo para aprovação?'}</p>
+                  {reviewForCorrection&&<details className="mt-2"><summary className="cursor-pointer font-semibold">{reviewDecision.pendings.length} pendência(s) identificada(s)</summary><ul className="mt-1 list-disc pl-5">{reviewDecision.pendings.map(p=><li key={p.id}>{p.description}</li>)}</ul></details>}
                   <p className="mt-1">Etapa de destino: {reviewDestination.name}</p>
                   <div className="mt-2 flex flex-wrap gap-2">
                     <button type="button" className="rounded-lg bg-indigo-700 px-3 py-2 font-semibold text-white" disabled={reviewForwarding} onClick={async()=>{
@@ -1666,9 +1670,9 @@ export const ProcessDetailModal: React.FC<ProcessDetailModalProps> = ({
                         if(await onForwardSavedReview(task,reviewDestination.id))setReviewOffer(undefined);
                         else setReviewForwardError('O encaminhamento ainda não foi confirmado.');
                       }catch(error){
-                        setReviewForwardError(error instanceof Error?error.message:'Falha ao encaminhar para aprovação.');
+                        setReviewForwardError(error instanceof Error?error.message:'Falha ao encaminhar o processo.');
                       }finally{setReviewForwarding(false);}
-                    }}>{reviewForwarding?'Encaminhando…':'Encaminhar para aprovação'}</button>
+                    }}>{reviewForwarding?'Encaminhando…':reviewForCorrection?'Encaminhar para correção':'Encaminhar para aprovação'}</button>
                     <button type="button" className="rounded-lg border px-3 py-2" disabled={reviewForwarding} onClick={()=>setReviewOffer(undefined)}>Agora não</button>
                   </div>
                   {reviewForwardError&&<p role="alert" className="mt-2 text-sm font-semibold text-rose-700">{reviewForwardError}</p>}
