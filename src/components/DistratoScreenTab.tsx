@@ -102,7 +102,7 @@ export const DistratoScreenTab: React.FC<DistratoScreenTabProps> = ({
   const [notes, setNotes] = useState<string>(initial.distratoNotes || '');
   const [savedSuccess, setSavedSuccess] = useState(false);
   const [retentionCalculatorOpen,setRetentionCalculatorOpen]=useState(false);
-  const [targetRefund,setTargetRefund]=useState('0,00');
+  const [targetRefund,setTargetRefund]=useState('0');
 
   // Recálculo dinâmico
   const calculationData: Partial<DistratoScreenData> = {
@@ -449,7 +449,7 @@ export const DistratoScreenTab: React.FC<DistratoScreenTabProps> = ({
           {retentionCalculatorOpen&&<section id="ft-retention-calculator" className="space-y-2 rounded-lg border border-indigo-300 p-3 text-xs">
             <label className="block space-y-1">
               <span className="font-semibold">Saldo desejado a restituir (R$)</span>
-              <input type="text" inputMode="decimal" value={targetRefund} onChange={event=>setTargetRefund(event.target.value)}
+              <CurrencyInput type="text" inputMode="decimal" value={targetRefund} onChange={event=>setTargetRefund(event.target.value)}
                 className="block w-full max-w-48 rounded-lg border px-2 py-1.5"/>
             </label>
             <div role="status">
