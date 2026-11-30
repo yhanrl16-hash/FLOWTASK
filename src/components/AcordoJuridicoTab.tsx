@@ -266,7 +266,7 @@ export const AcordoJuridicoTab: React.FC<AcordoJuridicoTabProps> = ({
         {rows.map((row,i)=><div key={i} className="flex flex-wrap gap-2 items-center">
           <span>{i+1}ª {row.isFixed?'· Fixada':''}</span>
           <input aria-label={label+' vencimento '+(i+1)} type="date" disabled={!canEdit} value={row.dueDate} onChange={e=>{const date=e.target.value;setRows(rows.map((r,j)=>j===i?{...r,dueDate:date}:j>i&&date?{...r,dueDate:monthlyDueDate(date,j-i)}:r));}}/>
-          <input key={row.amount} aria-label={label+' valor '+(i+1)} type="number" min="0" step="0.01" disabled={!canEdit} defaultValue={row.amount} onKeyDown={e=>{if(e.key==='Enter'){e.preventDefault();e.currentTarget.blur();}}} onBlur={e=>{
+          <CurrencyInput key={row.amount} aria-label={label+' valor '+(i+1)} type="number" min="0" step="0.01" disabled={!canEdit} defaultValue={row.amount} onKeyDown={e=>{if(e.key==='Enter'){e.preventDefault();e.currentTarget.blur();}}} onBlur={e=>{
             const raw=e.currentTarget.value;const value=Number(raw);
             if(!raw.trim()||!Number.isFinite(value)||value<0){e.currentTarget.value=String(row.amount);setScheduleErrors(old=>({...old,[label]:'Informe um valor válido.'}));return;}
             if(cents(value)===cents(row.amount))return;
