@@ -1,3 +1,4 @@
+import {CurrencyInput} from './CurrencyInput';
 import {matchesLegacyIllustrativeDistrato,hasLegacyIllustrativeDraft,legacyDistratoDraftKey} from '../utils/legacyIllustrativeDistrato';
 import {WindowGlobe} from './holograms/WindowGlobe';
 import {inspectionDeadlineApplies} from '../utils/processCompletion';
@@ -1091,7 +1092,7 @@ export const EditProcessModal: React.FC<EditProcessModalProps> = ({
               <div className="bg-slate-50 p-4 rounded-xl border border-slate-200 space-y-2">
                 <label className="block text-xs font-bold">Modalidade de retenção<select className="block w-full rounded border p-2" value={retentionMode} onChange={e=>switchRetentionMode(e.target.value as 'percentage'|'fixed')}><option value="percentage">Percentual e descontos adicionais</option><option value="fixed">Valor fixo total (R$)</option></select></label>
                 {retentionModeError&&<p role="alert" className="text-xs text-rose-600">{retentionModeError}</p>}
-                {fixedMode?<div className="space-y-2"><label className="text-xs font-bold">Valor fixo total (R$)<input type="number" min="0" step="0.01" value={fixedRetention} onChange={e=>setFixedRetention(Math.round(Math.max(0,Number(e.target.value)||0)*100)/100)} className="block w-full rounded border p-2"/></label><p className="text-xs">Percentual equivalente: {equivalentPct===null?'Sem base':equivalentPct.toLocaleString('pt-BR',{maximumFractionDigits:6})+'%'}. Para combinar descontos, escolha Percentual e descontos adicionais.</p></div>:<><div className="flex items-center justify-between">
+                {fixedMode?<div className="space-y-2"><label className="text-xs font-bold">Valor fixo total (R$)<CurrencyInput type="number" min="0" step="0.01" value={fixedRetention} onChange={e=>setFixedRetention(Math.round(Math.max(0,Number(e.target.value)||0)*100)/100)} className="block w-full rounded border p-2"/></label><p className="text-xs">Percentual equivalente: {equivalentPct===null?'Sem base':equivalentPct.toLocaleString('pt-BR',{maximumFractionDigits:6})+'%'}. Para combinar descontos, escolha Percentual e descontos adicionais.</p></div>:<><div className="flex items-center justify-between">
                   <span className="text-xs font-bold text-slate-800">
                     Desconto 1 · Retenção de X% do Valor Pago:
                   </span>
