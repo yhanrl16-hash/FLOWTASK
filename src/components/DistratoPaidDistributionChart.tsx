@@ -13,8 +13,9 @@ export function DistratoPaidDistributionChart({totals,iptu,costs,onNavigate}:Pro
     {model.rows.filter(row=>row.width>0).map(row=><rect key={row.key} x={row.start*10} y="0" width={row.width*10} height="24" fill={row.color}><title>{row.label}: {formatBRL(row.amount)} ({percent(row.percentage)})</title></rect>)}
     {model.baseMarker!==null&&<line x1={model.baseMarker*10} x2={model.baseMarker*10} y1="0" y2="24" stroke="#fff" strokeWidth="4" strokeDasharray="4 3"/>}
    </svg>
-   {model.baseMarker!==null&&<p role="status" className="text-xs font-semibold text-rose-500">Saldo devedor: {formatBRL(model.excess)}. A linha branca marca 100% do valor pago; a barra inclui o excesso de débitos e retenção.</p>}
+
   </>:<p role="status" className="text-xs font-semibold">{model.status==='empty'?'Sem base positiva para calcular percentuais.':model.status==='mismatch'?'A composição não fecha com o cálculo oficial em centavos. Confira os valores antes de interpretar o gráfico.':'Valores inválidos para exibir a distribuição.'}</p>}
+  {Number.isFinite(totals.balanceDueAmount)&&totals.balanceDueAmount>0&&<p role="status" className="text-xs font-semibold text-rose-500">Saldo devedor para análise: {formatBRL(totals.balanceDueAmount)}.{model.baseMarker!==null?' A linha branca marca 100% do valor pago; a barra inclui o excesso de débitos e retenção.':''}</p>}
   <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
    {model.rows.map(row=><button type="button" key={row.key} onClick={()=>onNavigate?.(row.key)} disabled={!onNavigate} title={'Ver origem: '+row.label} className="ft-distrato-distribution-item flex items-center gap-2 rounded-md border border-slate-400 p-2 text-left">
     <svg aria-hidden="true" width="12" height="12" viewBox="0 0 12 12" className="shrink-0"><circle cx="6" cy="6" r="5" fill={row.color}/></svg>
