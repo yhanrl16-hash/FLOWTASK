@@ -1,3 +1,6 @@
+import {csvHeaderKey} from './administrativeCsv';
+import {getAdministrativeRefund} from './refundDeductions';
+import {validateInspectionPhotoDate} from './processCalculations';
 import {effectiveApprovalTime} from './approvalEffectiveTime';
 import type {ProcessTask,Stage} from '../types';
 import {getProcessSummaryFallback,normalizeProcessFieldLabel} from './processCustomFieldDeduplication';
@@ -34,7 +37,7 @@ function importedValue(task:ProcessTask,pattern:RegExp):string{
  const values=[...new Set(Object.entries(task.customFields||{}).filter(([key])=>pattern.test(normalizeProcessFieldLabel(task.customFieldLabels?.[key]||key))).map(([,v])=>String(v??'').trim()).filter(Boolean))];
  return values.length>1?'Divergência: '+values.join(' | '):values[0]||'';
 }
-export function buildAllProcessesSpreadsheet(tasks:readonly ProcessTask[],stages:readonly Stage[],now:Date){
+export function buildTechnicalProcessesSpreadsheet(tasks:readonly ProcessTask[],stages:readonly Stage[],now:Date){
  if(!Number.isFinite(now.getTime()))throw Error('Data de emissão inválida.');
  const stageList=[...new Map(stages.map(s=>[s.id,s])).values()].sort((a,b)=>a.order-b.order||a.id.localeCompare(b.id));
  const stageNames=new Map(stageList.map(s=>[s.id,s.name]));
@@ -66,6 +69,63 @@ export function buildAllProcessesSpreadsheet(tasks:readonly ProcessTask[],stages
    completionValid?'Sim':completion?'Registro sem data/hora válida':'Não',...dateTime(completion?.registeredAt),completion?.registeredBy,stageNames.get(completion?.stageId||'')||completion?.stageId,
    task.isArchived?'Sim':'Não',...dateTime(task.archivedAt),task.archiveDestination,
    ...stageList.flatMap(stage=>dateTime(lastEnds.get(stage.id)))];
+ });
+ const csv='\uFEFF'+[headers,...rows].map(row=>row.map(processCsvCell).join(';')).join('\r\n');
+ return {headers,rows,csv,count:rows.length};
+}
+export const ADMIN_EXPORT_HEADERS=['Obra','CHAVE','LOTEAMENTO','VENDA','IDENTIFICADOR','CÓD. CLIENTE','NOME DO CLIENTE','CPF/CNPJ DO CLIENTE','VALOR DO DISTRATO','IPTU EM ABERTO (CLIENTE)','ANO REF. IPTU','INADIMPLÊNCIA DESDE','Nº DE PARCELAS','VALOR NOTIF. CARTÓRIO','PUBLICAÇÃO EDITAL','TAXA DE CARTÓRIO','CARTA COBRANÇA','CUSTAS DE IPTU','DATA DA VISTORIA','STATUS DA VISTORIA','VALOR DA VISTORIA','VISTORIA COM FOTO','TIPO DO DISTRATO','VALOR DAS CUSTAS','VALOR A SER PROVISIONADO','USR. CADASTRO','DATA E HORA QUE O ACORDO FOI FEITO','DATA E HORA DA LIBERAÇÃO DO DISTRATO (PARA CONFERÊNCIA)','STATUS DO PROCESSO DE DISTRATO','DATA E HORA DA LIBERAÇÃO DO DISTRATO (PARA APOVAÇÃO).','DATA E HORA DA APROVAÇÃO','INSUMO DISTRATO','INSUMO IPTU','DATA E HORA DA ASSISTENTE','N° ASSISTENTE','STATUS DO PROCESSO'] as const;
+const moneyCell=(value:unknown)=>typeof value==='number'&&Number.isFinite(value)?value.toFixed(2).replace('.',','):'';
+const fullDateTime=(value:unknown)=>dateTime(value).filter(Boolean).join(' ');
+const civilDate=(value:unknown)=>typeof value==='string'&&/^\d{4}-\d{2}-\d{2}$/.test(value)&&Number.isFinite(Date.parse(value+'T00:00:00Z'))&&new Date(value+'T00:00:00Z').toISOString().slice(0,10)===value?value.split('-').reverse().join('/'):fullDateTime(value);
+function originalColumn(task:ProcessTask,label:string):string{
+ const key=csvHeaderKey(label);
+ const aliases=key==='OBRA'?['OBRA','CODOBRA']:key==='TAXADECARTORIO'?['TAXADECARTORIO','TAXACARTORIO']:[key];
+ const mapped=task.csvImport?.columnMapping?.[key];
+ const values=[...new Set(Object.entries(task.customFields||{}).filter(([k])=>aliases.includes(csvHeaderKey(task.customFieldLabels?.[k]||k))).map(([,v])=>String(v??'').trim()).filter(Boolean))];
+ if(values.length>1)return 'Divergência: '+values.join(' | ');
+ if(values.length)return values[0];
+ const index=task.csvImport?.headers.findIndex(h=>mapped?h===mapped:aliases.includes(csvHeaderKey(h)))??-1;
+ return index>=0?task.csvImport?.row[index]||'':'';
+}
+export function buildAllProcessesSpreadsheet(tasks:readonly ProcessTask[],stages:readonly Stage[],now:Date){
+ if(!Number.isFinite(now.getTime()))throw Error('Data de emissão inválida.');
+ const headers=[...ADMIN_EXPORT_HEADERS];
+ const ids=new Set<string>();
+ const rows=tasks.map(task=>{
+  if(!task.id||ids.has(task.id))throw Error('A base contém identificadores internos ausentes ou duplicados. Confira os processos antes de exportar.');
+  ids.add(task.id);
+  const a=task.adminCancellationData,d=task.distratoData;
+  const imported=getProcessSummaryFallback(task.customFields,task.customFieldLabels);
+  const original=(label:string)=>originalColumn(task,label);
+  const financial=getAdministrativeRefund(task);
+  const snapshot=financial.importedFinancials;
+  const allocation=(n:number)=>financial.allocationRows.find(row=>row.number===n)?.amount;
+  const hasFinance=Boolean(d||a?.refundBaseAmount!==undefined||a?.provisionedRefundAmount!==undefined||task.agreementData||task.installmentMaintenance);
+  const cost=(id:string,label:string)=>{
+   const items=(a?.costRevenueItems||[]).filter(item=>item.costTypeId===id);
+   return items.length?moneyCell(items.reduce((sum,item)=>sum+Math.round(item.amount*100),0)/100):original(label);
+  };
+  const actual=(value:unknown,label:string)=>value===undefined||value===null?original(label):moneyCell(value);
+  const stage=stages.find(s=>s.id===task.currentStageId)?.name||'';
+  const reviewHistory=(task.history||[]).filter(h=>/conferencia|revisao/.test(normalizeProcessFieldLabel(h.newStageName).toLowerCase())&&instant(h.timestamp)!==null&&instant(h.timestamp)!<=now.getTime()&&!/importa/i.test(h.reason||'')).sort((a,b)=>instant(b.timestamp)!-instant(a.timestamp)!);
+  const inspection=task.category==='Distrato Unilateral'&&a?.inspectionPhotoDate?validateInspectionPhotoDate(a.inspectionPhotoDate,now):null;
+  const approval=effectiveApprovalTime(task,stages,now);
+  return [task.enterprise||original('Obra'),task.csvImport?.key||imported.key||'',task.loteamento,taskSaleNumber(task)||imported.sale,task.quadra&&task.lote?'QD '+task.quadra+' LT '+task.lote:imported.property,task.clientId,task.clientName,task.clientDoc,
+   snapshot?moneyCell(snapshot.distrato):hasFinance?moneyCell(financial.base):original('VALOR DO DISTRATO'),
+   d?.outstandingIptuAmount!==undefined?moneyCell(d.outstandingIptuAmount):a?.legacyIptuConfirmed||a?.iptuRevenueItems?.length?moneyCell(allocation(1)):original('IPTU EM ABERTO (CLIENTE)'),
+   a?.iptuYearsDescription||original('ANO REF. IPTU'),civilDate(a?.defaultingSinceDate)||original('INADIMPLÊNCIA DESDE'),
+   original('Nº DE PARCELAS'),cost('notificacao-cartorio','VALOR NOTIF. CARTÓRIO'),cost('publicacao-edital','PUBLICAÇÃO EDITAL'),actual(a?.cartorioCostsAmount,'TAXA DE CARTÓRIO'),cost('carta-cobranca-adm','CARTA COBRANÇA'),actual(a?.iptuCostsAmount,'CUSTAS DE IPTU'),
+   task.category==='Distrato Unilateral'?civilDate(a?.inspectionPhotoDate)||original('DATA DA VISTORIA'):'',
+   inspection?(inspection.isExpired?'VENCIDA':'VÁLIDA'):task.category==='Distrato Unilateral'?original('STATUS DA VISTORIA'):'',
+   task.category==='Distrato Unilateral'?actual(a?.inspectionCost,'VALOR DA VISTORIA'):'',
+   task.category==='Distrato Unilateral'?(typeof a?.hasInspectionPhoto==='boolean'?(a.hasInspectionPhoto?'SIM':'NÃO'):original('VISTORIA COM FOTO')):'',
+   task.category||original('TIPO DO DISTRATO'),snapshot?moneyCell(snapshot.costs):hasFinance?moneyCell(allocation(2)):original('VALOR DAS CUSTAS'),
+   snapshot?(snapshot.provisioned===undefined?snapshot.provisionedStatus||'':moneyCell(snapshot.provisioned)):hasFinance?moneyCell(financial.finalAmount):original('VALOR A SER PROVISIONADO'),
+   original('USR. CADASTRO'),fullDateTime(a?.formalizationDate)||original('DATA E HORA QUE O ACORDO FOI FEITO'),
+   fullDateTime(reviewHistory[0]?.timestamp)||original('DATA E HORA DA LIBERAÇÃO DO DISTRATO (PARA CONFERÊNCIA)'),
+   original('STATUS DO PROCESSO DE DISTRATO')||a?.forwardingStatusText||'',
+   fullDateTime(task.approvalForwardedAt)||original('DATA E HORA DA LIBERAÇÃO DO DISTRATO (PARA APOVAÇÃO).'),
+   fullDateTime(approval?.at)||original('DATA E HORA DA APROVAÇÃO'),original('INSUMO DISTRATO'),original('INSUMO IPTU'),original('DATA E HORA DA ASSISTENTE'),original('N° ASSISTENTE'),stage||original('STATUS DO PROCESSO')];
  });
  const csv='\uFEFF'+[headers,...rows].map(row=>row.map(processCsvCell).join(';')).join('\r\n');
  return {headers,rows,csv,count:rows.length};
