@@ -1,3 +1,4 @@
+import {CurrencyInput} from './CurrencyInput';
 import {matchesLegacyIllustrativeDistrato} from '../utils/legacyIllustrativeDistrato';
 import React, { useState } from 'react';
 import {distratoIptuSync,distratoCostsSync} from '../utils/canonicalDistratoAllocation';
@@ -38,7 +39,7 @@ function DistratoMoneyField({label,value,onChange,disabled,max,className}:{label
  };
  return <div className="min-w-0 space-y-1">
   <div className="flex items-stretch gap-1">
-   <input aria-label={label} type="number" min="0" max={max} step="0.01" disabled={disabled} value={value} onChange={e=>onChange(Math.max(0,Number(e.target.value)||0))} className={className||'min-w-0 w-full rounded-lg border border-slate-300 p-2 text-sm'}/>
+   <CurrencyInput aria-label={label} type="number" min="0" max={max} step="0.01" disabled={disabled} value={value} onChange={e=>onChange(Math.max(0,Number(e.target.value)||0))} className={className||'min-w-0 w-full rounded-lg border border-slate-300 p-2 text-sm'}/>
    <button type="button" disabled={disabled} aria-label={'Abrir calculadora de '+label} title={'Calcular '+label} aria-expanded={open&&!disabled} onClick={()=>{setOpen(v=>!v);setExpression(value.toLocaleString('pt-BR',{useGrouping:false,maximumFractionDigits:2}));setError('');}} className="shrink-0 rounded-lg border border-cyan-500/60 px-2 text-cyan-600 hover:bg-cyan-500/10 disabled:opacity-50"><Calculator size={16}/></button>
   </div>
   {open&&!disabled&&<div className="space-y-2 rounded-lg border border-cyan-500/40 p-2 text-xs">
