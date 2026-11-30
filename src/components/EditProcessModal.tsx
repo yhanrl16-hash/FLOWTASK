@@ -1093,7 +1093,7 @@ export const EditProcessModal: React.FC<EditProcessModalProps> = ({
                 {retentionModeError&&<p role="alert" className="text-xs text-rose-600">{retentionModeError}</p>}
                 {fixedMode?<div className="space-y-2"><label className="text-xs font-bold">Valor fixo total (R$)<input type="number" min="0" step="0.01" value={fixedRetention} onChange={e=>setFixedRetention(Math.round(Math.max(0,Number(e.target.value)||0)*100)/100)} className="block w-full rounded border p-2"/></label><p className="text-xs">Percentual equivalente: {equivalentPct===null?'Sem base':equivalentPct.toLocaleString('pt-BR',{maximumFractionDigits:6})+'%'}. Para combinar descontos, escolha Percentual e descontos adicionais.</p></div>:<><div className="flex items-center justify-between">
                   <span className="text-xs font-bold text-slate-800">
-                    Retenção de X% do Valor Pago:
+                    Desconto 1 · Retenção de X% do Valor Pago:
                   </span>
                   <RetentionPercentageInput value={retentionPct} onChange={value=>{if(!validateMixedRetention(distratoTotals.totalPaidAmount,value,retentionEntries)){setRetentionPct(value);setRetentionModeError('');}else setRetentionModeError('A soma dos descontos não pode ultrapassar o total pago.');}}/>
                 </div>
