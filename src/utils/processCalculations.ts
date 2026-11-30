@@ -154,7 +154,11 @@ export function calculateDistratoTotals(
   if(data.retentionMode!=='fixed'&&!Number.isFinite(retentionPct))throw new Error('Retenção inválida: soma dos percentuais deve ser de 0% a 100%.');
 
   const totalPaid = Math.max(0, evaluateOfficialFormula('totalPaid', { principal, interest, correction, addition, discount, cession }) ?? 0);
-  const retentionVal = data.retentionMode==='fixed' ? Math.round(Math.min(totalPaid,Math.max(0,Number(data.fixedRetentionAmount)||0))*100)/100 : Math.round(((evaluateOfficialFormula('retention', { totalPaid, retentionFraction: retentionPct / 100 }) ?? 0)+fixedEntryAmount(data.retentionEntries))*100)/100;
+  const fixedEntries=fixedEntryAmount(data.retentionEntries);
+  const percentageValue=data.retentionMode==='fixed'?0:(evaluateOfficialFormula('retention', { totalPaid, retentionFraction: retentionPct / 100 }) ?? 0);
+  const retentionVal = data.retentionMode==='fixed'
+    ? Math.round(Math.min(totalPaid,Math.max(0,Number(data.fixedRetentionAmount)||0))*100)/100
+    : fixedEntries===0?percentageValue:Math.round((percentageValue+fixedEntries)*100)/100;
   const iptu = Math.max(0, Number(data.outstandingIptuAmount) || 0);
   const saleCosts = Math.max(0, Number(data.outstandingSaleCostsAmount) || 0);
   const outstandingDebtAmount = evaluateOfficialFormula('debt', { iptu, saleCosts }) ?? 0;
