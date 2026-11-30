@@ -77,6 +77,9 @@ export const DistratoScreenTab: React.FC<DistratoScreenTabProps> = ({
     distratoNotes: '',
   };
 
+  const bilateral=task.category==='Distrato Bilateral';
+  const [contractValue,setContractValue]=useState(task.distratoData?.bilateralContractValue??0);
+  const [enjoyment,setEnjoyment]=useState(task.distratoData?.bilateralEnjoymentRetention??0);
   const [principal, setPrincipal] = useState<number>(initial.paidPrincipalAmount || 0);
   const [interest, setInterest] = useState<number>(initial.contractInterestAmount || 0);
   const [correction, setCorrection] = useState<number>(initial.monetaryCorrectionAmount || 0);
@@ -87,10 +90,10 @@ export const DistratoScreenTab: React.FC<DistratoScreenTabProps> = ({
   const [retentionEntries,setRetentionEntries]=useState<RetentionEntry[]>(initial.retentionEntries||[]);
   const [retentionMode,setRetentionMode]=useState<'percentage'|'fixed'>(task.distratoData?.retentionMode||'percentage');
   const [fixedRetention,setFixedRetention]=useState(task.distratoData?.fixedRetentionAmount??0);
-  const fixedMode=retentionMode==='fixed';
+  const fixedMode=!bilateral&&retentionMode==='fixed';
   const [retentionModeError,setRetentionModeError]=useState('');
   const updatePrimaryRetention=(percent:number)=>{
-    if(!validateMixedRetention(totals.totalPaidAmount,percent,retentionEntries)){setRetentionPct(percent);setRetentionModeError('');}else setRetentionModeError('A soma dos descontos não pode ultrapassar o total pago.');
+    if(bilateral?Number.isFinite(totalRetentionPercent(percent,retentionEntries)):!validateMixedRetention(totals.totalPaidAmount,percent,retentionEntries)){setRetentionPct(percent);setRetentionModeError('');}else setRetentionModeError('A soma dos descontos não pode ultrapassar o total pago.');
   };
   const [iptuDraft,setIptuDraft]=useState<Partial<DistratoScreenData>>({outstandingIptuAmount:initial.outstandingIptuAmount,outstandingIptuSource:task.distratoData?.outstandingIptuSource});
   const linkedIptu=task.category==='Distrato Unilateral'||task.category==='Distrato Bilateral';
@@ -116,7 +119,8 @@ export const DistratoScreenTab: React.FC<DistratoScreenTabProps> = ({
     assignmentOfRightsAmount: cession,
     retentionPercentage: retentionPct,
     retentionEntries,
-    retentionMode,fixedRetentionAmount:fixedRetention,
+    retentionMode:bilateral?'percentage':retentionMode,fixedRetentionAmount:fixedRetention,
+    ...(bilateral?{bilateralContractValue:contractValue,bilateralEnjoymentRetention:enjoyment}:{}),
     outstandingIptuAmount: outstandingIptu,
     outstandingSaleCostsAmount: outstandingSaleCosts,
   };
@@ -141,7 +145,7 @@ export const DistratoScreenTab: React.FC<DistratoScreenTabProps> = ({
 
   const handleSave = () => {
     if (!onUpdateDistrato) return;
-    const issue=fixedMode?validateFixedRetention(totals.totalPaidAmount,fixedRetention):validateMixedRetention(totals.totalPaidAmount,retentionPct,retentionEntries);if(issue){window.alert(issue);return;}
+    const issue=bilateral?(contractValue<=0?'Informe o valor do contrato.':!Number.isFinite(totalRetentionPercent(retentionPct,retentionEntries))?'Percentual inválido.':undefined):fixedMode?validateFixedRetention(totals.totalPaidAmount,fixedRetention):validateMixedRetention(totals.totalPaidAmount,retentionPct,retentionEntries);if(issue){window.alert(issue);return;}
     const updated: DistratoScreenData = {
       paidPrincipalAmount: principal,
       contractInterestAmount: interest,
@@ -152,7 +156,8 @@ export const DistratoScreenTab: React.FC<DistratoScreenTabProps> = ({
       totalPaidAmount: totals.totalPaidAmount,
       retentionPercentage: fixedMode?(equivalentPct??0):retentionPct,
       retentionEntries,
-      retentionMode,fixedRetentionAmount:totals.calculatedRetentionAmount,
+      retentionMode:bilateral?'percentage':retentionMode,fixedRetentionAmount:totals.calculatedRetentionAmount,
+      ...(bilateral?{bilateralContractValue:contractValue,bilateralEnjoymentRetention:enjoyment}:{}),
       outstandingIptuAmount: outstandingIptu,
       ...(linkedIptu&&sync.source?{outstandingIptuSource:sync.source}:{}),
       outstandingSaleCostsAmount: outstandingSaleCosts,
@@ -264,7 +269,7 @@ export const DistratoScreenTab: React.FC<DistratoScreenTabProps> = ({
             {clickable(totals.calculatedRetentionAmount,'retenção','retention','- ')}
           </div>
           <p className="text-xs text-amber-700/80 mt-1">
-            {fixedMode?'Retenção por valor fixo informado · '+(equivalentPct===null?'sem base':equivalentPct.toLocaleString('pt-BR',{maximumFractionDigits:6})+'%'):`Retenção de ${retentionTotalPct}% aplicada sobre o total pago`}
+            {fixedMode?'Retenção por valor fixo informado · '+(equivalentPct===null?'sem base':equivalentPct.toLocaleString('pt-BR',{maximumFractionDigits:6})+'%'):`Retenção de ${retentionTotalPct}% aplicada sobre ${bilateral?'o valor do contrato, mais fruição quando informada':'o total pago'}`}
           </p>
         </div>
 
@@ -370,7 +375,8 @@ export const DistratoScreenTab: React.FC<DistratoScreenTabProps> = ({
             Parâmetros de Retenção Contratual
           </h4>
 
-          {<label className="block text-xs font-semibold">Modalidade de retenção
+          {bilateral&&<section className="space-y-2"><label className="block text-xs font-semibold">Valor do contrato (R$) — obrigatório<DistratoMoneyField label="Valor do contrato" value={contractValue} onChange={setContractValue} disabled={!canEdit}/></label><label className="block text-xs font-semibold">Retenção de fruição (R$)<DistratoMoneyField label="Retenção de fruição" value={enjoyment} onChange={setEnjoyment} disabled={!canEdit}/></label></section>}
+          {!bilateral&&<label className="block text-xs font-semibold">Modalidade de retenção
             <select className="block w-full border rounded p-2" disabled={!canEdit} value={retentionMode} onChange={e=>switchRetentionMode(e.target.value as 'percentage'|'fixed')}><option value="percentage">Percentual e descontos adicionais</option><option value="fixed">Valor fixo total (R$)</option></select>
           </label>}
           {adminSuggestion&&<section aria-label="Sugestão de retenção para cancelamento administrativo" className="space-y-2 rounded-lg border border-slate-500 p-3 text-xs">
@@ -390,7 +396,7 @@ export const DistratoScreenTab: React.FC<DistratoScreenTabProps> = ({
           {retentionModeError&&<p role="alert" className="text-xs font-semibold text-rose-600">{retentionModeError}</p>}
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <label className="block text-xs font-semibold">Valor total da retenção (R$)
-              <DistratoMoneyField label="Valor total da retenção" value={fixedMode?fixedRetention:totals.calculatedRetentionAmount} onChange={v=>{setFixedRetention(v);setRetentionModeError('');setRetentionMode('fixed');}} disabled={!canEdit} max={totals.totalPaidAmount}/>
+              <DistratoMoneyField label="Valor total da retenção" value={fixedMode?fixedRetention:totals.calculatedRetentionAmount} onChange={v=>{setFixedRetention(v);setRetentionModeError('');setRetentionMode('fixed');}} disabled={!canEdit||bilateral} max={bilateral?undefined:totals.totalPaidAmount}/>
             </label>
             <div className="text-xs font-semibold">Percentual total equivalente
               <output className="mt-1 block rounded border p-2 text-sm">{equivalentPct===null?'Sem base para cálculo':equivalentPct.toLocaleString('pt-BR',{maximumFractionDigits:6})+'%'}</output>
@@ -401,7 +407,7 @@ export const DistratoScreenTab: React.FC<DistratoScreenTabProps> = ({
           {fixedMode?<p className="text-xs">{retentionEntries.length?'Retenções adicionais preservadas, mas não somadas ao valor fixo total. Para combinar descontos, escolha Percentual e descontos adicionais.':'O valor fixo é a retenção total. Para combinar descontos, escolha Percentual e descontos adicionais.'}</p>:<><div>
             <div className="flex items-center justify-between mb-1.5">
               <label className="text-xs font-semibold text-slate-700">
-                Desconto 1 · Percentual de retenção (X% do valor pago)
+                Desconto 1 · Percentual de retenção ({bilateral?'valor do contrato':'valor pago'})
               </label>
               <RetentionPercentageInput value={retentionPct} onChange={updatePrimaryRetention} disabled={!canEdit}/>
             </div>
@@ -463,7 +469,7 @@ export const DistratoScreenTab: React.FC<DistratoScreenTabProps> = ({
                 if(suggestion)updatePrimaryRetention(suggestion.percentage);
               }}>Aplicar percentual ao formulário</button>
           </section>}
-          <AdditionalRetentionFields primary={retentionPct} entries={retentionEntries} onEntries={setRetentionEntries} totalPaid={totals.totalPaidAmount} calculatedTotal={totals.calculatedRetentionAmount} disabled={!canEdit}/></>}
+          <AdditionalRetentionFields primary={retentionPct} entries={retentionEntries} onEntries={setRetentionEntries} totalPaid={bilateral?contractValue:totals.totalPaidAmount} calculatedTotal={totals.calculatedRetentionAmount} disabled={!canEdit}/></>}
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <label id={'distrato-iptu-'+task.id} tabIndex={-1} className="scroll-mt-24 text-xs font-semibold text-slate-700">IPTU em aberto (R$)
               <DistratoMoneyField label="IPTU em aberto" value={outstandingIptu} onChange={setOutstandingIptu} disabled={!canEdit}/>
