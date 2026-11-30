@@ -9,7 +9,7 @@ import {findDuplicateProcesses,findSimilarProcesses,formatDuplicateProcessMessag
 import {normalizeSaleDate} from '../utils/revenueResponsibility';
 import {RetentionPercentageInput,formatRetentionPercentage} from './RetentionPercentageInput';
 import {AdditionalRetentionFields} from './AdditionalRetentionFields';
-import {totalRetentionPercent,validateRetentionBreakdown,retentionEquivalentPercent,validateFixedRetention,primaryForEquivalentRetention} from '../utils/retentionBreakdown';
+import {totalRetentionPercent,retentionEquivalentPercent,validateFixedRetention,primaryForEquivalentRetention,validateMixedRetention} from '../utils/retentionBreakdown';
 import type {RetentionEntry} from '../utils/retentionBreakdown';
 import {CompanyWorkFields} from './CompanyWorkFields';
 import {companyWorkMetadata,getCompanyWorks} from '../services/companyWorks';
@@ -196,7 +196,7 @@ export const NewProcessModal: React.FC<NewProcessModalProps> = ({
     retentionEntries,retentionMode,fixedRetentionAmount:fixedRetention,
   });
   const equivalentPct=retentionEquivalentPercent(distratoTotals.totalPaidAmount,distratoTotals.calculatedRetentionAmount);
-  const retentionTotalPct=fixedMode?(equivalentPct??0):totalRetentionPercent(retentionPct,retentionEntries);
+  const retentionTotalPct=fixedMode||retentionEntries.some(e=>e.mode==='fixed')?(equivalentPct??0):totalRetentionPercent(retentionPct,retentionEntries);
   const persistedRetention={retentionPercentage:fixedMode?(equivalentPct??0):retentionPct,retentionEntries,retentionMode,fixedRetentionAmount:distratoTotals.calculatedRetentionAmount};
   const switchRetentionMode=(mode:'percentage'|'fixed')=>{
     if(mode===retentionMode)return;
@@ -405,7 +405,7 @@ export const NewProcessModal: React.FC<NewProcessModalProps> = ({
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     if(saving)return;
-    const retentionIssue=fixedMode?validateFixedRetention(distratoTotals.totalPaidAmount,fixedRetention):validateRetentionBreakdown(retentionPct,retentionEntries);
+    const retentionIssue=fixedMode?validateFixedRetention(distratoTotals.totalPaidAmount,fixedRetention):validateMixedRetention(distratoTotals.totalPaidAmount,retentionPct,retentionEntries);
     if(retentionIssue){setFormError(retentionIssue);return;}
     if(duplicateCandidates.length){setFormError(formatDuplicateProcessMessage(duplicateCandidates[0]));return;}
     const companyError=invalidNewCompanyWorkLink({enterprise:enterprise||lookupWork,companySpe,loteamento,
@@ -1053,15 +1053,15 @@ render common distrato fields for bilateral too          {/* 3. TELA DE DISTRATO
 
             {/* Slider de Retenção */}
             <div data-neon-stage="retention" className="ft-new-process-neon bg-slate-50 p-3 rounded-lg border border-slate-200">
-              <label className="block text-xs font-bold">Modalidade de retenção<select className="block w-full rounded border p-2" value={retentionMode} onChange={e=>switchRetentionMode(e.target.value as 'percentage'|'fixed')}><option value="percentage">Percentual</option><option value="fixed">Valor fixo (R$)</option></select></label>
+              <label className="block text-xs font-bold">Modalidade de retenção<select className="block w-full rounded border p-2" value={retentionMode} onChange={e=>switchRetentionMode(e.target.value as 'percentage'|'fixed')}><option value="percentage">Percentual e descontos adicionais</option><option value="fixed">Valor fixo total (R$)</option></select></label>
               {retentionModeError&&<p role="alert" className="text-xs text-rose-600">{retentionModeError}</p>}
               <div className="my-3 grid grid-cols-2 gap-3"><label className="text-xs font-bold">Valor total da retenção (R$)<input type="number" min="0" step="0.01" value={fixedMode?fixedRetention:distratoTotals.calculatedRetentionAmount} onChange={e=>{setFixedRetention(Math.max(0,Number(e.target.value)||0));setRetentionModeError('');setRetentionMode('fixed');}} className="block w-full rounded border p-2"/></label><div className="text-xs font-bold">Percentual total equivalente<output className="block rounded border p-2">{equivalentPct===null?'Sem base para cálculo':equivalentPct.toLocaleString('pt-BR',{maximumFractionDigits:6})+'%'}</output></div></div>
               {fixedMode&&validateFixedRetention(distratoTotals.totalPaidAmount,fixedRetention)&&<p role="alert" className="text-xs text-rose-600">Valor fixo superior ao total pago ou inválido.</p>}
-              {fixedMode?<p className="text-xs">Retenções adicionais preservadas, mas não somadas ao valor fixo total.</p>:<><div className="flex items-center justify-between mb-1">
+              {fixedMode?<p className="text-xs">Retenções adicionais preservadas, mas não somadas ao valor fixo total. Para combinar descontos, escolha Percentual e descontos adicionais.</p>:<><div className="flex items-center justify-between mb-1">
                 <span className="text-xs font-bold text-slate-700">
-                  Retenção de X% do Valor Pago:
+                  Desconto 1 · Retenção de X% do Valor Pago:
                 </span>
-                <RetentionPercentageInput value={retentionPct} onChange={value=>{if(Number.isFinite(totalRetentionPercent(value,retentionEntries)))setRetentionPct(value);}}/>
+                <RetentionPercentageInput value={retentionPct} onChange={value=>{if(!validateMixedRetention(distratoTotals.totalPaidAmount,value,retentionEntries)){setRetentionPct(value);setRetentionModeError('');}else setRetentionModeError('A soma dos descontos não pode ultrapassar o total pago.');}}/>
               </div>
               <input
                 type="range"
@@ -1070,10 +1070,10 @@ render common distrato fields for bilateral too          {/* 3. TELA DE DISTRATO
                   step="0.001"
                   aria-label="Ajustar porcentagem de retenção"
                 value={retentionPct}
-                onChange={(e) => {const value=parseFloat(e.target.value)||0;if(Number.isFinite(totalRetentionPercent(value,retentionEntries)))setRetentionPct(value);}}
+                onChange={(e) => {const value=parseFloat(e.target.value)||0;if(!validateMixedRetention(distratoTotals.totalPaidAmount,value,retentionEntries)){setRetentionPct(value);setRetentionModeError('');}else setRetentionModeError('A soma dos descontos não pode ultrapassar o total pago.');}}
                 className="w-full h-2 bg-slate-200 rounded-lg appearance-none cursor-pointer accent-indigo-600"
               />
-              <AdditionalRetentionFields primary={retentionPct} entries={retentionEntries} onEntries={setRetentionEntries} totalPaid={distratoTotals.totalPaidAmount}/></>}
+              <AdditionalRetentionFields primary={retentionPct} entries={retentionEntries} onEntries={setRetentionEntries} totalPaid={distratoTotals.totalPaidAmount} calculatedTotal={distratoTotals.calculatedRetentionAmount}/></>}
               <div className="grid grid-cols-1 sm:grid-cols-3 gap-2 mt-3 pt-2 border-t border-slate-200 text-xs">
                 <div>
                   <span className="text-slate-500">Total Pago:</span>

@@ -1,33 +1,44 @@
-import React from 'react';
+import React,{useState} from 'react';
 import type {RetentionEntry} from '../utils/retentionBreakdown';
-import {totalRetentionPercent} from '../utils/retentionBreakdown';
+import {totalRetentionPercent,validateMixedRetention,fixedEntryAmount,retentionEquivalentPercent} from '../utils/retentionBreakdown';
 import {RetentionPercentageInput,formatRetentionPercentage} from './RetentionPercentageInput';
-
-type Props={primary:number;entries:RetentionEntry[];onEntries:(rows:RetentionEntry[])=>void;totalPaid:number;disabled?:boolean};
+type Props={primary:number;entries:RetentionEntry[];onEntries:(rows:RetentionEntry[])=>void;totalPaid:number;disabled?:boolean;calculatedTotal?:number};
 const money=(value:number)=>value.toLocaleString('pt-BR',{style:'currency',currency:'BRL'});
-/** Campos compartilhados por todas as categorias, edição e cadastro.
- * Cada percentual incide sobre a mesma base original, nunca sucessivamente.
- */
-export function AdditionalRetentionFields({primary,entries,onEntries,totalPaid,disabled=false}:Props){
+export function AdditionalRetentionFields({primary,entries,onEntries,totalPaid,disabled=false,calculatedTotal}:Props){
+ const [error,setError]=useState('');
  const total=totalRetentionPercent(primary,entries);
+ const amount=calculatedTotal??(Math.round(totalPaid*total)/100+fixedEntryAmount(entries));
+ const equivalent=entries.some(e=>e.mode==='fixed')?retentionEquivalentPercent(totalPaid,amount):total;
  const update=(index:number,entry:RetentionEntry)=>{
+  if(disabled)return;
   const updated=entries.map((row,i)=>i===index?entry:row);
-  if(Number.isFinite(totalRetentionPercent(primary,updated)))onEntries(updated);
+  const issue=validateMixedRetention(totalPaid,primary,updated);
+  if(issue){setError(issue);return;}
+  setError('');onEntries(updated);
  };
  return <section className="space-y-2" aria-label="Retenções adicionais">
-  <p className="text-xs text-slate-600">Todos os percentuais incidem sobre o valor pago original. A soma máxima é 100%, sem descontos sucessivos.</p>
-  {entries.map((entry,index)=><div key={entry.id} className="flex flex-wrap items-center gap-2 rounded border border-slate-200 bg-white p-2">
-   <input aria-label={`Descrição da retenção ${index+2}`} data-collab-field={`distrato.retentionEntries.${entry.id}.label`}
-    value={entry.label} disabled={disabled} onChange={e=>update(index,{...entry,label:e.target.value})}
-    placeholder="Motivo da retenção" className="min-w-36 flex-1 rounded border border-slate-300 px-2 py-1 text-xs text-slate-900"/>
-   <RetentionPercentageInput value={entry.percentage} fieldKey={`distrato.retentionEntries.${entry.id}.percentage`} label={`Porcentagem da retenção ${index+2}`} disabled={disabled} onChange={percentage=>{if(!disabled)update(index,{...entry,percentage});}}/>
-   <span className="text-xs font-semibold text-amber-800">{money(Math.round(totalPaid*entry.percentage)/100)}</span>
-   <button type="button" disabled={disabled} aria-label={`Remover retenção ${index+2}`} onClick={()=>onEntries(entries.filter(item=>item.id!==entry.id))}
-    className="rounded border border-rose-200 px-2 py-1 text-xs font-bold text-rose-700">Remover</button>
-  </div>)}
-  <button type="button" disabled={disabled} onClick={()=>onEntries([...entries,{id:crypto.randomUUID(),label:'',percentage:0}])}
-   className="rounded border border-indigo-300 bg-indigo-50 px-3 py-1.5 text-xs font-bold text-indigo-800">+ Adicionar percentual de retenção</button>
-  <p className="text-xs font-bold text-slate-800">Retenção total: {formatRetentionPercentage(Number.isFinite(total)?total:0)}% — {money(Math.round(totalPaid*(Number.isFinite(total)?total:0))/100)}</p>
-  <p className="text-xs font-semibold text-emerald-800">Base após retenções (antes de outros débitos): {money(Math.round(totalPaid*100-Math.round(totalPaid*(Number.isFinite(total)?total:0)))/100)}</p>
+  <p className="text-xs text-slate-600">Cada desconto pode ser percentual ou valor fixo. Percentuais incidem sobre o total pago original, nunca sobre o saldo já descontado.</p>
+  {entries.map((entry,index)=>{
+   const fixed=entry.mode==='fixed';
+   const rowAmount=fixed?(entry.fixedAmount??0):Math.round(totalPaid*entry.percentage)/100;
+   const rowPct=fixed?retentionEquivalentPercent(totalPaid,rowAmount):entry.percentage;
+   return <div key={entry.id} className="space-y-2 rounded border border-slate-200 bg-white p-3">
+    <div className="flex flex-wrap items-center gap-2"><strong className="text-xs">Desconto {index+2}</strong>
+    <input aria-label={`Descrição da retenção ${index+2}`} data-collab-field={`distrato.retentionEntries.${entry.id}.label`} value={entry.label} disabled={disabled} onChange={e=>update(index,{...entry,label:e.target.value})} placeholder="Motivo da retenção" className="min-w-36 flex-1 rounded border px-2 py-1 text-xs"/>
+    <button type="button" disabled={disabled} aria-label={`Remover retenção ${index+2}`} onClick={()=>{setError('');onEntries(entries.filter(item=>item.id!==entry.id));}} className="rounded border border-rose-200 px-2 py-1 text-xs font-bold text-rose-700">Remover</button></div>
+    <div className="grid gap-2 sm:grid-cols-3">
+     <label className="text-xs">Modalidade<select aria-label={`Modalidade do desconto ${index+2}`} disabled={disabled} value={fixed?'fixed':'percentage'} onChange={e=>{if(e.target.value==='fixed')update(index,{...entry,mode:'fixed',fixedAmount:rowAmount});else if(rowPct!==null)update(index,{id:entry.id,label:entry.label,mode:'percentage',percentage:rowPct});else setError('Informe o total pago antes de converter para percentual.');}} className="block w-full rounded border p-2"><option value="percentage">Percentual</option><option value="fixed">Valor fixo (R$)</option></select></label>
+     <div className="text-xs">Percentual<div>{fixed?<output>{rowPct===null?'Sem base':rowPct.toLocaleString('pt-BR',{maximumFractionDigits:6})+'%'}</output>:<RetentionPercentageInput value={entry.percentage} fieldKey={`distrato.retentionEntries.${entry.id}.percentage`} label={`Porcentagem da retenção ${index+2}`} disabled={disabled} onChange={percentage=>update(index,{...entry,percentage})}/>}</div></div>
+     <label className="text-xs">Valor (R$){fixed?<input aria-label={`Valor fixo do desconto ${index+2}`} type="number" min="0" step="0.01" disabled={disabled} value={entry.fixedAmount??0} onChange={e=>update(index,{...entry,fixedAmount:Math.round(Math.max(0,Number(e.target.value)||0)*100)/100})} className="block w-full rounded border p-2"/>:<output className="block font-semibold">{money(rowAmount)}</output>}</label>
+    </div>
+   </div>;
+  })}
+  {error&&<p role="alert" className="text-xs font-semibold text-rose-600">{error}</p>}
+  <div className="flex flex-wrap gap-2">
+   <button type="button" disabled={disabled} onClick={()=>onEntries([...entries,{id:crypto.randomUUID(),label:'',percentage:0,mode:'percentage'}])} className="rounded border border-indigo-300 bg-indigo-50 px-3 py-1.5 text-xs font-bold text-indigo-800">+ Adicionar percentual de retenção</button>
+   <button type="button" disabled={disabled} onClick={()=>onEntries([...entries,{id:crypto.randomUUID(),label:'',percentage:0,mode:'fixed',fixedAmount:0}])} className="rounded border border-indigo-300 bg-indigo-50 px-3 py-1.5 text-xs font-bold text-indigo-800">+ Adicionar desconto em reais</button>
+  </div>
+  <p className="text-xs font-bold text-slate-800">Retenção total: {equivalent===null?'Sem base':formatRetentionPercentage(equivalent)+'%'} — {money(amount)}</p>
+  <p className="text-xs font-semibold text-emerald-800">Base após retenções (antes de outros débitos): {money(Math.round((totalPaid-amount)*100)/100)}</p>
  </section>;
 }

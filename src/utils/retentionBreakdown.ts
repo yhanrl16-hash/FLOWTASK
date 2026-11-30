@@ -2,14 +2,14 @@
  * saldo já reduzido nem acumular arredondamentos de cada linha no total.
  * A coluna retentionPercentage permanece compatível com processos antigos.
  */
-export type RetentionEntry={id:string;label:string;percentage:number};
+export type RetentionEntry={id:string;label:string;percentage:number;mode?:'percentage'|'fixed';fixedAmount?:number};
 export const retentionPercent=(value:unknown):number =>
  typeof value==='number'&&Number.isFinite(value)&&value>=0&&value<=100?value:NaN;
 export function totalRetentionPercent(primary:number,entries:readonly RetentionEntry[]|undefined):number{
  // The original field may contain legacy precision beyond three decimal
  // places (e.g. 33.333%). Never invalidate or silently round these records.
  if(!Number.isFinite(retentionPercent(primary)))return NaN;
- const percentages=(entries||[]).map(e=>e.percentage);
+ const percentages=(entries||[]).map(e=>e.mode==='fixed'?0:e.percentage);
  if(percentages.some(value=>!Number.isFinite(retentionPercent(value))))return NaN;
  const ids=(entries||[]).map(e=>e.id);
  if(ids.some(id=>!id||typeof id!=='string')||new Set(ids).size!==ids.length)return NaN;
@@ -38,16 +38,32 @@ export function validateFixedRetention(totalPaid:number,amount:number):string|un
   return 'Retenção fixa deve estar entre zero e o total pago.';
 }
 export function effectiveRetentionPercent(data:{retentionMode?:'percentage'|'fixed';retentionPercentage:number;retentionEntries?:RetentionEntry[];totalPaidAmount:number;calculatedRetentionAmount:number}):number|null{
- return data.retentionMode==='fixed'?retentionEquivalentPercent(data.totalPaidAmount,data.calculatedRetentionAmount):totalRetentionPercent(data.retentionPercentage,data.retentionEntries);
+ return data.retentionMode==='fixed'||data.retentionEntries?.some(e=>e.mode==='fixed')?retentionEquivalentPercent(data.totalPaidAmount,data.calculatedRetentionAmount):totalRetentionPercent(data.retentionPercentage,data.retentionEntries);
 }
 /** Ao trocar a modalidade, preservar o total quando os percentuais adicionais
  * cabem no equivalente. Não apagar as retenções detalhadas. */
 export function primaryForEquivalentRetention(totalPaid:number,retained:number,entries:readonly RetentionEntry[]|undefined):number|null{
- const equivalent=retentionEquivalentPercent(totalPaid,retained);
+ const fixed=fixedEntryAmount(entries);
+ const equivalent=retentionEquivalentPercent(totalPaid,retained-fixed);
  const extra=totalRetentionPercent(0,entries);
  if(!Number.isFinite(extra))return null;
- if(totalPaid===0&&retained===0&&extra===0)return 0;
+ if(totalPaid===0&&retained===0&&extra===0&&fixed===0)return 0;
  if(equivalent===null||equivalent<extra)return null;
  const primary=equivalent-extra;
  return Number.isFinite(totalRetentionPercent(primary,entries))?primary:null;
+}
+
+export const fixedEntryAmount=(entries:readonly RetentionEntry[]|undefined):number=>{
+ const rows=(entries||[]).filter(e=>e.mode==='fixed');
+ if(rows.some(e=>typeof e.fixedAmount!=='number'||!Number.isFinite(e.fixedAmount)||e.fixedAmount<0))return NaN;
+ return rows.reduce((sum,e)=>sum+Math.round(e.fixedAmount!*100),0)/100;
+};
+export function validateMixedRetention(totalPaid:number,primary:number,entries:readonly RetentionEntry[]|undefined):string|undefined{
+ const issue=validateRetentionBreakdown(primary,entries);
+ if(issue)return issue;
+ const fixed=fixedEntryAmount(entries);
+ if(!Number.isFinite(fixed)||fixed<0)return 'Informe valores fixos válidos e não negativos.';
+ if(!Number.isFinite(totalPaid)||totalPaid<0)return 'Base da retenção inválida.';
+ const pct=totalRetentionPercent(primary,entries);
+ if(Math.round(totalPaid*pct)+Math.round(fixed*100)>Math.round(totalPaid*100))return 'A soma dos descontos não pode ultrapassar o total pago.';
 }

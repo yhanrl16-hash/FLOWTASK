@@ -1,5 +1,5 @@
 import {validPaymentDay} from './paymentEntries';
-import {totalRetentionPercent} from './retentionBreakdown';
+import {totalRetentionPercent,fixedEntryAmount} from './retentionBreakdown';
 import { evaluateOfficialFormula } from '../services/officialFormulaSettings';
 import {
   InstallmentSimulation,
@@ -154,7 +154,11 @@ export function calculateDistratoTotals(
   if(data.retentionMode!=='fixed'&&!Number.isFinite(retentionPct))throw new Error('Retenção inválida: soma dos percentuais deve ser de 0% a 100%.');
 
   const totalPaid = Math.max(0, evaluateOfficialFormula('totalPaid', { principal, interest, correction, addition, discount, cession }) ?? 0);
-  const retentionVal = data.retentionMode==='fixed' ? Math.round(Math.min(totalPaid,Math.max(0,Number(data.fixedRetentionAmount)||0))*100)/100 : (evaluateOfficialFormula('retention', { totalPaid, retentionFraction: retentionPct / 100 }) ?? 0);
+  const fixedEntries=fixedEntryAmount(data.retentionEntries);
+  const percentageValue=data.retentionMode==='fixed'?0:(evaluateOfficialFormula('retention', { totalPaid, retentionFraction: retentionPct / 100 }) ?? 0);
+  const retentionVal = data.retentionMode==='fixed'
+    ? Math.round(Math.min(totalPaid,Math.max(0,Number(data.fixedRetentionAmount)||0))*100)/100
+    : fixedEntries===0?percentageValue:Math.round((percentageValue+fixedEntries)*100)/100;
   const iptu = Math.max(0, Number(data.outstandingIptuAmount) || 0);
   const saleCosts = Math.max(0, Number(data.outstandingSaleCostsAmount) || 0);
   const outstandingDebtAmount = evaluateOfficialFormula('debt', { iptu, saleCosts }) ?? 0;
@@ -183,7 +187,7 @@ export function calculateRetentionForTarget(
   const cents=(value:number)=>Math.round(value*100);
   const wanted=cents(target);
   const additional=totalRetentionPercent(0,data.retentionEntries);
-  const totalPercentage=(cents(totals.totalPaidAmount)-cents(totals.outstandingDebtAmount)-wanted)/cents(totals.totalPaidAmount)*100;
+  const totalPercentage=(cents(totals.totalPaidAmount)-cents(totals.outstandingDebtAmount)-cents(fixedEntryAmount(data.retentionEntries))-wanted)/cents(totals.totalPaidAmount)*100;
   const percentage=Math.max(0,totalPercentage-additional);
   if(!Number.isFinite(totalRetentionPercent(percentage,data.retentionEntries)))return null;
   const result=calculateDistratoTotals({...data,retentionPercentage:percentage});
