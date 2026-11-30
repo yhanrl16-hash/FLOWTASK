@@ -6,7 +6,7 @@ import {SearchableSelect} from './SearchableSelect';
 import {FINANCIAL_COMMENT_TEMPLATES,financialCommentValues,renderProcessFinancialComment} from '../utils/financialCommentTemplates';
 import {configuredComment,configuredFinancialTemplate} from '../services/advancedSettings';
 import {generatePaymentComment} from '../utils/processCommentGenerator';
-import {generateOfficialProcessComment} from '../utils/officialProcessComment';
+import {generateOfficialProcessComment,officialCommentIdentity,officialCommentBody} from '../utils/officialProcessComment';
 import {finalCommentText} from '../utils/finalCommentText';
 import {canonicalCommentRefund,commentFinancialDiscrepancies,deriveProcessCommentSchedule,commentFieldOrigin,type CommentOrigin} from '../utils/commentProcessBindings';
 import {ClickableFinancialText} from './ClickableFinancialText';
@@ -52,12 +52,13 @@ export const ProcessStandardCommentCard:React.FC<Props>=({
  const calculatedRefund=canonicalCommentRefund(task);
  const financialWarnings=commentFinancialDiscrepancies(task);
  const missing=rendered.missing;
- const automaticText=finalCommentText(rendered.text,true);
+ const bodyOnly=(value:string)=>model==='process'?officialCommentBody(task,value):value;
+ const automaticText=bodyOnly(finalCommentText(rendered.text,true));
  const customized=task.editedProcessComments?.[model];
- const output=customized?.content??automaticText;
+ const output=bodyOnly(customized?.content??automaticText);
  const complete=Boolean(output.trim())&&missing.length===0;
  const formatJudicial=task.category==='Acordo Jurídico'&&model==='process';
- const editedFromOutdatedSource=Boolean(customized&&customized.baseText!==automaticText);
+ const editedFromOutdatedSource=Boolean(customized&&bodyOnly(customized.baseText)!==automaticText);
  const hasLegacyText=Boolean(task.generatedProcessComment!==undefined||
   task.generatedPaymentComment!==undefined||Object.keys(task.generatedFinancialComments||{}).length);
  const select=(next:string)=>{setModel(next);setEditingModel(null);setError('');setCopied(false);setInserted(false);};
@@ -75,7 +76,7 @@ export const ProcessStandardCommentCard:React.FC<Props>=({
   }
   try{
    const expected=restore?customized?.content:editingPrevious;
-   const updated=editGeneratedProcessComment(task,model,currentUser,expected,restore?undefined:editingText,automaticText);
+   const updated=editGeneratedProcessComment(task,model,currentUser,expected,restore?undefined:bodyOnly(editingText),automaticText);
    if(onSaveCustomComment(updated)===false){setError('Não foi possível salvar. Confira permissões e sincronização.');return;}
    cancelEdit();setCopied(false);setInserted(false);
   }catch(cause){setError(cause instanceof Error?cause.message:'Não foi possível editar o comentário.');}
@@ -170,6 +171,7 @@ export const ProcessStandardCommentCard:React.FC<Props>=({
    {error&&<p role="alert" className="rounded-lg border border-rose-300 bg-rose-50 px-3 py-2 text-xs text-rose-900">{error}</p>}
    {customized&&<p className="text-xs text-indigo-800">Editado por {customized.updatedByName} em {new Date(customized.updatedAt).toLocaleString('pt-BR')}. O texto personalizado não modifica os valores cadastrados.</p>}
    {editedFromOutdatedSource&&<p role="alert" className="rounded-lg border border-amber-300 bg-amber-50 px-3 py-2 text-xs font-semibold text-amber-900">Os dados de origem mudaram após a edição manual. Confira os valores antes de copiar ou inserir o comentário.</p>}
+   {model==='process'&&<div data-official-comment-identity="true" className="select-none rounded-lg border border-slate-400 bg-slate-800 px-3 py-3 text-slate-100" style={{userSelect:'none'}}><p className="text-[10px] font-semibold uppercase tracking-wide">Identificação da tarefa · somente leitura</p><p className="mt-1 break-words text-sm font-bold">{officialCommentIdentity(task)}</p><p className="mt-1 text-[11px]">Cabeçalho informativo — não integra o texto copiado ou editável.</p></div>}
    {editingModel===model&&<div className="space-y-2 rounded-lg border border-indigo-300 bg-indigo-50 p-3">
      <label htmlFor="ft-comment-override-editor" className="block text-xs font-bold text-indigo-950">Editar texto deste comentário</label>
      <textarea id="ft-comment-override-editor" value={editingText} onChange={event=>setEditingText(event.target.value)}
