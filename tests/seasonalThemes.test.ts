@@ -1,0 +1,38 @@
+import assert from 'node:assert/strict';
+import test from 'node:test';
+import {activeSeason, normalizeSeasonSettings} from '../src/utils/seasonalThemes.ts';
+
+const at = (value: string, settings = {}) => activeSeason(new Date(value), settings);
+
+test('troca à meia-noite de Brasília entre Natal, Ano-Novo e o visual padrão', () => {
+  assert.equal(at('2026-12-01T02:59:59Z'), undefined);
+  assert.equal(at('2026-12-01T03:00:00Z'), 'christmas');
+  assert.equal(at('2026-12-27T02:59:59Z'), 'christmas');
+  assert.equal(at('2026-12-27T03:00:00Z'), 'newYear');
+  assert.equal(at('2027-01-02T02:59:59Z'), 'newYear');
+  assert.equal(at('2027-01-02T03:00:00Z'), undefined);
+});
+
+test('calcula datas móveis a cada ano e mantém a Festa Junina em junho', () => {
+  assert.equal(at('2026-02-17T12:00:00Z'), 'carnival');
+  assert.equal(at('2027-02-09T12:00:00Z'), 'carnival');
+  assert.equal(at('2027-02-10T12:00:00Z'), undefined);
+  assert.equal(at('2026-04-05T12:00:00Z'), 'easter');
+  assert.equal(at('2027-03-28T12:00:00Z'), 'easter');
+  assert.equal(at('2027-06-24T12:00:00Z'), 'june');
+});
+
+test('aplica configurações compartilhadas, com prioridade para períodos personalizados', () => {
+  const settings = normalizeSeasonSettings({
+    christmas: false,
+    newYear: {start: '2026-12-30', end: '2027-01-03'},
+    june: {start: '2027-02-29', end: '2027-03-05'},
+    internal: {start: '2026-06-12', end: '2026-06-12'},
+  });
+  assert.equal(settings.june, undefined);
+  assert.equal(at('2026-12-25T12:00:00Z', settings), undefined);
+  assert.equal(at('2026-12-27T12:00:00Z', settings), undefined);
+  assert.equal(at('2027-01-03T12:00:00Z', settings), 'newYear');
+  assert.equal(at('2026-06-12T12:00:00Z', settings), 'internal');
+  assert.equal(at('2026-06-13T12:00:00Z', settings), 'june');
+});

@@ -269,6 +269,15 @@ service cloud.firestore {
    allow delete: if false;
   }
   // Dashboard: posições e cadeados compartilhados; somente administrador pode editar.
+  match /flowtaskSettings/seasonalThemes {
+   allow read: if active();
+   allow create,update: if admin()
+    && request.resource.data.keys().hasOnly(['periods','updatedBy'])
+    && request.resource.data.periods is map
+    && request.resource.data.periods.keys().hasOnly(['christmas','newYear','carnival','easter','june','internal'])
+    && request.resource.data.updatedBy == request.auth.uid;
+   allow delete: if false;
+  }
   match /flowtaskSettings/dashboardLayout {
    allow read: if active();
    allow create,update: if admin()

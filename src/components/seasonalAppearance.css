@@ -1,0 +1,43 @@
+.flowtask-app[data-season="christmas"] { --ft-season-first: #e44f62; --ft-season-second: #36b77b; }
+.flowtask-app[data-season="newYear"] { --ft-season-first: #efb946; --ft-season-second: #e5e7eb; }
+.flowtask-app[data-season="carnival"] { --ft-season-first: #d875ef; --ft-season-second: #28c6b8; }
+.flowtask-app[data-season="easter"] { --ft-season-first: #c792ef; --ft-season-second: #f3b89c; }
+.flowtask-app[data-season="june"] { --ft-season-first: #f4ae45; --ft-season-second: #5eace5; }
+.flowtask-app[data-season="internal"] { --ft-season-first: #53b8ee; --ft-season-second: #63d9ad; }
+
+.flowtask-app[data-season] .flowtask-topbar::after {
+  content: "";
+  position: absolute;
+  inset: auto 0 0;
+  height: 4px;
+  pointer-events: none;
+  background:
+    radial-gradient(circle, var(--ft-season-first) 1.7px, transparent 2px) 0 0 / 24px 4px repeat-x,
+    radial-gradient(circle, var(--ft-season-second) 1.7px, transparent 2px) 12px 0 / 24px 4px repeat-x;
+}
+
+.flowtask-app[data-season] .ft-season-dashboard-decoration {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  margin-bottom: 0.25rem;
+  max-width: 9rem;
+}
+
+.ft-season-dashboard-decoration::after {
+  content: "";
+  flex: 1;
+  height: 3px;
+  border-radius: 999px;
+  background: linear-gradient(to right, var(--ft-season-first), var(--ft-season-second), transparent);
+}
+
+@media (max-width: 639px) {
+  .ft-season-task-decoration { display: none; }
+}
+
+@media print {
+  .flowtask-app[data-season] .flowtask-topbar::after,
+  .flowtask-app[data-season] .ft-season-dashboard-decoration,
+  .ft-season-task-decoration { display: none; }
+}
