@@ -1,3 +1,4 @@
+import {adminRetentionSuggestion} from '../utils/adminRetentionSuggestion';
 import {CurrencyInput} from './CurrencyInput';
 import {matchesLegacyIllustrativeDistrato} from '../utils/legacyIllustrativeDistrato';
 import React, { useState } from 'react';
@@ -119,6 +120,8 @@ export const DistratoScreenTab: React.FC<DistratoScreenTabProps> = ({
     outstandingSaleCostsAmount: outstandingSaleCosts,
   };
   const totals=calculateDistratoTotals(calculationData);
+  const adminSuggestion=adminRetentionSuggestion(task.category,calculationData);
+  const recommendation=adminSuggestion?.recommendation;
   const equivalentPct=retentionEquivalentPercent(totals.totalPaidAmount,totals.calculatedRetentionAmount);
   const retentionTotalPct=fixedMode||retentionEntries.some(e=>e.mode==='fixed')?(equivalentPct??0):totalRetentionPercent(retentionPct,retentionEntries);
   const switchRetentionMode=(mode:'percentage'|'fixed')=>{
@@ -387,6 +390,20 @@ export const DistratoScreenTab: React.FC<DistratoScreenTabProps> = ({
           {<label className="block text-xs font-semibold">Modalidade de retenção
             <select className="block w-full border rounded p-2" disabled={!canEdit} value={retentionMode} onChange={e=>switchRetentionMode(e.target.value as 'percentage'|'fixed')}><option value="percentage">Percentual e descontos adicionais</option><option value="fixed">Valor fixo total (R$)</option></select>
           </label>}
+          {adminSuggestion&&<section aria-label="Sugestão de retenção para cancelamento administrativo" className="space-y-2 rounded-lg border border-slate-500 p-3 text-xs">
+            <h4 className="font-bold">Referência preferencial: até 50% de retenção</h4>
+            <p role="status" className={adminSuggestion.status==='ok'?'font-medium':'font-semibold text-amber-500'}>{adminSuggestion.reason}</p>
+            {recommendation&&<>
+              <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
+                <p>Retenção total sugerida: <strong>{recommendation.totalPercentage.toLocaleString('pt-BR',{maximumFractionDigits:8})}%</strong></p>
+                <p>Valor da retenção: <strong>{formatBRL(recommendation.retentionAmount)}</strong></p>
+                <p>Saldo a restituir: <strong>{formatBRL(recommendation.balance)}</strong></p>
+              </div>
+              {recommendation.mode==='percentage'&&<p>Percentual principal a aplicar: <strong>{formatRetentionPercentage(recommendation.percentage)}%</strong>. Descontos adicionais preservados.</p>}
+              <button type="button" disabled={!canEdit} onClick={()=>{if(recommendation.mode==='fixed'){setFixedRetention(recommendation.retentionAmount);setRetentionModeError('');}else updatePrimaryRetention(recommendation.percentage);}} className="rounded-lg border border-indigo-400 px-3 py-2 font-bold disabled:opacity-40">Aplicar retenção sugerida</button>
+              <p>A sugestão não altera os dados salvos até que você aplique e salve a Tela de Distrato.</p>
+            </>}
+          </section>}
           {retentionModeError&&<p role="alert" className="text-xs font-semibold text-rose-600">{retentionModeError}</p>}
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <label className="block text-xs font-semibold">Valor total da retenção (R$)
