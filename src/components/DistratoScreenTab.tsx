@@ -382,12 +382,12 @@ export const DistratoScreenTab: React.FC<DistratoScreenTabProps> = ({
           </label>}
           {adminSuggestion&&<section aria-label="Sugestão de retenção para cancelamento administrativo" className="space-y-2 rounded-lg border border-slate-500 p-3 text-xs">
             <h4 className="font-bold">Referência preferencial: até 50% de retenção</h4>
-            <p role="status" className={adminSuggestion.status==='ok'?'font-medium':'font-semibold text-amber-500'}>{adminSuggestion.reason}</p>
+            <p role="status" className={!Number.isFinite(totals.balanceDueAmount)||!Number.isFinite(totals.totalPaidAmount)||totals.totalPaidAmount<=0?'font-semibold text-amber-600':totals.balanceDueAmount>0?'font-semibold text-rose-600':'font-semibold text-emerald-700'}>{adminSuggestion.reason}</p>
             {recommendation&&<>
               <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
                 <p>Retenção total sugerida: <strong>{recommendation.totalPercentage.toLocaleString('pt-BR',{maximumFractionDigits:8})}%</strong></p>
                 <p>Valor da retenção: <strong>{formatBRL(recommendation.retentionAmount)}</strong></p>
-                <p>Saldo a restituir: <strong>{formatBRL(recommendation.balance)}</strong></p>
+                <p className={recommendation.balance<0?'font-semibold text-rose-600':'font-semibold text-emerald-700'}>Saldo a restituir: <strong>{formatBRL(recommendation.balance)}</strong></p>
               </div>
               {recommendation.mode==='percentage'&&<p>Percentual principal a aplicar: <strong>{formatRetentionPercentage(recommendation.percentage)}%</strong>. Descontos adicionais preservados.</p>}
               <button type="button" disabled={!canEdit} onClick={()=>{if(recommendation.mode==='fixed'){setFixedRetention(recommendation.retentionAmount);setRetentionModeError('');}else updatePrimaryRetention(recommendation.percentage);}} className="rounded-lg border border-indigo-400 px-3 py-2 font-bold disabled:opacity-40">Aplicar retenção sugerida</button>
