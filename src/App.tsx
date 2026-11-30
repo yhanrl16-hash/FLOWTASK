@@ -2159,6 +2159,7 @@ export function App() {
         <ProcessDetailModal
           key={selectedTask.id}
           task={tasks.find(row=>row.id===selectedTask.id)||selectedTask}
+          completionHistory={sharedReady && !sharedError ? tasks : undefined}
           initialTab={commentRequestedTab}
           stages={stages}
           users={users}
