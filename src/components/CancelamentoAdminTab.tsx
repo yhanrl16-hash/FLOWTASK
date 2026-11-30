@@ -1,3 +1,4 @@
+import {bilateralReviewDocuments} from '../utils/bilateralDocuments';
 import {CurrencyInput} from './CurrencyInput';
 import {reviewSpeReferences} from '../utils/reviewSpeReferences';
 import {isReviewBlockChecked} from '../utils/reviewPendings';
@@ -376,6 +377,7 @@ export const CancelamentoAdminTab: React.FC<CancelamentoAdminTabProps> = ({
   const [clientIncludedInSpc,setClientIncludedInSpc]=useSessionDraftState<'sim'|'nao'|''>(userId,draftScope,'clientIncludedInSpc',initial.conferenceData?.clientIncludedInSpc??'');
   const [commissionSaleNumber,setCommissionSaleNumber]=useSessionDraftState<string>(userId,draftScope,'commissionSaleNumber',initial.conferenceData?.commissionSaleNumber||'');
   const [conferenceDocs, setConferenceDocs] = useSessionDraftState<AdminConferenceDocumentItem[]>(userId,draftScope,'conferenceDocs',() => {
+    if(task.category==='Distrato Bilateral')return bilateralReviewDocuments(initial.conferenceData?.documents);
     if (initial.conferenceData?.documents && initial.conferenceData.documents.length > 0) {
       const saved=initial.conferenceData.documents.map(doc => doc.id === 'doc-10' ? {...doc,name:'Notificação extrajudicial (quando aplicável).',applicableCondition:'Quando aplicável; retorno cartorário não obrigatório'} : doc);
       if(!saved.some(doc=>doc.id==='doc-13'))saved.push({id:'doc-13',name:'Comentário do CAPYS (igual ao Comentário Oficial do Processo).',checked:false});
