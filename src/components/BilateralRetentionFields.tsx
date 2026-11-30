@@ -10,6 +10,7 @@ export function BilateralRetentionFields({contractAmount,fruitionAmount,onContra
    <label className="font-semibold">Retenção de fruição (R$)<CurrencyInput aria-label="Retenção de fruição" value={fruitionAmount} min={0} disabled={disabled} onChange={e=>onFruition(Math.max(0,Number(e.target.value)||0))} className="block w-full rounded border p-2"/></label>
   </div>
   <p>Os percentuais de retenção contratual incidem sobre o valor do contrato. A fruição informada em reais é abatida separadamente, uma única vez.</p>
+  {legacy&&<p className="font-semibold text-amber-500">Confira a alíquota anterior: o percentual passa a incidir sobre o contrato, não sobre o valor pago. O cálculo antigo não será alterado sem salvamento.</p>}
   {contractAmount<=0&&<p role="alert" className="font-bold text-amber-500">Informe o valor do contrato antes de salvar o cálculo.{legacy?' O registro anterior permanece salvo até a conferência e novo salvamento.':''} Os resultados atuais são provisórios.</p>}
   {contractAmount>0&&<p>Base da retenção contratual: <strong>{formatBRL(contractAmount)}</strong></p>}
  </section>;
