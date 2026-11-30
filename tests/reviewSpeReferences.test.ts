@@ -1,0 +1,16 @@
+import assert from 'node:assert/strict';
+import {readFileSync} from 'node:fs';
+import {reviewSpeReferences} from '../src/utils/reviewSpeReferences';
+import type {ProcessTask} from '../src/types';
+const task={customFields:{Venda:'000123'},adminCancellationData:{defaultingSinceDate:'2026-02-03',conferenceData:{commissionSaleNumber:'000987'}}} as ProcessTask;
+assert.deepEqual(reviewSpeReferences(task),{saleNumber:'000123',defaultingSinceDate:'03/02/2026'});
+assert.equal(reviewSpeReferences({...task,adminCancellationData:{...task.adminCancellationData!,defaultingSinceDate:'03/02/2026'}}).defaultingSinceDate,'03/02/2026');
+assert.equal(reviewSpeReferences({...task,adminCancellationData:{...task.adminCancellationData!,defaultingSinceDate:'2026-02-30'}}).defaultingSinceDate,'Data inválida — conferir cadastro');
+assert.deepEqual(reviewSpeReferences({customFields:{},adminCancellationData:undefined}),{saleNumber:'Não informado',defaultingSinceDate:'Não informada'});
+const view=readFileSync('src/components/CancelamentoAdminTab.tsx','utf8');
+assert.ok(view.includes("doc.id==='doc-4'&&<section"));
+assert.ok(view.includes('const speReferences=reviewSpeReferences(task)'));
+assert.ok(view.includes('{speReferences.saleNumber}'));
+assert.ok(view.includes('{speReferences.defaultingSinceDate}'));
+assert.ok(view.includes("doc.id==='doc-3'&&<div"));
+console.log('Referências SPE: fonte salva, distinção da comissão, datas civis e ausência de dados.');
