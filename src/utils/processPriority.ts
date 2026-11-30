@@ -133,12 +133,16 @@ export function resolveProcessPriority(
 /** Presentation only: use the same thresholds as the operational resolver.
  * Low priority is unbounded, so its visual approach window is 30 to 15 days.
  * Manual overrides and missing dates never imply a calculated transition. */
-export function priorityProgress(result:ProcessPriorityResult):{position:number|null;next:Priority|null;daysToNext:number|null}{
+export function priorityProgress(result:ProcessPriorityResult,now?:Date):{position:number|null;next:Priority|null;daysToNext:number|null}{
  const index=priorities.indexOf(result.level);
  const days=result.daysRemaining;
  if(result.overridden)return {position:(index+.5)*25,next:null,daysToNext:null};
  if(days===null||!Number.isFinite(days))return {position:null,next:null,daysToNext:null};
  const limits=[30,priorityLimits.normal,priorityLimits.alta,priorityLimits.urgente,0];
- const fraction=Math.max(0,Math.min(1,(limits[index]-days)/(limits[index]-limits[index+1])));
- return {position:index*25+fraction*25,next:priorities[index+1]??null,daysToNext:index<3?Math.max(0,days-limits[index+1]):null};
+ const start=now&&Number.isFinite(now.getTime())?new Date(now.getFullYear(),now.getMonth(),now.getDate()):null;
+ const end=start?new Date(start.getFullYear(),start.getMonth(),start.getDate()+1):null;
+ const elapsed=start&&end&&now?Math.max(0,Math.min(1,(now.getTime()-start.getTime())/(end.getTime()-start.getTime()))):0;
+ const remaining=days-elapsed;
+ const fraction=Math.max(0,Math.min(1,(limits[index]-remaining)/(limits[index]-limits[index+1])));
+ return {position:index*25+fraction*25,next:priorities[index+1]??null,daysToNext:index<3?Math.max(0,remaining-limits[index+1]):null};
 }

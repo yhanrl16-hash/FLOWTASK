@@ -17,5 +17,12 @@ const manual=resolveProcessPriority({...task,paymentDate:'2026-11-18',priorityOv
 assert.deepEqual(priorityProgress(manual),{position:12.5,next:null,daysToNext:null});
 assert.match(manual.reason,/manualmente/);
 const modal=readFileSync('src/components/ProcessDetailModal.tsx','utf8');
-assert.equal((modal.match(/<ProcessPriorityProgress result={priorityResult}/g)||[]).length,1);
+assert.equal((modal.match(/<ProcessPriorityProgress result={priorityResult} now={now}/g)||[]).length,1);
 assert.ok(modal.indexOf('<ProcessPriorityProgress')<modal.indexOf('ft-stage-sla-content'));
+
+const midday=priorityProgress(result(3),new Date(2026,10,18,12));
+const morning=priorityProgress(result(3),new Date(2026,10,18,6));
+assert.ok(midday.position!>morning.position!);
+assert.equal(midday.daysToNext,0.5);
+assert.equal(morning.daysToNext,0.75);
+assert.equal(priorityProgress(manual,new Date(2026,10,18,18)).position,12.5);
