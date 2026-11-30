@@ -369,6 +369,7 @@ export const CancelamentoAdminTab: React.FC<CancelamentoAdminTabProps> = ({
   );
 
   // Conferência do Processo de Cancelamento Administrativo
+  const [commissionSaleNumber,setCommissionSaleNumber]=useSessionDraftState<string>(userId,draftScope,'commissionSaleNumber',initial.conferenceData?.commissionSaleNumber||'');
   const [conferenceDocs, setConferenceDocs] = useSessionDraftState<AdminConferenceDocumentItem[]>(userId,draftScope,'conferenceDocs',() => {
     if (initial.conferenceData?.documents && initial.conferenceData.documents.length > 0) {
       const saved=initial.conferenceData.documents.map(doc => doc.id === 'doc-10' ? {...doc,name:'Notificação extrajudicial (quando aplicável).',applicableCondition:'Quando aplicável; retorno cartorário não obrigatório'} : doc);
@@ -634,6 +635,7 @@ export const CancelamentoAdminTab: React.FC<CancelamentoAdminTabProps> = ({
       `1. DOCUMENTOS E CONFERÊNCIAS INDIVIDUAIS (${docsCheckedCount+rulesCheckedCount}/${regularConferenceDocs.length+conferenceRules.length} itens):`,
       ...regularConferenceDocs.flatMap(d=>[
         `  [${isDocumentConforme(d)?'OK':d.notApplicable?'N/A':isResolvedInPendings('doc',d.id)?'RESOLVIDO NA ABA PENDÊNCIAS':'PENDENTE'}] ${d.name}`,
+        ...(d.id==='doc-3'&&commissionSaleNumber.trim()?[`    Número da venda referente à comissão: ${commissionSaleNumber.trim()}`]:[]),
         ...reviewRulesForDocument(d.id,conferenceRules).map(r=>
           `    [${r.notApplicable?'N/A':r.checked?'OK':isResolvedInPendings('rule',r.id)?'RESOLVIDO NA ABA PENDÊNCIAS':'PENDENTE'}] ${r.title}`
         ),
@@ -682,6 +684,7 @@ export const CancelamentoAdminTab: React.FC<CancelamentoAdminTabProps> = ({
     try{
 
     const conferenceData: AdminConferenceData = {
+      commissionSaleNumber:commissionSaleNumber.trim(),
       resolvedPendingIds,
       reopenedPendingIds,
       documents: conferenceDocs.map(doc=>doc.id===INSPECTION_PHOTO_DOCUMENT_ID?{...doc,name:INSPECTION_PHOTO_REVIEW_DOCUMENT.name}:doc),
@@ -1176,6 +1179,11 @@ export const CancelamentoAdminTab: React.FC<CancelamentoAdminTabProps> = ({
                                 </button>
                               )}
                             </div>
+                            {doc.id==='doc-3'&&<div className="rounded-lg border border-slate-600 p-3 space-y-1">
+                              <label htmlFor={`commission-sale-number-${task.id}`} className="block text-xs font-bold text-slate-100">Número da venda referente à comissão</label>
+                              <input id={`commission-sale-number-${task.id}`} type="text" data-collab-field="adminCancellationData.conferenceData.commissionSaleNumber" value={commissionSaleNumber} onChange={e=>setCommissionSaleNumber(e.target.value)} disabled={!canEdit||Boolean(isNotApp)} maxLength={120} placeholder="Informe o número constante no extrato da comissão" className="w-full max-w-md rounded-lg border border-slate-400 bg-white px-3 py-2 text-sm text-slate-900 disabled:opacity-60"/>
+                              <p className="text-[11px] text-slate-200">Informe a venda identificada no extrato da comissão. Pode ser diferente da venda atual em casos de cessão de direitos. O preenchimento não confirma automaticamente a conferência.</p>
+                            </div>}
                             {relatedRules.map(rule=>{
                               const resolvedRule=isResolvedInPendings('rule',rule.id);
                               const assignmentAlert=reviewAssignmentOfRightsAlert(rule.id,task.distratoData?.assignmentOfRightsAmount);
@@ -2149,6 +2157,7 @@ export const CancelamentoAdminTab: React.FC<CancelamentoAdminTabProps> = ({
                 inspectionNotes: task.category !== 'Distrato Bilateral' ? inspectionNotes : '',
                 hasConstruction,
                 conferenceData: {
+                  commissionSaleNumber:task.adminCancellationData?.conferenceData?.commissionSaleNumber||'',
                   resolvedPendingIds,
                   reopenedPendingIds,
                   documents: conferenceDocs.map(doc=>doc.id===INSPECTION_PHOTO_DOCUMENT_ID?{...doc,name:INSPECTION_PHOTO_REVIEW_DOCUMENT.name}:doc),
