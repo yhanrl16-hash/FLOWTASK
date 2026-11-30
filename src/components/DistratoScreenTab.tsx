@@ -20,7 +20,7 @@ import { DistratoScreenData, ProcessTask } from '../types';
 import { calculateDistratoTotals, calculateRetentionForTarget, formatBRL } from '../utils/processCalculations';
 import {RetentionPercentageInput,formatRetentionPercentage} from './RetentionPercentageInput';
 import {AdditionalRetentionFields} from './AdditionalRetentionFields';
-import {totalRetentionPercent,retentionEquivalentPercent,validateFixedRetention,primaryForEquivalentRetention} from '../utils/retentionBreakdown';
+import {totalRetentionPercent,retentionEquivalentPercent,validateFixedRetention,primaryForEquivalentRetention,validateMixedRetention} from '../utils/retentionBreakdown';
 import type {RetentionEntry} from '../utils/retentionBreakdown';
 
 /** Calculadora local: só altera o campo após confirmação explícita. */
@@ -87,7 +87,7 @@ export const DistratoScreenTab: React.FC<DistratoScreenTabProps> = ({
   const fixedMode=retentionMode==='fixed';
   const [retentionModeError,setRetentionModeError]=useState('');
   const updatePrimaryRetention=(percent:number)=>{
-    if(Number.isFinite(totalRetentionPercent(percent,retentionEntries)))setRetentionPct(percent);
+    if(!validateMixedRetention(totals.totalPaidAmount,percent,retentionEntries)){setRetentionPct(percent);setRetentionModeError('');}else setRetentionModeError('A soma dos descontos não pode ultrapassar o total pago.');
   };
   const [iptuDraft,setIptuDraft]=useState<Partial<DistratoScreenData>>({outstandingIptuAmount:initial.outstandingIptuAmount,outstandingIptuSource:task.distratoData?.outstandingIptuSource});
   const linkedIptu=task.category==='Distrato Unilateral'||task.category==='Distrato Bilateral';
@@ -119,7 +119,7 @@ export const DistratoScreenTab: React.FC<DistratoScreenTabProps> = ({
   };
   const totals=calculateDistratoTotals(calculationData);
   const equivalentPct=retentionEquivalentPercent(totals.totalPaidAmount,totals.calculatedRetentionAmount);
-  const retentionTotalPct=fixedMode?(equivalentPct??0):totalRetentionPercent(retentionPct,retentionEntries);
+  const retentionTotalPct=fixedMode||retentionEntries.some(e=>e.mode==='fixed')?(equivalentPct??0):totalRetentionPercent(retentionPct,retentionEntries);
   const switchRetentionMode=(mode:'percentage'|'fixed')=>{
     if(mode===retentionMode)return;
     if(mode==='fixed'){setFixedRetention(totals.calculatedRetentionAmount);}
@@ -136,7 +136,7 @@ export const DistratoScreenTab: React.FC<DistratoScreenTabProps> = ({
 
   const handleSave = () => {
     if (!onUpdateDistrato) return;
-    if(fixedMode){const issue=validateFixedRetention(totals.totalPaidAmount,fixedRetention);if(issue){window.alert(issue);return;}}
+    const issue=fixedMode?validateFixedRetention(totals.totalPaidAmount,fixedRetention):validateMixedRetention(totals.totalPaidAmount,retentionPct,retentionEntries);if(issue){window.alert(issue);return;}
     const updated: DistratoScreenData = {
       paidPrincipalAmount: principal,
       contractInterestAmount: interest,
@@ -384,7 +384,7 @@ export const DistratoScreenTab: React.FC<DistratoScreenTabProps> = ({
           </h4>
 
           {<label className="block text-xs font-semibold">Modalidade de retenção
-            <select className="block w-full border rounded p-2" disabled={!canEdit} value={retentionMode} onChange={e=>switchRetentionMode(e.target.value as 'percentage'|'fixed')}><option value="percentage">Percentual</option><option value="fixed">Valor fixo (R$)</option></select>
+            <select className="block w-full border rounded p-2" disabled={!canEdit} value={retentionMode} onChange={e=>switchRetentionMode(e.target.value as 'percentage'|'fixed')}><option value="percentage">Percentual e descontos adicionais</option><option value="fixed">Valor fixo total (R$)</option></select>
           </label>}
           {retentionModeError&&<p role="alert" className="text-xs font-semibold text-rose-600">{retentionModeError}</p>}
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
@@ -397,7 +397,7 @@ export const DistratoScreenTab: React.FC<DistratoScreenTabProps> = ({
           </div>
           {fixedMode&&validateFixedRetention(totals.totalPaidAmount,fixedRetention)&&<p role="alert" className="text-xs text-rose-600">Valor superior ao total pago ou inválido.</p>}
           <p className="text-xs">Edite o valor em reais ou escolha Percentual para informar a alíquota. O valor equivalente é recalculado sobre o total pago, sem duplicar descontos.</p>
-          {fixedMode?<p className="text-xs">{retentionEntries.length?'Retenções adicionais preservadas, mas não somadas ao valor fixo total.':'O valor fixo é a retenção total.'}</p>:<><div>
+          {fixedMode?<p className="text-xs">{retentionEntries.length?'Retenções adicionais preservadas, mas não somadas ao valor fixo total. Para combinar descontos, escolha Percentual e descontos adicionais.':'O valor fixo é a retenção total. Para combinar descontos, escolha Percentual e descontos adicionais.'}</p>:<><div>
             <div className="flex items-center justify-between mb-1.5">
               <label className="text-xs font-semibold text-slate-700">
                 Percentual de Retenção (X% do valor pago)
@@ -462,7 +462,7 @@ export const DistratoScreenTab: React.FC<DistratoScreenTabProps> = ({
                 if(suggestion)updatePrimaryRetention(suggestion.percentage);
               }}>Aplicar percentual ao formulário</button>
           </section>}
-          <AdditionalRetentionFields primary={retentionPct} entries={retentionEntries} onEntries={setRetentionEntries} totalPaid={totals.totalPaidAmount} disabled={!canEdit}/></>}
+          <AdditionalRetentionFields primary={retentionPct} entries={retentionEntries} onEntries={setRetentionEntries} totalPaid={totals.totalPaidAmount} calculatedTotal={totals.calculatedRetentionAmount} disabled={!canEdit}/></>}
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <label id={'distrato-iptu-'+task.id} tabIndex={-1} className="scroll-mt-24 text-xs font-semibold text-slate-700">IPTU em aberto (R$)
               <DistratoMoneyField label="IPTU em aberto" value={outstandingIptu} onChange={setOutstandingIptu} disabled={!canEdit}/>
