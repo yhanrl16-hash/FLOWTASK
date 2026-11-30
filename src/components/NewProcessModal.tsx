@@ -1,6 +1,7 @@
 import {WindowGlobe} from './holograms/WindowGlobe';
 import {addWorkingMs} from '../utils/slaWorkSchedule';
 import {CsvColumnMappingPreview} from './CsvColumnMappingPreview';
+import {prepareTaskPaste,TASK_PASTE_HEADERS} from '../utils/taskPaste';
 import {decodeCsvBytes,readAdministrativeCsv,csvHeaderCandidates} from '../utils/administrativeCsv';
 import {completeProcessRecord} from '../utils/processCompletion';
 import {SearchableSelect} from './SearchableSelect';
@@ -103,6 +104,10 @@ export const NewProcessModal: React.FC<NewProcessModalProps> = ({
   const draftScope='new-process';
   const [csvSource,setCsvSource]=useState<string|null>(null);
   const [csvPastedText,setCsvPastedText]=useState('');
+  const [pasteHeaders,setPasteHeaders]=useState(TASK_PASTE_HEADERS);
+  const [pasteData,setPasteData]=useState('');
+  const [pasteMissing,setPasteMissing]=useState<{line:number;missing:string[]}[]>([]);
+  const [csvRevision,setCsvRevision]=useState(0);
   const [csvError,setCsvError]=useState('');
   const [csvImporting,setCsvImporting]=useState(false);
   const validateCsvSource=(content:string)=>{
@@ -112,8 +117,17 @@ export const NewProcessModal: React.FC<NewProcessModalProps> = ({
       if(new Blob([content]).size>5*1024*1024)throw Error('O CSV deve ter até 5 MB.');
       const rows=readAdministrativeCsv(content);
       if(rows.length<2||!csvHeaderCandidates(rows).length)throw Error('CSV sem títulos e registros suficientes para associação.');
-      setCsvSource(content);
+      setCsvSource(content);setCsvRevision(v=>v+1);
     }catch(e){setCsvError(e instanceof Error?e.message:'Falha ao interpretar o CSV.');}
+  };
+  const analyzeTaskPaste=(allowTrailingBlanks=false)=>{
+    setCsvSource(null);setCsvError('');setPasteMissing([]);
+    try{
+      if(new Blob([pasteHeaders,pasteData]).size>5*1024*1024)throw Error('Os dados devem ter até 5 MB.');
+      const prepared=prepareTaskPaste(pasteHeaders,pasteData,allowTrailingBlanks);
+      if(!prepared.source){setPasteMissing(prepared.missing);return;}
+      validateCsvSource(prepared.source);
+    }catch(e){setCsvError(e instanceof Error?e.message:'Não foi possível associar os dados colados.');}
   };
   const readCsv=async(file:File|undefined)=>{
     if(!file)return;
@@ -721,8 +735,19 @@ export const NewProcessModal: React.FC<NewProcessModalProps> = ({
             </div>)}
           </section>}
           <section data-neon-stage="import" className="ft-new-process-neon rounded-xl border border-indigo-300 bg-indigo-50/70 p-4 space-y-3">
-            <h3 className="text-sm font-bold text-indigo-950">Importar novos processos por CSV</h3>
+            <h3 className="text-sm font-bold text-indigo-950">Adicionar tarefas por colagem ou CSV</h3>
+            <section aria-label="Cadastrar tarefa por cabeçalhos e dados" className="space-y-3 rounded-lg border border-indigo-200 p-3">
+              <h4 className="text-xs font-bold text-indigo-950">Cadastro direto da planilha — sem arquivo CSV</h4>
+              <p className="text-xs text-indigo-800">Cole primeiro os cabeçalhos e depois uma ou mais linhas de dados na mesma ordem. O padrão de 35 colunas já está disponível. Preserve as tabulações, inclusive as células vazias.</p>
+              <div className="flex flex-wrap items-center justify-between gap-2"><label htmlFor="ft-task-paste-headers" className="text-xs font-bold text-indigo-950">1. Cabeçalhos</label><button type="button" disabled={csvImporting||saving} onClick={()=>{setPasteHeaders(TASK_PASTE_HEADERS);setPasteMissing([]);setCsvSource(null);setCsvError('');}} className="rounded border px-2 py-1 text-xs font-semibold">Restaurar cabeçalhos padrão</button></div>
+              <textarea id="ft-task-paste-headers" rows={4} value={pasteHeaders} disabled={csvImporting||saving} onChange={e=>{setPasteHeaders(e.target.value);setPasteMissing([]);setCsvSource(null);setCsvError('');}} className="w-full rounded-lg border border-indigo-200 bg-white p-3 font-mono text-xs text-slate-900"/>
+              <label htmlFor="ft-task-paste-data" className="block text-xs font-bold text-indigo-950">2. Dados da tarefa</label>
+              <textarea id="ft-task-paste-data" rows={5} value={pasteData} disabled={csvImporting||saving} onChange={e=>{setPasteData(e.target.value);setPasteMissing([]);setCsvSource(null);setCsvError('');}} placeholder="Cole aqui a linha de dados copiada da planilha (sem repetir os cabeçalhos)." className="w-full rounded-lg border border-indigo-200 bg-white p-3 font-mono text-xs text-slate-900"/>
+              <button type="button" disabled={csvImporting||saving||!pasteHeaders.trim()||!pasteData.trim()} onClick={()=>analyzeTaskPaste()} className="rounded-lg bg-indigo-700 px-3 py-2 text-xs font-bold text-white disabled:opacity-40">Analisar dados da tarefa</button>
+              {pasteMissing.length>0&&<div role="alert" className="space-y-2 rounded border border-amber-400 bg-amber-50 p-3 text-xs text-amber-950"><strong>{pasteMissing.length} linha(s) com menos valores que cabeçalhos.</strong><p>Confira se foram omitidas apenas as células do final. Se faltar uma célula intermediária, corrija a colagem antes de continuar.</p><ul className="max-h-36 overflow-auto list-disc pl-4">{pasteMissing.slice(0,10).map(row=><li key={row.line}>Linha {row.line}: {row.missing.join(' · ')}</li>)}</ul><button type="button" disabled={csvImporting||saving} onClick={()=>analyzeTaskPaste(true)} className="rounded border border-amber-600 px-3 py-2 font-bold">Confirmar células finais vazias e analisar</button></div>}
+            </section>
             <p className="text-xs text-indigo-800">Selecione um arquivo CSV ou cole o conteúdo copiado da planilha (colunas separadas por ponto e vírgula, vírgula ou tabulação). Associe as colunas e revise os registros antes de cadastrar. Registros existentes não serão sobrescritos.</p>
+            <details className="space-y-3"><summary className="cursor-pointer text-xs font-bold text-indigo-950">Outras opções: importar arquivo ou CSV completo</summary>
             <label className="block space-y-1 text-xs font-semibold text-indigo-950">
               Importar arquivo CSV
               <input type="file" accept=".csv,text/csv" aria-label="Selecionar arquivo CSV de novos processos" disabled={csvImporting||saving} onChange={e=>void readCsv(e.target.files?.[0])} className="block w-full rounded-lg border border-indigo-200 p-2 text-xs"/>
@@ -738,8 +763,9 @@ export const NewProcessModal: React.FC<NewProcessModalProps> = ({
                 onClick={()=>validateCsvSource(csvPastedText)}
                 className="rounded-lg bg-indigo-700 px-3 py-2 text-xs font-bold text-white hover:bg-indigo-800 disabled:cursor-not-allowed disabled:opacity-40">Analisar CSV colado</button>
             </div>
+            </details>
             {csvError&&<p role="alert" className="text-xs font-semibold text-rose-700">{csvError}</p>}
-            {csvSource&&<CsvColumnMappingPreview text={csvSource} separator="auto" stages={stages} actor={currentUser} existing={existingTasks} onImport={importCsv} onCancel={()=>setCsvSource(null)}/>}
+            {csvSource&&<CsvColumnMappingPreview key={csvRevision} text={csvSource} separator="auto" stages={stages} actor={currentUser} existing={existingTasks} onImport={importCsv} onCancel={()=>setCsvSource(null)}/>}
           </section>
           <ConfiguredDataLists/>
           <ConfiguredProcessFields category={category} values={customValues} onChange={setCustomValues}/>
