@@ -27,10 +27,19 @@ export const EXTRAJUDICIAL_PROPERTY_RULE:AdminConferenceRuleItem={
  ruleCategory:'inadimplencia',
 };
 
+export const IPTU_PROPERTY_RULE:AdminConferenceRuleItem={
+ id:'conf-iptu-imovel',
+ title:'Conferir se o extrato de IPTU ou a Certidão Negativa corresponde ao imóvel do processo.',
+ description:'Comparar a identificação do imóvel no extrato ou certidão com a quadra, o lote e a obra/loteamento cadastrados no processo. Marcar somente após confirmar a correspondência.',
+ checked:false,
+ ruleCategory:'iptu',
+};
+
 export function activeReviewRules(rules:readonly AdminConferenceRuleItem[]):AdminConferenceRuleItem[]{
  const active=rules.filter(rule=>rule.id!==RETIRED_OPEN_INSTALLMENTS_RULE_ID);
  if(!active.some(rule=>rule.id===RECENT_SALE_RECEIPTS_RULE.id))active.push({...RECENT_SALE_RECEIPTS_RULE});
  if(!active.some(rule=>rule.id===EXTRAJUDICIAL_PROPERTY_RULE.id))active.push({...EXTRAJUDICIAL_PROPERTY_RULE});
+ if(!active.some(rule=>rule.id===IPTU_PROPERTY_RULE.id))active.push({...IPTU_PROPERTY_RULE});
  return active;
 }
 
@@ -49,7 +58,7 @@ export const REVIEW_RULE_IDS_BY_DOCUMENT:Readonly<Record<string,readonly string[
   [INSPECTION_PHOTO_DOCUMENT_ID]:['conf-3'], // Item de foto da vistoria
   'doc-7':['conf-4'],        // Notificação administrativa: regra Araguaína
   'doc-10':['conf-5',EXTRAJUDICIAL_PROPERTY_RULE.id], // Notificação extrajudicial: inadimplência e imóvel
-  'doc-11':['conf-6'],       // Extrato de IPTU: valor e taxa administrativa
+  'doc-11':['conf-6',IPTU_PROPERTY_RULE.id],       // Extrato de IPTU: valor e taxa administrativa
 };
 
 /** Filtra critérios inaplicáveis conforme a categoria usada na Revisão. */
