@@ -1,0 +1,17 @@
+import assert from 'node:assert/strict';
+import {readFileSync} from 'node:fs';
+import type {AdminConferenceData} from '../src/types';
+import {normalizeReviewReopenMarkers} from '../src/utils/reviewPendings';
+import type {ProcessTask} from '../src/types';
+const conference:AdminConferenceData={commissionSaleNumber:'000123',documents:[{id:'doc-3',name:'Extrato da comissão.',checked:false}],rules:[],clientBlocks:[],hasClientBlockChecked:false,consultationResult:''};
+const task={category:'Distrato Bilateral',adminCancellationData:{conferenceData:conference}} as ProcessTask;
+assert.equal(normalizeReviewReopenMarkers(task,conference).commissionSaleNumber,'000123');
+assert.equal(normalizeReviewReopenMarkers(task,conference).documents[0].checked,false);
+const source=readFileSync('src/components/CancelamentoAdminTab.tsx','utf8');
+assert.ok(source.includes("doc.id==='doc-3'&&<div"));
+assert.ok(source.includes("initial.conferenceData?.commissionSaleNumber||''"));
+assert.ok(source.includes("commissionSaleNumber:commissionSaleNumber.trim()"));
+assert.ok(source.includes("Número da venda referente à comissão: ${commissionSaleNumber.trim()}"));
+assert.ok(source.includes("conferenceData:task.adminCancellationData?.conferenceData"));
+assert.ok(source.includes('disabled={!canEdit||Boolean(isNotApp)}'));
+console.log('Campo de venda da comissão: escopo, rascunho, persistência e resumo.');
