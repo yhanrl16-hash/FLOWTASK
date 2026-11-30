@@ -1,3 +1,4 @@
+import {reviewSpeReferences} from '../utils/reviewSpeReferences';
 import {isReviewBlockChecked} from '../utils/reviewPendings';
 import {normalizeReviewReopenMarkers} from '../utils/reviewPendings';
 import type {Stage,User} from '../types';
@@ -369,6 +370,7 @@ export const CancelamentoAdminTab: React.FC<CancelamentoAdminTabProps> = ({
   );
 
   // Conferência do Processo de Cancelamento Administrativo
+  const speReferences=reviewSpeReferences(task);
   const [commissionSaleNumber,setCommissionSaleNumber]=useSessionDraftState<string>(userId,draftScope,'commissionSaleNumber',initial.conferenceData?.commissionSaleNumber||'');
   const [conferenceDocs, setConferenceDocs] = useSessionDraftState<AdminConferenceDocumentItem[]>(userId,draftScope,'conferenceDocs',() => {
     if (initial.conferenceData?.documents && initial.conferenceData.documents.length > 0) {
@@ -1184,6 +1186,14 @@ export const CancelamentoAdminTab: React.FC<CancelamentoAdminTabProps> = ({
                               <input id={`commission-sale-number-${task.id}`} type="text" data-collab-field="adminCancellationData.conferenceData.commissionSaleNumber" value={commissionSaleNumber} onChange={e=>setCommissionSaleNumber(e.target.value)} disabled={!canEdit||Boolean(isNotApp)} maxLength={120} placeholder="Informe o número constante no extrato da comissão" className="w-full max-w-md rounded-lg border border-slate-400 bg-white px-3 py-2 text-sm text-slate-900 disabled:opacity-60"/>
                               <p className="text-[11px] text-slate-200">Informe a venda identificada no extrato da comissão. Pode ser diferente da venda atual em casos de cessão de direitos. O preenchimento não confirma automaticamente a conferência.</p>
                             </div>}
+                            {doc.id==='doc-4'&&<section aria-label="Dados cadastrados para conferência do extrato da SPE" className="rounded-lg border border-slate-600 bg-slate-800 p-3 space-y-2 text-slate-100">
+                              <h4 className="text-xs font-bold">Dados salvos no processo</h4>
+                              <dl className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+                                <div><dt className="text-[11px] text-slate-200">Número da venda</dt><dd className="break-words text-sm font-bold">{speReferences.saleNumber}</dd></div>
+                                <div><dt className="text-[11px] text-slate-200">Data de início da inadimplência</dt><dd className="break-words text-sm font-bold">{speReferences.defaultingSinceDate}</dd></div>
+                              </dl>
+                              <p className="text-[10px] text-slate-200">Referência somente leitura para comparação com o extrato da SPE.</p>
+                            </section>}
                             {relatedRules.map(rule=>{
                               const resolvedRule=isResolvedInPendings('rule',rule.id);
                               const assignmentAlert=reviewAssignmentOfRightsAlert(rule.id,task.distratoData?.assignmentOfRightsAmount);
