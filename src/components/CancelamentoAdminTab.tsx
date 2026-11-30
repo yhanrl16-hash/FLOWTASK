@@ -1308,8 +1308,7 @@ export const CancelamentoAdminTab: React.FC<CancelamentoAdminTabProps> = ({
                                     </button>
                                   )}
                                 </div>
-                              </React.Fragment>
-                      );
+                              );
                             })}
                             {relatedRules.length===0&&(
                               <p className="text-[10px] text-slate-300">
@@ -1322,6 +1321,7 @@ export const CancelamentoAdminTab: React.FC<CancelamentoAdminTabProps> = ({
                           </fieldset>
                         </div>
                       </div>
+                      </React.Fragment>
                     );
                   })}
                 </div>
