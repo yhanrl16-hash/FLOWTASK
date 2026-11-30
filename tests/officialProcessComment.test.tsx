@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import React from 'react';
 import {renderToStaticMarkup} from 'react-dom/server';
 import type {ProcessTask,AdministrativeCancellationData,SettlementAgreementData} from '../src/types';
-import {generateOfficialProcessComment,generateOfficialAdministrativeComment,generateOfficialBilateralComment,generateOfficialJudicialComment,synchronizeAdministrativeCommentFinancials,resolveOfficialProcessComment} from '../src/utils/officialProcessComment';
+import {generateOfficialProcessComment,generateOfficialAdministrativeComment,generateOfficialBilateralComment,generateOfficialJudicialComment,synchronizeAdministrativeCommentFinancials,resolveOfficialProcessComment,officialCommentIdentity,officialCommentBody} from '../src/utils/officialProcessComment';
 import {generatePaymentComment,getGeneratedCommentsForTask} from '../src/utils/processCommentGenerator';
 import {ProcessStandardCommentCard} from '../src/components/ProcessStandardCommentCard';
 import {buildFinancialSummary} from '../src/utils/financialSummary';
@@ -20,9 +20,11 @@ const admin={
  } as AdministrativeCancellationData
 };
 const administrative=generateOfficialProcessComment(admin);
-assert.ok(administrative.startsWith('ID DO CLIENTE: 12345 - CLIENTE TESTE'));
+assert.ok(administrative.startsWith('CONTRATO CANCELADO ADMINISTRATIVAMENTE'));
+assert.ok(officialCommentIdentity(admin).startsWith('ID DO CLIENTE: 12345 - CLIENTE TESTE'));
+assert.equal(officialCommentBody(admin,officialCommentIdentity(admin)+'\n'+administrative),administrative);
 assert.ok(administrative.includes('CONTRATO CANCELADO ADMINISTRATIVAMENTE (INADIMPLENCIA)'));
-assert.ok(administrative.indexOf('ID DO CLIENTE:')<administrative.indexOf('CONTRATO CANCELADO ADMINISTRATIVAMENTE'));
+assert.ok(!administrative.includes('ID DO CLIENTE:'));
 for(const expected of [
  'POSSUI VISTORIA COM FOTO - SIM','POSSUI BENFEITORIA - NAO',
  'CLIENTE TEM VALOR A SER RESTITUIDO: SIM',
@@ -53,7 +55,7 @@ const photoMissing=generateOfficialAdministrativeComment({
  adminCancellationData:{...admin.adminCancellationData,inspectionPhotoDate:'2026-10-10'}
 } as ProcessTask);
 assert.ok(photoMissing.includes('POSSUI VISTORIA COM FOTO - NAO'));
-assert.ok(photoMissing.startsWith('ID DO CLIENTE: 12345 - CLIENTE TESTE'));
+assert.ok(photoMissing.startsWith('CONTRATO CANCELADO ADMINISTRATIVAMENTE'));
 const photoPresent=generateOfficialAdministrativeComment({
  ...admin,customFields:{'Foto da vistoria no sistema':'Sim'}
 } as ProcessTask);
@@ -83,8 +85,7 @@ for(const expected of [
  'A SER PAGO EM 04 PARCELAS','PARCELA 4 DE R$ 1.924,78, COM VENCIMENTO EM 15/01/2027',
  'HONORARIOS ADVOCATICIOS','R$ 769,91','LOTE SEM CONSTRUÇÃO.',
  'PARA ESSE DISTRATO NAO HAVERA PAGAMENTO DE IPTU.',
- 'MOTIVO DO CANCELAMENTO RELATADO PELO CLIENTE: 69 - JR - DESISTENCIA DO LOTE.',
- 'ID: 12345'
+ 'MOTIVO DO CANCELAMENTO RELATADO PELO CLIENTE: 69 - JR - DESISTENCIA DO LOTE.'
  ])assert.ok(judicial.includes(expected),expected);
 assert.ok(!judicial.includes('COMENTÁRIO PROC DE PAGAMENTO'),'The official judicial narrative cannot be a treasury comment');
 assert.notEqual(judicial,generatePaymentComment(agreement));
@@ -97,6 +98,9 @@ assert.equal(judicial.match(/PROVISIONADO:/g),null);
 const rendered=renderToStaticMarkup(<ProcessStandardCommentCard task={agreement}/>);
 assert.ok(rendered.includes('Acordo Jurídico'),'Comentário exibe a categoria real do processo');
 assert.ok(rendered.includes('AUTORIZADO CANCELAMENTO DESTE CONTRATO'));
+assert.ok(rendered.includes('data-official-comment-identity="true"'));
+assert.ok(!judicial.includes('ID: 12345'));
+assert.equal(officialCommentBody(agreement,judicial+'\n\nID: 12345 - CLIENTE TESTE - QD 48 LT 01 - JARDIM TESTE II.'),judicial);
 
 const bilateral={
  ...base,category:'Distrato Bilateral' as const,
@@ -108,10 +112,11 @@ for(const expected of [
  'AUTORIZADO CANCELAMENTO DESTE CONTRATO.',
  'LOTE SEM CONSTRUÇÃO.','NAO HA VALORES PARA SEREM RESTITUIDOS.',
  'PARA ESSE DISTRATO NAO HAVERA PAGAMENTO DE IPTU.',
- 'MOTIVO DO CANCELAMENTO RELATADO PELO CLIENTE: 80 - ADM - INCAPACIDADE FINANCEIRA.',
- 'ID DO CLIENTE: 12345'
+ 'MOTIVO DO CANCELAMENTO RELATADO PELO CLIENTE: 80 - ADM - INCAPACIDADE FINANCEIRA.'
 ])assert.ok(bilateralText.includes(expected),expected);
 assert.equal(generateOfficialBilateralComment(bilateral),bilateralText);
+assert.ok(!bilateralText.includes('ID DO CLIENTE:'));
+assert.equal(officialCommentBody(admin,'OBSERVAÇÃO MANUAL: ID DO CLIENTE: 12345\n'+administrative),'OBSERVAÇÃO MANUAL: ID DO CLIENTE: 12345\n'+administrative);
 assert.ok(!bilateralText.includes('POSSUI VISTORIA'),'Bilateral cannot require inspection');
 
 // Unknown optional fields remain absent; never invent defaults or amounts.

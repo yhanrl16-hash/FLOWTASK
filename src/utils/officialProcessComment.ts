@@ -1,3 +1,4 @@
+import {taskNameWithSale} from './processIdentity';
 import {confirmedMaintenanceGroups} from './confirmedMaintenanceGroups';
 import {activeImportedFinancials} from './importedFinancials';
 import type {ProcessTask,InstallmentSimulation} from '../types';
@@ -31,6 +32,29 @@ const property=(task:ProcessTask)=>{
  ].filter(Boolean);
  return parts.length?parts.join(' - ')+'.':'';
 };
+/** Cabeçalho cadastral separado do corpo editável. Mantém o identificador
+ * tributário curto dentro do bloco de IPTU, que não é o título da tarefa. */
+export function officialCommentIdentity(task:ProcessTask):string{
+ return property(task)||taskNameWithSale(task);
+}
+const legacyJudicialIdentity=(task:ProcessTask)=>{
+ const quadra=cleanPart(task.quadra,'QUADRA|QD\\.?');
+ const lote=cleanPart(task.lote,'LOTE|LT\\.?');
+ const identification=[upper(task.clientId)&&`ID: ${upper(task.clientId)}`,upper(task.clientName),
+  [quadra&&`QD ${quadra}`,lote&&`LT ${lote}`].filter(Boolean).join(' '),
+  upper(task.companySpe||task.enterprise||task.loteamento)].filter(Boolean).join(' - ');
+ return identification;
+};
+const identityKey=(value:string)=>value.trim().replace(/\s+/g,' ').replace(/\.$/,'').toLocaleUpperCase('pt-BR');
+/** Remove somente linhas que correspondem à identificação completa conhecida.
+ * Não modifica texto financeiro, referências fiscais ou comentários publicados. */
+export function officialCommentBody(task:ProcessTask,text:string):string{
+ const candidates=[property(task),legacyJudicialIdentity(task),taskNameWithSale(task)].filter(Boolean);
+ // Não remover nomes genéricos de tarefas ou linhas de prosa sem identificação.
+ const known=new Set(candidates.filter(line=>/^(?:ID(?: DO CLIENTE)?\s*:)/i.test(line)).map(identityKey));
+ return text.split(/\r?\n/).filter(line=>!known.has(identityKey(line))).join('\n').trim();
+}
+
 const propertyShort=(task:ProcessTask)=>{
  const quadra=cleanPart(task.quadra,'QUADRA|QD\\.?');
  const lote=cleanPart(task.lote,'LOTE|LT\\.?');
@@ -121,8 +145,6 @@ function rowsText(rows:InstallmentSimulation[],count:number,regular:number|undef
 }
 export function generateOfficialAdministrativeComment(task:ProcessTask):string {
  const a=task.adminCancellationData,parts:string[]=[];
- const identification=property(task);
- if(identification)parts.push(identification);
  parts.push('CONTRATO CANCELADO ADMINISTRATIVAMENTE (INADIMPLENCIA)');
  // A data da foto não confirma que o arquivo está no sistema.
  const photoRecord=task.customFields?.['Foto da vistoria no sistema'];
@@ -282,15 +304,10 @@ export function generateOfficialJudicialComment(task:ProcessTask):string {
   const feeText=judicialRowsText(lawyer,lawyerCount,a.lawyerInstallmentAmount||(lawyerCount===1?legalFees:undefined),a.lawyerFirstDueDate,true);
   if(feeText)lines.push(feeText);else lines.push(`HONORARIOS: ${money(legalFees)}.`);
  }else lines.push('PARA ESSE DISTRATO NÃO HAVERÁ PAGAMENTO DE HONORÁRIOS ADVOCATÍCIOS.');
- const quadra=cleanPart(task.quadra,'QUADRA|QD\\.?');
- const lote=cleanPart(task.lote,'LOTE|LT\\.?');
- const identification=[upper(task.clientId)&&`ID: ${upper(task.clientId)}`,upper(task.clientName),
-  [quadra&&`QD ${quadra}`,lote&&`LT ${lote}`].filter(Boolean).join(' '),
-  upper(task.companySpe||task.enterprise||task.loteamento)].filter(Boolean).join(' - ');
+
  lines.push(construction(task)||'SITUAÇÃO DA CONSTRUÇÃO NÃO INFORMADA.');
  lines.push(iptuPayment(task)||'PAGAMENTO DE IPTU NÃO INFORMADO.');
  lines.push(addReason(task)||'MOTIVO DO CANCELAMENTO NÃO INFORMADO.');
- if(identification)lines.push(identification+'.');
  return lines.join('\n\n');
 }
 export function generateOfficialBilateralComment(task:ProcessTask):string {
@@ -301,7 +318,7 @@ export function generateOfficialBilateralComment(task:ProcessTask):string {
   lines.push(refund<=0?'NAO HA VALORES PARA SEREM RESTITUIDOS.':
    `CLIENTE TEM ${money(refund)} A SER RESTITUIDO.`);
  }
- for(const line of [iptuPayment(task),addReason(task),property(task)])if(line)lines.push(line);
+ for(const line of [iptuPayment(task),addReason(task)])if(line)lines.push(line);
  return lines.join('\n');
 }
 /** Acrescenta a data conhecida; omite somente o aviso de dado ausente, sem reescrever fatos salvos. */
