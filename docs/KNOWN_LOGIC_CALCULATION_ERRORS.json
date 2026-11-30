@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
   "title": "FLOWTASK — catálogo versionado de erros de lógica e cálculo",
-  "lastReviewed": "2026-11-29",
+  "lastReviewed": "2026-11-30",
   "notice": "Casos históricos e riscos conhecidos, não prova de erro ativo. Não inclui PII, registros de clientes nem logs brutos. CI valida estrutura e arquivos de testes; não garante ausência de regressão.",
   "statuses": [
     "observado",
@@ -549,6 +549,27 @@
       ],
       "relatedPRs": [],
       "safety": "Não adicionar feriados fictícios, alterar regras SLA, autorizar escopos extras ou enviar dados para agenda de feriados. A publicação e o acesso real à conta exigem confirmação."
+    },
+    {
+      "id": "SYNC-040",
+      "domain": "SLA / permissão de sábado",
+      "status": "correcao_proposta",
+      "symptom": "Processos, etapas, gravações e expediente confirmados; acessos de sábado retornam Missing or insufficient permissions.",
+      "rootCause": "Leitura negada pelo Firestore; a regra existe no repositório. Possível divergência entre regras publicadas e versionadas ou condição de acesso; versão remota ainda não inspecionada.",
+      "expected": "Exibir falha com caminho e orientação administrativa, preservar bloqueio de SLA não confirmado, conferir publicação de regras no projeto flowtask-81d5f e validar leitura/registro por conta ativa.",
+      "sources": [
+        "src/App.tsx",
+        "src/utils/flowAvailability.ts",
+        "src/services/slaWorkSchedule.ts",
+        "firestore.rules",
+        "src/components/FlowIntelligenceView.tsx"
+      ],
+      "tests": [
+        "tests/flowAvailability.test.ts",
+        "tests/slaWorkSchedule.test.ts"
+      ],
+      "relatedPRs": [],
+      "safety": "Não abrir acesso público, inventar registros de sábado, alterar cálculo ou declarar a regra publicada sem evidência."
     }
   ]
 }
