@@ -32,6 +32,8 @@ export const ProcessStandardCommentCard:React.FC<Props>=({
 })=>{
  const [model,setModel]=useState('process');
  const [copied,setCopied]=useState(false);
+ const [copiedIdentity,setCopiedIdentity]=useState<string|null>(null);
+ const [identityCopyError,setIdentityCopyError]=useState('');
  const [plainCopy,setPlainCopy]=useState(false);
  const [inserted,setInserted]=useState(false);
  const [error,setError]=useState('');
@@ -80,6 +82,12 @@ export const ProcessStandardCommentCard:React.FC<Props>=({
    if(onSaveCustomComment(updated)===false){setError('Não foi possível salvar. Confira permissões e sincronização.');return;}
    cancelEdit();setCopied(false);setInserted(false);
   }catch(cause){setError(cause instanceof Error?cause.message:'Não foi possível editar o comentário.');}
+ };
+ const identity=officialCommentIdentity(task);
+ const copyIdentity=async()=>{
+  setCopiedIdentity(null);setIdentityCopyError('');
+  try{await navigator.clipboard.writeText(identity);setCopiedIdentity(identity);}
+  catch{setIdentityCopyError('Não foi possível copiar automaticamente. Selecione a identificação e use Ctrl+C.');}
  };
  const copy=async()=>{
   if(!complete)return;
@@ -171,7 +179,17 @@ export const ProcessStandardCommentCard:React.FC<Props>=({
    {error&&<p role="alert" className="rounded-lg border border-rose-300 bg-rose-50 px-3 py-2 text-xs text-rose-900">{error}</p>}
    {customized&&<p className="text-xs text-indigo-800">Editado por {customized.updatedByName} em {new Date(customized.updatedAt).toLocaleString('pt-BR')}. O texto personalizado não modifica os valores cadastrados.</p>}
    {editedFromOutdatedSource&&<p role="alert" className="rounded-lg border border-amber-300 bg-amber-50 px-3 py-2 text-xs font-semibold text-amber-900">Os dados de origem mudaram após a edição manual. Confira os valores antes de copiar ou inserir o comentário.</p>}
-   {model==='process'&&<div data-official-comment-identity="true" className="select-none rounded-lg border border-slate-400 bg-slate-800 px-3 py-3 text-slate-100" style={{userSelect:'none'}}><p className="text-[10px] font-semibold uppercase tracking-wide">Identificação da tarefa · somente leitura</p><p className="mt-1 break-words text-sm font-bold">{officialCommentIdentity(task)}</p><p className="mt-1 text-[11px]">Cabeçalho informativo — não integra o texto copiado ou editável.</p></div>}
+   {model==='process'&&<div data-official-comment-identity="true" className="rounded-lg border border-slate-400 bg-slate-800 px-3 py-3 text-slate-100">
+    <div className="flex flex-wrap items-center justify-between gap-2">
+     <p className="text-[10px] font-semibold uppercase tracking-wide">Identificação da tarefa · somente leitura</p>
+     <button type="button" onClick={()=>void copyIdentity()} className="inline-flex items-center gap-1.5 rounded-lg border border-slate-400 px-3 py-1.5 text-xs font-bold" aria-label="Copiar identificação da tarefa">
+      {copiedIdentity===identity?<Check className="h-4 w-4"/>:<Copy className="h-4 w-4"/>}{copiedIdentity===identity?'Identificação copiada':'Copiar identificação'}
+     </button>
+    </div>
+    <p className="select-text mt-1 break-words text-sm font-bold" style={{userSelect:'text'}}>{identity}</p>
+    <p className="mt-1 text-[11px]">Cabeçalho informativo — copiável separadamente, não integra o corpo do comentário.</p>
+    {identityCopyError&&<p role="alert" className="mt-1 text-xs font-semibold text-rose-300">{identityCopyError}</p>}
+   </div>}
    {editingModel===model&&<div className="space-y-2 rounded-lg border border-indigo-300 bg-indigo-50 p-3">
      <label htmlFor="ft-comment-override-editor" className="block text-xs font-bold text-indigo-950">Editar texto deste comentário</label>
      <textarea id="ft-comment-override-editor" value={editingText} onChange={event=>setEditingText(event.target.value)}

@@ -99,6 +99,9 @@ const rendered=renderToStaticMarkup(<ProcessStandardCommentCard task={agreement}
 assert.ok(rendered.includes('Acordo Jurídico'),'Comentário exibe a categoria real do processo');
 assert.ok(rendered.includes('AUTORIZADO CANCELAMENTO DESTE CONTRATO'));
 assert.ok(rendered.includes('data-official-comment-identity="true"'));
+assert.ok(rendered.includes('Copiar identificação da tarefa'));
+assert.ok(rendered.includes('select-text'));
+assert.ok(!rendered.includes('user-select:none'));
 assert.ok(!judicial.includes('ID: 12345'));
 assert.equal(officialCommentBody(agreement,judicial+'\n\nID: 12345 - CLIENTE TESTE - QD 48 LT 01 - JARDIM TESTE II.'),judicial);
 
