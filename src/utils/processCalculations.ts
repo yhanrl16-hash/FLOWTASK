@@ -154,9 +154,15 @@ export function calculateDistratoTotals(
   if(data.retentionMode!=='fixed'&&!Number.isFinite(retentionPct))throw new Error('Retenção inválida: soma dos percentuais deve ser de 0% a 100%.');
 
   const totalPaid = Math.max(0, evaluateOfficialFormula('totalPaid', { principal, interest, correction, addition, discount, cession }) ?? 0);
+  // A base contratual explícita é gravada somente pela modalidade bilateral.
+  // Registros legados sem os novos campos mantêm a fórmula anterior.
+  const bilateral = data.bilateralContractValue !== undefined;
+  const contractBase = data.bilateralContractValue;
+  const enjoyment = data.bilateralEnjoymentRetention ?? 0;
+  if(bilateral && (!Number.isFinite(contractBase) || contractBase! < 0 || !Number.isFinite(enjoyment) || enjoyment < 0))throw new Error('Base contratual ou fruição inválida.');
   const fixedEntries=fixedEntryAmount(data.retentionEntries);
   const percentageValue=data.retentionMode==='fixed'?0:(evaluateOfficialFormula('retention', { totalPaid, retentionFraction: retentionPct / 100 }) ?? 0);
-  const retentionVal = data.retentionMode==='fixed'
+  const retentionVal = bilateral ? Math.round((contractBase! * retentionPct / 100 + fixedEntries + enjoyment)*100)/100 : data.retentionMode==='fixed'
     ? Math.round(Math.min(totalPaid,Math.max(0,Number(data.fixedRetentionAmount)||0))*100)/100
     : fixedEntries===0?percentageValue:Math.round((percentageValue+fixedEntries)*100)/100;
   const iptu = Math.max(0, Number(data.outstandingIptuAmount) || 0);
@@ -180,7 +186,7 @@ export function calculateRetentionForTarget(
   data: Partial<DistratoScreenData>,
   target: number,
 ): {percentage:number;retentionAmount:number;balance:number}|null {
-  if(!Number.isFinite(target)||target<0||data.retentionMode==='fixed')return null;
+  if(!Number.isFinite(target)||target<0||data.retentionMode==='fixed'||data.bilateralContractValue!==undefined)return null;
   const base={...data,retentionPercentage:0,retentionEntries:[]};
   const totals=calculateDistratoTotals(base);
   if(totals.totalPaidAmount<=0)return null;
