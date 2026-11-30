@@ -63,7 +63,8 @@ function calendarDay(value:string|undefined):number|null{
   return null;
  return instant.getTime();
 }
-const levelForDays=(days:number):Priority=>days<=2?'urgente':days<=7?'alta':days<=15?'normal':'baixa';
+const priorityLimits={normal:15,alta:7,urgente:2} as const;
+const levelForDays=(days:number):Priority=>days<=priorityLimits.urgente?'urgente':days<=priorityLimits.alta?'alta':days<=priorityLimits.normal?'normal':'baixa';
 const priorityLabel:Record<Priority,string>={baixa:'Baixa',normal:'Normal',alta:'Alta',urgente:'Urgente'};
 
 export function resolveAutomaticProcessPriority(
@@ -127,4 +128,17 @@ export function resolveProcessPriority(
     !isOpenPriorityProcess(task,stages))return automatic;
  return {...automatic,level:override,overridden:true,
   reason:`Ajustada manualmente para ${priorityLabel[override]}. Referência automática: ${automatic.reason}`};
+}
+
+/** Presentation only: use the same thresholds as the operational resolver.
+ * Low priority is unbounded, so its visual approach window is 30 to 15 days.
+ * Manual overrides and missing dates never imply a calculated transition. */
+export function priorityProgress(result:ProcessPriorityResult):{position:number|null;next:Priority|null;daysToNext:number|null}{
+ const index=priorities.indexOf(result.level);
+ const days=result.daysRemaining;
+ if(result.overridden)return {position:(index+.5)*25,next:null,daysToNext:null};
+ if(days===null||!Number.isFinite(days))return {position:null,next:null,daysToNext:null};
+ const limits=[30,priorityLimits.normal,priorityLimits.alta,priorityLimits.urgente,0];
+ const fraction=Math.max(0,Math.min(1,(limits[index]-days)/(limits[index]-limits[index+1])));
+ return {position:index*25+fraction*25,next:priorities[index+1]??null,daysToNext:index<3?Math.max(0,days-limits[index+1]):null};
 }
