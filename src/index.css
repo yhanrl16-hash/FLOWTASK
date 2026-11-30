@@ -3159,3 +3159,25 @@ tr.ft-revenue-responsibility-row > th[scope="row"] {
 .flowtask-app .ft-judicial-comment-preview button:hover {
  background: #e5e7eb !important;
 }
+
+/* Compact shared SLA: priority criterion is on demand, not a permanent row. */
+.ft-stage-sla-panel {container-type:inline-size;}
+.ft-sla-header {display:inline-flex; align-items:center;}
+.ft-sla-header > span:first-child {flex:0 1 auto;}
+.ft-sla-priority-progress {min-width:0; flex:1 1 260px;}
+.ft-sla-priority-tooltip {position:absolute; z-index:50; top:calc(100% + 9px); right:0; width:max-content; max-width:min(340px,100%); white-space:normal; overflow-wrap:anywhere; padding:8px 10px; border:1px solid #64748b; border-radius:8px; background:#111827; color:#f8fafc; font-size:11px; line-height:1.4; box-shadow:0 5px 18px #0005; font-weight:500; pointer-events:none;}
+.ft-stage-sla-panel .ft-stage-sla-content {padding-top:6px; padding-bottom:10px;}
+.ft-stage-sla-metrics {display:grid;grid-template-columns:repeat(4,minmax(0,1fr)) minmax(0,1.9fr) minmax(0,.75fr);align-items:start;}
+.ft-stage-sla-metrics > .ft-sla-metric {min-width:0;}
+.ft-stage-sla-actions > div {gap:6px;}
+.ft-stage-sla-actions > div > :is(button,details) {min-height:30px; box-sizing:border-box;}
+@container (max-width:850px) {
+ .ft-stage-sla-metrics {grid-template-columns:repeat(3,minmax(0,1fr));}
+ .ft-stage-sla-metrics > .ft-sla-timing {grid-column:auto;}
+}
+@container (max-width:560px) {
+ .ft-sla-header {flex-wrap:wrap;}
+ .ft-sla-priority-progress {flex-basis:100%;}
+ .ft-stage-sla-metrics {grid-template-columns:repeat(2,minmax(0,1fr));}
+ .ft-stage-sla-priority-tooltip {max-width:100%;}
+}

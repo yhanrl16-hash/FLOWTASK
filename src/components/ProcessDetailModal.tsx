@@ -1373,7 +1373,7 @@ export const ProcessDetailModal: React.FC<ProcessDetailModalProps> = ({
             de 48 horas está visível em toda a consulta do processo. */}
         <section className="ft-process-global-sla mx-4 mt-3 shrink-0 sm:mx-6"
           aria-label="Controle de SLA disponível em todas as abas do processo">
-          <details open className="ft-stage-sla-panel mx-0 mt-0 shrink-0 overflow-hidden rounded-xl border sm:mx-0"><summary className="cursor-pointer px-4 py-2 text-sm font-extrabold tracking-wide"><span className="inline-flex w-[calc(100%-1.25rem)] flex-wrap items-center gap-x-5 gap-y-2 align-middle"><span>CONTROLE DE SLA (48 HORAS POR ETAPA)</span><ProcessPriorityProgress result={priorityResult} now={now}/></span></summary>
+          <details open className="ft-stage-sla-panel mx-0 mt-0 shrink-0 rounded-xl border sm:mx-0"><summary className="cursor-pointer px-3 py-2 text-sm font-extrabold tracking-wide"><span className="ft-sla-header inline-flex w-[calc(100%-1.25rem)] items-center gap-x-4 gap-y-1 align-middle"><span>CONTROLE DE SLA (48 HORAS POR ETAPA)</span><ProcessPriorityProgress result={priorityResult} now={now}/></span></summary>
         <div className="ft-stage-sla-content p-3 shrink-0">
           <div className="ft-stage-sla-metrics flex flex-wrap items-start gap-x-3 gap-y-2">
             <div className="ft-sla-metric">
@@ -1473,7 +1473,7 @@ export const ProcessDetailModal: React.FC<ProcessDetailModalProps> = ({
             </div>
           </div>
 
-          <div className="ft-stage-sla-actions mt-2 pt-2 border-t flex flex-wrap items-center gap-2">
+          <div className="ft-stage-sla-actions mt-2 pt-2 border-t flex flex-wrap items-center gap-1.5">
             <div className="flex flex-wrap items-center gap-2">
               <button
                 onClick={() => onOpenStageChange(task)}

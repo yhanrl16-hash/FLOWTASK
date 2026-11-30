@@ -38,5 +38,14 @@ const timing=modal.slice(modal.indexOf('ft-sla-metric ft-sla-timing'),start);
 assert.ok(timing.includes('sla.statusLabel')&&timing.includes('sla.formattedRemaining'),'Status e tempo juntos');
 assert.doesNotMatch(timing,/sla\.formattedDelay|animate-pulse/,'Não repetir atraso ou animar a caixa');
 const styles=readFileSync('src/index.css','utf8');
-assert.match(styles,/\.ft-stage-sla-metrics > \.ft-sla-timing\s*\{\s*flex: 2 1 240px/);
+assert.match(styles,/\.ft-stage-sla-metrics\s*\{display:grid;grid-template-columns:/);
 console.log('Prioridade compacta: etiqueta seletora, sem instruções visíveis, permissões e SLA alinhados OK.');
+
+const progress=readFileSync('src/components/ProcessPriorityProgress.tsx','utf8');
+assert.ok(progress.includes('role="tooltip"')&&progress.includes('aria-describedby={tooltipId}'));
+assert.ok(progress.includes('onMouseEnter=')&&progress.includes('onFocus=')&&progress.includes('onKeyDown='));
+assert.ok(progress.includes('showTooltip?"ft-sla-priority-tooltip":"sr-only"'));
+assert.ok(!progress.includes('font-medium break-words">Critério:'));
+assert.match(styles,/@container \(max-width:850px\)/);
+assert.match(styles,/@container \(max-width:560px\)/);
+assert.ok(modal.includes('ft-sla-header'));
