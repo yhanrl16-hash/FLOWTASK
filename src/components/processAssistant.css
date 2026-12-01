@@ -1,5 +1,5 @@
-.flowtask-app:has(.ft-process-assistant) {
-  padding-bottom: var(--ft-assistant-height, 3rem);
+.flowtask-app:has(.ft-process-assistant) main.ft-unified-main {
+  padding-bottom: calc(1rem + var(--ft-assistant-height, 3rem));
 }
 
 .flowtask-app .flowtask-process {
@@ -15,7 +15,12 @@
   align-items: flex-end;
   gap: .5rem;
   padding: .5rem max(.75rem, env(safe-area-inset-right)) max(.5rem, env(safe-area-inset-bottom));
-  background: #081226;
+  background: transparent;
+  pointer-events: none;
+}
+
+.ft-process-assistant > * {
+  pointer-events: auto;
 }
 
 .ft-process-assistant > section {
