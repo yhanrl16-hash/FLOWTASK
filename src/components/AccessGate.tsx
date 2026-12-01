@@ -93,7 +93,7 @@ export function AccessGate({children}:{children:React.ReactNode}){
  const action=async(fn:()=>Promise<unknown>)=>{setBusy(true);setError('');setMessage('');try{await fn();}catch(e){setError(e instanceof Error?e.message:'Não foi possível concluir.');}finally{setBusy(false);}};
  if(waiting)return <main role="status" aria-live="polite" aria-label="Validando acesso ao FLOWTASK" style={themeStyle} className="ft-auth-scene flex min-h-screen items-center justify-center overflow-hidden px-5 text-white">
   <section className="ft-auth-loading-card w-full max-w-sm rounded-3xl border border-white/15 bg-white/10 px-6 py-5 text-center shadow-2xl backdrop-blur-sm">
-    <FlowtaskLoading />
+    <FlowtaskLoading key={auth.currentUser?.uid} uid={auth.currentUser?.uid} />
     <p className="text-xs font-semibold text-indigo-200">v{APP_VERSION}</p>
     <p className="mt-3 text-sm font-semibold text-indigo-100">Validando seu acesso...</p>
     <p className="mt-1 text-xs text-slate-300">Verificando autenticação e permissões do usuário.</p>
@@ -108,7 +108,7 @@ export function AccessGate({children}:{children:React.ReactNode}){
   const policyStatus=policyCheck.uid===profile!.id?policyCheck.status:'loading';
   if(policyStatus==='loading')return <main role="status" aria-live="polite" aria-label="Validando acesso ao FLOWTASK" style={themeStyle} className="ft-auth-scene flex min-h-screen items-center justify-center overflow-hidden px-5 text-white">
    <section className="ft-auth-loading-card w-full max-w-sm rounded-3xl border border-white/15 bg-white/10 px-6 py-5 text-center shadow-2xl backdrop-blur-sm">
-    <FlowtaskLoading />
+    <FlowtaskLoading key={`policy:${profile!.id}`} uid={profile!.id} />
     <p className="text-xs font-semibold text-indigo-200">v{APP_VERSION}</p>
     <p className="mt-3 text-sm font-semibold text-indigo-100">Validando seu acesso...</p>
     <p className="mt-1 text-xs text-slate-300">Verificando autenticação, permissões e aceite das políticas.</p>
