@@ -1,3 +1,4 @@
+import {ensureCollectionStatus52} from './collectionStatus52';
 import {approvalTimeComments} from './approvalTimeComment';
 import type {ApprovalDecision,CommentItem,ProcessTask,Stage,User} from '../types';
 import {savedPaymentContext} from './stageRecordedContext';
@@ -129,7 +130,8 @@ export function buildApprovalDecision(task:ProcessTask,stages:readonly Stage[],c
       ],
     };
 
-    if(approvalDecision!=='aprovado'||approvedAt)return updatedTask;
-    return {...updatedTask,comments:approvalTimeComments(updatedTask,currentUser,'effective',
+    const withPending=approvalDecision==='aprovado'&&targetStageId!==task.currentStageId?ensureCollectionStatus52(updatedTask,timerStartedAt):updatedTask;
+    if(approvalDecision!=='aprovado'||approvedAt)return withPending;
+    return {...withPending,comments:approvalTimeComments(withPending,currentUser,'effective',
       undefined,newApprovalAction.decidedAt,timerStartedAt,'comment-approval-decision-'+approvalHistoryId)};
 }
