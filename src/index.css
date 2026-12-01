@@ -2062,7 +2062,7 @@ body { margin: 0; }
   border-radius:12px;
 }
 .flowtask-app .ft-process-tabs > button.ft-navigation-tab {
-  flex:0 0 auto;
+  flex:1 0 auto;
   max-width:100%;
   min-width:0;
   text-align:center;
