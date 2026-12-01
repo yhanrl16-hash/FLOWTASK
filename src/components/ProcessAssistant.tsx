@@ -53,24 +53,11 @@ export function ProcessAssistant({userName,tasks,stages,ready,canApprove,canForw
  const [progress,setProgress]=useState<Record<string,TaskProgress>>({});
  const [batchFinished,setBatchFinished]=useState(false);
  const completed=Object.values(progress).filter(item=>item.state==='done'||item.state==='error').length;
- const dock=useRef<HTMLElement>(null);
  const transcript=useRef<HTMLDivElement>(null);
  useLayoutEffect(()=>{
   if(transcript.current)transcript.current.scrollTop=transcript.current.scrollHeight;
  },[open,question,answer]);
- useLayoutEffect(()=>{
-  const node=dock.current;
-  const root=node?.closest<HTMLElement>('.flowtask-app');
-  if(!node||!root)return;
-  const reserve=()=>root.style.setProperty('--ft-assistant-height',node.offsetHeight+'px');
-  reserve();
-  const observer=typeof ResizeObserver==='undefined'?undefined:new ResizeObserver(reserve);
-  observer?.observe(node);
-  return ()=>{
-   observer?.disconnect();
-   root.style.removeProperty('--ft-assistant-height');
-  };
- },[open]);
+
 
  function submit(event:React.FormEvent){
   event.preventDefault();
@@ -178,7 +165,7 @@ export function ProcessAssistant({userName,tasks,stages,ready,canApprove,canForw
   }finally{setBusy(false);}
  }
 
- return <aside ref={dock} className="ft-process-assistant" aria-label="Assistente do FLOWTASK">
+ return <aside className="ft-process-assistant" aria-label="Assistente do FLOWTASK">
   {open&&<section id="ft-process-assistant-panel" className="space-y-3 rounded-xl border border-slate-500 bg-slate-950 p-3 text-white shadow-lg">
    <div className="flex items-center justify-between gap-2">
     <h2 className="text-sm font-bold">Assistente do FLOWTASK</h2>
