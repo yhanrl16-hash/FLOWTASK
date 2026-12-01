@@ -237,7 +237,7 @@ export async function clearSharedProcesses(archive?:{user:string;excludeDemoIds:
 }
 
 /** Releitura transacional: não sobrescreve edição concorrente nem recria processo excluído. */
-export async function forwardSharedProcesses(ids:string[],destination:RemittanceDestination,notes:string,actor:AccountProfile,batchId:string):Promise<ProcessTask[]>{
+export async function forwardSharedProcesses(ids:string[],destination:RemittanceDestination,notes:string,actor:AccountProfile,batchId:string,stages?:Stage[]):Promise<ProcessTask[]>{
  validateRemittance(ids,destination,notes);
  if(!canEditProcess(actor))throw Error('Sem permissão para encaminhar processos.');
  if(!batchId)throw Error('Identificador de remessa inválido.');
@@ -247,7 +247,7 @@ export async function forwardSharedProcesses(ids:string[],destination:Remittance
   const updated=snapshots.map(snap=>{
    if(!snap.exists()||!snap.data().task)throw Error('Um dos processos foi excluído. Atualize a lista antes de encaminhar.');
    const task=snap.data().task as ProcessTask;
-   if(['Arquivo Geral','Arquivo & Financeiro'].includes(destination)&&!collectionStatus52Done(task))throw Error('Conclua a pendência Status de Cobrança Cód. 52 antes de encaminhar ao Arquivo.');
+   if(['Arquivo Geral','Arquivo & Financeiro'].includes(destination)&&(!stages||requiresCollectionStatus52(task,stages))&&!collectionStatus52Done(task))throw Error('Conclua a pendência Status de Cobrança Cód. 52 antes de encaminhar ao Arquivo.');
    const entry:ProcessRemittance={id:batchId+'-'+task.id,batchId,destination,notes:notes.trim(),sentAt,sentById:actor.id,sentBy:actor.name};
    const remitted=appendProcessRemittance(task,entry);
    // A remessa ao Arquivo é um evento real, distinto da simples mudança
@@ -293,6 +293,7 @@ export async function advanceSharedProcesses(ids:string[],destination:Stage,stag
     const change={id:crypto.randomUUID(),timestamp:nowIso,user:actor.name,previousStageName:source.name,newStageName:destination.name,reason,previousTimerDurationMs:elapsed,completedOnTime:priorHadSla?!overdue:undefined,previousDeadline:priorHadSla?task.currentStageDeadlineAt:undefined,newDeadline:nextHasSla?deadline:undefined};
     const audit={id:crypto.randomUUID(),taskId:task.id,processNumber:task.processNumber,timestamp:nowIso,user:actor.name,action:'Mudança de Etapa',previousValue:source.name,newValue:destination.name,details:reason};
     const updated:ProcessTask={...task,currentStageId:destination.id,currentStageStartedAt:nowIso,currentStageDeadlineAt:deadline,isOverdueEver:task.isOverdueEver||overdue,timers,history:[change,...task.history],auditLogs:[audit,...task.auditLogs],comments:appendStageTransitionComment(task,change.id,destination.name,actor,nowIso)};
+    if(isProcessInNavigationGroup(updated,stages,'archive')&&requiresCollectionStatus52(updated,stages)&&!collectionStatus52Done(updated))throw Error('Conclua a pendência Status de Cobrança Cód. 52 antes de avançar ao Arquivo.');
     const withApprovalPending=synchronizeApprovalForwardingPending(requiresCollectionStatus52(updated,stages)?ensureCollectionStatus52(updated,nowIso):updated,stages,nowIso,task);
     tx.update(ref,{task:clean(preserveSavedReviewPendingStateOnStageChange(withApprovalPending)),updatedAt:nowIso});
     return task.processNumber;
