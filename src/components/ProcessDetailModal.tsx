@@ -1118,7 +1118,7 @@ export const ProcessDetailModal: React.FC<ProcessDetailModalProps> = ({
   return (
     <div className="flowtask-process fixed bottom-0 left-16 right-0 top-16 z-20 flex bg-[#f5f7fb] lg:left-56">
       {showFloatingIdentity&&<aside aria-label="Identificação da tarefa"
-        className="absolute bottom-3 right-3 z-40 flex max-w-[calc(100%-1.5rem)] items-center gap-2 rounded-lg border border-slate-500 bg-slate-950/90 px-2 py-1 text-xs text-white shadow-lg group/identity hover:border-transparent hover:bg-transparent hover:shadow-none hover:mix-blend-difference focus-within:ring-2 focus-within:ring-sky-400">
+        className="ft-floating-process-identity absolute z-40 flex min-w-0 items-center gap-2 rounded-lg border border-slate-500 bg-slate-950/90 px-2 py-1 text-xs text-white shadow-lg group/identity hover:border-transparent hover:bg-transparent hover:shadow-none hover:mix-blend-difference focus-within:ring-2 focus-within:ring-sky-400">
         <span className="min-w-0 cursor-text select-text truncate font-semibold [text-shadow:0_1px_3px_#020617] group-hover/identity:[text-shadow:none]" title={taskIdentity}>{taskIdentity}</span>
         <button type="button" aria-label="Copiar identificação completa da tarefa" title="Copiar identificação completa da tarefa"
           onClick={()=>void copyFloatingIdentity()} className="shrink-0 rounded p-1 hover:bg-transparent focus-visible:outline focus-visible:outline-sky-400">
