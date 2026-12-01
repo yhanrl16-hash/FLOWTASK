@@ -2061,10 +2061,16 @@ body { margin: 0; }
   --ft-process-tab-gap: .375rem;
   display:grid;
   gap:var(--ft-process-tab-gap);
-  /* Fit the available width, with at most six equally spaced tracks. */
-  grid-template-columns:repeat(auto-fit,minmax(max(min(100%,8rem),calc((100% - 5 * var(--ft-process-tab-gap)) / 6)),1fr));
+  --ft-process-tab-columns: 5;
+  --ft-process-tab-gaps: 4;
+  grid-template-columns:repeat(auto-fit,minmax(max(min(100%,9.5rem),
+    calc((100% - var(--ft-process-tab-gaps) * var(--ft-process-tab-gap)) / var(--ft-process-tab-columns))),1fr));
   border:1px solid color-mix(in srgb,var(--ft-border-color,#64748b) 80%,transparent);
   border-radius:12px;
+}
+.flowtask-app .ft-process-tabs:has(> button:nth-child(11)) {
+  --ft-process-tab-columns: 6;
+  --ft-process-tab-gaps: 5;
 }
 .flowtask-app .ft-process-tabs > button.ft-navigation-tab {
   max-width:100%;
