@@ -1281,7 +1281,7 @@ export const ProcessDetailModal: React.FC<ProcessDetailModalProps> = ({
         {pdfExportError&&<p role="alert" className="mx-4 mt-3 rounded-lg bg-rose-50 p-3 text-sm text-rose-700">{pdfExportError}</p>}
         
 
-        <div ref={processTabsRef} role="tablist" aria-label="Abas do processo" onKeyDown={handleProcessTabKeyDown} className="ft-process-tabs sticky top-0 z-30 mx-4 flex shrink-0 flex-wrap items-stretch justify-start gap-1.5 rounded-xl border border-slate-400/70 bg-[#f5f7fb]/95 px-1 py-2 backdrop-blur-lg sm:mx-6">
+        <div ref={processTabsRef} role="tablist" aria-label="Abas do processo" onKeyDown={handleProcessTabKeyDown} className="ft-process-tabs sticky top-0 z-30 mx-4 flex shrink-0 flex-wrap items-stretch justify-center gap-1.5 rounded-xl border border-slate-400/70 bg-[#f5f7fb]/95 px-1 py-2 backdrop-blur-lg sm:mx-6">
           {[
             ...(hasMaintenanceTab ? [{ id: 'maintenance', label: 'Manutenção de parcelas', icon: Calculator }] : []),
             { id: 'resumo', label: 'Resumo e dados do cliente', icon: FileText },
