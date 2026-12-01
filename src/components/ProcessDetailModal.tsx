@@ -2441,7 +2441,8 @@ export const ProcessDetailModal: React.FC<ProcessDetailModalProps> = ({
                   </span>
                 </div>
 
-                {(awaitingApproval||task.approvalForwardedAt||approvalForwardingSaveState==='removed')&&<section data-testid="approval-forwarding-date-time" className={`rounded-xl border p-4 ${missingForwardingDate?'border-amber-400 bg-amber-50':'border-emerald-300 bg-emerald-50'}`}>
+                <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
+                {(awaitingApproval||task.approvalForwardedAt||approvalForwardingSaveState==='removed')&&<section data-testid="approval-forwarding-date-time" className={`grid content-start gap-3 rounded-xl border p-4 lg:row-span-3 lg:grid-rows-subgrid ${missingForwardingDate?'border-amber-400 bg-amber-50':'border-emerald-300 bg-emerald-50'}`}>
                  <div className="flex flex-wrap items-start justify-between gap-2">
                   <div>
                    <h4 className="text-sm font-bold text-slate-950">Data e hora do encaminhamento para aprovação</h4>
@@ -2452,8 +2453,8 @@ export const ProcessDetailModal: React.FC<ProcessDetailModalProps> = ({
                    {missingForwardingDate?'Pendente':task.approvalForwardedAt?'Registrado':'Sem registro'}
                   </span>
                  </div>
-                 <div className="mt-3 flex flex-wrap items-end gap-3">
-                  <label htmlFor={`approval-forwarding-at-${task.id}`} className="min-w-[225px] flex-1 text-xs font-bold text-slate-800">
+                 <div className="grid min-w-0 content-start gap-2">
+                  <label htmlFor={`approval-forwarding-at-${task.id}`} className="min-w-0 text-xs font-bold text-slate-800">
                    Data e hora do envio
                    <input id={`approval-forwarding-at-${task.id}`} data-testid="approval-forwarding-datetime-input"
                     type="datetime-local" value={approvalForwardingInput}
@@ -2461,6 +2462,7 @@ export const ProcessDetailModal: React.FC<ProcessDetailModalProps> = ({
                     disabled={!canEditAdmin||approvalForwardingSaveState==='saving'}
                     className="mt-1 block w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-950 disabled:opacity-60"/>
                   </label>
+                  <div className="flex flex-wrap gap-2">
                   <button type="button" onClick={()=>void saveApprovalForwardingDateTime()} disabled={!canEditAdmin||!approvalForwardingInput.trim()||approvalForwardingSaveState==='saving'}
                    className="rounded-lg bg-purple-700 px-4 py-2 text-xs font-bold text-white disabled:cursor-not-allowed disabled:opacity-50">
                    {approvalForwardingSaveState==='saving'?'Salvando...':task.approvalForwardedAt?'Salvar edição':'Salvar data e hora'}
@@ -2469,28 +2471,38 @@ export const ProcessDetailModal: React.FC<ProcessDetailModalProps> = ({
                    disabled={approvalForwardingSaveState==='saving'} className="rounded-lg border border-rose-300 px-4 py-2 text-xs font-bold text-rose-800 disabled:opacity-50">
                    Apagar data e hora
                   </button>}
+                  </div>
                  </div>
+                 <div>
                  {approvalForwardingSaveState==='removed'&&<p role="status" className="mt-2 text-xs font-bold text-emerald-800">
                   Data e hora apagadas.{awaitingApproval?' A pendência de encaminhamento foi reaberta.':''}
                  </p>}
                  {approvalForwardingSaveState==='saving'&&<p role="status" className="mt-2 text-xs font-bold text-slate-700">Aguardando confirmação do Firestore...</p>}
                  {approvalForwardingSaveState==='saved'&&!approvalForwardingError&&<p role="status" data-testid="approval-forwarding-save-confirmed" className="mt-2 text-xs font-bold text-emerald-800">Data e hora salvas com sucesso no Firestore.{awaitingApproval?' A pendência foi retirada do resumo de aprovação.':''}</p>}
                  {approvalForwardingError&&<p role="alert" className="mt-2 text-xs font-bold text-rose-700">{approvalForwardingError}</p>}
+                 </div>
                 </section>}
 
-                <section data-testid="approval-effective-date-time" className="rounded-xl border border-emerald-300 bg-emerald-50 p-4 space-y-3">
+                <section data-testid="approval-effective-date-time" className="grid content-start gap-3 rounded-xl border border-emerald-300 bg-emerald-50 p-4 lg:row-span-3 lg:grid-rows-subgrid lg:only:col-span-2">
+                  <div className="space-y-1">
                   <h4 className="text-sm font-bold text-slate-950">Data e hora da aprovação efetiva</h4>
                   <p className="text-xs text-slate-700">Ao salvar a data e hora de um processo aguardando aprovação, o FLOWTASK registra a decisão e avança para a próxima etapa.</p>
                   {effectiveApproval&&<p className="text-xs font-semibold text-emerald-900">Registrado: {formatDateTime(effectiveApproval.at)} · {effectiveApproval.source}</p>}
-                  <div className="flex flex-wrap items-end gap-3">
-                    <label className="min-w-[225px] flex-1 text-xs font-bold text-slate-800">Data e hora da aprovação
+                  </div>
+                  <div className="grid min-w-0 content-start gap-2">
+                    <label className="min-w-0 text-xs font-bold text-slate-800">Data e hora da aprovação
                       <input type="datetime-local" aria-label="Data e hora da aprovação efetiva" value={effectiveApprovalInput} disabled={!canDecideApproval||effectiveApprovalBusy||approvalForwardingSaveState==='saving'} onChange={e=>{setEffectiveApprovalInput(e.target.value);setEffectiveApprovalMessage('');}} className="mt-1 block w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-950"/>
                     </label>
+                    <div className="flex flex-wrap gap-2">
                     <button type="button" disabled={!canDecideApproval||!onSaveEffectiveApprovalTime||!effectiveApprovalInput||effectiveApprovalBusy||approvalForwardingSaveState==='saving'} onClick={()=>void saveEffectiveApproval()} className="rounded-lg bg-emerald-700 px-4 py-2 text-xs font-bold text-white disabled:opacity-50">{effectiveApprovalBusy?'Salvando...':awaitingApproval?'Salvar e aprovar':'Salvar data e hora da aprovação'}</button>
                     {canDecideApproval&&task.approvalEffectiveRegistration&&<button type="button" disabled={effectiveApprovalBusy} onClick={()=>void saveEffectiveApproval(true)} className="rounded-lg border border-rose-300 px-4 py-2 text-xs font-bold text-rose-800">Remover registro manual</button>}
+                    </div>
                   </div>
+                  <div>
                   {effectiveApprovalMessage&&<p role="status" className="text-xs font-semibold text-slate-900">{effectiveApprovalMessage}</p>}
+                  </div>
                 </section>
+                </div>
 
                 {approvalDecision==='aprovado' && (
                   <p className="rounded-lg border border-amber-300 bg-amber-50 p-3 text-xs font-semibold text-amber-950">
