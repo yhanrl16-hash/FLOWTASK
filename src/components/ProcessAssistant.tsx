@@ -22,7 +22,19 @@ type Props={
 };
 
 const help='Experimente: “Consultar processo PROC-2026-0159”, “Listar pendentes de envio”, “Resumo de aprovação”, “Encaminhar para aprovação PROC-2026-0159” ou “Estes processos foram aprovados: PROC-2026-0159, PROC-2026-0160”.';
-const identify=(value:string)=>value.trim().toUpperCase();
+const identify=(value:string)=>value.trim().normalize('NFD').replace(/[\u0300-\u036f]/g,'').toUpperCase();
+const isQuestion=(query:string)=>/\?$|^(?:quais|qual|como|por que|porque|quantos|quantas|posso|poderia|quando|quem|o que|existe|tem como|me diga|mostre|liste|verifique)\b/.test(query);
+function parseConversationTime(query:string):string|undefined{
+ const absolute=/\b(\d{2})\/(\d{2})\/(\d{4})\s+(?:as\s+)?(\d{1,2}):(\d{2})\b/.exec(query);
+ const relative=/\b(hoje|ontem|anteontem)\s+(?:as\s+)?(\d{1,2})(?:h(?:(\d{2}))?|:(\d{2}))\b/.exec(query);
+ let date:Date;
+ if(absolute){const [,d,m,y,h,min]=absolute;date=new Date(+y,+m-1,+d,+h,+min);if(date.getFullYear()!==+y||date.getMonth()!==+m-1||date.getDate()!==+d||date.getHours()!==+h||date.getMinutes()!==+min)return;}
+ else if(relative){const [,day,h,m1,m2]=relative;const min=+(m1||m2||0);if(+h>23||min>59)return;date=new Date();date.setDate(date.getDate()-(day==='ontem'?1:day==='anteontem'?2:0));date.setHours(+h,min,0,0);}
+ else if(/\bagora\b/.test(query))date=new Date();else return;
+ if(!Number.isFinite(date.getTime())||date.getTime()>Date.now())return;
+ const pad=(n:number)=>String(n).padStart(2,'0');
+ return `${date.getFullYear()}-${pad(date.getMonth()+1)}-${pad(date.getDate())}T${pad(date.getHours())}:${pad(date.getMinutes())}`;
+}
 
 export function ProcessAssistant({userName,tasks,stages,ready,canApprove,canForward,onOpenTask,onBatch}:Props){
  const [open,setOpen]=useState(false);
@@ -34,6 +46,7 @@ export function ProcessAssistant({userName,tasks,stages,ready,canApprove,canForw
  const [history,setHistory]=useState<{question:string;answer:string}[]>([]);
  const [pendingAction,setPendingAction]=useState<BatchAction>();
  const [matches,setMatches]=useState<ProcessTask[]>([]);
+ const [lastResults,setLastResults]=useState<ProcessTask[]>([]);
  const [batch,setBatch]=useState<{action:BatchAction;items:ProcessTask[]}>();
  const [time,setTime]=useState('');
  const [busy,setBusy]=useState(false);
@@ -76,11 +89,18 @@ export function ProcessAssistant({userName,tasks,stages,ready,canApprove,canForw
    setAnswer('Tudo bem. O chat não fará nenhuma nova alteração.');return;
   }
   if(batch&&!batchFinished){
+   const removal=/^(?:tira|tire|remova|retire|exclua)\s+(?:o |a )?(primeiro|segundo|terceiro|ultimo|\d+|proc-\d{4}-\d+)\b/.exec(query);
+   if(removal){
+    const token=removal[1];const index=token==='primeiro'?0:token==='segundo'?1:token==='terceiro'?2:token==='ultimo'?batch.items.length-1:/^\d+$/.test(token)?Number(token)-1:batch.items.findIndex(item=>identify(item.processNumber)===identify(token));
+    if(index<0||index>=batch.items.length){setAnswer('Não encontrei esse processo na prévia. Nenhuma alteração realizada.');return;}
+    const items=batch.items.filter((_,i)=>i!==index);
+    setBatch(items.length?{...batch,items}:undefined);setAnswer(items.length?`Retirei o processo da prévia. Restam ${items.length}; nenhuma alteração foi gravada.`:'A prévia ficou vazia e foi cancelada.');return;
+   }
+   const interpreted=parseConversationTime(query);
+   if(interpreted){setTime(interpreted);setAnswer('Data e hora preenchidas. Confira a prévia antes de confirmar.');return;}
    const date=/^(\d{2})\/(\d{2})\/(\d{4})\s+(?:as\s+)?(\d{2}):(\d{2})$/.exec(query);
    if(date){
-    const [,day,month,year,hour,minute]=date;
-    setTime(`${year}-${month}-${day}T${hour}:${minute}`);
-    setAnswer('Preenchi a data e hora. Confira os processos na prévia e clique em Confirmar quando estiver pronto.');
+    setAnswer('Data ou hora inválida ou futura. Informe um horário válido.');
    }else{
     setAnswer('A prévia está pronta. Você pode escrever a data e hora como 01/12/2026 às 11:54, preencher o campo abaixo ou cancelar a ação.');
    }
@@ -92,19 +112,23 @@ export function ProcessAssistant({userName,tasks,stages,ready,canApprove,canForw
   }
   if(!ready){setAnswer('Aguarde a confirmação da base de processos.');return;}
   const buckets=getApprovalNavigationBuckets(tasks,stages,new Date());
+  const ordinal=/^abr[aeir]+\s+(?:o |a )?(primeiro|segundo|terceiro|ultimo)$/.exec(query);
+  if(ordinal){const i=ordinal[1]==='primeiro'?0:ordinal[1]==='segundo'?1:ordinal[1]==='terceiro'?2:lastResults.length-1;const current=tasks.find(t=>t.id===lastResults[i]?.id);if(current){onOpenTask(current);setAnswer('Abri '+current.processNumber+'.');}else setAnswer('Não há um resultado correspondente na última lista.');return;}
+  if(isQuestion(query)&&/aprov|envio/.test(query)&&!/resumo/.test(query)){const list=/pendente|envio|encaminh/.test(query)?buckets.pending:/ja aprov|foram aprov|aprovados/.test(query)?buckets.approved:buckets.sent;setMatches(list.slice(0,20));setLastResults(list.slice(0,20));setAnswer(list.length?`${list.length} processo(s) encontrado(s). Consulta realizada, sem alterar registros.`:'Nenhum processo encontrado nessa fila.');return;}
   if(/\bresumo\b/.test(query)&&/aprov/.test(query)){
    setAnswer(generateApprovalProcessesSummary(buckets.pending,stages)||'Nenhum processo pendente de envio.');
    return;
   }
   if(/\bpendentes\b/.test(query)&&/\benvio\b/.test(query)){
-   setMatches(buckets.pending.slice(0,20));
+   setMatches(buckets.pending.slice(0,20));setLastResults(buckets.pending.slice(0,20));
    setAnswer(buckets.pending.length?`${buckets.pending.length} pendente(s) de envio. Mostrando até 20 processos.`:'Nenhum processo pendente de envio.');
    return;
   }
-  const requestedAction:BatchAction|undefined=/\bencaminh\w*\b.*\baprov/.test(query)?'forward':
+  const requestedAction:BatchAction|undefined=isQuestion(query)?undefined:/\bencaminh\w*\b.*\baprov/.test(query)?'forward':
    /\b(?:aprovar|aprove|aprovad[oa]s?)\b/.test(query)?'approve':undefined;
-  const numbers=[...new Set(command.match(/\bPROC-\d{4}-\d+\b/gi)?.map(identify)??[])];
-  const action=requestedAction??(numbers.length&&!/^(?:consultar|buscar|localizar|abrir)\b/.test(query)?pendingAction:undefined);
+  const explicitNumbers=[...new Set(command.match(/\bPROC-\d{4}-\d+\b/gi)?.map(identify)??[])];
+  const numbers=explicitNumbers.length?explicitNumbers:requestedAction&&/\b(?:esses|estes|aqueles) processos\b/.test(query)?lastResults.map(t=>identify(t.processNumber)):[];
+  const action=requestedAction??(!isQuestion(query)&&numbers.length&&!/^(?:consultar|buscar|localizar|abrir)\b/.test(query)?pendingAction:undefined);
   if(action){
    if(/\b(?:nao|nunca|cancelar)\b/.test(query)){setPendingAction(undefined);setAnswer('Nenhuma ação preparada.');return;}
    if(!(action==='approve'?canApprove:canForward)){setAnswer('Sua conta não tem permissão para esta ação.');return;}
@@ -124,6 +148,7 @@ export function ProcessAssistant({userName,tasks,stages,ready,canApprove,canForw
    if(errors.length){setAnswer('Processos indisponíveis, ambíguos ou fora da etapa exigida: '+errors.join(', ')+'. Nenhuma alteração realizada.');return;}
    setPendingAction(undefined);
    setBatch({action,items});
+   setTime(parseConversationTime(query)||'');
    setMatches(items);
    setAnswer(action==='approve'?'Confira os processos a aprovar e informe a data e hora efetivas.':'Confira os processos e informe a data e hora do encaminhamento.');
    return;
@@ -133,13 +158,15 @@ export function ProcessAssistant({userName,tasks,stages,ready,canApprove,canForw
    term!==command&&term?tasks.filter(task=>identify(task.processNumber)===identify(term)||
     identify(task.clientId||'')===identify(term)||identify(task.clientName||'').includes(identify(term))):[];
   if(result.length){
-   setMatches(result.slice(0,20));
+   setMatches(result.slice(0,20));setLastResults(result.slice(0,20));
    setAnswer(`${result.length} processo(s) encontrado(s). Selecione para abrir o detalhe com etapa, SLA e pendências.`);
   }else setAnswer(term!==command?'Nenhum processo encontrado. Confira o número, código ou nome do cliente.':pendingAction?'Envie os números completos dos processos ou digite cancelar.':help);
  }
 
  async function confirmBatch(){
   if(!batch||!time||busy||batchFinished||!ready)return;
+  if(!(batch.action==='approve'?canApprove:canForward)){setAnswer('Sua conta não tem permissão para esta ação.');return;}
+  if(!Number.isFinite(Date.parse(time))||Date.parse(time)>Date.now()){setAnswer('Informe uma data e hora válidas, sem horário futuro.');return;}
   setBusy(true);
   setProgress({});
   try{
@@ -201,7 +228,7 @@ export function ProcessAssistant({userName,tasks,stages,ready,canApprove,canForw
    </div>}
    <form onSubmit={submit} className="flex gap-2">
     <input aria-label="Mensagem para o assistente" value={draft} onChange={e=>setDraft(e.target.value)}
-     placeholder="Digite um comando sobre os processos…" className="min-w-0 flex-1 rounded border border-slate-500 bg-slate-900 p-2 text-xs"/>
+     placeholder="Converse sobre seus processos…" className="min-w-0 flex-1 rounded border border-slate-500 bg-slate-900 p-2 text-xs"/>
     <button type="submit" aria-label="Enviar comando" disabled={busy||!draft.trim()} className="rounded bg-indigo-700 px-3 disabled:opacity-50"><Send size={16}/></button>
    </form>
   </section>}
