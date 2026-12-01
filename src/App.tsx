@@ -1,4 +1,5 @@
-import {ensureCollectionStatus52,requiresCollectionStatus52,collectionStatus52Done,collectionStatus52ReturnStage} from './utils/collectionStatus52';
+import {isProcessInNavigationGroup} from './utils/processNavigationCounts';
+import {ensureArchiveRequirements,requiresCollectionStatus52,archiveRequirementsDone,collectionStatus52ReturnStage,assertArchiveRequirements} from './utils/collectionStatus52';
 import {regularizeCollectionStatus52} from './services/sharedProcesses';
 import {approvalTimeComments} from './utils/approvalTimeComment';
 import {ProcessAssistant,type AssistantBatchProgress} from './components/ProcessAssistant';
@@ -1167,7 +1168,8 @@ export function App() {
 
     // O encaminhamento cria pendência da data/hora sem presumir que o
     // instante da mudança de etapa seja a confirmação solicitada ao operador.
-    const pendingApprovalTask=synchronizeApprovalForwardingPending(requiresCollectionStatus52(updatedTask,stages)?ensureCollectionStatus52(updatedTask,nowIso):updatedTask,stages,nowIso,task);
+    if(isProcessInNavigationGroup(updatedTask,stages,'archive')){try{assertArchiveRequirements(updatedTask);}catch(error){window.alert(error instanceof Error?error.message:String(error));return;}}
+    const pendingApprovalTask=synchronizeApprovalForwardingPending(requiresCollectionStatus52(updatedTask,stages)?ensureArchiveRequirements(updatedTask,nowIso):updatedTask,stages,nowIso,task);
     updatedTask.pendings=pendingApprovalTask.pendings;
     updatedTask.currentStageDeadlineAt=pendingApprovalTask.currentStageDeadlineAt;
     updatedTask.approvalForwardedAt=pendingApprovalTask.approvalForwardedAt;
@@ -1468,7 +1470,8 @@ export function App() {
     // Registro de encaminhamento confirma/cancela a pendência de modo atômico
     // com a edição, evitando reaparecimento após a próxima etapa.
     updatedTask=synchronizeApprovalForwardingPending(updatedTask,stages,new Date().toISOString(),previousTask);
-    if(requiresCollectionStatus52(updatedTask,stages))updatedTask=ensureCollectionStatus52(updatedTask,new Date().toISOString());
+    if(previousTask&&!isProcessInNavigationGroup(previousTask,stages,'archive')&&isProcessInNavigationGroup(updatedTask,stages,'archive')){try{assertArchiveRequirements(updatedTask);}catch(error){window.alert(error instanceof Error?error.message:String(error));return false;}}
+    if(requiresCollectionStatus52(updatedTask,stages))updatedTask=ensureArchiveRequirements(updatedTask,new Date().toISOString());
     // Classificação é derivada do menor prazo aplicável a cada edição.
     updatedTask={...updatedTask,priority:resolveProcessPriority(updatedTask,stages,new Date()).level};
     const paymentDateChanged=Boolean(updatedTask.paymentDate && updatedTask.paymentDate!==previousTask?.paymentDate);
@@ -2117,9 +2120,9 @@ export function App() {
           {currentView === 'archive' && (
             <>
             {currentUser.role==='Administrador'&&<section className="mb-3 rounded-lg border p-3 space-y-2">
-              <p className="text-sm font-semibold">Regularização obrigatória — Status de Cobrança Cód. 52</p>
+              <p className="text-sm font-semibold">Regularização obrigatória — Cód. 52, CAPYS e caminho</p>
               <p className="text-xs">Cria pendências pós-aprovação e retorna processos do Arquivo sem conclusão comprovada. Destino: {collectionStatus52ReturnStage(stages)?.name||'Nenhuma etapa operacional pós-aprovação configurada'}.</p>
-              <p className="text-xs">Candidatos na base atual: {tasks.filter(t=>requiresCollectionStatus52(t,stages)&&!collectionStatus52Done(t)).length}</p>
+              <p className="text-xs">Candidatos na base atual: {tasks.filter(t=>requiresCollectionStatus52(t,stages)&&!archiveRequirementsDone(t)).length}</p>
               <button type="button" className="rounded border px-3 py-2 text-sm font-semibold" disabled={!sharedReady||!sharedStagesReady||Boolean(sharedError)||Boolean(sharedStagesError)||processSyncPending>0} onClick={async e=>{
                 const button=e.currentTarget;
                 if(!window.confirm('Regularizar todos os processos elegíveis e retornar os processos do Arquivo sem a pendência concluída?'))return;
@@ -2127,7 +2130,7 @@ export function App() {
                 try{const result=await regularizeCollectionStatus52(stages,currentUser);const returned=result.filter(x=>x.message==='Retornado do Arquivo.').length;const added=result.filter(x=>x.message==='Pendência incluída.').length;const failed=result.filter(x=>!x.ok);window.alert('Retornados: '+returned+' | Pendências incluídas: '+added+' | Falhas: '+failed.length+(failed.length?'\n'+failed.map(x=>x.id+': '+x.message).join('\n'):''));}
                 catch(error){window.alert(error instanceof Error?error.message:String(error));}
                 finally{button.disabled=false;}
-              }}>Regularizar processos — Cód. 52</button>
+              }}>Regularizar requisitos do Arquivo</button>
             </section>}
             <ProcessListView
               enableArchiveSummary
