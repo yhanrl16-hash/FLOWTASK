@@ -43,7 +43,7 @@ const app=readFileSync('src/App.tsx','utf8');
 const list=readFileSync('src/components/ProcessListView.tsx','utf8');
 assert.equal((app.match(/\benableProcessSpreadsheet\b/g)||[]).length,1);
 assert.match(app,/processSpreadsheetReady=\{sharedReady&&sharedStagesReady/);
-assert.match(list,/exportAllProcessesSpreadsheet\(tasks,stages,now\)/);
+assert.match(list,/exportAllProcessesSpreadsheet\(tasks,stages,now,exportHeaderOrder\)/);
 assert.doesNotMatch(list,/exportAllProcessesSpreadsheet\(filteredTasks/);
 console.log('Planilha integral: fontes reais, horários explícitos, etapas, dados ausentes, exportação e proteção de células.');
 
@@ -72,3 +72,8 @@ for(let index=0;index<columns.length;index++){
  assert.equal(mapped.rows[0][mapped.headers.indexOf(columns[index] as typeof ADMIN_EXPORT_HEADERS[number])],originalValues[index]);
 }
 assert.equal(mapped.rows[0][mapped.headers.indexOf('CHAVE')],'OB0004');
+
+const reordered=buildAllProcessesSpreadsheet([task],stages,now,['VENDA','CÓD. CLIENTE','VENDA','desconhecido']);
+assert.deepEqual(reordered.headers.slice(0,2),['VENDA','CÓD. CLIENTE']);
+assert.deepEqual(reordered.rows[0].slice(0,2),['0004','0000123']);
+assert.equal(new Set(reordered.headers).size,36);
