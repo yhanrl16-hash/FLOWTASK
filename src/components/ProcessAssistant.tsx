@@ -3,33 +3,48 @@ import {MessageSquare,Send,X} from 'lucide-react';
 import type {ProcessTask,Stage} from '../types';
 import {generateApprovalProcessesSummary} from '../utils/approvalProcessSummary';
 import {getApprovalNavigationBuckets} from '../utils/approvalNavigation';
+import {nextApprovalStage} from '../utils/processApprovalDecision';
 import './processAssistant.css';
 
 type BatchAction='approve'|'forward';
+type TaskProgress={state:'running'|'done'|'error';message?:string};
+export type AssistantBatchProgress=(id:string,progress:TaskProgress)=>void;
 type BatchResult={number:string;ok:boolean;message:string};
 type Props={
+  userName:string;
   tasks:ProcessTask[];
   stages:Stage[];
   ready:boolean;
   canApprove:boolean;
   canForward:boolean;
   onOpenTask:(task:ProcessTask)=>void;
-  onBatch:(action:BatchAction,items:ProcessTask[],dateTime:string)=>Promise<BatchResult[]>;
+  onBatch:(action:BatchAction,items:ProcessTask[],dateTime:string,onProgress?:AssistantBatchProgress)=>Promise<BatchResult[]>;
 };
 
 const help='Experimente: “Consultar processo PROC-2026-0159”, “Listar pendentes de envio”, “Resumo de aprovação”, “Encaminhar para aprovação PROC-2026-0159” ou “Estes processos foram aprovados: PROC-2026-0159, PROC-2026-0160”.';
 const identify=(value:string)=>value.trim().toUpperCase();
 
-export function ProcessAssistant({tasks,stages,ready,canApprove,canForward,onOpenTask,onBatch}:Props){
+export function ProcessAssistant({userName,tasks,stages,ready,canApprove,canForward,onOpenTask,onBatch}:Props){
  const [open,setOpen]=useState(false);
  const [draft,setDraft]=useState('');
  const [question,setQuestion]=useState('');
- const [answer,setAnswer]=useState(help);
+ const firstName=userName.trim().split(/\s+/)[0]||'';
+ const greeting=firstName?`Olá, ${firstName}! Como posso ajudar com seus processos?`:'Olá! Como posso ajudar com seus processos?';
+ const [answer,setAnswer]=useState(greeting);
+ const [history,setHistory]=useState<{question:string;answer:string}[]>([]);
+ const [pendingAction,setPendingAction]=useState<BatchAction>();
  const [matches,setMatches]=useState<ProcessTask[]>([]);
  const [batch,setBatch]=useState<{action:BatchAction;items:ProcessTask[]}>();
  const [time,setTime]=useState('');
  const [busy,setBusy]=useState(false);
+ const [progress,setProgress]=useState<Record<string,TaskProgress>>({});
+ const [batchFinished,setBatchFinished]=useState(false);
+ const completed=Object.values(progress).filter(item=>item.state==='done'||item.state==='error').length;
  const dock=useRef<HTMLElement>(null);
+ const transcript=useRef<HTMLDivElement>(null);
+ useLayoutEffect(()=>{
+  if(transcript.current)transcript.current.scrollTop=transcript.current.scrollHeight;
+ },[open,question,answer]);
  useLayoutEffect(()=>{
   const node=dock.current;
   const root=node?.closest<HTMLElement>('.flowtask-app');
@@ -48,9 +63,33 @@ export function ProcessAssistant({tasks,stages,ready,canApprove,canForward,onOpe
   event.preventDefault();
   if(busy||!draft.trim())return;
   const command=draft.trim();
+  if(question)setHistory(previous=>[...previous,{question,answer}].slice(-10));
   setQuestion(command);
   const query=command.normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase();
-  setDraft('');setMatches([]);setBatch(undefined);setTime('');
+  setDraft('');
+  if(/^(?:oi|ola|bom dia|boa tarde|boa noite|obrigad[oa])(?:[!?.\s]*)$/.test(query)){
+   setAnswer(query.startsWith('obrigad')?'De nada! Posso ajudar com outro processo.':greeting);
+   return;
+  }
+  if(/^(?:cancelar|cancele|desistir|nao)(?:[!?.\s]*)$/.test(query)){
+   setPendingAction(undefined);setBatch(undefined);setMatches([]);setTime('');setProgress({});setBatchFinished(false);
+   setAnswer('Tudo bem. O chat não fará nenhuma nova alteração.');return;
+  }
+  if(batch&&!batchFinished){
+   const date=/^(\d{2})\/(\d{2})\/(\d{4})\s+(?:as\s+)?(\d{2}):(\d{2})$/.exec(query);
+   if(date){
+    const [,day,month,year,hour,minute]=date;
+    setTime(`${year}-${month}-${day}T${hour}:${minute}`);
+    setAnswer('Preenchi a data e hora. Confira os processos na prévia e clique em Confirmar quando estiver pronto.');
+   }else{
+    setAnswer('A prévia está pronta. Você pode escrever a data e hora como 01/12/2026 às 11:54, preencher o campo abaixo ou cancelar a ação.');
+   }
+   return;
+  }
+  setMatches([]);setBatch(undefined);setTime('');setProgress({});setBatchFinished(false);
+  if(/^(?:ajuda|o que voce (?:faz|pode fazer))\??$/.test(query)){
+   setAnswer(help);return;
+  }
   if(!ready){setAnswer('Aguarde a confirmação da base de processos.');return;}
   const buckets=getApprovalNavigationBuckets(tasks,stages,new Date());
   if(/\bresumo\b/.test(query)&&/aprov/.test(query)){
@@ -62,13 +101,18 @@ export function ProcessAssistant({tasks,stages,ready,canApprove,canForward,onOpe
    setAnswer(buckets.pending.length?`${buckets.pending.length} pendente(s) de envio. Mostrando até 20 processos.`:'Nenhum processo pendente de envio.');
    return;
   }
-  const action:BatchAction|undefined=/\bencaminh\w*\b.*\baprov/.test(query)?'forward':
+  const requestedAction:BatchAction|undefined=/\bencaminh\w*\b.*\baprov/.test(query)?'forward':
    /\b(?:aprovar|aprove|aprovad[oa]s?)\b/.test(query)?'approve':undefined;
   const numbers=[...new Set(command.match(/\bPROC-\d{4}-\d+\b/gi)?.map(identify)??[])];
+  const action=requestedAction??(numbers.length&&!/^(?:consultar|buscar|localizar|abrir)\b/.test(query)?pendingAction:undefined);
   if(action){
-   if(/\b(?:nao|nunca|cancelar)\b/.test(query)){setAnswer('Nenhuma ação preparada.');return;}
+   if(/\b(?:nao|nunca|cancelar)\b/.test(query)){setPendingAction(undefined);setAnswer('Nenhuma ação preparada.');return;}
    if(!(action==='approve'?canApprove:canForward)){setAnswer('Sua conta não tem permissão para esta ação.');return;}
-   if(!numbers.length||numbers.length>20){setAnswer('Informe de 1 a 20 números completos de processo, como PROC-2026-0159.');return;}
+   setPendingAction(action);
+   if(!numbers.length||numbers.length>20){
+    setAnswer(action==='approve'?'Quais processos você quer aprovar? Envie de 1 a 20 números completos, como PROC-2026-0159.':'Quais processos você quer encaminhar? Envie de 1 a 20 números completos.');
+    return;
+   }
    const eligible=action==='approve'?buckets.sent:buckets.pending;
    const items:ProcessTask[]=[];
    const errors:string[]=[];
@@ -78,6 +122,7 @@ export function ProcessAssistant({tasks,stages,ready,canApprove,canForward,onOpe
     else items.push(candidates[0]);
    }
    if(errors.length){setAnswer('Processos indisponíveis, ambíguos ou fora da etapa exigida: '+errors.join(', ')+'. Nenhuma alteração realizada.');return;}
+   setPendingAction(undefined);
    setBatch({action,items});
    setMatches(items);
    setAnswer(action==='approve'?'Confira os processos a aprovar e informe a data e hora efetivas.':'Confira os processos e informe a data e hora do encaminhamento.');
@@ -90,16 +135,17 @@ export function ProcessAssistant({tasks,stages,ready,canApprove,canForward,onOpe
   if(result.length){
    setMatches(result.slice(0,20));
    setAnswer(`${result.length} processo(s) encontrado(s). Selecione para abrir o detalhe com etapa, SLA e pendências.`);
-  }else setAnswer(term!==command?'Nenhum processo encontrado. Confira o número, código ou nome do cliente.':help);
+  }else setAnswer(term!==command?'Nenhum processo encontrado. Confira o número, código ou nome do cliente.':pendingAction?'Envie os números completos dos processos ou digite cancelar.':help);
  }
 
  async function confirmBatch(){
-  if(!batch||!time||busy||!ready)return;
+  if(!batch||!time||busy||batchFinished||!ready)return;
   setBusy(true);
+  setProgress({});
   try{
-   const result=await onBatch(batch.action,batch.items,time);
+   const result=await onBatch(batch.action,batch.items,time,(id,status)=>setProgress(previous=>({...previous,[id]:status})));
    setAnswer(result.map(item=>`${item.number}: ${item.ok?'Confirmado':'Falhou'} — ${item.message}`).join('\n'));
-   setBatch(undefined);setMatches([]);setTime('');
+   setBatchFinished(true);
   }catch(error){
    setAnswer(error instanceof Error?error.message:'Falha ao executar a ação.');
   }finally{setBusy(false);}
@@ -111,17 +157,43 @@ export function ProcessAssistant({tasks,stages,ready,canApprove,canForward,onOpe
     <h2 className="text-sm font-bold">Assistente do FLOWTASK</h2>
     <button type="button" aria-label="Fechar assistente" onClick={()=>setOpen(false)}><X size={18}/></button>
    </div>
-   <div className="max-h-[30dvh] space-y-2 overflow-auto text-xs">
+   <div ref={transcript} className="max-h-[30dvh] space-y-2 overflow-auto text-xs">
+    {history.map((turn,index)=><div key={index} className="space-y-1 border-b border-slate-700 pb-2">
+     <p className="whitespace-pre-wrap break-words rounded bg-indigo-950 p-2">{turn.question}</p>
+     <p className="whitespace-pre-wrap break-words">{turn.answer}</p>
+    </div>)}
     {question&&<p className="whitespace-pre-wrap break-words rounded bg-indigo-950 p-2">{question}</p>}
     <p aria-live="polite" className="whitespace-pre-wrap break-words">{answer}</p>
-    {matches.length>0&&<ul className="space-y-1">{matches.map(task=><li key={task.id}>
+    {!batch&&matches.length>0&&<ul className="space-y-1">{matches.map(task=><li key={task.id}>
      <button type="button" onClick={()=>onOpenTask(task)} className="text-left underline">
       {task.processNumber} · {task.clientName||task.taskName} · {stages.find(stage=>stage.id===task.currentStageId)?.name||'Etapa não informada'}
      </button>
     </li>)}</ul>}
    </div>
-   {batch&&<div className="flex flex-wrap items-end gap-2 text-xs">
-    <label>Data e hora (Brasília)<input type="datetime-local" value={time} disabled={busy} onChange={event=>setTime(event.target.value)}
+   {batch&&<section aria-label="Prévia dos processos" className="space-y-2 rounded-lg border border-slate-600 p-2 text-xs">
+    <h3 className="font-bold">{batchFinished?'Resultado por processo':busy?'Execução em andamento':'Prévia da ação'}</h3>
+    {(busy||batchFinished)&&<p role="status">{completed} de {batch.items.length} processos verificados.</p>}
+    <ul className="max-h-[24dvh] space-y-2 overflow-y-auto">
+     {batch.items.map(task=>{
+      const status=progress[task.id];
+      const current=stages.find(stage=>stage.id===task.currentStageId)?.name||'Etapa não informada';
+      const next=batch.action==='approve'?nextApprovalStage(task,stages):undefined;
+      return <li key={task.id} className="space-y-1 rounded border border-slate-700 p-2">
+       <button type="button" className="text-left font-semibold underline" onClick={()=>onOpenTask(task)}>
+        {task.processNumber} · {task.clientName||task.taskName}
+       </button>
+       <p>{batch.action==='approve'?current+' → '+(next?.name||'Etapa seguinte indisponível'):current+' · Registrar encaminhamento'}</p>
+       {time&&<p>{batch.action==='approve'?'Aprovação efetiva':'Horário do envio'}: {time.replace('T',' às ')}</p>}
+       <p className={status?.state==='error'?'text-rose-300':status?.state==='done'?'text-emerald-300':'text-slate-200'}>
+        {status?.state==='running'?'Gravando no Firestore…':status?.state==='done'?'Confirmado':status?.state==='error'?'Falhou':busy?'Na fila':'Aguardando confirmação'}
+        {status?.message?' — '+status.message:''}
+       </p>
+      </li>;
+     })}
+    </ul>
+   </section>}
+   {batch&&!batchFinished&&<div className="flex flex-wrap items-end gap-2 text-xs">
+    <label>Data e hora local<input type="datetime-local" value={time} disabled={busy} onChange={event=>setTime(event.target.value)}
      className="block rounded border border-slate-500 bg-slate-900 p-1.5"/></label>
     <button type="button" disabled={!time||busy||!ready} onClick={()=>void confirmBatch()}
      className="rounded bg-emerald-700 px-3 py-2 font-bold disabled:opacity-50">{busy?'Gravando…':`Confirmar ${batch.action==='approve'?'aprovação':'encaminhamento'} (${batch.items.length})`}</button>

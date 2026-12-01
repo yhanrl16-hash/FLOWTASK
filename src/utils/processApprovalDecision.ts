@@ -5,10 +5,15 @@ import {isPaymentSchedulingStage} from './paymentStageHandoff';
 import {appendStageTransitionComment} from './stageTransitionComment';
 import {COMMISSION_SALE_CANCELLATION_OBSERVATION,COMMISSION_SALE_CANCELLATION_PREFIX,hasCommissionSaleCancellationObservation} from './commissionSaleCancellationObservation';
 
+export function nextApprovalStage(task:ProcessTask,stages:readonly Stage[]):Stage|undefined{
+ const current=stages.find(stage=>stage.id===task.currentStageId);
+ return stages.find(stage=>stage.order>(current?.order||0))||
+  stages.find(stage=>stage.id==='stage-7')||stages.find(stage=>stage.id==='stage-8');
+}
+
 export function buildApprovalDecision(task:ProcessTask,stages:readonly Stage[],currentUser:User,approvalDecision:ApprovalDecision,approvalJustification:string,approvedAt?:string):ProcessTask{
     const currentStage=stages.find(stage=>stage.id===task.currentStageId);
-    const approvalNextStage=stages.find(stage=>stage.order>(currentStage?.order||0))||
-      stages.find(stage=>stage.id==='stage-7')||stages.find(stage=>stage.id==='stage-8');
+    const approvalNextStage=nextApprovalStage(task,stages);
     const paymentNote=approvalDecision==='aprovado'&&isPaymentSchedulingStage(approvalNextStage)?savedPaymentContext(task):'';
 
     const newApprovalAction = {
