@@ -1,5 +1,3 @@
-import {SeasonalOrnaments} from './SeasonalOrnaments';
-import type {Season} from '../utils/seasonalThemes';
 import {exitAccount} from '../services/accountAccess';
 import {auth} from '../services/googleAuth';
 import {usernameFromAuthEmail} from '../utils/usernameCredentials';
@@ -27,7 +25,6 @@ import {
 import { User, NotificationItem, ProcessTask, Stage } from '../types';
 
 interface NavbarProps {
-  season?: Season;
   currentUser: User;
   presenceLocation: PresenceLocation;
   users: User[];
@@ -45,7 +42,6 @@ interface NavbarProps {
 
 export const Navbar: React.FC<NavbarProps> = ({
   currentUser,
-  season,
   presenceLocation,
   users,
   notifications,
@@ -241,7 +237,6 @@ export const Navbar: React.FC<NavbarProps> = ({
             >
               <Plus className="w-4 h-4" />
               <span className="hidden sm:inline">Nova Tarefa</span>
-              {season && <SeasonalOrnaments season={season} placement="button" />}
             </button>
 
             <OnlineUsersPanel currentUser={currentUser} location={presenceLocation} />

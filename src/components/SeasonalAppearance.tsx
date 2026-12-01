@@ -1,7 +1,6 @@
 import React, {useEffect, useState} from 'react';
 import {saveSeasonSettings, watchSeasonSettings} from '../services/seasonalThemes';
 import {SEASONS, SEASON_IDS, validSeasonPeriod, type Season, type SeasonSettings} from '../utils/seasonalThemes';
-import './seasonalAppearance.css';
 
 const preferenceKey = (uid: string) => 'flowtask_hide_seasonal_decorations_' + uid;
 
@@ -77,7 +76,7 @@ export function SeasonalAppearance({uid, isAdmin, active, appearance}: Props) {
       <p className="text-sm">{active ? 'Tema do período: ' + SEASONS[active].label : 'Visual padrão'} · Horário de Brasília</p>
       <label className="flex items-center gap-2 text-sm">
         <input type="checkbox" checked={hidden} onChange={event => updateHidden(event.target.checked)} />
-        Ocultar decorações e imagens de fundo sazonais neste navegador
+        Ocultar imagens de fundo sazonais neste navegador
       </label>
       {isAdmin && <>
         {connection === 'loading' && <p role="status" className="text-sm">Carregando calendário compartilhado…</p>}
