@@ -29,7 +29,7 @@ for(const expected of [
  'POSSUI VISTORIA COM FOTO - SIM','POSSUI BENFEITORIA - NAO',
  'CLIENTE TEM VALOR A SER RESTITUIDO: SIM',
  'CLIENTE INADIMPLENTE DESDE: 10/10/2025',
- 'TAXA DE IPTU REF. 2024 A 2026',
+ 'DÉBITOS DE IPTU REF. 2024 A 2026',
  'ID CLIENTE: 12345 QUADRA 48 LOTE 01',
  'LOTEAMENTO JARDIM TESTE II (A4)',
  'VALORES','CUSTAS: R$ 154,29','R$ 2.287,74','PROVISIONADO: R$ 9.453,96'
@@ -47,6 +47,21 @@ const noIptuComment=generateOfficialAdministrativeComment({
 } as ProcessTask);
 assert.match(noIptuComment,/PARA ESSE DISTRATO NÃO HÁ IPTU EM ABERTO\./,'Informar explicitamente quando não houver IPTU em aberto');
 
+
+const multipleDebts=generateOfficialAdministrativeComment({
+ ...admin,adminCancellationData:{...admin.adminCancellationData,iptuRevenueItems:[
+  {id:'iptu24',costTypeId:'iptu',description:'IPTU',year:2024,period:'2024',amount:100},
+  {id:'iptu26',costTypeId:'iptu',description:'IPTU',year:2026,period:'2026',amount:100},
+  {id:'waste24',costTypeId:'lixo',description:'Taxa de lixo',year:2024,period:'2024',amount:30},
+  {id:'cip26',costTypeId:'cip',description:'CIP',year:2026,period:'2026',amount:20},
+  {id:'cost25',costTypeId:'iptu-cost',description:'Custas de IPTU',year:2025,period:'2025',amount:10},
+  {id:'zero',costTypeId:'cip',description:'CIP',year:2025,period:'2025',amount:0},
+ ]}
+} as ProcessTask);
+assert.match(multipleDebts,/^DÉBITOS DE IPTU REF\. 2024, 2026$/m);
+assert.match(multipleDebts,/^DÉBITOS DE LIXO REF\. 2024$/m);
+assert.match(multipleDebts,/^DÉBITOS DE CIP REF\. 2026$/m);
+assert.doesNotMatch(multipleDebts,/DÉBITOS DE CUSTAS/);
 
 // Cadastro novo: a presença de data não significa que a foto está anexada ao sistema.
 const photoMissing=generateOfficialAdministrativeComment({
@@ -128,7 +143,7 @@ const absent=generateOfficialProcessComment(empty);
 assert.ok(!absent.includes('CLIENTE INADIMPLENTE DESDE:'),'Sem data, a linha não aparece');
 assert.ok(!absent.includes('CLIENTE INADIMPLENTE DESDE: 10/10/2025'),'Não deve inventar data para cadastro sem informação');
 assert.ok(!absent.includes('PROVISIONADO'));
-assert.ok(!absent.includes('TAXA DE IPTU REF.'));
+assert.ok(!absent.includes('DÉBITOS DE IPTU REF.'));
 
 
 // Regression: costs used in the comment must be the same cents as the
