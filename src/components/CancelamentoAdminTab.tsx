@@ -1,3 +1,4 @@
+import './reviewDocumentGrid.css';
 import {mergeBilateralDocuments,bilateralDocumentGroup,bilateralReviewRuleApplies,BILATERAL_FILE_ORDER} from '../utils/bilateralReviewChecklist';
 import {CurrencyInput} from './CurrencyInput';
 import {reviewSpeReferences} from '../utils/reviewSpeReferences';
@@ -249,6 +250,29 @@ interface CancelamentoAdminTabProps {
   onSaveCustomComment?: (updatedTask:ProcessTask)=>boolean|void;
   commentEditorUser?: User;
   onNavigateToSource?: (tab:FinancialSourceTab)=>void;
+}
+
+function ReviewDocumentGrid({children}:{children:React.ReactNode}){
+ const ref=React.useRef<HTMLDivElement>(null);
+ React.useLayoutEffect(()=>{
+  const grid=ref.current;
+  if(!grid||typeof ResizeObserver==='undefined')return;
+  const cards=Array.from(grid.children).filter((child):child is HTMLElement=>child instanceof HTMLElement);
+  const resize=(card:HTMLElement)=>{
+   const height=card.getBoundingClientRect().height;
+   card.style.setProperty('--ft-review-rows',String(Math.max(1,Math.ceil((height+12)/4))));
+  };
+  const observer=new ResizeObserver(entries=>{
+   for(const {target} of entries)if(target instanceof HTMLElement)resize(target);
+  });
+  cards.forEach(card=>{
+   resize(card);
+   observer.observe(card);
+  });
+  grid.dataset.compact='true';
+  return ()=>observer.disconnect();
+ },[children]);
+ return <div ref={ref} className="ft-review-document-grid grid grid-cols-1 items-start gap-3 md:grid-cols-2">{children}</div>;
 }
 
 export const CancelamentoAdminTab: React.FC<CancelamentoAdminTabProps> = ({
@@ -1097,7 +1121,7 @@ export const CancelamentoAdminTab: React.FC<CancelamentoAdminTabProps> = ({
 
             {openDocsSection && (
               <div className="p-4 sm:p-5">
-                <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+                <ReviewDocumentGrid>
                   {regularConferenceDocs.map((doc,docIndex) => {
                     const isChecked = isDocumentConforme(doc);
                     const isNotApp = doc.id!==INSPECTION_PHOTO_DOCUMENT_ID&&doc.notApplicable;
@@ -1106,7 +1130,7 @@ export const CancelamentoAdminTab: React.FC<CancelamentoAdminTabProps> = ({
                     const group=task.category==='Distrato Bilateral'?bilateralDocumentGroup(doc.id):undefined;
                     return (
                       <React.Fragment key={doc.id}>
-                      {group&&(docIndex===0||bilateralDocumentGroup(regularConferenceDocs[docIndex-1].id)!==group)&&<h4 className="md:col-span-2 mt-2 border-b border-slate-500 pb-2 text-sm font-bold">{group}</h4>}
+                      {group&&(docIndex===0||bilateralDocumentGroup(regularConferenceDocs[docIndex-1].id)!==group)&&<h4 className="md:col-span-2 border-b border-slate-500 pb-2 pt-2 text-sm font-bold">{group}</h4>}
                       <div
                         key={doc.id}
                         className={`p-3.5 rounded-xl border transition flex items-start gap-3 ${
@@ -1342,7 +1366,7 @@ export const CancelamentoAdminTab: React.FC<CancelamentoAdminTabProps> = ({
                       </React.Fragment>
                     );
                   })}
-                </div>
+                </ReviewDocumentGrid>
               </div>
             )}
           </div>

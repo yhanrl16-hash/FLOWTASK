@@ -65,11 +65,11 @@ export function generateApprovalProcessesSummary(
    const list=types.get(type)||[];
    list.push(task);types.set(type,list);
   }
-  const bodies=[...types].map(([type,items])=>{
+  const priority=(options.includePriorityEmoji===false?'':priorityEmoji[level]+' ')+'PRIORIDADE '+priorityHeading[level];
+  return [...types].map(([type,items])=>{
    const heading=type==='TIPO NÃO INFORMADO'?type:'PROCESSO DE '+type;
-   return heading+'\n\n'+items.map(task=>`${++processNumber}. ${formatApprovalProcessSummary(task,false,false)}`).join('\n\n'+separator+'\n\n');
+   return priority+' - '+heading+'\n\n'+items.map(task=>`${++processNumber}. ${formatApprovalProcessSummary(task,false,false)}`).join('\n\n'+separator+'\n\n');
   });
-  return [(options.includePriorityEmoji?priorityEmoji[level]+' ':'')+'PRIORIDADE '+priorityHeading[level]+'\n\n'+bodies.join('\n\n'+separator+'\n\n')];
  });
  return output.length?'RESUMO DOS PROCESSOS AGUARDANDO APROVAÇÃO\n\n'+output.join('\n\n'+separator+'\n\n'):'';
 }
