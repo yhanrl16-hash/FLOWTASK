@@ -1,3 +1,4 @@
+import {workerCall} from '../services/calendarConnection';
 import {ContextualSettingsDrawer} from './ContextualSettingsDrawer';
 import React,{useCallback,useEffect,useRef,useState} from 'react';
 import {onAuthStateChanged} from 'firebase/auth';
@@ -10,16 +11,6 @@ import {calendarReadSources,isHolidayCalendar,type CalendarSubscription} from '.
 export type GoogleCalendarEntry={id:string;date:string;time:string;title:string;description:string;url:string;manualId?:string;processEventId?:string;holiday?:boolean};
 export type ProcessSyncEvent={id:string;date:string;time:string;title:string;description:string};
 type SyncEvent=ProcessSyncEvent & {source:'manual'|'process'};
-const workerBase='https://flowtask-calendar-api.yhanrl16.workers.dev';
-async function workerCall<T>(path:string):Promise<{data:T}>{
- const user=auth.currentUser;if(!user)throw Error('Entre novamente no FLOWTASK.');
- const token=await user.getIdToken();
- let response:Response;
- try{response=await fetch(workerBase+'/api/'+path,{method:'POST',headers:{Authorization:'Bearer '+token,'Content-Type':'application/json'},body:'{}'});}catch{throw Error('Worker Google Calendar indisponível. Confira a publicação no Cloudflare.');}
- const data=await response.json().catch(()=>null);
- if(!response.ok||!data)throw Error(data?.message||'Worker Google Calendar retornou HTTP '+response.status+'.');
- return {data:data as T};
-}
 const oauthStart=(_:Record<string,never>)=>workerCall<{url:string}>('connect');
 const oauthStatus=(_:Record<string,never>)=>workerCall<{connected:boolean}>('status');
 const oauthToken=(_:Record<string,never>)=>workerCall<{accessToken:string}>('token');
