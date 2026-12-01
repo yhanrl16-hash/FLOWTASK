@@ -86,3 +86,7 @@ export function activeSeason(now: Date, settings: SeasonSettings): Season | unde
     return period && day >= period.start && day <= period.end;
   });
 }
+
+export function seasonalWallpaperUrl(season: Season | undefined, baseUrl: string) {
+  return season ? `${baseUrl}seasonal/${season}.webp` : undefined;
+}

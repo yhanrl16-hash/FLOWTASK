@@ -71,7 +71,7 @@ import {FlowIntelligenceView,type FlowIntelligenceSection} from './components/Fl
 import {LayoutThemeSettings,loadLayoutColors,LAYOUT_COLORS_KEY} from './components/LayoutThemeSettings';
 import type {LayoutColors} from './components/LayoutThemeSettings';
 import {SeasonalAppearance, useSeasonalAppearance} from './components/SeasonalAppearance';
-import {activeSeason} from './utils/seasonalThemes';
+import {activeSeason, seasonalWallpaperUrl} from './utils/seasonalThemes';
 import { CalendarView } from './components/CalendarView';
 import { NotesView } from './components/NotesView';
 import { ProcessListView } from './components/ProcessListView';
@@ -728,9 +728,7 @@ export function App() {
   const seasonalAppearance = useSeasonalAppearance(currentUser.id);
   const scheduledSeason = activeSeason(now, seasonalAppearance.settings);
   const displayedSeason = seasonalAppearance.hidden ? undefined : scheduledSeason;
-  const workspaceWallpaper = displayedSeason
-    ? `${import.meta.env.BASE_URL}seasonal/${displayedSeason}.webp`
-    : layoutColors.wallpaper;
+  const workspaceWallpaper = seasonalWallpaperUrl(displayedSeason, import.meta.env.BASE_URL) ?? layoutColors.wallpaper;
   useEffect(() => {
     const timer = setInterval(() => {
       setNow(new Date());
