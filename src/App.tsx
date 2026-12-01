@@ -1,3 +1,5 @@
+import {ProcessAssistant} from './components/ProcessAssistant';
+import {buildApprovalDecision} from './utils/processApprovalDecision';
 import {savedReviewForwardingOffer} from './utils/reviewForwardingStage';
 import {APPROVAL_NAVIGATION_TABS,getApprovalNavigationBuckets,type ApprovalNavigationTab} from './utils/approvalNavigation';
 import {PaymentEntriesSummary} from './components/ProcessPaymentEntries';
@@ -1499,6 +1501,28 @@ export function App() {
     return committed.approvalEffectiveRegistration?.approvedAt===approvedAt;
   };
 
+  const handleAssistantBatch=async(action:'approve'|'forward',items:ProcessTask[],dateTime:string)=>{
+    if(!sharedReady||sharedError||!sharedStagesReady)throw Error('Aguarde a conexão com a base compartilhada.');
+    if(action==='forward')return handleBulkApprovalForwarding(items.map(item=>item.id),dateTime);
+    if(!canEditProcess(currentUser)||!authorizeProcessAction(currentUser,'decide_approval'))throw Error('Sem permissão para aprovar processos.');
+    const iso=approvalLocalDateTimeToIso(dateTime);
+    if(!iso||Date.parse(iso)>Date.now())throw Error('Informe uma data e hora efetivas válidas, sem usar horário futuro.');
+    const results:{number:string;ok:boolean;message:string}[]=[];
+    for(const item of items){
+      try{
+        const ok=await handleSaveEffectiveApprovalTime(item,iso,(latest,at)=>{
+          if(!getApprovalNavigationBuckets([latest],stages,new Date()).sent.length)throw Error('O processo deixou de estar aguardando decisão.');
+          return buildApprovalDecision(latest,stages,currentUser,'aprovado','Aprovação em lote confirmada no assistente.',at);
+        });
+        if(!ok)throw Error('O Firestore não confirmou a aprovação.');
+        results.push({number:item.processNumber,ok:true,message:'Aprovação registrada.'});
+      }catch(error){
+        results.push({number:item.processNumber,ok:false,message:error instanceof Error?error.message:'Falha ao aprovar.'});
+      }
+    }
+    return results;
+  };
+
   /** Confirma o registro de encaminhamento somente após persistência no Firestore. */
   const handleSaveApprovalForwardingConfirmed=(updatedTask:ProcessTask):Promise<boolean>=>{
     if(!sharedReady||sharedError)return Promise.resolve(false);
@@ -2339,6 +2363,9 @@ export function App() {
 
         />
       )}
+      <ProcessAssistant tasks={tasks} stages={stages} ready={sharedReady&&sharedStagesReady&&!sharedError&&!sharedStagesError}
+        canApprove={canEditProcess(currentUser)&&authorizeProcessAction(currentUser,'decide_approval')}
+        canForward={canEditProcess(currentUser)} onOpenTask={setSelectedTask} onBatch={handleAssistantBatch}/>
     </div>
     </NewFeaturesProvider>
   );

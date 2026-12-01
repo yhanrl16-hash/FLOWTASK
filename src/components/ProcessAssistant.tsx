@@ -1,0 +1,141 @@
+import React,{useLayoutEffect,useRef,useState} from 'react';
+import {MessageSquare,Send,X} from 'lucide-react';
+import type {ProcessTask,Stage} from '../types';
+import {generateApprovalProcessesSummary} from '../utils/approvalProcessSummary';
+import {getApprovalNavigationBuckets} from '../utils/approvalNavigation';
+import './processAssistant.css';
+
+type BatchAction='approve'|'forward';
+type BatchResult={number:string;ok:boolean;message:string};
+type Props={
+  tasks:ProcessTask[];
+  stages:Stage[];
+  ready:boolean;
+  canApprove:boolean;
+  canForward:boolean;
+  onOpenTask:(task:ProcessTask)=>void;
+  onBatch:(action:BatchAction,items:ProcessTask[],dateTime:string)=>Promise<BatchResult[]>;
+};
+
+const help='Experimente: “Consultar processo PROC-2026-0159”, “Listar pendentes de envio”, “Resumo de aprovação”, “Encaminhar para aprovação PROC-2026-0159” ou “Estes processos foram aprovados: PROC-2026-0159, PROC-2026-0160”.';
+const identify=(value:string)=>value.trim().toUpperCase();
+
+export function ProcessAssistant({tasks,stages,ready,canApprove,canForward,onOpenTask,onBatch}:Props){
+ const [open,setOpen]=useState(false);
+ const [draft,setDraft]=useState('');
+ const [question,setQuestion]=useState('');
+ const [answer,setAnswer]=useState(help);
+ const [matches,setMatches]=useState<ProcessTask[]>([]);
+ const [batch,setBatch]=useState<{action:BatchAction;items:ProcessTask[]}>();
+ const [time,setTime]=useState('');
+ const [busy,setBusy]=useState(false);
+ const dock=useRef<HTMLElement>(null);
+ useLayoutEffect(()=>{
+  const node=dock.current;
+  const root=node?.closest<HTMLElement>('.flowtask-app');
+  if(!node||!root)return;
+  const reserve=()=>root.style.setProperty('--ft-assistant-height',node.offsetHeight+'px');
+  reserve();
+  const observer=typeof ResizeObserver==='undefined'?undefined:new ResizeObserver(reserve);
+  observer?.observe(node);
+  return ()=>{
+   observer?.disconnect();
+   root.style.removeProperty('--ft-assistant-height');
+  };
+ },[open]);
+
+ function submit(event:React.FormEvent){
+  event.preventDefault();
+  if(busy||!draft.trim())return;
+  const command=draft.trim();
+  setQuestion(command);
+  const query=command.normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase();
+  setDraft('');setMatches([]);setBatch(undefined);setTime('');
+  if(!ready){setAnswer('Aguarde a confirmação da base de processos.');return;}
+  const buckets=getApprovalNavigationBuckets(tasks,stages,new Date());
+  if(/\bresumo\b/.test(query)&&/aprov/.test(query)){
+   setAnswer(generateApprovalProcessesSummary(buckets.pending,stages)||'Nenhum processo pendente de envio.');
+   return;
+  }
+  if(/\bpendentes\b/.test(query)&&/\benvio\b/.test(query)){
+   setMatches(buckets.pending.slice(0,20));
+   setAnswer(buckets.pending.length?`${buckets.pending.length} pendente(s) de envio. Mostrando até 20 processos.`:'Nenhum processo pendente de envio.');
+   return;
+  }
+  const action:BatchAction|undefined=/\bencaminh\w*\b.*\baprov/.test(query)?'forward':
+   /\b(?:aprovar|aprove|aprovad[oa]s?)\b/.test(query)?'approve':undefined;
+  const numbers=[...new Set(command.match(/\bPROC-\d{4}-\d+\b/gi)?.map(identify)??[])];
+  if(action){
+   if(/\b(?:nao|nunca|cancelar)\b/.test(query)){setAnswer('Nenhuma ação preparada.');return;}
+   if(!(action==='approve'?canApprove:canForward)){setAnswer('Sua conta não tem permissão para esta ação.');return;}
+   if(!numbers.length||numbers.length>20){setAnswer('Informe de 1 a 20 números completos de processo, como PROC-2026-0159.');return;}
+   const eligible=action==='approve'?buckets.sent:buckets.pending;
+   const items:ProcessTask[]=[];
+   const errors:string[]=[];
+   for(const number of numbers){
+    const candidates=tasks.filter(task=>identify(task.processNumber)===number);
+    if(candidates.length!==1||!eligible.some(task=>task.id===candidates[0].id))errors.push(number);
+    else items.push(candidates[0]);
+   }
+   if(errors.length){setAnswer('Processos indisponíveis, ambíguos ou fora da etapa exigida: '+errors.join(', ')+'. Nenhuma alteração realizada.');return;}
+   setBatch({action,items});
+   setMatches(items);
+   setAnswer(action==='approve'?'Confira os processos a aprovar e informe a data e hora efetivas.':'Confira os processos e informe a data e hora do encaminhamento.');
+   return;
+  }
+  const term=command.replace(/^(?:consultar|buscar|localizar|abrir)\s+(?:processo\s+)?/i,'').trim();
+  const result=numbers.length?tasks.filter(task=>numbers.includes(identify(task.processNumber))):
+   term!==command&&term?tasks.filter(task=>identify(task.processNumber)===identify(term)||
+    identify(task.clientId||'')===identify(term)||identify(task.clientName||'').includes(identify(term))):[];
+  if(result.length){
+   setMatches(result.slice(0,20));
+   setAnswer(`${result.length} processo(s) encontrado(s). Selecione para abrir o detalhe com etapa, SLA e pendências.`);
+  }else setAnswer(term!==command?'Nenhum processo encontrado. Confira o número, código ou nome do cliente.':help);
+ }
+
+ async function confirmBatch(){
+  if(!batch||!time||busy||!ready)return;
+  setBusy(true);
+  try{
+   const result=await onBatch(batch.action,batch.items,time);
+   setAnswer(result.map(item=>`${item.number}: ${item.ok?'Confirmado':'Falhou'} — ${item.message}`).join('\n'));
+   setBatch(undefined);setMatches([]);setTime('');
+  }catch(error){
+   setAnswer(error instanceof Error?error.message:'Falha ao executar a ação.');
+  }finally{setBusy(false);}
+ }
+
+ return <aside ref={dock} className="ft-process-assistant" aria-label="Assistente do FLOWTASK">
+  {open&&<section id="ft-process-assistant-panel" className="space-y-3 rounded-xl border border-slate-500 bg-slate-950 p-3 text-white shadow-lg">
+   <div className="flex items-center justify-between gap-2">
+    <h2 className="text-sm font-bold">Assistente do FLOWTASK</h2>
+    <button type="button" aria-label="Fechar assistente" onClick={()=>setOpen(false)}><X size={18}/></button>
+   </div>
+   <div className="max-h-[30dvh] space-y-2 overflow-auto text-xs">
+    {question&&<p className="whitespace-pre-wrap break-words rounded bg-indigo-950 p-2">{question}</p>}
+    <p aria-live="polite" className="whitespace-pre-wrap break-words">{answer}</p>
+    {matches.length>0&&<ul className="space-y-1">{matches.map(task=><li key={task.id}>
+     <button type="button" onClick={()=>onOpenTask(task)} className="text-left underline">
+      {task.processNumber} · {task.clientName||task.taskName} · {stages.find(stage=>stage.id===task.currentStageId)?.name||'Etapa não informada'}
+     </button>
+    </li>)}</ul>}
+   </div>
+   {batch&&<div className="flex flex-wrap items-end gap-2 text-xs">
+    <label>Data e hora (Brasília)<input type="datetime-local" value={time} disabled={busy} onChange={event=>setTime(event.target.value)}
+     className="block rounded border border-slate-500 bg-slate-900 p-1.5"/></label>
+    <button type="button" disabled={!time||busy||!ready} onClick={()=>void confirmBatch()}
+     className="rounded bg-emerald-700 px-3 py-2 font-bold disabled:opacity-50">{busy?'Gravando…':`Confirmar ${batch.action==='approve'?'aprovação':'encaminhamento'} (${batch.items.length})`}</button>
+    <button type="button" disabled={busy} onClick={()=>{setBatch(undefined);setAnswer('Ação cancelada.');}} className="rounded border border-slate-500 px-2 py-2">Cancelar</button>
+   </div>}
+   <form onSubmit={submit} className="flex gap-2">
+    <input aria-label="Mensagem para o assistente" value={draft} onChange={e=>setDraft(e.target.value)}
+     placeholder="Digite um comando sobre os processos…" className="min-w-0 flex-1 rounded border border-slate-500 bg-slate-900 p-2 text-xs"/>
+    <button type="submit" aria-label="Enviar comando" disabled={busy||!draft.trim()} className="rounded bg-indigo-700 px-3 disabled:opacity-50"><Send size={16}/></button>
+   </form>
+  </section>}
+  <button type="button" aria-expanded={open} aria-controls={open?'ft-process-assistant-panel':undefined}
+   onClick={()=>setOpen(value=>!value)} className="flex items-center gap-2 rounded-lg border border-indigo-300 bg-indigo-950 px-3 py-2 text-xs font-bold text-white">
+   <MessageSquare size={17} aria-hidden="true"/> Assistente
+  </button>
+ </aside>;
+}

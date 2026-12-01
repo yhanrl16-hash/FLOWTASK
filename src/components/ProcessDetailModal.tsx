@@ -1,3 +1,4 @@
+import {buildApprovalDecision} from '../utils/processApprovalDecision';
 import {effectiveApprovalTime,validateEffectiveApprovalTime} from '../utils/approvalEffectiveTime';
 import {stageResidence,formatStageResidence} from '../utils/stageResidence';
 import {ProcessPaymentEntries} from './ProcessPaymentEntries';
@@ -125,7 +126,7 @@ import {pendingsWithSavedReview,synchronizeReviewPendings,resolveReviewPendingIn
 import {isAdministrativeCancellationComplete,isAdministrativeReviewComplete} from '../utils/administrativeTabCompletion';
 import {canDeleteProcessComment,deleteProcessComment} from '../utils/deleteProcessComment';
 import {canEditProcessComment,editProcessComment} from '../utils/editProcessComment';
-import {COMMISSION_SALE_CANCELLATION_OBSERVATION,COMMISSION_SALE_CANCELLATION_PREFIX,hasCommissionSaleCancellationObservation,shouldShowCommissionObservationInStage} from '../utils/commissionSaleCancellationObservation';
+import {COMMISSION_SALE_CANCELLATION_OBSERVATION,shouldShowCommissionObservationInStage} from '../utils/commissionSaleCancellationObservation';
 
 const PRIORITY_BADGES: Record<ProcessTask['priority'], {label: string; classes: string}> = {
   urgente: {label: 'Urgente', classes: 'border-rose-400 bg-rose-100 text-rose-950'},
@@ -788,7 +789,7 @@ export const ProcessDetailModal: React.FC<ProcessDetailModalProps> = ({
     try{
       if(!remove&&awaitingApproval&&!approvalNextStage)throw Error('Configure a etapa seguinte antes de aprovar.');
       const ok=await onSaveEffectiveApprovalTime(task,iso,(latest,at)=>
-        buildApprovalDecision(latest,'aprovado','Aprovação registrada pela data e hora efetiva.',at));
+        buildApprovalDecision(latest,stages,currentUser,'aprovado','Aprovação registrada pela data e hora efetiva.',at));
       setEffectiveApprovalMessage(ok?(remove?'Registro manual removido.':awaitingApproval?'Processo aprovado e data e hora confirmadas.':'Data e hora da aprovação salvas no Firestore.'):'O Firestore não confirmou a gravação.');
     }catch(error){setEffectiveApprovalMessage(error instanceof Error?error.message:String(error));}
     finally{setEffectiveApprovalBusy(false);}
@@ -808,127 +809,8 @@ export const ProcessDetailModal: React.FC<ProcessDetailModalProps> = ({
       setApprovalError('A justificativa é obrigatória para Reprovação ou Solicitação de Correção.');
       return;
     }
-    onUpdateTask(buildApprovalDecision(task,approvalDecision,approvalJustification));
+    onUpdateTask(buildApprovalDecision(task,stages,currentUser,approvalDecision,approvalJustification));
     setApprovalJustification('');
-  };
-
-  function buildApprovalDecision(task:ProcessTask,approvalDecision:ApprovalDecision,approvalJustification:string,approvedAt?:string):ProcessTask{
-    const paymentNote=approvalDecision==='aprovado'&&isPaymentSchedulingStage(approvalNextStage)?savedPaymentContext(task):'';
-
-    const newApprovalAction = {
-      id: `appr-${Date.now()}`,
-      deciderName: currentUser.name,
-      decision: approvalDecision,
-      justification: approvalJustification.trim() || 'Aprovação padrão sem ressalvas.',
-      decidedAt: approvedAt??new Date().toISOString(),
-      stageName: currentStage?.name || 'Aprovação',
-    };
-
-    let targetStageId = task.currentStageId;
-    let targetStageName = currentStage?.name || '';
-
-    if (approvalDecision === 'aprovado') {
-      const nextStage=approvalNextStage;
-      if (nextStage) {
-        targetStageId = nextStage.id;
-        targetStageName = nextStage.name;
-      }
-    } else if (approvalDecision === 'correcao_solicitada') {
-      const corrStage = stages.find((s) => s.name.toLowerCase().includes('correção')) || stages.find((s) => s.id === 'stage-3');
-      if (corrStage) {
-        targetStageId = corrStage.id;
-        targetStageName = corrStage.name;
-      }
-    } else if (approvalDecision === 'reprovado') {
-      const cancelStage = stages.find((s) => s.isCanceled || s.name.toLowerCase().includes('cancelado')) || stages.find((s) => s.id === 'stage-12');
-      if (cancelStage) {
-        targetStageId = cancelStage.id;
-        targetStageName = cancelStage.name;
-      }
-    }
-
-    const timerStartedAt = new Date().toISOString();
-    const timerDeadlineAt = new Date(Date.now() + 48 * 3600 * 1000).toISOString();
-
-    const prevTimerElapsed = Date.now() - new Date(task.currentStageStartedAt).getTime();
-    const prevTimerOverdue = prevTimerElapsed > 48 * 3600 * 1000;
-
-    const updatedTimers = task.timers.map((t) => {
-      if (t.status === 'em_andamento') {
-        return {
-          ...t,
-          status: prevTimerOverdue ? ('concluido_com_atraso' as const) : ('concluido_no_prazo' as const),
-          endedAt: timerStartedAt,
-          endedBy: currentUser.name,
-          elapsedMs: prevTimerElapsed,
-          reason: `Decisão de Aprovação: ${approvalDecision.toUpperCase()}`,
-        };
-      }
-      return t;
-    });
-
-    updatedTimers.push({
-      id: `timer-${Date.now()}`,
-      stageId: targetStageId,
-      stageName: targetStageName,
-      startedAt: timerStartedAt,
-      deadlineAt: timerDeadlineAt,
-      status: 'em_andamento',
-      elapsedMs: 0,
-      previousStageName: currentStage?.name,
-    });
-
-    // A aprovação registra uma observação permanente. Não cancela a venda automaticamente.
-    const shouldRegisterCommissionObservation =
-      approvalDecision === 'aprovado' && !hasCommissionSaleCancellationObservation(task.comments);
-    const commissionObservationComment:CommentItem = {
-      id:`comm-commission-cancel-${Date.now()}`,
-      authorName:currentUser.name,
-      authorRole:currentUser.role,
-      content:`${COMMISSION_SALE_CANCELLATION_PREFIX} ${COMMISSION_SALE_CANCELLATION_OBSERVATION}`,
-      createdAt:timerStartedAt,
-      isResolved:false,
-    };
-
-    const approvalHistoryId='hist-'+Date.now();
-    const approvalContext={...task,approvals:[newApprovalAction,...(task.approvals||[])]};
-    const approvalComments=targetStageId!==task.currentStageId
-      ?appendStageTransitionComment(approvalContext,approvalHistoryId,targetStageName,currentUser,timerStartedAt)
-      :task.comments;
-    const updatedTask: ProcessTask = {
-      ...task,
-      currentStageId: targetStageId,
-      currentStageStartedAt: timerStartedAt,
-      currentStageDeadlineAt: timerDeadlineAt,
-      approvals: [newApprovalAction, ...(task.approvals||[])],
-      comments: shouldRegisterCommissionObservation ? [commissionObservationComment,...(approvalComments||[])] : approvalComments,
-      timers: updatedTimers,
-      history: [
-        {
-          id: approvalHistoryId,
-          timestamp: timerStartedAt,
-          user: currentUser.name,
-          previousStageName: currentStage?.name || '',
-          newStageName: targetStageName,
-          reason: `Decisão de Aprovação: ${approvalDecision.toUpperCase()} - ${approvalJustification}${paymentNote?' | '+paymentNote:''}`, 
-          previousTimerDurationMs: prevTimerElapsed,
-          completedOnTime: !prevTimerOverdue,
-          newDeadline: timerDeadlineAt,
-        },
-        ...task.history,
-      ],
-      auditLogs: [
-        recordAudit(
-          `Decisão de Aprovação: ${approvalDecision.toUpperCase()}`,
-          currentStage?.name,
-          targetStageName,
-          [approvalJustification.trim(),paymentNote].filter(Boolean).join(' | ')
-        ),
-        ...task.auditLogs,
-      ],
-    };
-
-    return updatedTask;
   };
 
   const handleConfirmPayment = () => {
