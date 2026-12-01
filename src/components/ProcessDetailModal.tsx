@@ -190,7 +190,8 @@ export const ProcessDetailModal: React.FC<ProcessDetailModalProps> = ({
 }) => {
   const newFeatures = useNewFeatures();
   const draftScope=`process-detail:${task.id}`;
-  const [activeTab, setActiveTab] = useSessionDraftState<
+  const hasMaintenanceTab = task.category !== 'Distrato Unilateral';
+  const [storedTab, setActiveTab] = useSessionDraftState<
     | 'maintenance'
     | 'resumo'
     | 'cliente'
@@ -214,6 +215,7 @@ export const ProcessDetailModal: React.FC<ProcessDetailModalProps> = ({
   const summaryOrder=[...summaryGroupOrder.filter(group=>['client','custom','overview'].includes(group)),...['client','custom','overview'].filter(group=>!summaryGroupOrder.includes(group))];
   // Keep older per-user session tabs usable after the layout consolidation.
   // No task data or user drafts are rewritten by this display-only mapping.
+  const activeTab = storedTab === 'maintenance' && !hasMaintenanceTab ? 'admin' : storedTab;
   const visibleTab=activeTab==='cliente'?'resumo':activeTab==='historico'?'etapas':
     activeTab==='comentario-padrao'?'comentarios':activeTab;
   // A navegação deve responder imediatamente e reposicionar o conteúdo,
@@ -1281,7 +1283,7 @@ export const ProcessDetailModal: React.FC<ProcessDetailModalProps> = ({
 
         <div ref={processTabsRef} role="tablist" aria-label="Abas do processo" onKeyDown={handleProcessTabKeyDown} className="ft-process-tabs sticky top-0 z-30 mx-4 flex shrink-0 flex-wrap items-stretch justify-start gap-x-0 gap-y-1 rounded-xl border border-slate-400/70 bg-[#f5f7fb]/95 px-1 py-2 backdrop-blur-lg sm:mx-6">
           {[
-            { id: 'maintenance', label: 'Manutenção de parcelas', icon: Calculator },
+            ...(hasMaintenanceTab ? [{ id: 'maintenance', label: 'Manutenção de parcelas', icon: Calculator }] : []),
             { id: 'resumo', label: 'Resumo e dados do cliente', icon: FileText },
             { id: 'distrato', label: 'Distrato', icon: Calculator, isHighlight: true },
             ...(task.category === 'Acordo Jurídico' || task.agreementData
@@ -2591,7 +2593,7 @@ export const ProcessDetailModal: React.FC<ProcessDetailModalProps> = ({
             </div>
           )}
 
-          {(visibleTab === 'resumo'||activeTab === 'pagamento')&&<ConfirmedMaintenancePanel key={task.id} task={task} onEdit={()=>setActiveTab('maintenance')} actor={currentUser.name} onSave={activeTab==='pagamento'&&canEditAdmin?records=>onUpdateTask({...task,maintenancePayments:records,auditLogs:[recordAudit('Registro de pagamento de parcela alterado',JSON.stringify(task.maintenancePayments||[]),JSON.stringify(records)),...task.auditLogs]}):undefined}/>}
+          {hasMaintenanceTab&&(visibleTab === 'resumo'||activeTab === 'pagamento')&&<ConfirmedMaintenancePanel key={task.id} task={task} onEdit={()=>setActiveTab('maintenance')} actor={currentUser.name} onSave={activeTab==='pagamento'&&canEditAdmin?records=>onUpdateTask({...task,maintenancePayments:records,auditLogs:[recordAudit('Registro de pagamento de parcela alterado',JSON.stringify(task.maintenancePayments||[]),JSON.stringify(records)),...task.auditLogs]}):undefined}/>}
           {activeTab === 'pagamento' && (
             <div className="space-y-6">
               <ProcessPaymentEntries key={task.id} task={task} actor={currentUser.name}

@@ -41,7 +41,17 @@ import { isTaskSlaExempt, isStageAfterApproval, calculateProcessSLA, processSlaD
 import { validateInspectionPhotoDate, formatBRL } from '../utils/processCalculations';
 import { exportProcessFullPDF } from '../utils/processPdfExport';
 import {exportArchiveReportPdf,type ArchiveReportScope} from '../utils/archiveReport';
-import {exportAllProcessesSpreadsheet} from '../utils/processSpreadsheet';
+import {exportAllProcessesSpreadsheet, normalizeAdminExportHeaders} from '../utils/processSpreadsheet';
+
+const EXPORT_HEADER_ORDER_KEY = 'flowtask_process_export_header_order_v1';
+function loadExportHeaderOrder() {
+ try {
+  const order: unknown = JSON.parse(localStorage.getItem(EXPORT_HEADER_ORDER_KEY) || 'null');
+  return normalizeAdminExportHeaders(Array.isArray(order) ? order : undefined);
+ } catch {
+  return normalizeAdminExportHeaders();
+ }
+}
 
 const TABLE_COLS=[{"id":"process","label":"Processo","width":200},{"id":"task","label":"Tarefa","width":370},{"id":"client","label":"Cliente","width":280},{"id":"enterprise","label":"Unidade / Empreendimento","width":320},{"id":"stage","label":"Etapa","width":220},{"id":"assignee","label":"Responsável","width":230},{"id":"start","label":"Início Etapa","width":170},{"id":"deadline","label":"Prazo SLA","width":170},{"id":"timer","label":"Timer 48h","width":160},{"id":"status","label":"Status","width":180},{"id":"priority","label":"Prioridade","width":150},{"id":"actions","label":"Ações","width":125}] as const;
 type TableColId=(typeof TABLE_COLS)[number]['id'];
@@ -123,11 +133,24 @@ export const ProcessListView: React.FC<ProcessListViewProps> = ({
   processSpreadsheetReady=false,
 }) => {
   const [spreadsheetStatus,setSpreadsheetStatus]=useState('');
+  const [exportHeaderOrder,setExportHeaderOrder]=useState(loadExportHeaderOrder);
+  const updateExportHeaderOrder=(order:typeof exportHeaderOrder)=>{
+    setExportHeaderOrder(order);
+    try { localStorage.setItem(EXPORT_HEADER_ORDER_KEY,JSON.stringify(order)); }
+    catch { /* A ordem continua disponível nesta sessão. */ }
+  };
+  const moveExportHeader=(index:number,offset:number)=>{
+    const destination=index+offset;
+    if(destination<0||destination>=exportHeaderOrder.length)return;
+    const next=[...exportHeaderOrder];
+    [next[index],next[destination]]=[next[destination],next[index]];
+    updateExportHeaderOrder(next);
+  };
   const exportSpreadsheet=()=>{
     if(!enableProcessSpreadsheet||!processSpreadsheetReady||!tasks.length)return;
     if(!window.confirm('Exportar todos os processos cadastrados, inclusive arquivados, independentemente dos filtros? O arquivo contém dados pessoais. Mantenha-o protegido e compartilhe somente com pessoas autorizadas.'))return;
     try{
-      const result=exportAllProcessesSpreadsheet(tasks,stages,now);
+      const result=exportAllProcessesSpreadsheet(tasks,stages,now,exportHeaderOrder);
       setSpreadsheetStatus(result.count+' processo(s) exportado(s). Se o download não iniciar, use o link na Central de Notificações. Importe as colunas de identificação como texto no Excel para preservar zeros à esquerda.');
     }catch(error){setSpreadsheetStatus('Não foi possível gerar a planilha: '+(error instanceof Error?error.message:String(error)));}
   };
@@ -506,7 +529,7 @@ export const ProcessListView: React.FC<ProcessListViewProps> = ({
             className="inline-flex items-center gap-2 rounded-lg bg-emerald-700 px-3.5 py-2 text-xs font-bold text-white hover:bg-emerald-600 disabled:opacity-50 disabled:cursor-not-allowed">
             <FileSpreadsheet className="h-4 w-4"/> Exportar planilha de todos ({tasks.length})
           </button>}
-          {enableDuplicateReview&&<button type="button" aria-label="Configurações dos processos" title="Configurações dos processos"
+          {(enableDuplicateReview||enableProcessSpreadsheet)&&<button type="button" aria-label="Configurações dos processos" title="Configurações dos processos"
             aria-expanded={settingsOpen} aria-controls="process-list-settings-panel"
             onClick={()=>setSettingsOpen(value=>!value)}
             className="inline-flex h-9 w-9 items-center justify-center rounded-lg border border-indigo-300 bg-indigo-50 text-indigo-950 hover:bg-indigo-100">
@@ -555,7 +578,7 @@ export const ProcessListView: React.FC<ProcessListViewProps> = ({
       </div>
 
       {enableProcessSpreadsheet&&<div className="text-xs text-slate-500" aria-live="polite">CSV compatível com Excel · Todos os processos, inclusive arquivados, sem aplicar filtros · Datas e horas de Brasília (Tocantins). {!processSpreadsheetReady&&"Aguardando confirmação da base compartilhada."}{spreadsheetStatus&&<p role="status" className="mt-1 font-semibold text-slate-700">{spreadsheetStatus}</p>}</div>}
-      {enableDuplicateReview&&settingsOpen&&<section className="rounded-xl border border-indigo-300 bg-white p-4 text-slate-950" aria-label="Configurações da aba Todos os Processos">
+      {(enableDuplicateReview||enableProcessSpreadsheet)&&settingsOpen&&<section className="rounded-xl border border-indigo-300 bg-white p-4 text-slate-950" aria-label="Configurações da aba Todos os Processos">
         {settingsOpen&&<div><h2 className="text-sm font-bold">Configurações dos processos</h2>
           <p className="text-xs text-slate-700">Organização da lista e padronização dos nomes sem alterar o número dos processos.</p></div>}
         <div id="process-list-settings-panel" className="mt-4 space-y-4 border-t border-slate-200 pt-4">
@@ -569,9 +592,28 @@ export const ProcessListView: React.FC<ProcessListViewProps> = ({
             </label>
             <button type="button" onClick={()=>{setWidths(defaultTableWidths());setShowWidths(false);}}
               className="rounded-lg border border-slate-300 bg-white px-3 py-2 text-xs font-bold text-slate-900">Restaurar larguras das colunas</button>
-            <button type="button" onClick={()=>setDuplicateReviewOpen(true)}
-              className="rounded-lg border border-amber-300 bg-amber-50 px-3 py-2 text-xs font-bold text-amber-950">Revisar duplicidades</button>
+            {enableDuplicateReview&&<button type="button" onClick={()=>setDuplicateReviewOpen(true)}
+              className="rounded-lg border border-amber-300 bg-amber-50 px-3 py-2 text-xs font-bold text-amber-950">Revisar duplicidades</button>}
           </div>
+          {enableProcessSpreadsheet&&<details className="rounded-lg border border-slate-300 p-3">
+            <summary className="cursor-pointer text-sm font-bold">Ordem dos cabeçalhos da exportação</summary>
+            <div className="mt-3 space-y-2">
+              <p className="text-xs">A ordem do CSV é salva neste navegador.</p>
+              <button type="button" onClick={()=>updateExportHeaderOrder(normalizeAdminExportHeaders())}
+                className="rounded border px-3 py-1.5 text-xs font-bold">Restaurar ordem padrão</button>
+              <ol className="max-h-72 space-y-1 overflow-y-auto">
+                {exportHeaderOrder.map((header,index)=><li key={header} className="flex items-center justify-between gap-3 rounded border p-2 text-xs">
+                  <span>{header}</span>
+                  <span className="flex shrink-0 gap-2">
+                    <button type="button" aria-label={`Subir ${header}`} disabled={index===0} onClick={()=>moveExportHeader(index,-1)}
+                      className="rounded border px-2 py-1 disabled:opacity-40">↑</button>
+                    <button type="button" aria-label={`Descer ${header}`} disabled={index===exportHeaderOrder.length-1} onClick={()=>moveExportHeader(index,1)}
+                      className="rounded border px-2 py-1 disabled:opacity-40">↓</button>
+                  </span>
+                </li>)}
+              </ol>
+            </div>
+          </details>}
           {onRestoreNamesAll&&<section aria-label="Restauração de nomes das tarefas" className="space-y-3 rounded-lg border border-indigo-200 bg-indigo-50 p-3">
             <h3 className="text-sm font-bold text-indigo-950">Corrigir nomes de tarefas em lote</h3>
             <p className="text-xs text-indigo-950">A prévia usa o loteamento cadastrado para substituir a empresa no nome da tarefa. O número do processo é preservado.</p>

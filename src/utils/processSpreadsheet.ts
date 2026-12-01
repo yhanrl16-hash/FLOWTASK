@@ -74,6 +74,14 @@ export function buildTechnicalProcessesSpreadsheet(tasks:readonly ProcessTask[],
  return {headers,rows,csv,count:rows.length};
 }
 export const ADMIN_EXPORT_HEADERS=['Obra','CHAVE','LOTEAMENTO','VENDA','IDENTIFICADOR','CÓD. CLIENTE','NOME DO CLIENTE','CPF/CNPJ DO CLIENTE','VALOR DO DISTRATO','IPTU EM ABERTO (CLIENTE)','ANO REF. IPTU','INADIMPLÊNCIA DESDE','Nº DE PARCELAS','VALOR NOTIF. CARTÓRIO','PUBLICAÇÃO EDITAL','TAXA DE CARTÓRIO','CARTA COBRANÇA','CUSTAS DE IPTU','DATA DA VISTORIA','STATUS DA VISTORIA','VALOR DA VISTORIA','VISTORIA COM FOTO','TIPO DO DISTRATO','VALOR DAS CUSTAS','VALOR A SER PROVISIONADO','USR. CADASTRO','DATA E HORA QUE O ACORDO FOI FEITO','DATA E HORA DA LIBERAÇÃO DO DISTRATO (PARA CONFERÊNCIA)','STATUS DO PROCESSO DE DISTRATO','DATA E HORA DA LIBERAÇÃO DO DISTRATO (PARA APOVAÇÃO).','DATA E HORA DA APROVAÇÃO','INSUMO DISTRATO','INSUMO IPTU','DATA E HORA DA ASSISTENTE','N° ASSISTENTE','STATUS DO PROCESSO'] as const;
+export function normalizeAdminExportHeaders(order: readonly unknown[] = []) {
+ const headers = new Set<typeof ADMIN_EXPORT_HEADERS[number]>();
+ for(const value of order){
+  const header = ADMIN_EXPORT_HEADERS.find(item=>item===value);
+  if(header)headers.add(header);
+ }
+ return [...headers, ...ADMIN_EXPORT_HEADERS.filter(header=>!headers.has(header))];
+}
 const moneyCell=(value:unknown)=>typeof value==='number'&&Number.isFinite(value)?value.toFixed(2).replace('.',','):'';
 const fullDateTime=(value:unknown)=>dateTime(value).filter(Boolean).join(' ');
 const civilDate=(value:unknown)=>typeof value==='string'&&/^\d{4}-\d{2}-\d{2}$/.test(value)&&Number.isFinite(Date.parse(value+'T00:00:00Z'))&&new Date(value+'T00:00:00Z').toISOString().slice(0,10)===value?value.split('-').reverse().join('/'):fullDateTime(value);
@@ -87,9 +95,9 @@ function originalColumn(task:ProcessTask,label:string):string{
  const index=task.csvImport?.headers.findIndex(h=>mapped?h===mapped:aliases.includes(csvHeaderKey(h)))??-1;
  return index>=0?task.csvImport?.row[index]||'':'';
 }
-export function buildAllProcessesSpreadsheet(tasks:readonly ProcessTask[],stages:readonly Stage[],now:Date){
+export function buildAllProcessesSpreadsheet(tasks:readonly ProcessTask[],stages:readonly Stage[],now:Date,headerOrder?:readonly string[]){
  if(!Number.isFinite(now.getTime()))throw Error('Data de emissão inválida.');
- const headers=[...ADMIN_EXPORT_HEADERS];
+ const headers=normalizeAdminExportHeaders(headerOrder);
  const ids=new Set<string>();
  const rows=tasks.map(task=>{
   if(!task.id||ids.has(task.id))throw Error('A base contém identificadores internos ausentes ou duplicados. Confira os processos antes de exportar.');
@@ -153,8 +161,8 @@ export function buildAllProcessesSpreadsheet(tasks:readonly ProcessTask[],stages
  const csv='\uFEFF'+[headers,...rows].map(row=>row.map(processCsvCell).join(';')).join('\r\n');
  return {headers,rows,csv,count:rows.length};
 }
-export function exportAllProcessesSpreadsheet(tasks:readonly ProcessTask[],stages:readonly Stage[],now:Date){
- const result=buildAllProcessesSpreadsheet(tasks,stages,now);
+export function exportAllProcessesSpreadsheet(tasks:readonly ProcessTask[],stages:readonly Stage[],now:Date,headerOrder?:readonly string[]){
+ const result=buildAllProcessesSpreadsheet(tasks,stages,now,headerOrder);
  const name='FLOWTASK_Todos_os_Processos_'+now.toISOString().slice(0,10)+'.csv';
  downloadExport(new Blob([result.csv],{type:'text/csv;charset=utf-8;'}),name);
  return result;
