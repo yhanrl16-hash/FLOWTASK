@@ -1,4 +1,4 @@
-import {ensureCollectionStatus52,requiresCollectionStatus52,collectionStatus52Done,collectionStatus52ReturnStage} from '../utils/collectionStatus52';
+import {ensureArchiveRequirements,requiresCollectionStatus52,archiveRequirementsDone,collectionStatus52ReturnStage,assertArchiveRequirements} from '../utils/collectionStatus52';
 import {isProcessInNavigationGroup} from '../utils/processNavigationCounts';
 import {approvalTimeComments} from '../utils/approvalTimeComment';
 import {validateEffectiveApprovalTime} from '../utils/approvalEffectiveTime';
@@ -166,7 +166,7 @@ export async function recordSharedEffectiveApproval(expected:ProcessTask,approve
   if(needsDecision&&!approve)throw Error('Fluxo de aprovação indisponível.');
   if(!needsDecision&&before?.approvedAt===approvedAt)return task;
   const approved=needsDecision&&approve?approve(task,approvedAt!):task;
-  const updated=clean({... (needsDecision?ensureCollectionStatus52(approved,at):approved),
+  const updated=clean({... (needsDecision?ensureArchiveRequirements(approved,at):approved),
    comments:approvalTimeComments(approved,actor,'effective',before?.approvedAt,approvedAt,at,'comment-approval-effective-'+auditId),
    approvalEffectiveRegistration:approvedAt?{approvedAt,registeredAt:at,registeredBy:actor.name,registeredById:actor.id}:undefined,
    auditLogs:[{id:auditId,taskId:task.id,processNumber:task.processNumber,timestamp:at,user:actor.name,action:approvedAt?'Data e hora da aprovação efetiva registradas':'Data e hora da aprovação efetiva removidas',previousValue:before?.approvedAt||'Não informado',newValue:approvedAt||'Não informado',details:needsDecision?'Aprovação e mudança de etapa registradas na mesma operação.':'Atualização do registro da aprovação efetiva.'},...(approved.auditLogs||[])]});
@@ -247,7 +247,7 @@ export async function forwardSharedProcesses(ids:string[],destination:Remittance
   const updated=snapshots.map(snap=>{
    if(!snap.exists()||!snap.data().task)throw Error('Um dos processos foi excluído. Atualize a lista antes de encaminhar.');
    const task=snap.data().task as ProcessTask;
-   if(['Arquivo Geral','Arquivo & Financeiro'].includes(destination)&&(!stages||requiresCollectionStatus52(task,stages))&&!collectionStatus52Done(task))throw Error('Conclua a pendência Status de Cobrança Cód. 52 antes de encaminhar ao Arquivo.');
+   if(['Arquivo Geral','Arquivo & Financeiro'].includes(destination))assertArchiveRequirements(task);
    const entry:ProcessRemittance={id:batchId+'-'+task.id,batchId,destination,notes:notes.trim(),sentAt,sentById:actor.id,sentBy:actor.name};
    const remitted=appendProcessRemittance(task,entry);
    // A remessa ao Arquivo é um evento real, distinto da simples mudança
@@ -293,8 +293,8 @@ export async function advanceSharedProcesses(ids:string[],destination:Stage,stag
     const change={id:crypto.randomUUID(),timestamp:nowIso,user:actor.name,previousStageName:source.name,newStageName:destination.name,reason,previousTimerDurationMs:elapsed,completedOnTime:priorHadSla?!overdue:undefined,previousDeadline:priorHadSla?task.currentStageDeadlineAt:undefined,newDeadline:nextHasSla?deadline:undefined};
     const audit={id:crypto.randomUUID(),taskId:task.id,processNumber:task.processNumber,timestamp:nowIso,user:actor.name,action:'Mudança de Etapa',previousValue:source.name,newValue:destination.name,details:reason};
     const updated:ProcessTask={...task,currentStageId:destination.id,currentStageStartedAt:nowIso,currentStageDeadlineAt:deadline,isOverdueEver:task.isOverdueEver||overdue,timers,history:[change,...task.history],auditLogs:[audit,...task.auditLogs],comments:appendStageTransitionComment(task,change.id,destination.name,actor,nowIso)};
-    if(isProcessInNavigationGroup(updated,stages,'archive')&&requiresCollectionStatus52(updated,stages)&&!collectionStatus52Done(updated))throw Error('Conclua a pendência Status de Cobrança Cód. 52 antes de avançar ao Arquivo.');
-    const withApprovalPending=synchronizeApprovalForwardingPending(requiresCollectionStatus52(updated,stages)?ensureCollectionStatus52(updated,nowIso):updated,stages,nowIso,task);
+    if(isProcessInNavigationGroup(updated,stages,'archive'))assertArchiveRequirements(updated);
+    const withApprovalPending=synchronizeApprovalForwardingPending(requiresCollectionStatus52(updated,stages)?ensureArchiveRequirements(updated,nowIso):updated,stages,nowIso,task);
     tx.update(ref,{task:clean(preserveSavedReviewPendingStateOnStageChange(withApprovalPending)),updatedAt:nowIso});
     return task.processNumber;
    });
@@ -312,21 +312,21 @@ export async function regularizeCollectionStatus52(stages:Stage[],actor:User){
  const results:{id:string;ok:boolean;message:string}[]=[];
  for(const entry of snapshot.docs){
   const candidate=entry.data().task as ProcessTask;
-  if(!candidate||!requiresCollectionStatus52(candidate,stages)||collectionStatus52Done(candidate))continue;
+  if(!candidate||(!requiresCollectionStatus52(candidate,stages)&&!isProcessInNavigationGroup(candidate,stages,'archive'))||archiveRequirementsDone(candidate))continue;
   try{
    const message=await runTransaction(accessDb,async tx=>{
     const snap=await tx.get(entry.ref);
     if(!snap.exists())return 'Ignorado: excluído.';
     const task=snap.data().task as ProcessTask;
-    if(!requiresCollectionStatus52(task,stages)||collectionStatus52Done(task))return 'Ignorado: já regularizado ou fora do escopo.';
+    if((!requiresCollectionStatus52(task,stages)&&!isProcessInNavigationGroup(task,stages,'archive'))||archiveRequirementsDone(task))return 'Ignorado: já regularizado ou fora do escopo.';
     const at=new Date().toISOString();
     const archive=isProcessInNavigationGroup(task,stages,'archive');
-    let next=ensureCollectionStatus52(task,at);
+    let next=ensureArchiveRequirements(task,at);
     if(archive){
      if(!target)throw Error('Não existe etapa operacional pós-aprovação configurada para retorno.');
      const latest=Math.max(0,...(task.remittances||[]).map(row=>Date.parse(row.sentAt)||0));
      if(latest>=Date.parse(at))throw Error('Remessa simultânea ou data futura; confira antes de retornar.');
-     const reason='Retorno do Arquivo para regularizar Status de Cobrança Cód. 52';
+     const reason='Retorno do Arquivo para regularizar requisitos obrigatórios pós-aprovação';
      const id=crypto.randomUUID();
      const source=stages.find(s=>s.id===task.currentStageId)?.name||task.currentStageId;
      next={...next,isArchived:false,archivedAt:undefined,archivedBy:undefined,archiveDestination:undefined,archiveNotes:undefined,completionRegistration:undefined,currentStageId:target.id,currentStageStartedAt:at,currentStageDeadlineAt:'',slaPause:undefined,
