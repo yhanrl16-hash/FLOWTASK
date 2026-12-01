@@ -12,7 +12,7 @@ export function validateEffectiveApprovalTime(task:Pick<ProcessTask,'approvalFor
  if(forwarded!==null&&time<forwarded)return 'A aprovação não pode ser anterior ao encaminhamento registrado.';
  return '';
 }
-/** Um registro manual descreve um fato externo; nunca concede aprovação no workflow.
+/** O registro explícito guarda a data efetiva da aprovação.
  * O evento explícito do FLOWTASK é alternativa somente fora da etapa de espera,
  * na rodada compatível com o encaminhamento; reprovação/correção não é aprovação. */
 export function effectiveApprovalTime(task:ProcessTask,stages:readonly Stage[],now:Date):{at:string;source:string;actor:string}|null{

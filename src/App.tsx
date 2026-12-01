@@ -1481,12 +1481,21 @@ export function App() {
   };
 
 
-  const handleSaveEffectiveApprovalTime=async(expected:ProcessTask,approvedAt:string|undefined):Promise<boolean>=>{
+  const handleSaveEffectiveApprovalTime=async(expected:ProcessTask,approvedAt:string|undefined,approve?:(latest:ProcessTask,at:string)=>ProcessTask):Promise<boolean>=>{
     if(!sharedReady||sharedError||!canEditProcess(currentUser)||!authorizeProcessAction(currentUser,'decide_approval')||pendingProcessWrites.current.has(expected.id))return false;
-    const committed=await recordSharedEffectiveApproval(expected,approvedAt,currentUser);
+    const committed=await recordSharedEffectiveApproval(expected,approvedAt,currentUser,stages,approve?(latest,at)=>{
+      if(assigneeRulesPending)throw Error('Aguarde carregar os responsáveis antes de aprovar.');
+      const decision=approve(latest,at);
+      if(decision.currentStageId===latest.currentStageId)throw Error('Configure a etapa seguinte antes de aprovar.');
+      const updated=assigneeRulesReady?applyProcessAssigneeRule(decision,assigneeRules,users,new Date().toISOString(),
+        stages.find(stage=>stage.id===decision.currentStageId)):decision;
+      const withPending=synchronizeApprovalForwardingPending(updated,stages,new Date().toISOString(),latest);
+      return {...withPending,priority:resolveProcessPriority(withPending,stages,new Date()).level};
+    }:undefined);
     remoteBaseline.current.set(committed.id,JSON.stringify(committed));
     setTasks(previous=>previous.map(item=>item.id===committed.id&&!pendingProcessWrites.current.has(item.id)?committed:item));
     setSelectedTask(previous=>previous?.id===committed.id&&!pendingProcessWrites.current.has(committed.id)?committed:previous);
+    if(committed.currentStageId!==expected.currentStageId)triggerAutoSyncIfEnabled(tasks.map(item=>item.id===committed.id?committed:item));
     return committed.approvalEffectiveRegistration?.approvedAt===approvedAt;
   };
 

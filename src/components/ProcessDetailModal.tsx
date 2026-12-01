@@ -153,7 +153,7 @@ interface ProcessDetailModalProps {
   diagnosticSyncState?:ProcessDiagnosticContext['syncState'];
   onRecordAnalysisStart?:(task:ProcessTask,startedAt:string)=>Promise<void>;
   onSaveApprovalForwardingConfirmed?: (updatedTask: ProcessTask) => Promise<boolean>;
-  onSaveEffectiveApprovalTime?: (expected:ProcessTask,approvedAt:string|undefined)=>Promise<boolean>;
+  onSaveEffectiveApprovalTime?: (expected:ProcessTask,approvedAt:string|undefined,approve?:(latest:ProcessTask,at:string)=>ProcessTask)=>Promise<boolean>;
   canEditAdmin?: boolean;
   canPauseSla?: boolean;
   canDecideApproval?: boolean;
@@ -786,8 +786,10 @@ export const ProcessDetailModal: React.FC<ProcessDetailModalProps> = ({
     if(remove&&!window.confirm('Remover a data e hora informadas manualmente? O histórico de decisões permanece intacto.'))return;
     setEffectiveApprovalBusy(true);setEffectiveApprovalMessage('');
     try{
-      const ok=await onSaveEffectiveApprovalTime(task,iso);
-      setEffectiveApprovalMessage(ok?(remove?'Registro manual removido.':'Data e hora da aprovação salvas no Firestore.'):'O Firestore não confirmou a gravação.');
+      if(!remove&&awaitingApproval&&!approvalNextStage)throw Error('Configure a etapa seguinte antes de aprovar.');
+      const ok=await onSaveEffectiveApprovalTime(task,iso,(latest,at)=>
+        buildApprovalDecision(latest,'aprovado','Aprovação registrada pela data e hora efetiva.',at));
+      setEffectiveApprovalMessage(ok?(remove?'Registro manual removido.':awaitingApproval?'Processo aprovado e data e hora confirmadas.':'Data e hora da aprovação salvas no Firestore.'):'O Firestore não confirmou a gravação.');
     }catch(error){setEffectiveApprovalMessage(error instanceof Error?error.message:String(error));}
     finally{setEffectiveApprovalBusy(false);}
   };
@@ -806,14 +808,19 @@ export const ProcessDetailModal: React.FC<ProcessDetailModalProps> = ({
       setApprovalError('A justificativa é obrigatória para Reprovação ou Solicitação de Correção.');
       return;
     }
-    const paymentNote=approvalRequiresPaymentDetails?savedPaymentContext(task):'';
+    onUpdateTask(buildApprovalDecision(task,approvalDecision,approvalJustification));
+    setApprovalJustification('');
+  };
+
+  function buildApprovalDecision(task:ProcessTask,approvalDecision:ApprovalDecision,approvalJustification:string,approvedAt?:string):ProcessTask{
+    const paymentNote=approvalDecision==='aprovado'&&isPaymentSchedulingStage(approvalNextStage)?savedPaymentContext(task):'';
 
     const newApprovalAction = {
       id: `appr-${Date.now()}`,
       deciderName: currentUser.name,
       decision: approvalDecision,
       justification: approvalJustification.trim() || 'Aprovação padrão sem ressalvas.',
-      decidedAt: new Date().toISOString(),
+      decidedAt: approvedAt??new Date().toISOString(),
       stageName: currentStage?.name || 'Aprovação',
     };
 
@@ -884,7 +891,7 @@ export const ProcessDetailModal: React.FC<ProcessDetailModalProps> = ({
     };
 
     const approvalHistoryId='hist-'+Date.now();
-    const approvalContext={...task,approvals:[newApprovalAction,...task.approvals]};
+    const approvalContext={...task,approvals:[newApprovalAction,...(task.approvals||[])]};
     const approvalComments=targetStageId!==task.currentStageId
       ?appendStageTransitionComment(approvalContext,approvalHistoryId,targetStageName,currentUser,timerStartedAt)
       :task.comments;
@@ -893,7 +900,7 @@ export const ProcessDetailModal: React.FC<ProcessDetailModalProps> = ({
       currentStageId: targetStageId,
       currentStageStartedAt: timerStartedAt,
       currentStageDeadlineAt: timerDeadlineAt,
-      approvals: [newApprovalAction, ...task.approvals],
+      approvals: [newApprovalAction, ...(task.approvals||[])],
       comments: shouldRegisterCommissionObservation ? [commissionObservationComment,...(approvalComments||[])] : approvalComments,
       timers: updatedTimers,
       history: [
@@ -921,8 +928,7 @@ export const ProcessDetailModal: React.FC<ProcessDetailModalProps> = ({
       ],
     };
 
-    onUpdateTask(updatedTask);
-    setApprovalJustification('');
+    return updatedTask;
   };
 
   const handleConfirmPayment = () => {
@@ -2474,13 +2480,13 @@ export const ProcessDetailModal: React.FC<ProcessDetailModalProps> = ({
 
                 <section data-testid="approval-effective-date-time" className="rounded-xl border border-emerald-300 bg-emerald-50 p-4 space-y-3">
                   <h4 className="text-sm font-bold text-slate-950">Data e hora da aprovação efetiva</h4>
-                  <p className="text-xs text-slate-700">Informe quando o processo foi realmente aprovado, inclusive fora do FLOWTASK. Salvar este registro não aprova, movimenta ou altera o SLA do processo.</p>
+                  <p className="text-xs text-slate-700">Ao salvar a data e hora de um processo aguardando aprovação, o FLOWTASK registra a decisão e avança para a próxima etapa.</p>
                   {effectiveApproval&&<p className="text-xs font-semibold text-emerald-900">Registrado: {formatDateTime(effectiveApproval.at)} · {effectiveApproval.source}</p>}
                   <div className="flex flex-wrap items-end gap-3">
                     <label className="min-w-[225px] flex-1 text-xs font-bold text-slate-800">Data e hora da aprovação
                       <input type="datetime-local" aria-label="Data e hora da aprovação efetiva" value={effectiveApprovalInput} disabled={!canDecideApproval||effectiveApprovalBusy||approvalForwardingSaveState==='saving'} onChange={e=>{setEffectiveApprovalInput(e.target.value);setEffectiveApprovalMessage('');}} className="mt-1 block w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-950"/>
                     </label>
-                    <button type="button" disabled={!canDecideApproval||!onSaveEffectiveApprovalTime||!effectiveApprovalInput||effectiveApprovalBusy||approvalForwardingSaveState==='saving'} onClick={()=>void saveEffectiveApproval()} className="rounded-lg bg-emerald-700 px-4 py-2 text-xs font-bold text-white disabled:opacity-50">{effectiveApprovalBusy?'Salvando...':'Salvar data e hora da aprovação'}</button>
+                    <button type="button" disabled={!canDecideApproval||!onSaveEffectiveApprovalTime||!effectiveApprovalInput||effectiveApprovalBusy||approvalForwardingSaveState==='saving'} onClick={()=>void saveEffectiveApproval()} className="rounded-lg bg-emerald-700 px-4 py-2 text-xs font-bold text-white disabled:opacity-50">{effectiveApprovalBusy?'Salvando...':awaitingApproval?'Salvar e aprovar':'Salvar data e hora da aprovação'}</button>
                     {canDecideApproval&&task.approvalEffectiveRegistration&&<button type="button" disabled={effectiveApprovalBusy} onClick={()=>void saveEffectiveApproval(true)} className="rounded-lg border border-rose-300 px-4 py-2 text-xs font-bold text-rose-800">Remover registro manual</button>}
                   </div>
                   {effectiveApprovalMessage&&<p role="status" className="text-xs font-semibold text-slate-900">{effectiveApprovalMessage}</p>}
