@@ -5,39 +5,82 @@
 .flowtask-app[data-season="june"] { --ft-season-first: #f4ae45; --ft-season-second: #5eace5; }
 .flowtask-app[data-season="internal"] { --ft-season-first: #53b8ee; --ft-season-second: #63d9ad; }
 
-.flowtask-app[data-season] .flowtask-topbar::after {
-  content: "";
-  position: absolute;
-  inset: auto 0 0;
-  height: 4px;
-  pointer-events: none;
-  background:
-    radial-gradient(circle, var(--ft-season-first) 1.7px, transparent 2px) 0 0 / 24px 4px repeat-x,
-    radial-gradient(circle, var(--ft-season-second) 1.7px, transparent 2px) 12px 0 / 24px 4px repeat-x;
-}
-
-.flowtask-app[data-season] .ft-season-dashboard-decoration {
-  display: flex;
+.ft-season-ornaments {
+  display: inline-flex;
   align-items: center;
-  gap: 0.5rem;
-  margin-bottom: 0.25rem;
-  max-width: 9rem;
+  gap: 0.35rem;
+  pointer-events: none;
+  user-select: none;
 }
 
-.ft-season-dashboard-decoration::after {
+.ft-season-ornaments--header {
+  display: flex;
+  justify-content: center;
+  align-items: flex-start;
+  gap: clamp(0.45rem, 3vw, 2.5rem);
+  height: 2.65rem;
+  border-top: 1px solid color-mix(in srgb, var(--ft-season-first), transparent 65%);
+  background: linear-gradient(90deg, transparent,
+    color-mix(in srgb, var(--ft-season-second), transparent 87%), transparent);
+}
+
+.ft-season-ornaments--header .ft-season-ornament {
+  display: grid;
+  justify-items: center;
+  --thread-height: 0.25rem;
+}
+
+.ft-season-ornaments--header .ft-season-ornament:nth-child(even) {
+  --thread-height: 0.55rem;
+}
+
+.ft-season-ornaments--header .ft-season-ornament::before {
   content: "";
-  flex: 1;
-  height: 3px;
-  border-radius: 999px;
-  background: linear-gradient(to right, var(--ft-season-first), var(--ft-season-second), transparent);
+  height: var(--thread-height);
+  width: 1px;
+  background: linear-gradient(var(--ft-season-first), var(--ft-season-second));
+}
+
+.ft-season-art {
+  display: block;
+  object-fit: contain;
+  width: 1.85rem;
+  height: 1.85rem;
+}
+
+.ft-season-ornaments--dashboard {
+  display: flex;
+  width: fit-content;
+  margin-bottom: 0.25rem;
+}
+
+.ft-season-ornaments--button .ft-season-art {
+  width: 1.15rem;
+  height: 1.15rem;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .ft-season-ornaments--header .ft-season-art {
+    animation: ft-season-glimmer 3.8s ease-in-out infinite alternate;
+  }
+
+  .ft-season-ornaments--header .ft-season-ornament:nth-child(even) .ft-season-art {
+    animation-delay: -1.8s;
+  }
+}
+
+@keyframes ft-season-glimmer {
+  from { filter: brightness(0.96); }
+  to { filter: brightness(1.22) drop-shadow(0 0 4px var(--ft-season-first)); }
 }
 
 @media (max-width: 639px) {
-  .ft-season-task-decoration { display: none; }
+  .ft-season-ornaments--button,
+  .ft-season-ornaments--header .ft-season-ornament:nth-child(n+4) {
+    display: none;
+  }
 }
 
 @media print {
-  .flowtask-app[data-season] .flowtask-topbar::after,
-  .flowtask-app[data-season] .ft-season-dashboard-decoration,
-  .ft-season-task-decoration { display: none; }
+  .ft-season-ornaments { display: none; }
 }

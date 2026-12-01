@@ -71,7 +71,8 @@ import {FlowIntelligenceView,type FlowIntelligenceSection} from './components/Fl
 import {LayoutThemeSettings,loadLayoutColors,LAYOUT_COLORS_KEY} from './components/LayoutThemeSettings';
 import type {LayoutColors} from './components/LayoutThemeSettings';
 import {SeasonalAppearance, useSeasonalAppearance} from './components/SeasonalAppearance';
-import {activeSeason, SEASONS} from './utils/seasonalThemes';
+import {activeSeason} from './utils/seasonalThemes';
+import {SeasonalOrnaments} from './components/SeasonalOrnaments';
 import { CalendarView } from './components/CalendarView';
 import { NotesView } from './components/NotesView';
 import { ProcessListView } from './components/ProcessListView';
@@ -728,7 +729,6 @@ export function App() {
   const seasonalAppearance = useSeasonalAppearance(currentUser.id);
   const scheduledSeason = activeSeason(now, seasonalAppearance.settings);
   const displayedSeason = seasonalAppearance.hidden ? undefined : scheduledSeason;
-  const seasonSymbol = displayedSeason ? SEASONS[displayedSeason].symbol : undefined;
   const workspaceWallpaper = displayedSeason
     ? `${import.meta.env.BASE_URL}seasonal/${displayedSeason}.webp`
     : layoutColors.wallpaper;
@@ -1766,7 +1766,7 @@ export function App() {
     <div data-season={displayedSeason} className="flowtask-app min-h-screen bg-slate-100 flex flex-col text-slate-900 font-sans antialiased selection:bg-indigo-500 selection:text-white" style={{'--ft-sidebar':layoutColors.sidebar,'--ft-topbar-text':(()=>{const h=layoutColors.surface.replace('#','');const c=[0,2,4].map(i=>parseInt(h.slice(i,i+2),16)/255).map(v=>v<=.04045?v/12.92:((v+.055)/1.055)**2.4);return (c[0]*.2126+c[1]*.7152+c[2]*.0722)>.24?'#142238':'#f8fafc';})(),'--ft-sidebar-text': '#f8fafc','--ft-sidebar-muted':'#c0c5d1','--ft-sidebar-active-text':(() => {const h=layoutColors.primary.replace('#','');const rgb=[0,2,4].map(i=>parseInt(h.slice(i,i+2),16)/255).map(v=>v<=.04045?v/12.92:((v+.055)/1.055)**2.4);return (rgb[0]*.2126+rgb[1]*.7152+rgb[2]*.0722)>.34?'#111827':'#ffffff';})(),'--ft-background':layoutColors.background,'--ft-primary':layoutColors.primary,'--ft-accent':layoutColors.accent,'--ft-surface':layoutColors.surface,'--ft-card-opacity':(layoutColors.cardOpacity??55)/100,'--ft-font-color':layoutColors.fontColor||'#f8fafc','--ft-muted-color':layoutColors.mutedColor||'#c0cbdc','--ft-heading-color':layoutColors.headingColor||'#ffffff','--ft-link-color':layoutColors.linkColor||'#8fbbff','--ft-input-text':layoutColors.inputTextColor||'#ffffff','--ft-input-bg':layoutColors.inputBackground||'#202633','--ft-border-color':layoutColors.borderColor||'#65728a','--ft-success':layoutColors.successColor||'#34d399','--ft-warning':layoutColors.warningColor||'#fbbf24','--ft-danger':layoutColors.dangerColor||'#fb7185','--ft-font-scale':(layoutColors.fontScale??100)/100,'--ft-font-weight':layoutColors.fontWeight??400,'--ft-contrast':(layoutColors.contrast??100)/100,'--ft-saturation':(layoutColors.saturation??100)/100,'--ft-line-height':(layoutColors.lineHeight??150)/100,'--ft-radius':(layoutColors.radius??12)+'px','--ft-photo-overlay':(layoutColors.photoOverlay??76)/100,'--ft-nav-opacity':(layoutColors.navOpacity??85)/100,'--ft-topbar-opacity':(layoutColors.topbarOpacity??88)/100,'--ft-settings-tab-bg':layoutColors.settingsTabBg||'#202a3c','--ft-settings-tab-text':layoutColors.settingsTabText||'#e8f0fc','--ft-settings-tab-active-text':layoutColors.settingsTabActiveText||'#ffffff','--ft-button-text':layoutColors.buttonText||'#ffffff','--ft-card-text':layoutColors.cardText||'#f8fafc','--ft-sidebar-custom-text':layoutColors.sidebarText||'#e1e8f5','--ft-topbar-custom-text':layoutColors.topbarText||'#f8fafc','--ft-shadow-strength':(layoutColors.shadowStrength??30)/100,'--ft-border-width':(layoutColors.borderWidth??1)+'px','--ft-letter-spacing':(layoutColors.letterSpacing??0)+'px','--ft-nav-hover-opacity':(layoutColors.navHoverOpacity??20)/100,'--ft-button-opacity':(layoutColors.buttonOpacity??100)/100,'--ft-field-opacity':(layoutColors.fieldOpacity??90)/100,'--ft-focus-width':(layoutColors.focusWidth??2)+'px','--ft-scrollbar-width':(layoutColors.scrollbarWidth??9)+'px','--ft-panel-padding':(layoutColors.panelPadding??16)+'px','--ft-transition-speed':(layoutColors.transitionSpeed??200)+'ms','--ft-wallpaper':workspaceWallpaper ? `url("${workspaceWallpaper}")` : undefined} as React.CSSProperties}>
       <LatestUpdateNotice uid={currentUser.id}/>
       <Navbar
-        seasonSymbol={seasonSymbol}
+        season={displayedSeason}
         currentUser={currentUser}
         presenceLocation={resolvePresenceLocation({
           currentView, settingsTab:settingsTab==='parameters'?(parameterSection==='advanced'?'general':parameterSection):settingsTab, simulationTab:resolveSimulationTab(currentView,simulationTab),
@@ -1877,7 +1877,7 @@ export function App() {
           {currentView === 'dashboard' && (
             <section className="ft-dashboard-unified-layout space-y-5" aria-label="Dashboard e Relatórios integrados">
               <header className="ft-dashboard-unified-welcome">
-                {seasonSymbol && <span aria-hidden="true" className="ft-season-dashboard-decoration">{seasonSymbol}</span>}
+                {displayedSeason && <SeasonalOrnaments season={displayedSeason} placement="dashboard" />}
                 <span className="ft-glass-kicker">FLOWTASK / VISÃO OPERACIONAL</span>
                 <h1>Bem-vindo, {currentUser.name}!</h1>
                 <p>Indicadores dos processos cadastrados · {now.toLocaleDateString('pt-BR')}</p>
