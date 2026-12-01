@@ -1,4 +1,4 @@
-import {ProcessAssistant} from './components/ProcessAssistant';
+import {ProcessAssistant,type AssistantBatchProgress} from './components/ProcessAssistant';
 import {buildApprovalDecision} from './utils/processApprovalDecision';
 import {savedReviewForwardingOffer} from './utils/reviewForwardingStage';
 import {APPROVAL_NAVIGATION_TABS,getApprovalNavigationBuckets,type ApprovalNavigationTab} from './utils/approvalNavigation';
@@ -1391,7 +1391,7 @@ export function App() {
     }
     return results;
   };
-  const handleBulkApprovalForwarding=async(ids:string[],localDateTime:string)=>{
+  const handleBulkApprovalForwarding=async(ids:string[],localDateTime:string,onProgress?:AssistantBatchProgress)=>{
     if(!sharedReady||sharedError)throw Error('Aguarde a conexão com a base compartilhada.');
     if(!canEditProcess(currentUser))throw Error('Sem permissão para editar processos.');
     const iso=approvalLocalDateTimeToIso(localDateTime.trim());
@@ -1401,6 +1401,7 @@ export function App() {
       const baselineJson=remoteBaseline.current.get(id);
       const task=baselineJson?JSON.parse(baselineJson) as ProcessTask:undefined;
       const number=task?.processNumber||id;
+      onProgress?.(id,{state:'running'});
       try{
         if(!task||pendingProcessWrites.current.has(id))throw Error('Processo indisponível ou com edição pendente.');
         if(!isAwaitingApprovalForwarding(task,stages)||hasApprovalForwardingDateTime(task))throw Error('Processo fora da aprovação ou com envio já registrado.');
@@ -1417,7 +1418,12 @@ export function App() {
         setTasks(previous=>previous.map(item=>item.id===id&&!pendingProcessWrites.current.has(id)?committed:item));
         setSelectedTask(previous=>previous?.id===id&&!pendingProcessWrites.current.has(id)?committed:previous);
         results.push({id,number,ok:true,message:'Registro confirmado.'});
-      }catch(error){results.push({id,number,ok:false,message:error instanceof Error?error.message:String(error)});}
+        onProgress?.(id,{state:'done',message:'Encaminhamento registrado.'});
+      }catch(error){
+        const message=error instanceof Error?error.message:String(error);
+        results.push({id,number,ok:false,message});
+        onProgress?.(id,{state:'error',message});
+      }
     }
     return results;
   };
@@ -1501,14 +1507,15 @@ export function App() {
     return committed.approvalEffectiveRegistration?.approvedAt===approvedAt;
   };
 
-  const handleAssistantBatch=async(action:'approve'|'forward',items:ProcessTask[],dateTime:string)=>{
+  const handleAssistantBatch=async(action:'approve'|'forward',items:ProcessTask[],dateTime:string,onProgress?:AssistantBatchProgress)=>{
     if(!sharedReady||sharedError||!sharedStagesReady)throw Error('Aguarde a conexão com a base compartilhada.');
-    if(action==='forward')return handleBulkApprovalForwarding(items.map(item=>item.id),dateTime);
+    if(action==='forward')return handleBulkApprovalForwarding(items.map(item=>item.id),dateTime,onProgress);
     if(!canEditProcess(currentUser)||!authorizeProcessAction(currentUser,'decide_approval'))throw Error('Sem permissão para aprovar processos.');
     const iso=approvalLocalDateTimeToIso(dateTime);
     if(!iso||Date.parse(iso)>Date.now())throw Error('Informe uma data e hora efetivas válidas, sem usar horário futuro.');
     const results:{number:string;ok:boolean;message:string}[]=[];
     for(const item of items){
+      onProgress?.(item.id,{state:'running'});
       try{
         const ok=await handleSaveEffectiveApprovalTime(item,iso,(latest,at)=>{
           if(!getApprovalNavigationBuckets([latest],stages,new Date()).sent.length)throw Error('O processo deixou de estar aguardando decisão.');
@@ -1516,8 +1523,11 @@ export function App() {
         });
         if(!ok)throw Error('O Firestore não confirmou a aprovação.');
         results.push({number:item.processNumber,ok:true,message:'Aprovação registrada.'});
+        onProgress?.(item.id,{state:'done',message:'Aprovação registrada.'});
       }catch(error){
-        results.push({number:item.processNumber,ok:false,message:error instanceof Error?error.message:'Falha ao aprovar.'});
+        const message=error instanceof Error?error.message:'Falha ao aprovar.';
+        results.push({number:item.processNumber,ok:false,message});
+        onProgress?.(item.id,{state:'error',message});
       }
     }
     return results;

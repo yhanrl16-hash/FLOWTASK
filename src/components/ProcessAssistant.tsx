@@ -3,9 +3,12 @@ import {MessageSquare,Send,X} from 'lucide-react';
 import type {ProcessTask,Stage} from '../types';
 import {generateApprovalProcessesSummary} from '../utils/approvalProcessSummary';
 import {getApprovalNavigationBuckets} from '../utils/approvalNavigation';
+import {nextApprovalStage} from '../utils/processApprovalDecision';
 import './processAssistant.css';
 
 type BatchAction='approve'|'forward';
+type TaskProgress={state:'running'|'done'|'error';message?:string};
+export type AssistantBatchProgress=(id:string,progress:TaskProgress)=>void;
 type BatchResult={number:string;ok:boolean;message:string};
 type Props={
   tasks:ProcessTask[];
@@ -14,7 +17,7 @@ type Props={
   canApprove:boolean;
   canForward:boolean;
   onOpenTask:(task:ProcessTask)=>void;
-  onBatch:(action:BatchAction,items:ProcessTask[],dateTime:string)=>Promise<BatchResult[]>;
+  onBatch:(action:BatchAction,items:ProcessTask[],dateTime:string,onProgress?:AssistantBatchProgress)=>Promise<BatchResult[]>;
 };
 
 const help='Experimente: “Consultar processo PROC-2026-0159”, “Listar pendentes de envio”, “Resumo de aprovação”, “Encaminhar para aprovação PROC-2026-0159” ou “Estes processos foram aprovados: PROC-2026-0159, PROC-2026-0160”.';
@@ -29,6 +32,9 @@ export function ProcessAssistant({tasks,stages,ready,canApprove,canForward,onOpe
  const [batch,setBatch]=useState<{action:BatchAction;items:ProcessTask[]}>();
  const [time,setTime]=useState('');
  const [busy,setBusy]=useState(false);
+ const [progress,setProgress]=useState<Record<string,TaskProgress>>({});
+ const [batchFinished,setBatchFinished]=useState(false);
+ const completed=Object.values(progress).filter(item=>item.state==='done'||item.state==='error').length;
  const dock=useRef<HTMLElement>(null);
  useLayoutEffect(()=>{
   const node=dock.current;
@@ -50,7 +56,7 @@ export function ProcessAssistant({tasks,stages,ready,canApprove,canForward,onOpe
   const command=draft.trim();
   setQuestion(command);
   const query=command.normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase();
-  setDraft('');setMatches([]);setBatch(undefined);setTime('');
+  setDraft('');setMatches([]);setBatch(undefined);setTime('');setProgress({});setBatchFinished(false);
   if(!ready){setAnswer('Aguarde a confirmação da base de processos.');return;}
   const buckets=getApprovalNavigationBuckets(tasks,stages,new Date());
   if(/\bresumo\b/.test(query)&&/aprov/.test(query)){
@@ -94,12 +100,13 @@ export function ProcessAssistant({tasks,stages,ready,canApprove,canForward,onOpe
  }
 
  async function confirmBatch(){
-  if(!batch||!time||busy||!ready)return;
+  if(!batch||!time||busy||batchFinished||!ready)return;
   setBusy(true);
+  setProgress({});
   try{
-   const result=await onBatch(batch.action,batch.items,time);
+   const result=await onBatch(batch.action,batch.items,time,(id,status)=>setProgress(previous=>({...previous,[id]:status})));
    setAnswer(result.map(item=>`${item.number}: ${item.ok?'Confirmado':'Falhou'} — ${item.message}`).join('\n'));
-   setBatch(undefined);setMatches([]);setTime('');
+   setBatchFinished(true);
   }catch(error){
    setAnswer(error instanceof Error?error.message:'Falha ao executar a ação.');
   }finally{setBusy(false);}
@@ -114,14 +121,36 @@ export function ProcessAssistant({tasks,stages,ready,canApprove,canForward,onOpe
    <div className="max-h-[30dvh] space-y-2 overflow-auto text-xs">
     {question&&<p className="whitespace-pre-wrap break-words rounded bg-indigo-950 p-2">{question}</p>}
     <p aria-live="polite" className="whitespace-pre-wrap break-words">{answer}</p>
-    {matches.length>0&&<ul className="space-y-1">{matches.map(task=><li key={task.id}>
+    {!batch&&matches.length>0&&<ul className="space-y-1">{matches.map(task=><li key={task.id}>
      <button type="button" onClick={()=>onOpenTask(task)} className="text-left underline">
       {task.processNumber} · {task.clientName||task.taskName} · {stages.find(stage=>stage.id===task.currentStageId)?.name||'Etapa não informada'}
      </button>
     </li>)}</ul>}
    </div>
-   {batch&&<div className="flex flex-wrap items-end gap-2 text-xs">
-    <label>Data e hora (Brasília)<input type="datetime-local" value={time} disabled={busy} onChange={event=>setTime(event.target.value)}
+   {batch&&<section aria-label="Prévia dos processos" className="space-y-2 rounded-lg border border-slate-600 p-2 text-xs">
+    <h3 className="font-bold">{batchFinished?'Resultado por processo':busy?'Execução em andamento':'Prévia da ação'}</h3>
+    {(busy||batchFinished)&&<p role="status">{completed} de {batch.items.length} processos verificados.</p>}
+    <ul className="max-h-[24dvh] space-y-2 overflow-y-auto">
+     {batch.items.map(task=>{
+      const status=progress[task.id];
+      const current=stages.find(stage=>stage.id===task.currentStageId)?.name||'Etapa não informada';
+      const next=batch.action==='approve'?nextApprovalStage(task,stages):undefined;
+      return <li key={task.id} className="space-y-1 rounded border border-slate-700 p-2">
+       <button type="button" className="text-left font-semibold underline" onClick={()=>onOpenTask(task)}>
+        {task.processNumber} · {task.clientName||task.taskName}
+       </button>
+       <p>{batch.action==='approve'?current+' → '+(next?.name||'Etapa seguinte indisponível'):current+' · Registrar encaminhamento'}</p>
+       {time&&<p>{batch.action==='approve'?'Aprovação efetiva':'Horário do envio'}: {time.replace('T',' às ')}</p>}
+       <p className={status?.state==='error'?'text-rose-300':status?.state==='done'?'text-emerald-300':'text-slate-200'}>
+        {status?.state==='running'?'Gravando no Firestore…':status?.state==='done'?'Confirmado':status?.state==='error'?'Falhou':busy?'Na fila':'Aguardando confirmação'}
+        {status?.message?' — '+status.message:''}
+       </p>
+      </li>;
+     })}
+    </ul>
+   </section>}
+   {batch&&!batchFinished&&<div className="flex flex-wrap items-end gap-2 text-xs">
+    <label>Data e hora local<input type="datetime-local" value={time} disabled={busy} onChange={event=>setTime(event.target.value)}
      className="block rounded border border-slate-500 bg-slate-900 p-1.5"/></label>
     <button type="button" disabled={!time||busy||!ready} onClick={()=>void confirmBatch()}
      className="rounded bg-emerald-700 px-3 py-2 font-bold disabled:opacity-50">{busy?'Gravando…':`Confirmar ${batch.action==='approve'?'aprovação':'encaminhamento'} (${batch.items.length})`}</button>
