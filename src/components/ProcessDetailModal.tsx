@@ -1281,7 +1281,7 @@ export const ProcessDetailModal: React.FC<ProcessDetailModalProps> = ({
         {pdfExportError&&<p role="alert" className="mx-4 mt-3 rounded-lg bg-rose-50 p-3 text-sm text-rose-700">{pdfExportError}</p>}
         
 
-        <div ref={processTabsRef} role="tablist" aria-label="Abas do processo" onKeyDown={handleProcessTabKeyDown} className="ft-process-tabs sticky top-0 z-30 mx-4 flex shrink-0 flex-wrap items-stretch justify-start gap-x-0 gap-y-1 rounded-xl border border-slate-400/70 bg-[#f5f7fb]/95 px-1 py-2 backdrop-blur-lg sm:mx-6">
+        <div ref={processTabsRef} role="tablist" aria-label="Abas do processo" onKeyDown={handleProcessTabKeyDown} className="ft-process-tabs sticky top-0 z-30 mx-4 flex shrink-0 flex-wrap items-stretch justify-start gap-1.5 rounded-xl border border-slate-400/70 bg-[#f5f7fb]/95 px-1 py-2 backdrop-blur-lg sm:mx-6">
           {[
             ...(hasMaintenanceTab ? [{ id: 'maintenance', label: 'Manutenção de parcelas', icon: Calculator }] : []),
             { id: 'resumo', label: 'Resumo e dados do cliente', icon: FileText },
@@ -1351,14 +1351,14 @@ export const ProcessDetailModal: React.FC<ProcessDetailModalProps> = ({
                 aria-controls="flowtask-process-active-panel"
                 tabIndex={isActive?0:-1}
                 onClick={() => { if (tab.id === 'admin') newFeatures?.dismiss('admin-layout-v1'); selectProcessTab(tab.id as typeof activeTab); }}
-                className={`ft-navigation-tab inline-flex shrink-0 items-center justify-center gap-1.5 px-3 py-2 text-xs font-bold border-b-2 transition whitespace-nowrap cursor-pointer ${
+                className={`ft-navigation-tab inline-flex shrink-0 items-center justify-center gap-1.5 px-2.5 py-2 text-xs font-bold border-b-2 transition cursor-pointer ${
                   isActive
                     ? 'border-blue-600 text-blue-700 bg-transparent'
                     : 'border-transparent text-slate-500 hover:text-slate-900 hover:border-slate-300'
                 }`}
               >
                 <Icon className={`w-3.5 h-3.5 ${isActive ? 'text-indigo-600' : 'text-slate-400'}`} />
-                <span className="ft-process-tab-label">{tab.label}</span>{tab.id === 'admin' && <NewBadge inline feature="admin-layout-v1" label="Novo painel de cancelamento administrativo" />}
+                <span className="ft-process-tab-label min-w-0 break-words">{tab.label}</span>{tab.id === 'admin' && <NewBadge inline feature="admin-layout-v1" label="Novo painel de cancelamento administrativo" />}
                 {tab.hasAlert && (
                   <span role="img" aria-label={tab.alertTitle} title={tab.alertTitle}
                     className="ft-pending-review-light inline-block h-2.5 w-2.5 shrink-0 rounded-full bg-red-500 animate-pulse" />
