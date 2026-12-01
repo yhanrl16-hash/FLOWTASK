@@ -48,9 +48,11 @@ export function visibleConferenceDocuments(
  documents:readonly AdminConferenceDocumentItem[],
  category:ProcessTask['category'],
 ):AdminConferenceDocumentItem[]{
- return bilateralVisibleDocuments(documents,category).filter(doc=>doc.id!==RETIRED_DISTRATO_CHECKLIST_ID&&
+ const visible=bilateralVisibleDocuments(documents,category).filter(doc=>doc.id!==RETIRED_DISTRATO_CHECKLIST_ID&&
   (category!=='Distrato Bilateral'||doc.id!==INSPECTION_PHOTO_DOCUMENT_ID))
   .map(doc=>doc.id===INSPECTION_PHOTO_DOCUMENT_ID?{...doc,name:INSPECTION_PHOTO_REVIEW_DOCUMENT.name}:doc);
+ if(category!=='Distrato Unilateral')return visible;
+ return visible.sort((a,b)=>(unilateralDocumentPosition.get(a.id)??Infinity)-(unilateralDocumentPosition.get(b.id)??Infinity));
 }
 
 export const ADMIN_AR_DOCUMENT_ID='doc-9';
@@ -59,6 +61,17 @@ export const ADMIN_COST_FORM_DOCUMENT:AdminConferenceDocumentItem={
  id:ADMIN_COST_FORM_DOCUMENT_ID,name:'Formulário de Custas.',checked:false,
  applicableCondition:'Obrigatório quando houver custas informadas em aberto.',
 };
+const newUnilateralDocuments:AdminConferenceDocumentItem[]=[
+ {id:'doc-admin-iptu-calculation',name:'Cálculo de IPTU.',checked:false},
+ {id:'doc-admin-inspection',name:'Vistoria do imóvel.',checked:false},
+ {id:'doc-admin-inspection-sign',name:'Placa de vistoria — conferir frente e verso.',checked:false},
+];
+const unilateralDocumentPosition=new Map([
+ 'doc-2',ADMIN_COST_FORM_DOCUMENT_ID,'doc-3','doc-4','doc-11','doc-admin-iptu-calculation',
+ 'doc-7','doc-8','doc-10','doc-admin-inspection','doc-admin-inspection-sign',
+ INSPECTION_PHOTO_DOCUMENT_ID,'doc-12','doc-5','doc-6','doc-13',
+].map((id,index)=>[id,index]));
+
 type ReviewDocumentSource=Pick<ProcessTask,'adminCancellationData'>&Partial<Pick<ProcessTask,'category'|'distratoData'>>;
 export function adminCostFormApplies(task:ReviewDocumentSource):boolean{
  if(task.category!=='Distrato Unilateral')return false;
@@ -67,12 +80,10 @@ export function adminCostFormApplies(task:ReviewDocumentSource):boolean{
 }
 export function mergeAdminReviewDocuments(documents:AdminConferenceDocumentItem[],task:ReviewDocumentSource):AdminConferenceDocumentItem[]{
  if(task.category!=='Distrato Unilateral')return documents;
- // Keep historical AR records; applicability excludes them from active review.
- if(!adminCostFormApplies(task)||documents.some(doc=>doc.id===ADMIN_COST_FORM_DOCUMENT_ID))return documents;
- const next=documents.slice();
- const capys=next.findIndex(doc=>doc.id==='doc-13');
- next.splice(capys<0?next.length:capys,0,{...ADMIN_COST_FORM_DOCUMENT});
- return next;
+ const expected=adminCostFormApplies(task)?[ADMIN_COST_FORM_DOCUMENT,...newUnilateralDocuments]:newUnilateralDocuments;
+ const existing=new Set(documents.map(doc=>doc.id));
+ const missing=expected.filter(doc=>!existing.has(doc.id));
+ return missing.length?[...documents,...missing.map(doc=>({...doc}))]:documents;
 }
 export const IMPROVEMENT_AUTHORIZATION_DOCUMENT_ID='doc-6';
 export const IMPROVEMENT_APPRAISAL_DOCUMENT_ID='doc-5';
