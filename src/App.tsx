@@ -2373,7 +2373,7 @@ export function App() {
 
         />
       )}
-      <ProcessAssistant tasks={tasks} stages={stages} ready={sharedReady&&sharedStagesReady&&!sharedError&&!sharedStagesError}
+      <ProcessAssistant key={currentUser.id} userName={currentUser.name} tasks={tasks} stages={stages} ready={sharedReady&&sharedStagesReady&&!sharedError&&!sharedStagesError}
         canApprove={canEditProcess(currentUser)&&authorizeProcessAction(currentUser,'decide_approval')}
         canForward={canEditProcess(currentUser)} onOpenTask={setSelectedTask} onBatch={handleAssistantBatch}/>
     </div>
