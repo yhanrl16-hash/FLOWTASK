@@ -43,6 +43,15 @@ import { exportProcessFullPDF } from '../utils/processPdfExport';
 import {exportArchiveReportPdf,type ArchiveReportScope} from '../utils/archiveReport';
 import {exportAllProcessesSpreadsheet, normalizeAdminExportHeaders} from '../utils/processSpreadsheet';
 
+const APPROVAL_WHATSAPP_KEY = 'flowtask_approval_whatsapp_number_v1';
+function loadApprovalWhatsAppNumber() {
+  try {
+    const number=localStorage.getItem(APPROVAL_WHATSAPP_KEY)||'';
+    return /^[1-9]\d{9,14}$/.test(number)?number:'';
+  }
+  catch { return ''; }
+}
+
 const EXPORT_HEADER_ORDER_KEY = 'flowtask_process_export_header_order_v1';
 function loadExportHeaderOrder() {
  try {
@@ -166,6 +175,29 @@ export const ProcessListView: React.FC<ProcessListViewProps> = ({
   const [bulkApprovalBusy,setBulkApprovalBusy]=useState(false);
   const [bulkApprovalResult,setBulkApprovalResult]=useState('');
   const [archiveReportStatus,setArchiveReportStatus]=useState('');
+  const [approvalWhatsAppSettingsOpen,setApprovalWhatsAppSettingsOpen]=useState(false);
+  const [approvalWhatsAppNumber,setApprovalWhatsAppNumber]=useState(loadApprovalWhatsAppNumber);
+  const [approvalWhatsAppDraft,setApprovalWhatsAppDraft]=useState(approvalWhatsAppNumber);
+  const [approvalWhatsAppStatus,setApprovalWhatsAppStatus]=useState('');
+  const saveApprovalWhatsAppNumber=()=>{
+    const draft=approvalWhatsAppDraft.trim();
+    const digits=draft.replace(/\D/g,'');
+    const localNumber=!draft.startsWith('+')&&(digits.length===10||digits.length===11);
+    const number=localNumber?'55'+digits:digits;
+    if(draft&&(!/^\+?[\d()\s-]+$/.test(draft)||!/^[1-9]\d{9,14}$/.test(number))){
+      setApprovalWhatsAppStatus('Informe o número com código do país e DDD.');
+      return;
+    }
+    setApprovalWhatsAppNumber(number);
+    setApprovalWhatsAppDraft(number?'+'+number:'');
+    try {
+      localStorage.setItem(APPROVAL_WHATSAPP_KEY,number);
+      setApprovalWhatsAppStatus(number?'Número salvo neste navegador.':'Número removido.');
+    } catch {
+      setApprovalWhatsAppStatus('A configuração vale somente para esta sessão.');
+    }
+  };
+
   const [approvalSummaryOpen,setApprovalSummaryOpen]=useState(false);
   const [duplicateReviewOpen,setDuplicateReviewOpen]=useState(false);
   const [approvalSummaryText,setApprovalSummaryText]=useState('');
@@ -353,6 +385,16 @@ export const ProcessListView: React.FC<ProcessListViewProps> = ({
   const summarySelected=enableArchiveSummary?filterArchiveSummaryProcesses(visibleSelection,stages):enableApprovalSummary?visibleSelection.filter(approvalSummaryEligible):visibleSelection;
   const generateTextSummary=(rows:ProcessTask[])=>enableArchiveSummary
     ?generateArchiveProcessesSummary(rows,stages):generateApprovalProcessesSummary(rows,stages,now);
+  const openApprovalWhatsApp=()=>{
+    if(!approvalWhatsAppNumber){
+      setApprovalWhatsAppSettingsOpen(true);
+      setApprovalWhatsAppStatus('Cadastre o número de destino.');
+      return;
+    }
+    const message=(approvalSummaryOpen?approvalSummaryText:generateTextSummary(summarySelected.length?summarySelected:summaryAll)).trim();
+    if(!message)return;
+    window.open(`https://wa.me/${approvalWhatsAppNumber}?text=${encodeURIComponent(message)}`,'_blank','noopener,noreferrer');
+  };
   // Atualiza uma prévia que ficou aberta quando o processo teve sua pendência
   // concluída em outra janela/sessão. Não altera a lista principal de Aprovação.
   const approvalSummaryMembers=JSON.stringify(summaryAll.map(task=>task.id));
@@ -453,6 +495,16 @@ export const ProcessListView: React.FC<ProcessListViewProps> = ({
             <p className="text-xs text-slate-200">{summarySelected.length} processo(s) selecionado(s) para o resumo. Marque os processos na tabela ou no Kanban; a seleção respeita os filtros atuais.{enableArchiveSummary?' Somente processos encaminhados ao Arquivo, arquivados ou na etapa do Arquivo são incluídos; processos apenas finalizados não são tratados como encaminhados.':''}</p>
           </div>
           <div className="flex flex-wrap items-center gap-2">
+            {enableApprovalSummary&&<>
+              <button type="button" onClick={openApprovalWhatsApp}
+                disabled={approvalSummaryOpen?!approvalSummaryText.trim():!summaryAll.length}
+                className="rounded-lg bg-emerald-700 px-3 py-2 text-xs font-bold text-white disabled:opacity-50">Abrir resumo no WhatsApp</button>
+              <button type="button" aria-expanded={approvalWhatsAppSettingsOpen} aria-controls="ft-approval-whatsapp-settings"
+                onClick={()=>setApprovalWhatsAppSettingsOpen(value=>!value)}
+                className="inline-flex items-center gap-2 rounded-lg border border-slate-400 px-3 py-2 text-xs font-bold text-white">
+                <Settings2 className="h-4 w-4" aria-hidden="true"/> Configurações da aba
+              </button>
+            </>}
             <button type="button" disabled={!summaryVisible.length} onClick={()=>setSelectedIds(old=>Array.from(new Set([...old,...summaryVisible.map(task=>task.id)])))}
               className="rounded-lg border border-cyan-200 px-3 py-2 text-xs font-bold text-white hover:bg-slate-800 disabled:opacity-50">Selecionar todos visíveis</button>
             <button type="button" disabled={!selectedIds.length} onClick={()=>setSelectedIds([])}
@@ -467,6 +519,17 @@ export const ProcessListView: React.FC<ProcessListViewProps> = ({
             }} className="rounded-lg bg-cyan-400 px-4 py-2 text-sm font-bold text-slate-950 hover:bg-cyan-300 disabled:opacity-50">Gerar resumo dos selecionados</button>
           </div>
         </div>
+        {enableApprovalSummary&&approvalWhatsAppSettingsOpen&&<div id="ft-approval-whatsapp-settings" className="space-y-2 rounded-lg border border-slate-400 p-3">
+          <label htmlFor="ft-approval-whatsapp-number" className="block text-xs font-bold">Número de destino no WhatsApp</label>
+          <div className="flex flex-wrap gap-2">
+            <input id="ft-approval-whatsapp-number" type="tel" autoComplete="off" value={approvalWhatsAppDraft}
+              placeholder="+55 DDD número" onChange={event=>setApprovalWhatsAppDraft(event.target.value)}
+              className="rounded-lg border border-slate-400 bg-white px-3 py-2 text-sm text-slate-950"/>
+            <button type="button" onClick={saveApprovalWhatsAppNumber}
+              className="rounded-lg bg-cyan-400 px-3 py-2 text-xs font-bold text-slate-950">Salvar número</button>
+          </div>
+          {approvalWhatsAppStatus&&<p role="status" className="text-xs">{approvalWhatsAppStatus}</p>}
+        </div>}
         {approvalSummaryOpen&&<div className="space-y-2">
           <label htmlFor={enableArchiveSummary?'ft-archive-summary-text':'ft-approval-summary-text'} className="block text-xs font-semibold text-white">Texto dos processos ainda sem data e hora de encaminhamento — edite antes de copiar, se necessário. A edição não altera os processos.</label>
           <textarea id={enableArchiveSummary?'ft-archive-summary-text':'ft-approval-summary-text'} aria-label={enableArchiveSummary?'Resumo textual de processos encaminhados para o arquivo':'Resumo textual dos processos sem data e hora de encaminhamento para aprovação'} value={approvalSummaryText} onChange={e=>setApprovalSummaryText(e.target.value)}
