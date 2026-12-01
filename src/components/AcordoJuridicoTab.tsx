@@ -246,44 +246,80 @@ export const AcordoJuridicoTab: React.FC<AcordoJuridicoTabProps> = ({
     const last=new Date(Date.UTC(target.getUTCFullYear(),target.getUTCMonth()+1,0)).getUTCDate();
     return target.toISOString().slice(0,7)+'-'+String(Math.min(day,last)).padStart(2,'0');
   };
-  const scheduleEditor=(label:string,manual:boolean,setManual:(value:boolean)=>void,rows:typeof applicantRows,setRows:(value:typeof applicantRows)=>void,auto:typeof applicantAuto,diff:number,beneficiaryType:'Requerente'|'Advogado')=>{
-    const total=beneficiaryType==='Requerente'?netAmountToReceive:lawyerFeesAmount;
+  // A tabela de cada beneficiário é a única interface de edição do cronograma.
+  const scheduleControls=(beneficiaryType:'Requerente'|'Advogado')=>{
+    const client=beneficiaryType==='Requerente';
+    const label=client?'Cliente':'Advogado';
+    const manual=client?manualApplicant:manualLawyer;
+    const setManual=client?setManualApplicant:setManualLawyer;
+    const setRows=client?setApplicantRows:setLawyerRows;
+    const auto=client?applicantAuto:lawyerAuto;
+    const rows=client?applicantCalc.schedule:lawyerCalc.schedule;
+    const total=client?netAmountToReceive:lawyerFeesAmount;
+    const diff=client?applicantDiff:lawyerDiff;
+    const setCount=client?setInstallmentsCount:setLawyerInstallmentsCount;
+    const setDate=client?setFirstDueDate:setLawyerFirstDueDate;
+    const max=client?120:60;
+    const error=(message:string)=>setScheduleErrors(old=>({...old,[label]:message}));
+    const commitRows=(next:typeof applicantRows)=>{
+      setRows(next);setManual(true);setCount(next.length);setDate(next[0]?.dueDate||'');error('');
+    };
     const distribute=(next:typeof applicantRows)=>{
       try{
         const fixed:Record<number,number>={};
         next.forEach((row,i)=>{if(row.isFixed)fixed[i+1]=cents(row.amount);});
         const result=simulateInstallmentMaintenance(total,next.length,fixed);
-        setRows(next.map((row,i)=>({...row,number:i+1,amount:result.rows[i].amountCents/100,isFixed:result.rows[i].isFixed})));
-        setScheduleErrors(old=>({...old,[label]:''}));
+        commitRows(next.map((row,i)=>({...row,number:i+1,amount:result.rows[i].amountCents/100,isFixed:result.rows[i].isFixed})));
         return true;
-      }catch(error){setScheduleErrors(old=>({...old,[label]:error instanceof Error?error.message:'Confira os valores das parcelas.'}));return false;}
+      }catch(e){error(e instanceof Error?e.message:'Confira os valores das parcelas.');return false;}
     };
-    return <div className="min-w-0 space-y-2 rounded-lg border p-3" aria-label={'Parcelas — '+label}>
-      <label className="flex gap-2 text-sm font-semibold"><input type="checkbox" disabled={!canEdit} checked={manual} onChange={e=>{if(e.target.checked&&!rows.length)setRows(auto.schedule);setManual(e.target.checked);setScheduleErrors(old=>({...old,[label]:''}));}}/>{beneficiaryType==='Requerente'?'Titular':label} — valores e vencimentos manuais</label>
-      {manual&&<>
-        <p className="text-xs">Ao informar um vencimento, as parcelas seguintes assumem o mesmo dia nos meses subsequentes. Edite e confirme com Enter ou ao sair do campo. O valor ficará fixado e o saldo será redistribuído entre as parcelas livres, com ajuste de centavos na última parcela livre.</p>
-        <button type="button" disabled={!canEdit||!rows.length} onClick={()=>distribute(rows.map(r=>({...r,isFixed:false})))}>Recalcular todas</button>
-        {rows.map((row,i)=><div key={i} className="grid min-w-0 grid-cols-[minmax(2rem,auto)_minmax(0,1fr)_minmax(0,1fr)] items-center gap-x-2 gap-y-1 rounded-md border border-slate-500/30 px-2 py-1.5 text-xs">
-          <span className="font-semibold" title={row.isFixed?'Parcela fixada':undefined}>{i+1}ª{row.isFixed&&<span className="block text-[10px]">Fixada</span>}</span>
-          <input className="w-full min-w-0 rounded border px-1.5 py-1 text-xs" aria-label={label+' vencimento '+(i+1)} type="date" disabled={!canEdit} value={row.dueDate} onChange={e=>{const date=e.target.value;setRows(rows.map((r,j)=>j===i?{...r,dueDate:date}:j>i&&date?{...r,dueDate:monthlyDueDate(date,j-i)}:r));}}/>
-          <CurrencyInput className="w-full min-w-0 rounded border py-1 pr-1 text-xs tabular-nums" key={row.amount} aria-label={label+' valor '+(i+1)} type="number" min="0" step="0.01" disabled={!canEdit} defaultValue={row.amount} onKeyDown={e=>{if(e.key==='Enter'){e.preventDefault();e.currentTarget.blur();}}} onBlur={e=>{
-            const raw=e.currentTarget.value;const value=Number(raw);
-            if(!raw.trim()||!Number.isFinite(value)||value<0){e.currentTarget.value=String(row.amount);setScheduleErrors(old=>({...old,[label]:'Informe um valor válido.'}));return;}
-            if(cents(value)===cents(row.amount))return;
-            if(!distribute(rows.map((r,j)=>i===j?{...r,amount:value,isFixed:true}:r)))e.currentTarget.value=String(row.amount);
-          }}/>
-          <div className="col-start-2 col-span-2 flex flex-wrap justify-end gap-x-3 text-[11px]">
-            {row.isFixed&&<button type="button" disabled={!canEdit} onClick={()=>distribute(rows.map((r,j)=>i===j?{...r,isFixed:false}:r))}>Liberar</button>}
-            <button type="button" disabled={!canEdit||rows.length<=1} onClick={()=>distribute(rows.filter((_,j)=>i!==j))}>Remover</button>
-          </div>
-        </div>)}
-        <button type="button" disabled={!canEdit||rows.length>=1000} onClick={()=>distribute([...rows,{number:rows.length+1,amount:0,dueDate:(()=>{for(let i=rows.length-1;i>=0;i--)if(rows[i].dueDate)return monthlyDueDate(rows[i].dueDate,rows.length-i);return '';})(),beneficiaryType,isFixed:false}])}>+ Adicionar parcela</button>
-      </>}
-      {manual&&scheduleErrors[label]&&<p role="alert" className="text-amber-700">{scheduleErrors[label]}</p>}
-      <p className="text-xs">Total distribuído: {formatBRL((cents(total)-diff)/100)} · Diferença: {formatBRL(diff/100)}</p>
-      {diff!==0&&<p role="alert" className="text-amber-700">Divergência entre valor declarado e parcelas: {formatBRL(diff/100)}. Confira os valores ou utilize Recalcular todas.</p>}
+    const changeDate=(index:number,date:string)=>{
+      if(!canEdit)return;
+      commitRows(rows.map((row,i)=>i===index?{...row,dueDate:date}:i>index&&date?{...row,dueDate:monthlyDueDate(date,i-index)}:row));
+    };
+    const changeCount=(count:number)=>{
+      if(!canEdit)return;
+      if(!manual||!rows.length){setCount(count);if(manual)setManual(false);return;}
+      if(count<1||count>Math.max(max,rows.length))return;
+      const next=rows.slice(0,count);
+      while(next.length<count){
+        let dueDate='';
+        for(let i=next.length-1;i>=0;i--)if(next[i].dueDate){dueDate=monthlyDueDate(next[i].dueDate,next.length-i);break;}
+        next.push({number:next.length+1,amount:0,dueDate,beneficiaryType,isFixed:false});
+      }
+      if(next.length<rows.length&&rows.slice(count).some(row=>row.isFixed)&&!window.confirm('A redução removerá parcelas fixadas. Confirma?'))return;
+      distribute(next);
+    };
+    const changeFirstDate=(date:string)=>{
+      if(!canEdit)return;
+      if(!manual||!rows.length){setDate(date);if(manual)setManual(false);return;}
+      changeDate(0,date);
+    };
+    const toolbar=<div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs">
+      <label className="flex items-center gap-1 font-semibold"><input type="checkbox" disabled={!canEdit} checked={manual} onChange={e=>{
+        if(e.target.checked){if(auto.schedule.length)commitRows(rows.length?rows:auto.schedule);else{error('Informe quantidade e primeiro vencimento para gerar as parcelas.');}}
+        else{setCount(rows.length|| (client?installmentsCount:lawyerInstallmentsCount));setDate(rows[0]?.dueDate||(client?firstDueDate:lawyerFirstDueDate));setManual(false);error('');}
+      }}/> Valores e vencimentos manuais</label>
+      <button type="button" disabled={!canEdit||!manual||!rows.length} className="rounded border border-slate-300 px-2 py-1 disabled:opacity-50" onClick={()=>distribute(rows.map(row=>({...row,isFixed:false})))}>Recalcular todas</button>
+      <button type="button" disabled={!canEdit||!manual||!rows.length||rows.length>=Math.max(max,rows.length)} className="rounded border border-slate-300 px-2 py-1 disabled:opacity-50" onClick={()=>changeCount(rows.length+1)}>+ Adicionar parcela</button>
+      <span>Total distribuído: {formatBRL((cents(total)-diff)/100)} · Diferença: {formatBRL(diff/100)}</span>
+      {scheduleErrors[label]&&<p role="alert" className="w-full text-amber-700">{scheduleErrors[label]}</p>}
+      {diff!==0&&<p role="alert" className="w-full text-amber-700">Confira a distribuição das parcelas: {formatBRL(diff/100)}.</p>}
     </div>;
+    const dateCell=(row:typeof applicantRows[number],i:number)=>manual?<input type="date" className="w-full min-w-0 rounded border border-slate-300 px-1 py-1 text-xs" aria-label={label+' vencimento '+(i+1)} disabled={!canEdit} value={row.dueDate} onChange={e=>changeDate(i,e.target.value)}/>:row.dueDate?new Date(row.dueDate+'T00:00:00').toLocaleDateString('pt-BR'):'—';
+    const amountCell=(row:typeof applicantRows[number],i:number)=>manual?<CurrencyInput key={row.amount} className="w-full min-w-0 rounded border border-slate-300 py-1 pr-1 text-xs" aria-label={label+' valor '+(i+1)} min="0" disabled={!canEdit} value={row.amount} onKeyDown={e=>{if(e.key==='Enter'){e.preventDefault();e.currentTarget.blur();}}} onBlur={e=>{
+      const raw=e.currentTarget.value;const value=Number(raw);
+      if(!raw.trim()||!Number.isFinite(value)||value<0){error('Informe um valor válido.');return;}
+      if(cents(value)!==cents(row.amount))distribute(rows.map((r,j)=>j===i?{...r,amount:value,isFixed:true}:r));
+    }}/>:formatBRL(row.amount);
+    const actions=(row:typeof applicantRows[number],i:number)=>manual?<div className="mt-1 flex flex-wrap items-center gap-2 text-[10px]">
+      {row.isFixed&&<><span className="font-semibold">Fixada</span><button type="button" disabled={!canEdit} onClick={()=>distribute(rows.map((r,j)=>j===i?{...r,isFixed:false}:r))}>Liberar</button></>}
+      <button type="button" disabled={!canEdit||rows.length<=1} onClick={()=>distribute(rows.filter((_,j)=>i!==j))}>Remover</button>
+    </div>:null;
+    return {manual,rows,toolbar,dateCell,amountCell,actions,changeCount,changeFirstDate};
   };
+  const applicantEditor=scheduleControls('Requerente');
+  const lawyerEditor=scheduleControls('Advogado');
   const handleSave = () => {
     if (!onUpdateAgreement||!canEdit) return;
     if(applicantDiff!==0||lawyerDiff!==0){window.alert('A soma das parcelas deve corresponder ao valor de cada beneficiário. Confira a distribuição antes de salvar.');return;}
@@ -334,14 +370,14 @@ export const AcordoJuridicoTab: React.FC<AcordoJuridicoTabProps> = ({
       installmentsCount:applicantCalc.schedule.length,
       installmentAmount: applicantCalc.baseInstallmentAmount,
       lastInstallmentAmount: applicantCalc.lastInstallmentAmount,
-      firstDueDate,
+      firstDueDate:applicantCalc.schedule[0]?.dueDate||firstDueDate,
       applicantInstallments: applicantCalc.schedule,
       hasLawyerFeesOutsideAgreement: hasLawyerFees&&!includedFees,
       lawyerFeesAmount: hasLawyerFees ? lawyerFeesAmount : 0,
       lawyerInstallmentsCount: hasLawyerFees ? lawyerCalc.schedule.length : 0,
       lawyerInstallmentAmount: lawyerCalc.baseInstallmentAmount,
       lawyerLastInstallmentAmount: lawyerCalc.lastInstallmentAmount,
-      lawyerFirstDueDate: hasLawyerFees ? lawyerFirstDueDate : undefined,
+      lawyerFirstDueDate: hasLawyerFees ? (lawyerCalc.schedule[0]?.dueDate||lawyerFirstDueDate) : undefined,
       lawyerInstallments: hasLawyerFees?lawyerCalc.schedule:[],
       hasConstruction,
       hasIptuPayment,
@@ -454,7 +490,7 @@ export const AcordoJuridicoTab: React.FC<AcordoJuridicoTabProps> = ({
             Parcela do Requerente
           </span>
           <div className="text-2xl font-bold text-indigo-700">
-            {installmentsCount}x de {formatBRL(applicantCalc.baseInstallmentAmount)}
+            {applicantCalc.schedule.length}x de {formatBRL(applicantCalc.baseInstallmentAmount)}
           </div>
           <span className="text-[11px] text-indigo-800 font-medium">
             Última parcela:{' '}
@@ -626,10 +662,6 @@ export const AcordoJuridicoTab: React.FC<AcordoJuridicoTabProps> = ({
         <p>Valor destinado ao advogado: <strong>{formatBRL(allocatedLawyerCents/100)}</strong></p>
         <p>Total a pagar aos beneficiários: <strong>{formatBRL(globalPayableCents/100)}</strong></p>
         {includedFees&&allocatedLawyerCents>distributableCents&&<p role="alert">O valor do advogado supera o saldo disponível do acordo.</p>}
-        <div className="grid items-start gap-3" style={{gridTemplateColumns:'repeat(auto-fit, minmax(min(100%, 24rem), 1fr))'}}>
-          {netAmountToReceive>0&&scheduleEditor('Cliente',manualApplicant,setManualApplicant,applicantRows,setApplicantRows,applicantAuto,applicantDiff,'Requerente')}
-          {hasLawyerFees&&lawyerFeesAmount>0&&scheduleEditor('Advogado',manualLawyer,setManualLawyer,lawyerRows,setLawyerRows,lawyerAuto,lawyerDiff,'Advogado')}
-        </div>
         <p>Saldo global não distribuído nas parcelas: <strong>{formatBRL((globalPayableCents-sumRows(applicantCalc.schedule)-sumRows(lawyerCalc.schedule))/100)}</strong></p>
       </div>
       {/* Parcelamento do Requerente & Simulação */}
@@ -678,8 +710,9 @@ export const AcordoJuridicoTab: React.FC<AcordoJuridicoTabProps> = ({
               type="number"
               min="1"
               max="120"
-              value={installmentsCount}
-              onChange={(e) => setInstallmentsCount(parseInt(e.target.value) || 1)}
+              disabled={!canEdit}
+              value={manualApplicant&&applicantRows.length?applicantRows.length:installmentsCount}
+              onChange={(e) => applicantEditor.changeCount(Math.max(1,Math.min(120,parseInt(e.target.value)||1)))}
               className="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg focus:ring-2 focus:ring-emerald-500 focus:outline-hidden font-semibold"
             />
           </div>
@@ -690,13 +723,15 @@ export const AcordoJuridicoTab: React.FC<AcordoJuridicoTabProps> = ({
             </label>
             <input
               type="date"
-              value={firstDueDate}
-              onChange={(e) => setFirstDueDate(e.target.value)}
+              disabled={!canEdit}
+              value={manualApplicant&&applicantRows.length?applicantRows[0].dueDate:firstDueDate}
+              onChange={(e) => applicantEditor.changeFirstDate(e.target.value)}
               className="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg focus:ring-2 focus:ring-emerald-500 focus:outline-hidden"
             />
           </div>
         </div>
 
+        {netAmountToReceive>0&&applicantEditor.toolbar}
         {/* Tabela de Simulação das Parcelas do Requerente */}
         <div className="mt-4">
           <div className="flex items-center justify-between mb-2">
@@ -742,10 +777,10 @@ export const AcordoJuridicoTab: React.FC<AcordoJuridicoTabProps> = ({
                         Parcela {inst.number} de {applicantCalc.schedule.length}
                       </td>
                       <td className="py-2 px-3 text-slate-800 font-medium">
-                        {new Date(inst.dueDate + 'T00:00:00').toLocaleDateString('pt-BR')}
+                        {applicantEditor.dateCell(inst,idx)}
                       </td>
                       <td className="py-2 px-3 text-emerald-700 font-bold">
-                        {formatBRL(inst.amount)}
+                        {applicantEditor.amountCell(inst,idx)}
                       </td>
                       <td className="py-2 px-3 text-slate-600">Requerente (Titular)</td>
                       <td className="py-2 px-3">
@@ -762,6 +797,7 @@ export const AcordoJuridicoTab: React.FC<AcordoJuridicoTabProps> = ({
                         ) : (
                           <span className="text-[10px] text-slate-400">Regular mensal</span>
                         )}
+                        {applicantEditor.actions(inst,idx)}
                       </td>
                     </tr>
                   );
@@ -835,8 +871,9 @@ export const AcordoJuridicoTab: React.FC<AcordoJuridicoTabProps> = ({
                   type="number"
                   min="1"
                   max="60"
-                  value={lawyerInstallmentsCount}
-                  onChange={(e) => setLawyerInstallmentsCount(parseInt(e.target.value) || 1)}
+                  disabled={!canEdit}
+                  value={manualLawyer&&lawyerRows.length?lawyerRows.length:lawyerInstallmentsCount}
+                  onChange={(e) => lawyerEditor.changeCount(Math.max(1,Math.min(60,parseInt(e.target.value)||1)))}
                   className="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg focus:ring-2 focus:ring-indigo-500 focus:outline-hidden font-semibold"
                 />
               </div>
@@ -847,13 +884,15 @@ export const AcordoJuridicoTab: React.FC<AcordoJuridicoTabProps> = ({
                 </label>
                 <input
                   type="date"
-                  value={lawyerFirstDueDate}
-                  onChange={(e) => setLawyerFirstDueDate(e.target.value)}
+                  disabled={!canEdit}
+                  value={manualLawyer&&lawyerRows.length?lawyerRows[0].dueDate:lawyerFirstDueDate}
+                  onChange={(e) => lawyerEditor.changeFirstDate(e.target.value)}
                   className="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg focus:ring-2 focus:ring-indigo-500 focus:outline-hidden"
                 />
               </div>
             </div>
 
+            {lawyerFeesAmount>0&&lawyerEditor.toolbar}
             {/* Simulação Advogado */}
             {lawyerCalc.schedule.length > 0 && (
               <div className="mt-4">
@@ -887,10 +926,10 @@ export const AcordoJuridicoTab: React.FC<AcordoJuridicoTabProps> = ({
                               {inst.number}ª Parcela
                             </td>
                             <td className="py-2 px-3 text-slate-700">
-                              {new Date(inst.dueDate + 'T00:00:00').toLocaleDateString('pt-BR')}
+                              {lawyerEditor.dateCell(inst,idx)}
                             </td>
                             <td className="py-2 px-3 font-bold text-indigo-700">
-                              {formatBRL(inst.amount)}
+                              {lawyerEditor.amountCell(inst,idx)}
                             </td>
                             <td className="py-2 px-3 text-slate-600">Patrono / Advogado</td>
                             <td className="py-2 px-3">
@@ -901,6 +940,7 @@ export const AcordoJuridicoTab: React.FC<AcordoJuridicoTabProps> = ({
                               ) : (
                                 <span className="text-[10px] text-slate-400">Pendente</span>
                               )}
+                              {lawyerEditor.actions(inst,idx)}
                             </td>
                           </tr>
                         );
@@ -1351,14 +1391,14 @@ export const AcordoJuridicoTab: React.FC<AcordoJuridicoTabProps> = ({
             installmentsCount:applicantCalc.schedule.length,
             installmentAmount: applicantCalc.baseInstallmentAmount,
             lastInstallmentAmount: applicantCalc.lastInstallmentAmount,
-            firstDueDate,
+            firstDueDate:applicantCalc.schedule[0]?.dueDate||firstDueDate,
             applicantInstallments: applicantCalc.schedule,
             hasLawyerFeesOutsideAgreement: hasLawyerFees&&!includedFees,
             lawyerFeesAmount: hasLawyerFees ? lawyerFeesAmount : 0,
             lawyerInstallmentsCount: hasLawyerFees ? lawyerCalc.schedule.length : 0,
             lawyerInstallmentAmount: lawyerCalc.baseInstallmentAmount,
             lawyerLastInstallmentAmount: lawyerCalc.lastInstallmentAmount,
-            lawyerFirstDueDate: hasLawyerFees ? lawyerFirstDueDate : undefined,
+            lawyerFirstDueDate: hasLawyerFees ? (lawyerCalc.schedule[0]?.dueDate||lawyerFirstDueDate) : undefined,
             lawyerInstallments: hasLawyerFees?lawyerCalc.schedule:[],
             hasConstruction,
             hasIptuPayment,
