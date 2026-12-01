@@ -1,3 +1,4 @@
+import {CAPYS_RESPONSIBLE_PENDING_ID,isCollectionStatus52Pending} from '../utils/collectionStatus52';
 import {approvalTimeComments} from '../utils/approvalTimeComment';
 import {buildApprovalDecision} from '../utils/processApprovalDecision';
 import {effectiveApprovalTime,validateEffectiveApprovalTime} from '../utils/approvalEffectiveTime';
@@ -649,6 +650,13 @@ export const ProcessDetailModal: React.FC<ProcessDetailModalProps> = ({
     }
     const pending=pendingsWithSavedReview(task).find(item=>item.id===pendingId);
     if(!pending){window.alert('Pendência não encontrada. Atualize o processo.');return;}
+    let confirmationNote:string|undefined;
+    if(status==='concluida'&&pendingId===CAPYS_RESPONSIBLE_PENDING_ID){
+      const recipient=window.prompt('Confirme que o comentário foi efetivamente inserido no CAPYS. Informe o nome da pessoa à qual foi direcionado:');
+      if(!recipient?.trim())return;
+      confirmationNote='Comentário no CAPYS confirmado; destinatário: '+recipient.trim();
+    }
+    if(status==='concluida'&&isCollectionStatus52Pending(pending)&&!window.confirm('Confirma que o status de cobrança Cód. 52 — SPE CANCELADA UNILATERAL foi efetivamente incluído?'))return;
     const conference=task.adminCancellationData?.conferenceData;
     let nextConference=conference;
     if(status==='concluida'&&pendingId.startsWith('review-pending:')){
@@ -657,7 +665,7 @@ export const ProcessDetailModal: React.FC<ProcessDetailModalProps> = ({
       catch(error){window.alert(error instanceof Error?error.message:'Falha ao identificar a pendência da revisão.');return;}
     }
     const updatedPendings = pendingsWithSavedReview(task).map(p=>p.id===pendingId
-      ?{...p,status,completedAt:status==='concluida'?new Date().toISOString():undefined}
+      ?{...p,status,completedAt:status==='concluida'?new Date().toISOString():undefined,...(confirmationNote?{notes:confirmationNote}:{})}
       :p);
     const updatedTask: ProcessTask = {
       ...task,
