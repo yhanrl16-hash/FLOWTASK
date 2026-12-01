@@ -1,4 +1,6 @@
 import {FlowtaskLoading} from './FlowtaskLoading';
+import {useSeasonalAppearance} from './SeasonalAppearance';
+import {activeSeason, seasonalWallpaperUrl} from '../utils/seasonalThemes';
 import {loadLayoutColors} from './LayoutThemeSettings';
 import { HoloGlobe } from './holograms/HoloGlobe';
 import { HoloProcesses } from './holograms/HoloProcesses';
@@ -29,10 +31,26 @@ const Context=createContext<{profile:AccountProfile;users:AccountProfile[];depar
 export const useAccess=()=>{const context=useContext(Context);if(!context)throw Error('Sessão autenticada necessária.');return context;};
 export function AccessGate({children}:{children:React.ReactNode}){
  const [visualTheme,setVisualTheme]=useState(loadLayoutColors);
- const themeStyle={'--ft-wallpaper':visualTheme.wallpaper?`url("${visualTheme.wallpaper}")`:undefined,'--ft-card-opacity':(visualTheme.cardOpacity??55)/100,'--ft-primary':visualTheme.primary,'--ft-accent':visualTheme.accent,'--ft-sidebar':visualTheme.sidebar} as React.CSSProperties;
  useEffect(()=>{const refresh=()=>setVisualTheme(loadLayoutColors());window.addEventListener('storage',refresh);return()=>window.removeEventListener('storage',refresh);},[]);
  const [profile,setProfile]=useState<AccountProfile|null>(null);const [departments,setDepartments]=useState<Department[]>([]);const [users,setUsers]=useState<AccountProfile[]>([]);const [waiting,setWaiting]=useState(true);const [error,setError]=useState('');const [message,setMessage]=useState('');const [version,setVersion]=useState(0);const [busy,setBusy]=useState(false);
  const [policyCheck,setPolicyCheck]=useState<{uid:string;status:'loading'|'accepted'|'pending'|'error';error?:string}>({uid:'',status:'loading'});
+ const uid = auth.currentUser?.uid;
+ const seasonalAppearance = useSeasonalAppearance(uid, policyCheck.status !== 'accepted');
+ const [wallpaperClock, setWallpaperClock] = useState(() => new Date());
+ useEffect(() => {
+  if (policyCheck.status === 'accepted') return;
+  const interval = window.setInterval(() => setWallpaperClock(new Date()), 15000);
+  return () => window.clearInterval(interval);
+ }, [policyCheck.status]);
+ const season = seasonalAppearance.hidden ? undefined : activeSeason(wallpaperClock, seasonalAppearance.settings);
+ const wallpaper = seasonalWallpaperUrl(season, import.meta.env.BASE_URL) ?? visualTheme.wallpaper;
+ const themeStyle = {
+  '--ft-wallpaper': wallpaper ? `url("${wallpaper}")` : undefined,
+  '--ft-card-opacity': (visualTheme.cardOpacity ?? 55) / 100,
+  '--ft-primary': visualTheme.primary,
+  '--ft-accent': visualTheme.accent,
+  '--ft-sidebar': visualTheme.sidebar,
+ } as React.CSSProperties;
  const [policyBusy,setPolicyBusy]=useState(false);
  const [mustChangePassword,setMustChangePassword]=useState(false);
  const [showLoginPolicies,setShowLoginPolicies]=useState(false);
@@ -91,7 +109,7 @@ export function AccessGate({children}:{children:React.ReactNode}){
   }finally{setPolicyBusy(false);}
  };
  const action=async(fn:()=>Promise<unknown>)=>{setBusy(true);setError('');setMessage('');try{await fn();}catch(e){setError(e instanceof Error?e.message:'Não foi possível concluir.');}finally{setBusy(false);}};
- if(waiting)return <main role="status" aria-live="polite" aria-label="Validando acesso ao FLOWTASK" style={themeStyle} className="ft-auth-scene flex min-h-screen items-center justify-center overflow-hidden px-5 text-white">
+ if(waiting)return <main role="status" aria-live="polite" aria-label="Validando acesso ao FLOWTASK" data-season={season} style={themeStyle} className="ft-auth-scene flex min-h-screen items-center justify-center overflow-hidden px-5 text-white">
   <section className="ft-auth-loading-card w-full max-w-sm rounded-3xl border border-white/15 bg-white/10 px-6 py-5 text-center shadow-2xl backdrop-blur-sm">
     <FlowtaskLoading />
     <p className="text-xs font-semibold text-indigo-200">v{APP_VERSION}</p>
@@ -106,7 +124,7 @@ export function AccessGate({children}:{children:React.ReactNode}){
   }} onLogout={exitAccount}/>;
  if(canAccess(profile,Boolean(auth.currentUser?.emailVerified&&auth.currentUser?.email?.toLowerCase()===profile?.email),departments)&&!error){
   const policyStatus=policyCheck.uid===profile!.id?policyCheck.status:'loading';
-  if(policyStatus==='loading')return <main role="status" aria-live="polite" aria-label="Validando acesso ao FLOWTASK" style={themeStyle} className="ft-auth-scene flex min-h-screen items-center justify-center overflow-hidden px-5 text-white">
+  if(policyStatus==='loading')return <main role="status" aria-live="polite" aria-label="Validando acesso ao FLOWTASK" data-season={season} style={themeStyle} className="ft-auth-scene flex min-h-screen items-center justify-center overflow-hidden px-5 text-white">
    <section className="ft-auth-loading-card w-full max-w-sm rounded-3xl border border-white/15 bg-white/10 px-6 py-5 text-center shadow-2xl backdrop-blur-sm">
     <FlowtaskLoading />
     <p className="text-xs font-semibold text-indigo-200">v{APP_VERSION}</p>
@@ -114,7 +132,7 @@ export function AccessGate({children}:{children:React.ReactNode}){
     <p className="mt-1 text-xs text-slate-300">Verificando autenticação, permissões e aceite das políticas.</p>
    </section>
   </main>;
-  if(policyStatus==='error')return <main role="alert" style={themeStyle} className="ft-auth-scene flex min-h-screen flex-col items-center justify-center gap-4 p-6 text-center text-white">
+  if(policyStatus==='error')return <main role="alert" data-season={season} style={themeStyle} className="ft-auth-scene flex min-h-screen flex-col items-center justify-center gap-4 p-6 text-center text-white">
    <h2 className="text-lg font-bold">Não foi possível concluir a validação do acesso</h2>
    <p className="max-w-md rounded-lg border border-red-400/40 bg-red-950/40 p-3 text-sm text-red-100">{policyCheck.error || 'Não foi possível verificar as políticas. Tente novamente.'}</p>
    <p className="max-w-md text-xs text-slate-300">O acesso permanece bloqueado até a verificação segura das políticas.</p>
@@ -130,7 +148,7 @@ export function AccessGate({children}:{children:React.ReactNode}){
        onRetry={()=>{setPolicyActionError('');setVersion(v=>v+1);setPolicyRetry(v=>v+1);}}
        error={policyActionError} />;
  }
- return <main style={themeStyle} className="ft-auth-scene relative flex min-h-screen flex-col items-center justify-center gap-4 overflow-x-hidden px-5 py-5 lg:h-screen lg:min-h-0 lg:overflow-hidden lg:justify-center lg:items-end lg:pr-[2%]">
+ return <main data-season={season} style={themeStyle} className="ft-auth-scene relative flex min-h-screen flex-col items-center justify-center gap-4 overflow-x-hidden px-5 py-5 lg:h-screen lg:min-h-0 lg:overflow-hidden lg:justify-center lg:items-end lg:pr-[2%]">
  <style>{`@keyframes ftOrbit { to { transform:rotate(360deg) } } @keyframes ftIconPop { 0%,100% { opacity:.5; transform:translateY(0) scale(.94) } 50% { opacity:1; transform:translateY(-6px) scale(1.08) } } @keyframes ftScan { from { transform:translateX(-110%) } to { transform:translateX(240%) } } @media (prefers-reduced-motion:reduce) { .ft-orbit,.ft-icon-pop,.ft-scan { animation:none!important } }`}</style>
  <div className="pointer-events-none absolute inset-0 block overflow-hidden" aria-hidden="true">
  <div className="absolute inset-0 bg-transparent" />

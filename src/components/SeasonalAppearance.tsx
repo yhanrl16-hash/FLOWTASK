@@ -4,30 +4,43 @@ import {SEASONS, SEASON_IDS, validSeasonPeriod, type Season, type SeasonSettings
 
 const preferenceKey = (uid: string) => 'flowtask_hide_seasonal_decorations_' + uid;
 
-export function useSeasonalAppearance(uid?: string) {
-  const [settings, setSettings] = useState<SeasonSettings>({});
-  const [connection, setConnection] = useState<'loading' | 'ready' | 'error'>('loading');
-  const [hidden, setHidden] = useState(() => {
-    try { return Boolean(uid && localStorage.getItem(preferenceKey(uid)) === '1'); }
-    catch { return false; }
-  });
+const emptySettings: SeasonSettings = {};
+
+function readHidden(uid?: string) {
+  try { return Boolean(uid && localStorage.getItem(preferenceKey(uid)) === '1'); }
+  catch { return false; }
+}
+
+export function useSeasonalAppearance(uid?: string, listen = true) {
+  const [shared, setShared] = useState<{
+    uid: string;
+    settings: SeasonSettings;
+    connection: 'ready' | 'error';
+  }>();
+  const [preference, setPreference] = useState<{uid?: string; hidden: boolean}>();
+  const hidden = preference?.uid === uid && preference ? preference.hidden : readHidden(uid);
 
   useEffect(() => {
-    if (!uid) return;
-    return watchSeasonSettings(value => {
-      setSettings(value);
-      setConnection('ready');
-    }, () => setConnection('error'));
-  }, [uid]);
+    if (!uid || !listen) return;
+    return watchSeasonSettings(settings => {
+      setShared({uid, settings, connection: 'ready'});
+    }, () => setShared({uid, settings: emptySettings, connection: 'error'}));
+  }, [uid, listen]);
 
   function updateHidden(value: boolean) {
-    setHidden(value);
+    setPreference({uid, hidden: value});
     if (!uid) return;
     try { localStorage.setItem(preferenceKey(uid), value ? '1' : '0'); }
     catch { /* The preference still applies for this session. */ }
   }
 
-  return {settings, connection, hidden, updateHidden};
+  const current = shared?.uid === uid ? shared : undefined;
+  return {
+    settings: current?.settings ?? emptySettings,
+    connection: current?.connection ?? 'loading',
+    hidden,
+    updateHidden,
+  };
 }
 
 type Props = {
