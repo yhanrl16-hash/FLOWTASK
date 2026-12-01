@@ -22,3 +22,22 @@
   max-height: 55dvh;
   overflow: auto;
 }
+
+/* Share a fixed launcher footprint without reserving any page height. */
+.flowtask-app {
+  --ft-assistant-launcher-width: 7rem;
+  --ft-floating-right: max(.75rem, env(safe-area-inset-right));
+  --ft-floating-bottom: max(.5rem, env(safe-area-inset-bottom));
+}
+.ft-process-assistant > button {
+  width: var(--ft-assistant-launcher-width, 7rem);
+  height: 2.25rem;
+  justify-content: center;
+  white-space: nowrap;
+}
+.ft-floating-process-identity {
+  right: calc(var(--ft-floating-right, .75rem) + var(--ft-assistant-launcher-width, 7rem) + .5rem);
+  bottom: var(--ft-floating-bottom, .5rem);
+  height: 2.25rem;
+  max-width: calc(100% - var(--ft-floating-right, .75rem) - var(--ft-assistant-launcher-width, 7rem) - 1rem);
+}
