@@ -1,3 +1,4 @@
+import {classifyMunicipalRevenue, MUNICIPAL_REVENUE_COLUMNS} from './iptuRevenueMatrix';
 import {taskNameWithSale} from './processIdentity';
 import {confirmedMaintenanceGroups} from './confirmedMaintenanceGroups';
 import {activeImportedFinancials} from './importedFinancials';
@@ -60,28 +61,36 @@ const propertyShort=(task:ProcessTask)=>{
  const lote=cleanPart(task.lote,'LOTE|LT\\.?');
  return [upper(task.clientId)&&`ID CLIENTE: ${upper(task.clientId)}`,quadra&&`QUADRA ${quadra}`,lote&&`LOTE ${lote}`].filter(Boolean).join(' ');
 };
-/** Preserve explicitly-entered text, otherwise infer only years actually present in entered rows. */
-function years(value:string|undefined,entries:Array<{year?:number;amount:number;description?:string}>){
- const input=upper(value);
- if(input){
-  const match=[...input.matchAll(/\b(?:19|20)\d{2}\b/g)].map(x=>Number(x[0]));
-  if(match.length>=2)return `${Math.min(...match)} A ${Math.max(...match)}`;
-  return input.replace(/^(?:REF\.?\s*|DE\s*)+/,'');
- }
- const actual=[...new Set(entries.filter(x=>positive(x.amount)&&Number.isInteger(x.year)).map(x=>x.year!))].sort((a,b)=>a-b);
- return actual.length>1?`${actual[0]} A ${actual.at(-1)}`:actual.length?String(actual[0]):'';
-}
-function taxPeriods(task:ProcessTask){
+function taxPeriods(task:ProcessTask):string {
  const a=task.adminCancellationData;
  if(!a)return '';
  const rows=a.iptuRevenueItems||[];
- const lixo=rows.filter(x=>/\bLIXO\b|RESIDUOS|RESÍDUOS/i.test(x.description||'')||/lixo|waste/i.test(x.costTypeId||''));
- const iptu=rows.filter(x=>!lixo.includes(x)&&!/\bCIP\b|ILUMINACAO|ILUMINAÇÃO/i.test(x.description||''));
  const charges=administrativeChargeSummary(a);
-  // Texto de exercícios só quando existe encargo contabilizado.
-  const iptuYears=charges.iptuAmount>0?years(a.iptuYearsDescription,iptu):'';
-  const lixoYears=(a.wasteFeeProportionalAmount||0)>0?years(a.wasteFeeYearsDescription,lixo):'';
- return [iptuYears&&`TAXA DE IPTU REF. ${iptuYears}`,lixoYears&&`LIXO REF. ${lixoYears}`].filter(Boolean).join(' E ');
+ const labels=new Map(MUNICIPAL_REVENUE_COLUMNS.map(({kind,label})=>[kind,label]));
+ const periods=new Map<string,Set<string>>();
+ const add=(label:string,value:string|undefined)=>{
+  const period=upper(value).replace(/^(?:REF\.?\s+|DE\s+)+/,'');
+  if(!label||!period)return;
+  const references=periods.get(label)??new Set<string>();
+  references.add(period);
+  periods.set(label,references);
+ };
+ rows.forEach((row,index)=>{
+  if(!positive(charges.iptu.itemResults[index]?.calculatedAmount))return;
+  if(row.costTypeId==='iptu-cost'||/^CUSTAS? (?:DE |DO )?IPTU\b/i.test(row.description||''))return;
+  const kind=classifyMunicipalRevenue(row);
+  const label=kind?labels.get(kind)||'':upper(row.description);
+  const legacyPeriod=kind==='iptu'?a.iptuYearsDescription:kind==='lixo'?a.wasteFeeYearsDescription:undefined;
+  add(label,row.period?.trim()||(Number.isInteger(row.year)?String(row.year):legacyPeriod));
+ });
+ if(!rows.length&&positive(charges.iptuAmount))add('IPTU',a.iptuYearsDescription);
+ if(!periods.has('LIXO')&&positive(a.wasteFeeProportionalAmount))add('LIXO',a.wasteFeeYearsDescription);
+ for(const row of a.additionalRevenues||[]){
+  if(!positive(row.amount))continue;
+  add(upper(row.description),row.period);
+ }
+ return [...periods].map(([label,references])=>
+  `DÉBITOS DE ${label} REF. ${[...references].sort().join(', ')}`).join('\n');
 }
 const hasFinancialInput=(task:ProcessTask):boolean=>{
  const a=task.adminCancellationData,d=task.distratoData;
