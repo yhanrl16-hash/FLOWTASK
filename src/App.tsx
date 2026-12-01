@@ -1,3 +1,4 @@
+import {approvalTimeComments} from './utils/approvalTimeComment';
 import {ProcessAssistant,type AssistantBatchProgress} from './components/ProcessAssistant';
 import {buildApprovalDecision} from './utils/processApprovalDecision';
 import {savedReviewForwardingOffer} from './utils/reviewForwardingStage';
@@ -1408,7 +1409,9 @@ export function App() {
         if(task.approvalEffectiveRegistration&&Date.parse(iso)>Date.parse(task.approvalEffectiveRegistration.approvedAt))throw Error('O envio não pode ser posterior à aprovação efetiva registrada.');
         const stamp=new Date().toISOString();
         const updated=synchronizeApprovalForwardingPending({...task,approvalForwardedAt:iso,approvalForwardedBy:currentUser.name},stages,stamp,task);
-        const candidate={...updated,priority:resolveProcessPriority(updated,stages,new Date()).level,auditLogs:[{
+        const candidate={...updated,priority:resolveProcessPriority(updated,stages,new Date()).level,
+          comments:approvalTimeComments(updated,currentUser,'forward',task.approvalForwardedAt,iso,stamp,'comment-approval-forward-'+crypto.randomUUID()),
+          auditLogs:[{
           id:'audit-approval-bulk-'+crypto.randomUUID(),taskId:id,processNumber:number,timestamp:stamp,user:currentUser.name,
           action:'Registro de Encaminhamento para Aprovação',previousValue:'Não informado',newValue:iso,details:'Registro em lote na aba Aguardando Aprovação'
         },...(task.auditLogs||[])]};
@@ -1513,20 +1516,21 @@ export function App() {
     if(!canEditProcess(currentUser)||!authorizeProcessAction(currentUser,'decide_approval'))throw Error('Sem permissão para aprovar processos.');
     const iso=approvalLocalDateTimeToIso(dateTime);
     if(!iso||Date.parse(iso)>Date.now())throw Error('Informe uma data e hora efetivas válidas, sem usar horário futuro.');
-    const results:{number:string;ok:boolean;message:string}[]=[];
+    const results:{id:string;number:string;ok:boolean;message:string}[]=[];
     for(const item of items){
       onProgress?.(item.id,{state:'running'});
       try{
+        if(!getApprovalNavigationBuckets([item],stages,new Date()).sent.length)throw Error('Processo fora da fila de decisão.');
         const ok=await handleSaveEffectiveApprovalTime(item,iso,(latest,at)=>{
           if(!getApprovalNavigationBuckets([latest],stages,new Date()).sent.length)throw Error('O processo deixou de estar aguardando decisão.');
-          return buildApprovalDecision(latest,stages,currentUser,'aprovado','Aprovação em lote confirmada no assistente.',at);
+          return buildApprovalDecision(latest,stages,currentUser,'aprovado','Aprovação em lote confirmada no FLOWTASK.',at);
         });
         if(!ok)throw Error('O Firestore não confirmou a aprovação.');
-        results.push({number:item.processNumber,ok:true,message:'Aprovação registrada.'});
+        results.push({id:item.id,number:item.processNumber,ok:true,message:'Aprovação registrada.'});
         onProgress?.(item.id,{state:'done',message:'Aprovação registrada.'});
       }catch(error){
         const message=error instanceof Error?error.message:'Falha ao aprovar.';
-        results.push({number:item.processNumber,ok:false,message});
+        results.push({id:item.id,number:item.processNumber,ok:false,message});
         onProgress?.(item.id,{state:'error',message});
       }
     }
@@ -2065,6 +2069,8 @@ export function App() {
               onDeleteTask={handleDeleteTask}
               enableApprovalSummary={approvalTab==='pending'}
               onBulkApprovalForwarding={approvalTab==='pending'&&canEditProcess(currentUser)?handleBulkApprovalForwarding:undefined}
+              onBulkApprovalDecision={approvalTab==='sent'&&canEditProcess(currentUser)&&authorizeProcessAction(currentUser,'decide_approval')
+                ?(items,dateTime)=>handleAssistantBatch('approve',items,dateTime):undefined}
               title={APPROVAL_NAVIGATION_TABS.find(tab=>tab.id===approvalTab)!.label}
             />
             </>;
