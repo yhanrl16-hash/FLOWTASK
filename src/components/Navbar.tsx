@@ -445,7 +445,6 @@ export const Navbar: React.FC<NavbarProps> = ({
         </div>
       </div>
       {showPasswordChange&&<UsernamePasswordModal onClose={()=>setShowPasswordChange(false)}/>}
-      {season && <SeasonalOrnaments season={season} placement="header" />}
     </header>
   );
 };
