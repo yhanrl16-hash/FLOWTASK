@@ -10,9 +10,9 @@ Arquivos: `AdministrativeInstallmentFields.tsx`, `administrativeInstallmentValid
 
 ## Calculadora ao lado do campo
 
-Campos monetários de lançamento usam o ícone de calculadora. Digite valores separados por `+` ou `;`, como `100,50 + 20,35 + 5`, e pressione **Enter** ou clique em **Inserir**. A soma será aplicada **ao campo ao qual o ícone pertence**, não à última linha editada ou a outra coluna. Usa centavos inteiros, bloqueia expressões executáveis e valores negativos, e não salva antes do fluxo de confirmação próprio do formulário.
+Campos monetários com ícone de calculadora aceitam `+`, `-`, `*`, `/`, `^` (ou `**`), `%` e raiz quadrada (`√` ou `sqrt`). Parênteses controlam a ordem das operações. Use vírgula decimal, como em `(100,50 + 20) / 2`, ou ponto decimal. `10%` representa `0,10`. Listas coladas com `;` ou uma quantia em cada linha continuam sendo somadas. Pressione **Enter** ou clique no botão de aplicação para inserir o resultado no campo correspondente. O resultado é arredondado a centavos e precisa respeitar os limites do campo. O salvamento segue a confirmação do formulário.
 
-Arquivos: `QuickSumInput.tsx`, `sumEnteredValues.ts`.
+Arquivos: `QuickSumInput.tsx`, `DistratoScreenTab.tsx`, `moneyFieldTools.ts`.
 
 ## Tabela anual IPTU / lixo / CIP
 

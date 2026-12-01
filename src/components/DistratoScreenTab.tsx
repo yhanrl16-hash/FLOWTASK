@@ -5,7 +5,7 @@ import {CurrencyInput} from './CurrencyInput';
 import {matchesLegacyIllustrativeDistrato} from '../utils/legacyIllustrativeDistrato';
 import React, { useState } from 'react';
 import {distratoIptuSync,distratoCostsSync} from '../utils/canonicalDistratoAllocation';
-import {calculateMoneyExpression} from '../utils/moneyFieldTools';
+import {evaluateMoneyExpression} from '../utils/moneyFieldTools';
 import {parseBRL} from '../utils/commentInstallments';
 
 import {
@@ -35,8 +35,8 @@ function DistratoMoneyField({label,value,onChange,disabled,max,className}:{label
  const apply=()=>{
   if(disabled)return;
   try{
-   const result=parseBRL(calculateMoneyExpression(expression));
-   if(result===null||result<0||(max!==undefined&&result>max))throw Error('Resultado fora do limite permitido para este campo.');
+   const result=evaluateMoneyExpression(expression);
+   if(max!==undefined&&result>max)throw Error('Resultado fora do limite permitido para este campo.');
    onChange(result);setOpen(false);setError('');
   }catch(e){setError(e instanceof Error?e.message:'Confira a operação.');}
  };
@@ -46,7 +46,8 @@ function DistratoMoneyField({label,value,onChange,disabled,max,className}:{label
    <button type="button" disabled={disabled} aria-label={'Abrir calculadora de '+label} title={'Calcular '+label} aria-expanded={open&&!disabled} onClick={()=>{setOpen(v=>!v);setExpression(value.toLocaleString('pt-BR',{useGrouping:false,maximumFractionDigits:2}));setError('');}} className="shrink-0 rounded-lg border border-cyan-500/60 px-2 text-cyan-600 hover:bg-cyan-500/10 disabled:opacity-50"><Calculator size={16}/></button>
   </div>
   {open&&!disabled&&<div className="space-y-2 rounded-lg border border-cyan-500/40 p-2 text-xs">
-   <input aria-label={'Operação de '+label} autoFocus value={expression} onChange={e=>setExpression(e.target.value)} onKeyDown={e=>{if(e.key==='Enter'){e.preventDefault();apply();}else if(e.key==='Escape'){e.preventDefault();setOpen(false);}}} placeholder="Ex.: (100,50 + 20) / 2" className="w-full rounded border p-2"/>
+   <input aria-label={'Operação de '+label} autoFocus value={expression} onChange={e=>setExpression(e.target.value)} onKeyDown={e=>{if(e.key==='Enter'){e.preventDefault();apply();}else if(e.key==='Escape'){e.preventDefault();setOpen(false);}}} placeholder="Ex.: (100,50 + 20) / 2^2" className="w-full rounded border p-2"/>
+   <p>Use +, −, ×, ÷, ^, %, √ ou parênteses.</p>
    {error&&<p role="alert" className="text-rose-500">{error}</p>}
    <div className="flex flex-wrap gap-2"><button type="button" onClick={apply} className="rounded bg-emerald-700 px-2 py-1 text-white">Aplicar resultado</button><button type="button" onClick={()=>setOpen(false)} className="rounded border px-2 py-1">Cancelar</button></div>
   </div>}
