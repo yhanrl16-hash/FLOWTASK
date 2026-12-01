@@ -1434,6 +1434,18 @@ export function App() {
     }
     if (!canEditProcess(currentUser)) { window.alert('Você não possui permissão para alterar dados dos processos. Solicite autorização ao administrador.'); return false; }
     const previousTask=tasks.find(t=>t.id===updatedTask.id);
+    if(previousTask){
+      const stageChanged=previousTask.currentStageId!==updatedTask.currentStageId;
+      const decisionChanged=JSON.stringify(previousTask.approvals)!==JSON.stringify(updatedTask.approvals);
+      const approvalChanged=decisionChanged||JSON.stringify(previousTask.approvalEffectiveRegistration)!==JSON.stringify(updatedTask.approvalEffectiveRegistration);
+      const pauseChanged=JSON.stringify(previousTask.slaPause)!==JSON.stringify(updatedTask.slaPause);
+      if((approvalChanged&&!authorizeProcessAction(currentUser,'decide_approval'))||
+        (stageChanged&&!decisionChanged&&!authorizeProcessAction(currentUser,'approve'))||
+        (!stageChanged&&pauseChanged&&!authorizeProcessAction(currentUser,'pause_sla'))){
+        window.alert('Sua conta não tem permissão para esta alteração.');
+        return false;
+      }
+    }
     if(previousTask&&previousTask.currentStageId!==updatedTask.currentStageId&&assigneeRulesPending){window.alert('Aguarde carregar os responsáveis por tipo de processo antes de avançar.');return false;}
     // Também cobre o avanço disparado pelo painel de aprovação.
     if(previousTask&&previousTask.currentStageId!==updatedTask.currentStageId&&assigneeRulesReady){
@@ -1470,7 +1482,7 @@ export function App() {
 
 
   const handleSaveEffectiveApprovalTime=async(expected:ProcessTask,approvedAt:string|undefined):Promise<boolean>=>{
-    if(!sharedReady||sharedError||!canEditProcess(currentUser)||pendingProcessWrites.current.has(expected.id))return false;
+    if(!sharedReady||sharedError||!canEditProcess(currentUser)||!authorizeProcessAction(currentUser,'decide_approval')||pendingProcessWrites.current.has(expected.id))return false;
     const committed=await recordSharedEffectiveApproval(expected,approvedAt,currentUser);
     remoteBaseline.current.set(committed.id,JSON.stringify(committed));
     setTasks(previous=>previous.map(item=>item.id===committed.id&&!pendingProcessWrites.current.has(item.id)?committed:item));
@@ -2180,6 +2192,8 @@ export function App() {
           onSaveEffectiveApprovalTime={handleSaveEffectiveApprovalTime}
           onRecordAnalysisStart={(task,startedAt)=>recordSharedAnalysisStart(task,startedAt,currentUser)}
           canEditAdmin={canEditProcess(currentUser)}
+          canPauseSla={canEditProcess(currentUser)&&authorizeProcessAction(currentUser,'pause_sla')}
+          canDecideApproval={canEditProcess(currentUser)&&authorizeProcessAction(currentUser,'decide_approval')}
           clockCoveredByModal={Boolean(taskForEdit||taskForStageChange||taskForTransfer)}
           zohoStatus={zohoSyncStatus[selectedTask.id]}
           onProcessNotification={handleProcessNotification}

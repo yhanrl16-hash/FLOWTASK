@@ -5,7 +5,7 @@ admin.initializeApp();
 const db = admin.firestore();
 const sha = value => createHash("sha256").update(value).digest("hex");
 const cleanEmail = value => String(value || "").trim().toLowerCase();
-const permissions = ["create", "edit", "delete", "approve", "transfer", "view_financial"];
+const permissions = ["create", "edit", "delete", "approve", "decide_approval", "pause_sla", "transfer", "view_financial"];
 const roles = ["Administrador", "Gestor", "Responsável", "Aprovador", "Visualização"];
 const expiresInMs = 48 * 60 * 60 * 1000;
 const fail = (code, message) => { throw new HttpsError(code, message); };

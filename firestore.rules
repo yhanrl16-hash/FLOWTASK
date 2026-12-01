@@ -28,8 +28,8 @@ service cloud.firestore {
   }
   function admin() { return active() && member().role == 'Administrador'; }
   function validRole(role){return role in ['Administrador','Gestor','Responsável','Aprovador','Visualização'];}
-  function validProfile(d,uid){return d.keys().hasOnly(['id','name','email','role','department','departmentId','active','avatar','createdAt','updatedAt','canEditProcesses','processPermissions']) && d.id==uid && d.name is string && d.name.size()>0 && d.name.size()<=120 && d.email is string && validRole(d.role) && d.department is string && d.departmentId is string && d.active is bool && (!('canEditProcesses' in d) || d.canEditProcesses is bool) && (!('processPermissions' in d) || (d.processPermissions is list && d.processPermissions.hasOnly(['create','edit','delete','approve','transfer','view_financial']))) && d.avatar is string && d.createdAt is string && d.updatedAt is string;}
-  function validInvite(d,key){return d.keys().hasOnly(['email','name','role','department','departmentId','active','claimedUid','updatedAt','canEditProcesses','processPermissions']) && d.email==key && d.name is string && d.name.size()>0 && d.name.size()<=120 && validRole(d.role) && d.department is string && d.departmentId is string && d.active is bool && (!('canEditProcesses' in d) || d.canEditProcesses is bool) && (!('processPermissions' in d) || (d.processPermissions is list && d.processPermissions.hasOnly(['create','edit','delete','approve','transfer','view_financial']))) && (d.claimedUid==null || d.claimedUid is string) && d.updatedAt is string;}
+  function validProfile(d,uid){return d.keys().hasOnly(['id','name','email','role','department','departmentId','active','avatar','createdAt','updatedAt','canEditProcesses','processPermissions']) && d.id==uid && d.name is string && d.name.size()>0 && d.name.size()<=120 && d.email is string && validRole(d.role) && d.department is string && d.departmentId is string && d.active is bool && (!('canEditProcesses' in d) || d.canEditProcesses is bool) && (!('processPermissions' in d) || (d.processPermissions is list && d.processPermissions.hasOnly(['create','edit','delete','approve','decide_approval','pause_sla','transfer','view_financial']))) && d.avatar is string && d.createdAt is string && d.updatedAt is string;}
+  function validInvite(d,key){return d.keys().hasOnly(['email','name','role','department','departmentId','active','claimedUid','updatedAt','canEditProcesses','processPermissions']) && d.email==key && d.name is string && d.name.size()>0 && d.name.size()<=120 && validRole(d.role) && d.department is string && d.departmentId is string && d.active is bool && (!('canEditProcesses' in d) || d.canEditProcesses is bool) && (!('processPermissions' in d) || (d.processPermissions is list && d.processPermissions.hasOnly(['create','edit','delete','approve','decide_approval','pause_sla','transfer','view_financial']))) && (d.claimedUid==null || d.claimedUid is string) && d.updatedAt is string;}
   function validDepartment(d,id){return d.keys().hasOnly(['id','name','active']) && d.id==id && d.name is string && d.name.size()>0 && d.name.size()<=120 && d.active is bool;}
   // Short-lived presence sessions. Distinct browser tabs use distinct IDs.
   // Only active authorized users can see presence; a member can update/delete only
@@ -186,6 +186,14 @@ service cloud.firestore {
   // Stage approval is a narrowly-scoped workflow update, not general process editing.
   // It may update only transition metadata and the fields the stage handler legitimately
   // changes (including payment details and automatic assignee routing).
+  function protectedProcessChangesAllowed(){
+   let changed=request.resource.data.task.diff(resource.data.task).affectedKeys();
+   let decision=changed.hasAny(['approvals']);
+   return (!changed.hasAny(['approvals','approvalEffectiveRegistration']) || processWriter('decide_approval'))
+    && (!changed.hasAny(['currentStageId']) || processWriter('approve') || (decision && processWriter('decide_approval')))
+    && (!changed.hasAny(['slaPause']) || processWriter('pause_sla')
+      || (changed.hasAny(['currentStageId']) && request.resource.data.task.get('slaPause', {'totalPausedMs':0})=={'totalPausedMs':0}));
+  }
   function stageOnlyChange(){
    let changed=request.resource.data.task.diff(resource.data.task).affectedKeys();
    return changed.hasOnly([
@@ -494,6 +502,7 @@ service cloud.firestore {
    allow create: if processWriter('create') && validProcess(request.resource.data,processId);
    allow update: if validProcessUpdate(request.resource.data,processId) &&
     request.resource.data.task.id==resource.data.task.id &&
+    protectedProcessChangesAllowed() &&
     (processWriter('edit') || (processWriter('approve') && stageOnlyChange()) || (processWriter('transfer') && transferOnlyChange()));
    allow delete: if processWriter('delete');
   }
