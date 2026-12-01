@@ -12,6 +12,7 @@ export type AssistantBatchProgress=(id:string,progress:TaskProgress)=>void;
 type BatchResult={number:string;ok:boolean;message:string};
 type Props={
   userName:string;
+  userId:string;
   tasks:ProcessTask[];
   stages:Stage[];
   ready:boolean;
@@ -21,6 +22,13 @@ type Props={
   onBatch:(action:BatchAction,items:ProcessTask[],dateTime:string,onProgress?:AssistantBatchProgress)=>Promise<BatchResult[]>;
 };
 
+type DiagnosticCategory='not_understood'|'context_missing'|'no_results'|'invalid_input'|'unavailable'|'permission_denied'|'execution_failed'|'user_feedback';
+type Diagnostic={id:string;at:string;category:DiagnosticCategory;question:string;answer:string;context:{action?:BatchAction;previewCount:number;ready:boolean};note?:string};
+const logLimit=200;
+function redactDiagnostic(value:string){
+ return value.slice(0,2000).replace(/\b\d{3}\.?\d{3}\.?\d{3}-?\d{2}\b/g,'[CPF ocultado]').replace(/\b\d{2}\.?\d{3}\.?\d{3}\/?\d{4}-?\d{2}\b/g,'[CNPJ ocultado]').replace(/[\w.+-]+@[\w.-]+\.[a-z]{2,}/gi,'[e-mail ocultado]').replace(/\b(?:bearer\s+|(?:token|senha|api[_ -]?key|secret)\s*[:=]\s*)\S+/gi,'[credencial ocultada]');
+}
+const diagnosticLabels:Record<DiagnosticCategory,string>={not_understood:'Não compreendida',context_missing:'Contexto insuficiente',no_results:'Sem resultados',invalid_input:'Entrada inválida',unavailable:'Base indisponível',permission_denied:'Permissão negada',execution_failed:'Falha de execução',user_feedback:'Resposta inadequada (usuário)'};
 const help='Experimente: “Consultar processo PROC-2026-0159”, “Listar pendentes de envio”, “Resumo de aprovação”, “Encaminhar para aprovação PROC-2026-0159” ou “Estes processos foram aprovados: PROC-2026-0159, PROC-2026-0160”.';
 const identify=(value:string)=>value.trim().normalize('NFD').replace(/[\u0300-\u036f]/g,'').toUpperCase();
 const isQuestion=(query:string)=>/\?$|^(?:quais|qual|como|por que|porque|quantos|quantas|posso|poderia|quando|quem|o que|existe|tem como|me diga|mostre|liste|verifique)\b/.test(query);
@@ -36,8 +44,15 @@ function parseConversationTime(query:string):string|undefined{
  return `${date.getFullYear()}-${pad(date.getMonth()+1)}-${pad(date.getDate())}T${pad(date.getHours())}:${pad(date.getMinutes())}`;
 }
 
-export function ProcessAssistant({userName,tasks,stages,ready,canApprove,canForward,onOpenTask,onBatch}:Props){
+export function ProcessAssistant({userName,userId,tasks,stages,ready,canApprove,canForward,onOpenTask,onBatch}:Props){
  const [open,setOpen]=useState(false);
+ const logKey='flowtask.assistant.diagnostics.v1:'+userId;
+ const [logs,setLogs]=useState<Diagnostic[]>(()=>{try{const data=JSON.parse(localStorage.getItem(logKey)||'[]');return Array.isArray(data)?data.filter(x=>x&&typeof x.id==='string'&&typeof x.question==='string'&&typeof x.answer==='string'&&typeof x.at==='string'&&x.category in diagnosticLabels).slice(-logLimit):[];}catch{return [];}});
+ const [showLogs,setShowLogs]=useState(false);
+ const [feedback,setFeedback]=useState('');
+ const [logWarning,setLogWarning]=useState('');
+ const [filter,setFilter]=useState<DiagnosticCategory|'all'>('all');
+ const visibleLogs=logs.filter(log=>filter==='all'||log.category===filter);
  const [draft,setDraft]=useState('');
  const [question,setQuestion]=useState('');
  const firstName=userName.trim().split(/\s+/)[0]||'';
@@ -59,12 +74,23 @@ export function ProcessAssistant({userName,tasks,stages,ready,canApprove,canForw
  },[open,question,answer]);
 
 
+ function recordDiagnostic(category:DiagnosticCategory,message:string,response:string,note?:string){
+  const entry:Diagnostic={id:globalThis.crypto?.randomUUID?.()||Date.now()+'-'+Math.random(),at:new Date().toISOString(),category,question:redactDiagnostic(message),answer:redactDiagnostic(response),context:{action:batch?.action||pendingAction,previewCount:batch?.items.length||0,ready},...(note?{note:redactDiagnostic(note)}:{})};
+  setLogs(previous=>[...previous,entry].slice(-logLimit));
+ }
+ React.useEffect(()=>{try{localStorage.setItem(logKey,JSON.stringify(logs));}catch{setLogWarning('Não foi possível salvar os logs neste navegador. Exporte antes de fechar.');}},[logKey,logs]);
+ function exportDiagnostics(){
+  const report={schemaVersion:1,generatedAt:new Date().toISOString(),scope:'local-user',categoryFilter:filter,total:visibleLogs.length,counts:Object.fromEntries(Object.keys(diagnosticLabels).map(category=>[category,visibleLogs.filter(log=>log.category===category).length])),instructions:'Reproduzir em ambiente de teste, verificar intenção e contexto, corrigir e adicionar teste de regressão. Revisar dados pessoais antes de compartilhar.',entries:visibleLogs};
+  const blob=new Blob([JSON.stringify(report,null,2)],{type:'application/json'});
+  const url=URL.createObjectURL(blob);const link=document.createElement('a');link.href=url;link.download='flowtask-assistente-logs-'+new Date().toISOString().slice(0,10)+'.json';document.body.appendChild(link);link.click();link.remove();setTimeout(()=>URL.revokeObjectURL(url),1000);
+ }
  function submit(event:React.FormEvent){
   event.preventDefault();
   if(busy||!draft.trim())return;
   const command=draft.trim();
   if(question)setHistory(previous=>[...previous,{question,answer}].slice(-10));
-  setQuestion(command);
+  setQuestion(command);setFeedback('');
+  const fail=(category:DiagnosticCategory,response:string)=>{setAnswer(response);recordDiagnostic(category,command,response);};
   const query=command.normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase();
   setDraft('');
   if(/^(?:oi|ola|bom dia|boa tarde|boa noite|obrigad[oa])(?:[!?.\s]*)$/.test(query)){
@@ -79,7 +105,7 @@ export function ProcessAssistant({userName,tasks,stages,ready,canApprove,canForw
    const removal=/^(?:tira|tire|remova|retire|exclua)\s+(?:o |a )?(primeiro|segundo|terceiro|ultimo|\d+|proc-\d{4}-\d+)\b/.exec(query);
    if(removal){
     const token=removal[1];const index=token==='primeiro'?0:token==='segundo'?1:token==='terceiro'?2:token==='ultimo'?batch.items.length-1:/^\d+$/.test(token)?Number(token)-1:batch.items.findIndex(item=>identify(item.processNumber)===identify(token));
-    if(index<0||index>=batch.items.length){setAnswer('Não encontrei esse processo na prévia. Nenhuma alteração realizada.');return;}
+    if(index<0||index>=batch.items.length){fail('context_missing','Não encontrei esse processo na prévia. Nenhuma alteração realizada.');return;}
     const items=batch.items.filter((_,i)=>i!==index);
     setBatch(items.length?{...batch,items}:undefined);setAnswer(items.length?`Retirei o processo da prévia. Restam ${items.length}; nenhuma alteração foi gravada.`:'A prévia ficou vazia e foi cancelada.');return;
    }
@@ -87,9 +113,9 @@ export function ProcessAssistant({userName,tasks,stages,ready,canApprove,canForw
    if(interpreted){setTime(interpreted);setAnswer('Data e hora preenchidas. Confira a prévia antes de confirmar.');return;}
    const date=/^(\d{2})\/(\d{2})\/(\d{4})\s+(?:as\s+)?(\d{2}):(\d{2})$/.exec(query);
    if(date){
-    setAnswer('Data ou hora inválida ou futura. Informe um horário válido.');
+    fail('invalid_input','Data ou hora inválida ou futura. Informe um horário válido.');
    }else{
-    setAnswer('A prévia está pronta. Você pode escrever a data e hora como 01/12/2026 às 11:54, preencher o campo abaixo ou cancelar a ação.');
+    fail('not_understood','A prévia está pronta. Você pode escrever a data e hora como 01/12/2026 às 11:54, preencher o campo abaixo ou cancelar a ação.');
    }
    return;
   }
@@ -97,10 +123,10 @@ export function ProcessAssistant({userName,tasks,stages,ready,canApprove,canForw
   if(/^(?:ajuda|o que voce (?:faz|pode fazer))\??$/.test(query)){
    setAnswer(help);return;
   }
-  if(!ready){setAnswer('Aguarde a confirmação da base de processos.');return;}
+  if(!ready){fail('unavailable','Aguarde a confirmação da base de processos.');return;}
   const buckets=getApprovalNavigationBuckets(tasks,stages,new Date());
   const ordinal=/^abr[aeir]+\s+(?:o |a )?(primeiro|segundo|terceiro|ultimo)$/.exec(query);
-  if(ordinal){const i=ordinal[1]==='primeiro'?0:ordinal[1]==='segundo'?1:ordinal[1]==='terceiro'?2:lastResults.length-1;const current=tasks.find(t=>t.id===lastResults[i]?.id);if(current){onOpenTask(current);setAnswer('Abri '+current.processNumber+'.');}else setAnswer('Não há um resultado correspondente na última lista.');return;}
+  if(ordinal){const i=ordinal[1]==='primeiro'?0:ordinal[1]==='segundo'?1:ordinal[1]==='terceiro'?2:lastResults.length-1;const current=tasks.find(t=>t.id===lastResults[i]?.id);if(current){onOpenTask(current);setAnswer('Abri '+current.processNumber+'.');}else fail('context_missing','Não há um resultado correspondente na última lista.');return;}
   if(isQuestion(query)&&/aprov|envio/.test(query)&&!/resumo/.test(query)){const list=/pendente|envio|encaminh/.test(query)?buckets.pending:/ja aprov|foram aprov|aprovados/.test(query)?buckets.approved:buckets.sent;setMatches(list.slice(0,20));setLastResults(list.slice(0,20));setAnswer(list.length?`${list.length} processo(s) encontrado(s). Consulta realizada, sem alterar registros.`:'Nenhum processo encontrado nessa fila.');return;}
   if(/\bresumo\b/.test(query)&&/aprov/.test(query)){
    setAnswer(generateApprovalProcessesSummary(buckets.pending,stages)||'Nenhum processo pendente de envio.');
@@ -118,7 +144,7 @@ export function ProcessAssistant({userName,tasks,stages,ready,canApprove,canForw
   const action=requestedAction??(!isQuestion(query)&&numbers.length&&!/^(?:consultar|buscar|localizar|abrir)\b/.test(query)?pendingAction:undefined);
   if(action){
    if(/\b(?:nao|nunca|cancelar)\b/.test(query)){setPendingAction(undefined);setAnswer('Nenhuma ação preparada.');return;}
-   if(!(action==='approve'?canApprove:canForward)){setAnswer('Sua conta não tem permissão para esta ação.');return;}
+   if(!(action==='approve'?canApprove:canForward)){fail('permission_denied','Sua conta não tem permissão para esta ação.');return;}
    setPendingAction(action);
    if(!numbers.length||numbers.length>20){
     setAnswer(action==='approve'?'Quais processos você quer aprovar? Envie de 1 a 20 números completos, como PROC-2026-0159.':'Quais processos você quer encaminhar? Envie de 1 a 20 números completos.');
@@ -132,7 +158,7 @@ export function ProcessAssistant({userName,tasks,stages,ready,canApprove,canForw
     if(candidates.length!==1||!eligible.some(task=>task.id===candidates[0].id))errors.push(number);
     else items.push(candidates[0]);
    }
-   if(errors.length){setAnswer('Processos indisponíveis, ambíguos ou fora da etapa exigida: '+errors.join(', ')+'. Nenhuma alteração realizada.');return;}
+   if(errors.length){fail('context_missing','Processos indisponíveis, ambíguos ou fora da etapa exigida: '+errors.join(', ')+'. Nenhuma alteração realizada.');return;}
    setPendingAction(undefined);
    setBatch({action,items});
    setTime(parseConversationTime(query)||'');
@@ -147,7 +173,7 @@ export function ProcessAssistant({userName,tasks,stages,ready,canApprove,canForw
   if(result.length){
    setMatches(result.slice(0,20));setLastResults(result.slice(0,20));
    setAnswer(`${result.length} processo(s) encontrado(s). Selecione para abrir o detalhe com etapa, SLA e pendências.`);
-  }else setAnswer(term!==command?'Nenhum processo encontrado. Confira o número, código ou nome do cliente.':pendingAction?'Envie os números completos dos processos ou digite cancelar.':help);
+  }else if(term!==command)fail('no_results','Nenhum processo encontrado. Confira o número, código ou nome do cliente.');else if(pendingAction)fail('context_missing','Envie os números completos dos processos ou digite cancelar.');else fail('not_understood','Não consegui interpretar sua solicitação. '+help);
  }
 
  async function confirmBatch(){
@@ -159,9 +185,10 @@ export function ProcessAssistant({userName,tasks,stages,ready,canApprove,canForw
   try{
    const result=await onBatch(batch.action,batch.items,time,(id,status)=>setProgress(previous=>({...previous,[id]:status})));
    setAnswer(result.map(item=>`${item.number}: ${item.ok?'Confirmado':'Falhou'} — ${item.message}`).join('\n'));
+   for(const item of result.filter(item=>!item.ok))recordDiagnostic('execution_failed',question,item.number+': '+item.message);
    setBatchFinished(true);
   }catch(error){
-   setAnswer(error instanceof Error?error.message:'Falha ao executar a ação.');
+   const message=error instanceof Error?error.message:'Falha ao executar a ação.';setAnswer(message);recordDiagnostic('execution_failed',question,message);
   }finally{setBusy(false);}
  }
 
@@ -169,8 +196,19 @@ export function ProcessAssistant({userName,tasks,stages,ready,canApprove,canForw
   {open&&<section id="ft-process-assistant-panel" className="space-y-3 rounded-xl border border-slate-500 bg-slate-950 p-3 text-white shadow-lg">
    <div className="flex items-center justify-between gap-2">
     <h2 className="text-sm font-bold">Assistente do FLOWTASK</h2>
+    <button type="button" onClick={()=>setShowLogs(v=>!v)} className="ml-auto rounded border border-slate-500 px-2 py-1 text-xs" aria-expanded={showLogs}>Logs ({logs.length})</button>
     <button type="button" aria-label="Fechar assistente" onClick={()=>setOpen(false)}><X size={18}/></button>
    </div>
+   {showLogs&&<section className="space-y-2 rounded border border-slate-600 p-2 text-xs" aria-label="Relatório de diagnóstico">
+    <h3 className="font-bold">Falhas e melhorias do assistente</h3>
+    <p>Registros locais desta conta (últimos {logLimit}). Revise nomes e dados pessoais antes de encaminhar ao editor. Bloqueios legítimos não significam defeitos.</p>
+    <label>Categoria <select value={filter} onChange={e=>setFilter(e.target.value as DiagnosticCategory|'all')} className="rounded bg-slate-900 p-1"><option value="all">Todas</option>{Object.entries(diagnosticLabels).map(([key,label])=><option key={key} value={key}>{label}</option>)}</select></label>
+    <p>{visibleLogs.length} registro(s)</p>
+    <ul className="max-h-[22dvh] overflow-auto space-y-2">{visibleLogs.slice().reverse().map(log=><li key={log.id} className="rounded border border-slate-700 p-2 break-words"><strong>{diagnosticLabels[log.category]}</strong> · {new Date(log.at).toLocaleString('pt-BR')}<p>Pergunta: {log.question}</p><p>Resposta: {log.answer}</p>{log.note&&<p>Esperado: {log.note}</p>}</li>)}</ul>
+    {logWarning&&<p role="alert">{logWarning}</p>}
+    <button type="button" disabled={!visibleLogs.length} onClick={exportDiagnostics} className="rounded bg-indigo-700 px-2 py-1 disabled:opacity-50">Exportar relatório JSON para o editor</button>
+    <button type="button" onClick={()=>{if(window.confirm('Excluir os registros locais de diagnóstico desta conta?'))setLogs([]);}} className="ml-2 rounded border border-slate-500 px-2 py-1">Limpar logs</button>
+   </section>}
    <div ref={transcript} className="max-h-[30dvh] space-y-2 overflow-auto text-xs">
     {history.map((turn,index)=><div key={index} className="space-y-1 border-b border-slate-700 pb-2">
      <p className="whitespace-pre-wrap break-words rounded bg-indigo-950 p-2">{turn.question}</p>
@@ -213,6 +251,7 @@ export function ProcessAssistant({userName,tasks,stages,ready,canApprove,canForw
      className="rounded bg-emerald-700 px-3 py-2 font-bold disabled:opacity-50">{busy?'Gravando…':`Confirmar ${batch.action==='approve'?'aprovação':'encaminhamento'} (${batch.items.length})`}</button>
     <button type="button" disabled={busy} onClick={()=>{setBatch(undefined);setAnswer('Ação cancelada.');}} className="rounded border border-slate-500 px-2 py-2">Cancelar</button>
    </div>}
+   {question&&!busy&&<div className="flex flex-wrap gap-2 text-xs"><input aria-label="O que deveria ter sido respondido" value={feedback} onChange={e=>setFeedback(e.target.value)} placeholder="Resposta esperada (opcional)" className="min-w-0 flex-1 rounded border border-slate-500 bg-slate-900 p-1"/><button type="button" onClick={()=>{recordDiagnostic('user_feedback',question,answer,feedback);setFeedback('');setShowLogs(true);}} className="rounded border border-slate-500 px-2 py-1">Reportar resposta inadequada</button></div>}
    <form onSubmit={submit} className="flex gap-2">
     <input aria-label="Mensagem para o assistente" value={draft} onChange={e=>setDraft(e.target.value)}
      placeholder="Converse sobre seus processos…" className="min-w-0 flex-1 rounded border border-slate-500 bg-slate-900 p-2 text-xs"/>
