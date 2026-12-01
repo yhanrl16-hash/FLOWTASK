@@ -83,6 +83,14 @@ export function evaluateOfficialFormula(id: string, values: Record<string, numbe
     }
     if (!Number.isFinite(result)) return null;
   }
+  if (id === 'retention') {
+    // Neutraliza o erro binário imediatamente abaixo de meio centavo.
+    const cents = Math.abs(result) * 100;
+    const midpoint = Math.floor(cents) + 0.5;
+    const tolerance = cents * Number.EPSILON;
+    const rounded = Math.round(Math.abs(cents - midpoint) <= tolerance ? midpoint : cents);
+    return Math.sign(result) * rounded / 100;
+  }
   return Number(result.toFixed(2));
 }
 
