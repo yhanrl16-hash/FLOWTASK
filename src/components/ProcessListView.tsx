@@ -81,6 +81,7 @@ interface ProcessListViewProps {
   onRestoreNamesAll?:(expected:{id:string;name:string;processNumber:string;proposedName?:string}[])=>Promise<number>;
   onForwardProcesses?:ForwardProcesses;
   onBulkStageAdvance?:(ids:string[],stageId:string,reason:string)=>Promise<{id:string;number:string;ok:boolean;message:string}[]>;
+  onBulkApprovalDecision?:(items:ProcessTask[],localDateTime:string)=>Promise<{id:string;number:string;ok:boolean;message:string}[]>;
   onBulkApprovalForwarding?:(ids:string[],localDateTime:string)=>Promise<{id:string;number:string;ok:boolean;message:string}[]>;
   tasks: ProcessTask[];
   stages: Stage[];
@@ -117,6 +118,7 @@ export const ProcessListView: React.FC<ProcessListViewProps> = ({
   onForwardProcesses,
   onBulkStageAdvance,
   onBulkApprovalForwarding,
+  onBulkApprovalDecision,
   onRestoreNamesAll,
   onCorrectCompanyWork,
   stages,
@@ -221,7 +223,7 @@ export const ProcessListView: React.FC<ProcessListViewProps> = ({
     const stop=()=>{window.removeEventListener('pointermove',move);window.removeEventListener('pointerup',stop);window.removeEventListener('pointercancel',stop);document.body.style.cursor='';document.body.style.userSelect='';dragCleanup.current=null;};
     window.addEventListener('pointermove',move);window.addEventListener('pointerup',stop);window.addEventListener('pointercancel',stop);document.body.style.cursor='col-resize';document.body.style.userSelect='none';dragCleanup.current=stop;
   };
-  const canSelect=Boolean(onForwardProcesses||onBulkStageAdvance||enableArchiveReport||enableApprovalSummary||enableArchiveSummary);
+  const canSelect=Boolean(onForwardProcesses||onBulkStageAdvance||enableArchiveReport||enableApprovalSummary||enableArchiveSummary||onBulkApprovalDecision);
   const totalTableWidth=TABLE_COLS.reduce((n,c)=>n+widths[c.id],canSelect?48:0);
   const renderHead=(c:(typeof TABLE_COLS)[number])=><th key={c.id} className="relative px-3 py-3" scope="col" title={c.label}>
    <span className="block truncate pr-2">{c.label}</span>
@@ -545,22 +547,23 @@ export const ProcessListView: React.FC<ProcessListViewProps> = ({
           <p className="text-xs text-slate-200">O CAMINHO é exibido somente quando existe um campo de pasta preenchido no próprio processo. Ausência aparece como NÃO CADASTRADO.</p>
         </div>}
       </section>}
-      {enableApprovalSummary&&onBulkApprovalForwarding&&<section className="rounded-xl border border-cyan-400 bg-slate-900 p-4 text-white space-y-2" aria-label="Registrar envio para aprovação em lote">
-        <h2 className="text-base font-bold text-white">Data e hora de envio para aprovação em lote</h2>
-        <p className="text-xs text-slate-200">Selecione os processos sem registro na tabela ou no Kanban. A mesma data e hora será aplicada aos {summarySelected.length} selecionados elegíveis. Registros anteriores não serão substituídos.</p>
+      {(onBulkApprovalDecision||(enableApprovalSummary&&onBulkApprovalForwarding))&&<section className="rounded-xl border border-cyan-400 bg-slate-900 p-4 text-white space-y-2" aria-label={onBulkApprovalDecision?"Aprovar processos em lote":"Registrar envio para aprovação em lote"}>
+        <h2 className="text-base font-bold text-white">{onBulkApprovalDecision?'Aprovar processos em lote':'Data e hora de envio para aprovação em lote'}</h2>
+        <p className="text-xs text-slate-200">Selecione os processos na tabela ou no Kanban. A mesma data e hora será aplicada aos {summarySelected.length} selecionados elegíveis. Registros anteriores não serão substituídos.</p>
         <div className="flex flex-wrap items-end gap-3">
-          <label className="text-xs font-semibold text-white">Data e hora do envio<input type="datetime-local" aria-label="Data e hora do envio para aprovação em lote" value={bulkApprovalDate} disabled={bulkApprovalBusy} onChange={e=>setBulkApprovalDate(e.target.value)} className="mt-1 block rounded-lg border border-slate-400 bg-white p-2 text-slate-900"/></label>
+          <label className="text-xs font-semibold text-white">{onBulkApprovalDecision?'Data e hora efetivas da aprovação':'Data e hora do envio'}<input type="datetime-local" aria-label={onBulkApprovalDecision?"Data e hora efetivas da aprovação em lote":"Data e hora do envio para aprovação em lote"} value={bulkApprovalDate} disabled={bulkApprovalBusy} onChange={e=>setBulkApprovalDate(e.target.value)} className="mt-1 block rounded-lg border border-slate-400 bg-white p-2 text-slate-900"/></label>
           <button type="button" disabled={bulkApprovalBusy||!summarySelected.length||!bulkApprovalDate} onClick={async()=>{
-            if(!window.confirm('Registrar a mesma data e hora para '+summarySelected.length+' processo(s) selecionado(s)?'))return;
+            if(!window.confirm((onBulkApprovalDecision?'Aprovar ':'Registrar envio para aprovação de ')+summarySelected.length+' processo(s) com a data e hora informadas?'))return;
             setBulkApprovalBusy(true);setBulkApprovalResult('');
             try{
-              const result=await onBulkApprovalForwarding(summarySelected.map(t=>t.id),bulkApprovalDate);
+              const result=onBulkApprovalDecision?await onBulkApprovalDecision(summarySelected,bulkApprovalDate):
+                await onBulkApprovalForwarding!(summarySelected.map(t=>t.id),bulkApprovalDate);
               const success=result.filter(x=>x.ok),failed=result.filter(x=>!x.ok);
               setSelectedIds(old=>old.filter(id=>!success.some(x=>x.id===id)));
               setBulkApprovalResult(success.length+' registro(s) confirmado(s). '+failed.length+' falha(s).'+(failed.length?' '+failed.map(x=>x.number+': '+x.message).join(' | '):''));
             }catch(error){setBulkApprovalResult(error instanceof Error?error.message:String(error));}
             finally{setBulkApprovalBusy(false);}
-          }} className="rounded-lg bg-cyan-400 px-4 py-2 text-sm font-bold text-slate-950 disabled:opacity-50">{bulkApprovalBusy?'Salvando...':'Salvar data e hora dos selecionados'}</button>
+          }} className="rounded-lg bg-cyan-400 px-4 py-2 text-sm font-bold text-slate-950 disabled:opacity-50">{bulkApprovalBusy?'Salvando...':onBulkApprovalDecision?'Aprovar selecionados':'Salvar data e hora dos selecionados'}</button>
         </div>
         {bulkApprovalResult&&<p role="status" className="text-xs text-white">{bulkApprovalResult}</p>}
       </section>}

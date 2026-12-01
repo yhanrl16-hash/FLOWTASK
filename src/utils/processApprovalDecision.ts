@@ -1,3 +1,4 @@
+import {approvalTimeComments} from './approvalTimeComment';
 import type {ApprovalDecision,CommentItem,ProcessTask,Stage,User} from '../types';
 import {savedPaymentContext} from './stageRecordedContext';
 import {isPaymentSchedulingStage} from './paymentStageHandoff';
@@ -123,5 +124,7 @@ export function buildApprovalDecision(task:ProcessTask,stages:readonly Stage[],c
       ],
     };
 
-    return updatedTask;
+    if(approvalDecision!=='aprovado'||approvedAt)return updatedTask;
+    return {...updatedTask,comments:approvalTimeComments(updatedTask,currentUser,'effective',
+      undefined,newApprovalAction.decidedAt,timerStartedAt,'comment-approval-decision-'+approvalHistoryId)};
 }

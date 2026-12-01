@@ -1,3 +1,4 @@
+import {approvalTimeComments} from '../utils/approvalTimeComment';
 import {buildApprovalDecision} from '../utils/processApprovalDecision';
 import {effectiveApprovalTime,validateEffectiveApprovalTime} from '../utils/approvalEffectiveTime';
 import {stageResidence,formatStageResidence} from '../utils/stageResidence';
@@ -761,7 +762,8 @@ export const ProcessDetailModal: React.FC<ProcessDetailModalProps> = ({
     },stages,stamp,task);
     setApprovalForwardingSaveState('saving');
     try{
-      const confirmed=await onSaveApprovalForwardingConfirmed({...updated,auditLogs:[
+      const confirmed=await onSaveApprovalForwardingConfirmed({...updated,
+        comments:approvalTimeComments(updated,currentUser,'forward',task.approvalForwardedAt,iso,stamp,'comment-approval-forward-'+crypto.randomUUID()),auditLogs:[
         recordAudit(remove?'Data e hora de encaminhamento removidas':
           task.approvalForwardedAt?'Data e hora de encaminhamento editadas':'Registro de Encaminhamento para Aprovação',
           task.approvalForwardedAt||'Não informado',iso||'Não informado','Alteração na aba Aprovação'),
