@@ -5,12 +5,12 @@ import {synchronizeDistratoToAdministrative,distratoCostsSync} from '../utils/ca
 import {appendStageTransitionComment} from '../utils/stageTransitionComment';
 import {createProcessesWithIdentity} from './processIdentity';
 import {appendProcessRemittance,validateRemittance} from '../utils/processRemittance';
-import {canEditProcess} from './accessPolicy';
+import {authorizeProcessAction,canEditProcess} from './accessPolicy';
 import {mergeDeletedProcessComments} from '../utils/deleteProcessComment';
 import {reconcileProcessFields,reconcileProcessComments,reconcileProcessWorkflowEntries,reconcileProcessPendings} from '../utils/processFieldReconciliation';
 import {synchronizeFolderPathPending} from '../utils/processFolderPathPending';
 import {preserveSavedReviewPendingStateOnStageChange,preserveTerminalReviewPendingStatusesOnStageChange} from '../utils/reviewPendings';
-import {isAwaitingApprovalForwarding,synchronizeApprovalForwardingPending} from '../utils/approvalForwardingPending';
+import {isAwaitingApprovalForwarding,missingApprovalForwardingDateTime,synchronizeApprovalForwardingPending} from '../utils/approvalForwardingPending';
 import type {AccountProfile} from './accessPolicy';
 import type {ProcessRemittance,RemittanceDestination} from '../types';
 import {collection,deleteDoc,doc,getDocs,getDocsFromServer,onSnapshot,writeBatch,runTransaction} from 'firebase/firestore';
@@ -148,8 +148,8 @@ export async function saveSharedProcess(task:ProcessTask, existing=false, actor=
  }
 }
 /** Grava somente o registro factual e auditoria; não realiza uma decisão. */
-export async function recordSharedEffectiveApproval(expected:ProcessTask,approvedAt:string|undefined,actor:AccountProfile|null):Promise<ProcessTask>{
- if(!actor||!canEditProcess(actor))throw Error('Sem permissão para registrar a aprovação efetiva.');
+export async function recordSharedEffectiveApproval(expected:ProcessTask,approvedAt:string|undefined,actor:AccountProfile|null,stages:Stage[],approve?:(latest:ProcessTask,at:string)=>ProcessTask):Promise<ProcessTask>{
+ if(!actor||!canEditProcess(actor)||!authorizeProcessAction(actor,'decide_approval'))throw Error('Sem permissão para registrar a aprovação efetiva.');
  const stamp=new Date(),at=stamp.toISOString(),auditId=crypto.randomUUID();
  return runTransaction(accessDb,async tx=>{
   const ref=doc(processes,expected.id),snap=await tx.get(ref);
@@ -158,9 +158,13 @@ export async function recordSharedEffectiveApproval(expected:ProcessTask,approve
   const before=task.approvalEffectiveRegistration,seen=expected.approvalEffectiveRegistration;
   if(task.currentStageId!==expected.currentStageId||task.currentStageStartedAt!==expected.currentStageStartedAt||task.approvalForwardedAt!==expected.approvalForwardedAt||before?.approvedAt!==seen?.approvedAt||before?.registeredAt!==seen?.registeredAt)throw Error('O processo ou registro de aprovação mudou em outra sessão. Reabra e confira.');
   if(approvedAt!==undefined){const error=validateEffectiveApprovalTime(task,approvedAt,stamp);if(error)throw Error(error);}
-  if(before?.approvedAt===approvedAt)return task;
-  const updated=clean({...task,approvalEffectiveRegistration:approvedAt?{approvedAt,registeredAt:at,registeredBy:actor.name,registeredById:actor.id}:undefined,
-   auditLogs:[{id:auditId,taskId:task.id,processNumber:task.processNumber,timestamp:at,user:actor.name,action:approvedAt?'Data e hora da aprovação efetiva registradas':'Data e hora da aprovação efetiva removidas',previousValue:before?.approvedAt||'Não informado',newValue:approvedAt||'Não informado',details:'Registro factual; sem alteração da decisão ou etapa'},...(task.auditLogs||[])]});
+  const needsDecision=approvedAt!==undefined&&isAwaitingApprovalForwarding(task,stages);
+  if(needsDecision&&missingApprovalForwardingDateTime(task,stages))throw Error('Registre a data e hora do encaminhamento antes de aprovar.');
+  if(needsDecision&&!approve)throw Error('Fluxo de aprovação indisponível.');
+  if(!needsDecision&&before?.approvedAt===approvedAt)return task;
+  const approved=needsDecision&&approve?approve(task,approvedAt!):task;
+  const updated=clean({...approved,approvalEffectiveRegistration:approvedAt?{approvedAt,registeredAt:at,registeredBy:actor.name,registeredById:actor.id}:undefined,
+   auditLogs:[{id:auditId,taskId:task.id,processNumber:task.processNumber,timestamp:at,user:actor.name,action:approvedAt?'Data e hora da aprovação efetiva registradas':'Data e hora da aprovação efetiva removidas',previousValue:before?.approvedAt||'Não informado',newValue:approvedAt||'Não informado',details:needsDecision?'Aprovação e mudança de etapa registradas na mesma operação.':'Atualização do registro da aprovação efetiva.'},...(approved.auditLogs||[])]});
   tx.update(ref,{task:updated,updatedAt:at});
   return updated;
  });
