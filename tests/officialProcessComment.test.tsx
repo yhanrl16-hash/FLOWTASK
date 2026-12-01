@@ -136,6 +136,17 @@ const bilateral={
  distratoData:{totalToReceive:0},
  agreementData:{hasConstruction:false,hasIptuPayment:false,terminationReason:'80 - ADM - INCAPACIDADE FINANCEIRA'}
 } as ProcessTask;
+const reviewBlock='PENDÊNCIAS IDENTIFICADAS:\nEXTRATO DA COMISSÃO: ANEXAR DOCUMENTO.';
+const dirtyReason={...bilateral,agreementData:{...bilateral.agreementData!,terminationReason:reviewBlock}};
+assert.doesNotMatch(generateOfficialBilateralComment(dirtyReason),/PENDÊNCIAS IDENTIFICADAS|EXTRATO DA COMISSÃO/);
+const mixedReason={...dirtyReason,agreementData:{...dirtyReason.agreementData,terminationReason:'Desistência do lote\n'+reviewBlock}};
+const cleanBilateral=generateOfficialBilateralComment(mixedReason);
+assert.match(cleanBilateral,/MOTIVO DO CANCELAMENTO RELATADO PELO CLIENTE: DESISTÊNCIA DO LOTE\./);
+assert.doesNotMatch(cleanBilateral,/PENDÊNCIAS IDENTIFICADAS/);
+const savedWithReview='AUTORIZADO CANCELAMENTO DESTE CONTRATO.\nMOTIVO DO CANCELAMENTO RELATADO PELO CLIENTE: '+reviewBlock;
+assert.equal(officialCommentBody(bilateral,savedWithReview),'AUTORIZADO CANCELAMENTO DESTE CONTRATO.');
+assert.equal(resolveOfficialProcessComment({...bilateral,generatedProcessComment:savedWithReview},''),'AUTORIZADO CANCELAMENTO DESTE CONTRATO.');
+
 const bilateralText=generateOfficialProcessComment(bilateral);
 for(const expected of [
  'AUTORIZADO CANCELAMENTO DESTE CONTRATO.',

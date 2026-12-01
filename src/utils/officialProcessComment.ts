@@ -49,11 +49,22 @@ const legacyJudicialIdentity=(task:ProcessTask)=>{
 const identityKey=(value:string)=>value.trim().replace(/\s+/g,' ').replace(/\.$/,'').toLocaleUpperCase('pt-BR');
 /** Remove somente linhas que correspondem à identificação completa conhecida.
  * Não modifica texto financeiro, referências fiscais ou comentários publicados. */
+const pendingHeading=/\bPEND[ÊE]NCIAS\s+IDENTIFICADAS\s*:/i;
+const reasonHeading='MOTIVO DO CANCELAMENTO RELATADO PELO CLIENTE:';
+
+function withoutPendingReviewBlock(text:string):string{
+ const match=pendingHeading.exec(text);
+ if(!match)return text;
+ const prefix=text.slice(0,match.index).trimEnd();
+ if(!prefix.endsWith(reasonHeading))return prefix;
+ return prefix.slice(0,-reasonHeading.length).trimEnd();
+}
+
 export function officialCommentBody(task:ProcessTask,text:string):string{
  const candidates=[property(task),legacyJudicialIdentity(task),taskNameWithSale(task)].filter(Boolean);
  // Não remover nomes genéricos de tarefas ou linhas de prosa sem identificação.
  const known=new Set(candidates.filter(line=>/^(?:ID(?: DO CLIENTE)?\s*:)/i.test(line)).map(identityKey));
- return text.split(/\r?\n/).filter(line=>!known.has(identityKey(line))).join('\n').trim();
+ return withoutPendingReviewBlock(text).split(/\r?\n/).filter(line=>!known.has(identityKey(line))).join('\n').trim();
 }
 
 const propertyShort=(task:ProcessTask)=>{
@@ -157,7 +168,8 @@ function iptuPayment(task:ProcessTask){
  }
  return 'PARA ESSE DISTRATO NAO HAVERA PAGAMENTO DE IPTU.';
 }
-const reason=(task:ProcessTask)=>upper(task.agreementData?.terminationReason||task.adminCancellationData?.terminationReason);
+const reason=(task:ProcessTask)=>
+ upper(withoutPendingReviewBlock(task.agreementData?.terminationReason||task.adminCancellationData?.terminationReason||''));
 const addReason=(task:ProcessTask)=>reason(task)?`MOTIVO DO CANCELAMENTO RELATADO PELO CLIENTE: ${reason(task).replace(/\.+$/,'')}.`:'';
 const validRows=(rows:InstallmentSimulation[]|undefined)=>rows?.filter(r=>positive(r.amount)&&r.number>0)||[];
 function rowsText(rows:InstallmentSimulation[],count:number,regular:number|undefined,due:string|undefined){
@@ -267,8 +279,8 @@ export function generateOfficialAdministrativeComment(task:ProcessTask):string {
  * Sem edição salva, manter a atualização automática dos dados financeiros.
  */
 export function resolveOfficialProcessComment(task:ProcessTask,generated:string):string {
- if(task.generatedProcessComment !== undefined) return task.generatedProcessComment;
- return withAdministrativeDefaultingDate(task,synchronizeAdministrativeCommentFinancials(task,generated));
+ if(task.generatedProcessComment !== undefined) return withoutPendingReviewBlock(task.generatedProcessComment);
+ return withAdministrativeDefaultingDate(task,synchronizeAdministrativeCommentFinancials(task,withoutPendingReviewBlock(generated)));
 }
 
 /** Refresh only monetary lines in an older saved official comment. Preserve manual prose. */
