@@ -1,5 +1,5 @@
 import type {ProcessTask,Stage} from '../types';
-import {formatApprovalProcessSummary} from './approvalProcessSummary';
+import {registeredProcessFolder} from './approvalProcessSummary';
 import {isProcessInNavigationGroup} from './processNavigationCounts';
 
 /** Somente processos efetivamente arquivados, remetidos ou nas etapas
@@ -14,17 +14,11 @@ export function filterArchiveSummaryProcesses(
  });
 }
 
-export function formatArchiveProcessSummary(task:ProcessTask,stages:readonly Stage[]):string{
- const stage=stages.find(item=>item.id===task.currentStageId);
- const archiveRemittance=task.remittances?.find(row=>
-   row.destination==='Arquivo Geral'||row.destination==='Arquivo & Financeiro');
- const destination=archiveRemittance?.destination||task.archiveDestination;
- const status=task.isArchived?'ARQUIVADO'
-   :archiveRemittance?'ENCAMINHADO AO '+archiveRemittance.destination.toLocaleUpperCase('pt-BR')
-   :stage?'EM ETAPA DO ARQUIVO: '+stage.name.toLocaleUpperCase('pt-BR')
-   :'EM ETAPA DO ARQUIVO';
- const detail=destination&&!archiveRemittance&&!task.isArchived?' | DESTINO: '+destination.toLocaleUpperCase('pt-BR'):'';
- return formatApprovalProcessSummary(task)+'\nSITUAÇÃO NO ARQUIVO: '+status+detail;
+export function formatArchiveProcessSummary(task:ProcessTask,_stages:readonly Stage[]):string{
+ const commentPath=(task.comments||[]).find(comment=>comment.content.startsWith('Caminho do processo: '))?.content.slice('Caminho do processo: '.length).trim()||'';
+ const folder=commentPath||registeredProcessFolder(task);
+ const id=String(task.clientId??'').trim();
+ return 'ID: '+(id||'NÃO INFORMADO')+'\n\nCAMINHO: '+(folder||'NÃO CADASTRADO');
 }
 
 /** Resumo editável baseado exclusivamente nos processos enviados à aba Arquivo. */
