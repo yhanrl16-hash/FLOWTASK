@@ -1,3 +1,4 @@
+import {approvalTimeComments} from '../utils/approvalTimeComment';
 import {validateEffectiveApprovalTime} from '../utils/approvalEffectiveTime';
 import {standardTaskName} from '../utils/processIdentity';
 import {appendAnalysisStartComment} from '../utils/conferenceWorkClock';
@@ -163,7 +164,9 @@ export async function recordSharedEffectiveApproval(expected:ProcessTask,approve
   if(needsDecision&&!approve)throw Error('Fluxo de aprovação indisponível.');
   if(!needsDecision&&before?.approvedAt===approvedAt)return task;
   const approved=needsDecision&&approve?approve(task,approvedAt!):task;
-  const updated=clean({...approved,approvalEffectiveRegistration:approvedAt?{approvedAt,registeredAt:at,registeredBy:actor.name,registeredById:actor.id}:undefined,
+  const updated=clean({...approved,
+   comments:approvalTimeComments(approved,actor,'effective',before?.approvedAt,approvedAt,at,'comment-approval-effective-'+auditId),
+   approvalEffectiveRegistration:approvedAt?{approvedAt,registeredAt:at,registeredBy:actor.name,registeredById:actor.id}:undefined,
    auditLogs:[{id:auditId,taskId:task.id,processNumber:task.processNumber,timestamp:at,user:actor.name,action:approvedAt?'Data e hora da aprovação efetiva registradas':'Data e hora da aprovação efetiva removidas',previousValue:before?.approvedAt||'Não informado',newValue:approvedAt||'Não informado',details:needsDecision?'Aprovação e mudança de etapa registradas na mesma operação.':'Atualização do registro da aprovação efetiva.'},...(approved.auditLogs||[])]});
   tx.update(ref,{task:updated,updatedAt:at});
   return updated;
