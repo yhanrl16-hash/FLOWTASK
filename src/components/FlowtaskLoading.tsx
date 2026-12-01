@@ -14,7 +14,6 @@ export function FlowtaskLoading({uid}: {uid?: string}) {
    <FlowtaskBrandMark size="lg" animated={false}/>
    <span className="ft-brand-wordmark text-[clamp(2rem,9vw,2.75rem)] [mask-position:center]"/>
   </div>
-  {season && <div className="ft-season-lights" aria-hidden="true" />}
   {season && <SeasonalOrnaments season={season} placement="header" />}
   <div className="w-56 max-w-full aspect-square" aria-hidden="true">
    <HoloGlobe size={224} className="h-full w-full"/>
