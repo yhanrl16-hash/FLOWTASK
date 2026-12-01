@@ -4,6 +4,8 @@ import type {ProcessTask,Stage} from '../types';
 import {generateApprovalProcessesSummary} from '../utils/approvalProcessSummary';
 import {getApprovalNavigationBuckets} from '../utils/approvalNavigation';
 import {nextApprovalStage} from '../utils/processApprovalDecision';
+import {parseAssistantTaskLookup,findAssistantTasks} from '../utils/assistantTaskLookup';
+import {getUnifiedArchiveProcesses} from '../utils/processNavigationCounts';
 import './processAssistant.css';
 
 type BatchAction='approve'|'forward';
@@ -127,6 +129,20 @@ export function ProcessAssistant({userName,userId,tasks,stages,ready,canApprove,
   const buckets=getApprovalNavigationBuckets(tasks,stages,new Date());
   const ordinal=/^abr[aeir]+\s+(?:o |a )?(primeiro|segundo|terceiro|ultimo)$/.exec(query);
   if(ordinal){const i=ordinal[1]==='primeiro'?0:ordinal[1]==='segundo'?1:ordinal[1]==='terceiro'?2:lastResults.length-1;const current=tasks.find(t=>t.id===lastResults[i]?.id);if(current){onOpenTask(current);setAnswer('Abri '+current.processNumber+'.');}else fail('context_missing','Não há um resultado correspondente na última lista.');return;}
+  const lookup=parseAssistantTaskLookup(command);
+  if(lookup){
+   const found=findAssistantTasks(tasks,lookup);
+   setPendingAction(undefined);
+   if(!found.length){setLastResults([]);fail('no_results','Não encontrei processo correspondente ao identificador informado na base disponível.');return;}
+   setMatches(found.slice(0,20));setLastResults(found.slice(0,20));
+   if(found.length!==1){setAnswer(`Encontrei ${found.length} processos correspondentes. Selecione o imóvel correto na lista (até 20 resultados). Nenhum registro foi alterado.`);return;}
+   const task=found[0];
+   const stage=stages.find(s=>s.id===task.currentStageId)?.name||'Etapa não informada';
+   const approval=buckets.pending.some(t=>t.id===task.id)?'Aprovação — Pendentes de envio':buckets.sent.some(t=>t.id===task.id)?'Aprovação — Enviados':buckets.approved.some(t=>t.id===task.id)?'Aprovação — Aprovados':'';
+   const archive=getUnifiedArchiveProcesses([task],stages).length>0;
+   setAnswer([ 'Localizei o processo na base disponível.', 'ID do cliente: '+(task.clientId||'Não informado'), 'Processo: '+(task.processNumber||'Não informado'), 'Titular: '+(task.clientName||'Não informado'), 'Imóvel: QD '+(task.quadra||'—')+' · LT '+(task.lote||'—')+' · '+(task.loteamento||task.enterprise||'Não informado'), 'Etapa atual: '+stage, ...(approval?['Fila: '+approval]:[]), ...(archive?['Também consta na navegação de arquivo/concluídos.']:[]), 'Responsável: '+(task.currentAssignee||'Não informado'), 'Clique no processo abaixo para abrir os detalhes.' ].join('\n'));
+   return;
+  }
   if(isQuestion(query)&&/aprov|envio/.test(query)&&!/resumo/.test(query)){const list=/pendente|envio|encaminh/.test(query)?buckets.pending:/ja aprov|foram aprov|aprovados/.test(query)?buckets.approved:buckets.sent;setMatches(list.slice(0,20));setLastResults(list.slice(0,20));setAnswer(list.length?`${list.length} processo(s) encontrado(s). Consulta realizada, sem alterar registros.`:'Nenhum processo encontrado nessa fila.');return;}
   if(/\bresumo\b/.test(query)&&/aprov/.test(query)){
    setAnswer(generateApprovalProcessesSummary(buckets.pending,stages)||'Nenhum processo pendente de envio.');
@@ -218,7 +234,7 @@ export function ProcessAssistant({userName,userId,tasks,stages,ready,canApprove,
     <p aria-live="polite" className="whitespace-pre-wrap break-words">{answer}</p>
     {!batch&&matches.length>0&&<ul className="space-y-1">{matches.map(task=><li key={task.id}>
      <button type="button" onClick={()=>onOpenTask(task)} className="text-left underline">
-      {task.processNumber} · {task.clientName||task.taskName} · {stages.find(stage=>stage.id===task.currentStageId)?.name||'Etapa não informada'}
+      {task.processNumber} · ID {task.clientId||task.id} · {task.clientName||task.taskName} · QD {task.quadra||'—'} LT {task.lote||'—'} · {task.loteamento||task.enterprise} · {stages.find(stage=>stage.id===task.currentStageId)?.name||'Etapa não informada'}
      </button>
     </li>)}</ul>}
    </div>
