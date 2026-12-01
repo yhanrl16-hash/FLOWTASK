@@ -5,21 +5,25 @@ import './seasonalAppearance.css';
 
 const preferenceKey = (uid: string) => 'flowtask_hide_seasonal_decorations_' + uid;
 
-export function useSeasonalAppearance(uid: string) {
+export function useSeasonalAppearance(uid?: string) {
   const [settings, setSettings] = useState<SeasonSettings>({});
   const [connection, setConnection] = useState<'loading' | 'ready' | 'error'>('loading');
   const [hidden, setHidden] = useState(() => {
-    try { return localStorage.getItem(preferenceKey(uid)) === '1'; }
+    try { return Boolean(uid && localStorage.getItem(preferenceKey(uid)) === '1'); }
     catch { return false; }
   });
 
-  useEffect(() => watchSeasonSettings(value => {
-    setSettings(value);
-    setConnection('ready');
-  }, () => setConnection('error')), [uid]);
+  useEffect(() => {
+    if (!uid) return;
+    return watchSeasonSettings(value => {
+      setSettings(value);
+      setConnection('ready');
+    }, () => setConnection('error'));
+  }, [uid]);
 
   function updateHidden(value: boolean) {
     setHidden(value);
+    if (!uid) return;
     try { localStorage.setItem(preferenceKey(uid), value ? '1' : '0'); }
     catch { /* The preference still applies for this session. */ }
   }
