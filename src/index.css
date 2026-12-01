@@ -2058,11 +2058,15 @@ body { margin: 0; }
 /* Abas do processo: uma borda externa e apenas sublinhado nas opções.
    Escopo restrito para preservar o estilo das demais navegações. */
 .flowtask-app .ft-process-tabs {
+  --ft-process-tab-gap: .375rem;
+  display:grid;
+  gap:var(--ft-process-tab-gap);
+  /* Fit the available width, with at most six equally spaced tracks. */
+  grid-template-columns:repeat(auto-fit,minmax(max(min(100%,8rem),calc((100% - 5 * var(--ft-process-tab-gap)) / 6)),1fr));
   border:1px solid color-mix(in srgb,var(--ft-border-color,#64748b) 80%,transparent);
   border-radius:12px;
 }
 .flowtask-app .ft-process-tabs > button.ft-navigation-tab {
-  flex:1 0 auto;
   max-width:100%;
   min-width:0;
   text-align:center;
