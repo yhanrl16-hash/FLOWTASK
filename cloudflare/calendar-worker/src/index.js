@@ -108,7 +108,7 @@ async function api(req,env,path){
   await db.prepare('DELETE FROM calendar_states WHERE expires_at < ?').bind(Date.now()).run();
   await db.prepare('INSERT INTO calendar_states(state_hash,uid,verifier,expires_at) VALUES(?,?,?,?)').bind(await digest(state),uid,await seal(env,uid,verifier),Date.now()+600000).run();
   const url=new URL('https://accounts.google.com/o/oauth2/v2/auth');
-  for(const [k,v] of Object.entries({client_id:env.GOOGLE_CALENDAR_CLIENT_ID,redirect_uri:env.GOOGLE_CALENDAR_REDIRECT_URI,response_type:'code',scope:'https://www.googleapis.com/auth/calendar.readonly https://www.googleapis.com/auth/calendar.events',access_type:'offline',prompt:'consent',state,code_challenge:challenge,code_challenge_method:'S256'}))url.searchParams.set(k,v);
+  for(const [k,v] of Object.entries({client_id:env.GOOGLE_CALENDAR_CLIENT_ID,redirect_uri:env.GOOGLE_CALENDAR_REDIRECT_URI,response_type:'code',scope:'https://www.googleapis.com/auth/calendar.readonly https://www.googleapis.com/auth/calendar.events https://www.googleapis.com/auth/drive.file',access_type:'offline',prompt:'consent',state,code_challenge:challenge,code_challenge_method:'S256'}))url.searchParams.set(k,v);
   return json({url:url.toString()});
  }
  const conn=await db.prepare('SELECT * FROM calendar_connections WHERE uid=?').bind(uid).first();

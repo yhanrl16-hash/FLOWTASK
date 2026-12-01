@@ -318,6 +318,9 @@ export const ProcessDetailModal: React.FC<ProcessDetailModalProps> = ({
   })();
   const [newDocNotes, setNewDocNotes] = useSessionDraftState(currentUser.id,draftScope,'newDocNotes','');
   const [selectedDocForVersion, setSelectedDocForVersion] = useState<DocumentItem | null>(null);
+  const [versionFile,setVersionFile]=useState<File|null>(null);
+  const [versionUploadError,setVersionUploadError]=useState('');
+  const [versionUploading,setVersionUploading]=useState(false);
   const [versionNotes, setVersionNotes] = useSessionDraftState(currentUser.id,draftScope,'versionNotes','');
 
   const [approvalDecision, setApprovalDecision] = useSessionDraftState<ApprovalDecision>(currentUser.id,draftScope,'approvalDecision','aprovado');
@@ -668,7 +671,7 @@ export const ProcessDetailModal: React.FC<ProcessDetailModalProps> = ({
 
   const handleAddDocument = async (e: React.FormEvent) => {
     e.preventDefault();
-    if(!selectedDriveFile || driveUploading)return;
+    if(!selectedDriveFile || driveUploading || !canEditAdmin)return;
     setDriveError('');
     let filename:string;
     try{
@@ -689,7 +692,7 @@ export const ProcessDetailModal: React.FC<ProcessDetailModalProps> = ({
         size:(selectedDriveFile.size/1048576).toFixed(2)+' MB',
         uploadedAt:now,uploadedBy:currentUser.name,stageName:currentStage?.name||'Geral',
         version:1,notes:newDocNotes.trim()||undefined,
-        versionHistory:[{version:1,uploadedAt:now,uploadedBy:currentUser.name,stageName:currentStage?.name||'Geral',notes:newDocNotes.trim()||'Arquivo enviado ao Google Drive',size:(selectedDriveFile.size/1048576).toFixed(2)+' MB'}],
+        versionHistory:[{version:1,uploadedAt:now,uploadedBy:currentUser.name,stageName:currentStage?.name||'Geral',notes:newDocNotes.trim()||'Arquivo enviado ao Google Drive',size:(selectedDriveFile.size/1048576).toFixed(2)+' MB',url:result.url}],
         driveFileId:result.id,driveUrl:result.url
       };
       onUpdateTask({...task,documents:[...task.documents,newDoc],auditLogs:[recordAudit('Documento enviado ao Google Drive',undefined,newDoc.name),...task.auditLogs]});
@@ -698,51 +701,36 @@ export const ProcessDetailModal: React.FC<ProcessDetailModalProps> = ({
     finally{setDriveUploading(false);}
   };
 
-  const handleAddDocumentVersion = (e: React.FormEvent) => {
+  const handleAddDocumentVersion = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!selectedDocForVersion) return;
-
-    const nextVersionNumber = selectedDocForVersion.version + 1;
-    const newVersionRecord = {
-      version: nextVersionNumber,
-      uploadedAt: new Date().toISOString(),
-      uploadedBy: currentUser.name,
-      stageName: currentStage?.name || 'Geral',
-      notes: versionNotes.trim() || `Revisão versão ${nextVersionNumber}`,
-      size: '1.5 MB',
-    };
-
-    const updatedDocs = task.documents.map((d) => {
-      if (d.id === selectedDocForVersion.id) {
-        return {
-          ...d,
-          version: nextVersionNumber,
-          uploadedAt: new Date().toISOString(),
-          uploadedBy: currentUser.name,
-          stageName: currentStage?.name || 'Geral',
-          notes: versionNotes.trim() || d.notes,
-          versionHistory: [newVersionRecord, ...d.versionHistory],
-        };
-      }
-      return d;
-    });
-
-    const updatedTask: ProcessTask = {
-      ...task,
-      documents: updatedDocs,
-      auditLogs: [
-        recordAudit(
-          'Nova Versão de Documento',
-          `v${selectedDocForVersion.version}`,
-          `v${nextVersionNumber} para ${selectedDocForVersion.name}`
-        ),
-        ...task.auditLogs,
-      ],
-    };
-
-    onUpdateTask(updatedTask);
-    setSelectedDocForVersion(null);
-    setVersionNotes('');
+    if(!selectedDocForVersion||!versionFile||versionUploading||!canEditAdmin)return;
+    const doc=selectedDocForVersion;
+    const version=doc.version+1;
+    setVersionUploading(true);
+    setVersionUploadError('');
+    try{
+      const result=await uploadProcessAttachment(versionFile,task.processNumber);
+      const uploadedAt=new Date().toISOString();
+      const size=(versionFile.size/1048576).toFixed(2)+' MB';
+      const stageName=currentStage?.name||'Geral';
+      const notes=versionNotes.trim();
+      const previousUrl='driveUrl' in doc&&typeof doc.driveUrl==='string'?doc.driveUrl:doc.url;
+      const history=doc.versionHistory.map(record=>record.version===doc.version&&!record.url&&previousUrl
+        ?{...record,url:previousUrl}:record);
+      const record={version,uploadedAt,uploadedBy:currentUser.name,stageName,notes,size,url:result.url};
+      const updated={...doc,...record,fileType:versionFile.type==='application/pdf'?'pdf':'outro',
+        driveFileId:result.id,driveUrl:result.url,versionHistory:[record,...history]};
+      const saved=onUpdateTask({...task,documents:task.documents.map(item=>item.id===doc.id?updated:item),
+        auditLogs:[recordAudit('Nova Versão de Documento',`v${doc.version}`,`v${version} para ${doc.name}`),...task.auditLogs]});
+      if(saved===false)throw Error('Arquivo enviado, mas o processo não confirmou a atualização.');
+      setSelectedDocForVersion(null);
+      setVersionFile(null);
+      setVersionNotes('');
+    }catch(error){
+      setVersionUploadError(error instanceof Error?error.message:'Falha ao enviar a versão ao Google Drive.');
+    }finally{
+      setVersionUploading(false);
+    }
   };
 
   const saveApprovalForwardingDateTime=async(remove=false)=>{
@@ -2234,7 +2222,7 @@ export const ProcessDetailModal: React.FC<ProcessDetailModalProps> = ({
                 </div>
 
                 <button
-                  onClick={() => setShowAddDocModal(true)}
+                  disabled={!canEditAdmin} onClick={() => setShowAddDocModal(true)}
                   className="flex items-center gap-1.5 px-3 py-1.5 text-xs font-bold bg-indigo-600 text-white rounded-lg hover:bg-indigo-700 shadow-2xs cursor-pointer"
                 >
                   <Upload className="w-3.5 h-3.5" />
@@ -2329,12 +2317,17 @@ export const ProcessDetailModal: React.FC<ProcessDetailModalProps> = ({
                     </span>
                     <button
                       type="button"
-                      onClick={() => setSelectedDocForVersion(null)}
+                      disabled={versionUploading} onClick={() => setSelectedDocForVersion(null)}
                       className="text-slate-400 hover:text-slate-700 cursor-pointer"
                     >
                       <X className="w-4 h-4" />
                     </button>
                   </div>
+                  <label className="block text-xs font-semibold">Arquivo da nova versão no Drive vinculado ao Calendário
+                    <input type="file" required accept=".pdf,.jpg,.jpeg,.png,.docx,.xlsx" disabled={versionUploading}
+                      onChange={event=>setVersionFile(event.target.files?.[0]??null)} className="mt-1 block w-full"/>
+                  </label>
+                  {versionUploadError&&<p role="alert" className="text-xs text-rose-700">{versionUploadError}</p>}
                   <div>
                     <label className="block text-[11px] font-bold text-slate-600 mb-1">
                       Justificativa da Nova Versão *
@@ -2351,16 +2344,17 @@ export const ProcessDetailModal: React.FC<ProcessDetailModalProps> = ({
                   <div className="flex justify-end gap-2 pt-2">
                     <button
                       type="button"
-                      onClick={() => setSelectedDocForVersion(null)}
+                      disabled={versionUploading} onClick={() => setSelectedDocForVersion(null)}
                       className="px-3 py-1.5 text-xs text-slate-600 hover:text-slate-900 cursor-pointer"
                     >
                       Cancelar
                     </button>
                     <button
                       type="submit"
+                      disabled={versionUploading||!versionFile}
                       className="px-4 py-1.5 text-xs font-bold bg-indigo-600 text-white rounded-lg hover:bg-indigo-700 cursor-pointer"
                     >
-                      Salvar Versão v{selectedDocForVersion.version + 1}
+                      {versionUploading?'Enviando…':`Salvar versão v${selectedDocForVersion.version + 1}`}
                     </button>
                   </div>
                 </form>
@@ -2402,13 +2396,20 @@ export const ProcessDetailModal: React.FC<ProcessDetailModalProps> = ({
 
                         <div className="flex items-center gap-2 self-end sm:self-center">
                           <button
-                            onClick={() => setSelectedDocForVersion(doc)}
+                            disabled={!canEditAdmin||versionUploading} onClick={() => {setVersionFile(null);setVersionUploadError('');setSelectedDocForVersion(doc);}}
                             className="px-2.5 py-1 text-xs font-bold bg-slate-100 hover:bg-slate-200 text-slate-700 rounded-lg border border-slate-200 transition cursor-pointer"
                           >
                             + Nova Versão
                           </button>
                         </div>
                       </div>
+                      {doc.versionHistory.some(record=>record.version<doc.version&&record.url)&&
+                        <ul className="flex flex-wrap gap-3 text-xs" aria-label="Arquivos das versões anteriores">
+                          {doc.versionHistory.filter(record=>record.version<doc.version&&record.url).map(record=>
+                            <li key={record.version}><a href={record.url} target="_blank" rel="noopener noreferrer" className="underline">
+                              Abrir versão {record.version}
+                            </a></li>)}
+                        </ul>}
                     </div>
                   ))
                 )}
