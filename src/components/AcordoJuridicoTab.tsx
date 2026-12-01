@@ -258,22 +258,24 @@ export const AcordoJuridicoTab: React.FC<AcordoJuridicoTabProps> = ({
         return true;
       }catch(error){setScheduleErrors(old=>({...old,[label]:error instanceof Error?error.message:'Confira os valores das parcelas.'}));return false;}
     };
-    return <div className="space-y-2 border rounded-lg p-3">
-      <label className="flex gap-2 text-sm font-semibold"><input type="checkbox" disabled={!canEdit} checked={manual} onChange={e=>{if(e.target.checked&&!rows.length)setRows(auto.schedule);setManual(e.target.checked);setScheduleErrors(old=>({...old,[label]:''}));}}/>{label} — valores e vencimentos manuais</label>
+    return <div className="min-w-0 space-y-2 rounded-lg border p-3" aria-label={'Parcelas — '+label}>
+      <label className="flex gap-2 text-sm font-semibold"><input type="checkbox" disabled={!canEdit} checked={manual} onChange={e=>{if(e.target.checked&&!rows.length)setRows(auto.schedule);setManual(e.target.checked);setScheduleErrors(old=>({...old,[label]:''}));}}/>{beneficiaryType==='Requerente'?'Titular':label} — valores e vencimentos manuais</label>
       {manual&&<>
         <p className="text-xs">Ao informar um vencimento, as parcelas seguintes assumem o mesmo dia nos meses subsequentes. Edite e confirme com Enter ou ao sair do campo. O valor ficará fixado e o saldo será redistribuído entre as parcelas livres, com ajuste de centavos na última parcela livre.</p>
         <button type="button" disabled={!canEdit||!rows.length} onClick={()=>distribute(rows.map(r=>({...r,isFixed:false})))}>Recalcular todas</button>
-        {rows.map((row,i)=><div key={i} className="flex flex-wrap gap-2 items-center">
-          <span>{i+1}ª {row.isFixed?'· Fixada':''}</span>
-          <input aria-label={label+' vencimento '+(i+1)} type="date" disabled={!canEdit} value={row.dueDate} onChange={e=>{const date=e.target.value;setRows(rows.map((r,j)=>j===i?{...r,dueDate:date}:j>i&&date?{...r,dueDate:monthlyDueDate(date,j-i)}:r));}}/>
-          <CurrencyInput key={row.amount} aria-label={label+' valor '+(i+1)} type="number" min="0" step="0.01" disabled={!canEdit} defaultValue={row.amount} onKeyDown={e=>{if(e.key==='Enter'){e.preventDefault();e.currentTarget.blur();}}} onBlur={e=>{
+        {rows.map((row,i)=><div key={i} className="grid min-w-0 grid-cols-[minmax(2rem,auto)_minmax(0,1fr)_minmax(0,1fr)] items-center gap-x-2 gap-y-1 rounded-md border border-slate-500/30 px-2 py-1.5 text-xs">
+          <span className="font-semibold" title={row.isFixed?'Parcela fixada':undefined}>{i+1}ª{row.isFixed&&<span className="block text-[10px]">Fixada</span>}</span>
+          <input className="w-full min-w-0 rounded border px-1.5 py-1 text-xs" aria-label={label+' vencimento '+(i+1)} type="date" disabled={!canEdit} value={row.dueDate} onChange={e=>{const date=e.target.value;setRows(rows.map((r,j)=>j===i?{...r,dueDate:date}:j>i&&date?{...r,dueDate:monthlyDueDate(date,j-i)}:r));}}/>
+          <CurrencyInput className="w-full min-w-0 rounded border py-1 pr-1 text-xs tabular-nums" key={row.amount} aria-label={label+' valor '+(i+1)} type="number" min="0" step="0.01" disabled={!canEdit} defaultValue={row.amount} onKeyDown={e=>{if(e.key==='Enter'){e.preventDefault();e.currentTarget.blur();}}} onBlur={e=>{
             const raw=e.currentTarget.value;const value=Number(raw);
             if(!raw.trim()||!Number.isFinite(value)||value<0){e.currentTarget.value=String(row.amount);setScheduleErrors(old=>({...old,[label]:'Informe um valor válido.'}));return;}
             if(cents(value)===cents(row.amount))return;
             if(!distribute(rows.map((r,j)=>i===j?{...r,amount:value,isFixed:true}:r)))e.currentTarget.value=String(row.amount);
           }}/>
-          {row.isFixed&&<button type="button" disabled={!canEdit} onClick={()=>distribute(rows.map((r,j)=>i===j?{...r,isFixed:false}:r))}>Liberar</button>}
-          <button type="button" disabled={!canEdit||rows.length<=1} onClick={()=>distribute(rows.filter((_,j)=>i!==j))}>Remover</button>
+          <div className="col-start-2 col-span-2 flex flex-wrap justify-end gap-x-3 text-[11px]">
+            {row.isFixed&&<button type="button" disabled={!canEdit} onClick={()=>distribute(rows.map((r,j)=>i===j?{...r,isFixed:false}:r))}>Liberar</button>}
+            <button type="button" disabled={!canEdit||rows.length<=1} onClick={()=>distribute(rows.filter((_,j)=>i!==j))}>Remover</button>
+          </div>
         </div>)}
         <button type="button" disabled={!canEdit||rows.length>=1000} onClick={()=>distribute([...rows,{number:rows.length+1,amount:0,dueDate:(()=>{for(let i=rows.length-1;i>=0;i--)if(rows[i].dueDate)return monthlyDueDate(rows[i].dueDate,rows.length-i);return '';})(),beneficiaryType,isFixed:false}])}>+ Adicionar parcela</button>
       </>}
@@ -624,8 +626,10 @@ export const AcordoJuridicoTab: React.FC<AcordoJuridicoTabProps> = ({
         <p>Valor destinado ao advogado: <strong>{formatBRL(allocatedLawyerCents/100)}</strong></p>
         <p>Total a pagar aos beneficiários: <strong>{formatBRL(globalPayableCents/100)}</strong></p>
         {includedFees&&allocatedLawyerCents>distributableCents&&<p role="alert">O valor do advogado supera o saldo disponível do acordo.</p>}
-        {netAmountToReceive>0&&scheduleEditor('Cliente',manualApplicant,setManualApplicant,applicantRows,setApplicantRows,applicantAuto,applicantDiff,'Requerente')}
-        {hasLawyerFees&&lawyerFeesAmount>0&&scheduleEditor('Advogado',manualLawyer,setManualLawyer,lawyerRows,setLawyerRows,lawyerAuto,lawyerDiff,'Advogado')}
+        <div className="grid items-start gap-3" style={{gridTemplateColumns:'repeat(auto-fit, minmax(min(100%, 24rem), 1fr))'}}>
+          {netAmountToReceive>0&&scheduleEditor('Cliente',manualApplicant,setManualApplicant,applicantRows,setApplicantRows,applicantAuto,applicantDiff,'Requerente')}
+          {hasLawyerFees&&lawyerFeesAmount>0&&scheduleEditor('Advogado',manualLawyer,setManualLawyer,lawyerRows,setLawyerRows,lawyerAuto,lawyerDiff,'Advogado')}
+        </div>
         <p>Saldo global não distribuído nas parcelas: <strong>{formatBRL((globalPayableCents-sumRows(applicantCalc.schedule)-sumRows(lawyerCalc.schedule))/100)}</strong></p>
       </div>
       {/* Parcelamento do Requerente & Simulação */}
