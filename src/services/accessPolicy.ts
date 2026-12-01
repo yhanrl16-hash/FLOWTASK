@@ -23,15 +23,17 @@ export const PROCESS_PERMISSIONS = [
   { id: 'create', label: 'Criar processos' },
   { id: 'edit', label: 'Editar dados dos processos' },
   { id: 'delete', label: 'Excluir processos' },
-  { id: 'approve', label: 'Aprovar e alterar etapas' },
+  { id: 'approve', label: 'Alterar etapas' },
+  { id: 'decide_approval', label: 'Aprovar, reprovar ou solicitar correção (requer edição)' },
+  { id: 'pause_sla', label: 'Pausar e retomar SLA (requer edição)' },
   { id: 'transfer', label: 'Transferir processos' },
   { id: 'view_financial', label: 'Visualizar valores financeiros' }
 ] as const;
 export type ProcessPermission = typeof PROCESS_PERMISSIONS[number]['id'];
 export function hasProcessPermission(profile: AccountProfile | null, permission: ProcessPermission): boolean {
-  // Every active account may operate on processes. Account and configuration
-  // management remains restricted to administrators elsewhere in the app.
-  return Boolean(profile?.active && PROCESS_PERMISSIONS.some(p=>p.id===permission));
+  return Boolean(profile?.active && (profile.role==='Administrador' ||
+    profile.processPermissions?.includes(permission) ||
+    (permission==='edit' && profile.canEditProcesses===true)));
 }
 
 /**

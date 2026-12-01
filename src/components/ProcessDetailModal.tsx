@@ -155,6 +155,8 @@ interface ProcessDetailModalProps {
   onSaveApprovalForwardingConfirmed?: (updatedTask: ProcessTask) => Promise<boolean>;
   onSaveEffectiveApprovalTime?: (expected:ProcessTask,approvedAt:string|undefined)=>Promise<boolean>;
   canEditAdmin?: boolean;
+  canPauseSla?: boolean;
+  canDecideApproval?: boolean;
   clockCoveredByModal?: boolean;
   zohoStatus?:ZohoSyncStatus;
   onProcessNotification?: (notification: NotificationItem) => void;
@@ -184,6 +186,8 @@ export const ProcessDetailModal: React.FC<ProcessDetailModalProps> = ({
   onRecordAnalysisStart,
   diagnosticSyncState,
   canEditAdmin = false,
+  canPauseSla = false,
+  canDecideApproval = false,
   clockCoveredByModal = false,
   onOpenEdit,
   onDeleteTask,
@@ -409,7 +413,7 @@ export const ProcessDetailModal: React.FC<ProcessDetailModalProps> = ({
     showCommissionSaleCancellationObservation]);
 
   const toggleSlaPause = () => {
-    if (!isSlaActive) return;
+    if (!isSlaActive||!canPauseSla) return;
     const stamp=new Date().toISOString();
     if(!task.slaPause?.pausedAt){
       const reason=window.prompt('Motivo obrigatório para pausar o SLA desta etapa:')?.trim();
@@ -775,7 +779,7 @@ export const ProcessDetailModal: React.FC<ProcessDetailModalProps> = ({
   };
 
   const saveEffectiveApproval=async(remove=false)=>{
-    if(!canEditAdmin||!onSaveEffectiveApprovalTime||effectiveApprovalBusy)return;
+    if(!canDecideApproval||!onSaveEffectiveApprovalTime||effectiveApprovalBusy)return;
     const iso=remove?undefined:approvalLocalDateTimeToIso(effectiveApprovalInput.trim())||undefined;
     const error=remove?'':!iso?'Informe data e hora válidas da aprovação.':validateEffectiveApprovalTime(task,iso,new Date());
     if(error){setEffectiveApprovalMessage(error);return;}
@@ -791,6 +795,7 @@ export const ProcessDetailModal: React.FC<ProcessDetailModalProps> = ({
   const handleSubmitApproval = (e: React.FormEvent) => {
     e.preventDefault();
     setApprovalError('');
+    if(!canDecideApproval){setApprovalError('Sem permissão para decidir a aprovação.');return;}
     if(approvalForwardingSaveState==='saving'||effectiveApprovalBusy)return;
     if(missingApprovalForwardingDateTime(task,stages)){
      setApprovalError('Pendência obrigatória: registre e salve a data e hora do encaminhamento para aprovação nesta aba antes de decidir.');
@@ -1507,7 +1512,7 @@ export const ProcessDetailModal: React.FC<ProcessDetailModalProps> = ({
                   </p>
                 </div>
               </details>
-              {isSlaActive && <button type="button" onClick={toggleSlaPause} className="rounded-lg border border-sky-400 px-3 py-1.5 text-xs font-bold text-sky-200 hover:bg-sky-900/30">{task.slaPause?.pausedAt?'Retomar SLA':'Pausar SLA'}</button>}
+              {isSlaActive && canPauseSla && <button type="button" onClick={toggleSlaPause} className="rounded-lg border border-sky-400 px-3 py-1.5 text-xs font-bold text-sky-200 hover:bg-sky-900/30">{task.slaPause?.pausedAt?'Retomar SLA':'Pausar SLA'}</button>}
               {onDeleteTask && (
                 <button
                   onClick={() => setShowDeleteModal(true)}
@@ -2473,10 +2478,10 @@ export const ProcessDetailModal: React.FC<ProcessDetailModalProps> = ({
                   {effectiveApproval&&<p className="text-xs font-semibold text-emerald-900">Registrado: {formatDateTime(effectiveApproval.at)} · {effectiveApproval.source}</p>}
                   <div className="flex flex-wrap items-end gap-3">
                     <label className="min-w-[225px] flex-1 text-xs font-bold text-slate-800">Data e hora da aprovação
-                      <input type="datetime-local" aria-label="Data e hora da aprovação efetiva" value={effectiveApprovalInput} disabled={!canEditAdmin||effectiveApprovalBusy||approvalForwardingSaveState==='saving'} onChange={e=>{setEffectiveApprovalInput(e.target.value);setEffectiveApprovalMessage('');}} className="mt-1 block w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-950"/>
+                      <input type="datetime-local" aria-label="Data e hora da aprovação efetiva" value={effectiveApprovalInput} disabled={!canDecideApproval||effectiveApprovalBusy||approvalForwardingSaveState==='saving'} onChange={e=>{setEffectiveApprovalInput(e.target.value);setEffectiveApprovalMessage('');}} className="mt-1 block w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-950"/>
                     </label>
-                    <button type="button" disabled={!canEditAdmin||!onSaveEffectiveApprovalTime||!effectiveApprovalInput||effectiveApprovalBusy||approvalForwardingSaveState==='saving'} onClick={()=>void saveEffectiveApproval()} className="rounded-lg bg-emerald-700 px-4 py-2 text-xs font-bold text-white disabled:opacity-50">{effectiveApprovalBusy?'Salvando...':'Salvar data e hora da aprovação'}</button>
-                    {canEditAdmin&&task.approvalEffectiveRegistration&&<button type="button" disabled={effectiveApprovalBusy} onClick={()=>void saveEffectiveApproval(true)} className="rounded-lg border border-rose-300 px-4 py-2 text-xs font-bold text-rose-800">Remover registro manual</button>}
+                    <button type="button" disabled={!canDecideApproval||!onSaveEffectiveApprovalTime||!effectiveApprovalInput||effectiveApprovalBusy||approvalForwardingSaveState==='saving'} onClick={()=>void saveEffectiveApproval()} className="rounded-lg bg-emerald-700 px-4 py-2 text-xs font-bold text-white disabled:opacity-50">{effectiveApprovalBusy?'Salvando...':'Salvar data e hora da aprovação'}</button>
+                    {canDecideApproval&&task.approvalEffectiveRegistration&&<button type="button" disabled={effectiveApprovalBusy} onClick={()=>void saveEffectiveApproval(true)} className="rounded-lg border border-rose-300 px-4 py-2 text-xs font-bold text-rose-800">Remover registro manual</button>}
                   </div>
                   {effectiveApprovalMessage&&<p role="status" className="text-xs font-semibold text-slate-900">{effectiveApprovalMessage}</p>}
                 </section>
@@ -2584,6 +2589,7 @@ export const ProcessDetailModal: React.FC<ProcessDetailModalProps> = ({
                   <div className="flex justify-end pt-2">
                     <button
                       type="submit"
+                      disabled={!canDecideApproval}
                       className="px-5 py-2.5 text-xs font-bold bg-purple-700 hover:bg-purple-800 text-white rounded-lg shadow-md transition active:scale-95 cursor-pointer"
                     >
                       Confirmar Decisão & Registrar SLA

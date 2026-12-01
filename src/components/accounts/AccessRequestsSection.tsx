@@ -1,7 +1,7 @@
 import {SearchableSelect} from '../SearchableSelect';
 import React from 'react';
 import type {AccountProfile,Department} from '../../services/accessPolicy';
-import {ACCESS_ROLES} from '../../services/accessPolicy';
+import {ACCESS_ROLES,PROCESS_PERMISSIONS} from '../../services/accessPolicy';
 import type {AccessRequest} from '../../services/accountAccess';
 
 interface Props {
@@ -9,6 +9,8 @@ interface Props {
  departments:Department[];
  roles:Record<string,AccountProfile['role']>;
  departmentIds:Record<string,string>;
+ permissions:Record<string,NonNullable<AccountProfile['processPermissions']>>;
+ onPermissionsChange:(uid:string,permissions:NonNullable<AccountProfile['processPermissions']>)=>void;
  currentUid:string;
  busy:boolean;
  onRoleChange:(uid:string,role:AccountProfile['role'])=>void;
@@ -19,7 +21,7 @@ interface Props {
 }
 
 /** These are only controls; account authorization and deletion are rechecked server-side. */
-export function AccessRequestsSection({requests,departments,roles,departmentIds,currentUid,busy,onRoleChange,onDepartmentChange,onApprove,onReject,onRemove}:Props){
+export function AccessRequestsSection({requests,departments,roles,departmentIds,permissions,onPermissionsChange,currentUid,busy,onRoleChange,onDepartmentChange,onApprove,onReject,onRemove}:Props){
  const pending=requests.filter(r=>r.status==='pending');
  const previous=requests.filter(r=>r.status!=='pending');
  return <>
@@ -32,6 +34,17 @@ export function AccessRequestsSection({requests,departments,roles,departmentIds,
      <label className="text-xs">Perfil<SearchableSelect className="mt-1 w-full rounded-lg border border-slate-300 bg-white p-2 text-sm" value={roles[req.uid]||'Visualização'} onChange={e=>onRoleChange(req.uid,e.target.value as AccountProfile['role'])}>{ACCESS_ROLES.map(role=><option key={role}>{role}</option>)}</SearchableSelect></label>
      <label className="text-xs">Departamento<SearchableSelect className="mt-1 w-full rounded-lg border border-slate-300 bg-white p-2 text-sm" value={departmentIds[req.uid]||''} onChange={e=>onDepartmentChange(req.uid,e.target.value)}><option value="">Selecione</option>{departments.filter(d=>d.active).map(d=><option key={d.id} value={d.id}>{d.name}</option>)}</SearchableSelect></label>
     </div>
+    <fieldset className="rounded border p-3">
+     <legend className="text-xs font-bold">Permissões individuais</legend>
+     <div className="grid gap-2 sm:grid-cols-2">{PROCESS_PERMISSIONS.map(permission=>{
+      const selected=permissions[req.uid]||[];
+      return <label key={permission.id} className="flex items-center gap-2 text-xs">
+       <input type="checkbox" checked={selected.includes(permission.id)} disabled={busy}
+        onChange={event=>onPermissionsChange(req.uid,event.target.checked?[...selected,permission.id]:selected.filter(id=>id!==permission.id))}/>
+       {permission.label}
+      </label>;
+     })}</div>
+    </fieldset>
     <div className="flex flex-wrap gap-3">
      <button type="button" disabled={busy||!departmentIds[req.uid]} className="rounded-lg bg-emerald-700 px-4 py-2 text-xs font-bold text-white disabled:opacity-50" onClick={()=>onApprove(req)}>Aprovar acesso</button>
      <button type="button" disabled={busy} className="rounded-lg border border-rose-300 px-4 py-2 text-xs font-bold text-rose-700" onClick={()=>onReject(req)}>Recusar</button>

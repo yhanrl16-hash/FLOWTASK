@@ -36,6 +36,7 @@ export function AccountManagementView(){
  const [generatedInvite,setGeneratedInvite]=useState<{link:string;message:string}|null>(null);
  const [usernameCredentials,setUsernameCredentials]=useState<UsernameCredentials|null>(null);
  const [requestRoles,setRequestRoles]=useState<Record<string,AccountProfile['role']>>({});
+ const [requestPermissions,setRequestPermissions]=useState<Record<string,NonNullable<AccountProfile['processPermissions']>>>({});
  const [requestDepartments,setRequestDepartments]=useState<Record<string,string>>({});
 
  useEffect(()=>{if(profile.role!=='Administrador')return;return watchInvitations(setInvites,e=>setError(e.message));},[profile.role]);
@@ -58,12 +59,13 @@ export function AccountManagementView(){
  <WorkflowParticipantsSection actor={profile} accounts={users}/>
  <AccessRequestsSection requests={requests} departments={departments} roles={requestRoles}
   departmentIds={requestDepartments} currentUid={profile.id} busy={busy}
+  permissions={requestPermissions} onPermissionsChange={(uid,permissions)=>setRequestPermissions(old=>({...old,[uid]:permissions}))}
   onRoleChange={(uid,role)=>setRequestRoles(old=>({...old,[uid]:role}))}
   onDepartmentChange={(uid,id)=>setRequestDepartments(old=>({...old,[uid]:id}))}
   onApprove={req=>action(async()=>{
    const dept=departments.find(d=>d.id===requestDepartments[req.uid]);
    if(!dept)throw Error('Selecione um departamento.');
-   await approveAccessRequest(req,requestRoles[req.uid]||'Visualização',dept,[]);
+   await approveAccessRequest(req,requestRoles[req.uid]||'Visualização',dept,requestPermissions[req.uid]||[]);
   },'Solicitação aprovada. O usuário poderá validar novamente o acesso.')}
   onReject={req=>action(()=>rejectAccessRequest(req),'Solicitação recusada.')}
   onRemove={req=>{setError('');setMessage('');setConfirmation('');setRemoving({kind:'request',name:req.name,email:req.email,uid:req.uid});}}
