@@ -15,6 +15,7 @@ export function parseAssistantTaskLookup(message:string):Lookup|undefined{
  const bare=/^(?:(?:onde (?:esta|fica|se encontra)|cade|consultar|buscar|localizar|abrir|mostrar|mostre)\s+(?:o\s+)?(?:processo\s+)?)?(\d+)\s*\??$/.exec(q);
  if(bare)return {kind:'display',value:bare[1]};
  const name=/^(?:onde (?:esta|fica|se encontra)|cade|consultar|buscar|localizar|abrir|mostrar|mostre)\s+(?:o\s+)?(?:processo\s+)?(?:d[oa]\s+)?(.+?)\s*\??$/.exec(q);
+ if(name&&/\b(?:aprovados?|aprovacao|pendentes?|pendencias?|atrasados?|vencidos?|enviados?)\b/.test(name[1]))return;
  if(name&&name[1].length>=3&&!/^(?:primeiro|segundo|terceiro|ultimo|processos?|aprovacao|pendencias?)$/.test(name[1]))return {kind:'name',value:name[1]};
 }
 export function findAssistantTasks(tasks:readonly ProcessTask[],lookup:Lookup):ProcessTask[]{
