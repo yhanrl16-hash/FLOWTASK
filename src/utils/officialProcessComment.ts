@@ -61,6 +61,25 @@ const propertyShort=(task:ProcessTask)=>{
  const lote=cleanPart(task.lote,'LOTE|LT\\.?');
  return [upper(task.clientId)&&`ID CLIENTE: ${upper(task.clientId)}`,quadra&&`QUADRA ${quadra}`,lote&&`LOTE ${lote}`].filter(Boolean).join(' ');
 };
+function formatTaxReferences(references: ReadonlySet<string>): string {
+ const years = new Set<number>();
+ const labels: string[] = [];
+ for(const reference of references){
+  if(/^\d{4}(?:\s*[,;]\s*\d{4})*$/.test(reference)){
+   for(const year of reference.split(/[,;]/))years.add(Number(year));
+  }else{
+   labels.push(reference);
+  }
+ }
+ const intervals: Array<{start:number;end:number}> = [];
+ for(const year of [...years].sort((a,b)=>a-b)){
+  const last=intervals.at(-1);
+  if(last&&year===last.end+1)last.end=year;
+  else intervals.push({start:year,end:year});
+ }
+ return [...intervals.map(({start,end})=>start===end?String(start):`${start} A ${end}`),...labels].sort().join(', ');
+}
+
 function taxPeriods(task:ProcessTask):string {
  const a=task.adminCancellationData;
  if(!a)return '';
@@ -90,7 +109,7 @@ function taxPeriods(task:ProcessTask):string {
   add(upper(row.description),row.period);
  }
  return [...periods].map(([label,references])=>
-  `DÉBITOS DE ${label} REF. ${[...references].sort().join(', ')}`).join('\n');
+  `DÉBITOS DE ${label} REF. ${formatTaxReferences(references)}`).join('\n');
 }
 const hasFinancialInput=(task:ProcessTask):boolean=>{
  const a=task.adminCancellationData,d=task.distratoData;

@@ -63,6 +63,17 @@ assert.match(multipleDebts,/^DÉBITOS DE LIXO REF\. 2024$/m);
 assert.match(multipleDebts,/^DÉBITOS DE CIP REF\. 2026$/m);
 assert.doesNotMatch(multipleDebts,/DÉBITOS DE CUSTAS/);
 
+const consecutiveDebts=generateOfficialAdministrativeComment({
+ ...admin,adminCancellationData:{...admin.adminCancellationData,iptuYearsDescription:'2026,2024,2025,2025,2028'}
+} as ProcessTask);
+assert.match(consecutiveDebts,/^DÉBITOS DE IPTU REF\. 2024 A 2026, 2028$/m);
+const consecutiveRows=generateOfficialAdministrativeComment({
+ ...admin,adminCancellationData:{...admin.adminCancellationData,iptuRevenueItems:[2026,2024,2025].map(year=>({
+  id:String(year),costTypeId:'iptu',description:'IPTU',year,period:String(year),amount:100,
+ }))}
+} as ProcessTask);
+assert.match(consecutiveRows,/^DÉBITOS DE IPTU REF\. 2024 A 2026$/m);
+
 // Cadastro novo: a presença de data não significa que a foto está anexada ao sistema.
 const photoMissing=generateOfficialAdministrativeComment({
  ...admin,
