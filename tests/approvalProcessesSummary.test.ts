@@ -25,8 +25,8 @@ const consolidated=generateApprovalProcessesSummary([groupedBase,groupedSecond,g
 assert.ok(consolidated.startsWith('RESUMO DOS PROCESSOS AGUARDANDO APROVAÇÃO\n\n'), 'O título aparece uma só vez antes dos processos');
 assert.equal(consolidated.split('RESUMO DOS PROCESSOS AGUARDANDO APROVAÇÃO').length-1,1,'Não repetir o título para cada processo');
 assert.equal(consolidated.split('PROCESSO DE ').length-1,2,'Um bloco por processo, não por aba/remessa');
-assert.ok(consolidated.includes('PROCESSO DE DISTRATO BILATERAL\n\n1. ID:'),'O primeiro processo deve ser numerado');
-assert.ok(consolidated.includes('\n\n'+'.'.repeat(72)+'\n\nPROCESSO DE DISTRATO UNILATERAL\n\n2. ID NÃO INFORMADO'),'O segundo processo deve ser numerado após o separador');
+assert.ok(consolidated.includes('🟠 PRIORIDADE ALTA - PROCESSO DE DISTRATO BILATERAL\n\n1. ID:'),'O primeiro processo deve ser numerado');
+assert.ok(consolidated.includes('\n\n'+'.'.repeat(72)+'\n\n🟠 PRIORIDADE ALTA - PROCESSO DE DISTRATO UNILATERAL\n\n2. ID NÃO INFORMADO'),'O segundo processo deve ser numerado após o separador');
 assert.doesNotMatch(consolidated,/3\. ID/,'Deduplicação deve ocorrer antes da numeração');
 assert.ok(consolidated.includes('PRIORIDADE ALTA'));
 assert.ok(consolidated.includes('ID NÃO INFORMADO'));

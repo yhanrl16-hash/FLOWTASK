@@ -1,0 +1,11 @@
+@media (min-width: 768px) {
+  .ft-review-document-grid[data-compact="true"] {
+    grid-auto-rows: 4px;
+    row-gap: 0;
+  }
+
+  .ft-review-document-grid[data-compact="true"] > * {
+    grid-row-end: span var(--ft-review-rows, 1);
+    min-width: 0;
+  }
+}
