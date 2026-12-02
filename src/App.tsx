@@ -1,3 +1,4 @@
+import {missingUnilateralFinancialRequirements,isFormalFinalStage} from './utils/unilateralFinancialFinalization';
 import {ARCHIVE_NAVIGATION_TABS,getArchiveNavigationBuckets,type ArchiveNavigationTab} from './utils/archiveNavigation';
 import {afterApproval,ensurePostApprovalPendings,assertArchiveRequirements,explicitlyInArchive,missingArchiveRequirements,finalizedStage,requiresArchiveRecall} from './utils/postApprovalRequirements';
 import {useWallpaperSource} from './hooks/useWallpaperSource';
@@ -1184,7 +1185,14 @@ export function App() {
     try {
       // O reenvio de uma edição anterior ocorreu no início do fluxo; aqui
       // confirmamos somente a movimentação baseada na última versão recebida.
-      const committed=await saveSharedProcess(updatedTask,true,currentUser.name,task,{stages});
+      let stageException:{actor:typeof currentUser;reason:string}|undefined;
+      const missing=isFormalFinalStage(newStage)?missingUnilateralFinancialRequirements(updatedTask):[];
+      if(currentUser.role==='Administrador'&&missing.length&&!explicitlyInArchive(updatedTask,stages)){
+        const justification=window.prompt('Avanço administrativo com pendências mantidas:\n'+missing.join('\n')+'\nInforme a justificativa obrigatória:');
+        if(!justification?.trim())throw Error('Movimentação cancelada: informe a justificativa administrativa.');
+        stageException={actor:currentUser,reason:justification.trim()};
+      }
+      const committed=await saveSharedProcess(updatedTask,true,currentUser.name,task,{stages,stageException});
       if(committed.currentStageId!==newStageId)
         throw new Error('O servidor não confirmou a etapa solicitada. Reabra o processo para conferir.');
       remoteBaseline.current.set(task.id,JSON.stringify(committed));
@@ -1370,7 +1378,7 @@ export function App() {
     if(!destination)throw Error('Etapa de destino não encontrada.');
     if(assigneeRulesPending)throw Error('Aguarde carregar a configuração de responsáveis.');
     const results=await advanceSharedProcesses(ids,destination,stages,currentUser,reason,assigneeRulesReady?assigneeRules:{},users);
-    for(const entry of results.filter(x=>x.ok)){
+    for(const entry of results.filter(x=>x.ok&&x.message!=='Já estava nesta etapa')){
       const task=tasks.find(t=>t.id===entry.id);
       if(!task)continue;
       setZohoSyncStatus(prev=>({...prev,[task.id]:{state:'syncing',stage:destination.name,
