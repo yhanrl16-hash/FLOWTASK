@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import type {ProcessTask,PendingItem} from '../src/types';
 import {
  PROCESS_FOLDER_PATH_PENDING_ID,PROCESS_FOLDER_PATH_KEY,
- savedProcessFolderPath,synchronizeFolderPathPending,
+ savedProcessFolderPath,synchronizeFolderPathPending,missingProcessFolderPath,
 } from '../src/utils/processFolderPathPending';
 import {pendingsWithSavedReview,synchronizeReviewPendings} from '../src/utils/reviewPendings';
 
@@ -89,3 +89,17 @@ assert(keepReview.some(p=>p.id===id),'Salvar revisão não descarta a pendência
 assert.deepEqual(keepReview.find(p=>p.id===other.id),other);
 
 console.log('Pendência automática de caminho: criação, resolução, reabertura, legado e revisão OK.');
+
+// A physical dossier never needs a digital folder path. The old pending ID is retained.
+const physical=folder({...added,archiveMedium:'fisico'});
+assert.equal(physical.pendings[0].status,'cancelada');
+assert.equal(physical.pendings[0].id,id);
+assert.equal(missingProcessFolderPath(physical),false);
+assert.equal(folder(base({archiveMedium:'fisico'})).pendings.length,0);
+assert.equal(pendingsWithSavedReview(physical).filter(p=>p.id===id&&['pendente','em_andamento'].includes(p.status)).length,0);
+const digital=folder({...physical,archiveMedium:'digital'});
+assert.equal(digital.pendings[0].id,id);
+assert.equal(digital.pendings[0].status,'pendente');
+assert.equal(missingProcessFolderPath(digital),true);
+assert.equal(missingProcessFolderPath({...saved,archiveMedium:'digital'}),false);
+assert.equal(missingProcessFolderPath(base()),true);

@@ -25,7 +25,7 @@ import {isPaymentSchedulingStage} from '../utils/paymentStageHandoff';
 import {savedPaymentContext} from '../utils/stageRecordedContext';
 import {ProcessIdentityEditor} from './ProcessIdentityEditor';
 import {ProcessFolderPathEditor} from './ProcessFolderPathEditor';
-import {PROCESS_FOLDER_PATH_PENDING_ID,savedProcessFolderPath} from '../utils/processFolderPathPending';
+import {PROCESS_FOLDER_PATH_PENDING_ID,missingProcessFolderPath,synchronizeFolderPathPending} from '../utils/processFolderPathPending';
 import {
  APPROVAL_FORWARDING_PENDING_ID,
  approvalIsoToLocalDateTime,
@@ -661,7 +661,7 @@ export const ProcessDetailModal: React.FC<ProcessDetailModalProps> = ({
      selectProcessTab('aprovacao');
      return; // Só uma data/hora válida conclui esta pendência, não o botão Concluir.
     }
-    if(pendingId===PROCESS_FOLDER_PATH_PENDING_ID&&status==='concluida'&&!savedProcessFolderPath(task)){
+    if(pendingId===PROCESS_FOLDER_PATH_PENDING_ID&&status==='concluida'&&missingProcessFolderPath(task)){
       setActiveTab('documentos');
       return;
     }
@@ -2156,7 +2156,7 @@ export const ProcessDetailModal: React.FC<ProcessDetailModalProps> = ({
             <div className="space-y-4">
               <section className="rounded-xl border border-slate-200 bg-white p-4 space-y-2">
                 <label htmlFor={'archive-medium-'+task.id} className="block text-xs font-bold uppercase">Formato do arquivo do processo</label>
-                <select id={'archive-medium-'+task.id} value={task.archiveMedium||''} disabled={!canEditAdmin||archiveMediumSaving||!onSaveAdminTaskConfirmed} onChange={async e=>{const value=e.target.value as DocumentMedium;if(value!=='fisico'&&value!=='digital')return;setArchiveMediumSaving(true);setArchiveMediumError('');try{const confirmed=await onSaveAdminTaskConfirmed?.({...task,archiveMedium:value,auditLogs:[recordAudit('Formato do arquivo do processo',processArchiveMediumLabel(task),documentMediumLabel(value)),...(task.auditLogs||[])]});if(!confirmed)throw Error('Formato não confirmado na base compartilhada.');}catch(error){setArchiveMediumError(error instanceof Error?error.message:String(error));}finally{setArchiveMediumSaving(false);}}} className="w-full max-w-xs rounded-lg border p-2 text-sm"><option value="" disabled>Selecione o formato</option><option value="fisico">Físico</option><option value="digital">Digital</option></select>
+                <select id={'archive-medium-'+task.id} value={task.archiveMedium||''} disabled={!canEditAdmin||archiveMediumSaving||!onSaveAdminTaskConfirmed} onChange={async e=>{const value=e.target.value as DocumentMedium;if(value!=='fisico'&&value!=='digital')return;setArchiveMediumSaving(true);setArchiveMediumError('');try{const confirmed=await onSaveAdminTaskConfirmed?.(synchronizeFolderPathPending({...task,archiveMedium:value,auditLogs:[recordAudit('Formato do arquivo do processo',processArchiveMediumLabel(task),documentMediumLabel(value)),...(task.auditLogs||[])]}));if(!confirmed)throw Error('Formato não confirmado na base compartilhada.');}catch(error){setArchiveMediumError(error instanceof Error?error.message:String(error));}finally{setArchiveMediumSaving(false);}}} className="w-full max-w-xs rounded-lg border p-2 text-sm"><option value="" disabled>Selecione o formato</option><option value="fisico">Físico</option><option value="digital">Digital</option></select>
                 <p className="text-xs">Formato do dossiê inteiro. Esta informação é usada nos relatórios de remessa ao Arquivo e Financeiro, independentemente dos anexos.</p>
                 {archiveMediumSaving&&<p role="status" className="text-xs">Confirmando na base compartilhada…</p>}{archiveMediumError&&<p role="alert" className="text-xs text-red-600">{archiveMediumError}</p>}
               </section>
