@@ -54,10 +54,10 @@ export function finalizedStage(stages:readonly Stage[]){
  stages.find(s=>s.isFinal&&!s.isCanceled&&!s.isApprovalStage&&!s.sidebarGroups?.includes('archive')&&s.sidebarGroup!=='archive');
 }
 /** Moves archived tasks without complete prerequisites to Finalizados; no fabricated completion or payment. */
-export function regularizePostApproval(task:ProcessTask,stages:readonly Stage[],actor:Pick<User,'name'>,at:string):ProcessTask{
- if(!afterApproval(task,stages)&&!requiresArchiveRecall(task,stages))return task;
+export function regularizePostApproval(task:ProcessTask,stages:readonly Stage[],actor:Pick<User,'name'>,at:string,recallPreviouslyBlocked=false):ProcessTask{
+ if(!afterApproval(task,stages)&&!requiresArchiveRecall(task,stages)&&!recallPreviouslyBlocked)return task;
  let next=ensurePostApprovalPendings(task,at);
- if(!requiresArchiveRecall(next,stages))return next;
+ if(!requiresArchiveRecall(next,stages)&&!(recallPreviouslyBlocked&&hasActualArchiveRecord(next)))return next;
  const target=finalizedStage(stages);
  if(!target)throw Error('Configure uma etapa exclusiva de Finalizados antes de regularizar.');
  if((task.remittances||[]).some(r=>Date.parse(r.sentAt)>=Date.parse(at)))throw Error('Remessa simultânea ou futura: confira o processo.');
