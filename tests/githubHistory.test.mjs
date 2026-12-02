@@ -38,3 +38,6 @@ assert.equal(normalizePr({number:0}),null);
 assert.equal(normalizePr({number:30,title:'Unmerged',state:'closed'}).state,'closed');
 assert.equal(normalizePr({number:31,title:'Pending',state:'open'}).state,'open');
 console.log('Histórico: datas com fuso, PRs abertos/fechados/mesclados, SHA e deduplicação OK.');
+
+// A publicação privada exige também a validação dos protocolos.
+await import('./editorProtocol.test.mjs');
