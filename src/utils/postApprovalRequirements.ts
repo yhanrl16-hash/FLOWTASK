@@ -2,7 +2,7 @@ import {missingUnilateralFinancialRequirements,synchronizeUnilateralFinancialPen
 import type {ProcessTask,Stage,PendingItem,User} from '../types';
 import {isStageAfterApproval,isTaskCanceled,isTaskApproved} from './sla';
 import {savedProcessFolderPath,synchronizeFolderPathPending,PROCESS_FOLDER_PATH_PENDING_ID} from './processFolderPathPending';
-import {isRoutedTo} from './myPendingTasks';
+import {isRoutedTo,hasActualArchiveRecord} from './myPendingTasks';
 
 export const STATUS52_ID='post-approval:collection-status-52';
 export const CAPYS_ID='post-approval:capys-responsible-comment';
@@ -22,6 +22,10 @@ export function assertArchiveRequirements(task:ProcessTask){
 }
 export function afterApproval(task:ProcessTask,stages:readonly Stage[]){
  return !isTaskCanceled(task.currentStageId,[...stages])&&(isStageAfterApproval(task.currentStageId,[...stages])||isTaskApproved(task,[...stages])||Boolean(task.approvalEffectiveRegistration?.approvedAt));
+}
+export function requiresArchiveRecall(task:ProcessTask,stages:readonly Stage[]){
+ const stage=stages.find(s=>s.id===task.currentStageId);
+ return !isTaskCanceled(task.currentStageId,[...stages])&&!/^(?:processo )?cancelad[oa]s?$/i.test(stage?.name.trim()||'')&&hasActualArchiveRecord(task)&&missingArchiveRequirements(task).length>0;
 }
 export function ensurePostApprovalPendings(task:ProcessTask,at:string):ProcessTask{
  let next=task;
@@ -50,10 +54,10 @@ export function finalizedStage(stages:readonly Stage[]){
  stages.find(s=>s.isFinal&&!s.isCanceled&&!s.isApprovalStage&&!s.sidebarGroups?.includes('archive')&&s.sidebarGroup!=='archive');
 }
 /** Moves archived tasks without complete prerequisites to Finalizados; no fabricated completion or payment. */
-export function regularizePostApproval(task:ProcessTask,stages:readonly Stage[],actor:User,at:string):ProcessTask{
- if(!afterApproval(task,stages))return task;
+export function regularizePostApproval(task:ProcessTask,stages:readonly Stage[],actor:Pick<User,'name'>,at:string):ProcessTask{
+ if(!afterApproval(task,stages)&&!requiresArchiveRecall(task,stages))return task;
  let next=ensurePostApprovalPendings(task,at);
- if(!explicitlyInArchive(task,stages)||!missingArchiveRequirements(next).length)return next;
+ if(!requiresArchiveRecall(next,stages))return next;
  const target=finalizedStage(stages);
  if(!target)throw Error('Configure uma etapa exclusiva de Finalizados antes de regularizar.');
  if((task.remittances||[]).some(r=>Date.parse(r.sentAt)>=Date.parse(at)))throw Error('Remessa simultânea ou futura: confira o processo.');
