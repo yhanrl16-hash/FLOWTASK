@@ -3237,7 +3237,8 @@ tr.ft-revenue-responsibility-row > th[scope="row"] {
    windows, not visible through essential text. Only known UI surfaces are
    changed; preserve semantic light badges, documents and custom KPI colors. */
 .flowtask-app main.ft-unified-main .ft-app-hologram-background > div {
- opacity: .12 !important;
+ opacity: .34 !important;
+ filter: brightness(1.22) contrast(1.16) saturate(1.28);
 }
 .flowtask-app main.ft-unified-main .ft-intelligence-view :is(.text-xs,.text-sm) {
  line-height: 1.55;
