@@ -41,7 +41,7 @@ import { ProcessTask, Stage, User, ProcessCategory } from '../types';
 import { isTaskSlaExempt, isStageAfterApproval, calculateProcessSLA, processSlaDeadline, formatDuration, formatShortDateTime, formatShortTimer, isTaskClosed } from '../utils/sla';
 import { validateInspectionPhotoDate, formatBRL } from '../utils/processCalculations';
 import { exportProcessFullPDF } from '../utils/processPdfExport';
-import {exportArchiveReportPdf,type ArchiveReportScope} from '../utils/archiveReport';
+import {exportArchiveReportPdf,type ArchiveReportScope,type ArchiveReportSigner} from '../utils/archiveReport';
 import {exportAllProcessesSpreadsheet, normalizeAdminExportHeaders} from '../utils/processSpreadsheet';
 
 const APPROVAL_WHATSAPP_KEY = 'flowtask_approval_whatsapp_number_v1';
@@ -103,6 +103,7 @@ interface ProcessListViewProps {
   defaultFilter?: { key: string; value: string };
   /** Permite gerar relatório consolidado, exclusivamente na aba Arquivo. */
   enableArchiveReport?: boolean;
+  archiveReportSigner?:ArchiveReportSigner;
   enableOverdueOrder?: boolean;
   /** Resumo textual de todos os processos da aba Aguardando Aprovação. */
   enableApprovalSummary?: boolean;
@@ -139,6 +140,7 @@ export const ProcessListView: React.FC<ProcessListViewProps> = ({
   title = 'Todos os Processos e Tarefas',
   defaultFilter,
   enableArchiveReport=false,
+  archiveReportSigner,
   enableOverdueOrder=false,
   enableApprovalSummary=false,
   enableArchiveSummary=false,
@@ -180,6 +182,7 @@ export const ProcessListView: React.FC<ProcessListViewProps> = ({
   const [bulkApprovalBusy,setBulkApprovalBusy]=useState(false);
   const [bulkApprovalResult,setBulkApprovalResult]=useState('');
   const [archiveReportStatus,setArchiveReportStatus]=useState('');
+  const [archiveSignatureName,setArchiveSignatureName]=useState<string|undefined>(undefined);
   const [approvalWhatsAppSettingsOpen,setApprovalWhatsAppSettingsOpen]=useState(false);
   const [approvalWhatsAppNumber,setApprovalWhatsAppNumber]=useState(loadApprovalWhatsAppNumber);
   const [approvalWhatsAppDraft,setApprovalWhatsAppDraft]=useState(approvalWhatsAppNumber);
@@ -398,7 +401,7 @@ export const ProcessListView: React.FC<ProcessListViewProps> = ({
     const candidates=scope==='selected'?visibleSelection:filteredTasks;
     if(!candidates.length){setArchiveReportStatus('Nenhum processo disponível para o relatório.');return;}
     try {
-      exportArchiveReportPdf(candidates,stages,scope);
+      exportArchiveReportPdf(candidates,stages,scope,archiveReportSigner?{...archiveReportSigner,name:archiveSignatureName??archiveReportSigner.name}:undefined);
       setArchiveReportStatus('Relatório do Arquivo gerado com '+candidates.length+' processo(s).');
     } catch(error){
       setArchiveReportStatus('Não foi possível gerar o relatório do Arquivo: '+(error instanceof Error?error.message:String(error)));
@@ -591,6 +594,7 @@ export const ProcessListView: React.FC<ProcessListViewProps> = ({
           </button>}
 
           {enableArchiveReport&&<section className="flex flex-wrap items-center gap-2" aria-label="Relatório dos processos do Arquivo">
+            {archiveReportSigner&&<label className="text-xs">Nome para assinatura<input maxLength={120} value={archiveSignatureName??archiveReportSigner.name} onChange={e=>setArchiveSignatureName(e.target.value)} className="ml-2 rounded border p-2"/></label>}
             <button type="button" disabled={filteredTasks.length===0}
               onClick={()=>generateArchiveReport('filtered')}
               className="inline-flex items-center gap-2 rounded-lg bg-indigo-700 px-3.5 py-2 text-xs font-bold text-white shadow-sm hover:bg-indigo-600 focus-visible:outline-2 focus-visible:outline-indigo-400 disabled:cursor-not-allowed disabled:opacity-50"
