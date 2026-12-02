@@ -20,7 +20,7 @@ const done=(p:PendingItem)=>p.status==='concluida'&&Boolean(p.completedAt&&Numbe
 export const status52Done=(t:ProcessTask)=>(t.pendings||[]).some(p=>isStatus52(p)&&done(p));
 export const capysDone=(t:ProcessTask)=>(t.pendings||[]).some(p=>p.id===CAPYS_ID&&done(p)&&Boolean(p.notes?.startsWith('Destinatário CAPYS: ')&&p.notes.slice('Destinatário CAPYS: '.length).trim()));
 export function missingArchiveRequirements(task:ProcessTask){
- return [...missingUnilateralFinancialRequirements(task),...paymentSchedulingRequirements(task).filter(r=>!r.done).map(r=>r.label),!status52Done(task)?STATUS52_LABEL:'',!capysDone(task)?CAPYS_LABEL:'',!savedProcessFolderPath(task)?'Informar o caminho da pasta / diretório do processo':''].filter(Boolean);
+ return [...missingUnilateralFinancialRequirements(task),...paymentSchedulingRequirements(task).filter(r=>!r.done).map(r=>r.label),!status52Done(task)?STATUS52_LABEL:'',!capysDone(task)?CAPYS_LABEL:'',task.archiveMedium!=='fisico'&&!savedProcessFolderPath(task)?'Informar o caminho da pasta / diretório do processo':''].filter(Boolean);
 }
 export function assertArchiveRequirements(task:ProcessTask){
  const missing=missingArchiveRequirements(task);
@@ -45,7 +45,7 @@ export function ensurePostApprovalPendings(task:ProcessTask,at:string):ProcessTa
  add(STATUS52_ID,STATUS52_LABEL,isStatus52,status52Done(next));
  add(CAPYS_ID,CAPYS_LABEL,p=>p.id===CAPYS_ID,capysDone(next));
  // Materialize the existing canonical path pending even when already fulfilled.
- if(!(next.pendings||[]).some(p=>p.id===PROCESS_FOLDER_PATH_PENDING_ID)){
+ if(next.archiveMedium!=='fisico'&&!(next.pendings||[]).some(p=>p.id===PROCESS_FOLDER_PATH_PENDING_ID)){
   next={...next,pendings:[...(next.pendings||[]),{id:PROCESS_FOLDER_PATH_PENDING_ID,description:'Informar o caminho da pasta / diretório do processo',assignee:next.currentAssignee||'A definir',createdAt:at,deadline:'',status:'pendente',stageId:next.currentStageId}]};
  }
  return synchronizeUnilateralFinancialPendings(synchronizeFolderPathPending(next,at),at);
@@ -67,13 +67,14 @@ export function stageReviewMode(task:ProcessTask,stages:readonly Stage[]):StageR
  if(!afterApproval(task,stages))return 'pre';
  const stage=stages.find(s=>s.id===task.currentStageId);
  if(isArchiveStage(stage)||isFormalFinalStage(stage)||hasActualArchiveRecord(task))return 'final';
- if(isPaymentCompletionStage(stage))return 'settlement';
+ if(isPaymentCompletionStage(stage)||/(?:pagamento em andamento|em pagamento|execu[cç][aã]o do pagamento)/i.test(stage?.name||''))return 'settlement';
  if(isPaymentSchedulingStage(stage))return 'payment';
  return 'operational';
 }
 export const PAYMENT_SCHEDULING_PENDING_PREFIX='post-approval:payment-data:';
 export function paymentSchedulingRequirements(task:ProcessTask){
- const rows=processPaymentSources(task);
+ let rows:ReturnType<typeof processPaymentSources>;
+ try{rows=processPaymentSources(task);}catch{return [{id:PAYMENT_SCHEDULING_PENDING_PREFIX+'source',label:'Conferir lançamentos e valores de origem do pagamento',done:false,amountCents:0}];}
  const entries=(task.paymentEntries||[]).filter(p=>p.status!=='cancelado');
  const valid=(p:typeof entries[number])=>Boolean(p.processNumber?.trim()&&validPaymentDay(p.plannedDate)&&Number.isSafeInteger(p.amountCents)&&p.amountCents>0);
  const result=rows.map(row=>{
