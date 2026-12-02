@@ -1,0 +1,16 @@
+import assert from 'node:assert/strict';
+import {parseEditorProtocol,validateEditorProtocol} from '../scripts/editor-protocol.mjs';
+import {normalizePr,dedupeSortPrs} from '../scripts/generate-github-history.mjs';
+const valid={id:'FT-20261202-TESTE',request:'Ajustar exibição',scope:'Interface',expected:'Exibir o campo',changes:[{action:'alterado',before:'Oculto',after:'Visível',reason:'Pedido registrado',previousPr:null},{action:'desfeito',before:'Visível',after:'Oculto',reason:'Reversão solicitada',previousPr:21}],validation:'nao_executada',notes:''};
+const body='Texto privado fora do bloco\nFLOWTASK-PROTOCOL-V1:BEGIN\n'+JSON.stringify(valid)+'\nFLOWTASK-PROTOCOL-V1:END\n';
+assert.deepEqual(parseEditorProtocol(body),valid);
+assert.equal(parseEditorProtocol('sem declaração'),null);
+assert.equal(parseEditorProtocol(body+body),null);
+assert.equal(validateEditorProtocol({...valid,request:'email teste@example.com'}),null);
+assert.equal(validateEditorProtocol({...valid,changes:[{...valid.changes[0],action:'inventado'}]}),null);
+const pr=normalizePr({number:22,body,state:'open'});
+assert.deepEqual(pr.editorProtocol,valid);
+assert.ok(!Object.hasOwn(pr,'body'));
+assert.deepEqual(dedupeSortPrs([pr])[0].editorProtocol,valid);
+assert.equal(normalizePr({number:23,title:'revert',state:'closed'}).editorProtocol,null);
+console.log('Protocolos 0 e 1: formato, reversão explícita, compatibilidade e isolamento do corpo do PR OK.');
