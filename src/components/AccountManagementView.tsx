@@ -5,7 +5,7 @@ import React, {useState, useEffect} from 'react';
 import {useAccess} from './AccessGate';
 import {INITIAL_ADMIN_EMAIL} from '../services/accessPolicy';
 import type {AccessInvitation,AccountProfile} from '../services/accessPolicy';
-import {authorizeAccount,updateAccount,updateAccountJobTitle,addDepartment,setDepartmentActive,watchInvitations,setInvitationActive,removeManagedAccess,watchAccessRequests,approveAccessRequest,rejectAccessRequest} from '../services/accountAccess';
+import {authorizeAccount,updateAccount,updateProtectedAdministratorDetails,addDepartment,setDepartmentActive,watchInvitations,setInvitationActive,removeManagedAccess,watchAccessRequests,approveAccessRequest,rejectAccessRequest} from '../services/accountAccess';
 import type {AccessRequest} from '../services/accountAccess';
 import {OrganizationAccessOverview,OrganizationActivity} from './accounts/OrganizationOverview';
 import {JobTitlesSection,useJobTitles} from './accounts/JobTitlesSection';
@@ -48,7 +48,7 @@ export function AccountManagementView(){
   const user=users.find(u=>u.id===event.uid);if(!user){setError('Conta não encontrada; restauração não disponível.');return;}
   if(!window.confirm('Preparar reversão da conta? Revise as autorizações antes de salvar.'))return;
   const before=event.before as Partial<AccountProfile>;
-  const next:AccountProfile={...user,jobTitle:before.jobTitle||''};
+  const next:AccountProfile={...user,jobTitle:before.jobTitle||'',department:before.department??user.department,departmentId:before.departmentId??user.departmentId};
   if(user.email.toLowerCase()!==INITIAL_ADMIN_EMAIL){Object.assign(next,{name:before.name??user.name,role:before.role??user.role,department:before.department??user.department,active:before.active??user.active,processPermissions:before.processPermissions??(before.canEditProcesses?['edit']:[]),canEditProcesses:before.canEditProcesses===true});}
   setEditReason('Reversão do registro '+event.id);setEditProtocol('1');setEditing(next);
  };
@@ -165,7 +165,7 @@ export function AccountManagementView(){
    if(!differences.length){setError('Nenhuma alteração identificada.');return;}
    if(!window.confirm('Publicar as alterações de acesso desta conta?\n\n'+differences.join('\n')+'\n\nJustificativa: '+editReason))return;
    void action(async()=>{const metadata={reason:editReason,protocol:editProtocol,expectedUpdatedAt:editing.updatedAt};
-   if(editing.email.toLowerCase()===INITIAL_ADMIN_EMAIL)await updateAccountJobTitle(editing,editing.jobTitle||'',metadata);
+   if(editing.email.toLowerCase()===INITIAL_ADMIN_EMAIL)await updateProtectedAdministratorDetails(editing,editing.departmentId,editing.jobTitle||'',metadata);
    else {const permissions=editing.processPermissions??(editing.canEditProcesses?['edit']:[]);await updateAccount(editing,{name:editing.name,role:editing.role,department:editing.department,jobTitle:editing.jobTitle||'',active:editing.active,canEditProcesses:permissions.includes('edit'),processPermissions:permissions as AccountProfile['processPermissions']},departments,metadata);}
    setEditing(null);
   },'Acesso atualizado.');}}

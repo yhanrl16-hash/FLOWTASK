@@ -111,6 +111,30 @@ service cloud.firestore {
    allow get: if active();
    allow list, create, update, delete: if false;
   }
+  // A mudança de departamento do administrador inicial exige vínculo atômico
+  // com um departamento ativo; o vínculo protege contra desativação posterior.
+  function protectedAdminDepartmentPath() {
+   return /databases/$(database)/documents/flowtaskSettings/protectedAdministratorDepartment;
+  }
+  function protectedAdminDepartmentChange(d,uid) {
+   let dept = getAfter(/databases/$(database)/documents/flowtaskDepartments/$(d.departmentId)).data;
+   let binding = getAfter(protectedAdminDepartmentPath()).data;
+   return dept.active == true && dept.id == d.departmentId && dept.name == d.department
+    && binding.uid == uid && binding.departmentId == d.departmentId;
+  }
+  match /flowtaskSettings/protectedAdministratorDepartment {
+   allow read: if admin();
+   allow create,update: if admin()
+    && request.resource.data.keys().hasOnly(['uid','departmentId'])
+    && request.resource.data.keys().hasAll(['uid','departmentId'])
+    && request.resource.data.uid is string && request.resource.data.departmentId is string
+    && getAfter(/databases/$(database)/documents/flowtaskAccounts/$(request.resource.data.uid)).data.email == 'yhanrl16@gmail.com'
+    && getAfter(/databases/$(database)/documents/flowtaskAccounts/$(request.resource.data.uid)).data.role == 'Administrador'
+    && getAfter(/databases/$(database)/documents/flowtaskAccounts/$(request.resource.data.uid)).data.active == true
+    && getAfter(/databases/$(database)/documents/flowtaskAccounts/$(request.resource.data.uid)).data.departmentId == request.resource.data.departmentId
+    && getAfter(/databases/$(database)/documents/flowtaskDepartments/$(request.resource.data.departmentId)).data.active == true;
+   allow delete: if false;
+  }
   match /flowtaskAccounts/{uid} {
    allow get: if verified() && (uid==request.auth.uid || admin() || (active() && resource.data.active==true && resource.data.departmentId==member().departmentId));
    allow list: if admin() || (active() && resource.data.active==true);
@@ -118,7 +142,7 @@ service cloud.firestore {
     (bootstrap() && request.resource.data.role=='Administrador' && request.resource.data.canEditProcesses==true && request.resource.data.active==true && request.resource.data.departmentId=='initial-0' && request.resource.data.department=='Gestão Geral') ||
     (!root() && get(/databases/$(database)/documents/flowtaskInvitations/$(email())).data.active==true && getAfter(/databases/$(database)/documents/flowtaskInvitations/$(email())).data.claimedUid==uid && request.resource.data.name==get(/databases/$(database)/documents/flowtaskInvitations/$(email())).data.name && request.resource.data.role==get(/databases/$(database)/documents/flowtaskInvitations/$(email())).data.role && request.resource.data.canEditProcesses==get(/databases/$(database)/documents/flowtaskInvitations/$(email())).data.canEditProcesses && request.resource.data.processPermissions==get(/databases/$(database)/documents/flowtaskInvitations/$(email())).data.processPermissions && request.resource.data.department==get(/databases/$(database)/documents/flowtaskInvitations/$(email())).data.department && request.resource.data.departmentId==get(/databases/$(database)/documents/flowtaskInvitations/$(email())).data.departmentId && request.resource.data.get('jobTitle','')==get(/databases/$(database)/documents/flowtaskInvitations/$(email())).data.get('jobTitle','') && request.resource.data.active==true)
    );
-   allow update: if admin() && (resource.data.email!='yhanrl16@gmail.com' || request.resource.data.diff(resource.data).affectedKeys().hasOnly(['jobTitle','updatedAt'])) && validProfile(request.resource.data,uid) && request.resource.data.id==resource.data.id && request.resource.data.email==resource.data.email && request.resource.data.createdAt==resource.data.createdAt;
+   allow update: if admin() && (resource.data.email!='yhanrl16@gmail.com' || (request.resource.data.diff(resource.data).affectedKeys().hasOnly(['jobTitle','updatedAt','department','departmentId']) && (!request.resource.data.diff(resource.data).affectedKeys().hasAny(['department','departmentId']) || protectedAdminDepartmentChange(request.resource.data,uid)))) && validProfile(request.resource.data,uid) && request.resource.data.id==resource.data.id && request.resource.data.email==resource.data.email && request.resource.data.createdAt==resource.data.createdAt;
    allow delete: if admin() && uid!=request.auth.uid && resource.data.email!='yhanrl16@gmail.com' && (!exists(/databases/$(database)/documents/flowtaskInvitations/$(resource.data.email)) || !existsAfter(/databases/$(database)/documents/flowtaskInvitations/$(resource.data.email)));
   }
   // First-access requests: verified applicants can submit only their own pending request.
@@ -198,7 +222,7 @@ service cloud.firestore {
   match /flowtaskDepartments/{id} {
    allow read: if (verified() && exists(memberPath())) || bootstrap();
    allow create: if (admin() || bootstrap()) && validDepartment(request.resource.data,id);
-   allow update: if admin() && validDepartment(request.resource.data,id) && request.resource.data.name==resource.data.name && (id!='initial-0' || request.resource.data.active==true);
+   allow update: if admin() && validDepartment(request.resource.data,id) && request.resource.data.name==resource.data.name && (id!='initial-0' || request.resource.data.active==true) && (request.resource.data.active==true || !existsAfter(protectedAdminDepartmentPath()) || getAfter(protectedAdminDepartmentPath()).data.departmentId!=id);
    allow delete: if false;
   }
   function validFeedback(d) {
