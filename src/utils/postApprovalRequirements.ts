@@ -44,9 +44,9 @@ export function explicitlyInArchive(task:ProcessTask,stages:readonly Stage[]){
  return Boolean(task.isArchived||isRoutedTo(task,'archive')||stage?.sidebarGroups?.includes('archive')||stage?.sidebarGroup==='archive');
 }
 export function finalizedStage(stages:readonly Stage[]){
- return stages.find(s=>s.sidebarGroups?.includes('completed')&&!s.sidebarGroups.includes('archive')&&!s.isCanceled)||
- stages.find(s=>s.sidebarGroup==='completed'&&!s.sidebarGroups?.includes('archive')&&!s.isCanceled)||
- stages.find(s=>s.isFinal&&!s.isCanceled&&!s.sidebarGroups?.includes('archive')&&s.sidebarGroup!=='archive');
+ return stages.find(s=>s.sidebarGroups?.includes('completed')&&!s.sidebarGroups.includes('archive')&&!s.isCanceled&&!s.isApprovalStage)||
+ stages.find(s=>s.sidebarGroup==='completed'&&!s.sidebarGroups?.includes('archive')&&!s.isCanceled&&!s.isApprovalStage)||
+ stages.find(s=>s.isFinal&&!s.isCanceled&&!s.isApprovalStage&&!s.sidebarGroups?.includes('archive')&&s.sidebarGroup!=='archive');
 }
 /** Moves archived tasks without complete prerequisites to Finalizados; no fabricated completion or payment. */
 export function regularizePostApproval(task:ProcessTask,stages:readonly Stage[],actor:User,at:string):ProcessTask{
