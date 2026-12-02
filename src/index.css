@@ -3237,8 +3237,8 @@ tr.ft-revenue-responsibility-row > th[scope="row"] {
    windows, not visible through essential text. Only known UI surfaces are
    changed; preserve semantic light badges, documents and custom KPI colors. */
 .flowtask-app main.ft-unified-main .ft-app-hologram-background > div {
- opacity: .34 !important;
- filter: brightness(1.22) contrast(1.16) saturate(1.28);
+ opacity: var(--ft-globe-opacity,.34) !important;
+ filter: brightness(var(--ft-globe-brightness,1.22)) contrast(var(--ft-globe-contrast,1.16)) saturate(var(--ft-globe-saturation,1.28));
 }
 .flowtask-app main.ft-unified-main .ft-intelligence-view :is(.text-xs,.text-sm) {
  line-height: 1.55;
@@ -3307,4 +3307,27 @@ tr.ft-revenue-responsibility-row > th[scope="row"] {
 .flowtask-app main.ft-unified-main .ft-intelligence-view :is(button,a):focus-visible {
  outline: 2px solid #93c5fd;
  outline-offset: 2px;
+}
+
+/* Design Studio: only named, contrast-checked dark themes may set these tokens.
+ Keep semantic status colors and document previews independent. */
+.flowtask-app[data-design-theme] main.ft-unified-main .ft-app-foreground .ft-glass-dashboard :is(.ft-glass-card,.ft-glass-kpi,.ft-theme-panel):not(.ft-dashboard-color-card[data-customized="true"]),
+.flowtask-app[data-design-theme] main.ft-unified-main .ft-intelligence-view .ft-intelligence-panel,
+.flowtask-app[data-design-theme] main.ft-unified-dashboard .ft-reports-view :is(section,article,div,details).bg-white,
+.flowtask-app[data-design-theme] main.ft-unified-page .ft-app-foreground :is(section,article,div).bg-white:not(.ft-color-note):not(.ft-judicial-comment-preview):not([role="alert"]):not([role="status"]):not([role="dialog"]) {
+ background:color-mix(in srgb,var(--ft-surface,#1b293d) calc(max(.90,var(--ft-card-opacity,.92))*100%),transparent) !important;
+ border-color:var(--ft-border-color,#8495aa) !important;
+ backdrop-filter:blur(var(--ft-card-blur,24px)) saturate(115%);
+ -webkit-backdrop-filter:blur(var(--ft-card-blur,24px)) saturate(115%);
+}
+.flowtask-app[data-design-theme] main.ft-unified-main .ft-intelligence-view .ft-intelligence-panel {
+ color:var(--ft-card-text,#f8fafc) !important;
+}
+.flowtask-app[data-design-theme] .ft-design-studio {color:#f8fafc;background:color-mix(in srgb,var(--ft-surface,#1b293d) 96%,transparent)}
+.flowtask-app[data-design-theme] .ft-design-studio .ft-studio-theme {color:#f8fafc !important}
+.flowtask-app[data-design-theme] .ft-design-studio .ft-studio-theme p {color:#d7e2f0 !important}
+.flowtask-app[data-design-theme] .ft-design-studio button[aria-pressed=true] {outline:2px solid var(--ft-accent,#a6ccff);outline-offset:2px}
+@media(prefers-reduced-transparency:reduce){
+ .flowtask-app[data-design-theme] main.ft-unified-main .ft-intelligence-view .ft-intelligence-panel,
+ .flowtask-app[data-design-theme] main.ft-unified-main .ft-app-foreground .ft-glass-dashboard :is(.ft-glass-card,.ft-glass-kpi,.ft-theme-panel):not(.ft-dashboard-color-card[data-customized="true"]){background:var(--ft-surface,#1b293d) !important;backdrop-filter:none;-webkit-backdrop-filter:none;}
 }
