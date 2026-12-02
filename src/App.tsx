@@ -1,3 +1,4 @@
+import {validateRemittanceDay} from './utils/processRemittance';
 import {missingUnilateralFinancialRequirements,isFormalFinalStage} from './utils/unilateralFinancialFinalization';
 import {ARCHIVE_NAVIGATION_TABS,getArchiveNavigationBuckets,archiveNavigationBucket,type ArchiveNavigationTab} from './utils/archiveNavigation';
 import {afterApproval,ensurePostApprovalPendings,assertArchiveRequirements,explicitlyInArchive,missingArchiveRequirements,needsStageRecall,isArchiveStage,isPaymentCompletionStage,paymentSchedulingRequirements} from './utils/postApprovalRequirements';
@@ -1042,7 +1043,8 @@ export function App() {
     reason: string,
     comment: string,
     paymentDetails?: PaymentStageDetails,
-    sourceTask=taskForStageChange
+    sourceTask=taskForStageChange,
+    archiveEffectiveDate?:string
   ):Promise<boolean> => {
     if (!sourceTask) throw new Error('O processo selecionado não está mais disponível. Reabra o processo e tente novamente.');
     if(!sharedReady){
@@ -1094,6 +1096,7 @@ export function App() {
     const currentStage = stages.find((s) => s.id === task.currentStageId);
     const newStage = stages.find((s) => s.id === newStageId);
     if(!newStage || newStageId===task.currentStageId)throw new Error('Escolha uma etapa de destino válida e diferente da etapa atual.');
+    if(isArchiveStage(newStage))validateRemittanceDay(archiveEffectiveDate||'');
     const paymentNote=isPaymentSchedulingStage(newStage)?savedPaymentContext(task):'';
 
     const nowIso = new Date().toISOString();
@@ -1137,6 +1140,7 @@ export function App() {
       user: currentUser.name,
       previousStageName: currentStage?.name || '',
       newStageName: newStage?.name || '',
+      ...(isArchiveStage(newStage)&&archiveEffectiveDate?{archiveEffectiveDate}:{}),
       reason,
       comment: [comment.trim(),paymentNote,assigneeRoutingNote].filter(Boolean).join(' | ')||undefined,
       previousTimerDurationMs: elapsedMs,
@@ -1391,7 +1395,8 @@ export function App() {
     const destination=stages.find(stage=>stage.id===stageId);
     if(!destination)throw Error('Etapa de destino não encontrada.');
     if(assigneeRulesPending)throw Error('Aguarde carregar a configuração de responsáveis.');
-    const results=await advanceSharedProcesses(ids,destination,stages,currentUser,reason,assigneeRulesReady?assigneeRules:{},users);
+    const archiveEffectiveDate=isArchiveStage(destination)?validateRemittanceDay(window.prompt('Informe a data efetiva de encaminhamento ao Arquivo (AAAA-MM-DD).')||''):undefined;
+    const results=await advanceSharedProcesses(ids,destination,stages,currentUser,reason,assigneeRulesReady?assigneeRules:{},users,archiveEffectiveDate);
     for(const entry of results.filter(x=>x.ok&&x.message!=='Já estava nesta etapa')){
       const task=tasks.find(t=>t.id===entry.id);
       if(!task)continue;
@@ -1456,10 +1461,10 @@ export function App() {
     }
     return results;
   };
-  const handleForwardProcesses:import('./components/BatchRemittancePanel').ForwardProcesses=async(ids,destination,notes,batchId)=>{
+  const handleForwardProcesses:import('./components/BatchRemittancePanel').ForwardProcesses=async(ids,destination,notes,batchId,effectiveSentDate)=>{
     if(!sharedReady)throw Error('Aguarde a conexão com a base compartilhada.');
     if(!canEditProcess(currentUser))throw Error('Você não possui permissão para encaminhar demandas.');
-    const updated=await forwardSharedProcesses(ids,destination,notes,currentUser,batchId,stages);
+    const updated=await forwardSharedProcesses(ids,destination,notes,currentUser,batchId,stages,validateRemittanceDay(effectiveSentDate||''));
     setTasks(previous=>previous.map(task=>updated.find(row=>row.id===task.id)||task));
     if(destination==='Arquivo Geral'||destination==='Arquivo & Financeiro')setArchiveNavigationTab('sent');
     triggerAutoSyncIfEnabled(tasks.map(task=>updated.find(row=>row.id===task.id)||task));
@@ -2387,7 +2392,7 @@ export function App() {
           now={now}
           onClose={() => setTaskForStageChange(null)}
           assigneeRulesWarning={assigneeRulesUnavailable?ASSIGNEE_CONFIG_UNAVAILABLE_NOTICE:undefined}
-          onConfirmStageChange={handleConfirmStageChange}
+          onConfirmStageChange={(id,reason,comment,payment,date)=>handleConfirmStageChange(id,reason,comment,payment,taskForStageChange,date)}
         />
       )}
 
