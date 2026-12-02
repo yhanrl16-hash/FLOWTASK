@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import {createRequire} from 'node:module';
 const require=createRequire(import.meta.url);
-const {validateGeminiQuestion,extractGeminiAnswer,buildGeminiRequest}=require('../functions/assistantGeminiCore.cjs');
+const {validateGeminiQuestion,extractGeminiAnswer,buildGeminiRequest,parseGeminiIntent}=require('../functions/assistantGeminiCore.cjs');
 const question='Como organizar uma fila de revisão usando SLA?';
 const payload={question,confirmedNoSensitiveData:true};
 assert.equal(validateGeminiQuestion(payload),null);
@@ -13,8 +13,15 @@ const body=buildGeminiRequest(question);
 assert.equal(body.contents.length,1);
 assert.equal(body.contents[0].parts[0].text,question);
 assert.equal(body.tools,undefined);
-assert.ok(body.systemInstruction.parts[0].text.includes('não possui acesso'));
+assert.ok(body.systemInstruction.parts[0].text.includes('Não recebe registros'));
 assert.equal(extractGeminiAnswer({candidates:[{finishReason:'STOP',content:{parts:[{thought:true,text:'interno'},{text:'Orientação'}]}}]}),'Orientação');
 assert.equal(extractGeminiAnswer({candidates:[{finishReason:'SAFETY',content:{parts:[{text:'bloqueado'}]}}]}),'');
 assert.equal(extractGeminiAnswer(null),'');
 console.log('assistant Gemini: OK');
+
+assert.equal(body.generationConfig.responseMimeType,'application/json');
+assert.equal(validateGeminiQuestion({question:'ONDE ESTA O PROCESSO [REF_A]',confirmedNoSensitiveData:true}),null);
+assert.deepEqual(parseGeminiIntent('{"intent":"lookup","refs":["REF_A","REF_A","inventado"],"filter":"all"}').refs,['REF_A']);
+assert.equal(parseGeminiIntent('{"intent":"delete"}'),null);
+assert.equal(parseGeminiIntent('texto arbitrário'),null);
+assert.equal(parseGeminiIntent('{"intent":"approve","context":true}').context,true);
