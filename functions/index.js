@@ -319,3 +319,6 @@ Object.assign(exports, require("./zohoSheet"));
 
 // OAuth persistente do Google Calendar: credenciais mantidas apenas no backend.
 Object.assign(exports, require("./googleCalendarOAuth"));
+
+// Gemini: callable exclusivo do assistente; sem acesso aos processos.
+Object.assign(exports, require("./assistantGemini"));
