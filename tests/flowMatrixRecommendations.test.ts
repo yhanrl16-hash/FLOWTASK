@@ -1,0 +1,33 @@
+import assert from 'node:assert/strict';
+import type {Stage} from '../src/types';
+import {FLOW_PROCESS_TYPES,BUILTIN_COMPONENTS,emptyFlowPlan,flowStageRows,withRecommendedComponents,validateFlowWorkspace} from '../src/utils/flowWorkspacePlan';
+import {recommendedStageComponents} from '../src/utils/flowMatrixRecommendations';
+const stage:Stage={id:'a',name:'Em Conferência',order:1,color:'#888',badgeBg:'',badgeText:''};
+const approval:Stage={...stage,id:'b',name:'Aguardando Aprovação',isApprovalStage:true,order:2};
+const payment:Stage={...stage,id:'c',name:'Aguardando Pagamento',isPaymentStage:true,countsSla:false,order:3};
+const archive:Stage={...stage,id:'d',name:'Arquivo',sidebarGroup:'archive',order:4};
+const signature:Stage={...stage,id:'e',name:'Aguardando Assinatura',order:5};
+const stages=[stage,approval,payment,archive,signature],plan=emptyFlowPlan();
+for(const p of FLOW_PROCESS_TYPES){
+ const rows=flowStageRows(plan.processes[p.id],stages,p.id);
+ assert.ok(rows[0].componentIds.includes('builtin-review'));
+ assert.ok(rows[1].componentIds.includes('builtin-approval'));
+ assert.ok(rows[2].componentIds.includes('builtin-payment'));
+ assert.ok(!rows[2].componentIds.includes('builtin-sla'));
+ assert.ok(rows[3].componentIds.includes('builtin-archive'));
+ assert.ok(!rows[3].componentIds.includes('builtin-sla'));
+ assert.ok(rows.every(r=>r.componentIds.every(id=>BUILTIN_COMPONENTS.some(c=>c.id===id))));
+ assert.equal(rows[4].componentIds.includes('builtin-review'),p.id!=='Distrato Unilateral');
+}
+const current=plan.processes['Distrato Unilateral'];
+current.stages=[{stageId:'a',componentIds:[],notes:'Escolha existente'}];
+assert.deepEqual(flowStageRows(current,stages,'Distrato Unilateral')[0].componentIds,[]);
+const updated=withRecommendedComponents(plan,stages);
+assert.ok(updated.processes['Distrato Unilateral'].stages?.[0].componentIds.includes('builtin-review'));
+assert.equal(updated.processes['Distrato Unilateral'].stages?.[0].notes,'Escolha existente');
+assert.equal(current.stages[0].componentIds.length,0);
+assert.equal(updated.processes['Distrato Bilateral'].stages,null);
+assert.deepEqual(validateFlowWorkspace(updated,stages),[]);
+assert.deepEqual(withRecommendedComponents(updated,stages),updated);
+assert.deepEqual(recommendedStageComponents('Distrato Unilateral',{...stage,isCanceled:true}),['builtin-comment','builtin-history']);
+console.log('Matriz: sugestões pré-marcadas, seleções existentes preservadas, aplicação cumulativa e categorias verificadas.');
