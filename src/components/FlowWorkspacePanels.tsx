@@ -9,14 +9,14 @@ export type WorkspaceTab='flows'|'process'|'matrix'|'components'|'lab'|'library'
 const button='rounded-lg border px-3 py-2 text-xs font-semibold disabled:opacity-40';
 const input='w-full rounded-lg border p-2 text-sm bg-white';
 const panel='rounded-xl border p-4 space-y-3 bg-white';
-export function FlowWorkspacePanels({tab,stages,tasks,ready,uid,canEdit,catalogDirty,onTab,dirtyRef}:{tab:WorkspaceTab;stages:Stage[];tasks:ProcessTask[];ready:boolean;uid:string;canEdit:boolean;catalogDirty:boolean;onTab:(tab:WorkspaceTab)=>void;dirtyRef:React.MutableRefObject<boolean>}){
+export function FlowWorkspacePanels({tab,stages,tasks,ready,uid,canEdit,catalogDirty,onTab,dirtyRef,busyRef}:{tab:WorkspaceTab;stages:Stage[];tasks:ProcessTask[];ready:boolean;uid:string;canEdit:boolean;catalogDirty:boolean;onTab:(tab:WorkspaceTab)=>void;dirtyRef:React.MutableRefObject<boolean>;busyRef:React.MutableRefObject<boolean>}){
  const [baseline,setBaseline]=useState<FlowWorkspacePlan|null>(null),[draft,setDraft]=useState<FlowWorkspacePlan>(emptyFlowPlan);
  const [revision,setRevision]=useState(0),[status,setStatus]=useState('Consultando planejamento…'),[busy,setBusy]=useState(false),[reason,setReason]=useState('');
  const [history,setHistory]=useState<FlowPlanHistory[]>([]),[historyStatus,setHistoryStatus]=useState('');
  const [category,setCategory]=useState<ProcessCategory>('Distrato Unilateral');
  const [selectedStage,setSelectedStage]=useState(''),[taskId,setTaskId]=useState('');
  const dirty=baseline!==null&&JSON.stringify(baseline)!==JSON.stringify(draft);
- dirtyRef.current=dirty;
+ dirtyRef.current=dirty;busyRef.current=busy;
  const refresh=async()=>{setBusy(true);try{const result=await loadFlowWorkspace();setBaseline(result.plan);setDraft(result.plan);setRevision(result.revision);setReason('');setStatus('Versão '+result.revision+' confirmada.');}catch(e){setStatus('Falha ao consultar planejamento: '+String(e));}finally{setBusy(false);}};
  useEffect(()=>{if(canEdit)void refresh();},[uid,canEdit]);
  const refreshHistory=async()=>{try{setHistory(await loadFlowWorkspaceHistory());setHistoryStatus('Histórico confirmado.');}catch(e){setHistoryStatus('Histórico indisponível: '+String(e));}};
