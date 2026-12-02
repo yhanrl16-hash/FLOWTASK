@@ -1,4 +1,4 @@
-import {documentMediumInventory,documentMediumSummary} from './documentMedium';
+import {documentMediumInventory,processArchiveMediumLabel} from './documentMedium';
 import {totalRetentionPercent} from './retentionBreakdown';
 import {inspectionDeadlineApplies} from './processCompletion';
 import {finalCommentText} from './finalCommentText';
@@ -605,7 +605,7 @@ export function exportArchiveRemittancePDF(tasks: ProcessTask[], singleProcessNu
       `${t.enterprise} (${t.quadra}/${t.lote})`,
       formatBRL(liquidAmount),
       [dest,entry?.notes].filter(Boolean).join(" — "),
-      documentMediumSummary(t),
+      processArchiveMediumLabel(t),
     ];
   });
 
@@ -620,7 +620,7 @@ export function exportArchiveRemittancePDF(tasks: ProcessTask[], singleProcessNu
       'Empreendimento',
       'Valor Líquido',
       'Destino',
-      'Documentos (formato)',
+      'Formato do arquivo',
     ]],
     body: tableRows,
     theme: 'grid',
