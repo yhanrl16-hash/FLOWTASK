@@ -10,7 +10,7 @@ const stages=[
 ] as Stage[];
 const archived={
  id:'archive-1',processNumber:'PROC-2026-0061',clientName:'Pessoa arquivada',
- category:'Distrato Unilateral',enterprise:'Jardim Azul',quadra:'10',lote:'05',
+ category:'Distrato Bilateral',enterprise:'Jardim Azul',quadra:'10',lote:'05',
  currentStageId:'stage-archive',isArchived:true,
  archivedAt:'2026-11-05T10:00:00.000Z',currentAssignee:'Operador A',
  clientDoc:'000.000.000-00',
@@ -21,6 +21,9 @@ const routed={
  currentStageId:'stage-approved',isArchived:false,currentAssignee:'Operador B',
  remittances:[{destination:'Arquivo Geral',sentAt:'2026-11-06T10:00:00.000Z'}],
 } as ProcessTask;
+const prerequisites={customFields:{CAMINHO:'Z:/teste.pdf'},comments:[],pendings:[{id:'post-approval:collection-status-52',status:'concluida',completedAt:'2026-11-05T10:00:00Z'},{id:'post-approval:capys-responsible-comment',status:'concluida',completedAt:'2026-11-05T10:00:00Z',notes:'Destinatário CAPYS: Teste'}]};
+Object.assign(archived,prerequisites);
+Object.assign(routed,prerequisites);
 const rows=archiveReportRows([archived,routed],stages);
 assert.equal(rows.length,2);
 assert.ok(!('processNumber' in rows[0]));
