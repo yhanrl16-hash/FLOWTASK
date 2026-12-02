@@ -73,3 +73,16 @@ assert.equal(noBoundary.queue.length,0);
 assert.equal(noBoundary.afterApprovalQueue.length,0);
 assert.equal(noBoundary.unclassifiedCount,1);
 assert.ok(noBoundary.risks.some(r=>r.kind==='pending'));
+
+// Legacy records after approval may not have a saved decision. Stage order is authoritative.
+const inspectionPending={...pending,id:'review-pending:doc:doc-14',description:'Revisão — Documento: Foto da vistoria'};
+const inspectionCost={...pending,id:'cost-inspection',description:'Pagamento de custas de vistoria'};
+const postInspection=task('post-inspection',{category:'Distrato Unilateral',currentStageId:payment.id,pendings:[inspectionPending]});
+const preInspection=task('pre-inspection',{category:'Distrato Unilateral',currentStageId:waiting.id,pendings:[inspectionPending]});
+const postCost=task('post-cost',{category:'Distrato Unilateral',currentStageId:payment.id,pendings:[inspectionPending,inspectionCost]});
+const inspectionModel=buildFlowIntelligence([postInspection,preInspection,postCost],stages,now,48,false);
+assert.ok(!inspectionModel.risks.some(r=>r.taskId===postInspection.id&&(r.kind==='inspection'||r.kind==='pending')));
+assert.ok(inspectionModel.risks.some(r=>r.taskId===preInspection.id&&r.kind==='inspection'));
+assert.ok(inspectionModel.risks.some(r=>r.taskId===postCost.id&&r.kind==='pending'&&r.detail.startsWith('1 pendência')));
+assert.ok(inspectionModel.afterApprovalQueue.some(r=>r.task.id===postInspection.id));
+assert.equal(postInspection.pendings[0].status,'pendente','Histórico permanece intacto');
