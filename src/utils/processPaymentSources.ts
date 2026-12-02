@@ -1,6 +1,7 @@
 import type {ProcessTask,InstallmentSimulation} from '../types';
 import {calculateInstallmentsSchedule} from './processCalculations';
 import {buildFinancialSummary} from './financialSummary';
+import {canonicalDistratoAllocation} from './canonicalDistratoAllocation';
 import {buildRefundInstallmentBreakdown} from './refundInstallmentsSchedule';
 import {resolvePaymentAllocations} from './paymentAllocations';
 import {validPaymentDay} from './paymentEntries';
@@ -26,10 +27,13 @@ export function processPaymentSources(task:ProcessTask):PaymentSourceRow[]{
  }
  if(!task.adminCancellationData&&!task.distratoData)return rows;
  const summary=buildFinancialSummary(task), allocations=resolvePaymentAllocations(task),admin=task.adminCancellationData;
+ const canonical=canonicalDistratoAllocation(task);
  for(const [key,label] of [['iptu','IPTU'],['costs','Custas']] as const){
   const p=allocations[key];
   const calculated=summary.allocationRows[key==='iptu'?0:1]?.amount;
-  const amount=p?.amount??calculated;
+  // Os valores oficiais do Distrato não podem ser substituídos por um
+  // valor antigo de agendamento. A data e a referência continuam preservadas.
+  const amount=canonical?canonical[key]:p?.amount??calculated;
   if(positive(amount))add(key,key==='iptu'?'1':'2',label,amount,p?.paymentDate,p?.paymentProcessNumber);
  }
  const p=allocations.provisioned;
