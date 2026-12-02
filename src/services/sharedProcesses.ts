@@ -3,7 +3,7 @@ import {applyProcessAssigneeRule,type ProcessAssigneeRules} from '../utils/proce
 import {isTaskCanceled} from '../utils/sla';
 import {synchronizeAdminPaymentRecords} from '../utils/adminPaymentSynchronization';
 import {assertUnilateralFinancialRequirements,isFormalFinalStage} from '../utils/unilateralFinancialFinalization';
-import {afterApproval,ensurePostApprovalPendings,assertArchiveRequirements,explicitlyInArchive,regularizePostApproval,missingArchiveRequirements,requiresArchiveRecall} from '../utils/postApprovalRequirements';
+import {afterApproval,ensurePostApprovalPendings,assertArchiveRequirements,explicitlyInArchive,regularizePostApproval,missingArchiveRequirements,requiresArchiveRecall,needsStageRecall} from '../utils/postApprovalRequirements';
 import {approvalTimeComments} from '../utils/approvalTimeComment';
 import {validateEffectiveApprovalTime} from '../utils/approvalEffectiveTime';
 import {standardTaskName} from '../utils/processIdentity';
@@ -158,7 +158,7 @@ export async function saveSharedProcess(task:ProcessTask, existing=false, actor=
    if((result.isArchived&&!current.isArchived)||(options.stages&&stageChanged&&explicitlyInArchive(result,options.stages)&&!explicitlyInArchive(current,options.stages)))assertArchiveRequirements(result);
    // If an already-remitted record loses an obligatory confirmation, persist the recall.
    const previouslyBlocked=Boolean(options.stages&&requiresArchiveRecall(current,options.stages));
-   const validated=options.stages&&(previouslyBlocked||requiresArchiveRecall(result,options.stages))?clean(regularizePostApproval(result,options.stages,{name:actor},payload.updatedAt,previouslyBlocked)):result;
+   const validated=options.stages&&(previouslyBlocked||needsStageRecall(result,options.stages))?clean(regularizePostApproval(result,options.stages,{name:actor},payload.updatedAt,previouslyBlocked)):result;
    tx.update(ref,{...payload,task:validated});
    return validated;
   });
@@ -334,20 +334,22 @@ export async function advanceSharedProcesses(ids:string[],destination:Stage,stag
 }
 
 /** Administrative migration rereads each document, preserving concurrent updates and historic remittances. */
-export async function regularizeSharedPostApproval(stages:Stage[],actor:AccountProfile){
+export async function regularizeSharedPostApproval(stages:Stage[],actor:AccountProfile,onlyRecall=false){
  if(!actor.active||actor.role!=='Administrador')throw Error('Somente administradores ativos podem regularizar a base.');
  const snapshot=await getDocsFromServer(processes);
  const results:{id:string;message:string;ok:boolean}[]=[];
  for(const entry of snapshot.docs){
   const candidate=entry.data().task as ProcessTask;
-  if(!candidate||(!afterApproval(candidate,stages)&&!requiresArchiveRecall(candidate,stages)))continue;
+  if(!candidate||(onlyRecall?!needsStageRecall(candidate,stages):!afterApproval(candidate,stages)&&!needsStageRecall(candidate,stages)))continue;
   try{const message=await runTransaction(accessDb,async tx=>{
    const snap=await tx.get(entry.ref);if(!snap.exists())return 'Ignorado: excluído.';
    const task=snap.data().task as ProcessTask;
+   if(onlyRecall&&!needsStageRecall(task,stages))return 'Sem alterações.';
+   const recalled=needsStageRecall(task,stages);
    const at=new Date().toISOString();const next=regularizePostApproval(task,stages,actor,at);
    if(JSON.stringify(next)===JSON.stringify(task))return 'Sem alterações.';
    tx.update(entry.ref,{task:clean(next),updatedAt:at});
-   return requiresArchiveRecall(task,stages)?'Retornado para Finalizados.':'Pendências sincronizadas.';
+   return recalled?'Recuo registrado: '+(stages.find(s=>s.id===next.currentStageId)?.name||next.currentStageId):'Pendências sincronizadas.';
   });results.push({id:entry.id,message,ok:true});}catch(error){results.push({id:entry.id,message:error instanceof Error?error.message:String(error),ok:false});}
  }
  return results;
