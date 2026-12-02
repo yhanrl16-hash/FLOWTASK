@@ -1,3 +1,4 @@
+import {isArchiveStage,stageRecallBlocks} from '../utils/postApprovalRequirements';
 import {WindowGlobe} from './holograms/WindowGlobe';
 import {stageTransitionSuggestion,isApprovalDestination} from '../utils/stageTransitionComment';
 import {SearchableSelect} from './SearchableSelect';
@@ -52,6 +53,7 @@ export const StageChangeModal: React.FC<StageChangeModalProps> = ({
   const [saving,setSaving]=useState(false);
 
   const nextStageObj = stages.find((s) => s.id === selectedStageId);
+  const destinationRequirements=nextStageObj?stageRecallBlocks(task,nextStageObj):[];
   const nextHasSla = isStageSlaEnabled(selectedStageId,stages) && !isStageAfterApproval(selectedStageId, stages) && !isTaskClosed(selectedStageId, stages);
 
   const handleSubmit = async (e: React.FormEvent) => {
@@ -159,6 +161,7 @@ export const StageChangeModal: React.FC<StageChangeModalProps> = ({
           </div>
 
           <p className="text-xs text-indigo-800">Você pode escolher qualquer etapa, inclusive retornar para uma anterior ou pular etapas. O processo será exibido nas abas configuradas para a etapa escolhida.</p>
+          {destinationRequirements.length>0&&<div role="status" className="rounded-lg border border-amber-300 bg-amber-50 p-3 text-xs text-amber-900"><strong>{isArchiveStage(nextStageObj)?'Requisitos para encaminhamento ao Arquivo':currentUser.role==='Administrador'?'Requisitos pendentes — administrador pode justificar a exceção':'Requisitos para a etapa de destino'}</strong><ul className="mt-1 list-disc pl-5">{destinationRequirements.map(item=><li key={item}>{item}</li>)}</ul><p className="mt-1">{isArchiveStage(nextStageObj)?'Conclua a revisão final antes da remessa.':'Preencha os dados na aba Pagamento e confirme a conferência financeira na revisão da etapa.'}</p></div>}
           {nextStageObj&&<div role="status" className="rounded-lg border border-indigo-200 bg-indigo-50 p-3 text-xs font-semibold text-indigo-900">Destino: {nextStageObj.name} · Aba: {nextStageObj.sidebarGroup||'Processos'} · SLA: {nextHasSla?'48 horas úteis':'sem cobrança de SLA'}</div>}
           <div className="p-3 bg-indigo-50/80 border border-indigo-200 rounded-xl text-xs text-indigo-900 flex items-start gap-2.5">
             <Clock className="w-4 h-4 text-indigo-600 shrink-0 mt-0.5" />
