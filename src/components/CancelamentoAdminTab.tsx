@@ -1,3 +1,4 @@
+import {paymentAllocationsFromEntries,isSplitPaymentAllocation} from '../utils/adminPaymentSynchronization';
 import './reviewDocumentGrid.css';
 import {mergeBilateralDocuments,bilateralDocumentGroup,bilateralReviewRuleApplies,BILATERAL_FILE_ORDER} from '../utils/bilateralReviewChecklist';
 import {CurrencyInput} from './CurrencyInput';
@@ -370,7 +371,8 @@ export const CancelamentoAdminTab: React.FC<CancelamentoAdminTabProps> = ({
   const [refundBaseAmount, setRefundBaseAmount] = useSessionDraftState(userId,draftScope,'refundBaseAmount',initial.refundBaseAmount ?? task.distratoData?.totalToReceive ?? Math.max(0, provisionedAmount - retainedAmount));
   const [refundDeductions, setRefundDeductions] = useSessionDraftState<RefundDeduction[]>(userId,draftScope,'refundDeductions',initial.refundDeductions || []);
   const [refundFinalDueDate, setRefundFinalDueDate] = useSessionDraftState(userId,draftScope,'refundFinalDueDate',initial.refundFinalDueDate || '');
-  const [paymentAllocations, setPaymentAllocations] = useSessionDraftState<PaymentAllocations>(userId,draftScope,'paymentAllocations',()=>resolvePaymentAllocations(task));
+  const paymentDraftScope=draftScope+':payments:'+JSON.stringify(paymentAllocationsFromEntries(task));
+  const [paymentAllocations, setPaymentAllocations] = useSessionDraftState<PaymentAllocations>(userId,paymentDraftScope,'paymentAllocations',()=>paymentAllocationsFromEntries(task));
   const updateRefundDeduction = (id: string, changes: Partial<RefundDeduction>) => setRefundDeductions(items => items.map(item => item.id === id ? { ...item, ...changes } : item));
 
   const [refundInstallmentsCount, setRefundInstallmentsCount] = useSessionDraftState<number>(userId,draftScope,'refundInstallmentsCount',
@@ -810,6 +812,7 @@ export const CancelamentoAdminTab: React.FC<CancelamentoAdminTabProps> = ({
     });
     if(!confirmed){setSaveAdminError('O Firestore não confirmou os dados administrativos. As alterações continuam neste formulário. Confira o aviso de sincronização.');return;}
     clearSessionDraftScope(userId,draftScope);
+    clearSessionDraftScope(userId,paymentDraftScope);
     setSavedSuccess(true);
   }catch(error){
     setSaveAdminError('Falha ao salvar os dados administrativos: '+(error instanceof Error?error.message:String(error)));
@@ -2299,6 +2302,7 @@ export const CancelamentoAdminTab: React.FC<CancelamentoAdminTabProps> = ({
       {mode==='admin'&&<RefundAllocation source={financialSummarySource}/>}
     {mode==='admin'&&<FinancialSummary source={financialSummarySource}
       paymentAllocations={paymentAllocations}
+      readOnlyPaymentKeys={(['iptu','costs','provisioned'] as const).filter(key=>isSplitPaymentAllocation(task,key)||(task.paymentEntries||[]).some(row=>row.status==='pago'&&(key==='provisioned'?row.sourceId?.startsWith('refund:'):row.sourceId===key)))}
       onPaymentAllocationsChange={canEdit?setPaymentAllocations:undefined}
       onNavigateToSource={openFinancialSource}/>}
     </div>
