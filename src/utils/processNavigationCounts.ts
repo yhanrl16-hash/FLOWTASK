@@ -1,3 +1,4 @@
+import {missingArchiveRequirements,explicitlyInArchive} from './postApprovalRequirements';
 import {dashboardSlaBucket} from './dashboardMetrics';
 import type {ProcessTask,Stage} from '../types';
 import {calculateProcessSLA,isTaskCompletedOrFinal,isTaskSlaExempt} from './sla';
@@ -14,8 +15,9 @@ export function isProcessInNavigationGroup(
  task:ProcessTask,stages:readonly Stage[],group:ProcessNavigationGroup,
 ):boolean {
  const stage=stages.find(item=>item.id===task.currentStageId);
+ if(group==='archive')return explicitlyInArchive(task,stages)&&!missingArchiveRequirements(task).length;
+ if(group==='completed'&&explicitlyInArchive(task,stages))return false;
  if(group==='payments'&&isRoutedTo(task,'payments'))return true;
- if(group==='archive'&&(task.isArchived||isRoutedTo(task,'archive')))return true;
  if(stage?.sidebarGroups?.length)return stage.sidebarGroups.includes(group);
  if(stage?.sidebarGroup)return stage.sidebarGroup===group;
  if(group==='approvals')return Boolean(stage?.isApprovalStage||['stage-5','stage-6'].includes(task.currentStageId));
@@ -32,12 +34,7 @@ export function getProcessesInNavigationGroup(
 
 /** Agrupa apenas para apresentação, sem modificar etapas, remessas ou status. */
 export function getUnifiedArchiveProcesses(tasks:readonly ProcessTask[],stages:readonly Stage[]):ProcessTask[]{
- const isConcluded=(value:string)=>value.normalize('NFD').replace(/[\u0300-\u036f]/g,'').trim().toLowerCase()==='concluido';
- return tasks.filter(task=>{
-  if(isProcessInNavigationGroup(task,stages,'archive')||isProcessInNavigationGroup(task,stages,'completed'))return true;
-  const stage=stages.find(stage=>stage.id===task.currentStageId);
-  return Boolean(stage&&(isConcluded(stage.sidebarGroup||'')||stage.sidebarGroups?.some(isConcluded)));
- });
+ return tasks.filter(task=>isProcessInNavigationGroup(task,stages,'archive'));
 }
 
 /** O indicador de vencimento e a lista filtrada consultam o mesmo SLA real. */

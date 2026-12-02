@@ -108,6 +108,12 @@ export function getSidebarItems(stages: Stage[]) {
       badgeVariant: 'blue',
     },
     {
+      id: 'completed',
+      label: 'Finalizados',
+      icon: CheckCircle,
+      badgeVariant: 'gray',
+    },
+    {
       id: 'archive',
       label: 'Arquivo',
       icon: Archive,
@@ -192,12 +198,13 @@ export const Sidebar: React.FC<SidebarProps> = ({
   const overdueCount = getOverdueProcesses(tasks,stages,now).length;
   const approvalsCount = approvalNavigationCount(tasks,stages,now);
   const paymentsCount = getProcessesInNavigationGroup(tasks,stages,'payments').length;
+  const completedCount = getProcessesInNavigationGroup(tasks,stages,'completed').length;
   const archiveCount = getUnifiedArchiveProcesses(tasks,stages).length;
 
   const navItems = orderSidebarItems(getSidebarItems(stages), order.main);
   const badges: Partial<Record<string, number>> = {
     all_tasks: allCount, my_tasks: myTasksCount, overdue: overdueCount,
-    approvals: approvalsCount, payments: paymentsCount, archive: archiveCount,
+    approvals: approvalsCount, payments: paymentsCount, completed: completedCount, archive: archiveCount,
   };
   const getBadgeStyle = (variant?: string) => {
     switch (variant) {

@@ -1,3 +1,4 @@
+import {afterApproval,ensurePostApprovalPendings,assertArchiveRequirements,explicitlyInArchive,missingArchiveRequirements,finalizedStage} from './utils/postApprovalRequirements';
 import {useWallpaperSource} from './hooks/useWallpaperSource';
 import {approvalTimeComments} from './utils/approvalTimeComment';
 import {ProcessAssistant,type AssistantBatchProgress} from './components/ProcessAssistant';
@@ -43,7 +44,7 @@ import {
 import { NewFeaturesProvider } from './components/NewBadge';
 import {LatestUpdateNotice} from './components/LatestUpdateNotice';
 import React, { useState, useEffect, useRef } from 'react';
-import {recordSharedEffectiveApproval,recordSharedAnalysisStart,watchSharedProcesses,advanceSharedProcesses,forwardSharedProcesses,saveSharedProcess,deleteSharedProcess,migrateLocalProcesses,clearSharedProcesses} from './services/sharedProcesses';
+import {regularizeSharedPostApproval,recordSharedEffectiveApproval,recordSharedAnalysisStart,watchSharedProcesses,advanceSharedProcesses,forwardSharedProcesses,saveSharedProcess,deleteSharedProcess,migrateLocalProcesses,clearSharedProcesses} from './services/sharedProcesses';
 import {
   ProcessTask,
   Stage,
@@ -526,7 +527,7 @@ export function App() {
         const baseForReview=pendingProcessBases.current.get(task.id);
         const reviewChanged=Boolean(existing&&JSON.stringify(baseForReview?.adminCancellationData?.conferenceData||null)!==
           JSON.stringify(candidate.adminCancellationData?.conferenceData||null));
-        const committed=await saveSharedProcess(candidate,existing,currentUser.name,baseForReview);
+        const committed=await saveSharedProcess(candidate,existing,currentUser.name,baseForReview,{stages});
         // Somente a confirmação transacional do Firestore libera o feedback de sucesso ADM.
         if(adminSaveWaiters.current.has(candidate.id)){
           const confirmed=Boolean(committed&&adminSaveWaiters.current.get(candidate.id)?.some(waiter=>
@@ -1047,7 +1048,7 @@ export function App() {
           ?JSON.parse(remoteBaseline.current.get(stageTaskId)!) as ProcessTask:undefined);
       if(!baseline)throw new Error('Não foi possível recuperar a versão confirmada do processo. Reabra após sincronizar.');
       try{
-        const recovered=await saveSharedProcess(unsaved,true,currentUser.name,baseline,{recoverBeforeStageChange:true});
+        const recovered=await saveSharedProcess(unsaved,true,currentUser.name,baseline,{recoverBeforeStageChange:true,stages});
         remoteBaseline.current.set(stageTaskId,JSON.stringify(recovered));
         if(pendingProcessWrites.current.get(stageTaskId)!==unsaved)
           throw new Error('Uma nova edição chegou durante a confirmação. Confira a sincronização antes de avançar.');
@@ -1166,7 +1167,7 @@ export function App() {
 
     // O encaminhamento cria pendência da data/hora sem presumir que o
     // instante da mudança de etapa seja a confirmação solicitada ao operador.
-    const pendingApprovalTask=synchronizeApprovalForwardingPending(updatedTask,stages,nowIso,task);
+    const pendingApprovalTask=synchronizeApprovalForwardingPending(afterApproval(updatedTask,stages)?ensurePostApprovalPendings(updatedTask,nowIso):updatedTask,stages,nowIso,task);
     updatedTask.pendings=pendingApprovalTask.pendings;
     updatedTask.currentStageDeadlineAt=pendingApprovalTask.currentStageDeadlineAt;
     updatedTask.approvalForwardedAt=pendingApprovalTask.approvalForwardedAt;
@@ -1180,7 +1181,7 @@ export function App() {
     try {
       // O reenvio de uma edição anterior ocorreu no início do fluxo; aqui
       // confirmamos somente a movimentação baseada na última versão recebida.
-      const committed=await saveSharedProcess(updatedTask,true,currentUser.name,task);
+      const committed=await saveSharedProcess(updatedTask,true,currentUser.name,task,{stages});
       if(committed.currentStageId!==newStageId)
         throw new Error('O servidor não confirmou a etapa solicitada. Reabra o processo para conferir.');
       remoteBaseline.current.set(task.id,JSON.stringify(committed));
@@ -1305,7 +1306,7 @@ export function App() {
     newTask={...newTask,priority:resolveProcessPriority(newTask,stages,new Date()).level};
     creatingIds.current.add(newTask.id);
     try {
-      newTask=(await saveSharedProcess(newTask,false,currentUser.name))!;
+      newTask=(await saveSharedProcess(newTask,false,currentUser.name,undefined,{stages}))!;
     } catch(err) {
       setSharedError('Falha ao criar processo no Firestore: '+(err instanceof Error?err.message:String(err)));
       return false;
@@ -1416,7 +1417,7 @@ export function App() {
           id:'audit-approval-bulk-'+crypto.randomUUID(),taskId:id,processNumber:number,timestamp:stamp,user:currentUser.name,
           action:'Registro de Encaminhamento para Aprovação',previousValue:'Não informado',newValue:iso,details:'Registro em lote na aba Aguardando Aprovação'
         },...(task.auditLogs||[])]};
-        const committed=await saveSharedProcess(candidate,true,currentUser.name,task);
+        const committed=await saveSharedProcess(candidate,true,currentUser.name,task,{stages});
         if(!committed||committed.approvalForwardedAt!==iso)throw Error('O Firestore não confirmou a data informada.');
         remoteBaseline.current.set(id,JSON.stringify(committed));
         setTasks(previous=>previous.map(item=>item.id===id&&!pendingProcessWrites.current.has(id)?committed:item));
@@ -1467,6 +1468,8 @@ export function App() {
     // Registro de encaminhamento confirma/cancela a pendência de modo atômico
     // com a edição, evitando reaparecimento após a próxima etapa.
     updatedTask=synchronizeApprovalForwardingPending(updatedTask,stages,new Date().toISOString(),previousTask);
+    if(afterApproval(updatedTask,stages))updatedTask=ensurePostApprovalPendings(updatedTask,new Date().toISOString());
+    if(explicitlyInArchive(updatedTask,stages)&&(!previousTask||!explicitlyInArchive(previousTask,stages))){try{assertArchiveRequirements(updatedTask);}catch(error){window.alert(error instanceof Error?error.message:String(error));return false;}}
     // Classificação é derivada do menor prazo aplicável a cada edição.
     updatedTask={...updatedTask,priority:resolveProcessPriority(updatedTask,stages,new Date()).level};
     const paymentDateChanged=Boolean(updatedTask.paymentDate && updatedTask.paymentDate!==previousTask?.paymentDate);
@@ -1501,7 +1504,8 @@ export function App() {
       if(decision.currentStageId===latest.currentStageId)throw Error('Configure a etapa seguinte antes de aprovar.');
       const updated=assigneeRulesReady?applyProcessAssigneeRule(decision,assigneeRules,users,new Date().toISOString(),
         stages.find(stage=>stage.id===decision.currentStageId)):decision;
-      const withPending=synchronizeApprovalForwardingPending(updated,stages,new Date().toISOString(),latest);
+      const withPending=synchronizeApprovalForwardingPending(afterApproval(updated,stages)?ensurePostApprovalPendings(updated,new Date().toISOString()):updated,stages,new Date().toISOString(),latest);
+      if(explicitlyInArchive(withPending,stages)&&!explicitlyInArchive(latest,stages))assertArchiveRequirements(withPending);
       return {...withPending,priority:resolveProcessPriority(withPending,stages,new Date()).level};
     }:undefined);
     remoteBaseline.current.set(committed.id,JSON.stringify(committed));
@@ -1561,7 +1565,7 @@ export function App() {
     const baseline=tasks.find(item=>item.id===updatedTask.id);
     if(!baseline)return false;
     try{
-      const committed=await saveSharedProcess(updatedTask,true,currentUser.name,baseline);
+      const committed=await saveSharedProcess(updatedTask,true,currentUser.name,baseline,{stages});
       if(!committed)return false;
       setTasks(previous=>previous.map(item=>item.id===committed.id?committed:item));
       return JSON.stringify(committed.paymentEntries||[])===JSON.stringify(updatedTask.paymentEntries||[]);
@@ -2097,6 +2101,20 @@ export function App() {
           )}
 
           {currentView === 'completed' && (
+            <>
+            {currentUser.role==='Administrador'&&<section className="mb-3 space-y-2 rounded-lg border p-3">
+              <h2 className="text-sm font-semibold">Regularização pós-aprovação</h2>
+              <p className="text-xs">Inclui as três pendências por ID e retorna do Arquivo os processos incompletos. Destino: {finalizedStage(stages)?.name||'Configure uma etapa de Finalizados'}.</p>
+              <p className="text-xs">Aprovados com requisitos pendentes: {tasks.filter(t=>afterApproval(t,stages)&&missingArchiveRequirements(t).length).length}</p>
+              <button type="button" className="rounded-lg border px-3 py-2 text-sm font-bold" disabled={!sharedReady||!sharedStagesReady||Boolean(sharedError)||Boolean(sharedStagesError)||processSyncPending>0||!finalizedStage(stages)} onClick={async e=>{
+                const button=e.currentTarget;
+                if(!window.confirm('Regularizar todos os processos após aprovação e retornar os incompletos do Arquivo para Finalizados?'))return;
+                button.disabled=true;
+                try{const result=await regularizeSharedPostApproval(stages,currentUser);const failed=result.filter(x=>!x.ok);window.alert('Retornados: '+result.filter(x=>x.message==='Retornado para Finalizados.').length+' | Pendências sincronizadas: '+result.filter(x=>x.message==='Pendências sincronizadas.').length+' | Falhas: '+failed.length+(failed.length?'\n'+failed.map(x=>x.id+': '+x.message).join('\n'):''));}
+                catch(error){window.alert(error instanceof Error?error.message:String(error));}
+                finally{button.disabled=false;}
+              }}>Regularizar todos os processos aprovados</button>
+            </section>}
             <ProcessListView
               onForwardProcesses={canEditProcess(currentUser)?handleForwardProcesses:undefined}
               tasks={getProcessesInNavigationGroup(tasks,stages,'completed')}
@@ -2108,8 +2126,9 @@ export function App() {
               onOpenTransfer={(task) => { if (authorizeProcessAction(currentUser, 'transfer')) setTaskForTransfer(task); else window.alert('Sem permissão para transferir processos.'); }}
               onOpenEdit={(task) => setTaskForEdit(task)}
               onDeleteTask={handleDeleteTask}
-              title="Processos Finalizados com Sucesso"
+              title="Processos Finalizados"
             />
+            </>
           )}
 
           {currentView === 'archive' && (
@@ -2126,7 +2145,7 @@ export function App() {
               onOpenTransfer={task=>{if(authorizeProcessAction(currentUser,'transfer'))setTaskForTransfer(task);else window.alert('Sem permissão para transferir processos.');}}
               onOpenEdit={task=>setTaskForEdit(task)}
               onDeleteTask={handleDeleteTask}
-              title="Arquivo — Processos arquivados e finalizados"
+              title="Arquivo — Processos encaminhados"
             />
           )}
 
@@ -2296,7 +2315,7 @@ export function App() {
             if(expectedCorrectionName!==undefined){
               if(!sharedReady||sharedError||!canEditProcess(currentUser)||pendingProcessWrites.current.has(updatedTask.id))
                 throw Error('Aguarde a sincronização anterior para salvar a correção.');
-              const committed=await saveSharedProcess(updatedTask,true,currentUser.name,latest,{expectedCorrectionName});
+              const committed=await saveSharedProcess(updatedTask,true,currentUser.name,latest,{expectedCorrectionName,stages});
               remoteBaseline.current.set(committed.id,JSON.stringify(committed));
               skipRemoteWrite.current=true;
               setTasks(previous=>previous.map(row=>row.id===committed.id?committed:row));

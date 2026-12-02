@@ -1,3 +1,4 @@
+import {CAPYS_ID,isStatus52,assertArchiveRequirements} from '../utils/postApprovalRequirements';
 import {approvalTimeComments} from '../utils/approvalTimeComment';
 import {buildApprovalDecision} from '../utils/processApprovalDecision';
 import {effectiveApprovalTime,validateEffectiveApprovalTime} from '../utils/approvalEffectiveTime';
@@ -649,6 +650,9 @@ export const ProcessDetailModal: React.FC<ProcessDetailModalProps> = ({
     }
     const pending=pendingsWithSavedReview(task).find(item=>item.id===pendingId);
     if(!pending){window.alert('Pendência não encontrada. Atualize o processo.');return;}
+    let confirmationNote:string|undefined;
+    if(status==='concluida'&&pendingId===CAPYS_ID){const recipient=window.prompt('Confirme o comentário efetivamente inserido no CAPYS e informe o nome do destinatário responsável:');if(!recipient?.trim())return;confirmationNote='Destinatário CAPYS: '+recipient.trim();}
+    if(status==='concluida'&&isStatus52(pending)&&!window.confirm('Confirma a inclusão efetiva do Status de Cobrança — Cód. 52 — SPE CANCELADA UNILATERAL?'))return;
     const conference=task.adminCancellationData?.conferenceData;
     let nextConference=conference;
     if(status==='concluida'&&pendingId.startsWith('review-pending:')){
@@ -657,7 +661,7 @@ export const ProcessDetailModal: React.FC<ProcessDetailModalProps> = ({
       catch(error){window.alert(error instanceof Error?error.message:'Falha ao identificar a pendência da revisão.');return;}
     }
     const updatedPendings = pendingsWithSavedReview(task).map(p=>p.id===pendingId
-      ?{...p,status,completedAt:status==='concluida'?new Date().toISOString():undefined}
+      ?{...p,status,completedAt:status==='concluida'?new Date().toISOString():undefined,...(confirmationNote?{notes:confirmationNote}:{})}
       :p);
     const updatedTask: ProcessTask = {
       ...task,
@@ -1069,6 +1073,7 @@ export const ProcessDetailModal: React.FC<ProcessDetailModalProps> = ({
   };
 
   const handleToggleArchive = (shouldArchive: boolean) => {
+    if(shouldArchive){try{assertArchiveRequirements(task);}catch(error){window.alert(error instanceof Error?error.message:String(error));return;}}
     const nowIso=new Date().toISOString();
     // Registrar uma única sugestão automática quando o processo entra no
     // arquivo pela ação do detalhe, sem duplicar ao editar arquivados.

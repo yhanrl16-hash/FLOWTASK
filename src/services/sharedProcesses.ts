@@ -1,3 +1,4 @@
+import {afterApproval,ensurePostApprovalPendings,assertArchiveRequirements,explicitlyInArchive,regularizePostApproval,missingArchiveRequirements} from '../utils/postApprovalRequirements';
 import {approvalTimeComments} from '../utils/approvalTimeComment';
 import {validateEffectiveApprovalTime} from '../utils/approvalEffectiveTime';
 import {standardTaskName} from '../utils/processIdentity';
@@ -32,7 +33,7 @@ export function watchSharedProcesses(next:(tasks:ProcessTask[])=>void,fail:(erro
   }));
  },fail);
 }
-export async function saveSharedProcess(task:ProcessTask, existing=false, actor=task.currentAssignee||'Cadastro',baseline?:ProcessTask,options:{recoverBeforeStageChange?:boolean;expectedCorrectionName?:string}={}){
+export async function saveSharedProcess(task:ProcessTask, existing=false, actor=task.currentAssignee||'Cadastro',baseline?:ProcessTask,options:{recoverBeforeStageChange?:boolean;expectedCorrectionName?:string;stages?:Stage[]}={}){
  const payload={task:clean(task),updatedAt:new Date().toISOString()};
  if(existing){
   // A stale editor cannot erase a remittance committed by another session.
@@ -139,8 +140,10 @@ export async function saveSharedProcess(task:ProcessTask, existing=false, actor=
     ?synchronizeDistratoToAdministrative(mergedTask,mergedTask.distratoData):mergedTask;
    const reviewSaved=!stageChanged&&mergedTask.comments.some(comment=>comment.id.startsWith('review-saved-')&&
      !(current.comments||[]).some(saved=>saved.id===comment.id));
-   const result=clean(synchronizeFolderPathPending(stageChanged||reviewSaved
-     ?preserveSavedReviewPendingStateOnStageChange(financialTask):financialTask));
+   const normalized=synchronizeFolderPathPending(stageChanged||reviewSaved
+     ?preserveSavedReviewPendingStateOnStageChange(financialTask):financialTask);
+   const result=clean(options.stages&&afterApproval(normalized,options.stages)?ensurePostApprovalPendings(normalized,payload.updatedAt):normalized);
+   if((result.isArchived&&!current.isArchived)||(options.stages&&stageChanged&&explicitlyInArchive(result,options.stages)&&!explicitlyInArchive(current,options.stages)))assertArchiveRequirements(result);
    tx.update(ref,{...payload,task:result});
    return result;
   });
@@ -245,6 +248,7 @@ export async function forwardSharedProcesses(ids:string[],destination:Remittance
   const updated=snapshots.map(snap=>{
    if(!snap.exists()||!snap.data().task)throw Error('Um dos processos foi excluído. Atualize a lista antes de encaminhar.');
    const task=snap.data().task as ProcessTask;
+   if(['Arquivo Geral','Arquivo & Financeiro'].includes(destination))assertArchiveRequirements(task);
    const entry:ProcessRemittance={id:batchId+'-'+task.id,batchId,destination,notes:notes.trim(),sentAt,sentById:actor.id,sentBy:actor.name};
    const remitted=appendProcessRemittance(task,entry);
    // A remessa ao Arquivo é um evento real, distinto da simples mudança
@@ -291,11 +295,32 @@ export async function advanceSharedProcesses(ids:string[],destination:Stage,stag
     const audit={id:crypto.randomUUID(),taskId:task.id,processNumber:task.processNumber,timestamp:nowIso,user:actor.name,action:'Mudança de Etapa',previousValue:source.name,newValue:destination.name,details:reason};
     const updated:ProcessTask={...task,currentStageId:destination.id,currentStageStartedAt:nowIso,currentStageDeadlineAt:deadline,isOverdueEver:task.isOverdueEver||overdue,timers,history:[change,...task.history],auditLogs:[audit,...task.auditLogs],comments:appendStageTransitionComment(task,change.id,destination.name,actor,nowIso)};
     const withApprovalPending=synchronizeApprovalForwardingPending(updated,stages,nowIso,task);
-    tx.update(ref,{task:clean(preserveSavedReviewPendingStateOnStageChange(withApprovalPending)),updatedAt:nowIso});
+    if(explicitlyInArchive(updated,stages)&&!explicitlyInArchive(task,stages))assertArchiveRequirements(updated);
+    tx.update(ref,{task:clean(afterApproval(withApprovalPending,stages)?ensurePostApprovalPendings(preserveSavedReviewPendingStateOnStageChange(withApprovalPending),nowIso):preserveSavedReviewPendingStateOnStageChange(withApprovalPending)),updatedAt:nowIso});
     return task.processNumber;
    });
    results.push({id,number,ok:true,message:'Etapa alterada'});
   }catch(error){results.push({id,number:id,ok:false,message:error instanceof Error?error.message:String(error)});}
+ }
+ return results;
+}
+
+/** Administrative migration rereads each document, preserving concurrent updates and historic remittances. */
+export async function regularizeSharedPostApproval(stages:Stage[],actor:AccountProfile){
+ if(!actor.active||actor.role!=='Administrador')throw Error('Somente administradores ativos podem regularizar a base.');
+ const snapshot=await getDocsFromServer(processes);
+ const results:{id:string;message:string;ok:boolean}[]=[];
+ for(const entry of snapshot.docs){
+  const candidate=entry.data().task as ProcessTask;
+  if(!candidate||!afterApproval(candidate,stages))continue;
+  try{const message=await runTransaction(accessDb,async tx=>{
+   const snap=await tx.get(entry.ref);if(!snap.exists())return 'Ignorado: excluído.';
+   const task=snap.data().task as ProcessTask;
+   const at=new Date().toISOString();const next=regularizePostApproval(task,stages,actor,at);
+   if(JSON.stringify(next)===JSON.stringify(task))return 'Sem alterações.';
+   tx.update(entry.ref,{task:clean(next),updatedAt:at});
+   return explicitlyInArchive(task,stages)&&missingArchiveRequirements(task).length?'Retornado para Finalizados.':'Pendências sincronizadas.';
+  });results.push({id:entry.id,message,ok:true});}catch(error){results.push({id:entry.id,message:error instanceof Error?error.message:String(error),ok:false});}
  }
  return results;
 }
