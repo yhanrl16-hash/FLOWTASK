@@ -365,9 +365,9 @@ export const ProcessDetailModal: React.FC<ProcessDetailModalProps> = ({
   const postApprovalReview=afterApproval(task,stages);
   const reviewMode=stageReviewMode(task,stages);
   const finalReview=reviewMode==='final';
-  const reviewTask=postApprovalReview?ensurePostApprovalPendings(task,new Date().toISOString()):task;
-  const reviewLabel=finalReview?'Revisão final':reviewMode==='payment'?'Revisão de pagamento':reviewMode==='settlement'?'Revisão de liquidação':postApprovalReview?'Revisão da etapa':'Revisão';
-  const forwardingPending=visibleApprovalForwardingPending(task,stages);
+  const reviewTask=reviewMode==='payment'||reviewMode==='settlement'||reviewMode==='final'?ensurePostApprovalPendings(task,new Date().toISOString()):task;
+  const reviewLabel=finalReview?'Revisão final':reviewMode==='payment'?'Revisão de pagamento':reviewMode==='settlement'?'Revisão de liquidação':reviewMode==='approval'?'Revisão de aprovação':reviewMode==='correction'?'Revisão de correção':'Revisão';
+  const forwardingPending=reviewMode==='approval'?visibleApprovalForwardingPending(task,stages):null;
   const visiblePendings=[
    ...pendingsWithSavedReview(reviewTask,stages).filter(pending=>
     pending.id!==APPROVAL_FORWARDING_PENDING_ID&&
@@ -386,7 +386,7 @@ export const ProcessDetailModal: React.FC<ProcessDetailModalProps> = ({
   const formatForecastDate = (date: number) => formatDateTime(new Date(date).toISOString());
   const showCommissionSaleCancellationObservation = shouldShowCommissionObservationInStage(task, stages);
   const adminTabPending = !isAdministrativeCancellationComplete(task);
-  const reviewTabPending = postApprovalReview?visiblePendings.some(p=>p.id.startsWith('post-approval:')||p.id===PROCESS_FOLDER_PATH_PENDING_ID):!isAdministrativeReviewComplete(task);
+  const reviewTabPending = reviewMode==='pre'?!isAdministrativeReviewComplete(task):reviewMode==='inactive'?false:visiblePendings.some(p=>p.id.startsWith('post-approval:')||p.id.startsWith('review-pending:')||p.id===PROCESS_FOLDER_PATH_PENDING_ID||p.id===APPROVAL_FORWARDING_PENDING_ID);
 
   // A Central de Notificações é a única superfície de avisos do processo.
   // O identificador estável evita repetição e preserva a marcação de leitura.
@@ -1227,18 +1227,9 @@ export const ProcessDetailModal: React.FC<ProcessDetailModalProps> = ({
                     hasAlert: adminTabPending,
                     alertTitle: 'Cancelamento administrativo pendente de conclusão',
                   },
-                  {
-                    id: 'revisao',
-                    label: reviewLabel,
-                    icon: ShieldCheck,
-                    hasAlert: reviewTabPending,
-                    alertTitle: 'Revisão pendente de conclusão',
-                  },
                 ]
               : []),
-            ...(task.category === 'Acordo Jurídico' && !task.adminCancellationData
-              ? [{ id: 'revisao', label: reviewLabel, icon: ShieldCheck, hasAlert: reviewTabPending, alertTitle: 'Revisão pendente de conclusão' }]
-              : []),
+            {id:'revisao',label:reviewLabel,icon:ShieldCheck,hasAlert:reviewTabPending,alertTitle:'Revisão pendente de conclusão'},
             { id: 'etapas', label: 'Etapas, timers e histórico', icon: Clock },
             {
               id: 'comentarios',
@@ -1568,7 +1559,7 @@ export const ProcessDetailModal: React.FC<ProcessDetailModalProps> = ({
              ]});
             }}/>} 
 
-          {(activeTab==='admin'||activeTab==='revisao')&&(task.category==='Distrato Unilateral'||task.category==='Distrato Bilateral')&&(()=>{
+          {(activeTab==='admin'||(activeTab==='revisao'&&reviewMode==='pre'))&&(task.category==='Distrato Unilateral'||task.category==='Distrato Bilateral')&&(()=>{
             const sync=distratoIptuSync(task,task.distratoData);
             return sync.difference>0?<div role="alert" className="rounded-lg border border-amber-500 p-3 text-sm font-semibold text-amber-600">Divergência de IPTU: calculado com taxa administrativa {formatBRL(sync.calculated!)} · informado no distrato {formatBRL(sync.amount)} · diferença {formatBRL(sync.difference)}. Confira os dois valores.</div>:null;
           })()}
@@ -1613,8 +1604,8 @@ export const ProcessDetailModal: React.FC<ProcessDetailModalProps> = ({
             </div>
           )}
 
-          {activeTab === 'revisao' && postApprovalReview && <PostApprovalReview task={reviewTask} final={finalReview} mode={reviewMode} canEdit={canEditAdmin} onConfirm={id=>handleUpdatePendingStatus(id,'concluida')} onNavigate={tab=>setActiveTab(tab)}/>}
-          {activeTab === 'revisao' && !postApprovalReview && (
+          {activeTab === 'revisao' && reviewMode!=='pre' && <PostApprovalReview key={task.id+':'+task.currentStageId+':'+reviewMode} task={reviewTask} stageName={currentStage?.name||'Etapa não identificada'} final={finalReview} mode={reviewMode} activePendings={visiblePendings} canEdit={canEditAdmin} onConfirm={id=>handleUpdatePendingStatus(id,'concluida')} onNavigate={tab=>setActiveTab(tab)}/>}
+          {activeTab === 'revisao' && reviewMode==='pre' && (
             <section aria-label="Revisão obrigatória do processo" className="space-y-4">
               {reviewSaveFeedback?.taskId===task.id&&(
                 <p role={reviewSaveFeedback.state==='error'?'alert':'status'} className="rounded-lg border border-slate-300 bg-white p-3 text-sm font-semibold text-slate-900">
