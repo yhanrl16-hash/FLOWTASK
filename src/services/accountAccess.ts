@@ -123,6 +123,29 @@ export async function updateAccountJobTitle(profile:AccountProfile,jobTitle:stri
   tx.update(ref,patch);tx.set(doc(collection(accessDb,'flowtaskIdentityAccessEvents')),{uid:profile.id,actor:actor.uid,reason:metadata.reason.trim(),protocol:metadata.protocol,before,after:{...before,...patch},at:serverTimestamp()});
  });
 }
+/** Altera somente dados organizacionais do administrador inicial. A trava do
+ * departamento é gravada junto do cadastro e do evento de auditoria. */
+export async function updateProtectedAdministratorDetails(profile:AccountProfile,departmentId:string,jobTitle:string,metadata:IdentityChangeMetadata){
+ validateIdentityChange(metadata);
+ if(typeof jobTitle!=='string'||jobTitle.trim().length>120)throw Error('Informe um cargo com até 120 caracteres.');
+ const actor=auth.currentUser;if(!actor)throw Error('Sessão inválida.');
+ if(!departmentId)throw Error('Selecione um departamento ativo.');
+ await runTransaction(accessDb,async tx=>{
+  const ref=doc(accessDb,'flowtaskAccounts',profile.id);
+  const departmentRef=doc(accessDb,'flowtaskDepartments',departmentId);
+  const [snapshot,departmentSnapshot]=await Promise.all([tx.get(ref),tx.get(departmentRef)]);
+  if(!snapshot.exists())throw Error('Conta não encontrada.');
+  const before=snapshot.data() as AccountProfile;
+  if(normalizeEmail(before.email)!==INITIAL_ADMIN_EMAIL||before.role!=='Administrador'||!before.active)throw Error('Administrador inicial inválido.');
+  if(before.updatedAt!==metadata.expectedUpdatedAt)throw Error('Cadastro alterado. Reabra a edição.');
+  const department=departmentSnapshot.data() as Department|undefined;
+  if(!department||department.id!==departmentId||!department.active)throw Error('Selecione um departamento ativo.');
+  const patch={department:department.name,departmentId,jobTitle:jobTitle.trim(),updatedAt:new Date().toISOString()};
+  tx.update(ref,patch);
+  tx.set(doc(accessDb,'flowtaskSettings','protectedAdministratorDepartment'),{uid:profile.id,departmentId});
+  tx.set(doc(collection(accessDb,'flowtaskIdentityAccessEvents')),{uid:profile.id,actor:actor.uid,reason:metadata.reason.trim(),protocol:metadata.protocol,before,after:{...before,...patch},at:serverTimestamp()});
+ });
+}
 export const setInvitationActive=(email:string,active:boolean)=>updateDoc(doc(accessDb,'flowtaskInvitations',email),{active,updatedAt:new Date().toISOString()});
 export async function addDepartment(name:string){if(!name.trim())throw Error('Informe o departamento.');const id=crypto.randomUUID();await setDoc(doc(accessDb,'flowtaskDepartments',id),{id,name:name.trim(),active:true});}
 export const setDepartmentActive=(department:Department,active:boolean)=>updateDoc(doc(accessDb,'flowtaskDepartments',department.id),{active});
