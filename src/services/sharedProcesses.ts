@@ -1,3 +1,4 @@
+import {validateStageWithAdministrativeException,recordAdministrativeException} from '../utils/adminStageOverride';
 import {applyProcessAssigneeRule,type ProcessAssigneeRules} from '../utils/processAssigneeRouting';
 import {isTaskCanceled} from '../utils/sla';
 import {synchronizeAdminPaymentRecords} from '../utils/adminPaymentSynchronization';
@@ -37,7 +38,7 @@ export function watchSharedProcesses(next:(tasks:ProcessTask[])=>void,fail:(erro
   }));
  },fail);
 }
-export async function saveSharedProcess(task:ProcessTask, existing=false, actor=task.currentAssignee||'Cadastro',baseline?:ProcessTask,options:{recoverBeforeStageChange?:boolean;expectedCorrectionName?:string;stages?:Stage[]}={}){
+export async function saveSharedProcess(task:ProcessTask, existing=false, actor=task.currentAssignee||'Cadastro',baseline?:ProcessTask,options:{recoverBeforeStageChange?:boolean;expectedCorrectionName?:string;stages?:Stage[];stageException?:{actor:AccountProfile;reason:string}}={}){
  const payload={task:clean(task),updatedAt:new Date().toISOString()};
  if(existing){
   // A stale editor cannot erase a remittance committed by another session.
@@ -147,8 +148,13 @@ export async function saveSharedProcess(task:ProcessTask, existing=false, actor=
    const paymentSynced=synchronizeAdminPaymentRecords(current,financialTask,payload.updatedAt,actor);
    const normalized=synchronizeFolderPathPending(stageChanged||reviewSaved
      ?preserveSavedReviewPendingStateOnStageChange(paymentSynced):paymentSynced);
-   const result=clean(options.stages&&afterApproval(normalized,options.stages)?ensurePostApprovalPendings(normalized,payload.updatedAt):normalized);
-   if((options.stages&&result.currentStageId!==current.currentStageId&&isFormalFinalStage(options.stages.find(s=>s.id===result.currentStageId)))||(result.completionRegistration&&result.completionRegistration.registeredAt!==current.completionRegistration?.registeredAt))assertUnilateralFinancialRequirements(result);
+   let result=clean(options.stages&&afterApproval(normalized,options.stages)?ensurePostApprovalPendings(normalized,payload.updatedAt):normalized);
+   const destination=options.stages?.find(s=>s.id===result.currentStageId);
+   if(result.completionRegistration&&result.completionRegistration.registeredAt!==current.completionRegistration?.registeredAt)assertUnilateralFinancialRequirements(result);
+   if(destination&&result.currentStageId!==current.currentStageId){
+    const missing=validateStageWithAdministrativeException(result,destination,options.stageException?.actor,options.stageException?.reason||'');
+    if(missing.length&&options.stageException)result=clean(recordAdministrativeException(result,options.stageException.actor,options.stageException.reason,missing,payload.updatedAt));
+   }
    if((result.isArchived&&!current.isArchived)||(options.stages&&stageChanged&&explicitlyInArchive(result,options.stages)&&!explicitlyInArchive(current,options.stages)))assertArchiveRequirements(result);
    // If an already-remitted record loses an obligatory confirmation, persist the recall.
    const previouslyBlocked=Boolean(options.stages&&requiresArchiveRecall(current,options.stages));
@@ -285,7 +291,8 @@ export async function forwardSharedProcesses(ids:string[],destination:Remittance
 /** Transição em lote, com leitura e gravação transacional individual por processo.
  * Não substitui registros financeiros nem elimina histórico de movimentações.
  */
-export async function advanceSharedProcesses(ids:string[],destination:Stage,stages:Stage[],actor:User,reason:string,rules:ProcessAssigneeRules={},users:Pick<AccountProfile,'id'|'name'|'department'|'active'>[]=[]){
+export async function advanceSharedProcesses(ids:string[],destination:Stage,stages:Stage[],actor:AccountProfile,reason:string,rules:ProcessAssigneeRules={},users:Pick<AccountProfile,'id'|'name'|'department'|'active'>[]=[]){
+ if(!authorizeProcessAction(actor,'approve'))throw Error('Sem permissão para alterar etapas.');
  if(!reason.trim())throw Error('Informe o motivo da mudança de etapa.');
  if(!stages.some(stage=>stage.id===destination.id))throw Error('Etapa de destino inválida.');
  const results:{id:string;number:string;ok:boolean;message:string}[]=[];
@@ -296,7 +303,7 @@ export async function advanceSharedProcesses(ids:string[],destination:Stage,stag
     const snapshot=await tx.get(ref);
     if(!snapshot.exists())throw Error('Processo não encontrado.');
     const task=snapshot.data().task as ProcessTask;
-    if(task.currentStageId===destination.id)throw Error('O processo já está nesta etapa.');
+    if(task.currentStageId===destination.id)return {number:task.processNumber,unchanged:true,exception:false};
     if(task.completionRegistration?.registeredAt)throw Error('Processo concluído: não é permitido reabrir em lote.');
     const source=stages.find(s=>s.id===task.currentStageId);
     if(!source)throw Error('Etapa atual não cadastrada.');
@@ -314,12 +321,13 @@ export async function advanceSharedProcesses(ids:string[],destination:Stage,stag
     const updated:ProcessTask={...task,currentStageId:destination.id,currentStageStartedAt:nowIso,currentStageDeadlineAt:deadline,isOverdueEver:task.isOverdueEver||overdue,timers,history:[change,...task.history],auditLogs:[audit,...task.auditLogs],comments:appendStageTransitionComment(task,change.id,destination.name,actor,nowIso)};
     const assigned=applyProcessAssigneeRule(updated,rules,users,nowIso,destination);
     const withApprovalPending=synchronizeApprovalForwardingPending(assigned,stages,nowIso,task);
-    if(isFormalFinalStage(destination))assertUnilateralFinancialRequirements(updated);
+    const missing=validateStageWithAdministrativeException(withApprovalPending,destination,actor,reason);
     if(explicitlyInArchive(updated,stages)&&!explicitlyInArchive(task,stages))assertArchiveRequirements(updated);
-    tx.update(ref,{task:clean(afterApproval(withApprovalPending,stages)?ensurePostApprovalPendings(preserveSavedReviewPendingStateOnStageChange(withApprovalPending),nowIso):preserveSavedReviewPendingStateOnStageChange(withApprovalPending)),updatedAt:nowIso});
-    return task.processNumber;
+    const prepared=afterApproval(withApprovalPending,stages)?ensurePostApprovalPendings(preserveSavedReviewPendingStateOnStageChange(withApprovalPending),nowIso):preserveSavedReviewPendingStateOnStageChange(withApprovalPending);
+    tx.update(ref,{task:clean(recordAdministrativeException(prepared,actor,reason,missing,nowIso)),updatedAt:nowIso});
+    return {number:task.processNumber,unchanged:false,exception:missing.length>0};
    });
-   results.push({id,number,ok:true,message:'Etapa alterada'});
+   results.push({id,number:number.number,ok:true,message:number.unchanged?'Já estava nesta etapa':number.exception?'Etapa alterada com justificativa administrativa; pendências mantidas':'Etapa alterada'});
   }catch(error){results.push({id,number:id,ok:false,message:error instanceof Error?error.message:String(error)});}
  }
  return results;
