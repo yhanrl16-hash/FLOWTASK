@@ -696,6 +696,11 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
           <div className="text-[10px] text-sky-600 mt-0.5">Remessa bancária</div>
         </div>
 
+        <div onClick={() => onNavigateToFilter('group', 'completed')} className="ft-theme-panel bg-white border border-emerald-200 rounded-xl p-3.5 shadow-xs cursor-pointer">
+          <div className="text-xs text-emerald-700 font-medium">Finalizados</div>
+          <div className="text-xl font-bold text-emerald-800 mt-1">{finalizadosCount}</div>
+          <div className="text-[10px] text-emerald-600/70 mt-0.5">Antes da remessa ao Arquivo</div>
+        </div>
         <div
           onClick={() => onNavigateToFilter('group', 'archive')}
           {...cardColorProps('status-done')}
@@ -703,7 +708,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
         >
           <div className="text-xs text-emerald-700 font-medium">Arquivo</div>
           <div className="text-xl font-bold text-emerald-800 mt-1">{getUnifiedArchiveProcesses(tasks,stages).length}</div>
-          <div className="text-[10px] text-emerald-600/70 mt-0.5">{'Grupo Finalizados: '+finalizadosCount+' · em etapa final: '+emEtapaFinalCount}</div>
+          <div className="text-[10px] text-emerald-600/70 mt-0.5">Requisitos obrigatórios concluídos</div>
         </div>
 
         <div
