@@ -1,3 +1,5 @@
+import {createPhysicalDocument,documentMediumLabel} from '../utils/documentMedium';
+import type {DocumentMedium} from '../types';
 import {isTaskCanceled as isArchiveTaskCanceled} from '../utils/sla';
 import {paymentAllocationsFromEntries} from '../utils/adminPaymentSynchronization';
 import {PostApprovalReview} from './PostApprovalReview';
@@ -309,6 +311,7 @@ export const ProcessDetailModal: React.FC<ProcessDetailModalProps> = ({
 
   const [showAddDocModal, setShowAddDocModal] = useSessionDraftState(currentUser.id,draftScope,'showAddDocModal',false);
   const [newDocName, setNewDocName] = useSessionDraftState(currentUser.id,draftScope,'newDocName','');
+  const [newDocMedium,setNewDocMedium]=useState<DocumentMedium>('digital');
   const [documentNameModel,setDocumentNameModel]=useState<'original'|'boleto-iptu'>('original');
   const [iptuYearFirst,setIptuYearFirst]=useState('');
   const [iptuYearLast,setIptuYearLast]=useState('');
@@ -699,8 +702,18 @@ export const ProcessDetailModal: React.FC<ProcessDetailModalProps> = ({
 
   const handleAddDocument = async (e: React.FormEvent) => {
     e.preventDefault();
-    if(!selectedDriveFile || driveUploading || !canEditAdmin)return;
+    if(driveUploading||!canEditAdmin)return;
     setDriveError('');
+    if(newDocMedium==='fisico'){
+      try{
+        const newDoc=createPhysicalDocument({id:crypto.randomUUID(),name:newDocName,notes:newDocNotes,actor:currentUser.name,stageName:currentStage?.name||'Geral',at:new Date().toISOString()});
+        const saved=await onUpdateTask({...task,documents:[...task.documents,newDoc],auditLogs:[recordAudit('Registro de documento físico',undefined,newDoc.name),...task.auditLogs]});
+        if(saved===false)throw Error('Registro não confirmado.');
+        setShowAddDocModal(false);setNewDocName('');setNewDocNotes('');setSelectedDriveFile(null);
+      }catch(error){setDriveError(error instanceof Error?error.message:'Falha ao registrar documento físico.');}
+      return;
+    }
+    if(!selectedDriveFile){setDriveError('Selecione o arquivo digital.');return;}
     let filename:string;
     try{
       filename=documentNameModel==='boleto-iptu'
@@ -715,7 +728,7 @@ export const ProcessDetailModal: React.FC<ProcessDetailModalProps> = ({
       const result=await uploadProcessAttachment(selectedDriveFile,task.processNumber,filename);
       const now=new Date().toISOString();
       const newDoc: DocumentItem & {driveFileId:string;driveUrl:string}={
-        id:'drive-'+result.id,name:filename,
+        id:'drive-'+result.id,name:filename,medium:'digital',
         fileType:selectedDriveFile.type==='application/pdf'?'pdf':'outro',
         size:(selectedDriveFile.size/1048576).toFixed(2)+' MB',
         uploadedAt:now,uploadedBy:currentUser.name,stageName:currentStage?.name||'Geral',
@@ -723,7 +736,8 @@ export const ProcessDetailModal: React.FC<ProcessDetailModalProps> = ({
         versionHistory:[{version:1,uploadedAt:now,uploadedBy:currentUser.name,stageName:currentStage?.name||'Geral',notes:newDocNotes.trim()||'Arquivo enviado ao Google Drive',size:(selectedDriveFile.size/1048576).toFixed(2)+' MB',url:result.url}],
         driveFileId:result.id,driveUrl:result.url
       };
-      onUpdateTask({...task,documents:[...task.documents,newDoc],auditLogs:[recordAudit('Documento enviado ao Google Drive',undefined,newDoc.name),...task.auditLogs]});
+      const saved=await onUpdateTask({...task,documents:[...task.documents,newDoc],auditLogs:[recordAudit('Documento enviado ao Google Drive',undefined,newDoc.name),...task.auditLogs]});
+      if(saved===false)throw Error('Arquivo enviado, mas o cadastro não foi confirmado.');
       setShowAddDocModal(false);setNewDocName('');setNewDocNotes('');setSelectedDriveFile(null);setDocumentNameModel('original');
     }catch(e){setDriveError(e instanceof Error?e.message:'Falha ao enviar ao Google Drive.');}
     finally{setDriveUploading(false);}
@@ -747,7 +761,7 @@ export const ProcessDetailModal: React.FC<ProcessDetailModalProps> = ({
         ?{...record,url:previousUrl}:record);
       const record={version,uploadedAt,uploadedBy:currentUser.name,stageName,notes,size,url:result.url};
       const updated={...doc,...record,fileType:versionFile.type==='application/pdf'?'pdf':'outro',
-        driveFileId:result.id,driveUrl:result.url,versionHistory:[record,...history]};
+        driveFileId:result.id,driveUrl:result.url,medium:doc.medium||'digital' as const,versionHistory:[record,...history]};
       const saved=onUpdateTask({...task,documents:task.documents.map(item=>item.id===doc.id?updated:item),
         auditLogs:[recordAudit('Nova Versão de Documento',`v${doc.version}`,`v${version} para ${doc.name}`),...task.auditLogs]});
       if(saved===false)throw Error('Arquivo enviado, mas o processo não confirmou a atualização.');
@@ -2145,14 +2159,14 @@ export const ProcessDetailModal: React.FC<ProcessDetailModalProps> = ({
                   className="flex items-center gap-1.5 px-3 py-1.5 text-xs font-bold bg-indigo-600 text-white rounded-lg hover:bg-indigo-700 shadow-2xs cursor-pointer"
                 >
                   <Upload className="w-3.5 h-3.5" />
-                  Anexar Novo Documento
+                  Adicionar Documento
                 </button>
               </div>
 
               {showAddDocModal && (
-                <form onSubmit={handleAddDocument} className="bg-white p-4 rounded-xl border border-indigo-200 shadow-md space-y-3"><label className="block text-xs font-semibold">Selecionar arquivo real (PDF, JPG, PNG, DOCX ou XLSX; até 20 MB)<input type="file" accept=".pdf,.jpg,.jpeg,.png,.docx,.xlsx" required className="mt-2 block w-full text-xs" onChange={e=>{setSelectedDriveFile(e.target.files?.[0]||null);setDriveError('');setNewDocName(e.target.files?.[0]?.name||'');setDocumentNameModel('original');}} /></label>{driveError&&<p role="alert" className="rounded bg-rose-50 p-2 text-xs text-rose-800">{driveError}</p>}
+                <form onSubmit={handleAddDocument} className="bg-white p-4 rounded-xl border border-indigo-200 shadow-md space-y-3"><label className="block text-xs font-semibold">Formato do documento<select value={newDocMedium} disabled={driveUploading} onChange={e=>{setNewDocMedium(e.target.value as DocumentMedium);setSelectedDriveFile(null);setDocumentNameModel('original');setDriveError('');}} className="mt-1 block w-full rounded border p-2"><option value="digital">Digital</option><option value="fisico">Físico</option></select></label>{newDocMedium==='digital'&&<label className="block text-xs font-semibold">Selecionar arquivo real (PDF, JPG, PNG, DOCX ou XLSX; até 20 MB)<input type="file" accept=".pdf,.jpg,.jpeg,.png,.docx,.xlsx" required className="mt-2 block w-full text-xs" onChange={e=>{setSelectedDriveFile(e.target.files?.[0]||null);setDriveError('');setNewDocName(e.target.files?.[0]?.name||'');setDocumentNameModel('original');}} /></label>}{driveError&&<p role="alert" className="rounded bg-rose-50 p-2 text-xs text-rose-800">{driveError}</p>}
                   <div className="flex items-center justify-between pb-2 border-b border-slate-100">
-                    <span className="text-xs font-bold text-slate-800">Anexar Novo Arquivo</span>
+                    <span className="text-xs font-bold text-slate-800">{newDocMedium==='fisico'?'Registrar documento físico':'Anexar novo arquivo'}</span>
                     <button
                       type="button"
                       onClick={() => setShowAddDocModal(false)}
@@ -2161,7 +2175,7 @@ export const ProcessDetailModal: React.FC<ProcessDetailModalProps> = ({
                       <X className="w-4 h-4" />
                     </button>
                   </div>
-                  <div className="space-y-2">
+                  {newDocMedium==='digital'&&<div className="space-y-2">
                     <label className="block text-[11px] font-bold text-slate-600">
                       Modelo de renomeação
                     </label>
@@ -2196,10 +2210,10 @@ export const ProcessDetailModal: React.FC<ProcessDetailModalProps> = ({
                         </label>
                       </div>
                     )}
-                  </div>
+                  </div>}
                   <div>
                     <label className="block text-[11px] font-bold text-slate-600 mb-1">
-                      Nome do Arquivo *
+                      Nome do Documento *
                     </label>
                     <input
                       type="text"
@@ -2210,6 +2224,7 @@ export const ProcessDetailModal: React.FC<ProcessDetailModalProps> = ({
                       required
                     />
                   </div>
+                  <label className="block text-xs font-semibold">Observações<input value={newDocNotes} onChange={e=>setNewDocNotes(e.target.value)} className="mt-1 block w-full rounded border p-2" placeholder="Localização física ou informações adicionais"/></label>
                   <div className="flex justify-end gap-2 pt-2">
                     <button
                       type="button"
@@ -2220,9 +2235,10 @@ export const ProcessDetailModal: React.FC<ProcessDetailModalProps> = ({
                     </button>
                     <button
                       type="submit"
+                      disabled={driveUploading}
                       className="px-4 py-1.5 text-xs font-bold bg-indigo-600 text-white rounded-lg hover:bg-indigo-700 cursor-pointer"
                     >
-                      Enviar Documento
+                      {driveUploading?'Salvando…':newDocMedium==='fisico'?'Registrar documento físico':'Enviar Documento'}
                     </button>
                   </div>
                 </form>
@@ -2314,6 +2330,7 @@ export const ProcessDetailModal: React.FC<ProcessDetailModalProps> = ({
                         </div>
 
                         <div className="flex items-center gap-2 self-end sm:self-center">
+                          <label className="text-xs font-semibold">Formato<select aria-label={'Formato de '+doc.name} value={doc.medium||''} disabled={!canEditAdmin||driveUploading||versionUploading} onChange={async e=>{const medium=e.target.value as DocumentMedium;if(medium!=='fisico'&&medium!=='digital')return;try{const saved=await onUpdateTask({...task,documents:task.documents.map(d=>d.id===doc.id?{...d,medium}:d),auditLogs:[recordAudit('Classificação do documento: '+doc.name,documentMediumLabel(doc.medium),documentMediumLabel(medium)),...task.auditLogs]});if(saved===false)throw Error('Classificação não confirmada.');}catch(error){window.alert(error instanceof Error?error.message:'Falha ao salvar classificação.');}}} className="ml-1 rounded border p-1.5"><option value="" disabled>Não informado</option><option value="fisico">Físico</option><option value="digital">Digital</option></select></label>
                           <button
                             disabled={!canEditAdmin||versionUploading} onClick={() => {setVersionFile(null);setVersionUploadError('');setSelectedDocForVersion(doc);}}
                             className="px-2.5 py-1 text-xs font-bold bg-slate-100 hover:bg-slate-200 text-slate-700 rounded-lg border border-slate-200 transition cursor-pointer"
