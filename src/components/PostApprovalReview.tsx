@@ -4,7 +4,7 @@ import {CheckCircle,AlertCircle,ArrowRight,Copy} from 'lucide-react';
 import type {ProcessTask} from '../types';
 import {unilateralFinancialRequirements,missingUnilateralFinancialRequirements} from '../utils/unilateralFinancialFinalization';
 import {CAPYS_ID,STATUS52_ID,CAPYS_LABEL,STATUS52_LABEL,isStatus52,status52Done,capysDone} from '../utils/postApprovalRequirements';
-import {savedProcessFolderPath} from '../utils/processFolderPathPending';
+import {missingProcessFolderPath,requiresProcessFolderPath} from '../utils/processFolderPathPending';
 import {formatBRL} from '../utils/processCalculations';
 type Props={task:ProcessTask;final:boolean;canEdit:boolean;onConfirm:(id:string)=>void;onNavigate:(tab:'pagamento'|'admin'|'documentos')=>void};
 export function PostApprovalReview({task,final,canEdit,onConfirm,onNavigate}:Props){
@@ -16,7 +16,7 @@ export function PostApprovalReview({task,final,canEdit,onConfirm,onNavigate}:Pro
  const finalRows=[
   {id:(task.pendings||[]).find(isStatus52)?.id||STATUS52_ID,label:STATUS52_LABEL,done:status52Done(task)},
   {id:CAPYS_ID,label:CAPYS_LABEL,done:capysDone(task)},
-  {id:'path',label:'Caminho do processo cadastrado',done:!!savedProcessFolderPath(task)},
+  ...(requiresProcessFolderPath(task)?[{id:'path',label:'Caminho do processo cadastrado',done:!missingProcessFolderPath(task)}]:[]),
  ];
  const indicator=(done:boolean)=>done?<CheckCircle className="h-5 w-5 shrink-0 text-emerald-600" aria-hidden="true"/>:<AlertCircle className="h-5 w-5 shrink-0 text-amber-600" aria-hidden="true"/>;
  return <section aria-label={final?'Revisão final':'Revisão de pagamento'} className="space-y-4">
@@ -29,7 +29,7 @@ export function PostApprovalReview({task,final,canEdit,onConfirm,onNavigate}:Pro
    </div>)}
    <button type="button" className="rounded border px-3 py-1.5 text-xs font-bold" onClick={()=>onNavigate('pagamento')}>Abrir controle de pagamentos</button>
   </section>
-  {final&&<section className="rounded-xl border p-4 space-y-3"><h4 className="font-bold">Requisitos obrigatórios para o Arquivo</h4>{finalRows.map(r=><div key={r.id} className="rounded-lg border p-3 space-y-2">
+  {final&&<section className="rounded-xl border p-4 space-y-3"><h4 className="font-bold">Requisitos obrigatórios para o Arquivo</h4>{!requiresProcessFolderPath(task)&&<p className="text-xs">Caminho da pasta dispensado — arquivo físico.</p>}{finalRows.map(r=><div key={r.id} className="rounded-lg border p-3 space-y-2">
     <div className="flex flex-wrap items-center gap-2">{indicator(r.done)}<span className="flex-1 text-sm font-semibold">{r.label}</span><span className="text-xs">{r.done?'Concluído':'Pendente'}</span>{!r.done&&<button type="button" disabled={!canEdit&&r.id!=='path'} className="rounded border px-2 py-1 text-xs font-bold disabled:opacity-50" onClick={()=>r.id==='path'?onNavigate('documentos'):onConfirm(r.id)}>{r.id==='path'?'Cadastrar caminho':'Confirmar'}</button>}</div>
     {r.id===CAPYS_ID&&<div className="space-y-2">
       <label className="block text-xs font-semibold" htmlFor="capys-finalization-comment">Sugestão de comentário de finalização</label>
