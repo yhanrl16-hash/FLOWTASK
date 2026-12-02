@@ -151,7 +151,7 @@ service cloud.firestore {
     && request.resource.data.keys().hasOnly(['revision','policies','updatedBy','updatedAt'])
     && request.resource.data.keys().hasAll(['revision','policies','updatedBy','updatedAt'])
     && request.resource.data.revision is int
-    && request.resource.data.revision == (resource == null ? 1 : resource.data.revision+1)
+    && request.resource.data.revision == (exists(/databases/$(database)/documents/flowtaskSettings/identityPlan) ? resource.data.revision+1 : 1)
     && request.resource.data.policies is list && request.resource.data.policies.size()<=100
     && request.resource.data.updatedBy==request.auth.uid && request.resource.data.updatedAt==request.time;
    allow delete: if false;
