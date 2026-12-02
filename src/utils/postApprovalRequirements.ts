@@ -1,6 +1,6 @@
 import {isPaymentSchedulingStage} from './paymentStageHandoff';
-import {processPaymentSources} from './processPaymentSources';
-import {validPaymentDay,validPaymentReference,hasRegisteredPaymentData} from './paymentEntries';
+import {processPaymentSources,paymentSourceRegistration} from './processPaymentSources';
+import {hasRegisteredPaymentData} from './paymentEntries';
 import {addWorkingMs} from './slaWorkSchedule';
 import {synchronizeApprovalForwardingPending,visibleApprovalForwardingPending,APPROVAL_FORWARDING_PENDING_ID} from './approvalForwardingPending';
 import {appendStageTransitionComment} from './stageTransitionComment';
@@ -85,9 +85,7 @@ export function paymentSchedulingRequirements(task:ProcessTask){
  const entries=(task.paymentEntries||[]).filter(p=>p.status!=='cancelado');
  const valid=hasRegisteredPaymentData;
  const result=rows.map(row=>{
-  const linked=entries.filter(p=>p.sourceId===row.id);
-  const covered=linked.filter(valid).reduce((sum,p)=>sum+p.amountCents,0);
-  const done=linked.length?covered>=row.amountCents&&linked.every(valid):Boolean(!(task.paymentEntries||[]).some(p=>p.sourceId===row.id)&&validPaymentReference(row.processNumber)&&validPaymentDay(row.dueDate));
+  const {done}=paymentSourceRegistration(row,task.paymentEntries||[]);
   return {id:PAYMENT_SCHEDULING_PENDING_PREFIX+row.id,label:'Informar data e número do processo de pagamento — '+row.purpose+' ('+row.parcel+')',done,amountCents:row.amountCents};
  });
  for(const p of entries.filter(p=>!p.sourceId||!rows.some(row=>row.id===p.sourceId))){
