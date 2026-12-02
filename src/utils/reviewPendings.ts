@@ -1,3 +1,4 @@
+import {stageReviewPendings} from './postApprovalRequirements';
 import {inspectionDeadlineApplies} from './processCompletion';
 import {bilateralReviewRuleApplies} from './bilateralReviewChecklist';
 import type {AdminClientBlockItem,AdminConferenceData,PendingItem,ProcessTask,Stage} from '../types';
@@ -222,7 +223,7 @@ export function pendingsWithSavedReview(task:ProcessTask,stages?:Stage[]):Pendin
    (item.id===pendingId('rule',ARAGUAINA_NOTICE_RULE_ID)&&!isAraguainaReviewProcess(task)))&&
   (item.status==='pendente'||item.status==='em_andamento')
    ?{...item,status:'cancelada' as const}:item);
- return stages?effectiveInspectionPendings(task,items,stages):items;
+ return stages?effectiveInspectionPendings(task,stageReviewPendings({...task,pendings:items},stages),stages):items;
 }
 
 /** Uma confirmação ou dispensa explícita prevalece sobre um marcador antigo de reabertura.
