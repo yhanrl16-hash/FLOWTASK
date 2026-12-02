@@ -1,5 +1,5 @@
 /* Operations Center: same Glassy palette and backdrop, new reference grid. */
-.ft-operations-center.ft-glass-dashboard{padding:clamp(10px,1.2vw,18px);border-radius:18px;display:flex;flex-direction:column;gap:12px;min-height:0;--ops-muted:var(--ft-muted-color,#c0cbdc);--ops-text:var(--ft-card-text,#f8fafc);color:var(--ops-text)}
+.ft-operations-center.ft-glass-dashboard{padding:clamp(10px,1.2vw,18px);border-radius:18px;display:flex;flex-direction:column;gap:12px;min-height:0;--ops-muted:#d7e2f0;--ops-text:#f8fafc;color:var(--ops-text)}
 .ops-head{display:flex;gap:16px;justify-content:space-between;align-items:center;flex-wrap:wrap;padding:5px 2px}
 .ops-heading,.ops-card-heading{display:flex;gap:10px;align-items:center;min-width:0}
 .ops-heading h1{font-size:clamp(19px,1.65vw,28px);font-weight:800;letter-spacing:-.035em;line-height:1.2}
@@ -15,10 +15,10 @@
 .ops-body{display:flex;flex-direction:column;gap:13px}
 .ops-kpi-grid,.ops-mid-grid,.ops-bottom-grid{display:grid;gap:12px;align-items:stretch;min-width:0}
 .ops-kpi-grid{grid-template-columns:repeat(5,minmax(0,1fr))}.ops-mid-grid{grid-template-columns:minmax(0,1.36fr) minmax(0,.83fr) minmax(0,1fr)}.ops-bottom-grid{grid-template-columns:minmax(0,1.1fr) minmax(0,1.03fr) minmax(0,1fr)}
-.ops-card{--ops-accent:#579bff;position:relative;min-width:0;border:1px solid color-mix(in srgb,var(--ft-border-color,#65728a) 55%,transparent);border-radius:14px;padding:14px;background:var(--ops-custom-bg,linear-gradient(145deg,color-mix(in srgb,var(--ft-surface,#273345) 64%,transparent),color-mix(in srgb,var(--ft-surface,#273345) 36%,transparent)));color:var(--ops-custom-text,var(--ops-text));backdrop-filter:blur(24px) saturate(145%);-webkit-backdrop-filter:blur(24px) saturate(145%);box-shadow:0 6px 20px #0002,inset 0 1px 0 #fff2}
+.ops-card{--ops-accent:#579bff;position:relative;min-width:0;border:1px solid color-mix(in srgb,var(--ft-border-color,#65728a) 55%,transparent);border-radius:14px;padding:14px;background:var(--ops-custom-bg,linear-gradient(145deg,rgba(30,42,62,.94),rgba(15,23,42,.92)));color:var(--ops-custom-text,var(--ops-text));backdrop-filter:blur(24px) saturate(145%);-webkit-backdrop-filter:blur(24px) saturate(145%);box-shadow:0 6px 20px #0002,inset 0 1px 0 #fff2}
 .ops-card h2{font-weight:800;font-size:15px;line-height:1.3;color:inherit}.ops-card p{font-size:12px;color:var(--ops-custom-text,var(--ops-muted))}.ops-card-heading{margin-bottom:12px}.ops-card-heading .ops-icon{width:33px;height:33px;border-radius:9px}
 .ops-tone-blue{--ops-accent:#579bff}.ops-tone-green{--ops-accent:#34d399}.ops-tone-purple{--ops-accent:#a78bfa}.ops-tone-red{--ops-accent:#fb7185}.ops-tone-amber{--ops-accent:#fbbf24}
-.ops-kpi{padding:12px;background:var(--ops-custom-bg,linear-gradient(130deg,color-mix(in srgb,var(--ops-accent) 14%,transparent),#ffffff05));min-height:100px}.ops-kpi button{width:100%;display:flex;align-items:center;gap:10px;text-align:left}.ops-kpi .ops-icon{color:var(--ops-accent);background:color-mix(in srgb,var(--ops-accent) 18%,transparent);width:42px;height:42px}.ops-kpi-label{font-size:12px;font-weight:750;display:block}.ops-kpi strong{display:block;font-size:clamp(21px,2vw,32px);font-weight:850;line-height:1.25;letter-spacing:-.035em}.ops-kpi small{display:block;font-size:10px}
+.ops-kpi{padding:12px;background:var(--ops-custom-bg,linear-gradient(130deg,color-mix(in srgb,var(--ops-accent) 18%,#152238),rgba(15,23,42,.92)));min-height:100px}.ops-kpi button{width:100%;display:flex;align-items:center;gap:10px;text-align:left}.ops-kpi .ops-icon{color:var(--ops-accent);background:color-mix(in srgb,var(--ops-accent) 18%,transparent);width:42px;height:42px}.ops-kpi-label{font-size:12px;font-weight:750;display:block}.ops-kpi strong{display:block;font-size:clamp(21px,2vw,32px);font-weight:850;line-height:1.25;letter-spacing:-.035em}.ops-kpi small{display:block;font-size:10px}
 .ops-trend{width:100%;height:auto;max-height:195px;display:block}.ops-chart-legend{display:flex;gap:14px;flex-wrap:wrap;justify-content:center;font-size:11px}.ops-chart-legend i{display:inline-block;width:8px;height:8px;border-radius:50%;margin-right:4px}
 .ops-gauge{width:100%;height:145px;display:block}.ops-health{display:grid;grid-template-columns:1fr 1fr;gap:8px}.ops-health button{padding:8px;text-align:center;border-radius:9px;background:#34d39920;color:#a7f3d0;font-size:11px}.ops-health button+button{background:#fb718520;color:#fecdd3}.ops-health strong{display:block;font-size:20px;color:inherit}
 .ops-list{display:flex;flex-direction:column;gap:7px}.ops-alert-row{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:9px 10px;width:100%;text-align:left;border:1px solid #ffffff25;border-left:3px solid var(--ops-accent,#fb7185);border-radius:9px;background:color-mix(in srgb,var(--ops-accent,#579bff) 8%,transparent);color:inherit}.ops-alert-row strong,.ops-alert-row small{display:block;overflow-wrap:anywhere}.ops-alert-row strong{font-size:12px}.ops-alert-row:hover,.ops-stage-row:hover{background:#ffffff16}.ops-status{white-space:nowrap;font-size:10px;padding:4px 6px;border-radius:5px;background:#fbbf2425;color:#fde68a}.ops-status.critical{background:#fb718525;color:#fecdd3}
@@ -29,3 +29,69 @@
 @media(max-width:1280px){.ops-mid-grid{grid-template-columns:1.15fr 1fr}.ops-mid-grid>article:last-child{grid-column:1/-1}.ops-bottom-grid{grid-template-columns:1fr 1fr}.ops-bottom-grid>article:last-child{grid-column:1/-1}.ops-kpi-grid{grid-template-columns:repeat(3,minmax(0,1fr))}}
 @media(max-width:760px){.ops-mid-grid,.ops-bottom-grid{grid-template-columns:1fr}.ops-kpi-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.ops-tabs{grid-template-columns:repeat(3,minmax(0,1fr))}.ops-tabs button{font-size:11px;flex-direction:column}.ops-stage-row{grid-template-columns:1fr 1fr auto}}
 @media(max-width:420px){.ops-kpi-grid{grid-template-columns:1fr}.ops-tabs{grid-template-columns:repeat(2,minmax(0,1fr))}}
+
+
+/* Explicit readable hierarchy independent of the wallpaper or generic page
+   theme. Custom card colors already have a computed contrasting foreground. */
+.flowtask-app main.ft-unified-main .ft-operations-center {
+ color: var(--ops-text);
+}
+.flowtask-app main.ft-unified-main .ft-operations-center :is(.ops-heading p,.ops-label,.ops-chart-legend) {
+ color: var(--ops-muted);
+ font-size: max(.75rem,12px);
+}
+.flowtask-app main.ft-unified-main .ft-operations-center .ops-card {
+ color: var(--ops-custom-text,var(--ops-text));
+ border-color: #687c97;
+ backdrop-filter: blur(24px) saturate(115%);
+ -webkit-backdrop-filter: blur(24px) saturate(115%);
+}
+.flowtask-app main.ft-unified-main .ft-operations-center .ops-card :is(h2,strong,.ops-kpi-label,.ops-stage-row) {
+ color: var(--ops-custom-text,var(--ops-text));
+ -webkit-text-fill-color: currentColor;
+}
+.flowtask-app main.ft-unified-main .ft-operations-center .ops-card :is(p,small) {
+ color: var(--ops-custom-text,var(--ops-muted));
+ font-size: max(.75rem,12px);
+ line-height: 1.45;
+ -webkit-text-fill-color: currentColor;
+}
+.flowtask-app main.ft-unified-main .ft-operations-center .ops-card :is(.ops-link,.ops-icon) {
+ color: var(--ops-custom-text,#a5caff);
+}
+.flowtask-app main.ft-unified-main .ft-operations-center .ops-kpi .ops-icon {
+ color: var(--ops-custom-text,var(--ops-accent));
+}
+.flowtask-app main.ft-unified-main .ft-operations-center .ops-kpi button {
+ color: inherit;
+}
+.flowtask-app main.ft-unified-main .ft-operations-center .ops-health button {
+ background: #153d34;
+ color: #d1fae5;
+}
+.flowtask-app main.ft-unified-main .ft-operations-center .ops-health button + button {
+ background: #4b2533;
+ color: #ffe4e6;
+}
+.flowtask-app main.ft-unified-main .ft-operations-center .ops-health button strong {
+ color: inherit;
+}
+.flowtask-app main.ft-unified-main .ft-operations-center .ops-status {
+ background: #49391c;
+ color: #fef3c7;
+}
+.flowtask-app main.ft-unified-main .ft-operations-center .ops-status.critical {
+ background: #512534;
+ color: #ffe4e6;
+}
+.flowtask-app main.ft-unified-main .ft-operations-center .ops-alert-row {
+ border-color: #ffffff35;
+ border-left-color: var(--ops-accent,#fb7185);
+}
+@media(prefers-reduced-transparency:reduce){
+ .flowtask-app main.ft-unified-main .ft-operations-center .ops-card {
+  background: var(--ops-custom-bg,#172338);
+  backdrop-filter:none;
+  -webkit-backdrop-filter:none;
+ }
+}
