@@ -1,4 +1,4 @@
-import {documentMediumSummary} from './documentMedium';
+import {processArchiveMediumLabel} from './documentMedium';
 import {getUnifiedArchiveProcesses} from './processNavigationCounts';
 import {activeArchiveRemittance} from './myPendingTasks';
 import {jsPDF} from 'jspdf';
@@ -45,7 +45,7 @@ export function archiveReportRows(tasks:ProcessTask[],stages:Stage[]):ArchiveRep
    archiveStatus:task.isArchived&&task.archiveDestination!=='Depto Financeiro'?'Arquivado':'Encaminhado ao Arquivo',
    assignee:task.currentAssignee||'',
    archiveDate:localDate(task.archivedAt||archiveRemittance?.sentAt),
-   documentMedium:documentMediumSummary(task),
+   documentMedium:processArchiveMediumLabel(task),
   };
  });
 }
@@ -77,7 +77,7 @@ export function createArchiveReportPdf(
  doc.text(summary,14,y+1);
  autoTable(doc,{
   startY:y+6,
-  head:[['#','Cliente','Tipo de processo','Empreendimento / Unidade','Etapa atual','Situação no Arquivo','Responsável','Data de arquivo/remessa','Documentos (formato)']],
+  head:[['#','Cliente','Tipo de processo','Empreendimento / Unidade','Etapa atual','Situação no Arquivo','Responsável','Data de arquivo/remessa','Formato do arquivo']],
   body:rows.map(row=>[
    String(row.number),row.clientName,row.category,row.unit,
    row.stage,row.archiveStatus,row.assignee,row.archiveDate,row.documentMedium,
