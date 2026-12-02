@@ -1,4 +1,5 @@
 import type {ProcessRemittance, ProcessTask, Stage} from '../types';
+import {validRecordedDelivery} from './processRemittance';
 import {isTaskClosed} from './sla';
 
 const normalized = (value: string | undefined): string =>
@@ -51,6 +52,11 @@ export function activeArchiveRemittance(task:Pick<ProcessTask,'remittances'|'cur
  const started=time(task.currentStageStartedAt);
  return (task.remittances||[]).filter(r=>(r.destination==='Arquivo Geral'||r.destination==='Arquivo & Financeiro')&&time(r.sentAt)>0&&(!started||time(r.sentAt)>=started))
   .reduce<ProcessRemittance|undefined>((latest,row)=>!latest||time(row.sentAt)>time(latest.sentAt)?row:latest,undefined);
+}
+/** Uma remessa anterior sem horário não comprova entrega. */
+export function confirmedArchiveDelivery(task:Pick<ProcessTask,'remittances'|'currentStageStartedAt'>):ProcessRemittance|undefined{
+ const latest=activeArchiveRemittance(task);
+ return validRecordedDelivery(latest)?latest:undefined;
 }
 export function hasActualArchiveRecord(task:ProcessTask):boolean{
  return Boolean(activeArchiveRemittance(task)||(task.isArchived===true&&task.archiveDestination!=='Depto Financeiro'));

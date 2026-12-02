@@ -306,7 +306,7 @@ export function App() {
   const [currentView, setCurrentView] = useSessionDraftState<NavView>(currentUser.id,'app-navigation','currentView','dashboard');
   const [approvalNavigationTab,setApprovalNavigationTab]=useSessionDraftState<ApprovalNavigationTab>(currentUser.id,'app-navigation','approvalNavigationTab','pending');
   const approvalTab=APPROVAL_NAVIGATION_TABS.some(tab=>tab.id===approvalNavigationTab)?approvalNavigationTab:'pending';
-  const [archiveNavigationTab,setArchiveNavigationTab]=useSessionDraftState<ArchiveNavigationTab>(currentUser.id,'app-navigation','archiveNavigationTab','sent');
+  const [archiveNavigationTab,setArchiveNavigationTab]=useSessionDraftState<ArchiveNavigationTab>(currentUser.id,'app-navigation','archiveNavigationTab','pending');
   const archiveTab=archiveNavigationTab==='pending'?'pending':'sent';
   // Somente estado de navegação; Dashboard e Relatórios continuam usando tasks/stages canônicos.
   const [dashboardTab,setDashboardTab]=useSessionDraftState<'overview'|'reports'|'intelligence'|'automation'>(currentUser.id,'app-navigation','dashboardTab','overview');
@@ -1096,7 +1096,7 @@ export function App() {
     const currentStage = stages.find((s) => s.id === task.currentStageId);
     const newStage = stages.find((s) => s.id === newStageId);
     if(!newStage || newStageId===task.currentStageId)throw new Error('Escolha uma etapa de destino válida e diferente da etapa atual.');
-    if(isArchiveStage(newStage))validateRemittanceDay(archiveEffectiveDate||'');
+    if(isArchiveStage(newStage)&&archiveEffectiveDate)validateRemittanceDay(archiveEffectiveDate);
     const paymentNote=isPaymentSchedulingStage(newStage)?savedPaymentContext(task):'';
 
     const nowIso = new Date().toISOString();
@@ -1395,8 +1395,7 @@ export function App() {
     const destination=stages.find(stage=>stage.id===stageId);
     if(!destination)throw Error('Etapa de destino não encontrada.');
     if(assigneeRulesPending)throw Error('Aguarde carregar a configuração de responsáveis.');
-    const archiveEffectiveDate=isArchiveStage(destination)?validateRemittanceDay(window.prompt('Informe a data efetiva de encaminhamento ao Arquivo (AAAA-MM-DD).')||''):undefined;
-    const results=await advanceSharedProcesses(ids,destination,stages,currentUser,reason,assigneeRulesReady?assigneeRules:{},users,archiveEffectiveDate);
+    const results=await advanceSharedProcesses(ids,destination,stages,currentUser,reason,assigneeRulesReady?assigneeRules:{},users);
     for(const entry of results.filter(x=>x.ok&&x.message!=='Já estava nesta etapa')){
       const task=tasks.find(t=>t.id===entry.id);
       if(!task)continue;
@@ -1464,7 +1463,7 @@ export function App() {
   const handleForwardProcesses:import('./components/BatchRemittancePanel').ForwardProcesses=async(ids,destination,notes,batchId,effectiveSentDate)=>{
     if(!sharedReady)throw Error('Aguarde a conexão com a base compartilhada.');
     if(!canEditProcess(currentUser))throw Error('Você não possui permissão para encaminhar demandas.');
-    const updated=await forwardSharedProcesses(ids,destination,notes,currentUser,batchId,stages,validateRemittanceDay(effectiveSentDate||''));
+    const updated=await forwardSharedProcesses(ids,destination,notes,currentUser,batchId,stages,effectiveSentDate);
     setTasks(previous=>previous.map(task=>updated.find(row=>row.id===task.id)||task));
     if(destination==='Arquivo Geral'||destination==='Arquivo & Financeiro')setArchiveNavigationTab('sent');
     triggerAutoSyncIfEnabled(tasks.map(task=>updated.find(row=>row.id===task.id)||task));
@@ -2179,7 +2178,7 @@ export function App() {
                   {tab.label} <span className="ml-2 rounded-full bg-slate-500/20 px-2 py-0.5 tabular-nums">{archiveBuckets[tab.id].length}</span>
                 </button>)}
               </nav>
-              <p className="mb-3 text-xs text-slate-400">{archiveTab==='pending'?'Processos finalizados aptos ao envio ou na etapa de Arquivo sem encaminhamento confirmado. Se houver impedimentos, regularize-os antes de enviar.':'Processos com remessa, arquivamento ou movimentação confirmada para a etapa Arquivo e requisitos atendidos.'}</p>
+              <p className="mb-3 text-xs text-slate-400">{archiveTab==='pending'?'Processos aptos ou na etapa de Arquivo sem data e hora de entrega confirmadas. Selecione os processos e registre a entrega efetiva.':'Processos com data e hora efetivas da entrega ao Arquivo registradas e requisitos atendidos.'}</p>
               <ProcessListView key={'archive-'+archiveTab}
               onBulkStageAdvance={authorizeProcessAction(currentUser,'approve')?handleBulkStageAdvance:undefined}
                 enableArchiveSummary={archiveTab==='sent'}

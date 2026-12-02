@@ -11,7 +11,7 @@ import {appendAnalysisStartComment} from '../utils/conferenceWorkClock';
 import {synchronizeDistratoToAdministrative,distratoCostsSync} from '../utils/canonicalDistratoAllocation';
 import {appendStageTransitionComment} from '../utils/stageTransitionComment';
 import {createProcessesWithIdentity} from './processIdentity';
-import {appendProcessRemittance,validateRemittance,validateRemittanceDay} from '../utils/processRemittance';
+import {appendProcessRemittance,validateRemittance,validateRemittanceDay,validateRemittanceDateTime,currentRemittanceDay} from '../utils/processRemittance';
 import {authorizeProcessAction,canEditProcess} from './accessPolicy';
 import {mergeDeletedProcessComments} from '../utils/deleteProcessComment';
 import {reconcileProcessFields,reconcileProcessComments,reconcileProcessWorkflowEntries,reconcileProcessPendings} from '../utils/processFieldReconciliation';
@@ -259,12 +259,14 @@ export async function clearSharedProcesses(archive?:{user:string;excludeDemoIds:
 }
 
 /** Releitura transacional: não sobrescreve edição concorrente nem recria processo excluído. */
-export async function forwardSharedProcesses(ids:string[],destination:RemittanceDestination,notes:string,actor:AccountProfile,batchId:string,stages:Stage[]=[],effectiveSentDate?:string):Promise<ProcessTask[]>{
+export async function forwardSharedProcesses(ids:string[],destination:RemittanceDestination,notes:string,actor:AccountProfile,batchId:string,stages:Stage[]=[],effectiveDeliveryLocal?:string):Promise<ProcessTask[]>{
  validateRemittance(ids,destination,notes);
  if(!canEditProcess(actor))throw Error('Sem permissão para encaminhar processos.');
  if(!batchId)throw Error('Identificador de remessa inválido.');
  const sentAt=new Date().toISOString();
- if(effectiveSentDate!==undefined)validateRemittanceDay(effectiveSentDate);
+ const archiveDestination=['Arquivo Geral','Arquivo & Financeiro'].includes(destination);
+ const effectiveSentAt=archiveDestination||effectiveDeliveryLocal?validateRemittanceDateTime(effectiveDeliveryLocal||'',new Date(sentAt)):undefined;
+ const effectiveSentDate=effectiveSentAt?currentRemittanceDay(new Date(effectiveSentAt)):undefined;
  return runTransaction(accessDb,async tx=>{
   const snapshots=await Promise.all(ids.map(id=>tx.get(doc(processes,id))));
   const updated=snapshots.map(snap=>{
@@ -273,8 +275,10 @@ export async function forwardSharedProcesses(ids:string[],destination:Remittance
    if(['Arquivo Geral','Arquivo & Financeiro'].includes(destination)){
     if(isTaskCanceled(task.currentStageId,stages)||/^(?:processo )?cancelad[oa]s?$/i.test(stages.find(s=>s.id===task.currentStageId)?.name.trim()||''))throw Error('Processo cancelado não pode ser encaminhado ao Arquivo.');
     assertArchiveRequirements(task);
+    const previous=(task.remittances||[]).find(row=>row.batchId===batchId);
+    if(previous&&previous.effectiveSentAt!==effectiveSentAt)throw Error('Esta remessa já foi registrada com outra data/hora. Confira o histórico.');
    }
-   const entry:ProcessRemittance={id:batchId+'-'+task.id,batchId,destination,notes:notes.trim(),sentAt,...(effectiveSentDate?{effectiveSentDate}:{}),sentById:actor.id,sentBy:actor.name};
+   const entry:ProcessRemittance={id:batchId+'-'+task.id,batchId,destination,notes:notes.trim(),sentAt,...(effectiveSentAt?{effectiveSentAt,effectiveSentDate}:{}),sentById:actor.id,sentBy:actor.name};
    const remitted=appendProcessRemittance(task,entry);
    // A remessa ao Arquivo é um evento real, distinto da simples mudança
    // de etapa; o comentário acompanha a mesma transação no Firestore.
