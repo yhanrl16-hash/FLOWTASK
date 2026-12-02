@@ -7,7 +7,8 @@ export function validPaymentDay(date:string):boolean {
 export function validatePaymentEntry(entry:ProcessPaymentEntry,others:ProcessPaymentEntry[]):string|null {
  if(!entry.parcel.trim()||!entry.purpose.trim()||!entry.processNumber.trim())return 'Informe parcela, finalidade e número do processo.';
  if(!Number.isSafeInteger(entry.amountCents)||entry.amountCents<=0)return 'Informe um valor positivo válido.';
- if(!validPaymentDay(entry.plannedDate))return 'Informe uma data prevista válida.';
+ // A linked payment can have its reference recorded before scheduling.
+ if(!validPaymentDay(entry.plannedDate)&&!(entry.plannedDate===''&&Boolean(entry.sourceId?.trim())&&entry.status!=='pago'))return 'Informe uma data prevista válida.';
  if(entry.status==='pago'&&(!validPaymentDay(entry.paidDate)||!entry.proof.trim()))return 'Informe data efetiva e referência do comprovante.';
  if(entry.status!=='cancelado'&&others.some(r=>r.id!==entry.id&&r.status!=='cancelado'&&r.parcel.trim()===entry.parcel.trim()&&r.processNumber.trim().toLowerCase()===entry.processNumber.trim().toLowerCase()&&r.purpose.trim().toLowerCase()===entry.purpose.trim().toLowerCase()&&r.plannedDate===entry.plannedDate&&r.amountCents===entry.amountCents))return 'Já existe um registro com os mesmos dados.';
  return null;
