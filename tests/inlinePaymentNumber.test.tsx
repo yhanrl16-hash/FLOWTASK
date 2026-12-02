@@ -9,9 +9,18 @@ const html=renderToStaticMarkup(<InlinePaymentNumber value="12345" disabled={fal
 assert.match(html,/12345/);
 assert.match(html,/Editar número/);
 const source=readFileSync('src/components/ProcessPaymentEntries.tsx','utf8');
-assert.match(source,/Nº do processo de pagamento/);
+assert.match(source,/Processo de pagamento/);
 assert.match(source,/Observações do pagamento/);
 assert.match(source,/saveInlineNumber/);
 const task={paymentEntries:[{id:'1',parcel:'1',purpose:'Aditivo',amountCents:100,plannedDate:'2026-12-10',processNumber:'12345',status:'programado',paidDate:'',proof:'',updatedAt:'',updatedBy:'',notes:'Conferir comprovante'}]} as Partial<ProcessTask>;
 assert.match(savedPaymentContext(task),/Observações: Conferir comprovante/);
 console.log('inline payment numbers and notes: OK');
+
+import {ProcessPaymentEntries} from '../src/components/ProcessPaymentEntries';
+const undated={id:'sample',category:'Distrato Unilateral',adminCancellationData:{refundBaseAmount:459.95},paymentEntries:[]} as unknown as ProcessTask;
+const table=renderToStaticMarkup(<ProcessPaymentEntries task={undated} actor="Operador" onSave={async()=>true}/>);
+assert.match(table,/Não informada/);
+assert.match(table,/Informar número do processo — parcela 1/);
+assert.match(table,/\+ Informar número/);
+const readOnly=renderToStaticMarkup(<ProcessPaymentEntries task={undated} actor="Operador"/>);
+assert.doesNotMatch(readOnly,/aria-label="Informar número do processo/);
