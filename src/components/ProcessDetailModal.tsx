@@ -1,3 +1,4 @@
+import {stageReviewMode,paymentSchedulingRequirements,PAYMENT_SCHEDULING_PENDING_PREFIX} from '../utils/postApprovalRequirements';
 import {createPhysicalDocument,documentMediumLabel,processArchiveMediumLabel} from '../utils/documentMedium';
 import type {DocumentMedium} from '../types';
 import {isTaskCanceled as isArchiveTaskCanceled} from '../utils/sla';
@@ -362,9 +363,10 @@ export const ProcessDetailModal: React.FC<ProcessDetailModalProps> = ({
 
   const currentStage = stages.find((s) => s.id === task.currentStageId);
   const postApprovalReview=afterApproval(task,stages);
-  const finalReview=postApprovalReview&&(isFormalFinalStage(currentStage)||explicitlyInArchive(task,stages)||Boolean(task.completionRegistration?.registeredAt));
+  const reviewMode=stageReviewMode(task,stages);
+  const finalReview=reviewMode==='final';
   const reviewTask=postApprovalReview?ensurePostApprovalPendings(task,new Date().toISOString()):task;
-  const reviewLabel=finalReview?'Revisão final':postApprovalReview?'Revisão de pagamento':'Revisão';
+  const reviewLabel=finalReview?'Revisão final':reviewMode==='payment'?'Revisão de pagamento':reviewMode==='settlement'?'Revisão de liquidação':postApprovalReview?'Revisão da etapa':'Revisão';
   const forwardingPending=visibleApprovalForwardingPending(task,stages);
   const visiblePendings=[
    ...pendingsWithSavedReview(reviewTask,stages).filter(pending=>
@@ -384,7 +386,7 @@ export const ProcessDetailModal: React.FC<ProcessDetailModalProps> = ({
   const formatForecastDate = (date: number) => formatDateTime(new Date(date).toISOString());
   const showCommissionSaleCancellationObservation = shouldShowCommissionObservationInStage(task, stages);
   const adminTabPending = !isAdministrativeCancellationComplete(task);
-  const reviewTabPending = finalReview?missingArchiveRequirements(reviewTask).length>0:postApprovalReview?missingUnilateralFinancialRequirements(reviewTask).length>0:!isAdministrativeReviewComplete(task);
+  const reviewTabPending = postApprovalReview?visiblePendings.some(p=>p.id.startsWith('post-approval:')||p.id===PROCESS_FOLDER_PATH_PENDING_ID):!isAdministrativeReviewComplete(task);
 
   // A Central de Notificações é a única superfície de avisos do processo.
   // O identificador estável evita repetição e preserva a marcação de leitura.
@@ -667,6 +669,7 @@ export const ProcessDetailModal: React.FC<ProcessDetailModalProps> = ({
     if(pending?.status==='cancelada'&&status==='concluida')return;
     if(!pending){window.alert('Pendência não encontrada. Atualize o processo.');return;}
     let confirmationNote:string|undefined;
+    if(pendingId.startsWith(PAYMENT_SCHEDULING_PENDING_PREFIX)){setActiveTab('pagamento');return;}
     if(pendingId.startsWith(FINANCIAL_PENDING_PREFIX)){
       const requirement=unilateralFinancialRequirements(reviewTask).find(r=>r.id===pendingId);
       if(!requirement||status!=='concluida'||!requirement.review){setActiveTab('pagamento');return;}
@@ -1610,7 +1613,7 @@ export const ProcessDetailModal: React.FC<ProcessDetailModalProps> = ({
             </div>
           )}
 
-          {activeTab === 'revisao' && postApprovalReview && <PostApprovalReview task={reviewTask} final={finalReview} canEdit={canEditAdmin} onConfirm={id=>handleUpdatePendingStatus(id,'concluida')} onNavigate={tab=>setActiveTab(tab)}/>}
+          {activeTab === 'revisao' && postApprovalReview && <PostApprovalReview task={reviewTask} final={finalReview} mode={reviewMode} canEdit={canEditAdmin} onConfirm={id=>handleUpdatePendingStatus(id,'concluida')} onNavigate={tab=>setActiveTab(tab)}/>}
           {activeTab === 'revisao' && !postApprovalReview && (
             <section aria-label="Revisão obrigatória do processo" className="space-y-4">
               {reviewSaveFeedback?.taskId===task.id&&(
@@ -2125,6 +2128,8 @@ export const ProcessDetailModal: React.FC<ProcessDetailModalProps> = ({
                               className="rounded-lg bg-purple-700 px-2.5 py-1 text-xs font-bold text-white hover:bg-purple-800">
                               Informar data e hora
                              </button>
+                           ) : p.id.startsWith(PAYMENT_SCHEDULING_PENDING_PREFIX) ? (
+                            <button type="button" onClick={()=>setActiveTab('pagamento')} className="rounded-lg bg-indigo-700 px-2.5 py-1 text-xs font-bold text-white">Informar pagamento</button>
                            ) : p.id===PROCESS_FOLDER_PATH_PENDING_ID ? (
                             <button type="button" onClick={() => setActiveTab('documentos')}
                               className="px-2.5 py-1 text-xs font-bold bg-cyan-700 hover:bg-cyan-800 text-white rounded-lg shadow-2xs transition cursor-pointer">
