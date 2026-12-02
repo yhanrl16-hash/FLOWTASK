@@ -1,6 +1,6 @@
 import type {ProcessTask,Stage} from '../types';
 import {isProcessInNavigationGroup} from './processNavigationCounts';
-import {missingArchiveRequirements,needsStageRecall} from './postApprovalRequirements';
+import {missingArchiveRequirements,needsStageRecall,isArchiveStage} from './postApprovalRequirements';
 import {isFormalFinalStage} from './unilateralFinancialFinalization';
 import {isTaskCanceled} from './sla';
 
@@ -16,7 +16,7 @@ export function archiveNavigationBucket(task:ProcessTask,stages:Stage[]):Archive
  if(needsStageRecall(task,stages))return null;
  if(isProcessInNavigationGroup(task,stages,'archive'))return 'sent';
  if(task.isArchived||!stage||stage.isApprovalStage||stage.isPaymentStage)return null;
- const readyStage=isFormalFinalStage(stage)||stage.sidebarGroup==='archive'||stage.sidebarGroups?.includes('archive');
+ const readyStage=isFormalFinalStage(stage)||isArchiveStage(stage);
  if(!readyStage||missingArchiveRequirements(task).length)return null;
  return 'pending';
 }
