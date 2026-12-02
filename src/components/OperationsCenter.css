@@ -95,3 +95,18 @@
   -webkit-backdrop-filter:none;
  }
 }
+
+.flowtask-app[data-design-theme] main.ft-unified-main .ft-operations-center .ops-card{
+ background:var(--ops-custom-bg,color-mix(in srgb,var(--ft-surface,#1b293d) calc(max(.90,var(--ft-card-opacity,.92))*100%),transparent));
+ border-color:var(--ft-border-color,#8495aa);
+ border-radius:var(--ft-radius,14px);
+ backdrop-filter:blur(var(--ft-card-blur,24px)) saturate(115%);
+ -webkit-backdrop-filter:blur(var(--ft-card-blur,24px)) saturate(115%);
+}
+.flowtask-app[data-design-theme] main.ft-unified-main .ft-operations-center .ops-kpi {
+ background:var(--ops-custom-bg,color-mix(in srgb,var(--ops-accent) 10%,var(--ft-surface,#1b293d)));
+}
+.flowtask-app[data-design-theme] .ft-operations-center .ops-primary,
+.flowtask-app[data-design-theme] .ft-operations-center .ops-filter-group button[aria-pressed=true] {background:var(--ft-primary,#2456b0);color:#fff}
+.flowtask-app[data-design-theme] .ft-operations-center .ops-tabs button[aria-current=page] {color:var(--ft-accent,#a6ccff);border-color:var(--ft-accent,#a6ccff)}
+@media(prefers-reduced-transparency:reduce){.flowtask-app[data-design-theme] main.ft-unified-main .ft-operations-center .ops-card{background:var(--ops-custom-bg,var(--ft-surface,#1b293d));backdrop-filter:none;-webkit-backdrop-filter:none}}
