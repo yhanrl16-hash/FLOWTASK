@@ -1,3 +1,4 @@
+import {synchronizeAdminPaymentRecords} from '../utils/adminPaymentSynchronization';
 import {assertUnilateralFinancialRequirements,isFormalFinalStage} from '../utils/unilateralFinancialFinalization';
 import {afterApproval,ensurePostApprovalPendings,assertArchiveRequirements,explicitlyInArchive,regularizePostApproval,missingArchiveRequirements} from '../utils/postApprovalRequirements';
 import {approvalTimeComments} from '../utils/approvalTimeComment';
@@ -141,8 +142,9 @@ export async function saveSharedProcess(task:ProcessTask, existing=false, actor=
     ?synchronizeDistratoToAdministrative(mergedTask,mergedTask.distratoData):mergedTask;
    const reviewSaved=!stageChanged&&mergedTask.comments.some(comment=>comment.id.startsWith('review-saved-')&&
      !(current.comments||[]).some(saved=>saved.id===comment.id));
+   const paymentSynced=synchronizeAdminPaymentRecords(current,financialTask,payload.updatedAt,actor);
    const normalized=synchronizeFolderPathPending(stageChanged||reviewSaved
-     ?preserveSavedReviewPendingStateOnStageChange(financialTask):financialTask);
+     ?preserveSavedReviewPendingStateOnStageChange(paymentSynced):paymentSynced);
    const result=clean(options.stages&&afterApproval(normalized,options.stages)?ensurePostApprovalPendings(normalized,payload.updatedAt):normalized);
    if((options.stages&&result.currentStageId!==current.currentStageId&&isFormalFinalStage(options.stages.find(s=>s.id===result.currentStageId)))||(result.completionRegistration&&result.completionRegistration.registeredAt!==current.completionRegistration?.registeredAt))assertUnilateralFinancialRequirements(result);
    if((result.isArchived&&!current.isArchived)||(options.stages&&stageChanged&&explicitlyInArchive(result,options.stages)&&!explicitlyInArchive(current,options.stages)))assertArchiveRequirements(result);

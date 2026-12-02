@@ -1,3 +1,4 @@
+import {paymentAllocationsFromEntries} from '../utils/adminPaymentSynchronization';
 import {PostApprovalReview} from './PostApprovalReview';
 import {unilateralFinancialRequirements,missingUnilateralFinancialRequirements,FINANCIAL_PENDING_PREFIX,isFormalFinalStage} from '../utils/unilateralFinancialFinalization';
 import {CAPYS_ID,isStatus52,assertArchiveRequirements,afterApproval,ensurePostApprovalPendings,missingArchiveRequirements,explicitlyInArchive} from '../utils/postApprovalRequirements';
@@ -1577,7 +1578,7 @@ export const ProcessDetailModal: React.FC<ProcessDetailModalProps> = ({
                 Clique nos valores calculados para abrir a aba ou seção de origem.
               </p>
               <CancelamentoAdminTab stages={stages}
-                key={`admin:${task.id}:${task.processCalculationDate||''}:${adminDraftSourceVersion(task.adminCancellationData,task.distratoData,task.agreementData)}`}
+                key={`admin:${task.id}:${task.processCalculationDate||''}:${adminDraftSourceVersion(task.adminCancellationData,task.distratoData,task.agreementData)}:${JSON.stringify(paymentAllocationsFromEntries(task))}`}
                 task={task} userId={currentUser.id} now={now}
                 onUpdateAdminCancellation={handleUpdateAdminCancellation}
                 canEdit={canEditAdmin}

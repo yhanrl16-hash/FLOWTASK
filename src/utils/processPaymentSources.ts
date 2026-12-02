@@ -27,11 +27,14 @@ export function processPaymentSources(task:ProcessTask):PaymentSourceRow[]{
  if(!task.adminCancellationData&&!task.distratoData)return rows;
  const summary=buildFinancialSummary(task), allocations=resolvePaymentAllocations(task),admin=task.adminCancellationData;
  for(const [key,label] of [['iptu','IPTU'],['costs','Custas']] as const){
-  const p=allocations[key];if(p&&positive(p.amount))add(key,key==='iptu'?'1':'2',label,p.amount,p.paymentDate,p.paymentProcessNumber);
+  const p=allocations[key];
+  const calculated=summary.allocationRows[key==='iptu'?0:1]?.amount;
+  const amount=p?.amount??calculated;
+  if(positive(amount))add(key,key==='iptu'?'1':'2',label,amount,p?.paymentDate,p?.paymentProcessNumber);
  }
  const p=allocations.provisioned;
  const breakdown=buildRefundInstallmentBreakdown({provisioned:summary.provisioned,count:admin?.refundInstallmentsCount,amountPerInstallment:admin?.refundInstallmentAmount,firstDueDate:admin?.refundFirstDueDate,finalDueDate:admin?.refundFinalDueDate});
- if(breakdown.rows.length)for(const r of breakdown.rows)add('refund:'+r.number,String(r.number)+'/'+breakdown.rows.length,'Provisionado',r.amount,r.dueDate||'',breakdown.rows.length===1?p?.paymentProcessNumber:'');
+ if(breakdown.rows.length)for(const r of breakdown.rows)add('refund:'+r.number,String(r.number)+'/'+breakdown.rows.length,'Provisionado',r.amount,breakdown.rows.length===1?(p?.paymentDate||r.dueDate||''):(r.dueDate||''),breakdown.rows.length===1?p?.paymentProcessNumber:'');
  else if(breakdown.source==='ausente')add('refund:1','1','Provisionado',summary.provisioned,p?.paymentDate,p?.paymentProcessNumber);
  return rows;
 }
