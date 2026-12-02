@@ -42,9 +42,9 @@ assert.ok(!isProcessInNavigationGroup(row('review','review'),stages,'completed')
 assert.ok(isProcessInNavigationGroup(row('unclassified','legacy-final'),stages,'completed'),
  'Etapa final sem agrupamento conserva o fallback original');
 
-const archive=row('archived','review',{isArchived:true});
+const archive=row('archived','review',{isArchived:true,remittances:[{destination:'Arquivo Geral',sentAt:'2026-11-09T10:00:00Z',effectiveSentAt:'2026-11-09T09:00:00.000Z'} as NonNullable<ProcessTask['remittances']>[number]]});
 const remitted=row('remitted','review',{remittances:[{
- id:'remittance-1',destination:'Arquivo & Financeiro',sentAt:'2026-11-09T10:00:00.000Z',
+ id:'remittance-1',destination:'Arquivo & Financeiro',sentAt:'2026-11-09T10:00:00.000Z',effectiveSentAt:'2026-11-09T09:00:00.000Z',
 } as NonNullable<ProcessTask['remittances']>[number]]});
 assert.equal(getProcessesInNavigationGroup([archive,remitted],stages,'archive').length,2,
  'O grupo Arquivo deve respeitar arquivamento e remessas vigentes');
@@ -67,7 +67,7 @@ assert.equal(isProcessOverdue(exempt,stages,now),false,'Etapas finais não vence
 assert.deepEqual(getOverdueProcesses([expired,paused,latePaused,exempt],stages,now).map(t=>t.id),['expired']);
 
 const finishedStages=[...stages,{id:'custom-done',name:'Concluído',order:7,sidebarGroup:'Concluído'} as Stage];
-const unified=[row('both','final',{isArchived:true}),row('custom','custom-done'),row('final-only','final')];
+const unified=[row('both','final',{isArchived:true,remittances:archive.remittances}),row('custom','custom-done'),row('final-only','final')];
 assert.deepEqual(getUnifiedArchiveProcesses(unified,finishedStages).map(item=>item.id),['both'],
  'Arquivo inclui apenas arquivados com requisitos concluídos');
 const dashboard=readFileSync('src/components/DashboardView.tsx','utf8');
@@ -111,7 +111,7 @@ const financeOnly=row('finance-only','final',{isArchived:true,archiveDestination
 const recordedWithMissingRequirements={...remitted,pendings:[],customFields:{}};
 const subsequentFinance={...remitted,id:'subsequent-finance',remittances:[...(remitted.remittances||[]),{...remitted.remittances![0],id:'finance',destination:'Depto Financeiro' as const,sentAt:'2026-11-10T10:00:00Z'}]};
 const canceled={...remitted,currentStageId:'stage-12'};
-assert.deepEqual(getUnifiedArchiveProcesses([noEvidence,financeOnly,recordedWithMissingRequirements,subsequentFinance,canceled],stages).map(t=>t.id),['remitted','subsequent-finance']);
+assert.deepEqual(getUnifiedArchiveProcesses([noEvidence,financeOnly,recordedWithMissingRequirements,subsequentFinance,canceled],stages).map(t=>t.id),['subsequent-finance']);
 assert.ok(!isProcessInNavigationGroup(noEvidence,stages,'completed'));
 assert.ok(!isProcessInNavigationGroup({...remitted,currentStageStartedAt:'2026-11-11T12:00:00Z'},stages,'archive'));
 
@@ -129,6 +129,6 @@ const paymentRows=[
 assert.deepEqual(getProcessesInNavigationGroup(paymentRows,stages,'payments').map(t=>t.id),['both']);
 
 const archiveTransition=row('archive-moved','archive',{history:[{id:'move',timestamp:'2026-11-09T08:00:00.000Z',user:'Operador',previousStageName:'Finalizado',newStageName:'Arquivo'}]});
-assert.equal(isProcessInNavigationGroup(archiveTransition,stages,'archive'),true);
+assert.equal(isProcessInNavigationGroup(archiveTransition,stages,'archive'),false);
 assert.equal(isProcessInNavigationGroup({...archiveTransition,pendings:[]},stages,'archive'),false);
 assert.equal(isProcessInNavigationGroup({...archiveTransition,currentStageId:'review'},stages,'archive'),false);

@@ -2,7 +2,7 @@ import {documentMediumInventory,processArchiveMediumLabel} from './documentMediu
 import {totalRetentionPercent} from './retentionBreakdown';
 import {inspectionDeadlineApplies} from './processCompletion';
 import {finalCommentText} from './finalCommentText';
-import {getRemittanceTasks} from './processRemittance';
+import {getRemittanceTasks,formatRemittanceDelivery,validRecordedDelivery} from './processRemittance';
 import {isOutsideClientResponsibility} from './revenueResponsibility';
 import {withAdministrativeDefaultingDate} from './officialProcessComment';
 import {formatCpfCnpj} from './cpfCnpj';
@@ -604,7 +604,7 @@ export function exportArchiveRemittancePDF(tasks: ProcessTask[], singleProcessNu
       t.category,
       `${t.enterprise} (${t.quadra}/${t.lote})`,
       formatBRL(liquidAmount),
-      [dest,entry?.notes].filter(Boolean).join(" — "),
+      [dest,entry?.notes,validRecordedDelivery(entry)&&entry?.effectiveSentAt?"Entrega: "+formatRemittanceDelivery(entry.effectiveSentAt):"Entrega não confirmada"].filter(Boolean).join(" — "),
       processArchiveMediumLabel(t),
     ];
   });

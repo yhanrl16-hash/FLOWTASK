@@ -2,7 +2,7 @@ import {missingArchiveRequirements,isArchiveStage} from './postApprovalRequireme
 import {dashboardSlaBucket} from './dashboardMetrics';
 import type {ProcessTask,Stage} from '../types';
 import {isTaskCompletedOrFinal,isTaskCanceled} from './sla';
-import {hasActualArchiveRecord} from './myPendingTasks';
+import {hasActualArchiveRecord,confirmedArchiveDelivery} from './myPendingTasks';
 import {hasPaymentControlRecord} from './paymentEntries';
 
 export type ProcessNavigationGroup='approvals'|'payments'|'completed'|'archive';
@@ -31,7 +31,7 @@ export function isProcessInNavigationGroup(
  const recorded=!canceled&&(hasActualArchiveRecord(task)||hasRecordedArchiveTransition(task,stage));
  const blocked=recorded&&missingArchiveRequirements(task).length>0;
  const archived=recorded&&!blocked;
- if(group==='archive')return archived;
+ if(group==='archive')return archived&&Boolean(confirmedArchiveDelivery(task));
  if(group==='completed'&&(archived||canceled))return false;
  if(group==='completed'&&(isArchiveStage(stage)||stage?.sidebarGroup==='archive'||stage?.sidebarGroups?.includes('archive')))return false;
  if(group==='payments')return !canceled&&hasPaymentControlRecord(task);
