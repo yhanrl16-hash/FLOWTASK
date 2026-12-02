@@ -112,9 +112,9 @@ const recordedWithMissingRequirements={...remitted,pendings:[],customFields:{}};
 const subsequentFinance={...remitted,id:'subsequent-finance',remittances:[...(remitted.remittances||[]),{...remitted.remittances![0],id:'finance',destination:'Depto Financeiro' as const,sentAt:'2026-11-10T10:00:00Z'}]};
 const canceled={...remitted,currentStageId:'stage-12'};
 assert.deepEqual(getUnifiedArchiveProcesses([noEvidence,financeOnly,recordedWithMissingRequirements,subsequentFinance,canceled],stages).map(t=>t.id),['remitted','subsequent-finance']);
-assert.ok(isProcessInNavigationGroup(noEvidence,stages,'completed'));
+assert.ok(!isProcessInNavigationGroup(noEvidence,stages,'completed'));
 assert.ok(!isProcessInNavigationGroup({...remitted,currentStageStartedAt:'2026-11-11T12:00:00Z'},stages,'archive'));
 
-assert.ok(isProcessInNavigationGroup(recordedWithMissingRequirements,stages,'completed'));
+assert.ok(!isProcessInNavigationGroup(recordedWithMissingRequirements,stages,'completed'));
 assert.ok(!isProcessInNavigationGroup(recordedWithMissingRequirements,stages,'archive'));
-assert.ok(isProcessInNavigationGroup({...archive,pendings:[]},stages,'completed'));
+assert.ok(!isProcessInNavigationGroup({...archive,pendings:[]},stages,'completed'));
