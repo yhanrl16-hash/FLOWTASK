@@ -1,6 +1,6 @@
 import {missingUnilateralFinancialRequirements,isFormalFinalStage} from './utils/unilateralFinancialFinalization';
 import {ARCHIVE_NAVIGATION_TABS,getArchiveNavigationBuckets,type ArchiveNavigationTab} from './utils/archiveNavigation';
-import {afterApproval,ensurePostApprovalPendings,assertArchiveRequirements,explicitlyInArchive,missingArchiveRequirements,needsStageRecall} from './utils/postApprovalRequirements';
+import {afterApproval,ensurePostApprovalPendings,assertArchiveRequirements,explicitlyInArchive,missingArchiveRequirements,needsStageRecall,isArchiveStage,isPaymentCompletionStage,paymentSchedulingRequirements} from './utils/postApprovalRequirements';
 import {useWallpaperSource} from './hooks/useWallpaperSource';
 import {approvalTimeComments} from './utils/approvalTimeComment';
 import {ProcessAssistant,type AssistantBatchProgress} from './components/ProcessAssistant';
@@ -1199,8 +1199,8 @@ export function App() {
       // O reenvio de uma edição anterior ocorreu no início do fluxo; aqui
       // confirmamos somente a movimentação baseada na última versão recebida.
       let stageException:{actor:typeof currentUser;reason:string}|undefined;
-      const missing=isFormalFinalStage(newStage)?missingUnilateralFinancialRequirements(updatedTask):[];
-      if(currentUser.role==='Administrador'&&missing.length&&!explicitlyInArchive(updatedTask,stages)){
+      const missing=isFormalFinalStage(newStage)||isPaymentCompletionStage(newStage)?[...missingUnilateralFinancialRequirements(updatedTask),...paymentSchedulingRequirements(updatedTask).filter(r=>!r.done).map(r=>r.label)]:[];
+      if(currentUser.role==='Administrador'&&missing.length&&!isArchiveStage(newStage)){
         const justification=window.prompt('Avanço administrativo com pendências mantidas:\n'+missing.join('\n')+'\nInforme a justificativa obrigatória:');
         if(!justification?.trim())throw Error('Movimentação cancelada: informe a justificativa administrativa.');
         stageException={actor:currentUser,reason:justification.trim()};

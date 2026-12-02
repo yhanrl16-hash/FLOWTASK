@@ -1,4 +1,4 @@
-import {effectiveInspectionPendings} from './reviewPendings';
+import {pendingsWithSavedReview} from './reviewPendings';
 import type {ProcessTask,Stage} from '../types';
 import {dashboardSlaBucket,inspectionState,isStalled,completionDuration,hasRepeatedStage} from './dashboardMetrics';
 import {isOpenPriorityProcess,resolveProcessPriority,resolveAutomaticProcessPriority} from './processPriority';
@@ -17,7 +17,7 @@ const levelRank:Record<RiskLevel,number>={critical:3,high:2,moderate:1};
 const priorityRank={urgente:4,alta:3,normal:2,baixa:1};
 const validStamp=(v:unknown)=>typeof v==='string'&&v.trim()?Date.parse(v):NaN;
 const uniqueTasks=(tasks:readonly ProcessTask[])=>[...new Map(tasks.filter(t=>t.id).map(t=>[t.id,t])).values()];
-const activePending=(task:ProcessTask,stages:Stage[])=>effectiveInspectionPendings(task,task.pendings||[],stages).filter(p=>p.status==='pendente'||p.status==='em_andamento');
+const activePending=(task:ProcessTask,stages:Stage[])=>pendingsWithSavedReview(task,stages).filter(p=>p.status==='pendente'||p.status==='em_andamento');
 const median=(items:number[])=>{const v=[...items].sort((a,b)=>a-b);const m=Math.floor(v.length/2);return v.length%2?v[m]:(v[m-1]+v[m])/2;};
 export function buildFlowIntelligence(tasks:readonly ProcessTask[],stages:Stage[],now:Date,stalledHours=48,clockReady=true){
  const all=uniqueTasks(tasks),active=all.filter(t=>isOpenPriorityProcess(t,stages));

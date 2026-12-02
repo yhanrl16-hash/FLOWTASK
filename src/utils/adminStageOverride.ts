@@ -2,12 +2,12 @@ import type {ProcessTask,Stage} from '../types';
 import type {AccountProfile} from '../services/accessPolicy';
 import {authorizeProcessAction} from '../services/accessPolicy';
 import {missingUnilateralFinancialRequirements,isFormalFinalStage} from './unilateralFinancialFinalization';
-import {assertArchiveRequirements} from './postApprovalRequirements';
+import {assertArchiveRequirements,isArchiveStage,isPaymentCompletionStage,paymentSchedulingRequirements} from './postApprovalRequirements';
 
 export function validateStageWithAdministrativeException(task:ProcessTask,destination:Stage,actor:AccountProfile|null|undefined,reason:string):string[]{
- if(destination.sidebarGroup==='archive'||destination.sidebarGroups?.includes('archive')){assertArchiveRequirements(task);return [];}
- if(!isFormalFinalStage(destination))return [];
- const missing=missingUnilateralFinancialRequirements(task);
+ if(isArchiveStage(destination)){assertArchiveRequirements(task);return [];}
+ if(!isFormalFinalStage(destination)&&!isPaymentCompletionStage(destination))return [];
+ const missing=[...missingUnilateralFinancialRequirements(task),...paymentSchedulingRequirements(task).filter(r=>!r.done).map(r=>r.label)];
  if(!missing.length)return [];
  if(actor?.role!=='Administrador'||!authorizeProcessAction(actor,'approve'))throw Error('Finalização bloqueada: '+missing.join('; '));
  if(!reason.trim())throw Error('Informe uma justificativa administrativa para avançar com pendências.');
