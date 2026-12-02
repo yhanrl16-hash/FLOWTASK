@@ -45,3 +45,9 @@ assert.equal(recalled.timers.filter(t=>t.status==='em_andamento').length,1);
 assert.equal(getUnifiedArchiveProcesses([recalled],financialStages).length,0);
 assert.equal(needsStageRecall(recalled,financialStages),false);
 assert.equal(regularizePostApproval(recalled,financialStages,actor,at).comments.length,1);
+
+const physicalReady=ensurePostApprovalPendings({...done,archiveMedium:'fisico',customFields:{},comments:[]},at);
+assert.equal(missingArchiveRequirements(physicalReady).length,0);
+assert.doesNotThrow(()=>assertArchiveRequirements(physicalReady));
+assert.equal(missingArchiveRequirements({...physicalReady,archiveMedium:'digital'}).length,1);
+assert.equal(missingArchiveRequirements({...pending,archiveMedium:'fisico'}).length,2);
