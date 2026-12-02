@@ -1,11 +1,16 @@
 import {classifyHistoryPaths,HISTORY_UNKNOWN_AREA} from './githubHistoryAreas';
 
+export type EditorProtocol={
+ id:string;request:string;scope:string;expected:string;
+ changes:{action:'adicionado'|'alterado'|'removido'|'desfeito'|'restaurado'|'nao_executado';before:string;after:string;reason:string;previousPr:number|null}[];
+ validation:'aprovada'|'falhou'|'parcial'|'nao_executada';notes:string;
+};
 export type HistoryPullRequest={
  number:number;title:string;state:'open'|'closed'|'merged'|'unknown';draft:boolean;
  createdAt:string|null;updatedAt:string|null;closedAt:string|null;mergedAt:string|null;
  author:string;base:string;head:string;headSha:string;mergeCommitSha:string;
  commits:number|null;files:number|null;additions:number|null;deletions:number|null;
- url:string;changedPaths?:string[];pathsTruncated?:boolean;scopeSource?:string;
+ url:string;changedPaths?:string[];pathsTruncated?:boolean;scopeSource?:string;editorProtocol?:EditorProtocol|null;
 };
 export type HistoryCommit={
  sha:string;subject:string;author:string;committer:string;authoredAt:string|null;committedAt:string|null;
@@ -137,6 +142,20 @@ export function buildTechnicalHistoryEditorReport(
    'Fonte para conferir diff, comentários e revisões: https://github.com/'+HISTORY_REPOSITORY+'/pull/'+pr.number,
    'Resultado dos testes e da implantação deste PR: [NÃO INCLUÍDO NO CATÁLOGO; VERIFICAR CI / DEPLOY]',
   );
+ }
+ lines.push('','========== PROTOCOLOS 0 E 1 — RASTREABILIDADE POR SOLICITAÇÃO ==========',
+  'Declarações do editor; não equivalem a verificação de diff, CI ou deploy.',
+  'PRs com registro: '+pullRequests.filter(pr=>pr.editorProtocol).length,
+  'PRs sem registro válido: '+pullRequests.filter(pr=>!pr.editorProtocol).length);
+ for(const pr of pullRequests){
+  const record=pr.editorProtocol;
+  lines.push('','PR #'+pr.number+' | '+pr.state+' | Editor: '+orNA(pr.author)+' | Criação: '+date(pr.createdAt));
+  if(!record){lines.push('SEM REGISTRO VÁLIDO DOS PROTOCOLOS 0 E 1');continue;}
+  lines.push('Protocolo 0 — '+record.id,'Solicitação: '+record.request,'Escopo: '+record.scope,'Esperado: '+record.expected,
+   'Protocolo 1 — eventos informados em ordem');
+  if(!record.changes.length)lines.push('Nenhuma alteração declarada até a coleta.');
+  for(const event of record.changes)lines.push('  '+event.action.toUpperCase()+' | Antes: '+event.before+' | Depois: '+event.after+' | Motivo: '+event.reason+' | PR anterior: '+orNA(event.previousPr));
+  lines.push('Validação declarada: '+record.validation,'Observações: '+orNA(record.notes),'Fonte: https://github.com/'+HISTORY_REPOSITORY+'/pull/'+pr.number);
  }
  lines.push('','========== 3. LOGS DE COMMITS / GIT ===========');
  if(!commits.length)lines.push('[NENHUM COMMIT NO ESCOPO]');

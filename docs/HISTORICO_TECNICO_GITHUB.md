@@ -101,3 +101,7 @@ Os "logs" incluídos são **logs de alterações do Git (commits/PRs)**. O catá
 Para investigar um processo específico, complementar com **Processo → Logs técnicos para editor → Baixar log da aba atual / todas as abas**, respeitando privacidade. Esse arquivo é distinto do histórico do repositório.
 
 Fontes e testes: `src/components/GitHistoryView.tsx`, `src/utils/githubHistoryEditorReport.ts`, `tests/githubHistoryEditorReport.test.ts`. O catálogo depende do workflow existente de publicação do Firestore, que pode apresentar atraso ou indisponibilidade. Nenhum arquivo é gerado se o catálogo não tiver sido carregado.
+
+## Protocolos 0 e 1
+
+O painel e as exportações passam a incluir o registro explícito e sanitizado de cada solicitação, quando declarado no formato de [Protocolos 0 e 1](PROTOCOLOS_0_1.md). Somente o bloco validado é coletado; o corpo completo do PR e diffs continuam excluídos. Ausências permanecem identificadas, e o registro não demonstra validação funcional, CI ou implantação. O catálogo é uma fotografia das declarações atuais, não um diário imutável.

@@ -5,6 +5,10 @@
 >
 > **Limite importante:** este documento é uma instrução de projeto, **não** é criptografia, firewall, mecanismo de proteção contra cópia ou garantia de que uma ferramenta o lerá automaticamente. Regras de sistema, orientações do usuário e controles de segurança efetivos têm precedência.
 
+### Protocolos 0 e 1 — registro por solicitação (obrigatórios)
+
+Antes de editar, siga o [Protocolo 0](docs/PROTOCOLOS_0_1.md): crie ID único da solicitação, registre pedido sanitizado, escopo e resultado esperado. Depois de editar, siga o Protocolo 1: declare em cada PR, no bloco estruturado documentado, todos os eventos realizados e desfeitos, antes/depois, motivo, PR anterior e validação efetiva. Preserve registros antigos; nova solicitação de desfazimento exige novo ID e referência anterior. Não omita mudanças intermediárias que desapareceram do diff. Não copie dados de clientes, segredos ou logs brutos. A aba Histórico de alterações e as exportações leem o bloco validado através do catálogo privado existente; ausência de declaração não comprova ausência de alteração.
+
 ### 1. Identifique o projeto antes de editar
 
 - Repositório de referência: `yhanlopes23-arch/FLOWTASK` (FLOWTASK original). Não confunda com outras versões, protótipos ou repositórios.

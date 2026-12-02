@@ -9,6 +9,7 @@ import {execFileSync} from 'node:child_process';
 import {readFileSync,writeFileSync,existsSync,mkdirSync} from 'node:fs';
 import {resolve,dirname} from 'node:path';
 import {fileURLToPath} from 'node:url';
+import {parseEditorProtocol,validateEditorProtocol} from './editor-protocol.mjs';
 
 export const REPOSITORY='yhanrl16-hash/FLOWTASK';
 const OUTPUT='.history-build/flowtask-history.json';
@@ -66,6 +67,7 @@ export function normalizePr(p){
   files:Number.isSafeInteger(p.changed_files)?p.changed_files:Number.isSafeInteger(p.files)?p.files:null,
   additions:Number.isSafeInteger(p.additions)?p.additions:null,
   deletions:Number.isSafeInteger(p.deletions)?p.deletions:null,
+  editorProtocol:typeof p.body==='string'?parseEditorProtocol(p.body):validateEditorProtocol(p.editorProtocol),
   url:'https://github.com/'+REPOSITORY+'/pull/'+number
  };
 }
