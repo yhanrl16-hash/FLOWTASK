@@ -3,7 +3,7 @@ import {folderProtocolUrl,normalizeWindowsFolderPath} from '../utils/windowsFold
 import type {ProcessTask} from '../types';
 import {useAccess} from './AccessGate';
 import {canEditProcess} from '../services/accessPolicy';
-import {PROCESS_FOLDER_PATH_KEY as PATH_KEY,PROCESS_FOLDER_PATH_COMMENT_PREFIX as COMMENT_PREFIX,savedProcessFolderPath,synchronizeFolderPathPending} from '../utils/processFolderPathPending';
+import {PROCESS_FOLDER_PATH_KEY as PATH_KEY,PROCESS_FOLDER_PATH_COMMENT_PREFIX as COMMENT_PREFIX,savedProcessFolderPath,synchronizeFolderPathPending,requiresProcessFolderPath} from '../utils/processFolderPathPending';
 
 
 export function ProcessFolderPathEditor({task,onUpdateTask}:{task:ProcessTask;onUpdateTask:(task:ProcessTask)=>boolean|void}){
@@ -60,7 +60,7 @@ export function ProcessFolderPathEditor({task,onUpdateTask}:{task:ProcessTask;on
   finally{setBusy(false);}
  };
  return <section aria-label="Caminho da pasta do processo" className="rounded-lg border border-cyan-200 bg-cyan-50/60 p-3">
-  <label className="block text-xs font-bold text-slate-800" htmlFor="process-folder-path">Caminho da pasta / diretório do processo</label>
+  <label className="block text-xs font-bold text-slate-800" htmlFor="process-folder-path">Caminho da pasta / diretório do processo {!requiresProcessFolderPath(task)&&'(opcional — arquivo físico)'}</label>
   <div className="mt-1 flex flex-wrap gap-2">
    <input id="process-folder-path" type="text" maxLength={1000} value={path} disabled={!canEditProcess(profile)||busy} onChange={e=>setPath(e.target.value)} onKeyDown={e=>{if(e.key==='Enter'){e.preventDefault();save();}}} placeholder="Ex.: \\\\servidor\\Processos\\2026\\Distratos\\..." className="min-w-0 flex-1 rounded-md border border-slate-300 bg-white px-3 py-2 text-sm disabled:bg-slate-100"/>
    <button type="button" disabled={!canEditProcess(profile)||busy} onClick={save} className="rounded-md bg-cyan-700 px-4 py-2 text-xs font-bold text-white disabled:opacity-50">{busy?'Salvando...':'Salvar caminho'}</button>
