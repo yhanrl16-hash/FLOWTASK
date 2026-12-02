@@ -17,7 +17,7 @@ export const loginWithIdentifier=(identifier:string,password:string)=>
  identifier.includes('@')?loginPassword(identifier,password):loginUsername(identifier,password);
 export type UsernameCredentials={username:string;temporaryPassword:string};
 export type UsernameAccountInput={
- username:string;name:string;role:AccountProfile['role'];departmentId:string;
+ username:string;name:string;role:AccountProfile['role'];departmentId:string;jobTitle?:string;
  processPermissions:AccountProfile['processPermissions'];
 };
 export async function createUsernameAccount(data:UsernameAccountInput):Promise<UsernameCredentials>{
@@ -67,15 +67,15 @@ export async function claimAccount(){
   }
   if(!data.active)throw Error('Seu convite está desativado. Solicite a reativação ao administrador.');
   if(data.claimedUid&&data.claimedUid!==user.uid)throw Error('Este convite já foi vinculado a outra identidade. O administrador deve revisar o vínculo da conta.');
-  tx.set(ref,{id:user.uid,name:data.name,email,role:data.role,canEditProcesses:data.canEditProcesses===true,processPermissions:data.processPermissions||[],department:data.department,departmentId:data.departmentId,active:true,avatar:'',createdAt:now,updatedAt:now});
+  tx.set(ref,{id:user.uid,name:data.name,email,role:data.role,canEditProcesses:data.canEditProcesses===true,processPermissions:data.processPermissions||[],department:data.department,departmentId:data.departmentId,jobTitle:data.jobTitle||'',active:true,avatar:'',createdAt:now,updatedAt:now});
   tx.update(inviteRef,{claimedUid:user.uid});
  });
 }
 export type AccessRequest={uid:string;email:string;name:string;status:'pending'|'approved'|'rejected';createdAt:string;updatedAt:string};
 export const watchAccessRequests=(next:(items:AccessRequest[])=>void,error:(e:Error)=>void)=>onSnapshot(collection(accessDb,'flowtaskAccessRequests'),snapshot=>next(snapshot.docs.map(d=>d.data() as AccessRequest)),error);
-export async function approveAccessRequest(request:AccessRequest,role:AccountProfile['role'],department:Department,permissions:AccountProfile['processPermissions']=[]){
+export async function approveAccessRequest(request:AccessRequest,role:AccountProfile['role'],department:Department,permissions:AccountProfile['processPermissions']=[],jobTitle=''){
  if(request.status!=='pending')throw Error('Solicitação não está pendente.');
- await authorizeAccount({name:request.name,email:request.email,role,department:department.name,active:true,canEditProcesses:permissions.includes('edit'),processPermissions:permissions},[department]);
+ await authorizeAccount({name:request.name,email:request.email,role,department:department.name,jobTitle,active:true,canEditProcesses:permissions.includes('edit'),processPermissions:permissions},[department]);
  await updateDoc(doc(accessDb,'flowtaskAccessRequests',request.uid),{status:'approved',updatedAt:new Date().toISOString()});
 }
 export const rejectAccessRequest=(request:AccessRequest)=>updateDoc(doc(accessDb,'flowtaskAccessRequests',request.uid),{status:'rejected',updatedAt:new Date().toISOString()});
@@ -85,11 +85,18 @@ export const watchDirectory=(admin:boolean,department:string,next:(users:Account
 export const watchInvitations=(next:(items:AccessInvitation[])=>void,error:(e:Error)=>void)=>onSnapshot(collection(accessDb,'flowtaskInvitations'),s=>next(s.docs.map(d=>d.data() as AccessInvitation)),error);
 export async function authorizeAccount(data:Omit<AccessInvitation,'claimedUid'|'updatedAt'|'departmentId'>,departments:Department[]){
  validateAccount(data,departments);const email=normalizeEmail(data.email);
- await runTransaction(accessDb,async tx=>{const ref=doc(accessDb,'flowtaskInvitations',email);const existing=await tx.get(ref);if(existing.exists())throw Error('Este e-mail já foi cadastrado. Edite o cadastro existente.');tx.set(ref,{...data,departmentId:departments.find(d=>d.name===data.department&&d.active)!.id,name:data.name.trim(),email,claimedUid:null,updatedAt:new Date().toISOString()});});
+ await runTransaction(accessDb,async tx=>{const ref=doc(accessDb,'flowtaskInvitations',email);const existing=await tx.get(ref);if(existing.exists())throw Error('Este e-mail já foi cadastrado. Edite o cadastro existente.');tx.set(ref,{...data,departmentId:departments.find(d=>d.name===data.department&&d.active)!.id,name:data.name.trim(),jobTitle:(data.jobTitle||'').trim(),email,claimedUid:null,updatedAt:new Date().toISOString()});});
 }
-export async function updateAccount(profile:AccountProfile,changes:Partial<Pick<AccountProfile,'name'|'role'|'department'|'active'|'canEditProcesses'|'processPermissions'>>,departments:Department[]){
- const next={...profile,...changes};validateAccount(next,departments);const departmentId=departments.find(d=>d.name===next.department&&d.active)!.id;
- await runTransaction(accessDb,async tx=>{const inviteRef=doc(accessDb,'flowtaskInvitations',profile.email);const invite=await tx.get(inviteRef);tx.update(doc(accessDb,'flowtaskAccounts',profile.id),{...changes,departmentId,updatedAt:new Date().toISOString()});if(invite.exists())tx.update(inviteRef,{name:next.name,role:next.role,canEditProcesses:next.canEditProcesses===true,processPermissions:next.processPermissions||[],department:next.department,departmentId,active:next.active,updatedAt:new Date().toISOString()});});
+export async function updateAccount(profile:AccountProfile,changes:Partial<Pick<AccountProfile,'name'|'role'|'department'|'jobTitle'|'active'|'canEditProcesses'|'processPermissions'>>,departments:Department[]){
+ const next={...profile,...changes};validateAccount(next,departments);
+ if(changes.jobTitle!==undefined)changes={...changes,jobTitle:changes.jobTitle.trim()};
+const departmentId=departments.find(d=>d.name===next.department&&d.active)!.id;
+ await runTransaction(accessDb,async tx=>{const inviteRef=doc(accessDb,'flowtaskInvitations',profile.email);const invite=await tx.get(inviteRef);tx.update(doc(accessDb,'flowtaskAccounts',profile.id),{...changes,departmentId,updatedAt:new Date().toISOString()});if(invite.exists())tx.update(inviteRef,{name:next.name,role:next.role,canEditProcesses:next.canEditProcesses===true,processPermissions:next.processPermissions||[],department:next.department,jobTitle:(next.jobTitle||'').trim(),departmentId,active:next.active,updatedAt:new Date().toISOString()});});
+}
+/** O cargo do administrador inicial é editável sem tocar no acesso protegido. */
+export async function updateAccountJobTitle(profile:AccountProfile,jobTitle:string){
+ if(typeof jobTitle!=='string'||jobTitle.trim().length>120)throw Error('Informe um cargo com até 120 caracteres.');
+ await updateDoc(doc(accessDb,'flowtaskAccounts',profile.id),{jobTitle:jobTitle.trim(),updatedAt:new Date().toISOString()});
 }
 export const setInvitationActive=(email:string,active:boolean)=>updateDoc(doc(accessDb,'flowtaskInvitations',email),{active,updatedAt:new Date().toISOString()});
 export async function addDepartment(name:string){if(!name.trim())throw Error('Informe o departamento.');const id=crypto.randomUUID();await setDoc(doc(accessDb,'flowtaskDepartments',id),{id,name:name.trim(),active:true});}
