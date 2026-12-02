@@ -1,5 +1,3 @@
-import {BilateralRetentionFields} from './BilateralRetentionFields';
-import {CurrencyInput} from './CurrencyInput';
 import {WindowGlobe} from './holograms/WindowGlobe';
 import {addWorkingMs} from '../utils/slaWorkSchedule';
 import {CsvColumnMappingPreview} from './CsvColumnMappingPreview';
@@ -10,10 +8,6 @@ import {SearchableSelect} from './SearchableSelect';
 import {standardTaskName} from '../utils/processIdentity';
 import {findDuplicateProcesses,findSimilarProcesses,formatDuplicateProcessMessage} from '../utils/processDuplicateGuard';
 import {normalizeSaleDate} from '../utils/revenueResponsibility';
-import {RetentionPercentageInput,formatRetentionPercentage} from './RetentionPercentageInput';
-import {AdditionalRetentionFields} from './AdditionalRetentionFields';
-import {totalRetentionPercent,retentionEquivalentPercent,validateFixedRetention,primaryForEquivalentRetention,validateMixedRetention,distratoRetentionBase,contractualRetentionAmount,validateBilateralRetention} from '../utils/retentionBreakdown';
-import type {RetentionEntry} from '../utils/retentionBreakdown';
 import {CompanyWorkFields} from './CompanyWorkFields';
 import {companyWorkMetadata,getCompanyWorks} from '../services/companyWorks';
 import {invalidNewCompanyWorkLink} from '../utils/companyWorkAudit';
@@ -21,19 +15,8 @@ import {formatCpfCnpj} from '../utils/cpfCnpj';
 import { CpfCnpjInput } from './CpfCnpjInput';
 import { loadClientBlockCatalog } from '../services/clientBlocks';
 import { nextProcessNumber } from '../utils/processNumber';
-import {FinancialSummary} from './FinancialSummary';
-import {refundCostAlert} from '../utils/refundCostAlert';
-import {legacyProvisionedPayment} from '../utils/paymentAllocations';
-import type {PaymentAllocations} from '../utils/paymentAllocations';
-import {buildFinancialSummary,FinancialSummarySource} from '../utils/financialSummary';
 import {ConfiguredDataLists,ConfiguredProcessFields} from './ConfiguredProcessFields';
-import {CATEGORIES,catalogListId,snapshotFieldLabels,allowedCostItems,isConfiguredLoteamento,resolveLoteamentoOption} from '../services/formCatalog';
-import { IptuPeriodFields, AdditionalRevenueFields } from './AdministrativeChargeFields';
-import {AdministrativeInstallmentFields} from './AdministrativeInstallmentFields';
-import {QuickSumInput} from './QuickSumInput';
-import type {AdministrativeInstallment} from '../utils/administrativeInstallmentValidation';
-import { optionalIptuPeriod, additionalRevenueTotal } from '../utils/administrativeCharges';
-import type { AdditionalRevenue, AnnualRevenue } from '../types';
+import {CATEGORIES,catalogListId,snapshotFieldLabels,isConfiguredLoteamento,resolveLoteamentoOption} from '../services/formCatalog';
 import { NewBadge } from './NewBadge';
 import React, { useEffect, useRef, useState } from 'react';
 import {lookupSyncedSale,getZohoSaleTarget,saleWorkKey,lookupWorkCode} from '../services/syncedSaleLookup';
@@ -62,17 +45,7 @@ import {
   Stage,
   User as UserType,
   ProcessCategory,
-  DistratoScreenData,
-  SettlementAgreementData,
-  AdministrativeCancellationData,
 } from '../types';
-import {
-  calculateDistratoTotals,
-  calculateInstallmentsSchedule,
-  validateInspectionPhotoDate,
-  formatBRL,
-} from '../utils/processCalculations';
-import { getGeneratedCommentsForTask } from '../utils/processCommentGenerator';
 import {resolveProcessPriority} from '../utils/processPriority';
 import { type CadastroVenda, getCadastroSourceConfig } from '../services/cadastroSheets';
 
