@@ -1596,7 +1596,7 @@ export const CancelamentoAdminTab: React.FC<CancelamentoAdminTabProps> = ({
       {/* ======================================================== */}
       {mode==='admin'&&task.category!=='Distrato Bilateral'&&(activeSubTab === 'vistoria_cartorio' || activeSubTab === 'todos') && (
         <div className="space-y-6">
-          {task.category !== 'Distrato Bilateral' && (<>
+          <>
           {/* ALERTA CRÍTICO: VALIDAÇÃO DA DATA DE VISTORIA */}
           {inspectionDeadlineApplies(task,stages)?(validation.isExpired ? (
             <div className="ft-vistoria-alert ft-vistoria-alert--expired p-4 rounded-xl border-2 border-red-500 bg-red-50 text-red-900 shadow-sm animate-pulse-once">
