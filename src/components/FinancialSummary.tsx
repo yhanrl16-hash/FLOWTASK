@@ -16,6 +16,7 @@ import type {PaymentAllocationKey,PaymentAllocationDetails,PaymentAllocations} f
 type Props = {
  source:FinancialSummarySource;
  paymentAllocations?:PaymentAllocations;
+ readOnlyPaymentKeys?:readonly PaymentAllocationKey[];
  onPaymentAllocationsChange?:(allocations:PaymentAllocations)=>void;
  /** Redireciona ao único formulário onde o valor foi informado ou calculado. */
  onNavigateToSource?:(tab:FinancialSourceTab,section?:AdminFinancialSection)=>void;
@@ -73,7 +74,7 @@ function PaymentCells({id,label,allocations,calculatedAmount,lockedAmount=false,
   </td>
  </>;
 }
-export function FinancialSummary({source,paymentAllocations,onPaymentAllocationsChange,onNavigateToSource}:Props){
+export function FinancialSummary({source,paymentAllocations,readOnlyPaymentKeys=[],onPaymentAllocationsChange,onNavigateToSource}:Props){
  const amountLink=(amount:number,label:string,tab:FinancialSourceTab,section?:AdminFinancialSection)=>
   onNavigateToSource
    ? <button type="button" onClick={()=>onNavigateToSource(tab,section)}
@@ -140,7 +141,7 @@ export function FinancialSummary({source,paymentAllocations,onPaymentAllocations
   {(onPaymentAllocationsChange||Object.values(allocations).some(record=>record.paymentDate||record.paymentProcessNumber))&&<div className="overflow-x-auto"><table aria-label="Referências de pagamento dos valores importados" className="w-full min-w-[520px] text-xs"><thead><tr className="bg-slate-100 text-left"><th className="p-2">Pagamento</th><th className="p-2">Valor (R$)</th><th className="p-2">Data prevista</th><th className="p-2">Processo de pagamento</th><th className="p-2">Agendamento</th></tr></thead><tbody>{[{id:'iptu' as const,label:'1ª parcela — IPTU',charge:summary.allocationRows[0]?.amount||0},{id:'costs' as const,label:'2ª parcela — Custas',charge:summary.allocationRows[1]?.amount||0},{id:'provisioned' as const,label:'Provisionado',charge:summary.provisioned}].filter(entry=>
   entry.id==='provisioned'||installmentBreakdown.rows.length>0||entry.charge>0||
   typeof allocations[entry.id]?.amount==='number'||Boolean(allocations[entry.id]?.paymentDate||allocations[entry.id]?.paymentProcessNumber)
- ).map(entry=><tr key={entry.id} className="border-b"><td className="p-2">{entry.label}</td><PaymentCells id={entry.id} label={entry.label} allocations={allocations} calculatedAmount={entry.id==='provisioned'&&imported.provisioned!==undefined?summary.provisioned:undefined} onChange={onPaymentAllocationsChange}/></tr>)}</tbody></table></div>}
+ ).map(entry=><tr key={entry.id} className="border-b"><td className="p-2">{entry.label}</td><PaymentCells id={entry.id} label={entry.label} allocations={allocations} calculatedAmount={entry.id==='provisioned'&&imported.provisioned!==undefined?summary.provisioned:undefined} onChange={readOnlyPaymentKeys.includes(entry.id)?undefined:onPaymentAllocationsChange}/></tr>)}</tbody></table></div>}
 
   {installmentTable}
  </section>;
@@ -200,7 +201,7 @@ export function FinancialSummary({source,paymentAllocations,onPaymentAllocations
      const label=item.number===1?'1ª parcela — IPTU':'2ª parcela — Custas';
      return <tr key={item.number} className="border-b border-slate-100">
       <td className="p-2 font-semibold">{item.number}ª parcela — {item.label}</td>
-      <PaymentCells id={id} label={label} allocations={allocations} calculatedAmount={item.amount} lockedAmount={Boolean(canonical)} onChange={onPaymentAllocationsChange}/>
+      <PaymentCells id={id} label={label} allocations={allocations} calculatedAmount={item.amount} lockedAmount={Boolean(canonical)} onChange={readOnlyPaymentKeys.includes(id)?undefined:onPaymentAllocationsChange}/>
       <td className="p-2 text-right whitespace-nowrap tabular-nums">{formatBRL(item.amount)}</td>
      </tr>;
     })}
@@ -227,7 +228,7 @@ export function FinancialSummary({source,paymentAllocations,onPaymentAllocations
      <td className="p-2 font-bold">Última parcela — PROVISIONADO do cliente
       {summary.finalDueDate&&<span className="mt-1 block text-[11px] font-normal">Vencimento: {summary.finalDueDate.split('-').reverse().join('/')}</span>}
      </td>
-     <PaymentCells id="provisioned" label="última parcela — Provisionado" allocations={allocations} calculatedAmount={summary.provisioned} lockedAmount={Boolean(canonical)} onChange={onPaymentAllocationsChange}/>
+     <PaymentCells id="provisioned" label="última parcela — Provisionado" allocations={allocations} calculatedAmount={summary.provisioned} lockedAmount={Boolean(canonical)} onChange={readOnlyPaymentKeys.includes('provisioned')?undefined:onPaymentAllocationsChange}/>
      <td className="p-2 text-right whitespace-nowrap text-xl font-extrabold">
       <output aria-label="Provisionado final">{amountLink(summary.provisioned,'Provisionado final','admin','comentario')}</output>
      </td>
@@ -236,6 +237,7 @@ export function FinancialSummary({source,paymentAllocations,onPaymentAllocations
   </table>
  </div>
  {installmentTable}
+ {onPaymentAllocationsChange&&readOnlyPaymentKeys.length>0&&<p className="text-xs font-semibold">Pagamentos liquidados ou divididos em múltiplos vínculos/parcelas: referências e datas são exibidas aqui; edite os registros individuais na aba Pagamento para preservar valores e comprovantes.</p>}
  {onPaymentAllocationsChange&&<p className="text-[11px] text-slate-600">Preencha a data, clique em Confirmar agendamento na parcela e depois salve o processo no botão principal. Alterações posteriores exigem nova confirmação. Agendar não confirma quitação nem altera o cálculo financeiro.</p>}
  {summary.accountingBalance<0&&<p role="status" className="text-xs text-slate-600">Provisionado limitado a R$ 0,00 porque os abatimentos superam a base disponível. A diferença permanece separada para conferência contábil.</p>}
  <p className="text-xs text-slate-600">{FINANCIAL_SUMMARY_RULES.find(r=>r.id==='provisioned')?.formula} Consulte a memória completa em Regras e Cálculos.</p>
