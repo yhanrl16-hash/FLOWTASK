@@ -351,6 +351,40 @@ service cloud.firestore {
     && request.resource.data.updatedBy==request.auth.uid;
    allow delete: if false;
   }
+  // Planejamento independente do catálogo operacional. Não concede permissões
+  // nem altera as regras que autorizam movimentações de processos.
+  function validFlowWorkspacePlan(plan) {
+   return plan is map && plan.keys().hasOnly(['processes','components'])
+    && plan.keys().hasAll(['processes','components'])
+    && plan.processes is map
+    && plan.processes.keys().hasOnly(['Distrato Unilateral','Distrato Bilateral','Acordo Jurídico'])
+    && plan.processes.keys().hasAll(['Distrato Unilateral','Distrato Bilateral','Acordo Jurídico'])
+    && plan.components is list && plan.components.size()<=100;
+  }
+  match /flowtaskSettings/flowDesignerWorkspace {
+   allow read: if admin();
+   allow create,update: if admin()
+    && request.resource.data.keys().hasOnly(['revision','plan','updatedBy','updatedAt'])
+    && request.resource.data.keys().hasAll(['revision','plan','updatedBy','updatedAt'])
+    && request.resource.data.revision is int
+    && request.resource.data.revision==(exists(/databases/$(database)/documents/flowtaskSettings/flowDesignerWorkspace)?resource.data.revision+1:1)
+    && validFlowWorkspacePlan(request.resource.data.plan)
+    && request.resource.data.updatedBy==request.auth.uid && request.resource.data.updatedAt==request.time;
+   allow delete: if false;
+   match /versions/{versionId} {
+    allow read: if admin();
+    allow create: if admin()
+     && request.resource.data.keys().hasOnly(['revision','previous','plan','reason','actor','at'])
+     && request.resource.data.keys().hasAll(['revision','previous','plan','reason','actor','at'])
+     && request.resource.data.actor==request.auth.uid && request.resource.data.at==request.time
+     && request.resource.data.reason is string && request.resource.data.reason.size()>0 && request.resource.data.reason.size()<=500
+     && validFlowWorkspacePlan(request.resource.data.previous) && validFlowWorkspacePlan(request.resource.data.plan)
+     && request.resource.data.revision==getAfter(/databases/$(database)/documents/flowtaskSettings/flowDesignerWorkspace).data.revision
+     && request.resource.data.plan==getAfter(/databases/$(database)/documents/flowtaskSettings/flowDesignerWorkspace).data.plan
+     && (!exists(/databases/$(database)/documents/flowtaskSettings/flowDesignerWorkspace) || request.resource.data.previous==get(/databases/$(database)/documents/flowtaskSettings/flowDesignerWorkspace).data.plan);
+    allow update,delete: if false;
+   }
+  }
   // Histórico imutável de publicações do Flow Designer.
   match /flowtaskSettings/stages/versions/{versionId} {
    allow read: if admin();

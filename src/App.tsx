@@ -1777,7 +1777,7 @@ export function App() {
                   ['report_templates', 'Modelos de relatórios'],
                   ['accounts', 'Identity Manager'],
                   ['rules', 'Regras e cálculos'],
-                  ['stages', 'Etapas dos processos'],
+                  ['stages', 'Flow Designer'],
                   ['audit', 'Auditoria'],
                   ['imports', 'Importação de dados']
                 ] as const).filter(([tab]) => tab !== 'accounts' && tab !== 'stages' || currentUser.role === 'Administrador').map(([tab, label]) => (
@@ -1841,7 +1841,7 @@ export function App() {
               {effectiveSettingsTab === 'stages' && currentUser.role === 'Administrador' && (
                 <div className="rounded-xl border bg-white p-5 space-y-3">
                   <h2 className="text-lg font-semibold">Flow Designer — Gestão de Fluxos e Etapas</h2>
-                  <p className="text-sm text-slate-600">Organize o catálogo, simule a ordem e revise as alterações antes de publicar pelo Firestore.</p>
+                  <p className="text-sm text-slate-600">Biblioteca de etapas, painel dos três tipos de processo, configuração individual, matriz operacional, componentes reutilizáveis e laboratório.</p>
                   <p role="status" className="text-sm text-slate-600">{sharedStagesReady?(sharedStagesExists?'Etapas compartilhadas conectadas.':'Nenhum catálogo compartilhado. Publique as etapas já criadas neste dispositivo.'):'Conectando ao catálogo compartilhado...'}</p>
                    <button type="button" disabled={!sharedStagesReady||sharedStagesExists} onClick={handlePublishStages} className="mr-2 rounded-lg border border-indigo-600 px-4 py-2 text-sm font-semibold text-indigo-700 disabled:opacity-40">Publicar etapas deste dispositivo</button>
                    <button type="button" disabled={!sharedStagesReady} onClick={() => setShowStageManagerModal(true)}
@@ -2411,6 +2411,8 @@ export function App() {
         <StageManagerModal
           stages={stages}
           usedStageIds={tasks.map(task=>task.currentStageId)}
+          tasks={tasks}
+          processesReady={sharedReady&&sharedStagesReady&&sharedStagesExists&&!sharedError&&!sharedStagesError&&processSyncPending===0}
           currentUser={currentUser}
           onClose={() => setShowStageManagerModal(false)}
           onUpdateStages={handleUpdateStages}
