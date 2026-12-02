@@ -114,3 +114,7 @@ const canceled={...remitted,currentStageId:'stage-12'};
 assert.deepEqual(getUnifiedArchiveProcesses([noEvidence,financeOnly,recordedWithMissingRequirements,subsequentFinance,canceled],stages).map(t=>t.id),['remitted','subsequent-finance']);
 assert.ok(isProcessInNavigationGroup(noEvidence,stages,'completed'));
 assert.ok(!isProcessInNavigationGroup({...remitted,currentStageStartedAt:'2026-11-11T12:00:00Z'},stages,'archive'));
+
+assert.ok(isProcessInNavigationGroup(recordedWithMissingRequirements,stages,'completed'));
+assert.ok(!isProcessInNavigationGroup(recordedWithMissingRequirements,stages,'archive'));
+assert.ok(isProcessInNavigationGroup({...archive,pendings:[]},stages,'completed'));
