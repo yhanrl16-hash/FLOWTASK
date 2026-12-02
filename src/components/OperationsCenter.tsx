@@ -29,7 +29,8 @@ export function OperationsCenter(p:Props){
  const health=useMemo(()=>dataReady&&clockReady?operationsSlaHealth(scope,stages,now):null,[scope,stages,now,dataReady,clockReady]);
  const volume=useMemo(()=>dataReady?operationsStageVolume(scope,stages):[],[scope,stages,dataReady]);
  const trend=useMemo(()=>dataReady?operationsTrend(scope,now,period):[],[scope,now,period,dataReady]);
- const model=useMemo(()=>dataReady?buildFlowIntelligence(tasks,stages,now,48,clockReady):null,[tasks,stages,now,dataReady,clockReady]);
+ const minute=Math.floor(now.getTime()/60000)*60000;
+ const model=useMemo(()=>dataReady?buildFlowIntelligence(tasks,stages,new Date(minute),48,clockReady):null,[tasks,stages,minute,dataReady,clockReady]);
  const byId=new Map(scope.map(t=>[t.id,t]));
  const risks=(model?.risks||[]).filter(r=>byId.has(r.taskId)&&(r.level==='critical'||r.level==='high'));
  const riskRows=Array.from(new Set(risks.map(r=>r.taskId))).map(id=>({task:byId.get(id)!,risk:risks.find(r=>r.taskId===id)!}));
@@ -67,13 +68,14 @@ export function OperationsCenter(p:Props){
  <article data-dashboard-window="ops-analytics" className="ops-card"><Heading Icon={BarChart3} title="Analytics" subtitle="Mapa de calor e análises avançadas"/><div className="ops-analytics-preview"><p>Visualize concentrações de volume, risco e SLA por etapa, equipe e tipo de processo.</p><HeatPreview {...historyProps} ready={dataReady}/></div><button className="ops-primary" onClick={()=>navigate('analytics')}>Acessar mapa de calor e Analytics <ArrowRight size={16}/></button></article>
  </div></div>}
  {drill&&dataReady&&<section className="ops-card"><Heading Icon={Layers} title={drill.title} subtitle="Processos correspondentes ao indicador selecionado"><button className="ops-link" onClick={()=>setDrill(null)}>Fechar</button></Heading><div className="ops-drill">{drill.ids.map(id=>byId.get(id)).filter((t):t is ProcessTask=>Boolean(t)).map(t=><button key={t.id} className="ops-alert-row" onClick={()=>onOpenTask(t)}><span><strong>{t.processNumber} · {t.clientName||t.taskName}</strong><small>{stages.find(s=>s.id===t.currentStageId)?.name||'Etapa não localizada'}</small></span><ArrowRight size={16}/></button>)}{!drill.ids.length&&<p>Nenhum processo nesta seleção.</p>}</div></section>}
- {dataReady&&selected==='flow'&&<DashboardView {...legacy} section="flow"/>}
+ {dataReady&&selected==='flow'&&<section className="ops-card"><Heading Icon={Workflow} title="Esteira operacional" subtitle="Etapas reais do catálogo · processos em andamento"/>{volume.length?volume.map(({stage,count})=><button key={stage.id} className="ops-stage-row" onClick={()=>show(stage.name,active.filter(t=>t.currentStageId===stage.id))}><span>{stage.name}</span><span className="ops-bar"><i style={{width:count/Math.max(1,...volume.map(r=>r.count))*100+'%',background:stage.color||'#579bff'}}/></span><strong>{fmt(count)}</strong></button>):<p>Nenhum processo ativo.</p>}</section>}
+ {dataReady&&clockReady&&selected==='flow'&&<DashboardView {...legacy} section="flow"/>}
  {dataReady&&clockReady&&selected==='deadlines'&&<DashboardView {...legacy} section="deadlines"/>}
- {dataReady&&selected==='productivity'&&<DashboardView {...legacy} section="productivity"/>}
- {selected==='risk'&&p.renderIntelligence('risk',tasks)}
+ {dataReady&&clockReady&&selected==='productivity'&&<DashboardView {...legacy} section="productivity"/>}
+ {selected==='risk'&&<><p className="text-xs">Análise global de riscos, inclusive duplicidades entre categorias; os filtros da visão geral não restringem esta auditoria.</p>{p.renderIntelligence('risk',tasks)}</>}
  {selected==='analytics'&&<>{dataReady&&clockReady&&<DashboardView {...legacy} section="analytics"/>}{p.renderIntelligence('analytics',scope)}</>}
  {selected==='automation'&&p.renderIntelligence('rules',tasks)}
- {selected==='reports'&&p.reports}
+ {selected==='reports'&&<><p className="text-xs">Relatórios da base completa, com os próprios filtros.</p>{p.reports}</>}
  </section>;
 }
 function TrendChart({rows}:{rows:ReturnType<typeof operationsTrend>}){
@@ -83,5 +85,5 @@ function TrendChart({rows}:{rows:ReturnType<typeof operationsTrend>}){
 function HeatPreview({tasks,now,ready}:{tasks:ProcessTask[];stages:Stage[];now:Date;ready:boolean}){
  if(!ready)return <small>Sem dados confirmados</small>;
  const days=Array.from({length:35},(_,i)=>{const d=new Date(now.getFullYear(),now.getMonth(),now.getDate()-34+i);return {d,count:tasks.reduce((a,t)=>a+(t.history||[]).filter(h=>{const v=new Date(h.timestamp);return v.toDateString()===d.toDateString()&&v<=now;}).length,0)};});
- const max=Math.max(1,...days.map(d=>d.count));return <div className="ops-heat-preview" aria-label="Movimentações dos últimos 35 dias">{days.map(({d,count})=><span key={d.toISOString()} title={d.toLocaleDateString('pt-BR')+': '+count+' movimentações'} style={{background:count?'#34d399':'currentColor',opacity:count?.2+.8*count/max:.12}}/>)}</div>;
+ const max=Math.max(1,...days.map(d=>d.count));return <div className="ops-heat-preview" aria-label="Movimentações dos últimos 35 dias">{days.map(({d,count})=><span key={d.toISOString()} title={d.toLocaleDateString('pt-BR')+': '+count+' movimentações'} style={{background:count?'#34d399':'currentColor',opacity:count ? .2+.8*count/max : .12}}/>)}</div>;
 }
