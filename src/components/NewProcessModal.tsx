@@ -147,7 +147,6 @@ export const NewProcessModal: React.FC<NewProcessModalProps> = ({
   const [formError, setFormError] = useState<string | null>(null);
   const [saving,setSaving] = useState(false);
   const [saleNumber, setSaleNumber] = useSessionDraftState(currentUser.id,draftScope,'saleNumber','');
-  const [paymentAllocations, setPaymentAllocations] = useSessionDraftState<PaymentAllocations>(currentUser.id,draftScope,'paymentAllocations',{});
   const [lookupWork, setLookupWork] = useSessionDraftState(currentUser.id,draftScope,'lookupWork','');
   const [registry, setRegistry] = useState<CadastroVenda | null>(null);
   const [lookupLoading, setLookupLoading] = useState(false);
@@ -158,10 +157,6 @@ export const NewProcessModal: React.FC<NewProcessModalProps> = ({
 
   // 3 Categorias Obrigatórias
   const [category, setCategory] = useSessionDraftState<ProcessCategory>(currentUser.id,draftScope,'category','Distrato Bilateral');
-
-  // Checklist próprio do distrato bilateral, independente dos dados cadastrais.
-  const [bilateralChecklist,setBilateralChecklist]=useSessionDraftState<Record<string,boolean|string>>(currentUser.id,draftScope,'bilateralChecklist',{});
-  const bilateralSet=(key:string,value:boolean|string)=>setBilateralChecklist(previous=>({...previous,[key]:value}));
 
   // Dados Cadastrais (Preenchimento Opcional)
   const [clientName, setClientName] = useSessionDraftState(currentUser.id,draftScope,'clientName','');
@@ -182,141 +177,10 @@ export const NewProcessModal: React.FC<NewProcessModalProps> = ({
   const [currentStageId, setCurrentStageId] = useSessionDraftState(currentUser.id,draftScope,'currentStageId',stages[0]?.id || 'stage-1');
   const [description, setDescription] = useSessionDraftState(currentUser.id,draftScope,'description','');
   const [notes, setNotes] = useSessionDraftState(currentUser.id,draftScope,'notes','');
-  const [attachmentName, setAttachmentName] = useSessionDraftState(currentUser.id,draftScope,'attachmentName','');
 
-  // ==========================================
-  // ESTADOS DA TELA DE DISTRATO (Comum a todos)
-  // ==========================================
-  const [principal, setPrincipal] = useSessionDraftState<number>(currentUser.id,draftScope,'principal',0);
-  const [interest, setInterest] = useSessionDraftState<number>(currentUser.id,draftScope,'interest',0);
-  const [correction, setCorrection] = useSessionDraftState<number>(currentUser.id,draftScope,'correction',0);
-  const [addition, setAddition] = useSessionDraftState<number>(currentUser.id,draftScope,'addition',0);
-  const [discount, setDiscount] = useSessionDraftState<number>(currentUser.id,draftScope,'discount',0);
-  const [cession, setCession] = useSessionDraftState<number>(currentUser.id,draftScope,'cession',0);
-  const [retentionPct, setRetentionPct] = useSessionDraftState<number>(currentUser.id,draftScope,'retentionPct',0);
-  const [retentionEntries,setRetentionEntries] = useSessionDraftState<RetentionEntry[]>(currentUser.id,draftScope,'retentionEntries',[]);
-  const [retentionMode,setRetentionMode]=useSessionDraftState<'percentage'|'fixed'>(currentUser.id,draftScope,'retentionMode','percentage');
-  const [fixedRetention,setFixedRetention]=useSessionDraftState<number>(currentUser.id,draftScope,'fixedRetention',0);
-  const [retentionModeError,setRetentionModeError]=useState('');
-  const fixedMode=retentionMode==='fixed';
-  const [contractAmount,setContractAmount]=useSessionDraftState<number>(currentUser.id,draftScope,'bilateralContractAmount',0);
-  const [fruitionAmount,setFruitionAmount]=useSessionDraftState<number>(currentUser.id,draftScope,'bilateralFruitionAmount',0);
-  const bilateral=category==='Distrato Bilateral';
-  const [bilateralBase,setBilateralBase]=useSessionDraftState<'contract'|'paid'>(currentUser.id,draftScope,'bilateralRetentionBase','contract');
-  const bilateralFields=bilateral?{bilateralRetention:{contractAmount,fruitionAmount,base:bilateralBase}}:{};
-  const [distratoNotes, setDistratoNotes] = useSessionDraftState<string>(currentUser.id,draftScope,'distratoNotes','');
-
-  const distratoTotals = calculateDistratoTotals({
-    paidPrincipalAmount: principal,
-    contractInterestAmount: interest,
-    monetaryCorrectionAmount: correction,
-    additionAmount: addition,
-    discountAmount: discount,
-    assignmentOfRightsAmount: cession,
-    retentionPercentage: retentionPct,
-    retentionEntries,retentionMode,fixedRetentionAmount:fixedRetention,...bilateralFields,
-  });
-  const retentionBase=distratoRetentionBase(bilateralFields,distratoTotals.totalPaidAmount);
-  const contractualAmount=contractualRetentionAmount(bilateralFields,distratoTotals.calculatedRetentionAmount);
-  const equivalentPct=retentionEquivalentPercent(retentionBase,contractualAmount);
-  const retentionTotalPct=fixedMode||retentionEntries.some(e=>e.mode==='fixed')?(equivalentPct??0):totalRetentionPercent(retentionPct,retentionEntries);
-  const persistedRetention={retentionPercentage:fixedMode?(equivalentPct??0):retentionPct,retentionEntries,retentionMode,fixedRetentionAmount:contractualAmount,...bilateralFields};
-  const switchRetentionMode=(mode:'percentage'|'fixed')=>{
-    if(mode===retentionMode)return;
-    if(mode==='fixed')setFixedRetention(contractualAmount);
-    else {
-      const primary=primaryForEquivalentRetention(retentionBase,fixedRetention,retentionEntries);
-      if(primary===null||validateFixedRetention(retentionBase,fixedRetention)){setRetentionModeError('Ajuste o valor fixo ou a base para converter sem duplicar retenções adicionais.');return;}
-      setRetentionPct(primary);
-    }
-    setRetentionModeError('');setRetentionMode(mode);
-  };
-
-  // ==========================================
-  // ESTADOS DO ACORDO JURÍDICO
-  // ==========================================
-  const [agreementAmount, setAgreementAmount] = useSessionDraftState<number>(currentUser.id,draftScope,'agreementAmount',0);
-  const [iptuWithheldAmount, setIptuWithheldAmount] = useSessionDraftState<number>(currentUser.id,draftScope,'iptuWithheldAmount',0);
-  const [iptuPeriod, setIptuPeriod] = useSessionDraftState<string>(currentUser.id,draftScope,'iptuPeriod','');
-  const [hasConstruction, setHasConstruction] = useSessionDraftState<boolean>(currentUser.id,draftScope,'hasConstruction',false);
-  const [hasIptuPayment, setHasIptuPayment] = useSessionDraftState<boolean>(currentUser.id,draftScope,'hasIptuPayment',false);
-  const [iptuPaymentAmount, setIptuPaymentAmount] = useSessionDraftState<number>(currentUser.id,draftScope,'iptuPaymentAmount',0);
-  const [iptuPaymentPeriod, setIptuPaymentPeriod] = useSessionDraftState<string>(currentUser.id,draftScope,'iptuPaymentPeriod','');
-  const [terminationReason, setTerminationReason] = useSessionDraftState<string>(currentUser.id,draftScope,'terminationReason',
-    ''
-  );
-  const [installmentsCount, setInstallmentsCount] = useSessionDraftState<number>(currentUser.id,draftScope,'installmentsCount',0);
-  const [firstDueDate, setFirstDueDate] = useSessionDraftState<string>(currentUser.id,draftScope,'firstDueDate',
-    ''
-  );
-
-  // Advogado
-  const [hasLawyerFees, setHasLawyerFees] = useSessionDraftState<boolean>(currentUser.id,draftScope,'hasLawyerFees',false);
-  const [lawyerFeesAmount, setLawyerFeesAmount] = useSessionDraftState<number>(currentUser.id,draftScope,'lawyerFeesAmount',0);
-  const [lawyerInstallmentsCount, setLawyerInstallmentsCount] = useSessionDraftState<number>(currentUser.id,draftScope,'lawyerInstallmentsCount',0);
-  const [lawyerFirstDueDate, setLawyerFirstDueDate] = useSessionDraftState<string>(currentUser.id,draftScope,'lawyerFirstDueDate',
-    ''
-  );
-
-  // Aditivo e Indenização
-  const [hasAddendum, setHasAddendum] = useSessionDraftState<boolean>(currentUser.id,draftScope,'hasAddendum',false);
-  const [addendumNumber, setAddendumNumber] = useSessionDraftState<string>(currentUser.id,draftScope,'addendumNumber','');
-  const [addendumDate, setAddendumDate] = useSessionDraftState<string>(currentUser.id,draftScope,'addendumDate','');
-  const [addendumNotes, setAddendumNotes] = useSessionDraftState<string>(currentUser.id,draftScope,'addendumNotes','');
-
-  const [hasCompensation, setHasCompensation] = useSessionDraftState<boolean>(currentUser.id,draftScope,'hasCompensation',false);
-  const [compensationAmount, setCompensationAmount] = useSessionDraftState<number>(currentUser.id,draftScope,'compensationAmount',0);
-  const [compensationNotes, setCompensationNotes] = useSessionDraftState<string>(currentUser.id,draftScope,'compensationNotes','');
-
-  // Cálculos do Acordo
-  const netAgreementToReceive = Math.max(0, agreementAmount - iptuWithheldAmount);
-  const applicantSchedule = firstDueDate&&installmentsCount>0?calculateInstallmentsSchedule(
-    netAgreementToReceive,installmentsCount,firstDueDate,'Requerente'
-  ):{baseInstallmentAmount:0,lastInstallmentAmount:0,schedule:[]};
-  const lawyerSchedule = hasLawyerFees&&lawyerFirstDueDate&&lawyerInstallmentsCount>0
-   ?calculateInstallmentsSchedule(lawyerFeesAmount,lawyerInstallmentsCount,lawyerFirstDueDate,'Advogado')
-   :{baseInstallmentAmount:0,lastInstallmentAmount:0,schedule:[]};
-
-  // ==========================================
-  // ESTADOS DO CANCELAMENTO ADMINISTRATIVO (Vistoria / Cartório)
-  // ==========================================
-  const [photoDate, setPhotoDate] = useSessionDraftState<string>(currentUser.id,draftScope,'photoDate',
-    ''
-  );
-  const [defaultingSinceDate, setDefaultingSinceDate] = useSessionDraftState<string>(currentUser.id,draftScope,'defaultingSinceDate','');
-  const [inspectionNotes, setInspectionNotes] = useSessionDraftState<string>(currentUser.id,draftScope,'inspectionNotes','');
-  const [hadCartorio, setHadCartorio] = useSessionDraftState<boolean>(currentUser.id,draftScope,'hadCartorio',false);
-  const [cartorioName, setCartorioName] = useSessionDraftState<string>(currentUser.id,draftScope,'cartorioName','');
-  const [cartorioNumber, setCartorioNumber] = useSessionDraftState<string>(currentUser.id,draftScope,'cartorioNumber','');
-  const [cartorioSentDate, setCartorioSentDate] = useSessionDraftState<string>(currentUser.id,draftScope,'cartorioSentDate',
-    ''
-  );
-  const [cartorioReturnDate, setCartorioReturnDate] = useSessionDraftState<string>(currentUser.id,draftScope,'cartorioReturnDate','');
-  const [cartorioStatus, setCartorioStatus] = useSessionDraftState<string>(currentUser.id,draftScope,'cartorioStatus','');
-  const [cartorioCosts] = useSessionDraftState<number>(currentUser.id,draftScope,'cartorioCosts',0);
-
-  // IPTU proporcional
-  const [overdueInstallments,setOverdueInstallments]=useSessionDraftState<AdministrativeInstallment[]>(currentUser.id,draftScope,'overdueInstallments',[]);
-  const [notificationInstallments,setNotificationInstallments]=useSessionDraftState<AdministrativeInstallment[]>(currentUser.id,draftScope,'notificationInstallments',[]);
-  const [iptuCosts, setIptuCosts] = useSessionDraftState<number>(currentUser.id,draftScope,'iptuCosts',0);
-  const [iptuBase, setIptuBase] = useSessionDraftState<number>(currentUser.id,draftScope,'iptuBase',0);
-  const [iptuDivisor,setIptuDivisor]=useSessionDraftState<number>(currentUser.id,draftScope,'iptuDivisor',360);
-  const [iptuRate, setIptuRate] = useSessionDraftState<number>(currentUser.id,draftScope,'iptuRate',0);
-  const [iptuOriginalPeriodAmount,setIptuOriginalPeriodAmount]=useSessionDraftState<number|undefined>(currentUser.id,draftScope,'iptuOriginalPeriodAmount',undefined);
-  const [iptuOriginalPeriodAsOf,setIptuOriginalPeriodAsOf]=useSessionDraftState<string>(currentUser.id,draftScope,'iptuOriginalPeriodAsOf','');
+  // Datas de identificação permanecem automáticas e disponíveis às abas especializadas.
   const [saleDate,setSaleDate]=useSessionDraftState<string>(currentUser.id,draftScope,'saleDate','');
-  const [calculationDate, setCalculationDate] = useSessionDraftState<string>(currentUser.id,draftScope,'calculationDate',new Date().toISOString().slice(0,10));
-  const [iptuStartDate, setIptuStartDate] = useSessionDraftState<string>(currentUser.id,draftScope,'iptuStartDate','');
-  const [iptuRevenueItems, setIptuRevenueItems] = useSessionDraftState<AnnualRevenue[]>(currentUser.id,draftScope,'iptuRevenueItems',[]);
-  const [costRevenueItems, setCostRevenueItems] = useSessionDraftState<AdditionalRevenue[]>(currentUser.id,draftScope,'costRevenueItems',[]);
-  const [additionalRevenues, setAdditionalRevenues] = useSessionDraftState<AdditionalRevenue[]>(currentUser.id,draftScope,'additionalRevenues',[]);
-
-  // Validação em tempo real da vistoria (>= 30 dias considerada VENCIDA)
-  const inspectionValidation = validateInspectionPhotoDate(photoDate);
-  const iptuAdminCalc = optionalIptuPeriod(calculationDate, iptuBase, iptuRate, iptuStartDate, allowedCostItems(iptuRevenueItems,category),iptuDivisor,saleDate);
-  const financialSummarySource:FinancialSummarySource={category,distratoData:{paidPrincipalAmount:principal,contractInterestAmount:interest,monetaryCorrectionAmount:correction,additionAmount:addition,discountAmount:discount,assignmentOfRightsAmount:cession,...persistedRetention,...distratoTotals},agreementData:{agreementAmount,iptuWithheldAmount,netAmountToReceive:netAgreementToReceive},adminCancellationData:category==='Acordo Jurídico'?undefined:{iptuOriginalPeriodAmount,iptuOriginalPeriodAsOf,saleDate,calculationDate,iptuBaseValue:iptuBase,iptuAdminRate:iptuRate,iptuYearDivisor:iptuDivisor,iptuStartDate,iptuRevenueItems:allowedCostItems(iptuRevenueItems,category),costRevenueItems:allowedCostItems(costRevenueItems,category),additionalRevenues,cartorioCostsAmount:cartorioCosts,iptuCostsAmount:iptuCosts,iptuPendingAmount:iptuAdminCalc.totalPendingAmount}};
-  const finalSummary=buildFinancialSummary(financialSummarySource);
-  const costAlert=refundCostAlert(finalSummary);
+  const [calculationDate,setCalculationDate]=useSessionDraftState<string>(currentUser.id,draftScope,'calculationDate',new Date().toISOString().slice(0,10));
 
   // MODO CORRENTE: a fonte canônica de cadastro é a planilha vinculada.
   // Zoho tem prioridade por categoria; Google é utilizado somente quando não há vínculo Zoho.
@@ -428,8 +292,6 @@ export const NewProcessModal: React.FC<NewProcessModalProps> = ({
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     if(saving)return;
-    const retentionIssue=validateBilateralRetention(bilateralFields)||(fixedMode?validateFixedRetention(retentionBase,fixedRetention):validateMixedRetention(retentionBase,retentionPct,retentionEntries));
-    if(retentionIssue){setFormError(retentionIssue);return;}
     if(duplicateCandidates.length){setFormError(formatDuplicateProcessMessage(duplicateCandidates[0]));return;}
     const companyError=invalidNewCompanyWorkLink({enterprise:enterprise||lookupWork,companySpe,loteamento,
       customFields:{...(lookupConfirmed?registry||{}:{}),...customValues,Obra:lookupWork||enterprise}});
@@ -452,105 +314,14 @@ export const NewProcessModal: React.FC<NewProcessModalProps> = ({
     const deadline48hIso = addWorkingMs(new Date(nowIso),48*60*60*1000).toISOString();
     const stageObj = stages.find((s) => s.id === currentStageId);
 
-    // Monta Dados da Tela de Distrato
-    const distratoData: DistratoScreenData = {
-      paidPrincipalAmount: principal,
-      contractInterestAmount: interest,
-      monetaryCorrectionAmount: correction,
-      additionAmount: addition,
-      discountAmount: discount,
-      assignmentOfRightsAmount: cession,
-      totalPaidAmount: distratoTotals.totalPaidAmount,
-      ...persistedRetention,
-      calculatedRetentionAmount: distratoTotals.calculatedRetentionAmount,
-      totalToReceive: distratoTotals.totalToReceive,
-      distratoNotes,
-    };
-
-    // Monta Dados de Acordo Jurídico se aplicável
-    let agreementDataObj: SettlementAgreementData | undefined = undefined;
-    if (category === 'Acordo Jurídico') {
-      agreementDataObj = {
-        agreementAmount,
-        iptuWithheldAmount,
-        iptuPeriod,
-        netAmountToReceive: netAgreementToReceive,
-        installmentsCount,
-        installmentAmount: applicantSchedule.baseInstallmentAmount,
-        lastInstallmentAmount: applicantSchedule.lastInstallmentAmount,
-        firstDueDate,
-        applicantInstallments: applicantSchedule.schedule,
-        hasLawyerFeesOutsideAgreement: hasLawyerFees,
-        lawyerFeesAmount: hasLawyerFees ? lawyerFeesAmount : 0,
-        lawyerInstallmentsCount: hasLawyerFees ? lawyerInstallmentsCount : 0,
-        lawyerInstallmentAmount: lawyerSchedule.baseInstallmentAmount,
-        lawyerLastInstallmentAmount: lawyerSchedule.lastInstallmentAmount,
-        lawyerFirstDueDate: hasLawyerFees ? lawyerFirstDueDate : undefined,
-        lawyerInstallments: lawyerSchedule.schedule,
-        hasConstruction,
-        hasIptuPayment,
-        iptuPaymentAmount: hasIptuPayment ? iptuPaymentAmount : 0,
-        iptuPaymentPeriod: hasIptuPayment ? iptuPaymentPeriod : '',
-        terminationReason,
-        hasAddendum,
-        addendumNumber,
-        addendumDate,
-        addendumNotes,
-        hasCompensation,
-        compensationAmount: hasCompensation ? compensationAmount : 0,
-        compensationNotes,
-      };
-    }
-
-    // Monta Dados de Cancelamento Administrativo se aplicável
-    let adminCancellationDataObj: AdministrativeCancellationData | undefined = undefined;
-    if (category === 'Distrato Unilateral' || category === 'Distrato Bilateral') {
-      adminCancellationDataObj = {
-        inspectionCost: 0,
-        inspectionPhotoDate: category !== 'Distrato Bilateral' ? photoDate : '',
-        inspectionStatus: inspectionValidation.status,
-        daysSincePhoto: category !== 'Distrato Bilateral' ? inspectionValidation.daysSincePhoto : 0,
-        inspectionNotes: category !== 'Distrato Bilateral' ? inspectionNotes : '',
-        hasConstruction,
-        hadCartorioNotification: false,
-        cartorioName,
-        cartorioNotificationNumber: cartorioNumber,
-        cartorioSentDate,
-        cartorioReturnDate,
-        cartorioStatus,
-        overdueInstallments, notificationInstallments,
-        cartorioCostsAmount: cartorioCosts,
-        iptuCostsAmount: iptuCosts,
-        iptuBaseValue: iptuBase,
-        iptuAdminRate: iptuRate, iptuYearDivisor:iptuDivisor,
-        iptuProportionalMonths: iptuAdminCalc.proportionalMonths,
-        iptuOriginalPeriodAmount,iptuOriginalPeriodAsOf,saleDate,calculationDate,
-        additionalRevenues, iptuStartDate, iptuRevenueItems: allowedCostItems(iptuRevenueItems,category), costRevenueItems: allowedCostItems(costRevenueItems,category),
-        iptuPendingAmount: iptuAdminCalc.totalPendingAmount,
-        provisionedRefundAmount: finalSummary.provisioned,
-        hasInspectionPhoto: false,
-        hasImprovements: undefined,
-        defaultingSinceDate,
-        iptuYearsDescription: '',
-        wasteFeeYearsDescription: '',
-        iptuAndWasteTotalAmount: Number((iptuCosts + iptuAdminCalc.totalPendingAmount).toFixed(2)),
-        provisionedAmount: distratoTotals.totalPaidAmount,
-        retainedAmount: distratoTotals.calculatedRetentionAmount,
-        forwardingStatusText: 'PROCESSO ENCAMINHADO PARA CONFERENCIA E APROVACAO',
-      };
-    }
-
-    // Saldo negativo é um resultado financeiro válido e permanece registrado sem ajuste artificial.
-
     const newTaskBase: ProcessTask = {
       id: typeof crypto !== 'undefined' && 'randomUUID' in crypto ? crypto.randomUUID() : `task-${Date.now()}`,
       processNumber: processNumber.trim(),
-      paymentAllocations,
-      ...legacyProvisionedPayment(paymentAllocations),
-      customFields: { ...(lookupConfirmed ? registry || {} : {}), ...customValues, 'Venda': saleNumber, 'Obra': lookupWork || enterprise, 'Origem do cadastro': lookupConfirmed ? syncedMatch!.source : 'Cadastro manual — planilha não confirmada', 'Conferência da planilha': lookupConfirmed ? 'Confirmada' : 'Pendente', ...(loteamentoPendente?{'Conferência do loteamento':'Pendente — não consta no catálogo'}:{}), ...(category==='Distrato Bilateral'?Object.fromEntries(Object.entries(bilateralChecklist).map(([key,value])=>['bilateralChecklist.'+key,String(value)])):{}) },
+      customFields: { ...(lookupConfirmed ? registry || {} : {}), ...customValues, 'Venda': saleNumber, 'Obra': lookupWork || enterprise, 'Origem do cadastro': lookupConfirmed ? syncedMatch!.source : 'Cadastro manual — planilha não confirmada', 'Conferência da planilha': lookupConfirmed ? 'Confirmada' : 'Pendente', ...(loteamentoPendente?{'Conferência do loteamento':'Pendente — não consta no catálogo'}:{}), ...(saleDate?{'Data da venda':saleDate}:{}) },
       customFieldLabels: snapshotFieldLabels(),
       taskName: taskName.trim() || `PROCESSO ${processNumber.trim()}`,
       category,
+      clientBlocks:selectedClientBlocks,
       clientId: clientId.trim(),
       clientName: clientName.trim(),
       clientDoc: clientDoc.trim(),
@@ -579,9 +350,6 @@ export const NewProcessModal: React.FC<NewProcessModalProps> = ({
       currentStageStartedAt: nowIso,
       currentStageDeadlineAt: deadline48hIso,
       isOverdueEver: false,
-      distratoData,
-      agreementData: agreementDataObj,
-      adminCancellationData: adminCancellationDataObj,
       timers: [
         {
           id: `timer-${Date.now()}`,
@@ -603,17 +371,8 @@ export const NewProcessModal: React.FC<NewProcessModalProps> = ({
 
     newTaskBase.priority=resolveProcessPriority(newTaskBase,stages,new Date(nowIso)).level;
 
-    // Gera comentários padronizados iniciais
-    const genComments = getGeneratedCommentsForTask(newTaskBase);
+    // Não gerar afirmações de saldo zero ou quitação sem a conferência financeira.
     const initialComments = [
-      {
-        id: `comm-official-${Date.now()}`,
-        authorName: currentUser.name,
-        authorRole: currentUser.role,
-        content: genComments.processComment,
-        createdAt: nowIso,
-        isResolved: false,
-      },
       {
         id: `comm-init-${Date.now()}`,
         authorName: currentUser.name,
@@ -626,35 +385,9 @@ export const NewProcessModal: React.FC<NewProcessModalProps> = ({
 
     const newTask: ProcessTask = {
       ...newTaskBase,
-      generatedProcessComment: genComments.processComment,
-      generatedPaymentComment: genComments.paymentComment,
       comments: initialComments,
       pendings: [],
-      documents: attachmentName.trim()
-        ? [
-            {
-              id: `doc-init-${Date.now()}`,
-              name: attachmentName.trim().endsWith('.pdf')
-                ? attachmentName.trim()
-                : `${attachmentName.trim()}.pdf`,
-              fileType: 'pdf',
-              size: '1.8 MB',
-              uploadedAt: nowIso,
-              uploadedBy: currentUser.name,
-              stageName: stageObj?.name || 'Abertura',
-              version: 1,
-              versionHistory: [
-                {
-                  version: 1,
-                  uploadedAt: nowIso,
-                  uploadedBy: currentUser.name,
-                  stageName: stageObj?.name || 'Abertura',
-                  size: '1.8 MB',
-                },
-              ],
-            },
-          ]
-        : [],
+      documents: [],
       approvals: [],
       history: [
         {
@@ -702,7 +435,7 @@ export const NewProcessModal: React.FC<NewProcessModalProps> = ({
               </span>
             </h2>
             <p className="text-xs text-slate-500 mt-0.5">
-              Defina a categoria do processo, os dados disponíveis e os parâmetros financeiros.
+              Preencha os dados do Resumo e dados do cliente. Os demais módulos serão preenchidos dentro do processo.
             </p>
             <div className="mt-2 max-w-full" aria-label="Identificação automática da tarefa">
               <p className="text-[11px] font-bold text-slate-300">Nome da Tarefa / Processo</p>
@@ -993,442 +726,10 @@ remove bilateral-only flowchart from registration          {/* 2. DADOS OBRIGAT�
             </div>
           </div>
 
-render common distrato fields for bilateral too          {/* 3. TELA DE DISTRATO (OBRIGATÓRIA PARA TODOS OS TIPOS) */}
-          <div data-neon-stage="distrato" className="ft-new-process-neon bg-white border border-slate-200 rounded-xl p-4 sm:p-5 space-y-4">
-            <div className="flex items-center justify-between border-b border-slate-100 pb-2">
-              <h3 className="text-xs font-bold text-slate-800 uppercase tracking-wider flex items-center gap-1.5">
-                <Calculator className="w-4 h-4 text-indigo-600" />
-                Tela de Distrato: Valores Pagos e Retenção Contratual
-              </h3>
-              <span className="text-[11px] text-indigo-600 font-bold bg-indigo-50 px-2 py-0.5 rounded">
-                Obrigatório para Todos
-              </span>
-            </div>
-
-            <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3">
-              <div>
-                <label className="block text-[10px] font-bold text-slate-700 mb-1">
-                  Valor Principal (R$) *
-                </label>
-                <QuickSumInput><input
-                  type="number"
-                  step="0.01"
-                  min="0"
-                  value={principal}
-                  onChange={(e) => setPrincipal(parseFloat(e.target.value) || 0)}
-                  className="w-full text-xs p-2 bg-slate-50 border border-slate-300 rounded-lg"
-                /></QuickSumInput>
-              </div>
-              <div>
-                <label className="block text-[10px] font-bold text-slate-700 mb-1">
-                  Juros Contratual (R$)
-                </label>
-                <QuickSumInput><input
-                  type="number"
-                  step="0.01"
-                  min="0"
-                  value={interest}
-                  onChange={(e) => setInterest(parseFloat(e.target.value) || 0)}
-                  className="w-full text-xs p-2 bg-slate-50 border border-slate-300 rounded-lg"
-                /></QuickSumInput>
-              </div>
-              <div>
-                <label className="block text-[10px] font-bold text-slate-700 mb-1">
-                  Correção (R$)
-                </label>
-                <QuickSumInput><input
-                  type="number"
-                  step="0.01"
-                  min="0"
-                  value={correction}
-                  onChange={(e) => setCorrection(parseFloat(e.target.value) || 0)}
-                  className="w-full text-xs p-2 bg-slate-50 border border-slate-300 rounded-lg"
-                /></QuickSumInput>
-              </div>
-              <div>
-                <label className="block text-[10px] font-bold text-slate-700 mb-1">
-                  Acréscimo (R$)
-                </label>
-                <QuickSumInput><input
-                  type="number"
-                  step="0.01"
-                  min="0"
-                  value={addition}
-                  onChange={(e) => setAddition(parseFloat(e.target.value) || 0)}
-                  className="w-full text-xs p-2 bg-slate-50 border border-slate-300 rounded-lg"
-                /></QuickSumInput>
-              </div>
-              <div>
-                <label className="block text-[10px] font-bold text-slate-700 mb-1">
-                  Desconto (R$)
-                </label>
-                <QuickSumInput><input
-                  type="number"
-                  step="0.01"
-                  min="0"
-                  value={discount}
-                  onChange={(e) => setDiscount(parseFloat(e.target.value) || 0)}
-                  className="w-full text-xs p-2 bg-slate-50 border border-slate-300 rounded-lg"
-                /></QuickSumInput>
-              </div>
-              <div>
-                <label className="block text-[10px] font-bold text-slate-700 mb-1">
-                  Cessão de Direito (R$)
-                </label>
-                <QuickSumInput><input
-                  type="number"
-                  step="0.01"
-                  min="0"
-                  value={cession}
-                  onChange={(e) => setCession(parseFloat(e.target.value) || 0)}
-                  className="w-full text-xs p-2 bg-slate-50 border border-slate-300 rounded-lg"
-                /></QuickSumInput>
-              </div>
-            </div>
-
-            {/* Slider de Retenção */}
-            <div data-neon-stage="retention" className="ft-new-process-neon bg-slate-50 p-3 rounded-lg border border-slate-200">
-              {bilateral&&<BilateralRetentionFields base={bilateralBase} paidAmount={distratoTotals.totalPaidAmount} onBase={value=>{setBilateralBase(value);setRetentionModeError('');}} contractAmount={contractAmount} fruitionAmount={fruitionAmount} onContract={setContractAmount} onFruition={setFruitionAmount}/>}
-          <label className="block text-xs font-bold">Modalidade de retenção<select className="block w-full rounded border p-2" value={retentionMode} onChange={e=>switchRetentionMode(e.target.value as 'percentage'|'fixed')}><option value="percentage">Percentual e descontos adicionais</option><option value="fixed">Valor fixo total (R$)</option></select></label>
-              {retentionModeError&&<p role="alert" className="text-xs text-rose-600">{retentionModeError}</p>}
-              <div className="my-3 grid grid-cols-2 gap-3"><label className="text-xs font-bold">{bilateral?'Valor da retenção contratual (R$)':'Valor total da retenção (R$)'}<CurrencyInput type="number" min="0" step="0.01" value={fixedMode?fixedRetention:contractualAmount} onChange={e=>{setFixedRetention(Math.max(0,Number(e.target.value)||0));setRetentionModeError('');setRetentionMode('fixed');}} className="block w-full rounded border p-2"/></label><div className="text-xs font-bold">Percentual total equivalente<output className="block rounded border p-2">{equivalentPct===null?'Sem base para cálculo':equivalentPct.toLocaleString('pt-BR',{maximumFractionDigits:6})+'%'}</output></div></div>
-              {fixedMode&&validateFixedRetention(retentionBase,fixedRetention)&&<p role="alert" className="text-xs text-rose-600">Valor fixo superior à base da retenção ou inválido.</p>}
-              {fixedMode?<p className="text-xs">Retenções adicionais preservadas, mas não somadas ao valor fixo total. Para combinar descontos, escolha Percentual e descontos adicionais.</p>:<><div className="flex items-center justify-between mb-1">
-                <span className="text-xs font-bold text-slate-700">
-                  Desconto 1 · Retenção sobre {bilateral&&bilateralBase==='contract'?'o valor do contrato':'o valor pago'}:
-                </span>
-                <RetentionPercentageInput value={retentionPct} onChange={value=>{if(!validateMixedRetention(retentionBase,value,retentionEntries)){setRetentionPct(value);setRetentionModeError('');}else setRetentionModeError('A soma das retenções contratuais não pode ultrapassar a base da retenção.');}}/>
-              </div>
-              <input
-                type="range"
-                min="0"
-                max="100"
-                  step="0.001"
-                  aria-label="Ajustar porcentagem de retenção"
-                value={retentionPct}
-                onChange={(e) => {const value=parseFloat(e.target.value)||0;if(!validateMixedRetention(retentionBase,value,retentionEntries)){setRetentionPct(value);setRetentionModeError('');}else setRetentionModeError('A soma das retenções contratuais não pode ultrapassar a base da retenção.');}}
-                className="w-full h-2 bg-slate-200 rounded-lg appearance-none cursor-pointer accent-indigo-600"
-              />
-              <AdditionalRetentionFields primary={retentionPct} entries={retentionEntries} onEntries={setRetentionEntries} totalPaid={retentionBase} calculatedTotal={contractualAmount} contractBase={bilateral&&bilateralBase==='contract'} paidAmount={distratoTotals.totalPaidAmount}/></>}
-              <div className="grid grid-cols-1 sm:grid-cols-3 gap-2 mt-3 pt-2 border-t border-slate-200 text-xs">
-                <div>
-                  <span className="text-slate-500">Total Pago:</span>
-                  <div className="font-bold text-slate-900">{formatBRL(distratoTotals.totalPaidAmount)}</div>
-                </div>
-                <div>
-                  <span className="text-amber-800">{bilateral?'Retenção contratual + fruição':`Retenção total (${formatRetentionPercentage(retentionTotalPct)}%)`}:</span>
-                  <div className="font-bold text-amber-700">- {formatBRL(distratoTotals.calculatedRetentionAmount)}</div>
-                </div>
-                <div>
-                  <span className="text-emerald-800 font-bold">Total a Restituir:</span>
-                  <div className="font-bold text-emerald-700 text-sm">{formatBRL(distratoTotals.totalToReceive)}</div>{costAlert.show&&<p role="alert" className="mt-2 text-xs font-bold text-amber-800">Atenção: custas lançadas ({formatBRL(costAlert.costs)}) superam o valor a restituir ({formatBRL(costAlert.refund)}).</p>}
-                </div>
-              </div>
-            </div>
-          </div>
-
-remove duplicated bilateral-only retention block          {/* 4. ESPECÍFICO: SE ACORDO JURÍDICO (Cancelamento sob Acordo Judicial) */}
-          {category === 'Acordo Jurídico' && (
-            <div data-neon-stage="agreement" className="ft-new-process-neon bg-white border-2 border-blue-200 rounded-xl p-4 sm:p-5 space-y-4">
-              <div className="flex items-center justify-between border-b border-blue-100 pb-2">
-                <h3 className="text-xs font-bold text-blue-900 uppercase tracking-wider flex items-center gap-1.5">
-                  <Gavel className="w-4 h-4 text-blue-600" />
-                  Cancelamento sob Acordo Judicial: Valores e Simulação
-                </h3>
-                <span className="text-[11px] font-bold text-blue-700 bg-blue-50 px-2 py-0.5 rounded">
-                  Acordo Judicial
-                </span>
-              </div>
-
-              <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-                <div>
-                  <label className="block text-[11px] font-bold text-slate-700 mb-1">
-                    Valor do Acordo (R$) *
-                  </label>
-                  <QuickSumInput><input
-                    type="number"
-                    step="0.01"
-                    min="0"
-                    value={agreementAmount}
-                    onChange={(e) => setAgreementAmount(parseFloat(e.target.value) || 0)}
-                    className="w-full text-xs p-2 bg-slate-50 border border-slate-300 rounded-lg font-bold"
-                  /></QuickSumInput>
-                </div>
-
-                <div>
-                  <label className="block text-[11px] font-bold text-slate-700 mb-1">
-                    Valor Retido de IPTU (R$)
-                  </label>
-                  <QuickSumInput><input
-                    type="number"
-                    step="0.01"
-                    min="0"
-                    value={iptuWithheldAmount}
-                    onChange={(e) => setIptuWithheldAmount(parseFloat(e.target.value) || 0)}
-                    className="w-full text-xs p-2 bg-slate-50 border border-slate-300 rounded-lg font-medium"
-                  /></QuickSumInput>
-                </div>
-
-                <div>
-                  <label className="block text-[11px] font-bold text-slate-700 mb-1">
-                    Período do IPTU Retido
-                  </label>
-                  <input list={catalogListId("iptuPeriod")}
-                    type="text"
-                    value={iptuPeriod}
-                    onChange={(e) => setIptuPeriod(e.target.value)}
-                    placeholder="Ex: 2023 - 2024"
-                    className="w-full text-xs p-2 bg-slate-50 border border-slate-300 rounded-lg"
-                  />
-                </div>
-
-                <div>
-                  <label className="block text-[11px] font-bold text-slate-700 mb-1">
-                    Qtd Parcelas Requerente *
-                  </label>
-                  <input
-                    type="number"
-                    min="1"
-                    max="120"
-                    value={installmentsCount}
-                    onChange={(e) => setInstallmentsCount(parseInt(e.target.value) || 1)}
-                    className="w-full text-xs p-2 bg-slate-50 border border-slate-300 rounded-lg font-bold text-emerald-700"
-                  />
-                </div>
-
-                <div>
-                  <label className="block text-[11px] font-bold text-slate-700 mb-1">
-                    1º Vencimento Requerente *
-                  </label>
-                  <input
-                    type="date"
-                    value={firstDueDate}
-                    onChange={(e) => setFirstDueDate(e.target.value)}
-                    className="w-full text-xs p-2 bg-slate-50 border border-slate-300 rounded-lg"
-                  />
-                </div>
-
-                <div className="bg-emerald-50/70 p-2.5 rounded-lg border border-emerald-200 text-xs">
-                  <span className="text-emerald-800 font-bold block">Valor Líquido Calculado:</span>
-                  <span className="text-base font-black text-emerald-700">{formatBRL(netAgreementToReceive)}</span>
-                  <div className="text-[10px] text-emerald-800 mt-0.5">
-                    {installmentsCount}x de {formatBRL(applicantSchedule.baseInstallmentAmount)} (Última: {formatBRL(applicantSchedule.lastInstallmentAmount)})
-                  </div>
-                </div>
-              </div>
-
-              {/* Seção Advogado */}
-              <div className="p-3 bg-slate-50 rounded-lg border border-slate-200 space-y-3">
-                <div className="flex items-center justify-between">
-                  <span className="text-xs font-bold text-slate-800 flex items-center gap-1.5">
-                    <Briefcase className="w-3.5 h-3.5 text-indigo-600" />
-                    Honorários Advocatícios
-                  </span>
-                  <div className="flex items-center gap-1.5">
-                    <input
-                      type="checkbox"
-                      id="hasLawyerCheck"
-                      checked={hasLawyerFees}
-                      onChange={(e) => setHasLawyerFees(e.target.checked)}
-                      className="rounded text-indigo-600 focus:ring-indigo-500 h-4 w-4"
-                    />
-                    <label htmlFor="hasLawyerCheck" className="text-xs font-semibold text-slate-700">
-                      Há honorários fora do acordo
-                    </label>
-                  </div>
-                </div>
-
-                {hasLawyerFees && (
-                  <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-                    <div>
-                      <label className="block text-[10px] font-bold text-slate-700 mb-1">
-                        Valor dos Honorários (R$)
-                      </label>
-                      <QuickSumInput><input
-                        type="number"
-                        step="0.01"
-                        min="0"
-                        value={lawyerFeesAmount}
-                        onChange={(e) => setLawyerFeesAmount(parseFloat(e.target.value) || 0)}
-                        className="w-full text-xs p-2 bg-white border border-slate-300 rounded-lg font-bold"
-                      /></QuickSumInput>
-                    </div>
-                    <div>
-                      <label className="block text-[10px] font-bold text-slate-700 mb-1">
-                        Qtd Parcelas Advogado
-                      </label>
-                      <input
-                        type="number"
-                        min="1"
-                        max="60"
-                        value={lawyerInstallmentsCount}
-                        onChange={(e) => setLawyerInstallmentsCount(parseInt(e.target.value) || 1)}
-                        className="w-full text-xs p-2 bg-white border border-slate-300 rounded-lg font-bold"
-                      />
-                    </div>
-                    <div>
-                      <label className="block text-[10px] font-bold text-slate-700 mb-1">
-                        1º Vencimento Advogado
-                      </label>
-                      <input
-                        type="date"
-                        value={lawyerFirstDueDate}
-                        onChange={(e) => setLawyerFirstDueDate(e.target.value)}
-                        className="w-full text-xs p-2 bg-white border border-slate-300 rounded-lg"
-                      />
-                    </div>
-                  </div>
-                )}
-              </div>
-
-              {/* Características do Imóvel & Processo */}
-              <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-                <div className="flex items-center gap-2 p-2.5 rounded-lg border border-slate-200 bg-slate-50">
-                  <div className="flex-1 text-xs">
-                    <span className="font-bold text-slate-800 block">Possui Construção?</span>
-                  </div>
-                  <SearchableSelect
-                    value={hasConstruction ? 'sim' : 'nao'}
-                    onChange={(e) => setHasConstruction(e.target.value === 'sim')}
-                    className="text-xs p-1 rounded border border-slate-300 bg-white"
-                  >
-                    <option value="nao">Não</option>
-                    <option value="sim">Sim</option>
-                  </SearchableSelect>
-                </div>
-
-                <div className="flex items-center gap-2 p-2.5 rounded-lg border border-slate-200 bg-slate-50">
-                  <div className="flex-1 text-xs">
-                    <span className="font-bold text-slate-800 block">Pagamento de IPTU?</span>
-                  </div>
-                  <SearchableSelect
-                    value={hasIptuPayment ? 'sim' : 'nao'}
-                    onChange={(e) => setHasIptuPayment(e.target.value === 'sim')}
-                    className="text-xs p-1 rounded border border-slate-300 bg-white"
-                  >
-                    <option value="sim">Sim</option>
-                    <option value="nao">Não</option>
-                  </SearchableSelect>
-                </div>
-
-                <div>
-                  <label className="block text-[10px] font-bold text-slate-700 mb-1">
-                    Motivo do Distrato
-                  </label>
-                  <input list={catalogListId("terminationReason")}
-                    type="text"
-                    value={terminationReason}
-                    onChange={(e) => setTerminationReason(e.target.value)}
-                    className="w-full text-xs p-2 bg-slate-50 border border-slate-300 rounded-lg"
-                  />
-                </div>
-              </div>
-            </div>
-          )}
-
-          {/* 5. ESPECÍFICO: SE CANCELAMENTO ADMINISTRATIVO (Unilateral ou Bilateral) */}
-          {(category === 'Distrato Unilateral' || category === 'Distrato Bilateral') && (
-            <div data-neon-stage="admin" className="ft-new-process-neon bg-white border-2 border-amber-200 rounded-xl p-4 sm:p-5 space-y-4">
-              <div className="flex items-center justify-between border-b border-amber-100 pb-2">
-                <h3 className="text-xs font-bold text-amber-900 uppercase tracking-wider flex items-center gap-1.5">
-                  <Camera className="w-4 h-4 text-amber-600" />
-                  Cancelamento Administrativo: Cartório e IPTU Proporcional
-                </h3>
-                <span className="text-[11px] font-bold text-amber-800 bg-amber-50 px-2 py-0.5 rounded">
-                  {category}
-                </span>
-              </div>
-
-              {/* ALERTA DE VALIDAÇÃO DE VISTORIA (≥ 30 DIAS = VENCIDA) */}
-              {!registerCompleted && (inspectionValidation.isExpired ? (
-                <div className="p-3.5 bg-red-50 border-2 border-red-500 rounded-xl text-xs text-red-900 flex items-start gap-2.5">
-                  <AlertOctagon className="w-5 h-5 text-red-600 shrink-0 mt-0.5" />
-                  <div>
-                    <strong className="block font-black text-red-800 uppercase">
-                      ⚠️ ATENÇÃO: VISTORIA CONSIDERADA VENCIDA (≥ 30 DIAS)
-                    </strong>
-                    <span>
-                      A data da foto informada tem {inspectionValidation.daysSincePhoto} dias. Vistorias com 30 dias ou mais são consideradas vencidas e exigem nova vistoria in loco.
-                    </span>
-                  </div>
-                </div>
-              ) : (
-                <div className="p-3 bg-emerald-50 border border-emerald-300 rounded-xl text-xs text-emerald-800 flex items-center gap-2">
-                  <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0" />
-                  <span>
-                    Vistoria Válida! Foto tirada há {inspectionValidation.daysSincePhoto} dias (restam {inspectionValidation.daysRemaining} dias de validade).
-                  </span>
-                </div>
-              ))}
-
-              <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-                {(<div>
-                  <label className="block text-[10px] font-bold text-slate-700 mb-1">
-                    {registerCompleted?'Data da foto (opcional)':'Data em que foi Tirada a Foto *'}
-                  </label>
-                  <input
-                    aria-label="Data da foto da vistoria"
-                    type="date"
-                    value={photoDate}
-                    onChange={(e) => setPhotoDate(e.target.value)}
-                    className="w-full text-xs p-2 bg-slate-50 border border-slate-300 rounded-lg font-bold"
-                    required={!registerCompleted}
-                  />
-                </div>)}
-                    {(
-                      <label className="block text-[11px] font-bold text-slate-700">
-                        Cliente inadimplente desde
-                        <input data-collab-field="admin.defaultingSinceDate" type="date" value={defaultingSinceDate} onChange={e => setDefaultingSinceDate(e.target.value)} className="mt-1 w-full text-xs p-2 bg-slate-50 border border-slate-300 rounded-lg" />
-                      </label>
-                    )}
-                {(
-                  <label className="block text-[11px] font-bold text-slate-700">
-                    Possui foto da vistoria no sistema?
-                    <SearchableSelect
-                      data-collab-field="customFields.Foto da vistoria no sistema"
-                      value={customValues['Foto da vistoria no sistema'] || ''}
-                      onChange={(e) => setCustomValues(prev => ({ ...prev, 'Foto da vistoria no sistema': e.target.value }))}
-                      className="mt-1 w-full text-xs p-2 bg-slate-50 border border-slate-300 rounded-lg"
-                    >
-                      <option value="">Não informado</option>
-                      <option value="Sim">Sim</option>
-                      <option value="Não">Não</option>
-                    </SearchableSelect>
-                  </label>
-                )}
-
-
-                
-
-                <div className="flex items-center gap-2 p-2 rounded-lg border border-slate-200 bg-slate-50">
-                  <div className="flex-1 text-xs">
-                    <span className="font-bold text-slate-800 block">Possui Construção?</span>
-                  </div>
-                  <SearchableSelect
-                    value={hasConstruction ? 'sim' : 'nao'}
-                    onChange={(e) => setHasConstruction(e.target.value === 'sim')}
-                    className="text-xs p-1 rounded border border-slate-300 bg-white"
-                  >
-                    <option value="nao">Não</option>
-                    <option value="sim">Sim</option>
-                  </SearchableSelect>
-                </div>
-              </div>
-
-              <div role="note" className="rounded-xl border-2 border-amber-300 bg-amber-50 p-3 space-y-1">
-                <h4 className="text-xs font-extrabold text-amber-950">ATENÇÃO — Conferência obrigatória antes de informar as custas</h4>
-                <p className="text-xs text-amber-900">Confira se os dados do extrato de pagamento correspondem exatamente aos do documento impresso, especialmente o número da venda, o nome do cliente e o identificador do lote. Em caso de divergência, revise os documentos antes de preencher os valores das custas.</p>
-              </div>
-              {category==='Distrato Unilateral'&&<AdministrativeInstallmentFields overdue={overdueInstallments} notice={notificationInstallments} onOverdue={setOverdueInstallments} onNotice={setNotificationInstallments} />}
-              <IptuPeriodFields originalPeriodAmount={iptuOriginalPeriodAmount} originalPeriodAsOf={iptuOriginalPeriodAsOf} onOriginalPeriod={(amount,asOf)=>{setIptuOriginalPeriodAmount(amount);setIptuOriginalPeriodAsOf(asOf);}} saleDate={saleDate} onSaleDate={setSaleDate} divisor={iptuDivisor} onDivisor={setIptuDivisor} category={category} startDate={iptuStartDate} items={iptuRevenueItems} onStartDate={setIptuStartDate} onItems={setIptuRevenueItems} date={calculationDate} annualBase={iptuBase} rate={iptuRate} onDate={setCalculationDate} onBase={setIptuBase} onRate={setIptuRate} />
-              <AdditionalRevenueFields saleDate={saleDate} title="Custas administrativas e de cartório" costsOnly category={category} base={cartorioCosts} items={costRevenueItems} onChange={setCostRevenueItems} onAddIptuType={type=>setIptuRevenueItems(current=>[...current,{
- id:crypto.randomUUID(),costTypeId:type.id,description:type.label,
- calculationMode:type.calculationMode,useCalculationDate:false,period:'',amount:0
-}])} />
-        <AdditionalRevenueFields saleDate={saleDate} items={additionalRevenues} onChange={setAdditionalRevenues} />
-
-            </div>
-          )}
+          <section className="rounded-xl border border-indigo-200 p-3 text-xs" aria-label="Preenchimento nas abas do processo">
+            <strong>Dados operacionais e financeiros</strong>
+            <p className="mt-1">Após cadastrar, informe os valores, retenções, IPTU, custas, vistoria, documentos, acordo e pagamentos nas respectivas abas. Os campos da planilha e a identificação automática permanecem preservados.</p>
+          </section>
 
           {/* 6. RESPONSÁVEL, ETAPA INICIAL & PRAZOS */}
           <div data-neon-stage="workflow" className="ft-new-process-neon bg-white border border-slate-200 rounded-xl p-4 sm:p-5 space-y-4">
@@ -1490,7 +791,6 @@ remove duplicated bilateral-only retention block          {/* 4. ESPECÍFICO: SE
             </div>
           </div>
 
-          <FinancialSummary source={financialSummarySource} paymentAllocations={paymentAllocations} onPaymentAllocationsChange={setPaymentAllocations}/>
 
           {/* Footer Buttons */}
           <div className="flex flex-wrap items-center justify-end gap-3 pt-4 border-t border-slate-200">
