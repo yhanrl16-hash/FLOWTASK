@@ -104,7 +104,10 @@ export interface DocumentVersionItem {
   url?: string;
 }
 
+export type DocumentMedium = 'fisico' | 'digital';
+
 export interface DocumentItem {
+  medium?: DocumentMedium;
   id: string;
   name: string;
   fileType: string;
