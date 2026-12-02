@@ -19,3 +19,7 @@ export function createPhysicalDocument(input:{id:string;name:string;notes:string
  if(!name)throw Error('Informe o nome do documento físico.');
  return {id:input.id,name,medium:'fisico',fileType:'fisico',size:'',uploadedAt:input.at,uploadedBy:input.actor,stageName:input.stageName,version:1,notes:input.notes.trim()||undefined,versionHistory:[{version:1,uploadedAt:input.at,uploadedBy:input.actor,stageName:input.stageName,size:'',notes:'Registro de documento físico; sem arquivo digital anexado.'}]};
 }
+
+export function processArchiveMediumLabel(task:Pick<ProcessTask,'archiveMedium'>):string{
+ return documentMediumLabel(task.archiveMedium);
+}
