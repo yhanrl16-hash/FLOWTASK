@@ -33,6 +33,10 @@ assert.equal(rows[0].unit,'Jardim Azul - QD 10 LT 05');
 assert.equal(rows[1].archiveStatus,'Encaminhado ao Arquivo');
 assert.equal(rows[1].stage,'Processo Aprovado');
 assert.equal(rows[1].archiveDate,'06/11/2026');
+assert.equal(archiveReportRows([{...routed,remittances:[{...routed.remittances![0],effectiveSentDate:'2026-11-03'}]}],stages)[0].archiveDate,'03/11/2026');
+assert.equal(archiveReportRows([{...archived,archiveEffectiveDate:'2026-11-02'}],stages)[0].archiveDate,'02/11/2026');
+const transitioned={...routed,remittances:[],currentStageId:'stage-archive',currentStageStartedAt:'2026-11-06T10:00:00Z',history:[{id:'h',timestamp:'2026-11-06T10:00:00Z',user:'Operador',previousStageName:'Processo Aprovado',newStageName:'Arquivo',archiveEffectiveDate:'2026-11-01'}]};
+assert.equal(archiveReportRows([transitioned],stages)[0].archiveDate,'01/11/2026');
 assert.deepEqual(rows.map(r=>r.number),[1,2]);
 assert.ok(!JSON.stringify(rows).includes(archived.clientDoc),'CPF não faz parte do relatório gerencial do Arquivo');
 
