@@ -2145,7 +2145,7 @@ export function App() {
               onOpenTransfer={task=>{if(authorizeProcessAction(currentUser,'transfer'))setTaskForTransfer(task);else window.alert('Sem permissão para transferir processos.');}}
               onOpenEdit={task=>setTaskForEdit(task)}
               onDeleteTask={handleDeleteTask}
-              title="Arquivo — Processos arquivados e finalizados"
+              title="Arquivo — Processos encaminhados"
             />
           )}
 
