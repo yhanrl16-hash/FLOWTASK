@@ -43,7 +43,7 @@ export function AccountManagementView(){
  const [editing,setEditing]=useState<AccountProfile|null>(null);
  const [editReason,setEditReason]=useState('');
  const [editProtocol,setEditProtocol]=useState<'0'|'1'>('0');
- const startEdit=(user:AccountProfile)=>{setEditReason('');setEditProtocol('0');setEditing({...user});};
+ const startEdit=(user:AccountProfile)=>{setError('');setEditReason('');setEditProtocol('0');setEditing({...user});};
  const restoreAccount=(event:AccountAccessEvent)=>{
   const user=users.find(u=>u.id===event.uid);if(!user){setError('Conta não encontrada; restauração não disponível.');return;}
   if(!window.confirm('Preparar reversão da conta? Revise as autorizações antes de salvar.'))return;
@@ -155,10 +155,15 @@ export function AccountManagementView(){
    onRemove={()=>action(async()=>{await removeManagedAccess(removing);setRemoving(null);setConfirmation('');},'Registro removido. Contas e solicitações também têm sua identidade Firebase excluída pelo serviço administrativo.')}
    onCancel={()=>{setRemoving(null);setConfirmation('');}}
  />}
- {editing&&<div className="fixed inset-0 z-50 flex justify-end bg-black/30"><aside role="dialog" aria-modal="true" aria-label="Editar usuário" className="h-full w-full max-w-xl overflow-y-auto bg-white p-4 shadow-xl"><EditAccountForm editing={editing} departments={departments} busy={busy} onChange={setEditing}
+ {editing&&<div className="fixed inset-0 z-50 flex justify-end bg-black/30"><aside role="dialog" aria-modal="true" aria-label="Editar usuário" className="h-full w-full max-w-xl overflow-y-auto bg-white p-4 shadow-xl">{error&&<p role="alert" className="mb-3 rounded bg-rose-50 p-3 text-sm text-rose-800">{error}</p>}<EditAccountForm editing={editing} departments={departments} busy={busy} onChange={setEditing}
   reason={editReason} onReasonChange={setEditReason} protocol={editProtocol}
   onSave={()=>{if(!editReason.trim()){setError('Informe a justificativa da alteração.');return;}
-   if(!window.confirm('Publicar as alterações de acesso desta conta?'))return;
+   const current=users.find(u=>u.id===editing.id);if(!current||current.updatedAt!==editing.updatedAt){setError('O cadastro mudou. Feche e reabra a edição.');return;}
+   const labels:Record<string,string>={name:'Nome',role:'Perfil',department:'Departamento',jobTitle:'Cargo',active:'Conta ativa',processPermissions:'Permissões'};
+   const keys=['name','role','department','jobTitle','active','processPermissions'] as const;
+   const differences=keys.filter(k=>JSON.stringify(current[k]??null)!==JSON.stringify(editing[k]??null)).map(k=>labels[k]+': '+JSON.stringify(current[k]??null)+' → '+JSON.stringify(editing[k]??null));
+   if(!differences.length){setError('Nenhuma alteração identificada.');return;}
+   if(!window.confirm('Publicar as alterações de acesso desta conta?\n\n'+differences.join('\n')+'\n\nJustificativa: '+editReason))return;
    void action(async()=>{const metadata={reason:editReason,protocol:editProtocol,expectedUpdatedAt:editing.updatedAt};
    if(editing.email.toLowerCase()===INITIAL_ADMIN_EMAIL)await updateAccountJobTitle(editing,editing.jobTitle||'',metadata);
    else {const permissions=editing.processPermissions??(editing.canEditProcesses?['edit']:[]);await updateAccount(editing,{name:editing.name,role:editing.role,department:editing.department,jobTitle:editing.jobTitle||'',active:editing.active,canEditProcesses:permissions.includes('edit'),processPermissions:permissions as AccountProfile['processPermissions']},departments,metadata);}
