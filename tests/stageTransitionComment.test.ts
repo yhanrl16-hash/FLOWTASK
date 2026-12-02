@@ -81,7 +81,7 @@ assert.ok(modal.includes('stageTransitionSuggestion(destination,task)'), 'Troca 
 assert.ok(modal.includes('Restaurar sugestão da etapa'), 'Usuário pode restaurar modelo após editar');
 assert.ok(modal.includes('setComment(e.target.value);setCommentEdited(true)'), 'Permite edição manual do comentário');
 assert.ok(!modal.includes('Comentário automático que será registrado'), 'Não cria caixa de prévia paralela');
-assert.match(bulk,/comments:appendStageTransitionComment\(task,change\.id,destination\.name,actor,nowIso\)/,'Transição em lote registra comentário na mesma transação do Firestore');
+assert.ok(bulk.includes('comments:appendStageTransitionComment(task,change.id,destination.name,actor,nowIso,'),'Transição em lote registra comentário na mesma transação do Firestore');
 assert.ok(modal.includes('if (!comment.trim())'), 'Não confirma encaminhamento com comentário vazio');
 assert.match(bulk,/if\(task\.currentStageId===destination\.id\)throw/,'Não comentar sem mudança efetiva de etapa');
 console.log('Comentários de transição: destino real, edição manual, integridade, idempotência e lote OK.');

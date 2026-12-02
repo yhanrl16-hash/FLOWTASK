@@ -1,3 +1,4 @@
+import {buildFinalHandoffComment,isFinalCommentStage} from './finalHandoffComment';
 import {stageRecordedContext} from './stageRecordedContext';
 import type {CommentItem,ProcessTask,Stage} from '../types';
 import {getAdministrativeRefund} from './refundDeductions';
@@ -48,7 +49,7 @@ function archivePaymentLine(kind:string,dateValue:string|undefined,processNumber
  * Linhas de pagamento dependem de valores positivos e metadados reais.
  * Nenhum comentário histórico ou confirmação de etapa é alterado.
  */
-export function archiveStageComment(task:Partial<ProcessTask>):string{
+function legacyArchivePaymentTemplate(task:Partial<ProcessTask>):string{
  const heading='PROCESSO ENCAMINHADO PARA ARQUIVO';
  if(!task.category)return heading;
  let refund:number|undefined,iptu:number|undefined,costs:number|undefined;
@@ -89,6 +90,7 @@ export function archiveStageComment(task:Partial<ProcessTask>):string{
  if(identity.length)result.push(identity.join(' - '));
  return result.join('\n\n');
 }
+export const archiveStageComment=buildFinalHandoffComment;
 export function stageApprovalTechnicalSuggestion(task:Pick<ProcessTask,
  'category'|'priority'|'clientId'|'clientName'|'quadra'|'lote'|'loteamento'|'enterprise'|'companySpe'|'customFields'|'documents'>):string{
  const lines:string[]=[];
@@ -126,7 +128,7 @@ export const APPROVAL_STAGE_COMMENT_TEMPLATE=[
  'CAMINHO: "{CAMINHO}"'
 ].join('\n');
 type StageCommentContext=Parameters<typeof stageApprovalTechnicalSuggestion>[0] &
- Partial<Pick<ProcessTask,'distratoData'|'adminCancellationData'|'agreementData'|'paymentAllocations'|'paymentDate'|'paymentProcessNumber'|'installmentMaintenance'|'paymentEntries'|'maintenancePayments'|'payment'|'pendings'|'approvals'|'approvalForwardedAt'>>;
+ Partial<Pick<ProcessTask,'distratoData'|'adminCancellationData'|'agreementData'|'paymentAllocations'|'paymentDate'|'paymentProcessNumber'|'installmentMaintenance'|'paymentEntries'|'maintenancePayments'|'payment'|'pendings'|'approvals'|'approvalForwardedAt'|'id'|'processNumber'|'taskName'>>;
 export function renderStageCommentTemplate(
  template:string,
  stage:Pick<Stage,'name'>,
@@ -154,7 +156,7 @@ export function renderStageCommentTemplate(
   QUADRA:safe(task.quadra),LOTE:safe(task.lote),
   EMPREENDIMENTO:project.toLocaleUpperCase('pt-BR'),
   CAMINHO:safe(saved)||safe(localDocument),IDENTIFICACAO:identity,
-  PAGAMENTO_IPTU_TAXAS:archiveStageComment(task).split('\n\n')
+  PAGAMENTO_IPTU_TAXAS:legacyArchivePaymentTemplate(task).split('\n\n')
    .filter(line=>line.startsWith('PAGAMENTO DE ')).join('\n')
  };
  const allowed=new Set([...STAGE_COMMENT_TOKENS,'ENCAMINHAMENTO']);
@@ -165,13 +167,13 @@ export function renderStageCommentTemplate(
  }).join('\n').replace(/\n{3,}/g,'\n\n').trim();
 }
 export function stageTransitionSuggestion(
- stage:Pick<Stage,'name'|'isApprovalStage'|'commentSuggestionTemplate'>|undefined,
+ stage:(Pick<Stage,'name'|'isApprovalStage'|'commentSuggestionTemplate'>&Partial<Stage>)|undefined,
  task:StageCommentContext,
 ):string{
  if(!stage?.name.trim())return '';
  // Campo ausente ou vazio mantém o comportamento padrão já aceito.
  const custom=stage.commentSuggestionTemplate?.trim();
- if(!custom&&isArchiveDestination(stage.name))return [archiveStageComment(task),stageRecordedContext(stage,task)].filter(Boolean).join('\n\n');
+ if(isArchiveDestination(stage.name)||isFinalCommentStage(stage))return buildFinalHandoffComment(task);
  const template=custom||(isApprovalDestination(stage)?APPROVAL_STAGE_COMMENT_TEMPLATE:DEFAULT_STAGE_COMMENT_TEMPLATE);
  return [renderStageCommentTemplate(template,stage,task)||stageTransitionCommentText(stage.name),stageRecordedContext(stage,task)].filter(Boolean).join('\n\n');
 }
@@ -189,7 +191,7 @@ export function appendStageTransitionComment(
  task:Pick<ProcessTask,'comments'> & Partial<ProcessTask>,
  historyId:string,stageName:string,actor:{id:string;name:string;role:string},timestamp:string,content?:string,
 ):CommentItem[]{
- const suggestion=!content?[isArchiveDestination(stageName)?archiveStageComment(task):stageTransitionCommentText(stageName),stageRecordedContext({name:stageName},task)].filter(Boolean).join('\n\n'):undefined;
+ const suggestion=!content?(isArchiveDestination(stageName)||isFinalCommentStage({name:stageName})?buildFinalHandoffComment(task):[stageTransitionCommentText(stageName),stageRecordedContext({name:stageName},task)].filter(Boolean).join('\n\n')):undefined;
  const automatic=automaticStageTransitionComment(historyId,stageName,actor,timestamp,content||suggestion);
  const previous=task.comments||[];
  return previous.some(entry=>entry.id===automatic.id)?previous:[automatic,...previous];

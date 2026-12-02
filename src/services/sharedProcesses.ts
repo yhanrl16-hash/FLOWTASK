@@ -9,6 +9,7 @@ import {validateEffectiveApprovalTime} from '../utils/approvalEffectiveTime';
 import {standardTaskName} from '../utils/processIdentity';
 import {appendAnalysisStartComment} from '../utils/conferenceWorkClock';
 import {synchronizeDistratoToAdministrative,distratoCostsSync} from '../utils/canonicalDistratoAllocation';
+import {buildFinalHandoffComment} from '../utils/finalHandoffComment';
 import {appendStageTransitionComment} from '../utils/stageTransitionComment';
 import {createProcessesWithIdentity} from './processIdentity';
 import {appendProcessRemittance,validateRemittance,validateRemittanceDay} from '../utils/processRemittance';
@@ -278,10 +279,10 @@ export async function forwardSharedProcesses(ids:string[],destination:Remittance
    const remitted=appendProcessRemittance(task,entry);
    // A remessa ao Arquivo é um evento real, distinto da simples mudança
    // de etapa; o comentário acompanha a mesma transação no Firestore.
-   if(remitted===task||!['Arquivo Geral','Arquivo & Financeiro'].includes(destination))return remitted;
+   if(remitted===task)return remitted;
    return {...remitted,comments:appendStageTransitionComment(
-    remitted,'remittance-'+entry.id,'Arquivo',
-    {id:actor.id,name:actor.name,role:actor.role||'Operador'},sentAt,
+    remitted,'remittance-'+entry.id,destination==='Depto Financeiro'?'Pagamento':'Arquivo',
+    {id:actor.id,name:actor.name,role:actor.role||'Operador'},sentAt,buildFinalHandoffComment(remitted),
    )};
   });
   for(let i=0;i<updated.length;i++)tx.update(snapshots[i].ref,{task:clean(updated[i]),updatedAt:sentAt});
@@ -320,7 +321,7 @@ export async function advanceSharedProcesses(ids:string[],destination:Stage,stag
     timers.push({id:crypto.randomUUID(),stageId:destination.id,stageName:destination.name,startedAt:nowIso,deadlineAt:deadline,status:'em_andamento',elapsedMs:0,previousStageName:source.name});
     const change={id:crypto.randomUUID(),timestamp:nowIso,user:actor.name,previousStageName:source.name,newStageName:destination.name,reason,...(archiveEffectiveDate?{archiveEffectiveDate}:{}),previousTimerDurationMs:elapsed,completedOnTime:priorHadSla?!overdue:undefined,previousDeadline:priorHadSla?task.currentStageDeadlineAt:undefined,newDeadline:nextHasSla?deadline:undefined};
     const audit={id:crypto.randomUUID(),taskId:task.id,processNumber:task.processNumber,timestamp:nowIso,user:actor.name,action:'Mudança de Etapa',previousValue:source.name,newValue:destination.name,details:reason};
-    const updated:ProcessTask={...task,currentStageId:destination.id,currentStageStartedAt:nowIso,currentStageDeadlineAt:deadline,isOverdueEver:task.isOverdueEver||overdue,timers,history:[change,...task.history],auditLogs:[audit,...task.auditLogs],comments:appendStageTransitionComment(task,change.id,destination.name,actor,nowIso)};
+    const updated:ProcessTask={...task,currentStageId:destination.id,currentStageStartedAt:nowIso,currentStageDeadlineAt:deadline,isOverdueEver:task.isOverdueEver||overdue,timers,history:[change,...task.history],auditLogs:[audit,...task.auditLogs],comments:appendStageTransitionComment(task,change.id,destination.name,actor,nowIso,isFormalFinalStage(destination)?buildFinalHandoffComment(task):undefined)};
     const assigned=applyProcessAssigneeRule(updated,rules,users,nowIso,destination);
     const withApprovalPending=synchronizeApprovalForwardingPending(assigned,stages,nowIso,task);
     const missing=validateStageWithAdministrativeException(withApprovalPending,destination,actor,reason);
