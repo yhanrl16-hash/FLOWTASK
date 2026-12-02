@@ -1,4 +1,5 @@
-/** Cores individuais dos cartões do Dashboard, salvas por navegador. */
+/** Legacy storage shape; the editor now selects one validated complete palette. */
+import {DESIGN_THEMES} from './designStudioThemes';
 export const DASHBOARD_CARD_COLORS_KEY='flowtask_dashboard_card_colors_v1';
 
 export const DASHBOARD_CARD_GROUPS=[
@@ -55,15 +56,20 @@ export function cleanDashboardCardColors(raw:unknown):DashboardCardColors{
  for(const id of DASHBOARD_CARD_IDS)if(validColor(source[id]))colors[id]=source[id] as string;
  return colors;
 }
+export function normalizeDashboardTheme(raw:unknown):DashboardCardColors{
+ const colors=cleanDashboardCardColors(raw);
+ const theme=DESIGN_THEMES.find(t=>DASHBOARD_CARD_IDS.every(id=>colors[id]===t[4]));
+ return theme?Object.fromEntries(DASHBOARD_CARD_IDS.map(id=>[id,theme[4]])) as DashboardCardColors:{};
+}
 export function loadDashboardCardColors():DashboardCardColors{
  try{
   if(typeof localStorage==='undefined')return {};
-  return cleanDashboardCardColors(JSON.parse(localStorage.getItem(DASHBOARD_CARD_COLORS_KEY)||'{}'));
+  return normalizeDashboardTheme(JSON.parse(localStorage.getItem(DASHBOARD_CARD_COLORS_KEY)||'{}'));
  }catch{return {};}
 }
 export function saveDashboardCardColors(colors:DashboardCardColors):void{
  if(typeof localStorage==='undefined')throw Error('O armazenamento deste navegador está indisponível.');
- localStorage.setItem(DASHBOARD_CARD_COLORS_KEY,JSON.stringify(cleanDashboardCardColors(colors)));
+ localStorage.setItem(DASHBOARD_CARD_COLORS_KEY,JSON.stringify(normalizeDashboardTheme(colors)));
 }
 export function bestCardTextColor(hex:string):'#101827'|'#ffffff'{
  const rgb=[1,3,5].map(i=>parseInt(hex.slice(i,i+2),16)/255);
