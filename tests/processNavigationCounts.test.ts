@@ -70,7 +70,8 @@ const finishedStages=[...stages,{id:'custom-done',name:'Concluído',order:7,side
 const unified=[row('both','final',{isArchived:true,remittances:archive.remittances}),row('custom','custom-done'),row('final-only','final')];
 assert.deepEqual(getUnifiedArchiveProcesses(unified,finishedStages).map(item=>item.id),['both'],
  'Arquivo inclui apenas arquivados com requisitos concluídos');
-const dashboard=readFileSync('src/components/DashboardView.tsx','utf8');
+const dashboardView=readFileSync('src/components/DashboardView.tsx','utf8');
+const dashboard=dashboardView+readFileSync('src/utils/dashboardSnapshot.ts','utf8');
 const sidebar=readFileSync('src/components/Sidebar.tsx','utf8');
 const app=readFileSync('src/App.tsx','utf8');
 for(const group of ['approvals','payments','completed'] as const){

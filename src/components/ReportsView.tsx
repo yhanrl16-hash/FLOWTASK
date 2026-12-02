@@ -1,5 +1,8 @@
 import {BulkStageControls,type BulkStageAdvance} from './BulkStageControls';
-import {isOperationallyActive,dashboardSlaBucket} from '../utils/dashboardMetrics';
+import {dashboardSlaBucket,openingBuckets} from '../utils/dashboardMetrics';
+import {dashboardSnapshot,dashboardIndicatorRows,dashboardMoneyRows,dashboardProcessSla} from '../utils/dashboardSnapshot';
+import {resolveProcessPriority} from '../utils/processPriority';
+import {getArchiveNavigationBuckets} from '../utils/archiveNavigation';
 import {downloadPdf,downloadExport} from '../utils/exportDownload';
 import { NewBadge } from './NewBadge';
 import { drawReportHeader } from '../utils/reportBranding';
@@ -20,7 +23,7 @@ import {
 import { jsPDF } from 'jspdf';
 import autoTable from 'jspdf-autotable';
 import { ProcessTask, Stage, User } from '../types';
-import { isTaskSlaExempt, isStageAfterApproval, calculateProcessSLA, formatDateTime, formatDuration, isTaskClosed, isTaskCompletedOrFinal } from '../utils/sla';
+import { isStageAfterApproval, calculateProcessSLA, formatDateTime, formatDuration, isTaskClosed } from '../utils/sla';
 import { exportArchiveRemittancePDF } from '../utils/processPdfExport';
 import {buildReportOperationalMetrics,reportPeriodTasks,formatReportElapsed,type ReportPeriod} from '../utils/reportOperationalMetrics';
 import {OperationalCharts} from './OperationalCharts';
@@ -52,13 +55,10 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
   const controlMetrics=buildReportOperationalMetrics(reportPeriodTasks(tasks,now,controlPeriod),stages,now);
   const fullMetrics=buildReportOperationalMetrics(tasks,stages,now);
 
-  const completedTasks = tasks.filter((t) => isTaskCompletedOrFinal(t.currentStageId, stages));
-  const activeTasks = tasks.filter(t=>isOperationallyActive(t,stages));
-  const overdueTasks = tasks.filter((t) => {
-    return dashboardSlaBucket(t,stages,now)==='prazo_vencido';
-  });
-  const tasksBreachedAnytime = tasks.filter((t) => t.isOverdueEver);
-  const archiveIds=tasks.filter(t=>t.isArchived||Boolean(t.remittances?.length)).map(t=>t.id);
+  const snapshot=React.useMemo(()=>dashboardSnapshot(tasks,stages,users,now),[tasks,stages,users,now]);
+  const archiveBuckets=getArchiveNavigationBuckets(tasks,stages);
+  const archiveTasks=archiveBuckets.sent;
+  const archiveIds=archiveTasks.map(t=>t.id);
   const overdueIds=tasks.filter(t=>dashboardSlaBucket(t,stages,now)==='prazo_vencido'||t.isOverdueEver).map(t=>t.id);
 
   const departmentCounts: Record<string, number> = {};
@@ -68,7 +68,8 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
 
   const typeCounts: Record<string, number> = {};
   tasks.forEach((t) => {
-    typeCounts[t.processType] = (typeCounts[t.processType] || 0) + 1;
+    const category=t.category||'Não informado';
+    typeCounts[category] = (typeCounts[category] || 0) + 1;
   });
 
   const stageAverages=stages.map(stage=>{
@@ -94,7 +95,7 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
       });
 
       const pageWidth = doc.internal.pageSize.getWidth();
-      const emitedAt = new Date().toLocaleString('pt-BR');
+      const emitedAt = now.toLocaleString('pt-BR',{timeZone:'America/Araguaina'});
 
       let currentY = drawReportHeader(doc, 'RELATÓRIO GERENCIAL DE PROCESSOS E SLA', [
         `Emissão: ${emitedAt} | Controle de prazos e tarefas administrativas`,
@@ -109,13 +110,13 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
       currentY += 5;
       autoTable(doc, {
         startY: currentY,
-        head: [['Total Processos', 'Concluídos', 'Em Andamento', 'SLA Vencido Atualmente', 'Histórico com Atraso']],
+        head: [['Total Processos', 'Em etapa final', 'Em Andamento', 'SLA Vencido Atualmente', 'Histórico com Atraso']],
         body: [[
           tasks.length.toString(),
-          completedTasks.length.toString(),
-          activeTasks.length.toString(),
-          overdueTasks.length.toString(),
-          tasksBreachedAnytime.length.toString(),
+          snapshot.emEtapaFinalCount.toString(),
+          snapshot.activeCount.toString(),
+          snapshot.vencidos.toString(),
+          snapshot.historicalOverdue.toString(),
         ]],
         theme: 'grid',
         headStyles: {
@@ -135,6 +136,24 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
 
       currentY = (doc as any).lastAutoTable.finalY + 10;
 
+      // Indicadores da visão geral, com as mesmas funções e o mesmo instante.
+      const dashboardSections=[
+        {title:'Indicadores da Dashboard - base completa',head:['Indicador','Resultado'],rows:dashboardIndicatorRows(snapshot)},
+        {title:'Indicadores financeiros da Dashboard',head:['Rubrica','Valor','Registros válidos'],rows:dashboardMoneyRows(snapshot)},
+        {title:'Qualidade dos dados financeiros',head:['Indicador','Ocorrências'],rows:[['Sem fonte confirmada',String(snapshot.finance.unverified)],['Pagamentos inválidos ou duplicados',String(snapshot.finance.invalidPayments)]]},
+        {title:'Volume por etapa',head:['Etapa','Processos'],rows:snapshot.stageStats.filter(row=>row.count>0).map(row=>[row.stage.name,String(row.count)])},
+        {title:'Novos processos - últimos 7 dias',head:['Data','Processos'],rows:openingBuckets(tasks,now,'week').map(row=>[row.label,String(row.value)])},
+        {title:'Novos processos - últimos 30 dias',head:['Data','Processos'],rows:openingBuckets(tasks,now,'month').map(row=>[row.label,String(row.value)])},
+        {title:'Novos processos - últimos 12 meses',head:['Mês','Processos'],rows:openingBuckets(tasks,now,'year').map(row=>[row.label,String(row.value)])},
+        {title:'Prioridades operacionais ativas',head:['Prioridade','Processos'],rows:Object.entries(snapshot.priorityCounts).filter(([,count])=>count>0).map(([priority,count])=>[priority.toUpperCase(),String(count)])},
+      ];
+      for(const section of dashboardSections){
+        if(currentY>240){doc.addPage();currentY=20;}
+        doc.setFontSize(10);doc.setFont('helvetica','bold');doc.setTextColor(30,41,59);
+        doc.text(section.title,14,currentY);
+        autoTable(doc,{startY:currentY+4,head:[section.head],body:section.rows.length?section.rows:[['Sem registros','—']],theme:'grid',headStyles:{fillColor:[30,58,110],textColor:255},styles:{fontSize:8},margin:{left:14,right:14,bottom:18}});
+        currentY=(doc as any).lastAutoTable.finalY+9;
+      }
       // Subtotais independentes por categoria, departamento e bloqueio.
       const subtotalSections = [
         { title: 'Subtotais por tipo de processo', rows: subtotalRows(typeCounts) },
@@ -158,27 +177,39 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
         currentY = (doc as any).lastAutoTable.finalY + 9;
       }
 
-      // Indicadores agregados canônicos, sempre sobre o histórico completo no PDF.
+      // O painel operacional é exportado com o mesmo período selecionado.
       if(currentY>220){doc.addPage();currentY=20;}
       doc.setFontSize(11);
       doc.setFont('helvetica','bold');
       doc.setTextColor(30,41,59);
-      doc.text('Indicadores operacionais - histórico completo',14,currentY);
+      doc.text(controlPeriod==='all'?'Indicadores operacionais - histórico completo':'Indicadores operacionais - últimos '+controlPeriod+' dias',14,currentY);
       autoTable(doc,{
         startY:currentY+4,
         head:[['Indicador','Resultado','Amostra / critério']],
         body:[
-          ['Tempo médio por etapa concluída',formatReportElapsed(fullMetrics.averageCompletedStageMs),String(fullMetrics.completedStageSamples)+' passagens encerradas'],
-          ['Tempo mediano por etapa concluída',formatReportElapsed(fullMetrics.medianCompletedStageMs),'Passagens encerradas com datas válidas'],
-          ['Tempo médio até conclusão registrada',formatReportElapsed(fullMetrics.averageCompletionMs),String(fullMetrics.completionSamples)+' conclusões datadas'],
-          ['Cumprimento de SLA',fullMetrics.slaCompliancePercent===null?'Sem registros':fullMetrics.slaCompliancePercent.toLocaleString('pt-BR',{maximumFractionDigits:1})+'%',fullMetrics.withinSla+'/'+fullMetrics.measuredSla+' passagens aferidas'],
-          ['Processos com retrabalho',String(fullMetrics.reworkCount),'Etapas repetidas registradas nos timers'],
-          ['Processos em andamento',String(fullMetrics.pending),'Não encerrados'],
+          ['Tempo médio por etapa concluída',formatReportElapsed(controlMetrics.averageCompletedStageMs),String(controlMetrics.completedStageSamples)+' passagens encerradas'],
+          ['Tempo mediano por etapa concluída',formatReportElapsed(controlMetrics.medianCompletedStageMs),'Passagens encerradas com datas válidas'],
+          ['Tempo médio até conclusão registrada',formatReportElapsed(controlMetrics.averageCompletionMs),String(controlMetrics.completionSamples)+' conclusões datadas'],
+          ['Cumprimento de SLA',controlMetrics.slaCompliancePercent===null?'Sem registros':controlMetrics.slaCompliancePercent.toLocaleString('pt-BR',{maximumFractionDigits:1})+'%',controlMetrics.withinSla+'/'+controlMetrics.measuredSla+' passagens aferidas'],
+          ['Processos com retrabalho',String(controlMetrics.reworkCount),'Etapas repetidas registradas nos timers'],
+          ['Processos em andamento',String(controlMetrics.pending),'Não encerrados'],
+          ['Total no período',String(controlMetrics.total),'Abertura no intervalo selecionado'],
+          ['Concluídos / encerrados',String(controlMetrics.closed),'Etapa encerrada ou arquivamento registrado'],
         ],
         theme:'grid',headStyles:{fillColor:[30,64,175],textColor:255},bodyStyles:{fontSize:8},
         margin:{left:14,right:14},
       });
       currentY=(doc as any).lastAutoTable.finalY+10;
+      for(const section of [
+       {title:'Etapas no período selecionado',head:['Etapa','Volume atual','Passagens','Tempo médio','Mediana'],rows:controlMetrics.stageRows.map(row=>[row.name,String(row.current),String(row.passages),formatReportElapsed(row.averageMs),formatReportElapsed(row.medianMs)])},
+       {title:'Prioridades anteriores à aprovação - período selecionado',head:['Prioridade','Processos'],rows:controlMetrics.priorityRows.map(([priority,count])=>[priority.toUpperCase(),String(count)])},
+       {title:'Processos pendentes mais antigos - período selecionado',head:['Processo','Etapa','Responsável','Tempo na etapa','SLA'],rows:controlMetrics.oldestPending.map(row=>[row.processNumber,row.stage,row.assignee,formatReportElapsed(row.durationMs),row.status])},
+      ]){
+       if(currentY>240){doc.addPage();currentY=20;}
+       doc.setFontSize(10);doc.setFont('helvetica','bold');doc.setTextColor(30,41,59);doc.text(section.title,14,currentY);
+       autoTable(doc,{startY:currentY+4,head:[section.head],body:section.rows.length?section.rows:[['Sem registros']],theme:'grid',headStyles:{fillColor:[30,58,110],textColor:255},styles:{fontSize:8},margin:{left:14,right:14,bottom:18}});
+       currentY=(doc as any).lastAutoTable.finalY+9;
+      }
       if(currentY>230){doc.addPage();currentY=20;}
 
       // Section: Processos Críticos / Vencidos
@@ -196,7 +227,7 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
         .map((t) => {
           const sla = calculateProcessSLA(t, stages, now);
           const stageName = stages.find((s) => s.id === t.currentStageId)?.name || '';
-          const delayText = sla.isOverdue ? `+${sla.formattedDelay}` : 'Histórico gravado';
+          const delayText = dashboardProcessSla(t,stages,now).delayText;
           return [
             t.clientName,
             stageName,
@@ -253,38 +284,11 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
       doc.text('3. Desempenho e Produtividade por Responsável', 14, currentY);
 
       currentY += 4;
-      const responsibleRows = users.map((user) => {
-        const userTasks = tasks.filter(
-          (t) => (t.currentAssignee||'').toLowerCase() === user.name.toLowerCase()
-        );
-
-        let emAndamento = 0;
-        let vencidas = 0;
-        let finalizadas = 0;
-
-        userTasks.forEach((t) => {
-          const isCompleted = isTaskCompletedOrFinal(t.currentStageId, stages);
-          if (isCompleted) {
-            finalizadas++;
-          } else if(isOperationallyActive(t,stages)) {
-            emAndamento++;
-            if (dashboardSlaBucket(t,stages,now)==='prazo_vencido') vencidas++;
-          }
-        });
-
-        return [
-          user.name,
-          user.department,
-          userTasks.length.toString(),
-          emAndamento.toString(),
-          vencidas.toString(),
-          finalizadas.toString(),
-        ];
-      });
+      const responsibleRows=snapshot.responsibleStats.map(row=>[row.user.name,row.user.department,String(row.total),String(row.emAndamento),String(row.vencidas),String(row.finalizadas),row.avgDuration]);
 
       autoTable(doc, {
         startY: currentY,
-        head: [['Responsável', 'Departamento', 'Total Atribuído', 'Em Andamento', 'Vencidas', 'Finalizadas']],
+        head: [['Responsável', 'Departamento', 'Total Atribuído', 'Em Andamento', 'Vencidas', 'Finalizadas', 'Tempo médio']],
         body: responsibleRows,
         theme: 'grid',
         headStyles: {
@@ -320,16 +324,17 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
 
       currentY += 4;
       const allTaskRows = tasks.map((t) => {
-        const isCompleted = isTaskSlaExempt(t, stages);
-        const sla = calculateProcessSLA(t, stages, now);
+        const sla=dashboardProcessSla(t,stages,now);
         const stageName = stages.find((s) => s.id === t.currentStageId)?.name || '';
         return [
+          t.processNumber,
+          t.taskName||'',
           t.clientName,
           `${t.quadra}/${t.lote}`,
           stageName,
           t.currentAssignee,
-          sla.statusLabel,
-          t.priority.toUpperCase(),
+          sla.label,
+          resolveProcessPriority(t,stages,now).level.toUpperCase(),
         ];
       });
 
@@ -409,15 +414,14 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
     ];
 
     const rows = tasks.map((t) => {
-      const isCompleted = isTaskSlaExempt(t, stages);
-      const sla = calculateProcessSLA(t, stages, now);
+      const sla=dashboardProcessSla(t,stages,now);
       const stageName = stages.find((s) => s.id === t.currentStageId)?.name || '';
-      const delayHours = sla.isOverdue ? Math.round(sla.delayMs / (1000 * 3600)) : 0;
+      const delayHours = sla.delayHours;
 
       return [
         `"${t.processNumber}"`,
         `"${(t.taskName||'').replace(/"/g, '""')}"`,
-        `"${t.processType}"`,
+        `"${t.category||'Não informado'}"`,
         `"${(t.clientName||'').replace(/"/g, '""')}"`,
         `"${t.clientDoc}"`,
         `"${t.enterprise}"`,
@@ -427,10 +431,10 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
         `"${stageName}"`,
         `"${t.currentAssignee}"`,
         `"${t.department}"`,
-        `"${t.priority}"`,
+        `"${resolveProcessPriority(t,stages,now).level}"`,
         `"${formatDateTime(t.openedAt)}"`,
-        `"${formatDateTime(t.currentStageDeadlineAt)}"`,
-        `"${sla.statusLabel}"`,
+        `"${sla.bucket==='sem_sla'?'Não aplicável':formatDateTime(t.currentStageDeadlineAt)}"`,
+        `"${sla.label}"`,
         delayHours,
         `"${(t.clientBlocks || []).join(' | ').replace(/"/g, '""')}"`,
       ].join(';');
@@ -476,7 +480,7 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
           </button>
 
           <button
-            onClick={() => exportArchiveRemittancePDF(tasks)}
+            onClick={() => exportArchiveRemittancePDF(archiveTasks,undefined,{explicitSelection:true})}
             className="flex items-center gap-1.5 px-3.5 py-2 rounded-lg text-xs font-bold bg-purple-700 hover:bg-purple-800 text-white shadow-2xs transition active:scale-95 cursor-pointer"
             title="Gerar Guia de Remessa dos Processos Arquivados para o Arquivo e Financeiro"
           >
@@ -534,7 +538,7 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
             </select>
           </label>
         </div>
-        <p className="text-xs text-slate-600">O filtro considera a data de abertura do processo e afeta somente este painel; o restante do relatório e as exportações mantêm o escopo original.</p>
+        <p className="text-xs text-slate-600">O filtro considera a abertura do processo e também é aplicado à seção de indicadores operacionais do PDF. A visão geral da Dashboard, os demais totais e o CSV usam a base completa.</p>
         <OperationalCharts metrics={controlMetrics} onOpenTask={onOpenTask}/>
         <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
           {[
@@ -583,17 +587,17 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
       <div className="ft-report-status-grid grid grid-cols-2 sm:grid-cols-4 gap-4">
         <div className="bg-white p-4 rounded-xl border border-slate-200 shadow-xs">
           <div className="text-xs font-bold text-slate-500 uppercase tracking-wider">
-            Total Concluídos
+            Em etapa final
           </div>
-          <div className="text-2xl font-black text-emerald-700 mt-1">{completedTasks.length}</div>
+          <div className="text-2xl font-black text-emerald-700 mt-1">{snapshot.emEtapaFinalCount}</div>
           <div className="text-[11px] text-slate-400 mt-0.5">Em etapa final registrada</div>
         </div>
 
         <div className="bg-white p-4 rounded-xl border border-slate-200 shadow-xs">
           <div className="text-xs font-bold text-slate-500 uppercase tracking-wider">
-            Processos Pendentes
+            Em andamento
           </div>
-          <div className="text-2xl font-black text-indigo-700 mt-1">{activeTasks.length}</div>
+          <div className="text-2xl font-black text-indigo-700 mt-1">{snapshot.activeCount}</div>
           <div className="text-[11px] text-slate-400 mt-0.5">Ativos, inclusive sem SLA</div>
         </div>
 
@@ -601,7 +605,7 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
           <div className="text-xs font-bold text-rose-800 uppercase tracking-wider">
             Atualmente Vencidos
           </div>
-          <div className="text-2xl font-black text-rose-700 mt-1">{overdueTasks.length}</div>
+          <div className="text-2xl font-black text-rose-700 mt-1">{snapshot.vencidos}</div>
           <div className="text-[11px] text-rose-600 font-medium mt-0.5">SLA 48h violado</div>
         </div>
 
@@ -610,7 +614,7 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
             Passaram do Prazo (Histórico)
           </div>
           <div className="text-2xl font-black text-amber-900 mt-1">
-            {tasksBreachedAnytime.length}
+            {snapshot.historicalOverdue}
           </div>
           <div className="text-[11px] text-amber-700 font-medium mt-0.5">Registros com atraso</div>
         </div>
@@ -686,7 +690,7 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
       </div>
 
       {/* SEÇÃO DE PROCESSOS ARQUIVADOS & REMESSA PARA ARQUIVO GERAL E FINANCEIRO */}
-      <details className="ft-report-archive bg-white p-5 rounded-xl border border-slate-200 shadow-xs space-y-4"><summary className="cursor-pointer font-semibold text-sm text-purple-800 mb-3">Exibir processos encaminhados / arquivados ({tasks.filter(t=>t.isArchived||Boolean(t.remittances?.length)).length})</summary>
+      <details className="ft-report-archive bg-white p-5 rounded-xl border border-slate-200 shadow-xs space-y-4"><summary className="cursor-pointer font-semibold text-sm text-purple-800 mb-3">Exibir processos encaminhados / arquivados ({archiveTasks.length})</summary>
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-slate-100 pb-3">
           <div>
             <h3 className="text-sm font-bold text-slate-900 flex items-center gap-2">
@@ -699,7 +703,7 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
           </div>
 
           <button
-            onClick={() => exportArchiveRemittancePDF(tasks)}
+            onClick={() => exportArchiveRemittancePDF(archiveTasks,undefined,{explicitSelection:true})}
             className="px-3.5 py-1.5 rounded-lg text-xs font-bold bg-purple-700 hover:bg-purple-800 text-white shadow-xs transition flex items-center gap-1.5 cursor-pointer self-start sm:self-auto"
           >
             <Download className="w-3.5 h-3.5" />
@@ -708,7 +712,7 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
         </div>
 
         {onBulkStageAdvance&&<BulkStageControls stages={stages} ids={selectedArchive} visibleIds={archiveIds} onSelectAll={checked=>setSelectedArchive(checked?archiveIds:[])} onAdvance={onBulkStageAdvance} onSucceeded={ids=>setSelectedArchive(old=>old.filter(id=>!ids.includes(id)))}/>}
-        {tasks.filter((t) => t.isArchived || Boolean(t.remittances?.length)).length > 0 ? (
+        {archiveTasks.length > 0 ? (
           <div className="overflow-x-auto">
             <table className="ft-report-archive-table w-full text-left text-xs border-collapse">
               <thead>
@@ -724,8 +728,7 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-100">
-                {tasks
-                  .filter((t) => t.isArchived || Boolean(t.remittances?.length))
+                {archiveTasks
                   .map((t) => (
                     <tr key={t.id} className="hover:bg-slate-50">
                       <td className="py-2 px-3 font-mono font-bold text-purple-800">{onBulkStageAdvance&&<input type="checkbox" className="mr-2" aria-label={'Selecionar '+t.processNumber} checked={selectedArchive.includes(t.id)} onChange={()=>toggle(t.id,setSelectedArchive)}/>} {t.processNumber}</td>
@@ -813,7 +816,7 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
                       </td>
                       <td className="py-2.5 px-3 text-right">
                         <span className="font-mono text-xs font-bold text-rose-700 bg-rose-50 px-2 py-0.5 rounded border border-rose-200">
-                          {sla.isOverdue ? `+${sla.formattedDelay}` : 'Histórico gravado'}
+                          {dashboardProcessSla(t,stages,now).delayText}
                         </span>
                       </td>
                     </tr>
