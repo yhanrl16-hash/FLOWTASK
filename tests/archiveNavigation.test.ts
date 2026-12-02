@@ -13,8 +13,10 @@ const returned={...sent,id:'returned',currentStageStartedAt:'2026-12-03T12:00:00
 const cancelled={...sent,id:'cancelled',currentStageId:'cancel'};
 const buckets=getArchiveNavigationBuckets([ready,ready,stageOnly,blocked,sent,legacy,returned,cancelled,row('pay','pay'),row('approval','approval')],stages);
 assert.deepEqual(buckets.pending.map(t=>t.id),['ready','stage-only']);
-assert.deepEqual(buckets.sent.map(t=>t.id),['sent','legacy']);
+assert.deepEqual(buckets.sent.map(t=>t.id),['sent']);
 assert.equal(archiveNavigationBucket(blocked,stages),null);
+assert.equal(archiveNavigationBucket(legacy,stages),null);
+assert.equal(archiveNavigationBucket({...sent,pendings:[]},stages),null);
 assert.equal(archiveNavigationBucket(returned,stages),null);
 assert.equal(archiveNavigationBucket(cancelled,stages),null);
 console.log('Arquivo: subguias de pendentes e enviados OK');
