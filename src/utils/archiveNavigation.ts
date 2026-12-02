@@ -1,6 +1,6 @@
 import type {ProcessTask,Stage} from '../types';
 import {isProcessInNavigationGroup} from './processNavigationCounts';
-import {missingArchiveRequirements} from './postApprovalRequirements';
+import {missingArchiveRequirements,needsStageRecall} from './postApprovalRequirements';
 import {isFormalFinalStage} from './unilateralFinancialFinalization';
 import {isTaskCanceled} from './sla';
 
@@ -13,6 +13,7 @@ export type ArchiveNavigationTab=typeof ARCHIVE_NAVIGATION_TABS[number]['id'];
 export function archiveNavigationBucket(task:ProcessTask,stages:Stage[]):ArchiveNavigationTab|null{
  const stage=stages.find(s=>s.id===task.currentStageId);
  if(isTaskCanceled(task.currentStageId,stages)||/^(?:processo )?cancelad[oa]s?$/i.test(stage?.name.trim()||''))return null;
+ if(needsStageRecall(task,stages))return null;
  if(isProcessInNavigationGroup(task,stages,'archive'))return 'sent';
  if(task.isArchived||!stage||stage.isApprovalStage||stage.isPaymentStage)return null;
  const readyStage=isFormalFinalStage(stage)||stage.sidebarGroup==='archive'||stage.sidebarGroups?.includes('archive');
