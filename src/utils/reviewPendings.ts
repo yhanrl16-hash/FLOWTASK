@@ -211,17 +211,18 @@ export function effectiveInspectionPendings(task:ProcessTask,items:readonly Pend
  if(inspectionDeadlineApplies(task,stages))return [...items];
  return items.map(item=>(item.status==='pendente'||item.status==='em_andamento')&&isInspectionPending(task,item)?{...item,status:'cancelada' as const}:item);
 }
-export function pendingsWithSavedReview(task:ProcessTask,stages:Stage[]=[]):PendingItem[]{
+export function pendingsWithSavedReview(task:ProcessTask,stages?:Stage[]):PendingItem[]{
  // O checklist legado deixou de ser requisito: ocultá-lo da lista ativa antes
  // mesmo de ocorrer um novo salvamento, preservando o registro no Firestore.
- return effectiveInspectionPendings(task,(synchronizeFolderPathPending(preserveSavedReviewPendingStateOnStageChange(task)).pendings||[]).map(item=>
+ const items=(synchronizeFolderPathPending(preserveSavedReviewPendingStateOnStageChange(task)).pendings||[]).map(item=>
   (item.id==='review-pending:doc:'+RETIRED_DISTRATO_CHECKLIST_ID||item.id===pendingId('rule',RETIRED_OPEN_INSTALLMENTS_RULE_ID)||
    [ADMIN_AR_DOCUMENT_ID,ADMIN_COST_FORM_DOCUMENT_ID].some(id=>item.id===pendingId('doc',id)&&!reviewDocumentApplies(task,id))||
    (item.id===pendingId('doc',IMPROVEMENT_AUTHORIZATION_DOCUMENT_ID)&&!reviewDocumentApplies(task,IMPROVEMENT_AUTHORIZATION_DOCUMENT_ID))||
    (item.id===pendingId('doc',IMPROVEMENT_APPRAISAL_DOCUMENT_ID)&&!reviewDocumentApplies(task,IMPROVEMENT_APPRAISAL_DOCUMENT_ID))||
    (item.id===pendingId('rule',ARAGUAINA_NOTICE_RULE_ID)&&!isAraguainaReviewProcess(task)))&&
   (item.status==='pendente'||item.status==='em_andamento')
-   ?{...item,status:'cancelada' as const}:item),stages);
+   ?{...item,status:'cancelada' as const}:item);
+ return stages?effectiveInspectionPendings(task,items,stages):items;
 }
 
 /** Uma confirmação ou dispensa explícita prevalece sobre um marcador antigo de reabertura.
