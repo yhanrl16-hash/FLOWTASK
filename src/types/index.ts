@@ -161,6 +161,7 @@ export interface ApprovalAction {
 
 export interface StageHistoryEntry {
   id: string;
+  archiveEffectiveDate?: string;
   timestamp: string;
   user: string;
   previousStageName: string;
@@ -507,7 +508,7 @@ export interface InstallmentMaintenanceData {
 }
 
 export type RemittanceDestination='Arquivo Geral'|'Depto Financeiro'|'Arquivo & Financeiro';
-export interface ProcessRemittance {id:string;batchId:string;destination:RemittanceDestination;notes:string;sentAt:string;sentById:string;sentBy:string;}
+export interface ProcessRemittance {id:string;batchId:string;destination:RemittanceDestination;notes:string;sentAt:string;effectiveSentDate?:string;sentById:string;sentBy:string;}
 export interface ProcessPaymentEntry {
   notes?:string;
   id:string;
@@ -610,6 +611,7 @@ export interface ProcessTask {
   // Status de Arquivamento
   isArchived?: boolean;
   archivedAt?: string;
+  archiveEffectiveDate?: string;
   archivedBy?: string;
   archiveDestination?: 'Arquivo Geral' | 'Depto Financeiro' | 'Arquivo & Financeiro';
   archiveNotes?: string;
