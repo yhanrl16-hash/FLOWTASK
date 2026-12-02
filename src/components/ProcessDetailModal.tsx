@@ -658,6 +658,7 @@ export const ProcessDetailModal: React.FC<ProcessDetailModalProps> = ({
       return;
     }
     const pending=pendingsWithSavedReview(reviewTask,stages).find(item=>item.id===pendingId);
+    if(pending?.status==='cancelada'&&status==='concluida')return;
     if(!pending){window.alert('Pendência não encontrada. Atualize o processo.');return;}
     let confirmationNote:string|undefined;
     if(pendingId.startsWith(FINANCIAL_PENDING_PREFIX)){
