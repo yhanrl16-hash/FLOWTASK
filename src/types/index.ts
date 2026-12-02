@@ -524,6 +524,8 @@ export interface ProcessPaymentEntry {
   updatedBy:string;
 }
 export interface ProcessTask {
+  /** Formato do dossiê inteiro, escolhido explicitamente na aba Documentos. */
+  archiveMedium?: DocumentMedium;
   /** Registros explícitos de pagamentos; não são parcelas calculadas do distrato. */
   paymentEntries?: ProcessPaymentEntry[];
   completionRegistration?:{registeredAt:string;registeredBy:string;registeredById:string;stageId:string};
