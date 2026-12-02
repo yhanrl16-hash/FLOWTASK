@@ -1,7 +1,9 @@
 # Gemini — integração exclusiva do assistente FLOWTASK
 
 ## Escopo
-O assistente flutuante possui dois modos: **Processos** (comandos e ações existentes, consulta local e confirmação de operações) e **Gemini** (orientações gerais, sugestões de comandos, modelos de texto sem dados pessoais). O Gemini não recebe a base de processos, histórico de conversas, documentos, perfil, permissões, valores ou contexto de navegação. O único texto externo é a mensagem enviada deliberadamente no modo Gemini. Nenhuma saída do modelo é interpretada como comando de execução.
+O assistente utiliza uma única conversa. Comandos convencionais permanecem locais; solicitações não reconhecidas são convertidas em vocabulário operacional com referências opacas e interpretadas pelo Gemini. O modelo retorna JSON com uma intenção permitida. O navegador resolve as referências contra os processos já autorizados, consulta a base local sincronizada e prepara prévias de aprovação ou encaminhamento para confirmação explícita. Não há envio automático de registros nem execução arbitrária de código pelo modelo.
+
+A máscara conservadora substitui termos desconhecidos, nomes cadastrados e identificadores; não é uma garantia absoluta de anonimização. O interpretador não suporta todas as operações de gestão e não recebe o histórico completo. Uma nova publicação da callable assistantGemini é necessária, além da publicação do frontend.
 
 ## Ativação
 1. Gere uma chave no Google AI Studio: https://aistudio.google.com/apikey
@@ -16,4 +18,4 @@ A chave nunca deve estar no frontend, variável VITE_, Git, mensagens do chat ou
 A detecção de identificadores é preventiva, não garante anonimização. Não enviar nomes, dados pessoais, valores reais, segredos, documentos ou dados confidenciais, inclusive na modalidade paga sem aprovação da organização. No nível gratuito, o Google pode utilizar entradas e respostas para melhoria de produtos: https://ai.google.dev/gemini-api/terms. A função não fornece acesso à base nem executa operações.
 
 ## Validação
-Executar `npm run check`, verificar a callable autenticada e a recusa de contas não autorizadas, cota, ausência de chave, erro do provedor e mensagem confidencial. Confirmar que o modo Processos continua executando apenas as ações existentes após prévia e confirmação. A publicação Firebase e a do frontend são independentes; o código não comprova que a chave ou o modelo estão ativos.
+Executar `npm run check`, verificar a callable autenticada e a recusa de contas não autorizadas, cota, ausência de chave, erro do provedor e mensagem confidencial. Confirmar consulta local, interpretação de perguntas não reconhecidas, validação de referências, prévia e confirmação, e fallback sem IA. A publicação Firebase e a do frontend são independentes; o código não comprova que a chave ou o modelo estão ativos.
