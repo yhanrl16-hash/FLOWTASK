@@ -2,7 +2,7 @@ import {applyProcessAssigneeRule,type ProcessAssigneeRules} from '../utils/proce
 import {isTaskCanceled} from '../utils/sla';
 import {synchronizeAdminPaymentRecords} from '../utils/adminPaymentSynchronization';
 import {assertUnilateralFinancialRequirements,isFormalFinalStage} from '../utils/unilateralFinancialFinalization';
-import {afterApproval,ensurePostApprovalPendings,assertArchiveRequirements,explicitlyInArchive,regularizePostApproval,missingArchiveRequirements} from '../utils/postApprovalRequirements';
+import {afterApproval,ensurePostApprovalPendings,assertArchiveRequirements,explicitlyInArchive,regularizePostApproval,missingArchiveRequirements,requiresArchiveRecall} from '../utils/postApprovalRequirements';
 import {approvalTimeComments} from '../utils/approvalTimeComment';
 import {validateEffectiveApprovalTime} from '../utils/approvalEffectiveTime';
 import {standardTaskName} from '../utils/processIdentity';
@@ -150,8 +150,10 @@ export async function saveSharedProcess(task:ProcessTask, existing=false, actor=
    const result=clean(options.stages&&afterApproval(normalized,options.stages)?ensurePostApprovalPendings(normalized,payload.updatedAt):normalized);
    if((options.stages&&result.currentStageId!==current.currentStageId&&isFormalFinalStage(options.stages.find(s=>s.id===result.currentStageId)))||(result.completionRegistration&&result.completionRegistration.registeredAt!==current.completionRegistration?.registeredAt))assertUnilateralFinancialRequirements(result);
    if((result.isArchived&&!current.isArchived)||(options.stages&&stageChanged&&explicitlyInArchive(result,options.stages)&&!explicitlyInArchive(current,options.stages)))assertArchiveRequirements(result);
-   tx.update(ref,{...payload,task:result});
-   return result;
+   // If an already-remitted record loses an obligatory confirmation, persist the recall.
+   const validated=options.stages&&requiresArchiveRecall(result,options.stages)?clean(regularizePostApproval(result,options.stages,{name:actor},payload.updatedAt)):result;
+   tx.update(ref,{...payload,task:validated});
+   return validated;
   });
  }else{
   const prepared=options.stages&&afterApproval(task,options.stages)?ensurePostApprovalPendings(task,payload.updatedAt):synchronizeFolderPathPending(task);
@@ -329,14 +331,14 @@ export async function regularizeSharedPostApproval(stages:Stage[],actor:AccountP
  const results:{id:string;message:string;ok:boolean}[]=[];
  for(const entry of snapshot.docs){
   const candidate=entry.data().task as ProcessTask;
-  if(!candidate||!afterApproval(candidate,stages))continue;
+  if(!candidate||(!afterApproval(candidate,stages)&&!requiresArchiveRecall(candidate,stages)))continue;
   try{const message=await runTransaction(accessDb,async tx=>{
    const snap=await tx.get(entry.ref);if(!snap.exists())return 'Ignorado: excluído.';
    const task=snap.data().task as ProcessTask;
    const at=new Date().toISOString();const next=regularizePostApproval(task,stages,actor,at);
    if(JSON.stringify(next)===JSON.stringify(task))return 'Sem alterações.';
    tx.update(entry.ref,{task:clean(next),updatedAt:at});
-   return explicitlyInArchive(task,stages)&&missingArchiveRequirements(task).length?'Retornado para Finalizados.':'Pendências sincronizadas.';
+   return requiresArchiveRecall(task,stages)?'Retornado para Finalizados.':'Pendências sincronizadas.';
   });results.push({id:entry.id,message,ok:true});}catch(error){results.push({id:entry.id,message:error instanceof Error?error.message:String(error),ok:false});}
  }
  return results;
