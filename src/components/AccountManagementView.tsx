@@ -5,7 +5,8 @@ import {INITIAL_ADMIN_EMAIL} from '../services/accessPolicy';
 import type {AccessInvitation,AccountProfile} from '../services/accessPolicy';
 import {authorizeAccount,updateAccount,updateAccountJobTitle,addDepartment,setDepartmentActive,watchInvitations,setInvitationActive,removeManagedAccess,watchAccessRequests,approveAccessRequest,rejectAccessRequest} from '../services/accountAccess';
 import type {AccessRequest} from '../services/accountAccess';
-import {NewBadge} from './NewBadge';
+import {OrganizationAccessOverview,OrganizationActivity} from './accounts/OrganizationOverview';
+import {JobTitlesSection,useJobTitles} from './accounts/JobTitlesSection';
 import {sendGmailInvitation} from '../services/gmailInvites';
 import {AccountUsersTable} from './accounts/AccountUsersTable';
 import {AccountInvitationsSection} from './accounts/AccountInvitationsSection';
@@ -20,6 +21,10 @@ import {createUsernameAccount,resetUsernamePassword} from '../services/accountAc
 import type {UsernameCredentials} from '../services/accountAccess';
 export function AccountManagementView(){
  const {profile,users,departments}=useAccess();
+ const [tab,setTab]=useState<'users'|'departments'|'jobs'|'profiles'|'audit'>('users');
+ const [userMode,setUserMode]=useState<'directory'|'requests'|'participants'>('directory');
+ const [createMode,setCreateMode]=useState<'none'|'invite'|'username'>('none');
+ const jobTitles=useJobTitles(profile.role==='Administrador');
  const [invites,setInvites]=useState<AccessInvitation[]>([]);
  const [requests,setRequests]=useState<AccessRequest[]>([]);
  const [name,setName]=useState('');
@@ -58,9 +63,14 @@ export function AccountManagementView(){
   }
  };
  if(profile.role!=='Administrador')return <p role="alert">Somente o administrador pode gerenciar acessos.</p>;
- return <div className="mx-auto max-w-6xl space-y-5"><header><h1 className="text-2xl font-extrabold text-blue-950">Usuários e departamentos<NewBadge feature="account-management-v1" label="Gerenciamento de login"/></h1><p className="mt-2 text-sm text-slate-500">Você pode autorizar um e-mail antes de a pessoa existir no Firebase. No primeiro acesso, o convidado entra com Google ou cria sua autenticação e confirma o e-mail. Para excluir também a identidade Firebase, publique a função administrativa de exclusão.</p></header>{error&&<p role="alert" className="rounded bg-rose-50 p-3 text-sm text-rose-800">{error}</p>}{message&&<p role="status" className="rounded bg-emerald-50 p-3 text-sm text-emerald-800">{message}</p>}
- <WorkflowParticipantsSection actor={profile} accounts={users}/>
- <AccessRequestsSection requests={requests} departments={departments} roles={requestRoles}
+ return <div className="mx-auto max-w-6xl space-y-4">
+ <header><h1 className="text-2xl font-extrabold text-blue-950">Gestão Organizacional</h1><p className="mt-1 text-sm text-slate-500">Pessoas, estrutura e controle de acessos.</p></header>
+ <nav aria-label="Gestão Organizacional" className="flex flex-wrap gap-1 border-b pb-2">{([{id:'users',label:'Usuários'},{id:'departments',label:'Departamentos'},{id:'jobs',label:'Cargos'},{id:'profiles',label:'Perfis de acesso'},{id:'audit',label:'Auditoria'}] as const).map(item=><button key={item.id} type="button" aria-pressed={tab===item.id} onClick={()=>setTab(item.id)} className={'rounded-lg px-3 py-2 text-sm font-semibold '+(tab===item.id?'bg-blue-700 text-white':'text-slate-600 hover:bg-slate-100')}>{item.label}</button>)}</nav>
+ {error&&<p role="alert" className="rounded bg-rose-50 p-3 text-sm text-rose-800">{error}</p>}{message&&<p role="status" className="rounded bg-emerald-50 p-3 text-sm text-emerald-800">{message}</p>}
+ {tab==='users'&&<section className="space-y-3">
+ <nav aria-label="Tipos de cadastro" className="flex flex-wrap gap-2">{([{id:'directory',label:'Contas'},{id:'requests',label:'Solicitações e convites'},{id:'participants',label:'Participantes sem login'}] as const).map(item=><button key={item.id} type="button" aria-pressed={userMode===item.id} onClick={()=>setUserMode(item.id)} className={'rounded border px-3 py-1.5 text-xs font-semibold '+(userMode===item.id?'border-blue-600 text-blue-700':'text-slate-600')}>{item.label}{item.id==='requests'&&requests.some(r=>r.status==='pending')?' ('+requests.filter(r=>r.status==='pending').length+')':''}</button>)}</nav>
+ {userMode==='participants'&&<WorkflowParticipantsSection actor={profile} accounts={users}/>}
+ {userMode==='requests'&&<><AccessRequestsSection requests={requests} departments={departments} roles={requestRoles}
   jobTitles={requestJobTitles} onJobTitleChange={(uid,value)=>setRequestJobTitles(old=>({...old,[uid]:value}))} departmentIds={requestDepartments} currentUid={profile.id} busy={busy}
   permissions={requestPermissions} onPermissionsChange={(uid,permissions)=>setRequestPermissions(old=>({...old,[uid]:permissions}))}
   onRoleChange={(uid,role)=>setRequestRoles(old=>({...old,[uid]:role}))}
@@ -73,7 +83,13 @@ export function AccountManagementView(){
   onReject={req=>action(()=>rejectAccessRequest(req),'Solicitação recusada.')}
   onRemove={req=>{setError('');setMessage('');setConfirmation('');setRemoving({kind:'request',name:req.name,email:req.email,uid:req.uid});}}
  />
- <InviteUserForm name={name} email={email} role={role} department={department} jobTitle={jobTitle} onJobTitleChange={setJobTitle} departments={departments}
+<AccountInvitationsSection invites={invites} busy={busy}
+   onToggle={i=>action(()=>setInvitationActive(i.email,!i.active),'Autorização atualizada.')}
+   onRemove={i=>{setError('');setConfirmation('');setRemoving({kind:'invitation',name:i.name,email:i.email});}}
+ /></>}
+ {userMode==='directory'&&<>
+ <div className="flex flex-wrap justify-end gap-2"><button type="button" onClick={()=>setCreateMode(createMode==='invite'?'none':'invite')} aria-expanded={createMode==='invite'} className="rounded-lg bg-emerald-700 px-3 py-2 text-sm font-semibold text-white">+ Convidar por e-mail</button><button type="button" onClick={()=>setCreateMode(createMode==='username'?'none':'username')} aria-expanded={createMode==='username'} className="rounded-lg border px-3 py-2 text-sm font-semibold">+ Criar login</button></div>
+ {createMode==='invite'&&<InviteUserForm name={name} email={email} role={role} department={department} jobTitle={jobTitle} onJobTitleChange={setJobTitle} departments={departments}
   permissions={newPermissions} busy={busy} generatedInvite={generatedInvite}
   onNameChange={setName} onEmailChange={setEmail} onRoleChange={setRole} onDepartmentChange={setDepartment}
   onPermissionsChange={setNewPermissions}
@@ -85,11 +101,11 @@ export function AccountManagementView(){
   },'Convite autorizado. Copie a mensagem e envie ao destinatário.')}
   onCopy={()=>{if(generatedInvite)navigator.clipboard.writeText(generatedInvite.message).catch(()=>setError('Não foi possível copiar. Selecione o texto manualmente.'));}}
   onSend={()=>{if(generatedInvite)void action(()=>sendGmailInvitation(new URL(generatedInvite.link).searchParams.get('email')||'','Convite de acesso ao FLOWTASK',generatedInvite.message),'Convite enviado pelo Gmail. Confira também a pasta Enviados.');}}
- />
- <UsernameAccountSection departments={departments} busy={busy} credentials={usernameCredentials}
+ />}
+ {(createMode==='username'||usernameCredentials)&&<UsernameAccountSection departments={departments} busy={busy} credentials={usernameCredentials}
   onCreate={input=>{setUsernameCredentials(null);void action(async()=>{setUsernameCredentials(await createUsernameAccount(input));},'Usuário provisionado. Entregue a senha temporária por canal seguro.');}}
   onDismiss={()=>setUsernameCredentials(null)}
- />
+ />}
  <AccountUsersTable users={users} currentUid={profile.id} busy={busy}
    onEdit={user=>setEditing({...user})}
    onResetUsername={user=>{
@@ -99,30 +115,30 @@ export function AccountManagementView(){
    }}
    onRemove={user=>{setError('');setMessage('');setConfirmation('');setRemoving({kind:'account',name:user.name,email:user.email,uid:user.id});}}
  />
+ </>}</section>}
+ {tab==='departments'&&<AccountDepartmentsSection departments={departments} users={users} name={newDepartment} busy={busy} onNameChange={setNewDepartment}
+   onCreate={()=>action(async()=>{
+     if(departments.some(d=>d.name.toLowerCase()===newDepartment.trim().toLowerCase()))throw Error('Este departamento já existe.');
+     await addDepartment(newDepartment);setNewDepartment('');
+   },'Departamento criado.')}
+   onToggle={d=>action(()=>setDepartmentActive(d,!d.active),'Departamento atualizado. Usuários de departamento desativado não podem entrar.')}
+ />}
+ {tab==='jobs'&&<JobTitlesSection users={users} data={jobTitles}/>}
+ {tab==='profiles'&&<OrganizationAccessOverview users={users} onEdit={user=>setEditing({...user})}/>}
+ {tab==='audit'&&<OrganizationActivity users={users} requests={requests} invites={invites}/>}
  {removing&&<AccountRemovalDialog
    target={removing} confirmation={confirmation} busy={busy} error={error}
    onConfirmationChange={setConfirmation}
    onRemove={()=>action(async()=>{await removeManagedAccess(removing);setRemoving(null);setConfirmation('');},'Registro removido. Contas e solicitações também têm sua identidade Firebase excluída pelo serviço administrativo.')}
    onCancel={()=>{setRemoving(null);setConfirmation('');}}
  />}
- {editing&&<EditAccountForm editing={editing} departments={departments} busy={busy} onChange={setEditing}
+ {editing&&<div className="fixed inset-0 z-50 flex justify-end bg-black/30"><aside role="dialog" aria-modal="true" aria-label="Editar usuário" className="h-full w-full max-w-xl overflow-y-auto bg-white p-4 shadow-xl"><EditAccountForm editing={editing} departments={departments} busy={busy} onChange={setEditing}
   onSave={()=>action(async()=>{
    if(editing.email.toLowerCase()===INITIAL_ADMIN_EMAIL)await updateAccountJobTitle(editing,editing.jobTitle||'');
-   else await updateAccount(editing,{name:editing.name,role:editing.role,department:editing.department,jobTitle:editing.jobTitle||'',active:editing.active,canEditProcesses:(editing.processPermissions||[]).includes('edit'),processPermissions:editing.processPermissions||[]},departments);
+   else {const permissions=editing.processPermissions??(editing.canEditProcesses?['edit']:[]);await updateAccount(editing,{name:editing.name,role:editing.role,department:editing.department,jobTitle:editing.jobTitle||'',active:editing.active,canEditProcesses:permissions.includes('edit'),processPermissions:permissions as AccountProfile['processPermissions']},departments);}
    setEditing(null);
   },'Acesso atualizado.')}
   onCancel={()=>setEditing(null)}
- />}
- <AccountInvitationsSection invites={invites} busy={busy}
-   onToggle={i=>action(()=>setInvitationActive(i.email,!i.active),'Autorização atualizada.')}
-   onRemove={i=>{setError('');setConfirmation('');setRemoving({kind:'invitation',name:i.name,email:i.email});}}
- />
- <AccountDepartmentsSection departments={departments} name={newDepartment} busy={busy} onNameChange={setNewDepartment}
-   onCreate={()=>action(async()=>{
-     if(departments.some(d=>d.name.toLowerCase()===newDepartment.trim().toLowerCase()))throw Error('Este departamento já existe.');
-     await addDepartment(newDepartment);setNewDepartment('');
-   },'Departamento criado.')}
-   onToggle={d=>action(()=>setDepartmentActive(d,!d.active),'Departamento atualizado. Usuários de departamento desativado não podem entrar.')}
- />
+ /></aside></div>}
  </div>;
 }

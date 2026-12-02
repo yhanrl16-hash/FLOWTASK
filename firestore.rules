@@ -144,6 +144,16 @@ service cloud.firestore {
    allow update: if (admin() && validInvite(request.resource.data,key) && request.resource.data.claimedUid==resource.data.claimedUid) || (verified() && email()==key && resource.data.active==true && resource.data.claimedUid==null && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['claimedUid']) && request.resource.data.claimedUid==request.auth.uid && getAfter(memberPath()).data.email==key);
    allow delete: if admin() && key!='yhanrl16@gmail.com' && (resource.data.claimedUid==null || !existsAfter(/databases/$(database)/documents/flowtaskAccounts/$(resource.data.claimedUid)));
   }
+  // Cargos: metadados organizacionais, sem efeito sobre autorização.
+  match /flowtaskJobTitles/{id} {
+   allow read: if admin();
+   allow create, update: if admin() && request.resource.data.keys().hasOnly(['id','name','active'])
+     && request.resource.data.keys().hasAll(['id','name','active'])
+     && request.resource.data.id==id && request.resource.data.name is string
+     && request.resource.data.name.size()>0 && request.resource.data.name.size()<=120
+     && request.resource.data.active is bool;
+   allow delete: if false;
+  }
   match /flowtaskDepartments/{id} {
    allow read: if (verified() && exists(memberPath())) || bootstrap();
    allow create: if (admin() || bootstrap()) && validDepartment(request.resource.data,id);
