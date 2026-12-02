@@ -25,8 +25,9 @@ async function requireAdmin(request) {
 
 exports.generateSecureInvitation = onCall(async request => {
   const administrator = await requireAdmin(request);
-  const { name, email, role, departmentId, processPermissions = [] } = request.data || {};
+  const { name, email, role, departmentId, processPermissions = [], jobTitle = '' } = request.data || {};
   const targetEmail = cleanEmail(email);
+  if(typeof jobTitle !== 'string' || jobTitle.trim().length > 120) fail('invalid-argument','Cargo inválido.');
   if (role === "Administrador") fail("permission-denied", "Convites administrativos exigem provisionamento supervisionado.");
   if (!/^\S+@\S+\.\S+$/.test(targetEmail) || typeof name !== "string" || !name.trim() || name.length > 120)
     fail("invalid-argument", "Nome ou e-mail inválido.");
@@ -42,7 +43,7 @@ exports.generateSecureInvitation = onCall(async request => {
   link.searchParams.set("invite", token);
   const now = Date.now();
   await inviteRef.create({
-    email: targetEmail, name: name.trim(), role, departmentId, department: dep.data().name,
+    email: targetEmail, name: name.trim(), role, departmentId, department: dep.data().name, jobTitle: jobTitle.trim(),
     processPermissions, createdBy: request.auth.uid, createdByName: administrator.name,
     createdAt: admin.firestore.Timestamp.fromMillis(now),
     expiresAt: admin.firestore.Timestamp.fromMillis(now + expiresInMs),
@@ -77,7 +78,7 @@ exports.redeemSecureInvitation = onCall(async request => {
     const now = new Date().toISOString();
     tx.create(accountRef, {
       id: user.uid, email: data.email, name: data.name, role: data.role,
-      department: data.department, departmentId: data.departmentId,
+      department: data.department, departmentId: data.departmentId, jobTitle: data.jobTitle || '',
       active: true, avatar: "", createdAt: now, updatedAt: now,
       canEditProcesses: data.processPermissions.includes("edit"),
       processPermissions: data.processPermissions
@@ -235,6 +236,8 @@ exports.createUsernameAccount = onCall(async request => {
   const name = String(request.data?.name || "").trim();
   const role = request.data?.role;
   const departmentId = String(request.data?.departmentId || "");
+  const jobTitle = request.data?.jobTitle ?? '';
+  if(typeof jobTitle !== 'string' || jobTitle.trim().length > 120) fail('invalid-argument','Cargo inválido.');
   const processPermissions = request.data?.processPermissions ?? [];
   if (!usernamePattern.test(username)) fail("invalid-argument", "Usuário: 4 a 32 caracteres (a-z, 0-9, _ ou -), começando por letra.");
   if (!name || name.length > 120) fail("invalid-argument", "Informe um nome válido.");
@@ -256,7 +259,7 @@ exports.createUsernameAccount = onCall(async request => {
     await admin.auth().setCustomUserClaims(created.uid,{ft_username:username,ft_password_change_required:true});
     const now=new Date().toISOString();
     await db.collection("flowtaskAccounts").doc(created.uid).create({
-      id:created.uid,name,email:internalEmail,role,department:department.data().name,departmentId,
+      id:created.uid,name,email:internalEmail,role,department:department.data().name,departmentId,jobTitle:jobTitle.trim(),
       active:true,avatar:"",createdAt:now,updatedAt:now,
       canEditProcesses:processPermissions.includes("edit"),processPermissions
     });
