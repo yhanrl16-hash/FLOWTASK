@@ -1,5 +1,5 @@
 import {ARCHIVE_NAVIGATION_TABS,getArchiveNavigationBuckets,type ArchiveNavigationTab} from './utils/archiveNavigation';
-import {afterApproval,ensurePostApprovalPendings,assertArchiveRequirements,explicitlyInArchive,missingArchiveRequirements,finalizedStage} from './utils/postApprovalRequirements';
+import {afterApproval,ensurePostApprovalPendings,assertArchiveRequirements,explicitlyInArchive,missingArchiveRequirements,finalizedStage,requiresArchiveRecall} from './utils/postApprovalRequirements';
 import {useWallpaperSource} from './hooks/useWallpaperSource';
 import {approvalTimeComments} from './utils/approvalTimeComment';
 import {ProcessAssistant,type AssistantBatchProgress} from './components/ProcessAssistant';
@@ -2113,6 +2113,7 @@ export function App() {
               <h2 className="text-sm font-semibold">Regularização pós-aprovação</h2>
               <p className="text-xs">Inclui as três pendências por ID e retorna do Arquivo os processos incompletos. Destino: {finalizedStage(stages)?.name||'Configure uma etapa de Finalizados'}.</p>
               <p className="text-xs">Aprovados com requisitos pendentes: {tasks.filter(t=>afterApproval(t,stages)&&missingArchiveRequirements(t).length).length}</p>
+              <p role="status" className="text-xs font-bold text-amber-600">Remessas irregulares aguardando retorno definitivo: {tasks.filter(t=>requiresArchiveRecall(t,stages)).length}. Regularize antes de concluir as pendências para não reaproveitar uma remessa antiga.</p>
               <button type="button" className="rounded-lg border px-3 py-2 text-sm font-bold" disabled={!sharedReady||!sharedStagesReady||Boolean(sharedError)||Boolean(sharedStagesError)||processSyncPending>0||!finalizedStage(stages)} onClick={async e=>{
                 const button=e.currentTarget;
                 if(!window.confirm('Regularizar todos os processos após aprovação e retornar os incompletos do Arquivo para Finalizados?'))return;
