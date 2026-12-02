@@ -1369,8 +1369,7 @@ export function App() {
     const destination=stages.find(stage=>stage.id===stageId);
     if(!destination)throw Error('Etapa de destino não encontrada.');
     if(assigneeRulesPending)throw Error('Aguarde carregar a configuração de responsáveis.');
-    if(assigneeRulesReady&&ids.some(id=>{const task=tasks.find(item=>item.id===id);return Boolean(task&&selectConfiguredAssignee(task.category,assigneeRules,users));}))throw Error('Para aplicar o responsável definido por tipo, movimente estes processos individualmente.');
-    const results=await advanceSharedProcesses(ids,destination,stages,currentUser,reason);
+    const results=await advanceSharedProcesses(ids,destination,stages,currentUser,reason,assigneeRulesReady?assigneeRules:{},users);
     for(const entry of results.filter(x=>x.ok)){
       const task=tasks.find(t=>t.id===entry.id);
       if(!task)continue;
@@ -1734,7 +1733,7 @@ export function App() {
 
   // Both the full Settings page and the contextual overlay render the exact same
   // original editors; no duplicated persistence or independent settings state.
-  const renderFlowSection=(section:FlowIntelligenceSection)=><FlowIntelligenceView key={section} section={section} uid={currentUser.id} tasks={tasks} stages={stages} now={now} sync={{processesReady:sharedReady,processError:sharedError,stagesReady:sharedStagesReady,stageError:sharedStagesError,pendingWrites:processSyncPending,scheduleReady:slaScheduleReady,scheduleError:slaScheduleError,saturdayReady:saturdayAccessReady,saturdayError:saturdayAccessError}} onRetryClock={()=>{setSlaScheduleReady(false);setSaturdayAccessReady(false);setSlaScheduleError('');setSaturdayAccessError('');setFlowScheduleRetry(v=>v+1);}} onOpenTask={task=>setSelectedTask(task)}/>;
+  const renderFlowSection=(section:FlowIntelligenceSection)=><FlowIntelligenceView onBulkStageAdvance={authorizeProcessAction(currentUser,'approve')?handleBulkStageAdvance:undefined} key={section} section={section} uid={currentUser.id} tasks={tasks} stages={stages} now={now} sync={{processesReady:sharedReady,processError:sharedError,stagesReady:sharedStagesReady,stageError:sharedStagesError,pendingWrites:processSyncPending,scheduleReady:slaScheduleReady,scheduleError:slaScheduleError,saturdayReady:saturdayAccessReady,saturdayError:saturdayAccessError}} onRetryClock={()=>{setSlaScheduleReady(false);setSaturdayAccessReady(false);setSlaScheduleError('');setSaturdayAccessError('');setFlowScheduleRetry(v=>v+1);}} onOpenTask={task=>setSelectedTask(task)}/>;
   const renderSettingsEditors=(inline=false)=> (
 <section className="space-y-5">
 
@@ -1985,10 +1984,10 @@ export function App() {
           {currentView==='all_tasks'&&processTab==='queue'&&renderFlowSection('queue')}
           {currentView === 'all_tasks' && processTab!=='queue' && (
             <ProcessListView
+              onBulkStageAdvance={authorizeProcessAction(currentUser,'approve')?handleBulkStageAdvance:undefined}
               enableDuplicateReview
               enableProcessSpreadsheet
               processSpreadsheetReady={sharedReady&&sharedStagesReady&&!sharedError&&!sharedStagesError&&processSyncPending===0}
-              onBulkStageAdvance={authorizeProcessAction(currentUser,'approve')?handleBulkStageAdvance:undefined}
               onCorrectCompanyWork={currentUser.role==='Administrador'?async rows=>{
                 if(!sharedReady||sharedError||processSyncPending>0)throw Error('Aguarde a confirmação da base compartilhada e das gravações pendentes.');
                 return correctCompanyWorkRecords(rows,currentUser);
@@ -2014,6 +2013,7 @@ export function App() {
 
           {currentView === 'my_tasks' && (
             <ProcessListView
+              onBulkStageAdvance={authorizeProcessAction(currentUser,'approve')?handleBulkStageAdvance:undefined}
               onForwardProcesses={canEditProcess(currentUser)?handleForwardProcesses:undefined}
               tasks={getMyPendingTasks(tasks, currentUser.name, stages)}
               stages={stages}
@@ -2037,6 +2037,7 @@ export function App() {
           )}
           {currentView === 'overdue' && overdueTab!=='risk' && sharedReady && sharedStagesReady && (
             <ProcessListView
+              onBulkStageAdvance={authorizeProcessAction(currentUser,'approve')?handleBulkStageAdvance:undefined}
               onForwardProcesses={canEditProcess(currentUser)?handleForwardProcesses:undefined}
               tasks={getOverdueProcesses(tasks,stages,now)}
               stages={stages}
@@ -2065,6 +2066,7 @@ export function App() {
               </nav>
               <p className="mb-3 text-xs text-slate-400">Pendentes: sem envio registrado. Enviados: envio registrado, sem aprovação. Aprovados: aprovação registrada ou etapa explicitamente aprovada, inclusive etapas posteriores ativas. Encerrados e arquivados ficam fora deste controle.</p>
             <ProcessListView key={approvalTab}
+              onBulkStageAdvance={authorizeProcessAction(currentUser,'approve')?handleBulkStageAdvance:undefined}
               onForwardProcesses={canEditProcess(currentUser)?handleForwardProcesses:undefined}
               tasks={buckets[approvalTab]}
               stages={stages}
@@ -2089,6 +2091,7 @@ export function App() {
             <>
             <PaymentEntriesSummary tasks={tasks} onOpen={task=>{setCommentRequestedTab('pagamento');setSelectedTask(task);}}/>
             <ProcessListView
+              onBulkStageAdvance={authorizeProcessAction(currentUser,'approve')?handleBulkStageAdvance:undefined}
               onForwardProcesses={canEditProcess(currentUser)?handleForwardProcesses:undefined}
               tasks={getProcessesInNavigationGroup(tasks,stages,'payments')}
               stages={stages}
@@ -2120,6 +2123,7 @@ export function App() {
               }}>Regularizar todos os processos aprovados</button>
             </section>}
             <ProcessListView
+              onBulkStageAdvance={authorizeProcessAction(currentUser,'approve')?handleBulkStageAdvance:undefined}
               onForwardProcesses={canEditProcess(currentUser)?handleForwardProcesses:undefined}
               tasks={getProcessesInNavigationGroup(tasks,stages,'completed')}
               stages={stages}
@@ -2148,6 +2152,7 @@ export function App() {
               </nav>
               <p className="mb-3 text-xs text-slate-400">{archiveTab==='pending'?'Processos finalizados ou na etapa de Arquivo, com todos os requisitos atendidos e sem remessa vigente. Os processos bloqueados permanecem em Finalizados.':'Somente processos efetivamente encaminhados ao Arquivo ou com arquivamento registrado.'}</p>
               <ProcessListView key={'archive-'+archiveTab}
+              onBulkStageAdvance={authorizeProcessAction(currentUser,'approve')?handleBulkStageAdvance:undefined}
                 enableArchiveSummary={archiveTab==='sent'}
                 enableArchiveReport={archiveTab==='sent'}
                 onForwardProcesses={archiveTab==='pending'&&canEditProcess(currentUser)?handleForwardProcesses:undefined}
@@ -2171,6 +2176,7 @@ export function App() {
             try {category=decodeURIComponent(currentView.slice('category:'.length));} catch {return null;}
             if(!stages.some(stage=>stage.sidebarGroup===category||stage.sidebarGroups?.includes(category)))return null;
             return <ProcessListView
+              onBulkStageAdvance={authorizeProcessAction(currentUser,'approve')?handleBulkStageAdvance:undefined}
               onForwardProcesses={canEditProcess(currentUser)?handleForwardProcesses:undefined}
               tasks={tasks.filter(task=>(()=>{const stage=stages.find(stage=>stage.id===task.currentStageId);return stage?.sidebarGroups?.length?stage.sidebarGroups.includes(category):stage?.sidebarGroup===category})())}
               stages={stages}
