@@ -9,6 +9,8 @@ interface Props {
  departments:Department[];
  roles:Record<string,AccountProfile['role']>;
  departmentIds:Record<string,string>;
+ jobTitles?:Record<string,string>;
+ onJobTitleChange?:(uid:string,value:string)=>void;
  permissions:Record<string,NonNullable<AccountProfile['processPermissions']>>;
  onPermissionsChange:(uid:string,permissions:NonNullable<AccountProfile['processPermissions']>)=>void;
  currentUid:string;
@@ -21,7 +23,7 @@ interface Props {
 }
 
 /** These are only controls; account authorization and deletion are rechecked server-side. */
-export function AccessRequestsSection({requests,departments,roles,departmentIds,permissions,onPermissionsChange,currentUid,busy,onRoleChange,onDepartmentChange,onApprove,onReject,onRemove}:Props){
+export function AccessRequestsSection({requests,departments,roles,departmentIds,jobTitles,onJobTitleChange,permissions,onPermissionsChange,currentUid,busy,onRoleChange,onDepartmentChange,onApprove,onReject,onRemove}:Props){
  const pending=requests.filter(r=>r.status==='pending');
  const previous=requests.filter(r=>r.status!=='pending');
  return <>
@@ -33,6 +35,7 @@ export function AccessRequestsSection({requests,departments,roles,departmentIds,
     <div className="grid gap-3 sm:grid-cols-2">
      <label className="text-xs">Perfil<SearchableSelect className="mt-1 w-full rounded-lg border border-slate-300 bg-white p-2 text-sm" value={roles[req.uid]||'Visualização'} onChange={e=>onRoleChange(req.uid,e.target.value as AccountProfile['role'])}>{ACCESS_ROLES.map(role=><option key={role}>{role}</option>)}</SearchableSelect></label>
      <label className="text-xs">Departamento<SearchableSelect className="mt-1 w-full rounded-lg border border-slate-300 bg-white p-2 text-sm" value={departmentIds[req.uid]||''} onChange={e=>onDepartmentChange(req.uid,e.target.value)}><option value="">Selecione</option>{departments.filter(d=>d.active).map(d=><option key={d.id} value={d.id}>{d.name}</option>)}</SearchableSelect></label>
+     <label className="text-xs">Cargo<input maxLength={120} value={jobTitles?.[req.uid]||''} onChange={e=>onJobTitleChange?.(req.uid,e.target.value)} className="mt-1 w-full rounded-lg border bg-white p-2 text-sm"/></label>
     </div>
     <fieldset className="rounded border p-3">
      <legend className="text-xs font-bold">Permissões individuais</legend>
