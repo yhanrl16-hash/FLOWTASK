@@ -1096,7 +1096,7 @@ export function App() {
     const currentStage = stages.find((s) => s.id === task.currentStageId);
     const newStage = stages.find((s) => s.id === newStageId);
     if(!newStage || newStageId===task.currentStageId)throw new Error('Escolha uma etapa de destino válida e diferente da etapa atual.');
-    if(isArchiveStage(newStage))validateRemittanceDay(archiveEffectiveDate||'');
+    if(isArchiveStage(newStage)&&archiveEffectiveDate)validateRemittanceDay(archiveEffectiveDate);
     const paymentNote=isPaymentSchedulingStage(newStage)?savedPaymentContext(task):'';
 
     const nowIso = new Date().toISOString();
@@ -1395,8 +1395,7 @@ export function App() {
     const destination=stages.find(stage=>stage.id===stageId);
     if(!destination)throw Error('Etapa de destino não encontrada.');
     if(assigneeRulesPending)throw Error('Aguarde carregar a configuração de responsáveis.');
-    const archiveEffectiveDate=isArchiveStage(destination)?validateRemittanceDay(window.prompt('Informe a data efetiva de encaminhamento ao Arquivo (AAAA-MM-DD).')||''):undefined;
-    const results=await advanceSharedProcesses(ids,destination,stages,currentUser,reason,assigneeRulesReady?assigneeRules:{},users,archiveEffectiveDate);
+    const results=await advanceSharedProcesses(ids,destination,stages,currentUser,reason,assigneeRulesReady?assigneeRules:{},users);
     for(const entry of results.filter(x=>x.ok&&x.message!=='Já estava nesta etapa')){
       const task=tasks.find(t=>t.id===entry.id);
       if(!task)continue;

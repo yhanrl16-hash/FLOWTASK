@@ -46,7 +46,7 @@ assert.equal(data.slice(0,5),'%PDF-');
 assert.ok(data.length>1000);
 assert.ok(data.includes('PROC-2026-0061')||data.includes('PROC-2026-'),'Identificador da tarefa no relatório');
 assert.ok(doc.internal.pageSize.getWidth()<doc.internal.pageSize.getHeight(),'Retrato A4');
-assert.ok(data.includes('YHAN R. LOPES'));assert.ok(data.includes('ASSISTENTE ADMINISTRATIVO III'));assert.ok(data.includes('DATA DE RECEBIMENTO: conforme data/hora de cada processo'));assert.ok(!data.includes('Operador A')&&!data.includes('Operador B'));
+assert.ok(data.includes('YHAN R. LOPES'));assert.ok(data.includes('ASSISTENTE ADMINISTRATIVO III'));assert.ok(data.includes('DATA DE RECEBIMENTO:')&&data.includes('conforme data/hora'));assert.ok(!data.includes('Operador A')&&!data.includes('Operador B'));
 assert.ok(!/FLOWTASK|DistratoFlow/i.test(data));
 assert.ok(!data.includes('/Subtype /Image'),'Relatório do Arquivo não contém imagem de logomarca');
 assert.equal(archiveReportRows([{...routed,remittances:[],currentStageId:'stage-archive'}],stages).length,0);

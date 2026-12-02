@@ -275,6 +275,8 @@ export async function forwardSharedProcesses(ids:string[],destination:Remittance
    if(['Arquivo Geral','Arquivo & Financeiro'].includes(destination)){
     if(isTaskCanceled(task.currentStageId,stages)||/^(?:processo )?cancelad[oa]s?$/i.test(stages.find(s=>s.id===task.currentStageId)?.name.trim()||''))throw Error('Processo cancelado não pode ser encaminhado ao Arquivo.');
     assertArchiveRequirements(task);
+    const previous=(task.remittances||[]).find(row=>row.batchId===batchId);
+    if(previous&&previous.effectiveSentAt!==effectiveSentAt)throw Error('Esta remessa já foi registrada com outra data/hora. Confira o histórico.');
    }
    const entry:ProcessRemittance={id:batchId+'-'+task.id,batchId,destination,notes:notes.trim(),sentAt,...(effectiveSentAt?{effectiveSentAt,effectiveSentDate}:{}),sentById:actor.id,sentBy:actor.name};
    const remitted=appendProcessRemittance(task,entry);

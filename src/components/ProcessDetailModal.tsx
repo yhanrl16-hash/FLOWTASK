@@ -1,4 +1,4 @@
-import {currentRemittanceDay,validateRemittanceDay} from '../utils/processRemittance';
+import {formatRemittanceDelivery,validRecordedDelivery} from '../utils/processRemittance';
 import {stageReviewMode,paymentSchedulingRequirements,PAYMENT_SCHEDULING_PENDING_PREFIX} from '../utils/postApprovalRequirements';
 import {createPhysicalDocument,documentMediumLabel,processArchiveMediumLabel} from '../utils/documentMedium';
 import type {DocumentMedium} from '../types';
@@ -1095,7 +1095,6 @@ export const ProcessDetailModal: React.FC<ProcessDetailModalProps> = ({
   const [archiveDestination, setArchiveDestination] = useSessionDraftState<
     'Arquivo Geral' | 'Depto Financeiro' | 'Arquivo & Financeiro'
   >(currentUser.id,draftScope,'archiveDestination',task.archiveDestination || 'Arquivo & Financeiro');
-  const [archiveEffectiveDate,setArchiveEffectiveDate]=useState('');
   const [archiveNotes, setArchiveNotes] = useSessionDraftState(currentUser.id,draftScope,'archiveNotes',task.archiveNotes || '');
   const [isExportingPdf, setIsExportingPdf] = useState(false);
   const [pdfExportError,setPdfExportError]=useState('');
@@ -1114,7 +1113,7 @@ export const ProcessDetailModal: React.FC<ProcessDetailModalProps> = ({
   };
 
   const handleToggleArchive = (shouldArchive: boolean) => {
-    if(shouldArchive){try{validateRemittanceDay(archiveEffectiveDate);if(isArchiveTaskCanceled(task.currentStageId,stages)||/^(?:processo )?cancelad[oa]s?$/i.test(currentStage?.name.trim()||''))throw Error('Processo cancelado não pode ser arquivado.');assertArchiveRequirements(task);}catch(error){window.alert(error instanceof Error?error.message:String(error));return;}}
+    if(shouldArchive){try{if(isArchiveTaskCanceled(task.currentStageId,stages)||/^(?:processo )?cancelad[oa]s?$/i.test(currentStage?.name.trim()||''))throw Error('Processo cancelado não pode ser arquivado.');assertArchiveRequirements(task);}catch(error){window.alert(error instanceof Error?error.message:String(error));return;}}
     const nowIso=new Date().toISOString();
     // Registrar uma única sugestão automática quando o processo entra no
     // arquivo pela ação do detalhe, sem duplicar ao editar arquivados.
@@ -1127,7 +1126,7 @@ export const ProcessDetailModal: React.FC<ProcessDetailModalProps> = ({
       comments,
       isArchived: shouldArchive,
       archivedAt: shouldArchive ? nowIso : undefined,
-      archiveEffectiveDate:shouldArchive?archiveEffectiveDate:undefined,
+      archiveEffectiveDate:shouldArchive?task.archiveEffectiveDate:undefined,
       archivedBy: shouldArchive ? currentUser.name : undefined,
       archiveDestination: shouldArchive ? archiveDestination : undefined,
       archiveNotes: shouldArchive ? archiveNotes : undefined,
@@ -1136,7 +1135,7 @@ export const ProcessDetailModal: React.FC<ProcessDetailModalProps> = ({
           shouldArchive ? 'Processo Arquivado' : 'Processo Desarquivado',
           task.isArchived ? 'Arquivado' : 'Ativo',
           shouldArchive ? `Destino: ${archiveDestination}` : 'Ativo',
-          [shouldArchive?'Data efetiva: '+archiveEffectiveDate:'',archiveNotes].filter(Boolean).join(' | ')
+          archiveNotes
         ),
         ...task.auditLogs,
       ],
@@ -1207,7 +1206,7 @@ export const ProcessDetailModal: React.FC<ProcessDetailModalProps> = ({
           </div>}
         </header>
 
-        {task.remittances?.length?<details className="mx-4 mt-3 rounded-lg border border-purple-200 bg-purple-50 p-3 text-xs"><summary className="cursor-pointer font-bold text-purple-950">Demandas encaminhadas ({task.remittances.length})</summary><ul className="mt-2 space-y-2">{task.remittances.map(row=><li key={row.id} className="rounded border bg-white p-2"><strong>{row.destination}</strong> · {row.effectiveSentDate?row.effectiveSentDate.split('-').reverse().join('/')+' · registrado em '+formatDateTime(row.sentAt):formatDateTime(row.sentAt)} · {row.sentBy}<p className="mt-1 whitespace-pre-wrap">{row.notes||'Sem observações adicionais.'}</p></li>)}</ul></details>:null}
+        {task.remittances?.length?<details className="mx-4 mt-3 rounded-lg border border-purple-200 bg-purple-50 p-3 text-xs"><summary className="cursor-pointer font-bold text-purple-950">Demandas encaminhadas ({task.remittances.length})</summary><ul className="mt-2 space-y-2">{task.remittances.map(row=><li key={row.id} className="rounded border bg-white p-2"><strong>{row.destination}</strong> · {validRecordedDelivery(row)&&row.effectiveSentAt?'Entrega: '+formatRemittanceDelivery(row.effectiveSentAt)+' · registrado em '+formatDateTime(row.sentAt):'Entrega sem confirmação de data e hora · registrado em '+formatDateTime(row.sentAt)} · {row.sentBy}<p className="mt-1 whitespace-pre-wrap">{row.notes||'Sem observações adicionais.'}</p></li>)}</ul></details>:null}
         {pdfExportError&&<p role="alert" className="mx-4 mt-3 rounded-lg bg-rose-50 p-3 text-sm text-rose-700">{pdfExportError}</p>}
         
 
@@ -2781,7 +2780,7 @@ export const ProcessDetailModal: React.FC<ProcessDetailModalProps> = ({
 
             <div className="space-y-3">
               <div>
-                {!task.isArchived&&<label className="block text-xs font-semibold">Data efetiva de arquivo/remessa<input type="date" required max={currentRemittanceDay()} value={archiveEffectiveDate} onChange={e=>setArchiveEffectiveDate(e.target.value)} className="mt-1 w-full rounded-lg border p-2"/></label>}
+                {!task.isArchived&&<p className="text-xs text-slate-600">A entrega deve ser confirmada na aba Arquivo → Pendentes de envio, com data e hora reais.</p>}
                 <label className="block text-xs font-bold text-slate-700 mb-1">
                   Destino da Remessa / Arquivamento
                 </label>
@@ -2835,7 +2834,6 @@ export const ProcessDetailModal: React.FC<ProcessDetailModalProps> = ({
                 ) : (
                   <button
                     type="button"
-                    disabled={!archiveEffectiveDate}
                      onClick={() => handleToggleArchive(true)}
                     className="px-4 py-2 rounded-lg text-xs font-bold bg-purple-700 hover:bg-purple-800 text-white shadow-xs transition cursor-pointer flex items-center gap-1.5"
                   >

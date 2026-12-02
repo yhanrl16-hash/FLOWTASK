@@ -116,12 +116,12 @@ export function createArchiveReportPdf(
    doc.setFont('helvetica','normal');
    doc.text(jobLines,left+blockWidth/2,lineY+5+nameLines.length*3.4,{align:'center'});
    doc.setFontSize(7);
-   doc.text('DATA DE RECEBIMENTO: '+deliveryDate,left+blockWidth/2,lineY+8+(nameLines.length+jobLines.length)*3.4,{align:'center'});
+   doc.text(doc.splitTextToSize('DATA DE RECEBIMENTO: '+deliveryDate,blockWidth),left+blockWidth/2,lineY+8+(nameLines.length+jobLines.length)*3.4,{align:'center'});
    doc.setFontSize(8);
    doc.text('NOME: __________________________',right,lineY+5);
    doc.text('CARGO: _________________________',right,lineY+10);
    doc.setFontSize(7);
-   doc.text('DATA DE RECEBIMENTO: '+deliveryDate,right+blockWidth/2,lineY+16,{align:'center'});
+   doc.text(doc.splitTextToSize('DATA DE RECEBIMENTO: '+deliveryDate,blockWidth),right+blockWidth/2,lineY+16,{align:'center'});
   }
   doc.setDrawColor(203,213,225);
   doc.line(14,height-13,width-14,height-13);

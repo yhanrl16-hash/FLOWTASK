@@ -15,7 +15,7 @@ export function BatchRemittancePanel({tasks,onForward,onClear,archiveOnly=false}
   setBusy(true);setError('');setMessage('');
   const key=JSON.stringify([tasks.map(t=>t.id).sort(),destination,notes,effectiveSentAt]);
   if(!batch.current||batchKey.current!==key){batch.current=crypto.randomUUID();batchKey.current=key;}
-  try{const updated=await onForward(tasks.map(t=>t.id),destination,notes,batch.current,effectiveSentAt);setCompleted(updated);setCompletedBatch(batch.current);setMessage(`${updated.length} processo(s) encaminhado(s) para ${destination}.`);batch.current='';onClear(tasks.map(t=>t.id));}
+  try{const updated=await onForward(tasks.map(t=>t.id),destination,notes,batch.current,effectiveSentAt);setCompleted(updated);setCompletedBatch(batch.current);setMessage(`${updated.length} entrega(s) registrada(s) para ${destination}.`);batch.current='';onClear(tasks.map(t=>t.id));}
   catch(e){setError(e instanceof Error?e.message:'Não foi possível registrar a remessa.');}
   finally{setBusy(false);}
  };

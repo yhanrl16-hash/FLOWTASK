@@ -1,4 +1,3 @@
-import {currentRemittanceDay,validateRemittanceDay} from '../utils/processRemittance';
 import {isArchiveStage,stageRecallBlocks} from '../utils/postApprovalRequirements';
 import {WindowGlobe} from './holograms/WindowGlobe';
 import {stageTransitionSuggestion,isApprovalDestination} from '../utils/stageTransitionComment';
@@ -53,7 +52,6 @@ export const StageChangeModal: React.FC<StageChangeModalProps> = ({
   const [comment,setComment]=useState(()=>stageTransitionSuggestion(initialStage,task));
   const [error, setError] = useState<{ message: string; transitionFailed?: boolean } | null>(null);
   const [saving,setSaving]=useState(false);
-  const [archiveEffectiveDate,setArchiveEffectiveDate]=useState('');
 
   const nextStageObj = stages.find((s) => s.id === selectedStageId);
   const destinationRequirements=nextStageObj?stageRecallBlocks(task,nextStageObj):[];
@@ -70,14 +68,13 @@ export const StageChangeModal: React.FC<StageChangeModalProps> = ({
       setError({ message: 'Informe o comentário de encaminhamento ou edite o texto sugerido.' });
       return;
     }
-    if(isArchiveStage(nextStageObj)){try{validateRemittanceDay(archiveEffectiveDate);}catch(error){setError({message:error instanceof Error?error.message:String(error)});return;}}
     setError(null);
     setSaving(true);
     try {
       const confirmed=await onConfirmStageChange(
         selectedStageId,
         comment.trim(),
-        comment.trim(),undefined,isArchiveStage(nextStageObj)?archiveEffectiveDate:undefined
+        comment.trim(),undefined,undefined
       );
       if(confirmed)onClose();
       else setError({
@@ -165,7 +162,7 @@ export const StageChangeModal: React.FC<StageChangeModalProps> = ({
           </div>
 
           <p className="text-xs text-indigo-800">Você pode escolher qualquer etapa, inclusive retornar para uma anterior ou pular etapas. O processo será exibido nas abas configuradas para a etapa escolhida.</p>
-          {isArchiveStage(nextStageObj)&&<label className="block text-xs font-semibold">Data efetiva de arquivo/remessa<input type="date" required aria-label="Data efetiva de arquivo/remessa" max={currentRemittanceDay(now)} value={archiveEffectiveDate} onChange={e=>setArchiveEffectiveDate(e.target.value)} className="mt-1 w-full rounded-lg border p-2"/></label>}
+          {isArchiveStage(nextStageObj)&&<p className="text-xs text-slate-600">Esta mudança de etapa mantém o processo em Pendentes de envio até confirmar a data e hora da entrega ao Arquivo.</p>}
            {destinationRequirements.length>0&&<div role="status" className="rounded-lg border border-amber-300 bg-amber-50 p-3 text-xs text-amber-900"><strong>{isArchiveStage(nextStageObj)?'Requisitos para encaminhamento ao Arquivo':currentUser.role==='Administrador'?'Requisitos pendentes — administrador pode justificar a exceção':'Requisitos para a etapa de destino'}</strong><ul className="mt-1 list-disc pl-5">{destinationRequirements.map(item=><li key={item}>{item}</li>)}</ul><p className="mt-1">{isArchiveStage(nextStageObj)?'Conclua a revisão final antes da remessa.':'Preencha os dados na aba Pagamento e confirme a conferência financeira na revisão da etapa.'}</p></div>}
           {nextStageObj&&<div role="status" className="rounded-lg border border-indigo-200 bg-indigo-50 p-3 text-xs font-semibold text-indigo-900">Destino: {nextStageObj.name} · Aba: {nextStageObj.sidebarGroup||'Processos'} · SLA: {nextHasSla?'48 horas úteis':'sem cobrança de SLA'}</div>}
           <div className="p-3 bg-indigo-50/80 border border-indigo-200 rounded-xl text-xs text-indigo-900 flex items-start gap-2.5">
