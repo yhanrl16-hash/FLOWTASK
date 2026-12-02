@@ -9,6 +9,7 @@ const conference:AdminConferenceData={
   rules:[{id:'conf-2',title:'Conferir cliente',description:'Conferir contrato',checked:false}],
   clientBlocks:[{code:'11',label:'Bloqueio de cadastro',description:'Verificar bloqueio ativo',checked:true,status:'bloqueado'}],
   hasClientBlockChecked:false,
+  consultationResult:'',
 };
 const original:ProcessTask={
   id:'pr-1',processNumber:'PR-001',category:'Distrato Unilateral',

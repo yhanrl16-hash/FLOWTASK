@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import {reviewSpeReferences} from '../src/utils/reviewSpeReferences';
 import type {ProcessTask} from '../src/types';
-const task={customFields:{Venda:'000123'},adminCancellationData:{defaultingSinceDate:'2026-02-03',conferenceData:{commissionSaleNumber:'000987'}}} as ProcessTask;
+const task={customFields:{Venda:'000123'},adminCancellationData:{defaultingSinceDate:'2026-02-03',conferenceData:{commissionSaleNumber:'000987'}}} as unknown as ProcessTask;
 assert.deepEqual(reviewSpeReferences(task),{saleNumber:'000123',defaultingSinceDate:'03/02/2026'});
 assert.equal(reviewSpeReferences({...task,adminCancellationData:{...task.adminCancellationData!,defaultingSinceDate:'03/02/2026'}}).defaultingSinceDate,'03/02/2026');
 assert.equal(reviewSpeReferences({...task,adminCancellationData:{...task.adminCancellationData!,defaultingSinceDate:'2026-02-30'}}).defaultingSinceDate,'Data inválida — conferir cadastro');
