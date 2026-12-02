@@ -1,3 +1,4 @@
+import {missingArchiveRequirements} from './postApprovalRequirements';
 import {dashboardSlaBucket} from './dashboardMetrics';
 import type {ProcessTask,Stage} from '../types';
 import {isTaskCompletedOrFinal,isTaskCanceled} from './sla';
@@ -15,8 +16,11 @@ export function isProcessInNavigationGroup(
 ):boolean {
  const stage=stages.find(item=>item.id===task.currentStageId);
  const canceled=isTaskCanceled(task.currentStageId,[...stages])||/^(?:processo )?cancelad[oa]s?$/i.test(stage?.name.trim()||'');
- const archived=!canceled&&hasActualArchiveRecord(task);
+ const recorded=!canceled&&hasActualArchiveRecord(task);
+ const blocked=recorded&&missingArchiveRequirements(task).length>0;
+ const archived=recorded&&!blocked;
  if(group==='archive')return archived;
+ if(group==='completed'&&blocked)return true;
  if(group==='completed'&&(archived||canceled))return false;
  if(group==='completed'&&(stage?.sidebarGroup==='archive'||stage?.sidebarGroups?.includes('archive')))return true;
  if(group==='payments'&&isRoutedTo(task,'payments'))return true;
