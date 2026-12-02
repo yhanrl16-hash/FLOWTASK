@@ -2,7 +2,7 @@ import React,{useEffect,useState} from 'react';
 import {collection,getDocsFromServer} from 'firebase/firestore';
 import {accessDb} from '../../services/accountAccess';
 import {PROCESS_PERMISSIONS,authorizeProcessAction,canAccess,type AccountProfile,type Department,type ProcessPermission} from '../../services/accessPolicy';
-import {EMPTY_IDENTITY_PLAN,IDENTITY_POLICY_KINDS,loadIdentityPlan,publishIdentityPlan,loadIdentityVersions,loadAccountAccessEvents,loadIdentityPresence,validateIdentityPlan,type IdentityPlan,type IdentityPolicy,type IdentityPolicyKind,type IdentityVersion,type AccountAccessEvent,type IdentityPresence} from '../../services/identityGovernance';
+import {IDENTITY_POLICY_KINDS,loadIdentityPlan,publishIdentityPlan,loadIdentityVersions,loadAccountAccessEvents,loadIdentityPresence,validateIdentityPlan,type IdentityPlan,type IdentityPolicy,type IdentityPolicyKind,type IdentityVersion,type AccountAccessEvent,type IdentityPresence} from '../../services/identityGovernance';
 const field='mt-1 block w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900';
 const button='rounded-lg border border-indigo-300 px-3 py-2 text-xs font-bold text-indigo-800 disabled:opacity-40';
 const panel='rounded-xl border bg-white p-4 space-y-3';
@@ -21,7 +21,7 @@ export function IdentityOverview(){
  }catch(e){setStatus('Falha ao confirmar dados: '+String(e));}};
  useEffect(()=>{void refresh();},[]);
  return <section className={panel}><div className="flex items-center justify-between"><h2 className="font-bold">Visão geral de identidades</h2><button className={button} onClick={()=>void refresh()}>Atualizar</button></div><p role="status" className="text-xs">{status}</p>{data&&<><div className="grid gap-3 sm:grid-cols-3">{[
- ['Contas ativas',data.users.filter(u=>canAccess(u,true,data.departments)).length],['Departamentos ativos',data.departments.filter(d=>d.active).length],['Perfis utilizados',new Set(data.users.filter(u=>u.active).map(u=>u.role)).size],['Sessões de presença',data.sessions.length],['Contas inativas',data.users.filter(u=>!u.active).length],['Administradores habilitados',data.users.filter(u=>u.role==='Administrador'&&canAccess(u,true,data.departments)).length]
+ ['Contas habilitadas',data.users.filter(u=>canAccess(u,true,data.departments)).length],['Departamentos ativos',data.departments.filter(d=>d.active).length],['Perfis utilizados',new Set(data.users.filter(u=>u.active).map(u=>u.role)).size],['Sessões de presença',data.sessions.length],['Contas inativas',data.users.filter(u=>!u.active).length],['Administradores habilitados',data.users.filter(u=>u.role==='Administrador'&&canAccess(u,true,data.departments)).length]
  ].map(([label,value])=><div key={label} className="rounded-lg border p-3"><p className="text-xs text-slate-600">{label}</p><p className="text-2xl font-bold">{value}</p></div>)}</div>
  <p className="text-xs text-slate-600">Contas habilitadas não representam necessariamente usuários autenticados agora. Presença corresponde a abas com registro não expirado.</p></>}</section>
 }
