@@ -151,7 +151,8 @@ export async function saveSharedProcess(task:ProcessTask, existing=false, actor=
    if((options.stages&&result.currentStageId!==current.currentStageId&&isFormalFinalStage(options.stages.find(s=>s.id===result.currentStageId)))||(result.completionRegistration&&result.completionRegistration.registeredAt!==current.completionRegistration?.registeredAt))assertUnilateralFinancialRequirements(result);
    if((result.isArchived&&!current.isArchived)||(options.stages&&stageChanged&&explicitlyInArchive(result,options.stages)&&!explicitlyInArchive(current,options.stages)))assertArchiveRequirements(result);
    // If an already-remitted record loses an obligatory confirmation, persist the recall.
-   const validated=options.stages&&requiresArchiveRecall(result,options.stages)?clean(regularizePostApproval(result,options.stages,{name:actor},payload.updatedAt)):result;
+   const previouslyBlocked=Boolean(options.stages&&requiresArchiveRecall(current,options.stages));
+   const validated=options.stages&&(previouslyBlocked||requiresArchiveRecall(result,options.stages))?clean(regularizePostApproval(result,options.stages,{name:actor},payload.updatedAt,previouslyBlocked)):result;
    tx.update(ref,{...payload,task:validated});
    return validated;
   });
