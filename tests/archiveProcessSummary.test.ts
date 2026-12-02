@@ -18,7 +18,7 @@ const base={
  loteamento:'Jardim das Palmeiras',enterprise:'Jardim das Palmeiras',
  currentStageId:'review',currentAssignee:'Conferente',
  customFields:{'CAMINHO':'Z:\\ARQUIVO\\FLOW-001'},
- comments:[],remittances:[],
+ comments:[],remittances:[],pendings:[{id:'post-approval:collection-status-52',status:'concluida',completedAt:'2026-11-09T08:00:00Z'},{id:'post-approval:capys-responsible-comment',status:'concluida',completedAt:'2026-11-09T08:00:00Z',notes:'Destinatário CAPYS: Pessoa de teste'}],
 } as unknown as ProcessTask;
 const forwarded={...base,id:'forwarded',clientId:'6001',
  remittances:[{id:'r1',destination:'Arquivo Geral',sentAt:'2026-11-15T13:00:00.000Z'}],
