@@ -1730,7 +1730,7 @@ export const CancelamentoAdminTab: React.FC<CancelamentoAdminTabProps> = ({
             </div>
           </div>
 
-          </>)}
+          </>
 
         </div>
       )}
