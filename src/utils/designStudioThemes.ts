@@ -43,7 +43,9 @@ export function themeColors(id:unknown):Partial<LayoutColors>{
 }
 export function normalizeDesignTheme(value:LayoutColors,defaults:LayoutColors):LayoutColors{
  // Stored arbitrary colors are never trusted; the selected theme controls all pairs.
- const next={...defaults,...EFFECT_DEFAULTS,...value,...themeColors(value.themeId)};
+ const legacy:Record<string,DesignThemeId>={'#315cce':'midnight','#176e5e':'emerald','#7045cd':'royal'};
+ const chosen=value.themeId??legacy[String(value.primary).toLowerCase()]??DEFAULT_DESIGN_THEME;
+ const next:LayoutColors={...defaults,...EFFECT_DEFAULTS,...value,...themeColors(chosen)};
  for(const [key,,min,max] of DESIGN_RANGES){
   const n=next[key];const fallback=defaults[key]??EFFECT_DEFAULTS[key as keyof typeof EFFECT_DEFAULTS]??min;
   next[key]=Math.min(max,Math.max(min,typeof n==='number'&&Number.isFinite(n)?n:fallback as number));
