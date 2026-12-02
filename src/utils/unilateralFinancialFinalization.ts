@@ -3,7 +3,7 @@ import {getAdministrativeRefund} from './refundDeductions';
 import {canonicalDistratoAllocation} from './canonicalDistratoAllocation';
 import {administrativeChargeSummary,administrativeCostItems} from './administrativeCharges';
 import {validPaymentDay,validPaymentReference,hasRegisteredPaymentData} from './paymentEntries';
-import {processPaymentSources} from './processPaymentSources';
+import {processPaymentSources,paymentSourceRegistration} from './processPaymentSources';
 import {resolvePaymentAllocations} from './paymentAllocations';
 import {allowedCostItems} from '../services/formCatalog';
 
@@ -57,6 +57,25 @@ export function unilateralFinancialRequirements(task:ProcessTask):FinancialRequi
  let sources:ReturnType<typeof processPaymentSources>=[];
  let sourceError=false;
  try{sources=processPaymentSources(task);}catch{sourceError=true;}
+ // A revisão não pode recusar pagamentos que a própria fonte operacional
+ // já confirmou. Se todas as obrigações atuais estão registradas, usar
+ // exatamente essas obrigações, sem recriar exigências por máximos legados.
+ const groups=(['iptu','costs','refund'] as const).map(k=>({
+  kind:k,rows:sources.filter(row=>row.id===k||(k==='refund'&&row.id.startsWith('refund:'))),
+ }));
+ const sourceHasAllCurrentAmounts=!!summary&&groups.every(g=>{
+  const amount=g.kind==='refund'?summary?.finalAmount:summary?.allocationRows[g.kind==='iptu'?0:1]?.amount;
+  return cents(amount)===0||g.rows.length>0;
+ });
+ const sourceRegistrations=sources.map(row=>paymentSourceRegistration(row,entries));
+ if(!sourceError&&sourceHasAllCurrentAmounts&&sources.length>0&&sourceRegistrations.every(r=>r.done)&&entries.filter(p=>p.status!=='cancelado').every(hasRegisteredPaymentData)){
+  const labels={iptu:'Completar dados de pagamento do IPTU',costs:'Completar dados de pagamento das custas',refund:'Completar dados de restituição ao titular'};
+  return groups.filter(g=>g.rows.length>0).map(g=>{
+   const required=g.rows.reduce((sum,row)=>sum+row.amountCents,0);
+   const saved=g.rows.reduce((sum,row)=>sum+paymentSourceRegistration(row,entries).registered,0);
+   return {id:FINANCIAL_PENDING_PREFIX+g.kind,label:labels[g.kind],required,paid:counts[g.kind],registered:saved,remaining:0,review:false,fingerprint:JSON.stringify(g.rows),done:true,detail:'Dados confirmados automaticamente pela mesma origem do controle de pagamentos.'};
+  });
+ }
  const allocations=resolvePaymentAllocations(task);
  const requiredByKind={iptu:iptuRequired,costs:costsRequired,refund};
  for(const k of ['iptu','costs','refund'] as const){

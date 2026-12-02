@@ -35,6 +35,18 @@ assert.doesNotThrow(()=>assertUnilateralFinancialRequirements(allocations));
 assert.equal(synchronizeUnilateralFinancialPendings(registered,at).pendings.filter(p=>p.status==='pendente').length,0);
 assert.ok(registered.paymentEntries.every(p=>p.status==='programado'),'Confirmação cadastral não inventa quitação');
 assert.doesNotThrow(()=>assertUnilateralFinancialRequirements({...refund,category:'Distrato Bilateral'}));
+// Regressão: uma origem antiga do Distrato/ADM não deve criar uma
+// segunda obrigação quando a fonte operacional já confirmou todas as parcelas.
+const divergent={...registered,distratoData:{outstandingSaleCostsAmount:150} as ProcessTask['distratoData'],adminCancellationData:{...registered.adminCancellationData!,provisionedRefundAmount:750}};
+const divergentRows=unilateralFinancialRequirements(divergent);
+assert.deepEqual(divergentRows.map(r=>r.required),[20000,10000,70000]);
+assert.ok(divergentRows.every(r=>r.done));
+assert.doesNotThrow(()=>assertUnilateralFinancialRequirements(divergent));
+assert.equal(synchronizeUnilateralFinancialPendings(divergent,at).pendings.filter(p=>p.status==='pendente').length,0);
+const divergentMissing={...divergent,paymentEntries:divergent.paymentEntries.map(p=>p.sourceId==='costs'?{...p,processNumber:''}:p)};
+assert.throws(()=>assertUnilateralFinancialRequirements(divergentMissing),/Finalização bloqueada/);
+const divergentCanceled={...divergent,paymentEntries:divergent.paymentEntries.map(p=>p.sourceId==='costs'?{...p,status:'cancelado' as const}:p)};
+assert.throws(()=>assertUnilateralFinancialRequirements(divergentCanceled),/Finalização bloqueada/);
 console.log('Revisão financeira unilateral: OK');
 
 const completedWithOldPending={...registered,pendings:[{id:FINANCIAL_PENDING_PREFIX+'review',description:'Corrigir dados financeiros de origem',status:'pendente'}] as ProcessTask['pendings']};
