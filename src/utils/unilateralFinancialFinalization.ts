@@ -6,7 +6,7 @@ import {allowedCostItems} from '../services/formCatalog';
 
 export const FINANCIAL_PENDING_PREFIX='post-approval:unilateral-financial:';
 type Kind='iptu'|'costs'|'refund'|'review';
-export type FinancialRequirement={id:string;label:string;required:number;paid:number;remaining:number;review:boolean;fingerprint:string;done:boolean;detail:string};
+export type FinancialRequirement={id:string;label:string;blockingReview?:boolean;required:number;paid:number;remaining:number;review:boolean;fingerprint:string;done:boolean;detail:string};
 const cents=(n:unknown)=>typeof n==='number'&&Number.isFinite(n)?Math.max(0,Math.round(n*100)):0;
 const norm=(v:string)=>(v||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').trim().toLowerCase();
 const paidEntry=(p:ProcessPaymentEntry)=>p.status==='pago'&&Number.isSafeInteger(p.amountCents)&&p.amountCents>0&&validPaymentDay(p.paidDate)&&Boolean(p.proof?.trim()&&p.processNumber?.trim());
@@ -25,25 +25,26 @@ export function unilateralFinancialRequirements(task:ProcessTask):FinancialRequi
  const iptu=Math.max(cents(summary?.allocationRows[0]?.amount),cents(d.outstandingIptuAmount),cents(fiscal.iptuAmount),cents(a.iptuPaymentAmount));
  const costs=Math.max(cents(summary?.allocationRows[1]?.amount),cents(d.outstandingSaleCostsAmount),cents(summary?.importedFinancials?.costs),administrativeCostItems(admin,task.category).reduce((s,i)=>s+cents(i.amount),0));
  const indicated=Boolean(a.hasIptuPayment||a.iptuYearsDescription?.trim()||a.iptuPaymentAmount||fiscal.unverifiedLegacyIptu||(!fiscal.hasCalculatedSource&&cents(a.iptuPendingAmount)>0)||(!fiscal.hasCalculatedSource&&cents(a.iptuBaseValue)>0)||fiscal.iptu.error||admin.iptuRevenueItems.some(i=>cents(i.amount)>0&&i.useCalculationDate===true&&!admin.calculationDate));
- const refund=cents(summary?.finalAmount);
+ const refund=Math.max(cents(summary?.finalAmount),cents(a.provisionedRefundAmount));
  const iptuRequired=Math.min(base,iptu);
  const costsRequired=Math.min(Math.max(0,base-iptuRequired),costs);
  const entries=task.paymentEntries||[];
  const counts:Record<Kind,number>={iptu:0,costs:0,refund:0,review:0};
- const seen=new Set<string>();let ambiguous=false;
+ const seen=new Set<string>();const paymentKeys=new Set<string>();let ambiguous=false;
  for(const p of entries){
   if(p.status==='cancelado')continue;
   const k=kind(p);
   if(!k){if(p.amountCents>0)ambiguous=true;continue;}
-  if(paidEntry(p)&&!seen.has(p.id)){counts[k]+=p.amountCents;seen.add(p.id);}
+  if(paidEntry(p)&&!seen.has(p.id)){const key=JSON.stringify([k,p.sourceId||'',p.parcel,p.processNumber,p.amountCents,p.paidDate,p.proof]);if(paymentKeys.has(key)){ambiguous=true;continue;}paymentKeys.add(key);counts[k]+=p.amountCents;seen.add(p.id);}
  }
  const result:FinancialRequirement[]=[];
  const add=(k:Kind,label:string,required:number,detail:string,review=false,extra:unknown=null)=>{
   const id=FINANCIAL_PENDING_PREFIX+k;
   const fingerprint=JSON.stringify([base,iptu,costs,refund,indicated,extra]);
   const prior=(task.pendings||[]).find(p=>p.id===id);
-  const manual=review&&prior?.status==='concluida'&&!!prior.completedAt&&Boolean(prior.notes?.startsWith('Conferência financeira '+fingerprint+' | ')&&prior.notes.slice(('Conferência financeira '+fingerprint+' | ').length).trim());
-  result.push({id,label,required,paid:counts[k],remaining:Math.max(0,required-counts[k]),review,fingerprint,done:review?manual:counts[k]>=required,detail});
+  const hardBlock=review&&(!summary||refund+iptuRequired+costsRequired>base||ambiguous||entries.some(p=>p.status==='programado'&&p.amountCents>0));
+  const manual=review&&!hardBlock&&prior?.status==='concluida'&&!!prior.completedAt&&Boolean(prior.notes?.startsWith('Conferência financeira '+fingerprint+' | ')&&prior.notes.slice(('Conferência financeira '+fingerprint+' | ').length).trim());
+  result.push({id,label,required,paid:counts[k],remaining:Math.max(0,required-counts[k]),review:review&&!hardBlock,blockingReview:hardBlock,fingerprint,done:review?manual:counts[k]>=required,detail});
  };
  if(iptuRequired>0)add('iptu','Confirmar pagamento do IPTU',iptuRequired,'Pagamento efetivo com data, valor e referência de comprovante.');
  if(costsRequired>0)add('costs','Confirmar regularização das custas',costsRequired,'Pagamento efetivo com data, valor e referência de comprovante.');
@@ -56,7 +57,7 @@ export function unilateralFinancialRequirements(task:ProcessTask):FinancialRequi
   costs>costsRequired?'Custas superiores ao saldo disponível: conferir destinação e débito remanescente.':'',
   ambiguous?'Pagamentos com finalidade/origem não identificada.':'',
   refund+iptuRequired+costsRequired>base?'Distribuição financeira superior à base disponível: conferir os valores de origem.':'',
-  entries.some(p=>p.status==='programado'&&p.amountCents>0&&!kind(p))?'Pagamento programado sem classificação.':'',
+  entries.some(p=>p.status==='programado'&&p.amountCents>0)?'Existem pagamentos programados sem liquidação confirmada; confira vínculos e cancelamentos.':'',
  ].filter(Boolean);
  if(reviewReasons.length)add('review','Conferir situação financeira e débitos remanescentes',0,reviewReasons.join(' '),true,[reviewReasons,a.iptuYearsDescription,a.iptuPendingAmount,a.iptuRevenueItems,a.costRevenueItems,a.hasIptuPayment,entries.map(p=>[p.id,p.sourceId,p.purpose,p.amountCents,p.status,p.paidDate,p.proof])]);
  return result;
