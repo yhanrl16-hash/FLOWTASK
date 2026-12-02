@@ -1,3 +1,4 @@
+import {calculateProcessSLA} from '../utils/sla';
 import React,{useLayoutEffect,useRef,useState} from 'react';
 import {MessageSquare,Send,X} from 'lucide-react';
 import type {ProcessTask,Stage} from '../types';
@@ -57,7 +58,6 @@ export function ProcessAssistant({userName,userId,tasks,stages,ready,canApprove,
  const [filter,setFilter]=useState<DiagnosticCategory|'all'>('all');
  const visibleLogs=logs.filter(log=>filter==='all'||log.category===filter);
  const [draft,setDraft]=useState('');
- const [geminiMode,setGeminiMode]=useState(false);
  const [question,setQuestion]=useState('');
  const firstName=userName.trim().split(/\s+/)[0]||'';
  const greeting=firstName?`Olá, ${firstName}! Como posso ajudar com seus processos?`:'Olá! Como posso ajudar com seus processos?';
@@ -88,24 +88,80 @@ export function ProcessAssistant({userName,userId,tasks,stages,ready,canApprove,
   const blob=new Blob([JSON.stringify(report,null,2)],{type:'application/json'});
   const url=URL.createObjectURL(blob);const link=document.createElement('a');link.href=url;link.download='flowtask-assistente-logs-'+new Date().toISOString().slice(0,10)+'.json';document.body.appendChild(link);link.click();link.remove();setTimeout(()=>URL.revokeObjectURL(url),1000);
  }
- async function submitGemini(command:string){
-  if(busy||pendingAction||(batch&&!batchFinished))return;
-  if(question)setHistory(previous=>[...previous,{question,answer}].slice(-10));
-  setQuestion(command);setFeedback('');setDraft('');setMatches([]);setBatch(undefined);setBatchFinished(false);
-  const normalized=identify(command);
-  if(tasks.some(task=>[task.clientName,task.clientId,task.processNumber].some(value=>{const key=identify(String(value||''));return key.length>=4&&normalized.includes(key);}))){
-   setAnswer('Gemini: esta mensagem parece conter um identificador ou nome cadastrado. Use o modo Processos para consultas reais. Nada foi enviado ao Google.');return;
+ // The model selects an intent only. References and real task data stay local.
+ async function interpretWithAI(command:string){
+  const clean=identify(command);
+  const candidates=new Map<string,Set<string>>();
+  for(const task of tasks){
+   for(const value of [task.clientName,task.clientId,task.processNumber,task.id,task.taskName]){
+    const key=identify(String(value||''));
+    if(key.length<3)continue;
+    if(!candidates.has(key))candidates.set(key,new Set());
+    candidates.get(key)!.add(task.id);
+   }
   }
-  setBusy(true);setAnswer('Consultando Gemini…');
-  try{const result=await askAssistantGemini(command);setAnswer('Gemini · '+result.model+'\n\n'+result.answer);}
-  catch(error){setAnswer('Gemini indisponível: '+(error instanceof Error?error.message:'Falha de conexão.')+' O modo Processos continua disponível.');}
+  let masked=clean;
+  const refs=new Map<string,string[]>();
+  for(const [key,ids] of [...candidates].sort((a,b)=>b[0].length-a[0].length)){
+   if(!masked.includes(key)||refs.size>=20)continue;
+   const token='REF_'+String.fromCharCode(65+refs.size);
+   masked=masked.split(key).join('['+token+']');refs.set(token,[...ids]);
+  }
+  // Conservative opt-in: do not send unmatched free-form personal information.
+  // Only operational vocabulary and opaque references are forwarded.
+  const words=new Set(('ONDE ESTA ESTAO ENCONTRO ENCONTRA ENCONTRAM SE O A OS AS DE DO DA DOS DAS UM UMA UNS UMAS EM NO NA NOS NAS PARA POR COM SEM E OU QUE QUAL QUAIS QUANTO QUANTOS QUANTAS COMO ME DIGA MOSTRE LISTE LISTAR BUSQUE BUSCAR PESQUISE PESQUISAR LOCALIZE LOCALIZAR ABRA ABRIR CONSULTE CONSULTAR PROCESSO PROCESSOS TAREFA TAREFAS ID NUMERO CODIGO CLIENTE TITULAR RESPONSAVEL ETAPA ATUAL FILA PENDENTE PENDENTES PENDENCIA PENDENCIAS APROVACAO APROVAR APROVE APROVADOS APROVADAS APROVADO APROVADA FORAM ENVIO ENVIADOS ENVIAR ENCAMINHAR ENCAMINHE ENCAMINHADOS ARQUIVO ARQUIVADOS CONCLUIDOS CONCLUIR FINALIZADOS FALTA FALTAM PRAZO PRAZOS VENCIMENTO VENCIDOS VENCIDO ATRASADOS ATRASO SLA HOJE ONTEM AGORA RESUMO GERE GERAR TODOS TODAS ESSES ESTES ESSAS ESTAS AQUELES PRIMEIRO SEGUNDO TERCEIRO ULTIMO PRIMEIRA SEGUNDA TERCEIRA ULTIMA MAIS MENOS DEMORANDO TEMPO DEMORADOS LENTOS PROXIMOS VENCER POSSO PODE PODEM DEVO DEVEM PRECISO QUERO GOSTARIA SABER VEJA VER VERIFIQUE VERIFICAR TEM EXISTE EXISTEM ESTIVER ESTIVEREM ESTAVAM JA AINDA FOI SER DEVE FAZER FACA FAVOR PORQUE EXPLIQUE AJUDA ORGANIZAR ANALISAR ANALISE STATUS SITUACAO DADOS DETALHES HISTORICO PAGAMENTO PAGAMENTOS REVISAO PRIORIDADE ALTA BAIXA NORMAL CAPYS CAMINHO COBRANCA REGULARIZAR').split(' '));
+  masked=masked.replace(/\bREF_[A-Z]+\b|[A-Z]+|\d+/g,word=>/^REF_[A-Z]+$/.test(word)||words.has(word)?word:'[TERMO]');
+  if(!/\b(?:PROCESSO|PROCESSOS|TAREFA|TAREFAS|PENDENCIA|PENDENCIAS|APROVACAO|APROVAR|APROVE|ARQUIVO|SLA|RESUMO|ABRA|BUSQUE|LOCALIZE|LISTE|REF_[A-Z]+)\b/.test(masked))return false;
+  setBusy(true);setAnswer('Interpretando a solicitação…');
+  try{
+   const response=await askAssistantGemini(masked);
+   const plan=JSON.parse(response.answer) as {intent:string;filter:string;refs:string[];context:boolean;ordinal?:string;message:string};
+   const allowed=['lookup','details','list','summary','open','approve','forward','clarify','general'];
+   if(!allowed.includes(plan.intent)||!Array.isArray(plan.refs))return false;
+   if(plan.refs.some(ref=>!refs.has(ref)))return false;
+   const selectedIds=new Set(plan.refs.flatMap(ref=>refs.get(ref)||[]));
+   let selected=tasks.filter(task=>selectedIds.has(task.id));
+   if(plan.context&&!selected.length)selected=tasks.filter(task=>lastResults.some(t=>t.id===task.id));
+   const buckets=getApprovalNavigationBuckets(tasks,stages,new Date());
+   const activePendings=(t:ProcessTask)=>(t.pendings||[]).filter(p=>p.status==='pendente'||p.status==='em_andamento');
+   const stageName=(t:ProcessTask)=>stages.find(stage=>stage.id===t.currentStageId)?.name||'Etapa não informada';
+   const now=new Date();
+   const lists:Record<string,ProcessTask[]>={all:tasks,pending:buckets.pending,sent:buckets.sent,approved:buckets.approved,archive:getUnifiedArchiveProcesses(tasks,stages),pendings:tasks.filter(t=>activePendings(t).length),overdue:tasks.filter(t=>calculateProcessSLA(t,stages,now).isOverdue),slow:[...tasks].sort((a,b)=>calculateProcessSLA(b,stages,now).elapsedMs-calculateProcessSLA(a,stages,now).elapsedMs),today:tasks.filter(t=>(t.history||[]).some(h=>new Date(h.timestamp).toDateString()===now.toDateString()))};
+   const show=(list:ProcessTask[],details=false)=>{
+    setMatches(list.slice(0,20));setLastResults(list.slice(0,20));
+    setAnswer(!list.length?'Nenhum processo correspondente na base disponível.':list.length===1?['Processo: '+list[0].processNumber,'Titular: '+list[0].clientName,'Etapa: '+stageName(list[0]),'Responsável: '+list[0].currentAssignee,'Pendências abertas: '+activePendings(list[0]).length,...(details?activePendings(list[0]).map(p=>'• '+p.description):[])].join('\n'):list.length+' processo(s) encontrado(s). Mostrando até 20 resultados. Nenhuma alteração realizada.');
+   };
+   if(plan.intent==='approve'||plan.intent==='forward'){
+    // AI cannot authorize an action. Only explicit local references or a prior
+    // result set may populate a preview; an ambiguous target must be resolved.
+    if(!/\b(?:APROVAR|APROVE|APROVADOS|APROVADAS|APROVADO|APROVADA|ENCAMINHAR|ENCAMINHE|ENVIAR|ENVIE)\b/.test(clean)||isQuestion(clean.toLowerCase())||/\b(?:NAO|NUNCA)\b/.test(clean)){setAnswer('Para alterar processos, formule uma solicitação explícita. Nenhuma alteração foi realizada.');return true;}
+    const action=plan.intent as BatchAction;
+    if(!(action==='approve'?canApprove:canForward)){setAnswer('Sua conta não tem permissão para esta ação.');return true;}
+    const eligible=action==='approve'?buckets.sent:buckets.pending;
+    if(!selected.length||selected.length>20||[...refs.values()].some(ids=>ids.length!==1)||selected.some(t=>!eligible.some(e=>e.id===t.id))){setAnswer('Informe processos específicos, sem ambiguidades e na fila correta (até 20). Nenhuma alteração realizada.');return true;}
+    setPendingAction(undefined);setBatch({action,items:selected});setMatches(selected);setTime(parseConversationTime(clean.toLowerCase())||'');setAnswer('Confira a prévia e a data/hora antes de confirmar. Nenhuma alteração realizada.');return true;
+   }
+   if(plan.intent==='open'){
+    if(plan.ordinal){const i=plan.ordinal==='first'?0:plan.ordinal==='second'?1:plan.ordinal==='third'?2:lastResults.length-1;selected=tasks.filter(t=>t.id===lastResults[i]?.id);}
+    if(selected.length===1){onOpenTask(selected[0]);setAnswer('Abri '+selected[0].processNumber+'.');}else show(selected);return true;
+   }
+   if(plan.intent==='lookup'||plan.intent==='details'){if(!selected.length){setAnswer('Informe o ID, número completo ou nome cadastrado do processo.');return true;}show(selected,true);return true;}
+   if(plan.intent==='list'||plan.intent==='summary'){
+    if(!Object.prototype.hasOwnProperty.call(lists,plan.filter))return false;
+    const list=selected.length?lists[plan.filter].filter(t=>selected.some(x=>x.id===t.id)):lists[plan.filter];
+    show(list);
+    if(plan.intent==='summary')setAnswer(list.length?list.length+' processo(s).\n'+list.slice(0,20).map(t=>t.processNumber+' — '+stageName(t)+' — '+activePendings(t).length+' pendência(s)').join('\n'):'Nenhum processo correspondente.');
+    return true;
+   }
+   // Do not display model-provided factual claims about records.
+   setAnswer('Posso pesquisar processos, listar filas, conferir pendências e preparar aprovações. Informe o processo ou a fila desejada.');return true;
+  }catch(error){recordDiagnostic('unavailable',command,error instanceof Error?error.message:'IA indisponível');return false;}
   finally{setBusy(false);}
  }
  function submit(event:React.FormEvent){
   event.preventDefault();
   if(busy||!draft.trim())return;
   const command=draft.trim();
-  if(geminiMode){void submitGemini(command);return;}
   if(question)setHistory(previous=>[...previous,{question,answer}].slice(-10));
   setQuestion(command);setFeedback('');
   const fail=(category:DiagnosticCategory,response:string)=>{setAnswer(response);recordDiagnostic(category,command,response);};
@@ -205,7 +261,7 @@ export function ProcessAssistant({userName,userId,tasks,stages,ready,canApprove,
   if(result.length){
    setMatches(result.slice(0,20));setLastResults(result.slice(0,20));
    setAnswer(`${result.length} processo(s) encontrado(s). Selecione para abrir o detalhe com etapa, SLA e pendências.`);
-  }else if(term!==command)fail('no_results','Nenhum processo encontrado. Confira o número, código ou nome do cliente.');else if(pendingAction)fail('context_missing','Envie os números completos dos processos ou digite cancelar.');else fail('not_understood','Não consegui interpretar sua solicitação. '+help);
+  }else if(term!==command)fail('no_results','Nenhum processo encontrado. Confira o número, código ou nome do cliente.');else if(pendingAction)fail('context_missing','Envie os números completos dos processos ou digite cancelar.');else void interpretWithAI(command).then(handled=>{if(!handled)fail('not_understood','Não consegui interpretar sua solicitação. '+help);});
  }
 
  async function confirmBatch(){
@@ -284,15 +340,11 @@ export function ProcessAssistant({userName,userId,tasks,stages,ready,canApprove,
     <button type="button" disabled={busy} onClick={()=>{setBatch(undefined);setAnswer('Ação cancelada.');}} className="rounded border border-slate-500 px-2 py-2">Cancelar</button>
    </div>}
    {question&&!busy&&<div className="flex flex-wrap gap-2 text-xs"><input aria-label="O que deveria ter sido respondido" value={feedback} onChange={e=>setFeedback(e.target.value)} placeholder="Resposta esperada (opcional)" className="min-w-0 flex-1 rounded border border-slate-500 bg-slate-900 p-1"/><button type="button" onClick={()=>{recordDiagnostic('user_feedback',question,answer,feedback);setFeedback('');setShowLogs(true);}} className="rounded border border-slate-500 px-2 py-1">Reportar resposta inadequada</button></div>}
-   <div role="group" aria-label="Modo do assistente" className="flex gap-2 text-xs">
-    <button type="button" aria-pressed={!geminiMode} disabled={busy} onClick={()=>setGeminiMode(false)} className={'rounded border px-2 py-1 '+(!geminiMode?'border-indigo-300 bg-indigo-800':'border-slate-500')}>Processos</button>
-    <button type="button" aria-pressed={geminiMode} disabled={busy||!!pendingAction||!!(batch&&!batchFinished)} onClick={()=>setGeminiMode(true)} className={'rounded border px-2 py-1 disabled:opacity-50 '+(geminiMode?'border-indigo-300 bg-indigo-800':'border-slate-500')}>Gemini</button>
-   </div>
-   {geminiMode&&<p className="text-xs text-amber-200">Orientação por IA: somente a mensagem atual será enviada ao Google. Não inclua nomes, números de processos, valores, documentos ou informações pessoais/confidenciais. O Gemini não executa ações nem consulta registros. Ao enviar, você confirma que a mensagem não contém esses dados.</p>}
+   <p className="text-xs text-slate-300">Assistente integrado: consultas locais e interpretação de intenções por IA com referências protegidas.</p>
    <form onSubmit={submit} className="flex gap-2">
     <input aria-label="Mensagem para o assistente" value={draft} onChange={e=>setDraft(e.target.value)}
-     maxLength={geminiMode?1200:undefined} disabled={busy} placeholder={geminiMode?'Pergunte ao Gemini sem dados confidenciais…':'Converse sobre seus processos…'} className="min-w-0 flex-1 rounded border border-slate-500 bg-slate-900 p-2 text-xs"/>
-    <button type="submit" aria-label={geminiMode?'Enviar ao Gemini':'Enviar comando'} disabled={busy||!draft.trim()} className="rounded bg-indigo-700 px-3 disabled:opacity-50"><Send size={16}/></button>
+     maxLength={1200} disabled={busy} placeholder="Converse sobre seus processos…" className="min-w-0 flex-1 rounded border border-slate-500 bg-slate-900 p-2 text-xs"/>
+    <button type="submit" aria-label="Enviar comando" disabled={busy||!draft.trim()} className="rounded bg-indigo-700 px-3 disabled:opacity-50"><Send size={16}/></button>
    </form>
   </section>}
   <button type="button" aria-expanded={open} aria-controls={open?'ft-process-assistant-panel':undefined}

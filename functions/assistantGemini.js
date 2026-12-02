@@ -1,7 +1,7 @@
 const {onCall,HttpsError}=require("firebase-functions/v2/https");
 const {defineSecret,defineString}=require("firebase-functions/params");
 const admin=require("firebase-admin");
-const {validateGeminiQuestion,extractGeminiAnswer,buildGeminiRequest}=require("./assistantGeminiCore.cjs");
+const {validateGeminiQuestion,extractGeminiAnswer,buildGeminiRequest,parseGeminiIntent}=require("./assistantGeminiCore.cjs");
 const key=defineSecret("GEMINI_API_KEY");
 const model=defineString("GEMINI_ASSISTANT_MODEL",{default:"gemini-3.8-flash"});
 const fail=(code,message)=>{throw new HttpsError(code,message);};
@@ -45,5 +45,7 @@ exports.assistantGemini=onCall({secrets:[key],timeoutSeconds:45,maxInstances:3},
  const data=await response.json().catch(()=>null);
  const answer=extractGeminiAnswer(data);
  if(!answer)fail("unavailable","O Gemini não retornou uma resposta textual utilizável.");
- return {answer,model:modelName};
+ const intent=parseGeminiIntent(answer);
+ if(!intent)fail('unavailable','O Gemini não retornou uma intenção válida.');
+ return {answer:JSON.stringify(intent),model:modelName};
 });
