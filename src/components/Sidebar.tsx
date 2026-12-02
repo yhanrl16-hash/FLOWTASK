@@ -1,3 +1,4 @@
+import {archiveNavigationCount} from '../utils/archiveNavigation';
 import {approvalNavigationCount} from '../utils/approvalNavigation';
 import { APP_VERSION } from '../services/releaseNotes';
 import {FlowtaskBrandMark} from './FlowtaskBrandMark';
@@ -24,7 +25,7 @@ import {
   Settings2,
 } from 'lucide-react';
 import { User, ProcessTask, Stage } from '../types';
-import { getOverdueProcesses,getProcessesInNavigationGroup,getUnifiedArchiveProcesses } from '../utils/processNavigationCounts';
+import { getOverdueProcesses,getProcessesInNavigationGroup } from '../utils/processNavigationCounts';
 import {orderSidebarItems, type SidebarOrder} from '../utils/sidebarOrder';
 import {getMyPendingTasks} from '../utils/myPendingTasks';
 import {isSimulationView} from '../utils/simulationNavigation';
@@ -199,7 +200,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
   const approvalsCount = approvalNavigationCount(tasks,stages,now);
   const paymentsCount = getProcessesInNavigationGroup(tasks,stages,'payments').length;
   const completedCount = getProcessesInNavigationGroup(tasks,stages,'completed').length;
-  const archiveCount = getUnifiedArchiveProcesses(tasks,stages).length;
+  const archiveCount = archiveNavigationCount(tasks,stages);
 
   const navItems = orderSidebarItems(getSidebarItems(stages), order.main);
   const badges: Partial<Record<string, number>> = {

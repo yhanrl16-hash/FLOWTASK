@@ -1,5 +1,5 @@
 import {missingUnilateralFinancialRequirements,isFormalFinalStage} from './utils/unilateralFinancialFinalization';
-import {ARCHIVE_NAVIGATION_TABS,getArchiveNavigationBuckets,type ArchiveNavigationTab} from './utils/archiveNavigation';
+import {ARCHIVE_NAVIGATION_TABS,getArchiveNavigationBuckets,archiveNavigationBucket,type ArchiveNavigationTab} from './utils/archiveNavigation';
 import {afterApproval,ensurePostApprovalPendings,assertArchiveRequirements,explicitlyInArchive,missingArchiveRequirements,needsStageRecall,isArchiveStage,isPaymentCompletionStage,paymentSchedulingRequirements} from './utils/postApprovalRequirements';
 import {useWallpaperSource} from './hooks/useWallpaperSource';
 import {approvalTimeComments} from './utils/approvalTimeComment';
@@ -1212,6 +1212,7 @@ export function App() {
       skipRemoteWrite.current=true;
       setTasks(previous=>previous.map(row=>row.id===task.id?committed:row));
       setSharedError('');
+      if(isArchiveStage(newStage))setArchiveNavigationTab(archiveNavigationBucket(committed,stages)||'pending');
       const updatedTaskList=tasks.map(row=>row.id===task.id?committed:row);
       recordProcessAudit(task,'Mudança de Etapa',currentStage?.name||'',newStage?.name||'',[reason,paymentNote,assigneeRoutingNote].filter(Boolean).join(' | '));
       triggerAutoSyncIfEnabled(updatedTaskList);
@@ -1460,6 +1461,7 @@ export function App() {
     if(!canEditProcess(currentUser))throw Error('Você não possui permissão para encaminhar demandas.');
     const updated=await forwardSharedProcesses(ids,destination,notes,currentUser,batchId,stages);
     setTasks(previous=>previous.map(task=>updated.find(row=>row.id===task.id)||task));
+    if(destination==='Arquivo Geral'||destination==='Arquivo & Financeiro')setArchiveNavigationTab('sent');
     triggerAutoSyncIfEnabled(tasks.map(task=>updated.find(row=>row.id===task.id)||task));
     return updated;
   };
@@ -2172,7 +2174,7 @@ export function App() {
                   {tab.label} <span className="ml-2 rounded-full bg-slate-500/20 px-2 py-0.5 tabular-nums">{archiveBuckets[tab.id].length}</span>
                 </button>)}
               </nav>
-              <p className="mb-3 text-xs text-slate-400">{archiveTab==='pending'?'Processos finalizados ou na etapa de Arquivo, com todos os requisitos atendidos e sem remessa vigente. Os processos bloqueados permanecem em Finalizados.':'Somente processos efetivamente encaminhados ao Arquivo ou com arquivamento registrado.'}</p>
+              <p className="mb-3 text-xs text-slate-400">{archiveTab==='pending'?'Processos finalizados aptos ao envio ou na etapa de Arquivo sem encaminhamento confirmado. Se houver impedimentos, regularize-os antes de enviar.':'Processos com remessa, arquivamento ou movimentação confirmada para a etapa Arquivo e requisitos atendidos.'}</p>
               <ProcessListView key={'archive-'+archiveTab}
               onBulkStageAdvance={authorizeProcessAction(currentUser,'approve')?handleBulkStageAdvance:undefined}
                 enableArchiveSummary={archiveTab==='sent'}
