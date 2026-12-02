@@ -131,7 +131,7 @@ export const NewProcessModal: React.FC<NewProcessModalProps> = ({
   // 3 Categorias Obrigatórias
   const [category, setCategory] = useSessionDraftState<ProcessCategory>(currentUser.id,draftScope,'category','Distrato Bilateral');
 
-  // Dados Cadastrais (Preenchimento Opcional)
+  // Resumo e dados do cliente (Preenchimento opcional)
   const [clientName, setClientName] = useSessionDraftState(currentUser.id,draftScope,'clientName','');
   const [clientDoc, setClientDoc] = useSessionDraftState(currentUser.id,draftScope,'clientDoc','');
   const [enterprise, setEnterprise] = useSessionDraftState(currentUser.id,draftScope,'enterprise','');
@@ -565,7 +565,7 @@ export const NewProcessModal: React.FC<NewProcessModalProps> = ({
             </div>
           </div>
 
-remove bilateral-only flowchart from registration          {/* 2. DADOS OBRIGATÓRIOS PARA REVISÃO DO PROCESSO */}
+          {/* 2. RESUMO E DADOS DO CLIENTE */}
           <div data-neon-stage="client" className="ft-new-process-neon bg-white border border-slate-200 rounded-xl p-4 sm:p-5 space-y-4">
             <h3 className="text-xs font-bold text-slate-800 uppercase tracking-wider flex items-center gap-1.5 border-b border-slate-100 pb-2">
               <User className="w-4 h-4 text-indigo-600" />
