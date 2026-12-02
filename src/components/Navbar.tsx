@@ -1,3 +1,4 @@
+import {searchProcesses} from '../utils/processSearch';
 import {exitAccount} from '../services/accountAccess';
 import {auth} from '../services/googleAuth';
 import {usernameFromAuthEmail} from '../utils/usernameCredentials';
@@ -107,21 +108,7 @@ export const Navbar: React.FC<NavbarProps> = ({
   const unreadCount = notifications.filter(n=>!n.read).length+(exportFile?1:0);
   const acknowledgeableUnreadCount=notifications.filter(n=>!n.read&&!n.pinned).length;
 
-  const filteredQuickTasks = searchQuery.trim()
-    ? tasks.filter((t) => {
-        const q = searchQuery.trim().toLowerCase();
-        return (
-          t.processNumber.toLowerCase().includes(q) ||
-          (t.clientId||'').toLowerCase().includes(q) ||
-          t.clientName.toLowerCase().includes(q) ||
-          t.clientDoc.toLowerCase().includes(q) ||
-          t.quadra.toLowerCase().includes(q) ||
-          t.lote.toLowerCase().includes(q) ||
-          t.taskName.toLowerCase().includes(q) ||
-          t.enterprise.toLowerCase().includes(q)
-        );
-      }).slice(0, 5)
-    : [];
+  const filteredQuickTasks = searchProcesses(tasks,searchQuery);
 
   const getRoleBadgeColor = (role: string) => {
     switch (role) {
@@ -154,7 +141,7 @@ export const Navbar: React.FC<NavbarProps> = ({
                   setShowSearchDropdown(true);
                 }}
                 onFocus={() => setShowSearchDropdown(true)}
-                onKeyDown={event=>{if(event.key==='Enter')rememberSearch(searchQuery);}}
+                onKeyDown={event=>{if(event.key==='Enter'){event.preventDefault();rememberSearch(searchQuery);if(filteredQuickTasks.length===1){onOpenTask(filteredQuickTasks[0]);closeSearch();}else setShowSearchDropdown(true);}}}
                 placeholder="Pesquisar processos, clientes, obras ou documentos..."
                 className="w-full pl-9 pr-8 py-2 text-sm bg-white border border-slate-200 rounded-lg text-slate-800 placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:border-transparent transition"
               />

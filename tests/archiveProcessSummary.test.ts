@@ -35,21 +35,21 @@ const forwardedCombined={...base,id:'combined',remittances:[
 const candidates=[forwarded,archived,inArchiveStage,onlyCompleted,other,forwardedCombined];
 assert.deepEqual(
  filterArchiveSummaryProcesses(candidates,stages).map(item=>item.id),
- ['forwarded','archived','in-archive-stage','combined'],
+ ['forwarded','archived','combined'],
  'Somente quem está no Arquivo ou foi remetido é elegível; finalizar não equivale a enviar',
 );
 assert.equal(filterArchiveSummaryProcesses([forwarded,forwarded,archived],stages).length,2,'Não duplicar por ID');
 const generated=generateArchiveProcessesSummary(candidates,stages);
 assert.match(generated,/^RESUMO DOS PROCESSOS ENCAMINHADOS PARA O ARQUIVO\n\n/);
-assert.equal((generated.match(/^ID: /gm)||[]).length,4);
-assert.equal((generated.match(/^CAMINHO: /gm)||[]).length,4);
-assert.equal(formatArchiveProcessSummary(forwarded,stages),'ID: 6001\n\nCAMINHO: Z:\\ARQUIVO\\FLOW-001');
-assert.doesNotMatch(generated,/PROCESSO DE DISTRATO|PRIORIDADE|CLIENTE EXEMPLO|QD 10|SITUAÇÃO NO ARQUIVO/);
+assert.equal((generated.match(/^ID: /gm)||[]).length,3);
+assert.equal((generated.match(/^CAMINHO: /gm)||[]).length,3);
+assert.equal(formatArchiveProcessSummary(forwarded,stages),'ID: 6001 - CLIENTE EXEMPLO - QD 10 LT 05 - JARDIM DAS PALMEIRAS\n\nCAMINHO: Z:\\ARQUIVO\\FLOW-001');
+assert.doesNotMatch(generated,/PROCESSO DE DISTRATO|PRIORIDADE|SITUAÇÃO NO ARQUIVO/);
 const originalPath='"Z:\\Arquivo\\Documento Exemplo.pdf"';
-assert.equal(formatArchiveProcessSummary({...base,customFields:{CAMINHO:originalPath}},stages),'ID: 12345\n\nCAMINHO: '+originalPath,'Preserva maiúsculas, minúsculas e aspas do caminho original');
-assert.match(formatArchiveProcessSummary({...base,clientId:''},stages),/^ID: NÃO INFORMADO/);
+assert.equal(formatArchiveProcessSummary({...base,customFields:{CAMINHO:originalPath}},stages),'ID: 12345 - CLIENTE EXEMPLO - QD 10 LT 05 - JARDIM DAS PALMEIRAS\n\nCAMINHO: '+originalPath,'Preserva maiúsculas, minúsculas e aspas do caminho original');
+assert.match(formatArchiveProcessSummary({...base,clientId:''},stages),/^CLIENTE EXEMPLO/);
 assert.ok(!generated.includes('PROCESSO APENAS FINALIZADO'));
-assert.equal((generated.match(/\.{72}/g)||[]).length,3,'Mesma separação textual entre processos da Aprovação');
+assert.equal((generated.match(/\.{72}/g)||[]).length,2,'Mesma separação textual entre processos da Aprovação');
 assert.ok(!generated.includes('R$'),'Não inferir valores financeiros');
 assert.equal(generateArchiveProcessesSummary([other,onlyCompleted],stages),'','Não construir resumo fictício de processos não encaminhados');
 assert.equal(generateArchiveProcessesSummary([],stages),'');

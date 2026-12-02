@@ -34,9 +34,9 @@ export const addReportLogoToPdf = (doc: jsPDF, x = 10, y = 4, width = 22, height
 };
 
 
-export function drawReportHeader(doc: jsPDF, title: string, subtitles: string[], compact=false) {
+export function drawReportHeader(doc: jsPDF, title: string, subtitles: string[], compact=false, showLogo=true) {
   const pageWidth = doc.internal.pageSize.getWidth();
-  const textX = compact?36:42;
+  const textX = showLogo?(compact?36:42):14;
   const textWidth = pageWidth - textX - 14;
   doc.setFont('helvetica', 'bold'); doc.setFontSize(11);
   const titleLines: string[] = doc.splitTextToSize(title, textWidth);
@@ -44,7 +44,7 @@ export function drawReportHeader(doc: jsPDF, title: string, subtitles: string[],
   const lines: string[] = subtitles.flatMap(line => doc.splitTextToSize(line, textWidth));
   const height = Math.max(compact?24:30, (compact?9:13) + titleLines.length * 5 + lines.length * 3.5);
   doc.setFillColor(15, 23, 42); doc.rect(0, 0, pageWidth, height, 'F');
-  addReportLogoToPdf(doc, 14, compact?3:5, compact?18:23, compact?18:20);
+  if(showLogo)addReportLogoToPdf(doc, 14, compact?3:5, compact?18:23, compact?18:20);
   doc.setTextColor(255, 255, 255); doc.setFont('helvetica', 'bold'); doc.setFontSize(11);
   doc.text(titleLines, textX, compact?7:10, { lineHeightFactor: 1.2 });
   doc.setTextColor(203, 213, 225); doc.setFont('helvetica', 'normal'); doc.setFontSize(8);

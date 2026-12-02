@@ -1,3 +1,4 @@
+import {isTaskCanceled as isArchiveTaskCanceled} from '../utils/sla';
 import {paymentAllocationsFromEntries} from '../utils/adminPaymentSynchronization';
 import {PostApprovalReview} from './PostApprovalReview';
 import {unilateralFinancialRequirements,missingUnilateralFinancialRequirements,FINANCIAL_PENDING_PREFIX,isFormalFinalStage} from '../utils/unilateralFinancialFinalization';
@@ -1090,7 +1091,7 @@ export const ProcessDetailModal: React.FC<ProcessDetailModalProps> = ({
   };
 
   const handleToggleArchive = (shouldArchive: boolean) => {
-    if(shouldArchive){try{assertArchiveRequirements(task);}catch(error){window.alert(error instanceof Error?error.message:String(error));return;}}
+    if(shouldArchive){try{if(isArchiveTaskCanceled(task.currentStageId,stages)||/^(?:processo )?cancelad[oa]s?$/i.test(currentStage?.name.trim()||''))throw Error('Processo cancelado não pode ser arquivado.');assertArchiveRequirements(task);}catch(error){window.alert(error instanceof Error?error.message:String(error));return;}}
     const nowIso=new Date().toISOString();
     // Registrar uma única sugestão automática quando o processo entra no
     // arquivo pela ação do detalhe, sem duplicar ao editar arquivados.

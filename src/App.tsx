@@ -1435,7 +1435,8 @@ export function App() {
   const handleForwardProcesses:import('./components/BatchRemittancePanel').ForwardProcesses=async(ids,destination,notes,batchId)=>{
     if(!sharedReady)throw Error('Aguarde a conexão com a base compartilhada.');
     if(!canEditProcess(currentUser))throw Error('Você não possui permissão para encaminhar demandas.');
-    const updated=await forwardSharedProcesses(ids,destination,notes,currentUser,batchId);
+    const updated=await forwardSharedProcesses(ids,destination,notes,currentUser,batchId,stages);
+    setTasks(previous=>previous.map(task=>updated.find(row=>row.id===task.id)||task));
     triggerAutoSyncIfEnabled(tasks.map(task=>updated.find(row=>row.id===task.id)||task));
     return updated;
   };

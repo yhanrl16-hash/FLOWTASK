@@ -1,3 +1,4 @@
+import {processSearchScore} from '../utils/processSearch';
 import {matchesDashboardSla,matchesDashboardStage} from '../utils/dashboardMetrics';
 import {standardTaskName,taskNameWithSale,taskNameLoteamento,taskNameUsesLegacyCompany} from '../utils/processIdentity';
 import {findDuplicateReviewPairs} from '../utils/processDuplicateReview';
@@ -317,22 +318,7 @@ export const ProcessListView: React.FC<ProcessListViewProps> = ({
 
   const filteredTasks = orderProcesses(tasks.filter((task) => {
     if(remittanceFilter&&!task.remittances?.some(row=>row.destination===remittanceFilter||row.destination==='Arquivo & Financeiro'))return false;
-    if (searchQuery.trim()) {
-      const q = searchQuery.toLowerCase();
-      const match =
-        task.processNumber.toLowerCase().includes(q) ||
-        (task.clientId && task.clientId.toLowerCase().includes(q)) ||
-        (task.category && task.category.toLowerCase().includes(q)) ||
-        taskNameWithSale(task).toLowerCase().includes(q) ||
-        task.clientName.toLowerCase().includes(q) ||
-        task.clientDoc.toLowerCase().includes(q) ||
-        task.enterprise.toLowerCase().includes(q) ||
-        (task.loteamento && task.loteamento.toLowerCase().includes(q)) ||
-        task.quadra.toLowerCase().includes(q) ||
-        task.lote.toLowerCase().includes(q) ||
-        task.companySpe.toLowerCase().includes(q);
-      if (!match) return false;
-    }
+    if(searchQuery.trim()&&!processSearchScore(task,searchQuery))return false;
 
     if (filterCategory && task.category !== filterCategory) return false;
     if (filterStage && !matchesDashboardStage(task,stages,filterStage,now)) return false;
@@ -494,7 +480,7 @@ export const ProcessListView: React.FC<ProcessListViewProps> = ({
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div>
             <h2 className="text-base font-bold text-white">{enableArchiveSummary?'Resumo dos Processos Encaminhados para o Arquivo':'Resumo dos Processos Aguardando Aprovação'}</h2>
-            <p className="text-xs text-slate-200">{summarySelected.length} processo(s) selecionado(s) para o resumo. Marque os processos na tabela ou no Kanban; a seleção respeita os filtros atuais.{enableArchiveSummary?' Somente processos encaminhados ao Arquivo, arquivados ou na etapa do Arquivo são incluídos; processos apenas finalizados não são tratados como encaminhados.':''}</p>
+            <p className="text-xs text-slate-200">{summarySelected.length} processo(s) selecionado(s) para o resumo. Marque os processos na tabela ou no Kanban; a seleção respeita os filtros atuais.{enableArchiveSummary?' Somente remessas efetivas ao Arquivo ou arquivamentos registrados são incluídos; etapa, finalização ou cancelamento isolados não comprovam envio.':''}</p>
           </div>
           <div className="flex flex-wrap items-center gap-2">
             {enableApprovalSummary&&<>

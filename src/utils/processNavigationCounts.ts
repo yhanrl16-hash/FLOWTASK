@@ -1,8 +1,7 @@
-import {missingArchiveRequirements,explicitlyInArchive} from './postApprovalRequirements';
 import {dashboardSlaBucket} from './dashboardMetrics';
 import type {ProcessTask,Stage} from '../types';
-import {calculateProcessSLA,isTaskCompletedOrFinal,isTaskSlaExempt} from './sla';
-import {isRoutedTo} from './myPendingTasks';
+import {isTaskCompletedOrFinal,isTaskCanceled} from './sla';
+import {isRoutedTo,hasActualArchiveRecord} from './myPendingTasks';
 
 export type ProcessNavigationGroup='approvals'|'payments'|'completed'|'archive';
 
@@ -15,8 +14,11 @@ export function isProcessInNavigationGroup(
  task:ProcessTask,stages:readonly Stage[],group:ProcessNavigationGroup,
 ):boolean {
  const stage=stages.find(item=>item.id===task.currentStageId);
- if(group==='archive')return explicitlyInArchive(task,stages)&&!missingArchiveRequirements(task).length;
- if(group==='completed'&&explicitlyInArchive(task,stages))return false;
+ const canceled=isTaskCanceled(task.currentStageId,[...stages])||/^(?:processo )?cancelad[oa]s?$/i.test(stage?.name.trim()||'');
+ const archived=!canceled&&hasActualArchiveRecord(task);
+ if(group==='archive')return archived;
+ if(group==='completed'&&(archived||canceled))return false;
+ if(group==='completed'&&(stage?.sidebarGroup==='archive'||stage?.sidebarGroups?.includes('archive')))return true;
  if(group==='payments'&&isRoutedTo(task,'payments'))return true;
  if(stage?.sidebarGroups?.length)return stage.sidebarGroups.includes(group);
  if(stage?.sidebarGroup)return stage.sidebarGroup===group;

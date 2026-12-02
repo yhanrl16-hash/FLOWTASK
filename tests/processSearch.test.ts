@@ -1,0 +1,15 @@
+import assert from 'node:assert/strict';
+import type {ProcessTask} from '../src/types';
+import {searchProcesses} from '../src/utils/processSearch';
+const legacy={id:'legacy',clientId:73615,clientName:null,processNumber:undefined} as unknown as ProcessTask;
+const task={id:'canonical',clientId:'73615',processNumber:'PROC-2026-1234',taskName:'ID: 73615 - GABRIEL EXEMPLO - QD 04A LT 01 - JARDIM IPÊS',clientName:'Gabriel Exemplo',loteamento:'Jardim Ipês',quadra:'04A',lote:'01',customFields:{Venda:'1317'},documents:[{name:'Comprovante IPTU.pdf'}]} as unknown as ProcessTask;
+const all=[legacy,task];
+assert.equal(searchProcesses(all,'PROC-2026-1234')[0]?.id,'canonical');
+assert.equal(searchProcesses(all,'jardim ipes')[0]?.id,'canonical');
+assert.equal(searchProcesses(all,'1317')[0]?.id,'canonical');
+assert.equal(searchProcesses(all,'Comprovante IPTU')[0]?.id,'canonical');
+assert.equal(searchProcesses(all,'ID: 73615 - VENDA: 1317 - GABRIEL EXEMPLO')[0]?.id,'canonical');
+assert.equal(searchProcesses(all,'73615').length,2);
+assert.equal(searchProcesses(all,'inexistente').length,0);
+assert.equal(searchProcesses(all,'').length,0);
+console.log('Pesquisa global tolerante a registros legados: OK');

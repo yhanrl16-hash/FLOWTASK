@@ -1,3 +1,4 @@
+import {taskNameWithSale,standardTaskName} from './processIdentity';
 import type {ProcessTask,Stage} from '../types';
 import {registeredProcessFolder} from './approvalProcessSummary';
 import {isProcessInNavigationGroup} from './processNavigationCounts';
@@ -17,8 +18,8 @@ export function filterArchiveSummaryProcesses(
 export function formatArchiveProcessSummary(task:ProcessTask,_stages:readonly Stage[]):string{
  const commentPath=(task.comments||[]).find(comment=>comment.content.startsWith('Caminho do processo: '))?.content.slice('Caminho do processo: '.length).trim()||'';
  const folder=commentPath||registeredProcessFolder(task);
- const id=String(task.clientId??'').trim();
- return 'ID: '+(id||'NÃO INFORMADO')+'\n\nCAMINHO: '+(folder||'NÃO CADASTRADO');
+ const id=task.taskName?.trim()?taskNameWithSale(task):standardTaskName(task);
+ return (id||'ID: NÃO INFORMADO')+'\n\nCAMINHO: '+(folder||'NÃO CADASTRADO');
 }
 
 /** Resumo editável baseado exclusivamente nos processos enviados à aba Arquivo. */

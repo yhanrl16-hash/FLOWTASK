@@ -105,3 +105,12 @@ assert.ok(app.includes('processDataReady={sharedReady&&sharedStagesReady}'),
 assert.ok(sidebar.includes('processDataReady && item.badge'),
  'Não apresentar badge falso durante carregamento inicial');
 console.log('Dashboard e menu: 94 totais, 31 agrupados/1 etapa final, aprovação, pagamento, arquivo, remessas e SLA coerentes OK.');
+
+const noEvidence=row('archive-stage-only','archive');
+const financeOnly=row('finance-only','final',{isArchived:true,archiveDestination:'Depto Financeiro'});
+const recordedWithMissingRequirements={...remitted,pendings:[],customFields:{}};
+const subsequentFinance={...remitted,id:'subsequent-finance',remittances:[...(remitted.remittances||[]),{...remitted.remittances![0],id:'finance',destination:'Depto Financeiro' as const,sentAt:'2026-11-10T10:00:00Z'}]};
+const canceled={...remitted,currentStageId:'stage-12'};
+assert.deepEqual(getUnifiedArchiveProcesses([noEvidence,financeOnly,recordedWithMissingRequirements,subsequentFinance,canceled],stages).map(t=>t.id),['remitted','subsequent-finance']);
+assert.ok(isProcessInNavigationGroup(noEvidence,stages,'completed'));
+assert.ok(!isProcessInNavigationGroup({...remitted,currentStageStartedAt:'2026-11-11T12:00:00Z'},stages,'archive'));
