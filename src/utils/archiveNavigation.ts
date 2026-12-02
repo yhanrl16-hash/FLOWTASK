@@ -35,3 +35,9 @@ export function getArchiveNavigationBuckets(tasks:readonly ProcessTask[],stages:
  }
  return buckets;
 }
+
+/** Contador único do Arquivo: soma as duas subguias sem duplicar processos. */
+export function archiveNavigationCount(tasks:readonly ProcessTask[],stages:Stage[]):number {
+ const buckets=getArchiveNavigationBuckets(tasks,stages);
+ return buckets.pending.length+buckets.sent.length;
+}
