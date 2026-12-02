@@ -1,3 +1,4 @@
+import {documentMediumSummary} from './documentMedium';
 import {getUnifiedArchiveProcesses} from './processNavigationCounts';
 import {activeArchiveRemittance} from './myPendingTasks';
 import {jsPDF} from 'jspdf';
@@ -16,6 +17,7 @@ export type ArchiveReportRow={
   archiveStatus:string;
   assignee:string;
   archiveDate:string;
+  documentMedium:string;
 };
 
 const localDate=(source?:string):string=>{
@@ -43,6 +45,7 @@ export function archiveReportRows(tasks:ProcessTask[],stages:Stage[]):ArchiveRep
    archiveStatus:task.isArchived&&task.archiveDestination!=='Depto Financeiro'?'Arquivado':'Encaminhado ao Arquivo',
    assignee:task.currentAssignee||'',
    archiveDate:localDate(task.archivedAt||archiveRemittance?.sentAt),
+   documentMedium:documentMediumSummary(task),
   };
  });
 }
@@ -74,24 +77,25 @@ export function createArchiveReportPdf(
  doc.text(summary,14,y+1);
  autoTable(doc,{
   startY:y+6,
-  head:[['#','Cliente','Tipo de processo','Empreendimento / Unidade','Etapa atual','Situação no Arquivo','Responsável','Data de arquivo/remessa']],
+  head:[['#','Cliente','Tipo de processo','Empreendimento / Unidade','Etapa atual','Situação no Arquivo','Responsável','Data de arquivo/remessa','Documentos (formato)']],
   body:rows.map(row=>[
    String(row.number),row.clientName,row.category,row.unit,
-   row.stage,row.archiveStatus,row.assignee,row.archiveDate,
+   row.stage,row.archiveStatus,row.assignee,row.archiveDate,row.documentMedium,
   ]),
   theme:'grid',
   headStyles:{fillColor:[30,58,110],textColor:255,fontStyle:'bold',fontSize:7},
   alternateRowStyles:{fillColor:[245,248,253]},
   styles:{fontSize:7,cellPadding:1.8,overflow:'linebreak',valign:'middle',textColor:[30,41,59]},
   columnStyles:{
-   0:{cellWidth:9,halign:'center'},
-   1:{cellWidth:49,fontStyle:'bold'},
-   2:{cellWidth:30},
-   3:{cellWidth:57},
-   4:{cellWidth:30},
-   5:{cellWidth:38},
-   6:{cellWidth:31},
-   7:{cellWidth:25},
+   0:{cellWidth:8,halign:'center'},
+   1:{cellWidth:39,fontStyle:'bold'},
+   2:{cellWidth:27},
+   3:{cellWidth:42},
+   4:{cellWidth:24},
+   5:{cellWidth:33},
+   6:{cellWidth:28},
+   7:{cellWidth:23},
+   8:{cellWidth:45},
   },
   margin:{left:14,right:14,top:16,bottom:17},
   showHead:'everyPage',

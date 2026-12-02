@@ -1,3 +1,4 @@
+import {documentMediumInventory,documentMediumSummary} from './documentMedium';
 import {totalRetentionPercent} from './retentionBreakdown';
 import {inspectionDeadlineApplies} from './processCompletion';
 import {finalCommentText} from './finalCommentText';
@@ -604,6 +605,7 @@ export function exportArchiveRemittancePDF(tasks: ProcessTask[], singleProcessNu
       `${t.enterprise} (${t.quadra}/${t.lote})`,
       formatBRL(liquidAmount),
       [dest,entry?.notes].filter(Boolean).join(" — "),
+      documentMediumSummary(t),
     ];
   });
 
@@ -618,6 +620,7 @@ export function exportArchiveRemittancePDF(tasks: ProcessTask[], singleProcessNu
       'Empreendimento',
       'Valor Líquido',
       'Destino',
+      'Documentos (formato)',
     ]],
     body: tableRows,
     theme: 'grid',
@@ -630,18 +633,23 @@ export function exportArchiveRemittancePDF(tasks: ProcessTask[], singleProcessNu
     },
     styles: { fontSize: 6.5, cellPadding: 2 },
     columnStyles: {
-      0: { halign: 'center', cellWidth: 8 },
-      1: { fontStyle: 'bold', cellWidth: 18 },
-      2: { cellWidth: 34 },
-      3: { cellWidth: 24 },
-      4: { cellWidth: 23 },
-      5: { cellWidth: 31 },
-      6: { fontStyle: 'bold', halign: 'right', cellWidth: 20 },
-      7: { fontStyle: 'bold', cellWidth: 24 },
+      0: { halign: 'center', cellWidth: 7 },
+      1: { fontStyle: 'bold', cellWidth: 15 },
+      2: { cellWidth: 28 },
+      3: { cellWidth: 21 },
+      4: { cellWidth: 20 },
+      5: { cellWidth: 24 },
+      6: { fontStyle: 'bold', halign: 'right', cellWidth: 18 },
+      7: { cellWidth: 22 },
+      8: { cellWidth: 27 },
     },
     margin: { left: 14, right: 14 },
   });
 
+  currentY = (doc as any).lastAutoTable.finalY + 8;
+  // Individual inventory, preserving the format explicitly recorded for each document.
+  const inventoryRows=targetTasks.map((t,index)=>[String(index+1),t.clientName||'Não informado',documentMediumInventory(t)]);
+  autoTable(doc,{startY:currentY,head:[['Item','Titular','Relação de documentos e formato']],body:inventoryRows,theme:'grid',styles:{fontSize:7,cellPadding:2,overflow:'linebreak'},headStyles:{fillColor:[79,70,229]},columnStyles:{0:{cellWidth:10},1:{cellWidth:47},2:{cellWidth:125}},margin:{left:14,right:14,bottom:18},showHead:'everyPage'});
   currentY = (doc as any).lastAutoTable.finalY + 14;
 
   if (currentY > pageHeight - 60) {
