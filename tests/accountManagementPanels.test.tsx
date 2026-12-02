@@ -34,7 +34,7 @@ assert.ok(departmentsHtml.includes('Novo departamento'));
 assert.ok(!departmentsHtml.includes('>Desativar</button>')===false,'departamentos não protegidos admitem desativação');
 const pending:AccessRequest={uid:'req-1',name:'Solicitante',email:'req@example.com',status:'pending',createdAt:'2026-01-01',updatedAt:'2026-01-01'};
 const approved:AccessRequest={...pending,uid:'req-2',status:'approved'};
-const requestsHtml=renderToStaticMarkup(<AccessRequestsSection requests={[pending,approved]} departments={departments} roles={{}} departmentIds={{'req-1':'operations'}} currentUid={root.id} busy={false} onRoleChange={noop} onDepartmentChange={noop} onApprove={noop} onReject={noop} onRemove={noop}/>);
+const requestsHtml=renderToStaticMarkup(<AccessRequestsSection requests={[pending,approved]} departments={departments} roles={{}} permissions={{}} onPermissionsChange={noop} departmentIds={{'req-1':'operations'}} currentUid={root.id} busy={false} onRoleChange={noop} onDepartmentChange={noop} onApprove={noop} onReject={noop} onRemove={noop}/>);
 assert.ok(requestsHtml.includes('Solicitações de primeiro acesso (1)'));
 assert.ok(requestsHtml.includes('Solicitações anteriores'));
 assert.ok(requestsHtml.includes('Excluir solicitação'));
