@@ -48,8 +48,8 @@ const remitted=row('remitted','review',{remittances:[{
 } as NonNullable<ProcessTask['remittances']>[number]]});
 assert.equal(getProcessesInNavigationGroup([archive,remitted],stages,'archive').length,2,
  'O grupo Arquivo deve respeitar arquivamento e remessas vigentes');
-assert.equal(getProcessesInNavigationGroup([archive,remitted],stages,'payments').length,1,
- 'Remessa para Arquivo & Financeiro pertence também a pagamentos');
+assert.equal(getProcessesInNavigationGroup([archive,remitted],stages,'payments').length,0,
+ 'Remessa ao Financeiro não comprova data e número de pagamento');
 
 // Prazos: o painel deve usar exatamente o mesmo cálculo da lista e da lateral.
 const now=new Date('2026-11-09T21:00:00.000Z');
@@ -118,3 +118,12 @@ assert.ok(!isProcessInNavigationGroup({...remitted,currentStageStartedAt:'2026-1
 assert.ok(!isProcessInNavigationGroup(recordedWithMissingRequirements,stages,'completed'));
 assert.ok(!isProcessInNavigationGroup(recordedWithMissingRequirements,stages,'archive'));
 assert.ok(!isProcessInNavigationGroup({...archive,pendings:[]},stages,'completed'));
+
+const paymentRows=[
+ row('finance-only-stage','finance'),row('flag-only','review',{hasPayment:true}),
+ row('date-only','finance',{paymentDate:'2026-12-10'}),
+ row('number-only','finance',{paymentProcessNumber:'123'}),
+ row('both','review',{paymentDate:'2026-12-10',paymentProcessNumber:'123'}),
+ row('canceled','stage-12',{paymentDate:'2026-12-10',paymentProcessNumber:'123'}),
+];
+assert.deepEqual(getProcessesInNavigationGroup(paymentRows,stages,'payments').map(t=>t.id),['both']);

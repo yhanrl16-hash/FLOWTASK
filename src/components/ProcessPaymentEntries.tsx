@@ -3,19 +3,19 @@ import {InlinePaymentNumber} from './InlinePaymentNumber';
 import {processPaymentSources,type PaymentSourceRow} from '../utils/processPaymentSources';
 import React,{useState} from 'react';
 import type {ProcessTask,ProcessPaymentEntry} from '../types';
-import {summarizePaymentEntries,validatePaymentEntry,validPaymentDay} from '../utils/paymentEntries';
+import {summarizePaymentEntries,validatePaymentEntry,validPaymentDay,paymentControlEntries} from '../utils/paymentEntries';
 import {formatBRL} from '../utils/processCalculations';
 const money=(c:number)=>formatBRL(c/100);
 const day=(d:string)=>d?d.split('-').reverse().join('/'):'Não informada';
 const field='w-full rounded border border-slate-400 p-2 text-sm';
 export function PaymentEntriesSummary({tasks,onOpen,stages=[],onBulkStageAdvance}:{tasks:ProcessTask[];onOpen?:(task:ProcessTask)=>void;stages?:import('../types').Stage[];onBulkStageAdvance?:BulkStageAdvance}){
  const [selectedIds,setSelectedIds]=useState<string[]>([]);
- const groups=summarizePaymentEntries(tasks.flatMap(task=>(task.paymentEntries||[]).map(entry=>({...entry,task}))));
+ const groups=summarizePaymentEntries(paymentControlEntries(tasks.flatMap(task=>(task.paymentEntries||[]).map(entry=>({...entry,task})))));
  const total=groups.reduce((s,g)=>s+g.totalCents,0),paid=groups.reduce((s,g)=>s+g.paidCents,0);
  const visibleIds=[...new Set(groups.flatMap(g=>g.entries.map(e=>e.task.id)))];
  return <section className="rounded-xl border p-4 space-y-3">
  <h3 className="font-bold">Resumo dos pagamentos cadastrados por data prevista</h3>
- <p className="text-xs">Somente registros deste painel; não soma previsões calculadas, manutenção ou liquidação legada. Cancelados excluídos.</p>
+ <p className="text-xs">Somente pagamentos com data e número registrados. Não soma previsões calculadas, manutenção ou liquidação legada. Cancelados excluídos.</p>
  <div className="grid sm:grid-cols-3 gap-2 text-sm"><div>Total: <strong>{money(total)}</strong></div><div>Pago: <strong>{money(paid)}</strong></div><div>A pagar: <strong>{money(total-paid)}</strong></div></div>
  {onBulkStageAdvance&&<BulkStageControls stages={stages} ids={selectedIds} visibleIds={visibleIds} onSelectAll={checked=>setSelectedIds(checked?visibleIds:[])} onAdvance={onBulkStageAdvance} onSucceeded={ids=>setSelectedIds(old=>old.filter(id=>!ids.includes(id)))}/>}
  {!groups.length&&<p>Nenhum pagamento cadastrado.</p>}

@@ -2110,7 +2110,7 @@ export function App() {
 
           {currentView === 'payments' && (
             <>
-            <PaymentEntriesSummary stages={stages} onBulkStageAdvance={authorizeProcessAction(currentUser,'approve')?handleBulkStageAdvance:undefined} tasks={tasks} onOpen={task=>{setCommentRequestedTab('pagamento');setSelectedTask(task);}}/>
+            <PaymentEntriesSummary stages={stages} onBulkStageAdvance={authorizeProcessAction(currentUser,'approve')?handleBulkStageAdvance:undefined} tasks={getProcessesInNavigationGroup(tasks,stages,'payments')} onOpen={task=>{setCommentRequestedTab('pagamento');setSelectedTask(task);}}/>
             <ProcessListView
               onBulkStageAdvance={authorizeProcessAction(currentUser,'approve')?handleBulkStageAdvance:undefined}
               onForwardProcesses={canEditProcess(currentUser)?handleForwardProcesses:undefined}

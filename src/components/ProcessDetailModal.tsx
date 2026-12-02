@@ -382,7 +382,7 @@ export const ProcessDetailModal: React.FC<ProcessDetailModalProps> = ({
   const postApprovalStage = isStageAfterApproval(task.currentStageId, stages);
   const isSlaActive = !isTaskSlaExempt(task, stages);
   const sla = calculateProcessSLA(task, stages, now);
-  const forecast = forecastProcessCompletion(task, completionHistory, now, ANALYSIS_START_COMMENT_ID);
+  const forecast = forecastProcessCompletion(task, completionHistory, now, ANALYSIS_START_COMMENT_ID, stages);
   const formatForecastDate = (date: number) => formatDateTime(new Date(date).toISOString());
   const showCommissionSaleCancellationObservation = shouldShowCommissionObservationInStage(task, stages);
   const adminTabPending = !isAdministrativeCancellationComplete(task);
@@ -1480,10 +1480,10 @@ export const ProcessDetailModal: React.FC<ProcessDetailModalProps> = ({
           <summary className="cursor-pointer">
             <strong>Previsão de conclusão</strong>
             <span className="ml-2">
-              {forecast.status === 'forecast' ? formatForecastDate(forecast.medianAt) :
+              {forecast.status === 'forecast' ? (forecast.preliminary ? 'Estimativa preliminar: ' : '') + formatForecastDate(forecast.medianAt) :
                 forecast.status === 'completed' ? 'Concluído em ' + formatForecastDate(forecast.at) :
                 forecast.status === 'archived' ? 'Processo arquivado' :
-                forecast.status === 'missing-stage' ? 'Datas da etapa indisponíveis' :
+                forecast.status === 'missing-stage' ? 'Data de abertura indisponível' :
                 forecast.status === 'unavailable' ? 'Histórico indisponível' :
                 'Histórico comparável insuficiente'}
             </span>
@@ -1496,13 +1496,14 @@ export const ProcessDetailModal: React.FC<ProcessDetailModalProps> = ({
                 <div><dt>Cenário conservador (P80)</dt><dd className="font-semibold">{formatForecastDate(forecast.conservativeAt)}</dd></div>
               </dl>
               <p>Base de cálculo: {forecast.count} processos concluídos do mesmo tipo. Critérios: {forecast.criteria.toLowerCase()}.</p>
-              <p>Entrada em {formatForecastDate(forecast.openedAt)} · {formatDuration(forecast.stageAge)} nesta etapa
+              {forecast.preliminary && <p className="font-semibold text-amber-200">Confiança limitada: amostra pequena ou comparação apenas pela categoria. Referência: pelo menos {forecast.minimum} casos comparáveis por etapa.</p>}
+              <p>Entrada em {formatForecastDate(forecast.openedAt)}{forecast.stageAge!==undefined && ' · '+formatDuration(forecast.stageAge)+' nesta etapa'}
                 {forecast.milestone && ' · ' + forecast.milestone}{forecast.pending && ' · Pendência aberta'}</p>
               <p>Os cenários usam o tempo corrido restante observado no histórico, incluindo as esperas registradas.</p>
             </div>
           )}
           {forecast.status === 'insufficient' && (
-            <p className="pt-2 text-xs">{forecast.count} de {forecast.minimum} processos comparáveis necessários para estimar uma data.</p>
+            <p className="pt-2 text-xs">{forecast.completedCount} processo(s) concluído(s) da mesma categoria com datas válidas, mas nenhum caso comparável à idade atual. Sem base real para estimar uma data; o prazo do SLA permanece disponível.</p>
           )}
         </details>
 

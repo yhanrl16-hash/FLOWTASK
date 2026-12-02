@@ -56,7 +56,10 @@ test('requires enough distinct completed cases with valid comparable stage recor
     peer(8, 6, { completionRegistration: { registeredAt: stamp(101) } }),
     peer(9, 6, { id: active.id }),
   ]);
-  assert.deepEqual(result, { status: 'insufficient', count: 4, minimum: 5 });
+  assert.equal(result.status, 'forecast');
+  assert.equal(result.count, 5);
+  assert.equal(result.preliminary, true);
+  assert.match(result.criteria, /Categoria/);
 });
 
 test('displays registered completion even when the historical sample is unavailable', () => {
@@ -64,4 +67,26 @@ test('displays registered completion even when the historical sample is unavaila
     ...active, archivedAt: stamp(99), completionRegistration: { registeredAt: stamp(98) },
   }), { status: 'completed', at: Date.parse(stamp(98)) });
   assert.deepEqual(predict(undefined), { status: 'unavailable' });
+});
+
+test('recovers stage history and final transition without fabricating a timer or completion',()=>{
+  const stages=[{id:'review',name:'Revisão'},{id:'final',name:'Finalizado',isFinal:true}];
+  const cases=sample.map(p=>({...p,currentStageId:'final',completionRegistration:undefined,timers:[],
+    history:[{timestamp:stamp(46),previousStageName:'Entrada',newStageName:'Revisão'},
+    {timestamp:p.completionRegistration.registeredAt,previousStageName:'Revisão',newStageName:'Finalizado'}]}));
+  const result=forecastProcessCompletion(active,cases,now,analysisId,stages);
+  assert.equal(result.status,'forecast');assert.equal(result.count,5);assert.equal(result.preliminary,false);
+  assert.equal(result.medianAt,Date.parse(stamp(106)));
+  assert.equal(forecastProcessCompletion(active,cases.map(p=>({...p,history:[]})),now,analysisId,stages).status,'insufficient');
+});
+test('uses a real preliminary estimate with fewer than five cases and category history without stage timers',()=>{
+  const result=predict(sample.slice(0,2));
+  assert.equal(result.status,'forecast');assert.equal(result.count,2);assert.equal(result.preliminary,true);
+  const category=predict(sample.map(p=>({...p,timers:[]})),{...active,currentStageStartedAt:undefined});
+  assert.equal(category.status,'forecast');assert.equal(category.preliminary,true);assert.match(category.criteria,/Categoria/);
+});
+test('excludes canceled, duplicate and future completion records and does not invent a forecast past all observations',()=>{
+  const past={...active,openedAt:stamp(0),currentStageStartedAt:stamp(0)};
+  const result=predict([sample[0],{...sample[0],id:'duplicate',processNumber:'123'}, {...sample[0],id:'duplicate2',processNumber:'123'}, {...sample[1],id:'canceled',currentStageId:'stage-12'}],past);
+  assert.equal(result.status,'insufficient');assert.equal(result.count,0);assert.equal(result.completedCount,2);
 });

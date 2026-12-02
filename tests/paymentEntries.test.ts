@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import {summarizePaymentEntries,validatePaymentEntry,validPaymentDay} from '../src/utils/paymentEntries';
+import {summarizePaymentEntries,validatePaymentEntry,validPaymentDay,hasPaymentControlRecord,paymentControlEntries} from '../src/utils/paymentEntries';
 import type {ProcessPaymentEntry} from '../src/types';
 const row=(other:Partial<ProcessPaymentEntry>={}):ProcessPaymentEntry=>({id:'a',parcel:'1',purpose:'IPTU',amountCents:101,plannedDate:'2026-12-10',processNumber:'123',status:'programado',paidDate:'',proof:'',updatedAt:'',updatedBy:'',...other});
 assert.equal(validatePaymentEntry(row(),[]),null);
@@ -42,3 +42,14 @@ assert.ok(validatePaymentEntry({...withoutDate,sourceId:undefined},[]));
 assert.ok(validatePaymentEntry({...withoutDate,plannedDate:'2026-02-30'},[]));
 assert.ok(validatePaymentEntry({...withoutDate,status:'pago',paidDate:'2026-12-02',proof:'Recibo'},[]));
 assert.equal(summarizePaymentEntries([withoutDate])[0].paidCents,0);
+
+const eligible=(entries:any[],other:any={})=>hasPaymentControlRecord({paymentEntries:entries,...other} as any);
+assert.equal(eligible([withoutDate]),false);
+assert.equal(eligible([row({processNumber:'pendente'})]),false);
+assert.equal(eligible([row({status:'cancelado'})]),false);
+assert.equal(eligible([row()]),true);
+assert.equal(eligible([row({plannedDate:'',status:'pago',paidDate:'2026-12-10'})]),true);
+assert.equal(eligible([],{paymentAllocations:{iptu:{paymentDate:'2026-12-10',paymentProcessNumber:'123'}}}),true);
+assert.equal(eligible([],{paymentAllocations:{iptu:{paymentDate:'2026-12-10'},costs:{paymentProcessNumber:'123'}}}),false);
+assert.equal(eligible([row({sourceId:'refund:1',status:'cancelado'})],{paymentDate:'2026-12-10',paymentProcessNumber:'123'}),false);
+assert.equal(paymentControlEntries([withoutDate,row(),row({processNumber:'pendente'}),row({status:'cancelado'})]).length,1);

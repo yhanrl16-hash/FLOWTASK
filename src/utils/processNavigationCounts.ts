@@ -2,7 +2,8 @@ import {missingArchiveRequirements} from './postApprovalRequirements';
 import {dashboardSlaBucket} from './dashboardMetrics';
 import type {ProcessTask,Stage} from '../types';
 import {isTaskCompletedOrFinal,isTaskCanceled} from './sla';
-import {isRoutedTo,hasActualArchiveRecord} from './myPendingTasks';
+import {hasActualArchiveRecord} from './myPendingTasks';
+import {hasPaymentControlRecord} from './paymentEntries';
 
 export type ProcessNavigationGroup='approvals'|'payments'|'completed'|'archive';
 
@@ -22,11 +23,10 @@ export function isProcessInNavigationGroup(
  if(group==='archive')return archived;
  if(group==='completed'&&(archived||canceled))return false;
  if(group==='completed'&&(stage?.sidebarGroup==='archive'||stage?.sidebarGroups?.includes('archive')))return false;
- if(group==='payments'&&isRoutedTo(task,'payments'))return true;
+ if(group==='payments')return !canceled&&hasPaymentControlRecord(task);
  if(stage?.sidebarGroups?.length)return stage.sidebarGroups.includes(group);
  if(stage?.sidebarGroup)return stage.sidebarGroup===group;
  if(group==='approvals')return Boolean(stage?.isApprovalStage||['stage-5','stage-6'].includes(task.currentStageId));
- if(group==='payments')return Boolean(stage?.isPaymentStage||['stage-8','stage-9','stage-10'].includes(task.currentStageId)||task.hasPayment);
  if(group==='completed')return isTaskCompletedOrFinal(task.currentStageId,[...stages]);
  return false;
 }
