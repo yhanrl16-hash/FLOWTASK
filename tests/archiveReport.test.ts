@@ -27,7 +27,7 @@ assert.equal(rows[0].processNumber,'PROC-2026-0061');
 assert.equal(rows[0].archiveStatus,'Arquivado');
 assert.equal(rows[0].archiveDate,'05/11/2026');
 assert.equal(rows[0].unit,'Jardim Azul - QD 10 LT 05');
-assert.equal(rows[1].archiveStatus,'Encaminhado / em etapa de arquivo');
+assert.equal(rows[1].archiveStatus,'Encaminhado ao Arquivo');
 assert.equal(rows[1].stage,'Processo Aprovado');
 assert.equal(rows[1].archiveDate,'06/11/2026');
 assert.deepEqual(rows.map(r=>r.number),[1,2]);
@@ -37,6 +37,8 @@ const doc=createArchiveReportPdf([archived,routed],stages,'filtered',new Date('2
 const data=doc.output();
 assert.equal(data.slice(0,5),'%PDF-');
 assert.ok(data.length>1000);
+assert.ok(!data.includes('/Subtype /Image'),'Relatório do Arquivo não contém imagem de logomarca');
+assert.equal(archiveReportRows([{...routed,remittances:[],currentStageId:'stage-archive'}],stages).length,0);
 assert.throws(()=>createArchiveReportPdf([],stages),/Não há processos/);
 const many=Array.from({length:100},(_,i)=>({...archived,id:'archive-'+i,processNumber:'PROC-2026-'+String(i).padStart(4,'0')}));
 const multipage=createArchiveReportPdf(many,stages);
@@ -60,7 +62,7 @@ assert.equal((app.match(/enableArchiveReport/g)||[]).length,1,'A opção consoli
 assert.ok(archivePanel.includes("scope==='selected'?visibleSelection:filteredTasks"),'Respeitar filtros e seleções visíveis');
 assert.ok(archivePanel.includes('Gerar relatório do Arquivo (PDF)'));
 assert.ok(archivePanel.includes('Relatório dos selecionados'));
-assert.ok(archivePanel.includes('const canSelect=Boolean(onForwardProcesses||onBulkStageAdvance||enableArchiveReport||enableApprovalSummary||enableArchiveSummary)'),'Resumo textual do Arquivo também habilita seleção na tabela e no Kanban');
+assert.ok(archivePanel.includes('const canSelect=Boolean(onForwardProcesses||onBulkStageAdvance||enableArchiveReport||enableApprovalSummary||enableArchiveSummary||onBulkApprovalDecision)'),'Resumo textual do Arquivo também habilita seleção na tabela e no Kanban');
 assert.ok(archivePanel.includes("disabled={filteredTasks.length===0}"));
 assert.ok(archivePanel.includes("disabled={visibleSelection.length===0}"));
 console.log('Relatório consolidado do Arquivo: PDF válido, filtros e seleção, estados distintos, datas, privacidade e paginação OK.');
