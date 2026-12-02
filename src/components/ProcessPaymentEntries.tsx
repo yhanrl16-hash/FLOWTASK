@@ -27,14 +27,15 @@ export function ProcessPaymentEntries({task,actor,onSave}:{task:ProcessTask;acto
  const allocated=(id:string,except='')=>records.filter(r=>r.id!==except&&r.sourceId===id&&r.status!=='cancelado').reduce((s,r)=>s+r.amountCents,0);
  const [draft,setDraft]=useState<ProcessPaymentEntry|null>(null),[amount,setAmount]=useState(''),[error,setError]=useState(''),[notice,setNotice]=useState(''),[busy,setBusy]=useState(false),[baseline,setBaseline]=useState('');
  const start=(r?:ProcessPaymentEntry,source?:PaymentSourceRow)=>{setSourceId(source?.id||r?.sourceId||'');setDraft(r?{...r}:{id:crypto.randomUUID(),parcel:source?.parcel||'',purpose:source?.purpose||'IPTU',amountCents:source?Math.max(0,source.amountCents-allocated(source.id)):0,plannedDate:source?.dueDate||'',processNumber:source?.processNumber||'',status:'programado',paidDate:'',proof:'',updatedAt:'',updatedBy:''});setAmount(r?(r.amountCents/100).toFixed(2):source?(Math.max(0,source.amountCents-allocated(source.id))/100).toFixed(2):'');setBaseline(JSON.stringify(records));setError('');setNotice('');};
- const saveInlineNumber=async(source:PaymentSourceRow,number:string,existing?:ProcessPaymentEntry)=>{
+ const saveInlineNumber=async(source:PaymentSourceRow|undefined,number:string,existing?:ProcessPaymentEntry)=>{
   if(!onSave||busy||draft)return false;
   const current=existing?records.find(r=>r.id===existing.id):undefined;
-  if(existing&&(!current||current.sourceId!==source.id||current.status==='cancelado'||current.processNumber!==existing.processNumber))return false;
-  if(!existing&&(!validPaymentDay(source.dueDate)||allocated(source.id)!==0||source.amountCents<=0))return false;
+  if(existing&&(!current||current.sourceId!==existing.sourceId||(source&&current.sourceId!==source.id)||current.status==='cancelado'||current.processNumber!==existing.processNumber))return false;
+  if(!existing&&(!source||allocated(source.id)!==0||source.amountCents<=0))return false;
+  if(!current&&!source)return false;
   const entry:ProcessPaymentEntry=current
    ?{...current,processNumber:number,updatedAt:new Date().toISOString(),updatedBy:actor}
-   :{id:crypto.randomUUID(),sourceId:source.id,parcel:source.parcel,purpose:source.purpose,amountCents:source.amountCents,plannedDate:source.dueDate,processNumber:number,status:'programado',paidDate:'',proof:'',updatedAt:new Date().toISOString(),updatedBy:actor};
+   :{id:crypto.randomUUID(),sourceId:source!.id,parcel:source!.parcel,purpose:source!.purpose,amountCents:source!.amountCents,plannedDate:source!.dueDate,processNumber:number,status:'programado',paidDate:'',proof:'',updatedAt:new Date().toISOString(),updatedBy:actor};
   const issue=validatePaymentEntry(entry,records);
   if(issue){setError(issue);return false;}
   setBusy(true);setError('');setNotice('');
@@ -55,10 +56,10 @@ export function ProcessPaymentEntries({task,actor,onSave}:{task:ProcessTask;acto
  const total=groups.reduce((sum,g)=>sum+g.totalCents,0),paid=groups.reduce((sum,g)=>sum+g.paidCents,0);
  const sourceIds=new Set(sources.map(s=>s.id));
  const standalone=records.filter(r=>!r.sourceId||!sourceIds.has(r.sourceId));
- const statusLabel=(r:ProcessPaymentEntry)=>({programado:'Programado',pago:'Pago',cancelado:'Cancelado'}[r.status]||r.status);
+ const statusLabel=(r:ProcessPaymentEntry)=>(r.status==='programado'&&!r.plannedDate?'Aguardando data':({programado:'Programado',pago:'Pago',cancelado:'Cancelado'}[r.status]||r.status));
  const recordStatus=(r:ProcessPaymentEntry)=><>{statusLabel(r)}{r.status==='pago'&&<div className="text-xs">Em {day(r.paidDate)}</div>}</>;
  const recordNumber=(r:ProcessPaymentEntry,s?:PaymentSourceRow)=><>
-  {s&&r.status!=='cancelado'&&onSave?<InlinePaymentNumber key={r.id} value={r.processNumber} disabled={busy||!!draft} label={'Editar número do processo — parcela '+s.parcel+' — '+r.purpose} onSave={n=>saveInlineNumber(s,n,r)}/>:<span>{r.processNumber||'Não informado'}</span>}
+  {r.status!=='cancelado'&&onSave?<InlinePaymentNumber key={r.id} value={r.processNumber} disabled={busy||!!draft} label={'Editar número do processo — parcela '+(s?.parcel||r.parcel)+' — '+r.purpose} onSave={n=>saveInlineNumber(s,n,r)}/>:<span>{r.processNumber||'Não informado'}</span>}
   {r.notes&&<details className="text-xs"><summary className="cursor-pointer">Observações</summary><p className="whitespace-pre-wrap break-words">{r.notes}</p></details>}
  </>;
  const actions=(s?:PaymentSourceRow,r?:ProcessPaymentEntry)=>{
@@ -72,7 +73,7 @@ export function ProcessPaymentEntries({task,actor,onSave}:{task:ProcessTask;acto
    </div>
   </details>;
  };
- const sourceNumber=(s:PaymentSourceRow)=>(onSave&&validPaymentDay(s.dueDate)?<InlinePaymentNumber key={s.id} value={s.processNumber} disabled={busy||!!draft} label={'Informar número do processo — parcela '+s.parcel} onSave={n=>saveInlineNumber(s,n)}/>:<span>{s.processNumber||'Não informado'}</span>);
+ const sourceNumber=(s:PaymentSourceRow)=>(onSave?<InlinePaymentNumber key={s.id} value={s.processNumber} disabled={busy||!!draft} label={'Informar número do processo — parcela '+s.parcel} onSave={n=>saveInlineNumber(s,n)}/>:<span>{s.processNumber||'Não informado'}</span>);
  return <section className="rounded-xl border p-4 space-y-3">
  <div className="flex flex-wrap items-center justify-between gap-2">
   <h3 className="font-bold">Controle de pagamentos</h3>
@@ -116,7 +117,7 @@ export function ProcessPaymentEntries({task,actor,onSave}:{task:ProcessTask;acto
   <td className="p-2">{recordNumber(r)}</td><td className="p-2">{recordStatus(r)}</td><td className="p-2">{actions(undefined,r)}</td>
  </tr>)}
  </tbody></table></div>}
- {onSave&&!!sources.length&&<p className="text-xs">Edite o número para vincular a parcela integral ou use o menu de ações para vínculos parciais. Não recadastre pagamentos legados.</p>}
+ {onSave&&!!sources.length&&<p className="text-xs">Clique no número ou em + Informar número para editar diretamente, mesmo sem vencimento. O vínculo integral não confirma pagamento nem cria uma data prevista. Use o menu de ações para vínculos parciais.</p>}
  {draft&&onSave&&<div className="grid sm:grid-cols-2 gap-2 border rounded p-3">
  {([['Parcela','parcel'],['Finalidade','purpose'],['Número do processo de pagamento','processNumber'],['Data prevista','plannedDate']] as const).map(([label,key])=><label key={key}>{label}<input className={field} type={key==='plannedDate'?'date':'text'} value={draft[key]} readOnly={!!sourceId&&key==='parcel'} list={key==='purpose'?'payment-purpose-options':undefined} onChange={e=>setDraft({...draft,[key]:e.target.value})}/></label>)}
  <datalist id="payment-purpose-options">{['Provisionado','Aditivo','Indenização','Honorários','IPTU','Custas','Restituição do requerente'].map(p=><option key={p} value={p}/>)}</datalist>
