@@ -1,5 +1,5 @@
 import {processArchiveMediumLabel} from './documentMedium';
-import {getUnifiedArchiveProcesses} from './processNavigationCounts';
+import {getUnifiedArchiveProcesses,hasRecordedArchiveTransition} from './processNavigationCounts';
 import {activeArchiveRemittance} from './myPendingTasks';
 import {jsPDF} from 'jspdf';
 import autoTable from 'jspdf-autotable';
@@ -36,6 +36,9 @@ export function archiveReportRows(tasks:ProcessTask[],stages:Stage[]):ArchiveRep
  const stageById=new Map(stages.map(stage=>[stage.id,stage.name]));
  return getUnifiedArchiveProcesses(tasks,stages).map((task,index)=>{
   const archiveRemittance=activeArchiveRemittance(task);
+  const stage=stages.find(item=>item.id===task.currentStageId);
+  const normalize=(value:string)=>(value||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').trim().toLowerCase();
+  const transition=hasRecordedArchiveTransition(task,stage)?(task.history||[]).find(h=>Date.parse(h.timestamp)===Date.parse(task.currentStageStartedAt)&&normalize(h.newStageName)===normalize(stage?.name||'')):undefined;
   return {
    number:index+1,
    clientName:task.clientName||'',
@@ -44,7 +47,7 @@ export function archiveReportRows(tasks:ProcessTask[],stages:Stage[]):ArchiveRep
    stage:stageById.get(task.currentStageId)||'',
    archiveStatus:task.isArchived&&task.archiveDestination!=='Depto Financeiro'?'Arquivado':'Encaminhado ao Arquivo',
    assignee:task.currentAssignee||'',
-   archiveDate:localDate(task.archivedAt||archiveRemittance?.sentAt),
+   archiveDate:localDate(task.isArchived&&task.archiveDestination!=='Depto Financeiro'?(task.archiveEffectiveDate||task.archivedAt||archiveRemittance?.effectiveSentDate||archiveRemittance?.sentAt):(archiveRemittance?.effectiveSentDate||archiveRemittance?.sentAt||transition?.archiveEffectiveDate||transition?.timestamp)),
    documentMedium:processArchiveMediumLabel(task),
   };
  });
