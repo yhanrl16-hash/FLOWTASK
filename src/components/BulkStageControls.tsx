@@ -8,7 +8,7 @@ export function BulkStageControls({stages,ids,visibleIds,onSelectAll,onAdvance,o
   if(busy||!selected.length||!stageId||!reason.trim())return;
   if(!window.confirm('Alterar a etapa de '+selected.length+' processo(s) para '+stages.find(s=>s.id===stageId)?.name+'?'))return;
   setBusy(true);setResult('');
-  try{const rows=await onAdvance(selected,stageId,reason.trim());const ok=rows.filter(r=>r.ok);const failed=rows.filter(r=>!r.ok);onSucceeded(ok.map(r=>r.id));setResult(ok.length+' processo(s) alterado(s). '+failed.length+' falha(s). '+failed.map(r=>r.number+': '+r.message).join(' | '));}
+  try{const rows=await onAdvance(selected,stageId,reason.trim());const ok=rows.filter(r=>r.ok);const failed=rows.filter(r=>!r.ok);onSucceeded(ok.map(r=>r.id));setResult(ok.filter(x=>x.message!=='Já estava nesta etapa').length+' processo(s) alterado(s). '+ok.filter(x=>x.message==='Já estava nesta etapa').length+' já na etapa. '+failed.length+' falha(s). '+failed.map(r=>r.number+': '+r.message).join(' | '));}
   catch(error){setResult(error instanceof Error?error.message:String(error));}finally{setBusy(false);}
  };
  return <section aria-label="Avançar etapas em lote" className="rounded-xl border border-blue-200 bg-white p-3 space-y-2">
