@@ -1000,24 +1000,24 @@ export function App() {
     setNotifications((prev) => [newNotif, ...prev]);
   };
 
-  const handleUpdateStages = (updatedStages: Stage[]) => {
-    if(currentUser.role!=='Administrador'||!sharedStagesReady){window.alert('Aguarde a sincronização das etapas.');return;}
+  const handleUpdateStages = async (updatedStages: Stage[],expectedStages: Stage[],justification:string) => {
+    if(currentUser.role!=='Administrador'||!currentUser.active||!sharedReady||!sharedStagesReady||sharedError||sharedStagesError||processSyncPending>0)throw Error('Aguarde a confirmação dos processos e etapas compartilhados.');
     const validIds=new Set(updatedStages.map(stage=>stage.id));
     const inUse=tasks.find(task=>!validIds.has(task.currentStageId));
-    if(inUse){window.alert('Não exclua etapas utilizadas por processos: '+inUse.processNumber);return;}
-    const previousStages=stages;
-    setStages(updatedStages);
-    setSharedStagesError('');
-    stageSaveQueue.current=stageSaveQueue.current.catch(()=>undefined).then(async()=>{
-      try{await saveSharedStages(updatedStages,currentUser.id);setSharedStagesExists(true);}
-      catch(error){setStages(previousStages);setSharedStagesError('Falha ao sincronizar: '+String(error));}
+    if(inUse)throw Error('Não exclua etapas utilizadas por processos: '+inUse.processNumber);
+    const operation=stageSaveQueue.current.catch(()=>undefined).then(async()=>{
+      await saveSharedStages(updatedStages,currentUser.id,expectedStages,justification);
+      setSharedStagesExists(true);
+      setSharedStagesError('');
+      // A assinatura do Firestore, não o rascunho, atualiza a esteira operacional.
     });
+    stageSaveQueue.current=operation;
+    await operation;
   };
   const handlePublishStages = () => {
-    if(currentUser.role!=='Administrador'||!sharedStagesReady)return;
-    if(sharedStagesExists&&!window.confirm('Substituir a lista compartilhada pelas etapas exibidas neste dispositivo?'))return;
+    if(currentUser.role!=='Administrador'||!currentUser.active||!sharedStagesReady||sharedStagesExists)return;
     stageSaveQueue.current=stageSaveQueue.current.catch(()=>undefined).then(async()=>{
-      try{await saveSharedStages(stages,currentUser.id);setSharedStagesExists(true);setSharedStagesError('');}
+      try{await saveSharedStages(stages,currentUser.id,stages);setSharedStagesExists(true);setSharedStagesError('');}
       catch(error){setSharedStagesError('Falha ao publicar etapas: '+String(error));}
     });
   };
@@ -1840,12 +1840,12 @@ export function App() {
               {effectiveSettingsTab === 'rules' && <RulesAndCalcConfigView />}
               {effectiveSettingsTab === 'stages' && currentUser.role === 'Administrador' && (
                 <div className="rounded-xl border bg-white p-5 space-y-3">
-                  <h2 className="text-lg font-semibold">Etapas dos processos</h2>
-                  <p className="text-sm text-slate-600">Cadastre e organize as etapas e os fluxos dos processos. As alterações serão sincronizadas via Firestore.</p>
+                  <h2 className="text-lg font-semibold">Flow Designer — Gestão de Fluxos e Etapas</h2>
+                  <p className="text-sm text-slate-600">Organize o catálogo, simule a ordem e revise as alterações antes de publicar pelo Firestore.</p>
                   <p role="status" className="text-sm text-slate-600">{sharedStagesReady?(sharedStagesExists?'Etapas compartilhadas conectadas.':'Nenhum catálogo compartilhado. Publique as etapas já criadas neste dispositivo.'):'Conectando ao catálogo compartilhado...'}</p>
-                   <button type="button" disabled={!sharedStagesReady} onClick={handlePublishStages} className="mr-2 rounded-lg border border-indigo-600 px-4 py-2 text-sm font-semibold text-indigo-700 disabled:opacity-40">Publicar etapas deste dispositivo</button>
+                   <button type="button" disabled={!sharedStagesReady||sharedStagesExists} onClick={handlePublishStages} className="mr-2 rounded-lg border border-indigo-600 px-4 py-2 text-sm font-semibold text-indigo-700 disabled:opacity-40">Publicar etapas deste dispositivo</button>
                    <button type="button" disabled={!sharedStagesReady} onClick={() => setShowStageManagerModal(true)}
-                    className="rounded-lg bg-indigo-700 px-4 py-2 text-sm font-semibold text-white">Abrir gerenciador de etapas</button>
+                    className="rounded-lg bg-indigo-700 px-4 py-2 text-sm font-semibold text-white">Abrir Flow Designer</button>
                 </div>
               )}
               </div>
