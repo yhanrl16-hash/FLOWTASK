@@ -51,24 +51,72 @@ export function ProcessPaymentEntries({task,actor,onSave}:{task:ProcessTask;acto
  setBusy(true);setError('');
  try{if(await onSave([...records.filter(r=>r.id!==entry.id),entry])){setDraft(null);setNotice('Registro salvo.');}else setError('Salvamento não confirmado.');}catch{setError('Falha ao salvar.');}finally{setBusy(false);}
  };
+ const groups=summarizePaymentEntries(records);
+ const total=groups.reduce((sum,g)=>sum+g.totalCents,0),paid=groups.reduce((sum,g)=>sum+g.paidCents,0);
+ const sourceIds=new Set(sources.map(s=>s.id));
+ const standalone=records.filter(r=>!r.sourceId||!sourceIds.has(r.sourceId));
+ const statusLabel=(r:ProcessPaymentEntry)=>({programado:'Programado',pago:'Pago',cancelado:'Cancelado'}[r.status]||r.status);
+ const recordStatus=(r:ProcessPaymentEntry)=><>{statusLabel(r)}{r.status==='pago'&&<div className="text-xs">Em {day(r.paidDate)}</div>}</>;
+ const recordNumber=(r:ProcessPaymentEntry,s?:PaymentSourceRow)=><>
+  {s&&r.status!=='cancelado'&&onSave?<InlinePaymentNumber key={r.id} value={r.processNumber} disabled={busy||!!draft} label={'Editar número do processo — parcela '+s.parcel+' — '+r.purpose} onSave={n=>saveInlineNumber(s,n,r)}/>:<span>{r.processNumber||'Não informado'}</span>}
+  {r.notes&&<details className="text-xs"><summary className="cursor-pointer">Observações</summary><p className="whitespace-pre-wrap break-words">{r.notes}</p></details>}
+ </>;
+ const actions=(s?:PaymentSourceRow,r?:ProcessPaymentEntry)=>{
+  const partial=!!s&&allocated(s.id)<s.amountCents;
+  if(!onSave||(!r&&!partial))return <span>—</span>;
+  return <details className="text-xs">
+   <summary aria-label="Ações do pagamento" className="cursor-pointer font-bold">⋯</summary>
+   <div className="flex flex-col items-start gap-2 py-2">
+    {r&&<button type="button" className="underline text-left" disabled={busy||!!draft} onClick={()=>start(r)}>Editar pagamento e observações</button>}
+    {partial&&s&&<button type="button" className="underline text-left" disabled={busy||!!draft} onClick={()=>start(undefined,s)}>Vincular pagamento parcial</button>}
+   </div>
+  </details>;
+ };
+ const sourceNumber=(s:PaymentSourceRow)=>(onSave&&validPaymentDay(s.dueDate)?<InlinePaymentNumber key={s.id} value={s.processNumber} disabled={busy||!!draft} label={'Informar número do processo — parcela '+s.parcel} onSave={n=>saveInlineNumber(s,n)}/>:<span>{s.processNumber||'Não informado'}</span>);
  return <section className="rounded-xl border p-4 space-y-3">
- <h3 className="font-bold">Cadastro de pagamentos</h3>
- <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 text-xs">{[['Titular',task.clientName],['ID do cliente',task.clientId],['Obra',task.enterprise],['Empresa',task.companySpe],['Quadra',task.quadra],['Lote',task.lote],['Loteamento',task.loteamento],['Processo',task.processNumber]].map(([label,value])=><div key={label}>{label}<div className="font-semibold">{value||'Não informado'}</div></div>)}</div>
- <h4 className="font-bold">Parcelas recuperadas do processo</h4>
- {agreement&&<div className="flex flex-wrap gap-4 text-xs">{[['Líquido do requerente',agreement.netAmountToReceive],['Aditivo financeiro',agreement.financialAddendumAmount],['Indenização',agreement.compensationAmount]].map(([label,value])=><div key={String(label)}>{label}: <strong>{typeof value==='number'?formatBRL(value):'Não informado'}</strong></div>)}<p className="w-full">Aditivo e indenização compõem o acordo; não são somados novamente ao cronograma.</p></div>}
- {!sources.length&&<p className="text-xs">Nenhuma parcela válida recuperada. Confira o cronograma salvo.</p>}
- {!!sources.length&&<div className="overflow-x-auto"><table className="w-full text-xs"><thead><tr>{['Parcela','Finalidade','Vencimento','Valor original','Saldo a vincular','Nº do processo de pagamento','Ação'].map(h=><th key={h} className="text-left p-2">{h}</th>)}</tr></thead><tbody>{sources.map(s=><tr key={s.id} className="border-t"><td className="p-2">{s.parcel}</td><td>{s.purpose}</td><td>{day(s.dueDate)}</td><td>{money(s.amountCents)}</td><td>{money(s.amountCents-allocated(s.id))}</td><td className="p-2 min-w-[190px]">
- {records.filter(r=>r.sourceId===s.id&&r.status!=='cancelado').map(r=><div key={r.id} className="py-1 border-b last:border-0">
- {onSave?<InlinePaymentNumber key={r.id} value={r.processNumber} disabled={busy||!!draft} label={'Editar número do processo — parcela '+s.parcel+' — '+r.purpose} onSave={n=>saveInlineNumber(s,n,r)}/>:<strong>{r.processNumber}</strong>}
- <div>{r.purpose} · {money(r.amountCents)}</div>
- {r.notes&&<p className="whitespace-pre-wrap break-words text-xs">Observações: {r.notes}</p>}
- {onSave&&<button type="button" className="underline text-xs" disabled={busy||!!draft} onClick={()=>start(r)}>Editar observações e dados</button>}</div>)}
- {!records.some(r=>r.sourceId===s.id&&r.status!=='cancelado')&&(onSave&&validPaymentDay(s.dueDate)?<InlinePaymentNumber key={s.id} value={s.processNumber} disabled={busy||!!draft} label={'Informar número do processo — parcela '+s.parcel} onSave={n=>saveInlineNumber(s,n)}/>:<span>{s.processNumber||'Não informado'}</span>)}
- </td><td>{onSave&&<button type="button" disabled={busy||!!draft||allocated(s.id)>=s.amountCents} className="underline" onClick={()=>start(undefined,s)}>+ Vincular pagamento parcial</button>}</td></tr>)}</tbody></table></div>}
- <p className="text-xs">Clique no número para editar ou informe um número para vincular o valor integral da parcela. Para dividir o valor entre vários processos, use Vincular pagamento parcial.</p>
- <p className="text-xs">Não recadastre pagamentos já controlados pela manutenção ou liquidação legada. Este cadastro não modifica os cálculos oficiais.</p>
- {onSave&&<button type="button" disabled={busy||!!draft} className="rounded bg-sky-700 text-white px-3 py-2 font-bold" onClick={()=>start()}>+ Adicionar pagamento</button>}
- {records.map(r=><div key={r.id} className="flex flex-wrap gap-3 border-b py-2 text-xs"><strong>Parcela {r.parcel} · {r.purpose}</strong><span>{day(r.plannedDate)}</span><span>Proc. {r.processNumber}</span><strong>{money(r.amountCents)}</strong><span>{r.status}</span>{r.notes&&<p className="w-full whitespace-pre-wrap break-words text-xs">Observações: {r.notes}</p>}{onSave&&<button type="button" className="underline" disabled={busy||!!draft} onClick={()=>start(r)}>Editar</button>}</div>)}
+ <div className="flex flex-wrap items-center justify-between gap-2">
+  <h3 className="font-bold">Controle de pagamentos</h3>
+  {onSave&&<button type="button" disabled={busy||!!draft} className="rounded bg-sky-700 text-white px-3 py-2 font-bold" onClick={()=>start()}>+ Adicionar pagamento</button>}
+ </div>
+ <div className="grid grid-cols-1 sm:grid-cols-3 gap-2 text-sm">
+  <div>Total cadastrado: <strong>{money(total)}</strong></div>
+  <div>Pago: <strong>{money(paid)}</strong></div>
+  <div>A pagar: <strong>{money(total-paid)}</strong></div>
+ </div>
+ <p className="text-xs">Totais dos registros cadastrados não cancelados. As parcelas de origem, manutenção e liquidação legada não são somadas novamente.</p>
+ {agreement&&<details className="text-xs"><summary className="cursor-pointer">Composição do acordo</summary><div className="flex flex-wrap gap-4 py-2">{[['Líquido do requerente',agreement.netAmountToReceive],['Aditivo financeiro',agreement.financialAddendumAmount],['Indenização',agreement.compensationAmount]].map(([label,value])=><div key={String(label)}>{label}: <strong>{typeof value==='number'?formatBRL(value):'Não informado'}</strong></div>)}<p className="w-full">Aditivo e indenização compõem o acordo; não são somados novamente ao cronograma.</p></div></details>}
+ {!sources.length&&!records.length&&<p className="text-xs">Nenhuma parcela recuperada ou pagamento cadastrado neste painel.</p>}
+ {!!(sources.length||records.length)&&<div className="overflow-x-auto"><table className="w-full text-xs">
+ <thead><tr>{['Parcela','Finalidade','Vencimento','Valor','Saldo a vincular','Processo de pagamento','Situação','Ações'].map(h=><th key={h} scope="col" className="text-left p-2">{h}</th>)}</tr></thead>
+ <tbody>{sources.map(s=>{
+  const linked=records.filter(r=>r.sourceId===s.id);
+  const active=linked.filter(r=>r.status!=='cancelado');
+  const single=linked.length===1&&active.length===1?active[0]:undefined;
+  const balance=s.amountCents-allocated(s.id);
+  return <React.Fragment key={s.id}>
+   <tr className="border-t align-top">
+    <td className="p-2">{s.parcel}</td><td className="p-2">{s.purpose}{single&&single.purpose!==s.purpose&&<div>{single.purpose}</div>}</td>
+    <td className="p-2">{day(s.dueDate)}{single&&single.plannedDate!==s.dueDate&&<div>Previsto: {day(single.plannedDate)}</div>}</td>
+    <td className="p-2 font-semibold whitespace-nowrap">{money(s.amountCents)}{single&&single.amountCents!==s.amountCents&&<div className="font-normal">Vinculado: {money(single.amountCents)}</div>}</td>
+    <td className="p-2 whitespace-nowrap">{money(balance)}</td>
+    <td className="p-2 min-w-[150px]">{single?recordNumber(single,s):active.length===0?sourceNumber(s):<span>{active.length} vínculo(s) abaixo</span>}</td>
+    <td className="p-2">{single?recordStatus(single):active.length===0?'Não vinculado':'Ver vínculos'}</td>
+    <td className="p-2">{actions(s,single)}</td>
+   </tr>
+   {!single&&linked.map(r=><tr key={r.id} className="border-t border-dashed align-top">
+    <td className="p-2 pl-5">↳ Vínculo</td><td className="p-2">{r.purpose===s.purpose?'—':r.purpose}</td>
+    <td className="p-2">{day(r.plannedDate)}</td><td className="p-2 whitespace-nowrap">{money(r.amountCents)}</td><td className="p-2">—</td>
+    <td className="p-2">{recordNumber(r,s)}</td><td className="p-2">{recordStatus(r)}</td><td className="p-2">{actions(undefined,r)}</td>
+   </tr>)}
+  </React.Fragment>;
+ })}
+ {standalone.map(r=><tr key={r.id} className="border-t align-top">
+  <td className="p-2">{r.parcel}</td><td className="p-2">{r.purpose}{r.sourceId&&<div className="text-amber-700">Origem não localizada</div>}</td>
+  <td className="p-2">{day(r.plannedDate)}</td><td className="p-2 whitespace-nowrap font-semibold">{money(r.amountCents)}</td><td className="p-2">—</td>
+  <td className="p-2">{recordNumber(r)}</td><td className="p-2">{recordStatus(r)}</td><td className="p-2">{actions(undefined,r)}</td>
+ </tr>)}
+ </tbody></table></div>}
+ {onSave&&!!sources.length&&<p className="text-xs">Edite o número para vincular a parcela integral ou use o menu de ações para vínculos parciais. Não recadastre pagamentos legados.</p>}
  {draft&&onSave&&<div className="grid sm:grid-cols-2 gap-2 border rounded p-3">
  {([['Parcela','parcel'],['Finalidade','purpose'],['Número do processo de pagamento','processNumber'],['Data prevista','plannedDate']] as const).map(([label,key])=><label key={key}>{label}<input className={field} type={key==='plannedDate'?'date':'text'} value={draft[key]} readOnly={!!sourceId&&key==='parcel'} list={key==='purpose'?'payment-purpose-options':undefined} onChange={e=>setDraft({...draft,[key]:e.target.value})}/></label>)}
  <datalist id="payment-purpose-options">{['Provisionado','Aditivo','Indenização','Honorários','IPTU','Custas','Restituição do requerente'].map(p=><option key={p} value={p}/>)}</datalist>
@@ -78,6 +126,5 @@ export function ProcessPaymentEntries({task,actor,onSave}:{task:ProcessTask;acto
  <label className="sm:col-span-2">Observações do pagamento<textarea className={field} rows={3} maxLength={4000} value={draft.notes||''} onChange={e=>setDraft({...draft,notes:e.target.value})}/></label>
  <button type="button" disabled={busy} className="rounded bg-sky-700 text-white p-2" onClick={()=>void save()}>{busy?'Salvando…':'Salvar pagamento'}</button><button type="button" disabled={busy} onClick={()=>{setDraft(null);setError('')}}>Cancelar edição</button></div>}
  {error&&<p role="alert">{error}</p>}{notice&&<p role="status">{notice}</p>}
- <PaymentEntriesSummary tasks={[task]}/>
  </section>;
 }
