@@ -1,11 +1,7 @@
 import type {ProcessPaymentEntry,ProcessTask} from '../types';
 import {resolvePaymentAllocations} from './paymentAllocations';
-export function validPaymentDay(date:string):boolean {
- if(!/^\d{4}-\d{2}-\d{2}$/.test(date))return false;
- const d=new Date(date+'T00:00:00Z');
- return Number.isFinite(d.getTime())&&d.toISOString().slice(0,10)===date;
-}
-export const validPaymentReference=(v:string|undefined)=>Boolean(v?.trim()&&!/^(?:-|0+|n\/?a|não informado|nao informado|pendente|a definir)$/i.test(v.trim()));
+import {validPaymentDay,validPaymentReference} from './paymentDataValidation';
+export {validPaymentDay,validPaymentReference} from './paymentDataValidation';
 export const hasRegisteredPaymentData=(entry:ProcessPaymentEntry)=>entry.status!=='cancelado'&&Number.isSafeInteger(entry.amountCents)&&entry.amountCents>0&&validPaymentReference(entry.processNumber)&&(validPaymentDay(entry.plannedDate)||(entry.status==='pago'&&validPaymentDay(entry.paidDate)));
 /** A process qualifies only with both data points on the same saved payment.
  * A financial routing, stage, computed due date or hasPayment flag is not evidence.

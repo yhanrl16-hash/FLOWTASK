@@ -166,8 +166,6 @@ export function synchronizeMaintenanceToAdmin(task:ProcessTask,data:InstallmentM
    paymentDate:previous?.paymentDate||'',
    paymentProcessNumber:previous?.paymentProcessNumber||'',
    amount:value/100,
-   // Valores editados invalidam a aprovação de programação anterior.
-   scheduleConfirmed:previous?.scheduleConfirmed===true&&cents(previous.amount??-1)===value,
   });
  }
  updated.paymentAllocations=planned;

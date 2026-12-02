@@ -108,7 +108,7 @@ export function canonicalDistratoAllocation(
 
 /** Valores planejados refletem sempre as parcelas do Distrato; datas e
  * números de processos de pagamento são preservados. Mudanças em quantias
- * cancelam confirmações antigas, sem confirmar pagamento automaticamente.
+ * não exigem confirmação manual: a programação depende da data e referência.
  */
 export function alignPaymentsWithDistrato(
  allocations:PaymentAllocations|undefined,split:CanonicalDistratoAllocation
@@ -122,8 +122,6 @@ export function alignPaymentsWithDistrato(
    paymentDate:previous?.paymentDate||'',
    paymentProcessNumber:previous?.paymentProcessNumber||'',
    amount,
-   scheduleConfirmed:previous?.scheduleConfirmed===true&&
-    finiteNonnegative(previous.amount)&&cents(previous.amount)===cents(amount),
   });
  }
  return aligned;

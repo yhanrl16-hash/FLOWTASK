@@ -24,3 +24,7 @@ const split={...fromPayment,paymentEntries:fromPayment.paymentEntries!.flatMap(r
 assert.equal(paymentAllocationsFromEntries(split).iptu?.paymentProcessNumber,'101 / 102');
 assert.throws(()=>synchronizeAdminPaymentRecords(split,{...split,paymentAllocations:{...split.paymentAllocations,iptu:{paymentDate:'',paymentProcessNumber:'999'}}},at,'Operador'),/parcelas/);
 console.log('Bidirectional admin/payment synchronization: OK');
+
+assert.equal(fromPayment.paymentAllocations?.iptu?.scheduleConfirmed,false);
+assert.equal(fromPayment.paymentAllocations?.costs?.scheduleConfirmed,true);
+assert.equal(fromPayment.paymentAllocations?.provisioned?.scheduleConfirmed,true);
