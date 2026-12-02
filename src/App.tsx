@@ -2184,6 +2184,7 @@ export function App() {
               onBulkStageAdvance={authorizeProcessAction(currentUser,'approve')?handleBulkStageAdvance:undefined}
                 enableArchiveSummary={archiveTab==='sent'}
                 enableArchiveReport={archiveTab==='sent'}
+                archiveReportSigner={{name:currentUser.name,jobTitle:currentUser.jobTitle}}
                 onForwardProcesses={archiveTab==='pending'&&canEditProcess(currentUser)?handleForwardProcesses:undefined}
                 archiveOnlyRemittance={archiveTab==='pending'}
                 tasks={archiveBuckets[archiveTab]}

@@ -5,7 +5,6 @@ import {usernameFromAuthEmail} from '../../utils/usernameCredentials';
 
 interface Props {
  users:AccountProfile[];
- jobNames?:Record<string,string>;
  currentUid:string;
  busy:boolean;
  onEdit:(user:AccountProfile)=>void;
@@ -14,9 +13,9 @@ interface Props {
 }
 
 /** Presentational list only. Authorization is enforced by AccountManagementView and Firebase. */
-export function AccountUsersTable({users,currentUid,busy,onEdit,onRemove,onResetUsername,jobNames={}}:Props){
+export function AccountUsersTable({users,currentUid,busy,onEdit,onRemove,onResetUsername}:Props){
  const [search,setSearch]=useState(''),[status,setStatus]=useState('all'),[dept,setDept]=useState('');
- const visible=users.filter(u=>(status==='all'||u.active===(status==='active'))&&(!dept||u.departmentId===dept)&&[u.name,u.email,u.department,u.role,jobNames[u.id]||''].join(' ').toLocaleLowerCase('pt-BR').includes(search.trim().toLocaleLowerCase('pt-BR')));
+ const visible=users.filter(u=>(status==='all'||u.active===(status==='active'))&&(!dept||u.departmentId===dept)&&[u.name,u.email,u.department,u.role,u.jobTitle||''].join(' ').toLocaleLowerCase('pt-BR').includes(search.trim().toLocaleLowerCase('pt-BR')));
  const options=[...new Map(users.map(u=>[u.departmentId,u.department])).entries()];
  return <section className="rounded-xl border bg-white p-5">
   <div className="mb-3 flex flex-wrap justify-between gap-2"><h2 className="font-bold text-blue-950">Usuários</h2><span className="text-xs text-slate-500">{visible.length} de {users.length} contas</span></div>
@@ -27,9 +26,9 @@ export function AccountUsersTable({users,currentUid,busy,onEdit,onRemove,onReset
     const protectedAdmin=user.email.toLowerCase()===INITIAL_ADMIN_EMAIL;
     return <tr key={user.id} className="border-b">
      <td className="p-2">{user.name}<span className="block text-slate-500">{usernameFromAuthEmail(user.email)?'Usuário: '+usernameFromAuthEmail(user.email):user.email}</span></td>
-     <td className="p-2">{user.department}<span className="block text-slate-500">{jobNames[user.id]||'Cargo não definido'}</span></td><td className="p-2">{user.role}</td>
+     <td className="p-2">{user.department}<span className="block text-slate-500">{user.jobTitle||'Cargo não definido'}</span></td><td className="p-2">{user.role}</td>
      <td className="p-2">{user.active?'Ativo':'Desativado'}</td>
-     <td className="p-2"><details><summary className="cursor-pointer font-semibold" aria-label={'Ações de '+user.name}>•••</summary><div className="mt-2 flex flex-col items-start gap-2">{protectedAdmin?<span>Administrador inicial protegido</span>:<button type="button" disabled={busy} className="font-semibold text-blue-700" onClick={()=>onEdit(user)}>Editar nome e acesso</button>}
+     <td className="p-2"><details><summary className="cursor-pointer font-semibold" aria-label={'Ações de '+user.name}>•••</summary><div className="mt-2 flex flex-col items-start gap-2">{protectedAdmin?<><span>Administrador inicial protegido</span><button type="button" disabled={busy} className="text-blue-700" onClick={()=>onEdit(user)}>Editar cargo</button></>:<button type="button" disabled={busy} className="font-semibold text-blue-700" onClick={()=>onEdit(user)}>Editar nome e acesso</button>}
       {!protectedAdmin&&user.id!==currentUid&&<button type="button" disabled={busy} className="ml-3 font-semibold text-rose-700" onClick={()=>onRemove(user)}>Excluir usuário</button>}
       {usernameFromAuthEmail(user.email)&&user.id!==currentUid&&<button type="button" disabled={busy} className="ml-3 font-semibold text-amber-800" onClick={()=>onResetUsername(user)}>Redefinir senha</button>}
      </div></details></td>

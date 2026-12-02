@@ -7,6 +7,8 @@ export interface User {
   name: string;
   role: UserRole;
   department: string;
+  /** Cargo profissional, independente do perfil de acesso. */
+  jobTitle?: string;
   email: string;
   avatar: string;
   tasksCount?: number;
