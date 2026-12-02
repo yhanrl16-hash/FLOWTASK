@@ -1,5 +1,6 @@
+import {buildCapysFinalizationComment} from '../utils/capysFinalizationComment';
 import React from 'react';
-import {CheckCircle,AlertCircle,ArrowRight} from 'lucide-react';
+import {CheckCircle,AlertCircle,ArrowRight,Copy} from 'lucide-react';
 import type {ProcessTask} from '../types';
 import {unilateralFinancialRequirements,missingUnilateralFinancialRequirements} from '../utils/unilateralFinancialFinalization';
 import {CAPYS_ID,STATUS52_ID,CAPYS_LABEL,STATUS52_LABEL,isStatus52,status52Done,capysDone} from '../utils/postApprovalRequirements';
@@ -7,6 +8,9 @@ import {savedProcessFolderPath} from '../utils/processFolderPathPending';
 import {formatBRL} from '../utils/processCalculations';
 type Props={task:ProcessTask;final:boolean;canEdit:boolean;onConfirm:(id:string)=>void;onNavigate:(tab:'pagamento'|'admin'|'documentos')=>void};
 export function PostApprovalReview({task,final,canEdit,onConfirm,onNavigate}:Props){
+ const [copyStatus,setCopyStatus]=React.useState('');
+ const capysComment=final?buildCapysFinalizationComment(task):'';
+ const copyCapys=async()=>{try{await navigator.clipboard.writeText(capysComment);setCopyStatus('Comentário copiado.');}catch{setCopyStatus('Não foi possível copiar automaticamente. Selecione o texto e copie manualmente.');}};
  const rows=unilateralFinancialRequirements(task);
  const financialMissing=missingUnilateralFinancialRequirements(task);
  const finalRows=[
@@ -25,7 +29,15 @@ export function PostApprovalReview({task,final,canEdit,onConfirm,onNavigate}:Pro
    </div>)}
    <button type="button" className="rounded border px-3 py-1.5 text-xs font-bold" onClick={()=>onNavigate('pagamento')}>Abrir controle de pagamentos</button>
   </section>
-  {final&&<section className="rounded-xl border p-4 space-y-3"><h4 className="font-bold">Requisitos obrigatórios para o Arquivo</h4>{finalRows.map(r=><div key={r.id} className="flex flex-wrap items-center gap-2 rounded-lg border p-3">{indicator(r.done)}<span className="flex-1 text-sm font-semibold">{r.label}</span><span className="text-xs">{r.done?'Concluído':'Pendente'}</span>{!r.done&&<button type="button" disabled={!canEdit&&r.id!=='path'} className="rounded border px-2 py-1 text-xs font-bold disabled:opacity-50" onClick={()=>r.id==='path'?onNavigate('documentos'):onConfirm(r.id)}>{r.id==='path'?'Cadastrar caminho':'Confirmar'}</button>}</div>)}
+  {final&&<section className="rounded-xl border p-4 space-y-3"><h4 className="font-bold">Requisitos obrigatórios para o Arquivo</h4>{finalRows.map(r=><div key={r.id} className="rounded-lg border p-3 space-y-2">
+    <div className="flex flex-wrap items-center gap-2">{indicator(r.done)}<span className="flex-1 text-sm font-semibold">{r.label}</span><span className="text-xs">{r.done?'Concluído':'Pendente'}</span>{!r.done&&<button type="button" disabled={!canEdit&&r.id!=='path'} className="rounded border px-2 py-1 text-xs font-bold disabled:opacity-50" onClick={()=>r.id==='path'?onNavigate('documentos'):onConfirm(r.id)}>{r.id==='path'?'Cadastrar caminho':'Confirmar'}</button>}</div>
+    {r.id===CAPYS_ID&&<div className="space-y-2">
+      <label className="block text-xs font-semibold" htmlFor="capys-finalization-comment">Sugestão de comentário de finalização</label>
+      <textarea id="capys-finalization-comment" readOnly value={capysComment} rows={Math.min(12,Math.max(5,capysComment.split('\n').length+1))} className="block w-full resize-y rounded-md border border-slate-400 bg-transparent p-2 text-xs font-medium leading-relaxed"/>
+      <div className="flex flex-wrap items-center gap-2"><button type="button" onClick={()=>void copyCapys()} className="inline-flex items-center gap-1 rounded border px-3 py-1.5 text-xs font-bold"><Copy className="h-3.5 w-3.5"/> Copiar comentário</button><span role="status" className="text-xs">{copyStatus}</span></div>
+      <p className="text-xs">Confira os dados e o destinatário no CAPYS. A frase final é um modelo para o encaminhamento efetivo ao Arquivo, não uma confirmação de remessa. Copiar não conclui a pendência nem registra o comentário no CAPYS.</p>
+    </div>}
+   </div>)}
    <p role="status" className="text-sm font-semibold">{financialMissing.length||finalRows.some(r=>!r.done)?'Arquivo bloqueado: conclua os requisitos financeiros e administrativos.':'Requisitos atendidos. O encaminhamento ao Arquivo está liberado.'}</p></section>}
  </section>;
 }
