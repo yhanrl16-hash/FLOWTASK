@@ -74,7 +74,7 @@ import { SidebarOrderSettings } from './components/SidebarOrderSettings';
 import { readSidebarOrder, sidebarOrderKey, type SidebarOrder } from './utils/sidebarOrder';
 import {FlowtaskBrandSettings} from './components/FlowtaskBrandSettings';
 import { resolvePresenceLocation } from './utils/presenceLocation';
-import { DashboardView } from './components/DashboardView';
+import { OperationsCenter } from './components/OperationsCenter';
 import {FlowIntelligenceView,type FlowIntelligenceSection} from './components/FlowIntelligenceView';
 import {LayoutThemeSettings,loadLayoutColors,LAYOUT_COLORS_KEY} from './components/LayoutThemeSettings';
 import type {LayoutColors} from './components/LayoutThemeSettings';
@@ -1760,7 +1760,7 @@ export function App() {
 
   // Both the full Settings page and the contextual overlay render the exact same
   // original editors; no duplicated persistence or independent settings state.
-  const renderFlowSection=(section:FlowIntelligenceSection)=><FlowIntelligenceView onBulkStageAdvance={authorizeProcessAction(currentUser,'approve')?handleBulkStageAdvance:undefined} key={section} section={section} uid={currentUser.id} tasks={tasks} stages={stages} now={now} sync={{processesReady:sharedReady,processError:sharedError,stagesReady:sharedStagesReady,stageError:sharedStagesError,pendingWrites:processSyncPending,scheduleReady:slaScheduleReady,scheduleError:slaScheduleError,saturdayReady:saturdayAccessReady,saturdayError:saturdayAccessError}} onRetryClock={()=>{setSlaScheduleReady(false);setSaturdayAccessReady(false);setSlaScheduleError('');setSaturdayAccessError('');setFlowScheduleRetry(v=>v+1);}} onOpenTask={task=>setSelectedTask(task)}/>;
+  const renderFlowSection=(section:FlowIntelligenceSection,scopedTasks=tasks)=><FlowIntelligenceView onBulkStageAdvance={authorizeProcessAction(currentUser,'approve')?handleBulkStageAdvance:undefined} key={section} section={section} uid={currentUser.id} tasks={scopedTasks} stages={stages} now={now} sync={{processesReady:sharedReady,processError:sharedError,stagesReady:sharedStagesReady,stageError:sharedStagesError,pendingWrites:processSyncPending,scheduleReady:slaScheduleReady,scheduleError:slaScheduleError,saturdayReady:saturdayAccessReady,saturdayError:saturdayAccessError}} onRetryClock={()=>{setSlaScheduleReady(false);setSaturdayAccessReady(false);setSlaScheduleError('');setSaturdayAccessError('');setFlowScheduleRetry(v=>v+1);}} onOpenTask={task=>setSelectedTask(task)}/>;
   const renderSettingsEditors=(inline=false)=> (
 <section className="space-y-5">
 
@@ -1964,49 +1964,20 @@ export function App() {
           </nav>}
           <CalendarView tasks={tasks} visible={currentView==='calendar'&&calendarTab==='calendar'} settingsOpen={calendarSettingsOpen&&currentView==='calendar'&&calendarTab==='calendar'} onCloseSettings={()=>setCalendarSettingsOpen(false)} userId={currentUser.id} onOpenTask={task=>setSelectedTask(task)} slaWorkSchedule={slaWorkSchedule} canManageSlaSchedule={currentUser.role==='Administrador'} onSaveSlaWorkSchedule={handleSaveSlaSchedule} slaScheduleReady={slaScheduleReady} slaScheduleError={slaScheduleError} saturdayAccessRevision={saturdayAccessRevision} saturdayAccessError={saturdayAccessError}/>
           {currentView==='calendar'&&calendarTab==='notes'&&<div className="space-y-5"><NotesView uid={currentUser.id} tasks={tasks} stages={stages} processDataReady={sharedReady&&sharedStagesReady&&!sharedError&&!sharedStagesError&&processSyncPending===0}/></div>}
-          {currentView === 'dashboard' && (
-            <section className="ft-dashboard-unified-layout space-y-5" aria-label="Dashboard e Relatórios integrados">
-              <header className="ft-dashboard-unified-welcome">
-                <span className="ft-glass-kicker">FLOWTASK / VISÃO OPERACIONAL</span>
-                <h1>Bem-vindo, {currentUser.name}!</h1>
-                <p>Indicadores dos processos cadastrados · {now.toLocaleDateString('pt-BR')}</p>
-              </header>
-
-              <nav role="tablist" aria-label="Painéis de Dashboard e Relatórios"
-                className="flex flex-wrap gap-2 rounded-xl border border-cyan-400/40 bg-slate-950/90 p-2 shadow-lg">
-                {([['overview','Visão geral'],['reports','Relatórios e gráficos'],['intelligence','Analytics avançado'],['automation','Automações']] as const).map(([tab,label])=>
-                  <button key={tab} type="button" role="tab" id={'dashboard-tab-'+tab}
-                    aria-controls={'dashboard-panel-'+tab} aria-selected={dashboardTab===tab}
-                    onClick={()=>{setDashboardTab(tab);if(tab==='reports')setReportsVisited(true);}}
-                    className={`ft-navigation-tab rounded-lg px-5 py-2.5 text-sm font-bold transition focus-visible:ring-2 focus-visible:ring-cyan-300 ${dashboardTab===tab?'bg-cyan-400 text-slate-950':'border border-slate-500 bg-slate-800 text-white hover:bg-slate-700'}`}>
-                    {label}
-                  </button>)}
-              </nav>
-
-              <div role="tabpanel" id="dashboard-panel-overview" aria-labelledby="dashboard-tab-overview" hidden={dashboardTab!=='overview'}>
-                <DashboardView
-                  currentUserId={currentUser.id}
-                  isDashboardAdmin={currentUser.role === 'Administrador'}
-                  showMoveControls={dashboardMoveControls}
-                  tasks={tasks}
-                  stages={stages}
-                  users={users}
-                  now={now}
-                  onOpenTask={(task) => setSelectedTask(task)}
-                  onNavigateToFilter={handleNavigateToFilter}
-                  onOpenNewTask={() => setShowNewTaskModal(true)}
-                  onOpenGoogleSheets={currentUser.role === 'Administrador' ? () => setShowGoogleSheetsModal(true) : undefined}
-                />
-              </div>
-
-              {dashboardTab==='intelligence'&&<div role="tabpanel" id="dashboard-panel-intelligence" aria-labelledby="dashboard-tab-intelligence">{renderFlowSection('analytics')}</div>}
-              {dashboardTab==='automation'&&<div role="tabpanel" id="dashboard-panel-automation" aria-labelledby="dashboard-tab-automation">{renderFlowSection('rules')}</div>}
-              {reportsVisited&&<div role="tabpanel" id="dashboard-panel-reports" aria-labelledby="dashboard-tab-reports" hidden={dashboardTab!=='reports'}>
-                <ReportsView onBulkStageAdvance={authorizeProcessAction(currentUser,'approve')?handleBulkStageAdvance:undefined} tasks={tasks} stages={stages} users={users} now={now} onOpenTask={task=>setSelectedTask(tasks.find(item=>item.id===task.id)||task)}/>
-              </div>}
-            </section>
-          )}
-
+          {currentView === 'dashboard' && <OperationsCenter
+              tasks={tasks} stages={stages} users={users} now={now}
+              dataReady={sharedReady&&sharedStagesReady&&!sharedError&&!sharedStagesError&&processSyncPending===0}
+              clockReady={slaScheduleReady&&saturdayAccessReady&&!slaScheduleError&&!saturdayAccessError}
+              currentUserId={currentUser.id} isAdmin={currentUser.role==='Administrador'} showMoveControls={dashboardMoveControls}
+              mode={dashboardTab} onMode={tab=>{setDashboardTab(tab);if(tab==='reports')setReportsVisited(true);}}
+              onOpenTask={task=>setSelectedTask(task)} onNavigateToFilter={handleNavigateToFilter}
+              onNewTask={()=>setShowNewTaskModal(true)}
+              onSheets={currentUser.role==='Administrador'?()=>setShowGoogleSheetsModal(true):undefined}
+              onSettings={()=>{setInlineSettingsOpen(false);setCalendarSettingsOpen(false);setDashboardSettingsOpen(true);}}
+              renderIntelligence={(section,scope)=>renderFlowSection(section,scope)}
+              reports={reportsVisited&&<ReportsView onBulkStageAdvance={authorizeProcessAction(currentUser,'approve')?handleBulkStageAdvance:undefined} tasks={tasks} stages={stages} users={users} now={now} onOpenTask={task=>setSelectedTask(tasks.find(item=>item.id===task.id)||task)}/>}
+            />}
+ 
           {currentView==='all_tasks'&&<nav aria-label="Subabas de Processos" className="mb-5 flex flex-wrap gap-2">{([['list','Todos os processos'],['queue','Fila inteligente']] as const).map(([id,label])=><button type="button" key={id} aria-current={processTab===id?'page':undefined} onClick={()=>setProcessTab(id)} className={'ft-navigation-tab rounded-lg px-5 py-2.5 text-sm font-semibold '+(processTab===id?'ft-settings-tab-active bg-indigo-700 text-white':'ft-settings-tab-inactive border border-slate-200 bg-white text-slate-700')}>{label}</button>)}</nav>}
           {currentView==='all_tasks'&&processTab==='queue'&&renderFlowSection('queue')}
           {currentView === 'all_tasks' && processTab!=='queue' && (
