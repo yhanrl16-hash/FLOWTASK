@@ -1,6 +1,6 @@
 import {WindowGlobe} from './holograms/WindowGlobe';
 import {STAGE_COMMENT_TOKENS,APPROVAL_STAGE_COMMENT_TEMPLATE,stageTransitionCommentText} from '../utils/stageTransitionComment';
-import React, { useState } from 'react';
+import React, { useState,useEffect } from 'react';
 import {
   X,
   Plus,
@@ -13,6 +13,7 @@ import {
   AlertTriangle,
 } from 'lucide-react';
 import { Stage, User as UserType } from '../types';
+import {loadStageCatalogVersions,type StageCatalogVersion} from '../services/sharedStages';
 
 interface StageManagerModalProps {
   stages: Stage[];
@@ -35,6 +36,8 @@ export const StageManagerModal: React.FC<StageManagerModalProps> = ({
   const [busy,setBusy]=useState(false);
   const [dragged,setDragged]=useState<string|null>(null);
   const [justification,setJustification]=useState('');
+  const [versions,setVersions]=useState<StageCatalogVersion[]>([]);
+  const [versionStatus,setVersionStatus]=useState('');
   const [newStageName, setNewStageName] = useState('');
   const [newCategoryName, setNewCategoryName] = useState('');
   const [editingStageId, setEditingStageId] = useState<string | null>(null);
@@ -44,6 +47,12 @@ export const StageManagerModal: React.FC<StageManagerModalProps> = ({
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
 
   const isAdmin = currentUser.role === 'Administrador' && currentUser.active;
+  useEffect(()=>{
+    if(tab!=='governance'||!isAdmin)return;
+    let active=true;setVersionStatus('Carregando versões confirmadas...');
+    loadStageCatalogVersions().then(rows=>{if(active){setVersions(rows);setVersionStatus(rows.length?'':'Nenhuma publicação registrada.');}}).catch(error=>{if(active){setVersions([]);setVersionStatus('Falha ao carregar histórico: '+String(error));}});
+    return ()=>{active=false;};
+  },[tab,isAdmin]);
   const dirty=JSON.stringify(localStages)!==JSON.stringify(baseline);
   const stale=JSON.stringify(stages)!==JSON.stringify(baseline);
   const changes=[
@@ -60,7 +69,8 @@ export const StageManagerModal: React.FC<StageManagerModalProps> = ({
   ];
   const discard=()=>{if(busy)return;if(dirty&&!window.confirm('Descartar as alterações do rascunho?'))return;setBaseline(stages.map(s=>({...s})));setLocalStages(stages.map(s=>({...s})));setEditingStageId(null);setCommentTemplateStageId(null);setJustification('');setErrorMessage(null);};
   const close=()=>{if(!busy&&(!dirty||window.confirm('Fechar e descartar o rascunho?')))onClose();};
-  const publish=async()=>{if(!isAdmin||busy||!dirty||stale||problems.length||!justification.trim())return;
+  const restoreDraft=(version:StageCatalogVersion)=>{if(!isAdmin||busy||stale||version.previous.length<2)return;if(dirty&&!window.confirm('Substituir o rascunho atual por esta versão?'))return;setLocalStages(version.previous.map(s=>({...s})));setJustification('Restauração do catálogo anterior à publicação '+version.id);setErrorMessage(null);setEditingStageId(null);setCommentTemplateStageId(null);};
+  const publish=async()=>{if(!isAdmin||busy||!dirty||stale||problems.length||!justification.trim()||editingStageId!==null||commentTemplateStageId!==null)return;
     if(!window.confirm('Publicar a configuração compartilhada? A ordem pode afetar os fluxos existentes. Nenhum processo será migrado por este editor.'))return;
     setBusy(true);setErrorMessage(null);
     try{await onUpdateStages(localStages,baseline,justification.trim());onClose();}
@@ -226,7 +236,7 @@ export const StageManagerModal: React.FC<StageManagerModalProps> = ({
             </div>
           )}
 
-          <nav className="flex flex-wrap gap-2" aria-label="Ambientes do Flow Designer">{(['designer','simulation','governance'] as const).map((id,i)=><button key={id} type="button" disabled={busy} aria-pressed={tab===id} onClick={()=>setTab(id)} className={'rounded-lg border px-3 py-2 text-xs font-bold '+(tab===id?'bg-indigo-700 text-white':'bg-white text-slate-700')}>{['Designer','Simulador','Governança'][i]}</button>)}</nav>
+          <nav className="flex flex-wrap gap-2" aria-label="Ambientes do Flow Designer">{(['designer','simulation','governance'] as const).map((id,i)=><button key={id} type="button" disabled={busy} aria-pressed={tab===id} onClick={()=>{if(editingStageId!==null||commentTemplateStageId!==null){setErrorMessage('Finalize ou feche a edição da etapa antes de trocar de ambiente.');return;}setTab(id);}} className={'rounded-lg border px-3 py-2 text-xs font-bold '+(tab===id?'bg-indigo-700 text-white':'bg-white text-slate-700')}>{['Designer','Simulador','Governança'][i]}</button>)}</nav>
           <p role="status" className="text-xs text-slate-600">{stale?'O catálogo compartilhado mudou. Recarregue o rascunho antes de publicar.':dirty?'Rascunho não publicado · nenhuma mudança operacional aplicada.':'Catálogo publicado · sem alterações locais.'}</p>
           {tab==='simulation'&&<section className="space-y-3">
             <h4 className="font-bold">Prévia da ordem das etapas</h4>
@@ -240,6 +250,10 @@ export const StageManagerModal: React.FC<StageManagerModalProps> = ({
             {changes.length?<ul className="max-h-64 overflow-auto space-y-1">{changes.map((change,i)=><li key={i} className="break-words rounded border p-2 text-xs">{change}</li>)}</ul>:<p className="text-xs">Nenhuma alteração no rascunho.</p>}
             <p className="text-xs text-slate-600">Somente administradores ativos podem publicar. As mudanças são compartilhadas pelo Firestore. O histórico dos processos não é editado aqui.</p>
             <label className="block text-xs font-bold">Justificativa para publicação<textarea disabled={!isAdmin||busy} maxLength={500} value={justification} onChange={e=>setJustification(e.target.value)} className="mt-1 block w-full rounded border p-2 font-normal" rows={3}/></label>
+            <h4 className="font-bold">Histórico de publicações e restaurações</h4>
+            <p className="text-xs text-slate-600">Restaurar apenas prepara um rascunho. A publicação exige nova confirmação e não modifica o histórico dos processos.</p>
+            {versionStatus&&<p role="status" className="text-xs">{versionStatus}</p>}
+            <div className="space-y-2">{versions.map(version=><article key={version.id} className="rounded border p-3 text-xs space-y-1"><p className="font-semibold">{new Date(version.updatedAt).toLocaleString('pt-BR')} · {version.updatedBy}</p><p>{version.justification}</p><button type="button" disabled={busy||stale||version.previous.length<2} onClick={()=>restoreDraft(version)} className="rounded border px-2 py-1 font-bold disabled:opacity-40">Restaurar versão anterior no rascunho</button></article>)}</div>
           </section>}
           {tab==='designer'&&<fieldset disabled={busy||!isAdmin} className="space-y-4 min-w-0">
           {isAdmin && (
