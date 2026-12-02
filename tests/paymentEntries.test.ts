@@ -33,3 +33,12 @@ assert.equal(partials[0].totalCents,168902);
 assert.equal(partials[0].paidCents,100000);
 assert.equal(partials[0].pendingCents,68902);
 console.log('paymentEntries: OK');
+
+// A number can be linked before the due date is available, without implying payment.
+const withoutDate=row({sourceId:'refund:1',purpose:'Provisionado',amountCents:45995,plannedDate:''});
+assert.equal(validatePaymentEntry(withoutDate,[]),null);
+assert.equal(validatePaymentEntry({...withoutDate,processNumber:'456'},[]),null);
+assert.ok(validatePaymentEntry({...withoutDate,sourceId:undefined},[]));
+assert.ok(validatePaymentEntry({...withoutDate,plannedDate:'2026-02-30'},[]));
+assert.ok(validatePaymentEntry({...withoutDate,status:'pago',paidDate:'2026-12-02',proof:'Recibo'},[]));
+assert.equal(summarizePaymentEntries([withoutDate])[0].paidCents,0);
