@@ -18,3 +18,18 @@ assert.ok(active({...task,currentStageId:'final'}).some(p=>p.id.includes('capys'
 assert.ok(!missingArchiveRequirements(task).some(r=>r.includes('caminho')));
 assert.throws(()=>validateStageWithAdministrativeException(task,stages[4],null,''),/Arquivo bloqueado/);
 console.log('Revisões por etapa: OK');
+
+// The active stage, not a historical approval or a shared sidebar, selects the checklist.
+const catalog=[{id:'conference',name:'Em Conferência',order:0},{id:'correction',name:'Aguardando Correção',order:0.5},...stages,{id:'signature',name:'Aguardando Assinatura',order:1.5},{id:'cancel',name:'Cancelado',order:6,isCanceled:true}] as Stage[];
+const initial={...task,approvalEffectiveRegistration:undefined,approvals:[],currentStageId:'conference'};
+assert.equal(stageReviewMode(initial,catalog),'pre');
+assert.equal(stageReviewMode({...initial,currentStageId:'correction'},catalog),'correction');
+assert.equal(stageReviewMode({...initial,currentStageId:'approval'},catalog),'approval');
+assert.equal(stageReviewMode({...initial,currentStageId:'signature'},catalog),'operational');
+assert.equal(stageReviewMode({...initial,currentStageId:'cancel'},catalog),'inactive');
+const approved={...initial,approvalEffectiveRegistration:{approvedAt:at,registeredAt:at,registeredBy:'Teste',registeredById:'admin'}};
+assert.equal(stageReviewMode(approved,catalog),'operational');
+const current=(t:ProcessTask)=>stageReviewPendings(t,catalog,at).filter(p=>p.status==='pendente'||p.status==='em_andamento');
+assert.ok(current({...initial,currentStageId:'correction'}).some(p=>p.id==='review-pending:doc:doc-1'));
+for(const id of ['approval','signature','pay','progress','final','cancel'])assert.ok(!current({...initial,currentStageId:id}).some(p=>p.id==='review-pending:doc:doc-1'),id+' não deve reexibir a revisão inicial');
+assert.equal(initial.pendings[0].status,'pendente','Histórico original não deve ser modificado pela projeção');
