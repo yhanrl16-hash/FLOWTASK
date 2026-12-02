@@ -17,7 +17,7 @@ export function FlowWorkspacePanels({tab,stages,tasks,ready,uid,canEdit,catalogD
  const [selectedStage,setSelectedStage]=useState(''),[taskId,setTaskId]=useState('');
  const dirty=baseline!==null&&JSON.stringify(baseline)!==JSON.stringify(draft);
  dirtyRef.current=dirty;busyRef.current=busy;
- const refresh=async()=>{setBusy(true);try{const result=await loadFlowWorkspace();setBaseline(result.plan);setDraft(result.plan);setRevision(result.revision);setReason('');setStatus('Versão '+result.revision+' confirmada.');}catch(e){setStatus('Falha ao consultar planejamento: '+String(e));}finally{setBusy(false);}};
+ const refresh=async()=>{setBusy(true);try{const result=await loadFlowWorkspace();const problems=validateFlowWorkspace(result.plan,stages);if(problems.some(e=>/formato|inválid[oa]|exatamente os três/i.test(e)))throw Error(problems.join('; '));setBaseline(result.plan);setDraft(result.plan);setRevision(result.revision);setReason('');setStatus('Versão '+result.revision+' confirmada.');}catch(e){setStatus('Falha ao consultar planejamento: '+String(e));}finally{setBusy(false);}};
  useEffect(()=>{if(canEdit)void refresh();},[uid,canEdit]);
  const refreshHistory=async()=>{try{setHistory(await loadFlowWorkspaceHistory());setHistoryStatus('Histórico confirmado.');}catch(e){setHistoryStatus('Histórico indisponível: '+String(e));}};
  const current=draft.processes[category], rows=flowStageRows(current,stages);
