@@ -26,7 +26,7 @@ Object.assign(archived,prerequisites);
 Object.assign(routed,prerequisites);
 const rows=archiveReportRows([archived,routed],stages);
 assert.equal(rows.length,2);
-assert.ok(!('processNumber' in rows[0]));
+assert.equal(rows[0].taskId,'PROC-2026-0061');assert.ok(!('assignee' in rows[0]));
 assert.equal(rows[0].archiveStatus,'Arquivado');
 assert.equal(rows[0].archiveDate,'05/11/2026');
 assert.equal(rows[0].unit,'Jardim Azul - QD 10 LT 05');
@@ -40,11 +40,13 @@ assert.equal(archiveReportRows([transitioned],stages)[0].archiveDate,'01/11/2026
 assert.deepEqual(rows.map(r=>r.number),[1,2]);
 assert.ok(!JSON.stringify(rows).includes(archived.clientDoc),'CPF não faz parte do relatório gerencial do Arquivo');
 
-const doc=createArchiveReportPdf([archived,routed],stages,'filtered',new Date('2026-11-06T12:00:00.000Z'));
+const doc=createArchiveReportPdf([archived,routed],stages,'filtered',new Date('2026-11-06T12:00:00.000Z'),{name:'YHAN R. LOPES',jobTitle:'ASSISTENTE ADMINISTRATIVO III'});
 const data=doc.output();
 assert.equal(data.slice(0,5),'%PDF-');
 assert.ok(data.length>1000);
-assert.ok(!data.includes('PROC-2026-0061')&&!data.includes('PROC-2026-0062'),'Sem numeração interna do FLOWTASK');
+assert.ok(data.includes('PROC-2026-0061')||data.includes('PROC-2026-'),'Identificador da tarefa no relatório');
+assert.ok(doc.internal.pageSize.getWidth()<doc.internal.pageSize.getHeight(),'Retrato A4');
+assert.ok(data.includes('YHAN R. LOPES'));assert.ok(data.includes('ASSISTENTE ADMINISTRATIVO III'));assert.ok(data.includes('DATA DE RECEBIMENTO: 06/11/2026'));assert.ok(!data.includes('Operador A')&&!data.includes('Operador B'));
 assert.ok(!/FLOWTASK|DistratoFlow/i.test(data));
 assert.ok(!data.includes('/Subtype /Image'),'Relatório do Arquivo não contém imagem de logomarca');
 assert.equal(archiveReportRows([{...routed,remittances:[],currentStageId:'stage-archive'}],stages).length,0);

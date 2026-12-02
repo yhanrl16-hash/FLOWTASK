@@ -5,7 +5,7 @@ import {ACCESS_ROLES,PROCESS_PERMISSIONS} from '../../services/accessPolicy';
 
 export type InvitationMessage={link:string;message:string};
 interface Props {
- name:string;email:string;role:AccountProfile['role'];department:string;
+ name:string;email:string;role:AccountProfile['role'];department:string;jobTitle?:string;onJobTitleChange?:(value:string)=>void;
  permissions:string[];departments:Department[];busy:boolean;
  generatedInvite:InvitationMessage|null;
  onNameChange:(value:string)=>void;
@@ -27,6 +27,7 @@ export function InviteUserForm(props:Props){
    <label className="text-xs">E-mail de login<input type="email" value={email} onChange={e=>props.onEmailChange(e.target.value)} required className="mt-1 w-full rounded-lg border border-slate-300 bg-white p-2 text-sm"/></label>
    <label className="text-xs">Perfil<SearchableSelect value={role} onChange={e=>props.onRoleChange(e.target.value as AccountProfile['role'])} className="mt-1 w-full rounded-lg border border-slate-300 bg-white p-2 text-sm">{ACCESS_ROLES.map(r=><option key={r}>{r}</option>)}</SearchableSelect></label>
    <label className="text-xs">Departamento<SearchableSelect required value={department} onChange={e=>props.onDepartmentChange(e.target.value)} className="mt-1 w-full rounded-lg border border-slate-300 bg-white p-2 text-sm"><option value="">Selecione</option>{departments.filter(d=>d.active).map(d=><option key={d.id}>{d.name}</option>)}</SearchableSelect></label>
+   <label className="text-xs">Cargo<input maxLength={120} value={props.jobTitle||''} onChange={e=>props.onJobTitleChange?.(e.target.value)} className="mt-1 w-full rounded-lg border bg-white p-2 text-sm"/></label>
   </div>
   <fieldset className="rounded-lg border p-3">
    <legend className="px-1 text-sm font-bold">Permissões individuais do processo</legend>

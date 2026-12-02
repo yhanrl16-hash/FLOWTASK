@@ -5,10 +5,11 @@ export const ACCESS_ROLES:UserRole[]=['Administrador','Gestor','Responsável','A
 export const INITIAL_DEPARTMENTS=['Gestão Geral','Conferência & Escrituração','Diretoria & Controladoria','Financeiro & Contas a Pagar','Operações Administrativas','Auditoria Interna','Jurídico','Atendimento & Contratos'];
 export type AccountProfile=User&{processPermissions?:ProcessPermission[];canEditProcesses?:boolean;departmentId:string;active:boolean;createdAt:string;updatedAt:string};
 export type Department={id:string;name:string;active:boolean};
-export type AccessInvitation={email:string;name:string;role:UserRole;department:string;departmentId:string;active:boolean;processPermissions?:ProcessPermission[];canEditProcesses?:boolean;claimedUid:string|null;updatedAt:string};
+export type AccessInvitation={email:string;name:string;role:UserRole;department:string;jobTitle?:string;departmentId:string;active:boolean;processPermissions?:ProcessPermission[];canEditProcesses?:boolean;claimedUid:string|null;updatedAt:string};
 export const normalizeEmail=(value:string)=>value.trim().toLowerCase();
-export function validateAccount(value:{name:string;email:string;role:UserRole;department:string},departments:Department[]){
+export function validateAccount(value:{name:string;email:string;role:UserRole;department:string;jobTitle?:string},departments:Department[]){
  if(!value.name.trim()||!/^\S+@\S+\.\S+$/.test(normalizeEmail(value.email)))throw Error('Informe nome e e-mail válidos.');
+ if(value.jobTitle!==undefined&&(typeof value.jobTitle!=='string'||value.jobTitle.trim().length>120))throw Error('Informe um cargo com até 120 caracteres.');
  if(!ACCESS_ROLES.includes(value.role))throw Error('Perfil inválido.');
  if(!departments.some(d=>d.active&&d.name===value.department))throw Error('Selecione um departamento ativo.');
 }

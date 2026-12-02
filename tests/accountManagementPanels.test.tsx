@@ -17,11 +17,11 @@ const profile=(id:string,email:string):AccountProfile=>({
  departmentId:'operations',active:true,avatar:'',createdAt:'2026-01-01',updatedAt:'2026-01-01',
 });
 const departments:Department[]=[{id:'operations',name:'Operações',active:true},{id:'blocked',name:'Inativo',active:false}];
-const member=profile('member-1','member@example.com');
+const member={...profile('member-1','member@example.com'),jobTitle:'Assistente Administrativo III'};
 const root=profile('root-1','yhanrl16@gmail.com');
 const html=renderToStaticMarkup(<AccountUsersTable users={[member,root]} currentUid={root.id} busy={false} onEdit={noop} onRemove={noop} onResetUsername={noop}/>);
 assert.equal(html.split('Excluir usuário').length-1,1,'apenas usuário não protegido pode ser excluído');
-assert.ok(html.includes('Administrador inicial protegido'));
+assert.ok(html.includes('Administrador inicial protegido'));assert.ok(html.includes('Assistente Administrativo III'));assert.ok(html.includes('Editar cargo'));
 
 const invite:AccessInvitation={email:'new@example.com',name:'Convidada',role:'Responsável',department:'Operações',departmentId:'operations',active:true,claimedUid:null,updatedAt:'2026-01-01'};
 const inviteHtml=renderToStaticMarkup(<AccountInvitationsSection invites={[invite,{...invite,email:'used@example.com',claimedUid:'used-uid'}]} busy={false} onToggle={noop} onRemove={noop}/>);
@@ -46,7 +46,8 @@ const ready=renderToStaticMarkup(<AccountRemovalDialog target={{kind:'invitation
 assert.ok(!/disabled=""[^>]*>Confirmar remoção</.test(ready),'exclusão só habilitada com confirmação');
 
 const editHtml=renderToStaticMarkup(<EditAccountForm editing={member} departments={departments} busy={false} onChange={noop} onSave={noop} onCancel={noop}/>);
-assert.ok(editHtml.includes('Permissões individuais do processo'));
+assert.ok(editHtml.includes('Permissões individuais do processo'));assert.ok(editHtml.includes('Cargo'));assert.ok(editHtml.includes('Assistente Administrativo III'));
+const rootEdit=renderToStaticMarkup(<EditAccountForm editing={root} departments={departments} busy={false} onChange={noop} onSave={noop} onCancel={noop}/>);assert.ok(rootEdit.includes('Cargo'));assert.ok(!rootEdit.includes('Permissões individuais do processo'));
 const newHtml=renderToStaticMarkup(<InviteUserForm name="" email="" role="Responsável" department="" departments={departments} permissions={[]} busy={false} generatedInvite={null} onNameChange={noop} onEmailChange={noop} onRoleChange={noop} onDepartmentChange={noop} onPermissionsChange={noop} onAuthorize={noop} onCopy={noop} onSend={noop}/>);
 assert.ok(newHtml.includes('Autorizar e gerar convite'));
 assert.ok(newHtml.includes('E-mail de login'));
