@@ -84,7 +84,7 @@ for(const group of ['approvals','payments','completed'] as const){
   'Clique no card deve abrir a lista visual correta: '+group);
 }
 assert.ok(sidebar.includes('getUnifiedArchiveProcesses(tasks,stages).length'),'Contagem do Arquivo vem da lista única');
-assert.ok(app.includes('tasks={getUnifiedArchiveProcesses(tasks,stages)}'),'Arquivo usa a lista única');
+assert.ok(app.includes('tasks={archiveBuckets[archiveTab]}')&&app.includes('getArchiveNavigationBuckets(tasks,stages)'),'Arquivo usa a lista única');
 assert.ok(sidebar.includes("id: 'completed'"),'Finalizados possui menu próprio');
 assert.ok(app.includes("tasks={getOverdueProcesses(tasks,stages,now)}"));
 assert.ok(sidebar.includes("getOverdueProcesses(tasks,stages,now).length"));

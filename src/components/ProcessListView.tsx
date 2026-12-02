@@ -81,6 +81,7 @@ interface ProcessListViewProps {
   onCorrectCompanyWork?: React.ComponentProps<typeof CompanyWorkAuditPanel>['onCorrect'];
   onRestoreNamesAll?:(expected:{id:string;name:string;processNumber:string;proposedName?:string}[])=>Promise<number>;
   onForwardProcesses?:ForwardProcesses;
+  archiveOnlyRemittance?:boolean;
   onBulkStageAdvance?:(ids:string[],stageId:string,reason:string)=>Promise<{id:string;number:string;ok:boolean;message:string}[]>;
   onBulkApprovalDecision?:(items:ProcessTask[],localDateTime:string)=>Promise<{id:string;number:string;ok:boolean;message:string}[]>;
   onBulkApprovalForwarding?:(ids:string[],localDateTime:string)=>Promise<{id:string;number:string;ok:boolean;message:string}[]>;
@@ -117,6 +118,7 @@ interface ProcessListViewProps {
 export const ProcessListView: React.FC<ProcessListViewProps> = ({
   tasks,
   onForwardProcesses,
+  archiveOnlyRemittance=false,
   onBulkStageAdvance,
   onBulkApprovalForwarding,
   onBulkApprovalDecision,
@@ -563,7 +565,7 @@ export const ProcessListView: React.FC<ProcessListViewProps> = ({
         {bulkResult&&<p role="status" className="rounded-lg bg-blue-50 p-3 text-xs text-blue-900">{bulkResult}</p>}
         <p className="text-xs text-slate-500">Selecione os processos na tabela ou no quadro. O histórico e o timer de cada processo são atualizados individualmente. Processos concluídos são bloqueados.</p>
       </section>}
-      {onForwardProcesses&&<><BatchRemittancePanel tasks={visibleSelection} onForward={onForwardProcesses} onClear={ids=>setSelectedIds(old=>ids?old.filter(id=>!ids.includes(id)):[])}/><label className="block text-xs">Demandas encaminhadas<SearchableSelect aria-label="Filtrar demandas por destino" value={remittanceFilter} onChange={e=>setRemittanceFilter(e.target.value)} className="ml-2 rounded border p-2"><option value="">Todos os processos</option><option>Arquivo Geral</option><option>Depto Financeiro</option></SearchableSelect></label></>}
+      {onForwardProcesses&&<><BatchRemittancePanel archiveOnly={archiveOnlyRemittance} tasks={visibleSelection} onForward={onForwardProcesses} onClear={ids=>setSelectedIds(old=>ids?old.filter(id=>!ids.includes(id)):[])}/><label className="block text-xs">Demandas encaminhadas<SearchableSelect aria-label="Filtrar demandas por destino" value={remittanceFilter} onChange={e=>setRemittanceFilter(e.target.value)} className="ml-2 rounded border p-2"><option value="">Todos os processos</option><option>Arquivo Geral</option><option>Depto Financeiro</option></SearchableSelect></label></>}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 bg-white p-4 rounded-xl border border-slate-200 shadow-xs">
         <div>
           <h1 className="text-xl font-black text-slate-900 tracking-tight flex items-center gap-2">
