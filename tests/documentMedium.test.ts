@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
-import {createPhysicalDocument,documentMediumLabel,documentMediumSummary,documentMediumInventory} from '../src/utils/documentMedium';
+import {createPhysicalDocument,documentMediumLabel,documentMediumSummary,documentMediumInventory,processArchiveMediumLabel} from '../src/utils/documentMedium';
 import type {DocumentItem} from '../src/types';
 const physical=createPhysicalDocument({id:'test-physical',name:'Contrato original',notes:'Pasta 01',actor:'Teste',stageName:'Finalizados',at:'2026-12-02T12:00:00Z'});
 assert.equal(physical.medium,'fisico');
@@ -16,5 +16,12 @@ assert.equal(documentMediumInventory(task),'Contrato original — Físico\nCompr
 assert.equal(documentMediumLabel(undefined),'Não informado');
 assert.equal(documentMediumSummary({documents:[]}),'Sem documentos cadastrados');
 assert.ok(readFileSync('src/utils/processPdfExport.ts','utf8').includes('documentMediumInventory(t)'));
-assert.ok(readFileSync('src/utils/archiveReport.ts','utf8').includes('documentMediumSummary(task)'));
+assert.ok(readFileSync('src/utils/archiveReport.ts','utf8').includes('processArchiveMediumLabel(task)'));
 console.log('Documentos físicos e digitais: OK');
+
+assert.equal(processArchiveMediumLabel({archiveMedium:'fisico'}),'Físico');
+assert.equal(processArchiveMediumLabel({archiveMedium:'digital'}),'Digital');
+assert.equal(processArchiveMediumLabel({}),'Não informado');
+assert.equal(processArchiveMediumLabel({...task,archiveMedium:'digital'}),'Digital');
+assert.ok(readFileSync('src/components/ProcessDetailModal.tsx','utf8').includes('archiveMedium:value'));
+assert.ok(readFileSync('src/utils/processPdfExport.ts','utf8').includes('processArchiveMediumLabel(t)'));
