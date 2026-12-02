@@ -2,7 +2,7 @@ import {isPaymentSchedulingStage} from './paymentStageHandoff';
 import {processPaymentSources} from './processPaymentSources';
 import {validPaymentDay} from './paymentEntries';
 import {addWorkingMs} from './slaWorkSchedule';
-import {synchronizeApprovalForwardingPending} from './approvalForwardingPending';
+import {synchronizeApprovalForwardingPending,visibleApprovalForwardingPending,APPROVAL_FORWARDING_PENDING_ID} from './approvalForwardingPending';
 import {appendStageTransitionComment} from './stageTransitionComment';
 import {missingUnilateralFinancialRequirements,synchronizeUnilateralFinancialPendings,FINANCIAL_PENDING_PREFIX,isFormalFinalStage} from './unilateralFinancialFinalization';
 import type {ProcessTask,Stage,PendingItem,User} from '../types';
@@ -62,13 +62,20 @@ export function finalizedStage(stages:readonly Stage[]){
 /** A associação a uma guia é visual; não torna Finalizados uma remessa. */
 export const isArchiveStage=(stage:Stage|undefined)=>Boolean(stage&&/^(?:arquivo(?: geral)?|arquivado[s]?|encaminhad[oa]s? (?:ao|para o) arquivo(?: geral)?)$/i.test(stage.name.trim()));
 export const isPaymentCompletionStage=(stage:Stage|undefined)=>Boolean(stage&&/^(?:pagamento realizado|pagamento conclu[ií]do|pagamento confirmado|pagamento efetuado|pagamento liquidado)$/i.test(stage.name.trim()));
-export type StageReviewMode='pre'|'operational'|'payment'|'settlement'|'final';
+export type StageReviewMode='pre'|'correction'|'approval'|'operational'|'payment'|'settlement'|'final'|'inactive';
 export function stageReviewMode(task:ProcessTask,stages:readonly Stage[]):StageReviewMode{
- if(!afterApproval(task,stages))return 'pre';
  const stage=stages.find(s=>s.id===task.currentStageId);
- if(isArchiveStage(stage)||isFormalFinalStage(stage)||hasActualArchiveRecord(task))return 'final';
- if(isPaymentCompletionStage(stage)||/(?:pagamento em andamento|em pagamento|execu[cç][aã]o do pagamento)/i.test(stage?.name||''))return 'settlement';
+ if(!stage||isTaskCanceled(task.currentStageId,[...stages])||/^(?:processo )?cancelad[oa]s?$/i.test(stage.name.trim()))return 'inactive';
+ if(hasActualArchiveRecord(task))return missingArchiveRequirements(task).length?'final':'inactive';
+ if(isArchiveStage(stage))return 'final';
+ // A função da etapa tem precedência sobre grupos de navegação compartilhados.
+ if(isPaymentCompletionStage(stage)||/(?:pagamento em andamento|em pagamento|execu[cç][aã]o do pagamento)/i.test(stage.name))return 'settlement';
  if(isPaymentSchedulingStage(stage))return 'payment';
+ if(isFormalFinalStage(stage))return 'final';
+ if(afterApproval(task,stages))return 'operational';
+ if(stage.isApprovalStage||/aprova[çc][aã]o/i.test(stage.name))return 'approval';
+ if(/corre[çc][aã]o|corrig|reprovad/i.test(stage.name))return 'correction';
+ if(stage.isInitial||/confer[eê]ncia|revis[aã]o|an[aá]lise|triagem|cadastro/i.test(stage.name))return 'pre';
  return 'operational';
 }
 export const PAYMENT_SCHEDULING_PENDING_PREFIX='post-approval:payment-data:';
@@ -92,23 +99,34 @@ export function paymentSchedulingRequirements(task:ProcessTask){
  }
  return result;
 }
-/** The same projection feeds the review, pending tab, dashboard and queue.
- * Archived review items and future-stage obligations are not active here. */
+/** Requisitos da etapa atual. Uma exigência anterior não resolvida só aparece
+ * na etapa seguinte quando ainda constitui um bloqueio real para concluí-la.
+ * As confirmações anteriores não são repetidas como checklist. */
 export function stageReviewPendings(task:ProcessTask,stages:readonly Stage[],at=new Date().toISOString()):PendingItem[]{
  const mode=stageReviewMode(task,stages);
- const prepared=mode==='pre'?task:ensurePostApprovalPendings(task,at);
+ const prepared=mode==='payment'||mode==='settlement'||mode==='final'?ensurePostApprovalPendings(task,at):task;
  const base=prepared.pendings||[];
  const active=(p:PendingItem)=>p.status==='pendente'||p.status==='em_andamento';
- const scoped=base.filter(p=>!p.id.startsWith(PAYMENT_SCHEDULING_PENDING_PREFIX)).map(p=>{
+ const isOldReview=(p:PendingItem)=>p.id.startsWith('review-pending:');
+ const isFinalOnly=(p:PendingItem)=>isStatus52(p)||p.id===CAPYS_ID||p.id===PROCESS_FOLDER_PATH_PENDING_ID;
+ const scoped=base.filter(p=>!p.id.startsWith(PAYMENT_SCHEDULING_PENDING_PREFIX)&&p.id!==APPROVAL_FORWARDING_PENDING_ID).map(p=>{
   if(!active(p))return p;
-  const finalOnly=isStatus52(p)||p.id===CAPYS_ID||p.id===PROCESS_FOLDER_PATH_PENDING_ID;
+  const finalOnly=isFinalOnly(p);
   const financial=p.id.startsWith(FINANCIAL_PENDING_PREFIX);
-  if(mode!=='pre'&&p.id.startsWith('review-pending:')||finalOnly&&mode!=='final'&&mode!=='pre'||financial&&mode!=='final'&&mode!=='settlement')return {...p,status:'cancelada' as const};
+  // Keep the existing folder requirement before approval (not the final checklist).
+  const pathBeforeApproval=p.id===PROCESS_FOLDER_PATH_PENDING_ID&&(mode==='pre'||mode==='correction');
+  if((isOldReview(p)&&mode!=='pre'&&mode!=='correction')||(finalOnly&&mode!=='final'&&!pathBeforeApproval)||(financial&&mode!=='final'&&mode!=='settlement'))return {...p,status:'cancelada' as const};
   return p;
  });
+ if(mode==='approval'){
+  const forwarding=visibleApprovalForwardingPending(task,stages,at);
+  if(forwarding)scoped.push(forwarding);
+ }
  if(mode==='payment'||mode==='settlement'||mode==='final')for(const r of paymentSchedulingRequirements(task)){
+  // In later stages, only unresolved payment metadata may still block movement.
+  if(r.done&&mode!=='payment')continue;
   const prior=base.find(p=>p.id===r.id);
-  scoped.push({...prior,id:r.id,description:r.label,status:r.done?'concluida':'pendente',completedAt:r.done?prior?.completedAt||at:undefined,assignee:prior?.assignee||task.currentAssignee||'A definir',createdAt:prior?.createdAt||at,deadline:prior?.deadline||'',stageId:task.currentStageId,stageName:'Pagamento'});
+  scoped.push({...prior,id:r.id,description:r.label,status:r.done?'concluida':'pendente',completedAt:r.done?prior?.completedAt||at:undefined,assignee:prior?.assignee||task.currentAssignee||'A definir',createdAt:prior?.createdAt||at,deadline:prior?.deadline||'',stageId:task.currentStageId,stageName:stages.find(s=>s.id===task.currentStageId)?.name||'Pagamento'});
  }
  return scoped;
 }
