@@ -582,10 +582,10 @@ export function exportArchiveRemittancePDF(tasks: ProcessTask[], singleProcessNu
   const targetTasks = getRemittanceTasks(tasks,singleProcessNumber,options?.explicitSelection);
 
   // Cabeçalho Oficial de Remessa
-  let currentY = drawReportHeader(doc, 'FLOWTASK - GUIA DE REMESSA DE PROCESSOS', [
+  let currentY = drawReportHeader(doc, 'GUIA DE REMESSA DE PROCESSOS', [
     `Destinação: ${[...new Set(targetTasks.map(t=>(options?.batchId?t.remittances?.find(row=>row.batchId===options.batchId):t.remittances?.[0])?.destination||t.archiveDestination||'Arquivo & Financeiro'))].join(' / ')} | Emissão: ${emitedAt}`,
     `Total de processos na remessa: ${targetTasks.length}`,
-  ]);
+  ],false,false);
 
   doc.setTextColor(15, 23, 42);
   doc.setFontSize(9.5);
