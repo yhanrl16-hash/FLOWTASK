@@ -23,7 +23,7 @@ const routed={
 } as ProcessTask;
 const rows=archiveReportRows([archived,routed],stages);
 assert.equal(rows.length,2);
-assert.equal(rows[0].processNumber,'PROC-2026-0061');
+assert.ok(!('processNumber' in rows[0]));
 assert.equal(rows[0].archiveStatus,'Arquivado');
 assert.equal(rows[0].archiveDate,'05/11/2026');
 assert.equal(rows[0].unit,'Jardim Azul - QD 10 LT 05');
@@ -37,6 +37,8 @@ const doc=createArchiveReportPdf([archived,routed],stages,'filtered',new Date('2
 const data=doc.output();
 assert.equal(data.slice(0,5),'%PDF-');
 assert.ok(data.length>1000);
+assert.ok(!data.includes('PROC-2026-0061')&&!data.includes('PROC-2026-0062'),'Sem numeração interna do FLOWTASK');
+assert.ok(!/FLOWTASK|DistratoFlow/i.test(data));
 assert.ok(!data.includes('/Subtype /Image'),'Relatório do Arquivo não contém imagem de logomarca');
 assert.equal(archiveReportRows([{...routed,remittances:[],currentStageId:'stage-archive'}],stages).length,0);
 assert.throws(()=>createArchiveReportPdf([],stages),/Não há processos/);
@@ -49,7 +51,7 @@ const calls:{href:string;download:string}[]=[];
  href:'',download:'',rel:'',click(){calls.push({href:this.href,download:this.download});},remove(){}
 })};
 exportArchiveReportPdf([archived],stages,'selected');
-assert.match(getExportFile()?.name||'',/Relatorio_Arquivo_FLOWTASK_Selecionados_\d{4}-\d{2}-\d{2}\.pdf/);
+assert.match(getExportFile()?.name||'',/Relatorio_Arquivo_Selecionados_\d{4}-\d{2}-\d{2}\.pdf/);
 assert.equal(getExportFile()?.type,'application/pdf');
 assert.equal(calls.length,1);
 assert.equal((await fetch(getExportFile()!.url).then(r=>r.blob())).type,'application/pdf');
@@ -57,7 +59,7 @@ clearExportFile();
 
 const archivePanel=readFileSync('src/components/ProcessListView.tsx','utf8');
 const app=readFileSync('src/App.tsx','utf8');
-assert.match(app,/currentView === 'archive'[\s\S]*?<ProcessListView\s+enableArchiveSummary\s+enableArchiveReport/);
+assert.ok(app.includes("enableArchiveSummary={archiveTab==='sent'}")&&app.includes("enableArchiveReport={archiveTab==='sent'}"));
 assert.equal((app.match(/enableArchiveReport/g)||[]).length,1,'A opção consolidada é exclusiva da aba Arquivo');
 assert.ok(archivePanel.includes("scope==='selected'?visibleSelection:filteredTasks"),'Respeitar filtros e seleções visíveis');
 assert.ok(archivePanel.includes('Gerar relatório do Arquivo (PDF)'));

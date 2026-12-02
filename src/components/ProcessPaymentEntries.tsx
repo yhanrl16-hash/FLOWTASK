@@ -1,3 +1,4 @@
+import {BulkStageControls,type BulkStageAdvance} from './BulkStageControls';
 import {InlinePaymentNumber} from './InlinePaymentNumber';
 import {processPaymentSources,type PaymentSourceRow} from '../utils/processPaymentSources';
 import React,{useState} from 'react';
@@ -7,16 +8,19 @@ import {formatBRL} from '../utils/processCalculations';
 const money=(c:number)=>formatBRL(c/100);
 const day=(d:string)=>d?d.split('-').reverse().join('/'):'Não informada';
 const field='w-full rounded border border-slate-400 p-2 text-sm';
-export function PaymentEntriesSummary({tasks,onOpen}:{tasks:ProcessTask[];onOpen?:(task:ProcessTask)=>void}){
+export function PaymentEntriesSummary({tasks,onOpen,stages=[],onBulkStageAdvance}:{tasks:ProcessTask[];onOpen?:(task:ProcessTask)=>void;stages?:import('../types').Stage[];onBulkStageAdvance?:BulkStageAdvance}){
+ const [selectedIds,setSelectedIds]=useState<string[]>([]);
  const groups=summarizePaymentEntries(tasks.flatMap(task=>(task.paymentEntries||[]).map(entry=>({...entry,task}))));
  const total=groups.reduce((s,g)=>s+g.totalCents,0),paid=groups.reduce((s,g)=>s+g.paidCents,0);
+ const visibleIds=[...new Set(groups.flatMap(g=>g.entries.map(e=>e.task.id)))];
  return <section className="rounded-xl border p-4 space-y-3">
  <h3 className="font-bold">Resumo dos pagamentos cadastrados por data prevista</h3>
  <p className="text-xs">Somente registros deste painel; não soma previsões calculadas, manutenção ou liquidação legada. Cancelados excluídos.</p>
  <div className="grid sm:grid-cols-3 gap-2 text-sm"><div>Total: <strong>{money(total)}</strong></div><div>Pago: <strong>{money(paid)}</strong></div><div>A pagar: <strong>{money(total-paid)}</strong></div></div>
+ {onBulkStageAdvance&&<BulkStageControls stages={stages} ids={selectedIds} visibleIds={visibleIds} onSelectAll={checked=>setSelectedIds(checked?visibleIds:[])} onAdvance={onBulkStageAdvance} onSucceeded={ids=>setSelectedIds(old=>old.filter(id=>!ids.includes(id)))}/>}
  {!groups.length&&<p>Nenhum pagamento cadastrado.</p>}
  {groups.map(g=><details key={g.date} className="rounded border p-2"><summary className="cursor-pointer font-semibold">{day(g.date)} — {g.entries.length} registro(s) — {money(g.totalCents)} (a pagar: {money(g.pendingCents)})</summary>
- <div className="overflow-x-auto"><table className="w-full text-xs"><thead><tr>{['Obra','Titular','Quadra','Lote','Parcela','Finalidade','Processo de pagamento','Valor','Situação','Data efetiva'].map(h=><th key={h} className="text-left p-2">{h}</th>)}</tr></thead><tbody>{g.entries.map(e=><tr key={e.task.id+':'+e.id} className="border-t"><td className="p-2">{e.task.enterprise}</td><td>{onOpen?<button type="button" className="underline" onClick={()=>onOpen(e.task)}>{e.task.clientName||'Não informado'}</button>:e.task.clientName}</td><td>{e.task.quadra}</td><td>{e.task.lote}</td><td>{e.parcel}</td><td>{e.purpose}{e.notes&&<p className="whitespace-pre-wrap break-words">Observações: {e.notes}</p>}</td><td>{e.processNumber}</td><td>{money(e.amountCents)}</td><td>{e.status}</td><td>{day(e.paidDate)}</td></tr>)}</tbody></table></div></details>)}
+ <div className="overflow-x-auto"><table className="w-full text-xs"><thead><tr>{['Obra','Titular','Quadra','Lote','Parcela','Finalidade','Processo de pagamento','Valor','Situação','Data efetiva'].map(h=><th key={h} className="text-left p-2">{h}</th>)}</tr></thead><tbody>{g.entries.map(e=><tr key={e.task.id+':'+e.id} className="border-t"><td className="p-2">{onBulkStageAdvance&&<input type="checkbox" className="mr-2" aria-label={'Selecionar '+e.task.processNumber} checked={selectedIds.includes(e.task.id)} onChange={()=>setSelectedIds(old=>old.includes(e.task.id)?old.filter(id=>id!==e.task.id):[...old,e.task.id])}/>} {e.task.enterprise}</td><td>{onOpen?<button type="button" className="underline" onClick={()=>onOpen(e.task)}>{e.task.clientName||'Não informado'}</button>:e.task.clientName}</td><td>{e.task.quadra}</td><td>{e.task.lote}</td><td>{e.parcel}</td><td>{e.purpose}{e.notes&&<p className="whitespace-pre-wrap break-words">Observações: {e.notes}</p>}</td><td>{e.processNumber}</td><td>{money(e.amountCents)}</td><td>{e.status}</td><td>{day(e.paidDate)}</td></tr>)}</tbody></table></div></details>)}
  </section>
 }
 export function ProcessPaymentEntries({task,actor,onSave}:{task:ProcessTask;actor:string;onSave?:(entries:ProcessPaymentEntry[])=>Promise<boolean>}){

@@ -9,7 +9,6 @@ import {downloadPdf} from './exportDownload';
 export type ArchiveReportScope = 'filtered'|'selected';
 export type ArchiveReportRow={
   number:number;
-  processNumber:string;
   clientName:string;
   category:string;
   unit:string;
@@ -37,7 +36,6 @@ export function archiveReportRows(tasks:ProcessTask[],stages:Stage[]):ArchiveRep
   const archiveRemittance=activeArchiveRemittance(task);
   return {
    number:index+1,
-   processNumber:task.processNumber||'',
    clientName:task.clientName||'',
    category:task.category||'',
    unit:[task.enterprise,[task.quadra&&'QD '+task.quadra,task.lote&&'LT '+task.lote].filter(Boolean).join(' ')].filter(Boolean).join(' - '),
@@ -66,7 +64,7 @@ export function createArchiveReportPdf(
  const y=drawReportHeader(doc,title,[
   'Emissão: '+timestamp+' | Abrangência: '+(scope==='selected'?'processos selecionados':'processos visíveis nos filtros'),
   'Processos: '+rows.length+' | Arquivados: '+archived+' | Encaminhados ao Arquivo: '+inArchive,
- ]);
+ ],false,false);
  const summary=['Distrato Unilateral','Distrato Bilateral','Acordo Jurídico'].map(category=>
   category+': '+tasks.filter(task=>task.category===category).length,
  ).join('   |   ');
@@ -76,9 +74,9 @@ export function createArchiveReportPdf(
  doc.text(summary,14,y+1);
  autoTable(doc,{
   startY:y+6,
-  head:[['#','Processo','Cliente','Tipo de processo','Empreendimento / Unidade','Etapa atual','Situação no Arquivo','Responsável','Data de arquivo/remessa']],
+  head:[['#','Cliente','Tipo de processo','Empreendimento / Unidade','Etapa atual','Situação no Arquivo','Responsável','Data de arquivo/remessa']],
   body:rows.map(row=>[
-   String(row.number),row.processNumber,row.clientName,row.category,row.unit,
+   String(row.number),row.clientName,row.category,row.unit,
    row.stage,row.archiveStatus,row.assignee,row.archiveDate,
   ]),
   theme:'grid',
@@ -87,14 +85,13 @@ export function createArchiveReportPdf(
   styles:{fontSize:7,cellPadding:1.8,overflow:'linebreak',valign:'middle',textColor:[30,41,59]},
   columnStyles:{
    0:{cellWidth:9,halign:'center'},
-   1:{cellWidth:31,fontStyle:'bold'},
-   2:{cellWidth:43},
-   3:{cellWidth:27},
-   4:{cellWidth:46},
-   5:{cellWidth:30},
-   6:{cellWidth:37},
-   7:{cellWidth:29},
-   8:{cellWidth:18},
+   1:{cellWidth:49,fontStyle:'bold'},
+   2:{cellWidth:30},
+   3:{cellWidth:57},
+   4:{cellWidth:30},
+   5:{cellWidth:38},
+   6:{cellWidth:31},
+   7:{cellWidth:25},
   },
   margin:{left:14,right:14,top:16,bottom:17},
   showHead:'everyPage',
@@ -116,5 +113,5 @@ export function createArchiveReportPdf(
 export function exportArchiveReportPdf(tasks:ProcessTask[],stages:Stage[],scope:ArchiveReportScope='filtered'){
  const doc=createArchiveReportPdf(tasks,stages,scope);
  const suffix=new Date().toISOString().slice(0,10);
- downloadPdf(doc,'Relatorio_Arquivo_FLOWTASK_'+(scope==='selected'?'Selecionados_':'')+suffix+'.pdf');
+ downloadPdf(doc,'Relatorio_Arquivo_'+(scope==='selected'?'Selecionados_':'')+suffix+'.pdf');
 }

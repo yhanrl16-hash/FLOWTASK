@@ -1,0 +1,13 @@
+import assert from 'node:assert/strict';
+import {readFileSync} from 'node:fs';
+const read=(path:string)=>readFileSync(path,'utf8');
+const app=read('src/App.tsx');
+const lists=[...app.matchAll(/<ProcessListView[^\n]*\n([\s\S]*?)(?=\n\s*\/>)/g)];
+assert.ok(lists.length>=8);
+assert.ok(lists.every(m=>m[1].includes("onBulkStageAdvance={authorizeProcessAction(currentUser,'approve')?handleBulkStageAdvance:undefined}")));
+for(const component of ['FlowIntelligenceView','PaymentEntriesSummary','ReportsView'])assert.ok(app.includes('<'+component)&&app.match(new RegExp('<'+component+'[^\\n]*onBulkStageAdvance=')));
+assert.ok(read('src/services/sharedProcesses.ts').includes('applyProcessAssigneeRule(updated,rules,users,nowIso,destination)'));
+const pdf=read('src/utils/processPdfExport.ts');
+assert.ok(!/FLOWTASK|DistratoFlow|t\.processNumber|task\.processNumber/.test(pdf));
+assert.ok(pdf.includes('],true,false)')&&pdf.includes('],false,false)'));
+console.log('Movimentação em lote e relatórios sem marca/numeração interna: OK');

@@ -1,3 +1,4 @@
+import {applyProcessAssigneeRule,type ProcessAssigneeRules} from '../utils/processAssigneeRouting';
 import {isTaskCanceled} from '../utils/sla';
 import {synchronizeAdminPaymentRecords} from '../utils/adminPaymentSynchronization';
 import {assertUnilateralFinancialRequirements,isFormalFinalStage} from '../utils/unilateralFinancialFinalization';
@@ -281,7 +282,7 @@ export async function forwardSharedProcesses(ids:string[],destination:Remittance
 /** Transição em lote, com leitura e gravação transacional individual por processo.
  * Não substitui registros financeiros nem elimina histórico de movimentações.
  */
-export async function advanceSharedProcesses(ids:string[],destination:Stage,stages:Stage[],actor:User,reason:string){
+export async function advanceSharedProcesses(ids:string[],destination:Stage,stages:Stage[],actor:User,reason:string,rules:ProcessAssigneeRules={},users:Pick<AccountProfile,'id'|'name'|'department'|'active'>[]=[]){
  if(!reason.trim())throw Error('Informe o motivo da mudança de etapa.');
  if(!stages.some(stage=>stage.id===destination.id))throw Error('Etapa de destino inválida.');
  const results:{id:string;number:string;ok:boolean;message:string}[]=[];
@@ -308,7 +309,8 @@ export async function advanceSharedProcesses(ids:string[],destination:Stage,stag
     const change={id:crypto.randomUUID(),timestamp:nowIso,user:actor.name,previousStageName:source.name,newStageName:destination.name,reason,previousTimerDurationMs:elapsed,completedOnTime:priorHadSla?!overdue:undefined,previousDeadline:priorHadSla?task.currentStageDeadlineAt:undefined,newDeadline:nextHasSla?deadline:undefined};
     const audit={id:crypto.randomUUID(),taskId:task.id,processNumber:task.processNumber,timestamp:nowIso,user:actor.name,action:'Mudança de Etapa',previousValue:source.name,newValue:destination.name,details:reason};
     const updated:ProcessTask={...task,currentStageId:destination.id,currentStageStartedAt:nowIso,currentStageDeadlineAt:deadline,isOverdueEver:task.isOverdueEver||overdue,timers,history:[change,...task.history],auditLogs:[audit,...task.auditLogs],comments:appendStageTransitionComment(task,change.id,destination.name,actor,nowIso)};
-    const withApprovalPending=synchronizeApprovalForwardingPending(updated,stages,nowIso,task);
+    const assigned=applyProcessAssigneeRule(updated,rules,users,nowIso,destination);
+    const withApprovalPending=synchronizeApprovalForwardingPending(assigned,stages,nowIso,task);
     if(isFormalFinalStage(destination))assertUnilateralFinancialRequirements(updated);
     if(explicitlyInArchive(updated,stages)&&!explicitlyInArchive(task,stages))assertArchiveRequirements(updated);
     tx.update(ref,{task:clean(afterApproval(withApprovalPending,stages)?ensurePostApprovalPendings(preserveSavedReviewPendingStateOnStageChange(withApprovalPending),nowIso):preserveSavedReviewPendingStateOnStageChange(withApprovalPending)),updatedAt:nowIso});

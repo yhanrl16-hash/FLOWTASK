@@ -37,7 +37,7 @@ export function getProcessChecklist(task: ProcessTask) {
 export function appendProcessChecklist(doc: jsPDF, task: ProcessTask, startY: number) {
   if (startY > doc.internal.pageSize.getHeight() - 50) { doc.addPage(); startY = 18; }
   doc.setTextColor(15, 23, 42); doc.setFont('helvetica', 'bold'); doc.setFontSize(10);
-  const title = doc.splitTextToSize(`Checklist - ${task.category} - ${task.processNumber}`, doc.internal.pageSize.getWidth() - 28);
+  const title = doc.splitTextToSize(`Checklist - ${task.category} - ${task.clientName||'Titular não informado'}`, doc.internal.pageSize.getWidth() - 28);
   doc.text(title, 14, startY);
   autoTable(doc, { startY: startY + title.length * 4 + 2, head: [['Item', 'Registro no sistema', 'Conferência manual']], body: getProcessChecklist(task).map(row => [row.item, row.status, '[  ]']), theme: 'grid', styles: { fontSize: 8, cellPadding: 0.9 }, columnStyles: { 0: { cellWidth: 'auto' }, 1: { cellWidth: 35 }, 2: { cellWidth: 35 } }, margin: { left: 14, right: 14, bottom: 18 } });
   let y = (doc as any).lastAutoTable.finalY + 4;

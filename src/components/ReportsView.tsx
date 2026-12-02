@@ -1,3 +1,4 @@
+import {BulkStageControls,type BulkStageAdvance} from './BulkStageControls';
 import {isOperationallyActive,dashboardSlaBucket} from '../utils/dashboardMetrics';
 import {downloadPdf,downloadExport} from '../utils/exportDownload';
 import { NewBadge } from './NewBadge';
@@ -30,6 +31,7 @@ interface ReportsViewProps {
   users: User[];
   now: Date;
   onOpenTask:(task:ProcessTask)=>void;
+  onBulkStageAdvance?:BulkStageAdvance;
 }
 
 export const ReportsView: React.FC<ReportsViewProps> = ({
@@ -38,7 +40,11 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
   users,
   now,
   onOpenTask,
+  onBulkStageAdvance,
 }) => {
+  const [selectedArchive,setSelectedArchive]=useState<string[]>([]);
+  const [selectedOverdue,setSelectedOverdue]=useState<string[]>([]);
+  const toggle=(id:string,set:React.Dispatch<React.SetStateAction<string[]>>)=>set(old=>old.includes(id)?old.filter(x=>x!==id):[...old,id]);
   const [isGeneratingPdf, setIsGeneratingPdf] = useState(false);
   const [downloadSuccess, setDownloadSuccess] = useState(false);
   const [pdfError, setPdfError] = useState<string | null>(null);
@@ -52,6 +58,8 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
     return dashboardSlaBucket(t,stages,now)==='prazo_vencido';
   });
   const tasksBreachedAnytime = tasks.filter((t) => t.isOverdueEver);
+  const archiveIds=tasks.filter(t=>t.isArchived||Boolean(t.remittances?.length)).map(t=>t.id);
+  const overdueIds=tasks.filter(t=>dashboardSlaBucket(t,stages,now)==='prazo_vencido'||t.isOverdueEver).map(t=>t.id);
 
   const departmentCounts: Record<string, number> = {};
   tasks.forEach((t) => {
@@ -88,9 +96,9 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
       const pageWidth = doc.internal.pageSize.getWidth();
       const emitedAt = new Date().toLocaleString('pt-BR');
 
-      let currentY = drawReportHeader(doc, 'FLOWTASK - RELATÓRIO GERENCIAL DE PROCESSOS E SLA', [
+      let currentY = drawReportHeader(doc, 'RELATÓRIO GERENCIAL DE PROCESSOS E SLA', [
         `Emissão: ${emitedAt} | Controle de prazos e tarefas administrativas`,
-      ]);
+      ],false,false);
 
       // Section: Resumo de Indicadores
       doc.setTextColor(30, 41, 59);
@@ -190,8 +198,6 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
           const stageName = stages.find((s) => s.id === t.currentStageId)?.name || '';
           const delayText = sla.isOverdue ? `+${sla.formattedDelay}` : 'Histórico gravado';
           return [
-            t.processNumber,
-            t.taskName,
             t.clientName,
             stageName,
             t.currentAssignee,
@@ -203,7 +209,7 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
       if (overdueTableRows.length > 0) {
         autoTable(doc, {
           startY: currentY,
-          head: [['Processo', 'Tarefa', 'Cliente', 'Etapa', 'Responsável', 'Início Etapa', 'Atraso SLA']],
+          head: [['Cliente', 'Etapa', 'Responsável', 'Início Etapa', 'Atraso SLA']],
           body: overdueTableRows,
           theme: 'striped',
           headStyles: {
@@ -221,7 +227,7 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
           },
           columnStyles: {
             0: { fontStyle: 'bold', cellWidth: 26 },
-            6: { fontStyle: 'bold', textColor: [190, 18, 60] },
+            4: { fontStyle: 'bold', textColor: [190, 18, 60] },
           },
           margin: { left: 14, right: 14 },
         });
@@ -318,8 +324,6 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
         const sla = calculateProcessSLA(t, stages, now);
         const stageName = stages.find((s) => s.id === t.currentStageId)?.name || '';
         return [
-          t.processNumber,
-          t.taskName,
           t.clientName,
           `${t.quadra}/${t.lote}`,
           stageName,
@@ -359,7 +363,7 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
         doc.setFontSize(7.5);
         doc.setTextColor(148, 163, 184); // slate-400
         doc.text(
-          `FLOWTASK • Relatório de SLA 48h • Página ${i} de ${totalPages}`,
+          `Relatório de SLA 48h • Página ${i} de ${totalPages}`,
           pageWidth / 2,
           doc.internal.pageSize.getHeight() - 8,
           { align: 'center' }
@@ -703,6 +707,7 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
           </button>
         </div>
 
+        {onBulkStageAdvance&&<BulkStageControls stages={stages} ids={selectedArchive} visibleIds={archiveIds} onSelectAll={checked=>setSelectedArchive(checked?archiveIds:[])} onAdvance={onBulkStageAdvance} onSucceeded={ids=>setSelectedArchive(old=>old.filter(id=>!ids.includes(id)))}/>}
         {tasks.filter((t) => t.isArchived || Boolean(t.remittances?.length)).length > 0 ? (
           <div className="overflow-x-auto">
             <table className="ft-report-archive-table w-full text-left text-xs border-collapse">
@@ -723,7 +728,7 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
                   .filter((t) => t.isArchived || Boolean(t.remittances?.length))
                   .map((t) => (
                     <tr key={t.id} className="hover:bg-slate-50">
-                      <td className="py-2 px-3 font-mono font-bold text-purple-800">{t.processNumber}</td>
+                      <td className="py-2 px-3 font-mono font-bold text-purple-800">{onBulkStageAdvance&&<input type="checkbox" className="mr-2" aria-label={'Selecionar '+t.processNumber} checked={selectedArchive.includes(t.id)} onChange={()=>toggle(t.id,setSelectedArchive)}/>} {t.processNumber}</td>
                       <td className="py-2 px-3 font-mono text-slate-600">{t.clientId || 'CLI-0000'}</td>
                       <td className="py-2 px-3 font-semibold text-slate-900">{t.clientName}</td>
                       <td className="py-2 px-3 text-slate-700">{t.category}</td>
@@ -767,6 +772,7 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
           </p>
         </div>
 
+        {onBulkStageAdvance&&<BulkStageControls stages={stages} ids={selectedOverdue} visibleIds={overdueIds} onSelectAll={checked=>setSelectedOverdue(checked?overdueIds:[])} onAdvance={onBulkStageAdvance} onSucceeded={ids=>setSelectedOverdue(old=>old.filter(id=>!ids.includes(id)))}/>}
         <div className="overflow-x-auto">
           <table className="w-full text-left text-xs border-collapse">
             <thead>
@@ -793,7 +799,7 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
                   return (
                     <tr key={t.id} className="hover:bg-slate-50">
                       <td className="py-2.5 px-3 font-mono font-bold text-indigo-700">
-                        {t.processNumber}
+                        {onBulkStageAdvance&&<input type="checkbox" className="mr-2" aria-label={'Selecionar '+t.processNumber} checked={selectedOverdue.includes(t.id)} onChange={()=>toggle(t.id,setSelectedOverdue)}/>} {t.processNumber}
                       </td>
                       <td className="py-2.5 px-3 font-semibold text-slate-900">{t.taskName}</td>
                       <td className="py-2.5 px-3 text-slate-700">{t.clientName}</td>

@@ -1,4 +1,3 @@
-import {taskNameWithSale} from './processIdentity';
 import {totalRetentionPercent} from './retentionBreakdown';
 import {inspectionDeadlineApplies} from './processCompletion';
 import {finalCommentText} from './finalCommentText';
@@ -37,11 +36,9 @@ export function exportProcessFullPDF(task: ProcessTask, stages: Stage[] = []) {
   const pageHeight = doc.internal.pageSize.getHeight();
   const emitedAt = new Date().toLocaleString('pt-BR');
 
-  const taskName = task.taskName?.trim() ? taskNameWithSale(task) : '';
-  let currentY = drawReportHeader(doc, 'FLOWTASK - RELATÓRIO COMPLETO DO PROCESSO', [
-    ...(taskName ? [`Nome da tarefa: ${taskName}`] : []),
-    `Processo: ${task.processNumber} | Emissão: ${emitedAt}`,
-  ],true);
+  let currentY = drawReportHeader(doc, 'RELATÓRIO COMPLETO DO PROCESSO', [
+    `Emissão: ${emitedAt}`,
+  ],true,false);
 
   // 1. DADOS OBRIGATÓRIOS DO CLIENTE E IDENTIFICAÇÃO DO PROCESSO
   doc.setTextColor(15, 23, 42);
@@ -52,7 +49,7 @@ export function exportProcessFullPDF(task: ProcessTask, stages: Stage[] = []) {
   currentY += 4;
   const identificationRows = [
     [
-      'ID do Cliente:', task.clientId || 'CLI-0000',
+      'ID do Cliente:', task.clientId || 'Não informado',
       'Nome do Titular:', task.clientName,
     ],
     [
@@ -553,14 +550,14 @@ export function exportProcessFullPDF(task: ProcessTask, stages: Stage[] = []) {
     doc.setFontSize(7);
     doc.setTextColor(148, 163, 184);
     doc.text(
-      `DistratoFlow • Relatório Oficial de Processo • Página ${i} de ${totalPages} • Emissão Eletrônica`,
+      `Relatório Oficial de Processo • Página ${i} de ${totalPages} • Emissão Eletrônica`,
       pageWidth / 2,
       pageHeight - 6,
       { align: 'center' }
     );
   }
 
-  downloadPdf(doc, `Relatorio_Processo_${task.processNumber}_${new Date().toISOString().slice(0, 10)}.pdf`);
+  downloadPdf(doc, `Relatorio_Processo_${new Date().toISOString().slice(0, 10)}.pdf`);
 }
 
 /**
@@ -600,8 +597,7 @@ export function exportArchiveRemittancePDF(tasks: ProcessTask[], singleProcessNu
     const dest=entry?.destination||t.archiveDestination||'Arquivo & Financeiro';
     return [
       (idx + 1).toString(),
-      t.processNumber,
-      t.clientId || 'CLI-0000',
+      t.clientId || 'Não informado',
       t.clientName,
       t.clientDoc,
       t.category,
@@ -615,7 +611,6 @@ export function exportArchiveRemittancePDF(tasks: ProcessTask[], singleProcessNu
     startY: currentY,
     head: [[
       'Item',
-      'Processo',
       'ID Cliente',
       'Titular',
       'CPF',
@@ -636,14 +631,13 @@ export function exportArchiveRemittancePDF(tasks: ProcessTask[], singleProcessNu
     styles: { fontSize: 6.5, cellPadding: 2 },
     columnStyles: {
       0: { halign: 'center', cellWidth: 8 },
-      1: { fontStyle: 'bold', cellWidth: 22 },
-      2: { fontStyle: 'bold', cellWidth: 16 },
-      3: { cellWidth: 32 },
-      4: { cellWidth: 20 },
-      5: { cellWidth: 18 },
-      6: { cellWidth: 26 },
-      7: { fontStyle: 'bold', halign: 'right', cellWidth: 20 },
-      8: { fontStyle: 'bold', cellWidth: 20 },
+      1: { fontStyle: 'bold', cellWidth: 18 },
+      2: { cellWidth: 34 },
+      3: { cellWidth: 24 },
+      4: { cellWidth: 23 },
+      5: { cellWidth: 31 },
+      6: { fontStyle: 'bold', halign: 'right', cellWidth: 20 },
+      7: { fontStyle: 'bold', cellWidth: 24 },
     },
     margin: { left: 14, right: 14 },
   });
@@ -693,7 +687,7 @@ export function exportArchiveRemittancePDF(tasks: ProcessTask[], singleProcessNu
     doc.setFontSize(7);
     doc.setTextColor(148, 163, 184);
     doc.text(
-      `DistratoFlow • Guia de Remessa para Arquivo & Financeiro • Página ${i} de ${totalPages}`,
+      `Guia de Remessa para Arquivo & Financeiro • Página ${i} de ${totalPages}`,
       pageWidth / 2,
       pageHeight - 6,
       { align: 'center' }
