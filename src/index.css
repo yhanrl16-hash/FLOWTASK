@@ -3291,3 +3291,19 @@ tr.ft-revenue-responsibility-row > th[scope="row"] {
   -webkit-backdrop-filter: none !important;
  }
 }
+
+/* Preserve distinct semantic states on the intelligence surface. */
+.flowtask-app main.ft-unified-main .ft-intelligence-view button.bg-white {
+ background: #25364c !important;
+ color: #eef4ff !important;
+ border-color: #687c97 !important;
+}
+.flowtask-app main.ft-unified-main .ft-intelligence-view [role="status"].bg-amber-50 {
+ background: #49391c !important;
+ color: #fef3c7 !important;
+ border-color: #d4a44f !important;
+}
+.flowtask-app main.ft-unified-main .ft-intelligence-view :is(button,a):focus-visible {
+ outline: 2px solid #93c5fd;
+ outline-offset: 2px;
+}
