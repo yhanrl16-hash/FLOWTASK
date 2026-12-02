@@ -67,7 +67,7 @@ export const HoloGlobe: React.FC<HoloGlobeProps> = ({ size = 260, className = ''
 
           {/* Intense holographic blur */}
           <filter id={`${globeId}-holoGlow`} x="-20%" y="-20%" width="140%" height="140%">
-            <feGaussianBlur stdDeviation="3.5" result="blur" />
+            <feGaussianBlur stdDeviation="2.2" result="blur" />
             <feMerge>
               <feMergeNode in="blur" />
               <feMergeNode in="SourceGraphic" />
@@ -76,7 +76,7 @@ export const HoloGlobe: React.FC<HoloGlobeProps> = ({ size = 260, className = ''
 
           {/* Soft outer glow */}
           <filter id={`${globeId}-softGlow`} x="-30%" y="-30%" width="160%" height="160%">
-            <feGaussianBlur stdDeviation="6" result="blur" />
+            <feGaussianBlur stdDeviation="4.5" result="blur" />
             <feMerge>
               <feMergeNode in="blur" />
               <feMergeNode in="SourceGraphic" />

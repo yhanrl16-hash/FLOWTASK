@@ -53,6 +53,8 @@ export async function prepareBrandImage(file:File):Promise<string>{
     const ratio=Math.min(160/image.naturalWidth,160/image.naturalHeight);
     const width=Math.max(1,Math.round(image.naturalWidth*ratio));
     const height=Math.max(1,Math.round(image.naturalHeight*ratio));
+    context.imageSmoothingEnabled=true;
+    context.imageSmoothingQuality='high';
     context.clearRect(0,0,160,160);
     context.drawImage(image,(160-width)/2,(160-height)/2,width,height);
     const dataUrl=canvas.toDataURL('image/png');
