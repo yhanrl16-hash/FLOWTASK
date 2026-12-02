@@ -64,7 +64,7 @@ export function unilateralFinancialRequirements(task:ProcessTask):FinancialRequi
   kind:k,rows:sources.filter(row=>row.id===k||(k==='refund'&&row.id.startsWith('refund:'))),
  }));
  const sourceHasAllCurrentAmounts=!!summary&&groups.every(g=>{
-  const amount=g.kind==='refund'?summary.finalAmount:summary.allocationRows[g.kind==='iptu'?0:1]?.amount;
+  const amount=g.kind==='refund'?summary?.finalAmount:summary?.allocationRows[g.kind==='iptu'?0:1]?.amount;
   return cents(amount)===0||g.rows.length>0;
  });
  const sourceRegistrations=sources.map(row=>paymentSourceRegistration(row,entries));
