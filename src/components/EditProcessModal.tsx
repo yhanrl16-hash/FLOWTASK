@@ -1,19 +1,10 @@
-import {BilateralRetentionFields} from './BilateralRetentionFields';
-import {CurrencyInput} from './CurrencyInput';
-import {matchesLegacyIllustrativeDistrato,hasLegacyIllustrativeDraft,legacyDistratoDraftKey} from '../utils/legacyIllustrativeDistrato';
 import {WindowGlobe} from './holograms/WindowGlobe';
-import {inspectionDeadlineApplies} from '../utils/processCompletion';
 import {changeProcessIdentity} from '../services/processIdentity';
 import type {AccountProfile} from '../services/accessPolicy';
 import {SearchableSelect} from './SearchableSelect';
 import {standardTaskName} from '../utils/processIdentity';
-import {importedProvisionedValue} from '../utils/importedFinancials';
 import {preserveImportedIptu} from '../utils/administrativeCsv';
 import {normalizeSaleDate} from '../utils/revenueResponsibility';
-import {RetentionPercentageInput,formatRetentionPercentage} from './RetentionPercentageInput';
-import {AdditionalRetentionFields} from './AdditionalRetentionFields';
-import {totalRetentionPercent,retentionEquivalentPercent,validateFixedRetention,primaryForEquivalentRetention,validateMixedRetention,distratoRetentionBase,contractualRetentionAmount,validateBilateralRetention} from '../utils/retentionBreakdown';
-import type {RetentionEntry} from '../utils/retentionBreakdown';
 import {CompanyWorkFields} from './CompanyWorkFields';
 import {companyWorkMetadata,lookupWorkCode} from '../services/companyWorks';
 import {companyCorrectionConflictsWithSale} from '../utils/companyWorkCorrection';
@@ -22,20 +13,12 @@ import { CpfCnpjInput } from './CpfCnpjInput';
 import { loadClientBlockCatalog } from '../services/clientBlocks';
 import {CollaborativeProcessScope} from './CollaborativeProcessScope';
 import {FinancialSummary} from './FinancialSummary';
-import {legacyProvisionedPayment,resolvePaymentAllocations} from '../utils/paymentAllocations';
-import type {PaymentAllocations} from '../utils/paymentAllocations';
-import {buildFinancialSummary,FinancialSummarySource} from '../utils/financialSummary';
+import {resolvePaymentAllocations} from '../utils/paymentAllocations';
 import {ConfiguredDataLists,ConfiguredProcessFields} from './ConfiguredProcessFields';
-import {CATEGORIES,catalogListId,snapshotFieldLabels,allowedCostItems,isConfiguredLoteamento,resolveLoteamentoOption,loteamentoKey} from '../services/formCatalog';
-import { IptuPeriodFields, AdditionalRevenueFields } from './AdministrativeChargeFields';
-import {AdministrativeInstallmentFields} from './AdministrativeInstallmentFields';
-import {QuickSumInput} from './QuickSumInput';
-import type {AdministrativeInstallment} from '../utils/administrativeInstallmentValidation';
-import { optionalIptuPeriod, additionalRevenueTotal } from '../utils/administrativeCharges';
-import type { AdditionalRevenue, AnnualRevenue } from '../types';
+import {CATEGORIES,catalogListId,snapshotFieldLabels,isConfiguredLoteamento,resolveLoteamentoOption,loteamentoKey} from '../services/formCatalog';
 import { NewBadge } from './NewBadge';
 import React, { useState } from 'react';
-import { useSessionDraftState, clearSessionDraftScope, readSessionDraft } from '../hooks/useSessionDraftState';
+import { useSessionDraftState, clearSessionDraftScope } from '../hooks/useSessionDraftState';
 import {
   X,
   Save,
@@ -58,21 +41,11 @@ import {
   ProcessTask,
   Stage,
   User as UserType,
-  PaymentMethod,
   ProcessCategory,
-  DistratoScreenData,
-  SettlementAgreementData,
-  AdministrativeCancellationData,
 } from '../types';
 import {resolveProcessPriority} from '../utils/processPriority';
 import { SLA_MS } from '../utils/sla';
 import {addWorkingMs,calculateWorkingMsBetween} from '../utils/slaWorkSchedule';
-import {
-  calculateDistratoTotals,
-  calculateInstallmentsSchedule,
-  validateInspectionPhotoDate,
-  formatBRL,
-} from '../utils/processCalculations';
 
 interface EditProcessModalProps {
   task: ProcessTask;
@@ -239,7 +212,7 @@ export const EditProcessModal: React.FC<EditProcessModalProps> = ({
           user: currentUser.name,
           previousStageName: oldStage?.name || '',
           newStageName: newStage?.name || '',
-          reason: 'Etapa alterada na edição completa de dados',
+          reason: 'Etapa alterada na edição cadastral',
           previousTimerDurationMs: elapsedMs,
           completedOnTime: !wasOverdue,
           newDeadline: newDeadlineIso,
@@ -269,6 +242,7 @@ export const EditProcessModal: React.FC<EditProcessModalProps> = ({
       customFieldLabels: {...snapshotFieldLabels(),...task.customFieldLabels},
       taskName: savedTaskName,
       category,
+      processType: category,
       clientId: clientId.trim(),
       clientName: clientName.trim(),
       clientDoc: clientDoc.trim(),
@@ -378,7 +352,7 @@ export const EditProcessModal: React.FC<EditProcessModalProps> = ({
             </div>
           )}
 
-          {/* TAB 1: GERAL & CATEGORIA */}
+          {/* Dados gerais e categoria */}
           {(
             <div className="space-y-4">
               <div className="rounded-xl border border-violet-200 bg-violet-50/50 p-3 space-y-2 ">
@@ -524,7 +498,7 @@ export const EditProcessModal: React.FC<EditProcessModalProps> = ({
             </div>
           )}
 
-          {/* TAB 2: DADOS DE REVISÃO OBRIGATÓRIOS */}
+          {/* Dados cadastrais */}
           {(
             <div className="space-y-4">
               <div className="p-3 bg-indigo-50 border border-indigo-200 rounded-xl text-xs text-indigo-900 font-medium">
