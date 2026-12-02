@@ -3,6 +3,7 @@ import React from 'react';
 import {renderToStaticMarkup} from 'react-dom/server';
 import type {AccountProfile,Department,AccessInvitation} from '../src/services/accessPolicy';
 import type {AccessRequest} from '../src/services/accountAccess';
+import {OrganizationAccessOverview,OrganizationActivity} from '../src/components/accounts/OrganizationOverview';
 import {AccountUsersTable} from '../src/components/accounts/AccountUsersTable';
 import {AccountInvitationsSection} from '../src/components/accounts/AccountInvitationsSection';
 import {AccountDepartmentsSection} from '../src/components/accounts/AccountDepartmentsSection';
@@ -51,3 +52,17 @@ const newHtml=renderToStaticMarkup(<InviteUserForm name="" email="" role="Respon
 assert.ok(newHtml.includes('Autorizar e gerar convite'));
 assert.ok(newHtml.includes('E-mail de login'));
 console.log('Componentes de gestão de contas: visualização, convites, solicitações, proteção e confirmação OK.');
+
+const orgUsers=renderToStaticMarkup(<AccountUsersTable users={[member,root]} currentUid={root.id} busy={false} onEdit={noop} onRemove={noop} onResetUsername={noop} jobNames={{[member.id]:'Assistente Administrativo III'}}/>);
+assert.ok(orgUsers.includes('Assistente Administrativo III'));
+assert.ok(orgUsers.includes('Pesquisar usuário'));
+const deptMembers=renderToStaticMarkup(<AccountDepartmentsSection departments={departments} users={[member]} name="" busy={false} onNameChange={noop} onCreate={noop} onToggle={noop}/>);
+assert.ok(deptMembers.includes('1 ativos / 1 usuários'));
+const overview=renderToStaticMarkup(<OrganizationAccessOverview users={[member,root]} onEdit={noop}/>);
+assert.ok(overview.includes('Perfis de acesso'));
+assert.ok(overview.includes('0 / 1'));
+assert.ok(overview.includes('1 / 1'));
+const activity=renderToStaticMarkup(<OrganizationActivity users={[member]} requests={[pending]} invites={[invite]}/>);
+assert.ok(activity.includes('Atividade cadastral'));
+assert.ok(activity.includes('não constitui')||activity.includes('Não constitui'));
+assert.ok(activity.includes('Pessoa de teste'));
