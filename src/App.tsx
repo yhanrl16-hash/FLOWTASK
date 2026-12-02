@@ -76,8 +76,10 @@ import {FlowtaskBrandSettings} from './components/FlowtaskBrandSettings';
 import { resolvePresenceLocation } from './utils/presenceLocation';
 import { OperationsCenter } from './components/OperationsCenter';
 import {FlowIntelligenceView,type FlowIntelligenceSection} from './components/FlowIntelligenceView';
-import {LayoutThemeSettings,loadLayoutColors,LAYOUT_COLORS_KEY} from './components/LayoutThemeSettings';
+import {LayoutThemeSettings,loadLayoutColors,LAYOUT_COLORS_KEY,DEFAULT_LAYOUT_COLORS,validWallpaper} from './components/LayoutThemeSettings';
 import type {LayoutColors} from './components/LayoutThemeSettings';
+import {normalizeDesignTheme,designTheme} from './utils/designStudioThemes';
+import {persistThemePreview,type ThemePreview} from './utils/designStudioPreview';
 import {SeasonalAppearance, useSeasonalAppearance} from './components/SeasonalAppearance';
 import {activeSeason, seasonalWallpaperUrl} from './utils/seasonalThemes';
 import { CalendarView } from './components/CalendarView';
@@ -125,7 +127,11 @@ import { synchronizeSafely,preserveFirestoreWorkflowState } from './services/saf
 import {watchSharedStages,saveSharedStages} from './services/sharedStages';
 
 export function App() {
-  const [layoutColors,setLayoutColors] = useState<LayoutColors>(loadLayoutColors);
+  const [savedLayoutColors,setSavedLayoutColors] = useState<LayoutColors>(loadLayoutColors);
+  const [themePreview,setThemePreview] = useState<ThemePreview|null>(null);
+  const [compareSavedTheme,setCompareSavedTheme] = useState(false);
+  const [themeNotice,setThemeNotice] = useState('');
+  const layoutColors=themePreview&&!compareSavedTheme?themePreview.value:savedLayoutColors;
   const [slaWorkSchedule,setSlaWorkSchedule]=useState<SlaWorkSchedule>({workingDays:[1,2,3,4,5],intervals:[{start:'08:00',end:'12:00'},{start:'13:00',end:'18:00'}]});
   const [slaScheduleReady,setSlaScheduleReady]=useState(false);
   const [flowScheduleRetry,setFlowScheduleRetry]=useState(0);
@@ -133,7 +139,20 @@ export function App() {
   const [slaScheduleError,setSlaScheduleError]=useState('');
   useEffect(()=>watchSlaWorkSchedule(value=>{setSlaWorkSchedule(value);setSlaScheduleReady(true);setSlaScheduleError('');},error=>{setSlaScheduleError(error.message);setSlaScheduleReady(false);}),[flowScheduleRetry]);
   const handleSaveSlaSchedule=async(value:SlaWorkSchedule)=>{await saveSlaWorkSchedule(value,currentUser.id);setSlaWorkSchedule(value);};
-  const updateLayoutColors = (colors: LayoutColors) => {setLayoutColors(colors);try{localStorage.setItem(LAYOUT_COLORS_KEY,JSON.stringify(colors));}catch{/* Mantém o tema nesta sessão. */}};
+  const previewLayoutColors=(colors:LayoutColors,protocol:0|1=0)=>{
+    const safe=normalizeDesignTheme({...colors,wallpaper:validWallpaper(colors.wallpaper)?colors.wallpaper:undefined},DEFAULT_LAYOUT_COLORS);
+    setThemePreview(JSON.stringify(safe)===JSON.stringify(savedLayoutColors)?null:{value:safe,protocol});
+    setCompareSavedTheme(false);setThemeNotice('');
+  };
+  const discardThemePreview=()=>{setThemePreview(null);setCompareSavedTheme(false);setThemeNotice('Prévia descartada. Tema salvo restaurado.');};
+  const applyThemePreview=()=>{
+    if(!themePreview)return;
+    try{
+      const result=persistThemePreview(localStorage,LAYOUT_COLORS_KEY,savedLayoutColors,themePreview);
+      setSavedLayoutColors(themePreview.value);setThemePreview(null);setCompareSavedTheme(false);
+      setThemeNotice(result.historySaved?'Tema salvo neste navegador.':'Tema salvo, mas não foi possível registrar o histórico local.');
+    }catch{setThemeNotice('Não foi possível salvar neste navegador. A prévia continua ativa; tente novamente ou descarte.');}
+  };
   const access=useAccess();
   const [tasks, setTasks] = useState<ProcessTask[]>(() => {
     const saved = localStorage.getItem('gestaofluxo_tasks');
@@ -1816,7 +1835,7 @@ export function App() {
               </div>}
               {effectiveSettingsTab === 'audit' && <div className="rounded-xl border bg-white p-5 space-y-4"><h2 className="text-lg font-semibold">Auditoria de processos</h2><p className="text-sm text-slate-600">Quando ativada, registra movimentações e exclusões em uma coleção separada no Firestore, preservando os registros após excluir processos.</p><label className="flex items-center gap-3"><input type="checkbox" checked={auditEnabled} disabled={currentUser.role!=='Administrador'} onChange={async e=>{try{await setAuditEnabled(e.target.checked);}catch(err){setAuditError(String(err));}}}/><span className="font-semibold">Ativar auditoria compartilhada</span></label>{auditError&&<p className="text-sm text-red-600">{auditError}</p>}</div>}
               {effectiveSettingsTab === 'appearance' && <>
-                <LayoutThemeSettings value={layoutColors} onChange={updateLayoutColors}
+                <LayoutThemeSettings value={savedLayoutColors} preview={themePreview} onPreview={previewLayoutColors} onApply={applyThemePreview} onDiscard={discardThemePreview} compareSaved={compareSavedTheme} onCompare={()=>setCompareSavedTheme(v=>!v)}
                   navigation={<SidebarOrderSettings stages={stages} order={sidebarOrder} onChange={updateSidebarOrder}/>}
                   seasonal={<SeasonalAppearance uid={currentUser.id} isAdmin={currentUser.role === 'Administrador'} active={scheduledSeason} appearance={seasonalAppearance}/>}/>
               </>}
@@ -1934,6 +1953,11 @@ export function App() {
             </div>
           </div>}
           <div className="ft-app-foreground relative z-10">
+          {themePreview&&<section aria-label="Prévia em tempo real" className="ft-theme-preview-banner sticky top-0 z-40 mb-3 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-slate-500 bg-slate-900 p-3 text-white shadow-lg">
+            <div className="min-w-0"><strong className="text-sm">Prévia em tempo real · {designTheme(themePreview.value.themeId)[1]}</strong><p className="text-xs"> {compareSavedTheme?'Exibindo o tema salvo para comparação.':'O próprio FLOWTASK exibe o tema em teste. Navegue normalmente, sem salvar.'}</p></div>
+            <div className="flex flex-wrap gap-2"><button type="button" className="rounded-lg border border-slate-400 px-3 py-2 text-xs font-semibold" onClick={()=>setCompareSavedTheme(v=>!v)}>{compareSavedTheme?'Voltar à prévia':'Comparar com tema salvo'}</button><button type="button" className="rounded-lg border border-slate-400 px-3 py-2 text-xs font-semibold" onClick={discardThemePreview}>Descartar</button><button type="button" className="rounded-lg bg-indigo-700 px-3 py-2 text-xs font-bold text-white" onClick={applyThemePreview}>Aplicar tema</button></div>
+          </section>}
+          {themeNotice&&<div role="status" className="mb-3 flex items-center justify-between gap-2 rounded-lg border border-slate-500 bg-slate-900 p-2 text-xs text-white"><span>{themeNotice}</span><button type="button" aria-label="Fechar aviso de aparência" onClick={()=>setThemeNotice('')}>Fechar</button></div>}
           <NavigationPageHeader view={currentView} dashboardTab={dashboardTab} processTab={processTab} overdueTab={overdueTab} calendarTab={calendarTab}
             simulationTab={resolveSimulationTab(currentView,simulationTab)}
             settingsTab={settingsTab} parameterSection={parameterSection}
