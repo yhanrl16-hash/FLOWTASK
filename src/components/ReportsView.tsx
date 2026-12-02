@@ -142,7 +142,10 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
         {title:'Indicadores financeiros da Dashboard',head:['Rubrica','Valor','Registros válidos'],rows:dashboardMoneyRows(snapshot)},
         {title:'Qualidade dos dados financeiros',head:['Indicador','Ocorrências'],rows:[['Sem fonte confirmada',String(snapshot.finance.unverified)],['Pagamentos inválidos ou duplicados',String(snapshot.finance.invalidPayments)]]},
         {title:'Volume por etapa',head:['Etapa','Processos'],rows:snapshot.stageStats.filter(row=>row.count>0).map(row=>[row.stage.name,String(row.count)])},
+        {title:'Novos processos - últimos 7 dias',head:['Data','Processos'],rows:openingBuckets(tasks,now,'week').map(row=>[row.label,String(row.value)])},
         {title:'Novos processos - últimos 30 dias',head:['Data','Processos'],rows:openingBuckets(tasks,now,'month').map(row=>[row.label,String(row.value)])},
+        {title:'Novos processos - últimos 12 meses',head:['Mês','Processos'],rows:openingBuckets(tasks,now,'year').map(row=>[row.label,String(row.value)])},
+        {title:'Prioridades operacionais ativas',head:['Prioridade','Processos'],rows:Object.entries(snapshot.priorityCounts).filter(([,count])=>count>0).map(([priority,count])=>[priority.toUpperCase(),String(count)])},
       ];
       for(const section of dashboardSections){
         if(currentY>240){doc.addPage();currentY=20;}
@@ -190,11 +193,23 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
           ['Cumprimento de SLA',controlMetrics.slaCompliancePercent===null?'Sem registros':controlMetrics.slaCompliancePercent.toLocaleString('pt-BR',{maximumFractionDigits:1})+'%',controlMetrics.withinSla+'/'+controlMetrics.measuredSla+' passagens aferidas'],
           ['Processos com retrabalho',String(controlMetrics.reworkCount),'Etapas repetidas registradas nos timers'],
           ['Processos em andamento',String(controlMetrics.pending),'Não encerrados'],
+          ['Total no período',String(controlMetrics.total),'Abertura no intervalo selecionado'],
+          ['Concluídos / encerrados',String(controlMetrics.closed),'Etapa encerrada ou arquivamento registrado'],
         ],
         theme:'grid',headStyles:{fillColor:[30,64,175],textColor:255},bodyStyles:{fontSize:8},
         margin:{left:14,right:14},
       });
       currentY=(doc as any).lastAutoTable.finalY+10;
+      for(const section of [
+       {title:'Etapas no período selecionado',head:['Etapa','Volume atual','Passagens','Tempo médio','Mediana'],rows:controlMetrics.stageRows.map(row=>[row.name,String(row.current),String(row.passages),formatReportElapsed(row.averageMs),formatReportElapsed(row.medianMs)])},
+       {title:'Prioridades anteriores à aprovação - período selecionado',head:['Prioridade','Processos'],rows:controlMetrics.priorityRows.map(([priority,count])=>[priority.toUpperCase(),String(count)])},
+       {title:'Processos pendentes mais antigos - período selecionado',head:['Processo','Etapa','Responsável','Tempo na etapa','SLA'],rows:controlMetrics.oldestPending.map(row=>[row.processNumber,row.stage,row.assignee,formatReportElapsed(row.durationMs),row.status])},
+      ]){
+       if(currentY>240){doc.addPage();currentY=20;}
+       doc.setFontSize(10);doc.setFont('helvetica','bold');doc.setTextColor(30,41,59);doc.text(section.title,14,currentY);
+       autoTable(doc,{startY:currentY+4,head:[section.head],body:section.rows.length?section.rows:[['Sem registros']],theme:'grid',headStyles:{fillColor:[30,58,110],textColor:255},styles:{fontSize:8},margin:{left:14,right:14,bottom:18}});
+       currentY=(doc as any).lastAutoTable.finalY+9;
+      }
       if(currentY>230){doc.addPage();currentY=20;}
 
       // Section: Processos Críticos / Vencidos
@@ -418,7 +433,7 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
         `"${t.department}"`,
         `"${resolveProcessPriority(t,stages,now).level}"`,
         `"${formatDateTime(t.openedAt)}"`,
-        `"${formatDateTime(t.currentStageDeadlineAt)}"`,
+        `"${sla.bucket==='sem_sla'?'Não aplicável':formatDateTime(t.currentStageDeadlineAt)}"`,
         `"${sla.label}"`,
         delayHours,
         `"${(t.clientBlocks || []).join(' | ').replace(/"/g, '""')}"`,
