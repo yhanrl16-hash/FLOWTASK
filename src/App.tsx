@@ -1775,7 +1775,7 @@ export function App() {
                   ['appearance', 'Aparência e cores'],
                   ['preferences', 'Preferências administrativas'],
                   ['report_templates', 'Modelos de relatórios'],
-                  ['accounts', 'Usuários e departamentos'],
+                  ['accounts', 'Identity Manager'],
                   ['rules', 'Regras e cálculos'],
                   ['stages', 'Etapas dos processos'],
                   ['audit', 'Auditoria'],

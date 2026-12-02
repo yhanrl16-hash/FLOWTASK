@@ -1,4 +1,4 @@
-import {getFirestore,doc,runTransaction,collection,onSnapshot,query,where,setDoc,updateDoc} from 'firebase/firestore';
+import {getFirestore,doc,runTransaction,collection,onSnapshot,query,where,setDoc,updateDoc,serverTimestamp} from 'firebase/firestore';
 import {signInWithEmailAndPassword,createUserWithEmailAndPassword,sendEmailVerification,sendPasswordResetEmail,signOut,EmailAuthProvider,reauthenticateWithCredential,updatePassword} from 'firebase/auth';
 import {auth,signInGoogleAccount} from './googleAuth';
 import {getFunctions,httpsCallable} from 'firebase/functions';
@@ -87,16 +87,41 @@ export async function authorizeAccount(data:Omit<AccessInvitation,'claimedUid'|'
  validateAccount(data,departments);const email=normalizeEmail(data.email);
  await runTransaction(accessDb,async tx=>{const ref=doc(accessDb,'flowtaskInvitations',email);const existing=await tx.get(ref);if(existing.exists())throw Error('Este e-mail já foi cadastrado. Edite o cadastro existente.');tx.set(ref,{...data,departmentId:departments.find(d=>d.name===data.department&&d.active)!.id,name:data.name.trim(),jobTitle:(data.jobTitle||'').trim(),email,claimedUid:null,updatedAt:new Date().toISOString()});});
 }
-export async function updateAccount(profile:AccountProfile,changes:Partial<Pick<AccountProfile,'name'|'role'|'department'|'jobTitle'|'active'|'canEditProcesses'|'processPermissions'>>,departments:Department[]){
- const next={...profile,...changes};validateAccount(next,departments);
+export type IdentityChangeMetadata={reason:string;protocol:'0'|'1';expectedUpdatedAt:string};
+function validateIdentityChange(metadata:IdentityChangeMetadata){if(!metadata.reason.trim()||metadata.reason.trim().length>500)throw Error('Informe uma justificativa de até 500 caracteres.');}
+export async function updateAccount(profile:AccountProfile,changes:Partial<Pick<AccountProfile,'name'|'role'|'department'|'jobTitle'|'active'|'canEditProcesses'|'processPermissions'>>,departments:Department[],metadata?:IdentityChangeMetadata){
+ if(metadata)validateIdentityChange(metadata);
+ const actor=auth.currentUser;if(!actor)throw Error('Sessão inválida.');
  if(changes.jobTitle!==undefined)changes={...changes,jobTitle:changes.jobTitle.trim()};
-const departmentId=departments.find(d=>d.name===next.department&&d.active)!.id;
- await runTransaction(accessDb,async tx=>{const inviteRef=doc(accessDb,'flowtaskInvitations',profile.email);const invite=await tx.get(inviteRef);tx.update(doc(accessDb,'flowtaskAccounts',profile.id),{...changes,departmentId,updatedAt:new Date().toISOString()});if(invite.exists())tx.update(inviteRef,{name:next.name,role:next.role,canEditProcesses:next.canEditProcesses===true,processPermissions:next.processPermissions||[],department:next.department,jobTitle:(next.jobTitle||'').trim(),departmentId,active:next.active,updatedAt:new Date().toISOString()});});
+ await runTransaction(accessDb,async tx=>{
+  const accountRef=doc(accessDb,'flowtaskAccounts',profile.id);
+  const inviteRef=doc(accessDb,'flowtaskInvitations',profile.email);
+  const account=await tx.get(accountRef);const invite=await tx.get(inviteRef);
+  if(!account.exists())throw Error('Conta não encontrada.');
+  const before=account.data() as AccountProfile;
+  if(metadata&&before.updatedAt!==metadata.expectedUpdatedAt)throw Error('Cadastro alterado por outra pessoa. Reabra a edição.');
+  const next={...before,...changes};validateAccount(next,departments);
+  const departmentId=departments.find(d=>d.name===next.department&&d.active)!.id;
+  if(actor.uid===profile.id&&(!next.active||next.role!=='Administrador'))throw Error('Não é permitido remover seu próprio acesso administrativo.');
+  const patch={...changes,departmentId,updatedAt:new Date().toISOString()};
+  tx.update(accountRef,patch);
+  if(invite.exists())tx.update(inviteRef,{name:next.name,role:next.role,canEditProcesses:next.canEditProcesses===true,processPermissions:next.processPermissions||[],department:next.department,jobTitle:(next.jobTitle||'').trim(),departmentId,active:next.active,updatedAt:patch.updatedAt});
+  if(metadata)tx.set(doc(collection(accessDb,'flowtaskIdentityAccessEvents')),{uid:profile.id,actor:actor.uid,reason:metadata.reason.trim(),protocol:metadata.protocol,before,after:{...before,...patch},at:serverTimestamp()});
+ });
 }
 /** O cargo do administrador inicial é editável sem tocar no acesso protegido. */
-export async function updateAccountJobTitle(profile:AccountProfile,jobTitle:string){
+export async function updateAccountJobTitle(profile:AccountProfile,jobTitle:string,metadata?:IdentityChangeMetadata){
  if(typeof jobTitle!=='string'||jobTitle.trim().length>120)throw Error('Informe um cargo com até 120 caracteres.');
- await updateDoc(doc(accessDb,'flowtaskAccounts',profile.id),{jobTitle:jobTitle.trim(),updatedAt:new Date().toISOString()});
+ if(!metadata){await updateDoc(doc(accessDb,'flowtaskAccounts',profile.id),{jobTitle:jobTitle.trim(),updatedAt:new Date().toISOString()});return;}
+ validateIdentityChange(metadata);const actor=auth.currentUser;if(!actor)throw Error('Sessão inválida.');
+ await runTransaction(accessDb,async tx=>{
+  const ref=doc(accessDb,'flowtaskAccounts',profile.id);const snapshot=await tx.get(ref);
+  if(!snapshot.exists())throw Error('Conta não encontrada.');
+  const before=snapshot.data() as AccountProfile;
+  if(before.updatedAt!==metadata.expectedUpdatedAt)throw Error('Cadastro alterado. Reabra a edição.');
+  const patch={jobTitle:jobTitle.trim(),updatedAt:new Date().toISOString()};
+  tx.update(ref,patch);tx.set(doc(collection(accessDb,'flowtaskIdentityAccessEvents')),{uid:profile.id,actor:actor.uid,reason:metadata.reason.trim(),protocol:metadata.protocol,before,after:{...before,...patch},at:serverTimestamp()});
+ });
 }
 export const setInvitationActive=(email:string,active:boolean)=>updateDoc(doc(accessDb,'flowtaskInvitations',email),{active,updatedAt:new Date().toISOString()});
 export async function addDepartment(name:string){if(!name.trim())throw Error('Informe o departamento.');const id=crypto.randomUUID();await setDoc(doc(accessDb,'flowtaskDepartments',id),{id,name:name.trim(),active:true});}
