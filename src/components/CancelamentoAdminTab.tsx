@@ -533,6 +533,7 @@ export const CancelamentoAdminTab: React.FC<CancelamentoAdminTabProps> = ({
 
   // Validação dinâmica da data da foto (Hoje - Data da Foto >= 30 dias -> VENCIDA)
   const validation = validateInspectionPhotoDate(photoDate, now);
+  const validInspectionDate=Boolean(photoDate&&/^\d{4}-\d{2}-\d{2}$/.test(photoDate)&&Number.isFinite(Date.parse(photoDate))&&new Date(photoDate).toISOString().slice(0,10)===photoDate&&Date.parse(photoDate)<=now.getTime());
 
   // A foto é conferida manualmente no sistema de origem, sem depender de upload.
   const isDocumentConforme = (doc:AdminConferenceDocumentItem) =>
@@ -883,7 +884,7 @@ export const CancelamentoAdminTab: React.FC<CancelamentoAdminTabProps> = ({
           >
             <Camera className="w-4 h-4" />
             <span>Vistoria</span>
-            {inspectionDeadlineApplies(task,stages)?(validation.isExpired ? (
+            {inspectionDeadlineApplies(task,stages)?(!validInspectionDate ? (<span role="status" className="text-xs font-semibold text-amber-600">Data da vistoria ausente ou inválida — conferir</span>) : validation.isExpired ? (
               <span className="text-[10px] px-1.5 py-0.5 rounded-full font-bold bg-rose-500 text-white">
                 Vencida ({validation.daysSincePhoto}d)
               </span>
@@ -891,7 +892,7 @@ export const CancelamentoAdminTab: React.FC<CancelamentoAdminTabProps> = ({
               <span className="text-[10px] px-1.5 py-0.5 rounded-full font-bold bg-emerald-100 text-emerald-800">
                 OK (30d)
               </span>
-            )):(<span className="text-xs text-slate-600">Sem contagem de prazo — processo concluído</span>)}
+            )):(<span className="text-xs text-slate-600">Vistoria não exigida nesta etapa</span>)}
           </button>}
 
           <button
@@ -1596,9 +1597,9 @@ export const CancelamentoAdminTab: React.FC<CancelamentoAdminTabProps> = ({
       {/* ======================================================== */}
       {mode==='admin'&&task.category!=='Distrato Bilateral'&&(activeSubTab === 'vistoria_cartorio' || activeSubTab === 'todos') && (
         <div className="space-y-6">
-          {task.category !== 'Distrato Bilateral' && (<>
+          <>
           {/* ALERTA CRÍTICO: VALIDAÇÃO DA DATA DE VISTORIA */}
-          {inspectionDeadlineApplies(task,stages)?(validation.isExpired ? (
+          {inspectionDeadlineApplies(task,stages)?(!validInspectionDate ? (<span role="status" className="text-xs font-semibold text-amber-600">Data da vistoria ausente ou inválida — conferir</span>) : validation.isExpired ? (
             <div className="ft-vistoria-alert ft-vistoria-alert--expired p-4 rounded-xl border-2 border-red-500 bg-red-50 text-red-900 shadow-sm animate-pulse-once">
               <div className="flex items-start gap-3">
                 <div className="w-10 h-10 rounded-full bg-red-600 text-white flex items-center justify-center shrink-0 shadow-md">
@@ -1730,7 +1731,7 @@ export const CancelamentoAdminTab: React.FC<CancelamentoAdminTabProps> = ({
             </div>
           </div>
 
-          </>)}
+          </>
 
         </div>
       )}

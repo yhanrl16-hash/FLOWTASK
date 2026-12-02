@@ -195,7 +195,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
       } else if (isOperationallyActive(t,stages)) {
         // Após a aprovação o processo continua em andamento, porém sem SLA.
         emAndamentoCount++;
-        pendentesCount += pendingsWithSavedReview(t).filter((p) => p.status === 'pendente' || p.status === 'em_andamento').length;
+        pendentesCount += pendingsWithSavedReview(t,stages).filter((p) => p.status === 'pendente' || p.status === 'em_andamento').length;
         if (slaActive && sla.isOverdue) vencidasCount++;
       }
     });

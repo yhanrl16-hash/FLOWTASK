@@ -1,3 +1,4 @@
+import {effectiveInspectionPendings} from '../utils/reviewPendings';
 import {calculateProcessSLA} from '../utils/sla';
 import React,{useLayoutEffect,useRef,useState} from 'react';
 import {MessageSquare,Send,X} from 'lucide-react';
@@ -123,7 +124,7 @@ export function ProcessAssistant({userName,userId,tasks,stages,ready,canApprove,
    let selected=tasks.filter(task=>selectedIds.has(task.id));
    if(plan.context&&!selected.length)selected=tasks.filter(task=>lastResults.some(t=>t.id===task.id));
    const buckets=getApprovalNavigationBuckets(tasks,stages,new Date());
-   const activePendings=(t:ProcessTask)=>(t.pendings||[]).filter(p=>p.status==='pendente'||p.status==='em_andamento');
+   const activePendings=(t:ProcessTask)=>effectiveInspectionPendings(t,t.pendings||[],stages).filter(p=>p.status==='pendente'||p.status==='em_andamento');
    const stageName=(t:ProcessTask)=>stages.find(stage=>stage.id===t.currentStageId)?.name||'Etapa não informada';
    const now=new Date();
    const lists:Record<string,ProcessTask[]>={all:tasks,pending:buckets.pending,sent:buckets.sent,approved:buckets.approved,archive:getUnifiedArchiveProcesses(tasks,stages),pendings:tasks.filter(t=>activePendings(t).length),overdue:tasks.filter(t=>calculateProcessSLA(t,stages,now).isOverdue),slow:[...tasks].sort((a,b)=>calculateProcessSLA(b,stages,now).elapsedMs-calculateProcessSLA(a,stages,now).elapsedMs),today:tasks.filter(t=>(t.history||[]).some(h=>new Date(h.timestamp).toDateString()===now.toDateString()))};

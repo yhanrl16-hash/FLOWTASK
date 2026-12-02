@@ -1,5 +1,6 @@
+import {inspectionDeadlineApplies} from './processCompletion';
 import {bilateralReviewRuleApplies} from './bilateralReviewChecklist';
-import type {AdminClientBlockItem,AdminConferenceData,PendingItem,ProcessTask} from '../types';
+import type {AdminClientBlockItem,AdminConferenceData,PendingItem,ProcessTask,Stage} from '../types';
 import {ARAGUAINA_NOTICE_RULE_ID,isAraguainaReviewProcess,RETIRED_OPEN_INSTALLMENTS_RULE_ID} from './reviewDocumentChecks';
 import {synchronizeFolderPathPending} from './processFolderPathPending';
 import {IMPROVEMENT_APPRAISAL_DOCUMENT_ID,IMPROVEMENT_AUTHORIZATION_DOCUMENT_ID,INSPECTION_PHOTO_REQUIREMENT_ID,RETIRED_DISTRATO_CHECKLIST_ID,reviewDocumentApplies,visibleConferenceDocuments,ADMIN_AR_DOCUMENT_ID,ADMIN_COST_FORM_DOCUMENT_ID} from './reviewInspectionEvidence';
@@ -196,10 +197,24 @@ export function preserveSavedReviewPendingStateOnStageChange(task:ProcessTask):P
 /** Exibe os registros salvos e a exigência automática de caminho para processos
  * legados ainda não editados. Não antecipa pendências de Revisão não salva.
  * A ausência do caminho é conferida nos dados atuais do processo. */
-export function pendingsWithSavedReview(task:ProcessTask):PendingItem[]{
+export function isInspectionPending(task:ProcessTask,item:PendingItem):boolean{
+ const ids=['doc-14','doc-admin-inspection','doc-admin-inspection-sign'];
+ if(ids.some(id=>item.id===pendingId('doc',id))||item.id===pendingId('rule','conf-3'))return true;
+ const rules=task.adminCancellationData?.conferenceData?.rules||[];
+ if(rules.some(rule=>rule.ruleCategory==='vistoria'&&item.id===pendingId('rule',rule.id)))return true;
+ const description=(item.description||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase();
+ // Financial obligations such as payment of inspection fees are NOT exempt.
+ return /\b(vistoria|vistoria fotografica)\b/.test(description)&&! /\b(custas?|pagamentos?|taxas?|restituicao|reembolso|abatimento|cobranca)\b/.test(description);
+}
+/** Projection only: do not rewrite historical confirmations or fabricate completion. */
+export function effectiveInspectionPendings(task:ProcessTask,items:readonly PendingItem[],stages:Stage[]=[]):PendingItem[]{
+ if(inspectionDeadlineApplies(task,stages))return [...items];
+ return items.map(item=>(item.status==='pendente'||item.status==='em_andamento')&&isInspectionPending(task,item)?{...item,status:'cancelada' as const}:item);
+}
+export function pendingsWithSavedReview(task:ProcessTask,stages?:Stage[]):PendingItem[]{
  // O checklist legado deixou de ser requisito: ocultá-lo da lista ativa antes
  // mesmo de ocorrer um novo salvamento, preservando o registro no Firestore.
- return (synchronizeFolderPathPending(preserveSavedReviewPendingStateOnStageChange(task)).pendings||[]).map(item=>
+ const items=(synchronizeFolderPathPending(preserveSavedReviewPendingStateOnStageChange(task)).pendings||[]).map(item=>
   (item.id==='review-pending:doc:'+RETIRED_DISTRATO_CHECKLIST_ID||item.id===pendingId('rule',RETIRED_OPEN_INSTALLMENTS_RULE_ID)||
    [ADMIN_AR_DOCUMENT_ID,ADMIN_COST_FORM_DOCUMENT_ID].some(id=>item.id===pendingId('doc',id)&&!reviewDocumentApplies(task,id))||
    (item.id===pendingId('doc',IMPROVEMENT_AUTHORIZATION_DOCUMENT_ID)&&!reviewDocumentApplies(task,IMPROVEMENT_AUTHORIZATION_DOCUMENT_ID))||
@@ -207,6 +222,7 @@ export function pendingsWithSavedReview(task:ProcessTask):PendingItem[]{
    (item.id===pendingId('rule',ARAGUAINA_NOTICE_RULE_ID)&&!isAraguainaReviewProcess(task)))&&
   (item.status==='pendente'||item.status==='em_andamento')
    ?{...item,status:'cancelada' as const}:item);
+ return stages?effectiveInspectionPendings(task,items,stages):items;
 }
 
 /** Uma confirmação ou dispensa explícita prevalece sobre um marcador antigo de reabertura.

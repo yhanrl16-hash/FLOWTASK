@@ -14,7 +14,7 @@ import {isTaskClosed} from './sla';
 type PriorityProcess=Pick<ProcessTask,'category'|'currentStageId'> & Partial<Pick<
  ProcessTask,
  'adminCancellationData'|'agreementData'|'paymentDate'|'payment'|
- 'priorityOverride'|'isArchived'|'completionRegistration'|'approvals'
+ 'priorityOverride'|'isArchived'|'completionRegistration'|'approvals'|'approvalEffectiveRegistration'
 >>;
 
 export type ProcessPriorityResult={
