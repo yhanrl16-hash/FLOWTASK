@@ -6,6 +6,7 @@ import autoTable from 'jspdf-autotable';
 import type {ProcessTask,Stage} from '../types';
 import {drawReportHeader} from './reportBranding';
 import {downloadPdf} from './exportDownload';
+import {currentRemittanceDay} from './processRemittance';
 
 export type ArchiveReportScope = 'filtered'|'selected';
 export type ArchiveReportSigner={name:string;jobTitle?:string};
@@ -33,7 +34,7 @@ const localDate=(source?:string):string=>{
  * Lista apenas os dados presentes nos processos recebidos da aba Arquivo.
  * Não confundir encaminhamento ao Arquivo com arquivamento efetivamente concluído.
  */
-export function archiveReportRows(tasks:ProcessTask[],stages:Stage[]):ArchiveReportRow[]{
+export function archiveReportRows(tasks:ProcessTask[],stages:Stage[],issuedAt?:Date):ArchiveReportRow[]{
  const stageById=new Map(stages.map(stage=>[stage.id,stage.name]));
  return getUnifiedArchiveProcesses(tasks,stages).map((task,index)=>{
   const archiveRemittance=activeArchiveRemittance(task);
@@ -48,7 +49,7 @@ export function archiveReportRows(tasks:ProcessTask[],stages:Stage[]):ArchiveRep
    stage:stageById.get(task.currentStageId)||'',
    archiveStatus:task.isArchived&&task.archiveDestination!=='Depto Financeiro'?'Arquivado':'Encaminhado ao Arquivo',
    taskId:task.processNumber||task.id,
-   archiveDate:localDate(task.isArchived&&task.archiveDestination!=='Depto Financeiro'?(task.archiveEffectiveDate||task.archivedAt||archiveRemittance?.effectiveSentDate||archiveRemittance?.sentAt):(archiveRemittance?.effectiveSentDate||archiveRemittance?.sentAt||transition?.archiveEffectiveDate||transition?.timestamp)),
+   archiveDate:issuedAt?localDate(currentRemittanceDay(issuedAt)):localDate(task.isArchived&&task.archiveDestination!=='Depto Financeiro'?(task.archiveEffectiveDate||task.archivedAt||archiveRemittance?.effectiveSentDate||archiveRemittance?.sentAt):(archiveRemittance?.effectiveSentDate||archiveRemittance?.sentAt||transition?.archiveEffectiveDate||transition?.timestamp)),
    documentMedium:processArchiveMediumLabel(task),
   };
  });
@@ -60,7 +61,7 @@ export function createArchiveReportPdf(
 ):jsPDF{
  tasks=getUnifiedArchiveProcesses(tasks,stages);
  if(tasks.length===0)throw Error('Não há processos para incluir no relatório do Arquivo.');
- const rows=archiveReportRows(tasks,stages);
+ const rows=archiveReportRows(tasks,stages,issuedAt);
  const archived=rows.filter(row=>row.archiveStatus==='Arquivado').length;
  const inArchive=tasks.length-archived;
  const doc=new jsPDF({orientation:'portrait',unit:'mm',format:'a4'});
@@ -145,6 +146,6 @@ export function createArchiveReportPdf(
 export function exportArchiveReportPdf(tasks:ProcessTask[],stages:Stage[],scope:ArchiveReportScope='filtered',signer?:ArchiveReportSigner){
  const issuedAt=new Date();
  const doc=createArchiveReportPdf(tasks,stages,scope,issuedAt,signer);
- const suffix=issuedAt.toISOString().slice(0,10);
+ const suffix=currentRemittanceDay(issuedAt);
  downloadPdf(doc,'Relatorio_Arquivo_'+(scope==='selected'?'Selecionados_':'')+suffix+'.pdf');
 }

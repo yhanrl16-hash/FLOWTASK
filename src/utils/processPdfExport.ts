@@ -2,7 +2,7 @@ import {documentMediumInventory,processArchiveMediumLabel} from './documentMediu
 import {totalRetentionPercent} from './retentionBreakdown';
 import {inspectionDeadlineApplies} from './processCompletion';
 import {finalCommentText} from './finalCommentText';
-import {getRemittanceTasks} from './processRemittance';
+import {getRemittanceTasks,currentRemittanceDay} from './processRemittance';
 import {isOutsideClientResponsibility} from './revenueResponsibility';
 import {withAdministrativeDefaultingDate} from './officialProcessComment';
 import {formatCpfCnpj} from './cpfCnpj';
@@ -565,7 +565,7 @@ export function exportProcessFullPDF(task: ProcessTask, stages: Stage[] = []) {
  * Gera e baixa a Guia Oficial de Remessa e Arquivamento
  * para envio tanto para o Arquivo Geral quanto para o Depto Financeiro.
  */
-export function exportArchiveRemittancePDF(tasks: ProcessTask[], singleProcessNumber?: string, options?:{explicitSelection?:boolean;batchId?:string}) {
+export function exportArchiveRemittancePDF(tasks: ProcessTask[], singleProcessNumber?: string, options?:{explicitSelection?:boolean;batchId?:string;issuedAt?:Date}) {
   const doc = new jsPDF({
     orientation: 'portrait',
     unit: 'mm',
@@ -574,7 +574,9 @@ export function exportArchiveRemittancePDF(tasks: ProcessTask[], singleProcessNu
 
   const pageWidth = doc.internal.pageSize.getWidth();
   const pageHeight = doc.internal.pageSize.getHeight();
-  const emitedAt = new Date().toLocaleString('pt-BR');
+  const issuedAt=options?.issuedAt||new Date();
+  const emitedAt=issuedAt.toLocaleString('pt-BR',{timeZone:'America/Araguaina'});
+  const effectiveDay=currentRemittanceDay(issuedAt).split('-').reverse().join('/');
 
   // Filtrar se for um processo específico ou todos os arquivados
   const targetTasks = getRemittanceTasks(tasks,singleProcessNumber,options?.explicitSelection);
@@ -582,7 +584,7 @@ export function exportArchiveRemittancePDF(tasks: ProcessTask[], singleProcessNu
   // Cabeçalho Oficial de Remessa
   let currentY = drawReportHeader(doc, 'GUIA DE REMESSA DE PROCESSOS', [
     `Destinação: ${[...new Set(targetTasks.map(t=>(options?.batchId?t.remittances?.find(row=>row.batchId===options.batchId):t.remittances?.[0])?.destination||t.archiveDestination||'Arquivo & Financeiro'))].join(' / ')} | Emissão: ${emitedAt}`,
-    `Total de processos na remessa: ${targetTasks.length}`,
+    `Data efetiva de arquivo/remessa: ${effectiveDay} | Total de processos na remessa: ${targetTasks.length}`,
   ],false,false);
 
   doc.setTextColor(15, 23, 42);
@@ -684,9 +686,9 @@ export function exportArchiveRemittancePDF(tasks: ProcessTask[], singleProcessNu
   currentY += 6;
   doc.setFontSize(6.5);
   doc.setTextColor(148, 163, 184);
-  doc.text('Data: ____/____/2026   Carimbo / Matrícula', 14 + colWidth / 2, currentY, { align: 'center' });
-  doc.text('Data: ____/____/2026   Carimbo / Matrícula', 22 + colWidth * 1.5, currentY, { align: 'center' });
-  doc.text('Data: ____/____/2026   Carimbo / Matrícula', 30 + colWidth * 2.5, currentY, { align: 'center' });
+  doc.text('Data: '+emitedAt+'   Carimbo / Matrícula', 14 + colWidth / 2, currentY, { align: 'center' });
+  doc.text('Data: '+emitedAt+'   Carimbo / Matrícula', 22 + colWidth * 1.5, currentY, { align: 'center' });
+  doc.text('Data: '+emitedAt+'   Carimbo / Matrícula', 30 + colWidth * 2.5, currentY, { align: 'center' });
 
   // Rodapé
   const totalPages = doc.getNumberOfPages();
@@ -702,6 +704,6 @@ export function exportArchiveRemittancePDF(tasks: ProcessTask[], singleProcessNu
     );
   }
 
-  downloadPdf(doc, `Guia_Remessa_Arquivo_Financeiro_${new Date().toISOString().slice(0, 10)}.pdf`);
+  downloadPdf(doc, `Guia_Remessa_Arquivo_Financeiro_${currentRemittanceDay(issuedAt)}.pdf`);
 }
 

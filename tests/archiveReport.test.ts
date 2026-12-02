@@ -38,6 +38,9 @@ assert.equal(archiveReportRows([{...archived,archiveEffectiveDate:'2026-11-02'}]
 const transitioned={...routed,remittances:[],currentStageId:'stage-archive',currentStageStartedAt:'2026-11-06T10:00:00Z',history:[{id:'h',timestamp:'2026-11-06T10:00:00Z',user:'Operador',previousStageName:'Processo Aprovado',newStageName:'Arquivo',archiveEffectiveDate:'2026-11-01'}]};
 assert.equal(archiveReportRows([transitioned],stages)[0].archiveDate,'01/11/2026');
 assert.deepEqual(rows.map(r=>r.number),[1,2]);
+const issued=new Date('2026-11-10T01:30:00Z');
+assert.deepEqual(archiveReportRows([archived,routed],stages,issued).map(r=>r.archiveDate),['09/11/2026','09/11/2026']);
+assert.equal(archiveReportRows([archived],stages)[0].archiveDate,'05/11/2026','A emissão não modifica a data histórica');
 assert.ok(!JSON.stringify(rows).includes(archived.clientDoc),'CPF não faz parte do relatório gerencial do Arquivo');
 
 const doc=createArchiveReportPdf([archived,routed],stages,'filtered',new Date('2026-11-06T12:00:00.000Z'),{name:'YHAN R. LOPES',jobTitle:'ASSISTENTE ADMINISTRATIVO III'});
