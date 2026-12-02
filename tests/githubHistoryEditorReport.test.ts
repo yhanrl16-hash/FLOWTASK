@@ -79,3 +79,15 @@ assert.match(view,/Baixar logs estruturados \(JSON\)/);
 assert.match(view,/scope:'filtered'/);
 assert.match(view,/if\(error\|\|!history\)/,'Sem Firestore não gerar relatório falso');
 console.log('Histórico técnico: resumo real, filtros, logs Git, exportação, cobertura, limites de CI e privacidade OK.');
+
+
+const protocolSample:TechnicalHistoryCatalog={...sample,pullRequests:[
+ {...sample.pullRequests[0],editorProtocol:{id:'FT-20261202-TESTE',request:'Ajustar a interface',scope:'Layout',expected:'Exibir campo',changes:[{action:'alterado',before:'Oculto',after:'Visível',reason:'Pedido inicial',previousPr:null},{action:'desfeito',before:'Visível',after:'Oculto',reason:'Reversão solicitada',previousPr:11}],validation:'nao_executada',notes:''}},
+ sample.pullRequests[1]
+]};
+const protocolSelection={pullRequests:protocolSample.pullRequests,commits:[],scope:'all' as const};
+const protocolReport=buildTechnicalHistoryEditorReport(protocolSample,protocolSelection);
+assert.match(protocolReport,/FT-20261202-TESTE/);
+assert.match(protocolReport,/DESFEITO \| Antes: Visível \| Depois: Oculto/);
+assert.match(protocolReport,/SEM REGISTRO VÁLIDO DOS PROTOCOLOS 0 E 1/);
+assert.equal(JSON.parse(buildTechnicalHistoryStructuredLogs(protocolSample,protocolSelection)).pullRequests[0].editorProtocol.changes.length,2);
