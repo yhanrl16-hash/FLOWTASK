@@ -672,7 +672,7 @@ export const ProcessDetailModal: React.FC<ProcessDetailModalProps> = ({
     if(pendingId.startsWith(PAYMENT_SCHEDULING_PENDING_PREFIX)){setActiveTab('pagamento');return;}
     if(pendingId.startsWith(FINANCIAL_PENDING_PREFIX)){
       const requirement=unilateralFinancialRequirements(reviewTask).find(r=>r.id===pendingId);
-      if(!requirement||status!=='concluida'||!requirement.review){setActiveTab('pagamento');return;}
+      if(!requirement||status!=='concluida'||!requirement.review){setActiveTab(requirement?.blockingReview?'admin':'pagamento');return;}
       const evidence=window.prompt('Registre a situação dos débitos, destinação do saldo disponível e referência da evidência ou comprovante. Não declare quitação sem comprovação.');
       if(!evidence?.trim())return;
       confirmationNote='Conferência financeira '+requirement.fingerprint+' | '+evidence.trim();
