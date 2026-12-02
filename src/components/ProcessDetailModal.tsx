@@ -2571,13 +2571,7 @@ export const ProcessDetailModal: React.FC<ProcessDetailModalProps> = ({
                     )}
                   </div>
                 </div>
-              ) : (
-                <div className="bg-white p-8 rounded-xl border border-slate-200 text-center">
-                  <p className="text-sm font-semibold text-slate-700">
-                    Este processo não possui registro financeiro de pagamento.
-                  </p>
-                </div>
-              )}
+              ) : null}
             </div>
           )}
 
