@@ -1,7 +1,7 @@
 import type {ProcessTask,PendingItem,Stage,ProcessPaymentEntry,AdministrativeCancellationData,DistratoScreenData} from '../types';
 import {getAdministrativeRefund} from './refundDeductions';
 import {administrativeChargeSummary,administrativeCostItems} from './administrativeCharges';
-import {validPaymentDay} from './paymentEntries';
+import {validPaymentDay,validPaymentReference,hasRegisteredPaymentData} from './paymentEntries';
 import {processPaymentSources} from './processPaymentSources';
 import {resolvePaymentAllocations} from './paymentAllocations';
 import {allowedCostItems} from '../services/formCatalog';
@@ -11,8 +11,6 @@ type Kind='iptu'|'costs'|'refund'|'review';
 export type FinancialRequirement={id:string;label:string;blockingReview?:boolean;required:number;paid:number;registered:number;remaining:number;review:boolean;fingerprint:string;done:boolean;detail:string};
 const cents=(n:unknown)=>typeof n==='number'&&Number.isFinite(n)?Math.max(0,Math.round(n*100)):0;
 const norm=(v:string)=>(v||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').trim().toLowerCase();
-const validReference=(v:string|undefined)=>Boolean(v?.trim()&&!/^(?:-|0+|n\/?a|não informado|nao informado|pendente|a definir)$/i.test(v.trim()));
-const registeredEntry=(p:ProcessPaymentEntry)=>Number.isSafeInteger(p.amountCents)&&p.amountCents>0&&validReference(p.processNumber)&&(validPaymentDay(p.plannedDate)||(p.status==='pago'&&validPaymentDay(p.paidDate)));
 const paidEntry=(p:ProcessPaymentEntry)=>p.status==='pago'&&Number.isSafeInteger(p.amountCents)&&p.amountCents>0&&validPaymentDay(p.paidDate)&&Boolean(p.proof?.trim()&&p.processNumber?.trim());
 function kind(p:ProcessPaymentEntry):Kind|undefined{
  if(p.sourceId){if(p.sourceId==='iptu')return 'iptu';if(p.sourceId==='costs')return 'costs';if(/^refund:\d+$/.test(p.sourceId))return 'refund';return undefined;}
@@ -45,7 +43,7 @@ export function unilateralFinancialRequirements(task:ProcessTask):FinancialRequi
   const key=JSON.stringify([k,p.sourceId||'',p.parcel,p.processNumber?.trim(),p.amountCents,p.plannedDate||p.paidDate]);
   if(paymentKeys.has(key)){ambiguous=true;continue;}
   paymentKeys.add(key);
-  if(registeredEntry(p))registered[k]+=p.amountCents;
+  if(hasRegisteredPaymentData(p))registered[k]+=p.amountCents;
   if(paidEntry(p))counts[k]+=p.amountCents;
  }
  // Accept the saved allocation metadata as confirmation of registration,
@@ -61,12 +59,12 @@ export function unilateralFinancialRequirements(task:ProcessTask):FinancialRequi
   const related=entries.filter(p=>kind(p)===k);
   if(related.length)continue;
   if(group.length){
-   for(const row of group)if(validReference(row.processNumber)&&validPaymentDay(row.dueDate))registered[k]+=row.amountCents;
+   for(const row of group)if(validPaymentReference(row.processNumber)&&validPaymentDay(row.dueDate))registered[k]+=row.amountCents;
   }else{
    const p=allocations[k==='refund'?'provisioned':k];
    // A single allocation cannot confirm an unspecified multi-installment refund.
    if(k==='refund'&&(a.refundInstallmentsCount||0)>1)continue;
-   if(p&&validReference(p.paymentProcessNumber)&&validPaymentDay(p.paymentDate)){
+   if(p&&validPaymentReference(p.paymentProcessNumber)&&validPaymentDay(p.paymentDate)){
     registered[k]=p.amount===undefined?requiredByKind[k]:cents(p.amount);
    }
   }
