@@ -53,6 +53,8 @@ export function GitHistoryView(){
  const [order,setOrder]=useState<'desc'|'asc'>('desc');
  const [exportScope,setExportScope]=useState<'all'|'filtered'>('all');
  const [downloadError,setDownloadError]=useState('');
+ const [protocolSearch,setProtocolSearch]=useState('');
+ const [protocolPage,setProtocolPage]=useState(1);
  useEffect(()=>{
   let cancelled=false;
   setLoading(true);setError('');
@@ -138,6 +140,11 @@ export function GitHistoryView(){
   <button type="button" className="mt-3 rounded-lg bg-indigo-600 px-4 py-2 text-white" onClick={()=>setReload(n=>n+1)}>Verificar novamente</button>
  </div>;
  const complete=history.coverage.pullRequestsComplete&&history.coverage.commitsComplete;
+ const protocolRecords=history.pullRequests.filter(pr=>pr.editorProtocol);
+ const queryProtocol=protocolSearch.trim().toLocaleLowerCase('pt-BR');
+ const matchedProtocols=protocolRecords.filter(pr=>[pr.number,pr.author,pr.title,JSON.stringify(pr.editorProtocol)].join(' ').toLocaleLowerCase('pt-BR').includes(queryProtocol));
+ const protocolPages=Math.max(1,Math.ceil(matchedProtocols.length/10));
+ const protocolCurrentPage=Math.min(protocolPage,protocolPages);
  return <section aria-label="Histórico de alterações técnicas" className="space-y-4">
   <header className="rounded-xl border border-slate-700 bg-slate-900 p-4 text-slate-100 sm:p-5">
    <div className="flex flex-wrap items-start justify-between gap-3">
@@ -184,6 +191,40 @@ export function GitHistoryView(){
       <p className="mt-1 text-slate-300">Áreas: {change.areas.join(', ')}</p>
      </li>)}
    </ol>:<p className="mt-3 text-xs text-slate-400">Nenhum PR mesclado está disponível neste catálogo.</p>}
+  </section>
+  <section aria-label="Protocolos 0 e 1" className="rounded-xl border border-slate-700 bg-slate-900 p-4 text-slate-100 space-y-3">
+   <h3 className="text-sm font-bold text-white">Protocolos 0 e 1 — Relatório por solicitação</h3>
+   <p className="text-xs text-slate-300">Protocolo 0 registra o pedido; Protocolo 1 registra alterações, remoções, desfazimentos, restaurações e itens não executados declarados pelo editor. A declaração não comprova CI, diff ou publicação.</p>
+   <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
+    <div className="rounded-lg border border-slate-700 bg-slate-950 p-3 text-xs"><strong className="block text-xl text-cyan-200">{new Set(protocolRecords.map(p=>p.editorProtocol?.id)).size}</strong>Solicitações identificadas</div>
+    <div className="rounded-lg border border-slate-700 bg-slate-950 p-3 text-xs"><strong className="block text-xl text-cyan-200">{protocolRecords.length}</strong>PRs com declaração</div>
+    <div className="rounded-lg border border-slate-700 bg-slate-950 p-3 text-xs"><strong className="block text-xl text-amber-200">{history.pullRequests.length-protocolRecords.length}</strong>PRs sem registro válido</div>
+   </div>
+   <label className="flex flex-col gap-1 text-xs">Pesquisar solicitação, ação ou PR
+    <input type="search" value={protocolSearch} onChange={e=>{setProtocolSearch(e.target.value);setProtocolPage(1);}} placeholder="ID, descrição, desfeito, restaurado..." className="rounded-lg border border-slate-500 bg-slate-950 p-2 text-sm text-white"/>
+   </label>
+   {!matchedProtocols.length&&<p className="text-xs text-slate-300">Nenhuma declaração válida encontrada. Não é possível reconstruir solicitações ou reversões sem registro explícito.</p>}
+   {matchedProtocols.slice((protocolCurrentPage-1)*10,protocolCurrentPage*10).map(pr=>{
+    const record=pr.editorProtocol!;
+    return <details key={pr.number} className="rounded-lg border border-slate-700 bg-slate-950 p-3 text-xs">
+     <summary className="cursor-pointer font-semibold text-cyan-200 break-words">{record.id} · PR #{pr.number} · {record.request} ({stateLabel(pr.state)})</summary>
+     <div className="mt-3 space-y-2 break-words">
+      <p>Editor/autor do PR: {pr.author||'Não informado'} · Criação: {dateText(pr.createdAt)} · <a className="underline text-cyan-200" href={safeLink('pull',String(pr.number))} target="_blank" rel="noopener noreferrer">Abrir PR</a></p>
+      <p><strong>Protocolo 0 — Escopo:</strong> {record.scope}</p>
+      <p><strong>Resultado esperado:</strong> {record.expected}</p>
+      <p><strong>Protocolo 1 — Alterações declaradas:</strong></p>
+      {!record.changes.length&&<p>Nenhuma alteração declarada até a coleta.</p>}
+      {record.changes.map((event,index)=><div key={index} className="rounded border border-slate-700 p-2 space-y-1">
+       <strong className="text-white">{index+1}. {event.action.replaceAll('_',' ').toUpperCase()}</strong>
+       <p>Antes: {event.before}</p><p>Depois: {event.after}</p><p>Motivo: {event.reason}</p>
+       <p>PR anterior: {event.previousPr?<a className="text-cyan-200 underline" href={safeLink('pull',String(event.previousPr))} target="_blank" rel="noopener noreferrer">#{event.previousPr}</a>:'Não informado'}</p>
+      </div>)}
+      <p><strong>Validação declarada:</strong> {record.validation.replaceAll('_',' ')} · {record.notes||'Sem observações'}</p>
+     </div>
+    </details>;
+   })}
+   {protocolPages>1&&<div className="flex items-center justify-between text-xs"><button type="button" disabled={protocolCurrentPage===1} onClick={()=>setProtocolPage(protocolCurrentPage-1)} className="rounded border border-slate-500 px-3 py-2 disabled:opacity-50">Anterior</button><span>{protocolCurrentPage} / {protocolPages}</span><button type="button" disabled={protocolCurrentPage===protocolPages} onClick={()=>setProtocolPage(protocolCurrentPage+1)} className="rounded border border-slate-500 px-3 py-2 disabled:opacity-50">Próxima</button></div>}
+   <p className="text-xs text-slate-400">Os arquivos TXT e JSON do relatório técnico abaixo incluem os registros no escopo exportado. PRs antigos sem declaração continuam sem registro.</p>
   </section>
   <section aria-label="Exportar histórico técnico e logs" className="rounded-xl border border-indigo-700 bg-slate-900 p-4 text-slate-100">
    <h3 className="text-sm font-bold text-white">Relatório de alterações e logs para o editor de código</h3>
