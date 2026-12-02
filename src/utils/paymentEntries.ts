@@ -1,4 +1,5 @@
-import type {ProcessPaymentEntry} from '../types';
+import type {ProcessPaymentEntry,ProcessTask} from '../types';
+import {resolvePaymentAllocations} from './paymentAllocations';
 export function validPaymentDay(date:string):boolean {
  if(!/^\d{4}-\d{2}-\d{2}$/.test(date))return false;
  const d=new Date(date+'T00:00:00Z');
@@ -6,6 +7,23 @@ export function validPaymentDay(date:string):boolean {
 }
 export const validPaymentReference=(v:string|undefined)=>Boolean(v?.trim()&&!/^(?:-|0+|n\/?a|não informado|nao informado|pendente|a definir)$/i.test(v.trim()));
 export const hasRegisteredPaymentData=(entry:ProcessPaymentEntry)=>entry.status!=='cancelado'&&Number.isSafeInteger(entry.amountCents)&&entry.amountCents>0&&validPaymentReference(entry.processNumber)&&(validPaymentDay(entry.plannedDate)||(entry.status==='pago'&&validPaymentDay(entry.paidDate)));
+/** A process qualifies only with both data points on the same saved payment.
+ * A financial routing, stage, computed due date or hasPayment flag is not evidence.
+ * Existing linked records take precedence over their legacy projected allocation. */
+export function hasPaymentControlRecord(task:ProcessTask):boolean{
+ const entries=task.paymentEntries||[];
+ if(entries.some(hasRegisteredPaymentData))return true;
+ const allocations=resolvePaymentAllocations(task);
+ return (['iptu','costs','provisioned'] as const).some(key=>{
+  const hasLink=entries.some(e=>key==='provisioned'?/^refund:\d+$/.test(e.sourceId||''):e.sourceId===key);
+  const row=allocations[key];
+  return !hasLink&&!!row&&validPaymentReference(row.paymentProcessNumber)&&validPaymentDay(row.paymentDate);
+ });
+}
+/** The global summary excludes undated/incomplete payments; local editing retains them. */
+export function paymentControlEntries<T extends ProcessPaymentEntry>(entries:T[]):T[]{
+ return entries.filter(hasRegisteredPaymentData).map(e=>validPaymentDay(e.plannedDate)?e:{...e,plannedDate:e.paidDate});
+}
 export function validatePaymentEntry(entry:ProcessPaymentEntry,others:ProcessPaymentEntry[]):string|null {
  if(!entry.parcel.trim()||!entry.purpose.trim()||!entry.processNumber.trim())return 'Informe parcela, finalidade e número do processo.';
  if(!Number.isSafeInteger(entry.amountCents)||entry.amountCents<=0)return 'Informe um valor positivo válido.';
