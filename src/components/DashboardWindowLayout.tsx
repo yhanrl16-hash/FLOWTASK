@@ -13,8 +13,10 @@ type Props={
  isAdmin:boolean;
  userId:string;
  showControls:boolean;
+ compact?:boolean;
 };
 const LABELS:Record<string,string>={
+ 'ops-kpi-total':'Processos cadastrados','ops-kpi-active':'Em andamento','ops-kpi-completed':'Em etapa final','ops-sla-overdue':'Vencidos','ops-panel-gauge':'Saúde do SLA','ops-entries':'Entradas × Conclusões','ops-gauge':'Saúde operacional','ops-attention':'Central de atenção','ops-stage-volume':'Etapas com maior volume','ops-priority':'Prioridades operacionais','ops-analytics':'Analytics',
  'section-chart':'Novos processos','section-operational':'Indicadores operacionais',
  'section-sla':'Controle de SLA','section-kpis':'Indicadores gerais',
  'section-today':'Prioridades de hoje','section-health':'Saúde dos prazos e distribuição por etapa',
@@ -40,7 +42,7 @@ const LABELS:Record<string,string>={
 };
 
 /** Cada seta troca uma janela com a vizinha da mesma grade. Sem coordenadas livres. */
-export function DashboardWindowLayout({rootRef,isAdmin,userId,showControls}:Props){
+export function DashboardWindowLayout({rootRef,isAdmin,userId,showControls,compact=false}:Props){
  const [windows,setWindows]=useState<DashboardWindowLayout>({});
  const windowsRef=useRef<DashboardWindowLayout>({});
  const [ready,setReady]=useState(false);
@@ -124,9 +126,9 @@ export function DashboardWindowLayout({rootRef,isAdmin,userId,showControls}:Prop
   ));
   persist(next);
  };
- const switcher=(
+ const switcher=compact&&!showControls?null:(
   <nav aria-label="Alternar entre janelas da Dashboard"
-   className="sticky top-0 z-40 order-[-1] flex flex-wrap items-center gap-2 rounded-lg border border-slate-500/50 bg-slate-900/95 px-3 py-2 text-xs text-white">
+   className={compact?'flex flex-wrap items-center gap-2 text-xs text-white':'sticky top-0 z-40 order-[-1] flex flex-wrap items-center gap-2 rounded-lg border border-slate-500/50 bg-slate-900/95 px-3 py-2 text-xs text-white'}>
    <label htmlFor="dashboard-window-selector" className="font-bold">Ir para janela</label>
    <select id="dashboard-window-selector" aria-label="Alternar entre janelas da Dashboard"
     value={selectedWindowId} onChange={event=>switchWindow(event.target.value)}
@@ -141,7 +143,7 @@ export function DashboardWindowLayout({rootRef,isAdmin,userId,showControls}:Prop
     </button>}
   </nav>
  );
- if(!isAdmin||!showControls)return switcher;
+ if(!isAdmin||!showControls)return compact?null:switcher;
  return <>
   {switcher}
   {error&&<p role="alert" className="rounded-lg border border-rose-400 bg-rose-950 p-2 text-sm text-white">{error}</p>}
