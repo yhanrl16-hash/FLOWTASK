@@ -1,3 +1,4 @@
+import {missingArchiveRequirements} from './postApprovalRequirements';
 import {dashboardSlaBucket} from './dashboardMetrics';
 import type {ProcessTask,Stage} from '../types';
 import {calculateProcessSLA,isTaskCompletedOrFinal,isTaskSlaExempt} from './sla';
@@ -14,6 +15,7 @@ export function isProcessInNavigationGroup(
  task:ProcessTask,stages:readonly Stage[],group:ProcessNavigationGroup,
 ):boolean {
  const stage=stages.find(item=>item.id===task.currentStageId);
+ if(group==='archive'&&missingArchiveRequirements(task).length)return false;
  if(group==='payments'&&isRoutedTo(task,'payments'))return true;
  if(group==='archive'&&(task.isArchived||isRoutedTo(task,'archive')))return true;
  if(stage?.sidebarGroups?.length)return stage.sidebarGroups.includes(group);
@@ -34,6 +36,7 @@ export function getProcessesInNavigationGroup(
 export function getUnifiedArchiveProcesses(tasks:readonly ProcessTask[],stages:readonly Stage[]):ProcessTask[]{
  const isConcluded=(value:string)=>value.normalize('NFD').replace(/[\u0300-\u036f]/g,'').trim().toLowerCase()==='concluido';
  return tasks.filter(task=>{
+  if(missingArchiveRequirements(task).length)return false;
   if(isProcessInNavigationGroup(task,stages,'archive')||isProcessInNavigationGroup(task,stages,'completed'))return true;
   const stage=stages.find(stage=>stage.id===task.currentStageId);
   return Boolean(stage&&(isConcluded(stage.sidebarGroup||'')||stage.sidebarGroups?.some(isConcluded)));
