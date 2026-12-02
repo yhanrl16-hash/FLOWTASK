@@ -3107,48 +3107,51 @@ tr.ft-revenue-responsibility-row > th[scope="row"] {
 
 
 /* Flow Intelligence: explicitly readable under Glassy and legacy Tailwind surfaces. */
-.flowtask-app main.ft-unified-page .ft-intelligence-view,
-.flowtask-app main.ft-unified-page .ft-intelligence-view .ft-intelligence-panel {
+.flowtask-app main.ft-unified-main .ft-intelligence-view,
+.flowtask-app main.ft-unified-main .ft-intelligence-view .ft-intelligence-panel {
  color: #f1f5f9 !important;
  -webkit-text-fill-color: currentColor !important;
 }
-.flowtask-app main.ft-unified-page .ft-intelligence-view .ft-intelligence-panel {
- background: #192638 !important;
- border-color: #52647e !important;
+.flowtask-app main.ft-unified-main .ft-intelligence-view .ft-intelligence-panel {
+ background: linear-gradient(145deg,rgba(30,42,62,.94),rgba(15,23,42,.92)) !important;
+ backdrop-filter: blur(24px) saturate(115%) !important;
+ -webkit-backdrop-filter: blur(24px) saturate(115%) !important;
+ box-shadow: 0 6px 20px #0003,inset 0 1px 0 #fff1;
+ border-color: #687c97 !important;
 }
-.flowtask-app main.ft-unified-page .ft-intelligence-view :is(h2,h3,strong,p,label,.text-slate-900,.text-slate-800,.text-slate-700) {
+.flowtask-app main.ft-unified-main .ft-intelligence-view :is(h2,h3,strong,p,label,.text-slate-900,.text-slate-800,.text-slate-700) {
  color: #f1f5f9 !important;
  -webkit-text-fill-color: currentColor !important;
 }
-.flowtask-app main.ft-unified-page .ft-intelligence-view :is(.text-slate-600,.text-slate-500) {
- color: #cbd5e1 !important;
+.flowtask-app main.ft-unified-main .ft-intelligence-view :is(.text-slate-600,.text-slate-500) {
+ color: #d7e2f0 !important;
  -webkit-text-fill-color: currentColor !important;
 }
-.flowtask-app main.ft-unified-page .ft-intelligence-view .ft-intelligence-confirmed {
+.flowtask-app main.ft-unified-main .ft-intelligence-view .ft-intelligence-confirmed {
  color: #86efac !important;
  -webkit-text-fill-color: currentColor !important;
 }
-.flowtask-app main.ft-unified-page .ft-intelligence-view .ft-intelligence-failed {
+.flowtask-app main.ft-unified-main .ft-intelligence-view .ft-intelligence-failed {
  color: #fda4af !important;
  -webkit-text-fill-color: currentColor !important;
 }
-.flowtask-app main.ft-unified-page .ft-intelligence-view .ft-intelligence-waiting {
+.flowtask-app main.ft-unified-main .ft-intelligence-view .ft-intelligence-waiting {
  color: #fde68a !important;
  -webkit-text-fill-color: currentColor !important;
 }
-.flowtask-app main.ft-unified-page .ft-intelligence-view :is(.border-slate-200,.divide-slate-200 > :not(:last-child)) {
+.flowtask-app main.ft-unified-main .ft-intelligence-view :is(.border-slate-200,.divide-slate-200 > :not(:last-child)) {
  border-color: #40516b !important;
 }
-.flowtask-app main.ft-unified-page .ft-intelligence-view :is(.ft-intelligence-field,.ft-intelligence-button) {
+.flowtask-app main.ft-unified-main .ft-intelligence-view :is(.ft-intelligence-field,.ft-intelligence-button) {
  background: #202e43 !important;
  color: #e2e8f0 !important;
  -webkit-text-fill-color: currentColor !important;
  border-color: #607594 !important;
 }
-.flowtask-app main.ft-unified-page .ft-intelligence-view .ft-intelligence-button:hover {
+.flowtask-app main.ft-unified-main .ft-intelligence-view .ft-intelligence-button:hover {
  background: #304761 !important;
 }
-.flowtask-app main.ft-unified-page .ft-intelligence-view .ft-intelligence-field option {
+.flowtask-app main.ft-unified-main .ft-intelligence-view .ft-intelligence-field option {
  background: #202e43;
  color: #e2e8f0;
 }
@@ -3220,10 +3223,71 @@ tr.ft-revenue-responsibility-row > th[scope="row"] {
 
 .flowtask-app[data-season] main.ft-unified-main {
  background-image:linear-gradient(115deg,
-  rgb(10 12 20 / calc(var(--ft-photo-overlay, .85) * .90)),
-  rgb(13 20 29 / calc(var(--ft-photo-overlay, .85) * .70))),
+  rgb(10 12 20 / max(.80,calc(var(--ft-photo-overlay, .85) * .90))),
+  rgb(13 20 29 / max(.76,calc(var(--ft-photo-overlay, .85) * .70)))),
   var(--ft-wallpaper) !important;
  background-position:center, center !important;
  background-size:cover, cover !important;
  background-repeat:no-repeat !important;
+}
+
+
+/* Glassy readability protection: the dashboard and ordinary pages share the
+   same content foreground. Keep the seasonal image and central globe behind
+   windows, not visible through essential text. Only known UI surfaces are
+   changed; preserve semantic light badges, documents and custom KPI colors. */
+.flowtask-app main.ft-unified-main .ft-app-hologram-background > div {
+ opacity: .12 !important;
+}
+.flowtask-app main.ft-unified-main .ft-intelligence-view :is(.text-xs,.text-sm) {
+ line-height: 1.55;
+}
+.flowtask-app main.ft-unified-main .ft-intelligence-view .text-xs {
+ font-size: max(.75rem,12px);
+}
+.flowtask-app main.ft-unified-main .ft-intelligence-view .ft-intelligence-panel :is(h2,h3) {
+ color: #f8fafc !important;
+}
+.flowtask-app main.ft-unified-main .ft-intelligence-view .ft-intelligence-panel .tabular-nums {
+ color: #fff !important;
+ font-weight: 800;
+ -webkit-text-fill-color: currentColor !important;
+}
+.flowtask-app main.ft-unified-main .ft-intelligence-view .ft-intelligence-field::placeholder {
+ color: #cbd5e1 !important;
+ opacity: 1;
+}
+.flowtask-app main.ft-unified-main .ft-intelligence-view :is(.ft-intelligence-field,.ft-intelligence-button):focus-visible {
+ outline: 2px solid #93c5fd;
+ outline-offset: 2px;
+}
+/* Reports also moved into the Operations Center. Keep the existing report
+   palette and prevent secondary labels from falling back to dark Tailwind
+   colors on the actual dark report surfaces. Do not touch print output. */
+@media screen {
+ .flowtask-app main.ft-unified-dashboard .ft-reports-view :is(div,section,article,details).bg-white,
+ .flowtask-app main.ft-unified-dashboard .ft-reports-view :is(div,section,article).bg-slate-50 {
+  background: rgba(15,23,42,.94) !important;
+  color: #f8fafc !important;
+  border-color: #64748b !important;
+  backdrop-filter: blur(18px);
+ }
+ .flowtask-app main.ft-unified-dashboard .ft-reports-view :is(.text-slate-950,.text-slate-900,.text-slate-800,.text-slate-700):not([class*="bg-"]):not(button):not(input):not(select):not(textarea) {
+  color: #f8fafc !important;
+  -webkit-text-fill-color: currentColor !important;
+ }
+ .flowtask-app main.ft-unified-dashboard .ft-reports-view :is(.text-slate-600,.text-slate-500,.text-slate-400):not([class*="bg-"]):not(button):not(input):not(select):not(textarea) {
+  color: #d7e2f0 !important;
+  -webkit-text-fill-color: currentColor !important;
+ }
+ .flowtask-app main.ft-unified-dashboard .ft-reports-view .ft-report-archive > summary {
+  color: #c4b5fd !important;
+ }
+}
+@media (prefers-reduced-transparency: reduce) {
+ .flowtask-app main.ft-unified-main .ft-intelligence-view .ft-intelligence-panel {
+  background: #172338 !important;
+  backdrop-filter: none !important;
+  -webkit-backdrop-filter: none !important;
+ }
 }
