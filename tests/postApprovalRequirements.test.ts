@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import type {ProcessTask,Stage,User} from '../src/types';
-import {CAPYS_ID,STATUS52_ID,ensurePostApprovalPendings,regularizePostApproval,missingArchiveRequirements,assertArchiveRequirements,needsStageRecall,planStageRecall} from '../src/utils/postApprovalRequirements';
+import {CAPYS_ID,STATUS52_ID,ensurePostApprovalPendings,regularizePostApproval,missingArchiveRequirements,assertArchiveRequirements,paymentSchedulingRequirements,needsStageRecall,planStageRecall} from '../src/utils/postApprovalRequirements';
 import {getUnifiedArchiveProcesses,isProcessInNavigationGroup} from '../src/utils/processNavigationCounts';
 const at='2026-12-02T12:00:00Z';
 const stages=[{id:'approval',name:'Aprovação',isApprovalStage:true,order:5},{id:'final',name:'Finalizados',isFinal:true,sidebarGroup:'completed',order:6},{id:'archive',name:'Arquivo',sidebarGroup:'archive',order:7}] as Stage[];
@@ -51,3 +51,12 @@ assert.equal(missingArchiveRequirements(physicalReady).length,0);
 assert.doesNotThrow(()=>assertArchiveRequirements(physicalReady));
 assert.equal(missingArchiveRequirements({...physicalReady,archiveMedium:'digital'}).length,1);
 assert.equal(missingArchiveRequirements({...pending,archiveMedium:'fisico'}).length,2);
+
+// Arquivamento usa a mesma programação registrada, sem reabrir revisão de dados históricos.
+const readyWithPayments={...physicalReady,category:'Distrato Unilateral',adminCancellationData:{refundBaseAmount:1000,iptuPendingAmount:200,legacyIptuConfirmed:true,cartorioCostsAmount:100,provisionedRefundAmount:750},distratoData:{outstandingSaleCostsAmount:150},paymentAllocations:{iptu:{amount:200,paymentDate:'2026-12-15',paymentProcessNumber:'3647 e 3648'},costs:{amount:100,paymentDate:'2026-12-15',paymentProcessNumber:'3647'},provisioned:{amount:700,paymentDate:'2026-12-15',paymentProcessNumber:'3647'}}} as unknown as ProcessTask;
+assert.ok(paymentSchedulingRequirements(readyWithPayments).length===3&&paymentSchedulingRequirements(readyWithPayments).every(r=>r.done));
+assert.deepEqual(missingArchiveRequirements(readyWithPayments),[]);
+assert.doesNotThrow(()=>assertArchiveRequirements(readyWithPayments));
+const missingPayment={...readyWithPayments,paymentAllocations:{...readyWithPayments.paymentAllocations,costs:{amount:100,paymentDate:'2026-12-15',paymentProcessNumber:''}}};
+assert.ok(missingArchiveRequirements(missingPayment).some(label=>/custas/i.test(label)));
+
