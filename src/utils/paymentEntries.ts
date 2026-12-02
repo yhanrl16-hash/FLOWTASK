@@ -4,6 +4,8 @@ export function validPaymentDay(date:string):boolean {
  const d=new Date(date+'T00:00:00Z');
  return Number.isFinite(d.getTime())&&d.toISOString().slice(0,10)===date;
 }
+export const validPaymentReference=(v:string|undefined)=>Boolean(v?.trim()&&!/^(?:-|0+|n\/?a|não informado|nao informado|pendente|a definir)$/i.test(v.trim()));
+export const hasRegisteredPaymentData=(entry:ProcessPaymentEntry)=>entry.status!=='cancelado'&&Number.isSafeInteger(entry.amountCents)&&entry.amountCents>0&&validPaymentReference(entry.processNumber)&&(validPaymentDay(entry.plannedDate)||(entry.status==='pago'&&validPaymentDay(entry.paidDate)));
 export function validatePaymentEntry(entry:ProcessPaymentEntry,others:ProcessPaymentEntry[]):string|null {
  if(!entry.parcel.trim()||!entry.purpose.trim()||!entry.processNumber.trim())return 'Informe parcela, finalidade e número do processo.';
  if(!Number.isSafeInteger(entry.amountCents)||entry.amountCents<=0)return 'Informe um valor positivo válido.';
