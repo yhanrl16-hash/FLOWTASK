@@ -88,9 +88,9 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
       const pageWidth = doc.internal.pageSize.getWidth();
       const emitedAt = new Date().toLocaleString('pt-BR');
 
-      let currentY = drawReportHeader(doc, 'FLOWTASK - RELATÓRIO GERENCIAL DE PROCESSOS E SLA', [
+      let currentY = drawReportHeader(doc, 'RELATÓRIO GERENCIAL DE PROCESSOS E SLA', [
         `Emissão: ${emitedAt} | Controle de prazos e tarefas administrativas`,
-      ]);
+      ],false,false);
 
       // Section: Resumo de Indicadores
       doc.setTextColor(30, 41, 59);
@@ -190,8 +190,6 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
           const stageName = stages.find((s) => s.id === t.currentStageId)?.name || '';
           const delayText = sla.isOverdue ? `+${sla.formattedDelay}` : 'Histórico gravado';
           return [
-            t.processNumber,
-            t.taskName,
             t.clientName,
             stageName,
             t.currentAssignee,
@@ -203,7 +201,7 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
       if (overdueTableRows.length > 0) {
         autoTable(doc, {
           startY: currentY,
-          head: [['Processo', 'Tarefa', 'Cliente', 'Etapa', 'Responsável', 'Início Etapa', 'Atraso SLA']],
+          head: [['Cliente', 'Etapa', 'Responsável', 'Início Etapa', 'Atraso SLA']],
           body: overdueTableRows,
           theme: 'striped',
           headStyles: {
@@ -221,7 +219,7 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
           },
           columnStyles: {
             0: { fontStyle: 'bold', cellWidth: 26 },
-            6: { fontStyle: 'bold', textColor: [190, 18, 60] },
+            4: { fontStyle: 'bold', textColor: [190, 18, 60] },
           },
           margin: { left: 14, right: 14 },
         });
@@ -318,8 +316,6 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
         const sla = calculateProcessSLA(t, stages, now);
         const stageName = stages.find((s) => s.id === t.currentStageId)?.name || '';
         return [
-          t.processNumber,
-          t.taskName,
           t.clientName,
           `${t.quadra}/${t.lote}`,
           stageName,
@@ -359,7 +355,7 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
         doc.setFontSize(7.5);
         doc.setTextColor(148, 163, 184); // slate-400
         doc.text(
-          `FLOWTASK • Relatório de SLA 48h • Página ${i} de ${totalPages}`,
+          `Relatório de SLA 48h • Página ${i} de ${totalPages}`,
           pageWidth / 2,
           doc.internal.pageSize.getHeight() - 8,
           { align: 'center' }
