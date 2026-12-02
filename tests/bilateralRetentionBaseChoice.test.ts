@@ -1,0 +1,16 @@
+import assert from 'node:assert/strict';
+import {distratoRetentionBase,validateBilateralRetention} from '../src/utils/retentionBreakdown.ts';
+import {calculateDistratoTotals,calculateRetentionForTarget} from '../src/utils/processCalculations.ts';
+const input={paidPrincipalAmount:30000,retentionPercentage:10,bilateralRetention:{contractAmount:100000,fruitionAmount:0}};
+const paid={...input,bilateralRetention:{...input.bilateralRetention,base:'paid' as const}};
+const contract={...input,bilateralRetention:{...input.bilateralRetention,base:'contract' as const}};
+assert.equal(distratoRetentionBase(input,30000),100000);
+assert.equal(distratoRetentionBase(paid,30000),30000);
+assert.equal(calculateDistratoTotals(contract).calculatedRetentionAmount,10000);
+assert.equal(calculateDistratoTotals(paid).calculatedRetentionAmount,3000);
+assert.equal(calculateDistratoTotals(paid).totalToReceive,27000);
+assert.equal(calculateDistratoTotals(input).calculatedRetentionAmount,10000);
+assert.equal(validateBilateralRetention({...paid,bilateralRetention:{...paid.bilateralRetention,contractAmount:0}}),undefined);
+assert.ok(validateBilateralRetention({...contract,bilateralRetention:{...contract.bilateralRetention,contractAmount:0}}));
+assert.equal(calculateRetentionForTarget(paid,27000)?.percentage,10);
+console.log('bilateral retention base choice: OK');
