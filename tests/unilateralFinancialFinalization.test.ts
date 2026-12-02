@@ -36,3 +36,6 @@ assert.equal(synchronizeUnilateralFinancialPendings(registered,at).pendings.filt
 assert.ok(registered.paymentEntries.every(p=>p.status==='programado'),'Confirmação cadastral não inventa quitação');
 assert.doesNotThrow(()=>assertUnilateralFinancialRequirements({...refund,category:'Distrato Bilateral'}));
 console.log('Revisão financeira unilateral: OK');
+
+const completedWithOldPending={...registered,pendings:[{id:FINANCIAL_PENDING_PREFIX+'review',description:'Corrigir dados financeiros de origem',status:'pendente'}] as ProcessTask['pendings']};
+assert.equal(synchronizeUnilateralFinancialPendings(completedWithOldPending,at).pendings.find(p=>p.id===FINANCIAL_PENDING_PREFIX+'review')?.status,'cancelada');

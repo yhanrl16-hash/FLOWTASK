@@ -156,3 +156,21 @@ console.log('Distrato único: parcelas 1/2/3, cálculos, CSV, agendamentos e amb
  assert.equal(JSON.stringify(legacyTask),legacyBefore);
  assert.equal(canonicalDistratoAllocation({...legacyTask,distratoData:{...legacyDistrato,totalToReceive:5000}}),undefined);
  assert.equal(canonicalDistratoAllocation({...legacyTask,distratoData:{...legacyDistrato,outstandingIptuAmount:undefined}}),undefined);
+
+import {unilateralFinancialRequirements,synchronizeUnilateralFinancialPendings,FINANCIAL_PENDING_PREFIX} from '../src/utils/unilateralFinancialFinalization';
+import {paymentSchedulingRequirements} from '../src/utils/postApprovalRequirements';
+const validSchedule={...task,pendings:[],adminCancellationData:{...task.adminCancellationData!,provisionedRefundAmount:1620.43},paymentAllocations:{
+ iptu:{paymentDate:'2026-12-11',paymentProcessNumber:'3647 e 3648',amount:260.45},
+ costs:{paymentDate:'2026-12-12',paymentProcessNumber:'3647',amount:179.55},
+ provisioned:{paymentDate:'2026-12-13',paymentProcessNumber:'3647',amount:1360},
+}};
+const financialRows=unilateralFinancialRequirements(validSchedule);
+assert.deepEqual(financialRows.map(r=>r.required),[26045,17955,136000]);
+assert.ok(financialRows.every(r=>r.done),'Valores antigos do CSV e IPTU legado não bloqueiam a distribuição vigente');
+assert.ok(paymentSchedulingRequirements(validSchedule).every(r=>r.done));
+assert.equal(synchronizeUnilateralFinancialPendings(validSchedule,'2026-12-02T12:00:00Z').pendings.filter(p=>p.status==='pendente').length,0);
+const missingCosts={...validSchedule,paymentAllocations:{...validSchedule.paymentAllocations,costs:{...validSchedule.paymentAllocations.costs,paymentProcessNumber:''}}};
+assert.equal(unilateralFinancialRequirements(missingCosts).find(r=>r.id===FINANCIAL_PENDING_PREFIX+'costs')?.done,false);
+assert.ok(paymentSchedulingRequirements(missingCosts).some(r=>!r.done));
+const staleAmounts={...validSchedule,paymentAllocations:task.paymentAllocations};
+assert.ok(unilateralFinancialRequirements(staleAmounts).every(r=>r.done),'Referências válidas sem vínculos detalhados usam valores oficiais, não alocações legadas');

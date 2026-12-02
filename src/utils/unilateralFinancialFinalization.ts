@@ -1,5 +1,6 @@
 import type {ProcessTask,PendingItem,Stage,ProcessPaymentEntry,AdministrativeCancellationData,DistratoScreenData} from '../types';
 import {getAdministrativeRefund} from './refundDeductions';
+import {canonicalDistratoAllocation} from './canonicalDistratoAllocation';
 import {administrativeChargeSummary,administrativeCostItems} from './administrativeCharges';
 import {validPaymentDay,validPaymentReference,hasRegisteredPaymentData} from './paymentEntries';
 import {processPaymentSources} from './processPaymentSources';
@@ -23,11 +24,15 @@ export function unilateralFinancialRequirements(task:ProcessTask):FinancialRequi
  const fiscal=administrativeChargeSummary(admin);
  let summary:ReturnType<typeof getAdministrativeRefund>|undefined;
  try{summary=getAdministrativeRefund(task);}catch{/* Invalid financial source is a blocking review. */}
- const base=typeof a.refundBaseAmount==='number'&&Number.isFinite(a.refundBaseAmount)?cents(a.refundBaseAmount):typeof d.totalPaidAmount==='number'&&typeof d.calculatedRetentionAmount==='number'?Math.max(0,cents(d.totalPaidAmount)-cents(d.calculatedRetentionAmount)):cents(summary?.allocationBase);
- const iptu=Math.max(cents(summary?.allocationRows[0]?.amount),cents(d.outstandingIptuAmount),cents(fiscal.iptuAmount),cents(a.iptuPaymentAmount));
- const costs=Math.max(cents(summary?.allocationRows[1]?.amount),cents(d.outstandingSaleCostsAmount),cents(summary?.importedFinancials?.costs),administrativeCostItems(admin,task.category).reduce((s,i)=>s+cents(i.amount),0));
+ // A distribuição canônica vigente prevalece sobre valores históricos de CSV,
+ // IPTU legado, custas antigas e provisionado anterior. Não recompor uma
+ // distribuição impossível misturando máximos de fontes de épocas distintas.
+ const canonical=canonicalDistratoAllocation(task);
+ const base=canonical?cents(canonical.base):typeof a.refundBaseAmount==='number'&&Number.isFinite(a.refundBaseAmount)?cents(a.refundBaseAmount):typeof d.totalPaidAmount==='number'&&typeof d.calculatedRetentionAmount==='number'?Math.max(0,cents(d.totalPaidAmount)-cents(d.calculatedRetentionAmount)):cents(summary?.allocationBase);
+ const iptu=canonical?cents(canonical.iptu):Math.max(cents(summary?.allocationRows[0]?.amount),cents(d.outstandingIptuAmount),cents(fiscal.iptuAmount),cents(a.iptuPaymentAmount));
+ const costs=canonical?cents(canonical.costs):Math.max(cents(summary?.allocationRows[1]?.amount),cents(d.outstandingSaleCostsAmount),cents(summary?.importedFinancials?.costs),administrativeCostItems(admin,task.category).reduce((s,i)=>s+cents(i.amount),0));
  const indicated=Boolean(a.hasIptuPayment||a.iptuYearsDescription?.trim()||a.iptuPaymentAmount||fiscal.unverifiedLegacyIptu||(!fiscal.hasCalculatedSource&&cents(a.iptuPendingAmount)>0)||(!fiscal.hasCalculatedSource&&cents(a.iptuBaseValue)>0)||fiscal.iptu.error||admin.iptuRevenueItems.some(i=>cents(i.amount)>0&&i.useCalculationDate===true&&!admin.calculationDate));
- const refund=Math.max(cents(summary?.finalAmount),cents(a.provisionedRefundAmount));
+ const refund=canonical?cents(canonical.provisioned):Math.max(cents(summary?.finalAmount),cents(a.provisionedRefundAmount));
  const iptuRequired=Math.min(base,iptu);
  const costsRequired=Math.min(Math.max(0,base-iptuRequired),costs);
  const entries=task.paymentEntries||[];
@@ -83,14 +88,16 @@ export function unilateralFinancialRequirements(task:ProcessTask):FinancialRequi
  if(iptuRequired>0)add('iptu','Completar dados de pagamento do IPTU',iptuRequired,'Confirmação automática pelos valores, datas e números de processos de pagamento cadastrados.');
  if(costsRequired>0)add('costs','Completar dados de pagamento das custas',costsRequired,'Confirmação automática pelos valores, datas e números de processos de pagamento cadastrados.');
  if(refund>0)add('refund','Completar dados de restituição ao titular',refund,'Todas as parcelas devem possuir valor, data e número de processo de pagamento.');
+ // Dados cadastrais suficientes encerram a revisão histórica; não são prova de quitação.
+ const paymentDataComplete=result.length>0&&result.every(r=>r.done)&&!!summary&&!sourceError&&!ambiguous;
  const reviewReasons=[
   !summary||sourceError||(!task.adminCancellationData&&!task.distratoData)?'Cálculo financeiro inválido ou indisponível.':'',
-  indicated&&iptu===0?'IPTU indicado sem valor apurado.':'',
-  fiscal.unverifiedLegacyIptu&&!(iptu>=cents(fiscal.legacyIptuAmount)&&registered.iptu>=iptuRequired&&iptuRequired>0)?'IPTU legado sem valor de origem confirmado.':'',
+  !canonical&&!paymentDataComplete&&indicated&&iptu===0?'IPTU indicado sem valor apurado.':'',
+  !canonical&&!paymentDataComplete&&fiscal.unverifiedLegacyIptu&&!(iptu>=cents(fiscal.legacyIptuAmount)&&registered.iptu>=iptuRequired&&iptuRequired>0)?'IPTU legado sem valor de origem confirmado.':'',
   // Saldos superiores à base são demonstrados nos dados de origem; não
   // exigem nova confirmação manual se o valor financiável foi registrado.
   ambiguous?'Pagamentos com finalidade/origem não identificada.':'',
-  refund+iptuRequired+costsRequired>base?'Distribuição financeira superior à base disponível: conferir os valores de origem.':'',
+  !paymentDataComplete&&refund+iptuRequired+costsRequired>base?'Distribuição financeira superior à base disponível: conferir os valores de origem.':'',
 
  ].filter(Boolean);
  if(reviewReasons.length)add('review','Corrigir dados financeiros de origem',0,reviewReasons.join(' '),true,[reviewReasons,a.iptuYearsDescription,a.iptuPendingAmount,a.iptuRevenueItems,a.costRevenueItems,a.hasIptuPayment,entries.map(p=>[p.id,p.sourceId,p.purpose,p.amountCents,p.status,p.paidDate,p.proof])]);
