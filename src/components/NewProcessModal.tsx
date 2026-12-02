@@ -538,14 +538,7 @@ export const NewProcessModal: React.FC<NewProcessModalProps> = ({
                   <button
                     key={cat.id}
                     type="button"
-                    onClick={() => {
-                      setCategory(cat.id);
-                      if (cat.id === 'Acordo Jurídico') {
-                        setTerminationReason('Cancelamento sob Acordo Judicial');
-                      } else {
-                        setTerminationReason(`Rescisão Administrativa (${cat.id})`);
-                      }
-                    }}
+                    onClick={() => setCategory(cat.id)}
                     aria-pressed={isSelected}
                     data-category={cat.id}
                     className={`ft-category-option p-3.5 rounded-xl border text-left transition cursor-pointer flex flex-col justify-between ${cat.color}`}
