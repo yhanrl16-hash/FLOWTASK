@@ -1,3 +1,4 @@
+import {assertUnilateralFinancialRequirements,isFormalFinalStage} from '../utils/unilateralFinancialFinalization';
 import {afterApproval,ensurePostApprovalPendings,assertArchiveRequirements,explicitlyInArchive,regularizePostApproval,missingArchiveRequirements} from '../utils/postApprovalRequirements';
 import {approvalTimeComments} from '../utils/approvalTimeComment';
 import {validateEffectiveApprovalTime} from '../utils/approvalEffectiveTime';
@@ -143,12 +144,16 @@ export async function saveSharedProcess(task:ProcessTask, existing=false, actor=
    const normalized=synchronizeFolderPathPending(stageChanged||reviewSaved
      ?preserveSavedReviewPendingStateOnStageChange(financialTask):financialTask);
    const result=clean(options.stages&&afterApproval(normalized,options.stages)?ensurePostApprovalPendings(normalized,payload.updatedAt):normalized);
+   if((options.stages&&result.currentStageId!==current.currentStageId&&isFormalFinalStage(options.stages.find(s=>s.id===result.currentStageId)))||(result.completionRegistration&&result.completionRegistration.registeredAt!==current.completionRegistration?.registeredAt))assertUnilateralFinancialRequirements(result);
    if((result.isArchived&&!current.isArchived)||(options.stages&&stageChanged&&explicitlyInArchive(result,options.stages)&&!explicitlyInArchive(current,options.stages)))assertArchiveRequirements(result);
    tx.update(ref,{...payload,task:result});
    return result;
   });
  }else{
-  return (await createProcessesWithIdentity([synchronizeFolderPathPending(task)],actor,true))[0];
+  const prepared=options.stages&&afterApproval(task,options.stages)?ensurePostApprovalPendings(task,payload.updatedAt):synchronizeFolderPathPending(task);
+  if(options.stages&&isFormalFinalStage(options.stages.find(s=>s.id===prepared.currentStageId))||prepared.completionRegistration)assertUnilateralFinancialRequirements(prepared);
+  if(prepared.isArchived||options.stages&&explicitlyInArchive(prepared,options.stages))assertArchiveRequirements(prepared);
+  return (await createProcessesWithIdentity([prepared],actor,true))[0];
  }
 }
 /** Grava somente o registro factual e auditoria; não realiza uma decisão. */
@@ -171,8 +176,11 @@ export async function recordSharedEffectiveApproval(expected:ProcessTask,approve
    comments:approvalTimeComments(approved,actor,'effective',before?.approvedAt,approvedAt,at,'comment-approval-effective-'+auditId),
    approvalEffectiveRegistration:approvedAt?{approvedAt,registeredAt:at,registeredBy:actor.name,registeredById:actor.id}:undefined,
    auditLogs:[{id:auditId,taskId:task.id,processNumber:task.processNumber,timestamp:at,user:actor.name,action:approvedAt?'Data e hora da aprovação efetiva registradas':'Data e hora da aprovação efetiva removidas',previousValue:before?.approvedAt||'Não informado',newValue:approvedAt||'Não informado',details:needsDecision?'Aprovação e mudança de etapa registradas na mesma operação.':'Atualização do registro da aprovação efetiva.'},...(approved.auditLogs||[])]});
-  tx.update(ref,{task:updated,updatedAt:at});
-  return updated;
+  if(needsDecision&&updated.currentStageId!==task.currentStageId&&isFormalFinalStage(stages.find(s=>s.id===updated.currentStageId)))assertUnilateralFinancialRequirements(updated);
+  if(needsDecision&&explicitlyInArchive(updated,stages)&&!explicitlyInArchive(task,stages))assertArchiveRequirements(updated);
+  const validated=afterApproval(updated,stages)?clean(ensurePostApprovalPendings(updated,at)):updated;
+  tx.update(ref,{task:validated,updatedAt:at});
+  return validated;
  });
 }
 /** Registra uma vez o início real da análise, mesmo com duas sessões abertas. */
@@ -295,6 +303,7 @@ export async function advanceSharedProcesses(ids:string[],destination:Stage,stag
     const audit={id:crypto.randomUUID(),taskId:task.id,processNumber:task.processNumber,timestamp:nowIso,user:actor.name,action:'Mudança de Etapa',previousValue:source.name,newValue:destination.name,details:reason};
     const updated:ProcessTask={...task,currentStageId:destination.id,currentStageStartedAt:nowIso,currentStageDeadlineAt:deadline,isOverdueEver:task.isOverdueEver||overdue,timers,history:[change,...task.history],auditLogs:[audit,...task.auditLogs],comments:appendStageTransitionComment(task,change.id,destination.name,actor,nowIso)};
     const withApprovalPending=synchronizeApprovalForwardingPending(updated,stages,nowIso,task);
+    if(isFormalFinalStage(destination))assertUnilateralFinancialRequirements(updated);
     if(explicitlyInArchive(updated,stages)&&!explicitlyInArchive(task,stages))assertArchiveRequirements(updated);
     tx.update(ref,{task:clean(afterApproval(withApprovalPending,stages)?ensurePostApprovalPendings(preserveSavedReviewPendingStateOnStageChange(withApprovalPending),nowIso):preserveSavedReviewPendingStateOnStageChange(withApprovalPending)),updatedAt:nowIso});
     return task.processNumber;
