@@ -24,6 +24,15 @@ assert.equal(unilateralFinancialRequirements(partial).find(r=>r.id===FINANCIAL_P
 assert.throws(()=>assertUnilateralFinancialRequirements(partial),/Finalização bloqueada/);
 const paid={...refund,paymentEntries:[entry('1','iptu',20000,'IPTU'),entry('2','costs',10000,'Custas'),entry('3','refund:1',70000,'Provisionado')]};
 assert.doesNotThrow(()=>assertUnilateralFinancialRequirements(paid));
-assert.throws(()=>assertUnilateralFinancialRequirements({...paid,paymentEntries:paid.paymentEntries.map(p=>({...p,proof:''}))}),/Finalização bloqueada/);
+const registered={...paid,paymentEntries:paid.paymentEntries.map(p=>({...p,status:'programado' as const,paidDate:'',proof:''}))};
+assert.doesNotThrow(()=>assertUnilateralFinancialRequirements(registered));
+assert.ok(unilateralFinancialRequirements(registered).every(r=>r.done&&r.paid===0&&r.registered===r.required));
+assert.throws(()=>assertUnilateralFinancialRequirements({...registered,paymentEntries:registered.paymentEntries.map((p,i)=>i===0?{...p,plannedDate:''}:p)}),/Finalização bloqueada/);
+assert.throws(()=>assertUnilateralFinancialRequirements({...registered,paymentEntries:registered.paymentEntries.map((p,i)=>i===0?{...p,processNumber:''}:p)}),/Finalização bloqueada/);
+assert.throws(()=>assertUnilateralFinancialRequirements({...registered,paymentEntries:registered.paymentEntries.map((p,i)=>i===0?{...p,status:'cancelado' as const}:p)}),/Finalização bloqueada/);
+const allocations={...refund,paymentAllocations:{iptu:{paymentDate:'2026-12-01',paymentProcessNumber:'456'},costs:{paymentDate:'2026-12-01',paymentProcessNumber:'789'},provisioned:{paymentDate:'2026-12-01',paymentProcessNumber:'012'}}};
+assert.doesNotThrow(()=>assertUnilateralFinancialRequirements(allocations));
+assert.equal(synchronizeUnilateralFinancialPendings(registered,at).pendings.filter(p=>p.status==='pendente').length,0);
+assert.ok(registered.paymentEntries.every(p=>p.status==='programado'),'Confirmação cadastral não inventa quitação');
 assert.doesNotThrow(()=>assertUnilateralFinancialRequirements({...refund,category:'Distrato Bilateral'}));
 console.log('Revisão financeira unilateral: OK');
