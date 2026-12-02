@@ -1,4 +1,5 @@
 import React from 'react';
+import {INITIAL_ADMIN_EMAIL} from '../../services/accessPolicy';
 import type {AccountProfile,Department} from '../../services/accessPolicy';
 
 interface Props {
@@ -21,7 +22,7 @@ export function AccountDepartmentsSection({departments,name,busy,onNameChange,on
   </form></details>
   {departments.map(d=><div key={d.id} className="flex justify-between gap-2 border-b py-2 text-xs">
    <div><strong>{d.name}</strong><span className="ml-2 text-slate-500">{d.active?'Ativo':'Desativado'} · {users.filter(u=>u.departmentId===d.id&&u.active).length} ativos / {users.filter(u=>u.departmentId===d.id).length} usuários</span><details className="mt-1"><summary className="cursor-pointer text-slate-600">Integrantes</summary>{users.filter(u=>u.departmentId===d.id).map(u=><p key={u.id} className="py-1">{u.name} · {u.role}{!u.active?' (inativo)':''}</p>)}</details></div>
-   {d.id!=='initial-0'&&<button type="button" disabled={busy} onClick={()=>onToggle(d)} className="text-blue-700">{d.active?'Desativar':'Reativar'}</button>}
+   {users.some(u=>u.email.toLowerCase()===INITIAL_ADMIN_EMAIL&&u.departmentId===d.id)?<span className="text-xs font-semibold text-slate-500">Departamento do administrador protegido</span>:d.id!=='initial-0'&&<button type="button" disabled={busy} onClick={()=>onToggle(d)} className="text-blue-700">{d.active?'Desativar':'Reativar'}</button>}
   </div>)}
  </section>;
 }
