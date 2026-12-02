@@ -1,4 +1,4 @@
-import type {ProcessTask,PendingItem,Stage,ProcessPaymentEntry} from '../types';
+import type {ProcessTask,PendingItem,Stage,ProcessPaymentEntry,AdministrativeCancellationData,DistratoScreenData} from '../types';
 import {getAdministrativeRefund} from './refundDeductions';
 import {administrativeChargeSummary,administrativeCostItems} from './administrativeCharges';
 import {validPaymentDay} from './paymentEntries';
@@ -16,14 +16,14 @@ function kind(p:ProcessPaymentEntry):Kind|undefined{
 }
 export function unilateralFinancialRequirements(task:ProcessTask):FinancialRequirement[]{
  if(task.category!=='Distrato Unilateral')return [];
- const a=task.adminCancellationData||{},d=task.distratoData||{};
+ const a:Partial<AdministrativeCancellationData>=task.adminCancellationData||{},d:Partial<DistratoScreenData>=task.distratoData||{};
  const admin={...a,iptuRevenueItems:allowedCostItems(a.iptuRevenueItems||[],task.category),costRevenueItems:allowedCostItems(a.costRevenueItems||[],task.category)};
  const fiscal=administrativeChargeSummary(admin);
  let summary:ReturnType<typeof getAdministrativeRefund>|undefined;
  try{summary=getAdministrativeRefund(task);}catch{/* Invalid financial source is a blocking review. */}
- const base=cents(summary?.allocationBase);
+ const base=typeof a.refundBaseAmount==='number'&&Number.isFinite(a.refundBaseAmount)?cents(a.refundBaseAmount):typeof d.totalPaidAmount==='number'&&typeof d.calculatedRetentionAmount==='number'?Math.max(0,cents(d.totalPaidAmount)-cents(d.calculatedRetentionAmount)):cents(summary?.allocationBase);
  const iptu=Math.max(cents(summary?.allocationRows[0]?.amount),cents(d.outstandingIptuAmount),cents(fiscal.iptuAmount),cents(a.iptuPaymentAmount));
- const costs=Math.max(cents(summary?.allocationRows[1]?.amount),cents(d.outstandingSaleCostsAmount),cents(a.importedFinancials?.costs),administrativeCostItems(admin,task.category).reduce((s,i)=>s+cents(i.amount),0));
+ const costs=Math.max(cents(summary?.allocationRows[1]?.amount),cents(d.outstandingSaleCostsAmount),cents(summary?.importedFinancials?.costs),administrativeCostItems(admin,task.category).reduce((s,i)=>s+cents(i.amount),0));
  const indicated=Boolean(a.hasIptuPayment||a.iptuYearsDescription?.trim()||a.iptuPaymentAmount||fiscal.unverifiedLegacyIptu||(!fiscal.hasCalculatedSource&&cents(a.iptuPendingAmount)>0)||(!fiscal.hasCalculatedSource&&cents(a.iptuBaseValue)>0)||fiscal.iptu.error||admin.iptuRevenueItems.some(i=>cents(i.amount)>0&&i.useCalculationDate===true&&!admin.calculationDate));
  const refund=cents(summary?.finalAmount);
  const iptuRequired=Math.min(base,iptu);
@@ -49,7 +49,7 @@ export function unilateralFinancialRequirements(task:ProcessTask):FinancialRequi
  if(costsRequired>0)add('costs','Confirmar regularização das custas',costsRequired,'Pagamento efetivo com data, valor e referência de comprovante.');
  if(refund>0)add('refund','Confirmar restituição ao titular',refund,'Pagamento efetivo de todas as parcelas de restituição.');
  const reviewReasons=[
-  !summary?'Cálculo financeiro inválido ou indisponível.':'',
+  !summary||(!task.adminCancellationData&&!task.distratoData)?'Cálculo financeiro inválido ou indisponível.':'',
   indicated&&iptu===0?'IPTU indicado sem valor apurado.':'',
   fiscal.unverifiedLegacyIptu?'IPTU legado sem conferência.':'',
   iptu>iptuRequired?'IPTU superior ao saldo disponível: conferir destinação e débito remanescente.':'',
