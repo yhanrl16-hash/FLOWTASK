@@ -1,3 +1,4 @@
+import {effectiveInspectionPendings} from './reviewPendings';
 import type {ProcessTask,Stage} from '../types';
 import {dashboardSlaBucket,inspectionState,isStalled,completionDuration,hasRepeatedStage} from './dashboardMetrics';
 import {isOpenPriorityProcess,resolveProcessPriority,resolveAutomaticProcessPriority} from './processPriority';
@@ -16,7 +17,7 @@ const levelRank:Record<RiskLevel,number>={critical:3,high:2,moderate:1};
 const priorityRank={urgente:4,alta:3,normal:2,baixa:1};
 const validStamp=(v:unknown)=>typeof v==='string'&&v.trim()?Date.parse(v):NaN;
 const uniqueTasks=(tasks:readonly ProcessTask[])=>[...new Map(tasks.filter(t=>t.id).map(t=>[t.id,t])).values()];
-const activePending=(task:ProcessTask)=>(task.pendings||[]).filter(p=>p.status==='pendente'||p.status==='em_andamento');
+const activePending=(task:ProcessTask,stages:Stage[])=>effectiveInspectionPendings(task,task.pendings||[],stages).filter(p=>p.status==='pendente'||p.status==='em_andamento');
 const median=(items:number[])=>{const v=[...items].sort((a,b)=>a-b);const m=Math.floor(v.length/2);return v.length%2?v[m]:(v[m-1]+v[m])/2;};
 export function buildFlowIntelligence(tasks:readonly ProcessTask[],stages:Stage[],now:Date,stalledHours=48,clockReady=true){
  const all=uniqueTasks(tasks),active=all.filter(t=>isOpenPriorityProcess(t,stages));
@@ -35,7 +36,7 @@ export function buildFlowIntelligence(tasks:readonly ProcessTask[],stages:Stage[
    if(deadline.source==='pagamento')add(task.id,'payment',deadline.daysRemaining<=0?'critical':'high',deadline.reason);
    if(deadline.source==='vistoria'&&inspection==='valida')add(task.id,'inspection','high',deadline.reason);
   }
-  const pending=activePending(task);
+  const pending=activePending(task,stages);
   if(pending.length)add(task.id,'pending','high',pending.length+' pendência(s) ativa(s).');
   if(clockReady&&!task.slaPause?.pausedAt&&isStalled(task,stages,now,stalledHours))add(task.id,'stalled','moderate','Sem movimentação de etapa há pelo menos '+stalledHours+' horas úteis.');
   if(!stageIds.has(task.currentStageId))add(task.id,'integrity','high','Etapa atual não localizada no catálogo.');
@@ -110,7 +111,7 @@ export function buildAdvancedFlowAnalytics(tasks:readonly ProcessTask[],stages:S
   if(hasRepeatedStage(t))rework++;
   const effective=effectiveApprovalTime(t,stages,now),forwarded=validStamp(t.approvalForwardedAt);
   if(effective&&Number.isFinite(forwarded)&&validStamp(effective.at)>=forwarded)approvalWaits.push(validStamp(effective.at)-forwarded);
-  if(isOpenPriorityProcess(t,stages))for(const p of activePending(t)){
+  if(isOpenPriorityProcess(t,stages))for(const p of activePending(t,stages)){
    const label=p.description?.trim()||'Motivo não informado';pendingReasons.set(label,(pendingReasons.get(label)||0)+1);
   }
   const completed=t.completionRegistration;
