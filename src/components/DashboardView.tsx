@@ -1,11 +1,8 @@
-import {archiveNavigationCount} from '../utils/archiveNavigation';
-import {approvalNavigationCount} from '../utils/approvalNavigation';
-import {isOperationallyActive,dashboardSlaBucket,matchesDashboardSla,matchesDashboardStage,hasRepeatedStage,isStalled,completionDuration,openingBuckets,inspectionState} from '../utils/dashboardMetrics';
-import {dashboardFinancialTotals} from '../utils/dashboardFinancialMetrics';
+import {dashboardSnapshot} from '../utils/dashboardSnapshot';
+import {dashboardSlaBucket,hasRepeatedStage,isStalled,openingBuckets} from '../utils/dashboardMetrics';
 import {resolveProcessPriority,isOpenPriorityProcess} from '../utils/processPriority';
 import {summarizeReviewWork,formatConferenceWorkTime} from '../utils/conferenceWorkClock';
 import {taskNameWithSale} from '../utils/processIdentity';
-import {pendingsWithSavedReview} from '../utils/reviewPendings';
 import React, {useState} from 'react';
 import {DashboardWindowLayout} from './DashboardWindowLayout';
 import {DashboardCardColorEditor} from './DashboardCardColorEditor';
@@ -32,8 +29,7 @@ import {
   Palette,
 } from 'lucide-react';
 import { ProcessTask, Stage, User } from '../types';
-import { calculateProcessSLA, formatDuration, isTaskCompletedOrFinal, isTaskCanceled } from '../utils/sla';
-import {getProcessesInNavigationGroup} from '../utils/processNavigationCounts';
+import { calculateProcessSLA, formatDuration } from '../utils/sla';
 import { Plus, FileSpreadsheet, RotateCcw } from 'lucide-react';
 import {
   formatBRL,
@@ -137,84 +133,11 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
   const selectedHeatmapDay=heatmapDays.find(day=>day.key===heatmapSelectedDate);
   const stalledTasks=React.useMemo(()=>tasks.filter(t=>isStalled(t,stages,now,stalledHours)),[tasks,stages,now.getTime(),stalledHours]);
   const reworkedTasks=React.useMemo(()=>tasks.filter(hasRepeatedStage),[tasks]);
-  const activeCount=tasks.filter(t=>isOperationallyActive(t,stages)).length;
-  const slaCount=tasks.filter(t=>!['sem_sla','pausado'].includes(dashboardSlaBucket(t,stages,now))).length;
-  const pausedCount=tasks.filter(t=>dashboardSlaBucket(t,stages,now)==='pausado').length;
   const [selectedChartBar,setSelectedChartBar]=useState<number|null>(null);
   const [chartMode,setChartMode]=useState<'bars'|'line'>('bars');
-  const totalTasks = tasks.length;
-  const emConferenciaCount = tasks.filter(t=>matchesDashboardStage(t,stages,'__conferencia',now)).length;
-  // Os KPIs de grupos contam os mesmos processos das abas laterais e listas,
-  // inclusive etapas personalizadas ou associadas a mais de uma aba.
-  const emAprovacaoCount = approvalNavigationCount(tasks,stages,now);
-  const aguardandoPagamentoCount = getProcessesInNavigationGroup(tasks,stages,'payments').length;
-  const pagamentoEmAndamentoCount = tasks.filter(t=>matchesDashboardStage(t,stages,'__pagamento_andamento',now)).length;
-  const finalizadosCount = getProcessesInNavigationGroup(tasks,stages,'completed').length;
-  // Participar da aba Finalizados não equivale necessariamente a estar concluído.
-  const emEtapaFinalCount=tasks.filter(t=>isTaskCompletedOrFinal(t.currentStageId,stages)).length;
-  const canceladosCount = tasks.filter((t) => isTaskCanceled(t.currentStageId, stages)).length;
-
-  let dentroDoPrazo = 0;
-  let proximoVencimento = 0;
-  let vencendo = 0;
-  let vencidos = 0;
-  let vencidos24h = 0;
-  let vencidos48h = 0;
-
-  tasks.forEach(t=>{
-    const bucket=dashboardSlaBucket(t,stages,now);
-    if(bucket==='prazo_vencido'){
-      vencidos++;
-      if(matchesDashboardSla(t,stages,now,'vencidos_24h'))vencidos24h++;
-      if(matchesDashboardSla(t,stages,now,'vencidos_48h'))vencidos48h++;
-    }else if(bucket==='vencendo')vencendo++;
-    else if(bucket==='proximo_do_vencimento')proximoVencimento++;
-    else if(bucket==='dentro_do_prazo')dentroDoPrazo++;
-  });
+  const snapshot=React.useMemo(()=>dashboardSnapshot(tasks,stages,users,now),[tasks,stages,users,now]);
+  const {activeCount,slaCount,pausedCount,totalTasks,emConferenciaCount,emAprovacaoCount,aguardandoPagamentoCount,pagamentoEmAndamentoCount,finalizadosCount,emEtapaFinalCount,canceladosCount,dentroDoPrazo,proximoVencimento,vencendo,vencidos,vencidos24h,vencidos48h,responsibleStats,stageStats,unilateralCount,bilateralCount,acordoCount,expiredInspections,pendingInspections,finance}=snapshot;
   const priorityTasks=tasks.filter(t=>isOpenPriorityProcess(t,stages)).map(task=>({task,priority:resolveProcessPriority(task,stages,now)})).filter(row=>['alta','urgente'].includes(row.priority.level)).sort((a,b)=>(a.priority.level==='urgente'?0:1)-(b.priority.level==='urgente'?0:1)||(a.priority.daysRemaining??Infinity)-(b.priority.daysRemaining??Infinity));
-  const responsibleStats = users.map((user) => {
-    const userTasks = tasks.filter(
-      (t) => (t.currentAssignee||'').trim().toLowerCase() === user.name.trim().toLowerCase()
-    );
-
-    let pendentesCount = 0;
-    let emAndamentoCount = 0;
-    let vencidasCount = 0;
-    let finalizadasCount = 0;
-    let totalCompletedDurationMs = 0;
-    let completedItemsCount = 0;
-
-    userTasks.forEach((t) => {
-      const isCompleted = isTaskCompletedOrFinal(t.currentStageId, stages);
-      const slaActive = dashboardSlaBucket(t,stages,now)==='prazo_vencido';
-      const sla = calculateProcessSLA(t, stages, now);
-
-      if (isCompleted) {
-        finalizadasCount++;
-        const dur=completionDuration(t);
-        if(dur!==null){totalCompletedDurationMs+=dur;completedItemsCount++;}
-      } else if (isOperationallyActive(t,stages)) {
-        // Após a aprovação o processo continua em andamento, porém sem SLA.
-        emAndamentoCount++;
-        pendentesCount += pendingsWithSavedReview(t,stages).filter((p) => p.status === 'pendente' || p.status === 'em_andamento').length;
-        if (slaActive && sla.isOverdue) vencidasCount++;
-      }
-    });
-
-    const avgDuration =
-      completedItemsCount > 0 ? formatDuration(totalCompletedDurationMs / completedItemsCount) : 'Não aferido';
-
-    return {
-      user,
-      total: userTasks.length,
-      pendentes: pendentesCount,
-      emAndamento: emAndamentoCount,
-      vencidas: vencidasCount,
-      finalizadas: finalizadasCount,
-      avgDuration,
-    };
-  });
-
   const urgentTasks = tasks
     .filter((t) => {
       return ['prazo_vencido','vencendo'].includes(dashboardSlaBucket(t,stages,now));
@@ -225,20 +148,6 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
       return slaA.remainingMs - slaB.remainingMs;
     });
 
-  const stageStats = stages.map((s) => ({
-    stage: s,
-    count: tasks.filter((t) => t.currentStageId === s.id).length,
-  }));
-
-  // Categorias Obrigatórias (Distrato Unilateral, Distrato Bilateral, Acordo Jurídico)
-  const unilateralCount = tasks.filter((t) => t.category === 'Distrato Unilateral').length;
-  const bilateralCount = tasks.filter((t) => t.category === 'Distrato Bilateral').length;
-  const acordoCount = tasks.filter((t) => t.category === 'Acordo Jurídico').length;
-
-  // Vistorias com mais de 30 dias (Vencidas)
-  const expiredInspections=tasks.filter(t=>inspectionState(t,stages,now)==='vencida');
-  const pendingInspections=tasks.filter(t=>['ausente','invalida'].includes(inspectionState(t,stages,now)));
-  const finance=React.useMemo(()=>dashboardFinancialTotals(tasks),[tasks]);
   const showMoney=(m:{cents:number;samples:number})=>m.samples?formatBRL(m.cents/100):'Sem registros';
   return (
     <div ref={dashboardRootRef} className="ft-glass-dashboard ft-theme-dashboard flex flex-col gap-6 pb-12">
@@ -653,7 +562,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
           className="ft-dashboard-color-card ft-theme-panel bg-white border border-slate-200 rounded-xl p-3.5 shadow-xs cursor-pointer hover:border-indigo-400 transition"
         >
           <div className="text-xs text-slate-500 font-medium">Etapa não localizada</div>
-          <div className="text-xl font-bold text-slate-800 mt-1">{tasks.filter(t=>matchesDashboardStage(t,stages,'__sem_etapa',now)).length}</div>
+          <div className="text-xl font-bold text-slate-800 mt-1">{snapshot.missingStage}</div>
           <div className="text-[10px] text-slate-400 mt-0.5">Requer conferência</div>
         </div>
 
@@ -708,7 +617,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
           className="ft-dashboard-color-card ft-theme-panel bg-white border border-emerald-200 rounded-xl p-3.5 shadow-xs cursor-pointer hover:border-emerald-400 transition"
         >
           <div className="text-xs text-emerald-700 font-medium">Arquivo</div>
-          <div className="text-xl font-bold text-emerald-800 mt-1">{archiveNavigationCount(tasks,stages)}</div>
+          <div className="text-xl font-bold text-emerald-800 mt-1">{snapshot.archiveCount}</div>
           <div className="text-[10px] text-emerald-600/70 mt-0.5">Pendentes de envio e enviados</div>
         </div>
 

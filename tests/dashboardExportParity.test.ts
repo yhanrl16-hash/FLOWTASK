@@ -1,0 +1,17 @@
+import assert from 'node:assert/strict';
+import {readFileSync} from 'node:fs';
+import {dashboardSnapshot,dashboardIndicatorRows,dashboardMoneyRows,dashboardProcessSla} from '../src/utils/dashboardSnapshot';
+import type {ProcessTask,Stage} from '../src/types';
+const now=new Date('2026-12-02T18:00:00Z');
+const stages=[{id:'review',name:'Conferência',order:1},{id:'final',name:'Finalizado',order:2,isFinal:true,sidebarGroup:'completed'}] as Stage[];
+const row=(id:string,category:string,currentStageId:string)=>({id,processNumber:id,taskName:id,category,processType:'legado',currentStageId,openedAt:'2026-12-01T12:00:00Z',currentStageStartedAt:'2026-12-01T12:00:00Z',timers:[],pendings:[],history:[],approvals:[],comments:[],auditLogs:[],priority:'normal'} as unknown as ProcessTask);
+const tasks=[row('1','Distrato Unilateral','review'),row('2','Distrato Bilateral','final'),row('3','Acordo Jurídico','missing')];
+const s=dashboardSnapshot(tasks,stages,[],now);
+assert.equal(s.totalTasks,3);assert.equal(s.emEtapaFinalCount,1);assert.equal(s.missingStage,1);assert.equal(s.unilateralCount,1);assert.equal(s.bilateralCount,1);assert.equal(s.acordoCount,1);
+assert.equal(dashboardProcessSla(tasks[2],stages,now).label,'Sem SLA');
+assert.equal(dashboardProcessSla(tasks[2],stages,now).delayHours,0);
+assert.equal(Object.fromEntries(dashboardIndicatorRows(s))['Processos cadastrados'],'3');
+assert.equal(Object.fromEntries(dashboardIndicatorRows(s))['Arquivo'],String(s.archivePending+s.archiveSent));
+assert.ok(dashboardMoneyRows(s).some(r=>r[1]==='Sem registros'));
+for(const path of ['src/components/DashboardView.tsx','src/components/ReportsView.tsx'])assert.match(readFileSync(path,'utf8'),/dashboardSnapshot\(tasks,stages,users,now\)/);
+console.log('Dashboard e relatório compartilham indicadores, status SLA e fontes financeiras.');
