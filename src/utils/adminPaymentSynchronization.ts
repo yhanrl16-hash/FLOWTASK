@@ -1,6 +1,6 @@
 import type {ProcessTask,ProcessPaymentEntry} from '../types';
 import {processPaymentSources} from './processPaymentSources';
-import {resolvePaymentAllocations,legacyProvisionedPayment,PAYMENT_ALLOCATION_KEYS,type PaymentAllocationKey,type PaymentAllocationDetails} from './paymentAllocations';
+import {resolvePaymentAllocations,legacyProvisionedPayment,isPaymentScheduleConfirmed,PAYMENT_ALLOCATION_KEYS,type PaymentAllocationKey,type PaymentAllocationDetails} from './paymentAllocations';
 import {validPaymentDay} from './paymentEntries';
 
 const keyOf=(id:string):PaymentAllocationKey|undefined=>id==='iptu'||id==='costs'?id:/^refund:\d+$/.test(id)?'provisioned':undefined;
@@ -25,7 +25,7 @@ export function paymentAllocationsFromEntries(task:ProcessTask){
   const dates=[...new Set(linked.map(r=>text(r.plannedDate)))];
   const number=numbers.join(' / '),date=dates.length===1?dates[0]:'';
   allocations[key]={...previous,paymentProcessNumber:number,paymentDate:date,
-   scheduleConfirmed:previous?.scheduleConfirmed===true&&eq(metadata(previous),[number,date])};
+   scheduleConfirmed:isPaymentScheduleConfirmed({paymentDate:date,paymentProcessNumber:number})};
  }
  return allocations;
 }

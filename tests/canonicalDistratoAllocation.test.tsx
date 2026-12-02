@@ -88,8 +88,8 @@ assert.deepEqual([aligned.iptu?.amount,aligned.costs?.amount,aligned.provisioned
 assert.equal(aligned.iptu?.paymentDate,'2026-12-11');
 assert.equal(aligned.costs?.paymentProcessNumber,'CU-01');
 assert.equal(aligned.provisioned?.paymentDate,'2026-12-13');
-assert.equal(aligned.costs?.scheduleConfirmed,false,'Valor alterado invalida confirmação anterior');
-assert.equal(aligned.provisioned?.scheduleConfirmed,false);
+assert.equal(aligned.costs?.scheduleConfirmed,true,'Alterar valor não exige confirmação manual quando os dados de pagamento permanecem válidos');
+assert.equal(aligned.provisioned?.scheduleConfirmed,true);
 assert.equal(JSON.stringify(task),before,'Não mutar processo ou CSV durante cálculos');
 
 const saved=synchronizeDistratoToAdministrative(task,d);

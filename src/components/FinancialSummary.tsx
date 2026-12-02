@@ -1,4 +1,5 @@
 import React from 'react';
+import {CheckCircle} from 'lucide-react';
 import {paymentSourceTab,revenueSourceSection} from '../utils/financialSourceNavigation';
 import type {FinancialSourceTab,AdminFinancialSection} from '../utils/financialSourceNavigation';
 import {buildFinancialSummary,FinancialSummarySource,FINANCIAL_SUMMARY_RULES} from '../utils/financialSummary';
@@ -11,7 +12,7 @@ import {formatBRL} from '../utils/processCalculations';
 import {NewBadge} from './NewBadge';
 import {refundCostAlert} from '../utils/refundCostAlert';
 import {administrativeChargeSummary} from '../utils/administrativeCharges';
-import {resolvePaymentAllocations, updatePaymentAllocation} from '../utils/paymentAllocations';
+import {resolvePaymentAllocations, updatePaymentAllocation,isPaymentScheduleConfirmed} from '../utils/paymentAllocations';
 import type {PaymentAllocationKey,PaymentAllocationDetails,PaymentAllocations} from '../utils/paymentAllocations';
 type Props = {
  source:FinancialSummarySource;
@@ -37,18 +38,12 @@ function PaymentCells({id,label,allocations,calculatedAmount,lockedAmount=false,
  const calculatedKnown=typeof calculatedAmount==='number'&&Number.isFinite(calculatedAmount)&&calculatedAmount>0;
  const displayedAmount=lockedAmount?calculatedAmount:
    details.amount??(calculatedKnown?calculatedAmount:undefined);
- const aligned=(!lockedAmount||typeof details.amount==='number'&&
-   Math.round(details.amount*100)===Math.round((calculatedAmount??0)*100));
- const scheduleConfirmed=details.scheduleConfirmed===true&&aligned;
- // Ao registrar/confirmar a programação, persistir a origem real exibida
- // no campo de valor, sem inventar montante nem alterar a restituição.
+ const scheduleConfirmed=isPaymentScheduleConfirmed(details);
+ // Confirma automaticamente a programação ao preencher os dois campos.
+ // O salvamento principal permanece responsável pela persistência.
  const update=(change:Partial<PaymentAllocationDetails>)=>onChange?.(updatePaymentAllocation(
-  allocations,id,{...details,amount:displayedAmount,...change,scheduleConfirmed:false},
+  allocations,id,{...details,amount:displayedAmount,...change},
  ));
- const validDate=Boolean(details.paymentDate&&/^\d{4}-\d{2}-\d{2}$/.test(details.paymentDate)&&!Number.isNaN(Date.parse(details.paymentDate+'T12:00:00')));
- const confirm=()=>{if(!validDate)return;onChange?.(updatePaymentAllocation(
-  allocations,id,{...details,amount:displayedAmount,scheduleConfirmed:true},
- ));};
  const dateLabel=`Data de pagamento da ${label}`;
  const processLabel=`Processo de pagamento da ${label}`;
  const inputClass='block w-full min-w-0 rounded-md border border-slate-200 bg-white px-2 py-1.5 text-xs font-normal text-slate-900 focus:border-indigo-500 focus:outline-none';
@@ -68,9 +63,10 @@ function PaymentCells({id,label,allocations,calculatedAmount,lockedAmount=false,
     ? <input data-collab-field={`paymentAllocations.${id}.paymentProcessNumber`} aria-label={processLabel} type="text" maxLength={80} value={details.paymentProcessNumber} placeholder="Nº do processo" onChange={e=>update({paymentProcessNumber:e.target.value})} className={inputClass}/>
     : <span data-collab-field={`paymentAllocations.${id}.paymentProcessNumber`} aria-label={processLabel} className="break-words text-xs">{details.paymentProcessNumber||''}</span>}
   </td>
-  <td className="min-w-40 p-1.5">
-   {onChange ? <button type="button" disabled={!validDate||scheduleConfirmed} onClick={confirm} aria-label={`Confirmar agendamento de ${label}`} className="w-full rounded-md bg-indigo-600 px-2 py-2 text-xs font-bold text-white disabled:cursor-not-allowed disabled:bg-slate-400">{scheduleConfirmed?'Agendamento confirmado':'Confirmar agendamento'}</button>
-   : <span className={scheduleConfirmed?'text-xs font-semibold text-emerald-700':'text-xs text-slate-500'}>{scheduleConfirmed?'Agendado':'Não agendado'}</span>}
+  <td className="w-20 p-1.5 text-center">
+   {scheduleConfirmed
+    ? <span role="img" aria-label={`Agendamento confirmado de ${label}`} title="Agendamento confirmado automaticamente" className="inline-flex text-emerald-500"><CheckCircle size={16} strokeWidth={2} aria-hidden="true"/></span>
+    : <span aria-label={`Agendamento pendente de ${label}`} title="Informe data e número do processo de pagamento" className="text-xs text-slate-500">—</span>}
   </td>
  </>;
 }
@@ -238,7 +234,7 @@ export function FinancialSummary({source,paymentAllocations,readOnlyPaymentKeys=
  </div>
  {installmentTable}
  {onPaymentAllocationsChange&&readOnlyPaymentKeys.length>0&&<p className="text-xs font-semibold">Pagamentos liquidados ou divididos em múltiplos vínculos/parcelas: referências e datas são exibidas aqui; edite os registros individuais na aba Pagamento para preservar valores e comprovantes.</p>}
- {onPaymentAllocationsChange&&<p className="text-[11px] text-slate-600">Preencha a data, clique em Confirmar agendamento na parcela e depois salve o processo no botão principal. Alterações posteriores exigem nova confirmação. Agendar não confirma quitação nem altera o cálculo financeiro.</p>}
+ {onPaymentAllocationsChange&&<p className="text-[11px] text-slate-600">O agendamento é confirmado automaticamente quando a data e o número do processo de pagamento são válidos. Salve o processo no botão principal. Agendar não confirma quitação nem altera o cálculo financeiro.</p>}
  {summary.accountingBalance<0&&<p role="status" className="text-xs text-slate-600">Provisionado limitado a R$ 0,00 porque os abatimentos superam a base disponível. A diferença permanece separada para conferência contábil.</p>}
  <p className="text-xs text-slate-600">{FINANCIAL_SUMMARY_RULES.find(r=>r.id==='provisioned')?.formula} Consulte a memória completa em Regras e Cálculos.</p>
  </section>;

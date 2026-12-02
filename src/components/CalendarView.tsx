@@ -1,3 +1,4 @@
+import {isPaymentScheduleConfirmed,resolvePaymentAllocations} from '../utils/paymentAllocations';
 import {calendarCategories,calendarCategoryLabels,categoryColor} from '../utils/calendarCategories';
 import {GoogleCalendarConnection} from './GoogleCalendarConnection';
 import {TodayEventsNote, buildTodayEvents, unlinkedGoogleEvents} from './TodayEventsNote';
@@ -43,9 +44,10 @@ export function buildProcessCalendarEvents(tasks: ProcessTask[]): CalendarEvent[
     // Três compromissos do próprio processo, com IDs estáveis para evitar duplicação.
     // A alteração da data atualiza o evento quando a tarefa é salva no Firestore.
     const allocationLabels={iptu:'IPTU',costs:'Custas',provisioned:'Provisionado'};
+    const allocations=resolvePaymentAllocations(task);
     for(const key of ['iptu','costs','provisioned'] as const){
-      const allocation=task.paymentAllocations?.[key];
-      if(allocation?.paymentDate && allocation.scheduleConfirmed===true){
+      const allocation=allocations[key];
+      if(isPaymentScheduleConfirmed(allocation)){
         add(allocation.paymentDate,'Pagamento previsto · '+allocationLabels[key]+
           (allocation.paymentProcessNumber?' · Proc. '+allocation.paymentProcessNumber:''),'pagamento',
           'allocation-'+key,allocation.amount);
@@ -61,7 +63,7 @@ export function buildProcessCalendarEvents(tasks: ProcessTask[]): CalendarEvent[
     // Prioriza a data efetiva, quando existir, e senão a data do provisionado.
     const capysReminderDate=paymentConfirmed && task.payment?.paidAt
       ? task.payment.paidAt
-      : task.paymentAllocations?.provisioned?.scheduleConfirmed===true ? task.paymentAllocations.provisioned.paymentDate : undefined;
+      : isPaymentScheduleConfirmed(allocations.provisioned) ? allocations.provisioned.paymentDate : undefined;
     add(capysReminderDate,'Lembrete · fechar atendimento no CAPYS após conferir o pagamento',
       'prazo','capys-close-after-payment');
     add(task.expectedEndAt, 'Prazo previsto do processo', 'prazo', 'process-deadline');

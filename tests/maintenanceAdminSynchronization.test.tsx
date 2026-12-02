@@ -49,8 +49,8 @@ assert.equal(saved.paymentAllocations?.provisioned?.amount,680);
 assert.equal(saved.paymentAllocations?.iptu?.paymentDate,'2026-12-12');
 assert.equal(saved.paymentAllocations?.costs?.paymentProcessNumber,'C-01');
 assert.equal(saved.paymentAllocations?.provisioned?.scheduleConfirmed,false,
- 'Mudança do valor deve exigir nova confirmação de agendamento');
-assert.equal(saved.paymentAllocations?.iptu?.scheduleConfirmed,false);
+ 'Sem data válida, não há agendamento confirmado');
+assert.equal(saved.paymentAllocations?.iptu?.scheduleConfirmed,true);
 const allocation=resolveMaintenanceFinancialAllocation(saved);
 assert.ok(allocation,'Espelho vigente tem que ser reconhecido na origem financeira');
 assert.deepEqual([allocation.iptuCents,allocation.costsCents,allocation.refundCents],[23000,9000,68000]);

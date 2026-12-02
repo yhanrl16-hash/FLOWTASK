@@ -90,3 +90,15 @@ assert.equal(reconciled.unreconciledCostDifference,0.02);
 assert.equal(buildFinancialSummary({...reconciledSource,distratoData:{...reconciledSource.distratoData,outstandingSaleCostsAmount:1184.51}}).provisioned,6016.01);
 assert.equal(buildFinancialSummary({...reconciledSource,adminCancellationData:{...reconciledSource.adminCancellationData,refundBaseAmount:8000}}).provisioned,6213.37);
 assert.equal(buildFinancialSummary({...reconciledSource,distratoData:{...reconciledSource.distratoData,outstandingSaleCostsAmount:1184.55}}).provisioned,6016.01);
+
+const onlyDate=updatePaymentAllocation({},'iptu',{paymentDate:'2026-12-15',paymentProcessNumber:''});
+assert.equal(onlyDate.iptu?.scheduleConfirmed,false);
+const auto=updatePaymentAllocation(onlyDate,'iptu',{paymentDate:'2026-12-15',paymentProcessNumber:'3647 e 3648'});
+assert.equal(auto.iptu?.scheduleConfirmed,true);
+for(const patch of [{paymentDate:''},{paymentDate:'2026-02-30'},{paymentProcessNumber:''},{paymentProcessNumber:'pendente'}]){
+ assert.equal(updatePaymentAllocation(auto,'iptu',{...auto.iptu!,...patch}).iptu?.scheduleConfirmed,false);
+}
+assert.equal(resolvePaymentAllocations({paymentDate:'2026-12-15',paymentProcessNumber:'3647'}).provisioned?.scheduleConfirmed,true);
+assert.equal(resolvePaymentAllocations({paymentAllocations:{iptu:{paymentDate:'2026-12-15',paymentProcessNumber:'',scheduleConfirmed:true}}}).iptu?.scheduleConfirmed,false);
+assert.match(formHtml,/Agendamento confirmado de/);
+assert.doesNotMatch(formHtml,/aria-label="Confirmar agendamento/);
