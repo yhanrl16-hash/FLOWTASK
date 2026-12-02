@@ -1,3 +1,6 @@
+import {isPaymentSchedulingStage} from './paymentStageHandoff';
+import {processPaymentSources} from './processPaymentSources';
+import {validPaymentDay} from './paymentEntries';
 import {addWorkingMs} from './slaWorkSchedule';
 import {synchronizeApprovalForwardingPending} from './approvalForwardingPending';
 import {appendStageTransitionComment} from './stageTransitionComment';
@@ -17,7 +20,7 @@ const done=(p:PendingItem)=>p.status==='concluida'&&Boolean(p.completedAt&&Numbe
 export const status52Done=(t:ProcessTask)=>(t.pendings||[]).some(p=>isStatus52(p)&&done(p));
 export const capysDone=(t:ProcessTask)=>(t.pendings||[]).some(p=>p.id===CAPYS_ID&&done(p)&&Boolean(p.notes?.startsWith('Destinatário CAPYS: ')&&p.notes.slice('Destinatário CAPYS: '.length).trim()));
 export function missingArchiveRequirements(task:ProcessTask){
- return [...missingUnilateralFinancialRequirements(task),!status52Done(task)?STATUS52_LABEL:'',!capysDone(task)?CAPYS_LABEL:'',!savedProcessFolderPath(task)?'Informar o caminho da pasta / diretório do processo':''].filter(Boolean);
+ return [...missingUnilateralFinancialRequirements(task),...paymentSchedulingRequirements(task).filter(r=>!r.done).map(r=>r.label),!status52Done(task)?STATUS52_LABEL:'',!capysDone(task)?CAPYS_LABEL:'',!savedProcessFolderPath(task)?'Informar o caminho da pasta / diretório do processo':''].filter(Boolean);
 }
 export function assertArchiveRequirements(task:ProcessTask){
  const missing=missingArchiveRequirements(task);
@@ -49,19 +52,71 @@ export function ensurePostApprovalPendings(task:ProcessTask,at:string):ProcessTa
 }
 export function explicitlyInArchive(task:ProcessTask,stages:readonly Stage[]){
  const stage=stages.find(s=>s.id===task.currentStageId);
- return Boolean(task.isArchived||isRoutedTo(task,'archive')||stage?.sidebarGroups?.includes('archive')||stage?.sidebarGroup==='archive');
+ return Boolean(hasActualArchiveRecord(task)||isArchiveStage(stage));
 }
 export function finalizedStage(stages:readonly Stage[]){
  return stages.find(s=>s.sidebarGroups?.includes('completed')&&!s.sidebarGroups.includes('archive')&&!s.isCanceled&&!s.isApprovalStage)||
  stages.find(s=>s.sidebarGroup==='completed'&&!s.sidebarGroups?.includes('archive')&&!s.isCanceled&&!s.isApprovalStage)||
  stages.find(s=>s.isFinal&&!s.isCanceled&&!s.isApprovalStage&&!s.sidebarGroups?.includes('archive')&&s.sidebarGroup!=='archive');
 }
-const archiveStage=(stage:Stage|undefined)=>Boolean(stage&&(stage.sidebarGroup==='archive'||stage.sidebarGroups?.includes('archive')||/^arquivo(?: geral)?$/i.test(stage.name.trim())));
+/** A associação a uma guia é visual; não torna Finalizados uma remessa. */
+export const isArchiveStage=(stage:Stage|undefined)=>Boolean(stage&&/^(?:arquivo(?: geral)?|arquivado[s]?|encaminhad[oa]s? (?:ao|para o) arquivo(?: geral)?)$/i.test(stage.name.trim()));
+export const isPaymentCompletionStage=(stage:Stage|undefined)=>Boolean(stage&&/^(?:pagamento realizado|pagamento conclu[ií]do|pagamento confirmado|pagamento efetuado|pagamento liquidado)$/i.test(stage.name.trim()));
+export type StageReviewMode='pre'|'operational'|'payment'|'settlement'|'final';
+export function stageReviewMode(task:ProcessTask,stages:readonly Stage[]):StageReviewMode{
+ if(!afterApproval(task,stages))return 'pre';
+ const stage=stages.find(s=>s.id===task.currentStageId);
+ if(isArchiveStage(stage)||isFormalFinalStage(stage)||hasActualArchiveRecord(task))return 'final';
+ if(isPaymentCompletionStage(stage))return 'settlement';
+ if(isPaymentSchedulingStage(stage))return 'payment';
+ return 'operational';
+}
+export const PAYMENT_SCHEDULING_PENDING_PREFIX='post-approval:payment-data:';
+export function paymentSchedulingRequirements(task:ProcessTask){
+ const rows=processPaymentSources(task);
+ const entries=(task.paymentEntries||[]).filter(p=>p.status!=='cancelado');
+ const valid=(p:typeof entries[number])=>Boolean(p.processNumber?.trim()&&validPaymentDay(p.plannedDate)&&Number.isSafeInteger(p.amountCents)&&p.amountCents>0);
+ const result=rows.map(row=>{
+  const linked=entries.filter(p=>p.sourceId===row.id);
+  const covered=linked.filter(valid).reduce((sum,p)=>sum+p.amountCents,0);
+  const done=linked.length?covered>=row.amountCents&&linked.every(valid):Boolean(row.processNumber?.trim()&&validPaymentDay(row.dueDate));
+  return {id:PAYMENT_SCHEDULING_PENDING_PREFIX+row.id,label:'Informar data e número do processo de pagamento — '+row.purpose+' ('+row.parcel+')',done,amountCents:row.amountCents};
+ });
+ for(const p of entries.filter(p=>!p.sourceId||!rows.some(row=>row.id===p.sourceId))){
+  result.push({id:PAYMENT_SCHEDULING_PENDING_PREFIX+'entry:'+p.id,label:'Completar dados de pagamento — '+(p.purpose||'Pagamento'),done:valid(p),amountCents:p.amountCents});
+ }
+ const a=task.agreementData;
+ if(task.category==='Acordo Jurídico'&&a){
+  for(const [prefix,total] of [['applicant',a.netAmountToReceive],['lawyer',a.lawyerFeesAmount]] as const)if(typeof total==='number'&&total>0&&!rows.some(row=>row.id.startsWith(prefix+':')))result.push({id:PAYMENT_SCHEDULING_PENDING_PREFIX+prefix,label:'Definir parcelas e vencimentos — '+(prefix==='applicant'?'Restituição do requerente':'Honorários'),done:false,amountCents:Math.round(total*100)});
+ }
+ return result;
+}
+/** The same projection feeds the review, pending tab, dashboard and queue.
+ * Archived review items and future-stage obligations are not active here. */
+export function stageReviewPendings(task:ProcessTask,stages:readonly Stage[],at=new Date().toISOString()):PendingItem[]{
+ const mode=stageReviewMode(task,stages);
+ const prepared=mode==='pre'?task:ensurePostApprovalPendings(task,at);
+ const base=prepared.pendings||[];
+ const active=(p:PendingItem)=>p.status==='pendente'||p.status==='em_andamento';
+ const scoped=base.filter(p=>!p.id.startsWith(PAYMENT_SCHEDULING_PENDING_PREFIX)).map(p=>{
+  if(!active(p))return p;
+  const finalOnly=isStatus52(p)||p.id===CAPYS_ID||p.id===PROCESS_FOLDER_PATH_PENDING_ID;
+  const financial=p.id.startsWith(FINANCIAL_PENDING_PREFIX);
+  if(mode!=='pre'&&p.id.startsWith('review-pending:')||finalOnly&&mode!=='final'&&mode!=='pre'||financial&&mode!=='final'&&mode!=='settlement')return {...p,status:'cancelada' as const};
+  return p;
+ });
+ if(mode==='payment'||mode==='settlement'||mode==='final')for(const r of paymentSchedulingRequirements(task)){
+  const prior=base.find(p=>p.id===r.id);
+  scoped.push({...prior,id:r.id,description:r.label,status:r.done?'concluida':'pendente',completedAt:r.done?prior?.completedAt||at:undefined,assignee:prior?.assignee||task.currentAssignee||'A definir',createdAt:prior?.createdAt||at,deadline:prior?.deadline||'',stageId:task.currentStageId,stageName:'Pagamento'});
+ }
+ return scoped;
+}
+
 const canceledStage=(stage:Stage,stages:readonly Stage[])=>isTaskCanceled(stage.id,[...stages])||/^(?:processo )?cancelad[oa]s?$/i.test(stage.name.trim());
-const financialGate=(stage:Stage)=>isFormalFinalStage(stage)||/^(?:pagamento realizado|pagamento conclu[ií]do|pagamento confirmado|pagamento efetuado)$/i.test(stage.name.trim());
+const financialGate=(stage:Stage)=>isFormalFinalStage(stage)||isPaymentCompletionStage(stage);
 export function stageRecallBlocks(task:ProcessTask,stage:Stage):string[]{
- if(archiveStage(stage))return missingArchiveRequirements(task);
- return financialGate(stage)?missingUnilateralFinancialRequirements(task):[];
+ if(isArchiveStage(stage))return missingArchiveRequirements(task);
+ return financialGate(stage)?[...missingUnilateralFinancialRequirements(task),...paymentSchedulingRequirements(task).filter(r=>!r.done).map(r=>r.label)]:[];
 }
 /** Include older automatic recalls still stuck in an incompatible stage. A later
  * deliberate administrator movement must not be undone by this migration. */
@@ -69,7 +124,7 @@ export function needsStageRecall(task:ProcessTask,stages:readonly Stage[]):boole
  const current=stages.find(s=>s.id===task.currentStageId);
  if(isTaskCanceled(task.currentStageId,[...stages])||(current&&canceledStage(current,stages)))return false;
  if(requiresArchiveRecall(task,stages))return true;
- if(archiveStage(current)&&missingArchiveRequirements(task).length>0)return true;
+ if(isArchiveStage(current)&&missingArchiveRequirements(task).length>0)return true;
  const last=(task.history||[]).reduce<ProcessTask['history'][number]|undefined>((a,b)=>!a||Date.parse(b.timestamp)>Date.parse(a.timestamp)?b:a,undefined);
  return Boolean(current&&last?.id.startsWith('post-approval-return:')&&last.newStageName===current.name&&stageRecallBlocks(task,current).length);
 }
@@ -79,11 +134,11 @@ export function planStageRecall(task:ProcessTask,stages:readonly Stage[]){
  const ordered=[...stages].filter(s=>Number.isFinite(s.order)&&!canceledStage(s,stages)).sort((a,b)=>b.order-a.order);
  // A remessa pode existir fora de uma etapa Arquivo: nesse caso a etapa real
  // é a primeira candidata, sem inventar uma etapa intermediária.
- const virtualArchive=hasActualArchiveRecord(task)&&!archiveStage(current);
+ const virtualArchive=hasActualArchiveRecord(task)&&!isArchiveStage(current);
  const candidates=ordered.filter(s=>s.order<current.order||(virtualArchive&&s.id===current.id));
  const rejected:{stage:string;reasons:string[]}[]=[];
  for(const stage of candidates){
-  const reasons=archiveStage(stage)?['Nova remessa ao Arquivo exige confirmação explícita.']:stageRecallBlocks(task,stage);
+  const reasons=isArchiveStage(stage)?['Nova remessa ao Arquivo exige confirmação explícita.']:stageRecallBlocks(task,stage);
   if(reasons.length){rejected.push({stage:stage.name,reasons});continue;}
   return {target:stage,rejected,source:virtualArchive?'Arquivo (remessa registrada na etapa '+current.name+')':current.name};
  }
