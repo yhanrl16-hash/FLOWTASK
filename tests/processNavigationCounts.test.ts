@@ -20,7 +20,7 @@ const stages=[
 const row=(id:string,currentStageId:string,patch:Partial<ProcessTask>={}):ProcessTask=>({
  id,processNumber:id,clientName:id,taskName:id,currentStageId,
  currentStageStartedAt:'2026-11-09T08:00:00.000Z',currentAssignee:'Yhan',
- approvals:[],auditLogs:[],history:[],remittances:[],...patch,
+ approvals:[],auditLogs:[],history:[],remittances:[],customFields:{CAMINHO:'Z:/teste.pdf'},comments:[],pendings:[{id:'post-approval:collection-status-52',status:'concluida',completedAt:'2026-11-09T08:00:00Z'},{id:'post-approval:capys-responsible-comment',status:'concluida',completedAt:'2026-11-09T08:00:00Z',notes:'Destinatário CAPYS: Pessoa de teste'}],...patch,
 } as unknown as ProcessTask);
 
 // Cenário real relatado: o menu utiliza grupos configurados, o dashboard
@@ -35,7 +35,7 @@ assert.equal(processes.filter(t=>isTaskCompletedOrFinal(t.currentStageId,stages)
 assert.equal(getProcessesInNavigationGroup(processes,stages,'completed').length,31);
 assert.equal(getProcessesInNavigationGroup(processes,stages,'approvals').length,30);
 assert.equal(getProcessesInNavigationGroup(processes,stages,'archive').length,0);
-assert.equal(getUnifiedArchiveProcesses(processes,stages).length,31,'Arquivo reúne finalizados e arquivados sem repetir');
+assert.equal(getUnifiedArchiveProcesses(processes,stages).length,0,'Finalizados sem remessa não entram no Arquivo');
 assert.equal(getProcessesInNavigationGroup(processes,stages,'payments').length,0);
 assert.equal(getProcessesInNavigationGroup(processes,stages,'completed')[0].id,'approval-0');
 assert.ok(!isProcessInNavigationGroup(row('review','review'),stages,'completed'));
@@ -68,24 +68,24 @@ assert.deepEqual(getOverdueProcesses([expired,paused,latePaused,exempt],stages,n
 
 const finishedStages=[...stages,{id:'custom-done',name:'Concluído',order:7,sidebarGroup:'Concluído'} as Stage];
 const unified=[row('both','final',{isArchived:true}),row('custom','custom-done'),row('final-only','final')];
-assert.deepEqual(getUnifiedArchiveProcesses(unified,finishedStages).map(item=>item.id),['both','custom','final-only'],
- 'Arquivo único inclui todas as situações e não duplica processos');
+assert.deepEqual(getUnifiedArchiveProcesses(unified,finishedStages).map(item=>item.id),['both'],
+ 'Arquivo inclui apenas arquivados com requisitos concluídos');
 const dashboard=readFileSync('src/components/DashboardView.tsx','utf8');
 const sidebar=readFileSync('src/components/Sidebar.tsx','utf8');
 const app=readFileSync('src/App.tsx','utf8');
 for(const group of ['approvals','payments','completed'] as const){
  assert.ok(dashboard.includes(group==='approvals'?'approvalNavigationCount(tasks,stages,now)':`getProcessesInNavigationGroup(tasks,stages,'${group}').length`),
   'Dashboard deve usar o grupo real: '+group);
- assert.ok(group==='completed'||sidebar.includes(group==='approvals'?'approvalNavigationCount(tasks,stages,now)':`getProcessesInNavigationGroup(tasks,stages,'${group}').length`),
+ assert.ok(sidebar.includes(group==='approvals'?'approvalNavigationCount(tasks,stages,now)':`getProcessesInNavigationGroup(tasks,stages,'${group}').length`),
   'Menu deve contar o mesmo grupo: '+group);
  assert.ok(app.includes(group==='approvals'?'tasks={buckets[approvalTab]}':`tasks={getProcessesInNavigationGroup(tasks,stages,'${group}')}`),
   'Clique no menu deve abrir o mesmo conjunto: '+group);
- assert.ok(dashboard.includes(`onNavigateToFilter('group', '${group==='completed'?'archive':group}')`),
+ assert.ok(dashboard.includes(`onNavigateToFilter('group', '${group}')`),
   'Clique no card deve abrir a lista visual correta: '+group);
 }
 assert.ok(sidebar.includes('getUnifiedArchiveProcesses(tasks,stages).length'),'Contagem do Arquivo vem da lista única');
 assert.ok(app.includes('tasks={getUnifiedArchiveProcesses(tasks,stages)}'),'Arquivo usa a lista única');
-assert.ok(!sidebar.includes('finalized-menu'),'Não duplicar menu Finalizados');
+assert.ok(sidebar.includes("id: 'completed'"),'Finalizados possui menu próprio');
 assert.ok(app.includes("tasks={getOverdueProcesses(tasks,stages,now)}"));
 assert.ok(sidebar.includes("getOverdueProcesses(tasks,stages,now).length"));
 assert.ok(dashboard.includes('calculateProcessSLA(t, stages, now)'),
