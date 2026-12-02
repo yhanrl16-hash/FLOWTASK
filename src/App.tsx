@@ -1,3 +1,4 @@
+import {ARCHIVE_NAVIGATION_TABS,getArchiveNavigationBuckets,type ArchiveNavigationTab} from './utils/archiveNavigation';
 import {afterApproval,ensurePostApprovalPendings,assertArchiveRequirements,explicitlyInArchive,missingArchiveRequirements,finalizedStage} from './utils/postApprovalRequirements';
 import {useWallpaperSource} from './hooks/useWallpaperSource';
 import {approvalTimeComments} from './utils/approvalTimeComment';
@@ -27,7 +28,7 @@ import {resolveSimulationTab,isSimulationView} from './utils/simulationNavigatio
 import type {SimulationTab} from './utils/simulationNavigation';
 import { processNumberExists } from './utils/processNumber';
 import {getMyPendingTasks} from './utils/myPendingTasks';
-import {getProcessesInNavigationGroup,getUnifiedArchiveProcesses,getOverdueProcesses,type ProcessNavigationGroup} from './utils/processNavigationCounts';
+import {getProcessesInNavigationGroup,getOverdueProcesses,type ProcessNavigationGroup} from './utils/processNavigationCounts';
 import {approvalLocalDateTimeToIso,hasApprovalForwardingDateTime,isAwaitingApprovalForwarding,synchronizeApprovalForwardingPending} from './utils/approvalForwardingPending';
 import { canEditProcess, authorizeProcessAction } from './services/accessPolicy';
 import {AccessGate,useAccess} from './components/AccessGate';
@@ -303,6 +304,8 @@ export function App() {
   const [currentView, setCurrentView] = useSessionDraftState<NavView>(currentUser.id,'app-navigation','currentView','dashboard');
   const [approvalNavigationTab,setApprovalNavigationTab]=useSessionDraftState<ApprovalNavigationTab>(currentUser.id,'app-navigation','approvalNavigationTab','pending');
   const approvalTab=APPROVAL_NAVIGATION_TABS.some(tab=>tab.id===approvalNavigationTab)?approvalNavigationTab:'pending';
+  const [archiveNavigationTab,setArchiveNavigationTab]=useSessionDraftState<ArchiveNavigationTab>(currentUser.id,'app-navigation','archiveNavigationTab','sent');
+  const archiveTab=archiveNavigationTab==='pending'?'pending':'sent';
   // Somente estado de navegação; Dashboard e Relatórios continuam usando tasks/stages canônicos.
   const [dashboardTab,setDashboardTab]=useSessionDraftState<'overview'|'reports'|'intelligence'|'automation'>(currentUser.id,'app-navigation','dashboardTab','overview');
   const [processTab,setProcessTab]=useSessionDraftState<'list'|'queue'>(currentUser.id,'app-navigation','processTab','list');
@@ -2132,23 +2135,36 @@ export function App() {
             </>
           )}
 
-          {currentView === 'archive' && (
-            <ProcessListView
-              enableArchiveSummary
-              enableArchiveReport
-              onForwardProcesses={canEditProcess(currentUser)?handleForwardProcesses:undefined}
-              tasks={getUnifiedArchiveProcesses(tasks,stages)}
-              stages={stages}
-              users={users}
-              now={now}
-              onOpenTask={task=>setSelectedTask(task)}
-              onOpenStageChange={task=>{if(authorizeProcessAction(currentUser,'approve'))setTaskForStageChange(task);else window.alert('Sem permissão para alterar etapas.');}}
-              onOpenTransfer={task=>{if(authorizeProcessAction(currentUser,'transfer'))setTaskForTransfer(task);else window.alert('Sem permissão para transferir processos.');}}
-              onOpenEdit={task=>setTaskForEdit(task)}
-              onDeleteTask={handleDeleteTask}
-              title="Arquivo — Processos encaminhados"
-            />
-          )}
+          {currentView === 'archive' && (!sharedReady||!sharedStagesReady) && <p role="status" className="text-sm text-slate-300">Aguardando confirmação dos processos e etapas.</p>}
+          {currentView === 'archive' && sharedReady && sharedStagesReady && (()=>{
+            const archiveBuckets=getArchiveNavigationBuckets(tasks,stages);
+            return <>
+              <nav aria-label="Subguias do Arquivo" className="mb-3 flex flex-wrap gap-2">
+                {ARCHIVE_NAVIGATION_TABS.map(tab=><button key={tab.id} type="button" aria-current={archiveTab===tab.id?'page':undefined}
+                  onClick={()=>setArchiveNavigationTab(tab.id)}
+                  className={'ft-navigation-tab rounded-lg px-5 py-2.5 text-sm font-semibold '+(archiveTab===tab.id?'ft-settings-tab-active bg-indigo-700 text-white':'ft-settings-tab-inactive border border-slate-200 bg-white text-slate-700')}>
+                  {tab.label} <span className="ml-2 rounded-full bg-slate-500/20 px-2 py-0.5 tabular-nums">{archiveBuckets[tab.id].length}</span>
+                </button>)}
+              </nav>
+              <p className="mb-3 text-xs text-slate-400">{archiveTab==='pending'?'Processos finalizados ou na etapa de Arquivo, com todos os requisitos atendidos e sem remessa vigente. Os processos bloqueados permanecem em Finalizados.':'Somente processos efetivamente encaminhados ao Arquivo ou com arquivamento registrado.'}</p>
+              <ProcessListView key={'archive-'+archiveTab}
+                enableArchiveSummary={archiveTab==='sent'}
+                enableArchiveReport={archiveTab==='sent'}
+                onForwardProcesses={archiveTab==='pending'&&canEditProcess(currentUser)?handleForwardProcesses:undefined}
+                archiveOnlyRemittance={archiveTab==='pending'}
+                tasks={archiveBuckets[archiveTab]}
+                stages={stages}
+                users={users}
+                now={now}
+                onOpenTask={task=>setSelectedTask(task)}
+                onOpenStageChange={task=>{if(authorizeProcessAction(currentUser,'approve'))setTaskForStageChange(task);else window.alert('Sem permissão para alterar etapas.');}}
+                onOpenTransfer={task=>{if(authorizeProcessAction(currentUser,'transfer'))setTaskForTransfer(task);else window.alert('Sem permissão para transferir processos.');}}
+                onOpenEdit={task=>setTaskForEdit(task)}
+                onDeleteTask={handleDeleteTask}
+                title={'Arquivo — '+ARCHIVE_NAVIGATION_TABS.find(tab=>tab.id===archiveTab)!.label}
+              />
+            </>;
+          })()}
 
           {currentView.startsWith('category:') && (() => {
             let category='';
