@@ -25,17 +25,19 @@ export const emptyFlowPlan=():FlowWorkspacePlan=>({processes:{'Distrato Unilater
 export const flowStageRows=(plan:FlowProcessPlan,stages:readonly Stage[]):FlowStagePlan[]=>plan.stages??orderedStages(stages).map(s=>({stageId:s.id,componentIds:[],notes:''}));
 export function validateFlowWorkspace(plan:FlowWorkspacePlan,stages:readonly Stage[]){
  const errors:string[]=[];
- if(!plan||!plan.processes||!Array.isArray(plan.components))return ['Formato do planejamento inválido.'];
+ if(!plan||typeof plan!=='object'||!plan.processes||typeof plan.processes!=='object'||!Array.isArray(plan.components))return ['Formato do planejamento inválido.'];
  if(Object.keys(plan.processes).length!==3||FLOW_PROCESS_TYPES.some(p=>!plan.processes[p.id]))return ['O planejamento deve conter exatamente os três tipos autorizados.'];
  if(plan.components.length>100)errors.push('Limite de 100 componentes personalizados.');
  const components=[...BUILTIN_COMPONENTS,...plan.components];
+ if(components.some(c=>!c||typeof c!=='object'))return ['Componente inválido.'];
  if(new Set(components.map(c=>c.id)).size!==components.length)errors.push('Identificadores de componentes duplicados.');
- for(const c of plan.components)if(!c.id||!c.name.trim()||c.name.length>120||!Object.prototype.hasOwnProperty.call(COMPONENT_KINDS,c.kind)||!c.description.trim()||c.description.length>1000)errors.push('Componente inválido: '+c.name);
+ for(const c of plan.components)if(typeof c.id!=='string'||!c.id||typeof c.name!=='string'||!c.name.trim()||c.name.length>120||!Object.prototype.hasOwnProperty.call(COMPONENT_KINDS,c.kind)||typeof c.description!=='string'||!c.description.trim()||c.description.length>1000)errors.push('Componente inválido: '+c.name);
  for(const type of FLOW_PROCESS_TYPES){
  const p=plan.processes[type.id];
- if(typeof p.description!=='string'||p.description.length>1000){errors.push(type.label+': descrição inválida.');continue;}
+ if(!p||typeof p!=='object'||typeof p.description!=='string'||p.description.length>1000){errors.push(type.label+': descrição inválida.');continue;}
  if(p.stages===null)continue;
  if(!Array.isArray(p.stages)||p.stages.length<1||p.stages.length>100){errors.push(type.label+': defina entre 1 e 100 etapas.');continue;}
+ if(p.stages.some(s=>!s||typeof s!=='object'||typeof s.stageId!=='string')){errors.push(type.label+': etapa inválida.');continue;}
  if(new Set(p.stages.map(s=>s.stageId)).size!==p.stages.length)errors.push(type.label+': etapas duplicadas.');
  for(const row of p.stages){
  if(!stages.some(s=>s.id===row.stageId))errors.push(type.label+': etapa não encontrada '+row.stageId);
