@@ -20,9 +20,8 @@ export function isProcessInNavigationGroup(
  const blocked=recorded&&missingArchiveRequirements(task).length>0;
  const archived=recorded&&!blocked;
  if(group==='archive')return archived;
- if(group==='completed'&&blocked)return true;
  if(group==='completed'&&(archived||canceled))return false;
- if(group==='completed'&&(stage?.sidebarGroup==='archive'||stage?.sidebarGroups?.includes('archive')))return true;
+ if(group==='completed'&&(stage?.sidebarGroup==='archive'||stage?.sidebarGroups?.includes('archive')))return false;
  if(group==='payments'&&isRoutedTo(task,'payments'))return true;
  if(stage?.sidebarGroups?.length)return stage.sidebarGroups.includes(group);
  if(stage?.sidebarGroup)return stage.sidebarGroup===group;
