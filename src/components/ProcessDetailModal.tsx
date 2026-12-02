@@ -361,7 +361,7 @@ export const ProcessDetailModal: React.FC<ProcessDetailModalProps> = ({
   const reviewLabel=finalReview?'Revisão final':postApprovalReview?'Revisão de pagamento':'Revisão';
   const forwardingPending=visibleApprovalForwardingPending(task,stages);
   const visiblePendings=[
-   ...pendingsWithSavedReview(reviewTask).filter(pending=>
+   ...pendingsWithSavedReview(reviewTask,stages).filter(pending=>
     pending.id!==APPROVAL_FORWARDING_PENDING_ID&&
     (pending.status==='pendente'||pending.status==='em_andamento')),
    ...(forwardingPending?[forwardingPending]:[]),
@@ -657,7 +657,7 @@ export const ProcessDetailModal: React.FC<ProcessDetailModalProps> = ({
       setActiveTab('documentos');
       return;
     }
-    const pending=pendingsWithSavedReview(reviewTask).find(item=>item.id===pendingId);
+    const pending=pendingsWithSavedReview(reviewTask,stages).find(item=>item.id===pendingId);
     if(!pending){window.alert('Pendência não encontrada. Atualize o processo.');return;}
     let confirmationNote:string|undefined;
     if(pendingId.startsWith(FINANCIAL_PENDING_PREFIX)){
