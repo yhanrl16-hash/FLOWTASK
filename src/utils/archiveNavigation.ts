@@ -13,8 +13,12 @@ export type ArchiveNavigationTab=typeof ARCHIVE_NAVIGATION_TABS[number]['id'];
 export function archiveNavigationBucket(task:ProcessTask,stages:Stage[]):ArchiveNavigationTab|null{
  const stage=stages.find(s=>s.id===task.currentStageId);
  if(isTaskCanceled(task.currentStageId,stages)||/^(?:processo )?cancelad[oa]s?$/i.test(stage?.name.trim()||''))return null;
- if(needsStageRecall(task,stages))return null;
  if(isProcessInNavigationGroup(task,stages,'archive'))return 'sent';
+ // Uma tarefa na etapa Arquivo nunca deve desaparecer das duas subguias.
+ // Sem evidência de envio, ou enquanto a regularização estiver pendente,
+ // permanece visível em Pendentes, sem dispensar a validação de remessa.
+ if(isArchiveStage(stage))return 'pending';
+ if(needsStageRecall(task,stages))return null;
  if(task.isArchived||!stage||stage.isApprovalStage||stage.isPaymentStage)return null;
  const readyStage=isFormalFinalStage(stage)||isArchiveStage(stage);
  if(!readyStage||missingArchiveRequirements(task).length)return null;

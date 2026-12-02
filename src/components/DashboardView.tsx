@@ -1,3 +1,4 @@
+import {archiveNavigationCount} from '../utils/archiveNavigation';
 import {approvalNavigationCount} from '../utils/approvalNavigation';
 import {isOperationallyActive,dashboardSlaBucket,matchesDashboardSla,matchesDashboardStage,hasRepeatedStage,isStalled,completionDuration,openingBuckets,inspectionState} from '../utils/dashboardMetrics';
 import {dashboardFinancialTotals} from '../utils/dashboardFinancialMetrics';
@@ -32,7 +33,7 @@ import {
 } from 'lucide-react';
 import { ProcessTask, Stage, User } from '../types';
 import { calculateProcessSLA, formatDuration, isTaskCompletedOrFinal, isTaskCanceled } from '../utils/sla';
-import {getProcessesInNavigationGroup,getUnifiedArchiveProcesses} from '../utils/processNavigationCounts';
+import {getProcessesInNavigationGroup} from '../utils/processNavigationCounts';
 import { Plus, FileSpreadsheet, RotateCcw } from 'lucide-react';
 import {
   formatBRL,
@@ -707,8 +708,8 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
           className="ft-dashboard-color-card ft-theme-panel bg-white border border-emerald-200 rounded-xl p-3.5 shadow-xs cursor-pointer hover:border-emerald-400 transition"
         >
           <div className="text-xs text-emerald-700 font-medium">Arquivo</div>
-          <div className="text-xl font-bold text-emerald-800 mt-1">{getUnifiedArchiveProcesses(tasks,stages).length}</div>
-          <div className="text-[10px] text-emerald-600/70 mt-0.5">Requisitos obrigatórios concluídos</div>
+          <div className="text-xl font-bold text-emerald-800 mt-1">{archiveNavigationCount(tasks,stages)}</div>
+          <div className="text-[10px] text-emerald-600/70 mt-0.5">Pendentes de envio e enviados</div>
         </div>
 
         <div

@@ -83,7 +83,7 @@ for(const group of ['approvals','payments','completed'] as const){
  assert.ok(dashboard.includes(`onNavigateToFilter('group', '${group}')`),
   'Clique no card deve abrir a lista visual correta: '+group);
 }
-assert.ok(sidebar.includes('getUnifiedArchiveProcesses(tasks,stages).length'),'Contagem do Arquivo vem da lista única');
+assert.ok(sidebar.includes('archiveNavigationCount(tasks,stages)')&&dashboard.includes('archiveNavigationCount(tasks,stages)'),'Contagem do Arquivo soma as duas subguias reais');
 assert.ok(app.includes('tasks={archiveBuckets[archiveTab]}')&&app.includes('getArchiveNavigationBuckets(tasks,stages)'),'Arquivo usa a lista única');
 assert.ok(sidebar.includes("id: 'completed'"),'Finalizados possui menu próprio');
 assert.ok(app.includes("tasks={getOverdueProcesses(tasks,stages,now)}"));
@@ -127,3 +127,8 @@ const paymentRows=[
  row('canceled','stage-12',{paymentDate:'2026-12-10',paymentProcessNumber:'123'}),
 ];
 assert.deepEqual(getProcessesInNavigationGroup(paymentRows,stages,'payments').map(t=>t.id),['both']);
+
+const archiveTransition=row('archive-moved','archive',{history:[{id:'move',timestamp:'2026-11-09T08:00:00.000Z',user:'Operador',previousStageName:'Finalizado',newStageName:'Arquivo'}]});
+assert.equal(isProcessInNavigationGroup(archiveTransition,stages,'archive'),true);
+assert.equal(isProcessInNavigationGroup({...archiveTransition,pendings:[]},stages,'archive'),false);
+assert.equal(isProcessInNavigationGroup({...archiveTransition,currentStageId:'review'},stages,'archive'),false);

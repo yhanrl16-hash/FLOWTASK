@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import type {ProcessTask,Stage} from '../src/types';
-import {archiveNavigationBucket,getArchiveNavigationBuckets} from '../src/utils/archiveNavigation';
+import {archiveNavigationBucket,getArchiveNavigationBuckets,archiveNavigationCount} from '../src/utils/archiveNavigation';
 const stages=[{id:'review',name:'Conferência',order:1},{id:'approval',name:'Aprovação',order:2,isApprovalStage:true},{id:'pay',name:'Pagamento',order:3,isPaymentStage:true},{id:'final',name:'Finalizados',order:4,isFinal:true,sidebarGroup:'completed'},{id:'archive',name:'Arquivo',order:5,sidebarGroup:'archive'},{id:'cancel',name:'Cancelado',order:6,isCanceled:true}] as Stage[];
 const at='2026-12-01T12:00:00Z';
 const row=(id:string,stage:string,patch:Partial<ProcessTask>={}):ProcessTask=>({id,category:'Distrato Bilateral',currentStageId:stage,currentStageStartedAt:at,customFields:{CAMINHO:'Z:/teste.pdf'},comments:[],remittances:[],pendings:[{id:'post-approval:collection-status-52',status:'concluida',completedAt:at},{id:'post-approval:capys-responsible-comment',status:'concluida',completedAt:at,notes:'Destinatário CAPYS: Teste'}],...patch} as unknown as ProcessTask);
@@ -20,3 +20,14 @@ assert.equal(archiveNavigationBucket({...sent,pendings:[]},stages),null);
 assert.equal(archiveNavigationBucket(returned,stages),null);
 assert.equal(archiveNavigationBucket(cancelled,stages),null);
 console.log('Arquivo: subguias de pendentes e enviados OK');
+
+const transitioned=row('confirmed-transition','archive',{history:[{id:'h',timestamp:at,user:'Operador',previousStageName:'Finalizados',newStageName:'Arquivo'}]});
+const blockedInArchive=row('blocked-in-archive','archive',{pendings:[]});
+const oldTransition={...transitioned,id:'old-transition',currentStageStartedAt:'2026-12-02T12:00:00Z'};
+const returnedToReview={...transitioned,id:'returned-to-review',currentStageId:'review'};
+assert.equal(archiveNavigationBucket(transitioned,stages),'sent');
+assert.equal(archiveNavigationBucket(blockedInArchive,stages),'pending');
+assert.equal(archiveNavigationBucket(oldTransition,stages),'pending');
+assert.equal(archiveNavigationBucket(returnedToReview,stages),null);
+assert.equal(archiveNavigationCount([ready,stageOnly,transitioned,transitioned,blockedInArchive],stages),4);
+assert.equal(archiveNavigationBucket({...transitioned,pendings:[]},stages),'pending');
