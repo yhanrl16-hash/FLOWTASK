@@ -687,7 +687,7 @@ export function exportArchiveRemittancePDF(tasks: ProcessTask[], singleProcessNu
     doc.setFontSize(7);
     doc.setTextColor(148, 163, 184);
     doc.text(
-      `DistratoFlow • Guia de Remessa para Arquivo & Financeiro • Página ${i} de ${totalPages}`,
+      `Guia de Remessa para Arquivo & Financeiro • Página ${i} de ${totalPages}`,
       pageWidth / 2,
       pageHeight - 6,
       { align: 'center' }
