@@ -2059,12 +2059,16 @@ body { margin: 0; }
    Escopo restrito para preservar o estilo das demais navegações. */
 .flowtask-app .ft-process-tabs {
   --ft-process-tab-gap: .375rem;
-  display:grid;
-  gap:var(--ft-process-tab-gap);
+  display:flex;
+  flex-wrap:wrap;
+  justify-content:center;
+  align-items:stretch;
+  align-content:center;
+  column-gap:var(--ft-process-tab-gap);
+  row-gap:2px;
+  padding-block:4px;
   --ft-process-tab-columns: 5;
   --ft-process-tab-gaps: 4;
-  grid-template-columns:repeat(auto-fit,minmax(max(min(100%,9.5rem),
-    calc((100% - var(--ft-process-tab-gaps) * var(--ft-process-tab-gap)) / var(--ft-process-tab-columns))),1fr));
   border:1px solid color-mix(in srgb,var(--ft-border-color,#64748b) 80%,transparent);
   border-radius:12px;
 }
@@ -2073,15 +2077,31 @@ body { margin: 0; }
   --ft-process-tab-gaps: 5;
 }
 .flowtask-app .ft-process-tabs > button.ft-navigation-tab {
+  flex:0 0 max(min(100%,9.5rem),calc((100% - var(--ft-process-tab-gaps) * var(--ft-process-tab-gap)) / var(--ft-process-tab-columns)));
+  display:flex;
+  align-items:center;
+  justify-content:center;
+  gap:5px;
   max-width:100%;
   min-width:0;
+  min-height:34px;
+  padding:3px 5px;
+  line-height:1.15;
   text-align:center;
   background:transparent !important;
   border:0 !important;
   border-bottom:2px solid transparent !important;
   border-radius:0 !important;
   box-shadow:none !important;
-  padding-bottom:7px;
+}
+.flowtask-app .ft-process-tabs > button.ft-navigation-tab > svg {
+  flex-shrink:0;
+}
+.flowtask-app .ft-process-tabs > button.ft-navigation-tab > .ft-process-tab-label {
+  flex:0 1 auto;
+  min-width:0;
+  line-height:1.15;
+  text-align:center;
 }
 .flowtask-app .ft-process-tabs > button.ft-navigation-tab[aria-selected="true"] {
   border-bottom-color:var(--ft-accent,#67e8f9) !important;
