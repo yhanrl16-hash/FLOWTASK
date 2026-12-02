@@ -45,11 +45,22 @@ export function activeProcessRemittance(
   return latest;
 }
 
+/** A remessa de Arquivo permanece ativa quando o Financeiro recebe outra
+ * remessa na mesma etapa. Uma nova etapa (incluindo retorno) encerra o vínculo. */
+export function activeArchiveRemittance(task:Pick<ProcessTask,'remittances'|'currentStageStartedAt'>):ProcessRemittance|undefined{
+ const started=time(task.currentStageStartedAt);
+ return (task.remittances||[]).filter(r=>(r.destination==='Arquivo Geral'||r.destination==='Arquivo & Financeiro')&&time(r.sentAt)>0&&(!started||time(r.sentAt)>=started))
+  .reduce<ProcessRemittance|undefined>((latest,row)=>!latest||time(row.sentAt)>time(latest.sentAt)?row:latest,undefined);
+}
+export function hasActualArchiveRecord(task:ProcessTask):boolean{
+ return Boolean(activeArchiveRemittance(task)||(task.isArchived===true&&task.archiveDestination!=='Depto Financeiro'));
+}
+
 /** Uma remessa para Arquivo & Financeiro deve constar nas duas abas correspondentes. */
 export function isRoutedTo(task: ProcessTask, group: 'archive' | 'payments'): boolean {
   const destination = activeProcessRemittance(task)?.destination;
   return group === 'archive'
-    ? destination === 'Arquivo Geral' || destination === 'Arquivo & Financeiro'
+    ? Boolean(activeArchiveRemittance(task))
     : destination === 'Depto Financeiro' || destination === 'Arquivo & Financeiro';
 }
 
