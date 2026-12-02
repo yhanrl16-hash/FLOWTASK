@@ -18,7 +18,7 @@ import {resolveMaintenanceFinancialAllocation,withoutStaleMaintenanceAllocation}
 import {canonicalDistratoAllocation,alignPaymentsWithDistrato,withLinkedDistratoCosts} from '../utils/canonicalDistratoAllocation';
 import {FinancialSummary} from './FinancialSummary';
 import type {FinancialSourceTab,AdminFinancialSection} from '../utils/financialSourceNavigation';
-import {legacyProvisionedPayment,resolvePaymentAllocations} from '../utils/paymentAllocations';
+import {legacyProvisionedPayment} from '../utils/paymentAllocations';
 import type {PaymentAllocations} from '../utils/paymentAllocations';
 import type {FinancialSummarySource} from '../utils/financialSummary';
 import {allowedCostItems} from '../services/formCatalog';
