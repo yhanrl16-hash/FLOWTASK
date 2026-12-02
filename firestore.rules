@@ -144,6 +144,47 @@ service cloud.firestore {
    allow update: if (admin() && validInvite(request.resource.data,key) && request.resource.data.claimedUid==resource.data.claimedUid) || (verified() && email()==key && resource.data.active==true && resource.data.claimedUid==null && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['claimedUid']) && request.resource.data.claimedUid==request.auth.uid && getAfter(memberPath()).data.email==key);
    allow delete: if admin() && key!='yhanrl16@gmail.com' && (resource.data.claimedUid==null || !existsAfter(/databases/$(database)/documents/flowtaskAccounts/$(resource.data.claimedUid)));
   }
+  // IAM: planejamento documental separado das permissões efetivas.
+  match /flowtaskSettings/identityPlan {
+   allow read: if admin();
+   allow create,update: if admin()
+    && request.resource.data.keys().hasOnly(['revision','policies','updatedBy','updatedAt'])
+    && request.resource.data.keys().hasAll(['revision','policies','updatedBy','updatedAt'])
+    && request.resource.data.revision is int
+    && request.resource.data.revision == (resource == null ? 1 : resource.data.revision+1)
+    && request.resource.data.policies is list && request.resource.data.policies.size()<=100
+    && request.resource.data.updatedBy==request.auth.uid && request.resource.data.updatedAt==request.time;
+   allow delete: if false;
+   match /versions/{versionId} {
+    allow read: if admin();
+    allow create: if admin()
+     && request.resource.data.keys().hasOnly(['revision','previous','policies','reason','protocol','actor','at'])
+     && request.resource.data.keys().hasAll(['revision','previous','policies','reason','protocol','actor','at'])
+     && request.resource.data.actor==request.auth.uid && request.resource.data.at==request.time
+     && request.resource.data.reason is string && request.resource.data.reason.size()>0 && request.resource.data.reason.size()<=500
+     && request.resource.data.protocol in ['0','1']
+     && request.resource.data.previous is list && request.resource.data.previous.size()<=100
+     && request.resource.data.policies is list && request.resource.data.policies.size()<=100
+     && request.resource.data.revision==getAfter(/databases/$(database)/documents/flowtaskSettings/identityPlan).data.revision
+     && request.resource.data.policies==getAfter(/databases/$(database)/documents/flowtaskSettings/identityPlan).data.policies
+     && request.resource.data.previous==(exists(/databases/$(database)/documents/flowtaskSettings/identityPlan)?get(/databases/$(database)/documents/flowtaskSettings/identityPlan).data.policies:[]);
+    allow update,delete: if false;
+   }
+  }
+  match /flowtaskIdentityAccessEvents/{eventId} {
+   allow read: if admin();
+   allow create: if admin()
+    && request.resource.data.keys().hasOnly(['uid','actor','reason','protocol','before','after','at'])
+    && request.resource.data.keys().hasAll(['uid','actor','reason','protocol','before','after','at'])
+    && request.resource.data.uid is string
+    && request.resource.data.actor==request.auth.uid && request.resource.data.at==request.time
+    && request.resource.data.protocol in ['0','1']
+    && request.resource.data.reason is string && request.resource.data.reason.size()>0 && request.resource.data.reason.size()<=500
+    && request.resource.data.before==get(/databases/$(database)/documents/flowtaskAccounts/$(request.resource.data.uid)).data
+    && request.resource.data.after==getAfter(/databases/$(database)/documents/flowtaskAccounts/$(request.resource.data.uid)).data
+    && request.resource.data.before!=request.resource.data.after;
+   allow update,delete: if false;
+  }
   // Cargos: metadados organizacionais, sem efeito sobre autorização.
   match /flowtaskJobTitles/{id} {
    allow read: if admin();
