@@ -4,7 +4,7 @@ import {effectiveApprovalTime,validateEffectiveApprovalTime} from '../src/utils/
 import {synchronizeApprovalForwardingPending} from '../src/utils/approvalForwardingPending';
 const stages=[{id:'stage-5',name:'Aguardando Aprovação',order:5,isApprovalStage:true},{id:'next',name:'Processo Aprovado',order:6}] as Stage[];
 const now=new Date('2026-11-27T16:00:00Z'),forward='2026-11-27T12:00:00Z',approved='2026-11-27T13:00:00Z';
-const task={id:'t',currentStageId:'next',approvalForwardedAt:forward,approvals:[],pendings:[]} as ProcessTask;
+const task={id:'t',currentStageId:'next',approvalForwardedAt:forward,approvals:[],pendings:[]} as unknown as ProcessTask;
 assert.equal(effectiveApprovalTime(task,stages,now),null);
 assert.ok(validateEffectiveApprovalTime(task,'2026-11-27T11:00:00Z',now));
 assert.ok(validateEffectiveApprovalTime(task,'2026-11-27T17:00:00Z',now));
