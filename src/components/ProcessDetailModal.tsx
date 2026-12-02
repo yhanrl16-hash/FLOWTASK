@@ -705,12 +705,14 @@ export const ProcessDetailModal: React.FC<ProcessDetailModalProps> = ({
     if(driveUploading||!canEditAdmin)return;
     setDriveError('');
     if(newDocMedium==='fisico'){
+      setDriveUploading(true);
       try{
         const newDoc=createPhysicalDocument({id:crypto.randomUUID(),name:newDocName,notes:newDocNotes,actor:currentUser.name,stageName:currentStage?.name||'Geral',at:new Date().toISOString()});
         const saved=await onUpdateTask({...task,documents:[...task.documents,newDoc],auditLogs:[recordAudit('Registro de documento físico',undefined,newDoc.name),...task.auditLogs]});
         if(saved===false)throw Error('Registro não confirmado.');
         setShowAddDocModal(false);setNewDocName('');setNewDocNotes('');setSelectedDriveFile(null);
       }catch(error){setDriveError(error instanceof Error?error.message:'Falha ao registrar documento físico.');}
+      finally{setDriveUploading(false);}
       return;
     }
     if(!selectedDriveFile){setDriveError('Selecione o arquivo digital.');return;}
@@ -761,7 +763,7 @@ export const ProcessDetailModal: React.FC<ProcessDetailModalProps> = ({
         ?{...record,url:previousUrl}:record);
       const record={version,uploadedAt,uploadedBy:currentUser.name,stageName,notes,size,url:result.url};
       const updated={...doc,...record,fileType:versionFile.type==='application/pdf'?'pdf':'outro',
-        driveFileId:result.id,driveUrl:result.url,medium:doc.medium||'digital' as const,versionHistory:[record,...history]};
+        driveFileId:result.id,driveUrl:result.url,versionHistory:[record,...history]};
       const saved=onUpdateTask({...task,documents:task.documents.map(item=>item.id===doc.id?updated:item),
         auditLogs:[recordAudit('Nova Versão de Documento',`v${doc.version}`,`v${version} para ${doc.name}`),...task.auditLogs]});
       if(saved===false)throw Error('Arquivo enviado, mas o processo não confirmou a atualização.');
