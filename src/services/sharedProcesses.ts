@@ -1,3 +1,4 @@
+import {isTaskCanceled} from '../utils/sla';
 import {synchronizeAdminPaymentRecords} from '../utils/adminPaymentSynchronization';
 import {assertUnilateralFinancialRequirements,isFormalFinalStage} from '../utils/unilateralFinancialFinalization';
 import {afterApproval,ensurePostApprovalPendings,assertArchiveRequirements,explicitlyInArchive,regularizePostApproval,missingArchiveRequirements} from '../utils/postApprovalRequirements';
@@ -248,7 +249,7 @@ export async function clearSharedProcesses(archive?:{user:string;excludeDemoIds:
 }
 
 /** Releitura transacional: não sobrescreve edição concorrente nem recria processo excluído. */
-export async function forwardSharedProcesses(ids:string[],destination:RemittanceDestination,notes:string,actor:AccountProfile,batchId:string):Promise<ProcessTask[]>{
+export async function forwardSharedProcesses(ids:string[],destination:RemittanceDestination,notes:string,actor:AccountProfile,batchId:string,stages:Stage[]=[]):Promise<ProcessTask[]>{
  validateRemittance(ids,destination,notes);
  if(!canEditProcess(actor))throw Error('Sem permissão para encaminhar processos.');
  if(!batchId)throw Error('Identificador de remessa inválido.');
@@ -258,7 +259,10 @@ export async function forwardSharedProcesses(ids:string[],destination:Remittance
   const updated=snapshots.map(snap=>{
    if(!snap.exists()||!snap.data().task)throw Error('Um dos processos foi excluído. Atualize a lista antes de encaminhar.');
    const task=snap.data().task as ProcessTask;
-   if(['Arquivo Geral','Arquivo & Financeiro'].includes(destination))assertArchiveRequirements(task);
+   if(['Arquivo Geral','Arquivo & Financeiro'].includes(destination)){
+    if(isTaskCanceled(task.currentStageId,stages)||/^(?:processo )?cancelad[oa]s?$/i.test(stages.find(s=>s.id===task.currentStageId)?.name.trim()||''))throw Error('Processo cancelado não pode ser encaminhado ao Arquivo.');
+    assertArchiveRequirements(task);
+   }
    const entry:ProcessRemittance={id:batchId+'-'+task.id,batchId,destination,notes:notes.trim(),sentAt,sentById:actor.id,sentBy:actor.name};
    const remitted=appendProcessRemittance(task,entry);
    // A remessa ao Arquivo é um evento real, distinto da simples mudança
