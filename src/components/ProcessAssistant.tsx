@@ -7,6 +7,7 @@ import {nextApprovalStage} from '../utils/processApprovalDecision';
 import {parseAssistantTaskLookup,findAssistantTasks} from '../utils/assistantTaskLookup';
 import {getUnifiedArchiveProcesses} from '../utils/processNavigationCounts';
 import './processAssistant.css';
+import {askAssistantGemini} from '../services/assistantGemini';
 
 type BatchAction='approve'|'forward';
 type TaskProgress={state:'running'|'done'|'error';message?:string};
@@ -56,6 +57,7 @@ export function ProcessAssistant({userName,userId,tasks,stages,ready,canApprove,
  const [filter,setFilter]=useState<DiagnosticCategory|'all'>('all');
  const visibleLogs=logs.filter(log=>filter==='all'||log.category===filter);
  const [draft,setDraft]=useState('');
+ const [geminiMode,setGeminiMode]=useState(false);
  const [question,setQuestion]=useState('');
  const firstName=userName.trim().split(/\s+/)[0]||'';
  const greeting=firstName?`Olá, ${firstName}! Como posso ajudar com seus processos?`:'Olá! Como posso ajudar com seus processos?';
@@ -86,10 +88,24 @@ export function ProcessAssistant({userName,userId,tasks,stages,ready,canApprove,
   const blob=new Blob([JSON.stringify(report,null,2)],{type:'application/json'});
   const url=URL.createObjectURL(blob);const link=document.createElement('a');link.href=url;link.download='flowtask-assistente-logs-'+new Date().toISOString().slice(0,10)+'.json';document.body.appendChild(link);link.click();link.remove();setTimeout(()=>URL.revokeObjectURL(url),1000);
  }
+ async function submitGemini(command:string){
+  if(busy||pendingAction||(batch&&!batchFinished))return;
+  if(question)setHistory(previous=>[...previous,{question,answer}].slice(-10));
+  setQuestion(command);setFeedback('');setDraft('');setMatches([]);setBatch(undefined);setBatchFinished(false);
+  const normalized=identify(command);
+  if(tasks.some(task=>[task.clientName,task.clientId,task.processNumber].some(value=>{const key=identify(String(value||''));return key.length>=4&&normalized.includes(key);}))){
+   setAnswer('Gemini: esta mensagem parece conter um identificador ou nome cadastrado. Use o modo Processos para consultas reais. Nada foi enviado ao Google.');return;
+  }
+  setBusy(true);setAnswer('Consultando Gemini…');
+  try{const result=await askAssistantGemini(command);setAnswer('Gemini · '+result.model+'\n\n'+result.answer);}
+  catch(error){setAnswer('Gemini indisponível: '+(error instanceof Error?error.message:'Falha de conexão.')+' O modo Processos continua disponível.');}
+  finally{setBusy(false);}
+ }
  function submit(event:React.FormEvent){
   event.preventDefault();
   if(busy||!draft.trim())return;
   const command=draft.trim();
+  if(geminiMode){void submitGemini(command);return;}
   if(question)setHistory(previous=>[...previous,{question,answer}].slice(-10));
   setQuestion(command);setFeedback('');
   const fail=(category:DiagnosticCategory,response:string)=>{setAnswer(response);recordDiagnostic(category,command,response);};
@@ -268,10 +284,15 @@ export function ProcessAssistant({userName,userId,tasks,stages,ready,canApprove,
     <button type="button" disabled={busy} onClick={()=>{setBatch(undefined);setAnswer('Ação cancelada.');}} className="rounded border border-slate-500 px-2 py-2">Cancelar</button>
    </div>}
    {question&&!busy&&<div className="flex flex-wrap gap-2 text-xs"><input aria-label="O que deveria ter sido respondido" value={feedback} onChange={e=>setFeedback(e.target.value)} placeholder="Resposta esperada (opcional)" className="min-w-0 flex-1 rounded border border-slate-500 bg-slate-900 p-1"/><button type="button" onClick={()=>{recordDiagnostic('user_feedback',question,answer,feedback);setFeedback('');setShowLogs(true);}} className="rounded border border-slate-500 px-2 py-1">Reportar resposta inadequada</button></div>}
+   <div role="group" aria-label="Modo do assistente" className="flex gap-2 text-xs">
+    <button type="button" aria-pressed={!geminiMode} disabled={busy} onClick={()=>setGeminiMode(false)} className={'rounded border px-2 py-1 '+(!geminiMode?'border-indigo-300 bg-indigo-800':'border-slate-500')}>Processos</button>
+    <button type="button" aria-pressed={geminiMode} disabled={busy||!!pendingAction||!!(batch&&!batchFinished)} onClick={()=>setGeminiMode(true)} className={'rounded border px-2 py-1 disabled:opacity-50 '+(geminiMode?'border-indigo-300 bg-indigo-800':'border-slate-500')}>Gemini</button>
+   </div>
+   {geminiMode&&<p className="text-xs text-amber-200">Orientação por IA: somente a mensagem atual será enviada ao Google. Não inclua nomes, números de processos, valores, documentos ou informações pessoais/confidenciais. O Gemini não executa ações nem consulta registros. Ao enviar, você confirma que a mensagem não contém esses dados.</p>}
    <form onSubmit={submit} className="flex gap-2">
     <input aria-label="Mensagem para o assistente" value={draft} onChange={e=>setDraft(e.target.value)}
-     placeholder="Converse sobre seus processos…" className="min-w-0 flex-1 rounded border border-slate-500 bg-slate-900 p-2 text-xs"/>
-    <button type="submit" aria-label="Enviar comando" disabled={busy||!draft.trim()} className="rounded bg-indigo-700 px-3 disabled:opacity-50"><Send size={16}/></button>
+     maxLength={geminiMode?1200:undefined} disabled={busy} placeholder={geminiMode?'Pergunte ao Gemini sem dados confidenciais…':'Converse sobre seus processos…'} className="min-w-0 flex-1 rounded border border-slate-500 bg-slate-900 p-2 text-xs"/>
+    <button type="submit" aria-label={geminiMode?'Enviar ao Gemini':'Enviar comando'} disabled={busy||!draft.trim()} className="rounded bg-indigo-700 px-3 disabled:opacity-50"><Send size={16}/></button>
    </form>
   </section>}
   <button type="button" aria-expanded={open} aria-controls={open?'ft-process-assistant-panel':undefined}
