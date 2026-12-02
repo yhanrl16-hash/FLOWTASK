@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
-import {createArchiveReportPdf,archiveReportRows,exportArchiveReportPdf} from '../src/utils/archiveReport';
+import {createArchiveReportPdf,archiveReportRows,exportArchiveReportPdf,groupArchiveReportRows,archiveReportIdentifier} from '../src/utils/archiveReport';
 import {getExportFile,clearExportFile} from '../src/utils/exportDownload';
 import type {ProcessTask,Stage} from '../src/types';
 
@@ -10,14 +10,14 @@ const stages=[
 ] as Stage[];
 const archived={
  id:'archive-1',processNumber:'PROC-2026-0061',clientName:'Pessoa arquivada',
- category:'Distrato Bilateral',enterprise:'Jardim Azul',quadra:'10',lote:'05',
+ category:'Distrato Bilateral',enterprise:'A5',loteamento:'Jardim Azul',clientId:'12345',quadra:'10',lote:'05',archiveMedium:'fisico',
  currentStageId:'stage-archive',isArchived:true,
  archivedAt:'2026-11-05T10:00:00.000Z',remittances:[{destination:'Arquivo Geral',sentAt:'2026-11-05T10:00:00Z',effectiveSentAt:'2026-11-05T09:00:00.000Z'}],currentAssignee:'Operador A',
  clientDoc:'000.000.000-00',
 } as ProcessTask;
 const routed={
  id:'archive-2',processNumber:'PROC-2026-0062',clientName:'Pessoa encaminhada',
- category:'Acordo Jurídico',enterprise:'Setor Sul',quadra:'3',lote:'12',
+ category:'Acordo Jurídico',enterprise:'B1E02',loteamento:'Setor Sul',clientId:'67890',quadra:'3',lote:'12',archiveMedium:'digital',
  currentStageId:'stage-approved',isArchived:false,currentAssignee:'Operador B',
  remittances:[{destination:'Arquivo Geral',sentAt:'2026-11-06T10:00:00.000Z',effectiveSentAt:'2026-11-06T09:00:00.000Z'}],
 } as ProcessTask;
@@ -29,7 +29,12 @@ assert.equal(rows.length,2);
 assert.equal(rows[0].taskId,'PROC-2026-0061');assert.ok(!('assignee' in rows[0]));
 assert.equal(rows[0].archiveStatus,'Arquivado');
 assert.equal(rows[0].archiveDate,'05/11/2026, 06:00:00');
-assert.equal(rows[0].unit,'Jardim Azul - QD 10 LT 05');
+assert.equal(rows[0].unit,'A5 - QD 10 LT 05');
+assert.equal(rows[0].identifier,'ID: 12345 - PESSOA ARQUIVADA - QD 10 LT 05 - JARDIM AZUL (A5)');
+assert.equal(rows[0].folderPath,'');
+assert.equal(rows[1].identifier,'ID: 67890 - PESSOA ENCAMINHADA - QD 3 LT 12 - SETOR SUL (B1E02)');
+assert.equal(rows[1].folderPath,'Z:/teste.pdf');
+assert.equal(archiveReportIdentifier({...archived,enterprise:'Jardim Azul'}),'ID: 12345 - PESSOA ARQUIVADA - QD 10 LT 05 - JARDIM AZUL');
 assert.equal(rows[1].archiveStatus,'Encaminhado ao Arquivo');
 assert.equal(rows[1].stage,'Processo Aprovado');
 assert.equal(rows[1].archiveDate,'06/11/2026, 06:00:00');
@@ -38,13 +43,24 @@ assert.equal(archiveReportRows([{...archived,archiveEffectiveDate:'2026-11-02'}]
 const transitioned={...routed,remittances:[],currentStageId:'stage-archive',currentStageStartedAt:'2026-11-06T10:00:00Z',history:[{id:'h',timestamp:'2026-11-06T10:00:00Z',user:'Operador',previousStageName:'Processo Aprovado',newStageName:'Arquivo',archiveEffectiveDate:'2026-11-01'}]};
 assert.equal(archiveReportRows([transitioned],stages).length,0);
 assert.deepEqual(rows.map(r=>r.number),[1,2]);
+const unspecified={...archived,id:'unknown',archiveMedium:undefined};
+const mixed=groupArchiveReportRows(archiveReportRows([routed,unspecified,archived],stages));
+assert.deepEqual(mixed.map(g=>g.medium),['Físico','Digital','Não informado']);
+assert.deepEqual(mixed.flatMap(g=>g.rows.map(row=>row.number)),[1,2,3]);
+assert.equal(mixed[2].rows[0].folderPath,'');
+const missingPath=archiveReportRows([{...routed,customFields:{CAMINHO:' '},comments:[]}],stages);
+// O requisito de caminho pode excluir o processo da consulta; o modelo nunca inventa um endereço.
+assert.ok(!missingPath.length||missingPath[0].folderPath==='');
 assert.ok(!JSON.stringify(rows).includes(archived.clientDoc),'CPF não faz parte do relatório gerencial do Arquivo');
 
 const doc=createArchiveReportPdf([archived,routed],stages,'filtered',new Date('2026-11-06T12:00:00.000Z'),{name:'YHAN R. LOPES',jobTitle:'ASSISTENTE ADMINISTRATIVO III'});
 const data=doc.output();
 assert.equal(data.slice(0,5),'%PDF-');
 assert.ok(data.length>1000);
-assert.ok(data.includes('PROC-2026-0061')||data.includes('PROC-2026-'),'Identificador da tarefa no relatório');
+assert.ok(data.includes('ID: 12345')&&data.includes('ID: 67890'),'Identificador cadastral no relatório');
+assert.ok(data.includes('IDENTIFICADOR')&&data.includes('TIPO DE PROCESSO'));
+assert.ok(data.includes('PROCESSOS DIGITAIS')&&data.includes('CAMINHO: Z:/teste.pdf'));
+assert.ok(!data.includes('PROC-2026-0061'),'Não exibir ID interno como coluna');
 assert.ok(doc.internal.pageSize.getWidth()<doc.internal.pageSize.getHeight(),'Retrato A4');
 assert.ok(data.includes('YHAN R. LOPES'));assert.ok(data.includes('ASSISTENTE ADMINISTRATIVO III'));assert.ok(data.includes('DATA DE RECEBIMENTO:')&&data.includes('conforme data/hora'));assert.ok(!data.includes('Operador A')&&!data.includes('Operador B'));
 assert.ok(!/FLOWTASK|DistratoFlow/i.test(data));

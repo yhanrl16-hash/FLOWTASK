@@ -1,4 +1,6 @@
 import {processArchiveMediumLabel} from './documentMedium';
+import {taskNameLoteamento} from './processIdentity';
+import {registeredProcessFolder} from './approvalProcessSummary';
 import {getUnifiedArchiveProcesses} from './processNavigationCounts';
 import {confirmedArchiveDelivery} from './myPendingTasks';
 import {formatRemittanceDelivery,currentRemittanceDay} from './processRemittance';
@@ -20,7 +22,29 @@ export type ArchiveReportRow={
   taskId:string;
   archiveDate:string;
   documentMedium:string;
+  identifier:string;
+  folderPath:string;
 };
+
+const upper=(value:unknown)=>String(value??'').trim().replace(/\s+/g,' ').toLocaleUpperCase('pt-BR');
+/** O identificador é cadastral, não o número interno PROC-... nem o CPF. */
+export function archiveReportIdentifier(task:ProcessTask):string{
+ const project=taskNameLoteamento(task),work=upper(task.enterprise);
+ const location=project?(work&&work!==project?project+' ('+work+')':project):work;
+ return [task.clientId?'ID: '+upper(task.clientId):'ID NÃO INFORMADO',upper(task.clientName)||'TITULAR NÃO INFORMADO',[task.quadra&&'QD '+upper(task.quadra),task.lote&&'LT '+upper(task.lote)].filter(Boolean).join(' '),location].filter(Boolean).join(' - ');
+}
+/** Somente o caminho efetivamente cadastrado, preservando caracteres e caixa. */
+function archiveReportFolder(task:ProcessTask):string{
+ return registeredProcessFolder(task)||(task.comments||[]).find(c=>c.content.startsWith('Caminho do processo: '))?.content.slice('Caminho do processo: '.length).trim()||'';
+}
+export function groupArchiveReportRows(rows:ArchiveReportRow[]){
+ let number=0;
+ return [
+  {medium:'Físico',title:'PROCESSOS FÍSICOS'},
+  {medium:'Digital',title:'PROCESSOS DIGITAIS'},
+  {medium:'Não informado',title:'PROCESSOS COM FORMATO NÃO INFORMADO'},
+ ].map(group=>({...group,rows:rows.filter(row=>row.documentMedium===group.medium).map(row=>({...row,number:++number}))})).filter(group=>group.rows.length);
+}
 
 /**
  * Lista apenas os dados presentes nos processos recebidos da aba Arquivo.
@@ -40,6 +64,8 @@ export function archiveReportRows(tasks:ProcessTask[],stages:Stage[]):ArchiveRep
    taskId:task.processNumber||task.id,
    archiveDate:delivery?.effectiveSentAt?formatRemittanceDelivery(delivery.effectiveSentAt):'',
    documentMedium:processArchiveMediumLabel(task),
+   identifier:archiveReportIdentifier(task),
+   folderPath:task.archiveMedium==='digital'?archiveReportFolder(task):'',
   };
  });
 }
@@ -71,31 +97,30 @@ export function createArchiveReportPdf(
  doc.setFontSize(8);
  doc.setTextColor(30,41,59);
  doc.text(summary,14,y+1);
- autoTable(doc,{
-  startY:y+6,
-  head:[['#','ID da tarefa','Cliente','Tipo de processo','Empreendimento / Unidade','Etapa atual','Situação no Arquivo','Data e hora da entrega','Formato do arquivo']],
-  body:rows.map(row=>[
-   String(row.number),row.taskId,row.clientName,row.category,row.unit,
-   row.stage,row.archiveStatus,row.archiveDate,row.documentMedium,
-  ]),
-  theme:'grid',
-  headStyles:{fillColor:[30,58,110],textColor:255,fontStyle:'bold',fontSize:7},
-  alternateRowStyles:{fillColor:[245,248,253]},
-  styles:{fontSize:7,cellPadding:1.1,overflow:'linebreak',valign:'middle',textColor:[30,41,59]},
-  columnStyles:{
-   0:{cellWidth:7,halign:'center'},
-   1:{cellWidth:23},
-   2:{cellWidth:32,fontStyle:'bold'},
-   3:{cellWidth:23},
-   4:{cellWidth:28},
-   5:{cellWidth:15},
-   6:{cellWidth:20},
-   7:{cellWidth:18},
-   8:{cellWidth:16},
-  },
-  margin:{left:14,right:14,top:16,bottom:66},
-  showHead:'everyPage',
- });
+ // Seções independentes: o título e as três colunas se repetem em
+ // cada página. A numeração é contínua entre os formatos.
+ let nextY=y+7;
+ if(dates.length===1&&dates[0]){doc.text('Entrega efetiva: '+dates[0],14,nextY);nextY+=5;}
+ for(const group of groupArchiveReportRows(rows)){
+  if(nextY+24>height-66){doc.addPage();nextY=16;}
+  autoTable(doc,{
+   startY:nextY,
+   head:[[{content:group.title+' ('+group.rows.length+')',colSpan:3,styles:{fillColor:[226,232,240],textColor:[15,23,42],fontSize:9,cellPadding:2}}],['#','IDENTIFICADOR','TIPO DE PROCESSO']],
+   body:group.rows.map(row=>[
+    String(row.number),
+    [row.identifier,...(group.medium==='Digital'?['CAMINHO: '+(row.folderPath||'NÃO CADASTRADO')]:[]),...(dates.length>1?['ENTREGA: '+row.archiveDate]:[])].join('\n'),
+    row.category||'Não informado',
+   ]),
+   theme:'grid',
+   headStyles:{fillColor:[30,58,110],textColor:255,fontStyle:'bold',fontSize:8},
+   alternateRowStyles:{fillColor:[245,248,253]},
+   styles:{fontSize:8.5,cellPadding:2,overflow:'linebreak',valign:'middle',textColor:[30,41,59]},
+   columnStyles:{0:{cellWidth:9,halign:'center'},1:{cellWidth:132},2:{cellWidth:41}},
+   margin:{left:14,right:14,top:16,bottom:66},
+   showHead:'everyPage',rowPageBreak:'avoid',
+  });
+  nextY=(doc as jsPDF & {lastAutoTable:{finalY:number}}).lastAutoTable.finalY+7;
+ }
  const totalPages=doc.getNumberOfPages();
  for(let page=1;page<=totalPages;page++){
   doc.setPage(page);
