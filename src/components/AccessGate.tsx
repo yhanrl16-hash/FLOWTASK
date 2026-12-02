@@ -1,3 +1,4 @@
+import {useWallpaperSource} from '../hooks/useWallpaperSource';
 import {FlowtaskLoading} from './FlowtaskLoading';
 import {useSeasonalAppearance} from './SeasonalAppearance';
 import {activeSeason, seasonalWallpaperUrl} from '../utils/seasonalThemes';
@@ -43,7 +44,7 @@ export function AccessGate({children}:{children:React.ReactNode}){
   return () => window.clearInterval(interval);
  }, [policyCheck.status]);
  const season = seasonalAppearance.hidden ? undefined : activeSeason(wallpaperClock, seasonalAppearance.settings);
- const wallpaper = seasonalWallpaperUrl(season, import.meta.env.BASE_URL) ?? visualTheme.wallpaper;
+ const wallpaper = useWallpaperSource(seasonalWallpaperUrl(season, import.meta.env.BASE_URL) ?? visualTheme.wallpaper);
  const themeStyle = {
   '--ft-wallpaper': wallpaper ? `url("${wallpaper}")` : undefined,
   '--ft-card-opacity': (visualTheme.cardOpacity ?? 55) / 100,

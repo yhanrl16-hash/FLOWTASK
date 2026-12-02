@@ -1,3 +1,4 @@
+import {useWallpaperSource} from './hooks/useWallpaperSource';
 import {approvalTimeComments} from './utils/approvalTimeComment';
 import {ProcessAssistant,type AssistantBatchProgress} from './components/ProcessAssistant';
 import {buildApprovalDecision} from './utils/processApprovalDecision';
@@ -731,7 +732,7 @@ export function App() {
   const seasonalAppearance = useSeasonalAppearance(currentUser.id);
   const scheduledSeason = activeSeason(now, seasonalAppearance.settings);
   const displayedSeason = seasonalAppearance.hidden ? undefined : scheduledSeason;
-  const workspaceWallpaper = seasonalWallpaperUrl(displayedSeason, import.meta.env.BASE_URL) ?? layoutColors.wallpaper;
+  const workspaceWallpaper = useWallpaperSource(seasonalWallpaperUrl(displayedSeason, import.meta.env.BASE_URL) ?? layoutColors.wallpaper);
   useEffect(() => {
     const timer = setInterval(() => {
       setNow(new Date());
