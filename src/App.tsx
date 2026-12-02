@@ -1,6 +1,6 @@
 import {missingUnilateralFinancialRequirements,isFormalFinalStage} from './utils/unilateralFinancialFinalization';
 import {ARCHIVE_NAVIGATION_TABS,getArchiveNavigationBuckets,type ArchiveNavigationTab} from './utils/archiveNavigation';
-import {afterApproval,ensurePostApprovalPendings,assertArchiveRequirements,explicitlyInArchive,missingArchiveRequirements,finalizedStage,requiresArchiveRecall} from './utils/postApprovalRequirements';
+import {afterApproval,ensurePostApprovalPendings,assertArchiveRequirements,explicitlyInArchive,missingArchiveRequirements,needsStageRecall} from './utils/postApprovalRequirements';
 import {useWallpaperSource} from './hooks/useWallpaperSource';
 import {approvalTimeComments} from './utils/approvalTimeComment';
 import {ProcessAssistant,type AssistantBatchProgress} from './components/ProcessAssistant';
@@ -459,6 +459,19 @@ export function App() {
   };
   const zohoWriteQueues=useRef<Map<string,Promise<void>>>(new Map());
   const [processSyncPending,setProcessSyncPending]=useState(0);
+  const recallRunning=useRef(false);
+  const lastRecallSignature=useRef('');
+  const [recallNotice,setRecallNotice]=useState('');
+  useEffect(()=>{
+    if(currentUser.role!=='Administrador'||!currentUser.active||!sharedReady||!sharedStagesReady||sharedError||sharedStagesError||processSyncPending>0||recallRunning.current)return;
+    const candidates=tasks.filter(t=>needsStageRecall(t,stages));
+    if(!candidates.length){lastRecallSignature.current='';return;}
+    const signature=JSON.stringify([stages.map(s=>[s.id,s.order,s.name,s.sidebarGroup,s.sidebarGroups,s.isFinal,s.isPaymentStage,s.isCanceled]),candidates.map(t=>[t.id,t.currentStageId,t.currentStageStartedAt,missingArchiveRequirements(t)]).sort()]);
+    if(signature===lastRecallSignature.current)return;
+    lastRecallSignature.current=signature;recallRunning.current=true;
+    setRecallNotice('Regularização automática das etapas em execução.');
+    void regularizeSharedPostApproval(stages,currentUser,true).then(rows=>{const failures=rows.filter(r=>!r.ok);setRecallNotice('Recuos confirmados: '+rows.filter(r=>r.message.startsWith('Recuo registrado:')).length+' | Falhas: '+failures.length+(failures.length?' — '+failures.map(r=>r.id+': '+r.message).join(' | '):''));}).catch(error=>setRecallNotice('Falha na regularização automática: '+String(error))).finally(()=>{recallRunning.current=false;});
+  },[tasks,stages,currentUser.id,currentUser.role,currentUser.active,sharedReady,sharedStagesReady,sharedError,sharedStagesError,processSyncPending]);
   const [sheetSyncStatus,setSheetSyncStatus]=useState('');
   const [sheetHydrated,setSheetHydrated]=useState(false);
   // Fonte única dos avisos operacionais. Nenhum banner global é montado nas páginas.
@@ -2119,14 +2132,14 @@ export function App() {
             <>
             {currentUser.role==='Administrador'&&<section className="mb-3 space-y-2 rounded-lg border p-3">
               <h2 className="text-sm font-semibold">Regularização pós-aprovação</h2>
-              <p className="text-xs">Inclui as três pendências por ID e retorna do Arquivo os processos incompletos. Destino: {finalizedStage(stages)?.name||'Configure uma etapa de Finalizados'}.</p>
+              <p className="text-xs">Regulariza a etapa real, recuando até a primeira etapa anterior compatível e registrando os motivos no comentário.</p>
               <p className="text-xs">Aprovados com requisitos pendentes: {tasks.filter(t=>afterApproval(t,stages)&&missingArchiveRequirements(t).length).length}</p>
-              <p role="status" className="text-xs font-bold text-amber-600">Remessas irregulares aguardando retorno definitivo: {tasks.filter(t=>requiresArchiveRecall(t,stages)).length}. Regularize antes de concluir as pendências para não reaproveitar uma remessa antiga.</p>
-              <button type="button" className="rounded-lg border px-3 py-2 text-sm font-bold" disabled={!sharedReady||!sharedStagesReady||Boolean(sharedError)||Boolean(sharedStagesError)||processSyncPending>0||!finalizedStage(stages)} onClick={async e=>{
+              <p role="status" className="text-xs font-bold text-amber-600">Processos aguardando recuo: {tasks.filter(t=>needsStageRecall(t,stages)).length}. {recallNotice}</p>
+              <button type="button" className="rounded-lg border px-3 py-2 text-sm font-bold" disabled={!sharedReady||!sharedStagesReady||Boolean(sharedError)||Boolean(sharedStagesError)||processSyncPending>0||!stages.length||recallRunning.current} onClick={async e=>{
                 const button=e.currentTarget;
-                if(!window.confirm('Regularizar todos os processos após aprovação e retornar os incompletos do Arquivo para Finalizados?'))return;
+                if(!window.confirm('Regularizar todos os processos após aprovação e recuar os incompletos do Arquivo até uma etapa compatível?'))return;
                 button.disabled=true;
-                try{const result=await regularizeSharedPostApproval(stages,currentUser);const failed=result.filter(x=>!x.ok);window.alert('Retornados: '+result.filter(x=>x.message==='Retornado para Finalizados.').length+' | Pendências sincronizadas: '+result.filter(x=>x.message==='Pendências sincronizadas.').length+' | Falhas: '+failed.length+(failed.length?'\n'+failed.map(x=>x.id+': '+x.message).join('\n'):''));}
+                try{const result=await regularizeSharedPostApproval(stages,currentUser);const failed=result.filter(x=>!x.ok);window.alert('Retornados: '+result.filter(x=>x.message.startsWith('Recuo registrado:')).length+' | Pendências sincronizadas: '+result.filter(x=>x.message==='Pendências sincronizadas.').length+' | Falhas: '+failed.length+(failed.length?'\n'+failed.map(x=>x.id+': '+x.message).join('\n'):''));}
                 catch(error){window.alert(error instanceof Error?error.message:String(error));}
                 finally{button.disabled=false;}
               }}>Regularizar todos os processos aprovados</button>
