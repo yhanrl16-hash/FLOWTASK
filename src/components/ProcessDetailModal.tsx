@@ -1,4 +1,6 @@
-import {CAPYS_ID,isStatus52,assertArchiveRequirements} from '../utils/postApprovalRequirements';
+import {PostApprovalReview} from './PostApprovalReview';
+import {unilateralFinancialRequirements,missingUnilateralFinancialRequirements,FINANCIAL_PENDING_PREFIX,isFormalFinalStage} from '../utils/unilateralFinancialFinalization';
+import {CAPYS_ID,isStatus52,assertArchiveRequirements,afterApproval,ensurePostApprovalPendings,missingArchiveRequirements,explicitlyInArchive} from '../utils/postApprovalRequirements';
 import {approvalTimeComments} from '../utils/approvalTimeComment';
 import {buildApprovalDecision} from '../utils/processApprovalDecision';
 import {effectiveApprovalTime,validateEffectiveApprovalTime} from '../utils/approvalEffectiveTime';
@@ -352,9 +354,13 @@ export const ProcessDetailModal: React.FC<ProcessDetailModalProps> = ({
   const [showDeleteModal, setShowDeleteModal] = useState(false);
 
   const currentStage = stages.find((s) => s.id === task.currentStageId);
+  const postApprovalReview=afterApproval(task,stages);
+  const finalReview=postApprovalReview&&(isFormalFinalStage(currentStage)||explicitlyInArchive(task,stages)||Boolean(task.completionRegistration?.registeredAt));
+  const reviewTask=postApprovalReview?ensurePostApprovalPendings(task,new Date().toISOString()):task;
+  const reviewLabel=finalReview?'Revisão final':postApprovalReview?'Revisão de pagamento':'Revisão';
   const forwardingPending=visibleApprovalForwardingPending(task,stages);
   const visiblePendings=[
-   ...pendingsWithSavedReview(task).filter(pending=>
+   ...pendingsWithSavedReview(reviewTask).filter(pending=>
     pending.id!==APPROVAL_FORWARDING_PENDING_ID&&
     (pending.status==='pendente'||pending.status==='em_andamento')),
    ...(forwardingPending?[forwardingPending]:[]),
@@ -371,7 +377,7 @@ export const ProcessDetailModal: React.FC<ProcessDetailModalProps> = ({
   const formatForecastDate = (date: number) => formatDateTime(new Date(date).toISOString());
   const showCommissionSaleCancellationObservation = shouldShowCommissionObservationInStage(task, stages);
   const adminTabPending = !isAdministrativeCancellationComplete(task);
-  const reviewTabPending = !isAdministrativeReviewComplete(task);
+  const reviewTabPending = finalReview?missingArchiveRequirements(reviewTask).length>0:postApprovalReview?missingUnilateralFinancialRequirements(reviewTask).length>0:!isAdministrativeReviewComplete(task);
 
   // A Central de Notificações é a única superfície de avisos do processo.
   // O identificador estável evita repetição e preserva a marcação de leitura.
@@ -640,6 +646,8 @@ export const ProcessDetailModal: React.FC<ProcessDetailModalProps> = ({
   };
 
   const handleUpdatePendingStatus = (pendingId: string, status: PendingStatus) => {
+    if(!canEditAdmin)return;
+    if(postApprovalReview&&pendingId.startsWith('review-pending:')){window.alert('O checklist anterior está preservado. Utilize a revisão da etapa atual.');return;}
     if(pendingId===APPROVAL_FORWARDING_PENDING_ID){
      selectProcessTab('aprovacao');
      return; // Só uma data/hora válida conclui esta pendência, não o botão Concluir.
@@ -648,9 +656,16 @@ export const ProcessDetailModal: React.FC<ProcessDetailModalProps> = ({
       setActiveTab('documentos');
       return;
     }
-    const pending=pendingsWithSavedReview(task).find(item=>item.id===pendingId);
+    const pending=pendingsWithSavedReview(reviewTask).find(item=>item.id===pendingId);
     if(!pending){window.alert('Pendência não encontrada. Atualize o processo.');return;}
     let confirmationNote:string|undefined;
+    if(pendingId.startsWith(FINANCIAL_PENDING_PREFIX)){
+      const requirement=unilateralFinancialRequirements(reviewTask).find(r=>r.id===pendingId);
+      if(!requirement||status!=='concluida'||!requirement.review){setActiveTab('pagamento');return;}
+      const evidence=window.prompt('Registre a situação dos débitos, destinação do saldo disponível e referência da evidência ou comprovante. Não declare quitação sem comprovação.');
+      if(!evidence?.trim())return;
+      confirmationNote='Conferência financeira '+requirement.fingerprint+' | '+evidence.trim();
+    }
     if(status==='concluida'&&pendingId===CAPYS_ID){const recipient=window.prompt('Confirme o comentário efetivamente inserido no CAPYS e informe o nome do destinatário responsável:');if(!recipient?.trim())return;confirmationNote='Destinatário CAPYS: '+recipient.trim();}
     if(status==='concluida'&&isStatus52(pending)&&!window.confirm('Confirma a inclusão efetiva do Status de Cobrança — Cód. 52 — SPE CANCELADA UNILATERAL?'))return;
     const conference=task.adminCancellationData?.conferenceData;
@@ -660,7 +675,7 @@ export const ProcessDetailModal: React.FC<ProcessDetailModalProps> = ({
       try{nextConference=resolveReviewPendingInConference(conference,pendingId);}
       catch(error){window.alert(error instanceof Error?error.message:'Falha ao identificar a pendência da revisão.');return;}
     }
-    const updatedPendings = pendingsWithSavedReview(task).map(p=>p.id===pendingId
+    const updatedPendings = pendingsWithSavedReview(reviewTask).map(p=>p.id===pendingId
       ?{...p,status,completedAt:status==='concluida'?new Date().toISOString():undefined,...(confirmationNote?{notes:confirmationNote}:{})}
       :p);
     const updatedTask: ProcessTask = {
@@ -1190,7 +1205,7 @@ export const ProcessDetailModal: React.FC<ProcessDetailModalProps> = ({
                   },
                   {
                     id: 'revisao',
-                    label: 'Revisão',
+                    label: reviewLabel,
                     icon: ShieldCheck,
                     hasAlert: reviewTabPending,
                     alertTitle: 'Revisão pendente de conclusão',
@@ -1198,7 +1213,7 @@ export const ProcessDetailModal: React.FC<ProcessDetailModalProps> = ({
                 ]
               : []),
             ...(task.category === 'Acordo Jurídico' && !task.adminCancellationData
-              ? [{ id: 'revisao', label: 'Revisão', icon: ShieldCheck, hasAlert: reviewTabPending, alertTitle: 'Revisão pendente de conclusão' }]
+              ? [{ id: 'revisao', label: reviewLabel, icon: ShieldCheck, hasAlert: reviewTabPending, alertTitle: 'Revisão pendente de conclusão' }]
               : []),
             { id: 'etapas', label: 'Etapas, timers e histórico', icon: Clock },
             {
@@ -1574,7 +1589,8 @@ export const ProcessDetailModal: React.FC<ProcessDetailModalProps> = ({
             </div>
           )}
 
-          {activeTab === 'revisao' && (
+          {activeTab === 'revisao' && postApprovalReview && <PostApprovalReview task={reviewTask} final={finalReview} canEdit={canEditAdmin} onConfirm={id=>handleUpdatePendingStatus(id,'concluida')} onNavigate={tab=>setActiveTab(tab)}/>}
+          {activeTab === 'revisao' && !postApprovalReview && (
             <section aria-label="Revisão obrigatória do processo" className="space-y-4">
               {reviewSaveFeedback?.taskId===task.id&&(
                 <p role={reviewSaveFeedback.state==='error'?'alert':'status'} className="rounded-lg border border-slate-300 bg-white p-3 text-sm font-semibold text-slate-900">
