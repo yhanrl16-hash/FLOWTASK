@@ -1975,7 +1975,7 @@ export function App() {
               {dashboardTab==='intelligence'&&<div role="tabpanel" id="dashboard-panel-intelligence" aria-labelledby="dashboard-tab-intelligence">{renderFlowSection('analytics')}</div>}
               {dashboardTab==='automation'&&<div role="tabpanel" id="dashboard-panel-automation" aria-labelledby="dashboard-tab-automation">{renderFlowSection('rules')}</div>}
               {reportsVisited&&<div role="tabpanel" id="dashboard-panel-reports" aria-labelledby="dashboard-tab-reports" hidden={dashboardTab!=='reports'}>
-                <ReportsView tasks={tasks} stages={stages} users={users} now={now} onOpenTask={task=>setSelectedTask(tasks.find(item=>item.id===task.id)||task)}/>
+                <ReportsView onBulkStageAdvance={authorizeProcessAction(currentUser,'approve')?handleBulkStageAdvance:undefined} tasks={tasks} stages={stages} users={users} now={now} onOpenTask={task=>setSelectedTask(tasks.find(item=>item.id===task.id)||task)}/>
               </div>}
             </section>
           )}
