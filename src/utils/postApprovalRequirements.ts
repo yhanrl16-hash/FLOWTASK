@@ -4,7 +4,7 @@ import {appendStageTransitionComment} from './stageTransitionComment';
 import {missingUnilateralFinancialRequirements,synchronizeUnilateralFinancialPendings,FINANCIAL_PENDING_PREFIX,isFormalFinalStage} from './unilateralFinancialFinalization';
 import type {ProcessTask,Stage,PendingItem,User} from '../types';
 import {isStageAfterApproval,isTaskCanceled,isTaskApproved,isTaskSlaExempt,SLA_MS} from './sla';
-import {savedProcessFolderPath,synchronizeFolderPathPending,PROCESS_FOLDER_PATH_PENDING_ID} from './processFolderPathPending';
+import {missingProcessFolderPath,requiresProcessFolderPath,synchronizeFolderPathPending,PROCESS_FOLDER_PATH_PENDING_ID} from './processFolderPathPending';
 import {isRoutedTo,hasActualArchiveRecord} from './myPendingTasks';
 
 export const STATUS52_ID='post-approval:collection-status-52';
@@ -17,7 +17,7 @@ const done=(p:PendingItem)=>p.status==='concluida'&&Boolean(p.completedAt&&Numbe
 export const status52Done=(t:ProcessTask)=>(t.pendings||[]).some(p=>isStatus52(p)&&done(p));
 export const capysDone=(t:ProcessTask)=>(t.pendings||[]).some(p=>p.id===CAPYS_ID&&done(p)&&Boolean(p.notes?.startsWith('Destinatário CAPYS: ')&&p.notes.slice('Destinatário CAPYS: '.length).trim()));
 export function missingArchiveRequirements(task:ProcessTask){
- return [...missingUnilateralFinancialRequirements(task),!status52Done(task)?STATUS52_LABEL:'',!capysDone(task)?CAPYS_LABEL:'',!savedProcessFolderPath(task)?'Informar o caminho da pasta / diretório do processo':''].filter(Boolean);
+ return [...missingUnilateralFinancialRequirements(task),!status52Done(task)?STATUS52_LABEL:'',!capysDone(task)?CAPYS_LABEL:'',missingProcessFolderPath(task)?'Informar o caminho da pasta / diretório do processo':''].filter(Boolean);
 }
 export function assertArchiveRequirements(task:ProcessTask){
  const missing=missingArchiveRequirements(task);
@@ -42,7 +42,7 @@ export function ensurePostApprovalPendings(task:ProcessTask,at:string):ProcessTa
  add(STATUS52_ID,STATUS52_LABEL,isStatus52,status52Done(next));
  add(CAPYS_ID,CAPYS_LABEL,p=>p.id===CAPYS_ID,capysDone(next));
  // Materialize the existing canonical path pending even when already fulfilled.
- if(!(next.pendings||[]).some(p=>p.id===PROCESS_FOLDER_PATH_PENDING_ID)){
+ if(requiresProcessFolderPath(next)&&!(next.pendings||[]).some(p=>p.id===PROCESS_FOLDER_PATH_PENDING_ID)){
   next={...next,pendings:[...(next.pendings||[]),{id:PROCESS_FOLDER_PATH_PENDING_ID,description:'Informar o caminho da pasta / diretório do processo',assignee:next.currentAssignee||'A definir',createdAt:at,deadline:'',status:'pendente',stageId:next.currentStageId}]};
  }
  return synchronizeUnilateralFinancialPendings(synchronizeFolderPathPending(next,at),at);
