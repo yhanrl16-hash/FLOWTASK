@@ -1,5 +1,6 @@
 import type {ProcessCategory,Stage} from '../types';
 import {orderedStages} from './flowDesignerCatalog';
+import {recommendedStageComponents} from './flowMatrixRecommendations';
 
 export const FLOW_PROCESS_TYPES=[
  {id:'Distrato Unilateral',label:'Cancelamento Administrativo Unilateral'},
@@ -22,7 +23,20 @@ export type FlowStagePlan={stageId:string;componentIds:string[];notes:string};
 export type FlowProcessPlan={description:string;stages:FlowStagePlan[]|null};
 export type FlowWorkspacePlan={processes:Record<ProcessCategory,FlowProcessPlan>;components:FlowComponent[]};
 export const emptyFlowPlan=():FlowWorkspacePlan=>({processes:{'Distrato Unilateral':{description:'',stages:null},'Distrato Bilateral':{description:'',stages:null},'Acordo Jurídico':{description:'',stages:null}},components:[]});
-export const flowStageRows=(plan:FlowProcessPlan,stages:readonly Stage[]):FlowStagePlan[]=>plan.stages??orderedStages(stages).map(s=>({stageId:s.id,componentIds:[],notes:''}));
+export const flowStageRows=(plan:FlowProcessPlan,stages:readonly Stage[],category?:ProcessCategory):FlowStagePlan[]=>plan.stages??orderedStages(stages).map(s=>({stageId:s.id,componentIds:category?recommendedStageComponents(category,s):[],notes:''}));
+ /** Explicit additive action: retain existing choices and custom components. */
+ export function withRecommendedComponents(plan:FlowWorkspacePlan,stages:readonly Stage[]):FlowWorkspacePlan{
+  const processes={...plan.processes};
+  for(const {id} of FLOW_PROCESS_TYPES){
+   const current=processes[id];
+   if(current.stages===null)continue;
+   processes[id]={...current,stages:current.stages.map(row=>{
+    const stage=stages.find(s=>s.id===row.stageId);
+    return stage?{...row,componentIds:[...new Set([...row.componentIds,...recommendedStageComponents(id,stage)])]}:row;
+   })};
+  }
+  return {...plan,processes};
+ }
 export function validateFlowWorkspace(plan:FlowWorkspacePlan,stages:readonly Stage[]){
  const errors:string[]=[];
  if(!plan||typeof plan!=='object'||!plan.processes||typeof plan.processes!=='object'||!Array.isArray(plan.components))return ['Formato do planejamento inválido.'];

@@ -13,7 +13,7 @@ assert.match(contrastSection,/color: #d7e2f0 !important/);
 assert.match(contrastSection,/rgba\(30,42,62,\.94\)/);
 assert.match(ops,/var\(--ops-custom-bg,linear-gradient\(145deg,rgba\(30,42,62,\.94\),rgba\(15,23,42,\.92\)\)\)/);
 assert.ok(ops.includes('color: var(--ops-custom-text,var(--ops-muted))'));
-assert.ok(css.includes('opacity: .12 !important;'));
+assert.ok(css.includes('opacity: .34 !important;'));
 // Contrast for the default analytical surfaces against even a white backdrop.
 // This is a palette check, not a browser rendering or accessibility audit.
 const luminance=(rgb:number[])=>rgb.map(v=>v/255).map(v=>v<=.04045?v/12.92:((v+.055)/1.055)**2.4).reduce((a,v,i)=>a+v*[.2126,.7152,.0722][i],0);
