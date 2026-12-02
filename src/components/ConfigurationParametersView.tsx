@@ -13,7 +13,7 @@ export const PARAMETER_SECTIONS=[
  {id:'general',title:'Identidade visual e ícone',description:'Personalização local da marca visual do menu, da tela de login e do ícone.',source:'Configurações gerais',storage:'Neste navegador',admin:false},
  {id:'report_templates',title:'Modelos de relatórios em branco',description:'Tipos de formulários vazios e geração de modelos PDF para impressão.',source:'Modelos de relatórios',storage:'Geração local',admin:false},
  {id:'accounts',title:'Identity Manager — Gestão de Identidade e Acesso',description:'Usuários, departamentos, cargos, matriz de permissões, simulação, presença e governança.',source:'Usuários e departamentos',storage:'Firebase/Firestore',admin:true},
- {id:'stages',title:'Etapas e fluxos',description:'Etapas compartilhadas, publicação e gerenciador do fluxo de processos.',source:'Etapas dos processos',storage:'Firestore',admin:true},
+ {id:'stages',title:'Flow Designer — Fluxos e etapas',description:'Biblioteca de etapas, três tipos de processo, matriz operacional, componentes e laboratório.',source:'Etapas dos processos',storage:'Firestore',admin:true},
  {id:'audit',title:'Auditoria compartilhada',description:'Habilitação de auditoria e registro de alterações, sem editar eventos históricos.',source:'Auditoria',storage:'Firestore',admin:false},
  {id:'imports',title:'Planilhas, Zoho e importação',description:'Vínculos de planilhas, sincronização, permissões por fonte, importações e configuração das integrações.',source:'Importação de dados',storage:'Firestore, OAuth e navegador',admin:true},
 ] as const;
