@@ -1,3 +1,4 @@
+import {missingUnilateralFinancialRequirements,synchronizeUnilateralFinancialPendings,FINANCIAL_PENDING_PREFIX} from './unilateralFinancialFinalization';
 import type {ProcessTask,Stage,PendingItem,User} from '../types';
 import {isStageAfterApproval,isTaskCanceled,isTaskApproved} from './sla';
 import {savedProcessFolderPath,synchronizeFolderPathPending,PROCESS_FOLDER_PATH_PENDING_ID} from './processFolderPathPending';
@@ -13,7 +14,7 @@ const done=(p:PendingItem)=>p.status==='concluida'&&Boolean(p.completedAt&&Numbe
 export const status52Done=(t:ProcessTask)=>(t.pendings||[]).some(p=>isStatus52(p)&&done(p));
 export const capysDone=(t:ProcessTask)=>(t.pendings||[]).some(p=>p.id===CAPYS_ID&&done(p)&&Boolean(p.notes?.startsWith('Destinatário CAPYS: ')&&p.notes.slice('Destinatário CAPYS: '.length).trim()));
 export function missingArchiveRequirements(task:ProcessTask){
- return [!status52Done(task)?STATUS52_LABEL:'',!capysDone(task)?CAPYS_LABEL:'',!savedProcessFolderPath(task)?'Informar o caminho da pasta / diretório do processo':''].filter(Boolean);
+ return [...missingUnilateralFinancialRequirements(task),!status52Done(task)?STATUS52_LABEL:'',!capysDone(task)?CAPYS_LABEL:'',!savedProcessFolderPath(task)?'Informar o caminho da pasta / diretório do processo':''].filter(Boolean);
 }
 export function assertArchiveRequirements(task:ProcessTask){
  const missing=missingArchiveRequirements(task);
@@ -37,7 +38,7 @@ export function ensurePostApprovalPendings(task:ProcessTask,at:string):ProcessTa
  if(!(next.pendings||[]).some(p=>p.id===PROCESS_FOLDER_PATH_PENDING_ID)){
   next={...next,pendings:[...(next.pendings||[]),{id:PROCESS_FOLDER_PATH_PENDING_ID,description:'Informar o caminho da pasta / diretório do processo',assignee:next.currentAssignee||'A definir',createdAt:at,deadline:'',status:'pendente',stageId:next.currentStageId}]};
  }
- return synchronizeFolderPathPending(next,at);
+ return synchronizeUnilateralFinancialPendings(synchronizeFolderPathPending(next,at),at);
 }
 export function explicitlyInArchive(task:ProcessTask,stages:readonly Stage[]){
  const stage=stages.find(s=>s.id===task.currentStageId);
@@ -60,7 +61,7 @@ export function regularizePostApproval(task:ProcessTask,stages:readonly Stage[],
  const id='post-approval-return:'+task.id+':'+at;
  const source=stages.find(s=>s.id===task.currentStageId)?.name||task.currentStageId;
  next={...next,isArchived:false,archivedAt:undefined,archivedBy:undefined,archiveDestination:undefined,archiveNotes:undefined,currentStageId:target.id,currentStageStartedAt:at,currentStageDeadlineAt:'',slaPause:undefined,
-  pendings:(next.pendings||[]).map(p=>(isStatus52(p)||p.id===CAPYS_ID||p.id===PROCESS_FOLDER_PATH_PENDING_ID)&&!done(p)?{...p,stageId:target.id,stageName:target.name}:p),
+  pendings:(next.pendings||[]).map(p=>(isStatus52(p)||p.id===CAPYS_ID||p.id===PROCESS_FOLDER_PATH_PENDING_ID||p.id.startsWith(FINANCIAL_PENDING_PREFIX))&&!done(p)?{...p,stageId:target.id,stageName:target.name}:p),
   timers:(task.timers||[]).map(t=>t.status==='em_andamento'?{...t,status:'concluido_sem_afericao' as const,endedAt:at,endedBy:actor.name,elapsedMs:Math.max(0,Date.parse(at)-(Date.parse(t.startedAt)||Date.parse(at))),reason}:t),
   history:[{id,timestamp:at,user:actor.name,previousStageName:source,newStageName:target.name,reason},...(task.history||[])],
   auditLogs:[{id:'audit-'+id,taskId:task.id,processNumber:task.processNumber,timestamp:at,user:actor.name,action:reason,previousValue:source,newValue:target.name,details:JSON.stringify({archivedAt:task.archivedAt,archivedBy:task.archivedBy,archiveDestination:task.archiveDestination,archiveNotes:task.archiveNotes,completionRegistration:task.completionRegistration})},...(task.auditLogs||[])]};
