@@ -3763,3 +3763,20 @@ tr.ft-revenue-responsibility-row > th[scope="row"] {
 .flowtask-app .ft-process-sla-inline .ft-sla-timing {flex:0 0 auto;overflow:visible;}
 .flowtask-app .ft-process-sla-inline .ft-sla-timing > div {overflow:visible;white-space:nowrap;}
 .flowtask-app .ft-process-sla-inline .ft-sla-timing > div:last-child {flex-wrap:nowrap;}
+
+/* Process Hub: the list scrolls inside the available workspace, above the dock. */
+.flowtask-app .ft-hub-workspace {align-items:stretch;height:var(--ft-hub-height,60vh);min-height:160px;max-height:none;}
+.flowtask-app .ft-hub-side {max-height:none;height:100%;overflow-y:auto;overflow-x:hidden;box-sizing:border-box;}
+.flowtask-app .ft-hub-side > button {flex-shrink:0;min-height:24px;padding-block:3px;}
+.flowtask-app .ft-hub-results {height:100%;min-height:0;overflow:auto;overscroll-behavior:contain;scrollbar-gutter:stable;}
+.flowtask-app .ft-hub-results > div:has(.ft-process-table) {height:100%;display:flex;flex-direction:column;min-height:0;}
+.flowtask-app .ft-hub-results > div > div:has(> .ft-process-table) {flex:1;min-height:0;overflow:auto;overscroll-behavior:contain;}
+.flowtask-app .ft-hub-results .ft-process-table thead {position:sticky;top:0;z-index:3;background:var(--ft-surface,#192230);}
+.flowtask-app .ft-hub-results .ft-process-table tr[aria-selected=true] {outline:1px solid var(--ft-accent,#60a5fa);outline-offset:-1px;}
+.flowtask-app .ft-hub-peek {flex:0 0 260px;max-width:30%;height:100%;min-height:0;overflow:auto;box-sizing:border-box;}
+.flowtask-app .ft-hub-peek-heading {display:flex;align-items:center;justify-content:space-between;gap:5px;}
+.flowtask-app .ft-hub-financial-summary {display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px 5px;font-size:11px;border-top:1px solid var(--ft-border-color,#64748b);padding-top:10px;}
+.flowtask-app .ft-hub-financial-summary dd {margin:0;text-align:right;font-weight:600;font-variant-numeric:tabular-nums;}
+.flowtask-app .ft-hub-financial-summary .ft-hub-refund-label,.flowtask-app .ft-hub-financial-summary .ft-hub-refund-value {border-top:1px solid var(--ft-border-color,#64748b);padding-top:8px;font-weight:700;}
+.flowtask-app .ft-hub-refund-value {color:#34d399;}
+@media(max-width:850px){.flowtask-app .ft-hub-workspace{height:auto;display:flex;flex-direction:column;}.flowtask-app .ft-hub-side:not(.ft-hub-side-closed){flex:auto;width:100%;height:auto;max-height:none;overflow:visible;}.flowtask-app .ft-hub-results{flex:auto;width:100%;height:var(--ft-hub-height,60vh);}.flowtask-app .ft-hub-peek{flex:auto;width:100%;max-width:none;height:auto;max-height:50vh;}}
