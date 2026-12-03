@@ -40,6 +40,7 @@ export type NavView =
   | 'my_tasks'
   | 'correction'
   | 'overdue'
+  | 'conference'
   | 'approvals'
   | 'payments'
   | 'completed'
@@ -157,7 +158,8 @@ export function getPrimaryNavigationItems():{id:PrimaryNavId;label:string;icon:R
  {id:'dashboard',label:'Dashboard',icon:LayoutDashboard},
  {id:'calendar',label:'Workspace',icon:PanelsTopLeft},
  {id:'all_tasks',label:'Processos',icon:Layers,countIds:['all_tasks']},
- {id:'approvals',label:'Fluxo operacional',icon:CheckSquare,countIds:['approvals','completed']},
+ {id:'conference',label:'Processos em conferência',icon:UserCheck,countIds:['conference']},
+ {id:'approvals',label:'Aprovação',icon:CheckSquare,countIds:['approvals']},
  {id:'payments',label:'Controle de pagamento',icon:CreditCard,countIds:['payments']},
  {id:'archive',label:'Arquivo',icon:Archive,countIds:['archive']},
  {id:'simulation',label:'Simulação',icon:Calculator},
