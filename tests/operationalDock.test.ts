@@ -16,3 +16,17 @@ assert.match(sidebar,/navigationGroupCount\(item.countIds,processLists\)/);
 assert.match(app,/<Navbar/);
 assert.match(app,/navigation.sidebar==='dock'\?'expanded'/);
 console.log('Dock: título ativo permanente, hover independente, topbar mantida, contagens e preferências.');
+
+// Dual Glow: independently visible selection and hover; no effect on inactive items.
+const dockLight=css.match(/\.ft-operational-dock\[data-indicator="true"\] \.ft-dock-item::after\{([^}]+)\}/)?.[1]||'';
+assert.match(dockLight,/opacity:0/);
+assert.match(dockLight,/left:18%;right:18%/);
+assert.match(dockLight,/background:#7dd3fc/);
+const hoverLight=css.match(/\.ft-dock-item:not\(\[aria-current="page"\]\):is\(:hover,:focus-visible\)::after\{([^}]+)\}/)?.[1]||'';
+assert.match(hoverLight,/opacity:\.9/);
+assert.match(hoverLight,/#38bdf8/);
+const activeLight=css.match(/\.ft-operational-dock\[data-indicator="true"\] \.ft-dock-item\[aria-current="page"\]::after\{([^}]+)\}/)?.[1]||'';
+assert.match(activeLight,/background:#a7f3d0;opacity:1/);
+assert.match(activeLight,/#34d399/);
+assert.match(css,/prefers-reduced-motion:reduce\)\{\.flowtask-app \.ft-dock-item::after\{transition:none!important/);
+console.log('Dual Glow: seleção verde, hover/foco azul e movimento reduzido.');
