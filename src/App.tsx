@@ -1810,6 +1810,16 @@ export function App() {
     const count=navigationGroupCount([item.id],internalNavigationLists);
     return <button key={item.id} type="button" aria-current={selected?'page':undefined} onClick={()=>navigateView(item.id as NavView)} className={`ft-navigation-tab rounded-lg px-4 py-2.5 text-sm font-semibold transition ${selected?'ft-settings-tab-active bg-indigo-700 text-white':'ft-settings-tab-inactive border border-slate-200 bg-white text-slate-700'}`}>{item.id==='all_tasks'?'Todos os processos':item.label}{count!==undefined&&(!navigation.hideZero||count>0)&&<span className="ml-2 rounded bg-slate-700 px-1.5 py-0.5 text-xs font-bold text-white tabular-nums">{count}</span>}</button>;
   })}</nav>;
+  const currentPresenceLocation=resolvePresenceLocation({
+          currentView, settingsTab:effectiveSettingsTab==='session'?'general':settingsTab==='parameters'?(parameterSection==='advanced'||parameterSection==='session'?'general':parameterSection):settingsTab==='session'?'general':settingsTab, simulationTab:resolveSimulationTab(currentView,simulationTab),
+          showGoogleSheetsModal: showGoogleSheetsModal && currentUser.role === 'Administrador',
+          showStageManagerModal,
+          showNewTaskModal: showNewTaskModal && authorizeProcessAction(currentUser, 'create'),
+          editingTask: Boolean(taskForEdit) && canEditProcess(currentUser),
+          transferringTask: Boolean(taskForTransfer),
+          changingStage: Boolean(taskForStageChange),
+          viewingTask: Boolean(selectedTask),
+        });
   const renderSettingsEditors=(inline=false)=> (
 <section className="space-y-5">
 
@@ -1910,16 +1920,7 @@ export function App() {
       <Navbar searchOpen={globalSearchOpen} onSearchOpenChange={setGlobalSearchOpen}
         preferences={navigation} commands={navigationCommands} onToggleSidebar={toggleNavigation} onNavigateHome={()=>navigateView('dashboard')} onOpenSettings={()=>openNavigationSettings('navigation')} onOpenTheme={()=>openNavigationSettings('appearance')} onOpenEvents={()=>navigateWorkspace('calendar')} onOpenNotes={()=>navigateWorkspace('notes')} onOpenSimulation={()=>navigateWorkspace('simulation')} onOpenReports={()=>navigateView('reports')} canCreate={authorizeProcessAction(currentUser,'create')} sync={{ready:sharedReady&&sharedStagesReady&&!sharedError&&!sharedStagesError&&processSyncPending===0,error:!!(sharedError||sharedStagesError),pending:processSyncPending}} now={now}
         currentUser={currentUser}
-        presenceLocation={resolvePresenceLocation({
-          currentView, settingsTab:effectiveSettingsTab==='session'?'general':settingsTab==='parameters'?(parameterSection==='advanced'||parameterSection==='session'?'general':parameterSection):settingsTab==='session'?'general':settingsTab, simulationTab:resolveSimulationTab(currentView,simulationTab),
-          showGoogleSheetsModal: showGoogleSheetsModal && currentUser.role === 'Administrador',
-          showStageManagerModal,
-          showNewTaskModal: showNewTaskModal && authorizeProcessAction(currentUser, 'create'),
-          editingTask: Boolean(taskForEdit) && canEditProcess(currentUser),
-          transferringTask: Boolean(taskForTransfer),
-          changingStage: Boolean(taskForStageChange),
-          viewingTask: Boolean(selectedTask),
-        })}
+        presenceLocation={currentPresenceLocation}
         users={users}
         notifications={notifications}
         exportFile={exportFile}
@@ -1985,16 +1986,7 @@ export function App() {
               setParameterSection(section);
               setCalendarSettingsOpen(false);setInlineSettingsOpen(true);
             }}/>
-          <AccountSessionPanel user={currentUser} location={resolvePresenceLocation({
-          currentView, settingsTab:settingsTab==='parameters'?(parameterSection==='advanced'?'general':parameterSection):settingsTab, simulationTab:resolveSimulationTab(currentView,simulationTab),
-          showGoogleSheetsModal: showGoogleSheetsModal && currentUser.role === 'Administrador',
-          showStageManagerModal,
-          showNewTaskModal: showNewTaskModal && authorizeProcessAction(currentUser, 'create'),
-          editingTask: Boolean(taskForEdit) && canEditProcess(currentUser),
-          transferringTask: Boolean(taskForTransfer),
-          changingStage: Boolean(taskForStageChange),
-          viewingTask: Boolean(selectedTask),
-        })} visible={currentView==='advanced_settings'&&effectiveSettingsTab==='session'} sync={{ready:sharedReady&&sharedStagesReady&&!sharedError&&!sharedStagesError&&processSyncPending===0,error:!!(sharedError||sharedStagesError),pending:processSyncPending}} onTheme={()=>openNavigationSettings('appearance')} onNavigation={()=>openNavigationSettings('navigation')}/>
+
           {primaryView==='all_tasks'&&renderInternalTabs('Gestão de processos',processInternalTabs)}
           {primaryView==='approvals'&&renderInternalTabs('Fluxo operacional',operationalInternalTabs)}
           {primaryView==='advanced_settings'&&<nav aria-label="Configurações e informações" className="mb-5 flex flex-wrap items-center gap-2">
@@ -2245,6 +2237,7 @@ export function App() {
           {isSimulationView(currentView)&&<SimulationView tasks={tasks} userId={currentUser.id} onSaveAllGeneratedComments={handleSaveAllGeneratedComments} isAdmin={currentUser.role==='Administrador'} tab={resolveSimulationTab(currentView,simulationTab)} onTabChange={tab=>{setSimulationTab(tab);setCurrentView('simulation');}} onSaveInstallments={(id,data)=>{const current=tasks.find(t=>t.id===id);return current?handleUpdateTask(synchronizeMaintenanceToAdmin(current,data)):false;}} onSaveGeneratedComment={handleSaveGeneratedComment} onSaveFinancialSourceValue={handleSaveSimulationSource} onAddFinancialSourceItem={handleAddSimulationSource} onNavigateToProcess={(task,tab)=>{setCommentRequestedTab(tab);setSelectedTask(tasks.find(current=>current.id===task.id)||task);}}/>}
 
           {(['advanced_settings', 'rules_config', 'accounts', 'stage_config'] as NavView[]).includes(currentView) && renderSettingsEditors()}
+          <AccountSessionPanel user={currentUser} location={currentPresenceLocation} visible={currentView==='advanced_settings'&&effectiveSettingsTab==='session'} sync={{ready:sharedReady&&sharedStagesReady&&!sharedError&&!sharedStagesError&&processSyncPending===0,error:!!(sharedError||sharedStagesError),pending:processSyncPending}} onTheme={()=>openNavigationSettings('appearance')} onNavigation={()=>openNavigationSettings('navigation')}/>
 
           {currentView === 'about' && (
             <AboutAppView onDecline={exitAccount} confirmed={aboutTermsConfirmed} onConfirm={confirmAboutTerms} />
