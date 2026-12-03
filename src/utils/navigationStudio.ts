@@ -44,6 +44,7 @@ export function primaryNavigationId(id:string):PrimaryNavId{
  return 'advanced_settings';
 }
 export function primaryNavigationOrder(order:readonly string[]=[]):PrimaryNavId[]{
+ if(!order.includes('calendar'))return [...PRIMARY_NAV_IDS]; // legacy groups did not contain the Workspace route
  const ids=order.filter(id=>(PRIMARY_NAV_IDS as readonly string[]).includes(id));
  return [...new Set(['dashboard' as PrimaryNavId,...ids as PrimaryNavId[],...PRIMARY_NAV_IDS])];
 }
