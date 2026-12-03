@@ -68,14 +68,14 @@ assert.match(ui,/modelText\('iptu',nonrecoverableText\)/,
 assert.match(ui,/id==='arquivo'\?base:/,
  'Não inserir nota dentro do nome de arquivo');
 assert.match(ui,/Renomeação para Controle de Tributos/);
-assert.match(ui,/onClick=\{\(\)=>void copy\('Renomeação para Controle de Tributos',taxControlName\)\}/);
+assert.match(ui,/onClick=\{\(\)=>void copy\(item.label,item.text\)\}/);
 assert.match(ui,/model:'Renomeação para Controle de Tributos',content:taxControlName/);
-const renameGrid=ui.slice(ui.indexOf('data-payment-renaming-results="true"'));
-assert.ok(renameGrid.includes('data-preview-kind="boleto"')&&renameGrid.includes('data-preview-kind="tributos"'),
- 'Renomeações ficam na mesma lista compacta');
-assert.ok(!renameGrid.includes('Informações manuais / OBS (opcional)'),
- 'Campos de nome não podem apresentar rótulo de OBS duplicada');
-assert.match(renameGrid,/Complemento do nome do boleto/);
-assert.match(renameGrid,/Complemento opcional do nome de Controle de Tributos/);
+const resultGrid=ui.slice(ui.indexOf('data-payment-renaming-results="true"'));
+assert.match(ui,/id:'boleto',label:'Renomeação dos boletos/);
+assert.match(ui,/id:'tributos',label:'Renomeação para Controle de Tributos'/);
+assert.match(resultGrid,/data-preview-kind=\{item.id\}/);
+assert.doesNotMatch(resultGrid,/Complemento do nome do boleto|Complemento opcional do nome de Controle de Tributos/);
+assert.match(sharedSection,/Complemento do nome do boleto/);
+assert.match(sharedSection,/Complemento opcional do nome de Controle de Tributos/);
 assert.match(ui,/useSessionDraftState\(userId/);
 console.log('Pagamento: OBS única por processo, inserida depois do período em todos os comentários, sem modificar nomes de arquivos.');
