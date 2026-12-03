@@ -3865,3 +3865,26 @@ tr.ft-revenue-responsibility-row > th[scope="row"] {
 @media(prefers-reduced-motion:reduce){
  .flowtask-app :is(.ft-app-hologram-background,.ft-process-ambient-globe) :is(.anim-spin-slow,.anim-spin-reverse-slow){animation:none!important;}
 }
+
+/* Expanded visualizations define the natural height of the three-column Process Hub. */
+.flowtask-app .ft-hub-workspace {display:grid;grid-template-columns:182px minmax(0,1fr) 260px;align-items:start;height:auto;min-height:0;gap:8px;}
+.flowtask-app .ft-hub-workspace:has(.ft-hub-side-closed){grid-template-columns:32px minmax(0,1fr) 260px;}
+.flowtask-app .ft-hub-workspace .ft-hub-side {height:auto;max-height:none;overflow:visible;min-height:320px;align-self:start;}
+.flowtask-app .ft-hub-workspace .ft-hub-side > button {min-height:25px;flex-shrink:0;}
+.flowtask-app .ft-hub-workspace .ft-hub-results,.flowtask-app .ft-hub-workspace .ft-hub-peek {height:var(--ft-hub-height,520px);min-height:0;max-height:none;max-width:none;overflow:auto;box-sizing:border-box;align-self:start;}
+.flowtask-app .ft-hub-filter-panel {padding:6px;min-width:0;}
+.flowtask-app .ft-hub-filter-row {display:flex;flex-wrap:nowrap;align-items:center;gap:5px;min-width:0;}
+.flowtask-app .ft-hub-filter-row > label {flex:1 1 130px;min-width:100px;}
+.flowtask-app .ft-hub-filter-row > label > * {width:100%;min-width:0;}
+.flowtask-app .ft-hub-filter-row > .ft-hub-category-select {flex:1 1 135px;min-width:100px;}
+.flowtask-app .ft-hub-filter-row > div:not(.contents):not(.ft-hub-filter-actions) {flex:1 1 135px;min-width:90px;}
+.flowtask-app .ft-hub-filter-row > .relative {flex:1.4 1 180px;}
+.flowtask-app .ft-hub-filter-actions {display:flex;align-items:center;gap:5px;flex:0 0 auto;white-space:nowrap;}
+.flowtask-app .ft-hub-filter-row :is(input,select) {min-width:0;max-width:100%;font-size:11px;}
+.flowtask-app .ft-hub-filter-row > label select {width:100%;}
+.flowtask-app .ft-hub-more {position:relative;flex:0 0 auto;}
+.flowtask-app .ft-hub-more-trigger {width:36px;height:34px;border:1px solid var(--ft-border-color,#64748b);border-radius:7px;font-weight:700;}
+.flowtask-app .ft-hub-more-panel {position:absolute;z-index:45;right:0;top:calc(100% + 5px);min-width:260px;display:flex;flex-direction:column;gap:6px;padding:8px;background:var(--ft-surface,#1b293d);border:1px solid var(--ft-border-color,#64748b);border-radius:9px;box-shadow:0 10px 30px #0006;}
+.flowtask-app .ft-hub-more-panel > button {width:100%;justify-content:flex-start;}
+@media(max-width:1100px){.flowtask-app .ft-hub-filter-row{overflow-x:auto;scrollbar-width:thin;}.flowtask-app .ft-hub-filter-row > :not(.contents){flex-shrink:0;}}
+@media(max-width:850px){.flowtask-app .ft-hub-workspace,.flowtask-app .ft-hub-workspace:has(.ft-hub-side-closed){grid-template-columns:minmax(0,1fr);}.flowtask-app .ft-hub-workspace .ft-hub-side{min-height:0;width:100%;}.flowtask-app .ft-hub-workspace .ft-hub-results{height:min(var(--ft-hub-height,520px),70vh);}.flowtask-app .ft-hub-workspace .ft-hub-peek{height:auto;min-height:160px;max-height:60vh;}}
