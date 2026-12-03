@@ -49,7 +49,7 @@ const markup=renderToStaticMarkup(<MunicipalTitleFeeGenerator
 assert.match(markup,/Salvar todos os 4 textos no processo/);
 assert.match(markup,/Um único salvamento inclui os quatro textos/);
 assert.doesNotMatch(markup,/>Salvar comentário<\/button>/,'Old independent save actions must not be offered');
-assert.equal((markup.match(/Copiar texto/g)||[]).length,3);
+assert.equal((markup.match(/>Copiar texto<\/button>/g)||[]).length,3);
 assert.match(markup,/Copiar nome do arquivo/);
 const municipalSource=readFileSync('src/components/MunicipalTitleFeeGenerator.tsx','utf8');
 const appSource=readFileSync('src/App.tsx','utf8');
