@@ -3573,3 +3573,37 @@ tr.ft-revenue-responsibility-row > th[scope="row"] {
  .flowtask-app .ft-process-sla-summary .ft-process-priority-inline {flex:1 1 100%;}
  .flowtask-app .flowtask-process .ft-process-tabs > button.ft-navigation-tab {max-width:100%;}
 }
+
+/* Command Workspace: only process panels with explicit opt-in; Distrato is excluded. */
+.flowtask-app [data-command-tab] {--cw-line:var(--ft-border-color,#8390a4);--cw-accent:var(--ft-accent,#67e8f9);max-width:1440px;width:100%;margin-inline:auto;}
+.flowtask-app [data-command-tab] .ft-command-heading {border-bottom:1px solid var(--cw-line);padding:8px 0 12px;}
+.flowtask-app [data-command-tab] :is(section,div,form)[class*="rounded-xl"][class*="shadow-"] {box-shadow:none!important;}
+.flowtask-app [data-command-tab] > :is(div,section) {min-width:0;}
+.flowtask-app [data-command-tab="resumo"] .ft-command-client-sheet > section {border-bottom:1px solid var(--cw-line);padding:10px 0;}
+.flowtask-app [data-command-tab="resumo"] [aria-label="Resumo e dados completos do cliente e do imóvel"] > .grid {gap:0 24px;}
+.flowtask-app [data-command-tab="resumo"] [aria-label="Resumo e dados completos do cliente e do imóvel"] > .grid > div {padding:8px 0;border-bottom:1px solid var(--cw-line);}
+.flowtask-app [data-command-tab="resumo"] [aria-label="Resumo e dados completos do cliente e do imóvel"] strong {user-select:text;}
+.flowtask-app [data-command-tab="etapas"] .ft-command-stage-map {display:flex;flex-direction:column;gap:4px;padding-left:18px;position:relative;}
+.flowtask-app [data-command-tab="etapas"] .ft-command-stage-map::before {content:"";position:absolute;left:6px;top:12px;bottom:12px;border-left:2px solid var(--cw-line);}
+.flowtask-app [data-command-tab="etapas"] .ft-command-stage {position:relative;display:grid;grid-template-columns:minmax(52px,auto) minmax(0,1fr) minmax(100px,auto);align-items:center;gap:12px;padding:8px 12px;border-radius:5px;}
+.flowtask-app [data-command-tab="etapas"] .ft-command-stage::before {content:"";position:absolute;left:-17px;top:50%;width:10px;height:10px;border-radius:50%;transform:translateY(-50%);background:#64748b;}
+.flowtask-app [data-command-tab="etapas"] .ft-command-stage[data-stage-state="passed"]::before {background:#22c55e;}
+.flowtask-app [data-command-tab="etapas"] .ft-command-stage[data-stage-state="current"]::before {background:#38bdf8;box-shadow:0 0 8px #38bdf8;}
+.flowtask-app [data-command-tab="etapas"] .ft-command-stage > div {margin:0;border:0;padding:0;}
+.flowtask-app [data-command-tab="etapas"] .ft-command-stage > div:nth-child(2) {white-space:normal;}
+.flowtask-app [data-command-tab] :is(.ft-command-feed-entry,.ft-command-pending-row,.ft-command-document-row) {border-radius:0!important;border-width:0 0 1px!important;border-color:var(--cw-line)!important;box-shadow:none!important;padding:10px 12px!important;}
+.flowtask-app [data-command-tab="pendencias"] .ft-command-pending-row {border-left:3px solid #f59e0b!important;}
+.flowtask-app [data-command-tab="pendencias"] .ft-command-pending-row[class*="border-emerald"] {border-left-color:#22c55e!important;}
+.flowtask-app [data-command-tab="documentos"] .ft-command-document-row {position:relative;}
+.flowtask-app [data-command-tab="aprovacao"] > div > div:first-child {border-radius:5px;box-shadow:none;}
+.flowtask-app [data-command-tab="pagamento"] table,.flowtask-app [data-command-tab="maintenance"] table {border-collapse:collapse;font-variant-numeric:tabular-nums;}
+.flowtask-app [data-command-tab="pagamento"] table th,.flowtask-app [data-command-tab="maintenance"] table th {position:sticky;top:0;z-index:1;background:var(--ft-surface,#1b293d);}
+.flowtask-app [data-command-tab="pagamento"] table td,.flowtask-app [data-command-tab="maintenance"] table td {border-bottom:1px solid var(--cw-line);}
+.flowtask-app [data-command-tab="acordo"] .ft-command-agreement-lab {display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:12px;align-items:start;}
+.flowtask-app [data-command-tab="admin"] details.ft-command-accordion {border:0;border-bottom:1px solid var(--cw-line);padding:6px 0;}
+.flowtask-app [data-command-tab="admin"] details.ft-command-accordion > summary {cursor:pointer;font-weight:700;padding:9px 5px;}
+@media(max-width:760px){
+ .flowtask-app [data-command-tab="etapas"] .ft-command-stage {grid-template-columns:minmax(48px,auto) minmax(0,1fr);}
+ .flowtask-app [data-command-tab="etapas"] .ft-command-stage > div:last-child {grid-column:2;}
+ .flowtask-app [data-command-tab="acordo"] .ft-command-agreement-lab {grid-template-columns:1fr;}
+}
