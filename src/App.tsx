@@ -1826,10 +1826,11 @@ export function App() {
   const internalNavigationClockReady=slaScheduleReady&&saturdayAccessReady&&!slaScheduleError&&!saturdayAccessError;
   const internalNavigationLists=internalNavigationReady&&navigation.showCounts&&['all_tasks','approvals'].includes(primaryView)?navigationProcessLists(tasks,stages,currentUser.name,now,internalNavigationClockReady):{};
   const processInternalTabs=getSidebarItems(stages).filter(item=>item.id!=='workspace'&&primaryNavigationId(item.id)==='all_tasks');
+  const activeCorrectionCount=internalNavigationReady?correctionProcesses(tasks,stages).length:0;
   const renderInternalTabs=(label:string,items:readonly {id:string;label:string}[])=><nav aria-label={label} className="mb-5 flex flex-wrap items-center gap-2">{items.map(item=>{
     const selected=currentView===item.id;
     const count=navigationGroupCount([item.id],internalNavigationLists);
-    return <button key={item.id} type="button" aria-current={selected?'page':undefined} onClick={()=>navigateView(item.id as NavView)} className={`ft-navigation-tab rounded-lg px-4 py-2.5 text-sm font-semibold transition ${selected?'ft-settings-tab-active bg-indigo-700 text-white':'ft-settings-tab-inactive border border-slate-200 bg-white text-slate-700'}`}>{item.id==='all_tasks'?'Todos os processos':item.label}{count!==undefined&&(!navigation.hideZero||count>0)&&<span className="ml-2 rounded bg-slate-700 px-1.5 py-0.5 text-xs font-bold text-white tabular-nums">{count}</span>}</button>;
+    return <button key={item.id} type="button" aria-current={selected?'page':undefined} onClick={()=>navigateView(item.id as NavView)} className={`ft-navigation-tab rounded-lg px-4 py-2.5 text-sm font-semibold transition ${item.id==='correction'&&activeCorrectionCount>0?'ft-correction-alert ':''}${selected?'ft-settings-tab-active bg-indigo-700 text-white':'ft-settings-tab-inactive border border-slate-200 bg-white text-slate-700'}`}>{item.id==='all_tasks'?'Todos os processos':item.label}{count!==undefined&&(!navigation.hideZero||count>0)&&<span className="ml-2 rounded bg-slate-700 px-1.5 py-0.5 text-xs font-bold text-white tabular-nums">{count}</span>}</button>;
   })}</nav>;
   const currentPresenceLocation=resolvePresenceLocation({
           currentView, settingsTab:effectiveSettingsTab==='session'?'general':settingsTab==='parameters'?(parameterSection==='advanced'||parameterSection==='session'?'general':parameterSection):settingsTab==='session'?'general':settingsTab, simulationTab:resolveSimulationTab(currentView,simulationTab),
