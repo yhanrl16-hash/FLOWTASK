@@ -1,8 +1,8 @@
 import assert from 'node:assert/strict';
 import {renderToStaticMarkup} from 'react-dom/server';
 import React from 'react';
-import {Sidebar} from '../src/components/Sidebar';
-import {DEFAULT_NAV,normalizeNavigation} from '../src/utils/navigationStudio';
+import {Sidebar,getPrimaryNavigationItems} from '../src/components/Sidebar';
+import {DEFAULT_NAV,normalizeNavigation,primaryNavigationId,primaryNavigationOrder} from '../src/utils/navigationStudio';
 import {distinctNavigationCount,navigationGroupCount} from '../src/utils/navigationGroupCounts';
 import type {ProcessTask,Stage,User} from '../src/types';
 const a={id:'a'} as ProcessTask,b={id:'b'} as ProcessTask,c={id:'c'} as ProcessTask;
@@ -15,13 +15,22 @@ const user:User={id:'admin',name:'Teste',role:'Administrador',department:'Teste'
 const stages:Stage[]=[{id:'review',name:'Em Conferência',order:1,color:'#000000',badgeBg:'',badgeText:''}];
 const tasks=[{id:'a',currentStageId:'review',currentAssignee:'Teste',history:[],timers:[],approvals:[],pendings:[],comments:[],documents:[],auditLogs:[],currentStageStartedAt:'2026-12-01T12:00:00Z'} as unknown as ProcessTask];
 const preferences={...DEFAULT_NAV,expanded:['admin'],autoExpand:false,hideZero:false};
-const render=(ready:boolean,mode:'expanded'|'compact'='expanded')=>renderToStaticMarkup(<Sidebar currentView="dashboard" onSelectView={()=>{}} currentUser={user} tasks={tasks} now={new Date('2026-12-02T12:00:00Z')} stages={stages} preferences={{...preferences,sidebar:mode}} onSettingsSection={()=>{}} processDataReady={ready} clockReady={false}/>);
-for(const mode of ['expanded','compact'] as const){
+const render=(ready:boolean,mode:'expanded'|'compact'|'dock'='expanded',view:React.ComponentProps<typeof Sidebar>['currentView']='dashboard')=>renderToStaticMarkup(<Sidebar currentView={view} onSelectView={()=>{}} currentUser={user} tasks={tasks} now={new Date('2026-12-02T12:00:00Z')} stages={stages} preferences={{...preferences,sidebar:mode}} onSettingsSection={()=>{}} processDataReady={ready} clockReady={false}/>);
+for(const mode of ['expanded','compact','dock'] as const){
  const html=render(true,mode);
- assert.match(html,/aria-label="Gestão de processos · 1 processos únicos" aria-expanded="false"/);
- assert.match(html,/ft-nav-group-count/);
+ assert.match(html,/aria-label="Processos · 1 processos(?: únicos)?"/);
+ assert.match(html,/ft-(?:nav|dock)-count/);
+ assert.equal(getPrimaryNavigationItems().length,6);
+ assert.doesNotMatch(html,/aria-label="(?:Aprovação|Minhas Tarefas|Processos em Correção|Controle de Pagamento|Finalizados|Arquivo|Relatórios|Sobre o FLOWTASK|Google Sheets)(?: · [^"]*)?"/);
+ assert.match(render(true,mode,'payments'),/aria-label="Fluxo operacional(?: · [^"]*)?" aria-current="page"/);
  assert.match(html,/aria-label="Configurações"/);
  assert.doesNotMatch(html,/aria-label="(?:Design Studio|Navigation Studio|Flow Designer|Identity Manager|Importação de dados)"/);
 }
-assert.doesNotMatch(render(false),/ft-nav-group-count/);
-console.log('Menu: totais únicos em grupos recolhidos, modo compacto, dados confirmados e administração simplificada.');
+assert.doesNotMatch(render(false),/ft-(?:nav|dock)-count/);
+assert.equal(primaryNavigationId('reports'),'dashboard');
+assert.equal(primaryNavigationId('notes'),'calendar');
+assert.equal(primaryNavigationId('correction'),'all_tasks');
+assert.equal(primaryNavigationId('category:Exemplo'),'all_tasks');
+assert.equal(primaryNavigationId('about'),'advanced_settings');
+assert.equal(primaryNavigationOrder(['dashboard','workspace','all_tasks']).length,6);
+console.log('Menu: totais únicos nas abas principais, modo compacto, dados confirmados e administração simplificada.');

@@ -69,11 +69,12 @@ import {NavigationPageHeader} from './components/NavigationPageHeader';
 import {HoloGlobe} from './components/holograms/HoloGlobe';
 import {ContextualSettingsDrawer} from './components/ContextualSettingsDrawer';
 import {PARAMETER_SECTIONS} from './components/ConfigurationParametersView';
-import { Sidebar, NavView } from './components/Sidebar';
+import { Sidebar, NavView,getSidebarItems } from './components/Sidebar';
 import { NavigationStudio } from './components/NavigationStudio';
-import {readNavigation,saveNavigation,normalizeNavigation,navigationKey,type NavigationPrefs} from './utils/navigationStudio';
+import {readNavigation,saveNavigation,normalizeNavigation,navigationKey,primaryNavigationId,type NavigationPrefs} from './utils/navigationStudio';
 import {correctionProcesses,correctionHistory,type CorrectionTab} from './utils/correctionNavigation';
 import { readSidebarOrder } from './utils/sidebarOrder';
+import {navigationProcessLists,navigationGroupCount} from './utils/navigationGroupCounts';
 import {FlowtaskBrandSettings} from './components/FlowtaskBrandSettings';
 import { resolvePresenceLocation } from './utils/presenceLocation';
 import { OperationsCenter } from './components/OperationsCenter';
@@ -1796,6 +1797,17 @@ export function App() {
   };
   const navigateWorkspace=(item:'calendar'|'notes'|'simulation')=>{navigateView(item==='simulation'?'simulation':'calendar');if(item!=='simulation')setCalendarTab(item);};
   const navigationCommands=[{id:'dashboard',label:'Dashboard',run:()=>navigateView('dashboard')},{id:'all_tasks',label:'Processos',run:()=>navigateView('all_tasks')},{id:'my_tasks',label:'Minhas tarefas',run:()=>navigateView('my_tasks')},{id:'correction',label:'Processos em correção',run:()=>navigateView('correction')},{id:'overdue',label:'Processos vencidos',run:()=>navigateView('overdue')},{id:'approvals',label:'Aprovação',run:()=>navigateView('approvals')},{id:'payments',label:'Controle de pagamento',run:()=>navigateView('payments')},{id:'archive',label:'Arquivo',run:()=>navigateView('archive')},{id:'completed',label:'Finalizados',run:()=>navigateView('completed')},{id:'reports',label:'Relatórios',run:()=>navigateView('reports')},{id:'audit',label:'Auditoria',run:()=>navigateView('audit')},{id:'calendar',label:'Calendário',run:()=>navigateWorkspace('calendar')},{id:'notes',label:'Notas',run:()=>navigateWorkspace('notes')},{id:'simulation',label:'Simulação',run:()=>navigateWorkspace('simulation')},{id:'appearance',label:'Design Studio',run:()=>openNavigationSettings('appearance')},{id:'navigation',label:'Navigation Studio',run:()=>openNavigationSettings('navigation')},{id:'advanced_settings',label:'Configurações',run:()=>navigateView('advanced_settings')},...(currentUser.role==='Administrador'?[{id:'stages',label:'Flow Designer',run:()=>openNavigationSettings('stages')},{id:'accounts',label:'Identity Manager',run:()=>openNavigationSettings('accounts')},{id:'imports',label:'Importação de dados',run:()=>openNavigationSettings('imports')}]:[])];
+  const primaryView=primaryNavigationId(currentView);
+  const internalNavigationReady=sharedReady&&sharedStagesReady&&!sharedError&&!sharedStagesError&&processSyncPending===0;
+  const internalNavigationClockReady=slaScheduleReady&&saturdayAccessReady&&!slaScheduleError&&!saturdayAccessError;
+  const internalNavigationLists=internalNavigationReady&&navigation.showCounts&&['all_tasks','approvals'].includes(primaryView)?navigationProcessLists(tasks,stages,currentUser.name,now,internalNavigationClockReady):{};
+  const processInternalTabs=getSidebarItems(stages).filter(item=>item.id!=='workspace'&&primaryNavigationId(item.id)==='all_tasks');
+  const operationalInternalTabs=[{id:'approvals',label:'Aprovação'},{id:'payments',label:'Controle de pagamento'},{id:'completed',label:'Finalizados'},{id:'archive',label:'Arquivo'}] as const;
+  const renderInternalTabs=(label:string,items:readonly {id:string;label:string}[])=><nav aria-label={label} className="mb-5 flex flex-wrap items-center gap-2">{items.map(item=>{
+    const selected=currentView===item.id;
+    const count=navigationGroupCount([item.id],internalNavigationLists);
+    return <button key={item.id} type="button" aria-current={selected?'page':undefined} onClick={()=>navigateView(item.id as NavView)} className={`ft-navigation-tab rounded-lg px-4 py-2.5 text-sm font-semibold transition ${selected?'ft-settings-tab-active bg-indigo-700 text-white':'ft-settings-tab-inactive border border-slate-200 bg-white text-slate-700'}`}>{item.id==='all_tasks'?'Todos os processos':item.label}{count!==undefined&&(!navigation.hideZero||count>0)&&<span className="ml-2 rounded bg-slate-700 px-1.5 py-0.5 text-xs font-bold text-white tabular-nums">{count}</span>}</button>;
+  })}</nav>;
   const renderSettingsEditors=(inline=false)=> (
 <section className="space-y-5">
 
@@ -1970,6 +1982,13 @@ export function App() {
               setParameterSection(section);
               setCalendarSettingsOpen(false);setInlineSettingsOpen(true);
             }}/>
+          {primaryView==='all_tasks'&&renderInternalTabs('Gestão de processos',processInternalTabs)}
+          {primaryView==='approvals'&&renderInternalTabs('Fluxo operacional',operationalInternalTabs)}
+          {primaryView==='advanced_settings'&&<nav aria-label="Configurações e informações" className="mb-5 flex flex-wrap items-center gap-2">
+            <button type="button" aria-current={currentView!=='about'?'page':undefined} className={'ft-navigation-tab rounded-lg px-4 py-2.5 text-sm font-semibold '+(currentView!=='about'?'ft-settings-tab-active bg-indigo-700 text-white':'ft-settings-tab-inactive border border-slate-200 bg-white text-slate-700')} onClick={()=>navigateView('advanced_settings')}>Configurações</button>
+            {currentUser.role==='Administrador'&&<button type="button" className="ft-navigation-tab rounded-lg px-4 py-2.5 text-sm font-semibold" onClick={()=>setShowGoogleSheetsModal(true)}>Google Sheets</button>}
+            <button type="button" aria-current={currentView==='about'?'page':undefined} className={'ft-navigation-tab rounded-lg px-4 py-2.5 text-sm font-semibold '+(currentView==='about'?'ft-settings-tab-active bg-indigo-700 text-white':'ft-settings-tab-inactive border border-slate-200 bg-white text-slate-700')} onClick={()=>navigateView('about')}>Sobre o FLOWTASK</button>
+          </nav>}
           {(currentView==='calendar'||isSimulationView(currentView))&&<nav className="mb-5 flex flex-wrap items-center gap-2" aria-label="Ferramentas do Workspace">
             {([['calendar','Calendário'],['notes','Notas'],['simulation','Simulação']] as const).map(([tab,label])=>{
               const selected=tab==='simulation'?isSimulationView(currentView):currentView==='calendar'&&calendarTab===tab;
