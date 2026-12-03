@@ -3331,3 +3331,31 @@ tr.ft-revenue-responsibility-row > th[scope="row"] {
  .flowtask-app[data-design-theme] main.ft-unified-main .ft-intelligence-view .ft-intelligence-panel,
  .flowtask-app[data-design-theme] main.ft-unified-main .ft-app-foreground .ft-glass-dashboard :is(.ft-glass-card,.ft-glass-kpi,.ft-theme-panel):not(.ft-dashboard-color-card[data-customized="true"]){background:var(--ft-surface,#1b293d) !important;backdrop-filter:none;-webkit-backdrop-filter:none;}
 }
+
+/* Navigation Studio: theme inherited; one consistent width for shell, bar and globe. */
+.flowtask-app[data-nav-sidebar]{--ft-nav-width:256px;--ft-nav-offset:var(--ft-nav-width);--ft-nav-top-height:64px;}
+.flowtask-app[data-nav-sidebar="compact"]{--ft-nav-width:68px;}
+.flowtask-app[data-nav-sidebar="minimal"]{--ft-nav-width:208px;}
+.flowtask-app[data-nav-sidebar="floating"]{--ft-nav-width:248px;--ft-nav-offset:68px;}
+.flowtask-app[data-nav-sidebar] .ft-navigation-studio-sidebar{width:var(--ft-nav-width)!important;background:color-mix(in srgb,var(--ft-sidebar,#101c30) 97%,transparent)!important;color:var(--ft-sidebar-text,#f8fafc);backdrop-filter:blur(24px);border-right:1px solid var(--ft-border-color,#8495aa);}
+.flowtask-app[data-nav-sidebar] .ft-nav-shell{padding-left:var(--ft-nav-offset)!important;}
+.flowtask-app[data-nav-sidebar] .flowtask-topbar{margin-left:var(--ft-nav-offset)!important;}
+.flowtask-app[data-nav-sidebar] .ft-app-hologram-background{left:var(--ft-nav-offset)!important;}
+.flowtask-app[data-nav-sidebar="floating"] .ft-navigation-studio-sidebar{top:8px;bottom:8px;left:8px;border-radius:14px;box-shadow:0 12px 40px #0007;}
+.flowtask-app[data-nav-sidebar="compact"] .ft-nav-label{display:none!important;}
+.flowtask-app[data-nav-sidebar="compact"] .ft-nav-brand{height:auto;min-height:64px;flex-direction:column;padding:8px 0;}
+.flowtask-app[data-nav-sidebar="compact"] .ft-nav-studio-link,.flowtask-app[data-nav-sidebar="compact"] .ft-workspace-toggle{justify-content:center;padding-inline:4px;}
+.flowtask-app[data-nav-sidebar="compact"] .ft-nav-count{position:absolute;right:0;top:0;font-size:9px;}
+.flowtask-app[data-nav-sidebar="minimal"] .ft-nav-children{padding-left:4px;}
+.flowtask-app[data-nav-sidebar] .ft-nav-children{margin-left:4px;}
+.flowtask-app[data-nav-sidebar] .ft-nav-studio-link .ft-nav-label{white-space:normal;overflow-wrap:anywhere;}
+.flowtask-app[data-nav-sidebar] .ft-nav-studio-link[aria-current="page"]{background:var(--ft-primary,#2456b0)!important;color:var(--ft-sidebar-active-text,#fff)!important;}
+.flowtask-app[data-nav-sidebar] .ft-nav-studio-link[aria-current="page"] .ft-menu-label{color:inherit!important;}
+.flowtask-app[data-nav-sidebar] .ft-nav-group{border:0!important;}
+.flowtask-app[data-nav-topbar="compact"] .ft-nav-tool-label,.flowtask-app[data-nav-topbar="minimal"] .ft-nav-tool-label,.flowtask-app[data-nav-topbar="focus"] .ft-nav-tool-label{display:none;}
+.flowtask-app[data-nav-topbar="compact"] .ft-nav-top-row,.flowtask-app[data-nav-topbar="minimal"] .ft-nav-top-row{min-height:48px;gap:4px;padding-block:4px;}
+.flowtask-app[data-nav-breadcrumb="false"] .ft-page-location-header nav{display:none;}
+.flowtask-app .ft-navigation-studio{background:var(--ft-surface,#1b293d);color:var(--ft-card-text,#f8fafc);}
+.flowtask-app .ft-navigation-studio button[aria-pressed="true"]{outline:2px solid var(--ft-accent,#a6ccff);}
+.flowtask-app .ft-navigation-studio :is(button,input):focus-visible,.flowtask-app .ft-nav-top-tool:focus-visible{outline:2px solid var(--ft-accent,#a6ccff);outline-offset:2px;}
+@media(max-width:850px){.flowtask-app[data-nav-sidebar]{--ft-nav-offset:64px;--ft-nav-width:64px;}.flowtask-app[data-nav-sidebar="floating"]{--ft-nav-width:min(248px,80vw);}.flowtask-app[data-nav-sidebar]:not([data-nav-sidebar="floating"]) .ft-nav-label{display:none!important;}.flowtask-app[data-nav-sidebar]:not([data-nav-sidebar="floating"]) .ft-nav-brand{flex-direction:column;height:auto;min-height:64px;}.flowtask-app[data-nav-sidebar]:not([data-nav-sidebar="floating"]) .ft-nav-studio-link{justify-content:center;padding-inline:3px;}.flowtask-app .ft-nav-top-row .ft-nav-search{min-width:100%;order:3;}.flowtask-app .ft-nav-popover{max-width:calc(100vw - 80px);}}
