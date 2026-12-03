@@ -3917,3 +3917,21 @@ tr.ft-revenue-responsibility-row > th[scope="row"] {
 .ft-stage-change-modal .ft-stage-change-footer {flex-shrink:0;}
 .ft-stage-change-modal textarea.ft-stage-change-field {resize:vertical;min-height:72px;max-height:30dvh;}
 @media(max-height:650px){.ft-stage-change-modal .ft-stage-change-header{padding-block:6px;}.ft-stage-change-modal .ft-stage-change-header .ft-window-globe{max-height:44px;}.ft-stage-change-modal .ft-stage-change-body{padding-block:8px;}}
+
+/* Keep the process foreground transparent so it cannot paint over the ambient layer. */
+.flowtask-app .flowtask-process.ft-process-fullscreen > .ft-process-layout,
+.flowtask-app .flowtask-process.ft-process-fullscreen .ft-process-window-shell {
+ background:transparent!important;background-image:none!important;
+}
+.flowtask-app .flowtask-process.ft-process-fullscreen > .ft-process-ambient-globe {
+ position:fixed!important;inset:0!important;display:flex!important;
+ visibility:visible!important;pointer-events:none!important;background:none!important;z-index:0;
+}
+.flowtask-app .flowtask-process.ft-process-fullscreen > .ft-process-ambient-globe > div {
+ width:min(620px,75vw,75dvh);opacity:max(.55,var(--ft-globe-opacity,.55))!important;transform:none!important;
+}
+.flowtask-app .flowtask-process.ft-process-fullscreen > .ft-process-layout {position:relative;z-index:1;}
+.flowtask-app .ft-nav-shell > main.ft-unified-main {background:transparent!important;}
+.flowtask-app .ft-process-hub :is(.ft-hub-side,.ft-hub-peek) {
+ background:color-mix(in srgb,var(--ft-surface,#1b293d) 86%,transparent)!important;
+}
