@@ -1,3 +1,4 @@
+import {SlaSpeedometer} from './SlaSpeedometer';
 import {dashboardSnapshot} from '../utils/dashboardSnapshot';
 import {dashboardSlaBucket,hasRepeatedStage,isStalled,openingBuckets} from '../utils/dashboardMetrics';
 import {resolveProcessPriority,isOpenPriorityProcess} from '../utils/processPriority';
@@ -352,12 +353,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
       {(section==='all')&&<>      <div data-dashboard-window="section-health" className="ft-glass-secondary-grid">
         <section {...cardColorProps('panel-gauge')} className="ft-glass-card ft-glass-gauge ft-dashboard-color-card" aria-label="Indicador semicircular de SLA">
           <h2>Saúde dos prazos</h2>
-          <svg viewBox="0 0 240 145" role="img" aria-label={slaCount?Math.round(100*(slaCount-vencidos)/slaCount)+'% dos processos com SLA em curso no prazo':'Sem SLA em curso'}>
-            <path d="M30 125 A90 90 0 0 1 210 125" fill="none" stroke="#ffffff23" strokeWidth="22" strokeLinecap="round"/>
-            <path d="M30 125 A90 90 0 0 1 210 125" fill="none" stroke="#50d6af" strokeWidth="22" strokeLinecap="round" pathLength="100" strokeDasharray={Math.max(0,Math.min(100,Math.round(100*(slaCount-vencidos)/Math.max(1,slaCount))))+' 100'}/>
-            <text x="120" y="103" textAnchor="middle" fill="#f8fafc" fontSize="34" fontWeight="700">{slaCount?Math.round(100*(slaCount-vencidos)/slaCount)+'%':'—'}</text>
-            <text x="120" y="124" textAnchor="middle" fill="#a7abb7" fontSize="12">{slaCount?'no prazo':'Sem amostra'}</text>
-          </svg><p>{vencidos} processo(s) com SLA vencido</p>
+          <SlaSpeedometer percent={slaCount?100*(slaCount-vencidos)/slaCount:null}/><p>{vencidos} processo(s) com SLA vencido</p>
         </section>
         <section {...cardColorProps('panel-stages')} className="ft-glass-card ft-glass-stages ft-dashboard-color-card"><h2>5 etapas com maior volume</h2><div className="ft-glass-stage-list">{stageStats.filter(s=>s.count>0).length===0?<p className="ft-glass-empty">Nenhum processo cadastrado.</p>:stageStats.filter(s=>s.count>0).sort((a,b)=>b.count-a.count).slice(0,5).map(({stage,count})=><button key={stage.id} type="button" onClick={()=>onNavigateToFilter('stage',stage.id)}><span>{stage.name}</span><span>{count}</span><span className="ft-glass-stage-bar"><i style={{width:(100*count/Math.max(1,totalTasks))+'%',backgroundColor:stage.color||'#579bff'}}/></span></button>)}</div></section>
       </div></>}

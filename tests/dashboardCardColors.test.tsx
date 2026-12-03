@@ -58,3 +58,18 @@ assert.match(css,/--ft-dashboard-card-text/);
 assert.match(css,/background-image:none !important/);
 assert.match(css,/focus-visible/);
 console.log('Cores do Dashboard: 27 caixas independentes, persistência local, restauração, contraste automático e renderização dos cartões OK.');
+
+const {SlaSpeedometer,slaNeedlePosition,slaHealthLevel}=await import('../src/components/SlaSpeedometer');
+assert.equal(slaNeedlePosition(100),0);
+assert.equal(slaNeedlePosition(90),1/3);
+assert.equal(slaNeedlePosition(70),2/3);
+assert.equal(slaNeedlePosition(0),1);
+assert.equal(slaHealthLevel(100),'Saudável');
+assert.equal(slaHealthLevel(80),'Atenção');
+assert.equal(slaHealthLevel(50),'Crítico');
+const gauge=renderToStaticMarkup(<SlaSpeedometer percent={100}/>);
+assert.match(gauge,/100% de SLA no prazo/);
+for(const color of ['#34d399','#facc15','#f43f5e'])assert.ok(gauge.includes(color));
+assert.match(gauge,/<circle cx="125" cy="110"/);
+assert.doesNotMatch(renderToStaticMarkup(<SlaSpeedometer percent={null}/>),/<circle cx="125"/);
+assert.match(readFileSync('src/components/OperationsCenter.tsx','utf8'),/<SlaSpeedometer className="ops-gauge" percent=\{health\?\.percent\}/);
