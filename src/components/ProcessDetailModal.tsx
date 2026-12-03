@@ -14,7 +14,7 @@ import {stageResidence,formatStageResidence} from '../utils/stageResidence';
 import {ProcessPaymentEntries} from './ProcessPaymentEntries';
 import {ConfirmedMaintenancePanel} from './ConfirmedMaintenancePanel';
 import {savedReviewForwardingOffer} from '../utils/reviewForwardingStage';
-import {taskNameWithSale} from '../utils/processIdentity';
+import {taskNameWithSale,standardTaskName} from '../utils/processIdentity';
 import {effectiveRetentionPercent,contractualRetentionAmount,retentionEquivalentPercent} from '../utils/retentionBreakdown';
 import {ProcessCompletionButton} from './ProcessCompletionButton';
 import {ConferenceWorkClock} from './ConferenceWorkClock';
@@ -24,6 +24,7 @@ import {zohoStatusLabel} from '../services/zohoSyncStatus';
 import type {ZohoSyncStatus} from '../services/zohoSyncStatus';
 import {isPaymentSchedulingStage} from '../utils/paymentStageHandoff';
 import {savedPaymentContext} from '../utils/stageRecordedContext';
+import {useAutomaticTaskName} from './ProcessIdentityEditor';
 import {ProcessIdentityEditor} from './ProcessIdentityEditor';
 import {ProcessFolderPathEditor} from './ProcessFolderPathEditor';
 import {PROCESS_FOLDER_PATH_PENDING_ID,missingProcessFolderPath,synchronizeFolderPathPending} from '../utils/processFolderPathPending';
@@ -238,7 +239,8 @@ export const ProcessDetailModal: React.FC<ProcessDetailModalProps> = ({
   const processTabsRef=React.useRef<HTMLDivElement>(null);
   const processScrollRef=React.useRef<HTMLDivElement>(null);
   const [identityCopyStatus,setIdentityCopyStatus]=React.useState('');
-  const taskIdentity=taskNameWithSale(task);
+  useAutomaticTaskName(task);
+  const taskIdentity=standardTaskName(task)||taskNameWithSale(task);
   React.useEffect(()=>setIdentityCopyStatus(''),[task.id]);
   const copyFloatingIdentity=async()=>{
     try{
@@ -1164,7 +1166,7 @@ export const ProcessDetailModal: React.FC<ProcessDetailModalProps> = ({
           <div className="ft-process-topbar">
       <aside aria-label="Identificação da tarefa"
         className="ft-floating-process-identity  flex min-w-0 items-center gap-2 rounded-lg border border-slate-500 bg-slate-950/90 px-2 py-1 text-xs text-white shadow-lg focus-within:ring-2 focus-within:ring-sky-400">
-        <h1 tabIndex={0} className="min-w-0 truncate whitespace-nowrap cursor-text select-text font-semibold text-xs" title={taskIdentity} aria-label={`Nome da tarefa: ${taskIdentity}`}>{taskIdentity}</h1>
+        <div className="ft-process-identity-lines min-w-0 flex-1"><h1 tabIndex={0} className="min-w-0 truncate whitespace-nowrap cursor-text select-text font-semibold text-xs" title={taskIdentity} aria-label={`Nome da tarefa: ${taskIdentity}`}>{taskIdentity}</h1><div className="ft-process-identity-meta"><span>{task.processNumber}</span><span aria-hidden="true"> · </span><span>{currentStage?.name || 'Etapa não informada'}</span></div></div>
         <button type="button" aria-label="Copiar identificação completa da tarefa" title="Copiar identificação completa da tarefa"
           onClick={()=>void copyFloatingIdentity()} className="shrink-0 rounded p-1 hover:bg-transparent focus-visible:outline focus-visible:outline-sky-400">
           <Copy aria-hidden="true" className="h-4 w-4"/>
@@ -1354,7 +1356,7 @@ export const ProcessDetailModal: React.FC<ProcessDetailModalProps> = ({
         </section>
 
           </div>
-        <div ref={processTabsRef} role="tablist" aria-label="Abas do processo" onKeyDown={handleProcessTabKeyDown} className="ft-process-tabs flex flex-wrap justify-evenly shrink-0 items-center rounded-xl border border-slate-400/70 px-1 py-1">
+        <div ref={processTabsRef} role="tablist" aria-label="Abas do processo" onKeyDown={handleProcessTabKeyDown} className="ft-process-tabs flex flex-wrap justify-center shrink-0 items-center rounded-xl border border-slate-400/70 px-1 py-1">
           {[
             ...(hasMaintenanceTab ? [{ id: 'maintenance', label: 'Manutenção de parcelas', icon: Calculator }] : []),
             { id: 'resumo', label: 'Resumo e dados do cliente', icon: FileText },
@@ -1437,12 +1439,6 @@ export const ProcessDetailModal: React.FC<ProcessDetailModalProps> = ({
         <div ref={processScrollRef} className="ft-process-window-shell relative flex min-h-0 min-w-0 w-full flex-1 flex-col overflow-y-auto">
         <header className="shrink-0 px-4 pt-3 sm:px-6">
           <div className="mb-2 flex flex-wrap items-center justify-between gap-2 rounded-xl border border-slate-200 bg-white px-3 py-2">
-            <div className="min-w-0 w-full space-y-1 text-sm">
-              <div className="flex flex-wrap items-center gap-2">
-                <span className="font-mono text-xs font-semibold text-indigo-700">{task.processNumber}</span>
-                <span className="text-xs text-slate-500">• {currentStage?.name || 'Etapa não informada'}</span>
-              </div>
-            </div>
             <div className="flex flex-wrap items-center gap-2">
               <button type="button" onClick={() => onOpenStageChange(task)} className="inline-flex items-center gap-1.5 rounded-lg bg-indigo-600 px-3 py-1.5 text-xs font-bold text-white shadow-sm transition hover:bg-indigo-700" title="Mudar ou avançar a etapa do processo"><ChevronRight className="h-4 w-4" />Avançar etapa</button>
               <button type="button" aria-expanded={isProcessHeaderExpanded} aria-controls="flowtask-process-header-details" onClick={() => setIsProcessHeaderExpanded(v => !v)} className="rounded-lg border border-indigo-200 px-3 py-1.5 text-xs font-bold text-indigo-700 hover:bg-indigo-50">{isProcessHeaderExpanded ? 'Recolher informações' : 'Mostrar informações'} {isProcessHeaderExpanded ? '▴' : '▾'}</button>

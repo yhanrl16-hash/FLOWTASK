@@ -148,3 +148,22 @@ export async function changeProcessIdentity(taskId:string,input:{taskName:string
   return updated;
  });
 }
+
+/** Automatic name-only normalization. Never reallocates the process number. */
+export async function normalizeTaskNameOnOpen(taskId:string,actor:AccountProfile|null):Promise<void>{
+ if(!actor||!canEditProcess(actor))return;
+ await runTransaction(accessDb,async tx=>{
+  const ref=doc(processes,taskId),snap=await tx.get(ref);
+  if(!snap.exists())return;
+  const current=snap.data().task as ProcessTask;
+  if(!current.clientId||!current.clientName||!current.quadra||!current.lote)return;
+  const taskName=standardTaskName(current).trim();
+  if(!taskName||taskName.length>500||taskName===current.taskName)return;
+  const stamp=new Date().toISOString();
+  tx.update(ref,{'task.taskName':taskName,'task.auditLogs':[...(current.auditLogs||[]),{
+   id:'identity-auto-'+crypto.randomUUID(),taskId,processNumber:current.processNumber,timestamp:stamp,user:actor.name,
+   action:'Padronização automática do nome da tarefa',previousValue:current.taskName,newValue:taskName,
+   details:'Nome derivado do cadastro atual; número do processo e demais dados preservados.'
+  }],updatedAt:stamp});
+ });
+}
