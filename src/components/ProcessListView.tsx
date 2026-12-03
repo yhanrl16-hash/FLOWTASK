@@ -78,6 +78,8 @@ const loadWidths=():Record<TableColId,number>=>{
 };
 
 interface ProcessListViewProps {
+  processHub?:boolean;
+  hubUserName?:string;
   onCorrectCompanyWork?: React.ComponentProps<typeof CompanyWorkAuditPanel>['onCorrect'];
   onRestoreNamesAll?:(expected:{id:string;name:string;processNumber:string;proposedName?:string}[])=>Promise<number>;
   onForwardProcesses?:ForwardProcesses;
@@ -147,6 +149,7 @@ export const ProcessListView: React.FC<ProcessListViewProps> = ({
   enableDuplicateReview=false,
   enableProcessSpreadsheet=false,
   processSpreadsheetReady=false,
+  processHub=false,hubUserName="",
 }) => {
   const [spreadsheetStatus,setSpreadsheetStatus]=useState('');
   const [exportHeaderOrder,setExportHeaderOrder]=useState(loadExportHeaderOrder);
@@ -214,7 +217,7 @@ export const ProcessListView: React.FC<ProcessListViewProps> = ({
   const [remittanceFilter,setRemittanceFilter]=useState('');
   const toggleSelected=(id:string)=>setSelectedIds(old=>old.includes(id)?old.filter(x=>x!==id):[...old,id]);
   const [processOrder,setProcessOrder]=useState<ProcessOrder>(enableOverdueOrder?'delay_desc':'original');
-  const [viewMode, setViewMode] = useState<'table' | 'kanban'>('table');
+  const [viewMode, setViewMode] = useState<'table' | 'kanban' | 'matrix' | 'timeline'>('table');
   const [widths,setWidths]=useState<Record<TableColId,number>>(loadWidths);
   const [showWidths,setShowWidths]=useState(false);
   const dragCleanup=useRef<(()=>void)|null>(null);
@@ -321,7 +324,23 @@ export const ProcessListView: React.FC<ProcessListViewProps> = ({
     filterSpe
   );
 
+  const [hubScope,setHubScope]=useState('all');
+  const [hubSideOpen,setHubSideOpen]=useState(true);
+  const [hubPeek,setHubPeek]=useState<string|null>(null);
+  const hubActive=tasks.filter(t=>!isTaskClosed(t,stages));
+  const hubMatches=(task:ProcessTask,scope:string)=>{
+    if(scope==='all')return true;
+    if(scope==='mine')return task.currentAssignee===hubUserName;
+    if(scope==='conference')return matchesDashboardStage(task,stages,'__conferencia',now);
+    if(scope==='urgent')return isOpenPriorityProcess(task,stages)&&String(resolveProcessPriority(task,stages,now).level).toLowerCase()==='urgente';
+    if(scope==='risk')return matchesDashboardSla(task,stages,now,'proximo_do_vencimento')||matchesDashboardSla(task,stages,now,'vencendo');
+    if(scope==='overdue')return matchesDashboardSla(task,stages,now,'prazo_vencido');
+    if(scope==='active')return !isTaskClosed(task,stages);
+    return task.currentStageId===scope;
+  };
+  const hubViews=[['all','Todos os processos'],['mine','Meus processos'],['active','Em andamento'],['conference','Em conferência'],['urgent','Urgentes'],['risk','SLA em risco'],['overdue','Atrasados']];
   const filteredTasks = orderProcesses(tasks.filter((task) => {
+    if(processHub&&!hubMatches(task,hubScope))return false;
     if(remittanceFilter&&!task.remittances?.some(row=>row.destination===remittanceFilter||row.destination==='Arquivo & Financeiro'))return false;
     if(searchQuery.trim()&&!processSearchScore(task,searchQuery))return false;
 
@@ -410,7 +429,8 @@ export const ProcessListView: React.FC<ProcessListViewProps> = ({
   const visibleIdsKey=JSON.stringify(filteredTasks.map(t=>t.id));
   useEffect(()=>{const visible=new Set<string>(JSON.parse(visibleIdsKey));setSelectedIds(old=>old.filter(id=>visible.has(id)));},[visibleIdsKey]);
   return (
-    <div className="space-y-4 pb-12">
+    <div className={processHub?"ft-process-hub space-y-2 pb-12":"space-y-4 pb-12"}>
+      {processHub&&<div className="ft-hub-metrics">{hubViews.filter(([id])=>id!=='all'&&id!=='mine').map(([id,label])=><button key={id} type="button" aria-pressed={hubScope===id} onClick={()=>setHubScope(old=>old===id?'all':id)}><span>{label}</span><strong>{(id==='active'?hubActive:tasks.filter(t=>hubMatches(t,id))).length}</strong></button>)}</div>}
       {enableDuplicateReview&&<CompanyWorkAuditPanel tasks={tasks} onOpenTask={onOpenTask} onCorrect={onCorrectCompanyWork}/>}
       {enableDuplicateReview&&<section aria-label="Revisão de possíveis processos duplicados" className="space-y-3 rounded-xl border border-amber-300 bg-white p-4 text-slate-900">
         <div className="flex flex-wrap items-center justify-between gap-3">
@@ -631,6 +651,7 @@ export const ProcessListView: React.FC<ProcessListViewProps> = ({
               <Kanban className="w-3.5 h-3.5" />
               Kanban
             </button>
+            {processHub&&([["matrix","Matriz"],["timeline","Cronologia"]] as const).map(([id,label])=><button type="button" key={id} aria-pressed={viewMode===id} className="ft-navigation-tab px-3 py-1.5 text-xs rounded-md" onClick={()=>setViewMode(id)}>{label}</button>)}
           </div>
         </div>
       </div>
@@ -955,7 +976,14 @@ export const ProcessListView: React.FC<ProcessListViewProps> = ({
          <button type="button" onClick={()=>setWidths(defaultTableWidths())} className="rounded border border-slate-400 bg-slate-700 px-3 py-2 text-xs font-semibold text-white">Restaurar larguras</button>
        </div>}
       </div>}
-      {viewMode === 'table' ? (
+      <div className={processHub?'ft-hub-workspace':'contents'}>
+      {processHub&&<aside className={'ft-hub-side'+(hubSideOpen?'':' ft-hub-side-closed')}><button type="button" onClick={()=>setHubSideOpen(v=>!v)} aria-expanded={hubSideOpen} title="Recolher visualizações">{hubSideOpen?'Visualizações ‹':'›'}</button>{hubSideOpen&&<>{hubViews.map(([id,label])=><button key={id} type="button" aria-pressed={hubScope===id} onClick={()=>setHubScope(id)}><span>{label}</span><small>{tasks.filter(t=>hubMatches(t,id)).length}</small></button>)}<hr/>{stages.map(stage=><button key={stage.id} type="button" aria-pressed={hubScope===stage.id} onClick={()=>setHubScope(stage.id)}><span>{stage.name}</span><small>{tasks.filter(t=>t.currentStageId===stage.id).length}</small></button>)}</>}</aside>}
+      <div className={processHub?'ft-hub-results':'contents'}>
+      {processHub&&(viewMode==='matrix'||viewMode==='timeline') ? (
+        <div className={viewMode==='matrix'?'ft-hub-matrix':'ft-hub-timeline'}>
+          {(viewMode==='matrix'?['Baixa','Normal','Alta','Urgente','Sem prioridade ativa']:['SLA']).map(group=><section key={group}><h3>{group}</h3>{filteredTasks.filter(t=>viewMode==='timeline'||(isOpenPriorityProcess(t,stages)?String(resolveProcessPriority(t,stages,now).level).toLowerCase()===group.toLowerCase():group==='Sem prioridade ativa')).map(task=>{const sla=calculateProcessSLA(task,stages,now);return <div key={task.id} className="ft-hub-result"><button type="button" onClick={()=>onOpenTask(task)}>{task.taskName||task.processNumber}</button>{getPriorityBadge(task)}{viewMode==='timeline'&&<span>{isTaskSlaExempt(task,stages)?'Sem SLA':formatShortTimer(sla.remainingMs)}</span>}<button type="button" title="Prévia" onClick={()=>setHubPeek(task.id)}><Eye className="h-4 w-4"/></button>{canSelect&&<input type="checkbox" aria-label={'Selecionar processo '+task.processNumber} checked={selectedIds.includes(task.id)} onChange={()=>toggleSelected(task.id)}/>}</div>})}</section>)}
+        </div>
+      ) : viewMode === 'table' ? (
         <div className="bg-white rounded-xl border border-slate-200 shadow-xs overflow-hidden">
           <div className="overflow-x-auto" role="region" aria-label="Tabela de processos com rolagem horizontal" tabIndex={0}>
             <table className="ft-process-table text-left text-xs border-collapse" style={{width:totalTableWidth,tableLayout:'fixed'}}>
@@ -1036,7 +1064,8 @@ export const ProcessListView: React.FC<ProcessListViewProps> = ({
                         {canSelect&&<td className="p-3"><input aria-label={`Selecionar processo ${task.processNumber}`} type="checkbox" checked={selectedIds.includes(task.id)} onChange={()=>toggleSelected(task.id)}/></td>}<td className="py-3 px-3.5 whitespace-nowrap">
                           <div className="flex items-center gap-1.5">
                             <button
-                              onClick={() => onOpenTask(task)}
+                              onClick={() => processHub?setHubPeek(task.id):onOpenTask(task)}
+                              onDoubleClick={()=>onOpenTask(task)}
                               className="font-mono font-black text-indigo-600 hover:text-indigo-900 hover:underline cursor-pointer block"
                             >
                               {task.processNumber}
@@ -1357,6 +1386,9 @@ export const ProcessListView: React.FC<ProcessListViewProps> = ({
         </div>
       )}
 
+      </div>
+      {processHub&&hubPeek&&(()=>{const task=tasks.find(t=>t.id===hubPeek);return task?<aside className="ft-hub-peek"><button type="button" onClick={()=>setHubPeek(null)}>Fechar ×</button><strong>{task.taskName}</strong><p>{task.processNumber} · {task.category}</p><p>{stages.find(s=>s.id===task.currentStageId)?.name}</p><p>{task.currentAssignee} · {task.department}</p>{getPriorityBadge(task)}<button type="button" onClick={()=>onOpenTask(task)}>Abrir processo completo</button></aside>:null;})()}
+      </div>
       {taskToDelete && (
         <div className="fixed inset-0 z-50 bg-slate-900/80 backdrop-blur-xs flex items-center justify-center p-3">
           <div className="bg-white rounded-2xl max-w-md w-full p-6 shadow-2xl border border-slate-200 space-y-4">
