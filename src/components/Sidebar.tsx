@@ -164,7 +164,22 @@ export function getPrimaryNavigationItems():{id:PrimaryNavId;label:string;icon:R
  ];
 }
 
+function MinimizedProcessTitle({title}:{title:string}){
+  const viewport=React.useRef<HTMLSpanElement>(null);
+  const label=React.useRef<HTMLSpanElement>(null);
+  const [distance,setDistance]=React.useState(0);
+  React.useEffect(()=>{
+    const measure=()=>setDistance(Math.max(0,(label.current?.scrollWidth||0)-(viewport.current?.clientWidth||0)));
+    measure();const observer=new ResizeObserver(measure);
+    if(viewport.current)observer.observe(viewport.current);if(label.current)observer.observe(label.current);
+    return ()=>observer.disconnect();
+  },[title]);
+  return <span ref={viewport} className="ft-minimized-title"><span ref={label} className={distance>1?'ft-minimized-marquee':''} style={{'--ft-marquee-distance':distance+'px','--ft-marquee-duration':Math.max(5,distance/22)+'s'} as React.CSSProperties}>{title}</span></span>;
+}
 interface SidebarProps {
+  minimizedProcesses?:ProcessTask[];
+  onRestoreProcess?:(id:string)=>void;
+  onCloseMinimizedProcess?:(id:string)=>void;
   canCreate?:boolean;
   onOpenNewTask?:()=>void;
   onOpenSearch?:()=>void;
@@ -192,7 +207,7 @@ interface SidebarProps {
 }
 
 export const Sidebar: React.FC<SidebarProps> = ({
-  currentView,canCreate=false,onOpenNewTask,onOpenSearch,
+  currentView,canCreate=false,onOpenNewTask,onOpenSearch,minimizedProcesses=[],onRestoreProcess,onCloseMinimizedProcess,
   onSelectView,
   calendarTab = 'calendar',
   onSelectWorkspaceItem,
@@ -234,7 +249,14 @@ export const Sidebar: React.FC<SidebarProps> = ({
       <Icon size={22} className="ft-dock-icon" aria-hidden="true"/><span className="ft-dock-title">{item.label}</span>
       {hasCount&&<span className="ft-dock-count">{count}</span>}
     </button>;};
+    const minimizedSide=(side:number)=><div className={`ft-minimized-side ft-minimized-side-${side}`} aria-label={side===0?'Processos minimizados à esquerda':'Processos minimizados à direita'}>
+      {minimizedProcesses.filter((_,i)=>i%2===side).map(task=><div className="ft-minimized-process" key={task.id}>
+        <button type="button" className="ft-minimized-open" title={task.taskName} aria-label={'Restaurar '+task.taskName} onClick={()=>onRestoreProcess?.(task.id)}><MinimizedProcessTitle title={task.taskName}/></button>
+        <button type="button" className="ft-minimized-close" aria-label={'Fechar '+task.taskName} title="Fechar processo minimizado" onClick={()=>onCloseMinimizedProcess?.(task.id)}>×</button>
+      </div>)}
+    </div>;
     return <footer className="ft-operational-dock-slot" data-auto-hide={dock.autoHide} style={{'--ft-dock-speed':dock.speed+'ms'} as React.CSSProperties}>
+      {minimizedSide(0)}
       <nav ref={dockRef} className="ft-operational-dock" aria-label="Operational Dock" data-expand={dock.expand} data-zoom={dock.zoom} data-indicator={dock.indicator}>
         <div className="ft-dock-group ft-dock-left">{items.filter(item=>item.id!=='advanced_settings').slice(0,4).map(dockButton)}</div>
         <div className="ft-dock-center">
@@ -245,6 +267,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
           {onOpenSearch&&<button type="button" className="ft-dock-item ft-dock-search-trigger" data-dock-id="search" aria-label="Pesquisa global (Ctrl+K)" title="Pesquisar · Ctrl+K" onClick={onOpenSearch}><Search size={22} className="ft-dock-icon" aria-hidden="true"/><span className="ft-dock-title">Pesquisar</span></button>}
         </div>
       </nav>
+      {minimizedSide(1)}
     </footer>;
   }
   return <aside data-navigation-mode={preferences.sidebar} className="flowtask-sidebar ft-navigation-studio-sidebar fixed inset-y-0 left-0 z-40 flex flex-col overflow-y-auto">
