@@ -16,7 +16,7 @@ const views:Partial<Record<NavView,NavigationHeading>>={
  calendar:{section:'Workspace',title:'Calendário',description:'Compromissos e eventos operacionais.'},
  flowcharts:{section:'Workspace',title:'Fluxogramas',description:'Visualização dos fluxos de processos.'},
  reports:{section:'Relatórios',title:'Relatórios',description:'Consultas e relatórios do FLOWTASK.'},
- audit:{section:'Auditoria',title:'Auditoria',description:'Eventos e registros de auditoria.'},
+ audit:{section:'Configurações',title:'Auditoria',description:'Eventos e registros de auditoria.'},
  about:{section:'Configurações',title:'Sobre o FLOWTASK',description:'Informações e termos do sistema.'},
 };
 const settingsLabels:Record<string,string>={

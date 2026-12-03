@@ -4,6 +4,7 @@ import {visibleParameterSections} from '../src/components/ConfigurationParameter
 const app=readFileSync('src/App.tsx','utf8'),navbar=readFileSync('src/components/Navbar.tsx','utf8'),dock=readFileSync('src/components/Sidebar.tsx','utf8'),account=readFileSync('src/components/AccountSessionPanel.tsx','utf8'),studio=readFileSync('src/components/NavigationStudio.tsx','utf8'),css=readFileSync('src/index.css','utf8');
 assert.doesNotMatch(navbar,/<header className="flowtask-topbar/);
 assert.match(navbar,/className="ft-isolated-notifications"/);
+assert.match(navbar,/notifications.length>0\|\|!!exportFile/);
 assert.match(navbar,/searchOpen&&<div className="ft-dock-search-overlay"/);
 assert.match(navbar,/onSearchOpenChange\(true\)/);
 assert.match(dock,/className="ft-dock-center"[\s\S]*?canCreate&&onOpenNewTask/);
@@ -21,16 +22,16 @@ console.log('Navegação inferior: criação autorizada central, busca, sino iso
 
 // Compact centered dock without enclosing card.
 const dockStrip=css.match(/\.flowtask-app \.ft-operational-dock\{([^}]+)\}/)?.[1]||'';
-assert.match(dockStrip,/display:flex/);
+assert.match(css,/grid-template-columns:minmax\(max-content,1fr\) auto minmax\(max-content,1fr\)/);
 assert.match(dockStrip,/width:max-content/);
 assert.match(dockStrip,/border:0;border-radius:0;background:transparent/);
 assert.match(dockStrip,/box-shadow:none/);
 assert.match(dockStrip,/overflow-x:auto/);
 assert.match(css,/\.ft-operational-dock-slot\{[^}]*justify-content:center/);
-assert.match(dock,/className="ft-dock-group ft-dock-left"[^\n]*\.slice\(0,3\)/);
-assert.match(dock,/className="ft-dock-group ft-dock-right"[\s\S]*\.slice\(3\)[\s\S]*ft-dock-search-trigger/);
+assert.match(dock,/className="ft-dock-group ft-dock-left"[^\n]*\.slice\(0,4\)/);
+assert.match(dock,/className="ft-dock-group ft-dock-right"[\s\S]*\.slice\(4\)[\s\S]*ft-dock-search-trigger/);
 assert.match(dock,/data-dock-id=\{item.id\}/);
-const ids=['dashboard','calendar','all_tasks','approvals','audit','advanced_settings','search'];
+const ids=['dashboard','calendar','all_tasks','approvals','payments','archive','advanced_settings','search'];
 const colors=ids.map(id=>css.match(new RegExp('data-dock-id="'+id+'"\\]\\{--ft-dock-tab-color:(#[0-9a-f]{6});\\}'))?.[1]);
 assert.ok(colors.every(Boolean));
 assert.equal(new Set(colors).size,ids.length);

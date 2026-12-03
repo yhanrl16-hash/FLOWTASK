@@ -157,8 +157,9 @@ export function getPrimaryNavigationItems():{id:PrimaryNavId;label:string;icon:R
  {id:'dashboard',label:'Dashboard',icon:LayoutDashboard},
  {id:'calendar',label:'Workspace',icon:PanelsTopLeft},
  {id:'all_tasks',label:'Processos',icon:Layers,countIds:['all_tasks']},
- {id:'approvals',label:'Fluxo operacional',icon:CheckSquare,countIds:['approvals','payments','completed','archive']},
- {id:'audit',label:'Auditoria',icon:ShieldAlert},
+ {id:'approvals',label:'Fluxo operacional',icon:CheckSquare,countIds:['approvals','completed']},
+ {id:'payments',label:'Controle de pagamento',icon:CreditCard,countIds:['payments']},
+ {id:'archive',label:'Arquivo',icon:Archive,countIds:['archive']},
  {id:'advanced_settings',label:'Configurações',icon:Settings2}
  ];
 }
@@ -235,12 +236,12 @@ export const Sidebar: React.FC<SidebarProps> = ({
     </button>;};
     return <footer className="ft-operational-dock-slot" data-auto-hide={dock.autoHide} style={{'--ft-dock-speed':dock.speed+'ms'} as React.CSSProperties}>
       <nav ref={dockRef} className="ft-operational-dock" aria-label="Operational Dock" data-expand={dock.expand} data-zoom={dock.zoom} data-indicator={dock.indicator}>
-        <div className="ft-dock-group ft-dock-left">{items.filter(item=>item.id!=='advanced_settings').slice(0,3).map(dockButton)}</div>
+        <div className="ft-dock-group ft-dock-left">{items.filter(item=>item.id!=='advanced_settings').slice(0,4).map(dockButton)}</div>
         <div className="ft-dock-center">
           {canCreate&&onOpenNewTask&&<button type="button" className="ft-dock-item ft-dock-create" aria-label="Novo processo" title="Novo processo" onClick={onOpenNewTask}><Plus size={26} className="ft-dock-icon" aria-hidden="true"/><span className="ft-dock-title">Novo processo</span></button>}
         </div>
         <div className="ft-dock-group ft-dock-right">
-          {[...items.filter(item=>item.id!=='advanced_settings').slice(3),...items.filter(item=>item.id==='advanced_settings')].map(dockButton)}
+          {[...items.filter(item=>item.id!=='advanced_settings').slice(4),...items.filter(item=>item.id==='advanced_settings')].map(dockButton)}
           {onOpenSearch&&<button type="button" className="ft-dock-item ft-dock-search-trigger" data-dock-id="search" aria-label="Pesquisa global (Ctrl+K)" title="Pesquisar · Ctrl+K" onClick={onOpenSearch}><Search size={22} className="ft-dock-icon" aria-hidden="true"/><span className="ft-dock-title">Pesquisar</span></button>}
         </div>
       </nav>
