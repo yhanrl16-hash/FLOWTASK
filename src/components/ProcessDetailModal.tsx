@@ -92,6 +92,7 @@ import {
   Info,
   MoreHorizontal,
   Maximize2,
+  Minus,
 } from 'lucide-react';
 import {
   ProcessTask,
@@ -159,6 +160,7 @@ interface ProcessDetailModalProps {
   currentUser: UserType;
   now: Date;
   onClose: () => void;
+  onMinimize?:()=>void;
   onOpenStageChange: (task: ProcessTask) => void;
   onForwardSavedReview?: (task: ProcessTask, stageId: string) => Promise<boolean>;
   onOpenTransfer: (task: ProcessTask) => void;
@@ -188,6 +190,7 @@ export const ProcessDetailModal: React.FC<ProcessDetailModalProps> = ({
   currentUser,
   now,
   onClose,
+  onMinimize,
   onOpenStageChange,
   onForwardSavedReview,
   zohoStatus,
@@ -1453,6 +1456,7 @@ export const ProcessDetailModal: React.FC<ProcessDetailModalProps> = ({
             <button type="button" title="Informações do processo" aria-label="Informações do processo" aria-expanded={fusionPopup==='info'} onClick={()=>toggleFusion('info')}><Info/></button>
             <button type="button" title="Mais ações" aria-label="Mais ações" aria-expanded={fusionPopup==='actions'} onClick={()=>toggleFusion('actions')}><MoreHorizontal/></button>
             <button type="button" title="Modo de imersão" aria-label="Modo de imersão" aria-pressed={fusionImmersive} onClick={()=>{setFusionImmersive(v=>!v);setFusionScrolled(false);}}><Maximize2/></button>
+            {onMinimize&&<button type="button" title="Minimizar processo" aria-label="Minimizar processo" onClick={onMinimize}><Minus/></button>}
             <button type="button" title="Fechar processo" aria-label="Fechar processo" onClick={onClose}><X/></button>
           </div>
           {fusionPopup&&<section className="ft-fusion-popover" aria-label={fusionPopup==='info'?'Informações do processo':fusionPopup==='identity'?'Editar identificação':'Mais ações'}>
