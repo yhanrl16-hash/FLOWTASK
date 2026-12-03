@@ -29,7 +29,7 @@ import {
 import { User, ProcessTask, Stage } from '../types';
 import {orderSidebarItems, type SidebarOrder} from '../utils/sidebarOrder';
 
-export type WorkspaceItem = 'calendar' | 'notes' | 'simulation';
+export type WorkspaceItem = 'calendar' | 'notes';
 
 export type NavView =
   | 'accounts'
@@ -58,7 +58,6 @@ export type NavView =
 export const workspaceItems = [
     {id:'calendar',label:'Calendário',icon:CalendarDays},
     {id:'notes',label:'Notas',icon:NotebookPen},
-    {id:'simulation',label:'Simulação',icon:Calculator},
   ] as const;
 
 export function getSidebarItems(stages: Stage[]) {
@@ -92,6 +91,7 @@ export function getSidebarItems(stages: Stage[]) {
     },
     {id:'correction',label:'Processos em Correção',icon:FilePenLine,badgeVariant:'amber'},
     {id:'reports',label:'Relatórios',icon:FileText},
+    {id:'simulation',label:'Simulação',icon:Calculator},
     {
       id: 'overdue',
       label: 'Processos Vencidos',
@@ -160,6 +160,7 @@ export function getPrimaryNavigationItems():{id:PrimaryNavId;label:string;icon:R
  {id:'approvals',label:'Fluxo operacional',icon:CheckSquare,countIds:['approvals','completed']},
  {id:'payments',label:'Controle de pagamento',icon:CreditCard,countIds:['payments']},
  {id:'archive',label:'Arquivo',icon:Archive,countIds:['archive']},
+ {id:'simulation',label:'Simulação',icon:Calculator},
  {id:'advanced_settings',label:'Configurações',icon:Settings2}
  ];
 }
