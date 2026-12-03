@@ -70,8 +70,10 @@ import {HoloGlobe} from './components/holograms/HoloGlobe';
 import {ContextualSettingsDrawer} from './components/ContextualSettingsDrawer';
 import {PARAMETER_SECTIONS} from './components/ConfigurationParametersView';
 import { Sidebar, NavView } from './components/Sidebar';
-import { SidebarOrderSettings } from './components/SidebarOrderSettings';
-import { readSidebarOrder, sidebarOrderKey, type SidebarOrder } from './utils/sidebarOrder';
+import { NavigationStudio } from './components/NavigationStudio';
+import {readNavigation,saveNavigation,normalizeNavigation,type NavigationPrefs} from './utils/navigationStudio';
+import {correctionProcesses,correctionHistory,type CorrectionTab} from './utils/correctionNavigation';
+import { readSidebarOrder } from './utils/sidebarOrder';
 import {FlowtaskBrandSettings} from './components/FlowtaskBrandSettings';
 import { resolvePresenceLocation } from './utils/presenceLocation';
 import { OperationsCenter } from './components/OperationsCenter';
@@ -308,20 +310,16 @@ export function App() {
     error=>setZohoConfigError('Configurações Zoho compartilhadas indisponíveis: '+error.message),
   ),[]);
 
-  const [savedSidebarOrder, setSavedSidebarOrder] = useState(() => ({
-    userId: currentUser.id, order: readSidebarOrder(currentUser.id),
-  }));
-  const sidebarOrder = savedSidebarOrder.userId === currentUser.id
-    ? savedSidebarOrder.order : readSidebarOrder(currentUser.id);
-  const updateSidebarOrder = (order: SidebarOrder) => {
-    try {
-      localStorage.setItem(sidebarOrderKey(currentUser.id), JSON.stringify(order));
-      setSavedSidebarOrder({userId: currentUser.id, order});
-      return true;
-    } catch {
-      return false;
-    }
-  };
+  const [savedNavigation,setSavedNavigation]=useState(()=>readNavigation(currentUser.id,readSidebarOrder(currentUser.id)));
+  const [navigationPreview,setNavigationPreview]=useState<NavigationPrefs|null>(null);
+  const [navigationProtocol,setNavigationProtocol]=useState<0|1>(0);
+  const [navigationNotice,setNavigationNotice]=useState('');
+  const navigation=navigationPreview??savedNavigation;
+  const previewNavigation=(p:NavigationPrefs,protocol:0|1=navigationProtocol)=>{setNavigationPreview(normalizeNavigation(p));setNavigationProtocol(protocol);setNavigationNotice('');};
+  const discardNavigation=()=>{setNavigationPreview(null);setNavigationProtocol(0);setNavigationNotice('Prévia de navegação descartada.');};
+  const applyNavigation=()=>{if(!navigationPreview)return;try{const history=saveNavigation(currentUser.id,savedNavigation,navigationPreview,navigationProtocol);setSavedNavigation(navigationPreview);setNavigationPreview(null);setNavigationProtocol(0);setNavigationNotice(history?'Navegação salva.':'Navegação salva; histórico local indisponível.');}catch{setNavigationNotice('Não foi possível salvar. A prévia continua ativa.');}};
+  const toggleNavigation=()=>previewNavigation({...navigation,sidebar:navigation.sidebar==='compact'?'expanded':'compact'});
+  const [correctionTab,setCorrectionTab]=useSessionDraftState<CorrectionTab>(currentUser.id,'app-navigation','correctionTab','waiting');
   const [currentView, setCurrentView] = useSessionDraftState<NavView>(currentUser.id,'app-navigation','currentView','dashboard');
   const [approvalNavigationTab,setApprovalNavigationTab]=useSessionDraftState<ApprovalNavigationTab>(currentUser.id,'app-navigation','approvalNavigationTab','pending');
   const approvalTab=APPROVAL_NAVIGATION_TABS.some(tab=>tab.id===approvalNavigationTab)?approvalNavigationTab:'pending';
@@ -361,7 +359,7 @@ export function App() {
   const [calendarTab,setCalendarTab]=useSessionDraftState<'calendar'|'notes'>(currentUser.id,'app-navigation','calendarTab','calendar');
   const [inlineSettingsOpen,setInlineSettingsOpen]=useState(false);
   const [calendarSettingsOpen,setCalendarSettingsOpen]=useState(false);
-  const [settingsTab, setSettingsTab] = useSessionDraftState<'parameters' | 'general' | 'appearance' | 'accounts' | 'rules' | 'stages' | 'audit' | 'imports' | 'preferences' | 'report_templates'>(currentUser.id,'app-navigation','settingsTab','parameters');
+  const [settingsTab, setSettingsTab] = useSessionDraftState<'parameters' | 'general' | 'appearance' | 'navigation' | 'accounts' | 'rules' | 'stages' | 'audit' | 'imports' | 'preferences' | 'report_templates'>(currentUser.id,'app-navigation','settingsTab','parameters');
   // A navegação legada continua válida, mas Parâmetros reúne os mesmos editores.
   // A migração altera apenas o endereço da interface, jamais os registros locais ou Firestore.
   const [parameterSection,setParameterSection]=useSessionDraftState<ParameterSection>(currentUser.id,'app-navigation','parameterSection','advanced');
@@ -1780,6 +1778,23 @@ export function App() {
   // Both the full Settings page and the contextual overlay render the exact same
   // original editors; no duplicated persistence or independent settings state.
   const renderFlowSection=(section:FlowIntelligenceSection,scopedTasks=tasks)=><FlowIntelligenceView onBulkStageAdvance={authorizeProcessAction(currentUser,'approve')?handleBulkStageAdvance:undefined} key={section} section={section} uid={currentUser.id} tasks={scopedTasks} stages={stages} now={now} sync={{processesReady:sharedReady,processError:sharedError,stagesReady:sharedStagesReady,stageError:sharedStagesError,pendingWrites:processSyncPending,scheduleReady:slaScheduleReady,scheduleError:slaScheduleError,saturdayReady:saturdayAccessReady,saturdayError:saturdayAccessError}} onRetryClock={()=>{setSlaScheduleReady(false);setSaturdayAccessReady(false);setSlaScheduleError('');setSaturdayAccessError('');setFlowScheduleRetry(v=>v+1);}} onOpenTask={task=>setSelectedTask(task)}/>;
+  const openNavigationSettings=(section:string)=>{
+    if(['accounts','stages','imports'].includes(section)&&currentUser.role!=='Administrador')return;
+    setSelectedTask(null);setInlineSettingsOpen(false);setCalendarSettingsOpen(false);setCustomFilter(undefined);
+    setSettingsTab('parameters');setParameterSection(section as ParameterSection);setCurrentView('advanced_settings');
+  };
+  const navigateView=(view:NavView)=>{
+    setInlineSettingsOpen(false);setCalendarSettingsOpen(false);setSelectedTask(null);setCustomFilter(undefined);
+    if(view==='accounts'||view==='stage_config'){openNavigationSettings(view==='accounts'?'accounts':'stages');return;}
+    if(view==='rules_config'){openNavigationSettings('rules');return;}
+    if(view==='reports'){setDashboardTab('reports');setCurrentView('dashboard');return;}
+    if(view==='dashboard')setDashboardTab('overview');
+    if(view==='all_tasks')setProcessTab('list');
+    if(view==='overdue')setOverdueTab('list');
+    setCurrentView(view);
+  };
+  const navigateWorkspace=(item:'calendar'|'notes'|'simulation')=>{navigateView(item==='simulation'?'simulation':'calendar');if(item!=='simulation')setCalendarTab(item);};
+  const navigationCommands=[{id:'dashboard',label:'Dashboard',run:()=>navigateView('dashboard')},{id:'all_tasks',label:'Processos',run:()=>navigateView('all_tasks')},{id:'my_tasks',label:'Minhas tarefas',run:()=>navigateView('my_tasks')},{id:'correction',label:'Processos em correção',run:()=>navigateView('correction')},{id:'overdue',label:'Processos vencidos',run:()=>navigateView('overdue')},{id:'approvals',label:'Aprovação',run:()=>navigateView('approvals')},{id:'payments',label:'Controle de pagamento',run:()=>navigateView('payments')},{id:'archive',label:'Arquivo',run:()=>navigateView('archive')},{id:'completed',label:'Finalizados',run:()=>navigateView('completed')},{id:'reports',label:'Relatórios',run:()=>navigateView('reports')},{id:'audit',label:'Auditoria',run:()=>navigateView('audit')},{id:'calendar',label:'Calendário',run:()=>navigateWorkspace('calendar')},{id:'notes',label:'Notas',run:()=>navigateWorkspace('notes')},{id:'simulation',label:'Simulação',run:()=>navigateWorkspace('simulation')},{id:'appearance',label:'Design Studio',run:()=>openNavigationSettings('appearance')},{id:'navigation',label:'Navigation Studio',run:()=>openNavigationSettings('navigation')},{id:'advanced_settings',label:'Configurações',run:()=>navigateView('advanced_settings')},...(currentUser.role==='Administrador'?[{id:'stages',label:'Flow Designer',run:()=>openNavigationSettings('stages')},{id:'accounts',label:'Identity Manager',run:()=>openNavigationSettings('accounts')},{id:'imports',label:'Importação de dados',run:()=>openNavigationSettings('imports')}]:[])];
   const renderSettingsEditors=(inline=false)=> (
 <section className="space-y-5">
 
@@ -1792,6 +1807,7 @@ export function App() {
                   ['parameters', 'Parâmetros'],
                   ['general', 'Configurações gerais'],
                   ['appearance', 'Design Studio'],
+                  ['navigation', 'Navigation Studio'],
                   ['preferences', 'Preferências administrativas'],
                   ['report_templates', 'Modelos de relatórios'],
                   ['accounts', 'Identity Manager'],
@@ -1834,9 +1850,10 @@ export function App() {
                 </div>
               </div>}
               {effectiveSettingsTab === 'audit' && <div className="rounded-xl border bg-white p-5 space-y-4"><h2 className="text-lg font-semibold">Auditoria de processos</h2><p className="text-sm text-slate-600">Quando ativada, registra movimentações e exclusões em uma coleção separada no Firestore, preservando os registros após excluir processos.</p><label className="flex items-center gap-3"><input type="checkbox" checked={auditEnabled} disabled={currentUser.role!=='Administrador'} onChange={async e=>{try{await setAuditEnabled(e.target.checked);}catch(err){setAuditError(String(err));}}}/><span className="font-semibold">Ativar auditoria compartilhada</span></label>{auditError&&<p className="text-sm text-red-600">{auditError}</p>}</div>}
+              {effectiveSettingsTab==='navigation'&&<NavigationStudio value={navigation} uid={currentUser.id} stages={stages} isAdmin={currentUser.role==='Administrador'} dirty={navigationPreview!==null} onPreview={previewNavigation} onApply={applyNavigation} onDiscard={discardNavigation}/>}
               {effectiveSettingsTab === 'appearance' && <>
                 <LayoutThemeSettings value={savedLayoutColors} preview={themePreview} onPreview={previewLayoutColors} onApply={applyThemePreview} onDiscard={discardThemePreview} compareSaved={compareSavedTheme} onCompare={()=>setCompareSavedTheme(v=>!v)}
-                  navigation={<SidebarOrderSettings stages={stages} order={sidebarOrder} onChange={updateSidebarOrder}/>}
+                  
                   seasonal={<SeasonalAppearance uid={currentUser.id} isAdmin={currentUser.role === 'Administrador'} active={scheduledSeason} appearance={seasonalAppearance}/>}/>
               </>}
                {effectiveSettingsTab === 'preferences' && <SystemPreferencesView isAdmin={currentUser.role === 'Administrador'} actor={currentUser} users={users} />}
@@ -1872,9 +1889,10 @@ export function App() {
 
   return (
     <NewFeaturesProvider key={currentUser.id} userId={currentUser.id}>
-    <div data-season={displayedSeason} data-design-theme={layoutColors.themeId||'glassy'} className="flowtask-app min-h-screen bg-slate-100 flex flex-col text-slate-900 font-sans antialiased selection:bg-indigo-500 selection:text-white" style={{'--ft-card-blur':(layoutColors.cardBlur??24)+'px','--ft-globe-opacity':(layoutColors.globeOpacity??34)/100,'--ft-globe-brightness':(layoutColors.globeBrightness??122)/100,'--ft-globe-contrast':(layoutColors.globeContrast??116)/100,'--ft-globe-saturation':(layoutColors.globeSaturation??128)/100,'--ft-sidebar':layoutColors.sidebar,'--ft-topbar-text':(()=>{const h=layoutColors.surface.replace('#','');const c=[0,2,4].map(i=>parseInt(h.slice(i,i+2),16)/255).map(v=>v<=.04045?v/12.92:((v+.055)/1.055)**2.4);return (c[0]*.2126+c[1]*.7152+c[2]*.0722)>.24?'#142238':'#f8fafc';})(),'--ft-sidebar-text': '#f8fafc','--ft-sidebar-muted':'#c0c5d1','--ft-sidebar-active-text':(() => {const h=layoutColors.primary.replace('#','');const rgb=[0,2,4].map(i=>parseInt(h.slice(i,i+2),16)/255).map(v=>v<=.04045?v/12.92:((v+.055)/1.055)**2.4);return (rgb[0]*.2126+rgb[1]*.7152+rgb[2]*.0722)>.34?'#111827':'#ffffff';})(),'--ft-background':layoutColors.background,'--ft-primary':layoutColors.primary,'--ft-accent':layoutColors.accent,'--ft-surface':layoutColors.surface,'--ft-card-opacity':(layoutColors.cardOpacity??55)/100,'--ft-font-color':layoutColors.fontColor||'#f8fafc','--ft-muted-color':layoutColors.mutedColor||'#c0cbdc','--ft-heading-color':layoutColors.headingColor||'#ffffff','--ft-link-color':layoutColors.linkColor||'#8fbbff','--ft-input-text':layoutColors.inputTextColor||'#ffffff','--ft-input-bg':layoutColors.inputBackground||'#202633','--ft-border-color':layoutColors.borderColor||'#65728a','--ft-success':layoutColors.successColor||'#34d399','--ft-warning':layoutColors.warningColor||'#fbbf24','--ft-danger':layoutColors.dangerColor||'#fb7185','--ft-font-scale':(layoutColors.fontScale??100)/100,'--ft-font-weight':layoutColors.fontWeight??400,'--ft-contrast':(layoutColors.contrast??100)/100,'--ft-saturation':(layoutColors.saturation??100)/100,'--ft-line-height':(layoutColors.lineHeight??150)/100,'--ft-radius':(layoutColors.radius??12)+'px','--ft-photo-overlay':(layoutColors.photoOverlay??76)/100,'--ft-nav-opacity':(layoutColors.navOpacity??85)/100,'--ft-topbar-opacity':(layoutColors.topbarOpacity??88)/100,'--ft-settings-tab-bg':layoutColors.settingsTabBg||'#202a3c','--ft-settings-tab-text':layoutColors.settingsTabText||'#e8f0fc','--ft-settings-tab-active-text':layoutColors.settingsTabActiveText||'#ffffff','--ft-button-text':layoutColors.buttonText||'#ffffff','--ft-card-text':layoutColors.cardText||'#f8fafc','--ft-sidebar-custom-text':layoutColors.sidebarText||'#e1e8f5','--ft-topbar-custom-text':layoutColors.topbarText||'#f8fafc','--ft-shadow-strength':(layoutColors.shadowStrength??30)/100,'--ft-border-width':(layoutColors.borderWidth??1)+'px','--ft-letter-spacing':(layoutColors.letterSpacing??0)+'px','--ft-nav-hover-opacity':(layoutColors.navHoverOpacity??20)/100,'--ft-button-opacity':(layoutColors.buttonOpacity??100)/100,'--ft-field-opacity':(layoutColors.fieldOpacity??90)/100,'--ft-focus-width':(layoutColors.focusWidth??2)+'px','--ft-scrollbar-width':(layoutColors.scrollbarWidth??9)+'px','--ft-panel-padding':(layoutColors.panelPadding??16)+'px','--ft-transition-speed':(layoutColors.transitionSpeed??200)+'ms','--ft-wallpaper':workspaceWallpaper ? `url("${workspaceWallpaper}")` : undefined} as React.CSSProperties}>
+    <div data-season={displayedSeason} data-design-theme={layoutColors.themeId||'glassy'} data-nav-sidebar={navigation.sidebar} data-nav-topbar={navigation.topbar} data-nav-breadcrumb={navigation.breadcrumb} className="flowtask-app min-h-screen bg-slate-100 flex flex-col text-slate-900 font-sans antialiased selection:bg-indigo-500 selection:text-white" style={{'--ft-card-blur':(layoutColors.cardBlur??24)+'px','--ft-globe-opacity':(layoutColors.globeOpacity??34)/100,'--ft-globe-brightness':(layoutColors.globeBrightness??122)/100,'--ft-globe-contrast':(layoutColors.globeContrast??116)/100,'--ft-globe-saturation':(layoutColors.globeSaturation??128)/100,'--ft-sidebar':layoutColors.sidebar,'--ft-topbar-text':(()=>{const h=layoutColors.surface.replace('#','');const c=[0,2,4].map(i=>parseInt(h.slice(i,i+2),16)/255).map(v=>v<=.04045?v/12.92:((v+.055)/1.055)**2.4);return (c[0]*.2126+c[1]*.7152+c[2]*.0722)>.24?'#142238':'#f8fafc';})(),'--ft-sidebar-text': '#f8fafc','--ft-sidebar-muted':'#c0c5d1','--ft-sidebar-active-text':(() => {const h=layoutColors.primary.replace('#','');const rgb=[0,2,4].map(i=>parseInt(h.slice(i,i+2),16)/255).map(v=>v<=.04045?v/12.92:((v+.055)/1.055)**2.4);return (rgb[0]*.2126+rgb[1]*.7152+rgb[2]*.0722)>.34?'#111827':'#ffffff';})(),'--ft-background':layoutColors.background,'--ft-primary':layoutColors.primary,'--ft-accent':layoutColors.accent,'--ft-surface':layoutColors.surface,'--ft-card-opacity':(layoutColors.cardOpacity??55)/100,'--ft-font-color':layoutColors.fontColor||'#f8fafc','--ft-muted-color':layoutColors.mutedColor||'#c0cbdc','--ft-heading-color':layoutColors.headingColor||'#ffffff','--ft-link-color':layoutColors.linkColor||'#8fbbff','--ft-input-text':layoutColors.inputTextColor||'#ffffff','--ft-input-bg':layoutColors.inputBackground||'#202633','--ft-border-color':layoutColors.borderColor||'#65728a','--ft-success':layoutColors.successColor||'#34d399','--ft-warning':layoutColors.warningColor||'#fbbf24','--ft-danger':layoutColors.dangerColor||'#fb7185','--ft-font-scale':(layoutColors.fontScale??100)/100,'--ft-font-weight':layoutColors.fontWeight??400,'--ft-contrast':(layoutColors.contrast??100)/100,'--ft-saturation':(layoutColors.saturation??100)/100,'--ft-line-height':(layoutColors.lineHeight??150)/100,'--ft-radius':(layoutColors.radius??12)+'px','--ft-photo-overlay':(layoutColors.photoOverlay??76)/100,'--ft-nav-opacity':(layoutColors.navOpacity??85)/100,'--ft-topbar-opacity':(layoutColors.topbarOpacity??88)/100,'--ft-settings-tab-bg':layoutColors.settingsTabBg||'#202a3c','--ft-settings-tab-text':layoutColors.settingsTabText||'#e8f0fc','--ft-settings-tab-active-text':layoutColors.settingsTabActiveText||'#ffffff','--ft-button-text':layoutColors.buttonText||'#ffffff','--ft-card-text':layoutColors.cardText||'#f8fafc','--ft-sidebar-custom-text':layoutColors.sidebarText||'#e1e8f5','--ft-topbar-custom-text':layoutColors.topbarText||'#f8fafc','--ft-shadow-strength':(layoutColors.shadowStrength??30)/100,'--ft-border-width':(layoutColors.borderWidth??1)+'px','--ft-letter-spacing':(layoutColors.letterSpacing??0)+'px','--ft-nav-hover-opacity':(layoutColors.navHoverOpacity??20)/100,'--ft-button-opacity':(layoutColors.buttonOpacity??100)/100,'--ft-field-opacity':(layoutColors.fieldOpacity??90)/100,'--ft-focus-width':(layoutColors.focusWidth??2)+'px','--ft-scrollbar-width':(layoutColors.scrollbarWidth??9)+'px','--ft-panel-padding':(layoutColors.panelPadding??16)+'px','--ft-transition-speed':(layoutColors.transitionSpeed??200)+'ms','--ft-wallpaper':workspaceWallpaper ? `url("${workspaceWallpaper}")` : undefined} as React.CSSProperties}>
       <LatestUpdateNotice uid={currentUser.id}/>
       <Navbar
+        preferences={navigation} commands={navigationCommands} onToggleSidebar={toggleNavigation} onNavigateHome={()=>navigateView('dashboard')} onOpenSettings={()=>openNavigationSettings('navigation')} onOpenTheme={()=>openNavigationSettings('appearance')} onOpenEvents={()=>navigateWorkspace('calendar')} onOpenNotes={()=>navigateWorkspace('notes')} onOpenSimulation={()=>navigateWorkspace('simulation')} onOpenReports={()=>navigateView('reports')} canCreate={authorizeProcessAction(currentUser,'create')} sync={{ready:sharedReady&&sharedStagesReady&&!sharedError&&!sharedStagesError&&processSyncPending===0,error:!!(sharedError||sharedStagesError),pending:processSyncPending}} now={now}
         currentUser={currentUser}
         presenceLocation={resolvePresenceLocation({
           currentView, settingsTab:settingsTab==='parameters'?(parameterSection==='advanced'?'general':parameterSection):settingsTab, simulationTab:resolveSimulationTab(currentView,simulationTab),
@@ -1902,43 +1920,18 @@ export function App() {
       {/* Avisos globais, conflitos e arquivos de exportação são exibidos
           exclusivamente na Central de Notificações da Navbar. */}
 
-      <div className="flex-1 flex w-full pl-16 lg:pl-56">
+      <div className="ft-nav-shell flex-1 flex w-full pl-16 lg:pl-56">
         <Sidebar
-          order={sidebarOrder}
+          order={navigation.order} preferences={navigation} onPreferences={p=>{if(navigationPreview){setNavigationPreview(p);}else{try{localStorage.setItem('flowtask:navigation-studio:v1:'+encodeURIComponent(currentUser.id),JSON.stringify(p));setSavedNavigation(p);}catch{setNavigationNotice('Não foi possível memorizar grupos.');}}}} onToggle={toggleNavigation} onSettingsSection={openNavigationSettings} clockReady={slaScheduleReady&&saturdayAccessReady&&!slaScheduleError&&!saturdayAccessError}
           currentView={currentView}
           calendarTab={calendarTab}
-          onSelectWorkspaceItem={item => {
-            setInlineSettingsOpen(false);setCalendarSettingsOpen(false);
-            setSelectedTask(null);
-            setCustomFilter(undefined);
-            if(item==='simulation'){setCurrentView('simulation');return;}
-            setCalendarTab(item === 'notes' ? 'notes' : 'calendar');
-            setCurrentView('calendar');
-          }}
-          onSelectView={(view) => {
-            setInlineSettingsOpen(false);setCalendarSettingsOpen(false);
-            setSelectedTask(null);
-            // Entradas antigas do menu agora abrem o mesmo editor dentro de Parâmetros.
-            // A origem do dado e as permissões permanecem intactas.
-            if (view === 'accounts') {setSettingsTab('parameters');setParameterSection('accounts');}
-            else if (view === 'rules_config') {setSettingsTab('parameters');setParameterSection('rules');}
-            else if (view === 'stage_config') {setSettingsTab('parameters');setParameterSection('stages');}
-            setCustomFilter(undefined);
-            if(view==='reports'){
-              setDashboardTab('reports');
-              setCurrentView('dashboard');
-            }else{
-              if(view==='dashboard')setDashboardTab('overview');
-              if(view==='all_tasks')setProcessTab('list');
-              if(view==='overdue')setOverdueTab('list');
-              setCurrentView(['accounts', 'rules_config', 'stage_config'].includes(view) ? 'advanced_settings' : view);
-            }
-          }}
+          onSelectWorkspaceItem={navigateWorkspace}
+          onSelectView={navigateView}
           currentUser={currentUser}
           tasks={tasks}
           stages={stages}
           now={now}
-          processDataReady={sharedReady&&sharedStagesReady}
+          processDataReady={sharedReady&&sharedStagesReady&&!sharedError&&!sharedStagesError&&processSyncPending===0}
           onOpenGoogleSheets={currentUser.role === 'Administrador' ? () => setShowGoogleSheetsModal(true) : undefined}
           linkedSpreadsheetId={linkedSpreadsheetId}
           onEditBrandImage={()=>setShowBrandSettings(true)}
@@ -1953,6 +1946,7 @@ export function App() {
             </div>
           </div>}
           <div className="ft-app-foreground relative z-10">
+          {navigationPreview&&<div className="rounded-xl border border-slate-500 bg-slate-900 p-3 mb-3 flex flex-wrap items-center gap-3 text-white"><strong className="flex-1">Prévia real de navegação</strong><button className="rounded border px-3 py-2 text-xs" onClick={discardNavigation}>Descartar</button><button className="rounded bg-indigo-700 px-3 py-2 text-xs text-white" onClick={applyNavigation}>Aplicar navegação</button></div>}{navigationNotice&&<p role="status" className="text-sm mb-2">{navigationNotice}</p>}
           {themePreview&&<section aria-label="Prévia em tempo real" className="ft-theme-preview-banner sticky top-0 z-40 mb-3 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-slate-500 bg-slate-900 p-3 text-white shadow-lg">
             <div className="min-w-0"><strong className="text-sm">Prévia em tempo real · {designTheme(themePreview.value.themeId)[1]}</strong><p className="text-xs"> {compareSavedTheme?'Exibindo o tema salvo para comparação.':'O próprio FLOWTASK exibe o tema em teste. Navegue normalmente, sem salvar.'}</p></div>
             <div className="flex flex-wrap gap-2"><button type="button" className="rounded-lg border border-slate-400 px-3 py-2 text-xs font-semibold" onClick={()=>setCompareSavedTheme(v=>!v)}>{compareSavedTheme?'Voltar à prévia':'Comparar com tema salvo'}</button><button type="button" className="rounded-lg border border-slate-400 px-3 py-2 text-xs font-semibold" onClick={discardThemePreview}>Descartar</button><button type="button" className="rounded-lg bg-indigo-700 px-3 py-2 text-xs font-bold text-white" onClick={applyThemePreview}>Aplicar tema</button></div>
@@ -2049,6 +2043,7 @@ export function App() {
             />
           )}
 
+          {currentView==='correction'&&<section className="space-y-4"><nav aria-label="Subabas de correção" className="flex flex-wrap gap-2">{([['waiting','Aguardando correção'],['working','Em correção'],['recheck','Aguardando reconferência'],['history','Histórico de correções']] as const).map(([id,label])=><button key={id} className="ft-navigation-tab rounded-lg px-4 py-2" aria-current={correctionTab===id?'page':undefined} onClick={()=>setCorrectionTab(id)}>{label}</button>)}</nav>{!sharedReady||!sharedStagesReady||sharedError||sharedStagesError||processSyncPending>0?<p role="status">Aguardando dados confirmados.</p>:correctionTab==='history'?<div className="space-y-2">{correctionProcesses(tasks,stages,'history').map(task=><details key={task.id} className="rounded-xl border p-3"><summary>{task.processNumber} · {task.taskName}</summary><button className="rounded border px-3 py-1" onClick={()=>setSelectedTask(task)}>Abrir processo</button>{correctionHistory(task).map(h=><p key={h.id} className="text-xs py-2">{h.timestamp} · {h.previousStageName} → {h.newStageName} · {h.user} {h.reason?'· '+h.reason:''}</p>)}</details>)}</div>:<><ProcessListView tasks={correctionProcesses(tasks,stages,correctionTab)} stages={stages} users={users} now={now} onOpenTask={task=>setSelectedTask(task)} onOpenStageChange={task=>{if(authorizeProcessAction(currentUser,'approve'))setTaskForStageChange(task);}} onOpenTransfer={task=>{if(authorizeProcessAction(currentUser,'transfer'))setTaskForTransfer(task);}} onOpenEdit={task=>setTaskForEdit(task)} onDeleteTask={handleDeleteTask} title="Processos em correção"/><div className="space-y-2">{correctionProcesses(tasks,stages,correctionTab).map(task=><details key={task.id} className="rounded border p-3"><summary>{task.processNumber} · Pendências e devoluções</summary>{(task.pendings||[]).filter(p=>!['concluida','cancelada','resolvida','dispensada'].includes(p.status)).map(p=><p key={p.id} className="text-xs">{p.description} · {p.assignee}</p>)}{correctionHistory(task).slice(-3).map(h=><p className="text-xs" key={h.id}>{h.timestamp} · {h.previousStageName} → {h.newStageName} · {h.reason||'Motivo não registrado'}</p>)}</details>)}</div></>}</section>}
           {currentView==='overdue'&&<nav aria-label="Subabas de Processos Vencidos" className="mb-5 flex flex-wrap gap-2">{([['list','Processos vencidos'],['risk','Flow Risk']] as const).map(([id,label])=><button type="button" key={id} aria-current={overdueTab===id?'page':undefined} onClick={()=>setOverdueTab(id)} className={'ft-navigation-tab rounded-lg px-5 py-2.5 text-sm font-semibold '+(overdueTab===id?'ft-settings-tab-active bg-indigo-700 text-white':'ft-settings-tab-inactive border border-slate-200 bg-white text-slate-700')}>{label}</button>)}</nav>}
           {currentView==='overdue'&&overdueTab==='risk'&&renderFlowSection('risk')}
           {currentView === 'overdue' && overdueTab!=='risk' && (!sharedReady||!sharedStagesReady) && (
