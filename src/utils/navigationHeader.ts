@@ -7,6 +7,7 @@ const views:Partial<Record<NavView,NavigationHeading>>={
  dashboard:{section:'Início',title:'Dashboard',description:'Visão geral dos processos e das atividades.'},
  all_tasks:{section:'Processos',title:'Todos os processos',description:'Cadastro e acompanhamento dos processos registrados.'},
  my_tasks:{section:'Processos',title:'Minhas Tarefas',description:'Processos pendentes atribuídos a você.'},
+ correction:{section:'Gestão de processos',title:'Processos em correção',description:'Regularização, reconferência e histórico de devoluções.'},
  overdue:{section:'Processos',title:'Processos Vencidos',description:'Acompanhamento dos prazos e das etapas com SLA vencido.'},
  approvals:{section:'Processos',title:'Aprovação',description:'Acompanhe os processos pendentes de envio, enviados e aprovados.'},
  payments:{section:'Processos',title:'Controle de Pagamento',description:'Acompanhamento dos processos e pagamentos.'},
@@ -19,7 +20,7 @@ const views:Partial<Record<NavView,NavigationHeading>>={
  about:{section:'Informações',title:'Sobre o FLOWTASK',description:'Informações e termos do sistema.'},
 };
 const settingsLabels:Record<string,string>={
- general:'Configurações gerais',appearance:'Aparência e cores',
+ general:'Configurações gerais',appearance:'Design Studio',navigation:'Navigation Studio',
  preferences:'Preferências administrativas',report_templates:'Modelos de relatórios',
  accounts:'Usuários e departamentos',rules:'Regras e cálculos',
  stages:'Etapas dos processos',audit:'Auditoria',imports:'Importação de dados',
