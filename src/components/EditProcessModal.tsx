@@ -96,6 +96,7 @@ export const EditProcessModal: React.FC<EditProcessModalProps> = ({
   const [clientDoc, setClientDoc] = useSessionDraftState(currentUser.id,draftScope,'clientDoc',task.clientDoc);
   const [enterprise, setEnterprise] = useSessionDraftState(currentUser.id,draftScope,'enterprise',task.enterprise);
   const [loteamento, setLoteamento] = useSessionDraftState(currentUser.id,draftScope,'loteamento',task.loteamento || task.enterprise);
+  const [cci,setCci]=useSessionDraftState(currentUser.id,draftScope,'cci',String(Object.entries(task.customFields||{}).find(([key])=>key.trim().toUpperCase()==='CCI')?.[1]??''));
   const [quadra, setQuadra] = useSessionDraftState(currentUser.id,draftScope,'quadra',task.quadra);
   const [lote, setLote] = useSessionDraftState(currentUser.id,draftScope,'lote',task.lote);
   const [companySpe, setCompanySpe] = useSessionDraftState(currentUser.id,draftScope,'companySpe',task.companySpe);
@@ -155,6 +156,7 @@ export const EditProcessModal: React.FC<EditProcessModalProps> = ({
     const changedFields: string[] = [];
     if (savedTaskName !== task.taskName) changedFields.push(`Nome: "${task.taskName}" → "${savedTaskName}"`);
     if (category !== task.category) changedFields.push(`Categoria: "${task.category}" → "${category}"`);
+    if(cci.trim()!==String(Object.entries(task.customFields||{}).find(([key])=>key.trim().toUpperCase()==='CCI')?.[1]??''))changedFields.push('CCI: '+cci.trim());
     if (clientId !== task.clientId) changedFields.push(`ID Cliente: "${task.clientId}" → "${clientId}"`);
     if (clientName !== task.clientName) changedFields.push(`Cliente: "${task.clientName}" → "${clientName}"`);
     if (clientDoc !== task.clientDoc) changedFields.push(`CPF: "${task.clientDoc}" → "${clientDoc}"`);
@@ -237,7 +239,7 @@ export const EditProcessModal: React.FC<EditProcessModalProps> = ({
 
     const updatedTask: ProcessTask = {
       ...task,
-      customFields: {...task.customFields,...customValues},
+      customFields: {...Object.fromEntries(Object.entries({...task.customFields,...customValues}).filter(([key])=>key.trim().toUpperCase()!=='CCI')),CCI:cci.trim()},
       clientBlocks: selectedClientBlocks,
       customFieldLabels: {...snapshotFieldLabels(),...task.customFieldLabels},
       taskName: savedTaskName,
@@ -564,6 +566,7 @@ export const EditProcessModal: React.FC<EditProcessModalProps> = ({
                   onSelect={row=>{setCompanySpe(row.company);setEnterprise(row.workCode);setCustomValues(prev=>({...prev,...companyWorkMetadata(row)}));}} />
 
                 <div className="grid grid-cols-3 gap-2">
+                  <label className="block text-[11px] font-bold text-slate-700">CCI (opcional)<input type="text" value={cci} onChange={e=>setCci(e.target.value)} className="w-full text-xs p-2.5 bg-slate-50 border border-slate-300 rounded-lg"/></label>
                   <div>
                     <label className="block text-[11px] font-bold text-slate-700 mb-1">Quadra</label>
                     <input data-collab-field="quadra" list={catalogListId("quadra")}
