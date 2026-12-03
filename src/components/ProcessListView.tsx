@@ -344,7 +344,7 @@ export const ProcessListView: React.FC<ProcessListViewProps> = ({
     window.addEventListener('resize',measure);window.addEventListener('scroll',measure,true);measure();
     return()=>{observer.disconnect();window.removeEventListener('resize',measure);window.removeEventListener('scroll',measure,true);};
   },[processHub,hubSideOpen,stages.length]);
-  const hubActive=tasks.filter(t=>!isTaskClosed(t,stages));
+  const hubActive=tasks.filter(t=>!isTaskClosed(t.currentStageId,stages));
   const hubMatches=(task:ProcessTask,scope:string)=>{
     if(scope==='all')return true;
     if(scope==='mine')return task.currentAssignee===hubUserName;
@@ -352,7 +352,7 @@ export const ProcessListView: React.FC<ProcessListViewProps> = ({
     if(scope==='urgent')return isOpenPriorityProcess(task,stages)&&String(resolveProcessPriority(task,stages,now).level).toLowerCase()==='urgente';
     if(scope==='risk')return matchesDashboardSla(task,stages,now,'proximo_do_vencimento')||matchesDashboardSla(task,stages,now,'vencendo');
     if(scope==='overdue')return matchesDashboardSla(task,stages,now,'prazo_vencido');
-    if(scope==='active')return !isTaskClosed(task,stages);
+    if(scope==='active')return !isTaskClosed(task.currentStageId,stages);
     return task.currentStageId===scope;
   };
   const hubViews=[['all','Todos os processos'],['mine','Meus processos'],['active','Em andamento'],['conference','Em conferência'],['urgent','Urgentes'],['risk','SLA em risco'],['overdue','Atrasados']];
@@ -1119,7 +1119,7 @@ export const ProcessListView: React.FC<ProcessListViewProps> = ({
       <div className={processHub?'ft-hub-results':'contents'}>
       {processHub&&(viewMode==='matrix'||viewMode==='timeline') ? (
         <div className={viewMode==='matrix'?'ft-hub-matrix':'ft-hub-timeline'}>
-          {(viewMode==='matrix'?['Baixa','Normal','Alta','Urgente','Sem prioridade ativa']:['SLA']).map(group=><section key={group}><h3>{group}</h3>{filteredTasks.filter(t=>viewMode==='timeline'||(isOpenPriorityProcess(t,stages)?String(resolveProcessPriority(t,stages,now).level).toLowerCase()===group.toLowerCase():group==='Sem prioridade ativa')).map(task=>{const sla=calculateProcessSLA(task,stages,now);return <div key={task.id} className="ft-hub-result"><button type="button" onClick={()=>onOpenTask(task)}>{task.taskName||task.processNumber}</button>{getPriorityBadge(task)}{viewMode==='timeline'&&<span>{isTaskSlaExempt(task,stages)?'Sem SLA':formatShortTimer(sla.remainingMs)}</span>}<button type="button" title="Prévia" onClick={()=>setHubPeek(task.id)}><Eye className="h-4 w-4"/></button>{canSelect&&<input type="checkbox" aria-label={'Selecionar processo '+task.processNumber} checked={selectedIds.includes(task.id)} onChange={()=>toggleSelected(task.id)}/>}</div>})}</section>)}
+          {(viewMode==='matrix'?['Baixa','Normal','Alta','Urgente','Sem prioridade ativa']:['SLA']).map(group=><section key={group}><h3>{group}</h3>{filteredTasks.filter(t=>viewMode==='timeline'||(isOpenPriorityProcess(t,stages)?String(resolveProcessPriority(t,stages,now).level).toLowerCase()===group.toLowerCase():group==='Sem prioridade ativa')).map(task=>{const sla=calculateProcessSLA(task,stages,now);return <div key={task.id} className="ft-hub-result"><button type="button" onClick={()=>onOpenTask(task)}>{task.taskName||task.processNumber}</button>{getPriorityBadge(task)}{viewMode==='timeline'&&<span>{isTaskSlaExempt(task,stages)?'Sem SLA':formatShortTimer(sla.remainingMs).text}</span>}<button type="button" title="Prévia" onClick={()=>setHubPeek(task.id)}><Eye className="h-4 w-4"/></button>{canSelect&&<input type="checkbox" aria-label={'Selecionar processo '+task.processNumber} checked={selectedIds.includes(task.id)} onChange={()=>toggleSelected(task.id)}/>}</div>})}</section>)}
         </div>
       ) : viewMode === 'table' ? (
         <div className="bg-white rounded-xl border border-slate-200 shadow-xs overflow-hidden">
