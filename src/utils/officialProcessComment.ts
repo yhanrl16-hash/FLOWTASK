@@ -36,7 +36,7 @@ const property=(task:ProcessTask)=>{
 /** Cabeçalho cadastral separado do corpo editável. Mantém o identificador
  * tributário curto dentro do bloco de IPTU, que não é o título da tarefa. */
 export function officialCommentIdentity(task:ProcessTask):string{
- return property(task)||taskNameWithSale(task);
+ return task.category==='Distrato Bilateral'?taskNameWithSale(task):property(task)||taskNameWithSale(task);
 }
 const legacyJudicialIdentity=(task:ProcessTask)=>{
  const quadra=cleanPart(task.quadra,'QUADRA|QD\\.?');
@@ -64,7 +64,8 @@ export function officialCommentBody(task:ProcessTask,text:string):string{
  const candidates=[property(task),legacyJudicialIdentity(task),taskNameWithSale(task)].filter(Boolean);
  // Não remover nomes genéricos de tarefas ou linhas de prosa sem identificação.
  const known=new Set(candidates.filter(line=>/^(?:ID(?: DO CLIENTE)?\s*:)/i.test(line)).map(identityKey));
- return withoutPendingReviewBlock(text).split(/\r?\n/).filter(line=>!known.has(identityKey(line))).join('\n').trim();
+ const body=withoutPendingReviewBlock(text).split(/\r?\n/).filter(line=>!known.has(identityKey(line))).join('\n').trim();
+ return task.category==='Distrato Bilateral'&&body?body+'\n\n'+taskNameWithSale(task):body;
 }
 
 const propertyShort=(task:ProcessTask)=>{
@@ -353,13 +354,17 @@ export function generateOfficialJudicialComment(task:ProcessTask):string {
 export function generateOfficialBilateralComment(task:ProcessTask):string {
  const refund=refundable(task),lines=['AUTORIZADO CANCELAMENTO DESTE CONTRATO.'];
  const structure=construction(task);
- if(structure)lines.push(structure);
+ if(structure)lines.push(structure.normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/\.$/,''));
  if(amount(refund)){
   lines.push(refund<=0?'NAO HA VALORES PARA SEREM RESTITUIDOS.':
    `CLIENTE TEM ${money(refund)} A SER RESTITUIDO.`);
  }
- for(const line of [iptuPayment(task),addReason(task)])if(line)lines.push(line);
- return lines.join('\n');
+ const tax=iptuPayment(task);
+ if(tax)lines.push(tax);
+ const cancellationReason=reason(task);
+ if(cancellationReason)lines.push(`MOTIVO DO CANCELAMENTO RELATADO PELO CLIENTE: ${cancellationReason.normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/\.+$/,'')}`);
+ lines.push(taskNameWithSale(task));
+ return lines.filter(Boolean).join('\n\n');
 }
 /** Acrescenta a data conhecida; omite somente o aviso de dado ausente, sem reescrever fatos salvos. */
 export function withAdministrativeDefaultingDate(task:ProcessTask, text:string):string {
