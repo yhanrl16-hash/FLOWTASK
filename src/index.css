@@ -4007,3 +4007,36 @@ tr.ft-revenue-responsibility-row > th[scope="row"] {
 @media(prefers-reduced-motion:reduce){.flowtask-app .ft-correction-alert{animation:none!important;outline-color:#ef4444!important;}}
 
 .flowtask-app .ft-dock-item[data-dock-id="correction"]{--ft-dock-tab-color:#fb923c;}
+
+/* Central de Comentários — three-pane workspace, scoped to the generator. */
+.flowtask-app .ft-comment-center{width:100%;max-width:none;min-width:0;}
+.flowtask-app .ft-comment-workspace{display:grid;grid-template-columns:minmax(165px,20%) minmax(230px,var(--ft-comment-source-width,25%)) minmax(0,1fr);gap:8px;align-items:start;}
+.flowtask-app .ft-comment-workspace[data-special=true]{grid-template-columns:minmax(165px,20%) minmax(0,1fr);}
+.flowtask-app .ft-comment-workspace > :is(.ft-comment-library,.ft-comment-source,.ft-comment-editor,.ft-comment-special){min-width:0;max-width:100%;background:color-mix(in srgb,var(--ft-surface,#18253a) 83%,transparent);border-color:var(--ft-border-color,#64748b);}
+.flowtask-app .ft-comment-workspace > :is(.ft-comment-library,.ft-comment-source,.ft-comment-editor){max-height:max(360px,calc(100dvh - 235px));overflow:auto;overscroll-behavior:contain;scrollbar-width:thin;}
+.flowtask-app .ft-comment-library{display:flex;flex-direction:column;gap:6px;}
+.flowtask-app .ft-comment-model-group h3{font-size:10px;font-weight:800;text-transform:uppercase;color:#93c5fd;padding:5px 3px 3px;border-bottom:1px solid #64748b66;}
+.flowtask-app .ft-comment-model-row{display:grid;grid-template-columns:minmax(0,1fr) 23px;align-items:center;gap:2px;margin-top:3px;}
+.flowtask-app .ft-comment-model-row button{font-size:11px;line-height:1.25;padding:5px 4px;border-radius:5px;text-align:left;overflow-wrap:anywhere;}
+.flowtask-app .ft-comment-model-row button:first-child[aria-pressed=true]{background:#3730a3;color:white;box-shadow:inset 2px 0 #818cf8;}
+.flowtask-app .ft-comment-model-row button:last-child{text-align:center;color:#eab308;font-size:15px;}
+.flowtask-app .ft-comment-source section[aria-label="Valores vinculados à origem financeira do processo"]{padding:6px;gap:5px;}
+.flowtask-app .ft-comment-source section[aria-label="Valores vinculados à origem financeira do processo"] > .grid,
+.flowtask-app .ft-comment-source section[aria-label="Valores vinculados à origem financeira do processo"] details > .grid,
+.flowtask-app .ft-comment-source section[role=alert] > .grid{grid-template-columns:minmax(0,1fr);gap:5px;}
+.flowtask-app .ft-comment-source section[aria-label="Valores vinculados à origem financeira do processo"] > .grid > div{padding:6px;}
+.flowtask-app .ft-comment-source section[aria-label="Valores vinculados à origem financeira do processo"] input{min-width:0;}
+.flowtask-app .ft-comment-toolbar,.flowtask-app .ft-comment-actions{position:sticky;z-index:2;background:var(--ft-surface,#1b293d);padding:6px;border:1px solid #64748b66;border-radius:6px;display:flex;gap:5px;align-items:center;flex-wrap:wrap;}
+.flowtask-app .ft-comment-toolbar{top:0;}
+.flowtask-app .ft-comment-actions{bottom:0;}
+.flowtask-app .ft-comment-toolbar button{font-size:10px;padding:5px;border:1px solid #64748b;border-radius:4px;}
+.flowtask-app .ft-comment-toolbar button[aria-pressed=true]{background:#3730a3;color:white;}
+.flowtask-app .ft-comment-editor :is(pre,textarea){min-width:0;max-width:100%;overflow-wrap:anywhere;white-space:pre-wrap;font-size:12px;line-height:1.5;}
+.flowtask-app .ft-comment-single{display:flex;flex-direction:column;gap:8px;}
+.flowtask-app .ft-comment-compare{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px;}
+.flowtask-app .ft-comment-compare > div{border:1px solid #64748b;border-radius:5px;padding:6px;min-width:0;}
+.flowtask-app .ft-comment-multi{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:6px;align-items:start;}
+.flowtask-app .ft-comment-multi .ft-comment-compare{grid-column:1/-1;}
+.flowtask-app .ft-comment-multi section[aria-label="Históricos contábeis do distrato"] > .grid{grid-template-columns:minmax(0,1fr);gap:6px;}
+@media(min-width:1650px){.flowtask-app .ft-comment-multi{grid-template-columns:minmax(0,1fr) minmax(0,2fr);}.flowtask-app .ft-comment-multi section[aria-label="Históricos contábeis do distrato"] > .grid{grid-template-columns:repeat(2,minmax(0,1fr));}}
+@media(max-width:950px){.flowtask-app .ft-comment-center{overflow-x:auto;}.flowtask-app .ft-comment-workspace{min-width:900px;}.flowtask-app .ft-comment-workspace[data-special=true]{min-width:750px;}}
