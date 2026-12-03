@@ -7,7 +7,7 @@ const views:Partial<Record<NavView,NavigationHeading>>={
  dashboard:{section:'Início',title:'Dashboard',description:'Visão geral dos processos e das atividades.'},
  all_tasks:{section:'Processos',title:'Todos os processos',description:'Cadastro e acompanhamento dos processos registrados.'},
  my_tasks:{section:'Processos',title:'Minhas Tarefas',description:'Processos pendentes atribuídos a você.'},
- correction:{section:'Processos',title:'Processos em correção',description:'Regularização, reconferência e histórico de devoluções.'},
+ correction:{section:'Processos em Correção',title:'Processos em correção',description:'Regularização, reconferência e histórico de devoluções.'},
  overdue:{section:'Processos',title:'Processos Vencidos',description:'Acompanhamento dos prazos e das etapas com SLA vencido.'},
  conference:{section:'Processos em conferência',title:'Processos em conferência',description:'Acompanhe os processos na etapa de conferência.'},
  approvals:{section:'Aprovação',title:'Aprovação',description:'Acompanhe os processos pendentes de envio, enviados e aprovados.'},
