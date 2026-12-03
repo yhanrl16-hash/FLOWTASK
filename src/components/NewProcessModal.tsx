@@ -483,7 +483,7 @@ export const NewProcessModal: React.FC<NewProcessModalProps> = ({
             </div>)}
           </section>}
           <ConfiguredDataLists/>
-          <details className="ft-express-extra rounded-lg border p-2"><summary className="cursor-pointer font-semibold text-xs">Campos personalizados</summary><ConfiguredProcessFields category={category} values={customValues} onChange={setCustomValues}/></details>
+
           {formError && (
             <div role="alert" className="p-3.5 bg-rose-50 border border-rose-200 rounded-xl flex items-center gap-2.5 text-xs text-rose-800 font-semibold">
               <AlertTriangle className="w-4 h-4 text-rose-600 shrink-0" />
@@ -742,7 +742,11 @@ export const NewProcessModal: React.FC<NewProcessModalProps> = ({
 
             </div>
 
-            <div>
+
+          </div>
+
+
+<div className="ft-express-extras grid gap-2 sm:grid-cols-2">          <details className="ft-express-extra rounded-lg border p-2"><summary className="cursor-pointer font-semibold text-xs">Campos personalizados</summary><ConfiguredProcessFields category={category} values={customValues} onChange={setCustomValues}/></details><details className="ft-express-extra rounded-lg border p-2"><summary className="cursor-pointer text-xs font-bold">Datas e prazos</summary><div className="grid gap-2 sm:grid-cols-2"><label className="text-xs">Data da venda<input type="date" value={saleDate} onChange={e=>setSaleDate(e.target.value)} className="block w-full rounded border p-2"/></label><label className="text-xs">Data de abertura<input type="datetime-local" value={openedAt} onChange={e=>setOpenedAt(e.target.value)} className="block w-full rounded border p-2"/></label><label className="text-xs">Prazo final<input type="datetime-local" value={expectedEndAt} onChange={e=>setExpectedEndAt(e.target.value)} className="block w-full rounded border p-2"/></label></div></details><details className="ft-express-extra rounded-lg border p-2"><summary className="cursor-pointer text-xs font-bold">Descrição e observações</summary>
               <label className="block text-[11px] font-bold text-slate-700 mb-1">
                 Descrição Detalhada do Processo
               </label>
@@ -753,11 +757,7 @@ export const NewProcessModal: React.FC<NewProcessModalProps> = ({
                 placeholder="Descreva o contexto do processo, loteamento, motivo do distrato ou minuta..."
                 className="w-full text-xs p-2.5 bg-slate-50 border border-slate-300 rounded-lg focus:bg-white"
               />
-            </div>
-          </div>
-
-
-</div><aside className="ft-express-preview rounded-xl border p-3 space-y-3" aria-label="Prévia do processo"><h3 className="font-bold text-sm">Prévia do processo</h3><p className="text-xs font-mono">{processNumber}</p><p className="break-words font-bold text-sm" aria-live="polite">{taskName||'Identificação ainda incompleta'}</p><p className="text-xs">{category}</p><dl className="grid grid-cols-2 gap-2 text-xs"><dt>Etapa inicial</dt><dd>{stages.find(s=>s.id===currentStageId)?.name||'Não informada'}</dd><dt>Responsável</dt><dd>{categoryAssignee?.name||currentAssignee}</dd><dt>Departamento</dt><dd>{categoryAssignee?.department||department}</dd><dt>Planilha</dt><dd>{lookupConfirmed?'Confirmada':lookupLoading?'Consultando':'Não confirmada'}</dd><dt>SLA inicial</dt><dd>{registerCompleted?'Registro concluído':'48 horas úteis (conforme regra atual)'}</dd></dl><div className="border-t pt-2 space-y-1 text-xs"><strong>Conferência cadastral</strong>{[['Obra e venda',Boolean(lookupWork.trim()&&saleNumber.trim())],['Titular e ID',Boolean(clientName.trim()&&clientId.trim())],['Imóvel',Boolean(loteamento.trim()&&quadra.trim()&&lote.trim())],['CPF/CNPJ (opcional)',Boolean(clientDoc.trim())],['Empresa/SPE',Boolean(companySpe.trim())]].map(([label,ok])=><p key={String(label)} className={ok?'text-emerald-600':'text-amber-600'}>{ok?'✓':'!'} {label}</p>)}<p className={duplicateCandidates.length?'text-rose-600 font-bold':'text-xs'}>{duplicateCandidates.length?'Duplicidade confirmada — cadastro bloqueado':possibleDuplicates.length?'Possíveis duplicidades — conferir':'Nenhuma duplicidade forte encontrada nos dados atuais'}</p></div><label className="flex gap-2 items-start text-xs"><input type="checkbox" checked={registerCompleted} onChange={e=>setRegisterCompleted(e.target.checked)}/><span><strong>Registrar como concluído</strong><br/>Não cria pagamentos ou aprovações automaticamente.</span></label></aside></div>}
+            <label className="block text-xs">Observações<textarea rows={2} value={notes} onChange={e=>setNotes(e.target.value)} className="w-full rounded border p-2"/></label></details></div></div><aside className="ft-express-preview rounded-xl border p-3 space-y-3" aria-label="Prévia do processo"><h3 className="font-bold text-sm">Prévia do processo</h3><p className="text-xs font-mono">{processNumber}</p><p className="break-words font-bold text-sm" aria-live="polite">{taskName||'Identificação ainda incompleta'}</p><p className="text-xs">{category}</p><dl className="grid grid-cols-2 gap-2 text-xs"><dt>Etapa inicial</dt><dd>{stages.find(s=>s.id===currentStageId)?.name||'Não informada'}</dd><dt>Responsável</dt><dd>{categoryAssignee?.name||currentAssignee}</dd><dt>Departamento</dt><dd>{categoryAssignee?.department||department}</dd><dt>Planilha</dt><dd>{lookupConfirmed?'Confirmada':lookupLoading?'Consultando':'Não confirmada'}</dd><dt>SLA inicial</dt><dd>{registerCompleted?'Registro concluído':'48 horas úteis (conforme regra atual)'}</dd></dl><div className="border-t pt-2 space-y-1 text-xs"><strong>Conferência cadastral</strong>{[['Obra e venda',Boolean(lookupWork.trim()&&saleNumber.trim())],['Titular e ID',Boolean(clientName.trim()&&clientId.trim())],['Imóvel',Boolean(loteamento.trim()&&quadra.trim()&&lote.trim())],['CPF/CNPJ (opcional)',Boolean(clientDoc.trim())],['Empresa/SPE',Boolean(companySpe.trim())]].map(([label,ok])=><p key={String(label)} className={ok?'text-emerald-600':'text-amber-600'}>{ok?'✓':'!'} {label}</p>)}<p className={duplicateCandidates.length?'text-rose-600 font-bold':'text-xs'}>{duplicateCandidates.length?'Duplicidade confirmada — cadastro bloqueado':possibleDuplicates.length?'Possíveis duplicidades — conferir':'Nenhuma duplicidade forte encontrada nos dados atuais'}</p></div><label className="flex gap-2 items-start text-xs"><input type="checkbox" checked={registerCompleted} onChange={e=>setRegisterCompleted(e.target.checked)}/><span><strong>Registrar como concluído</strong><br/>Não cria pagamentos ou aprovações automaticamente.</span></label></aside></div>}
           </div>
           {/* Footer Buttons */}
           <div className="ft-express-footer flex shrink-0 flex-wrap items-center justify-end gap-2 p-3 border-t border-slate-200">
