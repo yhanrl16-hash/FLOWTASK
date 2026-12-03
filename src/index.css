@@ -3780,3 +3780,65 @@ tr.ft-revenue-responsibility-row > th[scope="row"] {
 .flowtask-app .ft-hub-financial-summary .ft-hub-refund-label,.flowtask-app .ft-hub-financial-summary .ft-hub-refund-value {border-top:1px solid var(--ft-border-color,#64748b);padding-top:8px;font-weight:700;}
 .flowtask-app .ft-hub-refund-value {color:#34d399;}
 @media(max-width:850px){.flowtask-app .ft-hub-workspace{height:auto;display:flex;flex-direction:column;}.flowtask-app .ft-hub-side:not(.ft-hub-side-closed){flex:auto;width:100%;height:auto;max-height:none;overflow:visible;}.flowtask-app .ft-hub-results{flex:auto;width:100%;height:var(--ft-hub-height,60vh);}.flowtask-app .ft-hub-peek{flex:auto;width:100%;max-width:none;height:auto;max-height:50vh;}}
+
+/* Operational Dock: solid surfaces retain the existing theme and individual outlines. */
+.flowtask-app[data-nav-sidebar="dock"] .ft-operational-dock-slot > .ft-operational-dock {
+  background:color-mix(in srgb,var(--ft-surface,#1b293d) 95%,transparent)!important;
+  backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px);
+}
+.flowtask-app .ft-operational-dock .ft-dock-item[data-dock-id] {
+  background:color-mix(in srgb,var(--ft-surface,#1b293d) 94%,transparent)!important;
+}
+.flowtask-app .ft-operational-dock .ft-dock-item[data-dock-id][aria-current="page"] {
+  background:color-mix(in srgb,var(--ft-surface,#1b293d) 70%,var(--ft-dock-tab-color,#86efac))!important;
+}
+.flowtask-app .ft-operational-dock .ft-dock-item[data-dock-id]:not([aria-current="page"]):is(:hover,:focus-visible) {
+  background:color-mix(in srgb,var(--ft-surface,#1b293d) 82%,var(--ft-dock-tab-color,#86efac))!important;
+}
+.flowtask-app .ft-operational-dock-slot[data-auto-hide="true"]:not(:hover):not(:focus-within) .ft-dock-item:not([aria-current="page"]):not(:has(.ft-dock-count)){opacity:.9;}
+/* Equal outer height and border weight; the priority graph retains all three rows. */
+.flowtask-app .ft-process-sla-inline {--ft-sla-control-height:46px;}
+.flowtask-app .ft-process-sla-inline .ft-process-sla-summary,
+.flowtask-app .ft-process-sla-inline .ft-process-sla-compact,
+.flowtask-app .ft-process-sla-inline .ft-fusion-stage-cluster {align-items:center;}
+.flowtask-app .ft-process-sla-inline .ft-fusion-stage-action,
+.flowtask-app .ft-process-sla-inline .ft-fusion-stage-status,
+.flowtask-app .ft-process-sla-inline .ft-sla-priority > div > span,
+.flowtask-app .ft-process-sla-inline .ft-sla-priority-progress {
+  box-sizing:border-box;height:var(--ft-sla-control-height);min-height:var(--ft-sla-control-height);
+  border-width:1px;border-style:solid;border-radius:7px;
+}
+.flowtask-app .ft-process-sla-inline .ft-fusion-stage-action,
+.flowtask-app .ft-process-sla-inline .ft-fusion-stage-status,
+.flowtask-app .ft-process-sla-inline .ft-sla-priority > div > span {display:inline-flex;align-items:center;justify-content:center;padding:4px 9px;}
+.flowtask-app .ft-process-sla-inline .ft-sla-priority-progress {
+  justify-content:space-between;padding:2px 6px;border-color:var(--ft-border-color,#64748b);gap:1px;
+}
+.flowtask-app .ft-process-sla-inline .ft-sla-priority-progress > span:first-child {flex-wrap:nowrap;white-space:nowrap;line-height:11px;min-width:0;}
+.flowtask-app .ft-process-sla-inline .ft-sla-priority-progress > span:first-child > span:last-child {overflow:hidden;text-overflow:ellipsis;min-width:0;}
+.flowtask-app .ft-process-sla-inline .ft-sla-priority-progress > span[role="img"] {height:12px;min-height:12px;flex-shrink:0;}
+.flowtask-app .ft-process-sla-inline .ft-sla-priority-progress > span:last-child {line-height:10px;}
+.flowtask-app .ft-process-sla-inline .ft-sla-timing {box-sizing:border-box;min-height:var(--ft-sla-control-height);display:flex;flex-direction:column;justify-content:center;}
+
+/* Keep the ambient globe mounted and visible across the authenticated shell and process tabs.
+   It stays behind controls and never intercepts interaction. */
+.flowtask-app main.ft-unified-main .ft-app-hologram-background,
+.flowtask-app .flowtask-process > .ft-process-ambient-globe {
+  display:flex!important;visibility:visible!important;position:fixed!important;
+  inset:0!important;align-items:center;justify-content:center;pointer-events:none!important;
+  z-index:0;overflow:hidden;
+}
+.flowtask-app main.ft-unified-main .ft-app-hologram-background > div,
+.flowtask-app .flowtask-process > .ft-process-ambient-globe > div {
+  opacity:max(.55,var(--ft-globe-opacity,.55))!important;
+  transform:none!important;
+  filter:brightness(var(--ft-globe-brightness,1.22)) contrast(var(--ft-globe-contrast,1.16)) saturate(var(--ft-globe-saturation,1.28));
+}
+.flowtask-app main.ft-unified-main .ft-app-foreground,
+.flowtask-app .flowtask-process > .ft-process-layout {position:relative;z-index:1;}
+.flowtask-app main.ft-unified-main .ft-app-foreground :is(.bg-white,.bg-slate-50,.bg-slate-100,.bg-slate-200,.bg-gray-50,.bg-gray-100):not(input):not(select):not(textarea):not(button):not([role="alert"]):not([role="status"]):not([role="dialog"]) {
+  background-color:color-mix(in srgb,var(--ft-surface,#1b293d) 86%,transparent)!important;
+}
+@media(prefers-reduced-motion:reduce){
+  .flowtask-app :is(.ft-app-hologram-background,.ft-process-ambient-globe) :is(.anim-spin-slow,.anim-spin-reverse-slow){animation:none!important;}
+}
