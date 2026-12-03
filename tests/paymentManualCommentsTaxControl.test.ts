@@ -70,12 +70,12 @@ assert.match(ui,/id==='arquivo'\?base:/,
 assert.match(ui,/Renomeação para Controle de Tributos/);
 assert.match(ui,/onClick=\{\(\)=>void copy\('Renomeação para Controle de Tributos',taxControlName\)\}/);
 assert.match(ui,/model:'Renomeação para Controle de Tributos',content:taxControlName/);
-const renameGrid=ui.slice(ui.indexOf('<div className="grid gap-4 lg:grid-cols-2 items-start">'));
+const renameGrid=ui.slice(ui.indexOf('data-payment-renaming-results="true"'));
 assert.ok(renameGrid.includes('data-preview-kind="boleto"')&&renameGrid.includes('data-preview-kind="tributos"'),
- 'Renomeações continuam em duas colunas');
+ 'Renomeações ficam na mesma lista compacta');
 assert.ok(!renameGrid.includes('Informações manuais / OBS (opcional)'),
  'Campos de nome não podem apresentar rótulo de OBS duplicada');
-assert.match(renameGrid,/Complemento opcional do nome do boleto/);
+assert.match(renameGrid,/Complemento do nome do boleto/);
 assert.match(renameGrid,/Complemento opcional do nome de Controle de Tributos/);
 assert.match(ui,/useSessionDraftState\(userId/);
 console.log('Pagamento: OBS única por processo, inserida depois do período em todos os comentários, sem modificar nomes de arquivos.');

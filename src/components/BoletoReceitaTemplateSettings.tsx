@@ -42,7 +42,7 @@ export function BoletoReceitaTemplateSettings({isAdmin,onClose}:{
   }catch(error){setNotice(error instanceof Error?error.message:'Não foi possível restaurar o modelo.');}
  };
  return <section aria-label="Configurações da renomeação de boleto"
-  className="space-y-4 rounded-xl border border-slate-500 bg-slate-900/95 p-4 text-white">
+  className="space-y-2 rounded-xl border border-slate-500 bg-slate-900/95 p-3 text-white">
   <header className="flex flex-wrap items-start justify-between gap-2">
    <div>
     <h2 className="text-base font-bold text-white">Configurações — Renomeação de Boleto Receita</h2>
@@ -58,11 +58,11 @@ export function BoletoReceitaTemplateSettings({isAdmin,onClose}:{
   </header>
   <label className="block space-y-1 text-xs font-bold text-white">Padrão do nome do boleto
    <textarea aria-label="Padrão editável do nome do boleto" disabled={!isAdmin}
-    value={draft.template} maxLength={500} rows={3}
+    value={draft.template} maxLength={500} rows={2}
     onChange={event=>{setDraft(current=>({...current,template:event.target.value}));setNotice('');}}
-    className="w-full resize-y rounded-lg border border-slate-500 bg-slate-800 p-3 font-mono text-sm text-white disabled:opacity-60"/>
+    className="w-full resize-y rounded-lg border border-slate-500 bg-slate-800 p-2 font-mono text-sm text-white disabled:opacity-60"/>
   </label>
-  <div className="flex flex-wrap gap-2" aria-label="Variáveis disponíveis para o padrão">
+  <div className="flex flex-wrap gap-1" aria-label="Variáveis disponíveis para o padrão">
    {BOLETO_RECEITA_TOKENS.map(token=><code key={token}
      className="rounded-full border border-blue-400/50 bg-slate-800 px-2.5 py-1 text-xs font-semibold text-blue-200">
      [{token}]
@@ -74,9 +74,9 @@ export function BoletoReceitaTemplateSettings({isAdmin,onClose}:{
   </p>
   <label className="block space-y-1 text-xs font-bold text-white">Tipos de receita disponíveis (um por linha)
    <textarea aria-label="Editar tipos de receita do boleto" disabled={!isAdmin}
-    value={typesText} maxLength={4000} rows={6}
+    value={typesText} maxLength={4000} rows={3}
     onChange={event=>{setTypesText(event.target.value);setNotice('');}}
-    className="w-full resize-y rounded-lg border border-slate-500 bg-slate-800 p-3 text-sm text-white disabled:opacity-60"/>
+    className="w-full resize-y rounded-lg border border-slate-500 bg-slate-800 p-2 text-sm text-white disabled:opacity-60"/>
   </label>
   <p className="text-xs text-slate-300">
    Adicione ou remova opções como IPTU, LIXO, CIP e outras receitas. O gerador também continuará aceitando texto manual
@@ -84,11 +84,11 @@ export function BoletoReceitaTemplateSettings({isAdmin,onClose}:{
   </p>
   <div className="flex flex-wrap items-center gap-2">
    <button type="button" disabled={!isAdmin} onClick={save}
-    className="rounded-lg bg-indigo-600 px-4 py-2 text-sm font-bold text-white hover:bg-indigo-500 disabled:opacity-40">
+    className="rounded-lg bg-indigo-600 px-3 py-1.5 text-xs font-bold text-white hover:bg-indigo-500 disabled:opacity-40">
     Salvar configurações do boleto
    </button>
    <button type="button" disabled={!isAdmin} onClick={restore}
-    className="rounded-lg border border-slate-400 px-4 py-2 text-sm font-semibold text-white hover:bg-slate-700 disabled:opacity-40">
+    className="rounded-lg border border-slate-400 px-3 py-1.5 text-xs font-semibold text-white hover:bg-slate-700 disabled:opacity-40">
     Restaurar modelo original
    </button>
   </div>

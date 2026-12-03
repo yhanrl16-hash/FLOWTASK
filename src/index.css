@@ -1895,6 +1895,28 @@ body { margin: 0; }
   --ft-payment-button-hover:#86198f;
   --ft-payment-ink:#fce8ff;
 }
+.flowtask-app .ft-payment-comment-card[data-preview-kind="tributos"] {
+  --ft-payment-card:#263b48;
+  --ft-payment-preview:#142632;
+  --ft-payment-border:#94a3b8;
+  --ft-payment-button:#475569;
+  --ft-payment-button-hover:#334155;
+  --ft-payment-ink:#f1f5f9;
+}
+.flowtask-app section.ft-payment-comment-card[data-preview-kind] button.ft-payment-result-toggle {
+  background:transparent !important;
+  border:0 !important;
+  color:var(--ft-payment-ink) !important;
+  -webkit-text-fill-color:var(--ft-payment-ink) !important;
+  box-shadow:none !important;
+}
+.flowtask-app section.ft-payment-comment-card[data-preview-kind] button.ft-payment-result-toggle:focus-visible {
+  outline:2px solid var(--ft-payment-border);
+  outline-offset:2px;
+}
+.flowtask-app section.ft-payment-comment-card[data-preview-kind] [hidden] {
+  display:none !important;
+}
 .flowtask-app section.ft-payment-comment-card[data-preview-kind] {
   background:var(--ft-payment-card) !important;
   background-color:var(--ft-payment-card) !important;
