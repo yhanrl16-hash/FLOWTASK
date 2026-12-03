@@ -286,8 +286,6 @@ export const ProcessDetailModal: React.FC<ProcessDetailModalProps> = ({
 
   const [fusionPopup,setFusionPopup]=useState<'info'|'actions'|'identity'|null>(null);
   const fusionRef=React.useRef<HTMLDivElement>(null);
-  const slaDetailsRef=React.useRef<HTMLDetailsElement>(null);
-  React.useEffect(()=>{const close=(event:PointerEvent)=>{const details=slaDetailsRef.current;if(details?.open&&event.target instanceof Node&&!details.contains(event.target))details.open=false;};const escape=(event:KeyboardEvent)=>{if(event.key==='Escape'&&slaDetailsRef.current)slaDetailsRef.current.open=false;};document.addEventListener('pointerdown',close);document.addEventListener('keydown',escape);return()=>{document.removeEventListener('pointerdown',close);document.removeEventListener('keydown',escape);};},[]);
   const [fusionImmersive,setFusionImmersive]=useSessionDraftState(currentUser.id,draftScope,'fusionImmersive',false);
   const [fusionScrolled,setFusionScrolled]=useState(false);
   React.useEffect(()=>{
@@ -1196,69 +1194,9 @@ export const ProcessDetailModal: React.FC<ProcessDetailModalProps> = ({
             de 48 horas está visível em toda a consulta do processo. */}
         <section className="ft-process-global-sla min-w-0"
           aria-label="Controle de SLA disponível em todas as abas do processo">
-          <details ref={slaDetailsRef} className="ft-stage-sla-panel ft-process-sla-details rounded-xl border" onToggle={event=>{if(event.currentTarget.open)setFusionPopup(null);}}><summary className="ft-process-sla-summary" aria-label="Controle de SLA, expandir detalhes e ações"><div className="ft-process-priority-inline"><ProcessPriorityProgress result={priorityResult} now={now}/></div><div className="ft-process-sla-compact"><div className="ft-fusion-stage-cluster"><button type="button" className="ft-fusion-stage-action" onClick={event=>{event.preventDefault();event.stopPropagation();onOpenStageChange(task);}} title="Mudar ou avançar a etapa"><ChevronRight className="h-4 w-4"/>Avançar etapa</button><span title="Etapa atual" className={`ft-fusion-stage-status ${currentStage?.badgeBg || 'bg-slate-200 text-slate-800'}`}>{currentStage?.name || 'Indefinida'}</span></div>
-            <div className="ft-sla-metric ft-sla-timing">
-              <div className="flex items-center gap-1 text-[11px] font-bold uppercase tracking-wider text-slate-500">
-                <Clock className="h-3.5 w-3.5 shrink-0 text-indigo-600" />
-                {!isSlaActive ? 'TEMPO NESTA ETAPA' : 'TEMPO RESTANTE'}
-              </div>
-              <div className="mt-1 flex flex-wrap items-center gap-1.5">
-                <span aria-label="STATUS DO SLA" className={`inline-flex rounded border px-2 py-0.5 text-[11px] font-bold ${sla.badgeClass}`}>
-                  {sla.statusLabel}
-                </span>
-                {!isSlaActive ? (
-                  <span className="font-mono text-xs font-semibold tabular-nums text-slate-800">
-                    {formatDuration(Math.max(0,now.getTime()-new Date(task.currentStageStartedAt).getTime()))}
-                  </span>
-                ) : !task.slaPause?.pausedAt && (
-                  <span className={`inline-flex whitespace-nowrap rounded-md px-2 py-0.5 font-mono text-xs font-bold tabular-nums ${
-                    sla.isOverdue ? 'bg-rose-600 text-white' :
-                    sla.remainingMs < 4 * 3600 * 1000 ? 'bg-orange-500 text-white' :
-                    sla.remainingMs < 12 * 3600 * 1000 ? 'border border-amber-300 bg-amber-100 text-amber-900' :
-                    'border border-indigo-200 bg-indigo-100 text-indigo-900'
-                  }`} title={sla.isOverdue?'Tempo de atraso':'Tempo restante'}>
-                    {sla.formattedRemaining.replace(/^Atrasado: -/,'-')}
-                  </span>
-                )}
-              </div>
-            </div>
-</div><ChevronDown className="h-4 w-4 shrink-0" aria-hidden="true"/></summary><div className="ft-process-sla-popover">
-        <div className="ft-stage-sla-content p-3 shrink-0"><div className="ft-sla-header flex flex-wrap items-center gap-2 pb-2"><span className="text-xs font-bold">CONTROLE DE SLA (48 HORAS POR ETAPA)</span></div>
-          <div className="ft-stage-sla-metrics flex flex-wrap items-start gap-x-3 gap-y-2">            <div className="ft-sla-metric">
-              <div className="text-[11px] font-bold text-slate-500 uppercase tracking-wider">
-                {!isSlaActive ? 'PRAZO DO SLA' : 'PRAZO FINAL'}
-              </div>
-              <div className="mt-1 text-xs font-mono font-semibold text-slate-800" title={postApprovalStage ? 'Não aplicável após aprovação' : missingForwardingDate ? 'Aguardando data de encaminhamento' : !isSlaActive ? 'Não aplicável nesta etapa' : task.slaPause?.pausedAt ? 'Ajustado ao retomar' : formatDateTime(processSlaDeadline(task,stages))}>
-                {postApprovalStage ? 'Não aplicável após aprovação' : missingForwardingDate ? 'Aguardando data de encaminhamento' : !isSlaActive ? 'Não aplicável nesta etapa' : task.slaPause?.pausedAt ? 'Ajustado ao retomar' : formatDateTime(processSlaDeadline(task,stages))}
-              </div>
-            </div>
-
-            
-            <div className="ft-sla-metric">
-              <div className="text-[11px] font-bold text-slate-500 uppercase tracking-wider">
-                RESPONSÁVEL
-              </div>
-              <div className="mt-1 text-xs font-bold text-slate-900 flex items-center gap-1.5">
-                <User className="w-3.5 h-3.5 text-indigo-600" />
-                <span className="break-words min-w-0">{task.currentAssignee}</span>
-              </div>
-              <div className="text-[10px] text-slate-500 break-words">{task.department}</div>
-            </div>
-
-            <div className="ft-sla-metric">
-              <div className="text-[11px] font-bold text-slate-500 uppercase tracking-wider">
-                INÍCIO DA ETAPA
-              </div>
-              <div className="mt-1 text-xs font-mono font-semibold text-slate-800">
-                {formatDateTime(task.currentStageStartedAt)}
-              </div>
-            </div>
-
-            <div className="ft-sla-metric ft-sla-priority" data-testid="process-sla-priority">
-              <label htmlFor={`process-sla-priority-${task.id}`} className="block text-[11px] font-bold uppercase tracking-wider text-slate-500">
-                PRIORIDADE
-              </label>
-              <div className="relative mt-1 inline-flex max-w-full items-center rounded-md focus-within:ring-2 focus-within:ring-indigo-400 focus-within:ring-offset-1">
+          <div className="ft-stage-sla-panel ft-process-sla-inline rounded-xl border"><div className="ft-process-sla-summary"><div className="ft-process-priority-inline"><ProcessPriorityProgress result={priorityResult} now={now}/></div><div className="ft-process-sla-compact"><div className="ft-fusion-stage-cluster"><button type="button" className="ft-fusion-stage-action" onClick={event=>{event.preventDefault();event.stopPropagation();onOpenStageChange(task);}} title="Mudar ou avançar a etapa"><ChevronRight className="h-4 w-4"/>Avançar etapa</button><span title="Etapa atual" className={`ft-fusion-stage-status ${currentStage?.badgeBg || 'bg-slate-200 text-slate-800'}`}>{currentStage?.name || 'Indefinida'}</span><div className="ft-sla-metric ft-sla-priority" data-testid="process-sla-priority">
+              
+              <div className="relative inline-flex max-w-full items-center rounded-md focus-within:ring-2 focus-within:ring-indigo-400 focus-within:ring-offset-1">
                 <span aria-hidden="true" className={`inline-flex items-center justify-center gap-1.5 rounded-md border px-2.5 py-1 text-xs font-bold uppercase ${priorityBadge.classes} ${!canEditAdmin?'opacity-60':''}`}>
                   {priorityBadge.label}
                   {canEditAdmin && <ChevronDown className="h-3.5 w-3.5 shrink-0" />}
@@ -1279,13 +1217,28 @@ export const ProcessDetailModal: React.FC<ProcessDetailModalProps> = ({
                   <option value="baixa">Baixa</option>
                 </select>
               </div>
-            </div>
-          </div>
-
-
-        </div>
-
-        </div></details>
+            </div></div>
+            {isSlaActive&&!task.slaPause?.pausedAt&&(<div className="ft-sla-metric ft-sla-timing">
+              <div className="flex items-center gap-1 text-[11px] font-bold uppercase tracking-wider text-slate-500">
+                <Clock className="h-3.5 w-3.5 shrink-0 text-indigo-600" />
+                TEMPO RESTANTE
+              </div>
+              <div className="mt-1 flex flex-wrap items-center gap-1.5">
+                
+                {!task.slaPause?.pausedAt && (
+                  <span className={`inline-flex whitespace-nowrap rounded-md px-2 py-0.5 font-mono text-xs font-bold tabular-nums ${
+                    sla.isOverdue ? 'bg-rose-600 text-white' :
+                    sla.remainingMs < 4 * 3600 * 1000 ? 'bg-orange-500 text-white' :
+                    sla.remainingMs < 12 * 3600 * 1000 ? 'border border-amber-300 bg-amber-100 text-amber-900' :
+                    'border border-indigo-200 bg-indigo-100 text-indigo-900'
+                  }`} title={sla.isOverdue?'Tempo de atraso':'Tempo restante'}>
+                    {sla.formattedRemaining.replace(/^Atrasado: -/,'-')}
+                  </span>
+                )}
+              </div>
+            </div>)}
+            
+</div></div></div>
         </section>
 
           </div>
@@ -1386,8 +1339,9 @@ export const ProcessDetailModal: React.FC<ProcessDetailModalProps> = ({
             {fusionPopup==='identity'&&<ProcessIdentityEditor task={task}/>}
             {fusionPopup==='info'&&<><dl className="ft-fusion-info">
               <dt>Responsável</dt><dd>{task.currentAssignee||'Não informado'}</dd><dt>Departamento</dt><dd>{task.department||'Não informado'}</dd>
-              <dt>Prazo do processo</dt><dd>{task.expectedEndAt?formatDateTime(task.expectedEndAt):'Não informado'}</dd>
+              <dt>Prazo do processo</dt><dd>{task.expectedEndAt?formatDateTime(task.expectedEndAt):'Não informado'}</dd><dt>Status do SLA</dt><dd><span aria-label="STATUS DO SLA" className={`inline-flex rounded border px-2 py-0.5 text-[11px] font-bold ${sla.badgeClass}`}>{sla.statusLabel}</span></dd><dt>Prazo do SLA (48h por etapa)</dt><dd>{postApprovalStage ? 'Não aplicável após aprovação' : missingForwardingDate ? 'Aguardando data de encaminhamento' : !isSlaActive ? 'Não aplicável nesta etapa' : task.slaPause?.pausedAt ? 'Ajustado ao retomar' : formatDateTime(processSlaDeadline(task,stages))}</dd>
               <dt>Início da etapa</dt><dd>{task.currentStageStartedAt?formatDateTime(task.currentStageStartedAt):'Não informado'}</dd>
+              <dt>Tempo nesta etapa</dt><dd className="font-mono tabular-nums">{task.currentStageStartedAt&&Number.isFinite(new Date(task.currentStageStartedAt).getTime())?formatDuration(Math.max(0,now.getTime()-new Date(task.currentStageStartedAt).getTime())):'Não informado'}</dd>
             </dl>        <details className="ft-fusion-forecast rounded-lg border border-slate-600 p-2 text-xs">
           <summary className="cursor-pointer">
             <strong>Previsão de conclusão</strong>
