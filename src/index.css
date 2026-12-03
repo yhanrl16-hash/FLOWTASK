@@ -3420,7 +3420,11 @@ tr.ft-revenue-responsibility-row > th[scope="row"] {
 .flowtask-app .ft-dock-item[data-dock-id="audit"]{--ft-dock-tab-color:#fb7185;}
 .flowtask-app .ft-dock-item[data-dock-id="advanced_settings"]{--ft-dock-tab-color:#818cf8;}
 .flowtask-app .ft-dock-item[data-dock-id="search"]{--ft-dock-tab-color:#7dd3fc;}
-.flowtask-app .ft-dock-item[data-dock-id]{color:var(--ft-dock-tab-color);}
+/* Individual tab frames, never a frame around the complete dock.
+   The border stays visible when idle, with the tab's own accent on hover/selection. */
+.flowtask-app .ft-dock-item[data-dock-id]{color:var(--ft-dock-tab-color);border:1px solid color-mix(in srgb,var(--ft-dock-tab-color) 55%,var(--ft-border-color,#8495aa));background:color-mix(in srgb,var(--ft-surface,#1b293d) 35%,transparent);border-radius:10px;}
+.flowtask-app .ft-dock-item[data-dock-id]:is(:hover,:focus-visible,[aria-current="page"]){border-color:var(--ft-dock-tab-color);}
+
 .flowtask-app .ft-dock-item[data-dock-id] .ft-dock-icon{color:var(--ft-dock-tab-color);}
 .flowtask-app .ft-dock-item[data-dock-id][aria-current="page"]{background:color-mix(in srgb,#0f172a 70%,var(--ft-dock-tab-color));color:#f8fafc;}
 .flowtask-app .ft-dock-item[data-dock-id]:not([aria-current="page"]):is(:hover,:focus-visible){background:color-mix(in srgb,#0f172a 82%,var(--ft-dock-tab-color));color:#f8fafc;}
@@ -3453,3 +3457,34 @@ tr.ft-revenue-responsibility-row > th[scope="row"] {
 .flowtask-app .ft-account-session[hidden]{display:none!important;}
 .flowtask-app .ft-account-session{color:#f8fafc;}
 @media(max-width:600px){.flowtask-app .ft-isolated-notifications{top:8px;right:8px;}.flowtask-app[data-navigation-shell="dock-only"] .ft-page-location-header{margin-right:48px;}.flowtask-app .ft-dock-search-overlay{padding:8px 8px 90px;}}
+
+
+/* The page and its reserved Dock row share ONE continuous wallpaper canvas.
+   Previously the main element alone owned the wallpaper, exposing the solid
+   app canvas beneath it as a dark rectangular strip. Keep the separate
+   layout row (no overlay), but give neither the row nor the nav a surface. */
+.flowtask-app[data-nav-sidebar="dock"] .ft-nav-shell {
+ background-color:var(--ft-background,#0b1321);
+ background-image:linear-gradient(115deg,
+  rgb(10 12 20 / max(.80,calc(var(--ft-photo-overlay,.85) * .90))),
+  rgb(13 20 29 / max(.76,calc(var(--ft-photo-overlay,.85) * .70)))),
+  var(--ft-wallpaper,url('https://images.unsplash.com/photo-1497366754035-f200968a6e72?auto=format&fit=crop&w=2000&q=80'));
+ background-position:center,center;
+ background-size:cover,cover;
+ background-repeat:no-repeat;
+ background-attachment:fixed,fixed;
+}
+.flowtask-app[data-nav-sidebar="dock"] .ft-nav-shell > main.ft-unified-main {
+ background:transparent !important;
+}
+.flowtask-app[data-nav-sidebar="dock"] .ft-nav-shell > .ft-operational-dock-slot,
+.flowtask-app[data-nav-sidebar="dock"] .ft-operational-dock-slot > .ft-operational-dock {
+ background:transparent !important;
+ border:0 !important;
+ box-shadow:none !important;
+ backdrop-filter:none !important;
+ -webkit-backdrop-filter:none !important;
+}
+@media(max-width:767px){
+ .flowtask-app[data-nav-sidebar="dock"] .ft-nav-shell{background-attachment:scroll,scroll;}
+}

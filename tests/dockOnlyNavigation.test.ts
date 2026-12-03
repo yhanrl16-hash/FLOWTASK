@@ -37,3 +37,22 @@ assert.equal(new Set(colors).size,ids.length);
 assert.match(css,/\.ft-dock-item\[data-dock-id\] \.ft-dock-icon\{color:var\(--ft-dock-tab-color\)/);
 assert.match(css,/\.ft-operational-dock\{[^}]*max-width:calc\(100% - 2 \* \(var\(--ft-assistant-launcher-width,7rem\)/);
 console.log('Dock centralizado: sem cápsula, cores individuais, criação central e reserva do assistente.');
+
+
+// Main and Dock must share one wallpaper, instead of revealing the solid
+// root canvas at the bottom of the screen.
+const sharedCanvas=css.match(/\.flowtask-app\[data-nav-sidebar="dock"\] \.ft-nav-shell \{([^}]+)\}/)?.[1]||'';
+assert.match(sharedCanvas,/background-image:linear-gradient/);
+assert.match(sharedCanvas,/var\(--ft-wallpaper,/);
+assert.match(sharedCanvas,/background-size:cover,cover/);
+assert.match(css,/\.ft-nav-shell > main\.ft-unified-main \{\s*background:transparent !important/);
+assert.match(css,/\.ft-nav-shell > \.ft-operational-dock-slot,\s*\.flowtask-app\[data-nav-sidebar="dock"\] \.ft-operational-dock-slot > \.ft-operational-dock \{\s*background:transparent !important/);
+console.log('Cenário contínuo: fundo único atrás do conteúdo e do Dock, sem faixa opaca.');
+
+
+// The individual buttons retain their frames, but the surrounding navigation does not.
+const tabFrame=css.match(/\.ft-dock-item\[data-dock-id\]\{([^}]+)\}/)?.[1]||'';
+assert.match(tabFrame,/border:1px solid color-mix\(in srgb,var\(--ft-dock-tab-color\)/);
+assert.match(tabFrame,/border-radius:10px/);
+assert.match(css,/\.ft-dock-item\[data-dock-id\]:is\(:hover,:focus-visible,\[aria-current="page"\]\)\{border-color:var\(--ft-dock-tab-color\)/);
+console.log('Contornos individuais preservados; o Dock continua sem moldura externa.');
