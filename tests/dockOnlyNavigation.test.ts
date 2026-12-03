@@ -19,14 +19,21 @@ assert.doesNotMatch(studio,/\['topbar','Barra superior'\]/);
 assert.match(css,/\.ft-isolated-notifications\{position:fixed;right:16px;top:12px/);
 console.log('Navegação inferior: criação autorizada central, busca, sino isolado, conta, presença e ausência de barra superior.');
 
-// Full-width navigation has no enclosing card, and independent left/center/right regions.
+// Compact centered dock without enclosing card.
 const dockStrip=css.match(/\.flowtask-app \.ft-operational-dock\{([^}]+)\}/)?.[1]||'';
-assert.match(dockStrip,/width:100%/);
+assert.match(dockStrip,/display:flex/);
+assert.match(dockStrip,/width:max-content/);
 assert.match(dockStrip,/border:0;border-radius:0;background:transparent/);
 assert.match(dockStrip,/box-shadow:none/);
 assert.match(dockStrip,/overflow-x:auto/);
-assert.match(dockStrip,/grid-template-columns:minmax\(max-content,1fr\) auto minmax\(max-content,1fr\)/);
-assert.match(dock,/className="ft-dock-group ft-dock-left"[^\n]*item.id!=='advanced_settings'/);
-assert.match(dock,/className="ft-dock-group ft-dock-right"[\s\S]*item.id==='advanced_settings'[\s\S]*ft-dock-search-trigger/);
-assert.match(css,/\.ft-dock-right\{justify-content:flex-end;padding-right:calc\(var\(--ft-assistant-launcher-width,7rem\)/);
-console.log('Dock livre: largura total, criação central, pesquisa à direita e espaço do assistente.');
+assert.match(css,/\.ft-operational-dock-slot\{[^}]*justify-content:center/);
+assert.match(dock,/className="ft-dock-group ft-dock-left"[^\n]*\.slice\(0,3\)/);
+assert.match(dock,/className="ft-dock-group ft-dock-right"[\s\S]*\.slice\(3\)[\s\S]*ft-dock-search-trigger/);
+assert.match(dock,/data-dock-id=\{item.id\}/);
+const ids=['dashboard','calendar','all_tasks','approvals','audit','advanced_settings','search'];
+const colors=ids.map(id=>css.match(new RegExp('data-dock-id="'+id+'"\\]\\{--ft-dock-tab-color:(#[0-9a-f]{6});\\}'))?.[1]);
+assert.ok(colors.every(Boolean));
+assert.equal(new Set(colors).size,ids.length);
+assert.match(css,/\.ft-dock-item\[data-dock-id\] \.ft-dock-icon\{color:var\(--ft-dock-tab-color\)/);
+assert.match(css,/\.ft-operational-dock\{[^}]*max-width:calc\(100% - 2 \* \(var\(--ft-assistant-launcher-width,7rem\)/);
+console.log('Dock centralizado: sem cápsula, cores individuais, criação central e reserva do assistente.');
