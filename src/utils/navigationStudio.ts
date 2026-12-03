@@ -33,20 +33,21 @@ export function normalizeDock(value:unknown):DockPrefs{
 
 /** Primary navigation is intentionally flat. Internal route IDs stay compatible
  * with deep links, presence, search, process actions and saved session drafts. */
-export const PRIMARY_NAV_IDS=['dashboard','calendar','all_tasks','conference','approvals','payments','archive','simulation','advanced_settings'] as const;
+export const PRIMARY_NAV_IDS=['dashboard','calendar','all_tasks','conference','correction','approvals','payments','archive','simulation','advanced_settings'] as const;
 export type PrimaryNavId=typeof PRIMARY_NAV_IDS[number];
 export function primaryNavigationId(id:string):PrimaryNavId{
  if(id==='dashboard'||id==='reports')return 'dashboard';
  if(['calendar','notes','workspace','flowcharts'].includes(id))return 'calendar';
- if(['all_tasks','my_tasks','correction','overdue'].includes(id)||id.startsWith('category:'))return 'all_tasks';
+ if(['all_tasks','my_tasks','overdue'].includes(id)||id.startsWith('category:'))return 'all_tasks';
  if(['simulation','comment_generator','installment_maintenance'].includes(id))return 'simulation';
  if(id==='payments'||id==='archive')return id;
- if(id==='conference'||id==='approvals')return id;
+ if(id==='conference'||id==='correction'||id==='approvals')return id;
  if(id==='completed')return 'all_tasks';
  return 'advanced_settings';
 }
 export function primaryNavigationOrder(order:readonly string[]=[]):PrimaryNavId[]{
  if(!order.includes('calendar'))return [...PRIMARY_NAV_IDS]; // legacy groups did not contain the Workspace route
  const ids=order.filter(id=>(PRIMARY_NAV_IDS as readonly string[]).includes(id));
+ if(!ids.includes('correction')&&ids.includes('conference'))ids.splice(ids.indexOf('conference')+1,0,'correction');
  return [...new Set(['dashboard' as PrimaryNavId,...ids as PrimaryNavId[],...PRIMARY_NAV_IDS])];
 }
