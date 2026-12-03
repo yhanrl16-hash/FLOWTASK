@@ -3953,4 +3953,57 @@ tr.ft-revenue-responsibility-row > th[scope="row"] {
 .flowtask-app .ft-new-process-modal [hidden] {display:none!important;}
 @media(max-width:800px){.flowtask-app .ft-express-grid{grid-template-columns:minmax(0,1fr);}.flowtask-app .ft-express-preview{position:static;}.flowtask-app .ft-express-nav button{font-size:10px;padding:6px;}}
 
+/* Four-column cadastral matrix: never collapse or stack modules. */
+.flowtask-app .ft-new-process-modal.ft-matrix-modal{width:98vw;max-width:98vw;max-height:96dvh;min-height:0;}
+.flowtask-app .ft-matrix-scroll{flex:1 1 auto;min-height:0;overflow:auto;overscroll-behavior:contain;padding:8px;}
+.flowtask-app .ft-matrix-content{min-width:1180px;}
+.flowtask-app .ft-matrix-top{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:8px;align-items:stretch;}
+.flowtask-app .ft-matrix-top .ft-new-process-neon{padding:8px;}
+.flowtask-app .ft-matrix-top .ft-category-option{padding:6px;}
+.flowtask-app .ft-matrix-top .ft-category-option-description{font-size:10px;line-height:1.2;}
+.flowtask-app .ft-matrix-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;align-items:stretch;}
+.flowtask-app .ft-matrix-module{min-width:0;display:flex;flex-direction:column;gap:6px;}
+.flowtask-app .ft-matrix-module h3{font-size:12px;font-weight:800;padding:5px 0;border-bottom:1px solid var(--ft-border-color,#64748b);}
+.flowtask-app .ft-matrix-module:nth-child(1) h3{color:#60a5fa;}
+.flowtask-app .ft-matrix-module:nth-child(2) h3{color:#2dd4bf;}
+.flowtask-app .ft-matrix-module:nth-child(3) h3{color:#c084fc;}
+.flowtask-app .ft-matrix-module:nth-child(4) h3{color:#eab308;}
+.flowtask-app .ft-matrix-field{display:grid;grid-template-columns: minmax(80px, .85fr) minmax(0,1.4fr);align-items:center;gap:5px;font-size:11px;}
+.flowtask-app .ft-matrix-field > *{min-width:0;max-width:100%;}
+.flowtask-app .ft-matrix-module :is(input,select){width:100%;min-width:0;box-sizing:border-box;min-height:32px;font-size:11px;}
+.flowtask-app .ft-matrix-module :is(input[type=checkbox],input[type=radio]){width:auto;min-height:0;}
+.flowtask-app .ft-matrix-identity strong{flex-shrink:0;}
+.flowtask-app .ft-matrix-content > [data-neon-stage="import"]{display:grid;grid-template-columns:2fr 1fr;gap:8px;padding:8px;align-items:start;}
+.flowtask-app .ft-matrix-content > [data-neon-stage="import"] > :is(h3,p,[role=alert]){grid-column:1/-1;}
+.flowtask-app .ft-matrix-paste{display:grid;grid-template-columns:1fr 1fr;gap:5px;align-items:start;}
+.flowtask-app .ft-matrix-paste > :is(h4,p,button,[role=alert]){grid-column:1/-1;}
+.flowtask-app .ft-matrix-paste > div:first-of-type{grid-column:1;}
+.flowtask-app .ft-matrix-paste > label{grid-column:2;grid-row:3;}
+.flowtask-app .ft-matrix-paste > textarea:first-of-type{grid-column:1;grid-row:4;}
+.flowtask-app .ft-matrix-paste > textarea:last-of-type{grid-column:2;grid-row:4;}
+.flowtask-app .ft-matrix-content > [data-neon-stage="import"] > :last-child:not(.ft-matrix-csv){grid-column:1/-1;}
+
+/* Compact matrix: preserve four columns, avoid empty stretched panels. */
+.flowtask-app .ft-matrix-modal .ft-matrix-top{align-items:start;grid-template-columns:minmax(0,.9fr) minmax(0,1.1fr);gap:6px;}
+.flowtask-app .ft-matrix-modal .ft-matrix-top > .ft-new-process-neon{height:auto!important;min-height:0!important;padding:6px!important;}
+.flowtask-app .ft-matrix-modal .ft-category-option{height:auto!important;min-height:0!important;padding:6px!important;justify-content:flex-start;}
+.flowtask-app .ft-matrix-modal .ft-matrix-grid{align-items:start;grid-template-columns:minmax(0,1fr) minmax(0,1.35fr) minmax(0,1fr) minmax(0,1fr);gap:6px;}
+.flowtask-app .ft-matrix-modal .ft-matrix-module{height:auto!important;min-height:0!important;padding:6px;gap:4px;}
+.flowtask-app .ft-matrix-modal .ft-matrix-module h3{padding:3px 0;margin:0;}
+.flowtask-app .ft-matrix-modal .ft-matrix-module:nth-child(2)>div.space-y-2{display:grid;gap:4px;margin:0;}
+.flowtask-app .ft-matrix-modal .ft-matrix-module:nth-child(2)>div.space-y-2>label{display:grid;grid-template-columns:minmax(85px,.85fr) minmax(0,1.4fr);align-items:center;gap:5px;margin:0;}
+.flowtask-app .ft-matrix-modal .ft-matrix-module:nth-child(2)>div.space-y-2>div.space-y-1{display:flex;align-items:center;gap:6px;flex-wrap:wrap;margin:0;}
+.flowtask-app .ft-matrix-modal .ft-matrix-module:nth-child(2)>div.space-y-2>div.space-y-1>button{padding:4px 6px;font-size:10px;min-height:0;}
+.flowtask-app .ft-matrix-modal .ft-matrix-module:nth-child(2)>div.space-y-2>div.space-y-1>p{flex:1 1 125px;margin:0;font-size:10px;line-height:1.2;}
+.flowtask-app .ft-matrix-modal .ft-matrix-module :is(input,select){min-height:28px;}
+.flowtask-app .ft-matrix-modal .ft-matrix-scroll{padding:6px;}
+.flowtask-app .ft-matrix-modal .ft-matrix-content > * + *{margin-top:6px;}
+.flowtask-app .ft-matrix-modal .ft-new-process-header{padding-block:5px;}
+.flowtask-app .ft-matrix-modal .ft-express-footer{padding:6px 8px;}
+
+/* Active corrections: pulse only the perimeter, never the text or fill. */
+.flowtask-app .ft-correction-alert{outline:2px solid #ef4444!important;outline-offset:-2px;animation:ftCorrectionBorderPulse 1.4s ease-in-out infinite!important;}
+@keyframes ftCorrectionBorderPulse{0%,100%{outline-color:#ef4444;box-shadow:0 0 8px #ef444488;}50%{outline-color:#ef444444;box-shadow:0 0 2px #ef444422;}}
+@media(prefers-reduced-motion:reduce){.flowtask-app .ft-correction-alert{animation:none!important;outline-color:#ef4444!important;}}
+
 .flowtask-app .ft-dock-item[data-dock-id="correction"]{--ft-dock-tab-color:#fb923c;}

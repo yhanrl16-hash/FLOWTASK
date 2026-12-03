@@ -230,12 +230,13 @@ export const Sidebar: React.FC<SidebarProps> = ({
   const catalog=getPrimaryNavigationItems();
   const ordered=primaryNavigationOrder(preferences.order.main??order.main).map(id=>catalog.find(i=>i.id===id)!);
   const processLists=React.useMemo(()=>processDataReady&&preferences.showCounts?navigationProcessLists(tasks,stages,currentUser.name,now,clockReady):{},[processDataReady,preferences.showCounts,tasks,stages,currentUser.name,now,clockReady]);
+  const correctionAlert=processDataReady&&navigationGroupCount(['correction'],navigationProcessLists(tasks,stages,currentUser.name,now,clockReady))!>0;
   const items=ordered.map(item=>{
     const count=item.countIds?navigationGroupCount(item.countIds,processLists):undefined;
     const hasCount=processDataReady&&preferences.showCounts&&count!==undefined&&(!preferences.hideZero||count>0);
     return {...item,active:active===item.id,count,hasCount,action:()=>item.id==='calendar'&&onSelectWorkspaceItem?onSelectWorkspaceItem('calendar'):onSelectView(item.id)};
   });
-  const button=(item:typeof items[number])=>{const Icon=item.icon;return <button key={item.id} type="button" title={item.label} aria-label={item.label+(item.hasCount?` · ${item.count} processos únicos`:'')} aria-current={item.active?'page':undefined} onClick={item.action} className="ft-navigation-tab ft-nav-studio-link relative flex w-full items-center gap-2 rounded-lg px-2 py-2.5 text-left text-sm font-semibold"><Icon size={17} className="shrink-0"/><span className="ft-menu-label ft-nav-label flex-1 min-w-0">{item.label}</span>{item.hasCount&&<span className="ft-nav-count rounded bg-slate-700 px-1.5 py-0.5 text-[10px] font-bold text-white tabular-nums shrink-0">{item.count}</span>}</button>;};
+  const button=(item:typeof items[number])=>{const Icon=item.icon;return <button key={item.id} type="button" title={item.label} aria-label={item.label+(item.hasCount?` · ${item.count} processos únicos`:'')} aria-current={item.active?'page':undefined} onClick={item.action} className={'ft-navigation-tab ft-nav-studio-link relative flex w-full items-center gap-2 rounded-lg px-2 py-2.5 text-left text-sm font-semibold'+(item.id==='correction'&&correctionAlert?' ft-correction-alert':'')}><Icon size={17} className="shrink-0"/><span className="ft-menu-label ft-nav-label flex-1 min-w-0">{item.label}</span>{item.hasCount&&<span className="ft-nav-count rounded bg-slate-700 px-1.5 py-0.5 text-[10px] font-bold text-white tabular-nums shrink-0">{item.count}</span>}</button>;};
   const dockRef=React.useRef<HTMLElement>(null);
   React.useEffect(()=>{
     if(preferences.sidebar!=='dock')return;
@@ -249,7 +250,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
   },[preferences.sidebar,currentView,calendarTab,dashboardTab,preferences.dock?.speed]);
   if(preferences.sidebar==='dock'){
     const dock=preferences.dock??DEFAULT_DOCK;
-    const dockButton=(item:typeof items[number])=>{const Icon=item.icon;const {count,hasCount}=item;return <button key={item.id} type="button" className="ft-dock-item" data-dock-id={item.id} aria-label={item.label+(hasCount?` · ${count} processos`:'')} aria-current={item.active?'page':undefined} title={item.label} onClick={item.action}>
+    const dockButton=(item:typeof items[number])=>{const Icon=item.icon;const {count,hasCount}=item;return <button key={item.id} type="button" className={'ft-dock-item'+(item.id==='correction'&&correctionAlert?' ft-correction-alert':'')} data-dock-id={item.id} aria-label={item.label+(hasCount?` · ${count} processos`:'')} aria-current={item.active?'page':undefined} title={item.label} onClick={item.action}>
       <Icon size={22} className="ft-dock-icon" aria-hidden="true"/><span className="ft-dock-title">{item.label}</span>
       {hasCount&&<span className="ft-dock-count">{count}</span>}
     </button>;};
