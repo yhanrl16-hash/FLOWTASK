@@ -223,7 +223,8 @@ export function pendingsWithSavedReview(task:ProcessTask,stages?:Stage[]):Pendin
    (item.id===pendingId('rule',ARAGUAINA_NOTICE_RULE_ID)&&!isAraguainaReviewProcess(task)))&&
   (item.status==='pendente'||item.status==='em_andamento')
    ?{...item,status:'cancelada' as const}:item);
- return effectiveInspectionPendings(task,stages?stageReviewPendings({...task,pendings:items},stages):items,stages??[]);
+ // Without stage context this function is also used for persistence; preserve historical pending statuses.
+ return stages?effectiveInspectionPendings(task,stageReviewPendings({...task,pendings:items},stages),stages):items;
 }
 
 /** Uma confirmação ou dispensa explícita prevalece sobre um marcador antigo de reabertura.
