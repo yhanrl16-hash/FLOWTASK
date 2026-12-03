@@ -174,7 +174,7 @@ export const CommentGeneratorView:React.FC<Props>=({tasks,userId,isAdmin=false,o
    </aside>
    {special?<section className="ft-comment-special rounded-lg border p-2">{model==='advanced_filter'?<AdvancedFilterGenerator userId={userId}/>:
     model==='boleto_receita'?<BoletoReceitaRenamer task={selected} tasks={tasks} userId={userId} isAdmin={isAdmin}/>:
-    model==='municipal_title_fee'?<MunicipalTitleFeeGenerator key={taskId||'sem-processo'} task={selected} tasks={tasks} userId={userId}
+    model==='municipal_title_fee'?<MunicipalTitleFeeGenerator key={taskId||'sem-processo'} task={selected} tasks={tasks} userId={userId} isAdmin={isAdmin}
       onSaveAllGeneratedComments={onSaveAllGeneratedComments}/>:
     isStructuredCommentModel(model)?<StructuredFinancialCommentGenerator
       key={(selected?.id||'sem-processo')+':'+model}
