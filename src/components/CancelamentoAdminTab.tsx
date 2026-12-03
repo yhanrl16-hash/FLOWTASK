@@ -1651,7 +1651,8 @@ export const CancelamentoAdminTab: React.FC<CancelamentoAdminTabProps> = ({
           )):(<span className="text-xs text-slate-600">Sem contagem de prazo — processo concluído</span>)}
 
           {/* Seção 1: Cálculo e Dados da Vistoria */}
-          <div className="bg-white rounded-xl border border-slate-200 p-5 shadow-xs space-y-4">
+          <details className="ft-command-accordion" open><summary>Vistoria e benfeitorias</summary>
+<div className="bg-white rounded-xl border border-slate-200 p-5 shadow-xs space-y-4">
             <h4 className="text-sm font-bold text-slate-800 flex items-center gap-2 border-b border-slate-100 pb-2">
               <Camera className="w-4 h-4 text-amber-600" />
               Cálculo de Vistoria do Imóvel & Data da Foto
@@ -1730,6 +1731,7 @@ export const CancelamentoAdminTab: React.FC<CancelamentoAdminTabProps> = ({
               />
             </div>
           </div>
+          </details>
 
           </>
 
@@ -1742,7 +1744,8 @@ export const CancelamentoAdminTab: React.FC<CancelamentoAdminTabProps> = ({
       {mode==='admin'&&(activeSubTab === 'iptu_calculos' || activeSubTab === 'todos') && (
         <div className="space-y-6">
           {/* Seção 2.5: CONFERÊNCIA OBRIGATÓRIA DE BLOQUEIOS NO SISTEMA S */}
-          <div className="bg-white rounded-xl border border-slate-200 p-5 shadow-xs space-y-4">
+          <details className="ft-command-accordion" open><summary>Bloqueios no Sistema S</summary>
+<div className="bg-white rounded-xl border border-slate-200 p-5 shadow-xs space-y-4">
             <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 border-b border-slate-100 pb-3">
               <div>
                 <div className="flex items-center gap-2">
@@ -1833,6 +1836,7 @@ export const CancelamentoAdminTab: React.FC<CancelamentoAdminTabProps> = ({
               ))}
             </div>
           </div>
+          </details>
 
           {(initial.cartorioCostsAmount>0||cartorioCosts>0)&&<div className="rounded-xl border border-slate-200 bg-white p-4 space-y-2">
             <label className="block text-xs font-semibold text-slate-700">Custas de cartório — valor avulso anterior (R$)
