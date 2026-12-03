@@ -217,17 +217,32 @@ export const Sidebar: React.FC<SidebarProps> = ({
   });
   const button=(item:typeof items[number])=>{const Icon=item.icon;return <button key={item.id} type="button" title={item.label} aria-label={item.label+(item.hasCount?` · ${item.count} processos únicos`:'')} aria-current={item.active?'page':undefined} onClick={item.action} className="ft-navigation-tab ft-nav-studio-link relative flex w-full items-center gap-2 rounded-lg px-2 py-2.5 text-left text-sm font-semibold"><Icon size={17} className="shrink-0"/><span className="ft-menu-label ft-nav-label flex-1 min-w-0">{item.label}</span>{item.hasCount&&<span className="ft-nav-count rounded bg-slate-700 px-1.5 py-0.5 text-[10px] font-bold text-white tabular-nums shrink-0">{item.count}</span>}</button>;};
   const dockRef=React.useRef<HTMLElement>(null);
-  React.useEffect(()=>{if(preferences.sidebar==='dock'){const nav=dockRef.current,active=nav?.querySelector<HTMLElement>('[aria-current="page"]');if(nav&&active){const left=active.offsetLeft-nav.offsetLeft;const right=left+active.offsetWidth;if(left<nav.scrollLeft)nav.scrollLeft=Math.max(0,left-8);else if(right>nav.scrollLeft+nav.clientWidth)nav.scrollLeft=right-nav.clientWidth+8;}}},[preferences.sidebar,currentView,calendarTab,dashboardTab]);
+  React.useEffect(()=>{
+    if(preferences.sidebar!=='dock')return;
+    const nav=dockRef.current,selected=nav?.querySelector<HTMLElement>('[aria-current="page"]');
+    if(!nav||!selected)return;
+    const reveal=()=>{const outer=nav.getBoundingClientRect(),inner=selected.getBoundingClientRect();if(inner.left<outer.left)nav.scrollLeft+=inner.left-outer.left-8;else if(inner.right>outer.right)nav.scrollLeft+=inner.right-outer.right+8;};
+    reveal();
+    // Recheck after the selected title finishes expanding.
+    const timer=window.setTimeout(reveal,(preferences.dock??DEFAULT_DOCK).speed+20);
+    return ()=>window.clearTimeout(timer);
+  },[preferences.sidebar,currentView,calendarTab,dashboardTab,preferences.dock?.speed]);
   if(preferences.sidebar==='dock'){
     const dock=preferences.dock??DEFAULT_DOCK;
+    const dockButton=(item:typeof items[number])=>{const Icon=item.icon;const {count,hasCount}=item;return <button key={item.id} type="button" className="ft-dock-item" aria-label={item.label+(hasCount?` · ${count} processos`:'')} aria-current={item.active?'page':undefined} title={item.label} onClick={item.action}>
+      <Icon size={22} className="ft-dock-icon" aria-hidden="true"/><span className="ft-dock-title">{item.label}</span>
+      {hasCount&&<span className="ft-dock-count">{count}</span>}
+    </button>;};
     return <footer className="ft-operational-dock-slot" data-auto-hide={dock.autoHide} style={{'--ft-dock-speed':dock.speed+'ms'} as React.CSSProperties}>
       <nav ref={dockRef} className="ft-operational-dock" aria-label="Operational Dock" data-expand={dock.expand} data-zoom={dock.zoom} data-indicator={dock.indicator}>
-        {items.map((item,index)=>{const Icon=item.icon;const {count,hasCount}=item;
-          return <React.Fragment key={item.id}>{index===3&&canCreate&&onOpenNewTask&&<button type="button" className="ft-dock-item ft-dock-create" aria-label="Novo processo" title="Novo processo" onClick={onOpenNewTask}><Plus size={26} className="ft-dock-icon" aria-hidden="true"/><span className="ft-dock-title">Novo processo</span></button>}<button type="button" className="ft-dock-item" aria-label={item.label+(hasCount?` · ${count} processos`:'')} aria-current={item.active?'page':undefined} title={item.label} onClick={item.action}>
-            <Icon size={22} className="ft-dock-icon" aria-hidden="true"/><span className="ft-dock-title">{item.label}</span>
-            {hasCount&&<span className="ft-dock-count">{count}</span>}
-          </button></React.Fragment>;})}
-        {onOpenSearch&&<button type="button" className="ft-dock-item ft-dock-search-trigger" aria-label="Pesquisa global (Ctrl+K)" title="Pesquisar · Ctrl+K" onClick={onOpenSearch}><Search size={22} className="ft-dock-icon" aria-hidden="true"/><span className="ft-dock-title">Pesquisar</span></button>}
+        <div className="ft-dock-group ft-dock-left">{items.filter(item=>item.id!=='advanced_settings').map(dockButton)}</div>
+        <div className="ft-dock-center">
+          {canCreate&&onOpenNewTask&&<button type="button" className="ft-dock-item ft-dock-create" aria-label="Novo processo" title="Novo processo" onClick={onOpenNewTask}><Plus size={26} className="ft-dock-icon" aria-hidden="true"/><span className="ft-dock-title">Novo processo</span></button>}
+        </div>
+        <div className="ft-dock-group ft-dock-right">
+          {items.filter(item=>item.id==='advanced_settings').map(dockButton)}
+          {onOpenSearch&&<button type="button" className="ft-dock-item ft-dock-search-trigger" aria-label="Pesquisa global (Ctrl+K)" title="Pesquisar · Ctrl+K" onClick={onOpenSearch}><Search size={22} className="ft-dock-icon" aria-hidden="true"/><span className="ft-dock-title">Pesquisar</span></button>}
+        </div>
       </nav>
     </footer>;
   }
