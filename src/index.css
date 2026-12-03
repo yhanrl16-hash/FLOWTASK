@@ -3842,3 +3842,26 @@ tr.ft-revenue-responsibility-row > th[scope="row"] {
 @media(prefers-reduced-motion:reduce){
   .flowtask-app :is(.ft-app-hologram-background,.ft-process-ambient-globe) :is(.anim-spin-slow,.anim-spin-reverse-slow){animation:none!important;}
 }
+
+/* The ambient layer is a sibling of main, not a descendant of its CSS filter
+   (a filter creates a containing block even for position:fixed descendants). */
+.flowtask-app .ft-nav-shell > .ft-app-hologram-background,
+.flowtask-app .flowtask-process > .ft-process-ambient-globe {
+ position:fixed!important;inset:0!important;display:flex!important;
+ align-items:center;justify-content:center;pointer-events:none!important;
+ overflow:hidden;z-index:0;visibility:visible!important;
+}
+.flowtask-app .ft-nav-shell > .ft-app-hologram-background > div,
+.flowtask-app .flowtask-process > .ft-process-ambient-globe > div {
+ opacity:max(.55,var(--ft-globe-opacity,.55))!important;
+ transform:none!important;flex-shrink:0;
+ filter:brightness(var(--ft-globe-brightness,1.22)) contrast(var(--ft-globe-contrast,1.16)) saturate(var(--ft-globe-saturation,1.28));
+}
+.flowtask-app .ft-nav-shell > main.ft-unified-main {position:relative;z-index:1;background:transparent!important;}
+.flowtask-app .ft-nav-shell {isolation:isolate;}
+/* The process overlay itself is viewport-fixed; keep its filter on foreground only. */
+.flowtask-app .flowtask-process.ft-process-fullscreen {filter:none!important;}
+.flowtask-app .flowtask-process > .ft-process-layout {filter:contrast(var(--ft-contrast,1)) saturate(var(--ft-saturation,1));}
+@media(prefers-reduced-motion:reduce){
+ .flowtask-app :is(.ft-app-hologram-background,.ft-process-ambient-globe) :is(.anim-spin-slow,.anim-spin-reverse-slow){animation:none!important;}
+}
