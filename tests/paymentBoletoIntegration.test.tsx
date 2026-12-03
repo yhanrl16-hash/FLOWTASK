@@ -62,6 +62,10 @@ assert.match(html,/aria-label="Expandir Renomeação dos boletos — no mesmo pa
 assert.match(html,/aria-label="Expandir Comentário público"/);
 assert.match(html,/ft-payment-desk/);
 assert.match(html,/ft-payment-results-grid/);
+assert.match(html,/ft-payment-pane-content/);
+assert.doesNotMatch(html,/ft-payment-pane-scroll/);
+assert.match(html,/--ft-payment-result-rows:3/);
+assert.match(html,/Use Expandir para visualizar todo o texto/);
 assert.equal((html.match(/data-parameter-group=/g)||[]).length,3);
 assert.equal((html.match(/ft-payment-result-card/g)||[]).length,6);
 assert.match(html,/aria-label="Visualização completa do resultado"/);
@@ -86,6 +90,11 @@ assert.ok(html.includes('ft-payment-comment-preview'),'As prévias usam estilos 
 const css=readFileSync(new URL('../src/index.css',import.meta.url),'utf8');
 assert.match(css,/grid-template-columns:minmax\(0,35fr\) minmax\(0,65fr\)/);
 assert.match(css,/\.ft-payment-results-grid\{display:grid;grid-template-columns:repeat\(2,minmax\(0,1fr\)\)/);
+assert.match(css,/\.ft-payment-pane-content\{[^}]*max-height:none;overflow:visible/);
+assert.match(css,/\.ft-payment-results-grid\{[^}]*grid-auto-rows:minmax\(0,1fr\)[^}]*contain:size/);
+assert.match(css,/\.ft-payment-result-card \.ft-payment-result-preview\{[^}]*max-height:none;overflow:hidden/);
+assert.match(css,/\.ft-comment-model-grid\{[^}]*max-height:none;overflow:visible/);
+assert.doesNotMatch(css,/\.ft-payment-pane-scroll\{/);
 const generator=readFileSync(new URL('../src/components/CommentGeneratorView.tsx',import.meta.url),'utf8');
 assert.match(generator,/ft-comment-horizontal-library/);
 assert.match(generator,/ft-comment-model-grid/);
