@@ -162,6 +162,7 @@ interface SidebarProps {
   onPreferences?: (prefs:NavigationPrefs)=>void;
   onToggle?:()=>void;
   onSettingsSection?:(section:string)=>void;
+  settingsSection?:string;
   clockReady?:boolean;
   currentView: NavView;
   onSelectView: (view: NavView) => void;
@@ -191,7 +192,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
   onOpenGoogleSheets,
   linkedSpreadsheetId,
   onEditBrandImage,
-  order = {},preferences=DEFAULT_NAV,onPreferences,onToggle,onSettingsSection,clockReady=true,
+  order = {},preferences=DEFAULT_NAV,onPreferences,onToggle,onSettingsSection,settingsSection,clockReady=true,
 }) => {
   const activeView = ['accounts', 'rules_config', 'stage_config'].includes(currentView)?'advanced_settings':currentView;
   const simulationActive=isSimulationView(currentView);
@@ -211,9 +212,9 @@ export const Sidebar: React.FC<SidebarProps> = ({
   const badges:Partial<Record<string,number>>={all_tasks:allCount,my_tasks:myTasksCount,correction:correctionProcesses(tasks,stages).length,overdue:overdueCount,approvals:approvalsCount,payments:paymentsCount,completed:completedCount,archive:archiveCount};
   const navItems=orderSidebarItems(getSidebarItems(stages),preferences.order.main??order.main);
   type Item={id:string;label:string;icon:React.ElementType;badgeVariant?:string;action:()=>void;active:boolean};
-  const items:Item[]=navItems.filter(item=>item.id!=='workspace').map(item=>({...item,active:activeView===item.id,action:()=>onSelectView(item.id as NavView)}));
+  const items:Item[]=navItems.filter(item=>item.id!=='workspace').map(item=>({...item,active:activeView===item.id&&!(item.id==='advanced_settings'&&['appearance','navigation','stages','accounts','imports'].includes(settingsSection||'')),action:()=>onSelectView(item.id as NavView)}));
   items.push(...orderSidebarItems(workspaceItems,preferences.order.workspace??order.workspace).map(child=>({...child,active:child.id==='simulation'?simulationActive:workspaceActive&&currentView==='calendar'&&calendarTab===child.id,action:()=>onSelectWorkspaceItem?onSelectWorkspaceItem(child.id):onSelectView(child.id==='notes'?'calendar':child.id)})));
-  if(onSettingsSection){items.push({id:'appearance',label:'Design Studio',icon:Palette,active:false,action:()=>onSettingsSection('appearance')},{id:'navigation',label:'Navigation Studio',icon:PanelLeftOpen,active:false,action:()=>onSettingsSection('navigation')});if(currentUser.role==='Administrador')items.push({id:'stages',label:'Flow Designer',icon:Workflow,active:false,action:()=>onSettingsSection('stages')},{id:'accounts',label:'Identity Manager',icon:Users,active:false,action:()=>onSettingsSection('accounts')},{id:'imports',label:'Importação de dados',icon:FileSpreadsheet,active:false,action:()=>onSettingsSection('imports')});}
+  if(onSettingsSection){items.push({id:'appearance',label:'Design Studio',icon:Palette,active:activeView==='advanced_settings'&&settingsSection==='appearance',action:()=>onSettingsSection('appearance')},{id:'navigation',label:'Navigation Studio',icon:PanelLeftOpen,active:activeView==='advanced_settings'&&settingsSection==='navigation',action:()=>onSettingsSection('navigation')});if(currentUser.role==='Administrador')items.push({id:'stages',label:'Flow Designer',icon:Workflow,active:activeView==='advanced_settings'&&settingsSection==='stages',action:()=>onSettingsSection('stages')},{id:'accounts',label:'Identity Manager',icon:Users,active:activeView==='advanced_settings'&&settingsSection==='accounts',action:()=>onSettingsSection('accounts')},{id:'imports',label:'Importação de dados',icon:FileSpreadsheet,active:activeView==='advanced_settings'&&settingsSection==='imports',action:()=>onSettingsSection('imports')});}
   if(onOpenGoogleSheets)items.push({id:'sheets',label:'Google Sheets',icon:FileSpreadsheet,active:false,action:onOpenGoogleSheets});
   const visible=items.filter(i=>!preferences.hidden.includes(i.id)||i.active);
   const button=(item:Item,key=item.id)=>{const Icon=item.icon;const badge=badges[item.id]??(item.id.startsWith('category:')?tasks.filter(t=>{const stage=stages.find(s=>s.id===t.currentStageId);return stage?.sidebarGroups?.length?stage.sidebarGroups.includes(item.label):stage?.sidebarGroup===item.label;}).length:undefined);return <button key={key} type="button" title={item.label} aria-label={item.label} aria-current={item.active?'page':undefined} onClick={item.action} className="ft-navigation-tab ft-nav-studio-link relative flex w-full items-center gap-2 rounded-lg px-2 py-2.5 text-left text-sm font-semibold"><Icon size={17} className="shrink-0"/><span className="ft-menu-label ft-nav-label flex-1 min-w-0">{item.label}</span>{item.id==='sheets'&&<span className="ft-nav-label text-[10px]">{linkedSpreadsheetId?'Vinculado':'Conectar'}</span>}{processDataReady&&(item.id!=='overdue'||clockReady)&&preferences.showCounts&&badge!==undefined&&(!preferences.hideZero||badge>0)&&<span className={'ft-nav-count rounded px-1.5 py-0.5 text-[10px] '+(item.badgeVariant==='red'?'bg-rose-800 text-white':item.badgeVariant==='amber'?'bg-amber-900 text-amber-100':'bg-slate-700 text-white')}>{badge}</span>}</button>;};
