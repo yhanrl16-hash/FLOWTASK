@@ -1,8 +1,27 @@
 import type {ProcessPaymentEntry,ProcessTask} from '../types';
 import {resolvePaymentAllocations} from './paymentAllocations';
-import {validPaymentDay,validPaymentReference} from './paymentDataValidation';
+import {validPaymentDay,validPaymentReference,paymentDateReached} from './paymentDataValidation';
 export {validPaymentDay,validPaymentReference} from './paymentDataValidation';
 export const hasRegisteredPaymentData=(entry:ProcessPaymentEntry)=>entry.status!=='cancelado'&&Number.isSafeInteger(entry.amountCents)&&entry.amountCents>0&&validPaymentReference(entry.processNumber)&&(validPaymentDay(entry.plannedDate)||(entry.status==='pago'&&validPaymentDay(entry.paidDate)));
+/** Confirmação por data é derivada, reversível ao reagendar e não inventa recibo. */
+export function isPaymentConfirmedByDate(entry:ProcessPaymentEntry,now:Date=new Date()):boolean{
+ return entry.status==='programado'&&hasRegisteredPaymentData(entry)&&paymentDateReached(entry.plannedDate,now);
+}
+export function operationalPaymentStatus(entry:ProcessPaymentEntry,now:Date=new Date()):string{
+ if(entry.status==='pago')return 'Pago';
+ if(entry.status==='cancelado')return 'Cancelado';
+ if(isPaymentConfirmedByDate(entry,now))return 'Confirmado automaticamente por data';
+ return !hasRegisteredPaymentData(entry)?'Dados pendentes':'Programado';
+}
+export function summarizeOperationalPaymentEntries(entries:readonly ProcessPaymentEntry[],now:Date=new Date()){
+ let confirmedByDateCents=0, awaitingCents=0;
+ for(const entry of entries){
+  if(entry.status==='cancelado'||entry.status==='pago'||!Number.isSafeInteger(entry.amountCents)||entry.amountCents<=0)continue;
+  if(isPaymentConfirmedByDate(entry,now))confirmedByDateCents+=entry.amountCents;
+  else awaitingCents+=entry.amountCents;
+ }
+ return {confirmedByDateCents,awaitingCents};
+}
 /** A process qualifies only with both data points on the same saved payment.
  * A financial routing, stage, computed due date or hasPayment flag is not evidence.
  * Existing linked records take precedence over their legacy projected allocation. */

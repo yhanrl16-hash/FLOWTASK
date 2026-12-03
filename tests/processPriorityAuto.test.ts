@@ -100,3 +100,8 @@ assert.deepEqual(orderProcesses([manuallyLow,urgent],'priority',stages,now).map(
  ['urgent','manual']);
 assert.equal(manuallyLow.priority,'urgente','Ordenação não altera dados armazenados');
 console.log('Prioridade: vistoria, primeira parcela, pagamento único, ajuste manual, SLA, datas e ordem OK.');
+
+assert.equal(priority(make({paymentDate:'2026-11-18'})).source,null,'Na data prevista, o marco operacional encerra automaticamente');
+assert.equal(priority(make({paymentDate:'2026-11-17'})).source,null,'Datas anteriores não geram risco de pagamento');
+assert.equal(priority(firstRefund,new Date('2026-11-20T12:00:00-03:00')).source,'vistoria','Vistoria permanece após confirmação por data');
+assert.equal(priority(agreement,new Date('2026-11-25T12:00:00-03:00')).source,null,'Primeira parcela do acordo confirmada por calendário');

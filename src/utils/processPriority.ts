@@ -1,6 +1,7 @@
 import type {Priority,ProcessTask,Stage} from '../types';
 import {inspectionDeadlineApplies} from './processCompletion';
 import {isTaskClosed} from './sla';
+import {paymentDateReached} from './paymentDataValidation';
 
 /**
  * A prioridade operacional considera somente dois prazos:
@@ -79,7 +80,11 @@ export function resolveAutomaticProcessPriority(
  const choices:{source:'vistoria'|'pagamento';name:string;day:number}[]=[];
  const add=(source:'vistoria'|'pagamento',name:string,value:string|undefined)=>{
   const day=calendarDay(value);
-  if(day!==null)choices.push({source,name,day});
+  if(day===null)return;
+  // A data atingida confirma o marco operacional do pagamento, sem registrar quitação.
+  // Pendências de dados, documentos e divergências continuam sendo avaliadas separadamente.
+  if(source==='pagamento'&&paymentDateReached(new Date(day).toISOString().slice(0,10),current))return;
+  choices.push({source,name,day});
  };
 
  // A vistoria é controlada pela validade de 30 dias da fotografia.
@@ -107,7 +112,7 @@ export function resolveAutomaticProcessPriority(
   add('pagamento','Pagamento único previsto',task.paymentDate);
  if(!choices.length)
   return {level:'normal',automaticLevel:'normal',overridden:false,
-   reason:'Sem prazo de vistoria ou primeira parcela/pagamento válido',deadline:null,
+   reason:'Sem prazo ativo de vistoria ou pagamento futuro',deadline:null,
    daysRemaining:null,source:null};
  choices.sort((a,b)=>a.day-b.day);
  const closest=choices[0],days=Math.round((closest.day-today)/DAY_MS);

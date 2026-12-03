@@ -86,3 +86,11 @@ assert.ok(inspectionModel.risks.some(r=>r.taskId===preInspection.id&&r.kind==='i
 assert.ok(inspectionModel.risks.some(r=>r.taskId===postCost.id&&r.kind==='pending'&&r.detail.startsWith('1 pendência')));
 assert.ok(inspectionModel.afterApprovalQueue.some(r=>r.task.id===postInspection.id));
 assert.equal(postInspection.pendings[0].status,'pendente','Histórico permanece intacto');
+
+const reached=task('payment-reached',{currentStageId:payment.id,paymentDate:'2026-11-25'});
+const past=task('payment-past',{currentStageId:payment.id,paymentDate:'2026-11-17'});
+const future=task('payment-future',{currentStageId:payment.id,paymentDate:'2026-11-26'});
+const reachedWithPending=task('payment-reached-pending',{currentStageId:payment.id,paymentDate:'2026-11-25',pendings:[pending]});
+const paymentRisks=buildFlowIntelligence([reached,past,future,reachedWithPending],stages,now);
+assert.deepEqual(paymentRisks.risks.filter(r=>r.kind==='payment').map(r=>r.taskId),[future.id]);
+assert.ok(paymentRisks.risks.some(r=>r.taskId===reachedWithPending.id&&r.kind==='pending'),'Outras pendências permanecem');
