@@ -3372,19 +3372,18 @@ tr.ft-revenue-responsibility-row > th[scope="row"] {
 .flowtask-app[data-nav-sidebar="dock"] .ft-nav-shell{padding-left:0!important;flex-direction:column;min-height:0;overflow:hidden;}
 .flowtask-app[data-nav-sidebar="dock"] .ft-nav-shell>main.ft-unified-main{order:0;min-height:0;flex:1 1 0%;overflow-y:auto;}
 .flowtask-app[data-nav-sidebar="dock"] .ft-app-hologram-background{left:0!important;bottom:76px;}
-.flowtask-app[data-nav-sidebar="dock"] .ft-operational-dock-slot{order:1;flex:0 0 auto;min-width:0;width:100%;display:flex;justify-content:stretch;padding:6px 12px 10px;min-height:72px;position:relative;z-index:25;}
-.flowtask-app .ft-operational-dock{display:grid;grid-template-columns:minmax(max-content,1fr) auto minmax(max-content,1fr);align-items:center;column-gap:clamp(8px,1.6vw,24px);width:100%;min-width:0;max-width:none;overflow-x:auto;overflow-y:hidden;padding:5px 0 10px;scrollbar-width:thin;border:0;border-radius:0;background:transparent;color:#f8fafc;backdrop-filter:none;box-shadow:none;transition:opacity var(--ft-dock-speed,300ms) ease;}
-.flowtask-app .ft-dock-group{display:flex;align-items:center;gap:clamp(6px,1vw,16px);min-width:max-content;}
-.flowtask-app .ft-dock-left{justify-content:space-between;}
-.flowtask-app .ft-dock-center{display:flex;align-items:center;justify-content:center;min-width:52px;}
-.flowtask-app .ft-dock-right{justify-content:flex-end;padding-right:calc(var(--ft-assistant-launcher-width,7rem) + 1rem);}
-/* On narrow screens, reserve the assistant's independent corner and scroll the free strip. */
-@media(max-width:900px){
- .flowtask-app[data-nav-sidebar="dock"] .ft-operational-dock-slot{padding-right:calc(var(--ft-assistant-launcher-width,7rem) + 1.5rem);}
- .flowtask-app .ft-dock-right{padding-right:0;}
- .flowtask-app .ft-operational-dock{column-gap:8px;}
- .flowtask-app .ft-dock-group{gap:5px;}
+.flowtask-app[data-nav-sidebar="dock"] .ft-operational-dock-slot{order:1;flex:0 0 auto;min-width:0;width:100%;display:flex;justify-content:center;padding:6px 12px 10px;min-height:72px;position:relative;z-index:25;}
+.flowtask-app .ft-operational-dock{display:flex;flex:0 1 auto;align-items:center;gap:5px;width:max-content;min-width:0;max-width:calc(100% - 2 * (var(--ft-assistant-launcher-width,7rem) + 1rem));overflow-x:auto;overflow-y:hidden;padding:5px 7px 10px;scrollbar-width:thin;border:0;border-radius:0;background:transparent;color:#f8fafc;backdrop-filter:none;box-shadow:none;transition:opacity var(--ft-dock-speed,300ms) ease;}
+.flowtask-app .ft-dock-group{display:flex;flex:0 0 auto;align-items:center;gap:5px;min-width:max-content;}
+.flowtask-app .ft-dock-left,.flowtask-app .ft-dock-right{justify-content:center;}
+.flowtask-app .ft-dock-center{display:flex;flex:0 0 auto;align-items:center;justify-content:center;}
+/* Reserve the assistant corner only when space is limited. The compact dock stays centered on desktop. */
+@media(max-width:850px){
+ .flowtask-app[data-nav-sidebar="dock"] .ft-operational-dock-slot{padding-right:calc(var(--ft-assistant-launcher-width,7rem) + 1rem);}
+ .flowtask-app .ft-operational-dock{max-width:100%;gap:3px;}
+ .flowtask-app .ft-dock-group{gap:3px;}
 }
+
 
 .flowtask-app .ft-dock-item{position:relative;flex:0 0 auto;display:flex;align-items:center;justify-content:center;gap:0;min-width:44px;min-height:44px;border:0;border-radius:10px;padding:9px;color:#d7e2f0;background:transparent;cursor:pointer;transition:background var(--ft-dock-speed,300ms) ease;}
 .flowtask-app .ft-dock-icon{flex-shrink:0;transition:transform var(--ft-dock-speed,300ms) ease;}
@@ -3413,6 +3412,18 @@ tr.ft-revenue-responsibility-row > th[scope="row"] {
  background:color-mix(in srgb,var(--ft-surface,#1b293d) 86%,#38bdf8);color:#e0f2fe;
 }
 @media(prefers-reduced-motion:reduce){.flowtask-app .ft-dock-item::after{transition:none!important;}}
+/* Fixed accessible accent palette by stable primary route. Keep selection and hover lights unchanged. */
+.flowtask-app .ft-dock-item[data-dock-id="dashboard"]{--ft-dock-tab-color:#60a5fa;}
+.flowtask-app .ft-dock-item[data-dock-id="calendar"]{--ft-dock-tab-color:#2dd4bf;}
+.flowtask-app .ft-dock-item[data-dock-id="all_tasks"]{--ft-dock-tab-color:#c084fc;}
+.flowtask-app .ft-dock-item[data-dock-id="approvals"]{--ft-dock-tab-color:#fbbf24;}
+.flowtask-app .ft-dock-item[data-dock-id="audit"]{--ft-dock-tab-color:#fb7185;}
+.flowtask-app .ft-dock-item[data-dock-id="advanced_settings"]{--ft-dock-tab-color:#818cf8;}
+.flowtask-app .ft-dock-item[data-dock-id="search"]{--ft-dock-tab-color:#7dd3fc;}
+.flowtask-app .ft-dock-item[data-dock-id]{color:var(--ft-dock-tab-color);}
+.flowtask-app .ft-dock-item[data-dock-id] .ft-dock-icon{color:var(--ft-dock-tab-color);}
+.flowtask-app .ft-dock-item[data-dock-id][aria-current="page"]{background:color-mix(in srgb,#0f172a 70%,var(--ft-dock-tab-color));color:#f8fafc;}
+.flowtask-app .ft-dock-item[data-dock-id]:not([aria-current="page"]):is(:hover,:focus-visible){background:color-mix(in srgb,#0f172a 82%,var(--ft-dock-tab-color));color:#f8fafc;}
 .flowtask-app .ft-dock-count{position:absolute;top:1px;right:1px;background:#475569;color:#fff;padding:1px 4px;border-radius:5px;line-height:1.15;font-size:10px;font-weight:700;font-variant-numeric:tabular-nums;}
 .flowtask-app .ft-dock-count.ft-dock-critical{background:#9f1239;color:#fff;}
 .flowtask-app .ft-dock-count.ft-dock-warning{background:#92400e;color:#fff;}
