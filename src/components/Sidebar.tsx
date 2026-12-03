@@ -229,19 +229,19 @@ export const Sidebar: React.FC<SidebarProps> = ({
   },[preferences.sidebar,currentView,calendarTab,dashboardTab,preferences.dock?.speed]);
   if(preferences.sidebar==='dock'){
     const dock=preferences.dock??DEFAULT_DOCK;
-    const dockButton=(item:typeof items[number])=>{const Icon=item.icon;const {count,hasCount}=item;return <button key={item.id} type="button" className="ft-dock-item" aria-label={item.label+(hasCount?` · ${count} processos`:'')} aria-current={item.active?'page':undefined} title={item.label} onClick={item.action}>
+    const dockButton=(item:typeof items[number])=>{const Icon=item.icon;const {count,hasCount}=item;return <button key={item.id} type="button" className="ft-dock-item" data-dock-id={item.id} aria-label={item.label+(hasCount?` · ${count} processos`:'')} aria-current={item.active?'page':undefined} title={item.label} onClick={item.action}>
       <Icon size={22} className="ft-dock-icon" aria-hidden="true"/><span className="ft-dock-title">{item.label}</span>
       {hasCount&&<span className="ft-dock-count">{count}</span>}
     </button>;};
     return <footer className="ft-operational-dock-slot" data-auto-hide={dock.autoHide} style={{'--ft-dock-speed':dock.speed+'ms'} as React.CSSProperties}>
       <nav ref={dockRef} className="ft-operational-dock" aria-label="Operational Dock" data-expand={dock.expand} data-zoom={dock.zoom} data-indicator={dock.indicator}>
-        <div className="ft-dock-group ft-dock-left">{items.filter(item=>item.id!=='advanced_settings').map(dockButton)}</div>
+        <div className="ft-dock-group ft-dock-left">{items.filter(item=>item.id!=='advanced_settings').slice(0,3).map(dockButton)}</div>
         <div className="ft-dock-center">
           {canCreate&&onOpenNewTask&&<button type="button" className="ft-dock-item ft-dock-create" aria-label="Novo processo" title="Novo processo" onClick={onOpenNewTask}><Plus size={26} className="ft-dock-icon" aria-hidden="true"/><span className="ft-dock-title">Novo processo</span></button>}
         </div>
         <div className="ft-dock-group ft-dock-right">
-          {items.filter(item=>item.id==='advanced_settings').map(dockButton)}
-          {onOpenSearch&&<button type="button" className="ft-dock-item ft-dock-search-trigger" aria-label="Pesquisa global (Ctrl+K)" title="Pesquisar · Ctrl+K" onClick={onOpenSearch}><Search size={22} className="ft-dock-icon" aria-hidden="true"/><span className="ft-dock-title">Pesquisar</span></button>}
+          {[...items.filter(item=>item.id!=='advanced_settings').slice(3),...items.filter(item=>item.id==='advanced_settings')].map(dockButton)}
+          {onOpenSearch&&<button type="button" className="ft-dock-item ft-dock-search-trigger" data-dock-id="search" aria-label="Pesquisa global (Ctrl+K)" title="Pesquisar · Ctrl+K" onClick={onOpenSearch}><Search size={22} className="ft-dock-icon" aria-hidden="true"/><span className="ft-dock-title">Pesquisar</span></button>}
         </div>
       </nav>
     </footer>;
