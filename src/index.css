@@ -4099,3 +4099,42 @@ tr.ft-revenue-responsibility-row > th[scope="row"] {
  .flowtask-app .ft-comment-workspace > :is(.ft-comment-source,.ft-comment-editor){max-height:none;}
 }
 @media(max-width:420px){.flowtask-app .ft-payment-results-grid{grid-template-columns:minmax(0,1fr);}}
+
+/* Identidade limitada pela área disponível; o conteúdo nunca dimensiona a caixa. */
+.flowtask-app .ft-fusion-header .ft-process-topbar > .ft-floating-process-identity {
+ width:clamp(210px,32%,420px);max-width:32%;flex:0 1 clamp(210px,32%,420px);
+ min-width:0;overflow:hidden;
+}
+.flowtask-app .ft-fusion-header .ft-process-global-sla {flex:1 1 0;min-width:0;}
+.flowtask-app .ft-fusion-header .ft-process-identity-lines {flex:1 1 0;min-width:0;overflow:hidden;}
+.flowtask-app .ft-fusion-header .ft-process-identity-meta {overflow:hidden;}
+.flowtask-app .ft-fusion-header .ft-process-identity-meta .ft-fusion-category {overflow:hidden;text-overflow:ellipsis;min-width:0;}
+.flowtask-app .ft-fusion-header .ft-process-identity-marquee {
+ display:block;width:100%;max-width:100%;min-width:0;overflow:hidden;text-overflow:clip;white-space:nowrap;
+}
+.flowtask-app .ft-process-identity-marquee-text {display:inline-block;width:max-content;max-width:none;white-space:nowrap;}
+.flowtask-app .ft-process-identity-marquee[data-overflow=true] .ft-process-identity-marquee-text {
+ animation:ftIdentityMarquee var(--ft-identity-duration,8s) ease-in-out infinite alternate;
+}
+@keyframes ftIdentityMarquee {
+ 0%,12% {transform:translateX(0);}
+ 88%,100% {transform:translateX(var(--ft-identity-distance,0px));}
+}
+.flowtask-app .ft-process-identity-marquee:is(:hover,:focus-visible) .ft-process-identity-marquee-text {animation-play-state:paused;}
+.flowtask-app .ft-fusion-header .ft-process-sla-inline .ft-process-sla-summary {flex-wrap:wrap;overflow-x:visible;}
+.flowtask-app .ft-fusion-header .ft-process-sla-inline .ft-process-priority-inline {flex:1 1 155px;min-width:155px;}
+.flowtask-app .ft-fusion-header .ft-process-sla-inline .ft-process-sla-compact {flex:0 1 auto;min-width:0;max-width:100%;flex-wrap:wrap;}
+.flowtask-app .ft-fusion-header .ft-process-sla-inline .ft-fusion-stage-cluster {flex:0 1 auto;max-width:100%;flex-wrap:wrap;}
+@media(max-width:850px){
+ .flowtask-app .ft-fusion-header .ft-process-topbar > .ft-floating-process-identity {width:100%;max-width:100%;flex:1 1 100%;margin-right:0;}
+ .flowtask-app:has(.ft-isolated-notifications) .ft-fusion-header .ft-process-topbar > .ft-floating-process-identity {max-width:calc(100% - 50px);margin-right:50px;}
+ .flowtask-app .ft-fusion-header .ft-process-global-sla {flex:1 1 100%;}
+}
+@media(max-width:600px){
+ .flowtask-app .ft-fusion-header .ft-process-sla-inline .ft-process-priority-inline {flex-basis:100%;min-width:0;}
+ .flowtask-app .ft-fusion-header .ft-process-sla-inline .ft-fusion-stage-status {white-space:normal;overflow-wrap:anywhere;}
+}
+@media(prefers-reduced-motion:reduce){
+ .flowtask-app .ft-process-identity-marquee[data-overflow=true] {overflow-x:auto;scrollbar-width:thin;}
+ .flowtask-app .ft-process-identity-marquee[data-overflow=true] .ft-process-identity-marquee-text {animation:none;transform:none;}
+}

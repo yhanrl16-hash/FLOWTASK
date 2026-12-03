@@ -49,3 +49,16 @@ assert.ok(!progress.includes('font-medium break-words">Critério:'));
 assert.match(styles,/@container \(max-width:850px\)/);
 assert.match(styles,/@container \(max-width:560px\)/);
 assert.ok(modal.includes('ft-sla-header'));
+
+const identity=readFileSync('src/components/ProcessIdentityMarquee.tsx','utf8');
+assert.match(modal,/<ProcessIdentityMarquee identity=\{taskIdentity\}\/>/);
+assert.match(modal,/aria-label="Copiar identificação completa da tarefa"/);
+assert.match(identity,/text\.getBoundingClientRect\(\)\.width-viewport\.clientWidth/);
+assert.match(identity,/data-overflow=\{overflow>0\}/);
+assert.match(identity,/ResizeObserver/);
+assert.match(styles,/width:clamp\(210px,32%,420px\);max-width:32%/);
+assert.match(styles,/\.ft-process-identity-marquee\[data-overflow=true\] \.ft-process-identity-marquee-text/);
+assert.match(styles,/animation:ftIdentityMarquee/);
+assert.match(styles,/animation-play-state:paused/);
+assert.match(styles,/@media\(prefers-reduced-motion:reduce\)/);
+console.log('Identificação limitada, texto longo em movimento e cópia completa preservada.');

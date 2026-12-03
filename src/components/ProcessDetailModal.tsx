@@ -26,6 +26,7 @@ import {isPaymentSchedulingStage} from '../utils/paymentStageHandoff';
 import {savedPaymentContext} from '../utils/stageRecordedContext';
 import {useAutomaticTaskName} from './ProcessIdentityEditor';
 import {ProcessIdentityEditor} from './ProcessIdentityEditor';
+import {ProcessIdentityMarquee} from './ProcessIdentityMarquee';
 import {ProcessFolderPathEditor} from './ProcessFolderPathEditor';
 import {PROCESS_FOLDER_PATH_PENDING_ID,missingProcessFolderPath,synchronizeFolderPathPending} from '../utils/processFolderPathPending';
 import {
@@ -1183,7 +1184,7 @@ export const ProcessDetailModal: React.FC<ProcessDetailModalProps> = ({
           <div className={`ft-process-topbar${fusionImmersive&&fusionScrolled?' ft-fusion-topbar-hidden':''}`}>
       <aside aria-label="Identificação da tarefa"
         className="ft-floating-process-identity  flex min-w-0 items-center gap-2 rounded-lg border border-slate-500 bg-slate-950/90 px-2 py-1 text-xs text-white shadow-lg focus-within:ring-2 focus-within:ring-sky-400">
-        <div className="ft-process-identity-lines min-w-0 flex-1"><h1 tabIndex={0} className="min-w-0 truncate whitespace-nowrap cursor-text select-text font-semibold text-xs" title={taskIdentity} aria-label={`Nome da tarefa: ${taskIdentity}`}>{taskIdentity}</h1><div className="ft-process-identity-meta"><span>{task.processNumber}</span><span aria-hidden="true"> · </span><span className="ft-fusion-category">{task.category}</span><span aria-hidden="true"> · </span><span title="Responsável pelo processo">{task.currentAssignee || 'Responsável não informado'}</span></div></div>
+        <div className="ft-process-identity-lines min-w-0 flex-1"><ProcessIdentityMarquee identity={taskIdentity}/><div className="ft-process-identity-meta"><span>{task.processNumber}</span><span aria-hidden="true"> · </span><span className="ft-fusion-category">{task.category}</span><span aria-hidden="true"> · </span><span title="Responsável pelo processo">{task.currentAssignee || 'Responsável não informado'}</span></div></div>
         <button type="button" aria-label="Copiar identificação completa da tarefa" title="Copiar identificação completa da tarefa"
           onClick={()=>void copyFloatingIdentity()} className="shrink-0 rounded p-1 hover:bg-transparent focus-visible:outline focus-visible:outline-sky-400">
           <Copy aria-hidden="true" className="h-4 w-4"/>
