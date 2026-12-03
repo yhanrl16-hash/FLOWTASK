@@ -129,6 +129,8 @@ export const DistratoScreenTab: React.FC<DistratoScreenTabProps> = ({
     outstandingSaleCostsAmount: outstandingSaleCosts,
   };
   const totals=calculateDistratoTotals(calculationData);
+  // Saldo contábil assinado para exibição; a restituição efetiva permanece não negativa.
+  const signedBalance=Math.round((totals.totalToReceive-totals.balanceDueAmount)*100)/100;
   const adminSuggestion=adminRetentionSuggestion(task.category,calculationData);
   const recommendation=adminSuggestion?.recommendation;
   const retentionBase=distratoRetentionBase(bilateralFields,totals.totalPaidAmount);
@@ -279,7 +281,7 @@ export const DistratoScreenTab: React.FC<DistratoScreenTabProps> = ({
         </div>
 
         {/* Saldo Líquido a Devolver / Receber */}
-        <div className="bg-white rounded-xl border border-emerald-200 p-4 shadow-xs bg-gradient-to-br from-emerald-50/50 to-white">
+        <div className={`bg-white rounded-xl border p-4 shadow-xs bg-gradient-to-br to-white ${signedBalance<0?'border-rose-400 from-rose-50/50':'border-emerald-200 from-emerald-50/50'}`}>
           <div className="flex items-center justify-between mb-2">
             <span className="text-xs font-medium text-emerald-800 uppercase tracking-wider">
               Total a Restituir / Receber
@@ -288,11 +290,11 @@ export const DistratoScreenTab: React.FC<DistratoScreenTabProps> = ({
               <DollarSign className="w-4 h-4" />
             </div>
           </div>
-          <div className="text-2xl font-bold text-emerald-700">
-            {clickable(totals.totalToReceive,'restituição líquida','net')}
+          <div className={`text-2xl font-bold ${signedBalance<0?'text-rose-600':'text-emerald-700'}`}>
+            {clickable(signedBalance,'saldo líquido do distrato','net')}
           </div>
           <p className="text-xs text-emerald-700/80 mt-1">
-            Valor líquido final disponível para devolução ao cliente
+            {signedBalance<0?'Saldo contábil negativo — não há valor a restituir ao cliente.':'Valor líquido final disponível para devolução ao cliente'}
           </p>
         </div>
       </div>
