@@ -3952,3 +3952,5 @@ tr.ft-revenue-responsibility-row > th[scope="row"] {
 .flowtask-app .ft-express-footer {background:var(--ft-surface,#1b293d);}
 .flowtask-app .ft-new-process-modal [hidden] {display:none!important;}
 @media(max-width:800px){.flowtask-app .ft-express-grid{grid-template-columns:minmax(0,1fr);}.flowtask-app .ft-express-preview{position:static;}.flowtask-app .ft-express-nav button{font-size:10px;padding:6px;}}
+
+.flowtask-app .ft-dock-item[data-dock-id="correction"]{--ft-dock-tab-color:#fb923c;}
