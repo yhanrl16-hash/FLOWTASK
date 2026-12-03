@@ -2038,7 +2038,7 @@ export function App() {
               reports={reportsVisited&&<ReportsView onBulkStageAdvance={authorizeProcessAction(currentUser,'approve')?handleBulkStageAdvance:undefined} tasks={tasks} stages={stages} users={users} now={now} onOpenTask={task=>setSelectedTask(tasks.find(item=>item.id===task.id)||task)}/>}
             />}
  
-          {currentView==='all_tasks'&&<nav aria-label="Subabas de Processos" className="mb-5 flex flex-wrap gap-2">{([['list','Todos os processos'],['queue','Fila inteligente']] as const).map(([id,label])=><button type="button" key={id} aria-current={processTab===id?'page':undefined} onClick={()=>setProcessTab(id)} className={'ft-navigation-tab rounded-lg px-5 py-2.5 text-sm font-semibold '+(processTab===id?'ft-settings-tab-active bg-indigo-700 text-white':'ft-settings-tab-inactive border border-slate-200 bg-white text-slate-700')}>{label}</button>)}</nav>}
+          {currentView==='all_tasks'&&<nav aria-label="Subabas de Processos" className="mb-5 flex flex-wrap gap-2">{([['list','Todos os processos'],['queue','Fila inteligente']] as const).map(([id,label])=><button type="button" key={id} aria-current={processTab===id?'page':undefined} onClick={()=>setProcessTab(id)} className={'ft-navigation-tab rounded-lg px-5 py-2.5 text-sm font-semibold '+(processTab===id?'ft-settings-tab-active bg-indigo-700 text-white':'ft-settings-tab-inactive border border-slate-200 bg-white text-slate-700')}>{label}</button>)}{authorizeProcessAction(currentUser,'create')&&<button type="button" className="ft-hub-create" onClick={()=>setShowNewTaskModal(true)}>+ Novo processo</button>}</nav>}
           {currentView==='all_tasks'&&processTab==='queue'&&renderFlowSection('queue')}
           {currentView === 'all_tasks' && processTab!=='queue' && (
             <ProcessListView
@@ -2062,9 +2062,11 @@ export function App() {
               onOpenEdit={(task) => setTaskForEdit(task)}
               onDeleteTask={handleDeleteTask}
               onDeleteDuplicateTask={handleDeleteDuplicateTask}
-              onOpenNewTask={() => setShowNewTaskModal(true)}
+              onOpenNewTask={authorizeProcessAction(currentUser,'create')?()=>setShowNewTaskModal(true):undefined}
               onOpenGoogleSheets={currentUser.role === 'Administrador' ? () => setShowGoogleSheetsModal(true) : undefined}
-              title="Todos os Processos e Tarefas"
+              title="Processos"
+              processHub
+              hubUserName={currentUser.name}
               defaultFilter={customFilter}
             />
           )}
