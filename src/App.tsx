@@ -65,6 +65,7 @@ import {addWorkingMs,calculateWorkingMsBetween,saturdayAccessKey,setSlaSaturdayA
 import {saturdayAccessFailure} from './utils/flowAvailability';
 import {watchSlaWorkSchedule,saveSlaWorkSchedule,watchSlaSaturdayAccesses,registerSlaSaturdayAccess} from './services/slaWorkSchedule';
 import { Navbar } from './components/Navbar';
+import {AccountSessionPanel} from './components/AccountSessionPanel';
 import {NavigationPageHeader} from './components/NavigationPageHeader';
 import {HoloGlobe} from './components/holograms/HoloGlobe';
 import {ContextualSettingsDrawer} from './components/ContextualSettingsDrawer';
@@ -361,7 +362,7 @@ export function App() {
   const [calendarTab,setCalendarTab]=useSessionDraftState<'calendar'|'notes'>(currentUser.id,'app-navigation','calendarTab','calendar');
   const [inlineSettingsOpen,setInlineSettingsOpen]=useState(false);
   const [calendarSettingsOpen,setCalendarSettingsOpen]=useState(false);
-  const [settingsTab, setSettingsTab] = useSessionDraftState<'parameters' | 'general' | 'appearance' | 'navigation' | 'accounts' | 'rules' | 'stages' | 'audit' | 'imports' | 'preferences' | 'report_templates'>(currentUser.id,'app-navigation','settingsTab','parameters');
+  const [settingsTab, setSettingsTab] = useSessionDraftState<'parameters' | 'general' | 'appearance' | 'navigation' | 'session' | 'accounts' | 'rules' | 'stages' | 'audit' | 'imports' | 'preferences' | 'report_templates'>(currentUser.id,'app-navigation','settingsTab','parameters');
   // A navegação legada continua válida, mas Parâmetros reúne os mesmos editores.
   // A migração altera apenas o endereço da interface, jamais os registros locais ou Firestore.
   const [parameterSection,setParameterSection]=useSessionDraftState<ParameterSection>(currentUser.id,'app-navigation','parameterSection','advanced');
@@ -779,6 +780,7 @@ export function App() {
   }, []);
 
   const [searchQuery, setSearchQuery] = useState('');
+  const [globalSearchOpen,setGlobalSearchOpen]=useState(false);
 
   const [selectedTask, setSelectedTask] = useState<ProcessTask | null>(null);
   const [commentRequestedTab,setCommentRequestedTab]=useState<'cliente'|'distrato'|'acordo'|'admin'|'pagamento'|'maintenance'|'aprovacao'|undefined>();
@@ -1796,7 +1798,7 @@ export function App() {
     setCurrentView(view);
   };
   const navigateWorkspace=(item:'calendar'|'notes'|'simulation')=>{navigateView(item==='simulation'?'simulation':'calendar');if(item!=='simulation')setCalendarTab(item);};
-  const navigationCommands=[{id:'dashboard',label:'Dashboard',run:()=>navigateView('dashboard')},{id:'all_tasks',label:'Processos',run:()=>navigateView('all_tasks')},{id:'my_tasks',label:'Minhas tarefas',run:()=>navigateView('my_tasks')},{id:'correction',label:'Processos em correção',run:()=>navigateView('correction')},{id:'overdue',label:'Processos vencidos',run:()=>navigateView('overdue')},{id:'approvals',label:'Aprovação',run:()=>navigateView('approvals')},{id:'payments',label:'Controle de pagamento',run:()=>navigateView('payments')},{id:'archive',label:'Arquivo',run:()=>navigateView('archive')},{id:'completed',label:'Finalizados',run:()=>navigateView('completed')},{id:'reports',label:'Relatórios',run:()=>navigateView('reports')},{id:'audit',label:'Auditoria',run:()=>navigateView('audit')},{id:'calendar',label:'Calendário',run:()=>navigateWorkspace('calendar')},{id:'notes',label:'Notas',run:()=>navigateWorkspace('notes')},{id:'simulation',label:'Simulação',run:()=>navigateWorkspace('simulation')},{id:'appearance',label:'Design Studio',run:()=>openNavigationSettings('appearance')},{id:'navigation',label:'Navigation Studio',run:()=>openNavigationSettings('navigation')},{id:'advanced_settings',label:'Configurações',run:()=>navigateView('advanced_settings')},...(currentUser.role==='Administrador'?[{id:'stages',label:'Flow Designer',run:()=>openNavigationSettings('stages')},{id:'accounts',label:'Identity Manager',run:()=>openNavigationSettings('accounts')},{id:'imports',label:'Importação de dados',run:()=>openNavigationSettings('imports')}]:[])];
+  const navigationCommands=[{id:'dashboard',label:'Dashboard',run:()=>navigateView('dashboard')},{id:'all_tasks',label:'Processos',run:()=>navigateView('all_tasks')},{id:'my_tasks',label:'Minhas tarefas',run:()=>navigateView('my_tasks')},{id:'correction',label:'Processos em correção',run:()=>navigateView('correction')},{id:'overdue',label:'Processos vencidos',run:()=>navigateView('overdue')},{id:'approvals',label:'Aprovação',run:()=>navigateView('approvals')},{id:'payments',label:'Controle de pagamento',run:()=>navigateView('payments')},{id:'archive',label:'Arquivo',run:()=>navigateView('archive')},{id:'completed',label:'Finalizados',run:()=>navigateView('completed')},{id:'reports',label:'Relatórios',run:()=>navigateView('reports')},{id:'audit',label:'Auditoria',run:()=>navigateView('audit')},{id:'calendar',label:'Calendário',run:()=>navigateWorkspace('calendar')},{id:'notes',label:'Notas',run:()=>navigateWorkspace('notes')},{id:'simulation',label:'Simulação',run:()=>navigateWorkspace('simulation')},{id:'appearance',label:'Design Studio',run:()=>openNavigationSettings('appearance')},{id:'navigation',label:'Navigation Studio',run:()=>openNavigationSettings('navigation')},{id:'advanced_settings',label:'Configurações',run:()=>navigateView('advanced_settings')},{id:'session',label:'Minha conta',run:()=>openNavigationSettings('session')},...(currentUser.role==='Administrador'?[{id:'stages',label:'Flow Designer',run:()=>openNavigationSettings('stages')},{id:'accounts',label:'Identity Manager',run:()=>openNavigationSettings('accounts')},{id:'imports',label:'Importação de dados',run:()=>openNavigationSettings('imports')}]:[])];
   const primaryView=primaryNavigationId(currentView);
   const internalNavigationReady=sharedReady&&sharedStagesReady&&!sharedError&&!sharedStagesError&&processSyncPending===0;
   const internalNavigationClockReady=slaScheduleReady&&saturdayAccessReady&&!slaScheduleError&&!saturdayAccessError;
@@ -1808,6 +1810,16 @@ export function App() {
     const count=navigationGroupCount([item.id],internalNavigationLists);
     return <button key={item.id} type="button" aria-current={selected?'page':undefined} onClick={()=>navigateView(item.id as NavView)} className={`ft-navigation-tab rounded-lg px-4 py-2.5 text-sm font-semibold transition ${selected?'ft-settings-tab-active bg-indigo-700 text-white':'ft-settings-tab-inactive border border-slate-200 bg-white text-slate-700'}`}>{item.id==='all_tasks'?'Todos os processos':item.label}{count!==undefined&&(!navigation.hideZero||count>0)&&<span className="ml-2 rounded bg-slate-700 px-1.5 py-0.5 text-xs font-bold text-white tabular-nums">{count}</span>}</button>;
   })}</nav>;
+  const currentPresenceLocation=resolvePresenceLocation({
+          currentView, settingsTab:effectiveSettingsTab==='session'?'general':settingsTab==='parameters'?(parameterSection==='advanced'||parameterSection==='session'?'general':parameterSection):settingsTab==='session'?'general':settingsTab, simulationTab:resolveSimulationTab(currentView,simulationTab),
+          showGoogleSheetsModal: showGoogleSheetsModal && currentUser.role === 'Administrador',
+          showStageManagerModal,
+          showNewTaskModal: showNewTaskModal && authorizeProcessAction(currentUser, 'create'),
+          editingTask: Boolean(taskForEdit) && canEditProcess(currentUser),
+          transferringTask: Boolean(taskForTransfer),
+          changingStage: Boolean(taskForStageChange),
+          viewingTask: Boolean(selectedTask),
+        });
   const renderSettingsEditors=(inline=false)=> (
 <section className="space-y-5">
 
@@ -1821,6 +1833,7 @@ export function App() {
                   ['general', 'Configurações gerais'],
                   ['appearance', 'Design Studio'],
                   ['navigation', 'Navigation Studio'],
+                  ['session', 'Minha conta'],
                   ['preferences', 'Preferências administrativas'],
                   ['report_templates', 'Modelos de relatórios'],
                   ['accounts', 'Identity Manager'],
@@ -1902,21 +1915,12 @@ export function App() {
 
   return (
     <NewFeaturesProvider key={currentUser.id} userId={currentUser.id}>
-    <div data-season={displayedSeason} data-design-theme={layoutColors.themeId||'glassy'} data-nav-sidebar={navigation.sidebar} data-nav-topbar={navigation.topbar} data-nav-breadcrumb={navigation.breadcrumb} className="flowtask-app min-h-screen bg-slate-100 flex flex-col text-slate-900 font-sans antialiased selection:bg-indigo-500 selection:text-white" style={{'--ft-card-blur':(layoutColors.cardBlur??24)+'px','--ft-globe-opacity':(layoutColors.globeOpacity??34)/100,'--ft-globe-brightness':(layoutColors.globeBrightness??122)/100,'--ft-globe-contrast':(layoutColors.globeContrast??116)/100,'--ft-globe-saturation':(layoutColors.globeSaturation??128)/100,'--ft-sidebar':layoutColors.sidebar,'--ft-topbar-text':(()=>{const h=layoutColors.surface.replace('#','');const c=[0,2,4].map(i=>parseInt(h.slice(i,i+2),16)/255).map(v=>v<=.04045?v/12.92:((v+.055)/1.055)**2.4);return (c[0]*.2126+c[1]*.7152+c[2]*.0722)>.24?'#142238':'#f8fafc';})(),'--ft-sidebar-text': '#f8fafc','--ft-sidebar-muted':'#c0c5d1','--ft-sidebar-active-text':(() => {const h=layoutColors.primary.replace('#','');const rgb=[0,2,4].map(i=>parseInt(h.slice(i,i+2),16)/255).map(v=>v<=.04045?v/12.92:((v+.055)/1.055)**2.4);return (rgb[0]*.2126+rgb[1]*.7152+rgb[2]*.0722)>.34?'#111827':'#ffffff';})(),'--ft-background':layoutColors.background,'--ft-primary':layoutColors.primary,'--ft-accent':layoutColors.accent,'--ft-surface':layoutColors.surface,'--ft-card-opacity':(layoutColors.cardOpacity??55)/100,'--ft-font-color':layoutColors.fontColor||'#f8fafc','--ft-muted-color':layoutColors.mutedColor||'#c0cbdc','--ft-heading-color':layoutColors.headingColor||'#ffffff','--ft-link-color':layoutColors.linkColor||'#8fbbff','--ft-input-text':layoutColors.inputTextColor||'#ffffff','--ft-input-bg':layoutColors.inputBackground||'#202633','--ft-border-color':layoutColors.borderColor||'#65728a','--ft-success':layoutColors.successColor||'#34d399','--ft-warning':layoutColors.warningColor||'#fbbf24','--ft-danger':layoutColors.dangerColor||'#fb7185','--ft-font-scale':(layoutColors.fontScale??100)/100,'--ft-font-weight':layoutColors.fontWeight??400,'--ft-contrast':(layoutColors.contrast??100)/100,'--ft-saturation':(layoutColors.saturation??100)/100,'--ft-line-height':(layoutColors.lineHeight??150)/100,'--ft-radius':(layoutColors.radius??12)+'px','--ft-photo-overlay':(layoutColors.photoOverlay??76)/100,'--ft-nav-opacity':(layoutColors.navOpacity??85)/100,'--ft-topbar-opacity':(layoutColors.topbarOpacity??88)/100,'--ft-settings-tab-bg':layoutColors.settingsTabBg||'#202a3c','--ft-settings-tab-text':layoutColors.settingsTabText||'#e8f0fc','--ft-settings-tab-active-text':layoutColors.settingsTabActiveText||'#ffffff','--ft-button-text':layoutColors.buttonText||'#ffffff','--ft-card-text':layoutColors.cardText||'#f8fafc','--ft-sidebar-custom-text':layoutColors.sidebarText||'#e1e8f5','--ft-topbar-custom-text':layoutColors.topbarText||'#f8fafc','--ft-shadow-strength':(layoutColors.shadowStrength??30)/100,'--ft-border-width':(layoutColors.borderWidth??1)+'px','--ft-letter-spacing':(layoutColors.letterSpacing??0)+'px','--ft-nav-hover-opacity':(layoutColors.navHoverOpacity??20)/100,'--ft-button-opacity':(layoutColors.buttonOpacity??100)/100,'--ft-field-opacity':(layoutColors.fieldOpacity??90)/100,'--ft-focus-width':(layoutColors.focusWidth??2)+'px','--ft-scrollbar-width':(layoutColors.scrollbarWidth??9)+'px','--ft-panel-padding':(layoutColors.panelPadding??16)+'px','--ft-transition-speed':(layoutColors.transitionSpeed??200)+'ms','--ft-wallpaper':workspaceWallpaper ? `url("${workspaceWallpaper}")` : undefined} as React.CSSProperties}>
+    <div data-season={displayedSeason} data-design-theme={layoutColors.themeId||'glassy'} data-nav-sidebar={navigation.sidebar} data-navigation-shell="dock-only" data-nav-topbar={navigation.topbar} data-nav-breadcrumb={navigation.breadcrumb} className="flowtask-app min-h-screen bg-slate-100 flex flex-col text-slate-900 font-sans antialiased selection:bg-indigo-500 selection:text-white" style={{'--ft-card-blur':(layoutColors.cardBlur??24)+'px','--ft-globe-opacity':(layoutColors.globeOpacity??34)/100,'--ft-globe-brightness':(layoutColors.globeBrightness??122)/100,'--ft-globe-contrast':(layoutColors.globeContrast??116)/100,'--ft-globe-saturation':(layoutColors.globeSaturation??128)/100,'--ft-sidebar':layoutColors.sidebar,'--ft-topbar-text':(()=>{const h=layoutColors.surface.replace('#','');const c=[0,2,4].map(i=>parseInt(h.slice(i,i+2),16)/255).map(v=>v<=.04045?v/12.92:((v+.055)/1.055)**2.4);return (c[0]*.2126+c[1]*.7152+c[2]*.0722)>.24?'#142238':'#f8fafc';})(),'--ft-sidebar-text': '#f8fafc','--ft-sidebar-muted':'#c0c5d1','--ft-sidebar-active-text':(() => {const h=layoutColors.primary.replace('#','');const rgb=[0,2,4].map(i=>parseInt(h.slice(i,i+2),16)/255).map(v=>v<=.04045?v/12.92:((v+.055)/1.055)**2.4);return (rgb[0]*.2126+rgb[1]*.7152+rgb[2]*.0722)>.34?'#111827':'#ffffff';})(),'--ft-background':layoutColors.background,'--ft-primary':layoutColors.primary,'--ft-accent':layoutColors.accent,'--ft-surface':layoutColors.surface,'--ft-card-opacity':(layoutColors.cardOpacity??55)/100,'--ft-font-color':layoutColors.fontColor||'#f8fafc','--ft-muted-color':layoutColors.mutedColor||'#c0cbdc','--ft-heading-color':layoutColors.headingColor||'#ffffff','--ft-link-color':layoutColors.linkColor||'#8fbbff','--ft-input-text':layoutColors.inputTextColor||'#ffffff','--ft-input-bg':layoutColors.inputBackground||'#202633','--ft-border-color':layoutColors.borderColor||'#65728a','--ft-success':layoutColors.successColor||'#34d399','--ft-warning':layoutColors.warningColor||'#fbbf24','--ft-danger':layoutColors.dangerColor||'#fb7185','--ft-font-scale':(layoutColors.fontScale??100)/100,'--ft-font-weight':layoutColors.fontWeight??400,'--ft-contrast':(layoutColors.contrast??100)/100,'--ft-saturation':(layoutColors.saturation??100)/100,'--ft-line-height':(layoutColors.lineHeight??150)/100,'--ft-radius':(layoutColors.radius??12)+'px','--ft-photo-overlay':(layoutColors.photoOverlay??76)/100,'--ft-nav-opacity':(layoutColors.navOpacity??85)/100,'--ft-topbar-opacity':(layoutColors.topbarOpacity??88)/100,'--ft-settings-tab-bg':layoutColors.settingsTabBg||'#202a3c','--ft-settings-tab-text':layoutColors.settingsTabText||'#e8f0fc','--ft-settings-tab-active-text':layoutColors.settingsTabActiveText||'#ffffff','--ft-button-text':layoutColors.buttonText||'#ffffff','--ft-card-text':layoutColors.cardText||'#f8fafc','--ft-sidebar-custom-text':layoutColors.sidebarText||'#e1e8f5','--ft-topbar-custom-text':layoutColors.topbarText||'#f8fafc','--ft-shadow-strength':(layoutColors.shadowStrength??30)/100,'--ft-border-width':(layoutColors.borderWidth??1)+'px','--ft-letter-spacing':(layoutColors.letterSpacing??0)+'px','--ft-nav-hover-opacity':(layoutColors.navHoverOpacity??20)/100,'--ft-button-opacity':(layoutColors.buttonOpacity??100)/100,'--ft-field-opacity':(layoutColors.fieldOpacity??90)/100,'--ft-focus-width':(layoutColors.focusWidth??2)+'px','--ft-scrollbar-width':(layoutColors.scrollbarWidth??9)+'px','--ft-panel-padding':(layoutColors.panelPadding??16)+'px','--ft-transition-speed':(layoutColors.transitionSpeed??200)+'ms','--ft-wallpaper':workspaceWallpaper ? `url("${workspaceWallpaper}")` : undefined} as React.CSSProperties}>
       <LatestUpdateNotice uid={currentUser.id}/>
-      <Navbar
+      <Navbar searchOpen={globalSearchOpen} onSearchOpenChange={setGlobalSearchOpen}
         preferences={navigation} commands={navigationCommands} onToggleSidebar={toggleNavigation} onNavigateHome={()=>navigateView('dashboard')} onOpenSettings={()=>openNavigationSettings('navigation')} onOpenTheme={()=>openNavigationSettings('appearance')} onOpenEvents={()=>navigateWorkspace('calendar')} onOpenNotes={()=>navigateWorkspace('notes')} onOpenSimulation={()=>navigateWorkspace('simulation')} onOpenReports={()=>navigateView('reports')} canCreate={authorizeProcessAction(currentUser,'create')} sync={{ready:sharedReady&&sharedStagesReady&&!sharedError&&!sharedStagesError&&processSyncPending===0,error:!!(sharedError||sharedStagesError),pending:processSyncPending}} now={now}
         currentUser={currentUser}
-        presenceLocation={resolvePresenceLocation({
-          currentView, settingsTab:settingsTab==='parameters'?(parameterSection==='advanced'?'general':parameterSection):settingsTab, simulationTab:resolveSimulationTab(currentView,simulationTab),
-          showGoogleSheetsModal: showGoogleSheetsModal && currentUser.role === 'Administrador',
-          showStageManagerModal,
-          showNewTaskModal: showNewTaskModal && authorizeProcessAction(currentUser, 'create'),
-          editingTask: Boolean(taskForEdit) && canEditProcess(currentUser),
-          transferringTask: Boolean(taskForTransfer),
-          changingStage: Boolean(taskForStageChange),
-          viewingTask: Boolean(selectedTask),
-        })}
+        presenceLocation={currentPresenceLocation}
         users={users}
         notifications={notifications}
         exportFile={exportFile}
@@ -1931,10 +1935,10 @@ export function App() {
       />
 
       {/* Avisos globais, conflitos e arquivos de exportação são exibidos
-          exclusivamente na Central de Notificações da Navbar. */}
+          exclusivamente na Central de Notificações isolada. */}
 
       <div className="ft-nav-shell flex-1 flex w-full pl-16 lg:pl-56">
-        <Sidebar
+        <Sidebar canCreate={authorizeProcessAction(currentUser,'create')} onOpenNewTask={()=>{if(authorizeProcessAction(currentUser,'create'))setShowNewTaskModal(true);}} onOpenSearch={()=>setGlobalSearchOpen(true)}
           order={navigation.order} preferences={navigation} onPreferences={p=>{if(navigationPreview){setNavigationPreview(p);}else{try{localStorage.setItem(navigationKey(currentUser.id),JSON.stringify(p));setSavedNavigation(p);}catch{setNavigationNotice('Não foi possível memorizar grupos.');}}}} onToggle={toggleNavigation} onSettingsSection={openNavigationSettings} settingsSection={effectiveSettingsTab} dashboardTab={dashboardTab} clockReady={slaScheduleReady&&saturdayAccessReady&&!slaScheduleError&&!saturdayAccessError}
           currentView={currentView}
           calendarTab={calendarTab}
@@ -1982,6 +1986,7 @@ export function App() {
               setParameterSection(section);
               setCalendarSettingsOpen(false);setInlineSettingsOpen(true);
             }}/>
+
           {primaryView==='all_tasks'&&renderInternalTabs('Gestão de processos',processInternalTabs)}
           {primaryView==='approvals'&&renderInternalTabs('Fluxo operacional',operationalInternalTabs)}
           {primaryView==='advanced_settings'&&<nav aria-label="Configurações e informações" className="mb-5 flex flex-wrap items-center gap-2">
@@ -2008,7 +2013,6 @@ export function App() {
               currentUserId={currentUser.id} isAdmin={currentUser.role==='Administrador'} showMoveControls={dashboardMoveControls}
               mode={dashboardTab} onMode={tab=>{setDashboardTab(tab);if(tab==='reports')setReportsVisited(true);}}
               onOpenTask={task=>setSelectedTask(task)} onNavigateToFilter={handleNavigateToFilter}
-              onNewTask={()=>setShowNewTaskModal(true)}
               onSheets={currentUser.role==='Administrador'?()=>setShowGoogleSheetsModal(true):undefined}
               onSettings={()=>{setInlineSettingsOpen(false);setCalendarSettingsOpen(false);setDashboardSettingsOpen(true);}}
               renderIntelligence={(section,scope)=>renderFlowSection(section,scope)}
@@ -2232,6 +2236,7 @@ export function App() {
           {isSimulationView(currentView)&&<SimulationView tasks={tasks} userId={currentUser.id} onSaveAllGeneratedComments={handleSaveAllGeneratedComments} isAdmin={currentUser.role==='Administrador'} tab={resolveSimulationTab(currentView,simulationTab)} onTabChange={tab=>{setSimulationTab(tab);setCurrentView('simulation');}} onSaveInstallments={(id,data)=>{const current=tasks.find(t=>t.id===id);return current?handleUpdateTask(synchronizeMaintenanceToAdmin(current,data)):false;}} onSaveGeneratedComment={handleSaveGeneratedComment} onSaveFinancialSourceValue={handleSaveSimulationSource} onAddFinancialSourceItem={handleAddSimulationSource} onNavigateToProcess={(task,tab)=>{setCommentRequestedTab(tab);setSelectedTask(tasks.find(current=>current.id===task.id)||task);}}/>}
 
           {(['advanced_settings', 'rules_config', 'accounts', 'stage_config'] as NavView[]).includes(currentView) && renderSettingsEditors()}
+          <AccountSessionPanel user={currentUser} location={currentPresenceLocation} visible={currentView==='advanced_settings'&&effectiveSettingsTab==='session'} sync={{ready:sharedReady&&sharedStagesReady&&!sharedError&&!sharedStagesError&&processSyncPending===0,error:!!(sharedError||sharedStagesError),pending:processSyncPending}} onTheme={()=>openNavigationSettings('appearance')} onNavigation={()=>openNavigationSettings('navigation')}/>
 
           {currentView === 'about' && (
             <AboutAppView onDecline={exitAccount} confirmed={aboutTermsConfirmed} onConfirm={confirmAboutTerms} />
