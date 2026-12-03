@@ -73,22 +73,23 @@ assert.deepEqual(getUnifiedArchiveProcesses(unified,finishedStages).map(item=>it
 const dashboardView=readFileSync('src/components/DashboardView.tsx','utf8');
 const dashboard=dashboardView+readFileSync('src/utils/dashboardSnapshot.ts','utf8');
 const sidebar=readFileSync('src/components/Sidebar.tsx','utf8');
+const navLists=readFileSync('src/utils/navigationGroupCounts.ts','utf8');
 const app=readFileSync('src/App.tsx','utf8');
 for(const group of ['approvals','payments','completed'] as const){
  assert.ok(dashboard.includes(group==='approvals'?'approvalNavigationCount(tasks,stages,now)':`getProcessesInNavigationGroup(tasks,stages,'${group}').length`),
   'Dashboard deve usar o grupo real: '+group);
- assert.ok(sidebar.includes(group==='approvals'?'approvalNavigationCount(tasks,stages,now)':`getProcessesInNavigationGroup(tasks,stages,'${group}').length`),
+ assert.ok(navLists.includes(group==='approvals'?'getApprovalNavigationBuckets(tasks,stages,now)':`getProcessesInNavigationGroup(tasks,stages,'${group}')`),
   'Menu deve contar o mesmo grupo: '+group);
  assert.ok(app.includes(group==='approvals'?'tasks={buckets[approvalTab]}':`tasks={getProcessesInNavigationGroup(tasks,stages,'${group}')}`),
   'Clique no menu deve abrir o mesmo conjunto: '+group);
  assert.ok(dashboard.includes(`onNavigateToFilter('group', '${group}')`),
   'Clique no card deve abrir a lista visual correta: '+group);
 }
-assert.ok(sidebar.includes('archiveNavigationCount(tasks,stages)')&&dashboard.includes('archiveNavigationCount(tasks,stages)'),'Contagem do Arquivo soma as duas subguias reais');
+assert.ok(navLists.includes('getArchiveNavigationBuckets(tasks,stages)')&&dashboard.includes('archiveNavigationCount(tasks,stages)'),'Contagem do Arquivo soma as duas subguias reais');
 assert.ok(app.includes('tasks={archiveBuckets[archiveTab]}')&&app.includes('getArchiveNavigationBuckets(tasks,stages)'),'Arquivo usa a lista única');
-assert.ok(sidebar.includes("id: 'completed'"),'Finalizados possui menu próprio');
+assert.ok(sidebar.includes("id: 'completed'"),'Finalizados permanece disponível no catálogo interno');
 assert.ok(app.includes("tasks={getOverdueProcesses(tasks,stages,now)}"));
-assert.ok(sidebar.includes("getOverdueProcesses(tasks,stages,now).length"));
+assert.ok(navLists.includes("getOverdueProcesses(tasks,stages,now)"));
 assert.ok(dashboard.includes('calculateProcessSLA(t, stages, now)'),
  'Indicadores de SLA devem considerar pausas e isenções');
 assert.ok(dashboard.includes('emEtapaFinalCount'),
@@ -101,9 +102,9 @@ assert.ok(sharedStagesSource.includes('includeMetadataChanges:true')&&sharedStag
  'Configuração de etapas em cache não pode redefinir SLA e grupos antes da confirmação');
 assert.ok(app.includes("currentView === 'overdue' && sharedReady && sharedStagesReady"),
  'Lista de vencidos exige processos e etapas confirmados');
-assert.ok(app.includes('processDataReady={sharedReady&&sharedStagesReady}'),
+assert.ok(app.includes('processDataReady={sharedReady&&sharedStagesReady&&!sharedError&&!sharedStagesError&&processSyncPending===0}'),
  'Menu usa a mesma condição de prontidão da listagem');
-assert.ok(sidebar.includes('processDataReady && item.badge'),
+assert.ok(sidebar.includes('processDataReady&&preferences.showCounts&&count!==undefined'),
  'Não apresentar badge falso durante carregamento inicial');
 console.log('Dashboard e menu: 94 totais, 31 agrupados/1 etapa final, aprovação, pagamento, arquivo, remessas e SLA coerentes OK.');
 
