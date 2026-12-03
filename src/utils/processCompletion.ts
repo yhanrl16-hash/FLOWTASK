@@ -2,8 +2,15 @@ import {appendStageTransitionComment} from './stageTransitionComment';
 import {buildFinalHandoffComment} from './finalHandoffComment';
 import type {ProcessTask,Stage} from '../types';
 import {isTaskClosed,isTaskCompletedOrFinal,isTaskApproved,isStageAfterApproval} from './sla';
+/** Recognize legacy post-approval stage labels even when approval metadata is incomplete. */
+function inspectionPostApprovalStage(stageId:string,stages:Stage[]):boolean{
+ const stage=stages.find(s=>s.id===stageId);
+ if(!stage)return false;
+ const name=stage.name.normalize('NFD').replace(/[\u0300-\u036f]/g,'').trim().toLowerCase();
+ return /^(?:processo aprovado|aprovad[oa]s?|aguardando assinatura|programacao financeira|encaminhado (?:p\/|para) pagamento|aguardando pagamento|em pagamento|pagamento realizado|pagamento em andamento|remessa bancaria|aguardando arquivo|encaminhado (?:p\/|para) arquivo)(?:$|\s)/.test(name);
+}
 export function inspectionDeadlineApplies(task:Pick<ProcessTask,'category'|'currentStageId'|'completionRegistration'> & Partial<Pick<ProcessTask,'approvals'|'approvalEffectiveRegistration'|'isArchived'>>,stages:Stage[]=[]):boolean{
- return !task.isArchived&&!task.approvalEffectiveRegistration?.approvedAt&&!isStageAfterApproval(task.currentStageId,stages)&&task.category!=='Distrato Bilateral'&&!isTaskClosed(task.currentStageId,stages)&&!isTaskApproved(task as ProcessTask,stages)&&(!task.completionRegistration||task.completionRegistration.stageId!==task.currentStageId);
+ return !task.isArchived&&!task.approvalEffectiveRegistration?.approvedAt&&!isStageAfterApproval(task.currentStageId,stages)&&!inspectionPostApprovalStage(task.currentStageId,stages)&&task.category!=='Distrato Bilateral'&&!isTaskClosed(task.currentStageId,stages)&&!isTaskApproved(task as ProcessTask,stages)&&(!task.completionRegistration||task.completionRegistration.stageId!==task.currentStageId);
 }
 export function completeProcessRecord(task:ProcessTask,stages:Stage[],actor:{id:string;name:string;role?:string},now=new Date().toISOString()):ProcessTask{
  if(isTaskCompletedOrFinal(task.currentStageId,stages)&&!task.timers.some(timer=>timer.status==='em_andamento'))return task;
