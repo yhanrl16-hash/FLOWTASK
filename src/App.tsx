@@ -782,6 +782,26 @@ export function App() {
   const [globalSearchOpen,setGlobalSearchOpen]=useState(false);
 
   const [selectedTask, setSelectedTask] = useState<ProcessTask | null>(null);
+  const [minimizedProcessIds,setMinimizedProcessIds]=useState<string[]>([]);
+  useEffect(()=>{setMinimizedProcessIds([]);},[currentUser.id]);
+  const minimizeProcess=(task:ProcessTask)=>{
+    setMinimizedProcessIds(ids=>ids.includes(task.id)?ids:[...ids,task.id]);
+    setSelectedTask(null);
+    setCommentRequestedTab(undefined);
+  };
+  const restoreMinimizedProcess=(id:string)=>{
+    const task=tasks.find(row=>row.id===id);
+    if(!task){setMinimizedProcessIds(ids=>ids.filter(value=>value!==id));return;}
+    setMinimizedProcessIds(ids=>ids.filter(value=>value!==id));
+    setCommentRequestedTab(undefined);
+    setSelectedTask(task);
+  };
+  useEffect(()=>{
+    if(selectedTask)setMinimizedProcessIds(ids=>ids.filter(id=>id!==selectedTask.id));
+  },[selectedTask?.id]);
+  useEffect(()=>{
+    if(sharedReady&&!sharedError)setMinimizedProcessIds(ids=>ids.filter(id=>tasks.some(task=>task.id===id)));
+  },[tasks,sharedReady,sharedError]);
   const [commentRequestedTab,setCommentRequestedTab]=useState<'cliente'|'distrato'|'acordo'|'admin'|'pagamento'|'maintenance'|'aprovacao'|undefined>();
   const [taskForStageChange, setTaskForStageChange] = useState<ProcessTask | null>(null);
   const [taskForTransfer, setTaskForTransfer] = useState<ProcessTask | null>(null);
@@ -1936,7 +1956,7 @@ export function App() {
           exclusivamente na Central de Notificações isolada. */}
 
       <div className="ft-nav-shell flex-1 flex w-full pl-16 lg:pl-56">
-        <Sidebar canCreate={authorizeProcessAction(currentUser,'create')} onOpenNewTask={()=>{if(authorizeProcessAction(currentUser,'create'))setShowNewTaskModal(true);}} onOpenSearch={()=>setGlobalSearchOpen(true)}
+        <Sidebar minimizedProcesses={minimizedProcessIds.flatMap(id=>{const task=tasks.find(row=>row.id===id);return task?[task]:[];})} onRestoreProcess={id=>{if(selectedTask&&selectedTask.id!==id)setMinimizedProcessIds(ids=>ids.includes(selectedTask.id)?ids:[...ids,selectedTask.id]);restoreMinimizedProcess(id);}} onCloseMinimizedProcess={id=>setMinimizedProcessIds(ids=>ids.filter(value=>value!==id))} canCreate={authorizeProcessAction(currentUser,'create')} onOpenNewTask={()=>{if(authorizeProcessAction(currentUser,'create'))setShowNewTaskModal(true);}} onOpenSearch={()=>setGlobalSearchOpen(true)}
           order={navigation.order} preferences={navigation} onPreferences={p=>{if(navigationPreview){setNavigationPreview(p);}else{try{localStorage.setItem(navigationKey(currentUser.id),JSON.stringify(p));setSavedNavigation(p);}catch{setNavigationNotice('Não foi possível memorizar grupos.');}}}} onToggle={toggleNavigation} onSettingsSection={openNavigationSettings} settingsSection={effectiveSettingsTab} dashboardTab={dashboardTab} clockReady={slaScheduleReady&&saturdayAccessReady&&!slaScheduleError&&!saturdayAccessError}
           currentView={currentView}
           calendarTab={calendarTab}
@@ -1955,7 +1975,7 @@ export function App() {
         <main className={`ft-unified-main relative isolate flex-1 p-4 sm:p-6 lg:p-8 overflow-y-auto min-w-0 ${currentView === 'dashboard' ? 'ft-unified-dashboard' : 'ft-unified-page'}`}>
           {/* Globo holográfico central da versão original: permanece ATRÁS das janelas.
               O detalhe do processo usa uma instância própria enquanto este plano fica oculto. */}
-          {!selectedTask && <div className="ft-app-hologram-background pointer-events-none fixed inset-y-16 right-0 left-16 z-0 flex items-center justify-center overflow-hidden lg:left-56" aria-hidden="true">
+          {<div className="ft-app-hologram-background pointer-events-none fixed inset-y-16 right-0 left-16 z-0 flex items-center justify-center overflow-hidden lg:left-56" aria-hidden="true">
             <div className="translate-x-[7%] opacity-30" style={{width:`min(${layoutColors.globeSize??620}px,75vw)`}}>
               <HoloGlobe size={layoutColors.globeSize??620}/>
             </div>
@@ -2306,6 +2326,7 @@ export function App() {
           users={users}
           currentUser={currentUser}
           now={now}
+          onMinimize={()=>minimizeProcess(selectedTask)}
           onClose={() => {setSelectedTask(null);setCommentRequestedTab(undefined);}}
           onOpenStageChange={(task) => { if (authorizeProcessAction(currentUser, 'approve')) setTaskForStageChange(task); else window.alert('Sem permissão para alterar etapas.'); }}
           onOpenTransfer={(task) => { if (authorizeProcessAction(currentUser, 'transfer')) setTaskForTransfer(task); else window.alert('Sem permissão para transferir processos.'); }}
