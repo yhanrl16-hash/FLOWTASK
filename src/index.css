@@ -3539,3 +3539,37 @@ tr.ft-revenue-responsibility-row > th[scope="row"] {
 .flowtask-app .ft-process-fixed-header{gap:5px;padding-block:calc(5px + env(safe-area-inset-top,0px)) 5px;}
 .flowtask-app .ft-process-sla-compact .ft-sla-timing{flex:0 1 auto;}
 @media(max-width:600px){.flowtask-app .ft-process-sla-summary{flex-wrap:wrap;height:auto;}.flowtask-app .ft-process-priority-inline{flex-basis:100%;}}
+
+/* Process Canvas — compact internal dock, independent of general navigation. */
+.flowtask-app .flowtask-process .ft-process-tabs {
+ display:flex; flex-wrap:wrap; justify-content:space-evenly; align-items:center;
+ gap:4px; padding:4px; min-width:0; overflow:visible;
+}
+.flowtask-app .flowtask-process .ft-process-tabs > button.ft-navigation-tab {
+ flex:0 0 auto; width:max-content; max-width:100%; min-width:32px;
+ min-height:32px; padding:4px 7px; gap:4px;
+ border:1px solid color-mix(in srgb,var(--ft-process-tab-label,#93c5fd) 55%,var(--ft-border-color,#8495aa)) !important;
+ border-radius:9px; color:var(--ft-process-tab-label,#93c5fd) !important;
+}
+.flowtask-app .flowtask-process .ft-process-tabs > button.ft-navigation-tab > svg {
+ color:var(--ft-process-tab-label,#93c5fd) !important;
+}
+.flowtask-app .flowtask-process .ft-process-tabs > button.ft-navigation-tab > .ft-process-tab-label {
+ display:none; white-space:normal; overflow-wrap:anywhere; text-align:center;
+}
+.flowtask-app .flowtask-process .ft-process-tabs > button.ft-navigation-tab:is([aria-selected="true"],:hover,:focus-visible) > .ft-process-tab-label {
+ display:inline; flex:0 1 auto;
+}
+.flowtask-app .flowtask-process .ft-process-tabs > button.ft-navigation-tab:is([aria-selected="true"],:hover,:focus-visible) {
+ border-color:var(--ft-process-tab-label,#93c5fd) !important;
+ box-shadow:0 0 8px color-mix(in srgb,var(--ft-process-tab-label,#93c5fd) 35%,transparent),inset 0 0 8px color-mix(in srgb,var(--ft-process-tab-label,#93c5fd) 15%,transparent);
+}
+.flowtask-app .ft-process-tab-count {
+ font-size:10px; line-height:1.2; font-variant-numeric:tabular-nums; color:inherit;
+}
+.flowtask-app .ft-process-sla-summary .ft-process-priority-inline {flex:1 1 260px;min-width:0;}
+.flowtask-app .ft-process-sla-summary .ft-process-sla-compact {flex:0 1 auto;}
+@media(max-width:600px){
+ .flowtask-app .ft-process-sla-summary .ft-process-priority-inline {flex:1 1 100%;}
+ .flowtask-app .flowtask-process .ft-process-tabs > button.ft-navigation-tab {max-width:100%;}
+}

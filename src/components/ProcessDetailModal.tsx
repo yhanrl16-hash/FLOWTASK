@@ -1356,11 +1356,11 @@ export const ProcessDetailModal: React.FC<ProcessDetailModalProps> = ({
           </div>
         <div ref={processTabsRef} role="tablist" aria-label="Abas do processo" onKeyDown={handleProcessTabKeyDown} className="ft-process-tabs flex flex-wrap justify-evenly shrink-0 items-center rounded-xl border border-slate-400/70 px-1 py-1">
           {[
-            ...(hasMaintenanceTab ? [{ id: 'maintenance', label: 'Manutenção', icon: Calculator }] : []),
-            { id: 'resumo', label: 'Resumo', icon: FileText },
+            ...(hasMaintenanceTab ? [{ id: 'maintenance', label: 'Manutenção de parcelas', icon: Calculator }] : []),
+            { id: 'resumo', label: 'Resumo e dados do cliente', icon: FileText },
             { id: 'distrato', label: 'Distrato', icon: Calculator, isHighlight: true },
             ...(task.category === 'Acordo Jurídico' || task.agreementData
-              ? [{ id: 'acordo', label: 'Acordo Jurídico', icon: Gavel }]
+              ? [{ id: 'acordo', label: 'Acordo judicial', icon: Gavel }]
               : []),
             ...(task.category === 'Distrato Unilateral' ||
             task.category === 'Distrato Bilateral' ||
@@ -1368,38 +1368,38 @@ export const ProcessDetailModal: React.FC<ProcessDetailModalProps> = ({
               ? [
                   {
                     id: 'admin',
-                    label: 'Cancelamento',
+                    label: 'Cancelamento administrativo',
                     icon: Camera,
                     hasAlert: adminTabPending,
                     alertTitle: 'Cancelamento administrativo pendente de conclusão',
                   },
                 ]
               : []),
-            {id:'revisao',label:'Revisão',icon:ShieldCheck,hasAlert:reviewTabPending,alertTitle:'Revisão pendente de conclusão'},
-            { id: 'etapas', label: 'Etapas', icon: Clock },
+            {id:'revisao',label:'Revisão do processo',icon:ShieldCheck,hasAlert:reviewTabPending,alertTitle:'Revisão pendente de conclusão'},
+            { id: 'etapas', label: 'Etapas, timers e histórico', icon: Clock },
             {
               id: 'comentarios',
-              label: `Comentários (${task.comments.length})`,
+              label: 'Comentários', count: task.comments.length,
               icon: MessageSquare,
             },
             {
               id: 'pendencias',
-              label: `Pendências (${visiblePendings.filter(p=>p.status!=='concluida').length})`,
+              label: 'Pendências', count: visiblePendings.filter(p=>p.status!=='concluida').length,
               icon: ListTodo,
             },
             {
               id: 'documentos',
-              label: `Documentos (${task.documents.length})`,
+              label: 'Documentos', count: task.documents.length,
               icon: Paperclip,
             },
             {
               id: 'aprovacao',
-              label: 'Aprovação',
+              label: 'Aprovação do processo',
               icon: CheckSquare,
             },
             {
               id: 'pagamento',
-              label: 'Pagamento',
+              label: 'Controle de pagamento',
               icon: CreditCard,
             },
           ].sort((a, b) => { const order = ['resumo', 'distrato', 'admin', 'revisao', 'documentos', 'etapas']; return (order.includes(a.id) ? order.indexOf(a.id) : 99) - (order.includes(b.id) ? order.indexOf(b.id) : 99); }).map((tab: any) => {
@@ -1411,7 +1411,8 @@ export const ProcessDetailModal: React.FC<ProcessDetailModalProps> = ({
                 type="button"
                 role="tab"
                 aria-selected={isActive}
-                title={tab.id==='revisao'?reviewLabel:tab.label}
+                title={tab.id==='revisao'?`${tab.label} · ${reviewLabel}`:tab.label}
+                aria-label={tab.label+(tab.count?` (${tab.count})`:'')}
                 id={'flowtask-process-tab-'+tab.id}
                 aria-controls="flowtask-process-active-panel"
                 tabIndex={isActive?0:-1}
@@ -1423,7 +1424,7 @@ export const ProcessDetailModal: React.FC<ProcessDetailModalProps> = ({
                 }`}
               >
                 <Icon className={`w-3.5 h-3.5 ${isActive ? 'text-indigo-600' : 'text-slate-400'}`} />
-                <span className="ft-process-tab-label whitespace-nowrap">{tab.label}</span>{tab.id === 'admin' && <NewBadge inline feature="admin-layout-v1" label="Novo painel de cancelamento administrativo" />}
+                <span className="ft-process-tab-label whitespace-nowrap">{tab.label}</span>{tab.count>0&&<span className="ft-process-tab-count" aria-hidden="true">{tab.count}</span>}{tab.id === 'admin' && <NewBadge inline feature="admin-layout-v1" label="Novo painel de cancelamento administrativo" />}
                 {tab.hasAlert && (
                   <span role="img" aria-label={tab.alertTitle} title={tab.alertTitle}
                     className="ft-pending-review-light inline-block h-2.5 w-2.5 shrink-0 rounded-full bg-red-500 animate-pulse" />
