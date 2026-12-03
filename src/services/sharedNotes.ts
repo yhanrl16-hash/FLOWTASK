@@ -29,6 +29,22 @@ export const NOTE_COLORS=[
  {name:'Areia',value:'#e7e5e4'},
 ] as const;
 const COLORS:readonly string[]=NOTE_COLORS.map(color=>color.value);
+const categoryKey=(value:string)=>value.normalize('NFD').replace(/[\u0300-\u036f]/g,'').trim().toLowerCase().replace(/\s+/g,' ');
+const CATEGORY_COLORS:Readonly<Record<string,string>>={
+ 'duvidas':'#fde68a','observacoes':'#bfdbfe','pendencias':'#fed7aa',
+ 'juridico':'#ddd6fe','financeiro':'#a7f3d0','conferencia de calculos':'#99f6e4',
+ 'tributario':'#bae6fd','documentacao':'#cbd5e1','orientacoes':'#f5d0fe',
+ 'acompanhamento':'#a5f3fc','inconsistencias':'#fecdd3','deliberacoes':'#c4b5fd',
+ 'lembretes':'#fef08a','atendimento':'#fbcfe8'
+};
+/** Stable defaults for built-in and custom categories, using only allowed Firestore colors. */
+export function defaultNoteCategoryColor(category?:string):string{
+ const key=categoryKey(category??'');
+ if(!key)return COLORS[0];
+ if(Object.hasOwn(CATEGORY_COLORS,key))return CATEGORY_COLORS[key];
+ let hash=0;for(const char of key)hash=(Math.imul(hash,31)+char.charCodeAt(0))>>>0;
+ return COLORS[hash%COLORS.length];
+}
 const NOTES_COLLECTION='flowtaskSharedNotes';
 const ID_PATTERN=/^[A-Za-z0-9_-]{1,100}$/;
 const isNote=(value:unknown):value is UserNote=>{
