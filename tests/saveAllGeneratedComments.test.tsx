@@ -56,7 +56,7 @@ const appSource=readFileSync('src/App.tsx','utf8');
 const sim=readFileSync('src/components/SimulationView.tsx','utf8');
 const parent=readFileSync('src/components/CommentGeneratorView.tsx','utf8');
 assert.match(municipalSource,/const entries=savedEntries;/);
-assert.match(municipalSource,/\.\.\.outputs\.map\(item=>\(\{model:item\.label,content:item\.text\.trim\(\)\}\)\)/,'Quatro textos tradicionais mantidos');
+assert.match(municipalSource,/\.\.\.outputs\.map\(item=>\(\{model:item\.label,content:modelText\(item.id,item.text\)\}\)\)/,'Quatro textos tradicionais mantidos');
 assert.match(municipalSource,/boletoResult\.name\?\[\{model:'Renomeação — boleto de receita'/,'Quinto texto opcional para renomeação do boleto');
 assert.match(municipalSource,/const success=onSaveAllGeneratedComments\(task\.id,entries\)/);
 assert.match(appSource,/updatedTask=appendGeneratedCommentBatch\(current,entries,currentUser,timestamp,batchId\)/);
