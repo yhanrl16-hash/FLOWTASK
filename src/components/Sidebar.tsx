@@ -236,12 +236,12 @@ export const Sidebar: React.FC<SidebarProps> = ({
     </button>;};
     return <footer className="ft-operational-dock-slot" data-auto-hide={dock.autoHide} style={{'--ft-dock-speed':dock.speed+'ms'} as React.CSSProperties}>
       <nav ref={dockRef} className="ft-operational-dock" aria-label="Operational Dock" data-expand={dock.expand} data-zoom={dock.zoom} data-indicator={dock.indicator}>
-        <div className="ft-dock-group ft-dock-left">{items.filter(item=>item.id!=='advanced_settings').slice(0,3).map(dockButton)}</div>
+        <div className="ft-dock-group ft-dock-left">{items.filter(item=>item.id!=='advanced_settings').slice(0,4).map(dockButton)}</div>
         <div className="ft-dock-center">
           {canCreate&&onOpenNewTask&&<button type="button" className="ft-dock-item ft-dock-create" aria-label="Novo processo" title="Novo processo" onClick={onOpenNewTask}><Plus size={26} className="ft-dock-icon" aria-hidden="true"/><span className="ft-dock-title">Novo processo</span></button>}
         </div>
         <div className="ft-dock-group ft-dock-right">
-          {[...items.filter(item=>item.id!=='advanced_settings').slice(3),...items.filter(item=>item.id==='advanced_settings')].map(dockButton)}
+          {[...items.filter(item=>item.id!=='advanced_settings').slice(4),...items.filter(item=>item.id==='advanced_settings')].map(dockButton)}
           {onOpenSearch&&<button type="button" className="ft-dock-item ft-dock-search-trigger" data-dock-id="search" aria-label="Pesquisa global (Ctrl+K)" title="Pesquisar · Ctrl+K" onClick={onOpenSearch}><Search size={22} className="ft-dock-icon" aria-hidden="true"/><span className="ft-dock-title">Pesquisar</span></button>}
         </div>
       </nav>
