@@ -2,6 +2,7 @@ import {processArchiveMediumLabel} from './documentMedium';
 import {taskNameLoteamento} from './processIdentity';
 import {registeredProcessFolder} from './approvalProcessSummary';
 import {getUnifiedArchiveProcesses} from './processNavigationCounts';
+import {getArchiveNavigationBuckets} from './archiveNavigation';
 import {confirmedArchiveDelivery} from './myPendingTasks';
 import {formatRemittanceDelivery,currentRemittanceDay} from './processRemittance';
 import {jsPDF} from 'jspdf';
@@ -50,9 +51,9 @@ export function groupArchiveReportRows(rows:ArchiveReportRow[]){
  * Lista apenas os dados presentes nos processos recebidos da aba Arquivo.
  * Não confundir encaminhamento ao Arquivo com arquivamento efetivamente concluído.
  */
-export function archiveReportRows(tasks:ProcessTask[],stages:Stage[]):ArchiveReportRow[]{
+export function archiveReportRows(tasks:ProcessTask[],stages:Stage[],pendingGuide=false):ArchiveReportRow[]{
  const stageById=new Map(stages.map(stage=>[stage.id,stage.name]));
- return getUnifiedArchiveProcesses(tasks,stages).map((task,index)=>{
+ return (pendingGuide?getArchiveNavigationBuckets(tasks,stages).pending:getUnifiedArchiveProcesses(tasks,stages)).map((task,index)=>{
   const delivery=confirmedArchiveDelivery(task);
   return {
    number:index+1,
@@ -60,9 +61,9 @@ export function archiveReportRows(tasks:ProcessTask[],stages:Stage[]):ArchiveRep
    category:task.category||'',
    unit:[task.enterprise,[task.quadra&&'QD '+task.quadra,task.lote&&'LT '+task.lote].filter(Boolean).join(' ')].filter(Boolean).join(' - '),
    stage:stageById.get(task.currentStageId)||'',
-   archiveStatus:task.isArchived&&task.archiveDestination!=='Depto Financeiro'?'Arquivado':'Encaminhado ao Arquivo',
+   archiveStatus:pendingGuide?'Pendente de envio':task.isArchived&&task.archiveDestination!=='Depto Financeiro'?'Arquivado':'Encaminhado ao Arquivo',
    taskId:task.processNumber||task.id,
-   archiveDate:delivery?.effectiveSentAt?formatRemittanceDelivery(delivery.effectiveSentAt):'',
+   archiveDate:!pendingGuide&&delivery?.effectiveSentAt?formatRemittanceDelivery(delivery.effectiveSentAt):'',
    documentMedium:processArchiveMediumLabel(task),
    identifier:archiveReportIdentifier(task),
    folderPath:task.archiveMedium==='digital'?archiveReportFolder(task):'',
@@ -72,11 +73,11 @@ export function archiveReportRows(tasks:ProcessTask[],stages:Stage[]):ArchiveRep
 
 /** Retorna o PDF para permitir verificação sem executar um download durante os testes. */
 export function createArchiveReportPdf(
- tasks:ProcessTask[],stages:Stage[],scope:ArchiveReportScope='filtered',issuedAt=new Date(),signer?:ArchiveReportSigner,
+ tasks:ProcessTask[],stages:Stage[],scope:ArchiveReportScope='filtered',issuedAt=new Date(),signer?:ArchiveReportSigner,pendingGuide=false,
 ):jsPDF{
- tasks=getUnifiedArchiveProcesses(tasks,stages);
+ tasks=pendingGuide?getArchiveNavigationBuckets(tasks,stages).pending:getUnifiedArchiveProcesses(tasks,stages);
  if(tasks.length===0)throw Error('Não há processos para incluir no relatório do Arquivo.');
- const rows=archiveReportRows(tasks,stages);
+ const rows=archiveReportRows(tasks,stages,pendingGuide);
  const dates=[...new Set(rows.map(r=>r.archiveDate))];
  const deliveryDate=dates.length===1?dates[0]:'conforme data/hora de cada processo';
  const archived=rows.filter(row=>row.archiveStatus==='Arquivado').length;
@@ -85,10 +86,10 @@ export function createArchiveReportPdf(
  const width=doc.internal.pageSize.getWidth();
  const height=doc.internal.pageSize.getHeight();
  const timestamp=issuedAt.toLocaleString('pt-BR',{timeZone:'America/Araguaina'});
- const title='RELATÓRIO DE PROCESSOS ENCAMINHADOS PARA O ARQUIVO';
+ const title=pendingGuide?'GUIA DE ENCAMINHAMENTO AO ARQUIVO':'RELATÓRIO DE PROCESSOS ENCAMINHADOS PARA O ARQUIVO';
  const y=drawReportHeader(doc,title,[
   'Emissão: '+timestamp+' | Abrangência: '+(scope==='selected'?'processos selecionados':'processos visíveis nos filtros'),
-  'Processos: '+rows.length+' | Arquivados: '+archived+' | Encaminhados ao Arquivo: '+inArchive,
+  pendingGuide?'Processos: '+rows.length+' | Pendentes de envio | Entrega não confirmada':'Processos: '+rows.length+' | Arquivados: '+archived+' | Encaminhados ao Arquivo: '+inArchive,
  ],false,false);
  const summary=['Distrato Unilateral','Distrato Bilateral','Acordo Jurídico'].map(category=>
   category+': '+tasks.filter(task=>task.category===category).length,
@@ -141,19 +142,19 @@ export function createArchiveReportPdf(
    doc.setFont('helvetica','normal');
    doc.text(jobLines,left+blockWidth/2,lineY+5+nameLines.length*3.4,{align:'center'});
    doc.setFontSize(7);
-   doc.text(doc.splitTextToSize('DATA DE RECEBIMENTO: '+deliveryDate,blockWidth),left+blockWidth/2,lineY+8+(nameLines.length+jobLines.length)*3.4,{align:'center'});
+   doc.text(doc.splitTextToSize(pendingGuide?'DATA DE EMISSÃO: '+timestamp:'DATA DE RECEBIMENTO: '+deliveryDate,blockWidth),left+blockWidth/2,lineY+8+(nameLines.length+jobLines.length)*3.4,{align:'center'});
    doc.setFontSize(8);
    doc.text('NOME: __________________________',right,lineY+5);
    doc.text('CARGO: _________________________',right,lineY+10);
    doc.setFontSize(7);
-   doc.text(doc.splitTextToSize('DATA DE RECEBIMENTO: '+deliveryDate,blockWidth),right+blockWidth/2,lineY+16,{align:'center'});
+   doc.text(doc.splitTextToSize(pendingGuide?'DATA DE RECEBIMENTO: ____/____/______  HORA: ____:____':'DATA DE RECEBIMENTO: '+deliveryDate,blockWidth),right+blockWidth/2,lineY+16,{align:'center'});
   }
   doc.setDrawColor(203,213,225);
   doc.line(14,height-13,width-14,height-13);
   doc.setFont('helvetica','normal');
   doc.setFontSize(7);
   doc.setTextColor(100,116,139);
-  doc.text('Relatório de consulta - não representa protocolo de arquivamento',14,height-8);
+  doc.text(pendingGuide?'Guia emitida antes da entrega - recebimento sujeito à confirmação':'Relatório de consulta - não representa protocolo de arquivamento',14,height-8);
   doc.text('Página '+page+' de '+totalPages,width-14,height-8,{align:'right'});
  }
  return doc;
@@ -164,4 +165,11 @@ export function exportArchiveReportPdf(tasks:ProcessTask[],stages:Stage[],scope:
  const doc=createArchiveReportPdf(tasks,stages,scope,issuedAt,signer);
  const suffix=currentRemittanceDay(issuedAt);
  downloadPdf(doc,'Relatorio_Arquivo_'+(scope==='selected'?'Selecionados_':'')+suffix+'.pdf');
+}
+
+/** Emissão anterior à entrega; não altera remessas, etapas nem dados financeiros. */
+export function exportPendingArchiveGuidePdf(tasks:ProcessTask[],stages:Stage[],scope:ArchiveReportScope='filtered',signer?:ArchiveReportSigner){
+ const issuedAt=new Date();
+ const doc=createArchiveReportPdf(tasks,stages,scope,issuedAt,signer,true);
+ downloadPdf(doc,'Guia_Encaminhamento_Arquivo_'+(scope==='selected'?'Selecionados_':'')+currentRemittanceDay(issuedAt)+'.pdf');
 }
