@@ -3889,6 +3889,8 @@ tr.ft-revenue-responsibility-row > th[scope="row"] {
 @media(max-width:1100px){.flowtask-app .ft-hub-filter-row{overflow-x:auto;scrollbar-width:thin;}.flowtask-app .ft-hub-filter-row > :not(.contents){flex-shrink:0;}}
 @media(max-width:850px){.flowtask-app .ft-hub-workspace,.flowtask-app .ft-hub-workspace:has(.ft-hub-side-closed){grid-template-columns:minmax(0,1fr);}.flowtask-app .ft-hub-workspace .ft-hub-side{min-height:0;width:100%;}.flowtask-app .ft-hub-workspace .ft-hub-results{height:min(var(--ft-hub-height,520px),70vh);}.flowtask-app .ft-hub-workspace .ft-hub-peek{height:auto;min-height:160px;max-height:60vh;}}
 
+.flowtask-app .ft-dock-item[data-dock-id="conference"]{--ft-dock-tab-color:#38bdf8;}
+
 /* Persistent operational navigation above the full-screen process, below blocking dialogs.
    Do not isolate the shell: its fixed Dock must participate in the app stacking order. */
 .flowtask-app[data-nav-sidebar="dock"] .ft-nav-shell {isolation:auto;}
