@@ -3,6 +3,9 @@ import {approvalNavigationCount} from '../utils/approvalNavigation';
 import { APP_VERSION } from '../services/releaseNotes';
 import {FlowtaskBrandMark} from './FlowtaskBrandMark';
 import React from 'react';
+import {DEFAULT_NAV,NAV_GROUPS,navigationGroup,type NavigationPrefs} from '../utils/navigationStudio';
+import {correctionProcesses} from '../utils/correctionNavigation';
+import {FilePenLine,FileText,Star,PanelLeftClose,PanelLeftOpen,Workflow,Palette,Users,Settings} from 'lucide-react';
 import {
   LayoutDashboard,
   CalendarDays,
@@ -39,6 +42,7 @@ export type NavView =
   | 'flowcharts'
   | 'all_tasks'
   | 'my_tasks'
+  | 'correction'
   | 'overdue'
   | 'approvals'
   | 'payments'
@@ -90,6 +94,8 @@ export function getSidebarItems(stages: Stage[]) {
       icon: UserCheck,
       badgeVariant: 'blue',
     },
+    {id:'correction',label:'Processos em Correção',icon:FilePenLine,badgeVariant:'amber'},
+    {id:'reports',label:'Relatórios',icon:FileText},
     {
       id: 'overdue',
       label: 'Processos Vencidos',
@@ -152,6 +158,11 @@ export function getSidebarItems(stages: Stage[]) {
 
 interface SidebarProps {
   order?: SidebarOrder;
+  preferences?: NavigationPrefs;
+  onPreferences?: (prefs:NavigationPrefs)=>void;
+  onToggle?:()=>void;
+  onSettingsSection?:(section:string)=>void;
+  clockReady?:boolean;
   currentView: NavView;
   onSelectView: (view: NavView) => void;
   calendarTab?: 'calendar' | 'notes';
@@ -180,174 +191,43 @@ export const Sidebar: React.FC<SidebarProps> = ({
   onOpenGoogleSheets,
   linkedSpreadsheetId,
   onEditBrandImage,
-  order = {},
+  order = {},preferences=DEFAULT_NAV,onPreferences,onToggle,onSettingsSection,clockReady=true,
 }) => {
-  const activeView = ['accounts', 'rules_config', 'stage_config'].includes(currentView)
-    ? 'advanced_settings'
-    : currentView;
+  const activeView = ['accounts', 'rules_config', 'stage_config'].includes(currentView)?'advanced_settings':currentView;
   const simulationActive=isSimulationView(currentView);
-  const workspaceActive = currentView === 'calendar'||simulationActive;
-  const [workspaceOpen, setWorkspaceOpen] = React.useState(() => workspaceActive);
-  React.useEffect(() => {
-    if (workspaceActive) setWorkspaceOpen(true);
-  }, [currentView]);
-  const allCount = tasks.length;
-  const myTasksCount = getMyPendingTasks(tasks, currentUser.name, stages).length;
-
-  // As abas, o dashboard e as listas usam exatamente a mesma classificação.
-  // Agrupamento de etapa não é equivalente a conclusão financeira ou aprovação.
-  const overdueCount = getOverdueProcesses(tasks,stages,now).length;
-  const approvalsCount = approvalNavigationCount(tasks,stages,now);
-  const paymentsCount = getProcessesInNavigationGroup(tasks,stages,'payments').length;
-  const completedCount = getProcessesInNavigationGroup(tasks,stages,'completed').length;
-  const archiveCount = archiveNavigationCount(tasks,stages);
-
-  const navItems = orderSidebarItems(getSidebarItems(stages), order.main);
-  const badges: Partial<Record<string, number>> = {
-    all_tasks: allCount, my_tasks: myTasksCount, overdue: overdueCount,
-    approvals: approvalsCount, payments: paymentsCount, completed: completedCount, archive: archiveCount,
-  };
-  const getBadgeStyle = (variant?: string) => {
-    switch (variant) {
-      case 'red':
-        return 'bg-rose-500 text-white font-bold animate-pulse';
-      case 'amber':
-        return 'bg-amber-100 text-amber-800 font-semibold';
-      case 'blue':
-        return 'bg-indigo-100 text-indigo-700 font-semibold';
-      default:
-        return 'bg-slate-200 text-slate-700 font-medium';
-    }
-  };
-
-  return (
-    <aside className="flowtask-sidebar fixed inset-y-0 left-0 z-40 w-16 lg:w-56 bg-[#102747] border-r border-blue-950 flex flex-col shrink-0 overflow-y-auto">
-      <div className="flex h-16 shrink-0 items-center justify-center gap-1 lg:justify-start lg:gap-2 lg:px-3">
-       <button type="button" onClick={onEditBrandImage} disabled={!onEditBrandImage} title="Personalizar ícone do FLOWTASK com imagem do computador"
-        aria-label="Alterar ícone do FLOWTASK: carregar imagem do computador"
-        className="flex h-12 w-12 shrink-0 items-center justify-center rounded-lg transition-colors hover:bg-white/10 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-sky-300 disabled:cursor-default">
-        <FlowtaskBrandMark size="sm"/>
-       </button>
-       <span className="hidden h-10 min-w-0 flex-col justify-center text-white lg:flex" aria-label={`FLOWTASK, versão ${APP_VERSION}`}>
-        <span className="ft-brand-wordmark text-[25px]" aria-hidden="true"/>
-        <span className="text-[10px] leading-[12px] font-semibold text-blue-200">v{APP_VERSION}</span>
-       </span>
-      </div>
-      <nav aria-label="Navegação principal" className="flex-1 px-3 space-y-1 overflow-y-auto">
-        <div className="hidden lg:block text-[10px] font-bold text-slate-400 uppercase tracking-wider px-3 py-1">
-          Navegação
-        </div>
-        {navItems.map((item) => {
-          if (item.id === 'workspace') {
-            return (
-              <div key="workspace" className="ft-workspace-group space-y-1">
-                <button
-                  id="workspace-toggle"
-                  type="button"
-                  title="Workspace"
-                  aria-label="Workspace"
-                  aria-expanded={workspaceOpen}
-                  aria-controls="workspace-menu"
-                  data-active={workspaceActive}
-                  onClick={() => setWorkspaceOpen(open => !open)}
-                  className="ft-workspace-toggle relative w-full flex items-center justify-between gap-2 px-2 py-3 text-sm font-semibold transition lg:px-3"
-                >
-                  <div className="flex min-w-0 items-center gap-2.5">
-                    <PanelsTopLeft className="h-4 w-4 shrink-0" aria-hidden="true"/>
-                    <span className={`ft-workspace-label hidden truncate lg:inline ${workspaceActive?'font-extrabold text-cyan-300':'text-slate-300'}`}>Workspace</span>
-                  </div>
-                  <ChevronDown className={`hidden h-4 w-4 shrink-0 transition-transform lg:block ${workspaceOpen?'rotate-180':''}`} aria-hidden="true"/>
-                  <span className="sr-only">{workspaceOpen?'Recolher':'Expandir'} opções de Workspace</span>
-                </button>
-                {workspaceOpen && (
-                  <div id="workspace-menu" role="group" aria-label="Ferramentas do Workspace" className="space-y-1 pl-1.5 lg:ml-4">
-                    {orderSidebarItems(workspaceItems, order.workspace).map(child => {
-                      const ChildIcon = child.icon;
-                      const selected = child.id==='simulation'?simulationActive:currentView==='calendar'&&calendarTab===child.id;
-                      return (
-                        <button
-                          key={child.id}
-                          type="button"
-                          title={child.label}
-                          aria-label={child.label}
-                          aria-current={selected ? 'page' : undefined}
-                          onClick={() => {
-                            if (onSelectWorkspaceItem) onSelectWorkspaceItem(child.id);
-                            else onSelectView(child.id === 'notes' ? 'calendar' : child.id);
-                          }}
-                          className="ft-navigation-tab ft-workspace-child relative flex w-full items-center gap-2.5 px-2 py-2.5 text-left text-xs font-semibold transition lg:px-3"
-                        >
-                          <ChildIcon className="h-4 w-4 shrink-0" aria-hidden="true"/>
-                          <span className={`ft-menu-label hidden truncate lg:inline ${selected?'font-extrabold text-cyan-300':'text-slate-300'}`}>{child.label}</span>
-                          {selected&&<span className="sr-only">Página atual</span>}
-                        </button>
-                      );
-                    })}
-                  </div>
-                )}
-              </div>
-            );
-          }
-          // Workspace is handled above; only actual NavView routes reach this button.
-          const route = item.id as NavView;
-          const isActive = activeView === route;
-          const Icon = item.icon;
-          const badge = badges[item.id] ?? (item.id.startsWith('category:') ? tasks.filter(task => {
-            const stage = stages.find(candidate => candidate.id === task.currentStageId);
-            return stage?.sidebarGroups?.length ? stage.sidebarGroups.includes(item.label) : stage?.sidebarGroup === item.label;
-          }).length : 0);
-          return (
-            <button
-              key={item.id}
-              title={item.label}
-              type="button"
-              aria-label={item.label}
-              aria-current={isActive ? 'page' : undefined}
-              onClick={() => onSelectView(route)}
-              className="ft-navigation-tab relative w-full flex items-center justify-between px-2 lg:px-3 py-3 text-sm font-semibold transition cursor-pointer"
-            >
-              <div className="flex items-center gap-2.5 truncate">
-                <Icon className="w-4 h-4 shrink-0 text-slate-400" />
-                <span className={`ft-menu-label hidden truncate lg:inline ${isActive?'font-extrabold text-cyan-300':'text-slate-300'}`}>{item.label}</span>
-              </div>
-              {isActive && (
-                <span className="sr-only">Seção atual</span>
-              )}
-              {processDataReady && badge > 0 && (
-                <span
-                  className={`hidden lg:inline text-[11px] px-2 py-0.5 rounded-full shrink-0 ${
-                    getBadgeStyle(item.badgeVariant)
-                  }`}
-                >
-                  {badge}
-                </span>
-              )}
-            </button>
-          );
-        })}
-
-        {onOpenGoogleSheets && (
-          <div className="pt-2">
-            <button
-              type="button"
-              aria-label="Google Sheets"
-              title="Google Sheets"
-              onClick={onOpenGoogleSheets}
-              className="w-full flex items-center justify-between px-2 lg:px-3 py-3 rounded-lg text-sm font-bold bg-emerald-950/60 hover:bg-emerald-900/80 text-emerald-300 border border-emerald-800/60 transition cursor-pointer"
-            >
-              <div className="flex items-center gap-2.5 truncate">
-                <FileSpreadsheet className="w-4 h-4 text-emerald-400 shrink-0" />
-                <span className="hidden truncate lg:inline">Google Sheets</span>
-              </div>
-              <span className={`text-[10px] px-1.5 py-0.5 rounded-full ${linkedSpreadsheetId ? 'bg-emerald-500/20 text-emerald-300 font-bold' : 'bg-slate-800 text-slate-400'}`}>
-                {linkedSpreadsheetId ? 'Vinculado' : 'Conectar'}
-              </span>
-            </button>
-          </div>
-        )}
-      </nav>
-
-    </aside>
-  );
+  const workspaceActive=currentView==='calendar'||simulationActive;
+  const compact=preferences.sidebar==='compact';
+  const [expanded,setExpanded]=React.useState<string[]>(()=>preferences.rememberGroups?preferences.expanded:DEFAULT_NAV.expanded);
+  React.useEffect(()=>{if(preferences.rememberGroups)setExpanded(preferences.expanded);},[preferences.expanded,preferences.rememberGroups]);
+  React.useEffect(()=>{if(preferences.autoExpand){const group=navigationGroup(currentView);setExpanded(old=>preferences.autoCollapse?[group]:old.includes(group)?old:[...old,group]);}},[currentView,preferences.autoExpand,preferences.autoCollapse]);
+  const toggleGroup=(id:string)=>{const next=expanded.includes(id)?expanded.filter(g=>g!==id):preferences.autoCollapse?[id]:[...expanded,id];setExpanded(next);if(preferences.rememberGroups)onPreferences?.({...preferences,expanded:next});};
+  const allCount=tasks.length;
+  const myTasksCount=getMyPendingTasks(tasks,currentUser.name,stages).length;
+  const overdueCount=getOverdueProcesses(tasks,stages,now).length;
+  const approvalsCount=approvalNavigationCount(tasks,stages,now);
+  const paymentsCount=getProcessesInNavigationGroup(tasks,stages,'payments').length;
+  const completedCount=getProcessesInNavigationGroup(tasks,stages,'completed').length;
+  const archiveCount=archiveNavigationCount(tasks,stages);
+  const badges:Partial<Record<string,number>>={all_tasks:allCount,my_tasks:myTasksCount,correction:correctionProcesses(tasks,stages).length,overdue:overdueCount,approvals:approvalsCount,payments:paymentsCount,completed:completedCount,archive:archiveCount};
+  const navItems=orderSidebarItems(getSidebarItems(stages),preferences.order.main??order.main);
+  type Item={id:string;label:string;icon:React.ElementType;badgeVariant?:string;action:()=>void;active:boolean};
+  const items:Item[]=navItems.filter(item=>item.id!=='workspace').map(item=>({...item,active:activeView===item.id,action:()=>onSelectView(item.id as NavView)}));
+  items.push(...orderSidebarItems(workspaceItems,preferences.order.workspace??order.workspace).map(child=>({...child,active:child.id==='simulation'?simulationActive:workspaceActive&&currentView==='calendar'&&calendarTab===child.id,action:()=>onSelectWorkspaceItem?onSelectWorkspaceItem(child.id):onSelectView(child.id==='notes'?'calendar':child.id)})));
+  if(onSettingsSection){items.push({id:'appearance',label:'Design Studio',icon:Palette,active:false,action:()=>onSettingsSection('appearance')},{id:'navigation',label:'Navigation Studio',icon:PanelLeftOpen,active:false,action:()=>onSettingsSection('navigation')});if(currentUser.role==='Administrador')items.push({id:'stages',label:'Flow Designer',icon:Workflow,active:false,action:()=>onSettingsSection('stages')},{id:'accounts',label:'Identity Manager',icon:Users,active:false,action:()=>onSettingsSection('accounts')},{id:'imports',label:'Importação de dados',icon:FileSpreadsheet,active:false,action:()=>onSettingsSection('imports')});}
+  if(onOpenGoogleSheets)items.push({id:'sheets',label:'Google Sheets',icon:FileSpreadsheet,active:false,action:onOpenGoogleSheets});
+  const visible=items.filter(i=>!preferences.hidden.includes(i.id)||i.active);
+  const button=(item:Item,key=item.id)=>{const Icon=item.icon;const badge=badges[item.id]??(item.id.startsWith('category:')?tasks.filter(t=>{const stage=stages.find(s=>s.id===t.currentStageId);return stage?.sidebarGroups?.length?stage.sidebarGroups.includes(item.label):stage?.sidebarGroup===item.label;}).length:undefined);return <button key={key} type="button" title={item.label} aria-label={item.label} aria-current={item.active?'page':undefined} onClick={item.action} className="ft-navigation-tab ft-nav-studio-link relative flex w-full items-center gap-2 rounded-lg px-2 py-2.5 text-left text-sm font-semibold"><Icon size={17} className="shrink-0"/><span className="ft-menu-label ft-nav-label flex-1 min-w-0">{item.label}</span>{item.id==='sheets'&&<span className="ft-nav-label text-[10px]">{linkedSpreadsheetId?'Vinculado':'Conectar'}</span>}{processDataReady&&(item.id!=='overdue'||clockReady)&&preferences.showCounts&&badge!==undefined&&(!preferences.hideZero||badge>0)&&<span className={'ft-nav-count rounded px-1.5 py-0.5 text-[10px] '+(item.badgeVariant==='red'?'bg-rose-800 text-white':item.badgeVariant==='amber'?'bg-amber-900 text-amber-100':'bg-slate-700 text-white')}>{badge}</span>}</button>;};
+  return <aside data-navigation-mode={preferences.sidebar} className="flowtask-sidebar ft-navigation-studio-sidebar fixed inset-y-0 left-0 z-40 flex flex-col overflow-y-auto">
+    <div className="ft-nav-brand flex h-16 shrink-0 items-center gap-2 px-2">
+      <button type="button" onClick={onEditBrandImage} disabled={!onEditBrandImage} title="Personalizar ícone do FLOWTASK"><FlowtaskBrandMark size="sm"/></button>
+      <span className="ft-nav-label flex-1 min-w-0" aria-label={`FLOWTASK, versão ${APP_VERSION}`}><span className="ft-brand-wordmark block text-xl"/><span className="text-[10px]">v{APP_VERSION}</span></span>
+      <button type="button" aria-label="Alternar menu lateral" title="Alternar menu lateral" onClick={onToggle}>{compact?<PanelLeftOpen size={18}/>:<PanelLeftClose size={18}/>}</button>
+    </div>
+    <nav aria-label="Navegação principal" className="flex-1 px-2 space-y-2 overflow-y-auto">
+      {visible.filter(i=>i.id==='dashboard').map(i=>button(i))}
+      {preferences.showFavorites&&preferences.favorites.some(id=>visible.some(i=>i.id===id))&&<section><p className="ft-nav-label flex gap-2 px-2 text-xs font-bold"><Star size={14}/> Favoritos</p>{preferences.favorites.map(id=>visible.find(i=>i.id===id)).filter((i):i is Item=>!!i).map(i=>button(i,'favorite:'+i.id))}</section>}
+      {preferences.groups.map(id=>{const group=NAV_GROUPS.find(g=>g[0]===id);const rows=visible.filter(i=>i.id!=='dashboard'&&i.id!=='about'&&navigationGroup(i.id)===id);if(!group||!rows.length)return null;const active=rows.some(i=>i.active),open=expanded.includes(id)||active&&preferences.autoExpand;const Icon=rows[0].icon;return <section key={id} className="ft-nav-group"><button type="button" className="ft-workspace-toggle flex w-full items-center gap-2 rounded-lg px-2 py-2 text-xs font-bold" aria-label={preferences.groupNames[id]||group[1]} aria-expanded={open} onClick={()=>{if(compact)onToggle?.();toggleGroup(id);}}><Icon size={17}/><span className="ft-nav-label flex-1 text-left">{preferences.groupNames[id]||group[1]}</span><ChevronDown size={14} className={'ft-nav-label '+(open?'rotate-180':'')}/></button>{open&&<div className="ft-nav-children space-y-1">{rows.map(i=>button(i))}</div>}</section>;})}
+      {visible.filter(i=>i.id==='about').map(i=>button(i))}
+    </nav>
+  </aside>;
 };
-
