@@ -51,10 +51,12 @@ assert.ok(identityMarkup.includes('copyFloatingIdentity()'),'Identificação con
 assert.ok(!detail.includes('showFloatingIdentity'),'Identificação não depende da rolagem');
 assert.match(detail,/className="flowtask-process ft-process-fullscreen fixed inset-0/);
 assert.match(neonCss,/\.flowtask-app\[data-nav-sidebar="dock"\] \.ft-process-fullscreen\{inset:0;\}/);
-assert.match(neonCss,/\.ft-process-topbar\{\s*display:grid;grid-template-columns:minmax\(0,1fr\)/);
+assert.match(neonCss,/\.ft-process-topbar\{\s*display:flex/);
+assert.match(neonCss,/\.ft-process-global-sla\{flex:1 1 360px/);
+assert.match(neonCss,/\.ft-process-topbar > \.ft-floating-process-identity\{[^}]*width:max-content;max-width:64%/);
 assert.match(detail,/className="ft-process-topbar"[\s\S]*?<aside aria-label="Identificação da tarefa"[\s\S]*?className="ft-process-global-sla/);
 assert.match(detail,/aria-label="Fechar detalhes do processo"/);
 console.log('Detalhe em tela integral: identificação canônica no topo, subguias e rolagem acessíveis.');
 
 assert.match(neonCss,/\.ft-process-fullscreen \.ft-process-window-shell\{[\s\S]*?scroll-padding-bottom:calc\(88px/);
-assert.match(neonCss,/\.ft-process-topbar > \.ft-floating-process-identity,\s*\.flowtask-app \.ft-process-sla-details\{[^}]*height:58px/);
+assert.match(neonCss,/\.ft-process-topbar > \.ft-floating-process-identity,\s*\.flowtask-app \.ft-process-sla-details\{[^}]*min-height:48px/);
