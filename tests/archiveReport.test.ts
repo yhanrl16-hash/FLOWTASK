@@ -89,7 +89,22 @@ assert.equal((app.match(/enableArchiveReport/g)||[]).length,1,'A opção consoli
 assert.ok(archivePanel.includes("scope==='selected'?visibleSelection:filteredTasks"),'Respeitar filtros e seleções visíveis');
 assert.ok(archivePanel.includes('Gerar relatório do Arquivo (PDF)'));
 assert.ok(archivePanel.includes('Relatório dos selecionados'));
-assert.ok(archivePanel.includes('const canSelect=Boolean(onForwardProcesses||onBulkStageAdvance||enableArchiveReport||enableApprovalSummary||enableArchiveSummary||onBulkApprovalDecision)'),'Resumo textual do Arquivo também habilita seleção na tabela e no Kanban');
+assert.ok(archivePanel.includes('const canSelect=Boolean(onForwardProcesses||onBulkStageAdvance||enableArchiveReport||enableApprovalSummary||enableArchiveSummary||onBulkApprovalDecision||archiveOnlyRemittance)'),'Resumo textual do Arquivo também habilita seleção na tabela e no Kanban');
 assert.ok(archivePanel.includes("disabled={filteredTasks.length===0}"));
 assert.ok(archivePanel.includes("disabled={visibleSelection.length===0}"));
 console.log('Relatório consolidado do Arquivo: PDF válido, filtros e seleção, estados distintos, datas, privacidade e paginação OK.');
+
+const pending={...routed,id:'pending-guide',currentStageId:'stage-archive',remittances:[],clientName:'Pessoa pendente'};
+const pendingRows=archiveReportRows([pending,archived],stages,true);
+assert.equal(pendingRows.length,1);
+assert.equal(pendingRows[0].archiveStatus,'Pendente de envio');
+assert.equal(pendingRows[0].archiveDate,'');
+const guide=createArchiveReportPdf([pending,archived],stages,'selected',new Date('2026-12-03T12:00:00Z'),{name:'Operador',jobTitle:'Assistente'},true).output();
+assert.ok(guide.includes('GUIA DE ENCAMINHAMENTO AO ARQUIVO'));
+assert.ok(guide.includes('PESSOA PENDENTE'));
+assert.ok(!guide.includes('PESSOA ARQUIVADA'));
+assert.ok(guide.includes('DATA DE RECEBIMENTO:'));
+assert.equal(pending.remittances.length,0);
+assert.ok(archivePanel.includes('Gerar guia de encaminhamento (PDF)'));
+assert.ok(archivePanel.includes('Guia dos selecionados'));
+assert.ok(archivePanel.includes('exportPendingArchiveGuidePdf(candidates,stages,scope'));
