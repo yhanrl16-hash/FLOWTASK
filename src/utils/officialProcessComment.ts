@@ -60,12 +60,16 @@ function withoutPendingReviewBlock(text:string):string{
  return prefix.slice(0,-reasonHeading.length).trimEnd();
 }
 
+export function bilateralTerminationReason(task:ProcessTask):string{
+ return upper(task.adminCancellationData?.terminationReason).normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/\.+$/,'').trim();
+}
+const bilateralReasonLine=(task:ProcessTask)=>reasonHeading+' '+(bilateralTerminationReason(task)||'NAO INFORMADO — PREENCHER NO SISTEMA.');
 export function officialCommentBody(task:ProcessTask,text:string):string{
  const candidates=[property(task),legacyJudicialIdentity(task),taskNameWithSale(task)].filter(Boolean);
  // Não remover nomes genéricos de tarefas ou linhas de prosa sem identificação.
  const known=new Set(candidates.filter(line=>/^(?:ID(?: DO CLIENTE)?\s*:)/i.test(line)).map(identityKey));
  const body=withoutPendingReviewBlock(text).split(/\r?\n/).filter(line=>!known.has(identityKey(line))).join('\n').trim();
- return task.category==='Distrato Bilateral'&&body?body+'\n\n'+taskNameWithSale(task):body;
+ return task.category==='Distrato Bilateral'&&body?body.split(/\r?\n/).filter(line=>!/^MOTIVO DO CANCELAMENTO (?:RELATADO PELO CLIENTE:|N[ÃA]O INFORMADO)/i.test(line.trim())).join('\n').trimEnd()+'\n\n'+bilateralReasonLine(task)+'\n\n'+taskNameWithSale(task):body;
 }
 
 const propertyShort=(task:ProcessTask)=>{
@@ -361,8 +365,7 @@ export function generateOfficialBilateralComment(task:ProcessTask):string {
  }
  const tax=iptuPayment(task);
  if(tax)lines.push(tax);
- const cancellationReason=reason(task);
- if(cancellationReason)lines.push(`MOTIVO DO CANCELAMENTO RELATADO PELO CLIENTE: ${cancellationReason.normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/\.+$/,'')}`);
+ lines.push(bilateralReasonLine(task));
  lines.push(taskNameWithSale(task));
  return lines.filter(Boolean).join('\n\n');
 }
