@@ -1958,6 +1958,12 @@ export function App() {
           exclusivamente na Central de Notificações isolada. */}
 
       <div className="ft-nav-shell flex-1 flex w-full pl-16 lg:pl-56">
+        {/* Ambient globe is outside the scrolling and filtered main element. */}
+        <div className="ft-app-hologram-background pointer-events-none fixed inset-0 z-0 flex items-center justify-center overflow-hidden" aria-hidden="true">
+          <div style={{width:`min(${layoutColors.globeSize??620}px,75vw,75dvh)`}}>
+            <HoloGlobe size={layoutColors.globeSize??620}/>
+          </div>
+        </div>
         <Sidebar minimizedProcesses={minimizedProcessIds.flatMap(id=>{const task=tasks.find(row=>row.id===id);return task?[task]:[];})} onRestoreProcess={id=>{if(selectedTask&&selectedTask.id!==id)setMinimizedProcessIds(ids=>ids.includes(selectedTask.id)?ids:[...ids,selectedTask.id]);restoreMinimizedProcess(id);}} onCloseMinimizedProcess={id=>setMinimizedProcessIds(ids=>ids.filter(value=>value!==id))} canCreate={authorizeProcessAction(currentUser,'create')} onOpenNewTask={()=>{if(authorizeProcessAction(currentUser,'create'))setShowNewTaskModal(true);}} onOpenSearch={()=>setGlobalSearchOpen(true)}
           order={navigation.order} preferences={navigation} onPreferences={p=>{if(navigationPreview){setNavigationPreview(p);}else{try{localStorage.setItem(navigationKey(currentUser.id),JSON.stringify(p));setSavedNavigation(p);}catch{setNavigationNotice('Não foi possível memorizar grupos.');}}}} onToggle={toggleNavigation} onSettingsSection={openNavigationSettings} settingsSection={effectiveSettingsTab} dashboardTab={dashboardTab} clockReady={slaScheduleReady&&saturdayAccessReady&&!slaScheduleError&&!saturdayAccessError}
           currentView={currentView}
@@ -1975,13 +1981,6 @@ export function App() {
         />
 
         <main className={`ft-unified-main relative isolate flex-1 p-4 sm:p-6 lg:p-8 overflow-y-auto min-w-0 ${currentView === 'dashboard' ? 'ft-unified-dashboard' : 'ft-unified-page'}`}>
-          {/* Globo holográfico central da versão original: permanece ATRÁS das janelas.
-              O detalhe do processo usa uma instância própria enquanto este plano fica oculto. */}
-          {<div className="ft-app-hologram-background pointer-events-none fixed inset-y-16 right-0 left-16 z-0 flex items-center justify-center overflow-hidden lg:left-56" aria-hidden="true">
-            <div className="translate-x-[7%] opacity-30" style={{width:`min(${layoutColors.globeSize??620}px,75vw)`}}>
-              <HoloGlobe size={layoutColors.globeSize??620}/>
-            </div>
-          </div>}
           <div className="ft-app-foreground relative z-10">
           {navigationPreview&&<div className="rounded-xl border border-slate-500 bg-slate-900 p-3 mb-3 flex flex-wrap items-center gap-3 text-white"><strong className="flex-1">Prévia real de navegação</strong><button className="rounded border px-3 py-2 text-xs" onClick={discardNavigation}>Descartar</button><button className="rounded bg-indigo-700 px-3 py-2 text-xs text-white" onClick={applyNavigation}>Aplicar navegação</button></div>}{navigationNotice&&<p role="status" className="text-sm mb-2">{navigationNotice}</p>}
           {themePreview&&<section aria-label="Prévia em tempo real" className="ft-theme-preview-banner sticky top-0 z-40 mb-3 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-slate-500 bg-slate-900 p-3 text-white shadow-lg">
