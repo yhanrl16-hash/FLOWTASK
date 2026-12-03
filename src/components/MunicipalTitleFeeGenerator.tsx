@@ -1,7 +1,7 @@
 import {SearchableSelect} from './SearchableSelect';
 import {MoneyHistoryInput} from './MoneyHistoryInput';
 import {BOLETO_RECEITA_SETTINGS_EVENT,loadBoletoReceitaSettings} from '../utils/boletoReceitaSettings';
-import {buildPaymentBoletoName,emptyPaymentBoletoFields,paymentBoletoAttempted,type PaymentBoletoFields} from '../utils/paymentBoletoName';
+import {boletoYearsFromPeriod,buildPaymentBoletoName,emptyPaymentBoletoFields,paymentBoletoAttempted,type PaymentBoletoFields} from '../utils/paymentBoletoName';
 import {CommentSupplierSelect} from './CommentSupplierSelect';
 import {CommentSaveNotice,type CommentSaveFeedback} from './CommentSaveNotice';
 import {addCommentSupplier,commentSupplierOptions,loadCommentSuppliers,saveCommentSuppliers} from '../utils/commentSuppliers';
@@ -72,6 +72,7 @@ export function MunicipalTitleFeeGenerator({task,tasks=[],userId,onSaveAllGenera
  // Reutilizar os mesmos campos do pagamento, sem duplicar o cadastro.
  const boletoPaymentValues={...values,loteamento:loteamentoSelecionado};
  const boletoAttempted=paymentBoletoAttempted(boletoFields,boletoPaymentValues);
+ const needsBoletoPeriod=!boletoYearsFromPeriod(values.ano).start;
  const boletoResult=useMemo(()=>{
   if(!boletoAttempted)return {name:'',error:''};
   try{return {name:buildPaymentBoletoName(boletoPaymentValues,boletoFields,task,boletoSettings.template),error:''};}
@@ -152,15 +153,15 @@ export function MunicipalTitleFeeGenerator({task,tasks=[],userId,onSaveAllGenera
    setFeedback('Não foi possível copiar automaticamente. Selecione o texto na prévia para copiar.');
   }
  };
- return <div className="space-y-5">
-  <section className="rounded-xl border border-indigo-200 bg-indigo-50 p-4 sm:p-5">
+ return <div className="space-y-3">
+  <section className="rounded-xl border border-indigo-200 bg-indigo-50 p-3">
    <h2 className="text-base font-bold text-indigo-950">Pagamentos — comentário, histórico e arquivo</h2>
    <p className="mt-1 text-xs leading-5 text-indigo-800">Preencha os dados abaixo uma única vez para gerar o comentário público, os dois históricos contábeis e o padrão de renomeação do arquivo. Campos existentes no processo selecionado são preenchidos automaticamente, mas podem ser corrigidos.</p>
    <p className="mt-2 text-xs text-indigo-900">Fornecedor = opção selecionada na lista; você pode cadastrar outra prefeitura, empresa ou prestador; o código aparece somente no título, nunca no texto para copiar. Variável <code>[PGTO_NOMEFORNECEDOR]</code>. Documento/NF = <code>[PGTO_NUMNF]</code>. Todos os textos são salvos juntos somente ao acionar o botão de salvamento.</p>
   </section>
-  <section className="space-y-3 rounded-xl border border-slate-200 bg-white p-4 sm:p-5">
+  <section className="space-y-2 rounded-xl border border-slate-200 bg-white p-3">
    <h3 className="text-sm font-bold text-slate-800">Dados compartilhados para comentários e renomeação de boletos</h3>
-   <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
+   <div className="grid grid-cols-1 gap-2 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
     {MUNICIPAL_FEE_FIELDS.map(field=>
       field.key==='fornecedor'
       ? <CommentSupplierSelect key={field.key} value={values.fornecedor} options={suppliers} onChange={value=>change('fornecedor',value)} onAdd={input=>{
@@ -223,7 +224,7 @@ export function MunicipalTitleFeeGenerator({task,tasks=[],userId,onSaveAllGenera
    <label className="block min-w-0 space-y-1 text-xs font-semibold text-slate-800" htmlFor="ft-payment-shared-observation">
     OBS / Informações manuais — única para todos os comentários (opcional)
     <textarea id="ft-payment-shared-observation" aria-label="Observação compartilhada para todos os comentários"
-     rows={3} maxLength={2500} value={sharedObservation}
+     rows={2} maxLength={2500} value={sharedObservation}
      onChange={event=>updateSharedObservation(event.target.value)}
      placeholder="Ex.: REPACTUAÇÃO DE IPTU — inserida após o período, como 2023 (REPACTUAÇÃO DE IPTU)"
      className="block w-full min-w-0 rounded-lg border border-slate-300 bg-white p-3 text-sm font-normal text-slate-900"/>
@@ -234,7 +235,7 @@ export function MunicipalTitleFeeGenerator({task,tasks=[],userId,onSaveAllGenera
     <button type="button" onClick={()=>{setValues(defaultMunicipalFeeValues(task));setBoletoFields(emptyPaymentBoletoFields());setFeedback('Campos restaurados com os dados disponíveis do processo.');}} className="rounded-md border border-slate-300 px-3 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50">Restaurar dados</button>
    </div>
   </section>
-  <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-indigo-300 bg-indigo-50 p-4">
+  <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-indigo-300 bg-indigo-50 p-3">
    <div>
     <p className="text-sm font-extrabold text-indigo-950">Salvar todos os comentários</p>
     <p className="mt-1 text-xs text-indigo-900">Um único salvamento inclui os quatro textos e a mesma observação, inserida após o período de referência entre parênteses nos comentários. IPTU/LIXO não recuperável é opcional. Os nomes de arquivo não são alterados pela OBS.</p>
@@ -279,9 +280,9 @@ export function MunicipalTitleFeeGenerator({task,tasks=[],userId,onSaveAllGenera
   </section>
   <div className="grid gap-4 lg:grid-cols-2 items-start">
   <section data-preview-kind="boleto" aria-label="Renomeação de boletos integrada ao pagamento"
-   className="ft-payment-comment-card min-w-0 space-y-3 rounded-xl p-4 shadow-sm">
-   <div className="flex flex-wrap items-start justify-between gap-2">
-    <h3 className="ft-payment-comment-heading text-sm font-bold">Renomeação dos boletos — no mesmo pagamento{prefeitura?.codigo?` — CÓD. ${prefeitura.codigo}`:''}{task?.clientName?.trim()?` — ${task.clientName.trim()}`:''}</h3>
+   className="ft-payment-comment-card min-w-0 space-y-2 rounded-xl p-3 shadow-sm">
+   <div className="flex flex-wrap items-center justify-between gap-2">
+    <h3 className="ft-payment-comment-heading min-w-0 flex-1 text-sm font-bold">Renomeação dos boletos — no mesmo pagamento{prefeitura?.codigo?` — CÓD. ${prefeitura.codigo}`:''}{task?.clientName?.trim()?` — ${task.clientName.trim()}`:''}</h3>
     <button type="button" disabled={!boletoResult.name}
      onClick={()=>void copy('Nome do boleto',boletoResult.name)}
      title="Copiar nome do boleto disponível na prévia"
@@ -290,21 +291,29 @@ export function MunicipalTitleFeeGenerator({task,tasks=[],userId,onSaveAllGenera
     </button>
    </div>
    <pre aria-label="Nome do boleto no pagamento"
-    className="ft-payment-comment-preview min-h-24 whitespace-pre-wrap break-words rounded-lg border p-3 font-mono text-xs leading-6">{boletoResult.name||'Informe a Data de pagamento e os dados necessários no formulário acima para gerar o nome.'}</pre>
+    className="ft-payment-comment-preview whitespace-pre-wrap break-words rounded-lg border p-2 font-mono text-xs leading-5" aria-live="polite">{boletoResult.name||(boletoResult.error?'Nome ainda não disponível.':'Informe a Data de pagamento no formulário acima.')}</pre>
    {boletoResult.error
     ?<p role="alert" className="ft-payment-comment-caption text-xs leading-5">{boletoResult.error}</p>
     :<p className="ft-payment-comment-caption text-xs font-semibold">{boletoResult.name?'Nome pronto para conferência e cópia.':'Preencha os dados necessários para gerar o nome.'}</p>}
-   <label className="ft-payment-comment-heading block text-xs font-semibold">Complemento opcional do nome do boleto
-    <textarea aria-label="Complemento do nome do boleto" rows={2} maxLength={80}
-     value={boletoFields.complemento} onChange={event=>updateBoleto('complemento',event.target.value)}
-     placeholder="Acrescente informação para o nome do boleto, como 2ª VIA ou PARCELA 03"
-     className="mt-1 block w-full min-w-0 rounded-lg border border-slate-300 bg-white p-2 text-sm font-normal text-slate-900"/>
-   </label>
-   <details className="rounded-lg border border-white/20 p-3">
+   <div className="grid grid-cols-1 gap-2">
+    {needsBoletoPeriod&&<label className="ft-payment-comment-heading block text-xs font-semibold">Período específico do boleto (apenas quando a referência não identifica anos)
+     <input aria-label="Período específico do boleto" type="text" maxLength={32}
+      value={boletoFields.periodoReceita||''} onChange={event=>updateBoleto('periodoReceita',event.target.value)}
+      placeholder="2026 ou 2024 A 2026"
+      className="mt-1 block w-full min-w-0 rounded-lg border border-slate-300 bg-white px-2 py-1.5 text-sm font-normal text-slate-900"/>
+    </label>}
+    <label className="ft-payment-comment-heading block text-xs font-semibold">Complemento (opcional)
+     <input aria-label="Complemento do nome do boleto" type="text" maxLength={80}
+      value={boletoFields.complemento} onChange={event=>updateBoleto('complemento',event.target.value)}
+      placeholder="Ex.: 2ª VIA ou PARCELA 03"
+      className="mt-1 block w-full min-w-0 rounded-lg border border-slate-300 bg-white px-2 py-1.5 text-sm font-normal text-slate-900"/>
+    </label>
+   </div>
+   <details className="rounded-lg border border-white/20 p-2">
     <summary className="ft-payment-comment-heading cursor-pointer text-xs font-bold">Informações adicionais e critérios de renomeação</summary>
     <p className="ft-payment-comment-heading mt-2 text-xs font-semibold">Data utilizada no nome do boleto</p>
     <p className="ft-payment-comment-caption mt-2 text-xs leading-5">O nome utiliza a obra vinculada ao loteamento, a natureza da receita, o período, a quadra e o lote informados acima. A data utilizada é a mesma Data de pagamento, sem duplicar o preenchimento.</p>
-    <p className="ft-payment-comment-caption mt-2 text-xs leading-5">O nome será incluído no salvamento conjunto quando válido. O anexo não é renomeado automaticamente; preserve sua extensão original (.pdf, por exemplo).</p>
+    <p className="ft-payment-comment-caption mt-2 text-xs leading-5">Se a referência estiver em texto livre, informe os anos exatos no campo específico do boleto; os demais comentários mantêm a referência original. O nome será incluído no salvamento conjunto quando válido. O anexo não é renomeado automaticamente; preserve sua extensão original (.pdf, por exemplo).</p>
    </details>
   </section>
   <section data-preview-kind="tributos" aria-label="Renomeação para Controle de Tributos"
