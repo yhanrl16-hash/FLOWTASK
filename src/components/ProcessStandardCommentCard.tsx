@@ -6,7 +6,7 @@ import {SearchableSelect} from './SearchableSelect';
 import {FINANCIAL_COMMENT_TEMPLATES,financialCommentValues,renderProcessFinancialComment} from '../utils/financialCommentTemplates';
 import {configuredComment,configuredFinancialTemplate} from '../services/advancedSettings';
 import {generatePaymentComment} from '../utils/processCommentGenerator';
-import {generateOfficialProcessComment,officialCommentIdentity,officialCommentBody} from '../utils/officialProcessComment';
+import {generateOfficialProcessComment,officialCommentIdentity,officialCommentBody,bilateralTerminationReason} from '../utils/officialProcessComment';
 import {finalCommentText} from '../utils/finalCommentText';
 import {canonicalCommentRefund,commentFinancialDiscrepancies,deriveProcessCommentSchedule,commentFieldOrigin,type CommentOrigin} from '../utils/commentProcessBindings';
 import {ClickableFinancialText} from './ClickableFinancialText';
@@ -58,7 +58,8 @@ export const ProcessStandardCommentCard:React.FC<Props>=({
  const automaticText=bodyOnly(finalCommentText(rendered.text,true));
  const customized=task.editedProcessComments?.[model];
  const output=bodyOnly(customized?.content??automaticText);
- const complete=Boolean(output.trim())&&missing.length===0;
+ const reasonMissing=model==='process'&&task.category==='Distrato Bilateral'&&!bilateralTerminationReason(task);
+ const complete=Boolean(output.trim())&&missing.length===0&&!reasonMissing;
  const formatJudicial=task.category==='Acordo Jurídico'&&model==='process';
  const editedFromOutdatedSource=Boolean(customized&&bodyOnly(customized.baseText)!==automaticText);
  const hasLegacyText=Boolean(task.generatedProcessComment!==undefined||
@@ -137,6 +138,7 @@ export const ProcessStandardCommentCard:React.FC<Props>=({
   {calculatedRefund!==undefined&&<p className="border-b border-indigo-200 bg-indigo-50 px-4 py-2 text-xs font-bold text-indigo-950">Referência do demonstrativo financeiro: <ClickableFinancialText text={'R$ '+calculatedRefund.toLocaleString('pt-BR',{minimumFractionDigits:2,maximumFractionDigits:2})} task={task} onNavigate={onNavigateToSource}/></p>}
   {financialWarnings.length>0&&<div role="status" className="space-y-1 border-b border-amber-300 bg-amber-50 px-4 py-3 text-xs font-semibold text-amber-950">{financialWarnings.map(item=><p key={item}>{item}</p>)}</div>}
   {rendered.omitted.length>0&&<p role="status" className="border-b border-sky-200 bg-sky-50 px-4 py-2 text-xs text-sky-950">Dados opcionais não informados: {rendered.omitted.join('; ')}. O texto não inventa informações.</p>}
+  {reasonMissing&&<div role="alert" className="border-b border-amber-300 bg-amber-50 px-4 py-3 text-xs font-bold text-amber-950">Informe e salve o motivo do cancelamento em Cancelamento ADM antes de copiar ou publicar o comentário oficial.{onNavigateToSource&&<button type="button" className="ml-2 underline" onClick={()=>onNavigateToSource('admin')}>Abrir Cancelamento ADM</button>}</div>}
   {missing.length>0&&<div role="alert" className="space-y-2 border-b border-amber-300 bg-amber-50 p-4">
    <h4 className="flex items-center gap-2 text-xs font-bold text-amber-950"><AlertTriangle className="h-4 w-4"/> {missing.length} informação(ões) ausente(s) no processo</h4>
    <p className="text-xs text-amber-900">Preencha na aba de origem. Não é possível completar valores separadamente no comentário.</p>
