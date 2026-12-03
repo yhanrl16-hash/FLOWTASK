@@ -123,7 +123,7 @@ export const Navbar: React.FC<NavbarProps> = ({
   const filteredQuickTasks = searchProcesses(tasks,searchQuery);
 
   return <>
-    <div ref={notificationContainerRef} className="ft-isolated-notifications">
+    {(notifications.length>0||!!exportFile)&&<div ref={notificationContainerRef} className="ft-isolated-notifications">
               <button
                 type="button"
                 aria-label="Abrir ou fechar Central de Notificações"
@@ -245,7 +245,7 @@ export const Navbar: React.FC<NavbarProps> = ({
                   </div>
                 </div>
               )}
-            </div>
+            </div>}
     {searchOpen&&<div className="ft-dock-search-overlay" onPointerDown={e=>{if(e.target===e.currentTarget)closeSearch();}}><div ref={searchContainerRef} className="ft-dock-search-dialog relative w-full max-w-xl rounded-xl border border-slate-500 bg-slate-950 p-3 text-white shadow-2xl" role="dialog" aria-label="Pesquisa global"
             onKeyDown={event=>{if(event.key==='Escape'&&showSearchDropdown){event.stopPropagation();closeSearch();}}}>
             <div className="flex items-center justify-between pb-2"><strong>Pesquisa global</strong><button type="button" aria-label="Fechar pesquisa" onClick={closeSearch}><X size={18}/></button></div><div className="relative">
