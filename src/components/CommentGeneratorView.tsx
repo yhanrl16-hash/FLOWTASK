@@ -11,7 +11,7 @@ import {GENERATOR_COMMENT_MODELS,generatorModelDefault} from '../utils/generator
 import {isStructuredCommentModel} from '../utils/structuredFinancialComments';
 import {StructuredFinancialCommentGenerator} from './StructuredFinancialCommentGenerator';
 import {financialCommentValues,renderProcessFinancialComment} from '../utils/financialCommentTemplates';
-import {generateOfficialProcessComment} from '../utils/officialProcessComment';
+import {generateOfficialProcessComment,officialCommentBody,bilateralTerminationReason} from '../utils/officialProcessComment';
 import {generatePaymentComment} from '../utils/processCommentGenerator';
 import {finalCommentText} from '../utils/finalCommentText';
 import {buildDistratoAccountingHistories} from '../utils/distratoAccountingHistories';
@@ -38,6 +38,12 @@ export const CommentGeneratorView:React.FC<Props>=({tasks,userId,isAdmin=false,o
  const [manualModes,setManualModes]=useSessionDraftState<Record<string,boolean>>(userId,'comment-generator','manualModes',{});
  const [manualTexts,setManualTexts]=useSessionDraftState<Record<string,string>>(userId,'comment-generator','manualTexts',{});
  const [message,setMessage]=useState('');
+ const [modelSearch,setModelSearch]=useState('');
+ const [favorites,setFavorites]=useSessionDraftState<string[]>(userId,'comment-generator','favorites',[]);
+ const [sourceWidth,setSourceWidth]=useSessionDraftState<number>(userId,'comment-generator','sourceWidth',25);
+ const [compare,setCompare]=useState(false);
+ const [multi,setMulti]=useState(false);
+ const [showHistory,setShowHistory]=useState(true);
  const [saveFeedback,setSaveFeedback]=useState<CommentSaveFeedback|null>(null);
  const [settings,setSettings]=useState(loadAdvancedSettings);
  useEffect(()=>{
@@ -54,6 +60,15 @@ export const CommentGeneratorView:React.FC<Props>=({tasks,userId,isAdmin=false,o
   ...GENERATOR_COMMENT_MODELS,
   ['municipal_title_fee','PAGAMENTOS — COMENTÁRIO, HISTÓRICO E ARQUIVO']
  ] as const;
+ const groups=[
+  {title:'Favoritos',ids:favorites},
+  {title:'Comentários oficiais',ids:['official']},
+  {title:'Históricos contábeis',ids:['taxes_history','all_history','sentence_history']},
+  {title:'Financeiro',ids:['payment','taxes','unilateral_with','unilateral_without','refund_without','refund_with','amort_without','amort_with','sentence_payment','iptu_lixo_nao_recuperavel']},
+  {title:'Ferramentas administrativas',ids:['advanced_filter','boleto_receita','municipal_title_fee']}
+ ];
+ const chooseModel=(id:string)=>{setModel(id);setMessage('');setSaveFeedback(null);setCompare(false);};
+ const special=model==='advanced_filter'||model==='boleto_receita'||model==='municipal_title_fee'||isStructuredCommentModel(model);
  const currentModel=models.find(([id])=>id===model)?.[1]||model;
  const values=selected?financialCommentValues(selected):{};
  const base=selected?(model==='official'
@@ -67,7 +82,10 @@ export const CommentGeneratorView:React.FC<Props>=({tasks,userId,isAdmin=false,o
  const rendered=renderProcessFinancialComment(interpolation,values,{hasDueDates:schedule?.hasDueDates});
  const calculatedRefund=selected?canonicalCommentRefund(selected):undefined;
  const financialWarnings=selected?commentFinancialDiscrepancies(selected):[];
- const output=finalCommentText(rendered.text,true);
+ const bilateralOfficial=Boolean(selected&&model==='official'&&selected.category==='Distrato Bilateral');
+ const reasonMissing=Boolean(bilateralOfficial&&selected&&!bilateralTerminationReason(selected));
+ const normalizeOfficial=(text:string)=>bilateralOfficial&&selected?officialCommentBody(selected,text):text;
+ const output=normalizeOfficial(finalCommentText(rendered.text,true));
  const missing=[...new Set([...rendered.missing,...[...output.matchAll(/\[([^\]\r\n]+)\]/g)].map(match=>match[1])])]
   .filter(key=>key!=='preencher'&&key!=='não informado');
  const missingUnique=[...new Set(missing)];
@@ -95,12 +113,12 @@ export const CommentGeneratorView:React.FC<Props>=({tasks,userId,isAdmin=false,o
   setManualTexts(prev=>({...prev,[currentKey(id)]:text}));
   setSaveFeedback(null);
  };
- const effectiveOutput=effectiveText('comment',output);
+ const effectiveOutput=normalizeOfficial(effectiveText('comment',output));
  const effectiveHistories=histories.map(item=>({...item,text:effectiveText(item.id,item.text)}));
  const manualOutputValid=manualMode('comment');
  const unresolvedManualTokens=[...effectiveOutput.matchAll(/\[([^\]\r\n]+)\]/g)]
   .map(match=>match[1]).filter(key=>!/^(?:preencher|não informado)$/i.test(key));
- const complete=Boolean(selected&&effectiveOutput.trim()&&
+ const complete=Boolean(selected&&!reasonMissing&&effectiveOutput.trim()&&
   (manualOutputValid?unresolvedManualTokens.length===0:missingUnique.length===0));
  const saveComment=()=>{
   setSaveFeedback(null);
@@ -126,35 +144,45 @@ export const CommentGeneratorView:React.FC<Props>=({tasks,userId,isAdmin=false,o
   try{await navigator.clipboard.writeText(text);setMessage(label+' copiado.');}
   catch{setMessage('Não foi possível copiar automaticamente.');}
  };
- return <div className="max-w-5xl space-y-5 pb-12">
-  <header><h1 className="text-2xl font-bold text-slate-900">Gerador de Comentários</h1>
-   <p className="mt-1 text-sm text-slate-600">Os modelos do documento de referência possuem campos independentes para nomes, imóveis, valores, IPTU, parcelas, vencimentos e pagamento. Você pode preencher e copiar sem vincular um processo. Vincular um processo é opcional e não altera os valores cadastrados.</p>
-  </header>
-  <section className="space-y-4 rounded-xl border border-slate-200 bg-white p-5">
-   <div className="grid gap-3 md:grid-cols-2">
-    <label className="text-sm font-semibold">Processo (opcional)
-     <SearchableSelect className="mt-1 block w-full rounded-lg border p-2" value={taskId}
-      onChange={event=>{setTaskId(event.target.value);setSaveFeedback(null);}}>
-      <option value="">Sem processo — preenchimento independente</option>
-      {tasks.map(task=><option key={task.id} value={task.id}>{task.processNumber} — {task.clientName}</option>)}
-     </SearchableSelect>
+ const copyAll=async()=>{
+  if(!complete)return;
+  const text=[effectiveOutput,...effectiveHistories.map(item=>item.text).filter(Boolean)].join('\n\n');
+  try{await navigator.clipboard.writeText(text);setMessage('Comentário e históricos copiados.');}
+  catch{setMessage('Não foi possível copiar automaticamente.');}
+ };
+ return <div className="ft-comment-center space-y-2 pb-8">
+  <header className="ft-comment-header rounded-lg border p-2 flex items-center justify-between gap-2"><div><h1 className="text-base font-extrabold">Central de Comentários</h1><p className="text-xs">Geração, conferência e edição dos modelos do FLOWTASK</p></div><label className="flex items-center gap-2 text-xs">Largura dos dados de origem<input type="range" min="22" max="38" value={Math.min(38,Math.max(22,sourceWidth))} onChange={e=>setSourceWidth(Number(e.target.value))}/></label></header>
+  <section className="ft-comment-processbar rounded-lg border p-2 flex items-center gap-2">
+    <label className="flex items-center gap-2 min-w-0 flex-1 text-xs font-bold">Processo (opcional)
+      <SearchableSelect className="block w-full rounded border p-2 text-xs" value={taskId}
+        onChange={event=>{setTaskId(event.target.value);setSaveFeedback(null);setMessage('');setCompare(false);}}>
+        <option value="">Sem processo — preenchimento independente</option>
+        {tasks.map(task=><option key={task.id} value={task.id}>{task.processNumber} — {task.clientName} — {task.quadra}/{task.lote} — {task.loteamento}</option>)}
+      </SearchableSelect>
     </label>
-    <label className="text-sm font-semibold">Modelo de comentário
-     <SearchableSelect className="mt-1 block w-full rounded-lg border p-2" value={model}
-      onChange={event=>{setModel(event.target.value);setMessage('');setSaveFeedback(null);}}>
-      {models.map(([id,label])=><option key={id} value={id}>{label}</option>)}
-     </SearchableSelect>
-    </label>
-   </div>
-   {model==='advanced_filter'?<AdvancedFilterGenerator userId={userId}/>:
+    {selected&&onNavigateToProcess&&<button type="button" className="rounded border px-3 py-2 text-xs font-bold" onClick={()=>onNavigateToProcess(selected,'cliente')}>Abrir processo</button>}
+  </section>
+  <div className="ft-comment-workspace" data-special={special} style={{'--ft-comment-source-width':Math.min(38,Math.max(22,sourceWidth))+'%'} as React.CSSProperties}>
+   <aside className="ft-comment-library rounded-lg border p-2" aria-label="Biblioteca de modelos">
+    <h2 className="text-xs font-extrabold">MODELOS DISPONÍVEIS</h2>
+    <input className="w-full rounded border p-2 text-xs" aria-label="Pesquisar modelos" placeholder="Pesquisar modelo..." value={modelSearch} onChange={e=>setModelSearch(e.target.value)}/>
+    {groups.map(group=>{
+      const items=models.filter(([id,label])=>group.ids.includes(id)&&label.toLocaleLowerCase('pt-BR').includes(modelSearch.toLocaleLowerCase('pt-BR')));
+      if(!items.length)return null;
+      return <section key={group.title} className="ft-comment-model-group"><h3>{group.title}</h3>{items.map(([id,label])=><div className="ft-comment-model-row" key={id}><button type="button" aria-pressed={model===id} onClick={()=>chooseModel(id)}>{label}</button><button type="button" aria-label={(favorites.includes(id)?'Remover favorito: ':'Favoritar: ')+label} aria-pressed={favorites.includes(id)} onClick={()=>setFavorites(old=>old.includes(id)?old.filter(x=>x!==id):[...old,id])}>{favorites.includes(id)?'★':'☆'}</button></div>)}</section>;
+    })}
+   </aside>
+   {special?<section className="ft-comment-special rounded-lg border p-2">{model==='advanced_filter'?<AdvancedFilterGenerator userId={userId}/>:
     model==='boleto_receita'?<BoletoReceitaRenamer task={selected} tasks={tasks} userId={userId} isAdmin={isAdmin}/>:
     model==='municipal_title_fee'?<MunicipalTitleFeeGenerator key={taskId||'sem-processo'} task={selected} tasks={tasks} userId={userId}
       onSaveAllGeneratedComments={onSaveAllGeneratedComments}/>:
     isStructuredCommentModel(model)?<StructuredFinancialCommentGenerator
       key={(selected?.id||'sem-processo')+':'+model}
       model={model} modelLabel={currentModel} userId={userId} task={selected}
-      onSaveAllGeneratedComments={onSaveAllGeneratedComments}/>:
+      onSaveAllGeneratedComments={onSaveAllGeneratedComments}/>:null}</section>:
     <>
+     <section className="ft-comment-source rounded-lg border p-2 space-y-2" aria-label="Dados de origem">
+      <h2 className="text-xs font-extrabold">DADOS DE ORIGEM</h2>
      {selected?<div className="rounded-xl border border-indigo-200 bg-indigo-50 p-3 text-sm text-indigo-950">
       <strong>{selected.category}</strong> · {selected.clientName} · {selected.enterprise||selected.loteamento||'Empreendimento não informado'}
       {calculatedRefund!==undefined&&<p className="mt-1 text-xs font-bold">Valor a restituir do Resumo financeiro: {onNavigateToProcess?<button type="button" onClick={()=>onNavigateToProcess(selected,'admin')} title="Abrir cálculo do provisionado" className="cursor-pointer rounded px-1 text-inherit no-underline hover:bg-indigo-100 focus-visible:outline focus-visible:outline-2 focus-visible:outline-indigo-500">R$ {calculatedRefund.toLocaleString('pt-BR',{minimumFractionDigits:2,maximumFractionDigits:2})}</button>:<span>R$ {calculatedRefund.toLocaleString('pt-BR',{minimumFractionDigits:2,maximumFractionDigits:2})}</span>}</p>}
@@ -187,6 +215,11 @@ export const CommentGeneratorView:React.FC<Props>=({tasks,userId,isAdmin=false,o
        </div>;
       })}</div>
      </section>}
+     {reasonMissing&&selected&&<div role="alert" className="rounded border border-amber-400 p-2 text-xs font-bold">Motivo do cancelamento obrigatório. {onNavigateToProcess&&<button type="button" className="underline" onClick={()=>onNavigateToProcess(selected,'admin')}>Abrir Cancelamento ADM</button>}</div>}
+     </section>
+     <section className="ft-comment-editor rounded-lg border p-2 space-y-2" aria-label="Editor de comentários">
+      <div className="ft-comment-toolbar"><strong className="text-xs">{currentModel}</strong><button type="button" aria-pressed={compare} onClick={()=>setCompare(v=>!v)}>Comparar versões</button><button type="button" aria-pressed={multi} onClick={()=>{setMulti(v=>!v);setShowHistory(true);}}>Visualização múltipla</button><button type="button" aria-pressed={showHistory} onClick={()=>setShowHistory(v=>!v)}>Históricos</button></div>
+      <div className={multi&&showHistory?'ft-comment-multi':'ft-comment-single'}>
      <section aria-label="Edição manual do comentário" className="space-y-2">
       <div className="flex flex-wrap items-center justify-between gap-2">
        <h2 className="text-sm font-bold">{manualMode('comment')?'Comentário — edição manual':'Prévia automática do comentário'}</h2>
@@ -196,13 +229,14 @@ export const CommentGeneratorView:React.FC<Props>=({tasks,userId,isAdmin=false,o
       </div>
       {manualMode('comment')&&selected?
        <textarea aria-label="Texto manual do comentário selecionado"
-        value={effectiveOutput} onChange={event=>updateManual('comment',event.target.value)}
+        value={effectiveText('comment',output)} onChange={event=>updateManual('comment',event.target.value)}
         rows={12} maxLength={30000} placeholder="Digite o comentário com valores, datas, parcelas e observações próprias, sem modificar o processo."
         className="block min-h-40 w-full rounded-xl border border-indigo-300 bg-white p-4 font-mono text-sm leading-6 text-slate-950"/>:
        <pre className="min-h-32 whitespace-pre-wrap break-words rounded-xl bg-slate-900 p-5 font-mono text-xs leading-6 text-emerald-300">{selected?<ClickableFinancialText text={output} task={selected} onNavigate={onNavigateToProcess?tab=>onNavigateToProcess(selected,tab):undefined}/>: 'Selecione um processo para gerar o texto.'}</pre>}
       {manualMode('comment')&&selected&&<p className="text-xs font-semibold text-amber-800">Modo manual: o texto digitado prevalece na cópia e no salvamento. Não modifica valores, parcelas nem dados no processo. Confira as informações antes de utilizar.</p>}
      </section>
-     <section aria-label="Históricos contábeis do distrato" className="space-y-3">
+     {compare&&selected&&<div className="ft-comment-compare"><div><h3 className="text-xs font-bold">Versão automática</h3><pre>{output}</pre></div><div><h3 className="text-xs font-bold">Versão atual</h3><pre>{effectiveOutput}</pre></div></div>}
+     {showHistory&&<section aria-label="Históricos contábeis do distrato" className="space-y-2">
       <h3 className="text-sm font-bold">Históricos contábeis — A pagar (36) e Pago (24)</h3>
       <p className="text-xs text-slate-500">Tokens [pgto_NumNF] e [pgto_NomeFornecedor] são referências do sistema contábil, não campos adicionais de cadastro neste gerador.</p>
       <div className="grid gap-3 lg:grid-cols-2">{effectiveHistories.map(item=><section key={item.id} data-preview-kind={item.id}
@@ -222,8 +256,10 @@ export const CommentGeneratorView:React.FC<Props>=({tasks,userId,isAdmin=false,o
          :<button type="button" onClick={()=>enableManual(item.id,item.text)} className="rounded-lg border px-3 py-2 text-xs font-semibold">Editar histórico manualmente</button>)}
        </div>
       </section>)}</div>
-     </section>
-     <div className="flex flex-wrap gap-2">
+     </section>}
+     </div>
+     <div className="ft-comment-actions flex flex-wrap gap-2">
+      <button type="button" disabled={!complete} onClick={()=>void copyAll()} className="rounded border px-3 py-2 text-xs font-bold disabled:opacity-40">Copiar todos</button>
       <button type="button" disabled={!complete} onClick={()=>void copy(effectiveOutput,'Comentário')}
        className="rounded-lg bg-indigo-700 px-4 py-2 text-sm font-bold text-white disabled:opacity-40">Copiar comentário</button>
       {selected&&<button type="button" disabled={!complete||!onSaveAllGeneratedComments}
@@ -232,7 +268,7 @@ export const CommentGeneratorView:React.FC<Props>=({tasks,userId,isAdmin=false,o
      {message&&<p role="status" className="text-sm text-slate-600">{message}</p>}
      <CommentSaveNotice feedback={saveFeedback} onClose={()=>setSaveFeedback(null)}/>
      <p className="text-xs text-slate-500">Os modelos oficiais continuam configuráveis em Configurações → Modelos de comentários. Edições feitas aqui são rascunhos locais do texto, separados por processo e modelo; valores financeiros do processo não são alterados. Textos já publicados permanecem no histórico.</p>
-    </>}
-  </section>
+     </section></>}
+  </div>
  </div>;
 };
