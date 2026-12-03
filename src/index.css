@@ -3455,7 +3455,6 @@ tr.ft-revenue-responsibility-row > th[scope="row"] {
  min-width:0;
  min-height:0;
  overflow:hidden;
- --ft-process-identity-height:calc(56px + env(safe-area-inset-top,0px));
  background-color:var(--ft-background,#0b1321);
  background-image:linear-gradient(115deg,
   rgb(10 12 20 / max(.80,calc(var(--ft-photo-overlay,.85) * .90))),
@@ -3519,3 +3518,7 @@ tr.ft-revenue-responsibility-row > th[scope="row"] {
  border-color:var(--ft-dock-tab-color,#86efac) !important;
 }
 .flowtask-app .ft-nav-studio-link{border:1px solid var(--ft-border-color,#8495aa);border-radius:10px;}
+
+/* SLA compact label contrast is independent of the content popover. */
+.flowtask-app .ft-process-sla-summary .ft-sla-metric .text-slate-500{color:#d7e2f0!important;}
+.flowtask-app .ft-process-sla-summary .ft-sla-metric .text-slate-800{color:#f8fafc!important;}
