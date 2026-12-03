@@ -286,6 +286,8 @@ export const ProcessDetailModal: React.FC<ProcessDetailModalProps> = ({
 
   const [fusionPopup,setFusionPopup]=useState<'info'|'actions'|'identity'|null>(null);
   const fusionRef=React.useRef<HTMLDivElement>(null);
+  const slaDetailsRef=React.useRef<HTMLDetailsElement>(null);
+  React.useEffect(()=>{const close=(event:PointerEvent)=>{const details=slaDetailsRef.current;if(details?.open&&event.target instanceof Node&&!details.contains(event.target))details.open=false;};const escape=(event:KeyboardEvent)=>{if(event.key==='Escape'&&slaDetailsRef.current)slaDetailsRef.current.open=false;};document.addEventListener('pointerdown',close);document.addEventListener('keydown',escape);return()=>{document.removeEventListener('pointerdown',close);document.removeEventListener('keydown',escape);};},[]);
   const [fusionImmersive,setFusionImmersive]=useSessionDraftState(currentUser.id,draftScope,'fusionImmersive',false);
   const [fusionScrolled,setFusionScrolled]=useState(false);
   React.useEffect(()=>{
@@ -1183,7 +1185,7 @@ export const ProcessDetailModal: React.FC<ProcessDetailModalProps> = ({
           <div className={`ft-process-topbar${fusionImmersive&&fusionScrolled?' ft-fusion-topbar-hidden':''}`}>
       <aside aria-label="Identificação da tarefa"
         className="ft-floating-process-identity  flex min-w-0 items-center gap-2 rounded-lg border border-slate-500 bg-slate-950/90 px-2 py-1 text-xs text-white shadow-lg focus-within:ring-2 focus-within:ring-sky-400">
-        <div className="ft-process-identity-lines min-w-0 flex-1"><h1 tabIndex={0} className="min-w-0 truncate whitespace-nowrap cursor-text select-text font-semibold text-xs" title={taskIdentity} aria-label={`Nome da tarefa: ${taskIdentity}`}>{taskIdentity}</h1><div className="ft-process-identity-meta"><span>{task.processNumber}</span><span aria-hidden="true"> · </span><span className="ft-fusion-category">{task.category}</span><span aria-hidden="true"> · </span><span>{currentStage?.name || 'Etapa não informada'}</span></div></div>
+        <div className="ft-process-identity-lines min-w-0 flex-1"><h1 tabIndex={0} className="min-w-0 truncate whitespace-nowrap cursor-text select-text font-semibold text-xs" title={taskIdentity} aria-label={`Nome da tarefa: ${taskIdentity}`}>{taskIdentity}</h1><div className="ft-process-identity-meta"><span>{task.processNumber}</span><span aria-hidden="true"> · </span><span className="ft-fusion-category">{task.category}</span><span aria-hidden="true"> · </span><span title="Responsável pelo processo">{task.currentAssignee || 'Responsável não informado'}</span></div></div>
         <button type="button" aria-label="Copiar identificação completa da tarefa" title="Copiar identificação completa da tarefa"
           onClick={()=>void copyFloatingIdentity()} className="shrink-0 rounded p-1 hover:bg-transparent focus-visible:outline focus-visible:outline-sky-400">
           <Copy aria-hidden="true" className="h-4 w-4"/>
@@ -1194,7 +1196,7 @@ export const ProcessDetailModal: React.FC<ProcessDetailModalProps> = ({
             de 48 horas está visível em toda a consulta do processo. */}
         <section className="ft-process-global-sla min-w-0"
           aria-label="Controle de SLA disponível em todas as abas do processo">
-          <details className="ft-stage-sla-panel ft-process-sla-details rounded-xl border"><summary className="ft-process-sla-summary" aria-label="Controle de SLA, expandir detalhes e ações"><div className="ft-process-priority-inline"><ProcessPriorityProgress result={priorityResult} now={now}/></div><div className="ft-process-sla-compact"><button type="button" className="ft-fusion-stage-action" onClick={event=>{event.preventDefault();event.stopPropagation();onOpenStageChange(task);}} title="Mudar ou avançar a etapa"><ChevronRight className="h-4 w-4"/>Avançar etapa</button>
+          <details ref={slaDetailsRef} className="ft-stage-sla-panel ft-process-sla-details rounded-xl border" onToggle={event=>{if(event.currentTarget.open)setFusionPopup(null);}}><summary className="ft-process-sla-summary" aria-label="Controle de SLA, expandir detalhes e ações"><div className="ft-process-priority-inline"><ProcessPriorityProgress result={priorityResult} now={now}/></div><div className="ft-process-sla-compact"><div className="ft-fusion-stage-cluster"><button type="button" className="ft-fusion-stage-action" onClick={event=>{event.preventDefault();event.stopPropagation();onOpenStageChange(task);}} title="Mudar ou avançar a etapa"><ChevronRight className="h-4 w-4"/>Avançar etapa</button><span title="Etapa atual" className={`ft-fusion-stage-status ${currentStage?.badgeBg || 'bg-slate-200 text-slate-800'}`}>{currentStage?.name || 'Indefinida'}</span></div>
             <div className="ft-sla-metric ft-sla-timing">
               <div className="flex items-center gap-1 text-[11px] font-bold uppercase tracking-wider text-slate-500">
                 <Clock className="h-3.5 w-3.5 shrink-0 text-indigo-600" />
@@ -1232,21 +1234,6 @@ export const ProcessDetailModal: React.FC<ProcessDetailModalProps> = ({
             </div>
 
             
-            <div className="ft-sla-metric">
-              <div className="text-[11px] font-bold text-slate-500 uppercase tracking-wider">
-                ETAPA ATUAL
-              </div>
-              <div className="mt-1">
-                <span
-                  className={`inline-block px-2.5 py-1 rounded-md text-xs font-bold border ${
-                    currentStage?.badgeBg || 'bg-slate-200 text-slate-800'
-                  }`}
-                >
-                  {currentStage?.name || 'Indefinida'}
-                </span>
-              </div>
-            </div>
-
             <div className="ft-sla-metric">
               <div className="text-[11px] font-bold text-slate-500 uppercase tracking-wider">
                 RESPONSÁVEL
@@ -1295,72 +1282,7 @@ export const ProcessDetailModal: React.FC<ProcessDetailModalProps> = ({
             </div>
           </div>
 
-          <div className="ft-stage-sla-actions mt-2 pt-2 border-t flex flex-wrap items-center gap-1.5">
-            <div className="flex flex-wrap items-center gap-2">
-              <button
-                onClick={() => onOpenTransfer(task)}
-                className="ft-stage-sla-transfer flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold border shadow-2xs transition cursor-pointer"
-              >
-                <ArrowRightLeft className="w-3.5 h-3.5" />
-                Transferir Responsável
-              </button>
-              <button type="button" onClick={()=>{try{downloadProcessDiagnosticLog(task,stages,{activeTab:visibleTab,syncState:diagnosticSyncState});setPdfExportError('');}catch(error){setPdfExportError('Falha ao gerar log de diagnóstico: '+(error instanceof Error?error.message:String(error)));}}}
-                className="inline-flex items-center gap-1.5 rounded-lg border border-emerald-500 bg-emerald-950 px-3 py-1.5 text-xs font-bold text-emerald-50 hover:bg-emerald-900"
-                title="Baixar todos os dados do processo, cálculos, fontes e diferenças para conferência. Contém dados pessoais.">
-                <FileDown className="h-3.5 w-3.5"/> Baixar log de diagnóstico
-              </button>
-              <details className="relative rounded-lg border border-indigo-400 bg-slate-900 px-2 py-1.5 text-xs font-semibold text-white">
-                <summary className="cursor-pointer select-none" title="Exporta por aba e confere os valores com as configurações ativas do sistema">
-                  Logs técnicos para editor
-                </summary>
-                <div className="mt-2 flex min-w-[230px] flex-col gap-2 rounded-lg border border-slate-600 bg-slate-950 p-2">
-                  <button type="button" onClick={()=>{try{downloadProcessTechnicalLog(task,stages,visibleTab,{activeTab:visibleTab,syncState:diagnosticSyncState});setPdfExportError('');}catch{setPdfExportError('Não foi possível exportar o diagnóstico técnico desta aba.');}}}
-                    className="rounded-md border border-indigo-300 px-3 py-2 text-left text-xs font-bold text-indigo-100 hover:bg-indigo-900">
-                    Baixar log da aba atual
-                  </button>
-                  <button type="button" onClick={()=>{try{downloadProcessTechnicalLog(task,stages,undefined,{activeTab:visibleTab,syncState:diagnosticSyncState});setPdfExportError('');}catch{setPdfExportError('Não foi possível exportar o diagnóstico técnico de todas as abas.');}}}
-                    className="rounded-md border border-emerald-300 px-3 py-2 text-left text-xs font-bold text-emerald-100 hover:bg-emerald-900">
-                    Baixar log de todas as abas
-                  </button>
-                  <p className="text-[11px] font-normal leading-4 text-slate-300">
-                    Inclui configurações, fórmulas, fontes e validações por aba. Omite nomes, documentos pessoais e textos privados. Não corrige dados automaticamente.
-                  </p>
-                </div>
-              </details>
-              {isSlaActive && canPauseSla && <button type="button" onClick={toggleSlaPause} className="rounded-lg border border-sky-400 px-3 py-1.5 text-xs font-bold text-sky-200 hover:bg-sky-900/30">{task.slaPause?.pausedAt?'Retomar SLA':'Pausar SLA'}</button>}
-              {onDeleteTask && (
-                <button
-                  onClick={() => setShowDeleteModal(true)}
-                  className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-bold text-rose-600 hover:text-rose-800 hover:bg-rose-50 border border-rose-200 transition cursor-pointer"
-                  title="Excluir este processo"
-                >
-                  <Trash2 className="w-3.5 h-3.5" />
-                  Excluir
-                </button>
-              )}
-            </div>
 
-            <div className="flex items-center gap-2">
-              {['stage-5', 'stage-6'].includes(task.currentStageId) && (
-                <button
-                  onClick={() => setActiveTab('aprovacao')}
-                  className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-bold bg-purple-600 hover:bg-purple-700 text-white shadow-xs transition cursor-pointer"
-                >
-                  <CheckSquare className="w-3.5 h-3.5" />
-                  Avaliar Aprovação
-                </button>
-              )}
-              {['stage-8', 'stage-9'].includes(task.currentStageId) && (
-                <button
-                  onClick={() => setActiveTab('pagamento')}
-                  className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-bold bg-sky-600 hover:bg-sky-700 text-white shadow-xs transition cursor-pointer"
-                >
-                  <CreditCard className="w-3.5 h-3.5" />
-                  Painel de Pagamento
-                </button>
-              )}
-            </div>
-          </div>
         </div>
 
         </div></details>
@@ -1454,13 +1376,13 @@ export const ProcessDetailModal: React.FC<ProcessDetailModalProps> = ({
         </div>
           <div className="ft-fusion-tools ft-fusion-aux" aria-label="Controles auxiliares">
             <button type="button" title="Informações do processo" aria-label="Informações do processo" aria-expanded={fusionPopup==='info'} onClick={()=>toggleFusion('info')}><Info/></button>
-            <button type="button" title="Mais ações" aria-label="Mais ações" aria-expanded={fusionPopup==='actions'} onClick={()=>toggleFusion('actions')}><MoreHorizontal/></button>
+            <button type="button" title="Funções auxiliares" aria-label="Funções auxiliares" aria-expanded={fusionPopup==='actions'} onClick={()=>toggleFusion('actions')}><MoreHorizontal/></button>
             <button type="button" title="Modo de imersão" aria-label="Modo de imersão" aria-pressed={fusionImmersive} onClick={()=>{setFusionImmersive(v=>!v);setFusionScrolled(false);}}><Maximize2/></button>
             {onMinimize&&<button type="button" title="Minimizar processo" aria-label="Minimizar processo" onClick={onMinimize}><Minus/></button>}
             <button type="button" title="Fechar processo" aria-label="Fechar processo" onClick={onClose}><X/></button>
           </div>
-          {fusionPopup&&<section className="ft-fusion-popover" aria-label={fusionPopup==='info'?'Informações do processo':fusionPopup==='identity'?'Editar identificação':'Mais ações'}>
-            <div className="ft-fusion-popover-title"><strong>{fusionPopup==='info'?'Informações do processo':fusionPopup==='identity'?'Editar identificação':'Mais ações'}</strong><button type="button" aria-label="Fechar painel" onClick={()=>setFusionPopup(null)}><X className="h-4 w-4"/></button></div>
+          {fusionPopup&&<section className="ft-fusion-popover" aria-label={fusionPopup==='info'?'Informações do processo':fusionPopup==='identity'?'Editar identificação':'Funções auxiliares'}>
+            <div className="ft-fusion-popover-title"><strong>{fusionPopup==='info'?'Informações do processo':fusionPopup==='identity'?'Editar identificação':'Funções auxiliares'}</strong><button type="button" aria-label="Fechar painel" onClick={()=>setFusionPopup(null)}><X className="h-4 w-4"/></button></div>
             {fusionPopup==='identity'&&<ProcessIdentityEditor task={task}/>}
             {fusionPopup==='info'&&<><dl className="ft-fusion-info">
               <dt>Responsável</dt><dd>{task.currentAssignee||'Não informado'}</dd><dt>Departamento</dt><dd>{task.department||'Não informado'}</dd>
@@ -1496,7 +1418,72 @@ export const ProcessDetailModal: React.FC<ProcessDetailModalProps> = ({
             <p className="pt-2 text-xs">{forecast.completedCount} processo(s) concluído(s) da mesma categoria com datas válidas, mas nenhum caso comparável à idade atual. Sem base real para estimar uma data; o prazo do SLA permanece disponível.</p>
           )}
         </details></>}
-            {fusionPopup==='actions'&&<div className="space-y-2"><ProcessCompletionButton task={task} stages={stages}/><button type="button" className="ft-fusion-menu-action" onClick={()=>{setFusionPopup(null);onOpenTransfer(task);}}><ArrowRightLeft className="h-4 w-4"/>Transferir responsável</button><button type="button" className="ft-fusion-menu-action" onClick={()=>{try{downloadProcessDiagnosticLog(task,stages,{activeTab:visibleTab,syncState:diagnosticSyncState});setPdfExportError('');}catch(error){setPdfExportError(String(error));}}}><FileDown className="h-4 w-4"/>Baixar log de diagnóstico</button>{onDeleteTask&&<button type="button" className="ft-fusion-menu-action text-rose-400" onClick={()=>{setFusionPopup(null);setShowDeleteModal(true);}}><Trash2 className="h-4 w-4"/>Excluir processo</button>}</div>}
+            {fusionPopup==='actions'&&<div className="space-y-2"><ProcessCompletionButton task={task} stages={stages}/>          <div className="ft-fusion-relocated-actions mt-2 pt-2 border-t flex flex-col gap-2">
+            <div className="flex flex-wrap items-center gap-2">
+              <button
+                onClick={() => {setFusionPopup(null);onOpenTransfer(task);}}
+                className="ft-stage-sla-transfer flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold border shadow-2xs transition cursor-pointer"
+              >
+                <ArrowRightLeft className="w-3.5 h-3.5" />
+                Transferir Responsável
+              </button>
+              <button type="button" onClick={()=>{try{downloadProcessDiagnosticLog(task,stages,{activeTab:visibleTab,syncState:diagnosticSyncState});setPdfExportError('');}catch(error){setPdfExportError('Falha ao gerar log de diagnóstico: '+(error instanceof Error?error.message:String(error)));}}}
+                className="inline-flex items-center gap-1.5 rounded-lg border border-emerald-500 bg-emerald-950 px-3 py-1.5 text-xs font-bold text-emerald-50 hover:bg-emerald-900"
+                title="Baixar todos os dados do processo, cálculos, fontes e diferenças para conferência. Contém dados pessoais.">
+                <FileDown className="h-3.5 w-3.5"/> Baixar log de diagnóstico
+              </button>
+              <details className="relative rounded-lg border border-indigo-400 bg-slate-900 px-2 py-1.5 text-xs font-semibold text-white">
+                <summary className="cursor-pointer select-none" title="Exporta por aba e confere os valores com as configurações ativas do sistema">
+                  Logs técnicos para editor
+                </summary>
+                <div className="mt-2 flex min-w-[230px] flex-col gap-2 rounded-lg border border-slate-600 bg-slate-950 p-2">
+                  <button type="button" onClick={()=>{try{downloadProcessTechnicalLog(task,stages,visibleTab,{activeTab:visibleTab,syncState:diagnosticSyncState});setPdfExportError('');}catch{setPdfExportError('Não foi possível exportar o diagnóstico técnico desta aba.');}}}
+                    className="rounded-md border border-indigo-300 px-3 py-2 text-left text-xs font-bold text-indigo-100 hover:bg-indigo-900">
+                    Baixar log da aba atual
+                  </button>
+                  <button type="button" onClick={()=>{try{downloadProcessTechnicalLog(task,stages,undefined,{activeTab:visibleTab,syncState:diagnosticSyncState});setPdfExportError('');}catch{setPdfExportError('Não foi possível exportar o diagnóstico técnico de todas as abas.');}}}
+                    className="rounded-md border border-emerald-300 px-3 py-2 text-left text-xs font-bold text-emerald-100 hover:bg-emerald-900">
+                    Baixar log de todas as abas
+                  </button>
+                  <p className="text-[11px] font-normal leading-4 text-slate-300">
+                    Inclui configurações, fórmulas, fontes e validações por aba. Omite nomes, documentos pessoais e textos privados. Não corrige dados automaticamente.
+                  </p>
+                </div>
+              </details>
+              {isSlaActive && canPauseSla && <button type="button" onClick={toggleSlaPause} className="rounded-lg border border-sky-400 px-3 py-1.5 text-xs font-bold text-sky-200 hover:bg-sky-900/30">{task.slaPause?.pausedAt?'Retomar SLA':'Pausar SLA'}</button>}
+              {onDeleteTask && (
+                <button
+                  onClick={() => {setFusionPopup(null);setShowDeleteModal(true);}}
+                  className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-bold text-rose-600 hover:text-rose-800 hover:bg-rose-50 border border-rose-200 transition cursor-pointer"
+                  title="Excluir este processo"
+                >
+                  <Trash2 className="w-3.5 h-3.5" />
+                  Excluir
+                </button>
+              )}
+            </div>
+
+            <div className="flex items-center gap-2">
+              {['stage-5', 'stage-6'].includes(task.currentStageId) && (
+                <button
+                  onClick={() => {setFusionPopup(null);setActiveTab('aprovacao');}}
+                  className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-bold bg-purple-600 hover:bg-purple-700 text-white shadow-xs transition cursor-pointer"
+                >
+                  <CheckSquare className="w-3.5 h-3.5" />
+                  Avaliar Aprovação
+                </button>
+              )}
+              {['stage-8', 'stage-9'].includes(task.currentStageId) && (
+                <button
+                  onClick={() => {setFusionPopup(null);setActiveTab('pagamento');}}
+                  className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-bold bg-sky-600 hover:bg-sky-700 text-white shadow-xs transition cursor-pointer"
+                >
+                  <CreditCard className="w-3.5 h-3.5" />
+                  Painel de Pagamento
+                </button>
+              )}
+            </div>
+          </div></div>}
           </section>}
         </div>
         </div>
