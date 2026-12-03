@@ -6,7 +6,7 @@ assert.doesNotMatch(navbar,/<header className="flowtask-topbar/);
 assert.match(navbar,/className="ft-isolated-notifications"/);
 assert.match(navbar,/searchOpen&&<div className="ft-dock-search-overlay"/);
 assert.match(navbar,/onSearchOpenChange\(true\)/);
-assert.match(dock,/index===3&&canCreate&&onOpenNewTask/);
+assert.match(dock,/className="ft-dock-center"[\s\S]*?canCreate&&onOpenNewTask/);
 assert.match(dock,/ft-dock-search-trigger/);
 assert.match(app,/<Sidebar canCreate=\{authorizeProcessAction\(currentUser,'create'\)\}/);
 assert.match(app,/onOpenSearch=\{\(\)=>setGlobalSearchOpen\(true\)\}/);
@@ -18,3 +18,15 @@ assert.match(account,/<UsernamePasswordModal/);
 assert.doesNotMatch(studio,/\['topbar','Barra superior'\]/);
 assert.match(css,/\.ft-isolated-notifications\{position:fixed;right:16px;top:12px/);
 console.log('Navegação inferior: criação autorizada central, busca, sino isolado, conta, presença e ausência de barra superior.');
+
+// Full-width navigation has no enclosing card, and independent left/center/right regions.
+const dockStrip=css.match(/\.flowtask-app \.ft-operational-dock\{([^}]+)\}/)?.[1]||'';
+assert.match(dockStrip,/width:100%/);
+assert.match(dockStrip,/border:0;border-radius:0;background:transparent/);
+assert.match(dockStrip,/box-shadow:none/);
+assert.match(dockStrip,/overflow-x:auto/);
+assert.match(dockStrip,/grid-template-columns:minmax\(max-content,1fr\) auto minmax\(max-content,1fr\)/);
+assert.match(dock,/className="ft-dock-group ft-dock-left"[^\n]*item.id!=='advanced_settings'/);
+assert.match(dock,/className="ft-dock-group ft-dock-right"[\s\S]*item.id==='advanced_settings'[\s\S]*ft-dock-search-trigger/);
+assert.match(css,/\.ft-dock-right\{justify-content:flex-end;padding-right:calc\(var\(--ft-assistant-launcher-width,7rem\)/);
+console.log('Dock livre: largura total, criação central, pesquisa à direita e espaço do assistente.');
