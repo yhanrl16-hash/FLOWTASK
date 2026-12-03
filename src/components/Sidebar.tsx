@@ -260,7 +260,6 @@ export const Sidebar: React.FC<SidebarProps> = ({
       <nav ref={dockRef} className="ft-operational-dock" aria-label="Operational Dock" data-expand={dock.expand} data-zoom={dock.zoom} data-indicator={dock.indicator}>
         <div className="ft-dock-group ft-dock-left">{items.filter(item=>item.id!=='advanced_settings').slice(0,4).map(dockButton)}</div>
         <div className="ft-dock-center">
-          {canCreate&&onOpenNewTask&&<button type="button" className="ft-dock-item ft-dock-create" aria-label="Novo processo" title="Novo processo" onClick={onOpenNewTask}><Plus size={26} className="ft-dock-icon" aria-hidden="true"/><span className="ft-dock-title">Novo processo</span></button>}
         </div>
         <div className="ft-dock-group ft-dock-right">
           {[...items.filter(item=>item.id!=='advanced_settings').slice(4),...items.filter(item=>item.id==='advanced_settings')].map(dockButton)}
