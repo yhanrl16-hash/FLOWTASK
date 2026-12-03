@@ -18,7 +18,7 @@ import {
 import { User, NotificationItem, ProcessTask, Stage } from '../types';
 
 interface NavbarProps {
- searchOpen:boolean;onSearchOpenChange:(open:boolean)=>void;
+ searchOpen?:boolean;onSearchOpenChange?:(open:boolean)=>void;
  preferences?:NavigationPrefs;commands?:{id:string;label:string;run:()=>void}[];onToggleSidebar?:()=>void;onNavigateHome?:()=>void;onOpenSettings?:()=>void;onOpenTheme?:()=>void;onOpenEvents?:()=>void;onOpenNotes?:()=>void;onOpenSimulation?:()=>void;onOpenReports?:()=>void;canCreate?:boolean;sync?:{ready:boolean;error:boolean;pending:number};now?:Date;
   currentUser: User;
   presenceLocation: PresenceLocation;
@@ -91,13 +91,13 @@ export const Navbar: React.FC<NavbarProps> = ({
     setShowSearchDropdown(false);onSearchOpenChange(false);
   },[rememberSearch,searchQuery,onSearchOpenChange]);
   React.useEffect(()=>{
-    if(!showSearchDropdown)return;
+    if(!searchOpen||!showSearchDropdown)return;
     const closeOutside=(event:PointerEvent)=>{
       if(event.target instanceof Node&&!searchContainerRef.current?.contains(event.target))closeSearch();
     };
     document.addEventListener('pointerdown',closeOutside,true);
     return ()=>document.removeEventListener('pointerdown',closeOutside,true);
-  },[showSearchDropdown,closeSearch]);
+  },[searchOpen,showSearchDropdown,closeSearch]);
   React.useEffect(()=>{
     const key=(e:KeyboardEvent)=>{
       if(e.key==='Escape'){setShowSearchDropdown(false);onSearchOpenChange(false);return;}
