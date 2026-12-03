@@ -7,7 +7,7 @@ import type {SimulationTab} from '../utils/simulationNavigation';
 import {resolveNavigationHeading} from '../utils/navigationHeader';
 import {contextualSettingsForView} from '../utils/contextualSettings';
 
-export function NavigationPageHeader({view,dashboardTab,processTab,overdueTab,calendarTab,simulationTab,settingsTab,parameterSection,isAdmin=false,onOpenSettings,onOpenDashboardSettings,onOpenCalendarSettings}:{ 
+export function NavigationPageHeader({view,dashboardTab,processTab,overdueTab,calendarTab,simulationTab,settingsTab,parameterSection,isAdmin=false,onNavigateHome,onOpenSettings,onOpenDashboardSettings,onOpenCalendarSettings}:{ 
  view:NavView;
  dashboardTab?:'overview'|'reports'|'intelligence'|'automation';
  processTab?:'list'|'queue';
@@ -17,6 +17,7 @@ export function NavigationPageHeader({view,dashboardTab,processTab,overdueTab,ca
  settingsTab:string;
  parameterSection:ParameterSection;
  isAdmin?:boolean;
+ onNavigateHome?:()=>void;
  onOpenSettings?:(section:ParameterSection)=>void;
  onOpenDashboardSettings?:()=>void;
  onOpenCalendarSettings?:()=>void;
@@ -45,7 +46,7 @@ export function NavigationPageHeader({view,dashboardTab,processTab,overdueTab,ca
    <div className="flex items-start justify-between gap-3">
     <div className="min-w-0">
      <nav aria-label="Caminho de navegação" className="mb-1.5 flex flex-wrap items-center gap-2 text-xs font-semibold text-cyan-200">
-      <span>FLOWTASK</span>
+      <button type="button" onClick={onNavigateHome} disabled={!onNavigateHome} className="font-bold hover:underline">FLOWTASK</button>
       <span aria-hidden="true">›</span>
       <span>{heading.section}</span>
       {heading.parent&&heading.parent!==heading.title&&<><span aria-hidden="true">›</span><span>{heading.parent}</span></>}

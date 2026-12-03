@@ -1,0 +1,23 @@
+import type {SidebarOrder} from './sidebarOrder';
+export const NAV_GROUPS=[['work','Workspace'],['process','Gestão de processos'],['flow','Fluxo operacional'],['control','Gestão e controle'],['admin','Administração'],['integrations','Integrações']] as const;
+export const TOP_TOOLS=[['create','Criar novo'],['online','Usuários online'],['sync','Sincronização'],['events','Eventos do dia'],['theme','Temas'],['clock','Data e hora'],['favorites','Favoritos']] as const;
+export type NavigationPrefs={sidebar:'expanded'|'compact'|'minimal'|'floating';topbar:'full'|'compact'|'minimal'|'focus';order:SidebarOrder;groups:string[];groupNames:Record<string,string>;hidden:string[];favorites:string[];topHidden:string[];topOrder:string[];expanded:string[];autoCollapse:boolean;autoExpand:boolean;rememberGroups:boolean;showCounts:boolean;hideZero:boolean;showFavorites:boolean;shortcuts:boolean;breadcrumb:boolean};
+export const DEFAULT_NAV:NavigationPrefs={sidebar:'expanded',topbar:'full',order:{},groups:NAV_GROUPS.map(g=>g[0]),groupNames:{},hidden:[],favorites:[],topHidden:['clock','favorites'],topOrder:TOP_TOOLS.map(t=>t[0]),expanded:['work','process','flow'],autoCollapse:false,autoExpand:true,rememberGroups:true,showCounts:true,hideZero:true,showFavorites:true,shortcuts:true,breadcrumb:true};
+const strings=(v:unknown)=>Array.isArray(v)?[...new Set(v.filter((x):x is string=>typeof x==='string'&&x.length<200))].slice(0,200):[];
+export const PROTECTED_NAV=['dashboard','advanced_settings'];
+export function normalizeNavigation(v:unknown,legacy:SidebarOrder={}):NavigationPrefs{
+ const a=(v&&typeof v==='object'?v:{}) as Partial<NavigationPrefs>;
+ const p={...DEFAULT_NAV,...a};
+ const names:Record<string,string>={};
+ for(const [id] of NAV_GROUPS){const n=a.groupNames?.[id];if(typeof n==='string'&&n.trim())names[id]=n.trim().slice(0,45);}
+ return {...p,sidebar:['expanded','compact','minimal','floating'].includes(p.sidebar)?p.sidebar:'expanded',topbar:['full','compact','minimal','focus'].includes(p.topbar)?p.topbar:'full',order:{main:strings(a.order?.main??legacy.main),workspace:strings(a.order?.workspace??legacy.workspace)},groups:[...new Set([...strings(p.groups).filter(id=>NAV_GROUPS.some(g=>g[0]===id)),...DEFAULT_NAV.groups])],groupNames:names,hidden:strings(p.hidden).filter(id=>!PROTECTED_NAV.includes(id)),favorites:strings(p.favorites),topHidden:strings(p.topHidden).filter(id=>TOP_TOOLS.some(t=>t[0]===id)),topOrder:[...new Set([...strings(p.topOrder).filter(id=>TOP_TOOLS.some(t=>t[0]===id)),...DEFAULT_NAV.topOrder])],expanded:strings(p.expanded).filter(id=>NAV_GROUPS.some(g=>g[0]===id)),autoCollapse:p.autoCollapse===true,autoExpand:p.autoExpand!==false,rememberGroups:p.rememberGroups!==false,showCounts:p.showCounts!==false,hideZero:p.hideZero!==false,showFavorites:p.showFavorites!==false,shortcuts:p.shortcuts!==false,breadcrumb:p.breadcrumb!==false};
+}
+export const navigationKey=(uid:string)=>'flowtask:navigation-studio:v1:'+encodeURIComponent(uid);
+export function readNavigation(uid:string,legacy:SidebarOrder={}):NavigationPrefs{try{return normalizeNavigation(JSON.parse(localStorage.getItem(navigationKey(uid))||'null'),legacy);}catch{return normalizeNavigation(null,legacy);}}
+export function readNavigationHistory(uid:string):{at:string;protocol:0|1;before:NavigationPrefs;after:NavigationPrefs}[]{try{const rows=JSON.parse(localStorage.getItem(navigationKey(uid)+':history')||'[]');return Array.isArray(rows)?rows.filter(r=>r&&r.before&&r.after&&typeof r.at==='string').slice(0,20):[];}catch{return [];}}
+export function saveNavigation(uid:string,before:NavigationPrefs,after:NavigationPrefs,protocol:0|1=0){
+ const safe=normalizeNavigation(after);localStorage.setItem(navigationKey(uid),JSON.stringify(safe));
+ try{localStorage.setItem(navigationKey(uid)+':history',JSON.stringify([{at:new Date().toISOString(),protocol,before,after:safe},...readNavigationHistory(uid)].slice(0,20)));return true;}catch{return false;}
+}
+export function navigationGroup(id:string){if(['calendar','notes','simulation','workspace'].includes(id))return 'work';if(['all_tasks','my_tasks','correction','overdue'].includes(id)||id.startsWith('category:'))return 'process';if(['approvals','payments','archive','completed'].includes(id))return 'flow';if(['reports','audit'].includes(id))return 'control';if(id==='sheets'||id==='imports')return 'integrations';return 'admin';}
+export const normalizeNavSearch=(s:string)=>s.normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().trim();
