@@ -1,3 +1,5 @@
+import {DEFAULT_NAV,normalizeNavSearch,type NavigationPrefs} from '../utils/navigationStudio';
+import {PanelLeft,Home,Settings,Palette,CalendarDays,RefreshCw,Star} from 'lucide-react';
 import {searchProcesses} from '../utils/processSearch';
 import {exitAccount} from '../services/accountAccess';
 import {auth} from '../services/googleAuth';
@@ -26,6 +28,7 @@ import {
 import { User, NotificationItem, ProcessTask, Stage } from '../types';
 
 interface NavbarProps {
+ preferences?:NavigationPrefs;commands?:{id:string;label:string;run:()=>void}[];onToggleSidebar?:()=>void;onNavigateHome?:()=>void;onOpenSettings?:()=>void;onOpenTheme?:()=>void;onOpenEvents?:()=>void;onOpenNotes?:()=>void;onOpenSimulation?:()=>void;onOpenReports?:()=>void;canCreate?:boolean;sync?:{ready:boolean;error:boolean;pending:number};now?:Date;
   currentUser: User;
   presenceLocation: PresenceLocation;
   users: User[];
@@ -42,6 +45,7 @@ interface NavbarProps {
 }
 
 export const Navbar: React.FC<NavbarProps> = ({
+  preferences=DEFAULT_NAV,commands=[],onToggleSidebar,onNavigateHome,onOpenSettings,onOpenTheme,onOpenEvents,onOpenNotes,onOpenSimulation,onOpenReports,canCreate=true,sync,now,
   currentUser,
   presenceLocation,
   users,
@@ -56,6 +60,15 @@ export const Navbar: React.FC<NavbarProps> = ({
   stages,
   onOpenTask,
 }) => {
+  const [notificationTab,setNotificationTab]=useState<'all'|'critical'|'process'|'system'>('all');
+  const [showCreate,setShowCreate]=useState(false);
+  const [showSync,setShowSync]=useState(false);
+  const [showFavorites,setShowFavorites]=useState(false);
+  const searchInput=React.useRef<HTMLInputElement>(null);
+  const accountRef=React.useRef<HTMLDivElement>(null);
+  const quickRef=React.useRef<HTMLDivElement>(null);
+  const syncRef=React.useRef<HTMLDivElement>(null);
+  const favoritesRef=React.useRef<HTMLDivElement>(null);
   const [showUserMenu, setShowUserMenu] = useState(false);
   const [showPasswordChange,setShowPasswordChange]=useState(false);
   const [showNotifications, setShowNotifications] = useState(false);
@@ -101,6 +114,24 @@ export const Navbar: React.FC<NavbarProps> = ({
     document.addEventListener('pointerdown',closeOutside,true);
     return ()=>document.removeEventListener('pointerdown',closeOutside,true);
   },[showSearchDropdown,closeSearch]);
+  React.useEffect(()=>{
+    const key=(e:KeyboardEvent)=>{
+      if(e.key==='Escape'){setShowSearchDropdown(false);setShowUserMenu(false);setShowCreate(false);setShowSync(false);setShowFavorites(false);return;}
+      if(!preferences.shortcuts||e.defaultPrevented||e.repeat)return;
+      if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==='k'){e.preventDefault();searchInput.current?.focus();setShowSearchDropdown(true);return;}
+      if(!e.altKey||e.ctrlKey||e.metaKey||e.target instanceof HTMLElement&&(e.target.isContentEditable||['INPUT','TEXTAREA','SELECT'].includes(e.target.tagName)))return;
+      const id:Record<string,string>={d:'dashboard',t:'my_tasks',c:'correction',a:'approvals'};
+      const k=e.key.toLowerCase(),cmd=commands.find(c=>c.id===id[k]);
+      if(cmd){e.preventDefault();cmd.run();}else if(k==='m'&&onToggleSidebar){e.preventDefault();onToggleSidebar();}else if(k==='n'&&canCreate){e.preventDefault();onOpenNewTask();}
+    };
+    const outside=(e:PointerEvent)=>{if(!(e.target instanceof Node))return;if(!accountRef.current?.contains(e.target))setShowUserMenu(false);if(!quickRef.current?.contains(e.target))setShowCreate(false);if(!syncRef.current?.contains(e.target))setShowSync(false);if(!favoritesRef.current?.contains(e.target))setShowFavorites(false);};
+    document.addEventListener('keydown',key);document.addEventListener('pointerdown',outside);return()=>{document.removeEventListener('keydown',key);document.removeEventListener('pointerdown',outside);};
+  },[preferences.shortcuts,commands,onToggleSidebar,canCreate,onOpenNewTask]);
+  const query=normalizeNavSearch(searchQuery);
+  const matchingCommands=query?commands.filter(c=>normalizeNavSearch(c.label).includes(query)).slice(0,10):[];
+  const filteredNotifications=notifications.filter(n=>notificationTab==='all'||(notificationTab==='critical'?(n.pinned||n.severity==='error'):notificationTab==='process'?!!n.taskId:!n.taskId));
+  const optional=(id:string)=>!preferences.topHidden.includes(id)&&(preferences.topbar!=='minimal'||['create','sync'].includes(id))&&(preferences.topbar!=='focus'||['create','sync','events'].includes(id));
+  const toolClass='ft-nav-top-tool relative rounded-lg border border-transparent p-2 text-xs font-semibold hover:bg-white/10';
   const stageNames=new Map(stages.map(stage=>[stage.id,stage.name]));
 
   // Avisos críticos permanecem visíveis e não podem ser marcados como
@@ -128,12 +159,15 @@ export const Navbar: React.FC<NavbarProps> = ({
   return (
     <header className="flowtask-topbar sticky top-0 z-30 ml-16 lg:ml-56 bg-white/95 border-b border-slate-200 text-slate-800 shadow-sm">
       <div className="w-full px-4 sm:px-6">
-        <div className="flex items-center justify-between h-16 gap-4">
-          <div ref={searchContainerRef} className="relative flex-1 max-w-xl hidden md:block"
+        <div className="ft-nav-top-row flex flex-wrap items-center justify-between min-h-16 gap-2 py-2">
+          <div className="flex items-center gap-1"><button className={toolClass} aria-label="Alternar menu lateral" title="Alternar menu lateral" onClick={onToggleSidebar}><PanelLeft size={19}/></button><button className={toolClass} aria-label="Página inicial" title="Página inicial" onClick={onNavigateHome}><Home size={18}/></button></div>
+          <div ref={searchContainerRef} className="ft-nav-search relative flex-1 min-w-[100px] max-w-xl"
             onKeyDown={event=>{if(event.key==='Escape'&&showSearchDropdown){event.stopPropagation();closeSearch();}}}>
             <div className="relative">
               <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400" />
               <input
+                ref={searchInput}
+                aria-label="Pesquisa global"
                 type="text"
                 value={searchQuery}
                 onChange={(e) => {
@@ -141,8 +175,8 @@ export const Navbar: React.FC<NavbarProps> = ({
                   setShowSearchDropdown(true);
                 }}
                 onFocus={() => setShowSearchDropdown(true)}
-                onKeyDown={event=>{if(event.key==='Enter'){event.preventDefault();rememberSearch(searchQuery);if(filteredQuickTasks.length===1){onOpenTask(filteredQuickTasks[0]);closeSearch();}else setShowSearchDropdown(true);}}}
-                placeholder="Pesquisar processos, clientes, obras ou documentos..."
+                onKeyDown={event=>{if(event.key==='Enter'){event.preventDefault();rememberSearch(searchQuery);if(filteredQuickTasks.length===0&&matchingCommands.length===1){matchingCommands[0].run();closeSearch();}else if(filteredQuickTasks.length===1&&matchingCommands.length===0){onOpenTask(filteredQuickTasks[0]);closeSearch();}else setShowSearchDropdown(true);}}}
+                placeholder="Pesquisar processos ou comandos · Ctrl+K"
                 className="w-full pl-9 pr-8 py-2 text-sm bg-white border border-slate-200 rounded-lg text-slate-800 placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:border-transparent transition"
               />
               {searchQuery && (
@@ -162,7 +196,7 @@ export const Navbar: React.FC<NavbarProps> = ({
             {showSearchDropdown && (searchQuery.trim()||searchHistory.length>0) && (
               <div className="ft-quick-search-panel absolute top-full left-0 right-0 mt-1 rounded-lg shadow-xl z-50 overflow-hidden" role="region" aria-label="Resultados da pesquisa instantânea">
                 <div className="ft-quick-search-header px-3 py-2 text-xs font-semibold border-b flex justify-between items-center">
-                  <span>{searchQuery.trim()?`Resultados instantâneos (${filteredQuickTasks.length})`:'Pesquisa instantânea'}</span>
+                  <span>{searchQuery.trim()?`Resultados instantâneos (${filteredQuickTasks.length+matchingCommands.length})`:'Pesquisa instantânea'}</span>
                   <button
                     type="button"
                     onClick={closeSearch}
@@ -180,6 +214,7 @@ export const Navbar: React.FC<NavbarProps> = ({
                     </li>)}
                   </ul>
                 </div>}
+                {matchingCommands.length>0&&<div className="border-b border-slate-600 p-2"><p className="text-xs font-bold">Funcionalidades e comandos</p>{matchingCommands.map(c=><button key={c.id} className="ft-quick-search-task block w-full rounded p-2 text-left text-xs" onClick={()=>{c.run();closeSearch();}}>{c.label}</button>)}</div>}
                 {searchQuery.trim()&&(filteredQuickTasks.length === 0 ? (
                   <div className="ft-quick-search-empty p-4 text-xs text-center">
                     Nenhum processo encontrado para "{searchQuery}"
@@ -218,16 +253,17 @@ export const Navbar: React.FC<NavbarProps> = ({
           </div>
 
           <div className="flex items-center gap-2.5">
-            <button
-              onClick={onOpenNewTask}
-              className="flex items-center gap-1.5 px-3.5 py-2 text-xs sm:text-sm font-semibold rounded-lg bg-indigo-600 hover:bg-indigo-500 text-white shadow-sm transition active:scale-95 cursor-pointer"
-            >
-              <Plus className="w-4 h-4" />
-              <span className="hidden sm:inline">Nova Tarefa</span>
-            </button>
-
-            <OnlineUsersPanel currentUser={currentUser} location={presenceLocation} />
-
+            {preferences.topOrder.filter(optional).map(id=>{
+              if(id==='create'&&(canCreate||onOpenNotes||onOpenEvents))return <div ref={quickRef} key={id} className="relative"><button className={toolClass+' bg-indigo-700 text-white'} aria-expanded={showCreate} aria-label="Criar novo" onClick={()=>setShowCreate(v=>!v)}><Plus size={18}/><span className="ft-nav-tool-label"> Criar novo</span></button>{showCreate&&<div className="ft-nav-popover absolute right-0 top-full z-50 min-w-48 rounded-lg border bg-slate-950 p-2 text-white">{[{label:'Novo processo',run:canCreate?onOpenNewTask:undefined},{label:'Calendário · eventos',run:onOpenEvents},{label:'Notas',run:onOpenNotes},{label:'Simulação',run:onOpenSimulation},{label:'Relatórios',run:onOpenReports}].filter(t=>t.run).map(t=><button key={t.label} className="block w-full rounded p-2 text-left text-xs hover:bg-slate-800" onClick={()=>{setShowCreate(false);t.run?.();}}>{t.label}</button>)}</div>}</div>;
+              if(id==='online')return <OnlineUsersPanel key={id} currentUser={currentUser} location={presenceLocation}/>;
+              if(id==='sync'&&sync)return <div key={id} ref={syncRef} className="relative"><button className={toolClass} aria-expanded={showSync} aria-label="Status da sincronização" onClick={()=>setShowSync(v=>!v)} title={sync.error?'Falha de sincronização':sync.ready?'Base confirmada':'Aguardando confirmação'}><RefreshCw size={18} className={sync.error?'text-rose-300':sync.ready?'text-emerald-300':'text-amber-300'}/></button>{showSync&&<div className="ft-nav-popover absolute right-0 top-full z-50 w-64 rounded-lg border bg-slate-950 p-3 text-white text-xs space-y-2"><strong>Base compartilhada · Firestore</strong><p>{sync.error?'Falha de sincronização':sync.ready?'Processos e etapas confirmados':'Aguardando confirmação'}</p><p>Gravações pendentes: {sync.pending}</p><p>Integrações externas: consulte os respectivos painéis de configuração.</p></div>}</div>;
+              if(id==='events')return <button key={id} className={toolClass} title="Calendário e eventos" aria-label="Calendário e eventos" onClick={onOpenEvents}><CalendarDays size={18}/></button>;
+              if(id==='theme')return <button key={id} className={toolClass} title="Design Studio" aria-label="Design Studio" onClick={onOpenTheme}><Palette size={18}/></button>;
+              if(id==='clock'&&now)return <span key={id} className="text-xs whitespace-nowrap">{now.toLocaleString('pt-BR',{dateStyle:'short',timeStyle:'short'})}</span>;
+              if(id==='favorites')return <div key={id} ref={favoritesRef} className="relative"><button className={toolClass} aria-expanded={showFavorites} aria-label="Favoritos" onClick={()=>setShowFavorites(v=>!v)}><Star size={18}/></button>{showFavorites&&<div className="ft-nav-popover absolute right-0 top-full z-50 w-56 rounded-lg border bg-slate-950 p-2 text-white">{commands.filter(c=>preferences.favorites.includes(c.id)).map(c=><button key={c.id} className="block w-full p-2 text-left text-xs" onClick={()=>{c.run();setShowFavorites(false);}}>{c.label}</button>)}{!commands.some(c=>preferences.favorites.includes(c.id))&&<p className="text-xs">Nenhum favorito configurado.</p>}</div>}</div>;
+              return null;
+            })}
+            <button className={toolClass} aria-label="Configurações de navegação" title="Navigation Studio" onClick={onOpenSettings}><Settings size={18}/></button>
             <div ref={notificationContainerRef} className="relative">
               <button
                 type="button"
@@ -262,8 +298,8 @@ export const Navbar: React.FC<NavbarProps> = ({
                     )}
                   </div>
 
-                  <div className="max-h-80 overflow-y-auto divide-y divide-slate-100">
-                    {exportFile && (
+                  <div className="flex flex-wrap gap-1 p-2">{([["all","Todas"],["critical","Críticas"],["process","Processos"],["system","Sistema"]] as const).map(([id,label])=><button key={id} aria-pressed={notificationTab===id} className="ft-navigation-tab rounded px-2 py-1 text-xs" onClick={()=>setNotificationTab(id)}>{label}</button>)}</div><div className="max-h-80 overflow-y-auto divide-y divide-slate-100">
+                    {exportFile && (notificationTab==='all'||notificationTab==='system') && (
                       <div className="ft-notification-item flex gap-3 bg-blue-50 p-3" role="status" aria-label="Relatório pronto para baixar">
                         <Download className="mt-0.5 h-4 w-4 shrink-0 text-blue-700"/>
                         <div className="min-w-0 flex-1 space-y-1.5 text-xs">
@@ -292,7 +328,7 @@ export const Navbar: React.FC<NavbarProps> = ({
                     {notifications.length === 0&&!exportFile ? (
                       <div className="p-6 text-center text-sm text-slate-700">Nenhuma notificação no momento.</div>
                     ) : (
-                      notifications.map((n) => {
+                      filteredNotifications.map((n) => {
                         const targetTask = tasks.find((t) => t.id === n.taskId);
                         return (
                           <div
@@ -352,8 +388,9 @@ export const Navbar: React.FC<NavbarProps> = ({
               )}
             </div>
 
-            <div className="relative">
+            <div ref={accountRef} className="relative">
               <button
+                aria-label="Minha conta"
                 onClick={() => setShowUserMenu(!showUserMenu)}
                 className="flex items-center gap-2 p-1.5 rounded-lg hover:bg-slate-100 transition text-left cursor-pointer border border-transparent hover:border-slate-700"
               >
@@ -405,7 +442,7 @@ export const Navbar: React.FC<NavbarProps> = ({
                           />
                           <div>
                             <div className="ft-account-menu-name text-xs font-medium">{user.name}</div>
-                            <div className="ft-account-menu-muted text-[10px]">{user.department}</div>
+                            <div className="ft-account-menu-muted text-[10px]">{user.department}{user.jobTitle?' · '+user.jobTitle:''}</div>
                           </div>
                         </div>
                         <span
@@ -419,6 +456,7 @@ export const Navbar: React.FC<NavbarProps> = ({
                     ))}
                   </div>
                   {usernameFromAuthEmail(auth.currentUser?.email)&&<button type="button" onClick={()=>{setShowUserMenu(false);setShowPasswordChange(true);}} className="w-full rounded-lg p-2 text-left text-sm font-semibold text-blue-700 hover:bg-blue-50">Alterar minha senha</button>}
+                  <button className="ft-account-menu-option w-full p-2 text-left text-xs" onClick={()=>{setShowUserMenu(false);onOpenTheme?.();}}>Preferências de aparência</button><button className="ft-account-menu-option w-full p-2 text-left text-xs" onClick={()=>{setShowUserMenu(false);onOpenSettings?.();}}>Preferências de navegação e favoritos</button>
                   <button onClick={()=>void exitAccount()} className="ft-account-menu-logout w-full rounded-lg p-2 text-left text-sm font-bold">Sair da conta</button>
                 </div>
               )}
