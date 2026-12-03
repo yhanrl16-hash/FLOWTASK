@@ -56,3 +56,19 @@ assert.match(tabFrame,/border:1px solid color-mix\(in srgb,var\(--ft-dock-tab-co
 assert.match(tabFrame,/border-radius:10px/);
 assert.match(css,/\.ft-dock-item\[data-dock-id\]:is\(:hover,:focus-visible,\[aria-current="page"\]\)\{border-color:var\(--ft-dock-tab-color\)/);
 console.log('Contornos individuais preservados; o Dock continua sem moldura externa.');
+
+
+// Floating Dock does not participate in page sizing. Its transparent outer
+// wrapper must not intercept clicks outside the compact navigation.
+const floatingSlot=css.match(/\.flowtask-app\[data-nav-sidebar="dock"\] \.ft-operational-dock-slot\{([^}]+)\}/)?.[1]||'';
+assert.match(floatingSlot,/position:fixed/);
+assert.match(floatingSlot,/pointer-events:none/);
+assert.doesNotMatch(floatingSlot,/flex:0 0 auto|position:relative/);
+assert.match(dockStrip,/pointer-events:auto/);
+const pageRule=css.match(/\.flowtask-app\[data-nav-sidebar="dock"\] \.ft-nav-shell>main\.ft-unified-main\{([^}]+)\}/)?.[1]||'';
+assert.match(pageRule,/flex:1 1 0%/);
+assert.match(pageRule,/overflow-y:auto/);
+assert.match(pageRule,/padding-bottom:calc\(88px/);
+assert.match(pageRule,/scroll-padding-bottom:calc\(88px/);
+assert.match(css,/\.ft-app-hologram-background\{left:0!important;bottom:0;\}/);
+console.log('Página integral: Dock flutuante, espaço transparente clicável e últimos controles alcançáveis pela rolagem.');
