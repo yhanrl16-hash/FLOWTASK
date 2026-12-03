@@ -1218,15 +1218,13 @@ export const ProcessDetailModal: React.FC<ProcessDetailModalProps> = ({
                 </select>
               </div>
             </div></div>
-            {isSlaActive&&(<div className="ft-sla-metric ft-sla-timing">
+            {isSlaActive&&!task.slaPause?.pausedAt&&(<div className="ft-sla-metric ft-sla-timing">
               <div className="flex items-center gap-1 text-[11px] font-bold uppercase tracking-wider text-slate-500">
                 <Clock className="h-3.5 w-3.5 shrink-0 text-indigo-600" />
                 TEMPO RESTANTE
               </div>
               <div className="mt-1 flex flex-wrap items-center gap-1.5">
-                <span aria-label="STATUS DO SLA" className={`inline-flex rounded border px-2 py-0.5 text-[11px] font-bold ${sla.badgeClass}`}>
-                  {sla.statusLabel}
-                </span>
+                
                 {!task.slaPause?.pausedAt && (
                   <span className={`inline-flex whitespace-nowrap rounded-md px-2 py-0.5 font-mono text-xs font-bold tabular-nums ${
                     sla.isOverdue ? 'bg-rose-600 text-white' :
@@ -1239,7 +1237,7 @@ export const ProcessDetailModal: React.FC<ProcessDetailModalProps> = ({
                 )}
               </div>
             </div>)}
-            {!isSlaActive&&<span aria-label="STATUS DO SLA" className={`inline-flex whitespace-nowrap rounded border px-2 py-0.5 text-[11px] font-bold ${sla.badgeClass}`}>{sla.statusLabel}</span>}
+            
 </div></div></div>
         </section>
 
@@ -1341,7 +1339,7 @@ export const ProcessDetailModal: React.FC<ProcessDetailModalProps> = ({
             {fusionPopup==='identity'&&<ProcessIdentityEditor task={task}/>}
             {fusionPopup==='info'&&<><dl className="ft-fusion-info">
               <dt>Responsável</dt><dd>{task.currentAssignee||'Não informado'}</dd><dt>Departamento</dt><dd>{task.department||'Não informado'}</dd>
-              <dt>Prazo do processo</dt><dd>{task.expectedEndAt?formatDateTime(task.expectedEndAt):'Não informado'}</dd><dt>Prazo do SLA (48h por etapa)</dt><dd>{postApprovalStage ? 'Não aplicável após aprovação' : missingForwardingDate ? 'Aguardando data de encaminhamento' : !isSlaActive ? 'Não aplicável nesta etapa' : task.slaPause?.pausedAt ? 'Ajustado ao retomar' : formatDateTime(processSlaDeadline(task,stages))}</dd>
+              <dt>Prazo do processo</dt><dd>{task.expectedEndAt?formatDateTime(task.expectedEndAt):'Não informado'}</dd><dt>Status do SLA</dt><dd><span aria-label="STATUS DO SLA" className={`inline-flex rounded border px-2 py-0.5 text-[11px] font-bold ${sla.badgeClass}`}>{sla.statusLabel}</span></dd><dt>Prazo do SLA (48h por etapa)</dt><dd>{postApprovalStage ? 'Não aplicável após aprovação' : missingForwardingDate ? 'Aguardando data de encaminhamento' : !isSlaActive ? 'Não aplicável nesta etapa' : task.slaPause?.pausedAt ? 'Ajustado ao retomar' : formatDateTime(processSlaDeadline(task,stages))}</dd>
               <dt>Início da etapa</dt><dd>{task.currentStageStartedAt?formatDateTime(task.currentStageStartedAt):'Não informado'}</dd>
               <dt>Tempo nesta etapa</dt><dd className="font-mono tabular-nums">{task.currentStageStartedAt&&Number.isFinite(new Date(task.currentStageStartedAt).getTime())?formatDuration(Math.max(0,now.getTime()-new Date(task.currentStageStartedAt).getTime())):'Não informado'}</dd>
             </dl>        <details className="ft-fusion-forecast rounded-lg border border-slate-600 p-2 text-xs">
