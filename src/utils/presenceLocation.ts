@@ -8,6 +8,7 @@ export const PRESENCE_LOCATIONS = {
   flowcharts: 'Fluxogramas',
   all_tasks: 'Processos',
   my_tasks: 'Minhas tarefas',
+  correction:'Processos em correção',
   overdue: 'Processos vencidos',
   approvals: 'Aprovação',
   payments: 'Controle de pagamento',
@@ -18,6 +19,7 @@ export const PRESENCE_LOCATIONS = {
   audit: 'Auditoria',
   about: 'Sobre o FLOWTASK',
   settings_general: 'Configurações · Geral',
+  settings_navigation:'Configurações · Navigation Studio',
   settings_appearance: 'Configurações · Aparência e cores',
   settings_preferences: 'Configurações · Preferências administrativas',
   settings_report_templates: 'Configurações · Modelos de relatórios',
@@ -36,7 +38,7 @@ export const PRESENCE_LOCATIONS = {
 } as const;
 
 export type PresenceLocation = keyof typeof PRESENCE_LOCATIONS;
-export type PresenceSettingsTab = 'appearance' | 'general' | 'preferences' | 'report_templates' | 'accounts' | 'rules' | 'stages' | 'audit' | 'imports';
+export type PresenceSettingsTab = 'navigation' | 'appearance' | 'general' | 'preferences' | 'report_templates' | 'accounts' | 'rules' | 'stages' | 'audit' | 'imports';
 
 export function isPresenceLocation(value: unknown): value is PresenceLocation {
   return typeof value === 'string' && Object.prototype.hasOwnProperty.call(PRESENCE_LOCATIONS, value);
