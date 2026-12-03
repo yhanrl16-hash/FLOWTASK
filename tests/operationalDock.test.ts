@@ -1,0 +1,18 @@
+import assert from 'node:assert/strict';
+import {readFileSync} from 'node:fs';
+import {normalizeNavigation,normalizeDock,DEFAULT_DOCK} from '../src/utils/navigationStudio';
+assert.equal(normalizeNavigation(null).sidebar,'dock');
+assert.equal(normalizeNavigation({sidebar:'expanded'}).sidebar,'expanded');
+assert.deepEqual(normalizeDock(null),DEFAULT_DOCK);
+assert.equal(normalizeDock({speed:900}).speed,700);
+assert.equal(normalizeDock({speed:0}).speed,100);
+assert.equal(normalizeDock({expand:false}).expand,false);
+const css=readFileSync('src/index.css','utf8'),sidebar=readFileSync('src/components/Sidebar.tsx','utf8'),app=readFileSync('src/App.tsx','utf8');
+assert.match(css,/\.ft-dock-item\[aria-current="page"\] \.ft-dock-title,\s*\.flowtask-app .*:focus-visible\) \.ft-dock-title\{max-width:280px;opacity:1/);
+assert.match(css,/\[data-nav-sidebar="dock"\] \.flowtask-topbar\{margin-left:0!important/);
+assert.match(css,/\.ft-operational-dock-slot\{order:1;flex:0 0 auto/);
+assert.match(sidebar,/className="ft-dock-item"[\s\S]*aria-current=\{item.active\?'page':undefined\}/);
+assert.match(sidebar,/navigationGroupCount\(\[item.id\],processLists\)/);
+assert.match(app,/<Navbar/);
+assert.match(app,/navigation.sidebar==='dock'\?'expanded'/);
+console.log('Dock: título ativo permanente, hover independente, topbar mantida, contagens e preferências.');

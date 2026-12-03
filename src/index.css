@@ -3359,3 +3359,38 @@ tr.ft-revenue-responsibility-row > th[scope="row"] {
 .flowtask-app .ft-navigation-studio button[aria-pressed="true"]{outline:2px solid var(--ft-accent,#a6ccff);}
 .flowtask-app .ft-navigation-studio :is(button,input):focus-visible,.flowtask-app .ft-nav-top-tool:focus-visible{outline:2px solid var(--ft-accent,#a6ccff);outline-offset:2px;}
 @media(max-width:850px){.flowtask-app[data-nav-sidebar]{--ft-nav-offset:64px;--ft-nav-width:64px;}.flowtask-app[data-nav-sidebar="floating"]{--ft-nav-width:min(248px,80vw);}.flowtask-app[data-nav-sidebar]:not([data-nav-sidebar="floating"]) .ft-nav-label{display:none!important;}.flowtask-app[data-nav-sidebar]:not([data-nav-sidebar="floating"]) .ft-nav-brand{flex-direction:column;height:auto;min-height:64px;}.flowtask-app[data-nav-sidebar]:not([data-nav-sidebar="floating"]) .ft-nav-studio-link{justify-content:center;padding-inline:3px;}.flowtask-app .ft-nav-top-row .ft-nav-search{min-width:100%;order:3;}.flowtask-app .ft-nav-popover{max-width:calc(100vw - 80px);}}
+
+/* Group totals stay visible even when children are collapsed or labels are hidden. */
+.flowtask-app[data-nav-sidebar] .ft-nav-group .ft-nav-group-count{display:inline-flex!important;align-items:center;justify-content:center;white-space:nowrap;line-height:1.2;min-width:22px;}
+.flowtask-app[data-nav-sidebar="compact"] .ft-nav-group .ft-nav-group-count{position:absolute;right:0;top:0;font-size:9px;}
+@media(max-width:850px){.flowtask-app[data-nav-sidebar]:not([data-nav-sidebar="floating"]) .ft-nav-group .ft-nav-group-count{position:absolute;right:0;top:0;font-size:9px;}}
+
+
+/* Operational Dock: use a dedicated layout row and preserve the topbar. */
+.flowtask-app[data-nav-sidebar="dock"]{--ft-nav-width:0px;--ft-nav-offset:0px;height:100vh;height:100dvh;min-height:0!important;overflow:hidden;}
+.flowtask-app[data-nav-sidebar="dock"] .flowtask-topbar{margin-left:0!important;flex-shrink:0;}
+.flowtask-app[data-nav-sidebar="dock"] .ft-nav-shell{padding-left:0!important;flex-direction:column;min-height:0;overflow:hidden;}
+.flowtask-app[data-nav-sidebar="dock"] .ft-nav-shell>main.ft-unified-main{order:0;min-height:0;flex:1 1 0%;overflow-y:auto;}
+.flowtask-app[data-nav-sidebar="dock"] .ft-app-hologram-background{left:0!important;bottom:76px;}
+.flowtask-app[data-nav-sidebar="dock"] .ft-operational-dock-slot{order:1;flex:0 0 auto;min-width:0;width:100%;display:flex;justify-content:center;padding:6px 12px 10px;min-height:72px;position:relative;z-index:25;}
+.flowtask-app .ft-operational-dock{display:flex;flex-wrap:nowrap;align-items:center;gap:5px;max-width:100%;width:max-content;overflow-x:auto;overflow-y:hidden;padding:7px 9px;scrollbar-width:thin;border:1px solid var(--ft-border-color,#8495aa);border-radius:20px;background:color-mix(in srgb,var(--ft-surface,#1b293d) 96%,transparent);color:#f8fafc;backdrop-filter:blur(var(--ft-card-blur,24px)) saturate(115%);box-shadow:0 8px 24px #0006;transition:opacity var(--ft-dock-speed,300ms) ease;}
+.flowtask-app .ft-dock-item{position:relative;flex:0 0 auto;display:flex;align-items:center;justify-content:center;gap:0;min-width:44px;min-height:44px;border:0;border-radius:10px;padding:9px;color:#d7e2f0;background:transparent;cursor:pointer;transition:background var(--ft-dock-speed,300ms) ease;}
+.flowtask-app .ft-dock-icon{flex-shrink:0;transition:transform var(--ft-dock-speed,300ms) ease;}
+.flowtask-app .ft-dock-title{display:block;max-width:0;opacity:0;white-space:nowrap;overflow:hidden;padding-left:0;font-size:12px;font-weight:650;transition:max-width var(--ft-dock-speed,300ms) ease,opacity var(--ft-dock-speed,300ms) ease,padding var(--ft-dock-speed,300ms) ease;}
+/* Selected title is always open, independently of hover and expansion preferences. */
+.flowtask-app .ft-dock-item[aria-current="page"] .ft-dock-title,
+.flowtask-app .ft-operational-dock[data-expand="true"] .ft-dock-item:is(:hover,:focus-visible) .ft-dock-title{max-width:280px;opacity:1;padding-left:8px;padding-right:10px;}
+.flowtask-app .ft-operational-dock[data-zoom="true"] .ft-dock-item:is(:hover,:focus-visible) .ft-dock-icon{transform:scale(1.13);}
+.flowtask-app .ft-dock-item:is(:hover,:focus-visible){background:#ffffff1f;color:#fff;}
+.flowtask-app .ft-dock-item:focus-visible{outline:2px solid var(--ft-accent,#a6ccff);outline-offset:-2px;}
+.flowtask-app .ft-dock-item[aria-current="page"]{background:var(--ft-primary,#2456b0);color:var(--ft-sidebar-active-text,#fff);}
+.flowtask-app .ft-operational-dock[data-indicator="true"] .ft-dock-item[aria-current="page"]::after{content:"";position:absolute;bottom:2px;left:19px;width:5px;height:5px;border-radius:50%;background:#86efac;box-shadow:0 0 6px #34d399;}
+.flowtask-app .ft-dock-count{position:absolute;top:1px;right:1px;background:#475569;color:#fff;padding:1px 4px;border-radius:5px;line-height:1.15;font-size:10px;font-weight:700;font-variant-numeric:tabular-nums;}
+.flowtask-app .ft-dock-count.ft-dock-critical{background:#9f1239;color:#fff;}
+.flowtask-app .ft-dock-count.ft-dock-warning{background:#92400e;color:#fff;}
+.flowtask-app .ft-dock-item:has(.ft-dock-count) .ft-dock-title{margin-right:0;}
+.flowtask-app .ft-dock-item[aria-current="page"]:has(.ft-dock-count),.flowtask-app .ft-operational-dock[data-expand="true"] .ft-dock-item:has(.ft-dock-count):is(:hover,:focus-visible){padding-right:30px;}
+/* Optional idle mode dims the dock but leaves the selected title and badges visible. */
+.flowtask-app .ft-operational-dock-slot[data-auto-hide="true"]:not(:hover):not(:focus-within) .ft-dock-item:not([aria-current="page"]):not(:has(.ft-dock-count)){opacity:.55;}
+@media(prefers-reduced-motion:reduce){.flowtask-app .ft-operational-dock,.flowtask-app .ft-dock-item,.flowtask-app .ft-dock-title,.flowtask-app .ft-dock-icon{transition:none!important;}}
+@media(max-width:850px){.flowtask-app[data-nav-sidebar="dock"]{--ft-nav-width:0px;--ft-nav-offset:0px;}.flowtask-app[data-nav-sidebar="dock"] .ft-operational-dock-slot{padding-inline:6px;}}

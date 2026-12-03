@@ -319,7 +319,7 @@ export function App() {
   const previewNavigation=(p:NavigationPrefs,protocol:0|1=navigationProtocol)=>{setNavigationPreview(normalizeNavigation(p));setNavigationProtocol(protocol);setNavigationNotice('');};
   const discardNavigation=()=>{setNavigationPreview(null);setNavigationProtocol(0);setNavigationNotice('Prévia de navegação descartada.');};
   const applyNavigation=()=>{if(!navigationPreview)return;try{const history=saveNavigation(currentUser.id,savedNavigation,navigationPreview,navigationProtocol);setSavedNavigation(navigationPreview);setNavigationPreview(null);setNavigationProtocol(0);setNavigationNotice(history?'Navegação salva.':'Navegação salva; histórico local indisponível.');}catch{setNavigationNotice('Não foi possível salvar. A prévia continua ativa.');}};
-  const toggleNavigation=()=>previewNavigation({...navigation,sidebar:typeof window!=='undefined'&&window.matchMedia('(max-width:850px)').matches?(navigation.sidebar==='floating'?'compact':'floating'):(navigation.sidebar==='compact'?'expanded':'compact')});
+  const toggleNavigation=()=>previewNavigation({...navigation,sidebar:navigation.sidebar==='dock'?'expanded':typeof window!=='undefined'&&window.matchMedia('(max-width:850px)').matches?(navigation.sidebar==='floating'?'compact':'floating'):(navigation.sidebar==='compact'?'expanded':'compact')});
   const [correctionTab,setCorrectionTab]=useSessionDraftState<CorrectionTab>(currentUser.id,'app-navigation','correctionTab','waiting');
   const [currentView, setCurrentView] = useSessionDraftState<NavView>(currentUser.id,'app-navigation','currentView','dashboard');
   const [approvalNavigationTab,setApprovalNavigationTab]=useSessionDraftState<ApprovalNavigationTab>(currentUser.id,'app-navigation','approvalNavigationTab','pending');
