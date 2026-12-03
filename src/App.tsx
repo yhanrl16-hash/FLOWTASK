@@ -1985,9 +1985,9 @@ export function App() {
           {primaryView==='all_tasks'&&renderInternalTabs('Gestão de processos',processInternalTabs)}
           {primaryView==='approvals'&&renderInternalTabs('Fluxo operacional',operationalInternalTabs)}
           {primaryView==='advanced_settings'&&<nav aria-label="Configurações e informações" className="mb-5 flex flex-wrap items-center gap-2">
-            <button type="button" aria-current={currentView!=='about'?'page':undefined} className="ft-navigation-tab rounded-lg px-4 py-2.5 text-sm font-semibold" onClick={()=>navigateView('advanced_settings')}>Configurações</button>
+            <button type="button" aria-current={currentView!=='about'?'page':undefined} className={'ft-navigation-tab rounded-lg px-4 py-2.5 text-sm font-semibold '+(currentView!=='about'?'ft-settings-tab-active bg-indigo-700 text-white':'ft-settings-tab-inactive border border-slate-200 bg-white text-slate-700')} onClick={()=>navigateView('advanced_settings')}>Configurações</button>
             {currentUser.role==='Administrador'&&<button type="button" className="ft-navigation-tab rounded-lg px-4 py-2.5 text-sm font-semibold" onClick={()=>setShowGoogleSheetsModal(true)}>Google Sheets</button>}
-            <button type="button" aria-current={currentView==='about'?'page':undefined} className="ft-navigation-tab rounded-lg px-4 py-2.5 text-sm font-semibold" onClick={()=>navigateView('about')}>Sobre o FLOWTASK</button>
+            <button type="button" aria-current={currentView==='about'?'page':undefined} className={'ft-navigation-tab rounded-lg px-4 py-2.5 text-sm font-semibold '+(currentView==='about'?'ft-settings-tab-active bg-indigo-700 text-white':'ft-settings-tab-inactive border border-slate-200 bg-white text-slate-700')} onClick={()=>navigateView('about')}>Sobre o FLOWTASK</button>
           </nav>}
           {(currentView==='calendar'||isSimulationView(currentView))&&<nav className="mb-5 flex flex-wrap items-center gap-2" aria-label="Ferramentas do Workspace">
             {([['calendar','Calendário'],['notes','Notas'],['simulation','Simulação']] as const).map(([tab,label])=>{
