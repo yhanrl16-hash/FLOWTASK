@@ -3420,7 +3420,11 @@ tr.ft-revenue-responsibility-row > th[scope="row"] {
 .flowtask-app .ft-dock-item[data-dock-id="audit"]{--ft-dock-tab-color:#fb7185;}
 .flowtask-app .ft-dock-item[data-dock-id="advanced_settings"]{--ft-dock-tab-color:#818cf8;}
 .flowtask-app .ft-dock-item[data-dock-id="search"]{--ft-dock-tab-color:#7dd3fc;}
-.flowtask-app .ft-dock-item[data-dock-id]{color:var(--ft-dock-tab-color);}
+/* Individual tab frames, never a frame around the complete dock.
+   The border stays visible when idle, with the tab's own accent on hover/selection. */
+.flowtask-app .ft-dock-item[data-dock-id]{color:var(--ft-dock-tab-color);border:1px solid color-mix(in srgb,var(--ft-dock-tab-color) 55%,var(--ft-border-color,#8495aa));background:color-mix(in srgb,var(--ft-surface,#1b293d) 35%,transparent);border-radius:10px;}
+.flowtask-app .ft-dock-item[data-dock-id]:is(:hover,:focus-visible,[aria-current="page"]){border-color:var(--ft-dock-tab-color);}
+
 .flowtask-app .ft-dock-item[data-dock-id] .ft-dock-icon{color:var(--ft-dock-tab-color);}
 .flowtask-app .ft-dock-item[data-dock-id][aria-current="page"]{background:color-mix(in srgb,#0f172a 70%,var(--ft-dock-tab-color));color:#f8fafc;}
 .flowtask-app .ft-dock-item[data-dock-id]:not([aria-current="page"]):is(:hover,:focus-visible){background:color-mix(in srgb,#0f172a 82%,var(--ft-dock-tab-color));color:#f8fafc;}
