@@ -45,16 +45,16 @@ assert.ok(app.includes('onEditBrandImage={()=>setShowBrandSettings(true)}'),
  'Clicking the sidebar icon must open the local file picker');
 console.log('Nome da tarefa no cabeçalho do PDF/painel, identificação sem duplicação e ícone editável/animado OK.');
 
-const identityCss=readFileSync('src/components/processAssistant.css','utf8');
 const identityMarkup=detail.slice(detail.indexOf('<aside aria-label="Identificação da tarefa"'),detail.indexOf('</aside>',detail.indexOf('<aside aria-label="Identificação da tarefa"')));
 assert.ok(identityMarkup.includes('>{taskIdentity}</h1>'),'Cabeçalho fixo exibe a identificação completa');
 assert.ok(identityMarkup.includes('copyFloatingIdentity()'),'Identificação continua copiável');
 assert.ok(!detail.includes('showFloatingIdentity'),'Identificação não depende da rolagem');
 assert.match(detail,/className="flowtask-process ft-process-fullscreen fixed inset-0/);
 assert.match(neonCss,/\.flowtask-app\[data-nav-sidebar="dock"\] \.ft-process-fullscreen\{inset:0;\}/);
-assert.match(identityCss,/\.ft-floating-process-identity \{\s*top:[^;]+;\s*left: 50%;\s*right: auto;\s*bottom: auto;\s*transform: translateX\(-50%\)/);
-assert.match(neonCss,/\.ft-process-fullscreen > \.ft-process-window-shell\{[\s\S]*?scroll-padding-top:var\(--ft-process-identity-height\)/);
-assert.match(neonCss,/\.ft-process-fullscreen \.ft-process-tabs\{top:var\(--ft-process-identity-height\);\}/);
-assert.match(neonCss,/\.ft-process-fullscreen > \.ft-process-window-shell\{[\s\S]*?scroll-padding-bottom:calc\(88px/);
+assert.match(neonCss,/\.ft-process-topbar\{\s*display:grid;grid-template-columns:minmax\(0,1fr\)/);
+assert.match(detail,/className="ft-process-topbar"[\s\S]*?<aside aria-label="Identificação da tarefa"[\s\S]*?className="ft-process-global-sla/);
 assert.match(detail,/aria-label="Fechar detalhes do processo"/);
 console.log('Detalhe em tela integral: identificação canônica no topo, subguias e rolagem acessíveis.');
+
+assert.match(neonCss,/\.ft-process-fullscreen \.ft-process-window-shell\{[\s\S]*?scroll-padding-bottom:calc\(88px/);
+assert.match(neonCss,/\.ft-process-topbar > \.ft-floating-process-identity,\s*\.flowtask-app \.ft-process-sla-details\{[^}]*height:58px/);
