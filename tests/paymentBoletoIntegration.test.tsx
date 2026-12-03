@@ -58,11 +58,16 @@ const previewsIndex=html.indexOf('Comentário público');
 const boletoIndex=html.indexOf('Renomeação dos boletos — no mesmo pagamento');
 assert.ok(headerIndex>=0&&previewsIndex>headerIndex&&boletoIndex>previewsIndex&&saveIndex>boletoIndex,
  'O salvamento fica abaixo das prévias e renomeações.');
-assert.match(html,/aria-label="Recolher Renomeação dos boletos — no mesmo pagamento" aria-expanded="true"/);
-assert.match(html,/aria-label="Expandir Comentário público" aria-expanded="false"/);
+assert.match(html,/aria-label="Expandir Renomeação dos boletos — no mesmo pagamento"/);
+assert.match(html,/aria-label="Expandir Comentário público"/);
+assert.match(html,/ft-payment-desk/);
+assert.match(html,/ft-payment-results-grid/);
+assert.equal((html.match(/data-parameter-group=/g)||[]).length,3);
+assert.equal((html.match(/ft-payment-result-card/g)||[]).length,6);
+assert.match(html,/aria-label="Visualização completa do resultado"/);
 assert.match(html,/aria-label="Configurações da parametrização"/);
 assert.match(html,/de 6 modelos principais prontos/);
-assert.match(html,/Observação compartilhada/);
+assert.match(html,/Observação compartilhada/i);
 assert.match(html,/aria-label="Processo selecionado"/);
 assert.match(html,/>Salvar todos os 4 textos no processo<\/button>/,'Sem boleto preenchido, preservar textos originais.');
 assert.match(html,/disabled=""[^>]*>Copiar nome do boleto<\/button>/,'Sem pagamento, nome não pode ser copiado.');
@@ -74,10 +79,18 @@ for(const [label,kind] of [
  assert.ok(html.includes('Caixa de texto — '+label),'Caixa distinta para '+label);
  assert.ok(html.includes('data-preview-kind="'+kind+'"'),'Identidade visual para '+label);
 }
-assert.ok(html.includes('data-preview-kind="iptu"'),'Modelo de IPTU também tem cor específica.');
+assert.ok(html.includes("Incluir modelo: IPTU/LIXO NÃO RECUPERÁVEL"),"Modelo opcional disponível na parametrização.");
+assert.ok(!html.includes('data-preview-kind="iptu"'),"Modelo opcional não ocupa a grade até ser selecionado.");
 assert.ok(html.includes('data-preview-kind="boleto"'),'Renomeação do boleto tem cor específica.');
 assert.ok(html.includes('ft-payment-comment-preview'),'As prévias usam estilos semânticos, não somente utilitários.');
 const css=readFileSync(new URL('../src/index.css',import.meta.url),'utf8');
+assert.match(css,/grid-template-columns:minmax\(0,35fr\) minmax\(0,65fr\)/);
+assert.match(css,/\.ft-payment-results-grid\{display:grid;grid-template-columns:repeat\(2,minmax\(0,1fr\)\)/);
+const generator=readFileSync(new URL('../src/components/CommentGeneratorView.tsx',import.meta.url),'utf8');
+assert.match(generator,/ft-comment-horizontal-library/);
+assert.match(generator,/ft-comment-model-grid/);
+assert.match(generator,/setLibraryOpen\(false\)/);
+assert.doesNotMatch(generator,/<aside className="ft-comment-library/);
 for(const kind of ['publico','aPagar','pago','arquivo','iptu','boleto']){
  assert.ok(css.includes('[data-preview-kind="'+kind+'"]'),'Há uma paleta CSS para '+kind);
 }

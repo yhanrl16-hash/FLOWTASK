@@ -1,4 +1,5 @@
 import React,{useEffect,useState} from 'react';
+import {ChevronDown,Search,Star} from 'lucide-react';
 import type {ProcessTask,InstallmentMaintenanceData} from '../types';
 import {SearchableSelect} from './SearchableSelect';
 import {AdvancedFilterGenerator} from './AdvancedFilterGenerator';
@@ -39,8 +40,10 @@ export const CommentGeneratorView:React.FC<Props>=({tasks,userId,isAdmin=false,o
  const [manualTexts,setManualTexts]=useSessionDraftState<Record<string,string>>(userId,'comment-generator','manualTexts',{});
  const [message,setMessage]=useState('');
  const [modelSearch,setModelSearch]=useState('');
+ const [libraryOpen,setLibraryOpen]=useState(true);
+ const [modelCategory,setModelCategory]=useState('');
  const [favorites,setFavorites]=useSessionDraftState<string[]>(userId,'comment-generator','favorites',[]);
- const [sourceWidth,setSourceWidth]=useSessionDraftState<number>(userId,'comment-generator','sourceWidth',25);
+ const [sourceWidth,setSourceWidth]=useSessionDraftState<number>(userId,'comment-generator','sourceWidth',35);
  const [compare,setCompare]=useState(false);
  const [multi,setMulti]=useState(false);
  const [showHistory,setShowHistory]=useState(true);
@@ -64,10 +67,14 @@ export const CommentGeneratorView:React.FC<Props>=({tasks,userId,isAdmin=false,o
   {title:'Favoritos',ids:favorites},
   {title:'Comentários oficiais',ids:['official']},
   {title:'Históricos contábeis',ids:['taxes_history','all_history','sentence_history']},
-  {title:'Financeiro',ids:['payment','taxes','unilateral_with','unilateral_without','refund_without','refund_with','amort_without','amort_with','sentence_payment','iptu_lixo_nao_recuperavel']},
-  {title:'Ferramentas administrativas',ids:['advanced_filter','boleto_receita','municipal_title_fee']}
+  {title:'Financeiro',ids:['payment','taxes','unilateral_with','unilateral_without','refund_without','refund_with','amort_without','amort_with','sentence_payment','iptu_lixo_nao_recuperavel','municipal_title_fee']},
+  {title:'Renomeação',ids:['boleto_receita']},
+  {title:'Ferramentas administrativas',ids:['advanced_filter']}
  ];
- const chooseModel=(id:string)=>{setModel(id);setMessage('');setSaveFeedback(null);setCompare(false);};
+ const activeCategory=modelCategory||groups.find(group=>group.title!=='Favoritos'&&group.ids.includes(model))?.title||'Financeiro';
+ const normalizedSearch=modelSearch.normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLocaleLowerCase('pt-BR').trim();
+ const visibleModels=models.filter(([id,label])=>normalizedSearch?label.normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLocaleLowerCase('pt-BR').includes(normalizedSearch):groups.find(group=>group.title===activeCategory)?.ids.includes(id));
+ const chooseModel=(id:string)=>{setModel(id);setMessage('');setSaveFeedback(null);setCompare(false);setLibraryOpen(false);setModelSearch('');setModelCategory(groups.find(group=>group.title!=='Favoritos'&&group.ids.includes(id))?.title||'Financeiro');};
  const special=model==='advanced_filter'||model==='boleto_receita'||model==='municipal_title_fee'||isStructuredCommentModel(model);
  const currentModel=models.find(([id])=>id===model)?.[1]||model;
  const values=selected?financialCommentValues(selected):{};
@@ -151,7 +158,7 @@ export const CommentGeneratorView:React.FC<Props>=({tasks,userId,isAdmin=false,o
   catch{setMessage('Não foi possível copiar automaticamente.');}
  };
  return <div className="ft-comment-center space-y-2 pb-8">
-  <header className="ft-comment-header rounded-lg border p-2 flex items-center justify-between gap-2"><div><h1 className="text-base font-extrabold">Central de Comentários</h1><p className="text-xs">Geração, conferência e edição dos modelos do FLOWTASK</p></div><label className="flex items-center gap-2 text-xs">Largura dos dados de origem<input type="range" min="22" max="38" value={Math.min(38,Math.max(22,sourceWidth))} onChange={e=>setSourceWidth(Number(e.target.value))}/></label></header>
+  <header className="ft-comment-header rounded-lg border p-2 flex items-center justify-between gap-2"><div><h1 className="text-base font-extrabold">Central de Comentários</h1><p className="text-xs">Geração, conferência e edição dos modelos do FLOWTASK</p></div><label className="flex items-center gap-2 text-xs">Largura dos dados de origem (modelos individuais)<input type="range" min="22" max="38" value={Math.min(38,Math.max(22,sourceWidth))} onChange={e=>setSourceWidth(Number(e.target.value))}/></label></header>
   <section className="ft-comment-processbar rounded-lg border p-2 flex items-center gap-2">
     <label className="flex items-center gap-2 min-w-0 flex-1 text-xs font-bold">Processo (opcional)
       <SearchableSelect className="block w-full rounded border p-2 text-xs" value={taskId}
@@ -162,16 +169,27 @@ export const CommentGeneratorView:React.FC<Props>=({tasks,userId,isAdmin=false,o
     </label>
     {selected&&onNavigateToProcess&&<button type="button" className="rounded border px-3 py-2 text-xs font-bold" onClick={()=>onNavigateToProcess(selected,'cliente')}>Abrir processo</button>}
   </section>
+  <section className="ft-comment-library ft-comment-horizontal-library rounded-lg border p-2" aria-label="Biblioteca de modelos">
+   <div className="flex flex-wrap items-center gap-2">
+    <button type="button" aria-expanded={libraryOpen} aria-controls="ft-comment-model-picker" onClick={()=>setLibraryOpen(v=>!v)} className="flex flex-1 items-center gap-2 text-left min-w-0">
+     <span className="text-xs font-extrabold">MODELO SELECIONADO</span>
+     <span className="min-w-0 flex-1 break-words text-sm font-bold">{currentModel}</span>
+     <ChevronDown size={16} aria-hidden="true" className={libraryOpen?'rotate-180':''}/>
+    </button>
+    <button type="button" aria-label={(favorites.includes(model)?'Remover favorito: ':'Favoritar: ')+currentModel} aria-pressed={favorites.includes(model)} onClick={()=>setFavorites(old=>old.includes(model)?old.filter(x=>x!==model):[...old,model])} className="rounded border px-2 py-1 text-amber-400"><Star size={15} fill={favorites.includes(model)?'currentColor':'none'}/></button>
+   </div>
+   <div id="ft-comment-model-picker" hidden={!libraryOpen} className="space-y-2">
+    <div className="ft-comment-selector-top">
+     <div className="ft-comment-categories" aria-label="Categorias de modelos">{groups.map(group=><button key={group.title} type="button" aria-pressed={activeCategory===group.title&&!normalizedSearch} onClick={()=>{setModelCategory(group.title);setModelSearch('');}} className="rounded-md border px-2 py-1.5 text-xs font-semibold">{group.title==='Favoritos'?'★ ':''}{group.title}</button>)}</div>
+     <label className="flex min-w-0 items-center gap-1"><Search size={15} aria-hidden="true"/><input className="w-full min-w-0 rounded border p-2 text-xs" aria-label="Pesquisar modelos" placeholder="Pesquisar qualquer modelo..." value={modelSearch} onChange={e=>setModelSearch(e.target.value)}/></label>
+    </div>
+    <div className="ft-comment-model-grid">
+     {visibleModels.map(([id,label])=><div className="ft-comment-model-row rounded border p-1" key={id}><button type="button" aria-pressed={model===id} onClick={()=>chooseModel(id)}>{label}</button><button type="button" aria-label={(favorites.includes(id)?'Remover favorito: ':'Favoritar: ')+label} aria-pressed={favorites.includes(id)} onClick={()=>setFavorites(old=>old.includes(id)?old.filter(x=>x!==id):[...old,id])}>{favorites.includes(id)?'★':'☆'}</button></div>)}
+    </div>
+    {!visibleModels.length&&<p className="text-xs">Nenhum modelo encontrado.</p>}
+   </div>
+  </section>
   <div className="ft-comment-workspace" data-special={special} style={{'--ft-comment-source-width':Math.min(38,Math.max(22,sourceWidth))+'%'} as React.CSSProperties}>
-   <aside className="ft-comment-library rounded-lg border p-2" aria-label="Biblioteca de modelos">
-    <h2 className="text-xs font-extrabold">MODELOS DISPONÍVEIS</h2>
-    <input className="w-full rounded border p-2 text-xs" aria-label="Pesquisar modelos" placeholder="Pesquisar modelo..." value={modelSearch} onChange={e=>setModelSearch(e.target.value)}/>
-    {groups.map(group=>{
-      const items=models.filter(([id,label])=>group.ids.includes(id)&&label.toLocaleLowerCase('pt-BR').includes(modelSearch.toLocaleLowerCase('pt-BR')));
-      if(!items.length)return null;
-      return <section key={group.title} className="ft-comment-model-group"><h3>{group.title}</h3>{items.map(([id,label])=><div className="ft-comment-model-row" key={id}><button type="button" aria-pressed={model===id} onClick={()=>chooseModel(id)}>{label}</button><button type="button" aria-label={(favorites.includes(id)?'Remover favorito: ':'Favoritar: ')+label} aria-pressed={favorites.includes(id)} onClick={()=>setFavorites(old=>old.includes(id)?old.filter(x=>x!==id):[...old,id])}>{favorites.includes(id)?'★':'☆'}</button></div>)}</section>;
-    })}
-   </aside>
    {special?<section className="ft-comment-special rounded-lg border p-2">{model==='advanced_filter'?<AdvancedFilterGenerator userId={userId}/>:
     model==='boleto_receita'?<BoletoReceitaRenamer task={selected} tasks={tasks} userId={userId} isAdmin={isAdmin}/>:
     model==='municipal_title_fee'?<MunicipalTitleFeeGenerator key={taskId||'sem-processo'} task={selected} tasks={tasks} userId={userId} isAdmin={isAdmin}
