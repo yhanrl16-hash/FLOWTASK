@@ -37,9 +37,9 @@ service cloud.firestore {
   // Fixed UI codes only: never accept arbitrary URLs, process numbers or form data.
   function validPresenceLocation(location) {
    return location in [
-    'dashboard','calendar','flowcharts','all_tasks','my_tasks','overdue','approvals','payments','completed',
+    'dashboard','calendar','flowcharts','all_tasks','my_tasks','correction','overdue','approvals','payments','completed',
     'reports','installment_maintenance','comment_generator','audit','about',
-    'settings_general','settings_appearance','settings_preferences','settings_report_templates','settings_accounts',
+    'settings_general','settings_appearance','settings_navigation','settings_preferences','settings_report_templates','settings_accounts',
     'settings_rules','settings_stages','settings_audit','settings_imports',
     'task_view','task_edit','task_create','task_stage','task_transfer','stage_manager','google_sheets'
    ];
