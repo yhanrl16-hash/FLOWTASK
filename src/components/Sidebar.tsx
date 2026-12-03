@@ -5,6 +5,7 @@ import {DEFAULT_NAV,DEFAULT_DOCK,primaryNavigationId,primaryNavigationOrder,type
 import {FilePenLine,FileText,Star,PanelLeftClose,PanelLeftOpen} from 'lucide-react';
 import {navigationProcessLists,navigationGroupCount} from '../utils/navigationGroupCounts';
 import {
+  Plus, Search,
   LayoutDashboard,
   CalendarDays,
   NotebookPen,
@@ -163,6 +164,9 @@ export function getPrimaryNavigationItems():{id:PrimaryNavId;label:string;icon:R
 }
 
 interface SidebarProps {
+  canCreate?:boolean;
+  onOpenNewTask?:()=>void;
+  onOpenSearch?:()=>void;
   order?: SidebarOrder;
   preferences?: NavigationPrefs;
   onPreferences?: (prefs:NavigationPrefs)=>void;
@@ -187,7 +191,7 @@ interface SidebarProps {
 }
 
 export const Sidebar: React.FC<SidebarProps> = ({
-  currentView,
+  currentView,canCreate=false,onOpenNewTask,onOpenSearch,
   onSelectView,
   calendarTab = 'calendar',
   onSelectWorkspaceItem,
@@ -218,11 +222,12 @@ export const Sidebar: React.FC<SidebarProps> = ({
     const dock=preferences.dock??DEFAULT_DOCK;
     return <footer className="ft-operational-dock-slot" data-auto-hide={dock.autoHide} style={{'--ft-dock-speed':dock.speed+'ms'} as React.CSSProperties}>
       <nav ref={dockRef} className="ft-operational-dock" aria-label="Operational Dock" data-expand={dock.expand} data-zoom={dock.zoom} data-indicator={dock.indicator}>
-        {items.map(item=>{const Icon=item.icon;const {count,hasCount}=item;
-          return <button key={item.id} type="button" className="ft-dock-item" aria-label={item.label+(hasCount?` · ${count} processos`:'')} aria-current={item.active?'page':undefined} title={item.label} onClick={item.action}>
+        {items.map((item,index)=>{const Icon=item.icon;const {count,hasCount}=item;
+          return <React.Fragment key={item.id}>{index===3&&canCreate&&onOpenNewTask&&<button type="button" className="ft-dock-item ft-dock-create" aria-label="Novo processo" title="Novo processo" onClick={onOpenNewTask}><Plus size={26} className="ft-dock-icon" aria-hidden="true"/><span className="ft-dock-title">Novo processo</span></button>}<button type="button" className="ft-dock-item" aria-label={item.label+(hasCount?` · ${count} processos`:'')} aria-current={item.active?'page':undefined} title={item.label} onClick={item.action}>
             <Icon size={22} className="ft-dock-icon" aria-hidden="true"/><span className="ft-dock-title">{item.label}</span>
             {hasCount&&<span className="ft-dock-count">{count}</span>}
-          </button>;})}
+          </button></React.Fragment>;})}
+        {onOpenSearch&&<button type="button" className="ft-dock-item ft-dock-search-trigger" aria-label="Pesquisa global (Ctrl+K)" title="Pesquisar · Ctrl+K" onClick={onOpenSearch}><Search size={22} className="ft-dock-icon" aria-hidden="true"/><span className="ft-dock-title">Pesquisar</span></button>}
       </nav>
     </footer>;
   }
@@ -234,6 +239,8 @@ export const Sidebar: React.FC<SidebarProps> = ({
     </div>
     <nav aria-label="Navegação principal" className="flex-1 px-2 space-y-2 overflow-y-auto">
       {items.map(button)}
+      {canCreate&&onOpenNewTask&&<button type="button" onClick={onOpenNewTask} title="Novo processo" aria-label="Novo processo" className="ft-navigation-tab ft-nav-studio-link flex w-full items-center gap-2 rounded-lg bg-emerald-800 px-2 py-2.5 text-white"><Plus size={20}/><span className="ft-nav-label">Novo processo</span></button>}
+      {onOpenSearch&&<button type="button" onClick={onOpenSearch} title="Pesquisa global" aria-label="Pesquisa global" className="ft-navigation-tab ft-nav-studio-link flex w-full items-center gap-2 rounded-lg px-2 py-2.5"><Search size={20}/><span className="ft-nav-label">Pesquisar</span></button>}
     </nav>
   </aside>;
 };
