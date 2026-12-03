@@ -29,6 +29,7 @@ assert.deepEqual(correctionProcesses(tasks,stages,'history').map(t=>t.id),['d'])
 assert.deepEqual(correctionProcesses(tasks,stages,'recheck').map(t=>t.id),['c']);
 const app=readFileSync('src/App.tsx','utf8'),sidebar=readFileSync('src/components/Sidebar.tsx','utf8');
 assert.ok(app.includes('correctionProcesses(tasks,stages,correctionTab)'));
-assert.ok(sidebar.includes('correctionProcesses(tasks,stages).length'));
+assert.ok(readFileSync('src/utils/navigationGroupCounts.ts','utf8').includes('correction:correctionProcesses(tasks,stages)'));
+assert.ok(sidebar.includes('navigationGroupCount(item.countIds,processLists)'));
 assert.ok(app.includes('navigationPreview??savedNavigation'));
 console.log('Navigation Studio: proteção de acessos, correções por etapa, histórico e versão coerente.');
