@@ -1,3 +1,5 @@
+import {CheckCircle2,AlertCircle,ChevronDown,Settings2} from 'lucide-react';
+import {BoletoReceitaTemplateSettings} from './BoletoReceitaTemplateSettings';
 import {SearchableSelect} from './SearchableSelect';
 import {MoneyHistoryInput} from './MoneyHistoryInput';
 import {BOLETO_RECEITA_SETTINGS_EVENT,loadBoletoReceitaSettings} from '../utils/boletoReceitaSettings';
@@ -5,7 +7,7 @@ import {boletoYearsFromPeriod,buildPaymentBoletoName,emptyPaymentBoletoFields,pa
 import {CommentSupplierSelect} from './CommentSupplierSelect';
 import {CommentSaveNotice,type CommentSaveFeedback} from './CommentSaveNotice';
 import {addCommentSupplier,commentSupplierOptions,loadCommentSuppliers,saveCommentSuppliers} from '../utils/commentSuppliers';
-import React,{useEffect,useMemo,useState} from 'react';
+import React,{useEffect,useId,useMemo,useState} from 'react';
 import {insertSharedPaymentObservation,buildTaxControlRename} from '../utils/paymentModelManualTexts';
 import {loadAdvancedSettings} from '../services/advancedSettings';
 import { useSessionDraftState } from '../hooks/useSessionDraftState';
@@ -24,7 +26,7 @@ import type {MunicipalFeeField} from '../utils/municipalTransferFee';
  * The municipal transfer-fee model provides four independent outputs with
  * shared, editable variables. Does not persist or execute actual payments.
  */
-export function MunicipalTitleFeeGenerator({task,tasks=[],userId,onSaveAllGeneratedComments}:{task?:ProcessTask;tasks?:ProcessTask[];userId:string;onSaveAllGeneratedComments?:(taskId:string,entries:ReadonlyArray<{model:string;content:string}>)=>boolean}){
+export function MunicipalTitleFeeGenerator({task,tasks=[],userId,isAdmin=false,onSaveAllGeneratedComments}:{task?:ProcessTask;tasks?:ProcessTask[];userId:string;isAdmin?:boolean;onSaveAllGeneratedComments?:(taskId:string,entries:ReadonlyArray<{model:string;content:string}>)=>boolean}){
  const [values,setValues]=useSessionDraftState(userId,`municipal-fee:${task?.id||'manual'}`,'values',()=>defaultMunicipalFeeValues(task));
  const [boletoFields,setBoletoFields]=useSessionDraftState<PaymentBoletoFields>(userId,`municipal-fee:${task?.id||'manual'}`,'boletoFields',emptyPaymentBoletoFields);
  const [boletoSettings,setBoletoSettings]=useState(loadBoletoReceitaSettings);
@@ -36,6 +38,22 @@ export function MunicipalTitleFeeGenerator({task,tasks=[],userId,onSaveAllGenera
  const [taxControlComplement,setTaxControlComplement]=useSessionDraftState(userId,`municipal-fee:${task?.id||'manual'}`,'tax-control-complement','');
  const [taxControlCustomName,setTaxControlCustomName]=useSessionDraftState(userId,`municipal-fee:${task?.id||'manual'}`,'tax-control-custom-name','');
 
+ const panelId=useId();
+ const [parametersOpen,setParametersOpen]=useState(true);
+ const [settingsOpen,setSettingsOpen]=useState(false);
+ const [expandedResult,setExpandedResult]=useState<string|null>('boleto');
+ const toggleResult=(id:string)=>setExpandedResult(current=>current===id?null:id);
+ const resultToggle=(id:string,label:string,ready:boolean)=>{
+  const expanded=expandedResult===id;
+  return <button type="button" aria-label={(expanded?'Recolher ':'Expandir ')+label}
+   aria-expanded={expanded} aria-controls={panelId+'-'+id}
+   onClick={()=>toggleResult(id)} className="ft-payment-result-toggle flex min-w-0 flex-1 items-center gap-2 text-left text-xs font-bold">
+    {ready?<CheckCircle2 aria-hidden="true" size={16} className="shrink-0 text-emerald-300"/>:<AlertCircle aria-hidden="true" size={16} className="shrink-0 text-red-300"/>}
+    <span className="min-w-0 flex-1 break-words">{label}</span>
+    <span className="sr-only">{ready?'Pronto':'Dados pendentes'}</span>
+    <ChevronDown aria-hidden="true" size={15} className={'shrink-0 transition-transform '+(expanded?'rotate-180':'')}/>
+   </button>;
+ };
  const [feedback,setFeedback]=useState('');
  const [saveFeedback,setSaveFeedback]=useState<CommentSaveFeedback|null>(null);
  const [customSuppliers,setCustomSuppliers]=useState(()=>loadCommentSuppliers(userId));
@@ -154,13 +172,28 @@ export function MunicipalTitleFeeGenerator({task,tasks=[],userId,onSaveAllGenera
   }
  };
  return <div className="space-y-3">
-  <section className="rounded-xl border border-indigo-200 bg-indigo-50 p-3">
-   <h2 className="text-base font-bold text-indigo-950">Pagamentos — comentário, histórico e arquivo</h2>
-   <p className="mt-1 text-xs leading-5 text-indigo-800">Preencha os dados abaixo uma única vez para gerar o comentário público, os dois históricos contábeis e o padrão de renomeação do arquivo. Campos existentes no processo selecionado são preenchidos automaticamente, mas podem ser corrigidos.</p>
-   <p className="mt-2 text-xs text-indigo-900">Fornecedor = opção selecionada na lista; você pode cadastrar outra prefeitura, empresa ou prestador; o código aparece somente no título, nunca no texto para copiar. Variável <code>[PGTO_NOMEFORNECEDOR]</code>. Documento/NF = <code>[PGTO_NUMNF]</code>. Todos os textos são salvos juntos somente ao acionar o botão de salvamento.</p>
+  <header className="flex flex-wrap items-center justify-between gap-2">
+   <h2 className="text-base font-bold">Pagamentos — comentário, histórico e arquivo</h2>
+   <button type="button" aria-label="Configurações da parametrização" aria-expanded={settingsOpen} aria-controls={panelId+'-settings'} onClick={()=>setSettingsOpen(value=>!value)} className="rounded-lg border p-2 text-xs font-semibold">
+    <Settings2 size={16} aria-hidden="true"/>
+   </button>
+  </header>
+  <div id={panelId+'-settings'} hidden={!settingsOpen} className="space-y-2 rounded-lg border p-2 text-xs">
+   <p>Preencha os dados uma única vez. Os comentários e nomes de arquivos são gerados automaticamente.</p>
+   <p>Modelos de comentários: Configurações → Modelos de comentários. O código do fornecedor aparece somente na identificação, nunca no texto para copiar. Os marcadores contábeis são [PGTO_NOMEFORNECEDOR] e [PGTO_NUMNF].</p>
+   {settingsOpen&&isAdmin&&<BoletoReceitaTemplateSettings isAdmin onClose={()=>setSettingsOpen(false)}/>}
+   {!isAdmin&&<p>A edição dos modelos administrativos é restrita aos administradores.</p>}
+  </div>
+  <section aria-label="Processo selecionado" className="rounded-lg border border-slate-200 p-2">
+   <p className="text-[10px] font-semibold uppercase tracking-wide">Processo selecionado</p>
+   <p className="break-words text-sm font-bold">{titular||'Nenhum processo selecionado'}</p>
+   <p className="text-xs">{[task?.processNumber,values.fornecedor,prefeitura?.codigo?'CÓD. '+prefeitura.codigo:''].filter(Boolean).join(' · ')||'Preencha os dados do pagamento.'}</p>
   </section>
-  <section className="space-y-2 rounded-xl border border-slate-200 bg-white p-3">
-   <h3 className="text-sm font-bold text-slate-800">Dados compartilhados para comentários e renomeação de boletos</h3>
+  <section className="rounded-xl border border-slate-200 bg-white p-3">
+   <button type="button" aria-expanded={parametersOpen} aria-controls={panelId+'-parameters'} onClick={()=>setParametersOpen(value=>!value)} className="flex w-full items-center justify-between gap-2 text-left text-sm font-bold text-slate-800">
+    Dados compartilhados para comentários e renomeação de boletos <ChevronDown size={16} aria-hidden="true" className={parametersOpen?'rotate-180':''}/>
+   </button>
+   <div id={panelId+'-parameters'} hidden={!parametersOpen} className="mt-2 space-y-2">
    <div className="grid grid-cols-1 gap-2 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
     {MUNICIPAL_FEE_FIELDS.map(field=>
       field.key==='fornecedor'
@@ -221,7 +254,9 @@ export function MunicipalTitleFeeGenerator({task,tasks=[],userId,onSaveAllGenera
         </label>
      )}
    </div>
-   <label className="block min-w-0 space-y-1 text-xs font-semibold text-slate-800" htmlFor="ft-payment-shared-observation">
+   <details className="rounded-lg border border-slate-200 p-2">
+   <summary className="cursor-pointer text-xs font-semibold">Observação compartilhada {sharedObservation.trim()?'· preenchida':'(opcional)'}</summary>
+   <label className="mt-2 block min-w-0 space-y-1 text-xs font-semibold text-slate-800" htmlFor="ft-payment-shared-observation">
     OBS / Informações manuais — única para todos os comentários (opcional)
     <textarea id="ft-payment-shared-observation" aria-label="Observação compartilhada para todos os comentários"
      rows={2} maxLength={2500} value={sharedObservation}
@@ -230,66 +265,66 @@ export function MunicipalTitleFeeGenerator({task,tasks=[],userId,onSaveAllGenera
      className="block w-full min-w-0 rounded-lg border border-slate-300 bg-white p-3 text-sm font-normal text-slate-900"/>
     <span className="block text-[11px] font-normal text-slate-600">A mesma OBS aparece entre parênteses imediatamente após o período de referência nos comentários e históricos, inclusive IPTU/LIXO quando selecionado. Não altera nomes de arquivos.</span>
    </label>
-   <div className="flex flex-wrap items-center justify-between gap-2 border-t border-slate-100 pt-3">
+   </details>
+   <div className="flex flex-wrap items-center justify-between gap-2 border-t border-slate-100 pt-2">
     <p className="text-xs text-slate-600">Valor em reais (ex.: 46,10). Data para o arquivo: DD-MM-AAAA. Campos não preenchidos são omitidos do texto final.</p>
     <button type="button" onClick={()=>{setValues(defaultMunicipalFeeValues(task));setBoletoFields(emptyPaymentBoletoFields());setFeedback('Campos restaurados com os dados disponíveis do processo.');}} className="rounded-md border border-slate-300 px-3 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50">Restaurar dados</button>
    </div>
-  </section>
-  <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-indigo-300 bg-indigo-50 p-3">
-   <div>
-    <p className="text-sm font-extrabold text-indigo-950">Salvar todos os comentários</p>
-    <p className="mt-1 text-xs text-indigo-900">Um único salvamento inclui os quatro textos e a mesma observação, inserida após o período de referência entre parênteses nos comentários. IPTU/LIXO não recuperável é opcional. Os nomes de arquivo não são alterados pela OBS.</p>
    </div>
-   <button type="button" onClick={saveAll} disabled={!task||!onSaveAllGeneratedComments||saveBlocked} className="rounded-lg border border-emerald-400 bg-emerald-800 px-4 py-2.5 text-sm font-bold text-white hover:bg-emerald-700 disabled:cursor-not-allowed disabled:opacity-40">
-    Salvar todos os {savedEntries.length} textos no processo
-   </button>
+  </section>
+  <div className="flex flex-wrap items-center justify-between gap-2">
+   <h3 className="text-sm font-bold">Resultados gerados</h3>
+   <span className="text-xs" aria-live="polite">{outputs.filter(item=>item.text.trim()&&!item.missing.length).length+Number(Boolean(boletoResult.name))+Number(Boolean(taxControlName))} de 6 modelos principais prontos</span>
   </div>
-  <div className="grid gap-4 lg:grid-cols-2">
+  <div className="space-y-2">
    {outputs.map(item=><section key={item.id} data-preview-kind={item.id}
     aria-label={'Caixa de texto — '+item.label}
-    className="ft-payment-comment-card min-w-0 space-y-3 rounded-xl p-4 shadow-sm">
-     <div className="flex flex-wrap items-start justify-between gap-2">
-      <h3 className="ft-payment-comment-heading text-sm font-bold">{item.label}{prefeitura?.codigo?` — CÓD. ${prefeitura.codigo}`:''}{task?.clientName?.trim()?` — ${task.clientName.trim()}`:''}</h3>
+    className="ft-payment-comment-card min-w-0 rounded-lg p-2">
+     <div className="flex flex-wrap items-center gap-2">
+      {resultToggle(item.id,item.label,Boolean(item.text.trim())&&!item.missing.length)}
       <button
-       type="button"
+       type="button" disabled={!item.text.trim()}
        onClick={()=>void copy(item.label,modelText(item.id,item.text))}
        title={`Copiar ${item.label.toLowerCase()} disponível na prévia`}
-       className="ft-payment-comment-copy rounded-lg px-3 py-2 text-xs font-bold disabled:cursor-not-allowed disabled:opacity-40">
+       className="ft-payment-comment-copy rounded-lg px-2 py-1.5 text-xs font-bold disabled:cursor-not-allowed disabled:opacity-40">
        {item.id==='arquivo'?'Copiar nome do arquivo':'Copiar texto'}
       </button>
 
      </div>
-     <pre aria-label={'Prévia do texto — '+item.label} className="ft-payment-comment-preview min-h-24 whitespace-pre-wrap break-words rounded-lg border p-3 font-mono text-xs leading-6">{modelText(item.id,item.text)}</pre>
+     <div id={panelId+'-'+item.id} hidden={expandedResult!==item.id} className="mt-2 space-y-1">
+     <pre aria-label={'Prévia do texto — '+item.label} className="ft-payment-comment-preview whitespace-pre-wrap break-words rounded-lg border p-2 font-mono text-xs leading-5">{modelText(item.id,item.text)}</pre>
      
      {item.missing.length>0
       ? <p className="ft-payment-comment-caption text-xs leading-5">Confira os valores informados: {item.missing.map(key=>MUNICIPAL_FEE_FIELDS.find(f=>f.key===key)?.label||key).join(' · ')}.</p>
       : <p className="ft-payment-comment-caption text-xs font-semibold">{item.text.trim()?'Texto pronto para conferência e cópia.':'Preencha os dados que deseja incluir no texto.'}</p>}
+     </div>
     </section>)}
   </div>
-  <section data-preview-kind="iptu" aria-label="Modelo IPTU/LIXO não recuperável dentro de Pagamentos" className="ft-payment-comment-card space-y-3 rounded-xl border p-4">
+  <section data-preview-kind="iptu" aria-label="Modelo IPTU/LIXO não recuperável dentro de Pagamentos" className="ft-payment-comment-card space-y-2 rounded-lg border p-2">
    <label className="flex cursor-pointer items-center gap-3 text-sm font-bold text-rose-100">
     <input type="checkbox" checked={extraIptuModel} onChange={event=>setExtraIptuModel(event.target.checked)} className="h-4 w-4 accent-rose-500"/>
     Incluir modelo: IPTU/LIXO NÃO RECUPERÁVEL
    </label>
-   <p className="text-xs text-rose-100/90">A informação de que o titular não possui valores a receber aparece apenas quando a restituição final do processo for zero ou negativa. Sem saldo financeiro verificável, ela será omitida.</p>
+   {extraIptuModel&&<p className="text-xs text-rose-100/90">A informação de que o titular não possui valores a receber aparece apenas quando a restituição final do processo for zero ou negativa. Sem saldo financeiro verificável, ela será omitida.</p>}
    {extraIptuModel&&<div className="space-y-2">
     <pre aria-label="Prévia do modelo IPTU/LIXO não recuperável" className="ft-payment-comment-preview whitespace-pre-wrap break-words rounded-lg border p-3 font-mono text-xs leading-6">{modelText('iptu',nonrecoverableText)}</pre>
     
     <button type="button" onClick={()=>void copy('IPTU/LIXO não recuperável',modelText('iptu',nonrecoverableText))} className="rounded-lg bg-rose-700 px-3 py-2 text-xs font-bold text-white hover:bg-rose-600">Copiar modelo IPTU/LIXO</button>
    </div>}
   </section>
-  <div className="grid gap-4 lg:grid-cols-2 items-start">
+  <div className="space-y-2" data-payment-renaming-results="true">
   <section data-preview-kind="boleto" aria-label="Renomeação de boletos integrada ao pagamento"
-   className="ft-payment-comment-card min-w-0 space-y-2 rounded-xl p-3 shadow-sm">
-   <div className="flex flex-wrap items-center justify-between gap-2">
-    <h3 className="ft-payment-comment-heading min-w-0 flex-1 text-sm font-bold">Renomeação dos boletos — no mesmo pagamento{prefeitura?.codigo?` — CÓD. ${prefeitura.codigo}`:''}{task?.clientName?.trim()?` — ${task.clientName.trim()}`:''}</h3>
+   className="ft-payment-comment-card min-w-0 rounded-lg p-2">
+   <div className="flex flex-wrap items-center gap-2">
+    {resultToggle('boleto','Renomeação dos boletos — no mesmo pagamento',Boolean(boletoResult.name))}
     <button type="button" disabled={!boletoResult.name}
      onClick={()=>void copy('Nome do boleto',boletoResult.name)}
      title="Copiar nome do boleto disponível na prévia"
-     className="ft-payment-comment-copy rounded-lg px-3 py-2 text-xs font-bold disabled:cursor-not-allowed disabled:opacity-40">
+     className="ft-payment-comment-copy rounded-lg px-2 py-1.5 text-xs font-bold disabled:cursor-not-allowed disabled:opacity-40">
      Copiar nome do boleto
     </button>
    </div>
+   <div id={panelId+'-boleto'} hidden={expandedResult!=='boleto'} className="mt-2 space-y-2">
    <pre aria-label="Nome do boleto no pagamento"
     className="ft-payment-comment-preview whitespace-pre-wrap break-words rounded-lg border p-2 font-mono text-xs leading-5" aria-live="polite">{boletoResult.name||(boletoResult.error?'Nome ainda não disponível.':'Informe a Data de pagamento no formulário acima.')}</pre>
    {boletoResult.error
@@ -315,20 +350,21 @@ export function MunicipalTitleFeeGenerator({task,tasks=[],userId,onSaveAllGenera
     <p className="ft-payment-comment-caption mt-2 text-xs leading-5">O nome utiliza a obra vinculada ao loteamento, a natureza da receita, o período, a quadra e o lote informados acima. A data utilizada é a mesma Data de pagamento, sem duplicar o preenchimento.</p>
     <p className="ft-payment-comment-caption mt-2 text-xs leading-5">Se a referência estiver em texto livre, informe os anos exatos no campo específico do boleto; os demais comentários mantêm a referência original. O nome será incluído no salvamento conjunto quando válido. O anexo não é renomeado automaticamente; preserve sua extensão original (.pdf, por exemplo).</p>
    </details>
+   </div>
   </section>
   <section data-preview-kind="tributos" aria-label="Renomeação para Controle de Tributos"
-   className="ft-payment-comment-card min-w-0 space-y-3 rounded-xl p-4 shadow-sm">
-   <div className="flex flex-wrap items-start justify-between gap-2">
-    <h3 className="ft-payment-comment-heading text-sm font-bold">Renomeação para Controle de Tributos{prefeitura?.codigo?` — CÓD. ${prefeitura.codigo}`:''}{task?.clientName?.trim()?` — ${task.clientName.trim()}`:''}</h3>
+   className="ft-payment-comment-card min-w-0 rounded-lg p-2">
+   <div className="flex flex-wrap items-center gap-2">
+    {resultToggle('tributos','Renomeação para Controle de Tributos',Boolean(taxControlName))}
     <button type="button" disabled={!taxControlName}
      onClick={()=>void copy('Renomeação para Controle de Tributos',taxControlName)}
-     className="ft-payment-comment-copy rounded-lg px-3 py-2 text-xs font-bold disabled:cursor-not-allowed disabled:opacity-40">Copiar nome</button>
+     className="ft-payment-comment-copy rounded-lg px-2 py-1.5 text-xs font-bold disabled:cursor-not-allowed disabled:opacity-40">Copiar nome</button>
    </div>
+   <div id={panelId+'-tributos'} hidden={expandedResult!=='tributos'} className="mt-2 space-y-2">
    <pre aria-label="Prévia da renomeação para Controle de Tributos"
-    className="ft-payment-comment-preview min-h-16 whitespace-pre-wrap break-words rounded-lg border p-3 font-mono text-xs leading-6">{taxControlName||'Preencha o loteamento e a natureza do pagamento ou informe um nome manual.'}</pre>
+    className="ft-payment-comment-preview whitespace-pre-wrap break-words rounded-lg border p-2 font-mono text-xs leading-5">{taxControlName||'Preencha o loteamento e a natureza do pagamento ou informe um nome manual.'}</pre>
    <label className="ft-payment-comment-heading block text-xs font-semibold">Complemento opcional do nome de Controle de Tributos
-    <textarea aria-label="Complemento do nome de Controle de Tributos"
-     rows={2} maxLength={120} value={taxControlComplement}
+    <input type="text" aria-label="Complemento do nome de Controle de Tributos" maxLength={120} value={taxControlComplement}
      onChange={event=>setTaxControlComplement(event.target.value)}
      placeholder="Acrescente uma informação específica ao nome deste modelo"
      className="mt-1 block w-full min-w-0 rounded-lg border border-slate-300 bg-white p-2 text-sm font-normal text-slate-900"/>
@@ -341,8 +377,19 @@ export function MunicipalTitleFeeGenerator({task,tasks=[],userId,onSaveAllGenera
      className="mt-1 block w-full min-w-0 rounded-lg border border-slate-300 bg-white p-2 text-sm font-normal text-slate-900"/>
    </label>
    <p className="ft-payment-comment-caption text-xs">Gera somente o nome para copiar e registrar no processo; não renomeia arquivos automaticamente.</p>
+   </div>
   </section>
   </div>
+  <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-indigo-300 bg-indigo-50 p-3">
+   <div>
+    <p className="text-sm font-extrabold text-indigo-950">Salvar todos os comentários</p>
+    <p className="mt-1 text-xs text-indigo-900">Um único salvamento inclui os quatro textos e a mesma observação, inserida após o período de referência entre parênteses nos comentários. IPTU/LIXO não recuperável é opcional. Os nomes de arquivo não são alterados pela OBS.</p>
+   </div>
+   <button type="button" onClick={saveAll} disabled={!task||!onSaveAllGeneratedComments||saveBlocked} className="rounded-lg border border-emerald-400 bg-emerald-800 px-4 py-2.5 text-sm font-bold text-white hover:bg-emerald-700 disabled:cursor-not-allowed disabled:opacity-40">
+    Salvar todos os {savedEntries.length} textos no processo
+   </button>
+  </div>
+
   <p className="text-xs leading-5 text-slate-500">
    O nome gerado é apenas o texto para renomeação: mantenha a extensão original do arquivo (por exemplo, .pdf).
    Verifique os dados, a conferência financeira e a documentação antes de efetuar pagamentos; gerar um comentário não registra quitação.
