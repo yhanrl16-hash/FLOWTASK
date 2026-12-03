@@ -2013,7 +2013,6 @@ export function App() {
               currentUserId={currentUser.id} isAdmin={currentUser.role==='Administrador'} showMoveControls={dashboardMoveControls}
               mode={dashboardTab} onMode={tab=>{setDashboardTab(tab);if(tab==='reports')setReportsVisited(true);}}
               onOpenTask={task=>setSelectedTask(task)} onNavigateToFilter={handleNavigateToFilter}
-              onNewTask={()=>setShowNewTaskModal(true)}
               onSheets={currentUser.role==='Administrador'?()=>setShowGoogleSheetsModal(true):undefined}
               onSettings={()=>{setInlineSettingsOpen(false);setCalendarSettingsOpen(false);setDashboardSettingsOpen(true);}}
               renderIntelligence={(section,scope)=>renderFlowSection(section,scope)}
