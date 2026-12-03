@@ -35,8 +35,12 @@ const colors=ids.map(id=>css.match(new RegExp('data-dock-id="'+id+'"\\]\\{--ft-d
 assert.ok(colors.every(Boolean));
 assert.equal(new Set(colors).size,ids.length);
 assert.match(css,/\.ft-dock-item\[data-dock-id\] \.ft-dock-icon\{color:var\(--ft-dock-tab-color\)/);
-assert.match(css,/\.ft-operational-dock\{[^}]*max-width:calc\(100% - 2 \* \(var\(--ft-assistant-launcher-width,7rem\)/);
-console.log('Dock centralizado: sem cápsula, cores individuais, criação central e reserva do assistente.');
+assert.match(dockStrip,/max-width:100%/);
+assert.doesNotMatch(css,/--ft-assistant-launcher-width/);
+assert.doesNotMatch(app,/<ProcessAssistant\b|import .*ProcessAssistant/);
+assert.match(app,/\?handleBulkApprovalDecision:undefined/);
+assert.match(css,/\.ft-operational-dock \.ft-dock-item\{\s*border:1px solid/);
+console.log('Dock centralizado: sem cápsula, cores individuais, criação central sem reserva do assistente.');
 
 
 // Main and Dock must share one wallpaper, instead of revealing the solid
