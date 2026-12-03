@@ -15,7 +15,6 @@ import {LoteamentoSelect} from './LoteamentoSelect';
 import {useFormCatalog} from './ConfiguredProcessFields';
 import {canonicalMunicipalLoteamento,municipalityForSupplier,municipalityLoteamentos,validMunicipalLoteamento} from '../utils/municipalLoteamentos';
 import type {ProcessTask} from '../types';
-import {titularSemValoresAReceber} from '../utils/iptuNoRefundComment';
 import {
  buildMunicipalFeeOutputs, defaultMunicipalFeeValues, MUNICIPAL_FEE_FIELDS, DESCRICAO_INSUMO_OPTIONS,
 } from '../utils/municipalTransferFee';
@@ -263,6 +262,7 @@ field.key==='fornecedor'
        return field?<div key={key} data-payment-field={key}>{renderField(field)}</div>:null;
       })}</div>
      </section>)}
+     {needsBoletoPeriod&&<section className="ft-payment-parameter-module rounded-lg border p-2"><label className="block text-xs font-semibold">Período específico do boleto<input aria-label="Período específico do boleto" value={boletoFields.periodoReceita||''} maxLength={32} onChange={event=>updateBoleto('periodoReceita',event.target.value)} placeholder="2026 ou 2024 A 2026" className="mt-1 block w-full rounded border p-2 text-xs"/></label><p className="mt-1 text-[11px]">A referência compartilhada não identifica um intervalo de anos válido.</p></section>}
      <details className="ft-payment-parameter-module rounded-lg border p-2">
       <summary className="cursor-pointer text-xs font-bold">Complementos e observação compartilhada {sharedObservation.trim()?'· OBS preenchida':''}</summary>
       <div className="mt-2 space-y-2">
@@ -270,7 +270,6 @@ field.key==='fornecedor'
         <textarea id="ft-payment-shared-observation" aria-label="Observação compartilhada para todos os comentários" rows={2} maxLength={2500} value={sharedObservation} onChange={event=>updateSharedObservation(event.target.value)} className="mt-1 block w-full rounded border p-2 text-xs"/>
        </label>
        <p className="text-[11px]">A OBS aparece após o período, entre parênteses. Não altera nomes de arquivos.</p>
-       {needsBoletoPeriod&&<label className="block text-xs font-semibold">Período específico do boleto<input aria-label="Período específico do boleto" value={boletoFields.periodoReceita||''} maxLength={32} onChange={event=>updateBoleto('periodoReceita',event.target.value)} placeholder="2026 ou 2024 A 2026" className="mt-1 block w-full rounded border p-2 text-xs"/></label>}
        <label className="block text-xs font-semibold">Complemento opcional do nome do boleto<input aria-label="Complemento do nome do boleto" value={boletoFields.complemento} maxLength={80} onChange={event=>updateBoleto('complemento',event.target.value)} placeholder="2ª VIA ou PARCELA 03" className="mt-1 block w-full rounded border p-2 text-xs"/></label>
        <label className="block text-xs font-semibold">Complemento opcional do nome de Controle de Tributos<input aria-label="Complemento do nome de Controle de Tributos" maxLength={120} value={taxControlComplement} onChange={event=>{setTaxControlComplement(event.target.value);setSaveFeedback(null);}} className="mt-1 block w-full rounded border p-2 text-xs"/></label>
        <label className="block text-xs font-semibold">Nome manual de Controle de Tributos (opcional)<input aria-label="Nome manual de Controle de Tributos" maxLength={220} value={taxControlCustomName} onChange={event=>{setTaxControlCustomName(event.target.value);setSaveFeedback(null);}} className="mt-1 block w-full rounded border p-2 text-xs"/></label>
@@ -309,6 +308,7 @@ field.key==='fornecedor'
     <div className="flex items-center justify-between gap-2"><h3 className="font-bold">{selectedResult.label}</h3><button type="button" aria-label="Fechar prévia" onClick={()=>setExpandedResult(null)} className="rounded border p-2"><X size={16}/></button></div>
     <pre className="whitespace-pre-wrap break-words rounded-lg border p-3 text-sm">{selectedResult.text||selectedResult.detail}</pre>
     <p className="text-xs">{selectedResult.detail}</p>
+    {feedback&&<p role="status" className="text-xs">{feedback}</p>}
     <button type="button" disabled={!selectedResult.text.trim()} onClick={()=>void copy(selectedResult.label,selectedResult.text)} className="rounded border px-3 py-2 text-xs font-bold">Copiar texto completo</button>
    </div>}
   </dialog>
