@@ -514,8 +514,8 @@ export function NotesView({uid,tasks=[],stages=[],processDataReady=false}:{uid:s
   }catch(problem){report(problem);}
   finally{if(active.current)setImporting(false);}
  };
- return <section className="space-y-4" aria-label="Blocos de notas">
-  <div className="flex flex-wrap justify-between items-center gap-3">
+ return <section className="ft-nexus-notes-content space-y-2" aria-label="Blocos de notas">
+  <div className="flex flex-wrap justify-center items-center gap-2">
    <div>
     <h2 className="text-xl font-bold">Blocos de notas</h2>
     <p className="text-xs opacity-75">Notas públicas da equipe e notas privadas da sua conta.</p>
