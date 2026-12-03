@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import {summarizePaymentEntries,validatePaymentEntry,validPaymentDay,hasPaymentControlRecord,paymentControlEntries} from '../src/utils/paymentEntries';
+import {summarizePaymentEntries,validatePaymentEntry,validPaymentDay,hasPaymentControlRecord,paymentControlEntries,isPaymentConfirmedByDate,operationalPaymentStatus,summarizeOperationalPaymentEntries} from '../src/utils/paymentEntries';
 import type {ProcessPaymentEntry} from '../src/types';
 const row=(other:Partial<ProcessPaymentEntry>={}):ProcessPaymentEntry=>({id:'a',parcel:'1',purpose:'IPTU',amountCents:101,plannedDate:'2026-12-10',processNumber:'123',status:'programado',paidDate:'',proof:'',updatedAt:'',updatedBy:'',...other});
 assert.equal(validatePaymentEntry(row(),[]),null);
@@ -53,3 +53,18 @@ assert.equal(eligible([],{paymentAllocations:{iptu:{paymentDate:'2026-12-10',pay
 assert.equal(eligible([],{paymentAllocations:{iptu:{paymentDate:'2026-12-10'},costs:{paymentProcessNumber:'123'}}}),false);
 assert.equal(eligible([row({sourceId:'refund:1',status:'cancelado'})],{paymentDate:'2026-12-10',paymentProcessNumber:'123'}),false);
 assert.equal(paymentControlEntries([withoutDate,row(),row({processNumber:'pendente'}),row({status:'cancelado'})]).length,1);
+
+const beforeMidnight=new Date('2026-12-10T02:59:59Z');
+const onDate=new Date('2026-12-10T03:00:00Z');
+assert.equal(isPaymentConfirmedByDate(row(),beforeMidnight),false);
+assert.equal(isPaymentConfirmedByDate(row(),onDate),true);
+assert.equal(operationalPaymentStatus(row(),onDate),'Confirmado automaticamente por data');
+assert.equal(isPaymentConfirmedByDate(row({processNumber:'pendente'}),onDate),false);
+assert.equal(isPaymentConfirmedByDate(row({status:'cancelado'}),onDate),false);
+assert.equal(isPaymentConfirmedByDate(row({plannedDate:'2026-02-30'}),onDate),false);
+assert.equal(isPaymentConfirmedByDate(row({plannedDate:'2026-12-11'}),onDate),false);
+const operationalRow=row();
+assert.deepEqual(summarizeOperationalPaymentEntries([operationalRow,row({id:'future',plannedDate:'2026-12-11',amountCents:200}),row({id:'paid',status:'pago',amountCents:500}),row({id:'cancelled',status:'cancelado'})],onDate),{confirmedByDateCents:101,awaitingCents:200});
+assert.equal(operationalRow.status,'programado');
+assert.equal(operationalRow.proof,'');
+assert.equal(operationalRow.paidDate,'');
