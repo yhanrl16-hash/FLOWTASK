@@ -32,6 +32,7 @@ export function ProcessClientTab({task,onOpenEdit,onSaveCustomField,showCustomFi
   {title:'Nome do titular',value:mergeValue(task.clientName,imported.clientName)},
   {title:'ID do cliente',value:mergeValue(task.clientId,imported.clientId)},
   {title:'Identificação do imóvel',value:propertyValue},
+  {title:'CCI',value:String(Object.entries(task.customFields||{}).find(([key])=>key.trim().toUpperCase()==='CCI')?.[1]??'').trim()||'Não informado'},
   {title:'Loteamento',value:mergeValue(task.loteamento,imported.loteamento)},
   {title:'Empreendimento / Obra',value:mergeValue(task.enterprise,imported.enterprise)},
   {title:'SPE / Incorporadora',value:task.companySpe?.trim()||(imported.company||'Não confirmada no cadastro')},
