@@ -1175,7 +1175,7 @@ export const ProcessDetailModal: React.FC<ProcessDetailModalProps> = ({
             de 48 horas está visível em toda a consulta do processo. */}
         <section className="ft-process-global-sla min-w-0"
           aria-label="Controle de SLA disponível em todas as abas do processo">
-          <details className="ft-stage-sla-panel ft-process-sla-details rounded-xl border"><summary className="ft-process-sla-summary" aria-label="Controle de SLA, expandir detalhes e ações"><div className="ft-process-sla-compact">            <div className="ft-sla-metric">
+          <details className="ft-stage-sla-panel ft-process-sla-details rounded-xl border"><summary className="ft-process-sla-summary" aria-label="Controle de SLA, expandir detalhes e ações"><div className="ft-process-priority-inline"><ProcessPriorityProgress result={priorityResult} now={now}/></div><div className="ft-process-sla-compact">            <div className="ft-sla-metric">
               <div className="text-[11px] font-bold text-slate-500 uppercase tracking-wider">
                 {!isSlaActive ? 'PRAZO DO SLA' : 'PRAZO FINAL'}
               </div>
@@ -1210,7 +1210,7 @@ export const ProcessDetailModal: React.FC<ProcessDetailModalProps> = ({
               </div>
             </div>
 </div><ChevronDown className="h-4 w-4 shrink-0" aria-hidden="true"/></summary><div className="ft-process-sla-popover">
-        <div className="ft-stage-sla-content p-3 shrink-0"><div className="ft-sla-header flex flex-wrap items-center gap-2 pb-2"><span className="text-xs font-bold">CONTROLE DE SLA (48 HORAS POR ETAPA)</span><ProcessPriorityProgress result={priorityResult} now={now}/></div>
+        <div className="ft-stage-sla-content p-3 shrink-0"><div className="ft-sla-header flex flex-wrap items-center gap-2 pb-2"><span className="text-xs font-bold">CONTROLE DE SLA (48 HORAS POR ETAPA)</span></div>
           <div className="ft-stage-sla-metrics flex flex-wrap items-start gap-x-3 gap-y-2">
             <div className="ft-sla-metric">
               <div className="text-[11px] font-bold text-slate-500 uppercase tracking-wider">
@@ -1354,10 +1354,10 @@ export const ProcessDetailModal: React.FC<ProcessDetailModalProps> = ({
         </section>
 
           </div>
-        <div ref={processTabsRef} role="tablist" aria-label="Abas do processo" onKeyDown={handleProcessTabKeyDown} className="ft-process-tabs flex flex-nowrap justify-start shrink-0 items-stretch rounded-xl border border-slate-400/70 px-1 py-2 overflow-x-auto">
+        <div ref={processTabsRef} role="tablist" aria-label="Abas do processo" onKeyDown={handleProcessTabKeyDown} className="ft-process-tabs flex flex-wrap justify-evenly shrink-0 items-center rounded-xl border border-slate-400/70 px-1 py-1">
           {[
-            ...(hasMaintenanceTab ? [{ id: 'maintenance', label: 'Manutenção de parcelas', icon: Calculator }] : []),
-            { id: 'resumo', label: 'Resumo e dados do cliente', icon: FileText },
+            ...(hasMaintenanceTab ? [{ id: 'maintenance', label: 'Manutenção', icon: Calculator }] : []),
+            { id: 'resumo', label: 'Resumo', icon: FileText },
             { id: 'distrato', label: 'Distrato', icon: Calculator, isHighlight: true },
             ...(task.category === 'Acordo Jurídico' || task.agreementData
               ? [{ id: 'acordo', label: 'Acordo Jurídico', icon: Gavel }]
@@ -1368,15 +1368,15 @@ export const ProcessDetailModal: React.FC<ProcessDetailModalProps> = ({
               ? [
                   {
                     id: 'admin',
-                    label: 'Cancelamento ADM',
+                    label: 'Cancelamento',
                     icon: Camera,
                     hasAlert: adminTabPending,
                     alertTitle: 'Cancelamento administrativo pendente de conclusão',
                   },
                 ]
               : []),
-            {id:'revisao',label:reviewLabel,icon:ShieldCheck,hasAlert:reviewTabPending,alertTitle:'Revisão pendente de conclusão'},
-            { id: 'etapas', label: 'Etapas, timers e histórico', icon: Clock },
+            {id:'revisao',label:'Revisão',icon:ShieldCheck,hasAlert:reviewTabPending,alertTitle:'Revisão pendente de conclusão'},
+            { id: 'etapas', label: 'Etapas', icon: Clock },
             {
               id: 'comentarios',
               label: `Comentários (${task.comments.length})`,
