@@ -3909,3 +3909,11 @@ tr.ft-revenue-responsibility-row > th[scope="row"] {
  scroll-padding-bottom:calc(140px + env(safe-area-inset-bottom,0px));
  }
 }
+
+/* Stage transition dialog stays within the viewport, including on short screens. */
+.ft-stage-change-modal {max-height:calc(100dvh - 24px - env(safe-area-inset-top,0px) - env(safe-area-inset-bottom,0px));min-height:0;}
+.ft-stage-change-modal .ft-stage-change-header {flex-shrink:0;}
+.ft-stage-change-modal .ft-stage-change-body {flex:1 1 auto;min-height:0;overflow-y:auto;scrollbar-gutter:stable;}
+.ft-stage-change-modal .ft-stage-change-footer {flex-shrink:0;}
+.ft-stage-change-modal textarea.ft-stage-change-field {resize:vertical;min-height:72px;max-height:30dvh;}
+@media(max-height:650px){.ft-stage-change-modal .ft-stage-change-header{padding-block:6px;}.ft-stage-change-modal .ft-stage-change-header .ft-window-globe{max-height:44px;}.ft-stage-change-modal .ft-stage-change-body{padding-block:8px;}}
