@@ -3373,7 +3373,7 @@ tr.ft-revenue-responsibility-row > th[scope="row"] {
 .flowtask-app[data-nav-sidebar="dock"] .ft-nav-shell>main.ft-unified-main{order:0;min-height:0;flex:1 1 0%;overflow-y:auto;}
 .flowtask-app[data-nav-sidebar="dock"] .ft-app-hologram-background{left:0!important;bottom:76px;}
 .flowtask-app[data-nav-sidebar="dock"] .ft-operational-dock-slot{order:1;flex:0 0 auto;min-width:0;width:100%;display:flex;justify-content:center;padding:6px 12px 10px;min-height:72px;position:relative;z-index:25;}
-.flowtask-app .ft-operational-dock{display:flex;flex-wrap:nowrap;align-items:center;gap:5px;max-width:100%;width:max-content;overflow-x:auto;overflow-y:hidden;padding:7px 9px;scrollbar-width:thin;border:1px solid var(--ft-border-color,#8495aa);border-radius:20px;background:color-mix(in srgb,var(--ft-surface,#1b293d) 96%,transparent);color:#f8fafc;backdrop-filter:blur(var(--ft-card-blur,24px)) saturate(115%);box-shadow:0 8px 24px #0006;transition:opacity var(--ft-dock-speed,300ms) ease;}
+.flowtask-app .ft-operational-dock{display:flex;flex-wrap:nowrap;align-items:center;gap:5px;max-width:100%;width:max-content;overflow-x:auto;overflow-y:hidden;padding:7px 9px 12px;scrollbar-width:thin;border:1px solid var(--ft-border-color,#8495aa);border-radius:20px;background:color-mix(in srgb,var(--ft-surface,#1b293d) 96%,transparent);color:#f8fafc;backdrop-filter:blur(var(--ft-card-blur,24px)) saturate(115%);box-shadow:0 8px 24px #0006;transition:opacity var(--ft-dock-speed,300ms) ease;}
 .flowtask-app .ft-dock-item{position:relative;flex:0 0 auto;display:flex;align-items:center;justify-content:center;gap:0;min-width:44px;min-height:44px;border:0;border-radius:10px;padding:9px;color:#d7e2f0;background:transparent;cursor:pointer;transition:background var(--ft-dock-speed,300ms) ease;}
 .flowtask-app .ft-dock-icon{flex-shrink:0;transition:transform var(--ft-dock-speed,300ms) ease;}
 .flowtask-app .ft-dock-title{display:block;max-width:0;opacity:0;white-space:nowrap;overflow:hidden;padding-left:0;font-size:12px;font-weight:650;transition:max-width var(--ft-dock-speed,300ms) ease,opacity var(--ft-dock-speed,300ms) ease,padding var(--ft-dock-speed,300ms) ease;}
@@ -3384,7 +3384,23 @@ tr.ft-revenue-responsibility-row > th[scope="row"] {
 .flowtask-app .ft-dock-item:is(:hover,:focus-visible){background:#ffffff1f;color:#fff;}
 .flowtask-app .ft-dock-item:focus-visible{outline:2px solid var(--ft-accent,#a6ccff);outline-offset:-2px;}
 .flowtask-app .ft-dock-item[aria-current="page"]{background:var(--ft-primary,#2456b0);color:var(--ft-sidebar-active-text,#fff);}
-.flowtask-app .ft-operational-dock[data-indicator="true"] .ft-dock-item[aria-current="page"]::after{content:"";position:absolute;bottom:2px;left:19px;width:5px;height:5px;border-radius:50%;background:#86efac;box-shadow:0 0 6px #34d399;}
+/* Dual Glow: a seleção é permanente e nunca perde sua cor no hover.
+   A preferência de indicador governa ambas as luzes, sem modificar títulos ou contadores. */
+.flowtask-app .ft-operational-dock[data-indicator="true"] .ft-dock-item::after{
+ content:"";position:absolute;pointer-events:none;left:18%;right:18%;bottom:2px;height:3px;border-radius:9px;
+ background:#7dd3fc;opacity:0;transform:scaleX(.4);
+ transition:opacity 220ms ease,transform 220ms ease,box-shadow 220ms ease,background-color 220ms ease;
+}
+.flowtask-app .ft-operational-dock[data-indicator="true"] .ft-dock-item:not([aria-current="page"]):is(:hover,:focus-visible)::after{
+ opacity:.9;transform:scaleX(1);box-shadow:0 0 5px #38bdf8,0 0 11px #38bdf899;
+}
+.flowtask-app .ft-operational-dock[data-indicator="true"] .ft-dock-item[aria-current="page"]::after{
+ background:#a7f3d0;opacity:1;transform:scaleX(1);box-shadow:0 0 5px #34d399,0 0 10px #34d399,0 0 16px #10b98199;
+}
+.flowtask-app .ft-operational-dock[data-indicator="true"] .ft-dock-item:not([aria-current="page"]):is(:hover,:focus-visible){
+ background:color-mix(in srgb,var(--ft-surface,#1b293d) 86%,#38bdf8);color:#e0f2fe;
+}
+@media(prefers-reduced-motion:reduce){.flowtask-app .ft-dock-item::after{transition:none!important;}}
 .flowtask-app .ft-dock-count{position:absolute;top:1px;right:1px;background:#475569;color:#fff;padding:1px 4px;border-radius:5px;line-height:1.15;font-size:10px;font-weight:700;font-variant-numeric:tabular-nums;}
 .flowtask-app .ft-dock-count.ft-dock-critical{background:#9f1239;color:#fff;}
 .flowtask-app .ft-dock-count.ft-dock-warning{background:#92400e;color:#fff;}
