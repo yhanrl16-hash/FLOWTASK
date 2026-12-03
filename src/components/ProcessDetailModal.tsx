@@ -1502,9 +1502,9 @@ export const ProcessDetailModal: React.FC<ProcessDetailModalProps> = ({
           )}
         </details>
 
-        <div id="flowtask-process-active-panel" role="tabpanel" aria-labelledby={"flowtask-process-tab-"+visibleTab} tabIndex={0} className="min-w-0 shrink-0 scroll-mt-3 p-4 sm:px-6 sm:py-4 bg-transparent">
+        <div id="flowtask-process-active-panel" role="tabpanel" aria-labelledby={"flowtask-process-tab-"+visibleTab} tabIndex={0} data-command-tab={visibleTab==='distrato'?undefined:visibleTab} className="min-w-0 shrink-0 scroll-mt-3 p-4 sm:px-6 sm:py-4 bg-transparent">
           {visibleTab === 'resumo' && (
-            <div className="space-y-5" aria-label="Resumo e dados do cliente">
+            <div className="ft-command-client-sheet space-y-3" aria-label="Resumo e dados do cliente"><header className="ft-command-heading"><h2 className="text-lg font-bold">{task.clientName}</h2><p className="text-xs">{task.clientId} · {task.processNumber} · {currentStage?.name}</p></header>
               {onOpenEdit&&<div className="flex justify-end">
                 <button type="button" onClick={()=>onOpenEdit(task)}
                   aria-label="Editar todas as informações do resumo"
@@ -1653,7 +1653,7 @@ export const ProcessDetailModal: React.FC<ProcessDetailModalProps> = ({
                   Fluxo Geral de Etapas
                 </h3>
                 <p className="mb-3 text-[11px] text-slate-500">Tempo de permanência em horas corridas, somando as passagens registradas. Não corresponde ao SLA de horas úteis.</p>
-                <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-2">
+                <div className="ft-command-stage-map">
                   {stages.map((stage) => {
                     const isCurrent = stage.id === task.currentStageId;
                     const residence = stageResidence(task,stage.id,stages,now);
@@ -1661,7 +1661,8 @@ export const ProcessDetailModal: React.FC<ProcessDetailModalProps> = ({
                     return (
                       <div
                         key={stage.id}
-                        className={`p-2.5 rounded-lg border text-xs transition ${
+                        data-stage-state={isCurrent?'current':isPassed?'passed':'waiting'}
+                        className={`ft-command-stage p-2.5 rounded-lg border text-xs transition ${
                           isCurrent
                             ? 'bg-indigo-50/90 border-indigo-400 font-bold text-indigo-900 shadow-2xs ring-1 ring-indigo-400'
                             : isPassed
@@ -1840,10 +1841,10 @@ export const ProcessDetailModal: React.FC<ProcessDetailModalProps> = ({
                     Nenhum comentário registrado ainda neste processo.
                   </div>
                 ) : (
-                  task.comments.map((comment) => (
+                  [...task.comments].sort((a,b)=>String(b.createdAt).localeCompare(String(a.createdAt))).map((comment) => (
                     <div
                       key={comment.id}
-                      className={`p-4 rounded-xl border bg-white transition space-y-2.5 ${
+                      className={`ft-command-feed-entry p-4 rounded-xl border bg-white transition space-y-2.5 ${
                         comment.isResolved
                           ? 'border-emerald-200 bg-emerald-50/10'
                           : 'border-slate-200'
@@ -2078,10 +2079,10 @@ export const ProcessDetailModal: React.FC<ProcessDetailModalProps> = ({
                     Nenhuma pendência cadastrada neste processo.
                   </div>
                 ) : (
-                  visiblePendings.map((p) => (
+                  [...visiblePendings].sort((a,b)=>Number(a.status==='concluida')-Number(b.status==='concluida')).map((p) => (
                     <div
                       key={p.id}
-                      className={`p-3.5 rounded-xl border bg-white shadow-2xs flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 ${
+                      className={`ft-command-pending-row p-3.5 rounded-xl border bg-white shadow-2xs flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 ${
                         p.status === 'concluida' ? 'border-emerald-200 bg-emerald-50/20 opacity-80' : 'border-slate-200'
                       }`}
                     >
@@ -2152,7 +2153,7 @@ export const ProcessDetailModal: React.FC<ProcessDetailModalProps> = ({
                 <div>
                   <h3 className="text-xs font-bold text-slate-800 uppercase tracking-wider flex items-center gap-1.5">
                     <Paperclip className="w-4 h-4 text-indigo-600" />
-                    Controle de Documentos & Versionamento
+                    Explorador de documentos e versões
                   </h3>
                 </div>
 
@@ -2306,7 +2307,7 @@ export const ProcessDetailModal: React.FC<ProcessDetailModalProps> = ({
                   task.documents.map((doc) => (
                     <div
                       key={doc.id}
-                      className="p-4 rounded-xl border border-slate-200 bg-white shadow-2xs space-y-3"
+                      className="ft-command-document-row p-4 rounded-xl border border-slate-200 bg-white shadow-2xs space-y-3"
                     >
                       {('driveUrl' in doc)&&typeof doc.driveUrl==='string'&&<a href={doc.driveUrl} target="_blank" rel="noopener noreferrer" className="inline-block text-xs font-semibold text-indigo-700 underline">Abrir arquivo no Google Drive</a>}
                       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
@@ -2361,7 +2362,7 @@ export const ProcessDetailModal: React.FC<ProcessDetailModalProps> = ({
                 <div className="flex items-center justify-between">
                   <h3 className="text-sm font-bold text-slate-900 flex items-center gap-2">
                     <CheckSquare className="w-4 h-4 text-purple-600" />
-                    Painel de Análise e Decisão do Aprovador
+                    Dossiê para aprovação
                   </h3>
                   <span className="text-xs font-semibold px-2.5 py-1 rounded-full bg-purple-100 text-purple-800">
                     Etapa Atual: {currentStage?.name}
@@ -2543,7 +2544,7 @@ export const ProcessDetailModal: React.FC<ProcessDetailModalProps> = ({
                   <div className="flex items-center justify-between border-b border-slate-100 pb-3">
                     <h3 className="text-sm font-bold text-slate-900 flex items-center gap-2">
                       <CreditCard className="w-4 h-4 text-sky-600" />
-                      Dados Financeiros para Liquidação
+                      Dados financeiros para liquidação
                     </h3>
 
                     <span

@@ -501,6 +501,7 @@ export const AcordoJuridicoTab: React.FC<AcordoJuridicoTabProps> = ({
         </div>
       </div>
 
+      <div className="ft-command-agreement-lab">
       {/* Formulário: Dados do Acordo & Condições Gerais */}
       <div className="bg-white rounded-xl border border-slate-200 p-5 shadow-xs space-y-4">
         <h4 className="text-sm font-bold text-slate-800 flex items-center gap-2 border-b border-slate-100 pb-2">
@@ -663,6 +664,7 @@ export const AcordoJuridicoTab: React.FC<AcordoJuridicoTabProps> = ({
         <p>Total a pagar aos beneficiários: <strong>{formatBRL(globalPayableCents/100)}</strong></p>
         {includedFees&&allocatedLawyerCents>distributableCents&&<p role="alert">O valor do advogado supera o saldo disponível do acordo.</p>}
         <p>Saldo global não distribuído nas parcelas: <strong>{formatBRL((globalPayableCents-sumRows(applicantCalc.schedule)-sumRows(lawyerCalc.schedule))/100)}</strong></p>
+      </div>
       </div>
       {/* Parcelamento do Requerente & Simulação */}
       <div className="bg-white rounded-xl border border-slate-200 p-5 shadow-xs space-y-4">
