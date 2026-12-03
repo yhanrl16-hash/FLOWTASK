@@ -30,3 +30,21 @@ export function normalizeDock(value:unknown):DockPrefs{
  const v=(value&&typeof value==='object'?value:{}) as Partial<DockPrefs>;
  return {expand:v.expand!==false,zoom:v.zoom!==false,indicator:v.indicator!==false,autoHide:v.autoHide===true,speed:typeof v.speed==='number'&&Number.isFinite(v.speed)?Math.min(700,Math.max(100,v.speed)):300};
 }
+
+/** Primary navigation is intentionally flat. Internal route IDs stay compatible
+ * with deep links, presence, search, process actions and saved session drafts. */
+export const PRIMARY_NAV_IDS=['dashboard','calendar','all_tasks','approvals','audit','advanced_settings'] as const;
+export type PrimaryNavId=typeof PRIMARY_NAV_IDS[number];
+export function primaryNavigationId(id:string):PrimaryNavId{
+ if(id==='dashboard'||id==='reports')return 'dashboard';
+ if(['calendar','notes','workspace','simulation','comment_generator','installment_maintenance','flowcharts'].includes(id))return 'calendar';
+ if(['all_tasks','my_tasks','correction','overdue'].includes(id)||id.startsWith('category:'))return 'all_tasks';
+ if(['approvals','payments','completed','archive'].includes(id))return 'approvals';
+ if(id==='audit')return 'audit';
+ return 'advanced_settings';
+}
+export function primaryNavigationOrder(order:readonly string[]=[]):PrimaryNavId[]{
+ if(!order.includes('calendar'))return [...PRIMARY_NAV_IDS]; // legacy groups did not contain the Workspace route
+ const ids=order.filter(id=>(PRIMARY_NAV_IDS as readonly string[]).includes(id));
+ return [...new Set(['dashboard' as PrimaryNavId,...ids as PrimaryNavId[],...PRIMARY_NAV_IDS])];
+}

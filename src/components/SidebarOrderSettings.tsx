@@ -1,7 +1,8 @@
 import React from 'react';
 import {ArrowDown, ArrowUp} from 'lucide-react';
-import {getSidebarItems, workspaceItems} from './Sidebar';
-import {orderSidebarItems, type SidebarOrder} from '../utils/sidebarOrder';
+import {getPrimaryNavigationItems} from './Sidebar';
+import {primaryNavigationOrder} from '../utils/navigationStudio';
+import {type SidebarOrder} from '../utils/sidebarOrder';
 import type {Stage} from '../types';
 
 interface Props {
@@ -15,10 +16,8 @@ export function SidebarOrderSettings({stages, order, onChange}: Props) {
   const apply = (next: SidebarOrder) => {
     setNotice(onChange(next) ? 'Ordem do menu atualizada.' : 'Não foi possível salvar a ordem neste navegador.');
   };
-  const groups = [
-    {key: 'main', label: 'Menu principal', items: orderSidebarItems(getSidebarItems(stages), order.main)},
-    {key: 'workspace', label: 'Workspace', items: orderSidebarItems(workspaceItems, order.workspace)},
-  ] as const;
+  const catalog=getPrimaryNavigationItems();
+  const groups = [{key:'main',label:'Abas principais',items:primaryNavigationOrder(order.main).map(id=>catalog.find(item=>item.id===id)!)}] as const;
 
   return (
     <section className="space-y-4 rounded-xl border border-slate-200 bg-white p-5">
@@ -42,11 +41,11 @@ export function SidebarOrderSettings({stages, order, onChange}: Props) {
                   <li key={item.id} className="flex items-center justify-between gap-2 px-3 py-1">
                     <span className="min-w-0 break-words text-sm">{item.label}</span>
                     <div className="flex shrink-0 gap-1">
-                      <button type="button" aria-label={`Subir ${item.label}`} disabled={index === 0}
+                      <button type="button" aria-label={`Subir ${item.label}`} disabled={index <= 1}
                         onClick={() => move(-1)} className="rounded border p-2 disabled:opacity-30">
                         <ArrowUp className="size-4" aria-hidden="true" />
                       </button>
-                      <button type="button" aria-label={`Descer ${item.label}`} disabled={index === items.length - 1}
+                      <button type="button" aria-label={`Descer ${item.label}`} disabled={index === 0 || index === items.length - 1}
                         onClick={() => move(1)} className="rounded border p-2 disabled:opacity-30">
                         <ArrowDown className="size-4" aria-hidden="true" />
                       </button>
