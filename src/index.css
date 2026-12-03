@@ -3723,3 +3723,20 @@ tr.ft-revenue-responsibility-row > th[scope="row"] {
 .flowtask-app .ft-hub-settings-group {border:1px solid var(--ft-border-color,#64748b);border-radius:8px;padding:7px;}
 .flowtask-app .ft-hub-settings-group > summary {cursor:pointer;font-size:12px;font-weight:700;padding:5px;}
 .flowtask-app .ft-hub-settings-group[open] > summary {margin-bottom:6px;}
+
+/* Workspace Nexus: compact independent and integrated views. */
+.flowtask-app .ft-nexus-nav {display:flex;flex-wrap:wrap;align-items:center;justify-content:center;gap:4px;width:max-content;max-width:100%;margin:0 auto 8px;padding:4px;border:1px solid var(--ft-border-color,#64748b);border-radius:10px;}
+.flowtask-app .ft-nexus-split {display:flex;align-items:center;gap:5px;font-size:11px;padding-inline:5px;}
+.flowtask-app .ft-nexus-split input {width:80px;}
+.flowtask-app .ft-nexus-workspace {min-width:0;width:100%;}
+.flowtask-app .ft-nexus-integrated {display:grid;grid-template-columns:minmax(0,var(--ft-nexus-split,62%)) minmax(0,1fr);align-items:start;gap:8px;}
+.flowtask-app .ft-nexus-calendar,.flowtask-app .ft-nexus-notes {min-width:0;}
+.flowtask-app .ft-nexus-calendar-content {max-width:none;}
+.flowtask-app .ft-nexus-calendar-title h1 {font-size:16px;line-height:1.3;}
+.flowtask-app .ft-nexus-calendar-title p {font-size:11px;}
+.flowtask-app .ft-nexus-calendar-content > .grid > div {padding:8px 10px;}
+.flowtask-app .ft-nexus-calendar-content > .flex {padding:8px;gap:6px;}
+.flowtask-app .ft-nexus-notes-content .ft-notes-board {padding:8px;}
+.flowtask-app .ft-nexus-integrated .ft-notes-mosaic {columns:1!important;grid-template-columns:minmax(0,1fr)!important;}
+.flowtask-app .ft-nexus-schedule[hidden] {display:none!important;}
+@media(max-width:1000px){.flowtask-app .ft-nexus-integrated{grid-template-columns:minmax(0,1fr);}.flowtask-app .ft-nexus-split{display:none;}}
