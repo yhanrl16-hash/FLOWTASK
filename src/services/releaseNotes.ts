@@ -1,6 +1,7 @@
 /** Atualize esta lista e APP_VERSION ao publicar uma nova versão do FLOWTASK. */
-export const APP_VERSION = '0.2.41';
+export const APP_VERSION = '2.0.0';
 export const RELEASE_NOTES = [
+  { version: '2.0.0', date: '02/12/2026', changes: ['Nova geração do FLOWTASK: Operations Center, Flow Designer, Identity Manager, Design Studio e Navigation Studio.', 'Navegação integrada, fila de correções, favoritos, preferências individuais e pesquisa global.'] },
   { version: '0.2.41', date: '21/10/2026', changes: ['fix: distinguish invitation and account authorization failures without bypassing permissions'] },
   { version: '0.2.40', date: '21/10/2026', changes: ['feat: support verified second administrator bootstrap securely'] },
   { version: '0.2.39', date: '21/10/2026', changes: ['feat: confirm financial comment fields before applying and compact numeric inputs'] },
