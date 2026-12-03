@@ -391,7 +391,7 @@ export const CancelamentoAdminTab: React.FC<CancelamentoAdminTabProps> = ({
     initial.iptuPaymentAmount ?? (task.agreementData?.iptuPaymentAmount || 0)
   );
   const [terminationReason, setTerminationReason] = useSessionDraftState<string>(userId,draftScope,'terminationReason',
-    initial.terminationReason || task.agreementData?.terminationReason || task.description || ''
+    initial.terminationReason || (task.category==='Distrato Bilateral'?'':task.agreementData?.terminationReason || task.description || '')
   );
   const [sublote, setSublote] = useSessionDraftState<string>(userId,draftScope,'sublote',task.sublote || initial.sublote || '');
   const [forwardingStatusText, setForwardingStatusText] = useSessionDraftState<string>(userId,draftScope,'forwardingStatusText',
@@ -725,6 +725,7 @@ export const CancelamentoAdminTab: React.FC<CancelamentoAdminTabProps> = ({
 
   const handleSave = async () => {
     if (!onUpdateAdminCancellation || !canEdit || savingAdmin) return;
+    if(mode==='admin'&&task.category==='Distrato Bilateral'&&!terminationReason.trim()){setSaveAdminError('Informe o motivo do cancelamento relatado pelo cliente.');return;}
     setSavingAdmin(true);setSaveAdminError('');setSavedSuccess(false);
     try{
 
@@ -2207,6 +2208,7 @@ export const CancelamentoAdminTab: React.FC<CancelamentoAdminTabProps> = ({
                 <input
                   type="text"
                   value={terminationReason}
+                  required={task.category==='Distrato Bilateral'} aria-required={task.category==='Distrato Bilateral'} disabled={!canEdit}
                   onChange={(e) => setTerminationReason(e.target.value)}
                   placeholder="Ex: 69 - JR - DESISTENCIA DO LOTE"
                   className="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg font-medium"
