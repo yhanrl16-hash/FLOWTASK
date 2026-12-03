@@ -3359,3 +3359,8 @@ tr.ft-revenue-responsibility-row > th[scope="row"] {
 .flowtask-app .ft-navigation-studio button[aria-pressed="true"]{outline:2px solid var(--ft-accent,#a6ccff);}
 .flowtask-app .ft-navigation-studio :is(button,input):focus-visible,.flowtask-app .ft-nav-top-tool:focus-visible{outline:2px solid var(--ft-accent,#a6ccff);outline-offset:2px;}
 @media(max-width:850px){.flowtask-app[data-nav-sidebar]{--ft-nav-offset:64px;--ft-nav-width:64px;}.flowtask-app[data-nav-sidebar="floating"]{--ft-nav-width:min(248px,80vw);}.flowtask-app[data-nav-sidebar]:not([data-nav-sidebar="floating"]) .ft-nav-label{display:none!important;}.flowtask-app[data-nav-sidebar]:not([data-nav-sidebar="floating"]) .ft-nav-brand{flex-direction:column;height:auto;min-height:64px;}.flowtask-app[data-nav-sidebar]:not([data-nav-sidebar="floating"]) .ft-nav-studio-link{justify-content:center;padding-inline:3px;}.flowtask-app .ft-nav-top-row .ft-nav-search{min-width:100%;order:3;}.flowtask-app .ft-nav-popover{max-width:calc(100vw - 80px);}}
+
+/* Group totals stay visible even when children are collapsed or labels are hidden. */
+.flowtask-app[data-nav-sidebar] .ft-nav-group .ft-nav-group-count{display:inline-flex!important;align-items:center;justify-content:center;white-space:nowrap;line-height:1.2;min-width:22px;}
+.flowtask-app[data-nav-sidebar="compact"] .ft-nav-group .ft-nav-group-count{position:absolute;right:0;top:0;font-size:9px;}
+@media(max-width:850px){.flowtask-app[data-nav-sidebar]:not([data-nav-sidebar="floating"]) .ft-nav-group .ft-nav-group-count{position:absolute;right:0;top:0;font-size:9px;}}
