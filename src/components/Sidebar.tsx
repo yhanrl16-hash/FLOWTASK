@@ -163,6 +163,7 @@ interface SidebarProps {
   onToggle?:()=>void;
   onSettingsSection?:(section:string)=>void;
   settingsSection?:string;
+  dashboardTab?:string;
   clockReady?:boolean;
   currentView: NavView;
   onSelectView: (view: NavView) => void;
@@ -192,7 +193,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
   onOpenGoogleSheets,
   linkedSpreadsheetId,
   onEditBrandImage,
-  order = {},preferences=DEFAULT_NAV,onPreferences,onToggle,onSettingsSection,settingsSection,clockReady=true,
+  order = {},preferences=DEFAULT_NAV,onPreferences,onToggle,onSettingsSection,settingsSection,dashboardTab,clockReady=true,
 }) => {
   const activeView = ['accounts', 'rules_config', 'stage_config'].includes(currentView)?'advanced_settings':currentView;
   const simulationActive=isSimulationView(currentView);
@@ -212,7 +213,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
   const badges:Partial<Record<string,number>>={all_tasks:allCount,my_tasks:myTasksCount,correction:correctionProcesses(tasks,stages).length,overdue:overdueCount,approvals:approvalsCount,payments:paymentsCount,completed:completedCount,archive:archiveCount};
   const navItems=orderSidebarItems(getSidebarItems(stages),preferences.order.main??order.main);
   type Item={id:string;label:string;icon:React.ElementType;badgeVariant?:string;action:()=>void;active:boolean};
-  const items:Item[]=navItems.filter(item=>item.id!=='workspace').map(item=>({...item,active:activeView===item.id&&!(item.id==='advanced_settings'&&['appearance','navigation','stages','accounts','imports'].includes(settingsSection||'')),action:()=>onSelectView(item.id as NavView)}));
+  const items:Item[]=navItems.filter(item=>item.id!=='workspace').map(item=>({...item,active:(item.id==='reports'?currentView==='dashboard'&&dashboardTab==='reports':activeView===item.id&&(item.id!=='dashboard'||dashboardTab!=='reports'))&&!(item.id==='advanced_settings'&&['appearance','navigation','stages','accounts','imports'].includes(settingsSection||'')),action:()=>onSelectView(item.id as NavView)}));
   items.push(...orderSidebarItems(workspaceItems,preferences.order.workspace??order.workspace).map(child=>({...child,active:child.id==='simulation'?simulationActive:workspaceActive&&currentView==='calendar'&&calendarTab===child.id,action:()=>onSelectWorkspaceItem?onSelectWorkspaceItem(child.id):onSelectView(child.id==='notes'?'calendar':child.id)})));
   if(onSettingsSection){items.push({id:'appearance',label:'Design Studio',icon:Palette,active:activeView==='advanced_settings'&&settingsSection==='appearance',action:()=>onSettingsSection('appearance')},{id:'navigation',label:'Navigation Studio',icon:PanelLeftOpen,active:activeView==='advanced_settings'&&settingsSection==='navigation',action:()=>onSettingsSection('navigation')});if(currentUser.role==='Administrador')items.push({id:'stages',label:'Flow Designer',icon:Workflow,active:activeView==='advanced_settings'&&settingsSection==='stages',action:()=>onSettingsSection('stages')},{id:'accounts',label:'Identity Manager',icon:Users,active:activeView==='advanced_settings'&&settingsSection==='accounts',action:()=>onSettingsSection('accounts')},{id:'imports',label:'Importação de dados',icon:FileSpreadsheet,active:activeView==='advanced_settings'&&settingsSection==='imports',action:()=>onSettingsSection('imports')});}
   if(onOpenGoogleSheets)items.push({id:'sheets',label:'Google Sheets',icon:FileSpreadsheet,active:false,action:onOpenGoogleSheets});
@@ -227,7 +228,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
     <nav aria-label="Navegação principal" className="flex-1 px-2 space-y-2 overflow-y-auto">
       {visible.filter(i=>i.id==='dashboard').map(i=>button(i))}
       {preferences.showFavorites&&preferences.favorites.some(id=>visible.some(i=>i.id===id))&&<section><p className="ft-nav-label flex gap-2 px-2 text-xs font-bold"><Star size={14}/> Favoritos</p>{preferences.favorites.map(id=>visible.find(i=>i.id===id)).filter((i):i is Item=>!!i).map(i=>button(i,'favorite:'+i.id))}</section>}
-      {preferences.groups.map(id=>{const group=NAV_GROUPS.find(g=>g[0]===id);const rows=visible.filter(i=>i.id!=='dashboard'&&i.id!=='about'&&navigationGroup(i.id)===id);if(!group||!rows.length)return null;const active=rows.some(i=>i.active),open=expanded.includes(id)||active&&preferences.autoExpand;const Icon=rows[0].icon;return <section key={id} className="ft-nav-group"><button type="button" className="ft-workspace-toggle flex w-full items-center gap-2 rounded-lg px-2 py-2 text-xs font-bold" aria-label={preferences.groupNames[id]||group[1]} aria-expanded={open} onClick={()=>{if(compact)onToggle?.();toggleGroup(id);}}><Icon size={17}/><span className="ft-nav-label flex-1 text-left">{preferences.groupNames[id]||group[1]}</span><ChevronDown size={14} className={'ft-nav-label '+(open?'rotate-180':'')}/></button>{open&&<div className="ft-nav-children space-y-1">{rows.map(i=>button(i))}</div>}</section>;})}
+      {preferences.groups.map(id=>{const group=NAV_GROUPS.find(g=>g[0]===id);const rows=visible.filter(i=>i.id!=='dashboard'&&i.id!=='about'&&navigationGroup(i.id)===id);if(!group||!rows.length)return null;const active=rows.some(i=>i.active),open=expanded.includes(id)||active&&preferences.autoExpand;const Icon=rows[0].icon;return <section key={id} className="ft-nav-group"><button type="button" className="ft-workspace-toggle flex w-full items-center gap-2 rounded-lg px-2 py-2 text-xs font-bold" aria-label={preferences.groupNames[id]||group[1]} aria-expanded={open} onClick={()=>{if(compact||typeof window!=='undefined'&&window.matchMedia('(max-width:850px)').matches&&preferences.sidebar!=='floating')onToggle?.();toggleGroup(id);}}><Icon size={17}/><span className="ft-nav-label flex-1 text-left">{preferences.groupNames[id]||group[1]}</span><ChevronDown size={14} className={'ft-nav-label '+(open?'rotate-180':'')}/></button>{open&&<div className="ft-nav-children space-y-1">{rows.map(i=>button(i))}</div>}</section>;})}
       {visible.filter(i=>i.id==='about').map(i=>button(i))}
     </nav>
   </aside>;
