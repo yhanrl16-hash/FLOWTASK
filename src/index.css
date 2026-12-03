@@ -3740,3 +3740,14 @@ tr.ft-revenue-responsibility-row > th[scope="row"] {
 .flowtask-app .ft-nexus-integrated .ft-notes-mosaic {columns:1!important;grid-template-columns:minmax(0,1fr)!important;}
 .flowtask-app .ft-nexus-schedule[hidden] {display:none!important;}
 @media(max-width:1000px){.flowtask-app .ft-nexus-integrated{grid-template-columns:minmax(0,1fr);}.flowtask-app .ft-nexus-split{display:none;}}
+
+/* Fusion: keep SLA above its sibling dock, not above global dialogs. */
+.flowtask-app .ft-fusion-header .ft-process-topbar {position:relative;z-index:2;overflow:visible;}
+.flowtask-app .ft-fusion-header .ft-process-global-sla {overflow:visible;}
+.flowtask-app .ft-fusion-header .ft-process-sla-details {overflow:visible;}
+.flowtask-app .ft-fusion-header .ft-process-sla-popover {z-index:60;}
+.flowtask-app .ft-fusion-header .ft-fusion-bar {z-index:1;overflow:visible;}
+.flowtask-app .ft-fusion-stage-cluster {display:flex;align-items:center;gap:5px;flex-wrap:wrap;min-width:0;}
+.flowtask-app .ft-fusion-stage-status {display:inline-flex;align-items:center;border:1px solid var(--ft-border-color,#64748b);border-radius:6px;padding:4px 7px;font-size:11px;font-weight:700;line-height:1.2;max-width:180px;overflow-wrap:anywhere;}
+.flowtask-app .ft-fusion-relocated-actions > div {display:flex;flex-wrap:wrap;gap:6px;}
+@media(max-width:850px){.flowtask-app .ft-fusion-stage-status{max-width:100%;}}
