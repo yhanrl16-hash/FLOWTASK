@@ -15,6 +15,7 @@ export function navigationProcessLists(tasks:ProcessTask[],stages:Stage[],assign
  const lists:Record<string,ProcessTask[]>={all_tasks:tasks,my_tasks:getMyPendingTasks(tasks,assignee,stages),correction:correctionProcesses(tasks,stages),approvals:[...approval.pending,...approval.sent,...approval.approved],payments:getProcessesInNavigationGroup(tasks,stages,'payments'),completed:getProcessesInNavigationGroup(tasks,stages,'completed'),archive:[...archive.pending,...archive.sent]};
  if(clockReady)lists.overdue=getOverdueProcesses(tasks,stages,now);
  const stageMap=new Map(stages.map(s=>[s.id,s]));
+ for(const stage of stages)for(const category of stage.sidebarGroups?.length?stage.sidebarGroups:stage.sidebarGroup?[stage.sidebarGroup]:[]){if(category)lists['category:'+encodeURIComponent(category)]??=[];}
  for(const task of tasks){
   const stage=stageMap.get(task.currentStageId);
   for(const category of new Set(stage?.sidebarGroups?.length?stage.sidebarGroups:stage?.sidebarGroup?[stage.sidebarGroup]:[])){
