@@ -1,23 +1,13 @@
 import {DEFAULT_NAV,normalizeNavSearch,type NavigationPrefs} from '../utils/navigationStudio';
-import {PanelLeft,Home,Settings,Palette,CalendarDays,RefreshCw,Star} from 'lucide-react';
 import {searchProcesses} from '../utils/processSearch';
-import {exitAccount} from '../services/accountAccess';
-import {auth} from '../services/googleAuth';
-import {usernameFromAuthEmail} from '../utils/usernameCredentials';
 import {clearExportFile} from '../utils/exportDownload';
 import type {ExportFile} from '../utils/exportDownload';
-import {UsernamePasswordModal} from './UsernamePasswordModal';
-import { OnlineUsersPanel } from './OnlineUsersPanel';
 import type { PresenceLocation } from '../utils/presenceLocation';
 import React, { useState } from 'react';
 import {
   Clock,
   Bell,
   Search,
-  Plus,
-  Shield,
-  User as UserIcon,
-  ChevronDown,
   AlertTriangle,
   CheckCircle2,
   Info,
@@ -47,7 +37,7 @@ interface NavbarProps {
 
 export const Navbar: React.FC<NavbarProps> = ({
   preferences=DEFAULT_NAV,commands=[],onToggleSidebar,onNavigateHome,onOpenSettings,onOpenTheme,onOpenEvents,onOpenNotes,onOpenSimulation,onOpenReports,canCreate=true,sync,now,
-  searchOpen,onSearchOpenChange,
+  searchOpen=false,onSearchOpenChange=()=>{},
   currentUser,
   presenceLocation,
   users,
@@ -63,16 +53,7 @@ export const Navbar: React.FC<NavbarProps> = ({
   onOpenTask,
 }) => {
   const [notificationTab,setNotificationTab]=useState<'all'|'critical'|'process'|'system'>('all');
-  const [showCreate,setShowCreate]=useState(false);
-  const [showSync,setShowSync]=useState(false);
-  const [showFavorites,setShowFavorites]=useState(false);
   const searchInput=React.useRef<HTMLInputElement>(null);
-  const accountRef=React.useRef<HTMLDivElement>(null);
-  const quickRef=React.useRef<HTMLDivElement>(null);
-  const syncRef=React.useRef<HTMLDivElement>(null);
-  const favoritesRef=React.useRef<HTMLDivElement>(null);
-  const [showUserMenu, setShowUserMenu] = useState(false);
-  const [showPasswordChange,setShowPasswordChange]=useState(false);
   const [showNotifications, setShowNotifications] = useState(false);
   const notificationContainerRef = React.useRef<HTMLDivElement>(null);
   const [showSearchDropdown, setShowSearchDropdown] = useState(false);
@@ -119,7 +100,7 @@ export const Navbar: React.FC<NavbarProps> = ({
   },[showSearchDropdown,closeSearch]);
   React.useEffect(()=>{
     const key=(e:KeyboardEvent)=>{
-      if(e.key==='Escape'){setShowSearchDropdown(false);onSearchOpenChange(false);setShowUserMenu(false);setShowCreate(false);setShowSync(false);setShowFavorites(false);return;}
+      if(e.key==='Escape'){setShowSearchDropdown(false);onSearchOpenChange(false);return;}
       if(!preferences.shortcuts||e.defaultPrevented||e.repeat)return;
       if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==='k'){e.preventDefault();onSearchOpenChange(true);setShowSearchDropdown(true);return;}
       if(!e.altKey||e.ctrlKey||e.metaKey||e.target instanceof HTMLElement&&(e.target.isContentEditable||['INPUT','TEXTAREA','SELECT'].includes(e.target.tagName)))return;
@@ -127,14 +108,11 @@ export const Navbar: React.FC<NavbarProps> = ({
       const k=e.key.toLowerCase(),cmd=commands.find(c=>c.id===id[k]);
       if(cmd){e.preventDefault();cmd.run();}else if(k==='m'&&onToggleSidebar){e.preventDefault();onToggleSidebar();}else if(k==='n'&&canCreate){e.preventDefault();onOpenNewTask();}
     };
-    const outside=(e:PointerEvent)=>{if(!(e.target instanceof Node))return;if(!accountRef.current?.contains(e.target))setShowUserMenu(false);if(!quickRef.current?.contains(e.target))setShowCreate(false);if(!syncRef.current?.contains(e.target))setShowSync(false);if(!favoritesRef.current?.contains(e.target))setShowFavorites(false);};
-    document.addEventListener('keydown',key);document.addEventListener('pointerdown',outside);return()=>{document.removeEventListener('keydown',key);document.removeEventListener('pointerdown',outside);};
+    document.addEventListener('keydown',key);return()=>document.removeEventListener('keydown',key);
   },[preferences.shortcuts,commands,onToggleSidebar,canCreate,onOpenNewTask,onSearchOpenChange]);
   const query=normalizeNavSearch(searchQuery);
   const matchingCommands=query?commands.filter(c=>normalizeNavSearch(c.label).includes(query)).slice(0,10):[];
   const filteredNotifications=notifications.filter(n=>notificationTab==='all'||(notificationTab==='critical'?(n.pinned||n.severity==='error'):notificationTab==='process'?!!n.taskId:!n.taskId));
-  const optional=(id:string)=>!preferences.topHidden.includes(id)&&(preferences.topbar!=='minimal'||['create','sync'].includes(id))&&(preferences.topbar!=='focus'||['create','sync','events'].includes(id));
-  const toolClass='ft-nav-top-tool relative rounded-lg border border-transparent p-2 text-xs font-semibold hover:bg-white/10';
   const stageNames=new Map(stages.map(stage=>[stage.id,stage.name]));
 
   // Avisos críticos permanecem visíveis e não podem ser marcados como
@@ -143,21 +121,6 @@ export const Navbar: React.FC<NavbarProps> = ({
   const acknowledgeableUnreadCount=notifications.filter(n=>!n.read&&!n.pinned).length;
 
   const filteredQuickTasks = searchProcesses(tasks,searchQuery);
-
-  const getRoleBadgeColor = (role: string) => {
-    switch (role) {
-      case 'Administrador':
-        return 'bg-purple-100 text-purple-700 border-purple-200';
-      case 'Gestor':
-        return 'bg-blue-100 text-blue-700 border-blue-200';
-      case 'Aprovador':
-        return 'bg-amber-100 text-amber-700 border-amber-200';
-      case 'Responsável':
-        return 'bg-emerald-100 text-emerald-700 border-emerald-200';
-      default:
-        return 'bg-slate-100 text-slate-700 border-slate-200';
-    }
-  };
 
   return <>
     <div ref={notificationContainerRef} className="ft-isolated-notifications">
