@@ -159,6 +159,7 @@ export function getPrimaryNavigationItems():{id:PrimaryNavId;label:string;icon:R
  {id:'calendar',label:'Workspace',icon:PanelsTopLeft},
  {id:'all_tasks',label:'Processos',icon:Layers,countIds:['all_tasks']},
  {id:'conference',label:'Processos em conferência',icon:UserCheck,countIds:['conference']},
+ {id:'correction',label:'Processos em Correção',icon:FilePenLine,countIds:['correction']},
  {id:'approvals',label:'Aprovação',icon:CheckSquare,countIds:['approvals']},
  {id:'payments',label:'Controle de pagamento',icon:CreditCard,countIds:['payments']},
  {id:'archive',label:'Arquivo',icon:Archive,countIds:['archive']},

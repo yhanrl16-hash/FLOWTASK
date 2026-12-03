@@ -4005,3 +4005,5 @@ tr.ft-revenue-responsibility-row > th[scope="row"] {
 .flowtask-app .ft-correction-alert{outline:2px solid #ef4444!important;outline-offset:-2px;animation:ftCorrectionBorderPulse 1.4s ease-in-out infinite!important;}
 @keyframes ftCorrectionBorderPulse{0%,100%{outline-color:#ef4444;box-shadow:0 0 8px #ef444488;}50%{outline-color:#ef444444;box-shadow:0 0 2px #ef444422;}}
 @media(prefers-reduced-motion:reduce){.flowtask-app .ft-correction-alert{animation:none!important;outline-color:#ef4444!important;}}
+
+.flowtask-app .ft-dock-item[data-dock-id="correction"]{--ft-dock-tab-color:#fb923c;}
