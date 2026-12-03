@@ -332,11 +332,14 @@ export const ProcessListView: React.FC<ProcessListViewProps> = ({
   const hubSideRef=useRef<HTMLElement>(null);
   const hubWorkspaceRef=useRef<HTMLDivElement>(null);
   const [hubHeight,setHubHeight]=useState<number>();
+  const [hubActionsOpen,setHubActionsOpen]=useState(false);
+  const hubActionsRef=useRef<HTMLDivElement>(null);
+  useEffect(()=>{if(!hubActionsOpen)return;const outside=(e:PointerEvent)=>{if(e.target instanceof Node&&!hubActionsRef.current?.contains(e.target))setHubActionsOpen(false);};const escape=(e:KeyboardEvent)=>{if(e.key==='Escape')setHubActionsOpen(false);};document.addEventListener('pointerdown',outside);document.addEventListener('keydown',escape);return()=>{document.removeEventListener('pointerdown',outside);document.removeEventListener('keydown',escape);};},[hubActionsOpen]);
   useEffect(()=>{
     if(!processHub)return;
     const side=hubSideRef.current, workspace=hubWorkspaceRef.current;
     if(!side||!workspace)return;
-    const measure=()=>{const available=Math.max(160,window.innerHeight-workspace.getBoundingClientRect().top-84);setHubHeight(Math.min(available,Math.max(160,side.scrollHeight+2)));};
+    const measure=()=>{setHubHeight(Math.max(320,Math.ceil(side.getBoundingClientRect().height)));};
     const observer=new ResizeObserver(measure);observer.observe(side);observer.observe(workspace);
     window.addEventListener('resize',measure);window.addEventListener('scroll',measure,true);measure();
     return()=>{observer.disconnect();window.removeEventListener('resize',measure);window.removeEventListener('scroll',measure,true);};
@@ -616,7 +619,34 @@ export const ProcessListView: React.FC<ProcessListViewProps> = ({
         </div>
 
         <div className="flex flex-wrap items-center gap-2 self-end sm:self-auto">
-          {enableProcessSpreadsheet&&<button type="button" disabled={!processSpreadsheetReady||tasks.length===0} onClick={exportSpreadsheet}
+          {processHub?<div ref={hubActionsRef} className="ft-hub-more"><button type="button" className="ft-hub-more-trigger" aria-label="Mais opções de processos" aria-expanded={hubActionsOpen} onClick={()=>setHubActionsOpen(v=>!v)}>•••</button>{hubActionsOpen&&<div className="ft-hub-more-panel">          {enableProcessSpreadsheet&&<button type="button" disabled={!processSpreadsheetReady||tasks.length===0} onClick={exportSpreadsheet}
+            title={processSpreadsheetReady?"Exportar todos os processos, inclusive arquivados, em CSV compatível com Excel":"Aguarde a confirmação dos processos e etapas pelo servidor"}
+            className="inline-flex items-center gap-2 rounded-lg bg-emerald-700 px-3.5 py-2 text-xs font-bold text-white hover:bg-emerald-600 disabled:opacity-50 disabled:cursor-not-allowed">
+            <FileSpreadsheet className="h-4 w-4"/> Exportar planilha de todos ({tasks.length})
+          </button>}
+          {(enableDuplicateReview||enableProcessSpreadsheet)&&<button type="button" aria-label="Configurações dos processos" title="Configurações dos processos"
+            aria-expanded={settingsOpen} aria-controls="process-list-settings-panel"
+            onClick={()=>{setSettingsOpen(value=>!value);setHubActionsOpen(false);}}
+            className="inline-flex h-9 w-9 items-center justify-center rounded-lg border border-indigo-300 bg-indigo-50 text-indigo-950 hover:bg-indigo-100">
+            <Settings2 className="h-4 w-4"/>
+          </button>}
+
+          {enableArchiveReport&&<section className="flex flex-wrap items-center gap-2" aria-label="Relatório dos processos do Arquivo">
+            {archiveReportSigner&&<label className="text-xs">Nome para assinatura<input maxLength={120} value={archiveSignatureName??archiveReportSigner.name} onChange={e=>setArchiveSignatureName(e.target.value)} className="ml-2 rounded border p-2"/></label>}
+            <button type="button" disabled={filteredTasks.length===0}
+              onClick={()=>generateArchiveReport('filtered')}
+              className="inline-flex items-center gap-2 rounded-lg bg-indigo-700 px-3.5 py-2 text-xs font-bold text-white shadow-sm hover:bg-indigo-600 focus-visible:outline-2 focus-visible:outline-indigo-400 disabled:cursor-not-allowed disabled:opacity-50"
+              title="Gerar PDF com todos os processos visíveis após os filtros">
+              <FileDown className="h-4 w-4"/> Gerar relatório do Arquivo (PDF)
+            </button>
+            <button type="button" disabled={visibleSelection.length===0}
+              onClick={()=>generateArchiveReport('selected')}
+              className="inline-flex items-center gap-2 rounded-lg border border-indigo-400 bg-slate-800 px-3.5 py-2 text-xs font-bold text-white hover:bg-slate-700 focus-visible:outline-2 focus-visible:outline-indigo-400 disabled:cursor-not-allowed disabled:opacity-50"
+              title="Gerar PDF somente com os processos selecionados">
+              <FileDown className="h-4 w-4"/> Relatório dos selecionados ({visibleSelection.length})
+            </button>
+          </section>}
+</div>}</div>:<>          {enableProcessSpreadsheet&&<button type="button" disabled={!processSpreadsheetReady||tasks.length===0} onClick={exportSpreadsheet}
             title={processSpreadsheetReady?"Exportar todos os processos, inclusive arquivados, em CSV compatível com Excel":"Aguarde a confirmação dos processos e etapas pelo servidor"}
             className="inline-flex items-center gap-2 rounded-lg bg-emerald-700 px-3.5 py-2 text-xs font-bold text-white hover:bg-emerald-600 disabled:opacity-50 disabled:cursor-not-allowed">
             <FileSpreadsheet className="h-4 w-4"/> Exportar planilha de todos ({tasks.length})
@@ -643,6 +673,7 @@ export const ProcessListView: React.FC<ProcessListViewProps> = ({
               <FileDown className="h-4 w-4"/> Relatório dos selecionados ({visibleSelection.length})
             </button>
           </section>}
+</>}
           <div role="group" aria-label="Modo de visualização dos processos" className="ft-view-mode-tabs bg-slate-100 p-0.5 rounded-lg flex items-center border border-slate-200">
             <button
               type="button"
@@ -671,7 +702,7 @@ export const ProcessListView: React.FC<ProcessListViewProps> = ({
         </div>
       </div>
 
-      {enableProcessSpreadsheet&&<div className="text-xs text-slate-500" aria-live="polite">CSV compatível com Excel · Todos os processos, inclusive arquivados, sem aplicar filtros · Datas e horas de Brasília (Tocantins). {!processSpreadsheetReady&&"Aguardando confirmação da base compartilhada."}{spreadsheetStatus&&<p role="status" className="mt-1 font-semibold text-slate-700">{spreadsheetStatus}</p>}</div>}
+      {enableProcessSpreadsheet&&(!processHub||settingsOpen||spreadsheetStatus)&&<div className="text-xs text-slate-500" aria-live="polite">CSV compatível com Excel · Todos os processos, inclusive arquivados, sem aplicar filtros · Datas e horas de Brasília (Tocantins). {!processSpreadsheetReady&&"Aguardando confirmação da base compartilhada."}{spreadsheetStatus&&<p role="status" className="mt-1 font-semibold text-slate-700">{spreadsheetStatus}</p>}</div>}
       {(enableDuplicateReview||enableProcessSpreadsheet)&&(settingsOpen||processHub)&&<section hidden={!settingsOpen} className="rounded-xl border border-indigo-300 bg-white p-4 text-slate-950 ft-hub-settings" aria-label="Configurações da aba Todos os Processos">
         {settingsOpen&&<div><h2 className="text-sm font-bold">Configurações dos processos</h2>
           <p className="text-xs text-slate-700">Organização da lista e padronização dos nomes sem alterar o número dos processos.</p></div>}
@@ -843,14 +874,14 @@ export const ProcessListView: React.FC<ProcessListViewProps> = ({
       </section>}
       {enableArchiveReport&&<p className="text-xs text-slate-600">O relatório respeita os filtros desta tela. Marque processos na tabela ou no Kanban para gerar um PDF somente com os selecionados. Os dados exibidos no relatório são obtidos dos registros atuais; o relatório não altera o status dos processos.</p>}
       {enableArchiveReport&&archiveReportStatus&&<p role="status" className="rounded-lg border border-indigo-200 bg-indigo-50 p-3 text-xs font-semibold text-indigo-900">{archiveReportStatus}</p>}
-      <div className="bg-white p-4 rounded-xl border border-slate-200 shadow-xs space-y-3">
-        <label className="flex flex-wrap items-center gap-2 text-xs font-bold text-slate-600">
-          Ordenar por
+      <div className={processHub?"ft-hub-filter-panel bg-white rounded-xl border border-slate-200":"bg-white p-4 rounded-xl border border-slate-200 shadow-xs space-y-3"}>
+        <div className={processHub?"ft-hub-filter-row":"contents"}><label className="flex flex-wrap items-center gap-2 text-xs font-bold text-slate-600">
+          {!processHub&&"Ordenar por"}
           <SearchableSelect aria-label="Ordenar processos" value={processOrder} onChange={e=>setProcessOrder(e.target.value as ProcessOrder)} className="w-full sm:w-60 rounded-lg border border-slate-200 bg-white p-2 text-sm font-normal text-slate-900">
             {(enableOverdueOrder ? [...OVERDUE_ORDER_OPTIONS, ...PROCESS_ORDER_OPTIONS] : PROCESS_ORDER_OPTIONS).map(([value,label])=><option key={value} value={value}>{label}</option>)}
           </SearchableSelect>
         </label>
-        {/* Category Filter Pills */}
+        {processHub?<select aria-label="Categoria" className="ft-hub-category-select rounded-lg border p-2 text-xs" value={filterCategory} onChange={e=>setFilterCategory(e.target.value)}><option value="">Categorias ({tasks.length})</option>{['Distrato Unilateral','Distrato Bilateral','Acordo Jurídico'].map(category=><option key={category} value={category}>{category} ({tasks.filter(t=>t.category===category).length})</option>)}</select>:<>        {/* Category Filter Pills */}
         <div className="flex flex-wrap items-center gap-2 pt-1 border-b border-slate-100 pb-3">
           <span className="text-[11px] font-bold text-slate-500 uppercase tracking-wider mr-1">
             Categoria:
@@ -904,7 +935,8 @@ export const ProcessListView: React.FC<ProcessListViewProps> = ({
           </button>
         </div>
 
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
+</>}
+        <div className={processHub?"contents":"grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3"}>
           <div className="relative">
             <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400" />
             <input
@@ -963,13 +995,13 @@ export const ProcessListView: React.FC<ProcessListViewProps> = ({
           </div>
         </div>
 
-        <div className="flex items-center justify-between pt-1">
+        <div className={processHub?"ft-hub-filter-actions":"flex items-center justify-between pt-1"}>
           <button
             onClick={() => setShowAdvancedFilters(!showAdvancedFilters)}
             className="text-xs font-semibold text-indigo-600 hover:text-indigo-800 flex items-center gap-1 cursor-pointer"
           >
             <Filter className="w-3.5 h-3.5" />
-            {showAdvancedFilters ? 'Ocultar Filtros Adicionais' : 'Mais Filtros (Empreendimento, Quadra, Lote, SPE, Prioridade)'}
+            {processHub?(showAdvancedFilters?'Ocultar':'Mais filtros'):(showAdvancedFilters ? 'Ocultar Filtros Adicionais' : 'Mais Filtros (Empreendimento, Quadra, Lote, SPE, Prioridade)')}
           </button>
 
           {hasActiveFilters && (
@@ -978,12 +1010,12 @@ export const ProcessListView: React.FC<ProcessListViewProps> = ({
               className="text-xs font-semibold text-rose-600 hover:text-rose-800 flex items-center gap-1 cursor-pointer"
             >
               <RotateCcw className="w-3.5 h-3.5" />
-              Limpar Todos os Filtros
+              {processHub?"Limpar":"Limpar Todos os Filtros"}
             </button>
           )}
         </div>
 
-        {showAdvancedFilters && (
+        </div>{showAdvancedFilters && (
           <div className="pt-3 border-t border-slate-200 grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3">
             <div>
               <label className="block text-[11px] font-bold text-slate-600 mb-1">Empreendimento</label>
