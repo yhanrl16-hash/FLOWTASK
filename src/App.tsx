@@ -4,7 +4,6 @@ import {ARCHIVE_NAVIGATION_TABS,getArchiveNavigationBuckets,archiveNavigationBuc
 import {afterApproval,ensurePostApprovalPendings,assertArchiveRequirements,explicitlyInArchive,missingArchiveRequirements,needsStageRecall,isArchiveStage,isPaymentCompletionStage,paymentSchedulingRequirements} from './utils/postApprovalRequirements';
 import {useWallpaperSource} from './hooks/useWallpaperSource';
 import {approvalTimeComments} from './utils/approvalTimeComment';
-import {ProcessAssistant,type AssistantBatchProgress} from './components/ProcessAssistant';
 import {buildApprovalDecision} from './utils/processApprovalDecision';
 import {savedReviewForwardingOffer} from './utils/reviewForwardingStage';
 import {APPROVAL_NAVIGATION_TABS,getApprovalNavigationBuckets,type ApprovalNavigationTab} from './utils/approvalNavigation';
@@ -1443,7 +1442,7 @@ export function App() {
     }
     return results;
   };
-  const handleBulkApprovalForwarding=async(ids:string[],localDateTime:string,onProgress?:AssistantBatchProgress)=>{
+  const handleBulkApprovalForwarding=async(ids:string[],localDateTime:string,onProgress?:(id:string,progress:{state:'running'|'done'|'error';message?:string})=>void)=>{
     if(!sharedReady||sharedError)throw Error('Aguarde a conexão com a base compartilhada.');
     if(!canEditProcess(currentUser))throw Error('Sem permissão para editar processos.');
     const iso=approvalLocalDateTimeToIso(localDateTime.trim());
@@ -1566,9 +1565,8 @@ export function App() {
     return committed.approvalEffectiveRegistration?.approvedAt===approvedAt;
   };
 
-  const handleAssistantBatch=async(action:'approve'|'forward',items:ProcessTask[],dateTime:string,onProgress?:AssistantBatchProgress)=>{
+  const handleBulkApprovalDecision=async(items:ProcessTask[],dateTime:string,onProgress?:(id:string,progress:{state:'running'|'done'|'error';message?:string})=>void)=>{
     if(!sharedReady||sharedError||!sharedStagesReady)throw Error('Aguarde a conexão com a base compartilhada.');
-    if(action==='forward')return handleBulkApprovalForwarding(items.map(item=>item.id),dateTime,onProgress);
     if(!canEditProcess(currentUser)||!authorizeProcessAction(currentUser,'decide_approval'))throw Error('Sem permissão para aprovar processos.');
     const iso=approvalLocalDateTimeToIso(dateTime);
     if(!iso||Date.parse(iso)>Date.now())throw Error('Informe uma data e hora efetivas válidas, sem usar horário futuro.');
@@ -2121,7 +2119,7 @@ export function App() {
               enableApprovalSummary={approvalTab==='pending'}
               onBulkApprovalForwarding={approvalTab==='pending'&&canEditProcess(currentUser)?handleBulkApprovalForwarding:undefined}
               onBulkApprovalDecision={approvalTab==='sent'&&canEditProcess(currentUser)&&authorizeProcessAction(currentUser,'decide_approval')
-                ?(items,dateTime)=>handleAssistantBatch('approve',items,dateTime):undefined}
+                ?handleBulkApprovalDecision:undefined}
               title={APPROVAL_NAVIGATION_TABS.find(tab=>tab.id===approvalTab)!.label}
             />
             </>;
@@ -2467,9 +2465,7 @@ export function App() {
 
         />
       )}
-      <ProcessAssistant key={currentUser.id} userName={currentUser.name} userId={currentUser.id} tasks={tasks} stages={stages} ready={sharedReady&&sharedStagesReady&&!sharedError&&!sharedStagesError}
-        canApprove={canEditProcess(currentUser)&&authorizeProcessAction(currentUser,'decide_approval')}
-        canForward={canEditProcess(currentUser)} onOpenTask={setSelectedTask} onBatch={handleAssistantBatch}/>
+      
     </div>
     </NewFeaturesProvider>
   );
