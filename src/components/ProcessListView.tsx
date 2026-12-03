@@ -40,6 +40,8 @@ import {
 import { ProcessTask, Stage, User, ProcessCategory } from '../types';
 import { isTaskSlaExempt, isStageAfterApproval, calculateProcessSLA, processSlaDeadline, formatDuration, formatShortDateTime, formatShortTimer, isTaskClosed } from '../utils/sla';
 import { validateInspectionPhotoDate, formatBRL } from '../utils/processCalculations';
+import {getAdministrativeRefund} from '../utils/refundDeductions';
+import {administrativeChargeSummary} from '../utils/administrativeCharges';
 import { exportProcessFullPDF } from '../utils/processPdfExport';
 import {exportArchiveReportPdf,type ArchiveReportScope,type ArchiveReportSigner} from '../utils/archiveReport';
 import {exportAllProcessesSpreadsheet, normalizeAdminExportHeaders} from '../utils/processSpreadsheet';
@@ -327,6 +329,18 @@ export const ProcessListView: React.FC<ProcessListViewProps> = ({
   const [hubScope,setHubScope]=useState('all');
   const [hubSideOpen,setHubSideOpen]=useState(true);
   const [hubPeek,setHubPeek]=useState<string|null>(null);
+  const hubSideRef=useRef<HTMLElement>(null);
+  const hubWorkspaceRef=useRef<HTMLDivElement>(null);
+  const [hubHeight,setHubHeight]=useState<number>();
+  useEffect(()=>{
+    if(!processHub)return;
+    const side=hubSideRef.current, workspace=hubWorkspaceRef.current;
+    if(!side||!workspace)return;
+    const measure=()=>{const available=Math.max(160,window.innerHeight-workspace.getBoundingClientRect().top-84);setHubHeight(Math.min(available,Math.max(160,side.scrollHeight+2)));};
+    const observer=new ResizeObserver(measure);observer.observe(side);observer.observe(workspace);
+    window.addEventListener('resize',measure);window.addEventListener('scroll',measure,true);measure();
+    return()=>{observer.disconnect();window.removeEventListener('resize',measure);window.removeEventListener('scroll',measure,true);};
+  },[processHub,hubSideOpen,stages.length]);
   const hubActive=tasks.filter(t=>!isTaskClosed(t,stages));
   const hubMatches=(task:ProcessTask,scope:string)=>{
     if(scope==='all')return true;
@@ -1068,8 +1082,8 @@ export const ProcessListView: React.FC<ProcessListViewProps> = ({
        </div>}
       </div>}
 </>}
-      <div className={processHub?'ft-hub-workspace':'contents'}>
-      {processHub&&<aside className={'ft-hub-side'+(hubSideOpen?'':' ft-hub-side-closed')}><button type="button" onClick={()=>setHubSideOpen(v=>!v)} aria-expanded={hubSideOpen} title="Recolher visualizações">{hubSideOpen?'Visualizações ‹':'›'}</button>{hubSideOpen&&<>{hubViews.map(([id,label])=><button key={id} type="button" aria-pressed={hubScope===id} onClick={()=>setHubScope(id)}><span>{label}</span><small>{tasks.filter(t=>hubMatches(t,id)).length}</small></button>)}<hr/>{stages.map(stage=><button key={stage.id} type="button" aria-pressed={hubScope===stage.id} onClick={()=>setHubScope(stage.id)}><span>{stage.name}</span><small>{tasks.filter(t=>t.currentStageId===stage.id).length}</small></button>)}</>}</aside>}
+      <div ref={hubWorkspaceRef} className={processHub?'ft-hub-workspace':'contents'} style={processHub&&hubHeight?{'--ft-hub-height':hubHeight+'px'} as React.CSSProperties:undefined}>
+      {processHub&&<aside ref={hubSideRef} className={'ft-hub-side'+(hubSideOpen?'':' ft-hub-side-closed')}><button type="button" onClick={()=>setHubSideOpen(v=>!v)} aria-expanded={hubSideOpen} title="Recolher visualizações">{hubSideOpen?'Visualizações ‹':'›'}</button>{hubSideOpen&&<>{hubViews.map(([id,label])=><button key={id} type="button" aria-pressed={hubScope===id} onClick={()=>setHubScope(id)}><span>{label}</span><small>{tasks.filter(t=>hubMatches(t,id)).length}</small></button>)}<hr/>{stages.map(stage=><button key={stage.id} type="button" aria-pressed={hubScope===stage.id} onClick={()=>setHubScope(stage.id)}><span>{stage.name}</span><small>{tasks.filter(t=>t.currentStageId===stage.id).length}</small></button>)}</>}</aside>}
       <div className={processHub?'ft-hub-results':'contents'}>
       {processHub&&(viewMode==='matrix'||viewMode==='timeline') ? (
         <div className={viewMode==='matrix'?'ft-hub-matrix':'ft-hub-timeline'}>
@@ -1149,6 +1163,8 @@ export const ProcessListView: React.FC<ProcessListViewProps> = ({
                     return (
                       <tr
                         key={task.id}
+                        onClick={()=>{if(processHub)setHubPeek(task.id);}}
+                        aria-selected={processHub?hubPeek===task.id:undefined}
                         className={`hover:bg-slate-50/90 transition group ${
                           sla.isOverdue && !isCompleted ? 'bg-rose-50/20' : ''
                         }`}
@@ -1156,8 +1172,7 @@ export const ProcessListView: React.FC<ProcessListViewProps> = ({
                         {canSelect&&<td className="p-3"><input aria-label={`Selecionar processo ${task.processNumber}`} type="checkbox" checked={selectedIds.includes(task.id)} onChange={()=>toggleSelected(task.id)}/></td>}<td className="py-3 px-3.5 whitespace-nowrap">
                           <div className="flex items-center gap-1.5">
                             <button
-                              onClick={() => processHub?setHubPeek(task.id):onOpenTask(task)}
-                              onDoubleClick={()=>onOpenTask(task)}
+                              onClick={() => {if(processHub)setHubPeek(task.id);onOpenTask(task);}}
                               className="font-mono font-black text-indigo-600 hover:text-indigo-900 hover:underline cursor-pointer block"
                             >
                               {task.processNumber}
@@ -1190,9 +1205,7 @@ export const ProcessListView: React.FC<ProcessListViewProps> = ({
                         </td>
 
                         <td className="py-3 px-3.5 max-w-[200px]">
-                          <div className="font-bold text-slate-900 whitespace-normal break-words" title={taskNameWithSale(task)}>
-                            {taskNameWithSale(task)}
-                          </div>
+                          {processHub?<button type="button" className="font-bold text-left text-slate-900 whitespace-normal break-words" title="Selecionar para resumo financeiro" onClick={()=>setHubPeek(task.id)}>{taskNameWithSale(task)}</button>:<div className="font-bold text-slate-900 whitespace-normal break-words" title={taskNameWithSale(task)}>{taskNameWithSale(task)}</div>}
                           {/* Verificação e Alerta de Vistoria */}
                           {task.adminCancellationData && inspectionDeadlineApplies(task,stages) && (() => {
                             const v = validateInspectionPhotoDate(
@@ -1479,7 +1492,7 @@ export const ProcessListView: React.FC<ProcessListViewProps> = ({
       )}
 
       </div>
-      {processHub&&hubPeek&&(()=>{const task=tasks.find(t=>t.id===hubPeek);return task?<aside className="ft-hub-peek"><button type="button" onClick={()=>setHubPeek(null)}>Fechar ×</button><strong>{task.taskName}</strong><p>{task.processNumber} · {task.category}</p><p>{stages.find(s=>s.id===task.currentStageId)?.name}</p><p>{task.currentAssignee} · {task.department}</p>{getPriorityBadge(task)}<button type="button" onClick={()=>onOpenTask(task)}>Abrir processo completo</button></aside>:null;})()}
+      {processHub&&(()=>{const task=filteredTasks.find(t=>t.id===hubPeek);const money=(value:number|undefined)=>typeof value==='number'&&Number.isFinite(value)?formatBRL(value):'Não informado';const d=task?.distratoData;const a=task?.adminCancellationData;const agreement=task?.agreementData;let refund:number|undefined;let iptu:number|undefined;let costs:number|undefined;let warning='';if(task){try{if(a){const fiscal=administrativeChargeSummary(a);iptu=fiscal.unverifiedLegacyIptu?undefined:fiscal.iptuAmount;costs=fiscal.costsAmount;if(fiscal.unverifiedLegacyIptu)warning='IPTU legado ainda não conferido.';}else{iptu=agreement?.iptuWithheldAmount??d?.outstandingIptuAmount;costs=d?.outstandingSaleCostsAmount;}if(a||agreement||d)refund=getAdministrativeRefund(task).finalAmount;}catch{warning='Dados financeiros precisam de conferência.';}}return <aside className="ft-hub-peek" aria-label="Resumo do processo">{task?<><div className="ft-hub-peek-heading"><strong>Resumo do processo</strong><button type="button" onClick={()=>setHubPeek(null)} aria-label="Fechar resumo">×</button></div><strong>{task.taskName}</strong><p>{task.processNumber} · {task.category}</p><p>{stages.find(s=>s.id===task.currentStageId)?.name}</p><p>{task.currentAssignee} · {task.department}</p>{getPriorityBadge(task)}<dl className="ft-hub-financial-summary"><dt>Valor total pago</dt><dd>{money(d?.totalPaidAmount)}</dd><dt>Valor do distrato / acordo</dt><dd>{money(agreement?.agreementAmount??d?.totalToReceive)}</dd><dt>Retenção calculada</dt><dd>{money(d?.calculatedRetentionAmount)}</dd><dt>IPTU</dt><dd>{money(iptu)}</dd><dt>Custas (cartório e demais)</dt><dd>{money(costs)}</dd><dt className="ft-hub-refund-label">Valor a receber / provisionado</dt><dd className="ft-hub-refund-value">{money(refund)}</dd></dl>{warning&&<p role="status">{warning}</p>}<p className="text-xs opacity-75">Valores do processo; consulte a situação dos pagamentos na ficha completa.</p><button type="button" onClick={()=>onOpenTask(task)}>Abrir processo completo</button></>:<p>Selecione uma linha para consultar o resumo financeiro. Clique no ID para abrir o processo.</p>}</aside>;})()}
       </div>
       {taskToDelete && (
         <div className="fixed inset-0 z-50 bg-slate-900/80 backdrop-blur-xs flex items-center justify-center p-3">
