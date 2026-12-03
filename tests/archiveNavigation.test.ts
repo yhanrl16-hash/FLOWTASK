@@ -7,7 +7,7 @@ const row=(id:string,stage:string,patch:Partial<ProcessTask>={}):ProcessTask=>({
 const ready=row('ready','final');
 const stageOnly=row('stage-only','archive');
 const blocked=row('blocked','final',{pendings:[]});
-const sent=row('sent','final',{remittances:[{id:'r',destination:'Arquivo Geral',sentAt:'2026-12-02T12:00:00Z'} as NonNullable<ProcessTask['remittances']>[number]]});
+const sent=row('sent','final',{remittances:[{id:'r',destination:'Arquivo Geral',sentAt:'2026-12-02T12:00:00Z',effectiveSentAt:'2026-12-02T11:00:00.000Z'} as NonNullable<ProcessTask['remittances']>[number]]});
 const legacy=row('legacy','final',{isArchived:true,pendings:[]});
 const returned={...sent,id:'returned',currentStageStartedAt:'2026-12-03T12:00:00Z',pendings:[]};
 const cancelled={...sent,id:'cancelled',currentStageId:'cancel'};
@@ -25,9 +25,12 @@ const transitioned=row('confirmed-transition','archive',{history:[{id:'h',timest
 const blockedInArchive=row('blocked-in-archive','archive',{pendings:[]});
 const oldTransition={...transitioned,id:'old-transition',currentStageStartedAt:'2026-12-02T12:00:00Z'};
 const returnedToReview={...transitioned,id:'returned-to-review',currentStageId:'review'};
-assert.equal(archiveNavigationBucket(transitioned,stages),'sent');
+assert.equal(archiveNavigationBucket(transitioned,stages),'pending');
 assert.equal(archiveNavigationBucket(blockedInArchive,stages),'pending');
 assert.equal(archiveNavigationBucket(oldTransition,stages),'pending');
 assert.equal(archiveNavigationBucket(returnedToReview,stages),null);
 assert.equal(archiveNavigationCount([ready,stageOnly,transitioned,transitioned,blockedInArchive],stages),4);
 assert.equal(archiveNavigationBucket({...transitioned,pendings:[]},stages),'pending');
+
+assert.equal(archiveNavigationBucket({...sent,remittances:sent.remittances!.map(r=>({...r,effectiveSentAt:undefined,effectiveSentDate:'2026-12-02'}))},stages),'pending');
+assert.equal(archiveNavigationBucket({...sent,remittances:sent.remittances!.map(r=>({...r,effectiveSentAt:'2026-12-02T13:00:00.000Z'}))},stages),'pending');

@@ -1,11 +1,8 @@
-import {archiveNavigationCount} from '../utils/archiveNavigation';
-import {approvalNavigationCount} from '../utils/approvalNavigation';
-import {isOperationallyActive,dashboardSlaBucket,matchesDashboardSla,matchesDashboardStage,hasRepeatedStage,isStalled,completionDuration,openingBuckets,inspectionState} from '../utils/dashboardMetrics';
-import {dashboardFinancialTotals} from '../utils/dashboardFinancialMetrics';
+import {dashboardSnapshot} from '../utils/dashboardSnapshot';
+import {dashboardSlaBucket,hasRepeatedStage,isStalled,openingBuckets} from '../utils/dashboardMetrics';
 import {resolveProcessPriority,isOpenPriorityProcess} from '../utils/processPriority';
 import {summarizeReviewWork,formatConferenceWorkTime} from '../utils/conferenceWorkClock';
 import {taskNameWithSale} from '../utils/processIdentity';
-import {pendingsWithSavedReview} from '../utils/reviewPendings';
 import React, {useState} from 'react';
 import {DashboardWindowLayout} from './DashboardWindowLayout';
 import {DashboardCardColorEditor} from './DashboardCardColorEditor';
@@ -32,8 +29,7 @@ import {
   Palette,
 } from 'lucide-react';
 import { ProcessTask, Stage, User } from '../types';
-import { calculateProcessSLA, formatDuration, isTaskCompletedOrFinal, isTaskCanceled } from '../utils/sla';
-import {getProcessesInNavigationGroup} from '../utils/processNavigationCounts';
+import { calculateProcessSLA, formatDuration } from '../utils/sla';
 import { Plus, FileSpreadsheet, RotateCcw } from 'lucide-react';
 import {
   formatBRL,
@@ -52,6 +48,7 @@ interface DashboardViewProps {
   currentUserId?:string;
   isDashboardAdmin?:boolean;
   showMoveControls?:boolean;
+  section?:'all'|'flow'|'deadlines'|'productivity'|'analytics';
 }
 
 export const DashboardView: React.FC<DashboardViewProps> = ({
@@ -67,6 +64,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
   currentUserId='',
   isDashboardAdmin=false,
   showMoveControls=true,
+  section='all',
 }) => {
   const dashboardRootRef=React.useRef<HTMLDivElement>(null);
   const [reviewClockVersion,setReviewClockVersion]=useState(0);
@@ -137,84 +135,11 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
   const selectedHeatmapDay=heatmapDays.find(day=>day.key===heatmapSelectedDate);
   const stalledTasks=React.useMemo(()=>tasks.filter(t=>isStalled(t,stages,now,stalledHours)),[tasks,stages,now.getTime(),stalledHours]);
   const reworkedTasks=React.useMemo(()=>tasks.filter(hasRepeatedStage),[tasks]);
-  const activeCount=tasks.filter(t=>isOperationallyActive(t,stages)).length;
-  const slaCount=tasks.filter(t=>!['sem_sla','pausado'].includes(dashboardSlaBucket(t,stages,now))).length;
-  const pausedCount=tasks.filter(t=>dashboardSlaBucket(t,stages,now)==='pausado').length;
   const [selectedChartBar,setSelectedChartBar]=useState<number|null>(null);
   const [chartMode,setChartMode]=useState<'bars'|'line'>('bars');
-  const totalTasks = tasks.length;
-  const emConferenciaCount = tasks.filter(t=>matchesDashboardStage(t,stages,'__conferencia',now)).length;
-  // Os KPIs de grupos contam os mesmos processos das abas laterais e listas,
-  // inclusive etapas personalizadas ou associadas a mais de uma aba.
-  const emAprovacaoCount = approvalNavigationCount(tasks,stages,now);
-  const aguardandoPagamentoCount = getProcessesInNavigationGroup(tasks,stages,'payments').length;
-  const pagamentoEmAndamentoCount = tasks.filter(t=>matchesDashboardStage(t,stages,'__pagamento_andamento',now)).length;
-  const finalizadosCount = getProcessesInNavigationGroup(tasks,stages,'completed').length;
-  // Participar da aba Finalizados não equivale necessariamente a estar concluído.
-  const emEtapaFinalCount=tasks.filter(t=>isTaskCompletedOrFinal(t.currentStageId,stages)).length;
-  const canceladosCount = tasks.filter((t) => isTaskCanceled(t.currentStageId, stages)).length;
-
-  let dentroDoPrazo = 0;
-  let proximoVencimento = 0;
-  let vencendo = 0;
-  let vencidos = 0;
-  let vencidos24h = 0;
-  let vencidos48h = 0;
-
-  tasks.forEach(t=>{
-    const bucket=dashboardSlaBucket(t,stages,now);
-    if(bucket==='prazo_vencido'){
-      vencidos++;
-      if(matchesDashboardSla(t,stages,now,'vencidos_24h'))vencidos24h++;
-      if(matchesDashboardSla(t,stages,now,'vencidos_48h'))vencidos48h++;
-    }else if(bucket==='vencendo')vencendo++;
-    else if(bucket==='proximo_do_vencimento')proximoVencimento++;
-    else if(bucket==='dentro_do_prazo')dentroDoPrazo++;
-  });
+  const snapshot=React.useMemo(()=>dashboardSnapshot(tasks,stages,users,now),[tasks,stages,users,now]);
+  const {activeCount,slaCount,pausedCount,totalTasks,emConferenciaCount,emAprovacaoCount,aguardandoPagamentoCount,pagamentoEmAndamentoCount,finalizadosCount,emEtapaFinalCount,canceladosCount,dentroDoPrazo,proximoVencimento,vencendo,vencidos,vencidos24h,vencidos48h,responsibleStats,stageStats,unilateralCount,bilateralCount,acordoCount,expiredInspections,pendingInspections,finance}=snapshot;
   const priorityTasks=tasks.filter(t=>isOpenPriorityProcess(t,stages)).map(task=>({task,priority:resolveProcessPriority(task,stages,now)})).filter(row=>['alta','urgente'].includes(row.priority.level)).sort((a,b)=>(a.priority.level==='urgente'?0:1)-(b.priority.level==='urgente'?0:1)||(a.priority.daysRemaining??Infinity)-(b.priority.daysRemaining??Infinity));
-  const responsibleStats = users.map((user) => {
-    const userTasks = tasks.filter(
-      (t) => (t.currentAssignee||'').trim().toLowerCase() === user.name.trim().toLowerCase()
-    );
-
-    let pendentesCount = 0;
-    let emAndamentoCount = 0;
-    let vencidasCount = 0;
-    let finalizadasCount = 0;
-    let totalCompletedDurationMs = 0;
-    let completedItemsCount = 0;
-
-    userTasks.forEach((t) => {
-      const isCompleted = isTaskCompletedOrFinal(t.currentStageId, stages);
-      const slaActive = dashboardSlaBucket(t,stages,now)==='prazo_vencido';
-      const sla = calculateProcessSLA(t, stages, now);
-
-      if (isCompleted) {
-        finalizadasCount++;
-        const dur=completionDuration(t);
-        if(dur!==null){totalCompletedDurationMs+=dur;completedItemsCount++;}
-      } else if (isOperationallyActive(t,stages)) {
-        // Após a aprovação o processo continua em andamento, porém sem SLA.
-        emAndamentoCount++;
-        pendentesCount += pendingsWithSavedReview(t,stages).filter((p) => p.status === 'pendente' || p.status === 'em_andamento').length;
-        if (slaActive && sla.isOverdue) vencidasCount++;
-      }
-    });
-
-    const avgDuration =
-      completedItemsCount > 0 ? formatDuration(totalCompletedDurationMs / completedItemsCount) : 'Não aferido';
-
-    return {
-      user,
-      total: userTasks.length,
-      pendentes: pendentesCount,
-      emAndamento: emAndamentoCount,
-      vencidas: vencidasCount,
-      finalizadas: finalizadasCount,
-      avgDuration,
-    };
-  });
-
   const urgentTasks = tasks
     .filter((t) => {
       return ['prazo_vencido','vencendo'].includes(dashboardSlaBucket(t,stages,now));
@@ -225,25 +150,11 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
       return slaA.remainingMs - slaB.remainingMs;
     });
 
-  const stageStats = stages.map((s) => ({
-    stage: s,
-    count: tasks.filter((t) => t.currentStageId === s.id).length,
-  }));
-
-  // Categorias Obrigatórias (Distrato Unilateral, Distrato Bilateral, Acordo Jurídico)
-  const unilateralCount = tasks.filter((t) => t.category === 'Distrato Unilateral').length;
-  const bilateralCount = tasks.filter((t) => t.category === 'Distrato Bilateral').length;
-  const acordoCount = tasks.filter((t) => t.category === 'Acordo Jurídico').length;
-
-  // Vistorias com mais de 30 dias (Vencidas)
-  const expiredInspections=tasks.filter(t=>inspectionState(t,stages,now)==='vencida');
-  const pendingInspections=tasks.filter(t=>['ausente','invalida'].includes(inspectionState(t,stages,now)));
-  const finance=React.useMemo(()=>dashboardFinancialTotals(tasks),[tasks]);
   const showMoney=(m:{cents:number;samples:number})=>m.samples?formatBRL(m.cents/100):'Sem registros';
   return (
     <div ref={dashboardRootRef} className="ft-glass-dashboard ft-theme-dashboard flex flex-col gap-6 pb-12">
       <DashboardWindowLayout rootRef={dashboardRootRef} isAdmin={isDashboardAdmin} userId={currentUserId} showControls={showMoveControls}/>
-      <section data-dashboard-window="panel-chart" className="ft-glass-welcome-chart" aria-label="Evolução de novos processos">
+      {(section==='all')&&<>      <section data-dashboard-window="panel-chart" className="ft-glass-welcome-chart" aria-label="Evolução de novos processos">
                 <section {...cardColorProps('panel-chart')} className="ft-glass-card ft-glass-productivity ft-dashboard-color-card" aria-label="Gráfico de processos cadastrados">
                   <div className="ft-glass-title"><div><h2>Novos processos</h2><p>Últimos 7/30 dias ou 12 meses de calendário</p></div><div className="flex items-center gap-2"><div className="ft-glass-period" role="group" aria-label="Tipo de gráfico"><button type="button" aria-pressed={chartMode==='bars'} onClick={()=>setChartMode('bars')}>Barras</button><button type="button" aria-pressed={chartMode==='line'} onClick={()=>setChartMode('line')}>Linhas</button></div><TrendingUp size={19}/></div></div>
                   {chartMode==='bars'?<div className="ft-glass-bars overflow-x-auto" role="group" aria-label="Barras do gráfico de processos">
@@ -258,8 +169,8 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
                   <p className="ft-glass-foot">{chart.length?chart[selectedChartBar??chart.length-1].label+': '+chart[selectedChartBar??chart.length-1].value+' processos':'Sem dados disponíveis'} · Selecione uma barra para consultar</p>
                 </section>
         
-      </section>
-      <section data-dashboard-window="review-work-average" className="ft-theme-panel rounded-2xl border border-slate-300 p-4 shadow-sm" aria-label="Tempo médio de revisão">
+      </section></>}
+      {(section==='all'||section==='productivity')&&<>      <section data-dashboard-window="review-work-average" className="ft-theme-panel rounded-2xl border border-slate-300 p-4 shadow-sm" aria-label="Tempo médio de revisão">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div><h2 className="font-bold flex items-center gap-2"><Clock size={18}/> Tempo médio de revisão</h2><p className="text-xs">Tempo ativo registrado na guia Revisão · usuário atual, neste navegador.</p></div>
           <button type="button" aria-expanded={showReviewDetails} onClick={()=>setShowReviewDetails(v=>!v)} className="rounded border px-3 py-1 text-xs font-semibold">{showReviewDetails?'Ocultar detalhes':'Ver processos'}</button>
@@ -273,8 +184,8 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
         {!reviewWork.visits&&<p className="mt-2 text-xs">Nenhum tempo de revisão registrado neste navegador.</p>}
         {showReviewDetails&&reviewWork.visits>0&&<div className="mt-3 overflow-auto max-h-80"><table className="w-full text-xs"><thead><tr><th className="p-2 text-left">Processo</th><th>Revisões registradas</th><th>Tempo acumulado</th><th>Média por revisão</th></tr></thead><tbody>{reviewWork.rows.map(row=>{const task=tasks.find(t=>t.id===row.processId);return <tr key={row.processId} className="border-t"><td className="p-2">{task&&<button type="button" className="text-left underline" onClick={()=>onOpenTask(task)}>{task.processNumber} — {task.clientName||task.taskName}</button>}</td><td className="text-center">{row.visits}</td><td className="text-center tabular-nums">{formatConferenceWorkTime(row.reviewingMs)}</td><td className="text-center tabular-nums">{formatConferenceWorkTime(row.reviewingMs/row.visits)}</td></tr>;})}</tbody></table></div>}
         <p className="mt-2 text-xs opacity-70">Inclui revisões em andamento com tempo medido e passagens anteriores; não contabiliza edição ADM nem SLA.</p>
-      </section>
-      <section data-dashboard-window="section-operational" aria-label="Indicadores operacionais" className="grid grid-cols-1 lg:grid-cols-3 gap-4">
+      </section></>}
+      {(section==='all'||section==='analytics')&&<>      <section data-dashboard-window="section-operational" aria-label="Indicadores operacionais" className="grid grid-cols-1 lg:grid-cols-3 gap-4">
         {(['heatmap','stalled','rework'] as const).map((key)=>(
           <article key={key} data-dashboard-window={'operational-'+key} className="ft-theme-panel rounded-2xl border border-slate-300 p-4 shadow-sm min-w-0">
             <div className="flex items-center justify-between gap-2 mb-3">
@@ -314,8 +225,8 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
             </div>}
           </article>
         ))}
-      </section>
-      <div style={{order:-190}} className="ft-glass-head ft-glass-head-actions" aria-label="Ferramentas do Dashboard">
+      </section></>}
+      {(section==='all')&&<>      <div style={{order:-190}} className="ft-glass-head ft-glass-head-actions" aria-label="Ferramentas do Dashboard">
 <div className="ft-glass-actions">
           <div className="ft-glass-period" role="group" aria-label="Período dos gráficos">{(['week','month','year'] as const).map(p=><button key={p} type="button" aria-pressed={period===p} onClick={()=>{setPeriod(p);setSelectedChartBar(null);}}>{p==='week'?'Semana':p==='month'?'Mês':'Ano'}</button>)}</div>
           <button type="button" aria-expanded={showCardColorEditor}
@@ -331,8 +242,8 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
         <DashboardCardColorEditor colors={cardColors} onChange={changeCardColors}
           onClose={()=>setShowCardColorEditor(false)}/>
       </div>}
-      {colorSaveError&&<p style={{order:-170}} role="alert" className="rounded-lg border border-rose-400 bg-rose-950 p-3 text-sm text-white">{colorSaveError}</p>}
-      <div data-dashboard-window="section-sla">
+      {colorSaveError&&<p style={{order:-170}} role="alert" className="rounded-lg border border-rose-400 bg-rose-950 p-3 text-sm text-white">{colorSaveError}</p>}</>}
+      {(section==='all'||section==='deadlines')&&<>      <div data-dashboard-window="section-sla">
         <div className="flex items-center justify-between mb-3">
           <h2 className="text-sm font-bold text-slate-800 uppercase tracking-wider flex items-center gap-2">
             <Clock className="w-4 h-4 text-indigo-600" />
@@ -422,23 +333,23 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
             <div className="text-[11px] text-red-200 font-medium mt-1">Escalar gerência</div>
           </div>
         </div>
-      </div>
+      </div></>}
 
-      <div data-dashboard-window="section-kpis" className="ft-glass-kpis">
+      {(section==='all')&&<>      <div data-dashboard-window="section-kpis" className="ft-glass-kpis">
         {([
           {id:'kpi-total' as const,label:'Processos cadastrados',value:totalTasks,color:'#f2c46d',icon:Layers},
           {id:'kpi-active' as const,label:'Em andamento',value:activeCount,color:'#50d6af',icon:Clock},
           {id:'kpi-completed' as const,label:'Em etapa final',value:emEtapaFinalCount,color:'#579bff',icon:CheckCircle2},
           {id:'kpi-overdue' as const,label:'Ativos sem SLA em curso',value:Math.max(0,activeCount-slaCount),color:'#a78bfa',icon:AlertOctagon}
         ]).map(card=><div className="ft-glass-kpi ft-dashboard-color-card" {...cardColorProps(card.id)} key={card.label}><div className="ft-glass-kpi-label"><card.icon size={20} color={card.color}/><span>{card.label}</span></div><strong>{card.value.toLocaleString('pt-BR')}</strong><span className="ft-glass-kpi-foot">Dados atuais dos processos</span></div>)}
-      </div>
-      <div data-dashboard-window="panel-today" className="ft-glass-primary-grid">
+      </div></>}
+      {(section==='all'||section==='deadlines')&&<>      <div data-dashboard-window="panel-today" className="ft-glass-primary-grid">
         <section {...cardColorProps('panel-today')} className="ft-glass-card ft-glass-today ft-dashboard-color-card">
           <div className="ft-glass-title"><div><h2>Prioridades operacionais</h2><p>Vistoria, primeira parcela e ajuste manual</p></div><Clock size={19}/></div>
           {priorityTasks.length===0?<p className="ft-glass-empty">Nenhum processo com prioridade alta ou urgente.</p>:priorityTasks.slice(0,4).map(({task,priority})=><button key={task.id} type="button" onClick={()=>onOpenTask(task)} className="ft-glass-activity"><span className="ft-glass-activity-indicator"/><span><strong>{task.taskName?taskNameWithSale(task):task.processNumber}</strong><small>{task.processNumber} · {priority.level.toUpperCase()} · {priority.reason}</small></span><ArrowRight size={15}/></button>)}
         </section>
-      </div>
-      <div data-dashboard-window="section-health" className="ft-glass-secondary-grid">
+      </div></>}
+      {(section==='all')&&<>      <div data-dashboard-window="section-health" className="ft-glass-secondary-grid">
         <section {...cardColorProps('panel-gauge')} className="ft-glass-card ft-glass-gauge ft-dashboard-color-card" aria-label="Indicador semicircular de SLA">
           <h2>Saúde dos prazos</h2>
           <svg viewBox="0 0 240 145" role="img" aria-label={slaCount?Math.round(100*(slaCount-vencidos)/slaCount)+'% dos processos com SLA em curso no prazo':'Sem SLA em curso'}>
@@ -449,8 +360,8 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
           </svg><p>{vencidos} processo(s) com SLA vencido</p>
         </section>
         <section {...cardColorProps('panel-stages')} className="ft-glass-card ft-glass-stages ft-dashboard-color-card"><h2>5 etapas com maior volume</h2><div className="ft-glass-stage-list">{stageStats.filter(s=>s.count>0).length===0?<p className="ft-glass-empty">Nenhum processo cadastrado.</p>:stageStats.filter(s=>s.count>0).sort((a,b)=>b.count-a.count).slice(0,5).map(({stage,count})=><button key={stage.id} type="button" onClick={()=>onNavigateToFilter('stage',stage.id)}><span>{stage.name}</span><span>{count}</span><span className="ft-glass-stage-bar"><i style={{width:(100*count/Math.max(1,totalTasks))+'%',backgroundColor:stage.color||'#579bff'}}/></span></button>)}</div></section>
-      </div>
-      {totalTasks === 0 && (
+      </div></>}
+      {(section==='all')&&<>      {totalTasks === 0 && (
         <div style={{order:-160}} className="bg-gradient-to-r from-emerald-50 via-teal-50 to-indigo-50 border-2 border-emerald-300/80 rounded-2xl p-6 sm:p-8 shadow-sm">
           <div className="max-w-3xl">
             <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-bold bg-emerald-100 text-emerald-800 border border-emerald-200 mb-3">
@@ -501,8 +412,8 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
           </div>
         </div>
       )}
-
-      {/* ALERTA DE VISTORIAS VENCIDAS (>= 30 DIAS) */}
+</>}
+      {(section==='all'||section==='deadlines')&&<>      {/* ALERTA DE VISTORIAS VENCIDAS (>= 30 DIAS) */}
       {expiredInspections.length > 0 && (
         <div data-dashboard-window="inspection-alert" className="bg-gradient-to-r from-red-600 via-rose-700 to-red-800 text-white rounded-2xl p-4 sm:p-5 shadow-lg border border-red-500 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
           <div className="flex items-center gap-3">
@@ -535,8 +446,8 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
         </div>
       )}
 
-      {pendingInspections.length>0&&<button type="button" className="text-left rounded border p-3" onClick={()=>onNavigateToFilter('stage','__vistoria_pendente')}>{pendingInspections.length} processos com data de vistoria ausente ou inválida — conferir</button>}
-      <div data-dashboard-window="section-categories-status" className="flex flex-col gap-6" aria-label="Grupos reorganizáveis do Dashboard">
+      {pendingInspections.length>0&&<button type="button" className="text-left rounded border p-3" onClick={()=>onNavigateToFilter('stage','__vistoria_pendente')}>{pendingInspections.length} processos com data de vistoria ausente ou inválida — conferir</button>}</>}
+      {(section==='all'||section==='flow')&&<>      <div data-dashboard-window="section-categories-status" className="flex flex-col gap-6" aria-label="Grupos reorganizáveis do Dashboard">
       {/* PAINEL DE CATEGORIAS E VALORES FINANCEIROS */}
       <div data-dashboard-window="section-categories" data-dashboard-group="categories" className="ft-theme-panel bg-white border border-slate-200 rounded-2xl p-5 shadow-xs space-y-4">
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
@@ -653,7 +564,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
           className="ft-dashboard-color-card ft-theme-panel bg-white border border-slate-200 rounded-xl p-3.5 shadow-xs cursor-pointer hover:border-indigo-400 transition"
         >
           <div className="text-xs text-slate-500 font-medium">Etapa não localizada</div>
-          <div className="text-xl font-bold text-slate-800 mt-1">{tasks.filter(t=>matchesDashboardStage(t,stages,'__sem_etapa',now)).length}</div>
+          <div className="text-xl font-bold text-slate-800 mt-1">{snapshot.missingStage}</div>
           <div className="text-[10px] text-slate-400 mt-0.5">Requer conferência</div>
         </div>
 
@@ -708,7 +619,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
           className="ft-dashboard-color-card ft-theme-panel bg-white border border-emerald-200 rounded-xl p-3.5 shadow-xs cursor-pointer hover:border-emerald-400 transition"
         >
           <div className="text-xs text-emerald-700 font-medium">Arquivo</div>
-          <div className="text-xl font-bold text-emerald-800 mt-1">{archiveNavigationCount(tasks,stages)}</div>
+          <div className="text-xl font-bold text-emerald-800 mt-1">{snapshot.archiveCount}</div>
           <div className="text-[10px] text-emerald-600/70 mt-0.5">Pendentes de envio e enviados</div>
         </div>
 
@@ -722,9 +633,9 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
           <div className="text-[10px] text-slate-500 mt-0.5">Encerrados</div>
         </div>
       </div></section>
-      </div>
+      </div></>}
 
-      <div data-dashboard-window="section-risk-volume" className="grid grid-cols-1 lg:grid-cols-3 gap-6">
+      {(section==='all'||section==='flow')&&<>      <div data-dashboard-window="section-risk-volume" className="grid grid-cols-1 lg:grid-cols-3 gap-6">
         <div data-dashboard-window="attention" className="ft-theme-panel lg:col-span-2 bg-white border border-slate-200 rounded-2xl shadow-xs p-5">
           <div className="flex items-center justify-between mb-4">
             <div>
@@ -847,9 +758,9 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
             </div>
           </div>
         </div>
-      </div>
+      </div></>}
 
-      <div data-dashboard-window="productivity" className="ft-theme-panel bg-white border border-slate-200 rounded-2xl shadow-xs p-5 overflow-hidden">
+      {(section==='all'||section==='productivity')&&<>      <div data-dashboard-window="productivity" className="ft-theme-panel bg-white border border-slate-200 rounded-2xl shadow-xs p-5 overflow-hidden">
         <div className="flex items-center justify-between mb-4">
           <div>
             <h3 className="text-base font-bold text-slate-800 flex items-center gap-2">
@@ -931,7 +842,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
             </tbody>
           </table>
         </div>
-      </div>
+      </div></>}
     </div>
   );
 };

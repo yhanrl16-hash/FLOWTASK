@@ -1,350 +1,69 @@
+import React,{useEffect,useRef,useState} from 'react';
+import {X,Workflow,Plus} from 'lucide-react';
+import type {Stage,ProcessTask} from '../types';
+import type {AccountProfile} from '../services/accessPolicy';
 import {WindowGlobe} from './holograms/WindowGlobe';
-import {STAGE_COMMENT_TOKENS,APPROVAL_STAGE_COMMENT_TEMPLATE,stageTransitionCommentText} from '../utils/stageTransitionComment';
-import React, { useState } from 'react';
-import {
-  X,
-  Plus,
-  Trash2,
-  Edit2,
-  ArrowUp,
-  ArrowDown,
-  Check,
-  Sliders,
-  AlertTriangle,
-} from 'lucide-react';
-import { Stage, User as UserType } from '../types';
-
-interface StageManagerModalProps {
-  stages: Stage[];
-  usedStageIds?: string[];
-  currentUser: UserType;
-  onClose: () => void;
-  onUpdateStages: (newStages: Stage[]) => void;
-}
-
-export const StageManagerModal: React.FC<StageManagerModalProps> = ({
-  stages,
-  usedStageIds = [],
-  currentUser,
-  onClose,
-  onUpdateStages,
-}) => {
-  const [localStages, setLocalStages] = useState<Stage[]>([...stages]);
-  const [newStageName, setNewStageName] = useState('');
-  const [newCategoryName, setNewCategoryName] = useState('');
-  const [editingStageId, setEditingStageId] = useState<string | null>(null);
-  const [editingStageName, setEditingStageName] = useState('');
-  const [commentTemplateStageId,setCommentTemplateStageId]=useState<string|null>(null);
-  const [commentTemplateDraft,setCommentTemplateDraft]=useState('');
-  const [errorMessage, setErrorMessage] = useState<string | null>(null);
-
-  const isAdmin = currentUser.role === 'Administrador';
-  const setGroup = (id: string, sidebarGroup: string) => {
-    const updated = localStages.map(stage => stage.id === id ? {...stage, sidebarGroup, sidebarGroups: Array.from(new Set([sidebarGroup,...(stage.sidebarGroups||[]).filter(group=>group!==stage.sidebarGroup)]))} : stage);
-    setLocalStages(updated);
-    onUpdateStages(updated);
-  };
-
-  const setApprovalStage = (id:string,checked:boolean) => {
-    if(!isAdmin)return;
-    const updated=localStages.map(stage=>stage.id===id?{...stage,isApprovalStage:checked}:stage);
-    setLocalStages(updated);
-    onUpdateStages(updated);
-    setErrorMessage(null);
-  };
-  const setCountsSla=(id:string,enabled:boolean)=>{
-    if(!isAdmin)return;
-    const updated=localStages.map(stage=>stage.id===id?{...stage,countsSla:enabled}:stage);
-    setLocalStages(updated);
-    onUpdateStages(updated);
-    setErrorMessage(null);
-  };
-  const handleSaveCommentTemplate=()=>{
-    if(!isAdmin||!commentTemplateStageId)return;
-    if(commentTemplateDraft.length>4000){setErrorMessage('O modelo deve ter no máximo 4.000 caracteres.');return;}
-    const updated=localStages.map(stage=>stage.id===commentTemplateStageId?{
-      ...stage,commentSuggestionTemplate:commentTemplateDraft.trim()
-    }:stage);
-    setLocalStages(updated);
-    onUpdateStages(updated);
-    setCommentTemplateStageId(null);
-    setErrorMessage(null);
-  };
-  const categories = Array.from(new Set(localStages.flatMap(s=>[s.sidebarGroup,...(s.sidebarGroups||[])]).filter((x):x is string=>Boolean(x)))).filter(x=>!['processes','payments','approvals','completed','archive'].includes(x));
-  const addCategory = () => {const label=newCategoryName.trim().replace(/\\s+/g,' ');if(!label)return; if(label.length>50){setErrorMessage('A categoria pode ter no máximo 50 caracteres.');return;}if(localStages.length===0)return;const updated=localStages.map((stage,i)=>i===0?{...stage,sidebarGroup:label}:stage);setLocalStages(updated);onUpdateStages(updated);setNewCategoryName('');setErrorMessage(null);};
-  const toggleGroup=(id:string,group:string,enabled:boolean)=>{const updated=localStages.map(stage=>{if(stage.id!==id)return stage;const existing=Array.from(new Set([stage.sidebarGroup||'processes',...(stage.sidebarGroups||[])]));const next=enabled?Array.from(new Set([...existing,group])):existing.filter(g=>g!==group);if(!next.length){return stage;}return {...stage,sidebarGroup:next.includes(stage.sidebarGroup||'')?stage.sidebarGroup:next[0],sidebarGroups:next};});setLocalStages(updated);onUpdateStages(updated);setErrorMessage(null);};
-  const handleMoveUp = (index: number) => {
-    if (index === 0) return;
-    const items = [...localStages];
-    const temp = items[index - 1];
-    items[index - 1] = items[index];
-    items[index] = temp;
-    const reordered = items.map((item, idx) => ({ ...item, order: idx + 1 }));
-    setLocalStages(reordered);
-    onUpdateStages(reordered);
-  };
-
-  const handleMoveDown = (index: number) => {
-    if (index === localStages.length - 1) return;
-    const items = [...localStages];
-    const temp = items[index + 1];
-    items[index + 1] = items[index];
-    items[index] = temp;
-    const reordered = items.map((item, idx) => ({ ...item, order: idx + 1 }));
-    setLocalStages(reordered);
-    onUpdateStages(reordered);
-  };
-
-  const handleDelete = (id: string) => {
-    if (usedStageIds.includes(id)) {setErrorMessage('Esta etapa contém processos e não pode ser excluída. Transfira os processos primeiro.');return;}
-    if (localStages.length <= 2) {
-      setErrorMessage('O sistema precisa de pelo menos 2 etapas no fluxo de trabalho.');
-      return;
-    }
-    setErrorMessage(null);
-    const filtered = localStages.filter((s) => s.id !== id);
-    const reordered = filtered.map((item, idx) => ({ ...item, order: idx + 1 }));
-    setLocalStages(reordered);
-    onUpdateStages(reordered);
-  };
-
-  const handleAddStage = (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!newStageName.trim()) return;
-
-    const newStage: Stage = {
-      id: `stage-${Date.now()}`,
-      name: newStageName.trim(),
-      order: localStages.length + 1,
-      color: '#6366f1',
-      badgeBg: 'bg-indigo-50 border-indigo-200 text-indigo-700',
-      badgeText: 'text-indigo-700',
-      sidebarGroup: 'processes',
-    };
-
-    const updated = [...localStages, newStage];
-    setLocalStages(updated);
-    onUpdateStages(updated);
-    setNewStageName('');
-  };
-
-  const handleSaveEdit = (id: string) => {
-    if (!editingStageName.trim()) return;
-    const updated = localStages.map((s) => {
-      if (s.id === id) {
-        return { ...s, name: editingStageName.trim() };
-      }
-      return s;
-    });
-    setLocalStages(updated);
-    onUpdateStages(updated);
-    setEditingStageId(null);
-  };
-
-  return (
-    <div className="fixed inset-0 z-50 bg-slate-900/80 backdrop-blur-xs flex items-center justify-center p-3 sm:p-4 overflow-y-auto">
-      <div className="ft-globe-shell bg-white rounded-2xl shadow-2xl border border-slate-200 w-full max-w-2xl max-h-[90vh] flex flex-col overflow-hidden my-auto">
-        <div className="p-4 sm:p-5 border-b border-slate-200 bg-slate-900 text-white flex items-center justify-between">
-          <div className="flex items-center gap-2.5">
-            <div className="w-8 h-8 rounded-lg bg-indigo-600 flex items-center justify-center">
-              <Sliders className="w-4 h-4 text-white" />
-            </div>
-            <div>
-              <h3 className="text-base font-black tracking-tight">
-                Configuração de Etapas do Processo
-              </h3>
-              <p className="text-xs text-slate-300">
-                Crie etapas, configure as abas e defina se cada etapa terá contagem de SLA.
-              </p>
-            </div>
-          </div>
-          <WindowGlobe/>
-          <button
-            onClick={onClose}
-            className="p-1.5 rounded-lg text-slate-400 hover:text-white hover:bg-slate-800 transition cursor-pointer"
-          >
-            <X className="w-5 h-5" />
-          </button>
-        </div>
-
-        <div className="p-5 flex-1 overflow-y-auto space-y-4">
-          {errorMessage && (
-            <div className="p-3 bg-rose-50 border border-rose-200 rounded-xl text-xs text-rose-900 flex items-center justify-between gap-2">
-              <div className="flex items-center gap-2">
-                <AlertTriangle className="w-4 h-4 text-rose-600 shrink-0" />
-                <span>{errorMessage}</span>
-              </div>
-              <button
-                type="button"
-                onClick={() => setErrorMessage(null)}
-                className="text-xs text-rose-500 hover:text-rose-700 font-bold cursor-pointer"
-              >
-                ✕
-              </button>
-            </div>
-          )}
-
-          {!isAdmin && (
-            <div className="p-3 bg-amber-50 border border-amber-200 rounded-xl text-xs text-amber-900 flex items-center gap-2">
-              <AlertTriangle className="w-4 h-4 text-amber-600 shrink-0" />
-              <span>
-                Apenas usuários com perfil <strong>Administrador</strong> podem persistir alterações na esteira de etapas. Troque de perfil no cabeçalho para testar.
-              </span>
-            </div>
-          )}
-
-          {isAdmin && (
-            <form onSubmit={handleAddStage} className="flex gap-2">
-              <input
-                type="text"
-                value={newStageName}
-                onChange={(e) => setNewStageName(e.target.value)}
-                placeholder="Nome da nova etapa..."
-                className="flex-1 text-xs p-2.5 bg-slate-50 border border-slate-300 rounded-lg focus:bg-white"
-              />
-              <button
-                type="submit"
-                disabled={!newStageName.trim()}
-                className="flex items-center gap-1 px-4 py-2 text-xs font-bold bg-indigo-600 hover:bg-indigo-700 disabled:opacity-50 text-white rounded-lg shadow-2xs transition cursor-pointer"
-              >
-                <Plus className="w-4 h-4" />
-                Criar Etapa
-              </button>
-            </form>
-          )}
-
-          <div className="divide-y divide-slate-100 border border-slate-200 rounded-xl overflow-hidden bg-white">
-            <div className="flex flex-wrap items-end gap-2 rounded-lg border p-3"><label className="flex min-w-0 flex-1 flex-col gap-1 text-xs font-semibold">Nova categoria de etapa<input className="rounded border border-slate-300 bg-white p-2 text-sm" maxLength={50} placeholder="Ex.: Conferência documental" value={newCategoryName} onChange={e=>setNewCategoryName(e.target.value)} disabled={!isAdmin}/></label><button type="button" disabled={!isAdmin||!newCategoryName.trim()} onClick={addCategory} className="rounded-lg bg-indigo-700 px-3 py-2 text-xs font-semibold text-white disabled:opacity-50">Criar categoria</button><p className="w-full text-xs text-slate-500">A categoria será atribuída à primeira etapa. Depois você poderá selecionar essa categoria em qualquer outra etapa.</p></div>
-            {localStages.map((stage, idx) => (
-              <div
-                key={stage.id}
-                className="p-3 flex flex-col gap-3 hover:bg-slate-50 transition"
-              >
-                <div className="flex flex-wrap items-center justify-between gap-3">
-                <div className="flex items-center gap-3 flex-1">
-                  <span className="font-mono text-xs font-bold text-slate-400 w-6">
-                    #{stage.order}
-                  </span>
-
-                  {editingStageId === stage.id ? (
-                    <div className="flex items-center gap-2 flex-1">
-                      <input
-                        type="text"
-                        value={editingStageName}
-                        onChange={(e) => setEditingStageName(e.target.value)}
-                        className="text-xs p-1.5 border border-indigo-400 rounded-md bg-white flex-1"
-                        autoFocus
-                      />
-                      <button
-                        onClick={() => handleSaveEdit(stage.id)}
-                        className="p-1.5 text-emerald-600 hover:bg-emerald-50 rounded"
-                      >
-                        <Check className="w-4 h-4" />
-                      </button>
-                    </div>
-                  ) : (
-                    <div>
-                      <span className="text-xs font-bold text-slate-900">{stage.name}</span>
-                    </div>
-                  )}
-                </div>
-
-                <label className="flex min-w-0 flex-col gap-1 text-[10px] font-semibold text-slate-600">Aba lateral
-                  <select aria-label={`Aba lateral da etapa ${stage.name}`} disabled={!isAdmin} value={stage.sidebarGroup ?? (stage.isPaymentStage ? 'payments' : stage.isApprovalStage ? 'approvals' : stage.isFinal ? 'completed' : 'processes')} onChange={e=>setGroup(stage.id,e.target.value as NonNullable<Stage['sidebarGroup']>)} className="max-w-40 rounded border border-slate-300 bg-white p-1.5 text-xs">
-                    <option value="processes">Processos</option><option value="payments">Controle de Pagamento &amp; Liquidação</option><option value="approvals">Aguardando Aprovação</option><option value="completed">Finalizados</option><option value="archive">Arquivo</option>{categories.map(category=><option key={category} value={category}>{category}</option>)}
-                  </select>
-                </label>
-                <label className="flex shrink-0 items-center gap-1.5 rounded-lg border border-indigo-200 bg-indigo-50 px-2 py-1.5 text-[10px] font-bold text-indigo-900" title="Somente processos nesta etapa terão a observação sobre cancelamento da venda de comissão">
-                  <input
-                    type="checkbox"
-                    aria-label={`Etapa de aprovação: ${stage.name}`}
-                    disabled={!isAdmin}
-                    checked={stage.isApprovalStage===true}
-                    onChange={event=>setApprovalStage(stage.id,event.target.checked)}
-                  />
-                  Etapa de aprovação
-                </label>
-                <label className="flex shrink-0 items-center gap-1.5 rounded-lg border border-sky-200 bg-sky-50 px-2 py-1.5 text-[10px] font-bold text-sky-950" title="Desmarcar remove vencimento e alertas de SLA desta etapa, mas mantém o registro do tempo. Após aprovação, o SLA permanece encerrado.">
-                  <input type="checkbox" aria-label={`Contar SLA na etapa ${stage.name}`}
-                    disabled={!isAdmin}
-                    checked={stage.countsSla!==false}
-                    onChange={event=>setCountsSla(stage.id,event.target.checked)}/>
-                  Contar SLA nesta etapa
-                </label>
-                <fieldset className="flex flex-wrap gap-x-3 gap-y-1 text-[10px]"><legend className="mb-1 font-semibold">Exibir também nas abas</legend>{[['payments','Financeiro'],['archive','Arquivo'],...categories.map(category=>[category,category])].map(([id,label])=><label key={id} className="inline-flex items-center gap-1"><input type="checkbox" disabled={!isAdmin} checked={Array.from(new Set([stage.sidebarGroup,...(stage.sidebarGroups||[])])).includes(id)} onChange={e=>toggleGroup(stage.id,id,e.target.checked)}/>{label}</label>)}</fieldset>
-                {isAdmin && (
-                  <div className="flex items-center gap-1 shrink-0">
-                    <button
-                      onClick={() => handleMoveUp(idx)}
-                      disabled={idx === 0}
-                      className="p-1 text-slate-400 hover:text-slate-800 disabled:opacity-30 cursor-pointer"
-                    >
-                      <ArrowUp className="w-3.5 h-3.5" />
-                    </button>
-                    <button
-                      onClick={() => handleMoveDown(idx)}
-                      disabled={idx === localStages.length - 1}
-                      className="p-1 text-slate-400 hover:text-slate-800 disabled:opacity-30 cursor-pointer"
-                    >
-                      <ArrowDown className="w-3.5 h-3.5" />
-                    </button>
-                    <button
-                      onClick={() => {
-                        setEditingStageId(stage.id);
-                        setEditingStageName(stage.name);
-                      }}
-                      className="p-1 text-slate-400 hover:text-indigo-600 cursor-pointer"
-                    >
-                      <Edit2 className="w-3.5 h-3.5" />
-                    </button>
-                    <button
-                      onClick={() => handleDelete(stage.id)}
-                      className="p-1 text-slate-400 hover:text-rose-600 cursor-pointer"
-                    >
-                      <Trash2 className="w-3.5 h-3.5" />
-                    </button>
-                  </div>
-                )}
-                </div>
-                <div className="ml-6">
-                  <button type="button" disabled={!isAdmin} onClick={()=>{
-                    setCommentTemplateStageId(commentTemplateStageId===stage.id?null:stage.id);
-                    setCommentTemplateDraft(stage.commentSuggestionTemplate||'');
-                    setErrorMessage(null);
-                  }} className="rounded border border-indigo-200 px-2.5 py-1.5 text-xs font-semibold text-indigo-800 disabled:opacity-50">
-                    {commentTemplateStageId===stage.id?'Fechar modelo':'Configurar comentário sugestivo'}
-                  </button>
-                  <span className="ml-2 text-[11px] text-slate-500">{stage.commentSuggestionTemplate?.trim()?'Modelo personalizado':'Modelo automático padrão'}</span>
-                  {commentTemplateStageId===stage.id&&<div className="mt-3 space-y-2 rounded-lg border border-indigo-200 bg-indigo-50/40 p-3">
-                    <label className="block text-xs font-bold text-indigo-950" htmlFor={'stage-comment-'+stage.id}>Modelo de comentário ao encaminhar para {stage.name}</label>
-                    <p className="text-xs text-slate-600">O texto será sugerido na própria caixa editável ao movimentar um processo. Dados ausentes não são inventados. Deixe vazio para manter o modelo automático atual.</p>
-                    <textarea id={'stage-comment-'+stage.id} aria-label={'Modelo de comentário da etapa '+stage.name} rows={7} maxLength={4000} value={commentTemplateDraft}
-                      onChange={event=>setCommentTemplateDraft(event.target.value)}
-                      className="w-full rounded-lg border border-slate-300 bg-white p-3 font-mono text-xs text-slate-900"
-                      placeholder={stageTransitionCommentText(stage.name)}
-                    />
-                    <p className="text-[11px] text-slate-600">Marcadores disponíveis: {'{ENCAMINHAMENTO}'}, {STAGE_COMMENT_TOKENS.map(token=>'{'+token+'}').join(', ')}.</p>
-                    <div className="flex flex-wrap gap-2">
-                      <button type="button" onClick={()=>setCommentTemplateDraft(APPROVAL_STAGE_COMMENT_TEMPLATE)} className="rounded border border-indigo-200 bg-white px-3 py-1.5 text-xs font-semibold text-indigo-800">Usar modelo de aprovação</button>
-                      <button type="button" onClick={()=>setCommentTemplateDraft('')} className="rounded border border-slate-200 bg-white px-3 py-1.5 text-xs font-semibold text-slate-700">Restaurar padrão</button>
-                      <button type="button" onClick={handleSaveCommentTemplate} className="rounded bg-indigo-700 px-3 py-1.5 text-xs font-semibold text-white">Salvar modelo desta etapa</button>
-                    </div>
-                  </div>}
-                </div>
-              </div>
-            ))}
-          </div>
-        </div>
-
-        <div className="p-4 border-t border-slate-200 bg-slate-50 flex justify-end">
-          <button
-            onClick={onClose}
-            className="px-4 py-2 text-xs font-bold bg-slate-800 text-white rounded-lg hover:bg-slate-900 cursor-pointer"
-          >
-            Fechar Configuração
-          </button>
-        </div>
-      </div>
-    </div>
-  );
+import {StageCommentMarkerReference} from './StageCommentMarkerReference';
+import {APPROVAL_STAGE_COMMENT_TEMPLATE,stageTransitionCommentText} from '../utils/stageTransitionComment';
+import {loadStageCatalogVersions,type StageCatalogVersion} from '../services/sharedStages';
+import {STANDARD_STAGE_GROUPS,stageGroup,stageGroups,groupLabel,stageKind,orderedStages,reorderStage,structuralStage,sameStageCatalog,stageCatalogChanges,validateStageCatalogDraft,stageCatalogWarnings} from '../utils/flowDesignerCatalog';
+import {FlowWorkspacePanels,type WorkspaceTab} from './FlowWorkspacePanels';
+interface Props {stages:Stage[];usedStageIds?:string[];tasks?:ProcessTask[];processesReady?:boolean;currentUser:AccountProfile;onClose:()=>void;onUpdateStages:(next:Stage[],expected:Stage[],reason:string)=>Promise<void>}
+const TABS:{id:WorkspaceTab;label:string;description:string}[]=[
+ {id:'flows',label:'Painel de fluxos',description:'Os três tipos de processo'},
+ {id:'library',label:'Biblioteca de etapas',description:'Catálogo compartilhado'},
+ {id:'process',label:'Configuração por processo',description:'Sequência e instruções'},
+ {id:'matrix',label:'Matriz operacional',description:'Comparação e vínculos'},
+ {id:'components',label:'Componentes reutilizáveis',description:'Regras e modelos'},
+ {id:'lab',label:'Laboratório operacional',description:'Validação e diagnóstico'}
+];
+const button='rounded-lg border px-3 py-2 text-xs font-semibold disabled:opacity-40';
+const input='w-full rounded-lg border p-2 text-sm bg-white';
+const panel='rounded-xl border bg-white p-4 space-y-3';
+export const StageManagerModal:React.FC<Props>=({stages,usedStageIds=[],tasks=[],processesReady=false,currentUser,onClose,onUpdateStages})=>{
+ const [tab,setTab]=useState<WorkspaceTab>('flows');
+ const [baseline,setBaseline]=useState<Stage[]>(()=>stages.map(s=>({...s}))),[draft,setDraft]=useState<Stage[]>(()=>stages.map(s=>({...s})));
+ const [selectedId,setSelectedId]=useState(()=>orderedStages(stages)[0]?.id||'');
+ const [section,setSection]=useState<'general'|'display'|'sla'|'comments'>('general');
+ const [name,setName]=useState(''),[category,setCategory]=useState(''),[search,setSearch]=useState(''),[reason,setReason]=useState('');
+ const [busy,setBusy]=useState(false),[error,setError]=useState(''),[history,setHistory]=useState<StageCatalogVersion[]>([]),[historyStatus,setHistoryStatus]=useState('');
+ const [dragged,setDragged]=useState('');
+ const planDirty=useRef(false);
+ const planBusy=useRef(false);
+ const isAdmin=currentUser.role==='Administrador'&&currentUser.active;
+ const dirty=!sameStageCatalog(baseline,draft),stale=!sameStageCatalog(baseline,stages);
+ const issues=validateStageCatalogDraft(baseline,draft,usedStageIds),warnings=stageCatalogWarnings(baseline,draft),changes=stageCatalogChanges(baseline,draft);
+ const selected=draft.find(s=>s.id===selectedId);
+ const ordered=orderedStages(draft);
+ const groups=Array.from(new Set([...STANDARD_STAGE_GROUPS.map(g=>g.id),...draft.flatMap(stageGroups)]));
+ const canEdit=isAdmin&&!busy&&!stale;
+ const patch=(change:Partial<Stage>)=>{if(canEdit&&selected)setDraft(old=>old.map(s=>s.id===selected.id?{...s,...change}:s));};
+ const reload=()=>{if(busy||planBusy.current)return;if(dirty&&!window.confirm('Descartar alterações do catálogo?'))return;setBaseline(stages.map(s=>({...s})));setDraft(stages.map(s=>({...s})));setSelectedId(orderedStages(stages)[0]?.id||'');setReason('');setError('');};
+ useEffect(()=>{if(!dirty&&!busy&&!sameStageCatalog(baseline,stages)){setBaseline(stages.map(s=>({...s})));setDraft(stages.map(s=>({...s})));}},[stages,baseline,dirty,busy]);
+ const close=()=>{if(busy||planBusy.current)return;if((dirty||planDirty.current)&&!window.confirm('Fechar e descartar os rascunhos não publicados?'))return;onClose();};
+ const publish=async()=>{if(!canEdit||!processesReady||!dirty||issues.length||!reason.trim())return;if(planBusy.current)return;if(!window.confirm('Publicar alterações no catálogo global? As regras de movimentação usam nomes, classificações e ordem das etapas. Revise os impactos antes de confirmar.'))return;setBusy(true);setError('');try{await onUpdateStages(draft,baseline,reason.trim());setBaseline(draft);setReason('');setHistoryStatus('Catálogo publicado. Consulte o histórico para atualizar as versões.');}catch(e){setError(String(e));}finally{setBusy(false);}};
+ const refreshHistory=async()=>{try{setHistory(await loadStageCatalogVersions());setHistoryStatus('Histórico confirmado.');}catch(e){setHistoryStatus('Falha ao carregar histórico: '+String(e));}};
+ const add=()=>{if(!canEdit||!name.trim()||draft.length>=100)return;const id=crypto.randomUUID();setDraft(old=>[...old,{id:'stage-'+id,name:name.trim(),order:Math.max(0,...old.map(s=>s.order))+1,color:'#6366f1',badgeBg:'bg-indigo-50 border-indigo-200 text-indigo-700',badgeText:'text-indigo-700',sidebarGroup:'processes'}]);setSelectedId('stage-'+id);setSection('general');setName('');};
+ const remove=()=>{if(!canEdit||!selected||structuralStage(selected)||usedStageIds.includes(selected.id)||draft.length<=2)return;if(!window.confirm('Remover esta etapa do rascunho do catálogo?'))return;const next=ordered.filter(s=>s.id!==selected.id).map((s,i)=>({...s,order:i+1}));setDraft(next);setSelectedId(next[0]?.id||'');};
+ const move=(id:string,target:string)=>{if(canEdit&&id&&id!==target)setDraft(old=>reorderStage(old,id,target));};
+ return <div className="fixed inset-0 z-50 bg-slate-900/80 backdrop-blur-xs flex items-center justify-center p-2 sm:p-4"><div role="dialog" aria-modal="true" aria-label="Flow Designer" className="ft-globe-shell relative flex flex-col w-full max-w-[1500px] h-[94vh] rounded-2xl border bg-white overflow-hidden shadow-2xl">
+ <header className="bg-slate-900 text-white px-4 py-3 flex items-center justify-between gap-3"><div className="flex gap-3 items-center"><Workflow size={24}/><div><h2 className="font-extrabold">Flow Designer</h2><p className="text-xs text-slate-300">Arquitetura operacional · configuração centralizada</p></div></div><WindowGlobe/><button className="p-2" type="button" aria-label="Fechar Flow Designer" onClick={close}><X size={20}/></button></header>
+ <div className="min-h-0 flex-1 overflow-auto p-4 space-y-4">
+ <nav aria-label="Ambientes do Flow Designer" className="grid grid-cols-2 lg:grid-cols-3 xl:grid-cols-6 gap-2">{TABS.map(t=><button type="button" key={t.id} aria-pressed={tab===t.id} onClick={()=>setTab(t.id)} className={'rounded-lg border p-3 text-left '+(tab===t.id?'bg-indigo-700 text-white':'bg-white text-slate-700')}><span className="block font-bold text-sm">{t.label}</span><span className="block text-xs opacity-80">{t.description}</span></button>)}</nav>
+ {!isAdmin&&<p role="alert" className="text-xs text-amber-800">Somente administradores ativos podem publicar configurações.</p>}
+ <FlowWorkspacePanels tab={tab} stages={stages} tasks={tasks} ready={processesReady} uid={currentUser.id} canEdit={isAdmin} catalogDirty={dirty||stale||busy} onTab={setTab} dirtyRef={planDirty} busyRef={planBusy}/>
+ {tab==='library'&&<div className="space-y-4"><section className={panel}><h3 className="font-bold">Biblioteca de etapas · catálogo operacional global</h3><p className="text-xs">Selecione uma etapa para editar suas propriedades. As alterações deste catálogo, diferentemente do planejamento por processo, afetam a configuração operacional publicada.</p><p role="status" className="text-xs">{stale?'Catálogo remoto alterado. Recarregue antes de publicar.':dirty?'Rascunho não publicado':'Sem alterações no catálogo'}</p>{error&&<p role="alert" className="text-rose-700 text-xs">{error}</p>}
+ <div className="grid gap-4 lg:grid-cols-[minmax(240px,1fr)_minmax(0,2fr)]">
+ <div className="space-y-2"><label className="block text-xs">Pesquisar etapa<input className={input} value={search} onChange={e=>setSearch(e.target.value)} placeholder="Nome da etapa"/></label><div className="flex gap-2"><input aria-label="Nova etapa" className={input} maxLength={120} value={name} onChange={e=>setName(e.target.value)} placeholder="Nome da nova etapa"/><button type="button" className={button} disabled={!canEdit||!name.trim()||draft.length>=100} onClick={add}><Plus size={16}/></button></div>
+ <div className="max-h-[50vh] overflow-auto space-y-1">{ordered.filter(s=>s.name.toLocaleLowerCase('pt-BR').includes(search.toLocaleLowerCase('pt-BR'))).map(s=><button type="button" key={s.id} draggable={canEdit} onDragStart={()=>setDragged(s.id)} onDragEnd={()=>setDragged('')} onDragOver={e=>e.preventDefault()} onDrop={e=>{e.preventDefault();move(dragged,s.id);setDragged('');}} aria-pressed={selectedId===s.id} onClick={()=>{setSelectedId(s.id);setCategory('');}} className={'w-full text-left border rounded-lg p-2 '+(selectedId===s.id?'border-indigo-600 bg-indigo-50':'bg-white')} style={{borderLeft:'4px solid '+s.color}}><strong className="text-xs">{s.order}. {s.name}</strong><p className="text-xs text-slate-600">{stageKind(s)} · {processesReady?usedStageIds.filter(id=>id===s.id).length+' processos':'Contagem indisponível'}</p></button>)}</div><p className="text-xs">Arraste para reorganizar a ordem global ou use as setas.</p></div>
+ <div className="min-w-0 space-y-3">{selected?<><div className="flex items-center flex-wrap gap-2"><h4 className="font-bold flex-1">{selected.name}</h4><button className={button} disabled={!canEdit||ordered.findIndex(s=>s.id===selected.id)===0} onClick={()=>{const i=ordered.findIndex(s=>s.id===selected.id);if(i>0)move(selected.id,ordered[i-1].id);}}>↑ Subir</button><button className={button} disabled={!canEdit||ordered.findIndex(s=>s.id===selected.id)===ordered.length-1} onClick={()=>{const i=ordered.findIndex(s=>s.id===selected.id);if(i<ordered.length-1)move(selected.id,ordered[i+1].id);}}>↓ Descer</button></div>
+ <nav className="flex flex-wrap gap-1" aria-label="Propriedades da etapa">{(['general','display','sla','comments'] as const).map((id,i)=><button key={id} aria-pressed={section===id} className={button+(section===id?' bg-indigo-700 text-white':'')} onClick={()=>setSection(id)}>{['Identidade','Categorias e exibição','SLA','Comentários'][i]}</button>)}</nav>
+ <fieldset disabled={!canEdit} className="space-y-3">
+ {section==='general'&&<><label className="block text-xs">Nome da etapa<input className={input} value={selected.name} maxLength={120} onChange={e=>patch({name:e.target.value})}/></label><p className="text-xs break-all">Identificador permanente: {selected.id}</p><label className="flex gap-2 text-xs"><input type="color" aria-label="Cor da etapa" value={/^#[0-9a-f]{6}$/i.test(selected.color)?selected.color:'#6366f1'} onChange={e=>patch({color:e.target.value})}/>Cor da etapa</label><label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={selected.isApprovalStage===true} onChange={e=>patch({isApprovalStage:e.target.checked})}/>Classificar como etapa de aprovação</label><p className="text-xs">Classificação atual: {stageKind(selected)}. Funções estruturais de início, pagamento, finalização e cancelamento permanecem conforme o catálogo vigente.</p><button className={button+' text-rose-700'} disabled={structuralStage(selected)||usedStageIds.includes(selected.id)||draft.length<=2} onClick={remove}>Remover etapa</button></>}
+ {section==='display'&&<><label className="block text-xs">Categoria principal<select className={input} value={stageGroup(selected)} onChange={e=>patch({sidebarGroup:e.target.value,sidebarGroups:Array.from(new Set([e.target.value,...stageGroups(selected).filter(g=>g!==stageGroup(selected))]))})}>{groups.map(g=><option key={g} value={g}>{groupLabel(g)}</option>)}</select></label><div className="grid gap-1 sm:grid-cols-2">{groups.filter(g=>g!==stageGroup(selected)).map(g=><label key={g} className="flex gap-2 text-xs"><input type="checkbox" checked={stageGroups(selected).includes(g)} onChange={e=>patch({sidebarGroups:e.target.checked?Array.from(new Set([...stageGroups(selected),g])):stageGroups(selected).filter(x=>x!==g)})}/>{groupLabel(g)}</label>)}</div><label className="block text-xs">Nova categoria para esta etapa<input className={input} maxLength={50} placeholder="Ex.: Conferência documental" value={category} onChange={e=>setCategory(e.target.value)}/></label><button className={button} disabled={!category.trim()} onClick={()=>{const value=category.trim().replace(/\s+/g,' ');patch({sidebarGroups:Array.from(new Set([...stageGroups(selected),value]))});setCategory('');}}>Adicionar categoria à etapa</button><p className="text-xs">A categoria será vinculada à etapa selecionada, não à primeira etapa do catálogo.</p></>}
+ {section==='sla'&&<><label className="flex gap-2 text-sm"><input type="checkbox" checked={selected.countsSla!==false} onChange={e=>patch({countsSla:e.target.checked})}/>Contar SLA nesta etapa</label><p className="text-xs">A duração e as exceções continuam determinadas pelo motor atual, inclusive após aprovação. Esta opção não cria um prazo individual nem recalcula os registros históricos.</p></>}
+ {section==='comments'&&<><label className="block text-xs">Modelo de comentário sugerido<textarea rows={7} className={input+' font-mono'} maxLength={4000} value={selected.commentSuggestionTemplate||''} onChange={e=>patch({commentSuggestionTemplate:e.target.value})} placeholder={selected.name.trim()?stageTransitionCommentText(selected.name):'Informe o nome da etapa'}/></label><StageCommentMarkerReference/><div className="flex gap-2 flex-wrap"><button className={button} onClick={()=>patch({commentSuggestionTemplate:APPROVAL_STAGE_COMMENT_TEMPLATE})}>Usar modelo de aprovação</button><button className={button} onClick={()=>patch({commentSuggestionTemplate:''})}>Restaurar modelo automático</button></div></>}
+ </fieldset></>:<p className="text-xs">Selecione uma etapa.</p>}</div></div></section>
+ <section className={panel}><h3 className="font-bold">Publicação e histórico do catálogo</h3>{issues.map((s,i)=><p key={i} className="text-xs text-rose-700">{s}</p>)}{warnings.map((s,i)=><p key={i} className="text-xs text-amber-800">{s}</p>)}{dirty&&<><div className="overflow-x-auto"><table className="w-full text-left text-xs"><thead><tr>{['Etapa','Propriedade','Antes','Depois'].map(s=><th className="p-2 border-b" key={s}>{s}</th>)}</tr></thead><tbody>{changes.map((c,i)=><tr key={i} className="border-b"><th className="p-2">{c.name}</th><td className="p-2">{c.field}</td><td className="p-2 break-all">{c.before}</td><td className="p-2 break-all">{c.after}</td></tr>)}</tbody></table></div><label className="block text-xs">Justificativa obrigatória<textarea className={input} maxLength={500} value={reason} onChange={e=>setReason(e.target.value)}/></label></>}<div className="flex flex-wrap gap-2"><button className={button} disabled={busy||(!dirty&&!stale)} onClick={reload}>Descartar / recarregar</button><button className="rounded bg-indigo-700 text-white px-3 py-2 text-xs font-bold disabled:opacity-40" disabled={!canEdit||!processesReady||!dirty||issues.length>0||!reason.trim()} onClick={()=>void publish()}>{busy?'Publicando…':'Publicar catálogo'}</button><button className={button} disabled={!isAdmin||busy} onClick={()=>void refreshHistory()}>Consultar histórico</button></div><p className="text-xs">{historyStatus}</p>{history.map(v=><article key={v.id} className="rounded-lg border p-2 text-xs"><p>{new Date(v.updatedAt).toLocaleString('pt-BR')} · {v.updatedBy}</p><p>{v.justification}</p><button className={button} disabled={!canEdit||v.previous.length<2} onClick={()=>{if(!dirty||window.confirm('Substituir rascunho do catálogo?')){setDraft(v.previous);setSelectedId(v.previous[0]?.id||'');setReason('Restauração anterior à publicação '+v.id);}}}>Restaurar em rascunho</button></article>)}</section></div>}
+ </div><footer className="border-t bg-slate-50 px-4 py-3 flex justify-end"><button className="rounded bg-slate-800 text-white px-4 py-2 text-xs font-bold" onClick={close}>Fechar Flow Designer</button></footer></div></div>;
 };

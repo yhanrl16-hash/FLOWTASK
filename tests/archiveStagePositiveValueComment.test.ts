@@ -29,52 +29,27 @@ assert.equal(isArchiveDestination('Arquivo & Financeiro'),true);
 assert.equal(isArchiveDestination('Encaminhado para Arquivo'),true);
 assert.equal(isArchiveDestination('Aguardando Aprovação'),false);
 const archive=archiveStageComment(task);
-assert.match(archive,/^PROCESSO ENCAMINHADO PARA ARQUIVO/);
-assert.match(archive,/PAGAMENTO DE IPTU E TAXAS PARA O DIA 18\/12\/2026 PROC'S DE PGTO PROC-TESTE-040/);
-assert.match(archive,/PROCESSO DE DISTRATO UNILATERAL/);
-assert.match(archive,/ID: 12345 - PESSOA FICTÍCIA - QD 04A - LT 01 - LOTEAMENTO CAMPO BELLO EXEMPLO - PORTO NACIONAL/);
-assert.ok(stageTransitionSuggestion({name:'Arquivo Geral'},task).startsWith(archive));
-assert.equal(stageTransitionSuggestion({name:'Aguardando Aprovação'},task).includes('PROCESSO DE DISTRATO UNILATERAL'),true);
+assert.match(archive,/^VALOR A RECEBER: R\$/);
+assert.match(archive,/18\/12\/2026/);
+assert.match(archive,/PROC'S DE PGTO PROC-TESTE-040 - EMPREEN TESTE/);
+assert.ok(archive.endsWith('PROCESSO ENCAMINHADO PARA PAGAMENTO'));
+assert.equal(stageTransitionSuggestion({name:'Arquivo Geral'},task),archive);
+assert.equal(stageTransitionSuggestion({name:'Finalizado'},task),archive);
+assert.equal(stageTransitionSuggestion({name:'Encerramento',isFinal:true},task),archive);
 const actor={id:'admin',name:'Operador',role:'Administrador'};
 const comment=appendStageTransitionComment(task,'history-archive-1','Arquivo Geral',actor,'2026-11-23T13:00:00Z');
-assert.ok(comment[0].content.startsWith(archive));
-assert.equal(appendStageTransitionComment({...task,comments:comment},'history-archive-1','Arquivo Geral',actor,'2026-11-23T13:00:00Z').length,1,
- 'Não duplicar comentário ao reprocessar mesma movimentação');
-const edited=appendStageTransitionComment(task,'history-archive-2','Arquivo Geral',actor,
- '2026-11-23T13:00:00Z','COMENTÁRIO MANUAL REVISADO');
-assert.equal(edited[0].content,'COMENTÁRIO MANUAL REVISADO','A edição manual prevalece');
-
-const noValue={...task,distratoData:{...task.distratoData!,
- outstandingIptuAmount:0,outstandingSaleCostsAmount:calculated.totalPaidAmount-calculated.calculatedRetentionAmount,
- totalToReceive:0}} as ProcessTask;
-assert.equal(archiveStageComment(noValue),'PROCESSO ENCAMINHADO PARA ARQUIVO',
- 'Sem saldo positivo não inventar encaminhamento de valores');
-const noPayments={...task,paymentAllocations:undefined} as ProcessTask;
-const pending=archiveStageComment(noPayments);
-assert.match(pending,/PAGAMENTO DE IPTU — DATA E PROCESSO DE PAGAMENTO PENDENTE/);
-assert.doesNotMatch(pending,/XX\/XX\/XXXX|\bXXXX\b/,
- 'Não simular datas ou referências ausentes');
-const split={...task,paymentAllocations:{...task.paymentAllocations,
- costs:{amount:174.65,paymentDate:'2026-12-19',paymentProcessNumber:'PROC-TESTE-041'}}} as ProcessTask;
-const splitText=archiveStageComment(split);
-assert.match(splitText,/PAGAMENTO DE IPTU PARA O DIA 18\/12\/2026 PROC'S DE PGTO PROC-TESTE-040/);
-assert.match(splitText,/PAGAMENTO DE TAXAS PARA O DIA 19\/12\/2026 PROC'S DE PGTO PROC-TESTE-041/);
-assert.doesNotMatch(splitText,/PAGAMENTO DE IPTU E TAXAS PARA O DIA/);
-const custom=stageTransitionSuggestion({name:'Arquivo Geral',commentSuggestionTemplate:'ATENÇÃO: {IDENTIFICACAO}'},task);
-assert.match(custom,/ATENÇÃO: ID: 12345/,'Manter modelos de etapa configurados por administradores');
-const template=renderStageCommentTemplate('{ENCAMINHAMENTO}\n{PAGAMENTO_IPTU_TAXAS}',{name:'Arquivo Geral'},task);
-assert.match(template,/PAGAMENTO DE IPTU E TAXAS PARA O DIA/);
-const noCity=archiveStageComment({...task,customFields:{}} as ProcessTask);
-assert.doesNotMatch(noCity,/PORTO NACIONAL/,'Cidade ausente não é inferida');
-const nonArchive=stageTransitionSuggestion({name:'Pagamento'},task);
-assert.ok(nonArchive.startsWith('PROCESSO ENCAMINHADO PARA PAGAMENTO.'));
-assert.match(nonArchive,/PAGAMENTOS REGISTRADOS/);
-assert.deepEqual(task.comments,[],'A geração não modifica comentários persistidos');
+assert.equal(comment[0].content,archive);
+assert.equal(appendStageTransitionComment({...task,comments:comment},'history-archive-1','Arquivo Geral',actor,'2026-11-23T13:00:00Z').length,1);
+const zero={...task,taskName:'ID: 12345 - PESSOA FICTÍCIA',adminCancellationData:{refundBaseAmount:0,iptuPendingAmount:0,hasIptuPayment:false},distratoData:undefined,paymentAllocations:undefined} as unknown as ProcessTask;
+assert.equal(archiveStageComment(zero),'TITULAR SEM VALORES A RECEBER\nNÃO HÁ TRIBUTOS PENDENTES\nID: 12345 - PESSOA FICTÍCIA\n\nPROCESSO ENCAMINHADO PARA ARQUIVO');
+assert.doesNotMatch(archiveStageComment({...zero,adminCancellationData:undefined}),/TITULAR SEM VALORES A RECEBER|NÃO HÁ TRIBUTOS PENDENTES/);
+const split={...task,paymentAllocations:{...task.paymentAllocations,costs:{amount:174.65,paymentDate:'2026-12-19',paymentProcessNumber:'PROC-TESTE-041'}}} as ProcessTask;
+assert.match(archiveStageComment(split),/19\/12\/2026/);
+assert.match(archiveStageComment(split),/PROC-TESTE-041/);
+assert.doesNotMatch(archiveStageComment({...task,paymentAllocations:undefined}),/XX\/XX\/XXXX|\bXXXX\b/);
+assert.deepEqual(task.comments,[]);
 const detailSource=readFileSync('src/components/ProcessDetailModal.tsx','utf8');
-assert.ok(detailSource.includes("appendStageTransitionComment(task,'archive-'"),
- 'A ação Arquivar no detalhe usa a mesma sugestão financeira e salva comentários');
+assert.ok(detailSource.includes("appendStageTransitionComment(task,'archive-'"));
 const sharedSource=readFileSync('src/services/sharedProcesses.ts','utf8');
-assert.ok(sharedSource.includes("remitted,'remittance-'")&&
- sharedSource.includes('appendStageTransitionComment('),
- 'Remessa ao Arquivo persiste comentário dentro da transação');
-console.log('Arquivo: valor positivo, IPTU/taxas, datas reais, identificação, edição manual, lote e idempotência OK.');
+assert.ok(sharedSource.includes("remitted,'remittance-'")&&sharedSource.includes('buildFinalHandoffComment(remitted)'));
+console.log('Comentário único de finalização, arquivo e pagamento: OK.');

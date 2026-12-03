@@ -1,9 +1,11 @@
+import {IdentityOverview,IdentitySimulator,IdentitySessions,IdentityPlanning,IdentityAccessHistory} from './accounts/IdentityManagerPanels';
+import {IDENTITY_POLICY_KINDS,type IdentityPolicyKind,type AccountAccessEvent} from '../services/identityGovernance';
 import {WorkflowParticipantsSection} from './accounts/WorkflowParticipantsSection';
 import React, {useState, useEffect} from 'react';
 import {useAccess} from './AccessGate';
 import {INITIAL_ADMIN_EMAIL} from '../services/accessPolicy';
 import type {AccessInvitation,AccountProfile} from '../services/accessPolicy';
-import {authorizeAccount,updateAccount,updateAccountJobTitle,addDepartment,setDepartmentActive,watchInvitations,setInvitationActive,removeManagedAccess,watchAccessRequests,approveAccessRequest,rejectAccessRequest} from '../services/accountAccess';
+import {authorizeAccount,updateAccount,updateProtectedAdministratorDetails,addDepartment,setDepartmentActive,watchInvitations,setInvitationActive,removeManagedAccess,watchAccessRequests,approveAccessRequest,rejectAccessRequest} from '../services/accountAccess';
 import type {AccessRequest} from '../services/accountAccess';
 import {OrganizationAccessOverview,OrganizationActivity} from './accounts/OrganizationOverview';
 import {JobTitlesSection,useJobTitles} from './accounts/JobTitlesSection';
@@ -21,7 +23,7 @@ import {createUsernameAccount,resetUsernamePassword} from '../services/accountAc
 import type {UsernameCredentials} from '../services/accountAccess';
 export function AccountManagementView(){
  const {profile,users,departments}=useAccess();
- const [tab,setTab]=useState<'users'|'departments'|'jobs'|'profiles'|'audit'>('users');
+ const [tab,setTab]=useState<'overview'|'users'|'departments'|'jobs'|'profiles'|'audit'|'simulation'|'sessions'|'governance'|'profilePlans'|IdentityPolicyKind>('overview');
  const [userMode,setUserMode]=useState<'directory'|'requests'|'participants'>('directory');
  const [createMode,setCreateMode]=useState<'none'|'invite'|'username'>('none');
  const jobTitles=useJobTitles(profile.role==='Administrador');
@@ -39,6 +41,20 @@ export function AccountManagementView(){
  const [message,setMessage]=useState('');
  const [busy,setBusy]=useState(false);
  const [editing,setEditing]=useState<AccountProfile|null>(null);
+ const [editReason,setEditReason]=useState('');
+ const [editProtocol,setEditProtocol]=useState<'0'|'1'>('0');
+ const startEdit=(user:AccountProfile)=>{setError('');setEditReason('');setEditProtocol('0');setEditing({...user});};
+ const restoreAccount=(event:AccountAccessEvent)=>{
+  const user=users.find(u=>u.id===event.uid);if(!user){setError('Conta não encontrada; restauração não disponível.');return;}
+  if(!window.confirm('Preparar reversão da conta? Revise as autorizações antes de salvar.'))return;
+  const before=event.before as Partial<AccountProfile>;
+  const next:AccountProfile={...user,jobTitle:before.jobTitle||'',department:before.department??user.department,departmentId:before.departmentId??user.departmentId};
+  if(user.email.toLowerCase()!==INITIAL_ADMIN_EMAIL){Object.assign(next,{name:before.name??user.name,role:before.role??user.role,department:before.department??user.department,active:before.active??user.active,processPermissions:before.processPermissions??(before.canEditProcesses?['edit']:[]),canEditProcesses:before.canEditProcesses===true});}
+  setEditReason('Reversão do registro '+event.id);setEditProtocol('1');setEditing(next);
+ };
+ const policyKind=tab==='profilePlans'?'profiles':IDENTITY_POLICY_KINDS.some(k=>k.id===tab)&&tab!=='profiles'?tab as IdentityPolicyKind:'governance';
+ const planningVisible=tab==='governance'||tab==='profilePlans'||(tab!=='profiles'&&IDENTITY_POLICY_KINDS.some(k=>k.id===tab));
+
  const [removing,setRemoving]=useState<RemovalTarget|null>(null);
  const [confirmation,setConfirmation]=useState('');
  const [generatedInvite,setGeneratedInvite]=useState<{link:string;message:string}|null>(null);
@@ -47,7 +63,7 @@ export function AccountManagementView(){
  const [requestPermissions,setRequestPermissions]=useState<Record<string,NonNullable<AccountProfile['processPermissions']>>>({});
  const [requestDepartments,setRequestDepartments]=useState<Record<string,string>>({});
 
- useEffect(()=>{if(profile.role!=='Administrador')return;return watchInvitations(setInvites,e=>setError(e.message));},[profile.role]);
+ useEffect(()=>{if(profile.role!=='Administrador'||!profile.active)return;return watchInvitations(setInvites,e=>setError(e.message));},[profile.role]);
  useEffect(()=>{if(profile.role!=='Administrador')return;return watchAccessRequests(setRequests,e=>setError(e.message));},[profile.role]);
  const action=async(fn:()=>Promise<unknown>,success:string)=>{
   setBusy(true);
@@ -64,8 +80,15 @@ export function AccountManagementView(){
  };
  if(profile.role!=='Administrador')return <p role="alert">Somente o administrador pode gerenciar acessos.</p>;
  return <div className="mx-auto max-w-6xl space-y-4">
- <header><h1 className="text-2xl font-extrabold text-blue-950">Gestão Organizacional</h1><p className="mt-1 text-sm text-slate-500">Pessoas, estrutura e controle de acessos.</p></header>
- <nav aria-label="Gestão Organizacional" className="flex flex-wrap gap-1 border-b pb-2">{([{id:'users',label:'Usuários'},{id:'departments',label:'Departamentos'},{id:'jobs',label:'Cargos'},{id:'profiles',label:'Perfis de acesso'},{id:'audit',label:'Auditoria'}] as const).map(item=><button key={item.id} type="button" aria-pressed={tab===item.id} onClick={()=>setTab(item.id)} className={'rounded-lg px-3 py-2 text-sm font-semibold '+(tab===item.id?'bg-blue-700 text-white':'text-slate-600 hover:bg-slate-100')}>{item.label}</button>)}</nav>
+ <header><h1 className="text-2xl font-extrabold text-blue-950">Identity Manager — Gestão de Identidade e Acesso</h1><p className="mt-1 text-sm text-slate-500">Identidades, organização, permissões efetivas e governança de políticas.</p></header>
+ <nav aria-label="Identity Manager" className="flex flex-wrap gap-1 border-b pb-2">{([{id:'overview',label:'Visão geral'},{id:'users',label:'Usuários'},{id:'departments',label:'Departamentos'},{id:'jobs',label:'Cargos'},{id:'profiles',label:'Matriz de permissões'},{id:'simulation',label:'Simulador'},{id:'sessions',label:'Sessões de presença'},{id:'audit',label:'Auditoria cadastral'},{id:'governance',label:'Governança'}] as const).map(item=><button key={item.id} type="button" aria-pressed={tab===item.id} onClick={()=>setTab(item.id)} className={'rounded-lg px-3 py-2 text-sm font-semibold '+(tab===item.id?'bg-blue-700 text-white':'text-slate-600 hover:bg-slate-100')}>{item.label}</button>)}</nav>
+ <nav aria-label="Planejamento de políticas IAM" className="flex flex-wrap gap-1 border-b pb-2"><span className="self-center text-xs font-bold text-amber-800">Planejamento documental:</span>{IDENTITY_POLICY_KINDS.map(item=>{const id=item.id==='profiles'?'profilePlans':item.id;return <button key={id} type="button" aria-pressed={tab===id} onClick={()=>setTab(id)} className={'rounded-lg px-3 py-2 text-xs font-semibold '+(tab===id?'bg-blue-700 text-white':'border text-slate-600')}>{item.label}</button>})}</nav>
+ {tab==='overview'&&<IdentityOverview/>}
+ {tab==='simulation'&&<IdentitySimulator users={users} departments={departments}/>}
+ {tab==='sessions'&&<IdentitySessions/>}
+ <div hidden={!planningVisible}><IdentityPlanning actor={profile} kind={policyKind}/></div>
+ {tab==='governance'&&<IdentityAccessHistory onRestore={restoreAccount}/>}
+
  {error&&<p role="alert" className="rounded bg-rose-50 p-3 text-sm text-rose-800">{error}</p>}{message&&<p role="status" className="rounded bg-emerald-50 p-3 text-sm text-emerald-800">{message}</p>}
  {tab==='users'&&<section className="space-y-3">
  <nav aria-label="Tipos de cadastro" className="flex flex-wrap gap-2">{([{id:'directory',label:'Contas'},{id:'requests',label:'Solicitações e convites'},{id:'participants',label:'Participantes sem login'}] as const).map(item=><button key={item.id} type="button" aria-pressed={userMode===item.id} onClick={()=>setUserMode(item.id)} className={'rounded border px-3 py-1.5 text-xs font-semibold '+(userMode===item.id?'border-blue-600 text-blue-700':'text-slate-600')}>{item.label}{item.id==='requests'&&requests.some(r=>r.status==='pending')?' ('+requests.filter(r=>r.status==='pending').length+')':''}</button>)}</nav>
@@ -107,7 +130,7 @@ export function AccountManagementView(){
   onDismiss={()=>setUsernameCredentials(null)}
  />}
  <AccountUsersTable users={users} currentUid={profile.id} busy={busy}
-   onEdit={user=>setEditing({...user})}
+   onEdit={startEdit}
    onResetUsername={user=>{
     if(!window.confirm('Redefinir a senha de '+user.name+'? A senha anterior deixará de funcionar e a nova deverá ser trocada no próximo login.'))return;
     setUsernameCredentials(null);
@@ -124,7 +147,7 @@ export function AccountManagementView(){
    onToggle={d=>action(()=>setDepartmentActive(d,!d.active),'Departamento atualizado. Usuários de departamento desativado não podem entrar.')}
  />}
  {tab==='jobs'&&<JobTitlesSection users={users} data={jobTitles}/>}
- {tab==='profiles'&&<OrganizationAccessOverview users={users} onEdit={user=>setEditing({...user})}/>}
+ {tab==='profiles'&&<OrganizationAccessOverview users={users} onEdit={startEdit}/>}
  {tab==='audit'&&<OrganizationActivity users={users} requests={requests} invites={invites}/>}
  {removing&&<AccountRemovalDialog
    target={removing} confirmation={confirmation} busy={busy} error={error}
@@ -132,12 +155,20 @@ export function AccountManagementView(){
    onRemove={()=>action(async()=>{await removeManagedAccess(removing);setRemoving(null);setConfirmation('');},'Registro removido. Contas e solicitações também têm sua identidade Firebase excluída pelo serviço administrativo.')}
    onCancel={()=>{setRemoving(null);setConfirmation('');}}
  />}
- {editing&&<div className="fixed inset-0 z-50 flex justify-end bg-black/30"><aside role="dialog" aria-modal="true" aria-label="Editar usuário" className="h-full w-full max-w-xl overflow-y-auto bg-white p-4 shadow-xl"><EditAccountForm editing={editing} departments={departments} busy={busy} onChange={setEditing}
-  onSave={()=>action(async()=>{
-   if(editing.email.toLowerCase()===INITIAL_ADMIN_EMAIL)await updateAccountJobTitle(editing,editing.jobTitle||'');
-   else {const permissions=editing.processPermissions??(editing.canEditProcesses?['edit']:[]);await updateAccount(editing,{name:editing.name,role:editing.role,department:editing.department,jobTitle:editing.jobTitle||'',active:editing.active,canEditProcesses:permissions.includes('edit'),processPermissions:permissions as AccountProfile['processPermissions']},departments);}
+ {editing&&<div className="fixed inset-0 z-50 flex justify-end bg-black/30"><aside role="dialog" aria-modal="true" aria-label="Editar usuário" className="h-full w-full max-w-xl overflow-y-auto bg-white p-4 shadow-xl">{error&&<p role="alert" className="mb-3 rounded bg-rose-50 p-3 text-sm text-rose-800">{error}</p>}<EditAccountForm editing={editing} departments={departments} busy={busy} onChange={setEditing}
+  reason={editReason} onReasonChange={setEditReason} protocol={editProtocol}
+  onSave={()=>{if(!editReason.trim()){setError('Informe a justificativa da alteração.');return;}
+   const current=users.find(u=>u.id===editing.id);if(!current||current.updatedAt!==editing.updatedAt){setError('O cadastro mudou. Feche e reabra a edição.');return;}
+   const labels:Record<string,string>={name:'Nome',role:'Perfil',department:'Departamento',jobTitle:'Cargo',active:'Conta ativa',processPermissions:'Permissões'};
+   const keys=['name','role','department','jobTitle','active','processPermissions'] as const;
+   const differences=keys.filter(k=>JSON.stringify(current[k]??null)!==JSON.stringify(editing[k]??null)).map(k=>labels[k]+': '+JSON.stringify(current[k]??null)+' → '+JSON.stringify(editing[k]??null));
+   if(!differences.length){setError('Nenhuma alteração identificada.');return;}
+   if(!window.confirm('Publicar as alterações de acesso desta conta?\n\n'+differences.join('\n')+'\n\nJustificativa: '+editReason))return;
+   void action(async()=>{const metadata={reason:editReason,protocol:editProtocol,expectedUpdatedAt:editing.updatedAt};
+   if(editing.email.toLowerCase()===INITIAL_ADMIN_EMAIL)await updateProtectedAdministratorDetails(editing,editing.departmentId,editing.jobTitle||'',metadata);
+   else {const permissions=editing.processPermissions??(editing.canEditProcesses?['edit']:[]);await updateAccount(editing,{name:editing.name,role:editing.role,department:editing.department,jobTitle:editing.jobTitle||'',active:editing.active,canEditProcesses:permissions.includes('edit'),processPermissions:permissions as AccountProfile['processPermissions']},departments,metadata);}
    setEditing(null);
-  },'Acesso atualizado.')}
+  },'Acesso atualizado.');}}
   onCancel={()=>setEditing(null)}
  /></aside></div>}
  </div>;

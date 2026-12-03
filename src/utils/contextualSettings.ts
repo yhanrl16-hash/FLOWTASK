@@ -20,7 +20,7 @@ export function contextualSettingsForView(
   if(view==='simulation'||view==='comment_generator'||view==='installment_maintenance')
     return ['rules','advanced','preferences'];
   if(view==='payments')return ['rules','preferences','advanced'];
-  if(view==='approvals'||view==='overdue')return ['stages','preferences','rules'];
+  if(view==='conference'||view==='approvals'||view==='overdue'||view==='correction')return ['stages','preferences','rules'];
   if(view==='archive'||view==='completed')return ['report_templates','advanced','rules'];
   if(view==='audit')return ['audit','preferences'];
   if(view==='about')return ['general','appearance','accounts'];

@@ -40,6 +40,8 @@ import {
 import { ProcessTask, Stage, User, ProcessCategory } from '../types';
 import { isTaskSlaExempt, isStageAfterApproval, calculateProcessSLA, processSlaDeadline, formatDuration, formatShortDateTime, formatShortTimer, isTaskClosed } from '../utils/sla';
 import { validateInspectionPhotoDate, formatBRL } from '../utils/processCalculations';
+import {getAdministrativeRefund} from '../utils/refundDeductions';
+import {administrativeChargeSummary} from '../utils/administrativeCharges';
 import { exportProcessFullPDF } from '../utils/processPdfExport';
 import {exportArchiveReportPdf,type ArchiveReportScope,type ArchiveReportSigner} from '../utils/archiveReport';
 import {exportAllProcessesSpreadsheet, normalizeAdminExportHeaders} from '../utils/processSpreadsheet';
@@ -78,6 +80,8 @@ const loadWidths=():Record<TableColId,number>=>{
 };
 
 interface ProcessListViewProps {
+  processHub?:boolean;
+  hubUserName?:string;
   onCorrectCompanyWork?: React.ComponentProps<typeof CompanyWorkAuditPanel>['onCorrect'];
   onRestoreNamesAll?:(expected:{id:string;name:string;processNumber:string;proposedName?:string}[])=>Promise<number>;
   onForwardProcesses?:ForwardProcesses;
@@ -147,6 +151,7 @@ export const ProcessListView: React.FC<ProcessListViewProps> = ({
   enableDuplicateReview=false,
   enableProcessSpreadsheet=false,
   processSpreadsheetReady=false,
+  processHub=false,hubUserName="",
 }) => {
   const [spreadsheetStatus,setSpreadsheetStatus]=useState('');
   const [exportHeaderOrder,setExportHeaderOrder]=useState(loadExportHeaderOrder);
@@ -214,7 +219,7 @@ export const ProcessListView: React.FC<ProcessListViewProps> = ({
   const [remittanceFilter,setRemittanceFilter]=useState('');
   const toggleSelected=(id:string)=>setSelectedIds(old=>old.includes(id)?old.filter(x=>x!==id):[...old,id]);
   const [processOrder,setProcessOrder]=useState<ProcessOrder>(enableOverdueOrder?'delay_desc':'original');
-  const [viewMode, setViewMode] = useState<'table' | 'kanban'>('table');
+  const [viewMode, setViewMode] = useState<'table' | 'kanban' | 'matrix' | 'timeline'>('table');
   const [widths,setWidths]=useState<Record<TableColId,number>>(loadWidths);
   const [showWidths,setShowWidths]=useState(false);
   const dragCleanup=useRef<(()=>void)|null>(null);
@@ -321,7 +326,38 @@ export const ProcessListView: React.FC<ProcessListViewProps> = ({
     filterSpe
   );
 
+  const [hubScope,setHubScope]=useState('all');
+  const [hubSideOpen,setHubSideOpen]=useState(true);
+  const [hubPeek,setHubPeek]=useState<string|null>(null);
+  const hubSideRef=useRef<HTMLElement>(null);
+  const hubWorkspaceRef=useRef<HTMLDivElement>(null);
+  const [hubHeight,setHubHeight]=useState<number>();
+  const [hubActionsOpen,setHubActionsOpen]=useState(false);
+  const hubActionsRef=useRef<HTMLDivElement>(null);
+  useEffect(()=>{if(!hubActionsOpen)return;const outside=(e:PointerEvent)=>{if(e.target instanceof Node&&!hubActionsRef.current?.contains(e.target))setHubActionsOpen(false);};const escape=(e:KeyboardEvent)=>{if(e.key==='Escape')setHubActionsOpen(false);};document.addEventListener('pointerdown',outside);document.addEventListener('keydown',escape);return()=>{document.removeEventListener('pointerdown',outside);document.removeEventListener('keydown',escape);};},[hubActionsOpen]);
+  useEffect(()=>{
+    if(!processHub)return;
+    const side=hubSideRef.current, workspace=hubWorkspaceRef.current;
+    if(!side||!workspace)return;
+    const measure=()=>{setHubHeight(Math.max(320,Math.ceil(side.getBoundingClientRect().height)));};
+    const observer=new ResizeObserver(measure);observer.observe(side);observer.observe(workspace);
+    window.addEventListener('resize',measure);window.addEventListener('scroll',measure,true);measure();
+    return()=>{observer.disconnect();window.removeEventListener('resize',measure);window.removeEventListener('scroll',measure,true);};
+  },[processHub,hubSideOpen,stages.length]);
+  const hubActive=tasks.filter(t=>!isTaskClosed(t,stages));
+  const hubMatches=(task:ProcessTask,scope:string)=>{
+    if(scope==='all')return true;
+    if(scope==='mine')return task.currentAssignee===hubUserName;
+    if(scope==='conference')return matchesDashboardStage(task,stages,'__conferencia',now);
+    if(scope==='urgent')return isOpenPriorityProcess(task,stages)&&String(resolveProcessPriority(task,stages,now).level).toLowerCase()==='urgente';
+    if(scope==='risk')return matchesDashboardSla(task,stages,now,'proximo_do_vencimento')||matchesDashboardSla(task,stages,now,'vencendo');
+    if(scope==='overdue')return matchesDashboardSla(task,stages,now,'prazo_vencido');
+    if(scope==='active')return !isTaskClosed(task,stages);
+    return task.currentStageId===scope;
+  };
+  const hubViews=[['all','Todos os processos'],['mine','Meus processos'],['active','Em andamento'],['conference','Em conferência'],['urgent','Urgentes'],['risk','SLA em risco'],['overdue','Atrasados']];
   const filteredTasks = orderProcesses(tasks.filter((task) => {
+    if(processHub&&!hubMatches(task,hubScope))return false;
     if(remittanceFilter&&!task.remittances?.some(row=>row.destination===remittanceFilter||row.destination==='Arquivo & Financeiro'))return false;
     if(searchQuery.trim()&&!processSearchScore(task,searchQuery))return false;
 
@@ -410,77 +446,8 @@ export const ProcessListView: React.FC<ProcessListViewProps> = ({
   const visibleIdsKey=JSON.stringify(filteredTasks.map(t=>t.id));
   useEffect(()=>{const visible=new Set<string>(JSON.parse(visibleIdsKey));setSelectedIds(old=>old.filter(id=>visible.has(id)));},[visibleIdsKey]);
   return (
-    <div className="space-y-4 pb-12">
-      {enableDuplicateReview&&<CompanyWorkAuditPanel tasks={tasks} onOpenTask={onOpenTask} onCorrect={onCorrectCompanyWork}/>}
-      {enableDuplicateReview&&<section aria-label="Revisão de possíveis processos duplicados" className="space-y-3 rounded-xl border border-amber-300 bg-white p-4 text-slate-900">
-        <div className="flex flex-wrap items-center justify-between gap-3">
-          <div><h2 className="text-base font-bold text-slate-950">Revisão de possíveis duplicidades</h2>
-           <p className="text-xs text-slate-700">Conferir todos os processos, independentemente dos filtros. Exclusão individual disponível com confirmação e preservação do histórico.</p></div>
-          <button type="button" onClick={()=>setDuplicateReviewOpen(value=>!value)}
-           className="rounded-lg border border-amber-500 bg-amber-100 px-4 py-2 text-sm font-bold text-amber-950">
-           {duplicateReviewOpen?'Ocultar revisão':'Revisar duplicidades'}
-          </button>
-        </div>
-        {duplicateReviewOpen&&<div className="space-y-2">
-          <p role="status" className="text-sm font-semibold text-slate-800">
-           {duplicateReview.length?duplicateReview.length+' par(es) para conferência.':'Nenhuma coincidência identificada pelos critérios disponíveis.'}
-          </p>
-          {duplicateReview.length>0&&<p className="text-xs text-amber-900">O índice de semelhança cadastral não é probabilidade estatística. A indicação de qual processo preservar é independente: prioriza movimentações reais de etapas, SLA, comentários, documentos, pendências e aprovações, sem contar a criação automática como progresso. Nenhum processo é excluído, substituído ou mesclado automaticamente.</p>}
-          <div className="max-h-96 space-y-2 overflow-auto">
-           {duplicateReview.map((pair,index)=><article key={pair.first.id+'::'+pair.second.id+'::'+index}
-             className="rounded-lg border border-amber-200 bg-amber-50 p-3 text-sm">
-             <div className="flex flex-wrap items-center justify-between gap-2">
-               <p className="font-extrabold text-amber-950">Semelhança: {pair.score}/100 · {pair.confidence} · {pair.matchedFields} dado(s) coincidentes</p>
-               <span className={`rounded-md border px-2 py-1 text-xs font-bold ${pair.requiresBlock?'border-rose-300 bg-rose-100 text-rose-900':'border-amber-400 bg-amber-50 text-amber-950'}`}>
-                 {pair.requiresBlock?'Identidade forte — revisar duplicidade':'Possível duplicidade — conferir'}
-               </span>
-             </div>
-             <div className="mt-2 h-2 overflow-hidden rounded-full bg-slate-200" role="meter"
-               aria-label="Índice de semelhança" aria-valuenow={pair.score} aria-valuemin={0} aria-valuemax={100}>
-               <div className="h-full rounded-full bg-amber-600" style={{width:`${pair.score}%`}}/>
-             </div>
-             <p className="mt-2 text-xs font-semibold text-amber-950">Coincidências: {pair.reasons.join(' · ')}</p>
-             {pair.differences.length>0&&<p className="mt-1 text-xs font-semibold text-rose-900">Divergências a conferir: {pair.differences.join(' · ')}</p>}
-             <section className={`mt-3 rounded-lg border p-3 ${pair.preservation.status==='priorizar'?'border-emerald-400 bg-emerald-50':'border-amber-300 bg-white'}`}
-               aria-label="Prioridade de preservação dos processos">
-               <p className={`text-xs font-extrabold ${pair.preservation.status==='priorizar'?'text-emerald-950':'text-amber-950'}`}>
-                {pair.preservation.status==='priorizar'?'Priorizar preservação do processo com mais movimentações':'Preservação exige análise manual'}
-               </p>
-               <p className="mt-1 text-xs text-slate-900">{pair.preservation.rationale}</p>
-               <p className="mt-1 text-[11px] font-semibold text-slate-800">A recomendação não remove, arquiva, substitui nem transfere histórico entre processos.</p>
-             </section>
-             {[pair.first,pair.second].map((task,position)=>{
-               const movement=position===0?pair.preservation.first:pair.preservation.second;
-               const preferred=pair.preservation.recommendedId===task.id;
-               return <div key={task.id} className={`mt-2 space-y-1 rounded-md border p-2 ${preferred?'border-emerald-400 bg-emerald-50':'border-amber-100 bg-white'}`}>
-                <div className="flex flex-wrap items-center justify-between gap-2">
-                 <div className="min-w-0">
-                  <p className="text-xs font-bold text-slate-950">{task.processNumber} — {task.clientName||'Titular não informado'} — {task.enterprise||task.loteamento||'Obra não informada'} — QD {task.quadra||'—'} / LT {task.lote||'—'}</p>
-                  {preferred&&<p className="mt-1 text-xs font-extrabold text-emerald-900">Prioridade de preservação — histórico operacional mais consistente</p>}
-                 </div>
-                 <div className="flex flex-wrap items-center gap-2">
-                  <button type="button" onClick={()=>onOpenTask(task)} className="rounded border border-blue-300 bg-white px-3 py-1 text-xs font-bold text-blue-900">Abrir processo</button>
-                  {preferred?<span className="rounded border border-emerald-300 bg-emerald-100 px-2 py-1 text-xs font-bold text-emerald-900">Preservar</span>:
-                   onDeleteDuplicateTask&&<button type="button"
-                    aria-label={'Excluir duplicado '+task.processNumber}
-                    onClick={()=>{
-                     const retained=position===0?pair.second:pair.first;
-                     setDuplicateDeletion({retainedId:retained.id,retainedNumber:retained.processNumber});
-                     setDeleteTyped('');setDeleteError('');setTaskToDelete(task);
-                    }}
-                    className="rounded border border-rose-400 bg-rose-50 px-3 py-1 text-xs font-bold text-rose-800 hover:bg-rose-100">
-                    Excluir duplicado
-                   </button>}
-                 </div>
-                </div>
-                <p className="text-xs font-semibold text-slate-800">Histórico de movimentações: {movement.score} pontos operacionais · {movement.categories} tipo(s) de evidência</p>
-                <p className="text-xs text-slate-800">{movement.reasons.length?movement.reasons.join(' · '):'Somente registros iniciais ou nenhuma movimentação comprovada'}</p>
-               </div>;
-             })}
-           </article>)}
-          </div>
-        </div>}
-      </section>}
+    <div className={processHub?"ft-process-hub space-y-2 pb-12":"space-y-4 pb-12"}>
+      {processHub&&<div className="ft-hub-metrics">{hubViews.filter(([id])=>id!=='all'&&id!=='mine').map(([id,label])=><button key={id} type="button" aria-pressed={hubScope===id} onClick={()=>setHubScope(old=>old===id?'all':id)}><span>{label}</span><strong>{(id==='active'?hubActive:tasks.filter(t=>hubMatches(t,id))).length}</strong></button>)}</div>}
       {(enableApprovalSummary||enableArchiveSummary)&&<section className="rounded-xl border border-cyan-400 bg-slate-900 p-4 text-white space-y-3" aria-label={enableArchiveSummary?'Resumo textual de processos encaminhados para o arquivo':'Resumo textual de processos aguardando aprovação'}>
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div>
@@ -558,6 +525,76 @@ export const ProcessListView: React.FC<ProcessListViewProps> = ({
         </div>
         {bulkApprovalResult&&<p role="status" className="text-xs text-white">{bulkApprovalResult}</p>}
       </section>}
+      {!processHub&&<>      {enableDuplicateReview&&<CompanyWorkAuditPanel tasks={tasks} onOpenTask={onOpenTask} onCorrect={onCorrectCompanyWork}/>}
+      {enableDuplicateReview&&<section aria-label="Revisão de possíveis processos duplicados" className="space-y-3 rounded-xl border border-amber-300 bg-white p-4 text-slate-900">
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <div><h2 className="text-base font-bold text-slate-950">Revisão de possíveis duplicidades</h2>
+           <p className="text-xs text-slate-700">Conferir todos os processos, independentemente dos filtros. Exclusão individual disponível com confirmação e preservação do histórico.</p></div>
+          <button type="button" onClick={()=>setDuplicateReviewOpen(value=>!value)}
+           className="rounded-lg border border-amber-500 bg-amber-100 px-4 py-2 text-sm font-bold text-amber-950">
+           {duplicateReviewOpen?'Ocultar revisão':'Revisar duplicidades'}
+          </button>
+        </div>
+        {duplicateReviewOpen&&<div className="space-y-2">
+          <p role="status" className="text-sm font-semibold text-slate-800">
+           {duplicateReview.length?duplicateReview.length+' par(es) para conferência.':'Nenhuma coincidência identificada pelos critérios disponíveis.'}
+          </p>
+          {duplicateReview.length>0&&<p className="text-xs text-amber-900">O índice de semelhança cadastral não é probabilidade estatística. A indicação de qual processo preservar é independente: prioriza movimentações reais de etapas, SLA, comentários, documentos, pendências e aprovações, sem contar a criação automática como progresso. Nenhum processo é excluído, substituído ou mesclado automaticamente.</p>}
+          <div className="max-h-96 space-y-2 overflow-auto">
+           {duplicateReview.map((pair,index)=><article key={pair.first.id+'::'+pair.second.id+'::'+index}
+             className="rounded-lg border border-amber-200 bg-amber-50 p-3 text-sm">
+             <div className="flex flex-wrap items-center justify-between gap-2">
+               <p className="font-extrabold text-amber-950">Semelhança: {pair.score}/100 · {pair.confidence} · {pair.matchedFields} dado(s) coincidentes</p>
+               <span className={`rounded-md border px-2 py-1 text-xs font-bold ${pair.requiresBlock?'border-rose-300 bg-rose-100 text-rose-900':'border-amber-400 bg-amber-50 text-amber-950'}`}>
+                 {pair.requiresBlock?'Identidade forte — revisar duplicidade':'Possível duplicidade — conferir'}
+               </span>
+             </div>
+             <div className="mt-2 h-2 overflow-hidden rounded-full bg-slate-200" role="meter"
+               aria-label="Índice de semelhança" aria-valuenow={pair.score} aria-valuemin={0} aria-valuemax={100}>
+               <div className="h-full rounded-full bg-amber-600" style={{width:`${pair.score}%`}}/>
+             </div>
+             <p className="mt-2 text-xs font-semibold text-amber-950">Coincidências: {pair.reasons.join(' · ')}</p>
+             {pair.differences.length>0&&<p className="mt-1 text-xs font-semibold text-rose-900">Divergências a conferir: {pair.differences.join(' · ')}</p>}
+             <section className={`mt-3 rounded-lg border p-3 ${pair.preservation.status==='priorizar'?'border-emerald-400 bg-emerald-50':'border-amber-300 bg-white'}`}
+               aria-label="Prioridade de preservação dos processos">
+               <p className={`text-xs font-extrabold ${pair.preservation.status==='priorizar'?'text-emerald-950':'text-amber-950'}`}>
+                {pair.preservation.status==='priorizar'?'Priorizar preservação do processo com mais movimentações':'Preservação exige análise manual'}
+               </p>
+               <p className="mt-1 text-xs text-slate-900">{pair.preservation.rationale}</p>
+               <p className="mt-1 text-[11px] font-semibold text-slate-800">A recomendação não remove, arquiva, substitui nem transfere histórico entre processos.</p>
+             </section>
+             {[pair.first,pair.second].map((task,position)=>{
+               const movement=position===0?pair.preservation.first:pair.preservation.second;
+               const preferred=pair.preservation.recommendedId===task.id;
+               return <div key={task.id} className={`mt-2 space-y-1 rounded-md border p-2 ${preferred?'border-emerald-400 bg-emerald-50':'border-amber-100 bg-white'}`}>
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                 <div className="min-w-0">
+                  <p className="text-xs font-bold text-slate-950">{task.processNumber} — {task.clientName||'Titular não informado'} — {task.enterprise||task.loteamento||'Obra não informada'} — QD {task.quadra||'—'} / LT {task.lote||'—'}</p>
+                  {preferred&&<p className="mt-1 text-xs font-extrabold text-emerald-900">Prioridade de preservação — histórico operacional mais consistente</p>}
+                 </div>
+                 <div className="flex flex-wrap items-center gap-2">
+                  <button type="button" onClick={()=>onOpenTask(task)} className="rounded border border-blue-300 bg-white px-3 py-1 text-xs font-bold text-blue-900">Abrir processo</button>
+                  {preferred?<span className="rounded border border-emerald-300 bg-emerald-100 px-2 py-1 text-xs font-bold text-emerald-900">Preservar</span>:
+                   onDeleteDuplicateTask&&<button type="button"
+                    aria-label={'Excluir duplicado '+task.processNumber}
+                    onClick={()=>{
+                     const retained=position===0?pair.second:pair.first;
+                     setDuplicateDeletion({retainedId:retained.id,retainedNumber:retained.processNumber});
+                     setDeleteTyped('');setDeleteError('');setTaskToDelete(task);
+                    }}
+                    className="rounded border border-rose-400 bg-rose-50 px-3 py-1 text-xs font-bold text-rose-800 hover:bg-rose-100">
+                    Excluir duplicado
+                   </button>}
+                 </div>
+                </div>
+                <p className="text-xs font-semibold text-slate-800">Histórico de movimentações: {movement.score} pontos operacionais · {movement.categories} tipo(s) de evidência</p>
+                <p className="text-xs text-slate-800">{movement.reasons.length?movement.reasons.join(' · '):'Somente registros iniciais ou nenhuma movimentação comprovada'}</p>
+               </div>;
+             })}
+           </article>)}
+          </div>
+        </div>}
+      </section>}
       {onBulkStageAdvance&&<section className="rounded-xl border border-blue-200 bg-white p-4 space-y-3" aria-label="Avançar etapas de processos selecionados">
         <div className="flex flex-wrap items-center justify-between gap-2"><h2 className="font-bold text-blue-950">Avançar etapa em lote</h2><span className="text-xs font-semibold text-slate-600">{visibleSelection.length} processo(s) selecionado(s)</span></div>
         <div className="flex flex-wrap items-end gap-3">
@@ -569,6 +606,7 @@ export const ProcessListView: React.FC<ProcessListViewProps> = ({
         <p className="text-xs text-slate-500">Selecione os processos na tabela ou no quadro. O histórico e o timer de cada processo são atualizados individualmente. Processos concluídos são bloqueados.</p>
       </section>}
       {onForwardProcesses&&<><BatchRemittancePanel archiveOnly={archiveOnlyRemittance} tasks={visibleSelection} onForward={onForwardProcesses} onClear={ids=>setSelectedIds(old=>ids?old.filter(id=>!ids.includes(id)):[])}/><label className="block text-xs">Demandas encaminhadas<SearchableSelect aria-label="Filtrar demandas por destino" value={remittanceFilter} onChange={e=>setRemittanceFilter(e.target.value)} className="ml-2 rounded border p-2"><option value="">Todos os processos</option><option>Arquivo Geral</option><option>Depto Financeiro</option></SearchableSelect></label></>}
+</>}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 bg-white p-4 rounded-xl border border-slate-200 shadow-xs">
         <div>
           <h1 className="text-xl font-black text-slate-900 tracking-tight flex items-center gap-2">
@@ -581,7 +619,34 @@ export const ProcessListView: React.FC<ProcessListViewProps> = ({
         </div>
 
         <div className="flex flex-wrap items-center gap-2 self-end sm:self-auto">
-          {enableProcessSpreadsheet&&<button type="button" disabled={!processSpreadsheetReady||tasks.length===0} onClick={exportSpreadsheet}
+          {processHub?<div ref={hubActionsRef} className="ft-hub-more"><button type="button" className="ft-hub-more-trigger" aria-label="Mais opções de processos" aria-expanded={hubActionsOpen} onClick={()=>setHubActionsOpen(v=>!v)}>•••</button>{hubActionsOpen&&<div className="ft-hub-more-panel">          {enableProcessSpreadsheet&&<button type="button" disabled={!processSpreadsheetReady||tasks.length===0} onClick={exportSpreadsheet}
+            title={processSpreadsheetReady?"Exportar todos os processos, inclusive arquivados, em CSV compatível com Excel":"Aguarde a confirmação dos processos e etapas pelo servidor"}
+            className="inline-flex items-center gap-2 rounded-lg bg-emerald-700 px-3.5 py-2 text-xs font-bold text-white hover:bg-emerald-600 disabled:opacity-50 disabled:cursor-not-allowed">
+            <FileSpreadsheet className="h-4 w-4"/> Exportar planilha de todos ({tasks.length})
+          </button>}
+          {(enableDuplicateReview||enableProcessSpreadsheet)&&<button type="button" aria-label="Configurações dos processos" title="Configurações dos processos"
+            aria-expanded={settingsOpen} aria-controls="process-list-settings-panel"
+            onClick={()=>{setSettingsOpen(value=>!value);setHubActionsOpen(false);}}
+            className="inline-flex h-9 w-9 items-center justify-center rounded-lg border border-indigo-300 bg-indigo-50 text-indigo-950 hover:bg-indigo-100">
+            <Settings2 className="h-4 w-4"/>
+          </button>}
+
+          {enableArchiveReport&&<section className="flex flex-wrap items-center gap-2" aria-label="Relatório dos processos do Arquivo">
+            {archiveReportSigner&&<label className="text-xs">Nome para assinatura<input maxLength={120} value={archiveSignatureName??archiveReportSigner.name} onChange={e=>setArchiveSignatureName(e.target.value)} className="ml-2 rounded border p-2"/></label>}
+            <button type="button" disabled={filteredTasks.length===0}
+              onClick={()=>generateArchiveReport('filtered')}
+              className="inline-flex items-center gap-2 rounded-lg bg-indigo-700 px-3.5 py-2 text-xs font-bold text-white shadow-sm hover:bg-indigo-600 focus-visible:outline-2 focus-visible:outline-indigo-400 disabled:cursor-not-allowed disabled:opacity-50"
+              title="Gerar PDF com todos os processos visíveis após os filtros">
+              <FileDown className="h-4 w-4"/> Gerar relatório do Arquivo (PDF)
+            </button>
+            <button type="button" disabled={visibleSelection.length===0}
+              onClick={()=>generateArchiveReport('selected')}
+              className="inline-flex items-center gap-2 rounded-lg border border-indigo-400 bg-slate-800 px-3.5 py-2 text-xs font-bold text-white hover:bg-slate-700 focus-visible:outline-2 focus-visible:outline-indigo-400 disabled:cursor-not-allowed disabled:opacity-50"
+              title="Gerar PDF somente com os processos selecionados">
+              <FileDown className="h-4 w-4"/> Relatório dos selecionados ({visibleSelection.length})
+            </button>
+          </section>}
+</div>}</div>:<>          {enableProcessSpreadsheet&&<button type="button" disabled={!processSpreadsheetReady||tasks.length===0} onClick={exportSpreadsheet}
             title={processSpreadsheetReady?"Exportar todos os processos, inclusive arquivados, em CSV compatível com Excel":"Aguarde a confirmação dos processos e etapas pelo servidor"}
             className="inline-flex items-center gap-2 rounded-lg bg-emerald-700 px-3.5 py-2 text-xs font-bold text-white hover:bg-emerald-600 disabled:opacity-50 disabled:cursor-not-allowed">
             <FileSpreadsheet className="h-4 w-4"/> Exportar planilha de todos ({tasks.length})
@@ -608,6 +673,7 @@ export const ProcessListView: React.FC<ProcessListViewProps> = ({
               <FileDown className="h-4 w-4"/> Relatório dos selecionados ({visibleSelection.length})
             </button>
           </section>}
+</>}
           <div role="group" aria-label="Modo de visualização dos processos" className="ft-view-mode-tabs bg-slate-100 p-0.5 rounded-lg flex items-center border border-slate-200">
             <button
               type="button"
@@ -631,15 +697,106 @@ export const ProcessListView: React.FC<ProcessListViewProps> = ({
               <Kanban className="w-3.5 h-3.5" />
               Kanban
             </button>
+            {processHub&&([["matrix","Matriz"],["timeline","Cronologia"]] as const).map(([id,label])=><button type="button" key={id} aria-pressed={viewMode===id} className="ft-navigation-tab px-3 py-1.5 text-xs rounded-md" onClick={()=>setViewMode(id)}>{label}</button>)}
           </div>
         </div>
       </div>
 
-      {enableProcessSpreadsheet&&<div className="text-xs text-slate-500" aria-live="polite">CSV compatível com Excel · Todos os processos, inclusive arquivados, sem aplicar filtros · Datas e horas de Brasília (Tocantins). {!processSpreadsheetReady&&"Aguardando confirmação da base compartilhada."}{spreadsheetStatus&&<p role="status" className="mt-1 font-semibold text-slate-700">{spreadsheetStatus}</p>}</div>}
-      {(enableDuplicateReview||enableProcessSpreadsheet)&&settingsOpen&&<section className="rounded-xl border border-indigo-300 bg-white p-4 text-slate-950" aria-label="Configurações da aba Todos os Processos">
+      {enableProcessSpreadsheet&&(!processHub||settingsOpen||spreadsheetStatus)&&<div className="text-xs text-slate-500" aria-live="polite">CSV compatível com Excel · Todos os processos, inclusive arquivados, sem aplicar filtros · Datas e horas de Brasília (Tocantins). {!processSpreadsheetReady&&"Aguardando confirmação da base compartilhada."}{spreadsheetStatus&&<p role="status" className="mt-1 font-semibold text-slate-700">{spreadsheetStatus}</p>}</div>}
+      {(enableDuplicateReview||enableProcessSpreadsheet)&&(settingsOpen||processHub)&&<section hidden={!settingsOpen} className="rounded-xl border border-indigo-300 bg-white p-4 text-slate-950 ft-hub-settings" aria-label="Configurações da aba Todos os Processos">
         {settingsOpen&&<div><h2 className="text-sm font-bold">Configurações dos processos</h2>
           <p className="text-xs text-slate-700">Organização da lista e padronização dos nomes sem alterar o número dos processos.</p></div>}
         <div id="process-list-settings-panel" className="mt-4 space-y-4 border-t border-slate-200 pt-4">
+          {processHub&&<><details className="ft-hub-settings-group"><summary>Operações em lote ({visibleSelection.length} selecionados)</summary>      {onBulkStageAdvance&&<section className="rounded-xl border border-blue-200 bg-white p-4 space-y-3" aria-label="Avançar etapas de processos selecionados">
+        <div className="flex flex-wrap items-center justify-between gap-2"><h2 className="font-bold text-blue-950">Avançar etapa em lote</h2><span className="text-xs font-semibold text-slate-600">{visibleSelection.length} processo(s) selecionado(s)</span></div>
+        <div className="flex flex-wrap items-end gap-3">
+          <label className="min-w-44 flex-1 text-xs font-semibold text-slate-700">Etapa de destino<select value={bulkStageId} onChange={e=>setBulkStageId(e.target.value)} className="mt-1 w-full rounded-lg border border-slate-300 bg-white p-2 text-sm"><option value="">Selecione a etapa</option>{[...stages].sort((a,b)=>a.order-b.order).map(st=><option value={st.id} key={st.id}>{st.name}</option>)}</select></label>
+          <label className="min-w-44 flex-[2] text-xs font-semibold text-slate-700">Motivo obrigatório<input maxLength={500} value={bulkReason} onChange={e=>setBulkReason(e.target.value)} placeholder="Motivo da movimentação" className="mt-1 w-full rounded-lg border border-slate-300 bg-white p-2 text-sm"/></label>
+          <button type="button" disabled={bulkBusy||visibleSelection.length===0||!bulkStageId||!bulkReason.trim()} onClick={async()=>{if(!onBulkStageAdvance)return;if(!window.confirm('Alterar a etapa de '+visibleSelection.length+' processo(s) para '+stages.find(st=>st.id===bulkStageId)?.name+'? Administradores podem avançar para Finalizados com pendências mediante o motivo informado; elas permanecerão abertas. O Arquivo continua bloqueado.'))return;setBulkBusy(true);setBulkResult('');try{const result=await onBulkStageAdvance(visibleSelection.map(t=>t.id),bulkStageId,bulkReason.trim());const success=result.filter(x=>x.ok);const failed=result.filter(x=>!x.ok);setSelectedIds(old=>old.filter(id=>!success.some(x=>x.id===id)));setBulkResult(success.filter(x=>x.message!=='Já estava nesta etapa').length+' processo(s) alterado(s). '+success.filter(x=>x.message==='Já estava nesta etapa').length+' já na etapa. '+failed.length+' falha(s).'+(failed.length?' '+failed.map(x=>x.number+': '+x.message).join(' | '):''));}catch(error){setBulkResult(error instanceof Error?error.message:String(error));}finally{setBulkBusy(false);}}} className="rounded-lg bg-indigo-700 px-4 py-2 text-sm font-bold text-white disabled:opacity-50">{bulkBusy?'Atualizando...':'Avançar selecionados'}</button>
+        </div>
+        {bulkResult&&<p role="status" className="rounded-lg bg-blue-50 p-3 text-xs text-blue-900">{bulkResult}</p>}
+        <p className="text-xs text-slate-500">Selecione os processos na tabela ou no quadro. O histórico e o timer de cada processo são atualizados individualmente. Processos concluídos são bloqueados.</p>
+      </section>}
+      {onForwardProcesses&&<><BatchRemittancePanel archiveOnly={archiveOnlyRemittance} tasks={visibleSelection} onForward={onForwardProcesses} onClear={ids=>setSelectedIds(old=>ids?old.filter(id=>!ids.includes(id)):[])}/><label className="block text-xs">Demandas encaminhadas<SearchableSelect aria-label="Filtrar demandas por destino" value={remittanceFilter} onChange={e=>setRemittanceFilter(e.target.value)} className="ml-2 rounded border p-2"><option value="">Todos os processos</option><option>Arquivo Geral</option><option>Depto Financeiro</option></SearchableSelect></label></>}
+</details><details data-hub-audit className="ft-hub-settings-group"><summary>Auditoria cadastral e duplicidades</summary>      {enableDuplicateReview&&<CompanyWorkAuditPanel tasks={tasks} onOpenTask={onOpenTask} onCorrect={onCorrectCompanyWork}/>}
+      {enableDuplicateReview&&<section aria-label="Revisão de possíveis processos duplicados" className="space-y-3 rounded-xl border border-amber-300 bg-white p-4 text-slate-900">
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <div><h2 className="text-base font-bold text-slate-950">Revisão de possíveis duplicidades</h2>
+           <p className="text-xs text-slate-700">Conferir todos os processos, independentemente dos filtros. Exclusão individual disponível com confirmação e preservação do histórico.</p></div>
+          <button type="button" onClick={()=>setDuplicateReviewOpen(value=>!value)}
+           className="rounded-lg border border-amber-500 bg-amber-100 px-4 py-2 text-sm font-bold text-amber-950">
+           {duplicateReviewOpen?'Ocultar revisão':'Revisar duplicidades'}
+          </button>
+        </div>
+        {duplicateReviewOpen&&<div className="space-y-2">
+          <p role="status" className="text-sm font-semibold text-slate-800">
+           {duplicateReview.length?duplicateReview.length+' par(es) para conferência.':'Nenhuma coincidência identificada pelos critérios disponíveis.'}
+          </p>
+          {duplicateReview.length>0&&<p className="text-xs text-amber-900">O índice de semelhança cadastral não é probabilidade estatística. A indicação de qual processo preservar é independente: prioriza movimentações reais de etapas, SLA, comentários, documentos, pendências e aprovações, sem contar a criação automática como progresso. Nenhum processo é excluído, substituído ou mesclado automaticamente.</p>}
+          <div className="max-h-96 space-y-2 overflow-auto">
+           {duplicateReview.map((pair,index)=><article key={pair.first.id+'::'+pair.second.id+'::'+index}
+             className="rounded-lg border border-amber-200 bg-amber-50 p-3 text-sm">
+             <div className="flex flex-wrap items-center justify-between gap-2">
+               <p className="font-extrabold text-amber-950">Semelhança: {pair.score}/100 · {pair.confidence} · {pair.matchedFields} dado(s) coincidentes</p>
+               <span className={`rounded-md border px-2 py-1 text-xs font-bold ${pair.requiresBlock?'border-rose-300 bg-rose-100 text-rose-900':'border-amber-400 bg-amber-50 text-amber-950'}`}>
+                 {pair.requiresBlock?'Identidade forte — revisar duplicidade':'Possível duplicidade — conferir'}
+               </span>
+             </div>
+             <div className="mt-2 h-2 overflow-hidden rounded-full bg-slate-200" role="meter"
+               aria-label="Índice de semelhança" aria-valuenow={pair.score} aria-valuemin={0} aria-valuemax={100}>
+               <div className="h-full rounded-full bg-amber-600" style={{width:`${pair.score}%`}}/>
+             </div>
+             <p className="mt-2 text-xs font-semibold text-amber-950">Coincidências: {pair.reasons.join(' · ')}</p>
+             {pair.differences.length>0&&<p className="mt-1 text-xs font-semibold text-rose-900">Divergências a conferir: {pair.differences.join(' · ')}</p>}
+             <section className={`mt-3 rounded-lg border p-3 ${pair.preservation.status==='priorizar'?'border-emerald-400 bg-emerald-50':'border-amber-300 bg-white'}`}
+               aria-label="Prioridade de preservação dos processos">
+               <p className={`text-xs font-extrabold ${pair.preservation.status==='priorizar'?'text-emerald-950':'text-amber-950'}`}>
+                {pair.preservation.status==='priorizar'?'Priorizar preservação do processo com mais movimentações':'Preservação exige análise manual'}
+               </p>
+               <p className="mt-1 text-xs text-slate-900">{pair.preservation.rationale}</p>
+               <p className="mt-1 text-[11px] font-semibold text-slate-800">A recomendação não remove, arquiva, substitui nem transfere histórico entre processos.</p>
+             </section>
+             {[pair.first,pair.second].map((task,position)=>{
+               const movement=position===0?pair.preservation.first:pair.preservation.second;
+               const preferred=pair.preservation.recommendedId===task.id;
+               return <div key={task.id} className={`mt-2 space-y-1 rounded-md border p-2 ${preferred?'border-emerald-400 bg-emerald-50':'border-amber-100 bg-white'}`}>
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                 <div className="min-w-0">
+                  <p className="text-xs font-bold text-slate-950">{task.processNumber} — {task.clientName||'Titular não informado'} — {task.enterprise||task.loteamento||'Obra não informada'} — QD {task.quadra||'—'} / LT {task.lote||'—'}</p>
+                  {preferred&&<p className="mt-1 text-xs font-extrabold text-emerald-900">Prioridade de preservação — histórico operacional mais consistente</p>}
+                 </div>
+                 <div className="flex flex-wrap items-center gap-2">
+                  <button type="button" onClick={()=>onOpenTask(task)} className="rounded border border-blue-300 bg-white px-3 py-1 text-xs font-bold text-blue-900">Abrir processo</button>
+                  {preferred?<span className="rounded border border-emerald-300 bg-emerald-100 px-2 py-1 text-xs font-bold text-emerald-900">Preservar</span>:
+                   onDeleteDuplicateTask&&<button type="button"
+                    aria-label={'Excluir duplicado '+task.processNumber}
+                    onClick={()=>{
+                     const retained=position===0?pair.second:pair.first;
+                     setDuplicateDeletion({retainedId:retained.id,retainedNumber:retained.processNumber});
+                     setDeleteTyped('');setDeleteError('');setTaskToDelete(task);
+                    }}
+                    className="rounded border border-rose-400 bg-rose-50 px-3 py-1 text-xs font-bold text-rose-800 hover:bg-rose-100">
+                    Excluir duplicado
+                   </button>}
+                 </div>
+                </div>
+                <p className="text-xs font-semibold text-slate-800">Histórico de movimentações: {movement.score} pontos operacionais · {movement.categories} tipo(s) de evidência</p>
+                <p className="text-xs text-slate-800">{movement.reasons.length?movement.reasons.join(' · '):'Somente registros iniciais ou nenhuma movimentação comprovada'}</p>
+               </div>;
+             })}
+           </article>)}
+          </div>
+        </div>}
+      </section>}
+</details><details className="ft-hub-settings-group"><summary>Configuração das colunas</summary>      {viewMode==='table'&&<div className="flex flex-wrap items-center justify-between gap-2">
+       <p className="text-xs text-slate-500">Arraste a divisória do cabeçalho para ajustar a largura. Role horizontalmente para ver todas as colunas.</p>
+       <button type="button" aria-expanded={showWidths} onClick={()=>setShowWidths(v=>!v)} className="rounded-lg border border-slate-500 bg-slate-800 px-3 py-2 text-xs font-semibold text-white">Largura das colunas</button>
+       {showWidths&&<div className="grid w-full grid-cols-2 gap-3 rounded-xl border border-slate-600 bg-slate-800 p-3 sm:grid-cols-3 lg:grid-cols-4">
+         {TABLE_COLS.map(c=><label key={c.id} className="flex flex-col gap-1 text-xs text-white"><span className="truncate">{c.label}</span><input type="number" aria-label={`Largura em pixels: ${c.label}`} min={100} max={900} step={10} value={widths[c.id]} onChange={e=>resize(c.id,Number(e.target.value)||100)} className="w-full rounded border border-slate-500 bg-slate-900 px-2 py-1.5 text-white" /></label>)}
+         <button type="button" onClick={()=>setWidths(defaultTableWidths())} className="rounded border border-slate-400 bg-slate-700 px-3 py-2 text-xs font-semibold text-white">Restaurar larguras</button>
+       </div>}
+      </div>}
+</details></>}
           <div className="flex flex-wrap items-end gap-3">
             <label className="space-y-1 text-xs font-bold">Ordenação da lista
               <SearchableSelect aria-label="Ordenação das configurações de processos" value={processOrder}
@@ -650,7 +807,7 @@ export const ProcessListView: React.FC<ProcessListViewProps> = ({
             </label>
             <button type="button" onClick={()=>{setWidths(defaultTableWidths());setShowWidths(false);}}
               className="rounded-lg border border-slate-300 bg-white px-3 py-2 text-xs font-bold text-slate-900">Restaurar larguras das colunas</button>
-            {enableDuplicateReview&&<button type="button" onClick={()=>setDuplicateReviewOpen(true)}
+            {enableDuplicateReview&&<button type="button" onClick={()=>{setDuplicateReviewOpen(true);if(processHub){const panel=document.querySelector<HTMLDetailsElement>('[data-hub-audit]');if(panel)panel.open=true;}}}
               className="rounded-lg border border-amber-300 bg-amber-50 px-3 py-2 text-xs font-bold text-amber-950">Revisar duplicidades</button>}
           </div>
           {enableProcessSpreadsheet&&<details className="rounded-lg border border-slate-300 p-3">
@@ -717,14 +874,14 @@ export const ProcessListView: React.FC<ProcessListViewProps> = ({
       </section>}
       {enableArchiveReport&&<p className="text-xs text-slate-600">O relatório respeita os filtros desta tela. Marque processos na tabela ou no Kanban para gerar um PDF somente com os selecionados. Os dados exibidos no relatório são obtidos dos registros atuais; o relatório não altera o status dos processos.</p>}
       {enableArchiveReport&&archiveReportStatus&&<p role="status" className="rounded-lg border border-indigo-200 bg-indigo-50 p-3 text-xs font-semibold text-indigo-900">{archiveReportStatus}</p>}
-      <div className="bg-white p-4 rounded-xl border border-slate-200 shadow-xs space-y-3">
-        <label className="flex flex-wrap items-center gap-2 text-xs font-bold text-slate-600">
-          Ordenar por
+      <div className={processHub?"ft-hub-filter-panel bg-white rounded-xl border border-slate-200":"bg-white p-4 rounded-xl border border-slate-200 shadow-xs space-y-3"}>
+        <div className={processHub?"ft-hub-filter-row":"contents"}><label className="flex flex-wrap items-center gap-2 text-xs font-bold text-slate-600">
+          {!processHub&&"Ordenar por"}
           <SearchableSelect aria-label="Ordenar processos" value={processOrder} onChange={e=>setProcessOrder(e.target.value as ProcessOrder)} className="w-full sm:w-60 rounded-lg border border-slate-200 bg-white p-2 text-sm font-normal text-slate-900">
             {(enableOverdueOrder ? [...OVERDUE_ORDER_OPTIONS, ...PROCESS_ORDER_OPTIONS] : PROCESS_ORDER_OPTIONS).map(([value,label])=><option key={value} value={value}>{label}</option>)}
           </SearchableSelect>
         </label>
-        {/* Category Filter Pills */}
+        {processHub?<select aria-label="Categoria" className="ft-hub-category-select rounded-lg border p-2 text-xs" value={filterCategory} onChange={e=>setFilterCategory(e.target.value)}><option value="">Categorias ({tasks.length})</option>{['Distrato Unilateral','Distrato Bilateral','Acordo Jurídico'].map(category=><option key={category} value={category}>{category} ({tasks.filter(t=>t.category===category).length})</option>)}</select>:<>        {/* Category Filter Pills */}
         <div className="flex flex-wrap items-center gap-2 pt-1 border-b border-slate-100 pb-3">
           <span className="text-[11px] font-bold text-slate-500 uppercase tracking-wider mr-1">
             Categoria:
@@ -778,7 +935,8 @@ export const ProcessListView: React.FC<ProcessListViewProps> = ({
           </button>
         </div>
 
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
+</>}
+        <div className={processHub?"contents":"grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3"}>
           <div className="relative">
             <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400" />
             <input
@@ -837,13 +995,13 @@ export const ProcessListView: React.FC<ProcessListViewProps> = ({
           </div>
         </div>
 
-        <div className="flex items-center justify-between pt-1">
+        <div className={processHub?"ft-hub-filter-actions":"flex items-center justify-between pt-1"}>
           <button
             onClick={() => setShowAdvancedFilters(!showAdvancedFilters)}
             className="text-xs font-semibold text-indigo-600 hover:text-indigo-800 flex items-center gap-1 cursor-pointer"
           >
             <Filter className="w-3.5 h-3.5" />
-            {showAdvancedFilters ? 'Ocultar Filtros Adicionais' : 'Mais Filtros (Empreendimento, Quadra, Lote, SPE, Prioridade)'}
+            {processHub?(showAdvancedFilters?'Ocultar':'Mais filtros'):(showAdvancedFilters ? 'Ocultar Filtros Adicionais' : 'Mais Filtros (Empreendimento, Quadra, Lote, SPE, Prioridade)')}
           </button>
 
           {hasActiveFilters && (
@@ -852,12 +1010,12 @@ export const ProcessListView: React.FC<ProcessListViewProps> = ({
               className="text-xs font-semibold text-rose-600 hover:text-rose-800 flex items-center gap-1 cursor-pointer"
             >
               <RotateCcw className="w-3.5 h-3.5" />
-              Limpar Todos os Filtros
+              {processHub?"Limpar":"Limpar Todos os Filtros"}
             </button>
           )}
         </div>
 
-        {showAdvancedFilters && (
+        </div>{showAdvancedFilters && (
           <div className="pt-3 border-t border-slate-200 grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3">
             <div>
               <label className="block text-[11px] font-bold text-slate-600 mb-1">Empreendimento</label>
@@ -947,7 +1105,7 @@ export const ProcessListView: React.FC<ProcessListViewProps> = ({
         )}
       </div>
 
-      {viewMode==='table'&&<div className="flex flex-wrap items-center justify-between gap-2">
+      {!processHub&&<>      {viewMode==='table'&&<div className="flex flex-wrap items-center justify-between gap-2">
        <p className="text-xs text-slate-500">Arraste a divisória do cabeçalho para ajustar a largura. Role horizontalmente para ver todas as colunas.</p>
        <button type="button" aria-expanded={showWidths} onClick={()=>setShowWidths(v=>!v)} className="rounded-lg border border-slate-500 bg-slate-800 px-3 py-2 text-xs font-semibold text-white">Largura das colunas</button>
        {showWidths&&<div className="grid w-full grid-cols-2 gap-3 rounded-xl border border-slate-600 bg-slate-800 p-3 sm:grid-cols-3 lg:grid-cols-4">
@@ -955,7 +1113,15 @@ export const ProcessListView: React.FC<ProcessListViewProps> = ({
          <button type="button" onClick={()=>setWidths(defaultTableWidths())} className="rounded border border-slate-400 bg-slate-700 px-3 py-2 text-xs font-semibold text-white">Restaurar larguras</button>
        </div>}
       </div>}
-      {viewMode === 'table' ? (
+</>}
+      <div ref={hubWorkspaceRef} className={processHub?'ft-hub-workspace':'contents'} style={processHub&&hubHeight?{'--ft-hub-height':hubHeight+'px'} as React.CSSProperties:undefined}>
+      {processHub&&<aside ref={hubSideRef} className={'ft-hub-side'+(hubSideOpen?'':' ft-hub-side-closed')}><button type="button" onClick={()=>setHubSideOpen(v=>!v)} aria-expanded={hubSideOpen} title="Recolher visualizações">{hubSideOpen?'Visualizações ‹':'›'}</button>{hubSideOpen&&<>{hubViews.map(([id,label])=><button key={id} type="button" aria-pressed={hubScope===id} onClick={()=>setHubScope(id)}><span>{label}</span><small>{tasks.filter(t=>hubMatches(t,id)).length}</small></button>)}<hr/>{stages.map(stage=><button key={stage.id} type="button" aria-pressed={hubScope===stage.id} onClick={()=>setHubScope(stage.id)}><span>{stage.name}</span><small>{tasks.filter(t=>t.currentStageId===stage.id).length}</small></button>)}</>}</aside>}
+      <div className={processHub?'ft-hub-results':'contents'}>
+      {processHub&&(viewMode==='matrix'||viewMode==='timeline') ? (
+        <div className={viewMode==='matrix'?'ft-hub-matrix':'ft-hub-timeline'}>
+          {(viewMode==='matrix'?['Baixa','Normal','Alta','Urgente','Sem prioridade ativa']:['SLA']).map(group=><section key={group}><h3>{group}</h3>{filteredTasks.filter(t=>viewMode==='timeline'||(isOpenPriorityProcess(t,stages)?String(resolveProcessPriority(t,stages,now).level).toLowerCase()===group.toLowerCase():group==='Sem prioridade ativa')).map(task=>{const sla=calculateProcessSLA(task,stages,now);return <div key={task.id} className="ft-hub-result"><button type="button" onClick={()=>onOpenTask(task)}>{task.taskName||task.processNumber}</button>{getPriorityBadge(task)}{viewMode==='timeline'&&<span>{isTaskSlaExempt(task,stages)?'Sem SLA':formatShortTimer(sla.remainingMs)}</span>}<button type="button" title="Prévia" onClick={()=>setHubPeek(task.id)}><Eye className="h-4 w-4"/></button>{canSelect&&<input type="checkbox" aria-label={'Selecionar processo '+task.processNumber} checked={selectedIds.includes(task.id)} onChange={()=>toggleSelected(task.id)}/>}</div>})}</section>)}
+        </div>
+      ) : viewMode === 'table' ? (
         <div className="bg-white rounded-xl border border-slate-200 shadow-xs overflow-hidden">
           <div className="overflow-x-auto" role="region" aria-label="Tabela de processos com rolagem horizontal" tabIndex={0}>
             <table className="ft-process-table text-left text-xs border-collapse" style={{width:totalTableWidth,tableLayout:'fixed'}}>
@@ -1029,6 +1195,8 @@ export const ProcessListView: React.FC<ProcessListViewProps> = ({
                     return (
                       <tr
                         key={task.id}
+                        onClick={()=>{if(processHub)setHubPeek(task.id);}}
+                        aria-selected={processHub?hubPeek===task.id:undefined}
                         className={`hover:bg-slate-50/90 transition group ${
                           sla.isOverdue && !isCompleted ? 'bg-rose-50/20' : ''
                         }`}
@@ -1036,7 +1204,7 @@ export const ProcessListView: React.FC<ProcessListViewProps> = ({
                         {canSelect&&<td className="p-3"><input aria-label={`Selecionar processo ${task.processNumber}`} type="checkbox" checked={selectedIds.includes(task.id)} onChange={()=>toggleSelected(task.id)}/></td>}<td className="py-3 px-3.5 whitespace-nowrap">
                           <div className="flex items-center gap-1.5">
                             <button
-                              onClick={() => onOpenTask(task)}
+                              onClick={() => {if(processHub)setHubPeek(task.id);onOpenTask(task);}}
                               className="font-mono font-black text-indigo-600 hover:text-indigo-900 hover:underline cursor-pointer block"
                             >
                               {task.processNumber}
@@ -1069,9 +1237,7 @@ export const ProcessListView: React.FC<ProcessListViewProps> = ({
                         </td>
 
                         <td className="py-3 px-3.5 max-w-[200px]">
-                          <div className="font-bold text-slate-900 whitespace-normal break-words" title={taskNameWithSale(task)}>
-                            {taskNameWithSale(task)}
-                          </div>
+                          {processHub?<button type="button" className="font-bold text-left text-slate-900 whitespace-normal break-words" title="Selecionar para resumo financeiro" onClick={()=>setHubPeek(task.id)}>{taskNameWithSale(task)}</button>:<div className="font-bold text-slate-900 whitespace-normal break-words" title={taskNameWithSale(task)}>{taskNameWithSale(task)}</div>}
                           {/* Verificação e Alerta de Vistoria */}
                           {task.adminCancellationData && inspectionDeadlineApplies(task,stages) && (() => {
                             const v = validateInspectionPhotoDate(
@@ -1357,6 +1523,9 @@ export const ProcessListView: React.FC<ProcessListViewProps> = ({
         </div>
       )}
 
+      </div>
+      {processHub&&(()=>{const task=filteredTasks.find(t=>t.id===hubPeek);const money=(value:number|undefined)=>typeof value==='number'&&Number.isFinite(value)?formatBRL(value):'Não informado';const d=task?.distratoData;const a=task?.adminCancellationData;const agreement=task?.agreementData;let refund:number|undefined;let iptu:number|undefined;let costs:number|undefined;let warning='';if(task){try{if(a){const fiscal=administrativeChargeSummary(a);iptu=fiscal.unverifiedLegacyIptu?undefined:fiscal.iptuAmount;costs=fiscal.costsAmount;if(fiscal.unverifiedLegacyIptu)warning='IPTU legado ainda não conferido.';}else{iptu=agreement?.iptuWithheldAmount??d?.outstandingIptuAmount;costs=d?.outstandingSaleCostsAmount;}if(a||agreement||d)refund=getAdministrativeRefund(task).finalAmount;}catch{warning='Dados financeiros precisam de conferência.';}}return <aside className="ft-hub-peek" aria-label="Resumo do processo">{task?<><div className="ft-hub-peek-heading"><strong>Resumo do processo</strong><button type="button" onClick={()=>setHubPeek(null)} aria-label="Fechar resumo">×</button></div><strong>{task.taskName}</strong><p>{task.processNumber} · {task.category}</p><p>{stages.find(s=>s.id===task.currentStageId)?.name}</p><p>{task.currentAssignee} · {task.department}</p>{getPriorityBadge(task)}<dl className="ft-hub-financial-summary"><dt>Valor total pago</dt><dd>{money(d?.totalPaidAmount)}</dd><dt>Valor do distrato / acordo</dt><dd>{money(agreement?.agreementAmount??d?.totalToReceive)}</dd><dt>Retenção calculada</dt><dd>{money(d?.calculatedRetentionAmount)}</dd><dt>IPTU</dt><dd>{money(iptu)}</dd><dt>Custas (cartório e demais)</dt><dd>{money(costs)}</dd><dt className="ft-hub-refund-label">Valor a receber / provisionado</dt><dd className="ft-hub-refund-value">{money(refund)}</dd></dl>{warning&&<p role="status">{warning}</p>}<p className="text-xs opacity-75">Valores do processo; consulte a situação dos pagamentos na ficha completa.</p><button type="button" onClick={()=>onOpenTask(task)}>Abrir processo completo</button></>:<p>Selecione uma linha para consultar o resumo financeiro. Clique no ID para abrir o processo.</p>}</aside>;})()}
+      </div>
       {taskToDelete && (
         <div className="fixed inset-0 z-50 bg-slate-900/80 backdrop-blur-xs flex items-center justify-center p-3">
           <div className="bg-white rounded-2xl max-w-md w-full p-6 shadow-2xl border border-slate-200 space-y-4">

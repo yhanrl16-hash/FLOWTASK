@@ -1,10 +1,10 @@
+import {matchesDashboardStage} from './utils/dashboardMetrics';
 import {validateRemittanceDay} from './utils/processRemittance';
 import {missingUnilateralFinancialRequirements,isFormalFinalStage} from './utils/unilateralFinancialFinalization';
 import {ARCHIVE_NAVIGATION_TABS,getArchiveNavigationBuckets,archiveNavigationBucket,type ArchiveNavigationTab} from './utils/archiveNavigation';
 import {afterApproval,ensurePostApprovalPendings,assertArchiveRequirements,explicitlyInArchive,missingArchiveRequirements,needsStageRecall,isArchiveStage,isPaymentCompletionStage,paymentSchedulingRequirements} from './utils/postApprovalRequirements';
 import {useWallpaperSource} from './hooks/useWallpaperSource';
 import {approvalTimeComments} from './utils/approvalTimeComment';
-import {ProcessAssistant,type AssistantBatchProgress} from './components/ProcessAssistant';
 import {buildApprovalDecision} from './utils/processApprovalDecision';
 import {savedReviewForwardingOffer} from './utils/reviewForwardingStage';
 import {APPROVAL_NAVIGATION_TABS,getApprovalNavigationBuckets,type ApprovalNavigationTab} from './utils/approvalNavigation';
@@ -65,19 +65,25 @@ import {addWorkingMs,calculateWorkingMsBetween,saturdayAccessKey,setSlaSaturdayA
 import {saturdayAccessFailure} from './utils/flowAvailability';
 import {watchSlaWorkSchedule,saveSlaWorkSchedule,watchSlaSaturdayAccesses,registerSlaSaturdayAccess} from './services/slaWorkSchedule';
 import { Navbar } from './components/Navbar';
+import {AccountSessionPanel} from './components/AccountSessionPanel';
 import {NavigationPageHeader} from './components/NavigationPageHeader';
 import {HoloGlobe} from './components/holograms/HoloGlobe';
 import {ContextualSettingsDrawer} from './components/ContextualSettingsDrawer';
 import {PARAMETER_SECTIONS} from './components/ConfigurationParametersView';
-import { Sidebar, NavView } from './components/Sidebar';
-import { SidebarOrderSettings } from './components/SidebarOrderSettings';
-import { readSidebarOrder, sidebarOrderKey, type SidebarOrder } from './utils/sidebarOrder';
+import { Sidebar, NavView,getSidebarItems } from './components/Sidebar';
+import { NavigationStudio } from './components/NavigationStudio';
+import {readNavigation,saveNavigation,normalizeNavigation,navigationKey,primaryNavigationId,type NavigationPrefs} from './utils/navigationStudio';
+import {correctionProcesses,correctionHistory,type CorrectionTab} from './utils/correctionNavigation';
+import { readSidebarOrder } from './utils/sidebarOrder';
+import {navigationProcessLists,navigationGroupCount} from './utils/navigationGroupCounts';
 import {FlowtaskBrandSettings} from './components/FlowtaskBrandSettings';
 import { resolvePresenceLocation } from './utils/presenceLocation';
-import { DashboardView } from './components/DashboardView';
+import { OperationsCenter } from './components/OperationsCenter';
 import {FlowIntelligenceView,type FlowIntelligenceSection} from './components/FlowIntelligenceView';
-import {LayoutThemeSettings,loadLayoutColors,LAYOUT_COLORS_KEY} from './components/LayoutThemeSettings';
+import {LayoutThemeSettings,loadLayoutColors,LAYOUT_COLORS_KEY,DEFAULT_LAYOUT_COLORS,validWallpaper} from './components/LayoutThemeSettings';
 import type {LayoutColors} from './components/LayoutThemeSettings';
+import {normalizeDesignTheme,designTheme} from './utils/designStudioThemes';
+import {persistThemePreview,type ThemePreview} from './utils/designStudioPreview';
 import {SeasonalAppearance, useSeasonalAppearance} from './components/SeasonalAppearance';
 import {activeSeason, seasonalWallpaperUrl} from './utils/seasonalThemes';
 import { CalendarView } from './components/CalendarView';
@@ -125,7 +131,11 @@ import { synchronizeSafely,preserveFirestoreWorkflowState } from './services/saf
 import {watchSharedStages,saveSharedStages} from './services/sharedStages';
 
 export function App() {
-  const [layoutColors,setLayoutColors] = useState<LayoutColors>(loadLayoutColors);
+  const [savedLayoutColors,setSavedLayoutColors] = useState<LayoutColors>(loadLayoutColors);
+  const [themePreview,setThemePreview] = useState<ThemePreview|null>(null);
+  const [compareSavedTheme,setCompareSavedTheme] = useState(false);
+  const [themeNotice,setThemeNotice] = useState('');
+  const layoutColors=themePreview&&!compareSavedTheme?themePreview.value:savedLayoutColors;
   const [slaWorkSchedule,setSlaWorkSchedule]=useState<SlaWorkSchedule>({workingDays:[1,2,3,4,5],intervals:[{start:'08:00',end:'12:00'},{start:'13:00',end:'18:00'}]});
   const [slaScheduleReady,setSlaScheduleReady]=useState(false);
   const [flowScheduleRetry,setFlowScheduleRetry]=useState(0);
@@ -133,7 +143,20 @@ export function App() {
   const [slaScheduleError,setSlaScheduleError]=useState('');
   useEffect(()=>watchSlaWorkSchedule(value=>{setSlaWorkSchedule(value);setSlaScheduleReady(true);setSlaScheduleError('');},error=>{setSlaScheduleError(error.message);setSlaScheduleReady(false);}),[flowScheduleRetry]);
   const handleSaveSlaSchedule=async(value:SlaWorkSchedule)=>{await saveSlaWorkSchedule(value,currentUser.id);setSlaWorkSchedule(value);};
-  const updateLayoutColors = (colors: LayoutColors) => {setLayoutColors(colors);try{localStorage.setItem(LAYOUT_COLORS_KEY,JSON.stringify(colors));}catch{/* Mantém o tema nesta sessão. */}};
+  const previewLayoutColors=(colors:LayoutColors,protocol:0|1=0)=>{
+    const safe=normalizeDesignTheme({...colors,wallpaper:validWallpaper(colors.wallpaper)?colors.wallpaper:undefined},DEFAULT_LAYOUT_COLORS);
+    setThemePreview(JSON.stringify(safe)===JSON.stringify(savedLayoutColors)?null:{value:safe,protocol});
+    setCompareSavedTheme(false);setThemeNotice('');
+  };
+  const discardThemePreview=()=>{setThemePreview(null);setCompareSavedTheme(false);setThemeNotice('Prévia descartada. Tema salvo restaurado.');};
+  const applyThemePreview=()=>{
+    if(!themePreview)return;
+    try{
+      const result=persistThemePreview(localStorage,LAYOUT_COLORS_KEY,savedLayoutColors,themePreview);
+      setSavedLayoutColors(themePreview.value);setThemePreview(null);setCompareSavedTheme(false);
+      setThemeNotice(result.historySaved?'Tema salvo neste navegador.':'Tema salvo, mas não foi possível registrar o histórico local.');
+    }catch{setThemeNotice('Não foi possível salvar neste navegador. A prévia continua ativa; tente novamente ou descarte.');}
+  };
   const access=useAccess();
   const [tasks, setTasks] = useState<ProcessTask[]>(() => {
     const saved = localStorage.getItem('gestaofluxo_tasks');
@@ -289,24 +312,21 @@ export function App() {
     error=>setZohoConfigError('Configurações Zoho compartilhadas indisponíveis: '+error.message),
   ),[]);
 
-  const [savedSidebarOrder, setSavedSidebarOrder] = useState(() => ({
-    userId: currentUser.id, order: readSidebarOrder(currentUser.id),
-  }));
-  const sidebarOrder = savedSidebarOrder.userId === currentUser.id
-    ? savedSidebarOrder.order : readSidebarOrder(currentUser.id);
-  const updateSidebarOrder = (order: SidebarOrder) => {
-    try {
-      localStorage.setItem(sidebarOrderKey(currentUser.id), JSON.stringify(order));
-      setSavedSidebarOrder({userId: currentUser.id, order});
-      return true;
-    } catch {
-      return false;
-    }
-  };
+  const [savedNavigation,setSavedNavigation]=useState(()=>readNavigation(currentUser.id,readSidebarOrder(currentUser.id)));
+  const [navigationPreview,setNavigationPreview]=useState<NavigationPrefs|null>(null);
+  const [navigationProtocol,setNavigationProtocol]=useState<0|1>(0);
+  const [navigationNotice,setNavigationNotice]=useState('');
+  useEffect(()=>{setSavedNavigation(readNavigation(currentUser.id,readSidebarOrder(currentUser.id)));setNavigationPreview(null);setNavigationProtocol(0);setNavigationNotice('');},[currentUser.id]);
+  const navigation=navigationPreview??savedNavigation;
+  const previewNavigation=(p:NavigationPrefs,protocol:0|1=navigationProtocol)=>{setNavigationPreview(normalizeNavigation(p));setNavigationProtocol(protocol);setNavigationNotice('');};
+  const discardNavigation=()=>{setNavigationPreview(null);setNavigationProtocol(0);setNavigationNotice('Prévia de navegação descartada.');};
+  const applyNavigation=()=>{if(!navigationPreview)return;try{const history=saveNavigation(currentUser.id,savedNavigation,navigationPreview,navigationProtocol);setSavedNavigation(navigationPreview);setNavigationPreview(null);setNavigationProtocol(0);setNavigationNotice(history?'Navegação salva.':'Navegação salva; histórico local indisponível.');}catch{setNavigationNotice('Não foi possível salvar. A prévia continua ativa.');}};
+  const toggleNavigation=()=>previewNavigation({...navigation,sidebar:navigation.sidebar==='dock'?'expanded':typeof window!=='undefined'&&window.matchMedia('(max-width:850px)').matches?(navigation.sidebar==='floating'?'compact':'floating'):(navigation.sidebar==='compact'?'expanded':'compact')});
+  const [correctionTab,setCorrectionTab]=useSessionDraftState<CorrectionTab>(currentUser.id,'app-navigation','correctionTab','waiting');
   const [currentView, setCurrentView] = useSessionDraftState<NavView>(currentUser.id,'app-navigation','currentView','dashboard');
   const [approvalNavigationTab,setApprovalNavigationTab]=useSessionDraftState<ApprovalNavigationTab>(currentUser.id,'app-navigation','approvalNavigationTab','pending');
   const approvalTab=APPROVAL_NAVIGATION_TABS.some(tab=>tab.id===approvalNavigationTab)?approvalNavigationTab:'pending';
-  const [archiveNavigationTab,setArchiveNavigationTab]=useSessionDraftState<ArchiveNavigationTab>(currentUser.id,'app-navigation','archiveNavigationTab','sent');
+  const [archiveNavigationTab,setArchiveNavigationTab]=useSessionDraftState<ArchiveNavigationTab>(currentUser.id,'app-navigation','archiveNavigationTab','pending');
   const archiveTab=archiveNavigationTab==='pending'?'pending':'sent';
   // Somente estado de navegação; Dashboard e Relatórios continuam usando tasks/stages canônicos.
   const [dashboardTab,setDashboardTab]=useSessionDraftState<'overview'|'reports'|'intelligence'|'automation'>(currentUser.id,'app-navigation','dashboardTab','overview');
@@ -339,10 +359,12 @@ export function App() {
     setAboutTermsConfirmed(true);
   };
   const [showBrandSettings,setShowBrandSettings]=useState(false);
+  const [workspaceIntegrated,setWorkspaceIntegrated]=useSessionDraftState(currentUser.id,'app-navigation','workspaceIntegrated',false);
+  const [workspaceSplit,setWorkspaceSplit]=useSessionDraftState(currentUser.id,'app-navigation','workspaceSplit',62);
   const [calendarTab,setCalendarTab]=useSessionDraftState<'calendar'|'notes'>(currentUser.id,'app-navigation','calendarTab','calendar');
   const [inlineSettingsOpen,setInlineSettingsOpen]=useState(false);
   const [calendarSettingsOpen,setCalendarSettingsOpen]=useState(false);
-  const [settingsTab, setSettingsTab] = useSessionDraftState<'parameters' | 'general' | 'appearance' | 'accounts' | 'rules' | 'stages' | 'audit' | 'imports' | 'preferences' | 'report_templates'>(currentUser.id,'app-navigation','settingsTab','parameters');
+  const [settingsTab, setSettingsTab] = useSessionDraftState<'parameters' | 'general' | 'appearance' | 'navigation' | 'session' | 'accounts' | 'rules' | 'stages' | 'audit' | 'imports' | 'preferences' | 'report_templates'>(currentUser.id,'app-navigation','settingsTab','parameters');
   // A navegação legada continua válida, mas Parâmetros reúne os mesmos editores.
   // A migração altera apenas o endereço da interface, jamais os registros locais ou Firestore.
   const [parameterSection,setParameterSection]=useSessionDraftState<ParameterSection>(currentUser.id,'app-navigation','parameterSection','advanced');
@@ -760,8 +782,29 @@ export function App() {
   }, []);
 
   const [searchQuery, setSearchQuery] = useState('');
+  const [globalSearchOpen,setGlobalSearchOpen]=useState(false);
 
   const [selectedTask, setSelectedTask] = useState<ProcessTask | null>(null);
+  const [minimizedProcessIds,setMinimizedProcessIds]=useState<string[]>([]);
+  useEffect(()=>{setMinimizedProcessIds([]);},[currentUser.id]);
+  const minimizeProcess=(task:ProcessTask)=>{
+    setMinimizedProcessIds(ids=>ids.includes(task.id)?ids:[...ids,task.id]);
+    setSelectedTask(null);
+    setCommentRequestedTab(undefined);
+  };
+  const restoreMinimizedProcess=(id:string)=>{
+    const task=tasks.find(row=>row.id===id);
+    if(!task){setMinimizedProcessIds(ids=>ids.filter(value=>value!==id));return;}
+    setMinimizedProcessIds(ids=>ids.filter(value=>value!==id));
+    setCommentRequestedTab(undefined);
+    setSelectedTask(task);
+  };
+  useEffect(()=>{
+    if(selectedTask)setMinimizedProcessIds(ids=>ids.filter(id=>id!==selectedTask.id));
+  },[selectedTask?.id]);
+  useEffect(()=>{
+    if(sharedReady&&!sharedError)setMinimizedProcessIds(ids=>ids.filter(id=>tasks.some(task=>task.id===id)));
+  },[tasks,sharedReady,sharedError]);
   const [commentRequestedTab,setCommentRequestedTab]=useState<'cliente'|'distrato'|'acordo'|'admin'|'pagamento'|'maintenance'|'aprovacao'|undefined>();
   const [taskForStageChange, setTaskForStageChange] = useState<ProcessTask | null>(null);
   const [taskForTransfer, setTaskForTransfer] = useState<ProcessTask | null>(null);
@@ -1000,24 +1043,24 @@ export function App() {
     setNotifications((prev) => [newNotif, ...prev]);
   };
 
-  const handleUpdateStages = (updatedStages: Stage[]) => {
-    if(currentUser.role!=='Administrador'||!sharedStagesReady){window.alert('Aguarde a sincronização das etapas.');return;}
+  const handleUpdateStages = async (updatedStages: Stage[],expectedStages: Stage[],justification:string) => {
+    if(currentUser.role!=='Administrador'||!currentUser.active||!sharedReady||!sharedStagesReady||sharedError||sharedStagesError||processSyncPending>0)throw Error('Aguarde a confirmação dos processos e etapas compartilhados.');
     const validIds=new Set(updatedStages.map(stage=>stage.id));
     const inUse=tasks.find(task=>!validIds.has(task.currentStageId));
-    if(inUse){window.alert('Não exclua etapas utilizadas por processos: '+inUse.processNumber);return;}
-    const previousStages=stages;
-    setStages(updatedStages);
-    setSharedStagesError('');
-    stageSaveQueue.current=stageSaveQueue.current.catch(()=>undefined).then(async()=>{
-      try{await saveSharedStages(updatedStages,currentUser.id);setSharedStagesExists(true);}
-      catch(error){setStages(previousStages);setSharedStagesError('Falha ao sincronizar: '+String(error));}
+    if(inUse)throw Error('Não exclua etapas utilizadas por processos: '+inUse.processNumber);
+    const operation=stageSaveQueue.current.catch(()=>undefined).then(async()=>{
+      await saveSharedStages(updatedStages,currentUser.id,expectedStages,justification);
+      setSharedStagesExists(true);
+      setSharedStagesError('');
+      // A assinatura do Firestore, não o rascunho, atualiza a esteira operacional.
     });
+    stageSaveQueue.current=operation;
+    await operation;
   };
   const handlePublishStages = () => {
-    if(currentUser.role!=='Administrador'||!sharedStagesReady)return;
-    if(sharedStagesExists&&!window.confirm('Substituir a lista compartilhada pelas etapas exibidas neste dispositivo?'))return;
+    if(currentUser.role!=='Administrador'||!currentUser.active||!sharedStagesReady||sharedStagesExists)return;
     stageSaveQueue.current=stageSaveQueue.current.catch(()=>undefined).then(async()=>{
-      try{await saveSharedStages(stages,currentUser.id);setSharedStagesExists(true);setSharedStagesError('');}
+      try{await saveSharedStages(stages,currentUser.id,stages);setSharedStagesExists(true);setSharedStagesError('');}
       catch(error){setSharedStagesError('Falha ao publicar etapas: '+String(error));}
     });
   };
@@ -1422,7 +1465,7 @@ export function App() {
     }
     return results;
   };
-  const handleBulkApprovalForwarding=async(ids:string[],localDateTime:string,onProgress?:AssistantBatchProgress)=>{
+  const handleBulkApprovalForwarding=async(ids:string[],localDateTime:string,onProgress?:(id:string,progress:{state:'running'|'done'|'error';message?:string})=>void)=>{
     if(!sharedReady||sharedError)throw Error('Aguarde a conexão com a base compartilhada.');
     if(!canEditProcess(currentUser))throw Error('Sem permissão para editar processos.');
     const iso=approvalLocalDateTimeToIso(localDateTime.trim());
@@ -1463,7 +1506,7 @@ export function App() {
   const handleForwardProcesses:import('./components/BatchRemittancePanel').ForwardProcesses=async(ids,destination,notes,batchId,effectiveSentDate)=>{
     if(!sharedReady)throw Error('Aguarde a conexão com a base compartilhada.');
     if(!canEditProcess(currentUser))throw Error('Você não possui permissão para encaminhar demandas.');
-    const updated=await forwardSharedProcesses(ids,destination,notes,currentUser,batchId,stages,effectiveSentDate?validateRemittanceDay(effectiveSentDate):undefined);
+    const updated=await forwardSharedProcesses(ids,destination,notes,currentUser,batchId,stages,effectiveSentDate);
     setTasks(previous=>previous.map(task=>updated.find(row=>row.id===task.id)||task));
     if(destination==='Arquivo Geral'||destination==='Arquivo & Financeiro')setArchiveNavigationTab('sent');
     triggerAutoSyncIfEnabled(tasks.map(task=>updated.find(row=>row.id===task.id)||task));
@@ -1545,9 +1588,8 @@ export function App() {
     return committed.approvalEffectiveRegistration?.approvedAt===approvedAt;
   };
 
-  const handleAssistantBatch=async(action:'approve'|'forward',items:ProcessTask[],dateTime:string,onProgress?:AssistantBatchProgress)=>{
+  const handleBulkApprovalDecision=async(items:ProcessTask[],dateTime:string,onProgress?:(id:string,progress:{state:'running'|'done'|'error';message?:string})=>void)=>{
     if(!sharedReady||sharedError||!sharedStagesReady)throw Error('Aguarde a conexão com a base compartilhada.');
-    if(action==='forward')return handleBulkApprovalForwarding(items.map(item=>item.id),dateTime,onProgress);
     if(!canEditProcess(currentUser)||!authorizeProcessAction(currentUser,'decide_approval'))throw Error('Sem permissão para aprovar processos.');
     const iso=approvalLocalDateTimeToIso(dateTime);
     if(!iso||Date.parse(iso)>Date.now())throw Error('Informe uma data e hora efetivas válidas, sem usar horário futuro.');
@@ -1760,7 +1802,44 @@ export function App() {
 
   // Both the full Settings page and the contextual overlay render the exact same
   // original editors; no duplicated persistence or independent settings state.
-  const renderFlowSection=(section:FlowIntelligenceSection)=><FlowIntelligenceView onBulkStageAdvance={authorizeProcessAction(currentUser,'approve')?handleBulkStageAdvance:undefined} key={section} section={section} uid={currentUser.id} tasks={tasks} stages={stages} now={now} sync={{processesReady:sharedReady,processError:sharedError,stagesReady:sharedStagesReady,stageError:sharedStagesError,pendingWrites:processSyncPending,scheduleReady:slaScheduleReady,scheduleError:slaScheduleError,saturdayReady:saturdayAccessReady,saturdayError:saturdayAccessError}} onRetryClock={()=>{setSlaScheduleReady(false);setSaturdayAccessReady(false);setSlaScheduleError('');setSaturdayAccessError('');setFlowScheduleRetry(v=>v+1);}} onOpenTask={task=>setSelectedTask(task)}/>;
+  const renderFlowSection=(section:FlowIntelligenceSection,scopedTasks=tasks)=><FlowIntelligenceView onBulkStageAdvance={authorizeProcessAction(currentUser,'approve')?handleBulkStageAdvance:undefined} key={section} section={section} uid={currentUser.id} tasks={scopedTasks} stages={stages} now={now} sync={{processesReady:sharedReady,processError:sharedError,stagesReady:sharedStagesReady,stageError:sharedStagesError,pendingWrites:processSyncPending,scheduleReady:slaScheduleReady,scheduleError:slaScheduleError,saturdayReady:saturdayAccessReady,saturdayError:saturdayAccessError}} onRetryClock={()=>{setSlaScheduleReady(false);setSaturdayAccessReady(false);setSlaScheduleError('');setSaturdayAccessError('');setFlowScheduleRetry(v=>v+1);}} onOpenTask={task=>setSelectedTask(task)}/>;
+  const openNavigationSettings=(section:string)=>{
+    if(['accounts','stages','imports'].includes(section)&&currentUser.role!=='Administrador')return;
+    setSelectedTask(null);setInlineSettingsOpen(false);setCalendarSettingsOpen(false);setCustomFilter(undefined);
+    setSettingsTab('parameters');setParameterSection(section as ParameterSection);setCurrentView('advanced_settings');
+  };
+  const navigateView=(view:NavView)=>{
+    setInlineSettingsOpen(false);setCalendarSettingsOpen(false);setSelectedTask(null);setCustomFilter(undefined);
+    if(view==='accounts'||view==='stage_config'){openNavigationSettings(view==='accounts'?'accounts':'stages');return;}
+    if(view==='rules_config'){openNavigationSettings('rules');return;}
+    if(view==='reports'){setDashboardTab('reports');setCurrentView('dashboard');return;}
+    if(view==='dashboard')setDashboardTab('overview');
+    if(view==='all_tasks')setProcessTab('list');
+    if(view==='overdue')setOverdueTab('list');
+    setCurrentView(view);
+  };
+  const navigateWorkspace=(item:'calendar'|'notes')=>{navigateView('calendar');setWorkspaceIntegrated(false);setCalendarTab(item);};
+  const navigationCommands=[{id:'dashboard',label:'Dashboard',run:()=>navigateView('dashboard')},{id:'all_tasks',label:'Processos',run:()=>navigateView('all_tasks')},{id:'my_tasks',label:'Minhas tarefas',run:()=>navigateView('my_tasks')},{id:'correction',label:'Processos em correção',run:()=>navigateView('correction')},{id:'overdue',label:'Processos vencidos',run:()=>navigateView('overdue')},{id:'conference',label:'Processos em conferência',run:()=>navigateView('conference')},{id:'approvals',label:'Aprovação',run:()=>navigateView('approvals')},{id:'payments',label:'Controle de pagamento',run:()=>navigateView('payments')},{id:'archive',label:'Arquivo',run:()=>navigateView('archive')},{id:'completed',label:'Finalizados',run:()=>navigateView('completed')},{id:'reports',label:'Relatórios',run:()=>navigateView('reports')},{id:'audit',label:'Auditoria',run:()=>navigateView('audit')},{id:'calendar',label:'Calendário',run:()=>navigateWorkspace('calendar')},{id:'notes',label:'Notas',run:()=>navigateWorkspace('notes')},{id:'simulation',label:'Simulação',run:()=>navigateView('simulation')},{id:'appearance',label:'Design Studio',run:()=>openNavigationSettings('appearance')},{id:'navigation',label:'Navigation Studio',run:()=>openNavigationSettings('navigation')},{id:'advanced_settings',label:'Configurações',run:()=>navigateView('advanced_settings')},{id:'session',label:'Minha conta',run:()=>openNavigationSettings('session')},...(currentUser.role==='Administrador'?[{id:'stages',label:'Flow Designer',run:()=>openNavigationSettings('stages')},{id:'accounts',label:'Identity Manager',run:()=>openNavigationSettings('accounts')},{id:'imports',label:'Importação de dados',run:()=>openNavigationSettings('imports')}]:[])];
+  const primaryView=primaryNavigationId(currentView);
+  const internalNavigationReady=sharedReady&&sharedStagesReady&&!sharedError&&!sharedStagesError&&processSyncPending===0;
+  const internalNavigationClockReady=slaScheduleReady&&saturdayAccessReady&&!slaScheduleError&&!saturdayAccessError;
+  const internalNavigationLists=internalNavigationReady&&navigation.showCounts&&['all_tasks','approvals'].includes(primaryView)?navigationProcessLists(tasks,stages,currentUser.name,now,internalNavigationClockReady):{};
+  const processInternalTabs=getSidebarItems(stages).filter(item=>item.id!=='workspace'&&primaryNavigationId(item.id)==='all_tasks');
+  const renderInternalTabs=(label:string,items:readonly {id:string;label:string}[])=><nav aria-label={label} className="mb-5 flex flex-wrap items-center gap-2">{items.map(item=>{
+    const selected=currentView===item.id;
+    const count=navigationGroupCount([item.id],internalNavigationLists);
+    return <button key={item.id} type="button" aria-current={selected?'page':undefined} onClick={()=>navigateView(item.id as NavView)} className={`ft-navigation-tab rounded-lg px-4 py-2.5 text-sm font-semibold transition ${selected?'ft-settings-tab-active bg-indigo-700 text-white':'ft-settings-tab-inactive border border-slate-200 bg-white text-slate-700'}`}>{item.id==='all_tasks'?'Todos os processos':item.label}{count!==undefined&&(!navigation.hideZero||count>0)&&<span className="ml-2 rounded bg-slate-700 px-1.5 py-0.5 text-xs font-bold text-white tabular-nums">{count}</span>}</button>;
+  })}</nav>;
+  const currentPresenceLocation=resolvePresenceLocation({
+          currentView, settingsTab:effectiveSettingsTab==='session'?'general':settingsTab==='parameters'?(parameterSection==='advanced'||parameterSection==='session'?'general':parameterSection):settingsTab==='session'?'general':settingsTab, simulationTab:resolveSimulationTab(currentView,simulationTab),
+          showGoogleSheetsModal: showGoogleSheetsModal && currentUser.role === 'Administrador',
+          showStageManagerModal,
+          showNewTaskModal: showNewTaskModal && authorizeProcessAction(currentUser, 'create'),
+          editingTask: Boolean(taskForEdit) && canEditProcess(currentUser),
+          transferringTask: Boolean(taskForTransfer),
+          changingStage: Boolean(taskForStageChange),
+          viewingTask: Boolean(selectedTask),
+        });
   const renderSettingsEditors=(inline=false)=> (
 <section className="space-y-5">
 
@@ -1772,12 +1851,14 @@ export function App() {
                 {([
                   ['parameters', 'Parâmetros'],
                   ['general', 'Configurações gerais'],
-                  ['appearance', 'Aparência e cores'],
+                  ['appearance', 'Design Studio'],
+                  ['navigation', 'Navigation Studio'],
+                  ['session', 'Minha conta'],
                   ['preferences', 'Preferências administrativas'],
                   ['report_templates', 'Modelos de relatórios'],
-                  ['accounts', 'Usuários e departamentos'],
+                  ['accounts', 'Identity Manager'],
                   ['rules', 'Regras e cálculos'],
-                  ['stages', 'Etapas dos processos'],
+                  ['stages', 'Flow Designer'],
                   ['audit', 'Auditoria'],
                   ['imports', 'Importação de dados']
                 ] as const).filter(([tab]) => tab !== 'accounts' && tab !== 'stages' || currentUser.role === 'Administrador').map(([tab, label]) => (
@@ -1815,11 +1896,11 @@ export function App() {
                 </div>
               </div>}
               {effectiveSettingsTab === 'audit' && <div className="rounded-xl border bg-white p-5 space-y-4"><h2 className="text-lg font-semibold">Auditoria de processos</h2><p className="text-sm text-slate-600">Quando ativada, registra movimentações e exclusões em uma coleção separada no Firestore, preservando os registros após excluir processos.</p><label className="flex items-center gap-3"><input type="checkbox" checked={auditEnabled} disabled={currentUser.role!=='Administrador'} onChange={async e=>{try{await setAuditEnabled(e.target.checked);}catch(err){setAuditError(String(err));}}}/><span className="font-semibold">Ativar auditoria compartilhada</span></label>{auditError&&<p className="text-sm text-red-600">{auditError}</p>}</div>}
+              {effectiveSettingsTab==='navigation'&&<NavigationStudio value={navigation} uid={currentUser.id} stages={stages} isAdmin={currentUser.role==='Administrador'} dirty={navigationPreview!==null} onPreview={previewNavigation} onApply={applyNavigation} onDiscard={discardNavigation}/>}
               {effectiveSettingsTab === 'appearance' && <>
-                <SidebarOrderSettings stages={stages} order={sidebarOrder} onChange={updateSidebarOrder} />
-                <SeasonalAppearance uid={currentUser.id} isAdmin={currentUser.role === 'Administrador'}
-                  active={scheduledSeason} appearance={seasonalAppearance} />
-                <LayoutThemeSettings value={layoutColors} onChange={updateLayoutColors} />
+                <LayoutThemeSettings value={savedLayoutColors} preview={themePreview} onPreview={previewLayoutColors} onApply={applyThemePreview} onDiscard={discardThemePreview} compareSaved={compareSavedTheme} onCompare={()=>setCompareSavedTheme(v=>!v)}
+                  
+                  seasonal={<SeasonalAppearance uid={currentUser.id} isAdmin={currentUser.role === 'Administrador'} active={scheduledSeason} appearance={seasonalAppearance}/>}/>
               </>}
                {effectiveSettingsTab === 'preferences' && <SystemPreferencesView isAdmin={currentUser.role === 'Administrador'} actor={currentUser} users={users} />}
               {effectiveSettingsTab === 'report_templates' && <BlankReportTemplateSettings />}
@@ -1840,12 +1921,12 @@ export function App() {
               {effectiveSettingsTab === 'rules' && <RulesAndCalcConfigView />}
               {effectiveSettingsTab === 'stages' && currentUser.role === 'Administrador' && (
                 <div className="rounded-xl border bg-white p-5 space-y-3">
-                  <h2 className="text-lg font-semibold">Etapas dos processos</h2>
-                  <p className="text-sm text-slate-600">Cadastre e organize as etapas e os fluxos dos processos. As alterações serão sincronizadas via Firestore.</p>
+                  <h2 className="text-lg font-semibold">Flow Designer — Gestão de Fluxos e Etapas</h2>
+                  <p className="text-sm text-slate-600">Biblioteca de etapas, painel dos três tipos de processo, configuração individual, matriz operacional, componentes reutilizáveis e laboratório.</p>
                   <p role="status" className="text-sm text-slate-600">{sharedStagesReady?(sharedStagesExists?'Etapas compartilhadas conectadas.':'Nenhum catálogo compartilhado. Publique as etapas já criadas neste dispositivo.'):'Conectando ao catálogo compartilhado...'}</p>
-                   <button type="button" disabled={!sharedStagesReady} onClick={handlePublishStages} className="mr-2 rounded-lg border border-indigo-600 px-4 py-2 text-sm font-semibold text-indigo-700 disabled:opacity-40">Publicar etapas deste dispositivo</button>
+                   <button type="button" disabled={!sharedStagesReady||sharedStagesExists} onClick={handlePublishStages} className="mr-2 rounded-lg border border-indigo-600 px-4 py-2 text-sm font-semibold text-indigo-700 disabled:opacity-40">Publicar etapas deste dispositivo</button>
                    <button type="button" disabled={!sharedStagesReady} onClick={() => setShowStageManagerModal(true)}
-                    className="rounded-lg bg-indigo-700 px-4 py-2 text-sm font-semibold text-white">Abrir gerenciador de etapas</button>
+                    className="rounded-lg bg-indigo-700 px-4 py-2 text-sm font-semibold text-white">Abrir Flow Designer</button>
                 </div>
               )}
               </div>
@@ -1854,20 +1935,12 @@ export function App() {
 
   return (
     <NewFeaturesProvider key={currentUser.id} userId={currentUser.id}>
-    <div data-season={displayedSeason} className="flowtask-app min-h-screen bg-slate-100 flex flex-col text-slate-900 font-sans antialiased selection:bg-indigo-500 selection:text-white" style={{'--ft-sidebar':layoutColors.sidebar,'--ft-topbar-text':(()=>{const h=layoutColors.surface.replace('#','');const c=[0,2,4].map(i=>parseInt(h.slice(i,i+2),16)/255).map(v=>v<=.04045?v/12.92:((v+.055)/1.055)**2.4);return (c[0]*.2126+c[1]*.7152+c[2]*.0722)>.24?'#142238':'#f8fafc';})(),'--ft-sidebar-text': '#f8fafc','--ft-sidebar-muted':'#c0c5d1','--ft-sidebar-active-text':(() => {const h=layoutColors.primary.replace('#','');const rgb=[0,2,4].map(i=>parseInt(h.slice(i,i+2),16)/255).map(v=>v<=.04045?v/12.92:((v+.055)/1.055)**2.4);return (rgb[0]*.2126+rgb[1]*.7152+rgb[2]*.0722)>.34?'#111827':'#ffffff';})(),'--ft-background':layoutColors.background,'--ft-primary':layoutColors.primary,'--ft-accent':layoutColors.accent,'--ft-surface':layoutColors.surface,'--ft-card-opacity':(layoutColors.cardOpacity??55)/100,'--ft-font-color':layoutColors.fontColor||'#f8fafc','--ft-muted-color':layoutColors.mutedColor||'#c0cbdc','--ft-heading-color':layoutColors.headingColor||'#ffffff','--ft-link-color':layoutColors.linkColor||'#8fbbff','--ft-input-text':layoutColors.inputTextColor||'#ffffff','--ft-input-bg':layoutColors.inputBackground||'#202633','--ft-border-color':layoutColors.borderColor||'#65728a','--ft-success':layoutColors.successColor||'#34d399','--ft-warning':layoutColors.warningColor||'#fbbf24','--ft-danger':layoutColors.dangerColor||'#fb7185','--ft-font-scale':(layoutColors.fontScale??100)/100,'--ft-font-weight':layoutColors.fontWeight??400,'--ft-contrast':(layoutColors.contrast??100)/100,'--ft-saturation':(layoutColors.saturation??100)/100,'--ft-line-height':(layoutColors.lineHeight??150)/100,'--ft-radius':(layoutColors.radius??12)+'px','--ft-photo-overlay':(layoutColors.photoOverlay??76)/100,'--ft-nav-opacity':(layoutColors.navOpacity??85)/100,'--ft-topbar-opacity':(layoutColors.topbarOpacity??88)/100,'--ft-settings-tab-bg':layoutColors.settingsTabBg||'#202a3c','--ft-settings-tab-text':layoutColors.settingsTabText||'#e8f0fc','--ft-settings-tab-active-text':layoutColors.settingsTabActiveText||'#ffffff','--ft-button-text':layoutColors.buttonText||'#ffffff','--ft-card-text':layoutColors.cardText||'#f8fafc','--ft-sidebar-custom-text':layoutColors.sidebarText||'#e1e8f5','--ft-topbar-custom-text':layoutColors.topbarText||'#f8fafc','--ft-shadow-strength':(layoutColors.shadowStrength??30)/100,'--ft-border-width':(layoutColors.borderWidth??1)+'px','--ft-letter-spacing':(layoutColors.letterSpacing??0)+'px','--ft-nav-hover-opacity':(layoutColors.navHoverOpacity??20)/100,'--ft-button-opacity':(layoutColors.buttonOpacity??100)/100,'--ft-field-opacity':(layoutColors.fieldOpacity??90)/100,'--ft-focus-width':(layoutColors.focusWidth??2)+'px','--ft-scrollbar-width':(layoutColors.scrollbarWidth??9)+'px','--ft-panel-padding':(layoutColors.panelPadding??16)+'px','--ft-transition-speed':(layoutColors.transitionSpeed??200)+'ms','--ft-wallpaper':workspaceWallpaper ? `url("${workspaceWallpaper}")` : undefined} as React.CSSProperties}>
+    <div data-season={displayedSeason} data-design-theme={layoutColors.themeId||'glassy'} data-nav-sidebar={navigation.sidebar} data-navigation-shell="dock-only" data-nav-topbar={navigation.topbar} data-nav-breadcrumb={navigation.breadcrumb} className="flowtask-app min-h-screen bg-slate-100 flex flex-col text-slate-900 font-sans antialiased selection:bg-indigo-500 selection:text-white" style={{'--ft-card-blur':(layoutColors.cardBlur??24)+'px','--ft-globe-opacity':(layoutColors.globeOpacity??34)/100,'--ft-globe-brightness':(layoutColors.globeBrightness??122)/100,'--ft-globe-contrast':(layoutColors.globeContrast??116)/100,'--ft-globe-saturation':(layoutColors.globeSaturation??128)/100,'--ft-sidebar':layoutColors.sidebar,'--ft-topbar-text':(()=>{const h=layoutColors.surface.replace('#','');const c=[0,2,4].map(i=>parseInt(h.slice(i,i+2),16)/255).map(v=>v<=.04045?v/12.92:((v+.055)/1.055)**2.4);return (c[0]*.2126+c[1]*.7152+c[2]*.0722)>.24?'#142238':'#f8fafc';})(),'--ft-sidebar-text': '#f8fafc','--ft-sidebar-muted':'#c0c5d1','--ft-sidebar-active-text':(() => {const h=layoutColors.primary.replace('#','');const rgb=[0,2,4].map(i=>parseInt(h.slice(i,i+2),16)/255).map(v=>v<=.04045?v/12.92:((v+.055)/1.055)**2.4);return (rgb[0]*.2126+rgb[1]*.7152+rgb[2]*.0722)>.34?'#111827':'#ffffff';})(),'--ft-background':layoutColors.background,'--ft-primary':layoutColors.primary,'--ft-accent':layoutColors.accent,'--ft-surface':layoutColors.surface,'--ft-card-opacity':(layoutColors.cardOpacity??55)/100,'--ft-font-color':layoutColors.fontColor||'#f8fafc','--ft-muted-color':layoutColors.mutedColor||'#c0cbdc','--ft-heading-color':layoutColors.headingColor||'#ffffff','--ft-link-color':layoutColors.linkColor||'#8fbbff','--ft-input-text':layoutColors.inputTextColor||'#ffffff','--ft-input-bg':layoutColors.inputBackground||'#202633','--ft-border-color':layoutColors.borderColor||'#65728a','--ft-success':layoutColors.successColor||'#34d399','--ft-warning':layoutColors.warningColor||'#fbbf24','--ft-danger':layoutColors.dangerColor||'#fb7185','--ft-font-scale':(layoutColors.fontScale??100)/100,'--ft-font-weight':layoutColors.fontWeight??400,'--ft-contrast':(layoutColors.contrast??100)/100,'--ft-saturation':(layoutColors.saturation??100)/100,'--ft-line-height':(layoutColors.lineHeight??150)/100,'--ft-radius':(layoutColors.radius??12)+'px','--ft-photo-overlay':(layoutColors.photoOverlay??76)/100,'--ft-nav-opacity':(layoutColors.navOpacity??85)/100,'--ft-topbar-opacity':(layoutColors.topbarOpacity??88)/100,'--ft-settings-tab-bg':layoutColors.settingsTabBg||'#202a3c','--ft-settings-tab-text':layoutColors.settingsTabText||'#e8f0fc','--ft-settings-tab-active-text':layoutColors.settingsTabActiveText||'#ffffff','--ft-button-text':layoutColors.buttonText||'#ffffff','--ft-card-text':layoutColors.cardText||'#f8fafc','--ft-sidebar-custom-text':layoutColors.sidebarText||'#e1e8f5','--ft-topbar-custom-text':layoutColors.topbarText||'#f8fafc','--ft-shadow-strength':(layoutColors.shadowStrength??30)/100,'--ft-border-width':(layoutColors.borderWidth??1)+'px','--ft-letter-spacing':(layoutColors.letterSpacing??0)+'px','--ft-nav-hover-opacity':(layoutColors.navHoverOpacity??20)/100,'--ft-button-opacity':(layoutColors.buttonOpacity??100)/100,'--ft-field-opacity':(layoutColors.fieldOpacity??90)/100,'--ft-focus-width':(layoutColors.focusWidth??2)+'px','--ft-scrollbar-width':(layoutColors.scrollbarWidth??9)+'px','--ft-panel-padding':(layoutColors.panelPadding??16)+'px','--ft-transition-speed':(layoutColors.transitionSpeed??200)+'ms','--ft-wallpaper':workspaceWallpaper ? `url("${workspaceWallpaper}")` : undefined} as React.CSSProperties}>
       <LatestUpdateNotice uid={currentUser.id}/>
-      <Navbar
+      <Navbar searchOpen={globalSearchOpen} onSearchOpenChange={setGlobalSearchOpen}
+        preferences={navigation} commands={navigationCommands} onToggleSidebar={toggleNavigation} onNavigateHome={()=>navigateView('dashboard')} onOpenSettings={()=>openNavigationSettings('navigation')} onOpenTheme={()=>openNavigationSettings('appearance')} onOpenEvents={()=>navigateWorkspace('calendar')} onOpenNotes={()=>navigateWorkspace('notes')} onOpenSimulation={()=>navigateView('simulation')} onOpenReports={()=>navigateView('reports')} canCreate={authorizeProcessAction(currentUser,'create')} sync={{ready:sharedReady&&sharedStagesReady&&!sharedError&&!sharedStagesError&&processSyncPending===0,error:!!(sharedError||sharedStagesError),pending:processSyncPending}} now={now}
         currentUser={currentUser}
-        presenceLocation={resolvePresenceLocation({
-          currentView, settingsTab:settingsTab==='parameters'?(parameterSection==='advanced'?'general':parameterSection):settingsTab, simulationTab:resolveSimulationTab(currentView,simulationTab),
-          showGoogleSheetsModal: showGoogleSheetsModal && currentUser.role === 'Administrador',
-          showStageManagerModal,
-          showNewTaskModal: showNewTaskModal && authorizeProcessAction(currentUser, 'create'),
-          editingTask: Boolean(taskForEdit) && canEditProcess(currentUser),
-          transferringTask: Boolean(taskForTransfer),
-          changingStage: Boolean(taskForStageChange),
-          viewingTask: Boolean(selectedTask),
-        })}
+        presenceLocation={currentPresenceLocation}
         users={users}
         notifications={notifications}
         exportFile={exportFile}
@@ -1882,60 +1955,40 @@ export function App() {
       />
 
       {/* Avisos globais, conflitos e arquivos de exportação são exibidos
-          exclusivamente na Central de Notificações da Navbar. */}
+          exclusivamente na Central de Notificações isolada. */}
 
-      <div className="flex-1 flex w-full pl-16 lg:pl-56">
-        <Sidebar
-          order={sidebarOrder}
+      <div className="ft-nav-shell flex-1 flex w-full pl-16 lg:pl-56">
+        {/* Ambient globe is outside the scrolling and filtered main element. */}
+        <div className="ft-app-hologram-background pointer-events-none fixed inset-0 z-0 flex items-center justify-center overflow-hidden" aria-hidden="true">
+          <div style={{width:`min(${layoutColors.globeSize??620}px,75vw,75dvh)`}}>
+            <HoloGlobe size={layoutColors.globeSize??620}/>
+          </div>
+        </div>
+        <Sidebar minimizedProcesses={minimizedProcessIds.flatMap(id=>{const task=tasks.find(row=>row.id===id);return task?[task]:[];})} onRestoreProcess={id=>{if(selectedTask&&selectedTask.id!==id)setMinimizedProcessIds(ids=>ids.includes(selectedTask.id)?ids:[...ids,selectedTask.id]);restoreMinimizedProcess(id);}} onCloseMinimizedProcess={id=>setMinimizedProcessIds(ids=>ids.filter(value=>value!==id))} canCreate={authorizeProcessAction(currentUser,'create')} onOpenNewTask={()=>{if(authorizeProcessAction(currentUser,'create'))setShowNewTaskModal(true);}} onOpenSearch={()=>setGlobalSearchOpen(true)}
+          order={navigation.order} preferences={navigation} onPreferences={p=>{if(navigationPreview){setNavigationPreview(p);}else{try{localStorage.setItem(navigationKey(currentUser.id),JSON.stringify(p));setSavedNavigation(p);}catch{setNavigationNotice('Não foi possível memorizar grupos.');}}}} onToggle={toggleNavigation} onSettingsSection={openNavigationSettings} settingsSection={effectiveSettingsTab} dashboardTab={dashboardTab} clockReady={slaScheduleReady&&saturdayAccessReady&&!slaScheduleError&&!saturdayAccessError}
           currentView={currentView}
           calendarTab={calendarTab}
-          onSelectWorkspaceItem={item => {
-            setInlineSettingsOpen(false);setCalendarSettingsOpen(false);
-            setSelectedTask(null);
-            setCustomFilter(undefined);
-            if(item==='simulation'){setCurrentView('simulation');return;}
-            setCalendarTab(item === 'notes' ? 'notes' : 'calendar');
-            setCurrentView('calendar');
-          }}
-          onSelectView={(view) => {
-            setInlineSettingsOpen(false);setCalendarSettingsOpen(false);
-            setSelectedTask(null);
-            // Entradas antigas do menu agora abrem o mesmo editor dentro de Parâmetros.
-            // A origem do dado e as permissões permanecem intactas.
-            if (view === 'accounts') {setSettingsTab('parameters');setParameterSection('accounts');}
-            else if (view === 'rules_config') {setSettingsTab('parameters');setParameterSection('rules');}
-            else if (view === 'stage_config') {setSettingsTab('parameters');setParameterSection('stages');}
-            setCustomFilter(undefined);
-            if(view==='reports'){
-              setDashboardTab('reports');
-              setCurrentView('dashboard');
-            }else{
-              if(view==='dashboard')setDashboardTab('overview');
-              if(view==='all_tasks')setProcessTab('list');
-              if(view==='overdue')setOverdueTab('list');
-              setCurrentView(['accounts', 'rules_config', 'stage_config'].includes(view) ? 'advanced_settings' : view);
-            }
-          }}
+          onSelectWorkspaceItem={navigateWorkspace}
+          onSelectView={navigateView}
           currentUser={currentUser}
           tasks={tasks}
           stages={stages}
           now={now}
-          processDataReady={sharedReady&&sharedStagesReady}
+          processDataReady={sharedReady&&sharedStagesReady&&!sharedError&&!sharedStagesError&&processSyncPending===0}
           onOpenGoogleSheets={currentUser.role === 'Administrador' ? () => setShowGoogleSheetsModal(true) : undefined}
           linkedSpreadsheetId={linkedSpreadsheetId}
           onEditBrandImage={()=>setShowBrandSettings(true)}
         />
 
         <main className={`ft-unified-main relative isolate flex-1 p-4 sm:p-6 lg:p-8 overflow-y-auto min-w-0 ${currentView === 'dashboard' ? 'ft-unified-dashboard' : 'ft-unified-page'}`}>
-          {/* Globo holográfico central da versão original: permanece ATRÁS das janelas.
-              O detalhe do processo usa uma instância própria enquanto este plano fica oculto. */}
-          {!selectedTask && <div className="ft-app-hologram-background pointer-events-none fixed inset-y-16 right-0 left-16 z-0 flex items-center justify-center overflow-hidden lg:left-56" aria-hidden="true">
-            <div className="w-[min(620px,75vw)] translate-x-[7%] opacity-30">
-              <HoloGlobe size={620}/>
-            </div>
-          </div>}
           <div className="ft-app-foreground relative z-10">
-          <NavigationPageHeader view={currentView} dashboardTab={dashboardTab} processTab={processTab} overdueTab={overdueTab} calendarTab={calendarTab}
+          {navigationPreview&&<div className="rounded-xl border border-slate-500 bg-slate-900 p-3 mb-3 flex flex-wrap items-center gap-3 text-white"><strong className="flex-1">Prévia real de navegação</strong><button className="rounded border px-3 py-2 text-xs" onClick={discardNavigation}>Descartar</button><button className="rounded bg-indigo-700 px-3 py-2 text-xs text-white" onClick={applyNavigation}>Aplicar navegação</button></div>}{navigationNotice&&<p role="status" className="text-sm mb-2">{navigationNotice}</p>}
+          {themePreview&&<section aria-label="Prévia em tempo real" className="ft-theme-preview-banner sticky top-0 z-40 mb-3 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-slate-500 bg-slate-900 p-3 text-white shadow-lg">
+            <div className="min-w-0"><strong className="text-sm">Prévia em tempo real · {designTheme(themePreview.value.themeId)[1]}</strong><p className="text-xs"> {compareSavedTheme?'Exibindo o tema salvo para comparação.':'O próprio FLOWTASK exibe o tema em teste. Navegue normalmente, sem salvar.'}</p></div>
+            <div className="flex flex-wrap gap-2"><button type="button" className="rounded-lg border border-slate-400 px-3 py-2 text-xs font-semibold" onClick={()=>setCompareSavedTheme(v=>!v)}>{compareSavedTheme?'Voltar à prévia':'Comparar com tema salvo'}</button><button type="button" className="rounded-lg border border-slate-400 px-3 py-2 text-xs font-semibold" onClick={discardThemePreview}>Descartar</button><button type="button" className="rounded-lg bg-indigo-700 px-3 py-2 text-xs font-bold text-white" onClick={applyThemePreview}>Aplicar tema</button></div>
+          </section>}
+          {themeNotice&&<div role="status" className="mb-3 flex items-center justify-between gap-2 rounded-lg border border-slate-500 bg-slate-900 p-2 text-xs text-white"><span>{themeNotice}</span><button type="button" aria-label="Fechar aviso de aparência" onClick={()=>setThemeNotice('')}>Fechar</button></div>}
+          <NavigationPageHeader onNavigateHome={()=>navigateView('dashboard')} view={currentView} dashboardTab={dashboardTab} processTab={processTab} overdueTab={overdueTab} calendarTab={calendarTab}
             simulationTab={resolveSimulationTab(currentView,simulationTab)}
             settingsTab={settingsTab} parameterSection={parameterSection}
             isAdmin={currentUser.role==='Administrador'}
@@ -1952,62 +2005,39 @@ export function App() {
               setParameterSection(section);
               setCalendarSettingsOpen(false);setInlineSettingsOpen(true);
             }}/>
-          {(currentView==='calendar'||isSimulationView(currentView))&&<nav className="mb-5 flex flex-wrap items-center gap-2" aria-label="Ferramentas do Workspace">
-            {([['calendar','Calendário'],['notes','Notas'],['simulation','Simulação']] as const).map(([tab,label])=>{
-              const selected=tab==='simulation'?isSimulationView(currentView):currentView==='calendar'&&calendarTab===tab;
+
+          {primaryView==='all_tasks'&&renderInternalTabs('Gestão de processos',processInternalTabs)}
+          {primaryView==='advanced_settings'&&<nav aria-label="Configurações e informações" className="mb-5 flex flex-wrap items-center gap-2">
+            <button type="button" aria-current={currentView!=='about'&&currentView!=='audit'?'page':undefined} className={'ft-navigation-tab rounded-lg px-4 py-2.5 text-sm font-semibold '+(currentView!=='about'&&currentView!=='audit'?'ft-settings-tab-active bg-indigo-700 text-white':'ft-settings-tab-inactive border border-slate-200 bg-white text-slate-700')} onClick={()=>navigateView('advanced_settings')}>Configurações</button>
+            {currentUser.role==='Administrador'&&<button type="button" className="ft-navigation-tab rounded-lg px-4 py-2.5 text-sm font-semibold" onClick={()=>setShowGoogleSheetsModal(true)}>Google Sheets</button>}
+            <button type="button" aria-current={currentView==='audit'?'page':undefined} className={'ft-navigation-tab rounded-lg px-4 py-2.5 text-sm font-semibold '+(currentView==='audit'?'ft-settings-tab-active bg-indigo-700 text-white':'ft-settings-tab-inactive border border-slate-200 bg-white text-slate-700')} onClick={()=>navigateView('audit')}>Auditoria</button>
+            <button type="button" aria-current={currentView==='about'?'page':undefined} className={'ft-navigation-tab rounded-lg px-4 py-2.5 text-sm font-semibold '+(currentView==='about'?'ft-settings-tab-active bg-indigo-700 text-white':'ft-settings-tab-inactive border border-slate-200 bg-white text-slate-700')} onClick={()=>navigateView('about')}>Sobre o FLOWTASK</button>
+          </nav>}
+          {currentView==='calendar'&&<nav className="ft-nexus-nav" aria-label="Ferramentas do Workspace">
+            {([['calendar','Calendário'],['notes','Notas']] as const).map(([tab,label])=>{
+              const selected=!workspaceIntegrated&&calendarTab===tab;
               return <button key={tab} type="button" aria-current={selected?'page':undefined} onClick={()=>{
                 setInlineSettingsOpen(false);setCalendarSettingsOpen(false);
-                if(tab==='simulation')setCurrentView('simulation');
-                else {setCalendarTab(tab);setCurrentView('calendar');}
+                setWorkspaceIntegrated(false);setCalendarTab(tab);setCurrentView('calendar');
               }} className={`ft-navigation-tab rounded-lg px-5 py-2.5 text-sm font-semibold transition ${selected?'ft-settings-tab-active bg-indigo-700 text-white':'ft-settings-tab-inactive border border-slate-200 bg-white text-slate-700 hover:bg-slate-50'}`}>{label}</button>;
-            })}
+            })}<button type="button" aria-current={workspaceIntegrated?'page':undefined} className={'ft-navigation-tab rounded-lg px-5 py-2.5 text-sm font-semibold '+(workspaceIntegrated?'ft-settings-tab-active':'ft-settings-tab-inactive')} onClick={()=>{setWorkspaceIntegrated(true);setCalendarSettingsOpen(false);}}>Integrado</button>{workspaceIntegrated&&<label className="ft-nexus-split">Divisão <input type="range" min={40} max={75} value={workspaceSplit} onChange={e=>setWorkspaceSplit(Number(e.target.value))}/></label>}
           </nav>}
-          <CalendarView tasks={tasks} visible={currentView==='calendar'&&calendarTab==='calendar'} settingsOpen={calendarSettingsOpen&&currentView==='calendar'&&calendarTab==='calendar'} onCloseSettings={()=>setCalendarSettingsOpen(false)} userId={currentUser.id} onOpenTask={task=>setSelectedTask(task)} slaWorkSchedule={slaWorkSchedule} canManageSlaSchedule={currentUser.role==='Administrador'} onSaveSlaWorkSchedule={handleSaveSlaSchedule} slaScheduleReady={slaScheduleReady} slaScheduleError={slaScheduleError} saturdayAccessRevision={saturdayAccessRevision} saturdayAccessError={saturdayAccessError}/>
-          {currentView==='calendar'&&calendarTab==='notes'&&<div className="space-y-5"><NotesView uid={currentUser.id} tasks={tasks} stages={stages} processDataReady={sharedReady&&sharedStagesReady&&!sharedError&&!sharedStagesError&&processSyncPending===0}/></div>}
-          {currentView === 'dashboard' && (
-            <section className="ft-dashboard-unified-layout space-y-5" aria-label="Dashboard e Relatórios integrados">
-              <header className="ft-dashboard-unified-welcome">
-                <span className="ft-glass-kicker">FLOWTASK / VISÃO OPERACIONAL</span>
-                <h1>Bem-vindo, {currentUser.name}!</h1>
-                <p>Indicadores dos processos cadastrados · {now.toLocaleDateString('pt-BR')}</p>
-              </header>
-
-              <nav role="tablist" aria-label="Painéis de Dashboard e Relatórios"
-                className="flex flex-wrap gap-2 rounded-xl border border-cyan-400/40 bg-slate-950/90 p-2 shadow-lg">
-                {([['overview','Visão geral'],['reports','Relatórios e gráficos'],['intelligence','Analytics avançado'],['automation','Automações']] as const).map(([tab,label])=>
-                  <button key={tab} type="button" role="tab" id={'dashboard-tab-'+tab}
-                    aria-controls={'dashboard-panel-'+tab} aria-selected={dashboardTab===tab}
-                    onClick={()=>{setDashboardTab(tab);if(tab==='reports')setReportsVisited(true);}}
-                    className={`ft-navigation-tab rounded-lg px-5 py-2.5 text-sm font-bold transition focus-visible:ring-2 focus-visible:ring-cyan-300 ${dashboardTab===tab?'bg-cyan-400 text-slate-950':'border border-slate-500 bg-slate-800 text-white hover:bg-slate-700'}`}>
-                    {label}
-                  </button>)}
-              </nav>
-
-              <div role="tabpanel" id="dashboard-panel-overview" aria-labelledby="dashboard-tab-overview" hidden={dashboardTab!=='overview'}>
-                <DashboardView
-                  currentUserId={currentUser.id}
-                  isDashboardAdmin={currentUser.role === 'Administrador'}
-                  showMoveControls={dashboardMoveControls}
-                  tasks={tasks}
-                  stages={stages}
-                  users={users}
-                  now={now}
-                  onOpenTask={(task) => setSelectedTask(task)}
-                  onNavigateToFilter={handleNavigateToFilter}
-                  onOpenNewTask={() => setShowNewTaskModal(true)}
-                  onOpenGoogleSheets={currentUser.role === 'Administrador' ? () => setShowGoogleSheetsModal(true) : undefined}
-                />
-              </div>
-
-              {dashboardTab==='intelligence'&&<div role="tabpanel" id="dashboard-panel-intelligence" aria-labelledby="dashboard-tab-intelligence">{renderFlowSection('analytics')}</div>}
-              {dashboardTab==='automation'&&<div role="tabpanel" id="dashboard-panel-automation" aria-labelledby="dashboard-tab-automation">{renderFlowSection('rules')}</div>}
-              {reportsVisited&&<div role="tabpanel" id="dashboard-panel-reports" aria-labelledby="dashboard-tab-reports" hidden={dashboardTab!=='reports'}>
-                <ReportsView onBulkStageAdvance={authorizeProcessAction(currentUser,'approve')?handleBulkStageAdvance:undefined} tasks={tasks} stages={stages} users={users} now={now} onOpenTask={task=>setSelectedTask(tasks.find(item=>item.id===task.id)||task)}/>
-              </div>}
-            </section>
-          )}
-
-          {currentView==='all_tasks'&&<nav aria-label="Subabas de Processos" className="mb-5 flex flex-wrap gap-2">{([['list','Todos os processos'],['queue','Fila inteligente']] as const).map(([id,label])=><button type="button" key={id} aria-current={processTab===id?'page':undefined} onClick={()=>setProcessTab(id)} className={'ft-navigation-tab rounded-lg px-5 py-2.5 text-sm font-semibold '+(processTab===id?'ft-settings-tab-active bg-indigo-700 text-white':'ft-settings-tab-inactive border border-slate-200 bg-white text-slate-700')}>{label}</button>)}</nav>}
+          <div className={currentView==='calendar'?'ft-nexus-workspace'+(workspaceIntegrated?' ft-nexus-integrated':''):'contents'} style={{'--ft-nexus-split':workspaceSplit+'%'} as React.CSSProperties}><div className={currentView==='calendar'&&(calendarTab==='calendar'||workspaceIntegrated)?'ft-nexus-calendar':'contents'}><CalendarView tasks={tasks} visible={currentView==='calendar'&&(calendarTab==='calendar'||workspaceIntegrated)} settingsOpen={calendarSettingsOpen&&currentView==='calendar'&&(calendarTab==='calendar'||workspaceIntegrated)} onCloseSettings={()=>setCalendarSettingsOpen(false)} userId={currentUser.id} onOpenTask={task=>setSelectedTask(task)} slaWorkSchedule={slaWorkSchedule} canManageSlaSchedule={currentUser.role==='Administrador'} onSaveSlaWorkSchedule={handleSaveSlaSchedule} slaScheduleReady={slaScheduleReady} slaScheduleError={slaScheduleError} saturdayAccessRevision={saturdayAccessRevision} saturdayAccessError={saturdayAccessError}/>
+          </div>{currentView==='calendar'&&(calendarTab==='notes'||workspaceIntegrated)&&<div className="ft-nexus-notes"><NotesView uid={currentUser.id} tasks={tasks} stages={stages} processDataReady={sharedReady&&sharedStagesReady&&!sharedError&&!sharedStagesError&&processSyncPending===0}/></div>}</div>
+          {currentView === 'dashboard' && <OperationsCenter
+              tasks={tasks} stages={stages} users={users} now={now}
+              dataReady={sharedReady&&sharedStagesReady&&!sharedError&&!sharedStagesError&&processSyncPending===0}
+              clockReady={slaScheduleReady&&saturdayAccessReady&&!slaScheduleError&&!saturdayAccessError}
+              currentUserId={currentUser.id} isAdmin={currentUser.role==='Administrador'} showMoveControls={dashboardMoveControls}
+              mode={dashboardTab} onMode={tab=>{setDashboardTab(tab);if(tab==='reports')setReportsVisited(true);}}
+              onOpenTask={task=>setSelectedTask(task)} onNavigateToFilter={handleNavigateToFilter}
+              onSheets={currentUser.role==='Administrador'?()=>setShowGoogleSheetsModal(true):undefined}
+              onSettings={()=>{setInlineSettingsOpen(false);setCalendarSettingsOpen(false);setDashboardSettingsOpen(true);}}
+              renderIntelligence={(section,scope)=>renderFlowSection(section,scope)}
+              reports={reportsVisited&&<ReportsView onBulkStageAdvance={authorizeProcessAction(currentUser,'approve')?handleBulkStageAdvance:undefined} tasks={tasks} stages={stages} users={users} now={now} onOpenTask={task=>setSelectedTask(tasks.find(item=>item.id===task.id)||task)}/>}
+            />}
+ 
+          {currentView==='all_tasks'&&<nav aria-label="Subabas de Processos" className="ft-hub-subnav mb-2 flex flex-wrap gap-2">{([['list','Todos os processos'],['queue','Fila inteligente']] as const).map(([id,label])=><button type="button" key={id} aria-current={processTab===id?'page':undefined} onClick={()=>setProcessTab(id)} className={'ft-navigation-tab rounded-lg px-5 py-2.5 text-sm font-semibold '+(processTab===id?'ft-settings-tab-active bg-indigo-700 text-white':'ft-settings-tab-inactive border border-slate-200 bg-white text-slate-700')}>{label}</button>)}{authorizeProcessAction(currentUser,'create')&&<button type="button" className="ft-hub-create" onClick={()=>setShowNewTaskModal(true)}>+ Novo processo</button>}</nav>}
           {currentView==='all_tasks'&&processTab==='queue'&&renderFlowSection('queue')}
           {currentView === 'all_tasks' && processTab!=='queue' && (
             <ProcessListView
@@ -2031,13 +2061,16 @@ export function App() {
               onOpenEdit={(task) => setTaskForEdit(task)}
               onDeleteTask={handleDeleteTask}
               onDeleteDuplicateTask={handleDeleteDuplicateTask}
-              onOpenNewTask={() => setShowNewTaskModal(true)}
+              onOpenNewTask={authorizeProcessAction(currentUser,'create')?()=>setShowNewTaskModal(true):undefined}
               onOpenGoogleSheets={currentUser.role === 'Administrador' ? () => setShowGoogleSheetsModal(true) : undefined}
-              title="Todos os Processos e Tarefas"
+              title="Processos"
+              processHub
+              hubUserName={currentUser.name}
               defaultFilter={customFilter}
             />
           )}
 
+          {currentView==='conference'&&(!sharedReady||!sharedStagesReady||sharedError||sharedStagesError||processSyncPending>0?<p role="status">Aguardando confirmação dos processos e etapas.</p>:<ProcessListView tasks={tasks.filter(t=>matchesDashboardStage(t,stages,'__conferencia',now))} stages={stages} users={users} now={now} onOpenTask={task=>setSelectedTask(task)} onOpenStageChange={task=>{if(authorizeProcessAction(currentUser,'approve'))setTaskForStageChange(task);}} onOpenTransfer={task=>{if(authorizeProcessAction(currentUser,'transfer'))setTaskForTransfer(task);}} onOpenEdit={task=>setTaskForEdit(task)} onDeleteTask={handleDeleteTask} onBulkStageAdvance={authorizeProcessAction(currentUser,'approve')?handleBulkStageAdvance:undefined} title="Processos em conferência" processHub hubUserName={currentUser.name}/>)}
           {currentView === 'my_tasks' && (
             <ProcessListView
               onBulkStageAdvance={authorizeProcessAction(currentUser,'approve')?handleBulkStageAdvance:undefined}
@@ -2055,6 +2088,7 @@ export function App() {
             />
           )}
 
+          {currentView==='correction'&&<section className="space-y-4"><nav aria-label="Subabas de correção" className="flex flex-wrap gap-2">{([['waiting','Aguardando correção'],['working','Em correção'],['recheck','Aguardando reconferência'],['history','Histórico de correções']] as const).map(([id,label])=><button key={id} className="ft-navigation-tab rounded-lg px-4 py-2" aria-current={correctionTab===id?'page':undefined} onClick={()=>setCorrectionTab(id)}>{label}</button>)}</nav>{!sharedReady||!sharedStagesReady||sharedError||sharedStagesError||processSyncPending>0?<p role="status">Aguardando dados confirmados.</p>:correctionTab==='history'?<div className="space-y-2">{correctionProcesses(tasks,stages,'history').map(task=><details key={task.id} className="rounded-xl border p-3"><summary>{task.processNumber} · {task.taskName}</summary><button className="rounded border px-3 py-1" onClick={()=>setSelectedTask(task)}>Abrir processo</button>{correctionHistory(task).map(h=><p key={h.id} className="text-xs py-2">{h.timestamp} · {h.previousStageName} → {h.newStageName} · {h.user} {h.reason?'· '+h.reason:''}</p>)}</details>)}</div>:<><ProcessListView tasks={correctionProcesses(tasks,stages,correctionTab)} stages={stages} users={users} now={now} onOpenTask={task=>setSelectedTask(task)} onOpenStageChange={task=>{if(authorizeProcessAction(currentUser,'approve'))setTaskForStageChange(task);}} onOpenTransfer={task=>{if(authorizeProcessAction(currentUser,'transfer'))setTaskForTransfer(task);}} onOpenEdit={task=>setTaskForEdit(task)} onDeleteTask={handleDeleteTask} title="Processos em correção"/><div className="space-y-2">{correctionProcesses(tasks,stages,correctionTab).map(task=><details key={task.id} className="rounded border p-3"><summary>{task.processNumber} · Pendências e devoluções</summary>{(task.pendings||[]).filter(p=>!['concluida','cancelada'].includes(p.status)).map(p=><p key={p.id} className="text-xs">{p.description} · {p.assignee}</p>)}{correctionHistory(task).slice(-3).map(h=><p className="text-xs" key={h.id}>{h.timestamp} · {h.previousStageName} → {h.newStageName} · {h.reason||'Motivo não registrado'}</p>)}</details>)}</div></>}</section>}
           {currentView==='overdue'&&<nav aria-label="Subabas de Processos Vencidos" className="mb-5 flex flex-wrap gap-2">{([['list','Processos vencidos'],['risk','Flow Risk']] as const).map(([id,label])=><button type="button" key={id} aria-current={overdueTab===id?'page':undefined} onClick={()=>setOverdueTab(id)} className={'ft-navigation-tab rounded-lg px-5 py-2.5 text-sm font-semibold '+(overdueTab===id?'ft-settings-tab-active bg-indigo-700 text-white':'ft-settings-tab-inactive border border-slate-200 bg-white text-slate-700')}>{label}</button>)}</nav>}
           {currentView==='overdue'&&overdueTab==='risk'&&renderFlowSection('risk')}
           {currentView === 'overdue' && overdueTab!=='risk' && (!sharedReady||!sharedStagesReady) && (
@@ -2108,7 +2142,7 @@ export function App() {
               enableApprovalSummary={approvalTab==='pending'}
               onBulkApprovalForwarding={approvalTab==='pending'&&canEditProcess(currentUser)?handleBulkApprovalForwarding:undefined}
               onBulkApprovalDecision={approvalTab==='sent'&&canEditProcess(currentUser)&&authorizeProcessAction(currentUser,'decide_approval')
-                ?(items,dateTime)=>handleAssistantBatch('approve',items,dateTime):undefined}
+                ?handleBulkApprovalDecision:undefined}
               title={APPROVAL_NAVIGATION_TABS.find(tab=>tab.id===approvalTab)!.label}
             />
             </>;
@@ -2178,7 +2212,7 @@ export function App() {
                   {tab.label} <span className="ml-2 rounded-full bg-slate-500/20 px-2 py-0.5 tabular-nums">{archiveBuckets[tab.id].length}</span>
                 </button>)}
               </nav>
-              <p className="mb-3 text-xs text-slate-400">{archiveTab==='pending'?'Processos finalizados aptos ao envio ou na etapa de Arquivo sem encaminhamento confirmado. Se houver impedimentos, regularize-os antes de enviar.':'Processos com remessa, arquivamento ou movimentação confirmada para a etapa Arquivo e requisitos atendidos.'}</p>
+              <p className="mb-3 text-xs text-slate-400">{archiveTab==='pending'?'Processos aptos ou na etapa de Arquivo sem data e hora de entrega confirmadas. Selecione os processos e registre a entrega efetiva.':'Processos com data e hora efetivas da entrega ao Arquivo registradas e requisitos atendidos.'}</p>
               <ProcessListView key={'archive-'+archiveTab}
               onBulkStageAdvance={authorizeProcessAction(currentUser,'approve')?handleBulkStageAdvance:undefined}
                 enableArchiveSummary={archiveTab==='sent'}
@@ -2223,6 +2257,7 @@ export function App() {
           {isSimulationView(currentView)&&<SimulationView tasks={tasks} userId={currentUser.id} onSaveAllGeneratedComments={handleSaveAllGeneratedComments} isAdmin={currentUser.role==='Administrador'} tab={resolveSimulationTab(currentView,simulationTab)} onTabChange={tab=>{setSimulationTab(tab);setCurrentView('simulation');}} onSaveInstallments={(id,data)=>{const current=tasks.find(t=>t.id===id);return current?handleUpdateTask(synchronizeMaintenanceToAdmin(current,data)):false;}} onSaveGeneratedComment={handleSaveGeneratedComment} onSaveFinancialSourceValue={handleSaveSimulationSource} onAddFinancialSourceItem={handleAddSimulationSource} onNavigateToProcess={(task,tab)=>{setCommentRequestedTab(tab);setSelectedTask(tasks.find(current=>current.id===task.id)||task);}}/>}
 
           {(['advanced_settings', 'rules_config', 'accounts', 'stage_config'] as NavView[]).includes(currentView) && renderSettingsEditors()}
+          <AccountSessionPanel user={currentUser} location={currentPresenceLocation} visible={currentView==='advanced_settings'&&effectiveSettingsTab==='session'} sync={{ready:sharedReady&&sharedStagesReady&&!sharedError&&!sharedStagesError&&processSyncPending===0,error:!!(sharedError||sharedStagesError),pending:processSyncPending}} onTheme={()=>openNavigationSettings('appearance')} onNavigation={()=>openNavigationSettings('navigation')}/>
 
           {currentView === 'about' && (
             <AboutAppView onDecline={exitAccount} confirmed={aboutTermsConfirmed} onConfirm={confirmAboutTerms} />
@@ -2293,6 +2328,7 @@ export function App() {
           users={users}
           currentUser={currentUser}
           now={now}
+          onMinimize={()=>minimizeProcess(selectedTask)}
           onClose={() => {setSelectedTask(null);setCommentRequestedTab(undefined);}}
           onOpenStageChange={(task) => { if (authorizeProcessAction(currentUser, 'approve')) setTaskForStageChange(task); else window.alert('Sem permissão para alterar etapas.'); }}
           onOpenTransfer={(task) => { if (authorizeProcessAction(currentUser, 'transfer')) setTaskForTransfer(task); else window.alert('Sem permissão para transferir processos.'); }}
@@ -2411,6 +2447,8 @@ export function App() {
         <StageManagerModal
           stages={stages}
           usedStageIds={tasks.map(task=>task.currentStageId)}
+          tasks={tasks}
+          processesReady={sharedReady&&sharedStagesReady&&sharedStagesExists&&!sharedError&&!sharedStagesError&&processSyncPending===0}
           currentUser={currentUser}
           onClose={() => setShowStageManagerModal(false)}
           onUpdateStages={handleUpdateStages}
@@ -2451,9 +2489,7 @@ export function App() {
 
         />
       )}
-      <ProcessAssistant key={currentUser.id} userName={currentUser.name} userId={currentUser.id} tasks={tasks} stages={stages} ready={sharedReady&&sharedStagesReady&&!sharedError&&!sharedStagesError}
-        canApprove={canEditProcess(currentUser)&&authorizeProcessAction(currentUser,'decide_approval')}
-        canForward={canEditProcess(currentUser)} onOpenTask={setSelectedTask} onBatch={handleAssistantBatch}/>
+      
     </div>
     </NewFeaturesProvider>
   );

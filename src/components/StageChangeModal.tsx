@@ -90,9 +90,9 @@ export const StageChangeModal: React.FC<StageChangeModalProps> = ({
   };
 
   return (
-    <div className="fixed inset-0 z-50 bg-slate-900/80 backdrop-blur-xs flex items-center justify-center p-3 sm:p-4 overflow-y-auto">
-      <div className="ft-stage-change-modal ft-globe-shell bg-white rounded-2xl shadow-2xl border border-slate-200 w-full max-w-xl overflow-hidden my-auto">
-        <div className="p-4 sm:p-5 border-b border-slate-200 bg-slate-900 text-white flex items-center justify-between">
+    <div className="fixed inset-0 z-50 bg-slate-900/80 backdrop-blur-xs flex items-center justify-center p-2 sm:p-3 overflow-hidden">
+      <div className="ft-stage-change-modal ft-globe-shell bg-white rounded-2xl shadow-2xl border border-slate-200 w-full max-w-xl overflow-hidden flex flex-col min-h-0">
+        <div className="ft-stage-change-header px-4 py-2 border-b border-slate-200 bg-slate-900 text-white flex items-center justify-between shrink-0 gap-2">
           <div className="flex items-center gap-2.5">
             <div className="w-8 h-8 rounded-lg bg-indigo-600 flex items-center justify-center">
               <Clock className="w-4 h-4 text-white" />
@@ -116,7 +116,8 @@ export const StageChangeModal: React.FC<StageChangeModalProps> = ({
           </button>
         </div>
 
-        <form onSubmit={handleSubmit} className="p-5 space-y-4">
+        <form onSubmit={handleSubmit} className="flex flex-col min-h-0 flex-1 overflow-hidden">
+          <div className="ft-stage-change-body min-h-0 overflow-y-auto overscroll-contain px-4 py-3 space-y-3">
           <div className="bg-slate-50 p-3.5 rounded-xl border border-slate-200 space-y-2">
             <div className="text-[11px] font-bold text-slate-500 uppercase tracking-wider">
               Etapa Atual a Ser Encerrada
@@ -162,7 +163,7 @@ export const StageChangeModal: React.FC<StageChangeModalProps> = ({
           </div>
 
           <p className="text-xs text-indigo-800">Você pode escolher qualquer etapa, inclusive retornar para uma anterior ou pular etapas. O processo será exibido nas abas configuradas para a etapa escolhida.</p>
-           {isArchiveStage(nextStageObj)&&<p className="text-xs text-slate-600"><strong>Data efetiva de arquivo/remessa:</strong> definida na geração do relatório.</p>}
+          {isArchiveStage(nextStageObj)&&<p className="text-xs text-slate-600">Esta mudança de etapa mantém o processo em Pendentes de envio até confirmar a data e hora da entrega ao Arquivo.</p>}
            {destinationRequirements.length>0&&<div role="status" className="rounded-lg border border-amber-300 bg-amber-50 p-3 text-xs text-amber-900"><strong>{isArchiveStage(nextStageObj)?'Requisitos para encaminhamento ao Arquivo':currentUser.role==='Administrador'?'Requisitos pendentes — administrador pode justificar a exceção':'Requisitos para a etapa de destino'}</strong><ul className="mt-1 list-disc pl-5">{destinationRequirements.map(item=><li key={item}>{item}</li>)}</ul><p className="mt-1">{isArchiveStage(nextStageObj)?'Conclua a revisão final antes da remessa.':'Preencha os dados na aba Pagamento e confirme a conferência financeira na revisão da etapa.'}</p></div>}
           {nextStageObj&&<div role="status" className="rounded-lg border border-indigo-200 bg-indigo-50 p-3 text-xs font-semibold text-indigo-900">Destino: {nextStageObj.name} · Aba: {nextStageObj.sidebarGroup||'Processos'} · SLA: {nextHasSla?'48 horas úteis':'sem cobrança de SLA'}</div>}
           <div className="p-3 bg-indigo-50/80 border border-indigo-200 rounded-xl text-xs text-indigo-900 flex items-start gap-2.5">
@@ -183,7 +184,7 @@ export const StageChangeModal: React.FC<StageChangeModalProps> = ({
               value={comment}
               onChange={(e) => {setComment(e.target.value);setCommentEdited(true);setError(null);}}
               placeholder="Comentário sugerido para encaminhamento, podendo acrescentar observações técnicas."
-              rows={isApprovalDestination(nextStageObj)?10:8}
+              rows={isApprovalDestination(nextStageObj)?6:4}
               required
               className="ft-stage-change-field w-full text-xs p-2.5 bg-white border border-slate-300 rounded-lg text-slate-900 placeholder:text-slate-500"
             />
@@ -207,7 +208,8 @@ export const StageChangeModal: React.FC<StageChangeModalProps> = ({
             </p>
           )}
 
-          <div className="pt-3 border-t border-slate-200 flex items-center justify-between">
+          </div>
+          <div className="ft-stage-change-footer shrink-0 px-4 py-2 border-t border-slate-200 flex flex-wrap gap-2 items-center justify-between">
             <span className="text-[11px] text-slate-400">
               Operador: <strong>{currentUser.name}</strong>
             </span>

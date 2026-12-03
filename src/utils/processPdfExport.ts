@@ -2,7 +2,7 @@ import {documentMediumInventory,processArchiveMediumLabel} from './documentMediu
 import {totalRetentionPercent} from './retentionBreakdown';
 import {inspectionDeadlineApplies} from './processCompletion';
 import {finalCommentText} from './finalCommentText';
-import {getRemittanceTasks,currentRemittanceDay} from './processRemittance';
+import {getRemittanceTasks,formatRemittanceDelivery,validRecordedDelivery,currentRemittanceDay} from './processRemittance';
 import {isOutsideClientResponsibility} from './revenueResponsibility';
 import {withAdministrativeDefaultingDate} from './officialProcessComment';
 import {formatCpfCnpj} from './cpfCnpj';
@@ -574,9 +574,8 @@ export function exportArchiveRemittancePDF(tasks: ProcessTask[], singleProcessNu
 
   const pageWidth = doc.internal.pageSize.getWidth();
   const pageHeight = doc.internal.pageSize.getHeight();
-  const issuedAt=options?.issuedAt||new Date();
+  const issuedAt=options?.issuedAt??new Date();
   const emitedAt=issuedAt.toLocaleString('pt-BR',{timeZone:'America/Araguaina'});
-  const effectiveDay=currentRemittanceDay(issuedAt).split('-').reverse().join('/');
 
   // Filtrar se for um processo específico ou todos os arquivados
   const targetTasks = getRemittanceTasks(tasks,singleProcessNumber,options?.explicitSelection);
@@ -584,7 +583,7 @@ export function exportArchiveRemittancePDF(tasks: ProcessTask[], singleProcessNu
   // Cabeçalho Oficial de Remessa
   let currentY = drawReportHeader(doc, 'GUIA DE REMESSA DE PROCESSOS', [
     `Destinação: ${[...new Set(targetTasks.map(t=>(options?.batchId?t.remittances?.find(row=>row.batchId===options.batchId):t.remittances?.[0])?.destination||t.archiveDestination||'Arquivo & Financeiro'))].join(' / ')} | Emissão: ${emitedAt}`,
-    `Data efetiva de arquivo/remessa: ${effectiveDay} | Total de processos na remessa: ${targetTasks.length}`,
+    `Total de processos na remessa: ${targetTasks.length}`,
   ],false,false);
 
   doc.setTextColor(15, 23, 42);
@@ -606,7 +605,7 @@ export function exportArchiveRemittancePDF(tasks: ProcessTask[], singleProcessNu
       t.category,
       `${t.enterprise} (${t.quadra}/${t.lote})`,
       formatBRL(liquidAmount),
-      [dest,entry?.notes].filter(Boolean).join(" — "),
+      [dest,entry?.notes,validRecordedDelivery(entry)&&entry?.effectiveSentAt?"Entrega: "+formatRemittanceDelivery(entry.effectiveSentAt):"Entrega não confirmada"].filter(Boolean).join(" — "),
       processArchiveMediumLabel(t),
     ];
   });
@@ -686,9 +685,9 @@ export function exportArchiveRemittancePDF(tasks: ProcessTask[], singleProcessNu
   currentY += 6;
   doc.setFontSize(6.5);
   doc.setTextColor(148, 163, 184);
-  doc.text('Data: '+emitedAt+'   Carimbo / Matrícula', 14 + colWidth / 2, currentY, { align: 'center' });
-  doc.text('Data: '+emitedAt+'   Carimbo / Matrícula', 22 + colWidth * 1.5, currentY, { align: 'center' });
-  doc.text('Data: '+emitedAt+'   Carimbo / Matrícula', 30 + colWidth * 2.5, currentY, { align: 'center' });
+  doc.text('Data: ____/____/______   Carimbo / Matrícula', 14 + colWidth / 2, currentY, { align: 'center' });
+  doc.text('Data: ____/____/______   Carimbo / Matrícula', 22 + colWidth * 1.5, currentY, { align: 'center' });
+  doc.text('Data: ____/____/______   Carimbo / Matrícula', 30 + colWidth * 2.5, currentY, { align: 'center' });
 
   // Rodapé
   const totalPages = doc.getNumberOfPages();

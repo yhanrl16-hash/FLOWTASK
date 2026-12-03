@@ -2,6 +2,7 @@ import type {ProcessTask,Stage} from '../types';
 import {isProcessInNavigationGroup} from './processNavigationCounts';
 import {missingArchiveRequirements,needsStageRecall,isArchiveStage} from './postApprovalRequirements';
 import {isFormalFinalStage} from './unilateralFinancialFinalization';
+import {hasActualArchiveRecord} from './myPendingTasks';
 import {isTaskCanceled} from './sla';
 
 export const ARCHIVE_NAVIGATION_TABS=[
@@ -19,6 +20,7 @@ export function archiveNavigationBucket(task:ProcessTask,stages:Stage[]):Archive
  // permanece visível em Pendentes, sem dispensar a validação de remessa.
  if(isArchiveStage(stage))return 'pending';
  if(needsStageRecall(task,stages))return null;
+ if(hasActualArchiveRecord(task))return 'pending';
  if(task.isArchived||!stage||stage.isApprovalStage||stage.isPaymentStage)return null;
  const readyStage=isFormalFinalStage(stage)||isArchiveStage(stage);
  if(!readyStage||missingArchiveRequirements(task).length)return null;

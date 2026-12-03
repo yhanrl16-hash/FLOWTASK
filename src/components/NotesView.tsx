@@ -6,7 +6,7 @@ import type {ProcessTask,Stage} from '../types';
 import {buildSystemApprovalNotes,type SystemApprovalNote} from '../utils/systemApprovalNotes';
 import {
  createUserNote,deleteUserNote,importLegacyNotesForUser,legacyNotesFromBrowser,
- moveUserNote,newUserNote,noteMigrationDone,patchUserNote,watchUserNotes,NOTE_COLORS
+ moveUserNote,newUserNote,noteMigrationDone,patchUserNote,watchUserNotes,NOTE_COLORS,defaultNoteCategoryColor
 } from '../services/sharedNotes';
 import type {NotePatch,NoteVisibility,UserNote} from '../services/sharedNotes';
 
@@ -236,7 +236,7 @@ export function NoteCard({note,onChange,onDelete,onVisibilityChange,busy=false}:
    <label className="flex flex-wrap items-center gap-2 text-xs font-semibold text-slate-900">
     Categoria
     <select className="ft-light-input min-h-9 min-w-0 rounded-lg border px-3 py-2" value={note.category||''}
-     onChange={event=>onChange({category:event.target.value})}>
+     onChange={event=>onChange({category:event.target.value,color:defaultNoteCategoryColor(event.target.value)})}>
      <option value="">Sem categoria</option>
      {[...new Set([...processNoteCategories(),...(note.category?[note.category]:[])])].map(category=>
       <option key={category} value={category}>{category}</option>)}
@@ -514,8 +514,8 @@ export function NotesView({uid,tasks=[],stages=[],processDataReady=false}:{uid:s
   }catch(problem){report(problem);}
   finally{if(active.current)setImporting(false);}
  };
- return <section className="space-y-4" aria-label="Blocos de notas">
-  <div className="flex flex-wrap justify-between items-center gap-3">
+ return <section className="ft-nexus-notes-content space-y-2" aria-label="Blocos de notas">
+  <div className="flex flex-wrap justify-center items-center gap-2">
    <div>
     <h2 className="text-xl font-bold">Blocos de notas</h2>
     <p className="text-xs opacity-75">Notas públicas da equipe e notas privadas da sua conta.</p>

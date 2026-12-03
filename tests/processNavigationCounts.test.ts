@@ -42,9 +42,9 @@ assert.ok(!isProcessInNavigationGroup(row('review','review'),stages,'completed')
 assert.ok(isProcessInNavigationGroup(row('unclassified','legacy-final'),stages,'completed'),
  'Etapa final sem agrupamento conserva o fallback original');
 
-const archive=row('archived','review',{isArchived:true});
+const archive=row('archived','review',{isArchived:true,remittances:[{destination:'Arquivo Geral',sentAt:'2026-11-09T10:00:00Z',effectiveSentAt:'2026-11-09T09:00:00.000Z'} as NonNullable<ProcessTask['remittances']>[number]]});
 const remitted=row('remitted','review',{remittances:[{
- id:'remittance-1',destination:'Arquivo & Financeiro',sentAt:'2026-11-09T10:00:00.000Z',
+ id:'remittance-1',destination:'Arquivo & Financeiro',sentAt:'2026-11-09T10:00:00.000Z',effectiveSentAt:'2026-11-09T09:00:00.000Z',
 } as NonNullable<ProcessTask['remittances']>[number]]});
 assert.equal(getProcessesInNavigationGroup([archive,remitted],stages,'archive').length,2,
  'O grupo Arquivo deve respeitar arquivamento e remessas vigentes');
@@ -67,27 +67,29 @@ assert.equal(isProcessOverdue(exempt,stages,now),false,'Etapas finais não vence
 assert.deepEqual(getOverdueProcesses([expired,paused,latePaused,exempt],stages,now).map(t=>t.id),['expired']);
 
 const finishedStages=[...stages,{id:'custom-done',name:'Concluído',order:7,sidebarGroup:'Concluído'} as Stage];
-const unified=[row('both','final',{isArchived:true}),row('custom','custom-done'),row('final-only','final')];
+const unified=[row('both','final',{isArchived:true,remittances:archive.remittances}),row('custom','custom-done'),row('final-only','final')];
 assert.deepEqual(getUnifiedArchiveProcesses(unified,finishedStages).map(item=>item.id),['both'],
  'Arquivo inclui apenas arquivados com requisitos concluídos');
-const dashboard=readFileSync('src/components/DashboardView.tsx','utf8');
+const dashboardView=readFileSync('src/components/DashboardView.tsx','utf8');
+const dashboard=dashboardView+readFileSync('src/utils/dashboardSnapshot.ts','utf8');
 const sidebar=readFileSync('src/components/Sidebar.tsx','utf8');
+const navLists=readFileSync('src/utils/navigationGroupCounts.ts','utf8');
 const app=readFileSync('src/App.tsx','utf8');
 for(const group of ['approvals','payments','completed'] as const){
  assert.ok(dashboard.includes(group==='approvals'?'approvalNavigationCount(tasks,stages,now)':`getProcessesInNavigationGroup(tasks,stages,'${group}').length`),
   'Dashboard deve usar o grupo real: '+group);
- assert.ok(sidebar.includes(group==='approvals'?'approvalNavigationCount(tasks,stages,now)':`getProcessesInNavigationGroup(tasks,stages,'${group}').length`),
+ assert.ok(navLists.includes(group==='approvals'?'getApprovalNavigationBuckets(tasks,stages,now)':`getProcessesInNavigationGroup(tasks,stages,'${group}')`),
   'Menu deve contar o mesmo grupo: '+group);
  assert.ok(app.includes(group==='approvals'?'tasks={buckets[approvalTab]}':`tasks={getProcessesInNavigationGroup(tasks,stages,'${group}')}`),
   'Clique no menu deve abrir o mesmo conjunto: '+group);
  assert.ok(dashboard.includes(`onNavigateToFilter('group', '${group}')`),
   'Clique no card deve abrir a lista visual correta: '+group);
 }
-assert.ok(sidebar.includes('archiveNavigationCount(tasks,stages)')&&dashboard.includes('archiveNavigationCount(tasks,stages)'),'Contagem do Arquivo soma as duas subguias reais');
+assert.ok(navLists.includes('getArchiveNavigationBuckets(tasks,stages)')&&dashboard.includes('archiveNavigationCount(tasks,stages)'),'Contagem do Arquivo soma as duas subguias reais');
 assert.ok(app.includes('tasks={archiveBuckets[archiveTab]}')&&app.includes('getArchiveNavigationBuckets(tasks,stages)'),'Arquivo usa a lista única');
-assert.ok(sidebar.includes("id: 'completed'"),'Finalizados possui menu próprio');
+assert.ok(sidebar.includes("id: 'completed'"),'Finalizados permanece disponível no catálogo interno');
 assert.ok(app.includes("tasks={getOverdueProcesses(tasks,stages,now)}"));
-assert.ok(sidebar.includes("getOverdueProcesses(tasks,stages,now).length"));
+assert.ok(navLists.includes("getOverdueProcesses(tasks,stages,now)"));
 assert.ok(dashboard.includes('calculateProcessSLA(t, stages, now)'),
  'Indicadores de SLA devem considerar pausas e isenções');
 assert.ok(dashboard.includes('emEtapaFinalCount'),
@@ -100,9 +102,9 @@ assert.ok(sharedStagesSource.includes('includeMetadataChanges:true')&&sharedStag
  'Configuração de etapas em cache não pode redefinir SLA e grupos antes da confirmação');
 assert.ok(app.includes("currentView === 'overdue' && sharedReady && sharedStagesReady"),
  'Lista de vencidos exige processos e etapas confirmados');
-assert.ok(app.includes('processDataReady={sharedReady&&sharedStagesReady}'),
+assert.ok(app.includes('processDataReady={sharedReady&&sharedStagesReady&&!sharedError&&!sharedStagesError&&processSyncPending===0}'),
  'Menu usa a mesma condição de prontidão da listagem');
-assert.ok(sidebar.includes('processDataReady && item.badge'),
+assert.ok(sidebar.includes('processDataReady&&preferences.showCounts&&count!==undefined'),
  'Não apresentar badge falso durante carregamento inicial');
 console.log('Dashboard e menu: 94 totais, 31 agrupados/1 etapa final, aprovação, pagamento, arquivo, remessas e SLA coerentes OK.');
 
@@ -111,7 +113,7 @@ const financeOnly=row('finance-only','final',{isArchived:true,archiveDestination
 const recordedWithMissingRequirements={...remitted,pendings:[],customFields:{}};
 const subsequentFinance={...remitted,id:'subsequent-finance',remittances:[...(remitted.remittances||[]),{...remitted.remittances![0],id:'finance',destination:'Depto Financeiro' as const,sentAt:'2026-11-10T10:00:00Z'}]};
 const canceled={...remitted,currentStageId:'stage-12'};
-assert.deepEqual(getUnifiedArchiveProcesses([noEvidence,financeOnly,recordedWithMissingRequirements,subsequentFinance,canceled],stages).map(t=>t.id),['remitted','subsequent-finance']);
+assert.deepEqual(getUnifiedArchiveProcesses([noEvidence,financeOnly,recordedWithMissingRequirements,subsequentFinance,canceled],stages).map(t=>t.id),['subsequent-finance']);
 assert.ok(!isProcessInNavigationGroup(noEvidence,stages,'completed'));
 assert.ok(!isProcessInNavigationGroup({...remitted,currentStageStartedAt:'2026-11-11T12:00:00Z'},stages,'archive'));
 
@@ -129,6 +131,6 @@ const paymentRows=[
 assert.deepEqual(getProcessesInNavigationGroup(paymentRows,stages,'payments').map(t=>t.id),['both']);
 
 const archiveTransition=row('archive-moved','archive',{history:[{id:'move',timestamp:'2026-11-09T08:00:00.000Z',user:'Operador',previousStageName:'Finalizado',newStageName:'Arquivo'}]});
-assert.equal(isProcessInNavigationGroup(archiveTransition,stages,'archive'),true);
+assert.equal(isProcessInNavigationGroup(archiveTransition,stages,'archive'),false);
 assert.equal(isProcessInNavigationGroup({...archiveTransition,pendings:[]},stages,'archive'),false);
 assert.equal(isProcessInNavigationGroup({...archiveTransition,currentStageId:'review'},stages,'archive'),false);

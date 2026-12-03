@@ -36,8 +36,16 @@
   white-space: nowrap;
 }
 .ft-floating-process-identity {
-  right: calc(var(--ft-floating-right, .75rem) + var(--ft-assistant-launcher-width, 7rem) + .5rem);
-  bottom: var(--ft-floating-bottom, .5rem);
-  height: 2.25rem;
-  max-width: calc(100% - var(--ft-floating-right, .75rem) - var(--ft-assistant-launcher-width, 7rem) - 1rem);
+  top: max(.5rem, env(safe-area-inset-top, 0px));
+  left: 50%;
+  right: auto;
+  bottom: auto;
+  transform: translateX(-50%);
+  width: max-content;
+  height: 2.5rem;
+  max-width: calc(100% - 8rem);
+  box-sizing: border-box;
+}
+@media(max-width:600px){
+  .ft-floating-process-identity{max-width:calc(100% - 6rem);}
 }

@@ -21,16 +21,16 @@ const base={
  comments:[],remittances:[],adminCancellationData:{refundBaseAmount:0},pendings:[{id:'post-approval:collection-status-52',status:'concluida',completedAt:'2026-11-09T08:00:00Z'},{id:'post-approval:capys-responsible-comment',status:'concluida',completedAt:'2026-11-09T08:00:00Z',notes:'Destinatário CAPYS: Pessoa de teste'}],
 } as unknown as ProcessTask;
 const forwarded={...base,id:'forwarded',clientId:'6001',
- remittances:[{id:'r1',destination:'Arquivo Geral',sentAt:'2026-11-15T13:00:00.000Z'}],
+ remittances:[{id:'r1',destination:'Arquivo Geral',sentAt:'2026-11-15T13:00:00.000Z',effectiveSentAt:'2026-11-15T12:00:00.000Z'}],
 } as ProcessTask;
 const archived={...base,id:'archived',clientName:'Outro Cliente',isArchived:true,
- archiveDestination:'Arquivo Geral',currentStageId:'completed',
+ archiveDestination:'Arquivo Geral',currentStageId:'completed',remittances:[{id:'r3',destination:'Arquivo Geral',sentAt:'2026-11-16T13:00:00Z',effectiveSentAt:'2026-11-16T12:00:00.000Z'}],
 } as ProcessTask;
 const inArchiveStage={...base,id:'in-archive-stage',currentStageId:'archive'} as ProcessTask;
 const onlyCompleted={...base,id:'completed-only',currentStageId:'completed'} as ProcessTask;
 const other={...base,id:'other',currentStageId:'approval'} as ProcessTask;
 const forwardedCombined={...base,id:'combined',remittances:[
- {id:'r2',destination:'Arquivo & Financeiro',sentAt:'2026-11-16T13:00:00.000Z'},
+ {id:'r2',destination:'Arquivo & Financeiro',sentAt:'2026-11-16T13:00:00.000Z',effectiveSentAt:'2026-11-16T12:00:00.000Z'},
 ]} as ProcessTask;
 const candidates=[forwarded,archived,inArchiveStage,onlyCompleted,other,forwardedCombined];
 assert.deepEqual(

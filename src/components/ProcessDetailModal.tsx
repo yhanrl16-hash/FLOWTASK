@@ -1,3 +1,4 @@
+import {formatRemittanceDelivery,validRecordedDelivery} from '../utils/processRemittance';
 import {stageReviewMode,paymentSchedulingRequirements,PAYMENT_SCHEDULING_PENDING_PREFIX} from '../utils/postApprovalRequirements';
 import {createPhysicalDocument,documentMediumLabel,processArchiveMediumLabel} from '../utils/documentMedium';
 import type {DocumentMedium} from '../types';
@@ -13,7 +14,7 @@ import {stageResidence,formatStageResidence} from '../utils/stageResidence';
 import {ProcessPaymentEntries} from './ProcessPaymentEntries';
 import {ConfirmedMaintenancePanel} from './ConfirmedMaintenancePanel';
 import {savedReviewForwardingOffer} from '../utils/reviewForwardingStage';
-import {taskNameWithSale} from '../utils/processIdentity';
+import {taskNameWithSale,standardTaskName} from '../utils/processIdentity';
 import {effectiveRetentionPercent,contractualRetentionAmount,retentionEquivalentPercent} from '../utils/retentionBreakdown';
 import {ProcessCompletionButton} from './ProcessCompletionButton';
 import {ConferenceWorkClock} from './ConferenceWorkClock';
@@ -23,6 +24,7 @@ import {zohoStatusLabel} from '../services/zohoSyncStatus';
 import type {ZohoSyncStatus} from '../services/zohoSyncStatus';
 import {isPaymentSchedulingStage} from '../utils/paymentStageHandoff';
 import {savedPaymentContext} from '../utils/stageRecordedContext';
+import {useAutomaticTaskName} from './ProcessIdentityEditor';
 import {ProcessIdentityEditor} from './ProcessIdentityEditor';
 import {ProcessFolderPathEditor} from './ProcessFolderPathEditor';
 import {PROCESS_FOLDER_PATH_PENDING_ID,missingProcessFolderPath,synchronizeFolderPathPending} from '../utils/processFolderPathPending';
@@ -87,6 +89,10 @@ import {
   Check,
   ArrowUp,
   ArrowDown,
+  Info,
+  MoreHorizontal,
+  Maximize2,
+  Minus,
 } from 'lucide-react';
 import {
   ProcessTask,
@@ -154,6 +160,7 @@ interface ProcessDetailModalProps {
   currentUser: UserType;
   now: Date;
   onClose: () => void;
+  onMinimize?:()=>void;
   onOpenStageChange: (task: ProcessTask) => void;
   onForwardSavedReview?: (task: ProcessTask, stageId: string) => Promise<boolean>;
   onOpenTransfer: (task: ProcessTask) => void;
@@ -183,6 +190,7 @@ export const ProcessDetailModal: React.FC<ProcessDetailModalProps> = ({
   currentUser,
   now,
   onClose,
+  onMinimize,
   onOpenStageChange,
   onForwardSavedReview,
   zohoStatus,
@@ -236,21 +244,10 @@ export const ProcessDetailModal: React.FC<ProcessDetailModalProps> = ({
   // mesmo após o usuário ter rolado até o fim de outra janela.
   const processTabsRef=React.useRef<HTMLDivElement>(null);
   const processScrollRef=React.useRef<HTMLDivElement>(null);
-  const processIdentityRef=React.useRef<HTMLHeadingElement>(null);
-  const [showFloatingIdentity,setShowFloatingIdentity]=React.useState(false);
   const [identityCopyStatus,setIdentityCopyStatus]=React.useState('');
-  const taskIdentity=taskNameWithSale(task);
-  React.useEffect(()=>{
-    setShowFloatingIdentity(false);
-    setIdentityCopyStatus('');
-    const root=processScrollRef.current,target=processIdentityRef.current;
-    if(!root||!target||typeof IntersectionObserver==='undefined')return;
-    const observer=new IntersectionObserver(([entry])=>{
-      if(entry)setShowFloatingIdentity(!entry.isIntersecting&&entry.boundingClientRect.bottom<=(entry.rootBounds?.top??root.getBoundingClientRect().top));
-    },{root});
-    observer.observe(target);
-    return ()=>observer.disconnect();
-  },[task.id]);
+  useAutomaticTaskName(task);
+  const taskIdentity=standardTaskName(task)||taskNameWithSale(task);
+  React.useEffect(()=>setIdentityCopyStatus(''),[task.id]);
   const copyFloatingIdentity=async()=>{
     try{
       await navigator.clipboard.writeText(taskIdentity);
@@ -270,7 +267,7 @@ export const ProcessDetailModal: React.FC<ProcessDetailModalProps> = ({
   },[task.id,visibleTab]);
   const selectProcessTab=(next:typeof activeTab)=>{
     setActiveTab(next);
-    processTabsRef.current?.scrollIntoView({block:'start',behavior:'auto'});
+    processScrollRef.current?.scrollTo({top:0,behavior:'auto'});
   };
   const handleProcessTabKeyDown=(event:React.KeyboardEvent<HTMLDivElement>)=>{
     if(!['ArrowRight','ArrowLeft','Home','End'].includes(event.key))return;
@@ -287,7 +284,18 @@ export const ProcessDetailModal: React.FC<ProcessDetailModalProps> = ({
     if(initialTab)setActiveTab(initialTab);
   },[task.id,initialTab]);
 
-  const [isProcessHeaderExpanded, setIsProcessHeaderExpanded] = useSessionDraftState(currentUser.id,draftScope,'isProcessHeaderExpanded',false);
+  const [fusionPopup,setFusionPopup]=useState<'info'|'actions'|'identity'|null>(null);
+  const fusionRef=React.useRef<HTMLDivElement>(null);
+  const [fusionImmersive,setFusionImmersive]=useSessionDraftState(currentUser.id,draftScope,'fusionImmersive',false);
+  const [fusionScrolled,setFusionScrolled]=useState(false);
+  React.useEffect(()=>{
+    const outside=(event:PointerEvent)=>{if(event.target instanceof Node&&!fusionRef.current?.contains(event.target))setFusionPopup(null);};
+    const escape=(event:KeyboardEvent)=>{if(event.key==='Escape')setFusionPopup(null);};
+    document.addEventListener('pointerdown',outside);document.addEventListener('keydown',escape);
+    return ()=>{document.removeEventListener('pointerdown',outside);document.removeEventListener('keydown',escape);};
+  },[]);
+  React.useEffect(()=>{setFusionPopup(null);setFusionScrolled(false);},[task.id]);
+  const toggleFusion=(next:'info'|'actions'|'identity')=>setFusionPopup(old=>old===next?null:next);
   const [commentText, setCommentText] = useSessionDraftState(currentUser.id,draftScope,'commentText','');
   const [commentMention, setCommentMention] = useSessionDraftState(currentUser.id,draftScope,'commentMention','');
   const [createAsPending, setCreateAsPending] = useSessionDraftState(currentUser.id,draftScope,'createAsPending',false);
@@ -1161,221 +1169,34 @@ export const ProcessDetailModal: React.FC<ProcessDetailModalProps> = ({
   };
 
   return (
-    <div className="flowtask-process fixed bottom-0 left-16 right-0 top-16 z-20 flex bg-[#f5f7fb] lg:left-56">
-      {showFloatingIdentity&&<aside aria-label="Identificação da tarefa"
-        className="ft-floating-process-identity absolute z-40 flex min-w-0 items-center gap-2 rounded-lg border border-slate-500 bg-slate-950/90 px-2 py-1 text-xs text-white shadow-lg group/identity hover:border-transparent hover:bg-transparent hover:shadow-none hover:mix-blend-difference focus-within:ring-2 focus-within:ring-sky-400">
-        <span className="min-w-0 cursor-text select-text truncate font-semibold [text-shadow:0_1px_3px_#020617] group-hover/identity:[text-shadow:none]" title={taskIdentity}>{taskIdentity}</span>
-        <button type="button" aria-label="Copiar identificação completa da tarefa" title="Copiar identificação completa da tarefa"
-          onClick={()=>void copyFloatingIdentity()} className="shrink-0 rounded p-1 hover:bg-transparent focus-visible:outline focus-visible:outline-sky-400">
-          <Copy aria-hidden="true" className="h-4 w-4"/>
-        </button>
-        <span role="status" className="sr-only">{identityCopyStatus}</span>
-      </aside>}
+    <div className="flowtask-process ft-process-fullscreen fixed inset-0 z-20 flex bg-[#f5f7fb]">
+
       {/* Mesma posição central do globo do Workspace, abaixo dos painéis do processo. */}
       <div className="ft-process-ambient-globe pointer-events-none absolute inset-0 z-0 flex items-center justify-center overflow-hidden" aria-hidden="true">
         <div className="w-[min(620px,75vw)] translate-x-[7%] opacity-30">
           <HoloGlobe size={620}/>
         </div>
       </div>
-      <div ref={processScrollRef} className="ft-process-window-shell ft-globe-shell relative z-10 flex h-full min-w-0 w-full flex-col overflow-y-auto bg-[#f5f7fb]">
+      <div className="ft-process-layout ft-globe-shell relative z-10 flex h-full min-w-0 w-full flex-col">
         <CollaborativeProcessScope user={currentUser} processId={task.id}>
-        <header className="shrink-0 px-4 pt-3 sm:px-6">
-          <div className="mb-2 flex flex-wrap items-center justify-between gap-2 rounded-xl border border-slate-200 bg-white px-3 py-2">
-            <div className="min-w-0 w-full space-y-1 text-sm">
-              <h1 ref={processIdentityRef} tabIndex={0} className="overflow-x-auto whitespace-nowrap select-text font-extrabold text-[#0c2447] focus-visible:outline focus-visible:outline-sky-400" title={taskIdentity} aria-label={`Nome da tarefa: ${taskIdentity}`}>{taskIdentity}</h1>
-              <div className="flex flex-wrap items-center gap-2">
-                <span className="font-mono text-xs font-semibold text-indigo-700">{task.processNumber}</span>
-                <span className="text-xs text-slate-500">• {currentStage?.name || 'Etapa não informada'}</span>
-              </div>
-            </div>
-            <div className="flex flex-wrap items-center gap-2">
-              <button type="button" onClick={() => onOpenStageChange(task)} className="inline-flex items-center gap-1.5 rounded-lg bg-indigo-600 px-3 py-1.5 text-xs font-bold text-white shadow-sm transition hover:bg-indigo-700" title="Mudar ou avançar a etapa do processo"><ChevronRight className="h-4 w-4" />Avançar etapa</button>
-              <button type="button" aria-expanded={isProcessHeaderExpanded} aria-controls="flowtask-process-header-details" onClick={() => setIsProcessHeaderExpanded(v => !v)} className="rounded-lg border border-indigo-200 px-3 py-1.5 text-xs font-bold text-indigo-700 hover:bg-indigo-50">{isProcessHeaderExpanded ? 'Recolher informações' : 'Mostrar informações'} {isProcessHeaderExpanded ? '▴' : '▾'}</button>
-              <button type="button" onClick={onClose} aria-label="Fechar detalhes do processo" className="rounded-lg p-1.5 text-slate-500 hover:bg-slate-100"><X className="h-4 w-4" /></button>
-            </div>
-          </div>
-          {isProcessHeaderExpanded && <div id="flowtask-process-header-details" className="space-y-2 pb-2">
-            <ProcessIdentityEditor task={task}/>
-            <ProcessCompletionButton task={task} stages={stages}/>
-          <div className="mb-3 flex items-center gap-2 text-xs text-slate-500"><button onClick={onClose} className="hover:text-blue-700">Processos</button><ChevronRight className="h-3 w-3" /><span className="font-semibold">Detalhes do processo</span></div>
-          <div className="flex flex-wrap items-start justify-between gap-4">
-            <div><h2 className="text-2xl lg:text-3xl font-extrabold tracking-tight text-[#0c2447]">{task.category === 'Acordo Jurídico' ? 'Acordo Jurídico' : 'Cancelamento Administrativo'}</h2><div className="mt-2 flex flex-wrap items-center gap-3"><strong className="text-sm text-[#17365e]">{task.processNumber}</strong><span className="rounded-lg bg-blue-50 px-3 py-1 text-xs font-semibold text-blue-700">{task.category}</span><span className="rounded-lg bg-amber-50 px-3 py-1 text-xs font-semibold text-amber-700">{currentStage?.name || 'Etapa não informada'}</span></div></div>
-            <div className="flex flex-wrap items-center gap-6 text-xs"><div className="flex items-center gap-2"><User className="h-6 w-6 text-[#17365e]" /><div><span className="text-slate-500">Responsável</span><p className="font-bold text-slate-900">{task.currentAssignee || 'Não informado'}</p><span className="text-slate-500">{task.department}</span></div></div><div className="flex items-center gap-2"><Clock className="h-6 w-6 text-[#17365e]" /><div><span className="text-slate-500">Prazo do processo</span><p className="font-bold text-slate-900">{task.expectedEndAt ? formatDateTime(task.expectedEndAt) : 'Não informado'}</p></div></div><div className="rounded-xl border border-slate-200 bg-white px-4 py-3"><span className="text-slate-500">Situação atual</span><p className="flex items-center gap-2 font-bold text-slate-900"><span className="h-2.5 w-2.5 rounded-full bg-emerald-500" aria-hidden="true"/>{currentStage?.name || 'Não informada'}</p></div><button onClick={handleExportFullPDF} disabled={isExportingPdf} aria-label="Exportar relatório completo" className="rounded-lg p-2 text-blue-700 hover:bg-blue-50"><FileDown className="h-5 w-5" /></button><button onClick={() => setShowArchiveModal(true)} aria-label="Gerenciar arquivamento" className="rounded-lg p-2 text-slate-500 hover:bg-slate-200"><Archive className="h-5 w-5" /></button><button onClick={onClose} aria-label="Fechar detalhes do processo" className="rounded-lg p-2 text-slate-500 hover:bg-slate-200"><X className="h-5 w-5" /></button></div>
-          </div>
-          </div>}
-        </header>
-
-        {task.remittances?.length?<details className="mx-4 mt-3 rounded-lg border border-purple-200 bg-purple-50 p-3 text-xs"><summary className="cursor-pointer font-bold text-purple-950">Demandas encaminhadas ({task.remittances.length})</summary><ul className="mt-2 space-y-2">{task.remittances.map(row=><li key={row.id} className="rounded border bg-white p-2"><strong>{row.destination}</strong> · {row.effectiveSentDate?row.effectiveSentDate.split('-').reverse().join('/')+' · registrado em '+formatDateTime(row.sentAt):formatDateTime(row.sentAt)} · {row.sentBy}<p className="mt-1 whitespace-pre-wrap">{row.notes||'Sem observações adicionais.'}</p></li>)}</ul></details>:null}
-        {pdfExportError&&<p role="alert" className="mx-4 mt-3 rounded-lg bg-rose-50 p-3 text-sm text-rose-700">{pdfExportError}</p>}
-        
-
-        <div ref={processTabsRef} role="tablist" aria-label="Abas do processo" onKeyDown={handleProcessTabKeyDown} className="ft-process-tabs sticky top-0 z-30 mx-4 shrink-0 items-stretch rounded-xl border border-slate-400/70 bg-[#f5f7fb]/95 px-1 py-2 backdrop-blur-lg sm:mx-6">
-          {[
-            ...(hasMaintenanceTab ? [{ id: 'maintenance', label: 'Manutenção de parcelas', icon: Calculator }] : []),
-            { id: 'resumo', label: 'Resumo e dados do cliente', icon: FileText },
-            { id: 'distrato', label: 'Distrato', icon: Calculator, isHighlight: true },
-            ...(task.category === 'Acordo Jurídico' || task.agreementData
-              ? [{ id: 'acordo', label: 'Acordo Jurídico', icon: Gavel }]
-              : []),
-            ...(task.category === 'Distrato Unilateral' ||
-            task.category === 'Distrato Bilateral' ||
-            task.adminCancellationData
-              ? [
-                  {
-                    id: 'admin',
-                    label: 'Cancelamento ADM',
-                    icon: Camera,
-                    hasAlert: adminTabPending,
-                    alertTitle: 'Cancelamento administrativo pendente de conclusão',
-                  },
-                ]
-              : []),
-            {id:'revisao',label:reviewLabel,icon:ShieldCheck,hasAlert:reviewTabPending,alertTitle:'Revisão pendente de conclusão'},
-            { id: 'etapas', label: 'Etapas, timers e histórico', icon: Clock },
-            {
-              id: 'comentarios',
-              label: `Comentários (${task.comments.length})`,
-              icon: MessageSquare,
-            },
-            {
-              id: 'pendencias',
-              label: `Pendências (${visiblePendings.filter(p=>p.status!=='concluida').length})`,
-              icon: ListTodo,
-            },
-            {
-              id: 'documentos',
-              label: `Documentos (${task.documents.length})`,
-              icon: Paperclip,
-            },
-            {
-              id: 'aprovacao',
-              label: 'Aprovação',
-              icon: CheckSquare,
-            },
-            {
-              id: 'pagamento',
-              label: 'Pagamento',
-              icon: CreditCard,
-            },
-          ].sort((a, b) => { const order = ['resumo', 'distrato', 'admin', 'revisao', 'documentos', 'etapas']; return (order.includes(a.id) ? order.indexOf(a.id) : 99) - (order.includes(b.id) ? order.indexOf(b.id) : 99); }).map((tab: any) => {
-            const Icon = tab.icon;
-            const isActive = visibleTab === tab.id;
-            return (
-              <button
-                key={tab.id}
-                type="button"
-                role="tab"
-                aria-selected={isActive}
-                id={'flowtask-process-tab-'+tab.id}
-                aria-controls="flowtask-process-active-panel"
-                tabIndex={isActive?0:-1}
-                onClick={() => { if (tab.id === 'admin') newFeatures?.dismiss('admin-layout-v1'); selectProcessTab(tab.id as typeof activeTab); }}
-                className={`ft-navigation-tab inline-flex shrink-0 items-center justify-center gap-1.5 px-2.5 py-2 text-xs font-bold border-b-2 transition cursor-pointer ${
-                  isActive
-                    ? 'border-blue-600 text-blue-700 bg-transparent'
-                    : 'border-transparent text-slate-500 hover:text-slate-900 hover:border-slate-300'
-                }`}
-              >
-                <Icon className={`w-3.5 h-3.5 ${isActive ? 'text-indigo-600' : 'text-slate-400'}`} />
-                <span className="ft-process-tab-label min-w-0 break-words">{tab.label}</span>{tab.id === 'admin' && <NewBadge inline feature="admin-layout-v1" label="Novo painel de cancelamento administrativo" />}
-                {tab.hasAlert && (
-                  <span role="img" aria-label={tab.alertTitle} title={tab.alertTitle}
-                    className="ft-pending-review-light inline-block h-2.5 w-2.5 shrink-0 rounded-full bg-red-500 animate-pulse" />
-                )}
-              </button>
-            );
-          })}
-        </div>
-
-        <ConferenceWorkClock key={task.id+':'+task.currentStageId+':'+(task.currentStageStartedAt||'')}
-          processId={task.id} stageId={task.currentStageId}
-          stageStartedAt={task.currentStageStartedAt} stage={currentStage}
-          userId={currentUser.id} activeTab={visibleTab} coveredByModal={clockCoveredByModal}
-          workAllowed={canEditAdmin}
-          onWorkStarted={onRecordAnalysisStart&&!task.comments?.some(comment=>comment.id===ANALYSIS_START_COMMENT_ID)&&
-            !task.deletedCommentIds?.includes(ANALYSIS_START_COMMENT_ID)?startedAt=>onRecordAnalysisStart(task,startedAt):undefined}/>
-
+        <div className="ft-process-fixed-header ft-fusion-header">
+          <div className={`ft-process-topbar${fusionImmersive&&fusionScrolled?' ft-fusion-topbar-hidden':''}`}>
+      <aside aria-label="Identificação da tarefa"
+        className="ft-floating-process-identity  flex min-w-0 items-center gap-2 rounded-lg border border-slate-500 bg-slate-950/90 px-2 py-1 text-xs text-white shadow-lg focus-within:ring-2 focus-within:ring-sky-400">
+        <div className="ft-process-identity-lines min-w-0 flex-1"><h1 tabIndex={0} className="min-w-0 truncate whitespace-nowrap cursor-text select-text font-semibold text-xs" title={taskIdentity} aria-label={`Nome da tarefa: ${taskIdentity}`}>{taskIdentity}</h1><div className="ft-process-identity-meta"><span>{task.processNumber}</span><span aria-hidden="true"> · </span><span className="ft-fusion-category">{task.category}</span><span aria-hidden="true"> · </span><span title="Responsável pelo processo">{task.currentAssignee || 'Responsável não informado'}</span></div></div>
+        <button type="button" aria-label="Copiar identificação completa da tarefa" title="Copiar identificação completa da tarefa"
+          onClick={()=>void copyFloatingIdentity()} className="shrink-0 rounded p-1 hover:bg-transparent focus-visible:outline focus-visible:outline-sky-400">
+          <Copy aria-hidden="true" className="h-4 w-4"/>
+        </button>
+        <span role="status" className="sr-only">{identityCopyStatus}</span>
+      </aside>
         {/* O painel vive fora das condições de aba: o MESMO controle
             de 48 horas está visível em toda a consulta do processo. */}
-        <section className="ft-process-global-sla mx-4 mt-3 shrink-0 sm:mx-6"
+        <section className="ft-process-global-sla min-w-0"
           aria-label="Controle de SLA disponível em todas as abas do processo">
-          <details open className="ft-stage-sla-panel mx-0 mt-0 shrink-0 rounded-xl border sm:mx-0"><summary className="cursor-pointer px-3 py-2 text-sm font-extrabold tracking-wide"><span className="ft-sla-header inline-flex w-[calc(100%-1.25rem)] items-center gap-x-4 gap-y-1 align-middle"><span>CONTROLE DE SLA (48 HORAS POR ETAPA)</span><ProcessPriorityProgress result={priorityResult} now={now}/></span></summary>
-        <div className="ft-stage-sla-content p-3 shrink-0">
-          <div className="ft-stage-sla-metrics flex flex-wrap items-start gap-x-3 gap-y-2">
-            <div className="ft-sla-metric">
-              <div className="text-[11px] font-bold text-slate-500 uppercase tracking-wider">
-                ETAPA ATUAL
-              </div>
-              <div className="mt-1">
-                <span
-                  className={`inline-block px-2.5 py-1 rounded-md text-xs font-bold border ${
-                    currentStage?.badgeBg || 'bg-slate-200 text-slate-800'
-                  }`}
-                >
-                  {currentStage?.name || 'Indefinida'}
-                </span>
-              </div>
-            </div>
-
-            <div className="ft-sla-metric">
-              <div className="text-[11px] font-bold text-slate-500 uppercase tracking-wider">
-                RESPONSÁVEL
-              </div>
-              <div className="mt-1 text-xs font-bold text-slate-900 flex items-center gap-1.5">
-                <User className="w-3.5 h-3.5 text-indigo-600" />
-                <span className="break-words min-w-0">{task.currentAssignee}</span>
-              </div>
-              <div className="text-[10px] text-slate-500 break-words">{task.department}</div>
-            </div>
-
-            <div className="ft-sla-metric">
-              <div className="text-[11px] font-bold text-slate-500 uppercase tracking-wider">
-                INÍCIO DA ETAPA
-              </div>
-              <div className="mt-1 text-xs font-mono font-semibold text-slate-800">
-                {formatDateTime(task.currentStageStartedAt)}
-              </div>
-            </div>
-
-            <div className="ft-sla-metric">
-              <div className="text-[11px] font-bold text-slate-500 uppercase tracking-wider">
-                {!isSlaActive ? 'PRAZO DO SLA' : 'PRAZO FINAL'}
-              </div>
-              <div className="mt-1 text-xs font-mono font-semibold text-slate-800">
-                {postApprovalStage ? 'Não aplicável após aprovação' : missingForwardingDate ? 'Aguardando data de encaminhamento' : !isSlaActive ? 'Não aplicável nesta etapa' : task.slaPause?.pausedAt ? 'Ajustado ao retomar' : formatDateTime(processSlaDeadline(task,stages))}
-              </div>
-            </div>
-
-            <div className="ft-sla-metric ft-sla-timing">
-              <div className="flex items-center gap-1 text-[11px] font-bold uppercase tracking-wider text-slate-500">
-                <Clock className="h-3.5 w-3.5 shrink-0 text-indigo-600" />
-                {!isSlaActive ? 'TEMPO NESTA ETAPA' : 'TEMPO RESTANTE'}
-              </div>
-              <div className="mt-1 flex flex-wrap items-center gap-1.5">
-                <span aria-label="STATUS DO SLA" className={`inline-flex rounded border px-2 py-0.5 text-[11px] font-bold ${sla.badgeClass}`}>
-                  {sla.statusLabel}
-                </span>
-                {!isSlaActive ? (
-                  <span className="font-mono text-xs font-semibold tabular-nums text-slate-800">
-                    {formatDuration(Math.max(0,now.getTime()-new Date(task.currentStageStartedAt).getTime()))}
-                  </span>
-                ) : !task.slaPause?.pausedAt && (
-                  <span className={`inline-flex whitespace-nowrap rounded-md px-2 py-0.5 font-mono text-xs font-bold tabular-nums ${
-                    sla.isOverdue ? 'bg-rose-600 text-white' :
-                    sla.remainingMs < 4 * 3600 * 1000 ? 'bg-orange-500 text-white' :
-                    sla.remainingMs < 12 * 3600 * 1000 ? 'border border-amber-300 bg-amber-100 text-amber-900' :
-                    'border border-indigo-200 bg-indigo-100 text-indigo-900'
-                  }`} title={sla.isOverdue?'Tempo de atraso':'Tempo restante'}>
-                    {sla.formattedRemaining.replace(/^Atrasado: -/,'-')}
-                  </span>
-                )}
-              </div>
-            </div>
-            <div className="ft-sla-metric ft-sla-priority" data-testid="process-sla-priority">
-              <label htmlFor={`process-sla-priority-${task.id}`} className="block text-[11px] font-bold uppercase tracking-wider text-slate-500">
-                PRIORIDADE
-              </label>
-              <div className="relative mt-1 inline-flex max-w-full items-center rounded-md focus-within:ring-2 focus-within:ring-indigo-400 focus-within:ring-offset-1">
+          <div className="ft-stage-sla-panel ft-process-sla-inline rounded-xl border"><div className="ft-process-sla-summary"><div className="ft-process-priority-inline"><ProcessPriorityProgress result={priorityResult} now={now}/></div><div className="ft-process-sla-compact"><div className="ft-fusion-stage-cluster"><button type="button" className="ft-fusion-stage-action" onClick={event=>{event.preventDefault();event.stopPropagation();onOpenStageChange(task);}} title="Mudar ou avançar a etapa"><ChevronRight className="h-4 w-4"/>Avançar etapa</button><span title="Etapa atual" className={`ft-fusion-stage-status ${currentStage?.badgeBg || 'bg-slate-200 text-slate-800'}`}>{currentStage?.name || 'Indefinida'}</span><div className="ft-sla-metric ft-sla-priority" data-testid="process-sla-priority">
+              
+              <div className="relative inline-flex max-w-full items-center rounded-md focus-within:ring-2 focus-within:ring-indigo-400 focus-within:ring-offset-1">
                 <span aria-hidden="true" className={`inline-flex items-center justify-center gap-1.5 rounded-md border px-2.5 py-1 text-xs font-bold uppercase ${priorityBadge.classes} ${!canEditAdmin?'opacity-60':''}`}>
                   {priorityBadge.label}
                   {canEditAdmin && <ChevronDown className="h-3.5 w-3.5 shrink-0" />}
@@ -1396,20 +1217,165 @@ export const ProcessDetailModal: React.FC<ProcessDetailModalProps> = ({
                   <option value="baixa">Baixa</option>
                 </select>
               </div>
-            </div>
-          </div>
+            </div></div>
+            {isSlaActive&&!task.slaPause?.pausedAt&&(<div className="ft-sla-metric ft-sla-timing">
+              <div className="flex items-center gap-1 text-[11px] font-bold uppercase tracking-wider text-slate-500">
+                <Clock className="h-3.5 w-3.5 shrink-0 text-indigo-600" />
+                TEMPO RESTANTE
+              </div>
+              <div className="mt-1 flex flex-wrap items-center gap-1.5">
+                
+                {!task.slaPause?.pausedAt && (
+                  <span className={`inline-flex whitespace-nowrap rounded-md px-2 py-0.5 font-mono text-xs font-bold tabular-nums ${
+                    sla.isOverdue ? 'bg-rose-600 text-white' :
+                    sla.remainingMs < 4 * 3600 * 1000 ? 'bg-orange-500 text-white' :
+                    sla.remainingMs < 12 * 3600 * 1000 ? 'border border-amber-300 bg-amber-100 text-amber-900' :
+                    'border border-indigo-200 bg-indigo-100 text-indigo-900'
+                  }`} title={sla.isOverdue?'Tempo de atraso':'Tempo restante'}>
+                    {sla.formattedRemaining.replace(/^Atrasado: -/,'-')}
+                  </span>
+                )}
+              </div>
+            </div>)}
+            
+</div></div></div>
+        </section>
 
-          <div className="ft-stage-sla-actions mt-2 pt-2 border-t flex flex-wrap items-center gap-1.5">
+          </div>
+        <div ref={fusionRef} className="ft-fusion-bar">
+          <div className="ft-fusion-tools" aria-label="Ações do processo">
+            <button type="button" title="Editar nome e número" aria-label="Editar nome e número" aria-expanded={fusionPopup==='identity'} onClick={()=>toggleFusion('identity')}><Pencil/></button>
+            <button type="button" title="Exportar relatório completo" aria-label="Exportar relatório completo" disabled={isExportingPdf} onClick={handleExportFullPDF}><FileDown/></button>
+            <button type="button" title="Gerenciar arquivamento" aria-label="Gerenciar arquivamento" onClick={()=>setShowArchiveModal(true)}><Archive/></button>
+          </div>
+        <div ref={processTabsRef} role="tablist" aria-label="Abas do processo" onKeyDown={handleProcessTabKeyDown} className="ft-process-tabs flex flex-wrap justify-center shrink-0 items-center rounded-xl border border-slate-400/70 px-1 py-1">
+          {[
+            ...(hasMaintenanceTab ? [{ id: 'maintenance', label: 'Manutenção de parcelas', icon: Calculator }] : []),
+            { id: 'resumo', label: 'Resumo e dados do cliente', icon: FileText },
+            { id: 'distrato', label: 'Distrato', icon: Calculator, isHighlight: true },
+            ...(task.category === 'Acordo Jurídico' || task.agreementData
+              ? [{ id: 'acordo', label: 'Acordo judicial', icon: Gavel }]
+              : []),
+            ...(task.category === 'Distrato Unilateral' ||
+            task.category === 'Distrato Bilateral' ||
+            task.adminCancellationData
+              ? [
+                  {
+                    id: 'admin',
+                    label: 'Cancelamento administrativo',
+                    icon: Camera,
+                    hasAlert: adminTabPending,
+                    alertTitle: 'Cancelamento administrativo pendente de conclusão',
+                  },
+                ]
+              : []),
+            {id:'revisao',label:'Revisão do processo',icon:ShieldCheck,hasAlert:reviewTabPending,alertTitle:'Revisão pendente de conclusão'},
+            { id: 'etapas', label: 'Etapas, timers e histórico', icon: Clock },
+            {
+              id: 'comentarios',
+              label: 'Comentários', count: task.comments.length,
+              icon: MessageSquare,
+            },
+            {
+              id: 'pendencias',
+              label: 'Pendências', count: visiblePendings.filter(p=>p.status!=='concluida').length,
+              icon: ListTodo,
+            },
+            {
+              id: 'documentos',
+              label: 'Documentos', count: task.documents.length,
+              icon: Paperclip,
+            },
+            {
+              id: 'aprovacao',
+              label: 'Aprovação do processo',
+              icon: CheckSquare,
+            },
+            {
+              id: 'pagamento',
+              label: 'Controle de pagamento',
+              icon: CreditCard,
+            },
+          ].sort((a, b) => { const order = ['resumo', 'distrato', 'admin', 'revisao', 'documentos', 'etapas']; return (order.includes(a.id) ? order.indexOf(a.id) : 99) - (order.includes(b.id) ? order.indexOf(b.id) : 99); }).map((tab: any) => {
+            const Icon = tab.icon;
+            const isActive = visibleTab === tab.id;
+            return (
+              <button
+                key={tab.id}
+                type="button"
+                role="tab"
+                aria-selected={isActive}
+                title={tab.id==='revisao'?`${tab.label} · ${reviewLabel}`:tab.label}
+                aria-label={tab.label+(tab.count?` (${tab.count})`:'')}
+                id={'flowtask-process-tab-'+tab.id}
+                aria-controls="flowtask-process-active-panel"
+                tabIndex={isActive?0:-1}
+                onClick={() => { if (tab.id === 'admin') newFeatures?.dismiss('admin-layout-v1'); selectProcessTab(tab.id as typeof activeTab); }}
+                className={`ft-navigation-tab inline-flex shrink-0 items-center justify-center gap-1.5 px-2.5 py-2 text-xs font-bold border-b-2 transition cursor-pointer ${
+                  isActive
+                    ? 'border-blue-600 text-blue-700 bg-transparent'
+                    : 'border-transparent text-slate-500 hover:text-slate-900 hover:border-slate-300'
+                }`}
+              >
+                <Icon className={`w-3.5 h-3.5 ${isActive ? 'text-indigo-600' : 'text-slate-400'}`} />
+                <span className="ft-process-tab-label whitespace-nowrap">{tab.label}</span>{tab.count>0&&<span className="ft-process-tab-count" aria-hidden="true">{tab.count}</span>}{tab.id === 'admin' && <NewBadge inline feature="admin-layout-v1" label="Novo painel de cancelamento administrativo" />}
+                {tab.hasAlert && (
+                  <span role="img" aria-label={tab.alertTitle} title={tab.alertTitle}
+                    className="ft-pending-review-light inline-block h-2.5 w-2.5 shrink-0 rounded-full bg-red-500 animate-pulse" />
+                )}
+              </button>
+            );
+          })}
+        </div>
+          <div className="ft-fusion-tools ft-fusion-aux" aria-label="Controles auxiliares">
+            <button type="button" title="Informações do processo" aria-label="Informações do processo" aria-expanded={fusionPopup==='info'} onClick={()=>toggleFusion('info')}><Info/></button>
+            <button type="button" title="Funções auxiliares" aria-label="Funções auxiliares" aria-expanded={fusionPopup==='actions'} onClick={()=>toggleFusion('actions')}><MoreHorizontal/></button>
+            <button type="button" title="Modo de imersão" aria-label="Modo de imersão" aria-pressed={fusionImmersive} onClick={()=>{setFusionImmersive(v=>!v);setFusionScrolled(false);}}><Maximize2/></button>
+            {onMinimize&&<button type="button" title="Minimizar processo" aria-label="Minimizar processo" onClick={onMinimize}><Minus/></button>}
+            <button type="button" title="Fechar processo" aria-label="Fechar processo" onClick={onClose}><X/></button>
+          </div>
+          {fusionPopup&&<section className="ft-fusion-popover" aria-label={fusionPopup==='info'?'Informações do processo':fusionPopup==='identity'?'Editar identificação':'Funções auxiliares'}>
+            <div className="ft-fusion-popover-title"><strong>{fusionPopup==='info'?'Informações do processo':fusionPopup==='identity'?'Editar identificação':'Funções auxiliares'}</strong><button type="button" aria-label="Fechar painel" onClick={()=>setFusionPopup(null)}><X className="h-4 w-4"/></button></div>
+            {fusionPopup==='identity'&&<ProcessIdentityEditor task={task}/>}
+            {fusionPopup==='info'&&<><dl className="ft-fusion-info">
+              <dt>Responsável</dt><dd>{task.currentAssignee||'Não informado'}</dd><dt>Departamento</dt><dd>{task.department||'Não informado'}</dd>
+              <dt>Prazo do processo</dt><dd>{task.expectedEndAt?formatDateTime(task.expectedEndAt):'Não informado'}</dd><dt>Status do SLA</dt><dd><span aria-label="STATUS DO SLA" className={`inline-flex rounded border px-2 py-0.5 text-[11px] font-bold ${sla.badgeClass}`}>{sla.statusLabel}</span></dd><dt>Prazo do SLA (48h por etapa)</dt><dd>{postApprovalStage ? 'Não aplicável após aprovação' : missingForwardingDate ? 'Aguardando data de encaminhamento' : !isSlaActive ? 'Não aplicável nesta etapa' : task.slaPause?.pausedAt ? 'Ajustado ao retomar' : formatDateTime(processSlaDeadline(task,stages))}</dd>
+              <dt>Início da etapa</dt><dd>{task.currentStageStartedAt?formatDateTime(task.currentStageStartedAt):'Não informado'}</dd>
+              <dt>Tempo nesta etapa</dt><dd className="font-mono tabular-nums">{task.currentStageStartedAt&&Number.isFinite(new Date(task.currentStageStartedAt).getTime())?formatDuration(Math.max(0,now.getTime()-new Date(task.currentStageStartedAt).getTime())):'Não informado'}</dd>
+            </dl>        <details className="ft-fusion-forecast rounded-lg border border-slate-600 p-2 text-xs">
+          <summary className="cursor-pointer">
+            <strong>Previsão de conclusão</strong>
+            <span className="ml-2">
+              {forecast.status === 'forecast' ? (forecast.preliminary ? 'Estimativa preliminar: ' : '') + formatForecastDate(forecast.medianAt) :
+                forecast.status === 'completed' ? 'Concluído em ' + formatForecastDate(forecast.at) :
+                forecast.status === 'archived' ? 'Processo arquivado' :
+                forecast.status === 'missing-stage' ? 'Data de abertura indisponível' :
+                forecast.status === 'unavailable' ? 'Histórico indisponível' :
+                'Histórico comparável insuficiente'}
+            </span>
+          </summary>
+          {forecast.status === 'forecast' && (
+            <div className="space-y-2 pt-2 text-xs">
+              <dl className="flex flex-wrap gap-x-6 gap-y-2">
+                <div><dt>Cenário rápido (P25)</dt><dd className="font-semibold">{formatForecastDate(forecast.optimisticAt)}</dd></div>
+                <div><dt>Estimativa central (P50)</dt><dd className="font-semibold">{formatForecastDate(forecast.medianAt)}</dd></div>
+                <div><dt>Cenário conservador (P80)</dt><dd className="font-semibold">{formatForecastDate(forecast.conservativeAt)}</dd></div>
+              </dl>
+              <p>Base de cálculo: {forecast.count} processos concluídos do mesmo tipo. Critérios: {forecast.criteria.toLowerCase()}.</p>
+              {forecast.preliminary && <p className="font-semibold text-amber-200">Confiança limitada: amostra pequena ou comparação apenas pela categoria. Referência: pelo menos {forecast.minimum} casos comparáveis por etapa.</p>}
+              <p>Entrada em {formatForecastDate(forecast.openedAt)}{forecast.stageAge!==undefined && ' · '+formatDuration(forecast.stageAge)+' nesta etapa'}
+                {forecast.milestone && ' · ' + forecast.milestone}{forecast.pending && ' · Pendência aberta'}</p>
+              <p>Os cenários usam o tempo corrido restante observado no histórico, incluindo as esperas registradas.</p>
+            </div>
+          )}
+          {forecast.status === 'insufficient' && (
+            <p className="pt-2 text-xs">{forecast.completedCount} processo(s) concluído(s) da mesma categoria com datas válidas, mas nenhum caso comparável à idade atual. Sem base real para estimar uma data; o prazo do SLA permanece disponível.</p>
+          )}
+        </details></>}
+            {fusionPopup==='actions'&&<div className="space-y-2"><ProcessCompletionButton task={task} stages={stages}/>          <div className="ft-fusion-relocated-actions mt-2 pt-2 border-t flex flex-col gap-2">
             <div className="flex flex-wrap items-center gap-2">
               <button
-                onClick={() => onOpenStageChange(task)}
-                className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-bold bg-indigo-600 hover:bg-indigo-700 text-white shadow-xs transition active:scale-95 cursor-pointer"
-              >
-                <ChevronRight className="w-3.5 h-3.5" />
-                Mudar / Avançar Etapa
-              </button>
-              <button
-                onClick={() => onOpenTransfer(task)}
+                onClick={() => {setFusionPopup(null);onOpenTransfer(task);}}
                 className="ft-stage-sla-transfer flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold border shadow-2xs transition cursor-pointer"
               >
                 <ArrowRightLeft className="w-3.5 h-3.5" />
@@ -1441,7 +1407,7 @@ export const ProcessDetailModal: React.FC<ProcessDetailModalProps> = ({
               {isSlaActive && canPauseSla && <button type="button" onClick={toggleSlaPause} className="rounded-lg border border-sky-400 px-3 py-1.5 text-xs font-bold text-sky-200 hover:bg-sky-900/30">{task.slaPause?.pausedAt?'Retomar SLA':'Pausar SLA'}</button>}
               {onDeleteTask && (
                 <button
-                  onClick={() => setShowDeleteModal(true)}
+                  onClick={() => {setFusionPopup(null);setShowDeleteModal(true);}}
                   className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-bold text-rose-600 hover:text-rose-800 hover:bg-rose-50 border border-rose-200 transition cursor-pointer"
                   title="Excluir este processo"
                 >
@@ -1454,7 +1420,7 @@ export const ProcessDetailModal: React.FC<ProcessDetailModalProps> = ({
             <div className="flex items-center gap-2">
               {['stage-5', 'stage-6'].includes(task.currentStageId) && (
                 <button
-                  onClick={() => setActiveTab('aprovacao')}
+                  onClick={() => {setFusionPopup(null);setActiveTab('aprovacao');}}
                   className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-bold bg-purple-600 hover:bg-purple-700 text-white shadow-xs transition cursor-pointer"
                 >
                   <CheckSquare className="w-3.5 h-3.5" />
@@ -1463,7 +1429,7 @@ export const ProcessDetailModal: React.FC<ProcessDetailModalProps> = ({
               )}
               {['stage-8', 'stage-9'].includes(task.currentStageId) && (
                 <button
-                  onClick={() => setActiveTab('pagamento')}
+                  onClick={() => {setFusionPopup(null);setActiveTab('pagamento');}}
                   className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-bold bg-sky-600 hover:bg-sky-700 text-white shadow-xs transition cursor-pointer"
                 >
                   <CreditCard className="w-3.5 h-3.5" />
@@ -1471,46 +1437,33 @@ export const ProcessDetailModal: React.FC<ProcessDetailModalProps> = ({
                 </button>
               )}
             </div>
-          </div>
+          </div></div>}
+          </section>}
         </div>
+        </div>
+        <div ref={processScrollRef} onScroll={event=>{if(!fusionImmersive)return;const top=event.currentTarget.scrollTop;if(top>120)setFusionScrolled(true);else if(top<20)setFusionScrolled(false);}} className="ft-process-window-shell relative flex min-h-0 min-w-0 w-full flex-1 flex-col overflow-y-auto">
 
-        </details>
-        </section>
 
-        <details className="mx-4 mt-3 shrink-0 rounded-xl border border-slate-600 bg-slate-900 px-3 py-2 text-sm text-white sm:mx-6">
-          <summary className="cursor-pointer">
-            <strong>Previsão de conclusão</strong>
-            <span className="ml-2">
-              {forecast.status === 'forecast' ? (forecast.preliminary ? 'Estimativa preliminar: ' : '') + formatForecastDate(forecast.medianAt) :
-                forecast.status === 'completed' ? 'Concluído em ' + formatForecastDate(forecast.at) :
-                forecast.status === 'archived' ? 'Processo arquivado' :
-                forecast.status === 'missing-stage' ? 'Data de abertura indisponível' :
-                forecast.status === 'unavailable' ? 'Histórico indisponível' :
-                'Histórico comparável insuficiente'}
-            </span>
-          </summary>
-          {forecast.status === 'forecast' && (
-            <div className="space-y-2 pt-2 text-xs">
-              <dl className="flex flex-wrap gap-x-6 gap-y-2">
-                <div><dt>Cenário rápido (P25)</dt><dd className="font-semibold">{formatForecastDate(forecast.optimisticAt)}</dd></div>
-                <div><dt>Estimativa central (P50)</dt><dd className="font-semibold">{formatForecastDate(forecast.medianAt)}</dd></div>
-                <div><dt>Cenário conservador (P80)</dt><dd className="font-semibold">{formatForecastDate(forecast.conservativeAt)}</dd></div>
-              </dl>
-              <p>Base de cálculo: {forecast.count} processos concluídos do mesmo tipo. Critérios: {forecast.criteria.toLowerCase()}.</p>
-              {forecast.preliminary && <p className="font-semibold text-amber-200">Confiança limitada: amostra pequena ou comparação apenas pela categoria. Referência: pelo menos {forecast.minimum} casos comparáveis por etapa.</p>}
-              <p>Entrada em {formatForecastDate(forecast.openedAt)}{forecast.stageAge!==undefined && ' · '+formatDuration(forecast.stageAge)+' nesta etapa'}
-                {forecast.milestone && ' · ' + forecast.milestone}{forecast.pending && ' · Pendência aberta'}</p>
-              <p>Os cenários usam o tempo corrido restante observado no histórico, incluindo as esperas registradas.</p>
-            </div>
-          )}
-          {forecast.status === 'insufficient' && (
-            <p className="pt-2 text-xs">{forecast.completedCount} processo(s) concluído(s) da mesma categoria com datas válidas, mas nenhum caso comparável à idade atual. Sem base real para estimar uma data; o prazo do SLA permanece disponível.</p>
-          )}
-        </details>
+        {task.remittances?.length?<details className="mx-4 mt-3 rounded-lg border border-purple-200 bg-purple-50 p-3 text-xs"><summary className="cursor-pointer font-bold text-purple-950">Demandas encaminhadas ({task.remittances.length})</summary><ul className="mt-2 space-y-2">{task.remittances.map(row=><li key={row.id} className="rounded border bg-white p-2"><strong>{row.destination}</strong> · {validRecordedDelivery(row)&&row.effectiveSentAt?'Entrega: '+formatRemittanceDelivery(row.effectiveSentAt)+' · registrado em '+formatDateTime(row.sentAt):'Entrega sem confirmação de data e hora · registrado em '+formatDateTime(row.sentAt)} · {row.sentBy}<p className="mt-1 whitespace-pre-wrap">{row.notes||'Sem observações adicionais.'}</p></li>)}</ul></details>:null}
+        {pdfExportError&&<p role="alert" className="mx-4 mt-3 rounded-lg bg-rose-50 p-3 text-sm text-rose-700">{pdfExportError}</p>}
+        
 
-        <div id="flowtask-process-active-panel" role="tabpanel" aria-labelledby={"flowtask-process-tab-"+visibleTab} tabIndex={0} className="min-w-0 shrink-0 scroll-mt-3 p-4 sm:px-6 sm:py-4 bg-transparent">
+
+
+        <ConferenceWorkClock key={task.id+':'+task.currentStageId+':'+(task.currentStageStartedAt||'')}
+          processId={task.id} stageId={task.currentStageId}
+          stageStartedAt={task.currentStageStartedAt} stage={currentStage}
+          userId={currentUser.id} activeTab={visibleTab} coveredByModal={clockCoveredByModal}
+          workAllowed={canEditAdmin}
+          onWorkStarted={onRecordAnalysisStart&&!task.comments?.some(comment=>comment.id===ANALYSIS_START_COMMENT_ID)&&
+            !task.deletedCommentIds?.includes(ANALYSIS_START_COMMENT_ID)?startedAt=>onRecordAnalysisStart(task,startedAt):undefined}/>
+
+
+
+
+        <div id="flowtask-process-active-panel" role="tabpanel" aria-labelledby={"flowtask-process-tab-"+visibleTab} tabIndex={0} data-command-tab={visibleTab==='distrato'?undefined:visibleTab} className="min-w-0 shrink-0 scroll-mt-3 p-4 sm:px-6 sm:py-4 bg-transparent">
           {visibleTab === 'resumo' && (
-            <div className="space-y-5" aria-label="Resumo e dados do cliente">
+            <div className="ft-command-client-sheet space-y-3" aria-label="Resumo e dados do cliente"><header className="ft-command-heading"><h2 className="text-lg font-bold">{task.clientName}</h2><p className="text-xs">{task.clientId} · {task.processNumber} · {currentStage?.name}</p></header>
               {onOpenEdit&&<div className="flex justify-end">
                 <button type="button" onClick={()=>onOpenEdit(task)}
                   aria-label="Editar todas as informações do resumo"
@@ -1659,7 +1612,7 @@ export const ProcessDetailModal: React.FC<ProcessDetailModalProps> = ({
                   Fluxo Geral de Etapas
                 </h3>
                 <p className="mb-3 text-[11px] text-slate-500">Tempo de permanência em horas corridas, somando as passagens registradas. Não corresponde ao SLA de horas úteis.</p>
-                <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-2">
+                <div className="ft-command-stage-map">
                   {stages.map((stage) => {
                     const isCurrent = stage.id === task.currentStageId;
                     const residence = stageResidence(task,stage.id,stages,now);
@@ -1667,7 +1620,8 @@ export const ProcessDetailModal: React.FC<ProcessDetailModalProps> = ({
                     return (
                       <div
                         key={stage.id}
-                        className={`p-2.5 rounded-lg border text-xs transition ${
+                        data-stage-state={isCurrent?'current':isPassed?'passed':'waiting'}
+                        className={`ft-command-stage p-2.5 rounded-lg border text-xs transition ${
                           isCurrent
                             ? 'bg-indigo-50/90 border-indigo-400 font-bold text-indigo-900 shadow-2xs ring-1 ring-indigo-400'
                             : isPassed
@@ -1846,10 +1800,10 @@ export const ProcessDetailModal: React.FC<ProcessDetailModalProps> = ({
                     Nenhum comentário registrado ainda neste processo.
                   </div>
                 ) : (
-                  task.comments.map((comment) => (
+                  [...task.comments].sort((a,b)=>String(b.createdAt).localeCompare(String(a.createdAt))).map((comment) => (
                     <div
                       key={comment.id}
-                      className={`p-4 rounded-xl border bg-white transition space-y-2.5 ${
+                      className={`ft-command-feed-entry p-4 rounded-xl border bg-white transition space-y-2.5 ${
                         comment.isResolved
                           ? 'border-emerald-200 bg-emerald-50/10'
                           : 'border-slate-200'
@@ -2084,10 +2038,10 @@ export const ProcessDetailModal: React.FC<ProcessDetailModalProps> = ({
                     Nenhuma pendência cadastrada neste processo.
                   </div>
                 ) : (
-                  visiblePendings.map((p) => (
+                  [...visiblePendings].sort((a,b)=>Number(a.status==='concluida')-Number(b.status==='concluida')).map((p) => (
                     <div
                       key={p.id}
-                      className={`p-3.5 rounded-xl border bg-white shadow-2xs flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 ${
+                      className={`ft-command-pending-row p-3.5 rounded-xl border bg-white shadow-2xs flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 ${
                         p.status === 'concluida' ? 'border-emerald-200 bg-emerald-50/20 opacity-80' : 'border-slate-200'
                       }`}
                     >
@@ -2158,7 +2112,7 @@ export const ProcessDetailModal: React.FC<ProcessDetailModalProps> = ({
                 <div>
                   <h3 className="text-xs font-bold text-slate-800 uppercase tracking-wider flex items-center gap-1.5">
                     <Paperclip className="w-4 h-4 text-indigo-600" />
-                    Controle de Documentos & Versionamento
+                    Explorador de documentos e versões
                   </h3>
                 </div>
 
@@ -2312,7 +2266,7 @@ export const ProcessDetailModal: React.FC<ProcessDetailModalProps> = ({
                   task.documents.map((doc) => (
                     <div
                       key={doc.id}
-                      className="p-4 rounded-xl border border-slate-200 bg-white shadow-2xs space-y-3"
+                      className="ft-command-document-row p-4 rounded-xl border border-slate-200 bg-white shadow-2xs space-y-3"
                     >
                       {('driveUrl' in doc)&&typeof doc.driveUrl==='string'&&<a href={doc.driveUrl} target="_blank" rel="noopener noreferrer" className="inline-block text-xs font-semibold text-indigo-700 underline">Abrir arquivo no Google Drive</a>}
                       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
@@ -2367,7 +2321,7 @@ export const ProcessDetailModal: React.FC<ProcessDetailModalProps> = ({
                 <div className="flex items-center justify-between">
                   <h3 className="text-sm font-bold text-slate-900 flex items-center gap-2">
                     <CheckSquare className="w-4 h-4 text-purple-600" />
-                    Painel de Análise e Decisão do Aprovador
+                    Dossiê para aprovação
                   </h3>
                   <span className="text-xs font-semibold px-2.5 py-1 rounded-full bg-purple-100 text-purple-800">
                     Etapa Atual: {currentStage?.name}
@@ -2549,7 +2503,7 @@ export const ProcessDetailModal: React.FC<ProcessDetailModalProps> = ({
                   <div className="flex items-center justify-between border-b border-slate-100 pb-3">
                     <h3 className="text-sm font-bold text-slate-900 flex items-center gap-2">
                       <CreditCard className="w-4 h-4 text-sky-600" />
-                      Dados Financeiros para Liquidação
+                      Dados financeiros para liquidação
                     </h3>
 
                     <span
@@ -2670,6 +2624,7 @@ export const ProcessDetailModal: React.FC<ProcessDetailModalProps> = ({
             </div>
           )}
         </div>
+        </div>
         </CollaborativeProcessScope>
       </div>
 
@@ -2779,7 +2734,7 @@ export const ProcessDetailModal: React.FC<ProcessDetailModalProps> = ({
 
             <div className="space-y-3">
               <div>
-                {!task.isArchived&&<p className="text-xs text-slate-600"><strong>Data efetiva de arquivo/remessa:</strong> definida na emissão do relatório.</p>}
+                {!task.isArchived&&<p className="text-xs text-slate-600">A entrega deve ser confirmada na aba Arquivo → Pendentes de envio, com data e hora reais.</p>}
                 <label className="block text-xs font-bold text-slate-700 mb-1">
                   Destino da Remessa / Arquivamento
                 </label>

@@ -9,9 +9,10 @@ import {validateEffectiveApprovalTime} from '../utils/approvalEffectiveTime';
 import {standardTaskName} from '../utils/processIdentity';
 import {appendAnalysisStartComment} from '../utils/conferenceWorkClock';
 import {synchronizeDistratoToAdministrative,distratoCostsSync} from '../utils/canonicalDistratoAllocation';
+import {buildFinalHandoffComment} from '../utils/finalHandoffComment';
 import {appendStageTransitionComment} from '../utils/stageTransitionComment';
 import {createProcessesWithIdentity} from './processIdentity';
-import {appendProcessRemittance,validateRemittance,validateRemittanceDay} from '../utils/processRemittance';
+import {appendProcessRemittance,validateRemittance,validateRemittanceDay,validateRemittanceDateTime,currentRemittanceDay} from '../utils/processRemittance';
 import {authorizeProcessAction,canEditProcess} from './accessPolicy';
 import {mergeDeletedProcessComments} from '../utils/deleteProcessComment';
 import {reconcileProcessFields,reconcileProcessComments,reconcileProcessWorkflowEntries,reconcileProcessPendings} from '../utils/processFieldReconciliation';
@@ -259,12 +260,14 @@ export async function clearSharedProcesses(archive?:{user:string;excludeDemoIds:
 }
 
 /** Releitura transacional: não sobrescreve edição concorrente nem recria processo excluído. */
-export async function forwardSharedProcesses(ids:string[],destination:RemittanceDestination,notes:string,actor:AccountProfile,batchId:string,stages:Stage[]=[],effectiveSentDate?:string):Promise<ProcessTask[]>{
+export async function forwardSharedProcesses(ids:string[],destination:RemittanceDestination,notes:string,actor:AccountProfile,batchId:string,stages:Stage[]=[],effectiveDeliveryLocal?:string):Promise<ProcessTask[]>{
  validateRemittance(ids,destination,notes);
  if(!canEditProcess(actor))throw Error('Sem permissão para encaminhar processos.');
  if(!batchId)throw Error('Identificador de remessa inválido.');
  const sentAt=new Date().toISOString();
- if(effectiveSentDate!==undefined)validateRemittanceDay(effectiveSentDate);
+ const archiveDestination=['Arquivo Geral','Arquivo & Financeiro'].includes(destination);
+ const effectiveSentAt=archiveDestination||effectiveDeliveryLocal?validateRemittanceDateTime(effectiveDeliveryLocal||'',new Date(sentAt)):undefined;
+ const effectiveSentDate=effectiveSentAt?currentRemittanceDay(new Date(effectiveSentAt)):undefined;
  return runTransaction(accessDb,async tx=>{
   const snapshots=await Promise.all(ids.map(id=>tx.get(doc(processes,id))));
   const updated=snapshots.map(snap=>{
@@ -273,15 +276,17 @@ export async function forwardSharedProcesses(ids:string[],destination:Remittance
    if(['Arquivo Geral','Arquivo & Financeiro'].includes(destination)){
     if(isTaskCanceled(task.currentStageId,stages)||/^(?:processo )?cancelad[oa]s?$/i.test(stages.find(s=>s.id===task.currentStageId)?.name.trim()||''))throw Error('Processo cancelado não pode ser encaminhado ao Arquivo.');
     assertArchiveRequirements(task);
+    const previous=(task.remittances||[]).find(row=>row.batchId===batchId);
+    if(previous&&previous.effectiveSentAt!==effectiveSentAt)throw Error('Esta remessa já foi registrada com outra data/hora. Confira o histórico.');
    }
-   const entry:ProcessRemittance={id:batchId+'-'+task.id,batchId,destination,notes:notes.trim(),sentAt,...(effectiveSentDate?{effectiveSentDate}:{}),sentById:actor.id,sentBy:actor.name};
+   const entry:ProcessRemittance={id:batchId+'-'+task.id,batchId,destination,notes:notes.trim(),sentAt,...(effectiveSentAt?{effectiveSentAt,effectiveSentDate}:{}),sentById:actor.id,sentBy:actor.name};
    const remitted=appendProcessRemittance(task,entry);
    // A remessa ao Arquivo é um evento real, distinto da simples mudança
    // de etapa; o comentário acompanha a mesma transação no Firestore.
-   if(remitted===task||!['Arquivo Geral','Arquivo & Financeiro'].includes(destination))return remitted;
+   if(remitted===task)return remitted;
    return {...remitted,comments:appendStageTransitionComment(
-    remitted,'remittance-'+entry.id,'Arquivo',
-    {id:actor.id,name:actor.name,role:actor.role||'Operador'},sentAt,
+    remitted,'remittance-'+entry.id,destination==='Depto Financeiro'?'Pagamento':'Arquivo',
+    {id:actor.id,name:actor.name,role:actor.role||'Operador'},sentAt,buildFinalHandoffComment(remitted),
    )};
   });
   for(let i=0;i<updated.length;i++)tx.update(snapshots[i].ref,{task:clean(updated[i]),updatedAt:sentAt});
@@ -320,7 +325,7 @@ export async function advanceSharedProcesses(ids:string[],destination:Stage,stag
     timers.push({id:crypto.randomUUID(),stageId:destination.id,stageName:destination.name,startedAt:nowIso,deadlineAt:deadline,status:'em_andamento',elapsedMs:0,previousStageName:source.name});
     const change={id:crypto.randomUUID(),timestamp:nowIso,user:actor.name,previousStageName:source.name,newStageName:destination.name,reason,...(archiveEffectiveDate?{archiveEffectiveDate}:{}),previousTimerDurationMs:elapsed,completedOnTime:priorHadSla?!overdue:undefined,previousDeadline:priorHadSla?task.currentStageDeadlineAt:undefined,newDeadline:nextHasSla?deadline:undefined};
     const audit={id:crypto.randomUUID(),taskId:task.id,processNumber:task.processNumber,timestamp:nowIso,user:actor.name,action:'Mudança de Etapa',previousValue:source.name,newValue:destination.name,details:reason};
-    const updated:ProcessTask={...task,currentStageId:destination.id,currentStageStartedAt:nowIso,currentStageDeadlineAt:deadline,isOverdueEver:task.isOverdueEver||overdue,timers,history:[change,...task.history],auditLogs:[audit,...task.auditLogs],comments:appendStageTransitionComment(task,change.id,destination.name,actor,nowIso)};
+    const updated:ProcessTask={...task,currentStageId:destination.id,currentStageStartedAt:nowIso,currentStageDeadlineAt:deadline,isOverdueEver:task.isOverdueEver||overdue,timers,history:[change,...task.history],auditLogs:[audit,...task.auditLogs],comments:appendStageTransitionComment(task,change.id,destination.name,actor,nowIso,isFormalFinalStage(destination)?buildFinalHandoffComment(task):undefined)};
     const assigned=applyProcessAssigneeRule(updated,rules,users,nowIso,destination);
     const withApprovalPending=synchronizeApprovalForwardingPending(assigned,stages,nowIso,task);
     const missing=validateStageWithAdministrativeException(withApprovalPending,destination,actor,reason);
