@@ -8,8 +8,8 @@ const result=(days:number)=>{const date=new Date(Date.UTC(2026,10,18+days));retu
 assert.deepEqual(priorityProgress(result(15)),{position:25,next:'alta',daysToNext:8});
 assert.deepEqual(priorityProgress(result(7)),{position:50,next:'urgente',daysToNext:5});
 assert.deepEqual(priorityProgress(result(2)),{position:75,next:null,daysToNext:null});
-assert.equal(priorityProgress(result(0)).position,100);
-assert.equal(priorityProgress(result(-3)).position,100);
+assert.equal(priorityProgress(result(0)).position,null);
+assert.equal(priorityProgress(result(-3)).position,null);
 assert.equal(priorityProgress(result(60)).position,0);
 assert.equal(priorityProgress(result(3)).daysToNext,1);
 assert.equal(priorityProgress(resolveProcessPriority(task,[],now)).position,null);
