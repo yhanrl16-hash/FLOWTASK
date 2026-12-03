@@ -20,9 +20,9 @@ for(const mode of ['expanded','compact','dock'] as const){
  const html=render(true,mode);
  assert.match(html,/aria-label="Processos · 1 processos(?: únicos)?"/);
  assert.match(html,/ft-(?:nav|dock)-count/);
- assert.equal(getPrimaryNavigationItems().length,6);
- assert.doesNotMatch(html,/aria-label="(?:Aprovação|Minhas Tarefas|Processos em Correção|Controle de Pagamento|Finalizados|Arquivo|Relatórios|Sobre o FLOWTASK|Google Sheets)(?: · [^"]*)?"/);
- assert.match(render(true,mode,'payments'),/aria-label="Fluxo operacional(?: · [^"]*)?" aria-current="page"/);
+ assert.equal(getPrimaryNavigationItems().length,7);
+ assert.doesNotMatch(html,/aria-label="(?:Aprovação|Minhas Tarefas|Processos em Correção|Finalizados|Auditoria|Relatórios|Sobre o FLOWTASK|Google Sheets)(?: · [^"]*)?"/);
+ assert.match(render(true,mode,'payments'),/aria-label="Controle de pagamento(?: · [^"]*)?" aria-current="page"/);
  assert.match(html,/aria-label="Configurações"/);
  assert.doesNotMatch(html,/aria-label="(?:Design Studio|Navigation Studio|Flow Designer|Identity Manager|Importação de dados)"/);
 }
@@ -32,5 +32,9 @@ assert.equal(primaryNavigationId('notes'),'calendar');
 assert.equal(primaryNavigationId('correction'),'all_tasks');
 assert.equal(primaryNavigationId('category:Exemplo'),'all_tasks');
 assert.equal(primaryNavigationId('about'),'advanced_settings');
-assert.equal(primaryNavigationOrder(['dashboard','workspace','all_tasks']).length,6);
+assert.equal(primaryNavigationId('audit'),'advanced_settings');
+assert.equal(primaryNavigationId('archive'),'archive');
+assert.equal(primaryNavigationId('payments'),'payments');
+assert.match(render(true,'dock','audit'),/aria-label="Configurações" aria-current="page"/);
+assert.equal(primaryNavigationOrder(['dashboard','workspace','all_tasks']).length,7);
 console.log('Menu: totais únicos nas abas principais, modo compacto, dados confirmados e administração simplificada.');
