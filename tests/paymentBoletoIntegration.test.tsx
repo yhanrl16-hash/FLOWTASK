@@ -56,8 +56,14 @@ const headerIndex=html.indexOf('Dados compartilhados para comentários');
 const saveIndex=html.indexOf('Salvar todos os comentários');
 const previewsIndex=html.indexOf('Comentário público');
 const boletoIndex=html.indexOf('Renomeação dos boletos — no mesmo pagamento');
-assert.ok(headerIndex>=0&&saveIndex>headerIndex&&previewsIndex>saveIndex&&boletoIndex>previewsIndex,
- 'A renomeação deve ficar abaixo das prévias de comentários.');
+assert.ok(headerIndex>=0&&previewsIndex>headerIndex&&boletoIndex>previewsIndex&&saveIndex>boletoIndex,
+ 'O salvamento fica abaixo das prévias e renomeações.');
+assert.match(html,/aria-label="Recolher Renomeação dos boletos — no mesmo pagamento" aria-expanded="true"/);
+assert.match(html,/aria-label="Expandir Comentário público" aria-expanded="false"/);
+assert.match(html,/aria-label="Configurações da parametrização"/);
+assert.match(html,/de 6 modelos principais prontos/);
+assert.match(html,/Observação compartilhada/);
+assert.match(html,/aria-label="Processo selecionado"/);
 assert.match(html,/>Salvar todos os 4 textos no processo<\/button>/,'Sem boleto preenchido, preservar textos originais.');
 assert.match(html,/disabled=""[^>]*>Copiar nome do boleto<\/button>/,'Sem pagamento, nome não pode ser copiado.');
 
