@@ -3,7 +3,7 @@ import {InlinePaymentNumber} from './InlinePaymentNumber';
 import {processPaymentSources,type PaymentSourceRow} from '../utils/processPaymentSources';
 import React,{useState} from 'react';
 import type {ProcessTask,ProcessPaymentEntry} from '../types';
-import {summarizePaymentEntries,validatePaymentEntry,validPaymentDay,paymentControlEntries} from '../utils/paymentEntries';
+import {summarizePaymentEntries,validatePaymentEntry,validPaymentDay,paymentControlEntries,operationalPaymentStatus,summarizeOperationalPaymentEntries} from '../utils/paymentEntries';
 import {formatBRL} from '../utils/processCalculations';
 const money=(c:number)=>formatBRL(c/100);
 const day=(d:string)=>d?d.split('-').reverse().join('/'):'Não informada';
@@ -12,15 +12,16 @@ export function PaymentEntriesSummary({tasks,onOpen,stages=[],onBulkStageAdvance
  const [selectedIds,setSelectedIds]=useState<string[]>([]);
  const groups=summarizePaymentEntries(paymentControlEntries(tasks.flatMap(task=>(task.paymentEntries||[]).map(entry=>({...entry,task})))));
  const total=groups.reduce((s,g)=>s+g.totalCents,0),paid=groups.reduce((s,g)=>s+g.paidCents,0);
+ const operational=summarizeOperationalPaymentEntries(groups.flatMap(g=>g.entries));
  const visibleIds=[...new Set(groups.flatMap(g=>g.entries.map(e=>e.task.id)))];
  return <section className="rounded-xl border p-4 space-y-3">
  <h3 className="font-bold">Resumo dos pagamentos cadastrados por data prevista</h3>
- <p className="text-xs">Somente pagamentos com data e número registrados. Não soma previsões calculadas, manutenção ou liquidação legada. Cancelados excluídos.</p>
- <div className="grid sm:grid-cols-3 gap-2 text-sm"><div>Total: <strong>{money(total)}</strong></div><div>Pago: <strong>{money(paid)}</strong></div><div>A pagar: <strong>{money(total-paid)}</strong></div></div>
+ <p className="text-xs">Confirmação por data não substitui comprovante de quitação. Somente pagamentos com data e número registrados. Não soma previsões calculadas, manutenção ou liquidação legada. Cancelados excluídos.</p>
+ <div className="grid sm:grid-cols-4 gap-2 text-sm"><div>Total: <strong>{money(total)}</strong></div><div>Pago: <strong>{money(paid)}</strong></div><div>Confirmado por data: <strong>{money(operational.confirmedByDateCents)}</strong></div><div>Aguardando: <strong>{money(operational.awaitingCents)}</strong></div></div>
  {onBulkStageAdvance&&<BulkStageControls stages={stages} ids={selectedIds} visibleIds={visibleIds} onSelectAll={checked=>setSelectedIds(checked?visibleIds:[])} onAdvance={onBulkStageAdvance} onSucceeded={ids=>setSelectedIds(old=>old.filter(id=>!ids.includes(id)))}/>}
  {!groups.length&&<p>Nenhum pagamento cadastrado.</p>}
- {groups.map(g=><details key={g.date} className="rounded border p-2"><summary className="cursor-pointer font-semibold">{day(g.date)} — {g.entries.length} registro(s) — {money(g.totalCents)} (a pagar: {money(g.pendingCents)})</summary>
- <div className="overflow-x-auto"><table className="w-full text-xs"><thead><tr>{['Obra','Titular','Quadra','Lote','Parcela','Finalidade','Processo de pagamento','Valor','Situação','Data efetiva'].map(h=><th key={h} className="text-left p-2">{h}</th>)}</tr></thead><tbody>{g.entries.map(e=><tr key={e.task.id+':'+e.id} className="border-t"><td className="p-2">{onBulkStageAdvance&&<input type="checkbox" className="mr-2" aria-label={'Selecionar '+e.task.processNumber} checked={selectedIds.includes(e.task.id)} onChange={()=>setSelectedIds(old=>old.includes(e.task.id)?old.filter(id=>id!==e.task.id):[...old,e.task.id])}/>} {e.task.enterprise}</td><td>{onOpen?<button type="button" className="underline" onClick={()=>onOpen(e.task)}>{e.task.clientName||'Não informado'}</button>:e.task.clientName}</td><td>{e.task.quadra}</td><td>{e.task.lote}</td><td>{e.parcel}</td><td>{e.purpose}{e.notes&&<p className="whitespace-pre-wrap break-words">Observações: {e.notes}</p>}</td><td>{e.processNumber}</td><td>{money(e.amountCents)}</td><td>{e.status}</td><td>{day(e.paidDate)}</td></tr>)}</tbody></table></div></details>)}
+ {groups.map(g=><details key={g.date} className="rounded border p-2"><summary className="cursor-pointer font-semibold">{day(g.date)} — {g.entries.length} registro(s) — {money(g.totalCents)} (aguardando: {money(summarizeOperationalPaymentEntries(g.entries).awaitingCents)})</summary>
+ <div className="overflow-x-auto"><table className="w-full text-xs"><thead><tr>{['Obra','Titular','Quadra','Lote','Parcela','Finalidade','Processo de pagamento','Valor','Situação','Data efetiva'].map(h=><th key={h} className="text-left p-2">{h}</th>)}</tr></thead><tbody>{g.entries.map(e=><tr key={e.task.id+':'+e.id} className="border-t"><td className="p-2">{onBulkStageAdvance&&<input type="checkbox" className="mr-2" aria-label={'Selecionar '+e.task.processNumber} checked={selectedIds.includes(e.task.id)} onChange={()=>setSelectedIds(old=>old.includes(e.task.id)?old.filter(id=>id!==e.task.id):[...old,e.task.id])}/>} {e.task.enterprise}</td><td>{onOpen?<button type="button" className="underline" onClick={()=>onOpen(e.task)}>{e.task.clientName||'Não informado'}</button>:e.task.clientName}</td><td>{e.task.quadra}</td><td>{e.task.lote}</td><td>{e.parcel}</td><td>{e.purpose}{e.notes&&<p className="whitespace-pre-wrap break-words">Observações: {e.notes}</p>}</td><td>{e.processNumber}</td><td>{money(e.amountCents)}</td><td>{operationalPaymentStatus(e)}</td><td>{day(e.paidDate)}</td></tr>)}</tbody></table></div></details>)}
  </section>
 }
 export function ProcessPaymentEntries({task,actor,onSave}:{task:ProcessTask;actor:string;onSave?:(entries:ProcessPaymentEntry[])=>Promise<boolean>}){
@@ -58,9 +59,10 @@ export function ProcessPaymentEntries({task,actor,onSave}:{task:ProcessTask;acto
  };
  const groups=summarizePaymentEntries(records);
  const total=groups.reduce((sum,g)=>sum+g.totalCents,0),paid=groups.reduce((sum,g)=>sum+g.paidCents,0);
+ const operational=summarizeOperationalPaymentEntries(records);
  const sourceIds=new Set(sources.map(s=>s.id));
  const standalone=records.filter(r=>!r.sourceId||!sourceIds.has(r.sourceId));
- const statusLabel=(r:ProcessPaymentEntry)=>(r.status==='programado'&&!r.plannedDate?'Aguardando data':({programado:'Programado',pago:'Pago',cancelado:'Cancelado'}[r.status]||r.status));
+ const statusLabel=(r:ProcessPaymentEntry)=>operationalPaymentStatus(r);
  const recordStatus=(r:ProcessPaymentEntry)=><>{statusLabel(r)}{r.status==='pago'&&<div className="text-xs">Em {day(r.paidDate)}</div>}</>;
  const recordNumber=(r:ProcessPaymentEntry,s?:PaymentSourceRow)=><>
   {r.status!=='cancelado'&&onSave?<InlinePaymentNumber key={r.id} value={r.processNumber} disabled={busy||!!draft} label={'Editar número do processo — parcela '+(s?.parcel||r.parcel)+' — '+r.purpose} onSave={n=>saveInlineNumber(s,n,r)}/>:<span>{r.processNumber||'Não informado'}</span>}
@@ -83,12 +85,13 @@ export function ProcessPaymentEntries({task,actor,onSave}:{task:ProcessTask;acto
   <h3 className="font-bold">Controle de pagamentos</h3>
   {onSave&&<button type="button" disabled={busy||!!draft} className="rounded bg-sky-700 text-white px-3 py-2 font-bold" onClick={()=>start()}>+ Adicionar pagamento</button>}
  </div>
- <div className="grid grid-cols-1 sm:grid-cols-3 gap-2 text-sm">
+ <div className="grid grid-cols-1 sm:grid-cols-4 gap-2 text-sm">
   <div>Total cadastrado: <strong>{money(total)}</strong></div>
   <div>Pago: <strong>{money(paid)}</strong></div>
-  <div>A pagar: <strong>{money(total-paid)}</strong></div>
+  <div>Confirmado por data: <strong>{money(operational.confirmedByDateCents)}</strong></div>
+  <div>Aguardando: <strong>{money(operational.awaitingCents)}</strong></div>
  </div>
- <p className="text-xs">Totais dos registros cadastrados não cancelados. As parcelas de origem, manutenção e liquidação legada não são somadas novamente.</p>
+ <p className="text-xs">Confirmação automática por data é operacional, não substitui comprovante de quitação. Totais dos registros cadastrados não cancelados. As parcelas de origem, manutenção e liquidação legada não são somadas novamente.</p>
  {agreement&&<details className="text-xs"><summary className="cursor-pointer">Composição do acordo</summary><div className="flex flex-wrap gap-4 py-2">{[['Líquido do requerente',agreement.netAmountToReceive],['Aditivo financeiro',agreement.financialAddendumAmount],['Indenização',agreement.compensationAmount]].map(([label,value])=><div key={String(label)}>{label}: <strong>{typeof value==='number'?formatBRL(value):'Não informado'}</strong></div>)}<p className="w-full">Aditivo e indenização compõem o acordo; não são somados novamente ao cronograma.</p></div></details>}
  {!sources.length&&!records.length&&<p className="text-xs">Nenhuma parcela recuperada ou pagamento cadastrado neste painel.</p>}
  {!!(sources.length||records.length)&&<div className="overflow-x-auto"><table className="w-full text-xs">
