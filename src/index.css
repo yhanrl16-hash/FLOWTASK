@@ -3621,3 +3621,30 @@ tr.ft-revenue-responsibility-row > th[scope="row"] {
  .flowtask-app [data-command-tab="etapas"] .ft-command-stage > div:last-child {grid-column:2;}
  .flowtask-app [data-command-tab="acordo"] .ft-command-agreement-lab {grid-template-columns:1fr;}
 }
+
+/* Fusion Bar: a single intrinsic-width command surface, no full-width header band. */
+.flowtask-app .ft-process-fixed-header.ft-fusion-header {background:transparent!important;background-image:none!important;box-shadow:none!important;border:0;gap:5px;padding:5px 8px;}
+.flowtask-app .ft-fusion-header .ft-process-topbar {background:transparent!important;}
+.flowtask-app .ft-fusion-header .ft-process-topbar.ft-fusion-topbar-hidden {display:none;}
+.flowtask-app .ft-fusion-category {flex:0 1 auto;overflow:hidden;text-overflow:ellipsis;color:#cbd5e1;}
+.flowtask-app .ft-fusion-bar {position:relative;display:flex;align-items:center;justify-content:center;flex-wrap:wrap;gap:5px;align-self:center;width:max-content;max-width:100%;min-width:0;padding:4px;border:1px solid var(--ft-border-color,#64748b);border-radius:12px;background:var(--ft-surface,#1b293d);}
+.flowtask-app .ft-fusion-bar .ft-process-tabs {border:0!important;background:transparent!important;margin:0;padding:0;gap:4px;flex:0 1 auto;max-width:100%;min-width:0;}
+.flowtask-app .ft-fusion-bar .ft-process-tabs > button.ft-navigation-tab {min-height:42px!important;min-width:42px!important;padding:5px 9px!important;gap:5px;}
+.flowtask-app .ft-fusion-bar .ft-process-tabs > button.ft-navigation-tab > svg {width:18px;height:18px;}
+.flowtask-app .ft-fusion-tools {display:flex;align-items:center;gap:4px;flex:0 0 auto;padding-right:5px;border-right:1px solid var(--ft-border-color,#64748b);}
+.flowtask-app .ft-fusion-tools.ft-fusion-aux {border-right:0;border-left:1px solid var(--ft-border-color,#64748b);padding-right:0;padding-left:5px;}
+.flowtask-app .ft-fusion-tools > button,.flowtask-app .ft-fusion-popover-title > button {display:inline-flex;align-items:center;justify-content:center;flex-shrink:0;width:32px;height:32px;border:1px solid var(--ft-border-color,#64748b);border-radius:7px;color:var(--ft-card-text,#e2e8f0);background:transparent;cursor:pointer;}
+.flowtask-app .ft-fusion-tools > button > svg {width:16px;height:16px;}
+.flowtask-app .ft-fusion-tools > button:is(:hover,:focus-visible,[aria-expanded="true"],[aria-pressed="true"]) {border-color:var(--ft-accent,#67e8f9);color:var(--ft-accent,#67e8f9);}
+.flowtask-app .ft-fusion-tools > button:disabled {opacity:.45;cursor:not-allowed;}
+.flowtask-app .ft-fusion-stage-action {display:inline-flex;align-items:center;justify-content:center;gap:4px;min-height:32px;padding:4px 8px;border:1px solid #818cf8;border-radius:7px;background:#4f46e5!important;color:white!important;font-size:12px;font-weight:700;white-space:nowrap;cursor:pointer;}
+.flowtask-app .ft-fusion-popover {position:absolute;right:0;top:calc(100% + 5px);z-index:46;width:min(420px,calc(100vw - 24px));max-height:65dvh;overflow:auto;background:var(--ft-surface,#1b293d);color:var(--ft-card-text,#f8fafc);border:1px solid var(--ft-border-color,#64748b);border-radius:10px;padding:10px;box-shadow:0 10px 24px #0005;}
+.flowtask-app .ft-fusion-popover-title {display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:8px;}
+.flowtask-app .ft-fusion-info {display:grid;grid-template-columns:auto minmax(0,1fr);gap:6px 12px;font-size:12px;margin-bottom:10px;}
+.flowtask-app .ft-fusion-info dt {opacity:.8;}
+.flowtask-app .ft-fusion-info dd {text-align:right;overflow-wrap:anywhere;font-weight:600;}
+.flowtask-app .ft-fusion-menu-action {display:flex;align-items:center;gap:7px;width:100%;text-align:left;padding:7px;border-radius:6px;border:1px solid var(--ft-border-color,#64748b);font-size:12px;}
+.flowtask-app .ft-fusion-header .ft-process-sla-popover .ft-stage-sla-metrics {grid-template-columns:repeat(auto-fit,minmax(130px,1fr));}
+.flowtask-app .ft-operational-dock .ft-dock-item {border:1px solid color-mix(in srgb,var(--ft-dock-tab-color,#86efac) 55%,var(--ft-border-color,#8495aa))!important;border-radius:9px!important;}
+.flowtask-app .ft-operational-dock .ft-dock-item:is(:hover,:focus-visible,[aria-current="page"]) {border-color:var(--ft-dock-tab-color,#86efac)!important;box-shadow:0 0 8px color-mix(in srgb,var(--ft-dock-tab-color,#86efac) 35%,transparent),inset 0 0 8px color-mix(in srgb,var(--ft-dock-tab-color,#86efac) 15%,transparent);}
+@media(max-width:850px){.flowtask-app .ft-fusion-bar {width:100%;}.flowtask-app .ft-fusion-tools,.flowtask-app .ft-fusion-tools.ft-fusion-aux {border:0;padding:0;}.flowtask-app .ft-fusion-bar .ft-process-tabs {flex-basis:100%;}}
