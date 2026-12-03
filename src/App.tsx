@@ -358,6 +358,8 @@ export function App() {
     setAboutTermsConfirmed(true);
   };
   const [showBrandSettings,setShowBrandSettings]=useState(false);
+  const [workspaceIntegrated,setWorkspaceIntegrated]=useSessionDraftState(currentUser.id,'app-navigation','workspaceIntegrated',false);
+  const [workspaceSplit,setWorkspaceSplit]=useSessionDraftState(currentUser.id,'app-navigation','workspaceSplit',62);
   const [calendarTab,setCalendarTab]=useSessionDraftState<'calendar'|'notes'>(currentUser.id,'app-navigation','calendarTab','calendar');
   const [inlineSettingsOpen,setInlineSettingsOpen]=useState(false);
   const [calendarSettingsOpen,setCalendarSettingsOpen]=useState(false);
@@ -1815,7 +1817,7 @@ export function App() {
     if(view==='overdue')setOverdueTab('list');
     setCurrentView(view);
   };
-  const navigateWorkspace=(item:'calendar'|'notes')=>{navigateView('calendar');setCalendarTab(item);};
+  const navigateWorkspace=(item:'calendar'|'notes')=>{navigateView('calendar');setWorkspaceIntegrated(false);setCalendarTab(item);};
   const navigationCommands=[{id:'dashboard',label:'Dashboard',run:()=>navigateView('dashboard')},{id:'all_tasks',label:'Processos',run:()=>navigateView('all_tasks')},{id:'my_tasks',label:'Minhas tarefas',run:()=>navigateView('my_tasks')},{id:'correction',label:'Processos em correção',run:()=>navigateView('correction')},{id:'overdue',label:'Processos vencidos',run:()=>navigateView('overdue')},{id:'approvals',label:'Aprovação',run:()=>navigateView('approvals')},{id:'payments',label:'Controle de pagamento',run:()=>navigateView('payments')},{id:'archive',label:'Arquivo',run:()=>navigateView('archive')},{id:'completed',label:'Finalizados',run:()=>navigateView('completed')},{id:'reports',label:'Relatórios',run:()=>navigateView('reports')},{id:'audit',label:'Auditoria',run:()=>navigateView('audit')},{id:'calendar',label:'Calendário',run:()=>navigateWorkspace('calendar')},{id:'notes',label:'Notas',run:()=>navigateWorkspace('notes')},{id:'simulation',label:'Simulação',run:()=>navigateView('simulation')},{id:'appearance',label:'Design Studio',run:()=>openNavigationSettings('appearance')},{id:'navigation',label:'Navigation Studio',run:()=>openNavigationSettings('navigation')},{id:'advanced_settings',label:'Configurações',run:()=>navigateView('advanced_settings')},{id:'session',label:'Minha conta',run:()=>openNavigationSettings('session')},...(currentUser.role==='Administrador'?[{id:'stages',label:'Flow Designer',run:()=>openNavigationSettings('stages')},{id:'accounts',label:'Identity Manager',run:()=>openNavigationSettings('accounts')},{id:'imports',label:'Importação de dados',run:()=>openNavigationSettings('imports')}]:[])];
   const primaryView=primaryNavigationId(currentView);
   const internalNavigationReady=sharedReady&&sharedStagesReady&&!sharedError&&!sharedStagesError&&processSyncPending===0;
@@ -2013,17 +2015,17 @@ export function App() {
             <button type="button" aria-current={currentView==='audit'?'page':undefined} className={'ft-navigation-tab rounded-lg px-4 py-2.5 text-sm font-semibold '+(currentView==='audit'?'ft-settings-tab-active bg-indigo-700 text-white':'ft-settings-tab-inactive border border-slate-200 bg-white text-slate-700')} onClick={()=>navigateView('audit')}>Auditoria</button>
             <button type="button" aria-current={currentView==='about'?'page':undefined} className={'ft-navigation-tab rounded-lg px-4 py-2.5 text-sm font-semibold '+(currentView==='about'?'ft-settings-tab-active bg-indigo-700 text-white':'ft-settings-tab-inactive border border-slate-200 bg-white text-slate-700')} onClick={()=>navigateView('about')}>Sobre o FLOWTASK</button>
           </nav>}
-          {currentView==='calendar'&&<nav className="mb-5 flex flex-wrap items-center gap-2" aria-label="Ferramentas do Workspace">
+          {currentView==='calendar'&&<nav className="ft-nexus-nav" aria-label="Ferramentas do Workspace">
             {([['calendar','Calendário'],['notes','Notas']] as const).map(([tab,label])=>{
-              const selected=calendarTab===tab;
+              const selected=!workspaceIntegrated&&calendarTab===tab;
               return <button key={tab} type="button" aria-current={selected?'page':undefined} onClick={()=>{
                 setInlineSettingsOpen(false);setCalendarSettingsOpen(false);
-                setCalendarTab(tab);setCurrentView('calendar');
+                setWorkspaceIntegrated(false);setCalendarTab(tab);setCurrentView('calendar');
               }} className={`ft-navigation-tab rounded-lg px-5 py-2.5 text-sm font-semibold transition ${selected?'ft-settings-tab-active bg-indigo-700 text-white':'ft-settings-tab-inactive border border-slate-200 bg-white text-slate-700 hover:bg-slate-50'}`}>{label}</button>;
-            })}
+            })}<button type="button" aria-current={workspaceIntegrated?'page':undefined} className={'ft-navigation-tab rounded-lg px-5 py-2.5 text-sm font-semibold '+(workspaceIntegrated?'ft-settings-tab-active':'ft-settings-tab-inactive')} onClick={()=>{setWorkspaceIntegrated(true);setCalendarSettingsOpen(false);}}>Integrado</button>{workspaceIntegrated&&<label className="ft-nexus-split">Divisão <input type="range" min={40} max={75} value={workspaceSplit} onChange={e=>setWorkspaceSplit(Number(e.target.value))}/></label>}
           </nav>}
-          <CalendarView tasks={tasks} visible={currentView==='calendar'&&calendarTab==='calendar'} settingsOpen={calendarSettingsOpen&&currentView==='calendar'&&calendarTab==='calendar'} onCloseSettings={()=>setCalendarSettingsOpen(false)} userId={currentUser.id} onOpenTask={task=>setSelectedTask(task)} slaWorkSchedule={slaWorkSchedule} canManageSlaSchedule={currentUser.role==='Administrador'} onSaveSlaWorkSchedule={handleSaveSlaSchedule} slaScheduleReady={slaScheduleReady} slaScheduleError={slaScheduleError} saturdayAccessRevision={saturdayAccessRevision} saturdayAccessError={saturdayAccessError}/>
-          {currentView==='calendar'&&calendarTab==='notes'&&<div className="space-y-5"><NotesView uid={currentUser.id} tasks={tasks} stages={stages} processDataReady={sharedReady&&sharedStagesReady&&!sharedError&&!sharedStagesError&&processSyncPending===0}/></div>}
+          <div className={currentView==='calendar'?'ft-nexus-workspace'+(workspaceIntegrated?' ft-nexus-integrated':''):'contents'} style={{'--ft-nexus-split':workspaceSplit+'%'} as React.CSSProperties}><div className={currentView==='calendar'&&(calendarTab==='calendar'||workspaceIntegrated)?'ft-nexus-calendar':'contents'}><CalendarView tasks={tasks} visible={currentView==='calendar'&&(calendarTab==='calendar'||workspaceIntegrated)} settingsOpen={calendarSettingsOpen&&currentView==='calendar'&&(calendarTab==='calendar'||workspaceIntegrated)} onCloseSettings={()=>setCalendarSettingsOpen(false)} userId={currentUser.id} onOpenTask={task=>setSelectedTask(task)} slaWorkSchedule={slaWorkSchedule} canManageSlaSchedule={currentUser.role==='Administrador'} onSaveSlaWorkSchedule={handleSaveSlaSchedule} slaScheduleReady={slaScheduleReady} slaScheduleError={slaScheduleError} saturdayAccessRevision={saturdayAccessRevision} saturdayAccessError={saturdayAccessError}/>
+          </div>{currentView==='calendar'&&(calendarTab==='notes'||workspaceIntegrated)&&<div className="ft-nexus-notes"><NotesView uid={currentUser.id} tasks={tasks} stages={stages} processDataReady={sharedReady&&sharedStagesReady&&!sharedError&&!sharedStagesError&&processSyncPending===0}/></div>}</div>
           {currentView === 'dashboard' && <OperationsCenter
               tasks={tasks} stages={stages} users={users} now={now}
               dataReady={sharedReady&&sharedStagesReady&&!sharedError&&!sharedStagesError&&processSyncPending===0}
