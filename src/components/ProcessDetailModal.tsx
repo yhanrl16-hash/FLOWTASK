@@ -1179,7 +1179,7 @@ export const ProcessDetailModal: React.FC<ProcessDetailModalProps> = ({
               <div className="text-[11px] font-bold text-slate-500 uppercase tracking-wider">
                 {!isSlaActive ? 'PRAZO DO SLA' : 'PRAZO FINAL'}
               </div>
-              <div className="mt-1 text-xs font-mono font-semibold text-slate-800">
+              <div className="mt-1 text-xs font-mono font-semibold text-slate-800" title={postApprovalStage ? 'Não aplicável após aprovação' : missingForwardingDate ? 'Aguardando data de encaminhamento' : !isSlaActive ? 'Não aplicável nesta etapa' : task.slaPause?.pausedAt ? 'Ajustado ao retomar' : formatDateTime(processSlaDeadline(task,stages))}>
                 {postApprovalStage ? 'Não aplicável após aprovação' : missingForwardingDate ? 'Aguardando data de encaminhamento' : !isSlaActive ? 'Não aplicável nesta etapa' : task.slaPause?.pausedAt ? 'Ajustado ao retomar' : formatDateTime(processSlaDeadline(task,stages))}
               </div>
             </div>
@@ -1411,6 +1411,7 @@ export const ProcessDetailModal: React.FC<ProcessDetailModalProps> = ({
                 type="button"
                 role="tab"
                 aria-selected={isActive}
+                title={tab.id==='revisao'?reviewLabel:tab.label}
                 id={'flowtask-process-tab-'+tab.id}
                 aria-controls="flowtask-process-active-panel"
                 tabIndex={isActive?0:-1}
