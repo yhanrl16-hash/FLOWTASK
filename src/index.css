@@ -3394,3 +3394,19 @@ tr.ft-revenue-responsibility-row > th[scope="row"] {
 .flowtask-app .ft-operational-dock-slot[data-auto-hide="true"]:not(:hover):not(:focus-within) .ft-dock-item:not([aria-current="page"]):not(:has(.ft-dock-count)){opacity:.55;}
 @media(prefers-reduced-motion:reduce){.flowtask-app .ft-operational-dock,.flowtask-app .ft-dock-item,.flowtask-app .ft-dock-title,.flowtask-app .ft-dock-icon{transition:none!important;}}
 @media(max-width:850px){.flowtask-app[data-nav-sidebar="dock"]{--ft-nav-width:0px;--ft-nav-offset:0px;}.flowtask-app[data-nav-sidebar="dock"] .ft-operational-dock-slot{padding-inline:6px;}}
+
+/* Dock-only shell: no upper navigation strip; keep a dedicated corner for the bell. */
+.flowtask-app[data-navigation-shell="dock-only"]{--ft-nav-top-height:0px;}
+.flowtask-app[data-navigation-shell="dock-only"] .ft-nav-shell>main.ft-unified-main{padding-top:16px;}
+.flowtask-app[data-navigation-shell="dock-only"] .ft-app-hologram-background{top:0;}
+.flowtask-app[data-navigation-shell="dock-only"] .ft-page-location-header{margin-right:56px;}
+.flowtask-app .ft-isolated-notifications{position:fixed;right:16px;top:12px;z-index:80;}
+.flowtask-app .ft-isolated-bell{background:color-mix(in srgb,var(--ft-surface,#1b293d) 94%,transparent);border:1px solid var(--ft-border-color,#8495aa);backdrop-filter:blur(20px);box-shadow:0 6px 20px #0004;}
+.flowtask-app .ft-isolated-notifications .ft-notification-panel{max-height:calc(100dvh - 80px);overflow-y:auto;}
+.flowtask-app .ft-dock-search-overlay{position:fixed;inset:0;z-index:110;background:#0006;display:flex;align-items:flex-end;justify-content:center;padding:16px 16px 94px;}
+.flowtask-app .ft-dock-search-dialog{max-height:calc(100dvh - 120px);overflow-y:auto;}
+.flowtask-app .ft-operational-dock .ft-dock-create{background:#176c4c;color:#fff;border:1px solid #86efac88;border-radius:14px;margin-inline:4px;min-width:52px;min-height:52px;box-shadow:0 0 12px #34d39933;}
+.flowtask-app .ft-operational-dock .ft-dock-create:is(:hover,:focus-visible){background:#14583e;color:#fff;}
+.flowtask-app .ft-account-session[hidden]{display:none!important;}
+.flowtask-app .ft-account-session{color:#f8fafc;}
+@media(max-width:600px){.flowtask-app .ft-isolated-notifications{top:8px;right:8px;}.flowtask-app[data-navigation-shell="dock-only"] .ft-page-location-header{margin-right:48px;}.flowtask-app .ft-dock-search-overlay{padding:8px 8px 90px;}}
