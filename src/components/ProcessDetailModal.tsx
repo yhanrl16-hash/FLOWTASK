@@ -237,21 +237,9 @@ export const ProcessDetailModal: React.FC<ProcessDetailModalProps> = ({
   // mesmo após o usuário ter rolado até o fim de outra janela.
   const processTabsRef=React.useRef<HTMLDivElement>(null);
   const processScrollRef=React.useRef<HTMLDivElement>(null);
-  const processIdentityRef=React.useRef<HTMLHeadingElement>(null);
-  const [showFloatingIdentity,setShowFloatingIdentity]=React.useState(false);
   const [identityCopyStatus,setIdentityCopyStatus]=React.useState('');
   const taskIdentity=taskNameWithSale(task);
-  React.useEffect(()=>{
-    setShowFloatingIdentity(false);
-    setIdentityCopyStatus('');
-    const root=processScrollRef.current,target=processIdentityRef.current;
-    if(!root||!target||typeof IntersectionObserver==='undefined')return;
-    const observer=new IntersectionObserver(([entry])=>{
-      if(entry)setShowFloatingIdentity(!entry.isIntersecting&&entry.boundingClientRect.bottom<=(entry.rootBounds?.top??root.getBoundingClientRect().top));
-    },{root});
-    observer.observe(target);
-    return ()=>observer.disconnect();
-  },[task.id]);
+  React.useEffect(()=>setIdentityCopyStatus(''),[task.id]);
   const copyFloatingIdentity=async()=>{
     try{
       await navigator.clipboard.writeText(taskIdentity);
@@ -1162,16 +1150,16 @@ export const ProcessDetailModal: React.FC<ProcessDetailModalProps> = ({
   };
 
   return (
-    <div className="flowtask-process fixed bottom-0 left-16 right-0 top-16 z-20 flex bg-[#f5f7fb] lg:left-56">
-      {showFloatingIdentity&&<aside aria-label="Identificação da tarefa"
-        className="ft-floating-process-identity absolute z-40 flex min-w-0 items-center gap-2 rounded-lg border border-slate-500 bg-slate-950/90 px-2 py-1 text-xs text-white shadow-lg group/identity hover:border-transparent hover:bg-transparent hover:shadow-none hover:mix-blend-difference focus-within:ring-2 focus-within:ring-sky-400">
-        <span className="min-w-0 cursor-text select-text truncate font-semibold [text-shadow:0_1px_3px_#020617] group-hover/identity:[text-shadow:none]" title={taskIdentity}>{taskIdentity}</span>
+    <div className="flowtask-process ft-process-fullscreen fixed inset-0 z-20 flex bg-[#f5f7fb]">
+      <aside aria-label="Identificação da tarefa"
+        className="ft-floating-process-identity absolute z-40 flex min-w-0 items-center gap-2 rounded-lg border border-slate-500 bg-slate-950/90 px-2 py-1 text-xs text-white shadow-lg focus-within:ring-2 focus-within:ring-sky-400">
+        <h1 tabIndex={0} className="min-w-0 overflow-x-auto whitespace-nowrap cursor-text select-text font-semibold text-xs" title={taskIdentity} aria-label={`Nome da tarefa: ${taskIdentity}`}>{taskIdentity}</h1>
         <button type="button" aria-label="Copiar identificação completa da tarefa" title="Copiar identificação completa da tarefa"
           onClick={()=>void copyFloatingIdentity()} className="shrink-0 rounded p-1 hover:bg-transparent focus-visible:outline focus-visible:outline-sky-400">
           <Copy aria-hidden="true" className="h-4 w-4"/>
         </button>
         <span role="status" className="sr-only">{identityCopyStatus}</span>
-      </aside>}
+      </aside>
       {/* Mesma posição central do globo do Workspace, abaixo dos painéis do processo. */}
       <div className="ft-process-ambient-globe pointer-events-none absolute inset-0 z-0 flex items-center justify-center overflow-hidden" aria-hidden="true">
         <div className="w-[min(620px,75vw)] translate-x-[7%] opacity-30">
@@ -1183,7 +1171,6 @@ export const ProcessDetailModal: React.FC<ProcessDetailModalProps> = ({
         <header className="shrink-0 px-4 pt-3 sm:px-6">
           <div className="mb-2 flex flex-wrap items-center justify-between gap-2 rounded-xl border border-slate-200 bg-white px-3 py-2">
             <div className="min-w-0 w-full space-y-1 text-sm">
-              <h1 ref={processIdentityRef} tabIndex={0} className="overflow-x-auto whitespace-nowrap select-text font-extrabold text-[#0c2447] focus-visible:outline focus-visible:outline-sky-400" title={taskIdentity} aria-label={`Nome da tarefa: ${taskIdentity}`}>{taskIdentity}</h1>
               <div className="flex flex-wrap items-center gap-2">
                 <span className="font-mono text-xs font-semibold text-indigo-700">{task.processNumber}</span>
                 <span className="text-xs text-slate-500">• {currentStage?.name || 'Etapa não informada'}</span>
