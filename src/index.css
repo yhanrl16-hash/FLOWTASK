@@ -2058,13 +2058,13 @@ body { margin: 0; }
 /* Abas do processo: uma borda externa e apenas sublinhado nas opções.
    Escopo restrito para preservar o estilo das demais navegações. */
 .flowtask-app .ft-process-tabs {
- display:flex;flex-wrap:nowrap;justify-content:flex-start;align-items:stretch;gap:6px;
- min-width:0;overflow-x:auto;overflow-y:hidden;padding:5px;white-space:nowrap;scrollbar-width:thin;
+ display:flex;flex-wrap:wrap;justify-content:space-evenly;align-items:center;gap:4px 6px;
+ min-width:0;padding:4px;white-space:nowrap;
  border:1px solid var(--ft-border-color,#64748b);border-radius:12px;
 }
 .flowtask-app .ft-process-tabs > button.ft-navigation-tab {
  flex:0 0 auto;display:flex;align-items:center;justify-content:center;gap:5px;
- min-height:36px;padding:6px 10px;white-space:nowrap;line-height:1.2;
+ min-height:28px;padding:4px 7px;white-space:nowrap;line-height:1.15;
  background:color-mix(in srgb,var(--ft-surface,#1b293d) 85%,transparent) !important;
  border:1px solid var(--ft-border-color,#64748b) !important;border-radius:9px !important;
  box-shadow:none !important;color:var(--ft-card-text,#f8fafc) !important;
@@ -2078,7 +2078,7 @@ body { margin: 0; }
  color:var(--ft-accent,#67e8f9) !important;-webkit-text-fill-color:currentColor !important;
 }
 .flowtask-app .ft-process-tabs > button.ft-navigation-tab:is(:hover,:focus-visible) {border-color:var(--ft-accent,#67e8f9) !important;}
-@media(max-width:767px){.flowtask-app .ft-process-tabs > button.ft-navigation-tab{min-height:44px;}}
+@media(max-width:767px){.flowtask-app .ft-process-tabs > button.ft-navigation-tab{min-height:34px;}}
 
 /* Cadastro de processo: cada etapa tem contorno neon próprio.
    Escopo exclusivo às seções identificadas, sem pintar alertas, inputs,
@@ -3373,7 +3373,8 @@ tr.ft-revenue-responsibility-row > th[scope="row"] {
 .flowtask-app .ft-dock-item[data-dock-id="calendar"]{--ft-dock-tab-color:#2dd4bf;}
 .flowtask-app .ft-dock-item[data-dock-id="all_tasks"]{--ft-dock-tab-color:#c084fc;}
 .flowtask-app .ft-dock-item[data-dock-id="approvals"]{--ft-dock-tab-color:#fbbf24;}
-.flowtask-app .ft-dock-item[data-dock-id="audit"]{--ft-dock-tab-color:#fb7185;}
+.flowtask-app .ft-dock-item[data-dock-id="payments"]{--ft-dock-tab-color:#34d399;}
+.flowtask-app .ft-dock-item[data-dock-id="archive"]{--ft-dock-tab-color:#fb7185;}
 .flowtask-app .ft-dock-item[data-dock-id="advanced_settings"]{--ft-dock-tab-color:#818cf8;}
 .flowtask-app .ft-dock-item[data-dock-id="search"]{--ft-dock-tab-color:#7dd3fc;}
 /* Individual tab frames, never a frame around the complete dock.
@@ -3476,25 +3477,28 @@ tr.ft-revenue-responsibility-row > th[scope="row"] {
  background:var(--ft-background,#0b1321);
 }
 .flowtask-app .ft-process-topbar{
- display:grid;grid-template-columns:minmax(0,1fr) minmax(0, min(48%,34rem));gap:10px;
+ display:flex;gap:10px;
  align-items:stretch;padding-right:54px;min-width:0;
 }
 .flowtask-app .ft-process-topbar > .ft-floating-process-identity,
 .flowtask-app .ft-process-sla-details{
- min-width:0;box-sizing:border-box;height:58px;border:1px solid var(--ft-border-color,#8495aa);
+ min-width:0;box-sizing:border-box;min-height:48px;border:1px solid var(--ft-border-color,#8495aa);
  border-radius:12px;background:var(--ft-surface,#1b293d);color:#f8fafc;
 }
 .flowtask-app .ft-process-topbar > .ft-floating-process-identity{
- position:relative;inset:auto;transform:none;width:auto;max-width:none;display:flex;align-items:center;
+ position:relative;inset:auto;transform:none;width:max-content;max-width:64%;flex:0 1 auto;display:flex;align-items:center;
 }
 .flowtask-app .ft-process-topbar > .ft-floating-process-identity h1{font-size:.75rem;line-height:1.3;min-width:0;flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
-.flowtask-app .ft-process-sla-details{position:relative;container-type:normal;}
+.flowtask-app .ft-process-global-sla{flex:1 1 360px;min-width:0;}
+.flowtask-app .ft-process-sla-details{position:relative;container-type:normal;height:100%;}
 .flowtask-app .ft-process-sla-summary{
  height:100%;box-sizing:border-box;display:flex;align-items:center;justify-content:space-between;
- gap:6px;cursor:pointer;padding:5px 9px;list-style:none;min-width:0;
+ gap:8px;cursor:pointer;padding:3px 7px;list-style:none;min-width:0;
 }
 .flowtask-app .ft-process-sla-summary::-webkit-details-marker{display:none;}
-.flowtask-app .ft-process-sla-compact{display:flex;gap:12px;flex:1;min-width:0;align-items:center;}
+ .flowtask-app .ft-process-priority-inline{display:flex;flex:1 1 220px;min-width:140px;}
+.flowtask-app .ft-process-priority-inline .ft-sla-priority-progress{flex:1 1 auto;}
+.flowtask-app .ft-process-sla-compact{display:flex;gap:8px;flex:0 1 auto;min-width:0;align-items:center;}
 .flowtask-app .ft-process-sla-compact > .ft-sla-metric{min-width:0;flex:1;overflow:hidden;}
 .flowtask-app .ft-process-sla-compact > .ft-sla-metric > div{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
 .flowtask-app .ft-process-sla-compact .ft-sla-timing > div:last-child{flex-wrap:nowrap;}
@@ -3506,7 +3510,10 @@ tr.ft-revenue-responsibility-row > th[scope="row"] {
 }
 .flowtask-app .ft-process-sla-popover .ft-stage-sla-metrics{grid-template-columns:repeat(4,minmax(0,1fr));}
 @media(max-width:850px){
- .flowtask-app .ft-process-topbar{grid-template-columns:minmax(0,1fr);padding-right:0;}
+ .flowtask-app .ft-process-topbar{flex-wrap:wrap;padding-right:0;}
+ .flowtask-app .ft-process-global-sla{flex:1 1 100%;}
+ .flowtask-app .ft-process-topbar > .ft-floating-process-identity{max-width:calc(100% - 50px);}
+ .flowtask-app .ft-process-sla-compact{flex-wrap:wrap;}
  .flowtask-app .ft-process-topbar > .ft-floating-process-identity{margin-right:50px;}
  .flowtask-app .ft-process-sla-popover .ft-stage-sla-metrics{grid-template-columns:repeat(2,minmax(0,1fr));}
 }
@@ -3522,3 +3529,11 @@ tr.ft-revenue-responsibility-row > th[scope="row"] {
 /* SLA compact label contrast is independent of the content popover. */
 .flowtask-app .ft-process-sla-summary .ft-sla-metric .text-slate-500{color:#d7e2f0!important;}
 .flowtask-app .ft-process-sla-summary .ft-sla-metric .text-slate-800{color:#f8fafc!important;}
+
+/* Compact, symmetric Dock: equal intrinsic side widths keep the creation button on the center axis. */
+.flowtask-app .ft-operational-dock{display:grid;grid-template-columns:minmax(max-content,1fr) auto minmax(max-content,1fr);}
+.flowtask-app .ft-dock-left{justify-content:flex-end;}
+.flowtask-app .ft-dock-right{justify-content:flex-start;}
+.flowtask-app .ft-process-fixed-header{gap:5px;padding-block:calc(5px + env(safe-area-inset-top,0px)) 5px;}
+.flowtask-app .ft-process-sla-compact .ft-sla-timing{flex:0 1 auto;}
+@media(max-width:600px){.flowtask-app .ft-process-sla-summary{flex-wrap:wrap;}.flowtask-app .ft-process-priority-inline{flex-basis:100%;}.flowtask-app .ft-process-fixed-header{max-height:45dvh;overflow-y:auto;}}
