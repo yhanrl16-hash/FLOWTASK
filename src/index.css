@@ -3819,3 +3819,26 @@ tr.ft-revenue-responsibility-row > th[scope="row"] {
 .flowtask-app .ft-process-sla-inline .ft-sla-priority-progress > span[role="img"] {height:12px;min-height:12px;flex-shrink:0;}
 .flowtask-app .ft-process-sla-inline .ft-sla-priority-progress > span:last-child {line-height:10px;}
 .flowtask-app .ft-process-sla-inline .ft-sla-timing {box-sizing:border-box;min-height:var(--ft-sla-control-height);display:flex;flex-direction:column;justify-content:center;}
+
+/* Keep the ambient globe mounted and visible across the authenticated shell and process tabs.
+   It stays behind controls and never intercepts interaction. */
+.flowtask-app main.ft-unified-main .ft-app-hologram-background,
+.flowtask-app .flowtask-process > .ft-process-ambient-globe {
+  display:flex!important;visibility:visible!important;position:fixed!important;
+  inset:0!important;align-items:center;justify-content:center;pointer-events:none!important;
+  z-index:0;overflow:hidden;
+}
+.flowtask-app main.ft-unified-main .ft-app-hologram-background > div,
+.flowtask-app .flowtask-process > .ft-process-ambient-globe > div {
+  opacity:max(.55,var(--ft-globe-opacity,.55))!important;
+  transform:none!important;
+  filter:brightness(var(--ft-globe-brightness,1.22)) contrast(var(--ft-globe-contrast,1.16)) saturate(var(--ft-globe-saturation,1.28));
+}
+.flowtask-app main.ft-unified-main .ft-app-foreground,
+.flowtask-app .flowtask-process > .ft-process-layout {position:relative;z-index:1;}
+.flowtask-app main.ft-unified-main .ft-app-foreground :is(.bg-white,.bg-slate-50,.bg-slate-100,.bg-slate-200,.bg-gray-50,.bg-gray-100):not(input):not(select):not(textarea):not(button):not([role="alert"]):not([role="status"]):not([role="dialog"]) {
+  background-color:color-mix(in srgb,var(--ft-surface,#1b293d) 86%,transparent)!important;
+}
+@media(prefers-reduced-motion:reduce){
+  .flowtask-app :is(.ft-app-hologram-background,.ft-process-ambient-globe) :is(.anim-spin-slow,.anim-spin-reverse-slow){animation:none!important;}
+}
