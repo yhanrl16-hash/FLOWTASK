@@ -3711,3 +3711,15 @@ tr.ft-revenue-responsibility-row > th[scope="row"] {
 .flowtask-app .ft-process-hub .ft-process-table thead {position:sticky;top:0;z-index:3;}
 .flowtask-app .ft-process-hub .ft-view-mode-tabs button[aria-pressed=true]{color:var(--ft-accent);outline:1px solid var(--ft-accent);}
 @media(max-width:850px){.flowtask-app .ft-hub-workspace{flex-wrap:wrap;}.flowtask-app .ft-hub-side:not(.ft-hub-side-closed){flex-basis:100%;max-height:180px;}.flowtask-app .ft-hub-peek{flex-basis:100%;}.flowtask-app .ft-hub-results{flex-basis:calc(100% - 40px);}}
+
+/* Center navigation as a compact unit, without changing individual Dock buttons. */
+.flowtask-app .ft-operational-dock-slot > .ft-operational-dock {display:flex;justify-content:center;justify-self:center;width:max-content;max-width:100%;gap:5px;}
+.flowtask-app .ft-operational-dock .ft-dock-center:empty {display:none;}
+.flowtask-app .ft-operational-dock .ft-dock-group {justify-content:center;flex:0 0 auto;}
+.flowtask-app .ft-hub-subnav {justify-content:center;align-items:center;}
+.flowtask-app .ft-hub-subnav .ft-hub-create {margin-inline-start:0;}
+.flowtask-app .ft-process-hub .ft-view-mode-tabs {justify-content:center;flex-wrap:wrap;margin-inline:auto;}
+.flowtask-app .ft-hub-settings[hidden] {display:none!important;}
+.flowtask-app .ft-hub-settings-group {border:1px solid var(--ft-border-color,#64748b);border-radius:8px;padding:7px;}
+.flowtask-app .ft-hub-settings-group > summary {cursor:pointer;font-size:12px;font-weight:700;padding:5px;}
+.flowtask-app .ft-hub-settings-group[open] > summary {margin-bottom:6px;}
