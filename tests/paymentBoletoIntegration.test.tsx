@@ -16,6 +16,16 @@ assert.equal(paymentBoletoAttempted(base,payment),true,'Data do pagamento dispon
 assert.equal(paymentBoletoAttempted(base,{...payment,dataPagamento:''}),false);
 assert.deepEqual(boletoYearsFromPeriod('2025 A 2026'),{start:'2025',end:'2026'});
 assert.deepEqual(boletoYearsFromPeriod('2026'),{start:'2026',end:'2026'});
+for(const period of ['2024 a 2026','2024–2026','2024 até 2026','Exercícios 2024 A 2026','ANO: 2024/2026']){
+ assert.deepEqual(boletoYearsFromPeriod(period),{start:'2024',end:'2026'},period);
+}
+assert.deepEqual(boletoYearsFromPeriod('2024, 2026'),{start:'',end:''},'Não presumir intervalo de anos descontínuos.');
+assert.equal(buildPaymentBoletoName({...payment,ano:'EXERCÍCIOS ANTERIORES'},{...base,periodoReceita:'2023 a 2025'},task),
+ 'BOLETO QD 12 LT 03 A5 RECEITA IPTU E LIXO 2023 A 2025 VENC 25-11-2026');
+assert.throws(()=>buildPaymentBoletoName({...payment,ano:'EXERCÍCIOS ANTERIORES'},base,task),/Período da receita/);
+assert.equal(buildPaymentBoletoName(payment,{...base,periodoReceita:'2020'},task),
+ 'BOLETO QD 12 LT 03 A5 RECEITA IPTU E LIXO 2025 A 2026 VENC 25-11-2026','Referência válida compartilhada tem prioridade.');
+
 assert.deepEqual(boletoYearsFromPeriod('EXERCÍCIOS ANTERIORES'),{start:'',end:''},'Texto livre não pode inventar anos.');
 assert.equal(paymentBoletoValues(payment,base,task).vencimento,'2026-11-25','Data de pagamento é o vencimento usado no nome.');
 assert.equal(buildPaymentBoletoName(payment,base,task),
