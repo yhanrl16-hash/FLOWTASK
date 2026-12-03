@@ -23,7 +23,7 @@ export function saveNavigation(uid:string,before:NavigationPrefs,after:Navigatio
  const safe=normalizeNavigation(after);localStorage.setItem(navigationKey(uid),JSON.stringify(safe));
  try{localStorage.setItem(navigationKey(uid)+':history',JSON.stringify([{at:new Date().toISOString(),protocol,before,after:safe},...readNavigationHistory(uid)].slice(0,20)));return true;}catch{return false;}
 }
-export function navigationGroup(id:string){if(['calendar','notes','simulation','workspace'].includes(id))return 'work';if(['all_tasks','my_tasks','correction','overdue'].includes(id)||id.startsWith('category:'))return 'process';if(['approvals','payments','archive','completed'].includes(id))return 'flow';if(['reports','audit'].includes(id))return 'control';if(id==='sheets'||id==='imports')return 'integrations';return 'admin';}
+export function navigationGroup(id:string){if(['calendar','notes','workspace'].includes(id))return 'work';if(['all_tasks','my_tasks','correction','overdue'].includes(id)||id.startsWith('category:'))return 'process';if(['approvals','payments','archive','completed'].includes(id))return 'flow';if(['reports','audit','simulation','comment_generator','installment_maintenance'].includes(id))return 'control';if(id==='sheets'||id==='imports')return 'integrations';return 'admin';}
 export const normalizeNavSearch=(s:string)=>s.normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().trim();
 
 export function normalizeDock(value:unknown):DockPrefs{
@@ -33,12 +33,13 @@ export function normalizeDock(value:unknown):DockPrefs{
 
 /** Primary navigation is intentionally flat. Internal route IDs stay compatible
  * with deep links, presence, search, process actions and saved session drafts. */
-export const PRIMARY_NAV_IDS=['dashboard','calendar','all_tasks','approvals','payments','archive','advanced_settings'] as const;
+export const PRIMARY_NAV_IDS=['dashboard','calendar','all_tasks','approvals','payments','archive','simulation','advanced_settings'] as const;
 export type PrimaryNavId=typeof PRIMARY_NAV_IDS[number];
 export function primaryNavigationId(id:string):PrimaryNavId{
  if(id==='dashboard'||id==='reports')return 'dashboard';
- if(['calendar','notes','workspace','simulation','comment_generator','installment_maintenance','flowcharts'].includes(id))return 'calendar';
+ if(['calendar','notes','workspace','flowcharts'].includes(id))return 'calendar';
  if(['all_tasks','my_tasks','correction','overdue'].includes(id)||id.startsWith('category:'))return 'all_tasks';
+ if(['simulation','comment_generator','installment_maintenance'].includes(id))return 'simulation';
  if(id==='payments'||id==='archive')return id;
  if(['approvals','completed'].includes(id))return 'approvals';
  return 'advanced_settings';
