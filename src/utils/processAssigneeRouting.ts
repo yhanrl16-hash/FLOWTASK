@@ -1,5 +1,13 @@
 import type {ProcessCategory,ProcessTask,Stage} from '../types';
 import type {AccountProfile} from '../services/accessPolicy';
+import type {WorkflowParticipant} from './workflowParticipants';
+
+export type AssigneeDirectoryEntry=Pick<AccountProfile,'id'|'name'|'department'|'active'|'jobTitle'>;
+export const participantAssigneeId=(id:string)=>'participant:'+id;
+export function buildAssigneeDirectory(users:AssigneeDirectoryEntry[],participants:WorkflowParticipant[]):AssigneeDirectoryEntry[]{
+ const accountIds=new Set(users.map(user=>user.id));
+ return [...users,...participants.filter(p=>!accountIds.has(participantAssigneeId(p.id))&&participantAssigneeId(p.id).length<=128).map(p=>({id:participantAssigneeId(p.id),name:p.name,department:p.department,active:p.active}))];
+}
 
 export const PROCESS_ASSIGNEE_CATEGORIES: ProcessCategory[] = [
   'Distrato Unilateral', 'Distrato Bilateral', 'Acordo Jurídico',
@@ -36,7 +44,7 @@ export function processAssigneeFunctionForStage(stage:Pick<Stage,'name'|'isAppro
  return null;
 }
 
-/** Somente IDs de contas ativas; não confiar em nomes digitados ou contas antigas. */
+/** Referências ativas do diretório operacional, sem conceder acesso. */
 export function selectConfiguredAssignee(
   category:ProcessCategory,
   rules:ProcessAssigneeRules,
@@ -85,7 +93,7 @@ export function validateProcessAssigneeRules(
   for(const [category,id] of entries){
     if(typeof id!=='string')return 'Identificador do responsável inválido para '+category+'.';
     if(id && !users.some(user=>user.id===id && user.active===true)){
-      return 'Selecione uma conta ativa para '+category+'.';
+      return 'Selecione uma conta ativa ou participante ativo para '+category+'.';
     }
   }
   const byFunction=rules.byFunction;
@@ -98,7 +106,7 @@ export function validateProcessAssigneeRules(
         if(!PROCESS_ASSIGNEE_FUNCTIONS.some(item=>item.id===role)||typeof id!=='string')
           return 'Função inválida para '+category+'.';
         if(id&&!users.some(user=>user.id===id&&user.active===true))
-          return 'Selecione uma conta ativa para '+category+' — '+role+'.';
+          return 'Selecione uma conta ativa ou participante ativo para '+category+' — '+role+'.';
       }
     }
   }
