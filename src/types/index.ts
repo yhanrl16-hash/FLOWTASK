@@ -231,7 +231,9 @@ export interface InstallmentSimulation {
 
 export interface SettlementAgreementData {
   // Acordo Jurídico (Cancelamento sob Acordo Judicial)
-  agreementAmount: number; // Valor do Acordo
+  agreementAmount: number; // Valor bruto do acordo
+  agreementDiscounts?: import('../utils/judicialAgreementDiscounts').JudicialAgreementDiscount[];
+  agreementDiscountTotal?: number; // Total dos descontos adicionais, sem IPTU ou honorários
   financialAddendumAmount?: number;
   /** Legado: demonstrativos antigos são lidos até serem salvos na Tela de Distrato. */
   judicialCalculation?: import('../utils/judicialRetentionCalculation').JudicialCalculation;

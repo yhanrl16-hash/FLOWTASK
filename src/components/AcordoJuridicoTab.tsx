@@ -1,3 +1,4 @@
+import {calculateJudicialAgreementDiscounts,type JudicialAgreementDiscount} from '../utils/judicialAgreementDiscounts';
 import {CurrencyInput} from './CurrencyInput';
 import {simulateInstallmentMaintenance} from '../utils/installmentMaintenance';
 import {SearchableSelect} from './SearchableSelect';
@@ -50,6 +51,8 @@ export const AcordoJuridicoTab: React.FC<AcordoJuridicoTabProps> = ({
   };
 
   const [agreementAmount, setAgreementAmount] = useState<number>(initial.agreementAmount || 0);
+  const [agreementDiscounts,setAgreementDiscounts]=useState<JudicialAgreementDiscount[]>(initial.agreementDiscounts||[]);
+  const updateAgreementDiscount=(id:string,patch:Partial<JudicialAgreementDiscount>)=>setAgreementDiscounts(rows=>rows.map(row=>row.id===id?{...row,...patch}:row));
   const [iptuWithheldAmount, setIptuWithheldAmount] = useState<number>(initial.iptuWithheldAmount || 0);
   const [iptuPeriod, setIptuPeriod] = useState<string>(initial.iptuPeriod || '');
   const [installmentsCount, setInstallmentsCount] = useState<number>(initial.installmentsCount || 0);
@@ -180,7 +183,10 @@ export const AcordoJuridicoTab: React.FC<AcordoJuridicoTabProps> = ({
   const financialAddendumAmount=composition?.addendumAmount;
   const compensationAmount=composition?.compensationAmount??initial.compensationAmount??0;
   const hasCompensation=composition?compensationAmount>0:Boolean(initial.hasCompensation);
-  const distributableCents=Math.max(0,cents(agreementAmount)-cents(iptuWithheldAmount));
+  let discountResult:ReturnType<typeof calculateJudicialAgreementDiscounts>|undefined,discountError='';
+  try{discountResult=calculateJudicialAgreementDiscounts(agreementAmount,agreementDiscounts);}catch(e){discountError=e instanceof Error?e.message:String(e);}
+  const agreementDiscountTotal=(discountResult?.totalCents??0)/100;
+  const distributableCents=discountResult?Math.max(0,discountResult.subtotalCents-cents(iptuWithheldAmount)):0;
   const allocatedLawyerCents=hasLawyerFees?cents(lawyerFeesAmount):0;
   const netAmountToReceive=Math.max(0,distributableCents-(includedFees?allocatedLawyerCents:0))/100;
   const globalPayableCents=distributableCents+(includedFees?0:allocatedLawyerCents);
@@ -322,8 +328,9 @@ export const AcordoJuridicoTab: React.FC<AcordoJuridicoTabProps> = ({
   const lawyerEditor=scheduleControls('Advogado');
   const handleSave = () => {
     if (!onUpdateAgreement||!canEdit) return;
+    if(discountError||!discountResult){window.alert(discountError||'Confira os descontos do acordo.');return;}
     if(applicantDiff!==0||lawyerDiff!==0){window.alert('A soma das parcelas deve corresponder ao valor de cada beneficiário. Confira a distribuição antes de salvar.');return;}
-    if(iptuWithheldAmount+(includedFees&&hasLawyerFees?lawyerFeesAmount:0)>agreementAmount){window.alert('Retenções e honorários internos superam o acordo.');return;}
+    if(cents(iptuWithheldAmount)+(includedFees&&hasLawyerFees?cents(lawyerFeesAmount):0)>discountResult.subtotalCents){window.alert('Retenções e honorários internos superam o acordo.');return;}
     if((netAmountToReceive>0&&manualApplicant&&applicantRows.some(r=>!r.dueDate||!Number.isFinite(r.amount)||r.amount<=0))||(hasLawyerFees&&lawyerFeesAmount>0&&manualLawyer&&lawyerRows.some(r=>!r.dueDate||!Number.isFinite(r.amount)||r.amount<=0))){window.alert('Informe valor positivo e vencimento para cada parcela manual.');return;}
     const clientBankDetails: BankAccountDetails = {
       beneficiaryName: clientBeneficiary,
@@ -360,6 +367,7 @@ export const AcordoJuridicoTab: React.FC<AcordoJuridicoTabProps> = ({
 
     const data: SettlementAgreementData = {
       agreementAmount,
+      agreementDiscounts,agreementDiscountTotal,
       ...(initial.judicialCalculation?{judicialCalculation:initial.judicialCalculation}:{}),
       ...(financialAddendumAmount===undefined?{}:{financialAddendumAmount}),
       lawyerFeesIncludedInAgreement:includedFees,
@@ -481,7 +489,7 @@ export const AcordoJuridicoTab: React.FC<AcordoJuridicoTabProps> = ({
             {formatBRL(netAmountToReceive)}
           </div>
           <span className="text-[11px] text-emerald-800">
-            (Acordo - IPTU Retido)
+            (Acordo − descontos − IPTU − honorários internos)
           </span>
         </div>
 
@@ -520,6 +528,7 @@ export const AcordoJuridicoTab: React.FC<AcordoJuridicoTabProps> = ({
               step="0.01"
               min="0"
               value={agreementAmount}
+              disabled={!canEdit}
               onChange={(e) => setAgreementAmount(parseFloat(e.target.value) || 0)}
               className="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:outline-hidden"
             />
@@ -553,6 +562,19 @@ export const AcordoJuridicoTab: React.FC<AcordoJuridicoTabProps> = ({
           </div>
         </div>
 
+        <section aria-label="Descontos adicionais do valor do acordo" className="space-y-2 rounded-lg border border-slate-200 p-3">
+          <h4 className="text-xs font-bold">Descontos do valor total do acordo judicial</h4>
+          <p className="text-xs text-slate-500">Valores fixos ou percentuais sobre o valor bruto do acordo. Não repita IPTU ou honorários já informados nos campos próprios.</p>
+          {agreementDiscounts.map((row,index)=><div key={row.id} className="grid gap-2 rounded border p-2 sm:grid-cols-4">
+            <label className="text-xs">Descrição<input aria-label={'Descrição do desconto '+(index+1)} className="block w-full rounded border p-2" value={row.description} disabled={!canEdit} onChange={e=>updateAgreementDiscount(row.id,{description:e.target.value})}/></label>
+            <label className="text-xs">Modalidade<select className="block w-full rounded border p-2" value={row.mode} disabled={!canEdit} onChange={e=>updateAgreementDiscount(row.id,{mode:e.target.value as JudicialAgreementDiscount['mode'],value:0})}><option value="fixed">Valor fixo (R$)</option><option value="percentage">Percentual (%)</option></select></label>
+            <label className="text-xs">{row.mode==='fixed'?'Valor (R$)':'Percentual (%)'}{row.mode==='fixed'?<CurrencyInput type="number" step="0.01" min="0" value={row.value} disabled={!canEdit} className="block w-full rounded border p-2" onChange={e=>updateAgreementDiscount(row.id,{value:Number(e.target.value)||0})}/>:<input type="number" min="0" max="100" step="0.01" className="block w-full rounded border p-2" value={row.value} disabled={!canEdit} onChange={e=>updateAgreementDiscount(row.id,{value:Number(e.target.value)||0})}/>}</label>
+            <div className="text-xs">Desconto calculado<strong className="block">{discountResult?formatBRL(discountResult.items[index].amountCents/100):'A conferir'}</strong><button type="button" disabled={!canEdit} className="rounded border px-2 py-1" onClick={()=>setAgreementDiscounts(rows=>rows.filter(item=>item.id!==row.id))}>Remover</button></div>
+          </div>)}
+          <button type="button" disabled={!canEdit} className="rounded border border-indigo-400 px-3 py-2 text-xs font-semibold" onClick={()=>setAgreementDiscounts(rows=>[...rows,{id:crypto.randomUUID(),description:'',mode:'fixed',value:0}])}>+ Adicionar desconto</button>
+          {discountError&&<p role="alert" className="text-xs font-bold text-rose-600">{discountError}</p>}
+          <div className="flex flex-wrap gap-4 text-xs"><span>Descontos adicionais: <strong>{discountResult?formatBRL(agreementDiscountTotal):'A conferir'}</strong></span><span>Subtotal após descontos: <strong>{discountResult?formatBRL(discountResult.subtotalCents/100):'A conferir'}</strong></span></div>
+        </section>
         <div className="grid grid-cols-1 md:grid-cols-3 gap-4 pt-2">
           {/* Imóvel possui construção */}
           <div className="flex items-center gap-3 p-3 rounded-lg border border-slate-200 bg-slate-50/60">
@@ -651,6 +673,7 @@ export const AcordoJuridicoTab: React.FC<AcordoJuridicoTabProps> = ({
         <p className="font-semibold" style={{color:'#f472b6'}}>Indenização: {composition?formatBRL(composition.compensationAmount):'Aguardando dados do distrato'}</p>
         {composition&&composition.shortfallAmount>0&&<p role="alert">O acordo está abaixo da base nominal recomposta em {formatBRL(composition.shortfallAmount)}. Confira a composição; nenhum valor do acordo será alterado automaticamente.</p>}
         {subtotal!==undefined&&cents(subtotal)>cents(agreementAmount)&&<p role="alert">Acordo inferior ao subtotal do distrato: {formatBRL((cents(subtotal)-cents(agreementAmount))/100)}.</p>}
+        {agreementDiscounts.length>0&&<p>Descontos adicionais do acordo: <strong>{discountResult?formatBRL(agreementDiscountTotal):'A conferir'}</strong></p>}
         <p className="font-bold" style={{color:'#eab308'}}>Total a distribuir após retenções: {formatBRL(distributableCents/100)}</p>
         <label className="block text-sm font-semibold">Destinação do montante
           <select className="block w-full rounded border p-2" disabled={!canEdit} value={!includedFees&&hasLawyerFees?'outside':!hasLawyerFees?'client':allocatedLawyerCents===distributableCents&&distributableCents>0?'lawyer':'both'} onChange={e=>{if(e.target.value==='outside'){setIncludedFees(false);setHasLawyerFees(true);}else selectAllocation(e.target.value);}}>
@@ -1384,6 +1407,7 @@ export const AcordoJuridicoTab: React.FC<AcordoJuridicoTabProps> = ({
           agreementData: {
             ...task.agreementData,
             agreementAmount,
+            agreementDiscounts,agreementDiscountTotal,
       ...(financialAddendumAmount===undefined?{}:{financialAddendumAmount}),
       lawyerFeesIncludedInAgreement:includedFees,
       manualApplicantSchedule:manualApplicant,
