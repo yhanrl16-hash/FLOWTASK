@@ -233,7 +233,7 @@ export interface SettlementAgreementData {
   // Acordo Jurídico (Cancelamento sob Acordo Judicial)
   agreementAmount: number; // Valor do Acordo
   financialAddendumAmount?: number;
-  /** Demonstrativos independentes, com seleção explícita do valor do acordo. */
+  /** Legado: demonstrativos antigos são lidos até serem salvos na Tela de Distrato. */
   judicialCalculation?: import('../utils/judicialRetentionCalculation').JudicialCalculation;
   lawyerFeesIncludedInAgreement?: boolean;
   manualApplicantSchedule?: boolean;
@@ -294,6 +294,8 @@ export interface BankAccountDetails {
 }
 
 export interface DistratoScreenData {
+  /** Fonte única dos demonstrativos jurídicos; o campo legado em agreementData permanece apenas para leitura. */
+  judicialCalculation?: import('../utils/judicialRetentionCalculation').JudicialCalculation;
   // Tela de Distrato: Valor pago pelo cliente de onde deverá calcular
   paidPrincipalAmount: number; // Valor Principal
   contractInterestAmount: number; // Juros Contratual
