@@ -118,6 +118,10 @@ export function createArchiveReportPdf(
 ):jsPDF{
  tasks=pendingGuide?getArchiveNavigationBuckets(tasks,stages).pending:getUnifiedArchiveProcesses(tasks,stages);
  if(tasks.length===0)throw Error('Não há processos para incluir no relatório do Arquivo.');
+ // Não emitir uma assinatura nominal incompleta: o cargo deve vir do cadastro oficial.
+ if(receiver?.name.trim()&&!receiver.jobTitle?.trim()){
+  throw Error('Cargo profissional de '+receiver.name+' não confirmado no Identity Manager. Vincule o cargo ao cadastro do responsável pelo recebimento (inclusive participante sem login), salve e gere novamente.');
+ }
  const rows=archiveReportRows(tasks,stages,pendingGuide);
  const dates=[...new Set(rows.map(r=>r.archiveDate))];
  const deliveryDate=dates.length===1?dates[0]:'conforme data/hora de cada processo';
