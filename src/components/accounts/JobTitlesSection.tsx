@@ -2,7 +2,7 @@ import React,{useEffect,useMemo,useState} from 'react';
 import {collection,doc,onSnapshot,runTransaction} from 'firebase/firestore';
 import {accessDb,updateAccountJobTitle} from '../../services/accountAccess';
 import type {AccountProfile} from '../../services/accessPolicy';
-import {watchWorkflowParticipants,updateWorkflowParticipantJobTitle} from '../../services/workflowParticipants';
+import {watchWorkflowParticipants,updateWorkflowParticipantJobTitle,readWorkflowParticipantFromServer} from '../../services/workflowParticipants';
 import type {WorkflowParticipant} from '../../utils/workflowParticipants';
 import {participantAssigneeId} from '../../utils/processAssigneeRouting';
 import {SearchableSelect} from '../SearchableSelect';
@@ -54,6 +54,7 @@ export function JobTitlesSection({users,data,actor}:{users:AccountProfile[];data
   if(selectedParticipant){
    if(!participantsReady||!selectedParticipant.active)throw Error('Selecione um participante ativo.');
    await updateWorkflowParticipantJobTitle(selectedParticipant.id,title?.name||'',actor);
+   const saved=await readWorkflowParticipantFromServer(selectedParticipant.id);if(!saved||(saved.jobTitle||'')!==(title?.name||'').trim())throw Error('Cargo não confirmado no servidor. Verifique a sincronização e as regras do Firestore.');
   }else if(selectedUser){await updateAccountJobTitle(selectedUser,title?.name||'');}
   else throw Error('Selecione um usuário ou participante.');
  },'Vínculo de cargo atualizado.')}}>
