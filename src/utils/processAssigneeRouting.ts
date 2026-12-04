@@ -6,7 +6,7 @@ export type AssigneeDirectoryEntry=Pick<AccountProfile,'id'|'name'|'department'|
 export const participantAssigneeId=(id:string)=>'participant:'+id;
 export function buildAssigneeDirectory(users:AssigneeDirectoryEntry[],participants:WorkflowParticipant[]):AssigneeDirectoryEntry[]{
  const accountIds=new Set(users.map(user=>user.id));
- return [...users,...participants.filter(p=>!accountIds.has(participantAssigneeId(p.id))&&participantAssigneeId(p.id).length<=128).map(p=>({id:participantAssigneeId(p.id),name:p.name,department:p.department,active:p.active}))];
+ return [...users,...participants.filter(p=>!accountIds.has(participantAssigneeId(p.id))&&participantAssigneeId(p.id).length<=128).map(p=>({id:participantAssigneeId(p.id),name:p.name,department:p.department,active:p.active,jobTitle:p.jobTitle}))];
 }
 
 export const PROCESS_ASSIGNEE_CATEGORIES: ProcessCategory[] = [
