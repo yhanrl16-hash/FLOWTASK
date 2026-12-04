@@ -27,6 +27,7 @@ import {UsernamePasswordChangeGate} from './UsernamePasswordChangeGate';
 import {usernameFromAuthEmail} from '../utils/usernameCredentials';
 import {claimAccount,watchProfile,watchDepartments,watchDirectory,loginGoogle,exitAccount,completeUsernamePasswordChange} from '../services/accountAccess';
 import {canAccess} from '../services/accessPolicy';
+import {isFirestoreQuotaError,verifyBootstrapIdentity} from '../services/accessBootstrap';
 import type {AccountProfile,Department} from '../services/accessPolicy';
 const Context=createContext<{profile:AccountProfile;users:AccountProfile[];departments:Department[]}|null>(null);
 export const useAccess=()=>{const context=useContext(Context);if(!context)throw Error('Sessão autenticada necessária.');return context;};
@@ -59,6 +60,17 @@ export function AccessGate({children}:{children:React.ReactNode}){
  const [policyActionError,setPolicyActionError]=useState('');
  const [policyRetry,setPolicyRetry]=useState(0);
  const [policyWaitExpired,setPolicyWaitExpired]=useState(false);
+ const [bootstrap,setBootstrap]=useState<{uid:string;status:'loading'|'verified'|'unavailable'}>({uid:'',status:'unavailable'});
+ const quotaError=isFirestoreQuotaError(error)||(policyCheck.status==='error'&&isFirestoreQuotaError(policyCheck.error));
+ useEffect(()=>{
+  const user=auth.currentUser;
+  if(!quotaError||!user?.emailVerified||mustChangePassword){setBootstrap({uid:'',status:'unavailable'});return;}
+  let cancelled=false;
+  setBootstrap({uid:user.uid,status:'loading'});
+  const timer=window.setTimeout(()=>{cancelled=true;setBootstrap({uid:user.uid,status:'unavailable'});},8000);
+  verifyBootstrapIdentity(user).then(verified=>{if(!cancelled&&auth.currentUser?.uid===user.uid)setBootstrap({uid:user.uid,status:verified?'verified':'unavailable'});}).catch(()=>{if(!cancelled)setBootstrap({uid:user.uid,status:'unavailable'});}).finally(()=>window.clearTimeout(timer));
+  return()=>{cancelled=true;window.clearTimeout(timer);};
+ },[quotaError,uid,mustChangePassword,version,policyRetry]);
  useEffect(()=>{let unsubscribeProfile=()=>{};let unsubscribeDepartments=()=>{};let cancelled=false;let generation=0;
  const stop=onAuthStateChanged(auth,async user=>{const current=++generation;unsubscribeProfile();unsubscribeDepartments();setProfile(null);setDepartments([]);setUsers([]);setWaiting(true);setError('');setMustChangePassword(false);if(!user){setWaiting(false);return;}
  try{const token=await user.getIdTokenResult(true);if(token.claims.ft_password_change_required===true){if(!cancelled&&current===generation){setMustChangePassword(true);setWaiting(false);}return;}if(!user.emailVerified)throw Error('Confirme seu e-mail para continuar.');const claimStatus=await claimAccount();if(claimStatus==='pending')throw Error('Solicitação de acesso enviada ao administrador. Aguarde a aprovação e clique em “Já confirmei / verificar acesso novamente”.');if(cancelled||current!==generation)return;unsubscribeProfile=watchProfile(user.uid,p=>{setProfile(p);setWaiting(false);},e=>{setError(e.message);setWaiting(false);});unsubscribeDepartments=watchDepartments(setDepartments,e=>{setError(e.message);setProfile(null);setWaiting(false);});}catch(e){if(!cancelled&&current===generation){setError(e instanceof Error?e.message:'Falha ao validar acesso.');setWaiting(false);}}});
@@ -123,6 +135,16 @@ export function AccessGate({children}:{children:React.ReactNode}){
    await exitAccount();
    setMessage('Senha atualizada. Use sua conta Google para entrar.');
   }} onLogout={exitAccount}/>;
+ if(quotaError&&auth.currentUser?.emailVerified)return <main role="status" data-season={season} style={themeStyle} className="ft-auth-scene flex min-h-screen items-center justify-center p-6 text-white">
+  <section className="w-full max-w-lg space-y-4 rounded-2xl border border-amber-300/40 bg-slate-950/90 p-6 shadow-xl">
+   <p className="text-xs font-semibold text-amber-200">FLOWTASK · CONTINGÊNCIA</p>
+   <h1 className="text-xl font-bold">Limite de utilização do Firestore atingido</h1>
+   <p className="text-sm">Autenticação Firebase realizada. A autorização operacional ainda não pôde ser confirmada.</p>
+   <p className="text-sm text-slate-200">{bootstrap.uid===auth.currentUser.uid&&bootstrap.status==='verified'?'Referência de identidade confirmada no Realtime Database.':bootstrap.uid===auth.currentUser.uid&&bootstrap.status==='loading'?'Consultando referência de identidade no Realtime Database…':'Referência de identidade de contingência indisponível.'}</p>
+   <p className="text-xs text-slate-300">A referência não substitui o perfil ativo, o departamento, as permissões ou o aceite das políticas. Nenhum processo ou dado administrativo é liberado sem as verificações oficiais.</p>
+   <div className="flex flex-wrap gap-2"><button type="button" disabled={busy} onClick={()=>{setVersion(v=>v+1);setPolicyRetry(v=>v+1);}} className="rounded-lg bg-indigo-700 px-4 py-2 text-sm font-semibold">Verificar acesso novamente</button><button type="button" disabled={busy} onClick={()=>void action(exitAccount)} className="rounded-lg border border-slate-500 px-4 py-2 text-sm">Sair da conta</button></div>
+  </section>
+ </main>;
  if(canAccess(profile,Boolean(auth.currentUser?.emailVerified&&auth.currentUser?.email?.toLowerCase()===profile?.email),departments)&&!error){
   const policyStatus=policyCheck.uid===profile!.id?policyCheck.status:'loading';
   if(policyStatus==='loading')return <main role="status" aria-live="polite" aria-label="Validando acesso ao FLOWTASK" data-season={season} style={themeStyle} className="ft-auth-scene flex min-h-screen items-center justify-center overflow-hidden px-5 text-white">
