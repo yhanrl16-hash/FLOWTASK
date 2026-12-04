@@ -9,6 +9,14 @@ export function buildAssigneeDirectory(users:AssigneeDirectoryEntry[],participan
  return [...users,...participants.filter(p=>!accountIds.has(participantAssigneeId(p.id))&&participantAssigneeId(p.id).length<=128).map(p=>({id:participantAssigneeId(p.id),name:p.name,department:p.department,active:p.active,jobTitle:p.jobTitle}))];
 }
 
+/** Resolve stable IDs; legacy names are accepted only when unambiguous. */
+export function resolveDirectoryPerson(directory:AssigneeDirectoryEntry[],value:string){
+ const active=directory.filter(p=>p.active===true);
+ const byId=active.find(p=>p.id===value);if(byId)return byId;
+ const matches=active.filter(p=>p.name===value);return matches.length===1?matches[0]:undefined;
+}
+export function directoryPersonLabel(person:AssigneeDirectoryEntry){return person.name+' — '+(person.jobTitle?.trim()||'Cargo não informado')+' — '+(person.department||'Departamento não informado')+(person.id.startsWith('participant:')?' (cadastro operacional)':'');}
+
 export const PROCESS_ASSIGNEE_CATEGORIES: ProcessCategory[] = [
   'Distrato Unilateral', 'Distrato Bilateral', 'Acordo Jurídico',
 ];
@@ -77,10 +85,11 @@ export function applyProcessAssigneeRule(
   stage?:Pick<Stage,'name'|'isApprovalStage'|'isPaymentStage'|'isFinal'|'isCanceled'>&Partial<Pick<Stage,'id'>>,
 ):ProcessTask{
   const target=selectConfiguredAssignee(task.category,rules,users,stage);
-  if(!target || task.currentAssignee===target.name && task.department===target.department)return task;
+  if(!target || task.currentAssigneeId===target.id && task.currentAssignee===target.name && task.department===target.department)return task;
   return {
     ...task,
     currentAssignee:target.name,
+    currentAssigneeId:target.id,
     department:target.department,
     previousAssignee:task.currentAssignee===target.name?task.previousAssignee:task.currentAssignee,
     assignedAt:when,
