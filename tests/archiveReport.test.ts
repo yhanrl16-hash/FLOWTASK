@@ -142,10 +142,10 @@ assert.equal(resolveArchiveReportSignatures([archived],{},responsibleUsers,issue
 assert.equal(resolveArchiveReportSignatures([archived],assignments,responsibleUsers.map(u=>({...u,active:false})),issuer).receiver,undefined);
 assert.equal(resolveArchiveReportSignatures([archived],undefined,responsibleUsers,issuer).receiver,undefined);
 
-const mixed=resolveArchiveReportSignatures([archived,routed],assignments,responsibleUsers,issuer);
-assert.equal(mixed.receiver,undefined);
-assert.equal(mixed.sender,undefined);
-assert.match(mixed.warning||'',/distintos/);
+const mixedSignatures=resolveArchiveReportSignatures([archived,routed],assignments,responsibleUsers,issuer);
+assert.equal(mixedSignatures.receiver,undefined);
+assert.equal(mixedSignatures.sender,undefined);
+assert.match(mixedSignatures.warning||'',/distintos/);
 
 const externalParticipant={id:'external-archive',name:'RECEBEDOR SEM LOGIN',department:'Arquivo',jobTitle:'ARQUIVISTA EXTERNO',active:true,linkedUserId:'',functions:[],createdAt:'2026-12-04',createdBy:'admin',updatedAt:'2026-12-04'};
 const externalDirectory=buildAssigneeDirectory([], [externalParticipant]);
@@ -158,3 +158,14 @@ assert.equal(archiveReportFontSize(20,30,8),8);
 assert.equal(archiveReportFontSize(40,35,8),7);
 assert.equal(archiveReportFontSize(100,30,8),6);
 assert.ok(!guide.includes('(67890)'),'Guia de pendentes também omite o ID');
+
+const withoutTitle=resolveArchiveReportSignatures([archived],{byFunction:{[archived.category]:{arquivo:participantAssigneeId(externalParticipant.id)}}},buildAssigneeDirectory([],[{...externalParticipant,jobTitle:''}]),issuer);
+assert.match(withoutTitle.warning||'',/Cargo não cadastrado/);
+const updatedParticipant={...externalParticipant,jobTitle:'ARQUIVISTA ATUALIZADO'};
+const latestSignatures=resolveArchiveReportSignatures([archived],{byFunction:{[archived.category]:{arquivo:participantAssigneeId(externalParticipant.id)}}},buildAssigneeDirectory([],[updatedParticipant]),issuer);
+assert.ok(createArchiveReportPdf([archived],stages,'filtered',new Date(),latestSignatures.sender,false,latestSignatures.receiver).output().includes('ARQUIVISTA ATUALIZADO'));
+const liveIdentitySource=readFileSync('src/services/archiveReportIdentity.ts','utf8');
+assert.ok(liveIdentitySource.includes('getDocFromServer'));
+assert.ok(liveIdentitySource.includes('readProcessAssigneeRulesFromServer()'));
+assert.ok(liveIdentitySource.includes("'flowtaskParticipants',id"));
+assert.ok(archivePanel.includes('await reportSignatures(candidates)'));

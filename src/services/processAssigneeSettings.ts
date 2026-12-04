@@ -1,4 +1,4 @@
-import {doc,onSnapshot,setDoc} from 'firebase/firestore';
+import {doc,onSnapshot,setDoc,getDocFromServer} from 'firebase/firestore';
 import {accessDb} from './accountAccess';
 import type {AccountProfile} from './accessPolicy';
 import {
@@ -9,16 +9,10 @@ import {
 const ref=doc(accessDb,'flowtaskSettings','processAssignees');
 const allowed=new Set<string>(PROCESS_ASSIGNEE_CATEGORIES);
 
-/** Regras compartilhadas são carregadas para todos os usuários ativos. */
-export function watchProcessAssigneeRules(
-  onChange:(rules:ProcessAssigneeRules)=>void,
-  onError:(error:Error)=>void,
-){
- return onSnapshot(ref,snapshot=>{
-  if(!snapshot.exists()){onChange({});return;}
-  const raw=snapshot.data().assignments;
-  const functions=snapshot.data().functionAssignments||{};
-  const stageAssignments=snapshot.data().stageAssignments;
+function parseAssigneeRules(data:Record<string,unknown>):ProcessAssigneeRules{
+  const raw=data.assignments;
+  const functions=data.functionAssignments||{};
+  const stageAssignments=data.stageAssignments;
   const allowedFunctions=new Set<string>(PROCESS_ASSIGNEE_FUNCTIONS.map(item=>item.id));
   if(!validStageAssigneeMap(stageAssignments)||!raw||typeof raw!=='object'||Array.isArray(raw)||
      Object.entries(raw).some(([category,uid])=>!allowed.has(category)||typeof uid!=='string'||uid.length>128)||
@@ -26,11 +20,19 @@ export function watchProcessAssigneeRules(
      Object.entries(functions).some(([category,assignments])=>
        !allowed.has(category)||!assignments||typeof assignments!=='object'||Array.isArray(assignments)||
        Object.entries(assignments).some(([role,uid])=>!allowedFunctions.has(role)||typeof uid!=='string'||uid.length>128))){
-   onError(new Error('Configuração de responsáveis inválida. Mantenha as atribuições atuais até corrigir o cadastro.'));
-   return;
+   throw Error('Configuração de responsáveis inválida. Mantenha as atribuições atuais até corrigir o cadastro.');
   }
-  onChange({...raw as ProcessAssigneeRules,byFunction:functions as ProcessAssigneeRules['byFunction'],byStage:stageAssignments as ProcessAssigneeRules['byStage']});
- },onError);
+  return {...raw as ProcessAssigneeRules,byFunction:functions as ProcessAssigneeRules['byFunction'],byStage:stageAssignments as ProcessAssigneeRules['byStage']};
+}
+
+export async function readProcessAssigneeRulesFromServer():Promise<ProcessAssigneeRules>{
+ const snapshot=await getDocFromServer(ref);
+ return snapshot.exists()?parseAssigneeRules(snapshot.data()):{};
+}
+
+/** Regras compartilhadas são carregadas para todos os usuários ativos. */
+export function watchProcessAssigneeRules(onChange:(rules:ProcessAssigneeRules)=>void,onError:(error:Error)=>void){
+ return onSnapshot(ref,snapshot=>{try{onChange(snapshot.exists()?parseAssigneeRules(snapshot.data()):{});}catch(error){onError(error instanceof Error?error:new Error(String(error)));}},onError);
 }
 
 /** Apenas administradores podem salvar, inclusive protegido por regras Firestore. */
