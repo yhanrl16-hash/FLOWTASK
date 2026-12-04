@@ -390,6 +390,7 @@ export function App() {
   const [workspaceSplit,setWorkspaceSplit]=useSessionDraftState(currentUser.id,'app-navigation','workspaceSplit',62);
   const [calendarTab,setCalendarTab]=useSessionDraftState<'calendar'|'notes'>(currentUser.id,'app-navigation','calendarTab','calendar');
   const [inlineSettingsOpen,setInlineSettingsOpen]=useState(false);
+  const [archiveSettingsOpen,setArchiveSettingsOpen]=useState(false);
   const [calendarSettingsOpen,setCalendarSettingsOpen]=useState(false);
   const [settingsTab, setSettingsTab] = useSessionDraftState<'parameters' | 'general' | 'appearance' | 'navigation' | 'session' | 'accounts' | 'rules' | 'stages' | 'audit' | 'imports' | 'preferences' | 'report_templates'>(currentUser.id,'app-navigation','settingsTab','parameters');
   // A navegação legada continua válida, mas Parâmetros reúne os mesmos editores.
@@ -1868,7 +1869,7 @@ export function App() {
     setSettingsTab('parameters');setParameterSection(section as ParameterSection);setCurrentView('advanced_settings');
   };
   const navigateView=(view:NavView)=>{
-    setInlineSettingsOpen(false);setCalendarSettingsOpen(false);setSelectedTask(null);setCustomFilter(undefined);
+    setArchiveSettingsOpen(false);setInlineSettingsOpen(false);setCalendarSettingsOpen(false);setSelectedTask(null);setCustomFilter(undefined);
     if(view==='accounts'||view==='stage_config'){openNavigationSettings(view==='accounts'?'accounts':'stages');return;}
     if(view==='rules_config'){openNavigationSettings('rules');return;}
     if(view==='reports'){setDashboardTab('reports');setCurrentView('dashboard');return;}
@@ -2081,6 +2082,7 @@ export function App() {
             simulationTab={resolveSimulationTab(currentView,simulationTab)}
             settingsTab={settingsTab} parameterSection={parameterSection}
             isAdmin={currentUser.role==='Administrador'}
+            onOpenArchiveSettings={()=>{setInlineSettingsOpen(false);setCalendarSettingsOpen(false);setArchiveSettingsOpen(true);}}
             onOpenCalendarSettings={()=>{setInlineSettingsOpen(false);setCalendarSettingsOpen(true);}}
             onOpenDashboardSettings={()=>{
               if(currentUser.role!=='Administrador'||currentView!=='dashboard')return;
@@ -2298,14 +2300,14 @@ export function App() {
             const financeBuckets=financeDispatchBuckets(tasks,stages);
             const preview=archiveBuckets[archiveTab].find(t=>t.id===archivePreviewId)||archiveBuckets[archiveTab][0];
             return <>
-              <header className="mb-4 flex flex-wrap items-center justify-between gap-3"><div><h1 className="text-2xl font-bold">Central de Arquivo</h1><p className="text-sm">Gestão documental e encaminhamentos</p></div><div role="group" aria-label="Organização da Central de Arquivo" className="flex flex-wrap gap-1 rounded-lg border border-slate-400/40 p-1"><button type="button" aria-pressed={!dispatchStacked} onClick={()=>setDispatchLayout('side-by-side')} className={'rounded px-3 py-2 text-xs font-semibold '+(!dispatchStacked?'bg-emerald-700 text-white':'')}>Lado a lado</button><button type="button" aria-pressed={dispatchStacked} onClick={()=>setDispatchLayout('stacked')} className={'rounded px-3 py-2 text-xs font-semibold '+(dispatchStacked?'bg-emerald-700 text-white':'')}>Empilhado</button></div></header>
+              <header className="mb-4"><h1 className="text-2xl font-bold">Central de Arquivo</h1><p className="text-sm">Gestão documental e encaminhamentos</p></header>
               {!dispatchStacked&&<nav aria-label="Destinos dos encaminhamentos" className="mb-4 grid grid-cols-1 gap-3 sm:grid-cols-2">
                 <button type="button" aria-pressed={dispatchDestination==='archive'} onClick={()=>setDispatchDestination('archive')} className={'rounded-xl border p-3 text-left '+(dispatchDestination==='archive'?'border-emerald-500':'border-slate-400/30')}><strong>Arquivo</strong><span className="block text-xs">{archiveBuckets.pending.length} pendente(s) de envio</span></button>
                 <button type="button" aria-pressed={dispatchDestination==='finance'} onClick={()=>setDispatchDestination('finance')} className={'rounded-xl border p-3 text-left '+(dispatchDestination==='finance'?'border-emerald-500':'border-slate-400/30')}><strong>Financeiro</strong><span className="block text-xs">{financeBuckets.pending.length} pendente(s) de envio</span></button>
               </nav>}
               {(dispatchStacked||dispatchDestination==='archive')&&<section aria-label="Módulo Arquivo" className="min-w-0">
               {dispatchStacked&&<h2 className="mb-3 text-lg font-bold">Arquivo</h2>}
-              <nav aria-label="Subguias do Arquivo" className="mb-3 flex flex-wrap gap-2">
+              <nav aria-label="Subguias do Arquivo" className={dispatchStacked?"mb-3 flex flex-col gap-2":"mb-3 flex flex-wrap gap-2"}>
                 {ARCHIVE_NAVIGATION_TABS.map(tab=><button key={tab.id} type="button" aria-current={archiveTab===tab.id?'page':undefined}
                   onClick={()=>setArchiveNavigationTab(tab.id)}
                   className={'ft-navigation-tab rounded-lg px-5 py-2.5 text-sm font-semibold '+(archiveTab===tab.id?'ft-settings-tab-active bg-indigo-700 text-white':'ft-settings-tab-inactive border border-slate-200 bg-white text-slate-700')}>
@@ -2313,7 +2315,7 @@ export function App() {
                 </button>)}
               </nav>
               <p className="mb-3 text-xs text-slate-400">{archiveTab==='pending'?'Processos aptos ou na etapa de Arquivo sem data e hora de entrega confirmadas. Selecione os processos e registre a entrega efetiva.':'Processos com data e hora efetivas da entrega ao Arquivo registradas e requisitos atendidos.'}</p>
-              <div className={dispatchStacked?"grid min-w-0 grid-cols-1 items-start gap-3":"grid min-w-0 items-start gap-3 xl:grid-cols-[minmax(0,2fr)_minmax(0,1fr)]"}>
+              <div className="grid min-w-0 items-start gap-3 xl:grid-cols-[minmax(0,2fr)_minmax(0,1fr)]">
               <div className="min-w-0">
               <ProcessListView key={'archive-'+archiveTab}
               onBulkStageAdvance={authorizeProcessAction(currentUser,'approve')?handleBulkStageAdvance:undefined}
@@ -2329,6 +2331,7 @@ export function App() {
                 onForwardProcesses={archiveTab==='pending'&&canEditProcess(currentUser)?handleForwardProcesses:undefined}
                 onReverseArchiveDispatch={archiveTab==='sent'&&canEditProcess(currentUser)?handleReverseArchiveDispatch:undefined}
                 archiveOnlyRemittance={archiveTab==='pending'}
+                stackArchiveFunctions={dispatchStacked}
                 tasks={archiveBuckets[archiveTab]}
                 stages={stages}
                 users={users}
@@ -2426,6 +2429,18 @@ export function App() {
                 className="h-5 w-5 shrink-0 cursor-pointer accent-cyan-400"
               />
             </label>
+          </section>
+        </ContextualSettingsDrawer>
+      )}
+
+      {archiveSettingsOpen&&currentView==='archive'&&(
+        <ContextualSettingsDrawer title="Configurações da aba Arquivo" onClose={()=>setArchiveSettingsOpen(false)}>
+          <section aria-label="Organização das funcionalidades" className="space-y-4 rounded-xl border border-slate-600 bg-slate-800 p-4 text-white">
+            <h3 className="text-sm font-semibold">Disposição das funcionalidades</h3>
+            <p className="text-xs leading-relaxed text-slate-300">Organize os módulos Arquivo e Financeiro, indicadores e controles de relatórios e encaminhamentos. A lista, a tabela, o Kanban e os detalhes dos processos mantêm a disposição original.</p>
+            <label className="flex cursor-pointer items-center gap-3 rounded-lg border border-slate-500 p-3"><input type="radio" name="archive-functions-layout" checked={!dispatchStacked} onChange={()=>setDispatchLayout('side-by-side')} className="accent-cyan-400"/><span><strong className="block text-sm">Padrão (lado a lado)</strong><span className="block text-xs text-slate-300">Alternar entre Arquivo e Financeiro por destino.</span></span></label>
+            <label className="flex cursor-pointer items-center gap-3 rounded-lg border border-slate-500 p-3"><input type="radio" name="archive-functions-layout" checked={dispatchStacked} onChange={()=>setDispatchLayout('stacked')} className="accent-cyan-400"/><span><strong className="block text-sm">Empilhado</strong><span className="block text-xs text-slate-300">Exibir os módulos e controles em sequência vertical, sem modificar a visualização dos processos.</span></span></label>
+            <p className="text-xs text-slate-300">Preferência aplicada imediatamente e mantida nesta sessão.</p>
           </section>
         </ContextualSettingsDrawer>
       )}
