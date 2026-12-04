@@ -50,15 +50,15 @@ export function clearTechnicalEvents(uid:string,scope:string){
  write(uid,{...state,events:scope==='*'?[]:state.events.filter(e=>e.scope!==scope&&!e.scope.startsWith(scope+'/'))});
 }
 export function recordTechnicalEvent(uid:string,scope:string,operation:string,level:TechnicalLevel,code:string,force=false){
- if(!uid)return;
+ if(!uid)return false;
  try{
   const state=readTechnicalStore(uid);scope=safeId(scope);operation=safeId(operation);
-  if(!force&&!isTechnicalEnabled(state,scope))return;
+  if(!force&&!isTechnicalEnabled(state,scope))return false;
   const now=new Date().toISOString();const safeCode=codes.has(code)?code:'UNCLASSIFIED_FAILURE';
-  if(!force&&state.events.slice(-20).some(e=>e.scope===scope&&e.operation===operation&&e.code===safeCode&&e.level===level&&Date.parse(now)-Date.parse(e.at)<5000))return;
+  if(!force&&state.events.slice(-20).some(e=>e.scope===scope&&e.operation===operation&&e.code===safeCode&&e.level===level&&Date.parse(now)-Date.parse(e.at)<5000))return false;
   const event:TechnicalEvent={id:crypto.randomUUID(),at:now,scope,operation,level,code:safeCode,version:APP_VERSION};
-  write(uid,{...state,events:[...state.events,event].slice(-TECHNICAL_LIMIT)});
- }catch{/* Diagnostics never interrupt operational work. */}
+  write(uid,{...state,events:[...state.events,event].slice(-TECHNICAL_LIMIT)});return true;
+ }catch{return false;/* Diagnostics never interrupt operational work. */}
 }
 export const recordTechnicalFailure=(uid:string,scope:string,operation:string,error:unknown)=>recordTechnicalEvent(uid,scope,operation,'error',classifyTechnicalFailure(error));
 export function technicalEventsForScope(state:TechnicalStore,scope:string){return state.events.filter(e=>scope==='*'||e.scope===scope||e.scope.startsWith(scope+'/'));}
