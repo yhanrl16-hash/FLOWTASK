@@ -121,3 +121,8 @@ assert.ok(designatedPdf.includes('ENTREGADOR TESTE')&&designatedPdf.includes('RE
 assert.equal(resolveArchiveReportSignatures([archived],{},responsibleUsers,issuer).sender,issuer);
 assert.equal(resolveArchiveReportSignatures([archived],assignments,responsibleUsers.map(u=>({...u,active:false})),issuer).receiver,undefined);
 assert.equal(resolveArchiveReportSignatures([archived],undefined,responsibleUsers,issuer).receiver,undefined);
+
+const mixed=resolveArchiveReportSignatures([archived,routed],assignments,responsibleUsers,issuer);
+assert.equal(mixed.receiver,undefined);
+assert.equal(mixed.sender,undefined);
+assert.match(mixed.warning||'',/distintos/);
