@@ -104,6 +104,13 @@ export function archiveReportRows(tasks:ProcessTask[],stages:Stage[],pendingGuid
  });
 }
 
+/** Reduz a fonte antes de permitir quebra, preservando o conteúdo integral. */
+export function archiveReportFontSize(textWidth:number,availableWidth:number,baseSize:number,minSize=6):number{
+ if(textWidth<=0||availableWidth<=0)return baseSize;
+ return Math.max(minSize,Math.min(baseSize,Math.floor(baseSize*availableWidth/textWidth*10)/10));
+}
+const archiveColumnWidths=[7,18,63,25,43,26] as const;
+
 /** Retorna o PDF para permitir verificação sem executar um download durante os testes. */
 export function createArchiveReportPdf(
  tasks:ProcessTask[],stages:Stage[],scope:ArchiveReportScope='filtered',issuedAt=new Date(),signer?:ArchiveReportSigner,pendingGuide=false,receiver?:ArchiveReportSigner,
@@ -132,7 +139,7 @@ export function createArchiveReportPdf(
  doc.setFontSize(8);
  doc.setTextColor(30,41,59);
  doc.text(summary,14,y+1);
- // Seções independentes: o título e as sete colunas se repetem em
+ // Seções independentes: o título e as seis colunas se repetem em
  // cada página. A numeração é contínua entre os formatos.
  let nextY=y+7;
  if(dates.length===1&&dates[0]){doc.text('Entrega efetiva: '+dates[0],14,nextY);nextY+=5;}
@@ -140,19 +147,30 @@ export function createArchiveReportPdf(
   if(nextY+24>height-66){doc.addPage();nextY=16;}
   autoTable(doc,{
    startY:nextY,
-   head:[[{content:group.title+' ('+group.rows.length+')',colSpan:7,styles:{fillColor:[226,232,240],textColor:[15,23,42],fontSize:9,cellPadding:2}}],['#','ID','VENDA','TITULAR','IDENTIFICADOR','LOTEAMENTO','TIPO DE PROCESSO']],
+   head:[[{content:group.title+' ('+group.rows.length+')',colSpan:6,styles:{fillColor:[226,232,240],textColor:[15,23,42],fontSize:9,cellPadding:2}}],['#','VENDA','TITULAR','IDENTIFICADOR','LOTEAMENTO','TIPO DE PROCESSO']],
    body:group.rows.flatMap(row=>{
     const extra=[...(group.medium==='Digital'?['CAMINHO: '+(row.folderPath||'NÃO CADASTRADO')]:[]),...(dates.length>1?['ENTREGA: '+row.archiveDate]:[])];
-    const main=[String(row.number),row.clientId||'Não informado',row.saleNumber||'Não informado',row.clientName||'Não informado',row.identifier||'Não informado',row.loteamento||'Não informado',row.category||'Não informado'];
+    const main=[String(row.number),row.saleNumber||'Não informado',row.clientName||'Não informado',row.identifier||'Não informado',row.loteamento||'Não informado',row.category||'Não informado'];
     // Caminho e entrega ficam em uma linha complementar de largura total.
     // O número do item mantém a referência mesmo se o detalhe quebrar de página.
-    return extra.length?[main,[{content:'ITEM '+row.number+' | '+extra.join('\n'),colSpan:7,styles:{fontSize:7,fillColor:[245,248,253] as [number,number,number]}}]]:[main];
+    return extra.length?[main,[{content:'ITEM '+row.number+' | '+extra.join(' | '),colSpan:6,styles:{fontSize:7,fillColor:[245,248,253] as [number,number,number]}}]]:[main];
    }),
    theme:'grid',
-   headStyles:{fillColor:[30,58,110],textColor:255,fontStyle:'bold',fontSize:8},
+   headStyles:{fillColor:[30,58,110],textColor:255,fontStyle:'bold',fontSize:7.5},
    alternateRowStyles:{fillColor:[245,248,253]},
-   styles:{fontSize:8.5,cellPadding:2,overflow:'linebreak',valign:'middle',textColor:[30,41,59]},
-   columnStyles:{0:{cellWidth:7,halign:'center'},1:{cellWidth:15,halign:'center'},2:{cellWidth:18,halign:'center'},3:{cellWidth:46},4:{cellWidth:24,halign:'center'},5:{cellWidth:42},6:{cellWidth:30}},
+   styles:{fontSize:8,cellPadding:1,overflow:'linebreak',valign:'middle',textColor:[30,41,59]},
+   columnStyles:{0:{cellWidth:7,halign:'center'},1:{cellWidth:18,halign:'center'},2:{cellWidth:63},3:{cellWidth:25,halign:'center'},4:{cellWidth:43},5:{cellWidth:26}},
+   didParseCell:({cell,column})=>{
+    const cellWidth=archiveColumnWidths.slice(column.index,column.index+cell.colSpan).reduce((sum,value)=>sum+value,0);
+    if(!cellWidth)return;
+    const priorFont=doc.getFont(),priorSize=doc.getFontSize();
+    doc.setFont(cell.styles.font,cell.styles.fontStyle);
+    doc.setFontSize(cell.styles.fontSize);
+    const contentWidth=Math.max(...cell.text.map(line=>doc.getTextWidth(line)),0);
+    cell.styles.fontSize=archiveReportFontSize(contentWidth,cellWidth-cell.padding('horizontal')-0.2,cell.styles.fontSize);
+    doc.setFont(priorFont.fontName,priorFont.fontStyle);
+    doc.setFontSize(priorSize);
+   },
    margin:{left:14,right:14,top:16,bottom:66},
    showHead:'everyPage',rowPageBreak:'avoid',
   });
