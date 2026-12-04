@@ -1,3 +1,4 @@
+import {officialCommentDestination} from '../utils/judicialReviewChecklist';
 import React,{useState} from 'react';
 import {Check,Copy,FileCheck2,Coins,Send,ShieldCheck,ArrowUpRight,AlertTriangle} from 'lucide-react';
 import type {ProcessTask,User} from '../types';
@@ -30,6 +31,7 @@ const originName:Record<CommentOrigin,string>={
 export const ProcessStandardCommentCard:React.FC<Props>=({
  task,purpose='standard',currentUser,onSaveCustomComment,onInsertCommentIntoTask,onNavigateToSource
 })=>{
+ const commentDestination=officialCommentDestination(task.category);
  const [model,setModel]=useState('process');
  const [copied,setCopied]=useState(false);
  const [copiedIdentity,setCopiedIdentity]=useState<string|null>(null);
@@ -108,13 +110,13 @@ export const ProcessStandardCommentCard:React.FC<Props>=({
  };
  return <section aria-label="Comentários gerados dos dados do processo" className="overflow-hidden rounded-xl border border-slate-300 bg-white shadow-sm">
   <div className="flex flex-wrap items-center justify-between gap-2 bg-gradient-to-r from-slate-950 to-indigo-950 px-4 py-4 text-white">
-   <div><h3 className="flex items-center gap-2 text-sm font-bold"><FileCheck2 className="h-4 w-4 text-emerald-300"/> {purpose==='capys'?'Comentário oficial do processo — sugestão para CAPYS':'Gerador de Comentários — distratos e históricos contábeis'}</h3>
-    <p className="mt-1 text-xs text-indigo-100">{purpose==='capys'?'Revise, edite e salve o comentário oficial no FLOWTASK antes de copiar. A mesma versão será usada para o CAPYS.':'Modelos genéricos de restituição, IPTU, amortização, sentença e histórico contábil. Os textos são preenchidos com os dados do processo; nenhum valor é digitado novamente aqui.'}</p>
+   <div><h3 className="flex items-center gap-2 text-sm font-bold"><FileCheck2 className="h-4 w-4 text-emerald-300"/> {purpose==='capys'?`Comentário oficial do processo — sugestão para ${commentDestination}`:'Gerador de Comentários — distratos e históricos contábeis'}</h3>
+    <p className="mt-1 text-xs text-indigo-100">{purpose==='capys'?`Revise, edite e salve o comentário oficial no FLOWTASK antes de copiar. A mesma versão será usada para o ${commentDestination}.`:'Modelos genéricos de restituição, IPTU, amortização, sentença e histórico contábil. Os textos são preenchidos com os dados do processo; nenhum valor é digitado novamente aqui.'}</p>
    </div>
    <span className="inline-flex items-center gap-1 rounded-lg border border-emerald-400/40 bg-emerald-500/20 px-2.5 py-1.5 text-xs font-bold text-emerald-100"><ShieldCheck className="h-4 w-4"/> Fonte única: processo</span>
   </div>
   <div className="space-y-3 border-b border-slate-200 p-4">
-   {purpose==='capys'?<p className="rounded-lg border border-cyan-200 bg-cyan-50 px-3 py-2 text-xs font-semibold text-cyan-950">Origem única: Comentário Oficial do Processo. Faça alterações neste painel, salve e copie o texto revisado para o CAPYS.</p>:<label className="block text-xs font-bold text-slate-800">Modelo de comentário
+   {purpose==='capys'?<p className="rounded-lg border border-cyan-200 bg-cyan-50 px-3 py-2 text-xs font-semibold text-cyan-950">Origem única: Comentário Oficial do Processo. Faça alterações neste painel, salve e copie o texto revisado para o {commentDestination}.</p>:<label className="block text-xs font-bold text-slate-800">Modelo de comentário
     <SearchableSelect id="comment-model-select" className="mt-1 w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900"
       value={model} onChange={event=>select(event.target.value)}>
      <option value="process">Comentário oficial do processo</option>
@@ -124,7 +126,7 @@ export const ProcessStandardCommentCard:React.FC<Props>=({
    </label>}
    {purpose!=='capys'&&<p className="text-xs text-slate-600">
      {model==='process'
-      ?'Padrão oficial: identificação do cliente, situação do contrato, vistoria, benfeitorias, inadimplência, custas, IPTU e valor provisionado. É o mesmo comentário utilizado no CAPYS.'
+      ?`Padrão oficial: identificação do cliente, situação do contrato, vistoria, benfeitorias, inadimplência, custas, IPTU e valor provisionado. É o mesmo comentário utilizado no ${commentDestination}.`
       :model==='payment'
        ?'Pagamento / tesouraria: utilize apenas os lançamentos e o cronograma confirmados no processo.'
        :'Modelo contábil genérico: mantém o texto padrão do distrato e substitui os campos variáveis por dados confirmados do processo. A ausência de dados obrigatórios é sinalizada abaixo.'}
