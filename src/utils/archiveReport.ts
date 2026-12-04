@@ -109,6 +109,7 @@ export function createArchiveReportPdf(
  const y=drawReportHeader(doc,title,[
   'Emissão: '+timestamp+' | Abrangência: '+(scope==='selected'?'processos selecionados':'processos visíveis nos filtros'),
   pendingGuide?'Processos: '+rows.length+' | Pendentes de envio | Entrega não confirmada':'Processos: '+rows.length+' | Arquivados: '+archived+' | Encaminhados ao Arquivo: '+inArchive,
+  'Nomes indicados para assinatura; não comprovam entrega ou recebimento.',
  ],false,false);
  const summary=['Distrato Unilateral','Distrato Bilateral','Acordo Jurídico'].map(category=>
   category+': '+tasks.filter(task=>task.category===category).length,
@@ -171,7 +172,6 @@ export function createArchiveReportPdf(
    doc.text(receiverJobLines,right+blockWidth/2,lineY+5+receiverNameLines.length*3.4,{align:'center'});
    doc.setFontSize(7);
    doc.text(doc.splitTextToSize(pendingGuide?'DATA DE RECEBIMENTO: ____/____/______  HORA: ____:____':'DATA DE RECEBIMENTO: '+deliveryDate,blockWidth),right+blockWidth/2,lineY+8+(receiverNameLines.length+receiverJobLines.length)*3.4,{align:'center'});
-   if(receiver){doc.setFontSize(6.5);doc.text('Recebedor designado no cadastro; assinatura confirma o recebimento.',right+blockWidth/2,height-17,{align:'center',maxWidth:blockWidth});}
   }
   doc.setDrawColor(203,213,225);
   doc.line(14,height-13,width-14,height-13);
