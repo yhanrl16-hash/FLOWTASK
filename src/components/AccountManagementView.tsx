@@ -6,6 +6,7 @@ import {watchWorkflowParticipants,saveWorkflowParticipant} from '../services/wor
 import type {WorkflowParticipant} from '../utils/workflowParticipants';
 import React, {useState, useEffect} from 'react';
 import {useAccess} from './AccessGate';
+import {useTechnicalFailure} from './TechnicalLogsPanel';
 import {INITIAL_ADMIN_EMAIL} from '../services/accessPolicy';
 import type {AccessInvitation,AccountProfile} from '../services/accessPolicy';
 import {authorizeAccount,updateAccount,updateProtectedAdministratorDetails,addDepartment,setDepartmentActive,watchInvitations,setInvitationActive,removeManagedAccess,watchAccessRequests,approveAccessRequest,rejectAccessRequest} from '../services/accountAccess';
@@ -49,6 +50,7 @@ export function AccountManagementView({stages=[],sharedParticipants,sharedPartic
  const [newPermissions,setNewPermissions]=useState<string[]>([]);
  const [newDepartment,setNewDepartment]=useState('');
  const [error,setError]=useState('');
+ useTechnicalFailure(profile.id,'settings/accounts','account-management',error);
  const [message,setMessage]=useState('');
  const [busy,setBusy]=useState(false);
  const [editing,setEditing]=useState<AccountProfile|null>(null);
