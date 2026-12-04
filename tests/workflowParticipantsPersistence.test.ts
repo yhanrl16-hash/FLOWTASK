@@ -41,3 +41,15 @@ const second={...input,id:'new-person',functions:['financeiro'] as helpers.Workf
 hook=()=>records.set('flowtaskParticipants/new-person',{...records.get('flowtaskParticipants/new-person'),active:false});
 await assert.rejects(()=>mod.exports.assignWorkflowParticipants('task',{financeiro:'new-person'},admin),/desativado/);
 console.log('Participantes compartilhados: sem Auth/contas novas, vínculo real sem elevar permissão, ator real na auditoria, releitura do processo, concorrência e falhas atômicas OK.');
+
+const jobBefore=records.get('flowtaskParticipants/reference-janayna');
+await mod.exports.updateWorkflowParticipantJobTitle('reference-janayna','Arquivista',admin);
+const jobAfter=records.get('flowtaskParticipants/reference-janayna');
+assert.equal(jobAfter.jobTitle,'Arquivista');
+assert.deepEqual({...jobAfter,jobTitle:jobBefore.jobTitle,updatedAt:jobBefore.updatedAt},{...jobBefore,jobTitle:jobBefore.jobTitle});
+assert.equal(JSON.stringify(records.get('flowtaskAccounts/real-account')),accountBefore);
+await assert.rejects(()=>mod.exports.updateWorkflowParticipantJobTitle('reference-janayna','Outro cargo',{...admin,role:'Responsável'}),/administradores/);
+await assert.rejects(()=>mod.exports.updateWorkflowParticipantJobTitle('new-person','Outro cargo',admin),/participante ativo/);
+await assert.rejects(()=>mod.exports.updateWorkflowParticipantJobTitle('missing','Outro cargo',admin),/não encontrado/);
+await mod.exports.updateWorkflowParticipantJobTitle('reference-janayna','',admin);
+assert.equal(records.get('flowtaskParticipants/reference-janayna').jobTitle,'');
