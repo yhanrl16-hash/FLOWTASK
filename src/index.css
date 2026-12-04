@@ -4176,3 +4176,75 @@ tr.ft-revenue-responsibility-row > th[scope="row"] {
 .flowtask-app .ft-official-comment-spacing,
 .ft-official-comment-spacing {line-height: 2.1 !important;}
 .flowtask-app .ft-official-comment-spacing button {line-height: inherit !important;}
+
+
+/* Identity Manager: a superfície clara do editor deve ter controles claros
+   mesmo quando o restante do aplicativo usa Glassy ou cores personalizadas. */
+.flowtask-app form.ft-account-edit-form {
+  --ft-input-text:#172033;
+  --ft-input-bg:#f8fafc;
+  --ft-muted-color:#475569;
+  --glass-text:#172033;
+  --glass-muted:#475569;
+  color-scheme:light !important;
+}
+.flowtask-app main.ft-unified-page form.ft-account-edit-form :is(input:not([type="checkbox"]):not([type="radio"]),textarea,select),
+.flowtask-app form.ft-account-edit-form :is(input:not([type="checkbox"]):not([type="radio"]),textarea,select) {
+  background:#f8fafc !important;
+  background-image:none !important;
+  color:#172033 !important;
+  -webkit-text-fill-color:#172033 !important;
+  caret-color:#172033 !important;
+  border-color:#64748b !important;
+  color-scheme:light !important;
+}
+.flowtask-app form.ft-account-edit-form :is(input,textarea)::placeholder {
+  color:#475569 !important;
+  -webkit-text-fill-color:#475569 !important;
+  opacity:1;
+}
+.flowtask-app main.ft-unified-page form.ft-account-edit-form :is(select option,select optgroup),
+.flowtask-app form.ft-account-edit-form :is(select option,select optgroup) {
+  background-color:#ffffff !important;
+  color:#172033 !important;
+  -webkit-text-fill-color:#172033 !important;
+}
+.flowtask-app form.ft-account-edit-form :is(input,textarea,select,button):focus-visible {
+  outline:2px solid #1d4ed8 !important;
+  outline-offset:2px;
+}
+.flowtask-app form.ft-account-edit-form .ft-account-edit-notice {
+  background:#eff6ff !important;
+  background-image:none !important;
+  border-color:#93c5fd !important;
+  color:#1e3a8a !important;
+  -webkit-text-fill-color:#1e3a8a !important;
+  box-shadow:none !important;
+}
+.flowtask-app form.ft-account-edit-form .ft-account-edit-hint {
+  color:#475569 !important;
+  -webkit-text-fill-color:#475569 !important;
+}
+.flowtask-app form.ft-account-edit-form :is(.ft-select-search-button,.ft-select-search-panel) {
+  background:#e2e8f0 !important;
+  background-image:none !important;
+  color:#172033 !important;
+  -webkit-text-fill-color:#172033 !important;
+  border-color:#64748b !important;
+}
+.flowtask-app form.ft-account-edit-form .ft-select-search-panel :is(span,button),
+.flowtask-app form.ft-account-edit-form .ft-select-search-button svg {
+  color:#172033 !important;
+  -webkit-text-fill-color:#172033 !important;
+}
+.flowtask-app form.ft-account-edit-form .ft-select-search-button:hover:not(:disabled),
+.flowtask-app form.ft-account-edit-form .ft-account-edit-cancel:hover:not(:disabled) {
+  background:#dbeafe !important;
+}
+.flowtask-app form.ft-account-edit-form button[type="submit"]:disabled {
+  background:#e2e8f0 !important;
+  color:#475569 !important;
+  -webkit-text-fill-color:#475569 !important;
+  opacity:1 !important;
+  cursor:not-allowed;
+}
