@@ -26,6 +26,7 @@ export function financeDispatchBuckets(tasks:readonly ProcessTask[],stages:Stage
 }
 export function assertFinanceDispatch(task:ProcessTask,stages:Stage[],batchId:string){
  if(financeRemittances(task).some(row=>row.batchId===batchId))return;
+ if((task.remittances||[]).some(row=>row.batchId===batchId))throw Error('Protocolo já utilizado para outro destino.');
  if(!financeDispatchEligible(task,stages))throw Error('Financeiro: somente processos aprovados com valor a restituir superior a R$ 0,00.');
  if(!task.processNumber?.trim())throw Error('Financeiro: informe o número do processo cadastrado.');
  if(financeRemittances(task).length)throw Error('Processo já encaminhado ao Financeiro. Consulte a remessa existente.');
