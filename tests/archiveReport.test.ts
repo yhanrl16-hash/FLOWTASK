@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
+import {buildAssigneeDirectory,participantAssigneeId} from '../src/utils/processAssigneeRouting';
 import {createArchiveReportPdf,archiveReportRows,exportArchiveReportPdf,groupArchiveReportRows,archiveReportIdentifier,archiveReportLoteamento,resolveArchiveReportSignatures} from '../src/utils/archiveReport';
 import {getExportFile,clearExportFile} from '../src/utils/exportDownload';
 import type {ProcessTask,Stage} from '../src/types';
@@ -145,3 +146,10 @@ const mixed=resolveArchiveReportSignatures([archived,routed],assignments,respons
 assert.equal(mixed.receiver,undefined);
 assert.equal(mixed.sender,undefined);
 assert.match(mixed.warning||'',/distintos/);
+
+const externalParticipant={id:'external-archive',name:'RECEBEDOR SEM LOGIN',department:'Arquivo',jobTitle:'ARQUIVISTA EXTERNO',active:true,linkedUserId:'',functions:[],createdAt:'2026-12-04',createdBy:'admin',updatedAt:'2026-12-04'};
+const externalDirectory=buildAssigneeDirectory([], [externalParticipant]);
+const externalSignatures=resolveArchiveReportSignatures([archived],{byFunction:{[archived.category]:{arquivo:participantAssigneeId(externalParticipant.id)}}},externalDirectory,issuer);
+assert.equal(externalSignatures.receiver?.name,'RECEBEDOR SEM LOGIN');
+assert.equal(externalSignatures.receiver?.jobTitle,'ARQUIVISTA EXTERNO');
+assert.ok(createArchiveReportPdf([archived],stages,'filtered',new Date('2026-12-04T18:00:00Z'),externalSignatures.sender,false,externalSignatures.receiver).output().includes('ARQUIVISTA EXTERNO'));

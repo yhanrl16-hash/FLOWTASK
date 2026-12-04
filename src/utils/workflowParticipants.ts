@@ -1,7 +1,7 @@
 import type {ProcessTask} from '../types';
 export const WORKFLOW_FUNCTIONS=[{id:'montagem',label:'Montagem do processo'},{id:'conferencia',label:'Conferência'},{id:'aprovacao',label:'Aprovação'},{id:'financeiro',label:'Responsável financeiro'}] as const;
 export type WorkflowFunction=typeof WORKFLOW_FUNCTIONS[number]['id'];
-export type WorkflowParticipant={id:string;name:string;department:string;functions:WorkflowFunction[];active:boolean;linkedUserId:string;createdAt:string;createdBy:string;updatedAt:string};
+export type WorkflowParticipant={id:string;name:string;department:string;jobTitle?:string;functions:WorkflowFunction[];active:boolean;linkedUserId:string;createdAt:string;createdBy:string;updatedAt:string};
 export type ParticipantSelection=Partial<Record<WorkflowFunction,{participantId:string;name:string;department:string}>>;
 export const PARTICIPANT_EXAMPLES=[
  {id:'reference-janayna',name:'Janayna',department:'Diretoria & Controladoria',functions:['aprovacao'] as WorkflowFunction[]},
@@ -11,7 +11,7 @@ export const PARTICIPANT_EXAMPLES=[
 export function validateWorkflowParticipant(value:unknown):asserts value is WorkflowParticipant{
  if(!value||typeof value!=='object'||Array.isArray(value))throw Error('Participante inválido.');
  const p=value as WorkflowParticipant;
- if(typeof p.id!=='string'||!p.id||p.id.includes('/')||typeof p.name!=='string'||!p.name.trim()||p.name.length>120||typeof p.department!=='string'||p.department.length>120||typeof p.active!=='boolean'||typeof p.linkedUserId!=='string'||p.linkedUserId.includes('/')||!Array.isArray(p.functions)||p.functions.length>4||new Set(p.functions).size!==p.functions.length||p.functions.some(f=>!WORKFLOW_FUNCTIONS.some(item=>item.id===f))||[p.createdAt,p.createdBy,p.updatedAt].some(v=>typeof v!=='string'||!v))throw Error('Confira nome, departamento, funções e vínculo do participante.');
+ if(typeof p.id!=='string'||!p.id||p.id.includes('/')||typeof p.name!=='string'||!p.name.trim()||p.name.length>120||typeof p.department!=='string'||p.department.length>120||(p.jobTitle!==undefined&&(typeof p.jobTitle!=='string'||p.jobTitle.length>120))||typeof p.active!=='boolean'||typeof p.linkedUserId!=='string'||p.linkedUserId.includes('/')||!Array.isArray(p.functions)||p.functions.length>4||new Set(p.functions).size!==p.functions.length||p.functions.some(f=>!WORKFLOW_FUNCTIONS.some(item=>item.id===f))||[p.createdAt,p.createdBy,p.updatedAt].some(v=>typeof v!=='string'||!v))throw Error('Confira nome, departamento, funções e vínculo do participante.');
 }
 export function selectWorkflowParticipants(ids:Partial<Record<WorkflowFunction,string>>,directory:WorkflowParticipant[],prior:ParticipantSelection={}):ParticipantSelection{
  if(Object.keys(ids).some(key=>!WORKFLOW_FUNCTIONS.some(f=>f.id===key))||Object.values(ids).some(id=>typeof id!=='string'||id.includes('/')))throw Error('Seleção de funções inválida.');

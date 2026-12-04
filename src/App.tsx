@@ -97,7 +97,7 @@ import {resolveProcessPriority} from './utils/processPriority';
 import { NewProcessModal } from './components/NewProcessModal';
 import { StageChangeModal } from './components/StageChangeModal';
 import {watchProcessAssigneeRules} from './services/processAssigneeSettings';
-import {applyProcessAssigneeRule,PROCESS_ASSIGNEE_CATEGORIES,selectConfiguredAssignee} from './utils/processAssigneeRouting';
+import {applyProcessAssigneeRule,PROCESS_ASSIGNEE_CATEGORIES,selectConfiguredAssignee,buildAssigneeDirectory} from './utils/processAssigneeRouting';
 import type {ProcessAssigneeRules} from './utils/processAssigneeRouting';
 import {ASSIGNEE_CONFIG_UNAVAILABLE_NOTICE,isAssigneeConfigPending,isAssigneeConfigUnavailable} from './utils/assigneeRulesAvailability';
 import {isPaymentSchedulingStage} from './utils/paymentStageHandoff';
@@ -210,6 +210,7 @@ export function App() {
   const [transferParticipants,setTransferParticipants]=useState<WorkflowParticipant[]>([]);
   useEffect(()=>watchWorkflowParticipants(setTransferParticipants,e=>console.warn('Participantes indisponíveis para transferência:',e.message)),[]);
   const users=access.users;
+  const assigneeDirectory=buildAssigneeDirectory(users,transferParticipants);
   const [assigneeRules,setAssigneeRules]=useState<ProcessAssigneeRules>({});
   const [assigneeRulesReady,setAssigneeRulesReady]=useState(false);
   const [assigneeRulesError,setAssigneeRulesError]=useState('');
@@ -243,7 +244,7 @@ export function App() {
     return()=>{active=false;stop();window.clearInterval(timer);window.removeEventListener('online',check);document.removeEventListener('visibilitychange',check);};
   },[currentUser.id,flowScheduleRetry]);
   const assignedByCategory=Object.fromEntries(PROCESS_ASSIGNEE_CATEGORIES.flatMap(category=>{
-    const target=assigneeRulesReady?selectConfiguredAssignee(category,assigneeRules,users):null;
+    const target=assigneeRulesReady?selectConfiguredAssignee(category,assigneeRules,assigneeDirectory):null;
     return target?[[category,{name:target.name,department:target.department}]]:[];
   }));
   const [auditEnabled,setAuditEnabledState]=useState(false);
@@ -1211,7 +1212,7 @@ export function App() {
     // Um único comentário de encaminhamento: usa o texto editado no formulário.
     const newComments = appendStageTransitionComment(task,newHistoryEntry.id,newStage.name,currentUser,nowIso,comment);
 
-    const assigned=applyProcessAssigneeRule(task,assigneeRulesReady?assigneeRules:{},users,nowIso,newStage);
+    const assigned=applyProcessAssigneeRule(task,assigneeRulesReady?assigneeRules:{},assigneeDirectory,nowIso,newStage);
     const assignee=assigned.currentAssignee;
     const assigneeDept=assigned.department;
     const assigneeChanged=assigned.currentAssignee!==task.currentAssignee;
@@ -1377,7 +1378,7 @@ export function App() {
     if (!authorizeProcessAction(currentUser, 'create')) { window.alert('Você não possui permissão para esta operação. Solicite autorização ao administrador.'); return false; }
     if(!sharedReady||clearingShared.current){window.alert('Aguarde a conexão com o Firestore antes de cadastrar.');return false;}
     if(assigneeRulesPending){window.alert('Aguarde carregar os responsáveis por tipo de processo.');return false;}
-    newTask=applyProcessAssigneeRule(newTask,assigneeRulesReady?assigneeRules:{},users,new Date().toISOString(),
+    newTask=applyProcessAssigneeRule(newTask,assigneeRulesReady?assigneeRules:{},assigneeDirectory,new Date().toISOString(),
       stages.find(stage=>stage.id===newTask.currentStageId));
     newTask={...newTask,priority:resolveProcessPriority(newTask,stages,new Date()).level};
     creatingIds.current.add(newTask.id);
@@ -1442,7 +1443,7 @@ export function App() {
     const destination=stages.find(stage=>stage.id===stageId);
     if(!destination)throw Error('Etapa de destino não encontrada.');
     if(assigneeRulesPending)throw Error('Aguarde carregar a configuração de responsáveis.');
-    const results=await advanceSharedProcesses(ids,destination,stages,currentUser,reason,assigneeRulesReady?assigneeRules:{},users);
+    const results=await advanceSharedProcesses(ids,destination,stages,currentUser,reason,assigneeRulesReady?assigneeRules:{},assigneeDirectory);
     for(const entry of results.filter(x=>x.ok&&x.message!=='Já estava nesta etapa')){
       const task=tasks.find(t=>t.id===entry.id);
       if(!task)continue;
@@ -1550,7 +1551,7 @@ export function App() {
     if(previousTask&&previousTask.currentStageId!==updatedTask.currentStageId&&assigneeRulesPending){window.alert('Aguarde carregar os responsáveis por tipo de processo antes de avançar.');return false;}
     // Também cobre o avanço disparado pelo painel de aprovação.
     if(previousTask&&previousTask.currentStageId!==updatedTask.currentStageId&&assigneeRulesReady){
-      updatedTask=applyProcessAssigneeRule(updatedTask,assigneeRules,users,new Date().toISOString(),
+      updatedTask=applyProcessAssigneeRule(updatedTask,assigneeRules,assigneeDirectory,new Date().toISOString(),
         stages.find(stage=>stage.id===updatedTask.currentStageId));
     }
     // Registro de encaminhamento confirma/cancela a pendência de modo atômico
@@ -1590,7 +1591,7 @@ export function App() {
       if(assigneeRulesPending)throw Error('Aguarde carregar os responsáveis antes de aprovar.');
       const decision=approve(latest,at);
       if(decision.currentStageId===latest.currentStageId)throw Error('Configure a etapa seguinte antes de aprovar.');
-      const updated=assigneeRulesReady?applyProcessAssigneeRule(decision,assigneeRules,users,new Date().toISOString(),
+      const updated=assigneeRulesReady?applyProcessAssigneeRule(decision,assigneeRules,assigneeDirectory,new Date().toISOString(),
         stages.find(stage=>stage.id===decision.currentStageId)):decision;
       const withPending=synchronizeApprovalForwardingPending(afterApproval(updated,stages)?ensurePostApprovalPendings(updated,new Date().toISOString()):updated,stages,new Date().toISOString(),latest);
       if(explicitlyInArchive(withPending,stages)&&!explicitlyInArchive(latest,stages))assertArchiveRequirements(withPending);
@@ -2253,7 +2254,7 @@ export function App() {
                 enableArchiveSummary={archiveTab==='sent'}
                 enableArchiveReport={archiveTab==='sent'}
                 archiveReportSigner={{name:currentUser.name,jobTitle:currentUser.jobTitle}}
-                archiveReportSignatures={candidates=>resolveArchiveReportSignatures(candidates,assigneeRulesReady?assigneeRules:undefined,users,{name:currentUser.name,jobTitle:currentUser.jobTitle})}
+                archiveReportSignatures={candidates=>resolveArchiveReportSignatures(candidates,assigneeRulesReady?assigneeRules:undefined,assigneeDirectory,{name:currentUser.name,jobTitle:currentUser.jobTitle})}
                 onForwardProcesses={archiveTab==='pending'&&canEditProcess(currentUser)?handleForwardProcesses:undefined}
                 onReverseArchiveDispatch={archiveTab==='sent'&&canEditProcess(currentUser)?handleReverseArchiveDispatch:undefined}
                 archiveOnlyRemittance={archiveTab==='pending'}

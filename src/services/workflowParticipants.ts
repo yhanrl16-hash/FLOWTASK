@@ -5,7 +5,7 @@ import {validateWorkflowParticipant,selectWorkflowParticipants,withWorkflowParti
 import type {ProcessTask} from '../types';
 const participants=collection(accessDb,'flowtaskParticipants');
 export const watchWorkflowParticipants=(next:(items:WorkflowParticipant[])=>void,error:(error:Error)=>void)=>onSnapshot(participants,snapshot=>next(snapshot.docs.map(d=>d.data() as WorkflowParticipant)),error);
-export async function saveWorkflowParticipant(input:Pick<WorkflowParticipant,'id'|'name'|'department'|'functions'|'active'|'linkedUserId'>,actor:AccountProfile){
+export async function saveWorkflowParticipant(input:Pick<WorkflowParticipant,'id'|'name'|'department'|'jobTitle'|'functions'|'active'|'linkedUserId'>,actor:AccountProfile){
  if(!actor.active||actor.role!=='Administrador')throw Error('Somente administradores podem cadastrar ou vincular participantes.');
  const now=new Date().toISOString();
  await runTransaction(accessDb,async tx=>{
@@ -15,7 +15,7 @@ export async function saveWorkflowParticipant(input:Pick<WorkflowParticipant,'id
    if(!account.exists()||account.data().active!==true)throw Error('Selecione uma conta real e ativa para o vínculo.');
   }
   const prior=current.exists()?current.data() as WorkflowParticipant:undefined;
-  const value:WorkflowParticipant={id:input.id,active:input.active,linkedUserId:input.linkedUserId,name:input.name.trim(),department:input.department.trim(),functions:[...input.functions],createdAt:prior?.createdAt||now,createdBy:prior?.createdBy||actor.id,updatedAt:now};
+  const value:WorkflowParticipant={id:input.id,active:input.active,linkedUserId:input.linkedUserId,name:input.name.trim(),department:input.department.trim(),...(input.jobTitle!==undefined?{jobTitle:input.jobTitle.trim()}:prior?.jobTitle!==undefined?{jobTitle:prior.jobTitle}:{}),functions:[...input.functions],createdAt:prior?.createdAt||now,createdBy:prior?.createdBy||actor.id,updatedAt:now};
   validateWorkflowParticipant(value);
   tx.set(ref,value);
  });
