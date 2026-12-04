@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
-import {createArchiveReportPdf,archiveReportRows,exportArchiveReportPdf,groupArchiveReportRows,archiveReportIdentifier} from '../src/utils/archiveReport';
+import {createArchiveReportPdf,archiveReportRows,exportArchiveReportPdf,groupArchiveReportRows,archiveReportIdentifier,resolveArchiveReportSignatures} from '../src/utils/archiveReport';
 import {getExportFile,clearExportFile} from '../src/utils/exportDownload';
 import type {ProcessTask,Stage} from '../src/types';
 
@@ -108,3 +108,16 @@ assert.equal(pending.remittances.length,0);
 assert.ok(archivePanel.includes('Gerar guia de encaminhamento (PDF)'));
 assert.ok(archivePanel.includes('Guia dos selecionados'));
 assert.ok(archivePanel.includes('exportPendingArchiveGuidePdf(candidates,stages,scope'));
+
+// Os responsáveis vêm da matriz do Identity Manager, não de nomes digitados.
+const responsibleUsers=[{id:'sender',name:'ENTREGADOR TESTE',jobTitle:'ANALISTA TESTE',active:true},{id:'receiver',name:'RECEBEDOR TESTE',jobTitle:'ARQUIVISTA TESTE',active:true}];
+const issuer={name:'EMISSOR TESTE',jobTitle:'ASSISTENTE TESTE'};
+const assignments={byFunction:{[archived.category]:{entrega:'sender',arquivo:'receiver'}}};
+const designated=resolveArchiveReportSignatures([archived],assignments,responsibleUsers,issuer);
+assert.equal(designated.sender?.name,'ENTREGADOR TESTE');
+assert.equal(designated.receiver?.jobTitle,'ARQUIVISTA TESTE');
+const designatedPdf=createArchiveReportPdf([archived],stages,'filtered',new Date('2026-12-03T12:00:00Z'),designated.sender,false,designated.receiver).output();
+assert.ok(designatedPdf.includes('ENTREGADOR TESTE')&&designatedPdf.includes('RECEBEDOR TESTE')&&designatedPdf.includes('ARQUIVISTA TESTE'));
+assert.equal(resolveArchiveReportSignatures([archived],{},responsibleUsers,issuer).sender,issuer);
+assert.equal(resolveArchiveReportSignatures([archived],assignments,responsibleUsers.map(u=>({...u,active:false})),issuer).receiver,undefined);
+assert.equal(resolveArchiveReportSignatures([archived],undefined,responsibleUsers,issuer).receiver,undefined);
