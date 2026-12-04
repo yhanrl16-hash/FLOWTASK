@@ -282,7 +282,7 @@ export const DistratoScreenTab: React.FC<DistratoScreenTabProps> = ({
             {clickable(totals.calculatedRetentionAmount,'retenção','retention','- ')}
           </div>
           <p className="text-xs text-amber-700/80 mt-1">
-            {fixedMode?'Retenção contratual por valor fixo informado · '+(equivalentPct===null?'sem base':equivalentPct.toLocaleString('pt-BR',{maximumFractionDigits:6})+'%'):`Retenção de ${retentionTotalPct}% aplicada sobre ${subtotalBasis?'o subtotal após descontos fixos':contractBase?'o valor do contrato':'o total pago'}`}
+            {fixedMode?'Retenção contratual por valor fixo informado · '+(equivalentPct===null?'sem base':equivalentPct.toLocaleString('pt-BR',{maximumFractionDigits:6})+'%'):subtotalBasis?`Retenção total equivalente de ${retentionTotalPct}% · percentuais sobre o subtotal após descontos fixos`:`Retenção de ${retentionTotalPct}% aplicada sobre ${contractBase?'o valor do contrato':'o total pago'}`}
           </p>
         </div>
 
