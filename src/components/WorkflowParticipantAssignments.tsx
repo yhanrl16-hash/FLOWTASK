@@ -9,7 +9,7 @@ type FormProps={task:ProcessTask;directory:WorkflowParticipant[];ids:Partial<Rec
 export function WorkflowParticipantAssignmentFields({task,directory,ids,disabled,onChange,onSave}:FormProps){
  return <section aria-label="Responsáveis por função do processo" className="space-y-3 rounded-xl border border-blue-200 bg-white p-4">
   <h3 className="font-bold text-blue-950">Responsáveis por função</h3>
-  <p className="text-xs text-slate-600">Indique quem monta, confere, aprova e cuida do financeiro. Participantes sem login são referências; não executam ações nem recebem acesso ao sistema.</p>
+  <p className="text-xs text-slate-600">Indique os responsáveis pelas atividades operacionais do processo. Participantes sem login são referências; não executam ações nem recebem acesso ao sistema.</p>
   <div className="grid gap-3 sm:grid-cols-2">{WORKFLOW_FUNCTIONS.map(role=>{
    const current=task.workflowParticipants?.[role.id],options=directory.filter(p=>p.active&&(!p.functions.length||p.functions.includes(role.id)));
    return <label key={role.id} className="text-xs font-semibold">{role.label}<SearchableSelect aria-label={`Participante: ${role.label}`} disabled={disabled} value={ids[role.id]||''} onChange={e=>onChange(role.id,e.target.value)} className="mt-1 block w-full rounded border p-2"><option value="">Não indicado</option>{current&&!options.some(p=>p.id===current.participantId)&&<option value={current.participantId}>{current.name} (referência anterior)</option>}{options.map(p=><option key={p.id} value={p.id}>{p.name} — {p.department||'Sem departamento'}{p.linkedUserId?' (vinculado)':' (sem login)'}</option>)}</SearchableSelect></label>;

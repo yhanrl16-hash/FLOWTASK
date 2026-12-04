@@ -1,6 +1,6 @@
 import React,{useEffect,useState} from 'react';
 import type {AccountProfile} from '../services/accessPolicy';
-import type {ProcessCategory} from '../types';
+import type {ProcessCategory,Stage} from '../types';
 import {watchWorkflowParticipants} from '../services/workflowParticipants';
 import type {WorkflowParticipant} from '../utils/workflowParticipants';
 import {saveProcessAssigneeRules,watchProcessAssigneeRules} from '../services/processAssigneeSettings';
@@ -10,9 +10,10 @@ import {
 } from '../utils/processAssigneeRouting';
 
 /** Responsáveis independentes para cada função dentro da categoria de distrato. */
-export function ProcessAssigneeSettings({actor,users}:{
+export function ProcessAssigneeSettings({actor,users,stages=[]}:{
  actor:AccountProfile;
  users:AccountProfile[];
+ stages?:Stage[];
 }){
  const [rules,setRules]=useState<ProcessAssigneeRules>({});
  const [category,setCategory]=useState<ProcessCategory>('Distrato Unilateral');
@@ -43,6 +44,10 @@ export function ProcessAssigneeSettings({actor,users}:{
     [category]:{...previous.byFunction?.[category],[role]:value},
    },
   }));
+  setError('');setNotice('');
+ };
+ const setStage=(stageId:string,value:string)=>{
+  setRules(previous=>({...previous,byStage:{...previous.byStage,[category]:{...previous.byStage?.[category],[stageId]:value}}}));
   setError('');setNotice('');
  };
  const save=async()=>{
@@ -101,6 +106,26 @@ export function ProcessAssigneeSettings({actor,users}:{
       </label>;
     })}
    </div>
+   <section className="space-y-3 border-t pt-3" aria-label="Atribuição específica por etapa">
+    <h4 className="text-sm font-bold">Responsáveis por etapa do fluxo</h4>
+    <p className="text-xs">As etapas cadastradas no Flow Designer aparecem automaticamente. A atribuição específica tem prioridade sobre a função e o responsável padrão da categoria. Não altera permissões nem substitui a assinatura de entrega ou recebimento do relatório.</p>
+    {!stages.length&&<p className="text-xs">Nenhuma etapa disponível no catálogo.</p>}
+    <div className="grid gap-3 md:grid-cols-2">
+    {[...stages].sort((a,b)=>a.order-b.order).map(stage=>{
+      const current=rules.byStage?.[category]?.[stage.id]||'';
+      return <label key={stage.id} className="block text-xs font-semibold">
+       {stage.name}
+       <select aria-label={'Responsável pela etapa '+stage.name+' em '+category} value={current}
+        disabled={loading||saving||!ready||!participantsReady||!canConfigure} onChange={event=>setStage(stage.id,event.target.value)}
+        className="mt-1 w-full rounded-lg border border-slate-300 bg-white p-2 text-sm text-slate-900">
+        <option value="">Usar regra da função ou da categoria</option>
+        {directoryOptions}
+        {current&&!active.some(user=>user.id===current)&&<option value={current} disabled>Responsável indisponível (reconfigure)</option>}
+       </select>
+      </label>;
+    })}
+    </div>
+   </section>
   </div>
   {canConfigure&&<button type="button" onClick={save} disabled={loading||saving||!ready||!participantsReady}
    className="rounded-lg bg-indigo-700 px-4 py-2 text-xs font-semibold text-white disabled:opacity-50">

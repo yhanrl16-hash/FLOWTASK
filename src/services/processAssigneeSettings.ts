@@ -2,7 +2,7 @@ import {doc,onSnapshot,setDoc} from 'firebase/firestore';
 import {accessDb} from './accountAccess';
 import type {AccountProfile} from './accessPolicy';
 import {
- PROCESS_ASSIGNEE_CATEGORIES,PROCESS_ASSIGNEE_FUNCTIONS,validateProcessAssigneeRules,
+ PROCESS_ASSIGNEE_CATEGORIES,PROCESS_ASSIGNEE_FUNCTIONS,validateProcessAssigneeRules,validStageAssigneeMap,
  type ProcessAssigneeRules,
 } from '../utils/processAssigneeRouting';
 
@@ -18,8 +18,9 @@ export function watchProcessAssigneeRules(
   if(!snapshot.exists()){onChange({});return;}
   const raw=snapshot.data().assignments;
   const functions=snapshot.data().functionAssignments||{};
+  const stageAssignments=snapshot.data().stageAssignments;
   const allowedFunctions=new Set<string>(PROCESS_ASSIGNEE_FUNCTIONS.map(item=>item.id));
-  if(!raw||typeof raw!=='object'||Array.isArray(raw)||
+  if(!validStageAssigneeMap(stageAssignments)||!raw||typeof raw!=='object'||Array.isArray(raw)||
      Object.entries(raw).some(([category,uid])=>!allowed.has(category)||typeof uid!=='string'||uid.length>128)||
      !functions||typeof functions!=='object'||Array.isArray(functions)||
      Object.entries(functions).some(([category,assignments])=>
@@ -28,7 +29,7 @@ export function watchProcessAssigneeRules(
    onError(new Error('Configuração de responsáveis inválida. Mantenha as atribuições atuais até corrigir o cadastro.'));
    return;
   }
-  onChange({...raw as ProcessAssigneeRules,byFunction:functions as ProcessAssigneeRules['byFunction']});
+  onChange({...raw as ProcessAssigneeRules,byFunction:functions as ProcessAssigneeRules['byFunction'],byStage:stageAssignments as ProcessAssigneeRules['byStage']});
  },onError);
 }
 
@@ -49,5 +50,6 @@ export async function saveProcessAssigneeRules(
      role.id,rules.byFunction?.[category]?.[role.id]||''
    ])),
  ]));
- await setDoc(ref,{assignments,functionAssignments,updatedAt:new Date().toISOString(),updatedBy:actor.id});
+ const stageAssignments=Object.fromEntries(PROCESS_ASSIGNEE_CATEGORIES.map(category=>[category,Object.fromEntries(Object.entries(rules.byStage?.[category]||{}).filter(([,id])=>id))]));
+ await setDoc(ref,{assignments,functionAssignments,stageAssignments,updatedAt:new Date().toISOString(),updatedBy:actor.id});
 }

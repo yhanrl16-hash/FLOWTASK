@@ -328,7 +328,7 @@ service cloud.firestore {
      && d.id==participantId && d.name is string && d.name.size()>0 && d.name.size()<=120
      && d.department is string && d.department.size()<=120 && d.active is bool
      && (!('jobTitle' in d) || (d.jobTitle is string && d.jobTitle.size()<=120))
-     && d.functions is list && d.functions.size()<=4 && d.functions.hasOnly(['montagem','conferencia','aprovacao','financeiro'])
+     && d.functions is list && d.functions.size()<=10 && d.functions.hasOnly(['montagem','conferencia','aprovacao','financeiro','correcao','assinatura','pagamento','entrega','arquivo','auditoria'])
      && d.linkedUserId is string
      && (d.linkedUserId=='' || (exists(/databases/$(database)/documents/flowtaskAccounts/$(d.linkedUserId)) && get(/databases/$(database)/documents/flowtaskAccounts/$(d.linkedUserId)).data.active==true))
      && d.createdAt is string && d.createdBy is string && d.updatedAt is string;
@@ -473,11 +473,17 @@ service cloud.firestore {
     && (!('Distrato Bilateral' in m) || validProcessFunctionAssignees(m['Distrato Bilateral']))
     && (!('Acordo Jurídico' in m) || validProcessFunctionAssignees(m['Acordo Jurídico']));
   }
+  function validStageAssigneeCategories(m){
+   return m is map && m.keys().hasOnly(['Distrato Unilateral','Distrato Bilateral','Acordo Jurídico'])
+    && (!('Distrato Unilateral' in m) || (m['Distrato Unilateral'] is map && m['Distrato Unilateral'].size()<=200))
+    && (!('Distrato Bilateral' in m) || (m['Distrato Bilateral'] is map && m['Distrato Bilateral'].size()<=200))
+    && (!('Acordo Jurídico' in m) || (m['Acordo Jurídico'] is map && m['Acordo Jurídico'].size()<=200));
+  }
   // Regras de responsáveis por tipo de processo. Somente administradores editam.
   match /flowtaskSettings/processAssignees {
    allow read: if active();
    allow create,update: if admin()
-    && request.resource.data.keys().hasOnly(['assignments','functionAssignments','updatedAt','updatedBy'])
+    && request.resource.data.keys().hasOnly(['assignments','functionAssignments','stageAssignments','updatedAt','updatedBy'])
     && request.resource.data.keys().hasAll(['assignments','updatedAt','updatedBy'])
     && request.resource.data.updatedBy==request.auth.uid
     && request.resource.data.updatedAt is string
@@ -491,7 +497,8 @@ service cloud.firestore {
     && request.resource.data.assignments['Distrato Bilateral'].size()<=128
     && request.resource.data.assignments['Acordo Jurídico'].size()<=128
     && (!('functionAssignments' in request.resource.data) ||
-        validProcessCategoryFunctionAssignees(request.resource.data.functionAssignments));
+        validProcessCategoryFunctionAssignees(request.resource.data.functionAssignments))
+    && (!('stageAssignments' in request.resource.data) || validStageAssigneeCategories(request.resource.data.stageAssignments));
    allow delete: if false;
   }
   match /flowtaskSettings/spreadsheets {

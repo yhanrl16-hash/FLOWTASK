@@ -26,6 +26,7 @@ export const PROCESS_ASSIGNEE_FUNCTIONS=[
 export type ProcessAssigneeFunction=typeof PROCESS_ASSIGNEE_FUNCTIONS[number]['id'];
 export type ProcessAssigneeRules = Partial<Record<ProcessCategory,string>> & {
   byFunction?:Partial<Record<ProcessCategory,Partial<Record<ProcessAssigneeFunction,string>>>>;
+  byStage?:Partial<Record<ProcessCategory,Record<string,string>>>;
 };
 
 /** Indica a função pela etapa configurada, inclusive nomes personalizados. */
@@ -49,8 +50,10 @@ export function selectConfiguredAssignee(
   category:ProcessCategory,
   rules:ProcessAssigneeRules,
   users:Pick<AccountProfile,'id'|'name'|'department'|'active'>[],
-  stage?:Pick<Stage,'name'|'isApprovalStage'|'isPaymentStage'|'isFinal'|'isCanceled'>,
+  stage?:Pick<Stage,'name'|'isApprovalStage'|'isPaymentStage'|'isFinal'|'isCanceled'>&Partial<Pick<Stage,'id'>>,
 ){
+  const stageAssignee=stage?.id?rules.byStage?.[category]?.[stage.id]:undefined;
+  if(stageAssignee){const target=users.find(user=>user.id===stageAssignee&&user.active===true);if(target)return target;}
   const functionName=processAssigneeFunctionForStage(stage);
   const preferred=functionName?rules.byFunction?.[category]?.[functionName]:undefined;
   if(preferred){
@@ -71,7 +74,7 @@ export function applyProcessAssigneeRule(
   rules:ProcessAssigneeRules,
   users:Pick<AccountProfile,'id'|'name'|'department'|'active'>[],
   when:string,
-  stage?:Pick<Stage,'name'|'isApprovalStage'|'isPaymentStage'|'isFinal'|'isCanceled'>,
+  stage?:Pick<Stage,'name'|'isApprovalStage'|'isPaymentStage'|'isFinal'|'isCanceled'>&Partial<Pick<Stage,'id'>>,
 ):ProcessTask{
   const target=selectConfiguredAssignee(task.category,rules,users,stage);
   if(!target || task.currentAssignee===target.name && task.department===target.department)return task;
@@ -88,12 +91,18 @@ export function validateProcessAssigneeRules(
   rules:ProcessAssigneeRules,
   users:Pick<AccountProfile,'id'|'name'|'department'|'active'>[],
 ):string|null{
-  const entries=Object.entries(rules).filter(([key])=>key!=='byFunction');
+  const entries=Object.entries(rules).filter(([key])=>key!=='byFunction'&&key!=='byStage');
   if(entries.some(([key])=>!PROCESS_ASSIGNEE_CATEGORIES.includes(key as ProcessCategory)))return 'Tipo de processo inválido.';
   for(const [category,id] of entries){
     if(typeof id!=='string')return 'Identificador do responsável inválido para '+category+'.';
     if(id && !users.some(user=>user.id===id && user.active===true)){
       return 'Selecione uma conta ativa ou participante ativo para '+category+'.';
+    }
+  }
+  if(!validStageAssigneeMap(rules.byStage))return 'Configuração de responsáveis por etapa inválida.';
+  for(const [category,assignments] of Object.entries(rules.byStage||{})){
+    for(const [stageId,id] of Object.entries(assignments||{})){
+      if(id&&!users.some(user=>user.id===id&&user.active===true))return 'Selecione um responsável ativo para '+category+' — '+stageId+'.';
     }
   }
   const byFunction=rules.byFunction;
@@ -111,4 +120,11 @@ export function validateProcessAssigneeRules(
     }
   }
   return null;
+}
+
+/** A etapa é identificada pelo ID estável, não pelo nome editável. */
+export function validStageAssigneeMap(value:unknown):boolean{
+ if(value===undefined)return true;
+ if(!value||typeof value!=='object'||Array.isArray(value))return false;
+ return Object.entries(value).every(([category,items])=>PROCESS_ASSIGNEE_CATEGORIES.includes(category as ProcessCategory)&&items&&typeof items==='object'&&!Array.isArray(items)&&Object.keys(items).length<=200&&Object.entries(items).every(([id,uid])=>Boolean(id.trim())&&id.length<=128&&!id.includes('/')&&!['__proto__','prototype','constructor'].includes(id)&&typeof uid==='string'&&uid.length<=128));
 }
