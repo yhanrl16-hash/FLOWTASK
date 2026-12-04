@@ -46,7 +46,7 @@ export function TechnicalLogsPanel({uid,initialScope='*',compact=false,health=[]
  const entries=technicalEventsForScope(store,scope).filter(e=>level==='all'||e.level===level).slice().reverse();
  const enabled=store.enabled.includes(scope);
  const inherited=!enabled&&scope!=='*'&&isTechnicalEnabled(store,scope);
- const options=[...new Map([...TECHNICAL_SCOPES,[initialScope,initialScope],...store.enabled.map(s=>[s,s]),...store.events.map(e=>[e.scope,e.scope])].map(([id,label])=>[id,label])).entries()];
+ const options=[...new Map<string,string>([...TECHNICAL_SCOPES,[initialScope,initialScope],...store.enabled.map(s=>[s,s]),...store.events.map(e=>[e.scope,e.scope])].map(([id,label])=>[id,label] as [string,string])).entries()];
  const act=(fn:()=>void)=>{setFeedback('');try{fn();}catch{setFeedback('Não foi possível gravar ou exportar o log neste navegador.');}};
  const exportLog=()=>act(()=>{
   const report={format:'FLOWTASK_TECHNICAL_LOG_V1',capturedAt:new Date().toISOString(),appVersion:APP_VERSION,scope,level,storage:'browser-local',online:navigator.onLine,health,events:entries};
@@ -62,7 +62,7 @@ export function TechnicalLogsPanel({uid,initialScope='*',compact=false,health=[]
   </div>
   {inherited&&<p className="text-xs">Captura ativa por uma seleção mais ampla. Desative a seleção de origem para interromper.</p>}
   <div className="flex flex-wrap gap-2">
-   <button type="button" className="rounded border px-3 py-2 text-xs" onClick={()=>{recordTechnicalEvent(uid,scope==='*'?'diagnostic':scope,'manual','info','MANUAL_MARK',true);setFeedback('Marcador inserido.');}}>Criar marcador</button>
+   <button type="button" className="rounded border px-3 py-2 text-xs" onClick={()=>{setFeedback(recordTechnicalEvent(uid,scope==='*'?'diagnostic':scope,'manual','info','MANUAL_MARK',true)?'Marcador inserido.':'Não foi possível gravar o marcador.');}}>Criar marcador</button>
    <button type="button" className="rounded bg-indigo-700 px-3 py-2 text-xs font-bold text-white" onClick={exportLog}>Gerar / baixar log (JSON)</button>
    <button type="button" className="rounded border px-3 py-2 text-xs" onClick={()=>act(()=>{if(window.confirm('Limpar apenas os logs técnicos deste filtro de abas?'))clearTechnicalEvents(uid,scope);})}>Limpar logs da aba</button>
   </div>
