@@ -117,6 +117,10 @@ interface ProcessListViewProps {
   onReverseArchiveDispatch?:(expected:ArchiveDispatchExpectation[])=>Promise<void>;
   archiveReportSignatures?:(tasks:ProcessTask[],selection?:ArchiveReportSelection)=>Promise<ArchiveReportSignatures>|ArchiveReportSignatures;
   archiveReportDirectory?:AssigneeDirectoryEntry[];
+  archiveDirectoryReady?:boolean;
+  archiveDirectoryRefreshing?:boolean;
+  archiveDirectoryError?:string;
+  onRefreshArchiveDirectory?:()=>Promise<void>;
   enableOverdueOrder?: boolean;
   /** Resumo textual de todos os processos da aba Aguardando Aprovação. */
   enableApprovalSummary?: boolean;
@@ -159,6 +163,10 @@ export const ProcessListView: React.FC<ProcessListViewProps> = ({
   onReverseArchiveDispatch,
   archiveReportSignatures,
   archiveReportDirectory=[],
+  archiveDirectoryReady=true,
+  archiveDirectoryRefreshing=false,
+  archiveDirectoryError='',
+  onRefreshArchiveDirectory,
   enableOverdueOrder=false,
   enableApprovalSummary=false,
   enableArchiveSummary=false,
@@ -457,7 +465,7 @@ export const ProcessListView: React.FC<ProcessListViewProps> = ({
   },[enableApprovalSummary,approvalSummaryMembers,approvalSelectedMembers,approvalSummaryOpen,approvalSummaryScope]);
 
   const reportSignatures=async(candidates:ProcessTask[]):Promise<ArchiveReportSignatures>=>archiveReportSignatures?.(candidates,archiveSignerSelection)??{sender:archiveReportSigner?{...archiveReportSigner,name:archiveSignatureName??archiveReportSigner.name}:undefined};
-  const renderArchiveSignerSelection=()=> <div className="flex w-full flex-wrap items-end gap-2" aria-label="Responsáveis pelas assinaturas do relatório">{(['senderId','receiverId'] as const).map(key=><label key={key} className="min-w-0 flex-1 text-xs font-semibold">{key==='senderId'?'Responsável pela entrega':'Responsável pelo recebimento'}<SearchableSelect aria-label={key==='senderId'?'Responsável pela entrega do relatório':'Responsável pelo recebimento do relatório'} value={archiveSignerSelection[key]||''} disabled={archiveReportBusy} onChange={e=>{setArchiveSignerSelection(old=>({...old,[key]:e.target.value||undefined}));setArchiveReportStatus('');}} className="mt-1 w-full rounded border p-2 text-xs"><option value="">{key==='senderId'?'Automático: configuração ou emissor':'Automático: configuração do Arquivo'}</option>{archiveReportDirectory.filter(person=>person.active).map(person=><option key={person.id} value={person.id}>{person.name} — {person.jobTitle||'Cargo não cadastrado'}{person.id.startsWith('participant:')?' (cadastro operacional)':''}</option>)}{archiveSignerSelection[key]&&!archiveReportDirectory.some(person=>person.active&&person.id===archiveSignerSelection[key])&&<option value={archiveSignerSelection[key]} disabled>Cadastro indisponível; selecione novamente</option>}</SearchableSelect></label>)}<p className="w-full text-xs text-slate-500">Nome e cargo consultados no cadastro oficial ao emitir. Não exige login do recebedor nem confirma entrega.</p></div>;
+  const renderArchiveSignerSelection=()=> <div className="flex w-full flex-wrap items-end gap-2" aria-label="Responsáveis pelas assinaturas do relatório">{(['senderId','receiverId'] as const).map(key=><label key={key} className="min-w-0 flex-1 text-xs font-semibold">{key==='senderId'?'Responsável pela entrega':'Responsável pelo recebimento'}<SearchableSelect aria-label={key==='senderId'?'Responsável pela entrega do relatório':'Responsável pelo recebimento do relatório'} value={archiveSignerSelection[key]||''} disabled={archiveReportBusy||archiveDirectoryRefreshing||!archiveDirectoryReady} onChange={e=>{setArchiveSignerSelection(old=>({...old,[key]:e.target.value||undefined}));setArchiveReportStatus('');}} className="mt-1 w-full rounded border p-2 text-xs"><option value="">{key==='senderId'?'Automático: configuração ou emissor':'Automático: configuração do Arquivo'}</option>{archiveReportDirectory.filter(person=>person.active).map(person=><option key={person.id} value={person.id}>{person.name} — {person.jobTitle?.trim()||(archiveDirectoryReady?'Cargo não informado no cadastro':'Cargo aguardando atualização')}{person.id.startsWith('participant:')?' (cadastro operacional)':''}</option>)}{archiveSignerSelection[key]&&!archiveReportDirectory.some(person=>person.active&&person.id===archiveSignerSelection[key])&&<option value={archiveSignerSelection[key]} disabled>Cadastro indisponível; selecione novamente</option>}</SearchableSelect></label>)}<p className="w-full text-xs text-slate-500">Nome e cargo consultados no cadastro oficial ao emitir. Não exige login do recebedor nem confirma entrega.</p>{onRefreshArchiveDirectory&&<button type="button" disabled={archiveDirectoryRefreshing||archiveReportBusy} onClick={()=>void onRefreshArchiveDirectory()} className="rounded border px-2 py-1 text-xs disabled:opacity-50">{archiveDirectoryRefreshing?'Atualizando cadastros…':'Atualizar cadastros'}</button>}{archiveDirectoryError?<p role="alert" className="w-full text-xs text-rose-600">Não foi possível confirmar os cadastros: {archiveDirectoryError}</p>:!archiveDirectoryReady&&<p role="status" className="w-full text-xs">Aguardando confirmação do diretório no servidor.</p>}</div>;
   const signatureDescription=(signatures:ArchiveReportSignatures)=>' | Entrega: '+(signatures.sender?signatures.sender.name+' — '+(signatures.sender.jobTitle?.trim()||'cargo não cadastrado'):'não designada')+' | Recebimento: '+(signatures.receiver?signatures.receiver.name+' — '+(signatures.receiver.jobTitle?.trim()||'cargo não cadastrado'):'não designado');
   const generatePendingArchiveGuide=async(scope:ArchiveReportScope)=>{
     if(archiveReportBusy)return;

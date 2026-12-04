@@ -202,3 +202,12 @@ assert.match(inactiveSelected.warning||'',/indisponíveis/);
 assert.ok(archivePanel.includes('Responsável pelo recebimento do relatório'));
 assert.ok(archivePanel.includes('archiveReportSignatures?.(candidates,archiveSignerSelection)'));
 assert.ok(liveIdentitySource.includes('selection.receiverId||rules.byFunction'));
+
+const sharedArchiveApp=readFileSync('src/App.tsx','utf8');
+const sharedArchiveIdentity=readFileSync('src/components/AccountManagementView.tsx','utf8');
+assert.ok(sharedArchiveApp.includes('sharedParticipants={transferParticipants}'));
+assert.ok(sharedArchiveApp.includes('archiveReportDirectory={assigneeDirectory}'));
+assert.ok(sharedArchiveIdentity.includes('const participants=sharedParticipants??localParticipants'));
+assert.ok(sharedArchiveApp.includes('readWorkflowParticipantsFromServer()'));
+assert.ok(archivePanel.includes('Atualizar cadastros'));
+assert.ok(archivePanel.includes('Cargo aguardando atualização'));
