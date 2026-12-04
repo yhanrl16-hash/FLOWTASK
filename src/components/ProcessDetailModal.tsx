@@ -986,7 +986,7 @@ export const ProcessDetailModal: React.FC<ProcessDetailModalProps> = ({
         ...task.auditLogs,
       ],
     };
-    onUpdateTask(updatedTask);
+    return onUpdateTask(updatedTask);
   };
 
   const handleUpdateAgreement = (
@@ -1532,7 +1532,7 @@ export const ProcessDetailModal: React.FC<ProcessDetailModalProps> = ({
               onInsertCommentIntoTask={handleInsertStandardComment}
               commentEditorUser={canEditAdmin?currentUser:undefined}
               onSaveCustomComment={canEditAdmin?handleSaveCustomComment:undefined}
-              canEdit={true}
+              canEdit={canEditAdmin}
             />
           )}
 
