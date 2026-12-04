@@ -453,6 +453,7 @@ export const ProcessListView: React.FC<ProcessListViewProps> = ({
   },[enableApprovalSummary,approvalSummaryMembers,approvalSelectedMembers,approvalSummaryOpen,approvalSummaryScope]);
 
   const reportSignatures=async(candidates:ProcessTask[]):Promise<ArchiveReportSignatures>=>archiveReportSignatures?.(candidates)??{sender:archiveReportSigner?{...archiveReportSigner,name:archiveSignatureName??archiveReportSigner.name}:undefined};
+  const signatureDescription=(signatures:ArchiveReportSignatures)=>' | Entrega: '+(signatures.sender?signatures.sender.name+' — '+(signatures.sender.jobTitle?.trim()||'cargo não cadastrado'):'não designada')+' | Recebimento: '+(signatures.receiver?signatures.receiver.name+' — '+(signatures.receiver.jobTitle?.trim()||'cargo não cadastrado'):'não designado');
   const generatePendingArchiveGuide=async(scope:ArchiveReportScope)=>{
     if(archiveReportBusy)return;
     const candidates=scope==='selected'?visibleSelection:filteredTasks;
@@ -461,7 +462,7 @@ export const ProcessListView: React.FC<ProcessListViewProps> = ({
       setArchiveReportBusy(true);setArchiveReportStatus('Consultando os responsáveis no servidor…');
       const signatures=await reportSignatures(candidates);
       exportPendingArchiveGuidePdf(candidates,stages,scope,signatures.sender,signatures.receiver);
-      setArchiveReportStatus('Relatório de pendentes gerado. Os processos permanecem pendentes até a confirmação da entrega.'+(signatures.warning?' '+signatures.warning:''));
+      setArchiveReportStatus('Relatório de pendentes gerado. Os processos permanecem pendentes até a confirmação da entrega.'+signatureDescription(signatures)+(signatures.warning?' '+signatures.warning:''));
     }catch(error){setArchiveReportStatus('Não foi possível confirmar os dados e emitir o relatório: '+(error instanceof Error?error.message:String(error)));}finally{setArchiveReportBusy(false);}
   };
   const generateArchiveReport=async(scope:ArchiveReportScope)=>{
@@ -472,7 +473,7 @@ export const ProcessListView: React.FC<ProcessListViewProps> = ({
       setArchiveReportBusy(true);setArchiveReportStatus('Consultando os responsáveis no servidor…');
       const signatures=await reportSignatures(candidates);
       exportArchiveReportPdf(candidates,stages,scope,signatures.sender,signatures.receiver);
-      setArchiveReportStatus('Relatório do Arquivo gerado com '+candidates.length+' processo(s).'+(signatures.warning?' '+signatures.warning:''));
+      setArchiveReportStatus('Relatório do Arquivo gerado com '+candidates.length+' processo(s).'+signatureDescription(signatures)+(signatures.warning?' '+signatures.warning:''));
     } catch(error){
       setArchiveReportStatus('Não foi possível confirmar os dados e emitir o relatório do Arquivo: '+(error instanceof Error?error.message:String(error)));
     }finally{setArchiveReportBusy(false);}

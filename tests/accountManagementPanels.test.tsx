@@ -67,3 +67,11 @@ const activity=renderToStaticMarkup(<OrganizationActivity users={[member]} reque
 assert.ok(activity.includes('Atividade cadastral'));
 assert.ok(activity.includes('não constitui')||activity.includes('Não constitui'));
 assert.ok(activity.includes('Pessoa de teste'));
+
+const participant={id:'external-1',name:'Pessoa sem login',department:'Arquivo',jobTitle:'Arquivista',active:true,linkedUserId:'',functions:[],createdAt:'2026-12-04',createdBy:root.id,updatedAt:'2026-12-04'};
+const linked={...participant,id:'linked-1',name:'Referência vinculada',linkedUserId:member.id};
+const combined=renderToStaticMarkup(<AccountUsersTable users={[member,root]} participants={[participant,linked]} currentUid={root.id} busy={false} onEdit={noop} onRemove={noop} onResetUsername={noop} onEditParticipant={noop} onToggleParticipant={noop}/>);
+assert.ok(combined.includes('Pessoa sem login')&&combined.includes('Arquivista')&&combined.includes('Sem acesso ao sistema'));
+assert.ok(combined.includes('Editar / vincular login')&&combined.includes('Editar vínculo: Referência vinculada'));
+assert.equal((combined.match(/<tr(?:\s|>)/g)||[]).length,4,'Cabeçalho e três pessoas, sem duplicação do vínculo');
+assert.equal((combined.match(/Excluir usuário/g)||[]).length,1,'Participante sem login não usa ações de autenticação');
