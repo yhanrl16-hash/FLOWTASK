@@ -1,0 +1,17 @@
+import assert from 'node:assert/strict';
+import {calculateJudicialAgreementDiscounts} from '../src/utils/judicialAgreementDiscounts';
+import {calculateInstallmentsSchedule} from '../src/utils/processCalculations';
+const rows=[{id:'fixed',description:'Ajuste acordado',mode:'fixed' as const,value:1000},{id:'percentage',description:'Desconto acordado',mode:'percentage' as const,value:5}];
+const result=calculateJudicialAgreementDiscounts(10000,rows);
+assert.equal(result.totalCents,150000);
+assert.equal(result.subtotalCents,850000);
+const net=(result.subtotalCents-30000-20000)/100;
+assert.equal(net,8000);
+assert.equal(calculateInstallmentsSchedule(net,4,'2027-01-20').schedule.reduce((sum,row)=>sum+Math.round(row.amount*100),0),800000);
+assert.equal(calculateJudicialAgreementDiscounts(10000).subtotalCents,1000000);
+assert.equal(calculateJudicialAgreementDiscounts(15.01,[{...rows[1],value:50}]).totalCents,751);
+assert.throws(()=>calculateJudicialAgreementDiscounts(100,rows));
+assert.throws(()=>calculateJudicialAgreementDiscounts(100,[{...rows[0],value:-1}]));
+assert.throws(()=>calculateJudicialAgreementDiscounts(100,[{...rows[1],value:101}]));
+assert.throws(()=>calculateJudicialAgreementDiscounts(100,[{...rows[0],description:''}]));
+console.log('Descontos judiciais, subtotal e parcelas sem duplicação.');
