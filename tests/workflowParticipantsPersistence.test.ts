@@ -6,7 +6,7 @@ import {canEditProcess} from '../src/services/accessPolicy';
 import type {AccountProfile} from '../src/services/accessPolicy';
 import type {ProcessTask} from '../src/types';
 let records=new Map<string,any>(),fail=false,committed:string[]=[],hook:(()=>void)|undefined;
-const firestore={collection:(_db:unknown,path:string)=>({path}),doc:(base:any,path:string,id?:string)=>({path:id?path+'/'+id:base.path+'/'+path}),runTransaction:async(_db:unknown,callback:Function)=>{
+const firestore={collection:(_db:unknown,path:string)=>({path}),doc:(base:any,path:string,id?:string)=>({path:id?path+'/'+id:base.path+'/'+path}),getDocFromServer:async(ref:{path:string})=>({exists:()=>records.has(ref.path),data:()=>records.get(ref.path)}),runTransaction:async(_db:unknown,callback:Function)=>{
  if(hook){hook();hook=undefined;}
  const writes:{path:string;value:any;update:boolean}[]=[];
  const result=await callback({get:async(ref:{path:string})=>{assert.equal(writes.length,0,'Leituras antes das escritas');return {exists:()=>records.has(ref.path),data:()=>records.get(ref.path)};},set:(ref:{path:string},value:any)=>writes.push({path:ref.path,value,update:false}),update:(ref:{path:string},value:any)=>writes.push({path:ref.path,value,update:true})});
@@ -46,10 +46,14 @@ const jobBefore=records.get('flowtaskParticipants/reference-janayna');
 await mod.exports.updateWorkflowParticipantJobTitle('reference-janayna','Arquivista',admin);
 const jobAfter=records.get('flowtaskParticipants/reference-janayna');
 assert.equal(jobAfter.jobTitle,'Arquivista');
+assert.equal((await mod.exports.readWorkflowParticipantFromServer('reference-janayna'))?.jobTitle,'Arquivista');
+assert.equal(await mod.exports.readWorkflowParticipantFromServer('missing'),undefined);
 assert.deepEqual({...jobAfter,jobTitle:jobBefore.jobTitle,updatedAt:jobBefore.updatedAt},{...jobBefore,jobTitle:jobBefore.jobTitle});
 assert.equal(JSON.stringify(records.get('flowtaskAccounts/real-account')),accountBefore);
 await assert.rejects(()=>mod.exports.updateWorkflowParticipantJobTitle('reference-janayna','Outro cargo',{...admin,role:'Responsável'}),/administradores/);
 await assert.rejects(()=>mod.exports.updateWorkflowParticipantJobTitle('new-person','Outro cargo',admin),/participante ativo/);
 await assert.rejects(()=>mod.exports.updateWorkflowParticipantJobTitle('missing','Outro cargo',admin),/não encontrado/);
+await mod.exports.saveWorkflowParticipant({...input,department:'Arquivo',linkedUserId:'real-account'},admin);
+assert.equal((await mod.exports.readWorkflowParticipantFromServer('reference-janayna'))?.jobTitle,'Arquivista','Editar outros campos não apaga cargo já salvo');
 await mod.exports.updateWorkflowParticipantJobTitle('reference-janayna','',admin);
 assert.equal(records.get('flowtaskParticipants/reference-janayna').jobTitle,'');
