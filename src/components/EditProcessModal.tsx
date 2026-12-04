@@ -129,6 +129,7 @@ export const EditProcessModal: React.FC<EditProcessModalProps> = ({
     e.preventDefault();
     if(identityBusy)return;
     setError('');
+    if(currentAssignee!==(task.currentAssigneeId||task.currentAssignee)&&currentAssignee!==task.currentAssignee&&!chosenPerson){setError('Selecione um responsável ativo no diretório.');return;}
     if (!taskName.trim() || !processNumber.trim()) {
       setError('Preencha o nome da tarefa e o número do processo. Os dados cadastrais são opcionais.');
       return;
