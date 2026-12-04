@@ -114,7 +114,7 @@ interface ProcessListViewProps {
   enableArchiveReport?: boolean;
   archiveReportSigner?:ArchiveReportSigner;
   onReverseArchiveDispatch?:(expected:ArchiveDispatchExpectation[])=>Promise<void>;
-  archiveReportSignatures?:(tasks:ProcessTask[])=>ArchiveReportSignatures;
+  archiveReportSignatures?:(tasks:ProcessTask[])=>Promise<ArchiveReportSignatures>|ArchiveReportSignatures;
   enableOverdueOrder?: boolean;
   /** Resumo textual de todos os processos da aba Aguardando Aprovação. */
   enableApprovalSummary?: boolean;
@@ -198,6 +198,7 @@ export const ProcessListView: React.FC<ProcessListViewProps> = ({
   const [bulkApprovalBusy,setBulkApprovalBusy]=useState(false);
   const [bulkApprovalResult,setBulkApprovalResult]=useState('');
   const [archiveReportStatus,setArchiveReportStatus]=useState('');
+  const [archiveReportBusy,setArchiveReportBusy]=useState(false);
   const [archiveReverseBusy,setArchiveReverseBusy]=useState(false);
   const [archiveSignatureName,setArchiveSignatureName]=useState<string|undefined>(undefined);
   const [approvalWhatsAppSettingsOpen,setApprovalWhatsAppSettingsOpen]=useState(false);
@@ -451,26 +452,30 @@ export const ProcessListView: React.FC<ProcessListViewProps> = ({
     setApprovalSummaryText(generateTextSummary(approvalSummaryScope==='all'?summaryAll:summarySelected));
   },[enableApprovalSummary,approvalSummaryMembers,approvalSelectedMembers,approvalSummaryOpen,approvalSummaryScope]);
 
-  const reportSignatures=(candidates:ProcessTask[]):ArchiveReportSignatures=>archiveReportSignatures?.(candidates)??{sender:archiveReportSigner?{...archiveReportSigner,name:archiveSignatureName??archiveReportSigner.name}:undefined};
-  const generatePendingArchiveGuide=(scope:ArchiveReportScope)=>{
+  const reportSignatures=async(candidates:ProcessTask[]):Promise<ArchiveReportSignatures>=>archiveReportSignatures?.(candidates)??{sender:archiveReportSigner?{...archiveReportSigner,name:archiveSignatureName??archiveReportSigner.name}:undefined};
+  const generatePendingArchiveGuide=async(scope:ArchiveReportScope)=>{
+    if(archiveReportBusy)return;
     const candidates=scope==='selected'?visibleSelection:filteredTasks;
     if(!candidates.length){setArchiveReportStatus('Nenhum processo pendente disponível para o relatório.');return;}
     try{
-      const signatures=reportSignatures(candidates);
+      setArchiveReportBusy(true);setArchiveReportStatus('Consultando os responsáveis no servidor…');
+      const signatures=await reportSignatures(candidates);
       exportPendingArchiveGuidePdf(candidates,stages,scope,signatures.sender,signatures.receiver);
       setArchiveReportStatus('Relatório de pendentes gerado. Os processos permanecem pendentes até a confirmação da entrega.'+(signatures.warning?' '+signatures.warning:''));
-    }catch(error){setArchiveReportStatus(error instanceof Error?error.message:'Não foi possível gerar o relatório de pendentes.');}
+    }catch(error){setArchiveReportStatus('Não foi possível confirmar os dados e emitir o relatório: '+(error instanceof Error?error.message:String(error)));}finally{setArchiveReportBusy(false);}
   };
-  const generateArchiveReport=(scope:ArchiveReportScope)=>{
+  const generateArchiveReport=async(scope:ArchiveReportScope)=>{
+    if(archiveReportBusy)return;
     const candidates=scope==='selected'?visibleSelection:filteredTasks;
     if(!candidates.length){setArchiveReportStatus('Nenhum processo disponível para o relatório.');return;}
     try {
-      const signatures=reportSignatures(candidates);
+      setArchiveReportBusy(true);setArchiveReportStatus('Consultando os responsáveis no servidor…');
+      const signatures=await reportSignatures(candidates);
       exportArchiveReportPdf(candidates,stages,scope,signatures.sender,signatures.receiver);
       setArchiveReportStatus('Relatório do Arquivo gerado com '+candidates.length+' processo(s).'+(signatures.warning?' '+signatures.warning:''));
     } catch(error){
-      setArchiveReportStatus('Não foi possível gerar o relatório do Arquivo: '+(error instanceof Error?error.message:String(error)));
-    }
+      setArchiveReportStatus('Não foi possível confirmar os dados e emitir o relatório do Arquivo: '+(error instanceof Error?error.message:String(error)));
+    }finally{setArchiveReportBusy(false);}
   };
   const visibleIdsKey=JSON.stringify(filteredTasks.map(t=>t.id));
   useEffect(()=>{const visible=new Set<string>(JSON.parse(visibleIdsKey));setSelectedIds(old=>old.filter(id=>visible.has(id)));},[visibleIdsKey]);
@@ -664,13 +669,13 @@ export const ProcessListView: React.FC<ProcessListViewProps> = ({
 
           {enableArchiveReport&&<section className="flex flex-wrap items-center gap-2" aria-label="Relatório dos processos do Arquivo">
             {archiveReportSignatures?<span className="text-xs">Assinaturas: responsáveis cadastrados no Identity Manager.</span>:archiveReportSigner&&<label className="text-xs">Nome para assinatura<input maxLength={120} value={archiveSignatureName??archiveReportSigner.name} onChange={e=>setArchiveSignatureName(e.target.value)} className="ml-2 rounded border p-2"/></label>}
-            <button type="button" disabled={filteredTasks.length===0}
+            <button type="button" disabled={archiveReportBusy||filteredTasks.length===0}
               onClick={()=>generateArchiveReport('filtered')}
               className="inline-flex items-center gap-2 rounded-lg bg-indigo-700 px-3.5 py-2 text-xs font-bold text-white shadow-sm hover:bg-indigo-600 focus-visible:outline-2 focus-visible:outline-indigo-400 disabled:cursor-not-allowed disabled:opacity-50"
               title="Gerar PDF com todos os processos visíveis após os filtros">
               <FileDown className="h-4 w-4"/> Gerar relatório do Arquivo (PDF)
             </button>
-            <button type="button" disabled={visibleSelection.length===0}
+            <button type="button" disabled={archiveReportBusy||visibleSelection.length===0}
               onClick={()=>generateArchiveReport('selected')}
               className="inline-flex items-center gap-2 rounded-lg border border-indigo-400 bg-slate-800 px-3.5 py-2 text-xs font-bold text-white hover:bg-slate-700 focus-visible:outline-2 focus-visible:outline-indigo-400 disabled:cursor-not-allowed disabled:opacity-50"
               title="Gerar PDF somente com os processos selecionados">
@@ -691,13 +696,13 @@ export const ProcessListView: React.FC<ProcessListViewProps> = ({
 
           {enableArchiveReport&&<section className="flex flex-wrap items-center gap-2" aria-label="Relatório dos processos do Arquivo">
             {archiveReportSignatures?<span className="text-xs">Assinaturas: responsáveis cadastrados no Identity Manager.</span>:archiveReportSigner&&<label className="text-xs">Nome para assinatura<input maxLength={120} value={archiveSignatureName??archiveReportSigner.name} onChange={e=>setArchiveSignatureName(e.target.value)} className="ml-2 rounded border p-2"/></label>}
-            <button type="button" disabled={filteredTasks.length===0}
+            <button type="button" disabled={archiveReportBusy||filteredTasks.length===0}
               onClick={()=>generateArchiveReport('filtered')}
               className="inline-flex items-center gap-2 rounded-lg bg-indigo-700 px-3.5 py-2 text-xs font-bold text-white shadow-sm hover:bg-indigo-600 focus-visible:outline-2 focus-visible:outline-indigo-400 disabled:cursor-not-allowed disabled:opacity-50"
               title="Gerar PDF com todos os processos visíveis após os filtros">
               <FileDown className="h-4 w-4"/> Gerar relatório do Arquivo (PDF)
             </button>
-            <button type="button" disabled={visibleSelection.length===0}
+            <button type="button" disabled={archiveReportBusy||visibleSelection.length===0}
               onClick={()=>generateArchiveReport('selected')}
               className="inline-flex items-center gap-2 rounded-lg border border-indigo-400 bg-slate-800 px-3.5 py-2 text-xs font-bold text-white hover:bg-slate-700 focus-visible:outline-2 focus-visible:outline-indigo-400 disabled:cursor-not-allowed disabled:opacity-50"
               title="Gerar PDF somente com os processos selecionados">
@@ -707,8 +712,8 @@ export const ProcessListView: React.FC<ProcessListViewProps> = ({
 </>}
           {archiveOnlyRemittance&&<section className="flex flex-wrap items-center gap-2" aria-label="Relatório de processos pendentes de envio">
             {archiveReportSignatures?<span className="text-xs">Assinaturas: responsáveis cadastrados no Identity Manager.</span>:archiveReportSigner&&<label className="text-xs">Nome para assinatura<input maxLength={120} value={archiveSignatureName??archiveReportSigner.name} onChange={e=>setArchiveSignatureName(e.target.value)} className="ml-2 rounded border p-2"/></label>}
-            <button type="button" disabled={!filteredTasks.length} onClick={()=>generatePendingArchiveGuide('filtered')} title="Emitir PDF dos processos pendentes visíveis, sem confirmar entrega" className="inline-flex items-center gap-2 rounded-lg bg-indigo-700 px-3.5 py-2 text-xs font-bold text-white disabled:opacity-50"><FileDown className="h-4 w-4"/> Gerar relatório de pendentes (PDF)</button>
-            <button type="button" disabled={!visibleSelection.length} onClick={()=>generatePendingArchiveGuide('selected')} title="Emitir PDF apenas dos processos pendentes selecionados, sem confirmar entrega" className="inline-flex items-center gap-2 rounded-lg border border-indigo-400 px-3.5 py-2 text-xs font-bold disabled:opacity-50"><FileDown className="h-4 w-4"/> Relatório dos selecionados ({visibleSelection.length})</button>
+            <button type="button" disabled={archiveReportBusy||!filteredTasks.length} onClick={()=>generatePendingArchiveGuide('filtered')} title="Emitir PDF dos processos pendentes visíveis, sem confirmar entrega" className="inline-flex items-center gap-2 rounded-lg bg-indigo-700 px-3.5 py-2 text-xs font-bold text-white disabled:opacity-50"><FileDown className="h-4 w-4"/> Gerar relatório de pendentes (PDF)</button>
+            <button type="button" disabled={archiveReportBusy||!visibleSelection.length} onClick={()=>generatePendingArchiveGuide('selected')} title="Emitir PDF apenas dos processos pendentes selecionados, sem confirmar entrega" className="inline-flex items-center gap-2 rounded-lg border border-indigo-400 px-3.5 py-2 text-xs font-bold disabled:opacity-50"><FileDown className="h-4 w-4"/> Relatório dos selecionados ({visibleSelection.length})</button>
           </section>}
           <div role="group" aria-label="Modo de visualização dos processos" className="ft-view-mode-tabs bg-slate-100 p-0.5 rounded-lg flex items-center border border-slate-200">
             <button
