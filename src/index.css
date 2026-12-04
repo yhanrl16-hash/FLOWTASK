@@ -4106,7 +4106,7 @@ tr.ft-revenue-responsibility-row > th[scope="row"] {
 
 /* Identidade limitada pela área disponível; o conteúdo nunca dimensiona a caixa. */
 .flowtask-app .ft-fusion-header .ft-process-topbar > .ft-floating-process-identity {
- width:clamp(210px,32%,420px);max-width:32%;flex:0 1 clamp(210px,32%,420px);
+ width:var(--ft-identity-preferred-width,clamp(210px,32%,420px));max-width:min(60%,calc(100% - 350px));flex:0 0 auto;
  min-width:0;overflow:hidden;
 }
 .flowtask-app .ft-fusion-header .ft-process-global-sla {flex:1 1 0;min-width:0;}

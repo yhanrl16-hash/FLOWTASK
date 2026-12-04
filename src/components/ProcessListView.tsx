@@ -44,7 +44,7 @@ import { validateInspectionPhotoDate, formatBRL } from '../utils/processCalculat
 import {getAdministrativeRefund} from '../utils/refundDeductions';
 import {administrativeChargeSummary} from '../utils/administrativeCharges';
 import { exportProcessFullPDF } from '../utils/processPdfExport';
-import {exportArchiveReportPdf,type ArchiveReportScope,type ArchiveReportSigner} from '../utils/archiveReport';
+import {exportArchiveReportPdf,exportPendingArchiveGuidePdf,type ArchiveReportScope,type ArchiveReportSigner} from '../utils/archiveReport';
 import {exportAllProcessesSpreadsheet, normalizeAdminExportHeaders} from '../utils/processSpreadsheet';
 
 const APPROVAL_WHATSAPP_KEY = 'flowtask_approval_whatsapp_number_v1';
@@ -235,7 +235,7 @@ export const ProcessListView: React.FC<ProcessListViewProps> = ({
     const stop=()=>{window.removeEventListener('pointermove',move);window.removeEventListener('pointerup',stop);window.removeEventListener('pointercancel',stop);document.body.style.cursor='';document.body.style.userSelect='';dragCleanup.current=null;};
     window.addEventListener('pointermove',move);window.addEventListener('pointerup',stop);window.addEventListener('pointercancel',stop);document.body.style.cursor='col-resize';document.body.style.userSelect='none';dragCleanup.current=stop;
   };
-  const canSelect=Boolean(onForwardProcesses||onBulkStageAdvance||enableArchiveReport||enableApprovalSummary||enableArchiveSummary||onBulkApprovalDecision);
+  const canSelect=Boolean(onForwardProcesses||onBulkStageAdvance||enableArchiveReport||enableApprovalSummary||enableArchiveSummary||onBulkApprovalDecision||archiveOnlyRemittance);
   const totalTableWidth=TABLE_COLS.reduce((n,c)=>n+widths[c.id],canSelect?48:0);
   const renderHead=(c:(typeof TABLE_COLS)[number])=><th key={c.id} className="relative px-3 py-3" scope="col" title={c.label}>
    <span className="block truncate pr-2">{c.label}</span>
@@ -439,6 +439,14 @@ export const ProcessListView: React.FC<ProcessListViewProps> = ({
     setApprovalSummaryText(generateTextSummary(approvalSummaryScope==='all'?summaryAll:summarySelected));
   },[enableApprovalSummary,approvalSummaryMembers,approvalSelectedMembers,approvalSummaryOpen,approvalSummaryScope]);
 
+  const generatePendingArchiveGuide=(scope:ArchiveReportScope)=>{
+    const candidates=scope==='selected'?visibleSelection:filteredTasks;
+    if(!candidates.length){setArchiveReportStatus('Nenhum processo disponível para a guia.');return;}
+    try{
+      exportPendingArchiveGuidePdf(candidates,stages,scope,archiveReportSigner?{...archiveReportSigner,name:archiveSignatureName??archiveReportSigner.name}:undefined);
+      setArchiveReportStatus('Guia de encaminhamento gerada. Os processos permanecem pendentes até a confirmação da entrega.');
+    }catch(error){setArchiveReportStatus(error instanceof Error?error.message:'Não foi possível gerar a guia.');}
+  };
   const generateArchiveReport=(scope:ArchiveReportScope)=>{
     const candidates=scope==='selected'?visibleSelection:filteredTasks;
     if(!candidates.length){setArchiveReportStatus('Nenhum processo disponível para o relatório.');return;}
@@ -637,6 +645,11 @@ export const ProcessListView: React.FC<ProcessListViewProps> = ({
             <Settings2 className="h-4 w-4"/>
           </button>}
 
+          {archiveOnlyRemittance&&<section className="flex flex-wrap items-center gap-2" aria-label="Guia de encaminhamento ao Arquivo">
+            {archiveReportSigner&&<label className="text-xs">Nome para assinatura<input maxLength={120} value={archiveSignatureName??archiveReportSigner.name} onChange={e=>setArchiveSignatureName(e.target.value)} className="ml-2 rounded border p-2"/></label>}
+            <button type="button" disabled={!filteredTasks.length} onClick={()=>generatePendingArchiveGuide('filtered')} className="inline-flex items-center gap-2 rounded-lg bg-indigo-700 px-3.5 py-2 text-xs font-bold text-white disabled:opacity-50"><FileDown className="h-4 w-4"/> Gerar guia de encaminhamento (PDF)</button>
+            <button type="button" disabled={!visibleSelection.length} onClick={()=>generatePendingArchiveGuide('selected')} className="inline-flex items-center gap-2 rounded-lg border border-indigo-400 px-3.5 py-2 text-xs font-bold disabled:opacity-50"><FileDown className="h-4 w-4"/> Guia dos selecionados ({visibleSelection.length})</button>
+          </section>}
           {enableArchiveReport&&<section className="flex flex-wrap items-center gap-2" aria-label="Relatório dos processos do Arquivo">
             {archiveReportSigner&&<label className="text-xs">Nome para assinatura<input maxLength={120} value={archiveSignatureName??archiveReportSigner.name} onChange={e=>setArchiveSignatureName(e.target.value)} className="ml-2 rounded border p-2"/></label>}
             <button type="button" disabled={filteredTasks.length===0}
@@ -879,7 +892,7 @@ export const ProcessListView: React.FC<ProcessListViewProps> = ({
         </div>
       </section>}
       {enableArchiveReport&&<p className="text-xs text-slate-600">O relatório respeita os filtros desta tela. Marque processos na tabela ou no Kanban para gerar um PDF somente com os selecionados. Os dados exibidos no relatório são obtidos dos registros atuais; o relatório não altera o status dos processos.</p>}
-      {enableArchiveReport&&archiveReportStatus&&<p role="status" className="rounded-lg border border-indigo-200 bg-indigo-50 p-3 text-xs font-semibold text-indigo-900">{archiveReportStatus}</p>}
+      {(enableArchiveReport||archiveOnlyRemittance)&&archiveReportStatus&&<p role="status" className="rounded-lg border border-indigo-200 bg-indigo-50 p-3 text-xs font-semibold text-indigo-900">{archiveReportStatus}</p>}
       <div className={processHub?"ft-hub-filter-panel bg-white rounded-xl border border-slate-200":"bg-white p-4 rounded-xl border border-slate-200 shadow-xs space-y-3"}>
         <div className={processHub?"ft-hub-filter-row":"contents"}><label className="flex flex-wrap items-center gap-2 text-xs font-bold text-slate-600">
           {!processHub&&"Ordenar por"}
