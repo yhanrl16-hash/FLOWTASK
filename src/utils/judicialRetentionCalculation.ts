@@ -1,7 +1,7 @@
 /** Cálculo de distrato judicial segundo demonstrativo de retenções por rubrica.
  * Aditivo é um cálculo independente, nunca somado automaticamente ao original. */
 export type JudicialPaid = {principal?:number;interest?:number;correction?:number;addition?:number;discount?:number;cession?:number};
-export type JudicialRetention = {id:string;description:string;mode:'percent'|'fixed';basis:'paid'|'free';base?:number;percent?:number;amount?:number};
+export type JudicialRetention = {id:string;description:string;mode:'percent'|'fixed';basis:'paid'|'free'|'subtotal';base?:number;percent?:number;amount?:number};
 export type JudicialScenario = {rows:JudicialRetention[];costs?:number;insurance?:number};
 export type JudicialCalculation = {paid:JudicialPaid;original:JudicialScenario;addendum:JudicialScenario;selected:'manual'|'original'|'addendum';previousRefund?:number};
 const money=(n:number|undefined,label:string)=>{
@@ -17,18 +17,20 @@ export function judicialPaidCents(p:JudicialPaid){
 export function calculateJudicialScenario(paid:JudicialPaid,scenario:JudicialScenario){
  const total=judicialPaidCents(paid);
  if(!scenario.rows.length)throw Error('Informe pelo menos uma rubrica (inclusive zero, se não houver retenção).');
+ let running=total;
  const rows=scenario.rows.map(r=>{
   if(!r.description.trim())throw Error('Informe a descrição de cada retenção.');
   let amount:number,base:number|undefined;
   if(r.mode==='fixed')amount=money(r.amount,'o valor fixo');
   else {
-   base=r.basis==='paid'?total:money(r.base,'a base livre');
+   base=r.basis==='paid'?total:r.basis==='subtotal'?Math.max(0,running):money(r.base,'a base livre');
    if(typeof r.percent!=='number'||!Number.isFinite(r.percent)||r.percent<0||r.percent>100||Math.abs(r.percent*100-Math.round(r.percent*100))>1e-7)throw Error('Informe percentual de 0 a 100 com até duas casas decimais.');
    const product=base*Math.round(r.percent*100);
    if(!Number.isSafeInteger(product+5000))throw Error('Base acima do limite de cálculo.');
    // Arredondamento comercial por rubrica, inclusive meio centavo.
    amount=Math.floor((product+5000)/10000);
   }
+  running-=amount;
   return {...r,baseCents:base,amountCents:amount};
  });
  const retained=rows.reduce((sum,row)=>sum+row.amountCents,0);
