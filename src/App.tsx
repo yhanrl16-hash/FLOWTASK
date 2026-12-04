@@ -2256,7 +2256,8 @@ export function App() {
                 enableArchiveSummary={archiveTab==='sent'}
                 enableArchiveReport={archiveTab==='sent'}
                 archiveReportSigner={{name:currentUser.name,jobTitle:currentUser.jobTitle}}
-                archiveReportSignatures={candidates=>readArchiveReportSignatures(candidates,currentUser.id)}
+                archiveReportDirectory={assigneeDirectory}
+                archiveReportSignatures={(candidates,selection)=>readArchiveReportSignatures(candidates,currentUser.id,selection)}
                 onForwardProcesses={archiveTab==='pending'&&canEditProcess(currentUser)?handleForwardProcesses:undefined}
                 onReverseArchiveDispatch={archiveTab==='sent'&&canEditProcess(currentUser)?handleReverseArchiveDispatch:undefined}
                 archiveOnlyRemittance={archiveTab==='pending'}
