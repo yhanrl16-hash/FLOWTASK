@@ -1,3 +1,4 @@
+import {buildJudicialDistratoData,judicialCalculationFromTask} from '../utils/judicialRetentionCalculation';
 import {BilateralRetentionFields} from './BilateralRetentionFields';
 import {DistratoPaidDistributionChart} from './DistratoPaidDistributionChart';
 import {adminRetentionSuggestion} from '../utils/adminRetentionSuggestion';
@@ -66,7 +67,8 @@ export const DistratoScreenTab: React.FC<DistratoScreenTabProps> = ({
   canEdit = true,
 }) => {
   const subtotalBasis=task.category==='Acordo Jurídico';
-  const initial = task.distratoData || {
+  const legacyDistrato=(()=>{if(!subtotalBasis||task.distratoData)return undefined;try{const legacy=judicialCalculationFromTask(task);return legacy?buildJudicialDistratoData(legacy):undefined;}catch{return undefined;}})();
+  const initial = task.distratoData || legacyDistrato || {
     paidPrincipalAmount: 0,
     contractInterestAmount: 0,
     monetaryCorrectionAmount: 0,
@@ -88,8 +90,8 @@ export const DistratoScreenTab: React.FC<DistratoScreenTabProps> = ({
   const [cession, setCession] = useState<number>(initial.assignmentOfRightsAmount || 0);
   const [retentionPct, setRetentionPct] = useState<number>(initial.retentionPercentage ?? 0);
   const [retentionEntries,setRetentionEntries]=useState<RetentionEntry[]>(initial.retentionEntries||[]);
-  const [retentionMode,setRetentionMode]=useState<'percentage'|'fixed'>(task.distratoData?.retentionMode||'percentage');
-  const [fixedRetention,setFixedRetention]=useState(task.distratoData?.fixedRetentionAmount??0);
+  const [retentionMode,setRetentionMode]=useState<'percentage'|'fixed'>((task.distratoData||legacyDistrato)?.retentionMode||'percentage');
+  const [fixedRetention,setFixedRetention]=useState((task.distratoData||legacyDistrato)?.fixedRetentionAmount??0);
   const fixedMode=retentionMode==='fixed';
   const [contractAmount,setContractAmount]=useState(task.distratoData?.bilateralRetention?.contractAmount??0);
   const [fruitionAmount,setFruitionAmount]=useState(task.distratoData?.bilateralRetention?.fruitionAmount??0);
@@ -158,7 +160,7 @@ export const DistratoScreenTab: React.FC<DistratoScreenTabProps> = ({
     const issue=validateBilateralRetention(bilateralFields)||(fixedMode?validateFixedRetention(retentionBase,fixedRetention):validateMixedRetention(retentionBase,retentionPct,retentionEntries,subtotalBasis));if(issue){window.alert(issue);return;}
     const updated: DistratoScreenData = {
       ...(subtotalBasis?{retentionCalculationMode:'subtotal' as const}:{}),
-      ...(task.distratoData?.judicialCalculation?{judicialCalculation:task.distratoData.judicialCalculation}:{}),
+      ...((task.distratoData||legacyDistrato)?.judicialCalculation?{judicialCalculation:(task.distratoData||legacyDistrato)!.judicialCalculation}:{}),
       paidPrincipalAmount: principal,
       contractInterestAmount: interest,
       monetaryCorrectionAmount: correction,
