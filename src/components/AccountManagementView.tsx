@@ -148,7 +148,7 @@ export function AccountManagementView({stages=[]}:{stages?:import('../types').St
    },'Departamento criado.')}
    onToggle={d=>action(()=>setDepartmentActive(d,!d.active),'Departamento atualizado. Usuários de departamento desativado não podem entrar.')}
  />}
- {tab==='jobs'&&<JobTitlesSection users={users} data={jobTitles}/>}
+ {tab==='jobs'&&<JobTitlesSection users={users} data={jobTitles} actor={profile}/>}
  {tab==='profiles'&&<OrganizationAccessOverview users={users} onEdit={startEdit}/>}
  {tab==='audit'&&<OrganizationActivity users={users} requests={requests} invites={invites}/>}
  {removing&&<AccountRemovalDialog
