@@ -351,6 +351,8 @@ export function App() {
   const [archiveNavigationTab,setArchiveNavigationTab]=useSessionDraftState<ArchiveNavigationTab>(currentUser.id,'app-navigation','archiveNavigationTab','pending');
   const [dispatchDestination,setDispatchDestination]=useState<'archive'|'finance'>('archive');
   const [archivePreviewId,setArchivePreviewId]=useState('');
+  const [dispatchLayout,setDispatchLayout]=useSessionDraftState<'side-by-side'|'stacked'>(currentUser.id,'archive-layout','dispatchLayout','side-by-side');
+  const dispatchStacked=dispatchLayout==='stacked';
   const archiveTab=archiveNavigationTab==='pending'?'pending':'sent';
   useEffect(()=>{if(currentView==='archive')void refreshParticipantDirectory();},[currentView,archiveTab]);
   // Somente estado de navegação; Dashboard e Relatórios continuam usando tasks/stages canônicos.
@@ -2296,12 +2298,13 @@ export function App() {
             const financeBuckets=financeDispatchBuckets(tasks,stages);
             const preview=archiveBuckets[archiveTab].find(t=>t.id===archivePreviewId)||archiveBuckets[archiveTab][0];
             return <>
-              <header className="mb-4"><h1 className="text-2xl font-bold">Central de Arquivo</h1><p className="text-sm">Gestão documental e encaminhamentos</p></header>
-              <nav aria-label="Destinos dos encaminhamentos" className="mb-4 grid grid-cols-2 gap-3">
+              <header className="mb-4 flex flex-wrap items-center justify-between gap-3"><div><h1 className="text-2xl font-bold">Central de Arquivo</h1><p className="text-sm">Gestão documental e encaminhamentos</p></div><div role="group" aria-label="Organização da Central de Arquivo" className="flex flex-wrap gap-1 rounded-lg border border-slate-400/40 p-1"><button type="button" aria-pressed={!dispatchStacked} onClick={()=>setDispatchLayout('side-by-side')} className={'rounded px-3 py-2 text-xs font-semibold '+(!dispatchStacked?'bg-emerald-700 text-white':'')}>Lado a lado</button><button type="button" aria-pressed={dispatchStacked} onClick={()=>setDispatchLayout('stacked')} className={'rounded px-3 py-2 text-xs font-semibold '+(dispatchStacked?'bg-emerald-700 text-white':'')}>Empilhado</button></div></header>
+              {!dispatchStacked&&<nav aria-label="Destinos dos encaminhamentos" className="mb-4 grid grid-cols-1 gap-3 sm:grid-cols-2">
                 <button type="button" aria-pressed={dispatchDestination==='archive'} onClick={()=>setDispatchDestination('archive')} className={'rounded-xl border p-3 text-left '+(dispatchDestination==='archive'?'border-emerald-500':'border-slate-400/30')}><strong>Arquivo</strong><span className="block text-xs">{archiveBuckets.pending.length} pendente(s) de envio</span></button>
                 <button type="button" aria-pressed={dispatchDestination==='finance'} onClick={()=>setDispatchDestination('finance')} className={'rounded-xl border p-3 text-left '+(dispatchDestination==='finance'?'border-emerald-500':'border-slate-400/30')}><strong>Financeiro</strong><span className="block text-xs">{financeBuckets.pending.length} pendente(s) de envio</span></button>
-              </nav>
-              {dispatchDestination==='finance'?<FinanceDispatchView tasks={tasks} stages={stages} directory={assigneeDirectory} signatures={(candidates,selection)=>readArchiveReportSignatures(candidates,currentUser.id,selection)} onForward={canEditProcess(currentUser)?handleForwardProcesses:undefined} onOpen={task=>setSelectedTask(task)}/>:<>
+              </nav>}
+              {(dispatchStacked||dispatchDestination==='archive')&&<section aria-label="Módulo Arquivo" className="min-w-0">
+              {dispatchStacked&&<h2 className="mb-3 text-lg font-bold">Arquivo</h2>}
               <nav aria-label="Subguias do Arquivo" className="mb-3 flex flex-wrap gap-2">
                 {ARCHIVE_NAVIGATION_TABS.map(tab=><button key={tab.id} type="button" aria-current={archiveTab===tab.id?'page':undefined}
                   onClick={()=>setArchiveNavigationTab(tab.id)}
@@ -2310,7 +2313,7 @@ export function App() {
                 </button>)}
               </nav>
               <p className="mb-3 text-xs text-slate-400">{archiveTab==='pending'?'Processos aptos ou na etapa de Arquivo sem data e hora de entrega confirmadas. Selecione os processos e registre a entrega efetiva.':'Processos com data e hora efetivas da entrega ao Arquivo registradas e requisitos atendidos.'}</p>
-              <div className="grid items-start gap-3 xl:grid-cols-[minmax(0,2fr)_minmax(0,1fr)]">
+              <div className={dispatchStacked?"grid min-w-0 grid-cols-1 items-start gap-3":"grid min-w-0 items-start gap-3 xl:grid-cols-[minmax(0,2fr)_minmax(0,1fr)]"}>
               <div className="min-w-0">
               <ProcessListView key={'archive-'+archiveTab}
               onBulkStageAdvance={authorizeProcessAction(currentUser,'approve')?handleBulkStageAdvance:undefined}
@@ -2343,7 +2346,11 @@ export function App() {
                 {preview?<><strong>{preview.clientName}</strong><p className="text-sm">{preview.enterprise} · QD {preview.quadra} LT {preview.lote}</p><p className="text-sm">{preview.category}</p><p className="text-xs">Arquivo: {archiveTab==='pending'?'Pendente de envio':preview.isArchived?'Arquivado':'Encaminhado'}</p><p className="text-xs">Financeiro: {financeBuckets.sent.some(t=>t.id===preview.id)?'Encaminhado':financeBuckets.pending.some(t=>t.id===preview.id)?'Pendente de envio':'Não aplicável'}</p>{(preview.remittances||[]).map(r=><p key={r.id} className="break-all border-t border-slate-400/30 pt-2 text-xs">{r.destination} · {r.sentBy} · {r.effectiveSentAt||r.sentAt}</p>)}<button type="button" className="rounded border border-slate-400/40 px-3 py-2 text-xs" onClick={()=>setSelectedTask(preview)}>Abrir processo</button></>:<p className="text-sm">Nenhum processo nesta etapa.</p>}
               </aside>
               </div>
-              </>}
+              </section>}
+              {(dispatchStacked||dispatchDestination==='finance')&&<section aria-label="Módulo Financeiro" className={dispatchStacked?"mt-5 min-w-0 border-t border-slate-400/30 pt-5":"min-w-0"}>
+                {dispatchStacked&&<h2 className="mb-3 text-lg font-bold">Financeiro</h2>}
+                <FinanceDispatchView stacked={dispatchStacked} tasks={tasks} stages={stages} directory={assigneeDirectory} signatures={(candidates,selection)=>readArchiveReportSignatures(candidates,currentUser.id,selection)} onForward={canEditProcess(currentUser)?handleForwardProcesses:undefined} onOpen={task=>setSelectedTask(task)}/>
+              </section>}
             </>;
           })()}
 
