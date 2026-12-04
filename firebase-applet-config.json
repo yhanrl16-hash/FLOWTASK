@@ -4,5 +4,6 @@
   "projectId": "flowtask-81d5f",
   "storageBucket": "flowtask-81d5f.firebasestorage.app",
   "messagingSenderId": "741070640601",
-  "appId": "1:741070640601:web:03e9c7a872d70afd2fb5c8"
+  "appId": "1:741070640601:web:03e9c7a872d70afd2fb5c8",
+  "databaseURL": "https://flowtask-81d5f-default-rtdb.firebaseio.com"
 }
