@@ -189,7 +189,7 @@ export const ProcessStandardCommentCard:React.FC<Props>=({
      </button>
     </div>
     <p className="select-text mt-1 break-words text-sm font-bold" style={{userSelect:'text'}}>{identity}</p>
-    <p className="mt-1 text-[11px]">Cabeçalho informativo — copiável separadamente, não integra o corpo do comentário.</p>
+    <p className="mt-1 text-[11px]">{task.category==='Acordo Jurídico'?'Identificação incluída também ao final do comentário oficial.':'Cabeçalho informativo — copiável separadamente.'}</p>
     {identityCopyError&&<p role="alert" className="mt-1 text-xs font-semibold text-rose-300">{identityCopyError}</p>}
    </div>}
    {editingModel===model&&<div className="space-y-2 rounded-lg border border-indigo-300 bg-indigo-50 p-3">
