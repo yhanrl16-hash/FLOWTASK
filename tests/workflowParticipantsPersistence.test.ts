@@ -8,7 +8,7 @@ import type {ProcessTask} from '../src/types';
 let records=new Map<string,any>(),fail=false,committed:string[]=[],hook:(()=>void)|undefined;
 let directoryListener:((snapshot:any)=>void)|undefined;
 const directorySnapshot=(fromCache=false,hasPendingWrites=false)=>({metadata:{fromCache,hasPendingWrites},docs:[...records].filter(([path])=>path.startsWith('flowtaskParticipants/')).map(([path,data])=>({id:path.split('/').pop()!,data:()=>data}))});
-const firestore={collection:(_db:unknown,path:string)=>({path}),doc:(base:any,path:string,id?:string)=>({path:id?path+'/'+id:base.path+'/'+path}),getDocsFromServer:async()=>directorySnapshot(),onSnapshot:(_ref:unknown,_options:unknown,next:(snapshot:any)=>void)=>{directoryListener=next;return ()=>{directoryListener=undefined;};},getDocFromServer:async(ref:{path:string})=>({exists:()=>records.has(ref.path),data:()=>records.get(ref.path)}),runTransaction:async(_db:unknown,callback:Function)=>{
+const firestore={collection:(_db:unknown,path:string)=>({path}),doc:(base:any,path:string,id?:string)=>({path:id?path+'/'+id:base.path+'/'+path}),documentId:()=> '__name__',where:(field:string,op:string,value:unknown)=>({field,op,value}),query:(base:any,...filters:any[])=>({...base,filters}),getDocsFromServer:async(ref:any)=>ref.path==='flowtaskAccounts'?{docs:[...records].filter(([path,data])=>path.startsWith('flowtaskAccounts/')&&data.active===true&&ref.filters.find((f:any)=>f.field==='__name__')?.value.includes(path.split('/').pop())).map(([path,data])=>({id:path.split('/').pop()!,data:()=>data}))}:directorySnapshot(),onSnapshot:(_ref:unknown,_options:unknown,next:(snapshot:any)=>void)=>{directoryListener=next;return ()=>{directoryListener=undefined;};},getDocFromServer:async(ref:{path:string})=>({exists:()=>records.has(ref.path),data:()=>records.get(ref.path)}),runTransaction:async(_db:unknown,callback:Function)=>{
  if(hook){hook();hook=undefined;}
  const writes:{path:string;value:any;update:boolean}[]=[];
  const result=await callback({get:async(ref:{path:string})=>{assert.equal(writes.length,0,'Leituras antes das escritas');return {exists:()=>records.has(ref.path),data:()=>records.get(ref.path)};},set:(ref:{path:string},value:any)=>writes.push({path:ref.path,value,update:false}),update:(ref:{path:string},value:any)=>writes.push({path:ref.path,value,update:true})});
@@ -76,3 +76,9 @@ directoryListener?.(directorySnapshot());
 assert.equal(confirmedDirectory.find(person=>person.id==='canonical-archive')?.jobTitle,'Arquivista atualizado');
 assert.equal((await mod.exports.readWorkflowParticipantFromServer('canonical-archive'))?.jobTitle,'Arquivista atualizado');
 unsubscribe();
+
+records.set('flowtaskAccounts/operational-account',{id:'operational-account',name:'Conta responsável',department:'Financeiro',jobTitle:'Analista',active:true,createdAt:'2026-12-04',updatedAt:'2026-12-04'});
+const assignedAccount=await mod.exports.assignWorkflowParticipants('task',{financeiro:'account:operational-account'},admin);
+assert.equal(assignedAccount.workflowParticipants?.financeiro?.participantId,'account:operational-account');
+assert.equal(assignedAccount.workflowParticipants?.financeiro?.jobTitle,'Analista');
+assert.equal(records.has('flowtaskParticipants/account:operational-account'),false);
