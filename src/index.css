@@ -4148,3 +4148,27 @@ tr.ft-revenue-responsibility-row > th[scope="row"] {
 .flowtask-app .ft-payment-desk > .ft-payment-results{min-height:0;}
 .flowtask-app .ft-payment-desk-heading{flex-shrink:0;}
 .flowtask-app .ft-payment-workbench-actions{position:static;}
+
+/* Divisor da identificação: ajuste local e imediato, sem alterar os dados do processo. */
+.flowtask-app .ft-fusion-header .ft-process-topbar {gap:5px;}
+.flowtask-app .ft-process-header-resize-handle {
+ position:relative;align-self:stretch;flex:0 0 12px;min-width:12px;display:flex;
+ align-items:center;justify-content:center;cursor:col-resize;touch-action:none;user-select:none;
+ border-radius:5px;outline-offset:2px;
+}
+.flowtask-app .ft-process-header-resize-handle > span {
+ width:2px;height:65%;min-height:18px;border-radius:3px;background:var(--ft-border-color,#64748b);
+ opacity:.6;pointer-events:none;transition:width .12s,opacity .12s,background .12s;
+}
+.flowtask-app .ft-process-header-resize-handle:is(:hover,:focus-visible,[data-dragging=true]) > span {
+ width:4px;opacity:1;background:var(--ft-accent,#67e8f9);
+}
+.flowtask-app .ft-process-header-resize-handle[data-dragging=true] {
+ background:color-mix(in srgb,var(--ft-accent,#67e8f9) 16%,transparent);
+}
+.flowtask-app .ft-process-topbar:has(.ft-process-header-resize-handle[data-dragging=true]) {
+ cursor:col-resize;user-select:none;
+}
+@media(max-width:850px){
+ .flowtask-app .ft-process-header-resize-handle{display:none;}
+}
