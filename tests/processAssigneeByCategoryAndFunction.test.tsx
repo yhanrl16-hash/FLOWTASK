@@ -5,7 +5,7 @@ import {renderToStaticMarkup} from 'react-dom/server';
 import {ProcessAssigneeSettings} from '../src/components/ProcessAssigneeSettings';
 import {
  PROCESS_ASSIGNEE_CATEGORIES,PROCESS_ASSIGNEE_FUNCTIONS,
- processAssigneeFunctionForStage,selectConfiguredAssignee,applyProcessAssigneeRule,validateProcessAssigneeRules,
+ processAssigneeFunctionForStage,selectConfiguredAssignee,applyProcessAssigneeRule,validateProcessAssigneeRules,buildAssigneeDirectory,participantAssigneeId,
  type ProcessAssigneeRules,
 } from '../src/utils/processAssigneeRouting';
 import type {AccountProfile} from '../src/services/accessPolicy';
@@ -89,7 +89,7 @@ const app=readFileSync('src/App.tsx','utf8');
 const rulesSource=readFileSync('firestore.rules','utf8');
 assert.ok(service.includes('functionAssignments'),'Firestore persiste responsáveis separados por função e categoria');
 assert.ok(service.includes('rules.byFunction?.[category]?.[role.id]'),'Cada combinação usa o próprio responsável');
-assert.ok(app.includes('users,nowIso,newStage'),'Mudança de etapa roteada pela função da etapa de destino');
+assert.ok(app.includes('assigneeDirectory,nowIso,newStage'),'Mudança de etapa roteada pela função da etapa de destino');
 assert.ok(app.includes('stages.find(stage=>stage.id===newTask.currentStageId)'),'Cadastro respeita a etapa inicial');
 assert.ok(app.includes('stages.find(stage=>stage.id===updatedTask.currentStageId)'),'Atualização de etapa alternativa também roteia');
 assert.ok(rulesSource.includes('validProcessCategoryFunctionAssignees'),'Regras Firestore exigem categorias válidas');
@@ -99,3 +99,11 @@ console.log('Responsáveis por função: configuração por categoria, atribuiç
 const identityManager=readFileSync('src/components/AccountManagementView.tsx','utf8');
 assert.ok(identityManager.includes("id:'stageResponsibilities',label:'Responsáveis por etapa'"));
 assert.ok(identityManager.includes('<ProcessAssigneeSettings actor={profile} users={users}/>'));
+
+const participant={id:'p1',name:'Recebedor externo',department:'Arquivo',jobTitle:'Arquivista',active:true,linkedUserId:'',functions:[],createdAt:'2026-12-04',createdBy:'admin',updatedAt:'2026-12-04'};
+const directory=buildAssigneeDirectory(users,[participant]);
+const participantRules:ProcessAssigneeRules={byFunction:{'Distrato Unilateral':{arquivo:participantAssigneeId(participant.id),entrega:participantAssigneeId(participant.id)}}};
+assert.equal(validateProcessAssigneeRules(participantRules,directory),null);
+assert.equal(selectConfiguredAssignee('Distrato Unilateral',participantRules,directory,stage('Arquivo'))?.name,participant.name);
+assert.equal(selectConfiguredAssignee('Distrato Unilateral',participantRules,buildAssigneeDirectory(users,[{...participant,active:false}]),stage('Arquivo')),null);
+assert.ok(markup.includes('Participantes cadastrados'));
