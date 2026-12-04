@@ -1,13 +1,14 @@
 import {SearchableSelect} from './SearchableSelect';
 import React,{useState} from 'react';
 import type {ProcessTask,Stage,User} from '../types';
-import {withAdministrativeCsvProvenance,associatedCsvTask,csvDuplicateKeys,csvRepeatedWorkSaleKeys,csvWorkSaleIdentity,csvNumericValue,csvHeaderKey,csvImportRowErrors,type CsvImportCategory,type AdministrativeCsvPreview as Preview,type CsvAmountMeaning} from '../utils/administrativeCsv';
+import {withAdministrativeCsvProvenance,associatedCsvTask,csvDuplicateKeys,csvRepeatedWorkSaleKeys,csvWorkSaleIdentity,csvNumericValue,csvHeaderKey,csvImportRowErrors,isJudicialAgreementCsv,type CsvImportCategory,type AdministrativeCsvPreview as Preview,type CsvAmountMeaning} from '../utils/administrativeCsv';
 import {getAdministrativeRefund} from '../utils/refundDeductions';
 import {csvStageLabel,csvStageLabelKey,detectCsvStageColumn,resolveCsvStageLabel,resolveCsvRowStage} from '../utils/csvStageMapping';
 import {findDuplicateProcesses,findSimilarProcesses} from '../utils/processDuplicateGuard';
 const brl=(n:number)=>n.toLocaleString('pt-BR',{style:'currency',currency:'BRL'});
 type Props={preview:Preview;stages:Stage[];actor:User;existing:ProcessTask[];onImport:(tasks:ProcessTask[])=>Promise<number>;onCancel:()=>void;categoryOverride?:CsvImportCategory|null;stageColumnIndex?:number|null};
 export function AdministrativeCsvPreview({preview,stages,actor,existing,onImport,onCancel,categoryOverride=null,stageColumnIndex}:Props){
+ const judicial=isJudicialAgreementCsv(preview.headers);
  const [meaning,setMeaning]=useState<CsvAmountMeaning>('sourceValues');
  // Cada linha deve preservar a própria etapa do CSV. Não aplicar a etapa
  // inicial ou uma escolha global a processos que já possuem estado na planilha.
@@ -98,7 +99,7 @@ export function AdministrativeCsvPreview({preview,stages,actor,existing,onImport
   <p className="text-sm">Cabeçalho identificado na linha {preview.headerLine}. {preview.rows.length} registro(s) analisado(s). {skippedDuplicates.size} repetido(s) excluído(s) da lista; {visibleRows.length} ainda não cadastrado(s), sendo {ready.length} pronto(s) para inclusão. {preview.skippedLines.length} linha(s) vazia(s) ignorada(s).</p>
   {!!preview.preamble.length&&<p className="text-xs text-slate-600">As instruções anteriores ao cabeçalho são preservadas como referência, sem criar processos nem alterar prazos ou responsáveis.</p>}
   <p className="text-xs text-slate-600">Somente dados disponíveis são aproveitados. Dados ausentes ou inválidos ficam pendentes. Não são criados pagamentos, aprovações, parcelas ou datas externas que não constem do arquivo.</p>
-  <label className="block text-sm font-semibold">Tratamento dos valores<SearchableSelect aria-label="Significado do valor do distrato" disabled={busy} value={meaning} onChange={e=>setMeaning(e.target.value as CsvAmountMeaning)} className="mt-1 block w-full rounded border p-2"><option value="sourceValues">Preservar os valores do arquivo, sem recalcular</option><option value="beforeCharges">Recalcular: valor do distrato é base antes de IPTU/custas</option><option value="finalRefund">Recalcular: valor do distrato é saldo final</option></SearchableSelect></label>
+  {judicial?<p className="text-xs font-semibold">Acordo Jurídico: valores, percentuais, parcelas e datas serão preservados como dados originais, sem gerar cálculos, pagamentos ou aprovações automaticamente.</p>:<label className="block text-sm font-semibold">Tratamento dos valores<SearchableSelect aria-label="Significado do valor do distrato" disabled={busy} value={meaning} onChange={e=>setMeaning(e.target.value as CsvAmountMeaning)} className="mt-1 block w-full rounded border p-2"><option value="sourceValues">Preservar os valores do arquivo, sem recalcular</option><option value="beforeCharges">Recalcular: valor do distrato é base antes de IPTU/custas</option><option value="finalRefund">Recalcular: valor do distrato é saldo final</option></SearchableSelect></label>}
   <section className="space-y-2 rounded-lg border border-indigo-300 bg-indigo-50 p-3" aria-label="Etapas de cada linha do CSV">
    <h4 className="text-sm font-bold text-indigo-950">Etapa atual informada na planilha</h4>
    {stageColumn===null?(
@@ -132,15 +133,15 @@ export function AdministrativeCsvPreview({preview,stages,actor,existing,onImport
   </section>
   <details><summary className="cursor-pointer text-sm font-semibold text-blue-800">Ver associação de todas as colunas ({preview.associations.length})</summary><div className="max-h-64 overflow-auto"><table className="w-full text-left text-xs"><thead><tr><th className="p-2">Coluna do CSV</th><th className="p-2">Campo no FLOWTASK</th></tr></thead><tbody>{preview.associations.map((item,i)=><tr key={i} className="border-t"><td className="p-2">{item.header}</td><td className="p-2">{item.destination}</td></tr>)}</tbody></table></div></details>
   <div className="max-h-96 space-y-2 overflow-auto">{visibleRows.slice(0,200).map(row=>{
-   const get=(name:string)=>row.values[csvHeaderKey(name)]||'',task=tasks.find(t=>t.csvImport?.line===row.line),refund=task?getAdministrativeRefund(task):null;
+   const get=(name:string)=>row.values[csvHeaderKey(name)]||'',task=tasks.find(t=>t.csvImport?.line===row.line),refund=task&&!judicial?getAdministrativeRefund(task):null;
    const effectiveErrors=csvImportRowErrors(row,categoryOverride);
-   return <article key={row.line} className="rounded border p-3 text-xs"><p className="font-bold">Linha {row.line}: {row.key||'Sem chave'} · {get('NOME DO CLIENTE')||'Cliente não informado'} · Venda {get('VENDA')||'não informada'}</p><p>{get('TIPO DO DISTRATO')||'Tipo não informado'} · {get('LOTEAMENTO')} · {get('IDENTIFICADOR')}</p>
+   return <article key={row.line} className="rounded border p-3 text-xs"><p className="font-bold">Linha {row.line}: {row.key||'Sem chave'} · {get('NOME DO CLIENTE')||'Cliente não informado'} · Venda {get('VENDA')||'não informada'}</p><p>{get(judicial?'Tipo de Acordo':'TIPO DO DISTRATO')||'Tipo não informado'} · {get('LOTEAMENTO')} · {get('IDENTIFICADOR')}</p>
     <p className="font-semibold text-indigo-900">Categoria de destino: {categoryOverride||row.category||'Não identificada'}</p>
     <p className={`font-semibold ${stageForRow(row)?'text-emerald-900':'text-amber-900'}`}>
      Etapa da planilha: {csvStageLabel(row.raw,stageColumn)||'não informada'} · Etapa no FLOWTASK: {stageForRow(row)?.name||'Seleção necessária'}
     </p>
     {categoryOverride&&categoryOverride!==row.category&&<p className="text-amber-800">Categoria do arquivo: {row.category||'não identificada'}. Original preservado.</p>}
-    <p>Distrato: {get('VALOR DO DISTRATO')||'não informado'} · IPTU: {get('IPTU EM ABERTO (CLIENTE)')||'não informado'} · Custas: {get('VALOR DAS CUSTAS')||'não informado'} · Provisionado: {get('VALOR A SER PROVISIONADO')||'não informado'}</p>
+    {judicial?<p>Pago nominal: {get('Valor pago nominal')||'não informado'} · Restituído: {get('Valor Restituído')||'não informado'} · Honorários: {get('Valor Honorários Advocatícios')||'não informado'} · Desconto IPTU: {get('Valor desconto - IPTU')||'não informado'}</p>:<p>Distrato: {get('VALOR DO DISTRATO')||'não informado'} · IPTU: {get('IPTU EM ABERTO (CLIENTE)')||'não informado'} · Custas: {get('VALOR DAS CUSTAS')||'não informado'} · Provisionado: {get('VALOR A SER PROVISIONADO')||'não informado'}</p>}
     {refund&&meaning!=='sourceValues'&&<p>Provisionado recalculado: {brl(refund.finalAmount)}</p>}
     {imported.includes(row.line)&&<p className="font-bold text-emerald-800">Importado.</p>}
     {!!effectiveErrors.length&&<ul className="list-disc pl-4 text-red-800">{effectiveErrors.map((message,i)=><li key={i}>{message}</li>)}</ul>}
