@@ -128,11 +128,25 @@ export function createArchiveReportPdf(
  const height=doc.internal.pageSize.getHeight();
  const timestamp=issuedAt.toLocaleString('pt-BR',{timeZone:'America/Araguaina'});
  const title=pendingGuide?'RELATÓRIO DE PROCESSOS PENDENTES DE ENVIO AO ARQUIVO':'RELATÓRIO DE PROCESSOS ENCAMINHADOS PARA O ARQUIVO';
- const y=drawReportHeader(doc,title,[
-  'Emissão: '+timestamp+' | Abrangência: '+(scope==='selected'?'processos selecionados':'processos visíveis nos filtros'),
-  pendingGuide?'Processos: '+rows.length+' | Pendentes de envio | Entrega não confirmada':'Processos: '+rows.length+' | Arquivados: '+archived+' | Encaminhados ao Arquivo: '+inArchive,
-  'Nomes indicados para assinatura; não comprovam entrega ou recebimento.',
- ],false,false);
+ let y:number;
+ if(pendingGuide){
+  // Cabeçalho exclusivo da guia de pendentes: somente o título, sem metadados.
+  doc.setFont('helvetica','bold');
+  doc.setFontSize(11);
+  const titleLines=doc.splitTextToSize(title,width-28) as string[];
+  const headerHeight=10+titleLines.length*5;
+  doc.setFillColor(15,23,42);
+  doc.rect(0,0,width,headerHeight,'F');
+  doc.setTextColor(255,255,255);
+  doc.text(titleLines,width/2,9,{align:'center',lineHeightFactor:1.2});
+  y=headerHeight+5;
+ }else{
+  y=drawReportHeader(doc,title,[
+   'Emissão: '+timestamp+' | Abrangência: '+(scope==='selected'?'processos selecionados':'processos visíveis nos filtros'),
+   'Processos: '+rows.length+' | Arquivados: '+archived+' | Encaminhados ao Arquivo: '+inArchive,
+   'Nomes indicados para assinatura; não comprovam entrega ou recebimento.',
+  ],false,false);
+ }
  const summary=['Distrato Unilateral','Distrato Bilateral','Acordo Jurídico'].map(category=>
   category+': '+tasks.filter(task=>task.category===category).length,
  ).join('   |   ');
