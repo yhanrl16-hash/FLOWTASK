@@ -37,7 +37,7 @@ import {approvalLocalDateTimeToIso,hasApprovalForwardingDateTime,isAwaitingAppro
 import { canEditProcess, authorizeProcessAction } from './services/accessPolicy';
 import {AccessGate,useAccess} from './components/AccessGate';
 import {AccountManagementView} from './components/AccountManagementView';
-import {resolveArchiveReportSignatures} from './utils/archiveReport';
+import {readArchiveReportSignatures} from './services/archiveReportIdentity';
 import {getExportFile,subscribeExportFile} from './utils/exportDownload';
 import type {ExportFile} from './utils/exportDownload';
 import {buildGlobalStatusNotices,reconcileGlobalStatusNotices} from './utils/globalStatusNotifications';
@@ -2254,7 +2254,7 @@ export function App() {
                 enableArchiveSummary={archiveTab==='sent'}
                 enableArchiveReport={archiveTab==='sent'}
                 archiveReportSigner={{name:currentUser.name,jobTitle:currentUser.jobTitle}}
-                archiveReportSignatures={candidates=>resolveArchiveReportSignatures(candidates,assigneeRulesReady?assigneeRules:undefined,assigneeDirectory,{name:currentUser.name,jobTitle:currentUser.jobTitle})}
+                archiveReportSignatures={candidates=>readArchiveReportSignatures(candidates,currentUser.id)}
                 onForwardProcesses={archiveTab==='pending'&&canEditProcess(currentUser)?handleForwardProcesses:undefined}
                 onReverseArchiveDispatch={archiveTab==='sent'&&canEditProcess(currentUser)?handleReverseArchiveDispatch:undefined}
                 archiveOnlyRemittance={archiveTab==='pending'}
