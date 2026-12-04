@@ -3139,6 +3139,7 @@ tr.ft-revenue-responsibility-row > th[scope="row"] {
 /* Comentário jurídico: hierarquia documental, independente da paleta global. */
 .flowtask-app .ft-judicial-comment-preview,
 .ft-judicial-comment-preview {
+ line-height: 1.85 !important;
  background: #ffffff !important;
  color: #171717 !important;
  -webkit-text-fill-color: currentColor !important;
