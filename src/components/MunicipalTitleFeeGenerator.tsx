@@ -255,6 +255,7 @@ field.key==='fornecedor'
    <section className="ft-payment-parameters" aria-label="Parametrização">
     <h3 className="ft-payment-desk-heading"><SlidersHorizontal size={15}/> Dados compartilhados para comentários e renomeação de boletos</h3>
     <div className="ft-payment-pane-content space-y-2">
+     <div className="ft-payment-parameter-groups">
      {parameterGroups.map(group=><section key={group.id} className="ft-payment-parameter-module rounded-lg border p-2" data-parameter-group={group.id}>
       <h4 className="mb-2 flex items-center gap-2 text-xs font-bold"><group.icon size={15}/>{group.title}</h4>
       <div className="ft-payment-field-grid">{group.keys.map(key=>{
@@ -262,6 +263,7 @@ field.key==='fornecedor'
        return field?<div key={key} data-payment-field={key}>{renderField(field)}</div>:null;
       })}</div>
      </section>)}
+     </div>
      {needsBoletoPeriod&&<section className="ft-payment-parameter-module rounded-lg border p-2"><label className="block text-xs font-semibold">Período específico do boleto<input aria-label="Período específico do boleto" value={boletoFields.periodoReceita||''} maxLength={32} onChange={event=>updateBoleto('periodoReceita',event.target.value)} placeholder="2026 ou 2024 A 2026" className="mt-1 block w-full rounded border p-2 text-xs"/></label><p className="mt-1 text-[11px]">A referência compartilhada não identifica um intervalo de anos válido.</p></section>}
      <details className="ft-payment-parameter-module rounded-lg border p-2">
       <summary className="cursor-pointer text-xs font-bold">Complementos e observação compartilhada {sharedObservation.trim()?'· OBS preenchida':''}</summary>
@@ -281,7 +283,7 @@ field.key==='fornecedor'
    </section>
    <section className="ft-payment-results" aria-label="Resultados gerados">
     <h3 className="ft-payment-desk-heading">Resultados gerados <span className="ml-auto text-xs font-normal" aria-live="polite">{readyCount} de 6 modelos principais prontos</span></h3>
-    <div className="ft-payment-pane-content ft-payment-results-grid" data-payment-renaming-results="true" style={{'--ft-payment-result-rows':Math.ceil(resultItems.length/2)} as React.CSSProperties}>
+    <div className="ft-payment-pane-content ft-payment-results-grid" data-payment-renaming-results="true">
      {resultItems.map(item=><section key={item.id} data-preview-kind={item.id} aria-label={outputs.some(o=>o.id===item.id)?'Caixa de texto — '+item.label:item.label} className="ft-payment-comment-card ft-payment-result-card min-w-0 rounded-lg p-2">
       <div className="flex items-start gap-2"><h4 className="ft-payment-comment-heading min-w-0 flex-1 text-xs font-bold">{item.label}</h4>{item.ready?<CheckCircle2 size={16} className="shrink-0 text-emerald-300" aria-hidden="true"/>:<AlertCircle size={16} className="shrink-0 text-amber-300" aria-hidden="true"/>}</div>
       <p className={'text-[11px] font-semibold '+(item.ready?'text-emerald-300':'text-amber-300')}>{item.ready?'Pronto':'Conferir informações'}</p>
