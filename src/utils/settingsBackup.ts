@@ -49,3 +49,19 @@ export function canRestoreSettingsRow(row:SettingsBackupRow,uid:string):boolean{
  }
  return false;
 }
+
+/** A portable prompt contains the exact versioned CSV, not free-form executable instructions. */
+export const SETTINGS_PROMPT_PREFIX='FLOWTASK_RESTORE_V1\n';
+export function encodeSettingsRestorePrompt(rows:SettingsBackupRow[]):string{
+ return SETTINGS_PROMPT_PREFIX+JSON.stringify({instructions:SETTINGS_BACKUP_PROMPT,backupCsv:encodeSettingsBackup(rows)},null,2);
+}
+export function decodeSettingsImport(text:string):SettingsBackupRow[]{
+ const normalized=text.replace(/^\uFEFF/,'');
+ if(!normalized.startsWith(SETTINGS_PROMPT_PREFIX))return decodeSettingsBackup(text);
+ if(normalized.length>90000000)throw Error('Prompt excede o tamanho permitido.');
+ let envelope:unknown;
+ try{envelope=JSON.parse(normalized.slice(SETTINGS_PROMPT_PREFIX.length));}catch{throw Error('Prompt estruturado inválido. Copie o conteúdo integral gerado pelo FLOWTASK.');}
+ if(!envelope||typeof envelope!=='object'||Array.isArray(envelope)||typeof (envelope as {backupCsv?:unknown}).backupCsv!=='string')throw Error('Prompt sem planilha de configuração válida.');
+ // Instructions are informational only. All restoration uses the original CSV validator.
+ return decodeSettingsBackup((envelope as {backupCsv:string}).backupCsv);
+}
