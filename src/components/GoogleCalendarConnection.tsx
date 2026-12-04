@@ -1,3 +1,4 @@
+import {useTechnicalFailure} from './TechnicalLogsPanel';
 import {workerCall} from '../services/calendarConnection';
 import {ContextualSettingsDrawer} from './ContextualSettingsDrawer';
 import React,{useCallback,useEffect,useRef,useState} from 'react';
@@ -66,6 +67,9 @@ export function GoogleCalendarConnection({year,month,onEvents,manualEvents,proce
  const [syncMessage,setSyncMessage]=useState('');
  const [automatic,setAutomatic]=useState(()=>{try{return localStorage.getItem('flowtask_calendar_auto_sync')==='true';}catch{return false;}});
  const [lastUid,setLastUid]=useState<string|null>(null);
+ useTechnicalFailure(lastUid||'','calendar/calendar','calendar-connection',connectionError);
+ useTechnicalFailure(lastUid||'','calendar/calendar','calendar-operation',error);
+ useTechnicalFailure(lastUid||'','calendar/calendar','calendar-holidays',holidayError);
  const [processSharing,setProcessSharing]=useState<Record<string,boolean>>(()=>{try{const raw=JSON.parse(localStorage.getItem('flowtask_google_process_sharing_v1')||'{}');return raw&&typeof raw==='object'&&!Array.isArray(raw)?raw:{};}catch{return {};}});
  const processSharingKey=JSON.stringify([lastUid,calendar]);
  const processEnabled=!!lastUid&&processSharing[processSharingKey]===true;

@@ -1,4 +1,5 @@
 import {SearchableSelect} from './SearchableSelect';
+import {recordTechnicalFailure} from '../utils/technicalLogs';
 import {ProcessAssigneeSettings} from './ProcessAssigneeSettings';
 import type {AccountProfile} from '../services/accessPolicy';
 import React, {useEffect,useState} from 'react';
@@ -60,7 +61,7 @@ export const SystemPreferencesView:React.FC<{isAdmin:boolean;actor:AccountProfil
   try{
    await setDoc(ref,{options:value,updatedAt:new Date().toISOString()});
    setNotice('Preferências salvas no Firestore. Algumas opções dependem de integração com os módulos operacionais.');
-  }catch(e){setNotice('Falha ao salvar: '+String(e));}
+  }catch(e){recordTechnicalFailure(actor.id,'settings/preferences','preferences-save',e);setNotice('Falha ao salvar: '+String(e));}
   finally{setSaving(false);}
  };
  const group=groups.find(g=>g.name===selected)||groups[0];

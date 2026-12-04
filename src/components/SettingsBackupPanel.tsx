@@ -3,13 +3,14 @@ import type {AccountProfile} from '../services/accessPolicy';
 import {collectSettingsBackup,restoreSettingsBackup} from '../services/settingsBackup';
 import {canRestoreSettingsRow,decodeSettingsImport,encodeSettingsBackup,encodeSettingsRestorePrompt,SETTINGS_BACKUP_PROMPT,type SettingsBackupRow} from '../utils/settingsBackup';
 import {downloadExport} from '../utils/exportDownload';
+import {recordTechnicalFailure} from '../utils/technicalLogs';
 const exportRows=(rows:SettingsBackupRow[])=>downloadExport(new Blob([encodeSettingsBackup(rows)],{type:'text/csv;charset=utf-8'}),'FLOWTASK_Configuracoes_'+new Date().toISOString().slice(0,10)+'.csv');
 export function SettingsBackupPanel({actor}:{actor:AccountProfile}){
  const [busy,setBusy]=useState(false),[status,setStatus]=useState(''),[rows,setRows]=useState<SettingsBackupRow[]>([]),[selected,setSelected]=useState<string[]>([]);
  const [current,setCurrent]=useState<SettingsBackupRow[]>([]);
  const [promptText,setPromptText]=useState('');
  const eligible=rows.filter(r=>canRestoreSettingsRow(r,actor.id));
- const run=async(fn:()=>Promise<void>)=>{setBusy(true);setStatus('');try{await fn();}catch(e){setStatus(e instanceof Error?e.message:String(e));}finally{setBusy(false);}};
+ const run=async(fn:()=>Promise<void>)=>{setBusy(true);setStatus('');try{await fn();}catch(e){recordTechnicalFailure(actor.id,'settings/imports','settings-backup',e);setStatus(e instanceof Error?e.message:String(e));}finally{setBusy(false);}};
  const loadImport=async(text:string)=>{const data=decodeSettingsImport(text);const snapshot=await collectSettingsBackup(actor);setRows(data);setSelected([]);setCurrent(snapshot);setStatus('Prévia carregada. Selecione os parâmetros que deseja restaurar.');};
  if(!actor.active||actor.role!=='Administrador')return null;
  return <section className="rounded-xl border bg-white p-5 space-y-3">
