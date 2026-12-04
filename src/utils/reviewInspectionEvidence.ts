@@ -1,3 +1,4 @@
+import {judicialDocumentApplies,judicialVisibleDocuments,mergeJudicialDocuments} from './judicialReviewChecklist';
 import {distratoCostsSync} from './canonicalDistratoAllocation';
 import {bilateralVisibleDocuments} from './bilateralReviewChecklist';
 import type {AdminConferenceDocumentItem,DocumentItem,ProcessTask} from '../types';
@@ -48,6 +49,7 @@ export function visibleConferenceDocuments(
  documents:readonly AdminConferenceDocumentItem[],
  category:ProcessTask['category'],
 ):AdminConferenceDocumentItem[]{
+ if(category==='Acordo Jurídico')return judicialVisibleDocuments(documents);
  const visible=bilateralVisibleDocuments(documents,category).filter(doc=>doc.id!==RETIRED_DISTRATO_CHECKLIST_ID&&
   (category!=='Distrato Bilateral'||doc.id!==INSPECTION_PHOTO_DOCUMENT_ID))
   .map(doc=>doc.id===INSPECTION_PHOTO_DOCUMENT_ID?{...doc,name:INSPECTION_PHOTO_REVIEW_DOCUMENT.name}:doc);
@@ -79,6 +81,7 @@ export function adminCostFormApplies(task:ReviewDocumentSource):boolean{
  return costs.amount>0||(costs.calculated??0)>0;
 }
 export function mergeAdminReviewDocuments(documents:AdminConferenceDocumentItem[],task:ReviewDocumentSource):AdminConferenceDocumentItem[]{
+ if(task.category==='Acordo Jurídico')return mergeJudicialDocuments(documents);
  if(task.category!=='Distrato Unilateral')return documents;
  const expected=adminCostFormApplies(task)?[ADMIN_COST_FORM_DOCUMENT,...newUnilateralDocuments]:newUnilateralDocuments;
  const existing=new Set(documents.map(doc=>doc.id));
@@ -89,6 +92,7 @@ export const IMPROVEMENT_AUTHORIZATION_DOCUMENT_ID='doc-6';
 export const IMPROVEMENT_APPRAISAL_DOCUMENT_ID='doc-5';
 
 export function reviewDocumentApplies(task:ReviewDocumentSource,documentId:string):boolean{
+ if(task.category==='Acordo Jurídico')return judicialDocumentApplies(documentId);
  if(documentId===ADMIN_AR_DOCUMENT_ID&&task.category==='Distrato Unilateral')return false;
  if(documentId===ADMIN_COST_FORM_DOCUMENT_ID)return adminCostFormApplies(task);
  const data=task.adminCancellationData;
