@@ -24,8 +24,9 @@ export function buildFinalHandoffComment(task:Partial<ProcessTask>):string{
  const isAgreement=task.category==='Acordo Jurídico';
  let financial:ReturnType<typeof getAdministrativeRefund>|undefined;
  try{if(task.category&&(a||d||g))financial=getAdministrativeRefund(task)}catch{/* Origem não confirmada. */}
- const refundKnown=isAgreement?known(g?.netAmountToReceive):Boolean(financial&&(known(a?.refundBaseAmount)||known(a?.provisionedRefundAmount)||known(a?.provisionedAmount)||known(d?.totalToReceive)||known(financial.importedFinancials?.provisioned)));
- const refund=refundKnown?cents(isAgreement?g?.netAmountToReceive:financial?.finalAmount):0;
+ const distratoWithoutRefund=!isAgreement&&typeof d?.totalToReceive==='number'&&Number.isFinite(d.totalToReceive)&&d.totalToReceive<=0;
+ const refundKnown=distratoWithoutRefund|| (isAgreement?known(g?.netAmountToReceive):Boolean(financial&&(known(a?.refundBaseAmount)||known(a?.provisionedRefundAmount)||known(a?.provisionedAmount)||known(d?.totalToReceive)||known(financial.importedFinancials?.provisioned))));
+ const refund=distratoWithoutRefund?0:refundKnown?cents(isAgreement?g?.netAmountToReceive:financial?.finalAmount):0;
  const entries=(task.paymentEntries||[]).filter(p=>p.status!=='cancelado'&&p.amountCents>0);
  const iptu=Math.max(cents(d?.outstandingIptuAmount),cents(a?.iptuPendingAmount),cents(a?.iptuPaymentAmount),cents(g?.iptuWithheldAmount),cents(g?.iptuPaymentAmount),cents(financial?.allocationRows[0]?.amount));
  const costs=Math.max(cents(d?.outstandingSaleCostsAmount),cents(financial?.allocationRows[1]?.amount),cents(financial?.importedFinancials?.costs));
@@ -35,6 +36,8 @@ export function buildFinalHandoffComment(task:Partial<ProcessTask>):string{
  const labels=unique([...(iptu>0||a?.hasIptuPayment||g?.hasIptuPayment||clean(a?.iptuYearsDescription)?['IPTU']:[]),...(waste>0||clean(a?.wasteFeeYearsDescription)?['LIXO']:[]),...(fees>0?['HONORÁRIOS']:[]),...fiscalItems.flatMap(i=>fiscalNames(clean(i.description))),...entries.flatMap(p=>fiscalNames(p.purpose))]);
  const identifiedFiscalItems=fiscalItems.filter(i=>fiscalNames(clean(i.description)).length>0);
  const otherItems=fiscalItems.filter(i=>!fiscalNames(clean(i.description)).length);
+ const explicitNoIptu=!isAgreement&&a?.hasIptuPayment===false;
+ const noPendingTaxes=explicitNoIptu&&iptu===0&&waste===0&&!identifiedFiscalItems.some(i=>fiscalNames(clean(i.description)).some(n=>n!=='HONORÁRIOS'))&&!entries.some(p=>p.sourceId==='iptu'||fiscalNames(p.purpose).some(n=>n!=='HONORÁRIOS'));
  const taxKnown=isAgreement?Boolean(g&&known(g.iptuWithheldAmount)&&g.hasIptuPayment===false):Boolean(known(d?.outstandingIptuAmount)||known(a?.iptuPendingAmount)||a?.hasIptuPayment===false);
  const costsKnown=Boolean(known(d?.outstandingSaleCostsAmount)||known(financial?.importedFinancials?.costs)||a?.costRevenueItems!==undefined||(a?.hasIptuPayment===false&&known(a?.iptuPendingAmount))||isAgreement&&g);
  let sources:ReturnType<typeof processPaymentSources>=[];
@@ -53,10 +56,12 @@ export function buildFinalHandoffComment(task:Partial<ProcessTask>):string{
   const p=allocations[key];add(label(key==='provisioned'?'RESTITUIÇÃO AO TITULAR':key,key==='provisioned'?'refund:1':key),p?.paymentDate||'',p?.paymentProcessNumber||'');
  }
  const needsPayment=refund>0||iptu>0||costs>0||waste>0||fees>0||fiscalItems.length>0||entries.length>0||sources.length>0;
- const lines=[refundKnown?(refund>0?'VALOR A RECEBER: '+formatBRL(refund/100):'TITULAR SEM VALORES A RECEBER'):'VALOR A RECEBER: NÃO CONFIRMADO'];
- if(labels.length)lines.push('TRIBUTOS E DEMAIS ENCARGOS: '+labels.join(', '));
- else if(taxKnown&&costsKnown&&!needsPayment)lines.push('NÃO HÁ TRIBUTOS PENDENTES');
- else if(!taxKnown||!costsKnown)lines.push('SITUAÇÃO DOS TRIBUTOS: NÃO CONFIRMADA');
+ const lines=[refundKnown?(refund>0?'VALOR A RECEBER: '+formatBRL(refund/100):'TITULAR NÃO POSSUI VALORES A RECEBER'):'VALOR A RECEBER: NÃO CONFIRMADO'];
+ if(noPendingTaxes)lines.push('NÃO HÁ TRIBUTOS PENDENTES');
+ if(noPendingTaxes&&labels.includes('HONORÁRIOS'))lines.push('DEMAIS ENCARGOS: HONORÁRIOS');
+ else if(!noPendingTaxes&&labels.length)lines.push('TRIBUTOS E DEMAIS ENCARGOS: '+labels.join(', '));
+ else if(!noPendingTaxes&&taxKnown&&costsKnown&&!needsPayment)lines.push('NÃO HÁ TRIBUTOS PENDENTES');
+ else if(!noPendingTaxes&&(!taxKnown||!costsKnown))lines.push('SITUAÇÃO DOS TRIBUTOS: NÃO CONFIRMADA');
  if(costs>0&&!identifiedFiscalItems.length)lines.push('CUSTAS: '+formatBRL(costs/100));
  const work=clean(task.enterprise)||clean(Object.entries(task.customFields||{}).find(([k])=>norm(k.trim())==='OBRA')?.[1]);
  // Agrupar somente data e processo iguais, mantendo finalidades distintas.
@@ -69,6 +74,6 @@ export function buildFinalHandoffComment(task:Partial<ProcessTask>):string{
  if(needsPayment&&!schedule.length){lines.push('PREVISÃO DE PAGAMENTO: NÃO INFORMADA',"PROC'S DE PGTO NÃO INFORMADOS"+(work?' - '+work:''));}
  const identity=clean(task.taskName)?taskNameWithSale(task as ProcessTask):standardTaskName(task as ProcessTask);
  lines.push(identity||clean(task.processNumber)||clean(task.id)||'IDENTIFICAÇÃO DA TAREFA NÃO INFORMADA');
- lines.push('',needsPayment?'PROCESSO ENCAMINHADO PARA PAGAMENTO':refundKnown&&taxKnown&&costsKnown?'PROCESSO ENCAMINHADO PARA ARQUIVO':'ENCAMINHAMENTO AO ARQUIVO — DADOS FINANCEIROS A CONFERIR');
+ lines.push('',needsPayment?'PROCESSO ENCAMINHADO PARA PAGAMENTO':refundKnown&&taxKnown&&(costsKnown||noPendingTaxes)?'PROCESSO ENCAMINHADO PARA ARQUIVO':'ENCAMINHAMENTO AO ARQUIVO — DADOS FINANCEIROS A CONFERIR');
  return lines.join('\n').toLocaleUpperCase('pt-BR');
 }
