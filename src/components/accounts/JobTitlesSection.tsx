@@ -6,6 +6,7 @@ import {watchWorkflowParticipants,updateWorkflowParticipantJobTitle,readWorkflow
 import type {WorkflowParticipant} from '../../utils/workflowParticipants';
 import {participantAssigneeId} from '../../utils/processAssigneeRouting';
 import {SearchableSelect} from '../SearchableSelect';
+import {recordTechnicalFailure} from '../../utils/technicalLogs';
 export type JobTitle={id:string;name:string;active:boolean};
 export const jobTitleKey=(name:string)=>encodeURIComponent(name.trim().replace(/\s+/g,' ').normalize('NFC').toLocaleLowerCase('pt-BR'));
 /** A mesma lista de cargos é utilizada na gestão de usuários e participantes. */
@@ -40,7 +41,7 @@ export function JobTitlesSection({users,data,actor}:{users:AccountProfile[];data
   const person=participants.find(p=>participantAssigneeId(p.id)===id)||users.find(u=>u.id===id);
   setJobId(person?.jobTitle?jobTitleKey(person.jobTitle):'');
  };
- async function run(fn:()=>Promise<void>,success:string){setBusy(true);setFailure('');setFeedback('');try{await fn();setFeedback(success)}catch(e){setFailure(e instanceof Error?e.message:'Não foi possível salvar.')}finally{setBusy(false)}}
+ async function run(fn:()=>Promise<void>,success:string){setBusy(true);setFailure('');setFeedback('');try{await fn();setFeedback(success)}catch(e){recordTechnicalFailure(actor.id,'settings/accounts/jobs','job-title-save',e);setFailure(e instanceof Error?e.message:'Não foi possível salvar.')}finally{setBusy(false)}}
  const disabled=busy||!data.ready;
  return <section className="space-y-4 rounded-xl border bg-white p-4">
  <h2 className="font-bold text-blue-950">Cargos</h2><p className="text-xs text-slate-600">Catálogo de cargos e vínculos atuais. O cargo salvo no cadastro do usuário ou participante é utilizado na identificação e nas assinaturas; não concede permissões.</p>
