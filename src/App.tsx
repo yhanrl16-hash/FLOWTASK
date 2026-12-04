@@ -14,7 +14,7 @@ import {PaymentEntriesSummary} from './components/ProcessPaymentEntries';
 import {synchronizeMaintenanceToAdmin} from './utils/maintenanceAdminSynchronization';
 import {adminChangesConfirmed} from './utils/adminSaveConfirmation';
 import {appendStageTransitionComment,stageTransitionSuggestion} from './utils/stageTransitionComment';
-import {watchWorkflowParticipants} from './services/workflowParticipants';
+import {watchWorkflowParticipants,readWorkflowParticipantsFromServer} from './services/workflowParticipants';
 import type {WorkflowParticipant} from './utils/workflowParticipants';
 import {SearchableSelect} from './components/SearchableSelect';
 import {correctCompanyWorkRecords} from './services/companyWorkCorrection';
@@ -209,7 +209,18 @@ export function App() {
     },error=>{setSharedStagesReady(false);setSharedStagesError('Falha ao carregar as etapas compartilhadas: '+error.message);});
   },[]);
   const [transferParticipants,setTransferParticipants]=useState<WorkflowParticipant[]>([]);
-  useEffect(()=>watchWorkflowParticipants(setTransferParticipants,e=>console.warn('Participantes indisponíveis para transferência:',e.message)),[]);
+  const [participantDirectoryError,setParticipantDirectoryError]=useState('');
+  const [participantDirectoryReady,setParticipantDirectoryReady]=useState(false);
+  const [participantDirectoryRefreshing,setParticipantDirectoryRefreshing]=useState(false);
+  const participantRevision=useRef(0),participantRefreshRequest=useRef(0);
+  useEffect(()=>watchWorkflowParticipants(items=>{participantRevision.current++;setTransferParticipants(items);setParticipantDirectoryReady(true);setParticipantDirectoryError('');},e=>{participantRevision.current++;setParticipantDirectoryReady(false);setParticipantDirectoryError(e.message);},true),[]);
+  const refreshParticipantDirectory=async()=>{
+    const request=++participantRefreshRequest.current,revision=participantRevision.current;
+    setParticipantDirectoryRefreshing(true);
+    try{const items=await readWorkflowParticipantsFromServer();if(request===participantRefreshRequest.current&&revision===participantRevision.current){setTransferParticipants(items);setParticipantDirectoryReady(true);setParticipantDirectoryError('');}}
+    catch(e){if(request===participantRefreshRequest.current&&revision===participantRevision.current){setParticipantDirectoryReady(false);setParticipantDirectoryError(e instanceof Error?e.message:String(e));}}
+    finally{if(request===participantRefreshRequest.current)setParticipantDirectoryRefreshing(false);}
+  };
   const users=access.users;
   const assigneeDirectory=buildAssigneeDirectory(users,transferParticipants);
   const [assigneeRules,setAssigneeRules]=useState<ProcessAssigneeRules>({});
@@ -334,6 +345,7 @@ export function App() {
   const approvalTab=APPROVAL_NAVIGATION_TABS.some(tab=>tab.id===approvalNavigationTab)?approvalNavigationTab:'pending';
   const [archiveNavigationTab,setArchiveNavigationTab]=useSessionDraftState<ArchiveNavigationTab>(currentUser.id,'app-navigation','archiveNavigationTab','pending');
   const archiveTab=archiveNavigationTab==='pending'?'pending':'sent';
+  useEffect(()=>{if(currentView==='archive')void refreshParticipantDirectory();},[currentView,archiveTab]);
   // Somente estado de navegação; Dashboard e Relatórios continuam usando tasks/stages canônicos.
   const [dashboardTab,setDashboardTab]=useSessionDraftState<'overview'|'reports'|'intelligence'|'automation'>(currentUser.id,'app-navigation','dashboardTab','overview');
   const [processTab,setProcessTab]=useSessionDraftState<'list'|'queue'>(currentUser.id,'app-navigation','processTab','list');
@@ -1953,7 +1965,7 @@ export function App() {
               </>}
               {effectiveSettingsTab === 'advanced' && <AdvancedSettingsView tasks={tasks}
                 isAdmin={currentUser.role === 'Administrador'} accessToken={accessToken}/>}
-              {effectiveSettingsTab === 'accounts' && currentUser.role === 'Administrador' && <AccountManagementView stages={stages} />}
+              {effectiveSettingsTab === 'accounts' && currentUser.role === 'Administrador' && <AccountManagementView stages={stages} sharedParticipants={transferParticipants} sharedParticipantError={participantDirectoryError} />}
               {effectiveSettingsTab === 'rules' && <RulesAndCalcConfigView />}
               {effectiveSettingsTab === 'stages' && currentUser.role === 'Administrador' && (
                 <div className="rounded-xl border bg-white p-5 space-y-3">
@@ -2257,6 +2269,10 @@ export function App() {
                 enableArchiveReport={archiveTab==='sent'}
                 archiveReportSigner={{name:currentUser.name,jobTitle:currentUser.jobTitle}}
                 archiveReportDirectory={assigneeDirectory}
+                archiveDirectoryReady={participantDirectoryReady}
+                archiveDirectoryRefreshing={participantDirectoryRefreshing}
+                archiveDirectoryError={participantDirectoryError}
+                onRefreshArchiveDirectory={refreshParticipantDirectory}
                 archiveReportSignatures={(candidates,selection)=>readArchiveReportSignatures(candidates,currentUser.id,selection)}
                 onForwardProcesses={archiveTab==='pending'&&canEditProcess(currentUser)?handleForwardProcesses:undefined}
                 onReverseArchiveDispatch={archiveTab==='sent'&&canEditProcess(currentUser)?handleReverseArchiveDispatch:undefined}
