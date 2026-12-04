@@ -6,7 +6,9 @@ import {canEditProcess} from '../src/services/accessPolicy';
 import type {AccountProfile} from '../src/services/accessPolicy';
 import type {ProcessTask} from '../src/types';
 let records=new Map<string,any>(),fail=false,committed:string[]=[],hook:(()=>void)|undefined;
-const firestore={collection:(_db:unknown,path:string)=>({path}),doc:(base:any,path:string,id?:string)=>({path:id?path+'/'+id:base.path+'/'+path}),getDocFromServer:async(ref:{path:string})=>({exists:()=>records.has(ref.path),data:()=>records.get(ref.path)}),runTransaction:async(_db:unknown,callback:Function)=>{
+let directoryListener:((snapshot:any)=>void)|undefined;
+const directorySnapshot=(fromCache=false,hasPendingWrites=false)=>({metadata:{fromCache,hasPendingWrites},docs:[...records].filter(([path])=>path.startsWith('flowtaskParticipants/')).map(([path,data])=>({id:path.split('/').pop()!,data:()=>data}))});
+const firestore={collection:(_db:unknown,path:string)=>({path}),doc:(base:any,path:string,id?:string)=>({path:id?path+'/'+id:base.path+'/'+path}),getDocsFromServer:async()=>directorySnapshot(),onSnapshot:(_ref:unknown,_options:unknown,next:(snapshot:any)=>void)=>{directoryListener=next;return ()=>{directoryListener=undefined;};},getDocFromServer:async(ref:{path:string})=>({exists:()=>records.has(ref.path),data:()=>records.get(ref.path)}),runTransaction:async(_db:unknown,callback:Function)=>{
  if(hook){hook();hook=undefined;}
  const writes:{path:string;value:any;update:boolean}[]=[];
  const result=await callback({get:async(ref:{path:string})=>{assert.equal(writes.length,0,'Leituras antes das escritas');return {exists:()=>records.has(ref.path),data:()=>records.get(ref.path)};},set:(ref:{path:string},value:any)=>writes.push({path:ref.path,value,update:false}),update:(ref:{path:string},value:any)=>writes.push({path:ref.path,value,update:true})});
@@ -57,3 +59,20 @@ await mod.exports.saveWorkflowParticipant({...input,department:'Arquivo',linkedU
 assert.equal((await mod.exports.readWorkflowParticipantFromServer('reference-janayna'))?.jobTitle,'Arquivista','Editar outros campos não apaga cargo já salvo');
 await mod.exports.updateWorkflowParticipantJobTitle('reference-janayna','',admin);
 assert.equal(records.get('flowtaskParticipants/reference-janayna').jobTitle,'');
+
+const canonicalPath='flowtaskParticipants/canonical-archive';
+records.set(canonicalPath,{...input,id:'legacy-wrong-id',name:'Recebedor de teste',jobTitle:'Arquivista',linkedUserId:''});
+let confirmedDirectory:helpers.WorkflowParticipant[]=[];
+const unsubscribe=mod.exports.watchWorkflowParticipants(items=>{confirmedDirectory=items;},()=>{},true);
+directoryListener?.(directorySnapshot(true,false));
+assert.equal(confirmedDirectory.length,0,'Cache não pode ser tratado como cadastro confirmado');
+directoryListener?.(directorySnapshot(false,true));
+assert.equal(confirmedDirectory.length,0,'Gravação pendente não é tratada como confirmada');
+directoryListener?.(directorySnapshot());
+assert.equal(confirmedDirectory.find(person=>person.id==='canonical-archive')?.jobTitle,'Arquivista');
+assert.equal((await mod.exports.readWorkflowParticipantsFromServer()).find(person=>person.id==='canonical-archive')?.jobTitle,'Arquivista');
+records.set(canonicalPath,{...records.get(canonicalPath),jobTitle:'Arquivista atualizado'});
+directoryListener?.(directorySnapshot());
+assert.equal(confirmedDirectory.find(person=>person.id==='canonical-archive')?.jobTitle,'Arquivista atualizado');
+assert.equal((await mod.exports.readWorkflowParticipantFromServer('canonical-archive'))?.jobTitle,'Arquivista atualizado');
+unsubscribe();
