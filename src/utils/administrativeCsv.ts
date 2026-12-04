@@ -78,7 +78,135 @@ export const CSV_ASSOCIATIONS=[
  ['DATA E HORA DA ASSISTENTE','Data/hora externa da assistente'],['N° ASSISTENTE','Número da assistente original'],
  ['STATUS DO PROCESSO','Status original; etapa escolhida na prévia'],['Coluna1','Coluna original preservada'],
 ] as const;
-const fields=new Map(CSV_ASSOCIATIONS.map(([label,destination])=>[csvHeaderKey(label),destination]));
+/** Cabeçalhos exclusivos dos novos Acordos Jurídicos, na ordem da planilha. */
+export const JUDICIAL_CSV_ASSOCIATIONS=[
+ [
+  "Cód. obra",
+  "Obra / empreendimento"
+ ],
+ [
+  "Loteamento",
+  "Loteamento"
+ ],
+ [
+  "Venda",
+  "Venda / contrato"
+ ],
+ [
+  "Identificador",
+  "Quadra e lote"
+ ],
+ [
+  "Cód. cliente",
+  "Código do cliente"
+ ],
+ [
+  "Nome do Cliente",
+  "Nome do cliente"
+ ],
+ [
+  "CPF/CNPJ do cliente",
+  "CPF/CNPJ"
+ ],
+ [
+  "Valor pago nominal",
+  "Valor nominal pago — original"
+ ],
+ [
+  "Valor Restituído",
+  "Valor restituído — original"
+ ],
+ [
+  "Valor Honorários Advocatícios",
+  "Honorários advocatícios — original"
+ ],
+ [
+  "Valor desconto - IPTU",
+  "Desconto IPTU — original"
+ ],
+ [
+  "Referência IPTU",
+  "Referência IPTU — original"
+ ],
+ [
+  "Percentual a ser restituído",
+  "Percentual de restituição — original"
+ ],
+ [
+  "Valor da 1º Parcela",
+  "Valor da primeira parcela — original"
+ ],
+ [
+  "Nº de parcelas",
+  "Quantidade de parcelas — original"
+ ],
+ [
+  "Data de vencimento da 1º Parcela",
+  "Vencimento da primeira parcela — original"
+ ],
+ [
+  "Tipo de Acordo",
+  "Tipo de acordo — original"
+ ],
+ [
+  "Status da vistoria",
+  "Status da vistoria — original"
+ ],
+ [
+  "Motivo do Distrato",
+  "Motivo do distrato — original"
+ ],
+ [
+  "Usr. Cadastro",
+  "Usuário de cadastro original"
+ ],
+ [
+  "Data e hora em que foi feito o acordo",
+  "Data/hora do acordo — original"
+ ],
+ [
+  "Data e hora da liberação do distrato (Para conferencia).",
+  "Data/hora de liberação para conferência — original"
+ ],
+ [
+  "Status do processo de distrato",
+  "Status do distrato — original"
+ ],
+ [
+  "Data e hora da liberação do distrato (Para apovação).",
+  "Data/hora de liberação para aprovação — original"
+ ],
+ [
+  "Data e hora da aprovação",
+  "Data/hora da aprovação — original; não aprova automaticamente"
+ ],
+ [
+  "Insumo Distrato",
+  "Insumo distrato — original"
+ ],
+ [
+  "Insumo IPTU",
+  "Insumo IPTU — original"
+ ],
+ [
+  "Data e hora da Assistente",
+  "Data/hora da assistente — original"
+ ],
+ [
+  "N° Assistente",
+  "Número da assistente — original"
+ ],
+ [
+  "Status do processo",
+  "Status do processo / etapa"
+ ]
+] as const;
+export const JUDICIAL_TASK_PASTE_HEADERS=JUDICIAL_CSV_ASSOCIATIONS.map(([label])=>label).join('\t');
+export function isJudicialAgreementCsv(headers:readonly string[]):boolean{
+ const keys=new Set(headers.map(csvHeaderKey));
+ return ['Cód. obra','Venda','Nome do Cliente','Tipo de Acordo','Valor pago nominal','Valor Restituído','Valor Honorários Advocatícios','Valor desconto - IPTU'].every(label=>keys.has(csvHeaderKey(label)));
+}
+export const csvAssociationsForHeaders=(headers:readonly string[]):readonly (readonly [string,string])[]=>isJudicialAgreementCsv(headers)?JUDICIAL_CSV_ASSOCIATIONS:CSV_ASSOCIATIONS;
 const headerAliases:Readonly<Record<string,readonly string[]>>={CODOBRA:['OBRA'],TAXACARTORIO:['TAXADECARTORIO']};
 const headerIndexFor=(headers:string[],label:string)=>{
  const key=csvHeaderKey(label),exact=headers.findIndex(h=>csvHeaderKey(h)===key);
@@ -90,7 +218,7 @@ export type CsvImportCategory='Distrato Unilateral'|'Distrato Bilateral';
 export const CSV_CATEGORY_ERROR='Tipo do distrato não informado ou não reconhecido.';
 export function defaultCsvColumnMapping(headers:string[]):CsvColumnMapping{
  const mapping:CsvColumnMapping={};
- for(const [label] of CSV_ASSOCIATIONS){
+ for(const [label] of csvAssociationsForHeaders(headers)){
   const index=headerIndexFor(headers,label);
   if(index>=0)mapping[csvHeaderKey(label)]=index;
  }
@@ -107,7 +235,7 @@ export function suggestCsvHeaderLine(rows:string[][]):number{
  if(!options.length)throw Error('Não foi possível identificar uma linha de títulos com duas ou mais colunas.');
  const ranking=options.map(line=>{
   const names=rows[line-1].map(csvHeaderKey).filter(Boolean);
-  const exact=CSV_ASSOCIATIONS.filter(([label])=>headerIndexFor(rows[line-1],label)>=0).length;
+  const exact=csvAssociationsForHeaders(rows[line-1]).filter(([label])=>headerIndexFor(rows[line-1],label)>=0).length;
   return {line,score:exact*1000+Math.min(names.length,60)*2+new Set(names).size};
  });
  ranking.sort((a,b)=>b.score-a.score||a.line-b.line);
@@ -136,13 +264,15 @@ function csvDate(raw:string):string|undefined {
 }
 export type AdministrativeCsvRow={line:number;values:Record<string,string>;raw:string[];warnings:string[];errors:string[];key:string;category:ProcessTask['category']|null;};
 export type AdministrativeCsvPreview={headers:string[];associations:{header:string;destination:string}[];rows:AdministrativeCsvRow[];headerLine:number;preamble:string[][];skippedLines:number[];columnMapping?:Record<string,string>};
-export function administrativeHeaderIndex(rows:string[][]):number{return rows.findIndex(row=>isAdministrativeCsv(row));}
+export function administrativeHeaderIndex(rows:string[][]):number{return rows.findIndex(row=>isAdministrativeCsv(row)||isJudicialAgreementCsv(row));}
 export const csvNumericValue=(raw:string,label='Valor'):number|undefined=>{try{return csvMoney(raw,label);}catch{return undefined;}};
 const moneyFields=['VALOR DO DISTRATO','IPTU EM ABERTO (CLIENTE)','VALOR NOTIF. CARTÓRIO','PUBLICAÇÃO EDITAL','TAXA CARTÓRIO','CARTA COBRANÇA','CUSTAS DE IPTU','VALOR DA VISTORIA','VALOR DAS CUSTAS','VALOR A SER PROVISIONADO'];
 export function inspectAdministrativeCsv(text:string,separator:'auto'|','|';'='auto',options:{headerLine?:number;mapping?:CsvColumnMapping}={}):AdministrativeCsvPreview {
  const all=readAdministrativeCsv(text,separator),headerIndex=options.headerLine===undefined?administrativeHeaderIndex(all):options.headerLine-1;
  if(headerIndex<0||headerIndex>=all.length)throw Error('Linha de cabeçalhos inválida.');
  const headers=all[headerIndex],data=all.slice(headerIndex+1),keys=headers.map(csvHeaderKey);
+ const judicial=isJudicialAgreementCsv(headers),activeAssociations=csvAssociationsForHeaders(headers);
+ const fields=new Map(activeAssociations.map(([label,destination])=>[csvHeaderKey(label),destination]));
  if(!options.mapping&&keys.some((key,i)=>!key||keys.indexOf(key)!==i))throw Error('Há cabeçalhos vazios ou duplicados no CSV.');
  if(!data.length||data.length>10000)throw Error('Importe de 1 a 10.000 linhas por arquivo.');
  const rows:AdministrativeCsvRow[]=[],skippedLines:number[]=[];
@@ -150,10 +280,10 @@ export function inspectAdministrativeCsv(text:string,separator:'auto'|','|';'='a
   const raw=data[index],line=headerIndex+index+2;
   const values:Record<string,string>=Object.fromEntries(keys.map((key,i)=>[key,repairCsvText(raw[i]||'')]));
   if(!options.mapping){
-   for(const [label] of CSV_ASSOCIATIONS){const index=headerIndexFor(headers,label);if(index>=0)values[csvHeaderKey(label)]=repairCsvText(raw[index]||'');}
+   for(const [label] of activeAssociations){const index=headerIndexFor(headers,label);if(index>=0)values[csvHeaderKey(label)]=repairCsvText(raw[index]||'');}
   }
   if(options.mapping){
-   for(const [label] of CSV_ASSOCIATIONS){
+   for(const [label] of activeAssociations){
     const index=options.mapping[csvHeaderKey(label)];
     values[csvHeaderKey(label)]=Number.isInteger(index)&&index>=0&&index<headers.length?repairCsvText(raw[index]||''):'';
    }
@@ -169,13 +299,13 @@ export function inspectAdministrativeCsv(text:string,separator:'auto'|','|';'='a
   if(!csvHeaderKey(key)||key.length>200)errors.push('Falta uma chave ou combinação de obra e venda válida.');
   if(!present('NOME DO CLIENTE'))errors.push('Cliente não identificado: linha parcial mantida para revisão.');
   const type=csvHeaderKey(get('TIPO DO DISTRATO'));
-  const category:ProcessTask['category']|null=type.includes('UNILATERAL')?'Distrato Unilateral':type.includes('BILATERAL')?'Distrato Bilateral':null;
+  const category:ProcessTask['category']|null=judicial?'Acordo Jurídico':type.includes('UNILATERAL')?'Distrato Unilateral':type.includes('BILATERAL')?'Distrato Bilateral':null;
   if(!category)errors.push(CSV_CATEGORY_ERROR);
-  for(const name of moneyFields){
+  for(const name of judicial?['Valor pago nominal','Valor Restituído','Valor Honorários Advocatícios','Valor desconto - IPTU','Valor da 1º Parcela']:moneyFields){
    if(!present(name))continue;
    try{csvMoney(get(name),name);}catch{warnings.push(`${name}: “${get(name)}” preservado como texto, sem converter em valor.`);}
   }
-  for(const name of ['INADIMPLÊNCIA DESDE',...CSV_ASSOCIATIONS.map(([h])=>h).filter(h=>h.startsWith('DATA E HORA'))])if(present(name)&&!csvDate(get(name)))warnings.push(`${name}: data inválida/incompleta; mantida somente no original.`);
+  for(const name of ['INADIMPLÊNCIA DESDE',...activeAssociations.map(([h])=>h).filter(h=>/^DATA E HORA/i.test(h))])if(present(name)&&!csvDate(get(name)))warnings.push(`${name}: data inválida/incompleta; mantida somente no original.`);
   if(!parseCsvProperty(get('IDENTIFICADOR')))warnings.push('Identificador sem quadra/lote reconhecíveis; conferir o original.');
   if(/\d{4}.*\d{4}/.test(get('ANO REF. IPTU')))warnings.push('IPTU agregado de vários anos: não será dividido nem proporcionalizado.');
   if(!csvCompanyWork(get('CÓD. OBRA')))warnings.push('Empresa não identificada pelo catálogo; dado não preenchido.');
@@ -202,7 +332,10 @@ export function parseCsvProperty(value:string){return value.match(/(?:QUADRA|QD\
 const csvCompanyWork=(code:string)=>findCompanyWork(code,'workCode')||(csvHeaderKey(code)==='G6'?findCompanyWork('SPE G6','workCode'):undefined);
 export type CsvAmountMeaning='beforeCharges'|'finalRefund'|'sourceValues';
 export function associatedCsvTask(row:AdministrativeCsvRow,headers:string[],stage:Stage,actor:Pick<User,'id'|'name'>,meaning:CsvAmountMeaning,now=new Date().toISOString(),categoryOverride:CsvImportCategory|null=null):ProcessTask {
- const category=categoryOverride||row.category;
+ const judicial=isJudicialAgreementCsv(headers);
+ if(judicial&&categoryOverride)throw Error('O modelo jurídico é exclusivo de Acordo Jurídico.');
+ const category=judicial?'Acordo Jurídico':categoryOverride||row.category;
+ if(judicial&&meaning!=='sourceValues')throw Error('Preserve os valores originais do acordo jurídico, sem recalcular.');
  if(csvImportRowErrors(row,categoryOverride).length||!category)throw Error('Linha pendente de revisão: '+row.line);
  const get=(name:string)=>row.values[csvHeaderKey(name)]||'',money=(name:string)=>csvNumericValue(get(name),name);
  const work=csvCompanyWork(get('CÓD. OBRA'));
@@ -233,16 +366,16 @@ export function associatedCsvTask(row:AdministrativeCsvRow,headers:string[],stag
  const customFields=Object.fromEntries(headers.map((header,i)=>[repairCsvText(header),repairCsvText(row.raw[i]||'')]).filter(([,value])=>value&&!/^(?:R\$\s*)?[-–—]+$/.test(value)));
  const deadline=new Date(new Date(now).getTime()+SLA_MS).toISOString();
  const loteamento=get('LOTEAMENTO')||get('Coluna1');
- return {id,processNumber:row.key,taskName:standardTaskName({clientId:get('CÓD. CLIENTE'),clientName:get('NOME DO CLIENTE'),quadra:property?.[1]||'',lote:property?.[2]||'',loteamento:loteamento||work?.loteamento,customFields:{Venda:get('VENDA')}}),processType:categoryOverride||get('TIPO DO DISTRATO'),category,
+ return {id,processNumber:row.key,taskName:standardTaskName({clientId:get('CÓD. CLIENTE'),clientName:get('NOME DO CLIENTE'),quadra:property?.[1]||'',lote:property?.[2]||'',loteamento:loteamento||work?.loteamento,customFields:{Venda:get('VENDA')}}),processType:judicial?'Acordo Jurídico':categoryOverride||get('TIPO DO DISTRATO'),category,
   clientId:get('CÓD. CLIENTE'),clientName:get('NOME DO CLIENTE'),clientDoc:get('CPF/CNPJ DO CLIENTE').replace(/\D/g,''),enterprise:get('CÓD. OBRA'),companySpe:work?.company||'',
   loteamento,quadra:property?.[1]||'',lote:property?.[2]||'',
   customFields:{...(work?companyWorkMetadata(work):{}),...customFields,...(get('VENDA')?{Venda:get('VENDA')}:{}),Chave:row.key},
   csvImport:{source:'administrative-csv',key:row.key,importedAt:now,importedBy:actor.name,amountMeaning:meaning,headers:[...headers],row:[...row.raw],line:row.line,missingFields,issues:[...row.warnings,...(categoryOverride&&row.category!==categoryOverride?[`Categoria original: ${row.category||'não identificada'}; destino: ${categoryOverride}.`]:[])],...(categoryOverride?{categoryOverride}:{})},
-  adminCancellationData:admin,currentAssignee:actor.name,assignedAt:now,department:'Administrativo',priority:'normal',openedAt:now,expectedEndAt:deadline,
-  description:'Importado do CSV administrativo; dados externos disponíveis em Dados do cliente.',currentStageId:stage.id,currentStageStartedAt:now,currentStageDeadlineAt:deadline,isOverdueEver:false,
+  ...(!judicial?{adminCancellationData:admin}:{}),currentAssignee:actor.name,assignedAt:now,department:'Administrativo',priority:'normal',openedAt:now,expectedEndAt:deadline,
+  description:judicial?'Importado do modelo de Acordo Jurídico; dados originais disponíveis no resumo do cliente.':'Importado do CSV administrativo; dados externos disponíveis em Dados do cliente.',currentStageId:stage.id,currentStageStartedAt:now,currentStageDeadlineAt:deadline,isOverdueEver:false,
   timers:[{id:`${id}-timer`,stageId:stage.id,stageName:stage.name,startedAt:now,deadlineAt:deadline,status:'em_andamento',elapsedMs:0}],
-  history:[{id:`${id}-history`,timestamp:now,user:actor.name,previousStageName:'',newStageName:stage.name,reason:'Importação CSV administrativo revisada',newDeadline:deadline}],
-  auditLogs:[{id:`${id}-audit`,taskId:id,processNumber:row.key,timestamp:now,user:actor.name,action:'Importação CSV',details:'Colunas associadas aos campos administrativos; dados originais preservados.'+(categoryOverride?` Categoria selecionada: ${categoryOverride}.`:'')}],comments:[],pendings:[],documents:[],approvals:[]};
+  history:[{id:`${id}-history`,timestamp:now,user:actor.name,previousStageName:'',newStageName:stage.name,reason:judicial?'Cadastro de Acordo Jurídico por planilha revisada':'Importação CSV administrativo revisada',newDeadline:deadline}],
+  auditLogs:[{id:`${id}-audit`,taskId:id,processNumber:row.key,timestamp:now,user:actor.name,action:'Importação CSV',details:(judicial?'Colunas do Acordo Jurídico; dados originais preservados, sem recálculo.':'Colunas associadas aos campos administrativos; dados originais preservados.')+(categoryOverride?` Categoria selecionada: ${categoryOverride}.`:'')}],comments:[],pendings:[],documents:[],approvals:[]};
 }
 /** A identidade empresarial é Obra + Venda; só comparar quando ambas existem.
  * Um nome de cliente ou quadra/lote não é chave confiável de venda. */

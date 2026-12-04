@@ -2,7 +2,7 @@ import {WindowGlobe} from './holograms/WindowGlobe';
 import {addWorkingMs} from '../utils/slaWorkSchedule';
 import {CsvColumnMappingPreview} from './CsvColumnMappingPreview';
 import {prepareTaskPaste,TASK_PASTE_HEADERS} from '../utils/taskPaste';
-import {decodeCsvBytes,readAdministrativeCsv,csvHeaderCandidates} from '../utils/administrativeCsv';
+import {decodeCsvBytes,readAdministrativeCsv,csvHeaderCandidates,suggestCsvHeaderLine,isJudicialAgreementCsv,JUDICIAL_TASK_PASTE_HEADERS} from '../utils/administrativeCsv';
 import {completeProcessRecord} from '../utils/processCompletion';
 import {SearchableSelect} from './SearchableSelect';
 import {standardTaskName} from '../utils/processIdentity';
@@ -76,11 +76,19 @@ export const NewProcessModal: React.FC<NewProcessModalProps> = ({
   onOpenExistingTask,
 }) => {
   const draftScope='new-process';
+  const [category, setCategory] = useSessionDraftState<ProcessCategory>(currentUser.id,draftScope,'category','Distrato Bilateral');
+  const judicialPaste=category==='Acordo Jurídico';
   const openAfterSave=useRef(false);
   const [csvSource,setCsvSource]=useState<string|null>(null);
   const [csvPastedText,setCsvPastedText]=useState('');
-  const [pasteHeaders,setPasteHeaders]=useState(TASK_PASTE_HEADERS);
-  const [pasteData,setPasteData]=useState('');
+  const [adminPasteHeaders,setAdminPasteHeaders]=useState(TASK_PASTE_HEADERS);
+  const [judicialPasteHeaders,setJudicialPasteHeaders]=useState(JUDICIAL_TASK_PASTE_HEADERS);
+  const [adminPasteData,setAdminPasteData]=useState('');
+  const [judicialPasteData,setJudicialPasteData]=useState('');
+  const pasteHeaders=judicialPaste?judicialPasteHeaders:adminPasteHeaders;
+  const setPasteHeaders=judicialPaste?setJudicialPasteHeaders:setAdminPasteHeaders;
+  const pasteData=judicialPaste?judicialPasteData:adminPasteData;
+  const setPasteData=judicialPaste?setJudicialPasteData:setAdminPasteData;
   const [pasteMissing,setPasteMissing]=useState<{line:number;missing:string[]}[]>([]);
   const [csvRevision,setCsvRevision]=useState(0);
   const [csvError,setCsvError]=useState('');
@@ -92,6 +100,9 @@ export const NewProcessModal: React.FC<NewProcessModalProps> = ({
       if(new Blob([content]).size>5*1024*1024)throw Error('O CSV deve ter até 5 MB.');
       const rows=readAdministrativeCsv(content);
       if(rows.length<2||!csvHeaderCandidates(rows).length)throw Error('CSV sem títulos e registros suficientes para associação.');
+      const detectedJudicial=isJudicialAgreementCsv(rows[suggestCsvHeaderLine(rows)-1]||[]);
+      if(judicialPaste&&!detectedJudicial)throw Error('Use os cabeçalhos exclusivos de Acordo Jurídico.');
+      if(!judicialPaste&&detectedJudicial)throw Error('Selecione Acordo Jurídico antes de importar este modelo.');
       setCsvSource(content);setCsvRevision(v=>v+1);
     }catch(e){setCsvError(e instanceof Error?e.message:'Falha ao interpretar o CSV.');}
   };
@@ -129,7 +140,7 @@ export const NewProcessModal: React.FC<NewProcessModalProps> = ({
   const sheetFilledFields=useRef<string[]>([]);
 
   // 3 Categorias Obrigatórias
-  const [category, setCategory] = useSessionDraftState<ProcessCategory>(currentUser.id,draftScope,'category','Distrato Bilateral');
+
 
   // Resumo e dados do cliente (Preenchimento opcional)
   const [clientName, setClientName] = useSessionDraftState(currentUser.id,draftScope,'clientName','');
@@ -429,7 +440,8 @@ export const NewProcessModal: React.FC<NewProcessModalProps> = ({
                   <button
                     key={cat.id}
                     type="button"
-                    onClick={() => setCategory(cat.id)}
+                    disabled={csvImporting||saving}
+                    onClick={() => {if(cat.id!==category){setCategory(cat.id);setCsvSource(null);setPasteMissing([]);setCsvError('');}}}
                     aria-pressed={isSelected}
                     data-category={cat.id}
                     className={`ft-category-option p-3.5 rounded-xl border text-left transition cursor-pointer flex flex-col justify-between ${cat.color}`}
@@ -504,8 +516,8 @@ export const NewProcessModal: React.FC<NewProcessModalProps> = ({
             <h3 className="text-sm font-bold text-indigo-950">Adicionar tarefas por colagem ou CSV</h3>
             <section aria-label="Cadastrar tarefa por cabeçalhos e dados" className="ft-matrix-paste rounded-lg border border-indigo-200 p-2">
               <h4 className="text-xs font-bold text-indigo-950">Cadastro direto da planilha — sem arquivo CSV</h4>
-              <p className="text-xs text-indigo-800">Cole primeiro os cabeçalhos e depois uma ou mais linhas de dados na mesma ordem. O padrão de 35 colunas já está disponível. Preserve as tabulações, inclusive as células vazias.</p>
-              <div className="flex flex-wrap items-center justify-between gap-2"><label htmlFor="ft-task-paste-headers" className="text-xs font-bold text-indigo-950">1. Cabeçalhos</label><button type="button" disabled={csvImporting||saving} onClick={()=>{setPasteHeaders(TASK_PASTE_HEADERS);setPasteMissing([]);setCsvSource(null);setCsvError('');}} className="rounded border px-2 py-1 text-xs font-semibold">Restaurar cabeçalhos padrão</button></div>
+              <p className="text-xs text-indigo-800">Cole primeiro os cabeçalhos e depois uma ou mais linhas de dados na mesma ordem. O padrão de {judicialPaste?30:35} colunas para {judicialPaste?'Acordo Jurídico':'Distrato administrativo'} já está disponível. Preserve as tabulações, inclusive as células vazias.</p>
+              <div className="flex flex-wrap items-center justify-between gap-2"><label htmlFor="ft-task-paste-headers" className="text-xs font-bold text-indigo-950">1. Cabeçalhos</label><button type="button" disabled={csvImporting||saving} onClick={()=>{setPasteHeaders(judicialPaste?JUDICIAL_TASK_PASTE_HEADERS:TASK_PASTE_HEADERS);setPasteMissing([]);setCsvSource(null);setCsvError('');}} className="rounded border px-2 py-1 text-xs font-semibold">Restaurar cabeçalhos padrão</button></div>
               <textarea id="ft-task-paste-headers" rows={3} value={pasteHeaders} disabled={csvImporting||saving} onChange={e=>{setPasteHeaders(e.target.value);setPasteMissing([]);setCsvSource(null);setCsvError('');}} className="w-full rounded-lg border border-indigo-200 bg-white p-3 font-mono text-xs text-slate-900"/>
               <label htmlFor="ft-task-paste-data" className="block text-xs font-bold text-indigo-950">2. Dados da tarefa</label>
               <textarea id="ft-task-paste-data" rows={3} value={pasteData} disabled={csvImporting||saving} onChange={e=>{setPasteData(e.target.value);setPasteMissing([]);setCsvSource(null);setCsvError('');}} placeholder="Cole aqui a linha de dados copiada da planilha (sem repetir os cabeçalhos)." className="w-full rounded-lg border border-indigo-200 bg-white p-3 font-mono text-xs text-slate-900"/>

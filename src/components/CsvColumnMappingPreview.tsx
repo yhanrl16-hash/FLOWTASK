@@ -4,7 +4,7 @@ import React,{useMemo,useState} from 'react';
 import {detectCsvStageColumn} from '../utils/csvStageMapping';
 import type {ProcessTask,Stage,User} from '../types';
 import {
- CSV_ASSOCIATIONS,csvHeaderKey,readAdministrativeCsv,repairCsvText,
+ csvAssociationsForHeaders,isJudicialAgreementCsv,csvHeaderKey,readAdministrativeCsv,repairCsvText,
  csvHeaderCandidates,suggestCsvHeaderLine,defaultCsvColumnMapping,inspectAdministrativeCsv,
  type CsvColumnMapping,type CsvImportCategory,
 } from '../utils/administrativeCsv';
@@ -31,9 +31,11 @@ export function CsvColumnMappingPreview({text,separator,stages,actor,existing,on
  const [category,setCategory]=useState<'auto'|CsvImportCategory>('auto');
  const [locked,setLocked]=useState(false),[importing,setImporting]=useState(false);
  const headers=rows[selection.line-1]||[];
+ const judicial=isJudicialAgreementCsv(headers);
+ const associations=csvAssociationsForHeaders(headers);
  const headerOptions=csvHeaderCandidates(rows);
  const associated=Object.keys(selection.mapping).length;
- const effectiveCategory=category==='auto'?null:category;
+ const effectiveCategory=judicial||category==='auto'?null:category;
  const state=useMemo(()=>{
   try{return {preview:inspectAdministrativeCsv(text,separator,{headerLine:selection.line,mapping:selection.mapping}),error:''};}
   catch(error){return {preview:null,error:error instanceof Error?error.message:String(error)};}
@@ -63,13 +65,13 @@ export function CsvColumnMappingPreview({text,separator,stages,actor,existing,on
      {headerOptions.map(line=><option key={line} value={line}>Linha {line}: {(rows[line-1]||[]).filter(Boolean).slice(0,3).map(repairCsvText).join(' · ').slice(0,110)}</option>)}
     </SearchableSelect>
    </label>
-   <label className="block text-sm font-semibold">Categoria dos processos importados
+   {judicial?<p className="text-sm font-semibold">Categoria dos processos importados: Acordo Jurídico (modelo exclusivo)</p>:<label className="block text-sm font-semibold">Categoria dos processos importados
     <SearchableSelect aria-label="Categoria de destino do CSV" className="mt-1 w-full rounded border p-2" disabled={locked||importing} value={category} onChange={event=>setCategory(event.target.value as typeof category)}>
      <option value="auto">Usar categoria informada no CSV</option>
      <option value="Distrato Unilateral">Distrato Unilateral</option>
      <option value="Distrato Bilateral">Distrato Bilateral</option>
     </SearchableSelect>
-   </label>
+   </label>}
   </div>
   <p className="text-xs text-slate-600">Arquivo: {headers.length} coluna(s) identificada(s). {associated} campo(s) associados automaticamente ou manualmente. {effectiveCategory?'A categoria escolhida será aplicada a todos os registros importados.':'Sem categoria manual, o tipo precisa estar identificado no arquivo.'}</p>
   <div className={`space-y-2 rounded-lg border p-3 ${selection.stageColumn===null?'border-amber-400 bg-amber-50':'border-emerald-300 bg-emerald-50'}`}>
@@ -97,7 +99,7 @@ export function CsvColumnMappingPreview({text,separator,stages,actor,existing,on
   <div className="max-h-80 overflow-auto rounded-lg border border-slate-300">
    <table className="w-full table-fixed text-left text-xs">
     <thead className="sticky top-0 bg-slate-900 text-white"><tr><th className="w-1/2 p-2">Campo FLOWTASK</th><th className="w-1/2 p-2">Coluna da planilha enviada</th></tr></thead>
-    <tbody>{CSV_ASSOCIATIONS.map(([label,destination])=>{
+    <tbody>{associations.map(([label,destination])=>{
      const field=csvHeaderKey(label),selected=selection.mapping[field];
      return <tr key={field} className="border-t border-slate-200 align-top">
       <td className="p-2"><strong className="text-slate-900">{label}</strong><span className="mt-1 block text-slate-500">{destination}</span></td>
