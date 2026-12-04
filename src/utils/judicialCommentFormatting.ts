@@ -1,3 +1,6 @@
+/** Espaçamento visual por altura de linha, sem inserir parágrafos vazios. */
+export const JUDICIAL_COMMENT_LINE_HEIGHT=1.85;
+export const compactJudicialCommentLines=(text:string):string=>text.replace(/\r\n|\r/g,'\n').replace(/\n(?:[ \t]*\n)+/g,'\n');
 export type JudicialEmphasis='normal'|'important'|'critical';
 export type JudicialCommentPart={text:string;level:JudicialEmphasis};
 const critical=[
@@ -37,9 +40,9 @@ export function judicialCommentParts(text:string):JudicialCommentPart[]{
 const escapeHtml=(text:string)=>text.replace(/[&<>"']/g,char=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[char]!));
 /** Clipboard HTML is generated only from escaped plain text, with a plain-text alternative. */
 export function judicialCommentHtml(text:string):string{
- const body=judicialCommentParts(text).map(part=>{
+ const body=judicialCommentParts(compactJudicialCommentLines(text)).map(part=>{
   const escaped=escapeHtml(part.text).replace(/\r\n|\r|\n/g,'<br>');
   return part.level==='critical'?'<strong style="color:#c00000;font-weight:700">'+escaped+'</strong>':part.level==='important'?'<strong style="font-weight:700">'+escaped+'</strong>':escaped;
  }).join('');
- return '<div style="font-family:Arial,sans-serif;font-size:12pt;line-height:1.45;color:#111111;background-color:#ffffff;white-space:pre-wrap">'+body+'</div>';
+ return '<div style="font-family:Arial,sans-serif;font-size:12pt;line-height:'+JUDICIAL_COMMENT_LINE_HEIGHT+';color:#111111;background-color:#ffffff;white-space:pre-wrap">'+body+'</div>';
 }
