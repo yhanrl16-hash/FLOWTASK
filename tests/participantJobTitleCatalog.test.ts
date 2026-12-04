@@ -14,7 +14,9 @@ assert.ok(participantJobTitleOptions(catalog,accounts,'Cargo legado').some(t=>t.
 const section=readFileSync('src/components/accounts/WorkflowParticipantsSection.tsx','utf8');
 assert.ok(section.includes('<SearchableSelect aria-label="Cargo do participante sem login"'));
 assert.ok(section.includes('disabled={!t.active}'));
-assert.ok(section.includes('jobTitle,functions,linkedUserId:linked'));
+assert.ok(section.includes('...(jobTitleChanged?{jobTitle}:{})'),'Preserva cargo quando apenas outros campos são editados');
+assert.ok(section.includes('setJobTitleChanged(true)'));
+assert.ok(section.includes('setJobTitle(item.jobTitle||\'\');setJobTitleChanged(false)'));
 assert.ok(readFileSync('src/components/AccountManagementView.tsx','utf8').includes('accounts={users} jobTitles={jobTitles}'));
 console.log('Cargos de participantes: catálogo compartilhado, cargos ativos e preservação de vínculos antigos.');
 
