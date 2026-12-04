@@ -41,3 +41,36 @@ export function selectedJudicialScenario(data:JudicialCalculation|undefined){
  if(!data||data.selected==='manual')return undefined;
  return calculateJudicialScenario(data.paid,data[data.selected]);
 }
+
+/** Fonte única: o demonstrativo salvo no Distrato prevalece sobre o legado do Acordo. */
+export function judicialCalculationFromTask(task:Pick<import('../types').ProcessTask,'category'|'distratoData'|'agreementData'>):JudicialCalculation|undefined{
+ if(task.category!=='Acordo Jurídico')return undefined;
+ return task.distratoData?.judicialCalculation??task.agreementData?.judicialCalculation;
+}
+/** Prefill only recorded values; the legacy original balance is kept until explicit save. */
+export function judicialDistratoDraft(task:Pick<import('../types').ProcessTask,'category'|'distratoData'|'agreementData'>):JudicialCalculation{
+ const saved=judicialCalculationFromTask(task);if(saved)return saved;
+ const d=task.distratoData;
+ return {paid:d?{principal:d.paidPrincipalAmount,interest:d.contractInterestAmount,correction:d.monetaryCorrectionAmount,addition:d.additionAmount,discount:d.discountAmount,cession:d.assignmentOfRightsAmount}:{},
+ original:{rows:d&&Number.isFinite(d.calculatedRetentionAmount)?[{id:'legacy-retention',description:'Retenção total anteriormente registrada — conferir rubricas',mode:'fixed',basis:'free',amount:d.calculatedRetentionAmount}]:[],...(d?.outstandingSaleCostsAmount===undefined?{}:{costs:d.outstandingSaleCostsAmount})},
+ addendum:{rows:[]},selected:'manual'};
+}
+export function buildJudicialDistratoData(value:JudicialCalculation,previous?:import('../types').DistratoScreenData):import('../types').DistratoScreenData{
+ const original=calculateJudicialScenario(value.paid,value.original);
+ if(original.balanceCents<0)throw Error('Confira o saldo negativo do distrato original.');
+ if(value.addendum.rows.length){const addendum=calculateJudicialScenario(value.paid,value.addendum);if(addendum.balanceCents<0)throw Error('Confira o saldo negativo do aditivo.');}
+ const chosen=selectedJudicialScenario(value);
+ if(chosen&&chosen.balanceCents<0)throw Error('Confira o demonstrativo selecionado.');
+ const p=value.paid;
+ const tax=money(previous?.outstandingIptuAmount??0,'IPTU anteriormente lançado');
+ const debt=original.costsCents+original.insuranceCents+tax;
+ const balance=original.balanceCents-tax;
+ return {...previous,
+ paidPrincipalAmount:p.principal!,contractInterestAmount:p.interest??0,monetaryCorrectionAmount:p.correction??0,
+ additionAmount:p.addition??0,discountAmount:p.discount??0,assignmentOfRightsAmount:p.cession??0,
+ totalPaidAmount:original.paidCents/100,retentionPercentage:original.paidCents?original.retainedCents/original.paidCents*100:0,
+ retentionMode:'fixed',fixedRetentionAmount:original.retainedCents/100,retentionEntries:[],
+ calculatedRetentionAmount:original.retainedCents/100,outstandingSaleCostsAmount:(original.costsCents+original.insuranceCents)/100,
+ outstandingDebtAmount:debt/100,totalToReceive:Math.max(0,balance)/100,balanceDueAmount:Math.max(0,-balance)/100,
+ judicialCalculation:JSON.parse(JSON.stringify(value)) as JudicialCalculation};
+}

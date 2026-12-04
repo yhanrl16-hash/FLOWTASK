@@ -1,5 +1,4 @@
-import {JudicialRetentionPanel} from './JudicialRetentionPanel';
-import {selectedJudicialScenario, type JudicialCalculation} from '../utils/judicialRetentionCalculation';
+import {selectedJudicialScenario, judicialCalculationFromTask} from '../utils/judicialRetentionCalculation';
 import {CurrencyInput} from './CurrencyInput';
 import {simulateInstallmentMaintenance} from '../utils/installmentMaintenance';
 import {SearchableSelect} from './SearchableSelect';
@@ -27,6 +26,7 @@ import { ProcessStandardCommentCard } from './ProcessStandardCommentCard';
 
 interface AcordoJuridicoTabProps {
   task: ProcessTask;
+  onOpenDistrato?:()=>void;
   onUpdateAgreement?: (
     data: SettlementAgreementData,
     updatedTaskPartial?: Partial<ProcessTask>
@@ -39,6 +39,7 @@ interface AcordoJuridicoTabProps {
 
 export const AcordoJuridicoTab: React.FC<AcordoJuridicoTabProps> = ({
   task,
+  onOpenDistrato,
   onUpdateAgreement,
   canEdit = true,
   onInsertCommentIntoTask,
@@ -52,8 +53,8 @@ export const AcordoJuridicoTab: React.FC<AcordoJuridicoTabProps> = ({
   };
 
   const [manualAgreementAmount, setAgreementAmount] = useState<number>(initial.agreementAmount || 0);
-  const [judicialCalculation,setJudicialCalculation]=useState<JudicialCalculation>(initial.judicialCalculation??{paid:{},original:{rows:[]},addendum:{rows:[]},selected:'manual'});
-  const usesJudicialCalculation=task.category==='Acordo Jurídico'&&judicialCalculation.selected!=='manual';
+  const judicialCalculation=judicialCalculationFromTask(task);
+  const usesJudicialCalculation=Boolean(judicialCalculation&&judicialCalculation.selected!=='manual');
   let selectedCalculation:ReturnType<typeof selectedJudicialScenario>;
   try{selectedCalculation=usesJudicialCalculation?selectedJudicialScenario(judicialCalculation):undefined;}catch{selectedCalculation=undefined;}
   const agreementAmount=usesJudicialCalculation?(selectedCalculation?.refundCents??0)/100:manualAgreementAmount;
@@ -368,7 +369,7 @@ export const AcordoJuridicoTab: React.FC<AcordoJuridicoTabProps> = ({
 
     const data: SettlementAgreementData = {
       agreementAmount,
-      ...(task.category==='Acordo Jurídico'?{judicialCalculation:JSON.parse(JSON.stringify(judicialCalculation)) as JudicialCalculation}:{}),
+      ...(!task.distratoData?.judicialCalculation&&initial.judicialCalculation?{judicialCalculation:initial.judicialCalculation}:{}),
       ...(financialAddendumAmount===undefined?{}:{financialAddendumAmount}),
       lawyerFeesIncludedInAgreement:includedFees,
       manualApplicantSchedule:manualApplicant,
@@ -454,7 +455,7 @@ export const AcordoJuridicoTab: React.FC<AcordoJuridicoTabProps> = ({
         )}
       </div>
 
-      {task.category==='Acordo Jurídico'&&<JudicialRetentionPanel value={judicialCalculation} onChange={setJudicialCalculation} canEdit={canEdit}/>}
+      {task.category==='Acordo Jurídico'&&<section className="rounded-xl border border-indigo-200 p-3 text-xs space-y-2"><p className="font-bold">Origem dos valores: Tela de Distrato</p><p>Composição do valor pago, retenções e demonstrativos são cadastrados exclusivamente na aba Distrato. Aqui são informados apenas os dados do acordo, IPTU, honorários e parcelas.</p>{onOpenDistrato&&<button type="button" onClick={onOpenDistrato} className="rounded border px-3 py-2 font-semibold">Abrir Tela de Distrato</button>}{usesJudicialCalculation&&initial.agreementAmount!==agreementAmount&&task.agreementData&&<p role="alert" className="text-amber-700">O demonstrativo diverge do acordo salvo. Confira valores e parcelas antes de salvar o acordo novamente. Nenhum pagamento anterior foi alterado.</p>}</section>}
       {/* Cards Financeiros do Acordo */}
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
         {/* Valor do Acordo */}
@@ -654,7 +655,7 @@ export const AcordoJuridicoTab: React.FC<AcordoJuridicoTabProps> = ({
 
       <div className="space-y-3 rounded-xl border border-slate-200 p-4">
         <h4 className="font-semibold">Conciliação do acordo judicial</h4>
-        {usesJudicialCalculation?<div className="space-y-1"><p>Demonstrativo selecionado: <strong>{judicialCalculation.selected==='addendum'?'Aditivo':'Distrato original'}</strong></p><p>Total pago: {selectedCalculation?formatBRL(selectedCalculation.paidCents/100):'Não informado'}</p><p>Retenção: {selectedCalculation?formatBRL(selectedCalculation.retainedCents/100):'Não informado'}</p><p>Valor do acordo calculado: <strong>{selectedCalculation?formatBRL(agreementAmount):'A conferir'}</strong></p></div>:<>
+        {usesJudicialCalculation?<div className="space-y-1"><p>Demonstrativo selecionado: <strong>{judicialCalculation?.selected==='addendum'?'Aditivo':'Distrato original'}</strong></p><p>Total pago: {selectedCalculation?formatBRL(selectedCalculation.paidCents/100):'Não informado'}</p><p>Retenção: {selectedCalculation?formatBRL(selectedCalculation.retainedCents/100):'Não informado'}</p><p>Valor do acordo calculado: <strong>{selectedCalculation?formatBRL(agreementAmount):'A conferir'}</strong></p></div>:<>
         <p className="font-semibold" style={{color:'#60a5fa'}}>Subtotal do distrato: {subtotal===undefined?'Não informado':formatBRL(subtotal)}</p>
         <p className="font-semibold" style={{color:'#94a3b8'}}>Total nominal pago: {composition?formatBRL(composition.nominalPaid):'Não informado'}</p>
         <p className="font-semibold" style={{color:'#22c55e'}}>Aditivo financeiro: {financialAddendumAmount===undefined?'Aguardando dados do distrato':formatBRL(financialAddendumAmount)}</p>

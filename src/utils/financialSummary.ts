@@ -29,7 +29,7 @@ export type SummaryGroup={key:string;label:string;amount:number;deducted:number;
 const number=(v:unknown)=>typeof v==='number'&&Number.isFinite(v)?v:0;
 const cents=(v:number)=>Math.round(v*100);
 export function buildFinancialSummary(source:FinancialSummarySource){
- const judicial=source.category==='Acordo Jurídico'?source.agreementData?.judicialCalculation:undefined;
+ const judicial=source.category==='Acordo Jurídico'?(source.distratoData?.judicialCalculation??source.agreementData?.judicialCalculation):undefined;
  let judicialResult:ReturnType<typeof selectedJudicialScenario>;try{judicialResult=selectedJudicialScenario(judicial)}catch{judicialResult=undefined;}
  const d=source.distratoData||{};const original=source.adminCancellationData||{};
  const admin={...original,costRevenueItems:allowedCostItems(original.costRevenueItems||[],source.category),iptuRevenueItems:allowedCostItems(original.iptuRevenueItems||[],source.category)};
